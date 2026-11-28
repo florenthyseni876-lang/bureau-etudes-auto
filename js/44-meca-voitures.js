@@ -225,6 +225,8 @@ function partName(car,id){
   case 'disq_ar': return b.r==='drum'?'Tambours de frein arrière':`Disques arrière (Ø ${b.rd} mm)`;
   case 'disq_av': return `Disques avant (Ø ${b.fd} mm)`;
   case 'injecteurs': return `Injecteurs (×${e.n})`;
+  case 'huile_boite':{const sp=typeof MWBOX!=='undefined'?MWBOX.specOf(car):null;return sp?`Huile de boîte ${sp.huile} (${fm(sp.vidL)} l)`:null;}
+  case 'filtre_boite': return 'Filtre et joint de carter de boîte automatique';
  }
  return null;}
 function partPrice(car,id,base){
@@ -236,6 +238,7 @@ function partPrice(car,id,base){
   case 'plaq_ar': case 'disq_ar': f=Math.pow(b.rd/260,1.6)*(b.r==='drum'?.8:1);break;
   case 'bougies': f=e.n/4*(e.diesel?1.3:1);break;
   case 'injecteurs': f=e.n/4*(e.diesel?1.6:1);break;
+  case 'huile_boite':{const sp=typeof MWBOX!=='undefined'?MWBOX.specOf(car):null;f=sp?clamp(sp.vidL/2,.8,3.2)*(sp.type==='auto'||sp.fam==='dctHum'?1.6:1):1;break;}
   case 'courroie_dist': f=(1+.12*(e.n-4))*(e.wet?1.3:1);break;
   case 'embrayage': f=clamp(e.nm/250,.8,2.6);break;
   case 'amort': f=Math.pow(car.mass/1300,.8);break;
@@ -284,11 +287,11 @@ function mergeVC(list,mul,seul){
   o.setIndex(new T.BufferAttribute(off>65000?new Uint32Array(idx):new Uint16Array(idx),1));out.push({g:o,color:0xffffff,rough:b.rough,metal:b.metal,vc:true});}
  return out;}
 /* surface lissée : anneaux de points (x,y) successifs le long de z ; `closed` : l'anneau se referme (sinon « U » ouvert) */
-function loft(rings){
+function loft(rings,skip){
  const K=rings[0].pts.length,pos=[],idx=[];
  for(const r of rings) for(const p of r.pts) pos.push(p[0],p[1],r.z);
  for(let i=0;i<rings.length-1;i++){const a=i*K,b=(i+1)*K,cl=rings[i].closed&&rings[i+1].closed;
-  for(let j=0;j<K-(cl?0:1);j++){const j2=(j+1)%K;idx.push(a+j,b+j,a+j2,b+j,b+j2,a+j2);}}
+  for(let j=0;j<K-(cl?0:1);j++){if(skip&&skip(rings[i],rings[i+1],j)) continue;const j2=(j+1)%K;idx.push(a+j,b+j,a+j2,b+j,b+j2,a+j2);}}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g;}
 /* polygone plat triangulé, dont chaque sommet (z,y) est placé en x par fx(z,y) */
 function sidePoly(poly,fx,sgn){
@@ -431,7 +434,7 @@ function buildGeo(car){
   const f=p=>[p[0]*wf,ym+(p[1]-ym)*vf],r=R.map(f),pts=[];
   for(let i=R.length-1;i>=0;i--) pts.push([-r[i][0],r[i][1]]);
   for(let i=0;i<R.length;i++) pts.push(r[i]);
-  return {z,pts,closed:!open};};
+  return {z,pts,closed:!open,bay:open};};
  /* échantillonnage en z */
  const zset=new Set(),N=Math.round(L*30);
  for(let i=0;i<=N;i++) zset.add(+(zr+L*(.5-.5*Math.cos(PI*i/N))).toFixed(4));
@@ -440,9 +443,13 @@ function buildGeo(car){
  const zs=[...zset].filter(z=>z>=zr&&z<=zf).sort((a,b)=>a-b);
  const rings=zs.map(z=>ring(z,z>=lidLo-.0005&&z<=lidHi+.0005));
  const paint=[],dark=[],trim=[],chrome=[],glass=[],head=[],tail=[],amber=[],inter=[],steel=[],ubel=[],sub=[],uexA=[],ualuA=[];
- paint.push(loft(rings));
+ /* sous le compartiment moteur, la coque n'a pas de fond : segment du plancher (entre les deux moitiés du profil) omis */
+ paint.push(loft(rings,(a,b,j)=>j===9&&(a.bay||b.bay)));
  /* dessous sombre (plancher, voûtes de roues) */
- {const ur=zs.map(z=>{const {wf}=endF(z),y=yb(z)-.002,yF=yfl(z)+.108;return {z,pts:[[-.86*hw*wf,y],[-.62*hw*wf,y],[-.62*hw*wf,yF],[.62*hw*wf,yF],[.62*hw*wf,y],[.86*hw*wf,y]],closed:false};});ubel.push(loft(ur));}   /* passage de roue en boîte : paroi verticale côté intérieur (on y voit l'amortisseur et le ressort) */
+ /* le plancher central s'interrompt sous le compartiment moteur : on y voit le moteur et la boîte par en dessous (voir MWUD, js/44u) */
+ {const row=(z,sel)=>{const {wf}=endF(z),y=yb(z)-.002,yF=yfl(z)+.108,a=.86*hw*wf,m=.62*hw*wf,all=[[-a,y],[-m,y],[-m,yF],[m,yF],[m,y],[a,y]];return {z,pts:sel(all),closed:false};};
+  ubel.push(loft(zs.map(z=>row(z,p=>p.slice(0,3)))));ubel.push(loft(zs.map(z=>row(z,p=>p.slice(3)))));
+  for(const run of [zs.filter(z=>z<=lidLo+.0005),zs.filter(z=>z>=lidHi-.0005)]) if(run.length>1) ubel.push(loft(run.map(z=>row(z,p=>p.slice(2,4)))));}   /* passage de roue en boîte : paroi verticale côté intérieur (on y voit l'amortisseur et le ressort) */
  /* habitacle : coque peinte */
  const ptsR=[[zrb,top(zrb)],[lerp(zrb,zRr,.25),lerp(top(zrb),H,sh.rb)],[zRr,H-.03],[lerp(zRr,zRf,.5),H],[zRf,H-.012],[lerp(zRf,zc,.55),lerp(H-.012,top(zc),.4+sh.fb*.2)],[zc,top(zc)]];
  const roofY=curveFn(ptsR),c=.05;
@@ -627,13 +634,6 @@ function makeCar(car,o){
 
 /* ═══════════ 8. Suivi des voitures : capot ouvert → moteur construit ; voiture partie → moteur libéré ═══════════ */
 const LIVE=new Set();let built=0,freed=0;
-/* construit la baie moteur d'une voiture (à l'ouverture du capot) ; les programmes des parties encore cachées sont précompilés */
-function buildBay(g,u,visible){
- try{
-  const e=engineMesh(u.car,{group:g});g.add(e);u.bay=e;built++;
-  for(const k in e.userData.anchors) if(u.anchors[k]) u.anchors[k].position.copy(e.userData.anchors[k]);
-  precompileHidden(e);
- }catch(err){u.noBay=true;console.error('moteur de baie',err);}}
 /* Compile les programmes de TOUT ce qui est caché dans un groupe (baie, dessous du capot, pièces cachées…) : on les rend visibles le
    temps d'un renderer.compile() sur la vraie scène (mêmes lumières, donc mêmes programmes), puis on remet chaque objet comme avant. */
 function precompileHidden(root){
@@ -652,14 +652,36 @@ function updateRod(g){
  const d=top.clone().sub(foot),len=d.length();u.rod.visible=true;u.rod.position.copy(foot).addScaledVector(d,.5);u.rod.scale.set(1,1,len);u.rod.quaternion.setFromUnitVectors(V3(0,0,1),d.normalize());}
 /* voiture à moins de 40 m du joueur : son moteur est préparé à l'avance (les voitures de la circulation ne le sont jamais) */
 function near(g){const p=MW.player&&MW.player();return !!p&&Math.hypot(g.position.x-p.x,g.position.z-p.z)<40;}
+/* Capot ouvert : toute la baie. Voiture levée capot fermé : seulement le moteur, la boîte et leurs pièces (le reste de la baie, panneaux,
+   radiateur, bocaux, masquerait le châssis vu d'en dessous). */
+const SOUS_VOITURE=/^(engine|sp_|p_gearbox|p_gb)/;
+function afficherBaie(u,capotOuvert,levee){
+ const mode=capotOuvert?2:levee?1:0;
+ if(u._modeBaie===mode) return;
+ u._modeBaie=mode;
+ u.bay.visible=mode>0;
+ for(const ch of u.bay.children) ch.visible=mode===2||SOUS_VOITURE.test(ch.name);}
+/* construit le moteur de la baie d'une voiture (une seule fois) ; appelé à l'ouverture du capot et par js/46 quand la voiture est prise en charge */
+function buildBay(g){
+ const u=g.userData;
+ if(u.bay||u.noBay||!u.car) return;
+ try{
+  const e=engineMesh(u.car,{group:g});
+  g.add(e);u.bay=e;built++;
+  for(const k in e.userData.anchors) if(u.anchors[k]) u.anchors[k].position.copy(e.userData.anchors[k]);
+  precompileHidden(e); /* programmes des parties encore cachées compilés tout de suite (pas de saccade plus tard) */
+ }catch(err){u.noBay=true;console.error('moteur de baie',err);}}
 function track(){
  for(const g of LIVE){const u=g.userData;
   if(!u._seen){if(g.parent) u._seen=true;else if(++u._age>600) LIVE.delete(g);continue;}
   if(!g.parent){release(g);LIVE.delete(g);continue;}
   const h=u.hood;if(!h) continue;
   if(!u.bay&&!u.noBay&&!u.prep&&u.car&&u.car.eng&&near(g)){u.prep=true;warmOn=true;prepare(u.car);}
-  if(h.rotation.x<-.15&&!u.bay&&!u.noBay) buildBay(g,u,true);
-
+  if(h.rotation.x<-.15) buildBay(g);
+  /* le moteur n'est dessiné que capot ouvert ou voiture levée (sinon il serait invisible : on économise les appels de dessin) */
+  if(u.bay) afficherBaie(u,h.rotation.x<-.15,g.position.y>.3);
+  /* voûtes et tourelles de la baie : seulement capot ouvert (voiture levée capot fermé, elles masqueraient les amortisseurs et les roues) */
+  if(u.bay&&u.bay.userData.parts&&u.bay.userData.parts.arches) u.bay.userData.parts.arches.visible=h.rotation.x<-.15;
   updateRod(g);
   for(const n of ['FL','FR']){const w=g.getObjectByName('w'+n);if(w&&u.brakes[n]) u.brakes[n].rotation.y=w.rotation.y+(n==='FR'?PI:0);}}}
 
@@ -706,6 +728,15 @@ function* partSpotsG(root,parts){
    if(!best||score>best.score) best={score,p:q.p,d:q.d,vis};
    if((ci/step|0)%3===0) yield;}
   spots[k]={p:best.p.clone().addScaledVector(best.d,7),d:best.d,n:best.vis,box:bb.clone(),name:ps[0].name,desc:ps[0].desc||''};}
+ /* dessous : bouchon de vidange (point le plus bas du carter, sous son centre) et filtre à huile (pied et axe du cylindre) */
+ {const pan=parts.filter(p=>/^Carter d'huile/.test(p.name)&&p.meshes.length);
+  if(pan.length){const mine=new Set(),b=new T.Box3();for(const p of pan) for(const me of p.meshes){mine.add(me);b.expandByObject(me);}
+   const c=b.getCenter(new T.Vector3());rc.set(new T.Vector3(c.x,b.min.y-80,c.z),new T.Vector3(0,1,0));rc.far=400;
+   const h=rc.intersectObjects([...mine],false);spots.oilPlug={p:h.length?h[0].point.clone():new T.Vector3(c.x,b.min.y,c.z),d:new T.Vector3(0,-1,0),name:'Carter d\'huile',desc:''};}
+  const fl=parts.find(p=>/^Filtre à huile/.test(p.name)&&p.meshes.length);
+  if(fl){const me=fl.meshes.find(m=>m.isMesh&&m.geometry.parameters&&m.geometry.parameters.height);
+   if(me){me.updateWorldMatrix(true,false);const ax=new T.Vector3(0,1,0).applyQuaternion(me.getWorldQuaternion(new T.Quaternion())).normalize(),h2=me.geometry.parameters.height;
+    spots.oilFilter={p:me.getWorldPosition(new T.Vector3()).addScaledVector(ax,-h2/2),d:ax,name:fl.name,desc:fl.desc||''};}}}
  return spots;}
 function partSpots(root,parts){const g=partSpotsG(root,parts);let r;do{r=g.next();}while(!r.done);return r.value;}
 /* construit (ou réutilise) la géométrie du moteur du jeu pour ce moteur : fusionnée par matériau, en mm, centrée */
@@ -844,6 +875,23 @@ function evParts(add,cz,gc){
  add('orange',bxg(.46,.16,.32,.08,gc+.62,cz-.02));add('alu',bxg(.3,.1,.26,-.4,gc+.5,cz-.05));
  for(const sg of [-1,1]) add('orange',tf(new T.TubeGeometry(new T.CatmullRomCurve3([V3(.08,gc+.62,cz+.1*sg),V3(.22,gc+.5,cz+.18*sg),V3(.3,gc+.32,cz+.12*sg)]),8,.014,6,false),0,0,0));}
 
+/* Pose la boîte de vitesses contre le volant moteur. Renvoie {c, ax, L, e} (centre, axe, longueur, point de la bride) pour js/46.
+   Remplit aussi ud.gbxAncres (points des bouchons, du support, des câbles… en repère voiture) et ud.gbxBoites (boîtes englobantes). */
+function placeGearbox(car,ud,pt,ctx){
+ const {fw,trans,bb,bc,front}=ctx,spec=MWBOX.specOf(car);
+ const bride=trans?V3(fw.x>0?bb.max.x:bb.min.x,bc.y-.02,bc.z):V3(bc.x,bc.y-.04,fw.z>0?bb.max.z:bb.min.z);
+ const angle=Math.atan2(-fw.z,fw.x),inv=-angle,pare=V3(0,0,front?-1:1).applyAxisAngle(V3(0,1,0),inv);
+ const loc=pare.toArray(),rad=pare.clone().negate().toArray();
+ const g=MWBOX.build(spec,{versPareFeu:loc,versRadiateur:rad});
+ /* pièces démontables : support, câbles, carter-pan ; le reste forme le groupe « gearbox » */
+ const GROUPE={support:'gbSupport',cables:'gbCables',pan:'gbPan'};
+ for(const pc of g.pieces){pc.geo.rotateY(angle);pc.geo.translate(bride.x,bride.y,bride.z);pt(GROUPE[pc.nom]||'gearbox',pc.cle,pc.geo);}
+ ud.gbxSpec=spec;ud.gbxAncres={};ud.gbxBoites={};ud.gbxOrg=bride.clone();
+ for(const k in g.ancres) if(g.ancres[k]) ud.gbxAncres[k]=MWBOX.placer(g.ancres[k],angle,bride);
+ ud.gbxAngle=angle;
+ for(const k in g.boites) ud.gbxBoites[k]=MWBOX.placerBoite(g.boites[k],angle,bride);
+ return {c:bride.clone().addScaledVector(fw,g.longueur/2),ax:fw.clone(),L:g.longueur,e:bride.clone()};}
+
 function engineMesh(car,o){
  car=GET(car);o=o||{};const grp=o.group,G=(grp&&grp.userData.G)||buildGeo(car),g=new T.Group();g.name='bay';
  const hw=G.hw,front=!G.rearLid,lidLo=G.lidLo,lidHi=G.lidHi,gc=G.gc;
@@ -856,7 +904,7 @@ function engineMesh(car,o){
  const topAt=z=>G.top(z);
  const zMin=lidLo+.05,zMax=front?lidHi-.2:lidHi-.04;
  const minTop=Math.min(topAt(zMin),topAt(zMax),topAt((zMin+zMax)/2));
- const availY=minTop-.05-(gc+.13),availZ=zMax-zMin,gbL=trans?.34:0,availX=2*(hw-(front?.3:.26))-gbL;
+ const availY=minTop-.05-(gc+.13),availZ=zMax-zMin,gbL=trans&&!car.ev?(MWBOX.specOf(car).longueur+.02):trans?.34:0,availX=2*(hw-(front?.3:.26))-gbL;
  let fit={ok:true,f:1};
  if(!car.ev){
   parts=engineParts(car);ud.eng=parts;eg=new T.Group();eg.rotation.y=th;
@@ -877,12 +925,11 @@ function engineMesh(car,o){
  const ep=v=>v.clone().multiplyScalar(.001*(fit.f||1)).applyAxisAngle(V3(0,1,0),th).add(eg?eg.position:V3(0,0,0));
  const bc=bb.getCenter(V3(0,0,0)),bs=bb.getSize(V3(0,0,0));
  const lx=hw-.4,zF=lidHi-.12;
- /* boîte de vitesses */
- if(!car.ev){
-  if(trans){const gx=(fw.x>0?bb.max.x:bb.min.x)+fw.x*gbL/2;pt('gearbox','gbx',bxg(gbL,.36,Math.min(bs.z*1.02,.44),gx,bc.y-.02,bc.z));pt('gearbox','gbx',cyx(.17,.12,20,(fw.x>0?bb.max.x:bb.min.x)+fw.x*.04,bc.y-.02,bc.z));ud.gear={c:V3(gx,bc.y-.02,bc.z),ax:V3(fw.x>0?1:-1,0,0),L:gbL,e:V3((fw.x>0?bb.max.x:bb.min.x),bc.y-.02,bc.z)};}
-  else{const gz=(fw.z>0?bb.max.z:bb.min.z)+fw.z*.17;pt('gearbox','gbx',bxg(.34,.34,.34,bc.x,bc.y-.04,gz));pt('gearbox','gbx',cyz(.17,.1,20,bc.x,bc.y-.04,(fw.z>0?bb.max.z:bb.min.z)+fw.z*.04));ud.gear={c:V3(bc.x,bc.y-.04,gz),ax:V3(0,0,fw.z>0?1:-1),L:.34,e:V3(bc.x,bc.y-.04,(fw.z>0?bb.max.z:bb.min.z))};}}
+ /* boîte de vitesses : modèle de js/07c (manuelle, automatique, double embrayage), posée contre le volant moteur */
+ if(!car.ev) ud.gear=placeGearbox(car,ud,pt,{fw,trans,bb,bc,front});
  /* plancher, tablier, traverse, charnières */
- add('floor',bxg(2*(hw-.12),.02,lidHi-lidLo,0,gc+.1,(lidLo+lidHi)/2));
+ /* plancher de la baie : deux bandes latérales seulement, le dessous du moteur reste dégagé (vue par en dessous) */
+ for(const sg of [-1,1]){const x0=sg>0?bb.max.x+.04:-(hw-.12),x1=sg>0?hw-.12:bb.min.x-.04;if(x1-x0>.04) add('floor',bxg(x1-x0,.02,lidHi-lidLo,(x0+x1)/2,gc+.1,(lidLo+lidHi)/2));}
  add('tabl',bxg(2*(hw-.1),Math.max(.2,minTop-gc),.03,0,gc+(minTop-gc)/2,lidLo+.012));
  for(const sg of [-1,1]) add('grey',bxg(.07,.05,.07,sg*hw*.5,G.pivY-.02,lidLo+.02));
  if(front){add('floor',bxg(2*(hw-.1),.3,.05,0,gc+.28,lidHi-.02));add('floor',bxg(2*(hw-.12),.06,.06,0,topAt(lidHi)-.05,lidHi-.03));}
@@ -892,7 +939,7 @@ function engineMesh(car,o){
   add('hose',cyz(.17,.07,22,trans?-fw.x*.2:0,gc+.4,rz-.075));add('blk',bxg(.36,.36,.07,trans?-fw.x*.2:0,gc+.4,rz-.075));
   for(let i=0;i<7;i++){const a=i/7*TAU;add('plas',bxg(.14,.012,.05,Math.cos(a)*.08+(trans?-fw.x*.2:0),gc+.4+Math.sin(a)*.08,rz-.115,0,0,a));}
   /* tourelles de suspension et passages de roues */
-  for(const sg of [-1,1]){add('grey',cyg(.07,.09,.2,14,sg*(hw-.34),.78,G.afz));add('rad',tf(new T.CylinderGeometry(G.tF.rt+.07,G.tF.rt+.07,.3,26,1,true,0,PI),sg*(hw-.15),G.tF.rt,G.afz,0,0,PI/2));}}
+  for(const sg of [-1,1]){pt('arches','grey',cyg(.07,.09,.2,14,sg*(hw-.34),.78,G.afz));pt('arches','rad',tf(new T.CylinderGeometry(G.tF.rt+.07,G.tF.rt+.07,.3,26,1,true,0,PI),sg*(hw-.15),G.tF.rt,G.afz,0,0,PI/2));}}
  /* boîte à air, batterie, vase d'expansion, lave-glace, liquide de frein */
  const sx2=bb.max.x+.1,sx1=bb.min.x-.1;
  const bx=Math.min(hw-.3,Math.max(sx2+.1,lx*.8)),ax=-Math.min(hw-.3,Math.max(-sx1+.1,lx*.8));
@@ -936,6 +983,11 @@ function engineMesh(car,o){
  ud.dirs={};ud.names={};
  if(parts&&parts.spots) for(const k in parts.spots){const q=parts.spots[k];if(k==='coils'||k==='oilCap') continue;A[k]=ep(q.p);ud.names[k]=[q.name,q.desc];ud.dirs[k]=q.d.clone().applyAxisAngle(V3(0,1,0),th);}
  if(A.dip) A.dipstick=A.dip.clone();
+ if(ud.gbxAncres){
+  const NOMS={vidange:'gbVidange',remplissage:'gbRemplissage',support:'gbSupport',cables:'gbCables',sortieCardan:'gbSortie',joint:'gbJoint',refroidisseur:'gbRefroid',filtre:'gbFiltre',selection:'gbSelection'};
+  for(const k in NOMS) if(ud.gbxAncres[k]) A[NOMS[k]]=ud.gbxAncres[k].clone();
+  ud.dirs.gbVidange=V3(0,-1,0);ud.dirs.gbFiltre=V3(0,-1,0);ud.dirs.gbSupport=V3(0,1,0);
+  ud.dirs.gbRemplissage=V3(Math.sin(ud.gbxAngle||0),0,Math.cos(ud.gbxAngle||0));}
  if(!car.ev&&!A.maf){const mp=V3(ax+.04,abY+.052,abZ+(front?.2:.3));A.maf=mp;pt('maf','grey',bxg(.07,.04,.075,mp.x,mp.y-.012,mp.z));pt('maf','blk',bxg(.03,.028,.03,mp.x,mp.y+.03,mp.z));pt('maf','clip',bxg(.07,.008,.012,mp.x,mp.y+.01,mp.z+.045));}
  if(!A.egr&&A.throttle) A.egr=A.throttle.clone();
  setA('battery',V3(bx,batY,batZ));setA('airbox',V3(ax,abY,abZ));setA('coolant',V3(vx,minTop-.17,vz));setA('washer',V3(-(hw-.34),front?.5:gc+.2,wz));setA('brakeFluid',V3(bfx,bfy,lidLo+.1));
@@ -996,7 +1048,7 @@ MW.on('minute',()=>{try{setNight(!!MW.isNight());}catch(e){}});
 MW.on('start',()=>{try{setNight(!!MW.isNight());}catch(e){}});
 
 const api={list:CARS,ENG,get:GET,ids:()=>CARS.map(c=>c.id),byCat,pool,pick,tuple,label,toS,checkS,applies,partName,partPrice,oilL:c=>GET(c).eng.oilL,
- fullName,engineMesh,bayBuilt,anchor,anchorWorld,setPlate,build:makeCar,geo:buildGeo,POOL,
+ fullName,engineMesh,buildBay,bayBuilt,anchor,anchorWorld,setPlate,build:makeCar,geo:buildGeo,POOL,
  dims:c=>{c=GET(c);return c?{L:c.L,W:c.W,H:c.H,WB:c.WB}:null;},
  /* termine tout de suite la préparation à l'avance (moteurs des voitures proches, programmes de la baie) : outil de test, le jeu la fait image par image */
  prechauffer:()=>{for(const [id,job] of [...PREP]){let r;do{r=job.next();}while(!r.done);PREP.delete(id);}
