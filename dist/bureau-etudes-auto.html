@@ -9749,13 +9749,15 @@ function merge(list){
  return o;
 }
 
-/* surface lissée : anneaux de points (x,y) successifs le long de z. `closed` : l'anneau se referme (sinon « U » ouvert) */
+/* surface lissée : anneaux de points (x,y) successifs le long de z. `closed` : l'anneau se referme (sinon « U » ouvert) ;
+   `saut` : indices des tronçons à ne pas dessiner (le fond de la caisse reste ouvert : on voit le châssis par en dessous) */
 function loft(rings){
  const K=rings[0].pts.length,pos=[],idx=[];
  for(const r of rings) for(const p of r.pts) pos.push(p[0],p[1],r.z);
  for(let i=0;i<rings.length-1;i++){
   const a=i*K,b=(i+1)*K,ferme=rings[i].closed&&rings[i+1].closed;
   for(let j=0;j<K-(ferme?0:1);j++){
+   if((rings[i].saut&&rings[i].saut.includes(j))||(rings[i+1].saut&&rings[i+1].saut.includes(j))) continue;   /* tronçon volontairement absent */
    const j2=(j+1)%K;
    idx.push(a+j,b+j,a+j2,b+j,b+j2,a+j2);
   }
@@ -10054,7 +10056,7 @@ function anneau(S,z,ouvert){
  const pts=[];
  for(let i=r.length-1;i>=0;i--) pts.push([-r[i][0],r[i][1]]);
  for(let i=0;i<r.length;i++) pts.push(r[i]);
- return {z,pts,closed:!ouvert};
+ return {z,pts,closed:!ouvert,saut:[r.length-1]};
 }
 
 /* ═══════════ 5. Coque ═══════════ */
