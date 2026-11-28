@@ -202,12 +202,17 @@ function lampBuild(){
  const mat=()=>{const m=new T.MeshLambertMaterial({vertexColors:true});m.userData.lin=1;return m;};
  LG=new T.Group();LG.name='mf_lampe';
  const base=new T.Mesh(bm.build(),mat());LP=new T.Mesh(bp.build(),mat());
+ /* le panneau lumineux fait partie de la tête (un appel de dessin de moins : la lampe existe désormais en permanence) */
+ bh.add(GB(.34,.24,.004),LCOL.panel,MX(0,0,.037));
  LH=new T.Group();const hm=new T.Mesh(bh.build(),mat());
- const pn=new T.Mesh(new T.PlaneGeometry(.34,.24),new T.MeshBasicMaterial({color:LCOL.panel}));pn.position.z=.037;
- LH.add(hm,pn);LG.add(base,LP,LH);
- for(const o of [base,LP,hm,pn]){o.castShadow=false;o.frustumCulled=false;}
+ LH.add(hm);LG.add(base,LP,LH);
+ for(const o of [base,LP,hm]){o.castShadow=false;o.frustumCulled=false;}
  LL=new T.PointLight(0xffe9c4,0,6.5,2);LL.castShadow=false;
  MW.scene.add(LG);MW.scene.add(LL);LG.visible=false;}
+/* La lampe (et sa lumière, éteinte) est créée dès l'ouverture du mode, pas au premier capot ouvert : ajouter une lumière à la scène
+   change le nombre de lumières, donc oblige three.js à recompiler les programmes de TOUT le décor ; c'était la cause principale de la
+   saccade à la première ouverture de capot ou au premier levage du pont (≈ 0,5 s mesurées). */
+MW.on('start',()=>{if(!LG) lampBuild();});MW.on('open',()=>{if(!LG&&MW.scene) lampBuild();});
 /* configuration de la lampe pour la voiture en cours de travail : position du pied (repère voiture), hauteur de tête, point visé, position de la lumière */
 function lampCfg(c,g){
  const an=g.userData.anchors||{},bay=an.bay?an.bay.position:V(0,0,1.5),sg=bay.z>=0?1:-1,y0=g.position.y;

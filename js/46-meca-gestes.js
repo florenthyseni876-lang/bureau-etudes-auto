@@ -1126,7 +1126,18 @@ function buildRig(c){
  const r=newRig(c);if(!r) return null;R=r;
  r.bayAt=!!r.g.userData.bay; /* sans moteur dans la baie, les cibles du capot seraient mal placées : on reconstruit à son arrivée */
  for(const b of BUILD) try{b(r);}catch(e){console.error('rig '+(b.name||''),e);}
- vmEnsure();vmSet();syncAll(true);return r;}
+ vmEnsure();vmSet();syncAll(true);precompileRig(r);return r;}
+/* Précompile les programmes (shaders) des pièces du rig encore cachées : bougies, bobines, vis… ne sont visibles que capot ouvert.
+   Sans cela, leur première apparition fait compiler les shaders pendant une image et le jeu saccade (≈ 0,4 s mesurées).
+   On les rend visibles le temps d'un renderer.compile() sur la vraie scène (mêmes lumières, donc mêmes programmes), puis on les recache. */
+function precompileRig(r){
+ const rd=MW.renderer&&MW.renderer();
+ if(!rd||!MW.scene||!MW.cam||!r||!r.root) return;
+ const caches=[];
+ for(const racine of [r.root,r.g]) if(racine) racine.traverse(o=>{if(!o.visible){caches.push(o);o.visible=true;}}); /* rig et voiture */
+ try{rd.compile(MW.scene,MW.cam);}catch(e){/* compilation anticipée facultative */}
+ for(const o of caches) o.visible=false;
+ syncAll(true);}
 let fr=0,aimI=null;
 function tick(dt){
  if(!MW.S||!MW.S.jobs) return;

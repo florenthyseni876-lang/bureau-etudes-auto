@@ -627,6 +627,22 @@ function makeCar(car,o){
 
 /* ═══════════ 8. Suivi des voitures : capot ouvert → moteur construit ; voiture partie → moteur libéré ═══════════ */
 const LIVE=new Set();let built=0,freed=0;
+/* construit la baie moteur d'une voiture ; cachée (visible=false), on précompile ses programmes pendant qu'elle est rendue visible un instant */
+function buildBay(g,u,visible){
+ try{
+  const e=engineMesh(u.car,{group:g});g.add(e);u.bay=e;built++;
+  for(const k in e.userData.anchors) if(u.anchors[k]) u.anchors[k].position.copy(e.userData.anchors[k]);
+  if(!visible){precompileHidden(g);e.visible=false;}
+ }catch(err){u.noBay=true;console.error('moteur de baie',err);}}
+/* Compile les programmes de TOUT ce qui est caché dans un groupe (baie, dessous du capot, pièces cachées…) : on les rend visibles le
+   temps d'un renderer.compile() sur la vraie scène (mêmes lumières, donc mêmes programmes), puis on remet chaque objet comme avant. */
+function precompileHidden(root){
+ const R=MW.renderer&&MW.renderer();
+ if(!R||!MW.scene||!MW.cam||!root) return;
+ const caches=[];
+ root.traverse(o=>{if(!o.visible){caches.push(o);o.visible=true;}});
+ try{R.compile(MW.scene,MW.cam);}catch(e){/* compilation anticipée facultative */}
+ for(const o of caches) o.visible=false;}
 function release(g){const u=g.userData;if(u.bay){try{u.bay.userData.dispose();}catch(e){}g.remove(u.bay);u.bay=null;freed++;}}
 function updateRod(g){
  const u=g.userData,G=u.G,h=u.hood,a=h.rotation.x;if(Math.abs(a-u._ang)<.002) return;u._ang=a;
@@ -642,7 +658,12 @@ function track(){
   if(!g.parent){release(g);LIVE.delete(g);continue;}
   const h=u.hood;if(!h) continue;
   if(!u.bay&&!u.noBay&&!u.prep&&u.car&&u.car.eng&&near(g)){u.prep=true;warmOn=true;prepare(u.car);}
-  if(h.rotation.x<-.15&&!u.bay&&!u.noBay){try{const e=engineMesh(u.car,{group:g});g.add(e);u.bay=e;built++;for(const k in e.userData.anchors) if(u.anchors[k]) u.anchors[k].position.copy(e.userData.anchors[k]);}catch(err){u.noBay=true;console.error('moteur de baie',err);}}
+  /* Baie moteur construite À L'AVANCE, cachée, dès que le moteur est préparé et la voiture proche : ses programmes (shaders) sont
+     compilés tout de suite ; l'ouverture du capot n'a plus qu'à l'afficher. Avant, une trentaine de programmes étaient compilés
+     dans l'image même de l'ouverture : la première ouverture de capot de la partie saccadait (≈ 0,5 s mesurées). */
+  if(!u.bay&&!u.noBay&&u.car&&u.car.eng&&ECACHE[u.car.eng.id]&&near(g)) buildBay(g,u,false);
+  if(h.rotation.x<-.15&&!u.bay&&!u.noBay) buildBay(g,u,true);
+  if(u.bay){const montrer=h.rotation.x<-.02;if(u.bay.visible!==montrer) u.bay.visible=montrer;}
   updateRod(g);
   for(const n of ['FL','FR']){const w=g.getObjectByName('w'+n);if(w&&u.brakes[n]) u.brakes[n].rotation.y=w.rotation.y+(n==='FR'?PI:0);}}}
 
@@ -740,6 +761,9 @@ function prepare(car){
  const id=car&&car.eng&&car.eng.id;if(!id||ECACHE[id]||PREP.has(id)) return;
  PREP.set(id,engineJob(car));}
 let warmOn=false;
+/* la précompilation commence dès l'ouverture du mode (un matériau par image, en tâche de fond) : sinon elle n'avait lieu qu'en
+   approchant d'une voiture, et la toute première ouverture de capot de la partie saccadait (≈ 0,5 s mesurées) */
+MW.on('open',()=>{warmOn=true;});MW.on('start',()=>{warmOn=true;});
 /* précompilation des programmes de la baie (matières standard à couleurs de sommets, plastiques, bocaux…) : un matériau par image,
    dans la vraie scène (même éclairage, donc mêmes programmes), pour qu'aucune compilation ne tombe à l'ouverture du capot */
 const WARM={list:null,i:0,grp:null};
@@ -762,9 +786,25 @@ function pumpPrep(dt){
  for(const [id,job] of PREP){
   let r;
   do{try{r=job.next();}catch(err){console.error('préparation du moteur',err);PREP.delete(id);break;}
-   if(r.done){PREP.delete(id);break;}
+   if(r.done){PREP.delete(id);uploadEngine(r.value);break;}
   }while(performance.now()-t0<PREP_MS);
   if(performance.now()-t0>=PREP_MS) break;}}
+/* Envoie à l'avance les géométries du moteur préparé à la carte graphique, par un rendu hors écran dans une cible de 1 × 1 pixel.
+   Sans cela, c'est le premier affichage de la baie, à l'ouverture du capot, qui le faisait pendant l'image : la toute première
+   ouverture de capot de la partie saccadait (≈ 0,5 s mesurées en rendu logiciel). Les géométries sont partagées : rien n'est copié. */
+let UPL=null;
+function uploadEngine(c){
+ const R=MW.renderer&&MW.renderer();
+ if(!R||!MW.cam||!c||!c.buckets) return;
+ if(!UPL) UPL={scene:new T.Scene(),rt:new T.WebGLRenderTarget(1,1),mat:new T.MeshBasicMaterial({vertexColors:true})};
+ const ms=[];
+ for(const b of c.buckets) ms.push(new T.Mesh(b.g,UPL.mat));
+ for(const k in c.sep) for(const b of c.sep[k]) ms.push(new T.Mesh(b.g,UPL.mat));
+ for(const m of ms){m.frustumCulled=false;UPL.scene.add(m);}
+ const avant=R.getRenderTarget();
+ try{R.setRenderTarget(UPL.rt);R.render(UPL.scene,MW.cam);}catch(e){/* envoi anticipé facultatif */}
+ finally{R.setRenderTarget(avant);}
+ for(const m of ms) UPL.scene.remove(m);}
 function engineRelease(id){const c=ECACHE[id];if(!c) return;if(--c.refs>0) return;for(const b of c.buckets) b.g.dispose();for(const k in c.sep) for(const b of c.sep[k]) b.g.dispose();delete ECACHE[id];}
 const EMAT=new Map();
 const emat=b=>{const k=b.color+'|'+b.rough+'|'+b.metal+(b.vc?'v':'');let m=EMAT.get(k);if(!m){m=new T.MeshStandardMaterial(b.vc?{vertexColors:true,roughness:Math.max(.5,b.rough),metalness:Math.min(.2,b.metal)}:{color:new T.Color(b.color).multiplyScalar(1.7),roughness:Math.max(.5,b.rough),metalness:Math.min(.2,b.metal)});EMAT.set(k,m);}return m;};
@@ -965,7 +1005,7 @@ const api={list:CARS,ENG,get:GET,ids:()=>CARS.map(c=>c.id),byCat,pool,pick,tuple
  /* termine tout de suite la préparation à l'avance (moteurs des voitures proches, programmes de la baie) : outil de test, le jeu la fait image par image */
  prechauffer:()=>{for(const [id,job] of [...PREP]){let r;do{r=job.next();}while(!r.done);PREP.delete(id);}
   if(warmOn){let n=0;while(n++<200&&(WARM.list===null||WARM.i<WARM.list.length||WARM.grp)&&WARM.i<1e9) warmStep();}return true;},
- stats:()=>({prep:PREP.size,warm:WARM.i,warmOn,geo:Object.keys(GEO).length,engines:Object.keys(ECACHE),built,freed,live:LIVE.size,engBuilt}),
+ precompileHidden,stats:()=>({prep:PREP.size,warm:WARM.i,warmOn,geo:Object.keys(GEO).length,engines:Object.keys(ECACHE),built,freed,live:LIVE.size,engBuilt}),
  track,
  /* points d'interaction du capot, de la cabine et des roues autour de la voiture posée (décalages locaux {x,z} : x = côté gauche, z = avant) */
  pts(c){c=GET(c);const G=buildGeo(c),hw=G.hw;
