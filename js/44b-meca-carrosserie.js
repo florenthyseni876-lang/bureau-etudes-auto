@@ -531,12 +531,11 @@ function anneau_habitacle(S,z){
   const x=xc*(1-k/4);
   demi.push([x,S.toitY(g,x)]);
  }
- /* de la gauche vers la droite en passant par le toit ; la base est doublée pour que le fond (caché dans la coque) n'influence pas les normales du flanc */
+ /* de la gauche vers la droite en passant par le toit ; le tronçon de fond (caché dans la coque) n'est pas dessiné */
  const pts=[];
  for(let i=demi.length-1;i>=0;i--) pts.push([-demi[i][0],demi[i][1]]);
- pts.push([-demi[0][0],demi[0][1]],[demi[0][0],demi[0][1]]);
  for(let i=0;i<demi.length;i++) pts.push(demi[i]);
- return {z,pts,closed:true};
+ return {z,pts,closed:true,saut:[demi.length-1]};
 }
 
 function habitacle(S){
