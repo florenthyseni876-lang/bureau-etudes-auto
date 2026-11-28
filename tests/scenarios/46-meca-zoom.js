@@ -52,21 +52,21 @@ module.exports = async function mecaZoom(page, env) {
     __mw.teleport(x, z, Math.atan2(p.x - x, p.z - z), .1);
     MWG.ensure(c);
   });
-  const viser = (id) => e((id) => {   // à côté de la cible, caméra braquée dessus
+  const viser = (id, avant) => e(([id, avant]) => {   // à côté de la cible (ou devant la voiture pour la baie moteur), caméra braquée dessus
     const r = MWG.rig(), t = r.tg.find(q => q.id === id), v = new THREE.Vector3();
     const o = typeof t.o === 'function' ? t.o() : t.o;
     if (t.off) v.copy(t.off).applyMatrix4(o.matrixWorld); else o.getWorldPosition(v);
-    const p = r.p, side = new THREE.Vector3(Math.cos(p.ry), 0, -Math.sin(p.ry));
-    const x = v.x + side.x * .9, z = v.z + side.z * .9, dx = v.x - x, dz = v.z - z;
+    const p = r.p, side = avant ? new THREE.Vector3(Math.sin(p.ry), 0, Math.cos(p.ry)) : new THREE.Vector3(Math.cos(p.ry), 0, -Math.sin(p.ry));
+    const d = avant ? 1.5 : .9, x = v.x + side.x * d, z = v.z + side.z * d, dx = v.x - x, dz = v.z - z;
     __mw.teleport(x, z, Math.atan2(dx, dz), Math.atan2(v.y - 1.7, Math.hypot(dx, dz)));
-  }, id);
+  }, [id, avant]);
   const attendreLevage = (haut) => attendreCondition(page, h => { const y = __mwj.meshY(__mwj.jobs()[0]); return h ? y > 1.6 : y < .3; },
     'le pont ne monte / ne descend pas', 60000, haut);
   // entre en vue rapprochée avec la touche E, la cible étant visée au centre de l'écran
-  const entrerZoom = async (id) => {
+  const entrerZoom = async (id, avant) => {
     // jusqu'à 3 essais : sur certaines voitures la visée peut glisser vers une cible voisine entre la vérification et l'appui sur E
     for (let essai = 0; essai < 3; essai++) {
-      await viser(id);
+      await viser(id, avant);
       await attendreCondition(page, id => MWG.aim() && MWG.aim().t.id === id, `la cible « ${id} » n'est pas visée`, 20000, id);
       await attendre(150);
       if (!(await e(id => MWG.aim() && MWG.aim().t.id === id, id))) continue;
@@ -208,7 +208,7 @@ module.exports = async function mecaZoom(page, env) {
     await attendreCondition(page, m => !!MWG.rig().g.userData.bay && MWG.rig().tg.some(t => new RegExp(m).test(t.id)), `${nom} : cibles introuvables sous le capot`, 20000, motif);
     await attendre(500);
     const id = await e(m => MWG.rig().tg.find(t => new RegExp(m).test(t.id)).id, motif);
-    await entrerZoom(id);
+    await entrerZoom(id, true);
     await photo('capot-' + nom);
     await page.keyboard.press('Escape');
     await inactif(`${nom} : Échap ne ramène pas la vue normale`);
