@@ -63,10 +63,10 @@ module.exports = async function mecaZoom(page, env) {
   const attendreLevage = (haut) => attendreCondition(page, h => { const y = __mwj.meshY(__mwj.jobs()[0]); return h ? y > 1.6 : y < .3; },
     'le pont ne monte / ne descend pas', 60000, haut);
   // entre en vue rapprochée avec la touche E, la cible étant visée au centre de l'écran
-  const entrerZoom = async (id, avant) => {
+  const entrerZoom = async (id, devant) => {
     // jusqu'à 3 essais : sur certaines voitures la visée peut glisser vers une cible voisine entre la vérification et l'appui sur E
     for (let essai = 0; essai < 3; essai++) {
-      await viser(id, avant);
+      await viser(id, devant);
       await attendreCondition(page, id => MWG.aim() && MWG.aim().t.id === id, `la cible « ${id} » n'est pas visée`, 20000, id);
       await attendre(150);
       if (!(await e(id => MWG.aim() && MWG.aim().t.id === id, id))) continue;
