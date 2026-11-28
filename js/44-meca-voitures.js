@@ -287,7 +287,7 @@ function envCube(){
   const t=new T.CubeTexture(faces);t.needsUpdate=true;return t;});}
 const paintMat=c=>mat('p'+c,()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.1,combine:T.MixOperation,color:softPaint(c),shininess:90,specular:0x555555,side:T.DoubleSide}));
 const MATS={
- glass:()=>mat('glass',()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.42,combine:T.MixOperation,color:0x1a2733,shininess:120,specular:0xbbccdd,transparent:true,opacity:.6,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})),
+ glass:()=>mat('glass',()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.55,combine:T.MixOperation,color:0x22323f,shininess:120,specular:0xbbccdd,transparent:true,opacity:.6,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})),
  dark:()=>mat('dark',()=>new T.MeshLambertMaterial({color:0x17181b,side:T.DoubleSide})),
  trim:()=>mat('trim',()=>new T.MeshPhongMaterial({color:0x1c1e22,shininess:28,specular:0x2c2c2c,side:T.DoubleSide})),
  chrome:()=>mat('chrome',()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.45,combine:T.MixOperation,color:0xc4c8ce,shininess:90,specular:0xdddddd})),
@@ -470,7 +470,7 @@ function buildGeo(car){
   coolant:[.3,.8,bayZ-.2],washer:[-.6,.55,bayZ+.35],brakeFluid:[.36,.78,lidLo+.06],radiator:[0,.5,lidHi-.1],oilCap:[0,.95,bayZ],dipstick:[.2,.8,bayZ],alternator:[.3,.4,bayZ+.1],
   hoodPivot:[0,pivY,lidLo],cabin:[sx,.95,zSeat],headL:headPos,tailL:tailPos,wiperD:wiperPos.slice(0,3)};
  const eZc=car.loc==='front'?(car.ori==='T'?zc+.3:zc+.5):bayZ;
- const CH=MWCH.build(car,{gc,hw,W,L,tF,tR,afz,arz,zf,zr,wxF:hw-tF.w/2-.015,wxR:hw-tR.w/2-.015,eZ:eZc,exX,zc,fuelZ,ubel});
+ const CH=MWCH.build(car,{topF:Math.max(top(afz),Math.min(top(afz)+.3,S.gdz(afz))),gc,hw,W,L,tF,tR,afz,arz,zf,zr,wxF:hw-tF.w/2-.015,wxR:hw-tR.w/2-.015,eZ:eZc,exX,zc,fuelZ,ubel});
  for(const k in CH.anchors) anchors[k]=CH.anchors[k];
  const interX=merge(inter),interF=merge(inter.concat(cardP)),trimX=merge(trim.concat(dark,B.wiper)),trimF=merge(trim.concat(dark,B.wiper,B.bladeD)),doorZ=[dz0,dRear];
  return (GEO[car.id]={S,nTranches:S.nTranches,ch:CH,paint:merge(paint),dark:vide(),trim:trimF,trimX,interX,chrome:merge(chrome),glass:merge(glass),head:merge(head),tail:merge(tail),amber:merge(amber),inter:interF,
@@ -511,7 +511,7 @@ function makeCar(car,o){
  const hood=new T.Group();hood.name='hood';hood.position.set(0,G.pivY,G.lidLo);hood.add(mesh(G.hoodTop,pm));const hoodUnder=mesh(G.hoodUnder,MATS.hoodUnder());hood.add(hoodUnder);g.add(hood);
  /* plaques */
  const text=o.plate||plateFromPool(),pmat=plateMat(text),pf=mesh(GEOM_PLATE,pmat),pr=mesh(GEOM_PLATE,pmat);
- pf.position.set(G.plateF.x,G.plateF.y,G.plateF.z);pr.position.set(G.plateR.x,G.plateR.y,G.plateR.z);pr.rotation.y=PI;g.add(pf,pr);
+ pf.position.set(G.plateF.x,G.plateF.y,G.plateF.z);pr.position.set(G.plateR.x,G.plateR.y,G.plateR.z);pr.rotation.y=PI;pf.rotation.x=G.plateF.rx||0;pr.rotation.x=G.plateR.rx||0;g.add(pf,pr);
  /* roues et freins */
  const nn=(car.cat==='pop'&&car.body!=='sedan'&&car.kind==='citadine')?4:5;   /* nombre d'écrous par roue (comme js/46) */
  const wg=(front,s)=>{const t=front?G.tF:G.tR,wgo=wheelGeo(t,styleJante(car),car.rimC,nn);return {t,wgo};};

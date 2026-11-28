@@ -16,6 +16,7 @@
          queue  : 'barre' | 'verticale' | 'griffes' | 'trois' | 'rond' | 'enveloppe'                    (feux arrière)
          nF, nR : arrondi du plan à l'avant et à l'arrière (2 = ellipse, 3,5 = presque carré)
          cintre : rétrécissement du flanc vers le toit ; pli : rainure le long du flanc ; ailes : élargissement des ailes
+         lampe, calandre, prise : retouches du visage, par exemple lampe:{xo:.8,h:.07} (voir VISAGES)
    4. Les tests (tests/scenarios/43-meca-formes.js et 46-meca-lissage.js) vérifient dimensions officielles, lissage et pièces qui se traversent.
 
    ═══ API `MWBODY` ═══
@@ -205,7 +206,7 @@ const outils={tf,bxg,cyg,cyx,cyz,merge,loft,curveFn,sstep,V3,ellipsoide,nappe,tu
    hauteurs : fractions de H (hn nez, hb ceinture, hd coffre, rb arrière du toit, fb bombé du pare-brise)
    autres : pill montants de porte, cp prolongement de la vitre latérale, roofW largeur du toit ÷ ceinture, lidR longueur du capot arrière */
 const DEFAUT={
- uc:.275,uf:.465,ur:.745,ub:.955,hn:.53,hb:.645,hd:.665,rb:.35,fb:.46,pill:[.50],cp:.04,roofW:.80,
+ uc:.275,uf:.465,ur:.745,ub:.955,hn:.55,hb:.645,hd:.665,rb:.35,fb:.46,pill:[.50],cp:.04,roofW:.80,
  nF:2.8,nR:2.8,eF:.30,eR:.30,cintre:.05,pli:.011,ailes:.012,taille:.012,bombe:.010,
  visage:'std',queue:'barre',
 };
@@ -225,33 +226,33 @@ const FAMILLES={
 };
 /* retouches par voiture, d'après les profils réels */
 const MODELES={
- clio4:{visage:'std',queue:'enveloppe'},
- clio5:{visage:'pointu',queue:'enveloppe'},
- p208:{visage:'pointu',queue:'griffes',uc:.28,uf:.46},
- p308:{visage:'pointu',queue:'griffes'},
- c3:{visage:'rond',queue:'barre',hb:.66,roofW:.84},
- sandero:{visage:'std',queue:'barre'},
- megane3:{visage:'std',queue:'enveloppe'},
- golf7:{visage:'std',queue:'barre',uf:.47},
- yaris3:{uc:.265,uf:.45,ur:.76,visage:'rond'},
- fiesta7:{visage:'std',queue:'barre'},
- corsa6:{visage:'pointu',queue:'barre'},
- kangoo2:{uc:.20,uf:.37},
- partner2:{uc:.21,uf:.375},
- fiat500:{uc:.265,uf:.43,ur:.80,ub:.975,visage:'rond',queue:'rond'},
- p206:{uc:.26,uf:.45,ur:.75,ub:.95,visage:'std',queue:'enveloppe'},
- captur2:{uc:.285,uf:.46,ur:.84,visage:'suv',queue:'enveloppe'},
- p3008:{uc:.31,uf:.50,ur:.85,visage:'suv',queue:'griffes'},
- duster2:{uc:.30,uf:.47,ur:.855,queue:'barre'},
- tiguan2:{uc:.31,uf:.485,ur:.855,queue:'barre'},
+ clio4:{visage:'std',queue:'enveloppe',hb:.655,hd:.675,rb:.38},
+ clio5:{visage:'pointu',queue:'enveloppe',hb:.65,rb:.36,hn:.54},
+ p208:{visage:'pointu',queue:'griffes',uc:.285,uf:.47,ur:.74,rb:.30,hb:.665,hn:.545,roofW:.78,cp:.05},
+ p308:{visage:'pointu',queue:'griffes',uc:.29,uf:.485,ur:.765,rb:.42,hb:.645},
+ c3:{visage:'rond',queue:'barre',uf:.45,ur:.78,rb:.58,hb:.675,hn:.55,roofW:.85,lampe:{h:.09}},
+ sandero:{visage:'std',queue:'barre',rb:.52,hb:.665,roofW:.83},
+ megane3:{visage:'std',queue:'enveloppe',ur:.75,ub:.95,rb:.36,uc:.285},
+ golf7:{visage:'std',queue:'barre',uf:.48,ur:.775,rb:.48,hb:.64,hd:.675,roofW:.82},
+ yaris3:{uc:.265,uf:.45,ur:.76,visage:'rond',rb:.45,hb:.665},
+ fiesta7:{visage:'std',queue:'barre',uc:.28,uf:.47,rb:.40,hb:.65},
+ corsa6:{visage:'pointu',queue:'barre',uc:.28,uf:.475,rb:.36,hb:.655,hn:.55},
+ kangoo2:{uc:.20,uf:.37,lampe:{h:.17}},
+ partner2:{uc:.21,uf:.375,lampe:{h:.15}},
+ fiat500:{uc:.265,uf:.43,ur:.80,ub:.975,visage:'rond',queue:'rond',hb:.64},
+ p206:{uc:.26,uf:.45,ur:.75,ub:.95,visage:'std',queue:'enveloppe',rb:.4},
+ captur2:{uc:.285,uf:.46,ur:.84,visage:'suv',queue:'enveloppe',roofW:.82},
+ p3008:{uc:.31,uf:.50,ur:.85,visage:'suv',queue:'griffes',rb:.55},
+ duster2:{uc:.30,uf:.47,ur:.855,queue:'barre',roofW:.84,rb:.7},
+ tiguan2:{uc:.31,uf:.485,ur:.855,queue:'barre',rb:.65},
  xc60:{uc:.34,uf:.51,ur:.845,visage:'prestige',queue:'verticale'},
- focus4:{visage:'pointu',queue:'barre'},
+ focus4:{visage:'pointu',queue:'barre',uc:.30,uf:.49,ur:.76,rb:.42,hb:.64},
  octavia4:{uc:.335,uf:.505,ur:.88,ub:.975,visage:'std'},
- zoe:{visage:'ferme',queue:'barre'},
- berlingo3:{uc:.22,uf:.38},
- bmw320d:{visage:'prestige',queue:'barre'},
+ zoe:{visage:'ferme',queue:'barre',rb:.5,hb:.66},
+ berlingo3:{uc:.22,uf:.38,lampe:{h:.15}},
+ bmw320d:{visage:'prestige',queue:'barre',uc:.40,uf:.555},
  c220d:{uc:.395,uf:.55,ur:.71,ub:.815,visage:'prestige',queue:'barre'},
- a4b9:{visage:'prestige',queue:'barre'},
+ a4b9:{visage:'prestige',queue:'barre',uc:.385,uf:.545,ur:.72},
  mustang:{uc:.43,uf:.60,ur:.72,ub:.87,hn:.50,hb:.66,hd:.67,visage:'sport',queue:'trois',nF:3.2},
  a6c8:{uc:.40,uf:.56,ur:.73,ub:.83,visage:'prestige'},
  m3g80:{uc:.39,uf:.545,ur:.715,ub:.82,visage:'sport'},
@@ -259,7 +260,7 @@ const MODELES={
  meganers:{uc:.30,uf:.50,ur:.76,ub:.945,visage:'sport'},
  golfgti:{uc:.28,uf:.47,ur:.74,visage:'sport'},
  rs3:{uc:.285,uf:.48,ur:.745,visage:'sport'},
- huracan:{uc:.32,uf:.52,ur:.60,ub:.68,visage:'sport'},
+ huracan:{uc:.32,uf:.52,ur:.60,ub:.68,visage:'sport',lampe:{xo:.78,h:.06,pente:.02},calandre:{w:.3,h:.04}},
  a110:{uc:.31,uf:.49,ur:.64,ub:.72,visage:'rond',queue:'enveloppe'},
  cayman:{uc:.32,uf:.50,ur:.64,ub:.74,visage:'rond'},
  p911:{uc:.325,uf:.52,ur:.63,ub:.81,visage:'rond',queue:'enveloppe'},
@@ -285,7 +286,7 @@ function mise_en_place(car,base){
  S.wheels=[[S.afz,S.tF],[S.arz,S.tR]];
  S.rearLid=car.loc!=='front';
  S.archR=t=>t.rt+.045;
- S.guard=t=>2*t.rt+.115;
+ S.guard=t=>2*t.rt+.085;
  profil_central(S);
  plan_et_dessous(S);
  return S;
@@ -418,7 +419,25 @@ function coque(S){
  S.zs=tranches(S);
  S.nTranches=S.zs.length;
  const rings=S.zs.map(z=>anneau(S,z,z>=S.lidLo-.0005&&z<=S.lidHi+.0005));
- return loft(rings);
+ const g=loft(rings);
+ redresser_les_bouts(g,rings.length,rings[0].pts.length);
+ return g;
+}
+
+/* aux deux extrémités la section se réduit à un point : sa normale est mal définie, on la met à l'horizontale (vers l'avant ou l'arrière) */
+function redresser_les_bouts(g,nRings,K){
+ const nor=g.attributes.normal;
+ for(let r=0;r<1;r++){
+  const k=1;
+  for(const [ring,sens] of [[r,-1],[nRings-1-r,1]]){
+   for(let j=0;j<K;j++){
+    const i=ring*K+j;
+    const nx=nor.getX(i)*(1-k),ny=nor.getY(i)*(1-k),nz=nor.getZ(i)*(1-k)+sens*k,l=Math.hypot(nx,ny,nz)||1;
+    nor.setXYZ(i,nx/l,ny/l,nz/l);
+   }
+  }
+ }
+ nor.needsUpdate=true;
 }
 
 /* abscisse x de la surface latérale à la hauteur y (côté +x), pour poser joints et poignées sur la tôle */
@@ -501,17 +520,19 @@ function anneau_habitacle(S,z){
   demi.push([x_habitacle(S,g,y),y]);
  }
  const xc=g.wt-g.cc;
- for(let k=1;k<=4;k++){
-  const a=k/4*PI/2;
+ for(let k=1;k<=6;k++){
+  const a=k/6*PI/2;
   const x=xc+g.cc*Math.cos(a);
   demi.push([x,S.toitY(g,Math.min(x,g.wt))-g.cc*(1-Math.sin(a))]);
  }
  for(let k=1;k<=3;k++){
-  const x=xc*(1-k/3);
+  const x=xc*(1-k/4);
   demi.push([x,S.toitY(g,x)]);
  }
+ /* de la gauche vers la droite en passant par le toit ; la base est doublée pour que le fond (caché dans la coque) n'influence pas les normales du flanc */
  const pts=[];
  for(let i=demi.length-1;i>=0;i--) pts.push([-demi[i][0],demi[i][1]]);
+ pts.push([-demi[0][0],demi[0][1]],[demi[0][0],demi[0][1]]);
  for(let i=0;i<demi.length;i++) pts.push(demi[i]);
  return {z,pts,closed:true};
 }
@@ -587,12 +608,14 @@ function vitres(S,sortie){
 function lissage(S){
  let somme=0,n=0,pire=0;
  for(const g of [coque(S),habitacle(S)]){
-  const nor=g.attributes.normal.array,ix=g.index.array,vu=new Set();
+  const nor=g.attributes.normal.array,pos=g.attributes.position.array,ix=g.index.array,vu=new Set();
   for(let i=0;i<ix.length;i+=3){
    for(let k=0;k<3;k++){
     const a=ix[i+k],b=ix[i+(k+1)%3],cle=a<b?a*1e6+b:b*1e6+a;
     if(vu.has(cle)) continue;
     vu.add(cle);
+    /* une arête de longueur nulle (sommets doublés exprès) ne sépare pas deux points de la surface */
+    if(Math.hypot(pos[3*a]-pos[3*b],pos[3*a+1]-pos[3*b+1],pos[3*a+2]-pos[3*b+2])<1e-6) continue;
     const d=nor[3*a]*nor[3*b]+nor[3*a+1]*nor[3*b+1]+nor[3*a+2]*nor[3*b+2];
     const ang=Math.acos(clamp(d,-1,1))*180/PI;
     if(!isFinite(ang)) continue;
@@ -705,6 +728,10 @@ function dans_la_tole(S,front,xa,y){
    (sinon, sur les coins arrondis, la plaque serait presque dans le plan de la tôle) ; renvoie une géométrie */
 function applique(S,front,fn,nu,nv,relief){
  const dir=front?1:-1;
+ /* une maille tous les 3 cm au plus, pour que la plaque épouse la courbure de la tôle sans la traverser */
+ const a=fn(0,0),b=fn(1,0),c=fn(0,1);
+ nu=Math.min(40,Math.max(nu,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/.03)));
+ nv=Math.min(40,Math.max(nv,Math.ceil(Math.hypot(c[0]-a[0],c[1]-a[1])/.03)));
  return nappe(nu,nv,(s,t)=>{
   const p=fn(s,t),sg=p[0]<0?-1:1;
   const q=dans_la_tole(S,front,Math.abs(p[0]),p[1]);
@@ -748,7 +775,7 @@ const VISAGES={
 
 /* niveaux de relief au-dessus de la tôle (m) : deux pièces de matières différentes sont toujours séparées d'au moins 8 mm,
    sinon leurs faces seraient quasi confondues (scintillement et « faces superposées ») */
-const NIV={fond:.008,bord:.016,verre:.024,saillie:.032};
+const NIV={fond:.008,bord:.018,verre:.028,saillie:.038};
 
 function lampe_avant(S,o,v,yh,sg){
  const hw=S.hw,L=v.lampe;
@@ -792,8 +819,8 @@ function feux_de_jour(S,o,v,c,sg){
 function calandre(S,o,v,yh){
  const g=v.calandre,hw=S.hw;
  if(g.w<=0) return;
- const yt=yh-v.lampe.h-g.bas+.02,yb=yt-g.h;
- const w=hw*g.w;
+ const yt=yh-.01,yb=yt-g.h;
+ const w=Math.min(hw*g.w,hw*v.lampe.xi-.035);
  o.dark.push(applique(S,true,quad([[-w,yt],[w,yt],[w*.94,yb],[-w*.94,yb]]),12,3,NIV.fond));
  for(let k=0;k<g.barres;k++){
   const y=yt-(k+.5)*g.h/g.barres;
@@ -807,7 +834,7 @@ function calandre(S,o,v,yh){
 }
 
 function prise_d_air(S,o,v){
- const p=v.prise,hw=S.hw,y0=S.gc+.15,y1=y0+p.h;
+ const p=v.prise,hw=S.hw,y0=S.gc+.14,y1=y0+p.h;
  const w=hw*p.w;
  o.dark.push(applique(S,true,quad([[-w,y1],[w,y1],[w*.9,y0],[-w*.9,y0]]),14,3,NIV.fond));
  for(const sg of [-1,1]){
@@ -818,13 +845,22 @@ function prise_d_air(S,o,v){
  o.trim.push(applique(S,true,quad([[-hw*.9,y0-.02],[hw*.9,y0-.02],[hw*.9,y0-.055],[-hw*.9,y0-.055]]),16,1,NIV.bord));
 }
 
+/* bas de pare-chocs en plastique noir sur toute la largeur : donne au visage deux tons, comme sur les voitures réelles */
+function jupe(S,o,front,y0,h){
+ const hw=S.hw*.97;
+ o.trim.push(applique(S,front,quad([[-hw,y0+h],[hw,y0+h],[hw,y0],[-hw,y0]]),24,2,NIV.fond));
+}
+
 function visage(S,o){
- const v=VISAGES[S.sh.visage]||VISAGES.std;
- const yh=Math.max(S.gc+.46,S.hn-.07);
+ const base=VISAGES[S.sh.visage]||VISAGES.std;
+ const v={lampe:Object.assign({},base.lampe,S.sh.lampe),calandre:Object.assign({},base.calandre,S.sh.calandre),
+  prise:Object.assign({},base.prise,S.sh.prise),drl:S.sh.drl||base.drl};
+ const yh=Math.min(Math.max(S.gc+.46,S.hn-.07),S.hn-.04);
  S.yPhare=yh;
  const cotes=[1,-1].map(sg=>lampe_avant(S,o,v,yh,sg));
  [1,-1].forEach((sg,i)=>feux_de_jour(S,o,v,cotes[i],sg));
  calandre(S,o,v,yh);
+ jupe(S,o,true,S.gc+.1,.1);
  prise_d_air(S,o,v);
  const c=cotes[0];
  S.headPos=[(c[0][0]+c[1][0])/2*.8,yh-v.lampe.h*.5,z_bout(S,true,Math.abs(c[0][0]),yh-v.lampe.h*.5)+NIV.verre];
@@ -872,6 +908,7 @@ function feux_arriere(S,o){
  }
  S.tailPos=[hw*.68,ty,z_bout(S,false,hw*.68,ty)-.02];
  const base=S.gc+.22;
+ jupe(S,o,false,S.gc+.1,.1);
  o.dark.push(applique(S,false,quad([[-hw*.9,base+.03],[hw*.9,base+.03],[hw*.84,base-.06],[-hw*.84,base-.06]]),14,2,NIV.fond));
  o.trim.push(applique(S,false,quad([[-hw*.88,base-.07],[hw*.88,base-.07],[hw*.88,base-.1],[-hw*.88,base-.1]]),14,1,NIV.bord));
 }
@@ -891,11 +928,19 @@ function echappement(S,o){
 
 /* plaques d'immatriculation : emplacement sur la face, avec leur cadre sombre */
 function plaques(S,o){
- const {gc,hw}=S;
- const pyF=Math.max(gc+.3,(S.yb(S.zf-.15)+S.top(S.zf-.15))/2-.04);
+ const {gc}=S;
+ const pyF=gc+.33;
  const pyR=(S.top(S.zr+.12)+S.yb(S.zr+.12))/2+.03;
- S.plateF={x:0,y:pyF,z:z_bout(S,true,.26,pyF)+NIV.fond};
- S.plateR={x:0,y:pyR,z:z_bout(S,false,.26,pyR)-NIV.fond};
+ /* inclinaison : la plaque suit la pente de la tôle à cet endroit (rotation autour de x, en radians) */
+ const pente=(front,y)=>Math.atan((z_bout(S,front,.1,y+.05)-z_bout(S,front,.1,y-.05))/.1);
+ /* la plaque est plane : on la pose devant le point le plus avancé de la tôle sous son emprise */
+ const devant=(front,y)=>{
+  let z=front?-9:9;
+  for(let x=0;x<=.27;x+=.045) for(const dy of [-.06,0,.06]) z=front?Math.max(z,z_bout(S,true,x,y+dy)):Math.min(z,z_bout(S,false,x,y+dy));
+  return z;
+ };
+ S.plateF={x:0,y:pyF,z:devant(true,pyF)+NIV.fond,rx:pente(true,pyF)};
+ S.plateR={x:0,y:pyR,z:devant(false,pyR)-NIV.fond,rx:pente(false,pyR)};
  o.dark.push(applique(S,true,quad([[-.29,pyF+.07],[.29,pyF+.07],[.29,pyF-.07],[-.29,pyF-.07]]),4,2,NIV.fond/2));
  o.dark.push(applique(S,false,quad([[-.29,pyR+.07],[.29,pyR+.07],[.29,pyR-.07],[-.29,pyR-.07]]),4,2,NIV.fond/2));
 }
@@ -947,12 +992,12 @@ function poignees(S,o){
 }
 
 function retroviseurs(S,o){
- const {hw,hb}=S,mz=S.zc-.03,my=hb+.1;
+ const {hw,hb}=S,mz=S.zc-.03,my=hb+.09;
  for(const sg of [-1,1]){
-  const gx=S.gz(mz).wg*.97,mx=sg*(hw+.1);
-  o.paint.push(ellipsoide(.048,.043,.092,mx,my,mz-.02,0,14));
+  const gx=S.gz(mz).wg*.97,mx=sg*(hw+.085);
+  o.paint.push(ellipsoide(.05,.045,.095,mx,my,mz-.02,0,14));
   o.dark.push(ellipsoide(.006,.036,.072,mx-sg*.004,my,mz-.03,0,10));
-  o.trim.push(tube([V3(sg*gx,hb-.005,mz+.01),V3(sg*(hw+.03),hb+.045,mz+.02),V3(mx,my-.03,mz+.02)],.011,5));
+  o.trim.push(tube([V3(sg*gx,hb-.005,mz+.01),V3(sg*(hw+.03),hb+.04,mz+.02),V3(mx,my-.03,mz+.02)],.017,6));
   o.amber.push(ellipsoide(.004,.016,.012,sg*(hw+.008),hb-.14,S.afz+S.archR(S.tF)+.12,0,8));
  }
 }
@@ -1047,7 +1092,7 @@ function essuie_glaces(S,o){
   const cx=sg*aw*.5,arr=sg>0?bladeD:wiper,wy=S.toitY(g,Math.abs(cx))+.024;
   arr.push(bxg(len,.012,.022,cx,wy,wz,th,0,0));
   arr.push(bxg(len*.96,.006,.01,cx,wy+.008,wz,th,0,0));
-  wiper.push(tube([V3(cx-sg*len*.32,S.top(S.zc)+.016,S.zc+.04),V3(cx,wy+.012,wz)],.008,4));
+  wiper.push(tube([V3(cx-sg*len*.32,S.top(S.zc+.04)+.012,S.zc+.04),V3(cx,wy+.012,wz)],.008,4));
   S.wiperPos=[aw*.5,wy+.004,wz,th];
  }
  S.wiperTh=th;
@@ -1087,5 +1132,5 @@ function build(car,base){
  return Object.assign(o,{S,hoodTop:c.hoodTop,hoodUnder:c.hoodUnder});
 }
 
-return {tools:outils,forme,build,lissage,profondeur,DEFAUT,FAMILLES,MODELES,_i:{mise_en_place,coque,capot,x_flanc,demi_section}};
+return {tools:outils,forme,build,lissage,profondeur,DEFAUT,FAMILLES,MODELES,_i:{mise_en_place,coque,habitacle,capot,x_flanc,demi_section}};
 })();

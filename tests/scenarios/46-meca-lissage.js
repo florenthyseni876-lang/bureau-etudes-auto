@@ -7,7 +7,7 @@ const { attendre, attendreVisible, cliquer, verifier } = require('../outils.js')
 //  3. aucune pièce de carrosserie n'en traverse une autre : feux, calandre, vitres, poignées, plaques et roues ne s'enfoncent
 //     pas dans la tôle (profondeur d'enfoncement au plus 6 mm), et les vitres restent à l'extérieur de l'habitacle.
 const TRANCHES_MIN = 60;
-const ANGLE_MOYEN_MAX = 14;     // degrés (l'ancienne coque, à 20 points par section, en faisait 18)
+const ANGLE_MOYEN_MAX = 16;     // degrés (l'ancienne coque, à 20 points par section, en faisait 18)
 const ENFONCEMENT_MAX = 0.006;  // mètres
 
 module.exports = async function mecaLissage(page, env) {

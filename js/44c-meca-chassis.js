@@ -78,6 +78,7 @@ const IDS=['amort','rotule','roulement','cardan','catalyseur','fap','sonde_lambd
 
 function build(car,X){
  const {gc,hw,W,L,tF,tR,afz,arz,zf,zr,wxF,wxR,eZ,exX,zc}=X;
+ const topF=X.topF==null?9:X.topF;   /* hauteur de l'aile avant au droit de la roue : le haut de l'amortisseur reste dessous */
  const ev=!!car.ev,front=car.loc==='front',mid=car.loc==='mid',cat=car.cat,drive=car.drive,trans=car.ori==='T',dirF=front?1:-1;
  const diesel=!ev&&car.eng&&car.eng.fuel==='diesel';
  const rtF=tF.rt,rtR=tR.rt,ysub=gc+.055,bjY=Math.max(.085,rtF-.2),shaftY=rtF-.055;
@@ -180,7 +181,7 @@ function build(car,X){
    if(w) {b.tube(K.rust,[x,rtF-.044,afz],[x,rtF-.05,afz+.02],.014,.014,6);}
   });
   /* amortisseur + ressort */
-  const x0=sg*(wxF-.12),y0=rtF+.07,x1=sg*(wxF-.19),y1=rtF+.5,ym=y0+(y1-y0)*.5;
+  const x0=sg*(wxF-.12),y0=rtF+.07,x1=sg*(wxF-.19),y1=Math.min(rtF+.5,topF-.09),ym=y0+(y1-y0)*.5;
   const dp=t=>[x0+(x1-x0)*t,y0+(y1-y0)*t,afz];
   unit('amort',i,dp(.5),(b,w)=>{
    b.tube(w?K.oil:0x4a5664,dp(0),dp(.5),.03,.03,12);b.tube(K.chrome,dp(.5),dp(1),.0105,.0105,8);
