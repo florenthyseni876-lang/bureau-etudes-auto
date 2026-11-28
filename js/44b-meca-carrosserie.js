@@ -413,7 +413,8 @@ function tranches(S){
   zset.add(+(S.lidLo+e).toFixed(4));
   zset.add(+(S.lidHi+e).toFixed(4));
  }
- return [...zset].filter(z=>z>=zr&&z<=zf).sort((a,b)=>a-b);
+ /* pas de tranche à moins de 5 mm du bout : le premier triangle serait un plan parfait, confondu avec n'importe quelle pièce plaquée dessus */
+ return [...zset].filter(z=>z>=zr&&z<=zf&&(z-zr<.0001||zf-z<.0001||(z-zr>.005&&zf-z>.005))).sort((a,b)=>a-b);
 }
 
 function coque(S){
