@@ -76,7 +76,7 @@ module.exports = async function mecaZoom(page, env) {
     }
     const avant = pos0;
     try { await page.waitForFunction(() => MWZ.ready(), null, { timeout: 30000 }); } catch (err) {
-      const d = await e(() => ({ st: MWZ.state(), aim: MWG.aim() && { t: MWG.aim().t.id, a: MWG.aim().a.key, why: MWG.aim().a.why || null } }));
+      const d = await e(id => ({ acts: MWG.acts(__mwj.jobs()[0]).filter(x => x.id === id).map(x => x.key + ':' + (x.why || '')), st: MWZ.state(), aim: MWG.aim() && { t: MWG.aim().t.id, a: MWG.aim().a.key, why: MWG.aim().a.why || null } }), id);
       throw new Error(`la caméra ne glisse pas vers le cadrage serré sur « ${id} » : ${JSON.stringify(d)}`);
     }
     await attendre(250);   // laisse dessiner les pastilles
