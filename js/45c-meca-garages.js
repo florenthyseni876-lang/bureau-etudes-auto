@@ -65,9 +65,9 @@ function signDraw(s){return (x,w,h)=>{
  if(s.t2){x.font=(s.serif?'':'600 ')+Math.round(h*.16)+'px '+(s.serif?fam:'Arial');if(s.serif){x.fillStyle=s.fg;}x.fillText(s.t2,w/2,h*.76);}
  if(s.stripes){x.fillStyle='#111';x.fillRect(0,h*.9,w,h*.1);x.fillStyle='#fff';for(let i=0;i<40;i++) if(i%2) x.fillRect(i*w/40,h*.9,w/40,h*.05);}
 };}
-const signPlane=(z,u,v,y,w,h,face,draw)=>{ // panneau lumineux plat contre un mur (intérieur ou extérieur)
- const tex=D.canvasTex(1024,Math.round(1024*h/w),(x,ww,hh)=>draw(x,ww,hh)),m=new T.Mesh(new T.PlaneGeometry(w,h),D.signMat(tex)),p=z.loc(u,v);
- const out={x:-z.n.x,z:-z.n.z},ry=face==='door'?Math.atan2(out.x,out.z):Math.atan2(z.n.x,z.n.z);m.position.set(p.x,y,p.z);m.rotation.y=ry;ctx.scene.add(m);return m;};
+const signPlane=(z,u,v,y,w,h,face,draw)=>{ // panneau lumineux plat contre un mur (intérieur ou extérieur) : atlas partagé (MWD.plaque)
+ const p=z.loc(u,v),out={x:-z.n.x,z:-z.n.z},ry=face==='door'?Math.atan2(out.x,out.z):Math.atan2(z.n.x,z.n.z);
+ D.plaque(w,h,p.x,y,p.z,ry,draw,1024);};
 
 /* ═══════ Un garage ═══════ */
 function garage(z){
@@ -404,7 +404,7 @@ for(const z of zones) if(z.type!=='garage'&&z.type!=='terrain') other(z);
 
 /* ═══════ Animation : les bras des ponts suivent la voiture ═══════ */
 D.animFn=(dt,P)=>{if(!lifts.length) return;let cars=null;
- for(const Lf of lifts){const p=Lf.p,near=Math.abs(P.x-p.x)<=45&&Math.abs(P.z-p.z)<=45,vis=Math.abs(P.x-p.x)<=26&&Math.abs(P.z-p.z)<=26;
+ for(const Lf of lifts){const p=Lf.p,near=Math.abs(P.x-p.x)<=45&&Math.abs(P.z-p.z)<=45,R_=Lf.carRef?16:8,vis=Math.abs(P.x-p.x)<=R_&&Math.abs(P.z-p.z)<=R_;/* pont vide : bras repliés, dessinés seulement tout près */
   if(Lf.vis!==vis){Lf.vis=vis;/* parties mobiles du pont : dessinées seulement à proximité (intérieur ou devant la porte) */for(const c of Lf.car) c.g.visible=vis;for(const a of Lf.arms){a.inn.visible=vis;a.out.visible=vis;}}
   if(!near) continue;if(!cars) cars=ctx.scene.children.filter(o=>o.userData&&o.userData.L&&o.isObject3D&&o.position);
   let cg=null;for(const c of cars) if(Math.abs(c.position.x-p.x)<.9&&Math.abs(c.position.z-p.z)<.9){cg=c;break;}
