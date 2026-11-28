@@ -627,12 +627,12 @@ function makeCar(car,o){
 
 /* ═══════════ 8. Suivi des voitures : capot ouvert → moteur construit ; voiture partie → moteur libéré ═══════════ */
 const LIVE=new Set();let built=0,freed=0;
-/* construit la baie moteur d'une voiture ; cachée (visible=false), on précompile ses programmes pendant qu'elle est rendue visible un instant */
+/* construit la baie moteur d'une voiture (à l'ouverture du capot) ; les programmes des parties encore cachées sont précompilés */
 function buildBay(g,u,visible){
  try{
   const e=engineMesh(u.car,{group:g});g.add(e);u.bay=e;built++;
   for(const k in e.userData.anchors) if(u.anchors[k]) u.anchors[k].position.copy(e.userData.anchors[k]);
-  if(!visible){precompileHidden(g);e.visible=false;}
+  precompileHidden(e);
  }catch(err){u.noBay=true;console.error('moteur de baie',err);}}
 /* Compile les programmes de TOUT ce qui est caché dans un groupe (baie, dessous du capot, pièces cachées…) : on les rend visibles le
    temps d'un renderer.compile() sur la vraie scène (mêmes lumières, donc mêmes programmes), puis on remet chaque objet comme avant. */
@@ -658,12 +658,8 @@ function track(){
   if(!g.parent){release(g);LIVE.delete(g);continue;}
   const h=u.hood;if(!h) continue;
   if(!u.bay&&!u.noBay&&!u.prep&&u.car&&u.car.eng&&near(g)){u.prep=true;warmOn=true;prepare(u.car);}
-  /* Baie moteur construite À L'AVANCE, cachée, dès que le moteur est préparé et la voiture proche : ses programmes (shaders) sont
-     compilés tout de suite ; l'ouverture du capot n'a plus qu'à l'afficher. Avant, une trentaine de programmes étaient compilés
-     dans l'image même de l'ouverture : la première ouverture de capot de la partie saccadait (≈ 0,5 s mesurées). */
-  if(!u.bay&&!u.noBay&&u.car&&u.car.eng&&ECACHE[u.car.eng.id]&&near(g)) buildBay(g,u,false);
   if(h.rotation.x<-.15&&!u.bay&&!u.noBay) buildBay(g,u,true);
-  if(u.bay){const montrer=h.rotation.x<-.02;if(u.bay.visible!==montrer) u.bay.visible=montrer;}
+
   updateRod(g);
   for(const n of ['FL','FR']){const w=g.getObjectByName('w'+n);if(w&&u.brakes[n]) u.brakes[n].rotation.y=w.rotation.y+(n==='FR'?PI:0);}}}
 

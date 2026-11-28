@@ -1134,7 +1134,7 @@ function precompileRig(r){
  const rd=MW.renderer&&MW.renderer();
  if(!rd||!MW.scene||!MW.cam||!r||!r.root) return;
  const caches=[];
- for(const racine of [r.root,r.g]) if(racine) racine.traverse(o=>{if(!o.visible){caches.push(o);o.visible=true;}}); /* rig et voiture */
+ r.root.traverse(o=>{if(!o.visible){caches.push(o);o.visible=true;}});
  try{rd.compile(MW.scene,MW.cam);}catch(e){/* compilation anticipée facultative */}
  for(const o of caches) o.visible=false;
  syncAll(true);}

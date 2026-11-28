@@ -208,6 +208,7 @@ function lampBuild(){
  LH.add(hm);LG.add(base,LP,LH);
  for(const o of [base,LP,hm]){o.castShadow=false;o.frustumCulled=false;}
  LL=new T.PointLight(0xffe9c4,0,6.5,2);LL.castShadow=false;
+ LG.position.set(0,-50,0);LL.position.set(0,-50,0); /* rangée sous le sol tant qu'elle ne sert pas (elle existe dès le départ) */
  MW.scene.add(LG);MW.scene.add(LL);LG.visible=false;}
 /* La lampe (et sa lumière, éteinte) est créée dès l'ouverture du mode, pas au premier capot ouvert : ajouter une lumière à la scène
    change le nombre de lumières, donc oblige three.js à recompiler les programmes de TOUT le décor ; c'était la cause principale de la

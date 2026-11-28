@@ -11256,12 +11256,12 @@ function makeCar(car,o){
 
 /* ═══════════ 8. Suivi des voitures : capot ouvert → moteur construit ; voiture partie → moteur libéré ═══════════ */
 const LIVE=new Set();let built=0,freed=0;
-/* construit la baie moteur d'une voiture ; cachée (visible=false), on précompile ses programmes pendant qu'elle est rendue visible un instant */
+/* construit la baie moteur d'une voiture (à l'ouverture du capot) ; les programmes des parties encore cachées sont précompilés */
 function buildBay(g,u,visible){
  try{
   const e=engineMesh(u.car,{group:g});g.add(e);u.bay=e;built++;
   for(const k in e.userData.anchors) if(u.anchors[k]) u.anchors[k].position.copy(e.userData.anchors[k]);
-  if(!visible){precompileHidden(g);e.visible=false;}
+  precompileHidden(e);
  }catch(err){u.noBay=true;console.error('moteur de baie',err);}}
 /* Compile les programmes de TOUT ce qui est caché dans un groupe (baie, dessous du capot, pièces cachées…) : on les rend visibles le
    temps d'un renderer.compile() sur la vraie scène (mêmes lumières, donc mêmes programmes), puis on remet chaque objet comme avant. */
@@ -11287,12 +11287,8 @@ function track(){
   if(!g.parent){release(g);LIVE.delete(g);continue;}
   const h=u.hood;if(!h) continue;
   if(!u.bay&&!u.noBay&&!u.prep&&u.car&&u.car.eng&&near(g)){u.prep=true;warmOn=true;prepare(u.car);}
-  /* Baie moteur construite À L'AVANCE, cachée, dès que le moteur est préparé et la voiture proche : ses programmes (shaders) sont
-     compilés tout de suite ; l'ouverture du capot n'a plus qu'à l'afficher. Avant, une trentaine de programmes étaient compilés
-     dans l'image même de l'ouverture : la première ouverture de capot de la partie saccadait (≈ 0,5 s mesurées). */
-  if(!u.bay&&!u.noBay&&u.car&&u.car.eng&&ECACHE[u.car.eng.id]&&near(g)) buildBay(g,u,false);
   if(h.rotation.x<-.15&&!u.bay&&!u.noBay) buildBay(g,u,true);
-  if(u.bay){const montrer=h.rotation.x<-.02;if(u.bay.visible!==montrer) u.bay.visible=montrer;}
+
   updateRod(g);
   for(const n of ['FL','FR']){const w=g.getObjectByName('w'+n);if(w&&u.brakes[n]) u.brakes[n].rotation.y=w.rotation.y+(n==='FR'?PI:0);}}}
 
@@ -14765,7 +14761,7 @@ function precompileRig(r){
  const rd=MW.renderer&&MW.renderer();
  if(!rd||!MW.scene||!MW.cam||!r||!r.root) return;
  const caches=[];
- for(const racine of [r.root,r.g]) if(racine) racine.traverse(o=>{if(!o.visible){caches.push(o);o.visible=true;}}); /* rig et voiture */
+ r.root.traverse(o=>{if(!o.visible){caches.push(o);o.visible=true;}});
  try{rd.compile(MW.scene,MW.cam);}catch(e){/* compilation anticipée facultative */}
  for(const o of caches) o.visible=false;
  syncAll(true);}
@@ -15092,6 +15088,7 @@ function lampBuild(){
  LH.add(hm);LG.add(base,LP,LH);
  for(const o of [base,LP,hm]){o.castShadow=false;o.frustumCulled=false;}
  LL=new T.PointLight(0xffe9c4,0,6.5,2);LL.castShadow=false;
+ LG.position.set(0,-50,0);LL.position.set(0,-50,0); /* rangée sous le sol tant qu'elle ne sert pas (elle existe dès le départ) */
  MW.scene.add(LG);MW.scene.add(LL);LG.visible=false;}
 /* La lampe (et sa lumière, éteinte) est créée dès l'ouverture du mode, pas au premier capot ouvert : ajouter une lumière à la scène
    change le nombre de lumières, donc oblige three.js à recompiler les programmes de TOUT le décor ; c'était la cause principale de la
