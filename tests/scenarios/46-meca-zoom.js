@@ -64,10 +64,17 @@ module.exports = async function mecaZoom(page, env) {
     'le pont ne monte / ne descend pas', 60000, haut);
   // entre en vue rapprochée avec la touche E, la cible étant visée au centre de l'écran
   const entrerZoom = async (id) => {
-    await viser(id);
-    await attendreCondition(page, id => MWG.aim() && MWG.aim().t.id === id, `la cible « ${id} » n'est pas visée`, 20000, id);
-    const avant = await e(() => ({ x: __mw.player().x, z: __mw.player().z }));
-    await page.keyboard.press('e');
+    // jusqu'à 3 essais : sur certaines voitures la visée peut glisser vers une cible voisine entre la vérification et l'appui sur E
+    for (let essai = 0; essai < 3; essai++) {
+      await viser(id);
+      await attendreCondition(page, id => MWG.aim() && MWG.aim().t.id === id, `la cible « ${id} » n'est pas visée`, 20000, id);
+      await attendre(150);
+      if (!(await e(id => MWG.aim() && MWG.aim().t.id === id, id))) continue;
+      var pos0 = await e(() => ({ x: __mw.player().x, z: __mw.player().z }));
+      await page.keyboard.press('e');
+      if (await page.waitForFunction(() => MWZ.active(), null, { timeout: 4000 }).then(() => true, () => false)) break;
+    }
+    const avant = pos0;
     try { await page.waitForFunction(() => MWZ.ready(), null, { timeout: 30000 }); } catch (err) {
       const d = await e(() => ({ st: MWZ.state(), aim: MWG.aim() && { t: MWG.aim().t.id, a: MWG.aim().a.key, why: MWG.aim().a.why || null } }));
       throw new Error(`la caméra ne glisse pas vers le cadrage serré sur « ${id} » : ${JSON.stringify(d)}`);
