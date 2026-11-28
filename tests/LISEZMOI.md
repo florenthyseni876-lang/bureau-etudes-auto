@@ -38,6 +38,7 @@ Chaque scénario est un fichier de `tests/scenarios/`, lancé dans un navigateur
 | `06-carriere-longue.js` | 40 ans simulés (160 trimestres) sans aucune valeur non finie. **Ignoré en mode rapide.** |
 | `07-atelier.js` | Enregistrer un moteur, prendre la place de l'ingénieur, saisir une pièce avec la touche E, la poser. En mode complet, le montage entier est terminé. |
 | `08-telephone.js` | iPhone 13 : interface pivotée en paysage, défilement au doigt, aucun débordement horizontal. |
+| `46-meca-lissage.js` | Carrosseries lissées (js/44b) : assez de tranches, angle moyen faible entre normales voisines, aucune pièce (feux, vitres, roues…) enfoncée dans la tôle. |
 
 Le scénario `41-meca-deux-joueurs.js` ouvre **deux pages** du même navigateur, reliées par BroadcastChannel (le serveur de rencontre PeerJS n'est pas
 joignable pendant les tests ; la bibliothèque est remplacée par un faux fichier). Il y vérifie le menu, la connexion par code, la vue de l'autre qui bouge,
