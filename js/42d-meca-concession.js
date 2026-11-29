@@ -39,6 +39,7 @@ function priceNew(car){
  p*=GAMME[car.cat]||1;
  if(car.ev) p+=7000;
  if(car.eng.ch>500) p*=2.2;
+ if(car.L>5) p*=1.45;   /* limousines de luxe */
  return Math.round(p/100)*100;
 }
 

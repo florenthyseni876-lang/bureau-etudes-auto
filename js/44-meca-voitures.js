@@ -113,6 +113,7 @@ const ENG={
  m3ev:{nom:'Propulsion électrique 208 kW',code:'RWD',fuel:'electrique',n:0,lay:'',ccm:0,bore:0,stroke:0,asp:'',ch:283,nm:420,timing:'',oilL:0,visc:'',valves:0,ap:''},
  e208ev:{nom:'Moteur électrique 100 kW',code:'EP6',fuel:'electrique',n:0,lay:'',ccm:0,bore:0,stroke:0,asp:'',ch:136,nm:260,timing:'',oilL:0,visc:'',valves:0,ap:''},
  springev:{nom:'Moteur électrique 33 kW',code:'MS',fuel:'electrique',n:0,lay:'',ccm:0,bore:0,stroke:0,asp:'',ch:45,nm:125,timing:'',oilL:0,visc:'',valves:0,ap:''},
+ d4f75:{nom:'1.2 16V 75',code:'D4F',fuel:'essence',n:4,lay:'I',ccm:1149,bore:69,stroke:76.8,asp:'atmo',ch:75,nm:107,timing:'chaîne',oilL:3.5,visc:'5W-30',valves:16,vt:'sohc',fs:'mpi',cr:9.8,blk:'alu',rpm:6000,ap:'oilL'},
  zoe:{nom:'R135 électrique 100 kW',code:'R135',fuel:'electrique',n:0,lay:'',ccm:0,bore:0,stroke:0,asp:'',ch:136,nm:245,timing:'',oilL:0,visc:'',valves:0,ap:''}};
 for(const k in ENG){ENG[k].id=k;ENG[k].diesel=ENG[k].fuel==='diesel';ENG[k].ev=ENG[k].fuel==='electrique';}
 
@@ -173,7 +174,19 @@ const RAW=[
 ['a3_8y','prem','Audi','A3 Sportback','8Y',2020,2025,'hatch','berline',4.343,1.816,1.425,2.636,1350,'fwd','dct','tsi15','225/45 R17',BR('vent',312,'disc',272),{rim:'a10',ap:'mass,brk'}],
 ['model3','prem','Tesla','Model 3','',2019,2025,'sedan','berline',4.694,1.849,1.443,2.875,1800,'rwd','ev','m3ev','235/45 R18',BR('vent',320,'vent',325),{rim:'a10',ap:'mass,brk',gears:1,of:.9}],
 ['mx5nd','sport','Mazda','MX-5','ND',2015,2025,'coupe','sport',3.915,1.735,1.235,2.310,1060,'rwd','man','sky20','205/45 R17',BR('vent',280,'disc',280),{rim:'a10',rimC:'graph',ap:'mass,brk',doors:2,gears:6}],
-['gr86','sport','Toyota','GR86','',2021,2025,'coupe','sport',4.265,1.775,1.310,2.575,1270,'rwd','man','f4_24','215/45 R17',BR('vent',294,'vent',290),{rim:'a5',rimC:'graph',ap:'mass,brk',doors:2,gears:6}]];
+['gr86','sport','Toyota','GR86','',2021,2025,'coupe','sport',4.265,1.775,1.310,2.575,1270,'rwd','man','f4_24','215/45 R17',BR('vent',294,'vent',290),{rim:'a5',rimC:'graph',ap:'mass,brk',doors:2,gears:6}],
+['twingo2','pop','Renault','Twingo','II',2007,2014,'mini','citadine',3.687,1.654,1.470,2.367,960,'fwd','man','d4f75','165/65 R14',BR('disc',258,'drum',180),{rim:'steel',ap:'mass,brk'}],
+['p301','pop','Peugeot','301','',2012,2022,'sedan','berline',4.442,1.748,1.466,2.652,1070,'fwd','man','eb2_82pt','185/65 R15',BR('disc',266,'drum',203),{rim:'steel',ap:'mass,brk'}],
+['logan3','pop','Dacia','Logan','III',2021,2025,'sedan','berline',4.396,1.848,1.499,2.639,1030,'fwd','man','h4bt90','185/65 R15',BR('disc',258,'drum',203),{rim:'steel',ap:'mass,brk,dim'}],
+['passat8','gen','Volkswagen','Passat','B8',2014,2023,'sedan','berline',4.767,1.832,1.456,2.791,1500,'fwd','dct','tdi20','215/55 R17',BR('vent',312,'disc',272),{rim:'a5',ap:'mass,brk'}],
+['passat8sw','gen','Volkswagen','Passat Variant','B8',2014,2023,'wagon','berline',4.767,1.832,1.516,2.791,1560,'fwd','dct','tdi20','215/55 R17',BR('vent',312,'disc',272),{rim:'a5',ap:'mass,brk'}],
+['bmw520d','prem','BMW','Série 5','G30',2017,2023,'sedan','berline',4.936,1.868,1.466,2.975,1700,'rwd','auto','b47','225/55 R17',BR('vent',348,'vent',330),{rim:'a10',ap:'mass,brk',of:.95}],
+['bmw520dt','prem','BMW','Série 5 Touring','G31',2017,2023,'wagon','berline',4.943,1.868,1.498,2.975,1780,'rwd','auto','b47','225/55 R17',BR('vent',348,'vent',330),{rim:'a10',ap:'mass,brk',of:.95}],
+['classe_e','prem','Mercedes-Benz','Classe E','W213',2016,2023,'sedan','berline',4.923,1.852,1.468,2.939,1750,'rwd','auto','om651','225/55 R17',BR('vent',345,'vent',320),{rim:'a5',ap:'mass,brk',of:.95}],
+['classe_e_break','prem','Mercedes-Benz','Classe E Break','S213',2016,2023,'wagon','berline',4.933,1.852,1.465,2.939,1800,'rwd','auto','om651','225/55 R17',BR('vent',345,'vent',320),{rim:'a5',ap:'mass,brk',of:.95}],
+['serie7','prem','BMW','Série 7','G11',2015,2022,'sedan','berline',5.098,1.902,1.467,3.070,1950,'rwd','auto','v6tdi','245/50 R18',BR('vent',374,'vent',345),{rim:'a10',ap:'mass,brk',of:1.0}],
+['classe_s','prem','Mercedes-Benz','Classe S','W222',2013,2020,'sedan','berline',5.116,1.899,1.496,3.035,1990,'rwd','auto','v6tdi','245/50 R18',BR('vent',360,'vent',345),{rim:'a5',ap:'mass,brk',of:1.0}],
+['a8d5','prem','Audi','A8','D5',2017,2025,'sedan','berline',5.172,1.945,1.473,2.998,2050,'awd','auto','v6tdi','255/45 R19',BR('vent',375,'vent',350),{rim:'a10',ap:'mass,brk',of:1.05}]];
 const COLS_CAT={pop:[0xb03030,0x2f5da8,0xd4d4d0,0x2a2a2e,0x3f8a4a,0x7a7f88,0xc86a1c,0xc4c4c0,0x6a3a8a],gen:[0xd8d8d4,0x2a2a2e,0x3d6fb4,0x8a1f2c,0x7a7f88,0xd8d8d0,0x2f5d3a,0xc86a1c],
  prem:[0x15161a,0xd0d0cc,0x5a6068,0x1b2e4f,0x7c7f86,0x4a1f28,0xc9c4b4],sport:[0xc4281c,0xe0b81c,0x1b4fa8,0x15161a,0xd0d0cc,0x3d7f3a,0xe86a1c,0x7a1c8a]};
 const CARS=[],BY={};

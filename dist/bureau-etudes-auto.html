@@ -10890,14 +10890,15 @@ const outils={tf,bxg,cyg,cyx,cyz,merge,loft,curveFn,sstep,V3,ellipsoide,nappe,tu
    autres : pill montants de porte, cp prolongement de la vitre latérale, roofW largeur du toit ÷ ceinture, lidR longueur du capot arrière */
 const DEFAUT={
  uc:.275,uf:.465,ur:.745,ub:.955,hn:.55,hb:.645,hd:.665,rb:.35,fb:.46,pill:[.50],cp:.04,roofW:.80,
- nF:2.8,nR:2.8,eF:.30,eR:.30,cintre:.05,pli:.011,ailes:.012,taille:.012,bombe:.010,
+ nF:3.2,nR:3.2,eF:.26,eR:.26,cintre:.04,pli:.010,ailes:.012,taille:.004,bombe:.008,
+ tuck:.08,arete:.035,deckDrop:.03,rampe:.3,
  visage:'std',queue:'barre',
 };
 const FAMILLES={
  hatch:{},
  mini:{uc:.27,uf:.44,ur:.80,ub:.975,hn:.52,hb:.63,hd:.645,rb:.45,fb:.42,pill:[],cp:.05,roofW:.82,nF:2.2,nR:2.3,visage:'rond'},
- sedan:{uc:.39,uf:.55,ur:.715,ub:.82,hn:.53,hb:.645,hd:.68,rb:.35,fb:.46,pill:[.52],cp:.20,roofW:.78,eR:.30},
- wagon:{uc:.33,uf:.50,ur:.875,ub:.975,hn:.54,hb:.65,hd:.66,rb:.7,fb:.46,pill:[.52,.75],cp:.04,roofW:.80},
+ sedan:{uc:.39,uf:.55,ur:.715,ub:.82,hn:.55,hb:.645,hd:.68,rb:.35,fb:.46,pill:[.52],cp:.20,roofW:.78,eR:.16,nR:4,deckDrop:0,rampe:.12},
+ wagon:{uc:.35,uf:.52,ur:.90,ub:.985,hn:.55,hb:.65,hd:.66,rb:.86,fb:.46,pill:[.54,.76],cp:.03,roofW:.82,eR:.10,nR:4,deckDrop:0},
  suv:{uc:.30,uf:.47,ur:.855,ub:.975,hn:.62,hb:.69,hd:.70,rb:.6,fb:.46,pill:[.50,.73],cp:.04,roofW:.80,visage:'suv',cintre:.04},
  van:{uc:.20,uf:.37,ur:.93,ub:.995,hn:.50,hb:.575,hd:.60,rb:.9,fb:.42,pill:[.50],cp:.03,roofW:.84,visage:'utilitaire',queue:'verticale',
   nF:3,nR:3.4,cintre:.03},
@@ -10933,9 +10934,9 @@ const MODELES={
  octavia4:{uc:.335,uf:.505,ur:.88,ub:.975,visage:'std'},
  zoe:{visage:'ferme',queue:'barre',rb:.5,hb:.66},
  berlingo3:{uc:.22,uf:.38,lampe:{h:.15}},
- bmw320d:{visage:'prestige',queue:'barre',uc:.40,uf:.555},
- c220d:{uc:.395,uf:.55,ur:.71,ub:.815,visage:'prestige',queue:'barre'},
- a4b9:{visage:'prestige',queue:'barre',uc:.385,uf:.545,ur:.72},
+ bmw320d:{visage:'prestige',queue:'barre',uc:.40,uf:.555,ur:.69,ub:.80},
+ c220d:{uc:.395,uf:.55,ur:.69,ub:.80,visage:'prestige',queue:'barre'},
+ a4b9:{visage:'prestige',queue:'barre',uc:.385,uf:.545,ur:.695,ub:.805},
  mustang:{uc:.43,uf:.60,ur:.72,ub:.87,hn:.50,hb:.66,hd:.67,visage:'sport',queue:'trois',nF:3.2},
  a6c8:{uc:.40,uf:.56,ur:.73,ub:.83,visage:'prestige'},
  m3g80:{uc:.39,uf:.545,ur:.715,ub:.82,visage:'sport'},
@@ -10946,6 +10947,18 @@ const MODELES={
  huracan:{uc:.32,uf:.52,ur:.60,ub:.68,visage:'sport',lampe:{xo:.78,h:.06,pente:.02},calandre:{w:.3,h:.04}},
  a110:{uc:.31,uf:.49,ur:.64,ub:.72,visage:'rond',queue:'enveloppe'},
  cayman:{uc:.32,uf:.50,ur:.64,ub:.74,visage:'rond'},
+ twingo2:{visage:'rond',queue:'barre',rb:.5,hb:.655},
+ p301:{visage:'std',queue:'barre',uc:.38,uf:.53,ur:.70,ub:.80,roofW:.82,rb:.45},
+ logan3:{visage:'std',queue:'barre',uc:.37,uf:.52,ur:.70,ub:.80,hb:.66,roofW:.84,rb:.5},
+ passat8:{visage:'prestige',queue:'barre',uc:.385,uf:.55,ur:.70,ub:.805},
+ passat8sw:{visage:'prestige',queue:'barre',uc:.36,uf:.53},
+ bmw520d:{visage:'prestige',queue:'barre',uc:.41,uf:.565,ur:.675,ub:.795,hn:.56,rb:.3},
+ bmw520dt:{visage:'prestige',queue:'barre',uc:.38,uf:.54},
+ classe_e:{visage:'prestige',queue:'barre',uc:.41,uf:.565,ur:.68,ub:.80,rb:.32},
+ classe_e_break:{visage:'prestige',queue:'barre',uc:.385,uf:.545},
+ serie7:{visage:'prestige',queue:'barre',uc:.415,uf:.575,ur:.665,ub:.79,hn:.56,hb:.65,rb:.28},
+ classe_s:{visage:'prestige',queue:'barre',uc:.415,uf:.575,ur:.67,ub:.795,hn:.56,hb:.65,rb:.3},
+ a8d5:{visage:'prestige',queue:'barre',uc:.41,uf:.57,ur:.67,ub:.795,hn:.56,hb:.65,rb:.3},
  p911:{uc:.325,uf:.52,ur:.63,ub:.81,visage:'rond',queue:'enveloppe'},
 };
 function forme(car){
@@ -10986,7 +10999,7 @@ function profil_central(S){
   }
   if(u<sh.ub) return hb;
   const t=clamp((u-sh.ub)/(1-sh.ub),0,1);
-  return lerp(hb,hd,sstep(0,.3,t))-.05*sstep(.7,1,t);
+  return lerp(hb,hd,sstep(0,sh.rampe,t))-sh.deckDrop*sstep(.7,1,t);
  };
  /* hauteur minimale de l'aile au droit d'une roue : elle doit recouvrir le pneu */
  S.gdz=z=>{
@@ -11023,7 +11036,7 @@ function plan_et_dessous(S){
  /* arrondi des extrémités : wf = largeur relative, vf = hauteur relative (superellipses de plan et de profil) */
  S.endF=z=>{
   const dF=zf-z,dR=z-zr,front=dF<dR,d=front?dF:dR;
-  const E=front?sh.eF:sh.eR,n=front?sh.nF:sh.nR,EV=.10;
+  const E=front?sh.eF:sh.eR,n=front?sh.nF:sh.nR,EV=.07;
   let wf=1,vf=1;
   if(d<E) wf=Math.pow(1-Math.pow(1-d/E,n),1/n);
   if(d<EV) vf=Math.pow(1-Math.pow(1-d/EV,2.4),1/2.4);
@@ -11045,7 +11058,7 @@ function demi_section(S,z){
  const yS=ytf-.006;
  const h=Math.max(.1,yS-yB);
  const ym=(yB+ytc)/2;
- const tuck=.12,cin=sh.cintre,pli=sh.pli;
+ const tuck=sh.tuck,cin=sh.cintre,pli=sh.pli;
  const cles=[
   [.5*w,yB],
   [w*(1-tuck)-.01,yB+.002],
@@ -11054,9 +11067,11 @@ function demi_section(S,z){
   [w,yB+.38*h],
   [w-pli*1.6,yB+.58*h],
   [w-pli*.3,yB+.78*h],
-  [w*(1-cin*.7),yB+.94*h],
-  [w*(1-cin),yS],
-  [w*(.9-cin),yS+.4*(ytc-yS)+.004],
+  [w*(1-cin*.8),yB+.9*h],
+  [w*(1-cin)+.002,yS-.014],
+  [w*(1-cin)-.006,yS],
+  [w*(1-cin)-.03,yS+.2*(ytc-yS)],
+  [w*(.9-cin),yS+.55*(ytc-yS)+.002],
   [.62*w,ytc],
  ];
  /* un seul tronçon de plus pour le dessus entre le bord de l'aile et le capot */
@@ -11177,12 +11192,12 @@ function ligne_de_toit(S){
   [S.zc,S.top(S.zc)],
  ];
  S.roofY=curveFn(pts);
- S.rayon_toit=.06;
+ S.rayon_toit=sh.arete;
  S.gz=z=>{
   const {wf}=S.endF(z);
   const y0=S.top(z)-.015;
   const yR=Math.max(S.roofY(z),S.top(z));
-  const wg=.9*hw*wf;
+  const wg=((hw-.012)*(1-sh.cintre)-.01)*wf;   /* dans le prolongement de l'arête de l'aile : pas de marche à la ceinture */
   const h=yR-y0;
   const wt=wg*lerp(1,sh.roofW,sstep(0,.3,h));
   const cc=Math.min(S.rayon_toit,Math.max(.002,h)*.35);
@@ -11692,7 +11707,7 @@ function feux_arriere(S,o){
   o.head.push(applique(S,false,quad([[sg*hw*.55,yr+.03],[sg*hw*.7,yr+.03],[sg*hw*.7,yr],[sg*hw*.55,yr]]),3,2,NIV.bord));
   o.amber.push(applique(S,false,quad([[sg*hw*.85,yr+.04],[sg*hw*.95,yr+.04],[sg*hw*.95,yr+.005],[sg*hw*.85,yr+.005]]),3,2,NIV.bord));
  }
- if(S.car.cat!=='pop'){
+ if(S.car.cat!=='pop'&&S.car.body!=='van'){   /* pas de garniture sur un hayon d'utilitaire : le bas du feu est dans le chambranle */
   o.chrome.push(applique(S,false,quad([[-hw*.46,ty+.012],[hw*.46,ty+.012],[hw*.46,ty-.008],[-hw*.46,ty-.008]]),14,1,NIV.bord));
  }
  S.tailPos=[hw*.68,ty,z_bout(S,false,hw*.68,ty)-.02];
@@ -12021,7 +12036,7 @@ function build(car,X){
  /* tunnel central : il s'arrête avant le berceau et avant le moteur (il ne traverse ni l'un ni l'autre) */
  let tz0=(afz+arz)/2-Math.abs(afz-arz)*.39,tz1=(afz+arz)/2+Math.abs(afz-arz)*.39;
  tz1=Math.min(tz1,afz-.5);
- if(!ev){const marge=.64;if(front) tz1=Math.min(tz1,(trans&&!ev?Math.min(eZ,afz-.2):eZ)-marge);else tz0=Math.max(tz0,eZ+marge);}
+ if(!ev){const marge=.72;if(front) tz1=Math.min(tz1,(trans&&!ev?Math.min(eZ,afz-.2):eZ)-marge);else tz0=Math.max(tz0,eZ+marge);}
  base.box(K.tunnel,.3,.07,Math.max(.1,tz1-tz0),0,gc+.115,(tz0+tz1)/2);
  for(const sg of cx){
   base.box(K.sub,.075,.085,Math.abs(afz-arz)*.72,sg*(hw-.3),gc+.05,(afz+arz)/2);               /* bas de caisse */
@@ -12390,6 +12405,7 @@ const ENG={
  m3ev:{nom:'Propulsion électrique 208 kW',code:'RWD',fuel:'electrique',n:0,lay:'',ccm:0,bore:0,stroke:0,asp:'',ch:283,nm:420,timing:'',oilL:0,visc:'',valves:0,ap:''},
  e208ev:{nom:'Moteur électrique 100 kW',code:'EP6',fuel:'electrique',n:0,lay:'',ccm:0,bore:0,stroke:0,asp:'',ch:136,nm:260,timing:'',oilL:0,visc:'',valves:0,ap:''},
  springev:{nom:'Moteur électrique 33 kW',code:'MS',fuel:'electrique',n:0,lay:'',ccm:0,bore:0,stroke:0,asp:'',ch:45,nm:125,timing:'',oilL:0,visc:'',valves:0,ap:''},
+ d4f75:{nom:'1.2 16V 75',code:'D4F',fuel:'essence',n:4,lay:'I',ccm:1149,bore:69,stroke:76.8,asp:'atmo',ch:75,nm:107,timing:'chaîne',oilL:3.5,visc:'5W-30',valves:16,vt:'sohc',fs:'mpi',cr:9.8,blk:'alu',rpm:6000,ap:'oilL'},
  zoe:{nom:'R135 électrique 100 kW',code:'R135',fuel:'electrique',n:0,lay:'',ccm:0,bore:0,stroke:0,asp:'',ch:136,nm:245,timing:'',oilL:0,visc:'',valves:0,ap:''}};
 for(const k in ENG){ENG[k].id=k;ENG[k].diesel=ENG[k].fuel==='diesel';ENG[k].ev=ENG[k].fuel==='electrique';}
 
@@ -12450,7 +12466,19 @@ const RAW=[
 ['a3_8y','prem','Audi','A3 Sportback','8Y',2020,2025,'hatch','berline',4.343,1.816,1.425,2.636,1350,'fwd','dct','tsi15','225/45 R17',BR('vent',312,'disc',272),{rim:'a10',ap:'mass,brk'}],
 ['model3','prem','Tesla','Model 3','',2019,2025,'sedan','berline',4.694,1.849,1.443,2.875,1800,'rwd','ev','m3ev','235/45 R18',BR('vent',320,'vent',325),{rim:'a10',ap:'mass,brk',gears:1,of:.9}],
 ['mx5nd','sport','Mazda','MX-5','ND',2015,2025,'coupe','sport',3.915,1.735,1.235,2.310,1060,'rwd','man','sky20','205/45 R17',BR('vent',280,'disc',280),{rim:'a10',rimC:'graph',ap:'mass,brk',doors:2,gears:6}],
-['gr86','sport','Toyota','GR86','',2021,2025,'coupe','sport',4.265,1.775,1.310,2.575,1270,'rwd','man','f4_24','215/45 R17',BR('vent',294,'vent',290),{rim:'a5',rimC:'graph',ap:'mass,brk',doors:2,gears:6}]];
+['gr86','sport','Toyota','GR86','',2021,2025,'coupe','sport',4.265,1.775,1.310,2.575,1270,'rwd','man','f4_24','215/45 R17',BR('vent',294,'vent',290),{rim:'a5',rimC:'graph',ap:'mass,brk',doors:2,gears:6}],
+['twingo2','pop','Renault','Twingo','II',2007,2014,'mini','citadine',3.687,1.654,1.470,2.367,960,'fwd','man','d4f75','165/65 R14',BR('disc',258,'drum',180),{rim:'steel',ap:'mass,brk'}],
+['p301','pop','Peugeot','301','',2012,2022,'sedan','berline',4.442,1.748,1.466,2.652,1070,'fwd','man','eb2_82pt','185/65 R15',BR('disc',266,'drum',203),{rim:'steel',ap:'mass,brk'}],
+['logan3','pop','Dacia','Logan','III',2021,2025,'sedan','berline',4.396,1.848,1.499,2.639,1030,'fwd','man','h4bt90','185/65 R15',BR('disc',258,'drum',203),{rim:'steel',ap:'mass,brk,dim'}],
+['passat8','gen','Volkswagen','Passat','B8',2014,2023,'sedan','berline',4.767,1.832,1.456,2.791,1500,'fwd','dct','tdi20','215/55 R17',BR('vent',312,'disc',272),{rim:'a5',ap:'mass,brk'}],
+['passat8sw','gen','Volkswagen','Passat Variant','B8',2014,2023,'wagon','berline',4.767,1.832,1.516,2.791,1560,'fwd','dct','tdi20','215/55 R17',BR('vent',312,'disc',272),{rim:'a5',ap:'mass,brk'}],
+['bmw520d','prem','BMW','Série 5','G30',2017,2023,'sedan','berline',4.936,1.868,1.466,2.975,1700,'rwd','auto','b47','225/55 R17',BR('vent',348,'vent',330),{rim:'a10',ap:'mass,brk',of:.95}],
+['bmw520dt','prem','BMW','Série 5 Touring','G31',2017,2023,'wagon','berline',4.943,1.868,1.498,2.975,1780,'rwd','auto','b47','225/55 R17',BR('vent',348,'vent',330),{rim:'a10',ap:'mass,brk',of:.95}],
+['classe_e','prem','Mercedes-Benz','Classe E','W213',2016,2023,'sedan','berline',4.923,1.852,1.468,2.939,1750,'rwd','auto','om651','225/55 R17',BR('vent',345,'vent',320),{rim:'a5',ap:'mass,brk',of:.95}],
+['classe_e_break','prem','Mercedes-Benz','Classe E Break','S213',2016,2023,'wagon','berline',4.933,1.852,1.465,2.939,1800,'rwd','auto','om651','225/55 R17',BR('vent',345,'vent',320),{rim:'a5',ap:'mass,brk',of:.95}],
+['serie7','prem','BMW','Série 7','G11',2015,2022,'sedan','berline',5.098,1.902,1.467,3.070,1950,'rwd','auto','v6tdi','245/50 R18',BR('vent',374,'vent',345),{rim:'a10',ap:'mass,brk',of:1.0}],
+['classe_s','prem','Mercedes-Benz','Classe S','W222',2013,2020,'sedan','berline',5.116,1.899,1.496,3.035,1990,'rwd','auto','v6tdi','245/50 R18',BR('vent',360,'vent',345),{rim:'a5',ap:'mass,brk',of:1.0}],
+['a8d5','prem','Audi','A8','D5',2017,2025,'sedan','berline',5.172,1.945,1.473,2.998,2050,'awd','auto','v6tdi','255/45 R19',BR('vent',375,'vent',350),{rim:'a10',ap:'mass,brk',of:1.05}]];
 const COLS_CAT={pop:[0xb03030,0x2f5da8,0xd4d4d0,0x2a2a2e,0x3f8a4a,0x7a7f88,0xc86a1c,0xc4c4c0,0x6a3a8a],gen:[0xd8d8d4,0x2a2a2e,0x3d6fb4,0x8a1f2c,0x7a7f88,0xd8d8d0,0x2f5d3a,0xc86a1c],
  prem:[0x15161a,0xd0d0cc,0x5a6068,0x1b2e4f,0x7c7f86,0x4a1f28,0xc9c4b4],sport:[0xc4281c,0xe0b81c,0x1b4fa8,0x15161a,0xd0d0cc,0x3d7f3a,0xe86a1c,0x7a1c8a]};
 const CARS=[],BY={};
@@ -13464,6 +13492,7 @@ function priceNew(car){
  p*=GAMME[car.cat]||1;
  if(car.ev) p+=7000;
  if(car.eng.ch>500) p*=2.2;
+ if(car.L>5) p*=1.45;   /* limousines de luxe */
  return Math.round(p/100)*100;
 }
 
@@ -14816,7 +14845,7 @@ function bakeCar(opts,x,z,ry,layer){
  /* chaque voiture garée est un petit groupe indépendant : écarté du dessin quand il est loin ou hors champ (voir MWD.frame) ;
     les freins (cachés derrière les jantes) ne sont pas cuits */
  const gr=D.group(B=>{const b=B('car');
-  g.traverse(o=>{if(!o.isMesh||o.visible===false||!o.geometry||!o.geometry.attributes.position) return;if(o.parent&&/^brake/.test(o.parent.name)) return;const geo=o.geometry;if(!geo.attributes.normal) geo.computeVertexNormals();
+  g.traverse(o=>{if(!o.isMesh||o.visible===false||!o.geometry||!o.geometry.attributes.position) return;if(o.name==='dessous'||o.userData.lodFar) return;   /* ni châssis ni intérieur : invisibles d'un décor (≈ 15 000 triangles de moins par voiture) */if(o.parent&&/^brake/.test(o.parent.name)) return;const geo=o.geometry;if(!geo.attributes.normal) geo.computeVertexNormals();
    const m=Array.isArray(o.material)?o.material[0]:o.material;c.copy(m&&m.color?m.color:new T.Color(0x808080));if(!(m&&m.userData&&m.userData.lin)) c.convertSRGBToLinear();
    if(m&&m.emissive&&(m.emissive.r+m.emissive.g+m.emissive.b)>.05){const e=m.emissive.clone();if(!(m.userData&&m.userData.lin)) e.convertSRGBToLinear();c.r=Math.min(1,c.r+e.r);c.g=Math.min(1,c.g+e.g);c.b=Math.min(1,c.b+e.b);}
    b.add(geo,o.matrixWorld,[c.r,c.g,c.b],true);});});
@@ -15350,42 +15379,43 @@ function other(z){
  if(z.id==='appart'){D.zoneSign(z,{y:3.55,off:.3,w:2.2,h:.5,draw:H.draw('#2a3550','#fff','STUDIO',null)});}
  if(z.id==='pieces'){D.zoneSign(z,{y:d.H-1.0,off:.34,w:Math.min(z.w-2,12),h:1.6,draw:signDraw({bg:'#f2c600',fg:'#161616',t1:'PIÈCES AUTO EXPRESS',t2:'Pièces · Pneus · Outillage',w:1,h:1})});}
  if(z.id==='concess'){D.zoneSign(z,{y:d.H-1.0,off:.34,w:Math.min(z.w-2,12),h:1.6,draw:signDraw({bg:'#6a2a90',fg:'#ffffff',t1:'OCCASIONS DU MARCHÉ',t2:'Vente · Reprise · Garantie',w:1,h:1})});
-  // le parc de voitures d'occasion, à côté du magasin
-  const x0=z.x+z.w/2+3,z0=z.z-z.d/2+2.5;
-  core('gravel').box(30,.06,17,x0+14,.03,z.z-.3,0xffffff);
-  for(let i=0;i<3;i++){const x=x0+2.5+i*8.5;core('plain').box(.05,2.0,.05,x-.05,1,z0+.0-.4,0x555);}
-  /* rangée de devant : hall d'exposition des voitures neuves (estrade, toit à pilastres) ; rangée du fond : parking des occasions (js/42d) */
+  /* Hall d'exposition (voitures neuves) dans la ruelle à l'ouest du magasin et parking des occasions derrière lui : js/42d fournit les listes.
+     Les anciens emplacements recouvraient le garage voisin (Delmas et Fils). */
   const hallCars=typeof MWDEAL!=='undefined'?MWDEAL.hall():[],occCars=typeof MWDEAL!=='undefined'?MWDEAL.parking():[];
-  const zH=z0+3.0,zO=z0+11.2,xs=i=>x0+2.2+i*7.0;
-  core('plain').box(29.5,.2,7.4,x0+14,3.9,zH,0x5a3a70);                                   /* toit du hall */
-  core('plain').box(29.5,.08,7.4,x0+14,3.78,zH,0xe8e0f0);                                 /* sous-face claire */
-  for(const px of [x0-.6,x0+9.2,x0+18.8,x0+28.6]) core('plain').box(.25,3.8,.25,px,1.9,zH+3.5,0x6a6070);
-  for(let i=0;i<hallCars.length;i++){
-   const x=xs(i);
-   core('plain').cyl(2.7,2.7,.18,28,x,.09,zH,0xdcdce2);                                   /* estrade */
-   const car=hallCars[i],ok=H.bakeCar({model:car.model,color:car.color},x,zH,Math.PI,'detail');
-   if(ok){
-    addCol(x,zH,2.1,4.8);
-    det('plain').box(.8,.55,.04,x+1.6,.45,zH+2.8,0xffffff);                                 /* étiquette de prix */
-    MW.addInteract({id:'deal:neuf'+i,x:x,z:zH+3.4,r:2.8,label:'Voir les voitures neuves · '+(MWCARS.get(car.model)?MWCARS.fullName(MWCARS.get(car.model)):''),use:()=>MWDEAL.open(z,'neuf')});
+  const hx=z.x-z.w/2-10,hz=z.z;                                                           /* centre du hall */
+  core('plain').box(19,.12,18,hx,.06,hz,0xd8d6e0);                                        /* dalle claire */
+  core('plain').box(19.4,.22,18.4,hx,4.1,hz,0x5a3a70);                                    /* toit */
+  core('plain').box(19,.06,18,hx,3.96,hz,0xe8e0f0);                                       /* sous-face claire */
+  for(const sx of [-9.4,9.4]) for(const sz of [-8.8,8.8]) core('plain').box(.3,4,.3,hx+sx,2,hz+sz,0x6a6070);
+  hallCars.forEach((car,i)=>{
+   const x=hx+(i%2?4.4:-4.4),zz=hz+(i<2?-4.6:4.6),ry=i%2?Math.PI*.85:Math.PI*1.15;
+   core('plain').cyl(2.9,2.9,.2,30,x,.16,zz,0xdcdce2);                                   /* estrade */
+   if(H.bakeCar({model:car.model,color:car.color},x,zz,ry,'core')){   /* couche « core » : visibles même en qualité basse */
+    addCol(x,zz,2.1,4.8);
+    const nom=MWCARS.get(car.model)?MWCARS.fullName(MWCARS.get(car.model)):'';
+    MW.addInteract({id:'deal:neuf'+i,x:x,z:zz+(i<2?3.4:-3.4),r:2.8,label:'Voir les voitures neuves · '+nom,use:()=>MWDEAL.open(z,'neuf')});
    }
-  }
-  for(let i=0;i<occCars.length;i++){
-   const x=xs(i),o=occCars[i],ok=H.bakeCar({model:o.model,color:o.color},x,zO,Math.PI,'detail');
-   if(ok){
+  });
+  const ox=z.x-9,oz=z.z+z.d/2+7;                                                          /* parking des occasions */
+  core('gravel').box(34,.06,13,z.x,.03,oz+1,0xffffff);
+  occCars.forEach((o,i)=>{
+   const x=ox+i*6.4;
+   if(H.bakeCar({model:o.model,color:o.color},x,oz,Math.PI,'detail')){
     const entry=D.parked[D.parked.length-1];
-    addCol(x,zO,2.1,4.8);
-    det('plain').box(.7,.5,.04,x+1.4,.9,zO+2.4,0xfff060);                                   /* étiquette jaune */
-    MWDEAL.attach(i,entry,x,zO,Math.PI);
-    MW.addInteract({id:'deal:occ'+i,x:x,z:zO+3.2,r:2.8,label:()=>'Occasion · '+MWDEAL.nomOffre(o)+' · '+MW.fmt(o.prix),when:()=>!MW.S||!MW.S.deal||!MW.S.deal.sold.includes(o.id),use:()=>MWDEAL.open(z,'occ')});
+    addCol(x,oz,2.1,4.8);
+    det('plain').box(.7,.5,.04,x+1.4,.9,oz-2.4,0xfff060);                                 /* étiquette jaune */
+    MWDEAL.attach(i,entry,x,oz,Math.PI);
+    MW.addInteract({id:'deal:occ'+i,x:x,z:oz-3.2,r:2.8,label:()=>'Occasion · '+MWDEAL.nomOffre(o)+' · '+MW.fmt(o.prix),
+     when:()=>!MW.S||!MW.S.deal||!MW.S.deal.sold.includes(o.id),use:()=>MWDEAL.open(z,'occ')});
    }
-  }
-  // guirlande de fanions
-  const fl=det('plain');for(let i=0;i<20;i++){const x=x0+.5+i*1.4;fl.box(.34,.34,.02,x,3.65-Math.sin(i/19*PI)*.0,z0-.3,pick([0xc02a2a,0xf2c600,0x2a5db0,0xffffff,0x2a7a3a]),0,0,.78);}
-  fl.box(28,.03,.03,x0+14,3.85,z0-.3,0x222);
-  for(const x of [x0,x0+28]) fl.cyl(.05,.05,4,6,x,2,z0-.3,0x444);
+  });
+  // guirlande de fanions autour du parking
+  const fl=det('plain'),zf=oz-4.6;
+  for(let i=0;i<20;i++){const x=z.x-16+i*1.6;fl.box(.34,.34,.02,x,3.65,zf,pick([0xc02a2a,0xf2c600,0x2a5db0,0xffffff,0x2a7a3a]),0,0,.78);}
+  fl.box(32,.03,.03,z.x,3.85,zf,0x222);
+  for(const x of [z.x-16,z.x+16]) fl.cyl(.05,.05,4,6,x,2,zf,0x444);
   // clôture du parc
-  const fn=D.B('detail','fence');for(const zz of [z.z-z.d/2+.3,z.z+z.d/2+3.0]) fn.quad(30,1.4,x0+14,.75,zz,0,null,[0,0,15,.7]);
+  const fn=D.B('detail','fence');for(const zz of [oz+7.6]) fn.quad(34,1.4,z.x,.75,zz,0,null,[0,0,15,.7]);
  }
  if(z.id==='ecole'){
   D.zoneSign(z,{y:d.H-.75,off:.4,w:14,h:1.3,draw:signDraw({bg:'#2f7a3a',fg:'#ffffff',t1:'CENTRE DE FORMATION AUTOMOBILE',t2:null,w:1,h:1})});
