@@ -70,7 +70,7 @@ module.exports = async function mecaPolice(page, env) {
   verifier(apres.pts === 10 && apres.avis === 1, `2 points retirés et un avis conservé attendus (${JSON.stringify(apres)})`);
 
   // 5. fuir aggrave : refus d'obtempérer, amende lourde, points
-  await e(() => { __mwpol.reglages.delai = 0; });
+  await e(() => { __mwpol.reglages.delai = 0; __mwpol.hasard = Math.random; });
   await attendre(500);
   await attendreCondition(page, () => __mwpol.unites().some(u => u.etat === 'patrouille'), 'aucune patrouille disponible pour la poursuite', 60000);
   // le joueur roule déjà vite sur une grande ligne droite quand la police le repère
