@@ -108,6 +108,8 @@ Repère : x vers l'est, z vers le sud, y vers le haut, en mètres. Un cap `ry` v
 | `46z-meca-zoom.js` | `MWZ` | Vue rapprochée : la caméra cadre la pièce, on clique au bon endroit |
 | `47-meca-finition.js` | `MWF` | Mains, outils en main, s'accroupir, lampe de travail |
 | `61-meca-plan.js` | `MWPLAN` | Encadré « Étapes » (repliable, touche I) |
+| `63b-meca-ma-voiture.js` | `MWCAR` | Ma voiture partout : capot, niveaux, appoint, coffre (outils, consommables, pièces), atelier de rue avec les vrais gestes, usure et pannes |
+| `63-meca-depannage.js` | `MWDEP` | Automobilistes en panne sur les routes : diagnostic, câbles / roue / bidon, vrais gestes, remorquage, dépanneuse, récompenses |
 | `55-meca-auto.js` | `MWAUTO` | Travail automatique (touche J), débloqué au niveau 2 de chaque compétence |
 | `50-meca-guide.js` | `MWGD` | Guide du mécanicien (touche H) |
 
@@ -173,6 +175,16 @@ réparation dès que le joueur a identifié la pièce coupable.
 - Le test `40-meca-routes-libres` refuse tout objet posé sur la chaussée : placez-le sur un trottoir ou un terrain.
 - Ne créez pas de lumière en cours de partie : ajouter une lumière à la scène fait recompiler tout le décor (saccade).
   Créez-la au démarrage, éteinte (voir la lampe de travail dans `js/47-meca-finition.js`).
+
+### 4.5 bis Ajouter une panne d'automobiliste, un outil de coffre
+
+- Panne sur la route : tableau `PANNES` de `js/63-meca-depannage.js` (mode `procedure`, `job` ou `remorque`, textes d'indices, gain). Une
+  procédure guidée se décrit dans `PROCS` (étapes dans l'ordre exact, ordre d'affichage mélangé). Les pannes de mode `job` utilisent les
+  pièces de `js/51` et les gestes de `js/46` : la voiture est un ordre de la zone « route » (comme la cour de `js/43`). Elle n'apparaît
+  jamais au-dessus du niveau du joueur (calculé sur le niveau de la pièce).
+- Outil ou consommable du coffre : `OUTILS` / `CONSO` de `js/63b-meca-ma-voiture.js` (prix et texte), puis l'utiliser par `MWCAR.tool(id)`.
+- Autoroute, nouvelle région : `MWDEP.addSites(() => [{x, z, ry, out:{x,z}}])` ajoute des lieux d'apparition (le réseau de rues de `js/53`
+  est lu à chaque tirage).
 
 ### 4.6 Ajouter une touche ou un bouton
 

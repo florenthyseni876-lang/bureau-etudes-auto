@@ -166,7 +166,8 @@ function hudUpdate(){if(!MW.S) return;let inC=false;try{inC=MW.player().zone==='
 /* ═══════════ Gestes dans la cour (appelés par 41) ═══════════ */
 const nPneu=n=>n.mode==='pneu'&&n.mat.boulonneuse>0;
 function geste(c,k,p,m){
- if(!c||!c.noir||!MW.S) return;const n=N();
+ if(!c||!c.noir||!MW.S) return;
+ if(c.noir.ext) return typeof MWDEP!=='undefined'?MWDEP.geste(c,k,p,m):undefined; /* route : ni voisine ni bruit */const n=N();
  const sous=!!(p&&(p.zone==='dessous'||p.zone==='roue'))||k==='roues'||k==='lever'||k==='baisser';
  const outil=k==='dep'||k==='pose'||k==='rem'||k==='roues',pneu=outil&&nPneu(n);
  let extra=0;if(outil&&!pneu) extra+=m*.6;if(sous) extra+=m*.4;extra=Math.round(extra);
@@ -176,6 +177,7 @@ function geste(c,k,p,m){
  if(extra>0) MW.addMin(extra);
  if(k==='dep'&&p&&(p.id==='huile')&&sous) fuite(c);}
 function canLift(c){
+ if(c&&c.noir&&c.noir.ext) return typeof MWDEP!=='undefined'?MWDEP.canLift(c):false; /* route : cric et chandelles du coffre */
  const n=N();if(n.mat.chandelles>0) return true;
  say('Pas de pont ici : il faut des chandelles et un cric rouleur (en vente chez Pièces Auto Express, onglet « Matériel du noir »).','warn');return false;}
 function fuite(c){
@@ -242,7 +244,7 @@ function accept(id){
  if(n.ban>day()&&!n.ae) say(`Rappel : vous êtes interdit de travail au noir jusqu'au jour ${n.ban}. Une nouvelle dénonciation doublerait l'amende.`,'warn');
  return true;}
 function refuse(id){const n=N(),i=n.dem.findIndex(r=>r.id===id);if(i<0) return false;n.dem.splice(i,1);say('Demande refusée.','info');return true;}
-function carsNoir(){return MWJ.jobs().filter(c=>c.noir);}
+function carsNoir(){return MWJ.jobs().filter(c=>c.noir&&!c.noir.ext);} /* ext : dépannage sur la route (js/63), hors de la cour */
 function arrive(r){
  const n=N(),c=MWJ.spawn({noir:{zone:'cour',mod:r.mod,color:r.color,client:r.client,taux:r.taux,prix:r.prix,req:r.id},tpl:r.tpl||undefined,symp:r.symp||undefined,travaux:(!r.tpl&&!r.symp)?r.ids:undefined,silencieux:true});
  if(!c) return false;
@@ -265,9 +267,10 @@ function onMinute(){
 /* ═══════════ Rendu d'une voiture au noir ═══════════ */
 function payOf(c,ev){
  const x=c.noir;if(!x||x.service) return 0;
+ if(x.ext==='moi') return 0;
  const f=ev.nonResolu?0:[0,.3,.6,.85,1,1][ev.note]||0;return Math.round((x.prix||0)*f);}
 function onJobDone(job,note2){
- if(!job||!job.noir||!MW.S) return;const n=N();
+ if(!job||!job.noir||job.ext||!MW.S) return; /* ext : dépannage sur la route, géré par js/63 */const n=N();
  n.stats.faits++;n.actJour=true;
  if(job.service){
   setGauge(n.gauge-35);n.alliee=7;n.serviceT=day();MW.S.rep=clamp(R2(MW.S.rep+1),0,100);
