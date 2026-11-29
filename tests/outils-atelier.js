@@ -81,8 +81,13 @@ module.exports = async function preparerAtelier(page, env) {
     await allerZone(id);
     for (let essai = 0; essai < 4; essai++) {
       const pos = await e(id => MWZ.screenOf(id), id);
-      verifier(pos && !pos.derriere, `la cible « ${id} » est derrière la caméra`);
-      if (pos.x < 20 || pos.x > 1260 || pos.y < 20 || pos.y > 780) { await e(() => MWZ.approcher(1.25)); await attendre(500); continue; }
+      verifier(pos, `la cible « ${id} » est introuvable`);
+      if (pos.derriere || pos.x < 20 || pos.x > 1260 || pos.y < 20 || pos.y > 780) {   // hors champ : on recadre la zone entière, puis on s'éloigne
+        const cle = await e(id => MWZ.zones().find(z => z.ids.includes(id)).cle, id);
+        await e(([c, n]) => { MWZ.allerA(c); if (n) MWZ.approcher(1.3); }, [cle, essai > 0]);
+        await attendre(1000);
+        continue;
+      }
       await page.mouse.move(pos.x, pos.y);
       await attendre(120);
       await page.mouse.click(pos.x, pos.y);

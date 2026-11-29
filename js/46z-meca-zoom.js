@@ -149,7 +149,7 @@ function boiteDe(liste,rayonMax){
  const centre=boite.getCenter(new T.Vector3());
  const rayon=Math.min(rayonMax||RAYON_MAX,Math.max(roue?RAYON_MIN_ROUE:RAYON_MIN,boite.getSize(v3).length()/2));
  return {centre,rayon};}
-/* écarte les cibles éloignées du reste de la zone (la roue déposée posée au sol ne doit pas étirer le cadrage de son moyeu) */
+/* écarte les cibles très éloignées du reste de la zone (elles ne comptent pas dans le cadrage) */
 function sansAberrantes(membres,rayon){
  if(membres.length<3) return membres;
  const pts=membres.map(t=>MWG.worldOf(t,new T.Vector3()));
@@ -167,7 +167,7 @@ function zonesActuelles(){
   parCle.get(cle).push(t);}
  const zones=[];
  for(const [cle,membres] of parCle){
-  const proches=sansAberrantes(membres,cle.startsWith('roue:')?.6:1.1);
+  const proches=sansAberrantes(membres,cle.startsWith('roue:')?1.3:1.1);
   const boite=boiteDe(proches,RAYON_ZONE_MAX);
   if(boite) zones.push({cle,nom:nomDeZone(cle),membres:proches,tous:membres,centre:boite.centre,rayon:boite.rayon});}
  const ordre=['baie','dessous','habitacle','pont','servante','sol'];
