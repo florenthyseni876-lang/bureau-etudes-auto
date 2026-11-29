@@ -45,7 +45,7 @@ const lissage=k=>k*k*(3-2*k);
 const DUREE_ENTREE=.42;       /* secondes : glissement vers le cadrage */
 const DUREE_SORTIE=.36;       /* secondes : retour à la vue normale */
 const RAYON_GROUPE=.38;       /* mètres : cibles voisines de l'élément visé, cadrées avec lui à l'entrée */
-const RAYON_VUE=.9;           /* mètres : cibles autour du centre qui reçoivent une pastille et peuvent être visées */
+const RAYON_VUE=1.5;          /* mètres : cibles autour du centre qui reçoivent une pastille et peuvent être visées */
 const RAYON_MIN=.10;          /* mètres : on ne cadre jamais plus serré que cela (une seule vis) */
 const RAYON_MIN_ROUE=.30;     /* idem pour une roue : elle doit occuper environ 60 % de la hauteur de l'écran */
 const RAYON_MAX=.55;
@@ -149,6 +149,14 @@ function boiteDe(liste,rayonMax){
  const centre=boite.getCenter(new T.Vector3());
  const rayon=Math.min(rayonMax||RAYON_MAX,Math.max(roue?RAYON_MIN_ROUE:RAYON_MIN,boite.getSize(v3).length()/2));
  return {centre,rayon};}
+/* écarte les cibles éloignées du reste de la zone (la roue déposée posée au sol ne doit pas étirer le cadrage de son moyeu) */
+function sansAberrantes(membres,rayon){
+ if(membres.length<3) return membres;
+ const pts=membres.map(t=>MWG.worldOf(t,new T.Vector3()));
+ const med=axe=>pts.map(p=>p[axe]).sort((a,b)=>a-b)[pts.length>>1];
+ const centre=new T.Vector3(med('x'),med('y'),med('z'));
+ const gardees=membres.filter((t,i)=>pts[i]&&pts[i].distanceTo(centre)<=rayon);
+ return gardees.length?gardees:membres;}
 /* zones disponibles maintenant (une zone sans cible utilisable n'existe pas) */
 function zonesActuelles(){
  const parCle=new Map();
@@ -159,11 +167,12 @@ function zonesActuelles(){
   parCle.get(cle).push(t);}
  const zones=[];
  for(const [cle,membres] of parCle){
-  const boite=boiteDe(membres,RAYON_ZONE_MAX);
-  if(boite) zones.push({cle,nom:nomDeZone(cle),membres,centre:boite.centre,rayon:boite.rayon});}
+  const proches=sansAberrantes(membres,cle.startsWith('roue:')?.6:1.1);
+  const boite=boiteDe(proches,RAYON_ZONE_MAX);
+  if(boite) zones.push({cle,nom:nomDeZone(cle),membres:proches,tous:membres,centre:boite.centre,rayon:boite.rayon});}
  const ordre=['baie','dessous','habitacle','pont','servante','sol'];
  return zones.sort((a,b)=>(ordre.indexOf(a.cle)+1||9)-(ordre.indexOf(b.cle)+1||9)||a.cle.localeCompare(b.cle));}
-api.zones=()=>Z.on?zonesActuelles().map(z=>({cle:z.cle,nom:z.nom,ids:z.membres.map(t=>t.id),centre:z.centre.clone()})):[];
+api.zones=()=>Z.on?zonesActuelles().map(z=>({cle:z.cle,nom:z.nom,ids:z.tous.map(t=>t.id),centre:z.centre.clone()})):[];
 
 /* ═══════════ 2. Le cadrage ═══════════ */
 /* distance à laquelle un cercle de rayon `rayon` remplit l'écran (dans la plus petite des deux directions) */
