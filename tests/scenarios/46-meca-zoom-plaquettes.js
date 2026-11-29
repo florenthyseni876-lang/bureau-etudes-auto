@@ -37,6 +37,8 @@ module.exports = async function mecaAtelierPlaquettes(page, env) {
     __mw.teleport(x, z, Math.atan2(dx, dz), Math.atan2(v.y - 1.7, Math.hypot(dx, dz)));
   });
   await attendreCondition(page, () => MWG.aim() && MWG.aim().t.id === 'plug', "le bouchon n'est pas visé (mode classique)", 20000);
+  await e(() => { const a = MWG.acts(__mwj.jobs()[0]).find(x => x.id === 'plug' && x.key === 'pl1'); MWG.setTool('cliquet', a.sock); });
+  await attendreCondition(page, () => MWG.aim() && MWG.aim().a.key === 'pl1', "l'action visée n'est pas « dévisser le bouchon »", 20000);
   await page.keyboard.down('e');
   await attendreCondition(page, () => __mwj.jobs()[0].g.o.plug === 0, 'mode classique : maintenir E ne dévisse pas le bouchon', 60000);
   await page.keyboard.up('e');
