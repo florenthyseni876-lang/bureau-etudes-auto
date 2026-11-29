@@ -94,10 +94,12 @@ const racineEl=()=>document.getElementById('mwRoot');
 /* ═══════════ 1. Cibles et zones ═══════════ */
 /* une cible est « utilisable » si elle est visible maintenant et a au moins une action */
 function utilisable(t){
- if(t.vis&&!t.vis()) return false;
  const o=typeof t.o==='function'?t.o():t.o;
  if(!o||!MWG.visOf(o.parent||o)) return false;
- return MWG.actsOf(t).length>0;}
+ const acts=MWG.actsOf(t);
+ if(!acts.length) return false;
+ /* même règle que la visée de js/46 : une cible cachée (plaquette sortie…) reste visable tant qu'on peut y faire quelque chose */
+ return !(t.vis&&!t.vis())||acts.some(a=>!a.why&&!a.insp);}
 /* un vrai geste : ni refusé, ni simple inspection */
 const estGeste=a=>!!a&&!a.why&&!a.insp;
 api.estDirect=t=>DIRECTS.test(t.id);
