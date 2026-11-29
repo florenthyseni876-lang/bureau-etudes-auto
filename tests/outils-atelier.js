@@ -103,24 +103,35 @@ module.exports = async function preparerAtelier(page, env) {
   const attendreFin = (raison) => attendreCondition(page, () => !MWM.enCours() && !MWG.holding2(), raison, 90000);
   const attendreLevage = (haut) => attendreCondition(page, h => { const y = __mwj.meshY(__mwj.jobs()[0]); return h ? y > 1.6 : y < .3; },
     'le pont ne monte / ne descend pas', 60000, haut);
-  // fait tout le travail en suivant l'aide, à la souris
-  const travailler = async (arret) => {
+  // suit l'aide, à la souris. `avant(h)` : vrai pour s'arrêter avant de faire l'étape h
+  const travailler = async (avant) => {
     const cles = [];
     let derniere = '', memes = 0;
     for (let n = 0; n < 90; n++) {
       const h = await e(() => { MWG.skip(); return MWG.nextHint(); });
-      if (!h || h.key === 'door') break;
+      if (!h || h.key === 'door' || (avant && avant(h))) break;
       if (h.key === derniere) { if (++memes > 3) throw new Error(`étape bloquée « ${h.lab} » (${h.key}) : ${cles.join(' ')}`); } else memes = 0;
       derniere = h.key;
+      const t0 = Date.now();
       await agir(h.id, h.key);
       await attendreFin(`le geste « ${h.lab} » ne se termine pas`);
       cles.push(h.key);
+      if (process.env.BEA_TRACE) process.stderr.write(`  [atelier] ${h.key} ${h.id} ${Date.now() - t0} ms\n`);
       if (h.key === 'raise') await attendreLevage(true);
       if (h.key === 'lower') await attendreLevage(false);
-      if (arret && arret(h)) break;
     }
     return cles;
   };
-
-  return { e, photo, accueillir, pres, entrerAtelier, quitter, allerZone, agir, travailler, attendreFin, attendreLevage, nbCliques };
+  // fait vite (sans souris) les étapes de l'aide jusqu'à `avant(h)`, pour reprendre un travail à mi-parcours
+  const avancer = async (avant) => {
+    for (let n = 0; n < 90; n++) {
+      const h = await e(() => { MWG.skip(); return MWG.nextHint(); });
+      if (!h || h.key === 'door' || avant(h)) return;
+      const refus = await e(([id, key]) => MWG.run(id, key), [h.id, h.key]);
+      verifier(!refus, `avance rapide : étape « ${h.lab} » refusée : ${refus}`);
+      if (h.key === 'raise') await attendreLevage(true);
+      if (h.key === 'lower') await attendreLevage(false);
+    }
+  };
+  return { e, photo, accueillir, pres, entrerAtelier, quitter, allerZone, agir, travailler, avancer, attendreFin, attendreLevage, nbCliques };
 };
