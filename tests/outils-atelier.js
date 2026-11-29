@@ -88,6 +88,12 @@ module.exports = async function preparerAtelier(page, env) {
         await attendre(1000);
         continue;
       }
+      // un bouton de l'interface (Carte, Menu…) peut recouvrir la cible : on fait tourner la caméra pour la dégager
+      if (!(await e(([x, y]) => (document.elementFromPoint(x, y) || {}).id === 'mwLook', [pos.x, pos.y]))) {
+        await e(n => MWZ.tourner(.35 * n, 0), essai + 1);
+        await attendre(700);
+        continue;
+      }
       await page.mouse.move(pos.x, pos.y);
       await attendre(120);
       await page.mouse.click(pos.x, pos.y);
