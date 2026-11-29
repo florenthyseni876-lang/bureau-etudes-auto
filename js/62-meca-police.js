@@ -592,7 +592,7 @@ const MWPOL = (() => {
     mener(u, dt, arretX, arretZ, clamp((derriere - 0.4) * 0.9, 0, 8), 3);
     repousser(u);
     if (affaire.phase === 'arret') {
-      if (derriere < 2.2 && u.v < 0.4) {
+      if (derriere < 3.2 && u.v < 1.6) {
         affaire.phase = 'marche';
         affaire.ax = u.x + Math.cos(u.ry) * 1.5;
         affaire.az = u.z - Math.sin(u.ry) * 1.5;
