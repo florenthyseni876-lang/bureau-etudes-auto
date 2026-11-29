@@ -129,8 +129,8 @@ module.exports = async function mecaAtelier(page, env) {
   // ═══ 1. Entrée en atelier, caméra qui tourne, zones, retour ═══
   await accueillir('vidange'); await pres();
   await attendre(500);
-  const avant = await e(() => ({ x: __mw.player().x, z: __mw.player().z }));
   await entrerAtelier('^nut:FL:0');
+  const avant = await e(() => ({ x: __mw.player().x, z: __mw.player().z }));
   const q1 = await e(() => ({ st: MWZ.state(), zones: MWZ.zones().map(z => z.cle), gele: __mw.frozen, cachees: MWZ.cachees(), chev: MWZ.chevauchements() }));
   verifier(q1.st.on && q1.gele, `entrée en atelier anormale (${JSON.stringify(q1.st)})`);
   verifier(['pont', 'servante', 'baie', 'roue:FL', 'roue:FR'].every(z => q1.zones.includes(z)), `zones manquantes : ${q1.zones}`);
@@ -157,7 +157,7 @@ module.exports = async function mecaAtelier(page, env) {
   verifier(z1 !== z0, `Z ne passe pas à la zone voisine (reste « ${z0} »)`);
   await page.keyboard.press('Escape');
   await attendreCondition(page, () => !MWZ.active(), 'Échap ne ramène pas la vue à pied', 20000);
-  verifier(await e(([x, z]) => Math.hypot(__mw.player().x - x, __mw.player().z - z) < .5, [avant.x, avant.z]), 'le joueur a bougé pendant l\'atelier');
+  verifier(await e(([x, z]) => Math.hypot(__mw.player().x - x, __mw.player().z - z) < .01, [avant.x, avant.z]), 'le joueur a bougé pendant l\'atelier');
 
   // ═══ 2. VIDANGE COMPLÈTE À LA SOURIS ═══
   await pres();
