@@ -825,6 +825,7 @@ function engineMesh(car,o){
  car=GET(car);o=o||{};const grp=o.group,G=(grp&&grp.userData.G)||buildGeo(car),g=new T.Group();g.name='bay';
  const hw=G.hw,front=!G.rearLid,lidLo=G.lidLo,lidHi=G.lidHi,gc=G.gc;
  const ud={anchors:{},fit:null,eng:null,dispose:null};g.userData=ud;
+ const moves={};   /* déplacements (mm, repère du moteur) des pièces écartées, par clé de repère */
  const acc={};const add=(k,geo)=>{(acc[k]||(acc[k]=[])).push(geo);};
  const PT={},pt=(n,k,geo)=>{(PT[n]||(PT[n]=[])).push([k,geo]);}; /* [MWG] pièces amovibles : maillages à part (js/46) */
  const th=car.ev?PI:car.loc==='front'?(car.ori==='T'?PI:PI/2):car.loc==='rear'?-PI/2:(car.ori==='T'?PI:PI/2);
@@ -838,7 +839,14 @@ function engineMesh(car,o){
  if(!car.ev){
   parts=engineParts(car);ud.eng=parts;eg=new T.Group();eg.rotation.y=th;
   for(const b of parts.buckets) eg.add(mesh(b.g,emat(b)));
-  for(const k in parts.sep){if(k==='coils') continue;const sg=new T.Group();sg.name='sp_'+k;for(const b of parts.sep[k]) sg.add(mesh(b.g,emat(b)));eg.add(sg);}
+  /* baie aérée (js/44v) : chaque pièce séparable est écartée du bloc, vers la direction d'où on la voit */
+  for(const k in parts.sep){
+   if(k==='coils') continue;
+   const sg=new T.Group();sg.name='sp_'+k;
+   for(const b of parts.sep[k]) sg.add(mesh(b.g,emat(b)));
+   const dep=MWAE.deplacement(k,parts.spots);
+   if(dep){sg.position.copy(dep);moves[MWAE.cleRepere(k)]=dep;}
+   eg.add(sg);}
   eg.scale.setScalar(.001);eg.updateMatrixWorld(true);bb.setFromObject(eg);
   const sz=bb.getSize(V3(0,0,0)),sx=sz.x,sy=sz.y,sz2=sz.z;
   const f=Math.max(.55,Math.min(1,availX/sx,availY/sy,availZ/sz2));
@@ -891,18 +899,20 @@ function engineMesh(car,o){
  pt('coolant','tankC',bxg(.17,.17,.12,vx,minTop-.17,vz));pt('coolant','capY',cyg(.03,.03,.025,12,vx,minTop-.065,vz));
  const hoseC=new T.CatmullRomCurve3([V3(vx,minTop-.24,vz),V3(vx*.6,gc+.5,vz+.15),V3(bc.x*.5,bc.y+.1,bc.z)]);add('hose',new T.TubeGeometry(hoseC,10,.012,6,false));
  const wz=front?zF-.02:(lidLo+lidHi)/2-.05;add('floor',bxg(.2,.025,.22,-(hw-.34),(front?.5:gc+.2)-.1,wz));pt('washer','tankW',bxg(.14,.2,.16,-(hw-.34),front?.5:gc+.2,wz));pt('washer','capB',cyg(.028,.028,.03,12,-(hw-.34),(front?.5:gc+.2)+.115,wz));
- const bfx=.36,bfy=Math.min(minTop-.1,.78);add('hose',cyz(.1,.12,18,.32,bfy-.12,lidLo+.1));pt('brakeFluid','tankB',bxg(.09,.09,.07,bfx,bfy,lidLo+.1));pt('brakeFluid','capY',cyg(.02,.02,.02,10,bfx,bfy+.055,lidLo+.1));
+ const bfx=Math.min(hw-.12,Math.max(.36,bb.max.x+.1)),bfy=Math.min(minTop-.1,.78);add('hose',cyz(.1,.12,18,.32,bfy-.12,lidLo+.1));pt('brakeFluid','tankB',bxg(.09,.09,.07,bfx,bfy,lidLo+.1));pt('brakeFluid','capY',cyg(.02,.02,.02,10,bfx,bfy+.055,lidLo+.1));
  /* cache-moteur et bouchons */
  let covBox=null;
  if(!car.ev&&parts){
   const src=parts.lay==='F'?null:(parts.lay==='V'&&parts.plenum?parts.plenum:parts.cover);
   if(src){const pts=[];for(const x of [src.min.x,src.max.x]) for(const y of [src.min.y,src.max.y]) for(const z of [src.min.z,src.max.z]) pts.push(ep(V3(x,y,z)));covBox=new T.Box3().setFromPoints(pts);}
+  if(covBox&&moves.valveCover) covBox.translate(ep(moves.valveCover).sub(ep(V3(0,0,0))));   /* le cache-moteur monte avec le couvre-culasse */
   ud.cover=covBox;
   if(covBox){const cs=covBox.getSize(V3(0,0,0)),cc=covBox.getCenter(V3(0,0,0)),topY=covBox.max.y+.008;
    const w=Math.max(.2,cs.x*.92),d=Math.max(.16,Math.min(cs.z*.9,.34));add('plas',bxg(w,.014,d,cc.x,topY,cc.z));
    const pl=new T.Mesh(new T.PlaneGeometry(w*.9,d*.88),coverTex(car));pl.rotation.x=-PI/2;pl.position.set(cc.x,topY+.0085,cc.z);pl.name='cover';g.add(pl);ud.coverPlate=pl;}}
  const A=ud.anchors,setA=(k,v)=>{A[k]=v.clone();};
  const ocp=parts&&parts.anchors.oilCap?ep(parts.anchors.oilCap):V3(bc.x,bb.max.y,bc.z);
+ if(covBox) ocp.y=Math.max(ocp.y,covBox.max.y+.02);   /* le bouchon dépasse du cache-moteur (sinon il serait enterré sous la plaque) */
  setA('oilCap',ocp);if(!car.ev) pt('oilCap','capY',cyg(.034,.034,.022,14,ocp.x,ocp.y+.012,ocp.z));
  /* jauge : c'est celle du moteur (js/07), tige et anneau jaune ; son anneau sert de cible */
  setA('dipstick',ocp.clone().add(V3(.0,-.02,front?.1:-.1)));
@@ -910,7 +920,7 @@ function engineMesh(car,o){
  setA('coils',parts&&parts.anchors.coils?ep(parts.anchors.coils):bc);setA('timing',parts&&parts.anchors.timing?ep(parts.anchors.timing):bc);
  /* repères visibles de chaque pièce du moteur : cibles des gestes (js/46) ; ud.dirs = direction d'où la pièce se voit (repère de la voiture) */
  ud.dirs={};ud.names={};
- if(parts&&parts.spots) for(const k in parts.spots){const q=parts.spots[k];if(k==='coils'||k==='oilCap') continue;A[k]=ep(q.p);ud.names[k]=[q.name,q.desc];ud.dirs[k]=q.d.clone().applyAxisAngle(V3(0,1,0),th);}
+ if(parts&&parts.spots) for(const k in parts.spots){const q=parts.spots[k];if(k==='coils'||k==='oilCap') continue;A[k]=ep(moves[k]?q.p.clone().add(moves[k]):q.p);ud.names[k]=[q.name,q.desc];ud.dirs[k]=q.d.clone().applyAxisAngle(V3(0,1,0),th);}
  if(A.dip) A.dipstick=A.dip.clone();
  if(ud.gbxAncres){
   const NOMS={vidange:'gbVidange',remplissage:'gbRemplissage',support:'gbSupport',cables:'gbCables',sortieCardan:'gbSortie',joint:'gbJoint',refroidisseur:'gbRefroid',filtre:'gbFiltre',selection:'gbSelection'};
