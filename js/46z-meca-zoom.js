@@ -216,10 +216,19 @@ function poseDepuis(centre,dir,distance){
  const pos=centre.clone().addScaledVector(dir,-distance);
  pos.y=Math.max(pos.y,HAUTEUR_MIN_CAMERA);
  return {pos,dir:dir.clone(),distance};}
+/* côté d'où l'on regarde une zone (vecteur horizontal du centre vers la caméra) : le flanc d'une roue, l'avant pour la baie moteur */
+function coteDeZone(cle){
+ const r=rig();
+ if(!cle) return null;
+ if(cle.startsWith('roue:')) return new T.Vector3(r.cosr,0,-r.sinr).multiplyScalar(cle.endsWith('L')?-1:1);
+ if(cle==='baie') return new T.Vector3(r.sinr,0,r.cosr).multiplyScalar(-1);
+ return null;}
 /* essaie les angles dans l'ordre et renvoie le premier dont la vue est dégagée */
-function meilleurAngle(oeil,centre,distance,liste,type){
+function meilleurAngle(oeil,centre,distance,liste,type,cle){
  const h=v1.copy(centre).sub(oeil),naturelle=Math.atan2(h.y,Math.hypot(h.x,h.z))*180/PI;
  h.y=0;
+ const cote=coteDeZone(cle);
+ if(cote) h.copy(cote);                      /* la zone se regarde depuis son côté de la voiture, pas depuis où le joueur se trouve */
  if(h.lengthSq()<1e-4) h.set(Math.sin(rig().p.ry),0,Math.cos(rig().p.ry));
  const horizontale=h.normalize().clone(),obstacles=maillagesObstacles(),points=pointsAVoir(liste);
  let meilleure=null;
@@ -231,8 +240,8 @@ function meilleurAngle(oeil,centre,distance,liste,type){
    if(!essai.cachees) return meilleure;}}
  return meilleure;}
 /* règle les valeurs souhaitées (centre, distance, angles) pour cadrer une liste de cibles ; `tout` = sans glissement (à l'entrée) */
-function cadrer(centre,rayon,liste,type,tout){
- const distance=distanceDeCadrage(rayon),pose=meilleurAngle(Z.oeil,centre,distance,liste,type);
+function cadrer(centre,rayon,liste,type,tout,cle){
+ const distance=distanceDeCadrage(rayon),pose=meilleurAngle(Z.oeil,centre,distance,liste,type,cle);
  const decalage=pose.dir.clone().negate();                 /* de la cible vers la caméra */
  Z.centreCible.copy(centre);Z.distCible=pose.distance;
  Z.azCible=Math.atan2(decalage.x,decalage.z);Z.elCible=Math.asin(Math.max(-1,Math.min(1,decalage.y)));
@@ -245,7 +254,7 @@ api.allerA=cle=>{
  const zone=zonesActuelles().find(z=>z.cle===cle);
  if(!zone) return false;
  const rayon=Math.max(zone.rayon,ZONES_LARGES.includes(cle)?.6:.3);     /* jamais plus serré que lisible */
- cadrer(zone.centre,rayon,zone.membres,typeDeVue(cle),false);
+ cadrer(zone.centre,rayon,zone.membres,typeDeVue(cle),false,cle);
  Z.azCible=plusProche(Z.azCible,Z.az);
  Z.zone=cle;
  return true;};
@@ -481,7 +490,7 @@ api.enter=cible=>{
  const proches=ciblesAutour(centre,RAYON_GROUPE),boite=boiteDe(proches)||{centre,rayon:RAYON_MIN};
  Z.oeil.copy(MW.cam.position);
  Z.zone=cleDeZone(cible);
- cadrer(boite.centre,boite.rayon,proches,typeDeVue(Z.zone),true);
+ cadrer(boite.centre,boite.rayon,proches,typeDeVue(Z.zone),true,Z.zone);
  Z.k=0;Z.sortie=false;signatureZones='';
  Z.verrou=!!document.pointerLockElement;
  MWG.clearAux();                                  /* pas de panneau de jauge resté d'un travail précédent */
