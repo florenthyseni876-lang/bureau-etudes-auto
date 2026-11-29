@@ -13454,7 +13454,7 @@ return {build};
 
 /* ───────────── Mode « Mécanicien » — CONCESSION : voitures neuves et d'occasion à acheter ─────────────
    Remplace le petit vendeur d'occasions de js/42 : un vrai catalogue fondé sur toutes les voitures de MWCARS (js/44), avec prix réalistes,
-   fiche technique (puissance, couple, masse, transmission, consommation), essai, achat comptant ou à crédit (banque de js/42) et reprise de
+   fiche technique (puissance, couple, masse, transmission, consommation), essai, achat comptant ou à crédit auto (prêt garanti par la voiture, via la banque de js/42) et reprise de
    l'ancienne voiture. Les voitures sont aussi exposées en 3D à « Occasions du Marché » : un hall d'exposition (4 voitures neuves) et un parking
    (4 occasions), dessinés par js/45c à partir des listes de ce module.
 
@@ -13587,7 +13587,8 @@ function buy(o,mode,garder){
  if(mode==='credit'){
   const apport=Math.round(prix*.2),emprunt=prix-apport;
   if(MW.S.money<apport) return {ok:false,raison:'Apport insuffisant'};
-  if(!MWC.takeLoan(emprunt)) return {ok:false,raison:'La banque refuse ce prêt (voir votre plafond à la banque)'};
+  /* crédit auto garanti par la voiture : hors plafond de prêt personnel (comme le crédit immobilier), sur 18 mois de jeu */
+  if(!MWC.takeLoan(emprunt,540,true)) return {ok:false,raison:'La banque refuse ce prêt'};
  }else if(MW.S.money<prix) return {ok:false,raison:'Pas assez d\'argent'};
  if(garder){
   if(!(MWI&&MWI.parkFree&&MWI.parkFree()>0)||!MWI.parkAdd(MWC.getCar())) return {ok:false,raison:'Aucune place dans vos garages'};

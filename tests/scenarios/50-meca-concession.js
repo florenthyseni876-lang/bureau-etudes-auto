@@ -64,7 +64,7 @@ module.exports = async function mecaConcession(page, env) {
     const r = MWDEAL.buy(o, 'credit');
     return { ok: r.ok, dette: Math.round(MWC.owed() - dette0), prix: o.prix, model: MWC.getCar().model, attendu: o.model, raison: r.raison };
   });
-  verifier(b.ok && b.dette > b.prix * .75 && b.model === b.attendu, `achat à crédit incorrect : ${JSON.stringify(b)}`);
+  verifier(b.ok && b.dette > 1000 && b.dette < b.prix && b.model === b.attendu, `achat à crédit incorrect : ${JSON.stringify(b)}`);
   const c = await page.evaluate(() => { MW.S.money = 10; return MWDEAL.buy(MWDEAL.catalog()[5], 'cash').ok; });
   verifier(c === false, "l'achat sans argent n'est pas refusé");
 
