@@ -122,7 +122,10 @@ const MWPLAN = (() => {
   }
 
   /* flèche cliquable (le reste de l'encadré laisse passer la souris vers le jeu) */
-  const fleche = () => `<button type="button" class="mw-fold" data-plan="fold" title="${replie ? 'Afficher toutes les étapes' : 'Replier'} (touche I)">${replie ? '▸' : '▾'}</button>`;
+  const fleche = () => {
+    const titre = `${replie ? 'Afficher toutes les étapes' : 'Replier'} (touche I)`;
+    return `<button type="button" class="mw-fold" data-plan="fold" title="${titre}">${replie ? '▸' : '▾'}</button>`;
+  };
 
   /* ── Encadré des étapes ── */
   function htmlEtapes(c, liste) {

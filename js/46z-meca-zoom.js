@@ -372,6 +372,7 @@ api.chevauchements=()=>{
  const p=Z.dessin.filter(d=>d.complete);let n=0;
  for(let i=0;i<p.length;i++) for(let j=i+1;j<p.length;j++) if(Math.hypot(p[i].x-p[j].x,p[i].y-p[j].y)<(p[i].r+p[j].r)*.98) n++;
  return n;};
-api.state=()=>({on:Z.on,k:Z.k,sortie:Z.sortie,faits:Z.faits,groupe:Z.groupe.map(t=>t.id),distance:Z.distance,zone:Z.zone,cachees:Z.pose?Z.pose.cachees:null,pastilles:Z.dessin.length});
+api.state=()=>({on:Z.on,k:Z.k,sortie:Z.sortie,faits:Z.faits,groupe:Z.groupe.map(t=>t.id),distance:Z.distance,zone:Z.zone,
+ cachees:Z.pose?Z.pose.cachees:null,pastilles:Z.dessin.length});
 return api;
 })();

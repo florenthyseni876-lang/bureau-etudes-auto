@@ -1,0 +1,209 @@
+# Guide du code — Bureau d'Études Auto
+
+Ce guide explique comment le jeu est construit, où se trouve chaque chose et comment le modifier sans rien casser.
+Il s'adresse à une personne qui ouvre le projet pour la première fois.
+
+Chaque fichier `js/*.js` commence par un **en-tête** qui décrit son rôle, son fonctionnement et son API. Quand ce guide
+renvoie à un fichier, lisez d'abord son en-tête : c'est la référence à jour.
+
+---
+
+## 1. Vue d'ensemble
+
+Le jeu est une **application web sans serveur** : une page (`index.html`), une feuille de style (`css/style.css`) et
+des scripts JavaScript classiques chargés dans l'ordre. Pas de framework, pas de compilation : on modifie un fichier,
+on recharge la page.
+
+- **3D** : three.js r128, embarqué dans `vendor/three.min.js` (objet global `THREE`).
+- **Sauvegarde** : `localStorage` du navigateur (rien n'est envoyé ailleurs).
+- **Mise en ligne** : GitHub Pages, automatiquement à chaque envoi sur la branche `main`.
+- **Hors connexion** : `sw.js` (généré par `outils/build.py`) garde tous les fichiers en cache.
+
+Le jeu a deux parties :
+
+| Partie | Fichiers | Ce que c'est |
+|---|---|---|
+| **Bureau d'études et carrière de constructeur** | `js/00` à `js/31`, `js/19` | Concevoir un moteur et une voiture, banc d'essai, piste, carrière de constructeur de 1900 à nos jours |
+| **Carrière de mécanicien** (monde 3D) | `js/40` à `js/61` | Ville en 3D, garages, réparations geste par geste, carrière, immobilier, tuning, jeu à deux… |
+
+---
+
+## 2. Comment les modules se parlent
+
+### 2.1 Ordre de chargement
+
+`index.html` charge les scripts entre les marqueurs `<!-- app:start -->` et `<!-- app:end -->`, **dans l'ordre de la liste**
+(et non dans l'ordre des numéros : par exemple `51` est chargé avant `41`, car `41` utilise ses données). Un module ne peut
+utiliser que ce qui a été chargé **avant** lui, sauf à l'intérieur de fonctions appelées plus tard (événements, clics).
+
+### 2.2 Un objet global par module
+
+Chaque module du mode Mécanicien expose **un seul objet global** (son API), construit par une fonction immédiate :
+
+```js
+const MWJ = (() => {
+  // … tout le reste est privé …
+  return { spawn, done, jobs, … };   // seulement ce que les autres modules ont le droit d'utiliser
+})();
+```
+
+Pour savoir ce qu'un autre module peut appeler, il suffit de lire le bloc « ═══ API ═══ » de son en-tête.
+Quand un module en utilise un autre **facultatif**, il vérifie qu'il existe :
+`if (typeof MWST !== 'undefined') { … }`.
+
+### 2.3 Le socle `MW` (js/40-meca-monde.js)
+
+Tout passe par `MW` :
+
+- **État sauvegardé** : `MW.S` (argent, heure, jour, expérience, inventaire…). Chaque module range ses données dans son propre
+  sous-objet (`MW.S.jobs`, `MW.S.career`, `MW.S.soc`…), qu'il crée s'il manque (anciennes sauvegardes).
+  ⚠️ `MW.S` est un nouvel objet à chaque partie chargée : toujours relire `MW.S`, ne jamais garder une ancienne référence.
+- **Événements** : `MW.on('start' | 'open' | 'close' | 'tick' | 'minute' | 'hour' | 'day' | 'key' | …, fonction)`
+  et `MW.emit(nom, …)` pour les siens. Exemple : `MW.on('day', payerLesSalaires)`.
+- **Interface** : `MW.panel(titre, html, {onClick})` (panneaux), `MW.toast(texte, genre)` (messages),
+  `MW.hud(id, html)` (encadrés à gauche), `MW.addButton(id, libellé, fonction)` (barre de boutons).
+- **Monde** : `MW.scene`, `MW.cam`, `MW.teleport(x, z, cap, inclinaison)`, `MW.zone(id)` (lieux : garages, magasin…),
+  `MW.player()`, `MW.money(montant, motif)`, `MW.addMin(minutes)`.
+
+Repère : x vers l'est, z vers le sud, y vers le haut, en mètres. Un cap `ry` vise `(sin ry, cos ry)`.
+
+---
+
+## 3. Carte des modules du mode Mécanicien
+
+### Monde, conduite, décor
+
+| Fichier | API | Rôle |
+|---|---|---|
+| `40-meca-monde.js` | `MW` | Socle : ville, joueur, horloge, argent, sauvegarde, interface |
+| `40p-meca-physique.js` | `MWPHYS` | Physique de conduite : masse, traction / propulsion / 4×4, adhérence, freinage, chocs |
+| `40s-meca-ressenti.js` | `MWFEEL` | Roulis, tangage, crissement, traces de pneus |
+| `45-meca-decor.js` | `MWD` | Socle graphique : matières, textures, qualité graphique, éclairage, ombres |
+| `45b-meca-ville.js` | | Rues, bâtiments, arbres, mobilier urbain, voitures garées |
+| `45c-meca-garages.js` | | Garages : bâtiments, intérieurs, enseignes, ponts élévateurs |
+| `45g-meca-ateliers.js` | | Équipements et ambiance propres à chaque garage |
+| `53-meca-vie.js` | `MWV` | Piétons et circulation (instanciés, une quinzaine d'appels de dessin) |
+| `53c-meca-voitures-ville.js` | `MWVC` | Carrosserie simplifiée de chaque modèle pour la circulation |
+
+### Voitures
+
+| Fichier | API | Rôle |
+|---|---|---|
+| `44-meca-voitures.js` | `MWCARS` | Catalogue des voitures réelles (cotes officielles), maillages, baie moteur, ancres |
+| `44b-meca-carrosserie.js` | `MWBODY` | Carrosseries lisses (loft de sections) — **l'en-tête explique comment ajouter ou retoucher un modèle** |
+| `44c-meca-chassis.js` | `MWCH` | Dessous : berceau, bras, freins, échappement, réservoir |
+| `44h-meca-habitacle.js` | `MWHAB` | Portière, boîte à gants, pédales (voiture en cours de travail seulement) |
+| `44u-meca-dessous.js` | `MWUD` | Repères du dessous (moteur et boîte vus d'en bas) |
+| `07-moteur-3d.js`, `07b`, `07c-boites.js` | | Moteur 3D et boîtes de vitesses (partagés avec le bureau d'études) |
+
+### Réparations
+
+| Fichier | API | Rôle |
+|---|---|---|
+| `51-meca-pannes.js` | `MWP` | **Données** : pièces supplémentaires, modèles de travaux, symptômes à diagnostiquer |
+| `51b-meca-boites-donnees.js` | | **Données** : pièces, travaux et pannes des boîtes de vitesses |
+| `41-meca-travaux.js` | `MWJ` | Clients, ordres, pièces, inventaire, étagère, facture, note, expérience |
+| `46-meca-gestes.js` | `MWG` | Gestes réalistes : visée, outils, actions de chaque pièce (`SPECS`) |
+| `46u-meca-gestes-dessous.js` | | Gestes du dessous (protection sous moteur) |
+| `46z-meca-zoom.js` | `MWZ` | Vue rapprochée : la caméra cadre la pièce, on clique au bon endroit |
+| `47-meca-finition.js` | `MWF` | Mains, outils en main, s'accroupir, lampe de travail |
+| `61-meca-plan.js` | `MWPLAN` | Encadré « Étapes » (repliable, touche I) |
+| `55-meca-auto.js` | `MWAUTO` | Travail automatique (touche J), débloqué au niveau 2 de chaque compétence |
+| `50-meca-guide.js` | `MWGD` | Guide du mécanicien (touche H) |
+
+### Carrière et économie
+
+| Fichier | API | Rôle |
+|---|---|---|
+| `42-meca-carriere.js` | `MWC` | Emplois, diplômes, banque, ingénieur, fondation de sa marque |
+| `43-meca-noir.js` | `MWN` | Clients au noir, voisine, dénonciation |
+| `48-meca-occasion.js` | `MWO` | Revente des pièces usagées |
+| `49-meca-arnaque.js` | `MWA` | Factures gonflées, honnêteté et réputation |
+| `52-meca-immo.js` | `MWI` | Immobilier : maisons, garages, usines à acheter |
+| `52a-meca-logements.js`, `52u-meca-usines.js` | | Intérieurs des logements et des usines |
+| `57-meca-societe.js` | `MWS` | Société d'un garage : compte, associés, salaires et dividendes taxés |
+| `59-meca-stock.js` | `MWST` | Stock de pièces par lieu, commande en ligne, livraison |
+| `58-meca-tuning.js` | `MWTUNE` | Tuning : ateliers, pièces de performance et de style, clients |
+| `60-meca-employes.js`, `60b-meca-personnages.js` | `MWEMP`, `MWPUP` | Employés : CV, entretiens, équipe au travail |
+
+### Divers
+
+| Fichier | API | Rôle |
+|---|---|---|
+| `54-meca-admin.js` | `MWADM` | Mode administrateur (argent illimité, niveaux au maximum) pour tester |
+| `56-meca-reseau.js` | `MWNET` | Jeu à deux en ligne (WebRTC via PeerJS, chargé seulement à l'ouverture du menu) |
+
+---
+
+## 4. Recettes : modifier le jeu pas à pas
+
+Après **toute** modification : `python3 outils/build.py` (met à jour `sw.js` et `dist/`), puis lancer les tests (§ 5).
+
+### 4.1 Ajouter une pièce
+
+1. Dans `js/51-meca-pannes.js`, tableau `PD`, ajouter une ligne au format décrit juste au-dessus du tableau :
+   `[id, nom, abrégé, zone, essieu, compétence, niveau, prix, minutes, outil, invisible, durée de vie (km), essai, indice d'essai, état d'usure, code valise]`.
+   - `zone` : `'capot'`, `'dessous'`, `'roue'` ou `'cabine'` (où l'on travaille).
+   - `compétence` : `entretien`, `freinage`, `liaison`, `moteur`, `transmission`, `electricite` ou `diagnostic`.
+   - `niveau` : 1 à 10. Un client ne demande jamais une pièce au-dessus du niveau du joueur.
+2. Si la pièce n'existe que sur certaines voitures (diesel, turbo…), compléter `MWP.applies` dans le même fichier.
+3. Pour des gestes détaillés, ajouter une entrée dans `SPECS` (`js/46-meca-gestes.js`) en copiant une pièce voisine.
+   Sans entrée, la pièce utilise les gestes génériques (fixations, dépose, pose).
+
+### 4.2 Ajouter un travail type (ce que demandent les clients)
+
+Dans `js/51-meca-pannes.js`, tableau `TPL` : `[id, libellé, [pièces], poids]`. Le poids règle la fréquence.
+
+### 4.3 Ajouter une panne à diagnostiquer
+
+Dans `js/51-meca-pannes.js`, tableau `SYMP` (format dans l'en-tête) : phrase du client, pièce coupable, fausses pistes,
+textes d'inspection et d'essai, codes de la valise, dégâts en chaîne éventuels. L'encadré « Étapes » (`js/61`) affiche la
+réparation dès que le joueur a identifié la pièce coupable.
+
+### 4.4 Ajouter ou retoucher une voiture
+
+1. Fiche (cotes officielles, moteur, transmission, masse) : tableau `RAW` de `js/44-meca-voitures.js`.
+2. Silhouette : suivre « COMMENT AJOUTER OU RETOUCHER UN MODÈLE » en tête de `js/44b-meca-carrosserie.js`.
+3. Les tests `43-meca-formes` et `46-meca-lissage` vérifient cotes, lissage et pièces qui se traversent.
+
+### 4.5 Ajouter un lieu, un bâtiment, un objet dans la ville
+
+- Bâtiment ou décor : `js/45b-meca-ville.js` (ville) ou `js/45c-meca-garages.js` (garages).
+- Lieu où l'on entre (porte, panneau E) : zones de `js/40-meca-monde.js` (`MW.zones`), puis `MW.setDoor(id, fonction)`.
+- Le test `40-meca-routes-libres` refuse tout objet posé sur la chaussée : placez-le sur un trottoir ou un terrain.
+- Ne créez pas de lumière en cours de partie : ajouter une lumière à la scène fait recompiler tout le décor (saccade).
+  Créez-la au démarrage, éteinte (voir la lampe de travail dans `js/47-meca-finition.js`).
+
+### 4.6 Ajouter une touche ou un bouton
+
+`MW.on('key', k => { if (k === 'i') … })` et `MW.addButton(id, libellé, fonction)`. Touches déjà prises :
+`E F M H G J U B C T X V R I N`, `Tab`, `Échap`, `1` à `0`, `)` et `=` (inventaire).
+
+---
+
+## 5. Tests
+
+```bash
+node tests/lancer.js rapide                       # toute la suite (≈ 40 minutes)
+SCENARIOS="^(41|47)" node tests/lancer.js rapide  # seulement certains scénarios (expression régulière sur le nom du fichier)
+```
+
+- Un scénario = un fichier de `tests/scenarios/` qui pilote le jeu dans Chromium (Playwright) et vérifie le résultat.
+  Voir `tests/LISEZMOI.md`.
+- Chaque nouvelle fonctionnalité arrive avec son scénario. Une version n'est mise en ligne que si toute la suite passe.
+- Les tests de performance (`29-meca-perf`) mesurent les appels de dessin et le temps par image : ne lancez rien d'autre
+  en même temps, sinon les mesures sont faussées.
+- Les captures d'écran des tests vont dans un dossier temporaire, jamais dans le dépôt.
+
+---
+
+## 6. Règles d'écriture
+
+- Tout est en **français** : textes du jeu, commentaires, messages de commit.
+- Un **en-tête** par fichier : rôle, fonctionnement, API, données sauvegardées. Le mettre à jour quand on change l'API.
+- Le nouveau code est **aéré** : une instruction par ligne, fonctions courtes, noms explicites, commentaires qui
+  expliquent le *pourquoi*, pas de ligne de plus de 160 caractères. Les fichiers plus anciens sont plus compacts :
+  quand on les modifie, on garde le style des lignes voisines, et on aère ce qu'on réécrit.
+- Un module ne touche pas aux données d'un autre : il passe par son API.
+- Anciennes sauvegardes : toute nouvelle donnée de `MW.S` doit être créée si elle manque, sans rien effacer.
+- Aucun logo ni nom de marque dessiné sur les voitures.

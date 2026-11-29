@@ -7,7 +7,12 @@
 
    Points d'accroche dans js/40-meca-monde.js : `MW.decor.build(ctx)` (appelé par buildWorld, qui retire alors les boîtes de base),
    `MW.decor.renderer(R)` (réglage du moteur de rendu), `MW.decor.frame(dt,t,h)` (chaque image, à la place de updateSky),
-   `MW.decor.qualityLabel()` / `MW.decor.cycleQuality()` (menu pause). Si ce fichier est absent ou plante, le monde de base reste affiché. */
+   `MW.decor.qualityLabel()` / `MW.decor.cycleQuality()` (menu pause). Si ce fichier est absent ou plante, le monde de base reste affiché.
+
+   ═══ API `MWD` (utilisée par 45b, 45c, 53 et les tests) ═══
+   MWD.Q                  qualité graphique {level:'basse'|'moyenne'|'haute', auto} ; MWD.setQuality(niveau, enregistrer)
+   MWD.ctx                contexte du décor en cours de construction (scène, colliders `walls`…) ; MWD.groups() lots fusionnés
+   MWD.build / renderer / frame / qualityLabel / cycleQuality   points d'accroche appelés par js/40 (voir ci-dessus) */
 const MWD=(()=>{
 const T=THREE,PI=Math.PI;
 const D={T,PI,city:null,garages:null};

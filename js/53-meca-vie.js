@@ -12,7 +12,14 @@
 
    Points d'accroche : `MW.walls` (js/40, une ligne) donne les colliders. Les voitures de la rue y ajoutent chacune un
    rectangle mobile, ce qui les rend solides pour la voiture et pour les pas du joueur. Aucune donnée n'est sauvegardée.
-   Poignée de test : `window.__mwvie`. */
+   Poignée de test : `window.__mwvie`.
+
+   ═══ API `MWV` (surtout pour les tests) ═══
+   MWV.stats()              {peds, cars, pedsMoving, carsMoving, wantP, wantC, calls} : PNJ actifs, en mouvement, voulus, appels de dessin
+   MWV.density(heure)       [piétons, voitures] : densité voulue (0 à 1) à cette heure ; MWV.setWant(p, c) l'impose (null : automatique)
+   MWV.forceCar(o, ax, dir, s, v)   pose une voiture sur une rue (o 0 = est-ouest, ax = indice de la rue, dir = ±1, s = position)
+   MWV.forcePed(x, z)       pose un piéton sur le trottoir le plus proche ; MWV.clear() retire tous les PNJ
+   MWV.step(n)              avance la simulation de n secondes sans dessiner ; MWV.peds / cars / nodes / edges : données en lecture */
 const MWV=(()=>{
 const T=THREE,PI=Math.PI;
 const RX=[-150,0,150],RZ=[-150,0,150];   /* axes des rues (comme js/40) */

@@ -20,7 +20,7 @@ Prérequis : Node.js, le paquet `playwright` et un Chromium installé pour Playw
 
 | Suite | Contenu | Durée indicative |
 |---|---|---|
-| `rapide` | tous les scénarios, sauf la carrière longue | moins de 4 minutes |
+| `rapide` | tous les scénarios, sauf la carrière longue | environ 40 minutes |
 | `complet` | tous les scénarios ; l'atelier monte la voiture entière | plusieurs minutes |
 
 ## Les scénarios

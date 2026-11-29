@@ -25,10 +25,9 @@ C'est une **application web installable** : une fois en ligne, elle s'ajoute à 
 | `js/09-son.js` | Synthèse du son moteur |
 | `js/10` à `js/14` | Chambre de combustion, roulage, pannes, rotatifs, résistance et casse |
 | `js/15` à `js/19` | Graphiques, panneaux, essais, réglages, rendu et démarrage |
-| `js/44b-meca-carrosserie.js` | Carrosseries des voitures du catalogue : coque et habitacle lissés (loft de sections arrondies), vitres, feux en relief, calandre, rétroviseurs, ourlets d'ailes ; gabarits par type de caisse et retouches par modèle (en-tête du fichier : comment ajouter ou retoucher un modèle) |
-| `js/56-meca-reseau.js` | Carrière de mécanicien à deux en ligne (WebRTC via PeerJS, chargé seulement à l'ouverture du menu « Jouer à deux… ») |
-| `js/57-meca-societe.js` | Société d'un garage acheté : compte du garage, associés et parts, salaires et dividendes taxés, bilan annuel |
-| `js/58-meca-tuning.js` | Tuning : deux ateliers de préparation (Prépa Vallon, Atelier Éclat), pièces de performance et de style qui changent vraiment la conduite, aperçu 3D, banc de puissance, pannes et contrôles, clients de tuning, garage équipé |
+| `js/20` à `js/31` | Carrière de constructeur : époques, marché, concurrents, compétition, marketing, atelier |
+| `js/40` à `js/61` | Carrière de mécanicien (monde 3D) : un module par sujet, voir **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** |
+| `docs/ARCHITECTURE.md` | **Guide du code** : carte des modules, comment ils se parlent, recettes pour ajouter une pièce, une panne, une voiture, un lieu |
 | `js/pwa.js` | Installation, fonctionnement hors connexion, avis de mise à jour |
 | `sw.js` | Service hors connexion (généré, ne pas modifier à la main) |
 | `manifest.webmanifest`, `icons/` | Nom, icône et couleurs de l'application installée |

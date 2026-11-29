@@ -13382,7 +13382,12 @@ window.__mwud=MWUD;
 
    Points d'accroche dans js/40-meca-monde.js : `MW.decor.build(ctx)` (appelé par buildWorld, qui retire alors les boîtes de base),
    `MW.decor.renderer(R)` (réglage du moteur de rendu), `MW.decor.frame(dt,t,h)` (chaque image, à la place de updateSky),
-   `MW.decor.qualityLabel()` / `MW.decor.cycleQuality()` (menu pause). Si ce fichier est absent ou plante, le monde de base reste affiché. */
+   `MW.decor.qualityLabel()` / `MW.decor.cycleQuality()` (menu pause). Si ce fichier est absent ou plante, le monde de base reste affiché.
+
+   ═══ API `MWD` (utilisée par 45b, 45c, 53 et les tests) ═══
+   MWD.Q                  qualité graphique {level:'basse'|'moyenne'|'haute', auto} ; MWD.setQuality(niveau, enregistrer)
+   MWD.ctx                contexte du décor en cours de construction (scène, colliders `walls`…) ; MWD.groups() lots fusionnés
+   MWD.build / renderer / frame / qualityLabel / cycleQuality   points d'accroche appelés par js/40 (voir ci-dessus) */
 const MWD=(()=>{
 const T=THREE,PI=Math.PI;
 const D={T,PI,city:null,garages:null};
@@ -17032,7 +17037,8 @@ api.chevauchements=()=>{
  const p=Z.dessin.filter(d=>d.complete);let n=0;
  for(let i=0;i<p.length;i++) for(let j=i+1;j<p.length;j++) if(Math.hypot(p[i].x-p[j].x,p[i].y-p[j].y)<(p[i].r+p[j].r)*.98) n++;
  return n;};
-api.state=()=>({on:Z.on,k:Z.k,sortie:Z.sortie,faits:Z.faits,groupe:Z.groupe.map(t=>t.id),distance:Z.distance,zone:Z.zone,cachees:Z.pose?Z.pose.cachees:null,pastilles:Z.dessin.length});
+api.state=()=>({on:Z.on,k:Z.k,sortie:Z.sortie,faits:Z.faits,groupe:Z.groupe.map(t=>t.id),distance:Z.distance,zone:Z.zone,
+ cachees:Z.pose?Z.pose.cachees:null,pastilles:Z.dessin.length});
 return api;
 })();
 
@@ -18921,7 +18927,14 @@ return api;})();
 
    Points d'accroche : `MW.walls` (js/40, une ligne) donne les colliders. Les voitures de la rue y ajoutent chacune un
    rectangle mobile, ce qui les rend solides pour la voiture et pour les pas du joueur. Aucune donnée n'est sauvegardée.
-   Poignée de test : `window.__mwvie`. */
+   Poignée de test : `window.__mwvie`.
+
+   ═══ API `MWV` (surtout pour les tests) ═══
+   MWV.stats()              {peds, cars, pedsMoving, carsMoving, wantP, wantC, calls} : PNJ actifs, en mouvement, voulus, appels de dessin
+   MWV.density(heure)       [piétons, voitures] : densité voulue (0 à 1) à cette heure ; MWV.setWant(p, c) l'impose (null : automatique)
+   MWV.forceCar(o, ax, dir, s, v)   pose une voiture sur une rue (o 0 = est-ouest, ax = indice de la rue, dir = ±1, s = position)
+   MWV.forcePed(x, z)       pose un piéton sur le trottoir le plus proche ; MWV.clear() retire tous les PNJ
+   MWV.step(n)              avance la simulation de n secondes sans dessiner ; MWV.peds / cars / nodes / edges : données en lecture */
 const MWV=(()=>{
 const T=THREE,PI=Math.PI;
 const RX=[-150,0,150],RZ=[-150,0,150];   /* axes des rues (comme js/40) */
@@ -22670,7 +22683,10 @@ const MWPLAN = (() => {
   }
 
   /* flèche cliquable (le reste de l'encadré laisse passer la souris vers le jeu) */
-  const fleche = () => `<button type="button" class="mw-fold" data-plan="fold" title="${replie ? 'Afficher toutes les étapes' : 'Replier'} (touche I)">${replie ? '▸' : '▾'}</button>`;
+  const fleche = () => {
+    const titre = `${replie ? 'Afficher toutes les étapes' : 'Replier'} (touche I)`;
+    return `<button type="button" class="mw-fold" data-plan="fold" title="${titre}">${replie ? '▸' : '▾'}</button>`;
+  };
 
   /* ── Encadré des étapes ── */
   function htmlEtapes(c, liste) {
