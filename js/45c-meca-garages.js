@@ -330,10 +330,32 @@ function other(z){
   const x0=z.x+z.w/2+3,z0=z.z-z.d/2+2.5;
   core('gravel').box(30,.06,17,x0+14,.03,z.z-.3,0xffffff);
   for(let i=0;i<3;i++){const x=x0+2.5+i*8.5;core('plain').box(.05,2.0,.05,x-.05,1,z0+.0-.4,0x555);}
-  const cols=[0xc02a2a,0x2a4a8a,0xe0e0e0,0x202428,0x3a7a4a,0xd8a020,0x8a8f98,0x6a2a5a],kinds=['citadine','berline','suv','citadine','berline','utilitaire','sport','citadine'];
-  for(let i=0;i<8;i++){const x=x0+2.2+(i%4)*7.0,zz=z0+3.0+Math.floor(i/4)*8.2;
-   if(H.bakeCar({kind:kinds[i],color:cols[i]},x,zz,Math.PI,'detail')){addCol(x,zz,2.1,4.8);
-    const pb=D.L(det('plain'),x,zz,0,0);pb.box(.7,.5,.04,1.4,.9,2.4,0xfff060);}}
+  /* rangée de devant : hall d'exposition des voitures neuves (estrade, toit à pilastres) ; rangée du fond : parking des occasions (js/42d) */
+  const hallCars=typeof MWDEAL!=='undefined'?MWDEAL.hall():[],occCars=typeof MWDEAL!=='undefined'?MWDEAL.parking():[];
+  const zH=z0+3.0,zO=z0+11.2,xs=i=>x0+2.2+i*7.0;
+  core('plain').box(29.5,.2,7.4,x0+14,3.9,zH,0x5a3a70);                                   /* toit du hall */
+  core('plain').box(29.5,.08,7.4,x0+14,3.78,zH,0xe8e0f0);                                 /* sous-face claire */
+  for(const px of [x0-.6,x0+9.2,x0+18.8,x0+28.6]) core('plain').box(.25,3.8,.25,px,1.9,zH+3.5,0x6a6070);
+  for(let i=0;i<hallCars.length;i++){
+   const x=xs(i);
+   core('plain').cyl(2.7,2.7,.18,28,x,.09,zH,0xdcdce2);                                   /* estrade */
+   const car=hallCars[i],ok=H.bakeCar({model:car.model,color:car.color},x,zH,Math.PI,'detail');
+   if(ok){
+    addCol(x,zH,2.1,4.8);
+    det('plain').box(.8,.55,.04,x+1.6,.45,zH+2.8,0xffffff);                                 /* étiquette de prix */
+    MW.addInteract({id:'deal:neuf'+i,x:x,z:zH+3.4,r:2.8,label:'Voir les voitures neuves · '+(MWCARS.get(car.model)?MWCARS.fullName(MWCARS.get(car.model)):''),use:()=>MWDEAL.open(z,'neuf')});
+   }
+  }
+  for(let i=0;i<occCars.length;i++){
+   const x=xs(i),o=occCars[i],ok=H.bakeCar({model:o.model,color:o.color},x,zO,Math.PI,'detail');
+   if(ok){
+    const entry=D.parked[D.parked.length-1];
+    addCol(x,zO,2.1,4.8);
+    det('plain').box(.7,.5,.04,x+1.4,.9,zO+2.4,0xfff060);                                   /* étiquette jaune */
+    MWDEAL.attach(i,entry,x,zO,Math.PI);
+    MW.addInteract({id:'deal:occ'+i,x:x,z:zO+3.2,r:2.8,label:()=>'Occasion · '+MWDEAL.nomOffre(o)+' · '+MW.fmt(o.prix),when:()=>!MW.S||!MW.S.deal||!MW.S.deal.sold.includes(o.id),use:()=>MWDEAL.open(z,'occ')});
+   }
+  }
   // guirlande de fanions
   const fl=det('plain');for(let i=0;i<20;i++){const x=x0+.5+i*1.4;fl.box(.34,.34,.02,x,3.65-Math.sin(i/19*PI)*.0,z0-.3,pick([0xc02a2a,0xf2c600,0x2a5db0,0xffffff,0x2a7a3a]),0,0,.78);}
   fl.box(28,.03,.03,x0+14,3.85,z0-.3,0x222);

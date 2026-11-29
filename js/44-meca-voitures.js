@@ -104,6 +104,15 @@ const ENG={
  coyote:{nom:'5.0 V8 450',code:'Coyote',fuel:'essence',n:8,lay:'V',ang:90,ccm:4951,bore:92.2,stroke:92.7,asp:'atmo',ch:450,nm:529,timing:'chaîne',oilL:8.5,visc:'5W-20',valves:32,vt:'dohc4',fs:'dual',cr:12,blk:'alu',rpm:7400,ap:'oilL'},
  gr16:{nom:'1.6 turbo 261',code:'G16E-GTS',fuel:'essence',n:3,lay:'I',ccm:1618,bore:87.5,stroke:89.7,asp:'turbo',ch:261,nm:360,timing:'chaîne',oilL:5.2,visc:'0W-20',valves:12,vt:'dohc4',fs:'dual',cr:10.5,blk:'alu',rpm:7000,bar:1.6,ap:'oilL'},
  v10:{nom:'5.2 V10 610',code:'EA824',fuel:'essence',n:10,lay:'V',ang:90,ccm:5204,bore:84.5,stroke:92.8,asp:'atmo',ch:610,nm:560,timing:'chaîne',oilL:10.0,visc:'5W-40',valves:40,vt:'dohc4',fs:'dual',cr:12.7,blk:'alu',rpm:8500,ap:'oilL'},
+ vti68:{nom:'1.0 VVT-i 72',code:'1KR-FE',fuel:'essence',n:3,lay:'I',ccm:998,bore:71,stroke:84,asp:'atmo',ch:72,nm:93,timing:'chaîne',oilL:3.5,visc:'0W-20',valves:12,vt:'dohc4',fs:'mpi',cr:10.5,blk:'alu',rpm:6000,ap:'oilL'},
+ tsi10:{nom:'1.0 TSI 95',code:'EA211',fuel:'essence',n:3,lay:'I',ccm:999,bore:74.5,stroke:76.4,asp:'turbo',ch:95,nm:175,timing:'courroie',oilL:3.9,visc:'0W-20',valves:12,vt:'dohc4',fs:'di',cr:10.5,blk:'alu',rpm:6000,bar:.8,ap:'oilL'},
+ m282:{nom:'1.3 turbo 163',code:'M282',fuel:'essence',n:4,lay:'I',ccm:1332,bore:72.2,stroke:81.3,asp:'turbo',ch:163,nm:250,timing:'chaîne',oilL:5.0,visc:'0W-30',valves:16,vt:'dohc4',fs:'di',cr:10.5,blk:'alu',rpm:6500,bar:1.1,ap:'oilL'},
+ dci20:{nom:'2.0 dCi 145',code:'M9R',fuel:'diesel',n:4,lay:'I',ccm:1996,bore:84,stroke:90,asp:'turbo',ch:145,nm:360,timing:'chaîne',oilL:5.5,visc:'5W-30',valves:16,vt:'dohc4',fs:'cr',cr:15.6,blk:'alu',rpm:4600,bar:1.4,ap:'oilL'},
+ f4_24:{nom:'2.4 flat-4 235',code:'FA24',fuel:'essence',n:4,lay:'F',ccm:2387,bore:94,stroke:86,asp:'atmo',ch:235,nm:250,timing:'chaîne',oilL:5.4,visc:'0W-20',valves:16,vt:'dohc4',fs:'dual',cr:12.5,blk:'alu',rpm:7400,ap:'oilL'},
+ sky20:{nom:'2.0 atmo 184',code:'PE-VPR',fuel:'essence',n:4,lay:'I',ccm:1998,bore:83.5,stroke:91.2,asp:'atmo',ch:184,nm:205,timing:'chaîne',oilL:4.5,visc:'0W-20',valves:16,vt:'dohc4',fs:'dual',cr:13,blk:'alu',rpm:7000,ap:'oilL'},
+ m3ev:{nom:'Propulsion électrique 208 kW',code:'RWD',fuel:'electrique',n:0,lay:'',ccm:0,bore:0,stroke:0,asp:'',ch:283,nm:420,timing:'',oilL:0,visc:'',valves:0,ap:''},
+ e208ev:{nom:'Moteur électrique 100 kW',code:'EP6',fuel:'electrique',n:0,lay:'',ccm:0,bore:0,stroke:0,asp:'',ch:136,nm:260,timing:'',oilL:0,visc:'',valves:0,ap:''},
+ springev:{nom:'Moteur électrique 33 kW',code:'MS',fuel:'electrique',n:0,lay:'',ccm:0,bore:0,stroke:0,asp:'',ch:45,nm:125,timing:'',oilL:0,visc:'',valves:0,ap:''},
  zoe:{nom:'R135 électrique 100 kW',code:'R135',fuel:'electrique',n:0,lay:'',ccm:0,bore:0,stroke:0,asp:'',ch:136,nm:245,timing:'',oilL:0,visc:'',valves:0,ap:''}};
 for(const k in ENG){ENG[k].id=k;ENG[k].diesel=ENG[k].fuel==='diesel';ENG[k].ev=ENG[k].fuel==='electrique';}
 
@@ -148,7 +157,23 @@ const RAW=[
 ['mustang','sport','Ford','Mustang GT','S550',2015,2023,'coupe','sport',4.784,1.916,1.381,2.720,1720,'rwd','man','coyote','255/40 R19',BR('vent',355,'vent',330),{rim:'a10',rimC:'graph',ap:'mass,brk',of:.95,doors:2,tyreR:'275/40 R19',gears:6}],
 ['cayman','sport','Porsche','718 Cayman','982',2016,2025,'mid','sport',4.379,1.801,1.295,2.475,1335,'rwd','man','cay718','235/45 R18',BR('vent',330,'vent',299),{rim:'a5',rimC:'graph',loc:'mid',ori:'L',tyreR:'265/45 R18',ap:'mass,brk',of:.8,doors:2,gears:6}],
 ['gryaris','sport','Toyota','GR Yaris','',2020,2025,'hatch','sport',3.995,1.805,1.455,2.558,1280,'awd','man','gr16','225/40 R18',BR('vent',356,'vent',297),{rim:'a5',rimC:'graph',ap:'mass,brk',doors:3,gears:6}],
-['huracan','sport','Lamborghini','Huracán','LP610-4',2014,2019,'mid','sport',4.459,1.924,1.165,2.620,1422,'awd','dct','v10','245/30 R20',BR('vent',380,'vent',356),{rim:'a10',rimC:'graph',loc:'mid',ori:'L',tyreR:'305/30 R20',ap:'mass,brk',of:.82,doors:2,gears:7}]];
+['huracan','sport','Lamborghini','Huracán','LP610-4',2014,2019,'mid','sport',4.459,1.924,1.165,2.620,1422,'awd','dct','v10','245/30 R20',BR('vent',380,'vent',356),{rim:'a10',rimC:'graph',loc:'mid',ori:'L',tyreR:'305/30 R20',ap:'mass,brk',of:.82,doors:2,gears:7}],
+/* ── ajouts de la concession (js/42d) : voitures récentes inspirées de modèles réels, cotes officielles ── */
+['c1','pop','Citroën','C1','II',2014,2022,'mini','citadine',3.466,1.615,1.460,2.340,840,'fwd','man','vti68','165/60 R15',BR('disc',247,'drum',180),{rim:'steel',ap:'mass,brk',doors:5}],
+['spring','pop','Dacia','Spring','',2021,2025,'mini','citadine',3.734,1.622,1.516,2.423,985,'fwd','ev','springev','165/70 R14',BR('disc',240,'drum',180),{rim:'steel',ap:'mass,brk',gears:1,gc:.15,doors:5}],
+['fabia4','pop','Škoda','Fabia','IV',2021,2025,'hatch','citadine',4.108,1.780,1.460,2.564,1090,'fwd','man','tsi10','185/65 R15',BR('disc',256,'drum',203),{rim:'steel',ap:'mass,brk'}],
+['jogger','pop','Dacia','Jogger','',2022,2025,'wagon','berline',4.547,1.784,1.680,2.897,1250,'fwd','man','tsi10','205/60 R16',BR('disc',280,'drum',228),{rim:'a5',ap:'mass,brk',gc:.17}],
+['polo6','gen','Volkswagen','Polo','VI',2017,2025,'hatch','citadine',4.053,1.751,1.461,2.548,1160,'fwd','man','tsi10','195/55 R16',BR('disc',276,'disc',232),{rim:'a5',ap:'mass,brk'}],
+['p2008','gen','Peugeot','2008','II',2019,2025,'suv','suv',4.300,1.770,1.550,2.605,1250,'fwd','man','eb2dt110','205/60 R16',BR('disc',283,'disc',268),{rim:'a5',ap:'mass,brk',gc:.17}],
+['qashqai3','gen','Nissan','Qashqai','III',2021,2025,'suv','suv',4.425,1.838,1.625,2.666,1430,'fwd','man','h5ht140','215/60 R17',BR('disc',296,'disc',292),{rim:'a10',ap:'mass,brk',gc:.18}],
+['e208','gen','Peugeot','e-208','',2019,2025,'hatch','citadine',4.055,1.745,1.430,2.540,1530,'fwd','ev','e208ev','205/45 R17',BR('disc',283,'disc',268),{rim:'a5',ap:'mass,brk',gears:1}],
+['p508','gen','Peugeot','508','II',2018,2025,'sedan','berline',4.750,1.859,1.403,2.793,1450,'fwd','auto','dv5','225/45 R17',BR('vent',330,'disc',290),{rim:'a10',ap:'mass,brk'}],
+['trafic3','gen','Renault','Trafic','III',2014,2025,'van','utilitaire',5.080,1.956,1.971,3.098,1800,'fwd','man','dci20','215/65 R16',BR('disc',300,'disc',280),{rim:'steel',ap:'mass,brk',gc:.17}],
+['classea','prem','Mercedes-Benz','Classe A','W177',2018,2025,'hatch','berline',4.419,1.796,1.440,2.729,1385,'fwd','dct','m282','225/45 R17',BR('vent',312,'disc',290),{rim:'a10',ap:'mass,brk'}],
+['a3_8y','prem','Audi','A3 Sportback','8Y',2020,2025,'hatch','berline',4.343,1.816,1.425,2.636,1350,'fwd','dct','tsi15','225/45 R17',BR('vent',312,'disc',272),{rim:'a10',ap:'mass,brk'}],
+['model3','prem','Tesla','Model 3','',2019,2025,'sedan','berline',4.694,1.849,1.443,2.875,1800,'rwd','ev','m3ev','235/45 R18',BR('vent',320,'vent',325),{rim:'a10',ap:'mass,brk',gears:1,of:.9}],
+['mx5nd','sport','Mazda','MX-5','ND',2015,2025,'coupe','sport',3.915,1.735,1.235,2.310,1060,'rwd','man','sky20','205/45 R17',BR('vent',280,'disc',280),{rim:'a10',rimC:'graph',ap:'mass,brk',doors:2,gears:6}],
+['gr86','sport','Toyota','GR86','',2021,2025,'coupe','sport',4.265,1.775,1.310,2.575,1270,'rwd','man','f4_24','215/45 R17',BR('vent',294,'vent',290),{rim:'a5',rimC:'graph',ap:'mass,brk',doors:2,gears:6}]];
 const COLS_CAT={pop:[0xb03030,0x2f5da8,0xd4d4d0,0x2a2a2e,0x3f8a4a,0x7a7f88,0xc86a1c,0xc4c4c0,0x6a3a8a],gen:[0xd8d8d4,0x2a2a2e,0x3d6fb4,0x8a1f2c,0x7a7f88,0xd8d8d0,0x2f5d3a,0xc86a1c],
  prem:[0x15161a,0xd0d0cc,0x5a6068,0x1b2e4f,0x7c7f86,0x4a1f28,0xc9c4b4],sport:[0xc4281c,0xe0b81c,0x1b4fa8,0x15161a,0xd0d0cc,0x3d7f3a,0xe86a1c,0x7a1c8a]};
 const CARS=[],BY={};
