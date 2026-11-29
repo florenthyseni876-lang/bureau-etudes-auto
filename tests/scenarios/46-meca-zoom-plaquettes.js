@@ -1,5 +1,5 @@
 'use strict';
-const { verifier } = require('../outils.js');
+const { attendre, verifier } = require('../outils.js');
 const preparerAtelier = require('../outils-atelier.js');
 
 // Mode Mécanicien — atelier : plaquettes avant entièrement à la souris (écrous desserrés puis retirés « tous » en série, roue déposée,
