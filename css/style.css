@@ -1190,3 +1190,5 @@ html.phone-land .mgz-zones button{padding:3px 6px;font-size:10px}
 .mgm-l.off{opacity:.55;border-style:dashed}
 .mgm-l.reco{border-color:#ffd23a;box-shadow:0 0 0 2px rgba(255,210,58,.35)}
 .mgm-l.insp{color:#b4c6dc}
+/* atelier : les boutons du haut (carte, menu, carnet…) et le guide de trajet sont masqués, ils recouvriraient les pièces ; Échap quitte l'atelier */
+.mgz-on .mw-bar,.mgz-on .mw-guide{display:none}
