@@ -84,8 +84,9 @@ module.exports = async function mecaPolice(page, env) {
     "ne pas s'arrêter n'aggrave pas l'affaire (refus d'obtempérer)", 60000);
   await page.keyboard.up('z');
   await page.keyboard.down('s');
-  await attendreVisible(page, '.mw-pn [data-mw="coop"]', "pas de dialogue après la fuite", 90000);
+  await attendreCondition(page, () => Math.abs(__mw.playerCar().speed) < .8, 'la voiture ne freine pas', 30000);
   await page.keyboard.up('s');
+  await attendreVisible(page, '.mw-pn [data-mw="coop"]', "pas de dialogue après la fuite", 90000);
   const argent1 = await e(() => __mw.S.money);
   await cliquer(page, '.mw-pn [data-mw="coop"]', 'bouton Coopérer absent');
   await attendreVisible(page, '.mw-pn [data-mw="ok"]', "pas d'avis après la fuite", 8000);
