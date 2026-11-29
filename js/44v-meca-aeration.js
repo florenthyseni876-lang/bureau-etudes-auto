@@ -1,5 +1,5 @@
 'use strict';
-/* ───────────── Mode « Mécanicien » — BAIE AÉRÉE : pièces écartées pour qu'on distingue chacune ─────────────
+/* ───────────── Mode « Mécanicien » — BAIE AÉRÉE : pièces écartées, une à une visibles ─────────────
 
    Dans une vraie voiture, le moteur est entouré de pièces collées les unes aux autres. Pour le jeu, on écarte un peu les pièces séparables
    (alternateur, démarreur, rampe d'injection, vanne EGR, turbo, thermostat, pompe à eau, capteurs, couvre-culasse, carter de distribution)

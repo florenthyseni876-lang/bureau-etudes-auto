@@ -1,5 +1,5 @@
 'use strict';
-/* ───────────── Mode « Mécanicien » — LE DESSOUS DE LA VOITURE (repères et contrôle des formes) ─────────────
+/* ───────────── Mode « Mécanicien » — LE DESSOUS DE LA VOITURE (repères, formes, visibilité) ─────────────
 
    Ce module répond à deux besoins quand on est accroupi sous une voiture levée :
 
