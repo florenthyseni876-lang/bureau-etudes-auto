@@ -167,7 +167,7 @@ function zonesActuelles(){
   parCle.get(cle).push(t);}
  const zones=[];
  for(const [cle,membres] of parCle){
-  const proches=sansAberrantes(membres,cle.startsWith('roue:')?1.3:1.1);
+  const proches=sansAberrantes(membres,cle.startsWith('roue:')?1.8:1.1);
   const boite=boiteDe(proches,RAYON_ZONE_MAX);
   if(boite) zones.push({cle,nom:nomDeZone(cle),membres:proches,tous:membres,centre:boite.centre,rayon:boite.rayon});}
  const ordre=['baie','dessous','habitacle','pont','servante','sol'];
