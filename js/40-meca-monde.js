@@ -433,6 +433,7 @@ function pauseMenu(msg){
   <button type="button" class="btn ghost" data-mw="quit">Retour à l'accueil (la partie est sauvegardée)</button>
   ${typeof MWNET!=='undefined'?`<button type="button" class="btn ghost" data-mw="multi">${MWNET.live()?'Partie à deux : '+esc(MWNET.partnerName())+' (gérer)…':'Jouer à deux…'}</button>`:''}
   ${typeof MWGD!=='undefined'?'<button type="button" class="btn ghost" data-mw="guide">Guide du mécanicien (H)</button>':''}
+  <button type="button" class="btn ghost" data-mw="aides">Aides à la conduite : ${api.aides.on?'activées':'désactivées'}</button>
   ${decorOn?`<button type="button" class="btn ghost" data-mw="quality">${esc(api.decor.qualityLabel())}</button>`:''}
   ${typeof MWADM!=='undefined'?`<button type="button" class="btn ghost" data-mw="admin">Mode administrateur…${MWADM.on()?' (actif)':''}</button>`:''}
   <button type="button" class="btn ghost" data-mw="new">Recommencer une nouvelle carrière…</button></div>
@@ -442,6 +443,7 @@ function pauseMenu(msg){
    else if(a==='multi'){try{MWNET.menu();}catch(e){console.error(e);}}
    else if(a==='guide'){api.closePanel();try{MWGD.open();}catch(e){console.error(e);}}
    else if(a==='admin'){try{MWADM.open();}catch(e){console.error(e);}}
+   else if(a==='aides'){basculerAides();api.closePanel();pauseMenu();}
    else if(a==='quality'){api.decor.cycleQuality();api.closePanel();pauseMenu();}
    else if(a==='quit'){saveNow();api.closePanel();api.close();}
    else if(a==='new') api.panel('Nouvelle carrière ?',`<p>Vous repartez de zéro : apprenti au Garage du Coin, 300 €. Votre partie actuelle (jour ${S.day}, ${esc(fmt(S.money))}) sera effacée.</p><div class="mw-btns"><button type="button" class="btn" data-mw="yes">Oui, nouvelle carrière</button><button type="button" class="btn ghost" data-mw="no">Non, revenir au menu</button></div>`,{onClick:b=>{if(b==='yes'){api.closePanel();api.reset();}else if(b==='no') pauseMenu();}});}});}
@@ -509,6 +511,13 @@ function walk(dt){
   const dessous=MWPHYS.repousserPoint(MWPHYS.rectangle(S.car,carSpec()),x,z,.42);
   x=dessous.x;z=dessous.z;
   const r=pushOut(x,z,.42);P.x=clamp(r.x,-HALF,HALF);P.z=clamp(r.z,-HALF,HALF);}}
+/* ── aides à la conduite : anti-patinage, correcteur de trajectoire, freinage stable (réglage du menu, mémorisé) ── */
+const CLE_AIDES='bea.meca.aides';
+api.aides={on:true};
+try{api.aides.on=localStorage.getItem(CLE_AIDES)!=='0';}catch(e){}
+function basculerAides(){
+ api.aides.on=!api.aides.on;
+ try{localStorage.setItem(CLE_AIDES,api.aides.on?'1':'0');}catch(e){}}
 /* ── conduite : physique de js/40p (inertie, adhérence, transfert de charge, rebond doux) ── */
 const phys=MWPHYS.state(0,0,0);   /* état dynamique de la voiture du joueur ; la position vient de S.car */
 let specVoiture=null,specCle='';
@@ -522,7 +531,7 @@ function resetPhys(){phys.u=phys.w=phys.r=phys.steer=phys.ax=phys.ay=0;}
 function drive(dt){
  const [mx,my]=inputVec(),spec=carSpec();
  phys.x=S.car.x;phys.z=S.car.z;phys.ry=S.car.ry;phys.u=car.v;
- MWPHYS.step(phys,spec,{gaz:my,volant:mx,frein:!!keys.brake},dt);
+ MWPHYS.step(phys,spec,{gaz:my,volant:mx,frein:!!keys.brake,aides:api.aides.on},dt);
  const choc=MWPHYS.collisions(phys,spec,pushOut);
  S.car.x=clamp(phys.x,-HALF,HALF);S.car.z=clamp(phys.z,-HALF,HALF);S.car.ry=phys.ry;
  car.v=phys.u;car.steer=phys.steer;car.choc=choc.vitesse;
