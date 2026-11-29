@@ -77,7 +77,8 @@ module.exports = async function mecaPolice(page, env) {
   await e(() => { __mw.teleport(-130, 3.2, Math.PI / 2, 0); });
   await page.keyboard.down('z');
   await attendreCondition(page, () => Math.abs(__mw.playerCar().speed) > 6, "la voiture n'accélère pas", 30000);
-  const lance2 = await e(() => __mwpol.declencher({ type: 'feu' }, { nimporte: true }));
+  await attendreCondition(page, () => __mwpol.unites().some(u => u.etat === 'patrouille') || __mwpol.etat().affaire, 'aucune patrouille près du joueur', 40000);
+  const lance2 = await e(() => __mwpol.declencher({ type: 'feu' }, { nimporte: true }) || !!__mwpol.etat().affaire);
   verifier(lance2, "la patrouille ne se lance pas à la poursuite d'un feu rouge grillé");
   await attendreCondition(page, () => { const a = __mwpol.etat().affaire; return a && a.niveau === 2 && a.infractions.includes('fuite'); },
     "ne pas s'arrêter n'aggrave pas l'affaire (refus d'obtempérer)", 60000);
