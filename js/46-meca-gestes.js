@@ -173,9 +173,7 @@ function actsOf(t){let a=[];try{a=t.acts()||[];}catch(e){console.error('acts '+t
 function pickAct(t){
  const a=actsOf(t);if(!a.length) return null;
  /* l'action dont l'outil correspond et qui est possible ; sinon la première possible ; sinon la première (pour le message) */
- /* vue rapprochée : on est venu pour travailler, pas pour inspecter (le bon outil se prend tout seul) */
- let best=zoomOpen()?a.find(x=>!x.why&&!x.insp):null;
- if(!best) best=a.find(x=>!x.why&&x.tool===tool);
+ let best=a.find(x=>!x.why&&x.tool===tool);
  if(!best) best=a.find(x=>!x.why&&!x.insp)||a.find(x=>!x.why);
  if(!best) best=a[0];
  return best;}
@@ -229,19 +227,26 @@ function checkAct(a){
 /* ── exécution ── */
 function warn(t){MW.toast(t,'warn');snd('err');}
 function startAct(){
- if(!AIM||H) return;const {t,a}=AIM;
+ if(!AIM||H) return;
+ beginAct(AIM.t,AIM.a,null);}
+/* commence l'action `a` de la cible `t`. `auto` (atelier, js/46z) : {fin} le geste se fait tout seul (pas besoin de maintenir E ni de
+   viser) et `fin()` est appelé quand il est terminé ; l'outil nécessaire est alors toujours pris automatiquement. Renvoie vrai si lancé. */
+function beginAct(t,a,auto){
+ if(H) return false;
  let why=checkAct(a);
- /* aide active : le bon outil et la bonne douille sont pris automatiquement (le joueur apprend en voyant lesquels) */
- if(why&&!a.why&&aideOn()&&a.tool&&TOOL[a.tool]){const need=a.tool!==tool&&!(a.tool2&&a.tool2===tool);
+ /* aide active (ou atelier) : le bon outil et la bonne douille sont pris automatiquement (le joueur apprend en voyant lesquels) */
+ if(why&&!a.why&&(aideOn()||auto)&&a.tool&&TOOL[a.tool]){const need=a.tool!==tool&&!(a.tool2&&a.tool2===tool);
   if(need){if(a.tool==='main') MWJ.hands();else if(!MWJ.holdTool(a.tool)&&a.tool2) MWJ.holdTool(a.tool2);}
   if(a.sock&&TOOL[tool].sock&&sock!==a.sock) setSock(a.sock);
   why=checkAct(a);if(!why&&need) MW.toast(`En main : ${toolName(tool,TOOL[tool].sock?sock:0)}.`,'info');}
- if(why){warn(why);return;}
- if(a.gate&&!a.gate()) {snd('err');return;}
- {const nb=netBusy(t);if(nb){warn(nb);return;}} /* [réseau] la même pièce est déjà en cours de travail chez l'ami */
+ if(why){warn(why);return false;}
+ if(a.gate&&!a.gate()) {snd('err');return false;}
+ {const nb=netBusy(t);if(nb){warn(nb);return false;}} /* [réseau] la même pièce est déjà en cours de travail chez l'ami */
  if(R&&R.c) MWJ.claim(R.c); /* à deux : le premier geste sur une voiture libre la met à mon nom */
- if(a.hold>0||a.cont){H={t,a,p:0,sn:0,k:0};if(a.start) a.start();return;}
- finish(t,a);}
+ if(a.hold>0||a.cont){H={t,a,p:0,sn:0,k:0,auto};if(a.start) a.start();return true;}
+ finish(t,a);
+ if(auto&&auto.fin) auto.fin();
+ return true;}
 /* [réseau] partie à deux : js/56 dit si l'ami est déjà en train de travailler sur cette cible de la voiture */
 function netBusy(t){try{return typeof MWNET!=='undefined'&&MWNET.live()&&R&&R.c?MWNET.busyMsg(R.c.id,t.id):null;}catch(e){return null;}}
 function finish(t,a){
@@ -264,13 +269,25 @@ function holdTick(dt0){
  const now=performance.now(),dt=dt0>0?Math.min(.25,Math.max(dt0,(now-(lastHT||now))/1000)):0;lastHT=now;
  if(!H){setHold(0);return;}
  const {t,a}=H;
- if(!eDown||!AIM||AIM.t!==t||AIM.a.key!==a.key||MW.paused||checkAct(a)){ if(a.cancel) a.cancel(H); H=null;setHold(0);vmWork(0);return;}
+ /* geste à la main : il s'arrête quand on lâche E ou qu'on ne vise plus la cible ; geste automatique (atelier) : il va au bout */
+ const arret=H.auto?false:(!eDown||!AIM||AIM.t!==t||AIM.a.key!==a.key);
+ if(arret||MW.paused||checkAct(a)){ if(a.cancel) a.cancel(H); H=null;setHold(0);vmWork(0);return;}
  H.sn+=dt;const iv=SINT[a.snd]||.2;if(a.snd&&H.sn>=iv){H.sn=0;snd(a.snd);}
  vmWork(1);
- if(a.cont){a.tick&&a.tick(dt,H);setHold(a.prog?a.prog():0);if(a.auto&&a.auto()){const h=H;H=null;setHold(0);vmWork(0);finish(h.t,h.a);}return;}
+ if(a.cont){
+  a.tick&&a.tick(dt,H);setHold(a.prog?a.prog():0);
+  if(a.auto&&a.auto()){const h=H;H=null;setHold(0);vmWork(0);finish(h.t,h.a);}
+  else if(H.auto&&a.prog&&a.prog()>=1) finirContinu(H);   /* versement automatique : on s'arrête au repère maxi */
+  return;}
  H.p+=dt/Math.max(.2,a.hold);setHold(H.p);
- if(H.p>=1){const h=H;H=null;setHold(0);vmWork(0);finish(h.t,h.a);}}
-function onRelease(){const h=H;eDown=false;if(h&&h.a.cont){const a=h.a;H=null;setHold(0);vmWork(0);if(a.release) {a.release();} if(R){R.F.n++;syncAll(false);}}}
+ if(H.p>=1){const h=H;H=null;setHold(0);vmWork(0);finish(h.t,h.a);if(h.auto&&h.auto.fin) h.auto.fin();}}
+/* fin d'un geste continu (verser, aspirer…) : on lâche E, ou le geste automatique atteint son but */
+function finirContinu(h){
+ const a=h.a;H=null;setHold(0);vmWork(0);
+ if(a.release) a.release();
+ if(R){R.F.n++;syncAll(false);}
+ if(h.auto&&h.auto.fin) h.auto.fin();}
+function onRelease(){const h=H;eDown=false;if(h&&h.a.cont&&!h.auto) finirContinu(h);}
 
 /* ═══════════ Interface : barre d'outils, visée, jauge, panneaux ═══════════ */
 let UI=null;
@@ -292,7 +309,8 @@ function toolUI(){
 let lastInfo='';
 function infoUI(){
  const u=ensureUI();if(!u) return;let h='',vis=false;
- if(AIM){const {t,a}=AIM,why=checkAct(a);vis=true;
+ if(zoomOpen()){h=MWZ.infoHtml();vis=!!h;}   /* atelier : nom et état de la pièce survolée */
+ else if(AIM){const {t,a}=AIM,why=checkAct(a);vis=true;
   const nm=typeof t.name==='function'?t.name():t.name;
   h=`<b>${esc(nm)}</b>`;
   if(a.sub) h+=`<span class="s">${esc(typeof a.sub==='function'?a.sub():a.sub)}</span>`;
@@ -1296,7 +1314,7 @@ function aimLabel(){
 const zoomOpen=()=>typeof MWZ!=='undefined'&&MWZ.active();
 function zoomUse(){
  if(zoomOpen()){MWZ.leave();return true;}
- if(!AIM||!zoomPref()) return false;
+ if(!AIM||!zoomPref()||MWZ.estDirect(AIM.t)) return false;   /* servante, pont, capot, portières, bac : geste direct */
  return MWZ.enter(AIM.t);}
 let wired=false;
 function wire(){
@@ -1346,13 +1364,16 @@ Object.assign(api,{
  startHold:(id,key)=>{const t=R&&R.tg.find(q=>q.id===id);if(!t) return false;AIM={t,a:actsOf(t).find(x=>!key||x.key===key)};eDown=true;startAct();return !!H;},
  spendAll:()=>{},
  /* ── points d'accroche de la vue rapprochée (js/46z) ── */
- zoomPref,actsOf,worldOf,visOf,checkAct,cycleSock,
+ zoomPref,actsOf,worldOf,visOf,checkAct,cycleSock,toolName,beginAct,
+ autoAct:(t,a,fin)=>beginAct(t,a,{fin}),
  hintTarget:()=>HINT?HINT.t:null,
  setAimRay:f=>{aimRay=f||null;},
  aimNow:()=>aimUpdate(),
  pointerDown:()=>{eDown=true;startAct();},
  pointerUp:()=>onRelease(),
  holding2:()=>!!H,
+ /* geste en cours : {t, a, p} (p = progression de 0 à 1), ou null */
+ holdInfo:()=>H?{t:H.t,a:H.a,p:H.a.cont?(H.a.prog?H.a.prog():0):H.p}:null,
  clearAux:()=>auxSet(''),
  cancelHold:()=>{if(H){if(H.a.cancel) H.a.cancel(H);H=null;setHold(0);vmWork(0);}eDown=false;}});
 api.builders=BUILD;   /* extension : un module séparé (js/46u) ajoute ses propres procédures de gestes */
