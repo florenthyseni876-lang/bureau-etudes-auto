@@ -79,9 +79,11 @@ module.exports = async function preparerAtelier(page, env) {
   // clic sur la cible, puis sur la ligne du menu dont l'action a la clé voulue (de préférence en série quand elle existe)
   const agir = async (id, cle) => {
     await allerZone(id);
-    for (let essai = 0; essai < 4; essai++) {
+    const notes = [];
+    for (let essai = 0; essai < 6; essai++) {
       const pos = await e(id => MWZ.screenOf(id), id);
       verifier(pos, `la cible « ${id} » est introuvable`);
+      notes.push(`pos ${Math.round(pos.x)},${Math.round(pos.y)}${pos.derriere ? ' derrière' : ''}`);
       if (pos.derriere || pos.x < 20 || pos.x > 1260 || pos.y < 20 || pos.y > 780) {   // hors champ : on recadre la zone entière, puis on s'éloigne
         const cle = await e(id => MWZ.zones().find(z => z.ids.includes(id)).cle, id);
         await e(([c, n]) => { MWZ.allerA(c); if (n) MWZ.approcher(1.3); }, [cle, essai > 0]);
@@ -96,6 +98,7 @@ module.exports = async function preparerAtelier(page, env) {
       }
       await page.mouse.move(pos.x, pos.y);
       await attendre(120);
+      notes.push('vise ' + await e(() => (MWG.aim() ? MWG.aim().t.id : 'rien')));
       await page.mouse.click(pos.x, pos.y);
       await attendreVisible(page, '.mgm', `le clic sur « ${id} » n'ouvre pas de menu`, 5000);
       const lignes = await e(() => MWG.aim() && MWM.entrees(MWG.aim().t).map(l => ({ key: l.key, possible: l.possible, serie: l.serie, lab: l.lab })));
@@ -109,7 +112,7 @@ module.exports = async function preparerAtelier(page, env) {
       nbCliques.n++;
       return;
     }
-    throw new Error(`impossible de cliquer sur « ${id} » (hors écran ou masquée par une cible voisine)`);
+    throw new Error(`impossible de cliquer sur « ${id} » (${notes.join(' ; ')})`);
   };
   const attendreFin = (raison) => attendreCondition(page, () => !MWM.enCours() && !MWG.holding2(), raison, 90000);
   const attendreLevage = (haut) => attendreCondition(page, h => { const y = __mwj.meshY(__mwj.jobs()[0]); return h ? y > 1.6 : y < .3; },
