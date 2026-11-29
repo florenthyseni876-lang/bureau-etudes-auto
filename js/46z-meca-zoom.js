@@ -573,6 +573,7 @@ api.chevauchements=()=>{
  for(let i=0;i<p.length;i++) for(let j=i+1;j<p.length;j++) if(Math.hypot(p[i].x-p[j].x,p[i].y-p[j].y)<(p[i].r+p[j].r)*.98) n++;
  return n;};
 api.state=()=>({on:Z.on,k:Z.k,sortie:Z.sortie,zone:Z.zone,groupe:Z.groupe.map(t=>t.id),distance:Z.distCible,az:Z.azCible,el:Z.elCible,
- voile:Z.voile.size,pastilles:Z.dessin.length});
+ voile:Z.voile.size,pastilles:Z.dessin.length,centre:Z.centre.toArray().map(v=>+v.toFixed(2)),
+ camera:MW.cam.position.toArray().map(v=>+v.toFixed(2))});
 return api;
 })();

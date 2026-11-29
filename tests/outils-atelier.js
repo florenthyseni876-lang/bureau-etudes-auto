@@ -83,7 +83,7 @@ module.exports = async function preparerAtelier(page, env) {
     for (let essai = 0; essai < 6; essai++) {
       const pos = await e(id => MWZ.screenOf(id), id);
       verifier(pos, `la cible « ${id} » est introuvable`);
-      notes.push(`pos ${Math.round(pos.x)},${Math.round(pos.y)}${pos.derriere ? ' derrière' : ''}`);
+      notes.push(`pos ${Math.round(pos.x)},${Math.round(pos.y)}${pos.derriere ? ' derrière' : ''} ${JSON.stringify(await e(id => { const st = MWZ.state(), w = new THREE.Vector3(); MWG.worldOf(MWG.rig().tg.find(t => t.id === id), w); return { z: st.zone, c: st.centre, cam: st.camera, d: st.distance, w: w.toArray().map(v => +v.toFixed(2)) }; }, id))}`);
       if (pos.derriere || pos.x < 20 || pos.x > 1260 || pos.y < 20 || pos.y > 780) {   // hors champ : on recadre la zone entière, puis on s'éloigne
         const cle = await e(id => MWZ.zones().find(z => z.ids.includes(id)).cle, id);
         await e(([c, n]) => { MWZ.allerA(c); if (n) MWZ.approcher(1.3); }, [cle, essai > 0]);
