@@ -22,7 +22,7 @@ module.exports = async function mecaBaieAeree(page, env) {
       const g = MWCARS.build(car, {}), moteur = MWCARS.engineMesh(car, { group: g });
       g.add(moteur); g.userData.bay = moteur;
       const A = moteur.userData.anchors, plaque = MWUD.plaque(g);
-      for (const [nom, cle] of [['filtre à huile', 'oilFilter'], ['bouchon de vidange', 'oilPlug'], ['vidange de boîte', 'gbVidange']]) {
+      for (const [nom, cle] of [['filtre à huile', 'oilFilterBout'], ['bouchon de vidange', 'oilPlug'], ['vidange de boîte', 'gbVidange']]) {
         if (!A[cle]) { err.push(`${car.id} : pas de repère « ${nom} »`); continue; }
         const v = MWUD.vueDessous(g, A[cle]);
         if (v.libres < 2) err.push(`${car.id} : ${nom} caché (${v.libres}/${v.total} positions)`);

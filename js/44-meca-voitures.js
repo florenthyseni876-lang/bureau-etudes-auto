@@ -915,6 +915,7 @@ function engineMesh(car,o){
  if(ud.gbxAncres){
   const NOMS={vidange:'gbVidange',remplissage:'gbRemplissage',support:'gbSupport',cables:'gbCables',sortieCardan:'gbSortie',joint:'gbJoint',refroidisseur:'gbRefroid',filtre:'gbFiltre',selection:'gbSelection'};
   for(const k in NOMS) if(ud.gbxAncres[k]) A[NOMS[k]]=ud.gbxAncres[k].clone();
+  if(A.oilFilter&&ud.dirs.oilFilter) A.oilFilterBout=A.oilFilter.clone().addScaledVector(ud.dirs.oilFilter,.1);   /* bout du filtre : le point le plus exposé */
   ud.dirs.gbVidange=V3(0,-1,0);ud.dirs.gbFiltre=V3(0,-1,0);ud.dirs.gbSupport=V3(0,1,0);
   ud.dirs.gbRemplissage=V3(Math.sin(ud.gbxAngle||0),0,Math.cos(ud.gbxAngle||0));}
  if(!car.ev&&!A.maf){const mp=V3(ax+.04,abY+.052,abZ+(front?.2:.3));A.maf=mp;pt('maf','grey',bxg(.07,.04,.075,mp.x,mp.y-.012,mp.z));pt('maf','blk',bxg(.03,.028,.03,mp.x,mp.y+.03,mp.z));pt('maf','clip',bxg(.07,.008,.012,mp.x,mp.y+.01,mp.z+.045));}

@@ -104,6 +104,7 @@ function contacts(g){
 const SOUS_VOITURE=/^(engine|sp_|p_gearbox|p_gb)/;
 const YEUX_DESSOUS=[[0,0],[.35,0],[-.35,0],[0,.45],[0,-.45],[.7,.3],[-.7,.3],[.7,-.3],[-.7,-.3]];
 const HAUTEUR_YEUX_DESSOUS=-.5;
+const TOLERANCE=.06;   /* le point visé est posé sur la pièce : les 6 derniers centimètres du rayon ne comptent pas comme un obstacle */
 function pieces(g){
  const b=baie(g),res=[];
  if(!b) return res;
@@ -121,10 +122,10 @@ function vueDessous(g,point,ignorer){
  for(const [dx,dz] of YEUX_DESSOUS){
   const oeil=new T.Vector3(point.x+dx,HAUTEUR_YEUX_DESSOUS,point.z+dz),d=point.clone().sub(oeil),L=d.length();
   d.normalize();
-  rc.set(oeil,d);rc.far=L-.03;
+  rc.set(oeil,d);rc.far=L-TOLERANCE;
   let bloque=rc.intersectObjects(meshes,false).length>0;
   const rayon=new T.Ray(oeil,d),pt=new T.Vector3();
-  for(const c of cotes){if(bloque) break;if(rayon.intersectBox(c,pt)&&pt.distanceTo(oeil)<L-.03) bloque=true;}
+  for(const c of cotes){if(bloque) break;if(rayon.intersectBox(c,pt)&&pt.distanceTo(oeil)<L-TOLERANCE) bloque=true;}
   if(!bloque) libres++;}
  for(const [mat,side] of cotesMat) mat.side=side;
  return {libres,total:YEUX_DESSOUS.length};}
