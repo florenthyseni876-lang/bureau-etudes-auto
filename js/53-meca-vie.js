@@ -426,7 +426,10 @@ function buildCircles(){
   for(const o of [-e,0,e]) CIR.push([pcar.x+ca*o,pcar.z+cb*o,rayon,vx,vz,3,null]);}
  for(const p of peds) if(p.on&&Math.abs(p.x-player.x)<R_CAR&&Math.abs(p.z-player.z)<R_CAR) CIR.push([p.x,p.z,.38,Math.sin(p.ry)*p.v,Math.cos(p.ry)*p.v,1,p]);
  for(const c of cars) if(c.on){const ca=Math.sin(c.ry),cb=Math.cos(c.ry),e=c.L/2-c.W/2-.1;
-  for(const o of [-e,0,e]) CIR.push([c.x+ca*o,c.z+cb*o,c.W/2+.05,ca*c.v,cb*c.v,0,c]);}}
+  for(const o of [-e,0,e]) CIR.push([c.x+ca*o,c.z+cb*o,c.W/2+.05,ca*c.v,cb*c.v,0,c]);}
+ for(const q of api.extra){
+  const ca=Math.sin(q.ry),cb=Math.cos(q.ry),rayon=q.W/2,e=Math.max(0,q.L/2-rayon);
+  for(const o of [-e,0,e]) CIR.push([q.x+ca*o,q.z+cb*o,rayon+.05,ca*q.v,cb*q.v,0,null]);}}
 /* plus petite vitesse permise par les obstacles devant la voiture (cap h) */
 function obstacle(c,hx,hz,ignoreCars){
  const look=9+c.v*2.6+c.L/2,B=4.6;let vs=1e9,who=null,fwho=0;
@@ -623,6 +626,8 @@ MW.on('start',()=>{if(!inited) return;for(const p of peds) if(p.on) offPed(p);fo
 /* ═══════════ Poignée de test ═══════════ */
 const api={
  init,peds,cars,nodes,edges,
+ /* [police] voitures qui ne sont pas gérées ici (js/62) : {x, z, ry, L, W, v} ; les voitures de la rue les évitent */
+ extra:[],
  stats(){let np=0,nc=0,mp=0,mc=0;for(const p of peds) if(p.on){np++;if(p.v>.2) mp++;}for(const c of cars) if(c.on){nc++;if(c.v>.3) mc++;}
   return {peds:np,cars:nc,pedsMoving:mp,carsMoving:mc,wantP,wantC,calls:MW.renderer()?MW.renderer().info.render.calls:0};},
  /* pose une voiture précise (tests) : o 0 = rue est-ouest, ax = indice de la rue, dir = ±1, s = position le long de la rue */

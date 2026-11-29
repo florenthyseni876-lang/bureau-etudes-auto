@@ -76,7 +76,7 @@ Repère : x vers l'est, z vers le sud, y vers le haut, en mètres. Un cap `ry` v
 | Fichier | API | Rôle |
 |---|---|---|
 | `40-meca-monde.js` | `MW` | Socle : ville, joueur, horloge, argent, sauvegarde, interface |
-| `40p-meca-physique.js` | `MWPHYS` | Physique de conduite : masse, traction / propulsion / 4×4, adhérence, freinage, chocs |
+| `40p-meca-physique.js` | `MWPHYS` | Physique de conduite : masse, traction / propulsion / 4×4, adhérence, freinage, chocs, aides (anti-patinage, correcteur de trajectoire, ABS) |
 | `40s-meca-ressenti.js` | `MWFEEL` | Roulis, tangage, crissement, traces de pneus |
 | `45-meca-decor.js` | `MWD` | Socle graphique : matières, textures, qualité graphique, éclairage, ombres |
 | `45b-meca-ville.js` | | Rues, bâtiments, arbres, mobilier urbain, voitures garées |
@@ -84,6 +84,7 @@ Repère : x vers l'est, z vers le sud, y vers le haut, en mètres. Un cap `ry` v
 | `45g-meca-ateliers.js` | | Équipements et ambiance propres à chaque garage |
 | `53-meca-vie.js` | `MWV` | Piétons et circulation (instanciés, une quinzaine d'appels de dessin) |
 | `53c-meca-voitures-ville.js` | `MWVC` | Carrosserie simplifiée de chaque modèle pour la circulation |
+| `62-meca-police.js` | `MWPOL` | Police : patrouilles, limitations de vitesse et panneaux, infractions, interpellation, amende, permis à points, poursuite |
 
 ### Voitures
 
