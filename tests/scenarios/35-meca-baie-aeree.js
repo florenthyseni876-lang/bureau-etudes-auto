@@ -36,6 +36,7 @@ module.exports = async function mecaBaieAeree(page, env) {
     }
     return { err, n: resume.length };
   });
+  if (dessous.err.length) console.log('DETAIL35\n' + dessous.err.join('\n'));
   verifier(!dessous.err.length, `dessous : ${dessous.err.slice(0, 12).join(' | ')}`);
   verifier(dessous.n >= 37, `trop peu de voitures contrôlées (${dessous.n})`);
   return `${dessous.n} voitures : filtre, bouchons de vidange visibles d'en dessous`;
