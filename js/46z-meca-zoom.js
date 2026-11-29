@@ -229,7 +229,11 @@ function poseDepuis(centre,dir,distance){
 function coteDeZone(cle){
  const r=rig();
  if(!cle) return null;
- if(cle.startsWith('roue:')) return new T.Vector3(r.cosr,0,-r.sinr).multiplyScalar(cle.endsWith('L')?-1:1);
+ if(cle.startsWith('roue:')){
+  const g=r.c.g,deposee=!!(g&&g.w&&g.w[cle.slice(5)]&&g.w[cle.slice(5)].o);
+  /* roue déposée : elle est posée au sol sur le flanc, entre la caméra et le moyeu ; on regarde alors depuis l'avant de la voiture */
+  if(deposee) return new T.Vector3(r.sinr,0,r.cosr).multiplyScalar(-1);
+  return new T.Vector3(r.cosr,0,-r.sinr).multiplyScalar(cle.endsWith('L')?-1:1);}
  if(cle==='baie') return new T.Vector3(r.sinr,0,r.cosr).multiplyScalar(-1);
  return null;}
 /* essaie les angles dans l'ordre et renvoie le premier dont la vue est dégagée */
