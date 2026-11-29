@@ -23298,6 +23298,33 @@ const MWPOL = (() => {
     return (u.x - p.x) * Math.sin(p.ry) + (u.z - p.z) * Math.cos(p.ry) > 0 ? 1 : -1;
   }
 
+  /* Point à viser pour rejoindre le joueur en restant sur les rues : si les deux sont sur la même rue, tout droit ; sinon on roule jusqu'au
+     carrefour qui mène à la rue du joueur (puis on tourne, au carrefour suivant, vers sa position). Le réseau est lu dynamiquement. */
+  function croisementProche(valeurs, x) {
+    let meilleur = valeurs[0];
+    for (const v of valeurs) if (Math.abs(v - x) < Math.abs(meilleur - x)) meilleur = v;
+    return meilleur;
+  }
+
+  function viseeRues(u, p) {
+    const r = reseau();
+    const ru = rueProche(u.x, u.z, 9);
+    const rp = rueProche(p.x, p.z, 9);
+    if (!ru) return { x: croisementProche(r.x, u.x), z: croisementProche(r.z, u.z) };
+    if (rp && rp.axe === ru.axe && rp.ligne === ru.ligne) return { x: p.x, z: p.z };
+    const versX = (axe, ligne) => (rp && rp.axe === 'z' ? rp.ligne : croisementProche(r.x, p.x));
+    const versZ = (axe, ligne) => (rp && rp.axe === 'x' ? rp.ligne : croisementProche(r.z, p.z));
+    let visee;
+    if (ru.axe === 'x') visee = { x: versX(), z: ru.ligne };
+    else visee = { x: ru.ligne, z: versZ() };
+    if (Math.hypot(visee.x - u.x, visee.z - u.z) < 14) {
+      /* au carrefour : on prend la rue perpendiculaire vers le joueur */
+      if (ru.axe === 'x') visee = { x: visee.x, z: versZ() };
+      else visee = { x: versX(), z: visee.z };
+    }
+    return visee;
+  }
+
   function suivre(u, dt) {
     const p = joueur();
     const fx = Math.sin(p.ry);
@@ -23313,6 +23340,10 @@ const MWPOL = (() => {
       cz = p.z + fz * 5.5 * cote;
       vitesse = Math.max(vitesseJoueur + 2, 3) * clamp(distance / 7, 0.2, 1.4);
       if (vitesseJoueur < 1.5) vitesse = clamp(distance - 5.5, 0, 6);
+    } else {
+      const visee = viseeRues(u, p);
+      cx = visee.x;
+      cz = visee.z;
     }
     mener(u, dt, cx, cz, vitesse, 3.0);
     repousser(u);
