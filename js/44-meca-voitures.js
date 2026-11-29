@@ -809,6 +809,7 @@ function evParts(add,cz,gc){
 function placeGearbox(car,ud,pt,ctx){
  const {fw,trans,bb,bc,front}=ctx,spec=MWBOX.specOf(car);
  const bride=trans?V3(fw.x>0?bb.max.x:bb.min.x,bc.y-.02,bc.z):V3(bc.x,bc.y-.04,fw.z>0?bb.max.z:bb.min.z);
+ bride.addScaledVector(fw,.03);   /* baie aérée : un petit espace entre le moteur et la boîte (le capteur de vilebrequin et le volant restent visibles) */
  const angle=Math.atan2(-fw.z,fw.x),inv=-angle,pare=V3(0,0,front?-1:1).applyAxisAngle(V3(0,1,0),inv);
  const loc=pare.toArray(),rad=pare.clone().negate().toArray();
  const g=MWBOX.build(spec,{versPareFeu:loc,versRadiateur:rad});

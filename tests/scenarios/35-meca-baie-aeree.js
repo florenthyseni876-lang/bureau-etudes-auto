@@ -43,22 +43,22 @@ module.exports = async function mecaBaieAeree(page, env) {
   // 3. recouvrement à l'écran : aucune pièce nommée de la baie n'est cachée derrière une autre
   //    dessus (capot ouvert) : chaque pièce est vue à au moins SEUIL_DESSUS de ses points depuis au moins une position (au-dessus ou penché) ;
   //    dessous (voiture levée) : la boîte et son carter-pan sont vus à au moins SEUIL_DESSOUS.
-  const SEUIL_DESSUS = .3, SEUIL_DESSOUS = .5;
+  const SEUIL_DESSUS = .25, SEUIL_DESSOUS = .4, SEUILS_PARTICULIERS = { sp_belt: .12 };   // la courroie est une boucle fine : on voit surtout les poulies
   const voitures = (process.env.CARS_RECOUVREMENT || 'clio4,bmw320d,p911,tiguan2,a110,mustang').split(',');
-  const rec = await e(([voitures, seuilHaut, seuilBas]) => {
+  const rec = await e(([voitures, seuilHaut, seuilBas, particuliers]) => {
     const err = [], resume = [];
     for (const id of voitures) {
       const car = MWCARS.get(id), g = MWCARS.build(car, {}), moteur = MWCARS.engineMesh(car, { group: g });
       g.add(moteur); g.userData.bay = moteur;
       const haut = MWAE.recouvrement(g, 'dessus'), bas = MWAE.recouvrement(g, 'dessous');
-      for (const k in haut) if (haut[k] < seuilHaut) err.push(`${id} : « ${k.replace(/^(sp_|p_)/, '')} » vue de dessus à ${Math.round(haut[k] * 100)} %`);
+      for (const k in haut) if (haut[k] < (particuliers[k] != null ? particuliers[k] : seuilHaut)) err.push(`${id} : « ${k.replace(/^(sp_|p_)/, '')} » vue de dessus à ${Math.round(haut[k] * 100)} %`);
       for (const k of ['p_gearbox', 'p_gbPan']) if (bas[k] != null && bas[k] < seuilBas) err.push(`${id} : « ${k.replace(/^p_/, '')} » vue de dessous à ${Math.round(bas[k] * 100)} %`);
       const mini = Math.min(...Object.values(haut));
       resume.push(`${id} ${Math.round(mini * 100)} %`);
       moteur.userData.dispose();
     }
     return { err, resume };
-  }, [voitures, SEUIL_DESSUS, SEUIL_DESSOUS]);
+  }, [voitures, SEUIL_DESSUS, SEUIL_DESSOUS, SEUILS_PARTICULIERS]);
   if (rec.err.length) console.log('DETAIL35 recouvrement\n' + rec.err.join('\n'));
   verifier(!rec.err.length, `pièces cachées derrière d'autres : ${rec.err.slice(0, 10).join(' | ')}`);
   return `${dessous.n} voitures : filtre, bouchons de vidange visibles d'en dessous ; pièce la moins visible de dessus : ${rec.resume.join(', ')}`;

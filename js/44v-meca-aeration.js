@@ -20,17 +20,31 @@ const MWAE=(()=>{
 const T=THREE;
 
 /* Écart des pièces séparables, en millimètres du moteur (le moteur est ensuite réduit à l'échelle de la voiture, environ 0,8). */
-const ECART={alternator:75,starter:65,inj:70,egr:60,turbo:95,thermo:70,wpump:75,maf:45,ckp:60,cmp:55,ect:45,valveCover:36,timingCover:90};
+const ECART={alternator:75,starter:65,inj:90,egr:60,turbo:120,thermo:70,wpump:75,maf:55,ckp:100,cmp:70,ect:85,valveCover:36,timingCover:90};
 const CLE_REPERE={timingCover:'timing'};
+/* Le carter de distribution est une plaque devant la courroie : poussé vers l'avant il la recouvrirait, on le monte au-dessus d'elle. */
+const DIR_FORCEE={timingCover:[0,1,0]};
 const cleRepere=cleSep=>CLE_REPERE[cleSep]||cleSep;
 
-/* Le déplacement suit la direction d'où la pièce se voit (face visible calculée par js/44 partSpots) : elle s'écarte vers le joueur. */
+/* Le déplacement suit la direction d'où la pièce se voit (face visible calculée par js/44 partSpots) : elle s'écarte vers le joueur.
+   Une pièce qu'on voit par le dessus (face tournée vers le haut) serait poussée à travers ce qui la surmonte (collecteur, cache) : on la
+   pousse alors de côté, en s'éloignant du bloc, avec une légère montée. */
+function direction(cleSep,spots){
+ const s=spots[cleRepere(cleSep)];
+ if(!s||!s.d) return null;
+ if(DIR_FORCEE[cleSep]) return new T.Vector3(...DIR_FORCEE[cleSep]);
+ const dir=s.d.clone(),bloc=spots.block;
+ if(Math.abs(dir.y)>.7&&bloc&&s.box&&bloc.box){
+  const h=s.box.getCenter(new T.Vector3()).sub(bloc.box.getCenter(new T.Vector3()));
+  h.y=0;
+  if(h.lengthSq()>1e-4) return h.normalize().multiplyScalar(.9).add(new T.Vector3(0,.45,0)).normalize();}
+ return dir;}
+
 function deplacement(cleSep,spots){
  const mm=ECART[cleSep];
  if(!mm||!spots) return null;
- const s=spots[cleRepere(cleSep)];
- if(!s||!s.d) return null;
- return s.d.clone().multiplyScalar(mm);}
+ const d=direction(cleSep,spots);
+ return d?d.multiplyScalar(mm):null;}
 
 /* ═══════════ Mesure du recouvrement ═══════════ */
 const NOMMEES=/^(sp_|p_)/;   /* pièces nommées (le moteur lui-même, « engine », est l'écran derrière lequel on mesure) */
