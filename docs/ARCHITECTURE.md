@@ -82,6 +82,14 @@ Repère : x vers l'est, z vers le sud, y vers le haut, en mètres. Un cap `ry` v
 | `45b-meca-ville.js` | | Rues, bâtiments, arbres, mobilier urbain, voitures garées |
 | `45c-meca-garages.js` | | Garages : bâtiments, intérieurs, enseignes, ponts élévateurs |
 | `45g-meca-ateliers.js` | | Équipements et ambiance propres à chaque garage |
+| `45rt-meca-regions-outils.js` | `MWRT` | Outils des régions : chemins, rubans de route, glissières, arbres, panneaux, portiques |
+| `45rn-meca-reseau-routes.js` | `MWRN` | Réseau routier : tronçons et carrefours, classes de route, giratoires, voies de circulation, requêtes (route sous un point, limite) |
+| `45r-meca-regions.js` | `MWR` | Régions : registre, chargement progressif par tranches, colliders, brouillard, limites, carte du monde, guidage entre régions |
+| `45ra-meca-autoroute.js` | `MWRA` | Autoroute A1 à A4, nationales RN1 à RN5, six échangeurs giratoires, aire de repos, péage, stations, façades des lieux |
+| `45r1-meca-region-port.js` | | Région Port-Neuf (zone industrielle et portuaire) |
+| `45r2-meca-region-banlieue.js` | | Région Les Pins (banlieue, centre commercial) |
+| `45r3-meca-region-campagne.js` | | Région Valcombe (village, champs, départementales) |
+| `45r4-meca-region-montagne.js` | | Région Corniche du Mistral (montagne et côte) |
 | `53-meca-vie.js` | `MWV` | Piétons et circulation (instanciés, une quinzaine d'appels de dessin) |
 | `53c-meca-voitures-ville.js` | `MWVC` | Carrosserie simplifiée de chaque modèle pour la circulation |
 
@@ -178,6 +186,26 @@ réparation dès que le joueur a identifié la pièce coupable.
 
 `MW.on('key', k => { if (k === 'i') … })` et `MW.addButton(id, libellé, fonction)`. Touches déjà prises :
 `E F M H G J U B C T X V R I N`, `Tab`, `Échap`, `1` à `0`, `)` et `=` (inventaire).
+
+### 4.7 Ajouter une région
+
+Le monde est le centre-ville (±300 m) entouré de quatre régions reliées par l'autoroute (voir l'en-tête de `js/45ra-meca-autoroute.js` pour le plan,
+et celui de `js/45r-meca-regions.js` pour l'API : `MWR.regions`, `MWR.roadAt`, `MWR.limitAt`, `MWR.lanes`, `MWR.route`, `MWR.teleport`).
+Rien n'est construit au démarrage : chaque région se prépare en tranches de quelques millisecondes quand le joueur approche (< 700 m).
+
+1. Créer `js/45rN-meca-region-nom.js` (en-tête : rôle, lieux, API) et l'ajouter à `index.html` après les autres régions.
+2. Déclarer les **lieux** avec `MW.addZone({id, nom, court, type, x, z, w, d, side, H, wall, roof, sign, fg, region:'id', …})`
+   (`interior:true, np:2` pour un garage ; `immo:1` pour un bien à vendre, avec une fiche `MWRA.immo.push({…})` au format de `MWI.CAT`).
+3. Déclarer les **routes** dans le réseau commun : `MWRA.net.node(id, x, z, {kind})`, `MWRA.net.edge(id, a, b, {cls, name, via, fillet})`
+   (classes : `autoroute`, `nationale`, `dep`, `rue`, `chemin`) ; la région se raccorde à un nœud d'échangeur (`MWRA.hubNode('P','E')`).
+   Les voies de circulation, les trottoirs et les limitations de vitesse en découlent.
+4. Enregistrer la région : `MWR.addRegion({id, nom, court, box:[x0,z0,x1,z1], spawn, fogK, mapPolys, build: function*(U){ … yield; … }})`.
+   Dans `build`, dessiner avec `MWRN.surface(edge, 0, edge.len)`, les lots du décor (`MWD.B`), `MWD.H.building(…)`, `MWRA.shell / station / bloc`,
+   poser les colliders avec `U.col(x, z, w, d)` et **`yield`** entre deux gros morceaux (une tranche ne doit pas dépasser quelques ms).
+5. Ajouter les limites du monde si besoin (`MWR.WORLD`), le nœud de navigation (`MWR.navNode / navLink` dans `MWRA.seal`) et les portes des lieux
+   (`MW.setDoor`, ou `MW.getDoor('pieces')` pour réutiliser un comptoir existant).
+6. Vérifier : scénario `50-meca-regions` (carte, autoroute, circulation, appels de dessin), `40-meca-routes-libres` (rien sur la chaussée)
+   et `44-meca-textures` (pas de faces confondues : deux chaussées qui se recouvrent doivent utiliser la matière `asphB`).
 
 ---
 

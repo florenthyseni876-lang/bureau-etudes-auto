@@ -145,6 +145,8 @@ api.carMesh=function(o){
 /* ═══════════ La carte ═══════════ */
 const SIDES={N:{x:0,z:1},S:{x:0,z:-1},E:{x:-1,z:0},W:{x:1,z:0}};
 const RX=[-150,0,150],RZ=[-150,0,150],HALF=290;
+/* [régions] limites du monde (le module js/45r les élargit) : x0,x1 (ouest, est) ; z0,z1 (nord, sud) */
+const WB={x0:-HALF,x1:HALF,z0:-HALF,z1:HALF};api.bounds=WB;api.setBounds=b=>{Object.assign(WB,b);};
 /* [ville] rues nommées : 'ns' = rues nord-sud (x = RX), 'ew' = rues est-ouest (z = RZ) ; lues par la carte et les panneaux de 45b */
 const STREETS={ns:['Avenue du Vallon','Avenue Centrale',"Avenue de l'Esplanade"],ew:['Rue des Ateliers','Rue Principale','Rue du Commerce']};
 api.streets=STREETS;
@@ -173,19 +175,24 @@ const ZD=[
  {id:'garage7',nom:"Grand Garage de l'Esplanade",court:'Grand Garage',type:'garage',x:70,z:178.5,w:44,d:30,side:'N',H:6.6,wall:0xdfe3e8,roof:0x2a3a4a,sign:0x1a6a9a,fg:'#fff',interior:true,np:4,floor:0x8a8f95,immo:1},
  {id:'usine1',nom:'Atelier de fabrication Marchand',court:'Atelier fabrication',type:'usine',x:-178.5,z:-40,w:30,d:24,side:'E',H:8,wall:0xb8b8b0,roof:0x5a5f66,sign:0xc86a1a,fg:'#fff',immo:1},
  {id:'usine2',nom:'Grande usine du Vallon',court:'Grande usine',type:'usine',x:-191.5,z:-95,w:56,d:36,side:'E',H:11,wall:0xa8b0b8,roof:0x4a5058,sign:0x1a4a8a,fg:'#fff',immo:1}];
-const zones=ZD.map(d=>{
+/* [régions] fabrique d'une zone depuis sa description (utilisée pour la ville ci-dessous et par MW.addZone, voir js/45r) */
+function makeZone(d){
  const n=SIDES[d.side],hx=d.w/2,hz=d.d/2,dx=d.x-n.x*hx,dz=d.z-n.z*hz,t={x:Math.abs(n.z),z:Math.abs(n.x)};
  const loc=(u,v)=>({x:dx+t.x*u+n.x*v,z:dz+t.z*u+n.z*v});
  const z={id:d.id,nom:d.nom,court:d.court,type:d.type,x:d.x,z:d.z,w:d.w,d:d.d,side:d.side,interior:!!d.interior,
-  ry:Math.atan2(n.x,n.z),n:{x:n.x,z:n.z},door:{x:dx,z:dz},porte:{x:dx-n.x*1.3,z:dz-n.z*1.3},col:d.sign,_d:d,loc};
+  region:d.region||null,ry:Math.atan2(n.x,n.z),n:{x:n.x,z:n.z},door:{x:dx,z:dz},porte:{x:dx-n.x*1.3,z:dz-n.z*1.3},col:d.sign,_d:d,loc};
  if(d.type==='garage'){
   const ry=z.ry,pv=d.d*.42,us=d.np===4?[-d.w*.375,-d.w*.125,d.w*.125,d.w*.375]:d.np===3?[-d.w*.28,0,d.w*.28]:[-d.w*.2,d.w*.2];
   z.ponts=us.map(u=>{const p=loc(u,pv);return {x:p.x,z:p.z,ry};});
   z.etabli=loc(-d.w/2+3.6,d.d-1.2);z.etagere=loc(d.w/2-3.4,d.d-.9);z.accueil=loc(d.w/2-3.2,3);}
- return z;});
+ return z;}
+const zones=ZD.map(makeZone);
 api.zones=zones;
 const zById={};for(const z of zones) zById[z.id]=z;
 api.zone=id=>zById[id]||null;
+/* [régions] ajoute un lieu après coup : d = même description que ZD (x,z = centre, w×d, side = côté de la porte 'N'|'S'|'E'|'W', H, wall, roof, sign, fg…).
+   Renvoie la zone (disponible ensuite par MW.zone(id), MW.zoneAt, la carte et le mode administrateur). Le bâtiment 3D est fabriqué par le module appelant. */
+api.addZone=d=>{if(zById[d.id]) return zById[d.id];const z=makeZone(d);zones.push(z);zById[z.id]=z;if(built) regZoneInteract(z);return z;};
 api.zoneAt=(x,y)=>{for(const z of zones){const m=z.interior?0:5;if(Math.abs(x-z.x)<=z.w/2+m&&Math.abs(y-z.z)<=z.d/2+m) return z;}return null;};
 
 /* ── colliders (rectangles alignés sur les axes : [x0,z0,x1,z1]) ── */
@@ -273,7 +280,7 @@ function buildWorld(){
  instanced(gBox(4,.02,.25),new T.MeshBasicMaterial({color:0xe8e4c8}),dm2);
  instanced(gBox(.25,.02,4),new T.MeshBasicMaterial({color:0xe8e4c8}),dm3);
  // bâtiments
- for(const z of zones) buildBuilding(z);
+ for(const z of zones) if(!z.region) buildBuilding(z); /* [régions] les lieux des régions sont construits par leur région */
  // maisons de fond
  let seed=12345;const rnd=()=>{seed=(seed+0x6D2B79F5)|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
  const free=(x,z,hw,hd,m)=>{for(const q of zones) if(Math.abs(x-q.x)<q.w/2+hw+m&&Math.abs(z-q.z)<q.d/2+hd+m) return false;
@@ -338,13 +345,13 @@ function ensureUI(){
  <div class="mw-speed" id="mwSpeed" hidden></div><div class="mw-prompt" id="mwPrompt" hidden></div>
  <div class="mw-touch" id="mwTouch"><div class="mw-joy" id="mwJoy"><i id="mwKnob"></i></div><div class="mw-acts"><button type="button" class="mw-a" id="mwBtnE">E</button><button type="button" class="mw-a f" id="mwBtnF">F</button></div></div>
  <div class="mw-pw" id="mwPw" hidden><div class="mw-pn" role="dialog" aria-modal="true"><div class="mw-ph"><h2 id="mwPt"></h2><button type="button" class="mw-x" data-mw="close" aria-label="Fermer">✕</button></div><div class="mw-pb" id="mwPb"></div></div></div>
- <div class="mw-map" id="mwMap" hidden><div class="mw-ph"><h2>Carte de la ville</h2><button type="button" class="mw-x" id="mwMapX" aria-label="Fermer la carte">✕</button></div><canvas id="mwBig"></canvas><p class="mw-leg">Jaune : repère à rejoindre · flèche blanche : vous · point bleu : votre voiture · pastilles vertes numérotées : biens à vendre (légende en bas à droite) · N = nord</p></div>
+ <div class="mw-map" id="mwMap" hidden><div class="mw-ph"><h2>Carte</h2><div class="mw-mapv" id="mwMapV"></div><button type="button" class="mw-x" id="mwMapX" aria-label="Fermer la carte">✕</button></div><canvas id="mwBig"></canvas><p class="mw-leg">Boutons en haut : monde entier ou une région · jaune : repère à rejoindre · flèche blanche : vous · point bleu : votre voiture · pastilles vertes numérotées : biens à vendre (légende en bas à droite) · N = nord</p></div>
  <div class="mw-fade" id="mwFade"></div>`;
  document.body.appendChild(r);
  ui={r,cv:r.querySelector('#mwCv'),look:r.querySelector('#mwLook'),time:r.querySelector('#mwTime'),money:r.querySelector('#mwMoney'),zones:r.querySelector('#mwZones'),
   mini:r.querySelector('#mwMini'),guide:r.querySelector('#mwGuide'),garr:r.querySelector('#mwGarr'),gtxt:r.querySelector('#mwGtxt'),bar:r.querySelector('#mwBar'),toasts:r.querySelector('#mwToasts'),speed:r.querySelector('#mwSpeed'),prompt:r.querySelector('#mwPrompt'),
   joy:r.querySelector('#mwJoy'),knob:r.querySelector('#mwKnob'),bE:r.querySelector('#mwBtnE'),bF:r.querySelector('#mwBtnF'),pw:r.querySelector('#mwPw'),pt:r.querySelector('#mwPt'),pb:r.querySelector('#mwPb'),
-  map:r.querySelector('#mwMap'),big:r.querySelector('#mwBig'),fade:r.querySelector('#mwFade'),touch:r.querySelector('#mwTouch')};
+  map:r.querySelector('#mwMap'),mapv:r.querySelector('#mwMapV'),big:r.querySelector('#mwBig'),fade:r.querySelector('#mwFade'),touch:r.querySelector('#mwTouch')};
  ui.touch.hidden=!touchOn();
  for(const b of btns) addBtnDom(b);
  for(const id in hudH) hudDom(id);
@@ -385,6 +392,7 @@ let curI=null,nid=1;
 api.addInteract=o=>{if(!o.id) o.id='i'+(nid++);inter.set(o.id,o);return o;};
 api.removeInteract=id=>{inter.delete(id);};
 api.setDoor=(id,fn)=>{if(fn) doorFns[id]=fn;else delete doorFns[id];};
+api.getDoor=id=>doorFns[id]||null;/* [régions] action de la porte d'une zone (pour réutiliser, p. ex., le comptoir du magasin de pièces) */
 function defaultDoor(z){
  const desc={garage:'Garage ouvert de 8 h à 19 h.',magasin:'Pièces détachées et outillage.',ecole:'Formations et examens de mécanique.',bureau:'Bureau d\'études d\'un constructeur.',banque:'Prêts et comptes professionnels.',terrain:'Un terrain pour bâtir votre propre usine.',occasion:'Voitures d\'occasion.',usine:'Une usine à vendre.'}[z.type]||'';
  api.panel(z.nom,`<p>${esc(desc)}</p><p class="mw-soon">Bientôt : cet endroit ouvrira ses portes dans une prochaine mise à jour.</p><div class="mw-btns"><button type="button" class="btn" data-mw="close">Fermer</button></div>`);}
@@ -392,10 +400,10 @@ function studioDoor(){
  api.panel('Votre studio',`<p>Un petit studio, le temps de faire vos preuves. ${esc(api.timeStr())}.</p><div class="mw-btns">${S&&S.min>=SLEEP_FROM||S&&S.min<360?'<button type="button" class="btn" data-mw="sleep">Dormir jusqu\'à 7 h 30</button>':'<span class="mw-soon">Il est trop tôt pour dormir : revenez à partir de 19 h.</span>'}<button type="button" class="btn ghost" data-mw="save">Sauvegarder</button><button type="button" class="btn ghost" data-mw="close">Fermer</button></div>`,
   {onClick:a=>{if(a==='sleep'){if(!(S.min>=SLEEP_FROM||S.min<360)) return;api.closePanel();api.sleep();}else if(a==='save'){api.save();api.toast('Partie sauvegardée.','good');}}});}
 function zoneUse(z){const f=doorFns[z.id];if(f) return f(z);if(z.id==='appart') return studioDoor();return defaultDoor(z);}
-function regZoneInteracts(){
- for(const z of zones){
-  const p=z.type==='garage'?z.accueil:z.porte;
-  api.addInteract({id:'mw:'+z.id,x:p.x,z:p.z,r:z.type==='garage'?2.6:2.4,label:()=>z.id==='appart'?'Chez vous : dormir, sauvegarder':(z.type==='garage'?'Accueil · ':'Entrer · ')+z.nom,use:()=>zoneUse(z)});}}
+function regZoneInteract(z){
+ const p=z.type==='garage'?z.accueil:z.porte;
+ api.addInteract({id:'mw:'+z.id,x:p.x,z:p.z,r:z.type==='garage'?2.6:2.4,label:()=>z.id==='appart'?'Chez vous : dormir, sauvegarder':(z.type==='garage'?'Accueil · ':'Entrer · ')+z.nom,use:()=>zoneUse(z)});}
+function regZoneInteracts(){for(const z of zones) regZoneInteract(z);}
 
 /* ═══════════ Contrôles ═══════════ */
 let keys={},P={x:0,z:0,ry:0,pitch:0},car={v:0,steer:0},zoneCur=null;
@@ -454,7 +462,7 @@ function homeSub(){try{const el=document.getElementById('hMecaSub');if(!el) retu
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#hMecaNew');if(!b) return;
  if(b.dataset.arm!=='1'){b.dataset.arm='1';b.querySelector('b').textContent='Cliquez encore pour effacer la partie et recommencer';clearTimeout(b._t);b._t=setTimeout(()=>{b.dataset.arm='';b.querySelector('b').textContent='Nouvelle carrière de mécanicien';},5000);return;}
  b.dataset.arm='';api.openNew();});
-function toggleMap(on){ensureUI();if(panelSt) return;mapOpen=on===undefined?!mapOpen:on;ui.map.hidden=!mapOpen;setPaused();if(mapOpen){sizeBig();drawBig();}}
+function toggleMap(on){ensureUI();if(panelSt) return;mapOpen=on===undefined?!mapOpen:on;ui.map.hidden=!mapOpen;setPaused();if(mapOpen){sizeBig();renderMapViews();drawBig();}}
 function sizeBig(){const s=Math.max(200,Math.min(ui.map.clientWidth-24,ui.map.clientHeight-110));ui.big.width=ui.big.height=Math.round(s);ui.big.style.width=ui.big.style.height=Math.round(s)+'px';}
 
 function bindUI(){
@@ -463,6 +471,7 @@ function bindUI(){
  ui.pw.addEventListener('click',e=>{const b=e.target.closest('[data-mw]');if(!b){if(e.target===ui.pw) api.closePanel();return;}
   const a=b.dataset.mw;if(a==='close'){api.closePanel();return;}const p=panelSt;if(p&&p.onClick) try{p.onClick(a,b);}catch(err){console.error(err);}});
  ui.map.querySelector('#mwMapX').addEventListener('click',()=>toggleMap(false));
+ ui.mapv.addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b) api.setMapView(b.dataset.v);});
  // regarder : souris (verrouillage du pointeur ou glisser) et doigt
  ui.look.addEventListener('click',e=>{if(e.pointerType==='touch'||api.paused||P.inCar||api.frozen) return;try{if(!document.pointerLockElement) ui.look.requestPointerLock();}catch(err){}});
  ui.look.addEventListener('pointerdown',e=>{if(look.id!=null||api.paused) return;look.id=e.pointerId;const p=pXY(e);look.x=p.x;look.y=p.y;try{ui.look.setPointerCapture(e.pointerId);}catch(err){}});
@@ -508,14 +517,16 @@ function walk(dt){
   // la voiture est un obstacle à pied
   const dessous=MWPHYS.repousserPoint(MWPHYS.rectangle(S.car,carSpec()),x,z,.42);
   x=dessous.x;z=dessous.z;
-  const r=pushOut(x,z,.42);P.x=clamp(r.x,-HALF,HALF);P.z=clamp(r.z,-HALF,HALF);}}
+  const r=pushOut(x,z,.42);P.x=clamp(r.x,WB.x0,WB.x1);P.z=clamp(r.z,WB.z0,WB.z1);}}
 /* ── conduite : physique de js/40p (inertie, adhérence, transfert de charge, rebond doux) ── */
 const phys=MWPHYS.state(0,0,0);   /* état dynamique de la voiture du joueur ; la position vient de S.car */
 let specVoiture=null,specCle='';
 function carSpec(){
  const ud=(carObj&&carObj.userData)||{},d=api.drv;
- const cle=[ud.mdl,ud.L,ud.W,ud.WB,d.vm,d.acc,d.brk,d.turn,d.eng].join('|');
- if(cle!==specCle){specCle=cle;specVoiture=MWPHYS.spec(ud,d);}
+ /* [régions] sur autoroute et nationale la vitesse maxi de la voiture est relevée (api.vmFactor, js/45r) : en ville elle reste celle d'origine */
+ const f=api.vmFactor?api.vmFactor():1,eff=f===1?d:Object.assign({},d,{vm:d.vm*f});
+ const cle=[ud.mdl,ud.L,ud.W,ud.WB,eff.vm,d.acc,d.brk,d.turn,d.eng].join('|');
+ if(cle!==specCle){specCle=cle;specVoiture=MWPHYS.spec(ud,eff);}
  return specVoiture;}
 api.carSpec=carSpec;
 function resetPhys(){phys.u=phys.w=phys.r=phys.steer=phys.ax=phys.ay=0;}
@@ -524,7 +535,7 @@ function drive(dt){
  phys.x=S.car.x;phys.z=S.car.z;phys.ry=S.car.ry;phys.u=car.v;
  MWPHYS.step(phys,spec,{gaz:my,volant:mx,frein:!!keys.brake},dt);
  const choc=MWPHYS.collisions(phys,spec,pushOut);
- S.car.x=clamp(phys.x,-HALF,HALF);S.car.z=clamp(phys.z,-HALF,HALF);S.car.ry=phys.ry;
+ S.car.x=clamp(phys.x,WB.x0,WB.x1);S.car.z=clamp(phys.z,WB.z0,WB.z1);S.car.ry=phys.ry;
  car.v=phys.u;car.steer=phys.steer;car.choc=choc.vitesse;
  P.x=S.car.x;P.z=S.car.z;P.ry=S.car.ry;}
 /* Poignées de test : la voiture du joueur (ou un piéton) posée en (x, z) touche-t-elle un obstacle fixe ? */
@@ -565,19 +576,22 @@ const mapCol=z=>'#'+z.col.toString(16).padStart(6,'0');
 function drawMap(c,cx,cz,sc,names,fs,mini){
  const W=c.width,H=c.height,x=c.getContext('2d'),X=wx=>W/2+(wx-cx)*sc,Y=wz=>H/2+(wz-cz)*sc;
  x.fillStyle='#6f9a4a';x.fillRect(0,0,W,H);
- x.fillStyle='#d7d7d2';for(const r of RZ) x.fillRect(0,Y(r-10),W,20*sc);for(const r of RX) x.fillRect(X(r-10),0,20*sc,H);
- x.fillStyle='#4a4d52';for(const r of RZ) x.fillRect(0,Y(r-7),W,14*sc);for(const r of RX) x.fillRect(X(r-7),0,14*sc,H);
+ const mc={x,X,Y,sc,W,H,mini,fs,cx,cz,names};
+ if(api.mapUnder){try{api.mapUnder(mc);}catch(e){console.error('Carte (fond) : '+e);}} /* [régions] terrains, mer, routes et autoroute des régions */
+ const CE=300; /* la ville s'arrête à 300 m du centre : ses rues ne traversent pas toute la carte du monde */
+ x.fillStyle='#d7d7d2';for(const r of RZ) x.fillRect(X(-CE),Y(r-10),2*CE*sc,20*sc);for(const r of RX) x.fillRect(X(r-10),Y(-CE),20*sc,2*CE*sc);
+ x.fillStyle='#4a4d52';for(const r of RZ) x.fillRect(X(-CE),Y(r-7),2*CE*sc,14*sc);for(const r of RX) x.fillRect(X(r-7),Y(-CE),14*sc,2*CE*sc);
  // axe des rues (pointillés)
  x.save();x.strokeStyle='rgba(235,230,200,.55)';x.lineWidth=Math.max(1,sc*.5);x.setLineDash([Math.max(3,5*sc),Math.max(3,5*sc)]);
- for(const r of RZ){x.beginPath();x.moveTo(0,Y(r));x.lineTo(W,Y(r));x.stroke();}for(const r of RX){x.beginPath();x.moveTo(X(r),0);x.lineTo(X(r),H);x.stroke();}x.restore();
- // noms de rues (grande carte seulement)
- if(names&&!mini){x.save();x.font='bold '+Math.max(9,Math.round(fs*.85))+'px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#f4f1d8';
+ for(const r of RZ){x.beginPath();x.moveTo(X(-CE),Y(r));x.lineTo(X(CE),Y(r));x.stroke();}for(const r of RX){x.beginPath();x.moveTo(X(r),Y(-CE));x.lineTo(X(r),Y(CE));x.stroke();}x.restore();
+ // noms de rues (grande carte seulement, assez zoomée)
+ if(names&&!mini&&sc>=.6){x.save();x.font='bold '+Math.max(9,Math.round(fs*.85))+'px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#f4f1d8';
   RZ.forEach((r,i)=>{for(const tx of [-215,-75,75,215]){const px=X(tx),py=Y(r);if(px<30||px>W-30) continue;x.fillText(STREETS.ew[i],px,py);}});
   RX.forEach((r,i)=>{for(const tz of [-215,-75,75,215]){const px=X(r),py=Y(tz);if(py<30||py>H-30) continue;x.save();x.translate(px,py);x.rotate(-Math.PI/2);x.fillText(STREETS.ns[i],0,0);x.restore();}});x.restore();}
  for(const z of zones){x.fillStyle=mapCol(z);x.fillRect(X(z.x-z.w/2),Y(z.z-z.d/2),z.w*sc,z.d*sc);x.strokeStyle='#10233d';x.lineWidth=1;x.strokeRect(X(z.x-z.w/2),Y(z.z-z.d/2),z.w*sc,z.d*sc);
   if(z.mapTag==='À vendre'||z.mapTag==='À vous'){x.save();x.strokeStyle=z.mapTag==='À vous'?'#ffd24a':'#33e08a';x.lineWidth=2.5;if(z.mapTag!=='À vous') x.setLineDash([5,3]);x.strokeRect(X(z.x-z.w/2)-1,Y(z.z-z.d/2)-1,z.w*sc+2,z.d*sc+2);x.restore();}} /* [immo] bâtiments à vendre (vert, pointillés) ou possédés (jaune) */
  // noms des lieux : biens immobiliers = pastilles numérotées + une seule légende ; autres lieux = étiquettes écartées (trait de rappel) ; objectif en jaune
- if(names){x.font='bold '+fs+'px sans-serif';x.textAlign='center';x.textBaseline='middle';
+ if(names&&(mini||sc>=.6)){x.font='bold '+fs+'px sans-serif';x.textAlign='center';x.textBaseline='middle';
   const mk0=S&&S.marker,placed=[],boxes=zones.map(z=>[X(z.x-z.w/2),Y(z.z-z.d/2),X(z.x+z.w/2),Y(z.z+z.d/2)]);
   const ov=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));
   const isImmo=z=>!!(z._d&&z._d.immo)&&z.id!==mk0,imm=zones.filter(isImmo);
@@ -601,7 +615,7 @@ function drawMap(c,cx,cz,sc,names,fs,mini){
     if(!mini){for(const rd of RZ) sc2+=ov(r,[0,Y(rd-9),W,Y(rd+9)])*.8;for(const rd of RX) sc2+=ov(r,[X(rd-9),0,X(rd+9),H])*.8;}
     if(r[0]<2||r[2]>W-2||r[1]<2||r[3]>H-2) sc2+=900;
     if(sc2<bs){bs=sc2;best=[px,py,r,off];}}
-   placed.push(best[2]);const px=best[0],py=best[1];
+   if(!best) continue;placed.push(best[2]);const px=best[0],py=best[1];
    if(best[3]>10){x.strokeStyle=obj?'#ffc820':'rgba(255,255,255,.8)';x.lineWidth=1.2;x.beginPath();x.moveTo(mx,my);x.lineTo(px,py);x.stroke();}
    if(obj){x.fillStyle='rgba(60,40,0,.92)';x.strokeStyle='#ffc820';x.lineWidth=2;x.beginPath();x.rect(px-w/2,py-h/2,w,h);x.fill();x.stroke();x.fillStyle='#ffe27a';x.fillText(nm,px,py+.5);}
    else{x.lineWidth=3;x.strokeStyle='rgba(10,20,35,.9)';x.strokeText(nm,px,py);x.fillStyle='#fff';x.fillText(nm,px,py);}}
@@ -612,6 +626,7 @@ function drawMap(c,cx,cz,sc,names,fs,mini){
    imm.forEach((z,k)=>{const yy=ly+lh*(k+1.7)+2;x.fillStyle=z.mapTag==='À vous'?'#ffd24a':'#2fc27a';x.beginPath();x.arc(lx+13,yy,5.5,0,7);x.fill();x.fillStyle='#10233d';x.font='bold '+(f-2)+'px sans-serif';x.textAlign='center';x.fillText(String(k+1),lx+13,yy+.5);
     x.textAlign='left';x.font=f+'px sans-serif';x.fillStyle=z.mapTag==='À vous'?'#ffe9a0':'#e8fff2';x.fillText(z.court+(z.mapTag==='À vous'?' · à vous':''),lx+24,yy+.5);});
    x.textAlign='center';}}
+ if(api.mapOver){try{api.mapOver(mc);}catch(e){console.error('Carte (noms) : '+e);}} /* [régions] noms des régions et des routes */
  // voiture
  x.fillStyle='#3a8aff';x.beginPath();x.arc(X(S.car.x),Y(S.car.z),Math.max(3,2.2*sc),0,7);x.fill();
  // [réseau] ami
@@ -629,15 +644,24 @@ function drawMap(c,cx,cz,sc,names,fs,mini){
  else{const nx=W-24,ny=26;x.fillStyle='rgba(10,20,35,.8)';x.beginPath();x.arc(nx,ny,16,0,7);x.fill();x.fillStyle='#fff';x.fillText('N',nx,ny+6);x.fillStyle='#ff6a4a';x.beginPath();x.moveTo(nx,ny-12);x.lineTo(nx-4,ny-2);x.lineTo(nx+4,ny-2);x.closePath();x.fill();
   const L=100*sc,bx=14,by=H-16;x.fillStyle='rgba(10,20,35,.8)';x.fillRect(bx-6,by-16,L+12,28);x.fillStyle='#fff';x.fillRect(bx,by+2,L,3);x.fillRect(bx,by-2,2,9);x.fillRect(bx+L-2,by-2,2,9);x.fillText('100 m',bx+L/2,by-8);}
  x.restore();}
-function drawBig(){const c=ui.big;drawMap(c,0,0,c.width/(HALF*2+20),true,Math.max(9,Math.round(c.width/52)));}
-function drawMini(){const c=ui.mini;drawMap(c,P.x,P.z,c.width/200,true,8,true);}
+/* [régions] vue de la grande carte : api.mapViews = [{id, nom, cx, cz, span}] (monde, ville, régions) ; api.mapViewId choisit celle qui s'affiche */
+api.mapViews=[{id:'ville',nom:'Centre-ville',cx:0,cz:0,span:HALF*2+20}];api.mapViewId='ville';
+api.setMapView=id=>{if(api.mapViews.some(v=>v.id===id)) api.mapViewId=id;if(mapOpen){renderMapViews();drawBig();}};
+function mapView(){return api.mapViews.find(v=>v.id===api.mapViewId)||api.mapViews[0];}
+function renderMapViews(){
+ if(!ui||!ui.mapv) return;const cle=api.mapViews.map(v=>v.id).join()+'|'+api.mapViewId;if(ui.mapv.dataset.cle===cle) return;ui.mapv.dataset.cle=cle;
+ ui.mapv.innerHTML=api.mapViews.map(v=>'<button type="button" class="mw-mv'+(v.id===api.mapViewId?' on':'')+'" data-v="'+v.id+'">'+v.nom+'</button>').join('');}
+function drawBig(){const c=ui.big,v=mapView(),sp=Math.max(v.span,v.spanZ||0);drawMap(c,v.cx,v.cz,c.width/sp,true,Math.max(9,Math.round(c.width/52)));}
+function drawMini(){const c=ui.mini;drawMap(c,P.x,P.z,c.width/(api.miniSpan?api.miniSpan():200),true,8,true);} /* [régions] api.miniSpan() : largeur visible (m), plus grande sur autoroute */
 /* [ville] guidage : flèche + nom + distance vers le repère jaune, sous la mini-carte */
 let guideTxt='';
 function updateGuide(){if(!ui||!ui.guide) return;const m=markerPos();
  if(!m){if(!ui.guide.hidden) ui.guide.hidden=true;return;}
- const dx=m.x-P.x,dz=m.z-P.z,d=Math.hypot(dx,dz),sn=Math.sin(P.ry),cs=Math.cos(P.ry),fw=dx*sn+dz*cs,rt=-dx*cs+dz*sn;
+ /* [régions] guidage entre régions : le module js/45r donne la prochaine étape par la route (api.guideHook) ; sinon, ligne droite */
+ let g=null;if(api.guideHook){try{g=api.guideHook(P.x,P.z,m.x,m.z);}catch(e){g=null;}}
+ const wx=g?g.x:m.x,wz=g?g.z:m.z,dx=wx-P.x,dz=wz-P.z,d=g?g.total:Math.hypot(m.x-P.x,m.z-P.z),sn=Math.sin(P.ry),cs=Math.cos(P.ry),fw=dx*sn+dz*cs,rt=-dx*cs+dz*sn;
  const ang=Math.atan2(rt,fw)*180/Math.PI,z=typeof S.marker==='string'?zById[S.marker]:null;
- const nom=S.markerLabel||(z?z.court:'Repère'),txt=nom+' · '+(d<10?'ici':d<1000?Math.round(d/5)*5+' m':(d/1000).toFixed(1).replace('.',',')+' km');
+ const nom=S.markerLabel||(z?z.court:'Repère'),txt=(g&&g.via?g.via+' · ':'')+nom+' · '+(d<10?'ici':d<1000?Math.round(d/5)*5+' m':(d/1000).toFixed(1).replace('.',',')+' km');
  if(ui.guide.hidden) ui.guide.hidden=false;
  ui.garr.style.transform='rotate('+ang.toFixed(0)+'deg)';ui.garr.style.opacity=d<10?.3:1;
  if(txt!==guideTxt){guideTxt=txt;ui.gtxt.textContent=txt;}}
@@ -680,7 +704,7 @@ function frame(t){
  // HUD
  const ts=api.timeStr();if(ts!==hudTime){hudTime=ts;ui.time.textContent=ts;}
  const ms=fmt(S.money);if(ms!==hudMoney){hudMoney=ms;ui.money.textContent=ms;}
- if(P.inCar){ui.speed.hidden=false;ui.speed.textContent=Math.round(Math.abs(car.v)*3.6)+' km/h';}else if(!ui.speed.hidden) ui.speed.hidden=true;
+ if(P.inCar){ui.speed.hidden=false;ui.speed.textContent=Math.round(Math.abs(car.v)*3.6)+' km/h'+(api.limitText?api.limitText():'');}else if(!ui.speed.hidden) ui.speed.hidden=true;
  if(t-mapT>(mapOpen?120:260)){mapT=t;drawMini();if(mapOpen) drawBig();updateGuide();}
  /* jeu en pause derrière un panneau : la vue ne bouge plus, on la redessine à 10 images par seconde seulement */
  if(api.paused&&t-rdT<100){emit('tick',dt);return;}rdT=t;

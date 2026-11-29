@@ -182,12 +182,12 @@ function building(o){
  if(o.balcony&&lay!=='far'&&fl>=2){const bw=Math.min(len*.5,6),y=fh;det('conc').box(bw,.13,1.1,...at(0,y,.55),0xcfcbc2,ry);
   det('plain').box(bw,.08,.05,...at(0,y+1.0,1.07),0x2c3036,ry);for(let i=0;i<=Math.round(bw/.5);i++){det('plain').box(.04,.95,.04,...at(-bw/2+i*(bw/Math.round(bw/.5)),y+.55,1.07),0x2c3036,ry);}}
 }
-H.building=building;
+H.building=building;H.randomBuilding=o=>randomBuilding(o);
 
 /* parvis : dallage entre le trottoir et la façade */
 function parvis(cx,cz,w,d,front,sid){const f=FACES[front];
- if(f.nz){const fz=cz+f.nz*d/2,edge=f.nz<0?pickEdge(fz,RZ,-1):pickEdge(fz,RZ,1);const len=Math.abs(edge-fz);if(len>.1) core('paving').box(w,.13,len,cx,.065,(fz+edge)/2);}
- else{const fxx=cx+f.nx*w/2,edge=f.nx<0?pickEdge(fxx,RX,-1):pickEdge(fxx,RX,1);const len=Math.abs(edge-fxx);if(len>.1) core('paving').box(len,.13,d,(fxx+edge)/2,.065,cz);}}
+ if(f.nz){const fz=cz+f.nz*d/2,edge=f.nz<0?pickEdge(fz,RZ,-1):pickEdge(fz,RZ,1);const len=Math.abs(edge-fz);if(len>.1&&len<40) core('paving').box(w,.13,len,cx,.065,(fz+edge)/2);}
+ else{const fxx=cx+f.nx*w/2,edge=f.nx<0?pickEdge(fxx,RX,-1):pickEdge(fxx,RX,1);const len=Math.abs(edge-fxx);if(len>.1&&len<40) core('paving').box(len,.13,d,(fxx+edge)/2,.065,cz);}}
 function pickEdge(v,cs,dir){let best=null;for(const c of cs){const e=dir<0?c+10:c-10;if(dir<0?(e<=v+.01&&(best==null||e>best)):(e>=v-.01&&(best==null||e<best))) best=e;}return best==null?v:best;}
 H.parvis=parvis;
 
@@ -277,7 +277,7 @@ D.rueGaree=rueGaree;
  const tick=(horiz,r,sd,t)=>{const k=horiz+'|'+r+'|'+sd+'|'+Math.round(t);if(bays.has(k)) return;bays.add(k);
   if(horiz) flat(.12,1.95,t,r+sd*5.55,WH);else flat(1.95,.12,r+sd*5.55,t,WH);};
  const row=(horiz,r,sd,t0,n)=>{for(let i=0;i<=n;i++){const t=t0+i*5.4;if(near(t,horiz?RX:RZ,14)) continue;tick(horiz,r,sd,t);}};
- for(const q of zones){if(!q.door||q._d.interior&&q.type==='terrain') continue;if(q._d.immo&&q.type!=='garage'&&q.type!=='usine') continue;
+ for(const q of zones){if(q.region||!q.door||q._d.interior&&q.type==='terrain') continue;if(q._d.immo&&q.type!=='garage'&&q.type!=='usine') continue;
   let best=null,bd=1e9;for(const r of RZ){const d=Math.abs(q.door.z-r);if(d<bd&&d<17){bd=d;best=[true,r,Math.sign(q.door.z-r)||1,q.door.x];}}
   for(const r of RX){const d=Math.abs(q.door.x-r);if(d<bd&&d<17){bd=d;best=[false,r,Math.sign(q.door.x-r)||1,q.door.z];}}
   if(!best) continue;const [h,r,sd,c]=best;row(h,r,sd,c-10.8,4);
@@ -378,11 +378,11 @@ const ZB={
  loge4:()=>({wall:'stone',tint:0xffffff,roof:'gable',roofTint:0xa8a8b0,rh:2.2,floors:2,sill:true,lintel:true,balcony:true,doorCol:0x1c1c22,trim:0x1c1c22,chimney:true,ww:1.3,wh:1.8,sp:3.4}),
  usine1:()=>({wall:'conc',tint:0xd8d6cc,roof:'flat',parapet:0x5a5f66,floors:2,door:false,ww:2.2,wh:1.1,sp:5,clutter:true,corn:0x5a5f66,litP:.3}),
  usine2:()=>({wall:'conc',tint:0xc8ccd2,roof:'flat',parapet:0x4a5058,floors:3,door:false,ww:2.6,wh:1.2,sp:6,clutter:true,corn:0x4a5058,litP:.35})};
-for(const z of zones){if(z.type==='garage'||z.type==='terrain') continue;const d=z._d,c=ZB[z.id]?ZB[z.id]():{},front=H.zoneFront(z);
+for(const z of zones){if(z.region||z.type==='garage'||z.type==='terrain') continue;const d=z._d,c=ZB[z.id]?ZB[z.id]():{},front=H.zoneFront(z);
  const o=Object.assign({x:z.x,z:z.z,H:d.H,front,floors:c.floors},c);o.w=z.w;o.d=z.d;
  building(o);parvis(z.x,z.z,z.w,z.d,front);}
 /* ═══════ Immobilier (js/52) : enseignes, jardins, quais et cheminées ═══════ */
-for(const z of zones){if(!z._d.immo||z.type==='garage') continue;
+for(const z of zones){if(z.region||!z._d.immo||z.type==='garage') continue;
  const d=z._d,out={x:-z.n.x,z:-z.n.z},ry=Math.atan2(out.x,out.z),fw=(z.side==='E'||z.side==='W')?z.d:z.w,dp=(z.side==='E'||z.side==='W')?z.w:z.d;
  const Lp=D.L(core('plain'),z.door.x,z.door.z,ry,0),Ld=D.L(det('plain'),z.door.x,z.door.z,ry,0),Lc=D.L(core('conc'),z.door.x,z.door.z,ry,0),W=(lx,lz)=>Lp.w(lx,lz);
  const name=z.court.toUpperCase();
