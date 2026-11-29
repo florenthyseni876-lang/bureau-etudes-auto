@@ -463,10 +463,13 @@ function x_flanc(S,z,y){
 function capot(S){
  const {sh,hw}=S;
  const hLen=S.lidHi-S.lidLo,pivY=S.top(S.lidLo);
- const ks=[-1,-.78,-.5,-.25,0,.25,.5,.78,1];
+ const ks=[-1,-.78,-.55,-.4,-.25,0,.25,.4,.55,.78,1];
  const forme_k=(z,dy,largeur)=>{
   const {wf}=S.endF(z),w=.62*S.hw*wf*largeur,y0=S.top(z)+dy-pivY;
-  return {z:z-S.lidLo,closed:false,pts:ks.map(k=>[k*w,y0+.005+sh.bombe*(1-k*k)-.012*Math.pow(Math.abs(k),4)])};
+  /* deux nervures longitudinales qui s'estompent vers la charnière et vers le nez */
+  const t=(z-S.lidLo)/Math.max(.1,hLen),fond=sstep(.05,.3,t)*(1-sstep(.8,1,t));
+  const nervure=k=>.011*fond*Math.exp(-Math.pow((Math.abs(k)-.4)/.09,2));
+  return {z:z-S.lidLo,closed:false,pts:ks.map(k=>[k*w,y0+.005+sh.bombe*(1-k*k)-.012*Math.pow(Math.abs(k),4)+nervure(k)])};
  };
  const lz=[];
  for(let i=0;i<=16;i++) lz.push(S.lidLo+hLen*(i/16));
@@ -515,13 +518,35 @@ function x_habitacle(S,g,y){
 }
 
 /* anneau fermé de l'habitacle (flanc, arrondi d'arête, dessus bombé) */
+/* hauteurs des 6 points du flanc : pied, ceinture, bas puis haut de la vitre, deux points avant l'arrondi du toit */
+function hauteurs_du_flanc(S,g){
+ const haut=g.yR-g.cc;
+ if(haut<S.ybw+.08) return {ys:[0,1,2,3,4,5].map(k=>g.y0+Math.max(.002,haut-g.y0)*k/5),vitre:false};
+ const yw=clamp(S.winTop(z_de(g)),S.ybw+.03,haut-.003);
+ return {ys:[g.y0,S.ybw,yw,lerp(yw,haut,.4),lerp(yw,haut,.75),haut],vitre:true};
+}
+const z_de=g=>g.z;
+
+/* tronçons du pourtour à ne pas dessiner : les baies vitrées (côtés, pare-brise, lunette) sont de vrais trous dans la tôle,
+   on voit l'intérieur à travers le verre. Les montants entre deux vitres restent pleins. */
+function baies(S,z,L,vitreOk){
+ const saut=[L-1];
+ if(!vitreOk) return saut;
+ const dansBaie=(z>S.zE+.01&&z<S.zS-.01)&&!S.pilierZ.some(b=>Math.abs(z-b)<.055);
+ if(dansBaie) saut.push(L+1,L-3);
+ const toit=(z>S.zRf+.04&&z<S.zc-.04)||(z>S.zrb+.04&&z<S.zRr-.04);
+ if(toit){
+  for(let i=8;i<=L-2;i++) saut.push(L+i,L-2-i);
+  saut.push(2*L-1);
+ }
+ return saut;
+}
+
 function anneau_habitacle(S,z){
  const g=S.gz(z),demi=[];
- const hflanc=Math.max(.002,g.yR-g.cc-g.y0);
- for(let k=0;k<=4;k++){
-  const y=g.y0+hflanc*k/4;
-  demi.push([x_habitacle(S,g,y),y]);
- }
+ g.z=z;
+ const fl=hauteurs_du_flanc(S,g);
+ for(const y of fl.ys) demi.push([x_habitacle(S,g,y),y]);
  const xc=g.wt-g.cc;
  for(let k=1;k<=6;k++){
   const a=k/6*PI/2;
@@ -532,15 +557,14 @@ function anneau_habitacle(S,z){
   const x=xc*(1-k/4);
   demi.push([x,S.toitY(g,x)]);
  }
- /* de la gauche vers la droite en passant par le toit ; le tronçon de fond (caché dans la coque) n'est pas dessiné */
+ /* de la gauche vers la droite en passant par le toit */
  const pts=[];
  for(let i=demi.length-1;i>=0;i--) pts.push([-demi[i][0],demi[i][1]]);
  for(let i=0;i<demi.length;i++) pts.push(demi[i]);
- return {z,pts,closed:true,saut:[demi.length-1]};
+ return {z,pts,closed:true,saut:baies(S,z,demi.length,fl.vitre)};
 }
 
 function habitacle(S){
- ligne_de_toit(S);
  const rings=[],N=60;
  for(let i=0;i<=N;i++) rings.push(anneau_habitacle(S,S.zrb+(S.zc-S.zrb)*(.5-.5*Math.cos(PI*i/N))));
  return loft(rings);
@@ -572,8 +596,52 @@ function verre_lateral(S,za,zb,sg,ecart,marge){
  },[sg,0,0]);
 }
 
-function vitres(S,sortie){
+/* cadre sombre (joint de vitre et montants noirs) : anneau de largeur `marge` autour d'une vitre, sans panneau au milieu
+   (sinon l'intérieur de la voiture ne se verrait pas à travers le verre). `cote(cote, u, m)` donne le point [x,y,z] d'un côté. */
+function anneau_de_cadre(cote,vers,pasParCote){
+ const N=pasParCote,total=4*(N+1);
+ return nappe(total,1,(s,t)=>{
+  const i=Math.min(total-1,Math.round(s*total)),k=Math.floor(i/(N+1)),u=(i%(N+1))/N;
+  return cote(k,u,t);
+ },vers);
+}
+
+function cadre_axial(S,za,zb,ecart,marge){
+ const dir=Math.sign(za-zb)||1;
+ const ar=z=>{const g=S.gz(z);return Math.max(.08,lerp(g.wg-.07,g.wt-.055,sstep(0,.25,g.h)));};
+ const pt=(x,z)=>{
+  const g=S.gz(z),pente=(S.roofY(z+.01)-S.roofY(z-.01))/.02,k=Math.sqrt(1+pente*pente);
+  return [x,S.toitY(g,Math.min(Math.abs(x),g.wt))+(ecart+.0045)*k,z];
+ };
+ const cote=(k,u,t)=>{
+  const m=marge*t;
+  if(k===0){const z=za+dir*m,a=ar(za)+m;return pt(a*(2*u-1),z);}
+  if(k===1){const z=lerp(za+dir*m,zb-dir*m,u);return pt(ar(clamp(z,Math.min(za,zb),Math.max(za,zb)))+m,z);}
+  if(k===2){const z=zb-dir*m,a=ar(zb)+m;return pt(a*(1-2*u),z);}
+  const z=lerp(zb-dir*m,za+dir*m,u);
+  return pt(-(ar(clamp(z,Math.min(za,zb),Math.max(za,zb)))+m),z);
+ };
+ return anneau_de_cadre(cote,[0,1,0],8);
+}
+
+function cadre_lateral(S,za,zb,sg,ecart,marge){
+ const dir=Math.sign(za-zb)||1;
+ const pt=(z,y)=>[sg*(x_habitacle(S,S.gz(z),y)+ecart),y,z];
+ const haut=z=>Math.min(S.winTop(z),S.roofY(z)-.03);
+ const cote=(k,u,t)=>{
+  const m=marge*t;
+  if(k===0){const z=lerp(za,zb,u);return pt(z,S.ybw-m);}
+  if(k===1){return pt(zb-dir*m,lerp(S.ybw,haut(zb),u));}
+  if(k===2){const z=lerp(zb,za,u);return pt(z,haut(z)+m*.5);}
+  return pt(za+dir*m,lerp(haut(za),S.ybw,u));
+ };
+ return anneau_de_cadre(cote,[sg,0,0],Math.max(6,Math.round((za-zb)/.06)));
+}
+
+/* position des vitres (hauteur de ceinture, début et fin de la vitre latérale, montants de porte) : doit être connue avant la construction de l'habitacle */
+function zone_vitree(S){
  const {sh,car,hb}=S;
+ ligne_de_toit(S);
  S.ybw=hb+.028;
  S.winTop=z=>Math.max(S.roofY(z)-.062,S.ybw+.03);
  S.sideX=(z,y)=>x_habitacle(S,S.gz(z),y)+.0135;
@@ -585,20 +653,26 @@ function vitres(S,sortie){
  zE+=sh.cp;
  S.zS=zS;
  S.zE=zE;
+ const pill=car.doors<=3?[]:sh.pill;
+ S.pilierZ=pill.map(u=>S.uz(u));
+}
+
+function vitres(S,sortie){
+ const {sh,car}=S,zS=S.zS,zE=S.zE;
  sortie.glass.push(verre_axial(S,S.zc-.03,S.zRf+.025,.0105,0));
  sortie.glass.push(verre_axial(S,S.zRr-.025,S.zrb+.03,.0105,0));
- sortie.dark.push(verre_axial(S,S.zc-.012,S.zRf+.04,.0035,.02));
- sortie.dark.push(verre_axial(S,S.zRr-.04,S.zrb+.012,.0035,.02));
- const pill=car.doors<=3?[]:sh.pill,bz=pill.map(u=>S.uz(u)),pw=.11,segs=[];
+ sortie.dark.push(cadre_axial(S,S.zc-.012,S.zRf+.04,.0035,.025));
+ sortie.dark.push(cadre_axial(S,S.zRr-.04,S.zrb+.012,.0035,.025));
+ const bz=S.pilierZ,pw=.11,segs=[];
  let cur=zS;
  for(const b of bz){
   segs.push([cur,b+pw/2]);
   cur=b-pw/2;
  }
  segs.push([cur,zE]);
- S.pilierZ=bz;
  for(const sg of [-1,1]){
-  sortie.dark.push(verre_lateral(S,zS+.02,zE-.015,sg,.0085,.014));
+  sortie.dark.push(cadre_lateral(S,zS+.02,zE-.015,sg,.0085,.03));
+  for(let i=0;i<segs.length-1;i++) sortie.dark.push(verre_lateral(S,segs[i][1],segs[i+1][0],sg,.0085,0));   /* montants noirs entre les vitres */
   for(const s of segs){
    if(s[0]-s[1]>.12) sortie.glass.push(verre_lateral(S,s[0],s[1],sg,.0135,0));
   }
@@ -794,9 +868,22 @@ function lampe_avant(S,o,v,yh,sg){
  o.dark.push(applique(S,true,quad(elargi(c,.012)),5,5,NIV.fond));
  o.chrome.push(applique(S,true,quad(c),6,3,NIV.bord));
  o.glass.push(applique(S,true,quad(c),8,4,NIV.verre));
- const pr=[[xi+sg*.03,yh-.035],[xi+sg*.1,yh-.035],[xi+sg*.1,yh-L.h*.6],[xi+sg*.03,yh-L.h*.6]];
- o.head.push(applique(S,true,quad(pr),2,2,NIV.saillie));
+ projecteurs(S,o,c,L);
  return c;
+}
+
+/* un projecteur rond (couronne chromée, cœur sombre, point lumineux) côté extérieur de l'optique, et un réflecteur à lamelles côté intérieur */
+function projecteurs(S,o,c,L){
+ const cy=(c[0][1]+c[3][1])/2-.004,r=Math.min(.042,L.h*.36);
+ const cx=lerp(c[0][0],c[1][0],.66);
+ o.chrome.push(applique(S,true,disque(cx,cy,r),2,16,NIV.verre+.006));
+ o.dark.push(applique(S,true,disque(cx,cy,r*.74),2,14,NIV.saillie+.004));
+ o.head.push(applique(S,true,disque(cx+Math.sign(cx)*r*.12,cy,r*.3),2,10,NIV.saillie+.014));
+ const x0=lerp(c[0][0],c[1][0],.12),x1=lerp(c[0][0],c[1][0],.4);
+ for(let k=0;k<3;k++){
+  const y=cy+(k-1)*L.h*.22;
+  o.dark.push(applique(S,true,quad([[x0,y+.005],[x1,y+.005],[x1,y-.005],[x0,y-.005]]),6,1,NIV.saillie+.004));
+ }
 }
 
 function feux_de_jour(S,o,v,c,sg){
@@ -828,6 +915,9 @@ function calandre(S,o,v,yh){
   const y=yt-(k+.5)*g.h/g.barres;
   o.trim.push(applique(S,true,quad([[-w*.96,y+.004],[w*.96,y+.004],[w*.96,y-.004],[-w*.96,y-.004]]),12,1,NIV.bord));
  }
+ if(!g.cadre&&g.w>0){
+  o.chrome.push(applique(S,true,quad([[-w-.008,yb-.002],[w+.008,yb-.002],[w+.008,yb-.01],[-w-.008,yb-.01]]),12,1,NIV.verre));
+ }
  if(g.cadre){
   o.chrome.push(applique(S,true,quad([[-w-.01,yt+.012],[w+.01,yt+.012],[w+.01,yt+.002],[-w-.01,yt+.002]]),12,1,NIV.verre));
   o.chrome.push(applique(S,true,quad([[-w*.95-.01,yb-.002],[w*.95+.01,yb-.002],[w*.95+.01,yb-.012],[-w*.95-.01,yb-.012]]),12,1,NIV.verre));
@@ -845,6 +935,10 @@ function prise_d_air(S,o,v){
   o.head.push(applique(S,true,disque(cx,y0+p.h*.5,.028),2,12,NIV.bord));
  }
  o.trim.push(applique(S,true,quad([[-hw*.9,y0-.02],[hw*.9,y0-.02],[hw*.9,y0-.055],[-hw*.9,y0-.055]]),16,1,NIV.bord));
+ for(let k=1;k<=3;k++){
+  const y=lerp(y0,y1,k/4),l=w*lerp(.9,1,k/4)*.8;
+  o.trim.push(applique(S,true,quad([[-l,y+.004],[l,y+.004],[l,y-.004],[-l,y-.004]]),14,1,NIV.bord));
+ }
 }
 
 /* bas de pare-chocs en plastique noir sur toute la largeur : donne au visage deux tons, comme sur les voitures réelles */
@@ -877,6 +971,14 @@ function colonnes_de_feu(S,o,sg,n,xi,xo,yt,h,pente,ecart){
  }
 }
 
+/* fentes sombres en travers du feu : donne l'aspect d'un bloc à segments lumineux */
+function fentes_de_feu(S,o,sg,c){
+ for(const t of [.25,.5,.75]){
+  const x=lerp(c[0][0],c[1][0],t),yt=lerp(c[0][1],c[1][1],t),yb=lerp(c[3][1],c[2][1],t);
+  o.dark.push(applique(S,false,quad([[x+.004,yt-.012],[x-.004,yt-.012],[x-.004,yb+.012],[x+.004,yb+.012]]),1,3,NIV.verre));
+ }
+}
+
 function feux_arriere(S,o){
  const hw=S.hw,q=S.sh.queue;
  const ty=Math.min(S.top(S.zr+.01)-.07,S.hd-.07);
@@ -903,10 +1005,14 @@ function feux_arriere(S,o){
    const haut=q==='enveloppe'?.06:.04,c=[[sg*hw*.5,ty+.04],[sg*hw*.95,ty+haut],[sg*hw*.95,ty-.07],[sg*hw*.5,ty-.07]];
    o.dark.push(applique(S,false,quad(elargi(c,.012)),5,3,NIV.fond));
    o.tail.push(applique(S,false,quad(c),8,3,NIV.bord));
+   fentes_de_feu(S,o,sg,c);
   }
   const yr=S.gc+.3;
   o.head.push(applique(S,false,quad([[sg*hw*.55,yr+.03],[sg*hw*.7,yr+.03],[sg*hw*.7,yr],[sg*hw*.55,yr]]),3,2,NIV.bord));
   o.amber.push(applique(S,false,quad([[sg*hw*.85,yr+.04],[sg*hw*.95,yr+.04],[sg*hw*.95,yr+.005],[sg*hw*.85,yr+.005]]),3,2,NIV.bord));
+ }
+ if(S.car.cat!=='pop'){
+  o.chrome.push(applique(S,false,quad([[-hw*.46,ty+.012],[hw*.46,ty+.012],[hw*.46,ty-.008],[-hw*.46,ty-.008]]),14,1,NIV.bord));
  }
  S.tailPos=[hw*.68,ty,z_bout(S,false,hw*.68,ty)-.02];
  const base=S.gc+.22;
@@ -1058,7 +1164,7 @@ function trappe_carburant(S,o){
 
 function baguettes(S,o){
  const {car}=S;
- if(car.cat!=='prem'&&car.cat!=='sport') return;
+ if(car.cat==='pop') return;
  for(const sg of [-1,1]){
   const pts=[];
   for(let k=0;k<=16;k++){
@@ -1112,6 +1218,7 @@ function essuie_glaces(S,o){
 function build(car,base){
  const S=mise_en_place(car,base);
  const o={paint:[],dark:[],trim:[],chrome:[],glass:[],head:[],tail:[],amber:[],wiper:[],bladeD:[]};
+ zone_vitree(S);
  o.paint.push(coque(S));
  o.paint.push(habitacle(S));
  vitres(S,o);

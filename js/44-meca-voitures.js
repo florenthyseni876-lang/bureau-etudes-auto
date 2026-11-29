@@ -291,17 +291,17 @@ function envCube(){
   const t=new T.CubeTexture(faces);t.needsUpdate=true;return t;});}
 const paintMat=c=>mat('p'+c,()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.1,combine:T.MixOperation,color:softPaint(c),shininess:90,specular:0x555555,side:T.DoubleSide}));
 const MATS={
- glass:()=>mat('glass',()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.55,combine:T.MixOperation,color:0x22323f,shininess:120,specular:0xbbccdd,transparent:true,opacity:.6,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})),
+ glass:()=>mat('glass',()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.55,combine:T.MixOperation,color:0x16242f,shininess:140,specular:0xddeeff,transparent:true,opacity:.5,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})),
  dark:()=>mat('dark',()=>new T.MeshLambertMaterial({color:0x17181b,side:T.DoubleSide})),
  trim:()=>mat('trim',()=>new T.MeshPhongMaterial({color:0x1c1e22,shininess:28,specular:0x2c2c2c,side:T.DoubleSide})),
  chrome:()=>mat('chrome',()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.45,combine:T.MixOperation,color:0xc4c8ce,shininess:90,specular:0xdddddd})),
  rubber:()=>mat('rubber',()=>new T.MeshLambertMaterial({color:0x17181a})),
- alu:()=>mat('alu',()=>new T.MeshPhongMaterial({color:0xbfc4cb,shininess:80,specular:0x999999,side:T.DoubleSide})),
+ alu:()=>mat('alu',()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.38,combine:T.MixOperation,color:0xd2d6dc,shininess:110,specular:0xcccccc,side:T.DoubleSide})),
  graph:()=>mat('graph',()=>new T.MeshPhongMaterial({color:0x4b4e54,shininess:70,specular:0x666666,side:T.DoubleSide})),
- steelw:()=>mat('steelw',()=>new T.MeshPhongMaterial({color:0x8d939b,shininess:50,specular:0x555555,side:T.DoubleSide})),
+ steelw:()=>mat('steelw',()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.3,combine:T.MixOperation,color:0xb4bac2,shininess:80,specular:0x888888,side:T.DoubleSide})),
  disc:()=>mat('disc',()=>new T.MeshPhongMaterial({color:0xa4aab2,shininess:95,specular:0xbbbbbb})),
  drum:()=>mat('drum',()=>new T.MeshLambertMaterial({color:0x6a5f55})),
- caliperD:()=>mat('calD',()=>new T.MeshPhongMaterial({color:0x6d747d,shininess:60,specular:0x555555})),
+ caliperD:()=>mat('calD',()=>new T.MeshPhongMaterial({color:0xb0301c,shininess:70,specular:0x664444})),
  caliperB:()=>mat('calB',()=>new T.MeshPhongMaterial({color:0x2458b0,shininess:60,specular:0x444444})),
  caliperR:()=>mat('calR',()=>new T.MeshLambertMaterial({color:0xc0201c})),
  under:()=>mat('under',()=>new T.MeshLambertMaterial({color:0x5b564f,side:T.DoubleSide})),
@@ -310,7 +310,7 @@ const MATS={
  head:()=>mat('head',()=>{const m=new T.MeshPhongMaterial({color:0xdfe7ee,shininess:100,specular:0xffffff,emissive:0xfff3c8});m.emissiveIntensity=.12;return m;}),
  tail:()=>mat('tail',()=>{const m=new T.MeshPhongMaterial({color:0x9a1018,shininess:80,specular:0x886666,emissive:0xff2020});m.emissiveIntensity=.2;return m;}),
  amber:()=>mat('amber',()=>{const m=new T.MeshPhongMaterial({color:0xd98a10,shininess:60,emissive:0xffa000});m.emissiveIntensity=.15;return m;}),
- inter:()=>mat('inter',()=>new T.MeshLambertMaterial({color:0x34373d,side:T.DoubleSide})),
+ inter:()=>mat('inter',()=>new T.MeshLambertMaterial({color:0x6a645a,side:T.DoubleSide})),
  hoodUnder:()=>mat('hoodU',()=>new T.MeshLambertMaterial({color:0x4b4f56,emissive:0x0c0d0f,side:T.DoubleSide})),
  cast:()=>mat('cast',()=>new T.MeshPhongMaterial({color:0xaeb4bb,shininess:60,specular:0x777777})),
  exh:()=>mat('exh',()=>new T.MeshPhongMaterial({color:0x8a5a3c,shininess:25,specular:0x2a2a2a}))};
@@ -341,6 +341,7 @@ function rayonJante(r0,r1,w0,w1,ep,y0,y1,angle){
 }
 /* dessins de jante : nombre de rayons, largeurs au moyeu et au bord, épaisseur, jumelage (paires de rayons), maillage */
 const JANTES={
+ enjo:{n:14,w0:.02,w1:.034,ep:.012},
  a5:{n:5,w0:.05,w1:.085,ep:.026},
  a7:{n:7,w0:.036,w1:.058,ep:.024},
  a10:{n:10,w0:.022,w1:.034,ep:.022,fin:true},
@@ -361,9 +362,9 @@ function rayons(parts,style,R,hubR,yo){
 /* pneu : flanc arrondi, épaulement, deux sillons de bande de roulement */
 function pneu(t,w,rimR){
  const P=(r,y)=>new T.Vector2(r,y),{rt}=t,sw=rt-rimR;
- const prof=[P(rimR+.002,-w*.36),P(rimR+sw*.2,-w*.485),P(rimR+sw*.55,-w*.515),P(rt-.022,-w*.47),P(rt-.007,-w*.41),P(rt-.0015,-w*.34),
+ const prof=[P(rimR+.002,-w*.36),P(rimR+sw*.2,-w*.485),P(rimR+sw*.5,-w*.514),P(rimR+sw*.54,-w*.5195),P(rimR+sw*.66,-w*.5195),P(rimR+sw*.7,-w*.514),P(rt-.022,-w*.47),P(rt-.007,-w*.41),P(rt-.0015,-w*.34),
   P(rt,-w*.3),P(rt,-w*.12),P(rt-.0035,-w*.1),P(rt-.0035,-w*.06),P(rt,-w*.04),P(rt,w*.04),P(rt-.0035,w*.06),P(rt-.0035,w*.1),P(rt,w*.12),
-  P(rt,w*.3),P(rt-.0015,w*.34),P(rt-.007,w*.41),P(rt-.022,w*.47),P(rimR+sw*.55,w*.515),P(rimR+sw*.2,w*.485),P(rimR+.002,w*.36),
+  P(rt,w*.3),P(rt-.0015,w*.34),P(rt-.007,w*.41),P(rt-.022,w*.47),P(rimR+sw*.7,w*.514),P(rimR+sw*.66,w*.5195),P(rimR+sw*.54,w*.5195),P(rimR+sw*.5,w*.514),P(rimR+sw*.2,w*.485),P(rimR+.002,w*.36),
   P(rimR-.004,w*.3),P(rimR-.004,-w*.3),P(rimR+.002,-w*.36)];
  const g=new T.LatheGeometry(prof,qSeg(30,15));
  g.rotateZ(-PI/2);
@@ -388,6 +389,7 @@ function wheelGeo(t,style,rimC,nn){
    parts.push(cyg(.012,.012,.014,8,Math.cos(a)*R*.74,rw/2-.083,Math.sin(a)*R*.74));
   }
   parts.push(cyg(.062,.07,.03,20,0,rw/2-.07,0));
+  rayons(parts,'enjo',R*.93,.07,rw/2-.075);   /* enjoliveur à fentes radiales */
  }else{
   rayons(parts,style,R,hubR,yo);
   parts.push(cyg(hubR+.012,hubR+.016,.042,20,0,yo+.004,0));
@@ -418,7 +420,7 @@ function brakeGeo(car,front){
  if(kind==='drum'){disc.push(cyx(d*.98,.075,22,0,0,0));disc.push(cyx(d*.8,.01,20,-.044,0,0));disc.push(cyx(.06,.03,12,.04,0,0));}
  else{disc.push(cyx(d,.026,28,0,0,0));disc.push(cyx(d*.36,.05,20,.03,0,0));disc.push(cyx(d*.97,.02,28,-.004,0,0));
   if(kind==='vent') for(let i=0;i<16;i++){const a=i/16*TAU;disc.push(cyx(.007,.03,6,.0,Math.cos(a)*d*.78,Math.sin(a)*d*.78));}
-  const ca=.9,rc=d*.86;cal.push(bxg(.07,.085,.12,0,Math.sin(ca)*rc,Math.cos(ca)*rc*-1,0,0,0));cal.push(bxg(.075,.02,.14,0,Math.sin(ca)*rc+.05,-Math.cos(ca)*rc,0,0,0));}
+  const ca=.9,rc=d*.86;cal.push(bxg(.08,.1,.15,0,Math.sin(ca)*rc,Math.cos(ca)*rc*-1,0,0,0));cal.push(bxg(.085,.024,.17,0,Math.sin(ca)*rc+.06,-Math.cos(ca)*rc,0,0,0));}
  return (GEO[key]={disc:merge(disc),cal:cal.length?merge(cal):null,d});}
 
 /* géométrie vide : la matière « dark » est fusionnée dans « trim » (un appel de dessin de moins) */
