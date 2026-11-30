@@ -1,5 +1,5 @@
 /* Service hors connexion : fichier généré par outils/build.py, ne pas modifier sw.js à la main. */
-const VERSION='bea-b0f72d9b80';
+const VERSION='bea-24082996fb';
 const FICHIERS=[
   './',
   'index.html',
@@ -54,6 +54,7 @@ const FICHIERS=[
   'js/44h-meca-habitacle.js',
   'js/42d-meca-concession.js',
   'js/44u-meca-dessous.js',
+  'js/44v-meca-aeration.js',
   'js/45-meca-decor.js',
   'js/53c-meca-voitures-ville.js',
   'js/45b-meca-ville.js',

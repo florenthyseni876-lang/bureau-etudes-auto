@@ -95,7 +95,8 @@ function build(car,X){
  /* tunnel central : il s'arrête avant le berceau et avant le moteur (il ne traverse ni l'un ni l'autre) */
  let tz0=(afz+arz)/2-Math.abs(afz-arz)*.39,tz1=(afz+arz)/2+Math.abs(afz-arz)*.39;
  tz1=Math.min(tz1,afz-.5);
- if(!ev){const marge=.72;if(front) tz1=Math.min(tz1,(trans&&!ev?Math.min(eZ,afz-.2):eZ)-marge);else tz0=Math.max(tz0,eZ+marge);}
+ if(!ev){const marge=trans?.55:1.0;   /* moteur en long : la boîte (≈ .5 m) prolonge le moteur, le tunnel ne commence qu'après elle */
+ if(front) tz1=Math.min(tz1,(trans&&!ev?Math.min(eZ,afz-.2):eZ)-marge);else tz0=Math.max(tz0,eZ+marge);}
  base.box(K.tunnel,.3,.07,Math.max(.1,tz1-tz0),0,gc+.115,(tz0+tz1)/2);
  for(const sg of cx){
   base.box(K.sub,.075,.085,Math.abs(afz-arz)*.72,sg*(hw-.3),gc+.05,(afz+arz)/2);               /* bas de caisse */

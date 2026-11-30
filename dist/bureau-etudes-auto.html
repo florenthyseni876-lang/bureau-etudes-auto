@@ -12036,7 +12036,8 @@ function build(car,X){
  /* tunnel central : il s'arrête avant le berceau et avant le moteur (il ne traverse ni l'un ni l'autre) */
  let tz0=(afz+arz)/2-Math.abs(afz-arz)*.39,tz1=(afz+arz)/2+Math.abs(afz-arz)*.39;
  tz1=Math.min(tz1,afz-.5);
- if(!ev){const marge=.72;if(front) tz1=Math.min(tz1,(trans&&!ev?Math.min(eZ,afz-.2):eZ)-marge);else tz0=Math.max(tz0,eZ+marge);}
+ if(!ev){const marge=trans?.55:1.0;   /* moteur en long : la boîte (≈ .5 m) prolonge le moteur, le tunnel ne commence qu'après elle */
+ if(front) tz1=Math.min(tz1,(trans&&!ev?Math.min(eZ,afz-.2):eZ)-marge);else tz0=Math.max(tz0,eZ+marge);}
  base.box(K.tunnel,.3,.07,Math.max(.1,tz1-tz0),0,gc+.115,(tz0+tz1)/2);
  for(const sg of cx){
   base.box(K.sub,.075,.085,Math.abs(afz-arz)*.72,sg*(hw-.3),gc+.05,(afz+arz)/2);               /* bas de caisse */
@@ -13141,6 +13142,7 @@ function evParts(add,cz,gc){
 function placeGearbox(car,ud,pt,ctx){
  const {fw,trans,bb,bc,front}=ctx,spec=MWBOX.specOf(car);
  const bride=trans?V3(fw.x>0?bb.max.x:bb.min.x,bc.y-.02,bc.z):V3(bc.x,bc.y-.04,fw.z>0?bb.max.z:bb.min.z);
+ bride.addScaledVector(fw,.03);   /* baie aérée : un petit espace entre le moteur et la boîte (le capteur de vilebrequin et le volant restent visibles) */
  const angle=Math.atan2(-fw.z,fw.x),inv=-angle,pare=V3(0,0,front?-1:1).applyAxisAngle(V3(0,1,0),inv);
  const loc=pare.toArray(),rad=pare.clone().negate().toArray();
  const g=MWBOX.build(spec,{versPareFeu:loc,versRadiateur:rad});
@@ -13157,6 +13159,7 @@ function engineMesh(car,o){
  car=GET(car);o=o||{};const grp=o.group,G=(grp&&grp.userData.G)||buildGeo(car),g=new T.Group();g.name='bay';
  const hw=G.hw,front=!G.rearLid,lidLo=G.lidLo,lidHi=G.lidHi,gc=G.gc;
  const ud={anchors:{},fit:null,eng:null,dispose:null};g.userData=ud;
+ const moves={};   /* déplacements (mm, repère du moteur) des pièces écartées, par clé de repère */
  const acc={};const add=(k,geo)=>{(acc[k]||(acc[k]=[])).push(geo);};
  const PT={},pt=(n,k,geo)=>{(PT[n]||(PT[n]=[])).push([k,geo]);}; /* [MWG] pièces amovibles : maillages à part (js/46) */
  const th=car.ev?PI:car.loc==='front'?(car.ori==='T'?PI:PI/2):car.loc==='rear'?-PI/2:(car.ori==='T'?PI:PI/2);
@@ -13170,7 +13173,14 @@ function engineMesh(car,o){
  if(!car.ev){
   parts=engineParts(car);ud.eng=parts;eg=new T.Group();eg.rotation.y=th;
   for(const b of parts.buckets) eg.add(mesh(b.g,emat(b)));
-  for(const k in parts.sep){if(k==='coils') continue;const sg=new T.Group();sg.name='sp_'+k;for(const b of parts.sep[k]) sg.add(mesh(b.g,emat(b)));eg.add(sg);}
+  /* baie aérée (js/44v) : chaque pièce séparable est écartée du bloc, vers la direction d'où on la voit */
+  for(const k in parts.sep){
+   if(k==='coils') continue;
+   const sg=new T.Group();sg.name='sp_'+k;
+   for(const b of parts.sep[k]) sg.add(mesh(b.g,emat(b)));
+   const dep=MWAE.deplacement(k,parts.spots);
+   if(dep){sg.position.copy(dep);moves[MWAE.cleRepere(k)]=dep;}
+   eg.add(sg);}
   eg.scale.setScalar(.001);eg.updateMatrixWorld(true);bb.setFromObject(eg);
   const sz=bb.getSize(V3(0,0,0)),sx=sz.x,sy=sz.y,sz2=sz.z;
   const f=Math.max(.55,Math.min(1,availX/sx,availY/sy,availZ/sz2));
@@ -13223,18 +13233,20 @@ function engineMesh(car,o){
  pt('coolant','tankC',bxg(.17,.17,.12,vx,minTop-.17,vz));pt('coolant','capY',cyg(.03,.03,.025,12,vx,minTop-.065,vz));
  const hoseC=new T.CatmullRomCurve3([V3(vx,minTop-.24,vz),V3(vx*.6,gc+.5,vz+.15),V3(bc.x*.5,bc.y+.1,bc.z)]);add('hose',new T.TubeGeometry(hoseC,10,.012,6,false));
  const wz=front?zF-.02:(lidLo+lidHi)/2-.05;add('floor',bxg(.2,.025,.22,-(hw-.34),(front?.5:gc+.2)-.1,wz));pt('washer','tankW',bxg(.14,.2,.16,-(hw-.34),front?.5:gc+.2,wz));pt('washer','capB',cyg(.028,.028,.03,12,-(hw-.34),(front?.5:gc+.2)+.115,wz));
- const bfx=.36,bfy=Math.min(minTop-.1,.78);add('hose',cyz(.1,.12,18,.32,bfy-.12,lidLo+.1));pt('brakeFluid','tankB',bxg(.09,.09,.07,bfx,bfy,lidLo+.1));pt('brakeFluid','capY',cyg(.02,.02,.02,10,bfx,bfy+.055,lidLo+.1));
+ const bfx=Math.min(hw-.12,Math.max(.36,bb.max.x+.1)),bfy=Math.min(minTop-.1,.78);add('hose',cyz(.1,.12,18,.32,bfy-.12,lidLo+.1));pt('brakeFluid','tankB',bxg(.09,.09,.07,bfx,bfy,lidLo+.1));pt('brakeFluid','capY',cyg(.02,.02,.02,10,bfx,bfy+.055,lidLo+.1));
  /* cache-moteur et bouchons */
  let covBox=null;
  if(!car.ev&&parts){
   const src=parts.lay==='F'?null:(parts.lay==='V'&&parts.plenum?parts.plenum:parts.cover);
   if(src){const pts=[];for(const x of [src.min.x,src.max.x]) for(const y of [src.min.y,src.max.y]) for(const z of [src.min.z,src.max.z]) pts.push(ep(V3(x,y,z)));covBox=new T.Box3().setFromPoints(pts);}
+  if(covBox&&moves.valveCover) covBox.translate(ep(moves.valveCover).sub(ep(V3(0,0,0))));   /* le cache-moteur monte avec le couvre-culasse */
   ud.cover=covBox;
   if(covBox){const cs=covBox.getSize(V3(0,0,0)),cc=covBox.getCenter(V3(0,0,0)),topY=covBox.max.y+.008;
    const w=Math.max(.2,cs.x*.92),d=Math.max(.16,Math.min(cs.z*.9,.34));add('plas',bxg(w,.014,d,cc.x,topY,cc.z));
    const pl=new T.Mesh(new T.PlaneGeometry(w*.9,d*.88),coverTex(car));pl.rotation.x=-PI/2;pl.position.set(cc.x,topY+.0085,cc.z);pl.name='cover';g.add(pl);ud.coverPlate=pl;}}
  const A=ud.anchors,setA=(k,v)=>{A[k]=v.clone();};
  const ocp=parts&&parts.anchors.oilCap?ep(parts.anchors.oilCap):V3(bc.x,bb.max.y,bc.z);
+ if(covBox) ocp.y=Math.max(ocp.y,covBox.max.y+.02);   /* le bouchon dépasse du cache-moteur (sinon il serait enterré sous la plaque) */
  setA('oilCap',ocp);if(!car.ev) pt('oilCap','capY',cyg(.034,.034,.022,14,ocp.x,ocp.y+.012,ocp.z));
  /* jauge : c'est celle du moteur (js/07), tige et anneau jaune ; son anneau sert de cible */
  setA('dipstick',ocp.clone().add(V3(.0,-.02,front?.1:-.1)));
@@ -13242,11 +13254,12 @@ function engineMesh(car,o){
  setA('coils',parts&&parts.anchors.coils?ep(parts.anchors.coils):bc);setA('timing',parts&&parts.anchors.timing?ep(parts.anchors.timing):bc);
  /* repères visibles de chaque pièce du moteur : cibles des gestes (js/46) ; ud.dirs = direction d'où la pièce se voit (repère de la voiture) */
  ud.dirs={};ud.names={};
- if(parts&&parts.spots) for(const k in parts.spots){const q=parts.spots[k];if(k==='coils'||k==='oilCap') continue;A[k]=ep(q.p);ud.names[k]=[q.name,q.desc];ud.dirs[k]=q.d.clone().applyAxisAngle(V3(0,1,0),th);}
+ if(parts&&parts.spots) for(const k in parts.spots){const q=parts.spots[k];if(k==='coils'||k==='oilCap') continue;A[k]=ep(moves[k]?q.p.clone().add(moves[k]):q.p);ud.names[k]=[q.name,q.desc];ud.dirs[k]=q.d.clone().applyAxisAngle(V3(0,1,0),th);}
  if(A.dip) A.dipstick=A.dip.clone();
  if(ud.gbxAncres){
   const NOMS={vidange:'gbVidange',remplissage:'gbRemplissage',support:'gbSupport',cables:'gbCables',sortieCardan:'gbSortie',joint:'gbJoint',refroidisseur:'gbRefroid',filtre:'gbFiltre',selection:'gbSelection'};
   for(const k in NOMS) if(ud.gbxAncres[k]) A[NOMS[k]]=ud.gbxAncres[k].clone();
+  if(A.oilFilter&&ud.dirs.oilFilter) A.oilFilterBout=A.oilFilter.clone().addScaledVector(ud.dirs.oilFilter,.1);   /* bout du filtre : le point le plus exposé */
   ud.dirs.gbVidange=V3(0,-1,0);ud.dirs.gbFiltre=V3(0,-1,0);ud.dirs.gbSupport=V3(0,1,0);
   ud.dirs.gbRemplissage=V3(Math.sin(ud.gbxAngle||0),0,Math.cos(ud.gbxAngle||0));}
  if(!car.ev&&!A.maf){const mp=V3(ax+.04,abY+.052,abZ+(front?.2:.3));A.maf=mp;pt('maf','grey',bxg(.07,.04,.075,mp.x,mp.y-.012,mp.z));pt('maf','blk',bxg(.03,.028,.03,mp.x,mp.y+.03,mp.z));pt('maf','clip',bxg(.07,.008,.012,mp.x,mp.y+.01,mp.z+.045));}
@@ -13682,7 +13695,7 @@ window.__mwdeal=api;
 return api;
 })();
 
-/* ───────────── Mode « Mécanicien » — LE DESSOUS DE LA VOITURE (repères et contrôle des formes) ─────────────
+/* ───────────── Mode « Mécanicien » — LE DESSOUS DE LA VOITURE (repères, formes, visibilité) ─────────────
 
    Ce module répond à deux besoins quand on est accroupi sous une voiture levée :
 
@@ -13698,6 +13711,7 @@ return api;
    MWUD.moteurPret(g)     vrai si le moteur de la baie est construit (la voiture est levée ou son capot ouvert)
    MWUD.plaque(g)         {boite:Box3, centre:Vector3, taille:[l,h,p], vis:[Vector3 ×4]} ou null (voiture électrique)
    MWUD.boites(g)         {nom: Box3} en repère voiture, avec les noms ci-dessus
+   MWUD.vueDessous(g, point)  {libres, total} : combien de positions accroupies voient le point (repère voiture)
    MWUD.contacts(g)       liste des paires de pièces dont les boîtes se traversent (marge 1,5 cm) : [[nomA, nomB, pénétration en mètres]] */
 const MWUD=(()=>{
 const T=THREE;
@@ -13706,19 +13720,35 @@ const MARGE=.015;
 const baie=g=>(g&&g.userData&&g.userData.bay)||null;
 const moteurPret=g=>!!baie(g);
 
-/* Protection sous moteur : sur la moitié du moteur la plus éloignée de l'habitacle, entre le moteur et le berceau, sans recouvrir le carter
-   d'huile (le bouchon de vidange doit rester accessible). */
+/* Emplacement de la protection sous moteur. Elle ne doit jamais recouvrir le bouchon de vidange ni le filtre à huile : on essaie le côté
+   avant puis le côté arrière du moteur, plus ou moins profond, puis des bandes latérales, et on garde le premier emplacement qui laisse
+   un rayon de 12 cm autour de chacun de ces deux points. */
+const MARGE_PIECES=.12;
+function emplacementPlaque(bb,avant,points){
+ const cx=(bb.min.x+bb.max.x)/2,demi=Math.min(.26,(bb.max.x-bb.min.x)/2-.04),zl=bb.max.z-bb.min.z;
+ const libre=r=>points.every(p=>p.x<r.x0-MARGE_PIECES||p.x>r.x1+MARGE_PIECES||p.z<r.z0-MARGE_PIECES||p.z>r.z1+MARGE_PIECES);
+ const candidats=[];
+ for(const cote of [avant,-avant]) for(const part of [.34,.26,.2]){
+  const prof=zl*part;
+  candidats.push({x0:cx-demi,x1:cx+demi,z0:cote>0?bb.max.z-prof:bb.min.z,z1:cote>0?bb.max.z:bb.min.z+prof});}
+ const xs=points.map(p=>p.x),zmil=(bb.min.z+bb.max.z)/2;
+ if(xs.length){
+  candidats.push({x0:bb.min.x+.03,x1:Math.min(...xs)-MARGE_PIECES,z0:zmil-zl*.2,z1:zmil+zl*.2});
+  candidats.push({x0:Math.max(...xs)+MARGE_PIECES,x1:bb.max.x-.03,z0:zmil-zl*.2,z1:zmil+zl*.2});}
+ for(const r of candidats) if(r.x1-r.x0>=.18&&r.z1-r.z0>=.14&&libre(r)) return r;
+ return {x0:bb.max.x-.2,x1:bb.max.x-.02,z0:bb.min.z+.02,z1:bb.min.z+.18};}
+
+/* Protection sous moteur : tôle sous le moteur, entre le moteur et le berceau. */
 function plaque(g){
  const b=baie(g);
  if(!b||!b.userData.bbox||g.userData.car.ev) return null;
- const bb=b.userData.bbox,avant=!g.userData.G.rearLid?1:-1;
- const profondeur=(bb.max.z-bb.min.z)*.38,demi=Math.min(.26,(bb.max.x-bb.min.x)/2-.04);
- const z0=avant>0?bb.max.z-profondeur:bb.min.z,z1=avant>0?bb.max.z:bb.min.z+profondeur;
- const cx=(bb.min.x+bb.max.x)/2,yBas=bb.min.y-.036,epaisseur=.012;
- const boite=new T.Box3(new T.Vector3(cx-demi,yBas,z0),new T.Vector3(cx+demi,yBas+epaisseur,z1));
+ const bb=b.userData.bbox,avant=!g.userData.G.rearLid?1:-1,A=b.userData.anchors;
+ const points=[A.oilPlug,A.oilFilter].filter(Boolean);
+ const r=emplacementPlaque(bb,avant,points),yBas=bb.min.y-.036,epaisseur=.012;
+ const boite=new T.Box3(new T.Vector3(r.x0,yBas,r.z0),new T.Vector3(r.x1,yBas+epaisseur,r.z1));
  const vis=[];
- for(const x of [cx-demi+.03,cx+demi-.03]) for(const z of [z0+.03,z1-.03]) vis.push(new T.Vector3(x,yBas-.004,z));
- return {boite,centre:boite.getCenter(new T.Vector3()),taille:[2*demi,epaisseur,z1-z0],vis};}
+ for(const x of [r.x0+.03,r.x1-.03]) for(const z of [r.z0+.03,r.z1-.03]) vis.push(new T.Vector3(x,yBas-.004,z));
+ return {boite,centre:boite.getCenter(new T.Vector3()),taille:[r.x1-r.x0,epaisseur,r.z1-r.z0],vis};}
 
 /* Berceau avant (deux longerons et deux traverses, pas un bloc plein : le moteur passe entre les longerons), tunnel, traverse de boîte.
    Mêmes cotes que js/44c (ysub, positions, épaisseurs). Le tunnel lit ses extrémités calculées par js/44c (ancres tunnelZ0 et tunnelZ1). */
@@ -13763,9 +13793,163 @@ function contacts(g){
   if(dx>0&&dy>0&&dz>0&&pen>MARGE) res.push([a,c,+pen.toFixed(3)]);}
  return res;}
 
-return {moteurPret,plaque,boites,contacts,structure,MARGE};
+/* ═══════════ Visibilité d'un point depuis le dessous ═══════════
+   Un joueur accroupi sous la voiture levée regarde le point depuis plusieurs endroits ; le rayon est « libre » s'il ne rencontre ni une pièce
+   dessinée du moteur ou de la boîte, ni la protection, ni le berceau, ni le tunnel avant d'arriver. Le repère est celui de la voiture (le
+   groupe de la voiture est supposé à l'origine, comme dans les tests). */
+const SOUS_VOITURE=/^(engine|sp_|p_gearbox|p_gb)/;
+const YEUX_DESSOUS=[[0,0],[.35,0],[-.35,0],[0,.45],[0,-.45],[.7,.3],[-.7,.3],[.7,-.3],[-.7,-.3]];
+const HAUTEUR_YEUX_DESSOUS=-.5;
+const TOLERANCE=.06;   /* le point visé est posé sur la pièce : les 6 derniers centimètres du rayon ne comptent pas comme un obstacle */
+function pieces(g){
+ const b=baie(g),res=[];
+ if(!b) return res;
+ for(const ch of b.children) if(SOUS_VOITURE.test(ch.name)) ch.traverse(m=>{if(m.isMesh) res.push(m);});
+ return res;}
+function vueDessous(g,point,ignorer){
+ g.updateMatrixWorld(true);
+ const meshes=pieces(g),rc=new T.Raycaster(),boites=structure(g),p=plaque(g);
+ if(p) boites.protection=p.boite;
+ const cotes=[];
+ for(const k in boites) if(!(ignorer&&ignorer.test(k))) cotes.push(boites[k]);
+ const cotesMat=[];
+ for(const m of meshes){cotesMat.push([m.material,m.material.side]);m.material.side=T.DoubleSide;}
+ let libres=0;
+ for(const [dx,dz] of YEUX_DESSOUS){
+  const oeil=new T.Vector3(point.x+dx,HAUTEUR_YEUX_DESSOUS,point.z+dz),d=point.clone().sub(oeil),L=d.length();
+  d.normalize();
+  rc.set(oeil,d);rc.far=L-TOLERANCE;
+  let bloque=rc.intersectObjects(meshes,false).length>0;
+  const rayon=new T.Ray(oeil,d),pt=new T.Vector3();
+  for(const c of cotes){if(bloque) break;if(rayon.intersectBox(c,pt)&&pt.distanceTo(oeil)<L-TOLERANCE) bloque=true;}
+  if(!bloque) libres++;}
+ for(const [mat,side] of cotesMat) mat.side=side;
+ return {libres,total:YEUX_DESSOUS.length};}
+
+return {moteurPret,plaque,boites,contacts,structure,vueDessous,MARGE};
 })();
 window.__mwud=MWUD;
+
+/* ───────────── Mode « Mécanicien » — BAIE AÉRÉE : pièces écartées, une à une visibles ─────────────
+
+   Dans une vraie voiture, le moteur est entouré de pièces collées les unes aux autres. Pour le jeu, on écarte un peu les pièces séparables
+   (alternateur, démarreur, rampe d'injection, vanne EGR, turbo, thermostat, pompe à eau, capteurs, couvre-culasse, carter de distribution)
+   en les poussant vers la direction d'où on les voit : chacune se détache du bloc, avec un espace visible autour d'elle. Ce n'est pas
+   une représentation exacte de la réalité, c'est une aide à la lecture. Les cibles de gestes (js/46) suivent la pièce déplacée.
+
+   Le module sert aussi à MESURER le résultat : `MWAE.recouvrement(g, vue)` compte, pour chaque pièce nommée de la baie, la part de ses points
+   qu'un joueur voit réellement depuis une position donnée (rien d'autre devant). Le test 35 s'en sert pour vérifier que rien n'est caché
+   derrière autre chose, capot ouvert (vue de dessus) comme voiture levée (vue de dessous).
+
+   ═══ API `MWAE` ═══
+   MWAE.ECART                 écart (mm, dans le repère du moteur) appliqué à chaque pièce séparable, par clé de pièce
+   MWAE.cleRepere(cleSep)     clé du repère de js/44 (spots) qui correspond à une pièce séparable (ex. timingCover → timing)
+   MWAE.deplacement(cleSep, spots)   vecteur de déplacement (THREE.Vector3, mm) ou null : direction de visibilité × écart
+   MWAE.parties(g, vue)       {nom: [maillages]} des pièces nommées de la baie construite (moteur, boîte, bocaux, batterie…)
+   MWAE.recouvrement(g, vue)  {nom: part visible 0..1} pour 'dessus' (capot ouvert) ou 'dessous' (voiture levée) ; meilleure des positions */
+const MWAE=(()=>{
+const T=THREE;
+
+/* Écart des pièces séparables, en millimètres du moteur (le moteur est ensuite réduit à l'échelle de la voiture, environ 0,8). */
+const ECART={alternator:75,starter:65,inj:90,egr:60,turbo:120,thermo:70,wpump:75,maf:55,ckp:100,cmp:70,ect:85,valveCover:36,timingCover:90};
+const CLE_REPERE={timingCover:'timing'};
+/* Le carter de distribution est une plaque devant la courroie : poussé vers l'avant il la recouvrirait, on le monte au-dessus d'elle. */
+const DIR_FORCEE={timingCover:[0,1,0]};
+const cleRepere=cleSep=>CLE_REPERE[cleSep]||cleSep;
+
+/* Le déplacement suit la direction d'où la pièce se voit (face visible calculée par js/44 partSpots) : elle s'écarte vers le joueur.
+   Une pièce qu'on voit par le dessus (face tournée vers le haut) serait poussée à travers ce qui la surmonte (collecteur, cache) : on la
+   pousse alors de côté, en s'éloignant du bloc, avec une légère montée. */
+function direction(cleSep,spots){
+ const s=spots[cleRepere(cleSep)];
+ if(!s||!s.d) return null;
+ if(DIR_FORCEE[cleSep]) return new T.Vector3(...DIR_FORCEE[cleSep]);
+ const dir=s.d.clone(),bloc=spots.block;
+ if(Math.abs(dir.y)>.7&&bloc&&s.box&&bloc.box){
+  const h=s.box.getCenter(new T.Vector3()).sub(bloc.box.getCenter(new T.Vector3()));
+  h.y=0;
+  if(h.lengthSq()>1e-4) return h.normalize().multiplyScalar(.9).add(new T.Vector3(0,.45,0)).normalize();}
+ return dir;}
+
+function deplacement(cleSep,spots){
+ const mm=ECART[cleSep];
+ if(!mm||!spots) return null;
+ const d=direction(cleSep,spots);
+ return d?d.multiplyScalar(mm):null;}
+
+/* ═══════════ Mesure du recouvrement ═══════════ */
+const NOMMEES=/^(sp_|p_)/;   /* pièces nommées (le moteur lui-même, « engine », est l'écran derrière lequel on mesure) */
+const POINTS_PAR_PIECE=40;
+const POSITIONS={
+ /* [décalage x, décalage z, hauteur au-dessus du plancher de la baie] : au-dessus, puis penché depuis les quatre côtés */
+ dessus:[[0,.55,1.1],[.5,.3,1.0],[-.5,.3,1.0],[0,-.5,1.0],[.9,0,.4],[-.9,0,.4],[0,.9,.4],[0,-.9,.4]],
+ dessous:[[0,0,-.5],[.35,0,-.5],[-.35,0,-.5],[0,.45,-.5],[0,-.45,-.5],[.7,.3,-.5],[-.7,-.3,-.5]]};
+
+const SOUS_VOITURE=/^(engine|sp_|p_gearbox|p_gb)/;
+/* maillages de la baie regroupés par enfant direct (le nom de l'enfant est le nom de la pièce) ; vue de dessous : seulement ce qui reste
+   affiché voiture levée capot fermé (js/44 afficherBaie) */
+function enfants(g,vue){
+ const b=g&&g.userData&&g.userData.bay,res={};
+ if(!b) return res;
+ const ajouter=(nom,noeud)=>{
+  const m=[];
+  noeud.traverse(o=>{if(o.isMesh) m.push(o);});
+  if(m.length) res[nom]=(res[nom]||[]).concat(m);};
+ for(const ch of b.children){
+  if(vue==='dessous'&&!SOUS_VOITURE.test(ch.name)) continue;
+  if(ch.name==='cover'){ajouter('sp_valveCover',ch);continue;}   /* plaque du cache-moteur : fait corps avec le couvre-culasse */
+  if(ch.name!=='engine'){ajouter(ch.name||'?',ch);continue;}
+  /* le moteur : chaque pièce séparable (sp_alternator…) est une pièce à part, le reste est « engine » */
+  for(const sous of ch.children){
+   if(/^sp_/.test(sous.name)) ajouter(sous.name,sous);
+   else ajouter('engine',sous);}
+ }
+ return res;}
+function parties(g,vue){
+ const tout=enfants(g,vue||'dessus'),res={};
+ for(const n in tout) if(NOMMEES.test(n)) res[n]=tout[n];
+ return res;}
+
+/* points d'un ensemble de maillages, en repère du monde (au plus POINTS_PAR_PIECE, régulièrement espacés) */
+function echantillon(meshes){
+ const v=[],pos=new T.Vector3();
+ let n=0;
+ for(const m of meshes) n+=m.geometry.attributes.position.count;
+ const pas=Math.max(1,Math.floor(n/POINTS_PAR_PIECE));
+ let i=0;
+ for(const m of meshes){
+  const a=m.geometry.attributes.position;
+  for(let k=0;k<a.count;k++,i++) if(i%pas===0){pos.fromBufferAttribute(a,k).applyMatrix4(m.matrixWorld);v.push(pos.clone());}}
+ return v;}
+
+/* Pour chaque pièce, part des points visibles (le premier maillage touché par le rayon appartient à la pièce) depuis la meilleure position. */
+function recouvrement(g,vue){
+ g.updateMatrixWorld(true);
+ const pieces=parties(g,vue),noms=Object.keys(pieces),tout=enfants(g,vue),tous=[],propri=new Map();
+ for(const n in tout) for(const m of tout[n]){tous.push(m);propri.set(m,n);}
+ const b=g.userData.bay,bb=new T.Box3().setFromObject(b),c=bb.getCenter(new T.Vector3());
+ const rc=new T.Raycaster(),res={},sides=[];
+ for(const m of tous){sides.push([m.material,m.material.side]);m.material.side=T.DoubleSide;}
+ const yBase=vue==='dessus'?bb.min.y:0;
+ for(const n of noms){
+  const pts=echantillon(pieces[n]);
+  let meilleur=0;
+  for(const [dx,dz,h] of POSITIONS[vue]){
+   const oeil=new T.Vector3(c.x+dx,vue==='dessus'?yBase+h+.4:h,c.z+dz);
+   let vus=0;
+   for(const p of pts){
+    const d=p.clone().sub(oeil),L=d.length();
+    d.normalize();rc.set(oeil,d);rc.far=L+.05;
+    const hit=rc.intersectObjects(tous,false)[0];
+    if(hit&&propri.get(hit.object)===n) vus++;}
+   meilleur=Math.max(meilleur,vus/Math.max(1,pts.length));}
+  res[n]=+meilleur.toFixed(2);}
+ for(const [mat,side] of sides) mat.side=side;
+ return res;}
+
+return {ECART,cleRepere,deplacement,parties,recouvrement};
+})();
+window.__mwae=MWAE;
 
 /* ───────────── Mode « Mécanicien » — DÉCOR : socle graphique ─────────────
    Ce fichier (avec 45b-meca-ville.js et 45c-meca-garages.js) remplace les boîtes unies du monde ouvert par un décor soigné :
