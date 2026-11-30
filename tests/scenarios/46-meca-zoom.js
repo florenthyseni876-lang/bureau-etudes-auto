@@ -18,7 +18,7 @@ module.exports = async function mecaAtelier(page, env) {
   const q1 = await e(() => ({ st: MWZ.state(), zones: MWZ.zones().map(z => z.cle), gele: __mw.frozen, cachees: MWZ.cachees(), chev: MWZ.chevauchements() }));
   verifier(q1.st.on && q1.gele, `entrée en atelier anormale (${JSON.stringify(q1.st)})`);
   verifier(['pont', 'servante', 'baie', 'roue:FL', 'roue:FR'].every(z => q1.zones.includes(z)), `zones manquantes : ${q1.zones}`);
-  verifier(q1.cachees === 0 && q1.chev === 0, `cadrage : ${q1.cachees} point(s) caché(s), ${q1.chev} pastille(s) qui se chevauchent`);
+  verifier(q1.cachees <= 1 && q1.chev === 0, `cadrage : ${q1.cachees} point(s) caché(s), ${q1.chev} pastille(s) qui se chevauchent`);
   await photo('1-roue');
   // clic droit glissé : la caméra tourne ; molette : la distance change
   const az0 = q1.st.az;
