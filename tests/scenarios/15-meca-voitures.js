@@ -24,7 +24,7 @@ module.exports = async function mecaVoitures(page, env) {
       const g = c.eng;
       for (const k of c.ev ? ['nom', 'fuel', 'ch', 'nm'] : ['nom', 'fuel', 'ch', 'nm', 'oilL', 'visc']) if (g[k] == null || g[k] === '') manque.push(c.id + '.eng.' + k);
       if (!c.ev) for (const k of ['n', 'lay', 'ccm', 'bore', 'stroke', 'asp', 'timing']) if (!g[k]) manque.push(c.id + '.eng.' + k);
-      if (c.L < 3.4 || c.L > 5.1 || c.W < 1.55 || c.W > 2 || c.H < 1.1 || c.H > 1.9 || c.WB < 2.2 || c.WB > 3) manque.push(c.id + ' dimensions');
+      if (c.L < 3.4 || c.L > 5.3 || c.W < 1.55 || c.W > 2 || c.H < 1.1 || c.H > 2.0 || c.WB < 2.2 || c.WB > 3.2) manque.push(c.id + ' dimensions');
       if (!/^\d{3}\/\d{2} R\d{2}$/.test(c.tyre)) manque.push(c.id + ' pneus');
     }
     const ids = new Set(L.map(c => c.id));
@@ -89,7 +89,7 @@ module.exports = async function mecaVoitures(page, env) {
     const g = MW.carMesh({ color: 0xaa2222, kind: k });
     return { k, ok: !!g.getObjectByName('wFL') && !!g.getObjectByName('hood') && __mwcars.get(g.userData.mdl).kind === k, L: g.userData.L };
   }));
-  verifier(kinds.every(x => x.ok && x.L > 3 && x.L < 5.1), `MW.carMesh({color,kind}) incompatible : ${JSON.stringify(kinds.filter(x => !x.ok))}`);
+  verifier(kinds.every(x => x.ok && x.L > 3 && x.L < 5.4), `MW.carMesh({color,kind}) incompatible : ${JSON.stringify(kinds.filter(x => !x.ok))}`);
 
   // 4. le moteur réel de chaque architecture tient dans sa baie, orienté correctement ; baie à l'arrière pour les moteurs arrière / centraux
   const bay = await e(() => {

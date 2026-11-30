@@ -32,14 +32,14 @@ function emplacementPlaque(bb,avant,points){
  const cx=(bb.min.x+bb.max.x)/2,demi=Math.min(.26,(bb.max.x-bb.min.x)/2-.04),zl=bb.max.z-bb.min.z;
  const libre=r=>points.every(p=>p.x<r.x0-MARGE_PIECES||p.x>r.x1+MARGE_PIECES||p.z<r.z0-MARGE_PIECES||p.z>r.z1+MARGE_PIECES);
  const candidats=[];
- for(const cote of [avant,-avant]) for(const part of [.34,.26,.2]){
+ for(const largeur of [demi,Math.min(demi,.18)]) for(const cote of [avant,-avant]) for(const part of [.34,.26,.2,.15]){
   const prof=zl*part;
-  candidats.push({x0:cx-demi,x1:cx+demi,z0:cote>0?bb.max.z-prof:bb.min.z,z1:cote>0?bb.max.z:bb.min.z+prof});}
+  candidats.push({x0:cx-largeur,x1:cx+largeur,z0:cote>0?bb.max.z-prof:bb.min.z,z1:cote>0?bb.max.z:bb.min.z+prof});}
  const xs=points.map(p=>p.x),zmil=(bb.min.z+bb.max.z)/2;
  if(xs.length){
-  candidats.push({x0:bb.min.x+.03,x1:Math.min(...xs)-MARGE_PIECES,z0:zmil-zl*.2,z1:zmil+zl*.2});
-  candidats.push({x0:Math.max(...xs)+MARGE_PIECES,x1:bb.max.x-.03,z0:zmil-zl*.2,z1:zmil+zl*.2});}
- for(const r of candidats) if(r.x1-r.x0>=.18&&r.z1-r.z0>=.14&&libre(r)) return r;
+  candidats.push({x0:bb.min.x+.03,x1:Math.min(...xs)-MARGE_PIECES,z0:zmil-zl*.2,z1:zmil+zl*.2,lat:1});
+  candidats.push({x0:Math.max(...xs)+MARGE_PIECES,x1:bb.max.x-.03,z0:zmil-zl*.2,z1:zmil+zl*.2,lat:1});}
+ for(const r of candidats) if(r.x1-r.x0>=(r.lat?.12:.18)&&r.z1-r.z0>=.14&&libre(r)) return r;   /* une bande latérale peut être plus étroite (moteurs courts) */
  return {x0:bb.max.x-.2,x1:bb.max.x-.02,z0:bb.min.z+.02,z1:bb.min.z+.18};}
 
 /* Protection sous moteur : tôle sous le moteur, entre le moteur et le berceau. */
