@@ -456,8 +456,8 @@ function buildKit(mesh,cfg,fx,k){
   const wide=p.arch==='ar2',tube=wide?.05:.026;
   for(const n of ['hubFL','hubFR','hubRL','hubRR']){const a=AP(n);if(!a) continue;const s=Math.sign(a.x)||1,rt=(n[3]==='F'?u.wheelR:u.wheelRR)||.32;
    const hs=R.side(a.y+.12,a.z),x=(hs?hs.x:hw)*s,Rr=rt+.045+(wide?.02:0);
-   const g=cached('arch|'+Rr.toFixed(3)+'|'+tube,()=>{const t=new T.TorusGeometry(Rr,tube,6,22,PI*1.02);t.rotateY(PI/2);return t;});
-   add(g,body,x+s*(wide?.034:.0185)+(s>0?fx.wide:-fx.wide)*.5*0,a.y,a.z,0,0,0,'arch');}
+   const g=cached('arch|'+Rr.toFixed(3)+'|'+tube,()=>{const t=new T.TorusGeometry(Rr,tube,7,22,PI*1.02);t.rotateY(PI/2);return t;});
+   add(g,body,x+s*(tube+.004)+(s>0?fx.wide:-fx.wide)*.5*0,a.y,a.z,0,0,0,'arch');}
  }
  /* capot à ouïes (carbone) */
  if(p.hood==='hd1'){const hl=u.hoodLen||L*.28,zc=(u.bayZ!=null?u.bayZ:fz-hl/2);
