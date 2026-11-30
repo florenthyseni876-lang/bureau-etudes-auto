@@ -23591,6 +23591,10 @@ const MWPOL = (() => {
     return g;
   }
 
+  /* matériaux et géométrie partagés par toutes les voitures de police (seuls les feux de la rampe clignotent chacun à son rythme) */
+  const MAT_DETAILS = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+  const GEO_FEU = new T.BoxGeometry(0.4, 0.12, 0.24);
+
   /* un véhicule de police : carrosserie blanche du modèle, bandes bleues, roues, rampe lumineuse (deux blocs, rouge et bleu) */
   function creerVoiture(idModele) {
     const spec = MWVC.spec(idModele);
@@ -23604,16 +23608,16 @@ const MWPOL = (() => {
       ajouterBoite(detail, COULEUR.bleu, s * (hw + 0.005) - 0.01, s * (hw + 0.005) + 0.01, yb, yb + 0.22, -spec.L * 0.36, spec.L * 0.36);
     }
     ajouterBoite(detail, COULEUR.noir, -0.45, 0.45, spec.H, spec.H + 0.03, -0.3, 0.3);
-    g.add(new T.Mesh(geometrieDe(detail), new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })));
+    g.add(new T.Mesh(geometrieDe(detail), MAT_DETAILS));
     const roues = { pos: [], nor: [], col: [], idx: [] };
     for (const [x, y, z] of MWVC.wheelPositions(spec)) {
       ajouterBoite(roues, 0x131315, x - 0.12, x + 0.12, y - spec.wheelR, y + spec.wheelR, z - spec.wheelR, z + spec.wheelR);
     }
-    g.add(new T.Mesh(geometrieDe(roues), new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide })));
+    g.add(new T.Mesh(geometrieDe(roues), MAT_DETAILS));
     const lampes = [];
     for (const s of [-1, 1]) {
       const m = new T.MeshBasicMaterial({ color: s < 0 ? 0xff1818 : 0x1c50ff });
-      const bloc = new T.Mesh(new T.BoxGeometry(0.4, 0.12, 0.24), m);
+      const bloc = new T.Mesh(GEO_FEU, m);
       bloc.position.set(s * 0.25, spec.H + 0.1, 0);
       g.add(bloc);
       lampes.push(m);
@@ -23628,12 +23632,17 @@ const MWPOL = (() => {
   let attenteAffaire = 0;
   let chronoUnite = 0;
   let idUnite = 0;
+  /* Voitures déjà construites, mises de côté quand une patrouille quitte le jeu (par modèle). On les réutilise : construire
+     une voiture neuve en pleine partie envoie de nouvelles géométries à la carte graphique (petite saccade) et l'ancienne
+     n'était jamais libérée (la mémoire grossissait au fil des patrouilles). */
+  const reserve = {};
 
   function nouvelleUnite(x, z, ry, etat) {
     const modele = MODELES_POLICE[Math.floor(api.hasard() * MODELES_POLICE.length)];
-    const v = creerVoiture(modele);
+    const v = (reserve[modele] && reserve[modele].pop()) || creerVoiture(modele);
+    v.g.visible = true;
     const u = {
-      id: ++idUnite, g: v.g, spec: v.spec, lampes: v.lampes, x, z, ry, v: 0, etat, lumieres: false,
+      id: ++idUnite, modele, g: v.g, spec: v.spec, lampes: v.lampes, x, z, ry, v: 0, etat, lumieres: false,
       axe: 'x', ligne: 0, dir: 1, decide: null, rect: [1e6, 1e6, 1e6 + 1, 1e6 + 1], phase: 0, attente: 0,
     };
     u.rect._v = true;
@@ -23645,6 +23654,7 @@ const MWPOL = (() => {
 
   function retirerUnite(u) {
     MW.scene.remove(u.g);
+    (reserve[u.modele] = reserve[u.modele] || []).push({ g: u.g, spec: u.spec, lampes: u.lampes });
     const i = unites.indexOf(u);
     if (i >= 0) unites.splice(i, 1);
     const j = MW.walls ? MW.walls.indexOf(u.rect) : -1;
@@ -24395,8 +24405,11 @@ const MWPOL = (() => {
     return nuit || niveau === 'basse' ? 1 : 2;
   }
 
-  /* Dans un bâtiment (garage, atelier, logement) ou loin : on masque panneaux et voitures de police pour ne pas ajouter d'appels de dessin. */
-  function masquerHorsDeVue(p) {
+  /* Dans un bâtiment (garage, atelier, logement) ou loin : on masque panneaux et voitures de police pour ne pas ajouter d'appels de dessin.
+     On regarde où est le joueur lui-même : à pied, sa voiture peut être garée dehors pendant qu'il travaille à l'atelier. */
+  function masquerHorsDeVue(voiture) {
+    const pieton = MW.player();
+    const p = pieton.inCar ? voiture : pieton;
     const dedans = (MW.zones || []).some((z) => Math.abs(p.x - z.x) <= z.w / 2 && Math.abs(p.z - z.z) <= z.d / 2);
     if (api.panneaux) api.panneaux.visible = !dedans;
     for (const u of unites) u.g.visible = !dedans && Math.hypot(u.x - p.x, u.z - p.z) < 170;
