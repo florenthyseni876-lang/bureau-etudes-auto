@@ -226,7 +226,10 @@ const MWR = (() => {
     const W = api.WORLD, span = Math.max(W.x1 - W.x0, W.z1 - W.z0) + 60;
     const vs = [{ id: 'monde', nom: 'Monde', cx: (W.x0 + W.x1) / 2, cz: (W.z0 + W.z1) / 2, span }];
     /* centre-ville : 600 m, la carte d'origine de la ville */
-    for (const r of api.regions) vs.push({ id: r.id, nom: r.court, cx: r.cx, cz: r.cz, span: r.id === 'centre' ? 600 : Math.max(r.box[2] - r.box[0], r.box[3] - r.box[1]) + 80 });
+    for (const r of api.regions) {
+      const span = r.id === 'centre' ? 600 : Math.max(r.box[2] - r.box[0], r.box[3] - r.box[1]) + 80;
+      vs.push({ id: r.id, nom: r.court, cx: r.cx, cz: r.cz, span });
+    }
     MW.mapViews = vs;
     MW.mapViewId = 'monde';
   };
