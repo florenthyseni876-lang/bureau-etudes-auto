@@ -23856,9 +23856,18 @@ const MWPOL = (() => {
     return true;
   };
 
-  /* +1 si la police est devant la voiture du joueur, −1 si elle est derrière : elle s'arrête du côté d'où elle arrive */
-  function cotePolice(u, p) {
-    return (u.x - p.x) * Math.sin(p.ry) + (u.z - p.z) * Math.cos(p.ry) > 0 ? 1 : -1;
+  /* Point où la police doit aller pour s'arrêter 5,5 m DERRIÈRE le joueur : si elle arrive de devant, elle le contourne d'abord par le côté
+     (vers l'intérieur de la voie de gauche) au lieu de traverser sa voiture. */
+  function pointArret(u, p, dist) {
+    const fx = Math.sin(p.ry);
+    const fz = Math.cos(p.ry);
+    const lx = Math.cos(p.ry);
+    const lz = -Math.sin(p.ry);
+    const avant = (u.x - p.x) * fx + (u.z - p.z) * fz;
+    if (avant > -1.5) {
+      return { x: p.x + lx * 4.5 - fx * 2, z: p.z + lz * 4.5 - fz * 2, contourne: true };
+    }
+    return { x: p.x - fx * dist, z: p.z - fz * dist, contourne: false };
   }
 
   /* Point à viser pour rejoindre le joueur en restant sur les rues : si les deux sont sur la même rue, tout droit ; sinon on roule jusqu'au
@@ -23898,11 +23907,11 @@ const MWPOL = (() => {
     let cz = p.z;
     let vitesse = 19;
     if (distance < 22) {
-      const cote = cotePolice(u, p);
-      cx = p.x + fx * 5.5 * cote;
-      cz = p.z + fz * 5.5 * cote;
+      const arret = pointArret(u, p, 5.5);
+      cx = arret.x;
+      cz = arret.z;
       vitesse = Math.max(vitesseJoueur + 2, 3) * clamp(distance / 7, 0.2, 1.4);
-      if (vitesseJoueur < 1.5) vitesse = clamp(distance - 5.5, 0, 6);
+      if (vitesseJoueur < 1.5) vitesse = arret.contourne ? 5 : clamp(Math.hypot(cx - u.x, cz - u.z), 0, 6);
     } else {
       const visee = viseeRues(u, p);
       cx = visee.x;
@@ -23940,14 +23949,12 @@ const MWPOL = (() => {
     const lx = Math.cos(p.ry);
     const lz = -Math.sin(p.ry);
     /* la voiture de police s'arrête 5,5 m derrière */
-    const cote = affaire.cote || (affaire.cote = cotePolice(u, p));
-    const arretX = p.x + fx * 5.5 * cote;
-    const arretZ = p.z + fz * 5.5 * cote;
-    const derriere = Math.hypot(arretX - u.x, arretZ - u.z);
-    mener(u, dt, arretX, arretZ, clamp((derriere - 0.4) * 0.9, 0, 8), 3);
+    const arret = pointArret(u, p, 5.5);
+    const derriere = Math.hypot(arret.x - u.x, arret.z - u.z);
+    mener(u, dt, arret.x, arret.z, arret.contourne ? 4 : clamp((derriere - 0.4) * 0.9, 0, 8), 3);
     repousser(u);
     if (affaire.phase === 'arret') {
-      if (derriere < 3.2 && u.v < 1.6) {
+      if (!arret.contourne && derriere < 3.2 && u.v < 1.6) {
         affaire.phase = 'marche';
         affaire.ax = u.x + Math.cos(u.ry) * 1.5;
         affaire.az = u.z - Math.sin(u.ry) * 1.5;
@@ -24388,6 +24395,14 @@ const MWPOL = (() => {
     return nuit || niveau === 'basse' ? 1 : 2;
   }
 
+  /* Dans un bâtiment (garage, atelier, logement) ou loin : on masque panneaux et voitures de police pour ne pas ajouter d'appels de dessin. */
+  function masquerHorsDeVue(p) {
+    const zone = MW.zoneAt ? MW.zoneAt(p.x, p.z) : null;
+    const dedans = !!(zone && zone.interior);
+    if (api.panneaux) api.panneaux.visible = !dedans;
+    for (const u of unites) u.g.visible = !dedans && Math.hypot(u.x - p.x, u.z - p.z) < 170;
+  }
+
   function onTick(dt) {
     if (!MW.isOpen() || !MW.S) return;
     const pas = Math.min(dt, 0.05);
@@ -24398,6 +24413,7 @@ const MWPOL = (() => {
     tempsJeu += pas;
     if (attenteAffaire > 0) attenteAffaire -= pas;
     const p = joueur();
+    masquerHorsDeVue(p);
     /* maintien du nombre de patrouilles */
     chronoUnite += pas;
     if (chronoUnite > 2) {
