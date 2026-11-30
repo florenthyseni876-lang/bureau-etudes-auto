@@ -26,3 +26,4 @@ module.exports = async function mecaAtelierPlaquettesFin(page, env) {
 
 module.exports.titre = 'mécanicien (atelier) : plaquettes, étriers, roues et serrage en étoile à la souris';
 module.exports.appareil = 'bureau';
+module.exports.delai = 6 * 60000;   // gestes réels à la souris : environ 3 à 4 minutes en rendu logiciel

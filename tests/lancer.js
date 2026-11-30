@@ -102,6 +102,7 @@ function chargerScenarios() {
         fn,
         titre: fn.titre || f,
         appareil: fn.appareil || 'bureau',
+        delai: fn.delai || DELAI_SCENARIO_MS,   // un scénario long (gestes à la souris) peut déclarer son propre délai
         lourd: !!fn.lourd,
       };
     });
@@ -125,7 +126,7 @@ async function executer(navigateur, devices, s, env) {
   const debut = Date.now();
   let echec = null, detail = '';
   try {
-    const retour = await avecDelai(s.fn(page, env), DELAI_SCENARIO_MS, 'délai dépassé (plus de 4 minutes)');
+    const retour = await avecDelai(s.fn(page, env), s.delai, `délai dépassé (plus de ${Math.round(s.delai / 60000)} minutes)`);
     if (typeof retour === 'string') detail = retour;
   } catch (e) {
     echec = String(e && e.message ? e.message : e).split('\n')[0].slice(0, 300);
