@@ -106,7 +106,8 @@ Repère : x vers l'est, z vers le sud, y vers le haut, en mètres. Un cap `ry` v
 | `41-meca-travaux.js` | `MWJ` | Clients, ordres, pièces, inventaire, étagère, facture, note, expérience |
 | `46-meca-gestes.js` | `MWG` | Gestes réalistes : visée, outils, actions de chaque pièce (`SPECS`) |
 | `46u-meca-gestes-dessous.js` | | Gestes du dessous (protection sous moteur) |
-| `46z-meca-zoom.js` | `MWZ` | Vue rapprochée : la caméra cadre la pièce, on clique au bon endroit |
+| `46z-meca-zoom.js` | `MWZ` | Atelier : la caméra tourne autour de la zone de travail (clic droit, molette, Z Q S D), survol et transparence |
+| `46m-meca-menu-actions.js` | `MWM` | Menu d'actions au clic sur une pièce ; gestes automatiques et séries (« tous ») |
 | `47-meca-finition.js` | `MWF` | Mains, outils en main, s'accroupir, lampe de travail |
 | `61-meca-plan.js` | `MWPLAN` | Encadré « Étapes » (repliable, touche I) |
 | `55-meca-auto.js` | `MWAUTO` | Travail automatique (touche J), débloqué au niveau 2 de chaque compétence |
