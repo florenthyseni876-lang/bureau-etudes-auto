@@ -87,7 +87,7 @@ module.exports = async function mecaRoutesLibres(page, env) {
       B.setFromObject(o); if (!isFinite(B.min.x)) return;
       const lx = B.max.x - B.min.x, lz = B.max.z - B.min.z; if (lx > 60 || lz > 60 || /^(core|detail|far|dyn):/.test(o.name) || /car|voiture/i.test(o.name)) return; // sol, routes, ciel, lots fusionnés (testés via les colliders), voitures
       if (B.max.y < .3 || B.min.y > 3.2) return; // marquage au sol ou structure en hauteur
-      let p = o, v = false; while (p) { if (p.userData && (p.userData.voiture || p.userData.car)) v = true; p = p.parent; } if (v) return;
+      let p = o, v = false; while (p) { if (p.userData && (p.userData.voiture || p.userData.car || p.userData.mdl || p.userData.kind || p.userData.L)) v = true; /* voitures, camionnettes, police */ p = p.parent; } if (v) return;
       const m = sur(B.min.x, B.min.z, B.max.x, B.max.z); if (!m) return;
       const k = Math.round(B.min.x) + '|' + Math.round(B.min.z) + '|' + Math.round(lx) + '|' + Math.round(lz); if (vus.has(k)) return; vus.add(k);
       out.push(`objet « ${o.name || o.type} » [${nom([B.min.x, B.min.z, B.max.x, B.max.z])}] h ${nom([B.max.y])} sur ${m}`);
