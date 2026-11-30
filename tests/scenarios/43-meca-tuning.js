@@ -33,7 +33,7 @@ module.exports = async function mecaTuning(page, env) {
     return r; });
   verifier(chevauche.length === 0, `un atelier de préparation chevauche un autre bâtiment : ${chevauche}`);
   // carte : la case de chaque atelier est de la couleur de son enseigne (grande carte) ; mini-carte autour du joueur
-  await e(() => { document.querySelector('#mwBar [data-b="map"]').click(); });
+  await e(() => { document.querySelector('#mwBar [data-b="map"]').click(); __mw.setMapView('centre'); }); // la grande carte s'ouvre sur le monde : on choisit la vue du centre-ville
   await attendre(500);
   const px = await e(() => { const c = document.getElementById('mwBig'), x = c.getContext('2d'), sc = c.width / 600, o = {};
     for (const id of ['tune1', 'tune2']) { const z = __mw.zone(id), cx = c.width / 2 + z.x * sc, cz = c.height / 2 + z.z * sc, col = z.col, r = col >> 16 & 255, g = col >> 8 & 255, b = col & 255; let ok = 0;

@@ -1049,6 +1049,9 @@ html.phone-land .mk-opt{flex:1 1 0;padding:8px 10px}
 .mw-map .mw-ph{align-self:stretch;border:0;padding:4px 0}
 .mw-map canvas{border:2px solid #ffb800;max-width:100%}
 .mw-leg{font-size:12.5px;color:#9db3cc;margin:0;text-align:center}
+.mw-mapv{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;flex:1;padding:0 8px}
+.mw-mv{font:600 12.5px var(--f-b,sans-serif);color:#cfe0f3;background:#1f3556;border:1px solid #35506f;border-radius:12px;padding:3px 10px;cursor:pointer}
+.mw-mv.on{background:#ffc533;color:#10233d;border-color:#ffc533}
 .mw-fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .6s}
 .mw-fade.on{opacity:1;pointer-events:auto}
 body.mw-on{overflow:hidden}
@@ -7640,6 +7643,8 @@ api.carMesh=function(o){
 /* ═══════════ La carte ═══════════ */
 const SIDES={N:{x:0,z:1},S:{x:0,z:-1},E:{x:-1,z:0},W:{x:1,z:0}};
 const RX=[-150,0,150],RZ=[-150,0,150],HALF=290;
+/* [régions] limites du monde (le module js/45r les élargit) : x0,x1 (ouest, est) ; z0,z1 (nord, sud) */
+const WB={x0:-HALF,x1:HALF,z0:-HALF,z1:HALF};api.bounds=WB;api.setBounds=b=>{Object.assign(WB,b);};
 /* [ville] rues nommées : 'ns' = rues nord-sud (x = RX), 'ew' = rues est-ouest (z = RZ) ; lues par la carte et les panneaux de 45b */
 const STREETS={ns:['Avenue du Vallon','Avenue Centrale',"Avenue de l'Esplanade"],ew:['Rue des Ateliers','Rue Principale','Rue du Commerce']};
 api.streets=STREETS;
@@ -7668,19 +7673,24 @@ const ZD=[
  {id:'garage7',nom:"Grand Garage de l'Esplanade",court:'Grand Garage',type:'garage',x:70,z:178.5,w:44,d:30,side:'N',H:6.6,wall:0xdfe3e8,roof:0x2a3a4a,sign:0x1a6a9a,fg:'#fff',interior:true,np:4,floor:0x8a8f95,immo:1},
  {id:'usine1',nom:'Atelier de fabrication Marchand',court:'Atelier fabrication',type:'usine',x:-178.5,z:-40,w:30,d:24,side:'E',H:8,wall:0xb8b8b0,roof:0x5a5f66,sign:0xc86a1a,fg:'#fff',immo:1},
  {id:'usine2',nom:'Grande usine du Vallon',court:'Grande usine',type:'usine',x:-191.5,z:-95,w:56,d:36,side:'E',H:11,wall:0xa8b0b8,roof:0x4a5058,sign:0x1a4a8a,fg:'#fff',immo:1}];
-const zones=ZD.map(d=>{
+/* [régions] fabrique d'une zone depuis sa description (utilisée pour la ville ci-dessous et par MW.addZone, voir js/45r) */
+function makeZone(d){
  const n=SIDES[d.side],hx=d.w/2,hz=d.d/2,dx=d.x-n.x*hx,dz=d.z-n.z*hz,t={x:Math.abs(n.z),z:Math.abs(n.x)};
  const loc=(u,v)=>({x:dx+t.x*u+n.x*v,z:dz+t.z*u+n.z*v});
  const z={id:d.id,nom:d.nom,court:d.court,type:d.type,x:d.x,z:d.z,w:d.w,d:d.d,side:d.side,interior:!!d.interior,
-  ry:Math.atan2(n.x,n.z),n:{x:n.x,z:n.z},door:{x:dx,z:dz},porte:{x:dx-n.x*1.3,z:dz-n.z*1.3},col:d.sign,_d:d,loc};
+  region:d.region||null,ry:Math.atan2(n.x,n.z),n:{x:n.x,z:n.z},door:{x:dx,z:dz},porte:{x:dx-n.x*1.3,z:dz-n.z*1.3},col:d.sign,_d:d,loc};
  if(d.type==='garage'){
   const ry=z.ry,pv=d.d*.42,us=d.np===4?[-d.w*.375,-d.w*.125,d.w*.125,d.w*.375]:d.np===3?[-d.w*.28,0,d.w*.28]:[-d.w*.2,d.w*.2];
   z.ponts=us.map(u=>{const p=loc(u,pv);return {x:p.x,z:p.z,ry};});
   z.etabli=loc(-d.w/2+3.6,d.d-1.2);z.etagere=loc(d.w/2-3.4,d.d-.9);z.accueil=loc(d.w/2-3.2,3);}
- return z;});
+ return z;}
+const zones=ZD.map(makeZone);
 api.zones=zones;
 const zById={};for(const z of zones) zById[z.id]=z;
 api.zone=id=>zById[id]||null;
+/* [régions] ajoute un lieu après coup : d = même description que ZD (x,z = centre, w×d, side = côté de la porte 'N'|'S'|'E'|'W', H, wall, roof, sign, fg…).
+   Renvoie la zone (disponible ensuite par MW.zone(id), MW.zoneAt, la carte et le mode administrateur). Le bâtiment 3D est fabriqué par le module appelant. */
+api.addZone=d=>{if(zById[d.id]) return zById[d.id];const z=makeZone(d);zones.push(z);zById[z.id]=z;if(built) regZoneInteract(z);return z;};
 api.zoneAt=(x,y)=>{for(const z of zones){const m=z.interior?0:5;if(Math.abs(x-z.x)<=z.w/2+m&&Math.abs(y-z.z)<=z.d/2+m) return z;}return null;};
 
 /* ── colliders (rectangles alignés sur les axes : [x0,z0,x1,z1]) ── */
@@ -7768,7 +7778,7 @@ function buildWorld(){
  instanced(gBox(4,.02,.25),new T.MeshBasicMaterial({color:0xe8e4c8}),dm2);
  instanced(gBox(.25,.02,4),new T.MeshBasicMaterial({color:0xe8e4c8}),dm3);
  // bâtiments
- for(const z of zones) buildBuilding(z);
+ for(const z of zones) if(!z.region) buildBuilding(z); /* [régions] les lieux des régions sont construits par leur région */
  // maisons de fond
  let seed=12345;const rnd=()=>{seed=(seed+0x6D2B79F5)|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
  const free=(x,z,hw,hd,m)=>{for(const q of zones) if(Math.abs(x-q.x)<q.w/2+hw+m&&Math.abs(z-q.z)<q.d/2+hd+m) return false;
@@ -7833,13 +7843,13 @@ function ensureUI(){
  <div class="mw-speed" id="mwSpeed" hidden></div><div class="mw-prompt" id="mwPrompt" hidden></div>
  <div class="mw-touch" id="mwTouch"><div class="mw-joy" id="mwJoy"><i id="mwKnob"></i></div><div class="mw-acts"><button type="button" class="mw-a" id="mwBtnE">E</button><button type="button" class="mw-a f" id="mwBtnF">F</button></div></div>
  <div class="mw-pw" id="mwPw" hidden><div class="mw-pn" role="dialog" aria-modal="true"><div class="mw-ph"><h2 id="mwPt"></h2><button type="button" class="mw-x" data-mw="close" aria-label="Fermer">✕</button></div><div class="mw-pb" id="mwPb"></div></div></div>
- <div class="mw-map" id="mwMap" hidden><div class="mw-ph"><h2>Carte de la ville</h2><button type="button" class="mw-x" id="mwMapX" aria-label="Fermer la carte">✕</button></div><canvas id="mwBig"></canvas><p class="mw-leg">Jaune : repère à rejoindre · flèche blanche : vous · point bleu : votre voiture · pastilles vertes numérotées : biens à vendre (légende en bas à droite) · N = nord</p></div>
+ <div class="mw-map" id="mwMap" hidden><div class="mw-ph"><h2>Carte</h2><div class="mw-mapv" id="mwMapV"></div><button type="button" class="mw-x" id="mwMapX" aria-label="Fermer la carte">✕</button></div><canvas id="mwBig"></canvas><p class="mw-leg">Boutons en haut : monde entier ou une région · jaune : repère à rejoindre · flèche blanche : vous · point bleu : votre voiture · pastilles vertes numérotées : biens à vendre (légende en bas à droite) · N = nord</p></div>
  <div class="mw-fade" id="mwFade"></div>`;
  document.body.appendChild(r);
  ui={r,cv:r.querySelector('#mwCv'),look:r.querySelector('#mwLook'),time:r.querySelector('#mwTime'),money:r.querySelector('#mwMoney'),zones:r.querySelector('#mwZones'),
   mini:r.querySelector('#mwMini'),guide:r.querySelector('#mwGuide'),garr:r.querySelector('#mwGarr'),gtxt:r.querySelector('#mwGtxt'),bar:r.querySelector('#mwBar'),toasts:r.querySelector('#mwToasts'),speed:r.querySelector('#mwSpeed'),prompt:r.querySelector('#mwPrompt'),
   joy:r.querySelector('#mwJoy'),knob:r.querySelector('#mwKnob'),bE:r.querySelector('#mwBtnE'),bF:r.querySelector('#mwBtnF'),pw:r.querySelector('#mwPw'),pt:r.querySelector('#mwPt'),pb:r.querySelector('#mwPb'),
-  map:r.querySelector('#mwMap'),big:r.querySelector('#mwBig'),fade:r.querySelector('#mwFade'),touch:r.querySelector('#mwTouch')};
+  map:r.querySelector('#mwMap'),mapv:r.querySelector('#mwMapV'),big:r.querySelector('#mwBig'),fade:r.querySelector('#mwFade'),touch:r.querySelector('#mwTouch')};
  ui.touch.hidden=!touchOn();
  for(const b of btns) addBtnDom(b);
  for(const id in hudH) hudDom(id);
@@ -7880,6 +7890,7 @@ let curI=null,nid=1;
 api.addInteract=o=>{if(!o.id) o.id='i'+(nid++);inter.set(o.id,o);return o;};
 api.removeInteract=id=>{inter.delete(id);};
 api.setDoor=(id,fn)=>{if(fn) doorFns[id]=fn;else delete doorFns[id];};
+api.getDoor=id=>doorFns[id]||null;/* [régions] action de la porte d'une zone (pour réutiliser, p. ex., le comptoir du magasin de pièces) */
 function defaultDoor(z){
  const desc={garage:'Garage ouvert de 8 h à 19 h.',magasin:'Pièces détachées et outillage.',ecole:'Formations et examens de mécanique.',bureau:'Bureau d\'études d\'un constructeur.',banque:'Prêts et comptes professionnels.',terrain:'Un terrain pour bâtir votre propre usine.',occasion:'Voitures d\'occasion.',usine:'Une usine à vendre.'}[z.type]||'';
  api.panel(z.nom,`<p>${esc(desc)}</p><p class="mw-soon">Bientôt : cet endroit ouvrira ses portes dans une prochaine mise à jour.</p><div class="mw-btns"><button type="button" class="btn" data-mw="close">Fermer</button></div>`);}
@@ -7887,10 +7898,10 @@ function studioDoor(){
  api.panel('Votre studio',`<p>Un petit studio, le temps de faire vos preuves. ${esc(api.timeStr())}.</p><div class="mw-btns">${S&&S.min>=SLEEP_FROM||S&&S.min<360?'<button type="button" class="btn" data-mw="sleep">Dormir jusqu\'à 7 h 30</button>':'<span class="mw-soon">Il est trop tôt pour dormir : revenez à partir de 19 h.</span>'}<button type="button" class="btn ghost" data-mw="save">Sauvegarder</button><button type="button" class="btn ghost" data-mw="close">Fermer</button></div>`,
   {onClick:a=>{if(a==='sleep'){if(!(S.min>=SLEEP_FROM||S.min<360)) return;api.closePanel();api.sleep();}else if(a==='save'){api.save();api.toast('Partie sauvegardée.','good');}}});}
 function zoneUse(z){const f=doorFns[z.id];if(f) return f(z);if(z.id==='appart') return studioDoor();return defaultDoor(z);}
-function regZoneInteracts(){
- for(const z of zones){
-  const p=z.type==='garage'?z.accueil:z.porte;
-  api.addInteract({id:'mw:'+z.id,x:p.x,z:p.z,r:z.type==='garage'?2.6:2.4,label:()=>z.id==='appart'?'Chez vous : dormir, sauvegarder':(z.type==='garage'?'Accueil · ':'Entrer · ')+z.nom,use:()=>zoneUse(z)});}}
+function regZoneInteract(z){
+ const p=z.type==='garage'?z.accueil:z.porte;
+ api.addInteract({id:'mw:'+z.id,x:p.x,z:p.z,r:z.type==='garage'?2.6:2.4,label:()=>z.id==='appart'?'Chez vous : dormir, sauvegarder':(z.type==='garage'?'Accueil · ':'Entrer · ')+z.nom,use:()=>zoneUse(z)});}
+function regZoneInteracts(){for(const z of zones) regZoneInteract(z);}
 
 /* ═══════════ Contrôles ═══════════ */
 let keys={},P={x:0,z:0,ry:0,pitch:0},car={v:0,steer:0},zoneCur=null;
@@ -7951,7 +7962,7 @@ function homeSub(){try{const el=document.getElementById('hMecaSub');if(!el) retu
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#hMecaNew');if(!b) return;
  if(b.dataset.arm!=='1'){b.dataset.arm='1';b.querySelector('b').textContent='Cliquez encore pour effacer la partie et recommencer';clearTimeout(b._t);b._t=setTimeout(()=>{b.dataset.arm='';b.querySelector('b').textContent='Nouvelle carrière de mécanicien';},5000);return;}
  b.dataset.arm='';api.openNew();});
-function toggleMap(on){ensureUI();if(panelSt) return;mapOpen=on===undefined?!mapOpen:on;ui.map.hidden=!mapOpen;setPaused();if(mapOpen){sizeBig();drawBig();}}
+function toggleMap(on){ensureUI();if(panelSt) return;mapOpen=on===undefined?!mapOpen:on;ui.map.hidden=!mapOpen;setPaused();if(mapOpen){sizeBig();renderMapViews();drawBig();}}
 function sizeBig(){const s=Math.max(200,Math.min(ui.map.clientWidth-24,ui.map.clientHeight-110));ui.big.width=ui.big.height=Math.round(s);ui.big.style.width=ui.big.style.height=Math.round(s)+'px';}
 
 function bindUI(){
@@ -7960,6 +7971,7 @@ function bindUI(){
  ui.pw.addEventListener('click',e=>{const b=e.target.closest('[data-mw]');if(!b){if(e.target===ui.pw) api.closePanel();return;}
   const a=b.dataset.mw;if(a==='close'){api.closePanel();return;}const p=panelSt;if(p&&p.onClick) try{p.onClick(a,b);}catch(err){console.error(err);}});
  ui.map.querySelector('#mwMapX').addEventListener('click',()=>toggleMap(false));
+ ui.mapv.addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b) api.setMapView(b.dataset.v);});
  // regarder : souris (verrouillage du pointeur ou glisser) et doigt
  ui.look.addEventListener('click',e=>{if(e.pointerType==='touch'||api.paused||P.inCar||api.frozen) return;try{if(!document.pointerLockElement) ui.look.requestPointerLock();}catch(err){}});
  ui.look.addEventListener('pointerdown',e=>{if(look.id!=null||api.paused) return;look.id=e.pointerId;const p=pXY(e);look.x=p.x;look.y=p.y;try{ui.look.setPointerCapture(e.pointerId);}catch(err){}});
@@ -8005,7 +8017,7 @@ function walk(dt){
   // la voiture est un obstacle à pied
   const dessous=MWPHYS.repousserPoint(MWPHYS.rectangle(S.car,carSpec()),x,z,.42);
   x=dessous.x;z=dessous.z;
-  const r=pushOut(x,z,.42);P.x=clamp(r.x,-HALF,HALF);P.z=clamp(r.z,-HALF,HALF);}}
+  const r=pushOut(x,z,.42);P.x=clamp(r.x,WB.x0,WB.x1);P.z=clamp(r.z,WB.z0,WB.z1);}}
 /* ── aides à la conduite : anti-patinage, correcteur de trajectoire, freinage stable (réglage du menu, mémorisé) ── */
 const CLE_AIDES='bea.meca.aides';
 api.aides={on:true};
@@ -8018,8 +8030,10 @@ const phys=MWPHYS.state(0,0,0);   /* état dynamique de la voiture du joueur ; l
 let specVoiture=null,specCle='';
 function carSpec(){
  const ud=(carObj&&carObj.userData)||{},d=api.drv;
- const cle=[ud.mdl,ud.L,ud.W,ud.WB,d.vm,d.acc,d.brk,d.turn,d.eng].join('|');
- if(cle!==specCle){specCle=cle;specVoiture=MWPHYS.spec(ud,d);}
+ /* [régions] sur autoroute et nationale la vitesse maxi de la voiture est relevée (api.vmFactor, js/45r) : en ville elle reste celle d'origine */
+ const f=api.vmFactor?api.vmFactor():1,eff=f===1?d:Object.assign({},d,{vm:d.vm*f});
+ const cle=[ud.mdl,ud.L,ud.W,ud.WB,eff.vm,d.acc,d.brk,d.turn,d.eng].join('|');
+ if(cle!==specCle){specCle=cle;specVoiture=MWPHYS.spec(ud,eff);}
  return specVoiture;}
 api.carSpec=carSpec;
 function resetPhys(){phys.u=phys.w=phys.r=phys.steer=phys.ax=phys.ay=0;}
@@ -8028,7 +8042,7 @@ function drive(dt){
  phys.x=S.car.x;phys.z=S.car.z;phys.ry=S.car.ry;phys.u=car.v;
  MWPHYS.step(phys,spec,{gaz:my,volant:mx,frein:!!keys.brake,aides:api.aides.on},dt);
  const choc=MWPHYS.collisions(phys,spec,pushOut);
- S.car.x=clamp(phys.x,-HALF,HALF);S.car.z=clamp(phys.z,-HALF,HALF);S.car.ry=phys.ry;
+ S.car.x=clamp(phys.x,WB.x0,WB.x1);S.car.z=clamp(phys.z,WB.z0,WB.z1);S.car.ry=phys.ry;
  car.v=phys.u;car.steer=phys.steer;car.choc=choc.vitesse;
  P.x=S.car.x;P.z=S.car.z;P.ry=S.car.ry;}
 /* Poignées de test : la voiture du joueur (ou un piéton) posée en (x, z) touche-t-elle un obstacle fixe ? */
@@ -8069,19 +8083,22 @@ const mapCol=z=>'#'+z.col.toString(16).padStart(6,'0');
 function drawMap(c,cx,cz,sc,names,fs,mini){
  const W=c.width,H=c.height,x=c.getContext('2d'),X=wx=>W/2+(wx-cx)*sc,Y=wz=>H/2+(wz-cz)*sc;
  x.fillStyle='#6f9a4a';x.fillRect(0,0,W,H);
- x.fillStyle='#d7d7d2';for(const r of RZ) x.fillRect(0,Y(r-10),W,20*sc);for(const r of RX) x.fillRect(X(r-10),0,20*sc,H);
- x.fillStyle='#4a4d52';for(const r of RZ) x.fillRect(0,Y(r-7),W,14*sc);for(const r of RX) x.fillRect(X(r-7),0,14*sc,H);
+ const mc={x,X,Y,sc,W,H,mini,fs,cx,cz,names};
+ if(api.mapUnder){try{api.mapUnder(mc);}catch(e){console.error('Carte (fond) : '+e);}} /* [régions] terrains, mer, routes et autoroute des régions */
+ const CE=300; /* la ville s'arrête à 300 m du centre : ses rues ne traversent pas toute la carte du monde */
+ x.fillStyle='#d7d7d2';for(const r of RZ) x.fillRect(X(-CE),Y(r-10),2*CE*sc,20*sc);for(const r of RX) x.fillRect(X(r-10),Y(-CE),20*sc,2*CE*sc);
+ x.fillStyle='#4a4d52';for(const r of RZ) x.fillRect(X(-CE),Y(r-7),2*CE*sc,14*sc);for(const r of RX) x.fillRect(X(r-7),Y(-CE),14*sc,2*CE*sc);
  // axe des rues (pointillés)
  x.save();x.strokeStyle='rgba(235,230,200,.55)';x.lineWidth=Math.max(1,sc*.5);x.setLineDash([Math.max(3,5*sc),Math.max(3,5*sc)]);
- for(const r of RZ){x.beginPath();x.moveTo(0,Y(r));x.lineTo(W,Y(r));x.stroke();}for(const r of RX){x.beginPath();x.moveTo(X(r),0);x.lineTo(X(r),H);x.stroke();}x.restore();
- // noms de rues (grande carte seulement)
- if(names&&!mini){x.save();x.font='bold '+Math.max(9,Math.round(fs*.85))+'px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#f4f1d8';
+ for(const r of RZ){x.beginPath();x.moveTo(X(-CE),Y(r));x.lineTo(X(CE),Y(r));x.stroke();}for(const r of RX){x.beginPath();x.moveTo(X(r),Y(-CE));x.lineTo(X(r),Y(CE));x.stroke();}x.restore();
+ // noms de rues (grande carte seulement, assez zoomée)
+ if(names&&!mini&&sc>=.6){x.save();x.font='bold '+Math.max(9,Math.round(fs*.85))+'px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillStyle='#f4f1d8';
   RZ.forEach((r,i)=>{for(const tx of [-215,-75,75,215]){const px=X(tx),py=Y(r);if(px<30||px>W-30) continue;x.fillText(STREETS.ew[i],px,py);}});
   RX.forEach((r,i)=>{for(const tz of [-215,-75,75,215]){const px=X(r),py=Y(tz);if(py<30||py>H-30) continue;x.save();x.translate(px,py);x.rotate(-Math.PI/2);x.fillText(STREETS.ns[i],0,0);x.restore();}});x.restore();}
  for(const z of zones){x.fillStyle=mapCol(z);x.fillRect(X(z.x-z.w/2),Y(z.z-z.d/2),z.w*sc,z.d*sc);x.strokeStyle='#10233d';x.lineWidth=1;x.strokeRect(X(z.x-z.w/2),Y(z.z-z.d/2),z.w*sc,z.d*sc);
   if(z.mapTag==='À vendre'||z.mapTag==='À vous'){x.save();x.strokeStyle=z.mapTag==='À vous'?'#ffd24a':'#33e08a';x.lineWidth=2.5;if(z.mapTag!=='À vous') x.setLineDash([5,3]);x.strokeRect(X(z.x-z.w/2)-1,Y(z.z-z.d/2)-1,z.w*sc+2,z.d*sc+2);x.restore();}} /* [immo] bâtiments à vendre (vert, pointillés) ou possédés (jaune) */
  // noms des lieux : biens immobiliers = pastilles numérotées + une seule légende ; autres lieux = étiquettes écartées (trait de rappel) ; objectif en jaune
- if(names){x.font='bold '+fs+'px sans-serif';x.textAlign='center';x.textBaseline='middle';
+ if(names&&(mini||sc>=.6)){x.font='bold '+fs+'px sans-serif';x.textAlign='center';x.textBaseline='middle';
   const mk0=S&&S.marker,placed=[],boxes=zones.map(z=>[X(z.x-z.w/2),Y(z.z-z.d/2),X(z.x+z.w/2),Y(z.z+z.d/2)]);
   const ov=(a,b)=>Math.max(0,Math.min(a[2],b[2])-Math.max(a[0],b[0]))*Math.max(0,Math.min(a[3],b[3])-Math.max(a[1],b[1]));
   const isImmo=z=>!!(z._d&&z._d.immo)&&z.id!==mk0,imm=zones.filter(isImmo);
@@ -8105,7 +8122,7 @@ function drawMap(c,cx,cz,sc,names,fs,mini){
     if(!mini){for(const rd of RZ) sc2+=ov(r,[0,Y(rd-9),W,Y(rd+9)])*.8;for(const rd of RX) sc2+=ov(r,[X(rd-9),0,X(rd+9),H])*.8;}
     if(r[0]<2||r[2]>W-2||r[1]<2||r[3]>H-2) sc2+=900;
     if(sc2<bs){bs=sc2;best=[px,py,r,off];}}
-   placed.push(best[2]);const px=best[0],py=best[1];
+   if(!best) continue;placed.push(best[2]);const px=best[0],py=best[1];
    if(best[3]>10){x.strokeStyle=obj?'#ffc820':'rgba(255,255,255,.8)';x.lineWidth=1.2;x.beginPath();x.moveTo(mx,my);x.lineTo(px,py);x.stroke();}
    if(obj){x.fillStyle='rgba(60,40,0,.92)';x.strokeStyle='#ffc820';x.lineWidth=2;x.beginPath();x.rect(px-w/2,py-h/2,w,h);x.fill();x.stroke();x.fillStyle='#ffe27a';x.fillText(nm,px,py+.5);}
    else{x.lineWidth=3;x.strokeStyle='rgba(10,20,35,.9)';x.strokeText(nm,px,py);x.fillStyle='#fff';x.fillText(nm,px,py);}}
@@ -8116,6 +8133,7 @@ function drawMap(c,cx,cz,sc,names,fs,mini){
    imm.forEach((z,k)=>{const yy=ly+lh*(k+1.7)+2;x.fillStyle=z.mapTag==='À vous'?'#ffd24a':'#2fc27a';x.beginPath();x.arc(lx+13,yy,5.5,0,7);x.fill();x.fillStyle='#10233d';x.font='bold '+(f-2)+'px sans-serif';x.textAlign='center';x.fillText(String(k+1),lx+13,yy+.5);
     x.textAlign='left';x.font=f+'px sans-serif';x.fillStyle=z.mapTag==='À vous'?'#ffe9a0':'#e8fff2';x.fillText(z.court+(z.mapTag==='À vous'?' · à vous':''),lx+24,yy+.5);});
    x.textAlign='center';}}
+ if(api.mapOver){try{api.mapOver(mc);}catch(e){console.error('Carte (noms) : '+e);}} /* [régions] noms des régions et des routes */
  // voiture
  x.fillStyle='#3a8aff';x.beginPath();x.arc(X(S.car.x),Y(S.car.z),Math.max(3,2.2*sc),0,7);x.fill();
  // [réseau] ami
@@ -8133,15 +8151,24 @@ function drawMap(c,cx,cz,sc,names,fs,mini){
  else{const nx=W-24,ny=26;x.fillStyle='rgba(10,20,35,.8)';x.beginPath();x.arc(nx,ny,16,0,7);x.fill();x.fillStyle='#fff';x.fillText('N',nx,ny+6);x.fillStyle='#ff6a4a';x.beginPath();x.moveTo(nx,ny-12);x.lineTo(nx-4,ny-2);x.lineTo(nx+4,ny-2);x.closePath();x.fill();
   const L=100*sc,bx=14,by=H-16;x.fillStyle='rgba(10,20,35,.8)';x.fillRect(bx-6,by-16,L+12,28);x.fillStyle='#fff';x.fillRect(bx,by+2,L,3);x.fillRect(bx,by-2,2,9);x.fillRect(bx+L-2,by-2,2,9);x.fillText('100 m',bx+L/2,by-8);}
  x.restore();}
-function drawBig(){const c=ui.big;drawMap(c,0,0,c.width/(HALF*2+20),true,Math.max(9,Math.round(c.width/52)));}
-function drawMini(){const c=ui.mini;drawMap(c,P.x,P.z,c.width/200,true,8,true);}
+/* [régions] vue de la grande carte : api.mapViews = [{id, nom, cx, cz, span}] (monde, ville, régions) ; api.mapViewId choisit celle qui s'affiche */
+api.mapViews=[{id:'ville',nom:'Centre-ville',cx:0,cz:0,span:HALF*2+20}];api.mapViewId='ville';
+api.setMapView=id=>{if(api.mapViews.some(v=>v.id===id)) api.mapViewId=id;if(mapOpen){renderMapViews();drawBig();}};
+function mapView(){return api.mapViews.find(v=>v.id===api.mapViewId)||api.mapViews[0];}
+function renderMapViews(){
+ if(!ui||!ui.mapv) return;const cle=api.mapViews.map(v=>v.id).join()+'|'+api.mapViewId;if(ui.mapv.dataset.cle===cle) return;ui.mapv.dataset.cle=cle;
+ ui.mapv.innerHTML=api.mapViews.map(v=>'<button type="button" class="mw-mv'+(v.id===api.mapViewId?' on':'')+'" data-v="'+v.id+'">'+v.nom+'</button>').join('');}
+function drawBig(){const c=ui.big,v=mapView(),sp=Math.max(v.span,v.spanZ||0);drawMap(c,v.cx,v.cz,c.width/sp,true,Math.max(9,Math.round(c.width/52)));}
+function drawMini(){const c=ui.mini;drawMap(c,P.x,P.z,c.width/(api.miniSpan?api.miniSpan():200),true,8,true);} /* [régions] api.miniSpan() : largeur visible (m), plus grande sur autoroute */
 /* [ville] guidage : flèche + nom + distance vers le repère jaune, sous la mini-carte */
 let guideTxt='';
 function updateGuide(){if(!ui||!ui.guide) return;const m=markerPos();
  if(!m){if(!ui.guide.hidden) ui.guide.hidden=true;return;}
- const dx=m.x-P.x,dz=m.z-P.z,d=Math.hypot(dx,dz),sn=Math.sin(P.ry),cs=Math.cos(P.ry),fw=dx*sn+dz*cs,rt=-dx*cs+dz*sn;
+ /* [régions] guidage entre régions : le module js/45r donne la prochaine étape par la route (api.guideHook) ; sinon, ligne droite */
+ let g=null;if(api.guideHook){try{g=api.guideHook(P.x,P.z,m.x,m.z);}catch(e){g=null;}}
+ const wx=g?g.x:m.x,wz=g?g.z:m.z,dx=wx-P.x,dz=wz-P.z,d=g?g.total:Math.hypot(m.x-P.x,m.z-P.z),sn=Math.sin(P.ry),cs=Math.cos(P.ry),fw=dx*sn+dz*cs,rt=-dx*cs+dz*sn;
  const ang=Math.atan2(rt,fw)*180/Math.PI,z=typeof S.marker==='string'?zById[S.marker]:null;
- const nom=S.markerLabel||(z?z.court:'Repère'),txt=nom+' · '+(d<10?'ici':d<1000?Math.round(d/5)*5+' m':(d/1000).toFixed(1).replace('.',',')+' km');
+ const nom=S.markerLabel||(z?z.court:'Repère'),txt=(g&&g.via?g.via+' · ':'')+nom+' · '+(d<10?'ici':d<1000?Math.round(d/5)*5+' m':(d/1000).toFixed(1).replace('.',',')+' km');
  if(ui.guide.hidden) ui.guide.hidden=false;
  ui.garr.style.transform='rotate('+ang.toFixed(0)+'deg)';ui.garr.style.opacity=d<10?.3:1;
  if(txt!==guideTxt){guideTxt=txt;ui.gtxt.textContent=txt;}}
@@ -8184,7 +8211,7 @@ function frame(t){
  // HUD
  const ts=api.timeStr();if(ts!==hudTime){hudTime=ts;ui.time.textContent=ts;}
  const ms=fmt(S.money);if(ms!==hudMoney){hudMoney=ms;ui.money.textContent=ms;}
- if(P.inCar){ui.speed.hidden=false;ui.speed.textContent=Math.round(Math.abs(car.v)*3.6)+' km/h';}else if(!ui.speed.hidden) ui.speed.hidden=true;
+ if(P.inCar){ui.speed.hidden=false;ui.speed.textContent=Math.round(Math.abs(car.v)*3.6)+' km/h'+(api.limitText?api.limitText():'');}else if(!ui.speed.hidden) ui.speed.hidden=true;
  if(t-mapT>(mapOpen?120:260)){mapT=t;drawMini();if(mapOpen) drawBig();updateGuide();}
  /* jeu en pause derrière un panneau : la vue ne bouge plus, on la redessine à 10 images par seconde seulement */
  if(api.paused&&t-rdT<100){emit('tick',dt);return;}rdT=t;
@@ -14194,6 +14221,8 @@ D.tex=name=>{if(TXC[name]) return TXC[name];const c=GEN[name]();const t=new T.Ca
    draw(ctx,largeur,hauteur) dessine le panneau ; (x,y,z,ry) : centre et orientation (face vers +z local, tourné de ry) */
 const PLAQ=[],ATLAS=2048;
 D.plaque=(w,h,x,y,z,ry,draw,texW)=>{
+ /* après D.finish(), la page d'atlas en cours n'est plus dans BATCH : on la réinscrit pour que les panneaux ajoutés plus tard (régions, js/45r) soient fusionnés au prochain finish */
+ { const last=PLAQ[PLAQ.length-1]; if(last&&!BATCH.has(last.batch.key)) BATCH.set(last.batch.key,last.batch); }
  const tw=Math.round(texW||512),th=Math.max(8,Math.round(tw*h/w)),pad=2;
  let pg=PLAQ[PLAQ.length-1];
  const place=p=>{if(p.x+tw+pad>ATLAS){p.x=pad;p.y+=p.rowH+pad;p.rowH=0;}return p.y+th+pad<=ATLAS;};
@@ -14211,7 +14240,7 @@ D.canvasTex=(w,h,fn)=>{const c=canv(w,h);fn(c.getContext('2d'),w,h);const t=new 
 
 /* ═══════════ Matériaux ═══════════ */
 const MDEF={
- asph:{map:'asph',ts:8,recv:1},walk:{map:'walk',ts:3,recv:1},paving:{map:'paving',ts:2.4,recv:1},
+ asph:{map:'asph',ts:8,recv:1},grassB:{map:'grass',ts:6,recv:1,poly:-1},concB:{map:'conc',ts:4,cast:1,recv:1,poly:-1},asphB:{map:'asph',ts:8,recv:1,poly:-1},walk:{map:'walk',ts:3,recv:1},paving:{map:'paving',ts:2.4,recv:1},
  plaster:{map:'plaster',ts:4,cast:1,recv:1},brick:{map:'brick',ts:2.4,cast:1,recv:1},stone:{map:'stone',ts:3,cast:1,recv:1},conc:{map:'conc',ts:4,cast:1,recv:1},
  tiles:{map:'tiles',ts:2,cast:1,recv:1,side:2},roofflat:{map:'roofflat',ts:4,cast:1,recv:1},
  floorconc:{map:'floorconc',ts:6,recv:1},floortile:{map:'floortile',ts:4.8,recv:1},epoxy:{map:'epoxy',ts:5,recv:1},ceil:{map:'ceil',ts:2.4,recv:1},
@@ -15061,12 +15090,12 @@ function building(o){
  if(o.balcony&&lay!=='far'&&fl>=2){const bw=Math.min(len*.5,6),y=fh;det('conc').box(bw,.13,1.1,...at(0,y,.55),0xcfcbc2,ry);
   det('plain').box(bw,.08,.05,...at(0,y+1.0,1.07),0x2c3036,ry);for(let i=0;i<=Math.round(bw/.5);i++){det('plain').box(.04,.95,.04,...at(-bw/2+i*(bw/Math.round(bw/.5)),y+.55,1.07),0x2c3036,ry);}}
 }
-H.building=building;
+H.building=building;H.randomBuilding=o=>randomBuilding(o);
 
 /* parvis : dallage entre le trottoir et la façade */
 function parvis(cx,cz,w,d,front,sid){const f=FACES[front];
- if(f.nz){const fz=cz+f.nz*d/2,edge=f.nz<0?pickEdge(fz,RZ,-1):pickEdge(fz,RZ,1);const len=Math.abs(edge-fz);if(len>.1) core('paving').box(w,.13,len,cx,.065,(fz+edge)/2);}
- else{const fxx=cx+f.nx*w/2,edge=f.nx<0?pickEdge(fxx,RX,-1):pickEdge(fxx,RX,1);const len=Math.abs(edge-fxx);if(len>.1) core('paving').box(len,.13,d,(fxx+edge)/2,.065,cz);}}
+ if(f.nz){const fz=cz+f.nz*d/2,edge=f.nz<0?pickEdge(fz,RZ,-1):pickEdge(fz,RZ,1);const len=Math.abs(edge-fz);if(len>.1&&len<40) core('paving').box(w,.13,len,cx,.065,(fz+edge)/2);}
+ else{const fxx=cx+f.nx*w/2,edge=f.nx<0?pickEdge(fxx,RX,-1):pickEdge(fxx,RX,1);const len=Math.abs(edge-fxx);if(len>.1&&len<40) core('paving').box(len,.13,d,(fxx+edge)/2,.065,cz);}}
 function pickEdge(v,cs,dir){let best=null;for(const c of cs){const e=dir<0?c+10:c-10;if(dir<0?(e<=v+.01&&(best==null||e>best)):(e>=v-.01&&(best==null||e<best))) best=e;}return best==null?v:best;}
 H.parvis=parvis;
 
@@ -15156,7 +15185,7 @@ D.rueGaree=rueGaree;
  const tick=(horiz,r,sd,t)=>{const k=horiz+'|'+r+'|'+sd+'|'+Math.round(t);if(bays.has(k)) return;bays.add(k);
   if(horiz) flat(.12,1.95,t,r+sd*5.55,WH);else flat(1.95,.12,r+sd*5.55,t,WH);};
  const row=(horiz,r,sd,t0,n)=>{for(let i=0;i<=n;i++){const t=t0+i*5.4;if(near(t,horiz?RX:RZ,14)) continue;tick(horiz,r,sd,t);}};
- for(const q of zones){if(!q.door||q._d.interior&&q.type==='terrain') continue;if(q._d.immo&&q.type!=='garage'&&q.type!=='usine') continue;
+ for(const q of zones){if(q.region||!q.door||q._d.interior&&q.type==='terrain') continue;if(q._d.immo&&q.type!=='garage'&&q.type!=='usine') continue;
   let best=null,bd=1e9;for(const r of RZ){const d=Math.abs(q.door.z-r);if(d<bd&&d<17){bd=d;best=[true,r,Math.sign(q.door.z-r)||1,q.door.x];}}
   for(const r of RX){const d=Math.abs(q.door.x-r);if(d<bd&&d<17){bd=d;best=[false,r,Math.sign(q.door.x-r)||1,q.door.z];}}
   if(!best) continue;const [h,r,sd,c]=best;row(h,r,sd,c-10.8,4);
@@ -15257,11 +15286,11 @@ const ZB={
  loge4:()=>({wall:'stone',tint:0xffffff,roof:'gable',roofTint:0xa8a8b0,rh:2.2,floors:2,sill:true,lintel:true,balcony:true,doorCol:0x1c1c22,trim:0x1c1c22,chimney:true,ww:1.3,wh:1.8,sp:3.4}),
  usine1:()=>({wall:'conc',tint:0xd8d6cc,roof:'flat',parapet:0x5a5f66,floors:2,door:false,ww:2.2,wh:1.1,sp:5,clutter:true,corn:0x5a5f66,litP:.3}),
  usine2:()=>({wall:'conc',tint:0xc8ccd2,roof:'flat',parapet:0x4a5058,floors:3,door:false,ww:2.6,wh:1.2,sp:6,clutter:true,corn:0x4a5058,litP:.35})};
-for(const z of zones){if(z.type==='garage'||z.type==='terrain') continue;const d=z._d,c=ZB[z.id]?ZB[z.id]():{},front=H.zoneFront(z);
+for(const z of zones){if(z.region||z.type==='garage'||z.type==='terrain') continue;const d=z._d,c=ZB[z.id]?ZB[z.id]():{},front=H.zoneFront(z);
  const o=Object.assign({x:z.x,z:z.z,H:d.H,front,floors:c.floors},c);o.w=z.w;o.d=z.d;
  building(o);parvis(z.x,z.z,z.w,z.d,front);}
 /* ═══════ Immobilier (js/52) : enseignes, jardins, quais et cheminées ═══════ */
-for(const z of zones){if(!z._d.immo||z.type==='garage') continue;
+for(const z of zones){if(z.region||!z._d.immo||z.type==='garage') continue;
  const d=z._d,out={x:-z.n.x,z:-z.n.z},ry=Math.atan2(out.x,out.z),fw=(z.side==='E'||z.side==='W')?z.d:z.w,dp=(z.side==='E'||z.side==='W')?z.w:z.d;
  const Lp=D.L(core('plain'),z.door.x,z.door.z,ry,0),Ld=D.L(det('plain'),z.door.x,z.door.z,ry,0),Lc=D.L(core('conc'),z.door.x,z.door.z,ry,0),W=(lx,lz)=>Lp.w(lx,lz);
  const name=z.court.toUpperCase();
@@ -15621,7 +15650,9 @@ function garage(z){
  /* repères (étagère, établi, servante, accueil) et équipements propres à chaque garage : js/45g-meca-ateliers.js */
  if(MWD.ateliers) MWD.ateliers(z,{ctx,D,st,P,core,det,loc,ryO,hx,dp,w,Hh,GW,signPlane,signDraw,addCol,lounge,showcar,pick,R,sansF});
 }
-for(const z of zones) if(z.type==='garage') garage(z);
+for(const z of zones) if(z.type==='garage'&&!z.region) garage(z);
+/* [régions] intérieur d'un garage ajouté après coup (js/45r2…) : st = style comme les entrées de ST ci-dessus */
+D.garageOne=(z,style)=>{ST[z.id]=style;garage(z);};
 
 /* ═══════ Entrées et enseignes des autres bâtiments ═══════ */
 const sans=sansF;
@@ -15696,7 +15727,7 @@ function other(z){
   Ld.box(2.2,.5,.1,8,.25,2.0,0x888);for(let i=0;i<5;i++) Ld.box(.05,.5,.35,7.0+i*.5,.3,2.0,0x555);
   const tr=D.B('detail','plain');}
 }
-for(const z of zones) if(z.type!=='garage'&&z.type!=='terrain') other(z);
+for(const z of zones) if(z.type!=='garage'&&z.type!=='terrain'&&!z.region) other(z);
 
 /* ═══════ Terrain industriel à vendre ═══════ */
 {const z=ctx.zones.find(q=>q.id==='terrain');if(z){const d=z._d,L=z.loc,hx=d.w/2,dp=d.d,out={x:-z.n.x,z:-z.n.z},ry=Math.atan2(out.x,out.z);
@@ -15902,6 +15933,1843 @@ MWD.ateliers=(z,k)=>{
 /* test de parcours : le cercle (x,z,r) est-il libre de tout obstacle ? */
 const libre=(x,zz,r)=>{const W=MW.walls||[];for(const w of W){const cx=Math.max(w[0],Math.min(x,w[2])),cz=Math.max(w[1],Math.min(zz,w[3]));if((x-cx)**2+(zz-cz)**2<r*r) return false;}return true;};
 return {REPERES,libre};
+})();
+
+/* ───────────── Mode « Mécanicien » — RÉGIONS : outils de construction (chemins, rubans de route, glissières, arbres) ─────────────
+   Boîte à outils partagée par les régions (js/45r1 à 45r4), l'autoroute (js/45ra) et le réseau routier (js/45rn).
+   Tout passe par les lots fusionnés du décor (MWD.B) : une région entière tient en quelques appels de dessin.
+
+   Conventions : repère de js/40 (x est, z sud, y haut). Un chemin est une suite de points [x, z] ; son abscisse `s` est la longueur
+   parcourue (m). Le décalage latéral `o` se compte positivement vers la DROITE du sens de parcours (vers le sud quand on roule vers l'est).
+
+   ═══ API `MWRT` ═══
+   MWRT.path(pts)                       chemin : {pts, len, at(s) → {x, z, tx, tz}, pos(s, o) → [x, z], project(x, z) → {s, d, o, x, z},
+                                        sub(s0, s1), rev(), offset(o) → nouveau chemin décalé de o}
+   MWRT.arc(cx, cz, r, a0, a1, n)       points d'un arc (angle a : x = cx + r·cos a, z = cz + r·sin a) ; a décroissant = sens anti-horaire à l'écran
+   MWRT.bez(p0, p1, p2, p3, n)          courbe de Bézier cubique ; MWRT.fillet(pts, r) arrondit les angles d'une ligne brisée
+   MWRT.ribbon(P, bandes, o)            ruban de route le long de P ; bandes = [{a, b, mat, col, y}] (décalages a < b, matière du décor, couleur,
+                                        hauteur) ; o = {step, s0, s1, layer}. Les marquages sont des bandes de matière 'mark'.
+   MWRT.line(P, off, larg, col, o)      trait continu ; MWRT.dashes(P, off, larg, trait, vide, col, o) trait discontinu
+   MWRT.rail(P, off, o)                 glissière métallique (rail + poteaux) ; MWRT.wall(P, off, h, larg, col, o) muret ou barrière en béton
+   MWRT.trees(pts, o) / MWRT.tree(x, z, s, kind)   arbres (les mêmes que ceux de la ville) ; MWRT.forest(box, n, rnd, o)
+   MWRT.sign(x, z, ry, w, h, draw, o)   panneau sur deux poteaux, dessiné par draw(ctx, largeur, hauteur) ; MWRT.portal(P, s, larg, panneaux, o) portique
+   MWRT.box(B, x, z, w, d, h, col, ry)  raccourci : boîte posée au sol, centrée en x, z
+   MWRT.mat(nom)                        échelle de texture d'une matière (m par motif) */
+const MWRT = (() => {
+  const D = MWD, PI = Math.PI;
+  const api = {};
+  const SIGNY = 0.06;
+  const hyp = Math.hypot;
+
+  /* ═══════════ Chemins ═══════════ */
+  function path(pts) {
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + hyp(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const len = cum[cum.length - 1];
+    const P = { pts, cum, len };
+    /* segment contenant l'abscisse s (recherche dichotomique) */
+    const seg = s => {
+      let a = 0, b = pts.length - 2;
+      if (b < 0) return 0;
+      while (a < b) {
+        const m = (a + b + 1) >> 1;
+        if (cum[m] <= s) a = m; else b = m - 1;
+      }
+      return a;
+    };
+    P.at = s => {
+      s = s < 0 ? 0 : s > len ? len : s;
+      const i = seg(s), A = pts[i], B = pts[Math.min(i + 1, pts.length - 1)], l = cum[i + 1] - cum[i] || 1;
+      const u = (s - cum[i]) / l, tx = (B[0] - A[0]) / l, tz = (B[1] - A[1]) / l;
+      return { x: A[0] + (B[0] - A[0]) * u, z: A[1] + (B[1] - A[1]) * u, tx, tz };
+    };
+    /* tangente lissée (bissectrice aux sommets) : sert à décaler un point sans casser les virages */
+    P.tan = s => {
+      const e = 0.6, a = P.at(Math.max(0, s - e)), b = P.at(Math.min(len, s + e));
+      let tx = b.x - a.x, tz = b.z - a.z;
+      const l = hyp(tx, tz) || 1;
+      return [tx / l, tz / l];
+    };
+    P.pos = (s, o) => {
+      const p = P.at(s), t = P.tan(s);
+      /* a = demi-angle de la brisure : on agrandit le décalage pour garder la largeur constante */
+      const c = Math.max(0.55, t[0] * p.tx + t[1] * p.tz);
+      const k = o / c;
+      return [p.x - t[1] * k, p.z + t[0] * k];
+    };
+    P.project = (x, z) => {
+      let best = null;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const A = pts[i], B = pts[i + 1], l = cum[i + 1] - cum[i];
+        if (l < 1e-6) continue;
+        const ux = (B[0] - A[0]) / l, uz = (B[1] - A[1]) / l;
+        const t = Math.max(0, Math.min(l, (x - A[0]) * ux + (z - A[1]) * uz));
+        const px = A[0] + ux * t, pz = A[1] + uz * t, d = hyp(x - px, z - pz);
+        if (!best || d < best.d) best = { s: cum[i] + t, d, o: -(x - px) * uz + (z - pz) * ux, x: px, z: pz };
+      }
+      return best || { s: 0, d: hyp(x - pts[0][0], z - pts[0][1]), o: 0, x: pts[0][0], z: pts[0][1] };
+    };
+    P.sub = (s0, s1) => {
+      s0 = Math.max(0, s0); s1 = Math.min(len, s1);
+      const out = [];
+      const a = P.at(s0);
+      out.push([a.x, a.z]);
+      for (let i = 1; i < pts.length - 1; i++) if (cum[i] > s0 + 0.01 && cum[i] < s1 - 0.01) out.push(pts[i]);
+      const b = P.at(s1);
+      out.push([b.x, b.z]);
+      return path(out);
+    };
+    P.rev = () => path(pts.slice().reverse());
+    P.offset = o => {
+      const out = [], st = stations(P, 6);
+      for (const s of st) out.push(P.pos(s, o));
+      return path(out);
+    };
+    return P;
+  }
+  /* abscisses d'échantillonnage : au plus `step` mètres entre deux, et un échantillon à chaque sommet */
+  function stations(P, step, s0, s1) {
+    s0 = s0 || 0; s1 = s1 == null ? P.len : s1;
+    const out = [s0];
+    let cur = s0;
+    const cuts = P.cum.filter(c => c > s0 + 0.01 && c < s1 - 0.01).concat([s1]);
+    for (const c of cuts) {
+      const n = Math.max(1, Math.ceil((c - cur) / step));
+      for (let k = 1; k <= n; k++) out.push(cur + (c - cur) * k / n);
+      cur = c;
+    }
+    return out;
+  }
+  api.path = path; api.stations = stations;
+
+  api.arc = (cx, cz, r, a0, a1, n) => {
+    n = n || Math.max(4, Math.ceil(Math.abs(a1 - a0) * r / 5));
+    const out = [];
+    for (let i = 0; i <= n; i++) {
+      const a = a0 + (a1 - a0) * i / n;
+      out.push([cx + r * Math.cos(a), cz + r * Math.sin(a)]);
+    }
+    return out;
+  };
+  api.bez = (p0, p1, p2, p3, n) => {
+    n = n || 12;
+    const out = [];
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, u = 1 - t;
+      const a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+      out.push([a * p0[0] + b * p1[0] + c * p2[0] + d * p3[0], a * p0[1] + b * p1[1] + c * p2[1] + d * p3[1]]);
+    }
+    return out;
+  };
+  /* arrondit les angles d'une ligne brisée avec des arcs de rayon r (limité par la longueur des côtés) */
+  api.fillet = (pts, r) => {
+    if (pts.length < 3) return pts.slice();
+    const out = [pts[0]];
+    for (let i = 1; i < pts.length - 1; i++) {
+      const A = pts[i - 1], B = pts[i], C = pts[i + 1];
+      const l1 = hyp(B[0] - A[0], B[1] - A[1]), l2 = hyp(C[0] - B[0], C[1] - B[1]);
+      const u1 = [(A[0] - B[0]) / l1, (A[1] - B[1]) / l1], u2 = [(C[0] - B[0]) / l2, (C[1] - B[1]) / l2];
+      const cosT = Math.max(-1, Math.min(1, u1[0] * u2[0] + u1[1] * u2[1])), th = Math.acos(cosT);
+      if (th > PI - 0.02 || th < 0.02) { out.push(B); continue; }
+      let t = r / Math.tan(th / 2);
+      t = Math.min(t, l1 * 0.48, l2 * 0.48);
+      const P0 = [B[0] + u1[0] * t, B[1] + u1[1] * t], P3 = [B[0] + u2[0] * t, B[1] + u2[1] * t];
+      const k = t * 0.55;
+      out.push(...api.bez(P0, [P0[0] - u1[0] * k, P0[1] - u1[1] * k], [P3[0] - u2[0] * k, P3[1] - u2[1] * k], P3, 8));
+    }
+    out.push(pts[pts.length - 1]);
+    return out;
+  };
+
+  /* ═══════════ Rubans ═══════════ */
+  const tsOf = {};
+  api.mat = nom => {
+    if (tsOf[nom] == null) tsOf[nom] = (D.mat(nom).userData.ts) || 4;
+    return tsOf[nom];
+  };
+  /* ruban : pour chaque pas, un quadrilatère par bande. Les UV sont la projection monde (continuité avec le reste du décor). */
+  api.ribbon = (P, bandes, o) => {
+    o = o || {};
+    const st = stations(P, o.step || 10, o.s0, o.s1), layer = o.layer || 'core';
+    const rows = st.map(s => ({ s, p: bandes.map(b => [P.pos(s, b.a), P.pos(s, b.b)]) }));
+    for (let i = 0; i < rows.length - 1; i++) {
+      for (let k = 0; k < bandes.length; k++) {
+        const b = bandes[k], y = b.y == null ? 0.05 : b.y, ts = b.mat === 'mark' ? 1 : api.mat(b.mat);
+        const r0 = rows[i].p[k], r1 = rows[i + 1].p[k];
+        const v = (q, yy) => [q[0], yy, q[1]];
+        const uv = q => [q[0] / ts, q[1] / ts];
+        D.B(layer, b.mat).quadP(v(r0[0], y), v(r0[1], y), v(r1[1], y), v(r1[0], y), b.col == null ? null : b.col,
+          [uv(r0[0]), uv(r0[1]), uv(r1[1]), uv(r1[0])], [0, 1, 0]);
+      }
+    }
+  };
+  /* trait continu de largeur larg centré sur le décalage off */
+  api.line = (P, off, larg, col, o) => {
+    o = o || {};
+    api.ribbon(P, [{ a: off - larg / 2, b: off + larg / 2, mat: 'mark', col, y: o.y || SIGNY }], Object.assign({ step: 12 }, o));
+  };
+  /* trait discontinu : `trait` mètres tracés puis `vide` mètres vides */
+  api.dashes = (P, off, larg, trait, vide, col, o) => {
+    o = o || {};
+    const s1 = o.s1 == null ? P.len : o.s1;
+    for (let s = (o.s0 || 0) + (o.phase || 0); s < s1 - 0.5; s += trait + vide) {
+      api.ribbon(P, [{ a: off - larg / 2, b: off + larg / 2, mat: 'mark', col, y: o.y || SIGNY }],
+        { step: 6, s0: s, s1: Math.min(s1, s + trait), layer: o.layer });
+    }
+  };
+  /* élément linéaire fait de boîtes orientées (glissière, muret) : une boîte par pas */
+  function lineBoxes(P, off, o, fn) {
+    const st = stations(P, o.step || 4, o.s0, o.s1);
+    for (let i = 0; i < st.length - 1; i++) {
+      const a = P.pos(st[i], off), b = P.pos(st[i + 1], off);
+      const l = hyp(b[0] - a[0], b[1] - a[1]);
+      if (l < 0.05) continue;
+      fn((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, l, Math.atan2(b[0] - a[0], b[1] - a[1]), a, b);
+    }
+  }
+  api.rail = (P, off, o) => {
+    o = o || {};
+    const layer = o.layer || 'core', pl = D.B(layer, 'plain'), dt = D.B(o.postLayer || layer, 'plain');
+    lineBoxes(P, off, Object.assign({ step: 4 }, o), (x, z, l, ry, a) => {
+      pl.box(0.12, 0.32, l + 0.02, x, 0.62, z, o.col == null ? 0xb9bdc2 : o.col, ry);
+      dt.box(0.1, 0.62, 0.1, a[0], 0.31, a[1], 0x5a5f66, ry);
+    });
+  };
+  api.wall = (P, off, h, larg, col, o) => {
+    o = o || {};
+    const pl = D.B(o.layer || 'core', o.mat || 'conc');
+    lineBoxes(P, off, Object.assign({ step: 6 }, o), (x, z, l, ry) => {
+      pl.box(larg, h, l + 0.04, x, h / 2, z, col == null ? 0xc9c9c4 : col, ry);
+    });
+  };
+
+  /* ═══════════ Végétation ═══════════ */
+  api.tree = (x, z, s, kind) => D.H.tree(x, z, s, kind);
+  api.trees = (pts, o) => { for (const p of pts) api.tree(p[0], p[1], (o && o.s) || 1, o && o.kind); };
+  /* forêt : n arbres dans la boîte [x0, z0, x1, z1] hors des zones données par `ok(x, z)` */
+  api.forest = (box, n, rnd, o) => {
+    o = o || {};
+    let k = 0, tries = 0;
+    while (k < n && tries++ < n * 8) {
+      const x = box[0] + rnd() * (box[2] - box[0]), z = box[1] + rnd() * (box[3] - box[1]);
+      if (o.ok && !o.ok(x, z)) continue;
+      api.tree(x, z, (o.smin || 0.8) + rnd() * ((o.smax || 1.5) - (o.smin || 0.8)), o.kind || (rnd() < 0.3 ? 'c' : 'r'));
+      if (o.cols) o.cols.push([x - 0.4, z - 0.4, x + 0.4, z + 0.4]);
+      k++;
+    }
+  };
+
+  /* ═══════════ Panneaux ═══════════ */
+  api.box = (B, x, z, w, d, h, col, ry) => B.box(w, h, d, x, h / 2, z, col, ry || 0);
+  /* panneau routier sur deux poteaux, tourné de ry (face vers (sin ry, cos ry)) ; draw(ctx, w, h) dessine l'image */
+  api.sign = (x, z, ry, w, h, draw, o) => {
+    o = o || {};
+    const y = o.y || 2.6, layer = o.layer || 'core', c = Math.cos(ry), s = Math.sin(ry);
+    const pl = D.B(layer, 'plain');
+    for (const k of [-1, 1]) pl.cyl(0.06, 0.06, y + h / 2, 6, x + c * k * (w / 2 - 0.3), (y + h / 2) / 2, z - s * k * (w / 2 - 0.3), 0x6a7076);
+    pl.box(w + 0.12, h + 0.12, 0.05, x - s * 0.04, y, z - c * 0.04, 0x3a3f46, ry);
+    D.plaque(w, h, x + s * 0.01, y, z + c * 0.01, ry, draw, o.texW || 384);
+  };
+  /* portique : deux montants de part et d'autre du chemin à l'abscisse s, poutre et panneaux dessinés sur la poutre */
+  api.portal = (P, s, larg, panneaux, o) => {
+    o = o || {};
+    const p = P.at(s), t = P.tan(s), ry = Math.atan2(t[0], t[1]), c = Math.cos(ry), sn = Math.sin(ry);
+    const pl = D.B('core', 'plain'), h = o.h || 6.2;
+    const side = k => [p.x + c * k * larg / 2, p.z - sn * k * larg / 2];
+    for (const k of [-1, 1]) { const q = side(k); pl.box(0.5, h, 0.5, q[0], h / 2, q[1], 0x8a8f96, ry); }
+    pl.box(larg + 0.5, 0.5, 0.5, p.x, h - 0.1, p.z, 0x8a8f96, ry);
+    const n = panneaux.length, pw = Math.min(5.5, (larg - 2) / n);
+    panneaux.forEach((pn, i) => {
+      const u = (i - (n - 1) / 2) * (pw + 0.4);
+      const x = p.x + c * u + sn * 0.3, z = p.z - sn * u + c * 0.3;
+      pl.box(pw + 0.1, 2.3, 0.06, x - sn * 0.04, h - 1.55, z - c * 0.04, 0x1d3f7a, ry);
+      D.plaque(pw, 2.2, x + sn * 0.0, h - 1.55, z + c * 0.0, ry, pn, 512);
+    });
+  };
+  return api;
+})();
+
+/* ───────────── Mode « Mécanicien » — RÉSEAU ROUTIER des régions : tronçons, carrefours, giratoires, voies de circulation ─────────────
+   Un réseau est un graphe : des NŒUDS (carrefours, bouts de route) reliés par des TRONÇONS (une ligne brisée ou courbe, une classe de route).
+   Ce module en tire trois choses, à partir des mêmes données :
+     · les SURFACES (chaussée, accotements, marquages, glissières, trottoirs) construites à la demande, tronçon par tronçon (MWRN.surface) ;
+     · les VOIES de circulation (une ligne par sens et par file, reliées entre elles par des raccords dans les carrefours), lues par js/53 ;
+     · les REQUÊTES (route sous un point, limitation de vitesse, largeur) lues par la conduite, la carte et le guidage.
+   Les voies sont calculées au chargement (peu de points) ; la géométrie, elle, n'est fabriquée que quand le joueur approche (js/45r).
+
+   Les chaussées de l'autoroute et des nationales utilisent la matière 'asphB' (décalage de polygone) : sur une route oblique, deux morceaux voisins
+   de lots différents ne scintillent pas et le test des surfaces superposées (44) les accepte.
+   Classes de route (MWRN.CLS) : autoroute (2×2 voies, terre-plein, glissières, 130 km/h), nationale (1×1, 80), dep (départementale, 1×1, 80),
+   rue (50, trottoirs), chemin (piste de terre, 30), bretelle (sens unique, 70), anneau (giratoire, sens unique, 30).
+
+   ═══ API `MWRN` ═══
+   MWRN.create(id, region)             nouveau réseau ; net.node(id, x, z, {clear, kind}) ; net.edge(id, a, b, {cls, via:[[x,z]…], name, limit, rails, fillet})
+                                       kind = 'plain' (carrefour), 'end' (bout de route), 'arm' (branche d'un giratoire)
+   MWRN.hub(net, {id, cx, cz, Ri, Ro, arms:[{ang, node}]})   giratoire : anneau, raccords des branches ; renvoie le hub
+   MWRN.armPoint(cx, cz, Ro, ang)      point où se termine une branche (à 3 m de l'anneau extérieur)
+   MWRN.edges / MWRN.lanes / MWRN.hubs   toutes les données (lecture) ; MWRN.CLS classes ; MWRN.finish(net) calcule voies, raccords, piétons
+   MWRN.surface(edge, s0, s1)          construit la chaussée du tronçon entre les abscisses s0 et s1 (dans les lots du décor, MWD.B)
+   MWRN.hubSurface(hub)                construit l'anneau, l'îlot et les arbres d'un giratoire
+   MWRN.nearest(x, z, marge)           {edge, s, d, o, half, cls} de la route la plus proche (ou null) ; MWRN.limitAt(x, z) limite en km/h ou null
+   Voie : {id, edge, kind: 'road'|'conn', pts, len, at(s), limit (km/h), cls, region, next:[voie…], yieldTo:[voie…], node}
+   Passage piéton : net.walk = {nodes:[{x,z}], edges:[{a, b, bx, bz}]} (trottoirs, boucles autour des îlots), lu par js/53 */
+const MWRN = (() => {
+  const D = MWD, PI = Math.PI, hyp = Math.hypot;
+  const RT = MWRT;
+  const api = { edges: [], lanes: [], hubs: [], nets: [] };
+
+  /* ═══════════ Classes de route ═══════════ */
+  /* half : demi-largeur totale de la plate-forme (pour savoir si on est « sur la route ») ; lanes : [décalage, sens] (décalage vers la droite du
+     tronçon pour le sens +1 ; les voies du sens −1 sont décalées symétriquement) ; clear : demi-largeur à dégager dans un carrefour */
+  const CLS = {
+    autoroute: { limit: 130, half: 12.6, clear: 12.6, lanes: [[4.35, 1], [7.85, 1], [-4.35, -1], [-7.85, -1]], nom: 'Autoroute' },
+    nationale: { limit: 80, half: 4.4, clear: 4.6, lanes: [[1.7, 1], [-1.7, -1]], nom: 'Route nationale' },
+    dep: { limit: 80, half: 3.6, clear: 4.0, lanes: [[1.5, 1], [-1.5, -1]], nom: 'Route départementale' },
+    rue: { limit: 50, half: 6.1, clear: 6.1, lanes: [[1.8, 1], [-1.8, -1]], nom: 'Rue' },
+    chemin: { limit: 30, half: 2.4, clear: 2.8, lanes: [[1.1, 1], [-1.1, -1]], nom: 'Chemin' },
+    bretelle: { limit: 70, half: 4.4, clear: 4.4, lanes: [[0, 1]], nom: 'Bretelle', oneway: true },
+    anneau: { limit: 30, half: 6, clear: 6, lanes: [[0, 1]], nom: 'Giratoire', oneway: true },
+  };
+  api.CLS = CLS;
+
+  /* ═══════════ Construction du graphe ═══════════ */
+  function create(id, region) {
+    const net = { id, region, nodes: new Map(), edges: [], lanes: [], walk: { nodes: [], edges: [] } };
+    net.node = (nid, x, z, o) => {
+      const n = Object.assign({ id: nid, x, z, clear: 0, kind: 'plain', edges: [], net }, o || {});
+      net.nodes.set(nid, n);
+      return n;
+    };
+    net.edge = (eid, a, b, o) => {
+      o = o || {};
+      const A = net.nodes.get(a), B = net.nodes.get(b), cls = CLS[o.cls || 'rue'];
+      let pts = [[A.x, A.z]].concat(o.via || [], [[B.x, B.z]]);
+      if (o.fillet) pts = RT.fillet(pts, o.fillet);
+      const P = RT.path(pts);
+      const trimA = o.trimA != null ? o.trimA : (A.kind === 'arm' ? 0 : A.clear || cls.clear);
+      const trimB = o.trimB != null ? o.trimB : (B.kind === 'arm' ? 0 : B.clear || cls.clear);
+      const e = {
+        id: eid, a: A, b: B, cls: o.cls || 'rue', c: cls, P, len: P.len, trimA, trimB, name: o.name || cls.nom, limit: o.limit || cls.limit,
+        rails: !!o.rails, region, net, lanes: [], oneway: !!(o.oneway || cls.oneway), via: o.via, opt: o,
+      };
+      /* boîte englobante pour les requêtes */
+      let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+      for (const p of pts) { x0 = Math.min(x0, p[0]); z0 = Math.min(z0, p[1]); x1 = Math.max(x1, p[0]); z1 = Math.max(z1, p[1]); }
+      const m = cls.half + 3;
+      e.box = [x0 - m, z0 - m, x1 + m, z1 + m];
+      A.edges.push(e); B.edges.push(e);
+      net.edges.push(e); api.edges.push(e);
+      return e;
+    };
+    api.nets.push(net);
+    return net;
+  }
+  api.create = create;
+  api.armPoint = (cx, cz, Ro, ang) => [cx + (Ro - 3) * Math.cos(ang), cz + (Ro - 3) * Math.sin(ang)];
+
+  /* ═══════════ Voies ═══════════ */
+  let laneN = 0;
+  function mkLane(net, o) {
+    const P = RT.path(o.pts);
+    const l = Object.assign({ id: 'v' + (laneN++), kind: 'road', P, pts: o.pts, len: P.len, next: [], yieldTo: [], region: net.region, net }, o);
+    l.at = s => P.at(s);
+    net.lanes.push(l);
+    api.lanes.push(l);
+    return l;
+  }
+  /* voie d'un tronçon : décalage `o` (vers la droite du sens de parcours de la voie) ; dir −1 : la voie roule de b vers a */
+  function edgeLane(net, e, o, dir) {
+    const s0 = e.trimA, s1 = e.len - e.trimB;
+    if (s1 - s0 < 1) return null;
+    const st = RT.stations(e.P, 8, s0, s1), pts = [];
+    for (const s of st) pts.push(e.P.pos(s, dir > 0 ? o : -o));
+    if (dir < 0) pts.reverse();
+    const l = mkLane(net, { pts, edge: e, dir, limit: e.limit, cls: e.cls, off: o });
+    e.lanes.push(l);
+    return l;
+  }
+  const tanEnd = (l, atEnd) => {
+    const p = l.pts, n = p.length;
+    const a = atEnd ? p[Math.max(0, n - 2)] : p[0], b = atEnd ? p[n - 1] : p[Math.min(1, n - 1)];
+    const t = [b[0] - a[0], b[1] - a[1]], k = hyp(t[0], t[1]) || 1;
+    return [t[0] / k, t[1] / k];
+  };
+  /* raccord entre la fin d'une voie et le début d'une autre */
+  function connect(net, A, B, o) {
+    const p0 = A.pts[A.pts.length - 1], p3 = B.pts[0], t0 = tanEnd(A, true), t1 = tanEnd(B, false);
+    const d = hyp(p3[0] - p0[0], p3[1] - p0[1]);
+    if (d < 0.05) { A.next.push(B); return A; }
+    const k = Math.min(d * 0.42, 22);
+    const pts = RT.bez(p0, [p0[0] + t0[0] * k, p0[1] + t0[1] * k], [p3[0] - t1[0] * k, p3[1] - t1[1] * k], p3, Math.max(4, Math.ceil(d / 3)));
+    const c = mkLane(net, Object.assign({ pts, kind: 'conn', limit: Math.min(A.limit, B.limit, o && o.limit || 40), cls: A.cls, from: A, to: B }, o || {}));
+    A.next.push(c);
+    c.next.push(B);
+    return c;
+  }
+  api.connect = connect;
+
+  /* calcule les voies de chaque tronçon et leurs raccords aux carrefours */
+  function finish(net) {
+    for (const e of net.edges) {
+      for (const [o, dir] of e.c.lanes) if (!(e.oneway && dir < 0)) edgeLane(net, e, o, dir);
+    }
+    for (const n of net.nodes.values()) {
+      if (n.kind === 'arm') continue;   /* raccordé par le giratoire */
+      const ins = [], outs = [];
+      for (const e of n.edges) {
+        for (const l of e.lanes) {
+          if (e.b === n && l.dir > 0 || e.a === n && l.dir < 0) ins.push(l);
+          if (e.a === n && l.dir > 0 || e.b === n && l.dir < 0) outs.push(l);
+        }
+      }
+      if (n.edges.length < 2) continue;
+      for (const li of ins) for (const lo of outs) {
+        if (lo.edge === li.edge) continue;   /* pas de demi-tour */
+        const ti = tanEnd(li, true), to = tanEnd(lo, false);
+        if (ti[0] * to[0] + ti[1] * to[1] < -0.5) continue;
+        const c = connect(net, li, lo, { node: n, limit: 30 });
+        if (n.edges.length > 2) (n.conns = n.conns || []).push(c);
+      }
+    }
+    walks(net);
+  }
+  api.finish = finish;
+
+  /* trottoirs des rues : une ligne de chaque côté, jointe aux coins ; les nœuds sont fusionnés par position */
+  function walks(net) {
+    const W = net.walk, key = {};
+    const nodeAt = (x, z) => {
+      const k = Math.round(x * 2) + ',' + Math.round(z * 2);
+      if (key[k] == null) { key[k] = W.nodes.length; W.nodes.push({ x, z }); }
+      return key[k];
+    };
+    for (const e of net.edges) {
+      if (e.cls !== 'rue' || e.len < 14) continue;
+      const t0 = Math.max(e.trimA - 1.2, 2), t1 = e.len - Math.max(e.trimB - 1.2, 2);
+      for (const side of [-1, 1]) {
+        const P0 = e.P.pos(t0, side * 4.95), P1 = e.P.pos(t1, side * 4.95);
+        const mid = e.P.pos((t0 + t1) / 2, side * 8);
+        const bx = mid[0] - (P0[0] + P1[0]) / 2, bz = mid[1] - (P0[1] + P1[1]) / 2, l = hyp(bx, bz) || 1;
+        W.edges.push({ a: nodeAt(P0[0], P0[1]), b: nodeAt(P1[0], P1[1]), bx: bx / l, bz: bz / l, reg: MWR.regionAt(mid[0], mid[1]).id });
+      }
+    }
+  }
+
+  /* ═══════════ Giratoires ═══════════ */
+  /* anneau à sens unique : les voitures tournent dans le sens anti-horaire à l'écran (angle décroissant) ; la voie roule au rayon moyen */
+  function hub(net, h) {
+    h.Rr = (h.Ri + h.Ro) / 2;
+    h.net = net;
+    h.arms = h.arms.slice().sort((p, q) => p.ang - q.ang);
+    const n = h.arms.length, de = 0.2;   /* demi-écart (rad) entre l'axe d'une branche et ses points d'entrée / de sortie sur l'anneau */
+    const ringPts = (a0, a1) => RT.arc(h.cx, h.cz, h.Rr, a0, a1, Math.max(4, Math.ceil(Math.abs(a1 - a0) * h.Rr / 4)));
+    h.arms.forEach((m, k) => {
+      m.nodeObj = net.nodes.get(m.node);
+      m.thE = m.ang - de;
+      m.thX = m.ang + de;
+    });
+    const seg = [];
+    for (let k = 0; k < n; k++) {
+      const prev = h.arms[(k + n - 1) % n], cur = h.arms[k];
+      let a1 = prev.thX;
+      if (k === 0) a1 -= 2 * PI;
+      seg.push(mkLane(net, { pts: ringPts(cur.thE, a1), kind: 'road', limit: 30, cls: 'anneau', dir: 1, edge: null, hub: h }));
+    }
+    h.ring = seg;
+    h.arms.forEach((m, k) => {
+      const entry = seg[k], exitFrom = seg[(k + 1) % n];
+      m.entry = entry; m.exitFrom = exitFrom;
+      for (const e of m.nodeObj.edges) for (const l of e.lanes) {
+        const toHub = (e.b === m.nodeObj && l.dir > 0) || (e.a === m.nodeObj && l.dir < 0);
+        if (toHub) {
+          const c = connect(net, l, entry, { node: m.nodeObj, limit: 35, hubEntry: h });
+          c.yieldTo = [exitFrom];   /* cède le passage aux voitures de l'anneau qui arrivent */
+          (m.entries = m.entries || []).push(c);
+        } else connect(net, exitFrom, l, { node: m.nodeObj, limit: 35 });
+      }
+      /* traversée de l'ouverture de la branche : de la fin de l'arc suivant au début de celui-ci */
+      connect(net, exitFrom, entry, { node: m.nodeObj, limit: 30 });
+    });
+    api.hubs.push(h);
+    return h;
+  }
+  api.hub = hub;
+
+  /* ═══════════ Surfaces ═══════════ */
+  const WHITE = 0xeeede4, YELLOW = 0xe6c020, LIGHT = 0xd2d2d0;
+  const asphBand = (a, b, col, mat) => ({ a, b, mat: mat || 'asph', col: col == null ? 0xffffff : col, y: 0.05 });
+  const markBand = (a, b, col) => ({ a, b, mat: 'mark', col, y: 0.06 });
+
+  function surfAutoroute(e, s0, s1) {
+    const P = e.P, o = { s0, s1, step: 10 };
+    const bands = [{ a: -2, b: 2, mat: 'grassB', col: 0xbfd7a0, y: 0.03 }];
+    for (const sd of [1, -1]) {
+      const r = (a, b) => (sd > 0 ? [a, b] : [-b, -a]);
+      for (const [a, b, col] of [[2, 2.6, LIGHT], [2.6, 9.6, 0xffffff], [9.6, 12, LIGHT]]) { const [x, y] = r(a, b); bands.push(asphBand(x, y, col, 'asphB')); }
+    }
+    RT.ribbon(P, bands, o);
+    const lines = [];
+    for (const sd of [1, -1]) {
+      const r = v => sd * v;
+      lines.push(markBand(r(2.6) - 0.1, r(2.6) + 0.1, WHITE), markBand(r(9.6) - 0.1, r(9.6) + 0.1, WHITE));
+    }
+    RT.ribbon(P, lines, o);
+    for (const sd of [1, -1]) RT.dashes(P, sd * 6.1, 0.15, 3, 9, WHITE, { s0, s1, phase: 0 });
+    RT.wall(P, 0, 0.85, 0.55, 0xc9c9c4, { s0, s1, mat: 'concB' });
+    /* glissières, interrompues devant l'aire de repos (e.railGaps = {1: [[s0, s1]…], −1: […]} selon le côté) */
+    for (const sd of [1, -1]) {
+      let a = s0;
+      const gaps = ((e.railGaps || {})[sd] || []).filter(g => g[1] > s0 && g[0] < s1).sort((p, q) => p[0] - q[0]);
+      for (const g of gaps) { if (g[0] > a + 1) RT.rail(P, sd * 12.7, { s0: a, s1: g[0] }); a = Math.max(a, g[1]); }
+      if (s1 > a + 1) RT.rail(P, sd * 12.7, { s0: a, s1 });
+    }
+    /* bornes d'appel d'urgence tous les 2 km environ (orange) : une par tronçon visible, côté droit */
+    const m = Math.min(s1 - 20, Math.max(s0 + 20, (s0 + s1) / 2)), q = e.P.pos(m, 11.2);
+    D.B('detail', 'plain').box(0.3, 1.1, 0.3, q[0], 0.55, q[1], 0xe8801c);
+  }
+  /* glissière d'un côté avec trouées (e.railGaps[côté] = [[s0, s1]…]) */
+  function railSide(e, sd, off, s0, s1) {
+    const P = e.P;
+    let a = s0;
+    const gaps = ((e.railGaps || {})[sd] || []).filter(g => g[1] > s0 && g[0] < s1).sort((p, q) => p[0] - q[0]);
+    for (const g of gaps) { if (g[0] > a + 1) RT.rail(P, sd * off, { s0: a, s1: g[0] }); a = Math.max(a, g[1]); }
+    if (s1 > a + 1) RT.rail(P, sd * off, { s0: a, s1 });
+  }
+  function surfTwoWay(e, s0, s1, w, sh) {
+    const P = e.P, o = { s0, s1, step: 8 };
+    RT.ribbon(P, [asphBand(-w, w, 0xffffff, 'asphB'), asphBand(w, w + sh, LIGHT, 'asphB'), asphBand(-w - sh, -w, LIGHT, 'asphB')], o);
+    RT.ribbon(P, [markBand(-w + 0.15, -w + 0.27, WHITE), markBand(w - 0.27, w - 0.15, WHITE)], o);
+    RT.dashes(P, 0, 0.14, 3, 9, WHITE, { s0, s1 });
+    if (e.rails) for (const sd of [1, -1]) railSide(e, sd, w + sh + 0.8, s0, s1);
+  }
+  function surfRue(e, s0, s1) {
+    const P = e.P, o = { s0, s1, step: 12 };
+    RT.ribbon(P, [asphBand(-3.5, 3.5),
+      { a: 3.75, b: 6.1, mat: 'walk', col: 0xffffff, y: 0.05 }, { a: -6.1, b: -3.75, mat: 'walk', col: 0xffffff, y: 0.05 },
+      { a: 3.5, b: 3.75, mat: 'conc', col: 0xcfccc4, y: 0.09 }, { a: -3.75, b: -3.5, mat: 'conc', col: 0xcfccc4, y: 0.09 }], o);
+    RT.dashes(P, 0, 0.13, 3, 7, WHITE, { s0, s1 });
+  }
+  function surfChemin(e, s0, s1) {
+    RT.ribbon(e.P, [{ a: -2.1, b: 2.1, mat: 'gravel', col: 0xe8d8b8, y: 0.04 }], { s0, s1, step: 10 });
+  }
+  function surfBretelle(e, s0, s1) {
+    const P = e.P, o = { s0, s1, step: 6 };
+    RT.ribbon(P, [asphBand(-3.4, 3.4, 0xffffff, 'asphB'), asphBand(3.4, 4.4, LIGHT, 'asphB'), asphBand(-4.4, -3.4, LIGHT, 'asphB')], o);
+    RT.ribbon(P, [markBand(-3.3, -3.15, WHITE), markBand(3.15, 3.3, WHITE)], o);
+    RT.rail(P, 5.3, { s0, s1 });
+    RT.rail(P, -5.3, { s0, s1 });
+  }
+  const SURF = { autoroute: surfAutoroute, nationale: (e, a, b) => surfTwoWay(e, a, b, 3.4, 1), dep: (e, a, b) => surfTwoWay(e, a, b, 3, 0.6),
+    rue: surfRue, chemin: surfChemin, bretelle: surfBretelle };
+  api.surface = (e, s0, s1) => {
+    s0 = Math.max(e.trimA, s0 == null ? 0 : s0);
+    s1 = Math.min(e.len - e.trimB, s1 == null ? e.len : s1);
+    if (s1 - s0 < 0.5 || !SURF[e.cls]) return;
+    SURF[e.cls](e, s0, s1);
+  };
+  /* placette de carrefour : disque d'asphalte (matière à décalage de polygone : se superpose aux chaussées des tronçons) */
+  api.nodePatch = n => {
+    if (n.edges.length < 3 && !n.patch) return;
+    const r = n.clear || 6, B = D.B('core', 'asphB'), k = 16, ts = RT.mat('asphB');
+    for (let i = 0; i < k; i++) {
+      const a0 = i / k * PI * 2, a1 = (i + 1) / k * PI * 2;
+      const p = (a, rr) => [n.x + Math.cos(a) * rr, 0.05, n.z + Math.sin(a) * rr];
+      const c = [n.x, 0.05, n.z], A = p(a0, r), Bb = p(a1, r);
+      B.tri(c, A, Bb, 0xffffff, [[c[0] / ts, c[2] / ts], [A[0] / ts, A[2] / ts], [Bb[0] / ts, Bb[2] / ts]], [0, 1, 0]);
+    }
+  };
+
+  /* anneau, îlot central et mobilier d'un giratoire */
+  api.hubSurface = h => {
+    const ring = [];
+    for (let i = 0; i <= 72; i++) ring.push([h.cx + h.Rr * Math.cos(-i / 72 * PI * 2), h.cz + h.Rr * Math.sin(-i / 72 * PI * 2)]);
+    const P = RT.path(ring);
+    const w0 = h.Rr - h.Ri, w1 = h.Ro - h.Rr;   /* à droite de la marche anti-horaire = vers l'extérieur */
+    RT.ribbon(P, [asphBand(-w0, w1, 0xffffff, 'asphB')], { step: 6 });
+    RT.ribbon(P, [markBand(w1 - 0.6, w1 - 0.45, WHITE), markBand(-w0 + 0.45, -w0 + 0.6, WHITE)], { step: 6 });
+    RT.dashes(P, 0, 0.15, 2.5, 5, WHITE, { y: 0.06 });
+    /* îlot : bordure, pelouse, buissons et arbres */
+    const Ri = h.Ri;
+    RT.ribbon(P, [{ a: -w0 - 1.0, b: -w0, mat: 'conc', col: 0xcfccc4, y: 0.14 }], { step: 6 });
+    const g = D.B('core', 'grass'), r = Ri - 1.0, ts = RT.mat('grass');
+    for (let i = 0; i < 24; i++) {
+      const a0 = i / 24 * PI * 2, a1 = (i + 1) / 24 * PI * 2;
+      const A = [h.cx + Math.cos(a0) * r, 0.16, h.cz + Math.sin(a0) * r], Bb = [h.cx + Math.cos(a1) * r, 0.16, h.cz + Math.sin(a1) * r], c = [h.cx, 0.16, h.cz];
+      g.tri(c, A, Bb, 0xa8cc80, [[c[0] / ts, c[2] / ts], [A[0] / ts, A[2] / ts], [Bb[0] / ts, Bb[2] / ts]], [0, 1, 0]);
+    }
+    const rnd = D.rng((h.cx * 7 + h.cz * 13) | 0);
+    for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2 + rnd(), d = Ri * 0.45 * rnd(); RT.tree(h.cx + Math.cos(a) * d, h.cz + Math.sin(a) * d,
+        0.9 + rnd() * 0.5, rnd() < 0.4 ? 'c' : 'r'); }
+    /* lampadaires autour de l'anneau */
+    const pl = D.B('core', 'plain'), lh = D.B('core', 'lamph');
+    for (let i = 0; i < 8; i++) {
+      const a = i / 8 * PI * 2 + 0.4, x = h.cx + Math.cos(a) * (h.Ro + 1.8), z = h.cz + Math.sin(a) * (h.Ro + 1.8);
+      if (h.arms.some(m => { const d = Math.abs(((a - m.ang + PI) % (PI * 2) + PI * 2) % (PI * 2) - PI); return d > PI - 0.5; })) continue;
+      pl.cyl(0.1, 0.13, 8, 6, x, 4, z, 0x3b4349);
+      lh.box(0.5, 0.1, 0.9, x, 8.05, z, 0xffffff, Math.atan2(h.cx - x, h.cz - z));
+    }
+    const q = (Ri - 4) / Math.SQRT2;
+    h.walls = [[h.cx - q, h.cz - q, h.cx + q, h.cz + q]];   /* l'îlot est un obstacle (carré inscrit dans le disque) */
+  };
+
+  /* ═══════════ Requêtes ═══════════ */
+  api.nearest = (x, z, marge) => {
+    let best = null;
+    for (const e of api.edges) {
+      if (x < e.box[0] || x > e.box[2] || z < e.box[1] || z > e.box[3]) continue;
+      const q = e.P.project(x, z), ao = Math.abs(q.o), lim = e.c.half + (marge || 0);
+      if (ao > lim) continue;
+      if (q.s < e.trimA - 4 || q.s > e.len - e.trimB + 4) { if (ao > e.c.half * 0.9) continue; }
+      if (!best || ao < best.ao) best = { edge: e, s: q.s, d: q.d, o: q.o, ao, half: e.c.half, cls: e.cls };
+    }
+    if (!best) {
+      for (const h of api.hubs) {
+        const d = hyp(x - h.cx, z - h.cz);
+        if (d > h.Ri - 1 && d < h.Ro + 3) return { hub: h, d, half: 6, cls: 'anneau', edge: null, ao: 0 };
+      }
+    }
+    return best;
+  };
+  api.limitAt = (x, z) => {
+    const q = api.nearest(x, z, 1.5);
+    if (!q) return null;
+    return q.edge ? q.edge.limit : 30;
+  };
+  return api;
+})();
+
+/* ───────────── Mode « Mécanicien » — RÉGIONS : registre, chargement progressif, routes, limitations, carte, guidage ─────────────
+   Le monde est une grande carte : le CENTRE-VILLE (js/40, 45b, 45c) et quatre régions reliées par une autoroute et des nationales :
+     · Port-Neuf (est, zone industrielle et portuaire)          js/45r1-meca-region-port.js
+     · Les Pins (sud, banlieue pavillonnaire, centre commercial) js/45r2-meca-region-banlieue.js
+     · Valcombe (ouest, village et campagne)                     js/45r3-meca-region-campagne.js
+     · Corniche du Mistral (nord-est, montagne et côte)          js/45r4-meca-region-montagne.js
+   L'autoroute (A1 sud, A2 est, A3 ouest, A4 nord-est) et les nationales RN1 à RN5 sont décrites dans js/45ra-meca-autoroute.js.
+
+   Performance : rien n'est construit au démarrage. Chaque UNITÉ (région, tronçon de route de 260 m, giratoire) est préparée quand le joueur
+   s'en approche (à moins de 620 m), en TRANCHES de quelques millisecondes réparties sur plusieurs images (générateur : chaque `yield`
+   termine une tranche). Une unité prête est affichée seulement dans la portée du brouillard, masquée au-delà. Les colliders des unités
+   proches sont ajoutés à MW.walls et retirés quand elles s'éloignent. Le brouillard s'allonge sur autoroute et en campagne.
+
+   ═══ API `MWR` (aussi `window.__mwr`) ═══
+   MWR.WORLD                    {x0, x1, z0, z1} limites du monde (m)
+   MWR.regions                  [{id, nom, court, box:[x0,z0,x1,z1], cx, cz, col, spawn:{x,z,ry}, fogK, limit}] : 'centre', 'port', 'banlieue',
+   'campagne', 'montagne'
+   MWR.regionAt(x, z)           région contenant le point ({id:'route', nom:'En route'} hors de toute région)
+   MWR.roads                    tous les tronçons : {id, name, cls ('autoroute'|'nationale'|'dep'|'rue'|'chemin'|'bretelle'), limit (km/h), P
+   (chemin), len, region}
+   MWR.roadAt(x, z)             route sous le point : {edge, s, o, half, cls, name, limit} ou null
+   MWR.limitAt(x, z)            limitation de vitesse (km/h) de la route sous le point ; en ville 50 ; null si hors route
+   MWR.lanes                    voies de circulation (voir js/45rn) ; MWR.walks : réseaux piétons par région
+   MWR.route(x, z, tx, tz)      itinéraire par la route : {nodes:[{x, z, nom}], total (m), via (texte)} ; MWR.nextStep(...) prochaine étape
+   MWR.addRegion(def) / MWR.addUnit(def)   enregistrement (voir « Recette : ajouter une région » dans docs/ARCHITECTURE.md) ;
+                                def.build = function*(U) { … yield … } ; U.col(x, z, w, d) ajoute un collider ; U.flush() ferme une tranche
+   MWR.ensure(x, z, sync)       prépare les unités autour d'un point (sync = true : tout de suite, pour les tests) ; MWR.buildAll() construit tout
+   MWR.ready()                  vrai quand plus rien n'est en préparation près du joueur ; MWR.stats() {units, built, building, maxSliceMs, walls}
+   MWR.teleport(id)             téléporte le joueur au point d'arrivée d'une région ou d'un lieu de MWR.spots (administrateur, tests)
+   MWR.spots                    [{id, nom, x, z, ry}] échangeurs, aire de repos et péage
+   MWR.vmFactor()               multiplicateur de vitesse maxi de la voiture (autoroute 1,7 ; nationale 1,3 ; en ville 1) lu par js/40
+   MWR.limitText()              « · limite 130 » affiché près du compteur */
+const MWR = (() => {
+  const T = THREE, D = MWD, PI = Math.PI, hyp = Math.hypot;
+  const api = { WORLD: { x0: -1790, x1: 2280, z0: -1740, z1: 1830 }, regions: [], units: [], walks: [] };
+  const LOAD = 620, SLICE_MS = 5;
+  const FOG = { basse: [28, 150], moyenne: [50, 250], haute: [60, 330] };   /* mêmes valeurs que MWD.setQuality */
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+
+  /* ═══════════ Régions ═══════════ */
+  api.regions.push({ id: 'centre', nom: 'Centre-ville', court: 'Centre-ville', box: [-310, -310, 310, 310], cx: 0, cz: 0, col: '#6f9a4a', fogK: 1, limit: 50,
+    spawn: { x: 0, z: 40, ry: 0 } });
+  api.addRegion = def => {
+    const r = Object.assign({ fogK: 1.1, limit: 50, col: '#7a9a5a' }, def);
+    r.cx = (r.box[0] + r.box[2]) / 2; r.cz = (r.box[1] + r.box[3]) / 2;
+    api.regions.push(r);
+    if (def.build) api.addUnit({ id: 'reg-' + r.id, box: r.box, region: r.id, build: def.build, big: true });
+    return r;
+  };
+  api.regionAt = (x, z) => {
+    for (const r of api.regions) if (x >= r.box[0] && x <= r.box[2] && z >= r.box[1] && z <= r.box[3]) return r;
+    return ROUTE;
+  };
+  const ROUTE = { id: 'route', nom: 'En route', court: 'En route', box: [0, 0, 0, 0], fogK: 1.25, limit: 80 };
+
+  /* ═══════════ Unités : construction par tranches ═══════════ */
+  const queue = [];
+  let sliceMax = 0, sliceAcc = 0;
+  api.addUnit = def => {
+    const U = Object.assign({ state: 'idle', walls: [], root: null, active: false, shown: false }, def);
+    U.box = def.box;
+    U.col = (x, z, w, d) => { U.walls.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2]); };
+    U.colBox = (x0, z0, x1, z1) => { U.walls.push([x0, z0, x1, z1]); };
+    /* ferme une tranche : les lots fusionnés du décor deviennent des maillages rattachés à l'unité */
+    U.flush = () => {
+      const g = D.finish();
+      for (const k of ['core', 'detail', 'far']) {
+        g[k].name = 'reg-' + U.id + '-' + k;
+        if (g[k].children.length) U.root.add(g[k]);
+      }
+    };
+    api.units.push(U);
+    return U;
+  };
+  const distBox = (b, x, z) => hyp(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - z, 0, z - b[3]));
+  function start(U) {
+    U.state = 'building';
+    U.root = new T.Group();
+    U.root.name = 'reg-' + U.id;
+    U.root.visible = false;
+    MW.scene.add(U.root);
+    U.gen = U.build(U);
+    queue.push(U);
+  }
+  /* avance la file de construction pendant au plus `ms` millisecondes ; renvoie vrai s'il reste du travail */
+  function pump(ms) {
+    const t0 = performance.now();
+    while (queue.length) {
+      const U = queue[0];
+      let r;
+      try { r = U.gen.next(); if (r.done || r.value === 'flush') U.flush(); } catch (e) { console.error('Région ' + U.id + ' : ' + (e && e.stack
+          ? e.stack : e)); U.state = 'ready'; queue.shift(); continue; }
+      if (r.done) {
+        U.state = 'ready';
+        queue.shift();
+        U.root.updateMatrixWorld(true);
+        D.fix(U.root);
+      }
+      if (performance.now() - t0 >= ms) break;
+    }
+    const dt = performance.now() - t0;
+    if (dt > sliceMax) sliceMax = dt;
+    return queue.length > 0;
+  }
+  let walkNextMs = 0;
+  /* choisit les unités à démarrer selon la distance au joueur, puis fait avancer la file */
+  function schedule(px, pz, sync) {
+    const need = [];
+    for (const U of api.units) if (U.state === 'idle') {
+      const d = distBox(U.box, px, pz);
+      if (d < (U.big ? LOAD + 80 : LOAD)) need.push([d, U]);
+    }
+    need.sort((a, b) => a[0] - b[0]);
+    for (const [, U] of need) start(U);
+    if (sync) while (pump(1e9)); else pump(SLICE_MS);
+  }
+  api.ensure = (x, z, sync) => schedule(x, z, !!sync);
+  api.buildAll = () => { for (const U of api.units) if (U.state === 'idle') start(U); while (pump(1e9)); updateUnits(MW.player().x, MW.player().z, true); };
+  api.ready = () => !queue.length;
+
+  /* visibilité et colliders des unités prêtes */
+  let farD = 330;
+  function updateUnits(px, pz, all) {
+    for (const U of api.units) {
+      if (U.state !== 'ready' && U.state !== 'building') continue;
+      const d = distBox(U.box, px, pz);
+      let vis = U.state === 'ready' && (all || d < farD + 90);
+      /* le sol du monde est inutile dans la ville (son propre sol de 1 400 m couvre toute la vue) : un appel de dessin de moins */
+      if (U.cityHidden && !all && Math.abs(px) < 340 && Math.abs(pz) < 340) vis = false;
+      if (U.root && U.root.visible !== vis) U.root.visible = vis;
+      const act = U.state === 'ready' && d < 260;
+      if (act && !U.active) { U.active = true; for (const w of U.walls) { w._reg = U.id; MW.walls.push(w); } if (U.walls.length) MW.walls.length; }
+      else if (!act && U.active && d > 340) {
+        U.active = false;
+        for (let i = MW.walls.length - 1; i >= 0; i--) if (MW.walls[i]._reg === U.id) MW.walls.splice(i, 1);
+      }
+    }
+  }
+
+  /* petits détails (haies, mobilier) : lots masqués au-delà d'un rayon qui dépend de la qualité, comme dans la ville (js/45) */
+  let detN = 0;
+  function updateDetails(px, pz) {
+    if ((detN = (detN + 1) % 6) !== 0) return;
+    const lv = (D.Q && D.Q.level) || 'moyenne', R = lv === 'haute' ? 190 : lv === 'moyenne' ? 130 : 0;
+    for (const U of api.units) {
+      if (U.state !== 'ready' || !U.root.visible) continue;
+      for (const g of U.root.children) {
+        if (!/-detail$/.test(g.name)) continue;
+        for (const m of g.children) {
+          if (!m.isMesh) continue;
+          const bs = m.geometry.boundingSphere;
+          if (!bs || !R) { m.visible = !!bs && !!R; continue; }
+          const dx = Math.max(0, Math.abs(bs.center.x - px) - bs.radius), dz = Math.max(0, Math.abs(bs.center.z - pz) - bs.radius);
+          m.visible = dx * dx + dz * dz < R * R;
+        }
+      }
+    }
+  }
+
+  /* ═══════════ Routes : requêtes ═══════════ */
+  api.roads = MWRN.edges;
+  api.lanes = MWRN.lanes;
+  api.roadAt = (x, z) => {
+    const q = MWRN.nearest(x, z, 1.5);
+    if (!q) return null;
+    return { edge: q.edge, s: q.s, o: q.o, half: q.half, cls: q.cls, name: q.edge ? q.edge.name : 'Giratoire', limit: q.edge ? q.edge.limit : 30, hub: q.hub };
+  };
+  api.limitAt = (x, z) => {
+    const r = api.regionAt(x, z), q = MWRN.nearest(x, z, 1.5);
+    if (q) return q.edge ? q.edge.limit : 30;
+    return r.id === 'centre' ? 50 : null;
+  };
+
+  /* ═══════════ Conduite, brouillard, affichage ═══════════ */
+  let cur = ROUTE, vmF = 1, fogK = 1, camFar = 0, limitTxt = '', roadT = 0;
+  api.vmFactor = () => vmF;
+  api.limitText = () => limitTxt;
+  const FACT = { autoroute: 1.7, nationale: 1.3, dep: 1.2, bretelle: 1.2, anneau: 1, rue: 1, chemin: 1 };
+  function tickRoad(dt, p) {
+    roadT -= dt;
+    if (roadT > 0) return;
+    roadT = 0.25;
+    cur = api.regionAt(p.x, p.z);
+    const q = MWRN.nearest(p.x, p.z, 1);
+    const lim = q ? (q.edge ? q.edge.limit : 30) : (cur.id === 'centre' ? 50 : null);
+    const f = q ? (FACT[q.cls] || 1) : 1;
+    vmF += clamp(f - vmF, -0.15, 0.15);   /* la vitesse maxi change progressivement (pas de saut quand on entre sur l'autoroute) */
+    vmF = Math.round(vmF * 20) / 20;
+    limitTxt = lim ? ' · limite ' + lim : '';
+    if (p.inCar && lim) api.over = Math.abs(MW.playerCar().speed) * 3.6 > lim + 8;
+  }
+  function tickFog(dt, p) {
+    const lv = (D.Q && D.Q.level) || 'moyenne', base = FOG[lv] || FOG.moyenne;
+    const open = lv === 'basse' ? 1 : (cur.id === 'route' ? 1.25 : cur.fogK);
+    fogK += (open - fogK) * Math.min(1, dt * 0.6);
+    const sc = MW.scene, fg = sc.fog;
+    if (!fg) return;
+    fg.near = base[0] * fogK; fg.far = base[1] * fogK;
+    farD = fg.far;
+    const far = fg.far + 25;
+    if (Math.abs(MW.cam.far - far) > 4) { MW.cam.far = far; MW.cam.updateProjectionMatrix(); camFar = far; }
+  }
+
+  /* ═══════════ Boucle ═══════════ */
+  let lastPos = null;
+  MW.on('tick', dt => {
+    if (!MW.isOpen() || !MW.S) return;
+    const p = MW.player();
+    if (!MW.decor || !MWD.groups || !MWD.groups()) return;   /* le décor de la ville doit exister (D.H) */
+    schedule(p.x, p.z, false);
+    updateUnits(p.x, p.z, false);
+    updateDetails(p.x, p.z);
+    tickRoad(dt, p);
+    tickFog(dt, p);
+    if (api.on) api.on(p);
+  });
+
+  /* ═══════════ Limites du monde, carte, guidage ═══════════ */
+  MW.setBounds(api.WORLD);
+  MW.vmFactor = api.vmFactor; MW.limitText = api.limitText;
+  MW.miniSpan = () => (cur.id === 'centre' ? 200 : 300);
+
+  const VIEWS = [{ id: 'monde', nom: 'Monde' }];
+  api.mapViewsInit = () => {
+    const W = api.WORLD, span = Math.max(W.x1 - W.x0, W.z1 - W.z0) + 60;
+    const vs = [{ id: 'monde', nom: 'Monde', cx: (W.x0 + W.x1) / 2, cz: (W.z0 + W.z1) / 2, span }];
+    /* centre-ville : 600 m, la carte d'origine de la ville */
+    for (const r of api.regions) {
+      const span = r.id === 'centre' ? 600 : Math.max(r.box[2] - r.box[0], r.box[3] - r.box[1]) + 80;
+      vs.push({ id: r.id, nom: r.court, cx: r.cx, cz: r.cz, span });
+    }
+    MW.mapViews = vs;
+    MW.mapViewId = 'monde';
+  };
+
+  /* dessin des cartes : fond (terrains, mer, routes) puis noms */
+  MW.mapUnder = c => {
+    const { x, X, Y, sc, W, H, mini } = c;
+    const vis = (a, b, cx2, cz2) => X(cx2 + a) > -50 && X(cx2 - a) < W + 50 && Y(cz2 + b) > -50 && Y(cz2 - b) < H + 50;
+    for (const r of api.regions) {
+      if (r.id === 'centre' || !r.mapPolys) continue;
+      for (const pg of r.mapPolys) {
+        x.fillStyle = pg.col;
+        x.beginPath();
+        pg.pts.forEach((q, i) => { if (i) x.lineTo(X(q[0]), Y(q[1])); else x.moveTo(X(q[0]), Y(q[1])); });
+        x.closePath(); x.fill();
+      }
+    }
+    x.lineCap = 'round'; x.lineJoin = 'round';
+    const draw = (e, w, col) => {
+      if (e.box[2] < c.cx - W / sc / 2 || e.box[0] > c.cx + W / sc / 2 || e.box[3] < c.cz - H / sc / 2 || e.box[1] > c.cz + H / sc / 2) return;
+      x.strokeStyle = col; x.lineWidth = Math.max(1, w * sc);
+      x.beginPath();
+      e.P.pts.forEach((q, i) => { if (i) x.lineTo(X(q[0]), Y(q[1])); else x.moveTo(X(q[0]), Y(q[1])); });
+      x.stroke();
+    };
+    const min = v => (mini ? v : Math.max(v, mini ? 0 : 0));
+    for (const e of api.roads) if (e.cls === 'rue' || e.cls === 'chemin') draw(e, e.cls === 'rue' ? 11 : 3, e.cls === 'rue' ? '#d9d6cc' : '#c9b48a');
+    for (const e of api.roads) if (e.cls === 'dep' || e.cls === 'bretelle') draw(e, 8, '#e8e4d0');
+    for (const e of api.roads) if (e.cls === 'nationale') { draw(e, 12, '#3a3a3a'); draw(e, 8, '#f2d65a'); }
+    for (const e of api.roads) if (e.cls === 'autoroute') { draw(e, Math.max(30, 4 / sc), '#10233d'); draw(e, Math.max(22, 3 / sc), '#ff8a1c'); }
+    for (const h of MWRN.hubs) {
+      x.fillStyle = '#4a4d52'; x.beginPath(); x.arc(X(h.cx), Y(h.cz), Math.max(3, h.Ro * sc), 0, 7); x.fill();
+    }
+    min(0);
+  };
+  MW.mapOver = c => {
+    const { x, X, Y, sc, W, H, mini, fs } = c;
+    if (mini) return;
+    x.save(); x.textAlign = 'center'; x.textBaseline = 'middle';
+    const lab = (t, px, py, f, col) => {
+      x.font = 'bold ' + f + 'px sans-serif'; x.lineWidth = 4; x.strokeStyle = 'rgba(10,20,35,.9)'; x.strokeText(t, px, py); x.fillStyle = col;
+          x.fillText(t, px, py);
+    };
+    const world = sc < 0.6;
+    if (world) {
+      for (const r of api.regions) lab(r.nom, X(r.cx), Y(r.cz), Math.round(fs * 1.5), '#fff');
+    }
+    for (const e of api.roads) if ((e.cls === 'autoroute' || e.cls === 'nationale') && e.len > 250 && e.label !== false) {
+      const q = e.P.at(e.len / 2), px = X(q.x), py = Y(q.z);
+      if (px < 20 || px > W - 20 || py < 20 || py > H - 20) continue;
+      lab(e.name.replace(/ .*/, '') === 'Autoroute' ? e.name : e.name, px, py, Math.max(9, Math.round(fs * (world ? 0.9 : 1.1))),
+          e.cls === 'autoroute' ? '#ffb347' : '#f2e08a');
+    }
+    for (const h of MWRN.hubs) if (h.nom) { const px = X(h.cx), py = Y(h.cz); if (px > 10 && px < W - 10 && py > 10 && py < H - 10 && (!world
+        || sc > 0.2)) lab(h.nom, px, py - h.Ro * sc - 8, Math.max(9, Math.round(fs * 0.85)), '#cfe8ff'); }
+    x.restore();
+  };
+
+  /* ═══════════ Itinéraire par la route (guidage entre régions) ═══════════ */
+  const NAV = { nodes: [], edges: [] };
+  api.navNode = (id, x, z, nom) => { NAV.nodes.push({ id, x, z, nom, adj: [] }); return NAV.nodes.length - 1; };
+  api.navLink = (a, b, nom, len) => {
+    const A = typeof a === 'string' ? NAV.nodes.findIndex(n => n.id === a) : a, B = typeof b === 'string' ? NAV.nodes.findIndex(n => n.id === b) : b;
+    if (A < 0 || B < 0) return;
+    const l = len || hyp(NAV.nodes[A].x - NAV.nodes[B].x, NAV.nodes[A].z - NAV.nodes[B].z);
+    NAV.nodes[A].adj.push({ to: B, len: l, nom }); NAV.nodes[B].adj.push({ to: A, len: l, nom });
+  };
+  /* plus court chemin : le départ et l'arrivée se rattachent à tous les nœuds par la ligne droite (pénalisée, pour préférer la route) */
+  api.route = (x, z, tx, tz) => {
+    const N = NAV.nodes, n = N.length, direct = hyp(tx - x, tz - z);
+    if (!n) return { nodes: [], total: direct, via: '' };
+    const rs = api.regionAt(x, z).id, rt = api.regionAt(tx, tz).id;
+    if (rs === rt && rs !== 'route') return { nodes: [], total: direct, via: '' };
+    const dist = new Array(n).fill(1e12), prev = new Array(n).fill(-1), done = new Array(n).fill(false), how = new Array(n).fill('');
+    for (let i = 0; i < n; i++) { dist[i] = hyp(N[i].x - x, N[i].z - z) * 1.6; }
+    for (let k = 0; k < n; k++) {
+      let u = -1;
+      for (let i = 0; i < n; i++) if (!done[i] && (u < 0 || dist[i] < dist[u])) u = i;
+      done[u] = true;
+      for (const e of N[u].adj) if (dist[u] + e.len < dist[e.to]) { dist[e.to] = dist[u] + e.len; prev[e.to] = u; how[e.to] = e.nom; }
+    }
+    let best = -1, bd = 1e12;
+    for (let i = 0; i < n; i++) { const d = dist[i] + hyp(N[i].x - tx, N[i].z - tz) * 1.6; if (d < bd) { bd = d; best = i; } }
+    if (bd >= direct * 1.6) return { nodes: [], total: direct, via: '' };
+    const out = [];
+    for (let i = best; i >= 0; i = prev[i]) out.unshift({ x: N[i].x, z: N[i].z, nom: N[i].nom, via: how[i] });
+    let tot = hyp(out[0].x - x, out[0].z - z);
+    for (let i = 1; i < out.length; i++) tot += hyp(out[i].x - out[i - 1].x, out[i].z - out[i - 1].z) * 1.05;
+    tot += hyp(tx - out[out.length - 1].x, tz - out[out.length - 1].z);
+    return { nodes: out, total: tot, via: '' };
+  };
+  /* étape suivante pour la flèche de guidage : le premier nœud encore à plus de 45 m */
+  MW.guideHook = (x, z, tx, tz) => {
+    const r = api.route(x, z, tx, tz);
+    if (!r.nodes.length) return null;
+    let k = 0;
+    while (k < r.nodes.length - 1 && hyp(r.nodes[k].x - x, r.nodes[k].z - z) < 45) k++;
+    const n = r.nodes[k];
+    if (k === r.nodes.length - 1 && hyp(n.x - x, n.z - z) < 45) return { x: tx, z: tz, total: r.total, via: '' };
+    return { x: n.x, z: n.z, total: r.total, via: (n.via || 'Route') + ' → ' + n.nom };
+  };
+  api.nextStep = MW.guideHook;
+
+  /* ═══════════ Téléportation, arrivée, début de partie ═══════════ */
+  api.spots = [];   /* points d'arrivée supplémentaires : {id, nom, x, z, ry} (échangeurs, aire de repos, péage), ajoutés par js/45ra */
+  api.teleport = id => {
+    const r = api.regions.find(q => q.id === id) || api.spots.find(q => q.id === id);
+    if (!r) return false;
+    const s = r.spawn || (r.cx != null ? { x: r.cx, z: r.cz, ry: 0 } : r);   /* un lieu de MWR.spots porte directement x, z, ry */
+    api.ensure(s.x, s.z, false);
+    MW.teleport(s.x, s.z, s.ry || 0, 0);
+    return true;
+  };
+  MW.on('start', () => { MW.setBounds(api.WORLD); api.mapViewsInit(); });
+  api.stats = () => ({
+    units: api.units.length, built: api.units.filter(u => u.state === 'ready').length, building: queue.length, maxSliceMs: +sliceMax.toFixed(1),
+    walls: MW.walls.length, region: cur.id,
+  });
+  api.resetSlice = () => { sliceMax = 0; };
+  window.__mwr = api;
+  return api;
+})();
+
+/* ───────────── Mode « Mécanicien » — AUTOROUTE, NATIONALES, ÉCHANGEURS, AIRE DE REPOS, PÉAGE ─────────────
+   Plan des routes (x est, z sud ; la ville occupe ±300 m autour de l'origine) :
+
+        RN5 ─────────────► Échangeur Montagne (780, −950) ─► Route de la Corniche (région Corniche du Mistral)
+                                  ▲ A4
+     ville ── RN2 ──► Échangeur Est (780, 430) ──A2──► Échangeur Port (1500, 430) ─► Quai Principal (Port-Neuf)
+       │  RN1             ▲
+   Échangeur Valcombe ◄─A3─ Échangeur Centre (0, 430) ──A1──► Échangeur Les Pins (0, 1050) ─► Avenue des Pins (Les Pins)
+       ▲ RN3 (nord)         └── RN4 (ancienne nationale, gratuite, parallèle à l'A1) ──►
+   Le péage (facultatif) est sur l'A1 ; la RN4 est l'itinéraire gratuit. L'aire de repos avec station-service est sur l'A2.
+
+   Les carrefours entre l'autoroute et le reste sont des GIRATOIRES (échangeurs de plain-pied) : l'autoroute est une suite de tronçons 2×2 voies
+   (terre-plein, glissières, voies de 3,5 m, bande d'arrêt) entre échangeurs, sans croisement : la conduite reste plane (js/40).
+   Vitesses : autoroute 130, nationale et départementale 80, ville et rues 50.
+
+   ═══ API `MWRA` ═══
+   MWRA.net                     le réseau principal (nœuds et tronçons) ; les régions y ajoutent leurs routes à partir des nœuds d'échangeur
+   MWRA.hubNode(hub, côté)      identifiant du nœud d'une branche : hubNode('P', 'E') = 'hP_E' (hubs C, B, E, P, V, M ; côtés N, S, E, W, SW, NW)
+   MWRA.hubs                    {C, B, E, P, V, M} : {id, nom, cx, cz, Ri, Ro, arms}
+   MWRA.shell(U, z, o)          façade et volume d'un lieu (zone) : bâtiment simple avec enseigne, porte et collider
+   MWRA.signDraw(titre, ligne2, fond) fonction de dessin d'un panneau (pour MWRT.sign)
+   MWRA.station(U, z)           station-service (auvent, pompes, boutique) pour une zone de type 'station'
+   MWRA.seal()                  termine le réseau (voies, raccords, navigation) : appelée au démarrage de la partie */
+const MWRA = (() => {
+  const D = MWD, PI = Math.PI, RT = MWRT, RN = MWRN, hyp = Math.hypot;
+  const api = { hubs: {}, immo: [] };   /* immo : biens à vendre des régions, lus par js/52 (MWI) et js/52a (MWL) */
+  const net = RN.create('A', 'route');
+  api.net = net;
+  const Ri = 26, Ro = 38;
+
+  /* ═══════════ Échangeurs ═══════════ */
+  const HUBS = {
+    C: { nom: 'Échangeur Centre', cx: 0, cz: 430, arms: { N: -PI / 2, E: 0, S: PI / 2, SW: 3 * PI / 4, W: PI } },
+    B: { nom: 'Échangeur Les Pins', cx: 0, cz: 1050, arms: { N: -PI / 2, NW: -3 * PI / 4, S: PI / 2 } },
+    E: { nom: 'Échangeur Est', cx: 780, cz: 430, arms: { W: PI, E: 0, N: -PI / 2, NW: -3 * PI / 4 } },
+    P: { nom: 'Échangeur Port-Neuf', cx: 1500, cz: 430, arms: { W: PI, E: 0 } },
+    V: { nom: 'Échangeur Valcombe', cx: -1050, cz: 430, arms: { E: 0, W: PI, N: -PI / 2 } },
+    M: { nom: 'Échangeur Montagne', cx: 780, cz: -950, arms: { S: PI / 2, N: -PI / 2, W: PI } },
+  };
+  api.hubNode = (h, s) => 'h' + h + '_' + s;
+  const armPt = (h, s) => RN.armPoint(HUBS[h].cx, HUBS[h].cz, Ro, HUBS[h].arms[s]);
+  for (const k in HUBS) {
+    const H = HUBS[k];
+    for (const s in H.arms) { const p = armPt(k, s); net.node(api.hubNode(k, s), p[0], p[1], { kind: 'arm' }); }
+    api.hubs[k] = Object.assign({ id: k, Ri, Ro }, H);
+  }
+  const N = (id, x, z, o) => net.node(id, x, z, o);
+  N('cityS', 0, 300, { kind: 'end' }); N('cityE', 300, 0, { kind: 'end' }); N('cityW', -300, 0, { kind: 'end' }); N('cityN', 0, -300, { kind: 'end' });
+
+  /* ═══════════ Tronçons ═══════════ */
+  const E = (id, a, b, o) => net.edge(id, a, b, o);
+  const hn = api.hubNode;
+  E('A1', hn('C', 'S'), hn('B', 'N'), { cls: 'autoroute', name: 'A1', via: [[0, 650], [50, 760], [50, 860], [0, 960]], fillet: 280 });
+  E('A2a', hn('C', 'E'), hn('E', 'W'), { cls: 'autoroute', name: 'A2' });
+  E('A2b', hn('E', 'E'), hn('P', 'W'), { cls: 'autoroute', name: 'A2' });
+  E('A3', hn('C', 'W'), hn('V', 'E'), { cls: 'autoroute', name: 'A3', via: [[-400, 430], [-600, 500], [-800, 500], [-900, 430]], fillet: 250 });
+  E('A4', hn('E', 'N'), hn('M', 'S'), { cls: 'autoroute', name: 'A4', via: [[780, 100], [850, -120], [850, -520], [780, -740]], fillet: 400 });
+  E('RN1', 'cityS', hn('C', 'N'), { cls: 'nationale', name: 'RN1', trimA: 0 });
+  E('RN2', 'cityE', hn('E', 'NW'), { cls: 'nationale', name: 'RN2', via: [[560, 0], [680, 120], [700, 300], [730, 380]], fillet: 120, trimA: 0 });
+  E('RN3', 'cityW', hn('V', 'N'), { cls: 'nationale', name: 'RN3', via: [[-900, 0], [-1050, 150]], fillet: 150, trimA: 0 });
+  E('RN4', hn('C', 'SW'), hn('B', 'NW'), { cls: 'nationale', name: 'RN4', via: [[-90, 520], [-150, 600], [-150, 880], [-90, 960]], fillet: 80 });
+  E('RN5', 'cityN', hn('M', 'W'), { cls: 'nationale', name: 'RN5', via: [[120, -380], [260, -470], [300, -620], [450, -700], [520, -860], [620,
+      -950]], fillet: 100, rails: true, trimA: 0 });
+
+  net.edges.find(q => q.id === 'RN5').railGaps = { 1: [[0, 25]], '-1': [[0, 25]] };   /* pas de glissière à l'entrée de la ville */
+
+  /* ═══════════ Panneaux ═══════════ */
+  api.signDraw = (t1, t2, bg) => (x, w, h) => {
+    x.fillStyle = bg || '#1d3f7a'; x.fillRect(0, 0, w, h);
+    x.strokeStyle = '#fff'; x.lineWidth = Math.max(3, h * 0.03); x.strokeRect(h * 0.03, h * 0.03, w - h * 0.06, h - h * 0.06);
+    x.fillStyle = '#fff'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    let f = h * 0.34; x.font = 'bold ' + f + 'px Arial,sans-serif';
+    while (x.measureText(t1).width > w * 0.9 && f > 12) { f -= 2; x.font = 'bold ' + f + 'px Arial,sans-serif'; }
+    x.fillText(t1, w / 2, t2 ? h * 0.36 : h * 0.5);
+    if (t2) { x.font = (h * 0.24) + 'px Arial,sans-serif'; x.fillStyle = '#ffd24a'; x.fillText(t2, w / 2, h * 0.72); }
+  };
+  /* indications portées par les tronçons : [pour l'extrémité b, pour l'extrémité a] */
+  const DIR = {
+    A1: ['Les Pins', 'Centre · Est · Ouest'], A2a: ['Est · Port-Neuf', 'Centre · Ouest'], A2b: ['Port-Neuf', 'Est · Centre'], A3: ['Valcombe',
+        'Centre · Les Pins'],
+    A4: ['Corniche du Mistral', 'Est · Centre'],
+  };
+  const signsOf = (e, s, rev) => {
+    const d = DIR[e.id]; if (!d) return;
+    const txt = rev ? d[1] : d[0], ra = rev ? -1 : 1;
+    const sd = rev ? -1 : 1;                       /* le sens inverse roule sur le côté gauche de l'axe */
+    const q = e.P.pos(s, sd * 14.2), t = e.P.tan(s), ry = Math.atan2(-t[0] * ra, -t[1] * ra);   /* le panneau regarde les voitures qui arrivent */
+    RT.sign(q[0], q[1], ry, 5.2, 2.0, api.signDraw(e.name + ' ▸ ' + txt, Math.round((rev ? s : e.len - s) / 100) / 10 + ' km', '#1d3f7a'), { y: 3.6,
+        texW: 512 });
+  };
+
+  /* ═══════════ Unités de construction ═══════════ */
+  /* sol du monde : un grand plan d'herbe sous tout (sa face haute est à −0,12 m : sous le sol de la ville) */
+  MWR.addUnit({
+    id: 'monde', box: [-1800, -1750, 2290, 1840], big: true, cityHidden: true,
+    build: function* (U) {
+      const W = MWR.WORLD;
+      D.B('core', 'grass').box(W.x1 - W.x0 + 100, 0.2, W.z1 - W.z0 + 100, (W.x0 + W.x1) / 2, -0.22, (W.z0 + W.z1) / 2, 0xc8e0a8);
+      yield;
+    },
+  });
+  /* tronçons : un lot par morceau de 260 m ; les nationales et l'autoroute des régions ne portent que le nom du premier */
+  const TILE = 260;
+  for (const e of net.edges) {
+    const n = Math.max(1, Math.ceil(e.len / TILE));
+    for (let k = 0; k < n; k++) {
+      const s0 = k * e.len / n, s1 = (k + 1) * e.len / n;
+      const pts = e.P.sub(s0, s1).pts;
+      let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+      for (const p of pts) { x0 = Math.min(x0, p[0]); z0 = Math.min(z0, p[1]); x1 = Math.max(x1, p[0]); z1 = Math.max(z1, p[1]); }
+      MWR.addUnit({
+        id: 'route-' + e.id + '-' + k, box: [x0 - 20, z0 - 20, x1 + 20, z1 + 20], region: 'route',
+        build: function* (U) {
+          RN.surface(e, s0, s1);
+          yield;
+          if (e.cls === 'autoroute') {
+            /* portique et panneaux, 150 m avant chaque échangeur, dans les deux sens */
+            if (e.len - 160 >= s0 && e.len - 160 < s1) signsOf(e, e.len - 160, false);
+            if (160 >= s0 && 160 < s1) signsOf(e, 160, true);
+          }
+          /* arbres le long de la route, hors chaussée */
+          const rnd = D.rng((s0 * 31 + e.len) | 0);
+          for (let s = s0 + 20; s < s1 - 10; s += 22 + rnd() * 26) {
+            const side = rnd() < 0.5 ? -1 : 1, off = (e.c.half + 5 + rnd() * 14) * side, q = e.P.pos(s, off);
+            if (Math.abs(q[0]) < 340 && Math.abs(q[1]) < 340) continue;   /* pas d'arbre sur les rues de la ville */
+            if (MWRN.nearest(q[0], q[1], 8) && MWRN.nearest(q[0], q[1], 8).edge !== e) continue;
+            RT.tree(q[0], q[1], 0.9 + rnd() * 0.7, rnd() < 0.35 ? 'c' : 'r');
+            U.col(q[0], q[1], 0.6, 0.6);
+          }
+          yield;
+        },
+      });
+    }
+  }
+  /* échangeurs : anneau, îlot, panneaux d'approche */
+  for (const k in HUBS) {
+    const H = api.hubs[k];
+    MWR.addUnit({
+      id: 'echangeur-' + k, box: [H.cx - 70, H.cz - 70, H.cx + 70, H.cz + 70], region: 'route',
+      build: function* (U) {
+        RN.hubSurface(H.hubObj);
+        for (const w of H.hubObj.walls) U.colBox(w[0], w[1], w[2], w[3]);
+        yield;
+      },
+    });
+  }
+
+  /* ═══════════ Façades des lieux (zones des régions) ═══════════ */
+  /* bâtiment simple : volume, fenêtres, porte, toit et enseigne lumineuse ; o = {tint, floors, H, shop, noSign, roof} */
+  api.shell = (U, z, o) => {
+    o = o || {};
+    const d = z._d, front = z.side === 'N' ? 'S' : z.side === 'S' ? 'N' : z.side === 'E' ? 'W' : 'E';
+    const b = D.H.randomBuilding({ x: z.x, z: z.z, w: d.w, d: d.d, front: z.side === 'N' ? 'S' : z.side === 'S' ? 'N' : z.side === 'E' ? 'W' : 'E' });
+    const spec = Object.assign(b, { floors: o.floors || 1, H: o.H || d.H, wall: o.wall || 'plaster', tint: o.tint == null ? d.wall : o.tint,
+        shop: !!o.shop, shopH: o.shopH || 3.9,
+      roof: o.roof || 'flat', roofTint: d.roof, sign: o.sign == null ? 3 : o.sign, noSign: !!o.noSign, balcony: false, doorCol: d.sign });
+    D.H.building(spec);
+    U.col(z.x, z.z, d.w, d.d);
+    /* enseigne : panneau lumineux au-dessus de la porte */
+    const n = z.n, out = { x: -n.x, z: -n.z }, ry = Math.atan2(out.x, out.z), sw = Math.min(d.w - 1.5, 9), sh = sw / 4;
+    D.plaque(sw, sh, z.door.x + out.x * 0.35, d.H - 1.0, z.door.z + out.z * 0.35, ry, api.signDraw(d.nom, '', '#' + d.sign.toString(16).padStart(6, '0')), 512);
+  };
+  /* station-service : auvent sur poteaux, quatre pompes, boutique */
+  api.station = (U, z) => {
+    const d = z._d, pl = D.B('core', 'plain'), cn = D.B('core', 'conc');
+    api.shell(U, z, { shop: false, floors: 1, H: 4.2 });
+    const n = z.n, ox = -n.x, oz = -n.z;       /* vers l'extérieur */
+    const cx = z.x + ox * (d.d / 2 + 9) * Math.abs(oz) , cz = z.z + oz * (d.d / 2 + 9);
+    const ccx = oz ? z.x : z.x + ox * (d.w / 2 + 9), ccz = oz ? cz : z.z;
+    pl.box(oz ? 20 : 10, 0.5, oz ? 10 : 20, ccx, 5.6, ccz, d.sign);
+    cn.box(oz ? 20.4 : 10.4, 0.2, oz ? 10.4 : 20.4, ccx, 5.2, ccz, 0xe6e6e0);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      const px = ccx + sx * (oz ? 8 : 3.5), pz = ccz + sz * (oz ? 3.5 : 8);
+      pl.cyl(0.25, 0.25, 5.2, 8, px, 2.6, pz, 0xd8d8d2);
+    }
+    for (const k of [-1, 1]) {
+      const px = ccx + (oz ? k * 4 : 0), pz = ccz + (oz ? 0 : k * 4);
+      cn.box(0.9, 0.16, 0.9, px, 0.08 + 0.15, pz, 0xb8b8b2);
+      pl.box(0.7, 1.5, 0.45, px, 0.9, pz, 0xd02a2a);
+      U.col(px, pz, 1, 1);
+    }
+  };
+
+  /* ═══════════ Éléments communs aux régions ═══════════ */
+  /* lampadaires (têtes lumineuses la nuit) des deux côtés d'un tronçon, tous les `pas` mètres */
+  api.lamps = (e, pas, off) => {
+    const pl = D.B('core', 'plain'), lh = D.B('core', 'lamph');
+    off = off || e.c.half + 1.2;
+    for (let s = e.trimA + 12, k = 0; s < e.len - e.trimB - 8; s += pas, k++) {
+      const sd = k % 2 ? 1 : -1, q = e.P.pos(s, sd * off), t = e.P.tan(s), ry = Math.atan2(t[0], t[1]);
+      pl.cyl(0.1, 0.13, 7, 6, q[0], 3.5, q[1], 0x3b4349);
+      lh.box(0.4, 0.1, 1.0, q[0] - sd * Math.cos(ry) * 0.5, 7.05, q[1] + sd * Math.sin(ry) * 0.5, 0xffffff, ry);
+    }
+  };
+  /* bloc de bâtiment industriel : murs, toit-terrasse, portail roulant sur la face `front` ('N'|'S'|'E'|'W') ; collider ajouté */
+  api.bloc = (U, x, z, w, d, h, col, front, o) => {
+    o = o || {};
+    D.B('core', o.mat || 'conc').box(w, h - 0.1, d, x, (h - 0.1) / 2, z, col);
+    D.B('core', 'roofflat').box(w + 0.3, 0.3, d + 0.3, x, h + 0.05, z, 0xb0b0aa);
+    const f = { N: [0, -1], S: [0, 1], W: [-1, 0], E: [1, 0] }[front || 'S'], ry = Math.atan2(f[0], f[1]);
+    const px = x + f[0] * (f[0] ? w / 2 : 0) + 0, pz = z + f[1] * (f[1] ? d / 2 : 0);
+    const nd = Math.max(1, Math.floor((f[0] ? d : w) / 14));
+    for (let i = 0; i < nd; i++) {
+      const u = ((i + 0.5) / nd - 0.5) * (f[0] ? d : w);
+      const qx = px + (f[0] ? 0 : u) + f[0] * 0.05, qz = pz + (f[1] ? 0 : u) + f[1] * 0.05;
+      D.B('core', 'plain').box(4.2, 4.2, 0.12, qx + f[0] * 0.06, 2.1, qz + f[1] * 0.06, o.door || 0x4a5a6a, ry);
+    }
+    U.col(x, z, w, d);
+  };
+
+  /* ═══════════ Aire de repos du Vallon (A2, entre l'échangeur Centre et l'échangeur Est) ═══════════ */
+  const A2A = net.edges.find(q => q.id === 'A2a');
+  A2A.railGaps = { 1: [[350, 565]], '-1': [[390, 520]] };
+  const AIRE = [{ id: 'station_aire', nom: "Station de l'aire du Vallon", court: 'Station Aire A2', type: 'station', x: 490, z: 527, w: 18, d: 10,
+      side: 'N', H: 4.2, wall: 0xe6e6e0,
+    roof: 0x3a3f46, sign: 0x1a6a9a, fg: '#fff', region: 'route' }];
+  for (const z of AIRE) MW.addZone(z);
+  MWR.addUnit({
+    id: 'aire-a2', box: [370, 380, 610, 545], region: 'route',
+    build: function* (U) {
+      const T = (pts, hw) => RT.path(pts);
+      const taper = pts => RT.ribbon(RT.path(pts), [{ a: -3.2, b: 3.2, mat: 'asphB', col: 0xffffff, y: 0.05 }], { step: 5 });
+      taper([[383, 441.2], [402, 450], [422, 462]]); taper([[558, 462], [578, 450], [597, 441.2]]);
+      const lot = (x0, z0, x1, z1) => {
+        D.B('core', 'asphB').box(x1 - x0, 0.04, z1 - z0, (x0 + x1) / 2, 0.03, (z0 + z1) / 2, 0x9a9a98);
+        for (let x = x0 + 5; x < x1 - 3; x += 3.2) D.B('core', 'mark').box(0.12, 0.01, 5, x, 0.07, z0 + 3.2, 0xeeede4);
+      };
+      lot(420, 462, 560, 505);
+      yield;
+      /* côté nord (sens ouest) : petit parking et tables de pique-nique */
+      const nt = pts => RT.ribbon(RT.path(pts), [{ a: -3.2, b: 3.2, mat: 'asphB', col: 0xffffff, y: 0.05 }], { step: 5 });
+      nt([[538, 419], [522, 410]]); nt([[438, 410], [425, 419]]);
+      lot(440, 388, 520, 410);
+      const pl = D.B('core', 'plain'), rnd = D.rng(7050);
+      for (let i = 0; i < 4; i++) { pl.box(2.2, 0.08, 0.8, 462 + i * 12, 0.8, 380, 0x8a6a44); pl.box(2.2, 0.08, 0.5, 462 + i * 12, 0.5, 381.2,
+          0x8a6a44); U.col(462 + i * 12, 380.4, 2.4, 2); }
+      for (let i = 0; i < 8; i++) { RT.tree(445 + i * 10 + rnd() * 3, 372 + rnd() * 5, 1 + rnd() * 0.4); }
+      yield;
+      /* services : restaurant, sanitaires, pylône de prix, lampadaires */
+      api.bloc(U, 430, 527, 22, 12, 4.6, 0xd8cdb8, 'N', { mat: 'plaster', door: 0x2a4a6a });
+      api.bloc(U, 545, 527, 10, 8, 3.6, 0xc8c4bc, 'N', { mat: 'plaster', door: 0x5a6a7a });
+      pl.cyl(0.3, 0.35, 12, 8, 410, 6, 470, 0x7a7f86); D.plaque(5, 2.4, 410, 11, 470 + 0.4, 0, api.signDraw('AIRE DU VALLON',
+          'Station · Restaurant', '#1d3f7a'), 512);
+      U.col(410, 470, 1, 1);
+      for (let x = 430; x < 560; x += 28) { pl.cyl(0.1, 0.13, 7, 6, x, 3.5, 508, 0x3b4349); D.B('core', 'lamph').box(0.5, 0.1, 1, x, 7.05, 507.4, 0xffffff); }
+      yield;
+      const zz = MW.zone('station_aire');
+      api.station(U, zz);
+      yield;
+    },
+  });
+
+  /* ═══════════ Péage de l'A1 (facultatif : la RN4 est gratuite) ═══════════ */
+  const A1 = net.edges.find(q => q.id === 'A1'), TZ = 560, PRIX = 3.4;
+  MWR.addUnit({
+    id: 'peage-a1', box: [-40, TZ - 40, 40, TZ + 40], region: 'route',
+    build: function* (U) {
+      const pl = D.B('core', 'plain'), cn = D.B('core', 'conc');
+      pl.box(30, 0.6, 12, 0, 6.2, TZ, 0xdadad2);
+      for (const x of [-14, -6.1, 0, 6.1, 14]) { pl.box(0.7, 6, 0.7, x, 3, TZ, 0x9a9fa6); }
+      for (const x of [-11, -6.1, 6.1, 11]) { cn.box(1.6, 0.25, 8, x, 0.125, TZ, 0xc8c8c0); pl.box(1.0, 2.4, 3, x, 1.2, TZ, 0xe8e8e2); U.col(x, TZ, 1.7, 8); }
+      for (const x of [-4.35, -7.85, 4.35, 7.85]) { pl.box(0.12, 0.12, 3.4, x - 0.3, 1.0, TZ - 4.2, 0xc02a2a); }
+      D.plaque(6, 1.8, 0, 5.3, TZ + 6.05, 0, api.signDraw('PÉAGE', PRIX.toFixed(2).replace('.', ',') + ' €', '#1d3f7a'), 512);
+      D.plaque(6, 1.8, 0, 5.3, TZ - 6.05, Math.PI, api.signDraw('PÉAGE', PRIX.toFixed(2).replace('.', ',') + ' €', '#1d3f7a'), 512);
+      yield;
+    },
+  });
+  let tollZ = null;
+  MW.on('tick', () => {
+    if (!MW.isOpen() || !MW.S) return;
+    const p = MW.player();
+    if (!p.inCar || Math.abs(p.x) > 14) { tollZ = null; return; }
+    if (tollZ != null && (tollZ - TZ) * (p.z - TZ) < 0) {
+      MW.money(-PRIX, 'Péage A1');
+      MW.toast('Péage de l\'A1 : ' + MW.fmt(PRIX) + '. (Itinéraire gratuit : la RN4.)', 'info');
+    }
+    tollZ = p.z;
+  });
+
+  /* ═══════════ Portes des lieux des régions ═══════════ */
+  const stationDoor = z => {
+    const row = (a, t, px) => '<button type="button" class="btn" data-mw="' + a + '">' + t + ' — ' + MW.fmt(px) + '</button>';
+    MW.panel(z.nom, '<p>Pompes, lavage et petite boutique. Le jeu ne gère pas le carburant : ' +
+      'la station sert à se détendre et à entretenir l’extérieur.</p><div class="mw-btns">' +
+      row('plein', 'Faire le plein', 45) + row('lavage', 'Lavage de la voiture', 12) + row('cafe', 'Café et sandwich (15 min)', 5) + '</div>', {
+      onClick: a => {
+        const px = { plein: 45, lavage: 12, cafe: 5 }[a];
+        if (!px) return;
+        if (MW.S.money < px) return MW.toast('Pas assez d’argent.', 'warn');
+        MW.money(-px, 'Station');
+        if (a === 'cafe') MW.addMin(15);
+        MW.toast(a === 'plein' ? 'Plein fait.' : a === 'lavage' ? 'Voiture lavée : elle brille.' : 'Une pause bien méritée.', 'good');
+      },
+    });
+  };
+  const mallDoor = z => {
+    MW.panel(z.nom, '<p>Supermarché, boutiques et café. Rien d’indispensable, mais on y trouve de tout.</p>' +
+      '<div class="mw-btns"><button type="button" class="btn" data-mw="courses">Faire les courses — ' + MW.fmt(35) + '</button></div>', {
+      onClick: a => { if (a !== 'courses') return; if (MW.S.money < 35) return MW.toast('Pas assez d’argent.', 'warn'); MW.money(-35, 'Courses');
+          MW.toast('Courses faites.', 'good'); },
+    });
+  };
+  const share = (id, src) => { const f = MW.getDoor(src); if (f) MW.setDoor(id, z => f(z)); };
+  MW.on('start', () => {
+    for (const id of ['pieces2', 'pieces3', 'casse']) share(id, 'pieces');
+    share('concess2', 'concess');
+    MW.setDoor('cc_pins', mallDoor);
+    for (const id of ['station_port', 'station_pins', 'station_val', 'station_col', 'station_aire']) MW.setDoor(id, stationDoor);
+  });
+
+  /* points d'arrivée de l'administrateur (sur la route, voiture dans le sens de la marche) */
+  for (const k in HUBS) { const H = HUBS[k]; MWR.spots.push({ id: 'hub' + k, nom: H.nom, x: H.cx, z: H.cz + (k === 'M' ? 60 : -60), ry: k === 'M'
+      ? Math.PI : 0 }); }
+  MWR.spots.push({ id: 'aire', nom: 'Aire du Vallon', x: 490, z: 480, ry: 0 }, { id: 'peage', nom: 'Péage A1', x: 7.8, z: 520, ry: 0 });
+
+  /* ═══════════ Navigation ═══════════ */
+  api.seal = () => {
+    if (api.sealed) return;
+    api.sealed = true;
+    RN.finish(net);
+    if (typeof MWV !== 'undefined') MWV.addWalk(net.walk);
+    for (const k in api.hubs) {
+      const H = api.hubs[k];
+      H.hubObj = RN.hub(net, { id: k, nom: H.nom, cx: H.cx, cz: H.cz, Ri, Ro, arms: Object.keys(H.arms).map(s => ({ ang: H.arms[s], node: hn(k, s) })) });
+    }
+    const id = {};
+    const nv = (k, x, z, nom) => { id[k] = MWR.navNode(k, x, z, nom); };
+    nv('C', 0, 430, 'Échangeur Centre'); nv('B', 0, 1050, 'Échangeur Les Pins'); nv('E', 780, 430, 'Échangeur Est'); nv('P', 1500, 430, 'Échangeur Port-Neuf');
+    nv('V', -1050, 430, 'Échangeur Valcombe'); nv('M', 780, -950, 'Échangeur Montagne');
+    nv('vS', 0, 300, 'Centre-ville (sud)'); nv('vE', 300, 0, 'Centre-ville (est)'); nv('vW', -300, 0, 'Centre-ville (ouest)'); nv('vN', 0, -300,
+        'Centre-ville (nord)');
+    const L = [['C', 'B', 'A1'], ['C', 'E', 'A2'], ['E', 'P', 'A2'], ['C', 'V', 'A3'], ['E', 'M', 'A4'], ['vS', 'C', 'RN1'], ['vE', 'E', 'RN2'],
+        ['vW', 'V', 'RN3'],
+      ['C', 'B', 'RN4'], ['vN', 'M', 'RN5']];
+    for (const [a, b, nm] of L) {
+      const len = net.edges.filter(q => q.name === nm).reduce((t, q) => t + q.len, 0);
+      MWR.navLink(id[a], id[b], nm, nm === 'A2' ? hyp(HUBS[a].cx - HUBS[b].cx, HUBS[a].cz - HUBS[b].cz) : len / (nm === 'A2' ? 1 : 1) || undefined);
+    }
+    /* trajets dans la ville : les quatre portes sont reliées entre elles (grille de rues) */
+    for (const [a, b] of [['vS', 'vE'], ['vS', 'vW'], ['vS', 'vN'], ['vE', 'vN'], ['vW', 'vN'], ['vE', 'vW']]) MWR.navLink(id[a], id[b], 'Centre-ville');
+  };
+  MW.on('start', () => api.seal());
+  return api;
+})();
+window.__mwra = MWRA;
+
+/* ───────────── Mode « Mécanicien » — RÉGION PORT-NEUF (zone industrielle et portuaire, à l'est) ─────────────
+   Entrée par l'échangeur Port-Neuf (A2, x = 1500) puis le Quai Principal. Entrepôts, parc à conteneurs, cuves, usine et cheminée, quai avec
+   portiques et cargo, mer à l'est. Lieux : Garage Poids Lourds du Port (garage à vendre), Pièces Utilitaires du Port (magasin de pièces),
+   Station du Port, Logement de docker (à vendre). Rues : Quai Principal, Avenue des Docks, Quai Est, Rue du Fret (50 km/h).
+   Les colliders sont ajoutés à MW.walls seulement quand le joueur est proche (voir js/45r). Données : aucune sauvegarde. */
+(() => {
+  const D = MWD, RT = MWRT, RN = MWRN, A = MWRA, net = A.net, PI = Math.PI;
+  const BOX = [1540, 80, 2240, 800];
+
+  /* ═══ Lieux ═══ */
+  const ZONES = [
+    { id: 'garage9', nom: 'Garage Poids Lourds du Port', court: 'Garage du Port', type: 'garage', x: 1650, z: 470, w: 30, d: 22, side: 'N', H: 6,
+        wall: 0xb8b8b0, roof: 0x4a5a6a,
+      sign: 0x1a6a9a, fg: '#fff', interior: true, np: 2, floor: 0x70746e, immo: 1 },
+    { id: 'pieces2', nom: 'Pièces Utilitaires du Port', court: 'Pièces Port', type: 'magasin', x: 1650, z: 395, w: 22, d: 16, side: 'S', H: 6,
+        wall: 0xe3d9b0, roof: 0x8a3030,
+      sign: 0xd88a20, fg: '#fff' },
+    { id: 'station_port', nom: 'Station du Port', court: 'Station du Port', type: 'station', x: 1880, z: 395, w: 16, d: 10, side: 'S', H: 4.2,
+        wall: 0xe6e6e0, roof: 0x3a3f46,
+      sign: 0xc01818, fg: '#fff' },
+    { id: 'loge7', nom: 'Logement de docker', court: 'Logement docker', type: 'logement', x: 1725, z: 520, w: 12, d: 10, side: 'E', H: 6,
+        wall: 0xc9b8a0, roof: 0x7a4a3a,
+      sign: 0x3a5a7a, fg: '#fff', immo: 1 },
+  ];
+  MWRA.immo.push({ id: 'garage9', kind: 'garage', nom: 'Garage Poids Lourds du Port', prix: 52000, charges: 480, taux: 82, ponts: 2, decote: 0.2,
+      credit: 240, req: { rep: 22 },
+    clients: 'Clientèle professionnelle : utilitaires, camionnettes et berlines de service.', signU: -4.3, signY: 2.2, signW: 2.8,
+        desc: 'Un garage de dockers à deux ponts, près des quais : beaucoup d’utilitaires et de clients pressés.' });
+  MWRA.immo.push({ id: 'loge7', kind: 'logement', nom: 'Logement de docker', like: 'loge1', prix: 44000, charges: 60, loyer: 110, decote: 0.15,
+      credit: 300, req: { rep: 5 },
+    reveil: 405, stock: 20, parking: 2, prestige: 1, repos: 20, signU: -4.6, signY: 1.9, signW: 2.6,
+        desc: 'Un petit logement d’ouvrier près des quais : bruyant, bon marché, à deux pas du travail.' });
+  for (const z of ZONES) MW.addZone(Object.assign({ region: 'port' }, z));
+
+  /* ═══ Routes ═══ */
+  const nd = (id, x, z, k) => net.node(id, x, z, { kind: k || 'plain' });
+  nd('pt_q1', 1760, 430); nd('pt_q2', 2010, 430); nd('pt_d0', 1760, 120, 'end'); nd('pt_d3', 1760, 640); nd('pt_d4', 1760, 770, 'end');
+  nd('pt_k0', 2010, 140, 'end'); nd('pt_k3', 2010, 640); nd('pt_k4', 2010, 770, 'end');
+  const E = (id, a, b, name) => net.edge(id, a, b, { cls: 'rue', name });
+  const eQ1 = E('PT_Q1', 'hP_E', 'pt_q1', 'Quai Principal'), eQ2 = E('PT_Q2', 'pt_q1', 'pt_q2', 'Quai Principal');
+  const eD1 = E('PT_D1', 'pt_d0', 'pt_q1', 'Avenue des Docks'), eD2 = E('PT_D2', 'pt_q1', 'pt_d3', 'Avenue des Docks'), eD3 = E('PT_D3', 'pt_d3',
+      'pt_d4', 'Avenue des Docks');
+  const eK1 = E('PT_K1', 'pt_k0', 'pt_q2', 'Quai Est'), eK2 = E('PT_K2', 'pt_q2', 'pt_k3', 'Quai Est'), eK3 = E('PT_K3', 'pt_k3', 'pt_k4', 'Quai Est');
+  const eF = E('PT_F', 'pt_d3', 'pt_k3', 'Rue du Fret');
+  const ROADS = [eQ1, eQ2, eD1, eD2, eD3, eK1, eK2, eK3, eF];
+
+  MWR.addRegion({
+    id: 'port', nom: 'Port-Neuf', court: 'Port-Neuf', box: BOX, col: '#8a8f98', fogK: 1.0, limit: 50, spawn: { x: 1600, z: 424, ry: Math.PI / 2 },
+    mapPolys: [{ col: '#9aa0a8', pts: [[1540, 80], [2050, 80], [2050, 800], [1540, 800]] }, { col: '#2f6fa8', pts: [[2050, 80], [2280, 80], [2280,
+        800], [2050, 800]] }],
+    build: function* (U) {
+      const pl = D.B('core', 'plain'), cn = D.B('core', 'conc');
+      const rnd = D.rng(7001);
+      /* ── routes, carrefours, lampadaires ── */
+      for (const e of ROADS) { RN.surface(e, 0, e.len); A.lamps(e, 38); }
+      for (const n of ['pt_q1', 'pt_q2', 'pt_d3', 'pt_k3']) RN.nodePatch(net.nodes.get(n));
+      yield;
+      /* ── entrepôts ── */
+      const WH = [[1600, 150, 60, 40, 10, 0xc9c4b8], [1600, 215, 60, 40, 10, 0xb8c4cc], [1685, 150, 50, 40, 9, 0xd2c2a8], [1685, 215, 50, 40, 9, 0xc4cab8],
+        [1625, 295, 70, 45, 11, 0xbcc2c8], [1705, 300, 40, 45, 9, 0xd0c8b8], [1600, 560, 60, 45, 10, 0xc4c0b6], [1600, 640, 60, 45, 10, 0xb6c0c8],
+            [1685, 725, 50, 40, 9, 0xc8c0b0],
+        [1950, 150, 60, 50, 12, 0xa8b0b8]];
+      for (const [x, z, w, d, h, c] of WH) A.bloc(U, x, z, w, d, h, c, x < 1760 ? 'E' : 'W');
+      pl.cyl(2.5, 3, 45, 10, 1915, 22.5, 125, 0xa8483a);   /* cheminée de l'usine */
+      pl.cyl(1.2, 1.2, 14, 8, 1915, 50, 125, 0xc8c8c0);
+      U.col(1915, 125, 6, 6);
+      yield;
+      /* ── cuves et silos ── */
+      for (const [x, z] of [[1830, 175], [1872, 175], [1914, 205], [1830, 700], [1872, 700], [1914, 700], [1956, 700], [1830, 740], [1872, 740]]) {
+        pl.cyl(9, 9, 14, 20, x, 7, z, 0xdad8d0);
+        cn.cyl(9.2, 9.2, 0.6, 20, x, 14.3, z, 0x8a8f96);
+        U.col(x, z, 18, 18);
+      }
+      yield 'flush';
+      /* ── parc à conteneurs : piles de 1 à 3 niveaux, allées de 4 m ── */
+      const COL = [0xb83a2a, 0x2a5a9a, 0x3a8a4a, 0xd89a20, 0x7a7a82, 0x8a3a7a, 0xe0e0d8];
+      for (const [x0, z0, x1, z1] of [[1795, 252, 1990, 410], [1795, 458, 1995, 620]]) {
+        for (let x = x0 + 7; x < x1 - 7; x += 15) {
+          const hh = 1 + Math.floor(rnd() * 3);
+          for (let z = z0 + 3; z < z1 - 3; z += 3.3) {
+            const n = 1 + Math.floor(rnd() * hh), c = COL[Math.floor(rnd() * COL.length)];
+            for (let k = 0; k < n; k++) pl.box(12.2, 2.5, 2.45, x, 1.25 + k * 2.5, z, COL[(Math.floor(rnd() * 7)) % 7] || c);
+          }
+          U.colBox(x - 6.2, z0 + 1, x + 6.2, z1 - 1);
+        }
+      }
+      cn.box(200, 0.12, 160, 1895, 0.04, 335, 0x9a9a96); cn.box(200, 0.12, 160, 1895, 0.04, 539, 0x9a9a96);   /* dallage du parc */
+      yield;
+      /* ── quai, mer, portiques, cargo ── */
+      D.B('core', 'conc').box(24, 1.0, 720, 2038, 0.4, 440, 0xb4b2aa);   /* quai : face haute à 0,9 m */
+      D.B('core', 'plain').box(240, 0.2, 720, 2170, -0.115, 440, 0x2f6fa8);   /* mer : face haute à −0,015 m */
+      U.colBox(2048, 80, 2064, 800);
+      for (const z of [190, 330, 575]) {
+        for (const dz of [-6, 6]) for (const dx of [0, 14]) pl.box(1.4, 28, 1.4, 2032 + dx, 14, z + dz, 0xd8801c);
+        pl.box(20, 1.6, 16, 2039, 28, z, 0xd8801c);
+        pl.box(60, 1.6, 4, 2065, 28, z, 0xc8701c);   /* flèche au-dessus de l'eau */
+        pl.box(5, 4, 5, 2050, 25, z, 0x30363c);
+        U.col(2032, z, 3, 14);
+      }
+      pl.box(18, 9, 120, 2100, 3.5, 450, 0x2a3a5a); pl.box(14, 5, 110, 2100, 11, 450, 0xe0e0d8); pl.box(10, 8, 12, 2098, 16, 500, 0xf0f0ea);
+      for (let i = 0; i < 12; i++) pl.box(2.4, 2.4, 6, 2100, 15, 410 + i * 8, COL[i % 7]);
+      U.colBox(2090, 390, 2110, 510);
+      yield;
+      /* ── lieux ── */
+      for (const z of ZONES) {
+        const zz = MW.zone(z.id);
+        if (z.type === 'garage') {
+          if (D.garageOne) D.garageOne(zz, { wall: 'plaster', tint: 0xdfdfd8, parapet: 0x1a6a9a, floor: 'epoxy', ftint: 0xd0ccc0, dado: ['plaster',
+              0xc8c8c0], upper: ['plaster', 0xf0efe8], stripe: 0x1a6a9a,
+            ceil: 0xf0eee6, lift: 0x1a6a9a, chest: 0x9ab8d0, glassFront: false, win: { ww: 2.0, wh: 1.0, sp: 4.0 },
+            sign: { bg: '#1a6a9a', fg: '#ffffff', t1: 'GARAGE DU PORT', t2: 'Poids lourds · Utilitaires', w: 10, h: 1.9 } });
+        } else if (z.type === 'station') A.station(U, zz);
+        else A.shell(U, zz, { shop: z.type === 'magasin', floors: z.type === 'logement' ? 2 : 1, H: z.H });
+        yield;
+      }
+    },
+  });
+})();
+
+/* ───────────── Mode « Mécanicien » — RÉGION LES PINS (banlieue pavillonnaire et centre commercial, au sud) ─────────────
+   Entrée par l'échangeur Les Pins (A1, z = 1050) puis l'Avenue des Pins. Quadrillage de rues (50 km/h) bordées de pavillons avec haies
+   et arbres, centre commercial avec grand parking, concession, garage, station-service. La RN4 (ancienne nationale, gratuite) arrive aussi à l'échangeur.
+   Lieux : Garage des Pins (à vendre), Auto Plus Concession (occasion), Pièces Auto Discount (magasin de pièces), Station des Pins,
+   Pavillon des Pins et Maison du lotissement (à vendre). Données : aucune sauvegarde. */
+(() => {
+  const D = MWD, RT = MWRT, RN = MWRN, A = MWRA, net = A.net;
+  const BOX = [-350, 1090, 350, 1790];
+  const XS = [-170, 0, 170], ZS = [1260, 1440, 1620];
+
+  const ZONES = [
+    { id: 'garage8', nom: 'Garage des Pins', court: 'Garage des Pins', type: 'garage', x: -250, z: 1475, w: 26, d: 20, side: 'N', H: 5.6,
+        wall: 0xc9c0b0, roof: 0x6a4a2a,
+      sign: 0x2f8a4a, fg: '#fff', interior: true, np: 2, floor: 0x70746e, immo: 1 },
+    { id: 'concess2', nom: 'Auto Plus Concession', court: 'Auto Plus', type: 'occasion', x: -100, z: 1480, w: 26, d: 18, side: 'N', H: 6,
+        wall: 0xd7c0e0, roof: 0x5a3a70,
+      sign: 0x7a3aa0, fg: '#fff' },
+    { id: 'pieces3', nom: 'Pièces Auto Discount', court: 'Pièces Discount', type: 'magasin', x: 30, z: 1300, w: 22, d: 14, side: 'S', H: 5.5,
+        wall: 0xe3d9b0, roof: 0x8a3030,
+      sign: 0xf0c020, fg: '#1a1a1a' },
+    { id: 'station_pins', nom: 'Station des Pins', court: 'Station des Pins', type: 'station', x: -40, z: 1292, w: 16, d: 10, side: 'N', H: 4.2,
+        wall: 0xe6e6e0, roof: 0x3a3f46,
+      sign: 0x1a6a9a, fg: '#fff' },
+    { id: 'cc_pins', nom: 'Centre commercial des Pins', court: 'Centre commercial', type: 'magasin', x: 105, z: 1295, w: 80, d: 34, side: 'S', H: 8,
+        wall: 0xdcd6c8, roof: 0x4a4f5a,
+      sign: 0xc02a2a, fg: '#fff' },
+    { id: 'loge5', nom: 'Pavillon des Pins', court: 'Pavillon des Pins', type: 'logement', x: -40, z: 1475, w: 14, d: 11, side: 'N', H: 6,
+        wall: 0xf0e6d0, roof: 0x9a5a3a,
+      sign: 0x2f7a5a, fg: '#fff', immo: 1 },
+    { id: 'loge6', nom: 'Maison du lotissement', court: 'Maison lotissement', type: 'logement', x: 60, z: 1478, w: 14, d: 11, side: 'N', H: 6.5,
+        wall: 0xe9d8b8, roof: 0x8a4a3a,
+      sign: 0x3a5a7a, fg: '#fff', immo: 1 },
+  ];
+  MWRA.immo.push({ id: 'garage8', kind: 'garage', nom: 'Garage des Pins', prix: 44000, charges: 420, taux: 74, ponts: 2, decote: 0.2, credit: 240,
+      req: { rep: 20 },
+    clients: 'Clientèle de banlieue : citadines, familiales et monospaces.', signU: -4.3, signY: 2.2, signW: 2.8,
+        desc: 'Un garage de lotissement à deux ponts, sur la grande avenue des Pins.' });
+  MWRA.immo.push({ id: 'loge5', kind: 'logement', nom: 'Pavillon des Pins', like: 'loge3', prix: 118000, charges: 160, loyer: 190, decote: 0.15,
+      credit: 300, req: { rep: 20 },
+    reveil: 405, stock: 20, parking: 2, prestige: 1, repos: 20, signU: -4.6, signY: 1.9, signW: 2.6,
+        desc: 'Un pavillon de lotissement avec jardin, atelier et garage double.' });
+  MWRA.immo.push({ id: 'loge6', kind: 'logement', nom: 'Maison du lotissement', like: 'loge3', prix: 96000, charges: 130, loyer: 170, decote: 0.15,
+      credit: 300, req: { rep: 15 },
+    reveil: 405, stock: 20, parking: 2, prestige: 1, repos: 20, signU: -4.6, signY: 1.9, signW: 2.6,
+        desc: 'Une maison simple dans un lotissement calme, avec un grand garage.' });
+  for (const z of ZONES) MW.addZone(Object.assign({ region: 'banlieue' }, z));
+
+  /* ═══ Routes : grille 3 × 3 autour de l'Avenue des Pins ═══ */
+  const nd = (id, x, z, k) => net.node(id, x, z, { kind: k || 'plain' });
+  const nid = (i, j) => 'bl_' + i + '_' + j;
+  XS.forEach((x, i) => ZS.forEach((z, j) => nd(nid(i, j), x, z)));
+  nd('bl_wW0', -330, 1260, 'end'); nd('bl_eE0', 330, 1260, 'end'); nd('bl_wW1', -330, 1440, 'end'); nd('bl_eE1', 330, 1440, 'end');
+  nd('bl_wW2', -330, 1620, 'end'); nd('bl_eE2', 330, 1620, 'end'); nd('bl_s', 0, 1780, 'end');
+  const R = [];
+  const E = (id, a, b, name) => R.push(net.edge(id, a, b, { cls: 'rue', name }));
+  E('BL_Av0', 'hB_S', nid(1, 0), 'Avenue des Pins');
+  E('BL_Av1', nid(1, 0), nid(1, 1), 'Avenue des Pins'); E('BL_Av2', nid(1, 1), nid(1, 2), 'Avenue des Pins'); E('BL_Av3', nid(1, 2), 'bl_s', 'Avenue des Pins');
+  const NOMS = ['Rue des Tilleuls', 'Boulevard du Centre commercial', 'Rue des Lilas'];
+  ZS.forEach((z, j) => {
+    E('BL_R' + j + 'a', 'bl_wW' + j, nid(0, j), NOMS[j]); E('BL_R' + j + 'b', nid(0, j), nid(1, j), NOMS[j]);
+    E('BL_R' + j + 'c', nid(1, j), nid(2, j), NOMS[j]); E('BL_R' + j + 'd', nid(2, j), 'bl_eE' + j, NOMS[j]);
+  });
+  [0, 2].forEach(i => { E('BL_N' + i + 'a', nid(i, 0), nid(i, 1), i ? 'Rue des Acacias' : 'Rue des Érables'); E('BL_N' + i + 'b', nid(i, 1), nid(i,
+      2), i ? 'Rue des Acacias' : 'Rue des Érables'); });
+
+  const inCell = (x, z) => ZONES.some(q => Math.abs(x - q.x) < q.w / 2 + 12 && Math.abs(z - q.z) < q.d / 2 + 14);
+
+  MWR.addRegion({
+    id: 'banlieue', nom: 'Les Pins', court: 'Les Pins', box: BOX, col: '#8ab06a', fogK: 1.05, limit: 50, spawn: { x: 0, z: 1130, ry: Math.PI },
+    mapPolys: [{ col: '#9cc07a', pts: [[-350, 1090], [350, 1090], [350, 1790], [-350, 1790]] }, { col: '#b8b8b2', pts: [[10, 1330], [160, 1330],
+        [160, 1432], [10, 1432]] }],
+    build: function* (U) {
+      const rnd = D.rng(7002), cn = D.B('core', 'conc'), pl = D.B('core', 'plain');
+      for (const e of R) { RN.surface(e, 0, e.len); A.lamps(e, 40); }
+      for (const n of net.nodes.values()) if (n.id.startsWith('bl_') && n.edges.length >= 3) RN.nodePatch(n);
+      yield;
+      /* parking du centre commercial : dalle de béton à la surface 0,03 m, places peintes */
+      const PK = [18, 1338, 158, 1428];
+      D.B('core', 'asphB').box(PK[2] - PK[0], 0.04, PK[3] - PK[1], (PK[0] + PK[2]) / 2, 0.03, (PK[1] + PK[3]) / 2, 0x9a9a98);
+      for (let x = PK[0] + 6; x < PK[2] - 4; x += 3) D.B('core', 'mark').box(0.12, 0.01, 4.8, x, 0.07, PK[1] + 3, 0xeeede4);
+      for (let x = PK[0] + 6; x < PK[2] - 4; x += 3) D.B('core', 'mark').box(0.12, 0.01, 4.8, x, 0.07, PK[3] - 3, 0xeeede4);
+      for (let k = 0; k < 14; k++) {
+        const x = PK[0] + 10 + rnd() * (PK[2] - PK[0] - 20), z = rnd() < 0.5 ? PK[1] + 3 : PK[3] - 3;
+        pl.box(1.7, 1.3, 4, x, 0.75, z, [0xb03030, 0x2a4a8a, 0xe0e0e0, 0x202428, 0x3a7a4a][k % 5]);
+        U.col(x, z, 1.9, 4.2);
+      }
+      yield;
+      /* pavillons le long des rues : deux files par rue, recul de 15 m */
+      const placed = [];
+      const free = (x, z, hw, hd) => {
+        if (inCell(x, z) || Math.hypot(x, z - 1050) < 60) return false;
+        if (x > PK[0] - 8 && x < PK[2] + 8 && z > 1270 && z < 1440) return false;
+        for (const p of placed) if (Math.abs(x - p[0]) < hw + p[2] + 2 && Math.abs(z - p[1]) < hd + p[3] + 2) return false;
+        const q = RN.nearest(x, z, 13);
+        return !q;
+      };
+      const house = (x, z, front) => {
+        const w = 9 + rnd() * 3, d = 8 + rnd() * 2;
+        if (!free(x, z, w / 2, d / 2)) return;
+        const o = D.H.randomBuilding({ x, z, w, d, front, floors: 1 + (rnd() < 0.4 ? 1 : 0) });
+        Object.assign(o, { x, z, w, d, front, roof: 'gable', shop: false, floors: o.floors, H: o.floors * 3 + 0.8, balcony: false, tint: [0xf0e2c4,
+            0xe8cfa8, 0xf2d8d0, 0xd8e4ec, 0xdde8d0][Math.floor(rnd() * 5)] });
+        D.H.building(o);
+        U.col(x, z, w, d);
+        placed.push([x, z, w / 2, d / 2]);
+        const f = { N: [0, -1], S: [0, 1], E: [1, 0], W: [-1, 0] }[front];
+        if (rnd() < 0.7) D.H.hedge(x - f[1] * 3.5 + f[0] * (w / 2 + 2), z + f[0] * 3.5 + f[1] * (d / 2 + 2), 5, f[0] ? Math.PI / 2 : 0);
+        if (rnd() < 0.8) { const tx = x + (rnd() - 0.5) * 6 - f[0] * 8, tz = z + (rnd() - 0.5) * 6 - f[1] * 8; if (!RN.nearest(tx, tz,
+            8)) { RT.tree(tx, tz, 0.8 + rnd() * 0.5); U.col(tx, tz, 0.6, 0.6); } }
+      };
+      let n = 0;
+      for (const e of R) {
+        const hz = Math.abs(e.b.z - e.a.z) < 1;       /* rue est-ouest */
+        for (let s = e.trimA + 9; s < e.len - e.trimB - 9; s += 17.5) {
+          for (const sd of [-1, 1]) {
+            const q = e.P.pos(s, sd * 17), front = hz ? (sd > 0 ? 'N' : 'S') : (sd > 0 ? 'W' : 'E');
+            house(q[0], q[1], front);
+            if (++n % 10 === 0) { /* on rend la main toutes les dix maisons : tranches courtes */ }
+          }
+          if (Math.floor(s / 17.5) % 4 === 0) yield 'flush';
+        }
+      }
+      yield;
+      /* ── lieux ── */
+      for (const z of ZONES) {
+        const zz = MW.zone(z.id);
+        if (z.type === 'garage') {
+          if (D.garageOne) D.garageOne(zz, { wall: 'plaster', tint: 0xdcd8c8, parapet: 0x3a5a40, floor: 'floorconc', ftint: 0xa0a29c, dado: ['conc',
+              0x3f6a4a], upper: ['plaster', 0xe4e4d8], stripe: 0x2f8a4a,
+            ceil: 0xd4d4cc, lift: 0x3a6a4a, chest: 0xffffff, glassFront: false, win: { ww: 1.6, wh: 0.9, sp: 3.6 }, clutter: 1,
+            sign: { bg: '#2f8a4a', fg: '#ffffff', t1: 'GARAGE DES PINS', t2: 'Entretien · Pneus · Vidange', w: 9, h: 1.7 } });
+        } else if (z.type === 'station') A.station(U, zz);
+        else A.shell(U, zz, { shop: z.type === 'magasin' && z.id !== 'cc_pins', floors: z.type === 'logement' ? 2 : 1, H: z.H });
+        yield;
+      }
+      /* centre commercial : enseigne géante sur mât et chariots */
+      pl.cyl(0.4, 0.5, 18, 8, 150, 9, 1456, 0x7a7f86);
+      D.plaque(7, 3.2, 150, 17, 1454.6, 0, A.signDraw('LES PINS', 'Centre commercial', '#c02a2a'), 512);
+      D.plaque(7, 3.2, 150, 17, 1457.4, Math.PI, A.signDraw('LES PINS', 'Centre commercial', '#c02a2a'), 512);
+      U.col(150, 1456, 1, 1);
+      yield;
+    },
+  });
+})();
+
+/* ───────────── Mode « Mécanicien » — RÉGION VALCOMBE (village de campagne, à l'ouest) ─────────────
+   Entrée par l'échangeur Valcombe (A3, x = −1050) puis la départementale D12 (80 km/h). Village de pierre (rue de l'Église, église, maisons),
+   départementale D45 vers le nord et le sud, chemins de terre, champs en damier (blé, prairie, labours), fermes avec granges et silos,
+   moulin, éoliennes, haies. Lieux : Garage de Valcombe (garage à vendre), Station de Valcombe, Casse Auto Valcombe (pièces d'occasion),
+   Longère de campagne (à vendre). Données : aucune sauvegarde. */
+(() => {
+  const D = MWD, RT = MWRT, RN = MWRN, A = MWRA, net = A.net, PI = Math.PI;
+  const BOX = [-1750, 100, -1090, 760];
+
+  const ZONES = [
+    { id: 'garage10', nom: 'Garage de Valcombe', court: 'Garage Valcombe', type: 'garage', x: -1380, z: 470, w: 24, d: 20, side: 'N', H: 5.4,
+        wall: 0xc2b8a0, roof: 0x6a4a3a,
+      sign: 0xb03a2a, fg: '#fff', interior: true, np: 2, floor: 0x70746e, immo: 1 },
+    { id: 'station_val', nom: 'Station de Valcombe', court: 'Station Valcombe', type: 'station', x: -1290, z: 398, w: 14, d: 8, side: 'S', H: 4.2,
+        wall: 0xe6e6e0, roof: 0x3a3f46,
+      sign: 0x2f7a3a, fg: '#fff' },
+    { id: 'casse', nom: 'Casse Auto Valcombe', court: 'Casse Auto', type: 'magasin', x: -1320, z: 490, w: 20, d: 14, side: 'N', H: 5,
+        wall: 0xb8b0a0, roof: 0x6a5a4a,
+      sign: 0xd88a20, fg: '#fff' },
+    { id: 'loge8', nom: 'Longère de campagne', court: 'Longère', type: 'logement', x: -1480, z: 395, w: 14, d: 11, side: 'S', H: 6, wall: 0xd8c8a8,
+        roof: 0x8a4a3a,
+      sign: 0x3a5a7a, fg: '#fff', immo: 1 },
+  ];
+  MWRA.immo.push({ id: 'garage10', kind: 'garage', nom: 'Garage de Valcombe', prix: 36000, charges: 360, taux: 66, ponts: 2, decote: 0.2,
+      credit: 240, req: { rep: 15 },
+    clients: 'Clientèle rurale : vieilles berlines, utilitaires et petits tracteurs.', signU: -4.3, signY: 2.2, signW: 2.8,
+        desc: 'Le garage du village : peu de charges, une clientèle fidèle et beaucoup de vieilles voitures.' });
+  MWRA.immo.push({ id: 'loge8', kind: 'logement', nom: 'Longère de campagne', like: 'loge3', prix: 85000, charges: 110, loyer: 160, decote: 0.15,
+      credit: 300, req: { rep: 15 },
+    reveil: 405, stock: 20, parking: 2, prestige: 1, repos: 20, signU: -4.6, signY: 1.9, signW: 2.6,
+        desc: 'Une longère en pierre avec grange, au calme, à deux pas du village.' });
+  for (const z of ZONES) MW.addZone(Object.assign({ region: 'campagne' }, z));
+
+  /* ═══ Routes ═══ */
+  const nd = (id, x, z, k) => net.node(id, x, z, { kind: k || 'plain' });
+  nd('va_e', -1330, 430); nd('va_c', -1420, 430); nd('va_w', -1510, 430); nd('va_we', -1740, 430, 'end');
+  nd('va_n', -1420, 110, 'end'); nd('va_s', -1420, 750, 'end');
+  nd('va_t1', -1200, 430); nd('va_t1n', -1200, 230, 'end'); nd('va_t1s', -1200, 640, 'end'); nd('va_t2', -1420, 230); nd('va_t2w', -1640, 230, 'end');
+  const R = [];
+  const E = (id, a, b, name, cls, via) => R.push(net.edge(id, a, b, { cls: cls || 'dep', name, via }));
+  E('VA_D12a', 'hV_W', 'va_t1', 'D12', 'dep'); E('VA_D12b', 'va_t1', 'va_e', 'D12', 'dep');
+  E('VA_Eg1', 'va_e', 'va_c', "Rue de l'Église", 'rue'); E('VA_Eg2', 'va_c', 'va_w', "Rue de l'Église", 'rue');
+  E('VA_D12c', 'va_w', 'va_we', 'D12', 'dep');
+  E('VA_D45n', 'va_c', 'va_t2', 'D45', 'dep'); E('VA_D45n2', 'va_t2', 'va_n', 'D45', 'dep'); E('VA_D45s', 'va_c', 'va_s', 'D45', 'dep');
+  E('VA_T1n', 'va_t1', 'va_t1n', 'Chemin des Blés', 'chemin'); E('VA_T1s', 'va_t1', 'va_t1s', 'Chemin des Blés', 'chemin');
+  E('VA_T2', 'va_t2', 'va_t2w', 'Chemin du Moulin', 'chemin');
+
+  const roadNear = (x, z, m) => !!RN.nearest(x, z, m);
+  const zoneNear = (x, z, m) => ZONES.some(q => Math.abs(x - q.x) < q.w / 2 + m && Math.abs(z - q.z) < q.d / 2 + m);
+
+  MWR.addRegion({
+    id: 'campagne', nom: 'Valcombe', court: 'Valcombe', box: BOX, col: '#9ab86a', fogK: 1.25, limit: 80, spawn: { x: -1130, z: 424, ry: -PI / 2 },
+    mapPolys: [{ col: '#a9c477', pts: [[-1750, 100], [-1090, 100], [-1090, 760], [-1750, 760]] }, { col: '#d8c870', pts: [[-1650, 120], [-1460,
+        120], [-1460, 330], [-1650, 330]] },
+      { col: '#b89a6a', pts: [[-1370, 520], [-1130, 520], [-1130, 720], [-1370, 720]] }, { col: '#d8c870', pts: [[-1370, 120], [-1130, 120], [-1130,
+          320], [-1370, 320]] }],
+    build: function* (U) {
+      const rnd = D.rng(7003), pl = D.B('core', 'plain');
+      for (const e of R) { RN.surface(e, 0, e.len); if (e.cls !== 'chemin') A.lamps(e, 60); }
+      for (const n of ['va_e', 'va_c', 'va_w', 'va_t1', 'va_t2']) RN.nodePatch(net.nodes.get(n));
+      yield;
+      /* ── champs : un damier de 100 à 160 m, jamais sur une route, ni dans le village ── */
+      const FC = [0xd8c060, 0x6aa040, 0x8a6a46, 0xc8b050, 0x7ab050];
+      let k = 0;
+      for (let x = -1740; x < -1100; x += 130) for (let z = 110; z < 750; z += 120) {
+        const w = 118, d = 108, cx = x + 65, cz = z + 60;
+        if (Math.abs(cx + 1420) < 95 && Math.abs(cz - 430) < 95) continue;    /* village */
+        const bad = [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2], [0, 0], [0, -d / 2], [0, d / 2], [-w / 2, 0], [w / 2,
+            0]].some(([a, b]) => roadNear(cx + a, cz + b, 5) || zoneNear(cx + a, cz + b, 8));
+        if (bad || cx + w / 2 > -1096) continue;
+        const col = FC[k++ % FC.length];
+        pl.box(w, 0.08, d, cx, -0.052, cz, col);    /* face haute à −0,012 m */
+        if (col === 0x8a6a46 || col === 0xc8b050) for (let s = -d / 2 + 4; s < d / 2 - 2; s += 4) D.B('core', 'mark').box(w - 6, 0.01, 0.6, cx,
+            -0.007, cz + s, col === 0x8a6a46 ? 0x6a4a2c : 0xa89030);
+        /* haie sur un côté */
+        for (let t = -w / 2; t < w / 2; t += 9) if (rnd() < 0.8) { RT.tree(cx + t, cz - d / 2 - 1.5, 0.7 + rnd() * 0.3, 'r'); }
+      }
+      yield;
+      /* ── village : maisons de pierre le long de la rue de l'Église ── */
+      const placed = [];
+      for (const e of [R[2], R[3]]) {
+        for (let s = e.trimA + 12; s < e.len - e.trimB - 10; s += 17) for (const sd of [-1, 1]) {
+          const q = e.P.pos(s, sd * 15);
+          if (zoneNear(q[0], q[1], 6) || roadNear(q[0], q[1], 9) || Math.abs(q[0] + 1420) < 16) continue;
+          const w = 10 + rnd() * 5, d = 8 + rnd() * 3, front = sd > 0 ? 'N' : 'S', fl = 1 + Math.floor(rnd() * 2);
+          if (placed.some(p => Math.abs(p[0] - q[0]) < (p[2] + w) / 2 + 1 && Math.abs(p[1] - q[1]) < (p[3] + d) / 2 + 1)) continue;
+          const o = D.H.randomBuilding({ x: q[0], z: q[1], w, d, front, floors: fl });
+          Object.assign(o, { x: q[0], z: q[1], w, d, front, wall: 'stone', roof: 'gable', shop: false, floors: fl, H: fl * 3 + 0.6, balcony: false,
+              tint: 0xffffff, shut: 0x3a5a4a });
+          D.H.building(o);
+          U.col(q[0], q[1], w, d);
+          placed.push([q[0], q[1], w, d]);
+        }
+      }
+      yield 'flush';
+      /* ── église : nef, clocher et flèche ── */
+      {
+        const x = -1452, z = 362, st = D.B('core', 'stone'), tl = D.B('core', 'tiles');
+        st.box(10, 9, 22, x, 4.5, z, 0xe6dcc4); st.box(6, 22, 6, x, 11, z + 14, 0xe6dcc4);
+        tl.cyl(0, 4.6, 10, 4, x, 27, z + 14, 0x6a7a8a, 0, 0, PI / 4);
+        D.B('core', 'roofflat').box(10.6, 0.5, 22.6, x, 9.25, z, 0x7a7a74);
+        pl.box(0.3, 3, 0.3, x, 33.5, z + 14, 0x8a7a30);
+        U.col(x, z + 6, 10, 34);
+      }
+      /* ── fermes : maison, grange, silo, bottes de paille ── */
+      for (const [fx, fz, ry] of [[-1250, 180, 0], [-1560, 650, 0], [-1240, 610, 0]]) {
+        A.bloc(U, fx, fz, 26, 14, 8, 0x9a6a4a, 'S', { door: 0x6a4a3a });
+        A.bloc(U, fx + 22, fz + 16, 12, 9, 5.5, 0xc8b898, 'S', { mat: 'plaster', door: 0x5a3a2a });
+        pl.cyl(3, 3, 14, 12, fx - 18, 7, fz + 8, 0xc0c4c8); U.col(fx - 18, fz + 8, 6.4, 6.4);
+        for (let i = 0; i < 5; i++) { pl.cyl(1.1, 1.1, 1.4, 10, fx - 4 + i * 3.4, 0.7, fz + 22, 0xd8c060, 0, PI / 2); U.col(fx - 4 + i * 3.4,
+            fz + 22, 2.2, 2.2); }
+      }
+      yield;
+      /* ── moulin et éoliennes ── */
+      {
+        const x = -1640, z = 270;
+        pl.cyl(2.2, 4, 14, 10, x, 7, z, 0xe0d6c0); D.B('core', 'tiles').cyl(0, 4.6, 4, 10, x, 16, z, 0x6a4a3a);
+        for (let i = 0; i < 4; i++) { const a = i * PI / 2 + 0.3; pl.box(1.2, 9, 0.2, x + Math.sin(a) * 0, 14 + Math.cos(a) * 4.5, z - 4.1, 0xe8e0d0, 0, a); }
+        U.col(x, z, 8, 8);
+        for (const [wx, wz] of [[-1180, 140], [-1180, 330], [-1250, 720]]) {
+          pl.cyl(0.35, 0.7, 42, 8, wx, 21, wz, 0xe8e8e8); pl.box(2, 2, 5, wx, 42, wz, 0xdadada);
+          for (let i = 0; i < 3; i++) { const a = i * PI * 2 / 3 + 0.4; pl.box(0.5, 16, 0.2, wx, 42 + Math.cos(a) * 8, wz + 3 + Math.sin(a) * 0,
+              0xf0f0f0, 0, a); }
+          U.col(wx, wz, 2, 2);
+        }
+      }
+      yield;
+      /* ── bosquets ── */
+      RT.forest([-1740, 110, -1100, 750], 90, rnd, { ok: (x, z) => !roadNear(x, z, 10) && !zoneNear(x, z, 12) && !(Math.abs(x + 1420) < 100
+          && Math.abs(z - 430) < 70), cols: U.walls, smin: 0.9, smax: 1.5 });
+      yield;
+      /* ── lieux ── */
+      for (const z of ZONES) {
+        const zz = MW.zone(z.id);
+        if (z.type === 'garage') {
+          if (D.garageOne) D.garageOne(zz, { wall: 'plaster', tint: 0xdcd0b8, parapet: 0x6a3a2a, floor: 'floorconc', ftint: 0xa0a29c, dado: ['conc',
+              0x6a4a3a], upper: ['plaster', 0xe8dcc4], stripe: 0xb03a2a,
+            ceil: 0xd4d4cc, lift: 0x8a3a2a, chest: 0xffffff, glassFront: false, win: { ww: 1.6, wh: 0.9, sp: 3.6 }, clutter: 1,
+            sign: { bg: '#b03a2a', fg: '#ffffff', t1: 'GARAGE DE VALCOMBE', t2: 'Mécanique · Agricole · Auto', w: 9.5, h: 1.8 } });
+        } else if (z.type === 'station') A.station(U, zz);
+        else A.shell(U, zz, { shop: false, floors: z.type === 'logement' ? 1 : 1, H: z.H, wall: 'stone', roof: 'gable', tint: 0xffffff });
+        yield;
+      }
+      /* épaves devant la casse */
+      for (let i = 0; i < 6; i++) { const x = -1345 + (i % 3) * 3.4, z = 506 + Math.floor(i / 3) * 6; pl.box(1.7, 1.2, 4, x, 0.7, z, [0x8a5a3a,
+          0x6a6a70, 0x7a4a4a][i % 3]); U.col(x, z, 1.9, 4.2); }
+      yield;
+    },
+  });
+})();
+
+/* ───────────── Mode « Mécanicien » — RÉGION CORNICHE DU MISTRAL (montagne et côte, au nord-est) ─────────────
+   Entrée par l'échangeur Montagne (A4 puis RN5) et la Route de la Corniche (départementale sinueuse, glissières, 80 km/h) qui longe la côte
+   jusqu'au petit port de Port-Mistral ; la Route du Col monte vers un belvédère. Massifs à pointe enneigée (décor, avec colliders), pinèdes,
+   mer, plage, phare, quai et bateaux. Le relief est décoratif : la conduite reste plane (js/40).
+   Lieux : Garage du Col (garage à vendre), Station du Col, Villa de la Corniche (à vendre). Données : aucune sauvegarde. */
+(() => {
+  const D = MWD, RT = MWRT, RN = MWRN, A = MWRA, net = A.net, PI = Math.PI;
+  const BOX = [400, -1700, 1160, -990];
+
+  const ZONES = [
+    { id: 'garage11', nom: 'Garage du Col', court: 'Garage du Col', type: 'garage', x: 815, z: -1060, w: 24, d: 20, side: 'W', H: 5.4,
+        wall: 0xc9c0b0, roof: 0x4a5a6a,
+      sign: 0x2a6a9a, fg: '#fff', interior: true, np: 2, floor: 0x70746e, immo: 1 },
+    { id: 'station_col', nom: 'Station du Col', court: 'Station du Col', type: 'station', x: 745, z: -1060, w: 14, d: 8, side: 'E', H: 4.2,
+        wall: 0xe6e6e0, roof: 0x3a3f46,
+      sign: 0xd88a20, fg: '#fff' },
+    { id: 'loge9', nom: 'Villa de la Corniche', court: 'Villa Corniche', type: 'logement', x: 835, z: -1335, w: 22, d: 16, side: 'W', H: 7.5,
+        wall: 0xf4f0e6, roof: 0x9a5a3a,
+      sign: 0x1c1c22, fg: '#e6c46a', immo: 1 },
+  ];
+  MWRA.immo.push({ id: 'garage11', kind: 'garage', nom: 'Garage du Col', prix: 64000, charges: 560, taux: 88, ponts: 2, decote: 0.2, credit: 240,
+      req: { rep: 28 },
+    clients: 'Clientèle de montagne : 4x4, SUV et voitures de touristes.', signU: -4.3, signY: 2.2, signW: 2.8,
+        desc: 'Le garage de la route du col : dépannages, pneus neige et clients de passage.' });
+  MWRA.immo.push({ id: 'loge9', kind: 'logement', nom: 'Villa de la Corniche', like: 'loge4', prix: 560000, charges: 640, loyer: 1200, decote: 0.15,
+      credit: 300, req: { rep: 55, dipl: 'bts' },
+    reveil: 405, stock: 20, parking: 2, prestige: 1, repos: 20, signU: -4.6, signY: 1.9, signW: 2.6,
+        desc: 'Une villa avec vue sur la mer, au-dessus de la corniche : calme et prestige.' });
+  for (const z of ZONES) MW.addZone(Object.assign({ region: 'montagne' }, z));
+
+  /* ═══ Routes ═══ */
+  const nd = (id, x, z, k) => net.node(id, x, z, { kind: k || 'plain' });
+  nd('mi_c', 700, -1290); nd('mi_p', 930, -1560); nd('mi_q', 1000, -1560, 'end'); nd('mi_b', 470, -1560, 'end');
+  const R = [];
+  const E = (id, a, b, name, cls, via, fil) => R.push(net.edge(id, a, b, { cls, name, via, fillet: fil, rails: cls !== 'rue' }));
+  E('MI_Co1', 'hM_N', 'mi_c', 'Route de la Corniche', 'dep', [[780, -1110], [840, -1170], [780, -1230]], 70);
+  E('MI_Co2', 'mi_c', 'mi_p', 'Route de la Corniche', 'dep', [[740, -1380], [850, -1430], [930, -1500]], 60);
+  E('MI_Col', 'mi_c', 'mi_b', 'Route du Col', 'dep', [[600, -1340], [520, -1430], [500, -1520]], 60);
+  R.push(net.edge('MI_Q', 'mi_p', 'mi_q', { cls: 'rue', name: 'Quai du Mistral' }));
+
+  const roadNear = (x, z, m) => !!RN.nearest(x, z, m);
+  const zoneNear = (x, z, m) => ZONES.some(q => Math.abs(x - q.x) < q.w / 2 + m && Math.abs(z - q.z) < q.d / 2 + m);
+
+  MWR.addRegion({
+    id: 'montagne', nom: 'Corniche du Mistral', court: 'Corniche', box: BOX, col: '#8a9a7a', fogK: 1.25, limit: 80, spawn: { x: 780, z: -1010, ry: 0 },
+    mapPolys: [{ col: '#7e8c6a', pts: [[400, -1700], [1010, -1700], [1010, -990], [400, -990]] }, { col: '#c9c4b8', pts: [[400, -1700], [640,
+        -1700], [640, -1250], [400, -1250]] },
+      { col: '#e8dcae', pts: [[1000, -1700], [1012, -1700], [1012, -990], [1000, -990]] }, { col: '#2f6fa8', pts: [[1012, -1700], [1200, -1700],
+          [1200, -990], [1012, -990]] }],
+    build: function* (U) {
+      const rnd = D.rng(7004), pl = D.B('core', 'plain'), far = D.B('far', 'plain');
+      for (const e of R) { RN.surface(e, 0, e.len); }
+      RN.nodePatch(net.nodes.get('mi_c'));
+      yield;
+      /* ── mer, plage, jetée ── */
+      pl.box(190, 0.2, 710, 1105, -0.115, -1345, 0x2f6fa8);       /* face haute −0,015 */
+      pl.box(12, 0.1, 710, 1002, -0.06, -1345, 0xe6d8a8);         /* plage : face haute −0,01 */
+      U.colBox(1010, -1740, 1030, -990);
+      pl.box(60, 1, 8, 1041, 0.4, -1556, 0xb4b2aa); U.colBox(1011, -1561, 1071, -1551);
+      /* phare */
+      for (let i = 0; i < 4; i++) pl.cyl(2.8 - i * 0.2, 3.2 - i * 0.2, 6, 12, 1085, 3 + i * 6, -1640, i % 2 ? 0xc02a2a : 0xf0f0ea);
+      pl.cyl(2, 2, 3, 12, 1085, 27, -1640, 0x3a3f46); D.B('core', 'lamph').box(2.4, 2, 2.4, 1085, 29, -1640, 0xffffff);
+      pl.cyl(2.6, 2.6, 1, 12, 1085, 31, -1640, 0xc02a2a);
+      pl.box(10, 1, 10, 1085, 0.2, -1640, 0xb4b2aa); U.colBox(1078, -1647, 1092, -1633);
+      /* bateaux */
+      for (let i = 0; i < 6; i++) { const x = 1090 + (i % 2) * 20, z = -1590 + i * 10; pl.box(4, 1.2, 10, x, 0.2, z, [0xf0f0ea, 0x2a5a9a,
+          0xc02a2a][i % 3]); pl.box(0.2, 7, 0.2, x, 4, z, 0xdcdcd4); }
+      yield;
+      /* ── massifs : cônes à facettes, sommets enneigés ; décor lointain (couche « far ») avec colliders ── */
+      const peaks = [];
+      const peak = (x, z, r, h, col) => {
+        if (roadNear(x, z, r * 0.5 + 12) || zoneNear(x, z, r)) return;
+        if (peaks.some(p => Math.hypot(p[0] - x, p[1] - z) < (p[2] + r) * 0.55)) return;
+        far.cyl(r * 0.05, r, h, 9, x, h / 2, z, col, 0, 0, rnd() * 3);
+        far.cyl(r * 0.02, r * 0.3, h * 0.28, 9, x, h * 0.86, z, 0xf2f4f8, 0, 0, 0);
+        U.col(x, z, r * 1.1, r * 1.1);
+        peaks.push([x, z, r]);
+      };
+      for (let i = 0; i < 70; i++) {
+        const x = 405 + rnd() * 330, z = -1695 + rnd() * 690, near = Math.hypot(x - 540, z + 1350) < 120;
+        peak(x, z, 40 + rnd() * 70, near ? 150 + rnd() * 90 : 90 + rnd() * 120, [0x7a7870, 0x8a8478, 0x6a6e68, 0x7e7a6e][i % 4]);
+      }
+      yield 'flush';
+      /* ── pinèdes ── */
+      RT.forest([405, -1695, 1000, -995], 130, rnd, { ok: (x, z) => !roadNear(x, z, 8) && !zoneNear(x, z, 10)
+          && !peaks.some(p => Math.hypot(p[0] - x, p[1] - z) < p[2] * 0.9) && !(x > 1000), cols: U.walls, kind: 'c', smin: 1, smax: 1.6 });
+      yield;
+      /* ── Port-Mistral : maisons colorées autour du quai ── */
+      const TINTS = [0xf0b890, 0xe8d070, 0x90c0e0, 0xe89090, 0xa8d8a0, 0xf4e8d0];
+      for (let i = 0; i < 14; i++) {
+        const x = 880 + (i % 4) * 30 + rnd() * 6, z = -1640 + Math.floor(i / 4) * 24 + rnd() * 5, w = 11 + rnd() * 3, d = 9 + rnd() * 2;
+        if (roadNear(x, z, 10) || zoneNear(x, z, 8) || x + w / 2 > 1000) continue;
+        const o = D.H.randomBuilding({ x, z, w, d, front: 'E', floors: 2 });
+        Object.assign(o, { x, z, w, d, front: 'E', wall: 'plaster', roof: 'gable', shop: false, floors: 2, H: 6.6, balcony: false,
+            tint: TINTS[i % 6], shut: 0x2a5a9a });
+        D.H.building(o);
+        U.col(x, z, w, d);
+      }
+      yield;
+      /* ── belvédère : aire de stationnement et muret en pierre au bout de la Route du Col ── */
+      D.B('core', 'asphB').box(26, 0.04, 18, 470, 0.03, -1566, 0x9a9a98);
+      RT.wall(RT.path([[456, -1576], [484, -1576]]), 0, 1.0, 0.5, 0xb8aa90, { mat: 'stone' });
+      yield;
+      /* ── lieux ── */
+      for (const z of ZONES) {
+        const zz = MW.zone(z.id);
+        if (z.type === 'garage') {
+          if (D.garageOne) D.garageOne(zz, { wall: 'stone', tint: 0xffffff, parapet: 0x2a3a4a, floor: 'epoxy', ftint: 0xd0ccc0, dado: ['plaster',
+              0xc8c8c0], upper: ['plaster', 0xf0efe8], stripe: 0x2a6a9a,
+            ceil: 0xf0eee6, lift: 0x2a6a9a, chest: 0x9ab8d0, glassFront: false, win: { ww: 1.8, wh: 1.0, sp: 3.8 }, clutter: 1,
+            sign: { bg: '#2a6a9a', fg: '#ffffff', t1: 'GARAGE DU COL', t2: 'Montagne · 4x4 · Pneus neige', w: 9, h: 1.8 } });
+        } else if (z.type === 'station') A.station(U, zz);
+        else A.shell(U, zz, { shop: false, floors: 2, H: z.H, roof: 'gable', tint: 0xffffff });
+        yield;
+      }
+    },
+  });
 })();
 
 /* ───────────── Mode « Mécanicien » — GESTES RÉALISTES ─────────────
@@ -18855,6 +20723,8 @@ const CAT=[
  {id:'usine2',kind:'usine',nom:'Grande usine du Vallon',prix:1800000,charges:6000,fac:4,capital:10000,decote:.3,credit:360,req:{rep:60,dipl:'ing'},
   signU:15,signY:3.4,signW:3.8,
   desc:'Une grande usine avec halls de production, cuves et cheminées. Votre marque y démarre au niveau d’un complexe industriel.'}];
+/* [régions] biens à vendre des régions (js/45r1 à 45r4) : même format que ci-dessus ; `like` = intérieur de logement à reprendre (js/52a) */
+if(typeof MWRA!=='undefined') for(const p of MWRA.immo) CAT.push(p);
 const BY={};for(const p of CAT) BY[p.id]=p;
 const KIND={logement:'Logement',garage:'Garage',usine:'Usine'};
 api.CAT=CAT;
@@ -19388,6 +21258,8 @@ const LAY={
   frames:[[2.2,14.78,2,2.0],[3.4,14.78,2,2.0],[4.6,14.78,2,2.0],[-3.18,7.0,1,2.0],[3.18,6.0,3,2.0]],shelf:[3.0,8.4,0,3.0],lamps:[[0,2],[0,6],[-6.5,2.5],[-6.5,6],[6.6,2.9],[6.1,5.6],[3.4,12],[7.5,12],[-5,11],[-1.5,11]],
   bays:[[-8.62,12.3],[-5.87,12.3],[-3.12,12.3],[-.37,12.3]],gate:[-10,11.6,-10,12.8]}};
 LAY.loge4.gate=[-6.5,8.2,-5.0,8.2];
+/* [régions] logements des régions : intérieur d'un logement de la ville (même plan, placé dans leur propre bâtiment) */
+if(typeof MWRA!=='undefined') for(const p of MWRA.immo) if(p.kind==='logement'&&LAY[p.like]){LAY[p.id]=Object.assign({},LAY[p.like],{nom:p.nom});IDS.push(p.id);}
 
 /* ═══ Revêtements de sol (textures dessinées) ═══ */
 const TEXC={};
@@ -19962,6 +21834,7 @@ return api;})();
    MWV.density(heure)       [piétons, voitures] : densité voulue (0 à 1) à cette heure ; MWV.setWant(p, c) l'impose (null : automatique)
    MWV.forceCar(o, ax, dir, s, v)   pose une voiture sur une rue (o 0 = est-ouest, ax = indice de la rue, dir = ±1, s = position)
    MWV.forcePed(x, z)       pose un piéton sur le trottoir le plus proche ; MWV.clear() retire tous les PNJ
+   MWV.addWalk(W)           ajoute les trottoirs d'une région (js/45rn) ; MWV.forceLaneCar(voie, s, v) pose une voiture sur une voie des régions
    MWV.step(n)              avance la simulation de n secondes sans dessiner ; MWV.peds / cars / nodes / edges : données en lecture */
 const MWV=(()=>{
 const T=THREE,PI=Math.PI;
@@ -20065,7 +21938,21 @@ function buildGraph(){
  let tot=0;for(const e of edges){tot+=e.len;e.cum=tot;}
  edges.total=tot;}
 buildGraph();
-const randEdge=()=>{const r=rnd()*edges.total;for(const e of edges) if(r<=e.cum) return e;return edges[0];};
+/* [régions] chaque tronçon piéton porte sa région ('centre', 'banlieue'…) ; on ne fait apparaître des passants que dans la région du joueur */
+for(const e of edges) e.reg='centre';
+const byReg={centre:{list:edges.slice(),total:edges.total}};let regNow='centre';
+function indexReg(reg){let tot=0;const list=edges.filter(e=>e.reg===reg);for(const e of list){tot+=e.len;e.cumR=tot;}byReg[reg]={list,total:tot};}
+/* ajoute les trottoirs d'une région : W = {nodes:[{x,z}], edges:[{a,b,bx,bz,reg}]} (voir js/45rn) ; les nœuds sont créés dans l'ordre */
+function addWalk(W){
+ const base=nodes.length,regs=new Set();
+ for(const n of W.nodes) addNode(n.x,n.z);
+ for(const e of W.edges){const ed=addEdge(base+e.a,base+e.b,'w','x',e.bx,e.bz);ed.reg=e.reg;regs.add(e.reg);}
+ for(const r of regs) indexReg(r);}
+const randEdge=()=>{
+ const R=byReg[regNow];
+ if(!R||!R.list.length) return null;
+ if(regNow==='centre'){const r=rnd()*edges.total;for(const e of edges) if(r<=e.cum) return e;return edges[0];}
+ const r=rnd()*R.total;for(const e of R.list) if(r<=e.cumR) return e;return R.list[0];};
 
 /* ═══════════ Colliders statiques (grille) ═══════════ */
 const CELL=24,grid=new Map();let wallsN=-1,extraR=null;
@@ -20217,7 +22104,7 @@ function placePed(p,e,t){
  p.t=clamp(t,0,p.len);p.x=p.ax+p.ux*p.t-p.uz*p.lat;p.z=p.az+p.uz*p.t+p.ux*p.lat;p.ry=Math.atan2(p.ux,p.uz);}
 function spawnPed(p,free){
  for(let n=0;n<28;n++){
-  const e=randEdge();let dmin=free?10:34,dmax=R_PED-8;
+  const e=randEdge();if(!e) return false;let dmin=free?10:34,dmax=R_PED-8;
   const t=rr(0,e.len),fx=nodes[e.a].x+(nodes[e.b].x-nodes[e.a].x)*t/e.len,fz=nodes[e.a].z+(nodes[e.b].z-nodes[e.a].z)*t/e.len;
   const d=Math.hypot(fx-player.x,fz-player.z);
   if(d<dmin||d>dmax) continue;
@@ -20342,7 +22229,72 @@ function setupCar(c){
  setCol(carM.body[m.id],c.i,couleur);
  c.v=0;c.state='road';c.lo=LANE;c.lot=LANE;c.plan=null;c.planK=-1;c.blockT=0;c.ghost=0;c.hold=0;c.hornT=0;c.byp=false;c.yieldT=0;
  c.brake=false;c.lc=-1;c.roll=0;c.why='';}
+/* ═══════════ Voitures sur les voies des régions (js/45rn) ═══════════
+   Une voiture « de voie » suit une ligne (c.lane, abscisse c.ls) à la vitesse de la route (autoroute 130, nationale 80, ville 50),
+   freine derrière un obstacle (mêmes cercles que les voitures de la ville) et enchaîne les voies : à la fin d'une voie, elle prend
+   une voie suivante (raccord de carrefour ou de giratoire). Aux carrefours et giratoires elle cède le passage si une autre voiture
+   est dans le même carrefour ou arrive sur l'anneau. */
+let nearL=[];
+function refreshNearLanes(){
+ nearL=[];if(typeof MWR==='undefined') return;
+ const m=R_CAR;
+ for(const L of MWR.lanes){
+  if(L.kind!=='road'||L.len<20) continue;
+  if(!L.bb){let a=1e9,b=1e9,c2=-1e9,d=-1e9;for(const q of L.pts){a=Math.min(a,q[0]);b=Math.min(b,q[1]);c2=Math.max(c2,q[0]);d=Math.max(d,q[1]);}L.bb=[a,b,c2,d];}
+  if(player.x<L.bb[0]-m||player.x>L.bb[2]+m||player.z<L.bb[1]-m||player.z>L.bb[3]+m) continue;
+  nearL.push(L);}}
+const pickNext=L=>L.next.length?L.next[(rnd()*L.next.length)|0]:null;
+function spawnLaneCar(c,free){
+ for(let n=0;n<30&&nearL.length;n++){
+  const L=nearL[(rnd()*nearL.length)|0],s=rr(2,L.len-2),p=L.at(s),d=Math.hypot(p.x-player.x,p.z-player.z);
+  if(d<(free?14:45)||d>R_CAR-12) continue;
+  if(!free&&d<R_CAR*.75&&visible(p.x,p.z,.35)) continue;
+  if(pcar&&Math.hypot(p.x-pcar.x,p.z-pcar.z)<14) continue;
+  let ok=true;for(const q of cars) if(q.on&&q!==c&&Math.abs(q.x-p.x)<16&&Math.abs(q.z-p.z)<16){ok=false;break;}
+  if(!ok) continue;
+  setupCar(c);c.state='lane';c.lane=L;c.ls=s;c.nextL=pickNext(L);c.lk=rr(.84,1.02);
+  c.x=p.x;c.z=p.z;c.ry=Math.atan2(p.tx,p.tz);c.v=Math.min(L.limit/3.6*c.lk,c.arch==='van'?30:38)*rr(.7,.95);c.on=true;
+  return true;}
+ return false;}
+/* un autre véhicule occupe-t-il le carrefour (ou arrive-t-il sur l'anneau) que la voie N va traverser ? */
+function laneBusy(c,N){
+ for(const o of cars){
+  if(!o.on||o===c||o.state!=='lane') continue;
+  const lo=o.lane;
+  if(lo.kind==='conn'&&N.node&&lo.node===N.node) return true;
+  if(N.yieldTo&&N.yieldTo.length&&N.yieldTo.includes(lo)&&lo.len-o.ls<30&&o.v>.5) return true;}
+ return false;}
+function updLaneCar(c,dt){
+ const L=c.lane;let p=L.at(c.ls);
+ c.x=p.x;c.z=p.z;c.ry=Math.atan2(p.tx,p.tz);
+ let lim=Math.min(L.limit/3.6*(L.kind==='conn'?1:c.lk),c.arch==='van'?30:38),why='';
+ const dEnd=L.len-c.ls,N=c.nextL;
+ if(N){
+  const vn=Math.min(N.limit/3.6*(N.kind==='conn'?1:c.lk),38);
+  if(vn<lim){const vs=Math.sqrt(vn*vn+2*3.2*Math.max(0,dEnd-3));if(vs<lim) lim=vs;}
+  if(N.kind==='conn'&&N.node&&c.ghost<=0&&laneBusy(c,N)){const vs=Math.sqrt(2*3.5*Math.max(0,dEnd-2.5));if(vs<lim){lim=vs;why='priorite';}}}
+ const ob=obstacle(c,p.tx,p.tz,c.ghost>0);
+ if(ob.vs<lim){lim=ob.vs;why=ob.who?(ob.who[5]===3?'joueur-voiture':ob.who[5]===2?'joueur':ob.who[5]===1?'pieton':'voiture'):'';}
+ if(c.hold>0) lim=0;
+ const vprev=c.v;
+ if(c.v<lim) c.v=Math.min(lim,c.v+3.2*dt);else c.v=Math.max(lim,c.v-8.5*dt);
+ if(c.v<.05) c.v=0;
+ c.brake=(vprev-c.v)/Math.max(dt,.001)>.7||(c.v<.3&&lim<.5);
+ if(c.v<.3&&lim<.5&&why!==''){c.blockT+=dt;
+  if(c.blockT>3&&(why==='joueur-voiture'||why==='joueur'||why==='pieton')){c.hornT-=dt;if(c.hornT<=0){c.hornT=5;honk(c.x,c.z);}}
+  if(c.blockT>10&&c.ghost<=0) c.ghost=4;}
+ else if(c.v>1.5) c.blockT=Math.max(0,c.blockT-dt*2);
+ if(c.ghost>0) c.ghost-=dt;
+ c.why=why;
+ if(c.blockT>60&&why!=='joueur-voiture'&&why!=='joueur'){offCar(c);return;}
+ c.ls+=c.v*dt;
+ while(c.ls>=c.lane.len){
+  if(!c.nextL){offCar(c);return;}
+  c.ls-=c.lane.len;c.lane=c.nextL;c.nextL=pickNext(c.lane);}
+ p=c.lane.at(c.ls);c.x=p.x;c.z=p.z;c.ry=Math.atan2(p.tx,p.tz);
+ c.roll+=c.v*dt/c.wr;}
 function spawnCar(c,free){
+ if(nearL.length&&(regNow!=='centre'||rnd()<.35)){if(spawnLaneCar(c,free)) return true;if(regNow!=='centre') return false;}
  for(let n=0;n<40;n++){
   const o=rnd()<.5?0:1,ax=(rnd()*3)|0,dir=rnd()<.5?1:-1,s=rr(-272,272),co=o===0?RX:RZ;
   if(co.some(k=>Math.abs(s-k)<BOX+8)) continue;
@@ -20425,6 +22377,7 @@ function updCar(c,dt){
  const sp=Math.hypot(c.x-player.x,c.z-player.z);
  if(sp>R_CAR||(c.state==='road'&&Math.abs(c.s)>END+3)){offCar(c);return;}
  if(c.hold>0){c.hold-=dt;c.v=Math.max(0,c.v-9*dt);}
+ if(c.state==='lane'){updLaneCar(c,dt);return;}
  let lim=c.vmax,why='';c.inBox=c.state==='turn';
  const h=c.state==='road'?cd(c):[Math.sin(c.ry),Math.cos(c.ry)];
  /* obstacles devant */
@@ -20550,9 +22503,10 @@ function onTick(dt){
   MW.cam.getWorldDirection(camDir);camDir.y=0;if(camDir.lengthSq()>1e-6) camDir.normalize();camPos.copy(MW.cam.position);
   hour=MW.hourF();night=nightF(hour);
   if(MW.walls&&MW.walls.length!==wallsN) rebuildGrid();
+  if(typeof MWR!=='undefined'){const g=MWR.regionAt(player.x,player.z).id;regNow=byReg[g]?g:'none';}
   readSig();
   reconT-=dt;
-  if(reconT<=0){reconT=.35;targets();reconcile();
+  if(reconT<=0){reconT=.35;refreshNearLanes();targets();reconcile();
    const nn=night>.3?1:0;if(nn!==lightsN){lightsN=nn;headColors();}
    carM.glow.visible=night>.04;carM.glow.material.opacity=Math.min(.75,night*.8);}
   buildCircles();
@@ -20568,7 +22522,7 @@ MW.on('start',()=>{if(!inited) return;for(const p of peds) if(p.on) offPed(p);fo
 
 /* ═══════════ Poignée de test ═══════════ */
 const api={
- init,peds,cars,nodes,edges,
+ init,peds,cars,nodes,edges,addWalk,
  /* [police] voitures qui ne sont pas gérées ici (js/62) : {x, z, ry, L, W, v} ; les voitures de la rue les évitent */
  extra:[],
  stats(){let np=0,nc=0,mp=0,mc=0;for(const p of peds) if(p.on){np++;if(p.v>.2) mp++;}for(const c of cars) if(c.on){nc++;if(c.v>.3) mc++;}
@@ -20579,6 +22533,8 @@ const api={
  forcePed(x,z){init();const p=peds.find(q=>!q.on);if(!p) return null;let best=null,bd=1e9;
   for(const e of edges){const A=nodes[e.a],t=clamp((x-A.x)*e.ux+(z-A.z)*e.uz,0,e.len),d=Math.hypot(A.x+e.ux*t-x,A.z+e.uz*t-z);if(d<bd){bd=d;best={e,t};}}
   dressPed(p);placePed(p,best.e,best.t);p.on=true;p.state='walk';p.pair=null;p.v=p.spd;return p;},
+ /* pose une voiture sur une voie des régions (tests) : id de voie, abscisse, vitesse */
+ forceLaneCar(laneId,s,v){init();const L=MWR.lanes.find(q=>q.id===laneId);if(!L) return null;const c=cars.find(q=>!q.on);if(!c) return null;setupCar(c);c.state='lane';c.lane=L;c.ls=s;c.nextL=pickNext(L);c.lk=.95;const p=L.at(s);c.x=p.x;c.z=p.z;c.ry=Math.atan2(p.tx,p.tz);c.v=v||0;c.on=true;c.keep=true;return c;},
  clear(){init();for(const p of peds) if(p.on) offPed(p);for(const c of cars) if(c.on) offCar(c);},
  setWant(p,c){forced=p==null?null:[p,c];reconT=0;},
  /* avance la simulation de n secondes sans dessiner (tests : l'ordinateur de test est très lent) */
@@ -20626,7 +22582,7 @@ function finish(){const c=car();if(!c||typeof MWG==='undefined'||!MWG.on()) retu
   const r=MWG.run(h.id,h.key);if(r){why=h.lab+' : '+r;break;}}}
  finally{MWG.set({aide:aide||'auto'});if(keep) MWG.setTool(keep.tool,keep.sock);}
  MW.toast(why?`Arrêt après ${n} geste(s) : ${why}`:`${n} geste(s) faits automatiquement. Il reste à rendre la voiture (portière conducteur).`,why?'warn':'good');}
-function tp(id){const z=MW.zone(id);if(!z) return;const d=z.porte||{x:z.x,z:z.z},n=z.n||{x:0,z:1};MW.closePanel();MW.teleport(d.x+n.x*2,d.z+n.z*2,Math.atan2(-n.x,-n.z),0);}
+function tp(id){if(typeof MWR!=='undefined'&&id.startsWith('@')){MW.closePanel();MWR.teleport(id.slice(1));return;}const z=MW.zone(id);if(!z) return;const d=z.porte||{x:z.x,z:z.z},n=z.n||{x:0,z:1};MW.closePanel();MW.teleport(d.x+n.x*2,d.z+n.z*2,Math.atan2(-n.x,-n.z),0);}
 function open(){
  if(!MW.S) return;const a=on(),btn=(k,t,cls)=>`<button type="button" class="btn sm${cls?' '+cls:''}" data-mw="adm:${k}">${t}</button>`;
  const TPL=MWJ.TPL||[],SY=MWJ.SYMP||[];
@@ -20639,6 +22595,7 @@ function open(){
   <div class="mw-btns">${btn('parts',"Pièces neuves de l'ordre",'ghost')}${btn('tools',"Outils (servante)",'ghost')}${btn('finish','Finir les gestes automatiquement','ghost')}${btn('clear','Renvoyer les voitures','ghost')}</div>
   <h3 class="mw-h3">Emploi</h3><div class="mw-btns">${EMPLOIS.map(([id,n])=>btn('emp:'+id,esc(n),'ghost')).join('')}</div>
   <h3 class="mw-h3">Heure</h3><div class="mw-btns">${btn('h:8','8 h','ghost')}${btn('h:12','12 h','ghost')}${btn('h:18','18 h','ghost')}${btn('h:22','22 h','ghost')}${btn('day','Jour suivant','ghost')}</div>
+  <h3 class="mw-h3">Régions et autoroute</h3><div class="mw-btns">${typeof MWR!=='undefined'?MWR.regions.concat(MWR.spots).map(r=>btn('tp:@'+r.id,esc(r.court||r.nom),'ghost')).join(''):''}</div>
   <h3 class="mw-h3">Aller à</h3><div class="mw-btns">${(MW.zones||[]).map(z=>btn('tp:'+z.id,esc(z.court||z.nom),'ghost')).join('')}</div>`;}
  MW.panel('Mode administrateur',h,{wide:true,onClick:x=>{if(!x.startsWith('adm:')) return;const [,k,v]=x.split(':');
   if(k==='on') set(true);else if(k==='off') set(false);

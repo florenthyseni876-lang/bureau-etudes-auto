@@ -15,6 +15,8 @@ const AERES = [
   'js/40p-meca-physique.js', 'js/40s-meca-ressenti.js', 'js/53c-meca-voitures-ville.js', 'js/44b-meca-carrosserie.js',
   'js/46z-meca-zoom.js', 'js/46m-meca-menu-actions.js', 'js/61-meca-plan.js', 'js/62-meca-police.js', 'js/07c-boites.js', 'js/44u-meca-dessous.js',
   'js/46u-meca-gestes-dessous.js', 'js/44v-meca-aeration.js',
+  'js/45rt-meca-regions-outils.js', 'js/45rn-meca-reseau-routes.js', 'js/45r-meca-regions.js', 'js/45ra-meca-autoroute.js', 'js/45r1-meca-region-port.js',
+  'js/45r2-meca-region-banlieue.js', 'js/45r3-meca-region-campagne.js', 'js/45r4-meca-region-montagne.js',
 ];
 const LONGUEUR_MAX = 160;
 

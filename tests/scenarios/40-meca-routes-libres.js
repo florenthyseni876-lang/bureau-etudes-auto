@@ -117,6 +117,26 @@ module.exports = async function mecaRoutesLibres(page, env) {
     }
     return out;
   });
+  // régions (js/45r) : tout est construit, puis aucun lieu ni collider des régions ne mord sur une de leurs routes (autoroute, nationales, rues)
+  const rr = await page.evaluate(() => {
+    if (!window.__mwr) return [];
+    __mwr.buildAll();
+    const out = [], nom = a => a.map(v => Math.round(v * 10) / 10).join(', ');
+    const surRoute = (x0, z0, x1, z1) => {
+      const pts = [[x0, z0], [x1, z0], [x0, z1], [x1, z1], [(x0 + x1) / 2, (z0 + z1) / 2], [(x0 + x1) / 2, z0], [(x0 + x1) / 2, z1], [x0, (z0 + z1) / 2], [x1, (z0 + z1) / 2]];
+      for (const p of pts) { const q = MWRN.nearest(p[0], p[1], -0.4); if (q) return (q.edge ? q.edge.id + ' « ' + q.edge.name + ' »' : 'giratoire'); }
+      return null;
+    };
+    for (const z of __mw.zones) if (z.region) { const m = surRoute(z.x - z.w / 2, z.z - z.d / 2, z.x + z.w / 2, z.z + z.d / 2); if (m) out.push(`zone « ${z.id} » empiète sur ${m}`); if (z.porte && MWRN.nearest(z.porte.x, z.porte.z, 0)) out.push(`porte de « ${z.id} » sur la chaussée`); }
+    for (const U of __mwr.units) for (const w of U.walls) {
+      if (U.id === 'peage-a1') continue; // les îlots des guichets du péage sont, par nature, sur l'autoroute
+      if (!isFinite(w[0]) || w[2] - w[0] > 400 || w[3] - w[1] > 400) continue;
+      const m = surRoute(w[0], w[1], w[2], w[3]);
+      if (m) out.push(`obstacle de « ${U.id} » [${nom(w)}] sur ${m}`);
+    }
+    return out;
+  });
+  r.push(...rr);
   if (process.env.DIAG) console.log(r.join('\n'));
   verifier(r.length === 0, `${r.length} obstacle(s) sur la chaussée : ${r.slice(0, 6).join(' ; ')}`);
   return 'zones, colliders et objets du décor : chaussée libre';

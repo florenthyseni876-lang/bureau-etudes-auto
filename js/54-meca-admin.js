@@ -34,7 +34,7 @@ function finish(){const c=car();if(!c||typeof MWG==='undefined'||!MWG.on()) retu
   const r=MWG.run(h.id,h.key);if(r){why=h.lab+' : '+r;break;}}}
  finally{MWG.set({aide:aide||'auto'});if(keep) MWG.setTool(keep.tool,keep.sock);}
  MW.toast(why?`Arrêt après ${n} geste(s) : ${why}`:`${n} geste(s) faits automatiquement. Il reste à rendre la voiture (portière conducteur).`,why?'warn':'good');}
-function tp(id){const z=MW.zone(id);if(!z) return;const d=z.porte||{x:z.x,z:z.z},n=z.n||{x:0,z:1};MW.closePanel();MW.teleport(d.x+n.x*2,d.z+n.z*2,Math.atan2(-n.x,-n.z),0);}
+function tp(id){if(typeof MWR!=='undefined'&&id.startsWith('@')){MW.closePanel();MWR.teleport(id.slice(1));return;}const z=MW.zone(id);if(!z) return;const d=z.porte||{x:z.x,z:z.z},n=z.n||{x:0,z:1};MW.closePanel();MW.teleport(d.x+n.x*2,d.z+n.z*2,Math.atan2(-n.x,-n.z),0);}
 function open(){
  if(!MW.S) return;const a=on(),btn=(k,t,cls)=>`<button type="button" class="btn sm${cls?' '+cls:''}" data-mw="adm:${k}">${t}</button>`;
  const TPL=MWJ.TPL||[],SY=MWJ.SYMP||[];
@@ -47,6 +47,7 @@ function open(){
   <div class="mw-btns">${btn('parts',"Pièces neuves de l'ordre",'ghost')}${btn('tools',"Outils (servante)",'ghost')}${btn('finish','Finir les gestes automatiquement','ghost')}${btn('clear','Renvoyer les voitures','ghost')}</div>
   <h3 class="mw-h3">Emploi</h3><div class="mw-btns">${EMPLOIS.map(([id,n])=>btn('emp:'+id,esc(n),'ghost')).join('')}</div>
   <h3 class="mw-h3">Heure</h3><div class="mw-btns">${btn('h:8','8 h','ghost')}${btn('h:12','12 h','ghost')}${btn('h:18','18 h','ghost')}${btn('h:22','22 h','ghost')}${btn('day','Jour suivant','ghost')}</div>
+  <h3 class="mw-h3">Régions et autoroute</h3><div class="mw-btns">${typeof MWR!=='undefined'?MWR.regions.concat(MWR.spots).map(r=>btn('tp:@'+r.id,esc(r.court||r.nom),'ghost')).join(''):''}</div>
   <h3 class="mw-h3">Aller à</h3><div class="mw-btns">${(MW.zones||[]).map(z=>btn('tp:'+z.id,esc(z.court||z.nom),'ghost')).join('')}</div>`;}
  MW.panel('Mode administrateur',h,{wide:true,onClick:x=>{if(!x.startsWith('adm:')) return;const [,k,v]=x.split(':');
   if(k==='on') set(true);else if(k==='off') set(false);

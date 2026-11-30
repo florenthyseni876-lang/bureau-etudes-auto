@@ -175,6 +175,8 @@ D.tex=name=>{if(TXC[name]) return TXC[name];const c=GEN[name]();const t=new T.Ca
    draw(ctx,largeur,hauteur) dessine le panneau ; (x,y,z,ry) : centre et orientation (face vers +z local, tourné de ry) */
 const PLAQ=[],ATLAS=2048;
 D.plaque=(w,h,x,y,z,ry,draw,texW)=>{
+ /* après D.finish(), la page d'atlas en cours n'est plus dans BATCH : on la réinscrit pour que les panneaux ajoutés plus tard (régions, js/45r) soient fusionnés au prochain finish */
+ { const last=PLAQ[PLAQ.length-1]; if(last&&!BATCH.has(last.batch.key)) BATCH.set(last.batch.key,last.batch); }
  const tw=Math.round(texW||512),th=Math.max(8,Math.round(tw*h/w)),pad=2;
  let pg=PLAQ[PLAQ.length-1];
  const place=p=>{if(p.x+tw+pad>ATLAS){p.x=pad;p.y+=p.rowH+pad;p.rowH=0;}return p.y+th+pad<=ATLAS;};
@@ -192,7 +194,7 @@ D.canvasTex=(w,h,fn)=>{const c=canv(w,h);fn(c.getContext('2d'),w,h);const t=new 
 
 /* ═══════════ Matériaux ═══════════ */
 const MDEF={
- asph:{map:'asph',ts:8,recv:1},walk:{map:'walk',ts:3,recv:1},paving:{map:'paving',ts:2.4,recv:1},
+ asph:{map:'asph',ts:8,recv:1},grassB:{map:'grass',ts:6,recv:1,poly:-1},concB:{map:'conc',ts:4,cast:1,recv:1,poly:-1},asphB:{map:'asph',ts:8,recv:1,poly:-1},walk:{map:'walk',ts:3,recv:1},paving:{map:'paving',ts:2.4,recv:1},
  plaster:{map:'plaster',ts:4,cast:1,recv:1},brick:{map:'brick',ts:2.4,cast:1,recv:1},stone:{map:'stone',ts:3,cast:1,recv:1},conc:{map:'conc',ts:4,cast:1,recv:1},
  tiles:{map:'tiles',ts:2,cast:1,recv:1,side:2},roofflat:{map:'roofflat',ts:4,cast:1,recv:1},
  floorconc:{map:'floorconc',ts:6,recv:1},floortile:{map:'floortile',ts:4.8,recv:1},epoxy:{map:'epoxy',ts:5,recv:1},ceil:{map:'ceil',ts:2.4,recv:1},
