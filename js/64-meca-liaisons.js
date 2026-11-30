@@ -25,8 +25,11 @@
   /* ── Emplacements de panne sur le bas-côté des routes des régions ── */
   const CLASSES_AVEC_PANNES = { autoroute: true, nationale: true, dep: true, rue: true };
   const PAS = 90;               /* m entre deux emplacements possibles le long d'une voie */
-  const MARGE_BORD = 1.2;       /* m entre le centre de la voiture arrêtée et le bord de la plate-forme */
+  const MARGE_BORD = 1.6;       /* m entre le centre de la voiture arrêtée et le bord de la plate-forme (glissière) */
 
+  /* Pour chaque point d'une voie, on se décale perpendiculairement vers l'EXTÉRIEUR de la chaussée (le côté où l'on s'éloigne de l'axe
+     de la route) jusqu'au bas-côté. Le sens de la voiture se déduit du bas-côté : on roule à droite, donc le bas-côté est à droite du
+     sens de marche. Même convention que les pannes de js/63 : out = vers l'extérieur, cap = (out.z, −out.x). */
   function sitesRegions() {
     if (typeof MWRN === 'undefined') return [];
     const liste = [];
@@ -36,11 +39,13 @@
         const p = voie.at(s);
         const route = MWRN.nearest(p.x, p.z, 0);
         if (!route || route.edge !== voie.edge) continue;
-        /* à droite du sens de circulation (on roule à droite) : vecteur (−tz, tx) */
-        const droite = { x: -p.tz, z: p.tx };
         const decalage = route.half - MARGE_BORD - Math.abs(route.o);
         if (decalage < 0.5) continue;
-        liste.push({ x: p.x + droite.x * decalage, z: p.z + droite.z * decalage, ry: Math.atan2(p.tx, p.tz), out: droite });
+        /* perpendiculaire à la voie, du côté qui éloigne de l'axe */
+        let out = { x: -p.tz, z: p.tx };
+        const essai = MWRN.nearest(p.x + out.x * decalage, p.z + out.z * decalage, 2);
+        if (!essai || Math.abs(essai.o) < Math.abs(route.o)) out = { x: -out.x, z: -out.z };
+        liste.push({ x: p.x + out.x * decalage, z: p.z + out.z * decalage, ry: Math.atan2(out.z, -out.x), out });
       }
     }
     return liste;
