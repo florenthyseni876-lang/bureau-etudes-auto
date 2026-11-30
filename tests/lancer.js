@@ -14,7 +14,7 @@ const net = require('net');
 const RACINE = path.resolve(__dirname, '..');
 const DOSSIER_SCENARIOS = path.join(__dirname, 'scenarios');
 const RAPPORT = path.join(__dirname, 'dernier-rapport.txt');
-const DELAI_SCENARIO_MS = 240000;
+const DELAI_SCENARIO_MS = +process.env.BEA_DELAI_MS || 240000;   // BEA_DELAI_MS : machine de test plus lente (rendu logiciel)
 const PORT_MIN = 8900, PORT_MAX = 8999;
 
 const TYPES = {
@@ -102,7 +102,7 @@ function chargerScenarios() {
         fn,
         titre: fn.titre || f,
         appareil: fn.appareil || 'bureau',
-        delai: fn.delai || DELAI_SCENARIO_MS,   // un scénario long (gestes à la souris) peut déclarer son propre délai
+        delai: Math.max(fn.delai || 0, DELAI_SCENARIO_MS),   // un scénario long (gestes à la souris) peut déclarer son propre délai
         lourd: !!fn.lourd,
       };
     });
