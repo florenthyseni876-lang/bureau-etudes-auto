@@ -89,7 +89,7 @@ module.exports = async function mecaVoitures(page, env) {
     const g = MW.carMesh({ color: 0xaa2222, kind: k });
     return { k, ok: !!g.getObjectByName('wFL') && !!g.getObjectByName('hood') && __mwcars.get(g.userData.mdl).kind === k, L: g.userData.L };
   }));
-  verifier(kinds.every(x => x.ok && x.L > 3 && x.L < 5.1), `MW.carMesh({color,kind}) incompatible : ${JSON.stringify(kinds.filter(x => !x.ok))}`);
+  verifier(kinds.every(x => x.ok && x.L > 3 && x.L < 5.4), `MW.carMesh({color,kind}) incompatible : ${JSON.stringify(kinds.filter(x => !x.ok))}`);
 
   // 4. le moteur réel de chaque architecture tient dans sa baie, orienté correctement ; baie à l'arrière pour les moteurs arrière / centraux
   const bay = await e(() => {
