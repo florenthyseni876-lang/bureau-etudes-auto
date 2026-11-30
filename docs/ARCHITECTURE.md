@@ -121,6 +121,7 @@ Repère : x vers l'est, z vers le sud, y vers le haut, en mètres. Un cap `ry` v
 | `61-meca-plan.js` | `MWPLAN` | Encadré « Étapes » (repliable, touche I) |
 | `63b-meca-ma-voiture.js` | `MWCAR` | Ma voiture partout : capot, niveaux, appoint, coffre (outils, consommables, pièces), atelier de rue avec les vrais gestes, usure et pannes |
 | `63-meca-depannage.js` | `MWDEP` | Automobilistes en panne sur les routes : diagnostic, câbles / roue / bidon, vrais gestes, remorquage, dépanneuse, récompenses |
+| `64-meca-liaisons.js` | — | Liaisons : limitations des régions lues par la police (hors centre-ville), pannes possibles sur le bas-côté des routes des régions |
 | `55-meca-auto.js` | `MWAUTO` | Travail automatique (touche J), débloqué au niveau 2 de chaque compétence |
 | `50-meca-guide.js` | `MWGD` | Guide du mécanicien (touche H) |
 

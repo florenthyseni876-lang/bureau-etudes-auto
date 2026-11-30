@@ -1,5 +1,5 @@
 /* Service hors connexion : fichier généré par outils/build.py, ne pas modifier sw.js à la main. */
-const VERSION='bea-bbcdc35458';
+const VERSION='bea-eb3b84f08f';
 const FICHIERS=[
   './',
   'index.html',
@@ -92,6 +92,7 @@ const FICHIERS=[
   'js/62-meca-police.js',
   'js/63b-meca-ma-voiture.js',
   'js/63-meca-depannage.js',
+  'js/64-meca-liaisons.js',
   'js/19-rendu.js',
   'js/pwa.js',
   'icons/apple-touch-icon.png',
