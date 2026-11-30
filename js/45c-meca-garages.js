@@ -326,20 +326,43 @@ function other(z){
  if(z.id==='appart'){D.zoneSign(z,{y:3.55,off:.3,w:2.2,h:.5,draw:H.draw('#2a3550','#fff','STUDIO',null)});}
  if(z.id==='pieces'){D.zoneSign(z,{y:d.H-1.0,off:.34,w:Math.min(z.w-2,12),h:1.6,draw:signDraw({bg:'#f2c600',fg:'#161616',t1:'PIÈCES AUTO EXPRESS',t2:'Pièces · Pneus · Outillage',w:1,h:1})});}
  if(z.id==='concess'){D.zoneSign(z,{y:d.H-1.0,off:.34,w:Math.min(z.w-2,12),h:1.6,draw:signDraw({bg:'#6a2a90',fg:'#ffffff',t1:'OCCASIONS DU MARCHÉ',t2:'Vente · Reprise · Garantie',w:1,h:1})});
-  // le parc de voitures d'occasion, à côté du magasin
-  const x0=z.x+z.w/2+3,z0=z.z-z.d/2+2.5;
-  core('gravel').box(30,.06,17,x0+14,.03,z.z-.3,0xffffff);
-  for(let i=0;i<3;i++){const x=x0+2.5+i*8.5;core('plain').box(.05,2.0,.05,x-.05,1,z0+.0-.4,0x555);}
-  const cols=[0xc02a2a,0x2a4a8a,0xe0e0e0,0x202428,0x3a7a4a,0xd8a020,0x8a8f98,0x6a2a5a],kinds=['citadine','berline','suv','citadine','berline','utilitaire','sport','citadine'];
-  for(let i=0;i<8;i++){const x=x0+2.2+(i%4)*7.0,zz=z0+3.0+Math.floor(i/4)*8.2;
-   if(H.bakeCar({kind:kinds[i],color:cols[i]},x,zz,Math.PI,'detail')){addCol(x,zz,2.1,4.8);
-    const pb=D.L(det('plain'),x,zz,0,0);pb.box(.7,.5,.04,1.4,.9,2.4,0xfff060);}}
-  // guirlande de fanions
-  const fl=det('plain');for(let i=0;i<20;i++){const x=x0+.5+i*1.4;fl.box(.34,.34,.02,x,3.65-Math.sin(i/19*PI)*.0,z0-.3,pick([0xc02a2a,0xf2c600,0x2a5db0,0xffffff,0x2a7a3a]),0,0,.78);}
-  fl.box(28,.03,.03,x0+14,3.85,z0-.3,0x222);
-  for(const x of [x0,x0+28]) fl.cyl(.05,.05,4,6,x,2,z0-.3,0x444);
+  /* Hall d'exposition (voitures neuves) dans la ruelle à l'ouest du magasin et parking des occasions derrière lui : js/42d fournit les listes.
+     Les anciens emplacements recouvraient le garage voisin (Delmas et Fils). */
+  const hallCars=typeof MWDEAL!=='undefined'?MWDEAL.hall():[],occCars=typeof MWDEAL!=='undefined'?MWDEAL.parking():[];
+  const hx=z.x-z.w/2-10,hz=z.z;                                                           /* centre du hall */
+  core('plain').box(19,.12,18,hx,.06,hz,0xd8d6e0);                                        /* dalle claire */
+  core('plain').box(19.4,.22,18.4,hx,4.1,hz,0x5a3a70);                                    /* toit */
+  core('plain').box(19,.06,18,hx,3.96,hz,0xe8e0f0);                                       /* sous-face claire */
+  for(const sx of [-9.4,9.4]) for(const sz of [-8.8,8.8]) core('plain').box(.3,4,.3,hx+sx,2,hz+sz,0x6a6070);
+  hallCars.forEach((car,i)=>{
+   const x=hx+(i%2?4.4:-4.4),zz=hz+(i<2?-4.6:4.6),ry=i%2?Math.PI*.85:Math.PI*1.15;
+   core('plain').cyl(2.9,2.9,.2,30,x,.16,zz,0xdcdce2);                                   /* estrade */
+   if(H.bakeCar({model:car.model,color:car.color},x,zz,ry,'core')){   /* couche « core » : visibles même en qualité basse */
+    addCol(x,zz,2.1,4.8);
+    const nom=MWCARS.get(car.model)?MWCARS.fullName(MWCARS.get(car.model)):'';
+    MW.addInteract({id:'deal:neuf'+i,x:x,z:zz+(i<2?3.4:-3.4),r:2.8,label:'Voir les voitures neuves · '+nom,use:()=>MWDEAL.open(z,'neuf')});
+   }
+  });
+  const ox=z.x-9,oz=z.z+z.d/2+7;                                                          /* parking des occasions */
+  core('gravel').box(34,.06,13,z.x,.03,oz+1,0xffffff);
+  occCars.forEach((o,i)=>{
+   const x=ox+i*6.4;
+   if(H.bakeCar({model:o.model,color:o.color},x,oz,Math.PI,'detail')){
+    const entry=D.parked[D.parked.length-1];
+    addCol(x,oz,2.1,4.8);
+    det('plain').box(.7,.5,.04,x+1.4,.9,oz-2.4,0xfff060);                                 /* étiquette jaune */
+    MWDEAL.attach(i,entry,x,oz,Math.PI);
+    MW.addInteract({id:'deal:occ'+i,x:x,z:oz-3.2,r:2.8,label:()=>'Occasion · '+MWDEAL.nomOffre(o)+' · '+MW.fmt(o.prix),
+     when:()=>!MW.S||!MW.S.deal||!MW.S.deal.sold.includes(o.id),use:()=>MWDEAL.open(z,'occ')});
+   }
+  });
+  // guirlande de fanions autour du parking
+  const fl=det('plain'),zf=oz-4.6;
+  for(let i=0;i<20;i++){const x=z.x-16+i*1.6;fl.box(.34,.34,.02,x,3.65,zf,pick([0xc02a2a,0xf2c600,0x2a5db0,0xffffff,0x2a7a3a]),0,0,.78);}
+  fl.box(32,.03,.03,z.x,3.85,zf,0x222);
+  for(const x of [z.x-16,z.x+16]) fl.cyl(.05,.05,4,6,x,2,zf,0x444);
   // clôture du parc
-  const fn=D.B('detail','fence');for(const zz of [z.z-z.d/2+.3,z.z+z.d/2+3.0]) fn.quad(30,1.4,x0+14,.75,zz,0,null,[0,0,15,.7]);
+  const fn=D.B('detail','fence');for(const zz of [oz+7.6]) fn.quad(34,1.4,z.x,.75,zz,0,null,[0,0,15,.7]);
  }
  if(z.id==='ecole'){
   D.zoneSign(z,{y:d.H-.75,off:.4,w:14,h:1.3,draw:signDraw({bg:'#2f7a3a',fg:'#ffffff',t1:'CENTRE DE FORMATION AUTOMOBILE',t2:null,w:1,h:1})});

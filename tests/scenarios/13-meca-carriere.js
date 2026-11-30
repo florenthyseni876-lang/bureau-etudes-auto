@@ -112,9 +112,10 @@ module.exports = async function mecaCarriere(page, env) {
 
   // 9. voiture d'occasion
   await page.evaluate(() => { __mw.money(10000, 'test'); });
-  await ouvrir('concess', 'buy:citadine');
+  await ouvrir('concess', 'tab:occ');           // concession (js/42d) : onglet des occasions, puis achat comptant de la première annonce
+  await cliquer(page, '[data-mw="cash:occ0"]', "bouton « Acheter » de la première occasion absent");
   await fermer();
-  verifier(await page.evaluate(() => MWC.state().car && MWC.state().car.id === 'citadine'), "l'achat de voiture n'est pas enregistré");
+  verifier(await page.evaluate(() => MWC.state().car && MWC.state().car.id === 'achat:occ0'), "l'achat de voiture n'est pas enregistré");
 
   // 10. ingénieur : diplôme, candidature, mission, bureau d'études, soumission
   await page.evaluate(() => {

@@ -104,6 +104,16 @@ const ENG={
  coyote:{nom:'5.0 V8 450',code:'Coyote',fuel:'essence',n:8,lay:'V',ang:90,ccm:4951,bore:92.2,stroke:92.7,asp:'atmo',ch:450,nm:529,timing:'chaîne',oilL:8.5,visc:'5W-20',valves:32,vt:'dohc4',fs:'dual',cr:12,blk:'alu',rpm:7400,ap:'oilL'},
  gr16:{nom:'1.6 turbo 261',code:'G16E-GTS',fuel:'essence',n:3,lay:'I',ccm:1618,bore:87.5,stroke:89.7,asp:'turbo',ch:261,nm:360,timing:'chaîne',oilL:5.2,visc:'0W-20',valves:12,vt:'dohc4',fs:'dual',cr:10.5,blk:'alu',rpm:7000,bar:1.6,ap:'oilL'},
  v10:{nom:'5.2 V10 610',code:'EA824',fuel:'essence',n:10,lay:'V',ang:90,ccm:5204,bore:84.5,stroke:92.8,asp:'atmo',ch:610,nm:560,timing:'chaîne',oilL:10.0,visc:'5W-40',valves:40,vt:'dohc4',fs:'dual',cr:12.7,blk:'alu',rpm:8500,ap:'oilL'},
+ vti68:{nom:'1.0 VVT-i 72',code:'1KR-FE',fuel:'essence',n:3,lay:'I',ccm:998,bore:71,stroke:84,asp:'atmo',ch:72,nm:93,timing:'chaîne',oilL:3.5,visc:'0W-20',valves:12,vt:'dohc4',fs:'mpi',cr:10.5,blk:'alu',rpm:6000,ap:'oilL'},
+ tsi10:{nom:'1.0 TSI 95',code:'EA211',fuel:'essence',n:3,lay:'I',ccm:999,bore:74.5,stroke:76.4,asp:'turbo',ch:95,nm:175,timing:'courroie',oilL:3.9,visc:'0W-20',valves:12,vt:'dohc4',fs:'di',cr:10.5,blk:'alu',rpm:6000,bar:.8,ap:'oilL'},
+ m282:{nom:'1.3 turbo 163',code:'M282',fuel:'essence',n:4,lay:'I',ccm:1332,bore:72.2,stroke:81.3,asp:'turbo',ch:163,nm:250,timing:'chaîne',oilL:5.0,visc:'0W-30',valves:16,vt:'dohc4',fs:'di',cr:10.5,blk:'alu',rpm:6500,bar:1.1,ap:'oilL'},
+ dci20:{nom:'2.0 dCi 145',code:'M9R',fuel:'diesel',n:4,lay:'I',ccm:1996,bore:84,stroke:90,asp:'turbo',ch:145,nm:360,timing:'chaîne',oilL:5.5,visc:'5W-30',valves:16,vt:'dohc4',fs:'cr',cr:15.6,blk:'alu',rpm:4600,bar:1.4,ap:'oilL'},
+ f4_24:{nom:'2.4 flat-4 235',code:'FA24',fuel:'essence',n:4,lay:'F',ccm:2387,bore:94,stroke:86,asp:'atmo',ch:235,nm:250,timing:'chaîne',oilL:5.4,visc:'0W-20',valves:16,vt:'dohc4',fs:'dual',cr:12.5,blk:'alu',rpm:7400,ap:'oilL'},
+ sky20:{nom:'2.0 atmo 184',code:'PE-VPR',fuel:'essence',n:4,lay:'I',ccm:1998,bore:83.5,stroke:91.2,asp:'atmo',ch:184,nm:205,timing:'chaîne',oilL:4.5,visc:'0W-20',valves:16,vt:'dohc4',fs:'dual',cr:13,blk:'alu',rpm:7000,ap:'oilL'},
+ m3ev:{nom:'Propulsion électrique 208 kW',code:'RWD',fuel:'electrique',n:0,lay:'',ccm:0,bore:0,stroke:0,asp:'',ch:283,nm:420,timing:'',oilL:0,visc:'',valves:0,ap:''},
+ e208ev:{nom:'Moteur électrique 100 kW',code:'EP6',fuel:'electrique',n:0,lay:'',ccm:0,bore:0,stroke:0,asp:'',ch:136,nm:260,timing:'',oilL:0,visc:'',valves:0,ap:''},
+ springev:{nom:'Moteur électrique 33 kW',code:'MS',fuel:'electrique',n:0,lay:'',ccm:0,bore:0,stroke:0,asp:'',ch:45,nm:125,timing:'',oilL:0,visc:'',valves:0,ap:''},
+ d4f75:{nom:'1.2 16V 75',code:'D4F',fuel:'essence',n:4,lay:'I',ccm:1149,bore:69,stroke:76.8,asp:'atmo',ch:75,nm:107,timing:'chaîne',oilL:3.5,visc:'5W-30',valves:16,vt:'sohc',fs:'mpi',cr:9.8,blk:'alu',rpm:6000,ap:'oilL'},
  zoe:{nom:'R135 électrique 100 kW',code:'R135',fuel:'electrique',n:0,lay:'',ccm:0,bore:0,stroke:0,asp:'',ch:136,nm:245,timing:'',oilL:0,visc:'',valves:0,ap:''}};
 for(const k in ENG){ENG[k].id=k;ENG[k].diesel=ENG[k].fuel==='diesel';ENG[k].ev=ENG[k].fuel==='electrique';}
 
@@ -148,7 +158,35 @@ const RAW=[
 ['mustang','sport','Ford','Mustang GT','S550',2015,2023,'coupe','sport',4.784,1.916,1.381,2.720,1720,'rwd','man','coyote','255/40 R19',BR('vent',355,'vent',330),{rim:'a10',rimC:'graph',ap:'mass,brk',of:.95,doors:2,tyreR:'275/40 R19',gears:6}],
 ['cayman','sport','Porsche','718 Cayman','982',2016,2025,'mid','sport',4.379,1.801,1.295,2.475,1335,'rwd','man','cay718','235/45 R18',BR('vent',330,'vent',299),{rim:'a5',rimC:'graph',loc:'mid',ori:'L',tyreR:'265/45 R18',ap:'mass,brk',of:.8,doors:2,gears:6}],
 ['gryaris','sport','Toyota','GR Yaris','',2020,2025,'hatch','sport',3.995,1.805,1.455,2.558,1280,'awd','man','gr16','225/40 R18',BR('vent',356,'vent',297),{rim:'a5',rimC:'graph',ap:'mass,brk',doors:3,gears:6}],
-['huracan','sport','Lamborghini','Huracán','LP610-4',2014,2019,'mid','sport',4.459,1.924,1.165,2.620,1422,'awd','dct','v10','245/30 R20',BR('vent',380,'vent',356),{rim:'a10',rimC:'graph',loc:'mid',ori:'L',tyreR:'305/30 R20',ap:'mass,brk',of:.82,doors:2,gears:7}]];
+['huracan','sport','Lamborghini','Huracán','LP610-4',2014,2019,'mid','sport',4.459,1.924,1.165,2.620,1422,'awd','dct','v10','245/30 R20',BR('vent',380,'vent',356),{rim:'a10',rimC:'graph',loc:'mid',ori:'L',tyreR:'305/30 R20',ap:'mass,brk',of:.82,doors:2,gears:7}],
+/* ── ajouts de la concession (js/42d) : voitures récentes inspirées de modèles réels, cotes officielles ── */
+['c1','pop','Citroën','C1','II',2014,2022,'mini','citadine',3.466,1.615,1.460,2.340,840,'fwd','man','vti68','165/60 R15',BR('disc',247,'drum',180),{rim:'steel',ap:'mass,brk',doors:5}],
+['spring','pop','Dacia','Spring','',2021,2025,'mini','citadine',3.734,1.622,1.516,2.423,985,'fwd','ev','springev','165/70 R14',BR('disc',240,'drum',180),{rim:'steel',ap:'mass,brk',gears:1,gc:.15,doors:5}],
+['fabia4','pop','Škoda','Fabia','IV',2021,2025,'hatch','citadine',4.108,1.780,1.460,2.564,1090,'fwd','man','tsi10','185/65 R15',BR('disc',256,'drum',203),{rim:'steel',ap:'mass,brk'}],
+['jogger','pop','Dacia','Jogger','',2022,2025,'wagon','berline',4.547,1.784,1.680,2.897,1250,'fwd','man','tsi10','205/60 R16',BR('disc',280,'drum',228),{rim:'a5',ap:'mass,brk',gc:.17}],
+['polo6','gen','Volkswagen','Polo','VI',2017,2025,'hatch','citadine',4.053,1.751,1.461,2.548,1160,'fwd','man','tsi10','195/55 R16',BR('disc',276,'disc',232),{rim:'a5',ap:'mass,brk'}],
+['p2008','gen','Peugeot','2008','II',2019,2025,'suv','suv',4.300,1.770,1.550,2.605,1250,'fwd','man','eb2dt110','205/60 R16',BR('disc',283,'disc',268),{rim:'a5',ap:'mass,brk',gc:.17}],
+['qashqai3','gen','Nissan','Qashqai','III',2021,2025,'suv','suv',4.425,1.838,1.625,2.666,1430,'fwd','man','h5ht140','215/60 R17',BR('disc',296,'disc',292),{rim:'a10',ap:'mass,brk',gc:.18}],
+['e208','gen','Peugeot','e-208','',2019,2025,'hatch','citadine',4.055,1.745,1.430,2.540,1530,'fwd','ev','e208ev','205/45 R17',BR('disc',283,'disc',268),{rim:'a5',ap:'mass,brk',gears:1}],
+['p508','gen','Peugeot','508','II',2018,2025,'sedan','berline',4.750,1.859,1.403,2.793,1450,'fwd','auto','dv5','225/45 R17',BR('vent',330,'disc',290),{rim:'a10',ap:'mass,brk'}],
+['trafic3','gen','Renault','Trafic','III',2014,2025,'van','utilitaire',5.080,1.956,1.971,3.098,1800,'fwd','man','dci20','215/65 R16',BR('disc',300,'disc',280),{rim:'steel',ap:'mass,brk',gc:.17,of:.91}],
+['classea','prem','Mercedes-Benz','Classe A','W177',2018,2025,'hatch','berline',4.419,1.796,1.440,2.729,1385,'fwd','dct','m282','225/45 R17',BR('vent',312,'disc',290),{rim:'a10',ap:'mass,brk'}],
+['a3_8y','prem','Audi','A3 Sportback','8Y',2020,2025,'hatch','berline',4.343,1.816,1.425,2.636,1350,'fwd','dct','tsi15','225/45 R17',BR('vent',312,'disc',272),{rim:'a10',ap:'mass,brk'}],
+['model3','prem','Tesla','Model 3','',2019,2025,'sedan','berline',4.694,1.849,1.443,2.875,1800,'rwd','ev','m3ev','235/45 R18',BR('vent',320,'vent',325),{rim:'a10',ap:'mass,brk',gears:1,of:.9}],
+['mx5nd','sport','Mazda','MX-5','ND',2015,2025,'coupe','sport',3.915,1.735,1.235,2.310,1060,'rwd','man','sky20','205/45 R17',BR('vent',280,'disc',280),{rim:'a10',rimC:'graph',ap:'mass,brk',doors:2,gears:6}],
+['gr86','sport','Toyota','GR86','',2021,2025,'coupe','sport',4.265,1.775,1.310,2.575,1270,'rwd','man','f4_24','215/45 R17',BR('vent',294,'vent',290),{rim:'a5',rimC:'graph',ap:'mass,brk',doors:2,gears:6,of:.96}],
+['twingo2','pop','Renault','Twingo','II',2007,2014,'mini','citadine',3.687,1.654,1.470,2.367,960,'fwd','man','d4f75','165/65 R14',BR('disc',258,'drum',180),{rim:'steel',ap:'mass,brk'}],
+['p301','pop','Peugeot','301','',2012,2022,'sedan','berline',4.442,1.748,1.466,2.652,1070,'fwd','man','eb2_82pt','185/65 R15',BR('disc',266,'drum',203),{rim:'steel',ap:'mass,brk'}],
+['logan3','pop','Dacia','Logan','III',2021,2025,'sedan','berline',4.396,1.848,1.499,2.639,1030,'fwd','man','h4bt90','185/65 R15',BR('disc',258,'drum',203),{rim:'steel',ap:'mass,brk,dim'}],
+['passat8','gen','Volkswagen','Passat','B8',2014,2023,'sedan','berline',4.767,1.832,1.456,2.791,1500,'fwd','dct','tdi20','215/55 R17',BR('vent',312,'disc',272),{rim:'a5',ap:'mass,brk'}],
+['passat8sw','gen','Volkswagen','Passat Variant','B8',2014,2023,'wagon','berline',4.767,1.832,1.516,2.791,1560,'fwd','dct','tdi20','215/55 R17',BR('vent',312,'disc',272),{rim:'a5',ap:'mass,brk'}],
+['bmw520d','prem','BMW','Série 5','G30',2017,2023,'sedan','berline',4.936,1.868,1.466,2.975,1700,'rwd','auto','b47','225/55 R17',BR('vent',348,'vent',330),{rim:'a10',ap:'mass,brk',of:.95}],
+['bmw520dt','prem','BMW','Série 5 Touring','G31',2017,2023,'wagon','berline',4.943,1.868,1.498,2.975,1780,'rwd','auto','b47','225/55 R17',BR('vent',348,'vent',330),{rim:'a10',ap:'mass,brk',of:.95}],
+['classe_e','prem','Mercedes-Benz','Classe E','W213',2016,2023,'sedan','berline',4.923,1.852,1.468,2.939,1750,'rwd','auto','om651','225/55 R17',BR('vent',345,'vent',320),{rim:'a5',ap:'mass,brk',of:.95}],
+['classe_e_break','prem','Mercedes-Benz','Classe E Break','S213',2016,2023,'wagon','berline',4.933,1.852,1.465,2.939,1800,'rwd','auto','om651','225/55 R17',BR('vent',345,'vent',320),{rim:'a5',ap:'mass,brk',of:.95}],
+['serie7','prem','BMW','Série 7','G11',2015,2022,'sedan','berline',5.098,1.902,1.467,3.070,1950,'rwd','auto','v6tdi','245/50 R18',BR('vent',374,'vent',345),{rim:'a10',ap:'mass,brk',of:1.0}],
+['classe_s','prem','Mercedes-Benz','Classe S','W222',2013,2020,'sedan','berline',5.116,1.899,1.496,3.035,1990,'rwd','auto','v6tdi','245/50 R18',BR('vent',360,'vent',345),{rim:'a5',ap:'mass,brk',of:1.0}],
+['a8d5','prem','Audi','A8','D5',2017,2025,'sedan','berline',5.172,1.945,1.473,2.998,2050,'awd','auto','v6tdi','255/45 R19',BR('vent',375,'vent',350),{rim:'a10',ap:'mass,brk',of:1.05}]];
 const COLS_CAT={pop:[0xb03030,0x2f5da8,0xd4d4d0,0x2a2a2e,0x3f8a4a,0x7a7f88,0xc86a1c,0xc4c4c0,0x6a3a8a],gen:[0xd8d8d4,0x2a2a2e,0x3d6fb4,0x8a1f2c,0x7a7f88,0xd8d8d0,0x2f5d3a,0xc86a1c],
  prem:[0x15161a,0xd0d0cc,0x5a6068,0x1b2e4f,0x7c7f86,0x4a1f28,0xc9c4b4],sport:[0xc4281c,0xe0b81c,0x1b4fa8,0x15161a,0xd0d0cc,0x3d7f3a,0xe86a1c,0x7a1c8a]};
 const CARS=[],BY={};
@@ -291,17 +329,17 @@ function envCube(){
   const t=new T.CubeTexture(faces);t.needsUpdate=true;return t;});}
 const paintMat=c=>mat('p'+c,()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.1,combine:T.MixOperation,color:softPaint(c),shininess:90,specular:0x555555,side:T.DoubleSide}));
 const MATS={
- glass:()=>mat('glass',()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.55,combine:T.MixOperation,color:0x22323f,shininess:120,specular:0xbbccdd,transparent:true,opacity:.6,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})),
+ glass:()=>mat('glass',()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.55,combine:T.MixOperation,color:0x16242f,shininess:140,specular:0xddeeff,transparent:true,opacity:.5,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})),
  dark:()=>mat('dark',()=>new T.MeshLambertMaterial({color:0x17181b,side:T.DoubleSide})),
  trim:()=>mat('trim',()=>new T.MeshPhongMaterial({color:0x1c1e22,shininess:28,specular:0x2c2c2c,side:T.DoubleSide})),
  chrome:()=>mat('chrome',()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.45,combine:T.MixOperation,color:0xc4c8ce,shininess:90,specular:0xdddddd})),
  rubber:()=>mat('rubber',()=>new T.MeshLambertMaterial({color:0x17181a})),
- alu:()=>mat('alu',()=>new T.MeshPhongMaterial({color:0xbfc4cb,shininess:80,specular:0x999999,side:T.DoubleSide})),
+ alu:()=>mat('alu',()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.38,combine:T.MixOperation,color:0xd2d6dc,shininess:110,specular:0xcccccc,side:T.DoubleSide})),
  graph:()=>mat('graph',()=>new T.MeshPhongMaterial({color:0x4b4e54,shininess:70,specular:0x666666,side:T.DoubleSide})),
- steelw:()=>mat('steelw',()=>new T.MeshPhongMaterial({color:0x8d939b,shininess:50,specular:0x555555,side:T.DoubleSide})),
+ steelw:()=>mat('steelw',()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.3,combine:T.MixOperation,color:0xb4bac2,shininess:80,specular:0x888888,side:T.DoubleSide})),
  disc:()=>mat('disc',()=>new T.MeshPhongMaterial({color:0xa4aab2,shininess:95,specular:0xbbbbbb})),
  drum:()=>mat('drum',()=>new T.MeshLambertMaterial({color:0x6a5f55})),
- caliperD:()=>mat('calD',()=>new T.MeshPhongMaterial({color:0x6d747d,shininess:60,specular:0x555555})),
+ caliperD:()=>mat('calD',()=>new T.MeshPhongMaterial({color:0xb0301c,shininess:70,specular:0x664444})),
  caliperB:()=>mat('calB',()=>new T.MeshPhongMaterial({color:0x2458b0,shininess:60,specular:0x444444})),
  caliperR:()=>mat('calR',()=>new T.MeshLambertMaterial({color:0xc0201c})),
  under:()=>mat('under',()=>new T.MeshLambertMaterial({color:0x5b564f,side:T.DoubleSide})),
@@ -310,7 +348,7 @@ const MATS={
  head:()=>mat('head',()=>{const m=new T.MeshPhongMaterial({color:0xdfe7ee,shininess:100,specular:0xffffff,emissive:0xfff3c8});m.emissiveIntensity=.12;return m;}),
  tail:()=>mat('tail',()=>{const m=new T.MeshPhongMaterial({color:0x9a1018,shininess:80,specular:0x886666,emissive:0xff2020});m.emissiveIntensity=.2;return m;}),
  amber:()=>mat('amber',()=>{const m=new T.MeshPhongMaterial({color:0xd98a10,shininess:60,emissive:0xffa000});m.emissiveIntensity=.15;return m;}),
- inter:()=>mat('inter',()=>new T.MeshLambertMaterial({color:0x34373d,side:T.DoubleSide})),
+ inter:()=>mat('inter',()=>new T.MeshLambertMaterial({color:0x6a645a,side:T.DoubleSide})),
  hoodUnder:()=>mat('hoodU',()=>new T.MeshLambertMaterial({color:0x4b4f56,emissive:0x0c0d0f,side:T.DoubleSide})),
  cast:()=>mat('cast',()=>new T.MeshPhongMaterial({color:0xaeb4bb,shininess:60,specular:0x777777})),
  exh:()=>mat('exh',()=>new T.MeshPhongMaterial({color:0x8a5a3c,shininess:25,specular:0x2a2a2a}))};
@@ -341,6 +379,7 @@ function rayonJante(r0,r1,w0,w1,ep,y0,y1,angle){
 }
 /* dessins de jante : nombre de rayons, largeurs au moyeu et au bord, épaisseur, jumelage (paires de rayons), maillage */
 const JANTES={
+ enjo:{n:14,w0:.02,w1:.034,ep:.012},
  a5:{n:5,w0:.05,w1:.085,ep:.026},
  a7:{n:7,w0:.036,w1:.058,ep:.024},
  a10:{n:10,w0:.022,w1:.034,ep:.022,fin:true},
@@ -361,9 +400,9 @@ function rayons(parts,style,R,hubR,yo){
 /* pneu : flanc arrondi, épaulement, deux sillons de bande de roulement */
 function pneu(t,w,rimR){
  const P=(r,y)=>new T.Vector2(r,y),{rt}=t,sw=rt-rimR;
- const prof=[P(rimR+.002,-w*.36),P(rimR+sw*.2,-w*.485),P(rimR+sw*.55,-w*.515),P(rt-.022,-w*.47),P(rt-.007,-w*.41),P(rt-.0015,-w*.34),
+ const prof=[P(rimR+.002,-w*.36),P(rimR+sw*.2,-w*.485),P(rimR+sw*.5,-w*.514),P(rimR+sw*.54,-w*.5195),P(rimR+sw*.66,-w*.5195),P(rimR+sw*.7,-w*.514),P(rt-.022,-w*.47),P(rt-.007,-w*.41),P(rt-.0015,-w*.34),
   P(rt,-w*.3),P(rt,-w*.12),P(rt-.0035,-w*.1),P(rt-.0035,-w*.06),P(rt,-w*.04),P(rt,w*.04),P(rt-.0035,w*.06),P(rt-.0035,w*.1),P(rt,w*.12),
-  P(rt,w*.3),P(rt-.0015,w*.34),P(rt-.007,w*.41),P(rt-.022,w*.47),P(rimR+sw*.55,w*.515),P(rimR+sw*.2,w*.485),P(rimR+.002,w*.36),
+  P(rt,w*.3),P(rt-.0015,w*.34),P(rt-.007,w*.41),P(rt-.022,w*.47),P(rimR+sw*.7,w*.514),P(rimR+sw*.66,w*.5195),P(rimR+sw*.54,w*.5195),P(rimR+sw*.5,w*.514),P(rimR+sw*.2,w*.485),P(rimR+.002,w*.36),
   P(rimR-.004,w*.3),P(rimR-.004,-w*.3),P(rimR+.002,-w*.36)];
  const g=new T.LatheGeometry(prof,qSeg(30,15));
  g.rotateZ(-PI/2);
@@ -388,6 +427,7 @@ function wheelGeo(t,style,rimC,nn){
    parts.push(cyg(.012,.012,.014,8,Math.cos(a)*R*.74,rw/2-.083,Math.sin(a)*R*.74));
   }
   parts.push(cyg(.062,.07,.03,20,0,rw/2-.07,0));
+  rayons(parts,'enjo',R*.93,.07,rw/2-.075);   /* enjoliveur à fentes radiales */
  }else{
   rayons(parts,style,R,hubR,yo);
   parts.push(cyg(hubR+.012,hubR+.016,.042,20,0,yo+.004,0));
@@ -418,7 +458,7 @@ function brakeGeo(car,front){
  if(kind==='drum'){disc.push(cyx(d*.98,.075,22,0,0,0));disc.push(cyx(d*.8,.01,20,-.044,0,0));disc.push(cyx(.06,.03,12,.04,0,0));}
  else{disc.push(cyx(d,.026,28,0,0,0));disc.push(cyx(d*.36,.05,20,.03,0,0));disc.push(cyx(d*.97,.02,28,-.004,0,0));
   if(kind==='vent') for(let i=0;i<16;i++){const a=i/16*TAU;disc.push(cyx(.007,.03,6,.0,Math.cos(a)*d*.78,Math.sin(a)*d*.78));}
-  const ca=.9,rc=d*.86;cal.push(bxg(.07,.085,.12,0,Math.sin(ca)*rc,Math.cos(ca)*rc*-1,0,0,0));cal.push(bxg(.075,.02,.14,0,Math.sin(ca)*rc+.05,-Math.cos(ca)*rc,0,0,0));}
+  const ca=.9,rc=d*.86;cal.push(bxg(.08,.1,.15,0,Math.sin(ca)*rc,Math.cos(ca)*rc*-1,0,0,0));cal.push(bxg(.085,.024,.17,0,Math.sin(ca)*rc+.06,-Math.cos(ca)*rc,0,0,0));}
  return (GEO[key]={disc:merge(disc),cal:cal.length?merge(cal):null,d});}
 
 /* géométrie vide : la matière « dark » est fusionnée dans « trim » (un appel de dessin de moins) */

@@ -121,6 +121,7 @@ Repère : x vers l'est, z vers le sud, y vers le haut, en mètres. Un cap `ry` v
 | Fichier | API | Rôle |
 |---|---|---|
 | `42-meca-carriere.js` | `MWC` | Emplois, diplômes, banque, ingénieur, fondation de sa marque |
+| `42d-meca-concession.js` | `MWDEAL` | Concession « Occasions du Marché » : catalogue neuf et occasion, fiches, essai, crédit, reprise, hall et parking 3D |
 | `43-meca-noir.js` | `MWN` | Clients au noir, voisine, dénonciation |
 | `48-meca-occasion.js` | `MWO` | Revente des pièces usagées |
 | `49-meca-arnaque.js` | `MWA` | Factures gonflées, honnêteté et réputation |

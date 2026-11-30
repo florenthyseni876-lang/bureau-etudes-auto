@@ -478,6 +478,7 @@ api.CARS=CARS;
 api.getCar=()=>{const c=C(),cc=c.car||CARS[0];return {id:cc.id,nom:cc.nom||(CARS.find(x=>x.id===cc.id)||CARS[0]).nom,kind:cc.kind,color:cc.color,model:cc.model||(CARS.find(x=>x.id===cc.id)||{}).model};};
 api.setCar=cc=>{const c=C();c.car={id:cc.id,nom:cc.nom,kind:cc.kind,color:cc.color,model:cc.model};applyCar();};
 function dealer(z){
+ if(typeof MWDEAL!=='undefined') return MWDEAL.open(z);   /* js/42d : catalogue complet, essai, crédit, reprise */
  const c=C(),cur=c.car?c.car.id:'vieille',curP=(CARS.find(x=>x.id===cur)||CARS[0]).prix;
  const park=typeof MWI!=='undefined'&&MWI&&MWI.parkFree?MWI.parkFree():0;
  MW.panel(z.nom,`<p>Votre voiture actuelle : <b>${esc((CARS.find(x=>x.id===cur)||CARS[0]).nom)}</b>. Le vendeur reprend l'ancienne à 40 % de sa valeur d'achat.</p><div class="mw-card">${CARS.filter(x=>x.id!=='vieille').map(x=>{const net=x.prix-Math.round(curP*.4);return `<div class="mw-row"><span>${esc(x.nom)}<br><small>${esc(fmt(x.prix))}${curP?' · à payer : '+esc(fmt(Math.max(0,net))):''}</small></span>${btn('buy:'+x.id,cur===x.id?'Possédée':'Acheter','sm',cur===x.id||MW.S.money<Math.max(0,net))}${park>0&&cur!==x.id?btn('keep:'+x.id,'Acheter et garder l\'ancienne','sm ghost',MW.S.money<x.prix):''}</div>`;}).join('')}</div><p class="hint">Seul l'aspect de la voiture change : les performances de conduite restent celles d'une voiture ordinaire.</p><div class="mw-btns">${btn('close','Fermer','ghost')}</div>`,
