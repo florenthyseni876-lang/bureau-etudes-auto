@@ -93,7 +93,7 @@ const MWRA = (() => {
   /* ═══════════ Unités de construction ═══════════ */
   /* sol du monde : un grand plan d'herbe sous tout (sa face haute est à −0,12 m : sous le sol de la ville) */
   MWR.addUnit({
-    id: 'monde', box: [-1800, -1750, 2290, 1840], big: true,
+    id: 'monde', box: [-1800, -1750, 2290, 1840], big: true, cityHidden: true,
     build: function* (U) {
       const W = MWR.WORLD;
       D.B('core', 'grass').box(W.x1 - W.x0 + 100, 0.2, W.z1 - W.z0 + 100, (W.x0 + W.x1) / 2, -0.22, (W.z0 + W.z1) / 2, 0xc8e0a8);

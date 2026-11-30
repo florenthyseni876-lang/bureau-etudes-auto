@@ -125,7 +125,9 @@ const MWR = (() => {
     for (const U of api.units) {
       if (U.state !== 'ready' && U.state !== 'building') continue;
       const d = distBox(U.box, px, pz);
-      const vis = U.state === 'ready' && (all || d < farD + 90);
+      let vis = U.state === 'ready' && (all || d < farD + 90);
+      /* le sol du monde est inutile dans la ville (son propre sol de 1 400 m couvre toute la vue) : un appel de dessin de moins */
+      if (U.cityHidden && !all && Math.abs(px) < 340 && Math.abs(pz) < 340) vis = false;
       if (U.root && U.root.visible !== vis) U.root.visible = vis;
       const act = U.state === 'ready' && d < 260;
       if (act && !U.active) { U.active = true; for (const w of U.walls) { w._reg = U.id; MW.walls.push(w); } if (U.walls.length) MW.walls.length; }
