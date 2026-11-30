@@ -24397,8 +24397,7 @@ const MWPOL = (() => {
 
   /* Dans un bâtiment (garage, atelier, logement) ou loin : on masque panneaux et voitures de police pour ne pas ajouter d'appels de dessin. */
   function masquerHorsDeVue(p) {
-    const zone = MW.zoneAt ? MW.zoneAt(p.x, p.z) : null;
-    const dedans = !!(zone && zone.interior);
+    const dedans = (MW.zones || []).some((z) => Math.abs(p.x - z.x) <= z.w / 2 && Math.abs(p.z - z.z) <= z.d / 2);
     if (api.panneaux) api.panneaux.visible = !dedans;
     for (const u of unites) u.g.visible = !dedans && Math.hypot(u.x - p.x, u.z - p.z) < 170;
   }

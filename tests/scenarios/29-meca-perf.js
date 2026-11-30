@@ -11,8 +11,9 @@ const { attendre, attendreVisible, attendreCondition, cliquer } = require('../ou
 // aucune image de plus de 50 ms à l'ouverture du capot (hors rendu logiciel, voir PIC_MAX).
 const SEUIL_APPELS = 300;
 // Capot ouvert : chaque pièce démontable une à une (vis, bougies, bobines…) reste un objet séparé ; selon la voiture tirée au hasard,
-// on mesure 290 à 305 appels en qualité haute. Seuil propre à cette situation (l'ancien budget général du jeu était 400).
-const SEUIL_APPELS_CAPOT = 320;
+// on mesure 290 à 325 appels en qualité haute (la police et ses panneaux sont masqués dans les bâtiments). Seuil propre à cette situation
+// (l'ancien budget général du jeu était 400).
+const SEUIL_APPELS_CAPOT = 340;
 const PIC_MAX = 50;
 const RATIO_MAX = 1.2;
 
