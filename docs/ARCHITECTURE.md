@@ -94,6 +94,7 @@ Repère : x vers l'est, z vers le sud, y vers le haut, en mètres. Un cap `ry` v
 | `44c-meca-chassis.js` | `MWCH` | Dessous : berceau, bras, freins, échappement, réservoir |
 | `44h-meca-habitacle.js` | `MWHAB` | Portière, boîte à gants, pédales (voiture en cours de travail seulement) |
 | `44u-meca-dessous.js` | `MWUD` | Repères du dessous (moteur et boîte vus d'en bas) |
+| `44v-meca-aeration.js` | `MWAE` | Baie aérée : pièces séparables écartées du moteur, mesure de ce qu'un joueur voit de chaque pièce |
 | `07-moteur-3d.js`, `07b`, `07c-boites.js` | | Moteur 3D et boîtes de vitesses (partagés avec le bureau d'études) |
 
 ### Réparations
@@ -105,7 +106,8 @@ Repère : x vers l'est, z vers le sud, y vers le haut, en mètres. Un cap `ry` v
 | `41-meca-travaux.js` | `MWJ` | Clients, ordres, pièces, inventaire, étagère, facture, note, expérience |
 | `46-meca-gestes.js` | `MWG` | Gestes réalistes : visée, outils, actions de chaque pièce (`SPECS`) |
 | `46u-meca-gestes-dessous.js` | | Gestes du dessous (protection sous moteur) |
-| `46z-meca-zoom.js` | `MWZ` | Vue rapprochée : la caméra cadre la pièce, on clique au bon endroit |
+| `46z-meca-zoom.js` | `MWZ` | Atelier : la caméra tourne autour de la zone de travail (clic droit, molette, Z Q S D), survol et transparence |
+| `46m-meca-menu-actions.js` | `MWM` | Menu d'actions au clic sur une pièce ; gestes automatiques et séries (« tous ») |
 | `47-meca-finition.js` | `MWF` | Mains, outils en main, s'accroupir, lampe de travail |
 | `61-meca-plan.js` | `MWPLAN` | Encadré « Étapes » (repliable, touche I) |
 | `63b-meca-ma-voiture.js` | `MWCAR` | Ma voiture partout : capot, niveaux, appoint, coffre (outils, consommables, pièces), atelier de rue avec les vrais gestes, usure et pannes |
