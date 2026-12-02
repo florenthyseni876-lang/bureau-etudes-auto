@@ -1,5 +1,5 @@
 /* Service hors connexion : fichier généré par outils/build.py, ne pas modifier sw.js à la main. */
-const VERSION='bea-b8a76ae5a7';
+const VERSION='bea-0a6cd627cf';
 const FICHIERS=[
   './',
   'index.html',
@@ -60,9 +60,18 @@ const FICHIERS=[
   'js/45b-meca-ville.js',
   'js/45c-meca-garages.js',
   'js/45g-meca-ateliers.js',
+  'js/45rt-meca-regions-outils.js',
+  'js/45rn-meca-reseau-routes.js',
+  'js/45r-meca-regions.js',
+  'js/45ra-meca-autoroute.js',
+  'js/45r1-meca-region-port.js',
+  'js/45r2-meca-region-banlieue.js',
+  'js/45r3-meca-region-campagne.js',
+  'js/45r4-meca-region-montagne.js',
   'js/46-meca-gestes.js',
   'js/46u-meca-gestes-dessous.js',
   'js/46z-meca-zoom.js',
+  'js/46m-meca-menu-actions.js',
   'js/47-meca-finition.js',
   'js/48-meca-occasion.js',
   'js/49-meca-arnaque.js',
@@ -80,6 +89,10 @@ const FICHIERS=[
   'js/60b-meca-personnages.js',
   'js/60-meca-employes.js',
   'js/61-meca-plan.js',
+  'js/62-meca-police.js',
+  'js/63b-meca-ma-voiture.js',
+  'js/63-meca-depannage.js',
+  'js/64-meca-liaisons.js',
   'js/19-rendu.js',
   'js/pwa.js',
   'icons/apple-touch-icon.png',

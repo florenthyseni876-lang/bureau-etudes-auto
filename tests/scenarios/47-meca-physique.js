@@ -31,7 +31,7 @@ module.exports = async function mecaPhysique(page, env) {
     // frein à main : l'arrière décroche (la dérive dépasse celle d'un virage normal)
     const d = P.state(0, 0, 0); d.u = 14;
     let wDerive = 0;
-    for (let t = 0; t < 2; t += .01) { P.step(d, sain, { gaz: 0, volant: .7, frein: true }, .01); wDerive = Math.max(wDerive, Math.abs(d.w)); }
+    for (let t = 0; t < 2; t += .01) { P.step(d, sain, { gaz: 0, volant: .7, frein: true, aides: false }, .01); wDerive = Math.max(wDerive, Math.abs(d.w)); }
     // accélération : 0 → 50 km/h en un temps raisonnable
     const a = P.state(0, 0, 0); let t50 = 0;
     while (a.u < 50 / 3.6 && t50 < 30) { P.step(a, sain, { gaz: 1, volant: 0, frein: false }, .01); t50 += .01; }

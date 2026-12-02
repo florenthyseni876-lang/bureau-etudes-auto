@@ -26,7 +26,13 @@
                                         MWCARS décident de l'accélération, du freinage, de l'inertie en virage et du comportement à la limite.
    MWPHYS.state(x, z, ry)              état initial {x, z, ry, u, w, r, steer, ax, ay}
    MWPHYS.step(s, p, entree, dt)       fait avancer l'état de dt secondes ; entree = {gaz (−1..1), volant (−1..1, droite positive),
-                                        frein (frein à main, vrai/faux)} ; s.slip (0..1+) = glissement des pneus à la limite
+                                        frein (frein à main, vrai/faux), aides (vrai par défaut)} ; s.slip (0..1+) = glissement des pneus
+                                        à la limite. Aides à la conduite (désactivables dans le menu du jeu) : anti-patinage (la puissance
+                                        est réduite en virage pour garder de l'adhérence latérale), correcteur de trajectoire (un couple de
+                                        lacet ramène la voiture vers la trajectoire voulue par le volant) et freinage stable en ligne droite
+                                        (ABS : jamais de blocage, lacet amorti). Sans aides, la propulsion survire à la limite et se rattrape
+                                        au contre-braquage. Le volant est filtré (un appui sur une touche n'est pas un coup sec) et sa
+                                        vitesse de rotation diminue quand la voiture roule vite.
    MWPHYS.cercles(s, p)                3 cercles {x, z} de rayon p.W / 2 qui recouvrent le rectangle de la caisse
    MWPHYS.collisions(s, p, pousser)    repousse la voiture hors des obstacles ; pousser(x, z, r) → {x, z, hit} (comme pushOut de js/40) ;
                                         applique le rebond ; renvoie {hit, vitesse (vitesse d'approche de l'impact le plus fort)}
@@ -120,6 +126,26 @@ const MWPHYS = (() => {
     return -reste * Math.tanh(raideur * fz * glissement / reste);
   }
 
+  /* correcteur de trajectoire (type ESP) : accélération angulaire de rappel quand la voiture tourne autrement que le volant ne le demande,
+     ou dérive trop de côté ; au freinage en ligne droite, le lacet est amorti (ABS stable) */
+  function correctionLacet(s, p, delta, vitesseAbs, freine) {
+    const rVoulue = s.u * Math.tan(delta) / (p.WB * (1 + 0.0009 * s.u * s.u));
+    const ecart = s.r - rVoulue;
+    const exces = Math.abs(ecart) - 0.12;
+    let correction = 0;
+    if (exces > 0) {
+      correction -= Math.sign(ecart) * Math.min(exces * 7, 2.6);
+    }
+    if (Math.abs(s.w) > 1.2) {
+      /* la voiture glisse de côté : on tourne le nez vers la direction du glissement (w > 0 : glissement vers la gauche) */
+      correction += Math.sign(s.w) * Math.sign(s.u) * Math.min((Math.abs(s.w) - 1.2) * 1.5, 1.5);
+    }
+    if (freine && Math.abs(delta) < 0.03) {
+      correction -= 4 * s.r;
+    }
+    return correction;
+  }
+
   /* un sous-pas d'intégration (h court : 4 ms) */
   function sousPas(s, p, entree, h) {
     const u = s.u;
@@ -129,8 +155,10 @@ const MWPHYS = (() => {
     /* braquage : cible dépendant de la vitesse, vitesse de rotation du volant limitée */
     /* à pleine butée, l'accélération latérale visée reste proche de l'adhérence (≈ 0,8 g) à toutes les vitesses */
     const deltaMax = p.deltaMax * p.mu / (1 + Math.pow(vitesseAbs / 7, 2));
-    const cible = -entree.volant * deltaMax;
-    const pas = (Math.abs(cible) < Math.abs(s.steer) ? 4.5 : 2.6) * h;
+    s.volant = (s.volant || 0) + (entree.volant - (s.volant || 0)) * Math.min(1, h * 8);
+    const cible = -s.volant * deltaMax;
+    const pas = (Math.abs(cible) < Math.abs(s.steer) ? 4.5 : 2.6) * h / (1 + vitesseAbs / 15);
+    const aides = entree.aides !== false;
     s.steer += clamp(cible - s.steer, -pas, pas);
     const delta = s.steer;
 
@@ -154,7 +182,12 @@ const MWPHYS = (() => {
       const fCouple = p.m * aCouple * Math.min(1.4, 0.55 + 0.45 * p.vm / 22);
       const fPuissance = p.puissance * 0.88 / Math.max(u, 1.5);
       const fermeture = 1 - Math.pow(clamp(u / p.vm, 0, 1), 3);
-      const demande = Math.min(fCouple, fPuissance) * fermeture * entree.gaz;
+      let demande = Math.min(fCouple, fPuissance) * fermeture * entree.gaz;
+      if (aides) {
+        /* anti-patinage : en virage, une partie de l'adhérence est réservée à la force latérale */
+        const virage = clamp(Math.abs(s.steer) / 0.08, 0, 1) * lisse(4, 8, vitesseAbs);
+        demande *= 1 - 0.55 * virage;
+      }
       /* répartition : traction (avant), propulsion (arrière), quatre roues motrices (40 / 60) */
       const rep = p.traction === 'awd' ? [0.4, 0.6] : p.traction === 'rwd' ? [0, 1] : [1, 0];
       /* autobloquant : la roue qui patine transmet moins mal → meilleure motricité de l'essieu moteur */
@@ -193,7 +226,10 @@ const MWPHYS = (() => {
     const forceAvantY = fyAvant * cd + fxAvant * sd;
     const accU = (forceAvantX + fxArriere - resistance) / p.m + s.w * s.r;
     const accW = (forceAvantY + fyArriere) / p.m - u * s.r;
-    const accR = (p.a * forceAvantY - p.b * fyArriere) / p.Iz;
+    let accR = (p.a * forceAvantY - p.b * fyArriere) / p.Iz;
+    if (aides && vitesseAbs > 4) {
+      accR += correctionLacet(s, p, delta, vitesseAbs, entree.gaz < -0.05);
+    }
     s.ax += (accU - s.ax) * Math.min(1, h * 12);       /* accélération lissée pour le transfert de charge */
     s.ay += ((accW + u * s.r) - s.ay) * Math.min(1, h * 12);
 

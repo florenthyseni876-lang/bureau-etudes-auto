@@ -33,7 +33,7 @@ module.exports = async function mecaTuning(page, env) {
     return r; });
   verifier(chevauche.length === 0, `un atelier de préparation chevauche un autre bâtiment : ${chevauche}`);
   // carte : la case de chaque atelier est de la couleur de son enseigne (grande carte) ; mini-carte autour du joueur
-  await e(() => { document.querySelector('#mwBar [data-b="map"]').click(); });
+  await e(() => { document.querySelector('#mwBar [data-b="map"]').click(); __mw.setMapView('centre'); }); // la grande carte s'ouvre sur le monde : on choisit la vue du centre-ville
   await attendre(500);
   const px = await e(() => { const c = document.getElementById('mwBig'), x = c.getContext('2d'), sc = c.width / 600, o = {};
     for (const id of ['tune1', 'tune2']) { const z = __mw.zone(id), cx = c.width / 2 + z.x * sc, cz = c.height / 2 + z.z * sc, col = z.col, r = col >> 16 & 255, g = col >> 8 & 255, b = col & 255; let ok = 0;
@@ -44,10 +44,12 @@ module.exports = async function mecaTuning(page, env) {
   await capturer(A, '1-carte');
   await e(() => { document.getElementById('mwMapX').click(); });
   await e(() => { const z = __mw.zone('tune1'); __mw.teleport(z.porte.x, z.porte.z - 5, z.ry); });
-  await attendre(700);
-  const mini = await e(() => { const c = document.getElementById('mwMini'), x = c.getContext('2d'), z = __mw.zone('tune1'), col = z.col, r = col >> 16 & 255, g = col >> 8 & 255, b = col & 255; let ok = 0;
+  // la mini-carte se redessine à son rythme (plus lentement quand la machine est chargée) : on attend qu'elle montre l'atelier
+  const compterMini = () => e(() => { const c = document.getElementById('mwMini'), x = c.getContext('2d'), z = __mw.zone('tune1'), col = z.col, r = col >> 16 & 255, g = col >> 8 & 255, b = col & 255; let ok = 0;
     for (let dx = -40; dx <= 40; dx += 8) for (let dy = -40; dy <= 40; dy += 8) { const d = x.getImageData(70 + dx, 70 + dy, 1, 1).data; if (Math.abs(d[0] - r) < 14 && Math.abs(d[1] - g) < 14 && Math.abs(d[2] - b) < 14) ok++; }
     return ok; });
+  let mini = 0;
+  for (let i = 0; i < 40 && !mini; i++) { await attendre(250); mini = await compterMini(); }
   verifier(mini >= 3, `l'atelier Prépa Vallon n'est pas dessiné sur la mini-carte (${mini} points)`);
   // l'accueil, l'intérieur : banc de puissance dessiné, panneau d'accueil
   const dec = await e(() => { const nb = n => { const g = __mw.scene.getObjectByName(n); let c = 0; if (g) g.traverse(() => c++); return c; }; return { banc: nb('tune-decor-tune1') > 8, cabine: nb('tune-decor-tune2') > 8 }; });

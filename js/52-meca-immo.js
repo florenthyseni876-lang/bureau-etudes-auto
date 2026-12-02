@@ -56,6 +56,8 @@ const CAT=[
  {id:'usine2',kind:'usine',nom:'Grande usine du Vallon',prix:1800000,charges:6000,fac:4,capital:10000,decote:.3,credit:360,req:{rep:60,dipl:'ing'},
   signU:15,signY:3.4,signW:3.8,
   desc:'Une grande usine avec halls de production, cuves et cheminées. Votre marque y démarre au niveau d’un complexe industriel.'}];
+/* [régions] biens à vendre des régions (js/45r1 à 45r4) : même format que ci-dessus ; `like` = intérieur de logement à reprendre (js/52a) */
+if(typeof MWRA!=='undefined') for(const p of MWRA.immo) CAT.push(p);
 const BY={};for(const p of CAT) BY[p.id]=p;
 const KIND={logement:'Logement',garage:'Garage',usine:'Usine'};
 api.CAT=CAT;

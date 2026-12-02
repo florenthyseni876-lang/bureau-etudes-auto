@@ -29,6 +29,7 @@
    MWST.site(lieu)                     ouvre le site de commande ; MWST.panel(lieu) ouvre l'état du stock
    MWST.restock(lieu)                  réapprovisionnement du matin (pièces courantes) ; MWST.tick() livre les commandes arrivées
    MWST.dueText(due)                   « demain à 9 h », « aujourd'hui à 14 h 30 »…
+   · Coffre de la voiture (js/63b, MWCAR) : on y range des pièces prises au stock du lieu où l'on se trouve (MWST.get, MWST.take) ou achetées au magasin.
    Données sauvegardées : MW.S.reserve = {lieux:{garageN:{p:{id:n}}}, cmd:[commandes], seq}. */
 const MWST=(()=>{
 const api={};

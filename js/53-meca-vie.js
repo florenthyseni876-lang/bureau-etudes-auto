@@ -19,6 +19,7 @@
    MWV.density(heure)       [piétons, voitures] : densité voulue (0 à 1) à cette heure ; MWV.setWant(p, c) l'impose (null : automatique)
    MWV.forceCar(o, ax, dir, s, v)   pose une voiture sur une rue (o 0 = est-ouest, ax = indice de la rue, dir = ±1, s = position)
    MWV.forcePed(x, z)       pose un piéton sur le trottoir le plus proche ; MWV.clear() retire tous les PNJ
+   MWV.addWalk(W)           ajoute les trottoirs d'une région (js/45rn) ; MWV.forceLaneCar(voie, s, v) pose une voiture sur une voie des régions
    MWV.step(n)              avance la simulation de n secondes sans dessiner ; MWV.peds / cars / nodes / edges : données en lecture */
 const MWV=(()=>{
 const T=THREE,PI=Math.PI;
@@ -122,7 +123,21 @@ function buildGraph(){
  let tot=0;for(const e of edges){tot+=e.len;e.cum=tot;}
  edges.total=tot;}
 buildGraph();
-const randEdge=()=>{const r=rnd()*edges.total;for(const e of edges) if(r<=e.cum) return e;return edges[0];};
+/* [régions] chaque tronçon piéton porte sa région ('centre', 'banlieue'…) ; on ne fait apparaître des passants que dans la région du joueur */
+for(const e of edges) e.reg='centre';
+const byReg={centre:{list:edges.slice(),total:edges.total}};let regNow='centre';
+function indexReg(reg){let tot=0;const list=edges.filter(e=>e.reg===reg);for(const e of list){tot+=e.len;e.cumR=tot;}byReg[reg]={list,total:tot};}
+/* ajoute les trottoirs d'une région : W = {nodes:[{x,z}], edges:[{a,b,bx,bz,reg}]} (voir js/45rn) ; les nœuds sont créés dans l'ordre */
+function addWalk(W){
+ const base=nodes.length,regs=new Set();
+ for(const n of W.nodes) addNode(n.x,n.z);
+ for(const e of W.edges){const ed=addEdge(base+e.a,base+e.b,'w','x',e.bx,e.bz);ed.reg=e.reg;regs.add(e.reg);}
+ for(const r of regs) indexReg(r);}
+const randEdge=()=>{
+ const R=byReg[regNow];
+ if(!R||!R.list.length) return null;
+ if(regNow==='centre'){const r=rnd()*edges.total;for(const e of edges) if(r<=e.cum) return e;return edges[0];}
+ const r=rnd()*R.total;for(const e of R.list) if(r<=e.cumR) return e;return R.list[0];};
 
 /* ═══════════ Colliders statiques (grille) ═══════════ */
 const CELL=24,grid=new Map();let wallsN=-1,extraR=null;
@@ -274,7 +289,7 @@ function placePed(p,e,t){
  p.t=clamp(t,0,p.len);p.x=p.ax+p.ux*p.t-p.uz*p.lat;p.z=p.az+p.uz*p.t+p.ux*p.lat;p.ry=Math.atan2(p.ux,p.uz);}
 function spawnPed(p,free){
  for(let n=0;n<28;n++){
-  const e=randEdge();let dmin=free?10:34,dmax=R_PED-8;
+  const e=randEdge();if(!e) return false;let dmin=free?10:34,dmax=R_PED-8;
   const t=rr(0,e.len),fx=nodes[e.a].x+(nodes[e.b].x-nodes[e.a].x)*t/e.len,fz=nodes[e.a].z+(nodes[e.b].z-nodes[e.a].z)*t/e.len;
   const d=Math.hypot(fx-player.x,fz-player.z);
   if(d<dmin||d>dmax) continue;
@@ -399,7 +414,72 @@ function setupCar(c){
  setCol(carM.body[m.id],c.i,couleur);
  c.v=0;c.state='road';c.lo=LANE;c.lot=LANE;c.plan=null;c.planK=-1;c.blockT=0;c.ghost=0;c.hold=0;c.hornT=0;c.byp=false;c.yieldT=0;
  c.brake=false;c.lc=-1;c.roll=0;c.why='';}
+/* ═══════════ Voitures sur les voies des régions (js/45rn) ═══════════
+   Une voiture « de voie » suit une ligne (c.lane, abscisse c.ls) à la vitesse de la route (autoroute 130, nationale 80, ville 50),
+   freine derrière un obstacle (mêmes cercles que les voitures de la ville) et enchaîne les voies : à la fin d'une voie, elle prend
+   une voie suivante (raccord de carrefour ou de giratoire). Aux carrefours et giratoires elle cède le passage si une autre voiture
+   est dans le même carrefour ou arrive sur l'anneau. */
+let nearL=[];
+function refreshNearLanes(){
+ nearL=[];if(typeof MWR==='undefined') return;
+ const m=R_CAR;
+ for(const L of MWR.lanes){
+  if(L.kind!=='road'||L.len<20) continue;
+  if(!L.bb){let a=1e9,b=1e9,c2=-1e9,d=-1e9;for(const q of L.pts){a=Math.min(a,q[0]);b=Math.min(b,q[1]);c2=Math.max(c2,q[0]);d=Math.max(d,q[1]);}L.bb=[a,b,c2,d];}
+  if(player.x<L.bb[0]-m||player.x>L.bb[2]+m||player.z<L.bb[1]-m||player.z>L.bb[3]+m) continue;
+  nearL.push(L);}}
+const pickNext=L=>L.next.length?L.next[(rnd()*L.next.length)|0]:null;
+function spawnLaneCar(c,free){
+ for(let n=0;n<30&&nearL.length;n++){
+  const L=nearL[(rnd()*nearL.length)|0],s=rr(2,L.len-2),p=L.at(s),d=Math.hypot(p.x-player.x,p.z-player.z);
+  if(d<(free?14:45)||d>R_CAR-12) continue;
+  if(!free&&d<R_CAR*.75&&visible(p.x,p.z,.35)) continue;
+  if(pcar&&Math.hypot(p.x-pcar.x,p.z-pcar.z)<14) continue;
+  let ok=true;for(const q of cars) if(q.on&&q!==c&&Math.abs(q.x-p.x)<16&&Math.abs(q.z-p.z)<16){ok=false;break;}
+  if(!ok) continue;
+  setupCar(c);c.state='lane';c.lane=L;c.ls=s;c.nextL=pickNext(L);c.lk=rr(.84,1.02);
+  c.x=p.x;c.z=p.z;c.ry=Math.atan2(p.tx,p.tz);c.v=Math.min(L.limit/3.6*c.lk,c.arch==='van'?30:38)*rr(.7,.95);c.on=true;
+  return true;}
+ return false;}
+/* un autre véhicule occupe-t-il le carrefour (ou arrive-t-il sur l'anneau) que la voie N va traverser ? */
+function laneBusy(c,N){
+ for(const o of cars){
+  if(!o.on||o===c||o.state!=='lane') continue;
+  const lo=o.lane;
+  if(lo.kind==='conn'&&N.node&&lo.node===N.node) return true;
+  if(N.yieldTo&&N.yieldTo.length&&N.yieldTo.includes(lo)&&lo.len-o.ls<30&&o.v>.5) return true;}
+ return false;}
+function updLaneCar(c,dt){
+ const L=c.lane;let p=L.at(c.ls);
+ c.x=p.x;c.z=p.z;c.ry=Math.atan2(p.tx,p.tz);
+ let lim=Math.min(L.limit/3.6*(L.kind==='conn'?1:c.lk),c.arch==='van'?30:38),why='';
+ const dEnd=L.len-c.ls,N=c.nextL;
+ if(N){
+  const vn=Math.min(N.limit/3.6*(N.kind==='conn'?1:c.lk),38);
+  if(vn<lim){const vs=Math.sqrt(vn*vn+2*3.2*Math.max(0,dEnd-3));if(vs<lim) lim=vs;}
+  if(N.kind==='conn'&&N.node&&c.ghost<=0&&laneBusy(c,N)){const vs=Math.sqrt(2*3.5*Math.max(0,dEnd-2.5));if(vs<lim){lim=vs;why='priorite';}}}
+ const ob=obstacle(c,p.tx,p.tz,c.ghost>0);
+ if(ob.vs<lim){lim=ob.vs;why=ob.who?(ob.who[5]===3?'joueur-voiture':ob.who[5]===2?'joueur':ob.who[5]===1?'pieton':'voiture'):'';}
+ if(c.hold>0) lim=0;
+ const vprev=c.v;
+ if(c.v<lim) c.v=Math.min(lim,c.v+3.2*dt);else c.v=Math.max(lim,c.v-8.5*dt);
+ if(c.v<.05) c.v=0;
+ c.brake=(vprev-c.v)/Math.max(dt,.001)>.7||(c.v<.3&&lim<.5);
+ if(c.v<.3&&lim<.5&&why!==''){c.blockT+=dt;
+  if(c.blockT>3&&(why==='joueur-voiture'||why==='joueur'||why==='pieton')){c.hornT-=dt;if(c.hornT<=0){c.hornT=5;honk(c.x,c.z);}}
+  if(c.blockT>10&&c.ghost<=0) c.ghost=4;}
+ else if(c.v>1.5) c.blockT=Math.max(0,c.blockT-dt*2);
+ if(c.ghost>0) c.ghost-=dt;
+ c.why=why;
+ if(c.blockT>60&&why!=='joueur-voiture'&&why!=='joueur'){offCar(c);return;}
+ c.ls+=c.v*dt;
+ while(c.ls>=c.lane.len){
+  if(!c.nextL){offCar(c);return;}
+  c.ls-=c.lane.len;c.lane=c.nextL;c.nextL=pickNext(c.lane);}
+ p=c.lane.at(c.ls);c.x=p.x;c.z=p.z;c.ry=Math.atan2(p.tx,p.tz);
+ c.roll+=c.v*dt/c.wr;}
 function spawnCar(c,free){
+ if(nearL.length&&(regNow!=='centre'||rnd()<.35)){if(spawnLaneCar(c,free)) return true;if(regNow!=='centre') return false;}
  for(let n=0;n<40;n++){
   const o=rnd()<.5?0:1,ax=(rnd()*3)|0,dir=rnd()<.5?1:-1,s=rr(-272,272),co=o===0?RX:RZ;
   if(co.some(k=>Math.abs(s-k)<BOX+8)) continue;
@@ -426,7 +506,10 @@ function buildCircles(){
   for(const o of [-e,0,e]) CIR.push([pcar.x+ca*o,pcar.z+cb*o,rayon,vx,vz,3,null]);}
  for(const p of peds) if(p.on&&Math.abs(p.x-player.x)<R_CAR&&Math.abs(p.z-player.z)<R_CAR) CIR.push([p.x,p.z,.38,Math.sin(p.ry)*p.v,Math.cos(p.ry)*p.v,1,p]);
  for(const c of cars) if(c.on){const ca=Math.sin(c.ry),cb=Math.cos(c.ry),e=c.L/2-c.W/2-.1;
-  for(const o of [-e,0,e]) CIR.push([c.x+ca*o,c.z+cb*o,c.W/2+.05,ca*c.v,cb*c.v,0,c]);}}
+  for(const o of [-e,0,e]) CIR.push([c.x+ca*o,c.z+cb*o,c.W/2+.05,ca*c.v,cb*c.v,0,c]);}
+ for(const q of api.extra){
+  const ca=Math.sin(q.ry),cb=Math.cos(q.ry),rayon=q.W/2,e=Math.max(0,q.L/2-rayon);
+  for(const o of [-e,0,e]) CIR.push([q.x+ca*o,q.z+cb*o,rayon+.05,ca*q.v,cb*q.v,0,null]);}}
 /* plus petite vitesse permise par les obstacles devant la voiture (cap h) */
 function obstacle(c,hx,hz,ignoreCars){
  const look=9+c.v*2.6+c.L/2,B=4.6;let vs=1e9,who=null,fwho=0;
@@ -479,6 +562,7 @@ function updCar(c,dt){
  const sp=Math.hypot(c.x-player.x,c.z-player.z);
  if(sp>R_CAR||(c.state==='road'&&Math.abs(c.s)>END+3)){offCar(c);return;}
  if(c.hold>0){c.hold-=dt;c.v=Math.max(0,c.v-9*dt);}
+ if(c.state==='lane'){updLaneCar(c,dt);return;}
  let lim=c.vmax,why='';c.inBox=c.state==='turn';
  const h=c.state==='road'?cd(c):[Math.sin(c.ry),Math.cos(c.ry)];
  /* obstacles devant */
@@ -604,9 +688,10 @@ function onTick(dt){
   MW.cam.getWorldDirection(camDir);camDir.y=0;if(camDir.lengthSq()>1e-6) camDir.normalize();camPos.copy(MW.cam.position);
   hour=MW.hourF();night=nightF(hour);
   if(MW.walls&&MW.walls.length!==wallsN) rebuildGrid();
+  if(typeof MWR!=='undefined'){const g=MWR.regionAt(player.x,player.z).id;regNow=byReg[g]?g:'none';}
   readSig();
   reconT-=dt;
-  if(reconT<=0){reconT=.35;targets();reconcile();
+  if(reconT<=0){reconT=.35;refreshNearLanes();targets();reconcile();
    const nn=night>.3?1:0;if(nn!==lightsN){lightsN=nn;headColors();}
    carM.glow.visible=night>.04;carM.glow.material.opacity=Math.min(.75,night*.8);}
   buildCircles();
@@ -622,7 +707,9 @@ MW.on('start',()=>{if(!inited) return;for(const p of peds) if(p.on) offPed(p);fo
 
 /* ═══════════ Poignée de test ═══════════ */
 const api={
- init,peds,cars,nodes,edges,
+ init,peds,cars,nodes,edges,addWalk,
+ /* [police] voitures qui ne sont pas gérées ici (js/62) : {x, z, ry, L, W, v} ; les voitures de la rue les évitent */
+ extra:[],
  stats(){let np=0,nc=0,mp=0,mc=0;for(const p of peds) if(p.on){np++;if(p.v>.2) mp++;}for(const c of cars) if(c.on){nc++;if(c.v>.3) mc++;}
   return {peds:np,cars:nc,pedsMoving:mp,carsMoving:mc,wantP,wantC,calls:MW.renderer()?MW.renderer().info.render.calls:0};},
  /* pose une voiture précise (tests) : o 0 = rue est-ouest, ax = indice de la rue, dir = ±1, s = position le long de la rue */
@@ -631,6 +718,8 @@ const api={
  forcePed(x,z){init();const p=peds.find(q=>!q.on);if(!p) return null;let best=null,bd=1e9;
   for(const e of edges){const A=nodes[e.a],t=clamp((x-A.x)*e.ux+(z-A.z)*e.uz,0,e.len),d=Math.hypot(A.x+e.ux*t-x,A.z+e.uz*t-z);if(d<bd){bd=d;best={e,t};}}
   dressPed(p);placePed(p,best.e,best.t);p.on=true;p.state='walk';p.pair=null;p.v=p.spd;return p;},
+ /* pose une voiture sur une voie des régions (tests) : id de voie, abscisse, vitesse */
+ forceLaneCar(laneId,s,v){init();const L=MWR.lanes.find(q=>q.id===laneId);if(!L) return null;const c=cars.find(q=>!q.on);if(!c) return null;setupCar(c);c.state='lane';c.lane=L;c.ls=s;c.nextL=pickNext(L);c.lk=.95;const p=L.at(s);c.x=p.x;c.z=p.z;c.ry=Math.atan2(p.tx,p.tz);c.v=v||0;c.on=true;c.keep=true;return c;},
  clear(){init();for(const p of peds) if(p.on) offPed(p);for(const c of cars) if(c.on) offCar(c);},
  setWant(p,c){forced=p==null?null:[p,c];reconT=0;},
  /* avance la simulation de n secondes sans dessiner (tests : l'ordinateur de test est très lent) */

@@ -1042,6 +1042,9 @@ html.phone-land .mk-opt{flex:1 1 0;padding:8px 10px}
 .mw-map .mw-ph{align-self:stretch;border:0;padding:4px 0}
 .mw-map canvas{border:2px solid #ffb800;max-width:100%}
 .mw-leg{font-size:12.5px;color:#9db3cc;margin:0;text-align:center}
+.mw-mapv{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;flex:1;padding:0 8px}
+.mw-mv{font:600 12.5px var(--f-b,sans-serif);color:#cfe0f3;background:#1f3556;border:1px solid #35506f;border-radius:12px;padding:3px 10px;cursor:pointer}
+.mw-mv.on{background:#ffc533;color:#10233d;border-color:#ffc533}
 .mw-fade{position:absolute;inset:0;background:#000;opacity:0;pointer-events:none;transition:opacity .6s}
 .mw-fade.on{opacity:1;pointer-events:auto}
 body.mw-on{overflow:hidden}
@@ -1174,3 +1177,21 @@ html.phone-land .mg-info{top:calc(50% + 14px);font-size:12px}html.phone-land .mg
 .mgz-on .mg-info{left:var(--px,50%);top:calc(var(--py,50%) + 30px);max-width:70%}
 html.phone-land .mgz-aide{display:none}
 html.phone-land .mgz-quit{right:auto;left:50%;transform:translateX(-50%);bottom:60px}
+/* ── atelier (js/46z, js/46m) : boutons de zone, menu d'actions au clic ── */
+.mgz-zones{position:absolute;left:12px;bottom:70px;display:flex;flex-direction:column;gap:4px;pointer-events:auto;max-width:44%}
+.mgz-zones button{padding:5px 10px;border:1.5px solid #35506f;border-radius:5px;background:rgba(10,20,35,.8);color:#e8f0f8;font:inherit;font-size:12.5px;text-align:left;cursor:pointer}
+.mgz-zones button.on{border-color:#ffb800;background:rgba(255,184,0,.22)}
+html.phone-land .mgz-zones{left:auto;right:84px;bottom:8px;flex-direction:row;flex-wrap:wrap;max-width:40%}
+html.phone-land .mgz-zones button{padding:3px 6px;font-size:10px}
+.mgm{position:absolute;z-index:8;min-width:210px;max-width:min(320px,92%);background:rgba(10,20,35,.94);border:1.5px solid #ffb800;border-radius:6px;padding:6px;display:flex;flex-direction:column;gap:3px;box-shadow:0 4px 18px rgba(0,0,0,.5)}
+.mgm h4{margin:0 2px 3px;font-size:13px;color:#ffd466}
+.mgm p{margin:4px;font-size:12.5px;color:#b4c6dc}
+.mgm-l{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:7px 10px;min-height:34px;border:1.5px solid #35506f;border-radius:4px;background:rgba(255,255,255,.05);color:#e8f0f8;font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.mgm-l:hover{border-color:#ffb800;background:rgba(255,184,0,.16)}
+.mgm-l small{font-size:11px;color:#9db3cc}
+.mgm-l small.w{color:#ffd466}
+.mgm-l.off{opacity:.55;border-style:dashed}
+.mgm-l.reco{border-color:#ffd23a;box-shadow:0 0 0 2px rgba(255,210,58,.35)}
+.mgm-l.insp{color:#b4c6dc}
+/* atelier : les boutons du haut (carte, menu, carnet…) et le guide de trajet sont masqués, ils recouvriraient les pièces ; Échap quitte l'atelier */
+.mgz-on .mw-bar,.mgz-on .mw-guide{display:none}

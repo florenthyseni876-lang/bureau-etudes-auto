@@ -43,7 +43,9 @@ module.exports = async function mecaBaieAeree(page, env) {
   // 3. recouvrement à l'écran : aucune pièce nommée de la baie n'est cachée derrière une autre
   //    dessus (capot ouvert) : chaque pièce est vue à au moins SEUIL_DESSUS de ses points depuis au moins une position (au-dessus ou penché) ;
   //    dessous (voiture levée) : la boîte et son carter-pan sont vus à au moins SEUIL_DESSOUS.
-  const SEUIL_DESSUS = .25, SEUIL_DESSOUS = .4, SEUILS_PARTICULIERS = { sp_belt: .12 };   // la courroie est une boucle fine : on voit surtout les poulies
+  // la courroie est une boucle fine : on voit surtout les poulies ; le carter-pan de la boîte se travaille voiture levée (contrôlé vu de dessous) :
+  // sur une propulsion à boîte longitudinale, il est sous le tunnel, derrière le tablier, donc normalement caché capot ouvert
+  const SEUIL_DESSUS = .25, SEUIL_DESSOUS = .4, SEUILS_PARTICULIERS = { sp_belt: .12, p_gbPan: 0 };
   const voitures = (process.env.CARS_RECOUVREMENT || 'clio4,bmw320d,p911,tiguan2,a110,mustang').split(',');
   const rec = await e(([voitures, seuilHaut, seuilBas, particuliers]) => {
     const err = [], resume = [];

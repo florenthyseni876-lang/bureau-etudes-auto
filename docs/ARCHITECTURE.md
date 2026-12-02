@@ -76,14 +76,23 @@ Repère : x vers l'est, z vers le sud, y vers le haut, en mètres. Un cap `ry` v
 | Fichier | API | Rôle |
 |---|---|---|
 | `40-meca-monde.js` | `MW` | Socle : ville, joueur, horloge, argent, sauvegarde, interface |
-| `40p-meca-physique.js` | `MWPHYS` | Physique de conduite : masse, traction / propulsion / 4×4, adhérence, freinage, chocs |
+| `40p-meca-physique.js` | `MWPHYS` | Physique de conduite : masse, traction / propulsion / 4×4, adhérence, freinage, chocs, aides (anti-patinage, correcteur de trajectoire, ABS) |
 | `40s-meca-ressenti.js` | `MWFEEL` | Roulis, tangage, crissement, traces de pneus |
 | `45-meca-decor.js` | `MWD` | Socle graphique : matières, textures, qualité graphique, éclairage, ombres |
 | `45b-meca-ville.js` | | Rues, bâtiments, arbres, mobilier urbain, voitures garées |
 | `45c-meca-garages.js` | | Garages : bâtiments, intérieurs, enseignes, ponts élévateurs |
 | `45g-meca-ateliers.js` | | Équipements et ambiance propres à chaque garage |
+| `45rt-meca-regions-outils.js` | `MWRT` | Outils des régions : chemins, rubans de route, glissières, arbres, panneaux, portiques |
+| `45rn-meca-reseau-routes.js` | `MWRN` | Réseau routier : tronçons et carrefours, classes de route, giratoires, voies de circulation, requêtes (route sous un point, limite) |
+| `45r-meca-regions.js` | `MWR` | Régions : registre, chargement progressif par tranches, colliders, brouillard, limites, carte du monde, guidage entre régions |
+| `45ra-meca-autoroute.js` | `MWRA` | Autoroute A1 à A4, nationales RN1 à RN5, six échangeurs giratoires, aire de repos, péage, stations, façades des lieux |
+| `45r1-meca-region-port.js` | | Région Port-Neuf (zone industrielle et portuaire) |
+| `45r2-meca-region-banlieue.js` | | Région Les Pins (banlieue, centre commercial) |
+| `45r3-meca-region-campagne.js` | | Région Valcombe (village, champs, départementales) |
+| `45r4-meca-region-montagne.js` | | Région Corniche du Mistral (montagne et côte) |
 | `53-meca-vie.js` | `MWV` | Piétons et circulation (instanciés, une quinzaine d'appels de dessin) |
 | `53c-meca-voitures-ville.js` | `MWVC` | Carrosserie simplifiée de chaque modèle pour la circulation |
+| `62-meca-police.js` | `MWPOL` | Police : patrouilles, limitations de vitesse et panneaux, infractions, interpellation, amende, permis à points, poursuite |
 
 ### Voitures
 
@@ -106,9 +115,13 @@ Repère : x vers l'est, z vers le sud, y vers le haut, en mètres. Un cap `ry` v
 | `41-meca-travaux.js` | `MWJ` | Clients, ordres, pièces, inventaire, étagère, facture, note, expérience |
 | `46-meca-gestes.js` | `MWG` | Gestes réalistes : visée, outils, actions de chaque pièce (`SPECS`) |
 | `46u-meca-gestes-dessous.js` | | Gestes du dessous (protection sous moteur) |
-| `46z-meca-zoom.js` | `MWZ` | Vue rapprochée : la caméra cadre la pièce, on clique au bon endroit |
+| `46z-meca-zoom.js` | `MWZ` | Atelier : la caméra tourne autour de la zone de travail (clic droit, molette, Z Q S D), survol et transparence |
+| `46m-meca-menu-actions.js` | `MWM` | Menu d'actions au clic sur une pièce ; gestes automatiques et séries (« tous ») |
 | `47-meca-finition.js` | `MWF` | Mains, outils en main, s'accroupir, lampe de travail |
 | `61-meca-plan.js` | `MWPLAN` | Encadré « Étapes » (repliable, touche I) |
+| `63b-meca-ma-voiture.js` | `MWCAR` | Ma voiture partout : capot, niveaux, appoint, coffre (outils, consommables, pièces), atelier de rue avec les vrais gestes, usure et pannes |
+| `63-meca-depannage.js` | `MWDEP` | Automobilistes en panne sur les routes : diagnostic, câbles / roue / bidon, vrais gestes, remorquage, dépanneuse, récompenses |
+| `64-meca-liaisons.js` | — | Liaisons : limitations des régions lues par la police (hors centre-ville), pannes possibles sur le bas-côté des routes des régions |
 | `55-meca-auto.js` | `MWAUTO` | Travail automatique (touche J), débloqué au niveau 2 de chaque compétence |
 | `50-meca-guide.js` | `MWGD` | Guide du mécanicien (touche H) |
 
@@ -176,10 +189,40 @@ réparation dès que le joueur a identifié la pièce coupable.
 - Ne créez pas de lumière en cours de partie : ajouter une lumière à la scène fait recompiler tout le décor (saccade).
   Créez-la au démarrage, éteinte (voir la lampe de travail dans `js/47-meca-finition.js`).
 
+### 4.5 bis Ajouter une panne d'automobiliste, un outil de coffre
+
+- Panne sur la route : tableau `PANNES` de `js/63-meca-depannage.js` (mode `procedure`, `job` ou `remorque`, textes d'indices, gain). Une
+  procédure guidée se décrit dans `PROCS` (étapes dans l'ordre exact, ordre d'affichage mélangé). Les pannes de mode `job` utilisent les
+  pièces de `js/51` et les gestes de `js/46` : la voiture est un ordre de la zone « route » (comme la cour de `js/43`). Elle n'apparaît
+  jamais au-dessus du niveau du joueur (calculé sur le niveau de la pièce).
+- Outil ou consommable du coffre : `OUTILS` / `CONSO` de `js/63b-meca-ma-voiture.js` (prix et texte), puis l'utiliser par `MWCAR.tool(id)`.
+- Autoroute, nouvelle région : `MWDEP.addSites(() => [{x, z, ry, out:{x,z}}])` ajoute des lieux d'apparition (le réseau de rues de `js/53`
+  est lu à chaque tirage).
+
 ### 4.6 Ajouter une touche ou un bouton
 
 `MW.on('key', k => { if (k === 'i') … })` et `MW.addButton(id, libellé, fonction)`. Touches déjà prises :
 `E F M H G J U B C T X V R I N`, `Tab`, `Échap`, `1` à `0`, `)` et `=` (inventaire).
+
+### 4.7 Ajouter une région
+
+Le monde est le centre-ville (±300 m) entouré de quatre régions reliées par l'autoroute (voir l'en-tête de `js/45ra-meca-autoroute.js` pour le plan,
+et celui de `js/45r-meca-regions.js` pour l'API : `MWR.regions`, `MWR.roadAt`, `MWR.limitAt`, `MWR.lanes`, `MWR.route`, `MWR.teleport`).
+Rien n'est construit au démarrage : chaque région se prépare en tranches de quelques millisecondes quand le joueur approche (< 700 m).
+
+1. Créer `js/45rN-meca-region-nom.js` (en-tête : rôle, lieux, API) et l'ajouter à `index.html` après les autres régions.
+2. Déclarer les **lieux** avec `MW.addZone({id, nom, court, type, x, z, w, d, side, H, wall, roof, sign, fg, region:'id', …})`
+   (`interior:true, np:2` pour un garage ; `immo:1` pour un bien à vendre, avec une fiche `MWRA.immo.push({…})` au format de `MWI.CAT`).
+3. Déclarer les **routes** dans le réseau commun : `MWRA.net.node(id, x, z, {kind})`, `MWRA.net.edge(id, a, b, {cls, name, via, fillet})`
+   (classes : `autoroute`, `nationale`, `dep`, `rue`, `chemin`) ; la région se raccorde à un nœud d'échangeur (`MWRA.hubNode('P','E')`).
+   Les voies de circulation, les trottoirs et les limitations de vitesse en découlent.
+4. Enregistrer la région : `MWR.addRegion({id, nom, court, box:[x0,z0,x1,z1], spawn, fogK, mapPolys, build: function*(U){ … yield; … }})`.
+   Dans `build`, dessiner avec `MWRN.surface(edge, 0, edge.len)`, les lots du décor (`MWD.B`), `MWD.H.building(…)`, `MWRA.shell / station / bloc`,
+   poser les colliders avec `U.col(x, z, w, d)` et **`yield`** entre deux gros morceaux (une tranche ne doit pas dépasser quelques ms).
+5. Ajouter les limites du monde si besoin (`MWR.WORLD`), le nœud de navigation (`MWR.navNode / navLink` dans `MWRA.seal`) et les portes des lieux
+   (`MW.setDoor`, ou `MW.getDoor('pieces')` pour réutiliser un comptoir existant).
+6. Vérifier : scénario `50-meca-regions` (carte, autoroute, circulation, appels de dessin), `40-meca-routes-libres` (rien sur la chaussée)
+   et `44-meca-textures` (pas de faces confondues : deux chaussées qui se recouvrent doivent utiliser la matière `asphB`).
 
 ---
 

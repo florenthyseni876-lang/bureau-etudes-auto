@@ -189,6 +189,8 @@ const LAY={
   frames:[[2.2,14.78,2,2.0],[3.4,14.78,2,2.0],[4.6,14.78,2,2.0],[-3.18,7.0,1,2.0],[3.18,6.0,3,2.0]],shelf:[3.0,8.4,0,3.0],lamps:[[0,2],[0,6],[-6.5,2.5],[-6.5,6],[6.6,2.9],[6.1,5.6],[3.4,12],[7.5,12],[-5,11],[-1.5,11]],
   bays:[[-8.62,12.3],[-5.87,12.3],[-3.12,12.3],[-.37,12.3]],gate:[-10,11.6,-10,12.8]}};
 LAY.loge4.gate=[-6.5,8.2,-5.0,8.2];
+/* [régions] logements des régions : intérieur d'un logement de la ville (même plan, placé dans leur propre bâtiment) */
+if(typeof MWRA!=='undefined') for(const p of MWRA.immo) if(p.kind==='logement'&&LAY[p.like]){LAY[p.id]=Object.assign({},LAY[p.like],{nom:p.nom});IDS.push(p.id);}
 
 /* ═══ Revêtements de sol (textures dessinées) ═══ */
 const TEXC={};

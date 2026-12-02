@@ -41,7 +41,7 @@ module.exports = async function mecaConduite(page, env) {
       s.u = 10;
       let wMax = 0;
       for (let t = 0; t < 4; t += .01) {
-        P.step(s, p, { gaz: 1, volant, frein: false }, .01);
+        P.step(s, p, { gaz: 1, volant, frein: false, aides: false }, .01);
         if (t > 1) wMax = Math.max(wMax, Math.abs(s.w));
       }
       return { wMax, rayon: Math.hypot(s.u, s.w) / Math.max(1e-6, Math.abs(s.r)) };
@@ -57,7 +57,7 @@ module.exports = async function mecaConduite(page, env) {
           volant = (s.r < 0 ? -.5 : .5) * Math.min(1, Math.abs(s.w) / 3);
           gaz = .15;
         }
-        P.step(s, p, { gaz, volant, frein: false }, .01);
+        P.step(s, p, { gaz, volant, frein: false, aides: false }, .01);
       }
       return { reaction, wFinal: Math.abs(s.w), uFinal: s.u };
     };

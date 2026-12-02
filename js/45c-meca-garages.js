@@ -316,7 +316,9 @@ function garage(z){
  /* repères (étagère, établi, servante, accueil) et équipements propres à chaque garage : js/45g-meca-ateliers.js */
  if(MWD.ateliers) MWD.ateliers(z,{ctx,D,st,P,core,det,loc,ryO,hx,dp,w,Hh,GW,signPlane,signDraw,addCol,lounge,showcar,pick,R,sansF});
 }
-for(const z of zones) if(z.type==='garage') garage(z);
+for(const z of zones) if(z.type==='garage'&&!z.region) garage(z);
+/* [régions] intérieur d'un garage ajouté après coup (js/45r2…) : st = style comme les entrées de ST ci-dessus */
+D.garageOne=(z,style)=>{ST[z.id]=style;garage(z);};
 
 /* ═══════ Entrées et enseignes des autres bâtiments ═══════ */
 const sans=sansF;
@@ -391,7 +393,7 @@ function other(z){
   Ld.box(2.2,.5,.1,8,.25,2.0,0x888);for(let i=0;i<5;i++) Ld.box(.05,.5,.35,7.0+i*.5,.3,2.0,0x555);
   const tr=D.B('detail','plain');}
 }
-for(const z of zones) if(z.type!=='garage'&&z.type!=='terrain') other(z);
+for(const z of zones) if(z.type!=='garage'&&z.type!=='terrain'&&!z.region) other(z);
 
 /* ═══════ Terrain industriel à vendre ═══════ */
 {const z=ctx.zones.find(q=>q.id==='terrain');if(z){const d=z._d,L=z.loc,hx=d.w/2,dp=d.d,out={x:-z.n.x,z:-z.n.z},ry=Math.atan2(out.x,out.z);

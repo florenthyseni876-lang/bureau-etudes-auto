@@ -14,6 +14,8 @@ module.exports = async function mecaTextures(page, env) {
   await page.waitForFunction(() => window.__mw && window.__mw.S, null, { timeout: 15000 });
   await attendre(1500);
 
+  await page.evaluate(() => { if (window.__mwr) __mwr.buildAll(); }); // régions : tout est construit avant l'analyse
+  await attendre(500);
   const r = await page.evaluate(() => {
     const T = __mw.THREE, scene = __mw.scene, tris = [];
     scene.updateMatrixWorld(true);
