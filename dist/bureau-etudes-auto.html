@@ -10947,7 +10947,7 @@ const MODELES={
  huracan:{uc:.32,uf:.52,ur:.60,ub:.68,visage:'sport',lampe:{xo:.78,h:.06,mont:.02},calandre:{w:.3,h:.04}},
  a110:{uc:.31,uf:.49,ur:.64,ub:.72,visage:'rond',queue:'enveloppe'},
  cayman:{uc:.32,uf:.50,ur:.64,ub:.74,visage:'rond'},
- twingo2:{visage:'rond',queue:'barre',rb:.5,hb:.655},
+ twingo2:{visage:'rond',queue:'barre',uc:.215,uf:.40,ur:.68,ub:.975,rb:.5,hb:.67,hn:.50,roofW:.74,descend:.05,capot:2.8,nF:2.0,nR:2.0},
  p301:{visage:'std',queue:'barre',uc:.325,uf:.39,ur:.715,ub:.855,roofW:.84,rb:.68},
  logan3:{visage:'std',queue:'barre',uc:.325,uf:.39,ur:.715,ub:.855,hb:.66,roofW:.85,rb:.7},
  passat8:{visage:'prestige',queue:'barre'},
@@ -12705,7 +12705,7 @@ function envCube(){
   const t=new T.CubeTexture(faces);t.needsUpdate=true;return t;});}
 const paintMat=c=>mat('p'+c,()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.1,combine:T.MixOperation,color:softPaint(c),shininess:90,specular:0x555555,side:T.DoubleSide}));
 const MATS={
- glass:()=>mat('glass',()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.62,combine:T.MixOperation,color:0x0c1c22,shininess:150,specular:0xddeeff,transparent:true,opacity:.66,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})),
+ glass:()=>mat('glass',()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.38,combine:T.MixOperation,color:0x050d14,shininess:150,specular:0x99aabb,transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})),
  dark:()=>mat('dark',()=>new T.MeshLambertMaterial({color:0x17181b,side:T.DoubleSide})),
  trim:()=>mat('trim',()=>new T.MeshPhongMaterial({color:0x1c1e22,shininess:28,specular:0x2c2c2c,side:T.DoubleSide})),
  chrome:()=>mat('chrome',()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.45,combine:T.MixOperation,color:0xc4c8ce,shininess:90,specular:0xdddddd})),

@@ -266,7 +266,7 @@ const MODELES={
  huracan:{uc:.32,uf:.52,ur:.60,ub:.68,visage:'sport',lampe:{xo:.78,h:.06,mont:.02},calandre:{w:.3,h:.04}},
  a110:{uc:.31,uf:.49,ur:.64,ub:.72,visage:'rond',queue:'enveloppe'},
  cayman:{uc:.32,uf:.50,ur:.64,ub:.74,visage:'rond'},
- twingo2:{visage:'rond',queue:'barre',rb:.5,hb:.655},
+ twingo2:{visage:'rond',queue:'barre',uc:.215,uf:.40,ur:.68,ub:.975,rb:.5,hb:.67,hn:.50,roofW:.74,descend:.05,capot:2.8,nF:2.0,nR:2.0},
  p301:{visage:'std',queue:'barre',uc:.325,uf:.39,ur:.715,ub:.855,roofW:.84,rb:.68},
  logan3:{visage:'std',queue:'barre',uc:.325,uf:.39,ur:.715,ub:.855,hb:.66,roofW:.85,rb:.7},
  passat8:{visage:'prestige',queue:'barre'},
