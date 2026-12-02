@@ -1202,6 +1202,13 @@ html.phone-land .mgz-zones button{padding:3px 6px;font-size:10px}
 .mgm-l.insp{color:#b4c6dc}
 /* atelier : les boutons du haut (carte, menu, carnet…) et le guide de trajet sont masqués, ils recouvriraient les pièces ; Échap quitte l'atelier */
 .mgz-on .mw-bar,.mgz-on .mw-guide{display:none}
+/* atelier : l'encadré de la douille (R) est remonté au-dessus du bouton « Retour » */
+.mgz-on .mg-tools{bottom:132px}
+/* téléphone en paysage : les panneaux d'objectif sont masqués, les boutons de zone forment deux colonnes en haut à gauche,
+   l'encadré de la douille se pose à côté du bouton « Retour » */
+html.phone-land .mgz-on .mw-zones{display:none}
+html.phone-land .mgz-zones{left:6px;right:auto;top:68px;bottom:auto;transform:none;max-width:none;display:grid;grid-template-columns:auto auto;gap:3px}
+html.phone-land .mgz-on .mg-tools{left:190px;right:auto;bottom:104px;top:auto;flex-direction:row;max-width:150px}
 </style>
 <div class="app">
   <header class="cartouche">
@@ -19268,7 +19275,7 @@ const DUREE_SORTIE=.36;       /* secondes : retour à la vue normale */
 const RAYON_GROUPE=.38;       /* mètres : cibles voisines de l'élément visé, cadrées avec lui à l'entrée */
 const RAYON_VUE=1.5;          /* mètres : cibles autour du centre qui reçoivent une pastille et peuvent être visées */
 const RAYON_MIN=.10;          /* mètres : on ne cadre jamais plus serré que cela (une seule vis) */
-const RAYON_MIN_ROUE=.30;     /* idem pour une roue : elle doit occuper environ 60 % de la hauteur de l'écran */
+const RAYON_MIN_ROUE=.24;     /* idem pour une roue ou un frein : ils doivent occuper environ 70 % de la hauteur de l'écran */
 const RAYON_MAX=.55;
 const RAYON_ZONE_MAX=1.2;     /* mètres : taille maximale d'une zone entière (la baie moteur, le dessous) */
 const RAYON_CIBLE_MAX=.14;    /* une cible plus grosse que cela (la roue) compte comme si elle faisait cette taille */
@@ -19287,7 +19294,7 @@ const DIRECTS=/^(servante|lift|hood|door|pdoor|pedal|bac|nm:)/;
 const DIRECTION_TOUCHE={z:'avant',w:'avant',ArrowUp:'avant',s:'arriere',ArrowDown:'arriere',q:'gauche',a:'gauche',ArrowLeft:'gauche',
  d:'droite',ArrowRight:'droite'};
 const TOUCHES_MARCHE=Object.keys(DIRECTION_TOUCHE).concat([' ','Shift']);
-const ZONES_LARGES=['pont','servante','sol','habitacle'];   /* zones dont la cible est petite au milieu d'un grand objet */
+const ZONES_LARGES=['pont','servante','sol','habitacle','rouesol'];   /* zones dont la cible est petite au milieu d'un grand objet */
 const NOMS_ROUES={FL:'Roue avant gauche',FR:'Roue avant droite',RL:'Roue arrière gauche',RR:'Roue arrière droite'};
 const NOMS_ZONES={dessous:'Dessous',baie:'Moteur',habitacle:'Habitacle',pont:'Commande du pont',servante:'Servante à outils',sol:'Bac de vidange'};
 
@@ -19305,6 +19312,7 @@ const Z={
  verrou:false,                    /* le pointeur était verrouillé (souris) : on le reverrouille en sortant */
  ui:null,pastilles:new Map(),dessin:[],
  voile:new Map(),                 /* maillage → matériau d'origine, pour les carrosseries rendues transparentes */
+ decor:[],                        /* maillages du décor proches de la zone (colonnes du pont…) */
  image:0};
 const api={};
 const v1=new T.Vector3(),v2=new T.Vector3(),v3=new T.Vector3(),m1=new T.Matrix4();
@@ -19332,10 +19340,14 @@ function roueProche(t){
   const d=rig().wh[S].wh.getWorldPosition(v3).distanceTo(p);
   if(d<d0){d0=d;meilleure=S;}}
  return meilleure?'roue:'+meilleure:'dessous';}
+/* la roue de ce côté est-elle déposée (posée au sol) ? Elle a alors sa propre zone, le moyeu et les freins gardent la leur */
+function roueDeposee(S){
+ const g=rig().c.g;
+ return !!(g&&g.w&&g.w[S]&&g.w[S].o);}
 /* zone d'une cible : 'roue:FL'…, 'dessous', 'baie', 'habitacle', 'pont', 'servante' ou 'sol' (bac) */
 function cleDeZone(t){
  const id=t.id,roue=RE_ROUE.exec(id);
- if(roue) return 'roue:'+roue[2];
+ if(roue) return roueDeposee(roue[2])&&roue[1]==='wheel'?'rouesol:'+roue[2]:'roue:'+roue[2];
  if(id==='servante') return 'servante';
  if(id==='lift') return 'pont';
  if(id==='bac') return 'sol';
@@ -19347,7 +19359,10 @@ function cleDeZone(t){
  if(p.zone==='dessous') return 'dessous';
  if(p.zone==='cabine') return 'habitacle';
  return p.zone==='roue'?roueProche(t):'baie';}
-const nomDeZone=cle=>cle.startsWith('roue:')?NOMS_ROUES[cle.slice(5)]:NOMS_ZONES[cle]||cle;
+const nomDeZone=cle=>{
+ if(cle.startsWith('roue:')) return NOMS_ROUES[cle.slice(5)];
+ if(cle.startsWith('rouesol:')) return NOMS_ROUES[cle.slice(8)]+' (au sol)';
+ return NOMS_ZONES[cle]||cle;};
 /* type d'angle de vue pour une zone : par-dessous, par-dessus (baie moteur) ou naturel */
 const typeDeVue=cle=>cle==='dessous'?'dessous':cle==='baie'?'capot':null;
 const rayonDeCible=t=>Math.min(t.r||.05,RAYON_CIBLE_MAX);
@@ -19356,6 +19371,11 @@ function ciblesAutour(point,rayon){
  return rig().tg.filter(t=>{
   const p=MWG.worldOf(t,v1);
   return p&&p.distanceTo(point)<=rayon&&utilisable(t);});}
+/* rayon de cadrage d'une roue : proportionnel à la taille de son pneu (une roue de SUV est plus grande que celle d'une citadine) ;
+   `cle` est une clé de zone ('roue:FL') ou l'identifiant d'une cible de roue ('nut:FL:2') */
+function rayonDeRoue(cle){
+ const m=/(FL|FR|RL|RR)/.exec(cle),wh=m&&rig().wh&&rig().wh[m[1]];
+ return wh&&wh.rt?Math.max(RAYON_MIN_ROUE,wh.rt*.9):RAYON_MIN_ROUE;}
 /* boîte englobante des cibles utilisables d'une liste → {centre, rayon} ; une roue ou ses écrous : cadre plus large */
 function boiteDe(liste,rayonMax){
  const boite=new T.Box3();
@@ -19366,9 +19386,9 @@ function boiteDe(liste,rayonMax){
   boite.expandByPoint(v2.copy(p).addScalar(r));
   boite.expandByPoint(v2.copy(p).addScalar(-r));}
  if(boite.isEmpty()) return null;
- const roue=liste.some(t=>/^(wheel|nut):/.test(t.id));
+ const cibleRoue=liste.find(t=>/^(wheel|nut):/.test(t.id));
  const centre=boite.getCenter(new T.Vector3());
- const rayon=Math.min(rayonMax||RAYON_MAX,Math.max(roue?RAYON_MIN_ROUE:RAYON_MIN,boite.getSize(v3).length()/2));
+ const rayon=Math.min(rayonMax||RAYON_MAX,Math.max(cibleRoue?rayonDeRoue(cibleRoue.id):RAYON_MIN,boite.getSize(v3).length()/2));
  return {centre,rayon};}
 /* écarte les cibles très éloignées du reste de la zone (elles ne comptent pas dans le cadrage) */
 function sansAberrantes(membres,rayon){
@@ -19388,7 +19408,7 @@ function zonesActuelles(){
   parCle.get(cle).push(t);}
  const zones=[];
  for(const [cle,membres] of parCle){
-  const proches=sansAberrantes(membres,cle.startsWith('roue:')?2.6:1.1);
+  const proches=sansAberrantes(membres,1.1);
   const boite=boiteDe(proches,RAYON_ZONE_MAX);
   if(boite) zones.push({cle,nom:nomDeZone(cle),membres:proches,tous:membres,centre:boite.centre,rayon:boite.rayon});}
  const ordre=['baie','dessous','habitacle','pont','servante','sol'];
@@ -19416,8 +19436,20 @@ function directionPour(horizontale,elevation,azimut){
  h.y=Math.sin(rad(elevation));
  return h;}
 /* maillages de la carrosserie (ni les pièces dessinées par le rig, ni le moteur de la baie) */
+/* maillages du décor proches de la zone (colonnes du pont, étagères…) : eux aussi peuvent se mettre entre la caméra et la pièce.
+   La liste est calculée à l'entrée et rafraîchie de temps en temps ; les très grands objets (sol, murs, ciel) en sont exclus. */
+const RAYON_DECOR=6,TAILLE_DECOR_MAX=8;
+function maillagesDecor(){
+ const r=rig(),liste=[],sphere=new T.Sphere();
+ MW.scene.traverse(o=>{
+  if(!o.isMesh||o.isInstancedMesh||o.userData.hl||!o.visible||!o.geometry||!MWG.visOf(o)) return;
+  for(let p=o;p;p=p.parent) if(p===r.g||p===r.root||p===r.fl) return;
+  if(!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+  sphere.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+  if(sphere.radius<TAILLE_DECOR_MAX&&sphere.center.distanceTo(Z.centre)<RAYON_DECOR+sphere.radius) liste.push(o);});
+ return liste;}
 function maillagesObstacles(){
- const r=rig(),liste=[],baie=r.g.userData.bay;
+ const r=rig(),liste=Z.decor.slice(),baie=r.g.userData.bay;
  r.g.traverse(o=>{
   if(!o.isMesh||o.userData.hl||!MWG.visOf(o)) return;
   for(let p=o;p;p=p.parent) if(p===r.root||p===r.fl||p===baie) return;
@@ -19450,10 +19482,7 @@ function poseDepuis(centre,dir,distance){
 function coteDeZone(cle){
  const r=rig();
  if(!cle) return null;
- if(cle.startsWith('roue:')){
-  const g=r.c.g,deposee=!!(g&&g.w&&g.w[cle.slice(5)]&&g.w[cle.slice(5)].o);
-  /* roue déposée : elle est posée au sol sur le flanc, entre la caméra et le moyeu ; on regarde alors depuis l'avant de la voiture */
-  if(deposee) return new T.Vector3(r.sinr,0,r.cosr).multiplyScalar(-1);
+ if(cle.startsWith('roue:')||cle.startsWith('rouesol:')){
   return new T.Vector3(r.cosr,0,-r.sinr).multiplyScalar(cle.endsWith('L')?-1:1);}
  if(cle==='baie') return new T.Vector3(r.sinr,0,r.cosr).multiplyScalar(-1);
  return null;}
@@ -19487,7 +19516,7 @@ api.allerA=cle=>{
  if(!Z.on) return false;
  const zone=zonesActuelles().find(z=>z.cle===cle);
  if(!zone) return false;
- const rayon=Math.max(zone.rayon,ZONES_LARGES.includes(cle)?.6:.3);     /* jamais plus serré que lisible */
+ const rayon=Math.max(zone.rayon,ZONES_LARGES.some(z=>cle.startsWith(z))?.6:(cle.startsWith('roue:')?rayonDeRoue(cle):.3));     /* jamais plus serré que lisible */
  cadrer(zone.centre,rayon,zone.membres,typeDeVue(cle),false,cle);
  Z.azCible=plusProche(Z.azCible,Z.az);
  Z.zone=cle;
@@ -19675,8 +19704,10 @@ function classePastille(t,complete,vise,conseil){
 /* positions écran (pixels de la racine) des cibles du groupe */
 function projeterGroupe(racine){
  const liste=[];
+ const vise=MWG.aim();
  for(const t of Z.groupe){
   if(!utilisable(t)) continue;
+  if(/^nm:/.test(t.id)&&!(vise&&vise.t===t)) continue;   /* les noms de pièces (« Observer ») ne reçoivent pas de pastille : elles noieraient les vraies cibles */
   const p=MWG.worldOf(t,v1);if(!p) continue;
   const distance=p.distanceTo(MW.cam.position);
   p.project(MW.cam);
@@ -19723,6 +19754,8 @@ api.enter=cible=>{
  if(!centre) return false;
  const proches=ciblesAutour(centre,RAYON_GROUPE),boite=boiteDe(proches)||{centre,rayon:RAYON_MIN};
  Z.oeil.copy(MW.cam.position);
+ Z.centre.copy(centre);
+ Z.decor=maillagesDecor();
  Z.zone=cleDeZone(cible);
  cadrer(boite.centre,boite.rayon,proches,typeDeVue(Z.zone),true,Z.zone);
  Z.k=0;Z.sortie=false;signatureZones='';
@@ -19778,6 +19811,7 @@ MW.on('tick',dt=>{
  if(!Z.on||Z.sortie) return;
  Z.image++;
  if(Z.image%6===0) Z.groupe=ciblesAutour(Z.centre,RAYON_VUE);
+ if(Z.image%90===0) Z.decor=maillagesDecor();
  if(Z.image%8===0) majVoile();
  if(Z.image%10===0) majBoutonsZones();
  majPastilles();
