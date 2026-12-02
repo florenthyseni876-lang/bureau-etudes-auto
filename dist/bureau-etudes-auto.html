@@ -10897,7 +10897,7 @@ const DEFAUT={
 const FAMILLES={
  hatch:{uc:.30,uf:.475,ur:.70,ub:.95,rb:.30,descend:.07,capot:2.0},
  mini:{uc:.245,uf:.40,ur:.84,ub:.975,hn:.52,hb:.64,hd:.645,rb:.45,fb:.42,pill:[],cp:.05,roofW:.82,nF:2.2,nR:2.3,visage:'rond',capot:2.5},
- sedan:{uc:.31,uf:.375,ur:.73,ub:.85,hn:.55,hb:.645,hd:.665,rb:.62,fb:.30,pill:[.55],cp:.09,roofW:.80,eR:.16,nR:4,deckDrop:0,rampe:.10},
+ sedan:{uc:.35,uf:.415,ur:.73,ub:.85,hn:.55,hb:.645,hd:.665,rb:.62,fb:.30,pill:[.55],cp:.09,roofW:.80,eR:.16,nR:4,deckDrop:0,rampe:.10},
  wagon:{uc:.35,uf:.52,ur:.90,ub:.985,hn:.55,hb:.65,hd:.66,rb:.86,fb:.46,pill:[.54,.76],cp:.03,roofW:.82,eR:.10,nR:4,deckDrop:0},
  suv:{uc:.30,uf:.47,ur:.855,ub:.975,hn:.62,hb:.69,hd:.70,rb:.6,fb:.46,pill:[.50,.73],cp:.04,roofW:.80,visage:'suv',cintre:.04},
  van:{uc:.20,uf:.37,ur:.93,ub:.995,hn:.50,hb:.575,hd:.60,rb:.9,fb:.42,pill:[.50],cp:.03,roofW:.84,visage:'utilitaire',queue:'verticale',
@@ -10934,7 +10934,7 @@ const MODELES={
  octavia4:{uc:.335,uf:.505,ur:.88,ub:.975,visage:'std'},
  zoe:{visage:'ferme',queue:'barre',rb:.5,hb:.66},
  berlingo3:{uc:.22,uf:.38,lampe:{h:.15}},
- bmw320d:{visage:'prestige',queue:'barre'},
+ bmw320d:{visage:'prestige',queue:'barre',uc:.38,uf:.445},
  c220d:{visage:'prestige',queue:'barre'},
  a4b9:{visage:'prestige',queue:'barre'},
  mustang:{uc:.43,uf:.60,ur:.72,ub:.87,hn:.50,hb:.66,hd:.67,visage:'sport',queue:'trois',nF:3.2},
@@ -10948,17 +10948,17 @@ const MODELES={
  a110:{uc:.31,uf:.49,ur:.64,ub:.72,visage:'rond',queue:'enveloppe'},
  cayman:{uc:.32,uf:.50,ur:.64,ub:.74,visage:'rond'},
  twingo2:{visage:'rond',queue:'barre',rb:.5,hb:.655},
- p301:{visage:'std',queue:'barre',uc:.30,uf:.365,ur:.715,ub:.855,roofW:.84,rb:.68},
- logan3:{visage:'std',queue:'barre',uc:.30,uf:.365,ur:.715,ub:.855,hb:.66,roofW:.85,rb:.7},
+ p301:{visage:'std',queue:'barre',uc:.325,uf:.39,ur:.715,ub:.855,roofW:.84,rb:.68},
+ logan3:{visage:'std',queue:'barre',uc:.325,uf:.39,ur:.715,ub:.855,hb:.66,roofW:.85,rb:.7},
  passat8:{visage:'prestige',queue:'barre'},
  passat8sw:{visage:'prestige',queue:'barre',uc:.36,uf:.53},
- bmw520d:{visage:'prestige',queue:'barre',uc:.315,uf:.385,ur:.735,ub:.86,hn:.56},
+ bmw520d:{visage:'prestige',queue:'barre',uc:.34,uf:.41,ur:.735,ub:.86,hn:.56},
  bmw520dt:{visage:'prestige',queue:'barre',uc:.38,uf:.54},
- classe_e:{visage:'prestige',queue:'barre',uc:.315,uf:.385,ur:.735,ub:.86},
+ classe_e:{visage:'prestige',queue:'barre',uc:.34,uf:.41,ur:.735,ub:.86},
  classe_e_break:{visage:'prestige',queue:'barre',uc:.385,uf:.545},
- serie7:{visage:'prestige',queue:'barre',uc:.325,uf:.395,ur:.74,ub:.87,hn:.56,hb:.65},
- classe_s:{visage:'prestige',queue:'barre',uc:.325,uf:.395,ur:.74,ub:.87,hn:.56,hb:.65},
- a8d5:{visage:'prestige',queue:'barre',uc:.325,uf:.395,ur:.74,ub:.87,hn:.56,hb:.65},
+ serie7:{visage:'prestige',queue:'barre',uc:.345,uf:.415,ur:.74,ub:.87,hn:.56,hb:.65},
+ classe_s:{visage:'prestige',queue:'barre',uc:.345,uf:.415,ur:.74,ub:.87,hn:.56,hb:.65},
+ a8d5:{visage:'prestige',queue:'barre',uc:.345,uf:.415,ur:.74,ub:.87,hn:.56,hb:.65},
  p911:{uc:.325,uf:.52,ur:.63,ub:.81,visage:'rond',queue:'enveloppe'},
 };
 function forme(car){
@@ -13816,9 +13816,9 @@ function emplacementPlaque(bb,avant,points){
   candidats.push({x0:cx-largeur,x1:cx+largeur,z0:cote>0?bb.max.z-prof:bb.min.z,z1:cote>0?bb.max.z:bb.min.z+prof});}
  const xs=points.map(p=>p.x),zmil=(bb.min.z+bb.max.z)/2;
  if(xs.length){
-  candidats.push({x0:bb.min.x+.03,x1:Math.min(...xs)-MARGE_PIECES,z0:zmil-zl*.2,z1:zmil+zl*.2,lat:1});
-  candidats.push({x0:Math.max(...xs)+MARGE_PIECES,x1:bb.max.x-.03,z0:zmil-zl*.2,z1:zmil+zl*.2,lat:1});}
- for(const r of candidats) if(r.x1-r.x0>=(r.lat?.12:.18)&&r.z1-r.z0>=.14&&libre(r)) return r;   /* une bande latérale peut être plus étroite (moteurs courts) */
+  candidats.push({x0:bb.min.x+.03,x1:Math.min(...xs)-MARGE_PIECES-.005,z0:zmil-zl*.2,z1:zmil+zl*.2,lat:1});
+  candidats.push({x0:Math.max(...xs)+MARGE_PIECES+.005,x1:bb.max.x-.03,z0:zmil-zl*.2,z1:zmil+zl*.2,lat:1});}
+ for(const r of candidats) if(r.x1-r.x0>=(r.lat?.1:.18)&&r.z1-r.z0>=.14&&libre(r)) return r;   /* une bande latérale peut être plus étroite (moteurs courts) */
  return {x0:bb.max.x-.2,x1:bb.max.x-.02,z0:bb.min.z+.02,z1:bb.min.z+.18};}
 
 /* Protection sous moteur : tôle sous le moteur, entre le moteur et le berceau. */
