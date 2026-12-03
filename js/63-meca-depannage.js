@@ -267,6 +267,9 @@ const MWDEP = (() => {
     g.add(homme);
     MW.scene.add(g);
     scene = { g, voiture: voitureMesh, feux, tri, homme, bras, hood: voitureMesh.getObjectByName('hood'), cables: null, t: 0, ha: 0, roue: null };
+    /* [conduite] caisse poussable par la voiture du joueur (js/40p) */
+    const fiche = typeof MWCARS !== 'undefined' && a.mod[3] ? MWCARS.get(a.mod[3]) : null;
+    scene.corps = { x: a.x, z: a.z, ry: a.ry, L, W, m: (fiche && fiche.mass) || 1200 };
     scene.ha = a.capotOuvert ? -1 : 0;
     if (scene.hood) scene.hood.rotation.x = scene.ha;
     appliquerPanneVisuelle(a);
@@ -287,10 +290,30 @@ const MWDEP = (() => {
     MW.scene.remove(scene.g);
     scene = null;
   }
+  /* [conduite] la voiture en panne a été poussée (js/40p) : la caisse et ses feux de détresse suivent, l'interaction aussi */
+  function suivreCorps(a) {
+    const c = scene.corps;
+    const dx = c.x - scene.voiture.position.x;
+    const dz = c.z - scene.voiture.position.z;
+    scene.voiture.position.set(c.x, 0, c.z);
+    scene.voiture.rotation.y = c.ry;
+    for (const b of scene.feux) {
+      b.position.x += dx;
+      b.position.z += dz;
+    }
+    if (a) {
+      a.x = c.x;
+      a.z = c.z;
+    }
+  }
   function animerScene(dt) {
     if (!scene) return;
     const a = actif();
     scene.t += dt;
+    if (scene.corps.choc && MWPHYS.avancerChoc) {
+      MWPHYS.avancerChoc(scene.corps, dt, false);
+      suivreCorps(a);
+    }
     const on = Math.sin(scene.t * 7) > 0;
     matClignote.color.setHex(on ? 0xffa000 : 0x331a00);
     scene.bras.rotation.z = -2.5 + Math.sin(scene.t * 5) * 0.45;
@@ -840,6 +863,14 @@ const MWDEP = (() => {
     if (a && inter) ancrerInteraction();
   });
   creerInteraction();
+  /* [conduite] la voiture en panne encaisse les chocs selon sa masse (js/40p) */
+  if (MWPHYS.ajouterVehicules) {
+    MWPHYS.ajouterVehicules({
+      liste: () => (scene && scene.corps ? [scene.corps] : []),
+      decrire: (c, d) => Object.assign(d, { x: c.x, z: c.z, ry: c.ry, L: c.L, W: c.W, m: c.m, vx: c.choc ? c.choc.vx : 0, vz: c.choc ? c.choc.vz : 0, absolu: false }),
+      apres: () => suivreCorps(actif()),
+    });
+  }
   window.__mwdep = api;
   return api;
 })();

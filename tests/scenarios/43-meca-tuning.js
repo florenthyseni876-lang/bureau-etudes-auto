@@ -73,7 +73,9 @@ module.exports = async function mecaTuning(page, env) {
     await e(() => { __mw.teleport(-235, -150, Math.PI / 2); });
     return r; };
   const base = await e(() => ({ drv: Object.assign({}, __mw.drv), st: __mwt.status() }));
-  verifier(base.drv.vm === 22 && base.drv.acc === 1 && base.drv.brk === 1 && base.drv.turn === 1, `la voiture d'origine doit conduire comme avant (${JSON.stringify(base.drv)})`);
+  // la vitesse maxi n'est plus un plafond de jeu (22 m/s) mais la vraie vitesse maxi du modèle, mesurée sur la physique (js/40p)
+  verifier(Math.abs(base.drv.vm - base.st.vmax0 / 3.6 * 1.02) < .3 && base.drv.acc === 1 && base.drv.brk === 1 && base.drv.turn === 1,
+    `la voiture d'origine doit conduire comme sa fiche (${JSON.stringify(base.drv)}, vitesse maxi ${base.st.vmax0} km/h)`);
   const m0 = await mesure();
   verifier(m0.v >= 8.9, `la voiture d'origine n'atteint pas 9 m/s (${JSON.stringify(m0)})`);
 
@@ -101,7 +103,7 @@ module.exports = async function mecaTuning(page, env) {
   }
   const tuned = await e(() => ({ drv: Object.assign({}, __mw.drv), st: __mwt.status() }));
   verifier(tuned.st.ch > base.st.ch * 1.3, `la préparation devrait donner plus de 30 % de puissance (${base.st.ch} → ${tuned.st.ch})`);
-  verifier(tuned.drv.acc > 1.2 && tuned.drv.vm > 23.5, `la conduite ne change pas : ${JSON.stringify(tuned.drv)}`);
+  verifier(tuned.drv.acc > 1.2 && tuned.drv.vm > base.drv.vm + .5, `la conduite ne change pas : ${JSON.stringify(tuned.drv)}`);
   const m1 = await mesure();
   verifier(m1.v >= 8.9 && m1.t < m0.t * .93, `l'accélération mesurée n'a pas progressé (${m0.t.toFixed(2)} s → ${m1.t.toFixed(2)} s pour 9 m/s)`);
   // vitesse maxi : la limite de la voiture est celle des réglages, et elle est atteignable (réglages directs pour ne pas dépendre de la vitesse de la machine)
@@ -112,7 +114,7 @@ module.exports = async function mecaTuning(page, env) {
   await A.keyboard.up('z');
   verifier(mx <= 6.05 && mx > 4, `la vitesse maxi de la voiture n'est pas bornée par ses réglages (${mx.toFixed(2)} m/s pour 6)`);
   await e(() => { __mwt.refreshDrv(); __mw.teleport(-235, -150, Math.PI / 2); });
-  verifier(vmax.vm > 23.5, `la vitesse maxi réglée n'a pas progressé (${vmax.vm})`);
+  verifier(vmax.vm > base.drv.vm + .5, `la vitesse maxi réglée n'a pas progressé (${vmax.vm})`);
   // freinage et tenue : les pièces dédiées changent MW.drv
   const fr = await e(() => { const a = Object.assign({}, __mw.drv); __mwt.install({ k: 'part', id: 'brk2' }, { zone: 'tune1' }); __mwt.install({ k: 'part', id: 'sus1' }, { zone: 'tune1' }); __mwt.install({ k: 'part', id: 'arb2' }, { zone: 'tune1' }); return { a, b: Object.assign({}, __mw.drv) }; });
   verifier(fr.b.brk > fr.a.brk + .2 && fr.b.turn > fr.a.turn + .08, `freins et suspension ne changent pas la conduite : ${JSON.stringify(fr)}`);
@@ -176,10 +178,11 @@ module.exports = async function mecaTuning(page, env) {
   verifier(sur.g && sur.n >= 4 && sur.jantes && sur.cfg.wheels && sur.cfg.paint && sur.cfg.p.spoiler === 'sp2', `la voiture du joueur n'est pas redessinée : ${JSON.stringify(sur)}`);
   await e(() => { MWC.setCar({ id: 'berline', nom: 'Golf', kind: 'berline', color: 0x6a6f78, model: 'golf7' }); });
   await attendre(900);
-  verifier(await e(() => !__mw.playerCar().mesh.getObjectByName('tune') && __mw.drv.vm === 22), 'une autre voiture hérite des modifications de la précédente');
+  verifier(await e(() => !__mw.playerCar().mesh.getObjectByName('tune') && __mw.drv.acc === 1 && !__mw.drv.libre && Math.abs(__mw.drv.vm - __mwt.status().vmax0 / 3.6 * 1.02) < .3),
+    'une autre voiture hérite des modifications de la précédente');
   await e(() => { MWC.setCar({ id: 'sport', nom: 'Volkswagen Golf GTI', kind: 'sport', color: 0x2244aa, model: 'golfgti' }); });
   await attendre(900);
-  verifier(await e(() => !!__mw.playerCar().mesh.getObjectByName('tune') && __mw.drv.vm > 23), 'la voiture retrouvée ne reprend pas ses modifications');
+  verifier(await e(() => !!__mw.playerCar().mesh.getObjectByName('tune') && __mw.drv.vm > __mwt.status().vmax0 / 3.6 * 1.02 - .3 && __mw.drv.acc > 1), 'la voiture retrouvée ne reprend pas ses modifications');
 
   // 6. menu avec aperçu 3D en direct
   await e(() => { const z = __mw.zone('tune2'); Object.assign(__mw.S.car, { x: z.porte.x, z: z.porte.z - 10, ry: z.ry }); __mw.teleport(z.porte.x + 3, z.porte.z - 3, z.ry); });

@@ -1066,6 +1066,11 @@ html.phone-land .mw-prompt{bottom:34%;font-size:14px;padding:6px 12px}
 html.phone-land .mw-toasts{width:min(420px,44%)}html.phone-land .mw-t{font-size:12.5px;padding:6px 10px}
 html.phone-land .mw-pb{font-size:13px;padding:8px 12px 10px}html.phone-land .mw-ph{padding:6px 12px}html.phone-land .mw-ph h2{font-size:18px}
 html.phone-land .mw-speed{font-size:22px;bottom:8px}
+/* conduite (js/40v) : lignes de vitesse, vignettage, compteurs à aiguille */
+.mw-vitesse{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.mw-vignette{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 46%,transparent 52%,rgba(4,8,14,.55) 100%)}
+.mw-compteurs{position:absolute;right:max(14px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));width:300px;height:150px;pointer-events:none}
+html.phone-land .mw-compteurs{right:50%;transform:translateX(50%);bottom:40px;width:200px;height:100px}
 html.phone-land .mw-leg{display:none}
 
 /* ───── Mode Mécanicien — Travaux (clients, pièces, inventaire, carnet) ───── */
@@ -7044,18 +7049,276 @@ function mkTodo(t,prod){
   if(op.length) t.push({t:`${op[0].n} ouvre ce trimestre`,d:'Vous pouvez y présenter l\'un de vos modèles (facultatif).',b:'<button class="chip-btn" type="button" data-go="marketing">Voir les salons</button>'});
 }
 
+/* ───────────── Mode « Mécanicien » — GROUPE MOTOPROPULSEUR de la voiture du joueur (moteur, boîte, embrayage) ─────────────
+   Donne à js/40p (MWPHYS) la force motrice réelle de chaque voiture, à partir de sa fiche MWCARS (puissance, couple, régime,
+   carburant, suralimentation, boîte, nombre de rapports, pneus, masse) :
+     · courbe de couple : plateau de couple (turbo et diesel dès 1 800 tr/min, atmosphérique plus progressif), puis puissance
+       maximale jusqu'au régime de puissance, qui retombe un peu jusqu'à la zone rouge ;
+     · boîte : rapports étagés calculés pour que la voiture atteigne sa vraie vitesse maxi au régime de puissance sur le dernier
+       rapport ; passages automatiques (montée près de la zone rouge pied au plancher, plus tôt en roulant tranquillement,
+       rétrogradage au freinage et au rappel) ; temps de passage selon la boîte (manuelle 0,25 s sans force, automatique,
+       double embrayage presque sans coupure) ; électrique : un seul rapport ;
+     · embrayage au départ : le moteur reste à son régime de décollage tant que les roues tournent moins vite ;
+     · inertie : le moteur et les roues qui tournent s'ajoutent à la masse (beaucoup sur le 1er rapport, peu sur le dernier) ;
+     · frein moteur quand on lâche l'accélérateur, limiteur de régime et limiteur de vitesse (constructeur ou mode dégradé) ;
+     · aérodynamique : traînée (SCx) selon le type de caisse, appui des ailerons (js/58).
+   Les régimes (tr/min) et le rapport engagé servent aussi au son du moteur (js/40w) et au compte-tours (js/40v).
+
+   ═══ API `MWGMP` (aussi `window.__mwgmp`) ═══
+   MWGMP.creer(fiche, reglages, rRoue)  groupe {ev, diesel, pMax (W), cMax (Nm), ralenti, rpmCouple, rpmPuissance, rouge (tr/min),
+                                        rapports (démultiplication globale : rad/s moteur par m/s de la voiture, 1er rapport d'abord),
+                                        boite ('man'|'auto'|'dct'|'ev'), passage (s), coupure (part de la force pendant un passage),
+                                        inertie (kg·m²), rendement, SCx (m²), vLimite (m/s), vHaut (vitesse maxi visée, m/s)}
+                                        reglages = MW.drv (js/58) : {ch, nm, mass, vm (limiteur, m/s), eng (0..1), demul (rapports),
+                                        trainee, appui, libre (bridage à 250 km/h supprimé)} — tous facultatifs.
+   MWGMP.couple(g, rpm)                 couple maxi du moteur à ce régime (Nm)
+   MWGMP.etat()                         état neuf {rapport, rpm, passage, vers, attente}
+   MWGMP.force(g, e, u, gaz, h)         fait avancer l'état de h secondes et renvoie {f (N aux roues, frein moteur négatif),
+                                        masse (kg ajoutés par l'inertie)} ; e.rpm, e.rapport (1..n, −1 = marche arrière), e.passage
+   MWGMP.vitesseMaxi(g, m)              vitesse maxi théorique (m/s) : la puissance égale la traînée et le roulement
+   MWGMP.trainee(g, m, u)               résistance de l'air et au roulement (N, positive) */
+const MWGMP = (() => {
+  const G = 9.81;
+  const RHO = 1.2;
+  const ROULEMENT = 0.012;
+  const RAD = Math.PI / 30;   /* tr/min → rad/s */
+  const api = {};
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const lisse = (a, b, x) => {
+    const t = clamp((x - a) / (b - a), 0, 1);
+    return t * t * (3 - 2 * t);
+  };
+
+  /* surface frontale × coefficient de traînée (m²) selon le type de caisse */
+  const SCX = { citadine: 0.66, berline: 0.62, suv: 0.84, utilitaire: 0.95, sport: 0.6 };
+
+  /* marques dont les voitures ne sont pas bridées à 250 km/h */
+  const SANS_LIMITEUR = ['Porsche', 'Lamborghini', 'Ferrari', 'McLaren'];
+
+  /* temps de passage (s) et part de la force qui passe pendant le passage */
+  const BOITES = {
+    man: { passage: 0.25, coupure: 0 },
+    auto: { passage: 0.24, coupure: 0.45 },
+    dct: { passage: 0.12, coupure: 0.8 },
+    ev: { passage: 0, coupure: 1 },
+  };
+
+  /* rayon de roulement (m) d'après la taille des pneus « 195/55 R16 » */
+  api.rayon = function (taille) {
+    const m = /(\d+)\/(\d+)\s*Z?R\s*(\d+)/.exec(taille || '');
+    if (!m) {
+      return 0.31;
+    }
+    return (+m[3] * 25.4 / 2 + +m[1] * +m[2] / 100) / 1000 * 0.97;
+  };
+
+  api.trainee = function (g, m, u) {
+    const v = Math.abs(u);
+    return ROULEMENT * m * G * Math.min(1, v / 0.3) + 0.5 * RHO * g.SCx * v * v;
+  };
+
+  api.vitesseMaxi = function (g, m) {
+    let bas = 1;
+    let haut = 150;
+    for (let i = 0; i < 40; i++) {
+      const v = (bas + haut) / 2;
+      if (g.pMax * g.rendement > api.trainee(g, m, v) * v) {
+        bas = v;
+      } else {
+        haut = v;
+      }
+    }
+    return bas;
+  };
+
+  api.couple = function (g, rpm) {
+    if (g.ev) {
+      /* électrique : couple plein dès l'arrêt, puis puissance constante */
+      return Math.min(g.cMax, g.pMax / Math.max(1, rpm * RAD));
+    }
+    const suralimente = g.turbo || g.diesel;
+    const base = suralimente ? 0.5 : 0.7;
+    const montee = suralimente ? lisse(g.ralenti, 1850, rpm) : lisse(g.ralenti, 0.62 * g.rpmPuissance, rpm);
+    const plateau = g.cMax * (base + (1 - base) * montee);
+    /* au-delà du régime de puissance, la puissance retombe d'environ 12 % à la zone rouge */
+    const auDela = Math.max(0, (rpm - g.rpmPuissance) / Math.max(1, g.rouge - g.rpmPuissance));
+    const forme = suralimente ? 1 : 0.8 + 0.2 * clamp(rpm / g.rpmPuissance, 0, 1);
+    const puissance = g.pMax * forme * (1 - 0.12 * auDela * auDela);
+    return Math.max(0, Math.min(plateau, puissance / Math.max(1, rpm * RAD)));
+  };
+
+  api.creer = function (fiche, reglages, rRoue) {
+    const f = fiche || {};
+    const e = f.eng || {};
+    const r = reglages || {};
+    const ev = !!(f.ev || e.fuel === 'electrique');
+    const diesel = e.fuel === 'diesel';
+    const ch = r.ch || e.ch || 90;
+    const masse = r.mass || f.mass || 1250;
+    const rpmFiche = e.rpm || (diesel ? 4800 : 6000);
+    const g = {
+      ev,
+      diesel,
+      turbo: /turbo/.test(e.asp || ''),
+      pMax: ch * 735.5 * clamp(r.eng == null ? 1 : r.eng, 0, 1.5),
+      cMax: (r.nm || e.nm || ch * 1.7) * clamp(r.eng == null ? 1 : r.eng, 0, 1.5),
+      ralenti: ev ? 0 : diesel ? 800 : 850,
+      rpmPuissance: ev ? 14000 : diesel ? rpmFiche * 0.82 : rpmFiche,
+      rouge: ev ? 16000 : diesel ? rpmFiche : rpmFiche + 500,
+      boite: ev ? 'ev' : BOITES[f.gb] ? f.gb : 'man',
+      rendement: ev ? 0.92 : f.drive === 'awd' ? 0.84 : 0.88,
+      SCx: (SCX[f.kind] || 0.64) * (1 + 3 * (r.trainee || 0)),
+      appui: r.appui || 0,
+      rRoue: rRoue || api.rayon(f.tyre),
+    };
+    g.rpmCouple = g.diesel || g.turbo ? 1850 : 0.62 * g.rpmPuissance;
+    g.passage = BOITES[g.boite].passage;
+    g.coupure = BOITES[g.boite].coupure;
+    g.inertie = ev ? 0.06 : clamp(0.12 * Math.pow((e.ccm || 1600) / 1600, 0.7), 0.07, 0.3) * (r.volantAllege ? 0.75 : 1);
+    /* limiteur : 250 km/h chez la plupart des constructeurs, aucun chez les marques de supercars ;
+       électriques : vitesse maxi bridée selon la puissance du moteur */
+    const libre = SANS_LIMITEUR.indexOf(f.mk) >= 0 || !!r.libre;   /* r.libre : moteur reprogrammé, bridage supprimé (js/58) */
+    const limiteur = ev ? Math.min(230, 118 + 0.0013 * ch * ch) / 3.6 : libre ? 360 / 3.6 : 250 / 3.6;
+    g.vLimite = Math.min(limiteur, r.vm || Infinity);
+    g.vHaut = Math.min(api.vitesseMaxi(g, masse), limiteur * (ev ? 1.04 : 1.25));   /* une voiture bridée garde des rapports longs */
+    /* rapports : le dernier atteint la vitesse maxi au régime de puissance, le 1er monte à environ 45 à 60 km/h */
+    const n = ev ? 1 : clamp(f.gears || 5, 4, 8);
+    const demul = r.demul || 1;
+    const dernier = g.rpmPuissance * RAD / g.vHaut / demul;
+    if (ev) {
+      g.rapports = [g.rouge * RAD / (g.vHaut * 1.02)];
+      return g;
+    }
+    const premier = g.rouge * RAD / (g.vHaut * g.rouge / g.rpmPuissance * (n >= 7 ? 0.2 : 0.22)) / demul;
+    g.rapports = [];
+    for (let k = 0; k < n; k++) {
+      const t = Math.pow(k / (n - 1), 0.88);
+      g.rapports.push(premier * Math.pow(dernier / premier, t));
+    }
+    return g;
+  };
+
+  api.etat = () => ({ rapport: 1, rpm: 0, passage: 0, vers: 1, attente: 0 });
+
+  /* régime que les roues imposent au moteur sur un rapport */
+  const rpmRoues = (g, k, u) => Math.abs(u) * g.rapports[k - 1] / RAD;
+
+  /* choix automatique du rapport (boîte robotisée « intelligente ») */
+  function choisirRapport(g, e, u, gaz) {
+    const n = g.rapports.length;
+    if (n === 1 || e.passage > 0 || e.attente > 0) {
+      return e.rapport;
+    }
+    const k = e.rapport;
+    const rpm = rpmRoues(g, k, u);
+    const plein = gaz > 0.6;
+    /* montée : près de la zone rouge pied au plancher, vers le régime de couple en roulant tranquillement */
+    const seuilMontee = plein ? g.rouge * 0.97 : gaz > 0.05 ? g.rpmCouple * 1.25 + 500 : g.rpmCouple * 1.05;
+    if (k < n && rpm > seuilMontee && rpmRoues(g, k + 1, u) > g.ralenti * 1.3) {
+      return k + 1;
+    }
+    /* descente : pour ne pas caler, ou pour relancer pied au plancher (sans dépasser la zone rouge en dessous) */
+    if (k > 1) {
+      const enDessous = rpmRoues(g, k - 1, u);
+      const trop = enDessous > g.rouge * 0.9;
+      if (rpm < g.ralenti * 1.15 && !trop) {
+        return k - 1;
+      }
+      if (plein && rpm < g.rpmPuissance * 0.62 && !trop && enDessous < g.rpmPuissance * 1.02) {
+        return k - 1;
+      }
+    }
+    return k;
+  }
+
+  api.force = function (g, e, u, gaz, h) {
+    const n = g.rapports.length;
+    const v = Math.abs(u);
+    /* marche arrière : le 1er rapport, sans boîte à piloter */
+    if (u < -0.3 || (gaz < -0.05 && v < 0.4)) {
+      e.rapport = -1;
+    } else if (e.rapport < 1) {
+      e.rapport = 1;
+    }
+    const k = Math.max(1, e.rapport);
+    /* passage de rapport en cours */
+    if (e.passage > 0) {
+      e.passage = Math.max(0, e.passage - h);
+      if (e.passage === 0) {
+        e.rapport = e.vers;
+        e.attente = 0.35;
+      }
+    } else {
+      e.attente = Math.max(0, e.attente - h);
+      const choix = e.rapport >= 1 ? choisirRapport(g, e, u, gaz) : e.rapport;
+      if (choix !== e.rapport) {
+        e.vers = choix;
+        if (g.passage > 0) {
+          e.passage = g.passage;
+        } else {
+          e.rapport = choix;
+        }
+      }
+    }
+    const rapport = g.rapports[k - 1];
+    const accel = clamp(gaz, 0, 1);
+    /* régime : imposé par les roues, ou tenu au régime de décollage par l'embrayage qui patine */
+    const roues = v * rapport / RAD;
+    const decollage = g.ev ? 0 : g.ralenti + (Math.max(g.rpmCouple, 0.45 * g.rpmPuissance) - g.ralenti) * accel;
+    let cible = Math.max(roues, g.ev ? 0 : g.ralenti, k === 1 ? decollage : 0);
+    if (e.passage > 0) {
+      /* pendant le passage, le régime rejoint celui du rapport suivant */
+      const suivant = v * g.rapports[e.vers - 1] / RAD;
+      cible = Math.max(g.ralenti, suivant + (cible - suivant) * (e.passage / g.passage));
+    }
+    e.rpm += (Math.min(cible, g.rouge * 1.01) - e.rpm) * Math.min(1, h * 25);
+    let f = 0;
+    if (accel > 0.02) {
+      const rpmUtile = Math.max(roues, k === 1 ? decollage : g.ralenti);
+      f = api.couple(g, rpmUtile) * accel * rapport * g.rendement;
+      if (g.boite === 'auto' && k === 1 && roues < decollage) {
+        /* convertisseur de couple : il multiplie le couple tant qu'il patine (jusqu'à × 1,8 à l'arrêt) */
+        f *= 1 + 0.8 * (1 - roues / decollage);
+      }
+      if (e.passage > 0) {
+        f *= g.coupure;
+      }
+      /* limiteur de régime (coupure d'injection) et limiteur de vitesse */
+      f *= clamp((g.rouge * 1.01 - roues) / 120, 0, 1);
+      f *= clamp((g.vLimite - v) / 0.8, 0, 1);
+    } else if (v > 1 && e.rapport >= 1) {
+      /* frein moteur (récupération d'énergie pour une électrique) */
+      const frottement = g.ev ? g.cMax * 0.12 : g.cMax * (0.04 + 0.09 * e.rpm / g.rouge);
+      f = -frottement * rapport * g.rendement * Math.min(1, v / 3) * (e.passage > 0 ? 0.3 : 1);
+    }
+    /* masse ajoutée par l'inertie des quatre roues, et du moteur quand il est lié aux roues (embrayage fermé, rapport engagé) */
+    const lie = e.passage === 0 && !(k === 1 && roues < decollage);
+    const masse = (lie ? g.inertie * rapport * rapport : 0) + 4 * 0.9 / (g.rRoue * g.rRoue);
+    return { f, masse };
+  };
+
+  return api;
+})();
+window.__mwgmp = MWGMP;
+
 /* ───────────── Mode « Mécanicien » — PHYSIQUE DE CONDUITE de la voiture du joueur ─────────────
-   Modèle « bicyclette » à deux essieux, simple mais fidèle dans ses effets :
-     · inertie : la voiture garde sa vitesse, sa dérive et sa rotation d'une image à l'autre ;
-     · adhérence : chaque essieu transmet une force latérale qui sature (tanh) selon l'adhérence des pneus ;
-       le cercle d'adhérence est respecté (freiner ou accélérer fort réduit la force latérale disponible) ;
+   Modèle « bicyclette » à deux essieux, simple mais fidèle dans ses effets, réglé comme un jeu de course arcade-simulation
+   (permissif mais crédible) :
+     · force motrice réelle : moteur, boîte et embrayage de js/40m (MWGMP) ; 0 à 100 km/h et vitesse maxi proches des chiffres
+       constructeur ; plus de vitesse plafonnée par le jeu (seuls les limiteurs constructeur et le mode dégradé d'une panne) ;
+     · inertie : la voiture garde sa vitesse, sa dérive et sa rotation d'une image à l'autre ; les pièces qui tournent
+       (moteur sur les petits rapports, roues) s'ajoutent à la masse en ligne droite ;
+     · adhérence : chaque essieu transmet une force latérale qui sature (tanh) selon l'adhérence des pneus (largeur des pneus de série,
+       pneus de js/58) ; le cercle d'adhérence est respecté (freiner ou accélérer fort réduit la force latérale disponible) ;
+       en ligne droite, les pneus transmettent un peu plus (motricité) ; l'appui des ailerons charge les pneus à haute vitesse ;
      · transfert de charge : au freinage l'avant s'alourdit, à l'accélération l'arrière ; en virage, la charge latérale
        réduit un peu l'adhérence totale ;
      · freinage : couple réparti sur les essieux, limité par l'adhérence (pas de blocage) ;
-     · braquage : angle limité à bas régime (rayon de braquage = empattement / tan(angle)), de plus en plus faible à vitesse élevée ;
+     · braquage : au clavier, le volant tourne progressivement (et revient vite) ; angle limité à haute vitesse ;
      · frein à main : l'essieu arrière perd l'essentiel de son adhérence (dérive) ;
-     · chocs : la caisse est un rectangle (longueur × largeur du modèle) approché par trois cercles ; le rebond est doux
-       (restitution 0,2) et fait tourner la voiture selon le point d'impact.
+     · chocs : la caisse est un rectangle (longueur × largeur du modèle) approché par trois cercles contre les murs ; rebond doux
+       (restitution 0,2) ; contre les autres véhicules (circulation, police, voiture en panne), choc entre deux rectangles orientés :
+       impulsion répartie selon les masses, rotation si le choc est décentré, glissade freinée de la voiture percutée.
 
    Conventions (repère de js/40) : x vers l'est, z vers le sud ; le cap `ry` est l'angle de l'avant (sin ry, cos ry) ;
    la gauche de la voiture est (cos ry, −sin ry). `u` = vitesse vers l'avant (m/s), `w` = vitesse latérale vers la gauche (m/s),
@@ -7063,26 +7326,30 @@ function mkTodo(t,prod){
 
    ═══ API `MWPHYS` (aussi `window.__mwphys`) ═══
    MWPHYS.spec(userData, drv)          gabarit physique d'une voiture : userData = celui de MW.carMesh ({L, W, H, WB, mdl, kind}),
-                                        drv = réglages de MW.drv (js/58, tuning) : {vm, acc, brk, turn, eng} et, si présents,
-                                        {mass (kg, allègement compris), ch (puissance), grip (adhérence des pneus), trac (autobloquant),
-                                        gc (garde au sol en cm)}
-                                        → {m (kg), puissance (W), L, W, WB, a, b, Iz, h, vm, brk, mu, traction, lsd, deltaMax, …}
-                                        La MASSE, la PUISSANCE et la TRANSMISSION (traction, propulsion, quatre roues motrices) de la fiche
-                                        MWCARS décident de l'accélération, du freinage, de l'inertie en virage et du comportement à la limite.
-   MWPHYS.state(x, z, ry)              état initial {x, z, ry, u, w, r, steer, ax, ay}
+                                        drv = réglages de MW.drv (js/58, tuning) : {vm (limiteur, m/s ; 0 = constructeur), acc, brk, turn, eng}
+                                        et, si présents, {mass (kg), ch, nm, grip (adhérence des pneus, 1 = série), trac (autobloquant),
+                                        gc (garde au sol en cm), demul (rapports), trainee, appui, libre (bridage supprimé)}
+                                        → {m (kg), puissance (W), gmp (groupe js/40m), L, W, WB, a, b, Iz, h, vm, brk, mu, appui, traction, lsd, …}
+   MWPHYS.specModele(id, drv)          même chose pour un modèle du catalogue MWCARS, sans voiture construite
+   MWPHYS.state(x, z, ry)              état initial {x, z, ry, u, w, r, steer, volant, ax, ay, slip, gmp:{rapport, rpm, passage}}
    MWPHYS.step(s, p, entree, dt)       fait avancer l'état de dt secondes ; entree = {gaz (−1..1), volant (−1..1, droite positive),
                                         frein (frein à main, vrai/faux), aides (vrai par défaut)} ; s.slip (0..1+) = glissement des pneus
-                                        à la limite. Aides à la conduite (désactivables dans le menu du jeu) : anti-patinage (la puissance
-                                        est réduite en virage pour garder de l'adhérence latérale), correcteur de trajectoire (un couple de
-                                        lacet ramène la voiture vers la trajectoire voulue par le volant) et freinage stable en ligne droite
-                                        (ABS : jamais de blocage, lacet amorti). Sans aides, la propulsion survire à la limite et se rattrape
-                                        au contre-braquage. Le volant est filtré (un appui sur une touche n'est pas un coup sec) et sa
-                                        vitesse de rotation diminue quand la voiture roule vite.
+                                        à la limite. Aides à la conduite (désactivables dans le menu du jeu) : anti-patinage (l'essieu moteur
+                                        ne reçoit que l'adhérence que le virage demandé lui laisse : on accélère en courbe, jamais de blocage),
+                                        correcteur de trajectoire (un couple de lacet ramène la voiture vers la trajectoire voulue) et freinage
+                                        stable en ligne droite (ABS). Sans aides, la propulsion survire à la limite et se rattrape au
+                                        contre-braquage.
+   MWPHYS.performances(p)              {t100, t50 (s), vmax (km/h)} mesurés en ligne droite (fiches de js/42d, banc de js/58, tests)
    MWPHYS.cercles(s, p)                3 cercles {x, z} de rayon p.W / 2 qui recouvrent le rectangle de la caisse
-   MWPHYS.collisions(s, p, pousser)    repousse la voiture hors des obstacles ; pousser(x, z, r) → {x, z, hit} (comme pushOut de js/40) ;
+   MWPHYS.collisions(s, p, pousser)    repousse la voiture hors des obstacles fixes ; pousser(x, z, r) → {x, z, hit} (comme pushOut de js/40) ;
                                         applique le rebond ; renvoie {hit, vitesse (vitesse d'approche de l'impact le plus fort)}
-   MWPHYS.chocVoiture(s, p, autre)     choc entre la voiture s et une autre {x, z, vx, vz, m} : répartit l'impulsion selon les masses (la plus légère
-                                        est davantage repoussée) ; renvoie {dvx, dvz, vitesse} (variation de vitesse de l'autre) ou null
+   MWPHYS.ajouterVehicules(f)          inscrit des véhicules poussables : f = {liste(), decrire(v, d), apres(v, choc)} (voir la section
+                                        « Chocs entre véhicules ») ; MWPHYS.retirerVehicules(f) ; MWPHYS.nombreFournisseurs()
+   MWPHYS.chocsVehicules(s, p)         chocs de la voiture du joueur contre tous les véhicules inscrits (js/40, avant les murs) → vitesse d'impact
+   MWPHYS.avancerChoc(v, dt, absolu)   fait vivre l'écart de choc v.choc d'un véhicule poussé (glissade, rotation, retour sur la voie) ;
+                                        renvoie vrai tant que son conducteur doit rester arrêté (plus de 30 s après un choc fort)
+   MWPHYS.pousser(v, choc, absolu)     applique un choc {dvx, dvz, dr, sx, sz, vitesse} à un véhicule inscrit
+   MWPHYS.chocVoiture(s, p, autre)     ancien choc ponctuel avec une voiture {x, z, vx, vz, m} (gardé pour js/53) → {dvx, dvz, vitesse} ou null
    MWPHYS.rectangle(s, p, marge)       rectangle orienté de la caisse {cx, cz, fx, fz, lx, lz, demiL, demiW}
    MWPHYS.distanceRectangle(rect, x, z) distance d'un point à la caisse (0 à l'intérieur)
    MWPHYS.repousserPoint(rect, x, z, r) repousse un disque (le joueur à pied) hors de la caisse → {x, z, hit}
@@ -7090,6 +7357,7 @@ function mkTodo(t,prod){
    MWPHYS.simulerRayon(p, v)           rayon (m) du cercle décrit à vitesse constante v (m/s), volant à fond */
 const MWPHYS = (() => {
   const G = 9.81;
+  const MOTRICITE = 1.15;
   const api = {};
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -7115,9 +7383,16 @@ const MWPHYS = (() => {
     return fiche.drive === 'rwd' ? 0.53 : 0.60;
   }
 
+  /* adhérence de série selon la largeur des pneus : 0,95 pour un 195, environ 1,1 pour un 275 de sportive */
+  function adherencePneus(fiche) {
+    const m = /^(\d+)\//.exec((fiche && (fiche.tyreR || fiche.tyre)) || '');
+    const largeur = m ? +m[1] : 195;
+    return clamp(0.95 + (largeur - 195) * 0.002, 0.92, 1.12);
+  }
+
   api.spec = function (userData, drv) {
     const ud = Object.assign({}, PARAMETRES_DEFAUT, userData || {});
-    const reglages = Object.assign({ vm: 22, acc: 1, brk: 1, turn: 1, eng: 1 }, drv || {});
+    const reglages = Object.assign({ vm: 0, acc: 1, brk: 1, turn: 1, eng: 1 }, drv || {});
     let fiche = null;
     try {
       fiche = ud.mdl ? MWCARS.get(ud.mdl) : null;
@@ -7131,17 +7406,23 @@ const MWPHYS = (() => {
     const a = WB * (1 - avant);
     const b = WB - a;
     const traction = fiche && fiche.drive ? fiche.drive : 'fwd';
-    /* adhérence : celle des pneus (js/58) ; à défaut, déduite des multiplicateurs de braquage et de freinage */
+    /* adhérence : celle des pneus (js/58, 1 = pneus de série) ; à défaut, déduite des multiplicateurs de braquage et de freinage */
+    const serie = adherencePneus(fiche);
     const mu = reglages.grip
-      ? clamp(0.95 * reglages.grip, 0.7, 1.6)
-      : clamp(1 + 0.22 * (reglages.turn - 1) + 0.1 * (reglages.brk - 1), 0.7, 1.5);
+      ? clamp(serie * reglages.grip, 0.7, 1.6)
+      : clamp(serie * (1 + 0.22 * (reglages.turn - 1) + 0.1 * (reglages.brk - 1)), 0.7, 1.5);
     /* centre de gravité : plus bas si la caisse est abaissée (js/58) */
     const gcFiche = fiche && fiche.gc ? fiche.gc * 100 : null;
     const decalageGc = reglages.gc != null && gcFiche != null ? (reglages.gc - gcFiche) / 100 : 0;
+    /* groupe motopropulseur réel (js/40m) ; sans fiche (anciens tests), une voiture moyenne de cette puissance */
+    const ficheGmp = fiche || { mass: masse, eng: { ch: chevaux, nm: chevaux * 1.7, rpm: 6000, fuel: 'essence' }, gb: 'man', gears: 5, kind: ud.kind };
+    const reglagesGmp = Object.assign({}, reglages, { ch: chevaux, mass: masse, eng: reglages.eng * (reglages.ch ? 1 : reglages.acc) });
+    const gmp = MWGMP.creer(ficheGmp, reglagesGmp, null);
     return {
       m: masse,
-      puissance: chevaux * 735.5 * 0.88 * Math.max(0.05, reglages.eng) * (reglages.ch ? 1 : reglages.acc),   /* js/58 donne déjà la puissance réelle */
+      puissance: gmp.pMax,
       rapportPuissance: chevaux / (masse / 1000),
+      gmp,
       L: ud.L,
       W: ud.W,
       H: ud.H,
@@ -7150,9 +7431,10 @@ const MWPHYS = (() => {
       b,
       Iz: masse * (ud.L * ud.L + ud.W * ud.W) / 12 * 1.15,
       h: clamp(Math.max(0.45, ud.H * 0.34) + decalageGc, 0.35, 0.8),
-      vm: reglages.vm,
+      vm: gmp.vLimite,
       brk: reglages.brk,
       mu,
+      appui: reglages.appui || 0,
       lsd: clamp(reglages.trac || 0, 0, 0.3),
       raideur: 11 * clamp(reglages.turn, 0.7, 1.8),
       sousVirage: 1.18,   /* l'essieu arrière est un peu plus raide : la voiture sous-vire (stable) à la limite */
@@ -7161,7 +7443,13 @@ const MWPHYS = (() => {
     };
   };
 
-  api.state = (x, z, ry) => ({ x, z, ry, u: 0, w: 0, r: 0, steer: 0, ax: 0, ay: 0, slip: 0 });
+  /* gabarit d'un modèle du catalogue, sans voiture construite (tests, fiches de la concession, banc de js/58) */
+  api.specModele = function (id, drv) {
+    const f = MWCARS.get(id);
+    return api.spec({ L: f.L, W: f.W, H: f.H, WB: f.WB, mdl: f.id, kind: f.kind }, drv);
+  };
+
+  api.state = (x, z, ry) => ({ x, z, ry, u: 0, w: 0, r: 0, steer: 0, ax: 0, ay: 0, slip: 0, volant: 0, gmp: MWGMP.etat(), fyAv: 0, fyAr: 0 });
 
   /* ═══════════ Efforts des pneus ═══════════ */
   /* force latérale d'un essieu : saturante, avec cercle d'adhérence (la part déjà prise par l'effort longitudinal est retirée) */
@@ -7191,76 +7479,109 @@ const MWPHYS = (() => {
     return correction;
   }
 
+  /* volant : au clavier (−1, 0 ou 1), il tourne progressivement comme dans un jeu de course ; il revient et contre-braque plus vite */
+  function suivreVolant(s, entree, h) {
+    const cible = clamp(entree.volant, -1, 1);
+    const actuel = s.volant || 0;
+    const revient = Math.abs(cible) < Math.abs(actuel) || cible * actuel < 0;
+    const vitesse = revient ? 7 : 3.4;
+    s.volant = actuel + clamp(cible - actuel, -vitesse * h, vitesse * h);
+  }
+
+  /* force motrice demandée aux roues (N) : groupe motopropulseur de js/40m, ou marche arrière */
+  function forceMotrice(s, p, entree, h) {
+    const u = s.u;
+    if (!s.gmp) {
+      s.gmp = MWGMP.etat();
+    }
+    const res = MWGMP.force(p.gmp, s.gmp, u, entree.gaz, h);
+    if (entree.gaz > 0.05 && u > -0.3) {
+      return { f: res.f, masse: res.masse, moteur: true };
+    }
+    if (entree.gaz < -0.05 && u <= 0.4) {
+      /* marche arrière : lente, limitée à une vingtaine de km/h */
+      const f = -p.m * 2.6 * -entree.gaz * (1 - Math.min(1, Math.abs(Math.min(u, 0)) / 6));
+      return { f, masse: res.masse, moteur: true };
+    }
+    /* pied levé : frein moteur, seulement en avançant et sans frein de service */
+    return { f: entree.gaz < -0.05 ? 0 : res.f, masse: res.masse, moteur: false };
+  }
+
+  /* anti-patinage (aides) : l'essieu moteur ne reçoit que l'adhérence que le virage lui laisse (cercle d'adhérence) ;
+     on accélère donc en courbe tant que les pneus ont de la marge, et toujours au moins un peu (aucun blocage) */
+  function plafondAntiPatinage(limite, fyDemande) {
+    const reste = Math.sqrt(Math.max(0, limite * limite - fyDemande * fyDemande));
+    return Math.max(reste * 0.98, 0.3 * limite);
+  }
+
   /* un sous-pas d'intégration (h court : 4 ms) */
   function sousPas(s, p, entree, h) {
     const u = s.u;
     const vitesseAbs = Math.abs(u);
     const sens = u >= -0.2 ? 1 : -1;
+    const aides = entree.aides !== false;
 
-    /* braquage : cible dépendant de la vitesse, vitesse de rotation du volant limitée */
+    /* braquage : cible dépendant de la vitesse, vitesse de rotation des roues limitée */
     /* à pleine butée, l'accélération latérale visée reste proche de l'adhérence (≈ 0,8 g) à toutes les vitesses */
     const deltaMax = p.deltaMax * p.mu / (1 + Math.pow(vitesseAbs / 7, 2));
-    s.volant = (s.volant || 0) + (entree.volant - (s.volant || 0)) * Math.min(1, h * 8);
+    suivreVolant(s, entree, h);
     const cible = -s.volant * deltaMax;
-    const pas = (Math.abs(cible) < Math.abs(s.steer) ? 4.5 : 2.6) * h / (1 + vitesseAbs / 15);
-    const aides = entree.aides !== false;
+    const pas = (Math.abs(cible) < Math.abs(s.steer) ? 4.5 : 3) * h / (1 + vitesseAbs / 25);
     s.steer += clamp(cible - s.steer, -pas, pas);
     const delta = s.steer;
 
-    /* charges sur les essieux : transfert longitudinal (frein, accélération) et réduction d'adhérence en virage */
+    /* charges sur les essieux : transfert longitudinal (frein, accélération), appui des ailerons, réduction d'adhérence en virage */
+    const appui = 1 + p.appui * 2.2 * Math.min(1.6, (u * u) / 1600);
     const fzAvant0 = p.m * G * p.b / p.WB;
     const fzArriere0 = p.m * G * p.a / p.WB;
     const transfert = p.m * s.ax * p.h / p.WB;
-    const fzAvant = clamp(fzAvant0 - transfert, 0.15 * fzAvant0, 2 * fzAvant0);
-    const fzArriere = clamp(fzArriere0 + transfert, 0.15 * fzArriere0, 2 * fzArriere0);
+    const fzAvant = clamp(fzAvant0 - transfert, 0.15 * fzAvant0, 2 * fzAvant0) * appui;
+    const fzArriere = clamp(fzArriere0 + transfert, 0.15 * fzArriere0, 2 * fzArriere0) * appui;
     const chargeLaterale = Math.min(1, Math.abs(s.ay) / (p.mu * G));
     const muEffectif = p.mu * (1 - 0.08 * chargeLaterale * chargeLaterale);
     const muArriere = muEffectif * (entree.frein ? 0.32 : 1);
-
-    /* efforts longitudinaux demandés */
-    let fxAvant = 0;
-    let fxArriere = 0;
-    if (entree.gaz > 0.05 && u > -0.3) {
-      /* force motrice : couple limité à bas régime (selon le rapport poids/puissance), puis puissance constante P / v ;
-         la vitesse maxi du jeu ferme progressivement la courbe */
-      const aCouple = 2.6 + 0.012 * p.rapportPuissance;
-      const fCouple = p.m * aCouple * Math.min(1.4, 0.55 + 0.45 * p.vm / 22);
-      const fPuissance = p.puissance * 0.88 / Math.max(u, 1.5);
-      const fermeture = 1 - Math.pow(clamp(u / p.vm, 0, 1), 3);
-      let demande = Math.min(fCouple, fPuissance) * fermeture * entree.gaz;
-      if (aides) {
-        /* anti-patinage : en virage, une partie de l'adhérence est réservée à la force latérale */
-        const virage = clamp(Math.abs(s.steer) / 0.08, 0, 1) * lisse(4, 8, vitesseAbs);
-        demande *= 1 - 0.55 * virage;
-      }
-      /* répartition : traction (avant), propulsion (arrière), quatre roues motrices (40 / 60) */
-      const rep = p.traction === 'awd' ? [0.4, 0.6] : p.traction === 'rwd' ? [0, 1] : [1, 0];
-      /* autobloquant : la roue qui patine transmet moins mal → meilleure motricité de l'essieu moteur */
-      const motricite = 1 + p.lsd * 1.5;
-      fxAvant = Math.min(demande * rep[0], motricite * muEffectif * fzAvant);
-      fxArriere = Math.min(demande * rep[1], motricite * muArriere * fzArriere);
-    } else if (entree.gaz < -0.05) {
-      if (u > 0.4) {
-        const aFrein = 10.2 * p.brk * Math.pow(1250 / p.m, 0.3) * -entree.gaz;   /* les gros freins d'une voiture lourde fatiguent plus vite */
-        const demande = p.m * aFrein;
-        fxAvant = -Math.min(demande * 0.62, muEffectif * fzAvant);
-        fxArriere = -Math.min(demande * 0.38, muArriere * fzArriere);
-      } else {
-        const demande = p.m * 2.6 * -entree.gaz * (1 - Math.min(1, Math.abs(Math.min(u, 0)) / 6));
-        fxAvant = (p.traction === 'rwd' ? 0 : -1) * Math.min(demande, muEffectif * fzAvant);
-        fxArriere = (p.traction === 'fwd' ? 0 : -1) * Math.min(demande, muArriere * fzArriere);
-      }
-    }
-    if (entree.frein) {
-      fxArriere -= Math.sign(u) * Math.min(p.m * 6, 0.9 * fzArriere) * Math.min(1, vitesseAbs / 0.5);
-    }
-    /* résistance au roulement et à l'air (la vitesse maxi vient surtout de la courbe moteur) */
-    const resistance = (0.012 * p.m * G + 0.4 * u * Math.abs(u)) * Math.sign(u) * Math.min(1, vitesseAbs / 0.3);
 
     /* angles de dérive des pneus ; en dessous de 1,5 m/s le modèle cinématique prend le relais (voir plus bas) */
     const uRef = sens * Math.max(vitesseAbs, 1.5);
     const alphaAvant = Math.atan2(s.w + p.a * s.r, Math.abs(uRef)) * sens - delta * sens;
     const alphaArriere = Math.atan2(s.w - p.b * s.r, Math.abs(uRef)) * sens;
+
+    /* efforts longitudinaux */
+    let fxAvant = 0;
+    let fxArriere = 0;
+    const moteur = forceMotrice(s, p, entree, h);
+    if (moteur.f !== 0) {
+      /* répartition : traction (avant), propulsion (arrière), quatre roues motrices (40 / 60) */
+      const rep = p.traction === 'awd' ? [0.4, 0.6] : p.traction === 'rwd' ? [0, 1] : [1, 0];
+      /* autobloquant : la roue intérieure patine moins → meilleure motricité de l'essieu moteur */
+      /* les pneus transmettent un peu plus d'effort en ligne droite qu'en dérive (glissement optimal ≈ 10 %) */
+      const motricite = MOTRICITE * (1 + p.lsd * 1.5);
+      let plafondAv = motricite * muEffectif * fzAvant;
+      let plafondAr = motricite * muArriere * fzArriere;
+      if (aides && moteur.f > 0) {
+        /* adhérence latérale nécessaire : celle du virage demandé par le volant, ou celle déjà utilisée si elle est plus grande */
+        const ayVoulue = u * u * Math.abs(Math.tan(delta)) / (p.WB * (1 + 0.0009 * u * u));
+        const fyAv = Math.max(Math.abs(forceLaterale(p.raideur, fzAvant, alphaAvant, 0, muEffectif)), p.m * ayVoulue * p.b / p.WB);
+        const fyAr = Math.max(Math.abs(forceLaterale(p.raideur * p.sousVirage, fzArriere, alphaArriere, 0, muArriere)), p.m * ayVoulue * p.a / p.WB);
+        plafondAv = Math.min(plafondAv, motricite * plafondAntiPatinage(muEffectif * fzAvant, fyAv));
+        plafondAr = Math.min(plafondAr, motricite * plafondAntiPatinage(muArriere * fzArriere, fyAr));
+      }
+      const signe = Math.sign(moteur.f);
+      fxAvant = signe * Math.min(Math.abs(moteur.f) * rep[0], plafondAv);
+      fxArriere = signe * Math.min(Math.abs(moteur.f) * rep[1], plafondAr);
+    }
+    if (entree.gaz < -0.05 && u > 0.4) {
+      const aFrein = 10.2 * p.brk * Math.pow(1250 / p.m, 0.3) * -entree.gaz;   /* les gros freins d'une voiture lourde fatiguent plus vite */
+      const demande = p.m * aFrein;
+      fxAvant = -Math.min(demande * 0.62, muEffectif * fzAvant);
+      fxArriere = -Math.min(demande * 0.38, muArriere * fzArriere);
+    }
+    if (entree.frein) {
+      fxArriere -= Math.sign(u) * Math.min(p.m * 6, 0.9 * fzArriere) * Math.min(1, vitesseAbs / 0.5);
+    }
+    /* résistance au roulement et à l'air (traînée réelle de la caisse, js/40m) */
+    const resistance = MWGMP.trainee(p.gmp, p.m, u) * Math.sign(u) * Math.min(1, vitesseAbs / 0.3);
+
     s.slip = Math.max(Math.abs(alphaAvant), Math.abs(alphaArriere)) / (muEffectif / p.raideur);
     const fyAvant = forceLaterale(p.raideur, fzAvant, alphaAvant, fxAvant, muEffectif);
     const fyArriere = forceLaterale(p.raideur * p.sousVirage, fzArriere, alphaArriere, fxArriere, muArriere);
@@ -7269,7 +7590,9 @@ const MWPHYS = (() => {
     const sd = Math.sin(delta);
     const forceAvantX = fxAvant * cd - fyAvant * sd;
     const forceAvantY = fyAvant * cd + fxAvant * sd;
-    const accU = (forceAvantX + fxArriere - resistance) / p.m + s.w * s.r;
+    /* inertie des pièces qui tournent : elle freine les changements de vitesse, pas les virages */
+    const masseLongi = p.m + (moteur.moteur || entree.gaz >= -0.05 ? moteur.masse : 0);
+    const accU = (forceAvantX + fxArriere - resistance) / masseLongi + s.w * s.r;
     const accW = (forceAvantY + fyArriere) / p.m - u * s.r;
     let accR = (p.a * forceAvantY - p.b * fyArriere) / p.Iz;
     if (aides && vitesseAbs > 4) {
@@ -7463,6 +7786,211 @@ const MWPHYS = (() => {
     return { hit: touche, vitesse: meilleur };
   };
 
+  /* ═══════════ Chocs entre véhicules (circulation, police, voitures en panne) ═══════════ */
+  /* Les modules qui ont des véhicules mobiles s'inscrivent avec MWPHYS.ajouterVehicules({liste, decrire, apres}) :
+       liste()            tableau de leurs véhicules (objets à eux) ;
+       decrire(v, d)      remplit d = {x, z, ry, L, W, m, vx, vz, absolu} (vitesse dans le monde, m/s ; absolu : la position du véhicule
+                          est recalculée à chaque image depuis sa voie, le choc est alors un ÉCART ajouté par-dessus) ;
+       apres(v)           appelé après un choc (mettre à jour son collider et son maillage).
+     Chaque image, le module appelle MWPHYS.avancerChoc(v, dt, absolu) après avoir placé son véhicule : la voiture percutée glisse,
+     freine, tourne si le choc était décentré, puis son conducteur repart (ou reste arrêté si le choc était fort). */
+  const fournisseurs = [];
+  const desc = { x: 0, z: 0, ry: 0, L: 4, W: 1.8, m: 1200, vx: 0, vz: 0, absolu: false };
+  const ARRET_FORT = 8.5;   /* m/s (≈ 30 km/h) : au-delà, le conducteur percuté s'arrête pour de bon (constat) */
+  const RESTITUTION_VEHICULES = 0.35;   /* pare-chocs : un choc entre voitures rebondit un peu */
+
+  api.ajouterVehicules = function (f) {
+    fournisseurs.push(f);
+  };
+  api.retirerVehicules = function (f) {
+    const i = fournisseurs.indexOf(f);
+    if (i >= 0) {
+      fournisseurs.splice(i, 1);
+    }
+  };
+  api.nombreFournisseurs = () => fournisseurs.length;
+
+  /* plus petite pénétration entre deux rectangles orientés (axes séparateurs) → {nx, nz (de b vers a), p (m)} ou null */
+  function penetration(a, b) {
+    const axes = [[Math.sin(a.ry), Math.cos(a.ry)], [Math.cos(a.ry), -Math.sin(a.ry)], [Math.sin(b.ry), Math.cos(b.ry)], [Math.cos(b.ry), -Math.sin(b.ry)]];
+    const dx = a.x - b.x;
+    const dz = a.z - b.z;
+    let meilleur = null;
+    for (const [ax, az] of axes) {
+      const projection = (r) => r.L / 2 * Math.abs(Math.sin(r.ry) * ax + Math.cos(r.ry) * az) + r.W / 2 * Math.abs(Math.cos(r.ry) * ax - Math.sin(r.ry) * az);
+      const d = dx * ax + dz * az;
+      const p = projection(a) + projection(b) - Math.abs(d);
+      if (p <= 0) {
+        return null;
+      }
+      if (!meilleur || p < meilleur.p) {
+        meilleur = { nx: ax * Math.sign(d || 1), nz: az * Math.sign(d || 1), p };
+      }
+    }
+    return meilleur;
+  }
+
+  /* point de contact approché : le coin de chaque caisse le plus enfoncé dans l'autre, moyenné */
+  function pointContact(a, b, n) {
+    const coin = (r, sx, sz) => {
+      const fx = Math.sin(r.ry);
+      const fz = Math.cos(r.ry);
+      const lx = Math.cos(r.ry);
+      const lz = -Math.sin(r.ry);
+      const coins = [];
+      for (const l of [-1, 1]) {
+        for (const w of [-1, 1]) {
+          const x = r.x + fx * l * r.L / 2 + lx * w * r.W / 2;
+          const z = r.z + fz * l * r.L / 2 + lz * w * r.W / 2;
+          coins.push({ x, z, d: (x - r.x) * sx + (z - r.z) * sz });
+        }
+      }
+      /* les coins presque aussi avancés comptent ensemble : un choc de face bien centré ne fait pas tourner */
+      const dMax = Math.max(...coins.map((c) => c.d));
+      const retenus = coins.filter((c) => c.d > dMax - 0.08);
+      return { x: retenus.reduce((t, c) => t + c.x, 0) / retenus.length, z: retenus.reduce((t, c) => t + c.z, 0) / retenus.length };
+    };
+    const ca = coin(a, -n.nx, -n.nz);
+    const cb = coin(b, n.nx, n.nz);
+    return { x: (ca.x + cb.x) / 2, z: (ca.z + cb.z) / 2 };
+  }
+
+  /* choc entre la voiture du joueur (s, p) et un véhicule décrit d ; renvoie l'impulsion à appliquer à l'autre ou null */
+  function chocCaisses(s, p, d) {
+    const a = { x: s.x, z: s.z, ry: s.ry, L: p.L, W: p.W };
+    const n = penetration(a, d);
+    if (!n) {
+      return null;
+    }
+    const c = pointContact(a, d, n);
+    const fx = Math.sin(s.ry);
+    const fz = Math.cos(s.ry);
+    const lx = Math.cos(s.ry);
+    const lz = -Math.sin(s.ry);
+    const vx = s.u * fx + s.w * lx;
+    const vz = s.u * fz + s.w * lz;
+    const rax = c.x - s.x;
+    const raz = c.z - s.z;
+    const rbx = c.x - d.x;
+    const rbz = c.z - d.z;
+    const Ib = d.m * (d.L * d.L + d.W * d.W) / 12 * 1.15;
+    /* vitesses au point de contact (rotation positive vers la gauche : ω × r = (r·z, −r·x) dans ce repère) */
+    const vaX = vx + s.r * raz;
+    const vaZ = vz - s.r * rax;
+    const vbX = d.vx + (d.r || 0) * rbz;
+    const vbZ = d.vz - (d.r || 0) * rbx;
+    const vn = (vaX - vbX) * n.nx + (vaZ - vbZ) * n.nz;
+    /* séparation des positions selon les masses (le plus léger bouge le plus) */
+    const partA = d.m / (p.m + d.m);
+    const sep = { ax: n.nx * n.p * partA, az: n.nz * n.p * partA, bx: -n.nx * n.p * (1 - partA), bz: -n.nz * n.p * (1 - partA) };
+    s.x += sep.ax;
+    s.z += sep.az;
+    if (vn >= 0) {
+      return { dvx: 0, dvz: 0, dr: 0, sx: sep.bx, sz: sep.bz, vitesse: 0 };
+    }
+    const brasA = raz * n.nx - rax * n.nz;
+    const brasB = rbz * n.nx - rbx * n.nz;
+    const j = -(1 + RESTITUTION_VEHICULES) * vn / (1 / p.m + 1 / d.m + brasA * brasA / p.Iz + brasB * brasB / Ib);
+    const nvx = vx + j * n.nx / p.m;
+    const nvz = vz + j * n.nz / p.m;
+    s.u = nvx * fx + nvz * fz;
+    s.w = nvx * lx + nvz * lz;
+    s.r = clamp(s.r + j * brasA / p.Iz, -3.5, 3.5);
+    return { dvx: -j * n.nx / d.m, dvz: -j * n.nz / d.m, dr: clamp(-j * brasB / Ib, -3, 3), sx: sep.bx, sz: sep.bz, vitesse: -vn };
+  }
+
+  /* applique un choc à un véhicule inscrit (écart de position, vitesse, rotation) */
+  api.pousser = function (v, imp, absolu) {
+    const o = v.choc || (v.choc = { dx: 0, dz: 0, dr: 0, vx: 0, vz: 0, r: 0, arret: 0, fort: false, vitesse: 0 });
+    o.vx += imp.dvx;
+    o.vz += imp.dvz;
+    o.r += imp.dr;
+    v.x += imp.sx;
+    v.z += imp.sz;
+    if (absolu) {
+      o.dx += imp.sx;
+      o.dz += imp.sz;
+    }
+    o.vitesse = Math.max(o.vitesse, imp.vitesse);
+    if (imp.vitesse > ARRET_FORT) {
+      o.fort = true;
+    }
+    o.arret = Math.max(o.arret, o.fort ? 30 : 1.5 + imp.vitesse * 0.5);
+  };
+
+  /* fait vivre l'écart de choc d'un véhicule ; renvoie vrai tant que son conducteur doit rester arrêté */
+  api.avancerChoc = function (v, dt, absolu) {
+    const o = v.choc;
+    if (!o) {
+      return false;
+    }
+    /* glissade : les pneus frottent et le conducteur freine (≈ 0,7 g), la rotation s'amortit */
+    const vitesse = Math.hypot(o.vx, o.vz);
+    const perte = Math.min(vitesse, 7 * dt);
+    if (vitesse > 1e-4) {
+      o.vx -= o.vx / vitesse * perte;
+      o.vz -= o.vz / vitesse * perte;
+    }
+    o.r *= Math.exp(-2.5 * dt);
+    if (Math.abs(o.r) < 0.01) {
+      o.r = 0;
+    }
+    o.arret = Math.max(0, o.arret - dt);
+    if (absolu) {
+      o.dx += o.vx * dt;
+      o.dz += o.vz * dt;
+      o.dr += o.r * dt;
+      /* le conducteur reprend sa voie en roulant : l'écart se résorbe doucement */
+      if (o.arret === 0 && vitesse < 0.05) {
+        const d = Math.hypot(o.dx, o.dz);
+        const k = d > 1e-4 ? Math.max(0, d - 1.2 * dt) / d : 0;
+        o.dx *= k;
+        o.dz *= k;
+        o.dr -= clamp(o.dr, -0.6 * dt, 0.6 * dt);
+      }
+      v.x += o.dx;
+      v.z += o.dz;
+      v.ry += o.dr;
+      if (o.arret === 0 && vitesse < 0.05 && Math.hypot(o.dx, o.dz) < 0.01 && Math.abs(o.dr) < 0.005) {
+        v.choc = null;
+      }
+    } else {
+      v.x += o.vx * dt;
+      v.z += o.vz * dt;
+      v.ry += o.r * dt;
+      if (o.arret === 0 && vitesse < 0.05 && o.r === 0) {
+        v.choc = null;
+      }
+    }
+    return o.arret > 0;
+  };
+
+  /* chocs de la voiture du joueur contre tous les véhicules inscrits (appelé par js/40 avant les murs fixes) ;
+     renvoie la plus forte vitesse d'impact */
+  api.chocsVehicules = function (s, p) {
+    let pire = 0;
+    for (const f of fournisseurs) {
+      const liste = f.liste() || [];
+      for (const v of liste) {
+        f.decrire(v, desc);
+        if (Math.abs(desc.x - s.x) > 7 || Math.abs(desc.z - s.z) > 7) {
+          continue;
+        }
+        desc.r = v.choc ? v.choc.r : 0;
+        const imp = chocCaisses(s, p, desc);
+        if (!imp) {
+          continue;
+        }
+        api.pousser(v, imp, desc.absolu);
+        if (f.apres) {
+          f.apres(v, imp);
+        }
+        pire = Math.max(pire, imp.vitesse);
+      }
+    }
+    return pire;
+  };
+
   /* ═══════════ Simulations pour les tests ═══════════ */
   api.simulerFreinage = function (p, v0) {
     const s = api.state(0, 0, 0);
@@ -7491,6 +8019,36 @@ const MWPHYS = (() => {
     }
     const vitesse = Math.hypot(s.u, s.w);
     return Math.abs(s.r) > 1e-4 ? vitesse / Math.abs(s.r) : Infinity;
+  };
+
+  /* 0 à 100 km/h (s), 0 à 50 km/h (s) et vitesse maxi (km/h) en ligne droite, pied au plancher, aides actives */
+  api.performances = function (p) {
+    const s = api.state(0, 0, 0);
+    let t = 0;
+    let t50 = null;
+    while (s.u < 100 / 3.6 && t < 40) {
+      api.step(s, p, { gaz: 1, volant: 0, frein: false }, 0.02);
+      t += 0.02;
+      if (t50 == null && s.u >= 50 / 3.6) {
+        t50 = t;
+      }
+    }
+    /* vitesse maxi : la plus grande vitesse où un rapport donne encore plus de force que la traînée */
+    const g = p.gmp;
+    let vmax = 0;
+    for (let v = 5; v <= g.vLimite + 0.01; v += 0.25) {
+      let meilleure = 0;
+      for (const k of g.rapports) {
+        const rpm = v * k * 30 / Math.PI;
+        if (rpm <= g.rouge * 1.005) {
+          meilleure = Math.max(meilleure, MWGMP.couple(g, rpm) * k * g.rendement);
+        }
+      }
+      if (meilleure > MWGMP.trainee(g, p.m, v)) {
+        vmax = v;
+      }
+    }
+    return { t100: t, t50: t50 == null ? t : t50, vmax: Math.min(vmax, g.vLimite) * 3.6 };
   };
 
   return api;
@@ -7557,7 +8115,12 @@ window.__mwphys = MWPHYS;
    MW.player()          {x,z,ry,inCar,zone (identifiant ou null), zoneObj, pitch}
    MW.teleport(x,z,ry)  déplace le joueur (et sa voiture s'il est dedans)
    MW.playerCar()       {mesh (THREE.Group), x, z, ry, speed (m/s)}
-   MW.drv               {vm (vitesse maxi, m/s), acc, brk, turn, eng} : conduite de la voiture du joueur, réglée par js/58 (tuning) selon les pièces montées
+   MW.drv               {vm (vitesse maxi, m/s ; 0 = celle de la voiture), acc, brk, turn, eng, mass, ch, nm, grip, trac, gc, demul, trainee, appui} :
+                        conduite de la voiture du joueur, réglée par js/58 (tuning) selon les pièces montées (voir js/40p et js/40m)
+   MW.carSpec()         gabarit physique de la voiture du joueur (MWPHYS.spec) ; MW.carDyn() : état dynamique {ax, ay, slip, steer, u, w, r,
+                        rpm, rapport, passage, gaz, choc, inCar} (lecture seule : ressenti, son, compteurs)
+   MW.camVoiture        accroche facultative (js/40v) : fonction (cam, dt, dejaPlacee) appelée chaque image au volant ; si elle renvoie vrai,
+                        elle a placé la caméra (sinon : caméra de poursuite par défaut)
    MW.setMarker(cible,etiquette)  repère jaune sur les cartes et faisceau 3D : cible = id de zone, {x,z} ou null
    MW.setDoor(zoneId,fn)  remplace l'action de la porte (accueil pour un garage) : fn(zone) est appelée avec E ; sans fn, rétablit
                         le panneau « Bientôt »
@@ -7696,9 +8259,9 @@ api.zoneAt=(x,y)=>{for(const z of zones){const m=z.interior?0:5;if(Math.abs(x-z.
 /* ── colliders (rectangles alignés sur les axes : [x0,z0,x1,z1]) ── */
 const walls=[];api.walls=walls;/* [vie] colliders partagés avec js/53 (piétons, voitures de la rue) */
 const addCol=(x,z,w,d)=>walls.push([x-w/2,z-d/2,x+w/2,z+d/2]);
-function pushOut(px,pz,r){ // pousse un cercle hors des rectangles ; renvoie {x,z,hit}
+function pushOut(px,pz,r,fixes){ // pousse un cercle hors des rectangles ; renvoie {x,z,hit} ; fixes : ignore les rectangles mobiles (_v, véhicules)
  let hit=false;
- for(let pass=0;pass<2;pass++)for(let i=0;i<walls.length;i++){const w=walls[i];
+ for(let pass=0;pass<2;pass++)for(let i=0;i<walls.length;i++){const w=walls[i];if(fixes&&w._v) continue;
   if(px<w[0]-r||px>w[2]+r||pz<w[1]-r||pz>w[3]+r) continue;
   const cx=Math.max(w[0],Math.min(px,w[2])),cz=Math.max(w[1],Math.min(pz,w[3])),dx=px-cx,dz=pz-cz,d2=dx*dx+dz*dz;
   if(d2>=r*r) continue;hit=true;
@@ -7998,7 +8561,7 @@ function toggleCar(){
  else if(carNear()){P.inCar=true;P.x=S.car.x;P.z=S.car.z;P.ry=S.car.ry;car.v=0;resetPhys();ui.cv.parentNode.classList.add('mw-incar');api.toast('Au volant : Z/S accélérer/freiner, Q/D braquer, espace frein à main. F pour descendre.','info');}
  else api.toast('Votre voiture est trop loin.','info');}
 api.player=()=>({x:P.x,z:P.z,ry:P.ry,inCar:P.inCar,zone:zoneCur?zoneCur.id:null,zoneObj:zoneCur,pitch:P.pitch});
-api.drv={vm:22,acc:1,brk:1,turn:1,eng:1}; /* [tuning] conduite de la voiture du joueur : vitesse maxi (m/s), multiplicateurs d'accélération, de freinage, de braquage, de moteur (js/58) */
+api.drv={vm:0,acc:1,brk:1,turn:1,eng:1}; /* [tuning] conduite de la voiture du joueur : limiteur de vitesse (m/s, 0 = celui du constructeur), multiplicateurs d'accélération, de freinage, de braquage, de moteur (js/58) */
 api.playerCar=()=>{const sp=carSpec();return {mesh:carObj,x:S.car.x,z:S.car.z,ry:S.car.ry,speed:car.v,L:sp.L,W:sp.W};};
 api.teleport=(x,z,ry,pitch)=>{P.x=x;P.z=z;if(ry!=null) P.ry=ry;if(pitch!=null) P.pitch=pitch;/* [MWG] pitch facultatif */if(P.inCar){S.car.x=x;S.car.z=z;if(ry!=null) S.car.ry=ry;car.v=0;resetPhys();}};
 api.setMarker=(t,label)=>{if(!S) return;S.marker=t;S.markerLabel=label||null;placeBeacon();};
@@ -8030,24 +8593,27 @@ const phys=MWPHYS.state(0,0,0);   /* état dynamique de la voiture du joueur ; l
 let specVoiture=null,specCle='';
 function carSpec(){
  const ud=(carObj&&carObj.userData)||{},d=api.drv;
- /* [régions] sur autoroute et nationale la vitesse maxi de la voiture est relevée (api.vmFactor, js/45r) : en ville elle reste celle d'origine */
- const f=api.vmFactor?api.vmFactor():1,eff=f===1?d:Object.assign({},d,{vm:d.vm*f});
- const cle=[ud.mdl,ud.L,ud.W,ud.WB,eff.vm,d.acc,d.brk,d.turn,d.eng].join('|');
- if(cle!==specCle){specCle=cle;specVoiture=MWPHYS.spec(ud,eff);}
+ /* [conduite] la vitesse maxi est celle de la voiture (puissance, rapports, traînée : js/40m) partout ; api.vmFactor (js/45r) n'est plus lu */
+ const cle=[ud.mdl,ud.L,ud.W,ud.WB,d.vm,d.acc,d.brk,d.turn,d.eng,d.mass,d.ch,d.nm,d.grip,d.trac,d.gc,d.demul,d.trainee,d.appui,d.libre].join('|');
+ if(cle!==specCle){specCle=cle;specVoiture=MWPHYS.spec(ud,d);}
  return specVoiture;}
 api.carSpec=carSpec;
-function resetPhys(){phys.u=phys.w=phys.r=phys.steer=phys.ax=phys.ay=0;}
+function resetPhys(){phys.u=phys.w=phys.r=phys.steer=phys.ax=phys.ay=phys.volant=0;phys.gmp=MWGMP.etat();}
+/* la voiture du joueur rebondit sur les murs fixes ; les véhicules mobiles (rectangles _v) sont traités par MWPHYS.chocsVehicules */
+const pushOutFixe=(x,z,r)=>pushOut(x,z,r,true);
 function drive(dt){
  const [mx,my]=inputVec(),spec=carSpec();
  phys.x=S.car.x;phys.z=S.car.z;phys.ry=S.car.ry;phys.u=car.v;
- MWPHYS.step(phys,spec,{gaz:my,volant:mx,frein:!!keys.brake,aides:api.aides.on},dt);
- const choc=MWPHYS.collisions(phys,spec,pushOut);
+ car.gaz=my;MWPHYS.step(phys,spec,{gaz:my,volant:mx,frein:!!keys.brake,aides:api.aides.on},dt);
+ const chocV=MWPHYS.chocsVehicules(phys,spec); /* [conduite] chocs avec les véhicules mobiles (masses, rotation : js/40p) avant les murs fixes */
+ const choc=MWPHYS.collisions(phys,spec,pushOutFixe);choc.vitesse=Math.max(choc.vitesse,chocV);
  S.car.x=clamp(phys.x,WB.x0,WB.x1);S.car.z=clamp(phys.z,WB.z0,WB.z1);S.car.ry=phys.ry;
  car.v=phys.u;car.steer=phys.steer;car.choc=choc.vitesse;
  P.x=S.car.x;P.z=S.car.z;P.ry=S.car.ry;}
 /* Poignées de test : la voiture du joueur (ou un piéton) posée en (x, z) touche-t-elle un obstacle fixe ? */
 /* État dynamique de la voiture du joueur (lecture seule : roulis, tangage, glissement pour js/40s) */
-api.carDyn=()=>({ax:phys.ax,ay:phys.ay,slip:phys.slip,steer:phys.steer,u:phys.u,w:phys.w,r:phys.r,inCar:P.inCar});
+api.carDyn=()=>({ax:phys.ax,ay:phys.ay,slip:phys.slip,steer:phys.steer,u:phys.u,w:phys.w,r:phys.r,inCar:P.inCar,
+  rpm:phys.gmp?phys.gmp.rpm:0,rapport:phys.gmp?phys.gmp.rapport:1,passage:phys.gmp?phys.gmp.passage:0,gaz:car.gaz||0,choc:car.choc||0}); /* [conduite] régime et rapport (js/40m) pour le son et le compte-tours */
 api.carHits=(x,z,ry)=>{
  const spec=carSpec(),etat=MWPHYS.state(x,z,ry);
  return MWPHYS.cercles(etat,spec).some(c=>pushOut(c.x,c.z,spec.W/2).hit);};
@@ -8202,7 +8768,8 @@ function frame(t){
  S.player.x=P.x;S.player.z=P.z;S.player.ry=P.ry;S.player.inCar=P.inCar;
  syncCarMesh(api.paused?0:dt);updateZones();updateInteract();
  // caméra
- if(P.inCar){const fx=Math.sin(S.car.ry),fz=Math.cos(S.car.ry),tx=S.car.x-fx*7.5,tz=S.car.z-fz*7.5,k=camInit?1-Math.exp(-7*dt):1;
+ if(P.inCar&&api.camVoiture&&api.camVoiture(cam,dt,camInit)){camInit=true;} /* [conduite] js/40v : caméra de conduite (vitesse, vues capot et cockpit) */
+ else if(P.inCar){const fx=Math.sin(S.car.ry),fz=Math.cos(S.car.ry),tx=S.car.x-fx*7.5,tz=S.car.z-fz*7.5,k=camInit?1-Math.exp(-7*dt):1;
   camPos.x+=(tx-camPos.x)*k;camPos.y=3.4;camPos.z+=(tz-camPos.z)*k;camInit=true;cam.position.copy(camPos);cam.lookAt(S.car.x+fx*5,1.3,S.car.z+fz*5);}
  else{camInit=false;cam.position.set(P.x,api.eyeY||1.7,P.z);cam.rotation.set(P.pitch,P.ry+PI,0);/* [MWG] hauteur des yeux */}
  if(api.camHook){try{api.camHook(cam,dt);}catch(e){api.camHook=null;console.error(e);}} /* [MWZ] vue rapprochée : le module décale la caméra */
@@ -8449,6 +9016,655 @@ const MWFEEL = (() => {
   return api;
 })();
 window.__mwfeel = MWFEEL;
+
+/* ───────────── Mode « Mécanicien » — SENSATION DE VITESSE au volant : caméra, vues, lignes de vitesse, compteurs ─────────────
+   Ce que font les jeux de course pour que la vitesse se sente, sans rien ajouter à la scène 3D (aucun appel de dessin, aucune lumière) :
+     · caméra de poursuite vivante : elle recule et s'abaisse avec la vitesse, le champ de vision s'élargit (64° à l'arrêt, 84° vers
+       250 km/h), elle est repoussée à l'accélération et avancée au freinage, suit le cap avec un léger retard (on voit la voiture
+       tourner et glisser) et tremble un peu à haute vitesse et lors d'un choc ;
+     · trois vues sur la touche C (au volant) : poursuite, capot, cockpit (yeux du conducteur) ; le choix est mémorisé ;
+     · lignes de vitesse : traits discrets qui filent depuis le point de fuite au-delà de 90 km/h, et vignettage léger
+       (canevas 2D posé sur la vue 3D) ;
+     · compteurs à aiguille : compte-tours (zone rouge, rapport engagé, témoin de passage) et compteur de vitesse, dessinés
+       sur un petit canevas 2D (le texte « km/h · limite » de js/40 et js/62 reste affiché au centre).
+   Lit l'état de la voiture du joueur : MW.carDyn() (vitesse, accélérations, régime, rapport, choc) et MW.carSpec() (groupe js/40m).
+   S'accroche à js/40 par MW.camVoiture (caméra au volant).
+
+   ═══ API `MWVIT` (aussi `window.__mwvit`) ═══
+   MWVIT.vue()                 vue actuelle : 'poursuite' | 'capot' | 'cockpit'
+   MWVIT.changerVue(nom)       change de vue (sans argument : la suivante, comme la touche C)
+   MWVIT.etat()                {fov, distance, hauteur, tremblement, lignes (opacité 0..1), compteurs (affichés ?)} pour les tests
+   Données : la vue choisie est gardée dans localStorage (« bea.meca.vue »). */
+const MWVIT = (() => {
+  const T = THREE;
+  const api = {};
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const VUES = ['poursuite', 'capot', 'cockpit'];
+  const NOMS = { poursuite: 'Vue de poursuite', capot: 'Vue capot', cockpit: 'Vue cockpit' };
+  const CLE_VUE = 'bea.meca.vue';
+  const FOV_ARRET = 64;
+  const FOV_MAXI = 84;
+  const V_REF = 70;   /* m/s (≈ 250 km/h) : vitesse où les effets sont au maximum */
+
+  let vue = 'poursuite';
+  try {
+    const memo = localStorage.getItem(CLE_VUE);
+    if (VUES.indexOf(memo) >= 0) {
+      vue = memo;
+    }
+  } catch (e) { /* stockage indisponible : vue par défaut */ }
+
+  /* état lissé de la caméra */
+  const cam = { cap: 0, distance: 7, hauteur: 2.8, fov: FOV_ARRET, recul: 0, secousse: 0, t: 0, fovPieton: null };
+  const etat = { fov: FOV_ARRET, distance: 7, hauteur: 2.8, tremblement: 0, lignes: 0, compteurs: false };
+  const vCible = new T.Vector3();
+  const vRegard = new T.Vector3();
+
+  /* angle le plus court entre deux caps */
+  const ecartAngle = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
+
+  /* bruit doux (somme de sinus) pour le tremblement */
+  const bruit = (t, graine) => Math.sin(t * 13.1 + graine) * 0.5 + Math.sin(t * 23.7 + graine * 2.3) * 0.3 + Math.sin(t * 41.3 + graine * 0.7) * 0.2;
+
+  /* ═══════════ Caméra au volant ═══════════ */
+  function cameraVoiture(camera, dt, dejaPlacee) {
+    const voiture = MW.playerCar();
+    const dyn = MW.carDyn();
+    const mesh = voiture.mesh;
+    if (!mesh) {
+      return false;
+    }
+    if (cam.fovPieton == null) {
+      cam.fovPieton = camera.fov;
+    }
+    const v = Math.abs(dyn.u);
+    const k = clamp(v / V_REF, 0, 1);
+    cam.t += dt;
+    /* secousse : choc (vitesse d'impact) et vibrations à haute vitesse */
+    if (dyn.choc > 1.5) {
+      cam.secousse = Math.min(1, Math.max(cam.secousse, dyn.choc / 12));
+    }
+    cam.secousse *= Math.exp(-5 * dt);
+    const tremble = 0.018 * Math.pow(clamp((v - 25) / 45, 0, 1), 1.5) + 0.12 * cam.secousse;
+    etat.tremblement = tremble;
+    const fovCible = vue === 'poursuite' ? FOV_ARRET + (FOV_MAXI - FOV_ARRET) * Math.pow(k, 1.2) : 66 + 14 * Math.pow(k, 1.2);
+    cam.fov += (fovCible - cam.fov) * Math.min(1, dt * 3);
+    if (Math.abs(camera.fov - cam.fov) > 0.05) {
+      camera.fov = cam.fov;
+      camera.updateProjectionMatrix();
+    }
+    etat.fov = cam.fov;
+    const sx = bruit(cam.t, 1) * tremble;
+    const sy = bruit(cam.t, 4) * tremble;
+    if (vue === 'poursuite') {
+      placerPoursuite(camera, dt, dejaPlacee, voiture, dyn, k, sx, sy);
+    } else {
+      placerABord(camera, mesh, sx, sy);
+    }
+    return true;
+  }
+
+  function placerPoursuite(camera, dt, dejaPlacee, voiture, dyn, k, sx, sy) {
+    /* la caméra suit le cap avec retard, et regarde un peu dans le sens de la glisse */
+    const glisse = Math.abs(dyn.u) > 3 ? clamp(Math.atan2(-dyn.w, Math.abs(dyn.u)), -0.5, 0.5) * 0.45 : 0;
+    const capVoulu = voiture.ry + glisse * Math.sign(dyn.u || 1);
+    if (!dejaPlacee) {
+      cam.cap = capVoulu;
+    }
+    cam.cap += ecartAngle(capVoulu, cam.cap) * Math.min(1, dt * 4.5);
+    /* recul : repoussée à l'accélération, avancée au freinage */
+    cam.recul += (clamp(-dyn.ax * 0.09, -0.7, 0.9) - cam.recul) * Math.min(1, dt * 3);
+    const distance = 6.4 + 1.9 * k - cam.recul;
+    const hauteur = 2.75 - 0.75 * k;
+    cam.distance = distance;
+    cam.hauteur = hauteur;
+    etat.distance = distance;
+    etat.hauteur = hauteur;
+    const fx = Math.sin(cam.cap);
+    const fz = Math.cos(cam.cap);
+    vCible.set(voiture.x - fx * distance + fz * sx, hauteur + sy, voiture.z - fz * distance - fx * sx);
+    if (!dejaPlacee) {
+      camera.position.copy(vCible);
+    } else {
+      camera.position.lerp(vCible, Math.min(1, dt * 12));
+    }
+    const avance = 5 + 4 * k;
+    vRegard.set(voiture.x + fx * avance, 1.15 - 0.15 * k, voiture.z + fz * avance);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(vRegard);
+  }
+
+  /* vue capot ou cockpit : la caméra est attachée à la caisse (elle suit donc le roulis et le tangage de js/40s) */
+  function placerABord(camera, mesh, sx, sy) {
+    const ud = mesh.userData || {};
+    const L = ud.L || 4.2;
+    const H = ud.H || 1.45;
+    if (vue === 'capot') {
+      vCible.set(0, H * 0.86, L / 2 - (ud.hoodLen || 1) - 0.05);
+    } else {
+      /* ancre « cabin » de js/44 : un Object3D enfant de la voiture, posé sur le siège du conducteur */
+      const siege = ud.anchors && ud.anchors.cabin && ud.anchors.cabin.position;
+      if (siege) {
+        vCible.set(siege.x * 0.92, siege.y + 0.28, siege.z - 0.12);
+      } else {
+        vCible.set(0.36, 1.2, -0.2);
+      }
+    }
+    vCible.x += sx * 0.3;
+    vCible.y += sy * 0.3;
+    vRegard.set(vCible.x * 0.3, vCible.y - 0.35, vCible.z + 20);
+    mesh.updateMatrixWorld();
+    mesh.localToWorld(vCible);
+    mesh.localToWorld(vRegard);
+    camera.position.copy(vCible);
+    camera.up.set(0, 1, 0);
+    camera.lookAt(vRegard);
+    etat.distance = 0;
+    etat.hauteur = vCible.y;
+  }
+
+  /* à pied : on rend son champ de vision à la caméra */
+  function rendreCamera() {
+    if (cam.fovPieton != null && MW.cam) {
+      MW.cam.fov = cam.fovPieton;
+      MW.cam.updateProjectionMatrix();
+      cam.fovPieton = null;
+    }
+  }
+
+  api.vue = () => vue;
+  api.changerVue = function (nom) {
+    const i = VUES.indexOf(vue);
+    vue = VUES.indexOf(nom) >= 0 ? nom : VUES[(i + 1) % VUES.length];
+    try {
+      localStorage.setItem(CLE_VUE, vue);
+    } catch (e) { /* rien */ }
+    MW.toast(NOMS[vue] + ' (C pour changer)', 'info');
+    return vue;
+  };
+  api.etat = () => Object.assign({}, etat);
+
+  /* ═══════════ Superpositions 2D : lignes de vitesse, vignettage, compteurs ═══════════ */
+  let couche = null;
+  const NB_LIGNES = 46;
+  const lignes = [];
+
+  function creerCouche() {
+    const racine = document.getElementById('mwRoot');
+    if (!racine) {
+      return null;
+    }
+    const vitesse = document.createElement('canvas');
+    vitesse.className = 'mw-vitesse';
+    vitesse.setAttribute('aria-hidden', 'true');
+    const vignette = document.createElement('div');
+    vignette.className = 'mw-vignette';
+    vignette.setAttribute('aria-hidden', 'true');
+    const compteurs = document.createElement('canvas');
+    compteurs.className = 'mw-compteurs';
+    compteurs.setAttribute('aria-label', 'Compte-tours et compteur de vitesse');
+    const cv = racine.querySelector('#mwCv');
+    racine.insertBefore(vignette, cv ? cv.nextSibling : racine.firstChild);
+    racine.insertBefore(vitesse, vignette);
+    racine.appendChild(compteurs);
+    for (let i = 0; i < NB_LIGNES; i++) {
+      lignes.push({ angle: Math.random() * Math.PI * 2, r: Math.random(), v: 0.6 + Math.random() * 0.8, l: 0.05 + Math.random() * 0.1 });
+    }
+    return { vitesse, vignette, compteurs, cx: vitesse.getContext('2d'), cc: compteurs.getContext('2d'), w: 0, h: 0, vide: true, tDessin: 0 };
+  }
+
+  function dessinerLignes(dt, intensite) {
+    const c = couche;
+    const cv = c.vitesse;
+    const w = Math.max(2, Math.round(cv.clientWidth / 2));
+    const h = Math.max(2, Math.round(cv.clientHeight / 2));
+    if (c.w !== w || c.h !== h) {
+      cv.width = w;
+      cv.height = h;
+      c.w = w;
+      c.h = h;
+    }
+    const ctx = c.cx;
+    if (intensite < 0.01) {
+      if (!c.vide) {
+        ctx.clearRect(0, 0, w, h);
+        c.vide = true;
+      }
+      return;
+    }
+    c.vide = false;
+    ctx.clearRect(0, 0, w, h);
+    const ox = w / 2;
+    const oy = h * 0.46;
+    const rMax = Math.hypot(w, h) * 0.55;
+    ctx.lineCap = 'round';
+    for (const l of lignes) {
+      l.r += dt * l.v * (0.8 + 2.2 * intensite);
+      if (l.r > 1) {
+        l.r = 0.25 + Math.random() * 0.1;
+        l.angle = Math.random() * Math.PI * 2;
+      }
+      /* les traits restent sur les bords : rien au centre de la vue */
+      const r0 = rMax * l.r;
+      const r1 = rMax * Math.min(1.1, l.r + l.l * (0.6 + intensite));
+      const ca = Math.cos(l.angle);
+      const sa = Math.sin(l.angle) * 0.7;
+      ctx.strokeStyle = `rgba(235,242,255,${(0.05 + 0.22 * intensite) * Math.min(1, (l.r - 0.25) * 4)})`;
+      ctx.lineWidth = 0.6 + 1.2 * l.r;
+      ctx.beginPath();
+      ctx.moveTo(ox + ca * r0, oy + sa * r0);
+      ctx.lineTo(ox + ca * r1, oy + sa * r1);
+      ctx.stroke();
+    }
+  }
+
+  /* un cadran : arc de graduations de a0 à a1 (rad), valeur 0..1, zone rouge à partir de rouge (0..1) */
+  function cadran(ctx, x, y, r, valeur, graduations, rouge, etiquette) {
+    const a0 = Math.PI * 0.75;
+    const a1 = Math.PI * 2.25;
+    ctx.fillStyle = 'rgba(8,14,24,.78)';
+    ctx.beginPath();
+    ctx.arc(x, y, r + 6, 0, Math.PI * 2);
+    ctx.fill();
+    if (rouge < 1) {
+      ctx.strokeStyle = '#d8402f';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(x, y, r - 3, a0 + (a1 - a0) * rouge, a1);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#cfd8e6';
+    ctx.fillStyle = '#cfd8e6';
+    ctx.font = `600 ${Math.round(r * 0.2)}px "Barlow Condensed", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const n = graduations.length - 1;
+    for (let i = 0; i <= n * 2; i++) {
+      const a = a0 + (a1 - a0) * i / (n * 2);
+      const grand = i % 2 === 0;
+      ctx.lineWidth = grand ? 2 : 1;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r);
+      ctx.lineTo(x + Math.cos(a) * (r - (grand ? 9 : 5)), y + Math.sin(a) * (r - (grand ? 9 : 5)));
+      ctx.stroke();
+      if (grand) {
+        ctx.fillText(graduations[i / 2], x + Math.cos(a) * (r - 19), y + Math.sin(a) * (r - 19));
+      }
+    }
+    ctx.font = `500 ${Math.round(r * 0.15)}px "Barlow Condensed", sans-serif`;
+    ctx.fillStyle = '#8b98ac';
+    ctx.fillText(etiquette, x, y + r * 0.62);
+    const a = a0 + (a1 - a0) * clamp(valeur, 0, 1.02);
+    ctx.strokeStyle = '#ff6a3d';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x - Math.cos(a) * 8, y - Math.sin(a) * 8);
+    ctx.lineTo(x + Math.cos(a) * (r - 6), y + Math.sin(a) * (r - 6));
+    ctx.stroke();
+    ctx.fillStyle = '#26303d';
+    ctx.beginPath();
+    ctx.arc(x, y, 6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function dessinerCompteurs(dyn) {
+    const c = couche;
+    const cv = c.compteurs;
+    const echelle = window.devicePixelRatio > 1 ? 2 : 1;
+    const w = Math.round(cv.clientWidth * echelle);
+    const h = Math.round(cv.clientHeight * echelle);
+    if (w < 10 || h < 10) {
+      return;
+    }
+    if (cv.width !== w || cv.height !== h) {
+      cv.width = w;
+      cv.height = h;
+    }
+    const ctx = c.cc;
+    ctx.setTransform(echelle, 0, 0, echelle, 0, 0);
+    const lw = w / echelle;
+    const lh = h / echelle;
+    ctx.clearRect(0, 0, lw, lh);
+    const spec = MW.carSpec();
+    const g = spec.gmp;
+    const r = Math.min(lh / 2 - 8, lw / 4 - 8);
+    const kmh = Math.abs(dyn.u) * 3.6;
+    /* compte-tours (ou puissance pour une électrique) */
+    if (g.ev) {
+      /* part de la puissance maximale utilisée : couple disponible × vitesse de rotation × accélérateur */
+      const omega = dyn.rpm * Math.PI / 30;
+      const part = clamp(Math.max(0, dyn.gaz) * MWGMP.couple(g, dyn.rpm) * omega / g.pMax, 0, 1);
+      cadran(ctx, r + 8, lh / 2, r, part, ['0', '25', '50', '75', '100'], 1, 'puissance %');
+    } else {
+      const maxi = Math.ceil((g.rouge + 400) / 1000);
+      const grad = [];
+      for (let i = 0; i <= maxi; i++) {
+        grad.push(String(i));
+      }
+      cadran(ctx, r + 8, lh / 2, r, dyn.rpm / (maxi * 1000), grad, g.rouge / (maxi * 1000), 'tr/min × 1000');
+    }
+    /* rapport engagé et témoin de passage */
+    const rapport = dyn.rapport < 0 ? 'R' : g.ev ? 'D' : dyn.passage > 0 ? '–' : String(dyn.rapport);
+    const alerte = !g.ev && dyn.rpm > g.rouge * 0.93;
+    ctx.fillStyle = alerte ? '#ff5a3a' : '#f2f5fa';
+    ctx.font = `700 ${Math.round(r * 0.42)}px "Barlow Condensed", sans-serif`;
+    ctx.fillText(rapport, r + 8, lh / 2 + r * 0.3);
+    /* compteur de vitesse */
+    /* graduations rondes : de 20 en 20 jusqu'à 200 km/h, de 40 en 40 au-delà */
+    const vVoulue = Math.max(160, spec.gmp.vLimite * 3.6 + 10);
+    const pas = vVoulue <= 200 ? 20 : vVoulue <= 320 ? 40 : 50;
+    const nb = Math.ceil(vVoulue / pas);
+    const vMax = nb * pas;
+    const grad = [];
+    for (let i = 0; i <= nb; i++) {
+      grad.push(String(Math.round(i * pas)));
+    }
+    cadran(ctx, lw - r - 8, lh / 2, r, kmh / vMax, grad, 1, 'km/h');
+    ctx.fillStyle = '#f2f5fa';
+    ctx.font = `700 ${Math.round(r * 0.34)}px "Barlow Condensed", sans-serif`;
+    ctx.fillText(String(Math.round(kmh)), lw - r - 8, lh / 2 + r * 0.3);
+  }
+
+  /* ═══════════ Boucle ═══════════ */
+  MW.camVoiture = cameraVoiture;
+  MW.on('tick', (dt) => {
+    if (!MW.isOpen() || !MW.carDyn) {
+      return;
+    }
+    if (!couche) {
+      couche = creerCouche();
+      if (!couche) {
+        return;
+      }
+    }
+    const dyn = MW.carDyn();
+    const auVolant = dyn.inCar;
+    if (!auVolant) {
+      rendreCamera();
+    }
+    const v = auVolant ? Math.abs(dyn.u) : 0;
+    const intensite = auVolant && !MW.paused ? clamp((v - 25) / 40, 0, 1) : 0;
+    etat.lignes += (intensite - etat.lignes) * Math.min(1, dt * 4);
+    dessinerLignes(MW.paused ? 0 : dt, etat.lignes);
+    couche.vignette.style.opacity = (etat.lignes * 0.8).toFixed(2);
+    couche.compteurs.hidden = !auVolant;
+    etat.compteurs = auVolant;
+    couche.tDessin += dt;
+    if (auVolant && couche.tDessin > 1 / 30) {
+      couche.tDessin = 0;
+      dessinerCompteurs(dyn);
+    }
+  });
+
+  /* touche C au volant : vue suivante (à pied, C reste le panneau de carrière de js/42) */
+  MW.on('key', (k) => {
+    if (k === 'c' && MW.player().inCar) {
+      api.changerVue();
+    }
+  });
+
+  return api;
+})();
+window.__mwvit = MWVIT;
+
+/* ───────────── Mode « Mécanicien » — SON DE LA VOITURE DU JOUEUR (moteur, boîte, vent, roulement), synthétisé en Web Audio ─────────────
+   Aucun fichier son : tout est fabriqué en direct à partir du régime et du rapport de js/40m (MW.carDyn) :
+     · moteur thermique : fréquence d'allumage = régime / 60 × cylindres / 2 (un 4 cylindres à 3 000 tr/min chante à 100 Hz) ;
+       trois oscillateurs (fondamentale, sous-harmonique « grondement », harmonique 2) saturés puis filtrés : le filtre s'ouvre avec
+       le régime et la charge (pied au plancher, le son devient plus rauque) ; un bruit filtré donne le grain de la combustion ;
+       diesel : plus de claquement, filtre plus fermé ; échappement sport (js/58, fx.snd) : plus grave, plus fort ;
+     · passages de rapport : la charge tombe pendant le passage, le régime chute puis reprend (la boîte de js/40m le fait déjà) ;
+       double embrayage : petit claquement d'échappement ; limiteur de régime : coupure hachée ;
+     · électrique : sifflement aigu du moteur, proportionnel à la vitesse, et léger bourdonnement d'onduleur ;
+     · vent (bruit filtré qui monte avec le carré de la vitesse) et roulement des pneus (grave, proportionnel à la vitesse).
+   Le son ne démarre qu'au volant (le navigateur exige une touche pressée avant tout son), se coupe en pause et à pied.
+   Remplace le petit son de moteur de js/58 (qui garde son API MWTUNE.sound() pour les tests).
+
+   ═══ API `MWSON` (aussi `window.__mwson`) ═══
+   MWSON.etat()            {actif, frequence (Hz du moteur), filtre (Hz), charge (0..1), vent (gain), roulement (gain), limiteur (vrai/faux)}
+   MWSON.volume(v)         volume général (0..1, 0,55 par défaut), mémorisé dans localStorage (« bea.meca.volume ») ; sans argument, le renvoie */
+const MWSON = (() => {
+  const api = {};
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const CLE_VOLUME = 'bea.meca.volume';
+  let volume = 0.55;
+  try {
+    const memo = parseFloat(localStorage.getItem(CLE_VOLUME));
+    if (memo >= 0 && memo <= 1) {
+      volume = memo;
+    }
+  } catch (e) { /* stockage indisponible */ }
+
+  let A = null;          /* graphe audio, créé au premier passage au volant */
+  let essaye = false;
+  const etat = { actif: false, frequence: 0, filtre: 0, charge: 0, vent: 0, roulement: 0, limiteur: false };
+  let charge = 0;
+  let passagePrecedent = 0;
+  let hache = 0;
+  let claque = 0;
+
+  function bruitBlanc(ctx, secondes) {
+    const n = Math.round(ctx.sampleRate * secondes);
+    const tampon = ctx.createBuffer(1, n, ctx.sampleRate);
+    const d = tampon.getChannelData(0);
+    for (let i = 0; i < n; i++) {
+      d[i] = Math.random() * 2 - 1;
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = tampon;
+    src.loop = true;
+    return src;
+  }
+
+  /* courbe de saturation douce (grain du moteur) */
+  function saturation(k) {
+    const n = 1024;
+    const c = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = i * 2 / n - 1;
+      c[i] = (1 + k) * x / (1 + k * Math.abs(x));
+    }
+    return c;
+  }
+
+  function creer() {
+    essaye = true;
+    try {
+      const Contexte = window.AudioContext || window.webkitAudioContext;
+      if (!Contexte) {
+        return null;
+      }
+      const ctx = new Contexte();
+      const maitre = ctx.createGain();
+      maitre.gain.value = 0;
+      maitre.connect(ctx.destination);
+      /* moteur : oscillateurs → saturation → filtre passe-bas → gain moteur */
+      const moteur = ctx.createGain();
+      moteur.gain.value = 0;
+      const filtre = ctx.createBiquadFilter();
+      filtre.type = 'lowpass';
+      filtre.Q.value = 2.2;
+      const sature = ctx.createWaveShaper();
+      sature.curve = saturation(3);
+      const oscs = [['sawtooth', 1, 0.5], ['triangle', 0.5, 0.55], ['square', 2, 0.12]].map(([type, rapport, niveau]) => {
+        const o = ctx.createOscillator();
+        o.type = type;
+        const g = ctx.createGain();
+        g.gain.value = niveau;
+        o.connect(g);
+        g.connect(sature);
+        o.start();
+        return { o, g, rapport, niveau };
+      });
+      sature.connect(filtre);
+      filtre.connect(moteur);
+      moteur.connect(maitre);
+      /* grain de combustion (et claquement du diesel) : bruit passe-bande */
+      const grain = bruitBlanc(ctx, 2);
+      const grainFiltre = ctx.createBiquadFilter();
+      grainFiltre.type = 'bandpass';
+      grainFiltre.Q.value = 1.2;
+      const grainGain = ctx.createGain();
+      grainGain.gain.value = 0;
+      grain.connect(grainFiltre);
+      grainFiltre.connect(grainGain);
+      grainGain.connect(maitre);
+      grain.start();
+      /* électrique : sifflement */
+      const sifflet = ctx.createOscillator();
+      sifflet.type = 'sine';
+      const siffletGain = ctx.createGain();
+      siffletGain.gain.value = 0;
+      sifflet.connect(siffletGain);
+      siffletGain.connect(maitre);
+      sifflet.start();
+      /* vent et roulement : un même bruit, deux filtres */
+      const souffle = bruitBlanc(ctx, 3);
+      const vent = ctx.createBiquadFilter();
+      vent.type = 'bandpass';
+      vent.Q.value = 0.5;
+      const ventGain = ctx.createGain();
+      ventGain.gain.value = 0;
+      const route = ctx.createBiquadFilter();
+      route.type = 'lowpass';
+      route.frequency.value = 170;
+      const routeGain = ctx.createGain();
+      routeGain.gain.value = 0;
+      souffle.connect(vent);
+      vent.connect(ventGain);
+      ventGain.connect(maitre);
+      souffle.connect(route);
+      route.connect(routeGain);
+      routeGain.connect(maitre);
+      souffle.start();
+      return { ctx, maitre, moteur, filtre, oscs, grainFiltre, grainGain, sifflet, siffletGain, vent, ventGain, routeGain };
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function regler(param, valeur, temps) {
+    param.setTargetAtTime(valeur, A.ctx.currentTime, temps);
+  }
+
+  function silence() {
+    etat.actif = false;
+    if (!A) {
+      return;
+    }
+    regler(A.maitre.gain, 0, 0.08);
+    if (A.ctx.state === 'running') {
+      clearTimeout(A.veille);
+      A.veille = setTimeout(() => {
+        if (!etat.actif && A.ctx.state === 'running') {
+          A.ctx.suspend().catch(() => {});
+        }
+      }, 600);
+    }
+  }
+
+  function jouer(dt, dyn) {
+    if (!A && !essaye) {
+      A = creer();
+    }
+    if (!A) {
+      return;
+    }
+    if (A.ctx.state === 'suspended') {
+      A.ctx.resume().catch(() => {});
+    }
+    etat.actif = true;
+    const spec = MW.carSpec();
+    const g = spec.gmp;
+    const fiche = (typeof MWCARS !== 'undefined' && spec && MW.playerCar().mesh) ? MWCARS.get(MW.playerCar().mesh.userData.mdl) : null;
+    const cylindres = (fiche && fiche.eng && fiche.eng.n) || 4;
+    let sport = 0;
+    try {
+      sport = typeof MWTUNE !== 'undefined' ? Math.min(1, MWTUNE.status().fx.snd || 0) : 0;
+    } catch (e) {
+      sport = 0;
+    }
+    const v = Math.abs(dyn.u);
+    /* charge : pied sur l'accélérateur, coupée pendant un passage de rapport */
+    const pied = clamp(dyn.gaz, 0, 1) * (dyn.passage > 0 ? 0.15 : 1);
+    charge += (pied - charge) * Math.min(1, dt * 14);
+    etat.charge = charge;
+    /* limiteur de régime : coupure hachée */
+    const limiteur = !g.ev && dyn.gaz > 0.5 && dyn.rpm > g.rouge * 0.985;
+    etat.limiteur = limiteur;
+    hache += dt * 22;
+    const coupe = limiteur && Math.sin(hache * Math.PI * 2) > 0 ? 0.35 : 1;
+    /* claquement d'échappement au passage d'une boîte à double embrayage (ou pied levé à haut régime d'une sportive) */
+    if (passagePrecedent === 0 && dyn.passage > 0 && !g.ev) {
+      claque = 1;
+    }
+    claque *= Math.exp(-dt * 16);
+    passagePrecedent = dyn.passage;
+    regler(A.maitre.gain, volume, 0.08);
+    if (g.ev) {
+      const f = 180 + v * 38;
+      etat.frequence = f;
+      A.sifflet.frequency.setTargetAtTime(f, A.ctx.currentTime, 0.05);
+      regler(A.siffletGain.gain, 0.012 + 0.03 * charge * Math.min(1, v / 6), 0.06);
+      regler(A.moteur.gain, 0, 0.1);
+      regler(A.grainGain.gain, 0.006 * charge, 0.1);
+      A.grainFiltre.frequency.setTargetAtTime(3200, A.ctx.currentTime, 0.1);
+    } else {
+      const f = Math.max(20, dyn.rpm / 60 * cylindres / 2) * (1 - 0.18 * sport);
+      etat.frequence = f;
+      const t = A.ctx.currentTime;
+      for (const o of A.oscs) {
+        o.o.frequency.setTargetAtTime(f * o.rapport, t, 0.025);
+      }
+      A.oscs[1].g.gain.setTargetAtTime(0.55 + 0.4 * sport, t, 0.1);
+      const filtre = (g.diesel ? 220 : 320) + dyn.rpm * (g.diesel ? 0.12 : 0.2) + charge * (g.diesel ? 500 : 1300) - sport * 160;
+      etat.filtre = filtre;
+      A.filtre.frequency.setTargetAtTime(filtre, t, 0.04);
+      const fort = (0.05 + 0.07 * charge + 0.03 * dyn.rpm / g.rouge) * (1 + 0.7 * sport) * coupe;
+      regler(A.moteur.gain, fort, 0.03);
+      A.grainFiltre.frequency.setTargetAtTime(g.diesel ? 2400 : f * 4, t, 0.05);
+      regler(A.grainGain.gain, (g.diesel ? 0.035 : 0.012) * (0.4 + charge) * coupe + claque * (0.12 + 0.2 * sport), 0.02);
+      regler(A.siffletGain.gain, 0, 0.1);
+    }
+    /* vent et roulement */
+    const vent = 0.11 * Math.min(1.4, (v / 45) * (v / 45));
+    const roulement = 0.07 * Math.min(1, v / 30);
+    etat.vent = vent;
+    etat.roulement = roulement;
+    A.vent.frequency.setTargetAtTime(350 + v * 22, A.ctx.currentTime, 0.2);
+    regler(A.ventGain.gain, vent, 0.2);
+    regler(A.routeGain.gain, roulement, 0.2);
+  }
+
+  MW.on('tick', (dt) => {
+    if (!MW.isOpen() || !MW.carDyn) {
+      return;
+    }
+    const dyn = MW.carDyn();
+    if (!dyn.inCar || MW.paused || document.hidden) {
+      if (etat.actif) {
+        silence();
+      }
+      return;
+    }
+    jouer(Math.min(dt, 0.05), dyn);
+  });
+  MW.on('close', () => silence());
+
+  api.etat = () => Object.assign({}, etat);
+  api.volume = function (v) {
+    if (v == null) {
+      return volume;
+    }
+    volume = clamp(+v || 0, 0, 1);
+    try {
+      localStorage.setItem(CLE_VOLUME, String(volume));
+    } catch (e) { /* rien */ }
+    return volume;
+  };
+  return api;
+})();
+window.__mwson = MWSON;
 
 /* ───────────── Mode « Mécanicien » — PANNES RÉALISTES (données) ─────────────
    Données pures, chargées avant js/41 : nouvelles pièces, nouveaux modèles de travaux, et le catalogue des symptômes à diagnostiquer.
@@ -10155,7 +11371,7 @@ MW.on('start',()=>{
 MW.on('open',()=>{hideBanner();applyCar();lastGoal='';refresh();
  const c=C();if(c.emp==='fondateur'&&c.founded&&!c.t.foundHint){c.t.foundHint=1;say('Votre marque '+c.founded+' est fondée. Vous pouvez redevenir mécanicien : le Garage du Coin vous reprend.','info');}});
 MW.on('enterZone',id=>{if(id==='garage1') lastGoal='';});
-MW.on('key',k=>{if(k==='c') careerPanel();});
+MW.on('key',k=>{if(k==='c'&&!MW.player().inCar) careerPanel();}); /* [conduite] au volant, C change de vue (js/40v) */
 MW.addButton('career','Carrière (C)',careerPanel);
 MW.on('jobDone',(job,note)=>{
  if(job&&job.noir) return; /* noir : un travail au noir ne compte ni pour le tutoriel ni pour les promotions */
@@ -13574,7 +14790,8 @@ return {build};
    MWDEAL.stock()               annonces d'occasion : [{id (annonce), model, year, km, color, prix, fiche, slot (place du parking 0 à 3, ou -1)}]
    MWDEAL.hall()                les 4 voitures neuves exposées dans le hall : [{model, color}]
    MWDEAL.priceNew(car)         prix d'une voiture neuve (€) ; MWDEAL.priceUsed(car, year, km) prix d'occasion
-   MWDEAL.fiche(car)            {ch, nm, mass, drive, trans, cons, consUnit, zeroCent} (texte prêt à afficher)
+   MWDEAL.fiche(car)            {ch, nm, mass, drive, trans, cons, consUnit, zeroCent, vmax} (texte prêt à afficher ; 0 à 100 et vitesse maxi
+                                mesurés sur la physique de conduite js/40p)
    MWDEAL.buy(offre, mode)      achète une offre {kind:'neuf'|'occ', …} ; mode 'cash' | 'credit' ; renvoie {ok, raison}
    MWDEAL.trade()               valeur de reprise de la voiture actuelle (€)
    MWDEAL.testDrive(offre)      prête la voiture 3 minutes de jeu, puis rend l'ancienne
@@ -13610,15 +14827,22 @@ function priceUsed(car,year,km){
  return Math.max(Math.round(priceNew(car)*.12/50)*50,Math.round(v/50)*50);
 }
 
+const PERF={};
+function perfModele(id){
+ if(typeof MWPHYS==='undefined'||!MWPHYS.performances) return null;
+ if(!PERF[id]){try{PERF[id]=MWPHYS.performances(MWPHYS.specModele(id));}catch(e){return null;}}
+ return PERF[id];}
+
 /* consommation : litres aux 100 km (ou kWh/100 km pour une électrique) estimés d'après la masse et la puissance */
 function fiche(car){
  car=MWCARS.get(car);
  const e=car.eng,ch=e.ch;
  const cons=car.ev?11+car.mass*.0042:clamp(2.6+car.mass*.0021+ch*.011-(e.diesel?.9:0),3.4,15);
- const zero=clamp(2.4*Math.sqrt(car.mass/ch)*(car.drive==='awd'?.9:1)*2.0,2.6,16);
+ /* [conduite] 0 à 100 et vitesse maxi mesurés sur la physique de conduite (js/40p + js/40m), la même qu'au volant */
+ const perf=perfModele(car.id),zero=perf?perf.t100:clamp(1.52*Math.pow(car.mass/ch,.834),2.6,20);
  return {ch,nm:e.nm,mass:car.mass,drive:DRIVE[car.drive]||'Traction',trans:BOITE[car.gb]||'Manuelle',
   cons:(Math.round(cons*10)/10).toString().replace('.',','),consUnit:car.ev?'kWh/100 km':'l/100 km',
-  zeroCent:(Math.round(zero*10)/10).toString().replace('.',','),carb:car.ev?'Électrique':e.diesel?'Diesel':'Essence'};
+  zeroCent:(Math.round(zero*10)/10).toString().replace('.',','),vmax:perf?Math.round(perf.vmax):null,carb:car.ev?'Électrique':e.diesel?'Diesel':'Essence'};
 }
 
 /* ═══════════ 2. Neuves et occasions ═══════════ */
@@ -13755,7 +14979,7 @@ let onglet='neuf';
 function ligne(o,courant){
  const f=o.fiche,nom=nomOffre(o);
  const net=Math.max(0,o.prix-trade());
- return `<div class="mw-row"><span>${esc(nom)}<br><small>${f.ch} ch · ${f.nm} Nm · ${f.mass} kg · ${esc(f.drive)} · ${esc(f.trans)} · ${f.cons} ${f.consUnit} · 0 à 100 km/h en ${f.zeroCent} s<br>`+
+ return `<div class="mw-row"><span>${esc(nom)}<br><small>${f.ch} ch · ${f.nm} Nm · ${f.mass} kg · ${esc(f.drive)} · ${esc(f.trans)} · ${f.cons} ${f.consUnit} · 0 à 100 km/h en ${f.zeroCent} s${f.vmax?' · '+f.vmax+' km/h':''}<br>`+
   `<b>${esc(fmt(o.prix))}</b>${trade()?' · reprise déduite : '+esc(fmt(net)):''}</small></span>`+
   `${btn('essai:'+o.id,'Essai','sm ghost')}${btn('cash:'+o.id,'Acheter','sm',MW.S.money<net)}${btn('credit:'+o.id,'À crédit','sm ghost')}</div>`;
 }
@@ -16568,7 +17792,7 @@ const MWRN = (() => {
    MWR.ready()                  vrai quand plus rien n'est en préparation près du joueur ; MWR.stats() {units, built, building, maxSliceMs, walls}
    MWR.teleport(id)             téléporte le joueur au point d'arrivée d'une région ou d'un lieu de MWR.spots (administrateur, tests)
    MWR.spots                    [{id, nom, x, z, ry}] échangeurs, aire de repos et péage
-   MWR.vmFactor()               multiplicateur de vitesse maxi de la voiture (autoroute 1,7 ; nationale 1,3 ; en ville 1) lu par js/40
+   MWR.vmFactor()               multiplicateur selon la route (autoroute 1,7 ; nationale 1,3 ; ville 1) ; plus lu par js/40 (vitesse maxi réelle : js/40m)
    MWR.limitText()              « · limite 130 » affiché près du compteur */
 const MWR = (() => {
   const T = THREE, D = MWD, PI = Math.PI, hyp = Math.hypot;
@@ -22212,7 +23436,7 @@ function nextCross(c){
  const co=c.o===0?RX:RZ;let best=null;
  for(let k=0;k<3;k++){const dd=c.dir*(co[k]-c.s);if(dd>0&&(!best||dd<best.dd)) best={k,c:co[k],dd};}
  return best;}
-function offCar(c){c.on=false;c.keep=false;c.wall[0]=c.wall[1]=1e6;c.wall[2]=c.wall[3]=1e6+1;
+function offCar(c){c.on=false;c.keep=false;c.choc=null;/* [conduite] écart de choc (js/40p) oublié */c.wall[0]=c.wall[1]=1e6;c.wall[2]=c.wall[3]=1e6+1;
  for(const id in carM.body) zeroM(carM.body[id].instanceMatrix.array,c.i);
  for(let j=0;j<4;j++){zeroM(carM.wheels.instanceMatrix.array,c.i*4+j);zeroM(carM.lights.instanceMatrix.array,c.i*4+j);}
  zeroM(carM.glow.instanceMatrix.array,c.i);}
@@ -22470,6 +23694,7 @@ function reconcile(){
    la voiture de la rue, si elle est plus légère, est davantage repoussée (déplacement ≈ variation de vitesse × 0,12 s, au plus 1 m). */
 let vitesseAvant=0;
 function repousserVoiture(c){
+ if(c.choc) return; /* [conduite] déjà poussée par js/40p (MWPHYS.chocsVehicules) */
  const etat=MWPHYS.state(pcar.x,pcar.z,pcar.ry);
  etat.u=Math.sign(pcar.speed||vitesseAvant)*Math.max(Math.abs(pcar.speed),Math.abs(vitesseAvant));
  const ca=Math.sin(c.ry),cb=Math.cos(c.ry);
@@ -22511,7 +23736,7 @@ function onTick(dt){
    carM.glow.visible=night>.04;carM.glow.material.opacity=Math.min(.75,night*.8);}
   buildCircles();
   for(const p of peds) if(p.on){updPed(p,dt);writePed(p);}
-  for(const c of cars) if(c.on){updCar(c,dt);if(c.on) writeCar(c);}
+  for(const c of cars) if(c.on){updCar(c,dt);if(c.on){if(MWPHYS.avancerChoc&&MWPHYS.avancerChoc(c,dt,true)) c.hold=Math.max(c.hold,.3);writeCar(c);}} /* [conduite] écart de choc (js/40p) */
   hitCheck();
   for(const k in pedM) pedM[k].instanceMatrix.needsUpdate=true;
   for(const id in carM.body) carM.body[id].instanceMatrix.needsUpdate=true;
@@ -22543,6 +23768,10 @@ const api={
  density:h=>[interp(PD,h),interp(CD,h)],
  dump:()=>({g:!!G,tl:!!tlA})};
 api.fleet=()=>fleet.map(m=>({id:m.id,L:m.L,W:m.W,H:m.H,arch:m.arch}));   /* modèles de la circulation (test) */
+/* [conduite] les voitures de la rue sont des véhicules poussables : js/40p répartit les chocs selon les masses */
+if(MWPHYS.ajouterVehicules) MWPHYS.ajouterVehicules({liste:()=>cars,apres:c=>writeCar(c),
+ decrire:(c,d)=>{d.x=c.on&&c.model?c.x:1e9;d.z=c.z;d.ry=c.ry;d.L=c.L;d.W=c.W;d.m=(c.model&&c.model.mass)||1200;
+  d.vx=Math.sin(c.ry)*c.v+(c.choc?c.choc.vx:0);d.vz=Math.cos(c.ry)*c.v+(c.choc?c.choc.vz:0);d.absolu=true;}});
 window.__mwvie=api;
 return api;
 })();
@@ -23525,7 +24754,8 @@ return api;})();
    Voitures (carKey = identifiant de la voiture du joueur, MWC.getCar().id)
      MWTUNE.cfg(key)                configuration de tuning de la voiture {p:{emplacement:pièce}, paint, wrap, wheels, h, stiff, neon}
      MWTUNE.spec(modelId)           fiche de base {ch, nm, mass, rpm, asp, drive, ev, gb, inch…} d'un modèle MWCARS
-     MWTUNE.stats(modelId,cfg)      {ch, nm, mass, t100, vmax, grip, brake, rel, db, drv:{vm,acc,brk,turn,eng}, legal:[infractions], gc, …} calculées
+     MWTUNE.stats(modelId,cfg)      {ch, nm, mass, t100, vmax, grip, brake, rel, db, drv:{vm,acc,brk,turn,eng,demul,trainee,appui,nm}, legal:[infractions], gc, …}
+                                    calculées ; t100 et vmax sont mesurés sur la physique de conduite (js/40p) ; drv.vm = vitesse maxi réelle (m/s)
      MWTUNE.fit(modelId,cfg,partId) {ok, why[]} la pièce est-elle montable (moteur, prérequis, emplacement) ?
      MWTUNE.price(modelId,partId)   prix de la pièce pour cette voiture ; MWTUNE.quoteOf(items,…) devis
      MWTUNE.install(partId,opt)     achète et pose une pièce sur SA voiture (argent, temps, niveau) → {ok,msg} ; MWTUNE.remove(slot) la dépose ; MWTUNE.setStyle(kind,val) peinture, jantes…
@@ -23712,8 +24942,21 @@ let stats=function(model,cfg){
  const vreal=Math.min(320,30*Math.pow(ch,.4))*(1+fx.vm)*(1-fx.drag),vreal0=Math.min(320,30*Math.pow(ch0,.4));
  const legal=legalOf(sp,cfg,fx,{db,gcN,ch,ch0});
  const drv={vm:R2(vmax),acc:R2(accel),brk:R2(brake),turn:R2(turnK),eng:1};
+ /* [conduite] js/40p + js/40m : 0 à 100 et vitesse maxi mesurés sur la vraie physique ; drv.vm devient la vitesse maxi réelle (m/s) */
+ const reel=perfPhys(model,{ch,nm,mass,grip:gripT+fx.df,trac:fx.trac,gc:gcN,turn:turnK,brk:brake,demul:1+fx.vm,trainee:fx.drag,appui:fx.df,libre:cfg.p.ecu?1:0}),
+  reel0=perfPhys(model,{});
+ if(reel&&reel0){drv.vm=R2(reel.vmax/3.6*1.02);drv.demul=R2(1+fx.vm);drv.trainee=fx.drag;drv.appui=fx.df;drv.nm=Math.round(nm);drv.libre=cfg.p.ecu?1:0;
+  return {ch:Math.round(ch),nm:Math.round(nm),mass:Math.round(mass),t100:R2(reel.t100),t100s:R2(reel0.t100),vmax:Math.round(reel.vmax),vmax0:Math.round(reel0.vmax),
+   grip:R2(gripT+fx.df),brake:R2(brake),turn:R2(turnK),rel:R,rel0:rel,db:Math.round(db),gc:R2(gcN),drv,legal,fx,over:R2(over),sp,cap:Math.round(cap),pwr:R2(ch/mass*1000)};}
  return {ch:Math.round(ch),nm:Math.round(nm),mass:Math.round(mass),t100:R2(t100),t100s:R2(t100s),vmax:Math.round(vreal),vmax0:Math.round(vreal0),grip:R2(gripT+fx.df),brake:R2(brake),turn:R2(turnK),rel:R,rel0:rel,db:Math.round(db),gc:R2(gcN),
   drv,legal,fx,over:R2(over),sp,cap:Math.round(cap),pwr:R2(ch/mass*1000)};}
+/* performances mesurées par la physique de conduite (js/40p), mémorisées par modèle et réglages */
+const PMEMO=new Map();
+function perfPhys(model,o){
+ if(typeof MWPHYS==='undefined'||!MWPHYS.performances||!carOf(model)) return null;
+ const k=model+'|'+JSON.stringify(o);let r=PMEMO.get(k);
+ if(!r){try{r=MWPHYS.performances(MWPHYS.specModele(model,o));}catch(e){return null;}if(PMEMO.size>300) PMEMO.clear();PMEMO.set(k,r);}
+ return r;}
 const SMEMO=new Map();
 const stats0=stats;
 stats=(model,cfg)=>{cfg=cfg||cfgOf();const k=model+'|'+JSON.stringify(cfg);let r=SMEMO.get(k);if(!r){r=stats0(model,cfg);if(SMEMO.size>300) SMEMO.clear();SMEMO.set(k,r);}return r;};
@@ -24078,7 +25321,8 @@ function refreshDrv(){
  const Reff=relEff(key);if(Reff<30&&!pn) eng*=clamp(.6+Reff/75,.6,1);
  D.vm=vm;D.acc=b.acc;D.brk=b.brk;D.turn=b.turn;D.eng=eng;
  /* [physique] js/40p : masse réelle (allègement compris), puissance, adhérence des pneus, autobloquant et garde au sol alimentent le modèle de conduite */
- D.mass=st.mass;D.ch=st.ch;D.grip=st.grip;D.trac=st.fx.trac||0;D.gc=st.gc;}
+ D.mass=st.mass;D.ch=st.ch;D.grip=st.grip;D.trac=st.fx.trac||0;D.gc=st.gc;
+ D.nm=st.nm;D.demul=b.demul||1;D.trainee=b.trainee||0;D.appui=b.appui||0;D.libre=b.libre||0;}
 api.refreshDrv=refreshDrv;
 api.drive=()=>Object.assign({},MW.drv);
 api.status=()=>stats(modelOfCur(),cfgOf(keyOf()));
@@ -24176,6 +25420,7 @@ function soundTick(dt){
  const f=(34+v*3.4)*(1-.38*snd)*(t.panne[keyOf()]?.8:1);
  sndNow={f:Math.round(f*10)/10,gain:on?(.025+.03*Math.min(1,v/12)+.02*snd):0,snd:R2(snd)};
  if(!AU&&!on) return;
+ if(typeof MWSON!=='undefined') return; /* [conduite] js/40w synthétise le vrai son du moteur (régime, rapports) ; sndNow reste lu par les tests */
  const a=audio();if(!a) return;
  try{if(a.c.state==='suspended'&&on) a.c.resume();
   const tm=a.c.currentTime;a.o1.frequency.setTargetAtTime(f,tm,.06);a.o2.frequency.setTargetAtTime(f*.5,tm,.06);a.f.frequency.setTargetAtTime(240+420*(1-.5*snd)+v*12,tm,.1);a.g.gain.setTargetAtTime(sndNow.gain,tm,.1);}catch(e){}}
@@ -26824,6 +28069,7 @@ const MWPOL = (() => {
         patrouiller(u, pas);
         repousser(u);
       }
+      if (u.choc && MWPHYS.avancerChoc) MWPHYS.avancerChoc(u, pas, false);   /* [conduite] voiture poussée par un choc (js/40p) */
       mettreAJourRect(u);
       clignoter(u, tempsJeu);
     }
@@ -26870,6 +28116,17 @@ const MWPOL = (() => {
   MW.on('close', () => {
     sirene(0.1, null);
   });
+  /* [conduite] les voitures de police encaissent les chocs selon leur masse (js/40p) */
+  if (MWPHYS.ajouterVehicules) {
+    MWPHYS.ajouterVehicules({
+      liste: () => unites,
+      decrire: (u, d) => Object.assign(d, {
+        x: u.x, z: u.z, ry: u.ry, L: u.spec.L, W: u.spec.W, m: 1550, absolu: false,
+        vx: Math.sin(u.ry) * u.v + (u.choc ? u.choc.vx : 0), vz: Math.cos(u.ry) * u.v + (u.choc ? u.choc.vz : 0),
+      }),
+      apres: (u) => mettreAJourRect(u),
+    });
+  }
   return api;
 })();
 window.__mwpol = MWPOL;
@@ -27875,6 +29132,9 @@ const MWDEP = (() => {
     g.add(homme);
     MW.scene.add(g);
     scene = { g, voiture: voitureMesh, feux, tri, homme, bras, hood: voitureMesh.getObjectByName('hood'), cables: null, t: 0, ha: 0, roue: null };
+    /* [conduite] caisse poussable par la voiture du joueur (js/40p) */
+    const fiche = typeof MWCARS !== 'undefined' && a.mod[3] ? MWCARS.get(a.mod[3]) : null;
+    scene.corps = { x: a.x, z: a.z, ry: a.ry, L, W, m: (fiche && fiche.mass) || 1200 };
     scene.ha = a.capotOuvert ? -1 : 0;
     if (scene.hood) scene.hood.rotation.x = scene.ha;
     appliquerPanneVisuelle(a);
@@ -27895,10 +29155,30 @@ const MWDEP = (() => {
     MW.scene.remove(scene.g);
     scene = null;
   }
+  /* [conduite] la voiture en panne a été poussée (js/40p) : la caisse et ses feux de détresse suivent, l'interaction aussi */
+  function suivreCorps(a) {
+    const c = scene.corps;
+    const dx = c.x - scene.voiture.position.x;
+    const dz = c.z - scene.voiture.position.z;
+    scene.voiture.position.set(c.x, 0, c.z);
+    scene.voiture.rotation.y = c.ry;
+    for (const b of scene.feux) {
+      b.position.x += dx;
+      b.position.z += dz;
+    }
+    if (a) {
+      a.x = c.x;
+      a.z = c.z;
+    }
+  }
   function animerScene(dt) {
     if (!scene) return;
     const a = actif();
     scene.t += dt;
+    if (scene.corps.choc && MWPHYS.avancerChoc) {
+      MWPHYS.avancerChoc(scene.corps, dt, false);
+      suivreCorps(a);
+    }
     const on = Math.sin(scene.t * 7) > 0;
     matClignote.color.setHex(on ? 0xffa000 : 0x331a00);
     scene.bras.rotation.z = -2.5 + Math.sin(scene.t * 5) * 0.45;
@@ -28448,6 +29728,14 @@ const MWDEP = (() => {
     if (a && inter) ancrerInteraction();
   });
   creerInteraction();
+  /* [conduite] la voiture en panne encaisse les chocs selon sa masse (js/40p) */
+  if (MWPHYS.ajouterVehicules) {
+    MWPHYS.ajouterVehicules({
+      liste: () => (scene && scene.corps ? [scene.corps] : []),
+      decrire: (c, d) => Object.assign(d, { x: c.x, z: c.z, ry: c.ry, L: c.L, W: c.W, m: c.m, vx: c.choc ? c.choc.vx : 0, vz: c.choc ? c.choc.vz : 0, absolu: false }),
+      apres: () => suivreCorps(actif()),
+    });
+  }
   window.__mwdep = api;
   return api;
 })();

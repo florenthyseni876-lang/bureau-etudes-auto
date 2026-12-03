@@ -1091,6 +1091,7 @@ const MWPOL = (() => {
         patrouiller(u, pas);
         repousser(u);
       }
+      if (u.choc && MWPHYS.avancerChoc) MWPHYS.avancerChoc(u, pas, false);   /* [conduite] voiture poussée par un choc (js/40p) */
       mettreAJourRect(u);
       clignoter(u, tempsJeu);
     }
@@ -1137,6 +1138,17 @@ const MWPOL = (() => {
   MW.on('close', () => {
     sirene(0.1, null);
   });
+  /* [conduite] les voitures de police encaissent les chocs selon leur masse (js/40p) */
+  if (MWPHYS.ajouterVehicules) {
+    MWPHYS.ajouterVehicules({
+      liste: () => unites,
+      decrire: (u, d) => Object.assign(d, {
+        x: u.x, z: u.z, ry: u.ry, L: u.spec.L, W: u.spec.W, m: 1550, absolu: false,
+        vx: Math.sin(u.ry) * u.v + (u.choc ? u.choc.vx : 0), vz: Math.cos(u.ry) * u.v + (u.choc ? u.choc.vz : 0),
+      }),
+      apres: (u) => mettreAJourRect(u),
+    });
+  }
   return api;
 })();
 window.__mwpol = MWPOL;

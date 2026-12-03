@@ -55,6 +55,12 @@ Le scénario `50-meca-depannage.js` couvre le dépannage (js/63 et js/63b) : E a
 
 Le scénario `50-meca-regions.js` couvre les régions (js/45r…) : régions, lieux, biens à vendre et limitations de vitesse présents ; démarrage sans rien construire ; grande carte (monde et chaque région) et mini-carte ; guidage entre régions ; téléportation de l'administrateur ; autoroute A2 puis A1 (avec péage) parcourues en voiture par un pilote automatique qui presse les touches ; aucune tranche de préparation de plus de 60 ms ni image dépassant de 100 ms les images normales ; voitures à 130, 80 et 50 km/h selon la route, circulation spontanée sur les voies, piétons des Pins ; appels de dessin sous 300 dans chaque région. Il affiche aussi le temps de démarrage et la mémoire. Les scénarios `40-meca-routes-libres` et `44-meca-textures` construisent d'abord toutes les régions (`MWR.buildAll()`) : rien sur leurs chaussées, pas de faces confondues.
 
+Les scénarios de conduite : `47-meca-physique` (freinage, braquage, rebond, collision exacte), `48-meca-conduite` (masse, puissance, transmission, tuning,
+roulis), `50-meca-aides` (aides à la conduite, accélérer en virage de série et préparé), `52-meca-performances` (0 à 100 et vitesse maxi de cinq voitures
+comparés aux chiffres constructeur, boîte, compteurs, son, champ de vision, lignes de vitesse, vues de la touche C, accélérer en braquant après préparation,
+au clavier) et `52-meca-chocs` (le joueur pousse une citadine arrêtée de la circulation qui glisse puis repart, tape un utilitaire lourd, rotation d'un
+choc décentré, choc fort qui arrête le conducteur). Les captures vont dans `BEA_CAPTURES`.
+
 Un scénario échoue dès qu'une erreur JavaScript (`pageerror`) ou une erreur de console apparaît,
 même si ses étapes ont réussi.
 

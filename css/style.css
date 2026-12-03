@@ -1059,6 +1059,11 @@ html.phone-land .mw-prompt{bottom:34%;font-size:14px;padding:6px 12px}
 html.phone-land .mw-toasts{width:min(420px,44%)}html.phone-land .mw-t{font-size:12.5px;padding:6px 10px}
 html.phone-land .mw-pb{font-size:13px;padding:8px 12px 10px}html.phone-land .mw-ph{padding:6px 12px}html.phone-land .mw-ph h2{font-size:18px}
 html.phone-land .mw-speed{font-size:22px;bottom:8px}
+/* conduite (js/40v) : lignes de vitesse, vignettage, compteurs à aiguille */
+.mw-vitesse{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.mw-vignette{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 46%,transparent 52%,rgba(4,8,14,.55) 100%)}
+.mw-compteurs{position:absolute;right:max(14px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));width:300px;height:150px;pointer-events:none}
+html.phone-land .mw-compteurs{right:50%;transform:translateX(50%);bottom:40px;width:200px;height:100px}
 html.phone-land .mw-leg{display:none}
 
 /* ───── Mode Mécanicien — Travaux (clients, pièces, inventaire, carnet) ───── */

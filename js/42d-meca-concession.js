@@ -14,7 +14,8 @@
    MWDEAL.stock()               annonces d'occasion : [{id (annonce), model, year, km, color, prix, fiche, slot (place du parking 0 à 3, ou -1)}]
    MWDEAL.hall()                les 4 voitures neuves exposées dans le hall : [{model, color}]
    MWDEAL.priceNew(car)         prix d'une voiture neuve (€) ; MWDEAL.priceUsed(car, year, km) prix d'occasion
-   MWDEAL.fiche(car)            {ch, nm, mass, drive, trans, cons, consUnit, zeroCent} (texte prêt à afficher)
+   MWDEAL.fiche(car)            {ch, nm, mass, drive, trans, cons, consUnit, zeroCent, vmax} (texte prêt à afficher ; 0 à 100 et vitesse maxi
+                                mesurés sur la physique de conduite js/40p)
    MWDEAL.buy(offre, mode)      achète une offre {kind:'neuf'|'occ', …} ; mode 'cash' | 'credit' ; renvoie {ok, raison}
    MWDEAL.trade()               valeur de reprise de la voiture actuelle (€)
    MWDEAL.testDrive(offre)      prête la voiture 3 minutes de jeu, puis rend l'ancienne
@@ -50,15 +51,22 @@ function priceUsed(car,year,km){
  return Math.max(Math.round(priceNew(car)*.12/50)*50,Math.round(v/50)*50);
 }
 
+const PERF={};
+function perfModele(id){
+ if(typeof MWPHYS==='undefined'||!MWPHYS.performances) return null;
+ if(!PERF[id]){try{PERF[id]=MWPHYS.performances(MWPHYS.specModele(id));}catch(e){return null;}}
+ return PERF[id];}
+
 /* consommation : litres aux 100 km (ou kWh/100 km pour une électrique) estimés d'après la masse et la puissance */
 function fiche(car){
  car=MWCARS.get(car);
  const e=car.eng,ch=e.ch;
  const cons=car.ev?11+car.mass*.0042:clamp(2.6+car.mass*.0021+ch*.011-(e.diesel?.9:0),3.4,15);
- const zero=clamp(2.4*Math.sqrt(car.mass/ch)*(car.drive==='awd'?.9:1)*2.0,2.6,16);
+ /* [conduite] 0 à 100 et vitesse maxi mesurés sur la physique de conduite (js/40p + js/40m), la même qu'au volant */
+ const perf=perfModele(car.id),zero=perf?perf.t100:clamp(1.52*Math.pow(car.mass/ch,.834),2.6,20);
  return {ch,nm:e.nm,mass:car.mass,drive:DRIVE[car.drive]||'Traction',trans:BOITE[car.gb]||'Manuelle',
   cons:(Math.round(cons*10)/10).toString().replace('.',','),consUnit:car.ev?'kWh/100 km':'l/100 km',
-  zeroCent:(Math.round(zero*10)/10).toString().replace('.',','),carb:car.ev?'Électrique':e.diesel?'Diesel':'Essence'};
+  zeroCent:(Math.round(zero*10)/10).toString().replace('.',','),vmax:perf?Math.round(perf.vmax):null,carb:car.ev?'Électrique':e.diesel?'Diesel':'Essence'};
 }
 
 /* ═══════════ 2. Neuves et occasions ═══════════ */
@@ -195,7 +203,7 @@ let onglet='neuf';
 function ligne(o,courant){
  const f=o.fiche,nom=nomOffre(o);
  const net=Math.max(0,o.prix-trade());
- return `<div class="mw-row"><span>${esc(nom)}<br><small>${f.ch} ch · ${f.nm} Nm · ${f.mass} kg · ${esc(f.drive)} · ${esc(f.trans)} · ${f.cons} ${f.consUnit} · 0 à 100 km/h en ${f.zeroCent} s<br>`+
+ return `<div class="mw-row"><span>${esc(nom)}<br><small>${f.ch} ch · ${f.nm} Nm · ${f.mass} kg · ${esc(f.drive)} · ${esc(f.trans)} · ${f.cons} ${f.consUnit} · 0 à 100 km/h en ${f.zeroCent} s${f.vmax?' · '+f.vmax+' km/h':''}<br>`+
   `<b>${esc(fmt(o.prix))}</b>${trade()?' · reprise déduite : '+esc(fmt(net)):''}</small></span>`+
   `${btn('essai:'+o.id,'Essai','sm ghost')}${btn('cash:'+o.id,'Acheter','sm',MW.S.money<net)}${btn('credit:'+o.id,'À crédit','sm ghost')}</div>`;
 }

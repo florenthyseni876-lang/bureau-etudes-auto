@@ -3,6 +3,7 @@ const { attendre, attendreVisible, cliquer, verifier } = require('../outils.js')
 
 // Mode Mécanicien (aides à la conduite) : avec les aides (par défaut), slalom et virage à 50 et 90 km/h au clavier simulé sans perte de
 // contrôle, freinage stable en ligne droite ; sans aides, une propulsion puissante glisse mais se rattrape ; le réglage est dans le menu.
+// Avec les aides, on accélère en virage (l'anti-patinage ne retire que l'adhérence que le virage demande), de série et après préparation.
 module.exports = async function mecaAides(page, env) {
   await page.goto(env.url);
   await attendreVisible(page, '#hMeca', "le bouton « Carrière de mécanicien » est absent de l'accueil");
@@ -92,7 +93,26 @@ module.exports = async function mecaAides(page, env) {
       }
       P.step(s, m3, { gaz, volant, frein: false, aides: false }, .01);
     }
-    return { aides, sans, avec, rattrape: Math.abs(s.w), reaction };
+    // accélérer en virage (comme dans un jeu de course) : pied au plancher et volant au clavier tout d'un côté, depuis 30 km/h,
+    // la voiture prend de la vitesse ET tourne, de série et préparée (+40 % de puissance, semi-slicks, allègement, autobloquant)
+    const enVirage = (id, prepa) => {
+      const f = MWCARS.get(id);
+      const drv = prepa ? { ch: f.eng.ch * 1.4, nm: f.eng.nm * 1.35, mass: f.mass - 90, grip: 1.32, trac: .1, turn: 1.37, brk: 1.5 } : {};
+      const p = P.specModele(id, drv);
+      const e = P.state(0, 0, 0);
+      e.u = 30 / 3.6;
+      let wMax = 0;
+      for (let t = 0; t < 3; t += .01) {
+        P.step(e, p, { gaz: 1, volant: 1, frein: false, aides: true }, .01);
+        wMax = Math.max(wMax, Math.abs(e.w));
+      }
+      return { kmh: e.u * 3.6, cap: Math.abs(e.ry) * 180 / Math.PI, wMax };
+    };
+    const virages = {};
+    for (const id of ['clio4', 'golfgti', 'bmw320d', 'm3g80', 'xc60', 'zoe']) {
+      virages[id] = { serie: enVirage(id, false), prepa: enVirage(id, true) };
+    }
+    return { aides, sans, avec, rattrape: Math.abs(s.w), reaction, virages };
   });
 
   for (const nom of Object.keys(r.aides)) {
@@ -107,6 +127,14 @@ module.exports = async function mecaAides(page, env) {
   verifier(r.sans.wMax > 5, `sans aides, la propulsion de 480 ch devrait glisser (dérive ${r.sans.wMax.toFixed(1)} m/s)`);
   verifier(r.avec.wMax < 3, `avec les aides, la même voiture reste contrôlable (dérive ${r.avec.wMax.toFixed(1)} m/s)`);
   verifier(r.reaction != null && r.rattrape < 1.5, `sans aides, le contre-braquage ne rattrape pas la glisse (dérive finale ${r.rattrape.toFixed(1)} m/s)`);
+
+  for (const id of Object.keys(r.virages)) {
+    for (const k of ['serie', 'prepa']) {
+      const v = r.virages[id][k];
+      verifier(v.kmh > 45 && v.cap > 45 && v.wMax < 2.2,
+        `${id} (${k}) : pied au plancher en braquant, la voiture doit accélérer et tourner (${v.kmh.toFixed(0)} km/h après 3 s, cap ${v.cap.toFixed(0)}°)`);
+    }
+  }
 
   // le réglage du menu : aides activées par défaut, désactivables, mémorisées
   verifier(await page.evaluate(() => __mw.aides.on), 'les aides à la conduite ne sont pas activées par défaut');
