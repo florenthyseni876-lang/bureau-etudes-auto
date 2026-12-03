@@ -334,7 +334,7 @@ const MWRN = (() => {
     const rb = Ri - 0.75;
     for (let i = 0; i < 36; i++) {
       const a0 = i / 36 * PI * 2, a1 = (i + 1) / 36 * PI * 2;
-      RT.segCol(h.walls, [h.cx + Math.cos(a0) * rb, h.cz + Math.sin(a0) * rb], [h.cx + Math.cos(a1) * rb, h.cz + Math.sin(a1) * rb], 0.3);
+      RT.segCol(h.walls, [h.cx + Math.cos(a0) * rb, h.cz + Math.sin(a0) * rb], [h.cx + Math.cos(a1) * rb, h.cz + Math.sin(a1) * rb], 0.3).equip = true;
     }
   };
 

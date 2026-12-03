@@ -208,7 +208,7 @@ const MWRT = (() => {
     lineBoxes(P, off, Object.assign({ step: 4 }, o), (x, z, l, ry, a, b) => {
       pl.box(0.12, 0.32, l + 0.02, x, 0.62, z, o.col == null ? 0xb9bdc2 : o.col, ry);
       dt.box(0.1, 0.62, 0.1, a[0], 0.31, a[1], 0x5a5f66, ry);
-      if (o.cols) api.segCol(o.cols, a, b, 0.1);
+      if (o.cols) api.segCol(o.cols, a, b, 0.1).equip = true;   /* équipement de la route (voir 40-meca-routes-libres) */
     });
   };
   /* muret ; o.cols : liste où ajouter ses colliders (segments) */
@@ -217,7 +217,7 @@ const MWRT = (() => {
     const pl = D.B(o.layer || 'core', o.mat || 'conc');
     lineBoxes(P, off, Object.assign({ step: 6 }, o), (x, z, l, ry, a, b) => {
       pl.box(larg, h, l + 0.04, x, h / 2, z, col == null ? 0xc9c9c4 : col, ry);
-      if (o.cols) api.segCol(o.cols, a, b, larg / 2);
+      if (o.cols) api.segCol(o.cols, a, b, larg / 2).equip = true;
     });
   };
 

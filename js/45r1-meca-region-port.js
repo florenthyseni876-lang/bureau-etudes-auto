@@ -106,8 +106,8 @@
               }
               pl.box(7.6, 1.2, 1.0, gx, 17.6, gz, 0xd8c020);
             }
-            pl.box(1.2, 1.2, ny * 2.5 + 4.2, gx - 3, 17.6, cz0 + ny * 1.25, 0xd8c020);
-            pl.box(1.2, 1.2, ny * 2.5 + 4.2, gx + 3, 17.6, cz0 + ny * 1.25, 0xd8c020);
+            pl.box(1.2, 1.2, ny * 2.5 + 4.2, gx - 3, 17.7, cz0 + ny * 1.25, 0xd8c020);   /* 10 cm plus haut : pas de face confondue */
+            pl.box(1.2, 1.2, ny * 2.5 + 4.2, gx + 3, 17.7, cz0 + ny * 1.25, 0xd8c020);
             pl.box(3, 2.2, 3, gx, 16, cz0 + ny * 1.25, 0x3a3f46);
           }
         }

@@ -201,7 +201,7 @@ const MWRV = (() => {
             pl.box(hw * 2 / n2, 0.28, 0.08, x, 0.95, z, i % 2 ? 0xf2f2ee : 0xc4161c, ry);
           }
           for (const q of [a, b]) pl.box(0.12, 1.1, 0.12, q[0], 0.55, q[1], 0x5a5f66, ry);
-          RT.segCol(U.walls, a, b, 0.15);
+          RT.segCol(U.walls, a, b, 0.15).equip = true;   /* barrière de fin de route : sur la chaussée, après le bout des voies */
           const sg = e.P.pos(atB ? s - 4 : s + 4, (atB ? 1 : -1) * (hw + 0.8));
           RT.sign(sg[0], sg[1], atB ? ry + PI : ry, 0.8, 0.8, sansIssue, { y: 2.0, texW: 128 });
           /* buissons derrière la barrière */
@@ -238,7 +238,7 @@ const MWRV = (() => {
       MWR.addUnit({
         id: 'bord-' + ci + '-' + k, box: bx, region: 'route',
         build: function* (U) {
-          const pl = D.B('core', 'plain'), wd = D.B('core', 'wood'), far = D.B('far', 'plain'), rnd = D.rng(ci * 1000 + k * 37 + 5);
+          const pl = D.B('core', 'plain'), wd = D.B('core', 'wood'), far = D.B('far', 'grass'), rnd = D.rng(ci * 1000 + k * 37 + 5);   /* collines : sol */
           const ox = C.out[0], oz = C.out[1], ry = Math.atan2(ux, uz);
           /* clôture : piquets tous les 3 m, deux lisses ; un collider mince par morceau hors de la mer */
           let runA = null;

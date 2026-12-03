@@ -41,8 +41,9 @@ const MWRD = (() => {
     if (x < belt.x0 + 20 + m || x > belt.x1 - 20 - m || z < belt.z0 + 20 + m || z > belt.z1 - 20 - m) return false;
     return !bordRoute(x, z, m);
   };
-  /* hauteur du sol : la ville a son propre sol (face haute à 0, 1 400 m de côté), le reste du monde est à −0,12 m */
-  const sol = (x, z) => (Math.abs(x) < 698 && Math.abs(z) < 698 ? 0 : -0.12);
+  /* base des objets : la ville a son propre sol (face haute à 0, 1 400 m de côté) ; ailleurs le sol du monde est à −0,12 m, mais comme
+     les bâtiments des régions on pose tout à −0,01 m (rien d'enfoui sous −0,02 m : test 44-meca-textures) */
+  const sol = (x, z) => (Math.abs(x) < 698 && Math.abs(z) < 698 ? 0 : -0.01);
 
   /* ═══════════ Autoroute ═══════════ */
   const BLEU = { bg: '#1d4f9a', fg: '#fff' };
@@ -63,6 +64,7 @@ const MWRD = (() => {
       const q = at(o);
       pl.box(0.45, 7.2, 0.45, q[0], 3.6, q[1], 0x9aa0a8, R.ry); pl.box(0.9, 0.3, 0.9, q[0], 0.15, q[1], 0xb8b8b0, R.ry);
       MWRV.rotBox(U.walls, q, 0.5, 0.5, R.ry);
+      for (let i = U.walls.length - 4; i < U.walls.length; i++) U.walls[i].equip = true;   /* pied dans le terre-plein : équipement de la route */
     }
     const m = at(7.7);
     for (const y of [6.5, 7.4]) pl.box(0.25, 0.25, 12.8, m[0], y, m[1], 0x9aa0a8, R.ry + PI / 2);
@@ -86,13 +88,19 @@ const MWRD = (() => {
     }
   }
   /* mur antibruit à droite (sd = +1) ou à gauche du tronçon, entre s0 et s1 : poteaux, panneaux de bois et soubassement béton */
-  function antibruit(e, s0, s1, sd, cols) {
+  function antibruit(e, s0, s1, sd, cols, dernier) {
     const off = sd * 15.4;
-    RT.wall(e.P, off, 1.0, 0.3, 0xbab6ac, { s0, s1, mat: 'conc', cols });
-    RT.wall(e.P, off, 3.8, 0.18, 0x8a6a4a, { s0, s1, mat: 'wood', step: 4 });
-    for (let s = s0; s <= s1; s += 4) {
-      const q = e.P.pos(s, off), t = e.P.tan(s);
-      D.B('core', 'plain').box(0.3, 4.0, 0.3, q[0], 2.0, q[1], 0x5a6068, Math.atan2(t[0], t[1]));
+    /* entre deux poteaux : soubassement de béton (0 à 1 m) et panneau de bois posé dessus (1,02 à 3,82 m) ; leurs bouts sont pris dans
+       les poteaux, plus larges : aucune face confondue */
+    const wd = D.B('core', 'wood'), pl = D.B('core', 'plain'), cn = D.B('core', 'conc'), n = Math.max(1, Math.ceil((s1 - s0) / 4));
+    for (let i = 0; i < n; i++) {
+      const sa = s0 + (s1 - s0) * i / n, sb = s0 + (s1 - s0) * (i + 1) / n, a = e.P.pos(sa, off), b = e.P.pos(sb, off);
+      const l = hyp(b[0] - a[0], b[1] - a[1]), ry = Math.atan2(b[0] - a[0], b[1] - a[1]);
+      cn.box(0.3, 1.0, l - 0.36, (a[0] + b[0]) / 2, 0.5, (a[1] + b[1]) / 2, 0xbab6ac, ry);
+      wd.box(0.18, 2.8, l - 0.36, (a[0] + b[0]) / 2, 2.42, (a[1] + b[1]) / 2, 0x8a6a4a, ry);
+      RT.segCol(cols, a, b, 0.2);
+      pl.box(0.38, 4.0, 0.38, a[0], 2.03, a[1], 0x5a6068, ry);
+      if (i === n - 1 && dernier) pl.box(0.38, 4.0, 0.38, b[0], 2.03, b[1], 0x5a6068, ry);   /* le dernier poteau (pas à une coupure de tuile) */
     }
   }
   /* pont de chemin agricole au-dessus de l'autoroute : tablier à 6,8 m, piles, remblais en gradins (solides) */
@@ -147,7 +155,7 @@ const MWRD = (() => {
       }
       for (const [a, b] of ANTIBRUIT[e.id] || []) {
         const sa = Math.max(s0, a < 0 ? e.len + a : a), sb = Math.min(s1, b < 0 ? e.len + b : b);
-        if (sb - sa > 4) for (const sd of [1, -1]) antibruit(e, sa, sb, sd, U.walls);
+        if (sb - sa > 4) for (const sd of [1, -1]) antibruit(e, sa, sb, sd, U.walls, sb === (b < 0 ? e.len + b : b));
       }
       if (PONTS[e.id] != null && dans(PONTS[e.id])) pont(e, PONTS[e.id], U);
       yield;
@@ -241,7 +249,7 @@ const MWRD = (() => {
     }
     U.col(x + 6, z + 12, 3.6, 2.4);
     /* cour en gravier */
-    D.B('core', 'gravel').box(44, 0.04, 30, x + 6, y0 + 0.045, z + 3, 0xffffff);
+    D.B('core', 'gravel').quad(44, 30, x + 6, y0 + 0.03, z + 3, 0, 0xffffff, [0, 0, 44 / 3, 10], -PI / 2);
   }
   /* rectangle entièrement libre : grille de points tous les 10 m au plus (bords compris) */
   function rectLibre(x0, z0, x1, z1, m) {
@@ -264,12 +272,12 @@ const MWRD = (() => {
         continue;
       }
       const C = CHAMPS[Math.floor(rnd() * CHAMPS.length)];
-      pl.box(w, 0.05, d, cx, y0 + 0.012, cz, C.col);
+      pl.quad(w, d, cx, y0 + 0.012, cz, 0, C.col, null, -PI / 2);   /* champ : une face à plat, rien dessous */
       if (C.sillon) {
         const along = rnd() < 0.5;
         for (let t = (along ? -d : -w) / 2 + 3; t < (along ? d : w) / 2 - 2; t += 3.2) {
-          if (along) D.B('core', 'mark').box(w - 4, 0.01, 0.7, cx, y0 + 0.045, cz + t, C.sillon);
-          else D.B('core', 'mark').box(0.7, 0.01, d - 4, cx + t, y0 + 0.045, cz, C.sillon);
+          if (along) D.B('core', 'mark').quad(w - 4, 0.7, cx, y0 + 0.02, cz + t, 0, C.sillon, null, -PI / 2);
+          else D.B('core', 'mark').quad(0.7, d - 4, cx + t, y0 + 0.02, cz, 0, C.sillon, null, -PI / 2);
         }
       }
       /* bordure : haie au nord ou au sud, clôture autour des prés */
@@ -320,7 +328,7 @@ const MWRD = (() => {
     const m = new THREE.MeshBasicMaterial({ vertexColors: true, fog: false, depthWrite: false, side: THREE.DoubleSide });
     m.userData.lin = 1;
     const mesh = new THREE.Mesh(g, m);
-    mesh.name = 'horizon';
+    mesh.name = 'ciel-horizon';   /* fait partie du ciel (les tests d'obstacles ignorent le ciel) */
     mesh.renderOrder = -999;
     mesh.frustumCulled = false;
     mesh.userData.noCover = true;
