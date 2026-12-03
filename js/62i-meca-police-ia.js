@@ -162,10 +162,11 @@ const MWPOLIA = (() => {
 
   /* ═══════════ Population : patrouilles ═══════════ */
   /* emplacement libre sur une voie, hors du champ de vision de préférence */
-  function emplacement(cx, cz, rmin, rmax, filtre, horsVue) {
+  function emplacement(cx, cz, rmin, rmax, filtre, horsVue, garde) {
     const pts = MWPOLR.points(cx, cz, rmin, rmax, 10, filtre);
     let secours = null;
     for (const p of pts) {
+      if (garde && !garde(p)) continue;
       if (unites.some((u) => hyp(u.x - p.x, u.z - p.z) < 25)) continue;
       const vie = window.__mwvie;
       if (vie && vie.cars && vie.cars.some((c) => c.on && hyp(c.x - p.x, c.z - p.z) < 12)) continue;
@@ -418,12 +419,19 @@ const MWPOLIA = (() => {
           const c = MWPOLR.avancer(q.voie, q.s, d);
           const derriere = -((c.x - p.x) * Math.sin(p.ry) + (c.z - p.z) * Math.cos(p.ry));
           const memeSens = c.tx * Math.sin(p.ry) + c.tz * Math.cos(p.ry) > 0.3;
-          if (derriere > 45 && memeSens && !unites.some((u) => hyp(u.x - c.x, u.z - c.z) < 15)) {
+          if (derriere > 30 && memeSens && !unites.some((u) => hyp(u.x - c.x, u.z - c.z) < 15)) {
             e = c;
             break;
           }
         }
       }
+    }
+    if (!e && opt.derriere) {
+      /* pas de place sur la voie du joueur (bout de rue) : une autre voie, mais derrière lui */
+      const p = joueur();
+      const fx = Math.sin(p.ry);
+      const fz = Math.cos(p.ry);
+      e = emplacement(x, z, 60, 180, (v) => v.cls !== 'chemin', true, (q) => (q.x - p.x) * fx + (q.z - p.z) * fz < -30);
     }
     if (!e) e = emplacement(x, z, 110, 240, (v) => v.cls !== 'chemin', true) || emplacement(x, z, 150, 300, null, false);
     if (!e) return null;

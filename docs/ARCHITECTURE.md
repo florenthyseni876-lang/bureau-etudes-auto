@@ -193,6 +193,7 @@ réparation dès que le joueur a identifié la pièce coupable.
 - Police : la poursuite se règle dans `js/62i` (rôles, niveau → nombre de voitures, barrages), la conduite dans `js/62v` (pilote sur la
   physique de `js/40p`), le graphe dans `js/62n`. Les gyrophares sont trois maillages instanciés pour toutes les voitures : n'ajoutez
   pas de lumière. Une route nouvelle des régions (MWR.lanes) est reprise automatiquement par la police au premier besoin.
+  Sous automate (tests), la police circule mais ne verbalise pas d'elle-même (`MWPOL.reglages.actif`) : un test qui l'étudie l'active.
   Créez-la au démarrage, éteinte (voir la lampe de travail dans `js/47-meca-finition.js`).
 
 ### 4.5 bis Ajouter une panne d'automobiliste, un outil de coffre

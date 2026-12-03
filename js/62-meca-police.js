@@ -41,14 +41,16 @@
    MWPOL.ouvrirAmendes()                panneau « Amendes » (permis à points, avis, dettes) ; aussi à la porte du commissariat
    MWPOL.hasard                         fonction de tirage (Math.random) : remplaçable pour des tests déterministes
    MWPOL.reglages                       {sommation (s pour se ranger), delai (s entre deux affaires), scenes (vrai : premières infractions
-                                        mises en scène)} : modifiables
+                                        mises en scène), actif (la police constate les infractions ; faux par défaut sous automate)}
    MWPOL.reset()                        retire les voitures de police et l'affaire en cours (nouvelle partie)
    Données sauvegardées : MW.S.police = {pts, avis:[…], dettes:[…], derniere (jour de la dernière infraction), seq, scenes}. */
 const MWPOL = (() => {
   const T = THREE;
   const api = { hasard: Math.random };
   /* réglages modifiables (tests, équilibrage) */
-  api.reglages = { sommation: 12, delai: 60, scenes: true };
+  /* actif : la police constate les infractions. Sous automate (navigateur piloté par les tests), elle circule et s'affiche mais ne
+     verbalise pas d'elle-même : les autres tests roulent vite sans être arrêtés ; le test de la police (51) la réactive. */
+  api.reglages = { sommation: 12, delai: 60, scenes: true, actif: !(typeof navigator !== 'undefined' && navigator.webdriver) };
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = (x) => MW.fmt(x);
@@ -774,6 +776,7 @@ const MWPOL = (() => {
 
   /* un radar fixe a flashé : avis par courrier ; un gros excès alerte une patrouille qui recherche le joueur */
   api.flashRadar = function (inf, radar, enAffaire) {
+    if (!api.reglages.actif) return;
     flashBlanc();
     const b = api.bareme(inf);
     const p = MWPOLIA.joueur();
@@ -832,7 +835,7 @@ const MWPOL = (() => {
   }
 
   function detecter(dt) {
-    if (!enVoiture() || affaire || enAttente() || MW.paused) {
+    if (!api.reglages.actif || !enVoiture() || affaire || enAttente() || MW.paused) {
       suivi.exces = 0;
       return;
     }

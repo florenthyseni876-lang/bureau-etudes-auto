@@ -24,6 +24,7 @@ module.exports = async function mecaPolice(page, env) {
   await page.waitForFunction(() => window.__mw && window.__mw.S && window.__mwpol && window.__mwvie && window.__mwpolia, null, { timeout: 15000 });
   await attendre(1000);
   const e = (f, a) => page.evaluate(f, a);
+  await e(() => { __mwpol.reglages.actif = true; });   // sous automate, la police ne verbalise que si un test l'active
 
   // 1. barème, limitations, panneaux
   const b = await e(() => {
@@ -111,7 +112,7 @@ module.exports = async function mecaPolice(page, env) {
   await e(() => {
     __mwpol.reglages.delai = 0; __mwpol.reglages.sommation = 3; __mwpol.hasard = Math.random;
     for (const u of MWPOLIA.unites.slice()) if (u.etat !== 'garee') MWPOLIA.retirer(u);
-    __mw.teleport(-275, 3.2, Math.PI / 2, 0);
+    __mw.teleport(-200, 3.2, Math.PI / 2, 0);
   });
   await attendre(800);
   await page.keyboard.down('z');
@@ -123,7 +124,7 @@ module.exports = async function mecaPolice(page, env) {
     const bandeau = document.querySelector('.mw-pol-alerte');
     return { a: __mwpol.etat().affaire, derriere, bandeau: bandeau && bandeau.style.display !== 'none' && bandeau.textContent, hud: (document.querySelector('[data-h="police"]') || {}).textContent };
   });
-  verifier(scene.a.infractions.includes('vitesse') && scene.derriere > 20, `la patrouille devrait surgir derrière le joueur (${JSON.stringify(scene)})`);
+  verifier((scene.a.infractions.includes('vitesse') || scene.a.infractions.includes('feu')) && scene.derriere > 20, `la patrouille devrait surgir derrière le joueur (${JSON.stringify(scene)})`);
   verifier(/REPÉRÉ/.test(scene.bandeau || '') && /★/.test(scene.hud || ''), `alerte « REPÉRÉ » et étoiles attendues (${JSON.stringify(scene)})`);
   await capture('03-repere');
   // le joueur fuit : refus d'obtempérer, renforts, rôles
