@@ -72,7 +72,7 @@
         [160, 1432], [10, 1432]] }],
     build: function* (U) {
       const rnd = D.rng(7002), cn = D.B('core', 'conc'), pl = D.B('core', 'plain');
-      for (const e of R) { RN.surface(e, 0, e.len); A.lamps(e, 40); }
+      for (const e of R) { RN.surface(e, 0, e.len, U.walls); A.lamps(e, 40); }
       for (const n of net.nodes.values()) if (n.id.startsWith('bl_') && n.edges.length >= 3) RN.nodePatch(n);
       yield;
       /* parking du centre commercial : dalle de béton à la surface 0,03 m, places peintes */
