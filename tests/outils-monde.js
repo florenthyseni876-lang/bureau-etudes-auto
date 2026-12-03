@@ -175,7 +175,8 @@ async function installer(page) {
           const L = hyp(bx - ax, bz - az), n = Math.max(2, Math.ceil(L / 0.25));
           let k = 0;
           for (let i = 0; i <= n; i++) if (couvert(ax + (bx - ax) * i / n, az + (bz - az) * i / n)) k++;
-          out.push({ w: [ax, az, bx, bz].map(q => +q.toFixed(1)), reg: w._reg || w._src || 'ville', part: +(k / (n + 1)).toFixed(2), debord: 0, seg: true, taille: +L.toFixed(1) });
+          out.push({ w: [ax, az, bx, bz].map(q => +q.toFixed(1)), reg: w._reg || w._src || 'ville', part: +(k / (n + 1)).toFixed(2), debord: 0,
+            seg: true, taille: +L.toFixed(1) });
           continue;
         }
         let pas = Math.max(0.12, Math.min(1, Math.min(W, D) / 4));
@@ -189,7 +190,8 @@ async function installer(page) {
         }
         const part = n ? k / n : 0;
         const debord = k ? Math.max(bx0 - w[0], w[2] - bx1, bz0 - w[1], w[3] - bz1) - pas / 2 : Math.max(W, D);
-        out.push({ w: w.map(q => +q.toFixed(1)), reg: w._reg || w._src || 'ville', part: +part.toFixed(2), debord: +debord.toFixed(1), taille: +Math.max(W, D).toFixed(1) });
+        out.push({ w: w.map(q => +q.toFixed(1)), reg: w._reg || w._src || 'ville', part: +part.toFixed(2), debord: +debord.toFixed(1),
+          taille: +Math.max(W, D).toFixed(1) });
       }
       return out;
     };
@@ -222,7 +224,8 @@ async function installer(page) {
           for (const w of GM.get(cle(Math.floor(p.x / C), Math.floor(p.z / C))) || []) {
             if (p.x < w[0] - r || p.x > w[2] + r || p.z < w[1] - r || p.z > w[3] + r) continue;
             const cx = Math.max(w[0], Math.min(p.x, w[2])), cz = Math.max(w[1], Math.min(p.z, w[3]));
-            if (w.seg ? MW.segPush(w, p.x, p.z, r) : hyp(p.x - cx, p.z - cz) < r) { res.push({ voie: L.id, route: L.edge ? L.edge.id : (L.hub ? 'giratoire ' + L.hub.id : 'raccord'),
+            if (w.seg ? MW.segPush(w, p.x, p.z, r) : hyp(p.x - cx, p.z - cz) < r) {
+              res.push({ voie: L.id, route: L.edge ? L.edge.id : (L.hub ? 'giratoire ' + L.hub.id : 'raccord'),
               x: +p.x.toFixed(1), z: +p.z.toFixed(1), mur: w.map(q => +q.toFixed(1)), src: w._src || 'ville' }); s += 30; break; }
           }
         }
@@ -272,13 +275,11 @@ async function installer(page) {
 const VUES = [
   ['ville-haut', [0, 40], [-30, 25, 60, 20, 2, 0]],
   ['ville-rue', [0, 60], [3, 2.2, 90, 0, 1.5, 20]],
-  ['dessus-porte-est', [300, 0], [300, 110, 0.5, 300, 0, 0]],
-  ['dessus-porte-sud', [0, 300], [0.5, 110, 300, 0, 0, 300]],
-  ['porte-sud', [0, 300], [-25, 18, 250, 0, 0, 330]],
+  ['porte-sud', [0, 300], [3, 9, 255, -3, 0, 340]],
   ['porte-sud-sol', [-3.2, 290], [-3.2, 1.6, 262, -3.2, 1.2, 340]],
-  ['porte-est', [300, 0], [250, 18, -25, 330, 0, 0]],
-  ['porte-ouest', [-300, 0], [-250, 18, 25, -330, 0, 0]],
-  ['porte-nord', [0, -300], [25, 18, -250, 0, 0, -330]],
+  ['porte-est', [300, 0], [255, 9, 3, 340, 0, -3]],
+  ['porte-ouest', [-300, 0], [-255, 9, -3, -340, 0, 3]],
+  ['porte-nord', [0, -300], [-3, 9, -255, 3, 0, -340]],
   ['echangeur-centre', [0, 400], [-50, 30, 380, 0, 0, 430]],
   ['autoroute-a2', [300, 434], [250, 1.8, 434.35, 320, 1.2, 434.35]],
   ['port', [1720, 420], [1700, 30, 380, 1800, 0, 450]],
@@ -289,7 +290,7 @@ const VUES = [
   ['campagne-champs', [-1240, 260], [-1200, 15, 300, -1300, 0, 200]],
   ['montagne', [780, -1040], [760, 30, -1000, 800, 0, -1080]],
   ['corniche', [930, -1480], [900, 20, -1450, 1000, 0, -1550]],
-  ['rn5', [230, -450], [200, 1.8, -430, 260, 1.2, -480]],
+  ['rn5', [60, -415], [30, 1.8, -385, 110, 1.2, -440]],
   ['entre-deux', [-560, 250], [-500, 30, 200, -650, 0, 300]],
   ['autoroute-a4', [860, -250], [860, 2, -200, 860, 1, -300]],
 ];

@@ -99,11 +99,11 @@
         for (let s = e.trimA + 25; s < e.len - e.trimB - 25; s += 7 + rnd() * 6) {
           const a = e.P.pos(s, 1), b = e.P.pos(s, -1), sd = a[0] < b[0] ? 1 : -1;   /* côté ouest de la route */
           /* le bloc (rayon horizontal jusqu'à 1,2 r) reste à 1,4 m au moins du bord de toute chaussée */
-          const r = 3 + rnd() * 3.5, o = sd * (e.c.half + 1.6 + r * 1.25 + rnd() * 3), q = e.P.pos(s, o);
+          const r = 3.5 + rnd() * 3.5, o = sd * (e.c.half + 1.6 + r * 1.25 + rnd() * 3), q = e.P.pos(s, o);
           if (zoneNear(q[0], q[1], 6) || roadNear(q[0], q[1], r * 1.2 + 1.4) || peaks.some(p => Math.hypot(p[0] - q[0], p[1] - q[1]) < p[2] * 0.8)) continue;
-          rocher(q[0], q[1], r, 6 + rnd() * 10, ROC[Math.floor(rnd() * ROC.length)]);
-          const q2 = e.P.pos(s + 2, o + sd * r * 1.1);
-          if (rnd() < 0.5 && !roadNear(q2[0], q2[1], r + 1.4)) rocher(q2[0], q2[1], r * 0.8, 10 + rnd() * 12, ROC[Math.floor(rnd() * ROC.length)]);
+          rocher(q[0], q[1], r, r * (1.1 + rnd() * 0.7), ROC[Math.floor(rnd() * ROC.length)]);
+          const q2 = e.P.pos(s + 2, o + sd * r * 1.1);   /* second bloc, plus haut, en retrait : la falaise monte en gradins */
+          if (rnd() < 0.5 && !roadNear(q2[0], q2[1], r + 1.4)) rocher(q2[0], q2[1], r * 1.1, r * (1.6 + rnd() * 0.8), ROC[Math.floor(rnd() * ROC.length)]);
         }
       }
       /* rochers épars dans la pente */
@@ -117,7 +117,8 @@
       for (const [x, z] of [[585, -1395], [620, -1430], [548, -1470]]) {
         if (roadNear(x, z, 9) || zoneNear(x, z, 8) || peaks.some(p => Math.hypot(p[0] - x, p[1] - z) < p[2] + 8)) continue;
         const o = D.H.randomBuilding({ x, z, w: 10, d: 8, front: 'E', floors: 2 });
-        Object.assign(o, { x, z, w: 10, d: 8, front: 'E', wall: 'stone', roof: 'gable', shop: false, floors: 2, H: 6.4, balcony: true, terrace: false, tint: 0xffffff,
+        Object.assign(o, { x, z, w: 10, d: 8, front: 'E', wall: 'stone', roof: 'gable', shop: false, floors: 2, H: 6.4, balcony: true, terrace: false,
+          tint: 0xffffff,
           shut: 0x6a3a22, rh: 3.2 });
         D.H.building(o);
         U.col(x, z, 10, 8);

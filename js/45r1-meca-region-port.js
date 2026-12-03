@@ -100,7 +100,10 @@
           if ((bx + bz) % 3 === 0) {
             const gx = cx0 + 8 + rnd() * 33;
             for (const gz of [cz0 - 1.6, cz0 + ny * 2.5 + 1.6]) {
-              for (const dx of [-3, 3]) { pl.box(0.8, 17, 0.8, gx + dx, 8.9, gz, 0xd8c020); pl.box(1.1, 1.1, 1.6, gx + dx, 0.55, gz, 0x1a1a1c); U.col(gx + dx, gz, 1.2, 1.7); }
+              for (const dx of [-3, 3]) {
+                pl.box(0.8, 17, 0.8, gx + dx, 8.9, gz, 0xd8c020); pl.box(1.1, 1.1, 1.6, gx + dx, 0.55, gz, 0x1a1a1c);
+                U.col(gx + dx, gz, 1.2, 1.7);
+              }
               pl.box(7.6, 1.2, 1.0, gx, 17.6, gz, 0xd8c020);
             }
             pl.box(1.2, 1.2, ny * 2.5 + 4.2, gx - 3, 17.6, cz0 + ny * 1.25, 0xd8c020);
@@ -138,7 +141,10 @@
       /* portiques de quai (STS) : quatre pieds, entretoises, salle des machines, flèche au-dessus de l'eau */
       for (const z of [190, 330, 575]) {
         for (const dz of [-7, 7]) {
-          for (const x of [2029, 2045]) { pl.box(1.3, 30, 1.3, x, 15.9, z + dz, 0xd8801c); pl.box(1.6, 1.4, 3, x, 1.6, z + dz, 0x3a3f46); U.col(x, z + dz, 1.6, 3); }
+          for (const x of [2029, 2045]) {
+            pl.box(1.3, 30, 1.3, x, 15.9, z + dz, 0xd8801c); pl.box(1.6, 1.4, 3, x, 1.6, z + dz, 0x3a3f46);
+            U.col(x, z + dz, 1.6, 3);
+          }
           pl.box(17.3, 1.0, 1.0, 2037, 12, z + dz, 0xd8801c);
           pl.box(0.6, 22.6, 0.6, 2037, 21, z + dz, 0xd8801c, 0, 0, Math.atan2(16, 18));
         }

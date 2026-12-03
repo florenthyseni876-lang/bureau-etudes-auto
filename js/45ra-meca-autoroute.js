@@ -264,7 +264,8 @@ const MWRA = (() => {
       const pl = D.B('core', 'plain'), cn = D.B('core', 'conc');
       pl.box(30, 0.6, 12, 0, 6.2, TZ, 0xdadad2);
       for (const x of [-14, -6.1, 0, 6.1, 14]) { pl.box(0.7, 6, 0.7, x, 3, TZ, 0x9a9fa6); }
-      for (const x of [-11, -6.1, 6.1, 11]) { cn.box(1.6, 0.25, 8, x, 0.125, TZ, 0xc8c8c0); pl.box(1.0, 2.4, 3, x, 1.2, TZ, 0xe8e8e2); U.col(x, TZ, 1.1, 3.2); }   /* la cabine arrête la voiture ; l'îlot bas se franchit */
+      /* la cabine arrête la voiture ; l'îlot bas se franchit */
+      for (const x of [-11, -6.1, 6.1, 11]) { cn.box(1.6, 0.25, 8, x, 0.125, TZ, 0xc8c8c0); pl.box(1.0, 2.4, 3, x, 1.2, TZ, 0xe8e8e2); U.col(x, TZ, 1.1, 3.2); }
       for (const x of [-4.35, -7.85, 4.35, 7.85]) { pl.box(0.12, 0.12, 3.4, x - 0.3, 1.0, TZ - 4.2, 0xc02a2a); }
       D.plaque(6, 1.8, 0, 5.3, TZ + 6.05, 0, api.signDraw('PÉAGE', PRIX.toFixed(2).replace('.', ',') + ' €', '#1d3f7a'), 512);
       D.plaque(6, 1.8, 0, 5.3, TZ - 6.05, Math.PI, api.signDraw('PÉAGE', PRIX.toFixed(2).replace('.', ',') + ' €', '#1d3f7a'), 512);

@@ -90,7 +90,10 @@ const MWRD = (() => {
     const off = sd * 15.4;
     RT.wall(e.P, off, 1.0, 0.3, 0xbab6ac, { s0, s1, mat: 'conc', cols });
     RT.wall(e.P, off, 3.8, 0.18, 0x8a6a4a, { s0, s1, mat: 'wood', step: 4 });
-    for (let s = s0; s <= s1; s += 4) { const q = e.P.pos(s, off), t = e.P.tan(s); D.B('core', 'plain').box(0.3, 4.0, 0.3, q[0], 2.0, q[1], 0x5a6068, Math.atan2(t[0], t[1])); }
+    for (let s = s0; s <= s1; s += 4) {
+      const q = e.P.pos(s, off), t = e.P.tan(s);
+      D.B('core', 'plain').box(0.3, 4.0, 0.3, q[0], 2.0, q[1], 0x5a6068, Math.atan2(t[0], t[1]));
+    }
   }
   /* pont de chemin agricole au-dessus de l'autoroute : tablier à 6,8 m, piles, remblais en gradins (solides) */
   function pont(e, s, U) {
@@ -232,7 +235,10 @@ const MWRD = (() => {
     /* tracteur : châssis, cabine, grandes roues arrière */
     const T = D.L(pl, x + 6, z + 12, PI / 2, y0);
     T.box(1.4, 0.9, 3.2, 0, 1.2, 0, 0x2a7a3a); T.box(1.2, 1.3, 1.3, 0, 2.2, -0.6, 0x2a7a3a); T.box(1.05, 0.9, 1.15, 0, 2.3, -0.6, 0x2a3440);
-    for (const sx of [-1, 1]) { T.rcyl(0.85, 0.85, 0.5, 12, sx * 0.95, 0.85, -0.9, 0x1a1a1c, 0, PI / 2); T.rcyl(0.5, 0.5, 0.35, 10, sx * 0.85, 0.5, 1.1, 0x1a1a1c, 0, PI / 2); }
+    for (const sx of [-1, 1]) {
+      T.rcyl(0.85, 0.85, 0.5, 12, sx * 0.95, 0.85, -0.9, 0x1a1a1c, 0, PI / 2);
+      T.rcyl(0.5, 0.5, 0.35, 10, sx * 0.85, 0.5, 1.1, 0x1a1a1c, 0, PI / 2);
+    }
     U.col(x + 6, z + 12, 3.6, 2.4);
     /* cour en gravier */
     D.B('core', 'gravel').box(44, 0.04, 30, x + 6, y0 + 0.045, z + 3, 0xffffff);

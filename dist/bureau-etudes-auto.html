@@ -16608,6 +16608,10 @@ const MWRN = (() => {
    s'en approche (à moins de 620 m), en TRANCHES de quelques millisecondes réparties sur plusieurs images (générateur : chaque `yield`
    termine une tranche). Une unité prête est affichée seulement dans la portée du brouillard, masquée au-delà. Les colliders des unités
    proches sont ajoutés à MW.walls et retirés quand elles s'éloignent. Le brouillard s'allonge sur autoroute et en campagne.
+   Une unité terminée passe par une FUSION finale (une tranche par groupe) : ses maillages de même couche, même matière et même case de
+   130 m sont réunis, si bien que les « yield 'flush' » d'une grande région ne multiplient plus les appels de dessin.
+   La grande carte est une carte unique zoomable (js/45rm) ; ce module dessine son fond (MW.mapUnder) et ses noms (MW.mapOver), dont les
+   noms des rues des régions en vue proche et l'itinéraire de guidage (MWRM.dessiner).
 
    ═══ API `MWR` (aussi `window.__mwr`) ═══
    MWR.WORLD                    {x0, x1, z0, z1} limites du monde (m)
@@ -16868,7 +16872,7 @@ const MWR = (() => {
   MW.vmFactor = api.vmFactor; MW.limitText = api.limitText;
   MW.miniSpan = () => (cur.id === 'centre' ? 200 : 300);
 
-  const VIEWS = [{ id: 'monde', nom: 'Monde' }];
+  /* cadrages prédéfinis (monde, ville, régions) : js/45rm les remplace par sa vue unique et s'en sert pour MW.setMapView(id) */
   api.mapViewsInit = () => {
     const W = api.WORLD, span = Math.max(W.x1 - W.x0, W.z1 - W.z0) + 60;
     const vs = [{ id: 'monde', nom: 'Monde', cx: (W.x0 + W.x1) / 2, cz: (W.z0 + W.z1) / 2, span }];
@@ -17281,7 +17285,8 @@ const MWRA = (() => {
       const pl = D.B('core', 'plain'), cn = D.B('core', 'conc');
       pl.box(30, 0.6, 12, 0, 6.2, TZ, 0xdadad2);
       for (const x of [-14, -6.1, 0, 6.1, 14]) { pl.box(0.7, 6, 0.7, x, 3, TZ, 0x9a9fa6); }
-      for (const x of [-11, -6.1, 6.1, 11]) { cn.box(1.6, 0.25, 8, x, 0.125, TZ, 0xc8c8c0); pl.box(1.0, 2.4, 3, x, 1.2, TZ, 0xe8e8e2); U.col(x, TZ, 1.1, 3.2); }   /* la cabine arrête la voiture ; l'îlot bas se franchit */
+      /* la cabine arrête la voiture ; l'îlot bas se franchit */
+      for (const x of [-11, -6.1, 6.1, 11]) { cn.box(1.6, 0.25, 8, x, 0.125, TZ, 0xc8c8c0); pl.box(1.0, 2.4, 3, x, 1.2, TZ, 0xe8e8e2); U.col(x, TZ, 1.1, 3.2); }
       for (const x of [-4.35, -7.85, 4.35, 7.85]) { pl.box(0.12, 0.12, 3.4, x - 0.3, 1.0, TZ - 4.2, 0xc02a2a); }
       D.plaque(6, 1.8, 0, 5.3, TZ + 6.05, 0, api.signDraw('PÉAGE', PRIX.toFixed(2).replace('.', ',') + ' €', '#1d3f7a'), 512);
       D.plaque(6, 1.8, 0, 5.3, TZ - 6.05, Math.PI, api.signDraw('PÉAGE', PRIX.toFixed(2).replace('.', ',') + ' €', '#1d3f7a'), 512);
@@ -17468,7 +17473,10 @@ window.__mwra = MWRA;
           if ((bx + bz) % 3 === 0) {
             const gx = cx0 + 8 + rnd() * 33;
             for (const gz of [cz0 - 1.6, cz0 + ny * 2.5 + 1.6]) {
-              for (const dx of [-3, 3]) { pl.box(0.8, 17, 0.8, gx + dx, 8.9, gz, 0xd8c020); pl.box(1.1, 1.1, 1.6, gx + dx, 0.55, gz, 0x1a1a1c); U.col(gx + dx, gz, 1.2, 1.7); }
+              for (const dx of [-3, 3]) {
+                pl.box(0.8, 17, 0.8, gx + dx, 8.9, gz, 0xd8c020); pl.box(1.1, 1.1, 1.6, gx + dx, 0.55, gz, 0x1a1a1c);
+                U.col(gx + dx, gz, 1.2, 1.7);
+              }
               pl.box(7.6, 1.2, 1.0, gx, 17.6, gz, 0xd8c020);
             }
             pl.box(1.2, 1.2, ny * 2.5 + 4.2, gx - 3, 17.6, cz0 + ny * 1.25, 0xd8c020);
@@ -17506,7 +17514,10 @@ window.__mwra = MWRA;
       /* portiques de quai (STS) : quatre pieds, entretoises, salle des machines, flèche au-dessus de l'eau */
       for (const z of [190, 330, 575]) {
         for (const dz of [-7, 7]) {
-          for (const x of [2029, 2045]) { pl.box(1.3, 30, 1.3, x, 15.9, z + dz, 0xd8801c); pl.box(1.6, 1.4, 3, x, 1.6, z + dz, 0x3a3f46); U.col(x, z + dz, 1.6, 3); }
+          for (const x of [2029, 2045]) {
+            pl.box(1.3, 30, 1.3, x, 15.9, z + dz, 0xd8801c); pl.box(1.6, 1.4, 3, x, 1.6, z + dz, 0x3a3f46);
+            U.col(x, z + dz, 1.6, 3);
+          }
           pl.box(17.3, 1.0, 1.0, 2037, 12, z + dz, 0xd8801c);
           pl.box(0.6, 22.6, 0.6, 2037, 21, z + dz, 0xd8801c, 0, 0, Math.atan2(16, 18));
         }
@@ -18005,11 +18016,11 @@ window.__mwra = MWRA;
         for (let s = e.trimA + 25; s < e.len - e.trimB - 25; s += 7 + rnd() * 6) {
           const a = e.P.pos(s, 1), b = e.P.pos(s, -1), sd = a[0] < b[0] ? 1 : -1;   /* côté ouest de la route */
           /* le bloc (rayon horizontal jusqu'à 1,2 r) reste à 1,4 m au moins du bord de toute chaussée */
-          const r = 3 + rnd() * 3.5, o = sd * (e.c.half + 1.6 + r * 1.25 + rnd() * 3), q = e.P.pos(s, o);
+          const r = 3.5 + rnd() * 3.5, o = sd * (e.c.half + 1.6 + r * 1.25 + rnd() * 3), q = e.P.pos(s, o);
           if (zoneNear(q[0], q[1], 6) || roadNear(q[0], q[1], r * 1.2 + 1.4) || peaks.some(p => Math.hypot(p[0] - q[0], p[1] - q[1]) < p[2] * 0.8)) continue;
-          rocher(q[0], q[1], r, 6 + rnd() * 10, ROC[Math.floor(rnd() * ROC.length)]);
-          const q2 = e.P.pos(s + 2, o + sd * r * 1.1);
-          if (rnd() < 0.5 && !roadNear(q2[0], q2[1], r + 1.4)) rocher(q2[0], q2[1], r * 0.8, 10 + rnd() * 12, ROC[Math.floor(rnd() * ROC.length)]);
+          rocher(q[0], q[1], r, r * (1.1 + rnd() * 0.7), ROC[Math.floor(rnd() * ROC.length)]);
+          const q2 = e.P.pos(s + 2, o + sd * r * 1.1);   /* second bloc, plus haut, en retrait : la falaise monte en gradins */
+          if (rnd() < 0.5 && !roadNear(q2[0], q2[1], r + 1.4)) rocher(q2[0], q2[1], r * 1.1, r * (1.6 + rnd() * 0.8), ROC[Math.floor(rnd() * ROC.length)]);
         }
       }
       /* rochers épars dans la pente */
@@ -18023,7 +18034,8 @@ window.__mwra = MWRA;
       for (const [x, z] of [[585, -1395], [620, -1430], [548, -1470]]) {
         if (roadNear(x, z, 9) || zoneNear(x, z, 8) || peaks.some(p => Math.hypot(p[0] - x, p[1] - z) < p[2] + 8)) continue;
         const o = D.H.randomBuilding({ x, z, w: 10, d: 8, front: 'E', floors: 2 });
-        Object.assign(o, { x, z, w: 10, d: 8, front: 'E', wall: 'stone', roof: 'gable', shop: false, floors: 2, H: 6.4, balcony: true, terrace: false, tint: 0xffffff,
+        Object.assign(o, { x, z, w: 10, d: 8, front: 'E', wall: 'stone', roof: 'gable', shop: false, floors: 2, H: 6.4, balcony: true, terrace: false,
+          tint: 0xffffff,
           shut: 0x6a3a22, rh: 3.2 });
         D.H.building(o);
         U.col(x, z, 10, 8);
@@ -18565,7 +18577,8 @@ const MWRM = (() => {
     const { x, X, Y, sc, mini } = c;
     x.save();
     x.lineJoin = 'round'; x.lineCap = 'round';
-    for (const [w, col] of [[mini ? 5 : Math.max(6, 9 * Math.min(1, sc * 2)), 'rgba(10,20,35,.55)'], [mini ? 3 : Math.max(3.5, 5 * Math.min(1, sc * 2)), '#ffc820']]) {
+    const kz = Math.min(1, sc * 2), traits = [[mini ? 5 : Math.max(6, 9 * kz), 'rgba(10,20,35,.55)'], [mini ? 3 : Math.max(3.5, 5 * kz), '#ffc820']];
+    for (const [w, col] of traits) {
       x.strokeStyle = col; x.lineWidth = w;
       x.beginPath();
       cache.pts.forEach((q, i) => { if (i) x.lineTo(X(q[0]), Y(q[1])); else x.moveTo(X(q[0]), Y(q[1])); });
@@ -18668,7 +18681,10 @@ const MWRD = (() => {
     const off = sd * 15.4;
     RT.wall(e.P, off, 1.0, 0.3, 0xbab6ac, { s0, s1, mat: 'conc', cols });
     RT.wall(e.P, off, 3.8, 0.18, 0x8a6a4a, { s0, s1, mat: 'wood', step: 4 });
-    for (let s = s0; s <= s1; s += 4) { const q = e.P.pos(s, off), t = e.P.tan(s); D.B('core', 'plain').box(0.3, 4.0, 0.3, q[0], 2.0, q[1], 0x5a6068, Math.atan2(t[0], t[1])); }
+    for (let s = s0; s <= s1; s += 4) {
+      const q = e.P.pos(s, off), t = e.P.tan(s);
+      D.B('core', 'plain').box(0.3, 4.0, 0.3, q[0], 2.0, q[1], 0x5a6068, Math.atan2(t[0], t[1]));
+    }
   }
   /* pont de chemin agricole au-dessus de l'autoroute : tablier à 6,8 m, piles, remblais en gradins (solides) */
   function pont(e, s, U) {
@@ -18810,7 +18826,10 @@ const MWRD = (() => {
     /* tracteur : châssis, cabine, grandes roues arrière */
     const T = D.L(pl, x + 6, z + 12, PI / 2, y0);
     T.box(1.4, 0.9, 3.2, 0, 1.2, 0, 0x2a7a3a); T.box(1.2, 1.3, 1.3, 0, 2.2, -0.6, 0x2a7a3a); T.box(1.05, 0.9, 1.15, 0, 2.3, -0.6, 0x2a3440);
-    for (const sx of [-1, 1]) { T.rcyl(0.85, 0.85, 0.5, 12, sx * 0.95, 0.85, -0.9, 0x1a1a1c, 0, PI / 2); T.rcyl(0.5, 0.5, 0.35, 10, sx * 0.85, 0.5, 1.1, 0x1a1a1c, 0, PI / 2); }
+    for (const sx of [-1, 1]) {
+      T.rcyl(0.85, 0.85, 0.5, 12, sx * 0.95, 0.85, -0.9, 0x1a1a1c, 0, PI / 2);
+      T.rcyl(0.5, 0.5, 0.35, 10, sx * 0.85, 0.5, 1.1, 0x1a1a1c, 0, PI / 2);
+    }
     U.col(x + 6, z + 12, 3.6, 2.4);
     /* cour en gravier */
     D.B('core', 'gravel').box(44, 0.04, 30, x + 6, y0 + 0.045, z + 3, 0xffffff);
@@ -22964,7 +22983,7 @@ return api;})();
    tournent aux carrefours, freinent derrière une voiture plus lente, devant un piéton ou devant le joueur, et klaxonnent
    s'il les gêne ou les heurte.
 
-   Principe de performance : tout est dessiné avec des `InstancedMesh` (6 appels pour les piétons, un maillage de carrosserie par
+   Principe de performance : tout est dessiné avec des `InstancedMesh` (7 appels pour les piétons, sacs compris, un maillage de carrosserie par
    modèle de la flotte — 12 au plus, tirés du catalogue MWCARS, voir js/53c — + roues + feux + halo des phares pour les voitures). Rien n'est simulé loin du
    joueur : les piétons au-delà de 85 m et les voitures au-delà de 150 m sont retirés et réapparaissent près de lui, de
    préférence hors du champ de vision. Le nombre de PNJ suit la qualité graphique (MWD.Q.level) et l'heure (rares la nuit).
@@ -23190,12 +23209,13 @@ function init(){
  fleet=choisirFlotte(carModels);
  try{tlA=MWD.mat('tlA');tlB=MWD.mat('tlB');if(!tlA.map||!tlB.map){tlA=tlB=null;}}catch(e){tlA=tlB=null;}
  G=new T.Group();G.name='vie';
- /* piétons : 6 maillages */
+ /* piétons : 7 maillages (enfants, personnes âgées, robes et sacs : voir dressPed) */
  const box=(w,h,d,dy,dz,dx)=>new T.BoxGeometry(w,h,d).translate(dx||0,dy||0,dz||0);
  const matP=lm(),matShoe=lm();
  pedM={
   torso:mk(box(1,1,1),matP,MAXP),legs:mk(box(1,1,1,-.5),matP,MAXP*2),shoes:mk(box(.16,.1,.3,-.84,.06),matShoe,MAXP*2),
-  arms:mk(box(1,1,1,-.5),matP,MAXP*2),head:mk(box(1,1,1),matP,MAXP),hair:mk(box(1,1,1),matP,MAXP)};
+  arms:mk(box(1,1,1,-.5),matP,MAXP*2),head:mk(box(1,1,1),matP,MAXP),hair:mk(box(1,1,1),matP,MAXP),
+  bag:mk(box(1,1,1),matP,MAXP)};   /* [monde] sac à dos, sac à main ou cabas (un appel de plus) */
  for(const k in pedM) G.add(pedM[k]);
  /* voitures : un maillage de carrosserie par gabarit, roues, feux, halo des phares */
  const matC=MWVC.material();
@@ -23230,7 +23250,14 @@ function targets(){
 function dressPed(p){
  p.k=rr(.93,1.07);p.skin=pick(SKIN);p.hairC=pick(HAIR);p.hs=rnd()<.42?1:rnd()<.12?2:0;p.capC=pick(CAPS);
  p.shirt=pick(SHIRT);p.pants=pick(PANTS);p.shoe=pick(SHOES);p.sleeve=rnd()<.6;p.spd=rnd()<.05?rr(2.4,3.2):rr(1.05,1.6);p.stride=rr(.9,1.1);p.build=rr(.92,1.12);
+ /* [monde] variété : enfants, personnes âgées (cheveux gris, pas lents), robes (jambes de la couleur du haut), sacs */
+ const age=rnd();
+ if(age<.09){p.k=rr(.6,.74);p.spd=rr(1.2,1.9);p.build=rr(.95,1.05);}
+ else if(age<.2){p.hairC=pick([0x8a8a8a,0xd8d0c0,0xb8b4ac]);p.spd=rr(.7,1.05);p.hs=rnd()<.5?2:1;p.build=rr(1,1.15);}
+ if(rnd()<.16) p.pants=p.shirt;
+ p.bag=rnd()<.3?1:rnd()<.25?2:0;p.bagC=pick([0x3a2a1c,0x1c1c20,0x8a3a2a,0x2a4a7a,0xc8b080]);
  const I=p.i;
+ setCol(pedM.bag,I,p.bagC);
  setCol(pedM.torso,I,p.shirt);setCol(pedM.head,I,p.skin);setCol(pedM.hair,I,p.hs===2?p.capC:p.hairC);
  for(const s of [0,1]){setCol(pedM.legs,I*2+s,p.pants);setCol(pedM.shoes,I*2+s,p.shoe);setCol(pedM.arms,I*2+s,p.sleeve?p.shirt:p.skin);}}
 function startEdge(p,node,e){
@@ -23260,7 +23287,7 @@ function spawnPed(p,free){
   dressPed(p);placePed(p,e,t);p.on=true;p.state='walk';p.pair=null;p.v=p.spd;return true;}
  return false;}
 function offPed(p){p.on=false;for(let s=0;s<2;s++){for(const k of ['legs','shoes','arms']) zeroM(pedM[k].instanceMatrix.array,p.i*2+s);}
- for(const k of ['torso','head','hair']) zeroM(pedM[k].instanceMatrix.array,p.i);}
+ for(const k of ['torso','head','hair','bag']) zeroM(pedM[k].instanceMatrix.array,p.i);}
 
 function updPed(p,dt){
  const sp=Math.hypot(p.x-player.x,p.z-player.z);
@@ -23346,7 +23373,11 @@ function writePed(p){
  for(let sd=0;sd<2;sd++){const sg=sd?1:-1,a=sd?ra:la,ar2=sd?ar:al,j=I*2+sd;
   t=lx(sg*.1*k*bw,.88*k,0);setM(pedM.legs.instanceMatrix.array,j,t[0],t[1],t[2],p.ry,a,.17*k,.88*k,.2*k);
   setM(pedM.shoes.instanceMatrix.array,j,t[0],t[1],t[2],p.ry,a,k,k,k);
-  t=lx(sg*.265*k*bw,1.46*k,0);setM(pedM.arms.instanceMatrix.array,j,t[0],t[1],t[2],p.ry,ar2,.095*k,.6*k,.1*k);}}
+  t=lx(sg*.265*k*bw,1.46*k,0);setM(pedM.arms.instanceMatrix.array,j,t[0],t[1],t[2],p.ry,ar2,.095*k,.6*k,.1*k);}
+ /* sac : 1 = sac à dos (dans le dos), 2 = sac à la main droite ; aucun = matrice nulle */
+ if(p.bag===1){t=lx(0,1.2*k,-.2*k*bw);setM(pedM.bag.instanceMatrix.array,I,t[0],t[1],t[2],p.ry,0,.32*k,.4*k,.16*k);}
+ else if(p.bag===2){t=lx(.33*k*bw,.82*k,0);setM(pedM.bag.instanceMatrix.array,I,t[0],t[1],t[2],p.ry,0,.1*k,.28*k,.34*k);}
+ else zeroM(pedM.bag.instanceMatrix.array,I);}
 
 /* ═══════════ Voitures ═══════════ */
 const cd=c=>c.o===0?(c.dir>0?[1,0]:[-1,0]):(c.dir>0?[0,1]:[0,-1]);

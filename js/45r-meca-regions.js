@@ -11,6 +11,10 @@
    s'en approche (à moins de 620 m), en TRANCHES de quelques millisecondes réparties sur plusieurs images (générateur : chaque `yield`
    termine une tranche). Une unité prête est affichée seulement dans la portée du brouillard, masquée au-delà. Les colliders des unités
    proches sont ajoutés à MW.walls et retirés quand elles s'éloignent. Le brouillard s'allonge sur autoroute et en campagne.
+   Une unité terminée passe par une FUSION finale (une tranche par groupe) : ses maillages de même couche, même matière et même case de
+   130 m sont réunis, si bien que les « yield 'flush' » d'une grande région ne multiplient plus les appels de dessin.
+   La grande carte est une carte unique zoomable (js/45rm) ; ce module dessine son fond (MW.mapUnder) et ses noms (MW.mapOver), dont les
+   noms des rues des régions en vue proche et l'itinéraire de guidage (MWRM.dessiner).
 
    ═══ API `MWR` (aussi `window.__mwr`) ═══
    MWR.WORLD                    {x0, x1, z0, z1} limites du monde (m)
@@ -271,7 +275,7 @@ const MWR = (() => {
   MW.vmFactor = api.vmFactor; MW.limitText = api.limitText;
   MW.miniSpan = () => (cur.id === 'centre' ? 200 : 300);
 
-  const VIEWS = [{ id: 'monde', nom: 'Monde' }];
+  /* cadrages prédéfinis (monde, ville, régions) : js/45rm les remplace par sa vue unique et s'en sert pour MW.setMapView(id) */
   api.mapViewsInit = () => {
     const W = api.WORLD, span = Math.max(W.x1 - W.x0, W.z1 - W.z0) + 60;
     const vs = [{ id: 'monde', nom: 'Monde', cx: (W.x0 + W.x1) / 2, cz: (W.z0 + W.z1) / 2, span }];

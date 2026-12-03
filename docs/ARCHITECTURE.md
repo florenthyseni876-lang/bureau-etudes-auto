@@ -90,6 +90,9 @@ Repère : x vers l'est, z vers le sud, y vers le haut, en mètres. Un cap `ry` v
 | `45r2-meca-region-banlieue.js` | | Région Les Pins (banlieue, centre commercial) |
 | `45r3-meca-region-campagne.js` | | Région Valcombe (village, champs, départementales) |
 | `45r4-meca-region-montagne.js` | | Région Corniche du Mistral (montagne et côte) |
+| `45rv-meca-raccords.js` | `MWRV` | Raccords : entrées de ville (chaussée qui se resserre, trottoirs, massifs, panneaux d'agglomération, de limitation et de direction), barrières des routes sans issue, clôture et collines du bord du monde |
+| `45rm-meca-carte.js` | `MWRM` | Carte unique : zoom (molette, pincement, + / −), déplacement en glissant, recentrage, itinéraire de guidage tracé sur la carte et la mini-carte |
+| `45rd-meca-decor-regions.js` | `MWRD` | Décor des routes et des campagnes : candélabres, portiques, murs antibruit et ponts de l'autoroute, lignes électriques des nationales, champs, haies, prés, fermes et bosquets entre les régions, couronne de collines à l'horizon |
 | `53-meca-vie.js` | `MWV` | Piétons et circulation (instanciés, une quinzaine d'appels de dessin) |
 | `53c-meca-voitures-ville.js` | `MWVC` | Carrosserie simplifiée de chaque modèle pour la circulation |
 | `62-meca-police.js` | `MWPOL` | Police : patrouilles, limitations de vitesse et panneaux, infractions, interpellation, amende, permis à points, poursuite |
@@ -215,14 +218,21 @@ Rien n'est construit au démarrage : chaque région se prépare en tranches de q
    (`interior:true, np:2` pour un garage ; `immo:1` pour un bien à vendre, avec une fiche `MWRA.immo.push({…})` au format de `MWI.CAT`).
 3. Déclarer les **routes** dans le réseau commun : `MWRA.net.node(id, x, z, {kind})`, `MWRA.net.edge(id, a, b, {cls, name, via, fillet})`
    (classes : `autoroute`, `nationale`, `dep`, `rue`, `chemin`) ; la région se raccorde à un nœud d'échangeur (`MWRA.hubNode('P','E')`).
-   Les voies de circulation, les trottoirs et les limitations de vitesse en découlent.
+   Les voies de circulation, les trottoirs et les limitations de vitesse en découlent. **On roule à droite** : dans `MWRN.CLS`, une voie
+   du sens +1 a un décalage positif (à droite du sens a → b), une voie du sens −1 un décalage négatif ; les giratoires tournent dans le
+   sens anti-horaire vu de dessus (angle décroissant, puisque z pointe vers le sud).
 4. Enregistrer la région : `MWR.addRegion({id, nom, court, box:[x0,z0,x1,z1], spawn, fogK, mapPolys, build: function*(U){ … yield; … }})`.
    Dans `build`, dessiner avec `MWRN.surface(edge, 0, edge.len)`, les lots du décor (`MWD.B`), `MWD.H.building(…)`, `MWRA.shell / station / bloc`,
    poser les colliders avec `U.col(x, z, w, d)` et **`yield`** entre deux gros morceaux (une tranche ne doit pas dépasser quelques ms).
+   Passez `U.walls` à `MWRN.surface(e, s0, s1, U.walls)` : les glissières et murets y ajoutent leurs colliders en **segments**
+   (`MWRT.segCol`, contact exact par `MW.segPush` de js/40) ; pour un objet tourné, `MWRV.rotBox(U.walls, q, w, d, ry)`. Un collider doit
+   toujours correspondre à quelque chose de visible et ne pas en déborder. Après une région, ses maillages sont réunis par matière
+   (fusion finale de js/45r) : les `yield 'flush'` ne coûtent plus d'appels de dessin.
 5. Ajouter les limites du monde si besoin (`MWR.WORLD`), le nœud de navigation (`MWR.navNode / navLink` dans `MWRA.seal`) et les portes des lieux
    (`MW.setDoor`, ou `MW.getDoor('pieces')` pour réutiliser un comptoir existant).
-6. Vérifier : scénario `50-meca-regions` (carte, autoroute, circulation, appels de dessin), `40-meca-routes-libres` (rien sur la chaussée)
-   et `44-meca-textures` (pas de faces confondues : deux chaussées qui se recouvrent doivent utiliser la matière `asphB`).
+6. Vérifier : scénario `50-meca-regions` (carte, autoroute, circulation, appels de dessin), `40-meca-routes-libres` (rien sur la chaussée),
+   `44-meca-textures` (pas de faces confondues : deux chaussées qui se recouvrent doivent utiliser la matière `asphB`) et `52-meca-monde`
+   (sens de circulation, aucun collider sans géométrie visible, aucune voie bloquée, aucun relief ni rocher sur les chaussées, appels de dessin).
 
 ---
 

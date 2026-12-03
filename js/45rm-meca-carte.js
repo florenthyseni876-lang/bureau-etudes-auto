@@ -215,7 +215,8 @@ const MWRM = (() => {
     const { x, X, Y, sc, mini } = c;
     x.save();
     x.lineJoin = 'round'; x.lineCap = 'round';
-    for (const [w, col] of [[mini ? 5 : Math.max(6, 9 * Math.min(1, sc * 2)), 'rgba(10,20,35,.55)'], [mini ? 3 : Math.max(3.5, 5 * Math.min(1, sc * 2)), '#ffc820']]) {
+    const kz = Math.min(1, sc * 2), traits = [[mini ? 5 : Math.max(6, 9 * kz), 'rgba(10,20,35,.55)'], [mini ? 3 : Math.max(3.5, 5 * kz), '#ffc820']];
+    for (const [w, col] of traits) {
       x.strokeStyle = col; x.lineWidth = w;
       x.beginPath();
       cache.pts.forEach((q, i) => { if (i) x.lineTo(X(q[0]), Y(q[1])); else x.moveTo(X(q[0]), Y(q[1])); });
