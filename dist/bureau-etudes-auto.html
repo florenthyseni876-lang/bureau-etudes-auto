@@ -26254,6 +26254,8 @@ window.__mwpolr = MWPOLR;
    MWPOLV.effets(unites, t, nuit)    met à jour rampes, halos et reflets au sol de toutes les unités ({x, z, ry, spec, lumieres, g.visible})
    MWPOLV.sirene(dt, unites, cam)    sons des sirènes (unités dont lumieres et sirene sont vrais) ; cam = caméra (écouteur)
    MWPOLV.muet()                     coupe les sirènes (menu, fermeture)
+   MWPOLV.prechauffer(R)             compile une fois les matériaux de la police (au démarrage, pas en pleine partie)
+   MWPOLV.retroviseur(R, actif, v)   vue arrière en haut de l'écran (appelée après le rendu principal) ; v = voiture du joueur {x, z, ry, L}
    MWPOLV.physique(u)                prépare l'état physique de l'unité à partir de sa position et de sa vitesse (u.phys)
    MWPOLV.piloter(u, dt, cx, cz, v, o)  conduit l'unité vers (cx, cz) à la vitesse voulue v (m/s) avec la physique ; o = {arret (s'arrêter
                                      au point), vmax, ignore (objet à ne pas éviter)} ; met à jour u.x, u.z, u.ry, u.v, u.bloque (s)
@@ -26437,6 +26439,39 @@ const MWPOLV = (() => {
       m.visible = n > 0;
       m.instanceMatrix.needsUpdate = true;
       if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
+  };
+
+  /* Préchauffage : les matériaux de la police (gyrophares, rétroviseur, carrosserie) sont compilés une fois, au démarrage, et non
+     au premier gyrophare allumé en pleine partie (une compilation de programme fait sauter une image). */
+  let prechauffe = false;
+  api.prechauffer = function (R) {
+    if (prechauffe || !R || !MW.scene) return;
+    const f = preparerEffets();
+    const r = preparerRetro();
+    if (!f) return;
+    prechauffe = true;
+    const loin = new T.Matrix4().makeTranslation(0, -500, 0);
+    for (const m of [f.rampes, f.halos, f.sol]) {
+      m.setMatrixAt(0, loin);
+      m.instanceMatrix.needsUpdate = true;
+      m.count = 1;
+      m.visible = true;
+    }
+    const v = api.prendre(api.MODELES[0]);
+    v.g.position.set(0, -500, 0);
+    MW.scene.add(v.g);
+    try {
+      R.compile(MW.scene, MW.cam);
+      if (r) R.compile(r.scene, r.ortho);
+    } catch (e) {
+      /* rien de grave : la compilation se fera au premier affichage */
+    }
+    MW.scene.remove(v.g);
+    api.rendre(v);
+    for (const m of [f.rampes, f.halos, f.sol]) {
+      m.count = 0;
+      m.visible = false;
     }
   };
 
@@ -27840,6 +27875,7 @@ const MWPOLIA = (() => {
     majFrustum();
     construireCommissariat();
     poserRadars();
+    MWPOLV.prechauffer(MW.renderer && MW.renderer());
     /* population */
     chronoPopulation -= dt;
     if (chronoPopulation <= 0) {

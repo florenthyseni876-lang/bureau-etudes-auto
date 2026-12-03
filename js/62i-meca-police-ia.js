@@ -871,6 +871,7 @@ const MWPOLIA = (() => {
     majFrustum();
     construireCommissariat();
     poserRadars();
+    MWPOLV.prechauffer(MW.renderer && MW.renderer());
     /* population */
     chronoPopulation -= dt;
     if (chronoPopulation <= 0) {
