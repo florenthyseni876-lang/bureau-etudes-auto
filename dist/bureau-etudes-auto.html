@@ -19516,7 +19516,9 @@ api.allerA=cle=>{
  if(!Z.on) return false;
  const zone=zonesActuelles().find(z=>z.cle===cle);
  if(!zone) return false;
- const rayon=Math.max(zone.rayon,ZONES_LARGES.some(z=>cle.startsWith(z))?.6:(cle.startsWith('roue:')?rayonDeRoue(cle):.3));     /* jamais plus serré que lisible */
+ /* jamais plus serré que lisible : plus large pour une petite cible au milieu d'un grand objet, selon le pneu pour une roue */
+ const grande=ZONES_LARGES.some(z=>cle.startsWith(z)),roue=cle.startsWith('roue:');
+ const rayon=Math.max(zone.rayon,grande?.6:(roue?rayonDeRoue(cle):.3));
  cadrer(zone.centre,rayon,zone.membres,typeDeVue(cle),false,cle);
  Z.azCible=plusProche(Z.azCible,Z.az);
  Z.zone=cle;
@@ -19707,7 +19709,8 @@ function projeterGroupe(racine){
  const vise=MWG.aim();
  for(const t of Z.groupe){
   if(!utilisable(t)) continue;
-  if(/^nm:/.test(t.id)&&!(vise&&vise.t===t)) continue;   /* les noms de pièces (« Observer ») ne reçoivent pas de pastille : elles noieraient les vraies cibles */
+  /* les noms de pièces (« Observer ») ne reçoivent pas de pastille : elles noieraient les vraies cibles */
+  if(/^nm:/.test(t.id)&&!(vise&&vise.t===t)) continue;
   const p=MWG.worldOf(t,v1);if(!p) continue;
   const distance=p.distanceTo(MW.cam.position);
   p.project(MW.cam);
