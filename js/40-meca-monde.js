@@ -198,10 +198,17 @@ api.zoneAt=(x,y)=>{for(const z of zones){const m=z.interior?0:5;if(Math.abs(x-z.
 /* ── colliders (rectangles alignés sur les axes : [x0,z0,x1,z1]) ── */
 const walls=[];api.walls=walls;/* [vie] colliders partagés avec js/53 (piétons, voitures de la rue) */
 const addCol=(x,z,w,d)=>walls.push([x-w/2,z-d/2,x+w/2,z+d/2]);
+/* [monde] un collider peut aussi être un SEGMENT épais (glissière, muret le long d'une courbe) : w.seg = [ax, az, bx, bz, demi-épaisseur],
+   le rectangle [x0,z0,x1,z1] n'étant alors que sa boîte englobante (voir MWRT.segCol, js/45rt) */
+function segPush(w,px,pz,r){const s=w.seg,ex=s[2]-s[0],ez=s[3]-s[1],L2=ex*ex+ez*ez||1e-9;let t=((px-s[0])*ex+(pz-s[1])*ez)/L2;t=t<0?0:t>1?1:t;
+ const qx=s[0]+ex*t,qz=s[1]+ez*t,R=r+s[4];let dx=px-qx,dz=pz-qz,d2=dx*dx+dz*dz;if(d2>=R*R) return null;
+ if(d2<1e-10){const l=Math.sqrt(L2);dx=-ez/l*1e-4;dz=ex/l*1e-4;d2=1e-8;}const d=Math.sqrt(d2),k=(R-d)/d;return [px+dx*k,pz+dz*k];}
+api.segPush=segPush;
 function pushOut(px,pz,r){ // pousse un cercle hors des rectangles ; renvoie {x,z,hit}
  let hit=false;
  for(let pass=0;pass<2;pass++)for(let i=0;i<walls.length;i++){const w=walls[i];
   if(px<w[0]-r||px>w[2]+r||pz<w[1]-r||pz>w[3]+r) continue;
+  if(w.seg){const q=segPush(w,px,pz,r);if(q){hit=true;px=q[0];pz=q[1];}continue;}
   const cx=Math.max(w[0],Math.min(px,w[2])),cz=Math.max(w[1],Math.min(pz,w[3])),dx=px-cx,dz=pz-cz,d2=dx*dx+dz*dz;
   if(d2>=r*r) continue;hit=true;
   if(d2>1e-8){const d=Math.sqrt(d2),k=(r-d)/d;px+=dx*k;pz+=dz*k;}

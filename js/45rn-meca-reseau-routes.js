@@ -18,8 +18,9 @@
    MWRN.hub(net, {id, cx, cz, Ri, Ro, arms:[{ang, node}]})   giratoire : anneau, raccords des branches ; renvoie le hub
    MWRN.armPoint(cx, cz, Ro, ang)      point où se termine une branche (à 3 m de l'anneau extérieur)
    MWRN.edges / MWRN.lanes / MWRN.hubs   toutes les données (lecture) ; MWRN.CLS classes ; MWRN.finish(net) calcule voies, raccords, piétons
-   MWRN.surface(edge, s0, s1)          construit la chaussée du tronçon entre les abscisses s0 et s1 (dans les lots du décor, MWD.B)
-   MWRN.hubSurface(hub)                construit l'anneau, l'îlot et les arbres d'un giratoire
+   MWRN.surface(edge, s0, s1, cols)    construit la chaussée du tronçon entre les abscisses s0 et s1 (dans les lots du décor, MWD.B) ;
+                                       cols : U.walls de l'unité, qui reçoit les colliders des glissières et du muret central
+   MWRN.hubSurface(hub)                construit l'anneau, l'îlot et les arbres d'un giratoire ; hub.walls : segments de la bordure de l'îlot
    MWRN.nearest(x, z, marge)           {edge, s, d, o, half, cls} de la route la plus proche (ou null) ; MWRN.limitAt(x, z) limite en km/h ou null
    Voie : {id, edge, kind: 'road'|'conn', pts, len, at(s), limit (km/h), cls, region, next:[voie…], yieldTo:[voie…], node}
    Passage piéton : net.walk = {nodes:[{x,z}], edges:[{a, b, bx, bz}]} (trottoirs, boucles autour des îlots), lu par js/53 */
@@ -29,8 +30,8 @@ const MWRN = (() => {
   const api = { edges: [], lanes: [], hubs: [], nets: [] };
 
   /* ═══════════ Classes de route ═══════════ */
-  /* half : demi-largeur totale de la plate-forme (pour savoir si on est « sur la route ») ; lanes : [décalage, sens] (décalage vers la droite du
-     tronçon pour le sens +1 ; les voies du sens −1 sont décalées symétriquement) ; clear : demi-largeur à dégager dans un carrefour */
+  /* half : demi-largeur totale de la plate-forme (pour savoir si on est « sur la route ») ; lanes : [décalage, sens] (décalage compté vers la droite
+     du sens a → b du tronçon : positif pour le sens +1, négatif pour le sens −1, on roule à droite) ; clear : demi-largeur à dégager dans un carrefour */
   const CLS = {
     autoroute: { limit: 130, half: 12.6, clear: 12.6, lanes: [[4.35, 1], [7.85, 1], [-4.35, -1], [-7.85, -1]], nom: 'Autoroute' },
     nationale: { limit: 80, half: 4.4, clear: 4.6, lanes: [[1.7, 1], [-1.7, -1]], nom: 'Route nationale' },
@@ -87,12 +88,14 @@ const MWRN = (() => {
     api.lanes.push(l);
     return l;
   }
-  /* voie d'un tronçon : décalage `o` (vers la droite du sens de parcours de la voie) ; dir −1 : la voie roule de b vers a */
+  /* voie d'un tronçon : décalage `o` compté vers la droite du sens a → b du tronçon (comme MWRT.pos) ; dir −1 : la voie roule de b vers a.
+     Conduite à droite : les voies du sens +1 ont un décalage positif, celles du sens −1 un décalage négatif (à gauche de a → b, donc à droite
+     de qui roule de b vers a). Le scénario 52-meca-monde vérifie que chaque voie est à droite de l'axe dans son sens de marche. */
   function edgeLane(net, e, o, dir) {
     const s0 = e.trimA, s1 = e.len - e.trimB;
     if (s1 - s0 < 1) return null;
     const st = RT.stations(e.P, 8, s0, s1), pts = [];
-    for (const s of st) pts.push(e.P.pos(s, dir > 0 ? o : -o));
+    for (const s of st) pts.push(e.P.pos(s, o));
     if (dir < 0) pts.reverse();
     const l = mkLane(net, { pts, edge: e, dir, limit: e.limit, cls: e.cls, off: o });
     e.lanes.push(l);
@@ -175,8 +178,13 @@ const MWRN = (() => {
     const ringPts = (a0, a1) => RT.arc(h.cx, h.cz, h.Rr, a0, a1, Math.max(4, Math.ceil(Math.abs(a1 - a0) * h.Rr / 4)));
     h.arms.forEach((m, k) => {
       m.nodeObj = net.nodes.get(m.node);
-      m.thE = m.ang - de;
-      m.thX = m.ang + de;
+      /* l'entrée et la sortie s'écartent de l'axe de la branche au moins autant que sa voie la plus à droite (autoroute : 7,85 m) :
+         la voiture qui entre tourne toujours à droite, jamais à contresens */
+      let o = 0;
+      for (const e of m.nodeObj.edges) for (const l of e.lanes) o = Math.max(o, Math.abs(l.off || 0));
+      const dm = Math.max(de, (o + 1.5) / h.Rr);
+      m.thE = m.ang - dm;
+      m.thX = m.ang + dm;
     });
     const seg = [];
     for (let k = 0; k < n; k++) {
@@ -210,7 +218,9 @@ const MWRN = (() => {
   const asphBand = (a, b, col, mat) => ({ a, b, mat: mat || 'asph', col: col == null ? 0xffffff : col, y: 0.05 });
   const markBand = (a, b, col) => ({ a, b, mat: 'mark', col, y: 0.06 });
 
-  function surfAutoroute(e, s0, s1) {
+  /* glissières et murets s'arrêtent avant l'anneau d'un giratoire (ils le traversaient) */
+  const railRange = (e, s0, s1) => [e.a.kind === 'arm' ? Math.max(s0, 9) : s0, e.b.kind === 'arm' ? Math.min(s1, e.len - 9) : s1];
+  function surfAutoroute(e, s0, s1, cols) {
     const P = e.P, o = { s0, s1, step: 10 };
     const bands = [{ a: -2, b: 2, mat: 'grassB', col: 0xbfd7a0, y: 0.03 }];
     for (const sd of [1, -1]) {
@@ -225,32 +235,30 @@ const MWRN = (() => {
     }
     RT.ribbon(P, lines, o);
     for (const sd of [1, -1]) RT.dashes(P, sd * 6.1, 0.15, 3, 9, WHITE, { s0, s1, phase: 0 });
-    RT.wall(P, 0, 0.85, 0.55, 0xc9c9c4, { s0, s1, mat: 'concB' });
+    const [r0, r1] = railRange(e, s0, s1);
+    if (r1 > r0 + 1) RT.wall(P, 0, 0.85, 0.55, 0xc9c9c4, { s0: r0, s1: r1, mat: 'concB', cols });
     /* glissières, interrompues devant l'aire de repos (e.railGaps = {1: [[s0, s1]…], −1: […]} selon le côté) */
-    for (const sd of [1, -1]) {
-      let a = s0;
-      const gaps = ((e.railGaps || {})[sd] || []).filter(g => g[1] > s0 && g[0] < s1).sort((p, q) => p[0] - q[0]);
-      for (const g of gaps) { if (g[0] > a + 1) RT.rail(P, sd * 12.7, { s0: a, s1: g[0] }); a = Math.max(a, g[1]); }
-      if (s1 > a + 1) RT.rail(P, sd * 12.7, { s0: a, s1 });
-    }
+    for (const sd of [1, -1]) railSide(e, sd, 12.7, s0, s1, cols);
     /* bornes d'appel d'urgence tous les 2 km environ (orange) : une par tronçon visible, côté droit */
     const m = Math.min(s1 - 20, Math.max(s0 + 20, (s0 + s1) / 2)), q = e.P.pos(m, 11.2);
     D.B('detail', 'plain').box(0.3, 1.1, 0.3, q[0], 0.55, q[1], 0xe8801c);
   }
   /* glissière d'un côté avec trouées (e.railGaps[côté] = [[s0, s1]…]) */
-  function railSide(e, sd, off, s0, s1) {
+  function railSide(e, sd, off, s0, s1, cols) {
     const P = e.P;
+    [s0, s1] = railRange(e, s0, s1);
+    if (s1 - s0 < 1) return;
     let a = s0;
     const gaps = ((e.railGaps || {})[sd] || []).filter(g => g[1] > s0 && g[0] < s1).sort((p, q) => p[0] - q[0]);
-    for (const g of gaps) { if (g[0] > a + 1) RT.rail(P, sd * off, { s0: a, s1: g[0] }); a = Math.max(a, g[1]); }
-    if (s1 > a + 1) RT.rail(P, sd * off, { s0: a, s1 });
+    for (const g of gaps) { if (g[0] > a + 1) RT.rail(P, sd * off, { s0: a, s1: g[0], cols }); a = Math.max(a, g[1]); }
+    if (s1 > a + 1) RT.rail(P, sd * off, { s0: a, s1, cols });
   }
-  function surfTwoWay(e, s0, s1, w, sh) {
+  function surfTwoWay(e, s0, s1, w, sh, cols) {
     const P = e.P, o = { s0, s1, step: 8 };
     RT.ribbon(P, [asphBand(-w, w, 0xffffff, 'asphB'), asphBand(w, w + sh, LIGHT, 'asphB'), asphBand(-w - sh, -w, LIGHT, 'asphB')], o);
     RT.ribbon(P, [markBand(-w + 0.15, -w + 0.27, WHITE), markBand(w - 0.27, w - 0.15, WHITE)], o);
     RT.dashes(P, 0, 0.14, 3, 9, WHITE, { s0, s1 });
-    if (e.rails) for (const sd of [1, -1]) railSide(e, sd, w + sh + 0.8, s0, s1);
+    if (e.rails) for (const sd of [1, -1]) railSide(e, sd, w + sh + 0.8, s0, s1, cols);
   }
   function surfRue(e, s0, s1) {
     const P = e.P, o = { s0, s1, step: 12 };
@@ -262,20 +270,21 @@ const MWRN = (() => {
   function surfChemin(e, s0, s1) {
     RT.ribbon(e.P, [{ a: -2.1, b: 2.1, mat: 'gravel', col: 0xe8d8b8, y: 0.04 }], { s0, s1, step: 10 });
   }
-  function surfBretelle(e, s0, s1) {
+  function surfBretelle(e, s0, s1, cols) {
     const P = e.P, o = { s0, s1, step: 6 };
     RT.ribbon(P, [asphBand(-3.4, 3.4, 0xffffff, 'asphB'), asphBand(3.4, 4.4, LIGHT, 'asphB'), asphBand(-4.4, -3.4, LIGHT, 'asphB')], o);
     RT.ribbon(P, [markBand(-3.3, -3.15, WHITE), markBand(3.15, 3.3, WHITE)], o);
-    RT.rail(P, 5.3, { s0, s1 });
-    RT.rail(P, -5.3, { s0, s1 });
+    for (const sd of [1, -1]) railSide(e, sd, 5.3, s0, s1, cols);
   }
-  const SURF = { autoroute: surfAutoroute, nationale: (e, a, b) => surfTwoWay(e, a, b, 3.4, 1), dep: (e, a, b) => surfTwoWay(e, a, b, 3, 0.6),
+  const SURF = { autoroute: surfAutoroute, nationale: (e, a, b, c) => surfTwoWay(e, a, b, 3.4, 1, c), dep: (e, a, b, c) => surfTwoWay(e, a, b, 3, 0.6, c),
     rue: surfRue, chemin: surfChemin, bretelle: surfBretelle };
-  api.surface = (e, s0, s1) => {
-    s0 = Math.max(e.trimA, s0 == null ? 0 : s0);
+  /* cols : U.walls de l'unité qui construit (colliders des glissières et murets) ; e.opt.surfA : début de la chaussée dessinée par un autre module
+     (raccord avec la ville, js/45rv) */
+  api.surface = (e, s0, s1, cols) => {
+    s0 = Math.max(e.trimA, e.opt.surfA || 0, s0 == null ? 0 : s0);
     s1 = Math.min(e.len - e.trimB, s1 == null ? e.len : s1);
     if (s1 - s0 < 0.5 || !SURF[e.cls]) return;
-    SURF[e.cls](e, s0, s1);
+    SURF[e.cls](e, s0, s1, cols || []);
   };
   /* placette de carrefour : disque d'asphalte (matière à décalage de polygone : se superpose aux chaussées des tronçons) */
   api.nodePatch = n => {
@@ -300,11 +309,13 @@ const MWRN = (() => {
     RT.dashes(P, 0, 0.15, 2.5, 5, WHITE, { y: 0.06 });
     /* îlot : bordure, pelouse, buissons et arbres */
     const Ri = h.Ri;
+    /* l'îlot est surélevé (bordure de 0,4 m, pelouse bombée) : c'est un obstacle, il doit se voir comme tel */
     RT.ribbon(P, [{ a: -w0 - 1.0, b: -w0, mat: 'conc', col: 0xcfccc4, y: 0.14 }], { step: 6 });
+    RT.wall(P, -w0 - 0.75, 0.42, 0.5, 0xd6d3cb, { step: 5 });
     const g = D.B('core', 'grass'), r = Ri - 1.0, ts = RT.mat('grass');
     for (let i = 0; i < 24; i++) {
       const a0 = i / 24 * PI * 2, a1 = (i + 1) / 24 * PI * 2;
-      const A = [h.cx + Math.cos(a0) * r, 0.16, h.cz + Math.sin(a0) * r], Bb = [h.cx + Math.cos(a1) * r, 0.16, h.cz + Math.sin(a1) * r], c = [h.cx, 0.16, h.cz];
+      const A = [h.cx + Math.cos(a0) * r, 0.4, h.cz + Math.sin(a0) * r], Bb = [h.cx + Math.cos(a1) * r, 0.4, h.cz + Math.sin(a1) * r], c = [h.cx, 0.9, h.cz];
       g.tri(c, A, Bb, 0xa8cc80, [[c[0] / ts, c[2] / ts], [A[0] / ts, A[2] / ts], [Bb[0] / ts, Bb[2] / ts]], [0, 1, 0]);
     }
     const rnd = D.rng((h.cx * 7 + h.cz * 13) | 0);
@@ -318,8 +329,13 @@ const MWRN = (() => {
       pl.cyl(0.1, 0.13, 8, 6, x, 4, z, 0x3b4349);
       lh.box(0.5, 0.1, 0.9, x, 8.05, z, 0xffffff, Math.atan2(h.cx - x, h.cz - z));
     }
-    const q = (Ri - 4) / Math.SQRT2;
-    h.walls = [[h.cx - q, h.cz - q, h.cx + q, h.cz + q]];   /* l'îlot est un obstacle (carré inscrit dans le disque) */
+    /* l'îlot est un obstacle : sa bordure surélevée est un anneau de segments (le contact suit le cercle, rien d'invisible autour) */
+    h.walls = [];
+    const rb = Ri - 0.75;
+    for (let i = 0; i < 36; i++) {
+      const a0 = i / 36 * PI * 2, a1 = (i + 1) / 36 * PI * 2;
+      RT.segCol(h.walls, [h.cx + Math.cos(a0) * rb, h.cz + Math.sin(a0) * rb], [h.cx + Math.cos(a1) * rb, h.cz + Math.sin(a1) * rb], 0.3);
+    }
   };
 
   /* ═══════════ Requêtes ═══════════ */

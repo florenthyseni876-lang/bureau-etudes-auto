@@ -1195,3 +1195,7 @@ html.phone-land .mgz-zones button{padding:3px 6px;font-size:10px}
 .mgm-l.insp{color:#b4c6dc}
 /* atelier : les boutons du haut (carte, menu, carnet…) et le guide de trajet sont masqués, ils recouvriraient les pièces ; Échap quitte l'atelier */
 .mgz-on .mw-bar,.mgz-on .mw-guide{display:none}
+/* [carte unique, js/45rm] boutons de zoom de la grande carte */
+.mw-zoom{display:flex;gap:6px;margin-left:auto;margin-right:8px}
+.mw-zoom button{font:700 17px var(--f-b,sans-serif);width:34px;height:30px;color:#10233d;background:#ffc533;border:1px solid #ffc533;border-radius:8px;cursor:pointer}
+.mw-zoom button:hover{background:#ffd666}

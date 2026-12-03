@@ -167,6 +167,7 @@ function building(o){
   if(lay!=='far'){const nst=Math.max(2,Math.floor((len-.6)/.55)),sw=(len-.6)/nst;for(let i=0;i<nst;i++){const col=i%2?0xf2efe6:cs;const q=at(-(len-.6)/2+sw*(i+.5),3.0,.62);det('plain').box(sw,.07,1.3,q[0],q[1],q[2],col,ry,.32);}}
   if(!o.noSign){const cell=D.signCell(o.sign!=null?o.sign:ri(0,31)),sw2=Math.min(len-1.4,4.4),q=at(0,Hh>sh+1.5?sh+.35:3.55,.04);
    D.B(lay,'signs').quad(sw2,sw2/4,q[0],q[1]+(sw2/8),q[2],ry,null,cell);}
+  if(o.terrace&&lay!=='far') terrace(at,ry,len,cs);
  }else if(o.door!==false){
   const dc=o.doorCol==null?0x6a4a34:o.doorCol,tr=o.trim==null?0x3a3f46:o.trim;
   L.box(1.7,2.55,.16,0,1.28,.08,tr);L.box(1.3,2.25,.1,0,1.15,.17,dc);
@@ -178,10 +179,24 @@ function building(o){
  // toit
  if(o.roof==='gable') gable(cx,cz,w,d,Hh,{layer:lay,wall:wm,tint,roofTint:o.roofTint,rh:o.rh,ridgeX:o.ridgeX,chimney:o.chimney});
  else roofFlat(cx,cz,w,d,Hh,{layer:lay,wall:wm,tint,parapet:o.parapet,clutter:o.clutter});
- // balcons
- if(o.balcony&&lay!=='far'&&fl>=2){const bw=Math.min(len*.5,6),y=fh;det('conc').box(bw,.13,1.1,...at(0,y,.55),0xcfcbc2,ry);
-  det('plain').box(bw,.08,.05,...at(0,y+1.0,1.07),0x2c3036,ry);for(let i=0;i<=Math.round(bw/.5);i++){det('plain').box(.04,.95,.04,...at(-bw/2+i*(bw/Math.round(bw/.5)),y+.55,1.07),0x2c3036,ry);}}
+ // balcons : un par étage (deux sur une large façade), dalle, garde-corps à barreaux, parfois des jardinières fleuries
+ if(o.balcony&&lay!=='far'&&fl>=2){const nb=len>13?2:1,bw=Math.min(len*(nb>1?.3:.5),5.5),f0=o.shop?1:1;
+  for(let fi=f0;fi<fl;fi++){const y=(o.shop?sh+(fi-1)*fh:fi*fh)-.05;if(y>Hh-1.4) break;
+   for(let k=0;k<nb;k++){const u=nb>1?(k?1:-1)*len*.25:0;det('conc').box(bw,.13,1.1,...at(u,y,.55),0xcfcbc2,ry);
+    det('plain').box(bw,.08,.05,...at(u,y+1.0,1.07),0x2c3036,ry);const nbar=Math.round(bw/.5);
+    for(let i=0;i<=nbar;i++){det('plain').box(.04,.95,.04,...at(u-bw/2+i*(bw/nbar),y+.55,1.07),0x2c3036,ry);}
+    for(const sx of [-1,1]) det('plain').box(.04,.95,1.05,...at(u+sx*bw/2,y+.55,.55),0x2c3036,ry);
+    if(R()<.45) det('plain').box(bw*.8,.22,.22,...at(u,y+1.12,1.0),pick([0xd04a5a,0xe0a030,0xc070b0,0x5aa040]),ry);}}}
 }
+/* terrasse de café devant une devanture : tables rondes, chaises, parasols, sur le dallage entre la façade et le trottoir.
+   Les tables sont solides (collider), chaises et parasols se contournent avec elles. */
+function terrace(at,ry,len,cs){const dt=det('plain'),n=Math.max(1,Math.min(3,Math.floor((len-2)/3.2)));
+ for(let i=0;i<n;i++){const u=-(n-1)*1.6+i*3.2,c=at(u,0,1.75);
+  dt.cyl(.38,.38,.04,10,c[0],.74,c[2],0xe8e4da);dt.cyl(.04,.05,.72,6,c[0],.37,c[2],0x3a3e44);
+  for(const sx of [-1,1]){const q=at(u+sx*.62,0,1.75);dt.box(.4,.05,.4,q[0],.46,q[2],0x3a3e44,ry);dt.box(.4,.42,.05,...at(u+sx*.8,.67,1.75),0x3a3e44,ry+PI/2);
+   dt.box(.04,.44,.04,q[0],.22,q[2],0x3a3e44,ry);}
+  if(i%2===0||n===1){dt.cyl(.025,.025,2.2,6,c[0],1.1,c[2],0xd8d8d0);dt.cyl(.02,1.25,.42,8,c[0],2.25,c[2],i%2?0xf2efe6:cs);}
+  addCol(c[0],c[2],.7,.7);}}
 H.building=building;H.randomBuilding=o=>randomBuilding(o);
 
 /* parvis : dallage entre le trottoir et la façade */
@@ -326,7 +341,7 @@ function randomBuilding(o){
  const kind=r<.40?'plaster':r<.62?'brick':r<.77?'stone':'plaster',shop=o.allowShop&&floors>=2&&R()<.48;
  const Hh=shop?3.9+(floors-1)*3.05:floors*3.1+.6;
  return Object.assign({},o,{H:Hh,floors,wall:kind,tint:pick(TINTS[kind]),shop,shopH:3.9,roof:Hh>11||R()<.62?'flat':'gable',roofTint:pick([0xffffff,0xe8d0c0,0xc8c0b8]),
-  sill:true,lintel:R()<.4,shut:kind==='plaster'&&R()<.3?pick(SHUT):0,balcony:!shop&&floors>=3&&R()<.35,doorCol:pick([0x6a4a34,0x2a4a6a,0x7a2a2a,0x3a5a4a,0x30343a]),sign:ri(0,31),style:'house'});}
+  sill:true,lintel:R()<.4,shut:kind==='plaster'&&R()<.3?pick(SHUT):0,balcony:floors>=3?R()<.6:floors>=2&&R()<.3,terrace:shop&&R()<.5,doorCol:pick([0x6a4a34,0x2a4a6a,0x7a2a2a,0x3a5a4a,0x30343a]),sign:ri(0,31),style:'house'});}
 // base : maisons existantes (colliders déjà posés)
 for(const [cx,cz,hw,hd,h,side] of ctx.houses){const floors=Math.max(2,Math.round(h/3));
  const front=side==='N'?'N':'S';
@@ -419,7 +434,7 @@ for(const z of zones){if(z.region||!z._d.immo||z.type==='garage') continue;
   /* [ville] profondeur négative = côté arrière du bâtiment (la profondeur positive pointe vers la rue : silos et conteneurs posés au milieu de l'avenue) */
   for(const [lx,lz] of [[fw/2+3.4,-dp*.25],[fw/2+3.4,-dp*.5]]){const q=W(lx,lz);Lp.cyl(2.2,2.2,z.id==='usine2'?11:8,14,lx,z.id==='usine2'?5.5:4,lz,0xc8ccd0);Lp.cyl(2.3,2.0,.6,14,lx,z.id==='usine2'?11.2:8.2,lz,0x8a9098);addCol(q[0],q[1],4.6,4.6);}
   const cc=[0xc0392b,0x2a5a9a,0x3a7a4a,0xd8a020];
-  for(let i=0;i<4;i++){const lx=-fw/2-3.6,lz=-(dp*.12+i*6.4),q=W(lx,lz); /* conteneurs bout à bout (ils se chevauchaient : faces hautes confondues) */Ld.box(2.4,2.6,6,lx,1.3,lz,cc[i]);addCol(q[0],q[1],2.5,6.2);for(let k=0;k<7;k++) Ld.box(2.5,2.4,.06,lx,1.3,lz-2.6+k*.85,0x303236);}
+  for(let i=0;i<4;i++){const lx=-fw/2-3.6,lz=-(dp*.12+i*6.4),q=W(lx,lz); /* conteneurs bout à bout (ils se chevauchaient : faces hautes confondues) */Ld.box(2.4,2.6,6,lx,1.3,lz,cc[i]);{const tr=Math.abs(Math.sin(ry))>.5;addCol(q[0],q[1],tr?6.2:2.5,tr?2.5:6.2);}for(let k=0;k<7;k++) Ld.box(2.5,2.4,.06,lx,1.3,lz-2.6+k*.85,0x303236);}
  }
 }
 D.zoneBuilt=true;

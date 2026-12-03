@@ -153,6 +153,7 @@ function pushOut(px,pz,r){
  const a=grid.get(Math.floor(px/CELL)*1000+Math.floor(pz/CELL));if(!a) return null;let hit=false;
  for(let pass=0;pass<2;pass++) for(let i=0;i<a.length;i++){const w=a[i];
   if(px<w[0]-r||px>w[2]+r||pz<w[1]-r||pz>w[3]+r) continue;
+  if(w.seg){const q=MW.segPush(w,px,pz,r);if(q){hit=true;px=q[0];pz=q[1];}continue;}   /* glissière le long d'une courbe (js/45rt) */
   const cx=clamp(px,w[0],w[2]),cz=clamp(pz,w[1],w[3]),dx=px-cx,dz=pz-cz,d2=dx*dx+dz*dz;
   if(d2>=r*r) continue;hit=true;
   if(d2>1e-8){const d=Math.sqrt(d2),k=(r-d)/d;px+=dx*k;pz+=dz*k;}

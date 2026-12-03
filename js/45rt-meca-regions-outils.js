@@ -14,7 +14,9 @@
    MWRT.ribbon(P, bandes, o)            ruban de route le long de P ; bandes = [{a, b, mat, col, y}] (décalages a < b, matière du décor, couleur,
                                         hauteur) ; o = {step, s0, s1, layer}. Les marquages sont des bandes de matière 'mark'.
    MWRT.line(P, off, larg, col, o)      trait continu ; MWRT.dashes(P, off, larg, trait, vide, col, o) trait discontinu
-   MWRT.rail(P, off, o)                 glissière métallique (rail + poteaux) ; MWRT.wall(P, off, h, larg, col, o) muret ou barrière en béton
+   MWRT.rail(P, off, o)                 glissière métallique (rail + poteaux) ; MWRT.wall(P, off, h, larg, col, o) muret ou barrière en béton ;
+                                        o.cols = liste de colliders (U.walls) : la glissière ou le muret y ajoute ses segments
+   MWRT.segCol(cols, a, b, t)           collider en segment épais [x0,z0,x1,z1] + w.seg = [ax, az, bx, bz, t] (contact exact, js/40 MW.segPush)
    MWRT.trees(pts, o) / MWRT.tree(x, z, s, kind)   arbres (les mêmes que ceux de la ville) ; MWRT.forest(box, n, rnd, o)
    MWRT.sign(x, z, ry, w, h, draw, o)   panneau sur deux poteaux, dessiné par draw(ctx, largeur, hauteur) ; MWRT.portal(P, s, larg, panneaux, o) portique
    MWRT.box(B, x, z, w, d, h, col, ry)  raccourci : boîte posée au sol, centrée en x, z
@@ -191,19 +193,31 @@ const MWRT = (() => {
       fn((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, l, Math.atan2(b[0] - a[0], b[1] - a[1]), a, b);
     }
   }
+  /* collider en SEGMENT épais de a à b (demi-épaisseur t), ajouté à la liste `cols` (U.walls d'une unité) : sa boîte englobante sert de
+     premier tri, le contact suit le segment (MW.segPush, js/40) ; une glissière en courbe arrête la voiture sans mur invisible à côté */
+  api.segCol = (cols, a, b, t) => {
+    const w = [Math.min(a[0], b[0]) - t, Math.min(a[1], b[1]) - t, Math.max(a[0], b[0]) + t, Math.max(a[1], b[1]) + t];
+    w.seg = [a[0], a[1], b[0], b[1], t];
+    cols.push(w);
+    return w;
+  };
+  /* glissière ; o.cols : liste où ajouter ses colliders (segments) */
   api.rail = (P, off, o) => {
     o = o || {};
     const layer = o.layer || 'core', pl = D.B(layer, 'plain'), dt = D.B(o.postLayer || layer, 'plain');
-    lineBoxes(P, off, Object.assign({ step: 4 }, o), (x, z, l, ry, a) => {
+    lineBoxes(P, off, Object.assign({ step: 4 }, o), (x, z, l, ry, a, b) => {
       pl.box(0.12, 0.32, l + 0.02, x, 0.62, z, o.col == null ? 0xb9bdc2 : o.col, ry);
       dt.box(0.1, 0.62, 0.1, a[0], 0.31, a[1], 0x5a5f66, ry);
+      if (o.cols) api.segCol(o.cols, a, b, 0.1);
     });
   };
+  /* muret ; o.cols : liste où ajouter ses colliders (segments) */
   api.wall = (P, off, h, larg, col, o) => {
     o = o || {};
     const pl = D.B(o.layer || 'core', o.mat || 'conc');
-    lineBoxes(P, off, Object.assign({ step: 6 }, o), (x, z, l, ry) => {
+    lineBoxes(P, off, Object.assign({ step: 6 }, o), (x, z, l, ry, a, b) => {
       pl.box(larg, h, l + 0.04, x, h / 2, z, col == null ? 0xc9c9c4 : col, ry);
+      if (o.cols) api.segCol(o.cols, a, b, larg / 2);
     });
   };
 
