@@ -1,14 +1,27 @@
 'use strict';
 const { attendre, attendreVisible, cliquer, verifier, attendreCondition } = require('../outils.js');
 
-// Mode Mécanicien (police) : limitations par rue et panneaux, patrouilles, infraction constatée → poursuite, interpellation (dialogue, amende,
-// points, avis), refus d'obtempérer qui aggrave, amende lourde, solde du permis, appels de dessin raisonnables.
+// Mode Mécanicien (police, js/62, 62n, 62v, 62i) :
+//  1. règles : limitations par rue, panneaux, barème, permis à 12 points ;
+//  2. présence : patrouilles qui roulent en ville et sur les routes des régions, commissariat avec voitures garées, radars ;
+//  3. graphe routier : itinéraire du centre-ville vers une nationale, prédiction de trajectoire, axes de fuite hors des carrefours ;
+//  4. contrôle simple : sommation, le joueur se range, policier à la portière, dialogue, amende de 135 €, 2 points ;
+//  5. SÉQUENCE DE POURSUITE (captures) : excès de vitesse sans patrouille en vue → une patrouille surgit derrière (« REPÉRÉ »),
+//     gyrophares et rétroviseur, refus d'obtempérer (niveau 2), renforts et rôles (suiveur, intercepteur), niveau 3 et barrage,
+//     le joueur s'arrête → plusieurs voitures autour, policier qui marche jusqu'à la portière, amende lourde, fourrière ;
+//  6. perte de vue : zone de recherche sur la carte, puis fuite réussie (avis par courrier) ;
+//  7. appels de dessin raisonnables avec plusieurs voitures de police.
+// Captures (BEA_CAPTURES, sinon le dossier temporaire) : police-*.png.
 module.exports = async function mecaPolice(page, env) {
+  const os = require('os');
+  const path = require('path');
+  const dossier = process.env.BEA_CAPTURES || os.tmpdir();
+  const capture = (nom) => page.screenshot({ path: path.join(dossier, `police-${nom}.png`) });
   await page.goto(env.url);
   await attendreVisible(page, '#hMeca', "le bouton « Carrière de mécanicien » est absent de l'accueil");
   await cliquer(page, '#hMeca');
   await attendreVisible(page, '#mwRoot', "le mode Mécanicien ne s'ouvre pas");
-  await page.waitForFunction(() => window.__mw && window.__mw.S && window.__mwpol && window.__mwvie, null, { timeout: 15000 });
+  await page.waitForFunction(() => window.__mw && window.__mw.S && window.__mwpol && window.__mwvie && window.__mwpolia, null, { timeout: 15000 });
   await attendre(1000);
   const e = (f, a) => page.evaluate(f, a);
 
@@ -18,43 +31,68 @@ module.exports = async function mecaPolice(page, env) {
     return {
       lim: [P.limiteAt(-60, 0), P.limiteAt(-60, -150), P.limiteAt(150, -60), P.limiteAt(0, 80)],
       amendes: [P.bareme({ type: 'vitesse', exces: 12 }).montant, P.bareme({ type: 'vitesse', exces: 27 }).montant, P.bareme({ type: 'vitesse', exces: 55 }).montant,
-        P.bareme({ type: 'feu' }).points, P.bareme({ type: 'fuite' }).montant],
+        P.bareme({ type: 'feu' }).points, P.bareme({ type: 'fuite' }).montant, P.bareme({ type: 'police' }).montant],
       panneaux: __mw.scene.getObjectByName('panneaux-limite') ? __mw.scene.getObjectByName('panneaux-limite').children.length : 0,
       points: P.etat().points,
     };
   });
   verifier(b.lim.join() === '50,30,70,50', `limitations par rue inattendues : ${b.lim.join(', ')} (attendu 50, 30, 70, 50)`);
-  verifier(b.amendes[0] < b.amendes[1] && b.amendes[1] < b.amendes[2] && b.amendes[4] >= 1000, `barème incohérent : ${b.amendes.join(', ')}`);
+  verifier(b.amendes[0] < b.amendes[1] && b.amendes[1] < b.amendes[2] && b.amendes[4] >= 1000 && b.amendes[5] > 300, `barème incohérent : ${b.amendes.join(', ')}`);
   verifier(b.panneaux >= 6, `panneaux de limitation absents (${b.panneaux} maillages)`);
   verifier(b.points === 12, `le permis ne démarre pas à 12 points (${b.points})`);
 
-  // 2. une patrouille circule
-  await attendreCondition(page, () => __mwpol.unites().length >= 1, "aucune voiture de police n'apparaît", 60000);
-  const u0 = await e(() => __mwpol.unites()[0]);
+  // 2. présence : patrouilles qui roulent, commissariat, radars
+  await attendreCondition(page, () => __mwpol.unites().filter(u => u.etat === 'patrouille').length >= 2, 'moins de deux patrouilles en ville', 60000);
+  const u0 = await e(() => __mwpol.unites().filter(u => u.etat === 'patrouille'));
   await attendre(2500);
-  const u1 = await e(() => __mwpol.unites()[0]);
-  verifier(u0.etat === 'patrouille' && !u0.lumieres, `la patrouille devrait rouler sans gyrophares (${JSON.stringify(u0)})`);
-  verifier(Math.hypot(u1.x - u0.x, u1.z - u0.z) > 3, 'la patrouille ne bouge pas');
+  const u1 = await e(() => __mwpol.unites());
+  const bouge = u0.some(a => { const c = u1.find(q => q.id === a.id); return c && Math.hypot(c.x - a.x, c.z - a.z) > 3; });
+  verifier(u0.every(u => !u.lumieres) && bouge, `les patrouilles devraient rouler sans gyrophares (${JSON.stringify(u0)})`);
+  const pres = await e(() => ({
+    voulues: MWPOLIA.voulues(), radars: MWPOLIA.radars.length, com: !!__mw.zone('commissariat'),
+    garees: __mwpol.unites().filter(u => u.etat === 'garee').length, dCom: Math.hypot(MWPOLIA.commissariat.x + 26, MWPOLIA.commissariat.z - 9),
+  }));
+  verifier(pres.voulues >= 2 && pres.radars >= 3 && pres.com, `présence insuffisante (${JSON.stringify(pres)})`);
+  verifier(pres.garees === 3 || pres.dCom > 400, `trois voitures garées devant le commissariat attendues (${JSON.stringify(pres)})`);
+  // sur l'autoroute aussi
+  await e(() => {
+    const v = MWPOLR.voies().find(q => q.cls === 'autoroute' && q.genre === 'rue' && q.len > 300);
+    const p = MWPOLR.at(v, v.len / 2);
+    __mw.teleport(p.x - p.tz * 12, p.z + p.tx * 12, 0, 0);
+  });
+  await attendreCondition(page, () => __mwpol.unites().some(u => u.etat === 'patrouille' && MWPOLR.proche(u.x, u.z, null, 6)
+    && !MWPOLR.proche(u.x, u.z, null, 6).voie.centre), "aucune patrouille sur les routes des régions", 40000);
+  await capture('01-patrouille-region');
 
-  // 3. le joueur monte en voiture, la patrouille se rapproche : excès de vitesse constaté
+  // 3. graphe routier
+  const g = await e(() => {
+    const V = MWPOLR.voies();
+    const a = MWPOLR.proche(-100, 3.2, Math.PI / 2, 5);
+    const cible = V.find(v => v.cls === 'nationale' && v.genre === 'rue' && Math.hypot(v.pts[0][0] - 300, v.pts[0][1]) < 20);
+    const ch = a && cible ? MWPOLR.itineraire(a.voie, a.s, cible, 30) : null;
+    const pr = MWPOLR.prevoir(-100, 3.2, Math.PI / 2, 14, 3);
+    const fu = MWPOLR.fuites(-100, 3.2, Math.PI / 2, 120);
+    const horsCarrefour = fu.every(p => ![-150, 0, 150].some(k => Math.abs(p.x - k) < 9) || ![-150, 0, 150].some(k => Math.abs(p.z - k) < 9));
+    return { n: V.length, ch: ch ? ch.length : 0, pr: pr && [Math.round(pr.x), Math.round(pr.z)], fu: fu.length, horsCarrefour };
+  });
+  verifier(g.n > 300 && g.ch >= 3, `pas d'itinéraire du centre-ville vers la RN2 (${JSON.stringify(g)})`);
+  verifier(g.pr && Math.abs(g.pr[0] + 58) < 4 && Math.abs(g.pr[1] - 3) < 2, `prédiction de trajectoire fausse (${JSON.stringify(g)})`);
+  verifier(g.fu >= 2 && g.horsCarrefour, `axes de fuite absents ou dans un carrefour (${JSON.stringify(g)})`);
+
+  // 4. contrôle simple : le joueur se range
   await e(() => { __mwvie.setWant(0, 0); __mwvie.clear(); const c = __mw.playerCar(); __mw.teleport(c.x - 2.5, c.z, 0, 0); });
   await page.keyboard.press('f');
   await attendreCondition(page, () => __mw.player().inCar, 'on ne monte pas dans la voiture', 8000);
-  const placerDevantLaPatrouille = () => e(() => {
-    const u = __mwpol.unites()[0];
-    const fx = Math.sin(u.ry), fz = Math.cos(u.ry);
-    __mw.teleport(u.x - fx * 30, u.z - fz * 30, u.ry, 0);
-  });
-  await placerDevantLaPatrouille();
-  await e(() => { __mwpol.reglages.sommation = 4; __mwpol.hasard = () => .9; });
+  await e(() => { __mw.teleport(-100, 3.2, Math.PI / 2, 0); __mwpol.reglages.sommation = 4; __mwpol.hasard = () => .9; });
+  await attendre(1500);
   const argent0 = await e(() => __mw.S.money);
-  const lance = await e(() => __mwpol.declencher({ type: 'vitesse', exces: 27, limite: 50 }));
-  verifier(lance, "la patrouille proche ne se lance pas à la poursuite d'un excès de vitesse");
+  const lance = await e(() => __mwpol.declencher({ type: 'vitesse', exces: 27, limite: 50 }, { nimporte: true }));
+  verifier(lance, "aucune voiture de police ne se lance après un excès de vitesse");
   const s1 = await e(() => ({ a: __mwpol.etat().affaire, l: __mwpol.unites().some(u => u.lumieres), hud: document.body.textContent.includes('Police') }));
-  verifier(s1.a && s1.a.phase === 'sommation' && s1.l, `gyrophares et sommation attendus (${JSON.stringify(s1)})`);
-
-  // 4. le joueur se range : la police s'arrête derrière, le policier vient, dialogue à trois choix
-  await attendreVisible(page, '.mw-pn [data-mw="coop"]', "pas de dialogue d'interpellation (la police n'arrive pas ou n'interpelle pas)", 90000);
+  verifier(s1.a && s1.a.phase === 'sommation' && s1.a.niveau === 1 && s1.l && s1.hud, `gyrophares et sommation attendus (${JSON.stringify(s1)})`);
+  await attendreCondition(page, () => { const a = __mwpol.etat().affaire; return a && a.agent; }, "le policier ne descend pas de voiture", 90000);
+  await capture('02-policier-a-la-portiere');
+  await attendreVisible(page, '.mw-pn [data-mw="coop"]', "pas de dialogue d'interpellation", 60000);
   const bouton = await e(() => ['coop', 'contest', 'excuse'].map(a => !!document.querySelector(`.mw-pn [data-mw="${a}"]`)));
   verifier(bouton.every(Boolean), `les trois choix (coopérer, contester, s'excuser) ne sont pas tous proposés : ${bouton.join()}`);
   const texte = await e(() => document.querySelector('.mw-pn').textContent);
@@ -65,40 +103,97 @@ module.exports = async function mecaPolice(page, env) {
   verifier(/PV-0001/.test(avis) && /Montant/.test(avis), `avis de contravention incomplet : ${avis.slice(0, 160)}`);
   await cliquer(page, '.mw-pn [data-mw="ok"]', "bouton de l'avis absent");
   await attendreCondition(page, () => !__mwpol.etat().affaire, "la police ne repart pas après l'amende", 60000);
-  const apres = await e(() => ({ argent: __mw.S.money, pts: __mwpol.etat().points, avis: __mwpol.etat().avis }));
+  const apres = await e(() => ({ argent: __mw.S.money, pts: __mwpol.etat().points, avis: __mwpol.etat().avis, lum: __mwpol.unites().some(u => u.lumieres) }));
   verifier(Math.round(argent0 - apres.argent) === 135, `amende de 135 € attendue, argent débité : ${argent0 - apres.argent}`);
-  verifier(apres.pts === 10 && apres.avis === 1, `2 points retirés et un avis conservé attendus (${JSON.stringify(apres)})`);
+  verifier(apres.pts === 10 && apres.avis === 1 && !apres.lum, `2 points retirés, un avis, gyrophares éteints attendus (${JSON.stringify(apres)})`);
 
-  // 5. fuir aggrave : refus d'obtempérer, amende lourde, points
-  await e(() => { __mwpol.reglages.delai = 0; __mwpol.hasard = Math.random; });
-  await attendre(500);
-  await attendreCondition(page, () => __mwpol.unites().some(u => u.etat === 'patrouille'), 'aucune patrouille disponible pour la poursuite', 60000);
-  // le joueur roule déjà vite sur une grande ligne droite quand la police le repère
-  await e(() => { __mw.teleport(-130, 3.2, Math.PI / 2, 0); });
+  // 5. séquence de poursuite : la police surgit, poursuit, bloque, arrête
+  await e(() => {
+    __mwpol.reglages.delai = 0; __mwpol.reglages.sommation = 3; __mwpol.hasard = Math.random;
+    for (const u of MWPOLIA.unites.slice()) if (u.etat !== 'garee') MWPOLIA.retirer(u);
+    __mw.teleport(-275, 3.2, Math.PI / 2, 0);
+  });
+  await attendre(800);
   await page.keyboard.down('z');
-  await attendreCondition(page, () => Math.abs(__mw.playerCar().speed) > 6, "la voiture n'accélère pas", 30000);
-  await attendreCondition(page, () => __mwpol.unites().some(u => u.etat === 'patrouille') || __mwpol.etat().affaire, 'aucune patrouille près du joueur', 40000);
-  const lance2 = await e(() => __mwpol.declencher({ type: 'feu' }, { nimporte: true }) || !!__mwpol.etat().affaire);
-  verifier(lance2, "la patrouille ne se lance pas à la poursuite d'un feu rouge grillé");
-  await attendreCondition(page, () => { const a = __mwpol.etat().affaire; return a && a.niveau === 2 && a.infractions.includes('fuite'); },
-    "ne pas s'arrêter n'aggrave pas l'affaire (refus d'obtempérer)", 60000);
+  await attendreCondition(page, () => !!__mwpol.etat().affaire, "un excès de vitesse sans patrouille en vue ne donne lieu à aucune scène", 30000);
+  await attendreCondition(page, () => /★/.test((document.querySelector('[data-h="police"]') || {}).textContent || ''), 'pas d\'étoiles dans le HUD', 5000);
+  const scene = await e(() => {
+    const p = __mw.playerCar(), u = __mwpol.unites().find(q => q.lumieres);
+    const derriere = u ? -((u.x - p.x) * Math.sin(p.ry) + (u.z - p.z) * Math.cos(p.ry)) : null;
+    const bandeau = document.querySelector('.mw-pol-alerte');
+    return { a: __mwpol.etat().affaire, derriere, bandeau: bandeau && bandeau.style.display !== 'none' && bandeau.textContent, hud: (document.querySelector('[data-h="police"]') || {}).textContent };
+  });
+  verifier(scene.a.infractions.includes('vitesse') && scene.derriere > 20, `la patrouille devrait surgir derrière le joueur (${JSON.stringify(scene)})`);
+  verifier(/REPÉRÉ/.test(scene.bandeau || '') && /★/.test(scene.hud || ''), `alerte « REPÉRÉ » et étoiles attendues (${JSON.stringify(scene)})`);
+  await capture('03-repere');
+  // le joueur fuit : refus d'obtempérer, renforts, rôles
+  await attendreCondition(page, () => { const a = __mwpol.etat().affaire; return a && a.niveau >= 2 && a.infractions.includes('fuite'); },
+    "ne pas s'arrêter n'aggrave pas l'affaire (refus d'obtempérer)", 40000);
+  await attendre(1500);
+  await capture('04-poursuite');
+  await e(() => __mwpol.niveau(3));
+  const vus = { roles: new Set(), max: 0, barrage: 0, retro: false, sirene: 0 };
+  for (let i = 0; i < 14; i++) {
+    await attendre(1200);
+    const s = await e(() => {
+      const a = __mwpol.etat().affaire, r = document.querySelector('.mw-pol-retro');
+      return { a, retro: !!r && r.style.display !== 'none', sirene: __mwpolv.volume() };
+    });
+    if (!s.a) break;
+    s.a.roles.forEach(r => r && vus.roles.add(r));
+    vus.max = Math.max(vus.max, s.a.unites);
+    vus.barrage = Math.max(vus.barrage, s.a.barrages);
+    vus.retro = vus.retro || s.retro;
+    vus.sirene = Math.max(vus.sirene, s.sirene);
+    if (i % 3 === 1) await capture(`05-poursuite-${i}`);
+    if (i === 6) await page.keyboard.up('z');
+    if (i === 8) await page.keyboard.down('z');
+  }
   await page.keyboard.up('z');
+  verifier(vus.max >= 3 && vus.roles.has('suiveur') && (vus.roles.has('intercepteur') || vus.roles.has('flanc')),
+    `plusieurs voitures coordonnées attendues (${JSON.stringify({ ...vus, roles: [...vus.roles] })})`);
+  verifier(vus.barrage >= 1, `pas de barrage au niveau 3 (${JSON.stringify({ ...vus, roles: [...vus.roles] })})`);
+  verifier(vus.sirene > 0.3, `sirène inaudible (${vus.sirene})`);
+  verifier(vus.retro, 'le rétroviseur ne montre jamais la police qui suit le joueur');
+  // le joueur s'arrête : interpellation avec plusieurs voitures
   await page.keyboard.down('s');
   await attendreCondition(page, () => Math.abs(__mw.playerCar().speed) < .8, 'la voiture ne freine pas', 30000);
   await page.keyboard.up('s');
-  await attendreVisible(page, '.mw-pn [data-mw="coop"]', "pas de dialogue après la fuite", 90000);
+  await attendreCondition(page, () => { const a = __mwpol.etat().affaire; return a && a.agent; }, "le policier ne descend pas après la poursuite", 90000);
+  const autour = await e(() => { const p = __mw.playerCar(); return __mwpol.unites().filter(u => u.lumieres && Math.hypot(u.x - p.x, u.z - p.z) < 60).length; });
+  await capture('06-interpellation');
+  await attendreVisible(page, '.mw-pn [data-mw="coop"]', "pas de dialogue après la poursuite", 60000);
+  await capture('07-dialogue');
+  verifier(autour >= 2, `plusieurs voitures de police attendues autour du joueur arrêté (${autour})`);
   const argent1 = await e(() => __mw.S.money);
   await cliquer(page, '.mw-pn [data-mw="coop"]', 'bouton Coopérer absent');
-  await attendreVisible(page, '.mw-pn [data-mw="ok"]', "pas d'avis après la fuite", 8000);
+  await attendreVisible(page, '.mw-pn [data-mw="ok"]', "pas d'avis après la poursuite", 8000);
+  const avis2 = await e(() => document.querySelector('.mw-pn').textContent);
   await cliquer(page, '.mw-pn [data-mw="ok"]', "bouton de l'avis absent");
-  const fin = await e(() => ({ argent: __mw.S.money, pts: __mwpol.etat().points }));
+  const fin = await e(() => ({ argent: __mw.S.money, pts: __mwpol.etat().points, p: [__mw.playerCar().x, __mw.playerCar().z] }));
   verifier(argent1 - fin.argent >= 1500, `le refus d'obtempérer devrait coûter au moins 1 500 € (débité : ${argent1 - fin.argent})`);
-  verifier(fin.pts <= 2, `les points du permis devraient tomber à 2 ou moins (reste ${fin.pts})`);
+  verifier(fin.pts <= 4, `les points du permis devraient tomber à 4 ou moins (reste ${fin.pts})`);
+  verifier(/fourrière/.test(avis2) && Math.hypot(fin.p[0] + 146.8, fin.p[1] - 70) < 8, `niveau 3 : fourrière attendue (${avis2.slice(0, 120)} ; ${fin.p})`);
+  await attendreCondition(page, () => !__mwpol.etat().affaire, "la police ne repart pas après la poursuite", 60000);
 
-  // 6. appels de dessin
+  // 6. perte de vue : zone de recherche, puis fuite réussie
+  const dettes0 = await e(() => __mwpol.etat().dettes);
+  await e(() => { __mw.teleport(-100, 3.2, Math.PI / 2, 0); __mwpol.declencher({ type: 'feu' }, { nimporte: true }); });
+  await attendre(800);
+  await e(() => __mw.teleport(100, -153.2, -Math.PI / 2, 0));
+  await attendreCondition(page, () => { const a = __mwpol.etat().affaire; return a && !a.vu && a.zone; }, "la police ne perd pas le joueur de vue", 20000);
+  const carte = await e(() => { const c = document.createElement('canvas'); c.width = c.height = 200; const x = c.getContext('2d');
+    __mw.mapExtra(x, v => 100 + v - 100, v => 100 + v + 153, true, 8); return x.getImageData(0, 0, 200, 200).data.some((v, i) => i % 4 === 3 && v > 0); });
+  verifier(carte, 'la zone de recherche et les voitures de police ne sont pas dessinées sur la mini-carte');
+  await attendreCondition(page, () => !__mwpol.etat().affaire, "on ne s'échappe jamais quand la police a perdu le joueur", 90000);
+  const dettes1 = await e(() => __mwpol.etat().dettes);
+  verifier(dettes1 === dettes0 + 1, `un avis par courrier attendu après la fuite (${dettes0} → ${dettes1})`);
+
+  // 7. appels de dessin avec plusieurs voitures de police
   const n = await e(() => new Promise(res => { __mw.teleport(-26, 9, -1.57, 0); setTimeout(() => res(__mw.renderer().info.render.calls), 900); }));
-  verifier(n < 400, `trop d'appels de dessin avec la police : ${n}`);
-  return `limitations 50/30/70, patrouille, poursuite, amende 135 € puis refus d'obtempérer ≥ 1 500 €, permis ${fin.pts}/12, ${n} appels de dessin`;
+  verifier(n < 300, `trop d'appels de dessin avec la police : ${n}`);
+  return `patrouilles en ville et sur l'autoroute, ${pres.radars} radars, commissariat ; scène surgie derrière, jusqu'à ${vus.max} voitures `
+    + `(${[...vus.roles].join(', ')}), ${vus.barrage} barrage(s), arrestation et fourrière ; fuite réussie ; permis ${fin.pts}/12 ; ${n} appels de dessin`;
 };
-module.exports.titre = 'mécanicien (police) : limitations, patrouille, poursuite, interpellation, amende, permis, fuite';
+module.exports.titre = 'mécanicien (police) : présence, graphe routier, contrôle, poursuite à plusieurs, barrage, arrestation, perte de vue';
 module.exports.appareil = 'bureau';

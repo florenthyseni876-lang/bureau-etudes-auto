@@ -1,39 +1,54 @@
 'use strict';
-/* ─────────── Mode « Mécanicien » — POLICE : patrouilles, infractions, interpellation, amende ───────────
-   Des voitures de police (blanches à bandes bleues, rampe lumineuse, sirène) patrouillent dans les rues. Elles surveillent la conduite du
-   joueur ; quand il commet une infraction qu'une patrouille peut voir (ou qui blesse quelqu'un), la police allume les gyrophares et la
-   sirène, le suit et lui demande de se ranger.
+/* ─────────── Mode « Mécanicien » — POLICE : règles, affaire, niveau de recherche, interpellation, amende, permis ───────────
+   La police est partout : des patrouilles roulent dans la circulation (centre-ville, régions, autoroute), des voitures sont garées
+   devant le commissariat de la Porte Est, des contrôles radar et des radars fixes surveillent la vitesse (js/62i, MWPOLIA).
 
-   Infractions : excès de vitesse (limitation de la rue, rappelée par des panneaux et par le compteur), feu rouge grillé, choc avec une voiture
-   ou un piéton, voiture trop modifiée (contrôle de js/58). Fuir est possible mais aggrave : refus d'obtempérer (amende lourde, points),
-   barrage de police, fourrière ; si la police perd le joueur, l'avis arrive par courrier le lendemain, majoré. Pas de violence.
+   Infractions : excès de vitesse (limitation de la rue ou de la route, rappelée par des panneaux et par le compteur), feu rouge grillé,
+   choc avec une voiture ou un piéton, voiture trop modifiée (contrôle de js/58), choc contre une voiture de police. Une infraction est
+   constatée si une unité la VOIT (portée et ligne de vue), si un TÉMOIN appelle la police (choc), ou si un radar flashe. Les premières
+   infractions du joueur donnent rapidement une vraie scène : une patrouille surgit derrière lui.
 
-   Interpellation : la voiture de police s'arrête derrière, un policier marche jusqu'à la portière, court dialogue (coopérer / contester /
-   s'excuser), amende (montant selon l'infraction, avis de contravention conservé dans « Amendes »), retrait de points du permis (12 points ;
-   un point revient après sept jours sans infraction ; à zéro, le permis est invalidé et chaque contrôle devient plus coûteux).
+   L'AFFAIRE en cours a un NIVEAU DE RECHERCHE de 1 à 5 (étoiles à l'écran) :
+     1  sommation : une voiture, gyrophares et sirène, demande de se ranger ;
+     2  refus d'obtempérer : poursuite, deux voitures (l'une suit, l'autre coupe la route) ;
+     3  après 30 s de poursuite, un choc contre la police ou un piéton renversé : trois voitures, un barrage sur l'axe de fuite ;
+     4  et 5  plus de renforts et de barrages ; la voiture finit à la fourrière dès le niveau 3.
+   Le joueur sait qu'il est repéré : bandeau « REPÉRÉ », étoiles, liseret rouge et bleu, zone de recherche sur la mini-carte quand la
+   police l'a perdu de vue. Hors de vue assez longtemps et hors de la zone, il s'échappe : l'avis arrive par courrier, majoré.
 
-   Réseau routier : lu dynamiquement (MW.roadNet() si un module l'ajoute, sinon la grille de js/40). Limitations : MW.speedLimitAt(x, z) si un
-   module l'ajoute (autoroute…), sinon une limite par rue (table ci-dessous). Points d'accroche dans les autres fichiers : js/53 (`MWV.extra` :
-   les voitures de la rue évitent les voitures de police) ; les colliders de police sont dans MW.walls (rectangles mobiles `_v`).
+   Interpellation (le joueur s'arrête, ou il est bloqué par les voitures de police) : la voiture de police s'arrête derrière, les
+   autres l'entourent, un policier marche jusqu'à la portière, court dialogue (coopérer / contester / s'excuser), amende (avis de
+   contravention conservé dans « Amendes »), retrait de points du permis (12 points ; un point revient après sept jours sans infraction ;
+   à zéro, le permis est invalidé et chaque contrôle devient plus coûteux). Pas de violence.
+
+   Fichiers : js/62n (graphe routier, MWPOLR), js/62v (voitures, gyrophares, sirène, conduite, MWPOLV), js/62i (présence, regard,
+   rôles de poursuite, renforts, barrages, recherche, MWPOLIA), ce fichier (règles et déroulement). Limitations : MW.speedLimitAt(x, z)
+   (js/64 : routes des régions) sinon une limite par rue (table ci-dessous). js/53 : `MWV.extra` (les voitures de la rue évitent la
+   police) ; les colliders de police sont dans MW.walls (rectangles mobiles `_v`).
 
    ═══ API `MWPOL` (aussi `window.__mwpol`) ═══
    MWPOL.limiteAt(x, z)                 limitation de vitesse (km/h) à cet endroit
-   MWPOL.bareme(infraction)             {montant (€), points, texte} ; infraction = {type:'vitesse'|'feu'|'accident'|'pieton'|'modifie'|'fuite',
-                                        exces (km/h, pour la vitesse), motifs (liste, pour modifie)}
-   MWPOL.declencher(infraction, opts)   fait constater une infraction (aussi pour les tests) : la patrouille la plus proche (ou, avec
-                                        opts.nimporte, n'importe laquelle) se lance à la poursuite → renvoie vrai si une patrouille a démarré
-   MWPOL.etat()                         {points, suspendu, affaire, unites, avis, dettes} (lecture)
-   MWPOL.unites()                       tableau des voitures de police {x, z, ry, v, etat, lumieres}
-   MWPOL.ouvrirAmendes()                panneau « Amendes » (permis à points, avis, dettes)
+   MWPOL.bareme(infraction)             {montant (€), points, texte} ; infraction = {type:'vitesse'|'feu'|'accident'|'pieton'|'modifie'|'fuite'
+                                        |'police', exces (km/h, pour la vitesse), motifs (liste, pour modifie)}
+   MWPOL.declencher(infraction, opts)   fait constater une infraction (aussi pour les tests) : l'unité libre la plus proche qui peut la voir
+                                        (ou, avec opts.nimporte, n'importe laquelle) se lance → vrai si une affaire a démarré ;
+                                        opts.niveau : niveau de départ ; pendant une affaire, l'infraction s'y ajoute
+   MWPOL.flashRadar(infraction, radar, enAffaire)   un radar a flashé le joueur (js/62i) : avis par courrier, alerte d'une patrouille
+   MWPOL.niveau(n)                      impose le niveau de recherche de l'affaire en cours (tests, mode administrateur)
+   MWPOL.etat()                         {points, suspendu, affaire:{phase, niveau, vu, zone, unites, barrages, infractions, t}, unites, avis,
+                                        dettes, scenes} (lecture)
+   MWPOL.unites()                       voitures de police [{id, x, z, ry, v, etat, role, lumieres}]
+   MWPOL.ouvrirAmendes()                panneau « Amendes » (permis à points, avis, dettes) ; aussi à la porte du commissariat
    MWPOL.hasard                         fonction de tirage (Math.random) : remplaçable pour des tests déterministes
-   MWPOL.reglages                       {sommation (s pour se ranger), delai (s entre deux affaires)} : modifiables
+   MWPOL.reglages                       {sommation (s pour se ranger), delai (s entre deux affaires), scenes (vrai : premières infractions
+                                        mises en scène)} : modifiables
    MWPOL.reset()                        retire les voitures de police et l'affaire en cours (nouvelle partie)
-   Données sauvegardées : MW.S.police = {pts, avis:[…], dettes:[…], derniere (jour de la dernière infraction), seq}. */
+   Données sauvegardées : MW.S.police = {pts, avis:[…], dettes:[…], derniere (jour de la dernière infraction), seq, scenes}. */
 const MWPOL = (() => {
   const T = THREE;
   const api = { hasard: Math.random };
-  /* réglages modifiables (tests, équilibrage) : durée de la sommation (s) et délai entre deux affaires (s) */
-  api.reglages = { sommation: 12, delai: 80 };
+  /* réglages modifiables (tests, équilibrage) */
+  api.reglages = { sommation: 12, delai: 60, scenes: true };
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const fmt = (x) => MW.fmt(x);
@@ -42,8 +57,7 @@ const MWPOL = (() => {
   const KMH = 3.6;
   const VOIE = 3.2;                 /* décalage de la voie par rapport à l'axe de la rue (comme js/53) */
   const TOLERANCE = 10;             /* km/h au-dessus de la limite avant qu'on s'en aperçoive */
-  const PORTEE_VUE = 75;            /* m : une patrouille voit les infractions à cette distance */
-      const LIMITES = {
+  const LIMITES = {
     'Rue des Ateliers': 30, 'Rue du Commerce': 30, 'Rue Principale': 50, 'Avenue Centrale': 50, 'Avenue du Vallon': 50,
     "Avenue de l'Esplanade": 70,
   };
@@ -72,6 +86,7 @@ const MWPOL = (() => {
         return { montant: 90 + 45 * n, points: Math.min(2, n), texte: 'Véhicule non conforme : ' + motifs };
       }
       case 'fuite': return { montant: 1500, points: 6, texte: "Refus d'obtempérer (fuite devant la police)" };
+      case 'police': return { montant: 750, points: 4, texte: 'Collision avec un véhicule de police' };
       case 'sanspermis': return { montant: 500, points: 0, texte: 'Conduite avec un permis invalidé' };
       default: return { montant: 68, points: 1, texte: 'Infraction au code de la route' };
     }
@@ -89,6 +104,7 @@ const MWPOL = (() => {
     if (!Array.isArray(p.dettes)) p.dettes = [];
     if (typeof p.derniere !== 'number') p.derniere = S.day || 1;
     if (typeof p.seq !== 'number') p.seq = 0;
+    if (typeof p.scenes !== 'number') p.scenes = 0;
     return p;
   }
 
@@ -208,262 +224,13 @@ const MWPOL = (() => {
     api.panneaux = groupe;
   }
 
-  /* ═══════════ Voiture de police ═══════════ */
-  const MODELES_POLICE = ['focus4', 'octavia4', 'p308', 'golf7'];
-  const COULEUR = { blanc: 0xf1f3f5, bleu: 0x1d4fa8, noir: 0x1a1c20 };
 
-  function ajouterBoite(lot, couleur, x0, x1, y0, y1, z0, z1) {
-    const c = new T.Color(couleur).convertSRGBToLinear();
-    const p = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]];
-    const faces = [[0, 3, 2, 1, 0, 0, -1], [4, 5, 6, 7, 0, 0, 1], [0, 4, 7, 3, -1, 0, 0], [1, 2, 6, 5, 1, 0, 0], [3, 7, 6, 2, 0, 1, 0], [0, 1, 5, 4, 0, -1, 0]];
-    for (const f of faces) {
-      const base = lot.pos.length / 3;
-      for (let i = 0; i < 4; i++) {
-        lot.pos.push(...p[f[i]]);
-        lot.nor.push(f[4], f[5], f[6]);
-        lot.col.push(c.r, c.g, c.b);
-      }
-      lot.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    }
-  }
-
-  function geometrieDe(lot) {
-    const g = new T.BufferGeometry();
-    g.setAttribute('position', new T.Float32BufferAttribute(lot.pos, 3));
-    g.setAttribute('normal', new T.Float32BufferAttribute(lot.nor, 3));
-    g.setAttribute('color', new T.Float32BufferAttribute(lot.col, 3));
-    g.setIndex(lot.idx);
-    return g;
-  }
-
-  /* matériaux et géométrie partagés par toutes les voitures de police (seuls les feux de la rampe clignotent chacun à son rythme) */
-  const MAT_DETAILS = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
-  const GEO_FEU = new T.BoxGeometry(0.4, 0.12, 0.24);
-
-  /* un véhicule de police : carrosserie blanche du modèle, bandes bleues, roues, rampe lumineuse (deux blocs, rouge et bleu) */
-  function creerVoiture(idModele) {
-    const spec = MWVC.spec(idModele);
-    const g = new T.Group();
-    const corps = new T.Mesh(MWVC.merged(spec), MWVC.material());
-    g.add(corps);
-    const detail = { pos: [], nor: [], col: [], idx: [] };
-    const hw = spec.W / 2;
-    const yb = 0.52;
-    for (const s of [-1, 1]) {
-      ajouterBoite(detail, COULEUR.bleu, s * (hw + 0.005) - 0.01, s * (hw + 0.005) + 0.01, yb, yb + 0.22, -spec.L * 0.36, spec.L * 0.36);
-    }
-    ajouterBoite(detail, COULEUR.noir, -0.45, 0.45, spec.H, spec.H + 0.03, -0.3, 0.3);
-    g.add(new T.Mesh(geometrieDe(detail), MAT_DETAILS));
-    const roues = { pos: [], nor: [], col: [], idx: [] };
-    for (const [x, y, z] of MWVC.wheelPositions(spec)) {
-      ajouterBoite(roues, 0x131315, x - 0.12, x + 0.12, y - spec.wheelR, y + spec.wheelR, z - spec.wheelR, z + spec.wheelR);
-    }
-    g.add(new T.Mesh(geometrieDe(roues), MAT_DETAILS));
-    const lampes = [];
-    for (const s of [-1, 1]) {
-      const m = new T.MeshBasicMaterial({ color: s < 0 ? 0xff1818 : 0x1c50ff });
-      const bloc = new T.Mesh(GEO_FEU, m);
-      bloc.position.set(s * 0.25, spec.H + 0.1, 0);
-      g.add(bloc);
-      lampes.push(m);
-    }
-    g.userData = { L: spec.L, W: spec.W, spec };
-    return { g, spec, lampes };
-  }
-
-  /* ═══════════ Voitures de police en circulation ═══════════ */
-  const unites = [];
+  /* ═══════════ Affaire en cours ═══════════ */
   let affaire = null;                 /* poursuite ou interpellation en cours */
-  let attenteAffaire = 0;
-  let chronoUnite = 0;
-  let idUnite = 0;
-  /* Voitures déjà construites, mises de côté quand une patrouille quitte le jeu (par modèle). On les réutilise : construire
-     une voiture neuve en pleine partie envoie de nouvelles géométries à la carte graphique (petite saccade) et l'ancienne
-     n'était jamais libérée (la mémoire grossissait au fil des patrouilles). */
-  const reserve = {};
-
-  function nouvelleUnite(x, z, ry, etat) {
-    const modele = MODELES_POLICE[Math.floor(api.hasard() * MODELES_POLICE.length)];
-    const v = (reserve[modele] && reserve[modele].pop()) || creerVoiture(modele);
-    v.g.visible = true;
-    const u = {
-      id: ++idUnite, modele, g: v.g, spec: v.spec, lampes: v.lampes, x, z, ry, v: 0, etat, lumieres: false,
-      axe: 'x', ligne: 0, dir: 1, decide: null, rect: [1e6, 1e6, 1e6 + 1, 1e6 + 1], phase: 0, attente: 0,
-    };
-    u.rect._v = true;
-    if (MW.walls) MW.walls.push(u.rect);
-    MW.scene.add(u.g);
-    unites.push(u);
-    return u;
-  }
-
-  function retirerUnite(u) {
-    MW.scene.remove(u.g);
-    (reserve[u.modele] = reserve[u.modele] || []).push({ g: u.g, spec: u.spec, lampes: u.lampes });
-    const i = unites.indexOf(u);
-    if (i >= 0) unites.splice(i, 1);
-    const j = MW.walls ? MW.walls.indexOf(u.rect) : -1;
-    if (j >= 0) MW.walls.splice(j, 1);
-    if (affaire && affaire.unite === u) {
-      affaire = null;
-      MW.hud('police', '');
-    }
-  }
-
-  /* place une patrouille sur une voie de la grille, à bonne distance du joueur */
-  function lancerPatrouille(centre) {
-    const r = reseau();
-    for (let essai = 0; essai < 30; essai++) {
-      const axe = api.hasard() < 0.5 ? 'x' : 'z';
-      const lignes = axe === 'x' ? r.z : r.x;
-      const ligne = lignes[Math.floor(api.hasard() * lignes.length)];
-      const dir = api.hasard() < 0.5 ? 1 : -1;
-      const distance = 85 + api.hasard() * 70;
-      const sens = api.hasard() < 0.5 ? 1 : -1;
-      const along = (axe === 'x' ? centre.x : centre.z) + sens * distance;
-      if (Math.abs(along) > r.limite - 15) continue;
-      const lateral = ligne + (axe === 'x' ? dir : -dir) * VOIE;
-      const x = axe === 'x' ? along : lateral;
-      const z = axe === 'x' ? lateral : along;
-      if (Math.hypot(x - centre.x, z - centre.z) < 70) continue;
-      const u = nouvelleUnite(x, z, axe === 'x' ? (dir > 0 ? Math.PI / 2 : -Math.PI / 2) : (dir > 0 ? 0 : Math.PI), 'patrouille');
-      Object.assign(u, { axe, ligne, dir, v: 9 });
-      return u;
-    }
-    return null;
-  }
-
-  /* ═══════════ Conduite des voitures de police ═══════════ */
-  const angleEcart = (a, b) => {
-    let d = (a - b) % (Math.PI * 2);
-    if (d > Math.PI) d -= Math.PI * 2;
-    if (d < -Math.PI) d += Math.PI * 2;
-    return d;
-  };
-
-  /* cap vers un point, accélération vers une vitesse cible */
-  function mener(u, dt, cibleX, cibleZ, vitesse, virage) {
-    const cap = Math.atan2(cibleX - u.x, cibleZ - u.z);
-    const ecart = angleEcart(cap, u.ry);
-    const vitesseAngle = (virage || 2.4) * clamp(0.35 + u.v / 8, 0.35, 1);
-    u.ry += clamp(ecart, -vitesseAngle * dt, vitesseAngle * dt);
-    const reduite = vitesse * (1 - 0.6 * clamp(Math.abs(ecart) / 1.2, 0, 1));
-    const dv = reduite - u.v;
-    u.v += clamp(dv, -9 * dt, 3.6 * dt);
-    u.x += Math.sin(u.ry) * u.v * dt;
-    u.z += Math.cos(u.ry) * u.v * dt;
-  }
-
-  /* repousse la voiture hors des murs fixes (les voitures de la rue et de police, marquées _v, sont ignorées) */
-  function repousser(u) {
-    const r = 1.0;
-    for (const w of MW.walls || []) {
-      if (w._v || u.x < w[0] - r || u.x > w[2] + r || u.z < w[1] - r || u.z > w[3] + r) continue;
-      const cx = clamp(u.x, w[0], w[2]);
-      const cz = clamp(u.z, w[1], w[3]);
-      const dx = u.x - cx;
-      const dz = u.z - cz;
-      const d = Math.hypot(dx, dz);
-      if (d < r && d > 1e-6) {
-        u.x += dx / d * (r - d);
-        u.z += dz / d * (r - d);
-        u.v *= 0.8;
-      }
-    }
-  }
-
-  /* patrouille : suit sa voie, choisit sa route à chaque carrefour */
-  function patrouiller(u, dt) {
-    const r = reseau();
-    const cible = u.axe === 'x' ? u.x : u.z;
-    const croisements = u.axe === 'x' ? r.x : r.z;
-    for (const k of croisements) {
-      const passe = (cible - k) * u.dir;
-      if (Math.abs(passe) < 3 && u.decide !== k) {
-        u.decide = k;
-        const tirage = api.hasard();
-        if (tirage < 0.4) {
-          u.axe = u.axe === 'x' ? 'z' : 'x';
-          u.ligne = k;
-          u.dir = api.hasard() < 0.5 ? 1 : -1;
-        }
-      }
-    }
-    if (Math.abs(cible) > r.limite - 8 && cible * u.dir > 0) {
-      u.dir = -u.dir;
-    }
-    const lateral = u.ligne + (u.axe === 'x' ? u.dir : -u.dir) * VOIE;
-    const avance = (u.axe === 'x' ? u.x : u.z) + u.dir * 9;
-    const aX = u.axe === 'x' ? avance : lateral;
-    const aZ = u.axe === 'x' ? lateral : avance;
-    mener(u, dt, aX, aZ, 9.5, 2.0);
-    if (Math.abs(u.axe === 'x' ? u.z - lateral : u.x - lateral) > 4) {
-      u.decide = null;
-    }
-  }
-
-  function mettreAJourRect(u) {
-    const s = Math.abs(Math.sin(u.ry));
-    const c = Math.abs(Math.cos(u.ry));
-    const ex = (s * u.spec.L + c * u.spec.W) / 2;
-    const ez = (c * u.spec.L + s * u.spec.W) / 2;
-    u.rect[0] = u.x - ex;
-    u.rect[1] = u.z - ez;
-    u.rect[2] = u.x + ex;
-    u.rect[3] = u.z + ez;
-    u.g.position.set(u.x, 0, u.z);
-    u.g.rotation.y = u.ry;
-  }
-
-  /* ═══════════ Sirène et gyrophares ═══════════ */
-  let audio = null;
-  function preparerSirene() {
-    try {
-      const Contexte = window.AudioContext || window.webkitAudioContext;
-      if (!Contexte) return null;
-      const ctx = new Contexte();
-      const osc = ctx.createOscillator();
-      osc.type = 'triangle';
-      const lfo = ctx.createOscillator();
-      lfo.frequency.value = 0.55;
-      const profondeur = ctx.createGain();
-      profondeur.gain.value = 260;
-      lfo.connect(profondeur);
-      profondeur.connect(osc.frequency);
-      osc.frequency.value = 900;
-      const gain = ctx.createGain();
-      gain.gain.value = 0;
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start();
-      lfo.start();
-      return { ctx, gain };
-    } catch (e) {
-      return null;
-    }
-  }
-
-  let volumeSirene = 0;
-  function sirene(dt, distance) {
-    const cible = distance != null && !MW.paused ? clamp(1 - distance / 220, 0, 1) : 0;
-    volumeSirene += (cible - volumeSirene) * (1 - Math.exp(-6 * dt));
-    api.volumeSirene = volumeSirene;
-    if (volumeSirene < 0.01 && !audio) return;
-    if (!audio) audio = preparerSirene();
-    if (!audio) return;
-    if (audio.ctx.state === 'suspended') audio.ctx.resume().catch(() => {});
-    audio.gain.gain.value = volumeSirene * 0.08;
-  }
-
-  function clignoter(u, t) {
-    const phase = Math.floor(t * 4.5) % 2;
-    const clair = u.lumieres;
-    u.lampes[0].color.setHex(clair ? (phase ? 0xff2a2a : 0x330606) : 0x330606);
-    u.lampes[1].color.setHex(clair ? (phase ? 0x0a1c55 : 0x2c6bff) : 0x0a1235);
-  }
-
-  /* ═══════════ Poursuite et interpellation ═══════════ */
+  let finAffaire = -1e9;              /* instant (temps de jeu) de la fin de la dernière affaire */
+  const enAttente = () => tempsJeu - finAffaire < api.reglages.delai;
   let tempsJeu = 0;
+  const NOMS_NIVEAU = ['', 'Sommation', 'Refus d\'obtempérer', 'Poursuite', 'Poursuite dangereuse', 'Alerte générale'];
 
   function joueur() {
     return MW.playerCar();
@@ -473,15 +240,30 @@ const MWPOL = (() => {
     return MW.player().inCar;
   }
 
+  /* lance une affaire : unite (peut être null si le joueur est seulement recherché), infractions, opts = {niveau, recherche:{x, z, r}} */
   function lancerAffaire(unite, infractions, opts) {
     const o = opts || {};
+    const p = MWPOLIA.joueur();
     affaire = {
-      unite, infractions: infractions.slice(), niveau: 1, t: 0, phase: 'sommation', sommation: api.reglages.sommation, agent: null, barrage: [],
-      perdu: 0, vu: tempsJeu, fourriere: false, lieu: o.lieu || null,
+      unite, infractions: infractions.slice(), niveau: o.niveau || 1, t: 0, tNiveau: 0, phase: o.niveau > 1 ? 'poursuite' : 'sommation',
+      sommation: api.reglages.sommation, agent: null, engagees: [], barrages: [], perdu: 0, vu: true, vuUneFois: true, zone: null,
+      derniere: { x: p.x, z: p.z, ry: p.ry, v: p.v, t: 0 }, fourriere: false, lent: 0,
     };
-    unite.etat = 'poursuite';
-    unite.lumieres = true;
-    MW.toast('Police : gyrophares derrière vous ! Rangez-vous sur le bord de la route et arrêtez-vous.', 'crit');
+    if (unite) MWPOLIA.engager(affaire, unite);
+    if (o.recherche) {
+      affaire.vu = false;
+      affaire.vuUneFois = false;
+      affaire.derniere = { x: o.recherche.x, z: o.recherche.z, ry: p.ry, v: 0, t: 0 };
+      affaire.zone = { x: o.recherche.x, z: o.recherche.z, r: o.recherche.r || 90 };
+    }
+    if (affaire.niveau > 1 && !affaire.infractions.some((i) => i.type === 'fuite')) affaire.infractions.push({ type: 'fuite' });
+    donnees().scenes++;
+    if (o.recherche) {
+      alerte('RECHERCHÉ', o.message || 'La police vous recherche dans le secteur.');
+    } else {
+      alerte('REPÉRÉ', affaire.niveau > 1 ? 'La police vous poursuit : arrêtez-vous !' : 'Gyrophares derrière vous : rangez-vous et arrêtez-vous.');
+      MW.toast('Police : gyrophares derrière vous ! Rangez-vous sur le bord de la route et arrêtez-vous.', 'crit');
+    }
   }
 
   function ajouterInfraction(inf) {
@@ -491,90 +273,232 @@ const MWPOL = (() => {
     return !deja;
   }
 
-  function uniteLaPlusProche(portee) {
-    const p = joueur();
-    let meilleure = null;
-    for (const u of unites) {
-      if (u.etat !== 'patrouille' && u.etat !== 'repart') continue;
+  /* l'unité libre la plus proche qui voit le joueur (ou la plus proche tout court) */
+  function uniteLibre(nimporte) {
+    const p = MWPOLIA.joueur();
+    if (!nimporte) return MWPOLIA.temoin(p.x, p.z);
+    let best = null;
+    for (const u of MWPOLIA.unites) {
+      if (u.etat !== 'patrouille' && u.etat !== 'repart' && u.etat !== 'garee' && u.etat !== 'radar') continue;
       const d = Math.hypot(u.x - p.x, u.z - p.z);
-      if (d <= portee && (!meilleure || d < meilleure.d)) meilleure = { u, d };
+      if (!best || d < best.d) best = { u, d };
     }
-    return meilleure && meilleure.u;
+    return best && best.u;
   }
 
   api.declencher = function (infraction, opts) {
     const o = opts || {};
     if (affaire) return ajouterInfraction(infraction);
-    const unite = uniteLaPlusProche(o.nimporte ? 1e9 : PORTEE_VUE);
+    const unite = uniteLibre(!!o.nimporte);
     if (!unite) return false;
-    lancerAffaire(unite, [infraction]);
+    lancerAffaire(unite, [infraction], o);
     return true;
   };
 
-  /* Point où la police doit aller pour s'arrêter 5,5 m DERRIÈRE le joueur : si elle arrive de devant, elle le contourne d'abord par le côté
-     (vers l'intérieur de la voie de gauche) au lieu de traverser sa voiture. */
+  /* monte d'un niveau (au plus 5) */
+  function monter(raison) {
+    if (!affaire || affaire.niveau >= 5) return;
+    affaire.niveau++;
+    affaire.tNiveau = 0;
+    if (affaire.niveau >= 3) affaire.fourriere = true;
+    MW.toast(`Niveau de recherche ${affaire.niveau} : ${raison}`, 'crit');
+    alerte('★'.repeat(affaire.niveau), NOMS_NIVEAU[affaire.niveau]);
+  }
+
+  api.niveau = function (n) {
+    if (!affaire) return false;
+    while (affaire.niveau < n) monter('ordre du centre de commandement');
+    if (affaire.niveau > 1 && affaire.phase === 'sommation') affaire.phase = 'poursuite';
+    return true;
+  };
+
+  function escalade() {
+    if (!affaire || affaire.niveau > 1) return;
+    affaire.niveau = 2;
+    affaire.tNiveau = 0;
+    affaire.phase = 'poursuite';
+    ajouterInfraction({ type: 'fuite' });
+    MW.toast("Refus d'obtempérer ! La police vous poursuit : arrêtez-vous.", 'crit');
+    alerte('★★', "Refus d'obtempérer : renforts demandés");
+  }
+
+  /* ═══════════ Alertes à l'écran : bandeau, liseret rouge et bleu ═══════════ */
+  let bandeau = null;
+  let liseret = null;
+  let finBandeau = 0;
+  function preparerAlertes() {
+    const racine = document.getElementById('mwRoot');
+    if (!racine) return false;
+    if (bandeau && bandeau.isConnected) return true;
+    bandeau = document.createElement('div');
+    bandeau.className = 'mw-pol-alerte';
+    bandeau.setAttribute('role', 'alert');
+    Object.assign(bandeau.style, {
+      position: 'absolute', left: '50%', top: '16%', transform: 'translateX(-50%)', padding: '10px 26px', borderRadius: '6px',
+      font: '800 30px/1.1 "Barlow Condensed","Arial Narrow",Arial,sans-serif', letterSpacing: '2px', color: '#fff', textAlign: 'center',
+      textShadow: '0 2px 6px rgba(0,0,0,.6)', pointerEvents: 'none', zIndex: 40, display: 'none', whiteSpace: 'nowrap',
+    });
+    liseret = document.createElement('div');
+    liseret.className = 'mw-pol-liseret';
+    Object.assign(liseret.style, { position: 'absolute', inset: '0', pointerEvents: 'none', zIndex: 39, display: 'none' });
+    racine.appendChild(liseret);
+    racine.appendChild(bandeau);
+    return true;
+  }
+
+  function alerte(titre, texte) {
+    if (!preparerAlertes()) return;
+    bandeau.innerHTML = `${esc(titre)}<div style="font:600 16px/1.3 sans-serif;letter-spacing:0;margin-top:4px">${esc(texte)}</div>`;
+    bandeau.style.display = 'block';
+    finBandeau = tempsJeu + 3;
+  }
+
+  function animerAlertes() {
+    if (!bandeau) return;
+    const flash = Math.floor(tempsJeu * 4) % 2 === 0;
+    if (bandeau.style.display !== 'none') {
+      if (tempsJeu > finBandeau || MW.paused) bandeau.style.display = 'none';
+      else bandeau.style.background = flash ? 'rgba(200,24,24,.9)' : 'rgba(24,60,200,.9)';
+    }
+    const actif = affaire && (affaire.phase === 'poursuite' || affaire.phase === 'sommation') && affaire.vu && !MW.paused;
+    liseret.style.display = actif ? 'block' : 'none';
+    if (actif) {
+      const force = 0.18 + 0.06 * affaire.niveau;
+      liseret.style.boxShadow = `inset 0 0 90px rgba(${flash ? '255,30,30' : '40,80,255'},${force})`;
+    }
+  }
+
+  /* ═══════════ Niveau de recherche : étoiles et état ═══════════ */
+  function afficherHud() {
+    if (!affaire) return;
+    const n = affaire.niveau;
+    const etoiles = `<span style="color:#ffd24a;letter-spacing:1px">${'★'.repeat(n)}</span><span style="opacity:.35">${'★'.repeat(5 - n)}</span>`;
+    const unites = affaire.engagees.length + affaire.barrages.length * 2;
+    let txt;
+    if (affaire.phase === 'sommation' && affaire.vu) {
+      txt = `rangez-vous et arrêtez-vous (${Math.max(0, Math.ceil(affaire.sommation))} s)`;
+    } else if (affaire.phase === 'sommation' || affaire.phase === 'poursuite') {
+      if (!affaire.vu) {
+        const z = affaire.zone;
+        const p = MWPOLIA.joueur();
+        const dedans = z && Math.hypot(p.x - z.x, p.z - z.z) < z.r;
+        txt = dedans ? 'hors de vue : quittez la zone de recherche' : `hors de vue : restez caché (${Math.max(0, Math.ceil(delaiFuite() - affaire.perdu))} s)`;
+      } else txt = `${NOMS_NIVEAU[n]} · ${unites} voiture${unites > 1 ? 's' : ''}`;
+    } else txt = 'contrôle de police';
+    MW.hud('police', `<b>🚨 Police</b> ${etoiles} · ${txt}`);
+  }
+
+  function delaiFuite() {
+    return 10 + 4 * (affaire ? affaire.niveau : 1);
+  }
+
+  /* ═══════════ Déroulement d'une affaire ═══════════ */
+  const SEUILS = [0, 0, 30, 35, 40];   /* s de poursuite vue avant de passer au niveau suivant (depuis le niveau 2, 3, 4) */
+
+  function gererAffaire(dt) {
+    const p = joueur();
+    const pj = MWPOLIA.joueur();
+    affaire.t += dt;
+    afficherHud();
+    if (!enVoiture() && (affaire.phase === 'sommation' || affaire.phase === 'poursuite')) {
+      /* le joueur est descendu de voiture : la voiture de police la plus proche s'arrête à côté et le contrôle commence */
+      const u = plusProche(pj);
+      if (u && u.d < 40) arreter(u.u);
+    }
+    if (affaire.phase === 'sommation' || affaire.phase === 'poursuite') {
+      MWPOLIA.poursuivre(affaire, dt);
+      if (!affaire) return;
+      if (affaire.retrouve) {
+        affaire.retrouve = false;
+        alerte('REPÉRÉ', 'La police vous a retrouvé !');
+      }
+      const vitesse = Math.abs(p.speed);
+      const proche = plusProche(pj);
+      /* niveau : il monte avec la durée de la poursuite, les chocs contre la police, les piétons renversés */
+      if (affaire.vu && affaire.niveau >= 2) {
+        affaire.tNiveau += dt;
+        if (affaire.niveau < 5 && affaire.tNiveau > SEUILS[affaire.niveau]) monter('la poursuite se prolonge');
+      }
+      for (const u of affaire.engagees) {
+        if (u.choc > 3 && u.dJoueur < 6) {
+          u.choc = 0;
+          if (!fauteDuJoueur(u)) continue;
+          if (ajouterInfraction({ type: 'police' }) || affaire.t - (affaire.tChoc || -9) > 6) {
+            affaire.tChoc = affaire.t;
+            if (affaire.niveau < 2) escalade();
+            else monter('vous avez percuté une voiture de police');
+          }
+        }
+      }
+      /* sommation */
+      if (affaire.phase === 'sommation' && affaire.vu) {
+        affaire.sommation -= dt;
+        if (affaire.sommation <= 0) {
+          if (vitesse > 1.2) escalade();
+          else affaire.sommation = Math.min(3, api.reglages.sommation);
+        }
+      }
+      /* arrêt : le joueur s'arrête près d'une voiture de police, ou il est bloqué par elles */
+      if (proche && affaire.vu) {
+        if (vitesse < 1.2 && proche.d < 18) {
+          arreter(proche.u);
+          return;
+        }
+        if (vitesse < 2.5 && proche.d < 9) affaire.lent += dt;
+        else affaire.lent = Math.max(0, affaire.lent - dt);
+        if (affaire.lent > 2.5) {
+          MW.toast('Vous êtes bloqué par la police.', 'warn');
+          arreter(proche.u);
+          return;
+        }
+      }
+      /* perte de vue : on s'échappe si on reste caché assez longtemps, hors de la zone de recherche */
+      if (!affaire.vu) {
+        const z = affaire.zone;
+        const dehors = !z || Math.hypot(pj.x - z.x, pj.z - z.z) > z.r;
+        if ((affaire.perdu > delaiFuite() && dehors) || affaire.perdu > 75) echapper();
+      }
+    } else {
+      MWPOLIA.encercler(affaire, dt);
+      interpeller(dt);
+    }
+  }
+
+  /* un choc entre le joueur et une voiture de police est sa faute s'il fonçait sur elle plus vite qu'elle ne venait vers lui */
+  function fauteDuJoueur(u) {
+    const p = joueur();
+    const dx = u.x - p.x;
+    const dz = u.z - p.z;
+    const d = Math.hypot(dx, dz) || 1;
+    const versPolice = (Math.sin(p.ry) * dx + Math.cos(p.ry) * dz) / d * p.speed;
+    const versJoueur = -(Math.sin(u.ry) * dx + Math.cos(u.ry) * dz) / d * u.v;
+    return versPolice > 3 && versPolice > versJoueur + 1;
+  }
+
+  function plusProche(pj) {
+    let best = null;
+    for (const u of affaire.engagees) {
+      const d = Math.hypot(u.x - pj.x, u.z - pj.z);
+      if (!best || d < best.d) best = { u, d };
+    }
+    return best;
+  }
+
+  function arreter(u) {
+    affaire.unite = u;
+    affaire.phase = 'arret';
+    affaire.tArret = 0;
+    if (affaire.niveau >= 3) affaire.fourriere = true;
+  }
+
+  /* Point où la police doit s'arrêter : 6,5 m DERRIÈRE le joueur si elle arrive par l'arrière ; si elle l'a déjà dépassé (elle lui a
+     coupé la route), elle reste où elle est, devant lui, et le policier descend de là. */
   function pointArret(u, p, dist) {
     const fx = Math.sin(p.ry);
     const fz = Math.cos(p.ry);
-    const lx = Math.cos(p.ry);
-    const lz = -Math.sin(p.ry);
     const avant = (u.x - p.x) * fx + (u.z - p.z) * fz;
-    if (avant > -1.5) {
-      return { x: p.x + lx * 4.5 - fx * 2, z: p.z + lz * 4.5 - fz * 2, contourne: true };
-    }
-    return { x: p.x - fx * dist, z: p.z - fz * dist, contourne: false };
-  }
-
-  /* Point à viser pour rejoindre le joueur en restant sur les rues : si les deux sont sur la même rue, tout droit ; sinon on roule jusqu'au
-     carrefour qui mène à la rue du joueur (puis on tourne, au carrefour suivant, vers sa position). Le réseau est lu dynamiquement. */
-  function croisementProche(valeurs, x) {
-    let meilleur = valeurs[0];
-    for (const v of valeurs) if (Math.abs(v - x) < Math.abs(meilleur - x)) meilleur = v;
-    return meilleur;
-  }
-
-  function viseeRues(u, p) {
-    const r = reseau();
-    const ru = rueProche(u.x, u.z, 9);
-    const rp = rueProche(p.x, p.z, 9);
-    if (!ru) return { x: croisementProche(r.x, u.x), z: croisementProche(r.z, u.z) };
-    if (rp && rp.axe === ru.axe && rp.ligne === ru.ligne) return { x: p.x, z: p.z };
-    const versX = (axe, ligne) => (rp && rp.axe === 'z' ? rp.ligne : croisementProche(r.x, p.x));
-    const versZ = (axe, ligne) => (rp && rp.axe === 'x' ? rp.ligne : croisementProche(r.z, p.z));
-    let visee;
-    if (ru.axe === 'x') visee = { x: versX(), z: ru.ligne };
-    else visee = { x: ru.ligne, z: versZ() };
-    if (Math.hypot(visee.x - u.x, visee.z - u.z) < 14) {
-      /* au carrefour : on prend la rue perpendiculaire vers le joueur */
-      if (ru.axe === 'x') visee = { x: visee.x, z: versZ() };
-      else visee = { x: versX(), z: visee.z };
-    }
-    return visee;
-  }
-
-  function suivre(u, dt) {
-    const p = joueur();
-    const fx = Math.sin(p.ry);
-    const fz = Math.cos(p.ry);
-    const distance = Math.hypot(p.x - u.x, p.z - u.z);
-    const vitesseJoueur = Math.abs(p.speed);
-    let cx = p.x;
-    let cz = p.z;
-    let vitesse = 19;
-    if (distance < 22) {
-      const arret = pointArret(u, p, 5.5);
-      cx = arret.x;
-      cz = arret.z;
-      vitesse = Math.max(vitesseJoueur + 2, 3) * clamp(distance / 7, 0.2, 1.4);
-      if (vitesseJoueur < 1.5) vitesse = arret.contourne ? 5 : clamp(Math.hypot(cx - u.x, cz - u.z), 0, 6);
-    } else {
-      const visee = viseeRues(u, p);
-      cx = visee.x;
-      cz = visee.z;
-    }
-    mener(u, dt, cx, cz, vitesse, 3.0);
-    repousser(u);
-    return distance;
+    if (avant > -2.5) return { x: u.x + Math.sin(u.ry) * 0.5, z: u.z + Math.cos(u.ry) * 0.5, devant: true };
+    return { x: p.x - fx * dist, z: p.z - fz * dist, devant: false };
   }
 
   /* l'agent : un petit personnage qui marche de la voiture de police à la portière du conducteur */
@@ -592,40 +516,55 @@ const MWPOL = (() => {
   }
 
   function placerAgent(a) {
-    if (!a.agent) return;
-    a.agent.place(a.ax, a.az, a.ary);
+    if (a.agent) a.agent.place(a.ax, a.az, a.ary);
   }
 
   function interpeller(dt) {
     const u = affaire.unite;
-    const p = joueur();
-    const fx = Math.sin(p.ry);
-    const fz = Math.cos(p.ry);
-    const lx = Math.cos(p.ry);
-    const lz = -Math.sin(p.ry);
-    /* la voiture de police s'arrête 5,5 m derrière */
-    const arret = pointArret(u, p, 5.5);
+    const pj = MWPOLIA.joueur();
+    const fx = Math.sin(pj.ry);
+    const fz = Math.cos(pj.ry);
+    const lx = Math.cos(pj.ry);
+    const lz = -Math.sin(pj.ry);
+    affaire.tArret = (affaire.tArret || 0) + dt;
+    /* le joueur repart pendant que la police s'approche : c'est une fuite */
+    if ((affaire.phase === 'arret' || affaire.phase === 'marche') && enVoiture() && Math.abs(joueur().speed) > 5 && u.dJoueur > 14) {
+      retirerAgent();
+      affaire.phase = 'poursuite';
+      if (affaire.niveau < 2) escalade();
+      else monter('vous êtes reparti pendant le contrôle');
+      return;
+    }
+    /* la voiture de police s'arrête derrière */
+    const arret = pointArret(u, pj, 6.5);
     const derriere = Math.hypot(arret.x - u.x, arret.z - u.z);
-    mener(u, dt, arret.x, arret.z, arret.contourne ? 4 : clamp((derriere - 0.4) * 0.9, 0, 8), 3);
-    repousser(u);
+    if (affaire.phase === 'arret' && !arret.devant) MWPOLV.piloter(u, dt, arret.x, arret.z, 8, { arret: true, ignore: 'joueur' });
+    else MWPOLV.piloter(u, dt, u.x + Math.sin(u.ry), u.z + Math.cos(u.ry), 0, { arret: true, ignore: 'joueur' });
     if (affaire.phase === 'arret') {
-      if (!arret.contourne && derriere < 3.2 && u.v < 1.6) {
+      /* arrêtée derrière, ou immobile près du joueur depuis 2 s (gênée par une autre voiture) : le policier descend */
+      affaire.tImmobile = Math.abs(u.v) < 0.6 && u.dJoueur < 22 ? (affaire.tImmobile || 0) + dt : 0;
+      if ((derriere < 3.5 && Math.abs(u.v) < 1.2) || affaire.tImmobile > 1.2 || (affaire.tArret > 14 && Math.abs(u.v) < 1)) {
         affaire.phase = 'marche';
-        affaire.ax = u.x + Math.cos(u.ry) * 1.5;
-        affaire.az = u.z - Math.sin(u.ry) * 1.5;
+        affaire.ax = u.x + Math.cos(u.ry) * 1.4;
+        affaire.az = u.z - Math.sin(u.ry) * 1.4;
         affaire.ary = u.ry;
+        affaire.tMarche = 0;
         affaire.agent = creerAgent();
         if (affaire.agent) affaire.agent.set('walk');
       }
       return;
     }
     if (affaire.phase === 'marche') {
-      const but = { x: p.x + lx * (p.W / 2 + 0.55) + fx * 0.4, z: p.z + lz * (p.W / 2 + 0.55) + fz * 0.4 };
+      affaire.tMarche += dt;
+      const demiL = enVoiture() ? (joueur().W || 1.8) / 2 + 0.55 : 1.1;
+      const but = { x: pj.x + lx * demiL + fx * 0.4, z: pj.z + lz * demiL + fz * 0.4 };
       const dx = but.x - affaire.ax;
       const dz = but.z - affaire.az;
       const d = Math.hypot(dx, dz);
-      if (d < 0.4 || affaire.t > 14) {
+      if (d < 0.4 || affaire.tMarche > 14) {
         if (affaire.agent) affaire.agent.set('parle');
+        affaire.ary = Math.atan2(pj.x - affaire.ax, pj.z - affaire.az);
+        placerAgent(affaire);
         affaire.phase = 'dialogue';
         ouvrirDialogue();
       } else {
@@ -640,18 +579,24 @@ const MWPOL = (() => {
       const dx = u.x - affaire.ax;
       const dz = u.z - affaire.az;
       const d = Math.hypot(dx, dz);
-      if (d < 1.4) {
+      if (d < 1.4 || !affaire.agent) {
         finirAffaire();
       } else {
         affaire.ary = Math.atan2(dx, dz);
         affaire.ax += dx / d * 1.8 * dt;
         affaire.az += dz / d * 1.8 * dt;
         placerAgent(affaire);
-        if (affaire.agent) {
-          affaire.agent.set('walk');
-          affaire.agent.update(dt);
-        }
+        affaire.agent.set('walk');
+        affaire.agent.update(dt);
       }
+    }
+  }
+
+  function retirerAgent() {
+    if (affaire && affaire.agent) {
+      MW.scene.remove(affaire.agent.g);
+      if (affaire.agent.dispose) affaire.agent.dispose();
+      affaire.agent = null;
     }
   }
 
@@ -687,7 +632,7 @@ const MWPOL = (() => {
   function ouvrirDialogue() {
     const grave = affaire.niveau > 1;
     const intro = grave
-      ? "« Vous avez refusé de vous arrêter, Monsieur. Permis et carte grise. »"
+      ? "« Vous avez refusé de vous arrêter. Permis de conduire et carte grise, s.v.p. »"
       : '« Bonjour, contrôle de police. Vous avez commis une infraction. Voici ce que j\'ai constaté : »';
     MW.panel('Contrôle de police', `<p><i>${esc(intro)}</i></p>${texteAffaire()}
       <div class="mw-btns v">
@@ -775,131 +720,82 @@ const MWPOL = (() => {
       <div class="mw-btns"><button type="button" class="btn" data-mw="ok">Prendre l'avis</button></div>`;
   }
 
+
   function terminerDialogue(fourriere) {
     if (!affaire) return;
     affaire.phase = 'retour';
     if (fourriere) {
       MW.teleport(FOURRIERE.x, FOURRIERE.z, FOURRIERE.ry);
-      affaire.unite.x = FOURRIERE.x - 6;
-      affaire.unite.z = FOURRIERE.z - 6;
-      affaire.ax = affaire.unite.x;
-      affaire.az = affaire.unite.z;
+      retirerAgent();
     }
   }
 
   function finirAffaire() {
-    const u = affaire.unite;
-    if (affaire.agent) {
-      MW.scene.remove(affaire.agent.g);
-      if (affaire.agent.dispose) affaire.agent.dispose();
-    }
-    for (const b of affaire.barrage) retirerUnite(b);
-    u.etat = 'repart';
-    u.lumieres = false;
-    u.attente = 0;
-    attenteAffaire = api.reglages.delai;
+    retirerAgent();
+    MWPOLIA.liberer(affaire);
+    finAffaire = tempsJeu;
     affaire = null;
     MW.hud('police', '');
   }
 
-  /* barrage : trois voitures en travers de la route, 110 m devant le joueur */
-  function poserBarrage() {
-    const p = joueur();
-    const axe = Math.abs(Math.sin(p.ry)) > Math.abs(Math.cos(p.ry)) ? 'x' : 'z';
-    const dir = (axe === 'x' ? Math.sin(p.ry) : Math.cos(p.ry)) > 0 ? 1 : -1;
-    const rue = rueProche(p.x, p.z, 12);
-    if (!rue || rue.axe !== axe) return;
-    const r = reseau();
-    const croisements = axe === 'x' ? r.x : r.z;
-    let devant = (axe === 'x' ? p.x : p.z) + dir * 110;
-    /* pas dans un carrefour : on recule jusqu'au milieu d'un îlot */
-    for (const k of croisements) {
-      if (Math.abs(devant - k) < 16) devant = k - dir * 17;
-    }
-    for (const decalage of [-4.6, 0, 4.6]) {
-      const x = axe === 'x' ? devant : rue.ligne + decalage;
-      const z = axe === 'x' ? rue.ligne + decalage : devant;
-      const b = nouvelleUnite(x, z, axe === 'x' ? 0 : Math.PI / 2, 'barrage');
-      b.lumieres = true;
-      affaire.barrage.push(b);
-    }
-    MW.toast('Police : un barrage vous attend plus loin !', 'crit');
-  }
-
-  /* ═══════════ Boucle d'une affaire ═══════════ */
-  function afficherHud() {
-    if (!affaire) return;
-    let html;
-    if (affaire.phase === 'sommation') {
-      html = `<b>🚔 Police</b> · rangez-vous et arrêtez-vous (${Math.max(0, Math.ceil(affaire.sommation))} s)`;
-    } else if (affaire.niveau > 1 && (affaire.phase === 'poursuite' || affaire.phase === 'sommation')) {
-      html = `<b>🚨 Poursuite</b> · niveau ${affaire.niveau} : arrêtez-vous !`;
-    } else if (affaire.phase === 'poursuite') {
-      html = `<b>🚨 Poursuite</b> · niveau ${affaire.niveau} : arrêtez-vous !`;
-    } else {
-      html = '<b>🚔 Contrôle de police</b>';
-    }
-    MW.hud('police', html);
-  }
-
-  function escalade() {
-    if (!affaire || affaire.niveau > 1) return;
-    affaire.niveau = 2;
-    affaire.phase = 'poursuite';
-    ajouterInfraction({ type: 'fuite' });
-    MW.toast("Refus d'obtempérer ! La police vous poursuit : arrêtez-vous.", 'crit');
-  }
-
-  function gererAffaire(dt) {
-    const u = affaire.unite;
-    const p = joueur();
-    affaire.t += dt;
-    afficherHud();
-    if (!enVoiture() && affaire.phase !== 'dialogue' && affaire.phase !== 'retour' && affaire.phase !== 'marche') {
-      /* le joueur est descendu de voiture : la police s'arrête à côté et le contrôle commence */
-      affaire.phase = 'arret';
-    }
-    if (affaire.phase === 'sommation' || affaire.phase === 'poursuite') {
-      const distance = suivre(u, dt);
-      const lent = Math.abs(p.speed) < 1.2;
-      if (lent && distance < 16) {
-        affaire.phase = 'arret';
-        return;
-      }
-      if (affaire.phase === 'sommation') {
-        affaire.sommation -= dt;
-        if (affaire.sommation <= 0 && !lent) escalade();
-        else if (affaire.sommation <= 0) affaire.sommation = Math.min(3, api.reglages.sommation);
-      }
-      if (affaire.niveau > 1) {
-        if (!affaire.barrage.length && affaire.t > 22) poserBarrage();
-        if (affaire.t > 42) affaire.fourriere = true;
-      }
-      /* la police perd le joueur : avis par courrier, majoré */
-      if (distance > 165) affaire.perdu += dt;
-      else affaire.perdu = 0;
-      if (affaire.perdu > 10) echapper();
-    } else {
-      interpeller(dt);
-    }
-  }
-
+  /* la police a perdu le joueur : avis par courrier, majoré */
   function echapper() {
     const d = donnees();
     const t = totalAffaire();
     const montant = Math.round(t.montant * 1.5);
     d.dettes.push({ montant, motifs: t.lignes.map((l) => l.texte), points: t.points, jour: MW.S.day });
     MW.toast('Vous avez semé la police… mais votre plaque a été relevée : un avis arrivera par courrier.', 'warn');
-    for (const b of affaire.barrage) retirerUnite(b);
-    affaire.unite.etat = 'repart';
-    affaire.unite.lumieres = false;
-    attenteAffaire = api.reglages.delai;
+    alerte('SEMÉE', 'Plaque relevée : avis par courrier');
+    retirerAgent();
+    MWPOLIA.liberer(affaire);
+    finAffaire = tempsJeu;
     affaire = null;
     MW.hud('police', '');
   }
 
+  /* ═══════════ Radars ═══════════ */
+  let flashEl = null;
+  function flashBlanc() {
+    const racine = document.getElementById('mwRoot');
+    if (!racine) return;
+    if (!flashEl || !flashEl.isConnected) {
+      flashEl = document.createElement('div');
+      Object.assign(flashEl.style, { position: 'absolute', inset: '0', background: '#fff', opacity: '0', pointerEvents: 'none', zIndex: 41,
+        transition: 'opacity .5s ease-out' });
+      racine.appendChild(flashEl);
+    }
+    flashEl.style.transition = 'none';
+    flashEl.style.opacity = '0.85';
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      flashEl.style.transition = 'opacity .6s ease-out';
+      flashEl.style.opacity = '0';
+    }));
+  }
+
+  /* un radar fixe a flashé : avis par courrier ; un gros excès alerte une patrouille qui recherche le joueur */
+  api.flashRadar = function (inf, radar, enAffaire) {
+    flashBlanc();
+    const b = api.bareme(inf);
+    const p = MWPOLIA.joueur();
+    if (enAffaire) {
+      ajouterInfraction(inf);
+      return;
+    }
+    if (inf.exces >= 30 && !enAttente()) {
+      const u = MWPOLIA.envoyer(p.x, p.z, {});
+      if (u) {
+        MW.toast(`Flashé à ${Math.round(inf.vitesse)} km/h (limite ${inf.limite}) : le radar a prévenu une patrouille !`, 'crit');
+        lancerAffaire(u, [inf], { recherche: { x: p.x, z: p.z, r: 110 }, message: 'Le radar a transmis votre plaque à une patrouille.' });
+        return;
+      }
+    }
+    const d = donnees();
+    d.dettes.push({ montant: b.montant, motifs: [b.texte + ' (radar automatique)'], points: b.points, jour: MW.S.day });
+    MW.toast(`Flashé par un radar : ${Math.round(inf.vitesse)} km/h (limite ${inf.limite}). Avis par courrier.`, 'warn');
+  };
+
   /* ═══════════ Détection des infractions ═══════════ */
-  const suivi = { exces: 0, feuRouge: false, dansCarrefour: false, controleT: 0, contact: 0, avertiVitesse: 0 };
+  const suivi = { exces: 0, dansCarrefour: false, controleT: 0, prochaineScene: 0, appel: null };
 
   function signalRouge(axe) {
     try {
@@ -915,45 +811,65 @@ const MWPOL = (() => {
     return r.x.some((a) => Math.abs(x - a) < 7) && r.z.some((b) => Math.abs(z - b) < 7);
   }
 
+  /* une unité voit l'infraction : elle se lance ; sinon, pour les premières infractions, une patrouille surgit derrière le joueur */
+  function constater(inf) {
+    const p = MWPOLIA.joueur();
+    const u = MWPOLIA.temoin(p.x, p.z);
+    if (u) {
+      if (u.etat === 'radar') flashBlanc();
+      lancerAffaire(u, [inf]);
+      return true;
+    }
+    if (!api.reglages.scenes || tempsJeu < suivi.prochaineScene) return false;
+    const d = donnees();
+    const premiere = d.scenes < 3;
+    suivi.prochaineScene = tempsJeu + (premiere ? 6 : 40);
+    if (!premiere && api.hasard() > 0.25) return false;
+    const v = MWPOLIA.envoyer(p.x, p.z, { derriere: true });
+    if (!v) return false;
+    lancerAffaire(v, [inf]);
+    return true;
+  }
+
   function detecter(dt) {
-    if (!enVoiture() || affaire || attenteAffaire > 0 || MW.paused) {
+    if (!enVoiture() || affaire || enAttente() || MW.paused) {
       suivi.exces = 0;
       return;
     }
     const p = joueur();
     const kmh = Math.abs(p.speed) * KMH;
     const limite = api.limiteAt(p.x, p.z);
-    /* excès de vitesse */
+    /* excès de vitesse (tenu plus d'une seconde) */
     if (kmh > limite + TOLERANCE) suivi.exces += dt;
     else suivi.exces = Math.max(0, suivi.exces - dt);
-    if (suivi.exces > 1.2) {
-      const unite = uniteLaPlusProche(PORTEE_VUE);
-      if (unite) {
-        suivi.exces = 0;
-        lancerAffaire(unite, [{ type: 'vitesse', exces: kmh - limite, limite, vitesse: kmh }]);
-        return;
-      }
+    if (suivi.exces > 1.0) {
+      suivi.exces = 0;
+      if (constater({ type: 'vitesse', exces: kmh - limite, limite, vitesse: kmh })) return;
     }
     /* feu rouge grillé : on entre dans le carrefour pendant que le feu de sa rue est rouge */
     const dedans = dansCarrefour(p.x, p.z);
     if (dedans && !suivi.dansCarrefour && Math.abs(p.speed) > 2.5) {
       const axe = Math.abs(Math.sin(p.ry)) > Math.abs(Math.cos(p.ry)) ? 'x' : 'z';
-      if (signalRouge(axe)) {
-        const unite = uniteLaPlusProche(PORTEE_VUE + 20);
-        if (unite) lancerAffaire(unite, [{ type: 'feu' }]);
+      if (signalRouge(axe) && constater({ type: 'feu' })) {
+        suivi.dansCarrefour = dedans;
+        return;
       }
     }
     suivi.dansCarrefour = dedans;
-    if (affaire) return;
-    /* choc avec un piéton ou une voiture de la rue */
+    /* choc avec un piéton ou une voiture de la rue : une unité le voit, sinon un témoin appelle la police */
     const choc = chocAvecTiers();
     if (choc) {
-      const unite = uniteLaPlusProche(PORTEE_VUE) || uniteLaPlusProche(400);
-      if (unite) lancerAffaire(unite, [{ type: choc }]);
-      return;
+      const pj = MWPOLIA.joueur();
+      const u = MWPOLIA.temoin(pj.x, pj.z);
+      if (u) {
+        lancerAffaire(u, [{ type: choc }]);
+        return;
+      }
+      if (!suivi.appel) suivi.appel = { inf: { type: choc }, t: 4 + api.hasard() * 3, x: pj.x, z: pj.z };
     }
     /* contrôle d'une voiture trop modifiée, quand une patrouille croise le joueur de près */
-    const proche = uniteLaPlusProche(22);
+    const pj = MWPOLIA.joueur();
+    const proche = MWPOLIA.unites.find((u) => (u.etat === 'patrouille' || u.etat === 'radar') && Math.hypot(u.x - pj.x, u.z - pj.z) < 22);
     if (proche && kmh < 70) {
       suivi.controleT += dt;
       if (suivi.controleT > 1.5) {
@@ -964,6 +880,33 @@ const MWPOL = (() => {
     } else {
       suivi.controleT = Math.min(0, suivi.controleT);
     }
+    /* choc contre une voiture de police (hors affaire) */
+    for (const u of MWPOLIA.unites) {
+      if (u.choc > 3 && u.dJoueur < 6 && !affaire) {
+        u.choc = 0;
+        if (!fauteDuJoueur(u)) continue;
+        lancerAffaire(u, [{ type: 'police' }], { niveau: 2 });
+        return;
+      }
+    }
+  }
+
+  /* appel d'un témoin : quelques secondes après le choc, une patrouille est envoyée sur les lieux */
+  function appelTemoin(dt) {
+    const a = suivi.appel;
+    if (!a) return;
+    a.t -= dt;
+    if (a.t > 0) return;
+    suivi.appel = null;
+    if (affaire) {
+      ajouterInfraction(a.inf);
+      return;
+    }
+    const u = MWPOLIA.envoyer(a.x, a.z, {});
+    if (!u) return;
+    const quoi = a.inf.type === 'pieton' ? 'un piéton renversé' : 'un accrochage';
+    MW.toast(`Un témoin a appelé la police (${quoi}) : une patrouille arrive.`, 'crit');
+    lancerAffaire(u, [a.inf], { recherche: { x: a.x, z: a.z, r: 90 }, message: `Un témoin a signalé ${quoi}.` });
   }
 
   function infractionsMods() {
@@ -1043,85 +986,98 @@ const MWPOL = (() => {
     }
   }
 
+
   /* ═══════════ Boucle générale ═══════════ */
-  function voulues() {
-    const niveau = typeof MWD !== 'undefined' && MWD.Q ? MWD.Q.level : 'moyenne';
-    const nuit = MW.isNight();
-    return nuit || niveau === 'basse' ? 1 : 2;
+  let carteBranchee = false;
+  function brancherCarte() {
+    if (carteBranchee) return;
+    carteBranchee = true;
+    const avant = MW.mapExtra;
+    MW.mapExtra = (x, X, Y, mini, fs) => {
+      if (avant) {
+        try {
+          avant(x, X, Y, mini, fs);
+        } catch (e) {
+          /* le dessin de l'ami (js/56) ne doit pas empêcher celui de la police */
+        }
+      }
+      MWPOLIA.dessinerCarte(x, X, Y, mini, affaire);
+    };
+    /* rétroviseur : après l'image principale (et après la passe des mains de js/47) */
+    const passe = MW.afterRender;
+    MW.afterRender = (R) => {
+      if (passe) passe(R);
+      MWPOLV.retroviseur(R, retroActif, retroActif && joueur());
+    };
   }
 
-  /* Dans un bâtiment (garage, atelier, logement) ou loin : on masque panneaux et voitures de police pour ne pas ajouter d'appels de dessin.
-     On regarde où est le joueur lui-même : à pied, sa voiture peut être garée dehors pendant qu'il travaille à l'atelier. */
-  function masquerHorsDeVue(voiture) {
-    const pieton = MW.player();
-    const p = pieton.inCar ? voiture : pieton;
-    const dedans = (MW.zones || []).some((z) => Math.abs(p.x - z.x) <= z.w / 2 && Math.abs(p.z - z.z) <= z.d / 2);
-    if (api.panneaux) api.panneaux.visible = !dedans;
-    for (const u of unites) u.g.visible = !dedans && Math.hypot(u.x - p.x, u.z - p.z) < 170;
+  /* une voiture de police allumée suit le joueur de près : le rétroviseur s'affiche */
+  let retroActif = false;
+  function majRetro() {
+    retroActif = false;
+    if (!affaire || MW.paused || !enVoiture() || (affaire.phase !== 'poursuite' && affaire.phase !== 'sommation' && affaire.phase !== 'arret')) return;
+    const p = joueur();
+    const fx = Math.sin(p.ry);
+    const fz = Math.cos(p.ry);
+    for (const u of affaire.engagees) {
+      const dx = u.x - p.x;
+      const dz = u.z - p.z;
+      const derriere = -(dx * fx + dz * fz);
+      if (u.lumieres && u.g.visible && derriere > 2 && derriere < 90 && Math.abs(dx * fz - dz * fx) < derriere * 0.6 + 4) retroActif = true;
+    }
   }
 
   function onTick(dt) {
     if (!MW.isOpen() || !MW.S) return;
     const pas = Math.min(dt, 0.05);
+    animerAlertes();
     if (MW.paused) {
-      sirene(pas, null);
+      MWPOLV.muet();
+      retroActif = false;
       return;
     }
     tempsJeu += pas;
-    if (attenteAffaire > 0) attenteAffaire -= pas;
-    const p = joueur();
-    masquerHorsDeVue(p);
-    /* maintien du nombre de patrouilles */
-    chronoUnite += pas;
-    if (chronoUnite > 2) {
-      chronoUnite = 0;
-      const patrouilles = unites.filter((u) => u.etat === 'patrouille' || u.etat === 'repart').length;
-      if (patrouilles < voulues() && unites.length < 8) lancerPatrouille(p);
-      for (const u of unites.slice()) {
-        const loin = Math.hypot(u.x - p.x, u.z - p.z) > 240;
-        if (loin && (u.etat === 'patrouille' || u.etat === 'repart')) retirerUnite(u);
-      }
-    }
-    for (const u of unites.slice()) {
-      if (u.etat === 'patrouille' || u.etat === 'repart') {
-        if (u.etat === 'repart') {
-          u.attente += pas;
-          if (u.attente > 2) u.etat = 'patrouille';
+    MWPOLIA.tick(pas, affaire);
+    if (affaire) {
+      /* un piéton renversé pendant la poursuite fait monter le niveau */
+      if ((affaire.phase === 'poursuite' || affaire.phase === 'sommation') && enVoiture()) {
+        const choc = chocAvecTiers();
+        if (choc === 'pieton' && affaire.t - (affaire.tPieton || -9) > 5) {
+          affaire.tPieton = affaire.t;
+          ajouterInfraction({ type: 'pieton' });
+          if (affaire.niveau < 2) escalade();
+          else monter('un piéton a été renversé');
         }
-        patrouiller(u, pas);
-        repousser(u);
       }
-      mettreAJourRect(u);
-      clignoter(u, tempsJeu);
+      gererAffaire(pas);
     }
-    if (affaire) gererAffaire(pas);
+    majRetro();
     detecter(pas);
-    /* sirène : la poursuite la plus proche */
-    let proche = null;
-    for (const u of unites) if (u.lumieres) proche = Math.min(proche == null ? 1e9 : proche, Math.hypot(u.x - p.x, u.z - p.z));
-    sirene(pas, proche);
+    appelTemoin(pas);
     afficherLimite();
-    /* hook de js/53 : les voitures de la rue évitent les voitures de police */
-    if (window.__mwvie) {
-      __mwvie.extra.length = 0;
-      for (const u of unites) __mwvie.extra.push({ x: u.x, z: u.z, ry: u.ry, L: u.spec.L, W: u.spec.W, v: u.v });
-    }
   }
 
   api.etat = () => ({
     points: donnees().pts,
     suspendu: donnees().pts <= 0,
-    affaire: affaire && { phase: affaire.phase, niveau: affaire.niveau, infractions: affaire.infractions.map((i) => i.type), t: affaire.t },
-    unites: unites.length,
+    affaire: affaire && {
+      phase: affaire.phase, niveau: affaire.niveau, vu: affaire.vu, zone: affaire.zone && Object.assign({}, affaire.zone),
+      unites: affaire.engagees.length, barrages: affaire.barrages.length, infractions: affaire.infractions.map((i) => i.type), t: affaire.t,
+      roles: affaire.engagees.map((u) => u.role), agent: !!affaire.agent,
+    },
+    unites: MWPOLIA.unites.length,
     avis: donnees().avis.length,
     dettes: donnees().dettes.length,
+    scenes: donnees().scenes,
   });
-  api.unites = () => unites.map((u) => ({ x: u.x, z: u.z, ry: u.ry, v: u.v, etat: u.etat, lumieres: u.lumieres }));
+  api.unites = () => MWPOLIA.unites.map((u) => ({ id: u.id, x: u.x, z: u.z, ry: u.ry, v: u.v, etat: u.etat, role: u.role, lumieres: u.lumieres }));
   api.reset = function () {
-    for (const u of unites.slice()) retirerUnite(u);
-    if (affaire && affaire.agent) MW.scene.remove(affaire.agent.g);
+    retirerAgent();
+    if (affaire) MWPOLIA.liberer(affaire);
+    MWPOLIA.reset();
     affaire = null;
-    attenteAffaire = 0;
+    finAffaire = -1e9;
+    suivi.appel = null;
     MW.hud('police', '');
   };
 
@@ -1130,13 +1086,12 @@ const MWPOL = (() => {
     api.reset();
     donnees();
     if (!api.panneaux) placerPanneaux();
+    brancherCarte();
     MW.addButton('police', 'Amendes', api.ouvrirAmendes);
   });
   MW.on('day', (jour) => courrier(jour));
   MW.on('tick', onTick);
-  MW.on('close', () => {
-    sirene(0.1, null);
-  });
+  MW.on('close', () => MWPOLV.muet());
   return api;
 })();
 window.__mwpol = MWPOL;
