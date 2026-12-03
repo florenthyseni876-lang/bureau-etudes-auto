@@ -157,9 +157,19 @@ module.exports = async function mecaPolice(page, env) {
   verifier(vus.sirene > 0.3, `sirène inaudible (${vus.sirene})`);
   verifier(vus.retro, 'le rétroviseur ne montre jamais la police qui suit le joueur');
   // le joueur s'arrête : interpellation avec plusieurs voitures
-  await page.keyboard.down('s');
-  await attendreCondition(page, () => Math.abs(__mw.playerCar().speed) < .8, 'la voiture ne freine pas', 30000);
-  await page.keyboard.up('s');
+  // freinage par petites pressions : la touche maintenue ferait repartir la voiture en marche arrière une fois arrêtée
+  let arretee = false;
+  for (let i = 0; i < 120 && !arretee; i++) {
+    const v = await e(() => __mw.playerCar().speed);
+    if (Math.abs(v) < .8) arretee = true;
+    else {
+      const touche = v > 0 ? 's' : 'z';
+      await page.keyboard.down(touche);
+      await attendre(150);
+      await page.keyboard.up(touche);
+    }
+  }
+  verifier(arretee, 'la voiture ne freine pas');
   await attendreCondition(page, () => { const a = __mwpol.etat().affaire; return a && a.agent; }, "le policier ne descend pas après la poursuite", 90000);
   const autour = await e(() => { const p = __mw.playerCar(); return __mwpol.unites().filter(u => u.lumieres && Math.hypot(u.x - p.x, u.z - p.z) < 60).length; });
   await capture('06-interpellation');

@@ -26783,6 +26783,7 @@ const MWPOLV = (() => {
         if (vus.has(w)) continue;
         vus.add(w);
         if (w[3] - w[1] < 0.6 && w[2] - w[0] < 0.6) continue;   /* poteaux, bornes : n'arrêtent pas le regard */
+        if (w.seg) continue;                                     /* glissières et murets : trop bas pour cacher une voiture */
         let t0 = 0;
         let t1 = 1;
         let coupe = true;
@@ -26811,6 +26812,16 @@ const MWPOLV = (() => {
       let hit = false;
       for (const w of mursPres(x, z)) {
         if (x < w[0] - r || x > w[2] + r || z < w[1] - r || z > w[3] + r) continue;
+        /* glissières et murets en courbe : collider en segment (w.seg), le rectangle n'en est que la boîte englobante */
+        if (w.seg && typeof MW.segPush === 'function') {
+          const q = MW.segPush(w, x, z, r);
+          if (q) {
+            x = q[0];
+            z = q[1];
+            hit = true;
+          }
+          continue;
+        }
         const cx = clamp(x, w[0], w[2]);
         const cz = clamp(z, w[1], w[3]);
         const dx = x - cx;
