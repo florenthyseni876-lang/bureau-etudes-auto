@@ -91,7 +91,7 @@ Repère : x vers l'est, z vers le sud, y vers le haut, en mètres. Un cap `ry` v
 | `45r3-meca-region-campagne.js` | | Région Valcombe (village, champs, départementales) |
 | `45r4-meca-region-montagne.js` | | Région Corniche du Mistral (montagne et côte) |
 | `53-meca-vie.js` | `MWV` | Piétons et circulation (instanciés, une quinzaine d'appels de dessin) |
-| `53c-meca-voitures-ville.js` | `MWVC` | Carrosserie simplifiée de chaque modèle pour la circulation |
+| `53c-meca-voitures-ville.js` | `MWVC` | Carrosserie simplifiée de chaque modèle pour la circulation (profil tiré de `MWBODY.forme`) |
 | `62-meca-police.js` | `MWPOL` | Police : patrouilles, limitations de vitesse et panneaux, infractions, interpellation, amende, permis à points, poursuite |
 
 ### Voitures
@@ -178,7 +178,8 @@ réparation dès que le joueur a identifié la pièce coupable.
 ### 4.4 Ajouter ou retoucher une voiture
 
 1. Fiche (cotes officielles, moteur, transmission, masse) : tableau `RAW` de `js/44-meca-voitures.js`.
-2. Silhouette : suivre « COMMENT AJOUTER OU RETOUCHER UN MODÈLE » en tête de `js/44b-meca-carrosserie.js`.
+2. Silhouette : suivre « COMMENT AJOUTER OU RETOUCHER UN MODÈLE » en tête de `js/44b-meca-carrosserie.js`, puis vérifier au
+   « studio photo » : `BEA_CAPTURES=<dossier> STUDIO="monid" SCENARIOS=52 node tests/lancer.js` (profil, 3/4 avant, 3/4 arrière).
 3. Les tests `43-meca-formes` et `46-meca-lissage` vérifient cotes, lissage et pièces qui se traversent.
 
 ### 4.5 Ajouter un lieu, un bâtiment, un objet dans la ville

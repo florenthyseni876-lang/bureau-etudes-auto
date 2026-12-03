@@ -48,7 +48,6 @@ module.exports = async function mecaStudio(page, env) {
       out.images[id] = {};
       for (const [nom, v] of Object.entries(vues)) {
         if (!photos && nom !== 'profil') continue;
-        const ortho = nom === 'profil' && !photos;
         cam.position.set(v[0] * d, car.H * .5 + v[2] * d * .35, v[1] * d);
         cam.lookAt(0, car.H * .45, 0);
         R.render(sc, cam);
@@ -77,7 +76,6 @@ module.exports = async function mecaStudio(page, env) {
           sol.visible = true;
           R.toneMapping = T.ACESFilmicToneMapping;
           R.setSize(W, H, false);
-          void ortho;
         }
       }
       sc.remove(g);
@@ -95,7 +93,8 @@ module.exports = async function mecaStudio(page, env) {
     }
   }
 
-  /* deux modèles de même carrosserie déclarée peuvent se ressembler, mais jamais à l'identique (moins de 1 % de pixels différents : les compactes voisines diffèrent de 1,5 à 3 %) */
+  /* deux modèles de même carrosserie déclarée peuvent se ressembler, mais jamais à l'identique (moins de 1 % de pixels différents ;
+     les compactes voisines diffèrent de 1,5 à 3 %) */
   const cles = Object.keys(res.masques), jumeaux = [];
   for (let i = 0; i < cles.length; i++) {
     for (let j = i + 1; j < cles.length; j++) {

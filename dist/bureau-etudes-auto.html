@@ -10786,13 +10786,20 @@ return api;})();
       Toutes les positions sont des fractions : `uc`, `uf`, `ur`, `ub` = distance depuis l'avant ÷ longueur ; `hn`, `hb`, `hd`, `rb`
       = hauteur ÷ H (nez, ceinture de caisse, coffre, arrière du toit).
    3. Pour qu'un modèle ressemble à sa vraie silhouette, ajouter une ligne dans `MODELES` avec seulement ce qui change
-      (`{uc:.28, uf:.47, face:'sharp', queue:'griffes'}`). Les clés inconnues sont ignorées.
+      (`{uc:.28, uf:.47, visage:'pointu', queue:'griffes'}`). Les clés inconnues sont ignorées. Mesurer sur une vue de côté
+      de la vraie voiture : un pare-brise réel est couché à ≈ 60° de la verticale (uf − uc ≈ 0,13 à 0,19), une compacte a un toit
+      qui finit au-dessus du feu (ur ≈ 0,86), une berline une lunette longue et un coffre court (ub − ur ≈ 0,15).
          visage : 'std' | 'pointu' | 'rond' | 'sport' | 'suv' | 'utilitaire' | 'prestige' | 'ferme'  (phares et calandre de face)
          queue  : 'barre' | 'verticale' | 'griffes' | 'trois' | 'rond' | 'enveloppe'                    (feux arrière)
          nF, nR : arrondi du plan à l'avant et à l'arrière (2 = ellipse, 3,5 = presque carré)
-         cintre : rétrécissement du flanc vers le toit ; pli : rainure le long du flanc ; ailes : élargissement des ailes
-         lampe, calandre, prise : retouches du visage, par exemple lampe:{xo:.8,h:.07} (voir VISAGES)
-   4. Les tests (tests/scenarios/43-meca-formes.js et 46-meca-lissage.js) vérifient dimensions officielles, lissage et pièces qui se traversent.
+         cintre : rétrécissement du flanc vers la vitre ; epaule : hauteur de l'épaulement sous la ceinture (m) ;
+         ailes : retrait des portes par rapport aux ailes (fraction) ; custode : largeur du montant arrière (m, devant la fin du toit) ;
+         bombeToit : bombé du toit en travers (m) ; lampe, calandre, prise : retouches du visage, par exemple
+         lampe:{xo:.8,h:.07,tour:.2} (tour : longueur de l'optique qui déborde sur l'aile, voir VISAGES)
+   4. Les tests (tests/scenarios/43-meca-formes.js et 46-meca-lissage.js) vérifient dimensions officielles, lissage et pièces qui se
+      traversent ; 52-meca-studio.js photographie chaque modèle (profil, 3/4 avant, 3/4 arrière : BEA_CAPTURES=<dossier>,
+      STUDIO="golf7|clio5" pour n'en prendre que quelques-uns) et refuse deux modèles à la silhouette identique.
+   Les voitures de la circulation (js/53c) reprennent la silhouette de profil donnée ici (MWBODY.forme).
 
    ═══ API `MWBODY` ═══
      MWBODY.build(car, base)   renvoie tout l'extérieur d'une voiture : listes de géométries par matière (paint, dark, trim, chrome,
@@ -12126,6 +12133,14 @@ function baguettes(S,o){
    pts.push(V3(sg*(x_habitacle(S,S.gz(z),S.ybw-.01)+.011),S.ybw-.01,z));
   }
   o.chrome.push(tube(pts,.004,4,[sg,0,0]));
+  /* haut de gamme : le jonc chromé fait tout le tour du haut des vitres (Classe E, Série 5, A8) */
+  if(car.cat!=='prem') continue;
+  const haut=[];
+  for(let k=0;k<=24;k++){
+   const z=lerp(S.zS+.03,S.zE-.03,k/24),y=Math.min(S.winTop(z),S.roofY(z)-.03)+.02;
+   haut.push(V3(sg*(x_habitacle(S,S.gz(z),y)+.011),y,z));
+  }
+  o.chrome.push(tube(haut,.0045,4,[sg,0,0]));
  }
 }
 
