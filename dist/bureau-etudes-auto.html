@@ -11042,7 +11042,7 @@ const MODELES={
  captur2:{uc:.285,uf:.46,ur:.86,ub:.965,visage:'suv',queue:'enveloppe',roofW:.82,rb:.5},
  p2008:{uc:.285,uf:.46,ur:.87,ub:.97,visage:'suv',queue:'griffes',rb:.55},
  p3008:{uc:.30,uf:.48,ur:.88,ub:.97,visage:'suv',queue:'griffes',rb:.6},
- qashqai3:{uc:.29,uf:.47,ur:.88,ub:.97,rb:.6},
+ qashqai3:{uc:.285,uf:.465,ur:.865,ub:.965,rb:.5,hb:.68,hd:.69,custode:.3},
  duster2:{uc:.29,uf:.46,ur:.905,ub:.98,queue:'barre',roofW:.84,rb:.78},
  tiguan2:{uc:.30,uf:.475,ur:.90,ub:.98,queue:'barre',rb:.72},
  xc60:{uc:.32,uf:.49,ur:.89,ub:.975,visage:'prestige',queue:'verticale',rb:.62},
@@ -11147,6 +11147,8 @@ function plan_et_dessous(S){
  S.bosseRoue=bosse;
  S.yfl=z=>{
   const d=Math.min(zf-z,z-zr);
+  /* le dessous remonte aux deux bouts (angles d'attaque et de fuite) ; à l'arrière plus doucement : pas de « baignoire » */
+  if(zf-z<z-zr) return gc+(d<.85?.2*Math.pow(1-d/.85,2):0);
   return gc+(d<.7?.12*Math.pow(1-d/.7,2):0);
  };
  S.yb=z=>{
