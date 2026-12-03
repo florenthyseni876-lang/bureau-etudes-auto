@@ -315,6 +315,8 @@ function parseTyre(s){
 const MT=new Map();
 function mat(key,mk){let m=MT.get(key);if(!m){m=mk();MT.set(key,m);}return m;}
 /* une peinture blanche réelle réfléchit environ 85 % : on plafonne la clarté pour ne pas saturer sous la baladeuse */
+/* teinte sRGB (nuancier) → valeur linéaire attendue par le rendu */
+const lin=c=>new T.Color(c).convertSRGBToLinear();
 const softPaint=c=>{const r=c>>16&255,g=c>>8&255,b=c&255,mx=Math.max(r,g,b);if(mx<=222) return c;const k=222/mx;return (Math.round(r*k)<<16)|(Math.round(g*k)<<8)|Math.round(b*k);};
 /* ciel et sol peints sur 6 petites faces : carte d'environnement unique, partagée par toutes les voitures (reflets de la peinture et des vitres) */
 function envCube(){
@@ -327,20 +329,23 @@ function envCube(){
    else{gr.addColorStop(0,'#6f96c4');gr.addColorStop(.46,'#c4d0da');gr.addColorStop(.54,'#4a4743');gr.addColorStop(1,'#2e2c2a');}   /* côtés : ciel, horizon, sol */
    x.fillStyle=gr;x.fillRect(0,0,32,32);faces.push(cv);}
   const t=new T.CubeTexture(faces);t.needsUpdate=true;return t;});}
-const paintMat=c=>mat('p'+c,()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.1,combine:T.MixOperation,color:softPaint(c),shininess:90,specular:0x555555,side:T.DoubleSide}));
+/* peinture vernie : la teinte du nuancier est en sRGB, le rendu calcule en linéaire (sortie sRGB) : sans conversion, un rouge
+   sombre ressort rose pâle. Reflet net du ciel (vernis), éclat serré. */
+const paintMat=c=>mat('p'+c,()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.14,combine:T.MixOperation,
+ color:new T.Color(softPaint(c)).convertSRGBToLinear().multiplyScalar(1.1),shininess:140,specular:0x7a7a7a,side:T.DoubleSide}));
 const MATS={
- glass:()=>mat('glass',()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.38,combine:T.MixOperation,color:0x050d14,shininess:150,specular:0x99aabb,transparent:true,opacity:.8,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})),
+ glass:()=>mat('glass',()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.26,combine:T.MixOperation,color:0x020406,shininess:180,specular:0x8899aa,transparent:true,opacity:.9,depthWrite:false,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4})),
  dark:()=>mat('dark',()=>new T.MeshLambertMaterial({color:0x17181b,side:T.DoubleSide})),
- trim:()=>mat('trim',()=>new T.MeshPhongMaterial({color:0x1c1e22,shininess:28,specular:0x2c2c2c,side:T.DoubleSide})),
- chrome:()=>mat('chrome',()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.45,combine:T.MixOperation,color:0xc4c8ce,shininess:90,specular:0xdddddd})),
- rubber:()=>mat('rubber',()=>new T.MeshLambertMaterial({color:0x17181a})),
- alu:()=>mat('alu',()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.38,combine:T.MixOperation,color:0xd2d6dc,shininess:110,specular:0xcccccc,side:T.DoubleSide})),
- graph:()=>mat('graph',()=>new T.MeshPhongMaterial({color:0x4b4e54,shininess:70,specular:0x666666,side:T.DoubleSide})),
- steelw:()=>mat('steelw',()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.3,combine:T.MixOperation,color:0xb4bac2,shininess:80,specular:0x888888,side:T.DoubleSide})),
+ trim:()=>mat('trim',()=>new T.MeshPhongMaterial({color:lin(0x2a2c30),shininess:30,specular:0x262626,side:T.DoubleSide})),
+ chrome:()=>mat('chrome',()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.6,combine:T.MixOperation,color:lin(0x9ea4ac),shininess:120,specular:0xeeeeee})),
+ rubber:()=>mat('rubber',()=>new T.MeshPhongMaterial({color:lin(0x232427),shininess:12,specular:0x161616})),
+ alu:()=>mat('alu',()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.3,combine:T.MixOperation,color:lin(0xb4b9c0),shininess:110,specular:0xbbbbbb,side:T.DoubleSide})),
+ graph:()=>mat('graph',()=>new T.MeshPhongMaterial({color:lin(0x4a4d53),shininess:70,specular:0x666666,side:T.DoubleSide})),
+ steelw:()=>mat('steelw',()=>new T.MeshPhongMaterial({envMap:envCube(),reflectivity:.22,combine:T.MixOperation,color:lin(0x8e949c),shininess:60,specular:0x777777,side:T.DoubleSide})),
  disc:()=>mat('disc',()=>new T.MeshPhongMaterial({color:0xa4aab2,shininess:95,specular:0xbbbbbb})),
  drum:()=>mat('drum',()=>new T.MeshLambertMaterial({color:0x6a5f55})),
- caliperD:()=>mat('calD',()=>new T.MeshPhongMaterial({color:0xb0301c,shininess:70,specular:0x664444})),
- caliperB:()=>mat('calB',()=>new T.MeshPhongMaterial({color:0x2458b0,shininess:60,specular:0x444444})),
+ caliperD:()=>mat('calD',()=>new T.MeshPhongMaterial({color:0x55585d,shininess:40,specular:0x444444})),
+ caliperB:()=>mat('calB',()=>new T.MeshPhongMaterial({color:0x2a2c30,shininess:60,specular:0x444444})),
  caliperR:()=>mat('calR',()=>new T.MeshLambertMaterial({color:0xc0201c})),
  under:()=>mat('under',()=>new T.MeshLambertMaterial({color:0x5b564f,side:T.DoubleSide})),
  sub:()=>mat('sub',()=>new T.MeshPhongMaterial({color:0x26282d,shininess:35,specular:0x2a2a2a,side:T.DoubleSide})),
@@ -348,7 +353,7 @@ const MATS={
  head:()=>mat('head',()=>{const m=new T.MeshPhongMaterial({color:0xdfe7ee,shininess:100,specular:0xffffff,emissive:0xfff3c8});m.emissiveIntensity=.12;return m;}),
  tail:()=>mat('tail',()=>{const m=new T.MeshPhongMaterial({color:0x9a1018,shininess:80,specular:0x886666,emissive:0xff2020});m.emissiveIntensity=.2;return m;}),
  amber:()=>mat('amber',()=>{const m=new T.MeshPhongMaterial({color:0xd98a10,shininess:60,emissive:0xffa000});m.emissiveIntensity=.15;return m;}),
- inter:()=>mat('inter',()=>new T.MeshLambertMaterial({color:0x6a645a,side:T.DoubleSide})),
+ inter:()=>mat('inter',()=>new T.MeshLambertMaterial({color:lin(0x3e3b37),side:T.DoubleSide})),
  hoodUnder:()=>mat('hoodU',()=>new T.MeshLambertMaterial({color:0x4b4f56,emissive:0x0c0d0f,side:T.DoubleSide})),
  cast:()=>mat('cast',()=>new T.MeshPhongMaterial({color:0xaeb4bb,shininess:60,specular:0x777777})),
  exh:()=>mat('exh',()=>new T.MeshPhongMaterial({color:0x8a5a3c,shininess:25,specular:0x2a2a2a}))};
@@ -484,7 +489,9 @@ function buildGeo(car){
   for(const run of [zs.filter(z=>z<=lidLo+.0005),zs.filter(z=>z>=lidHi-.0005)]) if(run.length>1) ubel.push(loft(run.map(z=>row(z,p=>p.slice(2,4)))));}
  /* dessous (échappement, réservoir, trains, boîte…) : js/44c, un seul maillage coloré par sommet */
  /* intérieur sommaire */
- const zSeat=zc-(car.loc==='front'?.86:.55)-(car.body==='mid'?.35:0),sx=.36,sy=.4;
+ const zSeat=zc-(car.loc==='front'?.86:.55)-(car.body==='mid'?.35:0),sx=.36;
+ /* sièges plus bas dans une voiture basse : l'appui-tête reste sous le toit (MX-5, 911…) */
+ const sy=clamp(.4-Math.max(0,.4+.76-(roofY(zSeat-.31)-.07)),.22,.4);
  const seat=(x,z)=>{inter.push(bxg(.5,.13,.5,x,sy,z));inter.push(bxg(.5,.55,.12,x,sy+.33,z-.27,-.18,0,0));inter.push(bxg(.22,.14,.09,x,sy+.68,z-.31,-.18,0,0));};
  seat(sx,zSeat);seat(-sx,zSeat);
  if(car.doors>2&&car.body!=='mid'&&car.body!=='rear'){inter.push(bxg(1.2,.13,.5,0,sy,zSeat-.86));inter.push(bxg(1.2,.5,.12,0,sy+.3,zSeat-1.12,-.18,0,0));}

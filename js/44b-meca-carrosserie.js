@@ -209,76 +209,99 @@ const outils={tf,bxg,cyg,cyx,cyz,merge,loft,curveFn,sstep,V3,ellipsoide,nappe,tu
    autres : pill montants de porte, cp prolongement de la vitre latérale, roofW largeur du toit ÷ ceinture, lidR longueur du capot arrière */
 const DEFAUT={
  uc:.275,uf:.465,ur:.745,ub:.955,hn:.55,hb:.645,hd:.665,rb:.35,fb:.46,pill:[.50],cp:.04,roofW:.80,
- nF:2.5,nR:3.2,eF:.34,eR:.26,nezBas:.02,capot:1.9,descend:0,cintre:.04,pli:.010,ailes:.012,taille:.004,bombe:.008,
- tuck:.08,arete:.035,deckDrop:.03,rampe:.3,
+ nF:2.5,nR:3.2,eF:.34,eR:.26,nezBas:.02,capot:1.9,descend:0,cintre:.055,epaule:.10,ailes:.014,taille:0,bombe:.008,
+ tuck:.07,arete:.035,bombeToit:.042,deckDrop:.03,rampe:.3,custode:.12,
  visage:'std',queue:'barre',
 };
 const FAMILLES={
- hatch:{uc:.30,uf:.475,ur:.70,ub:.95,rb:.30,descend:.07,capot:2.0},
- mini:{uc:.245,uf:.40,ur:.84,ub:.975,hn:.52,hb:.64,hd:.645,rb:.45,fb:.42,pill:[],cp:.05,roofW:.82,nF:2.2,nR:2.3,visage:'rond',capot:2.5},
- sedan:{uc:.35,uf:.415,ur:.73,ub:.85,hn:.55,hb:.645,hd:.665,rb:.62,fb:.30,pill:[.55],cp:.09,roofW:.80,eR:.16,nR:4,deckDrop:0,rampe:.10},
- wagon:{uc:.35,uf:.52,ur:.90,ub:.985,hn:.55,hb:.65,hd:.66,rb:.86,fb:.46,pill:[.54,.76],cp:.03,roofW:.82,eR:.10,nR:4,deckDrop:0},
- suv:{uc:.30,uf:.47,ur:.855,ub:.975,hn:.62,hb:.69,hd:.70,rb:.6,fb:.46,pill:[.50,.73],cp:.04,roofW:.80,visage:'suv',cintre:.04},
+ /* compacte à hayon (Golf, 308, Clio) : toit long qui finit au-dessus du feu, hayon presque droit */
+ hatch:{custode:.40,uc:.29,uf:.475,ur:.865,ub:.965,hn:.545,hb:.655,hd:.675,rb:.42,fb:.40,pill:[.50],cp:.03,roofW:.80,descend:.03,capot:2.0,eR:.16,nR:3.4},
+ /* petite citadine monocorps (Twingo, 500, C1) : capot court, long pare-brise couché, hayon vertical */
+ mini:{custode:.30,uc:.235,uf:.43,ur:.88,ub:.98,hn:.52,hb:.64,hd:.65,rb:.55,fb:.42,pill:[],cp:.04,roofW:.82,nF:2.2,nR:2.6,eR:.14,visage:'rond',capot:2.5},
+ /* berline trois volumes : pare-brise couché (≈ 60° de la verticale), toit en arc, lunette inclinée, coffre plat et court */
+ sedan:{custode:.10,uc:.315,uf:.452,ur:.715,ub:.87,hn:.565,hb:.655,hd:.685,rb:.40,fb:.34,pill:[.535],cp:.06,roofW:.80,eR:.16,nR:4,deckDrop:0,rampe:.10},
+ /* break : le toit file jusqu'au bout, hayon presque vertical */
+ wagon:{custode:.16,uc:.32,uf:.462,ur:.915,ub:.985,hn:.565,hb:.655,hd:.68,rb:.80,fb:.36,pill:[.535,.79],cp:.02,roofW:.82,eR:.12,nR:4,deckDrop:0},
+ suv:{custode:.24,uc:.29,uf:.455,ur:.895,ub:.975,hn:.62,hb:.69,hd:.70,rb:.70,fb:.40,pill:[.50,.75],cp:.03,roofW:.80,visage:'suv',cintre:.04,eR:.14,nR:3.4},
  van:{uc:.20,uf:.37,ur:.93,ub:.995,hn:.50,hb:.575,hd:.60,rb:.9,fb:.42,pill:[.50],cp:.03,roofW:.84,visage:'utilitaire',queue:'verticale',
   nF:3,nR:3.4,cintre:.03},
- coupe:{uc:.30,uf:.50,ur:.76,ub:.95,hn:.47,hb:.615,hd:.615,rb:.3,fb:.46,pill:[],cp:.12,roofW:.76,visage:'sport'},
+ coupe:{uc:.32,uf:.50,ur:.76,ub:.95,hn:.47,hb:.615,hd:.63,rb:.3,fb:.40,pill:[],cp:.12,roofW:.76,visage:'sport'},
  mid:{uc:.32,uf:.50,ur:.63,ub:.72,hn:.47,hb:.60,hd:.575,rb:.4,fb:.46,pill:[],cp:.12,roofW:.76,lidR:.945,visage:'sport',queue:'enveloppe',
   cintre:.08,ailes:.02},
  rear:{uc:.33,uf:.52,ur:.62,ub:.80,hn:.53,hb:.60,hd:.585,rb:.3,fb:.46,pill:[],cp:.12,roofW:.78,lidR:.935,visage:'rond',queue:'rond',
   cintre:.07,ailes:.02},
 };
-/* retouches par voiture, d'après les profils réels */
+/* retouches par voiture, d'après les profils réels (positions mesurées sur les vues de côté : base et haut du pare-brise, fin du toit,
+   bas de la lunette ; hauteurs du nez, de la ceinture et du coffre) */
 const MODELES={
- clio4:{visage:'std',queue:'enveloppe',hb:.655,hd:.675,rb:.38},
- clio5:{visage:'pointu',queue:'enveloppe',hb:.65,rb:.36,hn:.54},
- p208:{visage:'pointu',queue:'griffes',uc:.285,uf:.47,ur:.74,rb:.30,hb:.665,hn:.545,roofW:.78,cp:.05},
- p308:{visage:'pointu',queue:'griffes',uc:.29,uf:.485,ur:.765,rb:.42,hb:.645},
- c3:{visage:'rond',queue:'barre',uf:.45,ur:.78,rb:.58,hb:.675,hn:.55,roofW:.85,lampe:{h:.09}},
- sandero:{visage:'std',queue:'barre',rb:.52,hb:.665,roofW:.83},
- megane3:{visage:'std',queue:'enveloppe',ur:.75,ub:.95,rb:.36,uc:.285},
- golf7:{visage:'std',queue:'barre',uc:.30,uf:.48,ur:.73,rb:.40,hb:.64,hd:.675,roofW:.82,descend:.05},
- yaris3:{uc:.265,uf:.45,ur:.76,visage:'rond',rb:.45,hb:.665},
- fiesta7:{visage:'std',queue:'barre',uc:.28,uf:.47,rb:.40,hb:.65},
- corsa6:{visage:'pointu',queue:'barre',uc:.28,uf:.475,rb:.36,hb:.655,hn:.55},
+ /* citadines et compactes */
+ clio4:{visage:'std',queue:'enveloppe',uc:.285,uf:.465,ur:.82,ub:.95,hb:.66,hd:.69,rb:.32,hn:.53},
+ clio5:{visage:'pointu',queue:'enveloppe',uc:.295,uf:.475,ur:.83,ub:.955,hb:.65,hd:.675,rb:.34,hn:0.535},
+ p208:{visage:'pointu',queue:'griffes',uc:.28,uf:.465,ur:.855,ub:.966,hb:.665,hn:.55,roofW:.78,rb:.44},
+ p308:{visage:'pointu',queue:'griffes',uc:.30,uf:.485,ur:.86,ub:.965,rb:.40,hb:.645,hn:0.54},
+ c3:{visage:'rond',queue:'barre',uc:.28,uf:.46,ur:.87,ub:.97,rb:.58,hb:.675,hn:0.55,roofW:.85,lampe:{h:.09}},
+ sandero:{visage:'std',queue:'barre',uc:.29,uf:.465,ur:.875,ub:.97,rb:.55,hb:.665,roofW:.83},
+ megane3:{visage:'std',queue:'enveloppe',uc:.28,uf:.475,ur:.83,ub:.95,rb:.32,hb:.66},
+ golf7:{visage:'std',queue:'barre',uc:.29,uf:.475,ur:.88,ub:.968,rb:.46,hb:.655,hd:.685,roofW:.82,descend:.02,hn:0.545},
+ polo6:{uc:.285,uf:.465,ur:.885,ub:.972,rb:.52,hb:.66,hd:.69,hn:.555},
+ fabia4:{uc:.29,uf:.47,ur:.87,ub:.965,rb:.44,hb:.65},
+ yaris3:{uc:.25,uf:.45,ur:.87,ub:.975,visage:'rond',rb:.55,hb:.665},
+ fiesta7:{visage:'std',queue:'barre',uc:.28,uf:.47,ur:.85,ub:.96,rb:.40,hb:.65},
+ corsa6:{visage:'pointu',queue:'barre',uc:.28,uf:.475,ur:.83,ub:.955,rb:.32,hb:.645,hn:.55},
+ e208:{uc:.30,uf:.485,ur:.835,ub:.958,hb:.655,hn:.555,rb:.34,visage:'pointu',queue:'griffes'},
+ zoe:{visage:'ferme',queue:'barre',uc:.27,uf:.46,ur:.86,ub:.965,rb:.5,hb:.66},
  kangoo2:{uc:.20,uf:.37,lampe:{h:.17}},
  partner2:{uc:.21,uf:.375,lampe:{h:.15}},
- fiat500:{uc:.265,uf:.43,ur:.80,ub:.975,visage:'rond',queue:'rond',hb:.64},
- p206:{uc:.26,uf:.45,ur:.75,ub:.95,visage:'std',queue:'enveloppe',rb:.4},
- captur2:{uc:.285,uf:.46,ur:.84,visage:'suv',queue:'enveloppe',roofW:.82},
- p3008:{uc:.31,uf:.50,ur:.85,visage:'suv',queue:'griffes',rb:.55},
- duster2:{uc:.30,uf:.47,ur:.855,queue:'barre',roofW:.84,rb:.7},
- tiguan2:{uc:.31,uf:.485,ur:.855,queue:'barre',rb:.65},
- xc60:{uc:.34,uf:.51,ur:.845,visage:'prestige',queue:'verticale'},
- focus4:{visage:'pointu',queue:'barre',uc:.30,uf:.49,ur:.76,rb:.42,hb:.64},
- octavia4:{uc:.335,uf:.505,ur:.88,ub:.975,visage:'std'},
- zoe:{visage:'ferme',queue:'barre',rb:.5,hb:.66},
+ fiat500:{uc:.265,uf:.43,ur:.86,ub:.98,visage:'rond',queue:'rond',hb:.64,rb:.6},
+ c1:{uc:.25,uf:.44,ur:.87,ub:.975,visage:'rond',rb:.6},
+ spring:{uc:.25,uf:.44,ur:.88,ub:.975,rb:.62,hn:.56,hb:.67,visage:'suv'},
+ p206:{uc:.26,uf:.45,ur:.82,ub:.95,visage:'std',queue:'enveloppe',rb:.4},
+ /* SUV */
+ captur2:{uc:.285,uf:.46,ur:.86,ub:.965,visage:'suv',queue:'enveloppe',roofW:.82,rb:.5},
+ p2008:{uc:.285,uf:.46,ur:.87,ub:.97,visage:'suv',queue:'griffes',rb:.55},
+ p3008:{uc:.30,uf:.48,ur:.88,ub:.97,visage:'suv',queue:'griffes',rb:.6},
+ qashqai3:{uc:.29,uf:.47,ur:.88,ub:.97,rb:.6},
+ duster2:{uc:.29,uf:.46,ur:.905,ub:.98,queue:'barre',roofW:.84,rb:.78},
+ tiguan2:{uc:.30,uf:.475,ur:.90,ub:.98,queue:'barre',rb:.72},
+ xc60:{uc:.32,uf:.49,ur:.89,ub:.975,visage:'prestige',queue:'verticale',rb:.62},
+ focus4:{visage:'pointu',queue:'barre',uc:.31,uf:.50,ur:.85,ub:.96,rb:.36,hb:.635,hn:.53},
+ octavia4:{uc:.315,uf:.465,ur:.91,ub:.98,visage:'std'},
+ jogger:{uc:.27,uf:.44,ur:.93,ub:.985,rb:.85,hb:.62},
  berlingo3:{uc:.22,uf:.38,lampe:{h:.15}},
- bmw320d:{visage:'prestige',queue:'barre',uc:.38,uf:.445},
- c220d:{visage:'prestige',queue:'barre'},
- a4b9:{visage:'prestige',queue:'barre'},
+ /* berlines */
+ bmw320d:{visage:'prestige',queue:'barre',uc:.345,uf:.475,ur:0.72,ub:0.872,hn:0.57,rb:.42},
+ c220d:{visage:'prestige',queue:'barre',uc:.335,uf:.47,ur:0.715,ub:0.868,rb:.46},
+ a4b9:{visage:'prestige',queue:'barre',uc:.33,uf:.465,ur:0.715,ub:0.868,rb:.40},
+ a6c8:{visage:'prestige',uc:.335,uf:.465,ur:0.72,ub:0.868,rb:.40},
+ model3:{uc:.29,uf:.47,ur:.70,ub:.87,hn:.47,hb:.64,rb:.30,visage:'ferme'},
+ p301:{visage:'std',queue:'barre',uc:.31,uf:.45,ur:0.695,ub:0.845,roofW:.84,rb:.50,hb:.645},
+ logan3:{visage:'std',queue:'barre',uc:.31,uf:.45,ur:0.7,ub:0.85,hb:.645,hd:.68,roofW:.85,rb:.50},
+ p508:{visage:'pointu',queue:'griffes',uc:.32,uf:.46,ur:0.69,ub:0.93,hn:0.54,hb:.655,hd:.70,rb:.22,roofW:.78},
+ passat8:{visage:'prestige',queue:'barre',uc:.32,uf:.452,ur:0.71,ub:0.862,rb:.42},
+ passat8sw:{visage:'prestige',queue:'barre',uc:.32,uf:.455,ur:.92,ub:.985,rb:.82},
+ bmw520d:{visage:'prestige',queue:'barre',uc:.35,uf:.48,ur:0.725,ub:0.872,hn:0.57,rb:.42},
+ bmw520dt:{visage:'prestige',queue:'barre',uc:.35,uf:.48,ur:.915,ub:.982,hn:0.57,rb:.72},
+ classe_e:{visage:'prestige',queue:'barre',uc:.34,uf:.47,ur:0.72,ub:0.865,rb:.55},
+ classe_e_break:{visage:'prestige',queue:'barre',uc:.34,uf:.47,ur:.912,ub:.985,rb:.68},
+ serie7:{visage:'prestige',queue:'barre',uc:.345,uf:.47,ur:0.735,ub:0.876,hn:0.57,hb:.65,rb:.45},
+ classe_s:{visage:'prestige',queue:'barre',uc:.335,uf:.462,ur:0.735,ub:0.875,hn:0.57,hb:.65,rb:.58},
+ a8d5:{visage:'prestige',queue:'barre',uc:.33,uf:.458,ur:0.74,ub:0.878,hn:0.57,hb:.65,rb:.40},
+ /* sportives */
  mustang:{uc:.43,uf:.60,ur:.72,ub:.87,hn:.50,hb:.66,hd:.67,visage:'sport',queue:'trois',nF:3.2},
- a6c8:{visage:'prestige'},
- m3g80:{visage:'sport'},
- gryaris:{uc:.29,uf:.48,ur:.72,ub:.94,visage:'sport'},
- meganers:{uc:.30,uf:.50,ur:.76,ub:.945,visage:'sport'},
- golfgti:{uc:.28,uf:.47,ur:.74,visage:'sport'},
- rs3:{uc:.285,uf:.48,ur:.745,visage:'sport'},
- huracan:{uc:.32,uf:.52,ur:.60,ub:.68,visage:'sport',lampe:{xo:.78,h:.06,mont:.02},calandre:{w:.3,h:.04}},
- a110:{uc:.31,uf:.49,ur:.64,ub:.72,visage:'rond',queue:'enveloppe'},
- cayman:{uc:.32,uf:.50,ur:.64,ub:.74,visage:'rond'},
- twingo2:{visage:'rond',queue:'barre',uc:.215,uf:.40,ur:.68,ub:.975,rb:.5,hb:.67,hn:.50,roofW:.74,descend:.05,capot:2.8,nF:2.0,nR:2.0},
- p301:{visage:'std',queue:'barre',uc:.325,uf:.39,ur:.715,ub:.855,roofW:.84,rb:.68},
- logan3:{visage:'std',queue:'barre',uc:.325,uf:.39,ur:.715,ub:.855,hb:.66,roofW:.85,rb:.7},
- passat8:{visage:'prestige',queue:'barre'},
- passat8sw:{visage:'prestige',queue:'barre',uc:.36,uf:.53},
- bmw520d:{visage:'prestige',queue:'barre',uc:.34,uf:.41,ur:.735,ub:.86,hn:.56},
- bmw520dt:{visage:'prestige',queue:'barre',uc:.38,uf:.54},
- classe_e:{visage:'prestige',queue:'barre',uc:.34,uf:.41,ur:.735,ub:.86},
- classe_e_break:{visage:'prestige',queue:'barre',uc:.385,uf:.545},
- serie7:{visage:'prestige',queue:'barre',uc:.345,uf:.415,ur:.74,ub:.87,hn:.56,hb:.65},
- classe_s:{visage:'prestige',queue:'barre',uc:.345,uf:.415,ur:.74,ub:.87,hn:.56,hb:.65},
- a8d5:{visage:'prestige',queue:'barre',uc:.345,uf:.415,ur:.74,ub:.87,hn:.56,hb:.65},
- p911:{uc:.325,uf:.52,ur:.63,ub:.81,visage:'rond',queue:'enveloppe'},
+ m3g80:{visage:'sport',uc:.345,uf:.475,ur:0.72,ub:0.872,rb:.42},
+ gryaris:{uc:.29,uf:.48,ur:.76,ub:.94,visage:'sport'},
+ meganers:{uc:.30,uf:.50,ur:.80,ub:.95,visage:'sport'},
+ golfgti:{uc:.29,uf:.475,ur:.875,ub:.966,rb:.46,hb:.65,descend:.02,visage:'sport'},
+ rs3:{uc:.29,uf:.48,ur:.86,ub:.965,rb:.42,visage:'sport'},
+ huracan:{hb:0.6,uc:.30,uf:.52,ur:.60,ub:.70,visage:'sport',lampe:{xo:.78,h:.06,mont:.02},calandre:{w:.3,h:.04}},
+ a110:{uc:.30,uf:.49,ur:.62,ub:.74,hd:.58,hb:0.62,rb:.35,visage:'rond',queue:'enveloppe'},
+ cayman:{uc:.30,uf:.49,ur:.62,ub:.72,hd:.60,hb:0.62,rb:.4,visage:'rond'},
+ twingo2:{visage:'rond',queue:'barre',uc:.215,uf:.42,ur:.86,ub:.98,rb:.62,hb:.66,hn:.50,roofW:.76,descend:.03,capot:2.8,nF:2.0,nR:2.4},
+ a3_8y:{uc:.30,uf:.48,ur:.875,ub:.97,rb:.48,hb:.645,hn:.54,visage:'prestige'},
+ classea:{uc:.31,uf:.49,ur:.86,ub:.965,rb:.38,hb:.64,hn:.54,visage:'prestige'},
+ mx5nd:{uc:.40,uf:.52,ur:0.655,ub:0.755,hb:0.64,hd:.64,rb:.5,custode:.08,visage:'pointu'},
+ gr86:{hb:0.63,uc:.35,uf:.50,ur:.66,ub:.86,hd:.64,rb:.25,visage:'sport'},
+ p911:{uc:.30,uf:.50,ur:.60,ub:.86,hd:.56,rb:.30,hb:0.63,hn:.48,visage:'rond',queue:'enveloppe'},
 };
 function forme(car){
  return Object.assign({},DEFAUT,FAMILLES[car.body]||FAMILLES.hatch,MODELES[car.id]||{},car.sh||{});
@@ -342,7 +365,7 @@ function plan_et_dessous(S){
  S.bosseRoue=bosse;
  S.yfl=z=>{
   const d=Math.min(zf-z,z-zr);
-  return gc+(d<.85?.2*Math.pow(1-d/.85,2):0);
+  return gc+(d<.7?.12*Math.pow(1-d/.7,2):0);
  };
  S.yb=z=>{
   let y=S.yfl(z);
@@ -355,10 +378,10 @@ function plan_et_dessous(S){
  /* arrondi des extrémités : wf = largeur relative, vf = hauteur relative (superellipses de plan et de profil) */
  S.endF=z=>{
   const dF=zf-z,dR=z-zr,front=dF<dR,d=front?dF:dR;
-  const E=front?sh.eF:sh.eR,n=front?sh.nF:sh.nR,EV=front?.11:.07;   /* nez arrondi en profil comme en plan */
+  const E=front?sh.eF:sh.eR,n=front?sh.nF:sh.nR,EV=front?.09:.07;   /* nez arrondi en plan ; face presque droite en profil */
   let wf=1,vf=1;
   if(d<E) wf=Math.pow(1-Math.pow(1-d/E,n),1/n);
-  if(d<EV) vf=Math.pow(1-Math.pow(1-d/EV,2.4),1/2.4);
+  if(d<EV) vf=Math.pow(1-Math.pow(1-d/EV,3),1/3);
   return {wf,vf,d};
  };
  /* demi-largeur de la caisse : élargie aux ailes, plus étroite entre les roues */
@@ -366,35 +389,44 @@ function plan_et_dessous(S){
 }
 
 /* ═══════════ 4. Section transversale ═══════════ */
-/* demi-section (x ≥ 0) de la caisse à l'abscisse z, du centre du fond au centre du dessus, points lissés */
+/* demi-section (x ≥ 0) de la caisse à l'abscisse z, du centre du fond au centre du dessus, points lissés.
+   Le flanc d'une voiture moderne : bas de caisse rentrant, porte légèrement galbée, épaulement net (le point le plus large, à
+   hauteur constante de l'optique au feu : `epaule` m sous la ceinture), puis la tôle rentre vers la vitre (cintre).
+   Les hauteurs sont absolues (et non relatives à la hauteur de la section) : l'épaulement reste droit au-dessus des roues.
+   Au droit des roues, les ailes sont au plus large (W officielle) ; entre les roues, la porte est en retrait de `ailes`. */
 function demi_section(S,z){
- const {sh}=S;
+ const {sh,gc}=S;
  const {wf,vf}=S.endF(z);
  const wfc=Math.max(wf,.07),vfc=Math.max(vf,.07);
- const w=(S.hw-.012)*wfc*(1-sh.taille*(1-S.bosseRoue(z)));
+ const w=(S.hw-.012)*wfc;
+ const bo=S.bosseRoue(z),we=w*(1-sh.ailes*(1-bo));
  const yB=S.yb(z),ytc=S.top(z);
  const ytf=Math.max(ytc,Math.min(ytc+.3,S.gdz(z)));
  const yS=ytf-.006;
- const h=Math.max(.1,yS-yB);
- const ym=(yB+ytc)/2;
- const tuck=sh.tuck,cin=sh.cintre,pli=sh.pli;
+ const tuck=sh.tuck,cin=sh.cintre;
+ /* hauteurs clés, ramenées dans [yB, yS] et toujours croissantes */
+ const ep=Math.min(S.hb-sh.epaule,yS-.045);
+ const bas=Math.min(gc+.2,ep-.12);
+ const ys=[yB,yB+.002,yB+.03,bas,lerp(bas,ep,.55),ep-.022,ep,ep+.012,lerp(ep,yS,.55),yS-.014,yS];
+ for(let i=1;i<ys.length;i++) ys[i]=Math.max(ys[i],ys[i-1]+.004);
  const cles=[
-  [.5*w,yB],
-  [w*(1-tuck)-.01,yB+.002],
-  [w*(1-tuck*.55),yB+.03*Math.min(1,h/.4)],
-  [w*(1-tuck*.12),yB+.12*h],
-  [w,yB+.38*h],
-  [w-pli*1.6,yB+.58*h],
-  [w-pli*.3,yB+.78*h],
-  [w*(1-cin*.8),yB+.9*h],
-  [w*(1-cin)+.002,yS-.014],
-  [w*(1-cin)-.006,yS],
+  [.5*w,ys[0]],
+  [w*(1-tuck)-.01,ys[1]],
+  [w*(1-tuck*.55),ys[2]],
+  [we*(1-tuck*.2),ys[3]],
+  [we*(1-.006),ys[4]],
+  [we-.002,ys[5]],
+  [we+.002,ys[6]],
+  [we-.004,ys[7]],
+  [w*(1-cin*.72),ys[8]],
+  [w*(1-cin)+.002,ys[9]],
+  [w*(1-cin)-.006,ys[10]],
   [w*(1-cin)-.03,yS+.2*(ytc-yS)],
   [w*(.9-cin),yS+.55*(ytc-yS)+.002],
   [.62*w,ytc],
  ];
- /* un seul tronçon de plus pour le dessus entre le bord de l'aile et le capot */
  const pts=lisser(cles,2);
+ const ym=(yB+ytc)/2;
  const sx=wf/wfc,sy=vf/vfc;
  return pts.map(p=>[p[0]*sx,ym+(p[1]-ym)*sy]);
 }
@@ -520,7 +552,9 @@ function ligne_de_toit(S){
   const h=yR-y0;
   const wt=wg*lerp(1,sh.roofW,sstep(0,.3,h));
   const cc=Math.min(S.rayon_toit,Math.max(.002,h)*.35);
-  return {y0,yR,wg,wt,h,cc,sag:Math.min(.032,h*.4)};
+  const sag=Math.min(sh.bombeToit,h*.4);
+ /* yW : haut du flanc, là où commence l'arrondi du toit (le bord du toit est plus bas que son milieu, bombé) */
+ return {y0,yR,wg,wt,h,cc,sag,yW:yR-sag-cc};
  };
  /* hauteur du dessus du toit à la distance x de l'axe : légèrement bombé en travers */
  S.toitY=(g,x)=>g.yR-g.sag*Math.pow(x/Math.max(.1,g.wt),2);
@@ -528,14 +562,14 @@ function ligne_de_toit(S){
 
 /* x de la paroi latérale de l'habitacle à la hauteur y (flanc convexe) */
 function x_habitacle(S,g,y){
- const t=clamp((y-g.y0)/Math.max(1e-4,g.yR-g.cc-g.y0),0,1);
+ const t=clamp((y-g.y0)/Math.max(1e-4,g.yW-g.y0),0,1);
  return g.wg+(g.wt-g.wg)*t+.012*Math.sin(PI*t);
 }
 
 /* anneau fermé de l'habitacle (flanc, arrondi d'arête, dessus bombé) */
 /* hauteurs des 6 points du flanc : pied, ceinture, bas puis haut de la vitre, deux points avant l'arrondi du toit */
 function hauteurs_du_flanc(S,g){
- const haut=g.yR-g.cc;
+ const haut=g.yW;
  if(haut<S.ybw+.08) return {ys:[0,1,2,3,4,5].map(k=>g.y0+Math.max(.002,haut-g.y0)*k/5),vitre:false};
  const yw=clamp(S.winTop(z_de(g)),S.ybw+.03,haut-.003);
  return {ys:[g.y0,S.ybw,yw,lerp(yw,haut,.4),lerp(yw,haut,.75),haut],vitre:true};
@@ -658,7 +692,7 @@ function zone_vitree(S){
  const {sh,car,hb}=S;
  ligne_de_toit(S);
  S.ybw=hb+.028;
- S.winTop=z=>Math.max(S.roofY(z)-.062,S.ybw+.03);
+ S.winTop=z=>Math.max(S.roofY(z)-sh.bombeToit-.05,S.ybw+.03);
  S.sideX=(z,y)=>x_habitacle(S,S.gz(z),y)+.0135;
  let zS=S.zc;
  while(zS>S.zRf&&S.roofY(zS)<S.ybw+.15) zS-=.01;
@@ -666,6 +700,8 @@ function zone_vitree(S){
  let zE=S.zrb;
  while(zE<S.zRr&&S.roofY(zE)<S.ybw+.15) zE+=.01;
  zE+=sh.cp;
+ /* custode : la vitre latérale s'arrête `custode` m en avant de la fin du toit (gros montant arrière d'une Golf, fin d'un break) */
+ zE=Math.max(zE,S.zRr+sh.custode);
  S.zS=zS;
  S.zE=zE;
  const pill=car.doors<=3?[]:sh.pill;
@@ -734,7 +770,7 @@ function profondeur(S,x,y,z){
  if(y>S.hb&&z<S.zc&&z>S.zrb){
   const g=S.gz(z),dehors=x_habitacle(S,g,y);
   if(y<S.toitY(g,Math.min(xa,g.wt))-.001&&xa<g.wt-g.cc&&y>g.y0+.01) pr=Math.max(pr,S.toitY(g,Math.min(xa,g.wt))-y);
-  else if(y>g.y0+.02&&y<g.yR-g.cc&&xa<dehors) pr=Math.max(pr,dehors-xa);
+  else if(y>g.y0+.02&&y<g.yW&&xa<dehors) pr=Math.max(pr,dehors-xa);
  }
  return pr;
 }
@@ -854,14 +890,14 @@ function elargi(c,m){
 /* visages : lampe = {xi,xo (fractions de la demi-largeur), h (m), pente (m : le coin extérieur est plus bas), rond (rayon)},
    calandre = {w (fraction de hw), h (m), bas (m sous le phare), cadre (chrome), barres}, prise = {w, h}, drl = 'ligne' | 'c' | 'trois' */
 const VISAGES={
- std:{lampe:{xi:.34,xo:.96,h:.115,mont:.035},calandre:{w:.46,h:.07,bas:.07,cadre:false,barres:3},prise:{w:.80,h:.11},drl:'ligne'},
- pointu:{lampe:{xi:.38,xo:.97,h:.085,mont:.05},calandre:{w:.40,h:.06,bas:.06,cadre:false,barres:2},prise:{w:.74,h:.10},drl:'c'},
- rond:{lampe:{xi:.44,xo:.82,h:.11,mont:0,rond:.075},calandre:{w:.36,h:.065,bas:.08,cadre:false,barres:0},prise:{w:.62,h:.09},drl:'ligne'},
- sport:{lampe:{xi:.40,xo:.97,h:.08,mont:.04},calandre:{w:.60,h:.065,bas:.06,cadre:false,barres:3},prise:{w:.96,h:.15},drl:'trois'},
- suv:{lampe:{xi:.44,xo:.92,h:.095,mont:.03},calandre:{w:.62,h:.11,bas:.04,cadre:true,barres:3},prise:{w:.70,h:.10},drl:'c'},
- utilitaire:{lampe:{xi:.40,xo:.97,h:.15,mont:0},calandre:{w:.50,h:.09,bas:.09,cadre:false,barres:2},prise:{w:.78,h:.10},drl:'ligne'},
- prestige:{lampe:{xi:.46,xo:.93,h:.075,mont:.04},calandre:{w:.52,h:.11,bas:.02,cadre:true,barres:5},prise:{w:.90,h:.12},drl:'ligne'},
- ferme:{lampe:{xi:.40,xo:.97,h:.09,mont:.04},calandre:{w:.30,h:.05,bas:.07,cadre:false,barres:0},prise:{w:.60,h:.08},drl:'ligne'},
+ std:{lampe:{xi:.34,xo:.97,h:.115,mont:.035,tour:.16},calandre:{w:.46,h:.08,bas:.07,cadre:false,barres:3},prise:{w:.80,h:.14},drl:'ligne'},
+ pointu:{lampe:{xi:.38,xo:.98,h:.095,mont:.05,tour:.22},calandre:{w:.42,h:.07,bas:.06,cadre:false,barres:2},prise:{w:.78,h:.14},drl:'c'},
+ rond:{lampe:{xi:.44,xo:.82,h:.11,mont:0,rond:.075},calandre:{w:.36,h:.065,bas:.08,cadre:false,barres:0},prise:{w:.62,h:.11},drl:'ligne'},
+ sport:{lampe:{xi:.40,xo:.98,h:.085,mont:.045,tour:.2},calandre:{w:.60,h:.07,bas:.06,cadre:false,barres:3},prise:{w:.96,h:.17},drl:'trois'},
+ suv:{lampe:{xi:.44,xo:.96,h:.10,mont:.035,tour:.18},calandre:{w:.62,h:.13,bas:.04,cadre:true,barres:3},prise:{w:.74,h:.13},drl:'c'},
+ utilitaire:{lampe:{xi:.40,xo:.97,h:.15,mont:0,tour:.1},calandre:{w:.50,h:.09,bas:.09,cadre:false,barres:2},prise:{w:.78,h:.10},drl:'ligne'},
+ prestige:{lampe:{xi:.42,xo:.98,h:.10,mont:.04,tour:.2},calandre:{w:.52,h:.12,bas:.02,cadre:true,barres:5},prise:{w:.90,h:.15},drl:'ligne'},
+ ferme:{lampe:{xi:.40,xo:.98,h:.09,mont:.045,tour:.2},calandre:{w:.30,h:.05,bas:.07,cadre:false,barres:0},prise:{w:.64,h:.12},drl:'ligne'},
 };
 
 /* niveaux de relief au-dessus de la tôle (m) : deux pièces de matières différentes sont toujours séparées d'au moins 8 mm,
@@ -884,7 +920,34 @@ function lampe_avant(S,o,v,yh,sg){
  o.chrome.push(applique(S,true,quad(c),6,3,NIV.bord));
  o.glass.push(applique(S,true,quad(c),8,4,NIV.verre));
  projecteurs(S,o,c,L);
+ if(L.tour>0) phare_sur_aile(S,o,c,L,sg);
  return c;
+}
+
+/* pièce posée sur le flanc (côté sg) : fn(s,t) → [z,y] ; relief mesuré vers l'extérieur */
+function applique_flanc(S,sg,fn,nu,nv,relief){
+ return nappe(nu,nv,(s,t)=>{
+  const p=fn(s,t);
+  return [sg*(x_flanc(S,p[0],p[1])+relief),p[1],p[0]];
+ },[sg,0,0]);
+}
+
+/* l'optique déborde sur l'aile (comme presque toutes les voitures depuis 2000) : son coin extérieur se prolonge vers l'arrière
+   sur `tour` m, en s'effilant (le haut descend, le bas remonte) */
+function phare_sur_aile(S,o,c,L,sg){
+ const yT=c[1][1],yB=c[2][1],z0=z_bout(S,true,Math.abs(c[1][0])*.985,(yT+yB)/2)-.004,lg=L.tour;
+ const forme=(m,rel)=>applique_flanc(S,sg,(s,t)=>{
+  const z=z0-s*lg,haut=lerp(yT+m,lerp(yT,yB,.55)+m*.5,Math.pow(s,1.3)),bas=lerp(yB-m,lerp(yT,yB,.8)-m*.5,s*s);
+  return [z,lerp(haut,bas,t)];
+ },8,3,rel);
+ o.dark.push(forme(.01,NIV.fond));
+ o.chrome.push(forme(0,NIV.bord));
+ o.glass.push(forme(0,NIV.verre));
+ /* fil lumineux (feu de jour) le long du haut de l'optique */
+ o.head.push(applique_flanc(S,sg,(s,t)=>{
+  const z=z0-s*lg*.75,y=lerp(yT,lerp(yT,yB,.55),Math.pow(s,1.3))-.012-t*.011;
+  return [z,y];
+ },8,1,NIV.saillie));
 }
 
 /* un projecteur rond (couronne chromée, cœur sombre, point lumineux) côté extérieur de l'optique, et un réflecteur à lamelles côté intérieur */
@@ -940,14 +1003,17 @@ function calandre(S,o,v,yh){
  S.calandreBas=yb;
 }
 
+/* bas du bouclier avant : grande entrée d'air centrale (grille sombre à lames) et deux écopes d'angle verticales,
+   avec antibrouillard ; c'est cette partie, plus que la calandre, qui donne sa largeur et son assise à une face moderne */
 function prise_d_air(S,o,v){
- const p=v.prise,hw=S.hw,y0=S.gc+.14,y1=y0+p.h;
- const w=hw*p.w;
- o.dark.push(applique(S,true,quad([[-w,y1],[w,y1],[w*.9,y0],[-w*.9,y0]]),14,3,NIV.fond));
+ const p=v.prise,hw=S.hw,y0=S.gc+.13,y1=y0+p.h;
+ const w=Math.min(hw*p.w,hw*.66);
+ o.dark.push(applique(S,true,quad([[-w,y1],[w,y1],[w*.92,y0],[-w*.92,y0]]),14,3,NIV.fond));
  for(const sg of [-1,1]){
-  const cx=sg*hw*.8;
-  o.dark.push(applique(S,true,disque(cx,y0+p.h*.5,.045),2,14,NIV.fond));
-  o.head.push(applique(S,true,disque(cx,y0+p.h*.5,.028),2,12,NIV.bord));
+  const xi=sg*(w+.05),xo=sg*hw*.95,cy=y0+p.h*.55;
+  o.dark.push(applique(S,true,quad([[xi,y1+.03],[xo,y1+.06],[xo,y0+.01],[xi+sg*.03,y0]]),6,4,NIV.fond));
+  o.trim.push(applique(S,true,quad([[xi,y1+.038],[xo,y1+.068],[xo,y1+.052],[xi,y1+.022]]),6,1,NIV.bord));
+  o.head.push(applique(S,true,disque(lerp(xi,xo,.55),cy,.03),2,12,NIV.bord));
  }
  o.trim.push(applique(S,true,quad([[-hw*.9,y0-.02],[hw*.9,y0-.02],[hw*.9,y0-.055],[-hw*.9,y0-.055]]),16,1,NIV.bord));
  for(let k=1;k<=3;k++){
@@ -1077,6 +1143,17 @@ function fentes_de_feu(S,o,sg,c){
  }
 }
 
+/* le feu arrière se prolonge sur l'aile arrière (vu de côté, on le voit) : `lg` m vers l'avant, en s'effilant */
+function feu_sur_aile(S,o,sg,yT,yB,lg,xo){
+ const z0=z_bout(S,false,S.hw*xo*.985,(yT+yB)/2)+.004;
+ const forme=(m,rel)=>applique_flanc(S,sg,(s,t)=>{
+  const z=z0+s*lg,haut=lerp(yT+m,lerp(yT,yB,.35)+m*.5,s*s),bas=lerp(yB-m,lerp(yT,yB,.75)-m*.5,Math.pow(s,1.2));
+  return [z,lerp(haut,bas,t)];
+ },7,3,rel);
+ o.dark.push(forme(.01,NIV.fond));
+ o.tail.push(forme(0,NIV.bord));
+}
+
 function feux_arriere(S,o){
  const hw=S.hw,q=S.sh.queue;
  const ty=Math.min(S.top(S.zr+.01)-.07,S.hd-.07);
@@ -1105,6 +1182,8 @@ function feux_arriere(S,o){
    o.tail.push(applique(S,false,quad(c),8,3,NIV.bord));
    fentes_de_feu(S,o,sg,c);
   }
+  /* retour sur l'aile (sauf feux ronds et feux verticaux d'utilitaire) */
+  if(q!=='rond'&&q!=='verticale') feu_sur_aile(S,o,sg,ty+.045,ty-.075,q==='enveloppe'?.2:.15,.95);
   const yr=S.gc+.3;
   o.head.push(applique(S,false,quad([[sg*hw*.55,yr+.03],[sg*hw*.7,yr+.03],[sg*hw*.7,yr],[sg*hw*.55,yr]]),3,2,NIV.bord));
   o.amber.push(applique(S,false,quad([[sg*hw*.85,yr+.04],[sg*hw*.95,yr+.04],[sg*hw*.95,yr+.005],[sg*hw*.85,yr+.005]]),3,2,NIV.bord));
@@ -1197,14 +1276,16 @@ function poignees(S,o){
  S.handleZ=S.poignees[0];
 }
 
+/* rétroviseurs : coque peinte en forme de goutte posée sur l'angle avant de la porte, au pied de la vitre (pas sur le capot),
+   miroir sombre côté arrière, répétiteur de clignotant orange sous la coque, pied court vers la porte */
 function retroviseurs(S,o){
- const {hw,hb}=S,mz=S.zc-.03,my=hb+.09;
+ const mz=S.zS-.045,my=S.ybw+.075;
  for(const sg of [-1,1]){
-  const gx=S.gz(mz).wg*.97,mx=sg*(hw+.085);
-  o.paint.push(ellipsoide(.05,.045,.095,mx,my,mz-.02,0,14));
-  o.dark.push(ellipsoide(.006,.036,.072,mx-sg*.004,my,mz-.03,0,10));
-  o.trim.push(tube([V3(sg*gx,hb-.005,mz+.01),V3(sg*(hw+.03),hb+.04,mz+.02),V3(mx,my-.03,mz+.02)],.017,6));
-  o.amber.push(ellipsoide(.004,.016,.012,sg*(hw+.008),hb-.14,S.afz+S.archR(S.tF)+.12,0,8));
+  const xb=S.sideX(mz,S.ybw+.02)-.008,xc=xb+.115;
+  o.paint.push(ellipsoide(.098,.058,.05,sg*xc,my,mz,0,16));
+  o.paint.push(ellipsoide(.06,.035,.035,sg*(xb+.035),S.ybw+.035,mz+.005,0,10));   /* pied, fondu dans la porte */
+  o.dark.push(ellipsoide(.086,.047,.012,sg*(xc+.004),my+.002,mz-.04,0,14));
+  o.amber.push(ellipsoide(.05,.007,.014,sg*(xc+.03),my-.05,mz+.012,0,8));
  }
 }
 
@@ -1280,10 +1361,10 @@ function barres_de_toit(S,o){
  for(const sg of [-1,1]){
   const pts=[];
   for(let k=0;k<=14;k++){
-   const z=lerp(S.zRf-.05,S.zRr+.15,k/14),g=S.gz(z);
-   pts.push(V3(sg*g.wt*.82,S.toitY(g,g.wt*.82)+.022,z));
+   const z=lerp(S.zRf+.04,S.zRr+.06,k/14),g=S.gz(z),bout=Math.min(k,14-k)<1?0:1;
+   pts.push(V3(sg*g.wt*.8,S.toitY(g,g.wt*.8)+.008+.016*bout,z));   /* les deux bouts plongent dans leur pied */
   }
-  o.trim.push(tube(pts,.012,5));
+  o.trim.push(tube(pts,.012,6));
  }
 }
 
