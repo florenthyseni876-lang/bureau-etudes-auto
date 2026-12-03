@@ -27,7 +27,8 @@ module.exports = async function mecaPerformances(page, env) {
   await attendreVisible(page, '#hMeca', "le bouton « Carrière de mécanicien » est absent de l'accueil");
   await cliquer(page, '#hMeca');
   await attendreVisible(page, '#mwRoot', "le mode Mécanicien ne s'ouvre pas");
-  await page.waitForFunction(() => window.__mw && window.__mw.S && window.__mwphys && window.__mwvit && window.__mwson, null, { timeout: 15000 });
+  const pret = () => window.__mw && window.__mw.S && window.__mwphys && window.__mwvit && window.__mwson && window.__mwcock;
+  await page.waitForFunction(pret, null, { timeout: 15000 });
   await attendre(800);
   const e = (f, a) => page.evaluate(f, a);
   const capturer = (nom) => page.screenshot({ path: path.join(DOSSIER, `52-performances-${nom}.png`) });
@@ -115,10 +116,22 @@ module.exports = async function mecaPerformances(page, env) {
   await page.keyboard.press('c');
   await attendre(300);
   await capturer('3-cockpit');
-  const vueCockpit = await e(() => ({ vue: __mwvit.vue(), carriere: !!document.querySelector('#mwPw:not([hidden])') }));
+  const vueCockpit = await e(() => ({
+    vue: __mwvit.vue(), carriere: !!document.querySelector('#mwPw:not([hidden])'), habitacle: __mwcock.etat(),
+    bulles: document.querySelectorAll('.mw-t[data-cle="vue"]').length,
+  }));
   await page.keyboard.press('c');
-  verifier(vueCapot === 'capot' && vueCockpit.vue === 'cockpit' && !vueCockpit.carriere && (await e(() => __mwvit.vue())) === 'poursuite',
-    `la touche C ne fait pas défiler les vues (${vueCapot}, ${vueCockpit.vue})`);
+  await attendre(200);
+  const retour = await e(() => ({
+    vue: __mwvit.vue(), habitacle: __mwcock.etat().visible,
+    caisse: __mw.playerCar().mesh.children.some((o) => o.isMesh && o.visible && o.name !== 'cockpit'),
+  }));
+  verifier(vueCapot === 'capot' && vueCockpit.vue === 'cockpit' && !vueCockpit.carriere && retour.vue === 'poursuite',
+    `la touche C ne fait pas défiler les vues (${vueCapot}, ${vueCockpit.vue}, ${retour.vue})`);
+  verifier(vueCockpit.habitacle.visible && vueCockpit.habitacle.cachees > 0 && vueCockpit.habitacle.sommets > 500,
+    `la vue cockpit n'a pas d'habitacle dessiné (${JSON.stringify(vueCockpit.habitacle)})`);
+  verifier(!retour.habitacle && retour.caisse, "en quittant la vue cockpit, la caisse de la voiture n'est pas rendue");
+  verifier(vueCockpit.bulles === 1, `les bulles « Vue … » s'empilent (${vueCockpit.bulles} à l'écran)`);
   await page.keyboard.up('z');
   await page.keyboard.down('s');
   await attendreCondition(page, () => Math.abs(__mw.playerCar().speed) < 1, 'la voiture ne freine pas', 30000);
