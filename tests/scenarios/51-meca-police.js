@@ -180,12 +180,22 @@ module.exports = async function mecaPolice(page, env) {
   const dettes0 = await e(() => __mwpol.etat().dettes);
   await e(() => { __mw.teleport(-100, 3.2, Math.PI / 2, 0); __mwpol.declencher({ type: 'feu' }, { nimporte: true }); });
   await attendre(800);
-  await e(() => __mw.teleport(100, -153.2, -Math.PI / 2, 0));
+  await e(() => __mw.teleport(146.8, 250, 0, 0));   // loin de la zone et des renforts qui y arrivent
   await attendreCondition(page, () => { const a = __mwpol.etat().affaire; return a && !a.vu && a.zone; }, "la police ne perd pas le joueur de vue", 20000);
-  const carte = await e(() => { const c = document.createElement('canvas'); c.width = c.height = 200; const x = c.getContext('2d');
-    __mw.mapExtra(x, v => 100 + v - 100, v => 100 + v + 153, true, 8); return x.getImageData(0, 0, 200, 200).data.some((v, i) => i % 4 === 3 && v > 0); });
+  const carte = await e(() => {
+    const z = __mwpol.etat().affaire.zone, c = document.createElement('canvas'); c.width = c.height = 200; const x = c.getContext('2d');
+    __mw.mapExtra(x, v => 100 + (v - z.x) * 0.3, v => 100 + (v - z.z) * 0.3, true, 8);
+    return x.getImageData(0, 0, 200, 200).data.some((v, i) => i % 4 === 3 && v > 0);
+  });
   verifier(carte, 'la zone de recherche et les voitures de police ne sont pas dessinées sur la mini-carte');
-  await attendreCondition(page, () => !__mwpol.etat().affaire, "on ne s'échappe jamais quand la police a perdu le joueur", 90000);
+  try {
+    await attendreCondition(page, () => !__mwpol.etat().affaire, "on ne s'échappe jamais quand la police a perdu le joueur", 90000);
+  } catch (err) {
+    await capture('erreur-fuite');
+    const diag = await e(() => ({ pause: __mw.paused, panneau: (document.querySelector('.mw-pn') || {}).textContent, a: __mwpol.etat().affaire,
+      p: [__mw.playerCar().x, __mw.playerCar().z] }));
+    throw new Error(`${err.message} (${JSON.stringify(diag).slice(0, 400)})`);
+  }
   const dettes1 = await e(() => __mwpol.etat().dettes);
   verifier(dettes1 === dettes0 + 1, `un avis par courrier attendu après la fuite (${dettes0} → ${dettes1})`);
 

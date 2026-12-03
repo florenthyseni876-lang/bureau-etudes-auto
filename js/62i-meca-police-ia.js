@@ -481,7 +481,6 @@ const MWPOLIA = (() => {
     if (!pt) return MWPOLV.piloter(u, dt, cible.x, cible.z, vitesse, opt);
     const arret = opt.arret && pt.fin < 40;
     const v = Math.min(vitesse, pt.virage, arret ? Math.sqrt(2 * 5 * Math.max(0, pt.fin - 2)) : 1e9);
-    u.dbg = [Math.round(vitesse), Math.round(pt.virage), Math.round(pt.fin), u.obstacle ? u.obstacle.genre + Math.round(u.obstacle.d) : '', u.chemin.length, u.ic];
     MWPOLV.piloter(u, dt, pt.x, pt.z, v, { ignore: opt.ignore, contact: opt.contact });
     return pt.fin;
   }
@@ -580,38 +579,49 @@ const MWPOLIA = (() => {
     u.enPlace = fin < 6 && Math.abs(u.v) < 2;
   }
 
-  /* recherche : chaque unité visite des points de la zone */
-  function chercher(u, dt, a) {
+  /* Recherche : les unités se partagent le travail. Une va au DERNIER POINT CONNU (jusque hors de la route s'il le faut), une autre file
+     dans la DIRECTION DE FUITE (là où le joueur allait), les autres quadrillent la zone, chacune vers le point le plus éloigné des
+     points déjà pris. */
+  function pointDeRecherche(u, a) {
     const z = a.zone;
-    if (!z) return;
-    u.tRecherche = (u.tRecherche || 0) - dt;
-    if (!u.pointRecherche || u.tRecherche <= 0 || hyp(u.pointRecherche.x - u.x, u.pointRecherche.z - u.z) < 12) {
-      const pts = MWPOLR.points(z.x, z.z, 0, Math.max(40, z.r), 4, (v) => v.cls !== 'chemin');
-      /* la première unité file d'abord là où le joueur allait (sa dernière direction connue) */
-      const d = a.derniere;
-      if (d && !a.engagees.some((o) => o.pointRecherche && o.pointRecherche.suite)) {
-        const suite = MWPOLR.prevoir(d.x, d.z, d.ry, Math.max(10, Math.abs(d.v)), 5);
-        if (suite) {
-          u.pointRecherche = Object.assign(suite, { suite: true });
-          u.tRecherche = 14;
-          pts.length = 0;
-        }
-      }
-      /* le point le plus éloigné des autres unités : elles se répartissent */
-      let best = null;
-      for (const q of pts) {
-        let m = 1e9;
-        for (const o of a.engagees) if (o !== u && o.pointRecherche) m = Math.min(m, hyp(o.pointRecherche.x - q.x, o.pointRecherche.z - q.z));
-        if (!best || m > best.m) best = { q, m };
-      }
-      if (pts.length || !u.pointRecherche) {
-        u.pointRecherche = best ? best.q : { x: z.x, z: z.z, voie: null };
-        u.tRecherche = 18;
-      }
+    const d = a.derniere;
+    const pris = (genre) => a.engagees.some((o) => o !== u && o.pointRecherche && o.pointRecherche.genre === genre);
+    if (d && !pris('dernier') && !u.dernierVu) {
+      u.dernierVu = true;
+      /* d'abord le point de route le plus proche, puis (fin) le point exact */
+      const q = MWPOLR.proche(d.x, d.z, null, 40, (v) => v.genre === 'rue');
+      const bord = q ? MWPOLR.at(q.voie, q.s) : { x: d.x, z: d.z };
+      return { x: bord.x, z: bord.z, voie: q ? q.voie : null, s: q ? q.s : 0, fin: { x: d.x, z: d.z }, genre: 'dernier' };
     }
-    const c = u.pointRecherche;
+    if (d && !pris('suite')) {
+      const suite = MWPOLR.prevoir(d.x, d.z, d.ry, Math.max(10, Math.abs(d.v)), 5);
+      if (suite) return Object.assign(suite, { genre: 'suite' });
+    }
+    const pts = MWPOLR.points(z.x, z.z, 0, Math.max(40, z.r), 4, (v) => v.cls !== 'chemin');
+    let best = null;
+    for (const q of pts) {
+      let m = 1e9;
+      for (const o of a.engagees) if (o !== u && o.pointRecherche) m = Math.min(m, hyp(o.pointRecherche.x - q.x, o.pointRecherche.z - q.z));
+      if (!best || m > best.m) best = { q, m };
+    }
+    return best ? Object.assign(best.q, { genre: 'zone' }) : { x: z.x, z: z.z, voie: null, genre: 'zone' };
+  }
+
+  function chercher(u, dt, a) {
+    if (!a.zone) return;
+    u.tRecherche = (u.tRecherche || 0) - dt;
+    let c = u.pointRecherche;
+    const arrive = c && hyp(c.x - u.x, c.z - u.z) < 12;
+    if (c && arrive && c.fin) {
+      /* au bord de la route, près du dernier point connu : on va voir de plus près, hors de la route */
+      c = u.pointRecherche = { x: c.fin.x, z: c.fin.z, voie: null, genre: 'dernier' };
+      u.tRecherche = 10;
+    } else if (!c || u.tRecherche <= 0 || arrive) {
+      c = u.pointRecherche = pointDeRecherche(u, a);
+      u.tRecherche = c.genre === 'zone' ? 18 : 14;
+    }
     if (c.voie) allerPar(u, dt, c, 17);
-    else MWPOLV.piloter(u, dt, c.x, c.z, 10, { arret: true });
+    else MWPOLV.piloter(u, dt, c.x, c.z, 8, { arret: true });
   }
 
   /* ═══════════ Barrages ═══════════ */
@@ -742,7 +752,10 @@ const MWPOLIA = (() => {
         else if (i === 1) u.role = 'intercepteur';
         else if (i === 2) u.role = 'flanc';
         else u.role = i % 2 ? 'intercepteur' : 'suiveur';
-        if (u.role !== 'recherche') u.pointRecherche = null;
+        if (u.role !== 'recherche') {
+          u.pointRecherche = null;
+          u.dernierVu = false;
+        }
       });
     }
     /* barrages */

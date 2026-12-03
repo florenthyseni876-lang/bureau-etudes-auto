@@ -334,7 +334,7 @@ const MWPOL = (() => {
     bandeau.className = 'mw-pol-alerte';
     bandeau.setAttribute('role', 'alert');
     Object.assign(bandeau.style, {
-      position: 'absolute', left: '50%', top: '16%', transform: 'translateX(-50%)', padding: '10px 26px', borderRadius: '6px',
+      position: 'absolute', left: '50%', top: '27%', transform: 'translateX(-50%)', padding: '10px 26px', borderRadius: '6px',
       font: '800 30px/1.1 "Barlow Condensed","Arial Narrow",Arial,sans-serif', letterSpacing: '2px', color: '#fff', textAlign: 'center',
       textShadow: '0 2px 6px rgba(0,0,0,.6)', pointerEvents: 'none', zIndex: 40, display: 'none', whiteSpace: 'nowrap',
     });
@@ -1023,7 +1023,7 @@ const MWPOL = (() => {
       const dx = u.x - p.x;
       const dz = u.z - p.z;
       const derriere = -(dx * fx + dz * fz);
-      if (u.lumieres && u.g.visible && derriere > 2 && derriere < 90 && Math.abs(dx * fz - dz * fx) < derriere * 0.6 + 4) retroActif = true;
+      if (u.lumieres && u.g.visible && derriere > 2 && derriere < 65 && Math.abs(dx * fz - dz * fx) < derriere * 0.6 + 4) retroActif = true;
     }
   }
 
