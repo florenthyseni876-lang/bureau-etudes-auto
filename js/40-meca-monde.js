@@ -81,7 +81,7 @@
    ── Interface ──
    MW.money(dx,motif)   ajoute/retire de l'argent (euros), petit message, historique MW.S.ledger (30 dernières) ; renvoie le solde
    MW.fmt(x)            montant formaté (monnaie du jeu, via moneyF)
-   MW.toast(texte,genre)  message éphémère ; genre 'info'|'good'|'warn'|'crit'
+   MW.toast(texte,genre,cle)  message éphémère ; genre 'info'|'good'|'warn'|'crit' ; cle (facultative) : remplace la bulle de même clé
    MW.panel(titre,html,{onClick,onClose,wide})  panneau modal ; les éléments [data-mw="action"] déclenchent onClick(action,bouton) ;
                         l'action réservée 'close' ferme le panneau ; ouvrir un panneau en remplace un autre.
    MW.closePanel()
@@ -367,7 +367,9 @@ api.removeButton=id=>{const i=btns.findIndex(b=>b.id===id);if(i>=0) btns.splice(
 function hudDom(id){if(!ui) return;let e=ui.zones.querySelector(`[data-h="${id}"]`);const h=hudH[id];
  if(!h){if(e) e.remove();return;}if(!e){e=el('div','mw-z');e.dataset.h=id;ui.zones.appendChild(e);}e.innerHTML=h;}
 api.hud=(id,html)=>{if(html) hudH[id]=html;else delete hudH[id];hudDom(id);};
-api.toast=(t,g)=>{ensureUI();const e=el('div','mw-t '+(g||'info'));e.textContent=t;ui.toasts.appendChild(e);
+api.toast=(t,g,cle)=>{ensureUI();const e=el('div','mw-t '+(g||'info'));e.textContent=t;
+ if(cle){for(const o of ui.toasts.children) if(o.dataset.cle===cle) o.remove();e.dataset.cle=cle;} /* [conduite] une bulle par clé : la nouvelle remplace l'ancienne */
+ ui.toasts.appendChild(e);
  while(ui.toasts.children.length>4) ui.toasts.firstChild.remove();setTimeout(()=>e.remove(),5200);};
 function setPaused(){api.paused=!!(panelSt||mapOpen||sleeping);if(api.paused){keys={};js.x=js.y=0;if(ui) ui.knob.style.transform='';exitLock();}}
 api.releaseLock=()=>exitLock(); /* [MWZ] libère le pointeur sans ouvrir le menu pause */

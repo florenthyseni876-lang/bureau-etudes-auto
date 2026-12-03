@@ -4,7 +4,8 @@
      · caméra de poursuite vivante : elle recule et s'abaisse avec la vitesse, le champ de vision s'élargit (64° à l'arrêt, 84° vers
        250 km/h), elle est repoussée à l'accélération et avancée au freinage, suit le cap avec un léger retard (on voit la voiture
        tourner et glisser) et tremble un peu à haute vitesse et lors d'un choc ;
-     · trois vues sur la touche C (au volant) : poursuite, capot, cockpit (yeux du conducteur) ; le choix est mémorisé ;
+     · trois vues sur la touche C (au volant) : poursuite, capot, cockpit (yeux du conducteur, habitacle de js/40c) ; le choix est
+       mémorisé ; une seule bulle annonce la vue (elle remplace la précédente) ;
      · lignes de vitesse : traits discrets qui filent depuis le point de fuite au-delà de 90 km/h, et vignettage léger
        (canevas 2D posé sur la vue 3D) ;
      · compteurs à aiguille : compte-tours (zone rouge, rapport engagé, témoin de passage) et compteur de vitesse, dessinés
@@ -69,7 +70,7 @@ const MWVIT = (() => {
     cam.secousse *= Math.exp(-5 * dt);
     const tremble = 0.018 * Math.pow(clamp((v - 25) / 45, 0, 1), 1.5) + 0.12 * cam.secousse;
     etat.tremblement = tremble;
-    const fovCible = vue === 'poursuite' ? FOV_ARRET + (FOV_MAXI - FOV_ARRET) * Math.pow(k, 1.2) : 66 + 14 * Math.pow(k, 1.2);
+    const fovCible = vue === 'poursuite' ? FOV_ARRET + (FOV_MAXI - FOV_ARRET) * Math.pow(k, 1.2) : (vue === 'capot' ? 66 : 58) + 14 * Math.pow(k, 1.2);
     cam.fov += (fovCible - cam.fov) * Math.min(1, dt * 3);
     if (Math.abs(camera.fov - cam.fov) > 0.05) {
       camera.fov = cam.fov;
@@ -78,6 +79,12 @@ const MWVIT = (() => {
     etat.fov = cam.fov;
     const sx = bruit(cam.t, 1) * tremble;
     const sy = bruit(cam.t, 4) * tremble;
+    /* vue cockpit : habitacle dessiné à la place de la caisse (js/40c) */
+    if (vue === 'cockpit') {
+      MWCOCK.montrer(mesh, dyn.steer);
+    } else {
+      MWCOCK.cacher();
+    }
     if (vue === 'poursuite') {
       placerPoursuite(camera, dt, dejaPlacee, voiture, dyn, k, sx, sy);
     } else {
@@ -124,13 +131,9 @@ const MWVIT = (() => {
     if (vue === 'capot') {
       vCible.set(0, H * 0.86, L / 2 - (ud.hoodLen || 1) - 0.05);
     } else {
-      /* ancre « cabin » de js/44 : un Object3D enfant de la voiture, posé sur le siège du conducteur */
-      const siege = ud.anchors && ud.anchors.cabin && ud.anchors.cabin.position;
-      if (siege) {
-        vCible.set(siege.x * 0.92, siege.y + 0.28, siege.z - 0.12);
-      } else {
-        vCible.set(0.36, 1.2, -0.2);
-      }
+      /* yeux du conducteur (js/40c, d'après l'ancre « cabin » de js/44) */
+      const oeil = MWCOCK.oeil(mesh);
+      vCible.set(oeil.x, oeil.y, oeil.z);
     }
     vCible.x += sx * 0.3;
     vCible.y += sy * 0.3;
@@ -161,7 +164,7 @@ const MWVIT = (() => {
     try {
       localStorage.setItem(CLE_VUE, vue);
     } catch (e) { /* rien */ }
-    MW.toast(NOMS[vue] + ' (C pour changer)', 'info');
+    MW.toast(NOMS[vue] + ' (C pour changer)', 'info', 'vue');   /* une seule bulle, remplacée à chaque appui */
     return vue;
   };
   api.etat = () => Object.assign({}, etat);
@@ -363,6 +366,7 @@ const MWVIT = (() => {
     const auVolant = dyn.inCar;
     if (!auVolant) {
       rendreCamera();
+      MWCOCK.cacher();
     }
     const v = auVolant ? Math.abs(dyn.u) : 0;
     const intensite = auVolant && !MW.paused ? clamp((v - 25) / 40, 0, 1) : 0;
