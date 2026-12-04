@@ -14395,7 +14395,7 @@ for(const r of RAW){
 /* porte-à-faux avant réels (m, nez → axe des roues avant) des modèles les plus vus : chaque voiture a ses proportions,
    au lieu d'une répartition commune (52 % du porte-à-faux total à l'avant) */
 const PAF_AV={p206:.80,p208:.82,clio4:.84,clio5:.84,golf7:.87,p308:.86,c3:.80,sandero:.82,twingo2:.70,megane3:.89,logan3:.84,
- captur2:.86,p3008:.92,bmw320d:.81,classe_s:.96,a110:.87,p508:.89,bmw520d:.86,classe_e:.87};
+ captur2:.86,p3008:.92,classe_s:.96,a110:.87,p508:.89,bmw520d:.86,classe_e:.87};
 for(const id in PAF_AV) if(BY[id]) BY[id].of=PAF_AV[id];
 const POOL={garage1:'pop',garage2:'gen',garage3:'prem',garage4:'sport',cour:'pop'};
 const GET=id=>typeof id==='string'?BY[id]||null:id||null;
