@@ -31105,6 +31105,15 @@ const MWPOL = (() => {
       derniere: { x: p.x, z: p.z, ry: p.ry, v: p.v, t: 0 }, fourriere: false, lent: 0,
     };
     if (unite) MWPOLIA.engager(affaire, unite);
+    /* l'unité qui a constaté est loin (voiture garée, radar, patrouille lointaine) : une patrouille surgit derrière le joueur et mène
+       le contrôle, l'autre suit en renfort ; sinon, sur une machine lente, le joueur arrêté attendrait longtemps */
+    if (unite && !o.recherche && Math.hypot(unite.x - p.x, unite.z - p.z) > 150) {
+      const proche = MWPOLIA.envoyer(p.x, p.z, { derriere: true });
+      if (proche) {
+        MWPOLIA.engager(affaire, proche);
+        affaire.unite = proche;
+      }
+    }
     if (o.recherche) {
       affaire.vu = false;
       affaire.vuUneFois = false;
@@ -31136,6 +31145,7 @@ const MWPOL = (() => {
     for (const u of MWPOLIA.unites) {
       if (u.etat !== 'patrouille' && u.etat !== 'repart' && u.etat !== 'garee' && u.etat !== 'radar') continue;
       const d = Math.hypot(u.x - p.x, u.z - p.z);
+      if ((u.etat === 'garee' || u.etat === 'radar') && d > 120) continue;   /* une voiture arrêtée ne part que si elle est proche */
       if (!best || d < best.d) best = { u, d };
     }
     return best && best.u;

@@ -88,11 +88,13 @@ module.exports = async function mecaPolice(page, env) {
   await e(() => { __mw.teleport(-100, 3.2, Math.PI / 2, 0); __mwpol.reglages.sommation = 4; __mwpol.hasard = () => .9; });
   await attendre(1500);
   const argent0 = await e(() => __mw.S.money);
-  const lance = await e(() => __mwpol.declencher({ type: 'vitesse', exces: 27, limite: 50 }, { nimporte: true }));
+  // une patrouille arrive derrière le joueur arrêté (sur une machine lente, une unité lointaine mettrait trop longtemps)
+  const lance = await e(() => { for (const u of MWPOLIA.unites.slice()) if (u.etat !== 'garee') MWPOLIA.retirer(u);
+    MWPOLIA.envoyer(-100, 3.2, { derriere: true }); return __mwpol.declencher({ type: 'vitesse', exces: 27, limite: 50 }, { nimporte: true }); });
   verifier(lance, "aucune voiture de police ne se lance après un excès de vitesse");
   const s1 = await e(() => ({ a: __mwpol.etat().affaire, l: __mwpol.unites().some(u => u.lumieres), hud: document.body.textContent.includes('Police') }));
   verifier(s1.a && s1.a.phase === 'sommation' && s1.a.niveau === 1 && s1.l && s1.hud, `gyrophares et sommation attendus (${JSON.stringify(s1)})`);
-  await attendreCondition(page, () => { const a = __mwpol.etat().affaire; return a && a.agent; }, "le policier ne descend pas de voiture", 90000);
+  await attendreCondition(page, () => { const a = __mwpol.etat().affaire; return a && a.agent; }, "le policier ne descend pas de voiture", 150000);
   await capture('02-policier-a-la-portiere');
   await attendreVisible(page, '.mw-pn [data-mw="coop"]', "pas de dialogue d'interpellation", 60000);
   const bouton = await e(() => ['coop', 'contest', 'excuse'].map(a => !!document.querySelector(`.mw-pn [data-mw="${a}"]`)));
@@ -135,7 +137,9 @@ module.exports = async function mecaPolice(page, env) {
   await capture('04-poursuite');
   await e(() => __mwpol.niveau(3));
   const vus = { roles: new Set(), max: 0, barrage: 0, retro: false, sirene: 0 };
-  for (let i = 0; i < 14; i++) {
+  // au moins 14 relevés ; on prolonge (jusqu'à 40) tant que tout n'a pas été vu : sur une machine lente, le temps de jeu avance moins vite
+  for (let i = 0; i < 40; i++) {
+    if (i >= 14 && vus.max >= 3 && vus.barrage >= 1 && vus.retro && vus.sirene > 0.3 && vus.roles.size >= 2) break;
     await attendre(1200);
     const s = await e(() => {
       const a = __mwpol.etat().affaire, r = document.querySelector('.mw-pol-retro');
@@ -171,7 +175,7 @@ module.exports = async function mecaPolice(page, env) {
     }
   }
   verifier(arretee, 'la voiture ne freine pas');
-  await attendreCondition(page, () => { const a = __mwpol.etat().affaire; return a && a.agent; }, "le policier ne descend pas après la poursuite", 90000);
+  await attendreCondition(page, () => { const a = __mwpol.etat().affaire; return a && a.agent; }, "le policier ne descend pas après la poursuite", 150000);
   const autour = await e(() => { const p = __mw.playerCar(); return __mwpol.unites().filter(u => u.lumieres && Math.hypot(u.x - p.x, u.z - p.z) < 60).length; });
   await capture('06-interpellation');
   await attendreVisible(page, '.mw-pn [data-mw="coop"]', "pas de dialogue après la poursuite", 60000);
