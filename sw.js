@@ -1,5 +1,5 @@
 /* Service hors connexion : fichier généré par outils/build.py, ne pas modifier sw.js à la main. */
-const VERSION='bea-6c601178ae';
+const VERSION='bea-0e5d9fb74c';
 const FICHIERS=[
   './',
   'index.html',
