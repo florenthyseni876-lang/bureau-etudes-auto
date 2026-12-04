@@ -145,6 +145,9 @@ module.exports = async function mecaPerformances(page, env) {
       __mwt.install({ k: 'part', id }, { zone: 'tune1' });
     }
   });
+  // on mesure l'adhérence, pas les obstacles : le temps de la mesure, on retire les colliders (le virage à 48° mènerait sinon la voiture
+  // dans la glissière du terre-plein central, solide depuis js/45rt), puis on les remet
+  await e(() => { window.__mursRetires = __mw.walls.splice(0); });
   await poserSurA2();
   await page.keyboard.down('z');
   await attendreCondition(page, () => Math.abs(__mw.playerCar().speed) * 3.6 > 40, "la voiture préparée n'accélère pas", 30000);
@@ -154,6 +157,7 @@ module.exports = async function mecaPerformances(page, env) {
   const apres = await e(() => ({ v: Math.abs(__mw.playerCar().speed) * 3.6, ry: __mw.playerCar().ry }));
   await page.keyboard.up('q');
   await page.keyboard.up('z');
+  await e(() => { __mw.walls.push(...window.__mursRetires); });
   const cap = Math.abs(Math.atan2(Math.sin(apres.ry - avant.ry), Math.cos(apres.ry - avant.ry))) * 180 / Math.PI;
   verifier(apres.v > avant.v + 5 && cap > 25,
     `après préparation, on ne peut pas accélérer en braquant (${avant.v.toFixed(0)} → ${apres.v.toFixed(0)} km/h, cap ${cap.toFixed(0)}°)`);
