@@ -72,9 +72,37 @@ module.exports = async function mecaStudio(page, env) {
           for (let i = 0; i < 160 * 48; i++) m.push(px[i * 4] < 128 ? 1 : 0);
           out.masques[id] = m;
           sc.overrideMaterial = null;
+          R.toneMapping = T.ACESFilmicToneMapping;
+          const ref = MWBODY.SILHOUETTES && MWBODY.SILHOUETTES[id];
+          if (photos && ref) {
+            /* profil exact (caméra orthographique) et, par-dessus en rouge, la silhouette de référence dessinée d'après les cotes :
+               table de points du modèle, roues placées par le porte-à-faux avant et l'empattement de la fiche */
+            const pw = 960, ph = Math.round(pw * (car.H + .1) / (car.L + .1));
+            R.setSize(pw, ph, false);
+            R.render(sc, oc);
+            const c2 = document.createElement('canvas');
+            c2.width = pw; c2.height = ph;
+            const x2 = c2.getContext('2d');
+            x2.drawImage(cv, 0, 0);
+            const X = u => (u * car.L + .05) / (car.L + .1) * pw, Y = v => (car.H + .05 - v * car.H) / (car.H + .1) * ph;
+            x2.strokeStyle = '#e0141e'; x2.lineWidth = 3; x2.setLineDash([10, 6]);
+            const pts = [[0, ref.nez], ref.pied, ref.pb, ref.crete, ref.toitAr, ref.lunette, [1, ref.queue]];
+            x2.beginPath();
+            pts.forEach((p, i) => (i ? x2.lineTo(X(p[0]), Y(p[1])) : x2.moveTo(X(p[0]), Y(p[1]))));
+            x2.stroke();
+            x2.setLineDash([]);
+            const rt = (t => { const m = t.match(/(\d+)\/(\d+) R(\d+)/); return (m[3] * 25.4 / 2 + m[1] * m[2] / 100) / 1000; });
+            const of = car.of || (car.L - car.WB) * .52;
+            for (const [u, r] of [[of / car.L, rt(car.tyre)], [(of + car.WB) / car.L, rt(car.tyreR || car.tyre)]]) {
+              x2.beginPath(); x2.arc(X(u), Y(r / car.H), r / (car.H + .1) * ph, 0, 2 * Math.PI); x2.stroke();
+            }
+            for (const p of pts) { x2.fillStyle = '#e0141e'; x2.fillRect(X(p[0]) - 4, Y(p[1]) - 4, 8, 8); }
+            x2.fillStyle = '#111'; x2.font = '20px sans-serif';
+            x2.fillText(`${car.mk} ${car.mo} ${car.gen} — ${car.L} × ${car.H} m, empattement ${car.WB} m`, 10, 24);
+            out.images[id].reference = c2.toDataURL('image/jpeg', .9);
+          }
           sc.background = bg;
           sol.visible = true;
-          R.toneMapping = T.ACESFilmicToneMapping;
           R.setSize(W, H, false);
         }
       }
