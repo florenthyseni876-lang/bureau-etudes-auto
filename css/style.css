@@ -1204,3 +1204,11 @@ html.phone-land .mgz-zones button{padding:3px 6px;font-size:10px}
 .mw-zoom{display:flex;gap:6px;margin-left:auto;margin-right:8px}
 .mw-zoom button{font:700 17px var(--f-b,sans-serif);width:34px;height:30px;color:#10233d;background:#ffc533;border:1px solid #ffc533;border-radius:8px;cursor:pointer}
 .mw-zoom button:hover{background:#ffd666}
+/* [chargement progressif, js/40] écran de chargement du mode Mécanicien */
+.mw-load{position:absolute;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;background:linear-gradient(#1c3350,#0f1d30)}
+.mw-load[hidden]{display:none}
+.mw-load-b{width:min(420px,80vw);text-align:center;color:#e8f0f8;font:600 15px var(--f-b,sans-serif)}
+.mw-load-b b{display:block;font-size:22px;margin-bottom:14px;color:#ffc533}
+.mw-load-bar{height:10px;border-radius:6px;background:#2a4566;overflow:hidden;margin:6px 0 10px}
+.mw-load-bar i{display:block;height:100%;width:0;background:#ffc533;transition:width .15s}
+.mw-load-b small{color:#b8c8da}

@@ -67,6 +67,12 @@ Tout passe par `MW` :
 
 Repère : x vers l'est, z vers le sud, y vers le haut, en mètres. Un cap `ry` vise `(sin ry, cos ry)`.
 
+**Démarrage progressif.** La première ouverture du mode construit le monde par tranches d'environ 20 ms derrière un écran de chargement
+(`startLoading` dans js/40) : `buildWorld` est un générateur, le décor aussi (`MWD.buildSteps` → `MWD.citySteps` de js/45b,
+`MWD.garagesSteps` de js/45c, puis la fusion lot par lot et la précompilation des programmes et des textures, `MWD.precompileSteps`).
+Le clic rend la main tout de suite ; 'start' et 'open' sont émis à la fin du chargement. Tout nouveau morceau de décor de la ville doit
+rendre la main (`yield`) entre deux gros calculs : aucune tâche ne doit dépasser 100 ms (le scénario `52-meca-monde` le mesure).
+
 ---
 
 ## 3. Carte des modules du mode Mécanicien

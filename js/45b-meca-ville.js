@@ -1,7 +1,9 @@
 'use strict';
 /* ───────────── Mode « Mécanicien » — DÉCOR : la ville (rues, bâtiments, arbres, mobilier urbain) ─────────────
-   Appelé par MWD.build (45-meca-decor.js). Tout est fusionné par matériau (peu d'appels de dessin). */
-MWD.city=(ctx,D)=>{
+   Appelé par MWD.buildSteps (45-meca-decor.js). Tout est fusionné par matériau (peu d'appels de dessin).
+   MWD.citySteps(ctx, D) est un GÉNÉRATEUR : chaque `yield` rend la main au chargement progressif de js/40 (écran de chargement, aucune
+   tâche longue) ; il renvoie au passage l'avancement {p, t}. MWD.city(ctx, D) fait tout d'un coup (compatibilité). */
+MWD.citySteps=function*(ctx,D){
 const T=D.T,PI=D.PI,R=D.rng(4242),{zones,RX,RZ,HALF,addCol,free}=ctx;
 const core=m=>D.B('core',m),det=m=>D.B('detail',m);
 const rr=(a,b)=>a+R()*(b-a),ri=(a,b)=>Math.floor(rr(a,b+.999)),pick=a=>a[Math.floor(R()*a.length)];
@@ -20,6 +22,7 @@ for(const rx of RX) for(const rz of RZ) core('asph').box(14,.05,14,rx,.025,rz);
 for(const r of RX) for(const s of [-1,1]) for(const [a,b] of segZ){core('walk').box(3,.15,b-a,r+s*8.5,.075,(a+b)/2);core('conc').box(.25,.18,b-a,r+s*7.12,.09,(a+b)/2,0xcfccc4);}
 for(const r of RZ) for(const s of [-1,1]){for(const [a,b] of segXs) core('walk').box(b-a,.15,3,(a+b)/2,.075,r+s*8.5);for(const [a,b] of segX) core('conc').box(b-a,.18,.25,(a+b)/2,.09,r+s*7.12,0xcfccc4);}
 
+yield {p:.08,t:'Ville : marquages'};
 /* ═══════ Marquages ═══════ */
 const WH=0xeeede4,YL=0xe6c020,mk=()=>core('mark');
 const flat=(w,d,x,z,c,y)=>mk().quad(w,d,x,y||SIGNY,z,0,c,null,-PI/2);
@@ -42,6 +45,7 @@ for(const rx of RX) for(const rz of RZ){
  for(let i=0;i<40;i++){const horiz=i%2===0,r=horiz?RZ[i%3]:RX[i%3],t=rm()*540-270;if(near(t,horiz?RX:RZ,16)) continue;const off=(rm()-.5)*10;
   const g=mk();g.quad(horiz?1.5+rm()*3:1.2+rm()*1.5,horiz?1.2+rm()*1.5:1.5+rm()*3,horiz?t:r+off,SIGNY-.004,horiz?r+off:t,0,0x2c2f33,null,-PI/2);}}
 
+yield {p:.11,t:'Ville : mobilier urbain'};
 /* ═══════ Mobilier : lampadaires, feux, panneaux ═══════ */
 const lampPts=[];
 function lamp(x,z,tx,tz){if(zones.some(q=>q._d.immo&&Math.hypot(q.door.x-x,q.door.z-z)<6.5)) return; /* pas de lampadaire devant l'entrée d'un bien à vendre */
@@ -206,6 +210,7 @@ function parvis(cx,cz,w,d,front,sid){const f=FACES[front];
 function pickEdge(v,cs,dir){let best=null;for(const c of cs){const e=dir<0?c+10:c-10;if(dir<0?(e<=v+.01&&(best==null||e>best)):(e>=v-.01&&(best==null||e<best))) best=e;}return best==null?v:best;}
 H.parvis=parvis;
 
+yield {p:.16,t:'Ville : arbres'};
 /* ═══════ Arbres, haies ═══════ */
 const GREENS=[0x3f7a2a,0x4a8a30,0x58963a,0x2f6a2c,0x68a040,0x7a9a32,0x3a7a40];
 function tree(x,z,s,kind){const pl=core('plain'),rm=D.rng((x*31+z*17)|0);kind=kind||pick(['r','r','r','c','p']);const g=pick(GREENS),dk=pick(GREENS);
@@ -226,6 +231,7 @@ for(const [x,z,s] of ctx.trees) tree(x,z,s);
   if(Math.hypot(x+25,z-8)<7||!free(x,z,.5,.5,.6)||zones.some(q=>q.porte&&Math.hypot(q.porte.x-x,q.porte.z-z)<8)) continue;if(rm()<.18) continue;
   tree(x,z,.8+rm()*.35,rm()<.8?'r':'p');addCol(x,z,.5,.5);n++;}}
 
+yield {p:.19,t:'Ville : voitures garées'};
 /* ═══════ Voitures garées (fusionnées en un maillage) ═══════ */
 function bakeCar(opts,x,z,ry,layer){
  let g;try{g=MW.carMesh(opts);}catch(e){return null;}if(!g) return null;g.position.set(x,0,z);g.rotation.y=ry;g.updateMatrixWorld(true);
@@ -284,9 +290,10 @@ D.rueGaree=rueGaree;
    const longueur=spec.L+.1,largeur=spec.W+.1;
    addCol(x,z,len?longueur:largeur,len?largeur:longueur);
    n++;}};
- for(const r of RZ) for(const sd of [-1,1]) for(let t=-250;t<=250;t+=rm()*30+30){if(near(t,RX,20)||rm()<.45||n>=16) continue;spot(t,r+sd*5.55,sd>0?PI/2:-PI/2,1);}
- for(const r of RX) for(const sd of [-1,1]) for(let t=-250;t<=250;t+=rm()*40+40){if(near(t,RZ,20)||rm()<.5||n>=16) continue;spot(r+sd*5.55,t,sd<0?0:PI,0);}}
+ for(const r of RZ) for(const sd of [-1,1]) for(let t=-250;t<=250;t+=rm()*30+30){if(near(t,RX,20)||rm()<.45||n>=16) continue;spot(t,r+sd*5.55,sd>0?PI/2:-PI/2,1);yield;}
+ for(const r of RX) for(const sd of [-1,1]) for(let t=-250;t<=250;t+=rm()*40+40){if(near(t,RZ,20)||rm()<.5||n>=16) continue;spot(r+sd*5.55,t,sd<0?0:PI,0);yield;}}
 
+yield {p:.27,t:'Ville : stationnement'};
 /* ═══════ Places de stationnement (marquées devant les lieux clés et sous les voitures garées) + cours plantées ═══════ */
 {const bays=new Set(),ts=D.B('core','tsign');
  const tick=(horiz,r,sd,t)=>{const k=horiz+'|'+r+'|'+sd+'|'+Math.round(t);if(bays.has(k)) return;bays.add(k);
@@ -308,6 +315,7 @@ D.rueGaree=rueGaree;
   if(near(x,RX,18)||near(z,RZ,18)||!free(x,z,1.4,1.4,3)) continue;
   const g=pick(GREENS);for(let i=0;i<3;i++) pl.sph(.55+rm()*.3,.45+rm()*.2,.55+rm()*.3,0,x+rm()*1.2-.6,.45,z+rm()*1.2-.6,g,rm()*3);nb++;}}
 
+yield {p:.29,t:'Ville : bancs et abribus'};
 /* ═══════ Bancs, poubelles, abribus, colonne à affiches ═══════ */
 {const rm=D.rng(63);
  const bench=(x,z,ry)=>{const L=D.L(det('plain'),x,z,ry,0),W=D.L(det('wood'),x,z,ry,0);W.box(1.7,.06,.2,0,.46,-.1,0x7a5030);W.box(1.7,.06,.2,0,.46,.12,0x7a5030);W.box(1.7,.07,.05,0,.82,-.22,0x7a5030);W.box(1.7,.07,.05,0,.7,-.22,0x7a5030);
@@ -333,6 +341,7 @@ D.rueGaree=rueGaree;
  const col=(x,z)=>{const p=det('plain');p.cyl(.62,.62,.19,14,x,.095,z,0x30363c); /* [textures] socle plus haut que le trottoir (0,15) : plus de face confondue */p.cyl(.55,.55,2.4,14,x,1.35,z,0x2f5a3a);p.cyl(.62,.5,.3,14,x,2.7,z,0x30363c);p.cyl(.3,.55,.5,14,x,3.0,z,0x2f5a3a);};
  col(-8.7,-8.6);col(8.2,98); /* [routes libres] la colonne est sur le trottoir (elle mordait sur l avenue à x = -6,5) */}
 
+yield {p:.31,t:'Ville : immeubles'};
 /* ═══════ Immeubles ═══════ */
 const TINTS={plaster:[0xf0e2c4,0xe8cfa8,0xf2d8d0,0xd8e4ec,0xdde8d0,0xf4ecd8,0xe6c8a0,0xefe0e8],brick:[0xffffff,0xf0e0d8,0xd8c8c0,0xe8d0c0],stone:[0xffffff,0xf4eee4,0xe6e0d4]};
 const SHUT=[0x3a5a4a,0x7a2a2a,0x2a4a7a,0x5a4a3a,0x8a7a4a];
@@ -360,13 +369,14 @@ for(const [cx,cz,hw,hd,h,side] of ctx.houses){const floors=Math.max(2,Math.round
    if(!free(cx,cz,w/2,d/2,1.2)||(cx+w/2>-48&&cx-w/2<2&&cz+d/2>26&&cz-d/2<56)){t+=4;continue;}
    const front=horiz?(sd<0?'S':'N'):(sd<0?'E':'W'),far=Math.hypot(cx,cz)>175;
    const o=randomBuilding({x:cx,z:cz,w,d,front,floors,allowShop:Math.hypot(cx,cz)<230,layer:far?'far':'core',sides:!far,backFar:false});
-   building(o);addCol(cx,cz,w,d);count++;
+   building(o);addCol(cx,cz,w,d);count++;if(count%8===0) yield;
    // dallage du trottoir à la façade
    const f=FACES[front];if(f.nz) core('paving').box(w,.13,2.8,cx,.065,cz+f.nz*(d/2+1.4));else core('paving').box(2.8,.13,d,cx+f.nx*(w/2+1.4),.065,cz);
    if(!o.shop&&!far&&R()<.5){if(f.nz) hedge(cx,cz+f.nz*(d/2+1.9),w*.6,0);else hedge(cx+f.nx*(w/2+1.9),cz,d*.6,PI/2);}
    t+=len+rr(.5,3.5);}}
  H.count=count;}
 
+yield {p:.40,t:'Ville : façades'};
 /* ═══════ Bâtiments de la carte : façades, enseignes (non garages) ═══════ */
 D.zoneSign=(z,o)=>{ /* enseigne lumineuse sur la façade ; o:{w,h,y,off,draw(ctx,w,h)} : caisson sombre fusionné + face dans l'atlas de panneaux */
  const sw=o.w||Math.min(z.w-3,9),sh=o.h||sw*.2,out={x:-z.n.x,z:-z.n.z},ry=Math.atan2(out.x,out.z);
@@ -396,6 +406,7 @@ const ZB={
 for(const z of zones){if(z.region||z.type==='garage'||z.type==='terrain') continue;const d=z._d,c=ZB[z.id]?ZB[z.id]():{},front=H.zoneFront(z);
  const o=Object.assign({x:z.x,z:z.z,H:d.H,front,floors:c.floors},c);o.w=z.w;o.d=z.d;
  building(o);parvis(z.x,z.z,z.w,z.d,front);}
+yield {p:.43,t:'Ville : biens à vendre'};
 /* ═══════ Immobilier (js/52) : enseignes, jardins, quais et cheminées ═══════ */
 for(const z of zones){if(z.region||!z._d.immo||z.type==='garage') continue;
  const d=z._d,out={x:-z.n.x,z:-z.n.z},ry=Math.atan2(out.x,out.z),fw=(z.side==='E'||z.side==='W')?z.d:z.w,dp=(z.side==='E'||z.side==='W')?z.w:z.d;
@@ -439,3 +450,4 @@ for(const z of zones){if(z.region||!z._d.immo||z.type==='garage') continue;
 }
 D.zoneBuilt=true;
 };
+MWD.city=(ctx,D)=>{for(const _ of MWD.citySteps(ctx,D));};   /* tout d'un coup (compatibilité) */

@@ -12,7 +12,9 @@
    ═══ API `MWD` (utilisée par 45b, 45c, 53 et les tests) ═══
    MWD.Q                  qualité graphique {level:'basse'|'moyenne'|'haute', auto} ; MWD.setQuality(niveau, enregistrer)
    MWD.ctx                contexte du décor en cours de construction (scène, colliders `walls`…) ; MWD.groups() lots fusionnés
-   MWD.build / renderer / frame / qualityLabel / cycleQuality   points d'accroche appelés par js/40 (voir ci-dessus) */
+   MWD.build / renderer / frame / qualityLabel / cycleQuality   points d'accroche appelés par js/40 (voir ci-dessus)
+   MWD.buildSteps(ctx)    la même construction en générateur (chargement progressif de js/40 : chaque `yield` rend {p, t}, avancement et étape)
+   MWD.finishSteps()      fusion des lots, un maillage par étape ; MWD.precompileSteps() compile les programmes et envoie les textures par petits lots */
 const MWD=(()=>{
 const T=THREE,PI=Math.PI;
 const D={T,PI,city:null,garages:null};
@@ -280,12 +282,16 @@ function meshOf(b,c){const g=new T.BufferGeometry();g.setAttribute('position',ne
  const m=new T.Mesh(g,b.mat);m.name=b.key;m.castShadow=!!b.mat.userData.cast&&(b.layer==='core'||b.key==='detail:car'||b.key.slice(0,4)==='dyn:');/* le petit détail et le lointain ne projettent pas d'ombre : la passe d'ombres reste légère */m.receiveShadow=!!b.mat.userData.recv;
  if(b.mat.transparent) m.renderOrder=3;D.tris+=c.i.length/3;c.p=c.n=c.u=c.c=c.i=[];return m;}
 /* un lot léger (< CHUNK_MIN triangles) reste d'un seul tenant : plus d'appels de dessin que de gain d'écartement sinon */
-const meshesOf=b=>{const cs=[...b.cells.values()].filter(c=>c.p.length),out=[];let tr=0;for(const c of cs) tr+=c.i.length/3;
+/* maillages d'un lot, un par case, fabriqués à la demande (générateur : le chargement progressif rend la main entre deux cases) */
+function* meshesGen(b){const cs=[...b.cells.values()].filter(c=>c.p.length);let tr=0;for(const c of cs) tr+=c.i.length/3;
  if(b.chunk&&cs.length>1&&tr<CHUNK_MIN){const m={p:[],n:[],u:[],c:[],i:[]};for(const c of cs){const o=m.p.length/3;for(const k of ['p','n','u','c']) for(const v of c[k]) m[k].push(v);for(const v of c.i) m.i.push(v+o);}cs.length=0;cs.push(m);}
- for(const c of cs) out.push(meshOf(b,c));b.cells.clear();b.sel(0,0);return out;};
+ b.cells.clear();b.sel(0,0);for(const c of cs) yield meshOf(b,c);}
+const meshesOf=b=>[...meshesGen(b)];
 D.tris=0;
-D.finish=()=>{const out={core:new T.Group(),detail:new T.Group(),far:new T.Group()};
- for(const b of BATCH.values()){if(b.empty) continue;for(const m of meshesOf(b)) out[b.layer].add(m);}
+D.finish=()=>{const g=D.finishSteps();let r;do{r=g.next();}while(!r.done);return r.value;};
+/* même chose par tranches : un lot fusionné par étape (chargement progressif) ; renvoie les groupes */
+D.finishSteps=function*(){const out={core:new T.Group(),detail:new T.Group(),far:new T.Group()};
+ for(const b of [...BATCH.values()]){if(b.empty) continue;for(const m of meshesGen(b)){out[b.layer].add(m);yield {p:.76,t:'Assemblage du décor : '+b.key};}}
  /* les lots restent inscrits (vidés) : un module qui garde un lot sous la main (const pl=D.B(…)) après une tranche fermée par « yield 'flush' »
     continue d'y ajouter des géométries, qui sont fusionnées au finish suivant au lieu d'être perdues (colliders sans maillage) */
  return out;};
@@ -334,7 +340,7 @@ function autoLevel(){if(Q.soft) return 'basse';let ph=false;try{ph=isPhone();}ca
  if(c<=2||m<=2) return 'basse';
  return (c<=4||m<=4||Q.igpu)?'moyenne':'haute';}
 let RN=null,CX=null,groups=null,fill=null;
-D.setQuality=(lv,persist)=>{Q.level=lv;
+D.setQuality=(lv,persist,sansRendu)=>{Q.level=lv;   /* sansRendu : pendant le chargement (la précompilation suit) */
  if(persist){Q.auto=false;try{localStorage.setItem(QKEY,lv);}catch(e){}}
  if(!RN||!CX) return;
  const dpr=window.devicePixelRatio||1;
@@ -349,7 +355,7 @@ D.setQuality=(lv,persist)=>{Q.level=lv;
   const far=fg.far+25;if(CX.cam&&CX.cam.far!==far){CX.cam.far=far;CX.cam.updateProjectionMatrix();}if(skyMesh) skyMesh.scale.setScalar(far*.95/440);}
  try{if(MW.fit) MW.fit();}catch(e){}
  /* redimensionner vide le canevas : on redessine tout de suite pour éviter une image blanche */
- try{RN.render(CX.scene,CX.cam);}catch(e){}};
+ if(!sansRendu) try{RN.render(CX.scene,CX.cam);}catch(e){}};
 D.qualityLabel=()=>'Qualité graphique : '+QN[Q.level]+(Q.auto?' (auto)':'');
 D.cycleQuality=()=>{const i=QS.indexOf(Q.level);Q.res=1;D.setQuality(QS[(i+1)%3],true);};
 
@@ -425,7 +431,11 @@ D.fix=scene=>{scene.traverse(o=>{const m=o.material;if(!m) return;const arr=Arra
 let fixN=0;
 
 /* ═══════════ Assemblage ═══════════ */
-D.build=ctx=>{
+/* Le décor se construit par tranches (générateur D.buildSteps, piloté par le chargement progressif de js/40) : la ville, puis un garage par
+   tranche, puis la fusion lot par lot. Chaque `yield` renvoie l'avancement {p (0 à 1), t (étape)} affiché par l'écran de chargement.
+   D.build(ctx) fait tout d'un coup (compatibilité). */
+D.build=ctx=>{for(const _ of D.buildSteps(ctx));};
+D.buildSteps=function*(ctx){
  CX=ctx;ctx.cam=MW.cam;
  const rn=MW.renderer&&MW.renderer();if(rn){RN=rn;}
  // lumières et ciel
@@ -437,23 +447,47 @@ D.build=ctx=>{
  S.add(makeSky());
  // décor
  D.ctx=ctx;
- if(D.city) D.city(ctx,D);
- if(D.garages) D.garages(ctx,D);
- groups=D.finish();groups.anim=D.animFn||null;
+ yield {p:.04,t:'Ville : sol et rues'};
+ if(D.citySteps) yield* D.citySteps(ctx,D);else if(D.city) D.city(ctx,D);
+ yield {p:.46,t:'Garages'};
+ if(D.garagesSteps) yield* D.garagesSteps(ctx,D);else if(D.garages) D.garages(ctx,D);
+ yield {p:.74,t:'Assemblage du décor'};
+ groups=yield* D.finishSteps();groups.anim=D.animFn||null;
  for(const p of D.parked||[]){groups[p.layer].add(p.g);}
  groups.core.name='decor-core';groups.detail.name='decor-detail';groups.far.name='decor-far';
  S.add(groups.core,groups.detail,groups.far);
  lampMat=MT.lamph||null;glowMat=MT.glowm||null;
  zonesG=ctx.zones.filter(z=>z.type==='garage');
+ yield {p:.8,t:'Couleurs et matières'};
  D.fix(S);
  // qualité
  const saved=readQ();Q.auto=!saved;Q.level=saved||autoLevel();Q.wait=150;
- D.setQuality(Q.level,false);
+ yield {p:.82,t:'Réglages de l\'affichage'};
+ D.setQuality(Q.level,false,true);
  D.frame(0,0,MW.S?MW.S.min/60:12,{x:0,z:0},true);
  try{console.log('Décor : '+Math.round(D.tris/1000)+' k triangles ; qualité '+Q.level);}catch(e){}
 };
+/* Précompilation progressive (fin du chargement, appelée par js/40 quand toute la scène existe : lumières, phares, voiture) : les programmes
+   des matériaux de la scène sont compilés quelques-uns à la fois, puis les textures envoyées à la carte graphique une à une. Sans cela,
+   la toute première image compilait tout d'un coup (≈ 0,8 s figées en rendu logiciel). Le rendu utilise ensuite les mêmes programmes :
+   la « scène » passée à renderer.compile ne présente que les lumières de la vraie scène et quelques maillages, avec le même brouillard. */
+D.precompileSteps=function*(){
+ const R=RN||(MW.renderer&&MW.renderer()),S=CX&&CX.scene,cam=MW.cam;if(!R||!S||!cam) return;
+ S.updateMatrixWorld(true);
+ const vus=new Set(),lots=[],tex=new Set();
+ S.traverse(o=>{const m=o.material;if(!m||!(o.isMesh||o.isPoints||o.isLine||o.isSprite)) return;
+  for(const x of Array.isArray(m)?m:[m]){const k=x.uuid+(o.isInstancedMesh?'|i':'')+(o.isSkinnedMesh?'|s':'');if(vus.has(k)) continue;vus.add(k);lots.push(o);
+   for(const t of ['map','emissiveMap','normalMap','alphaMap','roughnessMap','metalnessMap','aoMap']) if(x[t]&&x[t].isTexture) tex.add(x[t]);}});
+ const faux={isScene:true,fog:S.fog,environment:null,background:S.background,overrideMaterial:null,
+  traverseVisible:cb=>S.traverseVisible(o=>{if(o.isLight) cb(o);}),traverse:null};
+ for(let i=0;i<lots.length;i+=3){
+  const part=lots.slice(i,i+3);faux.traverse=cb=>{for(const o of part) cb(o);};
+  try{R.compile(faux,cam);}catch(e){console.error('Précompilation : '+e);return;}
+  yield {p:.86+.08*i/lots.length,t:'Préparation de l\'affichage'};}
+ let k=0;
+ for(const t of tex){if(R.initTexture) try{R.initTexture(t);}catch(e){}if(++k%2===0) yield {p:.94+.05*k/tex.size,t:'Textures'};}};
 D.groups=()=>groups;D.Q=Q;
 D.tick=()=>{if((++fixN)%12===0&&CX) D.fix(CX.scene);};
 /* le décor est un point d'accroche du socle */
-MW.decor={build:D.build,renderer:D.renderer,frame:(dt,t,h)=>{const P=MW.player();D.frame(dt,t,h,P);D.tick();},qualityLabel:D.qualityLabel,cycleQuality:D.cycleQuality};
+MW.decor={build:D.build,buildSteps:D.buildSteps,precompileSteps:D.precompileSteps,renderer:D.renderer,frame:(dt,t,h)=>{const P=MW.player();D.frame(dt,t,h,P);D.tick();},qualityLabel:D.qualityLabel,cycleQuality:D.cycleQuality};
 return D;})();

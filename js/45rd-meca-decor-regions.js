@@ -454,12 +454,14 @@ const MWRD = (() => {
     for (let i = 0; i <= nx; i++) for (let j = 0; j <= nz; j++) if (!api.libre(x0 + (x1 - x0) * i / nx, z0 + (z1 - z0) * j / nz, m)) return false;
     return true;
   }
-  function habiller(U, x0, z0, rnd) {
+  /* habille une case, une parcelle par tranche (générateur) */
+  function* habiller(U, x0, z0, rnd) {
     const pl = D.B('core', 'plain');
     const n = 3 + Math.floor(rnd() * 2), m = 3 + Math.floor(rnd() * 2);   /* parcelles de 80 à 130 m : elles remplissent aussi les abords des routes */
     let fermeFaite = rnd() > 0.35, bois = rnd() < 0.7;
     for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
       const fx0 = x0 + i * CASE / n + 4, fx1 = x0 + (i + 1) * CASE / n - 4, fz0 = z0 + j * CASE / m + 4, fz1 = z0 + (j + 1) * CASE / m - 4;
+      yield;
       if (!rectLibre(fx0 - 2, fz0 - 2, fx1 + 2, fz1 + 2, 6)) continue;
       const cx = (fx0 + fx1) / 2, cz = (fz0 + fz1) / 2, w = fx1 - fx0, d = fz1 - fz0, y0 = sol(cx, cz);
       if (!fermeFaite) { fermeFaite = true; ferme(U, cx, cz, rnd); continue; }
@@ -513,7 +515,7 @@ const MWRD = (() => {
       id: 'campagne-' + x0 + '_' + z0, box: [x0, z0, x0 + CASE, z0 + CASE], region: 'route',
       build: function* (U) {
         const rnd = D.rng((x0 * 7 + z0 * 13) | 0);
-        habiller(U, x0, z0, rnd);
+        yield* habiller(U, x0, z0, rnd);
         if (U.walls.length) api.cases.push(c);
         yield;
       },

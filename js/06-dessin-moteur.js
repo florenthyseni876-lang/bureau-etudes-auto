@@ -84,6 +84,9 @@ function drawEngine(){
 function engLoop(now){
   engRaf=0;
   if(ui.tab!=='moteur'||!$('#engCv')) return;
+  /* [monde] pendant le mode Mécanicien, le banc du bureau d'études (caché) ne dessine plus : il se relance seul au retour.
+     engRaf reste non nul pendant la pause (comme quand la boucle tourne) : rien ne redessine la vue 3D hors de la boucle */
+  if(document.body.classList.contains('mw-on')){engRaf=-1;setTimeout(()=>{engRaf=0;kickEngine();},500);return;}
   const rd=reduced(),dt=Math.min(.05,(now-(engLast||now))/1000);engLast=now;
   if(ui.eview==='cyc'&&ui.cycPlay&&!rd) ui.cyc=(ui.cyc+dt*Math.PI/2)%(4*Math.PI);
   if(ui.sweep){

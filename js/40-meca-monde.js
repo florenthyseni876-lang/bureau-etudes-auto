@@ -20,7 +20,8 @@
    MW.save()            sauvegarde localStorage 'bea.meca.v1' (aussi toutes les 30 s, à la fermeture et quand la page se cache).
 
    ── Cycle de vie ──
-   MW.open()            ouvre le mode (charge la sauvegarde ou crée une partie ; émet 'start' à la 1re ouverture de la session)
+   MW.open()            ouvre le mode (charge la sauvegarde ou crée une partie ; émet 'start' à la 1re ouverture de la session) ; la toute
+                        première fois, le monde se construit par tranches derrière un écran de chargement (MW.loadInfo : durées mesurées)
    MW.close()           sauvegarde, ferme et revient à l'accueil
    MW.suspend()         comme close() mais SANS revenir à l'accueil (pour ouvrir un autre écran du jeu, p. ex. le bureau
                         d'études libre ; revenir ensuite avec MW.open()). MW.isOpen() dit si le mode est affiché.
@@ -275,7 +276,8 @@ function instanced(geo,mt,mats,cols){
  const im=new T.InstancedMesh(geo,mt,mats.length);
  for(let i=0;i<mats.length;i++){im.setMatrixAt(i,mats[i]);if(cols) im.setColorAt(i,cols[i]);}
  im.instanceMatrix.needsUpdate=true;if(im.instanceColor) im.instanceColor.needsUpdate=true;sceneObj.add(im);return im;}
-function buildWorld(){
+/* [chargement] la construction est un générateur : chaque `yield` rend la main (écran de chargement, voir startLoading) */
+function* buildWorld(){
  built=true;
  const bg=new T.Color(0x8fc4ee);sceneObj.background=bg;sceneObj.fog=new T.Fog(0x8fc4ee,90,330);
  hemi=new T.HemisphereLight(0xcfe4ff,0x6a6a58,.9);sceneObj.add(hemi);
@@ -324,7 +326,8 @@ function buildWorld(){
  lampMat=new T.MeshBasicMaterial({color:0x888070});instanced(gBox(.7,.3,.7),lampMat,lm);
  // décor : remplace les boîtes de base (les colliders restent ceux de la base)
  if(api.decor&&api.decor.build){const base=sceneObj.children.slice(base0);for(const o of base) sceneObj.remove(o);
-  try{api.decor.build({scene:sceneObj,zones,walls,addCol,free,RX,RZ,HALF,hemi,sun:sunL,houses,trees:treeL,rnd});decorOn=true;}
+  const dctx={scene:sceneObj,zones,walls,addCol,free,RX,RZ,HALF,hemi,sun:sunL,houses,trees:treeL,rnd};
+  try{if(api.decor.buildSteps) yield* api.decor.buildSteps(dctx);else api.decor.build(dctx);decorOn=true;}
   catch(e){console.error('Décor : '+(e&&e.stack?e.stack:e));for(const o of base) sceneObj.add(o);decorOn=false;}}
  // faisceau du repère
  beacon=new T.Mesh(new T.CylinderGeometry(1.3,1.3,40,16,1,true),new T.MeshBasicMaterial({color:0xffc820,transparent:true,opacity:.28,side:T.DoubleSide,depthWrite:false}));
@@ -358,12 +361,13 @@ function ensureUI(){
  <div class="mw-touch" id="mwTouch"><div class="mw-joy" id="mwJoy"><i id="mwKnob"></i></div><div class="mw-acts"><button type="button" class="mw-a" id="mwBtnE">E</button><button type="button" class="mw-a f" id="mwBtnF">F</button></div></div>
  <div class="mw-pw" id="mwPw" hidden><div class="mw-pn" role="dialog" aria-modal="true"><div class="mw-ph"><h2 id="mwPt"></h2><button type="button" class="mw-x" data-mw="close" aria-label="Fermer">✕</button></div><div class="mw-pb" id="mwPb"></div></div></div>
  <div class="mw-map" id="mwMap" hidden><div class="mw-ph"><h2>Carte</h2><div class="mw-mapv" id="mwMapV"></div><button type="button" class="mw-x" id="mwMapX" aria-label="Fermer la carte">✕</button></div><canvas id="mwBig"></canvas><p class="mw-leg">Boutons en haut : monde entier ou une région · jaune : repère à rejoindre · flèche blanche : vous · point bleu : votre voiture · pastilles vertes numérotées : biens à vendre (légende en bas à droite) · N = nord</p></div>
- <div class="mw-fade" id="mwFade"></div>`;
+ <div class="mw-fade" id="mwFade"></div>
+ <div class="mw-load" id="mwLoad" hidden><div class="mw-load-b"><b>Carrière de mécanicien</b><div class="mw-load-bar"><i id="mwLoadBar"></i></div><small id="mwLoadTxt">Préparation…</small></div></div>`;
  document.body.appendChild(r);
  ui={r,cv:r.querySelector('#mwCv'),look:r.querySelector('#mwLook'),time:r.querySelector('#mwTime'),money:r.querySelector('#mwMoney'),zones:r.querySelector('#mwZones'),
   mini:r.querySelector('#mwMini'),guide:r.querySelector('#mwGuide'),garr:r.querySelector('#mwGarr'),gtxt:r.querySelector('#mwGtxt'),bar:r.querySelector('#mwBar'),toasts:r.querySelector('#mwToasts'),speed:r.querySelector('#mwSpeed'),prompt:r.querySelector('#mwPrompt'),
   joy:r.querySelector('#mwJoy'),knob:r.querySelector('#mwKnob'),bE:r.querySelector('#mwBtnE'),bF:r.querySelector('#mwBtnF'),pw:r.querySelector('#mwPw'),pt:r.querySelector('#mwPt'),pb:r.querySelector('#mwPb'),
-  map:r.querySelector('#mwMap'),mapv:r.querySelector('#mwMapV'),big:r.querySelector('#mwBig'),fade:r.querySelector('#mwFade'),touch:r.querySelector('#mwTouch')};
+  map:r.querySelector('#mwMap'),mapv:r.querySelector('#mwMapV'),big:r.querySelector('#mwBig'),fade:r.querySelector('#mwFade'),load:r.querySelector('#mwLoad'),loadBar:r.querySelector('#mwLoadBar'),loadTxt:r.querySelector('#mwLoadTxt'),touch:r.querySelector('#mwTouch')};
  ui.touch.hidden=!touchOn();
  for(const b of btns) addBtnDom(b);
  for(const id in hudH) hudDom(id);
@@ -768,16 +772,47 @@ function deactivate(){
 const onBlur=()=>{keys={};js.x=js.y=0;};
 const onHide=()=>{if(active&&S) api.save();};
 let rsT=0;const onResize=()=>{clearTimeout(rsT);rsT=setTimeout(fit,60);fit();};
-api.openNew=()=>{try{localStorage.removeItem(SAVE_KEY);}catch(e){}if(!active) api.open();api.reset();};
+api.openNew=()=>{try{localStorage.removeItem(SAVE_KEY);}catch(e){}if(!built||loading){nouvelle=true;api.open();return;}if(!active) api.open();api.reset();};
+/* ═══════════ Chargement progressif ═══════════
+   La première ouverture construit le monde (ville, garages, décor, précompilation de l'affichage) par TRANCHES d'environ 20 ms (une tâche
+   par tranche, enchaînées par un MessageChannel : le navigateur peint la barre d'avancement entre deux), derrière un écran de chargement :
+   le clic rend la main tout de suite et aucune tâche longue ne fige la page. api.loadInfo = {debut, fin, ms, tranches, maxTranche} (mesures, lues par les tests). */
+let loading=null,nouvelle=false;
+api.loadInfo=null;
+function startLoading(){
+ if(typeof hideHome==='function') hideHome();
+ ui.r.hidden=false;document.body.classList.add('mw-on');ui.load.hidden=false;
+ const gen=(function*(){yield* buildWorld();regZoneInteracts();if(api.decor&&api.decor.precompileSteps) yield* api.decor.precompileSteps();})();
+ loading={debut:performance.now(),p:0,t:'Préparation…',tranches:0,maxTranche:0,longues:[],parEtape:{}};
+ const mc=new MessageChannel();
+ const suite=()=>mc.port2.postMessage(0);
+ const etape=()=>{
+  if(!loading) return;
+  const t0=performance.now();let r;
+  try{do{const a=performance.now(),t=loading.t;r=gen.next();const v=r.value;if(v&&typeof v==='object'){loading.p=v.p;loading.t=v.t;}
+   const d1=performance.now()-a;if(d1>50) loading.longues.push([Math.round(d1),t]);loading.parEtape[t]=(loading.parEtape[t]||0)+d1;}
+  while(!r.done&&performance.now()-t0<20);}
+  catch(e){console.error('Chargement du monde : '+(e&&e.stack?e.stack:e));r={done:true};}
+  const d=performance.now()-t0;loading.tranches++;loading.maxTranche=Math.max(loading.maxTranche,d);
+  ui.loadBar.style.width=Math.round((r.done?1:loading.p)*100)+'%';ui.loadTxt.textContent=loading.t;
+  if(!r.done){suite();return;}
+  api.loadInfo={debut:loading.debut,fin:performance.now(),ms:Math.round(performance.now()-loading.debut),tranches:loading.tranches,maxTranche:+loading.maxTranche.toFixed(1),
+   longues:loading.longues,parEtape:Object.fromEntries(Object.entries(loading.parEtape).map(([k,v])=>[k,Math.round(v)]))};
+  loading=null;ui.load.hidden=true;openNow();};
+ mc.port1.onmessage=etape;
+ setTimeout(suite,0);}
 api.open=()=>{
  ensureUI();
  if(!R){try{R=new T.WebGLRenderer({canvas:ui.cv,antialias:!isPhone()&&(navigator.hardwareConcurrency||4)>4,powerPreference:'high-performance'});}catch(e){R=null;alert('La vue 3D n\'est pas disponible sur cet appareil.');return;}
   R.setPixelRatio(Math.min(window.devicePixelRatio||1,isPhone()?1.5:1.5));
   if(api.decor&&api.decor.renderer) try{api.decor.renderer(R);}catch(e){console.error(e);}}
- if(!built){buildWorld();regZoneInteracts();}
+ if(!built||loading){if(!loading) startLoading();return;}
+ openNow();};
+function openNow(){
  if(typeof hideHome==='function') hideHome();
  ui.r.hidden=false;document.body.classList.add('mw-on');
- if(!S){begin(!load());}
+ if(nouvelle){nouvelle=false;try{localStorage.removeItem(SAVE_KEY);}catch(e){}begin(true);api.save();}
+ else if(!S){begin(!load());}
  activate();fit();ui.touch.hidden=!touchOn();
  last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);
  emit('open');};
