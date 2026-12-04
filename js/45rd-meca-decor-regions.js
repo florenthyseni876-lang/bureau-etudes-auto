@@ -6,9 +6,12 @@
    · AUTOROUTE (accroche MWRA.tileExtras, appelée par chaque morceau de 260 m de js/45ra) : candélabres doubles sur le terre-plein près des
      échangeurs, portiques de signalisation au-dessus de chaque chaussée 650 m avant l'échangeur, murs antibruit le long des Pins et de la
      ville (colliders en segments), ponts de chemin agricole qui enjambent l'autoroute (piles, tablier, remblais solides).
-   · NATIONALES : lignes électriques sur poteaux de bois le long de la route, bornes kilométriques.
+   · NATIONALES : platanes d'alignement et haies basses (RN2, RN3, RN4), lignes électriques sur poteaux de bois, bornes kilométriques,
+     panneaux de lieux-dits et abribus ; deux HAMEAUX traversés (Saint-Aubin sur la RN4, Les Tilleuls sur la RN3) : maisons, place à
+     fontaine, chapelle, boulangerie, café, lampadaires.
+   · RONDS-POINTS DÉCORÉS (accroche MWRA.hubExtras) : couronnes de massifs fleuris et un motif par échangeur (roue, ancre, tracteur…).
    · CAMPAGNE ENTRE LES RÉGIONS : le monde est découpé en cases de 400 m ; chaque case libre (hors ville, régions, routes et échangeurs)
-     reçoit un damier de champs (blé, colza, labours, prés), des haies (avec un passage) et des clôtures, des vaches dans les prés,
+     reçoit un damier de champs (blé, colza, labours, prés vallonnés de buttes), des haies (avec un passage) et des clôtures, des vaches,
      parfois une ferme (maison, grange, silo, tracteur, bottes de paille) et un bosquet.
    · HORIZON : une couronne de collines lointaines, teintée par la couleur du brouillard (jour, crépuscule, nuit), suit la caméra juste
      avant la limite de vue : le lointain n'est plus un bord de brouillard plat. Un seul appel de dessin, aucune lumière ajoutée.
@@ -24,8 +27,9 @@ const MWRD = (() => {
 
   /* ═══════════ Distances ═══════════ */
   /* distance réelle au bord de la chaussée la plus proche (MWRN.nearest ne voit que les tronçons dont la boîte contient le point) */
-  const bordRoute = (x, z, m) => {
+  const bordRoute = (x, z, m, sauf) => {
     for (const e of RN.edges) {
+      if (e === sauf) continue;
       if (x < e.box[0] - m || x > e.box[2] + m || z < e.box[1] - m || z > e.box[3] + m) continue;
       if (e.P.project(x, z).d < e.c.half + m) return true;
     }
@@ -179,6 +183,24 @@ const MWRD = (() => {
         }
         prev = [q[0], q[1], ry];
       }
+      /* platanes d'alignement des deux côtés (RN2, RN3, RN4), haie basse derrière eux par morceaux ; lieux-dits et abribus */
+      if (PLATANES[e.id]) {
+        for (const sd2 of [1, -1]) for (let s = Math.ceil(Math.max(s0, 70) / 13) * 13; s < Math.min(s1, e.len - 60); s += 13) {
+          const q = e.P.pos(s, sd2 * (e.c.half + 3.2));
+          if ((Math.abs(q[0]) < 360 && Math.abs(q[1]) < 360) || bordRoute(q[0], q[1], 1.5) || dansHameau(q[0], q[1], 0)) continue;
+          platane(U, q[0], q[1], 0.9 + ((s * 7 + sd2 * 3) % 5) * 0.06);
+        }
+        for (const sd2 of [1, -1]) {
+          const off = sd2 * (e.c.half + 5.2);
+          for (let s = Math.ceil(Math.max(s0, 90) / 60) * 60; s < Math.min(s1, e.len - 80); s += 60) {
+            const a = e.P.pos(s, off), b = e.P.pos(s + 34, off);
+            const libreLa = q => !(Math.abs(q[0]) < 360 && Math.abs(q[1]) < 360) && !bordRoute(q[0], q[1], 3, e) && !dansHameau(q[0], q[1], 20);
+            if (!libreLa(a) || !libreLa(b) || !libreLa(e.P.pos(s + 17, off))) continue;
+            haieLe(U, e, s, s + 34, off);
+          }
+        }
+      }
+      for (const L of LIEUX.filter(l => l.e === e.id && l.s >= s0 && l.s < s1)) lieuDit(e, L.s, L.nom, L.abri, U);
       /* bornes kilométriques (blanches à tête rouge) tous les 200 m */
       for (let s = Math.ceil(s0 / 200) * 200 + 100; s < s1; s += 200) {
         const q = e.P.pos(s, -sd * (e.c.half + 0.6));
@@ -186,6 +208,181 @@ const MWRD = (() => {
         pl.box(0.32, 0.7, 0.18, q[0], 0.35, q[1], 0xf2f2ee); pl.box(0.33, 0.22, 0.19, q[0], 0.81, q[1], 0xc4161c);
       }
       yield;
+    }
+  };
+
+  /* ═══════════ Nationales : platanes, haies, lieux-dits, abribus ═══════════ */
+  const PLATANES = { RN2: 1, RN3: 1, RN4: 1 };
+  /* platane : grand tronc clair tacheté, houppier large (au-dessus de 4,6 m : rien ne touche la chaussée) */
+  function platane(U, x, z, s) {
+    const pl = D.B('core', 'plain'), y0 = sol(x, z);
+    pl.cyl(0.26 * s, 0.36 * s, 5.2 * s, 7, x, y0 + 2.6 * s, z, 0xb8b49a);
+    pl.cyl(0.27 * s, 0.3 * s, 0.9 * s, 7, x, y0 + 1.6 * s, z, 0x8e8a74);
+    pl.cyl(0.24 * s, 0.27 * s, 0.7 * s, 7, x, y0 + 3.6 * s, z, 0x9a957e);
+    const G = [0x4a7a2e, 0x5a8a36, 0x41702a];
+    for (let k = 0; k < 4; k++) {
+      const a = k * 1.7 + x, r = (2.3 + (k % 2) * 0.6) * s;
+      pl.sph(r, r * 0.75, r, 1, x + Math.cos(a) * 1.4 * s, y0 + (7.2 + (k % 2) * 0.8) * s, z + Math.sin(a) * 1.4 * s, G[k % 3], a);
+    }
+    U.col(x, z, 0.75, 0.75);
+  }
+  /* haie basse le long d'un tronçon entre s0 et s1 au décalage off (buissons, collider en segments) */
+  function haieLe(U, e, s0, s1, off) {
+    const pl = D.B('core', 'plain'), GR = [0x3f7a2a, 0x4a8a30, 0x2f6a2c];
+    let prev = null;
+    for (let s = s0, k = 0; s <= s1; s += 2.3, k++) {
+      const q = e.P.pos(s, off);
+      pl.sph(1.25, 0.95, 1.25, 0, q[0], sol(q[0], q[1]) + 0.75, q[1], GR[k % 3], k);
+      if (prev && k % 3 === 0) { RT.segCol(U.walls, prev, q, 0.6); prev = q; } else if (!prev) prev = q;
+    }
+    const fin = e.P.pos(s1, off);
+    if (prev && Math.hypot(fin[0] - prev[0], fin[1] - prev[1]) > 0.5) RT.segCol(U.walls, prev, fin, 0.6);
+  }
+  /* panneau de lieu-dit (blanc, lettres noires), des deux côtés ; abribus (toit, parois, banc) côté droit */
+  const LIEUX = [
+    { e: 'RN3', s: 420, nom: 'Les Tilleuls', abri: true }, { e: 'RN3', s: 760, nom: 'La Croix-Blanche' },
+    { e: 'RN4', s: 150, nom: 'Le Pré-Haut' }, { e: 'RN4', s: 212, nom: 'Saint-Aubin', abri: true }, { e: 'RN4', s: 440, nom: 'Les Combes' },
+    { e: 'RN2', s: 200, nom: 'La Garenne', abri: true }, { e: 'RN2', s: 520, nom: 'Le Moulin Brûlé' },
+    { e: 'RN5', s: 420, nom: 'Les Essarts' }, { e: 'RN5', s: 900, nom: 'La Bergerie', abri: true },
+  ];
+  const lieuDitDessin = nom => (x, w, h) => {
+    x.fillStyle = '#f4f4f0'; x.fillRect(0, 0, w, h);
+    x.strokeStyle = '#111'; x.lineWidth = h * 0.06; x.strokeRect(h * 0.08, h * 0.08, w - h * 0.16, h - h * 0.16);
+    x.fillStyle = '#111'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    let f = h * 0.5; x.font = f + 'px Arial,sans-serif';
+    while (x.measureText(nom).width > w * 0.86 && f > 10) { f -= 2; x.font = f + 'px Arial,sans-serif'; }
+    x.fillText(nom, w / 2, h * 0.54);
+  };
+  function lieuDit(e, s, nom, abri, U) {
+    const t = e.P.tan(s), ry = Math.atan2(t[0], t[1]);
+    for (const sd of [1, -1]) {
+      const q = e.P.pos(s, sd * (e.c.half + 1.6));
+      RT.sign(q[0], q[1], sd > 0 ? ry + PI : ry, 1.8, 0.45, lieuDitDessin(nom), { y: 1.9, texW: 384 });
+    }
+    if (!abri) return;
+    const q = e.P.pos(s + 18, e.c.half + 3.4), L = D.L(D.B('core', 'plain'), q[0], q[1], ry + PI / 2, sol(q[0], q[1]));
+    L.box(3.4, 0.12, 1.6, 0, 2.45, 0, 0x3a4048);                          /* toit */
+    for (const u of [-1.6, 1.6]) L.box(0.08, 2.4, 1.4, u, 1.2, 0, 0x5a6068);   /* montants */
+    L.box(3.3, 2.0, 0.05, 0, 1.3, -0.7, 0x8aa0b0);                          /* fond (vitre teintée) */
+    L.box(2.4, 0.08, 0.4, 0, 0.5, -0.4, 0x8a6a48);                          /* banc */
+    L.box(0.9, 1.3, 0.05, 1.0, 1.25, -0.66, 0xe8d860);                      /* affiche */
+    MWRV.rotBox(U.walls, q, 3.4, 1.6, ry + PI / 2);
+  }
+
+  /* ═══════════ Hameaux traversés par les nationales ═══════════ */
+  const HAMEAUX = [
+    { id: 'saint-aubin', nom: 'Saint-Aubin', e: 'RN4', s0: 225, s1: 365, place: 295 },
+    { id: 'tilleuls', nom: 'Les Tilleuls', e: 'RN3', s0: 300, s1: 420, place: 360 },
+  ];
+  const hameauBox = [];
+  for (const H of HAMEAUX) {
+    const e = RN.edges.find(q => q.id === H.e);
+    if (!e) continue;
+    H.edge = e;
+    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+    for (let s = H.s0; s <= H.s1; s += 10) for (const o of [-34, 34]) {
+      const q = e.P.pos(s, o);
+      x0 = Math.min(x0, q[0]); z0 = Math.min(z0, q[1]); x1 = Math.max(x1, q[0]); z1 = Math.max(z1, q[1]);
+    }
+    H.box = [x0, z0, x1, z1];
+    hameauBox.push(H.box);
+    AIRES.push(H.box);
+  }
+  const dansHameau = (x, z, m) => hameauBox.some(b => x > b[0] - m && x < b[2] + m && z > b[1] - m && z < b[3] + m);
+  const TEINTES = [0xf0e2c4, 0xe8cfa8, 0xf2d8d0, 0xe6dcc8, 0xd8c8a8];
+  for (const H of HAMEAUX) {
+    if (!H.edge) continue;
+    MWR.addUnit({
+      id: 'hameau-' + H.id, box: H.box, region: 'route',
+      build: function* (U) {
+        const e = H.edge, rnd = D.rng(H.s0 * 13 + 7), pl = D.B('core', 'plain');
+        /* maisons des deux côtés, façade sur la route, jardinet et haie ; une boulangerie et un café sur la place */
+        let n = 0;
+        for (const sd of [1, -1]) for (let s = H.s0 + 6; s < H.s1 - 6; s += 15 + rnd() * 4) {
+          if (Math.abs(s - H.place) < 16) continue;
+          const t = e.P.tan(s), w = 10 + rnd() * 3, d = 8 + rnd() * 2, off = sd * (e.c.half + 10 + d / 2);
+          const q = e.P.pos(s, off), axeX = Math.abs(t[0]) > Math.abs(t[1]);
+          const front = axeX ? (sd > 0 ? (t[0] > 0 ? 'N' : 'S') : (t[0] > 0 ? 'S' : 'N')) : (sd > 0 ? (t[1] > 0 ? 'E' : 'W') : (t[1] > 0 ? 'W' : 'E'));
+          const ww = axeX ? w : d, dd = axeX ? d : w, fl = 1 + (rnd() < 0.6 ? 1 : 0);
+          const o = D.H.randomBuilding({ x: q[0], z: q[1], w: ww, d: dd, front, floors: fl });
+          Object.assign(o, { x: q[0], z: q[1], w: ww, d: dd, front, wall: rnd() < 0.5 ? 'stone' : 'plaster', roof: 'gable', shop: false, floors: fl,
+            H: fl * 3 + 0.6, balcony: false, terrace: false, tint: TEINTES[Math.floor(rnd() * TEINTES.length)], shut: [0x3a5a4a, 0x7a2a2a, 0x2a4a7a][n % 3] });
+          D.H.building(o);
+          U.col(q[0], q[1], ww, dd);
+          const g = e.P.pos(s, sd * (e.c.half + 5.2));
+          D.H.hedge(g[0], g[1], w * 0.8, Math.atan2(t[0], t[1]) + PI / 2);
+          if (n === 1 || n === 4) {   /* enseigne de commerce sur la façade côté route */
+            const p = e.P.pos(s, sd * (e.c.half + 9.9));   /* la plaque regarde la route : −sd × (droite de la route) */
+            D.plaque(4, 0.7, p[0], 3.2, p[1], Math.atan2(t[1] * sd, -t[0] * sd), A.signDraw(n === 1 ? 'BOULANGERIE' : 'CAFÉ DU COMMERCE', '',
+              n === 1 ? '#8a4a1a' : '#1a5a3a'), 384);
+          }
+          n++;
+          if (n % 4 === 0) yield;
+        }
+        /* place : fontaine, bancs, tilleuls, chapelle de l'autre côté */
+        const pq = e.P.pos(H.place, e.c.half + 12), t = e.P.tan(H.place), ry = Math.atan2(t[0], t[1]);
+        D.B('core', 'paving').box(20, 0.12, 18, pq[0], 0.06, pq[1], 0xffffff, ry);
+        D.B('core', 'stone').cyl(2.2, 2.4, 0.7, 14, pq[0], 0.47, pq[1], 0xd8ccb0);
+        pl.cyl(0.25, 0.35, 1.8, 8, pq[0], 1.6, pq[1], 0xc8bca0); pl.cyl(1.9, 1.9, 0.06, 14, pq[0], 0.8, pq[1], 0x4a7aa8);
+        U.col(pq[0], pq[1], 4.4, 4.4);
+        for (const [u, v] of [[-7, -6], [7, -6], [-7, 6], [7, 6]]) {
+          const c = Math.cos(ry), sn = Math.sin(ry), x = pq[0] + c * u + sn * v, z = pq[1] - sn * u + c * v;
+          RT.tree(x, z, 1.0, 'r'); U.col(x, z, 0.6, 0.6);
+        }
+        const cq = e.P.pos(H.place, -(e.c.half + 15)), st = D.B('core', 'stone');
+        st.box(8, 6, 13, cq[0], 3, cq[1], 0xe6dcc4, ry); st.box(3.4, 12, 3.4, cq[0], 6, cq[1], 0xe6dcc4, ry);
+        D.B('core', 'tiles').cyl(0, 2.9, 4.5, 4, cq[0], 14.25, cq[1], 0x6a7a8a, 0, 0, PI / 4 + ry);
+        D.B('core', 'roofflat').box(8.6, 0.4, 13.6, cq[0], 6.2, cq[1], 0x7a6a5a, ry);
+        MWRV.rotBox(U.walls, cq, 8, 13, ry);
+        /* lampadaires de la traversée */
+        for (let s = H.s0; s <= H.s1; s += 28) for (const sd of [1, -1]) {
+          const q = e.P.pos(s, sd * (e.c.half + 1.4)), t2 = e.P.tan(s), vx = t2[1] * sd, vz = -t2[0] * sd;
+          pl.cyl(0.09, 0.12, 6, 6, q[0], 3, q[1], 0x3b4349);
+          D.B('core', 'lamph').box(0.35, 0.1, 0.9, q[0] + vx * 0.5, 6.05, q[1] + vz * 0.5, 0xffffff, Math.atan2(vx, vz));
+        }
+        yield;
+      },
+    });
+  }
+
+  /* ═══════════ Ronds-points décorés (îlots des échangeurs) ═══════════ */
+  A.hubExtras = (h, U) => {
+    const pl = D.B('core', 'plain'), rnd = D.rng(h.cx * 3 + h.cz), y = r => 0.4 + 0.5 * Math.max(0, 1 - r / (h.Ri - 1));
+    const FL = [0xe04a5a, 0xf2c230, 0xf08a30, 0xd070c0, 0xf4f0f0, 0x8a4ad0];
+    for (const R of [h.Ri - 3.2, h.Ri - 5]) for (let k = 0; k < 60; k++) {   /* deux couronnes de massifs fleuris */
+      const a = k / 60 * PI * 2, x = h.cx + Math.cos(a) * R, z = h.cz + Math.sin(a) * R;
+      pl.sph(0.55, 0.35, 0.55, 0, x, y(R) + 0.15, z, FL[(k + (R > h.Ri - 4 ? 0 : 3)) % FL.length]);
+    }
+    const c = [h.cx, h.cz], H0 = y(0);
+    if (h.id === 'C') {   /* roue géante : jante et rayons sur un socle */
+      D.B('core', 'stone').cyl(2.6, 3, 1.2, 10, c[0], H0 + 0.6, c[1], 0xd8ccb0);
+      for (let k = 0; k < 16; k++) {
+        const a = k / 16 * PI * 2;
+        pl.box(0.5, 1.6, 0.6, c[0] + Math.cos(a) * 3.6, H0 + 5 + Math.sin(a) * 3.6, c[1], 0x30343a, 0, 0, a + PI / 2);
+      }
+      for (let k = 0; k < 5; k++) pl.box(0.3, 7, 0.3, c[0], H0 + 5, c[1], 0xc8ccd0, 0, 0, k / 5 * PI);
+      pl.cyl(0.6, 0.6, 0.8, 10, c[0], H0 + 5, c[1], 0xc8ccd0, PI / 2);
+    } else if (h.id === 'P') {   /* ancre et coque retournée */
+      pl.box(0.6, 6, 0.6, c[0], H0 + 3, c[1], 0x3a3f46); pl.box(4, 0.5, 0.5, c[0], H0 + 5.2, c[1], 0x3a3f46);
+      for (const sx of [-1, 1]) pl.box(0.5, 2.2, 0.5, c[0] + sx * 1.6, H0 + 0.9, c[1], 0x3a3f46, 0, 0, sx * 0.6);
+      pl.box(3.8, 0.5, 0.5, c[0], H0 + 0.3, c[1], 0x3a3f46);
+    } else if (h.id === 'V') {   /* vieux tracteur sur des bottes de paille */
+      for (let i = 0; i < 3; i++) pl.cyl(0.8, 0.8, 1.2, 10, c[0] - 1.8 + i * 1.8, H0 + 0.8, c[1] + 3, 0xd8c060, 0, PI / 2);
+      const T = D.L(pl, c[0], c[1], 0.6, H0);
+      T.box(1.4, 0.9, 3, 0, 1.1, 0, 0xc02a2a); T.box(1.2, 0.6, 1.0, 0, 1.9, -0.7, 0x30343a);
+      for (const sx of [-1, 1]) {
+        T.rcyl(0.8, 0.8, 0.45, 12, sx * 0.95, 0.8, -0.8, 0x1a1a1c, 0, PI / 2);
+        T.rcyl(0.45, 0.45, 0.3, 10, sx * 0.8, 0.45, 1.0, 0x1a1a1c, 0, PI / 2);
+      }
+    } else if (h.id === 'M') {   /* rochers, sapins et charrette */
+      for (let i = 0; i < 5; i++) {
+        pl.sph(1.6 + rnd(), 1.1 + rnd() * 0.6, 1.5, 0, c[0] + (rnd() - 0.5) * 8, H0 + 0.5, c[1] + (rnd() - 0.5) * 8, 0x8a8478, rnd() * 3);
+      }
+      const T = D.L(D.B('core', 'wood'), c[0] + 3, c[1] - 3, 1.1, H0);
+      T.box(1.6, 0.5, 2.6, 0, 1.0, 0, 0x8a6a48); for (const sx of [-1, 1]) T.rcyl(0.6, 0.6, 0.12, 12, sx * 0.9, 0.6, 0, 0x5a3e28, 0, PI / 2);
+    } else {   /* Les Pins, Est : obélisque de pierre */
+      D.B('core', 'stone').box(2, 1, 2, c[0], H0 + 0.5, c[1], 0xd8ccb0);
+      D.B('core', 'stone').cyl(0.25, 0.7, 7, 4, c[0], H0 + 4.5, c[1], 0xe6dcc4, 0, 0, PI / 4);
     }
   };
 
@@ -221,7 +418,7 @@ const MWRD = (() => {
   }
   function vache(U, x, z, ry, rnd) {
     const L = D.L(D.B('core', 'plain'), x, z, ry, sol(x, z)), robe = rnd() < 0.5 ? 0xf2f0ea : 0x8a5a3a, tache = rnd() < 0.5 ? 0x2a2a2a : 0x6a3a22;
-    L.box(0.8, 0.75, 1.7, 0, 1.0, 0, robe); L.box(0.82, 0.4, 0.6, 0, 1.15, 0.2, tache);
+    L.box(0.8, 0.75, 1.7, 0, 1.0, 0, robe); L.box(0.9, 0.4, 0.6, 0, 1.15, 0.2, tache);
     L.box(0.45, 0.45, 0.55, 0, 1.25, 1.05, robe); L.box(0.3, 0.2, 0.15, 0, 1.15, 1.35, 0xe8b8a8);
     for (const [a, b] of [[-0.3, -0.6], [0.3, -0.6], [-0.3, 0.6], [0.3, 0.6]]) L.box(0.14, 0.65, 0.14, a, 0.32, b, robe);
     U.col(x, z, 1.4, 1.4);
@@ -259,7 +456,7 @@ const MWRD = (() => {
   }
   function habiller(U, x0, z0, rnd) {
     const pl = D.B('core', 'plain');
-    const n = 2 + Math.floor(rnd() * 2), m = 2 + Math.floor(rnd() * 2);
+    const n = 3 + Math.floor(rnd() * 2), m = 3 + Math.floor(rnd() * 2);   /* parcelles de 80 à 130 m : elles remplissent aussi les abords des routes */
     let fermeFaite = rnd() > 0.35, bois = rnd() < 0.7;
     for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
       const fx0 = x0 + i * CASE / n + 4, fx1 = x0 + (i + 1) * CASE / n - 4, fz0 = z0 + j * CASE / m + 4, fz1 = z0 + (j + 1) * CASE / m - 4;
@@ -284,8 +481,27 @@ const MWRD = (() => {
       if (C.pre) {
         cloture(U, fx0 + 1, fz0 + 1, fx1 - 1, fz0 + 1); cloture(U, fx0 + 1, fz1 - 1, fx1 - 1, fz1 - 1);
         cloture(U, fx0 + 1, fz0 + 1, fx0 + 1, cz - 4); cloture(U, fx1 - 1, cz + 4, fx1 - 1, fz1 - 1);
+        /* ondulations : une ou deux buttes herbeuses dans le pré (collider : anneau de segments là où elles dépassent 0,8 m) */
+        const buttes = [];
+        for (let k = 0, nb = 1 + Math.floor(rnd() * 2); k < nb; k++) {
+          const r = 16 + rnd() * 16, h = 3 + rnd() * 5;
+          if (w < 2 * r + 12 || d < 2 * r + 12) continue;
+          const bx = fx0 + r + 6 + rnd() * (w - 2 * r - 12), bz = fz0 + r + 6 + rnd() * (d - 2 * r - 12);
+          if (buttes.some(b => Math.hypot(b[0] - bx, b[1] - bz) < b[2] + r)) continue;
+          D.B('core', 'grass').sph(r, h, r * (0.8 + rnd() * 0.3), 2, bx, y0, bz, C.col, rnd() * 3);
+          const rc = r * 0.8 * Math.sqrt(1 - Math.pow(0.8 / h, 2));
+          for (let i = 0; i < 20; i++) {
+            const a0 = i / 20 * PI * 2, a1 = (i + 1) / 20 * PI * 2;
+            RT.segCol(U.walls, [bx + Math.cos(a0) * rc, bz + Math.sin(a0) * rc], [bx + Math.cos(a1) * rc, bz + Math.sin(a1) * rc], 0.2);
+          }
+          buttes.push([bx, bz, r]);
+        }
         const nv = 3 + Math.floor(rnd() * 5);
-        for (let k = 0; k < nv; k++) vache(U, fx0 + 8 + rnd() * (w - 16), fz0 + 8 + rnd() * (d - 16), rnd() * PI * 2, rnd);
+        for (let k = 0; k < nv; k++) {
+          const vx = fx0 + 8 + rnd() * (w - 16), vz = fz0 + 8 + rnd() * (d - 16);
+          if (buttes.some(b => Math.hypot(b[0] - vx, b[1] - vz) < b[2] + 2)) continue;
+          vache(U, vx, vz, rnd() * PI * 2, rnd);
+        }
       } else if (rnd() < 0.75) {
         if (rnd() < 0.5) haie(U, fx0 + 1, fz0 - 1.5, fx1 - 1, fz0 - 1.5, rnd); else haie(U, fx0 - 1.5, fz0 + 1, fx0 - 1.5, fz1 - 1, rnd);
       }

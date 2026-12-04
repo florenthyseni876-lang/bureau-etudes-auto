@@ -22,7 +22,8 @@
    MWRA.signDraw(titre, ligne2, fond) fonction de dessin d'un panneau (pour MWRT.sign)
    MWRA.station(U, z)           station-service (auvent, pompes, boutique) pour une zone de type 'station'
    MWRA.seal()                  termine le réseau (voies, raccords, navigation) : appelée au démarrage de la partie
-   MWRA.tileExtras(e, s0, s1, U)   accroche (générateur) : équipements d'un morceau de route, définie par js/45rd */
+   MWRA.tileExtras(e, s0, s1, U)   accroche (générateur) : équipements d'un morceau de route, définie par js/45rd
+   MWRA.hubExtras(hub, U)       accroche : décor de l'îlot d'un échangeur, définie par js/45rd */
 const MWRA = (() => {
   const D = MWD, PI = Math.PI, RT = MWRT, RN = MWRN, hyp = Math.hypot;
   const api = { hubs: {}, immo: [] };   /* immo : biens à vendre des régions, lus par js/52 (MWI) et js/52a (MWL) */
@@ -145,6 +146,7 @@ const MWRA = (() => {
       id: 'echangeur-' + k, box: [H.cx - 70, H.cz - 70, H.cx + 70, H.cz + 70], region: 'route',
       build: function* (U) {
         RN.hubSurface(H.hubObj);
+        if (api.hubExtras) api.hubExtras(H.hubObj, U);   /* îlot décoré : js/45rd */
         for (const w of H.hubObj.walls) U.walls.push(w);
         yield;
       },

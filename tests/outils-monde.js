@@ -2,6 +2,7 @@
 // Outils des scénarios du monde (js/45r…, js/53) : sens de circulation, colliders comparés à la géométrie visible, voies dégagées.
 // installer(page) dépose dans la page un objet window.__monde :
 //   __monde.sens()                    voies dont le sens ne respecte pas la conduite à droite ou le giratoire anti-horaire (liste de textes)
+//   __monde.jonctions()               nœuds où deux chaussées ne se rejoignent pas (trou d'herbe entre elles)
 //   __monde.grille()                  indexe les triangles visibles qui dépassent du sol (y > 0,3 m) dans une grille de 4 m
 //   __monde.couverture(walls)         pour chaque collider [x0, z0, x1, z1] : part couverte par une géométrie visible et débord (m)
 //   __monde.suspects(couverture)      colliders sans maillage visible (part nulle ou faible) ou plus grands que ce qu'on voit (débord)
@@ -51,6 +52,20 @@ async function installer(page) {
         const aa = Math.atan2(a[1] - h.cz, a[0] - h.cx), ab = Math.atan2(b[1] - h.cz, b[0] - h.cx);
         const da = Math.atan2(Math.sin(ab - aa), Math.cos(ab - aa));
         if (da > 0.02) fautes.push('entrée du giratoire ' + h.id + ' (branche ' + m.node + ') vers la gauche');
+      }
+      return fautes;
+    };
+
+    /* jonctions : à un nœud de deux tronçons les chaussées se touchent (marge nulle) ; à un carrefour, la marge de chaque tronçon ne
+       dépasse pas le rayon de la placette (MWRN.nodePatch) de plus de 0,2 m : aucun trou d'herbe entre deux chaussées */
+    M.jonctions = () => {
+      const fautes = [];
+      for (const net of MWRN.nets) for (const n of net.nodes.values()) {
+        if (n.kind !== 'plain' || n.edges.length < 2) continue;
+        for (const e of n.edges) {
+          const marge = e.a === n ? e.trimA : e.trimB, max = n.edges.length === 2 ? 0 : (n.clear || 6) + 0.2;
+          if (marge > max + 1e-6) fautes.push(n.id + ' (' + e.id + ' : marge ' + marge.toFixed(1) + ' m, au plus ' + max.toFixed(1) + ')');
+        }
       }
       return fautes;
     };
@@ -293,6 +308,14 @@ const VUES = [
   ['rn5', [60, -415], [30, 1.8, -385, 110, 1.2, -440]],
   ['entre-deux', [-560, 250], [-500, 30, 200, -650, 0, 300]],
   ['autoroute-a4', [860, -250], [860, 2, -200, 860, 1, -300]],
+  ['valcombe-jonction', [-1330, 430], [-1300, 14, 450, -1350, 0, 425]],
+  ['rn3-route', [-520, -2], [-500, 1.6, -1.7, -600, 1.2, -1.7]],
+  ['rn4-route', [-150, 700], [-151.7, 1.6, 650, -151.7, 1.2, 760]],
+  ['corniche-route', [790, -1150], [782, 1.8, -1100, 800, 1.4, -1190]],
+  ['montagne-col', [560, -1420], [600, 22, -1370, 520, 0, -1480]],
+  ['hameau-saint-aubin', [-150, 700], [-151.7, 1.6, 620, -151.7, 1.4, 720]],
+  ['hameau-tilleuls', [-630, -2], [-560, 9, -20, -660, 0, 6]],
+  ['rond-point-valcombe', [-1050, 470], [-1030, 14, 480, -1050, 0, 430]],
 ];
 /* prend les captures de VUES dans `dossier` avec le préfixe donné */
 async function captures(page, dossier, prefixe, attendre, filtre) {

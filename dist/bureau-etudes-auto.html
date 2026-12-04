@@ -17957,6 +17957,19 @@ const MWRN = (() => {
 
   /* calcule les voies de chaque tronçon et leurs raccords aux carrefours */
   function finish(net) {
+    /* simple jonction de deux tronçons (la départementale qui devient la rue du village…) : ce n'est pas un carrefour, les chaussées se
+       rejoignent bord à bord au nœud (sans cela il restait un trou d'herbe de la somme des deux marges, une dizaine de mètres) ; une petite
+       placette du rayon de la chaussée la plus étroite bouche l'angle quand les deux tronçons ne sont pas alignés (MWRN.nodePatch) */
+    for (const n of net.nodes.values()) {
+      if (n.kind !== 'plain' || n.edges.length !== 2) continue;
+      for (const e of n.edges) {
+        if (e.a === n && e.opt.trimA == null) e.trimA = 0;
+        if (e.b === n && e.opt.trimB == null) e.trimB = 0;
+      }
+      n.patch = true;
+      n.clear = Math.min(...n.edges.map(e => e.c.half));
+      n.jonction = true;
+    }
     for (const e of net.edges) {
       for (const [o, dir] of e.c.lanes) if (!(e.oneway && dir < 0)) edgeLane(net, e, o, dir);
     }
@@ -18645,7 +18658,8 @@ const MWR = (() => {
    MWRA.signDraw(titre, ligne2, fond) fonction de dessin d'un panneau (pour MWRT.sign)
    MWRA.station(U, z)           station-service (auvent, pompes, boutique) pour une zone de type 'station'
    MWRA.seal()                  termine le réseau (voies, raccords, navigation) : appelée au démarrage de la partie
-   MWRA.tileExtras(e, s0, s1, U)   accroche (générateur) : équipements d'un morceau de route, définie par js/45rd */
+   MWRA.tileExtras(e, s0, s1, U)   accroche (générateur) : équipements d'un morceau de route, définie par js/45rd
+   MWRA.hubExtras(hub, U)       accroche : décor de l'îlot d'un échangeur, définie par js/45rd */
 const MWRA = (() => {
   const D = MWD, PI = Math.PI, RT = MWRT, RN = MWRN, hyp = Math.hypot;
   const api = { hubs: {}, immo: [] };   /* immo : biens à vendre des régions, lus par js/52 (MWI) et js/52a (MWL) */
@@ -18768,6 +18782,7 @@ const MWRA = (() => {
       id: 'echangeur-' + k, box: [H.cx - 70, H.cz - 70, H.cx + 70, H.cz + 70], region: 'route',
       build: function* (U) {
         RN.hubSurface(H.hubObj);
+        if (api.hubExtras) api.hubExtras(H.hubObj, U);   /* îlot décoré : js/45rd */
         for (const w of H.hubObj.walls) U.walls.push(w);
         yield;
       },
@@ -19488,7 +19503,7 @@ window.__mwra = MWRA;
           const x = cx + (rnd() - 0.5) * 50, z = cz + (rnd() - 0.5) * 40;
           if (roadNear(x, z, 4) || zoneNear(x, z, 6)) continue;
           const Lv = D.L(pl, x, z, rnd() * PI * 2, 0), robe = rnd() < 0.5 ? 0xf2f0ea : 0x8a5a3a;
-          Lv.box(0.8, 0.75, 1.7, 0, 1.0, 0, robe); Lv.box(0.82, 0.4, 0.6, 0, 1.15, 0.2, 0x2a2a2a); Lv.box(0.45, 0.45, 0.55, 0, 1.25, 1.05, robe);
+          Lv.box(0.8, 0.75, 1.7, 0, 1.0, 0, robe); Lv.box(0.9, 0.4, 0.6, 0, 1.15, 0.2, 0x2a2a2a); Lv.box(0.45, 0.45, 0.55, 0, 1.25, 1.05, robe);
           for (const [a, b] of [[-0.3, -0.6], [0.3, -0.6], [-0.3, 0.6], [0.3, 0.6]]) Lv.box(0.14, 0.65, 0.14, a, 0.32, b, robe);
           U.col(x, z, 1.4, 1.4);
         }
@@ -19519,9 +19534,11 @@ window.__mwra = MWRA;
 })();
 
 /* ───────────── Mode « Mécanicien » — RÉGION CORNICHE DU MISTRAL (montagne et côte, au nord-est) ─────────────
-   Entrée par l'échangeur Montagne (A4 puis RN5) et la Route de la Corniche (départementale sinueuse, glissières, 80 km/h) qui longe la côte
-   jusqu'au petit port de Port-Mistral ; la Route du Col monte vers un belvédère. Massifs à pointe enneigée (décor, avec colliders), pinèdes,
-   mer, plage, phare, quai et bateaux. Le relief est décoratif : la conduite reste plane (js/40).
+   Entrée par l'échangeur Montagne (A4 puis RN5) et la Route de la Corniche (départementale sinueuse, murets de pierre côté mer, 80 km/h)
+   qui longe la côte jusqu'au petit port de Port-Mistral ; la Route du Col (glissières, paravalanche) monte vers un belvédère.
+   RELIEF : un terrain en hauteurs (cases de 10 m) plat le long des routes et des lieux, qui monte en prés, puis en roche à strates jusqu'aux
+   sommets enneigés à l'ouest ; sapins en masse sur les flancs, chalets sur les replats ; mer, plage, phare, quai et bateaux.
+   Le relief est décoratif : la conduite reste plane (js/40) ; les cases déjà hautes (plus de 0,6 m aux quatre coins) sont solides.
    Lieux : Garage du Col (garage à vendre), Station du Col, Villa de la Corniche (à vendre). Données : aucune sauvegarde. */
 (() => {
   const D = MWD, RT = MWRT, RN = MWRN, A = MWRA, net = A.net, PI = Math.PI;
@@ -19552,17 +19569,141 @@ window.__mwra = MWRA;
   const nd = (id, x, z, k) => net.node(id, x, z, { kind: k || 'plain' });
   nd('mi_c', 700, -1290); nd('mi_p', 930, -1560); nd('mi_q', 1000, -1560, 'end'); nd('mi_b', 470, -1560, 'end');
   const R = [];
-  const E = (id, a, b, name, cls, via, fil) => R.push(net.edge(id, a, b, { cls, name, via, fillet: fil, rails: cls !== 'rue' }));
+  /* glissières sur la Route du Col seulement ; la corniche a des murets de pierre côté mer (plus bas) */
+  const E = (id, a, b, name, cls, via, fil) => R.push(net.edge(id, a, b, { cls, name, via, fillet: fil, rails: id === 'MI_Col' }));
   E('MI_Co1', 'hM_N', 'mi_c', 'Route de la Corniche', 'dep', [[780, -1110], [840, -1170], [780, -1230]], 70);
   E('MI_Co2', 'mi_c', 'mi_p', 'Route de la Corniche', 'dep', [[740, -1380], [850, -1430], [930, -1500]], 60);
   E('MI_Col', 'mi_c', 'mi_b', 'Route du Col', 'dep', [[600, -1340], [520, -1430], [500, -1520]], 60);
   R.push(net.edge('MI_Q', 'mi_p', 'mi_q', { cls: 'rue', name: 'Quai du Mistral' }));
+  { const c = R[2], a = c.len * 0.42 - 3, b = c.len * 0.42 + 59; c.railGaps = { 1: [[a, b]], '-1': [[a, b]] }; }   /* pas de glissière sous le paravalanche */
 
   /* vrai si (x, z) est à moins de m mètres du bord d'une chaussée (distance réelle au tracé : MWRN.nearest ne regarde que les tronçons
      dont la boîte contient le point, il manquait les grands rayons des massifs) */
   const roadNear = (x, z, m) => RN.edges.some(e => x > e.box[0] - m && x < e.box[2] + m && z > e.box[1] - m && z < e.box[3] + m
     && e.P.project(x, z).d < e.c.half + m);
   const zoneNear = (x, z, m) => ZONES.some(q => Math.abs(x - q.x) < q.w / 2 + m && Math.abs(z - q.z) < q.d / 2 + m);
+
+  /* ═══ Relief ═══
+     Hauteur du terrain : nulle à moins de 16 m du bord d'une chaussée (au-delà de la diagonale d'une case : aucun triangle du relief ne
+     passe au-dessus d'une route), nulle sur les lieux, les chalets, le belvédère, Port-Mistral et la plage ; ailleurs un massif qui monte
+     vers l'ouest (sommets jusqu'à 200 m) et des collines basses côté mer. La conduite reste plane : les cases dont les quatre coins
+     dépassent 0,6 m sont solides (colliders réunis par rangées). */
+  const RELIEF = { x0: 400, x1: 1000, z0: -1700, z1: -990, pas: 10 };
+  const CHALETS = [[585, -1395], [620, -1430], [548, -1470]];
+  const SOMMETS = [[470, -1450, 150, 125], [520, -1250, 120, 95], [440, -1640, 130, 150], [630, -1110, 90, 55], [690, -1600, 100, 80],
+    [430, -1080, 110, 110], [600, -1660, 90, 90]];
+  const hash = (i, j) => { const v = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return v - Math.floor(v); };
+  const bruit = (x, z) => {
+    const i = Math.floor(x), j = Math.floor(z), fx = x - i, fz = z - j, ux = fx * fx * (3 - 2 * fx), uz = fz * fz * (3 - 2 * fz);
+    const a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), d = hash(i + 1, j + 1);
+    return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
+  };
+  const fbm = (x, z) => bruit(x / 90, z / 90) * 0.55 + bruit(x / 40 + 7, z / 40 + 3) * 0.3 + bruit(x / 17 + 1, z / 17 + 9) * 0.15;
+  const ss = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  /* distance au bord de la chaussée la plus proche (giratoires compris) */
+  const distRoute = (x, z) => {
+    let d = 1e9;
+    for (const e of RN.edges) {
+      if (x < e.box[0] - 90 || x > e.box[2] + 90 || z < e.box[1] - 90 || z > e.box[3] + 90) continue;
+      d = Math.min(d, e.P.project(x, z).d - e.c.half);
+    }
+    for (const h of RN.hubs) d = Math.min(d, Math.hypot(x - h.cx, z - h.cz) - h.Ro);
+    return d;
+  };
+  /* facteur « constructible » : 0 sur les lieux et les replats habités, 1 ailleurs */
+  const plat = (x, z) => {
+    let k = ss(16, 70, distRoute(x, z));
+    for (const q of ZONES) k = Math.min(k, ss(8, 40, Math.max(Math.abs(x - q.x) - q.w / 2, Math.abs(z - q.z) - q.d / 2)));
+    for (const [cx, cz] of CHALETS) k = Math.min(k, ss(14, 40, Math.hypot(x - cx, z - cz)));
+    k = Math.min(k, ss(30, 60, Math.hypot(x - 470, z + 1566)));                                        /* belvédère */
+    k = Math.min(k, ss(0, 30, Math.max(860 - x, -1665 - z, z + 1535)));                                  /* Port-Mistral */
+    k = Math.min(k, ss(0, 40, 975 - x));                                                                 /* plage */
+    return k;
+  };
+  const hcache = new Map();
+  const hauteur = (x, z) => {
+    const k = Math.round(x * 2) + ',' + Math.round(z * 2);
+    if (hcache.has(k)) return hcache.get(k);
+    const p = plat(x, z);
+    let h = 0;
+    if (p > 0) {
+      const ouest = Math.pow(Math.max(0, Math.min(1, (1000 - x) / 560)), 0.9);
+      h = 6 + 55 * fbm(x, z) * (0.4 + ouest);
+      for (const [cx, cz, r, hh] of SOMMETS) {
+        const d = Math.hypot(x - cx, z - cz) / r;
+        if (d < 1.6) h += hh * Math.exp(-d * d * 1.6) * (0.7 + 0.5 * fbm(x * 2, z * 2));
+      }
+      h *= p;
+    }
+    hcache.set(k, h);
+    return h;
+  };
+  const pente = (x, z) => Math.hypot(hauteur(x + 3, z) - hauteur(x - 3, z), hauteur(x, z + 3) - hauteur(x, z - 3)) / 6;
+  /* couleur d'un sommet du relief : prés, pelouses alpines, roche en strates, éboulis, neige */
+  const couleur = (h, pt, x, z) => {
+    const n = bruit(x / 6, z / 6);
+    if (h > 118 + n * 25) return 0xf2f4f8;
+    if (pt > 0.85 || h > 55 + n * 20) {
+      const bande = Math.floor(h / 5 + n * 1.5) % 3;
+      return [0x7c766a, 0x5f5a52, 0x8e877a][bande];
+    }
+    if (h > 26 + n * 10) return pt > 0.55 ? 0x8f8a72 : 0x7a8f52;
+    return h < 1 ? 0x6f9a4a : [0x6a9446, 0x5e8a3e, 0x74984a][Math.floor(n * 3) % 3];
+  };
+  function* relief(U, rnd) {
+    const { x0, x1, z0, z1, pas } = RELIEF, nx = Math.round((x1 - x0) / pas), nz = Math.round((z1 - z0) / pas);
+    const H = [];
+    for (let i = 0; i <= nx; i++) { H.push([]); for (let j = 0; j <= nz; j++) H[i].push(hauteur(x0 + i * pas, z0 + j * pas)); if (i % 12 === 11) yield; }
+    const B = D.B('core', 'plain'), up = [0, 1, 0], P = (i, j) => [x0 + i * pas, H[i][j] - 0.02, z0 + j * pas];
+    for (let i = 0; i < nx; i++) {
+      for (let j = 0; j < nz; j++) {
+        const h4 = [H[i][j], H[i + 1][j], H[i + 1][j + 1], H[i][j + 1]];
+        if (Math.max(...h4) < 0.05) continue;   /* case plate : le sol du monde suffit */
+        const a = P(i, j), b = P(i + 1, j), c = P(i + 1, j + 1), d = P(i, j + 1);
+        for (const [p, q, r] of [[a, b, c], [a, c, d]]) {
+          const hm = (p[1] + q[1] + r[1]) / 3, mx = (p[0] + q[0] + r[0]) / 3, mz = (p[2] + q[2] + r[2]) / 3;
+          const pt = Math.hypot(Math.max(p[1], q[1], r[1]) - Math.min(p[1], q[1], r[1])) / pas;
+          B.tri(p, q, r, couleur(hm, pt, mx, mz), null, up);
+        }
+      }
+      if (i % 6 === 5) yield;
+    }
+    /* colliders : cases dont les quatre coins dépassent 0,6 m, réunies en bandes est-ouest */
+    for (let j = 0; j < nz; j++) {
+      let deb = -1;
+      for (let i = 0; i <= nx; i++) {
+        const solide = i < nx && Math.min(H[i][j], H[i + 1][j], H[i + 1][j + 1], H[i][j + 1]) > 0.6;
+        if (solide && deb < 0) deb = i;
+        if (!solide && deb >= 0) { U.colBox(x0 + deb * pas, z0 + j * pas, x0 + i * pas, z0 + (j + 1) * pas); deb = -1; }
+      }
+    }
+  }
+  /* sapin posé à la hauteur y : tronc et trois cônes */
+  let sapins = 0;
+  function sapin(U, x, z, y, s, col) {
+    const pl = D.B('core', 'plain');
+    pl.cyl(0.14 * s, 0.22 * s, 2.2 * s, 5, x, y + 1.1 * s, z, 0x5a3e28);
+    for (let k = 0; k < 3; k++) { const r = (1.9 - k * 0.5) * s; pl.cyl(0.05 * s, r, 2.4 * s, 7, x, y + (2.4 + k * 1.5) * s, z, k % 2 ? col : 0x2f6a38); }
+    sapins++;
+  }
+  /* paravalanche sur la Route du Col : mur côté montagne, piliers côté vallée, toit de béton à 6 m (au-dessus de tout véhicule) */
+  function paravalanche(U, e) {
+    if (!e) return;
+    const s0 = e.len * 0.42, s1 = s0 + 56, hw = e.c.half;
+    const q = e.P.pos((s0 + s1) / 2, 40), q2 = e.P.pos((s0 + s1) / 2, -40), sdM = hauteur(q[0], q[1]) >= hauteur(q2[0], q2[1]) ? 1 : -1;
+    const cn = D.B('core', 'conc');
+    RT.wall(e.P, sdM * (hw + 0.7), 6.4, 0.8, 0xbab4a6, { s0, s1, mat: 'conc', cols: U.walls, step: 4 });
+    for (let st = s0; st <= s1 + 0.1; st += 7) {
+      const p = e.P.pos(st, -sdM * (hw + 0.9)), t = e.P.tan(st), ry = Math.atan2(t[0], t[1]);
+      cn.box(0.7, 6.0, 0.7, p[0], 3.0, p[1], 0xc4beb0, ry);
+      MWRV.rotBox(U.walls, p, 0.8, 0.8, ry);
+    }
+    for (let st = s0; st < s1; st += 4) {
+      const sa = st, sb = Math.min(s1, st + 4), m = e.P.pos((sa + sb) / 2, 0), t = e.P.tan((sa + sb) / 2), ry = Math.atan2(t[0], t[1]);
+      cn.box(2 * hw + 3.2, 0.6, sb - sa + 0.05, m[0], 6.4, m[1], 0xb0aa9c, ry);
+    }
+    for (const w of U.walls) if (w.seg && !w.equip) w.equip = true;
+  }
 
   MWR.addRegion({
     id: 'montagne', nom: 'Corniche du Mistral', court: 'Corniche', box: BOX, col: '#8a9a7a', fogK: 1.25, limit: 80, spawn: { x: 780, z: -1010, ry: 0 },
@@ -19571,7 +19712,7 @@ window.__mwra = MWRA;
       { col: '#e8dcae', pts: [[1000, -1700], [1012, -1700], [1012, -990], [1000, -990]] }, { col: '#2f6fa8', pts: [[1012, -1700], [1200, -1700],
           [1200, -990], [1012, -990]] }],
     build: function* (U) {
-      const rnd = D.rng(7004), pl = D.B('core', 'plain'), far = D.B('far', 'plain');
+      const rnd = D.rng(7004), pl = D.B('core', 'plain');
       for (const e of R) { RN.surface(e, 0, e.len, U.walls); }
       RN.nodePatch(net.nodes.get('mi_c'));
       yield;
@@ -19592,61 +19733,54 @@ window.__mwra = MWRA;
       for (let i = 0; i < 6; i++) { const x = 1090 + (i % 2) * 20, z = -1590 + i * 10; pl.box(4, 1.2, 10, x, 0.2, z, [0xf0f0ea, 0x2a5a9a,
           0xc02a2a][i % 3]); pl.box(0.2, 7, 0.2, x, 4, z, 0xdcdcd4); }
       yield;
-      /* ── massifs : cônes à facettes, sommets enneigés ; décor lointain (couche « far ») avec colliders ── */
-      const peaks = [];
-      const peak = (x, z, r, h, col) => {
-        if (roadNear(x, z, r + 14) || zoneNear(x, z, r)) return;   /* le pied du cône (rayon r) reste à 14 m des chaussées */
-        if (peaks.some(p => Math.hypot(p[0] - x, p[1] - z) < (p[2] + r) * 0.55)) return;
-        far.cyl(r * 0.05, r, h, 9, x, h / 2, z, col, 0, 0, rnd() * 3);
-        far.cyl(r * 0.02, r * 0.3, h * 0.28, 9, x, h * 0.86, z, 0xf2f4f8, 0, 0, 0);
-        U.col(x, z, r * 1.1, r * 1.1);
-        peaks.push([x, z, r]);
-      };
-      for (let i = 0; i < 70; i++) {
-        const x = 405 + rnd() * 330, z = -1695 + rnd() * 690, near = Math.hypot(x - 540, z + 1350) < 120;
-        peak(x, z, 40 + rnd() * 70, near ? 150 + rnd() * 90 : 90 + rnd() * 120, [0x7a7870, 0x8a8478, 0x6a6e68, 0x7e7a6e][i % 4]);
-      }
+      /* ── relief : un terrain en hauteurs (pas de 10 m), plat près des routes et des lieux, qui monte en pentes herbeuses puis en roche
+         à strates jusqu'aux sommets enneigés à l'ouest ; collines basses côté mer ; colliders par rangées de cases déjà hautes ── */
+      yield* relief(U, rnd);
       yield 'flush';
-      /* ── falaises le long de la corniche, côté montagne (ouest) : blocs de roche empilés, à 2 m au moins du bord de la chaussée ── */
-      const ROC = [0x8a8478, 0x7a756c, 0x9a9488, 0x6e6a62];
-      const rocher = (x, z, r, h, col) => {
-        pl.sph(r, h, r * (0.8 + rnd() * 0.4), 0, x, h * 0.45, z, col, rnd() * 3);
-        U.col(x, z, r * 1.2, r * 1.2);
-      };
-      for (const e of R) {
-        if (e.cls !== 'dep') continue;
-        for (let s = e.trimA + 25; s < e.len - e.trimB - 25; s += 7 + rnd() * 6) {
-          const a = e.P.pos(s, 1), b = e.P.pos(s, -1), sd = a[0] < b[0] ? 1 : -1;   /* côté ouest de la route */
-          /* le bloc (rayon horizontal jusqu'à 1,2 r) reste à 1,4 m au moins du bord de toute chaussée */
-          const r = 3.5 + rnd() * 3.5, o = sd * (e.c.half + 1.6 + r * 1.25 + rnd() * 3), q = e.P.pos(s, o);
-          if (zoneNear(q[0], q[1], 6) || roadNear(q[0], q[1], r * 1.2 + 1.4) || peaks.some(p => Math.hypot(p[0] - q[0], p[1] - q[1]) < p[2] * 0.8)) continue;
-          rocher(q[0], q[1], r, r * (1.1 + rnd() * 0.7), ROC[Math.floor(rnd() * ROC.length)]);
-          const q2 = e.P.pos(s + 2, o + sd * r * 1.1);   /* second bloc, plus haut, en retrait : la falaise monte en gradins */
-          if (rnd() < 0.5 && !roadNear(q2[0], q2[1], r + 1.4)) rocher(q2[0], q2[1], r * 1.1, r * (1.6 + rnd() * 0.8), ROC[Math.floor(rnd() * ROC.length)]);
-        }
+      /* ── sapins en masse sur les flancs (posés sur le relief) ── */
+      const vert = [0x2b5a30, 0x2f6a38, 0x264e2c, 0x356e3a];
+      for (let i = 0; i < 2600 && sapins < 900; i++) {
+        const x = RELIEF.x0 + rnd() * (RELIEF.x1 - RELIEF.x0), z = RELIEF.z0 + rnd() * (RELIEF.z1 - RELIEF.z0), h = hauteur(x, z);
+        if (h < 0.8 || h > 85 || pente(x, z) > 1.1) continue;
+        sapin(U, x, z, h - 0.4, 0.9 + rnd() * 0.8, vert[i % 4]);
+        if (i % 300 === 0) yield;
       }
-      /* rochers épars dans la pente */
-      for (let i = 0; i < 60; i++) {
-        const x = 420 + rnd() * 570, z = -1680 + rnd() * 670, r = 0.8 + rnd() * 2.2;
-        if (roadNear(x, z, r + 3) || zoneNear(x, z, 8) || x > 995 || peaks.some(p => Math.hypot(p[0] - x, p[1] - z) < p[2] + r)) continue;
-        rocher(x, z, r, r * (0.8 + rnd() * 0.6), ROC[i % 4]);
+      /* quelques sapins isolés sur les replats, au bord des prés (avec collider : le sol y est plat) */
+      for (let i = 0; i < 160; i++) {
+        const x = 420 + rnd() * 560, z = -1690 + rnd() * 690;
+        if (hauteur(x, z) > 0.01 || roadNear(x, z, 6) || zoneNear(x, z, 10) || x > 975) continue;
+        if (x > 860 && z < -1535) continue;
+        sapin(U, x, z, 0, 0.9 + rnd() * 0.6, vert[i % 4]);
+        U.col(x, z, 0.7, 0.7);
       }
       yield;
-      /* ── chalets le long de la Route du Col ── */
-      for (const [x, z] of [[585, -1395], [620, -1430], [548, -1470]]) {
-        if (roadNear(x, z, 9) || zoneNear(x, z, 8) || peaks.some(p => Math.hypot(p[0] - x, p[1] - z) < p[2] + 8)) continue;
+      /* ── murets de pierre côté mer le long de la corniche, paravalanche sur la Route du Col ── */
+      for (const e of R) {
+        if (e.id !== 'MI_Co1' && e.id !== 'MI_Co2') continue;
+        let a0 = null;
+        const fin = (sa, sb, sd) => {
+          if (sb - sa > 6) RT.wall(e.P, sd * (e.c.half + 0.6), 0.8, 0.5, 0xc8bca0, { s0: sa, s1: sb, mat: 'stone', cols: U.walls });
+        };
+        let sdPrec = 0;
+        for (let st = e.trimA + 4; st < e.len - e.trimB - 4; st += 4) {
+          const t = e.P.tan(st), sd = Math.abs(t[1]) > 0.45 ? (-t[1] > 0 ? 1 : -1) : 0;   /* côté est (vers la mer) quand la route va nord-sud */
+          if (sd !== sdPrec) { if (a0 != null && sdPrec) fin(a0, st, sdPrec); a0 = sd ? st : null; sdPrec = sd; }
+        }
+        if (a0 != null && sdPrec) fin(a0, e.len - e.trimB - 4, sdPrec);
+      }
+      for (const w of U.walls) if (w.seg && !w.equip) w.equip = true;   /* murets au bord de la chaussée : équipements de la route */
+      paravalanche(U, R.find(e => e.id === 'MI_Col'));
+      yield;
+      /* ── chalets sur les replats de la Route du Col ── */
+      for (const [x, z] of CHALETS) {
+        if (roadNear(x, z, 9) || zoneNear(x, z, 8)) continue;
         const o = D.H.randomBuilding({ x, z, w: 10, d: 8, front: 'E', floors: 2 });
         Object.assign(o, { x, z, w: 10, d: 8, front: 'E', wall: 'stone', roof: 'gable', shop: false, floors: 2, H: 6.4, balcony: true, terrace: false,
-          tint: 0xffffff,
-          shut: 0x6a3a22, rh: 3.2 });
+          tint: 0xffffff, shut: 0x6a3a22, rh: 3.2 });
         D.H.building(o);
         U.col(x, z, 10, 8);
         D.B('core', 'wood').box(8, 1.0, 0.3, x + 7, 0.5, z, 0x7a5a3a); U.col(x + 7, z, 8, 0.4);   /* barrière de bois */
       }
-      yield;
-      /* ── pinèdes ── */
-      RT.forest([405, -1695, 1000, -995], 130, rnd, { ok: (x, z) => !roadNear(x, z, 8) && !zoneNear(x, z, 10)
-          && !peaks.some(p => Math.hypot(p[0] - x, p[1] - z) < p[2] * 0.9) && !(x > 1000), cols: U.walls, kind: 'c', smin: 1, smax: 1.6 });
       yield;
       /* ── Port-Mistral : maisons colorées autour du quai ── */
       const TINTS = [0xf0b890, 0xe8d070, 0x90c0e0, 0xe89090, 0xa8d8a0, 0xf4e8d0];
@@ -20199,9 +20333,12 @@ const MWRM = (() => {
    · AUTOROUTE (accroche MWRA.tileExtras, appelée par chaque morceau de 260 m de js/45ra) : candélabres doubles sur le terre-plein près des
      échangeurs, portiques de signalisation au-dessus de chaque chaussée 650 m avant l'échangeur, murs antibruit le long des Pins et de la
      ville (colliders en segments), ponts de chemin agricole qui enjambent l'autoroute (piles, tablier, remblais solides).
-   · NATIONALES : lignes électriques sur poteaux de bois le long de la route, bornes kilométriques.
+   · NATIONALES : platanes d'alignement et haies basses (RN2, RN3, RN4), lignes électriques sur poteaux de bois, bornes kilométriques,
+     panneaux de lieux-dits et abribus ; deux HAMEAUX traversés (Saint-Aubin sur la RN4, Les Tilleuls sur la RN3) : maisons, place à
+     fontaine, chapelle, boulangerie, café, lampadaires.
+   · RONDS-POINTS DÉCORÉS (accroche MWRA.hubExtras) : couronnes de massifs fleuris et un motif par échangeur (roue, ancre, tracteur…).
    · CAMPAGNE ENTRE LES RÉGIONS : le monde est découpé en cases de 400 m ; chaque case libre (hors ville, régions, routes et échangeurs)
-     reçoit un damier de champs (blé, colza, labours, prés), des haies (avec un passage) et des clôtures, des vaches dans les prés,
+     reçoit un damier de champs (blé, colza, labours, prés vallonnés de buttes), des haies (avec un passage) et des clôtures, des vaches,
      parfois une ferme (maison, grange, silo, tracteur, bottes de paille) et un bosquet.
    · HORIZON : une couronne de collines lointaines, teintée par la couleur du brouillard (jour, crépuscule, nuit), suit la caméra juste
      avant la limite de vue : le lointain n'est plus un bord de brouillard plat. Un seul appel de dessin, aucune lumière ajoutée.
@@ -20217,8 +20354,9 @@ const MWRD = (() => {
 
   /* ═══════════ Distances ═══════════ */
   /* distance réelle au bord de la chaussée la plus proche (MWRN.nearest ne voit que les tronçons dont la boîte contient le point) */
-  const bordRoute = (x, z, m) => {
+  const bordRoute = (x, z, m, sauf) => {
     for (const e of RN.edges) {
+      if (e === sauf) continue;
       if (x < e.box[0] - m || x > e.box[2] + m || z < e.box[1] - m || z > e.box[3] + m) continue;
       if (e.P.project(x, z).d < e.c.half + m) return true;
     }
@@ -20372,6 +20510,24 @@ const MWRD = (() => {
         }
         prev = [q[0], q[1], ry];
       }
+      /* platanes d'alignement des deux côtés (RN2, RN3, RN4), haie basse derrière eux par morceaux ; lieux-dits et abribus */
+      if (PLATANES[e.id]) {
+        for (const sd2 of [1, -1]) for (let s = Math.ceil(Math.max(s0, 70) / 13) * 13; s < Math.min(s1, e.len - 60); s += 13) {
+          const q = e.P.pos(s, sd2 * (e.c.half + 3.2));
+          if ((Math.abs(q[0]) < 360 && Math.abs(q[1]) < 360) || bordRoute(q[0], q[1], 1.5) || dansHameau(q[0], q[1], 0)) continue;
+          platane(U, q[0], q[1], 0.9 + ((s * 7 + sd2 * 3) % 5) * 0.06);
+        }
+        for (const sd2 of [1, -1]) {
+          const off = sd2 * (e.c.half + 5.2);
+          for (let s = Math.ceil(Math.max(s0, 90) / 60) * 60; s < Math.min(s1, e.len - 80); s += 60) {
+            const a = e.P.pos(s, off), b = e.P.pos(s + 34, off);
+            const libreLa = q => !(Math.abs(q[0]) < 360 && Math.abs(q[1]) < 360) && !bordRoute(q[0], q[1], 3, e) && !dansHameau(q[0], q[1], 20);
+            if (!libreLa(a) || !libreLa(b) || !libreLa(e.P.pos(s + 17, off))) continue;
+            haieLe(U, e, s, s + 34, off);
+          }
+        }
+      }
+      for (const L of LIEUX.filter(l => l.e === e.id && l.s >= s0 && l.s < s1)) lieuDit(e, L.s, L.nom, L.abri, U);
       /* bornes kilométriques (blanches à tête rouge) tous les 200 m */
       for (let s = Math.ceil(s0 / 200) * 200 + 100; s < s1; s += 200) {
         const q = e.P.pos(s, -sd * (e.c.half + 0.6));
@@ -20379,6 +20535,181 @@ const MWRD = (() => {
         pl.box(0.32, 0.7, 0.18, q[0], 0.35, q[1], 0xf2f2ee); pl.box(0.33, 0.22, 0.19, q[0], 0.81, q[1], 0xc4161c);
       }
       yield;
+    }
+  };
+
+  /* ═══════════ Nationales : platanes, haies, lieux-dits, abribus ═══════════ */
+  const PLATANES = { RN2: 1, RN3: 1, RN4: 1 };
+  /* platane : grand tronc clair tacheté, houppier large (au-dessus de 4,6 m : rien ne touche la chaussée) */
+  function platane(U, x, z, s) {
+    const pl = D.B('core', 'plain'), y0 = sol(x, z);
+    pl.cyl(0.26 * s, 0.36 * s, 5.2 * s, 7, x, y0 + 2.6 * s, z, 0xb8b49a);
+    pl.cyl(0.27 * s, 0.3 * s, 0.9 * s, 7, x, y0 + 1.6 * s, z, 0x8e8a74);
+    pl.cyl(0.24 * s, 0.27 * s, 0.7 * s, 7, x, y0 + 3.6 * s, z, 0x9a957e);
+    const G = [0x4a7a2e, 0x5a8a36, 0x41702a];
+    for (let k = 0; k < 4; k++) {
+      const a = k * 1.7 + x, r = (2.3 + (k % 2) * 0.6) * s;
+      pl.sph(r, r * 0.75, r, 1, x + Math.cos(a) * 1.4 * s, y0 + (7.2 + (k % 2) * 0.8) * s, z + Math.sin(a) * 1.4 * s, G[k % 3], a);
+    }
+    U.col(x, z, 0.75, 0.75);
+  }
+  /* haie basse le long d'un tronçon entre s0 et s1 au décalage off (buissons, collider en segments) */
+  function haieLe(U, e, s0, s1, off) {
+    const pl = D.B('core', 'plain'), GR = [0x3f7a2a, 0x4a8a30, 0x2f6a2c];
+    let prev = null;
+    for (let s = s0, k = 0; s <= s1; s += 2.3, k++) {
+      const q = e.P.pos(s, off);
+      pl.sph(1.25, 0.95, 1.25, 0, q[0], sol(q[0], q[1]) + 0.75, q[1], GR[k % 3], k);
+      if (prev && k % 3 === 0) { RT.segCol(U.walls, prev, q, 0.6); prev = q; } else if (!prev) prev = q;
+    }
+    const fin = e.P.pos(s1, off);
+    if (prev && Math.hypot(fin[0] - prev[0], fin[1] - prev[1]) > 0.5) RT.segCol(U.walls, prev, fin, 0.6);
+  }
+  /* panneau de lieu-dit (blanc, lettres noires), des deux côtés ; abribus (toit, parois, banc) côté droit */
+  const LIEUX = [
+    { e: 'RN3', s: 420, nom: 'Les Tilleuls', abri: true }, { e: 'RN3', s: 760, nom: 'La Croix-Blanche' },
+    { e: 'RN4', s: 150, nom: 'Le Pré-Haut' }, { e: 'RN4', s: 212, nom: 'Saint-Aubin', abri: true }, { e: 'RN4', s: 440, nom: 'Les Combes' },
+    { e: 'RN2', s: 200, nom: 'La Garenne', abri: true }, { e: 'RN2', s: 520, nom: 'Le Moulin Brûlé' },
+    { e: 'RN5', s: 420, nom: 'Les Essarts' }, { e: 'RN5', s: 900, nom: 'La Bergerie', abri: true },
+  ];
+  const lieuDitDessin = nom => (x, w, h) => {
+    x.fillStyle = '#f4f4f0'; x.fillRect(0, 0, w, h);
+    x.strokeStyle = '#111'; x.lineWidth = h * 0.06; x.strokeRect(h * 0.08, h * 0.08, w - h * 0.16, h - h * 0.16);
+    x.fillStyle = '#111'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    let f = h * 0.5; x.font = f + 'px Arial,sans-serif';
+    while (x.measureText(nom).width > w * 0.86 && f > 10) { f -= 2; x.font = f + 'px Arial,sans-serif'; }
+    x.fillText(nom, w / 2, h * 0.54);
+  };
+  function lieuDit(e, s, nom, abri, U) {
+    const t = e.P.tan(s), ry = Math.atan2(t[0], t[1]);
+    for (const sd of [1, -1]) {
+      const q = e.P.pos(s, sd * (e.c.half + 1.6));
+      RT.sign(q[0], q[1], sd > 0 ? ry + PI : ry, 1.8, 0.45, lieuDitDessin(nom), { y: 1.9, texW: 384 });
+    }
+    if (!abri) return;
+    const q = e.P.pos(s + 18, e.c.half + 3.4), L = D.L(D.B('core', 'plain'), q[0], q[1], ry + PI / 2, sol(q[0], q[1]));
+    L.box(3.4, 0.12, 1.6, 0, 2.45, 0, 0x3a4048);                          /* toit */
+    for (const u of [-1.6, 1.6]) L.box(0.08, 2.4, 1.4, u, 1.2, 0, 0x5a6068);   /* montants */
+    L.box(3.3, 2.0, 0.05, 0, 1.3, -0.7, 0x8aa0b0);                          /* fond (vitre teintée) */
+    L.box(2.4, 0.08, 0.4, 0, 0.5, -0.4, 0x8a6a48);                          /* banc */
+    L.box(0.9, 1.3, 0.05, 1.0, 1.25, -0.66, 0xe8d860);                      /* affiche */
+    MWRV.rotBox(U.walls, q, 3.4, 1.6, ry + PI / 2);
+  }
+
+  /* ═══════════ Hameaux traversés par les nationales ═══════════ */
+  const HAMEAUX = [
+    { id: 'saint-aubin', nom: 'Saint-Aubin', e: 'RN4', s0: 225, s1: 365, place: 295 },
+    { id: 'tilleuls', nom: 'Les Tilleuls', e: 'RN3', s0: 300, s1: 420, place: 360 },
+  ];
+  const hameauBox = [];
+  for (const H of HAMEAUX) {
+    const e = RN.edges.find(q => q.id === H.e);
+    if (!e) continue;
+    H.edge = e;
+    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+    for (let s = H.s0; s <= H.s1; s += 10) for (const o of [-34, 34]) {
+      const q = e.P.pos(s, o);
+      x0 = Math.min(x0, q[0]); z0 = Math.min(z0, q[1]); x1 = Math.max(x1, q[0]); z1 = Math.max(z1, q[1]);
+    }
+    H.box = [x0, z0, x1, z1];
+    hameauBox.push(H.box);
+    AIRES.push(H.box);
+  }
+  const dansHameau = (x, z, m) => hameauBox.some(b => x > b[0] - m && x < b[2] + m && z > b[1] - m && z < b[3] + m);
+  const TEINTES = [0xf0e2c4, 0xe8cfa8, 0xf2d8d0, 0xe6dcc8, 0xd8c8a8];
+  for (const H of HAMEAUX) {
+    if (!H.edge) continue;
+    MWR.addUnit({
+      id: 'hameau-' + H.id, box: H.box, region: 'route',
+      build: function* (U) {
+        const e = H.edge, rnd = D.rng(H.s0 * 13 + 7), pl = D.B('core', 'plain');
+        /* maisons des deux côtés, façade sur la route, jardinet et haie ; une boulangerie et un café sur la place */
+        let n = 0;
+        for (const sd of [1, -1]) for (let s = H.s0 + 6; s < H.s1 - 6; s += 15 + rnd() * 4) {
+          if (Math.abs(s - H.place) < 16) continue;
+          const t = e.P.tan(s), w = 10 + rnd() * 3, d = 8 + rnd() * 2, off = sd * (e.c.half + 10 + d / 2);
+          const q = e.P.pos(s, off), axeX = Math.abs(t[0]) > Math.abs(t[1]);
+          const front = axeX ? (sd > 0 ? (t[0] > 0 ? 'N' : 'S') : (t[0] > 0 ? 'S' : 'N')) : (sd > 0 ? (t[1] > 0 ? 'E' : 'W') : (t[1] > 0 ? 'W' : 'E'));
+          const ww = axeX ? w : d, dd = axeX ? d : w, fl = 1 + (rnd() < 0.6 ? 1 : 0);
+          const o = D.H.randomBuilding({ x: q[0], z: q[1], w: ww, d: dd, front, floors: fl });
+          Object.assign(o, { x: q[0], z: q[1], w: ww, d: dd, front, wall: rnd() < 0.5 ? 'stone' : 'plaster', roof: 'gable', shop: false, floors: fl,
+            H: fl * 3 + 0.6, balcony: false, terrace: false, tint: TEINTES[Math.floor(rnd() * TEINTES.length)], shut: [0x3a5a4a, 0x7a2a2a, 0x2a4a7a][n % 3] });
+          D.H.building(o);
+          U.col(q[0], q[1], ww, dd);
+          const g = e.P.pos(s, sd * (e.c.half + 5.2));
+          D.H.hedge(g[0], g[1], w * 0.8, Math.atan2(t[0], t[1]) + PI / 2);
+          if (n === 1 || n === 4) {   /* enseigne de commerce sur la façade côté route */
+            const p = e.P.pos(s, sd * (e.c.half + 9.9));   /* la plaque regarde la route : −sd × (droite de la route) */
+            D.plaque(4, 0.7, p[0], 3.2, p[1], Math.atan2(t[1] * sd, -t[0] * sd), A.signDraw(n === 1 ? 'BOULANGERIE' : 'CAFÉ DU COMMERCE', '',
+              n === 1 ? '#8a4a1a' : '#1a5a3a'), 384);
+          }
+          n++;
+          if (n % 4 === 0) yield;
+        }
+        /* place : fontaine, bancs, tilleuls, chapelle de l'autre côté */
+        const pq = e.P.pos(H.place, e.c.half + 12), t = e.P.tan(H.place), ry = Math.atan2(t[0], t[1]);
+        D.B('core', 'paving').box(20, 0.12, 18, pq[0], 0.06, pq[1], 0xffffff, ry);
+        D.B('core', 'stone').cyl(2.2, 2.4, 0.7, 14, pq[0], 0.47, pq[1], 0xd8ccb0);
+        pl.cyl(0.25, 0.35, 1.8, 8, pq[0], 1.6, pq[1], 0xc8bca0); pl.cyl(1.9, 1.9, 0.06, 14, pq[0], 0.8, pq[1], 0x4a7aa8);
+        U.col(pq[0], pq[1], 4.4, 4.4);
+        for (const [u, v] of [[-7, -6], [7, -6], [-7, 6], [7, 6]]) {
+          const c = Math.cos(ry), sn = Math.sin(ry), x = pq[0] + c * u + sn * v, z = pq[1] - sn * u + c * v;
+          RT.tree(x, z, 1.0, 'r'); U.col(x, z, 0.6, 0.6);
+        }
+        const cq = e.P.pos(H.place, -(e.c.half + 15)), st = D.B('core', 'stone');
+        st.box(8, 6, 13, cq[0], 3, cq[1], 0xe6dcc4, ry); st.box(3.4, 12, 3.4, cq[0], 6, cq[1], 0xe6dcc4, ry);
+        D.B('core', 'tiles').cyl(0, 2.9, 4.5, 4, cq[0], 14.25, cq[1], 0x6a7a8a, 0, 0, PI / 4 + ry);
+        D.B('core', 'roofflat').box(8.6, 0.4, 13.6, cq[0], 6.2, cq[1], 0x7a6a5a, ry);
+        MWRV.rotBox(U.walls, cq, 8, 13, ry);
+        /* lampadaires de la traversée */
+        for (let s = H.s0; s <= H.s1; s += 28) for (const sd of [1, -1]) {
+          const q = e.P.pos(s, sd * (e.c.half + 1.4)), t2 = e.P.tan(s), vx = t2[1] * sd, vz = -t2[0] * sd;
+          pl.cyl(0.09, 0.12, 6, 6, q[0], 3, q[1], 0x3b4349);
+          D.B('core', 'lamph').box(0.35, 0.1, 0.9, q[0] + vx * 0.5, 6.05, q[1] + vz * 0.5, 0xffffff, Math.atan2(vx, vz));
+        }
+        yield;
+      },
+    });
+  }
+
+  /* ═══════════ Ronds-points décorés (îlots des échangeurs) ═══════════ */
+  A.hubExtras = (h, U) => {
+    const pl = D.B('core', 'plain'), rnd = D.rng(h.cx * 3 + h.cz), y = r => 0.4 + 0.5 * Math.max(0, 1 - r / (h.Ri - 1));
+    const FL = [0xe04a5a, 0xf2c230, 0xf08a30, 0xd070c0, 0xf4f0f0, 0x8a4ad0];
+    for (const R of [h.Ri - 3.2, h.Ri - 5]) for (let k = 0; k < 60; k++) {   /* deux couronnes de massifs fleuris */
+      const a = k / 60 * PI * 2, x = h.cx + Math.cos(a) * R, z = h.cz + Math.sin(a) * R;
+      pl.sph(0.55, 0.35, 0.55, 0, x, y(R) + 0.15, z, FL[(k + (R > h.Ri - 4 ? 0 : 3)) % FL.length]);
+    }
+    const c = [h.cx, h.cz], H0 = y(0);
+    if (h.id === 'C') {   /* roue géante : jante et rayons sur un socle */
+      D.B('core', 'stone').cyl(2.6, 3, 1.2, 10, c[0], H0 + 0.6, c[1], 0xd8ccb0);
+      for (let k = 0; k < 16; k++) {
+        const a = k / 16 * PI * 2;
+        pl.box(0.5, 1.6, 0.6, c[0] + Math.cos(a) * 3.6, H0 + 5 + Math.sin(a) * 3.6, c[1], 0x30343a, 0, 0, a + PI / 2);
+      }
+      for (let k = 0; k < 5; k++) pl.box(0.3, 7, 0.3, c[0], H0 + 5, c[1], 0xc8ccd0, 0, 0, k / 5 * PI);
+      pl.cyl(0.6, 0.6, 0.8, 10, c[0], H0 + 5, c[1], 0xc8ccd0, PI / 2);
+    } else if (h.id === 'P') {   /* ancre et coque retournée */
+      pl.box(0.6, 6, 0.6, c[0], H0 + 3, c[1], 0x3a3f46); pl.box(4, 0.5, 0.5, c[0], H0 + 5.2, c[1], 0x3a3f46);
+      for (const sx of [-1, 1]) pl.box(0.5, 2.2, 0.5, c[0] + sx * 1.6, H0 + 0.9, c[1], 0x3a3f46, 0, 0, sx * 0.6);
+      pl.box(3.8, 0.5, 0.5, c[0], H0 + 0.3, c[1], 0x3a3f46);
+    } else if (h.id === 'V') {   /* vieux tracteur sur des bottes de paille */
+      for (let i = 0; i < 3; i++) pl.cyl(0.8, 0.8, 1.2, 10, c[0] - 1.8 + i * 1.8, H0 + 0.8, c[1] + 3, 0xd8c060, 0, PI / 2);
+      const T = D.L(pl, c[0], c[1], 0.6, H0);
+      T.box(1.4, 0.9, 3, 0, 1.1, 0, 0xc02a2a); T.box(1.2, 0.6, 1.0, 0, 1.9, -0.7, 0x30343a);
+      for (const sx of [-1, 1]) {
+        T.rcyl(0.8, 0.8, 0.45, 12, sx * 0.95, 0.8, -0.8, 0x1a1a1c, 0, PI / 2);
+        T.rcyl(0.45, 0.45, 0.3, 10, sx * 0.8, 0.45, 1.0, 0x1a1a1c, 0, PI / 2);
+      }
+    } else if (h.id === 'M') {   /* rochers, sapins et charrette */
+      for (let i = 0; i < 5; i++) {
+        pl.sph(1.6 + rnd(), 1.1 + rnd() * 0.6, 1.5, 0, c[0] + (rnd() - 0.5) * 8, H0 + 0.5, c[1] + (rnd() - 0.5) * 8, 0x8a8478, rnd() * 3);
+      }
+      const T = D.L(D.B('core', 'wood'), c[0] + 3, c[1] - 3, 1.1, H0);
+      T.box(1.6, 0.5, 2.6, 0, 1.0, 0, 0x8a6a48); for (const sx of [-1, 1]) T.rcyl(0.6, 0.6, 0.12, 12, sx * 0.9, 0.6, 0, 0x5a3e28, 0, PI / 2);
+    } else {   /* Les Pins, Est : obélisque de pierre */
+      D.B('core', 'stone').box(2, 1, 2, c[0], H0 + 0.5, c[1], 0xd8ccb0);
+      D.B('core', 'stone').cyl(0.25, 0.7, 7, 4, c[0], H0 + 4.5, c[1], 0xe6dcc4, 0, 0, PI / 4);
     }
   };
 
@@ -20414,7 +20745,7 @@ const MWRD = (() => {
   }
   function vache(U, x, z, ry, rnd) {
     const L = D.L(D.B('core', 'plain'), x, z, ry, sol(x, z)), robe = rnd() < 0.5 ? 0xf2f0ea : 0x8a5a3a, tache = rnd() < 0.5 ? 0x2a2a2a : 0x6a3a22;
-    L.box(0.8, 0.75, 1.7, 0, 1.0, 0, robe); L.box(0.82, 0.4, 0.6, 0, 1.15, 0.2, tache);
+    L.box(0.8, 0.75, 1.7, 0, 1.0, 0, robe); L.box(0.9, 0.4, 0.6, 0, 1.15, 0.2, tache);
     L.box(0.45, 0.45, 0.55, 0, 1.25, 1.05, robe); L.box(0.3, 0.2, 0.15, 0, 1.15, 1.35, 0xe8b8a8);
     for (const [a, b] of [[-0.3, -0.6], [0.3, -0.6], [-0.3, 0.6], [0.3, 0.6]]) L.box(0.14, 0.65, 0.14, a, 0.32, b, robe);
     U.col(x, z, 1.4, 1.4);
@@ -20452,7 +20783,7 @@ const MWRD = (() => {
   }
   function habiller(U, x0, z0, rnd) {
     const pl = D.B('core', 'plain');
-    const n = 2 + Math.floor(rnd() * 2), m = 2 + Math.floor(rnd() * 2);
+    const n = 3 + Math.floor(rnd() * 2), m = 3 + Math.floor(rnd() * 2);   /* parcelles de 80 à 130 m : elles remplissent aussi les abords des routes */
     let fermeFaite = rnd() > 0.35, bois = rnd() < 0.7;
     for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
       const fx0 = x0 + i * CASE / n + 4, fx1 = x0 + (i + 1) * CASE / n - 4, fz0 = z0 + j * CASE / m + 4, fz1 = z0 + (j + 1) * CASE / m - 4;
@@ -20477,8 +20808,27 @@ const MWRD = (() => {
       if (C.pre) {
         cloture(U, fx0 + 1, fz0 + 1, fx1 - 1, fz0 + 1); cloture(U, fx0 + 1, fz1 - 1, fx1 - 1, fz1 - 1);
         cloture(U, fx0 + 1, fz0 + 1, fx0 + 1, cz - 4); cloture(U, fx1 - 1, cz + 4, fx1 - 1, fz1 - 1);
+        /* ondulations : une ou deux buttes herbeuses dans le pré (collider : anneau de segments là où elles dépassent 0,8 m) */
+        const buttes = [];
+        for (let k = 0, nb = 1 + Math.floor(rnd() * 2); k < nb; k++) {
+          const r = 16 + rnd() * 16, h = 3 + rnd() * 5;
+          if (w < 2 * r + 12 || d < 2 * r + 12) continue;
+          const bx = fx0 + r + 6 + rnd() * (w - 2 * r - 12), bz = fz0 + r + 6 + rnd() * (d - 2 * r - 12);
+          if (buttes.some(b => Math.hypot(b[0] - bx, b[1] - bz) < b[2] + r)) continue;
+          D.B('core', 'grass').sph(r, h, r * (0.8 + rnd() * 0.3), 2, bx, y0, bz, C.col, rnd() * 3);
+          const rc = r * 0.8 * Math.sqrt(1 - Math.pow(0.8 / h, 2));
+          for (let i = 0; i < 20; i++) {
+            const a0 = i / 20 * PI * 2, a1 = (i + 1) / 20 * PI * 2;
+            RT.segCol(U.walls, [bx + Math.cos(a0) * rc, bz + Math.sin(a0) * rc], [bx + Math.cos(a1) * rc, bz + Math.sin(a1) * rc], 0.2);
+          }
+          buttes.push([bx, bz, r]);
+        }
         const nv = 3 + Math.floor(rnd() * 5);
-        for (let k = 0; k < nv; k++) vache(U, fx0 + 8 + rnd() * (w - 16), fz0 + 8 + rnd() * (d - 16), rnd() * PI * 2, rnd);
+        for (let k = 0; k < nv; k++) {
+          const vx = fx0 + 8 + rnd() * (w - 16), vz = fz0 + 8 + rnd() * (d - 16);
+          if (buttes.some(b => Math.hypot(b[0] - vx, b[1] - vz) < b[2] + 2)) continue;
+          vache(U, vx, vz, rnd() * PI * 2, rnd);
+        }
       } else if (rnd() < 0.75) {
         if (rnd() < 0.5) haie(U, fx0 + 1, fz0 - 1.5, fx1 - 1, fz0 - 1.5, rnd); else haie(U, fx0 - 1.5, fz0 + 1, fx0 - 1.5, fz1 - 1, rnd);
       }

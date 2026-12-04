@@ -6,7 +6,8 @@ const os = require('os');
 // Mode Mécanicien (le monde : routes, circulation, colliders, décor). Toutes les régions sont d'abord construites (MWR.buildAll).
 //  1. SENS DE CIRCULATION : chaque voie des régions est à droite de l'axe dans son sens de marche, les sens uniques sont parcourus dans le
 //     bon sens, les giratoires tournent dans le sens anti-horaire vu de dessus, les entrées de giratoire tournent à droite, les raccords
-//     se suivent sans trou ; en ville (js/53), une voiture posée dans chaque rue et chaque sens roule à droite.
+//     se suivent sans trou ; en ville (js/53), une voiture posée dans chaque rue et chaque sens roule à droite ; aux nœuds, les chaussées
+//     se rejoignent (deux tronçons : bord à bord ; carrefour : marges couvertes par la placette).
 //  2. AUCUN MUR INVISIBLE : chaque collider fixe (ville et toutes les unités des régions) est comparé à la géométrie visible au-dessus
 //     du sol : il doit être couvert et ne pas déborder de ce qu'on voit (outils-monde.js : couverture, suspects).
 //  3. ROUTES LIBRES : aucune voie (régions et centre-ville) ne touche un collider ; aucune géométrie visible (relief, rochers, falaises,
@@ -31,7 +32,7 @@ module.exports = async function mecaMonde(page, env) {
   const r = await e(() => {
     MWV.setWant(0, 0); MWV.clear();
     __mwr.buildAll();
-    const out = { sens: __monde.sens() };
+    const out = { sens: __monde.sens(), jonctions: __monde.jonctions() };
     /* ville : une voiture par rue et par sens, au milieu d'un pâté de maisons */
     out.ville = [];
     for (const o of [0, 1]) for (let ax = 0; ax < 3; ax++) for (const dir of [1, -1]) {
@@ -58,6 +59,7 @@ module.exports = async function mecaMonde(page, env) {
   console.log('monde', JSON.stringify({ murs: r.nMurs, segments: r.nSeg, ponts: r.ponts, cases: r.cases, bord: r.bord }));
   verifier(!r.sens.length, 'sens de circulation : ' + r.sens.slice(0, 6).join(' ; '));
   verifier(!r.ville.length, 'circulation en ville à gauche : ' + r.ville.join(' ; '));
+  verifier(!r.jonctions.length, 'chaussées qui ne se rejoignent pas : ' + r.jonctions.slice(0, 6).join(' ; '));
   verifier(!r.suspects.length, `${r.suspects.length} collider(s) sans géométrie visible ou plus grands qu'elle : ` + JSON.stringify(r.suspects.slice(0, 4)));
   verifier(!r.bloques.length, `${r.bloques.length} voie(s) bloquée(s) par un collider : ` + JSON.stringify(r.bloques.slice(0, 4)));
   verifier(!r.obstacles.length, `${r.obstacles.length} obstacle(s) visible(s) sur les chaussées : ` + JSON.stringify(r.obstacles.slice(0, 4)));

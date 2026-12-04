@@ -93,10 +93,10 @@ Repère : x vers l'est, z vers le sud, y vers le haut, en mètres. Un cap `ry` v
 | `45r1-meca-region-port.js` | | Région Port-Neuf (zone industrielle et portuaire) |
 | `45r2-meca-region-banlieue.js` | | Région Les Pins (banlieue, centre commercial) |
 | `45r3-meca-region-campagne.js` | | Région Valcombe (village, champs, départementales) |
-| `45r4-meca-region-montagne.js` | | Région Corniche du Mistral (montagne et côte) |
+| `45r4-meca-region-montagne.js` | | Région Corniche du Mistral (montagne et côte) : relief en hauteurs (prés, roche à strates, neige), sapins, murets de pierre, paravalanche |
 | `45rv-meca-raccords.js` | `MWRV` | Raccords : entrées de ville (chaussée qui se resserre, trottoirs, massifs, panneaux d'agglomération, de limitation et de direction), barrières des routes sans issue, clôture et collines du bord du monde |
 | `45rm-meca-carte.js` | `MWRM` | Carte unique : zoom (molette, pincement, + / −), déplacement en glissant, recentrage, itinéraire de guidage tracé sur la carte et la mini-carte |
-| `45rd-meca-decor-regions.js` | `MWRD` | Décor des routes et des campagnes : candélabres, portiques, murs antibruit et ponts de l'autoroute, lignes électriques des nationales, champs, haies, prés, fermes et bosquets entre les régions, couronne de collines à l'horizon |
+| `45rd-meca-decor-regions.js` | `MWRD` | Décor des routes et des campagnes : candélabres, portiques, murs antibruit et ponts de l'autoroute, platanes, haies, lieux-dits, abribus et hameaux traversés (Saint-Aubin, Les Tilleuls) sur les nationales, ronds-points décorés, lignes électriques, champs, haies, prés vallonnés, fermes et bosquets entre les régions, couronne de collines à l'horizon |
 | `53-meca-vie.js` | `MWV` | Piétons et circulation (instanciés, une quinzaine d'appels de dessin) |
 | `53c-meca-voitures-ville.js` | `MWVC` | Carrosserie simplifiée de chaque modèle pour la circulation |
 | `62-meca-police.js` | `MWPOL` | Police : patrouilles, limitations de vitesse et panneaux, infractions, interpellation, amende, permis à points, poursuite |
@@ -233,7 +233,8 @@ Rien n'est construit au démarrage : chaque région se prépare en tranches de q
    (classes : `autoroute`, `nationale`, `dep`, `rue`, `chemin`) ; la région se raccorde à un nœud d'échangeur (`MWRA.hubNode('P','E')`).
    Les voies de circulation, les trottoirs et les limitations de vitesse en découlent. **On roule à droite** : dans `MWRN.CLS`, une voie
    du sens +1 a un décalage positif (à droite du sens a → b), une voie du sens −1 un décalage négatif ; les giratoires tournent dans le
-   sens anti-horaire vu de dessus (angle décroissant, puisque z pointe vers le sud).
+   sens anti-horaire vu de dessus (angle décroissant, puisque z pointe vers le sud). À un nœud qui ne relie que deux tronçons, les chaussées
+   se rejoignent bord à bord (marge nulle) ; à un carrefour, la placette (`MWRN.nodePatch`) couvre les marges.
 4. Enregistrer la région : `MWR.addRegion({id, nom, court, box:[x0,z0,x1,z1], spawn, fogK, mapPolys, build: function*(U){ … yield; … }})`.
    Dans `build`, dessiner avec `MWRN.surface(edge, 0, edge.len)`, les lots du décor (`MWD.B`), `MWD.H.building(…)`, `MWRA.shell / station / bloc`,
    poser les colliders avec `U.col(x, z, w, d)` et **`yield`** entre deux gros morceaux (une tranche ne doit pas dépasser quelques ms).

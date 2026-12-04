@@ -165,7 +165,7 @@
           const x = cx + (rnd() - 0.5) * 50, z = cz + (rnd() - 0.5) * 40;
           if (roadNear(x, z, 4) || zoneNear(x, z, 6)) continue;
           const Lv = D.L(pl, x, z, rnd() * PI * 2, 0), robe = rnd() < 0.5 ? 0xf2f0ea : 0x8a5a3a;
-          Lv.box(0.8, 0.75, 1.7, 0, 1.0, 0, robe); Lv.box(0.82, 0.4, 0.6, 0, 1.15, 0.2, 0x2a2a2a); Lv.box(0.45, 0.45, 0.55, 0, 1.25, 1.05, robe);
+          Lv.box(0.8, 0.75, 1.7, 0, 1.0, 0, robe); Lv.box(0.9, 0.4, 0.6, 0, 1.15, 0.2, 0x2a2a2a); Lv.box(0.45, 0.45, 0.55, 0, 1.25, 1.05, robe);
           for (const [a, b] of [[-0.3, -0.6], [0.3, -0.6], [-0.3, 0.6], [0.3, 0.6]]) Lv.box(0.14, 0.65, 0.14, a, 0.32, b, robe);
           U.col(x, z, 1.4, 1.4);
         }

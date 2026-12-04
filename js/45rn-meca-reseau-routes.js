@@ -123,6 +123,19 @@ const MWRN = (() => {
 
   /* calcule les voies de chaque tronçon et leurs raccords aux carrefours */
   function finish(net) {
+    /* simple jonction de deux tronçons (la départementale qui devient la rue du village…) : ce n'est pas un carrefour, les chaussées se
+       rejoignent bord à bord au nœud (sans cela il restait un trou d'herbe de la somme des deux marges, une dizaine de mètres) ; une petite
+       placette du rayon de la chaussée la plus étroite bouche l'angle quand les deux tronçons ne sont pas alignés (MWRN.nodePatch) */
+    for (const n of net.nodes.values()) {
+      if (n.kind !== 'plain' || n.edges.length !== 2) continue;
+      for (const e of n.edges) {
+        if (e.a === n && e.opt.trimA == null) e.trimA = 0;
+        if (e.b === n && e.opt.trimB == null) e.trimB = 0;
+      }
+      n.patch = true;
+      n.clear = Math.min(...n.edges.map(e => e.c.half));
+      n.jonction = true;
+    }
     for (const e of net.edges) {
       for (const [o, dir] of e.c.lanes) if (!(e.oneway && dir < 0)) edgeLane(net, e, o, dir);
     }
