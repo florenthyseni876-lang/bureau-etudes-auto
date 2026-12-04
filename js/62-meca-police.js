@@ -24,7 +24,7 @@
    Fichiers : js/62n (graphe routier, MWPOLR), js/62v (voitures, gyrophares, sirène, conduite, MWPOLV), js/62i (présence, regard,
    rôles de poursuite, renforts, barrages, recherche, MWPOLIA), ce fichier (règles et déroulement). Limitations : MW.speedLimitAt(x, z)
    (js/64 : routes des régions) sinon une limite par rue (table ci-dessous). js/53 : `MWV.extra` (les voitures de la rue évitent la
-   police) ; les colliders de police sont dans MW.walls (rectangles mobiles `_v`).
+   police) ; les colliders de police sont dans MW.walls (rectangles mobiles `_v`, réserve fixe : la longueur de MW.walls ne change pas).
 
    ═══ API `MWPOL` (aussi `window.__mwpol`) ═══
    MWPOL.limiteAt(x, z)                 limitation de vitesse (km/h) à cet endroit

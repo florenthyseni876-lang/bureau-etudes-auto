@@ -52,16 +52,34 @@ const MWPOLIA = (() => {
 
   /* ═══════════ Unités ═══════════ */
   let idUnite = 0;
+  /* Rectangles mobiles (`_v`) des voitures de police dans MW.walls : une réserve fixe, ajoutée une seule fois. Changer la LONGUEUR de
+     MW.walls fait reconstruire leur grille aux modules qui l'indexent (js/53 : plus de 10 000 colliders avec les régions) ; une
+     patrouille qui apparaît ou disparaît ne fait donc que prendre ou rendre un rectangle (garé loin, hors du monde, quand il est libre). */
+  const rectsLibres = [];
+  function prendreRect() {
+    if (!rectsLibres.length) {
+      for (let i = 0; i < 16; i++) {
+        const r = [1e6, 1e6, 1e6 + 1, 1e6 + 1];
+        r._v = true;
+        rectsLibres.push(r);
+        if (MW.walls) MW.walls.push(r);
+      }
+    }
+    return rectsLibres.pop();
+  }
+  function rendreRect(r) {
+    r[0] = r[1] = 1e6;
+    r[2] = r[3] = 1e6 + 1;
+    rectsLibres.push(r);
+  }
   api.nouvelle = function (x, z, ry, etat) {
     const modele = MWPOLV.MODELES[Math.floor(hasard() * MWPOLV.MODELES.length)];
     const v = MWPOLV.prendre(modele);
     const u = {
       id: ++idUnite, voiture: v, modele, g: v.g, spec: v.spec, ps: v.ps, x, z, ry, v: 0, etat, role: null, lumieres: false,
-      rect: [1e6, 1e6, 1e6 + 1, 1e6 + 1], voie: null, s: 0, suivante: null, chemin: null, ic: 0, dJoueur: 1e9, t: 0,
+      rect: prendreRect(), voie: null, s: 0, suivante: null, chemin: null, ic: 0, dJoueur: 1e9, t: 0,
     };
-    u.rect._v = true;
     u.choisir = choisirPatrouille;
-    if (MW.walls) MW.walls.push(u.rect);
     MW.scene.add(u.g);
     unites.push(u);
     majRect(u);
@@ -73,8 +91,7 @@ const MWPOLIA = (() => {
     MWPOLV.rendre(u.voiture);
     const i = unites.indexOf(u);
     if (i >= 0) unites.splice(i, 1);
-    const j = MW.walls ? MW.walls.indexOf(u.rect) : -1;
-    if (j >= 0) MW.walls.splice(j, 1);
+    rendreRect(u.rect);
     if (u.place) u.place.unite = null;
     u.retiree = true;
   };

@@ -194,7 +194,12 @@ module.exports = async function mecaPolice(page, env) {
 
   // 6. perte de vue : zone de recherche, puis fuite réussie
   const dettes0 = await e(() => __mwpol.etat().dettes);
-  await e(() => { __mw.teleport(-100, 3.2, Math.PI / 2, 0); __mwpol.declencher({ type: 'feu' }, { nimporte: true }); });
+  await e(() => {
+    for (const u of MWPOLIA.unites.slice()) if (u.etat !== 'garee') MWPOLIA.retirer(u);
+    __mw.teleport(-100, 3.2, Math.PI / 2, 0);
+    MWPOLIA.envoyer(-100, 3.2, { derriere: true });
+    __mwpol.declencher({ type: 'feu' }, { nimporte: true });
+  });
   await attendre(800);
   await e(() => __mw.teleport(146.8, 250, 0, 0));   // loin de la zone et des renforts qui y arrivent
   await attendreCondition(page, () => { const a = __mwpol.etat().affaire; return a && !a.vu && a.zone; }, "la police ne perd pas le joueur de vue", 20000);
