@@ -1204,3 +1204,10 @@ html.phone-land .mgz-zones button{padding:3px 6px;font-size:10px}
 .mw-zoom{display:flex;gap:6px;margin-left:auto;margin-right:8px}
 .mw-zoom button{font:700 17px var(--f-b,sans-serif);width:34px;height:30px;color:#10233d;background:#ffc533;border:1px solid #ffc533;border-radius:8px;cursor:pointer}
 .mw-zoom button:hover{background:#ffd666}
+/* atelier : l'encadré de la douille (R) est remonté au-dessus du bouton « Retour » */
+.mgz-on .mg-tools{bottom:132px}
+/* téléphone en paysage : les panneaux d'objectif sont masqués, les boutons de zone forment deux colonnes en haut à gauche,
+   l'encadré de la douille se pose à côté du bouton « Retour » */
+html.phone-land .mgz-on .mw-zones{display:none}
+html.phone-land .mgz-zones{left:6px;right:auto;top:68px;bottom:auto;transform:none;max-width:none;display:grid;grid-template-columns:auto auto;gap:3px}
+html.phone-land .mgz-on .mg-tools{left:190px;right:auto;bottom:104px;top:auto;flex-direction:row;max-width:150px}
