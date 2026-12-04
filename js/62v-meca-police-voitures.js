@@ -691,7 +691,7 @@ const MWPOLV = (() => {
       }
     }
     const choc = MWPHYS.collisions(s, ps, pousseur(u));
-    u.choc = choc && choc.hit ? choc.vitesse : 0;
+    u.impact = choc && choc.hit ? choc.vitesse : 0;   /* contre un mur (u.choc appartient à js/40p : chocs entre véhicules) */
     if (!isFinite(s.x) || !isFinite(s.z)) api.physique(u);
     u.x = s.x;
     u.z = s.z;

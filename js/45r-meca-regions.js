@@ -29,7 +29,7 @@
    MWR.ready()                  vrai quand plus rien n'est en préparation près du joueur ; MWR.stats() {units, built, building, maxSliceMs, walls}
    MWR.teleport(id)             téléporte le joueur au point d'arrivée d'une région ou d'un lieu de MWR.spots (administrateur, tests)
    MWR.spots                    [{id, nom, x, z, ry}] échangeurs, aire de repos et péage
-   MWR.vmFactor()               multiplicateur de vitesse maxi de la voiture (autoroute 1,7 ; nationale 1,3 ; en ville 1) lu par js/40
+   MWR.vmFactor()               multiplicateur selon la route (autoroute 1,7 ; nationale 1,3 ; ville 1) ; plus lu par js/40 (vitesse maxi réelle : js/40m)
    MWR.limitText()              « · limite 130 » affiché près du compteur */
 const MWR = (() => {
   const T = THREE, D = MWD, PI = Math.PI, hyp = Math.hypot;

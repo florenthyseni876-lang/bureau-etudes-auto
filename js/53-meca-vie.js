@@ -397,7 +397,7 @@ function nextCross(c){
  const co=c.o===0?RX:RZ;let best=null;
  for(let k=0;k<3;k++){const dd=c.dir*(co[k]-c.s);if(dd>0&&(!best||dd<best.dd)) best={k,c:co[k],dd};}
  return best;}
-function offCar(c){c.on=false;c.keep=false;c.wall[0]=c.wall[1]=1e6;c.wall[2]=c.wall[3]=1e6+1;
+function offCar(c){c.on=false;c.keep=false;c.choc=null;/* [conduite] écart de choc (js/40p) oublié */c.wall[0]=c.wall[1]=1e6;c.wall[2]=c.wall[3]=1e6+1;
  for(const id in carM.body) zeroM(carM.body[id].instanceMatrix.array,c.i);
  for(let j=0;j<4;j++){zeroM(carM.wheels.instanceMatrix.array,c.i*4+j);zeroM(carM.lights.instanceMatrix.array,c.i*4+j);}
  zeroM(carM.glow.instanceMatrix.array,c.i);}
@@ -655,6 +655,7 @@ function reconcile(){
    la voiture de la rue, si elle est plus légère, est davantage repoussée (déplacement ≈ variation de vitesse × 0,12 s, au plus 1 m). */
 let vitesseAvant=0;
 function repousserVoiture(c){
+ if(c.choc) return; /* [conduite] déjà poussée par js/40p (MWPHYS.chocsVehicules) */
  const etat=MWPHYS.state(pcar.x,pcar.z,pcar.ry);
  etat.u=Math.sign(pcar.speed||vitesseAvant)*Math.max(Math.abs(pcar.speed),Math.abs(vitesseAvant));
  const ca=Math.sin(c.ry),cb=Math.cos(c.ry);
@@ -696,7 +697,7 @@ function onTick(dt){
    carM.glow.visible=night>.04;carM.glow.material.opacity=Math.min(.75,night*.8);}
   buildCircles();
   for(const p of peds) if(p.on){updPed(p,dt);writePed(p);}
-  for(const c of cars) if(c.on){updCar(c,dt);if(c.on) writeCar(c);}
+  for(const c of cars) if(c.on){updCar(c,dt);if(c.on){if(MWPHYS.avancerChoc&&MWPHYS.avancerChoc(c,dt,true)) c.hold=Math.max(c.hold,.3);writeCar(c);}} /* [conduite] écart de choc (js/40p) */
   hitCheck();
   for(const k in pedM) pedM[k].instanceMatrix.needsUpdate=true;
   for(const id in carM.body) carM.body[id].instanceMatrix.needsUpdate=true;
@@ -728,6 +729,10 @@ const api={
  density:h=>[interp(PD,h),interp(CD,h)],
  dump:()=>({g:!!G,tl:!!tlA})};
 api.fleet=()=>fleet.map(m=>({id:m.id,L:m.L,W:m.W,H:m.H,arch:m.arch}));   /* modèles de la circulation (test) */
+/* [conduite] les voitures de la rue sont des véhicules poussables : js/40p répartit les chocs selon les masses */
+if(MWPHYS.ajouterVehicules) MWPHYS.ajouterVehicules({liste:()=>cars,apres:c=>writeCar(c),
+ decrire:(c,d)=>{d.x=c.on&&c.model?c.x:1e9;d.z=c.z;d.ry=c.ry;d.L=c.L;d.W=c.W;d.m=(c.model&&c.model.mass)||1200;
+  d.vx=Math.sin(c.ry)*c.v+(c.choc?c.choc.vx:0);d.vz=Math.cos(c.ry)*c.v+(c.choc?c.choc.vz:0);d.absolu=true;}});
 window.__mwvie=api;
 return api;
 })();

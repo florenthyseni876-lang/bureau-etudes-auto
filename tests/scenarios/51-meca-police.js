@@ -9,7 +9,8 @@ const { attendre, attendreVisible, cliquer, verifier, attendreCondition } = requ
 //  5. SÉQUENCE DE POURSUITE (captures) : excès de vitesse sans patrouille en vue → une patrouille surgit derrière (« REPÉRÉ »),
 //     gyrophares et rétroviseur, refus d'obtempérer (niveau 2), renforts et rôles (suiveur, intercepteur), niveau 3 et barrage,
 //     le joueur s'arrête → plusieurs voitures autour, policier qui marche jusqu'à la portière, amende lourde, fourrière ;
-//  6. perte de vue : zone de recherche sur la carte, puis fuite réussie (avis par courrier) ;
+//  6. perte de vue : zone de recherche sur la carte, puis fuite réussie (avis par courrier) ; le joueur percute une voiture de police
+//     arrêtée : elle est poussée (chocs selon les masses, js/40p) et le choc est verbalisé ;
 //  7. appels de dessin raisonnables avec plusieurs voitures de police.
 // Captures (BEA_CAPTURES, sinon le dossier temporaire) : police-*.png.
 module.exports = async function mecaPolice(page, env) {
@@ -209,6 +210,25 @@ module.exports = async function mecaPolice(page, env) {
   }
   const dettes1 = await e(() => __mwpol.etat().dettes);
   verifier(dettes1 === dettes0 + 1, `un avis par courrier attendu après la fuite (${dettes0} → ${dettes1})`);
+
+  // 6 bis. le joueur percute une voiture de police arrêtée : elle est poussée (chocs selon les masses, js/40p) et le choc est verbalisé
+  const cible = await e(() => {
+    __mw.teleport(146.8, 230, 0, 0);
+    const u = MWPOLIA.nouvelle(146.8, 246, Math.PI / 2, 'radar');
+    return { id: u.id, x: u.x, z: u.z };
+  });
+  await page.keyboard.down('z');
+  await attendreCondition(page, (id) => { const u = MWPOLIA.unites.find(q => q.id === id); return !u || u.heurt || !!__mwpol.etat().affaire; },
+    "la voiture du joueur ne percute pas la voiture de police (elle la traverse ?)", 20000, cible.id);
+  await page.keyboard.up('z');
+  await attendre(1200);
+  const choc = await e((c) => {
+    const u = MWPOLIA.unites.find(q => q.id === c.id), a = __mwpol.etat().affaire;
+    return { pousse: u ? Math.hypot(u.x - c.x, u.z - c.z) : null, infractions: a ? a.infractions : [], pj: __mw.playerCar().z };
+  }, cible);
+  verifier(choc.pj < 246 && choc.pousse > 0.2, `la voiture de police n'est pas poussée par le choc (${JSON.stringify(choc)})`);
+  verifier(choc.infractions.includes('police'), `percuter une voiture de police n'est pas verbalisé (${JSON.stringify(choc)})`);
+  await e(() => __mwpol.reset());
 
   // 7. appels de dessin avec plusieurs voitures de police
   const n = await e(() => new Promise(res => { __mw.teleport(-26, 9, -1.57, 0); setTimeout(() => res(__mw.renderer().info.render.calls), 900); }));

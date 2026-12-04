@@ -422,9 +422,7 @@ const MWPOL = (() => {
         if (affaire.niveau < 5 && affaire.tNiveau > SEUILS[affaire.niveau]) monter('la poursuite se prolonge');
       }
       for (const u of affaire.engagees) {
-        if (u.choc > 3 && u.dJoueur < 6) {
-          u.choc = 0;
-          if (!fauteDuJoueur(u)) continue;
+        if (heurtRecent(u)) {
           if (ajouterInfraction({ type: 'police' }) || affaire.t - (affaire.tChoc || -9) > 6) {
             affaire.tChoc = affaire.t;
             if (affaire.niveau < 2) escalade();
@@ -466,15 +464,12 @@ const MWPOL = (() => {
     }
   }
 
-  /* un choc entre le joueur et une voiture de police est sa faute s'il fonçait sur elle plus vite qu'elle ne venait vers lui */
-  function fauteDuJoueur(u) {
-    const p = joueur();
-    const dx = u.x - p.x;
-    const dz = u.z - p.z;
-    const d = Math.hypot(dx, dz) || 1;
-    const versPolice = (Math.sin(p.ry) * dx + Math.cos(p.ry) * dz) / d * p.speed;
-    const versJoueur = -(Math.sin(u.ry) * dx + Math.cos(u.ry) * dz) / d * u.v;
-    return versPolice > 3 && versPolice > versJoueur + 1;
+  /* le joueur vient de percuter cette voiture de police, par sa faute (js/62i, u.heurt) ; le choc est consommé */
+  function heurtRecent(u) {
+    const h = u.heurt;
+    if (!h) return false;
+    u.heurt = null;
+    return h.faute && performance.now() - h.t < 1500;
   }
 
   function plusProche(pj) {
@@ -885,9 +880,7 @@ const MWPOL = (() => {
     }
     /* choc contre une voiture de police (hors affaire) */
     for (const u of MWPOLIA.unites) {
-      if (u.choc > 3 && u.dJoueur < 6 && !affaire) {
-        u.choc = 0;
-        if (!fauteDuJoueur(u)) continue;
+      if (!affaire && heurtRecent(u)) {
         lancerAffaire(u, [{ type: 'police' }], { niveau: 2 });
         return;
       }

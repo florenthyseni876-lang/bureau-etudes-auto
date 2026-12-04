@@ -76,8 +76,12 @@ Repère : x vers l'est, z vers le sud, y vers le haut, en mètres. Un cap `ry` v
 | Fichier | API | Rôle |
 |---|---|---|
 | `40-meca-monde.js` | `MW` | Socle : ville, joueur, horloge, argent, sauvegarde, interface |
-| `40p-meca-physique.js` | `MWPHYS` | Physique de conduite : masse, traction / propulsion / 4×4, adhérence, freinage, chocs, aides (anti-patinage, correcteur de trajectoire, ABS) |
+| `40m-meca-moteur-boite.js` | `MWGMP` | Groupe motopropulseur : courbe de couple, boîte et passages de rapports, embrayage au départ, inertie, frein moteur, limiteurs, traînée |
+| `40p-meca-physique.js` | `MWPHYS` | Physique de conduite : masse, traction / propulsion / 4×4, adhérence, freinage, aides (anti-patinage, correcteur de trajectoire, ABS), chocs contre les murs et entre véhicules (circulation, police, voiture en panne), performances (0 à 100, vitesse maxi) |
 | `40s-meca-ressenti.js` | `MWFEEL` | Roulis, tangage, crissement, traces de pneus |
+| `40c-meca-cockpit.js` | `MWCOCK` | Habitacle de la vue cockpit : planche de bord, bloc compteurs, console, volant, montants, ciel de toit, rétroviseur (la caisse est masquée dans cette vue) |
+| `40v-meca-vitesse.js` | `MWVIT` | Sensation de vitesse : caméra de conduite (champ de vision, recul, tremblement), vues poursuite / capot / cockpit (touche C au volant), lignes de vitesse, compte-tours et compteur à aiguille |
+| `40w-meca-son-moteur.js` | `MWSON` | Son de la voiture du joueur synthétisé en Web Audio : moteur selon le régime et la charge, passages de rapport, limiteur, électrique, vent, roulement |
 | `45-meca-decor.js` | `MWD` | Socle graphique : matières, textures, qualité graphique, éclairage, ombres |
 | `45b-meca-ville.js` | | Rues, bâtiments, arbres, mobilier urbain, voitures garées |
 | `45c-meca-garages.js` | | Garages : bâtiments, intérieurs, enseignes, ponts élévateurs |
@@ -196,6 +200,15 @@ réparation dès que le joueur a identifié la pièce coupable.
   Sous automate (tests), la police circule mais ne verbalise pas d'elle-même (`MWPOL.reglages.actif`) : un test qui l'étudie l'active.
   Créez-la au démarrage, éteinte (voir la lampe de travail dans `js/47-meca-finition.js`).
 
+### 4.4 bis Régler la conduite d'une voiture
+
+- Les performances viennent de la fiche MWCARS (puissance, couple, régime, carburant, boîte, nombre de rapports, pneus, masse) :
+  `js/40m-meca-moteur-boite.js` calcule la courbe de couple et les rapports, `js/40p-meca-physique.js` le reste. Aucun chiffre de
+  performance n'est saisi à la main : `MWPHYS.performances(MWPHYS.specModele(id))` donne le 0 à 100 et la vitesse maxi, repris par la
+  fiche de la concession (js/42d) et le tuning (js/58). Le scénario `52-meca-performances` les compare aux chiffres constructeur.
+- Un module qui a des véhicules mobiles les rend poussables avec `MWPHYS.ajouterVehicules({liste, decrire, apres})` et appelle
+  `MWPHYS.avancerChoc(v, dt, absolu)` chaque image (voir js/53, js/62, js/63 : quelques lignes marquées `[conduite]`).
+
 ### 4.5 bis Ajouter une panne d'automobiliste, un outil de coffre
 
 - Panne sur la route : tableau `PANNES` de `js/63-meca-depannage.js` (mode `procedure`, `job` ou `remorque`, textes d'indices, gain). Une
@@ -209,7 +222,7 @@ réparation dès que le joueur a identifié la pièce coupable.
 ### 4.6 Ajouter une touche ou un bouton
 
 `MW.on('key', k => { if (k === 'i') … })` et `MW.addButton(id, libellé, fonction)`. Touches déjà prises :
-`E F M H G J U B C T X V R I N`, `Tab`, `Échap`, `1` à `0`, `)` et `=` (inventaire).
+`E F M H G J U B C T X V R I N`, `Tab`, `Échap`, `1` à `0`, `)` et `=` (inventaire). Au volant, `C` change de vue (js/40v) au lieu d'ouvrir la carrière.
 
 ### 4.7 Ajouter une région
 

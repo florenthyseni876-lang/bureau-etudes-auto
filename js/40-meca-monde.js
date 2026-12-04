@@ -59,7 +59,12 @@
    MW.player()          {x,z,ry,inCar,zone (identifiant ou null), zoneObj, pitch}
    MW.teleport(x,z,ry)  déplace le joueur (et sa voiture s'il est dedans)
    MW.playerCar()       {mesh (THREE.Group), x, z, ry, speed (m/s)}
-   MW.drv               {vm (vitesse maxi, m/s), acc, brk, turn, eng} : conduite de la voiture du joueur, réglée par js/58 (tuning) selon les pièces montées
+   MW.drv               {vm (vitesse maxi, m/s ; 0 = celle de la voiture), acc, brk, turn, eng, mass, ch, nm, grip, trac, gc, demul, trainee, appui} :
+                        conduite de la voiture du joueur, réglée par js/58 (tuning) selon les pièces montées (voir js/40p et js/40m)
+   MW.carSpec()         gabarit physique de la voiture du joueur (MWPHYS.spec) ; MW.carDyn() : état dynamique {ax, ay, slip, steer, u, w, r,
+                        rpm, rapport, passage, gaz, choc, inCar} (lecture seule : ressenti, son, compteurs)
+   MW.camVoiture        accroche facultative (js/40v) : fonction (cam, dt, dejaPlacee) appelée chaque image au volant ; si elle renvoie vrai,
+                        elle a placé la caméra (sinon : caméra de poursuite par défaut)
    MW.setMarker(cible,etiquette)  repère jaune sur les cartes et faisceau 3D : cible = id de zone, {x,z} ou null
    MW.setDoor(zoneId,fn)  remplace l'action de la porte (accueil pour un garage) : fn(zone) est appelée avec E ; sans fn, rétablit
                         le panneau « Bientôt »
@@ -76,7 +81,7 @@
    ── Interface ──
    MW.money(dx,motif)   ajoute/retire de l'argent (euros), petit message, historique MW.S.ledger (30 dernières) ; renvoie le solde
    MW.fmt(x)            montant formaté (monnaie du jeu, via moneyF)
-   MW.toast(texte,genre)  message éphémère ; genre 'info'|'good'|'warn'|'crit'
+   MW.toast(texte,genre,cle)  message éphémère ; genre 'info'|'good'|'warn'|'crit' ; cle (facultative) : remplace la bulle de même clé
    MW.panel(titre,html,{onClick,onClose,wide})  panneau modal ; les éléments [data-mw="action"] déclenchent onClick(action,bouton) ;
                         l'action réservée 'close' ferme le panneau ; ouvrir un panneau en remplace un autre.
    MW.closePanel()
@@ -198,9 +203,9 @@ api.zoneAt=(x,y)=>{for(const z of zones){const m=z.interior?0:5;if(Math.abs(x-z.
 /* ── colliders (rectangles alignés sur les axes : [x0,z0,x1,z1]) ── */
 const walls=[];api.walls=walls;/* [vie] colliders partagés avec js/53 (piétons, voitures de la rue) */
 const addCol=(x,z,w,d)=>walls.push([x-w/2,z-d/2,x+w/2,z+d/2]);
-function pushOut(px,pz,r){ // pousse un cercle hors des rectangles ; renvoie {x,z,hit}
+function pushOut(px,pz,r,fixes){ // pousse un cercle hors des rectangles ; renvoie {x,z,hit} ; fixes : ignore les rectangles mobiles (_v, véhicules)
  let hit=false;
- for(let pass=0;pass<2;pass++)for(let i=0;i<walls.length;i++){const w=walls[i];
+ for(let pass=0;pass<2;pass++)for(let i=0;i<walls.length;i++){const w=walls[i];if(fixes&&w._v) continue;
   if(px<w[0]-r||px>w[2]+r||pz<w[1]-r||pz>w[3]+r) continue;
   const cx=Math.max(w[0],Math.min(px,w[2])),cz=Math.max(w[1],Math.min(pz,w[3])),dx=px-cx,dz=pz-cz,d2=dx*dx+dz*dz;
   if(d2>=r*r) continue;hit=true;
@@ -362,7 +367,9 @@ api.removeButton=id=>{const i=btns.findIndex(b=>b.id===id);if(i>=0) btns.splice(
 function hudDom(id){if(!ui) return;let e=ui.zones.querySelector(`[data-h="${id}"]`);const h=hudH[id];
  if(!h){if(e) e.remove();return;}if(!e){e=el('div','mw-z');e.dataset.h=id;ui.zones.appendChild(e);}e.innerHTML=h;}
 api.hud=(id,html)=>{if(html) hudH[id]=html;else delete hudH[id];hudDom(id);};
-api.toast=(t,g)=>{ensureUI();const e=el('div','mw-t '+(g||'info'));e.textContent=t;ui.toasts.appendChild(e);
+api.toast=(t,g,cle)=>{ensureUI();const e=el('div','mw-t '+(g||'info'));e.textContent=t;
+ if(cle){for(const o of ui.toasts.children) if(o.dataset.cle===cle) o.remove();e.dataset.cle=cle;} /* [conduite] une bulle par clé : la nouvelle remplace l'ancienne */
+ ui.toasts.appendChild(e);
  while(ui.toasts.children.length>4) ui.toasts.firstChild.remove();setTimeout(()=>e.remove(),5200);};
 function setPaused(){api.paused=!!(panelSt||mapOpen||sleeping);if(api.paused){keys={};js.x=js.y=0;if(ui) ui.knob.style.transform='';exitLock();}}
 api.releaseLock=()=>exitLock(); /* [MWZ] libère le pointeur sans ouvrir le menu pause */
@@ -500,7 +507,7 @@ function toggleCar(){
  else if(carNear()){P.inCar=true;P.x=S.car.x;P.z=S.car.z;P.ry=S.car.ry;car.v=0;resetPhys();ui.cv.parentNode.classList.add('mw-incar');api.toast('Au volant : Z/S accélérer/freiner, Q/D braquer, espace frein à main. F pour descendre.','info');}
  else api.toast('Votre voiture est trop loin.','info');}
 api.player=()=>({x:P.x,z:P.z,ry:P.ry,inCar:P.inCar,zone:zoneCur?zoneCur.id:null,zoneObj:zoneCur,pitch:P.pitch});
-api.drv={vm:22,acc:1,brk:1,turn:1,eng:1}; /* [tuning] conduite de la voiture du joueur : vitesse maxi (m/s), multiplicateurs d'accélération, de freinage, de braquage, de moteur (js/58) */
+api.drv={vm:0,acc:1,brk:1,turn:1,eng:1}; /* [tuning] conduite de la voiture du joueur : limiteur de vitesse (m/s, 0 = celui du constructeur), multiplicateurs d'accélération, de freinage, de braquage, de moteur (js/58) */
 api.playerCar=()=>{const sp=carSpec();return {mesh:carObj,x:S.car.x,z:S.car.z,ry:S.car.ry,speed:car.v,L:sp.L,W:sp.W};};
 api.teleport=(x,z,ry,pitch)=>{P.x=x;P.z=z;if(ry!=null) P.ry=ry;if(pitch!=null) P.pitch=pitch;/* [MWG] pitch facultatif */if(P.inCar){S.car.x=x;S.car.z=z;if(ry!=null) S.car.ry=ry;car.v=0;resetPhys();}};
 api.setMarker=(t,label)=>{if(!S) return;S.marker=t;S.markerLabel=label||null;placeBeacon();};
@@ -532,24 +539,27 @@ const phys=MWPHYS.state(0,0,0);   /* état dynamique de la voiture du joueur ; l
 let specVoiture=null,specCle='';
 function carSpec(){
  const ud=(carObj&&carObj.userData)||{},d=api.drv;
- /* [régions] sur autoroute et nationale la vitesse maxi de la voiture est relevée (api.vmFactor, js/45r) : en ville elle reste celle d'origine */
- const f=api.vmFactor?api.vmFactor():1,eff=f===1?d:Object.assign({},d,{vm:d.vm*f});
- const cle=[ud.mdl,ud.L,ud.W,ud.WB,eff.vm,d.acc,d.brk,d.turn,d.eng].join('|');
- if(cle!==specCle){specCle=cle;specVoiture=MWPHYS.spec(ud,eff);}
+ /* [conduite] la vitesse maxi est celle de la voiture (puissance, rapports, traînée : js/40m) partout ; api.vmFactor (js/45r) n'est plus lu */
+ const cle=[ud.mdl,ud.L,ud.W,ud.WB,d.vm,d.acc,d.brk,d.turn,d.eng,d.mass,d.ch,d.nm,d.grip,d.trac,d.gc,d.demul,d.trainee,d.appui,d.libre].join('|');
+ if(cle!==specCle){specCle=cle;specVoiture=MWPHYS.spec(ud,d);}
  return specVoiture;}
 api.carSpec=carSpec;
-function resetPhys(){phys.u=phys.w=phys.r=phys.steer=phys.ax=phys.ay=0;}
+function resetPhys(){phys.u=phys.w=phys.r=phys.steer=phys.ax=phys.ay=phys.volant=0;phys.gmp=MWGMP.etat();}
+/* la voiture du joueur rebondit sur les murs fixes ; les véhicules mobiles (rectangles _v) sont traités par MWPHYS.chocsVehicules */
+const pushOutFixe=(x,z,r)=>pushOut(x,z,r,true);
 function drive(dt){
  const [mx,my]=inputVec(),spec=carSpec();
  phys.x=S.car.x;phys.z=S.car.z;phys.ry=S.car.ry;phys.u=car.v;
- MWPHYS.step(phys,spec,{gaz:my,volant:mx,frein:!!keys.brake,aides:api.aides.on},dt);
- const choc=MWPHYS.collisions(phys,spec,pushOut);
+ car.gaz=my;MWPHYS.step(phys,spec,{gaz:my,volant:mx,frein:!!keys.brake,aides:api.aides.on},dt);
+ const chocV=MWPHYS.chocsVehicules(phys,spec); /* [conduite] chocs avec les véhicules mobiles (masses, rotation : js/40p) avant les murs fixes */
+ const choc=MWPHYS.collisions(phys,spec,pushOutFixe);choc.vitesse=Math.max(choc.vitesse,chocV);
  S.car.x=clamp(phys.x,WB.x0,WB.x1);S.car.z=clamp(phys.z,WB.z0,WB.z1);S.car.ry=phys.ry;
  car.v=phys.u;car.steer=phys.steer;car.choc=choc.vitesse;
  P.x=S.car.x;P.z=S.car.z;P.ry=S.car.ry;}
 /* Poignées de test : la voiture du joueur (ou un piéton) posée en (x, z) touche-t-elle un obstacle fixe ? */
 /* État dynamique de la voiture du joueur (lecture seule : roulis, tangage, glissement pour js/40s) */
-api.carDyn=()=>({ax:phys.ax,ay:phys.ay,slip:phys.slip,steer:phys.steer,u:phys.u,w:phys.w,r:phys.r,inCar:P.inCar});
+api.carDyn=()=>({ax:phys.ax,ay:phys.ay,slip:phys.slip,steer:phys.steer,u:phys.u,w:phys.w,r:phys.r,inCar:P.inCar,
+  rpm:phys.gmp?phys.gmp.rpm:0,rapport:phys.gmp?phys.gmp.rapport:1,passage:phys.gmp?phys.gmp.passage:0,gaz:car.gaz||0,choc:car.choc||0}); /* [conduite] régime et rapport (js/40m) pour le son et le compte-tours */
 api.carHits=(x,z,ry)=>{
  const spec=carSpec(),etat=MWPHYS.state(x,z,ry);
  return MWPHYS.cercles(etat,spec).some(c=>pushOut(c.x,c.z,spec.W/2).hit);};
@@ -704,7 +714,8 @@ function frame(t){
  S.player.x=P.x;S.player.z=P.z;S.player.ry=P.ry;S.player.inCar=P.inCar;
  syncCarMesh(api.paused?0:dt);updateZones();updateInteract();
  // caméra
- if(P.inCar){const fx=Math.sin(S.car.ry),fz=Math.cos(S.car.ry),tx=S.car.x-fx*7.5,tz=S.car.z-fz*7.5,k=camInit?1-Math.exp(-7*dt):1;
+ if(P.inCar&&api.camVoiture&&api.camVoiture(cam,dt,camInit)){camInit=true;} /* [conduite] js/40v : caméra de conduite (vitesse, vues capot et cockpit) */
+ else if(P.inCar){const fx=Math.sin(S.car.ry),fz=Math.cos(S.car.ry),tx=S.car.x-fx*7.5,tz=S.car.z-fz*7.5,k=camInit?1-Math.exp(-7*dt):1;
   camPos.x+=(tx-camPos.x)*k;camPos.y=3.4;camPos.z+=(tz-camPos.z)*k;camInit=true;cam.position.copy(camPos);cam.lookAt(S.car.x+fx*5,1.3,S.car.z+fz*5);}
  else{camInit=false;cam.position.set(P.x,api.eyeY||1.7,P.z);cam.rotation.set(P.pitch,P.ry+PI,0);/* [MWG] hauteur des yeux */}
  if(api.camHook){try{api.camHook(cam,dt);}catch(e){api.camHook=null;console.error(e);}} /* [MWZ] vue rapprochée : le module décale la caméra */

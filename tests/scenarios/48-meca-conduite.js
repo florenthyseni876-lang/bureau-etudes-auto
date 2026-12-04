@@ -77,7 +77,8 @@ module.exports = async function mecaConduite(page, env) {
     const pneus = specDe('bmw320d', { grip: 1.2 });
     const lsd = specDe('bmw320d', { trac: .12 });
     const tun = {
-      t50: zeroCinquante(base), t50Allege: zeroCinquante(allege), t50Lsd: zeroCinquante(lsd),
+      // l'allègement se mesure sur le 0 à 100 : de 0 à 50 km/h, une propulsion de 190 ch est limitée par l'adhérence (masse et motricité s'annulent)
+      t50: zeroCinquante(base), t100: zeroCent(base), t100Allege: zeroCent(allege), t50Lsd: zeroCinquante(lsd),
       frein: P.simulerFreinage(base, 50 / 3.6), freinPneus: P.simulerFreinage(pneus, 50 / 3.6),
     };
     // chocs : une voiture légère est plus repoussée qu'une lourde par la même voiture
@@ -112,7 +113,7 @@ module.exports = async function mecaConduite(page, env) {
     `le contre-braquage ne rattrape pas la glisse de la propulsion (dérive finale ${s1(r.contre.wFinal)} m/s)`);
 
   const t = r.tun;
-  verifier(t.t50Allege < t.t50, `l'allègement n'accélère pas la voiture (${s2(t.t50Allege)} s contre ${s2(t.t50)} s)`);
+  verifier(t.t100Allege < t.t100, `l'allègement n'accélère pas la voiture (0 à 100 en ${s2(t.t100Allege)} s contre ${s2(t.t100)} s)`);
   verifier(t.freinPneus < t.frein, `de meilleurs pneus ne raccourcissent pas le freinage (${s1(t.freinPneus)} m contre ${s1(t.frein)} m)`);
   verifier(t.t50Lsd <= t.t50, `l'autobloquant ne fait pas perdre de temps au départ (${s2(t.t50Lsd)} s contre ${s2(t.t50)} s)`);
   verifier(r.chocLeger > r.chocLourd * 1.3,

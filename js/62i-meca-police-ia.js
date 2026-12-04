@@ -36,7 +36,9 @@
    MWPOLIA.voulues()                 nombre de patrouilles voulu (qualité, fluidité, heure)
    MWPOLIA.commissariat              {x, z, places:[{x, z, ry}]} ; MWPOLIA.radars : radars fixes [{x, z, ry, limite}]
    MWPOLIA.dessinerCarte(ctx, X, Y, mini, a)  unités et zone de recherche sur les cartes
-   MWPOLIA.reset()                   retire toutes les unités */
+   MWPOLIA.reset()                   retire toutes les unités
+   Chocs : les unités sont inscrites auprès de MWPHYS.ajouterVehicules (le joueur les percute et les pousse selon les masses) ;
+   u.heurt = {vitesse, faute (du joueur), t} après un choc avec la voiture du joueur ; MWPOLIA.absorberChoc(u) */
 const MWPOLIA = (() => {
   const T = THREE;
   const api = { unites: [] };
@@ -693,6 +695,7 @@ const MWPOLIA = (() => {
       u.chemin = null;
       u.voie = null;
       MWPOLV.physique(u);
+      absorberChoc(u);
     }
     if (!a.engagees.includes(u)) a.engagees.push(u);
   }
@@ -855,6 +858,61 @@ const MWPOLIA = (() => {
     if (u.tRepart > 6 && !dansLeChamp(u.x, u.z)) api.retirer(u);
   }
 
+  /* ═══════════ Chocs avec la voiture du joueur (js/40p, MWPHYS.ajouterVehicules) ═══════════
+     Le joueur percute une voiture de police et la pousse selon les masses. Une voiture conduite par la physique (poursuite, départ)
+     reçoit l'impulsion dans son propre état physique (une seule intégration) ; une voiture garée, arrêtée ou en patrouille sur sa
+     voie glisse avec MWPHYS.avancerChoc. u.heurt garde la trace du choc pour js/62 (faute du joueur ou non). */
+  const MASSE = 1550;
+  const physiquePilote = (u) => !!u.phys && (u.etat === 'poursuite' || u.etat === 'repart');
+
+  /* passe l'écart de choc (u.choc, js/40p) dans l'état physique de l'unité */
+  function absorberChoc(u) {
+    const o = u.choc;
+    const s = u.phys;
+    if (!o || !s) return;
+    s.x = u.x;
+    s.z = u.z;
+    const fx = Math.sin(s.ry);
+    const fz = Math.cos(s.ry);
+    s.u += o.vx * fx + o.vz * fz;
+    s.w = (s.w || 0) + o.vx * fz - o.vz * fx;
+    s.r = (s.r || 0) + o.r;
+    u.choc = null;
+  }
+  api.absorberChoc = absorberChoc;
+
+  if (typeof MWPHYS !== 'undefined' && MWPHYS.ajouterVehicules) {
+    MWPHYS.ajouterVehicules({
+      liste: () => unites,
+      decrire: (u, d) => {
+        const fx = Math.sin(u.ry);
+        const fz = Math.cos(u.ry);
+        let vx = fx * u.v;
+        let vz = fz * u.v;
+        if (physiquePilote(u)) {
+          vx += fz * (u.phys.w || 0);
+          vz -= fx * (u.phys.w || 0);
+        } else if (u.choc) {
+          vx += u.choc.vx;
+          vz += u.choc.vz;
+        }
+        return Object.assign(d, { x: u.x, z: u.z, ry: u.ry, L: u.spec.L, W: u.spec.W, m: MASSE, absolu: u.etat === 'patrouille', vx, vz });
+      },
+      apres: (u, imp) => {
+        /* faute du joueur : l'essentiel de la vitesse de rapprochement venait de lui, pas de la voiture de police */
+        const p = MW.playerCar();
+        const dx = p.x - u.x;
+        const dz = p.z - u.z;
+        const d = Math.hypot(dx, dz) || 1;
+        const versJoueur = (Math.sin(u.ry) * dx + Math.cos(u.ry) * dz) / d * u.v;
+        const vitesse = imp ? imp.vitesse : 0;
+        u.heurt = { vitesse, faute: vitesse > 3 && versJoueur < vitesse * 0.5, t: performance.now() };
+        if (physiquePilote(u)) absorberChoc(u);
+        majRect(u);
+      },
+    });
+  }
+
   /* ═══════════ Boucle ═══════════ */
   let chronoPopulation = 0;
   let tEffets = 0;
@@ -906,6 +964,10 @@ const MWPOLIA = (() => {
       u.t += dt;
       if (u.etat === 'patrouille' && u.voie) conduirePatrouille(u, dt);
       else if (u.etat === 'repart') repartir(u, dt);
+      /* voiture poussée par un choc (glisse, puis son conducteur repart) ; la patrouille reste arrêtée après un choc fort */
+      if (u.choc && !physiquePilote(u) && MWPHYS.avancerChoc) {
+        if (MWPHYS.avancerChoc(u, dt, u.etat === 'patrouille') && u.etat === 'patrouille') u.v = 0;
+      }
       majRect(u);
     }
     const dedans = masquer(p);
