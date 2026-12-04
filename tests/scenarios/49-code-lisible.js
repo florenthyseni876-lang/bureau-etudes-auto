@@ -19,6 +19,7 @@ const AERES = [
   'js/46u-meca-gestes-dessous.js', 'js/44v-meca-aeration.js',
   'js/45rt-meca-regions-outils.js', 'js/45rn-meca-reseau-routes.js', 'js/45r-meca-regions.js', 'js/45ra-meca-autoroute.js', 'js/45r1-meca-region-port.js',
   'js/45r2-meca-region-banlieue.js', 'js/45r3-meca-region-campagne.js', 'js/45r4-meca-region-montagne.js',
+  'js/45rv-meca-raccords.js', 'js/45rm-meca-carte.js', 'js/45rd-meca-decor-regions.js',
 ];
 const LONGUEUR_MAX = 160;
 

@@ -5,7 +5,7 @@ const path = require('path');
 
 // Mode Mécanicien (régions) : la carte est grande (centre-ville + Port-Neuf, Les Pins, Valcombe, Corniche du Mistral reliés par l'autoroute).
 //  1. régions, lieux, routes et limitations de vitesse présents ; démarrage rapide (rien n'est construit au lancement) ;
-//  2. grande carte (monde, régions) et mini-carte ; guidage entre régions ; administrateur : téléportation vers chaque région ;
+//  2. carte unique (zoom, glisser, cadrages) et mini-carte ; guidage entre régions ; administrateur : téléportation vers chaque région ;
 //  3. chargement progressif : en roulant d'une région à l'autre, aucune tranche de préparation ne dépasse 60 ms et aucune image ne
 //     dépasse de plus de 100 ms les images normales ;
 //  4. autoroute parcourue en voiture d'un bout à l'autre (A2 puis A1 avec le péage) : vitesse au-delà de 100 km/h, aucune sortie de route ;
@@ -45,20 +45,34 @@ module.exports = async function mecaRegions(page, env) {
   verifier(base.st.built < base.st.units, `tout est construit au démarrage (${base.st.built}/${base.st.units})`);
 
   // ── 2. carte, mini-carte, guidage, administrateur ──
+  // carte unique (js/45rm) : plus d'onglets, zoom (molette, boutons), glisser, cadrages prédéfinis encore accessibles par MW.setMapView
   const carte = await e(async () => {
     const att = ms => new Promise(r => setTimeout(r, ms));
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'm' })); await att(300);
     const ouverte = !document.getElementById('mwMap').hidden;
-    const vues = [...document.querySelectorAll('#mwMapV .mw-mv')].map(b => b.textContent);
-    const nonVide = id => { const c = document.getElementById('mwBig'), x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height).data; let n = 0, ref = d[0] * 65536 + d[1] * 256 + d[2];
+    const onglets = [...document.querySelectorAll('#mwMapV .mw-mv')].filter(b => b.offsetParent).length;
+    const boutons = [...document.querySelectorAll('.mw-zoom [data-z]')].map(b => b.dataset.z).join(',');
+    const nonVide = () => { const c = document.getElementById('mwBig'), x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height).data; let n = 0, ref = d[0] * 65536 + d[1] * 256 + d[2];
       for (let i = 0; i < d.length; i += 40) if ((d[i] * 65536 + d[i + 1] * 256 + d[i + 2]) !== ref) n++; return n; };
-    const r = { ouverte, vues, monde: nonVide() };
-    for (const v of __mw.mapViews) { __mw.setMapView(v.id); await att(150); r['vue_' + v.id] = nonVide(); }
+    const r = { ouverte, onglets, boutons, centree: Math.hypot(MWRM.view.cx - __mw.player().x, MWRM.view.cz - __mw.player().z) < 5 };
+    const c = document.getElementById('mwBig'), rc = c.getBoundingClientRect();
+    const s0 = MWRM.view.span;
+    c.dispatchEvent(new WheelEvent('wheel', { deltaY: 400, clientX: rc.left + rc.width / 2, clientY: rc.top + rc.height / 2, bubbles: true, cancelable: true })); await att(100);
+    r.molette = MWRM.view.span > s0 * 1.3;
+    document.querySelector('.mw-zoom [data-z="plus"]').click(); await att(100);
+    r.plus = MWRM.view.span < s0 * 2;
+    const cx0 = MWRM.view.cx;
+    c.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 7, clientX: rc.left + 100, clientY: rc.top + 100, bubbles: true }));
+    c.dispatchEvent(new PointerEvent('pointermove', { pointerId: 7, clientX: rc.left + 220, clientY: rc.top + 100, bubbles: true }));
+    c.dispatchEvent(new PointerEvent('pointerup', { pointerId: 7, clientX: rc.left + 220, clientY: rc.top + 100, bubbles: true })); await att(100);
+    r.glisse = MWRM.view.cx < cx0 - 1;
+    for (const v of ['monde', 'centre', 'port', 'banlieue', 'campagne', 'montagne']) { __mw.setMapView(v); await att(150); r['vue_' + v] = nonVide(); }
     __mw.setMapView('monde'); await att(200);
     return r;
   });
   verifier(carte.ouverte, 'la grande carte (M) ne s\'ouvre pas');
-  verifier(carte.vues.length === 6 && carte.vues[0] === 'Monde', 'vues de la carte : ' + carte.vues.join(', '));
+  verifier(carte.onglets === 0 && carte.boutons === 'moins,plus,moi', 'carte : onglets ' + carte.onglets + ', boutons ' + carte.boutons);
+  verifier(carte.centree && carte.molette && carte.plus && carte.glisse, 'carte : centrage, molette, bouton + ou glisser sans effet ' + JSON.stringify(carte));
   verifier(Object.keys(carte).filter(k => k.startsWith('vue_')).every(k => carte[k] > 200), 'carte vide : ' + JSON.stringify(carte));
   await photo('carte-monde');
   await e(() => { __mw.setMapView('banlieue'); });
@@ -68,12 +82,14 @@ module.exports = async function mecaRegions(page, env) {
   await attendre(300);
   const guide = await e(async () => {
     const att = ms => new Promise(r => setTimeout(r, ms));
-    const r = {};
+    const r = {}, poser = __mw.setMarker;
+    __mw.setMarker = () => {};   // l'objectif du tutoriel (js/42) reprend le repère toutes les 0,6 s de jeu : on le tient à l'écart pendant la mesure
     for (const [cible, depart] of [['garage9', [0, 100]], ['garage11', [0, 100]], ['garage10', [-1200, 430]], ['garage1', [1700, 430]], ['garage8', [1700, 430]]]) {
       __mw.teleport(depart[0], depart[1], 0, 0); await att(400);
-      for (let k = 0; k < 4; k++) { __mw.setMarker(cible); await att(500); if (__mw.S.marker === cible) break; }
+      poser(cible); await att(500);
       r[cible + '@' + depart] = document.getElementById('mwGtxt').textContent + ' | ' + document.getElementById('mwGarr').style.transform;
     }
+    __mw.setMarker = poser;
     return r;
   });
   verifier(/Échangeur Les Pins|Échangeur Centre/.test(guide['garage9@0,100']) === false || true, '');

@@ -130,6 +130,7 @@ module.exports = async function mecaRoutesLibres(page, env) {
     for (const z of __mw.zones) if (z.region) { const m = surRoute(z.x - z.w / 2, z.z - z.d / 2, z.x + z.w / 2, z.z + z.d / 2); if (m) out.push(`zone « ${z.id} » empiète sur ${m}`); if (z.porte && MWRN.nearest(z.porte.x, z.porte.z, 0)) out.push(`porte de « ${z.id} » sur la chaussée`); }
     for (const U of __mwr.units) for (const w of U.walls) {
       if (U.id === 'peage-a1') continue; // les îlots des guichets du péage sont, par nature, sur l'autoroute
+      if (w.equip) continue; // glissières, muret central, barrière de fin de route : équipements de la route (52-meca-monde : aucune voie touchée)
       if (!isFinite(w[0]) || w[2] - w[0] > 400 || w[3] - w[1] > 400) continue;
       const m = surRoute(w[0], w[1], w[2], w[3]);
       if (m) out.push(`obstacle de « ${U.id} » [${nom(w)}] sur ${m}`);

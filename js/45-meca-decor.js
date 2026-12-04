@@ -286,7 +286,9 @@ const meshesOf=b=>{const cs=[...b.cells.values()].filter(c=>c.p.length),out=[];l
 D.tris=0;
 D.finish=()=>{const out={core:new T.Group(),detail:new T.Group(),far:new T.Group()};
  for(const b of BATCH.values()){if(b.empty) continue;for(const m of meshesOf(b)) out[b.layer].add(m);}
- BATCH.clear();return out;};
+ /* les lots restent inscrits (vidés) : un module qui garde un lot sous la main (const pl=D.B(…)) après une tranche fermée par « yield 'flush' »
+    continue d'y ajouter des géométries, qui sont fusionnées au finish suivant au lieu d'être perdues (colliders sans maillage) */
+ return out;};
 /* groupe indépendant (éléments ajoutés après la construction, ou mobiles) : fn(B) avec B(nomMatériau) → lot de géométries */
 D.group=fn=>{const bs=new Map(),B=m=>{let b=bs.get(m);if(!b){b=new Batch('dyn:'+m,D.mat(m),'core');bs.set(m,b);}return b;};fn(B);
  const g=new T.Group();for(const b of bs.values()) for(const m of meshesOf(b)) g.add(m);return g;};

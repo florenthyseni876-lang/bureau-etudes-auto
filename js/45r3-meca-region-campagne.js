@@ -57,7 +57,7 @@
           320], [-1370, 320]] }],
     build: function* (U) {
       const rnd = D.rng(7003), pl = D.B('core', 'plain');
-      for (const e of R) { RN.surface(e, 0, e.len); if (e.cls !== 'chemin') A.lamps(e, 60); }
+      for (const e of R) { RN.surface(e, 0, e.len, U.walls); if (e.cls !== 'chemin') A.lamps(e, 60); }
       for (const n of ['va_e', 'va_c', 'va_w', 'va_t1', 'va_t2']) RN.nodePatch(net.nodes.get(n));
       yield;
       /* ── champs : un damier de 100 à 160 m, jamais sur une route, ni dans le village ── */
@@ -101,7 +101,8 @@
         tl.cyl(0, 4.6, 10, 4, x, 27, z + 14, 0x6a7a8a, 0, 0, PI / 4);
         D.B('core', 'roofflat').box(10.6, 0.5, 22.6, x, 9.25, z, 0x7a7a74);
         pl.box(0.3, 3, 0.3, x, 33.5, z + 14, 0x8a7a30);
-        U.col(x, z + 6, 10, 34);
+        U.col(x, z, 10, 22);       /* nef */
+        U.col(x, z + 14, 6, 6);    /* clocher */
       }
       /* ── fermes : maison, grange, silo, bottes de paille ── */
       for (const [fx, fz, ry] of [[-1250, 180, 0], [-1560, 650, 0], [-1240, 610, 0]]) {
@@ -123,6 +124,50 @@
           for (let i = 0; i < 3; i++) { const a = i * PI * 2 / 3 + 0.4; pl.box(0.5, 16, 0.2, wx, 42 + Math.cos(a) * 8, wz + 3 + Math.sin(a) * 0,
               0xf0f0f0, 0, a); }
           U.col(wx, wz, 2, 2);
+        }
+      }
+      yield;
+      /* ── clôtures de bois le long des départementales (colliders en segments), sauf dans le village et aux carrefours ── */
+      const bois = D.B('core', 'wood');
+      for (const e of R) {
+        if (e.cls !== 'dep') continue;
+        for (const sd of [1, -1]) {
+          let prev = null;
+          for (let s = e.trimA + 18; s < e.len - e.trimB - 18; s += 3) {
+            const q = e.P.pos(s, sd * (e.c.half + 2.6));
+            const libre = !(Math.abs(q[0] + 1420) < 105 && Math.abs(q[1] - 430) < 105) && !zoneNear(q[0], q[1], 4);
+            if (!libre) { prev = null; continue; }
+            bois.box(0.14, 1.15, 0.14, q[0], 0.57, q[1], 0x6a4e34);
+            if (prev) {
+              const l = Math.hypot(q[0] - prev[0], q[1] - prev[1]), ry = Math.atan2(q[0] - prev[0], q[1] - prev[1]);
+              for (const y of [0.55, 0.95]) bois.box(0.07, 0.12, l, (q[0] + prev[0]) / 2, y, (q[1] + prev[1]) / 2, 0x8a6a48, ry);
+              RT.segCol(U.walls, prev, q, 0.1);
+            }
+            prev = q;
+          }
+        }
+      }
+      yield;
+      /* ── poteaux électriques le long de la D12, vaches dans les prés ── */
+      {
+        let prev = null;
+        for (const e of [R[0], R[1]]) for (let s = e.trimA + 20; s < e.len - e.trimB - 10; s += 42) {
+          const q = e.P.pos(s, -(e.c.half + 6.5));
+          pl.cyl(0.13, 0.17, 8.5, 6, q[0], 4.25, q[1], 0x6a4e34); pl.box(0.14, 0.14, 1.8, q[0], 8.1, q[1], 0x6a4e34);
+          U.col(q[0], q[1], 0.4, 0.4);
+          if (prev) for (const k of [-0.8, 0, 0.8]) {
+            const l = Math.hypot(q[0] - prev[0], q[1] - prev[1]);
+            pl.box(0.035, 0.035, l, (q[0] + prev[0]) / 2, 7.95, (q[1] + prev[1]) / 2 + k, 0x2a2a2a, Math.atan2(q[0] - prev[0], q[1] - prev[1]));
+          }
+          prev = q;
+        }
+        for (const [cx, cz] of [[-1300, 690], [-1600, 170], [-1290, 260]]) for (let i = 0; i < 5; i++) {
+          const x = cx + (rnd() - 0.5) * 50, z = cz + (rnd() - 0.5) * 40;
+          if (roadNear(x, z, 4) || zoneNear(x, z, 6)) continue;
+          const Lv = D.L(pl, x, z, rnd() * PI * 2, 0), robe = rnd() < 0.5 ? 0xf2f0ea : 0x8a5a3a;
+          Lv.box(0.8, 0.75, 1.7, 0, 1.0, 0, robe); Lv.box(0.82, 0.4, 0.6, 0, 1.15, 0.2, 0x2a2a2a); Lv.box(0.45, 0.45, 0.55, 0, 1.25, 1.05, robe);
+          for (const [a, b] of [[-0.3, -0.6], [0.3, -0.6], [-0.3, 0.6], [0.3, 0.6]]) Lv.box(0.14, 0.65, 0.14, a, 0.32, b, robe);
+          U.col(x, z, 1.4, 1.4);
         }
       }
       yield;

@@ -296,7 +296,7 @@ function garage(z){
   const ba=P(det('plain'),-hx+2.0,-1.2,'door',0);ba.box(1.4,.07,.3,0,.46,0,0x7a5030);ba.box(.07,.46,.3,-.6,.23,0,0x30343a);ba.box(.07,.46,.3,.6,.23,0,0x30343a);
   signPlane(z,-hx+5.5,-.34,2.4,3.6,.9,'back',signDraw({bg:'#f2d200',fg:'#111',t1:'PNEUS -30 %',t2:null,w:1,h:1}));
   signPlane(z,GW/2+1.8,-.33,2.2,1.4,.55,'back',(x,w,h)=>{x.fillStyle='#101418';x.fillRect(0,0,w,h);x.fillStyle='#ff4a3a';x.font='bold '+h*.6+'px Arial';x.textAlign='center';x.textBaseline='middle';x.shadowColor='#ff4a3a';x.shadowBlur=18;x.fillText('OUVERT',w/2,h/2);});
-  const a=loc(hx-1.5,-1.4);addCol(a.x,a.z,1.0,1.0);}
+  const a=loc(hx-1.5,-1.4);addCol(a.x,a.z,.7,.7);}
  if(z.id==='garage2'){
   const pyl=P(core('plain'),-hx-2.6,-1.0,'door',0);pyl.box(1.0,9,.5,0,4.5,0,0x2a5db0);pyl.box(1.1,.2,.6,0,9.1,0,0x1a3c78);
   const tex=signPlane(z,-hx-2.6,-1.0-.27,6.6,.9,3.2,'back',(x,w,h)=>{x.fillStyle='#2a5db0';x.fillRect(0,0,w,h);x.fillStyle='#fff';x.font='bold '+w*.2+'px Arial';x.textAlign='center';x.fillText('V',w/2,h*.28);x.font='bold '+w*.1+'px Arial';x.fillText('VENTOUX',w/2,h*.55);x.font=w*.07+'px Arial';x.fillText('AUTOMOBILES',w/2,h*.7);});
@@ -396,7 +396,7 @@ function other(z){
 for(const z of zones) if(z.type!=='garage'&&z.type!=='terrain'&&!z.region) other(z);
 
 /* ═══════ Terrain industriel à vendre ═══════ */
-{const z=ctx.zones.find(q=>q.id==='terrain');if(z){const d=z._d,L=z.loc,hx=d.w/2,dp=d.d,out={x:-z.n.x,z:-z.n.z},ry=Math.atan2(out.x,out.z);
+{const z=ctx.zones.find(q=>q.id==='terrain');if(z){const d=z._d,L=z.loc,ew=z.side==='E'||z.side==='W',hx=(ew?d.d:d.w)/2,dp=ew?d.w:d.d, /* porte à l'est ou à l'ouest : la façade court selon z (largeur d.d), la profondeur selon x (d.w), comme les murs et colliders de js/40 */out={x:-z.n.x,z:-z.n.z},ry=Math.atan2(out.x,out.z);
  const rb=(B,u0,u1,v0,v1,y0,y1,col)=>{const a=L(u0,v0),b=L(u1,v1);B.box(Math.abs(a.x-b.x),y1-y0,Math.abs(a.z-b.z),(a.x+b.x)/2,(y0+y1)/2,(a.z+b.z)/2,col);};
  const gw=5.2;
  // sol de gravier, mur bas avec grillage, portail
