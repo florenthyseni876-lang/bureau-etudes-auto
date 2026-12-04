@@ -1,16 +1,22 @@
 'use strict';
 /* ───────────── Mode « Mécanicien » — PHYSIQUE DE CONDUITE de la voiture du joueur ─────────────
-   Modèle « bicyclette » à deux essieux, simple mais fidèle dans ses effets :
-     · inertie : la voiture garde sa vitesse, sa dérive et sa rotation d'une image à l'autre ;
-     · adhérence : chaque essieu transmet une force latérale qui sature (tanh) selon l'adhérence des pneus ;
-       le cercle d'adhérence est respecté (freiner ou accélérer fort réduit la force latérale disponible) ;
+   Modèle « bicyclette » à deux essieux, simple mais fidèle dans ses effets, réglé comme un jeu de course arcade-simulation
+   (permissif mais crédible) :
+     · force motrice réelle : moteur, boîte et embrayage de js/40m (MWGMP) ; 0 à 100 km/h et vitesse maxi proches des chiffres
+       constructeur ; plus de vitesse plafonnée par le jeu (seuls les limiteurs constructeur et le mode dégradé d'une panne) ;
+     · inertie : la voiture garde sa vitesse, sa dérive et sa rotation d'une image à l'autre ; les pièces qui tournent
+       (moteur sur les petits rapports, roues) s'ajoutent à la masse en ligne droite ;
+     · adhérence : chaque essieu transmet une force latérale qui sature (tanh) selon l'adhérence des pneus (largeur des pneus de série,
+       pneus de js/58) ; le cercle d'adhérence est respecté (freiner ou accélérer fort réduit la force latérale disponible) ;
+       en ligne droite, les pneus transmettent un peu plus (motricité) ; l'appui des ailerons charge les pneus à haute vitesse ;
      · transfert de charge : au freinage l'avant s'alourdit, à l'accélération l'arrière ; en virage, la charge latérale
        réduit un peu l'adhérence totale ;
      · freinage : couple réparti sur les essieux, limité par l'adhérence (pas de blocage) ;
-     · braquage : angle limité à bas régime (rayon de braquage = empattement / tan(angle)), de plus en plus faible à vitesse élevée ;
+     · braquage : au clavier, le volant tourne progressivement (et revient vite) ; angle limité à haute vitesse ;
      · frein à main : l'essieu arrière perd l'essentiel de son adhérence (dérive) ;
-     · chocs : la caisse est un rectangle (longueur × largeur du modèle) approché par trois cercles ; le rebond est doux
-       (restitution 0,2) et fait tourner la voiture selon le point d'impact.
+     · chocs : la caisse est un rectangle (longueur × largeur du modèle) approché par trois cercles contre les murs ; rebond doux
+       (restitution 0,2) ; contre les autres véhicules (circulation, police, voiture en panne), choc entre deux rectangles orientés :
+       impulsion répartie selon les masses, rotation si le choc est décentré, glissade freinée de la voiture percutée.
 
    Conventions (repère de js/40) : x vers l'est, z vers le sud ; le cap `ry` est l'angle de l'avant (sin ry, cos ry) ;
    la gauche de la voiture est (cos ry, −sin ry). `u` = vitesse vers l'avant (m/s), `w` = vitesse latérale vers la gauche (m/s),
@@ -18,26 +24,30 @@
 
    ═══ API `MWPHYS` (aussi `window.__mwphys`) ═══
    MWPHYS.spec(userData, drv)          gabarit physique d'une voiture : userData = celui de MW.carMesh ({L, W, H, WB, mdl, kind}),
-                                        drv = réglages de MW.drv (js/58, tuning) : {vm, acc, brk, turn, eng} et, si présents,
-                                        {mass (kg, allègement compris), ch (puissance), grip (adhérence des pneus), trac (autobloquant),
-                                        gc (garde au sol en cm)}
-                                        → {m (kg), puissance (W), L, W, WB, a, b, Iz, h, vm, brk, mu, traction, lsd, deltaMax, …}
-                                        La MASSE, la PUISSANCE et la TRANSMISSION (traction, propulsion, quatre roues motrices) de la fiche
-                                        MWCARS décident de l'accélération, du freinage, de l'inertie en virage et du comportement à la limite.
-   MWPHYS.state(x, z, ry)              état initial {x, z, ry, u, w, r, steer, ax, ay}
+                                        drv = réglages de MW.drv (js/58, tuning) : {vm (limiteur, m/s ; 0 = constructeur), acc, brk, turn, eng}
+                                        et, si présents, {mass (kg), ch, nm, grip (adhérence des pneus, 1 = série), trac (autobloquant),
+                                        gc (garde au sol en cm), demul (rapports), trainee, appui, libre (bridage supprimé)}
+                                        → {m (kg), puissance (W), gmp (groupe js/40m), L, W, WB, a, b, Iz, h, vm, brk, mu, appui, traction, lsd, …}
+   MWPHYS.specModele(id, drv)          même chose pour un modèle du catalogue MWCARS, sans voiture construite
+   MWPHYS.state(x, z, ry)              état initial {x, z, ry, u, w, r, steer, volant, ax, ay, slip, gmp:{rapport, rpm, passage}}
    MWPHYS.step(s, p, entree, dt)       fait avancer l'état de dt secondes ; entree = {gaz (−1..1), volant (−1..1, droite positive),
                                         frein (frein à main, vrai/faux), aides (vrai par défaut)} ; s.slip (0..1+) = glissement des pneus
-                                        à la limite. Aides à la conduite (désactivables dans le menu du jeu) : anti-patinage (la puissance
-                                        est réduite en virage pour garder de l'adhérence latérale), correcteur de trajectoire (un couple de
-                                        lacet ramène la voiture vers la trajectoire voulue par le volant) et freinage stable en ligne droite
-                                        (ABS : jamais de blocage, lacet amorti). Sans aides, la propulsion survire à la limite et se rattrape
-                                        au contre-braquage. Le volant est filtré (un appui sur une touche n'est pas un coup sec) et sa
-                                        vitesse de rotation diminue quand la voiture roule vite.
+                                        à la limite. Aides à la conduite (désactivables dans le menu du jeu) : anti-patinage (l'essieu moteur
+                                        ne reçoit que l'adhérence que le virage demandé lui laisse : on accélère en courbe, jamais de blocage),
+                                        correcteur de trajectoire (un couple de lacet ramène la voiture vers la trajectoire voulue) et freinage
+                                        stable en ligne droite (ABS). Sans aides, la propulsion survire à la limite et se rattrape au
+                                        contre-braquage.
+   MWPHYS.performances(p)              {t100, t50 (s), vmax (km/h)} mesurés en ligne droite (fiches de js/42d, banc de js/58, tests)
    MWPHYS.cercles(s, p)                3 cercles {x, z} de rayon p.W / 2 qui recouvrent le rectangle de la caisse
-   MWPHYS.collisions(s, p, pousser)    repousse la voiture hors des obstacles ; pousser(x, z, r) → {x, z, hit} (comme pushOut de js/40) ;
+   MWPHYS.collisions(s, p, pousser)    repousse la voiture hors des obstacles fixes ; pousser(x, z, r) → {x, z, hit} (comme pushOut de js/40) ;
                                         applique le rebond ; renvoie {hit, vitesse (vitesse d'approche de l'impact le plus fort)}
-   MWPHYS.chocVoiture(s, p, autre)     choc entre la voiture s et une autre {x, z, vx, vz, m} : répartit l'impulsion selon les masses (la plus légère
-                                        est davantage repoussée) ; renvoie {dvx, dvz, vitesse} (variation de vitesse de l'autre) ou null
+   MWPHYS.ajouterVehicules(f)          inscrit des véhicules poussables : f = {liste(), decrire(v, d), apres(v, choc)} (voir la section
+                                        « Chocs entre véhicules ») ; MWPHYS.retirerVehicules(f) ; MWPHYS.nombreFournisseurs()
+   MWPHYS.chocsVehicules(s, p)         chocs de la voiture du joueur contre tous les véhicules inscrits (js/40, avant les murs) → vitesse d'impact
+   MWPHYS.avancerChoc(v, dt, absolu)   fait vivre l'écart de choc v.choc d'un véhicule poussé (glissade, rotation, retour sur la voie) ;
+                                        renvoie vrai tant que son conducteur doit rester arrêté (plus de 30 s après un choc fort)
+   MWPHYS.pousser(v, choc, absolu)     applique un choc {dvx, dvz, dr, sx, sz, vitesse} à un véhicule inscrit
+   MWPHYS.chocVoiture(s, p, autre)     ancien choc ponctuel avec une voiture {x, z, vx, vz, m} (gardé pour js/53) → {dvx, dvz, vitesse} ou null
    MWPHYS.rectangle(s, p, marge)       rectangle orienté de la caisse {cx, cz, fx, fz, lx, lz, demiL, demiW}
    MWPHYS.distanceRectangle(rect, x, z) distance d'un point à la caisse (0 à l'intérieur)
    MWPHYS.repousserPoint(rect, x, z, r) repousse un disque (le joueur à pied) hors de la caisse → {x, z, hit}
@@ -45,6 +55,7 @@
    MWPHYS.simulerRayon(p, v)           rayon (m) du cercle décrit à vitesse constante v (m/s), volant à fond */
 const MWPHYS = (() => {
   const G = 9.81;
+  const MOTRICITE = 1.15;
   const api = {};
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -70,9 +81,16 @@ const MWPHYS = (() => {
     return fiche.drive === 'rwd' ? 0.53 : 0.60;
   }
 
+  /* adhérence de série selon la largeur des pneus : 0,95 pour un 195, environ 1,1 pour un 275 de sportive */
+  function adherencePneus(fiche) {
+    const m = /^(\d+)\//.exec((fiche && (fiche.tyreR || fiche.tyre)) || '');
+    const largeur = m ? +m[1] : 195;
+    return clamp(0.95 + (largeur - 195) * 0.002, 0.92, 1.12);
+  }
+
   api.spec = function (userData, drv) {
     const ud = Object.assign({}, PARAMETRES_DEFAUT, userData || {});
-    const reglages = Object.assign({ vm: 22, acc: 1, brk: 1, turn: 1, eng: 1 }, drv || {});
+    const reglages = Object.assign({ vm: 0, acc: 1, brk: 1, turn: 1, eng: 1 }, drv || {});
     let fiche = null;
     try {
       fiche = ud.mdl ? MWCARS.get(ud.mdl) : null;
@@ -86,17 +104,23 @@ const MWPHYS = (() => {
     const a = WB * (1 - avant);
     const b = WB - a;
     const traction = fiche && fiche.drive ? fiche.drive : 'fwd';
-    /* adhérence : celle des pneus (js/58) ; à défaut, déduite des multiplicateurs de braquage et de freinage */
+    /* adhérence : celle des pneus (js/58, 1 = pneus de série) ; à défaut, déduite des multiplicateurs de braquage et de freinage */
+    const serie = adherencePneus(fiche);
     const mu = reglages.grip
-      ? clamp(0.95 * reglages.grip, 0.7, 1.6)
-      : clamp(1 + 0.22 * (reglages.turn - 1) + 0.1 * (reglages.brk - 1), 0.7, 1.5);
+      ? clamp(serie * reglages.grip, 0.7, 1.6)
+      : clamp(serie * (1 + 0.22 * (reglages.turn - 1) + 0.1 * (reglages.brk - 1)), 0.7, 1.5);
     /* centre de gravité : plus bas si la caisse est abaissée (js/58) */
     const gcFiche = fiche && fiche.gc ? fiche.gc * 100 : null;
     const decalageGc = reglages.gc != null && gcFiche != null ? (reglages.gc - gcFiche) / 100 : 0;
+    /* groupe motopropulseur réel (js/40m) ; sans fiche (anciens tests), une voiture moyenne de cette puissance */
+    const ficheGmp = fiche || { mass: masse, eng: { ch: chevaux, nm: chevaux * 1.7, rpm: 6000, fuel: 'essence' }, gb: 'man', gears: 5, kind: ud.kind };
+    const reglagesGmp = Object.assign({}, reglages, { ch: chevaux, mass: masse, eng: reglages.eng * (reglages.ch ? 1 : reglages.acc) });
+    const gmp = MWGMP.creer(ficheGmp, reglagesGmp, null);
     return {
       m: masse,
-      puissance: chevaux * 735.5 * 0.88 * Math.max(0.05, reglages.eng) * (reglages.ch ? 1 : reglages.acc),   /* js/58 donne déjà la puissance réelle */
+      puissance: gmp.pMax,
       rapportPuissance: chevaux / (masse / 1000),
+      gmp,
       L: ud.L,
       W: ud.W,
       H: ud.H,
@@ -105,9 +129,10 @@ const MWPHYS = (() => {
       b,
       Iz: masse * (ud.L * ud.L + ud.W * ud.W) / 12 * 1.15,
       h: clamp(Math.max(0.45, ud.H * 0.34) + decalageGc, 0.35, 0.8),
-      vm: reglages.vm,
+      vm: gmp.vLimite,
       brk: reglages.brk,
       mu,
+      appui: reglages.appui || 0,
       lsd: clamp(reglages.trac || 0, 0, 0.3),
       raideur: 11 * clamp(reglages.turn, 0.7, 1.8),
       sousVirage: 1.18,   /* l'essieu arrière est un peu plus raide : la voiture sous-vire (stable) à la limite */
@@ -116,7 +141,13 @@ const MWPHYS = (() => {
     };
   };
 
-  api.state = (x, z, ry) => ({ x, z, ry, u: 0, w: 0, r: 0, steer: 0, ax: 0, ay: 0, slip: 0 });
+  /* gabarit d'un modèle du catalogue, sans voiture construite (tests, fiches de la concession, banc de js/58) */
+  api.specModele = function (id, drv) {
+    const f = MWCARS.get(id);
+    return api.spec({ L: f.L, W: f.W, H: f.H, WB: f.WB, mdl: f.id, kind: f.kind }, drv);
+  };
+
+  api.state = (x, z, ry) => ({ x, z, ry, u: 0, w: 0, r: 0, steer: 0, ax: 0, ay: 0, slip: 0, volant: 0, gmp: MWGMP.etat(), fyAv: 0, fyAr: 0 });
 
   /* ═══════════ Efforts des pneus ═══════════ */
   /* force latérale d'un essieu : saturante, avec cercle d'adhérence (la part déjà prise par l'effort longitudinal est retirée) */
@@ -146,76 +177,109 @@ const MWPHYS = (() => {
     return correction;
   }
 
+  /* volant : au clavier (−1, 0 ou 1), il tourne progressivement comme dans un jeu de course ; il revient et contre-braque plus vite */
+  function suivreVolant(s, entree, h) {
+    const cible = clamp(entree.volant, -1, 1);
+    const actuel = s.volant || 0;
+    const revient = Math.abs(cible) < Math.abs(actuel) || cible * actuel < 0;
+    const vitesse = revient ? 7 : 3.4;
+    s.volant = actuel + clamp(cible - actuel, -vitesse * h, vitesse * h);
+  }
+
+  /* force motrice demandée aux roues (N) : groupe motopropulseur de js/40m, ou marche arrière */
+  function forceMotrice(s, p, entree, h) {
+    const u = s.u;
+    if (!s.gmp) {
+      s.gmp = MWGMP.etat();
+    }
+    const res = MWGMP.force(p.gmp, s.gmp, u, entree.gaz, h);
+    if (entree.gaz > 0.05 && u > -0.3) {
+      return { f: res.f, masse: res.masse, moteur: true };
+    }
+    if (entree.gaz < -0.05 && u <= 0.4) {
+      /* marche arrière : lente, limitée à une vingtaine de km/h */
+      const f = -p.m * 2.6 * -entree.gaz * (1 - Math.min(1, Math.abs(Math.min(u, 0)) / 6));
+      return { f, masse: res.masse, moteur: true };
+    }
+    /* pied levé : frein moteur, seulement en avançant et sans frein de service */
+    return { f: entree.gaz < -0.05 ? 0 : res.f, masse: res.masse, moteur: false };
+  }
+
+  /* anti-patinage (aides) : l'essieu moteur ne reçoit que l'adhérence que le virage lui laisse (cercle d'adhérence) ;
+     on accélère donc en courbe tant que les pneus ont de la marge, et toujours au moins un peu (aucun blocage) */
+  function plafondAntiPatinage(limite, fyDemande) {
+    const reste = Math.sqrt(Math.max(0, limite * limite - fyDemande * fyDemande));
+    return Math.max(reste * 0.98, 0.3 * limite);
+  }
+
   /* un sous-pas d'intégration (h court : 4 ms) */
   function sousPas(s, p, entree, h) {
     const u = s.u;
     const vitesseAbs = Math.abs(u);
     const sens = u >= -0.2 ? 1 : -1;
+    const aides = entree.aides !== false;
 
-    /* braquage : cible dépendant de la vitesse, vitesse de rotation du volant limitée */
+    /* braquage : cible dépendant de la vitesse, vitesse de rotation des roues limitée */
     /* à pleine butée, l'accélération latérale visée reste proche de l'adhérence (≈ 0,8 g) à toutes les vitesses */
     const deltaMax = p.deltaMax * p.mu / (1 + Math.pow(vitesseAbs / 7, 2));
-    s.volant = (s.volant || 0) + (entree.volant - (s.volant || 0)) * Math.min(1, h * 8);
+    suivreVolant(s, entree, h);
     const cible = -s.volant * deltaMax;
-    const pas = (Math.abs(cible) < Math.abs(s.steer) ? 4.5 : 2.6) * h / (1 + vitesseAbs / 15);
-    const aides = entree.aides !== false;
+    const pas = (Math.abs(cible) < Math.abs(s.steer) ? 4.5 : 3) * h / (1 + vitesseAbs / 25);
     s.steer += clamp(cible - s.steer, -pas, pas);
     const delta = s.steer;
 
-    /* charges sur les essieux : transfert longitudinal (frein, accélération) et réduction d'adhérence en virage */
+    /* charges sur les essieux : transfert longitudinal (frein, accélération), appui des ailerons, réduction d'adhérence en virage */
+    const appui = 1 + p.appui * 2.2 * Math.min(1.6, (u * u) / 1600);
     const fzAvant0 = p.m * G * p.b / p.WB;
     const fzArriere0 = p.m * G * p.a / p.WB;
     const transfert = p.m * s.ax * p.h / p.WB;
-    const fzAvant = clamp(fzAvant0 - transfert, 0.15 * fzAvant0, 2 * fzAvant0);
-    const fzArriere = clamp(fzArriere0 + transfert, 0.15 * fzArriere0, 2 * fzArriere0);
+    const fzAvant = clamp(fzAvant0 - transfert, 0.15 * fzAvant0, 2 * fzAvant0) * appui;
+    const fzArriere = clamp(fzArriere0 + transfert, 0.15 * fzArriere0, 2 * fzArriere0) * appui;
     const chargeLaterale = Math.min(1, Math.abs(s.ay) / (p.mu * G));
     const muEffectif = p.mu * (1 - 0.08 * chargeLaterale * chargeLaterale);
     const muArriere = muEffectif * (entree.frein ? 0.32 : 1);
-
-    /* efforts longitudinaux demandés */
-    let fxAvant = 0;
-    let fxArriere = 0;
-    if (entree.gaz > 0.05 && u > -0.3) {
-      /* force motrice : couple limité à bas régime (selon le rapport poids/puissance), puis puissance constante P / v ;
-         la vitesse maxi du jeu ferme progressivement la courbe */
-      const aCouple = 2.6 + 0.012 * p.rapportPuissance;
-      const fCouple = p.m * aCouple * Math.min(1.4, 0.55 + 0.45 * p.vm / 22);
-      const fPuissance = p.puissance * 0.88 / Math.max(u, 1.5);
-      const fermeture = 1 - Math.pow(clamp(u / p.vm, 0, 1), 3);
-      let demande = Math.min(fCouple, fPuissance) * fermeture * entree.gaz;
-      if (aides) {
-        /* anti-patinage : en virage, une partie de l'adhérence est réservée à la force latérale */
-        const virage = clamp(Math.abs(s.steer) / 0.08, 0, 1) * lisse(4, 8, vitesseAbs);
-        demande *= 1 - 0.55 * virage;
-      }
-      /* répartition : traction (avant), propulsion (arrière), quatre roues motrices (40 / 60) */
-      const rep = p.traction === 'awd' ? [0.4, 0.6] : p.traction === 'rwd' ? [0, 1] : [1, 0];
-      /* autobloquant : la roue qui patine transmet moins mal → meilleure motricité de l'essieu moteur */
-      const motricite = 1 + p.lsd * 1.5;
-      fxAvant = Math.min(demande * rep[0], motricite * muEffectif * fzAvant);
-      fxArriere = Math.min(demande * rep[1], motricite * muArriere * fzArriere);
-    } else if (entree.gaz < -0.05) {
-      if (u > 0.4) {
-        const aFrein = 10.2 * p.brk * Math.pow(1250 / p.m, 0.3) * -entree.gaz;   /* les gros freins d'une voiture lourde fatiguent plus vite */
-        const demande = p.m * aFrein;
-        fxAvant = -Math.min(demande * 0.62, muEffectif * fzAvant);
-        fxArriere = -Math.min(demande * 0.38, muArriere * fzArriere);
-      } else {
-        const demande = p.m * 2.6 * -entree.gaz * (1 - Math.min(1, Math.abs(Math.min(u, 0)) / 6));
-        fxAvant = (p.traction === 'rwd' ? 0 : -1) * Math.min(demande, muEffectif * fzAvant);
-        fxArriere = (p.traction === 'fwd' ? 0 : -1) * Math.min(demande, muArriere * fzArriere);
-      }
-    }
-    if (entree.frein) {
-      fxArriere -= Math.sign(u) * Math.min(p.m * 6, 0.9 * fzArriere) * Math.min(1, vitesseAbs / 0.5);
-    }
-    /* résistance au roulement et à l'air (la vitesse maxi vient surtout de la courbe moteur) */
-    const resistance = (0.012 * p.m * G + 0.4 * u * Math.abs(u)) * Math.sign(u) * Math.min(1, vitesseAbs / 0.3);
 
     /* angles de dérive des pneus ; en dessous de 1,5 m/s le modèle cinématique prend le relais (voir plus bas) */
     const uRef = sens * Math.max(vitesseAbs, 1.5);
     const alphaAvant = Math.atan2(s.w + p.a * s.r, Math.abs(uRef)) * sens - delta * sens;
     const alphaArriere = Math.atan2(s.w - p.b * s.r, Math.abs(uRef)) * sens;
+
+    /* efforts longitudinaux */
+    let fxAvant = 0;
+    let fxArriere = 0;
+    const moteur = forceMotrice(s, p, entree, h);
+    if (moteur.f !== 0) {
+      /* répartition : traction (avant), propulsion (arrière), quatre roues motrices (40 / 60) */
+      const rep = p.traction === 'awd' ? [0.4, 0.6] : p.traction === 'rwd' ? [0, 1] : [1, 0];
+      /* autobloquant : la roue intérieure patine moins → meilleure motricité de l'essieu moteur */
+      /* les pneus transmettent un peu plus d'effort en ligne droite qu'en dérive (glissement optimal ≈ 10 %) */
+      const motricite = MOTRICITE * (1 + p.lsd * 1.5);
+      let plafondAv = motricite * muEffectif * fzAvant;
+      let plafondAr = motricite * muArriere * fzArriere;
+      if (aides && moteur.f > 0) {
+        /* adhérence latérale nécessaire : celle du virage demandé par le volant, ou celle déjà utilisée si elle est plus grande */
+        const ayVoulue = u * u * Math.abs(Math.tan(delta)) / (p.WB * (1 + 0.0009 * u * u));
+        const fyAv = Math.max(Math.abs(forceLaterale(p.raideur, fzAvant, alphaAvant, 0, muEffectif)), p.m * ayVoulue * p.b / p.WB);
+        const fyAr = Math.max(Math.abs(forceLaterale(p.raideur * p.sousVirage, fzArriere, alphaArriere, 0, muArriere)), p.m * ayVoulue * p.a / p.WB);
+        plafondAv = Math.min(plafondAv, motricite * plafondAntiPatinage(muEffectif * fzAvant, fyAv));
+        plafondAr = Math.min(plafondAr, motricite * plafondAntiPatinage(muArriere * fzArriere, fyAr));
+      }
+      const signe = Math.sign(moteur.f);
+      fxAvant = signe * Math.min(Math.abs(moteur.f) * rep[0], plafondAv);
+      fxArriere = signe * Math.min(Math.abs(moteur.f) * rep[1], plafondAr);
+    }
+    if (entree.gaz < -0.05 && u > 0.4) {
+      const aFrein = 10.2 * p.brk * Math.pow(1250 / p.m, 0.3) * -entree.gaz;   /* les gros freins d'une voiture lourde fatiguent plus vite */
+      const demande = p.m * aFrein;
+      fxAvant = -Math.min(demande * 0.62, muEffectif * fzAvant);
+      fxArriere = -Math.min(demande * 0.38, muArriere * fzArriere);
+    }
+    if (entree.frein) {
+      fxArriere -= Math.sign(u) * Math.min(p.m * 6, 0.9 * fzArriere) * Math.min(1, vitesseAbs / 0.5);
+    }
+    /* résistance au roulement et à l'air (traînée réelle de la caisse, js/40m) */
+    const resistance = MWGMP.trainee(p.gmp, p.m, u) * Math.sign(u) * Math.min(1, vitesseAbs / 0.3);
+
     s.slip = Math.max(Math.abs(alphaAvant), Math.abs(alphaArriere)) / (muEffectif / p.raideur);
     const fyAvant = forceLaterale(p.raideur, fzAvant, alphaAvant, fxAvant, muEffectif);
     const fyArriere = forceLaterale(p.raideur * p.sousVirage, fzArriere, alphaArriere, fxArriere, muArriere);
@@ -224,7 +288,9 @@ const MWPHYS = (() => {
     const sd = Math.sin(delta);
     const forceAvantX = fxAvant * cd - fyAvant * sd;
     const forceAvantY = fyAvant * cd + fxAvant * sd;
-    const accU = (forceAvantX + fxArriere - resistance) / p.m + s.w * s.r;
+    /* inertie des pièces qui tournent : elle freine les changements de vitesse, pas les virages */
+    const masseLongi = p.m + (moteur.moteur || entree.gaz >= -0.05 ? moteur.masse : 0);
+    const accU = (forceAvantX + fxArriere - resistance) / masseLongi + s.w * s.r;
     const accW = (forceAvantY + fyArriere) / p.m - u * s.r;
     let accR = (p.a * forceAvantY - p.b * fyArriere) / p.Iz;
     if (aides && vitesseAbs > 4) {
@@ -418,6 +484,211 @@ const MWPHYS = (() => {
     return { hit: touche, vitesse: meilleur };
   };
 
+  /* ═══════════ Chocs entre véhicules (circulation, police, voitures en panne) ═══════════ */
+  /* Les modules qui ont des véhicules mobiles s'inscrivent avec MWPHYS.ajouterVehicules({liste, decrire, apres}) :
+       liste()            tableau de leurs véhicules (objets à eux) ;
+       decrire(v, d)      remplit d = {x, z, ry, L, W, m, vx, vz, absolu} (vitesse dans le monde, m/s ; absolu : la position du véhicule
+                          est recalculée à chaque image depuis sa voie, le choc est alors un ÉCART ajouté par-dessus) ;
+       apres(v)           appelé après un choc (mettre à jour son collider et son maillage).
+     Chaque image, le module appelle MWPHYS.avancerChoc(v, dt, absolu) après avoir placé son véhicule : la voiture percutée glisse,
+     freine, tourne si le choc était décentré, puis son conducteur repart (ou reste arrêté si le choc était fort). */
+  const fournisseurs = [];
+  const desc = { x: 0, z: 0, ry: 0, L: 4, W: 1.8, m: 1200, vx: 0, vz: 0, absolu: false };
+  const ARRET_FORT = 8.5;   /* m/s (≈ 30 km/h) : au-delà, le conducteur percuté s'arrête pour de bon (constat) */
+  const RESTITUTION_VEHICULES = 0.35;   /* pare-chocs : un choc entre voitures rebondit un peu */
+
+  api.ajouterVehicules = function (f) {
+    fournisseurs.push(f);
+  };
+  api.retirerVehicules = function (f) {
+    const i = fournisseurs.indexOf(f);
+    if (i >= 0) {
+      fournisseurs.splice(i, 1);
+    }
+  };
+  api.nombreFournisseurs = () => fournisseurs.length;
+
+  /* plus petite pénétration entre deux rectangles orientés (axes séparateurs) → {nx, nz (de b vers a), p (m)} ou null */
+  function penetration(a, b) {
+    const axes = [[Math.sin(a.ry), Math.cos(a.ry)], [Math.cos(a.ry), -Math.sin(a.ry)], [Math.sin(b.ry), Math.cos(b.ry)], [Math.cos(b.ry), -Math.sin(b.ry)]];
+    const dx = a.x - b.x;
+    const dz = a.z - b.z;
+    let meilleur = null;
+    for (const [ax, az] of axes) {
+      const projection = (r) => r.L / 2 * Math.abs(Math.sin(r.ry) * ax + Math.cos(r.ry) * az) + r.W / 2 * Math.abs(Math.cos(r.ry) * ax - Math.sin(r.ry) * az);
+      const d = dx * ax + dz * az;
+      const p = projection(a) + projection(b) - Math.abs(d);
+      if (p <= 0) {
+        return null;
+      }
+      if (!meilleur || p < meilleur.p) {
+        meilleur = { nx: ax * Math.sign(d || 1), nz: az * Math.sign(d || 1), p };
+      }
+    }
+    return meilleur;
+  }
+
+  /* point de contact approché : le coin de chaque caisse le plus enfoncé dans l'autre, moyenné */
+  function pointContact(a, b, n) {
+    const coin = (r, sx, sz) => {
+      const fx = Math.sin(r.ry);
+      const fz = Math.cos(r.ry);
+      const lx = Math.cos(r.ry);
+      const lz = -Math.sin(r.ry);
+      const coins = [];
+      for (const l of [-1, 1]) {
+        for (const w of [-1, 1]) {
+          const x = r.x + fx * l * r.L / 2 + lx * w * r.W / 2;
+          const z = r.z + fz * l * r.L / 2 + lz * w * r.W / 2;
+          coins.push({ x, z, d: (x - r.x) * sx + (z - r.z) * sz });
+        }
+      }
+      /* les coins presque aussi avancés comptent ensemble : un choc de face bien centré ne fait pas tourner */
+      const dMax = Math.max(...coins.map((c) => c.d));
+      const retenus = coins.filter((c) => c.d > dMax - 0.08);
+      return { x: retenus.reduce((t, c) => t + c.x, 0) / retenus.length, z: retenus.reduce((t, c) => t + c.z, 0) / retenus.length };
+    };
+    const ca = coin(a, -n.nx, -n.nz);
+    const cb = coin(b, n.nx, n.nz);
+    return { x: (ca.x + cb.x) / 2, z: (ca.z + cb.z) / 2 };
+  }
+
+  /* choc entre la voiture du joueur (s, p) et un véhicule décrit d ; renvoie l'impulsion à appliquer à l'autre ou null */
+  function chocCaisses(s, p, d) {
+    const a = { x: s.x, z: s.z, ry: s.ry, L: p.L, W: p.W };
+    const n = penetration(a, d);
+    if (!n) {
+      return null;
+    }
+    const c = pointContact(a, d, n);
+    const fx = Math.sin(s.ry);
+    const fz = Math.cos(s.ry);
+    const lx = Math.cos(s.ry);
+    const lz = -Math.sin(s.ry);
+    const vx = s.u * fx + s.w * lx;
+    const vz = s.u * fz + s.w * lz;
+    const rax = c.x - s.x;
+    const raz = c.z - s.z;
+    const rbx = c.x - d.x;
+    const rbz = c.z - d.z;
+    const Ib = d.m * (d.L * d.L + d.W * d.W) / 12 * 1.15;
+    /* vitesses au point de contact (rotation positive vers la gauche : ω × r = (r·z, −r·x) dans ce repère) */
+    const vaX = vx + s.r * raz;
+    const vaZ = vz - s.r * rax;
+    const vbX = d.vx + (d.r || 0) * rbz;
+    const vbZ = d.vz - (d.r || 0) * rbx;
+    const vn = (vaX - vbX) * n.nx + (vaZ - vbZ) * n.nz;
+    /* séparation des positions selon les masses (le plus léger bouge le plus) */
+    const partA = d.m / (p.m + d.m);
+    const sep = { ax: n.nx * n.p * partA, az: n.nz * n.p * partA, bx: -n.nx * n.p * (1 - partA), bz: -n.nz * n.p * (1 - partA) };
+    s.x += sep.ax;
+    s.z += sep.az;
+    if (vn >= 0) {
+      return { dvx: 0, dvz: 0, dr: 0, sx: sep.bx, sz: sep.bz, vitesse: 0 };
+    }
+    const brasA = raz * n.nx - rax * n.nz;
+    const brasB = rbz * n.nx - rbx * n.nz;
+    const j = -(1 + RESTITUTION_VEHICULES) * vn / (1 / p.m + 1 / d.m + brasA * brasA / p.Iz + brasB * brasB / Ib);
+    const nvx = vx + j * n.nx / p.m;
+    const nvz = vz + j * n.nz / p.m;
+    s.u = nvx * fx + nvz * fz;
+    s.w = nvx * lx + nvz * lz;
+    s.r = clamp(s.r + j * brasA / p.Iz, -3.5, 3.5);
+    return { dvx: -j * n.nx / d.m, dvz: -j * n.nz / d.m, dr: clamp(-j * brasB / Ib, -3, 3), sx: sep.bx, sz: sep.bz, vitesse: -vn };
+  }
+
+  /* applique un choc à un véhicule inscrit (écart de position, vitesse, rotation) */
+  api.pousser = function (v, imp, absolu) {
+    const o = v.choc || (v.choc = { dx: 0, dz: 0, dr: 0, vx: 0, vz: 0, r: 0, arret: 0, fort: false, vitesse: 0 });
+    o.vx += imp.dvx;
+    o.vz += imp.dvz;
+    o.r += imp.dr;
+    v.x += imp.sx;
+    v.z += imp.sz;
+    if (absolu) {
+      o.dx += imp.sx;
+      o.dz += imp.sz;
+    }
+    o.vitesse = Math.max(o.vitesse, imp.vitesse);
+    if (imp.vitesse > ARRET_FORT) {
+      o.fort = true;
+    }
+    o.arret = Math.max(o.arret, o.fort ? 30 : 1.5 + imp.vitesse * 0.5);
+  };
+
+  /* fait vivre l'écart de choc d'un véhicule ; renvoie vrai tant que son conducteur doit rester arrêté */
+  api.avancerChoc = function (v, dt, absolu) {
+    const o = v.choc;
+    if (!o) {
+      return false;
+    }
+    /* glissade : les pneus frottent et le conducteur freine (≈ 0,7 g), la rotation s'amortit */
+    const vitesse = Math.hypot(o.vx, o.vz);
+    const perte = Math.min(vitesse, 7 * dt);
+    if (vitesse > 1e-4) {
+      o.vx -= o.vx / vitesse * perte;
+      o.vz -= o.vz / vitesse * perte;
+    }
+    o.r *= Math.exp(-2.5 * dt);
+    if (Math.abs(o.r) < 0.01) {
+      o.r = 0;
+    }
+    o.arret = Math.max(0, o.arret - dt);
+    if (absolu) {
+      o.dx += o.vx * dt;
+      o.dz += o.vz * dt;
+      o.dr += o.r * dt;
+      /* le conducteur reprend sa voie en roulant : l'écart se résorbe doucement */
+      if (o.arret === 0 && vitesse < 0.05) {
+        const d = Math.hypot(o.dx, o.dz);
+        const k = d > 1e-4 ? Math.max(0, d - 1.2 * dt) / d : 0;
+        o.dx *= k;
+        o.dz *= k;
+        o.dr -= clamp(o.dr, -0.6 * dt, 0.6 * dt);
+      }
+      v.x += o.dx;
+      v.z += o.dz;
+      v.ry += o.dr;
+      if (o.arret === 0 && vitesse < 0.05 && Math.hypot(o.dx, o.dz) < 0.01 && Math.abs(o.dr) < 0.005) {
+        v.choc = null;
+      }
+    } else {
+      v.x += o.vx * dt;
+      v.z += o.vz * dt;
+      v.ry += o.r * dt;
+      if (o.arret === 0 && vitesse < 0.05 && o.r === 0) {
+        v.choc = null;
+      }
+    }
+    return o.arret > 0;
+  };
+
+  /* chocs de la voiture du joueur contre tous les véhicules inscrits (appelé par js/40 avant les murs fixes) ;
+     renvoie la plus forte vitesse d'impact */
+  api.chocsVehicules = function (s, p) {
+    let pire = 0;
+    for (const f of fournisseurs) {
+      const liste = f.liste() || [];
+      for (const v of liste) {
+        f.decrire(v, desc);
+        if (Math.abs(desc.x - s.x) > 7 || Math.abs(desc.z - s.z) > 7) {
+          continue;
+        }
+        desc.r = v.choc ? v.choc.r : 0;
+        const imp = chocCaisses(s, p, desc);
+        if (!imp) {
+          continue;
+        }
+        api.pousser(v, imp, desc.absolu);
+        if (f.apres) {
+          f.apres(v, imp);
+        }
+        pire = Math.max(pire, imp.vitesse);
+      }
+    }
+    return pire;
+  };
+
   /* ═══════════ Simulations pour les tests ═══════════ */
   api.simulerFreinage = function (p, v0) {
     const s = api.state(0, 0, 0);
@@ -446,6 +717,36 @@ const MWPHYS = (() => {
     }
     const vitesse = Math.hypot(s.u, s.w);
     return Math.abs(s.r) > 1e-4 ? vitesse / Math.abs(s.r) : Infinity;
+  };
+
+  /* 0 à 100 km/h (s), 0 à 50 km/h (s) et vitesse maxi (km/h) en ligne droite, pied au plancher, aides actives */
+  api.performances = function (p) {
+    const s = api.state(0, 0, 0);
+    let t = 0;
+    let t50 = null;
+    while (s.u < 100 / 3.6 && t < 40) {
+      api.step(s, p, { gaz: 1, volant: 0, frein: false }, 0.02);
+      t += 0.02;
+      if (t50 == null && s.u >= 50 / 3.6) {
+        t50 = t;
+      }
+    }
+    /* vitesse maxi : la plus grande vitesse où un rapport donne encore plus de force que la traînée */
+    const g = p.gmp;
+    let vmax = 0;
+    for (let v = 5; v <= g.vLimite + 0.01; v += 0.25) {
+      let meilleure = 0;
+      for (const k of g.rapports) {
+        const rpm = v * k * 30 / Math.PI;
+        if (rpm <= g.rouge * 1.005) {
+          meilleure = Math.max(meilleure, MWGMP.couple(g, rpm) * k * g.rendement);
+        }
+      }
+      if (meilleure > MWGMP.trainee(g, p.m, v)) {
+        vmax = v;
+      }
+    }
+    return { t100: t, t50: t50 == null ? t : t50, vmax: Math.min(vmax, g.vLimite) * 3.6 };
   };
 
   return api;

@@ -5,7 +5,7 @@
    tournent aux carrefours, freinent derrière une voiture plus lente, devant un piéton ou devant le joueur, et klaxonnent
    s'il les gêne ou les heurte.
 
-   Principe de performance : tout est dessiné avec des `InstancedMesh` (6 appels pour les piétons, un maillage de carrosserie par
+   Principe de performance : tout est dessiné avec des `InstancedMesh` (7 appels pour les piétons, sacs compris, un maillage de carrosserie par
    modèle de la flotte — 12 au plus, tirés du catalogue MWCARS, voir js/53c — + roues + feux + halo des phares pour les voitures). Rien n'est simulé loin du
    joueur : les piétons au-delà de 85 m et les voitures au-delà de 150 m sont retirés et réapparaissent près de lui, de
    préférence hors du champ de vision. Le nombre de PNJ suit la qualité graphique (MWD.Q.level) et l'heure (rares la nuit).
@@ -153,6 +153,7 @@ function pushOut(px,pz,r){
  const a=grid.get(Math.floor(px/CELL)*1000+Math.floor(pz/CELL));if(!a) return null;let hit=false;
  for(let pass=0;pass<2;pass++) for(let i=0;i<a.length;i++){const w=a[i];
   if(px<w[0]-r||px>w[2]+r||pz<w[1]-r||pz>w[3]+r) continue;
+  if(w.seg){const q=MW.segPush(w,px,pz,r);if(q){hit=true;px=q[0];pz=q[1];}continue;}   /* glissière le long d'une courbe (js/45rt) */
   const cx=clamp(px,w[0],w[2]),cz=clamp(pz,w[1],w[3]),dx=px-cx,dz=pz-cz,d2=dx*dx+dz*dz;
   if(d2>=r*r) continue;hit=true;
   if(d2>1e-8){const d=Math.sqrt(d2),k=(r-d)/d;px+=dx*k;pz+=dz*k;}
@@ -230,12 +231,13 @@ function init(){
  fleet=choisirFlotte(carModels);
  try{tlA=MWD.mat('tlA');tlB=MWD.mat('tlB');if(!tlA.map||!tlB.map){tlA=tlB=null;}}catch(e){tlA=tlB=null;}
  G=new T.Group();G.name='vie';
- /* piétons : 6 maillages */
+ /* piétons : 7 maillages (enfants, personnes âgées, robes et sacs : voir dressPed) */
  const box=(w,h,d,dy,dz,dx)=>new T.BoxGeometry(w,h,d).translate(dx||0,dy||0,dz||0);
  const matP=lm(),matShoe=lm();
  pedM={
   torso:mk(box(1,1,1),matP,MAXP),legs:mk(box(1,1,1,-.5),matP,MAXP*2),shoes:mk(box(.16,.1,.3,-.84,.06),matShoe,MAXP*2),
-  arms:mk(box(1,1,1,-.5),matP,MAXP*2),head:mk(box(1,1,1),matP,MAXP),hair:mk(box(1,1,1),matP,MAXP)};
+  arms:mk(box(1,1,1,-.5),matP,MAXP*2),head:mk(box(1,1,1),matP,MAXP),hair:mk(box(1,1,1),matP,MAXP),
+  bag:mk(box(1,1,1),matP,MAXP)};   /* [monde] sac à dos, sac à main ou cabas (un appel de plus) */
  for(const k in pedM) G.add(pedM[k]);
  /* voitures : un maillage de carrosserie par gabarit, roues, feux, halo des phares */
  const matC=MWVC.material();
@@ -270,7 +272,14 @@ function targets(){
 function dressPed(p){
  p.k=rr(.93,1.07);p.skin=pick(SKIN);p.hairC=pick(HAIR);p.hs=rnd()<.42?1:rnd()<.12?2:0;p.capC=pick(CAPS);
  p.shirt=pick(SHIRT);p.pants=pick(PANTS);p.shoe=pick(SHOES);p.sleeve=rnd()<.6;p.spd=rnd()<.05?rr(2.4,3.2):rr(1.05,1.6);p.stride=rr(.9,1.1);p.build=rr(.92,1.12);
+ /* [monde] variété : enfants, personnes âgées (cheveux gris, pas lents), robes (jambes de la couleur du haut), sacs */
+ const age=rnd();
+ if(age<.09){p.k=rr(.6,.74);p.spd=rr(1.2,1.9);p.build=rr(.95,1.05);}
+ else if(age<.2){p.hairC=pick([0x8a8a8a,0xd8d0c0,0xb8b4ac]);p.spd=rr(.7,1.05);p.hs=rnd()<.5?2:1;p.build=rr(1,1.15);}
+ if(rnd()<.16) p.pants=p.shirt;
+ p.bag=rnd()<.3?1:rnd()<.25?2:0;p.bagC=pick([0x3a2a1c,0x1c1c20,0x8a3a2a,0x2a4a7a,0xc8b080]);
  const I=p.i;
+ setCol(pedM.bag,I,p.bagC);
  setCol(pedM.torso,I,p.shirt);setCol(pedM.head,I,p.skin);setCol(pedM.hair,I,p.hs===2?p.capC:p.hairC);
  for(const s of [0,1]){setCol(pedM.legs,I*2+s,p.pants);setCol(pedM.shoes,I*2+s,p.shoe);setCol(pedM.arms,I*2+s,p.sleeve?p.shirt:p.skin);}}
 function startEdge(p,node,e){
@@ -300,7 +309,7 @@ function spawnPed(p,free){
   dressPed(p);placePed(p,e,t);p.on=true;p.state='walk';p.pair=null;p.v=p.spd;return true;}
  return false;}
 function offPed(p){p.on=false;for(let s=0;s<2;s++){for(const k of ['legs','shoes','arms']) zeroM(pedM[k].instanceMatrix.array,p.i*2+s);}
- for(const k of ['torso','head','hair']) zeroM(pedM[k].instanceMatrix.array,p.i);}
+ for(const k of ['torso','head','hair','bag']) zeroM(pedM[k].instanceMatrix.array,p.i);}
 
 function updPed(p,dt){
  const sp=Math.hypot(p.x-player.x,p.z-player.z);
@@ -386,7 +395,11 @@ function writePed(p){
  for(let sd=0;sd<2;sd++){const sg=sd?1:-1,a=sd?ra:la,ar2=sd?ar:al,j=I*2+sd;
   t=lx(sg*.1*k*bw,.88*k,0);setM(pedM.legs.instanceMatrix.array,j,t[0],t[1],t[2],p.ry,a,.17*k,.88*k,.2*k);
   setM(pedM.shoes.instanceMatrix.array,j,t[0],t[1],t[2],p.ry,a,k,k,k);
-  t=lx(sg*.265*k*bw,1.46*k,0);setM(pedM.arms.instanceMatrix.array,j,t[0],t[1],t[2],p.ry,ar2,.095*k,.6*k,.1*k);}}
+  t=lx(sg*.265*k*bw,1.46*k,0);setM(pedM.arms.instanceMatrix.array,j,t[0],t[1],t[2],p.ry,ar2,.095*k,.6*k,.1*k);}
+ /* sac : 1 = sac à dos (dans le dos), 2 = sac à la main droite ; aucun = matrice nulle */
+ if(p.bag===1){t=lx(0,1.2*k,-.2*k*bw);setM(pedM.bag.instanceMatrix.array,I,t[0],t[1],t[2],p.ry,0,.32*k,.4*k,.16*k);}
+ else if(p.bag===2){t=lx(.33*k*bw,.82*k,0);setM(pedM.bag.instanceMatrix.array,I,t[0],t[1],t[2],p.ry,0,.1*k,.28*k,.34*k);}
+ else zeroM(pedM.bag.instanceMatrix.array,I);}
 
 /* ═══════════ Voitures ═══════════ */
 const cd=c=>c.o===0?(c.dir>0?[1,0]:[-1,0]):(c.dir>0?[0,1]:[0,-1]);
@@ -397,7 +410,7 @@ function nextCross(c){
  const co=c.o===0?RX:RZ;let best=null;
  for(let k=0;k<3;k++){const dd=c.dir*(co[k]-c.s);if(dd>0&&(!best||dd<best.dd)) best={k,c:co[k],dd};}
  return best;}
-function offCar(c){c.on=false;c.keep=false;c.wall[0]=c.wall[1]=1e6;c.wall[2]=c.wall[3]=1e6+1;
+function offCar(c){c.on=false;c.keep=false;c.choc=null;/* [conduite] écart de choc (js/40p) oublié */c.wall[0]=c.wall[1]=1e6;c.wall[2]=c.wall[3]=1e6+1;
  for(const id in carM.body) zeroM(carM.body[id].instanceMatrix.array,c.i);
  for(let j=0;j<4;j++){zeroM(carM.wheels.instanceMatrix.array,c.i*4+j);zeroM(carM.lights.instanceMatrix.array,c.i*4+j);}
  zeroM(carM.glow.instanceMatrix.array,c.i);}
@@ -655,6 +668,7 @@ function reconcile(){
    la voiture de la rue, si elle est plus légère, est davantage repoussée (déplacement ≈ variation de vitesse × 0,12 s, au plus 1 m). */
 let vitesseAvant=0;
 function repousserVoiture(c){
+ if(c.choc) return; /* [conduite] déjà poussée par js/40p (MWPHYS.chocsVehicules) */
  const etat=MWPHYS.state(pcar.x,pcar.z,pcar.ry);
  etat.u=Math.sign(pcar.speed||vitesseAvant)*Math.max(Math.abs(pcar.speed),Math.abs(vitesseAvant));
  const ca=Math.sin(c.ry),cb=Math.cos(c.ry);
@@ -696,7 +710,7 @@ function onTick(dt){
    carM.glow.visible=night>.04;carM.glow.material.opacity=Math.min(.75,night*.8);}
   buildCircles();
   for(const p of peds) if(p.on){updPed(p,dt);writePed(p);}
-  for(const c of cars) if(c.on){updCar(c,dt);if(c.on) writeCar(c);}
+  for(const c of cars) if(c.on){updCar(c,dt);if(c.on){if(MWPHYS.avancerChoc&&MWPHYS.avancerChoc(c,dt,true)) c.hold=Math.max(c.hold,.3);writeCar(c);}} /* [conduite] écart de choc (js/40p) */
   hitCheck();
   for(const k in pedM) pedM[k].instanceMatrix.needsUpdate=true;
   for(const id in carM.body) carM.body[id].instanceMatrix.needsUpdate=true;
@@ -728,6 +742,10 @@ const api={
  density:h=>[interp(PD,h),interp(CD,h)],
  dump:()=>({g:!!G,tl:!!tlA})};
 api.fleet=()=>fleet.map(m=>({id:m.id,L:m.L,W:m.W,H:m.H,arch:m.arch}));   /* modèles de la circulation (test) */
+/* [conduite] les voitures de la rue sont des véhicules poussables : js/40p répartit les chocs selon les masses */
+if(MWPHYS.ajouterVehicules) MWPHYS.ajouterVehicules({liste:()=>cars,apres:c=>writeCar(c),
+ decrire:(c,d)=>{d.x=c.on&&c.model?c.x:1e9;d.z=c.z;d.ry=c.ry;d.L=c.L;d.W=c.W;d.m=(c.model&&c.model.mass)||1200;
+  d.vx=Math.sin(c.ry)*c.v+(c.choc?c.choc.vx:0);d.vz=Math.cos(c.ry)*c.v+(c.choc?c.choc.vz:0);d.absolu=true;}});
 window.__mwvie=api;
 return api;
 })();

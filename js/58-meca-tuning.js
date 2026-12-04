@@ -14,7 +14,8 @@
    Voitures (carKey = identifiant de la voiture du joueur, MWC.getCar().id)
      MWTUNE.cfg(key)                configuration de tuning de la voiture {p:{emplacement:pièce}, paint, wrap, wheels, h, stiff, neon}
      MWTUNE.spec(modelId)           fiche de base {ch, nm, mass, rpm, asp, drive, ev, gb, inch…} d'un modèle MWCARS
-     MWTUNE.stats(modelId,cfg)      {ch, nm, mass, t100, vmax, grip, brake, rel, db, drv:{vm,acc,brk,turn,eng}, legal:[infractions], gc, …} calculées
+     MWTUNE.stats(modelId,cfg)      {ch, nm, mass, t100, vmax, grip, brake, rel, db, drv:{vm,acc,brk,turn,eng,demul,trainee,appui,nm}, legal:[infractions], gc, …}
+                                    calculées ; t100 et vmax sont mesurés sur la physique de conduite (js/40p) ; drv.vm = vitesse maxi réelle (m/s)
      MWTUNE.fit(modelId,cfg,partId) {ok, why[]} la pièce est-elle montable (moteur, prérequis, emplacement) ?
      MWTUNE.price(modelId,partId)   prix de la pièce pour cette voiture ; MWTUNE.quoteOf(items,…) devis
      MWTUNE.install(partId,opt)     achète et pose une pièce sur SA voiture (argent, temps, niveau) → {ok,msg} ; MWTUNE.remove(slot) la dépose ; MWTUNE.setStyle(kind,val) peinture, jantes…
@@ -201,8 +202,21 @@ let stats=function(model,cfg){
  const vreal=Math.min(320,30*Math.pow(ch,.4))*(1+fx.vm)*(1-fx.drag),vreal0=Math.min(320,30*Math.pow(ch0,.4));
  const legal=legalOf(sp,cfg,fx,{db,gcN,ch,ch0});
  const drv={vm:R2(vmax),acc:R2(accel),brk:R2(brake),turn:R2(turnK),eng:1};
+ /* [conduite] js/40p + js/40m : 0 à 100 et vitesse maxi mesurés sur la vraie physique ; drv.vm devient la vitesse maxi réelle (m/s) */
+ const reel=perfPhys(model,{ch,nm,mass,grip:gripT+fx.df,trac:fx.trac,gc:gcN,turn:turnK,brk:brake,demul:1+fx.vm,trainee:fx.drag,appui:fx.df,libre:cfg.p.ecu?1:0}),
+  reel0=perfPhys(model,{});
+ if(reel&&reel0){drv.vm=R2(reel.vmax/3.6*1.02);drv.demul=R2(1+fx.vm);drv.trainee=fx.drag;drv.appui=fx.df;drv.nm=Math.round(nm);drv.libre=cfg.p.ecu?1:0;
+  return {ch:Math.round(ch),nm:Math.round(nm),mass:Math.round(mass),t100:R2(reel.t100),t100s:R2(reel0.t100),vmax:Math.round(reel.vmax),vmax0:Math.round(reel0.vmax),
+   grip:R2(gripT+fx.df),brake:R2(brake),turn:R2(turnK),rel:R,rel0:rel,db:Math.round(db),gc:R2(gcN),drv,legal,fx,over:R2(over),sp,cap:Math.round(cap),pwr:R2(ch/mass*1000)};}
  return {ch:Math.round(ch),nm:Math.round(nm),mass:Math.round(mass),t100:R2(t100),t100s:R2(t100s),vmax:Math.round(vreal),vmax0:Math.round(vreal0),grip:R2(gripT+fx.df),brake:R2(brake),turn:R2(turnK),rel:R,rel0:rel,db:Math.round(db),gc:R2(gcN),
   drv,legal,fx,over:R2(over),sp,cap:Math.round(cap),pwr:R2(ch/mass*1000)};}
+/* performances mesurées par la physique de conduite (js/40p), mémorisées par modèle et réglages */
+const PMEMO=new Map();
+function perfPhys(model,o){
+ if(typeof MWPHYS==='undefined'||!MWPHYS.performances||!carOf(model)) return null;
+ const k=model+'|'+JSON.stringify(o);let r=PMEMO.get(k);
+ if(!r){try{r=MWPHYS.performances(MWPHYS.specModele(model,o));}catch(e){return null;}if(PMEMO.size>300) PMEMO.clear();PMEMO.set(k,r);}
+ return r;}
 const SMEMO=new Map();
 const stats0=stats;
 stats=(model,cfg)=>{cfg=cfg||cfgOf();const k=model+'|'+JSON.stringify(cfg);let r=SMEMO.get(k);if(!r){r=stats0(model,cfg);if(SMEMO.size>300) SMEMO.clear();SMEMO.set(k,r);}return r;};
@@ -567,7 +581,8 @@ function refreshDrv(){
  const Reff=relEff(key);if(Reff<30&&!pn) eng*=clamp(.6+Reff/75,.6,1);
  D.vm=vm;D.acc=b.acc;D.brk=b.brk;D.turn=b.turn;D.eng=eng;
  /* [physique] js/40p : masse réelle (allègement compris), puissance, adhérence des pneus, autobloquant et garde au sol alimentent le modèle de conduite */
- D.mass=st.mass;D.ch=st.ch;D.grip=st.grip;D.trac=st.fx.trac||0;D.gc=st.gc;}
+ D.mass=st.mass;D.ch=st.ch;D.grip=st.grip;D.trac=st.fx.trac||0;D.gc=st.gc;
+ D.nm=st.nm;D.demul=b.demul||1;D.trainee=b.trainee||0;D.appui=b.appui||0;D.libre=b.libre||0;}
 api.refreshDrv=refreshDrv;
 api.drive=()=>Object.assign({},MW.drv);
 api.status=()=>stats(modelOfCur(),cfgOf(keyOf()));
@@ -665,6 +680,7 @@ function soundTick(dt){
  const f=(34+v*3.4)*(1-.38*snd)*(t.panne[keyOf()]?.8:1);
  sndNow={f:Math.round(f*10)/10,gain:on?(.025+.03*Math.min(1,v/12)+.02*snd):0,snd:R2(snd)};
  if(!AU&&!on) return;
+ if(typeof MWSON!=='undefined') return; /* [conduite] js/40w synthétise le vrai son du moteur (régime, rapports) ; sndNow reste lu par les tests */
  const a=audio();if(!a) return;
  try{if(a.c.state==='suspended'&&on) a.c.resume();
   const tm=a.c.currentTime;a.o1.frequency.setTargetAtTime(f,tm,.06);a.o2.frequency.setTargetAtTime(f*.5,tm,.06);a.f.frequency.setTargetAtTime(240+420*(1-.5*snd)+v*12,tm,.1);a.g.gain.setTargetAtTime(sndNow.gain,tm,.1);}catch(e){}}

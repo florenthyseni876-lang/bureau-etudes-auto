@@ -579,7 +579,7 @@ MW.on('start',()=>{
 MW.on('open',()=>{hideBanner();applyCar();lastGoal='';refresh();
  const c=C();if(c.emp==='fondateur'&&c.founded&&!c.t.foundHint){c.t.foundHint=1;say('Votre marque '+c.founded+' est fondée. Vous pouvez redevenir mécanicien : le Garage du Coin vous reprend.','info');}});
 MW.on('enterZone',id=>{if(id==='garage1') lastGoal='';});
-MW.on('key',k=>{if(k==='c') careerPanel();});
+MW.on('key',k=>{if(k==='c'&&!MW.player().inCar) careerPanel();}); /* [conduite] au volant, C change de vue (js/40v) */
 MW.addButton('career','Carrière (C)',careerPanel);
 MW.on('jobDone',(job,note)=>{
  if(job&&job.noir) return; /* noir : un travail au noir ne compte ni pour le tutoriel ni pour les promotions */

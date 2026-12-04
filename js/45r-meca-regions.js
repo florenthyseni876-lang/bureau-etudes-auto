@@ -11,6 +11,10 @@
    s'en approche (à moins de 620 m), en TRANCHES de quelques millisecondes réparties sur plusieurs images (générateur : chaque `yield`
    termine une tranche). Une unité prête est affichée seulement dans la portée du brouillard, masquée au-delà. Les colliders des unités
    proches sont ajoutés à MW.walls et retirés quand elles s'éloignent. Le brouillard s'allonge sur autoroute et en campagne.
+   Une unité terminée passe par une FUSION finale (une tranche par groupe) : ses maillages de même couche, même matière et même case de
+   130 m sont réunis, si bien que les « yield 'flush' » d'une grande région ne multiplient plus les appels de dessin.
+   La grande carte est une carte unique zoomable (js/45rm) ; ce module dessine son fond (MW.mapUnder) et ses noms (MW.mapOver), dont les
+   noms des rues des régions en vue proche et l'itinéraire de guidage (MWRM.dessiner).
 
    ═══ API `MWR` (aussi `window.__mwr`) ═══
    MWR.WORLD                    {x0, x1, z0, z1} limites du monde (m)
@@ -29,7 +33,7 @@
    MWR.ready()                  vrai quand plus rien n'est en préparation près du joueur ; MWR.stats() {units, built, building, maxSliceMs, walls}
    MWR.teleport(id)             téléporte le joueur au point d'arrivée d'une région ou d'un lieu de MWR.spots (administrateur, tests)
    MWR.spots                    [{id, nom, x, z, ry}] échangeurs, aire de repos et péage
-   MWR.vmFactor()               multiplicateur de vitesse maxi de la voiture (autoroute 1,7 ; nationale 1,3 ; en ville 1) lu par js/40
+   MWR.vmFactor()               multiplicateur selon la route (autoroute 1,7 ; nationale 1,3 ; ville 1) ; plus lu par js/40 (vitesse maxi réelle : js/40m)
    MWR.limitText()              « · limite 130 » affiché près du compteur */
 const MWR = (() => {
   const T = THREE, D = MWD, PI = Math.PI, hyp = Math.hypot;
@@ -80,8 +84,58 @@ const MWR = (() => {
     U.root.name = 'reg-' + U.id;
     U.root.visible = false;
     MW.scene.add(U.root);
-    U.gen = U.build(U);
+    U.gen = (function* () { yield* U.build(U); yield 'flush'; yield* fuse(U); })();
     queue.push(U);
+  }
+  /* Fusion finale d'une unité : chaque « yield 'flush' » a produit ses propres maillages (un par matière) ; une fois l'unité prête, on réunit
+     ceux de même couche, même matière et même case de 130 m en un seul maillage, un groupe par tranche. Sans cela une région bâtie en vingt
+     tranches coûtait vingt fois plus d'appels de dessin (Les Pins : plus de 400 en qualité haute). */
+  const FUSE_CELL = 130;
+  function fuseGeos(list) {
+    let nv = 0, ni = 0;
+    for (const m of list) { nv += m.geometry.attributes.position.count; ni += m.geometry.index.count; }
+    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), Uv = new Float32Array(nv * 2), C = new Float32Array(nv * 3);
+    const I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+    let ov = 0, oi = 0;
+    for (const m of list) {
+      const g = m.geometry, a = g.attributes, n = a.position.count, ix = g.index.array;
+      P.set(a.position.array, ov * 3); N.set(a.normal.array, ov * 3); Uv.set(a.uv.array, ov * 2); C.set(a.color.array, ov * 3);
+      for (let i = 0; i < ix.length; i++) I[oi + i] = ix[i] + ov;
+      ov += n; oi += ix.length;
+      g.dispose();
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3));
+    g.setAttribute('uv', new T.BufferAttribute(Uv, 2)); g.setAttribute('color', new T.BufferAttribute(C, 3));
+    g.setIndex(new T.BufferAttribute(I, 1));
+    g.computeBoundingSphere();
+    return g;
+  }
+  function* fuse(U) {
+    const keep = {}, sets = new Map();
+    for (const grp of U.root.children.slice()) {
+      const lay = (grp.name.match(/-(core|detail|far)$/) || [])[1];
+      if (!lay) continue;
+      if (!keep[lay]) keep[lay] = grp;
+      for (const m of grp.children) {
+        const g = m.geometry;
+        if (!m.isMesh || m.isInstancedMesh || !g.index || !g.attributes.uv || !g.attributes.color || !g.boundingSphere) continue;
+        const c = g.boundingSphere.center;
+        const k = lay + '|' + m.material.uuid + '|' + m.castShadow + '|' + m.receiveShadow + '|' + m.renderOrder + '|'
+          + Math.floor(c.x / FUSE_CELL) + ',' + Math.floor(c.z / FUSE_CELL);
+        if (!sets.has(k)) sets.set(k, { lay, list: [] });
+        sets.get(k).list.push(m);
+      }
+    }
+    for (const { lay, list } of sets.values()) {
+      if (list.length < 2) continue;
+      const m0 = list[0], m = new T.Mesh(fuseGeos(list), m0.material);
+      m.name = m0.name; m.castShadow = m0.castShadow; m.receiveShadow = m0.receiveShadow; m.renderOrder = m0.renderOrder;
+      for (const o of list) o.parent.remove(o);
+      keep[lay].add(m);
+      yield;
+    }
+    for (const grp of U.root.children.slice()) if (/-(core|detail|far)$/.test(grp.name) && !grp.children.length) U.root.remove(grp);
   }
   /* avance la file de construction pendant au plus `ms` millisecondes ; renvoie vrai s'il reste du travail */
   function pump(ms) {
@@ -221,7 +275,7 @@ const MWR = (() => {
   MW.vmFactor = api.vmFactor; MW.limitText = api.limitText;
   MW.miniSpan = () => (cur.id === 'centre' ? 200 : 300);
 
-  const VIEWS = [{ id: 'monde', nom: 'Monde' }];
+  /* cadrages prédéfinis (monde, ville, régions) : js/45rm les remplace par sa vue unique et s'en sert pour MW.setMapView(id) */
   api.mapViewsInit = () => {
     const W = api.WORLD, span = Math.max(W.x1 - W.x0, W.z1 - W.z0) + 60;
     const vs = [{ id: 'monde', nom: 'Monde', cx: (W.x0 + W.x1) / 2, cz: (W.z0 + W.z1) / 2, span }];
@@ -267,7 +321,23 @@ const MWR = (() => {
   };
   MW.mapOver = c => {
     const { x, X, Y, sc, W, H, mini, fs } = c;
+    if (typeof MWRM !== 'undefined') MWRM.dessiner(c);   /* itinéraire de guidage (carte unique, js/45rm) */
     if (mini) return;
+    /* vue proche : noms des rues et des routes des régions, le long de leur tracé */
+    if (sc >= 0.9) {
+      x.save(); x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = 'bold ' + Math.max(9, Math.round(fs * 0.8)) + 'px sans-serif';
+      for (const e of api.roads) {
+        if (e.cls !== 'rue' && e.cls !== 'dep' && e.cls !== 'chemin') continue;
+        const q = e.P.at(e.len / 2), px = X(q.x), py = Y(q.z);
+        if (px < 30 || px > W - 30 || py < 20 || py > H - 20 || e.len * sc < x.measureText(e.name).width + 10) continue;
+        let a = Math.atan2(q.tz, q.tx);
+        if (a > Math.PI / 2) a -= Math.PI; else if (a < -Math.PI / 2) a += Math.PI;
+        x.save(); x.translate(px, py); x.rotate(a);
+        x.lineWidth = 3; x.strokeStyle = 'rgba(10,20,35,.85)'; x.strokeText(e.name, 0, 0); x.fillStyle = '#f4f1d8'; x.fillText(e.name, 0, 0);
+        x.restore();
+      }
+      x.restore();
+    }
     x.save(); x.textAlign = 'center'; x.textBaseline = 'middle';
     const lab = (t, px, py, f, col) => {
       x.font = 'bold ' + f + 'px sans-serif'; x.lineWidth = 4; x.strokeStyle = 'rgba(10,20,35,.9)'; x.strokeText(t, px, py); x.fillStyle = col;

@@ -21,7 +21,8 @@
    MWRA.shell(U, z, o)          façade et volume d'un lieu (zone) : bâtiment simple avec enseigne, porte et collider
    MWRA.signDraw(titre, ligne2, fond) fonction de dessin d'un panneau (pour MWRT.sign)
    MWRA.station(U, z)           station-service (auvent, pompes, boutique) pour une zone de type 'station'
-   MWRA.seal()                  termine le réseau (voies, raccords, navigation) : appelée au démarrage de la partie */
+   MWRA.seal()                  termine le réseau (voies, raccords, navigation) : appelée au démarrage de la partie
+   MWRA.tileExtras(e, s0, s1, U)   accroche (générateur) : équipements d'un morceau de route, définie par js/45rd */
 const MWRA = (() => {
   const D = MWD, PI = Math.PI, RT = MWRT, RN = MWRN, hyp = Math.hypot;
   const api = { hubs: {}, immo: [] };   /* immo : biens à vendre des régions, lus par js/52 (MWI) et js/52a (MWL) */
@@ -56,14 +57,16 @@ const MWRA = (() => {
   E('A2b', hn('E', 'E'), hn('P', 'W'), { cls: 'autoroute', name: 'A2' });
   E('A3', hn('C', 'W'), hn('V', 'E'), { cls: 'autoroute', name: 'A3', via: [[-400, 430], [-600, 500], [-800, 500], [-900, 430]], fillet: 250 });
   E('A4', hn('E', 'N'), hn('M', 'S'), { cls: 'autoroute', name: 'A4', via: [[780, 100], [850, -120], [850, -520], [780, -740]], fillet: 400 });
-  E('RN1', 'cityS', hn('C', 'N'), { cls: 'nationale', name: 'RN1', trimA: 0 });
-  E('RN2', 'cityE', hn('E', 'NW'), { cls: 'nationale', name: 'RN2', via: [[560, 0], [680, 120], [700, 300], [730, 380]], fillet: 120, trimA: 0 });
-  E('RN3', 'cityW', hn('V', 'N'), { cls: 'nationale', name: 'RN3', via: [[-900, 0], [-1050, 150]], fillet: 150, trimA: 0 });
+  /* surfA : les 40 premiers mètres (entrée de ville) sont dessinés par js/45rv, qui raccorde la chaussée de 14 m de la ville à la nationale */
+  E('RN1', 'cityS', hn('C', 'N'), { cls: 'nationale', name: 'RN1', trimA: 0, surfA: 40 });
+  E('RN2', 'cityE', hn('E', 'NW'), { cls: 'nationale', name: 'RN2', via: [[560, 0], [680, 120], [700, 300], [730, 380]], fillet: 120, trimA: 0, surfA: 40 });
+  E('RN3', 'cityW', hn('V', 'N'), { cls: 'nationale', name: 'RN3', via: [[-900, 0], [-1050, 150]], fillet: 150, trimA: 0, surfA: 40 });
   E('RN4', hn('C', 'SW'), hn('B', 'NW'), { cls: 'nationale', name: 'RN4', via: [[-90, 520], [-150, 600], [-150, 880], [-90, 960]], fillet: 80 });
-  E('RN5', 'cityN', hn('M', 'W'), { cls: 'nationale', name: 'RN5', via: [[120, -380], [260, -470], [300, -620], [450, -700], [520, -860], [620,
-      -950]], fillet: 100, rails: true, trimA: 0 });
+  /* la RN5 sort de la ville tout droit vers le nord (comme les autres nationales) avant de tourner vers l'échangeur Montagne */
+  E('RN5', 'cityN', hn('M', 'W'), { cls: 'nationale', name: 'RN5', via: [[0, -360], [70, -420], [160, -455], [260, -480], [300, -620], [450, -700],
+    [520, -860], [620, -950]], fillet: 60, rails: true, trimA: 0, surfA: 40 });
 
-  net.edges.find(q => q.id === 'RN5').railGaps = { 1: [[0, 25]], '-1': [[0, 25]] };   /* pas de glissière à l'entrée de la ville */
+  net.edges.find(q => q.id === 'RN5').railGaps = { 1: [[0, 70]], '-1': [[0, 70]] };   /* pas de glissière à l'entrée de la ville */
 
   /* ═══════════ Panneaux ═══════════ */
   api.signDraw = (t1, t2, bg) => (x, w, h) => {
@@ -112,13 +115,15 @@ const MWRA = (() => {
       MWR.addUnit({
         id: 'route-' + e.id + '-' + k, box: [x0 - 20, z0 - 20, x1 + 20, z1 + 20], region: 'route',
         build: function* (U) {
-          RN.surface(e, s0, s1);
+          RN.surface(e, s0, s1, U.walls);
           yield;
           if (e.cls === 'autoroute') {
             /* portique et panneaux, 150 m avant chaque échangeur, dans les deux sens */
             if (e.len - 160 >= s0 && e.len - 160 < s1) signsOf(e, e.len - 160, false);
             if (160 >= s0 && 160 < s1) signsOf(e, 160, true);
           }
+          /* équipements (candélabres, portiques, murs antibruit, ponts, lignes électriques) : js/45rd */
+          if (api.tileExtras) yield* api.tileExtras(e, s0, s1, U);
           /* arbres le long de la route, hors chaussée */
           const rnd = D.rng((s0 * 31 + e.len) | 0);
           for (let s = s0 + 20; s < s1 - 10; s += 22 + rnd() * 26) {
@@ -140,7 +145,7 @@ const MWRA = (() => {
       id: 'echangeur-' + k, box: [H.cx - 70, H.cz - 70, H.cx + 70, H.cz + 70], region: 'route',
       build: function* (U) {
         RN.hubSurface(H.hubObj);
-        for (const w of H.hubObj.walls) U.colBox(w[0], w[1], w[2], w[3]);
+        for (const w of H.hubObj.walls) U.walls.push(w);
         yield;
       },
     });
@@ -242,7 +247,7 @@ const MWRA = (() => {
       api.bloc(U, 545, 527, 10, 8, 3.6, 0xc8c4bc, 'N', { mat: 'plaster', door: 0x5a6a7a });
       pl.cyl(0.3, 0.35, 12, 8, 410, 6, 470, 0x7a7f86); D.plaque(5, 2.4, 410, 11, 470 + 0.4, 0, api.signDraw('AIRE DU VALLON',
           'Station · Restaurant', '#1d3f7a'), 512);
-      U.col(410, 470, 1, 1);
+      U.col(410, 470, 0.7, 0.7);
       for (let x = 430; x < 560; x += 28) { pl.cyl(0.1, 0.13, 7, 6, x, 3.5, 508, 0x3b4349); D.B('core', 'lamph').box(0.5, 0.1, 1, x, 7.05, 507.4, 0xffffff); }
       yield;
       const zz = MW.zone('station_aire');
@@ -259,7 +264,8 @@ const MWRA = (() => {
       const pl = D.B('core', 'plain'), cn = D.B('core', 'conc');
       pl.box(30, 0.6, 12, 0, 6.2, TZ, 0xdadad2);
       for (const x of [-14, -6.1, 0, 6.1, 14]) { pl.box(0.7, 6, 0.7, x, 3, TZ, 0x9a9fa6); }
-      for (const x of [-11, -6.1, 6.1, 11]) { cn.box(1.6, 0.25, 8, x, 0.125, TZ, 0xc8c8c0); pl.box(1.0, 2.4, 3, x, 1.2, TZ, 0xe8e8e2); U.col(x, TZ, 1.7, 8); }
+      /* la cabine arrête la voiture ; l'îlot bas se franchit */
+      for (const x of [-11, -6.1, 6.1, 11]) { cn.box(1.6, 0.25, 8, x, 0.125, TZ, 0xc8c8c0); pl.box(1.0, 2.4, 3, x, 1.2, TZ, 0xe8e8e2); U.col(x, TZ, 1.1, 3.2); }
       for (const x of [-4.35, -7.85, 4.35, 7.85]) { pl.box(0.12, 0.12, 3.4, x - 0.3, 1.0, TZ - 4.2, 0xc02a2a); }
       D.plaque(6, 1.8, 0, 5.3, TZ + 6.05, 0, api.signDraw('PÉAGE', PRIX.toFixed(2).replace('.', ',') + ' €', '#1d3f7a'), 512);
       D.plaque(6, 1.8, 0, 5.3, TZ - 6.05, Math.PI, api.signDraw('PÉAGE', PRIX.toFixed(2).replace('.', ',') + ' €', '#1d3f7a'), 512);
