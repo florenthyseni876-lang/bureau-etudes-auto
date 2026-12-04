@@ -98,7 +98,7 @@ Repère : x vers l'est, z vers le sud, y vers le haut, en mètres. Un cap `ry` v
 | `45rm-meca-carte.js` | `MWRM` | Carte unique : zoom (molette, pincement, + / −), déplacement en glissant, recentrage, itinéraire de guidage tracé sur la carte et la mini-carte |
 | `45rd-meca-decor-regions.js` | `MWRD` | Décor des routes et des campagnes : candélabres, portiques, murs antibruit et ponts de l'autoroute, platanes, haies, lieux-dits, abribus et hameaux traversés (Saint-Aubin, Les Tilleuls) sur les nationales, ronds-points décorés, lignes électriques, champs, haies, prés vallonnés, fermes et bosquets entre les régions, couronne de collines à l'horizon |
 | `53-meca-vie.js` | `MWV` | Piétons et circulation (instanciés, une quinzaine d'appels de dessin) |
-| `53c-meca-voitures-ville.js` | `MWVC` | Carrosserie simplifiée de chaque modèle pour la circulation |
+| `53c-meca-voitures-ville.js` | `MWVC` | Carrosserie simplifiée de chaque modèle pour la circulation (profil tiré de `MWBODY.forme`) |
 | `62-meca-police.js` | `MWPOL` | Police : patrouilles, limitations de vitesse et panneaux, infractions, interpellation, amende, permis à points, poursuite |
 
 ### Voitures
@@ -185,7 +185,8 @@ réparation dès que le joueur a identifié la pièce coupable.
 ### 4.4 Ajouter ou retoucher une voiture
 
 1. Fiche (cotes officielles, moteur, transmission, masse) : tableau `RAW` de `js/44-meca-voitures.js`.
-2. Silhouette : suivre « COMMENT AJOUTER OU RETOUCHER UN MODÈLE » en tête de `js/44b-meca-carrosserie.js`.
+2. Silhouette : suivre « COMMENT AJOUTER OU RETOUCHER UN MODÈLE » en tête de `js/44b-meca-carrosserie.js`, puis vérifier au
+   « studio photo » : `BEA_CAPTURES=<dossier> STUDIO="monid" SCENARIOS=52 node tests/lancer.js` (profil, 3/4 avant, 3/4 arrière).
 3. Les tests `43-meca-formes` et `46-meca-lissage` vérifient cotes, lissage et pièces qui se traversent.
 
 ### 4.5 Ajouter un lieu, un bâtiment, un objet dans la ville
