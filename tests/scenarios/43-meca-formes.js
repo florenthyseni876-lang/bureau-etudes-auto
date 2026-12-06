@@ -21,7 +21,7 @@ module.exports = async function mecaFormes(page, env) {
         for (let i = 0; i < p.count; i++) {
           const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
           bb.expandByPoint(new T.Vector3(0, y, z));
-          if (Math.abs(x) < car.W / 2 + .03 && G.paint === m.geometry) bw.expandByPoint(new T.Vector3(x, 0, 0));
+          if (y < G.hb && G.paint === m.geometry) bw.expandByPoint(new T.Vector3(x, 0, 0));   /* largeur de caisse : sous la ceinture (sans rétroviseurs) */
         }
       }
       const L = bb.max.z - bb.min.z, W = bw.max.x - bw.min.x, H = bb.max.y, WB = G.afz - G.arz;

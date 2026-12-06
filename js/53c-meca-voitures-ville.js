@@ -10,7 +10,7 @@
    S'y ajoutent des pare-chocs, des rétroviseurs, des phares et des feux arrière.
 
    ═══ API `MWVC` (aussi `window.__mwvc`) ═══
-   MWVC.spec(id | fiche)        gabarit d'un modèle : {id, L, W, H, WB, body, kind, wheelR, trackW}
+   MWVC.spec(id | fiche)        gabarit d'un modèle : {id, P (profil, tiré de MWBODY.forme), L, W, H, WB, body, kind, wheelR, trackW}
    MWVC.parts(spec)             parties de la carrosserie, en repère de la voiture (avant vers +z, pieds à y = 0) :
                                 {paint, glass, dark, head, tail} : géométries indexées (position, normal) ; mêmes objets à chaque appel
    MWVC.merged(spec)            une seule géométrie (paint + glass + dark) avec couleurs et attribut aPaint (1 = reçoit la couleur
@@ -89,8 +89,10 @@ const MWVC = (() => {
     const dim = KIND_DIM[kind] || KIND_DIM.berline;
     const L = (fiche && fiche.L) || dim[0];
     const body = (fiche && fiche.body && PROFILS[fiche.body]) ? fiche.body : (KIND_BODY[kind] || 'sedan');
+    const H = (fiche && fiche.H) || dim[2];
     return {
       id: (fiche && fiche.id) || body,
+      P: profilDuModele(fiche, body, H),
       L,
       W: (fiche && fiche.W) || dim[1],
       H: (fiche && fiche.H) || dim[2],
@@ -101,6 +103,23 @@ const MWVC = (() => {
       trackW: (fiche && fiche.W) || dim[1],
     };
   };
+
+  /* profil tiré de la silhouette du modèle dans js/44b (pare-brise, toit, lunette, hauteurs du nez, de la ceinture et du coffre) :
+     la voiture de la circulation a la même ligne que la voiture de l'atelier. Utilitaires : profil générique (caisse de chargement). */
+  function profilDuModele(fiche, body, H) {
+    const base = PROFILS[body] || PROFILS.sedan;
+    if (!fiche || base.cargo || typeof MWBODY === 'undefined') {
+      return base;
+    }
+    const f = MWBODY.forme(fiche);
+    const hu = H - GARDE_AU_SOL;
+    const h = (k) => Math.min(0.97, Math.max(0.2, (k * H - GARDE_AU_SOL) / hu));
+    const rearY = h(f.hd);
+    return {
+      nose: h(f.hn - 0.03), cowl: h(f.hb), zCowl: 1 - f.uc, zRoofF: 1 - f.uf, zRoofR: 1 - f.ur, zRear: 1 - f.ub,
+      rearY, tailY: rearY - 0.03,
+    };
+  }
 
   api.wheelPositions = function (spec) {
     const x = spec.W / 2 - 0.12;
@@ -189,7 +208,7 @@ const MWVC = (() => {
 
   /* ═══════════ Construction d'une carrosserie ═══════════ */
   function construire(spec) {
-    const P = PROFILS[spec.body] || PROFILS.sedan;
+    const P = spec.P || PROFILS[spec.body] || PROFILS.sedan;
     const L = spec.L;
     const hw = spec.W / 2;
     const y0 = GARDE_AU_SOL;
