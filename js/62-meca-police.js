@@ -357,8 +357,16 @@ const MWPOL = (() => {
   /* repousse la voiture hors des murs fixes (les voitures de la rue et de police, marquées _v, sont ignorées) */
   function repousser(u) {
     const r = 1.0;
-    for (const w of MW.walls || []) {
+    /* [monde] seulement les colliders proches (grille de js/40), glissières en segments comprises */
+    const proches = [];
+    if (MW.wallsNear) MW.wallsNear(u.x, u.z, r + 0.5, w => proches.push(w)); else proches.push(...(MW.walls || []));
+    for (const w of proches) {
       if (w._v || u.x < w[0] - r || u.x > w[2] + r || u.z < w[1] - r || u.z > w[3] + r) continue;
+      if (w.seg && MW.segPush) {
+        const q = MW.segPush(w, u.x, u.z, r);
+        if (q) { u.x = q[0]; u.z = q[1]; u.v *= 0.8; }
+        continue;
+      }
       const cx = clamp(u.x, w[0], w[2]);
       const cz = clamp(u.z, w[1], w[3]);
       const dx = u.x - cx;

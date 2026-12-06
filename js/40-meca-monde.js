@@ -210,9 +210,26 @@ function segPush(w,px,pz,r){const s=w.seg,ex=s[2]-s[0],ez=s[3]-s[1],L2=ex*ex+ez*
  const qx=s[0]+ex*t,qz=s[1]+ez*t,R=r+s[4];let dx=px-qx,dz=pz-qz,d2=dx*dx+dz*dz;if(d2>=R*R) return null;
  if(d2<1e-10){const l=Math.sqrt(L2);dx=-ez/l*1e-4;dz=ex/l*1e-4;d2=1e-8;}const d=Math.sqrt(d2),k=(R-d)/d;return [px+dx*k,pz+dz*k];}
 api.segPush=segPush;
+/* [monde] grille spatiale des colliders (cases de 16 m) : refaite quand MW.walls change (longueur ou dernier élément) ; les rectangles
+   mobiles (_v : voitures de la rue, police) et les immenses restent dans une petite liste lue à chaque appel. Avec 15 000 colliders
+   (glissières en segments, haies, buttes…), parcourir tout le tableau à chaque appel de pushOut doublait la logique par image. */
+const WG={n:-1,last:null,cells:new Map(),mob:[],stamp:0},WC=16;
+function wallGrid(){
+ const n=walls.length,last=walls[n-1];if(n===WG.n&&last===WG.last) return WG;
+ WG.n=n;WG.last=last;WG.cells.clear();WG.mob=[];
+ for(const w of walls){if(w._v||!(w[2]>=w[0])){WG.mob.push(w);continue;}
+  const i0=Math.floor(w[0]/WC),i1=Math.floor(w[2]/WC),j0=Math.floor(w[1]/WC),j1=Math.floor(w[3]/WC);
+  if((i1-i0+1)*(j1-j0+1)>2500){WG.mob.push(w);continue;}
+  for(let i=i0;i<=i1;i++) for(let j=j0;j<=j1;j++){const k=i*65536+j;let c=WG.cells.get(k);if(!c) WG.cells.set(k,c=[]);c.push(w);}}
+ return WG;}
+/* colliders proches du cercle (x, z, r), chacun une seule fois : fn(w) ; MW.wallsNear(x, z, r, fn) pour les autres modules */
+function wallsNear(x,z,r,fn){const G=wallGrid(),st=++G.stamp;for(const w of G.mob) fn(w);
+ for(let i=Math.floor((x-r)/WC),i1=Math.floor((x+r)/WC);i<=i1;i++) for(let j=Math.floor((z-r)/WC),j1=Math.floor((z+r)/WC);j<=j1;j++){
+  const c=G.cells.get(i*65536+j);if(!c) continue;for(const w of c){if(w._st===st) continue;w._st=st;fn(w);}}}
+api.wallsNear=wallsNear;
 function pushOut(px,pz,r,fixes){ // pousse un cercle hors des rectangles ; renvoie {x,z,hit} ; fixes : ignore les rectangles mobiles (_v, véhicules)
- let hit=false;
- for(let pass=0;pass<2;pass++)for(let i=0;i<walls.length;i++){const w=walls[i];if(fixes&&w._v) continue;
+ let hit=false;const cand=[];wallsNear(px,pz,r+.5,w=>cand.push(w));
+ for(let pass=0;pass<2;pass++)for(let i=0;i<cand.length;i++){const w=cand[i];if(fixes&&w._v) continue;
   if(px<w[0]-r||px>w[2]+r||pz<w[1]-r||pz>w[3]+r) continue;
   if(w.seg){const q=segPush(w,px,pz,r);if(q){hit=true;px=q[0];pz=q[1];}continue;}
   const cx=Math.max(w[0],Math.min(px,w[2])),cz=Math.max(w[1],Math.min(pz,w[3])),dx=px-cx,dz=pz-cz,d2=dx*dx+dz*dz;
