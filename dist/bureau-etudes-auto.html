@@ -15088,6 +15088,21 @@ const EMAT=new Map();
 const emat=b=>{const k=b.color+'|'+b.rough+'|'+b.metal+(b.vc?'v':'');let m=EMAT.get(k);if(!m){m=new T.MeshStandardMaterial(b.vc?{vertexColors:true,roughness:Math.max(.5,b.rough),metalness:Math.min(.2,b.metal)}:{color:new T.Color(b.color).multiplyScalar(1.7),roughness:Math.max(.5,b.rough),metalness:Math.min(.2,b.metal)});EMAT.set(k,m);}return m;};
 /* palette de la baie : tablier noir, baie gris foncé, plastiques noirs mats, durites noires, bocaux translucides à liquide coloré */
 const tankMat=(key,col,emi)=>mat(key,()=>new T.MeshLambertMaterial({color:col,emissive:emi,transparent:true,opacity:.86,side:T.DoubleSide}));
+/* fusion des matières de la baie : couleur (+ éclat propre) de chaque matériau recopiée dans les sommets */
+const BOCAUX=/^(coolant|washer|brakeFluid)$/;
+const opaqueVC=m=>!m.transparent&&!m.map&&!m.vertexColors&&(m.isMeshLambertMaterial||m.isMeshPhongMaterial);
+const bayVC=()=>mat('bayVC',()=>new T.MeshPhongMaterial({vertexColors:true,shininess:40,specular:0x333333,side:T.DoubleSide}));
+function fondreVC(par){
+ const list=[];
+ for(const k in par){
+  const m=BAYM[k](),c=m.color.clone();if(m.emissive) c.add(m.emissive);
+  for(const g of par[k]){const n=g.attributes.position.count,col=new Float32Array(n*3);
+   for(let i=0;i<n;i++){col[3*i]=c.r;col[3*i+1]=c.g;col[3*i+2]=c.b;}g.setAttribute('color',new T.BufferAttribute(col,3));list.push(g);}
+ }
+ const cols=[];for(const g of list) cols.push(...g.attributes.color.array);
+ const o=merge(list);o.setAttribute('color',new T.Float32BufferAttribute(cols,3));
+ return o;
+}
 const BAYM={
  plas:()=>mat('bplas',()=>new T.MeshLambertMaterial({color:0x2a2d32,emissive:0x0b0c0e})),blk:()=>mat('bblk',()=>new T.MeshLambertMaterial({color:0x16171a,emissive:0x070708,side:T.DoubleSide})),
  grey:()=>mat('bgrey',()=>new T.MeshPhongMaterial({color:0x474c53,shininess:35,specular:0x333333})),alu:()=>mat('balu',()=>new T.MeshPhongMaterial({color:0xaab1b9,shininess:60,specular:0x666666})),
@@ -15267,8 +15282,17 @@ function engineMesh(car,o){
   const og=new T.BufferGeometry();og.setAttribute('position',new T.Float32BufferAttribute(pos,3));og.setAttribute('uv',new T.Float32BufferAttribute(uv,2));og.setIndex(idx);
   const am=mesh(og,aoMat());am.name='bay_ao';am.renderOrder=2;am.raycast=()=>{};g.add(am);}
  /* regroupe par matériau */
- for(const k in acc){const m=mesh(merge(acc[k]),BAYM[k]());m.name='bay_'+k;g.add(m);}
- ud.parts={};for(const n in PT){const gr=new T.Group();gr.name='p_'+n;{const by={};for(const [k,geo] of PT[n]) (by[k]||(by[k]=[])).push(geo);for(const k in by) gr.add(mesh(by[k].length>1?merge(by[k]):by[k][0],BAYM[k]()));}g.add(gr);ud.parts[n]=gr;}
+ /* appels de dessin : toutes les matières opaques et sans texture d'un même ensemble (panneaux fixes, puis chaque pièce amovible)
+    sont fondues en un seul maillage à couleurs par sommet ; les bocaux (transparents, couleur du liquide lue par le test 28) restent à part */
+ const fixes={};
+ for(const k in acc){if(opaqueVC(BAYM[k]())) fixes[k]=acc[k];else{const m=mesh(merge(acc[k]),BAYM[k]());m.name='bay_'+k;g.add(m);}}
+ if(Object.keys(fixes).length){const m=mesh(fondreVC(fixes),bayVC());m.name='bay_fixe';g.add(m);}
+ ud.parts={};for(const n in PT){const gr=new T.Group();gr.name='p_'+n;{const by={},vc={};for(const [k,geo] of PT[n]) (by[k]||(by[k]=[])).push(geo);
+  for(const k in by){if(!BOCAUX.test(n)&&opaqueVC(BAYM[k]())) vc[k]=by[k];else gr.add(mesh(by[k].length>1?merge(by[k]):by[k][0],BAYM[k]()));}
+  const nk=Object.keys(vc).length;
+  if(nk===1){const k=Object.keys(vc)[0];gr.add(mesh(vc[k].length>1?merge(vc[k]):vc[k][0],BAYM[k]()));}
+  else if(nk>1) gr.add(mesh(fondreVC(vc),bayVC()));}
+  g.add(gr);ud.parts[n]=gr;}
  ud.ep=ep;ud.th=th;ud.fw=fw;ud.bbox=bb;ud.coils=parts?(parts.coilPts||[]).map(q=>({p:ep(q.p),a:q.a.clone().applyAxisAngle(V3(0,1,0),th).normalize(),r:q.r*.001*(fit.f||1),h:q.h*.001*(fit.f||1)})):[];ud.sepKeys=parts?Object.keys(parts.sep||{}):[];ud.minTop=minTop;
  if(eg){eg.name='engine';g.add(eg);}
  /* tient-il dans la baie ? */
