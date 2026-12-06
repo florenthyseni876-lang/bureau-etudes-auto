@@ -563,7 +563,7 @@ function buildGeo(car){
  return (GEO[car.id]={S,nTranches:S.nTranches,ch:CH,paint:merge(paint),dark:vide(),trim:trimF,trimX,interX,chrome:merge(chrome),glass:merge(glass),head:fondre(merge(head),merge(chrome.map(c=>c.clone()))),
   tail:fondre(merge(tail),merge(amber.map(c=>c.clone()))),amber:merge(amber),inter:interF,
   hoodTop:B.hoodTop,hoodUnder:B.hoodUnder,hLen,lidLo,lidHi,pivY,anchors,plateF,plateR,wx:{F:hw-tF.w/2-.015,R:hw-tR.w/2-.015},afz,arz,tF,tR,hw,zf,zr,top,roofY,zc,zrb,rearLid,bayZ,sx,gc,hb,hn,
-  doorZ,sill,doorTop,ybw,winTop,sideX,zS,zE,zSeat,dashY,sy,handleZ,wiperTh:S.wiperTh,lw:.2,fuelZ});}
+  doorZ,sill,doorTop,ybw,winTop,sideX,zS,zE,zSeat,dashY,sy,handleZ,wiperTh:S.wiperTh,lw:.2,fuelZ,jourRoue:S.archR({rt:0})});}   /* jourRoue : rayon du passage de roue moins celui du pneu (m) */
 
 /* ═══════════ 7. Instances de voitures ═══════════ */
 const PLATES=new Map();
