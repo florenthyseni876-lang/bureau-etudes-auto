@@ -12682,7 +12682,7 @@ function mise_en_place(car,base){
  S.zrb=S.uz(sh.ub);
  S.wheels=[[S.afz,S.tF],[S.arz,S.tR]];
  S.rearLid=car.loc!=='front';
- S.archR=t=>t.rt+.03;   /* le pneu remplit le passage de roue (3 cm de jour, comme une vraie voiture) */
+ S.archR=t=>t.rt+.045;   /* jour du passage de roue (les élargisseurs du tuning, js/58, sont calés dessus) */
  S.guard=t=>2*t.rt+.085;
  profil_central(S);
  plan_et_dessous(S);
