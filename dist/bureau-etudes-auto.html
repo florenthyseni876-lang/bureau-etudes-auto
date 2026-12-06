@@ -12319,15 +12319,20 @@ return api;})();
       de la vraie voiture : un pare-brise réel est couché à ≈ 60° de la verticale (uf − uc ≈ 0,13 à 0,19), une compacte a un toit
       qui finit au-dessus du feu (ur ≈ 0,86), une berline une lunette longue et un coffre court (ub − ur ≈ 0,15).
          visage : 'std' | 'pointu' | 'rond' | 'sport' | 'suv' | 'utilitaire' | 'prestige' | 'ferme'  (phares et calandre de face)
-         queue  : 'barre' | 'verticale' | 'griffes' | 'trois' | 'rond' | 'enveloppe'                    (feux arrière)
+         queue  : 'barre' | 'verticale' | 'griffes' | 'trois' | 'rond' | 'enveloppe' | 'c'              (feux arrière)
+         signatures : airbump (C3), sourire:0.07 (entrée d'air de la Twingo II), cBas:0.11 (C lumineux qui descend, Clio V),
+                      poigneesAr:false (poignées arrière cachées) ; écopes latérales automatiques sur les moteurs centraux
          nF, nR : arrondi du plan à l'avant et à l'arrière (2 = ellipse, 3,5 = presque carré)
          cintre : rétrécissement du flanc vers la vitre ; epaule : hauteur de l'épaulement sous la ceinture (m) ;
          ailes : retrait des portes par rapport aux ailes (fraction) ; custode : largeur du montant arrière (m, devant la fin du toit) ;
          bombeToit : bombé du toit en travers (m) ; lampe, calandre, prise : retouches du visage, par exemple
          lampe:{xo:.8,h:.07,tour:.2} (tour : longueur de l'optique qui déborde sur l'aile, voir VISAGES)
+   3b. Pour les modèles les plus vus, la silhouette est une table de points nommés relevés sur la vraie voiture (`SILHOUETTES` :
+      nez, pied et haut du pare-brise, crête et fin du toit, pied de lunette, poupe) ; elle prime sur le gabarit de famille.
    4. Les tests (tests/scenarios/43-meca-formes.js et 46-meca-lissage.js) vérifient dimensions officielles, lissage et pièces qui se
       traversent ; 52-meca-studio.js photographie chaque modèle (profil, 3/4 avant, 3/4 arrière : BEA_CAPTURES=<dossier>,
-      STUDIO="golf7|clio5" pour n'en prendre que quelques-uns) et refuse deux modèles à la silhouette identique.
+      STUDIO="golf7|clio5" pour n'en prendre que quelques-uns ; pour les modèles de `SILHOUETTES`, une vue « reference » superpose
+      au profil exact la silhouette dessinée d'après la table et les cotes) et refuse deux modèles à la silhouette identique.
    Les voitures de la circulation (js/53c) reprennent la silhouette de profil donnée ici (MWBODY.forme).
 
    ═══ API `MWBODY` ═══
@@ -12547,13 +12552,13 @@ const FAMILLES={
 const MODELES={
  /* citadines et compactes */
  clio4:{visage:'std',queue:'enveloppe',uc:.285,uf:.465,ur:.82,ub:.95,hb:.66,hd:.69,rb:.32,hn:.53},
- clio5:{visage:'pointu',queue:'enveloppe',uc:.295,uf:.475,ur:.83,ub:.955,hb:.65,hd:.675,rb:.34,hn:0.535},
+ clio5:{ailes:.024,cBas:.11,poigneesAr:false,visage:'pointu',queue:'c',uc:.295,uf:.475,ur:.83,ub:.955,hb:.65,hd:.675,rb:.34,hn:0.535},
  p208:{visage:'pointu',queue:'griffes',uc:.28,uf:.465,ur:.855,ub:.966,hb:.665,hn:.55,roofW:.78,rb:.44},
- p308:{visage:'pointu',queue:'griffes',uc:.30,uf:.485,ur:.86,ub:.965,rb:.40,hb:.645,hn:0.54},
- c3:{visage:'rond',queue:'barre',uc:.28,uf:.46,ur:.87,ub:.97,rb:.58,hb:.675,hn:0.55,roofW:.85,lampe:{h:.09}},
+ p308:{calandre:{w:.52,h:.1},visage:'pointu',queue:'griffes',uc:.30,uf:.485,ur:.86,ub:.965,rb:.40,hb:.645,hn:0.54},
+ c3:{airbump:true,visage:'rond',queue:'barre',uc:.28,uf:.46,ur:.87,ub:.97,rb:.58,hb:.675,hn:0.55,roofW:.85,lampe:{h:.09}},
  sandero:{visage:'std',queue:'barre',uc:.29,uf:.465,ur:.875,ub:.97,rb:.55,hb:.665,roofW:.83},
  megane3:{visage:'std',queue:'enveloppe',uc:.28,uf:.475,ur:.83,ub:.95,rb:.32,hb:.66},
- golf7:{visage:'std',queue:'barre',uc:.29,uf:.475,ur:.88,ub:.968,rb:.46,hb:.655,hd:.685,roofW:.82,descend:.02,hn:0.545},
+ golf7:{custode:.56,visage:'std',queue:'barre',uc:.29,uf:.475,ur:.88,ub:.968,rb:.46,hb:.655,hd:.685,roofW:.82,descend:.02,hn:0.545},
  polo6:{uc:.285,uf:.465,ur:.885,ub:.972,rb:.52,hb:.66,hd:.69,hn:.555},
  fabia4:{uc:.29,uf:.47,ur:.87,ub:.965,rb:.44,hb:.65},
  yaris3:{uc:.25,uf:.45,ur:.87,ub:.975,visage:'rond',rb:.55,hb:.665},
@@ -12605,17 +12610,57 @@ const MODELES={
  golfgti:{uc:.29,uf:.475,ur:.875,ub:.966,rb:.46,hb:.65,descend:.02,visage:'sport'},
  rs3:{uc:.29,uf:.48,ur:.86,ub:.965,rb:.42,visage:'sport'},
  huracan:{hb:0.6,uc:.30,uf:.52,ur:.60,ub:.70,visage:'sport',lampe:{xo:.78,h:.06,mont:.02},calandre:{w:.3,h:.04}},
- a110:{uc:.30,uf:.49,ur:.62,ub:.74,hd:.58,hb:0.62,rb:.35,visage:'rond',queue:'enveloppe'},
+ a110:{lampe:{rond:.072,xi:.46,xo:.84},uc:.30,uf:.49,ur:.62,ub:.74,hd:.58,hb:0.62,rb:.35,visage:'rond',queue:'enveloppe'},
  cayman:{uc:.30,uf:.49,ur:.62,ub:.72,hd:.60,hb:0.62,rb:.4,visage:'rond'},
- twingo2:{visage:'rond',queue:'barre',uc:.215,uf:.42,ur:.86,ub:.98,rb:.62,hb:.66,hn:.50,roofW:.76,descend:.03,capot:2.8,nF:2.0,nR:2.4},
+ twingo2:{lampe:{rond:.092,xi:.40,xo:.86},sourire:.07,visage:'rond',queue:'barre',uc:.215,uf:.42,ur:.86,ub:.98,rb:.62,hb:.66,hn:.50,
+  roofW:.76,descend:.03,capot:2.8,nF:2.0,nR:2.4},
  a3_8y:{uc:.30,uf:.48,ur:.875,ub:.97,rb:.48,hb:.645,hn:.54,visage:'prestige'},
  classea:{uc:.31,uf:.49,ur:.86,ub:.965,rb:.38,hb:.64,hn:.54,visage:'prestige'},
  mx5nd:{uc:.40,uf:.52,ur:0.655,ub:0.755,hb:0.64,hd:.64,rb:.5,custode:.08,visage:'pointu'},
  gr86:{hb:0.63,uc:.30,uf:.475,ur:.66,ub:.86,hd:.64,rb:.25,visage:'sport'},
  p911:{uc:.31,uf:.51,ur:.63,ub:.81,hd:.575,rb:.30,hb:.61,hn:.48,visage:'rond',queue:'enveloppe'},
 };
+/* ── Silhouettes de référence des 20 modèles les plus vus en jeu (voiture de départ, concession, circulation) ──
+   Points relevés sur la vue de côté de la vraie voiture, à partir de ses cotes officielles. Chaque point est [u, v] :
+   u = distance depuis le nez ÷ longueur, v = hauteur ÷ hauteur totale H.
+     nez     hauteur du bord avant du capot (v seul)
+     pied    pied du pare-brise (fin du capot, ligne de ceinture)
+     pb      haut du pare-brise (début du toit)
+     crete   point le plus haut du toit
+     toitAr  fin du toit (haut de la lunette ou du hayon)
+     lunette pied de la lunette (haut du coffre ou du hayon)
+     queue   haut de la poupe (v seul) ; galbe : bombé de la lunette (0,25 = droite, plus = bombée)
+   Ces tables remplacent, pour ces modèles, les positions du gabarit de famille ; le test 52 superpose la silhouette
+   dessinée d'après ces points à la photo de profil du modèle. */
+const SILHOUETTES={
+ p206:{nez:.52,pied:[.27,.64],pb:[.47,.965],crete:[.62,1],toitAr:[.83,.92],lunette:[.95,.68],queue:.66,galbe:.4},
+ p208:{nez:.55,pied:[.28,.665],pb:[.465,.975],crete:[.6,1],toitAr:[.855,.94],lunette:[.966,.69],queue:.67,galbe:.42},
+ clio4:{nez:.53,pied:[.285,.66],pb:[.465,.97],crete:[.6,1],toitAr:[.82,.92],lunette:[.95,.69],queue:.67,galbe:.32},
+ clio5:{nez:.53,pied:[.29,.65],pb:[.475,.97],crete:[.6,1],toitAr:[.83,.93],lunette:[.955,.675],queue:.66,galbe:.34},
+ golf7:{nez:.54,pied:[.285,.655],pb:[.465,.975],crete:[.62,1],toitAr:[.875,.955],lunette:[.965,.685],queue:.66,galbe:.46},
+ p308:{nez:.53,pied:[.30,.645],pb:[.485,.975],crete:[.63,1],toitAr:[.86,.95],lunette:[.962,.675],queue:.655,galbe:.4},
+ c3:{nez:.56,pied:[.28,.675],pb:[.46,.98],crete:[.6,1],toitAr:[.87,.96],lunette:[.97,.70],queue:.68,galbe:.58},
+ sandero:{nez:.55,pied:[.29,.665],pb:[.465,.975],crete:[.62,1],toitAr:[.875,.955],lunette:[.97,.69],queue:.67,galbe:.55},
+ twingo2:{nez:.50,pied:[.215,.64],pb:[.43,.97],crete:[.62,1],toitAr:[.86,.94],lunette:[.98,.66],queue:.64,galbe:.62},
+ megane3:{nez:.53,pied:[.29,.66],pb:[.48,.97],crete:[.62,1],toitAr:[.84,.93],lunette:[.955,.69],queue:.67,galbe:.32},
+ logan3:{nez:.56,pied:[.31,.645],pb:[.45,.975],crete:[.58,1],toitAr:[.70,.94],lunette:[.85,.68],queue:.68,galbe:.5},
+ captur2:{nez:.60,pied:[.285,.675],pb:[.46,.975],crete:[.6,1],toitAr:[.865,.94],lunette:[.965,.70],queue:.69,galbe:.5},
+ p3008:{nez:.63,pied:[.30,.69],pb:[.48,.98],crete:[.62,1],toitAr:[.88,.95],lunette:[.97,.71],queue:.70,galbe:.6},
+ bmw320d:{nez:.56,pied:[.34,.655],pb:[.47,.975],crete:[.57,1],toitAr:[.72,.93],lunette:[.87,.69],queue:.685,galbe:.42},
+ classe_s:{nez:.57,pied:[.335,.65],pb:[.462,.975],crete:[.56,1],toitAr:[.745,.94],lunette:[.875,.69],queue:.685,galbe:.6},
+ a110:{nez:.46,pied:[.30,.62],pb:[.45,.97],crete:[.53,1],toitAr:[.62,.92],lunette:[.80,.66],queue:.62,galbe:.3},
+ p508:{nez:.54,pied:[.32,.655],pb:[.46,.975],crete:[.57,1],toitAr:[.69,.93],lunette:[.93,.70],queue:.69,galbe:.22},
+ bmw520d:{nez:.57,pied:[.35,.655],pb:[.48,.975],crete:[.58,1],toitAr:[.725,.93],lunette:[.872,.69],queue:.685,galbe:.42},
+ classe_e:{nez:.56,pied:[.34,.655],pb:[.47,.975],crete:[.57,1],toitAr:[.72,.93],lunette:[.865,.69],queue:.685,galbe:.55},
+};
+/* table de silhouette → paramètres de forme (positions du pare-brise, du toit, de la lunette ; hauteurs) */
+function depuis_silhouette(t){
+ if(!t) return {};
+ return {hn:t.nez,uc:t.pied[0],hb:t.pied[1],uf:t.pb[0],vf:t.pb[1],crete:t.crete[0],ur:t.toitAr[0],vr:t.toitAr[1],
+  ub:t.lunette[0],hd:t.lunette[1],hq:t.queue,rb:t.galbe};
+}
 function forme(car){
- return Object.assign({},DEFAUT,FAMILLES[car.body]||FAMILLES.hatch,MODELES[car.id]||{},car.sh||{});
+ return Object.assign({},DEFAUT,FAMILLES[car.body]||FAMILLES.hatch,MODELES[car.id]||{},depuis_silhouette(SILHOUETTES[car.id]),car.sh||{});
 }
 
 /* ═══════════ 3. Mise en place : profil, plan, bas de caisse ═══════════ */
@@ -12634,7 +12679,7 @@ function mise_en_place(car,base){
  S.zrb=S.uz(sh.ub);
  S.wheels=[[S.afz,S.tF],[S.arz,S.tR]];
  S.rearLid=car.loc!=='front';
- S.archR=t=>t.rt+.045;
+ S.archR=t=>t.rt+.03;   /* le pneu remplit le passage de roue (3 cm de jour, comme une vraie voiture) */
  S.guard=t=>2*t.rt+.085;
  profil_central(S);
  plan_et_dessous(S);
@@ -12650,8 +12695,13 @@ function profil_central(S){
    const t=clamp((sh.uc-u)/(sh.uc-.03),0,1);
    return hb-(hb-hn)*Math.pow(t,sh.capot);   /* le capot plonge vers le nez */
   }
-  if(u<sh.ub) return hb;
   const t=clamp((u-sh.ub)/(1-sh.ub),0,1);
+  if(sh.hq!=null){
+   /* silhouette de référence : la ceinture monte vers le pied de lunette (hd), puis le coffre ou le hayon file vers la poupe (hq) */
+   if(u<sh.ub) return lerp(hb,hd,sstep(sh.ub-.1,sh.ub,u));
+   return lerp(hd,sh.hq*S.H,sstep(0,1,t));
+  }
+  if(u<sh.ub) return hb;
   return lerp(hb,hd,sstep(0,sh.rampe,t))-sh.deckDrop*sstep(.7,1,t);
  };
  /* hauteur minimale de l'aile au droit d'une roue : elle doit recouvrir le pneu */
@@ -12849,9 +12899,9 @@ function ligne_de_toit(S){
  const pts=[
   [S.zrb,S.top(S.zrb)],
   [lerp(S.zrb,S.zRr,.25),lerp(S.top(S.zrb),H,sh.rb)],
-  [S.zRr,H-.03-sh.descend],
-  [lerp(S.zRr,S.zRf,sh.descend>0?.62:.5),H],
-  [S.zRf,H-.012],
+  [S.zRr,sh.vr?sh.vr*H:H-.03-sh.descend],
+  [sh.crete?S.uz(sh.crete):lerp(S.zRr,S.zRf,sh.descend>0?.62:.5),H],
+  [S.zRf,sh.vf?Math.min(H-.012,sh.vf*H):H-.012],
   [lerp(S.zRf,S.zc,.55),lerp(H-.012,S.top(S.zc),.4+sh.fb*.2)],
   [S.zc,S.top(S.zc)],
  ];
@@ -13321,6 +13371,15 @@ function calandre(S,o,v,yh){
 function prise_d_air(S,o,v){
  const p=v.prise,hw=S.hw,y0=S.gc+.13,y1=y0+p.h;
  const w=Math.min(hw*p.w,hw*.66);
+ if(S.sh.sourire){
+  /* Twingo II : entrée d'air en sourire, coins relevés vers les phares ronds */
+  const ws=hw*.78,yc=y0+.05,ep=.075,k=S.sh.sourire;
+  const arc=(m,ep2)=>(s2,t)=>{const x=-ws+2*ws*s2,yb=yc+k*Math.pow(x/ws,2);return [x*(1+m),yb-m*.5+t*ep2];};
+  o.dark.push(applique(S,true,arc(.0,ep),24,3,NIV.fond));
+  o.trim.push(applique(S,true,arc(.0,.012),24,1,NIV.bord));
+  o.trim.push(applique(S,true,quad([[-hw*.9,y0-.03],[hw*.9,y0-.03],[hw*.9,y0-.065],[-hw*.9,y0-.065]]),16,1,NIV.bord));
+  return;
+ }
  o.dark.push(applique(S,true,quad([[-w,y1],[w,y1],[w*.92,y0],[-w*.92,y0]]),14,3,NIV.fond));
  for(const sg of [-1,1]){
   const xi=sg*(w+.05),xo=sg*hw*.95,cy=y0+p.h*.55;
@@ -13407,6 +13466,11 @@ function c_lumineux(S,o,c,sg){
  const lx=lerp(a[0],e[0],.45);
  o.head.push(applique(S,true,quad([[x,a[1]-.004],[lx,a[1]-.004],[lx,a[1]-.018],[x,a[1]-.018]]),4,1,NIV.saillie));
  o.head.push(applique(S,true,quad([[x,d[1]+.018],[lx,d[1]+.018],[lx,d[1]+.004],[x,d[1]+.004]]),4,1,NIV.saillie));
+ /* Clio V : la branche extérieure du C descend dans le bouclier, sous l'optique */
+ if(S.sh.cBas){
+  const xo=e[0]-sg*.03;
+  o.head.push(applique(S,true,quad([[xo-sg*.016,e[1]-.004],[xo,e[1]-.004],[xo-sg*.01,e[1]-S.sh.cBas],[xo-sg*.026,e[1]-S.sh.cBas]]),1,6,NIV.saillie));
+ }
 }
 
 /* trait chromé horizontal qui traverse la calandre et les optiques */
@@ -13476,6 +13540,13 @@ function feux_arriere(S,o){
    const c=[[sg*hw*.84,ty+.06],[sg*hw*.97,ty+.06],[sg*hw*.97,ty-.38],[sg*hw*.84,ty-.38]];
    o.dark.push(applique(S,false,quad(elargi(c,.012)),3,4,NIV.fond));
    o.tail.push(applique(S,false,quad(c),4,6,NIV.bord));
+  }else if(q==='c'){
+   /* feu en C ouvert vers l'intérieur (Clio V) : barre haute, branche extérieure, barre basse */
+   const xi=sg*hw*.52,xo=sg*hw*.95,yt=ty+.05,yb=ty-.09,e=.026;
+   o.dark.push(applique(S,false,quad(elargi([[xi,yt],[xo,yt],[xo,yb],[xi,yb]],.006)),5,3,NIV.fond));
+   o.tail.push(applique(S,false,quad([[xi,yt],[xo,yt],[xo,yt-e],[xi,yt-e]]),6,1,NIV.bord));
+   o.tail.push(applique(S,false,quad([[xo-sg*e*1.3,yt],[xo,yt],[xo,yb],[xo-sg*e*1.3,yb]]),1,4,NIV.bord));
+   o.tail.push(applique(S,false,quad([[lerp(xi,xo,.3),yb+e],[xo,yb+e],[xo,yb],[lerp(xi,xo,.3),yb]]),5,1,NIV.bord));
   }else if(q==='rond'){
    const cx=sg*hw*.72,cy=ty-.02;
    o.dark.push(applique(S,false,disque(cx,cy,.082),2,18,NIV.fond));
@@ -13579,7 +13650,8 @@ function joints_de_portes(S,o){
 
 function poignees(S,o){
  const y=S.hb-.09,chic=S.car.cat==='prem'||S.car.cat==='sport';
- for(const z of S.poignees){
+ const liste=S.sh.poigneesAr===false?S.poignees.slice(0,1):S.poignees;
+ for(const z of liste){
   for(const sg of [-1,1]){
    const x=x_flanc(S,z,y);
    o.dark.push(ellipsoide(.006,.03,.1,sg*(x+.0005),y,z,0,10));
@@ -13599,6 +13671,35 @@ function retroviseurs(S,o){
   o.paint.push(ellipsoide(.06,.035,.035,sg*(xb+.035),S.ybw+.035,mz+.005,0,10));   /* pied, fondu dans la porte */
   o.dark.push(ellipsoide(.086,.047,.012,sg*(xc+.004),my+.002,mz-.04,0,14));
   o.amber.push(ellipsoide(.05,.007,.014,sg*(xc+.03),my-.05,mz+.012,0,8));
+ }
+}
+
+/* C3 II : « Airbump » sur le bas des portes : panneau souple sombre à bulles carrées */
+function airbumps(S,o){
+ if(!S.sh.airbump) return;
+ const y0=S.sill+.07,y1=S.sill+.22;
+ for(const sg of [-1,1]){
+  for(const [za,zb] of [[S.dz0-.06,S.dRear+.06],[S.dRear-.06,S.coupes[S.coupes.length-1]+.08]]){
+   if(za-zb<.3) continue;
+   o.trim.push(applique_flanc(S,sg,(s2,t)=>[lerp(za,zb,s2),lerp(y0,y1,t)],10,3,.006));
+   const n=Math.floor((za-zb-.1)/.12);
+   for(let k=0;k<n;k++){
+    const zc=za-.08-k*.12;
+    o.dark.push(applique_flanc(S,sg,(s2,t)=>[zc-s2*.07,lerp(y0+.04,y1-.04,t)],1,1,.014));
+   }
+  }
+ }
+}
+
+/* moteur central (A110, Cayman, Huracán) : écope d'air sombre sur le flanc, devant la roue arrière */
+function ecopes(S,o){
+ if(S.car.body!=='mid') return;
+ const z1=S.arz+S.archR(S.tR)+.06,z0=z1+.42,yh=S.hb-.07,yl=S.hb-.27;
+ for(const sg of [-1,1]){
+  o.dark.push(applique_flanc(S,sg,(s2,t)=>{
+   const z=lerp(z0,z1,s2);
+   return [z,lerp(lerp(yh-.1,yh,s2),lerp(yl+.08,yl,s2),t)];
+  },8,3,.006));
  }
 }
 
@@ -13732,6 +13833,8 @@ function build(car,base){
  poignees(S,o);
  retroviseurs(S,o);
  bas_de_caisse(S,o);
+ airbumps(S,o);
+ ecopes(S,o);
  baguette_de_porte(S,o);
  ourlets_de_roue(S,o);
  trappe_carburant(S,o);
@@ -13741,7 +13844,7 @@ function build(car,base){
  return Object.assign(o,{S,hoodTop:c.hoodTop,hoodUnder:c.hoodUnder});
 }
 
-return {tools:outils,forme,build,lissage,profondeur,DEFAUT,FAMILLES,MODELES,_i:{mise_en_place,coque,habitacle,capot,x_flanc,demi_section}};
+return {tools:outils,forme,build,lissage,profondeur,DEFAUT,FAMILLES,MODELES,SILHOUETTES,_i:{mise_en_place,coque,habitacle,capot,x_flanc,demi_section}};
 })();
 
 /* ───────────── Mode « Mécanicien » — CHÂSSIS : le dessous de la voiture levée ─────────────
@@ -14296,6 +14399,11 @@ for(const r of RAW){
  if(!c.of) c.of=(c.L-c.WB)*.52;
  if(c.ev) c.ori='T';
  CARS.push(c);BY[c.id]=c;}
+/* porte-à-faux avant réels (m, nez → axe des roues avant) des modèles les plus vus : chaque voiture a ses proportions,
+   au lieu d'une répartition commune (52 % du porte-à-faux total à l'avant) */
+const PAF_AV={p206:.80,p208:.82,clio4:.84,clio5:.84,golf7:.87,p308:.86,c3:.80,sandero:.82,twingo2:.70,megane3:.89,logan3:.84,
+ captur2:.86,p3008:.92,classe_s:.96,a110:.87,p508:.89,bmw520d:.86,classe_e:.87};
+for(const id in PAF_AV) if(BY[id]) BY[id].of=PAF_AV[id];
 const POOL={garage1:'pop',garage2:'gen',garage3:'prem',garage4:'sport',cour:'pop'};
 const GET=id=>typeof id==='string'?BY[id]||null:id||null;
 const byCat=cat=>CARS.filter(c=>c.cat===cat);
