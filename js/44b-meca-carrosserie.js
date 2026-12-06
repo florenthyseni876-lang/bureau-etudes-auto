@@ -248,13 +248,16 @@ const FAMILLES={
 const MODELES={
  /* citadines et compactes */
  clio4:{visage:'std',queue:'enveloppe',uc:.285,uf:.465,ur:.82,ub:.95,hb:.66,hd:.69,rb:.32,hn:.53},
- clio5:{ailes:.024,cBas:.11,poigneesAr:false,visage:'pointu',queue:'c',uc:.295,uf:.475,ur:.83,ub:.955,hb:.65,hd:.675,rb:.34,hn:0.535},
+ clio5:{calandre:{w:.42,h:.09},capot:2.6,bombe:.02,embleme:'losange',ailes:.024,cBas:.11,poigneesAr:false,visage:'pointu',queue:'c',uc:.295,uf:.475,
+  ur:.83,ub:.955,hb:.65,hd:.675,rb:.34,hn:0.535},
  p208:{visage:'pointu',queue:'griffes',uc:.28,uf:.465,ur:.855,ub:.966,hb:.665,hn:.55,roofW:.78,rb:.44},
- p308:{calandre:{w:.52,h:.1},visage:'pointu',queue:'griffes',uc:.30,uf:.485,ur:.86,ub:.965,rb:.40,hb:.645,hn:0.54},
+ p308:{lampe:{h:.07,mont:.055,tour:.24},crocs:.15,calandre:{w:.5,h:.14,evase:1.2,barres:4},visage:'pointu',queue:'griffes',uc:.30,uf:.485,ur:.86,
+  ub:.965,rb:.40,hb:.645,hn:0.54},
  c3:{airbump:true,visage:'rond',queue:'barre',uc:.28,uf:.46,ur:.87,ub:.97,rb:.58,hb:.675,hn:0.55,roofW:.85,lampe:{h:.09}},
  sandero:{visage:'std',queue:'barre',uc:.29,uf:.465,ur:.875,ub:.97,rb:.55,hb:.665,roofW:.83},
  megane3:{visage:'std',queue:'enveloppe',uc:.28,uf:.475,ur:.83,ub:.95,rb:.32,hb:.66},
- golf7:{custode:.56,visage:'std',queue:'barre',uc:.29,uf:.475,ur:.88,ub:.968,rb:.46,hb:.655,hd:.685,roofW:.82,descend:.02,hn:0.545},
+ golf7:{feuXi:.3,calandre:{w:.40,h:.05,barres:2},lampe:{xi:.36,xo:.97,h:.1,mont:0,tour:.14},joncNoir:true,custode:.56,visage:'std',queue:'barre',
+  uc:.29,uf:.475,ur:.88,ub:.968,rb:.46,hb:.655,hd:.685,roofW:.82,descend:.02,hn:0.545},
  polo6:{uc:.285,uf:.465,ur:.885,ub:.972,rb:.52,hb:.66,hd:.69,hn:.555},
  fabia4:{uc:.29,uf:.47,ur:.87,ub:.965,rb:.44,hb:.65},
  yaris3:{uc:.25,uf:.45,ur:.87,ub:.975,visage:'rond',rb:.55,hb:.665},
@@ -994,7 +997,7 @@ function applique_flanc(S,sg,fn,nu,nv,relief){
 /* l'optique déborde sur l'aile (comme presque toutes les voitures depuis 2000) : son coin extérieur se prolonge vers l'arrière
    sur `tour` m, en s'effilant (le haut descend, le bas remonte) */
 function phare_sur_aile(S,o,c,L,sg){
- const yT=c[1][1],yB=c[2][1],z0=z_bout(S,true,Math.abs(c[1][0])*.985,(yT+yB)/2)-.004,lg=L.tour;
+ const yT=c[1][1],yB=c[2][1],z0=z_bout(S,true,Math.abs(c[1][0])*.92,(yT+yB)/2)-.002,lg=L.tour;   /* raccord sans jour avec l'optique */
  const forme=(m,rel)=>applique_flanc(S,sg,(s,t)=>{
   const z=z0-s*lg,haut=lerp(yT+m,lerp(yT,yB,.55)+m*.5,Math.pow(s,1.3)),bas=lerp(yB-m,lerp(yT,yB,.8)-m*.5,s*s);
   return [z,lerp(haut,bas,t)];
@@ -1047,7 +1050,8 @@ function calandre(S,o,v,yh){
  if(g.w<=0) return;
  const yt=yh-.01,yb=yt-g.h;
  const w=Math.min(hw*g.w,hw*v.lampe.xi-.035);
- o.dark.push(applique(S,true,quad([[-w,yt],[w,yt],[w*.94,yb],[-w*.94,yb]]),12,3,NIV.fond));
+ const wb=w*(g.evase||.94);   /* evase > 1 : calandre trapézoïdale, plus large en bas (308) */
+ o.dark.push(applique(S,true,quad([[-w,yt],[w,yt],[wb,yb],[-wb,yb]]),12,3,NIV.fond));
  for(let k=0;k<g.barres;k++){
   const y=yt-(k+.5)*g.h/g.barres;
   o.trim.push(applique(S,true,quad([[-w*.96,y+.004],[w*.96,y+.004],[w*.96,y-.004],[-w*.96,y-.004]]),12,1,NIV.bord));
@@ -1175,6 +1179,31 @@ function trait_horizontal(S,o,yt,xo){
  o.chrome.push(applique(S,true,quad([[-xo,y+.005],[xo,y+.005],[xo,y-.005],[-xo,y-.005]]),30,1,NIV.verre+.01));
 }
 
+/* 308 : « crocs » de feux de jour, deux traits verticaux qui tombent de l'optique dans le bouclier */
+function crocs(S,o,c,sg){
+ const yb=c[3][1],h=S.sh.crocs;
+ for(const k of [0,1]){
+  const x=lerp(c[3][0],c[2][0],.22+k*.16);
+  o.head.push(applique(S,true,quad([[x,yb-.006],[x+sg*.016,yb-.006],[x+sg*.012,yb-h],[x-sg*.004,yb-h]]),1,5,NIV.saillie));
+ }
+}
+
+/* Golf : jonc noir brillant qui traverse la calandre fine et les deux optiques */
+function jonc_noir(S,o,yh,xo){
+ const y=yh-.03;
+ o.dark.push(applique(S,true,quad([[-xo,y+.011],[xo,y+.011],[xo,y-.011],[-xo,y-.011]]),30,1,NIV.verre+.012));
+}
+
+/* support d'emblème en losange, en relief au centre de la calandre (Clio V) : la forme seule, sans logo */
+function losange(S,o,y){
+ const r=.065,f=(m,rel)=>applique(S,true,(s2,t)=>{
+  const a=s2*Math.PI*2,k=1/(Math.abs(Math.cos(a))+Math.abs(Math.sin(a)));
+  return [Math.cos(a)*k*(r+m)*t*.82,y+Math.sin(a)*k*(r+m)*t];
+ },16,2,rel);
+ o.dark.push(f(.012,NIV.verre));
+ o.chrome.push(f(0,NIV.saillie+.006));
+}
+
 function visage(S,o){
  const base=VISAGES[S.sh.visage]||VISAGES.std;
  const v={lampe:Object.assign({},base.lampe,S.sh.lampe),calandre:Object.assign({},base.calandre,S.sh.calandre),
@@ -1189,10 +1218,13 @@ function visage(S,o){
  else if(marque==='hexa') hexa(S,o,yh-.01);
  else calandre(S,o,v,yh);
  [1,-1].forEach((sg,i)=>{
-  if(marque==='griffe') griffes(S,o,cotes[i],sg);
+  if(S.sh.crocs) crocs(S,o,cotes[i],sg);
+  else if(marque==='griffe') griffes(S,o,cotes[i],sg);
   else if(marque==='c') c_lumineux(S,o,cotes[i],sg);
  });
- if(marque==='horiz') trait_horizontal(S,o,yh-.01,S.hw*v.lampe.xo*.92);
+ if(S.sh.joncNoir) jonc_noir(S,o,yh,S.hw*v.lampe.xo*.97);
+ else if(marque==='horiz') trait_horizontal(S,o,yh-.01,S.hw*v.lampe.xo*.92);
+ if(S.sh.embleme==='losange') losange(S,o,yh-.01-v.calandre.h*.5);
  jupe(S,o,true,S.gc+.1,.1);
  prise_d_air(S,o,v);
  const c=cotes[0];
@@ -1204,7 +1236,7 @@ function colonnes_de_feu(S,o,sg,n,xi,xo,yt,h,pente,ecart){
  for(let k=0;k<n;k++){
   const a=lerp(xi,xo,k/n+(k?ecart:0)),b=lerp(xi,xo,(k+1)/n-(k<n-1?ecart:0));
   const c=[[sg*a,yt],[sg*b,yt-pente*(k+1)/n],[sg*b,yt-h-pente*(k+1)/n],[sg*a,yt-h]];
-  o.tail.push(applique(S,false,quad(c),3,3,NIV.bord));
+  o.tail.push(applique(S,false,quad(c),3,3,NIV.saillie));   /* griffes en relief, au-dessus du fond sombre du bloc */
  }
 }
 
@@ -1257,7 +1289,8 @@ function feux_arriere(S,o){
    o.dark.push(applique(S,false,quad(elargi(c,.012)),4,3,NIV.fond));
    colonnes_de_feu(S,o,sg,3,hw*.5,hw*.94,ty+.04,.11,-.015,.07);
   }else{
-   const haut=q==='enveloppe'?.06:.04,c=[[sg*hw*.5,ty+.04],[sg*hw*.95,ty+haut],[sg*hw*.95,ty-.07],[sg*hw*.5,ty-.07]];
+   const xi=hw*(S.sh.feuXi||.5);   /* feuXi : bord intérieur du feu (Golf : bande horizontale qui file vers la plaque) */
+   const haut=q==='enveloppe'?.06:.04,c=[[sg*xi,ty+.04],[sg*hw*.95,ty+haut],[sg*hw*.95,ty-.07],[sg*xi,ty-.07]];
    o.dark.push(applique(S,false,quad(elargi(c,.012)),5,3,NIV.fond));
    o.tail.push(applique(S,false,quad(c),8,3,NIV.bord));
    fentes_de_feu(S,o,sg,c);

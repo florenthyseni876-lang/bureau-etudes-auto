@@ -77,6 +77,25 @@ const bx=(w,h,d,col,x,y,z,k)=>mk(gBox(w,h,d),mat(col,k||'l'),x,y,z);
 const cy=(r,h,col,x,y,z,ax,k,n)=>{const m=mk(gCyl(r,r,h,n||14),mat(col,k||'l'),x,y,z);if(ax==='x') m.rotation.z=PI/2;else if(ax==='z') m.rotation.x=PI/2;return m;};
 const cone=(r1,r2,h,col,x,y,z,ax,k)=>{const m=mk(gCyl(r1,r2,h,16),mat(col,k||'l'),x,y,z);if(ax==='x') m.rotation.z=PI/2;else if(ax==='z') m.rotation.x=PI/2;return m;};
 const hex=(r,h,col,x,y,z,ax)=>cy(r,h,col,x,y,z,ax,'p',6);
+/* pièces fixes d'un groupe fondues en un seul maillage (un appel de dessin au lieu d'un par pièce) : la couleur du matériau
+   de chaque pièce est recopiée dans ses sommets. Seulement pour des groupes dont aucune pièce ne bouge seule (moyeux). */
+const MVC=new T.MeshLambertMaterial({vertexColors:true});
+function fondu(g){
+ const pos=[],nor=[],col=[],idx=[];let off=0;
+ for(const m of g.children.slice()){
+  if(!m.isMesh) continue;
+  m.updateMatrix();const geo=m.geometry.clone().applyMatrix4(m.matrix),c=m.material.color,n=geo.attributes.position.count;
+  pos.push(...geo.attributes.position.array);nor.push(...geo.attributes.normal.array);
+  for(let i=0;i<n;i++) col.push(c.r,c.g,c.b);
+  if(geo.index) for(const i of geo.index.array) idx.push(i+off);else for(let i=0;i<n;i++) idx.push(i+off);
+  off+=n;geo.dispose();g.remove(m);
+ }
+ const o=new T.BufferGeometry();
+ o.setAttribute('position',new T.Float32BufferAttribute(pos,3));o.setAttribute('normal',new T.Float32BufferAttribute(nor,3));
+ o.setAttribute('color',new T.Float32BufferAttribute(col,3));o.setIndex(idx);
+ const m=new T.Mesh(o,MVC);m.userData.ownGeo=true;g.add(m);   /* géométrie propre, matériau partagé */
+ return g;
+}
 const tor=(R,r,col,x,y,z,ax,k)=>{const m=mk(gTor(R,r,24,8),mat(col,k||'l'),x,y,z);if(ax==='x') m.rotation.y=PI/2;else if(ax==='y') m.rotation.x=PI/2;return m;};
 const sph=(r,col,x,y,z,k)=>mk(gSph(r),mat(col,k||'l'),x,y,z);
 function grp(x,y,z,...kids){const g=new T.Group();g.position.set(x||0,y||0,z||0);for(const k of kids) if(k) g.add(k);return g;}
@@ -85,7 +104,7 @@ const clamp01=x=>Math.max(0,Math.min(1,x));
 const lerpC=(a,b,t)=>new T.Color(a).lerp(new T.Color(b),clamp01(t)).getHex();
 /* couleur de l'huile selon l'usure : or clair → brun → noire */
 const oilCol=u=>u<25?lerpC(0xd9a82a,0x8a5a16,u/25):lerpC(0x8a5a16,0x0d0b09,(u-25)/55);
-function disposeObj(o){o.traverse(m=>{if(m.isMesh&&m.userData.own){if(m.geometry) m.geometry.dispose();if(m.material&&m.material.dispose) m.material.dispose();}});}
+function disposeObj(o){o.traverse(m=>{if(m.isMesh&&m.userData.ownGeo&&m.geometry) m.geometry.dispose();if(m.isMesh&&m.userData.own){if(m.geometry) m.geometry.dispose();if(m.material&&m.material.dispose) m.material.dispose();}});}
 
 /* ═══════════ Animation (rien n'est « téléporté » : tout glisse) ═══════════ */
 const ANI=[];
@@ -478,7 +497,7 @@ function buildWheels(R){
   o.setTire(w.t||c.done.pneus);
   const hg=grp(hub.x,hub.y,hub.z);hg.add(cy(.078,.02,C.dsteel,-s*.012,0,0,'x',null,24));hg.add(cy(.03,.03,C.alu,s*.012,0,0,'x'));
   for(let i=0;i<N;i++){const a=i/N*TAU+.31;hg.add(cy(.0065,.05,C.steel,s*.026,Math.cos(a)*.056,Math.sin(a)*.056,'x',null,8));}
-  R.root.add(hg);o.hubG=hg;R.wh[S]=o;
+  R.root.add(fondu(hg));o.hubG=hg;R.wh[S]=o;
   const order=STAR(N);
   o.nuts.forEach((nm,i)=>{
    R.add({id:'nut:'+S+':'+i,o:nm,r:.032,vis:()=>w.o===0,name:()=>`Écrou de roue ${i+1}/${N} · ${SIDE_NOM[S]}`,
