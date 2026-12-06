@@ -233,18 +233,26 @@ for(const [x,z,s] of ctx.trees) tree(x,z,s);
 
 yield {p:.19,t:'Ville : voitures garées'};
 /* ═══════ Voitures garées (fusionnées en un maillage) ═══════ */
+/* [concessions] fusionne dans le lot b les maillages visibles d'un objet THREE déjà placé (couleur de sa matière, sans texture) ;
+   voiture = true : ni châssis, ni intérieur, ni freins (invisibles d'un décor : ≈ 15 000 triangles de moins par voiture) */
+const _cc=new T.Color();
+function cuireObjet(b,root,voiture){
+ root.updateMatrixWorld(true);const c=_cc;
+ root.traverse(o=>{if(!o.isMesh||o.visible===false||!o.geometry||!o.geometry.attributes.position) return;
+  if(voiture&&(o.name==='dessous'||o.userData.lodFar||o.parent&&/^brake/.test(o.parent.name))) return;
+  const geo=o.geometry;if(!geo.attributes.normal) geo.computeVertexNormals();
+  const m=Array.isArray(o.material)?o.material[0]:o.material;c.copy(m&&m.color?m.color:new T.Color(0x808080));if(!(m&&m.userData&&m.userData.lin)) c.convertSRGBToLinear();
+  if(m&&m.emissive&&(m.emissive.r+m.emissive.g+m.emissive.b)>.05){const e=m.emissive.clone();if(!(m.userData&&m.userData.lin)) e.convertSRGBToLinear();c.r=Math.min(1,c.r+e.r);c.g=Math.min(1,c.g+e.g);c.b=Math.min(1,c.b+e.b);}
+  b.add(geo,o.matrixWorld,[c.r,c.g,c.b],true);});}
+/* [concessions] une voiture du catalogue (opts de MW.carMesh) posée en (x, z), tournée de ry, fusionnée dans le lot b ; renvoie le maillage source ou null */
+function cuireVoiture(b,opts,x,z,ry){
+ let g;try{g=MW.carMesh(opts);}catch(e){return null;}if(!g) return null;g.position.set(x,0,z);g.rotation.y=ry;cuireObjet(b,g,true);return g;}
+/* chaque voiture garée est un petit groupe indépendant : écarté du dessin quand il est loin ou hors champ (voir MWD.frame) */
 function bakeCar(opts,x,z,ry,layer){
- let g;try{g=MW.carMesh(opts);}catch(e){return null;}if(!g) return null;g.position.set(x,0,z);g.rotation.y=ry;g.updateMatrixWorld(true);
- const c=new T.Color();
- /* chaque voiture garée est un petit groupe indépendant : écarté du dessin quand il est loin ou hors champ (voir MWD.frame) ;
-    les freins (cachés derrière les jantes) ne sont pas cuits */
- const gr=D.group(B=>{const b=B('car');
-  g.traverse(o=>{if(!o.isMesh||o.visible===false||!o.geometry||!o.geometry.attributes.position) return;if(o.name==='dessous'||o.userData.lodFar) return;   /* ni châssis ni intérieur : invisibles d'un décor (≈ 15 000 triangles de moins par voiture) */if(o.parent&&/^brake/.test(o.parent.name)) return;const geo=o.geometry;if(!geo.attributes.normal) geo.computeVertexNormals();
-   const m=Array.isArray(o.material)?o.material[0]:o.material;c.copy(m&&m.color?m.color:new T.Color(0x808080));if(!(m&&m.userData&&m.userData.lin)) c.convertSRGBToLinear();
-   if(m&&m.emissive&&(m.emissive.r+m.emissive.g+m.emissive.b)>.05){const e=m.emissive.clone();if(!(m.userData&&m.userData.lin)) e.convertSRGBToLinear();c.r=Math.min(1,c.r+e.r);c.g=Math.min(1,c.g+e.g);c.b=Math.min(1,c.b+e.b);}
-   b.add(geo,o.matrixWorld,[c.r,c.g,c.b],true);});});
+ let g=null;const gr=D.group(B=>{g=cuireVoiture(B('car'),opts,x,z,ry);});if(!g) return null;
  (D.parked||(D.parked=[])).push({g:gr,x,z,layer:layer||'detail'});
  return g;}
+H.cuireObjet=cuireObjet;H.cuireVoiture=cuireVoiture;
 H.bakeCar=bakeCar;
 /* Voiture garée de la rue : carrosserie simplifiée du modèle (js/53c) fusionnée dans le décor, peinture unie, vitres sombres, phares,
    feux arrière et quatre roues. Renvoie le gabarit du modèle {L, W, …} (pour le collider) ou null. */

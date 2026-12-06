@@ -1226,6 +1226,10 @@ html.phone-land .mgz-zones button{padding:3px 6px;font-size:10px}
 html.phone-land .mgz-on .mw-zones{display:none}
 html.phone-land .mgz-zones{left:6px;right:auto;top:68px;bottom:auto;transform:none;max-width:none;display:grid;grid-template-columns:auto auto;gap:3px}
 html.phone-land .mgz-on .mg-tools{left:190px;right:auto;bottom:104px;top:auto;flex-direction:row;max-width:150px}
+/* [concessions] liste de guidage dans la barre de la carte (js/45k) et accueil du vendeur (js/42d) */
+.mw-ph .mw-concess{margin-left:auto;margin-right:8px;max-width:46vw;height:30px;font:600 14px var(--f-b,sans-serif);color:#10233d;background:#fff;border:1px solid #ffc533;border-radius:8px;padding:0 6px}
+.mw-concess + .mw-zoom{margin-left:0}
+.mw-vendeur{background:rgba(255,197,51,.12);border-left:3px solid #ffc533;padding:6px 10px;border-radius:6px}
 </style>
 <div class="app">
   <header class="cartouche">
@@ -8886,9 +8890,10 @@ function startLoading(){
  const etape=()=>{
   if(!loading) return;
   const t0=performance.now();let r;
-  try{do{const a=performance.now(),t=loading.t;r=gen.next();const v=r.value;if(v&&typeof v==='object'){loading.p=v.p;loading.t=v.t;}
+  let lourd=false;   /* une étape annoncée lourde ({lourd:true} : une voiture à cuire…) commence une nouvelle tranche */
+  try{do{const a=performance.now(),t=loading.t;r=gen.next();const v=r.value;if(v&&typeof v==='object'){loading.p=v.p;loading.t=v.t;lourd=!!v.lourd;}
    const d1=performance.now()-a;if(d1>50) loading.longues.push([Math.round(d1),t]);loading.parEtape[t]=(loading.parEtape[t]||0)+d1;}
-  while(!r.done&&performance.now()-t0<20);}
+  while(!r.done&&!lourd&&performance.now()-t0<20);}
   catch(e){console.error('Chargement du monde : '+(e&&e.stack?e.stack:e));r={done:true};}
   const d=performance.now()-t0;loading.tranches++;loading.maxTranche=Math.max(loading.maxTranche,d);
   ui.loadBar.style.width=Math.round((r.done?1:loading.p)*100)+'%';ui.loadTxt.textContent=loading.t;
@@ -15543,27 +15548,46 @@ function build(R){
 return {build};
 })();
 
-/* ───────────── Mode « Mécanicien » — CONCESSION : voitures neuves et d'occasion à acheter ─────────────
-   Remplace le petit vendeur d'occasions de js/42 : un vrai catalogue fondé sur toutes les voitures de MWCARS (js/44), avec prix réalistes,
-   fiche technique (puissance, couple, masse, transmission, consommation), essai, achat comptant ou à crédit auto (prêt garanti par la voiture, via la banque de js/42) et reprise de
-   l'ancienne voiture. Les voitures sont aussi exposées en 3D à « Occasions du Marché » : un hall d'exposition (4 voitures neuves) et un parking
-   (4 occasions), dessinés par js/45c à partir des listes de ce module.
+/* ──────── Mode « Mécanicien » — CONCESSIONS : voitures neuves et d'occasion à acheter ────────
+   Remplace le petit vendeur d'occasions de js/42 : de vrais catalogues fondés sur les voitures de MWCARS (js/44), avec prix réalistes,
+   fiche technique (puissance, couple, masse, transmission, consommation), essai, achat comptant ou à crédit auto (prêt garanti par la voiture,
+   via la banque de js/42) et reprise de l'ancienne voiture.
 
-   Données sauvegardées : MW.S.deal = {sold:[id d'annonces vendues]}. Les annonces d'occasion sont tirées au sort
-   avec une graine fixe : le même parking à chaque partie, jusqu'à ce qu'une voiture soit vendue.
+   Plusieurs CONCESSIONS (registre CONC ci-dessous), chacune avec son enseigne, ses marques, son vendeur et ses stocks :
+     · concess      Occasions du Marché (centre-ville) : toutes marques, neuf et occasion (la concession d'origine)
+     · concess_rd   Vallon Automobiles · Renault Dacia (centre-ville, Avenue Centrale)
+     · concess_pc   Grand Garage Central · Peugeot Citroën (centre-ville, Avenue Centrale)
+     · concess2     Auto Plus · Volkswagen Audi (Les Pins, lotissement)
+     · concess_bm   Prestige des Pins · BMW Mercedes-Benz (Les Pins, entrée de la zone commerciale)
+     · concess_val  Occasions de Valcombe (garage de campagne : petites occasions pas chères, pas de neuf)
+     · concess_sp   Sport Autos du Vallon · Alpine Porsche (le long de la RN4, en vue de l'autoroute A1)
+   Les bâtiments, les voitures exposées (hall, exposition, parking des occasions), le vendeur 3D et les icônes de carte sont dessinés par
+   js/45k à partir des listes de ce module ; les zones (lieux de la carte) y sont aussi déclarées.
 
-   ═══ API `MWDEAL` ═══
-   MWDEAL.open(zone, vue)       ouvre le panneau de la concession (appelé par js/42 quand on entre dans « Occasions du Marché »)
-   MWDEAL.catalog()             voitures neuves à vendre : [{id (MWCARS), prix, fiche}] (les modèles encore fabriqués)
-   MWDEAL.stock()               annonces d'occasion : [{id (annonce), model, year, km, color, prix, fiche, slot (place du parking 0 à 3, ou -1)}]
-   MWDEAL.hall()                les 4 voitures neuves exposées dans le hall : [{model, color}]
+   Occasions : chaque concession a sa fenêtre d'annonces tirées au sort avec sa graine. Le jour J, ce sont les annonces k = 2(J−1) … 2(J−1)+n−1 :
+   chaque matin deux voitures arrivent et les deux plus anciennes partent. L'annonce k occupe la place (k mod n) du parking (dessinée si
+   elle est inférieure au nombre de places P). Une voiture vendue quitte le parking tout de suite.
+
+   Données sauvegardées : MW.S.deal = {sold:[id d'annonces vendues]} (toutes concessions).
+
+   ═══ API `MWDEAL` (aussi `window.__mwdeal`) ═══ — c = id de concession (ou zone), 'concess' par défaut
+   MWDEAL.list()                les concessions [{id, nom, court, marques, neuf, occ:{n, P, …}, vendeur:{nom, fem}, couleurs}]
+   MWDEAL.get(c)                une concession (par id de concession ou de zone), null sinon
+   MWDEAL.open(zone, vue)       ouvre le panneau de la concession de cette zone (appelé par la porte de la zone, js/42) ; vue 'neuf' | 'occ'
+   MWDEAL.catalog(c)            voitures neuves à vendre : [{kind:'neuf', id (MWCARS), model, prix, fiche, conc}] (marques de l'enseigne)
+   MWDEAL.stock(c)              annonces d'occasion du jour : [{kind:'occ', id (annonce), model, year, km, color, prix, fiche, slot, conc}]
+   MWDEAL.parking(c)            les P places du parking des occasions : annonce ou null (place vide : voiture vendue)
+   MWDEAL.hall(c) / expo(c)     voitures neuves exposées dans le hall / dehors : [{model, color}]
    MWDEAL.priceNew(car)         prix d'une voiture neuve (€) ; MWDEAL.priceUsed(car, year, km) prix d'occasion
    MWDEAL.fiche(car)            {ch, nm, mass, drive, trans, cons, consUnit, zeroCent, vmax} (texte prêt à afficher ; 0 à 100 et vitesse maxi
                                 mesurés sur la physique de conduite js/40p)
-   MWDEAL.buy(offre, mode)      achète une offre {kind:'neuf'|'occ', …} ; mode 'cash' | 'credit' ; renvoie {ok, raison}
+   MWDEAL.buy(offre, mode)      achète une offre {kind:'neuf'|'occ', conc, …} ; mode 'cash' | 'credit' ; renvoie {ok, raison, livraison}.
+                                La voiture achetée est livrée sur le parking de la concession (place de livraison, voir MWDEAL.livraison)
    MWDEAL.trade()               valeur de reprise de la voiture actuelle (€)
-   MWDEAL.testDrive(offre)      prête la voiture 3 minutes de jeu, puis rend l'ancienne
-   MWDEAL.attach(slot, entry, x, z, ry)  appelé par js/45c pour chaque voiture d'occasion dessinée : permet de la retirer quand elle est vendue */
+   MWDEAL.testDrive(offre)      prête la voiture 3 minutes de jeu (livrée sur le parking), puis rend l'ancienne ; MWDEAL.rendre() rend les clés
+   MWDEAL.livraison             {id de concession: {x, z, ry}} places de livraison (remplies par js/45k)
+   MWDEAL.guider(c)             pose le repère de guidage sur la concession
+   Événement MW 'dealStock' (id de concession) : une occasion vendue ou un nouveau jour ; js/45k met à jour le parking 3D. */
 const MWDEAL=(()=>{
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmt=x=>MW.fmt(x);
@@ -15613,14 +15637,45 @@ function fiche(car){
   zeroCent:(Math.round(zero*10)/10).toString().replace('.',','),vmax:perf?Math.round(perf.vmax):null,carb:car.ev?'Électrique':e.diesel?'Diesel':'Essence'};
 }
 
-/* ═══════════ 2. Neuves et occasions ═══════════ */
-/* neuves : les modèles encore fabriqués */
-function catalog(){
- return MWCARS.list.filter(c=>c.y1>=2022).map(c=>({kind:'neuf',id:c.id,model:c.id,prix:priceNew(c),fiche:fiche(c)}))
+/* ═══════════ 2. Les concessions ═══════════ */
+/* marques : null = toutes ; neuf : vend du neuf (modèles encore fabriqués en 2022 et après) ; occ : n annonces par jour, P places dessinées,
+   mode 'libre' (tout âge, comme l'ancien vendeur) ou 'recent' (âge entre age[0] et age[1] ans), prixMax (€), km (multiplicateur d'usure) */
+const CONC=[
+ {id:'concess',nom:'Occasions du Marché',court:'Occasions du Marché',marques:null,neuf:true,graine:9000,
+  occ:{n:8,P:4,mode:'libre'},vendeur:{nom:'Patrick Roux',fem:false},couleurs:{fond:'#6a2a90',texte:'#ffffff'},
+  hall:[['polo6',0x2f5da8],['e208',0xd8d8d4],['qashqai3',0x8a1f2c],['gr86',0xe0b81c]],expo:[]},
+ {id:'concess_rd',nom:'Vallon Automobiles · Renault Dacia',court:'Renault Dacia',marques:['Renault','Dacia'],neuf:true,graine:11003,
+  occ:{n:8,P:5,mode:'recent',age:[1,7]},vendeur:{nom:'Sophie Marchand',fem:true},couleurs:{fond:'#f2c200',texte:'#1c1c1c',bande:0x2a2c30},
+  hall:[['clio5',0xe8a020],['captur2',0xe9e9e4],['spring',0x3a7a9a]],expo:[['duster2',0x3a6a3a],['jogger',0x8a8f98],['zoe',0x2a4a8a],['logan3',0xd4d4d0]]},
+ {id:'concess_pc',nom:'Grand Garage Central · Peugeot Citroën',court:'Peugeot Citroën',marques:['Peugeot','Citroën'],neuf:true,graine:12007,
+  occ:{n:8,P:5,mode:'recent',age:[1,7]},vendeur:{nom:'Karim Benali',fem:false},couleurs:{fond:'#16285a',texte:'#ffffff',bande:0x16285a},
+  hall:[['e208',0xd8a020],['p508',0x202428],['p3008',0x9a2a2a]],expo:[['p2008',0x2a5a9a],['c3',0xc02a2a],['berlingo3',0xe0e0e0],['p301',0x8a8f98]]},
+ {id:'concess2',nom:'Auto Plus · Volkswagen Audi',court:'Volkswagen Audi',marques:['Volkswagen','Audi'],neuf:true,graine:13001,
+  occ:{n:8,P:5,mode:'recent',age:[1,7]},vendeur:{nom:'Julie Lefèvre',fem:true},couleurs:{fond:'#13305e',texte:'#ffffff',bande:0x2a2c30},
+  hall:[['a3_8y',0xd8d8d4],['tiguan2',0x2a4a7a],['a6c8',0x202428]],expo:[['polo6',0xc02a2a],['passat8sw',0x8a8f98],['a4b9',0xe0e0e0],['rs3',0x3a6a9a]]},
+ {id:'concess_bm',nom:'Prestige des Pins · BMW Mercedes-Benz',court:'BMW Mercedes',marques:['BMW','Mercedes-Benz'],neuf:true,graine:14009,
+  occ:{n:8,P:5,mode:'recent',age:[1,6]},vendeur:{nom:'Antoine de Vries',fem:false},couleurs:{fond:'#1c1e22',texte:'#e8e8ea',bande:0x1c1e22},
+  hall:[['bmw320d',0x2a4a8a],['classe_e',0xd8d8d4],['m3g80',0x5a8a3a]],
+  expo:[['classea',0xe0e0e0],['bmw520dt',0x202428],['classe_e_break',0x8a8f98],['serie7',0x1a1a1e]]},
+ {id:'concess_val',nom:'Occasions de Valcombe',court:'Occasions Valcombe',marques:null,neuf:false,graine:15013,
+  occ:{n:9,P:7,mode:'recent',age:[9,22],prixMax:7000,km:1.35},vendeur:{nom:'Marcel Bonnet',fem:false},couleurs:{fond:'#2f6a32',texte:'#fff6d0'},
+  hall:[],expo:[]},
+ {id:'concess_sp',nom:'Sport Autos du Vallon · Alpine Porsche',court:'Alpine Porsche',marques:['Alpine','Porsche'],neuf:true,graine:16001,
+  occ:{n:6,P:4,mode:'recent',age:[1,8]},vendeur:{nom:'Léa Castelli',fem:true},couleurs:{fond:'#0e1014',texte:'#ffffff',bande:0x1d4fa0},
+  hall:[['a110',0x1d4fa0],['p911',0xe0e0e0],['cayman',0xd8a020]],expo:[['a110',0xe8e8e4],['p911',0x202428],['cayman',0xc02a2a]]}];
+const byId={};for(const c of CONC) byId[c.id]=c;
+const conc=c=>c&&typeof c==='object'?(byId[c.id]||byId[c.conc]||byId.concess):byId[c]||byId.concess;
+const deMarque=(c,car)=>!c.marques||c.marques.includes(car.mk);
+
+/* neuves : les modèles des marques de l'enseigne encore fabriqués */
+function catalog(c){
+ c=conc(c);
+ if(!c.neuf) return [];
+ return MWCARS.list.filter(car=>car.y1>=2022&&deMarque(c,car)).map(car=>({kind:'neuf',id:car.id,model:car.id,prix:priceNew(car),fiche:fiche(car),conc:c.id}))
   .sort((a,b)=>a.prix-b.prix);
 }
 
-/* générateur pseudo-aléatoire à graine (mulberry32) : même parking à chaque partie */
+/* générateur pseudo-aléatoire à graine (mulberry32) : même annonce k d'une partie à l'autre */
 function rng(seed){
  let a=seed>>>0;
  return ()=>{
@@ -15631,38 +15686,70 @@ function rng(seed){
  };
 }
 const COULEURS=[0xc02a2a,0x2a4a8a,0xe0e0e0,0x202428,0x3a7a4a,0xd8a020,0x8a8f98,0x6a2a5a,0xd4d4d0,0x7a7f88];
+const idAnnonce=(c,k)=>c.id==='concess'?'occ'+k:c.id+'-'+k;
 
-/* annonces d'occasion : 8 sur le parking (places 0 à 7) puis les arrivages suivants (sans place) */
-function creerAnnonce(i){
- const r=rng(9000+i*7919),cars=MWCARS.list,c=cars[Math.floor(r()*cars.length)];
- const maxA=Math.min(ANNEE-1,c.y1),year=Math.max(c.y0,maxA-Math.floor(r()*Math.min(8,maxA-c.y0+1)));
- const km=Math.round((ANNEE-year)*(9000+r()*9000)/500)*500+Math.round(r()*8)*500;
- return {kind:'occ',id:'occ'+i,model:c.id,year,km,color:COULEURS[Math.floor(r()*COULEURS.length)],prix:priceUsed(c,year,km),fiche:fiche(c)};
+/* annonce d'occasion numéro k d'une concession (déterministe : graine de la concession + k) */
+function creerAnnonce(c,k){
+ const o=c.occ,r=rng(c.graine+k*7919),pool=MWCARS.list.filter(car=>deMarque(c,car));
+ let best=null;
+ for(let essai=0;essai<14&&pool.length;essai++){
+  const car=pool[Math.floor(r()*pool.length)];
+  let year;
+  if(o.mode==='libre'){
+   const maxA=Math.min(ANNEE-1,car.y1);
+   year=Math.max(car.y0,maxA-Math.floor(r()*Math.min(8,maxA-car.y0+1)));
+  }else{
+   const y0=Math.max(car.y0,ANNEE-o.age[1]),y1=Math.min(car.y1,ANNEE-o.age[0]);
+   if(y1<y0) continue;
+   year=y1-Math.floor(r()*(y1-y0+1));
+  }
+  const km=Math.round(((ANNEE-year)*(9000+r()*9000)*(o.km||1))/500)*500+Math.round(r()*8)*500;
+  const color=COULEURS[Math.floor(r()*COULEURS.length)];
+  const a={kind:'occ',id:idAnnonce(c,k),k,model:car.id,year,km,color,prix:priceUsed(car,year,km),fiche:null,conc:c.id};
+  if(!best||a.prix<best.prix) best=a;
+  if(!o.prixMax||a.prix<=o.prixMax) {best=a;break;}
+ }
+ if(best) best.fiche=fiche(best.model);
+ return best;
 }
 const donnees=()=>{
  if(!MW.S) return {sold:[],arrivages:0,essai:null};
  if(!MW.S.deal) MW.S.deal={sold:[],arrivages:0,essai:null};
  return MW.S.deal;
 };
-/* annonces en vente : les 8 premières non vendues (les places 0 à 7 du parking gardent leur voiture d'origine, les arrivages suivants n'ont pas de place) */
-function stock(){
- const d=donnees(),out=[];
- for(let i=0;out.length<8&&i<80;i++){
-  if(d.sold.includes('occ'+i)) continue;
-  const a=creerAnnonce(i);
-  a.slot=i<4?i:-1;
+/* première annonce du jour : deux arrivées par jour */
+const debut=()=>2*Math.max(0,((MW.S&&MW.S.day)||1)-1);
+const CACHE=new Map();
+function annonce(c,k){const key=c.id+':'+k;let a=CACHE.get(key);if(a===undefined){a=creerAnnonce(c,k);CACHE.set(key,a);}return a&&Object.assign({},a);}
+/* annonces en vente aujourd'hui (les n de la fenêtre du jour, moins celles déjà vendues) */
+function stock(c){
+ c=conc(c);
+ const d=donnees(),k0=debut(),out=[];
+ for(let k=k0;k<k0+c.occ.n;k++){
+  if(d.sold.includes(idAnnonce(c,k))) continue;
+  const a=annonce(c,k);
+  if(!a) continue;
+  const p=k%c.occ.n;a.slot=p<c.occ.P?p:-1;
   out.push(a);
  }
  return out;
 }
-/* parking dessiné par js/45c : toujours les 4 premières annonces, vendues ou non (on retire ensuite celles qui sont parties) */
-function parking(){return Array.from({length:4},(_,i)=>creerAnnonce(i));}
-
-/* hall d'exposition : 4 voitures neuves de gammes différentes */
-function hall(){
- const ids=['polo6','e208','qashqai3','gr86'];
- return ids.map((id,i)=>({model:id,color:[0x2f5da8,0xd8d8d4,0x8a1f2c,0xe0b81c][i]}));
+/* places du parking dessinées par js/45k : la place p accueille l'annonce du jour dont k mod n = p (null si elle est vendue) */
+function parking(c){
+ c=conc(c);
+ const d=donnees(),k0=debut(),out=new Array(c.occ.P).fill(null);
+ for(let k=k0;k<k0+c.occ.n;k++){
+  const p=k%c.occ.n;
+  if(p>=c.occ.P||d.sold.includes(idAnnonce(c,k))) continue;
+  const a=annonce(c,k);
+  if(a){a.slot=p;out[p]=a;}
+ }
+ return out;
 }
+const vitrine=l=>l.map(([model,color])=>({model,color}));
+const hall=c=>vitrine(conc(c).hall);
+const expo=c=>vitrine(conc(c).expo);
+MW.on('day',()=>{for(const c of CONC) try{MW.emit('dealStock',c.id);}catch(e){}});
 
 /* ═══════════ 3. Reprise, achat, crédit ═══════════ */
 function carActuelle(){return typeof MWC!=='undefined'?MWC.getCar():null;}
@@ -15678,6 +15765,16 @@ const nomOffre=o=>{
  const c=MWCARS.get(o.model);
  return `${c.mk} ${MWCARS.fullName(c)} ${c.eng.nom}`+(o.kind==='occ'?` · ${o.year} · ${typeof nf==='function'?nf(o.km):o.km} km`:' · neuve');
 };
+/* places de livraison sur le parking de chaque concession (remplies par js/45k) */
+const livraison={};
+/* la voiture (achetée ou d'essai) attend le joueur sur la place de livraison de la concession, s'il est à pied */
+function livrer(cid){
+ const p=livraison[cid];
+ if(!p||!MW.S||!MW.S.car) return null;
+ try{if(MW.player&&MW.player().inCar) return null;}catch(e){}
+ MW.S.car.x=p.x;MW.S.car.z=p.z;MW.S.car.ry=p.ry;
+ return {x:p.x,z:p.z,ry:p.ry};
+}
 
 /* achat : mode 'cash' (tout de suite) ou 'credit' (20 % d'apport, le reste emprunté à la banque, remboursé chaque jour) */
 function buy(o,mode,garder){
@@ -15692,14 +15789,16 @@ function buy(o,mode,garder){
  if(garder){
   if(!(MWI&&MWI.parkFree&&MWI.parkFree()>0)||!MWI.parkAdd(MWC.getCar())) return {ok:false,raison:'Aucune place dans vos garages'};
  }
+ const c=conc(o.conc);
  MW.money(-prix,'Achat : '+nomOffre(o));
  MWC.setCar({id:'achat:'+o.id,nom:nomOffre(o),kind:MWCARS.get(o.model).kind,color:o.color!=null?o.color:0xd8d8d4,model:o.model});
  if(o.kind==='occ'){
   donnees().sold.push(o.id);
-  retirer(o.id);
+  try{MW.emit('dealStock',c.id);}catch(e){}
  }
+ const liv=livrer(c.id);
  try{MW.emit('carBought',o);}catch(e){}
- return {ok:true};
+ return {ok:true,livraison:liv};
 }
 
 /* essai : on prête la voiture, l'ancienne revient au bout de 3 minutes de jeu ou quand on rend les clés */
@@ -15708,7 +15807,8 @@ function testDrive(o){
  if(essai) return false;
  essai={avant:MWC.getCar(),reste:180};
  MWC.setCar({id:'essai',nom:'Essai : '+nomOffre(o),kind:MWCARS.get(o.model).kind,color:o.color!=null?o.color:0xd8d8d4,model:o.model});
- say('Essai de la voiture : 3 minutes, bon trajet !','info');
+ livrer(conc(o.conc).id);
+ say('Essai de la voiture : 3 minutes, bon trajet ! Elle vous attend sur le parking.','info');
  return true;
 }
 function rendre(){
@@ -15724,59 +15824,65 @@ MW.on('tick',dt=>{
  if(essai.reste<=0) rendre();
 });
 
-/* ═══════════ 4. Parking 3D ═══════════ */
-const places=[];   /* [{id d'annonce, entry (groupe dessiné de js/45c), x, z, ry}] */
-function attach(slot,entry,x,z,ry){
- places[slot]={id:'occ'+slot,entry,x,z,ry};
- if(donnees().sold.includes('occ'+slot)) retirer('occ'+slot);
-}
-/* retire du décor la voiture vendue */
-function retirer(id){
- const p=places.find(q=>q&&q.id===id);
- if(!p||!p.entry||p.retiree) return;
- p.retiree=true;
- try{
-  const g=p.entry.g;
-  g.visible=false;
-  if(g.parent) g.parent.remove(g);
- }catch(e){}
-}
-
-/* ═══════════ 5. Panneau ═══════════ */
+/* ═══════════ 4. Panneau ═══════════ */
 let onglet='neuf';
-function ligne(o,courant){
+function ligne(o){
  const f=o.fiche,nom=nomOffre(o);
  const net=Math.max(0,o.prix-trade());
- return `<div class="mw-row"><span>${esc(nom)}<br><small>${f.ch} ch · ${f.nm} Nm · ${f.mass} kg · ${esc(f.drive)} · ${esc(f.trans)} · ${f.cons} ${f.consUnit} · 0 à 100 km/h en ${f.zeroCent} s${f.vmax?' · '+f.vmax+' km/h':''}<br>`+
+ return `<div class="mw-row"><span>${esc(nom)}<br><small>${f.ch} ch · ${f.nm} Nm · ${f.mass} kg · ${esc(f.drive)} · ${esc(f.trans)} · `+
+  `${f.cons} ${f.consUnit} · 0 à 100 km/h en ${f.zeroCent} s${f.vmax?' · '+f.vmax+' km/h':''}<br>`+
   `<b>${esc(fmt(o.prix))}</b>${trade()?' · reprise déduite : '+esc(fmt(net)):''}</small></span>`+
   `${btn('essai:'+o.id,'Essai','sm ghost')}${btn('cash:'+o.id,'Acheter','sm',MW.S.money<net)}${btn('credit:'+o.id,'À crédit','sm ghost')}</div>`;
 }
-const toutes=()=>catalog().concat(stock());
-const trouver=id=>toutes().find(o=>o.id===id)||null;
-
+const accueil=c=>{
+ const v=c.vendeur,role=v.fem?'conseillère commerciale':'conseiller commercial';
+ if(c.id==='concess_val') return `« Bonjour ! Moi c'est ${v.nom}. Ici, que des occasions pas chères, révisées à l'atelier. `+
+  'Faites le tour, je ne bouge pas. »';
+ return `« Bonjour et bienvenue ! Je suis ${v.nom}, ${role}${c.marques?' '+c.marques.join(' et '):''}. Une voiture neuve, une occasion, un essai ? »`;
+};
+const vus={};
 function open(z,vue){
+ const c=conc(z?z.id:'concess');
  if(vue) onglet=vue;
+ if(!c.neuf) onglet='occ';
  const cur=carActuelle(),courant=cur?cur.nom:'';
- const liste=onglet==='neuf'?catalog():stock();
- const h=`<p>Votre voiture : <b>${esc(courant)}</b> · reprise estimée : <b>${esc(fmt(trade()))}</b>. Achat comptant, ou à crédit avec 20 % d'apport (le reste est emprunté à la banque).</p>`+
-  `<div class="mw-btns">${btn('tab:neuf','Voitures neuves ('+catalog().length+')',onglet==='neuf'?'sm':'sm ghost')}${btn('tab:occ','Occasions ('+stock().length+')',onglet==='occ'?'sm':'sm ghost')}`+
+ const neufs=catalog(c),occs=stock(c),liste=onglet==='neuf'?neufs:occs;
+ const h=`<p class="mw-vendeur"><b>${esc(c.vendeur.nom)}</b> ${esc(accueil(c))}</p>`+
+  `<p>Votre voiture : <b>${esc(courant)}</b> · reprise estimée : <b>${esc(fmt(trade()))}</b>. `+
+  'Achat comptant, ou à crédit avec 20 % d\'apport (le reste est emprunté à la banque).</p>'+
+  `<div class="mw-btns">${c.neuf?btn('tab:neuf','Voitures neuves ('+neufs.length+')',onglet==='neuf'?'sm':'sm ghost'):''}`+
+  `${btn('tab:occ','Occasions ('+occs.length+')',onglet==='occ'?'sm':'sm ghost')}`+
   `${essai?btn('rendre','Rendre les clés de l\'essai','sm'):''}</div>`+
-  `<div class="mw-card">${liste.map(o=>ligne(o)).join('')}</div>`+
-  `<p class="hint">Les modèles du hall d'exposition et du parking sont visibles devant le magasin. Le crédit est remboursé chaque jour de jeu (voir la banque).</p>`;
- MW.panel(z?z.nom:'Occasions du Marché',h,{wide:true,onClick:a=>{
+  `<div class="mw-card">${liste.length?liste.map(o=>ligne(o)).join(''):'<p>Plus rien pour aujourd\'hui : de nouvelles voitures arrivent chaque matin.</p>'}`+
+  '</div>'+
+  '<p class="hint">Les voitures exposées sont visibles sur le parking et dans le hall. Les occasions changent chaque jour. '+
+  'La voiture achetée vous attend sur la place de livraison. Le crédit est remboursé chaque jour de jeu (voir la banque).</p>';
+ vus[c.id]=true;
+ MW.panel(z?z.nom:c.nom,h,{wide:true,onClick:a=>{
   if(a.startsWith('tab:')){onglet=a.slice(4);open(z);return;}
   if(a==='rendre'){rendre();open(z);return;}
-  const [cmd,id]=a.split(':'),o=trouver(id);
+  const i=a.indexOf(':'),cmd=a.slice(0,i),id=a.slice(i+1),o=neufs.concat(stock(c)).find(q=>q.id===id);
   if(!o) return;
   if(cmd==='essai'){if(testDrive(o)) MW.closePanel();return;}
   const r=buy(o,cmd==='credit'?'credit':'cash');
   if(!r.ok) say(r.raison,'bad');
-  else say('Belle voiture ! Elle vous attend devant le magasin.','good');
+  else say(r.livraison?'Belle voiture ! Elle vous attend sur la place de livraison, devant la concession.':'Belle voiture ! Félicitations.','good');
   open(z);
  }});
 }
+/* repère de guidage sur une concession */
+function guider(c){
+ c=conc(c);
+ const z=MW.zone&&MW.zone(c.id);
+ if(!z) return false;
+ MW.setMarker(c.id,z.nom);
+ return true;
+}
+/* les portes des concessions ouvrent leur panneau (la porte d'origine, 'concess', est réglée par js/42) */
+MW.on('start',()=>{for(const c of CONC) if(c.id!=='concess') MW.setDoor(c.id,z=>open(z));});
 
-const api={open,catalog,stock,hall,parking,priceNew,priceUsed,fiche,buy,trade,testDrive,attach,rendre,nomOffre};
+const api={list:()=>CONC.slice(),get:c=>c&&(byId[c]||byId[c.id])||null,open,catalog,stock,parking,hall,expo,priceNew,priceUsed,fiche,buy,trade,
+ testDrive,rendre,nomOffre,livraison,guider};
 window.__mwdeal=api;
 return api;
 })();
@@ -16334,8 +16440,10 @@ D.finishSteps=function*(){const out={core:new T.Group(),detail:new T.Group(),far
     continue d'y ajouter des géométries, qui sont fusionnées au finish suivant au lieu d'être perdues (colliders sans maillage) */
  return out;};
 /* groupe indépendant (éléments ajoutés après la construction, ou mobiles) : fn(B) avec B(nomMatériau) → lot de géométries */
-D.group=fn=>{const bs=new Map(),B=m=>{let b=bs.get(m);if(!b){b=new Batch('dyn:'+m,D.mat(m),'core');bs.set(m,b);}return b;};fn(B);
- const g=new T.Group();for(const b of bs.values()) for(const m of meshesOf(b)) g.add(m);return g;};
+D.group=fn=>{const l=D.groupLot();fn(l.B);return l.finish();};
+/* [concessions] même chose en plusieurs fois : l = D.groupLot() ; l.B(nomMatériau) → lot (à remplir sur plusieurs tranches) ; l.finish() → groupe */
+D.groupLot=()=>{const bs=new Map(),B=m=>{let b=bs.get(m);if(!b){b=new Batch('dyn:'+m,D.mat(m),'core');bs.set(m,b);}return b;};
+ return {B,finish:()=>{const g=new T.Group();for(const b of bs.values()) for(const m of meshesOf(b)) g.add(m);return g;}};};
 
 /* ═══════════ Ciel, lumières, cycle jour / nuit ═══════════ */
 const L3=hex=>new T.Color(hex).convertSRGBToLinear();
@@ -17188,18 +17296,26 @@ for(const [x,z,s] of ctx.trees) tree(x,z,s);
 
 yield {p:.19,t:'Ville : voitures garées'};
 /* ═══════ Voitures garées (fusionnées en un maillage) ═══════ */
+/* [concessions] fusionne dans le lot b les maillages visibles d'un objet THREE déjà placé (couleur de sa matière, sans texture) ;
+   voiture = true : ni châssis, ni intérieur, ni freins (invisibles d'un décor : ≈ 15 000 triangles de moins par voiture) */
+const _cc=new T.Color();
+function cuireObjet(b,root,voiture){
+ root.updateMatrixWorld(true);const c=_cc;
+ root.traverse(o=>{if(!o.isMesh||o.visible===false||!o.geometry||!o.geometry.attributes.position) return;
+  if(voiture&&(o.name==='dessous'||o.userData.lodFar||o.parent&&/^brake/.test(o.parent.name))) return;
+  const geo=o.geometry;if(!geo.attributes.normal) geo.computeVertexNormals();
+  const m=Array.isArray(o.material)?o.material[0]:o.material;c.copy(m&&m.color?m.color:new T.Color(0x808080));if(!(m&&m.userData&&m.userData.lin)) c.convertSRGBToLinear();
+  if(m&&m.emissive&&(m.emissive.r+m.emissive.g+m.emissive.b)>.05){const e=m.emissive.clone();if(!(m.userData&&m.userData.lin)) e.convertSRGBToLinear();c.r=Math.min(1,c.r+e.r);c.g=Math.min(1,c.g+e.g);c.b=Math.min(1,c.b+e.b);}
+  b.add(geo,o.matrixWorld,[c.r,c.g,c.b],true);});}
+/* [concessions] une voiture du catalogue (opts de MW.carMesh) posée en (x, z), tournée de ry, fusionnée dans le lot b ; renvoie le maillage source ou null */
+function cuireVoiture(b,opts,x,z,ry){
+ let g;try{g=MW.carMesh(opts);}catch(e){return null;}if(!g) return null;g.position.set(x,0,z);g.rotation.y=ry;cuireObjet(b,g,true);return g;}
+/* chaque voiture garée est un petit groupe indépendant : écarté du dessin quand il est loin ou hors champ (voir MWD.frame) */
 function bakeCar(opts,x,z,ry,layer){
- let g;try{g=MW.carMesh(opts);}catch(e){return null;}if(!g) return null;g.position.set(x,0,z);g.rotation.y=ry;g.updateMatrixWorld(true);
- const c=new T.Color();
- /* chaque voiture garée est un petit groupe indépendant : écarté du dessin quand il est loin ou hors champ (voir MWD.frame) ;
-    les freins (cachés derrière les jantes) ne sont pas cuits */
- const gr=D.group(B=>{const b=B('car');
-  g.traverse(o=>{if(!o.isMesh||o.visible===false||!o.geometry||!o.geometry.attributes.position) return;if(o.name==='dessous'||o.userData.lodFar) return;   /* ni châssis ni intérieur : invisibles d'un décor (≈ 15 000 triangles de moins par voiture) */if(o.parent&&/^brake/.test(o.parent.name)) return;const geo=o.geometry;if(!geo.attributes.normal) geo.computeVertexNormals();
-   const m=Array.isArray(o.material)?o.material[0]:o.material;c.copy(m&&m.color?m.color:new T.Color(0x808080));if(!(m&&m.userData&&m.userData.lin)) c.convertSRGBToLinear();
-   if(m&&m.emissive&&(m.emissive.r+m.emissive.g+m.emissive.b)>.05){const e=m.emissive.clone();if(!(m.userData&&m.userData.lin)) e.convertSRGBToLinear();c.r=Math.min(1,c.r+e.r);c.g=Math.min(1,c.g+e.g);c.b=Math.min(1,c.b+e.b);}
-   b.add(geo,o.matrixWorld,[c.r,c.g,c.b],true);});});
+ let g=null;const gr=D.group(B=>{g=cuireVoiture(B('car'),opts,x,z,ry);});if(!g) return null;
  (D.parked||(D.parked=[])).push({g:gr,x,z,layer:layer||'detail'});
  return g;}
+H.cuireObjet=cuireObjet;H.cuireVoiture=cuireVoiture;
 H.bakeCar=bakeCar;
 /* Voiture garée de la rue : carrosserie simplifiée du modèle (js/53c) fusionnée dans le décor, peinture unie, vitres sombres, phares,
    feux arrière et quatre roues. Renvoie le gabarit du modèle {L, W, …} (pour le collider) ou null. */
@@ -17739,7 +17855,7 @@ function other(z){
  if(z.id==='concess'){D.zoneSign(z,{y:d.H-1.0,off:.34,w:Math.min(z.w-2,12),h:1.6,draw:signDraw({bg:'#6a2a90',fg:'#ffffff',t1:'OCCASIONS DU MARCHÉ',t2:'Vente · Reprise · Garantie',w:1,h:1})});
   /* Hall d'exposition (voitures neuves) dans la ruelle à l'ouest du magasin et parking des occasions derrière lui : js/42d fournit les listes.
      Les anciens emplacements recouvraient le garage voisin (Delmas et Fils). */
-  const hallCars=typeof MWDEAL!=='undefined'?MWDEAL.hall():[],occCars=typeof MWDEAL!=='undefined'?MWDEAL.parking():[];
+  const hallCars=typeof MWDEAL!=='undefined'?MWDEAL.hall():[];
   const hx=z.x-z.w/2-10,hz=z.z;                                                           /* centre du hall */
   core('plain').box(19,.12,18,hx,.06,hz,0xd8d6e0);                                        /* dalle claire */
   core('plain').box(19.4,.22,18.4,hx,4.1,hz,0x5a3a70);                                    /* toit */
@@ -17756,17 +17872,10 @@ function other(z){
   });
   const ox=z.x-9,oz=z.z+z.d/2+7;                                                          /* parking des occasions */
   core('gravel').box(34,.06,13,z.x,.03,oz+1,0xffffff);
-  occCars.forEach((o,i)=>{
-   const x=ox+i*6.4;
-   cuisson.push(()=>{if(H.bakeCar({model:o.model,color:o.color},x,oz,Math.PI,'detail')){
-    const entry=D.parked[D.parked.length-1];
-    addCol(x,oz,2.1,4.8);
-    det('plain').box(.7,.5,.04,x+1.4,.9,oz-2.4,0xfff060);                                 /* étiquette jaune */
-    MWDEAL.attach(i,entry,x,oz,Math.PI);
-    MW.addInteract({id:'deal:occ'+i,x:x,z:oz-3.2,r:2.8,label:()=>'Occasion · '+MWDEAL.nomOffre(o)+' · '+MW.fmt(o.prix),
-     when:()=>!MW.S||!MW.S.deal||!MW.S.deal.sold.includes(o.id),use:()=>MWDEAL.open(z,'occ')});
-   }});
-  });
+  /* [concessions] places des occasions : la voiture du jour de chaque place est posée et suivie par js/45k (MWK.places) */
+  const places=[0,1,2,3].map(i=>({x:ox+i*6.4,z:oz,ry:Math.PI}));
+  places.forEach(p=>det('plain').box(.7,.5,.04,p.x+1.4,.9,p.z-2.4,0xfff060));             /* étiquettes jaunes */
+  if(typeof MWK!=='undefined') for(const f of MWK.places('concess',places,{U:null})) cuisson.push(f);
   // guirlande de fanions autour du parking
   const fl=det('plain'),zf=oz-4.6;
   for(let i=0;i<20;i++){const x=z.x-16+i*1.6;fl.box(.34,.34,.02,x,3.65,zf,pick([0xc02a2a,0xf2c600,0x2a5db0,0xffffff,0x2a7a3a]),0,0,.78);}
@@ -17804,7 +17913,8 @@ function other(z){
 }
 yield {p:.66,t:'Entrées des bâtiments'};
 for(const z of zones) if(z.type!=='garage'&&z.type!=='terrain'&&!z.region){other(z);yield {p:.68,t:'Entrées : '+z.court};}
-for(const f of cuisson){f();yield {p:.7,t:'Voitures exposées'};}
+yield {p:.69,t:'Voitures exposées',lourd:true};   /* [chargement] chaque voiture cuite (≈ 50 à 90 ms) commence sa propre tranche */
+for(const f of cuisson){f();yield {p:.7,t:'Voitures exposées',lourd:true};}
 yield {p:.73,t:'Terrain industriel'};
 
 /* ═══════ Terrain industriel à vendre ═══════ */
@@ -19649,8 +19759,10 @@ window.__mwra = MWRA;
 /* ───────────── Mode « Mécanicien » — RÉGION LES PINS (banlieue pavillonnaire et centre commercial, au sud) ─────────────
    Entrée par l'échangeur Les Pins (A1, z = 1050) puis l'Avenue des Pins. Quadrillage de rues (50 km/h) bordées de pavillons avec haies
    et arbres, centre commercial avec grand parking, concession, garage, station-service. La RN4 (ancienne nationale, gratuite) arrive aussi à l'échangeur.
-   Lieux : Garage des Pins (à vendre), Auto Plus Concession (occasion), Pièces Auto Discount (magasin de pièces), Station des Pins,
-   Pavillon des Pins et Maison du lotissement (à vendre). Données : aucune sauvegarde. */
+   Lieux : Garage des Pins (à vendre), Pièces Auto Discount (magasin de pièces), Station des Pins,
+   Pavillon des Pins et Maison du lotissement (à vendre).
+   Les concessions Auto Plus (Volkswagen Audi) et Prestige des Pins (BMW Mercedes) sont déclarées et construites par js/45k ; les pavillons
+   évitent tous les lieux de la région (MW.zones). Données : aucune sauvegarde. */
 (() => {
   const D = MWD, RT = MWRT, RN = MWRN, A = MWRA, net = A.net;
   const BOX = [-350, 1090, 350, 1790];
@@ -19660,9 +19772,6 @@ window.__mwra = MWRA;
     { id: 'garage8', nom: 'Garage des Pins', court: 'Garage des Pins', type: 'garage', x: -250, z: 1475, w: 26, d: 20, side: 'N', H: 5.6,
         wall: 0xc9c0b0, roof: 0x6a4a2a,
       sign: 0x2f8a4a, fg: '#fff', interior: true, np: 2, floor: 0x70746e, immo: 1 },
-    { id: 'concess2', nom: 'Auto Plus Concession', court: 'Auto Plus', type: 'occasion', x: -100, z: 1480, w: 26, d: 18, side: 'N', H: 6,
-        wall: 0xd7c0e0, roof: 0x5a3a70,
-      sign: 0x7a3aa0, fg: '#fff' },
     { id: 'pieces3', nom: 'Pièces Auto Discount', court: 'Pièces Discount', type: 'magasin', x: 30, z: 1300, w: 22, d: 14, side: 'S', H: 5.5,
         wall: 0xe3d9b0, roof: 0x8a3030,
       sign: 0xf0c020, fg: '#1a1a1a' },
@@ -19711,7 +19820,8 @@ window.__mwra = MWRA;
   [0, 2].forEach(i => { E('BL_N' + i + 'a', nid(i, 0), nid(i, 1), i ? 'Rue des Acacias' : 'Rue des Érables'); E('BL_N' + i + 'b', nid(i, 1), nid(i,
       2), i ? 'Rue des Acacias' : 'Rue des Érables'); });
 
-  const inCell = (x, z) => ZONES.some(q => Math.abs(x - q.x) < q.w / 2 + 12 && Math.abs(z - q.z) < q.d / 2 + 14);
+  /* lieux de la région, y compris ceux d'autres modules (concessions de js/45k) : lus au moment de la construction */
+  const inCell = (x, z) => MW.zones.some(q => q.region === 'banlieue' && Math.abs(x - q.x) < q.w / 2 + 12 && Math.abs(z - q.z) < q.d / 2 + 14);
 
   MWR.addRegion({
     id: 'banlieue', nom: 'Les Pins', court: 'Les Pins', box: BOX, col: '#8ab06a', fogK: 1.05, limit: 50, spawn: { x: 0, z: 1130, ry: Math.PI },
@@ -19839,7 +19949,8 @@ window.__mwra = MWRA;
   E('VA_T2', 'va_t2', 'va_t2w', 'Chemin du Moulin', 'chemin');
 
   const roadNear = (x, z, m) => !!RN.nearest(x, z, m);
-  const zoneNear = (x, z, m) => ZONES.some(q => Math.abs(x - q.x) < q.w / 2 + m && Math.abs(z - q.z) < q.d / 2 + m);
+  /* lieux de la région, y compris la concession d'occasions de js/45k */
+  const zoneNear = (x, z, m) => MW.zones.some(q => q.region === 'campagne' && Math.abs(x - q.x) < q.w / 2 + m && Math.abs(z - q.z) < q.d / 2 + m);
 
   MWR.addRegion({
     id: 'campagne', nom: 'Valcombe', court: 'Valcombe', box: BOX, col: '#9ab86a', fogK: 1.25, limit: 80, spawn: { x: -1130, z: 424, ry: -PI / 2 },
@@ -20800,6 +20911,7 @@ const MWRM = (() => {
    ═══ API `MWRD` ═══
    MWRD.cases                 cases de campagne [{x0, z0, x1, z1}] effectivement habillées
    MWRD.libre(x, z, m)        vrai si le point est à plus de m mètres de toute chaussée, des échangeurs, de la ville et des régions
+   MWRD.reserves              terrains réservés [x0, z0, x1, z1] (concessions hors région, js/45k) : jamais habillés
    MWRD.ponts                 ponts au-dessus de l'autoroute [{edge, s, x, z}]
    MWRD.horizon               maillage de la couronne d'horizon (ou null avant le début de la partie) */
 const MWRD = (() => {
@@ -20818,10 +20930,13 @@ const MWRD = (() => {
     return false;
   };
   const AIRES = [[370, 360, 615, 550], [-45, 515, 45, 605]];   /* aire de repos de l'A2, péage de l'A1 ; + remblais des ponts (plus bas) */
+  /* terrains réservés hors des régions (concession sportive de js/45k) : [x0, z0, x1, z1] */
+  api.reserves = [];
   api.libre = (x, z, m) => {
     if (Math.abs(x) < 345 + m && Math.abs(z) < 345 + m) return false;
     for (const r of MWR.regions) if (r.id !== 'centre' && x > r.box[0] - m && x < r.box[2] + m && z > r.box[1] - m && z < r.box[3] + m) return false;
     for (const b of AIRES) if (x > b[0] - m && x < b[2] + m && z > b[1] - m && z < b[3] + m) return false;
+    for (const b of api.reserves) if (x > b[0] - m && x < b[2] + m && z > b[1] - m && z < b[3] + m) return false;
     const belt = MWRV.belt;
     if (x < belt.x0 + 20 + m || x > belt.x1 - 20 - m || z < belt.z0 + 20 + m || z > belt.z1 - 20 - m) return false;
     return !bordRoute(x, z, m);
@@ -21069,7 +21184,8 @@ const MWRD = (() => {
     hameauBox.push(H.box);
     AIRES.push(H.box);
   }
-  const dansHameau = (x, z, m) => hameauBox.some(b => x > b[0] - m && x < b[2] + m && z > b[1] - m && z < b[3] + m);
+  /* hameaux et terrains réservés (concessions de js/45k) : ni platanes ni haies */
+  const dansHameau = (x, z, m) => hameauBox.concat(api.reserves).some(b => x > b[0] - m && x < b[2] + m && z > b[1] - m && z < b[3] + m);
   const TEINTES = [0xf0e2c4, 0xe8cfa8, 0xf2d8d0, 0xe6dcc8, 0xd8c8a8];
   for (const H of HAMEAUX) {
     if (!H.edge) continue;
@@ -21348,6 +21464,484 @@ const MWRD = (() => {
     teinte.copy(sc.fog.color).lerp(gris, 0.25).multiplyScalar(0.86);
     h.material.color.copy(teinte);
   });
+  return api;
+})();
+
+/* ──────── Mode « Mécanicien » — CONCESSIONS 3D : bâtiments, voitures exposées, vendeur, carte et guidage ────────
+   Dessine les concessions du registre de js/42d (MWDEAL) et déclare leurs lieux (zones de la carte) :
+     · centre-ville, Avenue Centrale : Renault Dacia (concess_rd) et Peugeot Citroën (concess_pc) ;
+     · Les Pins : Volkswagen Audi (concess2, dans le lotissement) et BMW Mercedes (concess_bm, à l'entrée de la zone commerciale) ;
+     · Valcombe : garage d'occasions de campagne (concess_val), le long de la D45 au sud du village ;
+     · le long de la RN4, en vue de l'autoroute A1 : Alpine Porsche (concess_sp).
+   La concession d'origine « Occasions du Marché » (concess) reste dessinée par js/45c ; son parking d'occasions passe par MWK.places.
+
+   Une concession « vitrine » occupe un terrain (la zone) : hall vitré au fond (grandes vitrines, bandeau d'enseigne au nom des marques,
+   sans logo), atelier des occasions à côté, parking d'exposition devant (voitures neuves face à la rue), places des occasions avec
+   leurs lignes, place de livraison, drapeaux et totem au bord de la rue, vendeur debout devant l'entrée. Le garage de campagne est une
+   petite maison de village avec une cour de gravier, des fanions et une enseigne peinte.
+
+   Performance : tout est fusionné dans les lots du décor (js/45) ; les voitures neuves d'une concession forment UN groupe (un appel de
+   dessin), cuit une voiture par tranche ; chaque occasion est un petit groupe (retiré quand elle est vendue). Les concessions de la ville
+   sont construites pendant le chargement (après les garages de js/45c), celles des régions sont des unités de js/45r préparées quand
+   le joueur approche. Le parking des occasions suit le stock du jour (événement 'dealStock' de js/42d) : une voiture changée par image.
+
+   ═══ API `MWK` (aussi `window.__mwk`) ═══
+   MWK.LOTS                      terrains [{id, region, x, z, W (le long de la rue), Dp (profondeur), side (côté de la rue), style}]
+   MWK.lot(id)                   un terrain, avec ses repères calculés : porte, livraison, vendeur (coordonnées monde)
+   MWK.places(cid, places, o)    parking d'occasions d'une concession : places [{x, z, ry}] ; o = {col(x, z, w, d), U (unité) ou null} ;
+                                 renvoie une fonction de cuisson par place (à appeler une par tranche) ; ensuite suivi automatique du stock
+   MWK.etat(cid)                 {construit, neuves (voitures du groupe des neuves), occasions (voitures posées), places, vendeur} (tests)
+   MWK.dessinerIcone(ctx, x, y, r, couleur)   pictogramme de concession (carte, mini-carte, liste de guidage) */
+const MWK = (() => {
+  const D = MWD, T = THREE, PI = Math.PI, hyp = Math.hypot;
+  const api = {};
+  const hex = s => parseInt(String(s).replace('#', ''), 16);
+
+  /* ═══════════ 1. Terrains ═══════════ */
+  /* side : côté de la rue (la porte du terrain y donne) ; W : largeur le long de la rue ; Dp : profondeur */
+  const LOTS = [
+    { id: 'concess_rd', region: 'centre', x: -27, z: -85, W: 44, Dp: 33, side: 'E', style: 'vitrine' },
+    { id: 'concess_pc', region: 'centre', x: 27, z: 78, W: 44, Dp: 33, side: 'W', style: 'vitrine' },
+    { id: 'concess2', region: 'banlieue', x: -95, z: 1474, W: 44, Dp: 34, side: 'N', style: 'vitrine' },
+    { id: 'concess_bm', region: 'banlieue', x: 40, z: 1215, W: 44, Dp: 33, side: 'W', style: 'vitrine' },
+    { id: 'concess_val', region: 'campagne', x: -1447, z: 500, W: 32, Dp: 28, side: 'E', style: 'campagne' },
+    { id: 'concess_sp', region: null, x: -121.5, z: 798, W: 44, Dp: 33, side: 'W', style: 'vitrine' },
+  ];
+  api.LOTS = LOTS;
+  const SIDES = { N: [0, 1], S: [0, -1], E: [-1, 0], W: [1, 0] };   /* vers l'intérieur du terrain (comme js/40 makeZone) */
+
+  /* repère local d'un terrain : origine au milieu du bord de rue, +z local vers le fond, +x local le long de la rue */
+  function repere(L) {
+    const n = SIDES[L.side], ry = Math.atan2(n[0], n[1]), C = Math.cos(ry), S = Math.sin(ry);
+    const fx = L.x - n[0] * L.Dp / 2, fz = L.z - n[1] * L.Dp / 2;
+    const w = (lx, lz) => [fx + lx * C + lz * S, fz - lx * S + lz * C];
+    return { ry, C, S, fx, fz, w, out: ry + PI };
+  }
+  /* plan d'une concession vitrine (coordonnées locales) */
+  function plan(L) {
+    if (L.style === 'campagne') {
+      const bx0 = -L.W / 2 + 1, bx1 = bx0 + 12, bz0 = L.Dp - 10, bz1 = L.Dp - 1;
+      return { bx0, bx1, bz0, bz1, porte: [(bx0 + bx1) / 2, bz0], livraison: [L.W / 2 - 4.5, 12.5], vendeur: [(bx0 + bx1) / 2 + 2.4, bz0 - 1.4] };
+    }
+    const Bd = 15, zb0 = L.Dp - Bd - 1, zb1 = L.Dp - 1, Sw = Math.round(L.W * 0.6), sx0 = -L.W / 2 + 1, sx1 = sx0 + Sw, ax1 = L.W / 2 - 1;
+    const pl = { Bd, zb0, zb1, Sw, sx0, sx1, ax0: sx1, ax1, Hs: 6.6, Ha: 5 };
+    pl.porte = [(sx0 + sx1) / 2, zb0];
+    pl.livraison = [sx1 - 3.2, zb0 - 4.4];
+    pl.vendeur = [(sx0 + sx1) / 2 + 2.3, zb0 - 1.2];
+    return pl;
+  }
+  /* zones de la carte : le terrain entier (les bâtiments de la ville l'évitent) ; la porte est celle du hall */
+  const byId = {};
+  for (const L of LOTS) {
+    byId[L.id] = L;
+    const c = MWDEAL.get(L.id), ew = L.side === 'E' || L.side === 'W';
+    const z = MW.addZone({ id: L.id, nom: c.nom, court: c.court, type: 'occasion', x: L.x, z: L.z, w: ew ? L.Dp : L.W, d: ew ? L.W : L.Dp, side: L.side,
+      H: 6.6, wall: 0xe8e8e4, roof: 0x3a3d42, sign: hex(c.couleurs.fond), fg: c.couleurs.texte, region: L.region || 'route' });
+    const R = repere(L), P = plan(L);
+    L.R = R; L.P = P;
+    const pt = (lx, lz) => { const q = R.w(lx, lz); return { x: q[0], z: q[1] }; };
+    z.door = pt(P.porte[0], P.porte[1]);
+    z.porte = pt(P.porte[0], P.porte[1] - 1.3);
+    const lv = pt(P.livraison[0], P.livraison[1]);
+    MWDEAL.livraison[L.id] = { x: lv.x, z: lv.z, ry: R.out };
+    L.porte = z.porte; L.livraison = MWDEAL.livraison[L.id]; L.vendeur = pt(P.vendeur[0], P.vendeur[1]);
+    const a = R.w(-L.W / 2, 0), b = R.w(L.W / 2, L.Dp);
+    L.box = [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])];
+    if (!L.region && typeof MWRD !== 'undefined') MWRD.reserves.push([L.box[0] - 6, L.box[1] - 6, L.box[2] + 6, L.box[3] + 6]);
+  }
+  api.lot = id => byId[id] || null;
+  /* Occasions du Marché (js/45c) : la voiture achetée attend au bout du parking des occasions */
+  { const z = MW.zone('concess'); if (z) MWDEAL.livraison.concess = { x: z.x + 15.5, z: z.z + z.d / 2 + 7, ry: PI }; }
+
+  /* ═══════════ 2. Enseignes (atlas de panneaux de js/45) ═══════════ */
+  const police = (x, px, poids) => { x.font = (poids || 'bold') + ' ' + px + 'px "Barlow Condensed","Arial Narrow",Arial,sans-serif'; };
+  const ajuste = (x, t, px, maxW, poids) => {
+    police(x, px, poids);
+    while (x.measureText(t).width > maxW && px > 10) { px -= 2; police(x, px, poids); }
+    return px;
+  };
+  /* bandeau horizontal : titre (les marques) et sous-titre (le nom du garage) */
+  const bandeau = (t1, t2, bg, fg) => (x, w, h) => {
+    x.fillStyle = bg; x.fillRect(0, 0, w, h);
+    x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle';
+    ajuste(x, t1, h * (t2 ? 0.52 : 0.66), w * 0.92); x.fillText(t1, w / 2, t2 ? h * 0.38 : h * 0.52);
+    if (t2) { ajuste(x, t2, h * 0.24, w * 0.9, '600'); x.fillText(t2, w / 2, h * 0.78); }
+  };
+  /* totem vertical : les marques l'une sous l'autre */
+  const totem = (mots, bas, bg, fg) => (x, w, h) => {
+    x.fillStyle = bg; x.fillRect(0, 0, w, h);
+    x.strokeStyle = fg; x.lineWidth = w * 0.03; x.strokeRect(w * 0.06, w * 0.06, w * 0.88, h - w * 0.12);
+    x.fillStyle = fg; x.textAlign = 'center'; x.textBaseline = 'middle';
+    mots.forEach((m, i) => { ajuste(x, m, w * 0.3, w * 0.82); x.fillText(m, w / 2, h * (0.16 + i * 0.16)); });
+    if (bas) { ajuste(x, bas, w * 0.13, w * 0.8, '600'); x.fillText(bas, w / 2, h * 0.86); }
+  };
+  /* enseigne peinte du garage de campagne */
+  const peinte = (t1, t2) => (x, w, h) => {
+    x.fillStyle = '#f2e6c4'; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#2f6a32'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    ajuste(x, t1, h * 0.5, w * 0.92); x.fillText(t1, w / 2, h * 0.38);
+    x.fillStyle = '#7a2a1a'; ajuste(x, t2, h * 0.24, w * 0.9, '600'); x.fillText(t2, w / 2, h * 0.78);
+  };
+  const ardoise = (lignes) => (x, w, h) => {
+    x.fillStyle = '#23272b'; x.fillRect(0, 0, w, h);
+    x.fillStyle = '#f4f0d8'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    lignes.forEach((t, i) => { ajuste(x, t, h * 0.2, w * 0.86, i ? '600' : 'bold'); x.fillText(t, w / 2, h * (0.22 + i * 0.28)); });
+  };
+
+  /* ═══════════ 3. Voitures : groupe des neuves, places des occasions ═══════════ */
+  const ETAT = {};
+  const etat = cid => ETAT[cid] || (ETAT[cid] = { construit: false, neuves: 0, occasions: 0, places: [] });
+  api.etat = cid => {
+    const e = etat(cid);
+    return { construit: e.construit, neuves: e.neuves, occasions: e.places.filter(p => p.entry).length, places: e.places.length,
+      vendeur: VENDEURS.some(v => v.id === cid) };
+  };
+  const garer = (e, g, x, z, U) => {
+    const entry = { g, x, z, layer: 'core' };
+    (D.parked || (D.parked = [])).push(entry);
+    if (U && U.root) U.root.add(g);
+    return entry;
+  };
+  /* collider d'une voiture posée après coup : dans MW.walls (ville) ou dans les murs de l'unité (régions, actifs seulement près du joueur) */
+  const mur = (pl, x, z, ry) => {
+    const ax = Math.abs(Math.sin(ry)) > 0.5, r = ax ? [x - 2.4, z - 1.05, x + 2.4, z + 1.05] : [x - 1.05, z - 2.4, x + 1.05, z + 2.4];
+    if (pl.U) { pl.U.walls.push(r); if (pl.U.active) { r._reg = pl.U.id; MW.walls.push(r); } } else MW.walls.push(r);
+    return r;
+  };
+  const oterMur = (pl, r) => {
+    if (!r) return;
+    const enlever = a => { const i = a.indexOf(r); if (i >= 0) a.splice(i, 1); };
+    enlever(MW.walls);
+    if (pl.U) enlever(pl.U.walls);
+  };
+  /* pose sur la place p la voiture d'occasion prévue aujourd'hui (ou rien si la place est vide) */
+  function poser(cid, i) {
+    const pl = etat(cid).places[i];
+    if (!pl) return;
+    const o = MWDEAL.parking(cid)[i] || null;
+    if (pl.entry) {
+      const g = pl.entry.g;
+      if (g.parent) g.parent.remove(g);
+      const k = D.parked ? D.parked.indexOf(pl.entry) : -1;
+      if (k >= 0) D.parked.splice(k, 1);
+      oterMur(pl, pl.wall);
+      pl.entry = null; pl.wall = null;
+    }
+    pl.cur = o ? o.id : null;
+    if (!o) return;
+    const lot = D.groupLot(), g = D.H.cuireVoiture(lot.B('car'), { model: o.model, color: o.color }, pl.x, pl.z, pl.ry), gr = lot.finish();
+    if (!g) return;
+    pl.entry = garer(etat(cid), gr, pl.x, pl.z, pl.U);
+    if (!pl.U && pl.construit) { const p = pl.parent(); if (p) p.add(gr); }
+    pl.wall = mur(pl, pl.x, pl.z, pl.ry);
+  }
+  api.places = (cid, places, o) => {
+    o = o || {};
+    const e = etat(cid);
+    e.places = places.map(p => ({ x: p.x, z: p.z, ry: p.ry, cur: null, entry: null, wall: null, U: o.U || null, construit: false,
+      parent: () => (o.U ? o.U.root : MW.scene && MW.scene.getObjectByName('decor-detail')) }));
+    const z = MW.zone(cid);
+    e.places.forEach((pl, i) => {
+      MW.addInteract({ id: 'deal:' + cid + ':occ' + i, x: pl.x - Math.sin(pl.ry) * 3.3, z: pl.z - Math.cos(pl.ry) * 3.3, r: 2.6,
+        label: () => { const a = MWDEAL.parking(cid)[i]; return a ? 'Occasion · ' + MWDEAL.nomOffre(a) + ' · ' + MW.fmt(a.prix) : ''; },
+        when: () => !!(pl.entry && MWDEAL.parking(cid)[i]), use: () => MWDEAL.open(z, 'occ') });
+    });
+    return e.places.map((pl, i) => () => { poser(cid, i); pl.construit = true; });
+  };
+  /* suivi du stock : une place mise à jour par image */
+  const file = [];
+  const rafraichir = cid => {
+    const e = ETAT[cid];
+    if (!e) return;
+    const par = MWDEAL.parking(cid);
+    e.places.forEach((pl, i) => {
+      if (pl.construit && (par[i] ? par[i].id : null) !== pl.cur && !file.some(f => f[0] === cid && f[1] === i)) file.push([cid, i]); });
+  };
+  MW.on('dealStock', cid => rafraichir(cid));
+  MW.on('start', () => { for (const cid in ETAT) rafraichir(cid); });
+
+  /* ═══════════ 4. Construction d'une concession ═══════════ */
+  /* ctx : {col(x, z, w, d), U (unité de région) ou null} */
+  function* construire(L, ctx) {
+    const c = MWDEAL.get(L.id), R = L.R, P = L.P, z = MW.zone(L.id);
+    const fond = hex(c.couleurs.fond), bande = c.couleurs.bande != null ? c.couleurs.bande : fond;
+    const Lc = (mat, lay) => D.L(D.B(lay || 'core', mat), R.fx, R.fz, R.ry, 0);
+    const colL = (lx0, lz0, lx1, lz1) => {
+      const a = R.w(lx0, lz0), b = R.w(lx1, lz1), x0 = Math.min(a[0], b[0]), x1 = Math.max(a[0], b[0]), z0 = Math.min(a[1], b[1]), z1 = Math.max(a[1], b[1]);
+      ctx.col((x0 + x1) / 2, (z0 + z1) / 2, x1 - x0, z1 - z0);
+    };
+    const plaque = (w, h, lx, y, lz, ry, draw, tw) => { const q = R.w(lx, lz); D.plaque(w, h, q[0], y, q[1], ry, draw, tw || 512); };
+    const marques = c.marques ? c.marques.map(m => m.toUpperCase()) : [];
+    const sous = c.nom.split(' · ')[0];
+    const pl = Lc('plain'), dp = Lc('plain', 'detail');
+    const W2 = L.W / 2;
+
+    if (L.style === 'campagne') {
+      /* ── garage d'occasions de campagne : maison de village, cour de gravier, fanions ── */
+      Lc('gravel').box(L.W, 0.08, L.Dp - 0.6, 0, 0.03, L.Dp / 2, 0xffffff);
+      const q = R.w((P.bx0 + P.bx1) / 2, (P.bz0 + P.bz1) / 2), ew = L.side === 'E' || L.side === 'W';
+      const b = D.H.randomBuilding({ x: q[0], z: q[1], w: ew ? 9 : 12, d: ew ? 12 : 9, front: L.side });
+      Object.assign(b, { x: q[0], z: q[1], w: ew ? 9 : 12, d: ew ? 12 : 9, front: L.side, floors: 1, H: 4.4, wall: 'plaster', tint: 0xeadcc0, shop: false,
+        roof: 'gable', roofTint: 0xc87050, noSign: true, sign: 0, balcony: false, terrace: false, doorCol: 0x2f6a32, shut: 0x2f6a32 });
+      D.H.building(b);
+      colL(P.bx0, P.bz0, P.bx1, P.bz1);
+      plaque(9, 1.5, (P.bx0 + P.bx1) / 2, 3.55, P.bz0 - 0.12, R.out, peinte('OCCASIONS DE VALCOMBE', 'Garage Bonnet · achat · vente · reprise'), 1024);
+      { let gap = 0;   /* chemin de gravier jusqu'à la route */
+        for (let k = 0; k <= 24; k += 0.5) { const q = R.w(4, -k); if (MWR.roadAt(q[0], q[1])) { gap = k; break; } }
+        if (gap > 1) Lc('gravel').box(7, 0.08, gap - 0.2, 4, 0.03, -(gap - 0.2) / 2, 0xffffff); }
+      /* ardoise des prix et fanions au bord de la route */
+      dp.box(0.08, 1.2, 0.08, W2 - 2.6, 0.6, 1.6, 0x5a4a3a);
+      plaque(1.6, 1.1, W2 - 2.6, 1.55, 1.52, R.out, ardoise(['PRIX CHOC', 'dès 1 500 €', 'reprise possible']));
+      for (const s of [-1, 1]) dp.cyl(0.05, 0.05, 4, 6, s * (W2 - 0.6), 2, 0.8, 0x6a5a4a);
+      dp.box(L.W - 1.2, 0.03, 0.03, 0, 3.9, 0.8, 0x333333);
+      const FAN = [0xc02a2a, 0xf2c600, 0x2a5db0, 0xffffff, 0x2a7a3a];
+      for (let i = 0; i < 18; i++) dp.box(0.4, 0.4, 0.02, -W2 + 1.6 + i * (L.W - 3.2) / 17, 3.66, 0.8, FAN[i % 5]);
+      yield { p: 0.72, t: 'Concessions : ' + c.court };
+    } else {
+      /* ── sol : dalle claire devant le hall, enrobé devant l'atelier des occasions ── */
+      Lc('concB').box(P.ax0 + W2, 0.11, P.zb0, (-W2 + P.ax0) / 2, 0.045, P.zb0 / 2, 0xe4e2dc);
+      Lc('asphB').box(W2 - P.ax0, 0.11, P.zb0, (P.ax0 + W2) / 2, 0.045, P.zb0 / 2, 0xffffff);
+      const mk = Lc('mark');
+      const nP = c.occ.P, pas = (P.ax1 - P.ax0) / nP;
+      for (let i = 0; i <= nP; i++) mk.quad(0.12, 5.2, P.ax0 + i * pas, 0.106, 8.2, 0xf4f4f0, null, -PI / 2);
+      mk.quad(5.4, 0.14, P.livraison[0], 0.106, P.livraison[1] - 2.6, 0xf2c600, null, -PI / 2);
+      mk.quad(5.4, 0.14, P.livraison[0], 0.106, P.livraison[1] + 2.6, 0xf2c600, null, -PI / 2);
+      /* ── hall d'exposition : vitrines sur la façade et le pignon, bandeau d'enseigne, toit plat ── */
+      const { Sw, sx0, sx1, zb0, zb1, Bd, Hs, Ha } = P, cx = (sx0 + sx1) / 2, cz = (zb0 + zb1) / 2;
+      Lc('floortile').box(Sw, 0.16, Bd, cx, 0.08, cz, 0xf2f2f0);
+      pl.box(Sw, 0.3, Bd, cx, Hs - 0.15, cz, 0x2e3136);                                   /* toit */
+      Lc('plaster').box(Sw - 0.4, Hs - 0.5, 0.25, cx, (Hs - 0.5) / 2 + 0.16, zb1 - 0.15, 0xdedcd8);   /* mur du fond */
+      pl.box(Sw - 0.6, 1.3, 0.06, cx, 3.4, zb1 - 0.3, bande);                             /* bande colorée au fond du hall */
+      Lc('plaster').box(0.3, Hs - 0.3, Bd, sx1 - 0.15, (Hs - 0.3) / 2, cz, 0xdedcd8);       /* cloison avec l'atelier */
+      const vit = D.B('core', 'glass');
+      { const q = R.w(cx, zb0 + 0.05); vit.quad(Sw - 0.4, 5.1, q[0], 2.75, q[1], R.ry, 0x9cc8e0, null, 0, true); }
+      { const q = R.w(sx0 + 0.05, cz); vit.quad(Bd - 0.4, 5.1, q[0], 2.75, q[1], R.ry + PI / 2, 0x9cc8e0, null, 0, true); }
+      for (let u = sx0; u <= sx1 + 0.01; u += Sw / 8) pl.box(0.14, 5.3, 0.14, u, 2.8, zb0, 0x30343a);       /* montants de façade */
+      for (let v = zb0; v <= zb1 + 0.01; v += Bd / 5) pl.box(0.14, 5.3, 0.14, sx0, 2.8, v, 0x30343a);       /* montants du pignon */
+      pl.box(Sw, 0.18, 0.18, cx, 5.4, zb0, 0x30343a); pl.box(0.18, 0.18, Bd, sx0, 5.4, cz, 0x30343a);
+      pl.box(Sw, 0.22, 0.22, cx, 0.27, zb0, 0x30343a); pl.box(0.22, 0.22, Bd, sx0, 0.27, cz, 0x30343a);
+      pl.box(Sw + 0.4, 1.3, 0.5, cx, Hs - 0.6, zb0 - 0.05, bande);                          /* bandeau d'enseigne */
+      pl.box(0.5, 1.26, Bd + 0.4, sx0 - 0.05, Hs - 0.62, cz, bande);                          /* (plus bas de 2 cm : pas de faces confondues au coin) */
+      const titre = marques.join(' · ') || c.court.toUpperCase(), cf = c.couleurs.fond, ct = c.couleurs.texte;
+      plaque(Math.min(Sw - 2, 18), 1.05, cx, Hs - 0.6, zb0 - 0.32, R.out, bandeau(titre, null, cf, ct), 1024);
+      {
+        const q = R.w(sx0 - 0.32, cz), d = bandeau(sous.toUpperCase(), null, cf, ct);
+        D.plaque(Math.min(Bd - 2, 12), 1.05, q[0], Hs - 0.6, q[1], R.ry - PI / 2, d, 1024);
+      }
+      /* entrée : encadrement sombre et petite marquise */
+      pl.box(3, 0.25, 0.3, P.porte[0], 2.9, zb0 - 0.1, 0x30343a);
+      pl.box(3.6, 0.12, 1.6, P.porte[0], 3.3, zb0 - 0.8, 0xe8e8e4);
+      /* intérieur : comptoir d'accueil, plafonniers (allumés la nuit) */
+      pl.box(2.6, 1.05, 0.8, sx1 - 3.2, 0.68, zb1 - 3.2, 0xf4f4f0); pl.box(2.7, 0.06, 0.9, sx1 - 3.2, 1.23, zb1 - 3.2, 0x2a2c30);
+      const lh = Lc('lamph');
+      Lc('ceil').box(Sw - 0.4, 0.05, Bd - 0.4, cx, Hs - 0.33, cz, 0xf4f4f2);                 /* faux plafond clair */
+      for (let k = 0; k < 3; k++) lh.box(2.2, 0.06, 0.5, sx0 + Sw * (k + 0.5) / 3, Hs - 0.38, cz, 0xffffff);
+      /* ── atelier des occasions et du service ── */
+      const ax0 = P.ax0, ax1 = P.ax1, acx = (ax0 + ax1) / 2;
+      Lc('plaster').box(ax1 - ax0, Ha - 0.22, Bd, acx, (Ha - 0.22) / 2, cz, 0xcfd2d6);
+      Lc('conc').box(ax1 - ax0 + 0.2, 0.22, Bd + 0.2, acx, Ha - 0.11, cz, 0x8a8f96);
+      pl.box(4.4, 3.6, 0.08, acx, 1.8 + 0.02, zb0 - 0.04, 0x9aa0a8);                        /* porte roulante */
+      for (let k = 1; k < 9; k++) dp.box(4.4, 0.03, 0.03, acx, 0.2 + k * 0.4, zb0 - 0.09, 0x7a8088);
+      plaque(Math.min(ax1 - ax0 - 1.5, 9), 0.9, acx, 4.2, zb0 - 0.1, R.out, bandeau('OCCASIONS · ATELIER', null, c.couleurs.fond, c.couleurs.texte));
+      colL(sx0 - 0.3, zb0 - 0.2, ax1, zb1);
+      yield { p: 0.72, t: 'Concessions : ' + c.court };
+      /* ── bord de rue : drapeaux, totem, bornes ── */
+      const coulD = [fond, 0xffffff, bande, fond];
+      for (let k = 0; k < 4; k++) {
+        const lx = -W2 + 2 + k * 3.4;
+        pl.cyl(0.06, 0.07, 8, 8, lx, 4, 1.2, 0xd8dadc);
+        Lc('plain').quad(1.7, 1.05, lx + 0.88, 7.3, 1.2, coulD[k], null, 0, true);
+        colL(lx - 0.15, 1.05, lx + 0.15, 1.35);
+      }
+      for (let k = 0; k < 2; k++) {                                                          /* oriflammes */
+        const lx = -W2 + 17 + k * 2.4;
+        dp.cyl(0.03, 0.03, 3, 6, lx, 1.5, 0.9, 0x55595e);
+        Lc('plain').quad(0.6, 2.2, lx + 0.32, 1.9, 0.9, k ? 0xffffff : fond, null, 0, true);
+      }
+      const tx = W2 - 1.4;
+      pl.box(1.6, 6.2, 0.5, tx, 3.1, 1.4, fond);
+      const dessinTotem = totem(marques.length ? marques : [c.court.toUpperCase()], 'neuf · occasion', c.couleurs.fond, c.couleurs.texte);
+      plaque(1.4, 5.6, tx, 3.25, 1.14, R.out, dessinTotem, 128);
+      plaque(1.4, 5.6, tx, 3.25, 1.66, R.ry, dessinTotem, 128);
+      colL(tx - 0.85, 1.1, tx + 0.85, 1.7);
+      /* entrée : dans les régions, un bout d'enrobé relie la route au parking (en ville, le trottoir longe déjà le terrain) */
+      if (L.region !== 'centre') {
+        let gap = 0;
+        for (let k = 0; k <= 24; k += 0.5) { const q = R.w(4, -k); if (MWR.roadAt(q[0], q[1])) { gap = k; break; } }
+        if (gap > 1) Lc('asphB').box(9, 0.11, gap - 0.2, 4, 0.045, -(gap - 0.2) / 2, 0xffffff);
+      }
+      /* panneau « livraison » */
+      dp.box(0.07, 1.6, 0.07, P.livraison[0] + 3.1, 0.8, P.livraison[1] - 2.4, 0x55595e);
+      plaque(1.2, 0.5, P.livraison[0] + 3.1, 1.7, P.livraison[1] - 2.44, R.out, bandeau('LIVRAISON', null, '#f2c600', '#1c1c1c'), 256);
+    }
+    yield { p: 0.72, t: 'Concessions : ' + c.court };
+
+    /* ── vendeur : debout devant l'entrée, il salue de la main ── */
+    if (typeof MWPUP !== 'undefined') {
+      try {
+        let s = 0; for (const ch of L.id) s = (s * 31 + ch.charCodeAt(0)) >>> 0;
+        const rnd = D.rng(s % 100000), ap = MWPUP.genAp(rnd, { fem: c.vendeur.fem }), p = MWPUP.make(ap, { tenue: 'ville' });
+        p.update(0);
+        p.arms[1].rotation.z = 2.5;
+        p.place(L.vendeur.x, L.vendeur.z, R.out);
+        D.H.cuireObjet(D.B('core', 'plain'), p.g, false);
+      } catch (e) { console.error('Concession : vendeur ' + e); }
+    }
+    ctx.col(L.vendeur.x, L.vendeur.z, 0.6, 0.6);
+    MW.addInteract({ id: 'deal:' + L.id + ':vendeur', x: L.vendeur.x, z: L.vendeur.z, r: 2.6, label: 'Parler à ' + c.vendeur.nom + ' (vendeur)',
+      use: () => MWDEAL.open(z) });
+    VENDEURS.push({ id: L.id, x: L.vendeur.x, z: L.vendeur.z, vu: false });
+
+    yield { p: 0.72, lourd: true, t: 'Concessions : ' + c.court + ' (vendeur)' };
+    /* ── voitures neuves : hall et exposition, un seul groupe ── */
+    const e = etat(L.id), lot = D.groupLot(), b = lot.B('car');
+    const hall = MWDEAL.hall(L.id), expo = MWDEAL.expo(L.id);
+    if (L.style !== 'campagne') {
+      const { sx0, Sw, zb0, Bd } = P;
+      for (let i = 0; i < hall.length; i++) {
+        const lx = sx0 + Sw * (i + 0.5) / hall.length, lz = zb0 + Bd / 2 + (i % 2 ? 1 : -1);
+        pl.cyl(2.75, 2.75, 0.14, 28, lx, 0.23, lz, 0xdadadf);                              /* estrade */
+        const q = R.w(lx, lz);
+        if (D.H.cuireVoiture(b, hall[i], q[0], q[1], R.out + (i % 2 ? -0.6 : 0.6))) e.neuves++;
+        yield { p: 0.72, lourd: true, t: 'Concessions : ' + c.court + ' (hall)' };
+      }
+      for (let i = 0; i < expo.length; i++) {
+        const lx = sx0 + Sw * (i + 0.5) / expo.length, lz = 6.6, q = R.w(lx, lz);
+        if (D.H.cuireVoiture(b, expo[i], q[0], q[1], R.out)) {
+          e.neuves++;
+          colL(lx - 1.05, lz - 2.4, lx + 1.05, lz + 2.4);
+          dp.box(0.06, 1, 0.06, lx + 1.6, 0.5, lz - 2.1, 0x55595e); dp.box(0.5, 0.65, 0.04, lx + 1.6, 1.2, lz - 2.1, 0xffffff);
+          const car = MWCARS.get(expo[i].model), o = { kind: 'neuf', model: expo[i].model };
+          const ip = R.w(lx, lz - 3.4);
+          MW.addInteract({ id: 'deal:' + L.id + ':neuf' + i, x: ip[0], z: ip[1], r: 2.6,
+            label: () => 'Voiture neuve · ' + MWDEAL.nomOffre(o) + ' · ' + MW.fmt(MWDEAL.priceNew(car)), use: () => MWDEAL.open(z, 'neuf') });
+        }
+        yield { p: 0.72, lourd: true, t: 'Concessions : ' + c.court + ' (exposition)' };
+      }
+    }
+    const gN = lot.finish();
+    if (gN.children.length) garer(e, gN, L.x, L.z, ctx.U);
+
+    /* ── occasions : une place par annonce dessinée ── */
+    const places = [];
+    if (L.style === 'campagne') {
+      for (let i = 0; i < c.occ.P; i++) {
+        const row = i < 4 ? 0 : 1, col = row ? i - 4 : i, lx = -W2 + 3 + col * 3.6 + (row ? 1.5 : 0), lz = row ? 12.5 : 5.2, q = R.w(lx, lz);
+        places.push({ x: q[0], z: q[1], ry: R.out });
+      }
+    } else {
+      const pas = (P.ax1 - P.ax0) / c.occ.P;
+      for (let i = 0; i < c.occ.P; i++) { const q = R.w(P.ax0 + pas * (i + 0.5), 8.2); places.push({ x: q[0], z: q[1], ry: R.out }); }
+    }
+    for (const f of api.places(L.id, places, { U: ctx.U })) { f(); yield { p: 0.72, lourd: true, t: 'Concessions : ' + c.court + ' (occasions)' }; }
+    e.construit = true;
+  }
+
+  /* concessions de la ville : construites au chargement, après les garages de js/45c */
+  const etapes0 = MWD.garagesSteps;
+  MWD.garagesSteps = function* (ctx, D2) {
+    if (etapes0) yield* etapes0(ctx, D2);
+    for (const L of LOTS) if (L.region === 'centre') yield* construire(L, { col: ctx.addCol, U: null });
+  };
+  /* concessions des régions : une unité chacune (préparée quand le joueur approche) */
+  for (const L of LOTS) if (L.region !== 'centre') {
+    MWR.addUnit({ id: 'concession-' + L.id, region: L.region || 'route', box: [L.box[0] - 4, L.box[1] - 4, L.box[2] + 4, L.box[3] + 4],
+      build: function* (U) { yield* construire(L, { col: U.col, U }); } });
+  }
+
+  /* ═══════════ 5. Le vendeur accueille le client ═══════════ */
+  const VENDEURS = [];
+  let tAcc = 0;
+  MW.on('tick', dt => {
+    if (file.length) { const [cid, i] = file.shift(); try { poser(cid, i); } catch (err) { console.error('Concession : ' + err); } }
+    tAcc += dt;
+    if (tAcc < 0.5 || !MW.S) return;
+    tAcc = 0;
+    const p = MW.player();
+    for (const v of VENDEURS) {
+      const d = hyp(p.x - v.x, p.z - v.z);
+      if (d > 30) v.vu = false;
+      else if (d < 8 && !v.vu && !p.inCar) {
+        v.vu = true;
+        const c = MWDEAL.get(v.id);
+        const t = c.vendeur.nom + ' : « Bonjour, bienvenue chez ' + c.nom.split(' · ')[0] + ' ! Je vous montre nos voitures ? »';
+        try { MW.toast(t, 'info'); } catch (e) { /* toast absent */ }
+      }
+    }
+  });
+
+  /* ═══════════ 6. Carte, mini-carte et guidage ═══════════ */
+  /* pictogramme : pastille à la couleur de l'enseigne, silhouette de voiture blanche */
+  api.dessinerIcone = (x, px, py, r, coul) => {
+    x.save();
+    x.fillStyle = coul; x.strokeStyle = '#ffffff'; x.lineWidth = Math.max(1.2, r * 0.16);
+    x.beginPath(); x.arc(px, py, r, 0, 7); x.fill(); x.stroke();
+    x.fillStyle = '#ffffff';
+    const s = r * 0.62;
+    x.beginPath();
+    x.moveTo(px - s, py + s * 0.25); x.lineTo(px - s, py - s * 0.1); x.lineTo(px - s * 0.55, py - s * 0.18); x.lineTo(px - s * 0.3, py - s * 0.55);
+    x.lineTo(px + s * 0.35, py - s * 0.55); x.lineTo(px + s * 0.65, py - s * 0.15); x.lineTo(px + s, py - s * 0.08); x.lineTo(px + s, py + s * 0.25);
+    x.closePath(); x.fill();
+    x.fillStyle = coul;
+    for (const k of [-0.55, 0.55]) { x.beginPath(); x.arc(px + s * k, py + s * 0.3, s * 0.24, 0, 7); x.fill(); }
+    x.restore();
+  };
+  const zonesConc = () => MWDEAL.list().map(c => ({ c, z: MW.zone(c.id) })).filter(o => o.z);
+  const over0 = MW.mapOver;
+  MW.mapOver = mc => {
+    if (over0) over0(mc);
+    const { x, X, Y, sc, W, H: Hc, mini, fs } = mc;
+    const mk = MW.S && MW.S.marker;
+    for (const { c, z } of zonesConc()) {
+      const px = X(z.x), py = Y(z.z);
+      if (px < -20 || px > W + 20 || py < -20 || py > Hc + 20) continue;
+      const r = mini ? 6 : Math.max(7, Math.min(11, fs * 0.75));
+      api.dessinerIcone(x, px, py, r, c.couleurs.fond);
+      /* le nom : sur la grande carte quand js/40 ne l'écrit pas déjà (vue lointaine), sur la mini-carte au-delà de 80 m */
+      const ecrit = mini ? hyp(z.x - mc.cx, z.z - mc.cz) <= 80 : sc >= 0.6;
+      if (ecrit || mk === c.id || (!mini && sc < 0.05)) continue;
+      x.save();
+      x.font = 'bold ' + (mini ? 9 : Math.max(10, fs - 1)) + 'px sans-serif'; x.textAlign = 'left'; x.textBaseline = 'middle';
+      x.lineWidth = 3; x.strokeStyle = 'rgba(10,20,35,.9)'; x.strokeText(c.court, px + r + 3, py); x.fillStyle = '#fff'; x.fillText(c.court, px + r + 3, py);
+      x.restore();
+    }
+  };
+  /* liste de guidage dans la barre de la grande carte et clic sur une icône */
+  const guider = id => {
+    if (!MWDEAL.guider(id)) return;
+    const c = MWDEAL.get(id);
+    try { MW.toast('Repère posé : ' + c.nom + '. Suivez l\'itinéraire jaune.', 'info'); } catch (e) { /* toast absent */ }
+    try { MW.setMapView('carte'); } catch (e) { /* carte fermée */ }
+  };
+  api.guider = guider;
+  let branche = false;
+  function brancher() {
+    const map = document.getElementById('mwMap'), cv = document.getElementById('mwBig');
+    if (!map || !cv || !map.querySelector('.mw-zoom')) return false;
+    /* liste déroulante dans la barre de la carte : choisir une concession pose le repère et trace l'itinéraire */
+    const sel = document.createElement('select');
+    sel.className = 'mw-concess';
+    sel.setAttribute('aria-label', 'Guider vers une concession');
+    sel.innerHTML = '<option value="">Concessions…</option>' + MWDEAL.list().map(c => '<option value="' + c.id + '">' +
+      c.court.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</option>').join('');
+    const barre = map.querySelector('.mw-zoom'), ph = map.querySelector('.mw-ph');
+    if (barre && barre.parentNode) barre.parentNode.insertBefore(sel, barre); else if (ph) ph.appendChild(sel); else return false;
+    sel.addEventListener('change', () => { if (sel.value) guider(sel.value); sel.value = ''; });
+    let d0 = null;
+    cv.addEventListener('pointerdown', ev => { d0 = [ev.clientX, ev.clientY]; });
+    cv.addEventListener('click', ev => {
+      if (!d0 || hyp(ev.clientX - d0[0], ev.clientY - d0[1]) > 6 || typeof MWRM === 'undefined') return;
+      const rc = cv.getBoundingClientRect(), v = MWRM.view, s = rc.width / v.span;
+      const wx = v.cx + (ev.clientX - rc.left - rc.width / 2) / s, wz = v.cz + (ev.clientY - rc.top - rc.height / 2) / s;
+      let best = null, bd = 16 / s;
+      for (const { c, z } of zonesConc()) { const d = hyp(z.x - wx, z.z - wz); if (d < bd) { bd = d; best = c.id; } }
+      if (best) guider(best);
+    });
+    return true;
+  }
+  MW.on('tick', () => { if (!branche) branche = brancher(); });
+
+  window.__mwk = api;
   return api;
 })();
 

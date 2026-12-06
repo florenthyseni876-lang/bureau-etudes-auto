@@ -331,7 +331,7 @@ function other(z){
  if(z.id==='concess'){D.zoneSign(z,{y:d.H-1.0,off:.34,w:Math.min(z.w-2,12),h:1.6,draw:signDraw({bg:'#6a2a90',fg:'#ffffff',t1:'OCCASIONS DU MARCHÉ',t2:'Vente · Reprise · Garantie',w:1,h:1})});
   /* Hall d'exposition (voitures neuves) dans la ruelle à l'ouest du magasin et parking des occasions derrière lui : js/42d fournit les listes.
      Les anciens emplacements recouvraient le garage voisin (Delmas et Fils). */
-  const hallCars=typeof MWDEAL!=='undefined'?MWDEAL.hall():[],occCars=typeof MWDEAL!=='undefined'?MWDEAL.parking():[];
+  const hallCars=typeof MWDEAL!=='undefined'?MWDEAL.hall():[];
   const hx=z.x-z.w/2-10,hz=z.z;                                                           /* centre du hall */
   core('plain').box(19,.12,18,hx,.06,hz,0xd8d6e0);                                        /* dalle claire */
   core('plain').box(19.4,.22,18.4,hx,4.1,hz,0x5a3a70);                                    /* toit */
@@ -348,17 +348,10 @@ function other(z){
   });
   const ox=z.x-9,oz=z.z+z.d/2+7;                                                          /* parking des occasions */
   core('gravel').box(34,.06,13,z.x,.03,oz+1,0xffffff);
-  occCars.forEach((o,i)=>{
-   const x=ox+i*6.4;
-   cuisson.push(()=>{if(H.bakeCar({model:o.model,color:o.color},x,oz,Math.PI,'detail')){
-    const entry=D.parked[D.parked.length-1];
-    addCol(x,oz,2.1,4.8);
-    det('plain').box(.7,.5,.04,x+1.4,.9,oz-2.4,0xfff060);                                 /* étiquette jaune */
-    MWDEAL.attach(i,entry,x,oz,Math.PI);
-    MW.addInteract({id:'deal:occ'+i,x:x,z:oz-3.2,r:2.8,label:()=>'Occasion · '+MWDEAL.nomOffre(o)+' · '+MW.fmt(o.prix),
-     when:()=>!MW.S||!MW.S.deal||!MW.S.deal.sold.includes(o.id),use:()=>MWDEAL.open(z,'occ')});
-   }});
-  });
+  /* [concessions] places des occasions : la voiture du jour de chaque place est posée et suivie par js/45k (MWK.places) */
+  const places=[0,1,2,3].map(i=>({x:ox+i*6.4,z:oz,ry:Math.PI}));
+  places.forEach(p=>det('plain').box(.7,.5,.04,p.x+1.4,.9,p.z-2.4,0xfff060));             /* étiquettes jaunes */
+  if(typeof MWK!=='undefined') for(const f of MWK.places('concess',places,{U:null})) cuisson.push(f);
   // guirlande de fanions autour du parking
   const fl=det('plain'),zf=oz-4.6;
   for(let i=0;i<20;i++){const x=z.x-16+i*1.6;fl.box(.34,.34,.02,x,3.65,zf,pick([0xc02a2a,0xf2c600,0x2a5db0,0xffffff,0x2a7a3a]),0,0,.78);}
@@ -396,7 +389,8 @@ function other(z){
 }
 yield {p:.66,t:'Entrées des bâtiments'};
 for(const z of zones) if(z.type!=='garage'&&z.type!=='terrain'&&!z.region){other(z);yield {p:.68,t:'Entrées : '+z.court};}
-for(const f of cuisson){f();yield {p:.7,t:'Voitures exposées'};}
+yield {p:.69,t:'Voitures exposées',lourd:true};   /* [chargement] chaque voiture cuite (≈ 50 à 90 ms) commence sa propre tranche */
+for(const f of cuisson){f();yield {p:.7,t:'Voitures exposées',lourd:true};}
 yield {p:.73,t:'Terrain industriel'};
 
 /* ═══════ Terrain industriel à vendre ═══════ */

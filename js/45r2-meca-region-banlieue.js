@@ -2,8 +2,10 @@
 /* ───────────── Mode « Mécanicien » — RÉGION LES PINS (banlieue pavillonnaire et centre commercial, au sud) ─────────────
    Entrée par l'échangeur Les Pins (A1, z = 1050) puis l'Avenue des Pins. Quadrillage de rues (50 km/h) bordées de pavillons avec haies
    et arbres, centre commercial avec grand parking, concession, garage, station-service. La RN4 (ancienne nationale, gratuite) arrive aussi à l'échangeur.
-   Lieux : Garage des Pins (à vendre), Auto Plus Concession (occasion), Pièces Auto Discount (magasin de pièces), Station des Pins,
-   Pavillon des Pins et Maison du lotissement (à vendre). Données : aucune sauvegarde. */
+   Lieux : Garage des Pins (à vendre), Pièces Auto Discount (magasin de pièces), Station des Pins,
+   Pavillon des Pins et Maison du lotissement (à vendre).
+   Les concessions Auto Plus (Volkswagen Audi) et Prestige des Pins (BMW Mercedes) sont déclarées et construites par js/45k ; les pavillons
+   évitent tous les lieux de la région (MW.zones). Données : aucune sauvegarde. */
 (() => {
   const D = MWD, RT = MWRT, RN = MWRN, A = MWRA, net = A.net;
   const BOX = [-350, 1090, 350, 1790];
@@ -13,9 +15,6 @@
     { id: 'garage8', nom: 'Garage des Pins', court: 'Garage des Pins', type: 'garage', x: -250, z: 1475, w: 26, d: 20, side: 'N', H: 5.6,
         wall: 0xc9c0b0, roof: 0x6a4a2a,
       sign: 0x2f8a4a, fg: '#fff', interior: true, np: 2, floor: 0x70746e, immo: 1 },
-    { id: 'concess2', nom: 'Auto Plus Concession', court: 'Auto Plus', type: 'occasion', x: -100, z: 1480, w: 26, d: 18, side: 'N', H: 6,
-        wall: 0xd7c0e0, roof: 0x5a3a70,
-      sign: 0x7a3aa0, fg: '#fff' },
     { id: 'pieces3', nom: 'Pièces Auto Discount', court: 'Pièces Discount', type: 'magasin', x: 30, z: 1300, w: 22, d: 14, side: 'S', H: 5.5,
         wall: 0xe3d9b0, roof: 0x8a3030,
       sign: 0xf0c020, fg: '#1a1a1a' },
@@ -64,7 +63,8 @@
   [0, 2].forEach(i => { E('BL_N' + i + 'a', nid(i, 0), nid(i, 1), i ? 'Rue des Acacias' : 'Rue des Érables'); E('BL_N' + i + 'b', nid(i, 1), nid(i,
       2), i ? 'Rue des Acacias' : 'Rue des Érables'); });
 
-  const inCell = (x, z) => ZONES.some(q => Math.abs(x - q.x) < q.w / 2 + 12 && Math.abs(z - q.z) < q.d / 2 + 14);
+  /* lieux de la région, y compris ceux d'autres modules (concessions de js/45k) : lus au moment de la construction */
+  const inCell = (x, z) => MW.zones.some(q => q.region === 'banlieue' && Math.abs(x - q.x) < q.w / 2 + 12 && Math.abs(z - q.z) < q.d / 2 + 14);
 
   MWR.addRegion({
     id: 'banlieue', nom: 'Les Pins', court: 'Les Pins', box: BOX, col: '#8ab06a', fogK: 1.05, limit: 50, spawn: { x: 0, z: 1130, ry: Math.PI },

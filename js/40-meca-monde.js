@@ -808,9 +808,10 @@ function startLoading(){
  const etape=()=>{
   if(!loading) return;
   const t0=performance.now();let r;
-  try{do{const a=performance.now(),t=loading.t;r=gen.next();const v=r.value;if(v&&typeof v==='object'){loading.p=v.p;loading.t=v.t;}
+  let lourd=false;   /* une étape annoncée lourde ({lourd:true} : une voiture à cuire…) commence une nouvelle tranche */
+  try{do{const a=performance.now(),t=loading.t;r=gen.next();const v=r.value;if(v&&typeof v==='object'){loading.p=v.p;loading.t=v.t;lourd=!!v.lourd;}
    const d1=performance.now()-a;if(d1>50) loading.longues.push([Math.round(d1),t]);loading.parEtape[t]=(loading.parEtape[t]||0)+d1;}
-  while(!r.done&&performance.now()-t0<20);}
+  while(!r.done&&!lourd&&performance.now()-t0<20);}
   catch(e){console.error('Chargement du monde : '+(e&&e.stack?e.stack:e));r={done:true};}
   const d=performance.now()-t0;loading.tranches++;loading.maxTranche=Math.max(loading.maxTranche,d);
   ui.loadBar.style.width=Math.round((r.done?1:loading.p)*100)+'%';ui.loadTxt.textContent=loading.t;

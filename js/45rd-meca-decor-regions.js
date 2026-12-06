@@ -19,6 +19,7 @@
    ═══ API `MWRD` ═══
    MWRD.cases                 cases de campagne [{x0, z0, x1, z1}] effectivement habillées
    MWRD.libre(x, z, m)        vrai si le point est à plus de m mètres de toute chaussée, des échangeurs, de la ville et des régions
+   MWRD.reserves              terrains réservés [x0, z0, x1, z1] (concessions hors région, js/45k) : jamais habillés
    MWRD.ponts                 ponts au-dessus de l'autoroute [{edge, s, x, z}]
    MWRD.horizon               maillage de la couronne d'horizon (ou null avant le début de la partie) */
 const MWRD = (() => {
@@ -37,10 +38,13 @@ const MWRD = (() => {
     return false;
   };
   const AIRES = [[370, 360, 615, 550], [-45, 515, 45, 605]];   /* aire de repos de l'A2, péage de l'A1 ; + remblais des ponts (plus bas) */
+  /* terrains réservés hors des régions (concession sportive de js/45k) : [x0, z0, x1, z1] */
+  api.reserves = [];
   api.libre = (x, z, m) => {
     if (Math.abs(x) < 345 + m && Math.abs(z) < 345 + m) return false;
     for (const r of MWR.regions) if (r.id !== 'centre' && x > r.box[0] - m && x < r.box[2] + m && z > r.box[1] - m && z < r.box[3] + m) return false;
     for (const b of AIRES) if (x > b[0] - m && x < b[2] + m && z > b[1] - m && z < b[3] + m) return false;
+    for (const b of api.reserves) if (x > b[0] - m && x < b[2] + m && z > b[1] - m && z < b[3] + m) return false;
     const belt = MWRV.belt;
     if (x < belt.x0 + 20 + m || x > belt.x1 - 20 - m || z < belt.z0 + 20 + m || z > belt.z1 - 20 - m) return false;
     return !bordRoute(x, z, m);
@@ -288,7 +292,8 @@ const MWRD = (() => {
     hameauBox.push(H.box);
     AIRES.push(H.box);
   }
-  const dansHameau = (x, z, m) => hameauBox.some(b => x > b[0] - m && x < b[2] + m && z > b[1] - m && z < b[3] + m);
+  /* hameaux et terrains réservés (concessions de js/45k) : ni platanes ni haies */
+  const dansHameau = (x, z, m) => hameauBox.concat(api.reserves).some(b => x > b[0] - m && x < b[2] + m && z > b[1] - m && z < b[3] + m);
   const TEINTES = [0xf0e2c4, 0xe8cfa8, 0xf2d8d0, 0xe6dcc8, 0xd8c8a8];
   for (const H of HAMEAUX) {
     if (!H.edge) continue;

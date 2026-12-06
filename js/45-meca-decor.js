@@ -296,8 +296,10 @@ D.finishSteps=function*(){const out={core:new T.Group(),detail:new T.Group(),far
     continue d'y ajouter des géométries, qui sont fusionnées au finish suivant au lieu d'être perdues (colliders sans maillage) */
  return out;};
 /* groupe indépendant (éléments ajoutés après la construction, ou mobiles) : fn(B) avec B(nomMatériau) → lot de géométries */
-D.group=fn=>{const bs=new Map(),B=m=>{let b=bs.get(m);if(!b){b=new Batch('dyn:'+m,D.mat(m),'core');bs.set(m,b);}return b;};fn(B);
- const g=new T.Group();for(const b of bs.values()) for(const m of meshesOf(b)) g.add(m);return g;};
+D.group=fn=>{const l=D.groupLot();fn(l.B);return l.finish();};
+/* [concessions] même chose en plusieurs fois : l = D.groupLot() ; l.B(nomMatériau) → lot (à remplir sur plusieurs tranches) ; l.finish() → groupe */
+D.groupLot=()=>{const bs=new Map(),B=m=>{let b=bs.get(m);if(!b){b=new Batch('dyn:'+m,D.mat(m),'core');bs.set(m,b);}return b;};
+ return {B,finish:()=>{const g=new T.Group();for(const b of bs.values()) for(const m of meshesOf(b)) g.add(m);return g;}};};
 
 /* ═══════════ Ciel, lumières, cycle jour / nuit ═══════════ */
 const L3=hex=>new T.Color(hex).convertSRGBToLinear();

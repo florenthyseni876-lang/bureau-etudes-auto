@@ -1219,3 +1219,7 @@ html.phone-land .mgz-zones button{padding:3px 6px;font-size:10px}
 html.phone-land .mgz-on .mw-zones{display:none}
 html.phone-land .mgz-zones{left:6px;right:auto;top:68px;bottom:auto;transform:none;max-width:none;display:grid;grid-template-columns:auto auto;gap:3px}
 html.phone-land .mgz-on .mg-tools{left:190px;right:auto;bottom:104px;top:auto;flex-direction:row;max-width:150px}
+/* [concessions] liste de guidage dans la barre de la carte (js/45k) et accueil du vendeur (js/42d) */
+.mw-ph .mw-concess{margin-left:auto;margin-right:8px;max-width:46vw;height:30px;font:600 14px var(--f-b,sans-serif);color:#10233d;background:#fff;border:1px solid #ffc533;border-radius:8px;padding:0 6px}
+.mw-concess + .mw-zoom{margin-left:0}
+.mw-vendeur{background:rgba(255,197,51,.12);border-left:3px solid #ffc533;padding:6px 10px;border-radius:6px}

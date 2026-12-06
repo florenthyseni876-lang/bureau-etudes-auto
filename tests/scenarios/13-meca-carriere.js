@@ -112,10 +112,12 @@ module.exports = async function mecaCarriere(page, env) {
 
   // 9. voiture d'occasion
   await page.evaluate(() => { __mw.money(10000, 'test'); });
-  await ouvrir('concess', 'tab:occ');           // concession (js/42d) : onglet des occasions, puis achat comptant de la première annonce
-  await cliquer(page, '[data-mw="cash:occ0"]', "bouton « Acheter » de la première occasion absent");
+  // concession (js/42d) : onglet des occasions, puis achat comptant de l'annonce la moins chère du jour (le stock change chaque matin)
+  const occ = await page.evaluate(() => MWDEAL.stock('concess').sort((a, b) => a.prix - b.prix)[0].id);
+  await ouvrir('concess', 'tab:occ');
+  await cliquer(page, `[data-mw="cash:${occ}"]`, "bouton « Acheter » de l'occasion la moins chère absent");
   await fermer();
-  verifier(await page.evaluate(() => MWC.state().car && MWC.state().car.id === 'achat:occ0'), "l'achat de voiture n'est pas enregistré");
+  verifier(await page.evaluate(id => MWC.state().car && MWC.state().car.id === 'achat:' + id, occ), "l'achat de voiture n'est pas enregistré");
 
   // 10. ingénieur : diplôme, candidature, mission, bureau d'études, soumission
   await page.evaluate(() => {
