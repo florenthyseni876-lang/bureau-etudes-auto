@@ -28,6 +28,7 @@ const MWK = (() => {
   const D = MWD, T = THREE, PI = Math.PI, hyp = Math.hypot;
   const api = {};
   const hex = s => parseInt(String(s).replace('#', ''), 16);
+  const prixTxt = v => (typeof nf === 'function' ? nf(v) : String(Math.round(v))) + ' €';   /* prix exact sur les étiquettes */
 
   /* ═══════════ 1. Terrains ═══════════ */
   /* side : côté de la rue (la porte du terrain y donne) ; W : largeur le long de la rue ; Dp : profondeur */
@@ -114,6 +115,16 @@ const MWK = (() => {
     ajuste(x, t1, h * 0.5, w * 0.92); x.fillText(t1, w / 2, h * 0.38);
     x.fillStyle = '#7a2a1a'; ajuste(x, t2, h * 0.24, w * 0.9, '600'); x.fillText(t2, w / 2, h * 0.78);
   };
+  /* étiquette de prix : marque, modèle, état, prix */
+  const etiquette = (car, etat, prix, coul) => (x, w, h) => {
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h);
+    x.fillStyle = coul; x.fillRect(0, 0, w, h * 0.2);
+    x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.fillStyle = '#ffffff'; ajuste(x, car.mk.toUpperCase(), h * 0.13, w * 0.9); x.fillText(car.mk.toUpperCase(), w / 2, h * 0.1);
+    x.fillStyle = '#1c1c1c'; const nom = MWCARS.fullName(car); ajuste(x, nom, h * 0.15, w * 0.9); x.fillText(nom, w / 2, h * 0.34);
+    x.fillStyle = '#5a5f66'; ajuste(x, etat, h * 0.11, w * 0.9, '600'); x.fillText(etat, w / 2, h * 0.52);
+    x.fillStyle = '#c0121c'; ajuste(x, prix, h * 0.17, w * 0.92); x.fillText(prix, w / 2, h * 0.76);
+  };
   const ardoise = (lignes) => (x, w, h) => {
     x.fillStyle = '#23272b'; x.fillRect(0, 0, w, h);
     x.fillStyle = '#f4f0d8'; x.textAlign = 'center'; x.textBaseline = 'middle';
@@ -160,6 +171,7 @@ const MWK = (() => {
       pl.entry = null; pl.wall = null;
     }
     pl.cur = o ? o.id : null;
+    try { if (etat(cid).etiquette) etat(cid).etiquette(i, o); } catch (err) { /* canevas indisponible */ }
     if (!o) return;
     const lot = D.groupLot(), g = D.H.cuireVoiture(lot.B('car'), { model: o.model, color: o.color }, pl.x, pl.z, pl.ry), gr = lot.finish();
     if (!g) return;
@@ -167,14 +179,62 @@ const MWK = (() => {
     if (!pl.U && pl.construit) { const p = pl.parent(); if (p) p.add(gr); }
     pl.wall = mur(pl, pl.x, pl.z, pl.ry);
   }
+  /* étiquettes des occasions : une texture partagée par concession (une case par place), redessinée quand la voiture change ;
+     un seul maillage (un appel de dessin), posé sur un pied devant le capot de chaque voiture */
+  const EW = 128, EH = 166;
+  function etiquettesOcc(cid, e, U) {
+    const n = e.places.length, cv = document.createElement('canvas');
+    cv.width = EW * n; cv.height = EH;
+    const tex = new T.CanvasTexture(cv);
+    tex.encoding = T.sRGBEncoding; tex.anisotropy = 4;
+    const pos = [], nor = [], uv = [], idx = [], pied = D.B('detail', 'plain');
+    e.places.forEach((pl, i) => {
+      const fx = Math.sin(pl.ry), fz = Math.cos(pl.ry), tx = Math.cos(pl.ry), tz = -Math.sin(pl.ry);
+      const cx = pl.x + fx * 2.75, cz = pl.z + fz * 2.75, w = 0.31, y0 = 0.82, y1 = 1.62, b = pos.length / 3;
+      for (const [u, y] of [[-1, y0], [1, y0], [1, y1], [-1, y1]]) {
+        pos.push(cx + tx * u * w + fx * 0.03, y, cz + tz * u * w + fz * 0.03);
+        nor.push(fx, 0, fz);
+      }
+      uv.push(i / n, 0, (i + 1) / n, 0, (i + 1) / n, 1, i / n, 1);
+      idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+      pied.box(0.05, 0.85, 0.05, cx, 0.42, cz, 0x55595e);
+      pied.box(0.68, 0.86, 0.03, cx, 1.22, cz, 0x30343a, pl.ry);
+    });
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
+    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeBoundingSphere();
+    const mesh = new T.Mesh(g, D.signMat(tex)), grp = new T.Group();
+    mesh.name = 'concession-etiquettes'; grp.add(mesh);
+    const p0 = e.places[0];
+    garer(e, grp, p0.x, p0.z, U);
+    const x = cv.getContext('2d'), coul = (MWDEAL.get(cid) || { couleurs: { fond: '#6a2a90' } }).couleurs.fond;
+    e.etiquette = (i, a) => {
+      const ox = i * EW;
+      x.save(); x.translate(ox, 0); x.beginPath(); x.rect(0, 0, EW, EH); x.clip();
+      x.fillStyle = a ? '#ffffff' : '#30343a'; x.fillRect(0, 0, EW, EH);
+      if (a) {
+        const car = MWCARS.get(a.model), h = EH;
+        x.fillStyle = coul; x.fillRect(0, 0, EW, h * 0.2);
+        x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.fillStyle = '#ffffff'; ajuste(x, 'OCCASION', h * 0.13, EW * 0.9); x.fillText('OCCASION', EW / 2, h * 0.1);
+        x.fillStyle = '#1c1c1c'; const nom = car.mk + ' ' + MWCARS.fullName(car); ajuste(x, nom, h * 0.14, EW * 0.92); x.fillText(nom, EW / 2, h * 0.32);
+        x.fillStyle = '#5a5f66'; const ak = a.year + ' · ' + (typeof nf === 'function' ? nf(a.km) : a.km) + ' km';
+        ajuste(x, ak, h * 0.11, EW * 0.92, '600'); x.fillText(ak, EW / 2, h * 0.5);
+        x.fillStyle = '#c0121c'; const pr = prixTxt(a.prix); ajuste(x, pr, h * 0.17, EW * 0.92); x.fillText(pr, EW / 2, h * 0.74);
+      }
+      x.restore();
+      tex.needsUpdate = true;
+    };
+  }
   api.places = (cid, places, o) => {
     o = o || {};
     const e = etat(cid);
     e.places = places.map(p => ({ x: p.x, z: p.z, ry: p.ry, cur: null, entry: null, wall: null, U: o.U || null, construit: false,
       parent: () => (o.U ? o.U.root : MW.scene && MW.scene.getObjectByName('decor-detail')) }));
+    etiquettesOcc(cid, e, o.U || null);
     const z = MW.zone(cid);
     e.places.forEach((pl, i) => {
-      MW.addInteract({ id: 'deal:' + cid + ':occ' + i, x: pl.x - Math.sin(pl.ry) * 3.3, z: pl.z - Math.cos(pl.ry) * 3.3, r: 2.6,
+      MW.addInteract({ id: 'deal:' + cid + ':occ' + i, x: pl.x + Math.sin(pl.ry) * 3.6, z: pl.z + Math.cos(pl.ry) * 3.6, r: 2.4,
         label: () => { const a = MWDEAL.parking(cid)[i]; return a ? 'Occasion · ' + MWDEAL.nomOffre(a) + ' · ' + MW.fmt(a.prix) : ''; },
         when: () => !!(pl.entry && MWDEAL.parking(cid)[i]), use: () => MWDEAL.open(z, 'occ') });
     });
@@ -342,7 +402,10 @@ const MWK = (() => {
         if (D.H.cuireVoiture(b, expo[i], q[0], q[1], R.out)) {
           e.neuves++;
           colL(lx - 1.05, lz - 2.4, lx + 1.05, lz + 2.4);
-          dp.box(0.06, 1, 0.06, lx + 1.6, 0.5, lz - 2.1, 0x55595e); dp.box(0.5, 0.65, 0.04, lx + 1.6, 1.2, lz - 2.1, 0xffffff);
+          /* étiquette de prix sur pied, lisible depuis le parking (atlas de panneaux : pas d'appel de dessin en plus) */
+          dp.box(0.06, 0.8, 0.06, lx + 1.6, 0.4, lz - 2.1, 0x55595e); pl.box(0.74, 0.94, 0.04, lx + 1.6, 1.22, lz - 2.1, 0x30343a);
+          const et = etiquette(MWCARS.get(expo[i].model), 'NEUVE', prixTxt(MWDEAL.priceNew(expo[i].model)), c.couleurs.fond);
+          plaque(0.68, 0.88, lx + 1.6, 1.22, lz - 2.13, R.out, et, 160);
           const car = MWCARS.get(expo[i].model), o = { kind: 'neuf', model: expo[i].model };
           const ip = R.w(lx, lz - 3.4);
           MW.addInteract({ id: 'deal:' + L.id + ':neuf' + i, x: ip[0], z: ip[1], r: 2.6,

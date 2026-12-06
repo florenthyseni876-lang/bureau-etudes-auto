@@ -209,7 +209,7 @@ const MDEF={
  neon:{basic:1},lamph:{emisCol:0xffe6a0,ts:1},glowm:{map:'glow',basic:1,opts:{transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:0}},
  dirs:{map:'dirs',opts:{side:T.DoubleSide},ts:1,poly:-2},tsign:{map:'tsign',opts:{alphaTest:.5,side:T.DoubleSide},ts:1,poly:-2},fence:{map:'fence',opts:{alphaTest:.4,side:T.DoubleSide},ts:1},
  toolpanel:{map:'toolpanel',ts:1,recv:1,poly:-2},posters:{map:'posters',ts:1,poly:-2},chest:{map:'chest',ts:1,cast:1},cardboard:{map:'cardboard',ts:.5,cast:1},
- car:{cast:1,recv:1},signs:{map:'signs',emis:1,ts:1}};
+ car:{cast:1,side:2},signs:{map:'signs',emis:1,ts:1}};
 const MT={};
 D.mat=name=>{if(MT[name]) return MT[name];const d=MDEF[name];if(!d) throw new Error('matériau inconnu '+name);
  const o={vertexColors:true,color:0xffffff};if(d.map){o.map=D.tex(d.map);}
@@ -236,13 +236,15 @@ class Batch{
  sel(x,z){const C=this.cell,k=this.chunk?Math.floor(x/C)+','+Math.floor(z/C):'0';let c=this.cells.get(k);if(!c){c={p:[],n:[],u:[],c:[],i:[]};this.cells.set(k,c);}this.p=c.p;this.n=c.n;this.u=c.u;this.c=c.c;this.i=c.i;return this;}
  get empty(){for(const c of this.cells.values()) if(c.p.length) return false;return true;}
  /* ajoute une géométrie transformée par m ; own=true : garde les UV de la géométrie ; sinon projection monde (continu entre boîtes voisines) */
- add(g,m,col,own,uvr){
+ add(g,m,col,own,uvr,vc){
   if(this.chunk) this.sel(m.elements[12],m.elements[14]);
   const pa=g.attributes.position,na=g.attributes.normal,ua=g.attributes.uv,n=pa.count,base=this.p.length/3,cc=col==null?[1,1,1]:(typeof col==='number'?lincol(col):col),ts=this.ts,flip=m.determinant()<0;
+  const ca=vc&&g.attributes.color?g.attributes.color:null;   /* [concessions] vc : couleurs par sommet de la géométrie (multipliées par col) */
   N3.getNormalMatrix(m);
   for(let i=0;i<n;i++){
    PV.fromBufferAttribute(pa,i).applyMatrix4(m);NV.fromBufferAttribute(na,i).applyMatrix3(N3).normalize();
-   this.p.push(PV.x,PV.y,PV.z);this.n.push(NV.x,NV.y,NV.z);this.c.push(cc[0],cc[1],cc[2]);
+   this.p.push(PV.x,PV.y,PV.z);this.n.push(NV.x,NV.y,NV.z);
+   if(ca) this.c.push(cc[0]*ca.getX(i),cc[1]*ca.getY(i),cc[2]*ca.getZ(i));else this.c.push(cc[0],cc[1],cc[2]);
    if(own){let u=ua?ua.getX(i):0,v=ua?ua.getY(i):0;if(uvr){u=uvr[0]+(uvr[2]-uvr[0])*u;v=uvr[1]+(uvr[3]-uvr[1])*v;}this.u.push(u,v);}
    else{const ax=Math.abs(NV.x),ay=Math.abs(NV.y),az=Math.abs(NV.z);
     if(ay>=ax&&ay>=az) this.u.push(PV.x/ts,PV.z/ts);else if(ax>=az) this.u.push(PV.z/ts,PV.y/ts);else this.u.push(PV.x/ts,PV.y/ts);}}

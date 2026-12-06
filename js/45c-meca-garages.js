@@ -350,7 +350,6 @@ function other(z){
   core('gravel').box(34,.06,13,z.x,.03,oz+1,0xffffff);
   /* [concessions] places des occasions : la voiture du jour de chaque place est posée et suivie par js/45k (MWK.places) */
   const places=[0,1,2,3].map(i=>({x:ox+i*6.4,z:oz,ry:Math.PI}));
-  places.forEach(p=>det('plain').box(.7,.5,.04,p.x+1.4,.9,p.z-2.4,0xfff060));             /* étiquettes jaunes */
   if(typeof MWK!=='undefined') for(const f of MWK.places('concess',places,{U:null})) cuisson.push(f);
   // guirlande de fanions autour du parking
   const fl=det('plain'),zf=oz-4.6;

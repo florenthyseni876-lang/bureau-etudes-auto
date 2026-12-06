@@ -235,15 +235,23 @@ yield {p:.19,t:'Ville : voitures garées'};
 /* ═══════ Voitures garées (fusionnées en un maillage) ═══════ */
 /* [concessions] fusionne dans le lot b les maillages visibles d'un objet THREE déjà placé (couleur de sa matière, sans texture) ;
    voiture = true : ni châssis, ni intérieur, ni freins (invisibles d'un décor : ≈ 15 000 triangles de moins par voiture) */
-const _cc=new T.Color();
+const _cc=new T.Color(),_vitre=new T.Color(0x3a4652).convertSRGBToLinear();
+/* visible seulement si l'objet et tous ses parents le sont (les variantes masquées d'une carrosserie ne sont pas cuites) */
+const visibleDans=(o,root)=>{for(let q=o;q;q=q.parent){if(q.visible===false) return false;if(q===root) return true;}return true;};
 function cuireObjet(b,root,voiture){
  root.updateMatrixWorld(true);const c=_cc;
- root.traverse(o=>{if(!o.isMesh||o.visible===false||!o.geometry||!o.geometry.attributes.position) return;
+ root.traverse(o=>{if(!o.isMesh||!o.geometry||!o.geometry.attributes.position||!visibleDans(o,root)) return;
   if(voiture&&(o.name==='dessous'||o.userData.lodFar||o.parent&&/^brake/.test(o.parent.name))) return;
   const geo=o.geometry;if(!geo.attributes.normal) geo.computeVertexNormals();
-  const m=Array.isArray(o.material)?o.material[0]:o.material;c.copy(m&&m.color?m.color:new T.Color(0x808080));if(!(m&&m.userData&&m.userData.lin)) c.convertSRGBToLinear();
+  const m=Array.isArray(o.material)?o.material[0]:o.material;if(m&&m.visible===false) return;
+  c.copy(m&&m.color?m.color:new T.Color(0x808080));if(!(m&&m.userData&&m.userData.lin)) c.convertSRGBToLinear();
   if(m&&m.emissive&&(m.emissive.r+m.emissive.g+m.emissive.b)>.05){const e=m.emissive.clone();if(!(m.userData&&m.userData.lin)) e.convertSRGBToLinear();c.r=Math.min(1,c.r+e.r);c.g=Math.min(1,c.g+e.g);c.b=Math.min(1,c.b+e.b);}
-  b.add(geo,o.matrixWorld,[c.r,c.g,c.b],true);});}
+  /* reflet des matières brillantes (Phong : peinture, vitres) : la matière cuite est mate, on lui ajoute une part de la couleur spéculaire */
+  if(m&&m.specular&&m.shininess>0){const sp=m.specular.clone();if(!(m.userData&&m.userData.lin)) sp.convertSRGBToLinear();const k=.12;
+   c.r=Math.min(1,c.r+sp.r*k);c.g=Math.min(1,c.g+sp.g*k);c.b=Math.min(1,c.b+sp.b*k);}
+  /* vitres transparentes : la teinte du verre mêlée à l'intérieur sombre qu'on voit au travers (sinon un aplat noir opaque) */
+  if(m&&m.transparent&&m.opacity<1) c.lerp(_vitre,Math.max(.6,1-m.opacity));
+  b.add(geo,o.matrixWorld,[c.r,c.g,c.b],true,null,!!(m&&m.vertexColors));});}
 /* [concessions] une voiture du catalogue (opts de MW.carMesh) posée en (x, z), tournée de ry, fusionnée dans le lot b ; renvoie le maillage source ou null */
 function cuireVoiture(b,opts,x,z,ry){
  let g;try{g=MW.carMesh(opts);}catch(e){return null;}if(!g) return null;g.position.set(x,0,z);g.rotation.y=ry;cuireObjet(b,g,true);return g;}
