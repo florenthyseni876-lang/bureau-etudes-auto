@@ -98,8 +98,11 @@ Repère : x vers l'est, z vers le sud, y vers le haut, en mètres. Un cap `ry` v
 | `45rm-meca-carte.js` | `MWRM` | Carte unique : zoom (molette, pincement, + / −), déplacement en glissant, recentrage, itinéraire de guidage tracé sur la carte et la mini-carte |
 | `45rd-meca-decor-regions.js` | `MWRD` | Décor des routes et des campagnes : candélabres, portiques, murs antibruit et ponts de l'autoroute, platanes, haies, lieux-dits, abribus et hameaux traversés (Saint-Aubin, Les Tilleuls) sur les nationales, ronds-points décorés, lignes électriques, champs, haies, prés vallonnés, fermes et bosquets entre les régions, couronne de collines à l'horizon |
 | `53-meca-vie.js` | `MWV` | Piétons et circulation (instanciés, une quinzaine d'appels de dessin) |
-| `53c-meca-voitures-ville.js` | `MWVC` | Carrosserie simplifiée de chaque modèle pour la circulation (profil tiré de `MWBODY.forme`) |
-| `62-meca-police.js` | `MWPOL` | Police : patrouilles, limitations de vitesse et panneaux, infractions, interpellation, amende, permis à points, poursuite |
+| `53c-meca-voitures-ville.js` | `MWVC` | Carrosserie simplifiée de chaque modèle pour la circulation |
+| `62n-meca-police-routes.js` | `MWPOLR` | Police : graphe routier unique (grille du centre + voies des régions), itinéraires A*, prédiction de la trajectoire du joueur, axes de fuite |
+| `62v-meca-police-voitures.js` | `MWPOLV` | Police : voitures (réserve), gyrophares instanciés (rampes, halos, reflets au sol, sans lumière ajoutée), sirène spatialisée, rétroviseur, conduite physique (MWPHYS) |
+| `62i-meca-police-ia.js` | `MWPOLIA` | Police : présence (patrouilles partout, commissariat, contrôles radar, radars fixes), regard, rôles de poursuite (suiveur, intercepteur, flanc), renforts, barrages, zone de recherche, carte |
+| `62-meca-police.js` | `MWPOL` | Police : règles, limitations et panneaux, infractions, témoins, niveau de recherche 1 à 5 (étoiles, bandeau « REPÉRÉ »), interpellation, amende, permis à points, fourrière |
 
 ### Voitures
 
@@ -195,6 +198,10 @@ réparation dès que le joueur a identifié la pièce coupable.
 - Lieu où l'on entre (porte, panneau E) : zones de `js/40-meca-monde.js` (`MW.zones`), puis `MW.setDoor(id, fonction)`.
 - Le test `40-meca-routes-libres` refuse tout objet posé sur la chaussée : placez-le sur un trottoir ou un terrain.
 - Ne créez pas de lumière en cours de partie : ajouter une lumière à la scène fait recompiler tout le décor (saccade).
+- Police : la poursuite se règle dans `js/62i` (rôles, niveau → nombre de voitures, barrages), la conduite dans `js/62v` (pilote sur la
+  physique de `js/40p`), le graphe dans `js/62n`. Les gyrophares sont trois maillages instanciés pour toutes les voitures : n'ajoutez
+  pas de lumière. Une route nouvelle des régions (MWR.lanes) est reprise automatiquement par la police au premier besoin.
+  Sous automate (tests), la police circule mais ne verbalise pas d'elle-même (`MWPOL.reglages.actif`) : un test qui l'étudie l'active.
   Créez-la au démarrage, éteinte (voir la lampe de travail dans `js/47-meca-finition.js`).
 
 ### 4.4 bis Régler la conduite d'une voiture
