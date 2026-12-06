@@ -92,12 +92,19 @@ const MWCAR = (() => {
   }
 
   /* ═══════════ État ═══════════ */
+  /* état de la vieille voiture de départ : 287 000 km, vidange à faire bientôt, pneus et plaquettes à mi-vie, balais fatigués */
+  const VIEILLE = { km: 287400, kmHuile: 11800, huile: 58, refroid: 88, lave: 35, frein: 72, pneus: 46, plaq: 41, ampoules: 92, essuie: 28, batt: 61 };
   function etat() {
     const S = MW.S;
     if (!S) return null;
     if (!S.ma || typeof S.ma !== 'object') S.ma = {};
     const m = S.ma;
     const neuf = { km: 0, kmHuile: 0, huile: 90, refroid: 100, lave: 100, frein: 100, pneus: 100, plaq: 100, ampoules: 100, essuie: 100, batt: 100, capot: 0 };
+    /* nouvelle partie avec la voiture de départ (Golf IV de 2001) : gros kilométrage et usure d'une vieille diesel bien roulée.
+       Une partie sauvegardée garde ses propres valeurs (seuls les champs absents sont remplis). */
+    let depart = false;
+    try { depart = typeof m.km !== 'number' && MWC.getCar().id === 'vieille'; } catch (e) { depart = false; }
+    if (depart) Object.assign(neuf, VIEILLE);
     for (const k in neuf) if (typeof m[k] !== 'number') m[k] = neuf[k];
     if (m.panne === undefined) m.panne = null;
     if (!m.coffre) m.coffre = {};
@@ -302,7 +309,7 @@ const MWCAR = (() => {
     try {
       return MWC.getCar();
     } catch (e) {
-      return { id: 'vieille', model: 'p206', kind: 'citadine', color: 0x7c8a6a, nom: 'Votre voiture' };
+      return { id: 'vieille', model: 'golf4', kind: 'berline', color: 0x2b3a5c, nom: 'Votre voiture' };
     }
   };
   function modeleTuple() {

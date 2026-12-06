@@ -20,6 +20,7 @@
                       poigneesAr:false (poignées arrière cachées) ; écopes latérales automatiques sur les moteurs centraux
          nF, nR : arrondi du plan à l'avant et à l'arrière (2 = ellipse, 3,5 = presque carré)
          cintre : rétrécissement du flanc vers la vitre ; epaule : hauteur de l'épaulement sous la ceinture (m) ;
+         lampe.ronds:2 : deux optiques rondes sous la glace (Golf IV) ;
          ailes : retrait des portes par rapport aux ailes (fraction) ; custode : largeur du montant arrière (m, devant la fin du toit) ;
          bombeToit : bombé du toit en travers (m) ; lampe, calandre, prise : retouches du visage, par exemple
          lampe:{xo:.8,h:.07,tour:.2} (tour : longueur de l'optique qui déborde sur l'aile, voir VISAGES)
@@ -270,6 +271,10 @@ const MODELES={
  fiat500:{uc:.265,uf:.43,ur:.86,ub:.98,visage:'rond',queue:'rond',hb:.64,rb:.6},
  c1:{uc:.25,uf:.44,ur:.87,ub:.975,visage:'rond',rb:.6},
  spring:{uc:.25,uf:.44,ur:.88,ub:.975,rb:.62,hn:.56,hb:.67,visage:'suv'},
+ /* Golf IV : toit très arrondi, énorme montant arrière, phares en amande à deux optiques rondes, calandre fine à une barre,
+    feux arrière rectangulaires dans les ailes seulement, jantes tôle à enjoliveur */
+ golf4:{visage:'std',queue:'barre',marque:'',custode:.6,bombeToit:.055,arete:.05,feuXi:.64,calandre:{w:.40,h:.065,barres:1},
+  lampe:{xi:.40,xo:.96,h:.12,mont:.025,tour:.12,ronds:2}},
  p206:{uc:.26,uf:.45,ur:.82,ub:.95,visage:'std',queue:'enveloppe',rb:.4},
  /* SUV */
  captur2:{uc:.285,uf:.46,ur:.86,ub:.965,visage:'suv',queue:'enveloppe',roofW:.82,rb:.5},
@@ -332,6 +337,7 @@ const MODELES={
    Ces tables remplacent, pour ces modèles, les positions du gabarit de famille ; le test 52 superpose la silhouette
    dessinée d'après ces points à la photo de profil du modèle. */
 const SILHOUETTES={
+ golf4:{nez:.51,pied:[.28,.645],pb:[.47,.965],crete:[.6,1],toitAr:[.87,.95],lunette:[.96,.69],queue:.665,galbe:.52},
  p206:{nez:.52,pied:[.27,.64],pb:[.47,.965],crete:[.62,1],toitAr:[.83,.92],lunette:[.95,.68],queue:.66,galbe:.4},
  p208:{nez:.55,pied:[.28,.665],pb:[.465,.975],crete:[.6,1],toitAr:[.855,.94],lunette:[.966,.69],queue:.67,galbe:.42},
  clio4:{nez:.53,pied:[.285,.66],pb:[.465,.97],crete:[.6,1],toitAr:[.82,.92],lunette:[.95,.69],queue:.67,galbe:.32},
@@ -981,7 +987,8 @@ function lampe_avant(S,o,v,yh,sg){
  o.dark.push(applique(S,true,quad(elargi(c,.012)),5,5,NIV.fond));
  o.chrome.push(applique(S,true,quad(c),6,3,NIV.bord));
  o.glass.push(applique(S,true,quad(c),8,4,NIV.verre));
- projecteurs(S,o,c,L);
+ if(L.ronds===2) deux_ronds(S,o,c,L);
+ else projecteurs(S,o,c,L);
  if(L.tour>0) phare_sur_aile(S,o,c,L,sg);
  return c;
 }
@@ -1023,6 +1030,17 @@ function projecteurs(S,o,c,L){
  for(let k=0;k<3;k++){
   const y=cy+(k-1)*L.h*.22;
   o.dark.push(applique(S,true,quad([[x0,y+.005],[x1,y+.005],[x1,y-.005],[x0,y-.005]]),6,1,NIV.saillie+.004));
+ }
+}
+
+/* deux optiques rondes côte à côte sous la même glace (Golf IV) : couronne chromée, cœur sombre, ampoule */
+function deux_ronds(S,o,c,L){
+ const cy=(c[0][1]+c[3][1])/2-.003,r=Math.min(.045,L.h*.4);
+ for(const t of [.3,.7]){
+  const cx=lerp(c[0][0],c[1][0],t);
+  o.chrome.push(applique(S,true,disque(cx,cy,r),2,16,NIV.verre+.006));
+  o.dark.push(applique(S,true,disque(cx,cy,r*.72),2,14,NIV.saillie+.004));
+  o.head.push(applique(S,true,disque(cx,cy,r*.32),2,10,NIV.saillie+.014));
  }
 }
 

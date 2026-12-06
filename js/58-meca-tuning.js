@@ -130,7 +130,7 @@ function TS(){const s=MW.S;if(!s) return null;
  if(t.seq==null) t.seq=0;if(t.next==null) t.next=0;
  if(!t.stats) t.stats={done:0,earn:0,stars:0,fines:0,dyno:0,km:0};
  return t;}
-const curCar=()=>{try{return MWC.getCar();}catch(e){return {id:'vieille',model:'p206',kind:'citadine',color:0x7c8a6a};}};
+const curCar=()=>{try{return MWC.getCar();}catch(e){return {id:'vieille',model:'golf4',kind:'berline',color:0x2b3a5c};}};
 const keyOf=()=>{const c=curCar();return c.id||'vieille';};
 const emptyCfg=()=>({p:{},paint:null,wrap:null,wheels:null,h:0,stiff:.5,neon:0x30c0ff});
 function cfgOf(key,create){const t=TS();if(!t) return emptyCfg();key=key||keyOf();let c=t.cars[key];if(!c){c=emptyCfg();if(create) t.cars[key]=c;else return c;}
