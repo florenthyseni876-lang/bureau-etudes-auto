@@ -66,6 +66,8 @@
                         rpm, rapport, passage, gaz, choc, inCar} (lecture seule : ressenti, son, compteurs)
    MW.camVoiture        accroche facultative (js/40v) : fonction (cam, dt, dejaPlacee) appelée chaque image au volant ; si elle renvoie vrai,
                         elle a placé la caméra (sinon : caméra de poursuite par défaut)
+   MW.walls             colliders [x0,z0,x1,z1] (w._v : mobile ; w.seg : segment épais, contact par MW.segPush) ;
+                        MW.wallsNear(x, z, r, fn) appelle fn pour chaque collider proche (grille de 16 m, refaite quand la liste change)
    MW.setMarker(cible,etiquette)  repère jaune sur les cartes et faisceau 3D : cible = id de zone, {x,z} ou null
    MW.setDoor(zoneId,fn)  remplace l'action de la porte (accueil pour un garage) : fn(zone) est appelée avec E ; sans fn, rétablit
                         le panneau « Bientôt »
