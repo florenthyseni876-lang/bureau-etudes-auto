@@ -261,7 +261,7 @@ const MODELES={
   uc:.29,uf:.475,ur:.88,ub:.968,rb:.46,hb:.655,hd:.685,roofW:.82,descend:.02,hn:0.545},
  polo6:{uc:.285,uf:.465,ur:.885,ub:.972,rb:.52,hb:.66,hd:.69,hn:.555},
  fabia4:{uc:.29,uf:.47,ur:.87,ub:.965,rb:.44,hb:.65},
- yaris3:{uc:.25,uf:.45,ur:.87,ub:.975,visage:'rond',rb:.55,hb:.665},
+ yaris3:{uc:.25,uf:.45,ur:.87,ub:.975,visage:'pointu',calandre:{w:.36,h:.05,barres:1},rb:.55,hb:.665},
  fiesta7:{visage:'std',queue:'barre',uc:.28,uf:.47,ur:.85,ub:.96,rb:.40,hb:.65},
  corsa6:{visage:'pointu',queue:'barre',uc:.28,uf:.475,ur:.83,ub:.955,rb:.32,hb:.645,hn:.55},
  e208:{uc:.30,uf:.485,ur:.835,ub:.958,hb:.655,hn:.555,rb:.34,visage:'pointu',queue:'griffes'},
