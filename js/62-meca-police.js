@@ -35,7 +35,9 @@
                                         opts.niveau : niveau de départ ; pendant une affaire, l'infraction s'y ajoute
    MWPOL.flashRadar(infraction, radar, enAffaire)   un radar a flashé le joueur (js/62i) : avis par courrier, alerte d'une patrouille
    MWPOL.niveau(n)                      impose le niveau de recherche de l'affaire en cours (tests, mode administrateur)
-   MWPOL.etat()                         {points, suspendu, affaire:{phase, niveau, vu, zone, unites, barrages, infractions, t}, unites, avis,
+   MWPOL.etat()                         {points, suspendu, affaire:{phase, niveau, vu, zone, unites, barrages, infractions, t, origine ('temoin' :
+                                        une unité a vu l'infraction, 'scene' : patrouille surgie derrière, 'radar', 'appel', 'choc', 'controle',
+                                        'ordre' : MWPOL.declencher)}, unites, avis,
                                         dettes, scenes} (lecture)
    MWPOL.unites()                       voitures de police [{id, x, z, ry, v, etat, role, lumieres}]
    MWPOL.ouvrirAmendes()                panneau « Amendes » (permis à points, avis, dettes) ; aussi à la porte du commissariat
@@ -249,7 +251,7 @@ const MWPOL = (() => {
     affaire = {
       unite, infractions: infractions.slice(), niveau: o.niveau || 1, t: 0, tNiveau: 0, phase: o.niveau > 1 ? 'poursuite' : 'sommation',
       sommation: api.reglages.sommation, agent: null, engagees: [], barrages: [], perdu: 0, vu: true, vuUneFois: true, zone: null,
-      derniere: { x: p.x, z: p.z, ry: p.ry, v: p.v, t: 0 }, fourriere: false, lent: 0,
+      derniere: { x: p.x, z: p.z, ry: p.ry, v: p.v, t: 0 }, fourriere: false, lent: 0, origine: o.origine || 'ordre',
     };
     if (unite) MWPOLIA.engager(affaire, unite);
     /* l'unité qui a constaté est loin (voiture garée, radar, patrouille lointaine) : une patrouille surgit derrière le joueur et mène
@@ -303,7 +305,7 @@ const MWPOL = (() => {
     if (affaire) return ajouterInfraction(infraction);
     const unite = uniteLibre(!!o.nimporte);
     if (!unite) return false;
-    lancerAffaire(unite, [infraction], o);
+    lancerAffaire(unite, [infraction], Object.assign({ origine: 'ordre' }, o));
     return true;
   };
 
@@ -793,7 +795,7 @@ const MWPOL = (() => {
       const u = MWPOLIA.envoyer(p.x, p.z, {});
       if (u) {
         MW.toast(`Flashé à ${Math.round(inf.vitesse)} km/h (limite ${inf.limite}) : le radar a prévenu une patrouille !`, 'crit');
-        lancerAffaire(u, [inf], { recherche: { x: p.x, z: p.z, r: 110 }, message: 'Le radar a transmis votre plaque à une patrouille.' });
+        lancerAffaire(u, [inf], { origine: 'radar', recherche: { x: p.x, z: p.z, r: 110 }, message: 'Le radar a transmis votre plaque à une patrouille.' });
         return;
       }
     }
@@ -825,7 +827,7 @@ const MWPOL = (() => {
     const u = MWPOLIA.temoin(p.x, p.z);
     if (u) {
       if (u.etat === 'radar') flashBlanc();
-      lancerAffaire(u, [inf]);
+      lancerAffaire(u, [inf], { origine: 'temoin' });
       return true;
     }
     if (!api.reglages.scenes || tempsJeu < suivi.prochaineScene) return false;
@@ -835,7 +837,7 @@ const MWPOL = (() => {
     if (!premiere && api.hasard() > 0.25) return false;
     const v = MWPOLIA.envoyer(p.x, p.z, { derriere: true });
     if (!v) return false;
-    lancerAffaire(v, [inf]);
+    lancerAffaire(v, [inf], { origine: 'scene' });
     return true;
   }
 
@@ -870,7 +872,7 @@ const MWPOL = (() => {
       const pj = MWPOLIA.joueur();
       const u = MWPOLIA.temoin(pj.x, pj.z);
       if (u) {
-        lancerAffaire(u, [{ type: choc }]);
+        lancerAffaire(u, [{ type: choc }], { origine: 'temoin' });
         return;
       }
       if (!suivi.appel) suivi.appel = { inf: { type: choc }, t: 4 + api.hasard() * 3, x: pj.x, z: pj.z };
@@ -883,7 +885,7 @@ const MWPOL = (() => {
       if (suivi.controleT > 1.5) {
         suivi.controleT = -25;
         const motifs = infractionsMods();
-        if (motifs.length && api.hasard() < 0.5) lancerAffaire(proche, [{ type: 'modifie', motifs }]);
+        if (motifs.length && api.hasard() < 0.5) lancerAffaire(proche, [{ type: 'modifie', motifs }], { origine: 'controle' });
       }
     } else {
       suivi.controleT = Math.min(0, suivi.controleT);
@@ -891,7 +893,7 @@ const MWPOL = (() => {
     /* choc contre une voiture de police (hors affaire) */
     for (const u of MWPOLIA.unites) {
       if (!affaire && heurtRecent(u)) {
-        lancerAffaire(u, [{ type: 'police' }], { niveau: 2 });
+        lancerAffaire(u, [{ type: 'police' }], { niveau: 2, origine: 'choc' });
         return;
       }
     }
@@ -912,7 +914,7 @@ const MWPOL = (() => {
     if (!u) return;
     const quoi = a.inf.type === 'pieton' ? 'un piéton renversé' : 'un accrochage';
     MW.toast(`Un témoin a appelé la police (${quoi}) : une patrouille arrive.`, 'crit');
-    lancerAffaire(u, [a.inf], { recherche: { x: a.x, z: a.z, r: 90 }, message: `Un témoin a signalé ${quoi}.` });
+    lancerAffaire(u, [a.inf], { origine: 'appel', recherche: { x: a.x, z: a.z, r: 90 }, message: `Un témoin a signalé ${quoi}.` });
   }
 
   function infractionsMods() {
@@ -1067,7 +1069,7 @@ const MWPOL = (() => {
     points: donnees().pts,
     suspendu: donnees().pts <= 0,
     affaire: affaire && {
-      phase: affaire.phase, niveau: affaire.niveau, vu: affaire.vu, zone: affaire.zone && Object.assign({}, affaire.zone),
+      phase: affaire.phase, niveau: affaire.niveau, vu: affaire.vu, origine: affaire.origine, zone: affaire.zone && Object.assign({}, affaire.zone),
       unites: affaire.engagees.length, barrages: affaire.barrages.length, infractions: affaire.infractions.map((i) => i.type), t: affaire.t,
       roles: affaire.engagees.map((u) => u.role), agent: !!affaire.agent,
     },

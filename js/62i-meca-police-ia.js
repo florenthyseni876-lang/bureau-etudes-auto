@@ -308,7 +308,7 @@ const MWPOLIA = (() => {
   /* voitures garées devant le commissariat quand le joueur approche (hors de vue) */
   function garerAuCommissariat(p) {
     const d = hyp(p.x - COM.x, p.z - COM.z);
-    if (COM.g) COM.g.visible = d < 420;
+    if (COM.g) COM.g.visible = d < 420 && !masqueDedans;
     for (const pl of COM.places) {
       if (pl.unite && pl.unite.retiree) pl.unite = null;
       if (pl.unite) {
@@ -935,16 +935,19 @@ const MWPOLIA = (() => {
   let tEffets = 0;
 
   /* dans un bâtiment ou loin (brouillard) : on masque les voitures pour ne pas ajouter d'appels de dessin */
+  let masqueDedans = false;
   function masquer(p) {
     const pl = MW.player();
     const ici = pl.inCar ? p : pl;
     const dedans = (MW.zones || []).some((z) => z.interior && Math.abs(ici.x - z.x) <= z.w / 2 && Math.abs(ici.z - z.z) <= z.d / 2);
+    masqueDedans = dedans;
     const loin = MW.scene.fog ? MW.scene.fog.far + 15 : 260;
     for (const u of unites) {
       u.dJoueur = hyp(u.x - p.x, u.z - p.z);
       u.g.visible = !dedans && u.dJoueur < loin;
     }
     if (radarsMaille) radarsMaille.visible = !dedans;
+    if (COM.g && dedans) COM.g.visible = false;   /* dans un bâtiment : pas d'appels de dessin en plus */
     return dedans;
   }
 

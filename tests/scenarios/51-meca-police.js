@@ -80,6 +80,22 @@ module.exports = async function mecaPolice(page, env) {
   verifier(g.n > 300 && g.ch >= 3, `pas d'itinéraire du centre-ville vers la RN2 (${JSON.stringify(g)})`);
   verifier(g.pr && Math.abs(g.pr[0] + 58) < 4 && Math.abs(g.pr[1] - 3) < 2, `prédiction de trajectoire fausse (${JSON.stringify(g)})`);
   verifier(g.fu >= 2 && g.horsCarrefour, `axes de fuite absents ou dans un carrefour (${JSON.stringify(g)})`);
+  // une patrouille appelée « derrière » apparaît vraiment derrière le joueur, sur la chaussée, dans son sens de marche
+  // (en pleine rue, au milieu d'un carrefour et au bout d'une rue)
+  const derr = await e(() => {
+    const out = [];
+    for (const [x, z] of [[-100, 3.2], [-150, 3.2], [-230, 3.2]]) {
+      for (const u of MWPOLIA.unites.slice()) if (u.etat !== 'garee') MWPOLIA.retirer(u);
+      __mw.teleport(x, z, Math.PI / 2, 0);
+      const p = MWPOLIA.joueur(), u = MWPOLIA.envoyer(x, z, { derriere: true });
+      if (!u) { out.push({ x, absent: true }); continue; }
+      const fx = Math.sin(p.ry), fz = Math.cos(p.ry), q = MWPOLR.proche(u.x, u.z, null, 3);
+      out.push({ x, derriere: -((u.x - x) * fx + (u.z - z) * fz), sens: Math.sin(u.ry) * fx + Math.cos(u.ry) * fz, route: !!q });
+      MWPOLIA.retirer(u);
+    }
+    return out;
+  });
+  verifier(derr.every(d => d.derriere > 25 && d.sens > 0.3 && d.route), `patrouille « derrière » mal placée (${JSON.stringify(derr)})`);
 
   // 4. contrôle simple : le joueur se range
   await e(() => { __mwvie.setWant(0, 0); __mwvie.clear(); const c = __mw.playerCar(); __mw.teleport(c.x - 2.5, c.z, 0, 0); });
@@ -124,10 +140,15 @@ module.exports = async function mecaPolice(page, env) {
   const scene = await e(() => {
     const p = __mw.playerCar(), u = __mwpol.unites().find(q => q.lumieres);
     const derriere = u ? -((u.x - p.x) * Math.sin(p.ry) + (u.z - p.z) * Math.cos(p.ry)) : null;
+    const distance = u ? Math.hypot(u.x - p.x, u.z - p.z) : null;
     const bandeau = document.querySelector('.mw-pol-alerte');
-    return { a: __mwpol.etat().affaire, derriere, bandeau: bandeau && bandeau.style.display !== 'none' && bandeau.textContent, hud: (document.querySelector('[data-h="police"]') || {}).textContent };
+    return { a: __mwpol.etat().affaire, derriere, distance, bandeau: bandeau && bandeau.style.display !== 'none' && bandeau.textContent, hud: (document.querySelector('[data-h="police"]') || {}).textContent };
   });
-  verifier((scene.a.infractions.includes('vitesse') || scene.a.infractions.includes('feu')) && scene.derriere > 20, `la patrouille devrait surgir derrière le joueur (${JSON.stringify(scene)})`);
+  // deux façons légitimes : aucune patrouille ne voit l'infraction → une patrouille surgit DERRIÈRE le joueur (« scène ») ; ou une patrouille
+  // arrivée entre-temps (par exemple au carrefour, pour un feu grillé) la voit et se lance (« témoin »)
+  verifier(scene.a.infractions.includes('vitesse') || scene.a.infractions.includes('feu'), `infraction inattendue (${JSON.stringify(scene)})`);
+  if (scene.a.origine === 'scene') verifier(scene.derriere > 20, `la patrouille devrait surgir derrière le joueur (${JSON.stringify(scene)})`);
+  else verifier(scene.a.origine === 'temoin' && scene.distance < 140, `scène lancée sans témoin ni patrouille derrière (${JSON.stringify(scene)})`);
   verifier(/REPÉRÉ/.test(scene.bandeau || '') && /★/.test(scene.hud || ''), `alerte « REPÉRÉ » et étoiles attendues (${JSON.stringify(scene)})`);
   await capture('03-repere');
   // le joueur fuit : refus d'obtempérer, renforts, rôles
@@ -176,7 +197,13 @@ module.exports = async function mecaPolice(page, env) {
   }
   verifier(arretee, 'la voiture ne freine pas');
   await attendreCondition(page, () => { const a = __mwpol.etat().affaire; return a && a.agent; }, "le policier ne descend pas après la poursuite", 150000);
-  const autour = await e(() => { const p = __mw.playerCar(); return __mwpol.unites().filter(u => u.lumieres && Math.hypot(u.x - p.x, u.z - p.z) < 60).length; });
+  // les autres voitures viennent entourer le joueur pendant que le policier marche (jusqu'au dialogue, qui met le jeu en pause)
+  let autour = 0;
+  for (let i = 0; i < 60; i++) {
+    autour = await e(() => { const p = __mw.playerCar(); return __mwpol.unites().filter(u => u.lumieres && Math.hypot(u.x - p.x, u.z - p.z) < 70).length; });
+    if (autour >= 2 || await e(() => !!document.querySelector('.mw-pn [data-mw="coop"]'))) break;
+    await attendre(250);
+  }
   await capture('06-interpellation');
   await attendreVisible(page, '.mw-pn [data-mw="coop"]', "pas de dialogue après la poursuite", 60000);
   await capture('07-dialogue');
