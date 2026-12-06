@@ -98,7 +98,7 @@ Repère : x vers l'est, z vers le sud, y vers le haut, en mètres. Un cap `ry` v
 | `45rm-meca-carte.js` | `MWRM` | Carte unique : zoom (molette, pincement, + / −), déplacement en glissant, recentrage, itinéraire de guidage tracé sur la carte et la mini-carte |
 | `45rd-meca-decor-regions.js` | `MWRD` | Décor des routes et des campagnes : candélabres, portiques, murs antibruit et ponts de l'autoroute, platanes, haies, lieux-dits, abribus et hameaux traversés (Saint-Aubin, Les Tilleuls) sur les nationales, ronds-points décorés, lignes électriques, champs, haies, prés vallonnés, fermes et bosquets entre les régions, couronne de collines à l'horizon |
 | `53-meca-vie.js` | `MWV` | Piétons et circulation (instanciés, une quinzaine d'appels de dessin) |
-| `53c-meca-voitures-ville.js` | `MWVC` | Carrosserie simplifiée de chaque modèle pour la circulation |
+| `53c-meca-voitures-ville.js` | `MWVC` | Carrosserie simplifiée de chaque modèle pour la circulation (profil tiré de `MWBODY.forme`) |
 | `62n-meca-police-routes.js` | `MWPOLR` | Police : graphe routier unique (grille du centre + voies des régions), itinéraires A*, prédiction de la trajectoire du joueur, axes de fuite |
 | `62v-meca-police-voitures.js` | `MWPOLV` | Police : voitures (réserve), gyrophares instanciés (rampes, halos, reflets au sol, sans lumière ajoutée), sirène spatialisée, rétroviseur, conduite physique (MWPHYS) |
 | `62i-meca-police-ia.js` | `MWPOLIA` | Police : présence (patrouilles partout, commissariat, contrôles radar, radars fixes), regard, rôles de poursuite (suiveur, intercepteur, flanc), renforts, barrages, zone de recherche, carte |
