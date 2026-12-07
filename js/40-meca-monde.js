@@ -64,6 +64,8 @@
                         conduite de la voiture du joueur, réglée par js/58 (tuning) selon les pièces montées (voir js/40p et js/40m)
    MW.carSpec()         gabarit physique de la voiture du joueur (MWPHYS.spec) ; MW.carDyn() : état dynamique {ax, ay, slip, steer, u, w, r,
                         rpm, rapport, passage, gaz, choc, inCar} (lecture seule : ressenti, son, compteurs)
+   MW.entreeConduite    {volant (−1..1), gaz, frein (0..1), frainMain, pedale (pédale tactile enfoncée)} : commandes de conduite d'un autre module (js/40e : pédales
+                        tactiles, manette), ajoutées au clavier et au joystick quand le joueur est au volant
    MW.camVoiture        accroche facultative (js/40v) : fonction (cam, dt, dejaPlacee) appelée chaque image au volant ; si elle renvoie vrai,
                         elle a placé la caméra (sinon : caméra de poursuite par défaut)
    MW.walls             colliders [x0,z0,x1,z1] (w._v : mobile ; w.seg : segment épais, contact par MW.segPush) ;
@@ -534,7 +536,7 @@ function toggleCar(){
   const lx=Math.cos(S.car.ry),lz=-Math.sin(S.car.ry);let px=S.car.x+lx*2.2,pz=S.car.z+lz*2.2;
   let r=pushOut(px,pz,.45);if(r.hit){px=S.car.x-lx*2.2;pz=S.car.z-lz*2.2;r=pushOut(px,pz,.45);}
   P.x=r.x;P.z=r.z;P.ry=S.car.ry;P.pitch=0;P.inCar=false;car.v=0;resetPhys();ui.cv.parentNode.classList.remove('mw-incar');}
- else if(carNear()){P.inCar=true;P.x=S.car.x;P.z=S.car.z;P.ry=S.car.ry;car.v=0;resetPhys();ui.cv.parentNode.classList.add('mw-incar');api.toast('Au volant : Z/S accélérer/freiner, Q/D braquer, espace frein à main. F pour descendre.','info');}
+ else if(carNear()){P.inCar=true;P.x=S.car.x;P.z=S.car.z;P.ry=S.car.ry;car.v=0;resetPhys();ui.cv.parentNode.classList.add('mw-incar');api.toast(touchOn()?'Au volant : joystick pour braquer, pédales Gaz et Frein à droite (en même temps). F pour descendre.':'Au volant : Z/S accélérer/freiner, Q/D braquer, espace frein à main. F pour descendre.','info');}
  else api.toast('Votre voiture est trop loin.','info');}
 api.player=()=>({x:P.x,z:P.z,ry:P.ry,inCar:P.inCar,zone:zoneCur?zoneCur.id:null,zoneObj:zoneCur,pitch:P.pitch});
 api.drv={vm:0,acc:1,brk:1,turn:1,eng:1}; /* [tuning] conduite de la voiture du joueur : limiteur de vitesse (m/s, 0 = celui du constructeur), multiplicateurs d'accélération, de freinage, de braquage, de moteur (js/58) */
@@ -544,8 +546,11 @@ api.setMarker=(t,label)=>{if(!S) return;S.marker=t;S.markerLabel=label||null;pla
 function markerPos(){const m=S&&S.marker;if(!m) return null;if(typeof m==='string'){const z=zById[m];return z?{x:z.porte.x,z:z.porte.z}:null;}return typeof m.x==='number'?m:null;}
 function placeBeacon(){if(!beacon) return;const p=markerPos();beacon.visible=!!p;if(p){beacon.position.x=p.x;beacon.position.z=p.z;}}
 
+/* [conduite] commandes de conduite externes (js/40e : pédales tactiles, manette) : {volant, gaz, frein (0..1), frainMain} ; ajoutées au volant */
+api.entreeConduite={volant:0,gaz:0,frein:0,frainMain:false,pedale:false};
 function inputVec(){
  let mx=(keys.r?1:0)-(keys.l?1:0)+js.x,my=(keys.f?1:0)-(keys.b?1:0)+js.y;
+ if(P.inCar){const x=api.entreeConduite;mx+=x.volant;my=x.pedale?(keys.f?1:0)-(keys.b?1:0)+x.gaz-x.frein:my+x.gaz-x.frein;} /* pédale enfoncée : le joystick ne sert plus que de volant */
  return [clamp(mx,-1,1),clamp(my,-1,1)];}
 function walk(dt){
  const [mx,my]=inputVec(),l=Math.hypot(mx,my);if(l<.01) return;
@@ -580,7 +585,7 @@ const pushOutFixe=(x,z,r)=>pushOut(x,z,r,true);
 function drive(dt){
  const [mx,my]=inputVec(),spec=carSpec();
  phys.x=S.car.x;phys.z=S.car.z;phys.ry=S.car.ry;phys.u=car.v;
- car.gaz=my;MWPHYS.step(phys,spec,{gaz:my,volant:mx,frein:!!keys.brake,aides:api.aides.on},dt);
+ car.gaz=my;MWPHYS.step(phys,spec,{gaz:my,volant:mx,frein:!!keys.brake||api.entreeConduite.frainMain,aides:api.aides.on},dt);
  const chocV=MWPHYS.chocsVehicules(phys,spec); /* [conduite] chocs avec les véhicules mobiles (masses, rotation : js/40p) avant les murs fixes */
  const choc=MWPHYS.collisions(phys,spec,pushOutFixe);choc.vitesse=Math.max(choc.vitesse,chocV);
  S.car.x=clamp(phys.x,WB.x0,WB.x1);S.car.z=clamp(phys.z,WB.z0,WB.z1);S.car.ry=phys.ry;

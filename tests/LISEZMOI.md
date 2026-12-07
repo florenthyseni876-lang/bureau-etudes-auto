@@ -64,7 +64,9 @@ Les scénarios de conduite : `47-meca-physique` (freinage, braquage, rebond, col
 roulis), `50-meca-aides` (aides à la conduite, accélérer en virage de série et préparé), `52-meca-performances` (0 à 100 et vitesse maxi de cinq voitures
 comparés aux chiffres constructeur, boîte, compteurs, son, champ de vision, lignes de vitesse, vues de la touche C, accélérer en braquant après préparation,
 au clavier) et `52-meca-chocs` (le joueur pousse une citadine arrêtée de la circulation qui glisse puis repart, tape un utilitaire lourd, rotation d'un
-choc décentré, choc fort qui arrête le conducteur). Les captures vont dans `BEA_CAPTURES`.
+choc décentré, choc fort qui arrête le conducteur). `52-meca-virage-tactile` (sur téléphone : 206 de série, Golf 7 et propulsion pied au plancher
+et volant à fond depuis 0, 20 et 50 km/h, rayon de braquage au pas, puis en jeu depuis l'arrêt au tactile avec deux doigts — joystick et pédale —,
+au clavier et à la manette). Les captures vont dans `BEA_CAPTURES`.
 
 Un scénario échoue dès qu'une erreur JavaScript (`pageerror`) ou une erreur de console apparaît,
 même si ses étapes ont réussi.
