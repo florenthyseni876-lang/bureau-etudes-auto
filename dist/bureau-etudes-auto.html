@@ -1069,8 +1069,17 @@ html.phone-land .mw-speed{font-size:22px;bottom:8px}
 /* conduite (js/40v) : lignes de vitesse, vignettage, compteurs à aiguille */
 .mw-vitesse{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .mw-vignette{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 46%,transparent 52%,rgba(4,8,14,.55) 100%)}
+/* commandes tactiles de conduite (js/40e) : pédales à droite, visibles seulement au volant */
+.mw-pedales{display:none;position:absolute;right:calc(max(18px,env(safe-area-inset-right,0px)) + 160px);bottom:max(14px,env(safe-area-inset-bottom,0px));gap:14px;align-items:flex-end}
+.mw-incar .mw-pedales{display:flex}
+.mw-pedale{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;width:82px;height:112px;border-radius:14px;border:2px solid rgba(255,255,255,.7);background:rgba(10,20,35,.72);color:#fff;font-family:var(--f-d);font-size:20px;font-weight:700}
+.mw-pedale.frein{height:84px}
+.mw-pedale.gaz{background:rgba(24,96,52,.78)}
+.mw-pedale.on{background:rgba(255,255,255,.35);transform:translateY(3px)}
+html.phone-land .mw-pedales{right:calc(max(18px,env(safe-area-inset-right,0px)) + 132px);bottom:8px;gap:10px}html.phone-land .mw-pedale{width:66px;height:92px;font-size:16px}html.phone-land .mw-pedale.frein{height:70px}
 .mw-compteurs{position:absolute;right:max(14px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));width:300px;height:150px;pointer-events:none}
-html.phone-land .mw-compteurs{right:50%;transform:translateX(50%);bottom:40px;width:200px;height:100px}
+html.phone-land .mw-compteurs{right:auto;left:calc(max(18px,env(safe-area-inset-left,0px)) + 124px);transform:none;bottom:40px;width:200px;height:100px}
+@media (pointer:coarse){.mw-compteurs{right:50%;transform:translateX(50%);bottom:48px;width:240px;height:120px}} /* tactile : le coin droit est aux pédales */
 html.phone-land .mw-leg{display:none}
 
 /* ───── Mode Mécanicien — Travaux (clients, pièces, inventaire, carnet) ───── */
@@ -7369,6 +7378,7 @@ window.__mwgmp = MWGMP;
 const MWPHYS = (() => {
   const G = 9.81;
   const MOTRICITE = 1.15;
+  const COUPURE_MAXI = 0.35;   /* l'anti-patinage ne retire jamais plus de 35 % de la demande du pied */
   const api = {};
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -7450,7 +7460,7 @@ const MWPHYS = (() => {
       raideur: 11 * clamp(reglages.turn, 0.7, 1.8),
       sousVirage: 1.18,   /* l'essieu arrière est un peu plus raide : la voiture sous-vire (stable) à la limite */
       traction,
-      deltaMax: 0.56,
+      deltaMax: Math.atan(WB / clamp(1.25 + 1.4 * WB, 4.6, 5.3)),   /* rayon de braquage mesuré au pas : 5 à 5,6 m, comme les vraies */
     };
   };
 
@@ -7520,10 +7530,15 @@ const MWPHYS = (() => {
 
   /* anti-patinage (aides) : l'essieu moteur ne reçoit que l'adhérence que le virage lui laisse (cercle d'adhérence) ;
      on accélère donc en courbe tant que les pneus ont de la marge, et toujours au moins un peu (aucun blocage) */
-  function plafondAntiPatinage(limite, fyDemande) {
+  function plafondAntiPatinage(limite, fyDemande, demande, glisse) {
     const reste = Math.sqrt(Math.max(0, limite * limite - fyDemande * fyDemande));
-    return Math.max(reste * 0.98, 0.3 * limite);
+    /* tant que les pneus de l'essieu tiennent, l'aide ne retire jamais plus de 35 % de ce que les roues peuvent passer ;
+       elle ne coupe davantage que si l'essieu glisse vraiment (glisse 0 → 1 au-delà de l'angle de saturation) */
+    const plancher = (1 - COUPURE_MAXI) * Math.min(demande, limite) * (1 - glisse);
+    return Math.max(reste * 0.98, plancher);
   }
+  /* glisse réelle d'un essieu : 0 tant que l'angle de dérive reste sous la saturation des pneus, 1 bien au-delà */
+  const glisseEssieu = (alpha, raideur, mu) => clamp((Math.abs(alpha) * raideur / mu - 1) / 0.6, 0, 1);
 
   /* un sous-pas d'intégration (h court : 4 ms) */
   function sousPas(s, p, entree, h) {
@@ -7532,9 +7547,10 @@ const MWPHYS = (() => {
     const sens = u >= -0.2 ? 1 : -1;
     const aides = entree.aides !== false;
 
-    /* braquage : cible dépendant de la vitesse, vitesse de rotation des roues limitée */
-    /* à pleine butée, l'accélération latérale visée reste proche de l'adhérence (≈ 0,8 g) à toutes les vitesses */
-    const deltaMax = p.deltaMax * p.mu / (1 + Math.pow(vitesseAbs / 7, 2));
+    /* braquage : butée géométrique à l'arrêt (rayon réel), puis angle réduit avec la vitesse pour qu'à pleine butée
+       l'accélération latérale visée reste un peu sous l'adhérence (≈ 85 %) : on tourne fort sans décrocher */
+    const vBraquage2 = 0.85 * p.mu * G * p.WB / p.deltaMax;
+    const deltaMax = p.deltaMax / (1 + vitesseAbs * vitesseAbs / vBraquage2);
     suivreVolant(s, entree, h);
     const cible = -s.volant * deltaMax;
     const pas = (Math.abs(cible) < Math.abs(s.steer) ? 4.5 : 3) * h / (1 + vitesseAbs / 25);
@@ -7570,12 +7586,17 @@ const MWPHYS = (() => {
       let plafondAv = motricite * muEffectif * fzAvant;
       let plafondAr = motricite * muArriere * fzArriere;
       if (aides && moteur.f > 0) {
-        /* adhérence latérale nécessaire : celle du virage demandé par le volant, ou celle déjà utilisée si elle est plus grande */
+        /* adhérence latérale nécessaire : celle du virage demandé par le volant, ou celle déjà utilisée si elle est plus grande ;
+           à très basse vitesse (manœuvre), seul le virage demandé compte : la dérive des pneus n'y a pas de sens */
         const ayVoulue = u * u * Math.abs(Math.tan(delta)) / (p.WB * (1 + 0.0009 * u * u));
-        const fyAv = Math.max(Math.abs(forceLaterale(p.raideur, fzAvant, alphaAvant, 0, muEffectif)), p.m * ayVoulue * p.b / p.WB);
-        const fyAr = Math.max(Math.abs(forceLaterale(p.raideur * p.sousVirage, fzArriere, alphaArriere, 0, muArriere)), p.m * ayVoulue * p.a / p.WB);
-        plafondAv = Math.min(plafondAv, motricite * plafondAntiPatinage(muEffectif * fzAvant, fyAv));
-        plafondAr = Math.min(plafondAr, motricite * plafondAntiPatinage(muArriere * fzArriere, fyAr));
+        const dynamique = lisse(1.5, 4, vitesseAbs);
+        const fyAv = Math.max(dynamique * Math.abs(forceLaterale(p.raideur, fzAvant, alphaAvant, 0, muEffectif)), p.m * ayVoulue * p.b / p.WB);
+        const fyAr = Math.max(dynamique * Math.abs(forceLaterale(p.raideur * p.sousVirage, fzArriere, alphaArriere, 0, muArriere)),
+          p.m * ayVoulue * p.a / p.WB);
+        const glisseAv = dynamique * glisseEssieu(alphaAvant, p.raideur, muEffectif);
+        const glisseAr = dynamique * glisseEssieu(alphaArriere, p.raideur * p.sousVirage, muArriere);
+        plafondAv = Math.min(plafondAv, motricite * plafondAntiPatinage(muEffectif * fzAvant, fyAv, Math.abs(moteur.f) * rep[0] / motricite, glisseAv));
+        plafondAr = Math.min(plafondAr, motricite * plafondAntiPatinage(muArriere * fzArriere, fyAr, Math.abs(moteur.f) * rep[1] / motricite, glisseAr));
       }
       const signe = Math.sign(moteur.f);
       fxAvant = signe * Math.min(Math.abs(moteur.f) * rep[0], plafondAv);
@@ -7599,7 +7620,10 @@ const MWPHYS = (() => {
 
     const cd = Math.cos(delta);
     const sd = Math.sin(delta);
-    const forceAvantX = fxAvant * cd - fyAvant * sd;
+    /* à l'arrêt et en manœuvre, les roues braquées roulent sans dériver : leur force latérale ne doit pas freiner la voiture
+       (sinon, volant à fond, une traction ne démarre pas) */
+    const freinDerive = lisse(1, 4, vitesseAbs);
+    const forceAvantX = fxAvant * cd - fyAvant * sd * freinDerive;
     const forceAvantY = fyAvant * cd + fxAvant * sd;
     /* inertie des pièces qui tournent : elle freine les changements de vitesse, pas les virages */
     const masseLongi = p.m + (moteur.moteur || entree.gaz >= -0.05 ? moteur.masse : 0);
@@ -8130,6 +8154,8 @@ window.__mwphys = MWPHYS;
                         conduite de la voiture du joueur, réglée par js/58 (tuning) selon les pièces montées (voir js/40p et js/40m)
    MW.carSpec()         gabarit physique de la voiture du joueur (MWPHYS.spec) ; MW.carDyn() : état dynamique {ax, ay, slip, steer, u, w, r,
                         rpm, rapport, passage, gaz, choc, inCar} (lecture seule : ressenti, son, compteurs)
+   MW.entreeConduite    {volant (−1..1), gaz, frein (0..1), frainMain, pedale (pédale tactile enfoncée)} : commandes de conduite d'un autre module (js/40e : pédales
+                        tactiles, manette), ajoutées au clavier et au joystick quand le joueur est au volant
    MW.camVoiture        accroche facultative (js/40v) : fonction (cam, dt, dejaPlacee) appelée chaque image au volant ; si elle renvoie vrai,
                         elle a placé la caméra (sinon : caméra de poursuite par défaut)
    MW.setMarker(cible,etiquette)  repère jaune sur les cartes et faisceau 3D : cible = id de zone, {x,z} ou null
@@ -8578,7 +8604,7 @@ function toggleCar(){
   const lx=Math.cos(S.car.ry),lz=-Math.sin(S.car.ry);let px=S.car.x+lx*2.2,pz=S.car.z+lz*2.2;
   let r=pushOut(px,pz,.45);if(r.hit){px=S.car.x-lx*2.2;pz=S.car.z-lz*2.2;r=pushOut(px,pz,.45);}
   P.x=r.x;P.z=r.z;P.ry=S.car.ry;P.pitch=0;P.inCar=false;car.v=0;resetPhys();ui.cv.parentNode.classList.remove('mw-incar');}
- else if(carNear()){P.inCar=true;P.x=S.car.x;P.z=S.car.z;P.ry=S.car.ry;car.v=0;resetPhys();ui.cv.parentNode.classList.add('mw-incar');api.toast('Au volant : Z/S accélérer/freiner, Q/D braquer, espace frein à main. F pour descendre.','info');}
+ else if(carNear()){P.inCar=true;P.x=S.car.x;P.z=S.car.z;P.ry=S.car.ry;car.v=0;resetPhys();ui.cv.parentNode.classList.add('mw-incar');api.toast(touchOn()?'Au volant : joystick pour braquer, pédales Gaz et Frein à droite (en même temps). F pour descendre.':'Au volant : Z/S accélérer/freiner, Q/D braquer, espace frein à main. F pour descendre.','info');}
  else api.toast('Votre voiture est trop loin.','info');}
 api.player=()=>({x:P.x,z:P.z,ry:P.ry,inCar:P.inCar,zone:zoneCur?zoneCur.id:null,zoneObj:zoneCur,pitch:P.pitch});
 api.drv={vm:0,acc:1,brk:1,turn:1,eng:1}; /* [tuning] conduite de la voiture du joueur : limiteur de vitesse (m/s, 0 = celui du constructeur), multiplicateurs d'accélération, de freinage, de braquage, de moteur (js/58) */
@@ -8588,8 +8614,11 @@ api.setMarker=(t,label)=>{if(!S) return;S.marker=t;S.markerLabel=label||null;pla
 function markerPos(){const m=S&&S.marker;if(!m) return null;if(typeof m==='string'){const z=zById[m];return z?{x:z.porte.x,z:z.porte.z}:null;}return typeof m.x==='number'?m:null;}
 function placeBeacon(){if(!beacon) return;const p=markerPos();beacon.visible=!!p;if(p){beacon.position.x=p.x;beacon.position.z=p.z;}}
 
+/* [conduite] commandes de conduite externes (js/40e : pédales tactiles, manette) : {volant, gaz, frein (0..1), frainMain} ; ajoutées au volant */
+api.entreeConduite={volant:0,gaz:0,frein:0,frainMain:false,pedale:false};
 function inputVec(){
  let mx=(keys.r?1:0)-(keys.l?1:0)+js.x,my=(keys.f?1:0)-(keys.b?1:0)+js.y;
+ if(P.inCar){const x=api.entreeConduite;mx+=x.volant;my=x.pedale?(keys.f?1:0)-(keys.b?1:0)+x.gaz-x.frein:my+x.gaz-x.frein;} /* pédale enfoncée : le joystick ne sert plus que de volant */
  return [clamp(mx,-1,1),clamp(my,-1,1)];}
 function walk(dt){
  const [mx,my]=inputVec(),l=Math.hypot(mx,my);if(l<.01) return;
@@ -8624,7 +8653,7 @@ const pushOutFixe=(x,z,r)=>pushOut(x,z,r,true);
 function drive(dt){
  const [mx,my]=inputVec(),spec=carSpec();
  phys.x=S.car.x;phys.z=S.car.z;phys.ry=S.car.ry;phys.u=car.v;
- car.gaz=my;MWPHYS.step(phys,spec,{gaz:my,volant:mx,frein:!!keys.brake,aides:api.aides.on},dt);
+ car.gaz=my;MWPHYS.step(phys,spec,{gaz:my,volant:mx,frein:!!keys.brake||api.entreeConduite.frainMain,aides:api.aides.on},dt);
  const chocV=MWPHYS.chocsVehicules(phys,spec); /* [conduite] chocs avec les véhicules mobiles (masses, rotation : js/40p) avant les murs fixes */
  const choc=MWPHYS.collisions(phys,spec,pushOutFixe);choc.vitesse=Math.max(choc.vitesse,chocV);
  S.car.x=clamp(phys.x,WB.x0,WB.x1);S.car.z=clamp(phys.z,WB.z0,WB.z1);S.car.ry=phys.ry;
@@ -9036,6 +9065,157 @@ const MWFEEL = (() => {
   return api;
 })();
 window.__mwfeel = MWFEEL;
+
+/* ───────────── Mode « Mécanicien » — COMMANDES DE CONDUITE : pédales tactiles et manette ─────────────
+   Au clavier, accélérer (Z ou flèche haut) et braquer (Q / D ou flèches) sont des touches séparées. Au tactile, en revanche, le
+   joystick de js/40 servait à la fois de volant et d'accélérateur : poussé à fond sur le côté pour braquer, il ne donnait plus
+   de gaz (et au mieux 70 % de gaz et 70 % de volant en diagonale). Ce module donne au conducteur :
+     · au tactile : deux pédales à droite de l'écran (accélérateur et frein, avec un appui long sur le frein à l'arrêt pour
+       reculer comme au clavier), utilisables en même temps que le joystick (chaque doigt est suivi séparément : multi-touch) ;
+       dès qu'une pédale est enfoncée, le joystick ne sert plus que de volant (un pouce qui glisse vers le bas ne freine pas) ;
+     · à la manette (API Gamepad, disposition standard) : stick gauche = volant, gâchette droite = accélérateur,
+       gâchette gauche = frein / marche arrière, B = frein à main, bouton « vue » (Select / Back) = vue suivante (comme C).
+   Les commandes arrivent dans js/40 par MW.entreeConduite {volant, gaz, frein, frainMain} (ajoutées au clavier et au joystick).
+
+   ═══ API `MWCMD` (aussi `window.__mwcmd`) ═══
+   MWCMD.etat()                 {pedales: {gaz, frein}, manette: {connectee, nom, volant, gaz, frein}, entree: copie de MW.entreeConduite}
+   MWCMD.pedale(nom, appuye)    appuie ou relâche une pédale ('gaz' | 'frein') sans toucher l'écran (tests)
+   MWCMD.manetteTest(pad)       remplace navigator.getGamepads par une manette factice {axes, buttons:[{value, pressed}]} (tests) ;
+                                null rend la vraie */
+const MWCMD = (() => {
+  const api = {};
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const ZONE_MORTE = 0.12;
+
+  const pedales = { gaz: 0, frein: 0 };
+  const doigts = { gaz: new Set(), frein: new Set() };
+  const manette = { connectee: false, nom: '', volant: 0, gaz: 0, frein: 0, frainMain: false, vue: false };
+  let manetteFactice = null;
+  let annoncee = false;
+
+  /* ═══════════ Pédales tactiles ═══════════ */
+  let boutons = null;
+  function creerPedales() {
+    const zone = document.getElementById('mwTouch');
+    if (!zone) {
+      return null;
+    }
+    const bloc = document.createElement('div');
+    bloc.className = 'mw-pedales';
+    const fabriquer = (nom, texte, titre) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mw-pedale ' + nom;
+      b.textContent = texte;
+      b.setAttribute('aria-label', titre);
+      const lacher = (e) => {
+        doigts[nom].delete(e.pointerId);
+        pedales[nom] = doigts[nom].size ? 1 : 0;
+        b.classList.toggle('on', pedales[nom] > 0);
+      };
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        doigts[nom].add(e.pointerId);
+        try {
+          b.setPointerCapture(e.pointerId);
+        } catch (err) { /* capture impossible : on suit quand même le doigt */ }
+        pedales[nom] = 1;
+        b.classList.add('on');
+      });
+      b.addEventListener('pointerup', lacher);
+      b.addEventListener('pointercancel', lacher);
+      b.addEventListener('lostpointercapture', lacher);
+      b.addEventListener('contextmenu', (e) => e.preventDefault());
+      bloc.appendChild(b);
+      return b;
+    };
+    const frein = fabriquer('frein', 'Frein', 'Frein (appui long à l\'arrêt : marche arrière)');
+    const gaz = fabriquer('gaz', 'Gaz', 'Accélérateur');
+    zone.appendChild(bloc);
+    return { bloc, frein, gaz };
+  }
+
+  api.pedale = function (nom, appuye) {
+    if (nom !== 'gaz' && nom !== 'frein') {
+      return;
+    }
+    pedales[nom] = appuye ? 1 : 0;
+    doigts[nom].clear();
+  };
+
+  /* ═══════════ Manette (API Gamepad) ═══════════ */
+  function lireManette() {
+    let pads = [];
+    try {
+      pads = manetteFactice ? [manetteFactice] : (navigator.getGamepads ? Array.from(navigator.getGamepads()) : []);
+    } catch (e) {
+      pads = [];
+    }
+    const pad = pads.find((p) => p && p.connected !== false && p.axes && p.buttons);
+    if (!pad) {
+      manette.connectee = false;
+      manette.volant = manette.gaz = manette.frein = 0;
+      manette.frainMain = false;
+      return;
+    }
+    if (!annoncee && !manetteFactice) {
+      annoncee = true;
+      MW.toast('Manette détectée : stick gauche pour braquer, gâchette droite pour accélérer, gauche pour freiner, B frein à main.',
+        'info', 'manette');
+    }
+    const bouton = (i) => {
+      const b = pad.buttons[i];
+      if (!b) {
+        return 0;
+      }
+      return typeof b === 'object' ? b.value || (b.pressed ? 1 : 0) : +b;
+    };
+    const x = pad.axes[0] || 0;
+    /* zone morte puis courbe douce : précis au centre, braquage complet en butée */
+    const utile = Math.max(0, Math.abs(x) - ZONE_MORTE) / (1 - ZONE_MORTE);
+    manette.connectee = true;
+    manette.nom = pad.id || 'manette';
+    manette.volant = Math.sign(x) * Math.pow(utile, 1.4);
+    manette.gaz = clamp(bouton(7), 0, 1);
+    manette.frein = clamp(bouton(6), 0, 1);
+    manette.frainMain = bouton(1) > 0.5;
+    const vue = bouton(8) > 0.5;
+    if (vue && !manette.vue && MW.player().inCar && typeof MWVIT !== 'undefined') {
+      MWVIT.changerVue();
+    }
+    manette.vue = vue;
+  }
+
+  api.manetteTest = function (pad) {
+    manetteFactice = pad || null;
+  };
+
+  /* ═══════════ Boucle : tout est additionné dans MW.entreeConduite ═══════════ */
+  MW.on('tick', () => {
+    if (!MW.isOpen() || !MW.entreeConduite) {
+      return;
+    }
+    if (!boutons) {
+      boutons = creerPedales();
+    }
+    lireManette();
+    const e = MW.entreeConduite;
+    const auVolant = MW.player().inCar && !MW.paused;
+    e.volant = auVolant ? manette.volant : 0;
+    e.gaz = auVolant ? clamp(pedales.gaz + manette.gaz, 0, 1) : 0;
+    e.frein = auVolant ? clamp(pedales.frein + manette.frein, 0, 1) : 0;
+    e.frainMain = auVolant && manette.frainMain;
+    e.pedale = auVolant && (pedales.gaz > 0 || pedales.frein > 0);
+  });
+
+  api.etat = () => ({
+    pedales: Object.assign({}, pedales),
+    manette: { connectee: manette.connectee, nom: manette.nom, volant: manette.volant, gaz: manette.gaz, frein: manette.frein },
+    entree: Object.assign({}, MW.entreeConduite),
+  });
+  return api;
+})();
+window.__mwcmd = MWCMD;
 
 /* ───────────── Mode « Mécanicien » — HABITACLE de la vue cockpit (touche C au volant, js/40v) ─────────────
    Vu de l'intérieur, la carrosserie de js/44 ne convient pas : coque peinte des deux côtés, montants épais et crénelés,

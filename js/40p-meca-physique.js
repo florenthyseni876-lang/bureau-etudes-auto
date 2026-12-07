@@ -56,6 +56,7 @@
 const MWPHYS = (() => {
   const G = 9.81;
   const MOTRICITE = 1.15;
+  const COUPURE_MAXI = 0.35;   /* l'anti-patinage ne retire jamais plus de 35 % de la demande du pied */
   const api = {};
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -137,7 +138,7 @@ const MWPHYS = (() => {
       raideur: 11 * clamp(reglages.turn, 0.7, 1.8),
       sousVirage: 1.18,   /* l'essieu arrière est un peu plus raide : la voiture sous-vire (stable) à la limite */
       traction,
-      deltaMax: 0.56,
+      deltaMax: Math.atan(WB / clamp(1.25 + 1.4 * WB, 4.6, 5.3)),   /* rayon de braquage mesuré au pas : 5 à 5,6 m, comme les vraies */
     };
   };
 
@@ -207,10 +208,15 @@ const MWPHYS = (() => {
 
   /* anti-patinage (aides) : l'essieu moteur ne reçoit que l'adhérence que le virage lui laisse (cercle d'adhérence) ;
      on accélère donc en courbe tant que les pneus ont de la marge, et toujours au moins un peu (aucun blocage) */
-  function plafondAntiPatinage(limite, fyDemande) {
+  function plafondAntiPatinage(limite, fyDemande, demande, glisse) {
     const reste = Math.sqrt(Math.max(0, limite * limite - fyDemande * fyDemande));
-    return Math.max(reste * 0.98, 0.3 * limite);
+    /* tant que les pneus de l'essieu tiennent, l'aide ne retire jamais plus de 35 % de ce que les roues peuvent passer ;
+       elle ne coupe davantage que si l'essieu glisse vraiment (glisse 0 → 1 au-delà de l'angle de saturation) */
+    const plancher = (1 - COUPURE_MAXI) * Math.min(demande, limite) * (1 - glisse);
+    return Math.max(reste * 0.98, plancher);
   }
+  /* glisse réelle d'un essieu : 0 tant que l'angle de dérive reste sous la saturation des pneus, 1 bien au-delà */
+  const glisseEssieu = (alpha, raideur, mu) => clamp((Math.abs(alpha) * raideur / mu - 1) / 0.6, 0, 1);
 
   /* un sous-pas d'intégration (h court : 4 ms) */
   function sousPas(s, p, entree, h) {
@@ -219,9 +225,10 @@ const MWPHYS = (() => {
     const sens = u >= -0.2 ? 1 : -1;
     const aides = entree.aides !== false;
 
-    /* braquage : cible dépendant de la vitesse, vitesse de rotation des roues limitée */
-    /* à pleine butée, l'accélération latérale visée reste proche de l'adhérence (≈ 0,8 g) à toutes les vitesses */
-    const deltaMax = p.deltaMax * p.mu / (1 + Math.pow(vitesseAbs / 7, 2));
+    /* braquage : butée géométrique à l'arrêt (rayon réel), puis angle réduit avec la vitesse pour qu'à pleine butée
+       l'accélération latérale visée reste un peu sous l'adhérence (≈ 85 %) : on tourne fort sans décrocher */
+    const vBraquage2 = 0.85 * p.mu * G * p.WB / p.deltaMax;
+    const deltaMax = p.deltaMax / (1 + vitesseAbs * vitesseAbs / vBraquage2);
     suivreVolant(s, entree, h);
     const cible = -s.volant * deltaMax;
     const pas = (Math.abs(cible) < Math.abs(s.steer) ? 4.5 : 3) * h / (1 + vitesseAbs / 25);
@@ -257,12 +264,17 @@ const MWPHYS = (() => {
       let plafondAv = motricite * muEffectif * fzAvant;
       let plafondAr = motricite * muArriere * fzArriere;
       if (aides && moteur.f > 0) {
-        /* adhérence latérale nécessaire : celle du virage demandé par le volant, ou celle déjà utilisée si elle est plus grande */
+        /* adhérence latérale nécessaire : celle du virage demandé par le volant, ou celle déjà utilisée si elle est plus grande ;
+           à très basse vitesse (manœuvre), seul le virage demandé compte : la dérive des pneus n'y a pas de sens */
         const ayVoulue = u * u * Math.abs(Math.tan(delta)) / (p.WB * (1 + 0.0009 * u * u));
-        const fyAv = Math.max(Math.abs(forceLaterale(p.raideur, fzAvant, alphaAvant, 0, muEffectif)), p.m * ayVoulue * p.b / p.WB);
-        const fyAr = Math.max(Math.abs(forceLaterale(p.raideur * p.sousVirage, fzArriere, alphaArriere, 0, muArriere)), p.m * ayVoulue * p.a / p.WB);
-        plafondAv = Math.min(plafondAv, motricite * plafondAntiPatinage(muEffectif * fzAvant, fyAv));
-        plafondAr = Math.min(plafondAr, motricite * plafondAntiPatinage(muArriere * fzArriere, fyAr));
+        const dynamique = lisse(1.5, 4, vitesseAbs);
+        const fyAv = Math.max(dynamique * Math.abs(forceLaterale(p.raideur, fzAvant, alphaAvant, 0, muEffectif)), p.m * ayVoulue * p.b / p.WB);
+        const fyAr = Math.max(dynamique * Math.abs(forceLaterale(p.raideur * p.sousVirage, fzArriere, alphaArriere, 0, muArriere)),
+          p.m * ayVoulue * p.a / p.WB);
+        const glisseAv = dynamique * glisseEssieu(alphaAvant, p.raideur, muEffectif);
+        const glisseAr = dynamique * glisseEssieu(alphaArriere, p.raideur * p.sousVirage, muArriere);
+        plafondAv = Math.min(plafondAv, motricite * plafondAntiPatinage(muEffectif * fzAvant, fyAv, Math.abs(moteur.f) * rep[0] / motricite, glisseAv));
+        plafondAr = Math.min(plafondAr, motricite * plafondAntiPatinage(muArriere * fzArriere, fyAr, Math.abs(moteur.f) * rep[1] / motricite, glisseAr));
       }
       const signe = Math.sign(moteur.f);
       fxAvant = signe * Math.min(Math.abs(moteur.f) * rep[0], plafondAv);
@@ -286,7 +298,10 @@ const MWPHYS = (() => {
 
     const cd = Math.cos(delta);
     const sd = Math.sin(delta);
-    const forceAvantX = fxAvant * cd - fyAvant * sd;
+    /* à l'arrêt et en manœuvre, les roues braquées roulent sans dériver : leur force latérale ne doit pas freiner la voiture
+       (sinon, volant à fond, une traction ne démarre pas) */
+    const freinDerive = lisse(1, 4, vitesseAbs);
+    const forceAvantX = fxAvant * cd - fyAvant * sd * freinDerive;
     const forceAvantY = fyAvant * cd + fxAvant * sd;
     /* inertie des pièces qui tournent : elle freine les changements de vitesse, pas les virages */
     const masseLongi = p.m + (moteur.moteur || entree.gaz >= -0.05 ? moteur.masse : 0);

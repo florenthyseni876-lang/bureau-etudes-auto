@@ -18,7 +18,8 @@ module.exports = async function mecaPhysique(page, env) {
     const freinage = P.simulerFreinage(sain, 50 / 3.6);
     const freinageSport = P.simulerFreinage(Object.assign({}, sain, { brk: 1.3, mu: 1.2 }), 50 / 3.6);
     const rayonLent = P.simulerRayon(sain, 1);
-    const deltaLent = sain.deltaMax * sain.mu / (1 + Math.pow(1 / 7, 2));
+    // butée de braquage : géométrique à l'arrêt (rayon réel), réduite avec la vitesse (js/40p)
+    const deltaLent = sain.deltaMax / (1 + 1 / (0.85 * sain.mu * 9.81 * sain.WB / sain.deltaMax));
     const rayonCine = sain.WB / Math.tan(deltaLent);
     // virage à fond à 14 m/s pendant 4 s : la voiture ne part pas en tête-à-queue
     const s = P.state(0, 0, 0); s.u = 14;
@@ -52,6 +53,7 @@ module.exports = async function mecaPhysique(page, env) {
   verifier(ph.freinageSport < ph.freinage, `de meilleurs freins ne raccourcissent pas le freinage (${msgSport})`);
   const msgRayon = `${ph.rayonLent.toFixed(1)} m (attendu ${ph.rayonCine.toFixed(1)} m ± 15 %)`;
   verifier(Math.abs(ph.rayonLent / ph.rayonCine - 1) < .15, `rayon de braquage à 3,6 km/h : ${msgRayon}`);
+  verifier(ph.rayonLent > 4.6 && ph.rayonLent < 5.8, `rayon de braquage au pas irréaliste : ${ph.rayonLent.toFixed(2)} m (une vraie voiture : 5 à 5,6 m)`);
   verifier(ph.wMax < 2.5 && ph.finite, `la voiture part en tête-à-queue à pleine butée à 50 km/h (dérive ${ph.wMax.toFixed(1)} m/s)`);
   verifier(ph.wDerive > 2.5, `le frein à main ne fait pas décrocher l'arrière (dérive ${ph.wDerive.toFixed(1)} m/s)`);
   verifier(ph.t50 > 2 && ph.t50 < 8, `0 à 50 km/h en ${ph.t50.toFixed(1)} s (attendu entre 2 et 8 s)`);

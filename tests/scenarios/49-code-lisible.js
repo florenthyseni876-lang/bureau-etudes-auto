@@ -12,7 +12,7 @@ const { verifier } = require('../outils.js');
 
 const RACINE = path.join(__dirname, '..', '..');
 const AERES = [
-  'js/40m-meca-moteur-boite.js', 'js/40p-meca-physique.js', 'js/40s-meca-ressenti.js', 'js/40c-meca-cockpit.js', 'js/40v-meca-vitesse.js',
+  'js/40m-meca-moteur-boite.js', 'js/40p-meca-physique.js', 'js/40s-meca-ressenti.js', 'js/40e-meca-commandes.js', 'js/40c-meca-cockpit.js', 'js/40v-meca-vitesse.js',
   'js/40w-meca-son-moteur.js', 'js/53c-meca-voitures-ville.js', 'js/44b-meca-carrosserie.js',
   'js/46z-meca-zoom.js', 'js/46m-meca-menu-actions.js', 'js/61-meca-plan.js', 'js/62-meca-police.js', 'js/62n-meca-police-routes.js',
   'js/62v-meca-police-voitures.js', 'js/62i-meca-police-ia.js', 'js/07c-boites.js', 'js/44u-meca-dessous.js',
