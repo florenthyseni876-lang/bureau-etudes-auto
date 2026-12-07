@@ -41,7 +41,7 @@ const FAMILLES={
 
 /* Cas particuliers par voiture : famille, code de la boîte. Le reste suit la fiche (nombre de rapports, type de boîte). */
 const CAS={
- golf7:['man5','MQ200'],tiguan2:['dctHum','DQ500'],octavia4:['dctSec','DQ200'],p3008:['auto','AWF8'],xc60:['auto','TG-81'],
+ golf7:['man5','MQ200'],golf4:['man5','02J'],tiguan2:['dctHum','DQ500'],octavia4:['dctSec','DQ200'],p3008:['auto','AWF8'],xc60:['auto','TG-81'],
  bmw320d:['auto','8HP'],c220d:['auto','9G-Tronic'],a4b9:['dctHum','DL382'],a6c8:['auto','8HL'],p911:['dctHum','PDK 8'],a110:['dctHum','7DCT'],
  rs3:['dctHum','DQ380'],huracan:['dctHum','LDF'],zoe:['ev','Réducteur'],mustang:['man6','Tremec TR-3160'],m3g80:['man6','Getrag 6MT'],
  cayman:['man6','Getrag 6MT'],meganers:['man6','TL8'],golfgti:['man6','MQ350'],gryaris:['man6','iMT'],clio4:['man5','JR5'],p208:['man5','BE4'],

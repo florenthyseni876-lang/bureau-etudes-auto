@@ -20,6 +20,7 @@
                       poigneesAr:false (poignées arrière cachées) ; écopes latérales automatiques sur les moteurs centraux
          nF, nR : arrondi du plan à l'avant et à l'arrière (2 = ellipse, 3,5 = presque carré)
          cintre : rétrécissement du flanc vers la vitre ; epaule : hauteur de l'épaulement sous la ceinture (m) ;
+         lampe.ronds:2 : deux optiques rondes sous la glace (Golf IV) ;
          ailes : retrait des portes par rapport aux ailes (fraction) ; custode : largeur du montant arrière (m, devant la fin du toit) ;
          bombeToit : bombé du toit en travers (m) ; lampe, calandre, prise : retouches du visage, par exemple
          lampe:{xo:.8,h:.07,tour:.2} (tour : longueur de l'optique qui déborde sur l'aile, voir VISAGES)
@@ -260,7 +261,7 @@ const MODELES={
   uc:.29,uf:.475,ur:.88,ub:.968,rb:.46,hb:.655,hd:.685,roofW:.82,descend:.02,hn:0.545},
  polo6:{uc:.285,uf:.465,ur:.885,ub:.972,rb:.52,hb:.66,hd:.69,hn:.555},
  fabia4:{uc:.29,uf:.47,ur:.87,ub:.965,rb:.44,hb:.65},
- yaris3:{uc:.25,uf:.45,ur:.87,ub:.975,visage:'rond',rb:.55,hb:.665},
+ yaris3:{uc:.25,uf:.45,ur:.87,ub:.975,visage:'pointu',calandre:{w:.36,h:.05,barres:1},rb:.55,hb:.665},
  fiesta7:{visage:'std',queue:'barre',uc:.28,uf:.47,ur:.85,ub:.96,rb:.40,hb:.65},
  corsa6:{visage:'pointu',queue:'barre',uc:.28,uf:.475,ur:.83,ub:.955,rb:.32,hb:.645,hn:.55},
  e208:{uc:.30,uf:.485,ur:.835,ub:.958,hb:.655,hn:.555,rb:.34,visage:'pointu',queue:'griffes'},
@@ -270,6 +271,10 @@ const MODELES={
  fiat500:{uc:.265,uf:.43,ur:.86,ub:.98,visage:'rond',queue:'rond',hb:.64,rb:.6},
  c1:{uc:.25,uf:.44,ur:.87,ub:.975,visage:'rond',rb:.6},
  spring:{uc:.25,uf:.44,ur:.88,ub:.975,rb:.62,hn:.56,hb:.67,visage:'suv'},
+ /* Golf IV : toit très arrondi, énorme montant arrière, phares en amande à deux optiques rondes, calandre fine à une barre,
+    feux arrière rectangulaires dans les ailes seulement, jantes tôle à enjoliveur */
+ golf4:{visage:'std',queue:'barre',marque:'',custode:.6,bombeToit:.055,arete:.05,feuXi:.64,calandre:{w:.40,h:.065,barres:1},
+  lampe:{xi:.40,xo:.96,h:.12,mont:.025,tour:.12,ronds:2}},
  p206:{uc:.26,uf:.45,ur:.82,ub:.95,visage:'std',queue:'enveloppe',rb:.4},
  /* SUV */
  captur2:{uc:.285,uf:.46,ur:.86,ub:.965,visage:'suv',queue:'enveloppe',roofW:.82,rb:.5},
@@ -281,7 +286,7 @@ const MODELES={
  xc60:{uc:.32,uf:.49,ur:.89,ub:.975,visage:'prestige',queue:'verticale',rb:.62},
  focus4:{visage:'pointu',queue:'barre',uc:.31,uf:.50,ur:.85,ub:.96,rb:.36,hb:.635,hn:.53},
  octavia4:{uc:.315,uf:.465,ur:.91,ub:.98,visage:'std'},
- jogger:{uc:.27,uf:.44,ur:.93,ub:.985,rb:.85,hb:.62},
+ jogger:{queue:'y',uc:.27,uf:.44,ur:.93,ub:.985,rb:.85,hb:.62},
  berlingo3:{uc:.22,uf:.38,lampe:{h:.15}},
  /* berlines */
  bmw320d:{visage:'prestige',queue:'barre',uc:.345,uf:.475,ur:0.72,ub:0.872,hn:0.57,rb:.42},
@@ -290,7 +295,7 @@ const MODELES={
  a6c8:{visage:'prestige',uc:.335,uf:.465,ur:0.72,ub:0.868,rb:.40},
  model3:{uc:.29,uf:.47,ur:.70,ub:.87,hn:.47,hb:.64,rb:.30,visage:'ferme'},
  p301:{visage:'std',queue:'barre',uc:.31,uf:.45,ur:0.695,ub:0.845,roofW:.84,rb:.50,hb:.645},
- logan3:{visage:'std',queue:'barre',uc:.31,uf:.45,ur:0.7,ub:0.85,hb:.645,hd:.68,roofW:.85,rb:.50},
+ logan3:{visage:'std',queue:'y',uc:.31,uf:.45,ur:0.7,ub:0.85,hb:.645,hd:.68,roofW:.85,rb:.50},
  p508:{visage:'pointu',queue:'griffes',uc:.32,uf:.46,ur:0.69,ub:0.93,hn:0.54,hb:.655,hd:.70,rb:.22,roofW:.78},
  passat8:{visage:'prestige',queue:'barre',uc:.32,uf:.452,ur:0.71,ub:0.862,rb:.42},
  passat8sw:{visage:'prestige',queue:'barre',uc:.32,uf:.455,ur:.92,ub:.985,rb:.82},
@@ -332,6 +337,7 @@ const MODELES={
    Ces tables remplacent, pour ces modèles, les positions du gabarit de famille ; le test 52 superpose la silhouette
    dessinée d'après ces points à la photo de profil du modèle. */
 const SILHOUETTES={
+ golf4:{nez:.51,pied:[.28,.645],pb:[.47,.965],crete:[.6,1],toitAr:[.87,.95],lunette:[.96,.69],queue:.665,galbe:.52},
  p206:{nez:.52,pied:[.27,.64],pb:[.47,.965],crete:[.62,1],toitAr:[.83,.92],lunette:[.95,.68],queue:.66,galbe:.4},
  p208:{nez:.55,pied:[.28,.665],pb:[.465,.975],crete:[.6,1],toitAr:[.855,.94],lunette:[.966,.69],queue:.67,galbe:.42},
  clio4:{nez:.53,pied:[.285,.66],pb:[.465,.97],crete:[.6,1],toitAr:[.82,.92],lunette:[.95,.69],queue:.67,galbe:.32},
@@ -981,7 +987,8 @@ function lampe_avant(S,o,v,yh,sg){
  o.dark.push(applique(S,true,quad(elargi(c,.012)),5,5,NIV.fond));
  o.chrome.push(applique(S,true,quad(c),6,3,NIV.bord));
  o.glass.push(applique(S,true,quad(c),8,4,NIV.verre));
- projecteurs(S,o,c,L);
+ if(L.ronds===2) deux_ronds(S,o,c,L);
+ else projecteurs(S,o,c,L);
  if(L.tour>0) phare_sur_aile(S,o,c,L,sg);
  return c;
 }
@@ -1023,6 +1030,17 @@ function projecteurs(S,o,c,L){
  for(let k=0;k<3;k++){
   const y=cy+(k-1)*L.h*.22;
   o.dark.push(applique(S,true,quad([[x0,y+.005],[x1,y+.005],[x1,y-.005],[x0,y-.005]]),6,1,NIV.saillie+.004));
+ }
+}
+
+/* deux optiques rondes côte à côte sous la même glace (Golf IV) : couronne chromée, cœur sombre, ampoule */
+function deux_ronds(S,o,c,L){
+ const cy=(c[0][1]+c[3][1])/2-.003,r=Math.min(.045,L.h*.4);
+ for(const t of [.3,.7]){
+  const cx=lerp(c[0][0],c[1][0],t);
+  o.chrome.push(applique(S,true,disque(cx,cy,r),2,16,NIV.verre+.006));
+  o.dark.push(applique(S,true,disque(cx,cy,r*.72),2,14,NIV.saillie+.004));
+  o.head.push(applique(S,true,disque(cx,cy,r*.32),2,10,NIV.saillie+.014));
  }
 }
 
@@ -1101,7 +1119,8 @@ function jupe(S,o,front,y0,h){
 }
 
 /* ── signatures de marque (sans logo) : forme de calandre et dessin des feux de jour ── */
-const MARQUES={'BMW':'haricot','Mercedes-Benz':'etoile','Audi':'hexa','Peugeot':'griffe','Renault':'c','Dacia':'c','Volkswagen':'horiz','Škoda':'horiz'};
+const MARQUES={'BMW':'haricot','Mercedes-Benz':'etoile','Audi':'hexa','Peugeot':'griffe','Renault':'renault','Dacia':'dacia','Volkswagen':'horiz',
+ 'Škoda':'horiz','Opel':'horiz','Citroën':'chevrons','Nissan':'v','Ford':'ford'};
 
 /* cadre chromé fin autour d'un quadrilatère (4 baguettes) */
 function cadre_chrome(S,o,c,e){
@@ -1204,6 +1223,66 @@ function losange(S,o,y){
  o.chrome.push(f(0,NIV.saillie+.006));
 }
 
+/* trait lumineux ou chromé posé sur la face, de p à q ([x,y]), épaisseur e (m) */
+function trait(S,o,liste,front,p,q,e,niv){
+ const dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy)||1,nx=-dy/l*e/2,ny=dx/l*e/2;
+ liste.push(applique(S,front,quad([[p[0]+nx,p[1]+ny],[q[0]+nx,q[1]+ny],[q[0]-nx,q[1]-ny],[p[0]-nx,p[1]-ny]]),Math.max(2,Math.round(l/.03)),1,niv));
+}
+
+/* Y couché dans un bloc optique (Dacia) : la tige part du bord intérieur, les deux bras filent vers les coins extérieurs */
+function y_lumineux(S,o,liste,front,c,niv){
+ const m=[lerp(c[0][0],c[1][0],.45),lerp((c[0][1]+c[3][1])/2,(c[1][1]+c[2][1])/2,.45)];
+ trait(S,o,liste,front,[lerp(c[0][0],c[1][0],.1),(c[0][1]+c[3][1])/2],m,.014,niv);
+ trait(S,o,liste,front,m,[lerp(c[0][0],c[1][0],.92),lerp(c[1][1],c[2][1],.18)],.014,niv);
+ trait(S,o,liste,front,m,[lerp(c[0][0],c[1][0],.92),lerp(c[1][1],c[2][1],.82)],.014,niv);
+}
+
+/* faces de marque sans logo : forme de la calandre et signature lumineuse ; renvoie vrai si la marque dessine sa calandre */
+function face_de_marque(S,o,v,yh,marque,cotes){
+ const hw=S.hw,vv=g=>Object.assign({},v,{calandre:Object.assign({},v.calandre,g)});
+ if(marque==='renault'){
+  /* calandre basse et horizontale, support de losange en relief au centre, signature en C dans les optiques */
+  calandre(S,o,vv({w:.44,h:.055,bas:.07,cadre:false,barres:2,evase:.96}),yh);
+  losange(S,o,yh-.04);
+  return true;
+ }
+ if(marque==='dacia'){
+  /* barre chromée horizontale qui traverse la calandre jusqu'aux optiques, Y lumineux dans chaque optique */
+  calandre(S,o,vv({w:.42,h:.075,bas:.06,cadre:false,barres:0}),yh);
+  const xo=Math.abs(cotes[0][0][0]);
+  o.chrome.push(applique(S,true,quad([[-xo,yh-.034],[xo,yh-.034],[xo,yh-.05],[-xo,yh-.05]]),30,1,NIV.verre+.01));
+  for(const c of cotes) y_lumineux(S,o,o.head,true,c,NIV.saillie);
+  return true;
+ }
+ if(marque==='chevrons'){
+  /* deux chevrons chromés qui s'étirent jusqu'aux feux de jour (Citroën) */
+  calandre(S,o,vv({w:.40,h:.06,barres:0}),yh);
+  const xo=Math.abs(cotes[0][1][0])*.98;
+  for(const k of [0,1]){
+   const y0=yh-.012-k*.03;
+   trait(S,o,o.chrome,true,[-xo,y0],[0,y0+.03],.016,NIV.verre+.012);
+   trait(S,o,o.chrome,true,[0,y0+.03],[xo,y0],.016,NIV.verre+.012);
+  }
+  return true;
+ }
+ if(marque==='v'){
+  /* « V » chromé qui encadre la calandre (Nissan) */
+  calandre(S,o,vv({w:.42,h:.12,barres:4,evase:.6}),yh);
+  const w=Math.min(hw*.42,hw*v.lampe.xi-.035);
+  trait(S,o,o.chrome,true,[-w-.01,yh-.005],[0,yh-.15],.02,NIV.verre+.01);
+  trait(S,o,o.chrome,true,[0,yh-.15],[w+.01,yh-.005],.02,NIV.verre+.01);
+  return true;
+ }
+ if(marque==='ford'){
+  /* grande calandre trapézoïdale, plus large en bas, cerclée de chrome (Ford) */
+  const w=Math.min(hw*.44,hw*v.lampe.xi-.035),yt=yh-.012,yb=yt-.12;
+  calandre(S,o,vv({w:.44,h:.12,barres:3,evase:1.18}),yh);
+  cadre_chrome(S,o,[[-w,yt],[w,yt],[w*1.18,yb],[-w*1.18,yb]],.006);
+  return true;
+ }
+ return false;
+}
+
 function visage(S,o){
  const base=VISAGES[S.sh.visage]||VISAGES.std;
  const v={lampe:Object.assign({},base.lampe,S.sh.lampe),calandre:Object.assign({},base.calandre,S.sh.calandre),
@@ -1216,15 +1295,15 @@ function visage(S,o){
  if(marque==='haricot') haricot(S,o,yh-.01);
  else if(marque==='etoile') etoile(S,o,yh-.01);
  else if(marque==='hexa') hexa(S,o,yh-.01);
- else calandre(S,o,v,yh);
+ else if(!face_de_marque(S,o,v,yh,marque,cotes)) calandre(S,o,v,yh);
  [1,-1].forEach((sg,i)=>{
   if(S.sh.crocs) crocs(S,o,cotes[i],sg);
   else if(marque==='griffe') griffes(S,o,cotes[i],sg);
-  else if(marque==='c') c_lumineux(S,o,cotes[i],sg);
+  else if(marque==='c'||marque==='renault') c_lumineux(S,o,cotes[i],sg);
  });
  if(S.sh.joncNoir) jonc_noir(S,o,yh,S.hw*v.lampe.xo*.97);
  else if(marque==='horiz') trait_horizontal(S,o,yh-.01,S.hw*v.lampe.xo*.92);
- if(S.sh.embleme==='losange') losange(S,o,yh-.01-v.calandre.h*.5);
+ if(S.sh.embleme==='losange'&&marque!=='renault') losange(S,o,yh-.01-v.calandre.h*.5);
  jupe(S,o,true,S.gc+.1,.1);
  prise_d_air(S,o,v);
  const c=cotes[0];
@@ -1275,6 +1354,11 @@ function feux_arriere(S,o){
    o.tail.push(applique(S,false,quad([[xi,yt],[xo,yt],[xo,yt-e],[xi,yt-e]]),6,1,NIV.bord));
    o.tail.push(applique(S,false,quad([[xo-sg*e*1.3,yt],[xo,yt],[xo,yb],[xo-sg*e*1.3,yb]]),1,4,NIV.bord));
    o.tail.push(applique(S,false,quad([[lerp(xi,xo,.3),yb+e],[xo,yb+e],[xo,yb],[lerp(xi,xo,.3),yb]]),5,1,NIV.bord));
+  }else if(q==='y'){
+   /* feux en Y (Logan III, Jogger) : fond sombre, Y rouge en relief */
+   const c=[[sg*hw*.55,ty+.05],[sg*hw*.95,ty+.05],[sg*hw*.95,ty-.09],[sg*hw*.55,ty-.09]];
+   o.dark.push(applique(S,false,quad(elargi(c,.008)),5,3,NIV.fond));
+   y_lumineux(S,o,o.tail,false,c,NIV.bord);
   }else if(q==='rond'){
    const cx=sg*hw*.72,cy=ty-.02;
    o.dark.push(applique(S,false,disque(cx,cy,.082),2,18,NIV.fond));

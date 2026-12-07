@@ -114,6 +114,7 @@ const ENG={
  e208ev:{nom:'Moteur électrique 100 kW',code:'EP6',fuel:'electrique',n:0,lay:'',ccm:0,bore:0,stroke:0,asp:'',ch:136,nm:260,timing:'',oilL:0,visc:'',valves:0,ap:''},
  springev:{nom:'Moteur électrique 33 kW',code:'MS',fuel:'electrique',n:0,lay:'',ccm:0,bore:0,stroke:0,asp:'',ch:45,nm:125,timing:'',oilL:0,visc:'',valves:0,ap:''},
  d4f75:{nom:'1.2 16V 75',code:'D4F',fuel:'essence',n:4,lay:'I',ccm:1149,bore:69,stroke:76.8,asp:'atmo',ch:75,nm:107,timing:'chaîne',oilL:3.5,visc:'5W-30',valves:16,vt:'sohc',fs:'mpi',cr:9.8,blk:'alu',rpm:6000,ap:'oilL'},
+ asv:{nom:'1.9 TDI 110',code:'ASV',fuel:'diesel',n:4,lay:'I',ccm:1896,bore:79.5,stroke:95.5,asp:'turbo',ch:110,nm:235,rpmNm:1900,timing:'courroie',oilL:4.3,visc:'5W-40',valves:8,vt:'sohc',fs:'idi',cr:19.5,blk:'iron',rpm:4800,bar:1.0,inj:'pompe distributrice VP37 à gestion électronique',ap:'oilL'},
  zoe:{nom:'R135 électrique 100 kW',code:'R135',fuel:'electrique',n:0,lay:'',ccm:0,bore:0,stroke:0,asp:'',ch:136,nm:245,timing:'',oilL:0,visc:'',valves:0,ap:''}};
 for(const k in ENG){ENG[k].id=k;ENG[k].diesel=ENG[k].fuel==='diesel';ENG[k].ev=ENG[k].fuel==='electrique';}
 
@@ -175,6 +176,7 @@ const RAW=[
 ['model3','prem','Tesla','Model 3','',2019,2025,'sedan','berline',4.694,1.849,1.443,2.875,1800,'rwd','ev','m3ev','235/45 R18',BR('vent',320,'vent',325),{rim:'a10',ap:'mass,brk',gears:1,of:.9}],
 ['mx5nd','sport','Mazda','MX-5','ND',2015,2025,'coupe','sport',3.915,1.735,1.235,2.310,1060,'rwd','man','sky20','205/45 R17',BR('vent',280,'disc',280),{rim:'a10',rimC:'graph',ap:'mass,brk',doors:2,gears:6}],
 ['gr86','sport','Toyota','GR86','',2021,2025,'coupe','sport',4.265,1.775,1.310,2.575,1270,'rwd','man','f4_24','215/45 R17',BR('vent',294,'vent',290),{rim:'a5',rimC:'graph',ap:'mass,brk',doors:2,gears:6,of:.96}],
+['golf4','pop','Volkswagen','Golf','IV',1998,2003,'hatch','berline',4.149,1.735,1.444,2.511,1250,'fwd','man','asv','195/65 R15',BR('vent',280,'disc',232),{rim:'steel',ap:'mass,brk,rapports',gears:5}],
 ['twingo2','pop','Renault','Twingo','II',2007,2014,'mini','citadine',3.687,1.654,1.470,2.367,960,'fwd','man','d4f75','165/65 R14',BR('disc',258,'drum',180),{rim:'steel',ap:'mass,brk'}],
 ['p301','pop','Peugeot','301','',2012,2022,'sedan','berline',4.442,1.748,1.466,2.652,1070,'fwd','man','eb2_82pt','185/65 R15',BR('disc',266,'drum',203),{rim:'steel',ap:'mass,brk'}],
 ['logan3','pop','Dacia','Logan','III',2021,2025,'sedan','berline',4.396,1.848,1.499,2.639,1030,'fwd','man','h4bt90','185/65 R15',BR('disc',258,'drum',203),{rim:'steel',ap:'mass,brk,dim'}],
@@ -201,9 +203,13 @@ for(const r of RAW){
  CARS.push(c);BY[c.id]=c;}
 /* porte-à-faux avant réels (m, nez → axe des roues avant) des modèles les plus vus : chaque voiture a ses proportions,
    au lieu d'une répartition commune (52 % du porte-à-faux total à l'avant) */
-const PAF_AV={p206:.80,p208:.82,clio4:.84,clio5:.84,golf7:.87,p308:.86,c3:.80,sandero:.82,twingo2:.70,megane3:.89,logan3:.84,
+const PAF_AV={golf4:.88,p206:.80,p208:.82,clio4:.84,clio5:.84,golf7:.87,p308:.86,c3:.80,sandero:.82,twingo2:.70,megane3:.89,logan3:.84,
  captur2:.86,p3008:.92,classe_s:.96,a110:.87,p508:.89,bmw520d:.86,classe_e:.87};
 for(const id in PAF_AV) if(BY[id]) BY[id].of=PAF_AV[id];
+/* étagement réel de la boîte (rapports, puis pont) quand il est connu : js/40m s'en sert au lieu d'un étagement calculé.
+   Golf IV 1.9 TDI 110 : boîte 02J à 5 rapports (valeurs approchées, ap:'rapports'). */
+const ETAGEMENT={golf4:{rapports:[3.78,2.12,1.36,.97,.76],pont:3.39}};
+for(const id in ETAGEMENT) if(BY[id]) Object.assign(BY[id],ETAGEMENT[id]);
 const POOL={garage1:'pop',garage2:'gen',garage3:'prem',garage4:'sport',cour:'pop'};
 const GET=id=>typeof id==='string'?BY[id]||null:id||null;
 const byCat=cat=>CARS.filter(c=>c.cat===cat);
