@@ -1,9 +1,12 @@
 'use strict';
 const { attendre, attendreVisible, cliquer, verifier } = require('../outils.js');
 
-// Concession (js/42d, « Occasions du Marché ») : catalogue complet de voitures neuves et d'occasion (citadines, compactes, breaks, berlines du bas
-// au haut de gamme, SUV, sportives, utilitaires, électriques) avec prix réalistes et fiches ; achat comptant et à crédit, reprise de l'ancienne
-// voiture, essai ; hall d'exposition et parking d'occasions dessinés devant le magasin.
+// Concessions (js/42d, js/45k). « Occasions du Marché » : catalogue complet de voitures neuves et d'occasion (citadines, compactes, breaks, berlines
+// du bas au haut de gamme, SUV, sportives, utilitaires, électriques) avec prix réalistes et fiches ; achat comptant et à crédit, reprise de
+// l'ancienne voiture, essai ; hall d'exposition et parking d'occasions dessinés devant le magasin.
+// Concessions de marque (Renault Dacia, Peugeot Citroën, Volkswagen Audi, BMW Mercedes, Alpine Porsche) et garage d'occasions de campagne :
+// chacune existe sur la carte et en 3D (hall, exposition, parking, vendeur), son catalogue correspond à son enseigne, ses occasions changent
+// avec les jours, on y achète et la voiture achetée est livrée sur son parking ; on peut la choisir comme destination de guidage.
 module.exports = async function mecaConcession(page, env) {
   await page.goto(env.url);
   await attendreVisible(page, '#hMeca', "le bouton « Carrière de mécanicien » est absent de l'accueil");
@@ -79,6 +82,92 @@ module.exports = async function mecaConcession(page, env) {
   // 6. 3D : le parking et le hall ont des voitures cuites dans le décor
   const d = await page.evaluate(() => ({ interact: (window.__mw.interacts ? window.__mw.interacts().length : -1) }));
   verifier(d.interact !== 0, 'aucun point d\'interaction à la concession');
-  return `${cat.voitures} voitures, ${cat.neufs} neuves et ${cat.occ} occasions, gamme de berlines ${cat.gamme.join(' < ')} €, achat comptant et à crédit, reprise, essai`;
+  // 7. les concessions de marque : registre, zones, catalogues conformes à l'enseigne, stocks différents
+  const reg = await page.evaluate(() => {
+    const attendu = { concess_rd: ['Renault', 'Dacia'], concess_pc: ['Peugeot', 'Citroën'], concess2: ['Volkswagen', 'Audi'],
+      concess_bm: ['BMW', 'Mercedes-Benz'], concess_sp: ['Alpine', 'Porsche'] };
+    const r = { ids: MWDEAL.list().map(c => c.id), absentes: [], mauvais: [], vides: [], val: null, communs: 0 };
+    for (const id of Object.keys(attendu).concat(['concess_val'])) if (!__mw.zone(id) || !MWDEAL.get(id)) r.absentes.push(id);
+    for (const [id, mk] of Object.entries(attendu)) {
+      const neuf = MWDEAL.catalog(id), occ = MWDEAL.stock(id);
+      if (neuf.length < 3 || occ.length < 4) r.vides.push(`${id} ${neuf.length}/${occ.length}`);
+      for (const o of neuf.concat(occ, MWDEAL.hall(id), MWDEAL.expo(id))) if (!mk.includes(MWCARS.get(o.model).mk)) r.mauvais.push(`${id}:${o.model}`);
+      for (const o of occ) if (o.conc !== id || !(o.prix > 0)) r.mauvais.push(`${id}:${o.id}`);
+    }
+    const v = MWDEAL.get('concess_val');
+    r.val = { neuf: MWDEAL.catalog('concess_val').length, occ: MWDEAL.stock('concess_val').length,
+      max: Math.max(...MWDEAL.stock('concess_val').map(o => o.prix)), plafond: v.occ.prixMax, ages: MWDEAL.stock('concess_val').map(o => 2025 - o.year) };
+    const a = new Set(MWDEAL.catalog('concess_rd').map(o => o.model));
+    r.communs = MWDEAL.catalog('concess_bm').filter(o => a.has(o.model)).length;
+    return r;
+  });
+  verifier(!reg.absentes.length, 'concessions absentes : ' + reg.absentes.join(', '));
+  verifier(!reg.vides.length, 'catalogue trop maigre : ' + reg.vides.join(', '));
+  verifier(!reg.mauvais.length, 'voitures hors enseigne : ' + reg.mauvais.slice(0, 6).join(', '));
+  verifier(reg.communs === 0, 'Renault Dacia et BMW Mercedes vendent les mêmes voitures neuves');
+  verifier(reg.val.neuf === 0 && reg.val.occ >= 6 && reg.val.max <= reg.val.plafond && reg.val.ages.every(x => x >= 9),
+    'garage de campagne : il doit vendre des occasions anciennes et pas chères ' + JSON.stringify(reg.val));
+
+  // 8. les occasions changent avec les jours : chaque matin deux arrivées, deux départs
+  const jours = await page.evaluate(() => {
+    const j0 = __mw.S.day, ids = () => MWDEAL.stock('concess_pc').map(o => o.id);
+    __mw.S.day = 3; const a = ids(); __mw.S.day = 4; const b = ids(); __mw.S.day = j0;
+    return { a, b, gardees: a.filter(x => b.includes(x)).length, nouvelles: b.filter(x => !a.includes(x)).length };
+  });
+  verifier(jours.gardees >= 4 && jours.nouvelles >= 1, `le stock d'occasions ne change pas d'un jour à l'autre : ${JSON.stringify(jours)}`);
+
+  // 9. en 3D : hall, exposition, parking des occasions et vendeur pour chaque concession
+  const d3 = await page.evaluate(() => {
+    const out = {};
+    for (const id of ['concess_rd', 'concess_pc', 'concess2', 'concess_bm', 'concess_val', 'concess_sp']) {
+      const L = MWK.lot(id);
+      __mwr.ensure(L.porte.x, L.porte.z, true);
+      const e = MWK.etat(id), attendu = MWDEAL.hall(id).length + MWDEAL.expo(id).length, occ = MWDEAL.parking(id).filter(Boolean).length;
+      out[id] = { ok: e.construit && e.vendeur && e.neuves === attendu && e.occasions === occ && e.places === MWDEAL.get(id).occ.P, e, attendu, occ };
+    }
+    return out;
+  });
+  const mal3d = Object.entries(d3).filter(([, v]) => !v.ok);
+  verifier(!mal3d.length, 'concessions incomplètes en 3D : ' + JSON.stringify(mal3d).slice(0, 400));
+
+  // 10. le panneau d'une concession de marque s'ouvre à sa porte : accueil du vendeur, voitures de l'enseigne
+  await page.evaluate(() => { const z = __mw.zone('concess_bm'); __mw.teleport(z.porte.x, z.porte.z, 0); __mwr.ensure(z.porte.x, z.porte.z, true); });
+  await attendre(400);
+  await page.keyboard.press('e');
+  await attendreVisible(page, '.mw-pn', "E devant la concession BMW Mercedes n'ouvre pas de panneau");
+  const pan = await page.evaluate(() => ({ titre: document.querySelector('.mw-pn').textContent.includes('BMW'), vendeur: !!document.querySelector('.mw-pb .mw-vendeur'),
+    lignes: document.querySelectorAll('.mw-pb .mw-row').length, attendu: MWDEAL.catalog('concess_bm').length }));
+  verifier(pan.titre && pan.vendeur && pan.lignes === pan.attendu, `panneau de la concession BMW Mercedes : ${JSON.stringify(pan)}`);
+  await page.evaluate(() => __mw.closePanel());
+
+  // 11. achat d'une occasion chez Volkswagen Audi : payée, livrée sur le parking de la concession, retirée du parking 3D
+  const liv = await page.evaluate(async () => {
+    const att = ms => new Promise(r => setTimeout(r, ms));
+    const z = __mw.zone('concess2'), L = MWK.lot('concess2');
+    __mw.teleport(z.porte.x, z.porte.z, 0); __mwr.ensure(z.porte.x, z.porte.z, true);
+    MW.S.money = 200000;
+    const o = MWDEAL.stock('concess2').find(a => a.slot >= 0), avant = MW.S.money, occ0 = MWK.etat('concess2').occasions;
+    const r = MWDEAL.buy(o, 'cash');
+    await att(600);
+    const c = __mw.S.car, b = L.box;
+    return { ok: r.ok, paye: avant - MW.S.money > 0, model: MWC.getCar().model === o.model, dedans: c.x > b[0] && c.x < b[2] && c.z > b[1] && c.z < b[3],
+      livraison: Math.hypot(c.x - L.livraison.x, c.z - L.livraison.z) < 0.5, retiree: MWK.etat('concess2').occasions === occ0 - 1, vendue: !MWDEAL.stock('concess2').some(a => a.id === o.id) };
+  });
+  verifier(Object.values(liv).every(Boolean), `achat chez Volkswagen Audi : ${JSON.stringify(liv)}`);
+
+  // 12. guidage : chaque concession peut être choisie comme destination (liste de la carte, repère et itinéraire)
+  const gd = await page.evaluate(async () => {
+    const att = ms => new Promise(r => setTimeout(r, ms));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'm' })); await att(300);
+    const sel = document.querySelector('#mwMap select.mw-concess'), n = sel ? sel.options.length - 1 : 0;
+    if (sel) { sel.value = 'concess_val'; sel.dispatchEvent(new Event('change')); }
+    const r = { n, marker: __mw.S.marker };
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); await att(200);
+    return r;
+  });
+  verifier(gd.n === reg.ids.length && gd.marker === 'concess_val', `guidage vers une concession : ${JSON.stringify(gd)}`);
+
+  return `${cat.voitures} voitures, ${cat.neufs} neuves et ${cat.occ} occasions, gamme de berlines ${cat.gamme.join(' < ')} €, achat comptant et à crédit, reprise, essai ; `
+    + `${reg.ids.length} concessions (marques conformes, stocks du jour, 3D, vendeur, livraison sur le parking, guidage)`;
 };
-module.exports.titre = 'concession : catalogue neuf et occasion, fiches, achat comptant et crédit, reprise, essai';
+module.exports.titre = 'concessions : catalogues par enseigne, neuf et occasion, achat comptant et crédit, reprise, essai, livraison, guidage';

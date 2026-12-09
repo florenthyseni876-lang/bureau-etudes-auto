@@ -20,7 +20,8 @@
    MW.save()            sauvegarde localStorage 'bea.meca.v1' (aussi toutes les 30 s, à la fermeture et quand la page se cache).
 
    ── Cycle de vie ──
-   MW.open()            ouvre le mode (charge la sauvegarde ou crée une partie ; émet 'start' à la 1re ouverture de la session)
+   MW.open()            ouvre le mode (charge la sauvegarde ou crée une partie ; émet 'start' à la 1re ouverture de la session) ; la toute
+                        première fois, le monde se construit par tranches derrière un écran de chargement (MW.loadInfo : durées mesurées)
    MW.close()           sauvegarde, ferme et revient à l'accueil
    MW.suspend()         comme close() mais SANS revenir à l'accueil (pour ouvrir un autre écran du jeu, p. ex. le bureau
                         d'études libre ; revenir ensuite avec MW.open()). MW.isOpen() dit si le mode est affiché.
@@ -67,6 +68,8 @@
                         tactiles, manette), ajoutées au clavier et au joystick quand le joueur est au volant
    MW.camVoiture        accroche facultative (js/40v) : fonction (cam, dt, dejaPlacee) appelée chaque image au volant ; si elle renvoie vrai,
                         elle a placé la caméra (sinon : caméra de poursuite par défaut)
+   MW.walls             colliders [x0,z0,x1,z1] (w._v : mobile ; w.seg : segment épais, contact par MW.segPush) ;
+                        MW.wallsNear(x, z, r, fn) appelle fn pour chaque collider proche (grille de 16 m, refaite quand la liste change)
    MW.setMarker(cible,etiquette)  repère jaune sur les cartes et faisceau 3D : cible = id de zone, {x,z} ou null
    MW.setDoor(zoneId,fn)  remplace l'action de la porte (accueil pour un garage) : fn(zone) est appelée avec E ; sans fn, rétablit
                         le panneau « Bientôt »
@@ -211,9 +214,26 @@ function segPush(w,px,pz,r){const s=w.seg,ex=s[2]-s[0],ez=s[3]-s[1],L2=ex*ex+ez*
  const qx=s[0]+ex*t,qz=s[1]+ez*t,R=r+s[4];let dx=px-qx,dz=pz-qz,d2=dx*dx+dz*dz;if(d2>=R*R) return null;
  if(d2<1e-10){const l=Math.sqrt(L2);dx=-ez/l*1e-4;dz=ex/l*1e-4;d2=1e-8;}const d=Math.sqrt(d2),k=(R-d)/d;return [px+dx*k,pz+dz*k];}
 api.segPush=segPush;
+/* [monde] grille spatiale des colliders (cases de 16 m) : refaite quand MW.walls change (longueur ou dernier élément) ; les rectangles
+   mobiles (_v : voitures de la rue, police) et les immenses restent dans une petite liste lue à chaque appel. Avec 15 000 colliders
+   (glissières en segments, haies, buttes…), parcourir tout le tableau à chaque appel de pushOut doublait la logique par image. */
+const WG={n:-1,last:null,cells:new Map(),mob:[],stamp:0},WC=16;
+function wallGrid(){
+ const n=walls.length,last=walls[n-1];if(n===WG.n&&last===WG.last) return WG;
+ WG.n=n;WG.last=last;WG.cells.clear();WG.mob=[];
+ for(const w of walls){if(w._v||!(w[2]>=w[0])){WG.mob.push(w);continue;}
+  const i0=Math.floor(w[0]/WC),i1=Math.floor(w[2]/WC),j0=Math.floor(w[1]/WC),j1=Math.floor(w[3]/WC);
+  if((i1-i0+1)*(j1-j0+1)>2500){WG.mob.push(w);continue;}
+  for(let i=i0;i<=i1;i++) for(let j=j0;j<=j1;j++){const k=i*65536+j;let c=WG.cells.get(k);if(!c) WG.cells.set(k,c=[]);c.push(w);}}
+ return WG;}
+/* colliders proches du cercle (x, z, r), chacun une seule fois : fn(w) ; MW.wallsNear(x, z, r, fn) pour les autres modules */
+function wallsNear(x,z,r,fn){const G=wallGrid(),st=++G.stamp;for(const w of G.mob) fn(w);
+ for(let i=Math.floor((x-r)/WC),i1=Math.floor((x+r)/WC);i<=i1;i++) for(let j=Math.floor((z-r)/WC),j1=Math.floor((z+r)/WC);j<=j1;j++){
+  const c=G.cells.get(i*65536+j);if(!c) continue;for(const w of c){if(w._st===st) continue;w._st=st;fn(w);}}}
+api.wallsNear=wallsNear;
 function pushOut(px,pz,r,fixes){ // pousse un cercle hors des rectangles ; renvoie {x,z,hit} ; fixes : ignore les rectangles mobiles (_v, véhicules)
- let hit=false;
- for(let pass=0;pass<2;pass++)for(let i=0;i<walls.length;i++){const w=walls[i];if(fixes&&w._v) continue;
+ let hit=false;const cand=[];wallsNear(px,pz,r+.5,w=>cand.push(w));
+ for(let pass=0;pass<2;pass++)for(let i=0;i<cand.length;i++){const w=cand[i];if(fixes&&w._v) continue;
   if(px<w[0]-r||px>w[2]+r||pz<w[1]-r||pz>w[3]+r) continue;
   if(w.seg){const q=segPush(w,px,pz,r);if(q){hit=true;px=q[0];pz=q[1];}continue;}
   const cx=Math.max(w[0],Math.min(px,w[2])),cz=Math.max(w[1],Math.min(pz,w[3])),dx=px-cx,dz=pz-cz,d2=dx*dx+dz*dz;
@@ -277,7 +297,11 @@ function instanced(geo,mt,mats,cols){
  const im=new T.InstancedMesh(geo,mt,mats.length);
  for(let i=0;i<mats.length;i++){im.setMatrixAt(i,mats[i]);if(cols) im.setColorAt(i,cols[i]);}
  im.instanceMatrix.needsUpdate=true;if(im.instanceColor) im.instanceColor.needsUpdate=true;sceneObj.add(im);return im;}
-function buildWorld(){
+/* [chargement] modèle de la voiture du joueur : celui de la sauvegarde, sinon la voiture de départ de js/42 */
+function voitureJoueur(){let m=null;if(!nouvelle) try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');m=s&&s.career&&s.career.car&&s.career.car.model;}catch(e){}
+ return m||'golf4';}
+/* [chargement] la construction est un générateur : chaque `yield` rend la main (écran de chargement, voir startLoading) */
+function* buildWorld(){
  built=true;
  const bg=new T.Color(0x8fc4ee);sceneObj.background=bg;sceneObj.fog=new T.Fog(0x8fc4ee,90,330);
  hemi=new T.HemisphereLight(0xcfe4ff,0x6a6a58,.9);sceneObj.add(hemi);
@@ -326,13 +350,16 @@ function buildWorld(){
  lampMat=new T.MeshBasicMaterial({color:0x888070});instanced(gBox(.7,.3,.7),lampMat,lm);
  // décor : remplace les boîtes de base (les colliders restent ceux de la base)
  if(api.decor&&api.decor.build){const base=sceneObj.children.slice(base0);for(const o of base) sceneObj.remove(o);
-  try{api.decor.build({scene:sceneObj,zones,walls,addCol,free,RX,RZ,HALF,hemi,sun:sunL,houses,trees:treeL,rnd});decorOn=true;}
+  const dctx={scene:sceneObj,zones,walls,addCol,free,RX,RZ,HALF,hemi,sun:sunL,houses,trees:treeL,rnd};
+  try{if(api.decor.buildSteps) yield* api.decor.buildSteps(dctx);else api.decor.build(dctx);decorOn=true;}
   catch(e){console.error('Décor : '+(e&&e.stack?e.stack:e));for(const o of base) sceneObj.add(o);decorOn=false;}}
  // faisceau du repère
  beacon=new T.Mesh(new T.CylinderGeometry(1.3,1.3,40,16,1,true),new T.MeshBasicMaterial({color:0xffc820,transparent:true,opacity:.28,side:T.DoubleSide,depthWrite:false}));
  beacon.position.y=20;beacon.visible=false;sceneObj.add(beacon);
- // voiture du joueur
- carObj=api.carMesh({color:0x6f8fa8,kind:'citadine'});sceneObj.add(carObj);
+ // voiture du joueur : son modèle (sauvegarde, sinon voiture de départ), géométrie préparée par tranches (sinon ≈ 100 ms d'un seul tenant :
+ // c'est la première voiture construite de la partie) ; js/42 l'habille ensuite à l'ouverture, géométrie déjà prête
+ if(typeof MWD!=='undefined'&&MWD.H&&MWD.H.preparerVoiture) yield* MWD.H.preparerVoiture(voitureJoueur(),'Votre voiture');
+ carObj=api.carMesh({color:0x6f8fa8,kind:'citadine',model:voitureJoueur()});sceneObj.add(carObj);
  headL=new T.SpotLight(0xfff2d0,0,60,.7,.5,1);headL.position.set(0,.9,1.6);carObj.add(headL);const ht=new T.Object3D();ht.position.set(0,.5,12);carObj.add(ht);headL.target=ht;
 }
 
@@ -360,12 +387,13 @@ function ensureUI(){
  <div class="mw-touch" id="mwTouch"><div class="mw-joy" id="mwJoy"><i id="mwKnob"></i></div><div class="mw-acts"><button type="button" class="mw-a" id="mwBtnE">E</button><button type="button" class="mw-a f" id="mwBtnF">F</button></div></div>
  <div class="mw-pw" id="mwPw" hidden><div class="mw-pn" role="dialog" aria-modal="true"><div class="mw-ph"><h2 id="mwPt"></h2><button type="button" class="mw-x" data-mw="close" aria-label="Fermer">✕</button></div><div class="mw-pb" id="mwPb"></div></div></div>
  <div class="mw-map" id="mwMap" hidden><div class="mw-ph"><h2>Carte</h2><div class="mw-mapv" id="mwMapV"></div><button type="button" class="mw-x" id="mwMapX" aria-label="Fermer la carte">✕</button></div><canvas id="mwBig"></canvas><p class="mw-leg">Boutons en haut : monde entier ou une région · jaune : repère à rejoindre · flèche blanche : vous · point bleu : votre voiture · pastilles vertes numérotées : biens à vendre (légende en bas à droite) · N = nord</p></div>
- <div class="mw-fade" id="mwFade"></div>`;
+ <div class="mw-fade" id="mwFade"></div>
+ <div class="mw-load" id="mwLoad" hidden><div class="mw-load-b"><b>Carrière de mécanicien</b><div class="mw-load-bar"><i id="mwLoadBar"></i></div><small id="mwLoadTxt">Préparation…</small></div></div>`;
  document.body.appendChild(r);
  ui={r,cv:r.querySelector('#mwCv'),look:r.querySelector('#mwLook'),time:r.querySelector('#mwTime'),money:r.querySelector('#mwMoney'),zones:r.querySelector('#mwZones'),
   mini:r.querySelector('#mwMini'),guide:r.querySelector('#mwGuide'),garr:r.querySelector('#mwGarr'),gtxt:r.querySelector('#mwGtxt'),bar:r.querySelector('#mwBar'),toasts:r.querySelector('#mwToasts'),speed:r.querySelector('#mwSpeed'),prompt:r.querySelector('#mwPrompt'),
   joy:r.querySelector('#mwJoy'),knob:r.querySelector('#mwKnob'),bE:r.querySelector('#mwBtnE'),bF:r.querySelector('#mwBtnF'),pw:r.querySelector('#mwPw'),pt:r.querySelector('#mwPt'),pb:r.querySelector('#mwPb'),
-  map:r.querySelector('#mwMap'),mapv:r.querySelector('#mwMapV'),big:r.querySelector('#mwBig'),fade:r.querySelector('#mwFade'),touch:r.querySelector('#mwTouch')};
+  map:r.querySelector('#mwMap'),mapv:r.querySelector('#mwMapV'),big:r.querySelector('#mwBig'),fade:r.querySelector('#mwFade'),load:r.querySelector('#mwLoad'),loadBar:r.querySelector('#mwLoadBar'),loadTxt:r.querySelector('#mwLoadTxt'),touch:r.querySelector('#mwTouch')};
  ui.touch.hidden=!touchOn();
  for(const b of btns) addBtnDom(b);
  for(const id in hudH) hudDom(id);
@@ -773,16 +801,52 @@ function deactivate(){
 const onBlur=()=>{keys={};js.x=js.y=0;};
 const onHide=()=>{if(active&&S) api.save();};
 let rsT=0;const onResize=()=>{clearTimeout(rsT);rsT=setTimeout(fit,60);fit();};
-api.openNew=()=>{try{localStorage.removeItem(SAVE_KEY);}catch(e){}if(!active) api.open();api.reset();};
+api.openNew=()=>{try{localStorage.removeItem(SAVE_KEY);}catch(e){}if(!built||loading){nouvelle=true;api.open();return;}if(!active) api.open();api.reset();};
+/* ═══════════ Chargement progressif ═══════════
+   La première ouverture construit le monde (ville, garages, décor, précompilation de l'affichage) par TRANCHES d'environ 20 ms (une tâche
+   par tranche, enchaînées par un MessageChannel : le navigateur peint la barre d'avancement entre deux), derrière un écran de chargement :
+   le clic rend la main tout de suite et aucune tâche longue ne fige la page. api.loadInfo = {debut, fin, ms, tranches, maxTranche} (mesures, lues par les tests). */
+let loading=null,nouvelle=false;
+api.loadInfo=null;
+function startLoading(){
+ if(typeof hideHome==='function') hideHome();
+ ui.r.hidden=false;document.body.classList.add('mw-on');ui.load.hidden=false;
+ /* [régions] le réseau routier est scellé (itinéraires, voies) pendant le chargement plutôt qu'à l'ouverture (js/45ra, idempotent) */
+ const gen=(function*(){yield* buildWorld();regZoneInteracts();if(api.decor&&api.decor.precompileSteps) yield* api.decor.precompileSteps();
+  if(typeof MWRA!=='undefined'&&MWRA.seal){yield {p:.99,t:'Routes et itinéraires',lourd:true};MWRA.seal();}})();
+ loading={debut:performance.now(),p:0,t:'Préparation…',tranches:0,maxTranche:0,longues:[],parEtape:{},duree:{}};
+ const mc=new MessageChannel();
+ const suite=()=>mc.port2.postMessage(0);
+ const etape=()=>{
+  if(!loading) return;
+  const t0=performance.now();let r;
+  let lourd=false;   /* une étape annoncée lourde ({lourd:true} : une voiture à cuire…) commence une nouvelle tranche */
+  try{do{const a=performance.now(),t=loading.t;r=gen.next();const v=r.value;if(v&&typeof v==='object'){loading.p=v.p;loading.t=v.t;lourd=!!v.lourd;}
+   const d1=performance.now()-a;if(d1>50) loading.longues.push([Math.round(d1),t]);loading.parEtape[t]=(loading.parEtape[t]||0)+d1;loading.duree[t]=d1;}
+  /* on n'entame pas une étape qui, d'après sa dernière durée sous la même étiquette, ferait dépasser 30 ms à la tranche */
+  while(!r.done&&!lourd&&performance.now()-t0<20&&performance.now()-t0+(loading.duree[loading.t]||0)<30);}
+  catch(e){console.error('Chargement du monde : '+(e&&e.stack?e.stack:e));r={done:true};}
+  const d=performance.now()-t0;loading.tranches++;loading.maxTranche=Math.max(loading.maxTranche,d);
+  ui.loadBar.style.width=Math.round((r.done?1:loading.p)*100)+'%';ui.loadTxt.textContent=loading.t;
+  if(!r.done){suite();return;}
+  api.loadInfo={debut:loading.debut,fin:performance.now(),ms:Math.round(performance.now()-loading.debut),tranches:loading.tranches,maxTranche:+loading.maxTranche.toFixed(1),
+   longues:loading.longues,parEtape:Object.fromEntries(Object.entries(loading.parEtape).map(([k,v])=>[k,Math.round(v)]))};
+  /* l'ouverture (nouvelle partie ou reprise, événements 'start' et 'open') se fait dans sa propre tâche, pas à la suite de la dernière tranche */
+  loading=null;mc.port1.onmessage=()=>{ui.load.hidden=true;openNow();};suite();};
+ mc.port1.onmessage=etape;
+ setTimeout(suite,0);}
 api.open=()=>{
  ensureUI();
  if(!R){try{R=new T.WebGLRenderer({canvas:ui.cv,antialias:!isPhone()&&(navigator.hardwareConcurrency||4)>4,powerPreference:'high-performance'});}catch(e){R=null;alert('La vue 3D n\'est pas disponible sur cet appareil.');return;}
   R.setPixelRatio(Math.min(window.devicePixelRatio||1,isPhone()?1.5:1.5));
   if(api.decor&&api.decor.renderer) try{api.decor.renderer(R);}catch(e){console.error(e);}}
- if(!built){buildWorld();regZoneInteracts();}
+ if(!built||loading){if(!loading) startLoading();return;}
+ openNow();};
+function openNow(){
  if(typeof hideHome==='function') hideHome();
  ui.r.hidden=false;document.body.classList.add('mw-on');
- if(!S){begin(!load());}
+ if(nouvelle){nouvelle=false;try{localStorage.removeItem(SAVE_KEY);}catch(e){}begin(true);api.save();}
+ else if(!S){begin(!load());}
  activate();fit();ui.touch.hidden=!touchOn();
  last=performance.now();cancelAnimationFrame(raf);raf=requestAnimationFrame(frame);
  emit('open');};

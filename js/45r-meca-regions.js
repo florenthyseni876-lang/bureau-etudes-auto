@@ -161,13 +161,18 @@ const MWR = (() => {
   /* choisit les unités à démarrer selon la distance au joueur, puis fait avancer la file */
   function schedule(px, pz, sync) {
     const need = [];
+    /* portée de préparation : 620 m au plus, mais pas beaucoup plus loin que le brouillard (en qualité basse on ne voit qu'à 150 m :
+       inutile de préparer la campagne à 600 m, ce travail pesait sur chaque image en ville) */
+    const fg = MW.scene && MW.scene.fog, L = Math.min(LOAD, (fg ? fg.far : farD) + 220);
     for (const U of api.units) if (U.state === 'idle') {
       const d = distBox(U.box, px, pz);
-      if (d < (U.big ? LOAD + 80 : LOAD)) need.push([d, U]);
+      if (d < (U.big ? L + 80 : L)) need.push([d, U]);
     }
     need.sort((a, b) => a[0] - b[0]);
     for (const [, U] of need) start(U);
-    if (sync) while (pump(1e9)); else pump(SLICE_MS);
+    /* ce qui est encore loin (au-delà du brouillard) se prépare plus lentement : 2 ms par image au lieu de 5 */
+    const proche = queue.length && distBox(queue[0].box, px, pz) < (fg ? fg.far : farD);
+    if (sync) while (pump(1e9)); else pump(proche ? SLICE_MS : 2);
   }
   api.ensure = (x, z, sync) => schedule(x, z, !!sync);
   api.buildAll = () => { for (const U of api.units) if (U.state === 'idle') start(U); while (pump(1e9)); updateUnits(MW.player().x, MW.player().z, true); };

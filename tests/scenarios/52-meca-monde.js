@@ -4,6 +4,8 @@ const monde = require('../outils-monde.js');
 const os = require('os');
 
 // Mode Mécanicien (le monde : routes, circulation, colliders, décor). Toutes les régions sont d'abord construites (MWR.buildAll).
+//  0. DÉMARRAGE PROGRESSIF : depuis le clic sur « Carrière de mécanicien », premier rendu jouable en moins de 3 s et aucune tâche longue de
+//     100 ms ou plus pendant le chargement (le monde se construit par tranches derrière l'écran de chargement, js/40 et js/45).
 //  1. SENS DE CIRCULATION : chaque voie des régions est à droite de l'axe dans son sens de marche, les sens uniques sont parcourus dans le
 //     bon sens, les giratoires tournent dans le sens anti-horaire vu de dessus, les entrées de giratoire tournent à droite, les raccords
 //     se suivent sans trou ; en ville (js/53), une voiture posée dans chaque rue et chaque sens roule à droite ; aux nœuds, les chaussées
@@ -22,10 +24,28 @@ module.exports = async function mecaMonde(page, env) {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto(env.url);
   await attendreVisible(page, '#hMeca', "le bouton « Carrière de mécanicien » est absent de l'accueil");
+  // ── 0 : démarrage progressif (js/40) : mesure des tâches longues et du premier rendu à partir du clic ──
+  await page.evaluate(() => {
+    window.__longues = [];
+    new PerformanceObserver(l => { for (const x of l.getEntries()) window.__longues.push([x.startTime, x.duration]); }).observe({ entryTypes: ['longtask'] });
+    document.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('#hMeca') && !window.__t0) window.__t0 = performance.now(); }, true);
+  });
   await cliquer(page, '#hMeca');
-  await page.waitForFunction(() => window.__mw && window.__mw.S && window.__mwr && window.__mwvie, null, { timeout: 30000 });
+  await page.evaluate(() => {
+    const R = __mw.renderer(), rr = R.render.bind(R);
+    R.render = (s, c) => { rr(s, c); if (!window.__premier && __mw.S && __mw.isOpen()) window.__premier = performance.now(); };
+  });
+  await page.waitForFunction(() => window.__mw && window.__mw.S && window.__mwr && window.__mwvie && window.__premier, null, { timeout: 30000 });
   await attendre(1500);
   const e = (f, a) => page.evaluate(f, a);
+  const dem = await e(() => {
+    const t0 = window.__t0, fin = __mw.loadInfo.fin + 500;
+    const pendant = window.__longues.filter(([d, l]) => d >= t0 && d + l <= fin);
+    return { premier: Math.round(window.__premier - t0), max: Math.round(Math.max(0, ...pendant.map(x => x[1]))), n: pendant.length, info: __mw.loadInfo };
+  });
+  console.log('démarrage', JSON.stringify({ premier: dem.premier, max: dem.max, n: dem.n, ms: dem.info.ms, tranches: dem.info.tranches, maxTranche: dem.info.maxTranche }));
+  verifier(dem.premier < 3000, `premier rendu jouable ${dem.premier} ms après le clic (maximum 3 000)`);
+  verifier(dem.max < 100, `tâche longue de ${dem.max} ms pendant le chargement (maximum 100) ; étapes lentes : ${JSON.stringify(dem.info.longues)}`);
   await monde.installer(page);
 
   // ── 1 à 3 et 5 : analyses statiques ──
@@ -139,7 +159,7 @@ module.exports = async function mecaMonde(page, env) {
 
   await monde.captures(page, process.env.BEA_CAPTURES || os.tmpdir(), 'monde-', attendre);
   const max = Math.max(...Object.values(appels.haute));
-  return `${r.nMurs} colliders couverts (${r.nSeg} segments) ; aucune voie bloquée ni obstacle ; sorties RN1 et RN5 ; glissière ${gl.omax} m ; ≤ ${max} appels`;
+  return `démarrage ${dem.premier} ms (tâche max ${dem.max} ms) ; ${r.nMurs} colliders couverts (${r.nSeg} segments) ; aucune voie bloquée ni obstacle ; sorties RN1 et RN5 ; glissière ${gl.omax} m ; ≤ ${max} appels`;
 };
 module.exports.titre = 'mécanicien (monde) : sens de circulation, murs invisibles, obstacles, raccords, glissières, performances';
 module.exports.appareil = 'bureau';

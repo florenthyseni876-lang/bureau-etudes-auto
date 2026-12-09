@@ -1,7 +1,8 @@
 'use strict';
 /* ───────────── Mode « Mécanicien » — DÉCOR : garages, intérieurs, enseignes, entrées, terrain, cour ─────────────
-   Appelé par MWD.build après la ville. Les positions des ponts, établis, étagères et comptoirs viennent de MW.zones (inchangées). */
-MWD.garages=(ctx,D)=>{
+   Appelé par MWD.buildSteps après la ville. Les positions des ponts, établis, étagères et comptoirs viennent de MW.zones (inchangées).
+   MWD.garagesSteps(ctx, D) est un générateur (un garage par tranche du chargement progressif) ; MWD.garages(ctx, D) fait tout d'un coup. */
+MWD.garagesSteps=function*(ctx,D){let nG=0;const cuisson=[];
 const T=D.T,PI=D.PI,H=D.H,{zones,addCol}=ctx;
 const core=m=>D.B('core',m),det=m=>D.B('detail',m);
 const R=D.rng(808),pick=a=>a[Math.floor(R()*a.length)];
@@ -255,7 +256,10 @@ function garage(z){
   if(tbl==='turn'){const dl=det('plain');dl.cyl(2.4,2.5,.12,24,p.x,.16,p.z,0x1c1c20);dl.cyl(2.2,2.2,.02,24,p.x,.23,p.z,0x8a6a2a);}
   else if(tbl==='podium'){const dl=det('plain');dl.box(2.8,.2,5.6,p.x,.2,p.z,0x1a1a1c);dl.box(2.8,.03,.4,p.x,.32,p.z-2.6,0xc01818);}
   else{det('plain').cyl(2.4,2.4,.04,24,p.x,.12,p.z,0xcfd8e4);}
-  const y0=tbl?.2:.0;const g=H.bakeCar({kind,color},p.x,p.z,ryO,'detail');
+  /* [chargement] cuite plus tard, une voiture par tranche ; le modèle est tiré tout de suite pour préparer sa géométrie avant */
+  const fiche=typeof MWCARS!=='undefined'?MWCARS.pick(['citadine','berline','suv','utilitaire','sport'].includes(kind)?kind:'berline'):null;
+  const opts=fiche?{model:fiche.id,color}:{kind,color};
+  const y0=tbl?.2:.0;cuisson.push(Object.assign(()=>H.bakeCar(opts,p.x,p.z,ryO,'detail'),{modele:opts.model}));
   addCol(p.x,p.z,2.6,5.4);
   // la voiture est posée sur le socle : relève la géométrie fusionnée si besoin (socle très bas)
  };
@@ -316,7 +320,7 @@ function garage(z){
  /* repères (étagère, établi, servante, accueil) et équipements propres à chaque garage : js/45g-meca-ateliers.js */
  if(MWD.ateliers) MWD.ateliers(z,{ctx,D,st,P,core,det,loc,ryO,hx,dp,w,Hh,GW,signPlane,signDraw,addCol,lounge,showcar,pick,R,sansF});
 }
-for(const z of zones) if(z.type==='garage'&&!z.region) garage(z);
+for(const z of zones) if(z.type==='garage'&&!z.region){garage(z);yield {p:.47+.25*(++nG)/12,t:'Garages : '+z.court};}
 /* [régions] intérieur d'un garage ajouté après coup (js/45r2…) : st = style comme les entrées de ST ci-dessus */
 D.garageOne=(z,style)=>{ST[z.id]=style;garage(z);};
 
@@ -330,7 +334,7 @@ function other(z){
  if(z.id==='concess'){D.zoneSign(z,{y:d.H-1.0,off:.34,w:Math.min(z.w-2,12),h:1.6,draw:signDraw({bg:'#6a2a90',fg:'#ffffff',t1:'OCCASIONS DU MARCHÉ',t2:'Vente · Reprise · Garantie',w:1,h:1})});
   /* Hall d'exposition (voitures neuves) dans la ruelle à l'ouest du magasin et parking des occasions derrière lui : js/42d fournit les listes.
      Les anciens emplacements recouvraient le garage voisin (Delmas et Fils). */
-  const hallCars=typeof MWDEAL!=='undefined'?MWDEAL.hall():[],occCars=typeof MWDEAL!=='undefined'?MWDEAL.parking():[];
+  const hallCars=typeof MWDEAL!=='undefined'?MWDEAL.hall():[];
   const hx=z.x-z.w/2-10,hz=z.z;                                                           /* centre du hall */
   core('plain').box(19,.12,18,hx,.06,hz,0xd8d6e0);                                        /* dalle claire */
   core('plain').box(19.4,.22,18.4,hx,4.1,hz,0x5a3a70);                                    /* toit */
@@ -339,25 +343,17 @@ function other(z){
   hallCars.forEach((car,i)=>{
    const x=hx+(i%2?4.4:-4.4),zz=hz+(i<2?-4.6:4.6),ry=i%2?Math.PI*.85:Math.PI*1.15;
    core('plain').cyl(2.9,2.9,.2,30,x,.16,zz,0xdcdce2);                                   /* estrade */
-   if(H.bakeCar({model:car.model,color:car.color},x,zz,ry,'core')){   /* couche « core » : visibles même en qualité basse */
+   cuisson.push(Object.assign(()=>{if(H.bakeCar({model:car.model,color:car.color},x,zz,ry,'core')){   /* [chargement] cuite plus tard, une par tranche */   /* couche « core » : visibles même en qualité basse */
     addCol(x,zz,2.1,4.8);
     const nom=MWCARS.get(car.model)?MWCARS.fullName(MWCARS.get(car.model)):'';
     MW.addInteract({id:'deal:neuf'+i,x:x,z:zz+(i<2?3.4:-3.4),r:2.8,label:'Voir les voitures neuves · '+nom,use:()=>MWDEAL.open(z,'neuf')});
-   }
+   }},{modele:car.model}));
   });
   const ox=z.x-9,oz=z.z+z.d/2+7;                                                          /* parking des occasions */
   core('gravel').box(34,.06,13,z.x,.03,oz+1,0xffffff);
-  occCars.forEach((o,i)=>{
-   const x=ox+i*6.4;
-   if(H.bakeCar({model:o.model,color:o.color},x,oz,Math.PI,'detail')){
-    const entry=D.parked[D.parked.length-1];
-    addCol(x,oz,2.1,4.8);
-    det('plain').box(.7,.5,.04,x+1.4,.9,oz-2.4,0xfff060);                                 /* étiquette jaune */
-    MWDEAL.attach(i,entry,x,oz,Math.PI);
-    MW.addInteract({id:'deal:occ'+i,x:x,z:oz-3.2,r:2.8,label:()=>'Occasion · '+MWDEAL.nomOffre(o)+' · '+MW.fmt(o.prix),
-     when:()=>!MW.S||!MW.S.deal||!MW.S.deal.sold.includes(o.id),use:()=>MWDEAL.open(z,'occ')});
-   }
-  });
+  /* [concessions] places des occasions : la voiture du jour de chaque place est posée et suivie par js/45k (MWK.places) */
+  const places=[0,1,2,3].map(i=>({x:ox+i*6.4,z:oz,ry:Math.PI}));
+  if(typeof MWK!=='undefined') for(const f of MWK.places('concess',places,{U:null})) cuisson.push(f);
   // guirlande de fanions autour du parking
   const fl=det('plain'),zf=oz-4.6;
   for(let i=0;i<20;i++){const x=z.x-16+i*1.6;fl.box(.34,.34,.02,x,3.65,zf,pick([0xc02a2a,0xf2c600,0x2a5db0,0xffffff,0x2a7a3a]),0,0,.78);}
@@ -393,7 +389,15 @@ function other(z){
   Ld.box(2.2,.5,.1,8,.25,2.0,0x888);for(let i=0;i<5;i++) Ld.box(.05,.5,.35,7.0+i*.5,.3,2.0,0x555);
   const tr=D.B('detail','plain');}
 }
-for(const z of zones) if(z.type!=='garage'&&z.type!=='terrain'&&!z.region) other(z);
+yield {p:.66,t:'Entrées des bâtiments'};
+for(const z of zones) if(z.type!=='garage'&&z.type!=='terrain'&&!z.region){other(z);yield {p:.68,t:'Entrées : '+z.court};}
+yield {p:.69,t:'Voitures exposées',lourd:true};   /* [chargement] chaque voiture cuite (≈ 50 à 90 ms) commence sa propre tranche */
+/* [chargement] les voitures exposées (garages, Occasions du Marché) sont cuites après le premier rendu, une étape par image (MWD.differer) :
+   elles coûtaient ≈ 0,7 s au chargement. f.modele : modèle à préparer avant (nom, ou fonction qui le donne au moment voulu) */
+D.differer((function*(){for(const f of cuisson){
+ yield* H.preparerVoiture(typeof f.modele==='function'?f.modele():f.modele,'Voitures exposées : géométrie');
+ f();yield;}})());
+yield {p:.73,t:'Terrain industriel'};
 
 /* ═══════ Terrain industriel à vendre ═══════ */
 {const z=ctx.zones.find(q=>q.id==='terrain');if(z){const d=z._d,L=z.loc,ew=z.side==='E'||z.side==='W',hx=(ew?d.d:d.w)/2,dp=ew?d.w:d.d, /* porte à l'est ou à l'ouest : la façade court selon z (largeur d.d), la profondeur selon x (d.w), comme les murs et colliders de js/40 */out={x:-z.n.x,z:-z.n.z},ry=Math.atan2(out.x,out.z);
@@ -439,6 +443,7 @@ D.animFn=(dt,P)=>{if(!lifts.length) return;let cars=null;
     else Lf.pad={f:.8,r:-.8,x:.7};}}
   stepLift(Lf,dt,cg);}};
 };
+MWD.garages=(ctx,D)=>{for(const _ of MWD.garagesSteps(ctx,D));};   /* tout d'un coup (compatibilité) */
 
 /* ═══════ Cour du travail au noir et voisinage (créés après la construction du module 43) ═══════ */
 (()=>{let done=false;

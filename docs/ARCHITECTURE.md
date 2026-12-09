@@ -67,6 +67,12 @@ Tout passe par `MW` :
 
 Repère : x vers l'est, z vers le sud, y vers le haut, en mètres. Un cap `ry` vise `(sin ry, cos ry)`.
 
+**Démarrage progressif.** La première ouverture du mode construit le monde par tranches d'environ 20 ms derrière un écran de chargement
+(`startLoading` dans js/40) : `buildWorld` est un générateur, le décor aussi (`MWD.buildSteps` → `MWD.citySteps` de js/45b,
+`MWD.garagesSteps` de js/45c, puis la fusion lot par lot et la précompilation des programmes et des textures, `MWD.precompileSteps`).
+Le clic rend la main tout de suite ; 'start' et 'open' sont émis à la fin du chargement. Tout nouveau morceau de décor de la ville doit
+rendre la main (`yield`) entre deux gros calculs : aucune tâche ne doit dépasser 100 ms (le scénario `52-meca-monde` le mesure).
+
 ---
 
 ## 3. Carte des modules du mode Mécanicien
@@ -98,6 +104,7 @@ Repère : x vers l'est, z vers le sud, y vers le haut, en mètres. Un cap `ry` v
 | `45rv-meca-raccords.js` | `MWRV` | Raccords : entrées de ville (chaussée qui se resserre, trottoirs, massifs, panneaux d'agglomération, de limitation et de direction), barrières des routes sans issue, clôture et collines du bord du monde |
 | `45rm-meca-carte.js` | `MWRM` | Carte unique : zoom (molette, pincement, + / −), déplacement en glissant, recentrage, itinéraire de guidage tracé sur la carte et la mini-carte |
 | `45rd-meca-decor-regions.js` | `MWRD` | Décor des routes et des campagnes : candélabres, portiques, murs antibruit et ponts de l'autoroute, platanes, haies, lieux-dits, abribus et hameaux traversés (Saint-Aubin, Les Tilleuls) sur les nationales, ronds-points décorés, lignes électriques, champs, haies, prés vallonnés, fermes et bosquets entre les régions, couronne de collines à l'horizon |
+| `45k-meca-concessions.js` | `MWK` | Concessions en 3D et sur la carte : zones (terrains), hall vitré, bandeau d'enseigne et totem au nom des marques (sans logo), drapeaux, exposition, parking des occasions suivi au jour le jour, vendeur qui accueille, place de livraison ; garage de campagne ; icônes de la carte et de la mini-carte, liste de guidage (construites au chargement en ville, en unités de js/45r dans les régions) |
 | `53-meca-vie.js` | `MWV` | Piétons et circulation (instanciés, une quinzaine d'appels de dessin) |
 | `53c-meca-voitures-ville.js` | `MWVC` | Carrosserie simplifiée de chaque modèle pour la circulation (profil tiré de `MWBODY.forme`) |
 | `62n-meca-police-routes.js` | `MWPOLR` | Police : graphe routier unique (grille du centre + voies des régions), itinéraires A*, prédiction de la trajectoire du joueur, axes de fuite |
@@ -141,7 +148,7 @@ Repère : x vers l'est, z vers le sud, y vers le haut, en mètres. Un cap `ry` v
 | Fichier | API | Rôle |
 |---|---|---|
 | `42-meca-carriere.js` | `MWC` | Emplois, diplômes, banque, ingénieur, fondation de sa marque |
-| `42d-meca-concession.js` | `MWDEAL` | Concession « Occasions du Marché » : catalogue neuf et occasion, fiches, essai, crédit, reprise, hall et parking 3D |
+| `42d-meca-concession.js` | `MWDEAL` | Concessions (registre : Occasions du Marché, Renault Dacia, Peugeot Citroën, Volkswagen Audi, BMW Mercedes, Alpine Porsche, occasions de Valcombe) : catalogues par enseigne, occasions du jour (deux arrivées par matin), fiches, vendeur, essai, crédit, reprise, livraison sur le parking, guidage |
 | `43-meca-noir.js` | `MWN` | Clients au noir, voisine, dénonciation |
 | `48-meca-occasion.js` | `MWO` | Revente des pièces usagées |
 | `49-meca-arnaque.js` | `MWA` | Factures gonflées, honnêteté et réputation |

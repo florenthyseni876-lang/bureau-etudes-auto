@@ -36,7 +36,8 @@
      MWBODY.build(car, base)   renvoie tout l'extérieur d'une voiture : listes de géométries par matière (paint, dark, trim, chrome,
                                glass, head, tail, amber), le capot (hoodTop, hoodUnder), les fonctions de profil (top, roofY, sideX…)
                                et les repères (doorZ, plaques, feux…). `base` vient de buildGeo (js/44).
-     MWBODY.tools              outils de géométrie partagés avec js/44 : tf, bxg, cyg, cyx, cyz, merge, loft, curveFn, sstep, V3
+     MWBODY.buildSteps(car, base)  même chose par tranches (générateur, chargement progressif)
+    MWBODY.tools              outils de géométrie partagés avec js/44 : tf, bxg, cyg, cyx, cyz, merge, loft, curveFn, sstep, V3
      MWBODY.forme(car)         paramètres de silhouette d'un modèle (gabarit + retouches)
      MWBODY.stats()            {sections, triangles} du dernier modèle construit (pour les tests de lissage) */
 const MWBODY=(()=>{
@@ -1629,22 +1630,29 @@ function essuie_glaces(S,o){
 }
 
 /* ═══════════ 9. Assemblage ═══════════ */
-function build(car,base){
+/* [chargement] même construction en tranches (générateur, renvoie le même résultat que build) : la première carrosserie de la partie
+   coûte ≈ 45 ms d'un seul tenant (compilation à la volée) ; découpée, aucune tranche du chargement ne dépasse ≈ 20 ms ici */
+function* buildSteps(car,base){
  const S=mise_en_place(car,base);
  const o={paint:[],dark:[],trim:[],chrome:[],glass:[],head:[],tail:[],amber:[],wiper:[],bladeD:[]};
  zone_vitree(S);
+ yield;
  o.paint.push(coque(S));
+ yield;
  o.paint.push(habitacle(S));
  vitres(S,o);
+ yield;
  const c=capot(S);
  reperes_de_portes(S);
  visage(S,o);
+ yield;
  feux_arriere(S,o);
  echappement(S,o);
  plaques(S,o);
  joints_de_portes(S,o);
  poignees(S,o);
  retroviseurs(S,o);
+ yield;
  bas_de_caisse(S,o);
  airbumps(S,o);
  ecopes(S,o);
@@ -1656,6 +1664,8 @@ function build(car,base){
  essuie_glaces(S,o);
  return Object.assign(o,{S,hoodTop:c.hoodTop,hoodUnder:c.hoodUnder});
 }
+function build(car,base){const it=buildSteps(car,base);let r;do{r=it.next();}while(!r.done);return r.value;}
 
-return {tools:outils,forme,build,lissage,profondeur,DEFAUT,FAMILLES,MODELES,SILHOUETTES,_i:{mise_en_place,coque,habitacle,capot,x_flanc,demi_section}};
+return {tools:outils,forme,build,buildSteps,lissage,profondeur,DEFAUT,FAMILLES,MODELES,SILHOUETTES,
+ _i:{mise_en_place,coque,habitacle,capot,x_flanc,demi_section}};
 })();

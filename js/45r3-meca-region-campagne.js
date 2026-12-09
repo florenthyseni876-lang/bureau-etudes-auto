@@ -47,7 +47,8 @@
   E('VA_T2', 'va_t2', 'va_t2w', 'Chemin du Moulin', 'chemin');
 
   const roadNear = (x, z, m) => !!RN.nearest(x, z, m);
-  const zoneNear = (x, z, m) => ZONES.some(q => Math.abs(x - q.x) < q.w / 2 + m && Math.abs(z - q.z) < q.d / 2 + m);
+  /* lieux de la région, y compris la concession d'occasions de js/45k */
+  const zoneNear = (x, z, m) => MW.zones.some(q => q.region === 'campagne' && Math.abs(x - q.x) < q.w / 2 + m && Math.abs(z - q.z) < q.d / 2 + m);
 
   MWR.addRegion({
     id: 'campagne', nom: 'Valcombe', court: 'Valcombe', box: BOX, col: '#9ab86a', fogK: 1.25, limit: 80, spawn: { x: -1130, z: 424, ry: -PI / 2 },
