@@ -189,9 +189,9 @@ module.exports = async function mecaVoitures(page, env) {
   await e(() => __mwj.remove(__mwj.jobs()[0]));
   await attendreCondition(page, () => __mwcars.stats().freed > window.__g0.freed && __mwcars.stats().engines.length === 0, "le moteur n'est pas libéré quand la voiture part", 20000);
 
-  // 9. voiture personnelle : un vrai modèle (Peugeot 206 au départ), changé chez le vendeur d'occasions
+  // 9. voiture personnelle : un vrai modèle (Golf IV 1.9 TDI au départ), changé chez le vendeur d'occasions
   const perso = await e(() => { const pc = MW.playerCar().mesh; return { mdl: pc.userData && pc.userData.mdl, roues: !!pc.getObjectByName('wFL') }; });
-  verifier(perso.mdl === 'p206' && perso.roues, `la voiture du joueur n'est pas un modèle réel (${perso.mdl})`);
+  verifier(perso.mdl === 'golf4' && perso.roues, `la voiture du joueur n'est pas un modèle réel (${perso.mdl})`);
   return `${cat.n} voitures · ${bay.res.length} moteurs vérifiés dans la baie · ${mesh.maxCalls} maillages max par voiture fermée`;
 };
 module.exports.titre = 'mécanicien (voitures réelles) : catalogue, toS, maillages, moteur dans la baie, pièces, vidange';

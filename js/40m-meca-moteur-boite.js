@@ -121,7 +121,7 @@ const MWGMP = (() => {
       appui: r.appui || 0,
       rRoue: rRoue || api.rayon(f.tyre),
     };
-    g.rpmCouple = g.diesel || g.turbo ? 1850 : 0.62 * g.rpmPuissance;
+    g.rpmCouple = e.rpmNm || (g.diesel || g.turbo ? 1850 : 0.62 * g.rpmPuissance);   /* régime de couple maxi de la fiche s'il est connu */
     g.passage = BOITES[g.boite].passage;
     g.coupure = BOITES[g.boite].coupure;
     g.inertie = ev ? 0.06 : clamp(0.12 * Math.pow((e.ccm || 1600) / 1600, 0.7), 0.07, 0.3) * (r.volantAllege ? 0.75 : 1);
@@ -137,6 +137,11 @@ const MWGMP = (() => {
     const dernier = g.rpmPuissance * RAD / g.vHaut / demul;
     if (ev) {
       g.rapports = [g.rouge * RAD / (g.vHaut * 1.02)];
+      return g;
+    }
+    if (f.rapports && f.pont && f.rapports.length === n) {
+      /* étagement réel de la fiche (js/44) : démultiplication globale = rapport × pont ÷ rayon de roue */
+      g.rapports = f.rapports.map(k => k * f.pont / g.rRoue / demul);
       return g;
     }
     const premier = g.rouge * RAD / (g.vHaut * g.rouge / g.rpmPuissance * (n >= 7 ? 0.2 : 0.22)) / demul;

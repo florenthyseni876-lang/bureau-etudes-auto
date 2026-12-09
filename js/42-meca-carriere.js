@@ -458,7 +458,7 @@ api.takeLoan=takeLoan;api.owed=owed;api.loanRoom=()=>Math.max(0,loanMax()-owed()
 
 /* ── Vendeur d'occasions ── */
 const CARS=[
- {id:'vieille',nom:'Peugeot 206 1.4 HDi 70 (2004, votre vieille voiture)',model:'p206',kind:'citadine',color:0x7c8a6a,prix:0},
+ {id:'vieille',nom:'Volkswagen Golf IV 1.9 TDI 110 (2001, votre vieille voiture)',model:'golf4',kind:'berline',color:0x2b3a5c,prix:0},
  {id:'citadine',nom:'Peugeot 208 1.2 VTi 82 (2016, 7 ans)',model:'p208',kind:'citadine',color:0x3d7fc4,prix:4500},
  {id:'berline',nom:'Volkswagen Golf 1.6 TDI 105 (2018, 5 ans)',model:'golf7',kind:'berline',color:0x6a6f78,prix:9500},
  {id:'utilitaire',nom:"Renault Kangoo 1.5 dCi 90 (fourgonnette d'atelier)",model:'kangoo2',kind:'utilitaire',color:0xe8e8e8,prix:12000},
