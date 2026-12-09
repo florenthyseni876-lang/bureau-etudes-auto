@@ -468,7 +468,9 @@ D.buildSteps=function*(ctx){
  const saved=readQ();Q.auto=!saved;Q.level=saved||autoLevel();Q.wait=150;
  yield {p:.82,t:'Réglages de l\'affichage'};
  D.setQuality(Q.level,false,true);
+ yield {p:.83,t:'Premier placement du décor',lourd:true};
  D.frame(0,0,MW.S?MW.S.min/60:12,{x:0,z:0},true);
+ yield {p:.84,t:'Décor prêt',lourd:true};
  try{console.log('Décor : '+Math.round(D.tris/1000)+' k triangles ; qualité '+Q.level);}catch(e){}
 };
 /* Précompilation progressive (fin du chargement, appelée par js/40 quand toute la scène existe : lumières, phares, voiture) : les programmes
@@ -482,6 +484,7 @@ D.precompileSteps=function*(){
  S.traverse(o=>{const m=o.material;if(!m||!(o.isMesh||o.isPoints||o.isLine||o.isSprite)) return;
   for(const x of Array.isArray(m)?m:[m]){const k=x.uuid+(o.isInstancedMesh?'|i':'')+(o.isSkinnedMesh?'|s':'');if(vus.has(k)) continue;vus.add(k);lots.push(o);
    for(const t of ['map','emissiveMap','normalMap','alphaMap','roughnessMap','metalnessMap','aoMap']) if(x[t]&&x[t].isTexture) tex.add(x[t]);}});
+ yield {p:.86,t:'Préparation de l\'affichage',lourd:true};
  const faux={isScene:true,fog:S.fog,environment:null,background:S.background,overrideMaterial:null,
   traverseVisible:cb=>S.traverseVisible(o=>{if(o.isLight) cb(o);}),traverse:null};
  for(let i=0;i<lots.length;i+=3){
@@ -489,7 +492,8 @@ D.precompileSteps=function*(){
   try{R.compile(faux,cam);}catch(e){console.error('Précompilation : '+e);return;}
   yield {p:.86+.08*i/lots.length,t:'Préparation de l\'affichage'};}
  let k=0;
- for(const t of tex){if(R.initTexture) try{R.initTexture(t);}catch(e){}if(++k%2===0) yield {p:.94+.05*k/tex.size,t:'Textures'};}};
+ /* une texture par tranche (les pages d'atlas de 2 048 px coûtent plusieurs dizaines de millisecondes chacune à l'envoi) */
+ for(const t of tex){if(R.initTexture) try{R.initTexture(t);}catch(e){}++k;yield {p:.94+.05*k/tex.size,t:'Textures',lourd:true};}};
 D.groups=()=>groups;D.Q=Q;
 D.tick=()=>{if((++fixN)%12===0&&CX) D.fix(CX.scene);};
 /* le décor est un point d'accroche du socle */

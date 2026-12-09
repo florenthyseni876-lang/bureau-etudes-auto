@@ -802,7 +802,7 @@ function startLoading(){
  if(typeof hideHome==='function') hideHome();
  ui.r.hidden=false;document.body.classList.add('mw-on');ui.load.hidden=false;
  const gen=(function*(){yield* buildWorld();regZoneInteracts();if(api.decor&&api.decor.precompileSteps) yield* api.decor.precompileSteps();})();
- loading={debut:performance.now(),p:0,t:'Préparation…',tranches:0,maxTranche:0,longues:[],parEtape:{}};
+ loading={debut:performance.now(),p:0,t:'Préparation…',tranches:0,maxTranche:0,longues:[],parEtape:{},duree:{}};
  const mc=new MessageChannel();
  const suite=()=>mc.port2.postMessage(0);
  const etape=()=>{
@@ -810,8 +810,9 @@ function startLoading(){
   const t0=performance.now();let r;
   let lourd=false;   /* une étape annoncée lourde ({lourd:true} : une voiture à cuire…) commence une nouvelle tranche */
   try{do{const a=performance.now(),t=loading.t;r=gen.next();const v=r.value;if(v&&typeof v==='object'){loading.p=v.p;loading.t=v.t;lourd=!!v.lourd;}
-   const d1=performance.now()-a;if(d1>50) loading.longues.push([Math.round(d1),t]);loading.parEtape[t]=(loading.parEtape[t]||0)+d1;}
-  while(!r.done&&!lourd&&performance.now()-t0<20);}
+   const d1=performance.now()-a;if(d1>50) loading.longues.push([Math.round(d1),t]);loading.parEtape[t]=(loading.parEtape[t]||0)+d1;loading.duree[t]=d1;}
+  /* on n'entame pas une étape qui, d'après sa dernière durée sous la même étiquette, ferait dépasser 30 ms à la tranche */
+  while(!r.done&&!lourd&&performance.now()-t0<20&&performance.now()-t0+(loading.duree[loading.t]||0)<30);}
   catch(e){console.error('Chargement du monde : '+(e&&e.stack?e.stack:e));r={done:true};}
   const d=performance.now()-t0;loading.tranches++;loading.maxTranche=Math.max(loading.maxTranche,d);
   ui.loadBar.style.width=Math.round((r.done?1:loading.p)*100)+'%';ui.loadTxt.textContent=loading.t;

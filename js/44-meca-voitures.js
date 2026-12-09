@@ -9,6 +9,7 @@
    ═══ API `MWCARS` ═══
    Catalogue
      MWCARS.list                      tableau des voitures (objets « fiche », voir ci-dessous) ; MWCARS.get(id) ; MWCARS.ids()
+     MWCARS.prepGeo(id)               générateur : prépare la géométrie du modèle en trois tranches (chargement progressif) avant MW.carMesh
      MWCARS.byCat(cat)                'pop' (populaires), 'gen' (généralistes récentes), 'prem' (premium), 'sport'
      MWCARS.pool(zoneId)              voitures adaptées au garage : garage1→pop, garage2→gen, garage3→prem, garage4→sport
      MWCARS.pick(cat|zoneId|kind, {rnd, need:[partIds]}) fiche tirée au hasard (kind : citadine|berline|suv|utilitaire|sport)
@@ -505,13 +506,17 @@ function vide(){
  g.setAttribute('position',new T.Float32BufferAttribute([],3));
  return g;
 }
-function buildGeo(car){
+/* [chargement] géométrie d'un modèle en trois étapes (carrosserie js/44b, châssis, assemblage) : MWCARS.prepGeo la prépare par tranches,
+   buildGeo la fait d'un seul tenant (même résultat, mis en cache dans GEO) */
+function buildGeo(car){if(GEO[car.id]) return GEO[car.id];const it=buildGeoGen(car);let r;do{r=it.next();}while(!r.done);return r.value;}
+function* buildGeoGen(car){
  if(GEO[car.id]) return GEO[car.id];
  const L=car.L,W=car.W,H=car.H,WB=car.WB,hw=W/2,zf=L/2,zr=-L/2,gc=car.gc;
  const tF=parseTyre(car.tyre),tR=parseTyre(car.tyreR||car.tyre);
  const afz=zf-car.of,arz=afz-WB;
  /* extérieur (coque, habitacle, vitres, feux, calandre, rétroviseurs, capot…) : js/44b-meca-carrosserie.js */
- const B=MWBODY.build(car,{L,W,H,WB,hw,zf,zr,gc,tF,tR,afz,arz});
+ const B=MWBODY.buildSteps?yield* MWBODY.buildSteps(car,{L,W,H,WB,hw,zf,zr,gc,tF,tR,afz,arz}):MWBODY.build(car,{L,W,H,WB,hw,zf,zr,gc,tF,tR,afz,arz});
+ yield;
  const S=B.S,{top,yb,yfl,endF,roofY,gz,zc,zrb,zRf,zRr,hb,hn,sill,doorTop,dz0,dRear,ybw,winTop,sideX,zS,zE,handleZ}=S;
  const {lidLo,lidHi,pivY,hLen,rearLid,fuelX,fuelZ,exX,headPos,tailPos,wiperPos,plateF,plateR}=S;
  const {paint,dark,trim,chrome,glass,head,tail,amber}=B,inter=[],steel=[],ubel=[];
@@ -558,6 +563,7 @@ function buildGeo(car){
   hoodPivot:[0,pivY,lidLo],cabin:[sx,.95,zSeat],headL:headPos,tailL:tailPos,wiperD:wiperPos.slice(0,3)};
  const eZc=car.loc==='front'?(car.ori==='T'?zc+.3:zc+.5):bayZ;
  const CH=MWCH.build(car,{topF:Math.max(top(afz),Math.min(top(afz)+.3,S.gdz(afz))),gc,hw,W,L,tF,tR,afz,arz,zf,zr,wxF:hw-tF.w/2-.015,wxR:hw-tR.w/2-.015,eZ:eZc,exX,zc,fuelZ,ubel});
+ yield;
  for(const k in CH.anchors) anchors[k]=CH.anchors[k];
  const interX=merge(inter),interF=merge(inter.concat(cardP)),trimX=merge(trim.concat(dark,B.wiper)),trimF=merge(trim.concat(dark,B.wiper,B.bladeD)),doorZ=[dz0,dRear];
  return (GEO[car.id]={S,nTranches:S.nTranches,ch:CH,paint:merge(paint),dark:vide(),trim:trimF,trimX,interX,chrome:merge(chrome),glass:merge(glass),head:fondre(merge(head),merge(chrome.map(c=>c.clone()))),
@@ -1101,7 +1107,9 @@ MW.on('tick',dt=>{if(++nf0%3===0) track();if(nf0%6===0) lodCars();pumpPrep(dt);}
 MW.on('minute',()=>{try{setNight(!!MW.isNight());}catch(e){}});
 MW.on('start',()=>{try{setNight(!!MW.isNight());}catch(e){}});
 
-const api={list:CARS,ENG,get:GET,ids:()=>CARS.map(c=>c.id),byCat,pool,pick,tuple,label,toS,checkS,applies,partName,partPrice,oilL:c=>GET(c).eng.oilL,
+/* [chargement] MWCARS.prepGeo(id) : générateur, prépare la géométrie d'un modèle en trois tranches avant MW.carMesh */
+const prepGeo=function*(id){const c=GET(id);if(c&&!GEO[c.id]) yield* buildGeoGen(c);};
+const api={prepGeo,list:CARS,ENG,get:GET,ids:()=>CARS.map(c=>c.id),byCat,pool,pick,tuple,label,toS,checkS,applies,partName,partPrice,oilL:c=>GET(c).eng.oilL,
  fullName,engineMesh,buildBay,bayBuilt,anchor,anchorWorld,setPlate,build:makeCar,geo:buildGeo,POOL,
  dims:c=>{c=GET(c);return c?{L:c.L,W:c.W,H:c.H,WB:c.WB}:null;},
  /* termine tout de suite la préparation à l'avance (moteurs des voitures proches, programmes de la baie) : outil de test, le jeu la fait image par image */

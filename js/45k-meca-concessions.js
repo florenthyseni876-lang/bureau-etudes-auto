@@ -238,7 +238,9 @@ const MWK = (() => {
         label: () => { const a = MWDEAL.parking(cid)[i]; return a ? 'Occasion · ' + MWDEAL.nomOffre(a) + ' · ' + MW.fmt(a.prix) : ''; },
         when: () => !!(pl.entry && MWDEAL.parking(cid)[i]), use: () => MWDEAL.open(z, 'occ') });
     });
-    return e.places.map((pl, i) => () => { poser(cid, i); pl.construit = true; });
+    /* une fonction de cuisson par place ; f.model : le modèle du jour, dont la géométrie peut être préparée à l'avance (D.H.prep) */
+    const par = MWDEAL.parking(cid);
+    return e.places.map((pl, i) => { const f = () => { poser(cid, i); pl.construit = true; }; f.model = par[i] ? par[i].model : null; return f; });
   };
   /* suivi du stock : une place mise à jour par image */
   const file = [];
@@ -394,11 +396,13 @@ const MWK = (() => {
         const lx = sx0 + Sw * (i + 0.5) / hall.length, lz = zb0 + Bd / 2 + (i % 2 ? 1 : -1);
         pl.cyl(2.75, 2.75, 0.14, 28, lx, 0.23, lz, 0xdadadf);                              /* estrade */
         const q = R.w(lx, lz);
+        yield* D.H.prep(hall[i].model);                                                    /* géométrie en trois tranches */
         if (D.H.cuireVoiture(b, hall[i], q[0], q[1], R.out + (i % 2 ? -0.6 : 0.6))) e.neuves++;
         yield { p: 0.72, lourd: true, t: 'Concessions : ' + c.court + ' (hall)' };
       }
       for (let i = 0; i < expo.length; i++) {
         const lx = sx0 + Sw * (i + 0.5) / expo.length, lz = 6.6, q = R.w(lx, lz);
+        yield* D.H.prep(expo[i].model);
         if (D.H.cuireVoiture(b, expo[i], q[0], q[1], R.out)) {
           e.neuves++;
           colL(lx - 1.05, lz - 2.4, lx + 1.05, lz + 2.4);
@@ -428,7 +432,11 @@ const MWK = (() => {
       const pas = (P.ax1 - P.ax0) / c.occ.P;
       for (let i = 0; i < c.occ.P; i++) { const q = R.w(P.ax0 + pas * (i + 0.5), 8.2); places.push({ x: q[0], z: q[1], ry: R.out }); }
     }
-    for (const f of api.places(L.id, places, { U: ctx.U })) { f(); yield { p: 0.72, lourd: true, t: 'Concessions : ' + c.court + ' (occasions)' }; }
+    for (const f of api.places(L.id, places, { U: ctx.U })) {
+      yield* D.H.prep(f.model);
+      f();
+      yield { p: 0.72, lourd: true, t: 'Concessions : ' + c.court + ' (occasions)' };
+    }
     e.construit = true;
   }
 
@@ -448,7 +456,14 @@ const MWK = (() => {
   const VENDEURS = [];
   let tAcc = 0;
   MW.on('tick', dt => {
-    if (file.length) { const [cid, i] = file.shift(); try { poser(cid, i); } catch (err) { console.error('Concession : ' + err); } }
+    /* une étape par image : préparation de la géométrie (trois tranches), puis la voiture posée */
+    if (file.length) {
+      const t = file[0];
+      try {
+        if (!t[2]) { const a = MWDEAL.parking(t[0])[t[1]]; t[2] = D.H.prep(a ? a.model : null); }
+        if (t[2].next().done) { file.shift(); poser(t[0], t[1]); }
+      } catch (err) { file.shift(); console.error('Concession : ' + err); }
+    }
     tAcc += dt;
     if (tAcc < 0.5 || !MW.S) return;
     tAcc = 0;
