@@ -256,7 +256,10 @@ function garage(z){
   if(tbl==='turn'){const dl=det('plain');dl.cyl(2.4,2.5,.12,24,p.x,.16,p.z,0x1c1c20);dl.cyl(2.2,2.2,.02,24,p.x,.23,p.z,0x8a6a2a);}
   else if(tbl==='podium'){const dl=det('plain');dl.box(2.8,.2,5.6,p.x,.2,p.z,0x1a1a1c);dl.box(2.8,.03,.4,p.x,.32,p.z-2.6,0xc01818);}
   else{det('plain').cyl(2.4,2.4,.04,24,p.x,.12,p.z,0xcfd8e4);}
-  const y0=tbl?.2:.0;cuisson.push(()=>H.bakeCar({kind,color},p.x,p.z,ryO,'detail'));   /* [chargement] cuite plus tard, une voiture par tranche */
+  /* [chargement] cuite plus tard, une voiture par tranche ; le modèle est tiré tout de suite pour préparer sa géométrie avant */
+  const fiche=typeof MWCARS!=='undefined'?MWCARS.pick(['citadine','berline','suv','utilitaire','sport'].includes(kind)?kind:'berline'):null;
+  const opts=fiche?{model:fiche.id,color}:{kind,color};
+  const y0=tbl?.2:.0;cuisson.push(Object.assign(()=>H.bakeCar(opts,p.x,p.z,ryO,'detail'),{modele:opts.model}));
   addCol(p.x,p.z,2.6,5.4);
   // la voiture est posée sur le socle : relève la géométrie fusionnée si besoin (socle très bas)
  };
@@ -340,11 +343,11 @@ function other(z){
   hallCars.forEach((car,i)=>{
    const x=hx+(i%2?4.4:-4.4),zz=hz+(i<2?-4.6:4.6),ry=i%2?Math.PI*.85:Math.PI*1.15;
    core('plain').cyl(2.9,2.9,.2,30,x,.16,zz,0xdcdce2);                                   /* estrade */
-   cuisson.push(()=>{if(H.bakeCar({model:car.model,color:car.color},x,zz,ry,'core')){   /* [chargement] cuite plus tard, une par tranche */   /* couche « core » : visibles même en qualité basse */
+   cuisson.push(Object.assign(()=>{if(H.bakeCar({model:car.model,color:car.color},x,zz,ry,'core')){   /* [chargement] cuite plus tard, une par tranche */   /* couche « core » : visibles même en qualité basse */
     addCol(x,zz,2.1,4.8);
     const nom=MWCARS.get(car.model)?MWCARS.fullName(MWCARS.get(car.model)):'';
     MW.addInteract({id:'deal:neuf'+i,x:x,z:zz+(i<2?3.4:-3.4),r:2.8,label:'Voir les voitures neuves · '+nom,use:()=>MWDEAL.open(z,'neuf')});
-   }});
+   }},{modele:car.model}));
   });
   const ox=z.x-9,oz=z.z+z.d/2+7;                                                          /* parking des occasions */
   core('gravel').box(34,.06,13,z.x,.03,oz+1,0xffffff);
@@ -389,7 +392,9 @@ function other(z){
 yield {p:.66,t:'Entrées des bâtiments'};
 for(const z of zones) if(z.type!=='garage'&&z.type!=='terrain'&&!z.region){other(z);yield {p:.68,t:'Entrées : '+z.court};}
 yield {p:.69,t:'Voitures exposées',lourd:true};   /* [chargement] chaque voiture cuite (≈ 50 à 90 ms) commence sa propre tranche */
-for(const f of cuisson){f();yield {p:.7,t:'Voitures exposées',lourd:true};}
+for(const f of cuisson){   /* f.modele : modèle à préparer avant (nom, ou fonction qui le donne au moment voulu) */
+ yield* H.preparerVoiture(typeof f.modele==='function'?f.modele():f.modele,'Voitures exposées : géométrie');
+ f();yield {p:.7,t:'Voitures exposées',lourd:true};}
 yield {p:.73,t:'Terrain industriel'};
 
 /* ═══════ Terrain industriel à vendre ═══════ */

@@ -238,7 +238,9 @@ const MWK = (() => {
         label: () => { const a = MWDEAL.parking(cid)[i]; return a ? 'Occasion · ' + MWDEAL.nomOffre(a) + ' · ' + MW.fmt(a.prix) : ''; },
         when: () => !!(pl.entry && MWDEAL.parking(cid)[i]), use: () => MWDEAL.open(z, 'occ') });
     });
-    return e.places.map((pl, i) => () => { poser(cid, i); pl.construit = true; });
+    /* f.modele() : modèle de l'occasion du jour, pour préparer sa géométrie avant (js/45b H.preparerVoiture) */
+    return e.places.map((pl, i) => Object.assign(() => { poser(cid, i); pl.construit = true; },
+      { modele: () => { const a = MWDEAL.parking(cid)[i]; return a ? a.model : null; } }));
   };
   /* suivi du stock : une place mise à jour par image */
   const file = [];
@@ -394,11 +396,13 @@ const MWK = (() => {
         const lx = sx0 + Sw * (i + 0.5) / hall.length, lz = zb0 + Bd / 2 + (i % 2 ? 1 : -1);
         pl.cyl(2.75, 2.75, 0.14, 28, lx, 0.23, lz, 0xdadadf);                              /* estrade */
         const q = R.w(lx, lz);
+        yield* D.H.preparerVoiture(hall[i].model, 'Concessions : ' + c.court + ' (géométrie)');
         if (D.H.cuireVoiture(b, hall[i], q[0], q[1], R.out + (i % 2 ? -0.6 : 0.6))) e.neuves++;
         yield { p: 0.72, lourd: true, t: 'Concessions : ' + c.court + ' (hall)' };
       }
       for (let i = 0; i < expo.length; i++) {
         const lx = sx0 + Sw * (i + 0.5) / expo.length, lz = 6.6, q = R.w(lx, lz);
+        yield* D.H.preparerVoiture(expo[i].model, 'Concessions : ' + c.court + ' (géométrie)');
         if (D.H.cuireVoiture(b, expo[i], q[0], q[1], R.out)) {
           e.neuves++;
           colL(lx - 1.05, lz - 2.4, lx + 1.05, lz + 2.4);
@@ -428,7 +432,11 @@ const MWK = (() => {
       const pas = (P.ax1 - P.ax0) / c.occ.P;
       for (let i = 0; i < c.occ.P; i++) { const q = R.w(P.ax0 + pas * (i + 0.5), 8.2); places.push({ x: q[0], z: q[1], ry: R.out }); }
     }
-    for (const f of api.places(L.id, places, { U: ctx.U })) { f(); yield { p: 0.72, lourd: true, t: 'Concessions : ' + c.court + ' (occasions)' }; }
+    for (const f of api.places(L.id, places, { U: ctx.U })) {
+      yield* D.H.preparerVoiture(f.modele(), 'Concessions : ' + c.court + ' (géométrie)');
+      f();
+      yield { p: 0.72, lourd: true, t: 'Concessions : ' + c.court + ' (occasions)' };
+    }
     e.construit = true;
   }
 

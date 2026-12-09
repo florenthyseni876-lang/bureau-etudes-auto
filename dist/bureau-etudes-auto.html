@@ -14587,6 +14587,8 @@ return {build,mat,unitGeo,ids:IDS,VB};
      MWCARS.tuple(car)                [marque, « modèle + moteur », kind, id] (forme des anciens MODELS de js/41)
      MWCARS.label(car, {year, km})    « Renault Clio IV 1.5 dCi 90 · 2016 · 128 400 km »
      MWCARS.fullName(car)             « Clio IV » (modèle + génération)
+     MWCARS.preparer(id)              générateur : calcule la géométrie d'un modèle en deux étapes (carrosserie, puis le reste), pour le
+                                      chargement par tranches ; ensuite MW.carMesh de ce modèle ne coûte plus que quelques ms
    Fiche : {id, cat, mk (marque), mo (modèle), gen (génération), y0,y1 (années de production), body ('hatch','mini','sedan','wagon','suv',
      'van','coupe','mid','rear'), kind, doors, L,W,H,WB (m), mass (kg), drive ('fwd'|'rwd'|'awd'), gb ('man'|'auto'|'dct'|'ev'), gears,
      tyre:'195/55 R16' (+ tyreR si pneus différents à l'arrière), brk:{f:'disc'|'vent',fd,r:'drum'|'disc'|'vent',rd} (Ø en mm),
@@ -15083,13 +15085,27 @@ function vide(){
  g.setAttribute('position',new T.Float32BufferAttribute([],3));
  return g;
 }
+/* carrosserie calculée d'avance par preparer() (moitié du coût d'un modèle neuf), reprise puis oubliée par buildGeo */
+const CORPS={};
+function carrosserie(car){
+ if(CORPS[car.id]) return CORPS[car.id];
+ const L=car.L,W=car.W,H=car.H,WB=car.WB,hw=W/2,zf=L/2,zr=-L/2,gc=car.gc;
+ const tF=parseTyre(car.tyre),tR=parseTyre(car.tyreR||car.tyre);
+ const afz=zf-car.of,arz=afz-WB;
+ return (CORPS[car.id]=MWBODY.build(car,{L,W,H,WB,hw,zf,zr,gc,tF,tR,afz,arz}));}
+/* [chargement] prépare la géométrie d'un modèle en deux temps (carrosserie, puis dessous, intérieur et fusion) : le chargement
+   par tranches (js/40) fait chaque moitié dans sa propre tranche au lieu d'une seule étape de 50 à 150 ms */
+function* preparer(id){
+ const car=GET(id);if(!car||GEO[car.id]) return;
+ carrosserie(car);yield;
+ buildGeo(car);}
 function buildGeo(car){
  if(GEO[car.id]) return GEO[car.id];
  const L=car.L,W=car.W,H=car.H,WB=car.WB,hw=W/2,zf=L/2,zr=-L/2,gc=car.gc;
  const tF=parseTyre(car.tyre),tR=parseTyre(car.tyreR||car.tyre);
  const afz=zf-car.of,arz=afz-WB;
  /* extérieur (coque, habitacle, vitres, feux, calandre, rétroviseurs, capot…) : js/44b-meca-carrosserie.js */
- const B=MWBODY.build(car,{L,W,H,WB,hw,zf,zr,gc,tF,tR,afz,arz});
+ const B=carrosserie(car);delete CORPS[car.id];
  const S=B.S,{top,yb,yfl,endF,roofY,gz,zc,zrb,zRf,zRr,hb,hn,sill,doorTop,dz0,dRear,ybw,winTop,sideX,zS,zE,handleZ}=S;
  const {lidLo,lidHi,pivY,hLen,rearLid,fuelX,fuelZ,exX,headPos,tailPos,wiperPos,plateF,plateR}=S;
  const {paint,dark,trim,chrome,glass,head,tail,amber}=B,inter=[],steel=[],ubel=[];
@@ -15680,7 +15696,7 @@ MW.on('minute',()=>{try{setNight(!!MW.isNight());}catch(e){}});
 MW.on('start',()=>{try{setNight(!!MW.isNight());}catch(e){}});
 
 const api={list:CARS,ENG,get:GET,ids:()=>CARS.map(c=>c.id),byCat,pool,pick,tuple,label,toS,checkS,applies,partName,partPrice,oilL:c=>GET(c).eng.oilL,
- fullName,engineMesh,buildBay,bayBuilt,anchor,anchorWorld,setPlate,build:makeCar,geo:buildGeo,POOL,
+ fullName,engineMesh,buildBay,bayBuilt,anchor,anchorWorld,setPlate,build:makeCar,geo:buildGeo,preparer,POOL,
  dims:c=>{c=GET(c);return c?{L:c.L,W:c.W,H:c.H,WB:c.WB}:null;},
  /* termine tout de suite la préparation à l'avance (moteurs des voitures proches, programmes de la baie) : outil de test, le jeu la fait image par image */
  prechauffer:()=>{for(const [id,job] of [...PREP]){let r;do{r=job.next();}while(!r.done);PREP.delete(id);}
@@ -16908,7 +16924,7 @@ D.precompileSteps=function*(){
   try{R.compile(faux,cam);}catch(e){console.error('Précompilation : '+e);return;}
   yield {p:.86+.08*i/lots.length,t:'Préparation de l\'affichage'};}
  let k=0;
- for(const t of tex){if(R.initTexture) try{R.initTexture(t);}catch(e){}if(++k%2===0) yield {p:.94+.05*k/tex.size,t:'Textures'};}};
+ for(const t of tex){if(R.initTexture) try{R.initTexture(t);}catch(e){}yield {p:.94+.05*(++k)/tex.size,t:'Textures',lourd:true};}};   /* une texture par tranche : les grandes coûtent jusqu'à 60 ms */
 D.groups=()=>groups;D.Q=Q;
 D.tick=()=>{if((++fixN)%12===0&&CX) D.fix(CX.scene);};
 /* le décor est un point d'accroche du socle */
@@ -17600,7 +17616,14 @@ function bakeCar(opts,x,z,ry,layer){
  let g=null;const gr=D.group(B=>{g=cuireVoiture(B('car'),opts,x,z,ry);});if(!g) return null;
  (D.parked||(D.parked=[])).push({g:gr,x,z,layer:layer||'detail'});
  return g;}
-H.cuireObjet=cuireObjet;H.cuireVoiture=cuireVoiture;
+/* [chargement] avant de cuire une voiture d'un modèle encore jamais construit : sa géométrie est préparée en deux tranches
+   (MWCARS.preparer : carrosserie, puis le reste) ; la cuisson qui suit ne coûte alors que quelques ms. t : libellé de l'étape */
+function* preparerVoiture(model,t){
+ if(!model||typeof MWCARS==='undefined'||!MWCARS.preparer) return;
+ let n=0;
+ for(const _ of MWCARS.preparer(model)){n++;yield {p:.7,t,lourd:true};}
+ if(n) yield {p:.7,t,lourd:true};}
+H.cuireObjet=cuireObjet;H.cuireVoiture=cuireVoiture;H.preparerVoiture=preparerVoiture;
 H.bakeCar=bakeCar;
 /* Voiture garée de la rue : carrosserie simplifiée du modèle (js/53c) fusionnée dans le décor, peinture unie, vitres sombres, phares,
    feux arrière et quatre roues. Renvoie le gabarit du modèle {L, W, …} (pour le collider) ou null. */
@@ -18065,7 +18088,10 @@ function garage(z){
   if(tbl==='turn'){const dl=det('plain');dl.cyl(2.4,2.5,.12,24,p.x,.16,p.z,0x1c1c20);dl.cyl(2.2,2.2,.02,24,p.x,.23,p.z,0x8a6a2a);}
   else if(tbl==='podium'){const dl=det('plain');dl.box(2.8,.2,5.6,p.x,.2,p.z,0x1a1a1c);dl.box(2.8,.03,.4,p.x,.32,p.z-2.6,0xc01818);}
   else{det('plain').cyl(2.4,2.4,.04,24,p.x,.12,p.z,0xcfd8e4);}
-  const y0=tbl?.2:.0;cuisson.push(()=>H.bakeCar({kind,color},p.x,p.z,ryO,'detail'));   /* [chargement] cuite plus tard, une voiture par tranche */
+  /* [chargement] cuite plus tard, une voiture par tranche ; le modèle est tiré tout de suite pour préparer sa géométrie avant */
+  const fiche=typeof MWCARS!=='undefined'?MWCARS.pick(['citadine','berline','suv','utilitaire','sport'].includes(kind)?kind:'berline'):null;
+  const opts=fiche?{model:fiche.id,color}:{kind,color};
+  const y0=tbl?.2:.0;cuisson.push(Object.assign(()=>H.bakeCar(opts,p.x,p.z,ryO,'detail'),{modele:opts.model}));
   addCol(p.x,p.z,2.6,5.4);
   // la voiture est posée sur le socle : relève la géométrie fusionnée si besoin (socle très bas)
  };
@@ -18149,11 +18175,11 @@ function other(z){
   hallCars.forEach((car,i)=>{
    const x=hx+(i%2?4.4:-4.4),zz=hz+(i<2?-4.6:4.6),ry=i%2?Math.PI*.85:Math.PI*1.15;
    core('plain').cyl(2.9,2.9,.2,30,x,.16,zz,0xdcdce2);                                   /* estrade */
-   cuisson.push(()=>{if(H.bakeCar({model:car.model,color:car.color},x,zz,ry,'core')){   /* [chargement] cuite plus tard, une par tranche */   /* couche « core » : visibles même en qualité basse */
+   cuisson.push(Object.assign(()=>{if(H.bakeCar({model:car.model,color:car.color},x,zz,ry,'core')){   /* [chargement] cuite plus tard, une par tranche */   /* couche « core » : visibles même en qualité basse */
     addCol(x,zz,2.1,4.8);
     const nom=MWCARS.get(car.model)?MWCARS.fullName(MWCARS.get(car.model)):'';
     MW.addInteract({id:'deal:neuf'+i,x:x,z:zz+(i<2?3.4:-3.4),r:2.8,label:'Voir les voitures neuves · '+nom,use:()=>MWDEAL.open(z,'neuf')});
-   }});
+   }},{modele:car.model}));
   });
   const ox=z.x-9,oz=z.z+z.d/2+7;                                                          /* parking des occasions */
   core('gravel').box(34,.06,13,z.x,.03,oz+1,0xffffff);
@@ -18198,7 +18224,9 @@ function other(z){
 yield {p:.66,t:'Entrées des bâtiments'};
 for(const z of zones) if(z.type!=='garage'&&z.type!=='terrain'&&!z.region){other(z);yield {p:.68,t:'Entrées : '+z.court};}
 yield {p:.69,t:'Voitures exposées',lourd:true};   /* [chargement] chaque voiture cuite (≈ 50 à 90 ms) commence sa propre tranche */
-for(const f of cuisson){f();yield {p:.7,t:'Voitures exposées',lourd:true};}
+for(const f of cuisson){   /* f.modele : modèle à préparer avant (nom, ou fonction qui le donne au moment voulu) */
+ yield* H.preparerVoiture(typeof f.modele==='function'?f.modele():f.modele,'Voitures exposées : géométrie');
+ f();yield {p:.7,t:'Voitures exposées',lourd:true};}
 yield {p:.73,t:'Terrain industriel'};
 
 /* ═══════ Terrain industriel à vendre ═══════ */
@@ -21990,7 +22018,9 @@ const MWK = (() => {
         label: () => { const a = MWDEAL.parking(cid)[i]; return a ? 'Occasion · ' + MWDEAL.nomOffre(a) + ' · ' + MW.fmt(a.prix) : ''; },
         when: () => !!(pl.entry && MWDEAL.parking(cid)[i]), use: () => MWDEAL.open(z, 'occ') });
     });
-    return e.places.map((pl, i) => () => { poser(cid, i); pl.construit = true; });
+    /* f.modele() : modèle de l'occasion du jour, pour préparer sa géométrie avant (js/45b H.preparerVoiture) */
+    return e.places.map((pl, i) => Object.assign(() => { poser(cid, i); pl.construit = true; },
+      { modele: () => { const a = MWDEAL.parking(cid)[i]; return a ? a.model : null; } }));
   };
   /* suivi du stock : une place mise à jour par image */
   const file = [];
@@ -22146,11 +22176,13 @@ const MWK = (() => {
         const lx = sx0 + Sw * (i + 0.5) / hall.length, lz = zb0 + Bd / 2 + (i % 2 ? 1 : -1);
         pl.cyl(2.75, 2.75, 0.14, 28, lx, 0.23, lz, 0xdadadf);                              /* estrade */
         const q = R.w(lx, lz);
+        yield* D.H.preparerVoiture(hall[i].model, 'Concessions : ' + c.court + ' (géométrie)');
         if (D.H.cuireVoiture(b, hall[i], q[0], q[1], R.out + (i % 2 ? -0.6 : 0.6))) e.neuves++;
         yield { p: 0.72, lourd: true, t: 'Concessions : ' + c.court + ' (hall)' };
       }
       for (let i = 0; i < expo.length; i++) {
         const lx = sx0 + Sw * (i + 0.5) / expo.length, lz = 6.6, q = R.w(lx, lz);
+        yield* D.H.preparerVoiture(expo[i].model, 'Concessions : ' + c.court + ' (géométrie)');
         if (D.H.cuireVoiture(b, expo[i], q[0], q[1], R.out)) {
           e.neuves++;
           colL(lx - 1.05, lz - 2.4, lx + 1.05, lz + 2.4);
@@ -22180,7 +22212,11 @@ const MWK = (() => {
       const pas = (P.ax1 - P.ax0) / c.occ.P;
       for (let i = 0; i < c.occ.P; i++) { const q = R.w(P.ax0 + pas * (i + 0.5), 8.2); places.push({ x: q[0], z: q[1], ry: R.out }); }
     }
-    for (const f of api.places(L.id, places, { U: ctx.U })) { f(); yield { p: 0.72, lourd: true, t: 'Concessions : ' + c.court + ' (occasions)' }; }
+    for (const f of api.places(L.id, places, { U: ctx.U })) {
+      yield* D.H.preparerVoiture(f.modele(), 'Concessions : ' + c.court + ' (géométrie)');
+      f();
+      yield { p: 0.72, lourd: true, t: 'Concessions : ' + c.court + ' (occasions)' };
+    }
     e.construit = true;
   }
 

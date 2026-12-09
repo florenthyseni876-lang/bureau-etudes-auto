@@ -260,7 +260,14 @@ function bakeCar(opts,x,z,ry,layer){
  let g=null;const gr=D.group(B=>{g=cuireVoiture(B('car'),opts,x,z,ry);});if(!g) return null;
  (D.parked||(D.parked=[])).push({g:gr,x,z,layer:layer||'detail'});
  return g;}
-H.cuireObjet=cuireObjet;H.cuireVoiture=cuireVoiture;
+/* [chargement] avant de cuire une voiture d'un modèle encore jamais construit : sa géométrie est préparée en deux tranches
+   (MWCARS.preparer : carrosserie, puis le reste) ; la cuisson qui suit ne coûte alors que quelques ms. t : libellé de l'étape */
+function* preparerVoiture(model,t){
+ if(!model||typeof MWCARS==='undefined'||!MWCARS.preparer) return;
+ let n=0;
+ for(const _ of MWCARS.preparer(model)){n++;yield {p:.7,t,lourd:true};}
+ if(n) yield {p:.7,t,lourd:true};}
+H.cuireObjet=cuireObjet;H.cuireVoiture=cuireVoiture;H.preparerVoiture=preparerVoiture;
 H.bakeCar=bakeCar;
 /* Voiture garée de la rue : carrosserie simplifiée du modèle (js/53c) fusionnée dans le décor, peinture unie, vitres sombres, phares,
    feux arrière et quatre roues. Renvoie le gabarit du modèle {L, W, …} (pour le collider) ou null. */

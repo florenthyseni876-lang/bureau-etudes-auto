@@ -15,6 +15,8 @@
      MWCARS.tuple(car)                [marque, « modèle + moteur », kind, id] (forme des anciens MODELS de js/41)
      MWCARS.label(car, {year, km})    « Renault Clio IV 1.5 dCi 90 · 2016 · 128 400 km »
      MWCARS.fullName(car)             « Clio IV » (modèle + génération)
+     MWCARS.preparer(id)              générateur : calcule la géométrie d'un modèle en deux étapes (carrosserie, puis le reste), pour le
+                                      chargement par tranches ; ensuite MW.carMesh de ce modèle ne coûte plus que quelques ms
    Fiche : {id, cat, mk (marque), mo (modèle), gen (génération), y0,y1 (années de production), body ('hatch','mini','sedan','wagon','suv',
      'van','coupe','mid','rear'), kind, doors, L,W,H,WB (m), mass (kg), drive ('fwd'|'rwd'|'awd'), gb ('man'|'auto'|'dct'|'ev'), gears,
      tyre:'195/55 R16' (+ tyreR si pneus différents à l'arrière), brk:{f:'disc'|'vent',fd,r:'drum'|'disc'|'vent',rd} (Ø en mm),
@@ -511,13 +513,27 @@ function vide(){
  g.setAttribute('position',new T.Float32BufferAttribute([],3));
  return g;
 }
+/* carrosserie calculée d'avance par preparer() (moitié du coût d'un modèle neuf), reprise puis oubliée par buildGeo */
+const CORPS={};
+function carrosserie(car){
+ if(CORPS[car.id]) return CORPS[car.id];
+ const L=car.L,W=car.W,H=car.H,WB=car.WB,hw=W/2,zf=L/2,zr=-L/2,gc=car.gc;
+ const tF=parseTyre(car.tyre),tR=parseTyre(car.tyreR||car.tyre);
+ const afz=zf-car.of,arz=afz-WB;
+ return (CORPS[car.id]=MWBODY.build(car,{L,W,H,WB,hw,zf,zr,gc,tF,tR,afz,arz}));}
+/* [chargement] prépare la géométrie d'un modèle en deux temps (carrosserie, puis dessous, intérieur et fusion) : le chargement
+   par tranches (js/40) fait chaque moitié dans sa propre tranche au lieu d'une seule étape de 50 à 150 ms */
+function* preparer(id){
+ const car=GET(id);if(!car||GEO[car.id]) return;
+ carrosserie(car);yield;
+ buildGeo(car);}
 function buildGeo(car){
  if(GEO[car.id]) return GEO[car.id];
  const L=car.L,W=car.W,H=car.H,WB=car.WB,hw=W/2,zf=L/2,zr=-L/2,gc=car.gc;
  const tF=parseTyre(car.tyre),tR=parseTyre(car.tyreR||car.tyre);
  const afz=zf-car.of,arz=afz-WB;
  /* extérieur (coque, habitacle, vitres, feux, calandre, rétroviseurs, capot…) : js/44b-meca-carrosserie.js */
- const B=MWBODY.build(car,{L,W,H,WB,hw,zf,zr,gc,tF,tR,afz,arz});
+ const B=carrosserie(car);delete CORPS[car.id];
  const S=B.S,{top,yb,yfl,endF,roofY,gz,zc,zrb,zRf,zRr,hb,hn,sill,doorTop,dz0,dRear,ybw,winTop,sideX,zS,zE,handleZ}=S;
  const {lidLo,lidHi,pivY,hLen,rearLid,fuelX,fuelZ,exX,headPos,tailPos,wiperPos,plateF,plateR}=S;
  const {paint,dark,trim,chrome,glass,head,tail,amber}=B,inter=[],steel=[],ubel=[];
@@ -1108,7 +1124,7 @@ MW.on('minute',()=>{try{setNight(!!MW.isNight());}catch(e){}});
 MW.on('start',()=>{try{setNight(!!MW.isNight());}catch(e){}});
 
 const api={list:CARS,ENG,get:GET,ids:()=>CARS.map(c=>c.id),byCat,pool,pick,tuple,label,toS,checkS,applies,partName,partPrice,oilL:c=>GET(c).eng.oilL,
- fullName,engineMesh,buildBay,bayBuilt,anchor,anchorWorld,setPlate,build:makeCar,geo:buildGeo,POOL,
+ fullName,engineMesh,buildBay,bayBuilt,anchor,anchorWorld,setPlate,build:makeCar,geo:buildGeo,preparer,POOL,
  dims:c=>{c=GET(c);return c?{L:c.L,W:c.W,H:c.H,WB:c.WB}:null;},
  /* termine tout de suite la préparation à l'avance (moteurs des voitures proches, programmes de la baie) : outil de test, le jeu la fait image par image */
  prechauffer:()=>{for(const [id,job] of [...PREP]){let r;do{r=job.next();}while(!r.done);PREP.delete(id);}

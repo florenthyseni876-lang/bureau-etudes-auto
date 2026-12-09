@@ -489,7 +489,7 @@ D.precompileSteps=function*(){
   try{R.compile(faux,cam);}catch(e){console.error('Précompilation : '+e);return;}
   yield {p:.86+.08*i/lots.length,t:'Préparation de l\'affichage'};}
  let k=0;
- for(const t of tex){if(R.initTexture) try{R.initTexture(t);}catch(e){}if(++k%2===0) yield {p:.94+.05*k/tex.size,t:'Textures'};}};
+ for(const t of tex){if(R.initTexture) try{R.initTexture(t);}catch(e){}yield {p:.94+.05*(++k)/tex.size,t:'Textures',lourd:true};}};   /* une texture par tranche : les grandes coûtent jusqu'à 60 ms */
 D.groups=()=>groups;D.Q=Q;
 D.tick=()=>{if((++fixN)%12===0&&CX) D.fix(CX.scene);};
 /* le décor est un point d'accroche du socle */
