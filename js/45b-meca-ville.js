@@ -261,8 +261,9 @@ function bakeCar(opts,x,z,ry,layer){
  (D.parked||(D.parked=[])).push({g:gr,x,z,layer:layer||'detail'});
  return g;}
 H.cuireObjet=cuireObjet;H.cuireVoiture=cuireVoiture;
-/* [chargement] prépare la géométrie d'un modèle en trois tranches (MWCARS.prepGeo) avant sa cuisson : yield* H.prep(id) dans un générateur */
-H.prep=function*(model){if(!model||typeof MWCARS==='undefined'||!MWCARS.prepGeo) return;for(const _ of MWCARS.prepGeo(model)) yield {p:.7,t:'Voitures exposées (préparation)',lourd:true};};
+/* [chargement] prépare la géométrie d'un modèle par tranches (MWCARS.prepGeo) avant sa cuisson : yield* H.preparerVoiture(id, libellé)
+   (appelée par js/45c et js/45k avant chaque voiture exposée ; la cuisson qui suit ne coûte alors que quelques ms) */
+H.preparerVoiture=function*(model,t){if(!model||typeof MWCARS==='undefined'||!MWCARS.prepGeo) return;for(const _ of MWCARS.prepGeo(model)) yield {p:.7,t:t||'Voitures exposées : géométrie',lourd:true};};
 H.bakeCar=bakeCar;
 /* Voiture garée de la rue : carrosserie simplifiée du modèle (js/53c) fusionnée dans le décor, peinture unie, vitres sombres, phares,
    feux arrière et quatre roues. Renvoie le gabarit du modèle {L, W, …} (pour le collider) ou null. */

@@ -495,6 +495,16 @@ D.precompileSteps=function*(){
  /* une texture par tranche (les pages d'atlas de 2 048 px coûtent plusieurs dizaines de millisecondes chacune à l'envoi) */
  for(const t of tex){if(R.initTexture) try{R.initTexture(t);}catch(e){}++k;yield {p:.94+.05*k/tex.size,t:'Textures',lourd:true};}};
 D.groups=()=>groups;D.Q=Q;
+/* [chargement] travaux différés après le premier rendu (voitures d'exposition des garages, concessions de la ville…) : D.differer(gen)
+   les fait avancer d'une étape par image, à partir de DELAI_DIFF ms après l'ouverture du mode ; D.differesFinir() les termine d'un coup
+   (tests, MWR.ensure synchrone). Une voiture cuite ici après l'assemblage du décor est rattachée à son groupe (core ou detail). */
+const DIFF=[],DELAI_DIFF=3000;let diffT0=0;
+const rattacher=n=>{if(!groups||!D.parked) return;for(let i=n;i<D.parked.length;i++){const e=D.parked[i];if(!e.g.parent) groups[e.layer||'detail'].add(e.g);}};
+D.differer=gen=>{DIFF.push(gen);};
+const pasDiffere=()=>{const g=DIFF[0];if(!g) return;const n=D.parked?D.parked.length:0;let r;try{r=g.next();}catch(e){console.error('Décor différé : '+e);r={done:true};}rattacher(n);if(r.done) DIFF.shift();};
+D.differesFinir=()=>{let k=0;while(DIFF.length&&k++<1e5) pasDiffere();};
+MW.on('open',()=>{if(!diffT0) diffT0=performance.now();});
+MW.on('tick',()=>{if(DIFF.length&&diffT0&&performance.now()-diffT0>DELAI_DIFF) pasDiffere();});
 D.tick=()=>{if((++fixN)%12===0&&CX) D.fix(CX.scene);};
 /* le décor est un point d'accroche du socle */
 MW.decor={build:D.build,buildSteps:D.buildSteps,precompileSteps:D.precompileSteps,renderer:D.renderer,frame:(dt,t,h)=>{const P=MW.player();D.frame(dt,t,h,P);D.tick();},qualityLabel:D.qualityLabel,cycleQuality:D.cycleQuality};

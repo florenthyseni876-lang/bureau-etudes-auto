@@ -1069,8 +1069,17 @@ html.phone-land .mw-speed{font-size:22px;bottom:8px}
 /* conduite (js/40v) : lignes de vitesse, vignettage, compteurs à aiguille */
 .mw-vitesse{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .mw-vignette{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 46%,transparent 52%,rgba(4,8,14,.55) 100%)}
+/* commandes tactiles de conduite (js/40e) : pédales à droite, visibles seulement au volant */
+.mw-pedales{display:none;position:absolute;right:calc(max(18px,env(safe-area-inset-right,0px)) + 160px);bottom:max(14px,env(safe-area-inset-bottom,0px));gap:14px;align-items:flex-end}
+.mw-incar .mw-pedales{display:flex}
+.mw-pedale{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;width:82px;height:112px;border-radius:14px;border:2px solid rgba(255,255,255,.7);background:rgba(10,20,35,.72);color:#fff;font-family:var(--f-d);font-size:20px;font-weight:700}
+.mw-pedale.frein{height:84px}
+.mw-pedale.gaz{background:rgba(24,96,52,.78)}
+.mw-pedale.on{background:rgba(255,255,255,.35);transform:translateY(3px)}
+html.phone-land .mw-pedales{right:calc(max(18px,env(safe-area-inset-right,0px)) + 132px);bottom:8px;gap:10px}html.phone-land .mw-pedale{width:66px;height:92px;font-size:16px}html.phone-land .mw-pedale.frein{height:70px}
 .mw-compteurs{position:absolute;right:max(14px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));width:300px;height:150px;pointer-events:none}
-html.phone-land .mw-compteurs{right:50%;transform:translateX(50%);bottom:40px;width:200px;height:100px}
+html.phone-land .mw-compteurs{right:auto;left:calc(max(18px,env(safe-area-inset-left,0px)) + 124px);transform:none;bottom:40px;width:200px;height:100px}
+@media (pointer:coarse){.mw-compteurs{right:50%;transform:translateX(50%);bottom:48px;width:240px;height:120px}} /* tactile : le coin droit est aux pédales */
 html.phone-land .mw-leg{display:none}
 
 /* ───── Mode Mécanicien — Travaux (clients, pièces, inventaire, carnet) ───── */
@@ -2973,7 +2982,7 @@ const FAMILLES={
 
 /* Cas particuliers par voiture : famille, code de la boîte. Le reste suit la fiche (nombre de rapports, type de boîte). */
 const CAS={
- golf7:['man5','MQ200'],tiguan2:['dctHum','DQ500'],octavia4:['dctSec','DQ200'],p3008:['auto','AWF8'],xc60:['auto','TG-81'],
+ golf7:['man5','MQ200'],golf4:['man5','02J'],tiguan2:['dctHum','DQ500'],octavia4:['dctSec','DQ200'],p3008:['auto','AWF8'],xc60:['auto','TG-81'],
  bmw320d:['auto','8HP'],c220d:['auto','9G-Tronic'],a4b9:['dctHum','DL382'],a6c8:['auto','8HL'],p911:['dctHum','PDK 8'],a110:['dctHum','7DCT'],
  rs3:['dctHum','DQ380'],huracan:['dctHum','LDF'],zoe:['ev','Réducteur'],mustang:['man6','Tremec TR-3160'],m3g80:['man6','Getrag 6MT'],
  cayman:['man6','Getrag 6MT'],meganers:['man6','TL8'],golfgti:['man6','MQ350'],gryaris:['man6','iMT'],clio4:['man5','JR5'],p208:['man5','BE4'],
@@ -7197,7 +7206,7 @@ const MWGMP = (() => {
       appui: r.appui || 0,
       rRoue: rRoue || api.rayon(f.tyre),
     };
-    g.rpmCouple = g.diesel || g.turbo ? 1850 : 0.62 * g.rpmPuissance;
+    g.rpmCouple = e.rpmNm || (g.diesel || g.turbo ? 1850 : 0.62 * g.rpmPuissance);   /* régime de couple maxi de la fiche s'il est connu */
     g.passage = BOITES[g.boite].passage;
     g.coupure = BOITES[g.boite].coupure;
     g.inertie = ev ? 0.06 : clamp(0.12 * Math.pow((e.ccm || 1600) / 1600, 0.7), 0.07, 0.3) * (r.volantAllege ? 0.75 : 1);
@@ -7213,6 +7222,11 @@ const MWGMP = (() => {
     const dernier = g.rpmPuissance * RAD / g.vHaut / demul;
     if (ev) {
       g.rapports = [g.rouge * RAD / (g.vHaut * 1.02)];
+      return g;
+    }
+    if (f.rapports && f.pont && f.rapports.length === n) {
+      /* étagement réel de la fiche (js/44) : démultiplication globale = rapport × pont ÷ rayon de roue */
+      g.rapports = f.rapports.map(k => k * f.pont / g.rRoue / demul);
       return g;
     }
     const premier = g.rouge * RAD / (g.vHaut * g.rouge / g.rpmPuissance * (n >= 7 ? 0.2 : 0.22)) / demul;
@@ -7384,6 +7398,7 @@ window.__mwgmp = MWGMP;
 const MWPHYS = (() => {
   const G = 9.81;
   const MOTRICITE = 1.15;
+  const COUPURE_MAXI = 0.35;   /* l'anti-patinage ne retire jamais plus de 35 % de la demande du pied */
   const api = {};
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -7465,7 +7480,7 @@ const MWPHYS = (() => {
       raideur: 11 * clamp(reglages.turn, 0.7, 1.8),
       sousVirage: 1.18,   /* l'essieu arrière est un peu plus raide : la voiture sous-vire (stable) à la limite */
       traction,
-      deltaMax: 0.56,
+      deltaMax: Math.atan(WB / clamp(1.25 + 1.4 * WB, 4.6, 5.3)),   /* rayon de braquage mesuré au pas : 5 à 5,6 m, comme les vraies */
     };
   };
 
@@ -7535,10 +7550,15 @@ const MWPHYS = (() => {
 
   /* anti-patinage (aides) : l'essieu moteur ne reçoit que l'adhérence que le virage lui laisse (cercle d'adhérence) ;
      on accélère donc en courbe tant que les pneus ont de la marge, et toujours au moins un peu (aucun blocage) */
-  function plafondAntiPatinage(limite, fyDemande) {
+  function plafondAntiPatinage(limite, fyDemande, demande, glisse) {
     const reste = Math.sqrt(Math.max(0, limite * limite - fyDemande * fyDemande));
-    return Math.max(reste * 0.98, 0.3 * limite);
+    /* tant que les pneus de l'essieu tiennent, l'aide ne retire jamais plus de 35 % de ce que les roues peuvent passer ;
+       elle ne coupe davantage que si l'essieu glisse vraiment (glisse 0 → 1 au-delà de l'angle de saturation) */
+    const plancher = (1 - COUPURE_MAXI) * Math.min(demande, limite) * (1 - glisse);
+    return Math.max(reste * 0.98, plancher);
   }
+  /* glisse réelle d'un essieu : 0 tant que l'angle de dérive reste sous la saturation des pneus, 1 bien au-delà */
+  const glisseEssieu = (alpha, raideur, mu) => clamp((Math.abs(alpha) * raideur / mu - 1) / 0.6, 0, 1);
 
   /* un sous-pas d'intégration (h court : 4 ms) */
   function sousPas(s, p, entree, h) {
@@ -7547,9 +7567,10 @@ const MWPHYS = (() => {
     const sens = u >= -0.2 ? 1 : -1;
     const aides = entree.aides !== false;
 
-    /* braquage : cible dépendant de la vitesse, vitesse de rotation des roues limitée */
-    /* à pleine butée, l'accélération latérale visée reste proche de l'adhérence (≈ 0,8 g) à toutes les vitesses */
-    const deltaMax = p.deltaMax * p.mu / (1 + Math.pow(vitesseAbs / 7, 2));
+    /* braquage : butée géométrique à l'arrêt (rayon réel), puis angle réduit avec la vitesse pour qu'à pleine butée
+       l'accélération latérale visée reste un peu sous l'adhérence (≈ 85 %) : on tourne fort sans décrocher */
+    const vBraquage2 = 0.85 * p.mu * G * p.WB / p.deltaMax;
+    const deltaMax = p.deltaMax / (1 + vitesseAbs * vitesseAbs / vBraquage2);
     suivreVolant(s, entree, h);
     const cible = -s.volant * deltaMax;
     const pas = (Math.abs(cible) < Math.abs(s.steer) ? 4.5 : 3) * h / (1 + vitesseAbs / 25);
@@ -7585,12 +7606,17 @@ const MWPHYS = (() => {
       let plafondAv = motricite * muEffectif * fzAvant;
       let plafondAr = motricite * muArriere * fzArriere;
       if (aides && moteur.f > 0) {
-        /* adhérence latérale nécessaire : celle du virage demandé par le volant, ou celle déjà utilisée si elle est plus grande */
+        /* adhérence latérale nécessaire : celle du virage demandé par le volant, ou celle déjà utilisée si elle est plus grande ;
+           à très basse vitesse (manœuvre), seul le virage demandé compte : la dérive des pneus n'y a pas de sens */
         const ayVoulue = u * u * Math.abs(Math.tan(delta)) / (p.WB * (1 + 0.0009 * u * u));
-        const fyAv = Math.max(Math.abs(forceLaterale(p.raideur, fzAvant, alphaAvant, 0, muEffectif)), p.m * ayVoulue * p.b / p.WB);
-        const fyAr = Math.max(Math.abs(forceLaterale(p.raideur * p.sousVirage, fzArriere, alphaArriere, 0, muArriere)), p.m * ayVoulue * p.a / p.WB);
-        plafondAv = Math.min(plafondAv, motricite * plafondAntiPatinage(muEffectif * fzAvant, fyAv));
-        plafondAr = Math.min(plafondAr, motricite * plafondAntiPatinage(muArriere * fzArriere, fyAr));
+        const dynamique = lisse(1.5, 4, vitesseAbs);
+        const fyAv = Math.max(dynamique * Math.abs(forceLaterale(p.raideur, fzAvant, alphaAvant, 0, muEffectif)), p.m * ayVoulue * p.b / p.WB);
+        const fyAr = Math.max(dynamique * Math.abs(forceLaterale(p.raideur * p.sousVirage, fzArriere, alphaArriere, 0, muArriere)),
+          p.m * ayVoulue * p.a / p.WB);
+        const glisseAv = dynamique * glisseEssieu(alphaAvant, p.raideur, muEffectif);
+        const glisseAr = dynamique * glisseEssieu(alphaArriere, p.raideur * p.sousVirage, muArriere);
+        plafondAv = Math.min(plafondAv, motricite * plafondAntiPatinage(muEffectif * fzAvant, fyAv, Math.abs(moteur.f) * rep[0] / motricite, glisseAv));
+        plafondAr = Math.min(plafondAr, motricite * plafondAntiPatinage(muArriere * fzArriere, fyAr, Math.abs(moteur.f) * rep[1] / motricite, glisseAr));
       }
       const signe = Math.sign(moteur.f);
       fxAvant = signe * Math.min(Math.abs(moteur.f) * rep[0], plafondAv);
@@ -7614,7 +7640,10 @@ const MWPHYS = (() => {
 
     const cd = Math.cos(delta);
     const sd = Math.sin(delta);
-    const forceAvantX = fxAvant * cd - fyAvant * sd;
+    /* à l'arrêt et en manœuvre, les roues braquées roulent sans dériver : leur force latérale ne doit pas freiner la voiture
+       (sinon, volant à fond, une traction ne démarre pas) */
+    const freinDerive = lisse(1, 4, vitesseAbs);
+    const forceAvantX = fxAvant * cd - fyAvant * sd * freinDerive;
     const forceAvantY = fyAvant * cd + fxAvant * sd;
     /* inertie des pièces qui tournent : elle freine les changements de vitesse, pas les virages */
     const masseLongi = p.m + (moteur.moteur || entree.gaz >= -0.05 ? moteur.masse : 0);
@@ -8146,6 +8175,8 @@ window.__mwphys = MWPHYS;
                         conduite de la voiture du joueur, réglée par js/58 (tuning) selon les pièces montées (voir js/40p et js/40m)
    MW.carSpec()         gabarit physique de la voiture du joueur (MWPHYS.spec) ; MW.carDyn() : état dynamique {ax, ay, slip, steer, u, w, r,
                         rpm, rapport, passage, gaz, choc, inCar} (lecture seule : ressenti, son, compteurs)
+   MW.entreeConduite    {volant (−1..1), gaz, frein (0..1), frainMain, pedale (pédale tactile enfoncée)} : commandes de conduite d'un autre module (js/40e : pédales
+                        tactiles, manette), ajoutées au clavier et au joystick quand le joueur est au volant
    MW.camVoiture        accroche facultative (js/40v) : fonction (cam, dt, dejaPlacee) appelée chaque image au volant ; si elle renvoie vrai,
                         elle a placé la caméra (sinon : caméra de poursuite par défaut)
    MW.walls             colliders [x0,z0,x1,z1] (w._v : mobile ; w.seg : segment épais, contact par MW.segPush) ;
@@ -8377,6 +8408,9 @@ function instanced(geo,mt,mats,cols){
  const im=new T.InstancedMesh(geo,mt,mats.length);
  for(let i=0;i<mats.length;i++){im.setMatrixAt(i,mats[i]);if(cols) im.setColorAt(i,cols[i]);}
  im.instanceMatrix.needsUpdate=true;if(im.instanceColor) im.instanceColor.needsUpdate=true;sceneObj.add(im);return im;}
+/* [chargement] modèle de la voiture du joueur : celui de la sauvegarde, sinon la voiture de départ de js/42 */
+function voitureJoueur(){let m=null;if(!nouvelle) try{const s=JSON.parse(localStorage.getItem(SAVE_KEY)||'null');m=s&&s.career&&s.career.car&&s.career.car.model;}catch(e){}
+ return m||'golf4';}
 /* [chargement] la construction est un générateur : chaque `yield` rend la main (écran de chargement, voir startLoading) */
 function* buildWorld(){
  built=true;
@@ -8433,8 +8467,10 @@ function* buildWorld(){
  // faisceau du repère
  beacon=new T.Mesh(new T.CylinderGeometry(1.3,1.3,40,16,1,true),new T.MeshBasicMaterial({color:0xffc820,transparent:true,opacity:.28,side:T.DoubleSide,depthWrite:false}));
  beacon.position.y=20;beacon.visible=false;sceneObj.add(beacon);
- // voiture du joueur
- carObj=api.carMesh({color:0x6f8fa8,kind:'citadine'});sceneObj.add(carObj);
+ // voiture du joueur : son modèle (sauvegarde, sinon voiture de départ), géométrie préparée par tranches (sinon ≈ 100 ms d'un seul tenant :
+ // c'est la première voiture construite de la partie) ; js/42 l'habille ensuite à l'ouverture, géométrie déjà prête
+ if(typeof MWD!=='undefined'&&MWD.H&&MWD.H.preparerVoiture) yield* MWD.H.preparerVoiture(voitureJoueur(),'Votre voiture');
+ carObj=api.carMesh({color:0x6f8fa8,kind:'citadine',model:voitureJoueur()});sceneObj.add(carObj);
  headL=new T.SpotLight(0xfff2d0,0,60,.7,.5,1);headL.position.set(0,.9,1.6);carObj.add(headL);const ht=new T.Object3D();ht.position.set(0,.5,12);carObj.add(ht);headL.target=ht;
 }
 
@@ -8616,7 +8652,7 @@ function toggleCar(){
   const lx=Math.cos(S.car.ry),lz=-Math.sin(S.car.ry);let px=S.car.x+lx*2.2,pz=S.car.z+lz*2.2;
   let r=pushOut(px,pz,.45);if(r.hit){px=S.car.x-lx*2.2;pz=S.car.z-lz*2.2;r=pushOut(px,pz,.45);}
   P.x=r.x;P.z=r.z;P.ry=S.car.ry;P.pitch=0;P.inCar=false;car.v=0;resetPhys();ui.cv.parentNode.classList.remove('mw-incar');}
- else if(carNear()){P.inCar=true;P.x=S.car.x;P.z=S.car.z;P.ry=S.car.ry;car.v=0;resetPhys();ui.cv.parentNode.classList.add('mw-incar');api.toast('Au volant : Z/S accélérer/freiner, Q/D braquer, espace frein à main. F pour descendre.','info');}
+ else if(carNear()){P.inCar=true;P.x=S.car.x;P.z=S.car.z;P.ry=S.car.ry;car.v=0;resetPhys();ui.cv.parentNode.classList.add('mw-incar');api.toast(touchOn()?'Au volant : joystick pour braquer, pédales Gaz et Frein à droite (en même temps). F pour descendre.':'Au volant : Z/S accélérer/freiner, Q/D braquer, espace frein à main. F pour descendre.','info');}
  else api.toast('Votre voiture est trop loin.','info');}
 api.player=()=>({x:P.x,z:P.z,ry:P.ry,inCar:P.inCar,zone:zoneCur?zoneCur.id:null,zoneObj:zoneCur,pitch:P.pitch});
 api.drv={vm:0,acc:1,brk:1,turn:1,eng:1}; /* [tuning] conduite de la voiture du joueur : limiteur de vitesse (m/s, 0 = celui du constructeur), multiplicateurs d'accélération, de freinage, de braquage, de moteur (js/58) */
@@ -8626,8 +8662,11 @@ api.setMarker=(t,label)=>{if(!S) return;S.marker=t;S.markerLabel=label||null;pla
 function markerPos(){const m=S&&S.marker;if(!m) return null;if(typeof m==='string'){const z=zById[m];return z?{x:z.porte.x,z:z.porte.z}:null;}return typeof m.x==='number'?m:null;}
 function placeBeacon(){if(!beacon) return;const p=markerPos();beacon.visible=!!p;if(p){beacon.position.x=p.x;beacon.position.z=p.z;}}
 
+/* [conduite] commandes de conduite externes (js/40e : pédales tactiles, manette) : {volant, gaz, frein (0..1), frainMain} ; ajoutées au volant */
+api.entreeConduite={volant:0,gaz:0,frein:0,frainMain:false,pedale:false};
 function inputVec(){
  let mx=(keys.r?1:0)-(keys.l?1:0)+js.x,my=(keys.f?1:0)-(keys.b?1:0)+js.y;
+ if(P.inCar){const x=api.entreeConduite;mx+=x.volant;my=x.pedale?(keys.f?1:0)-(keys.b?1:0)+x.gaz-x.frein:my+x.gaz-x.frein;} /* pédale enfoncée : le joystick ne sert plus que de volant */
  return [clamp(mx,-1,1),clamp(my,-1,1)];}
 function walk(dt){
  const [mx,my]=inputVec(),l=Math.hypot(mx,my);if(l<.01) return;
@@ -8662,7 +8701,7 @@ const pushOutFixe=(x,z,r)=>pushOut(x,z,r,true);
 function drive(dt){
  const [mx,my]=inputVec(),spec=carSpec();
  phys.x=S.car.x;phys.z=S.car.z;phys.ry=S.car.ry;phys.u=car.v;
- car.gaz=my;MWPHYS.step(phys,spec,{gaz:my,volant:mx,frein:!!keys.brake,aides:api.aides.on},dt);
+ car.gaz=my;MWPHYS.step(phys,spec,{gaz:my,volant:mx,frein:!!keys.brake||api.entreeConduite.frainMain,aides:api.aides.on},dt);
  const chocV=MWPHYS.chocsVehicules(phys,spec); /* [conduite] chocs avec les véhicules mobiles (masses, rotation : js/40p) avant les murs fixes */
  const choc=MWPHYS.collisions(phys,spec,pushOutFixe);choc.vitesse=Math.max(choc.vitesse,chocV);
  S.car.x=clamp(phys.x,WB.x0,WB.x1);S.car.z=clamp(phys.z,WB.z0,WB.z1);S.car.ry=phys.ry;
@@ -8883,7 +8922,9 @@ api.loadInfo=null;
 function startLoading(){
  if(typeof hideHome==='function') hideHome();
  ui.r.hidden=false;document.body.classList.add('mw-on');ui.load.hidden=false;
- const gen=(function*(){yield* buildWorld();regZoneInteracts();if(api.decor&&api.decor.precompileSteps) yield* api.decor.precompileSteps();})();
+ /* [régions] le réseau routier est scellé (itinéraires, voies) pendant le chargement plutôt qu'à l'ouverture (js/45ra, idempotent) */
+ const gen=(function*(){yield* buildWorld();regZoneInteracts();if(api.decor&&api.decor.precompileSteps) yield* api.decor.precompileSteps();
+  if(typeof MWRA!=='undefined'&&MWRA.seal){yield {p:.99,t:'Routes et itinéraires',lourd:true};MWRA.seal();}})();
  loading={debut:performance.now(),p:0,t:'Préparation…',tranches:0,maxTranche:0,longues:[],parEtape:{},duree:{}};
  const mc=new MessageChannel();
  const suite=()=>mc.port2.postMessage(0);
@@ -8901,7 +8942,8 @@ function startLoading(){
   if(!r.done){suite();return;}
   api.loadInfo={debut:loading.debut,fin:performance.now(),ms:Math.round(performance.now()-loading.debut),tranches:loading.tranches,maxTranche:+loading.maxTranche.toFixed(1),
    longues:loading.longues,parEtape:Object.fromEntries(Object.entries(loading.parEtape).map(([k,v])=>[k,Math.round(v)]))};
-  loading=null;ui.load.hidden=true;openNow();};
+  /* l'ouverture (nouvelle partie ou reprise, événements 'start' et 'open') se fait dans sa propre tâche, pas à la suite de la dernière tranche */
+  loading=null;mc.port1.onmessage=()=>{ui.load.hidden=true;openNow();};suite();};
  mc.port1.onmessage=etape;
  setTimeout(suite,0);}
 api.open=()=>{
@@ -9107,6 +9149,157 @@ const MWFEEL = (() => {
   return api;
 })();
 window.__mwfeel = MWFEEL;
+
+/* ───────────── Mode « Mécanicien » — COMMANDES DE CONDUITE : pédales tactiles et manette ─────────────
+   Au clavier, accélérer (Z ou flèche haut) et braquer (Q / D ou flèches) sont des touches séparées. Au tactile, en revanche, le
+   joystick de js/40 servait à la fois de volant et d'accélérateur : poussé à fond sur le côté pour braquer, il ne donnait plus
+   de gaz (et au mieux 70 % de gaz et 70 % de volant en diagonale). Ce module donne au conducteur :
+     · au tactile : deux pédales à droite de l'écran (accélérateur et frein, avec un appui long sur le frein à l'arrêt pour
+       reculer comme au clavier), utilisables en même temps que le joystick (chaque doigt est suivi séparément : multi-touch) ;
+       dès qu'une pédale est enfoncée, le joystick ne sert plus que de volant (un pouce qui glisse vers le bas ne freine pas) ;
+     · à la manette (API Gamepad, disposition standard) : stick gauche = volant, gâchette droite = accélérateur,
+       gâchette gauche = frein / marche arrière, B = frein à main, bouton « vue » (Select / Back) = vue suivante (comme C).
+   Les commandes arrivent dans js/40 par MW.entreeConduite {volant, gaz, frein, frainMain} (ajoutées au clavier et au joystick).
+
+   ═══ API `MWCMD` (aussi `window.__mwcmd`) ═══
+   MWCMD.etat()                 {pedales: {gaz, frein}, manette: {connectee, nom, volant, gaz, frein}, entree: copie de MW.entreeConduite}
+   MWCMD.pedale(nom, appuye)    appuie ou relâche une pédale ('gaz' | 'frein') sans toucher l'écran (tests)
+   MWCMD.manetteTest(pad)       remplace navigator.getGamepads par une manette factice {axes, buttons:[{value, pressed}]} (tests) ;
+                                null rend la vraie */
+const MWCMD = (() => {
+  const api = {};
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const ZONE_MORTE = 0.12;
+
+  const pedales = { gaz: 0, frein: 0 };
+  const doigts = { gaz: new Set(), frein: new Set() };
+  const manette = { connectee: false, nom: '', volant: 0, gaz: 0, frein: 0, frainMain: false, vue: false };
+  let manetteFactice = null;
+  let annoncee = false;
+
+  /* ═══════════ Pédales tactiles ═══════════ */
+  let boutons = null;
+  function creerPedales() {
+    const zone = document.getElementById('mwTouch');
+    if (!zone) {
+      return null;
+    }
+    const bloc = document.createElement('div');
+    bloc.className = 'mw-pedales';
+    const fabriquer = (nom, texte, titre) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mw-pedale ' + nom;
+      b.textContent = texte;
+      b.setAttribute('aria-label', titre);
+      const lacher = (e) => {
+        doigts[nom].delete(e.pointerId);
+        pedales[nom] = doigts[nom].size ? 1 : 0;
+        b.classList.toggle('on', pedales[nom] > 0);
+      };
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        doigts[nom].add(e.pointerId);
+        try {
+          b.setPointerCapture(e.pointerId);
+        } catch (err) { /* capture impossible : on suit quand même le doigt */ }
+        pedales[nom] = 1;
+        b.classList.add('on');
+      });
+      b.addEventListener('pointerup', lacher);
+      b.addEventListener('pointercancel', lacher);
+      b.addEventListener('lostpointercapture', lacher);
+      b.addEventListener('contextmenu', (e) => e.preventDefault());
+      bloc.appendChild(b);
+      return b;
+    };
+    const frein = fabriquer('frein', 'Frein', 'Frein (appui long à l\'arrêt : marche arrière)');
+    const gaz = fabriquer('gaz', 'Gaz', 'Accélérateur');
+    zone.appendChild(bloc);
+    return { bloc, frein, gaz };
+  }
+
+  api.pedale = function (nom, appuye) {
+    if (nom !== 'gaz' && nom !== 'frein') {
+      return;
+    }
+    pedales[nom] = appuye ? 1 : 0;
+    doigts[nom].clear();
+  };
+
+  /* ═══════════ Manette (API Gamepad) ═══════════ */
+  function lireManette() {
+    let pads = [];
+    try {
+      pads = manetteFactice ? [manetteFactice] : (navigator.getGamepads ? Array.from(navigator.getGamepads()) : []);
+    } catch (e) {
+      pads = [];
+    }
+    const pad = pads.find((p) => p && p.connected !== false && p.axes && p.buttons);
+    if (!pad) {
+      manette.connectee = false;
+      manette.volant = manette.gaz = manette.frein = 0;
+      manette.frainMain = false;
+      return;
+    }
+    if (!annoncee && !manetteFactice) {
+      annoncee = true;
+      MW.toast('Manette détectée : stick gauche pour braquer, gâchette droite pour accélérer, gauche pour freiner, B frein à main.',
+        'info', 'manette');
+    }
+    const bouton = (i) => {
+      const b = pad.buttons[i];
+      if (!b) {
+        return 0;
+      }
+      return typeof b === 'object' ? b.value || (b.pressed ? 1 : 0) : +b;
+    };
+    const x = pad.axes[0] || 0;
+    /* zone morte puis courbe douce : précis au centre, braquage complet en butée */
+    const utile = Math.max(0, Math.abs(x) - ZONE_MORTE) / (1 - ZONE_MORTE);
+    manette.connectee = true;
+    manette.nom = pad.id || 'manette';
+    manette.volant = Math.sign(x) * Math.pow(utile, 1.4);
+    manette.gaz = clamp(bouton(7), 0, 1);
+    manette.frein = clamp(bouton(6), 0, 1);
+    manette.frainMain = bouton(1) > 0.5;
+    const vue = bouton(8) > 0.5;
+    if (vue && !manette.vue && MW.player().inCar && typeof MWVIT !== 'undefined') {
+      MWVIT.changerVue();
+    }
+    manette.vue = vue;
+  }
+
+  api.manetteTest = function (pad) {
+    manetteFactice = pad || null;
+  };
+
+  /* ═══════════ Boucle : tout est additionné dans MW.entreeConduite ═══════════ */
+  MW.on('tick', () => {
+    if (!MW.isOpen() || !MW.entreeConduite) {
+      return;
+    }
+    if (!boutons) {
+      boutons = creerPedales();
+    }
+    lireManette();
+    const e = MW.entreeConduite;
+    const auVolant = MW.player().inCar && !MW.paused;
+    e.volant = auVolant ? manette.volant : 0;
+    e.gaz = auVolant ? clamp(pedales.gaz + manette.gaz, 0, 1) : 0;
+    e.frein = auVolant ? clamp(pedales.frein + manette.frein, 0, 1) : 0;
+    e.frainMain = auVolant && manette.frainMain;
+    e.pedale = auVolant && (pedales.gaz > 0 || pedales.frein > 0);
+  });
+
+  api.etat = () => ({
+    pedales: Object.assign({}, pedales),
+    manette: { connectee: manette.connectee, nom: manette.nom, volant: manette.volant, gaz: manette.gaz, frein: manette.frein },
+    entree: Object.assign({}, MW.entreeConduite),
+  });
+  return api;
+})();
+window.__mwcmd = MWCMD;
 
 /* ───────────── Mode « Mécanicien » — HABITACLE de la vue cockpit (touche C au volant, js/40v) ─────────────
    Vu de l'intérieur, la carrosserie de js/44 ne convient pas : coque peinte des deux côtés, montants épais et crénelés,
@@ -11634,7 +11827,7 @@ api.takeLoan=takeLoan;api.owed=owed;api.loanRoom=()=>Math.max(0,loanMax()-owed()
 
 /* ── Vendeur d'occasions ── */
 const CARS=[
- {id:'vieille',nom:'Peugeot 206 1.4 HDi 70 (2004, votre vieille voiture)',model:'p206',kind:'citadine',color:0x7c8a6a,prix:0},
+ {id:'vieille',nom:'Volkswagen Golf IV 1.9 TDI 110 (2001, votre vieille voiture)',model:'golf4',kind:'berline',color:0x2b3a5c,prix:0},
  {id:'citadine',nom:'Peugeot 208 1.2 VTi 82 (2016, 7 ans)',model:'p208',kind:'citadine',color:0x3d7fc4,prix:4500},
  {id:'berline',nom:'Volkswagen Golf 1.6 TDI 105 (2018, 5 ans)',model:'golf7',kind:'berline',color:0x6a6f78,prix:9500},
  {id:'utilitaire',nom:"Renault Kangoo 1.5 dCi 90 (fourgonnette d'atelier)",model:'kangoo2',kind:'utilitaire',color:0xe8e8e8,prix:12000},
@@ -12395,6 +12588,7 @@ return api;})();
                       poigneesAr:false (poignées arrière cachées) ; écopes latérales automatiques sur les moteurs centraux
          nF, nR : arrondi du plan à l'avant et à l'arrière (2 = ellipse, 3,5 = presque carré)
          cintre : rétrécissement du flanc vers la vitre ; epaule : hauteur de l'épaulement sous la ceinture (m) ;
+         lampe.ronds:2 : deux optiques rondes sous la glace (Golf IV) ;
          ailes : retrait des portes par rapport aux ailes (fraction) ; custode : largeur du montant arrière (m, devant la fin du toit) ;
          bombeToit : bombé du toit en travers (m) ; lampe, calandre, prise : retouches du visage, par exemple
          lampe:{xo:.8,h:.07,tour:.2} (tour : longueur de l'optique qui déborde sur l'aile, voir VISAGES)
@@ -12636,7 +12830,7 @@ const MODELES={
   uc:.29,uf:.475,ur:.88,ub:.968,rb:.46,hb:.655,hd:.685,roofW:.82,descend:.02,hn:0.545},
  polo6:{uc:.285,uf:.465,ur:.885,ub:.972,rb:.52,hb:.66,hd:.69,hn:.555},
  fabia4:{uc:.29,uf:.47,ur:.87,ub:.965,rb:.44,hb:.65},
- yaris3:{uc:.25,uf:.45,ur:.87,ub:.975,visage:'rond',rb:.55,hb:.665},
+ yaris3:{uc:.25,uf:.45,ur:.87,ub:.975,visage:'pointu',calandre:{w:.36,h:.05,barres:1},rb:.55,hb:.665},
  fiesta7:{visage:'std',queue:'barre',uc:.28,uf:.47,ur:.85,ub:.96,rb:.40,hb:.65},
  corsa6:{visage:'pointu',queue:'barre',uc:.28,uf:.475,ur:.83,ub:.955,rb:.32,hb:.645,hn:.55},
  e208:{uc:.30,uf:.485,ur:.835,ub:.958,hb:.655,hn:.555,rb:.34,visage:'pointu',queue:'griffes'},
@@ -12646,6 +12840,10 @@ const MODELES={
  fiat500:{uc:.265,uf:.43,ur:.86,ub:.98,visage:'rond',queue:'rond',hb:.64,rb:.6},
  c1:{uc:.25,uf:.44,ur:.87,ub:.975,visage:'rond',rb:.6},
  spring:{uc:.25,uf:.44,ur:.88,ub:.975,rb:.62,hn:.56,hb:.67,visage:'suv'},
+ /* Golf IV : toit très arrondi, énorme montant arrière, phares en amande à deux optiques rondes, calandre fine à une barre,
+    feux arrière rectangulaires dans les ailes seulement, jantes tôle à enjoliveur */
+ golf4:{visage:'std',queue:'barre',marque:'',custode:.6,bombeToit:.055,arete:.05,feuXi:.64,calandre:{w:.40,h:.065,barres:1},
+  lampe:{xi:.40,xo:.96,h:.12,mont:.025,tour:.12,ronds:2}},
  p206:{uc:.26,uf:.45,ur:.82,ub:.95,visage:'std',queue:'enveloppe',rb:.4},
  /* SUV */
  captur2:{uc:.285,uf:.46,ur:.86,ub:.965,visage:'suv',queue:'enveloppe',roofW:.82,rb:.5},
@@ -12657,7 +12855,7 @@ const MODELES={
  xc60:{uc:.32,uf:.49,ur:.89,ub:.975,visage:'prestige',queue:'verticale',rb:.62},
  focus4:{visage:'pointu',queue:'barre',uc:.31,uf:.50,ur:.85,ub:.96,rb:.36,hb:.635,hn:.53},
  octavia4:{uc:.315,uf:.465,ur:.91,ub:.98,visage:'std'},
- jogger:{uc:.27,uf:.44,ur:.93,ub:.985,rb:.85,hb:.62},
+ jogger:{queue:'y',uc:.27,uf:.44,ur:.93,ub:.985,rb:.85,hb:.62},
  berlingo3:{uc:.22,uf:.38,lampe:{h:.15}},
  /* berlines */
  bmw320d:{visage:'prestige',queue:'barre',uc:.345,uf:.475,ur:0.72,ub:0.872,hn:0.57,rb:.42},
@@ -12666,7 +12864,7 @@ const MODELES={
  a6c8:{visage:'prestige',uc:.335,uf:.465,ur:0.72,ub:0.868,rb:.40},
  model3:{uc:.29,uf:.47,ur:.70,ub:.87,hn:.47,hb:.64,rb:.30,visage:'ferme'},
  p301:{visage:'std',queue:'barre',uc:.31,uf:.45,ur:0.695,ub:0.845,roofW:.84,rb:.50,hb:.645},
- logan3:{visage:'std',queue:'barre',uc:.31,uf:.45,ur:0.7,ub:0.85,hb:.645,hd:.68,roofW:.85,rb:.50},
+ logan3:{visage:'std',queue:'y',uc:.31,uf:.45,ur:0.7,ub:0.85,hb:.645,hd:.68,roofW:.85,rb:.50},
  p508:{visage:'pointu',queue:'griffes',uc:.32,uf:.46,ur:0.69,ub:0.93,hn:0.54,hb:.655,hd:.70,rb:.22,roofW:.78},
  passat8:{visage:'prestige',queue:'barre',uc:.32,uf:.452,ur:0.71,ub:0.862,rb:.42},
  passat8sw:{visage:'prestige',queue:'barre',uc:.32,uf:.455,ur:.92,ub:.985,rb:.82},
@@ -12708,6 +12906,7 @@ const MODELES={
    Ces tables remplacent, pour ces modèles, les positions du gabarit de famille ; le test 52 superpose la silhouette
    dessinée d'après ces points à la photo de profil du modèle. */
 const SILHOUETTES={
+ golf4:{nez:.51,pied:[.28,.645],pb:[.47,.965],crete:[.6,1],toitAr:[.87,.95],lunette:[.96,.69],queue:.665,galbe:.52},
  p206:{nez:.52,pied:[.27,.64],pb:[.47,.965],crete:[.62,1],toitAr:[.83,.92],lunette:[.95,.68],queue:.66,galbe:.4},
  p208:{nez:.55,pied:[.28,.665],pb:[.465,.975],crete:[.6,1],toitAr:[.855,.94],lunette:[.966,.69],queue:.67,galbe:.42},
  clio4:{nez:.53,pied:[.285,.66],pb:[.465,.97],crete:[.6,1],toitAr:[.82,.92],lunette:[.95,.69],queue:.67,galbe:.32},
@@ -13357,7 +13556,8 @@ function lampe_avant(S,o,v,yh,sg){
  o.dark.push(applique(S,true,quad(elargi(c,.012)),5,5,NIV.fond));
  o.chrome.push(applique(S,true,quad(c),6,3,NIV.bord));
  o.glass.push(applique(S,true,quad(c),8,4,NIV.verre));
- projecteurs(S,o,c,L);
+ if(L.ronds===2) deux_ronds(S,o,c,L);
+ else projecteurs(S,o,c,L);
  if(L.tour>0) phare_sur_aile(S,o,c,L,sg);
  return c;
 }
@@ -13399,6 +13599,17 @@ function projecteurs(S,o,c,L){
  for(let k=0;k<3;k++){
   const y=cy+(k-1)*L.h*.22;
   o.dark.push(applique(S,true,quad([[x0,y+.005],[x1,y+.005],[x1,y-.005],[x0,y-.005]]),6,1,NIV.saillie+.004));
+ }
+}
+
+/* deux optiques rondes côte à côte sous la même glace (Golf IV) : couronne chromée, cœur sombre, ampoule */
+function deux_ronds(S,o,c,L){
+ const cy=(c[0][1]+c[3][1])/2-.003,r=Math.min(.045,L.h*.4);
+ for(const t of [.3,.7]){
+  const cx=lerp(c[0][0],c[1][0],t);
+  o.chrome.push(applique(S,true,disque(cx,cy,r),2,16,NIV.verre+.006));
+  o.dark.push(applique(S,true,disque(cx,cy,r*.72),2,14,NIV.saillie+.004));
+  o.head.push(applique(S,true,disque(cx,cy,r*.32),2,10,NIV.saillie+.014));
  }
 }
 
@@ -13477,7 +13688,8 @@ function jupe(S,o,front,y0,h){
 }
 
 /* ── signatures de marque (sans logo) : forme de calandre et dessin des feux de jour ── */
-const MARQUES={'BMW':'haricot','Mercedes-Benz':'etoile','Audi':'hexa','Peugeot':'griffe','Renault':'c','Dacia':'c','Volkswagen':'horiz','Škoda':'horiz'};
+const MARQUES={'BMW':'haricot','Mercedes-Benz':'etoile','Audi':'hexa','Peugeot':'griffe','Renault':'renault','Dacia':'dacia','Volkswagen':'horiz',
+ 'Škoda':'horiz','Opel':'horiz','Citroën':'chevrons','Nissan':'v','Ford':'ford'};
 
 /* cadre chromé fin autour d'un quadrilatère (4 baguettes) */
 function cadre_chrome(S,o,c,e){
@@ -13580,6 +13792,66 @@ function losange(S,o,y){
  o.chrome.push(f(0,NIV.saillie+.006));
 }
 
+/* trait lumineux ou chromé posé sur la face, de p à q ([x,y]), épaisseur e (m) */
+function trait(S,o,liste,front,p,q,e,niv){
+ const dx=q[0]-p[0],dy=q[1]-p[1],l=Math.hypot(dx,dy)||1,nx=-dy/l*e/2,ny=dx/l*e/2;
+ liste.push(applique(S,front,quad([[p[0]+nx,p[1]+ny],[q[0]+nx,q[1]+ny],[q[0]-nx,q[1]-ny],[p[0]-nx,p[1]-ny]]),Math.max(2,Math.round(l/.03)),1,niv));
+}
+
+/* Y couché dans un bloc optique (Dacia) : la tige part du bord intérieur, les deux bras filent vers les coins extérieurs */
+function y_lumineux(S,o,liste,front,c,niv){
+ const m=[lerp(c[0][0],c[1][0],.45),lerp((c[0][1]+c[3][1])/2,(c[1][1]+c[2][1])/2,.45)];
+ trait(S,o,liste,front,[lerp(c[0][0],c[1][0],.1),(c[0][1]+c[3][1])/2],m,.014,niv);
+ trait(S,o,liste,front,m,[lerp(c[0][0],c[1][0],.92),lerp(c[1][1],c[2][1],.18)],.014,niv);
+ trait(S,o,liste,front,m,[lerp(c[0][0],c[1][0],.92),lerp(c[1][1],c[2][1],.82)],.014,niv);
+}
+
+/* faces de marque sans logo : forme de la calandre et signature lumineuse ; renvoie vrai si la marque dessine sa calandre */
+function face_de_marque(S,o,v,yh,marque,cotes){
+ const hw=S.hw,vv=g=>Object.assign({},v,{calandre:Object.assign({},v.calandre,g)});
+ if(marque==='renault'){
+  /* calandre basse et horizontale, support de losange en relief au centre, signature en C dans les optiques */
+  calandre(S,o,vv({w:.44,h:.055,bas:.07,cadre:false,barres:2,evase:.96}),yh);
+  losange(S,o,yh-.04);
+  return true;
+ }
+ if(marque==='dacia'){
+  /* barre chromée horizontale qui traverse la calandre jusqu'aux optiques, Y lumineux dans chaque optique */
+  calandre(S,o,vv({w:.42,h:.075,bas:.06,cadre:false,barres:0}),yh);
+  const xo=Math.abs(cotes[0][0][0]);
+  o.chrome.push(applique(S,true,quad([[-xo,yh-.034],[xo,yh-.034],[xo,yh-.05],[-xo,yh-.05]]),30,1,NIV.verre+.01));
+  for(const c of cotes) y_lumineux(S,o,o.head,true,c,NIV.saillie);
+  return true;
+ }
+ if(marque==='chevrons'){
+  /* deux chevrons chromés qui s'étirent jusqu'aux feux de jour (Citroën) */
+  calandre(S,o,vv({w:.40,h:.06,barres:0}),yh);
+  const xo=Math.abs(cotes[0][1][0])*.98;
+  for(const k of [0,1]){
+   const y0=yh-.012-k*.03;
+   trait(S,o,o.chrome,true,[-xo,y0],[0,y0+.03],.016,NIV.verre+.012);
+   trait(S,o,o.chrome,true,[0,y0+.03],[xo,y0],.016,NIV.verre+.012);
+  }
+  return true;
+ }
+ if(marque==='v'){
+  /* « V » chromé qui encadre la calandre (Nissan) */
+  calandre(S,o,vv({w:.42,h:.12,barres:4,evase:.6}),yh);
+  const w=Math.min(hw*.42,hw*v.lampe.xi-.035);
+  trait(S,o,o.chrome,true,[-w-.01,yh-.005],[0,yh-.15],.02,NIV.verre+.01);
+  trait(S,o,o.chrome,true,[0,yh-.15],[w+.01,yh-.005],.02,NIV.verre+.01);
+  return true;
+ }
+ if(marque==='ford'){
+  /* grande calandre trapézoïdale, plus large en bas, cerclée de chrome (Ford) */
+  const w=Math.min(hw*.44,hw*v.lampe.xi-.035),yt=yh-.012,yb=yt-.12;
+  calandre(S,o,vv({w:.44,h:.12,barres:3,evase:1.18}),yh);
+  cadre_chrome(S,o,[[-w,yt],[w,yt],[w*1.18,yb],[-w*1.18,yb]],.006);
+  return true;
+ }
+ return false;
+}
+
 function visage(S,o){
  const base=VISAGES[S.sh.visage]||VISAGES.std;
  const v={lampe:Object.assign({},base.lampe,S.sh.lampe),calandre:Object.assign({},base.calandre,S.sh.calandre),
@@ -13592,15 +13864,15 @@ function visage(S,o){
  if(marque==='haricot') haricot(S,o,yh-.01);
  else if(marque==='etoile') etoile(S,o,yh-.01);
  else if(marque==='hexa') hexa(S,o,yh-.01);
- else calandre(S,o,v,yh);
+ else if(!face_de_marque(S,o,v,yh,marque,cotes)) calandre(S,o,v,yh);
  [1,-1].forEach((sg,i)=>{
   if(S.sh.crocs) crocs(S,o,cotes[i],sg);
   else if(marque==='griffe') griffes(S,o,cotes[i],sg);
-  else if(marque==='c') c_lumineux(S,o,cotes[i],sg);
+  else if(marque==='c'||marque==='renault') c_lumineux(S,o,cotes[i],sg);
  });
  if(S.sh.joncNoir) jonc_noir(S,o,yh,S.hw*v.lampe.xo*.97);
  else if(marque==='horiz') trait_horizontal(S,o,yh-.01,S.hw*v.lampe.xo*.92);
- if(S.sh.embleme==='losange') losange(S,o,yh-.01-v.calandre.h*.5);
+ if(S.sh.embleme==='losange'&&marque!=='renault') losange(S,o,yh-.01-v.calandre.h*.5);
  jupe(S,o,true,S.gc+.1,.1);
  prise_d_air(S,o,v);
  const c=cotes[0];
@@ -13651,6 +13923,11 @@ function feux_arriere(S,o){
    o.tail.push(applique(S,false,quad([[xi,yt],[xo,yt],[xo,yt-e],[xi,yt-e]]),6,1,NIV.bord));
    o.tail.push(applique(S,false,quad([[xo-sg*e*1.3,yt],[xo,yt],[xo,yb],[xo-sg*e*1.3,yb]]),1,4,NIV.bord));
    o.tail.push(applique(S,false,quad([[lerp(xi,xo,.3),yb+e],[xo,yb+e],[xo,yb],[lerp(xi,xo,.3),yb]]),5,1,NIV.bord));
+  }else if(q==='y'){
+   /* feux en Y (Logan III, Jogger) : fond sombre, Y rouge en relief */
+   const c=[[sg*hw*.55,ty+.05],[sg*hw*.95,ty+.05],[sg*hw*.95,ty-.09],[sg*hw*.55,ty-.09]];
+   o.dark.push(applique(S,false,quad(elargi(c,.008)),5,3,NIV.fond));
+   y_lumineux(S,o,o.tail,false,c,NIV.bord);
   }else if(q==='rond'){
    const cx=sg*hw*.72,cy=ty-.02;
    o.dark.push(applique(S,false,disque(cx,cy,.082),2,18,NIV.fond));
@@ -14323,13 +14600,15 @@ return {build,mat,unitGeo,ids:IDS,VB};
    ═══ API `MWCARS` ═══
    Catalogue
      MWCARS.list                      tableau des voitures (objets « fiche », voir ci-dessous) ; MWCARS.get(id) ; MWCARS.ids()
-     MWCARS.prepGeo(id)               générateur : prépare la géométrie du modèle en trois tranches (chargement progressif) avant MW.carMesh
+     MWCARS.prepGeo(id)               générateur : prépare la géométrie du modèle par tranches (carrosserie js/44b en six, châssis, fusion)
      MWCARS.byCat(cat)                'pop' (populaires), 'gen' (généralistes récentes), 'prem' (premium), 'sport'
      MWCARS.pool(zoneId)              voitures adaptées au garage : garage1→pop, garage2→gen, garage3→prem, garage4→sport
      MWCARS.pick(cat|zoneId|kind, {rnd, need:[partIds]}) fiche tirée au hasard (kind : citadine|berline|suv|utilitaire|sport)
      MWCARS.tuple(car)                [marque, « modèle + moteur », kind, id] (forme des anciens MODELS de js/41)
      MWCARS.label(car, {year, km})    « Renault Clio IV 1.5 dCi 90 · 2016 · 128 400 km »
      MWCARS.fullName(car)             « Clio IV » (modèle + génération)
+     MWCARS.preparer(id)              même chose que prepGeo (nom de js/45b H.preparerVoiture) : ensuite MW.carMesh de ce modèle ne coûte
+                                      plus que quelques ms
    Fiche : {id, cat, mk (marque), mo (modèle), gen (génération), y0,y1 (années de production), body ('hatch','mini','sedan','wagon','suv',
      'van','coupe','mid','rear'), kind, doors, L,W,H,WB (m), mass (kg), drive ('fwd'|'rwd'|'awd'), gb ('man'|'auto'|'dct'|'ev'), gears,
      tyre:'195/55 R16' (+ tyreR si pneus différents à l'arrière), brk:{f:'disc'|'vent',fd,r:'drum'|'disc'|'vent',rd} (Ø en mm),
@@ -14429,6 +14708,7 @@ const ENG={
  e208ev:{nom:'Moteur électrique 100 kW',code:'EP6',fuel:'electrique',n:0,lay:'',ccm:0,bore:0,stroke:0,asp:'',ch:136,nm:260,timing:'',oilL:0,visc:'',valves:0,ap:''},
  springev:{nom:'Moteur électrique 33 kW',code:'MS',fuel:'electrique',n:0,lay:'',ccm:0,bore:0,stroke:0,asp:'',ch:45,nm:125,timing:'',oilL:0,visc:'',valves:0,ap:''},
  d4f75:{nom:'1.2 16V 75',code:'D4F',fuel:'essence',n:4,lay:'I',ccm:1149,bore:69,stroke:76.8,asp:'atmo',ch:75,nm:107,timing:'chaîne',oilL:3.5,visc:'5W-30',valves:16,vt:'sohc',fs:'mpi',cr:9.8,blk:'alu',rpm:6000,ap:'oilL'},
+ asv:{nom:'1.9 TDI 110',code:'ASV',fuel:'diesel',n:4,lay:'I',ccm:1896,bore:79.5,stroke:95.5,asp:'turbo',ch:110,nm:235,rpmNm:1900,timing:'courroie',oilL:4.3,visc:'5W-40',valves:8,vt:'sohc',fs:'idi',cr:19.5,blk:'iron',rpm:4800,bar:1.0,inj:'pompe distributrice VP37 à gestion électronique',ap:'oilL'},
  zoe:{nom:'R135 électrique 100 kW',code:'R135',fuel:'electrique',n:0,lay:'',ccm:0,bore:0,stroke:0,asp:'',ch:136,nm:245,timing:'',oilL:0,visc:'',valves:0,ap:''}};
 for(const k in ENG){ENG[k].id=k;ENG[k].diesel=ENG[k].fuel==='diesel';ENG[k].ev=ENG[k].fuel==='electrique';}
 
@@ -14490,6 +14770,7 @@ const RAW=[
 ['model3','prem','Tesla','Model 3','',2019,2025,'sedan','berline',4.694,1.849,1.443,2.875,1800,'rwd','ev','m3ev','235/45 R18',BR('vent',320,'vent',325),{rim:'a10',ap:'mass,brk',gears:1,of:.9}],
 ['mx5nd','sport','Mazda','MX-5','ND',2015,2025,'coupe','sport',3.915,1.735,1.235,2.310,1060,'rwd','man','sky20','205/45 R17',BR('vent',280,'disc',280),{rim:'a10',rimC:'graph',ap:'mass,brk',doors:2,gears:6}],
 ['gr86','sport','Toyota','GR86','',2021,2025,'coupe','sport',4.265,1.775,1.310,2.575,1270,'rwd','man','f4_24','215/45 R17',BR('vent',294,'vent',290),{rim:'a5',rimC:'graph',ap:'mass,brk',doors:2,gears:6,of:.96}],
+['golf4','pop','Volkswagen','Golf','IV',1998,2003,'hatch','berline',4.149,1.735,1.444,2.511,1250,'fwd','man','asv','195/65 R15',BR('vent',280,'disc',232),{rim:'steel',ap:'mass,brk,rapports',gears:5}],
 ['twingo2','pop','Renault','Twingo','II',2007,2014,'mini','citadine',3.687,1.654,1.470,2.367,960,'fwd','man','d4f75','165/65 R14',BR('disc',258,'drum',180),{rim:'steel',ap:'mass,brk'}],
 ['p301','pop','Peugeot','301','',2012,2022,'sedan','berline',4.442,1.748,1.466,2.652,1070,'fwd','man','eb2_82pt','185/65 R15',BR('disc',266,'drum',203),{rim:'steel',ap:'mass,brk'}],
 ['logan3','pop','Dacia','Logan','III',2021,2025,'sedan','berline',4.396,1.848,1.499,2.639,1030,'fwd','man','h4bt90','185/65 R15',BR('disc',258,'drum',203),{rim:'steel',ap:'mass,brk,dim'}],
@@ -14516,9 +14797,13 @@ for(const r of RAW){
  CARS.push(c);BY[c.id]=c;}
 /* porte-à-faux avant réels (m, nez → axe des roues avant) des modèles les plus vus : chaque voiture a ses proportions,
    au lieu d'une répartition commune (52 % du porte-à-faux total à l'avant) */
-const PAF_AV={p206:.80,p208:.82,clio4:.84,clio5:.84,golf7:.87,p308:.86,c3:.80,sandero:.82,twingo2:.70,megane3:.89,logan3:.84,
+const PAF_AV={golf4:.88,p206:.80,p208:.82,clio4:.84,clio5:.84,golf7:.87,p308:.86,c3:.80,sandero:.82,twingo2:.70,megane3:.89,logan3:.84,
  captur2:.86,p3008:.92,classe_s:.96,a110:.87,p508:.89,bmw520d:.86,classe_e:.87};
 for(const id in PAF_AV) if(BY[id]) BY[id].of=PAF_AV[id];
+/* étagement réel de la boîte (rapports, puis pont) quand il est connu : js/40m s'en sert au lieu d'un étagement calculé.
+   Golf IV 1.9 TDI 110 : boîte 02J à 5 rapports (valeurs approchées, ap:'rapports'). */
+const ETAGEMENT={golf4:{rapports:[3.78,2.12,1.36,.97,.76],pont:3.39}};
+for(const id in ETAGEMENT) if(BY[id]) Object.assign(BY[id],ETAGEMENT[id]);
 const POOL={garage1:'pop',garage2:'gen',garage3:'prem',garage4:'sport',cour:'pop'};
 const GET=id=>typeof id==='string'?BY[id]||null:id||null;
 const byCat=cat=>CARS.filter(c=>c.cat===cat);
@@ -15423,7 +15708,7 @@ MW.on('start',()=>{try{setNight(!!MW.isNight());}catch(e){}});
 
 /* [chargement] MWCARS.prepGeo(id) : générateur, prépare la géométrie d'un modèle en trois tranches avant MW.carMesh */
 const prepGeo=function*(id){const c=GET(id);if(c&&!GEO[c.id]) yield* buildGeoGen(c);};
-const api={prepGeo,list:CARS,ENG,get:GET,ids:()=>CARS.map(c=>c.id),byCat,pool,pick,tuple,label,toS,checkS,applies,partName,partPrice,oilL:c=>GET(c).eng.oilL,
+const api={prepGeo,preparer:prepGeo,list:CARS,ENG,get:GET,ids:()=>CARS.map(c=>c.id),byCat,pool,pick,tuple,label,toS,checkS,applies,partName,partPrice,oilL:c=>GET(c).eng.oilL,
  fullName,engineMesh,buildBay,bayBuilt,anchor,anchorWorld,setPlate,build:makeCar,geo:buildGeo,POOL,
  dims:c=>{c=GET(c);return c?{L:c.L,W:c.W,H:c.H,WB:c.WB}:null;},
  /* termine tout de suite la préparation à l'avance (moteurs des voitures proches, programmes de la baie) : outil de test, le jeu la fait image par image */
@@ -15724,11 +16009,10 @@ function creerAnnonce(c,k){
   }
   const km=Math.round(((ANNEE-year)*(9000+r()*9000)*(o.km||1))/500)*500+Math.round(r()*8)*500;
   const color=COULEURS[Math.floor(r()*COULEURS.length)];
-  const a={kind:'occ',id:idAnnonce(c,k),k,model:car.id,year,km,color,prix:priceUsed(car,year,km),fiche:null,conc:c.id};
+  const a={kind:'occ',id:idAnnonce(c,k),k,model:car.id,year,km,color,prix:priceUsed(car,year,km),conc:c.id};
   if(!best||a.prix<best.prix) best=a;
   if(!o.prixMax||a.prix<=o.prixMax) {best=a;break;}
  }
- if(best) best.fiche=fiche(best.model);
  return best;
 }
 const donnees=()=>{
@@ -15739,7 +16023,9 @@ const donnees=()=>{
 /* première annonce du jour : deux arrivées par jour */
 const debut=()=>2*Math.max(0,((MW.S&&MW.S.day)||1)-1);
 const CACHE=new Map();
-function annonce(c,k){const key=c.id+':'+k;let a=CACHE.get(key);if(a===undefined){a=creerAnnonce(c,k);CACHE.set(key,a);}return a&&Object.assign({},a);}
+/* copie de l'annonce ; sa fiche (0 à 100 mesuré sur la physique, ≈ 15 ms la première fois par modèle) n'est calculée qu'à la lecture */
+function annonce(c,k){const key=c.id+':'+k;let a=CACHE.get(key);if(a===undefined){a=creerAnnonce(c,k);CACHE.set(key,a);}if(!a) return null;
+ const o=Object.assign({},a);Object.defineProperty(o,'fiche',{get:()=>fiche(o.model),enumerable:true,configurable:true});return o;}
 /* annonces en vente aujourd'hui (les n de la fenêtre du jour, moins celles déjà vendues) */
 function stock(c){
  c=conc(c);
@@ -16658,6 +16944,16 @@ D.precompileSteps=function*(){
  /* une texture par tranche (les pages d'atlas de 2 048 px coûtent plusieurs dizaines de millisecondes chacune à l'envoi) */
  for(const t of tex){if(R.initTexture) try{R.initTexture(t);}catch(e){}++k;yield {p:.94+.05*k/tex.size,t:'Textures',lourd:true};}};
 D.groups=()=>groups;D.Q=Q;
+/* [chargement] travaux différés après le premier rendu (voitures d'exposition des garages, concessions de la ville…) : D.differer(gen)
+   les fait avancer d'une étape par image, à partir de DELAI_DIFF ms après l'ouverture du mode ; D.differesFinir() les termine d'un coup
+   (tests, MWR.ensure synchrone). Une voiture cuite ici après l'assemblage du décor est rattachée à son groupe (core ou detail). */
+const DIFF=[],DELAI_DIFF=3000;let diffT0=0;
+const rattacher=n=>{if(!groups||!D.parked) return;for(let i=n;i<D.parked.length;i++){const e=D.parked[i];if(!e.g.parent) groups[e.layer||'detail'].add(e.g);}};
+D.differer=gen=>{DIFF.push(gen);};
+const pasDiffere=()=>{const g=DIFF[0];if(!g) return;const n=D.parked?D.parked.length:0;let r;try{r=g.next();}catch(e){console.error('Décor différé : '+e);r={done:true};}rattacher(n);if(r.done) DIFF.shift();};
+D.differesFinir=()=>{let k=0;while(DIFF.length&&k++<1e5) pasDiffere();};
+MW.on('open',()=>{if(!diffT0) diffT0=performance.now();});
+MW.on('tick',()=>{if(DIFF.length&&diffT0&&performance.now()-diffT0>DELAI_DIFF) pasDiffere();});
 D.tick=()=>{if((++fixN)%12===0&&CX) D.fix(CX.scene);};
 /* le décor est un point d'accroche du socle */
 MW.decor={build:D.build,buildSteps:D.buildSteps,precompileSteps:D.precompileSteps,renderer:D.renderer,frame:(dt,t,h)=>{const P=MW.player();D.frame(dt,t,h,P);D.tick();},qualityLabel:D.qualityLabel,cycleQuality:D.cycleQuality};
@@ -17349,8 +17645,9 @@ function bakeCar(opts,x,z,ry,layer){
  (D.parked||(D.parked=[])).push({g:gr,x,z,layer:layer||'detail'});
  return g;}
 H.cuireObjet=cuireObjet;H.cuireVoiture=cuireVoiture;
-/* [chargement] prépare la géométrie d'un modèle en trois tranches (MWCARS.prepGeo) avant sa cuisson : yield* H.prep(id) dans un générateur */
-H.prep=function*(model){if(!model||typeof MWCARS==='undefined'||!MWCARS.prepGeo) return;for(const _ of MWCARS.prepGeo(model)) yield {p:.7,t:'Voitures exposées (préparation)',lourd:true};};
+/* [chargement] prépare la géométrie d'un modèle par tranches (MWCARS.prepGeo) avant sa cuisson : yield* H.preparerVoiture(id, libellé)
+   (appelée par js/45c et js/45k avant chaque voiture exposée ; la cuisson qui suit ne coûte alors que quelques ms) */
+H.preparerVoiture=function*(model,t){if(!model||typeof MWCARS==='undefined'||!MWCARS.prepGeo) return;for(const _ of MWCARS.prepGeo(model)) yield {p:.7,t:t||'Voitures exposées : géométrie',lourd:true};};
 H.bakeCar=bakeCar;
 /* Voiture garée de la rue : carrosserie simplifiée du modèle (js/53c) fusionnée dans le décor, peinture unie, vitres sombres, phares,
    feux arrière et quatre roues. Renvoie le gabarit du modèle {L, W, …} (pour le collider) ou null. */
@@ -17815,8 +18112,10 @@ function garage(z){
   if(tbl==='turn'){const dl=det('plain');dl.cyl(2.4,2.5,.12,24,p.x,.16,p.z,0x1c1c20);dl.cyl(2.2,2.2,.02,24,p.x,.23,p.z,0x8a6a2a);}
   else if(tbl==='podium'){const dl=det('plain');dl.box(2.8,.2,5.6,p.x,.2,p.z,0x1a1a1c);dl.box(2.8,.03,.4,p.x,.32,p.z-2.6,0xc01818);}
   else{det('plain').cyl(2.4,2.4,.04,24,p.x,.12,p.z,0xcfd8e4);}
-  const y0=tbl?.2:.0;let mdl=null;try{mdl=MWCARS.pick(['citadine','berline','suv','utilitaire','sport'].includes(kind)?kind:'berline').id;}catch(e){mdl=null;}
-  {const f=()=>H.bakeCar(mdl?{model:mdl,color}:{kind,color},p.x,p.z,ryO,'detail');f.model=mdl;cuisson.push(f);}   /* [chargement] cuite plus tard, une voiture par tranche */
+  /* [chargement] cuite plus tard, une voiture par tranche ; le modèle est tiré tout de suite pour préparer sa géométrie avant */
+  const fiche=typeof MWCARS!=='undefined'?MWCARS.pick(['citadine','berline','suv','utilitaire','sport'].includes(kind)?kind:'berline'):null;
+  const opts=fiche?{model:fiche.id,color}:{kind,color};
+  const y0=tbl?.2:.0;cuisson.push(Object.assign(()=>H.bakeCar(opts,p.x,p.z,ryO,'detail'),{modele:opts.model}));
   addCol(p.x,p.z,2.6,5.4);
   // la voiture est posée sur le socle : relève la géométrie fusionnée si besoin (socle très bas)
  };
@@ -17900,11 +18199,11 @@ function other(z){
   hallCars.forEach((car,i)=>{
    const x=hx+(i%2?4.4:-4.4),zz=hz+(i<2?-4.6:4.6),ry=i%2?Math.PI*.85:Math.PI*1.15;
    core('plain').cyl(2.9,2.9,.2,30,x,.16,zz,0xdcdce2);                                   /* estrade */
-   const f=()=>{if(H.bakeCar({model:car.model,color:car.color},x,zz,ry,'core')){   /* [chargement] cuite plus tard, une par tranche */   /* couche « core » : visibles même en qualité basse */
+   cuisson.push(Object.assign(()=>{if(H.bakeCar({model:car.model,color:car.color},x,zz,ry,'core')){   /* [chargement] cuite plus tard, une par tranche */   /* couche « core » : visibles même en qualité basse */
     addCol(x,zz,2.1,4.8);
     const nom=MWCARS.get(car.model)?MWCARS.fullName(MWCARS.get(car.model)):'';
     MW.addInteract({id:'deal:neuf'+i,x:x,z:zz+(i<2?3.4:-3.4),r:2.8,label:'Voir les voitures neuves · '+nom,use:()=>MWDEAL.open(z,'neuf')});
-   }};f.model=car.model;cuisson.push(f);
+   }},{modele:car.model}));
   });
   const ox=z.x-9,oz=z.z+z.d/2+7;                                                          /* parking des occasions */
   core('gravel').box(34,.06,13,z.x,.03,oz+1,0xffffff);
@@ -17949,7 +18248,11 @@ function other(z){
 yield {p:.66,t:'Entrées des bâtiments'};
 for(const z of zones) if(z.type!=='garage'&&z.type!=='terrain'&&!z.region){other(z);yield {p:.68,t:'Entrées : '+z.court};}
 yield {p:.69,t:'Voitures exposées',lourd:true};   /* [chargement] chaque voiture cuite (≈ 50 à 90 ms) commence sa propre tranche */
-for(const f of cuisson){if(f.model) yield* H.prep(f.model);f();yield {p:.7,t:'Voitures exposées',lourd:true};}   /* géométrie préparée en trois tranches, puis cuisson */
+/* [chargement] les voitures exposées (garages, Occasions du Marché) sont cuites après le premier rendu, une étape par image (MWD.differer) :
+   elles coûtaient ≈ 0,7 s au chargement. f.modele : modèle à préparer avant (nom, ou fonction qui le donne au moment voulu) */
+D.differer((function*(){for(const f of cuisson){
+ yield* H.preparerVoiture(typeof f.modele==='function'?f.modele():f.modele,'Voitures exposées : géométrie');
+ f();yield;}})());
 yield {p:.73,t:'Terrain industriel'};
 
 /* ═══════ Terrain industriel à vendre ═══════ */
@@ -21516,9 +21819,10 @@ const MWRD = (() => {
    petite maison de village avec une cour de gravier, des fanions et une enseigne peinte.
 
    Performance : tout est fusionné dans les lots du décor (js/45) ; les voitures neuves d'une concession forment UN groupe (un appel de
-   dessin), cuit une voiture par tranche ; chaque occasion est un petit groupe (retiré quand elle est vendue). Les concessions de la ville
-   sont construites pendant le chargement (après les garages de js/45c), celles des régions sont des unités de js/45r préparées quand
-   le joueur approche. Le parking des occasions suit le stock du jour (événement 'dealStock' de js/42d) : une voiture changée par image.
+   dessin), cuit une voiture par tranche ; chaque occasion est un petit groupe (retiré quand elle est vendue). En ville, les bâtiments
+   sont construits au chargement dans les lots de la ville et les voitures sont cuites après le premier rendu (MWD.differer) ; dans les
+   régions, chaque concession est une unité de js/45r préparée par tranches quand le joueur approche. Le parking des occasions suit le
+   stock du jour (événement 'dealStock' de js/42d) : une voiture changée par image.
 
    ═══ API `MWK` (aussi `window.__mwk`) ═══
    MWK.LOTS                      terrains [{id, region, x, z, W (le long de la rue), Dp (profondeur), side (côté de la rue), style}]
@@ -21733,7 +22037,7 @@ const MWK = (() => {
     o = o || {};
     const e = etat(cid);
     e.places = places.map(p => ({ x: p.x, z: p.z, ry: p.ry, cur: null, entry: null, wall: null, U: o.U || null, construit: false,
-      parent: () => (o.U ? o.U.root : MW.scene && MW.scene.getObjectByName('decor-detail')) }));
+      parent: () => (o.U ? o.U.root : D.groups && D.groups() ? D.groups().core : null) }));
     etiquettesOcc(cid, e, o.U || null);
     const z = MW.zone(cid);
     e.places.forEach((pl, i) => {
@@ -21741,9 +22045,9 @@ const MWK = (() => {
         label: () => { const a = MWDEAL.parking(cid)[i]; return a ? 'Occasion · ' + MWDEAL.nomOffre(a) + ' · ' + MW.fmt(a.prix) : ''; },
         when: () => !!(pl.entry && MWDEAL.parking(cid)[i]), use: () => MWDEAL.open(z, 'occ') });
     });
-    /* une fonction de cuisson par place ; f.model : le modèle du jour, dont la géométrie peut être préparée à l'avance (D.H.prep) */
-    const par = MWDEAL.parking(cid);
-    return e.places.map((pl, i) => { const f = () => { poser(cid, i); pl.construit = true; }; f.model = par[i] ? par[i].model : null; return f; });
+    /* f.modele() : modèle de l'occasion du jour, pour préparer sa géométrie avant (js/45b H.preparerVoiture) */
+    return e.places.map((pl, i) => Object.assign(() => { poser(cid, i); pl.construit = true; },
+      { modele: () => { const a = MWDEAL.parking(cid)[i]; return a ? a.model : null; } }));
   };
   /* suivi du stock : une place mise à jour par image */
   const file = [];
@@ -21890,8 +22194,10 @@ const MWK = (() => {
     VENDEURS.push({ id: L.id, x: L.vendeur.x, z: L.vendeur.z, vu: false });
 
     yield { p: 0.72, lourd: true, t: 'Concessions : ' + c.court + ' (vendeur)' };
-    /* ── voitures neuves : hall et exposition, un seul groupe ── */
-    const e = etat(L.id), lot = D.groupLot(), b = lot.B('car');
+    /* ── voitures neuves (hall et exposition, un seul groupe) et occasions : le décor autour (estrades, étiquettes, colliders, points
+       d'interaction) est posé tout de suite ; les voitures elles-mêmes sont préparées et cuites par le générateur `voitures`, tout de
+       suite dans une unité de région, après le premier rendu en ville (ctx.differer : MWD.differer, une étape par image) ── */
+    const e = etat(L.id), jobs = [];
     const hall = MWDEAL.hall(L.id), expo = MWDEAL.expo(L.id);
     if (L.style !== 'campagne') {
       const { sx0, Sw, zb0, Bd } = P;
@@ -21899,32 +22205,23 @@ const MWK = (() => {
         const lx = sx0 + Sw * (i + 0.5) / hall.length, lz = zb0 + Bd / 2 + (i % 2 ? 1 : -1);
         pl.cyl(2.75, 2.75, 0.14, 28, lx, 0.23, lz, 0xdadadf);                              /* estrade */
         const q = R.w(lx, lz);
-        yield* D.H.prep(hall[i].model);                                                    /* géométrie en trois tranches */
-        if (D.H.cuireVoiture(b, hall[i], q[0], q[1], R.out + (i % 2 ? -0.6 : 0.6))) e.neuves++;
-        yield { p: 0.72, lourd: true, t: 'Concessions : ' + c.court + ' (hall)' };
+        jobs.push([hall[i], q[0], q[1], R.out + (i % 2 ? -0.6 : 0.6)]);
       }
       for (let i = 0; i < expo.length; i++) {
         const lx = sx0 + Sw * (i + 0.5) / expo.length, lz = 6.6, q = R.w(lx, lz);
-        yield* D.H.prep(expo[i].model);
-        if (D.H.cuireVoiture(b, expo[i], q[0], q[1], R.out)) {
-          e.neuves++;
-          colL(lx - 1.05, lz - 2.4, lx + 1.05, lz + 2.4);
-          /* étiquette de prix sur pied, lisible depuis le parking (atlas de panneaux : pas d'appel de dessin en plus) */
-          dp.box(0.06, 0.8, 0.06, lx + 1.6, 0.4, lz - 2.1, 0x55595e); pl.box(0.74, 0.94, 0.04, lx + 1.6, 1.22, lz - 2.1, 0x30343a);
-          const et = etiquette(MWCARS.get(expo[i].model), 'NEUVE', prixTxt(MWDEAL.priceNew(expo[i].model)), c.couleurs.fond);
-          plaque(0.68, 0.88, lx + 1.6, 1.22, lz - 2.13, R.out, et, 160);
-          const car = MWCARS.get(expo[i].model), o = { kind: 'neuf', model: expo[i].model };
-          const ip = R.w(lx, lz - 3.4);
-          MW.addInteract({ id: 'deal:' + L.id + ':neuf' + i, x: ip[0], z: ip[1], r: 2.6,
-            label: () => 'Voiture neuve · ' + MWDEAL.nomOffre(o) + ' · ' + MW.fmt(MWDEAL.priceNew(car)), use: () => MWDEAL.open(z, 'neuf') });
-        }
-        yield { p: 0.72, lourd: true, t: 'Concessions : ' + c.court + ' (exposition)' };
+        jobs.push([expo[i], q[0], q[1], R.out]);
+        colL(lx - 1.05, lz - 2.4, lx + 1.05, lz + 2.4);
+        /* étiquette de prix sur pied, lisible depuis le parking (atlas de panneaux : pas d'appel de dessin en plus) */
+        dp.box(0.06, 0.8, 0.06, lx + 1.6, 0.4, lz - 2.1, 0x55595e); pl.box(0.74, 0.94, 0.04, lx + 1.6, 1.22, lz - 2.1, 0x30343a);
+        const et = etiquette(MWCARS.get(expo[i].model), 'NEUVE', prixTxt(MWDEAL.priceNew(expo[i].model)), c.couleurs.fond);
+        plaque(0.68, 0.88, lx + 1.6, 1.22, lz - 2.13, R.out, et, 160);
+        const car = MWCARS.get(expo[i].model), o = { kind: 'neuf', model: expo[i].model };
+        const ip = R.w(lx, lz - 3.4);
+        MW.addInteract({ id: 'deal:' + L.id + ':neuf' + i, x: ip[0], z: ip[1], r: 2.6,
+          label: () => 'Voiture neuve · ' + MWDEAL.nomOffre(o) + ' · ' + MW.fmt(MWDEAL.priceNew(car)), use: () => MWDEAL.open(z, 'neuf') });
       }
     }
-    const gN = lot.finish();
-    if (gN.children.length) garer(e, gN, L.x, L.z, ctx.U);
-
-    /* ── occasions : une place par annonce dessinée ── */
+    /* occasions : une place par annonce dessinée */
     const places = [];
     if (L.style === 'campagne') {
       for (let i = 0; i < c.occ.P; i++) {
@@ -21935,25 +22232,44 @@ const MWK = (() => {
       const pas = (P.ax1 - P.ax0) / c.occ.P;
       for (let i = 0; i < c.occ.P; i++) { const q = R.w(P.ax0 + pas * (i + 0.5), 8.2); places.push({ x: q[0], z: q[1], ry: R.out }); }
     }
-    for (const f of api.places(L.id, places, { U: ctx.U })) {
-      yield* D.H.prep(f.model);
-      f();
-      yield { p: 0.72, lourd: true, t: 'Concessions : ' + c.court + ' (occasions)' };
+    const fonctions = api.places(L.id, places, { U: ctx.U });
+    const t = 'Concessions : ' + c.court;
+    function* voitures() {
+      const lot = D.groupLot(), b = lot.B('car');
+      for (const [v, x, zz, ry] of jobs) {
+        yield* D.H.preparerVoiture(v.model, t + ' (géométrie)');
+        if (D.H.cuireVoiture(b, v, x, zz, ry)) e.neuves++;
+        yield { p: 0.72, lourd: true, t: t + ' (voitures neuves)' };
+      }
+      const gN = lot.finish();
+      if (gN.children.length) garer(e, gN, L.x, L.z, ctx.U);
+      for (const f of fonctions) {
+        yield* D.H.preparerVoiture(f.modele(), t + ' (géométrie)');
+        f();
+        yield { p: 0.72, lourd: true, t: t + ' (occasions)' };
+      }
+      e.construit = true;
     }
-    e.construit = true;
+    if (ctx.differer) D.differer(voitures()); else yield* voitures();
   }
 
-  /* concessions de la ville : construites au chargement, après les garages de js/45c */
+  /* concessions de la ville : bâtiments construits au chargement dans les lots fusionnés de la ville (aucun appel de dessin en plus),
+     après les garages de js/45c ; leurs voitures sont cuites après le premier rendu (MWD.differer) */
   const etapes0 = MWD.garagesSteps;
   MWD.garagesSteps = function* (ctx, D2) {
     if (etapes0) yield* etapes0(ctx, D2);
-    for (const L of LOTS) if (L.region === 'centre') yield* construire(L, { col: ctx.addCol, U: null });
+    for (const L of LOTS) if (L.region === 'centre') yield* construire(L, { col: ctx.addCol, U: null, differer: true });
   };
   /* concessions des régions : une unité chacune (préparée quand le joueur approche) */
   for (const L of LOTS) if (L.region !== 'centre') {
     MWR.addUnit({ id: 'concession-' + L.id, region: L.region || 'route', box: [L.box[0] - 4, L.box[1] - 4, L.box[2] + 4, L.box[3] + 4],
       build: function* (U) { yield* construire(L, { col: U.col, U }); } });
   }
+  /* préparation synchrone (tests, administrateur) : les voitures différées sont cuites tout de suite */
+  const ensure0 = MWR.ensure;
+  MWR.ensure = (x, z, sync) => { if (sync && D.differesFinir) D.differesFinir(); return ensure0(x, z, sync); };
+  const tout0 = MWR.buildAll;
+  MWR.buildAll = () => { if (D.differesFinir) D.differesFinir(); return tout0(); };
 
   /* ═══════════ 5. Le vendeur accueille le client ═══════════ */
   const VENDEURS = [];
@@ -21963,7 +22279,7 @@ const MWK = (() => {
     if (file.length) {
       const t = file[0];
       try {
-        if (!t[2]) { const a = MWDEAL.parking(t[0])[t[1]]; t[2] = D.H.prep(a ? a.model : null); }
+        if (!t[2]) { const a = MWDEAL.parking(t[0])[t[1]]; t[2] = D.H.preparerVoiture(a ? a.model : null); }
         if (t[2].next().done) { file.shift(); poser(t[0], t[1]); }
       } catch (err) { file.shift(); console.error('Concession : ' + err); }
     }
@@ -27994,7 +28310,7 @@ function TS(){const s=MW.S;if(!s) return null;
  if(t.seq==null) t.seq=0;if(t.next==null) t.next=0;
  if(!t.stats) t.stats={done:0,earn:0,stars:0,fines:0,dyno:0,km:0};
  return t;}
-const curCar=()=>{try{return MWC.getCar();}catch(e){return {id:'vieille',model:'p206',kind:'citadine',color:0x7c8a6a};}};
+const curCar=()=>{try{return MWC.getCar();}catch(e){return {id:'vieille',model:'golf4',kind:'berline',color:0x2b3a5c};}};
 const keyOf=()=>{const c=curCar();return c.id||'vieille';};
 const emptyCfg=()=>({p:{},paint:null,wrap:null,wheels:null,h:0,stiff:.5,neon:0x30c0ff});
 function cfgOf(key,create){const t=TS();if(!t) return emptyCfg();key=key||keyOf();let c=t.cars[key];if(!c){c=emptyCfg();if(create) t.cars[key]=c;else return c;}
@@ -33632,12 +33948,19 @@ const MWCAR = (() => {
   }
 
   /* ═══════════ État ═══════════ */
+  /* état de la vieille voiture de départ : 287 000 km, vidange à faire bientôt, pneus et plaquettes à mi-vie, balais fatigués */
+  const VIEILLE = { km: 287400, kmHuile: 11800, huile: 58, refroid: 88, lave: 35, frein: 72, pneus: 46, plaq: 41, ampoules: 92, essuie: 28, batt: 61 };
   function etat() {
     const S = MW.S;
     if (!S) return null;
     if (!S.ma || typeof S.ma !== 'object') S.ma = {};
     const m = S.ma;
     const neuf = { km: 0, kmHuile: 0, huile: 90, refroid: 100, lave: 100, frein: 100, pneus: 100, plaq: 100, ampoules: 100, essuie: 100, batt: 100, capot: 0 };
+    /* nouvelle partie avec la voiture de départ (Golf IV de 2001) : gros kilométrage et usure d'une vieille diesel bien roulée.
+       Une partie sauvegardée garde ses propres valeurs (seuls les champs absents sont remplis). */
+    let depart = false;
+    try { depart = typeof m.km !== 'number' && MWC.getCar().id === 'vieille'; } catch (e) { depart = false; }
+    if (depart) Object.assign(neuf, VIEILLE);
     for (const k in neuf) if (typeof m[k] !== 'number') m[k] = neuf[k];
     if (m.panne === undefined) m.panne = null;
     if (!m.coffre) m.coffre = {};
@@ -33842,7 +34165,7 @@ const MWCAR = (() => {
     try {
       return MWC.getCar();
     } catch (e) {
-      return { id: 'vieille', model: 'p206', kind: 'citadine', color: 0x7c8a6a, nom: 'Votre voiture' };
+      return { id: 'vieille', model: 'golf4', kind: 'berline', color: 0x2b3a5c, nom: 'Votre voiture' };
     }
   };
   function modeleTuple() {

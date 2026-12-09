@@ -156,11 +156,10 @@ function creerAnnonce(c,k){
   }
   const km=Math.round(((ANNEE-year)*(9000+r()*9000)*(o.km||1))/500)*500+Math.round(r()*8)*500;
   const color=COULEURS[Math.floor(r()*COULEURS.length)];
-  const a={kind:'occ',id:idAnnonce(c,k),k,model:car.id,year,km,color,prix:priceUsed(car,year,km),fiche:null,conc:c.id};
+  const a={kind:'occ',id:idAnnonce(c,k),k,model:car.id,year,km,color,prix:priceUsed(car,year,km),conc:c.id};
   if(!best||a.prix<best.prix) best=a;
   if(!o.prixMax||a.prix<=o.prixMax) {best=a;break;}
  }
- if(best) best.fiche=fiche(best.model);
  return best;
 }
 const donnees=()=>{
@@ -171,7 +170,9 @@ const donnees=()=>{
 /* première annonce du jour : deux arrivées par jour */
 const debut=()=>2*Math.max(0,((MW.S&&MW.S.day)||1)-1);
 const CACHE=new Map();
-function annonce(c,k){const key=c.id+':'+k;let a=CACHE.get(key);if(a===undefined){a=creerAnnonce(c,k);CACHE.set(key,a);}return a&&Object.assign({},a);}
+/* copie de l'annonce ; sa fiche (0 à 100 mesuré sur la physique, ≈ 15 ms la première fois par modèle) n'est calculée qu'à la lecture */
+function annonce(c,k){const key=c.id+':'+k;let a=CACHE.get(key);if(a===undefined){a=creerAnnonce(c,k);CACHE.set(key,a);}if(!a) return null;
+ const o=Object.assign({},a);Object.defineProperty(o,'fiche',{get:()=>fiche(o.model),enumerable:true,configurable:true});return o;}
 /* annonces en vente aujourd'hui (les n de la fenêtre du jour, moins celles déjà vendues) */
 function stock(c){
  c=conc(c);

@@ -85,6 +85,7 @@ rendre la main (`yield`) entre deux gros calculs : aucune tâche ne doit dépass
 | `40m-meca-moteur-boite.js` | `MWGMP` | Groupe motopropulseur : courbe de couple, boîte et passages de rapports, embrayage au départ, inertie, frein moteur, limiteurs, traînée |
 | `40p-meca-physique.js` | `MWPHYS` | Physique de conduite : masse, traction / propulsion / 4×4, adhérence, freinage, aides (anti-patinage, correcteur de trajectoire, ABS), chocs contre les murs et entre véhicules (circulation, police, voiture en panne), performances (0 à 100, vitesse maxi) |
 | `40s-meca-ressenti.js` | `MWFEEL` | Roulis, tangage, crissement, traces de pneus |
+| `40e-meca-commandes.js` | `MWCMD` | Commandes de conduite : pédales tactiles (multi-touch avec le joystick qui sert alors de volant), manette (stick, gâchettes, frein à main, vue) |
 | `40c-meca-cockpit.js` | `MWCOCK` | Habitacle de la vue cockpit : planche de bord, bloc compteurs, console, volant, montants, ciel de toit, rétroviseur (la caisse est masquée dans cette vue) |
 | `40v-meca-vitesse.js` | `MWVIT` | Sensation de vitesse : caméra de conduite (champ de vision, recul, tremblement), vues poursuite / capot / cockpit (touche C au volant), lignes de vitesse, compte-tours et compteur à aiguille |
 | `40w-meca-son-moteur.js` | `MWSON` | Son de la voiture du joueur synthétisé en Web Audio : moteur selon le régime et la charge, passages de rapport, limiteur, électrique, vent, roulement |

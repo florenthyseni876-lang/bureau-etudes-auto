@@ -13,9 +13,10 @@
    petite maison de village avec une cour de gravier, des fanions et une enseigne peinte.
 
    Performance : tout est fusionné dans les lots du décor (js/45) ; les voitures neuves d'une concession forment UN groupe (un appel de
-   dessin), cuit une voiture par tranche ; chaque occasion est un petit groupe (retiré quand elle est vendue). Les concessions de la ville
-   sont construites pendant le chargement (après les garages de js/45c), celles des régions sont des unités de js/45r préparées quand
-   le joueur approche. Le parking des occasions suit le stock du jour (événement 'dealStock' de js/42d) : une voiture changée par image.
+   dessin), cuit une voiture par tranche ; chaque occasion est un petit groupe (retiré quand elle est vendue). En ville, les bâtiments
+   sont construits au chargement dans les lots de la ville et les voitures sont cuites après le premier rendu (MWD.differer) ; dans les
+   régions, chaque concession est une unité de js/45r préparée par tranches quand le joueur approche. Le parking des occasions suit le
+   stock du jour (événement 'dealStock' de js/42d) : une voiture changée par image.
 
    ═══ API `MWK` (aussi `window.__mwk`) ═══
    MWK.LOTS                      terrains [{id, region, x, z, W (le long de la rue), Dp (profondeur), side (côté de la rue), style}]
@@ -230,7 +231,7 @@ const MWK = (() => {
     o = o || {};
     const e = etat(cid);
     e.places = places.map(p => ({ x: p.x, z: p.z, ry: p.ry, cur: null, entry: null, wall: null, U: o.U || null, construit: false,
-      parent: () => (o.U ? o.U.root : MW.scene && MW.scene.getObjectByName('decor-detail')) }));
+      parent: () => (o.U ? o.U.root : D.groups && D.groups() ? D.groups().core : null) }));
     etiquettesOcc(cid, e, o.U || null);
     const z = MW.zone(cid);
     e.places.forEach((pl, i) => {
@@ -238,9 +239,9 @@ const MWK = (() => {
         label: () => { const a = MWDEAL.parking(cid)[i]; return a ? 'Occasion · ' + MWDEAL.nomOffre(a) + ' · ' + MW.fmt(a.prix) : ''; },
         when: () => !!(pl.entry && MWDEAL.parking(cid)[i]), use: () => MWDEAL.open(z, 'occ') });
     });
-    /* une fonction de cuisson par place ; f.model : le modèle du jour, dont la géométrie peut être préparée à l'avance (D.H.prep) */
-    const par = MWDEAL.parking(cid);
-    return e.places.map((pl, i) => { const f = () => { poser(cid, i); pl.construit = true; }; f.model = par[i] ? par[i].model : null; return f; });
+    /* f.modele() : modèle de l'occasion du jour, pour préparer sa géométrie avant (js/45b H.preparerVoiture) */
+    return e.places.map((pl, i) => Object.assign(() => { poser(cid, i); pl.construit = true; },
+      { modele: () => { const a = MWDEAL.parking(cid)[i]; return a ? a.model : null; } }));
   };
   /* suivi du stock : une place mise à jour par image */
   const file = [];
@@ -387,8 +388,10 @@ const MWK = (() => {
     VENDEURS.push({ id: L.id, x: L.vendeur.x, z: L.vendeur.z, vu: false });
 
     yield { p: 0.72, lourd: true, t: 'Concessions : ' + c.court + ' (vendeur)' };
-    /* ── voitures neuves : hall et exposition, un seul groupe ── */
-    const e = etat(L.id), lot = D.groupLot(), b = lot.B('car');
+    /* ── voitures neuves (hall et exposition, un seul groupe) et occasions : le décor autour (estrades, étiquettes, colliders, points
+       d'interaction) est posé tout de suite ; les voitures elles-mêmes sont préparées et cuites par le générateur `voitures`, tout de
+       suite dans une unité de région, après le premier rendu en ville (ctx.differer : MWD.differer, une étape par image) ── */
+    const e = etat(L.id), jobs = [];
     const hall = MWDEAL.hall(L.id), expo = MWDEAL.expo(L.id);
     if (L.style !== 'campagne') {
       const { sx0, Sw, zb0, Bd } = P;
@@ -396,32 +399,23 @@ const MWK = (() => {
         const lx = sx0 + Sw * (i + 0.5) / hall.length, lz = zb0 + Bd / 2 + (i % 2 ? 1 : -1);
         pl.cyl(2.75, 2.75, 0.14, 28, lx, 0.23, lz, 0xdadadf);                              /* estrade */
         const q = R.w(lx, lz);
-        yield* D.H.prep(hall[i].model);                                                    /* géométrie en trois tranches */
-        if (D.H.cuireVoiture(b, hall[i], q[0], q[1], R.out + (i % 2 ? -0.6 : 0.6))) e.neuves++;
-        yield { p: 0.72, lourd: true, t: 'Concessions : ' + c.court + ' (hall)' };
+        jobs.push([hall[i], q[0], q[1], R.out + (i % 2 ? -0.6 : 0.6)]);
       }
       for (let i = 0; i < expo.length; i++) {
         const lx = sx0 + Sw * (i + 0.5) / expo.length, lz = 6.6, q = R.w(lx, lz);
-        yield* D.H.prep(expo[i].model);
-        if (D.H.cuireVoiture(b, expo[i], q[0], q[1], R.out)) {
-          e.neuves++;
-          colL(lx - 1.05, lz - 2.4, lx + 1.05, lz + 2.4);
-          /* étiquette de prix sur pied, lisible depuis le parking (atlas de panneaux : pas d'appel de dessin en plus) */
-          dp.box(0.06, 0.8, 0.06, lx + 1.6, 0.4, lz - 2.1, 0x55595e); pl.box(0.74, 0.94, 0.04, lx + 1.6, 1.22, lz - 2.1, 0x30343a);
-          const et = etiquette(MWCARS.get(expo[i].model), 'NEUVE', prixTxt(MWDEAL.priceNew(expo[i].model)), c.couleurs.fond);
-          plaque(0.68, 0.88, lx + 1.6, 1.22, lz - 2.13, R.out, et, 160);
-          const car = MWCARS.get(expo[i].model), o = { kind: 'neuf', model: expo[i].model };
-          const ip = R.w(lx, lz - 3.4);
-          MW.addInteract({ id: 'deal:' + L.id + ':neuf' + i, x: ip[0], z: ip[1], r: 2.6,
-            label: () => 'Voiture neuve · ' + MWDEAL.nomOffre(o) + ' · ' + MW.fmt(MWDEAL.priceNew(car)), use: () => MWDEAL.open(z, 'neuf') });
-        }
-        yield { p: 0.72, lourd: true, t: 'Concessions : ' + c.court + ' (exposition)' };
+        jobs.push([expo[i], q[0], q[1], R.out]);
+        colL(lx - 1.05, lz - 2.4, lx + 1.05, lz + 2.4);
+        /* étiquette de prix sur pied, lisible depuis le parking (atlas de panneaux : pas d'appel de dessin en plus) */
+        dp.box(0.06, 0.8, 0.06, lx + 1.6, 0.4, lz - 2.1, 0x55595e); pl.box(0.74, 0.94, 0.04, lx + 1.6, 1.22, lz - 2.1, 0x30343a);
+        const et = etiquette(MWCARS.get(expo[i].model), 'NEUVE', prixTxt(MWDEAL.priceNew(expo[i].model)), c.couleurs.fond);
+        plaque(0.68, 0.88, lx + 1.6, 1.22, lz - 2.13, R.out, et, 160);
+        const car = MWCARS.get(expo[i].model), o = { kind: 'neuf', model: expo[i].model };
+        const ip = R.w(lx, lz - 3.4);
+        MW.addInteract({ id: 'deal:' + L.id + ':neuf' + i, x: ip[0], z: ip[1], r: 2.6,
+          label: () => 'Voiture neuve · ' + MWDEAL.nomOffre(o) + ' · ' + MW.fmt(MWDEAL.priceNew(car)), use: () => MWDEAL.open(z, 'neuf') });
       }
     }
-    const gN = lot.finish();
-    if (gN.children.length) garer(e, gN, L.x, L.z, ctx.U);
-
-    /* ── occasions : une place par annonce dessinée ── */
+    /* occasions : une place par annonce dessinée */
     const places = [];
     if (L.style === 'campagne') {
       for (let i = 0; i < c.occ.P; i++) {
@@ -432,25 +426,44 @@ const MWK = (() => {
       const pas = (P.ax1 - P.ax0) / c.occ.P;
       for (let i = 0; i < c.occ.P; i++) { const q = R.w(P.ax0 + pas * (i + 0.5), 8.2); places.push({ x: q[0], z: q[1], ry: R.out }); }
     }
-    for (const f of api.places(L.id, places, { U: ctx.U })) {
-      yield* D.H.prep(f.model);
-      f();
-      yield { p: 0.72, lourd: true, t: 'Concessions : ' + c.court + ' (occasions)' };
+    const fonctions = api.places(L.id, places, { U: ctx.U });
+    const t = 'Concessions : ' + c.court;
+    function* voitures() {
+      const lot = D.groupLot(), b = lot.B('car');
+      for (const [v, x, zz, ry] of jobs) {
+        yield* D.H.preparerVoiture(v.model, t + ' (géométrie)');
+        if (D.H.cuireVoiture(b, v, x, zz, ry)) e.neuves++;
+        yield { p: 0.72, lourd: true, t: t + ' (voitures neuves)' };
+      }
+      const gN = lot.finish();
+      if (gN.children.length) garer(e, gN, L.x, L.z, ctx.U);
+      for (const f of fonctions) {
+        yield* D.H.preparerVoiture(f.modele(), t + ' (géométrie)');
+        f();
+        yield { p: 0.72, lourd: true, t: t + ' (occasions)' };
+      }
+      e.construit = true;
     }
-    e.construit = true;
+    if (ctx.differer) D.differer(voitures()); else yield* voitures();
   }
 
-  /* concessions de la ville : construites au chargement, après les garages de js/45c */
+  /* concessions de la ville : bâtiments construits au chargement dans les lots fusionnés de la ville (aucun appel de dessin en plus),
+     après les garages de js/45c ; leurs voitures sont cuites après le premier rendu (MWD.differer) */
   const etapes0 = MWD.garagesSteps;
   MWD.garagesSteps = function* (ctx, D2) {
     if (etapes0) yield* etapes0(ctx, D2);
-    for (const L of LOTS) if (L.region === 'centre') yield* construire(L, { col: ctx.addCol, U: null });
+    for (const L of LOTS) if (L.region === 'centre') yield* construire(L, { col: ctx.addCol, U: null, differer: true });
   };
   /* concessions des régions : une unité chacune (préparée quand le joueur approche) */
   for (const L of LOTS) if (L.region !== 'centre') {
     MWR.addUnit({ id: 'concession-' + L.id, region: L.region || 'route', box: [L.box[0] - 4, L.box[1] - 4, L.box[2] + 4, L.box[3] + 4],
       build: function* (U) { yield* construire(L, { col: U.col, U }); } });
   }
+  /* préparation synchrone (tests, administrateur) : les voitures différées sont cuites tout de suite */
+  const ensure0 = MWR.ensure;
+  MWR.ensure = (x, z, sync) => { if (sync && D.differesFinir) D.differesFinir(); return ensure0(x, z, sync); };
+  const tout0 = MWR.buildAll;
+  MWR.buildAll = () => { if (D.differesFinir) D.differesFinir(); return tout0(); };
 
   /* ═══════════ 5. Le vendeur accueille le client ═══════════ */
   const VENDEURS = [];
@@ -460,7 +473,7 @@ const MWK = (() => {
     if (file.length) {
       const t = file[0];
       try {
-        if (!t[2]) { const a = MWDEAL.parking(t[0])[t[1]]; t[2] = D.H.prep(a ? a.model : null); }
+        if (!t[2]) { const a = MWDEAL.parking(t[0])[t[1]]; t[2] = D.H.preparerVoiture(a ? a.model : null); }
         if (t[2].next().done) { file.shift(); poser(t[0], t[1]); }
       } catch (err) { file.shift(); console.error('Concession : ' + err); }
     }

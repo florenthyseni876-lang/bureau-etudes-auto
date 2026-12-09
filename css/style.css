@@ -1062,8 +1062,17 @@ html.phone-land .mw-speed{font-size:22px;bottom:8px}
 /* conduite (js/40v) : lignes de vitesse, vignettage, compteurs à aiguille */
 .mw-vitesse{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .mw-vignette{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 46%,transparent 52%,rgba(4,8,14,.55) 100%)}
+/* commandes tactiles de conduite (js/40e) : pédales à droite, visibles seulement au volant */
+.mw-pedales{display:none;position:absolute;right:calc(max(18px,env(safe-area-inset-right,0px)) + 160px);bottom:max(14px,env(safe-area-inset-bottom,0px));gap:14px;align-items:flex-end}
+.mw-incar .mw-pedales{display:flex}
+.mw-pedale{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;width:82px;height:112px;border-radius:14px;border:2px solid rgba(255,255,255,.7);background:rgba(10,20,35,.72);color:#fff;font-family:var(--f-d);font-size:20px;font-weight:700}
+.mw-pedale.frein{height:84px}
+.mw-pedale.gaz{background:rgba(24,96,52,.78)}
+.mw-pedale.on{background:rgba(255,255,255,.35);transform:translateY(3px)}
+html.phone-land .mw-pedales{right:calc(max(18px,env(safe-area-inset-right,0px)) + 132px);bottom:8px;gap:10px}html.phone-land .mw-pedale{width:66px;height:92px;font-size:16px}html.phone-land .mw-pedale.frein{height:70px}
 .mw-compteurs{position:absolute;right:max(14px,env(safe-area-inset-right,0px));bottom:max(12px,env(safe-area-inset-bottom,0px));width:300px;height:150px;pointer-events:none}
-html.phone-land .mw-compteurs{right:50%;transform:translateX(50%);bottom:40px;width:200px;height:100px}
+html.phone-land .mw-compteurs{right:auto;left:calc(max(18px,env(safe-area-inset-left,0px)) + 124px);transform:none;bottom:40px;width:200px;height:100px}
+@media (pointer:coarse){.mw-compteurs{right:50%;transform:translateX(50%);bottom:48px;width:240px;height:120px}} /* tactile : le coin droit est aux pédales */
 html.phone-land .mw-leg{display:none}
 
 /* ───── Mode Mécanicien — Travaux (clients, pièces, inventaire, carnet) ───── */
