@@ -22972,7 +22972,12 @@ function buildCommon(R){
  const col=grp();col.position.copy(R.W(2.1,0,2.7));col.rotation.y=R.p.ry;
  col.add(bx(.26,1.2,.2,C.yel,0,.6,0),bx(.2,.24,.04,C.dsteel,0,1.0,.11),cy(.025,.03,0x2fbf4a,-.05,1.02,.135,'z'),cy(.025,.03,0xd03030,.05,1.02,.135,'z'));
  R.fl.add(col);R.col=col;
- const lowerWhy=()=>{if(c.st.av||c.st.ar) return "Remontez d'abord les roues.";if(Object.keys(c.rem).some(id=>PARTS[id].zone==='dessous'||PARTS[id].zone==='roue')) return 'Une pièce est démontée sous la voiture.';
+ /* une seule roue déposée suffit à interdire de baisser le pont (c.st.av / c.st.ar ne passent à 1 que lorsque les DEUX roues d'un essieu sont déposées) */
+ const roueDeposee=()=>CORN.find(S=>wst(c,S).o);
+ const lowerWhy=()=>{
+  const S=roueDeposee();
+  if(S) return `Remontez d'abord la roue ${SIDE_NOM[S]} (« Reposer la roue »).`;
+  if(c.st.av||c.st.ar) return "Remontez d'abord les roues.";if(Object.keys(c.rem).some(id=>PARTS[id].zone==='dessous'||PARTS[id].zone==='roue')) return 'Une pièce est démontée sous la voiture.';
   for(const f of R.blk.lower){const w=f();if(w) return w;}return null;};
  R.add({id:'lift',o:col,off:new T.Vector3(0,1.02,.12),r:.16,name:()=>c.noir?'Chandelles et cric':'Commande du pont élévateur',
   acts:()=>[c.st.lifted?{key:'lower',lab:c.noir?'Redescendre la voiture':'Baisser le pont',hold:1.2,snd:'lift',why:lowerWhy(),ord:70,do:()=>{L().togPont(c);}}
@@ -23756,7 +23761,8 @@ function blocage(c){
  const l=[],g=c.g;if(!g||!on()) return l;
  let n=0;for(const S in g.w) n+=g.w[S].n.filter(x=>x===2).length;
  if(n) l.push('des écrous de roue ne sont pas serrés au couple');
- const off=Object.keys(g.w).filter(S=>g.w[S].o);if(off.length) l.push('une roue est déposée');
+ const off=Object.keys(g.w).filter(S=>g.w[S].o);
+ if(off.length) l.push(`la roue ${SIDE_NOM[off[0]]} est déposée : levez le pont puis « Reposer la roue »`);
  if(g.pump) l.push("la pédale de frein n'a pas été pompée");
  if(g.pdoor) l.push('la portière passager est ouverte');
  const o=g.o;if(o){if(o.bac) l.push('le bac de vidange est resté sous la voiture');if(!o.cap) l.push("le bouchon de remplissage d'huile est ouvert");if(c.done.huile&&!o.done) l.push("le moteur n'a pas été rempli d'huile");if(o.fun) l.push("l'entonnoir est resté sur le moteur");}
