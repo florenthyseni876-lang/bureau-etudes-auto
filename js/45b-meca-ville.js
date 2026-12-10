@@ -239,8 +239,12 @@ const _cc=new T.Color(),_vitre=new T.Color(0x3a4652).convertSRGBToLinear();
 /* visible seulement si l'objet et tous ses parents le sont (les variantes masquées d'une carrosserie ne sont pas cuites) */
 const visibleDans=(o,root)=>{for(let q=o;q;q=q.parent){if(q.visible===false) return false;if(q===root) return true;}return true;};
 function cuireObjet(b,root,voiture){
- root.updateMatrixWorld(true);const c=_cc;
- root.traverse(o=>{if(!o.isMesh||!o.geometry||!o.geometry.attributes.position||!visibleDans(o,root)) return;
+ root.updateMatrixWorld(true);
+ root.traverse(o=>cuireMaillage(b,o,root,voiture));}
+/* un maillage de root (déjà placé, matrices à jour) */
+function cuireMaillage(b,o,root,voiture){
+  const c=_cc;
+  if(!o.isMesh||!o.geometry||!o.geometry.attributes.position||!visibleDans(o,root)) return;
   if(voiture&&(o.name==='dessous'||o.userData.lodFar||o.parent&&/^brake/.test(o.parent.name))) return;
   const geo=o.geometry;if(!geo.attributes.normal) geo.computeVertexNormals();
   const m=Array.isArray(o.material)?o.material[0]:o.material;if(m&&m.visible===false) return;
@@ -251,7 +255,13 @@ function cuireObjet(b,root,voiture){
    c.r=Math.min(1,c.r+sp.r*k);c.g=Math.min(1,c.g+sp.g*k);c.b=Math.min(1,c.b+sp.b*k);}
   /* vitres transparentes : la teinte du verre mêlée à l'intérieur sombre qu'on voit au travers (sinon un aplat noir opaque) */
   if(m&&m.transparent&&m.opacity<1) c.lerp(_vitre,Math.max(.6,1-m.opacity));
-  b.add(geo,o.matrixWorld,[c.r,c.g,c.b],true,null,!!(m&&m.vertexColors));});}
+  b.add(geo,o.matrixWorld,[c.r,c.g,c.b],true,null,!!(m&&m.vertexColors));}
+/* [chargement] même cuisson par petites étapes (générateur) : la voiture, puis ses maillages par paquets de 6 ; renvoie le maillage source */
+function* cuireVoitureSteps(b,opts,x,z,ry){
+ let g;try{g=MW.carMesh(opts);}catch(e){return null;}if(!g) return null;g.position.set(x,0,z);g.rotation.y=ry;g.updateMatrixWorld(true);yield;
+ const l=[];g.traverse(o=>{if(o.isMesh) l.push(o);});
+ for(let i=0;i<l.length;i+=6){for(const o of l.slice(i,i+6)) cuireMaillage(b,o,g,true);yield;}
+ return g;}
 /* [concessions] une voiture du catalogue (opts de MW.carMesh) posée en (x, z), tournée de ry, fusionnée dans le lot b ; renvoie le maillage source ou null */
 function cuireVoiture(b,opts,x,z,ry){
  let g;try{g=MW.carMesh(opts);}catch(e){return null;}if(!g) return null;g.position.set(x,0,z);g.rotation.y=ry;cuireObjet(b,g,true);return g;}
@@ -260,7 +270,7 @@ function bakeCar(opts,x,z,ry,layer){
  let g=null;const gr=D.group(B=>{g=cuireVoiture(B('car'),opts,x,z,ry);});if(!g) return null;
  (D.parked||(D.parked=[])).push({g:gr,x,z,layer:layer||'detail'});
  return g;}
-H.cuireObjet=cuireObjet;H.cuireVoiture=cuireVoiture;
+H.cuireObjet=cuireObjet;H.cuireVoiture=cuireVoiture;H.cuireVoitureSteps=cuireVoitureSteps;
 /* [chargement] prépare la géométrie d'un modèle par tranches (MWCARS.prepGeo) avant sa cuisson : yield* H.preparerVoiture(id, libellé)
    (appelée par js/45c et js/45k avant chaque voiture exposée ; la cuisson qui suit ne coûte alors que quelques ms) */
 H.preparerVoiture=function*(model,t){if(!model||typeof MWCARS==='undefined'||!MWCARS.prepGeo) return;for(const _ of MWCARS.prepGeo(model)) yield {p:.7,t:t||'Voitures exposées : géométrie',lourd:true};};

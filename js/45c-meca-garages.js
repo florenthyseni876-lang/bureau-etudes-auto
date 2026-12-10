@@ -259,7 +259,7 @@ function garage(z){
   /* [chargement] cuite plus tard, une voiture par tranche ; le modèle est tiré tout de suite pour préparer sa géométrie avant */
   const fiche=typeof MWCARS!=='undefined'?MWCARS.pick(['citadine','berline','suv','utilitaire','sport'].includes(kind)?kind:'berline'):null;
   const opts=fiche?{model:fiche.id,color}:{kind,color};
-  const y0=tbl?.2:.0;cuisson.push(Object.assign(()=>H.bakeCar(opts,p.x,p.z,ryO,'detail'),{modele:opts.model}));
+  const y0=tbl?.2:.0;cuisson.push(Object.assign(()=>H.bakeCar(opts,p.x,p.z,ryO,'detail'),{modele:opts.model,x:p.x,z:p.z}));
   addCol(p.x,p.z,2.6,5.4);
   // la voiture est posée sur le socle : relève la géométrie fusionnée si besoin (socle très bas)
  };
@@ -347,13 +347,13 @@ function other(z){
     addCol(x,zz,2.1,4.8);
     const nom=MWCARS.get(car.model)?MWCARS.fullName(MWCARS.get(car.model)):'';
     MW.addInteract({id:'deal:neuf'+i,x:x,z:zz+(i<2?3.4:-3.4),r:2.8,label:'Voir les voitures neuves · '+nom,use:()=>MWDEAL.open(z,'neuf')});
-   }},{modele:car.model}));
+   }},{modele:car.model,x,z:zz}));
   });
   const ox=z.x-9,oz=z.z+z.d/2+7;                                                          /* parking des occasions */
   core('gravel').box(34,.06,13,z.x,.03,oz+1,0xffffff);
   /* [concessions] places des occasions : la voiture du jour de chaque place est posée et suivie par js/45k (MWK.places) */
   const places=[0,1,2,3].map(i=>({x:ox+i*6.4,z:oz,ry:Math.PI}));
-  if(typeof MWK!=='undefined') for(const f of MWK.places('concess',places,{U:null})) cuisson.push(f);
+  if(typeof MWK!=='undefined') D.differer(MWK.places('concess',places,{U:null}),ox,oz);   /* cuites après le premier rendu, près du joueur */
   // guirlande de fanions autour du parking
   const fl=det('plain'),zf=oz-4.6;
   for(let i=0;i<20;i++){const x=z.x-16+i*1.6;fl.box(.34,.34,.02,x,3.65,zf,pick([0xc02a2a,0xf2c600,0x2a5db0,0xffffff,0x2a7a3a]),0,0,.78);}
@@ -392,11 +392,10 @@ function other(z){
 yield {p:.66,t:'Entrées des bâtiments'};
 for(const z of zones) if(z.type!=='garage'&&z.type!=='terrain'&&!z.region){other(z);yield {p:.68,t:'Entrées : '+z.court};}
 yield {p:.69,t:'Voitures exposées',lourd:true};   /* [chargement] chaque voiture cuite (≈ 50 à 90 ms) commence sa propre tranche */
-/* [chargement] les voitures exposées (garages, Occasions du Marché) sont cuites après le premier rendu, une étape par image (MWD.differer) :
-   elles coûtaient ≈ 0,7 s au chargement. f.modele : modèle à préparer avant (nom, ou fonction qui le donne au moment voulu) */
-D.differer((function*(){for(const f of cuisson){
- yield* H.preparerVoiture(typeof f.modele==='function'?f.modele():f.modele,'Voitures exposées : géométrie');
- f();yield;}})());
+/* [chargement] les voitures exposées (garages, Occasions du Marché) sont cuites après le premier rendu, près du joueur, dans un budget de
+   temps par image (MWD.differer) : elles coûtaient ≈ 0,7 s au chargement. f.modele : modèle à préparer avant (nom, ou fonction qui le
+   donne au moment voulu) ; f.x, f.z : position de la voiture */
+for(const f of cuisson) D.differer((function*(){yield* H.preparerVoiture(typeof f.modele==='function'?f.modele():f.modele,'Voitures exposées');f();})(),f.x,f.z);
 yield {p:.73,t:'Terrain industriel'};
 
 /* ═══════ Terrain industriel à vendre ═══════ */

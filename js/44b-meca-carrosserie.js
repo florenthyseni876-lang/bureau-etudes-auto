@@ -1631,7 +1631,7 @@ function essuie_glaces(S,o){
 
 /* ═══════════ 9. Assemblage ═══════════ */
 /* [chargement] même construction en tranches (générateur, renvoie le même résultat que build) : la première carrosserie de la partie
-   coûte ≈ 45 ms d'un seul tenant (compilation à la volée) ; découpée, aucune tranche du chargement ne dépasse ≈ 20 ms ici */
+   coûte ≈ 45 ms d'un seul tenant (compilation à la volée) ; découpée pièce par pièce, chaque tranche ne coûte que quelques ms */
 function* buildSteps(car,base){
  const S=mise_en_place(car,base);
  const o={paint:[],dark:[],trim:[],chrome:[],glass:[],head:[],tail:[],amber:[],wiper:[],bladeD:[]};
@@ -1640,28 +1640,45 @@ function* buildSteps(car,base){
  o.paint.push(coque(S));
  yield;
  o.paint.push(habitacle(S));
+ yield;
  vitres(S,o);
  yield;
  const c=capot(S);
+ yield;
  reperes_de_portes(S);
+ yield;
  visage(S,o);
  yield;
  feux_arriere(S,o);
+ yield;
  echappement(S,o);
+ yield;
  plaques(S,o);
+ yield;
  joints_de_portes(S,o);
+ yield;
  poignees(S,o);
+ yield;
  retroviseurs(S,o);
  yield;
  bas_de_caisse(S,o);
+ yield;
  airbumps(S,o);
+ yield;
  ecopes(S,o);
+ yield;
  baguette_de_porte(S,o);
+ yield;
  ourlets_de_roue(S,o);
+ yield;
  trappe_carburant(S,o);
+ yield;
  baguettes(S,o);
+ yield;
  barres_de_toit(S,o);
+ yield;
  essuie_glaces(S,o);
+ yield;
  return Object.assign(o,{S,hoodTop:c.hoodTop,hoodUnder:c.hoodUnder});
 }
 function build(car,base){const it=buildSteps(car,base);let r;do{r=it.next();}while(!r.done);return r.value;}
