@@ -1,0 +1,89 @@
+'use strict';
+const os = require('os');
+const path = require('path');
+const fs = require('fs');
+const { attendre, attendreVisible, verifier, verifierTextes, verifierPasDeDebordement } = require('../outils.js');
+
+// Suivi de gestion (js/65) sur téléphone (iPhone 13, interface pivotée) : un garage à soi avec deux mécaniciens et une
+// réceptionniste, deux jours simulés ; les trois onglets, une fiche de voiture et une fiche de salarié restent lisibles :
+// panneau dans l'écran, aucun débordement horizontal, aucun texte « NaN » ou « undefined », boutons touchés au doigt.
+// Captures (gestion-telephone-*.png) dans BEA_CAPTURES, sinon le dossier temporaire.
+module.exports = async function mecaGestionTelephone(page, env) {
+  const dossier = process.env.BEA_CAPTURES || os.tmpdir();
+  fs.mkdirSync(dossier, { recursive: true });
+  const capture = async (nom) => { await page.screenshot({ path: path.join(dossier, `gestion-telephone-${nom}.png`) }); };
+  const e = (f, a) => page.evaluate(f, a);
+  const toucher = async (a) => { await page.tap(`.mw-pn [data-mw="${a}"]`); await attendre(200); };
+
+  await page.goto(env.url);
+  await attendreVisible(page, '#hMeca', "le bouton « Carrière de mécanicien » est absent de l'accueil du téléphone");
+  await attendre(400);
+  await page.tap('#hMeca');
+  await attendreVisible(page, '#mwRoot', "le mode Mécanicien ne s'ouvre pas sur téléphone");
+  await page.waitForFunction(() => window.__mw && __mw.S && typeof MWGEST !== 'undefined' && typeof MWEMP !== 'undefined', null, { timeout: 20000 });
+  await attendre(800);
+
+  const ids = await e(() => {
+    MWEMP.cfg.ailleurs = 0; MWEMP.cfg.maladie = 0; MWEMP.cfg.erreurs = 1;
+    MWC.hire('patron'); __mw.S.min = 470; __mw.S.flags.coinVu = true; __mwj.clear(); __mw.S.jobs.next = 1e12; __mw.S.rep = 60;
+    MWS.ensure('garage1'); MWS.deposit('garage1', 40000, 'test');
+    MWST.qty('garage1', 'huile'); __mw.S.reserve.lieux.garage1.p = {}; for (const p of __mwj.PARTS_LIST) MWST.add('garage1', p.id, 1);
+    const g = MWEMP.G('garage1'), mk = (po, sal) => { const cv = MWEMP.genCV('garage1', po, sal, .7); g.cv.push(cv); return MWEMP.hire('garage1', cv.id, sal); };
+    const A = mk('mecanicien', 2100), B = mk('mecanicien', 2000); mk('receptionniste', 1700);
+    for (const k of Object.keys(A.sk)) if (k !== 'accueil') A.sk[k] = 6;
+    for (const k of Object.keys(B.sk)) if (k !== 'accueil') B.sk[k] = 4;
+    const z = __mw.zone('garage1'); __mw.teleport(z.x + 400, z.z + 400, 0);
+    for (let i = 0; i < 2 * 1440; i++) {
+      if (__mw.S.min === 470) { for (const p of __mwj.PARTS_LIST) if (MWST.qty('garage1', p.id) < 1) MWST.add('garage1', p.id, 1); MWEMP.G('garage1').next = 0; }
+      __mw.addMin(1);
+    }
+    __mw.S.min = 900;
+    return { A: A.id, B: B.id, n: MWGEST.data('garage1').reg.length };
+  });
+  verifier(ids.n >= 3, `trop peu de voitures rendues en deux jours (${ids.n})`);
+
+  const dansEcran = () => e(() => { const r = document.querySelector('.mw-pn').getBoundingClientRect();
+    return r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1; });
+  const controle = async (nom) => {
+    verifier(await dansEcran(), `${nom} : le panneau déborde de l'écran du téléphone`);
+    const deb = await e(() => { const b = document.getElementById('mwPb'); return b.scrollWidth - b.clientWidth; });
+    verifier(deb <= 2, `${nom} : le contenu déborde horizontalement (${deb} px)`);
+    await verifierPasDeDebordement(page, nom);
+    await verifierTextes(page, nom);
+  };
+
+  await e(() => MWGEST.panel('garage1'));
+  await attendreVisible(page, '.mw-pn.gst', "le suivi de gestion ne s'ouvre pas");
+  await toucher('per:tout');
+  await controle('tableau de bord');
+  await capture('tableau-de-bord');
+  await e(() => { document.getElementById('mwPb').scrollTop = 1e5; });
+  await attendre(150);
+  await capture('tableau-de-bord-bas');
+
+  await toucher('tab:reg');
+  await controle('registre');
+  verifier((await e(() => document.querySelectorAll('#gstList .gst-tr').length)) === Math.min(25, ids.n), "le registre n'affiche pas toutes les voitures");
+  await capture('registre');
+  await page.tap('#gstList .gst-tr');
+  await attendre(200);
+  await controle('fiche de voiture');
+  await capture('fiche-voiture');
+  await toucher('back');
+
+  await toucher('tab:rent');
+  await controle('rentabilité');
+  await capture('rentabilite');
+  await toucher('pers:' + ids.B);
+  await controle('fiche de salarié');
+  verifier(await e(() => /Comparaison avec le reste de l'équipe/.test(document.querySelector('.mw-pn').textContent)), 'la comparaison avec l\'équipe manque sur téléphone');
+  await capture('salarie');
+  await e(() => { document.getElementById('mwPb').scrollTop = 1e5; });
+  await attendre(150);
+  await capture('salarie-bas');
+  await e(() => __mw.closePanel());
+  return `${ids.n} voitures ; tableau de bord, registre, fiche, rentabilité et fiche de salarié lisibles sur téléphone`;
+};
+module.exports.titre = 'mécanicien (gestion) sur téléphone : écrans du suivi lisibles, sans débordement';
+module.exports.appareil = 'iPhone 13';
+module.exports.delai = 300000;

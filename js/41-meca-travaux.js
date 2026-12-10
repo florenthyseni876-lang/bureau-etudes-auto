@@ -16,7 +16,9 @@
    MWJ.openCarnet() ouvre le carnet ; MWJ.shop() ouvre le magasin ; MWJ.inv() inventaire
    Événements émis : 'jobNew'(job), 'inspected'(job, partId), 'partFitted'(job, partId), 'jobDone'(job, note), 'essai'(job).
    Le job rendu contient : {id, client, voiture, plaque, travaux:[partIds], facture, pieces, mainOeuvre, pay (versé au joueur, pourboire compris),
-   avance (pièces avancées remboursées), note, rep, competences:{comp:xp}, symptome, employeur, jour}.
+   avance (pièces avancées remboursées), note, rep, competences:{comp:xp}, symptome, employeur, jour, suivi} ; `suivi` (registre de gestion, js/65) :
+   {marque, modele, type, nom, retardMin, manque, inut, besoin, achat (coût d'achat des pièces posées), err, garantie, acc}.
+   MWJ.spawn({garantie:{client, plaque, km, mod, rec}, travaux}) : retour sous garantie (même client, même voiture ; facture à 0).
    Données sauvegardées : MW.S.jobs = {cars, seq, next, outils, stats, hist, essai}. */
 const MWJ=(()=>{
 const PI=Math.PI,INV_MAX=12,OPEN0=480,OPEN1=1140,SEUIL=75;
@@ -181,8 +183,9 @@ function makeCar(o){
  const e=NZ?{id:'noir',zone:NZ.zone||'cour',niveauxAutorises:10}:(o.emp||emp());if(!e) return null; /* o.emp : voiture d'un garage tenu par des employés (js/60) */const z=MW.zone(e.zone);if(!z||!z.ponts) return null;
  const j=J();let pont=-1;const nP=z.libres!=null?z.libres:z.ponts.length;for(let i=0;i<nP;i++) if(!carAt(z.id,i)){pont=i;break;}
  if(pont<0) return null;
- const mod=(NZ&&NZ.mod)||modelFor(z.id,needOf(o),o.symp?SYMP.find(x=>x.id===o.symp):null),jb=chooseJob(e,o,mod[3]),kr=KMR[z.id]||KMR.garage1,cat=mod[3]&&typeof MWCARS!=='undefined'?MWCARS.get(mod[3]):null;
- let km=o.km||Math.round(rint(kr[0],kr[1])/100)*100,an=null;
+ const GA=o.garantie||null; /* retour sous garantie (js/65) : même client, même voiture */
+ const mod=(NZ&&NZ.mod)||(GA&&GA.mod)||modelFor(z.id,needOf(o),o.symp?SYMP.find(x=>x.id===o.symp):null),jb=chooseJob(e,o,mod[3]),kr=KMR[z.id]||KMR.garage1,cat=mod[3]&&typeof MWCARS!=='undefined'?MWCARS.get(mod[3]):null;
+ let km=(GA&&GA.km)||o.km||Math.round(rint(kr[0],kr[1])/100)*100,an=null;
  if(cat){const yr=2026,age=Math.round(Math.max(1,km/rint(9000,16000)));an=clamp(yr-age,cat.y0,Math.min(cat.y1,yr));if(!o.km) km=Math.round(clamp((yr-an)*rint(8000,16500)+rint(500,6000),Math.min(kr[0],4000),kr[1]*1.15)/100)*100;}
  const parts={};for(const p of PLIST) parts[p.id]=appl(mod[3],p.id)?{u:p.id==='ampoules'?rint(0,25):wearOf(p,km)}:{u:0,na:1};
  // un petit « extra » usé, détectable à l'inspection
@@ -194,8 +197,8 @@ function makeCar(o){
  for(const id in parts) parts[id].u0=parts[id].u;
  let mo=0;for(const id of jb.ordre) mo+=PARTS[id].mo;if(jb.symp) mo=PARTS[jb.symp.c].mo+60+((sy0&&sy0.ch)||[]).reduce((a,id)=>a+(parts[id]&&!parts[id].na?PARTS[id].mo:0),0);
  const L=()=>String.fromCharCode(65+rint(0,25));
- const c={id:'j'+(++j.seq),zone:z.id,pont,client:(NZ&&NZ.client)||pick(CIV)+' '+pick(NOMS),marque:mod[0],modele:mod[1],kind:mod[2],mdl:mod[3]||null,an:an,color:(NZ&&NZ.color!=null)?NZ.color:pick(COLS),
-  plaque:L()+L()+'-'+String(rint(100,999))+'-'+L()+L(),km,fp:KFAC[mod[2]]*(z.id==='garage3'?1.5:z.id==='garage4'?1.35:z.id==='garage7'?1.25:z.id==='garage6'?1.1:1),taux:(NZ&&NZ.taux)||TAUX[z.id]||55,noir:NZ?Object.assign({},NZ):undefined,
+ const c={id:'j'+(++j.seq),zone:z.id,pont,client:(NZ&&NZ.client)||(GA&&GA.client)||pick(CIV)+' '+pick(NOMS),marque:mod[0],modele:mod[1],kind:mod[2],mdl:mod[3]||null,an:an,color:(NZ&&NZ.color!=null)?NZ.color:pick(COLS),
+  plaque:(GA&&GA.plaque)||L()+L()+'-'+String(rint(100,999))+'-'+L()+L(),km,fp:KFAC[mod[2]]*(z.id==='garage3'?1.5:z.id==='garage4'?1.35:z.id==='garage7'?1.25:z.id==='garage6'?1.1:1),taux:(NZ&&NZ.taux)||TAUX[z.id]||55,noir:NZ?Object.assign({},NZ):undefined,garantie:GA?{rec:GA.rec}:undefined,
   staff:o.staff?1:undefined,rend:o.rend!=null?!!o.rend:(!NZ&&j.stats.rendues>=3&&Math.random()<.2),arrive:absT(),ot0:openT(),promis:openT()+Math.max(150,Math.round(mo*2+60)),type:jb.type,ordre:jb.ordre,symp:jb.symp?{id:jb.symp.id,txt:jb.symp.txt,c:jb.symp.c,dn:jb.symp.dn}:null,nom:jb.nom,
   parts,st:{capot:0,lifted:0,av:0,ar:0},insp:{},rem:{},done:{},reemp:{},clues:[],codes:null,essai:0,comp:{},avance:0,ni:0};
  if(jb.ordre.includes('huile')) j.vidSeen=1;
@@ -473,7 +476,7 @@ function evalJob(c){
  for(const k in comp) comp[k]=Math.round(comp[k]*mult*XP_K*(c.auto?.5:1)); /* travail automatique (js/55) : on apprend moins en regardant faire */
 
  let moF=0;if(!nonResolu) for(const id of (F.fant||[])) if(!c.done[id]&&PARTS[id]&&c.parts[id]&&!c.parts[id].na){const p=PARTS[id],prix=R2(pprice(c,p)*1.3*c.fp);lines.push({id,nom:pn(c,p),prix,mo:p.mo,fant:1});pieces+=prix;moF+=p.mo;}
- if(nonResolu){pieces=0;mo=0;hon=0;moF=0;lines.length=0;}
+ if(nonResolu||c.garantie){pieces=0;mo=0;hon=0;moF=0;lines.length=0;} /* retour sous garantie : rien à payer */
  const honMO=R2(mo/60*c.taux),mainOeuvre=R2((mo+moF)/60*c.taux*(F.mo&&!nonResolu?1.35:1)),facture=R2(pieces+mainOeuvre);
  const kinds=[];if(F.neuf&&lines.some(l=>l.re)) kinds.push('neuf');if(F.mo&&!nonResolu) kinds.push('mo');if(moF) kinds.push('fant');if(vol.length) kinds.push('vol');
  const fraude={kinds,gain:R2(facture-hon-honMO),vol};
@@ -481,10 +484,18 @@ function evalJob(c){
 function payOf(job){
  if(typeof MWC!=='undefined'&&MWC&&typeof MWC.payFor==='function'){try{const v=MWC.payFor(job);if(typeof v==='number'&&isFinite(v)) return R2(Math.max(0,v));}catch(e){}}
  const e=emp()||{};return e.paie==='mois'?0:R2(job.mainOeuvre*.4);}
+/* [gestion, js/65] ce que le registre des voitures rendues retient d'une voiture : séjour, retard, erreurs, coût d'achat des pièces posées
+   (prix catalogue du modèle ; une pièce de réemploi, récupérée, ne coûte rien) */
+function suiviOf(c,ev){
+ let achat=0;for(const id of Object.keys(c.done)){const p=PARTS[id];if(p&&!(c.reemp&&c.reemp[id])) achat+=pprice(c,p);}
+ const besoin=ev.manque.slice();if(ev.nonResolu&&c.symp) besoin.push(c.symp.c);
+ return {marque:c.marque,modele:c.modele,kind:c.kind,mdl:c.mdl||null,an:c.an||null,type:c.type,nom:c.nom,ot0:c.ot0,fin:openT(),
+  retardMin:Math.max(0,openT()-c.promis),manque:ev.manque.slice(),inut:ev.inut.slice(),besoin,achat:R2(achat),err:c.errK||null,
+  garantie:c.garantie?c.garantie.rec:null,acc:c.acc||null};}
 /* voiture rendue par un employé (js/60) : la facture entre au compte du garage, l'expérience est celle de l'employé */
 function doneStaff(c){
  const ev=evalJob(c),s=MW.S,j=J();
- const job={id:c.id,client:c.client,voiture:voit(c),plaque:c.plaque,km:c.km,travaux:Object.keys(c.done),symptome:c.symp?c.symp.txt:null,facture:ev.facture,pieces:ev.pieces,mainOeuvre:ev.mainOeuvre,note:ev.note,competences:ev.comp,employeur:'staff',jour:s.day,zone:c.zone,heure:hm(s.min),resolu:!ev.nonResolu,staff:true,emp:c.empl||null,pay:0};
+ const job={id:c.id,client:c.client,voiture:voit(c),plaque:c.plaque,km:c.km,travaux:Object.keys(c.done),symptome:c.symp?c.symp.txt:null,facture:ev.facture,pieces:ev.pieces,mainOeuvre:ev.mainOeuvre,note:ev.note,competences:ev.comp,employeur:'staff',jour:s.day,zone:c.zone,heure:hm(s.min),resolu:!ev.nonResolu,staff:true,emp:c.empl||null,pay:0,suivi:suiviOf(c,ev)};
  if(typeof MWS!=='undefined'&&MWS.revenu) MWS.revenu(c.zone,ev.facture,'Voiture rendue : '+voit(c));
  const dr=R2((ev.note-3)*.8);s.rep=clamp(R2((s.rep||0)+dr),0,100);job.rep=dr;
  removeCar(c,true);hudJobs();MW.emit('staffJobDone',job,ev.note,ev);return job;}
@@ -494,7 +505,8 @@ function done(c){
  if(!c.noir&&typeof MWA!=='undefined') MWA.counter(c); /* le client relit la facture au comptoir */
  const e=c.noir?{id:'noir'}:(emp()||{}),ev=evalJob(c),s=MW.S,j=J();
  const job={id:c.id,client:c.client,voiture:voit(c),plaque:c.plaque,km:c.km,travaux:Object.keys(c.done),symptome:c.symp?c.symp.txt:null,facture:ev.facture,pieces:ev.pieces,mainOeuvre:ev.mainOeuvre,
-  note:ev.note,competences:ev.comp,employeur:e.id||null,jour:s.day,zone:c.zone,heure:hm(s.min),resolu:!ev.nonResolu,cause:(symDef(c)&&!ev.nonResolu&&symDef(c).cause)||null};
+  note:ev.note,competences:ev.comp,employeur:e.id||null,jour:s.day,zone:c.zone,heure:hm(s.min),resolu:!ev.nonResolu,cause:(symDef(c)&&!ev.nonResolu&&symDef(c).cause)||null,
+  suivi:c.noir?null:suiviOf(c,ev)};
  /* noir : paie convenue en liquide, sans facture d'employeur ni remboursement de pièces */
  if(c.noir){job.noir=true;job.facture=c.noir.prix||0;job.mainOeuvre=0;job.pieces=0;job.service=!!c.noir.service;job.ext=c.noir.ext||null;job.extId=c.noir.extId||null;} /* ext : dépannage sur la route (js/63) */
  let pay=c.noir?(typeof MWN!=='undefined'&&MWN.payOf?MWN.payOf(c,ev):0):payOf(job);const tip=ev.note===5&&pay>0?Math.max(2,Math.round(pay*.1)):0;

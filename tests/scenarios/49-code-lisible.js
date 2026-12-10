@@ -16,7 +16,7 @@ const AERES = [
   'js/40w-meca-son-moteur.js', 'js/53c-meca-voitures-ville.js', 'js/44b-meca-carrosserie.js',
   'js/46z-meca-zoom.js', 'js/46m-meca-menu-actions.js', 'js/61-meca-plan.js', 'js/62-meca-police.js', 'js/62n-meca-police-routes.js',
   'js/62v-meca-police-voitures.js', 'js/62i-meca-police-ia.js', 'js/07c-boites.js', 'js/44u-meca-dessous.js',
-  'js/46u-meca-gestes-dessous.js', 'js/44v-meca-aeration.js',
+  'js/46u-meca-gestes-dessous.js', 'js/44v-meca-aeration.js', 'js/65-meca-gestion.js',
   'js/45rt-meca-regions-outils.js', 'js/45rn-meca-reseau-routes.js', 'js/45r-meca-regions.js', 'js/45ra-meca-autoroute.js', 'js/45r1-meca-region-port.js',
   'js/45r2-meca-region-banlieue.js', 'js/45r3-meca-region-campagne.js', 'js/45r4-meca-region-montagne.js',
   'js/45rv-meca-raccords.js', 'js/45rm-meca-carte.js', 'js/45rd-meca-decor-regions.js', 'js/42d-meca-concession.js', 'js/45k-meca-concessions.js',

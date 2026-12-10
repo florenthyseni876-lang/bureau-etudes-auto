@@ -158,6 +158,7 @@ rendre la main (`yield`) entre deux gros calculs : aucune tâche ne doit dépass
 | `59-meca-stock.js` | `MWST` | Stock de pièces par lieu, commande en ligne, livraison |
 | `58-meca-tuning.js` | `MWTUNE` | Tuning : ateliers, pièces de performance et de style, clients |
 | `60-meca-employes.js`, `60b-meca-personnages.js` | `MWEMP`, `MWPUP` | Employés : CV, entretiens, équipe au travail |
+| `65-meca-gestion.js` | `MWGEST` | Suivi de gestion d'un garage à soi : registre des voitures rendues, rentabilité de chaque salarié, tableau de bord, retours sous garantie |
 
 ### Divers
 
@@ -165,6 +166,25 @@ rendre la main (`yield`) entre deux gros calculs : aucune tâche ne doit dépass
 |---|---|---|
 | `54-meca-admin.js` | `MWADM` | Mode administrateur (argent illimité, niveaux au maximum) pour tester |
 | `56-meca-reseau.js` | `MWNET` | Jeu à deux en ligne (WebRTC via PeerJS, chargé seulement à l'ouverture du menu) |
+
+### Suivi de gestion d'un garage à soi (js/65)
+
+Le module ne fait que **relever** ce que le jeu produit ; il ne calcule aucune facture lui-même :
+
+- **voitures rendues** : `MWJ.done` (js/41) ajoute à chaque voiture rendue un objet `job.suivi` (séjour, retard, pièces oubliées
+  ou inutiles, coût d'achat des pièces posées, erreur de l'employé `c.errK` posée par js/60) ; les événements `jobDone` (joueur) et
+  `staffJobDone` (employé) l'inscrivent au registre (`MW.S.gest.g[zid].reg`, 150 voitures au plus) et dans les agrégats du jour
+  (`jours[d].p[qui]`, gardés 400 jours) ;
+- **temps et présence** : à chaque minute de jeu, minutes passées par chaque employé sur sa voiture, présence et occupation ;
+- **salaires** : chaque matin, le salaire chargé de la veille (`salaire / 30 × 1,45`, comme la paie de js/60) ;
+- **charges et recettes** : `MWS` (js/57) émet `MW.emit('socOp', zid, dx, motif, cat)` à chaque mouvement du compte du garage ;
+  le motif est rangé en catégorie (personnel, pièces, bâtiment, prêt, associés, impôts, autres) ;
+- **réceptionniste** : js/60 note `c.acc` (client accueilli) et appelle `MWGEST.plein(zid, plein)` à chaque client possible ;
+- **retour sous garantie** : une pièce oubliée ou une panne non résolue fait revenir le client (`MWJ.spawn({garantie})`, facture 0) ;
+- **à deux** : message `gst` de js/56 (l'invité envoie ses voitures rendues, demande une copie quand le panneau est ouvert).
+
+Le panneau s'ouvre depuis l'ordinateur du bureau (bouton « Suivi de gestion »), depuis le panneau « Compte du garage » et
+depuis « Mon équipe » (« Rentabilité de chacun »).
 
 ---
 
