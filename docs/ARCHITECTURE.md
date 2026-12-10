@@ -61,7 +61,8 @@ Règles de rendu héritées de r128 et conservées (voir l'en-tête de `js/00a-t
   ajouté en cours de partie hors de ces unités est rattrapé par l'envoi de fond de js/45 (toutes les 40 images, une texture par image).
   Une page d'atlas modifiée par `MWD.plaque` est marquée `userData.sale` au lieu de `needsUpdate` : elle est renvoyée en arrière-plan.
 - Lire les sommets d'une géométrie par `fromBufferAttribute` / `getX` est lent en r170 : dans les boucles des fusions du décor, lire le
-  tableau `attribut.array` directement (voir `Batch.add` et `MWD.sphere` dans js/45).
+  tableau `attribut.array` directement (voir `Batch.add` dans js/45). `computeBoundingSphere` / `computeBoundingBox` sont remplacées par une boucle directe dans
+  js/00a-three.js (même résultat).
 - Dans une cible de rendu (`WebGLRenderTarget`), three.js n'applique plus le tone mapping : il s'applique en recopiant l'image à l'écran
   (voir le rétroviseur de js/62v).
 

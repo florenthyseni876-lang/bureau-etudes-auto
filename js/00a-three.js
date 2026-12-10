@@ -17,6 +17,12 @@
    soit un appel de dessin de plus par objet (vitres, bocaux, halos…). Le jeu compte ses appels de dessin (moins de 300 par image) et
    n'a pas besoin de ce tri : `forceSinglePass` vaut toujours vrai, comme le comportement de r128.
 
+   Sphères et boîtes englobantes : en r170, computeBoundingSphere / computeBoundingBox lisent chaque sommet par fonction
+   (fromBufferAttribute), plusieurs fois plus lent que r128. three.js les appelle au premier dessin d'un objet (test de visibilité) :
+   une voiture qui apparaissait coûtait une image de près de 100 ms. Elles sont remplacées par une boucle directe sur le tableau des
+   positions, au résultat identique (centre de la boîte, rayon jusqu'au sommet le plus loin) ; les cas particuliers (attribut entrelacé,
+   normalisé, morphing) gardent la version de three.js.
+
    ═══ API ═══
    window.THREE   l'espace de noms complet de three.js r170 (objet en lecture seule : n'y ajoutez rien) */
 import * as THREE from 'three';
@@ -31,5 +37,55 @@ Object.defineProperty(THREE.Material.prototype, 'forceSinglePass', {
   set() {},
   configurable: true,
 });
+
+const sphereLente = THREE.BufferGeometry.prototype.computeBoundingSphere;
+const boiteLente = THREE.BufferGeometry.prototype.computeBoundingBox;
+
+/* tableau brut des positions si la boucle directe s'applique, sinon null */
+function positionsSimples(g) {
+  const a = g.attributes.position;
+  if (!a || !a.array || a.isInterleavedBufferAttribute || a.normalized || a.itemSize !== 3) return null;
+  if (g.morphAttributes && g.morphAttributes.position) return null;
+  return a.array;
+}
+
+/* boîte [x0, y0, z0, x1, y1, z1] des sommets de p */
+function bornes(p) {
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (let i = 0; i < p.length; i += 3) {
+    const x = p[i], y = p[i + 1], z = p[i + 2];
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+    if (z < z0) z0 = z;
+    if (z > z1) z1 = z;
+  }
+  return [x0, y0, z0, x1, y1, z1];
+}
+
+THREE.BufferGeometry.prototype.computeBoundingBox = function () {
+  const p = positionsSimples(this);
+  if (!p || !p.length) return boiteLente.call(this);
+  const b = bornes(p);
+  if (this.boundingBox === null) this.boundingBox = new THREE.Box3();
+  this.boundingBox.min.set(b[0], b[1], b[2]);
+  this.boundingBox.max.set(b[3], b[4], b[5]);
+};
+
+THREE.BufferGeometry.prototype.computeBoundingSphere = function () {
+  const p = positionsSimples(this);
+  if (!p || !p.length) return sphereLente.call(this);
+  const b = bornes(p);
+  const cx = (b[0] + b[3]) / 2, cy = (b[1] + b[4]) / 2, cz = (b[2] + b[5]) / 2;
+  let r2 = 0;
+  for (let i = 0; i < p.length; i += 3) {
+    const dx = p[i] - cx, dy = p[i + 1] - cy, dz = p[i + 2] - cz, d = dx * dx + dy * dy + dz * dz;
+    if (d > r2) r2 = d;
+  }
+  if (this.boundingSphere === null) this.boundingSphere = new THREE.Sphere();
+  this.boundingSphere.center.set(cx, cy, cz);
+  this.boundingSphere.radius = Math.sqrt(r2);
+};
 
 window.THREE = THREE;

@@ -11,7 +11,6 @@
 
    ═══ API `MWD` (utilisée par 45b, 45c, 53 et les tests) ═══
    MWD.Q                  qualité graphique {level:'basse'|'moyenne'|'haute', auto} ; MWD.setQuality(niveau, enregistrer)
-   MWD.sphere(géométrie)  calcule sa sphère englobante par une boucle directe (plus rapide que computeBoundingSphere de r170)
    MWD.ctx                contexte du décor en cours de construction (scène, colliders `walls`…) ; MWD.groups() lots fusionnés
    MWD.build / renderer / frame / qualityLabel / cycleQuality   points d'accroche appelés par js/40 (voir ci-dessus)
    MWD.buildSteps(ctx)    la même construction en générateur (chargement progressif de js/40 : chaque `yield` rend {p, t}, avancement et étape)
@@ -235,15 +234,6 @@ const gCyl=(rt,rb,seg)=>{const k='c'+rt+'|'+rb+'|'+seg;let g=GCACHE.get(k);if(!g
 const gIco=det=>{const k='i'+det;let g=GCACHE.get(k);if(!g){g=new T.IcosahedronGeometry(1,det);GCACHE.set(k,g);}return g;};
 /* tableau brut d'un attribut de sommets (un attribut entrelacé est d'abord recopié à plat) */
 const tableau=a=>(a.isInterleavedBufferAttribute?a.clone():a).array;
-/* sphère englobante calculée par une boucle directe : même résultat que geometry.computeBoundingSphere() (centre de la boîte,
-   rayon jusqu'au sommet le plus loin), mais r170 lit chaque sommet par fonction et coûtait plusieurs ms par gros lot */
-D.sphere=g=>{const p=tableau(g.attributes.position);
- let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
- for(let i=0;i<p.length;i+=3){const x=p[i],y=p[i+1],z=p[i+2];
-  if(x<x0) x0=x;if(x>x1) x1=x;if(y<y0) y0=y;if(y>y1) y1=y;if(z<z0) z0=z;if(z>z1) z1=z;}
- const cx=p.length?(x0+x1)/2:0,cy=p.length?(y0+y1)/2:0,cz=p.length?(z0+z1)/2:0;let r2=0;
- for(let i=0;i<p.length;i+=3){const dx=p[i]-cx,dy=p[i+1]-cy,dz=p[i+2]-cz,d=dx*dx+dy*dy+dz*dz;if(d>r2) r2=d;}
- g.boundingSphere=new T.Sphere(new T.Vector3(cx,cy,cz),Math.sqrt(r2));return g;};
 const M4=new T.Matrix4(),Q4=new T.Quaternion(),E4=new T.Euler(),V3=new T.Vector3(),S3=new T.Vector3(),N3=new T.Matrix3(),PV=new T.Vector3(),NV=new T.Vector3();
 const compose=(x,y,z,sx,sy,sz,ry,rx,rz)=>{E4.set(rx||0,ry||0,rz||0,'YXZ');Q4.setFromEuler(E4);return M4.compose(V3.set(x,y,z),Q4,S3.set(sx,sy,sz));};
 class Batch{
@@ -301,7 +291,7 @@ const QUAD=(()=>{const g=new T.PlaneGeometry(1,1);return g;})();
 const BATCH=new Map(),CELL=130,CHUNK_MIN=12000;
 D.B=(layer,mat)=>{const k=layer+':'+mat;let b=BATCH.get(k);if(!b){b=new Batch(k,D.mat(mat),layer,true);BATCH.set(k,b);}return b;};
 function meshOf(b,c){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(c.p,3));g.setAttribute('normal',new T.Float32BufferAttribute(c.n,3));
- g.setAttribute('uv',new T.Float32BufferAttribute(c.u,2));g.setAttribute('color',new T.Float32BufferAttribute(c.c,3));g.setIndex(c.i);D.sphere(g);
+ g.setAttribute('uv',new T.Float32BufferAttribute(c.u,2));g.setAttribute('color',new T.Float32BufferAttribute(c.c,3));g.setIndex(c.i);g.computeBoundingSphere();
  const m=new T.Mesh(g,b.mat);m.name=b.key;m.castShadow=!!b.mat.userData.cast&&(b.layer==='core'||b.key==='detail:car'||b.key.slice(0,4)==='dyn:');/* le petit détail et le lointain ne projettent pas d'ombre : la passe d'ombres reste légère */m.receiveShadow=!!b.mat.userData.recv;
  if(b.mat.transparent) m.renderOrder=3;D.tris+=c.i.length/3;c.p=c.n=c.u=c.c=c.i=[];return m;}
 /* un lot léger (< CHUNK_MIN triangles) reste d'un seul tenant : plus d'appels de dessin que de gain d'écartement sinon */
