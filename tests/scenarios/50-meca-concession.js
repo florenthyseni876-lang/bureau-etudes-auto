@@ -148,7 +148,8 @@ module.exports = async function mecaConcession(page, env) {
     MW.S.money = 200000;
     const o = MWDEAL.stock('concess2').find(a => a.slot >= 0), avant = MW.S.money, occ0 = MWK.etat('concess2').occasions;
     const r = MWDEAL.buy(o, 'cash');
-    await att(600);
+    await att(300);
+    __mwr.ensure(z.porte.x, z.porte.z, true);   // le parking est refait par les travaux différés (près du joueur) : terminés ici d'un coup
     const c = __mw.S.car, b = L.box;
     return { ok: r.ok, paye: avant - MW.S.money > 0, model: MWC.getCar().model === o.model, dedans: c.x > b[0] && c.x < b[2] && c.z > b[1] && c.z < b[3],
       livraison: Math.hypot(c.x - L.livraison.x, c.z - L.livraison.z) < 0.5, retiree: MWK.etat('concess2').occasions === occ0 - 1, vendue: !MWDEAL.stock('concess2').some(a => a.id === o.id) };

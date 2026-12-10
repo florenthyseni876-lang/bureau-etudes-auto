@@ -495,16 +495,30 @@ D.precompileSteps=function*(){
  /* une texture par tranche (les pages d'atlas de 2 048 px coûtent plusieurs dizaines de millisecondes chacune à l'envoi) */
  for(const t of tex){if(R.initTexture) try{R.initTexture(t);}catch(e){}++k;yield {p:.94+.05*k/tex.size,t:'Textures',lourd:true};}};
 D.groups=()=>groups;D.Q=Q;
-/* [chargement] travaux différés après le premier rendu (voitures d'exposition des garages, concessions de la ville…) : D.differer(gen)
-   les fait avancer d'une étape par image, à partir de DELAI_DIFF ms après l'ouverture du mode ; D.differesFinir() les termine d'un coup
-   (tests, MWR.ensure synchrone). Une voiture cuite ici après l'assemblage du décor est rattachée à son groupe (core ou detail). */
-const DIFF=[],DELAI_DIFF=3000;let diffT0=0;
+/* [chargement] travaux différés (voitures exposées des garages, d'Occasions du Marché et des concessions de la ville) : D.differer(gen, x, z)
+   les fait avancer seulement quand le joueur est à moins de 150 m de (x, z), 3 s au moins après l'ouverture, dans un budget de 4 ms par image :
+   on n'entame pas une étape dont la dernière durée dépasse le reste du budget (une seule étape de 12 ms au plus est admise quand l'image
+   précédente était rapide) et rien du tout si l'image précédente a duré plus de 40 ms. Loin du joueur, ils attendent indéfiniment.
+   D.differesFinir() les termine d'un coup (tests, MWR.ensure synchrone). Une voiture cuite après l'assemblage du décor est rattachée à son
+   groupe (core ou detail). */
+const DIFF=[],DELAI_DIFF=3000,BUDGET_DIFF=4,PRES_DIFF=150;let diffT0=0,diffDer=0;
 const rattacher=n=>{if(!groups||!D.parked) return;for(let i=n;i<D.parked.length;i++){const e=D.parked[i];if(!e.g.parent) groups[e.layer||'detail'].add(e.g);}};
-D.differer=gen=>{DIFF.push(gen);};
-const pasDiffere=()=>{const g=DIFF[0];if(!g) return;const n=D.parked?D.parked.length:0;let r;try{r=g.next();}catch(e){console.error('Décor différé : '+e);r={done:true};}rattacher(n);if(r.done) DIFF.shift();};
-D.differesFinir=()=>{let k=0;while(DIFF.length&&k++<1e5) pasDiffere();};
+D.differer=(gen,x,z)=>{DIFF.push({gen,x,z,est:2});};
+const pasDiffere=it=>{const n=D.parked?D.parked.length:0,a=performance.now();let r;try{r=it.gen.next();}catch(e){console.error('Décor différé : '+e);r={done:true};}
+ it.est=performance.now()-a;rattacher(n);if(r.done){const k=DIFF.indexOf(it);if(k>=0) DIFF.splice(k,1);}return it.est;};
+D.differesFinir=()=>{let k=0;while(DIFF.length&&k++<1e6) pasDiffere(DIFF[0]);};
 MW.on('open',()=>{if(!diffT0) diffT0=performance.now();});
-MW.on('tick',()=>{if(DIFF.length&&diffT0&&performance.now()-diffT0>DELAI_DIFF) pasDiffere();});
+MW.on('tick',()=>{
+ const now=performance.now(),dt=diffDer?now-diffDer:1e3;diffDer=now;
+ if(!DIFF.length||!diffT0||now-diffT0<DELAI_DIFF||dt>40) return;
+ const P=MW.player();let used=0;
+ for(let k=0;k<64;k++){
+  let it=null,bd=PRES_DIFF*PRES_DIFF;
+  for(const q of DIFF){const d=q.x==null?0:(q.x-P.x)*(q.x-P.x)+(q.z-P.z)*(q.z-P.z);if(d<=bd){bd=d;it=q;}}
+  if(!it) return;
+  if(it.est>BUDGET_DIFF-used&&!(used===0&&it.est<=12&&dt<22)) return;
+  used+=pasDiffere(it);
+  if(used>=BUDGET_DIFF) return;}});
 D.tick=()=>{if((++fixN)%12===0&&CX) D.fix(CX.scene);};
 /* le décor est un point d'accroche du socle */
 MW.decor={build:D.build,buildSteps:D.buildSteps,precompileSteps:D.precompileSteps,renderer:D.renderer,frame:(dt,t,h)=>{const P=MW.player();D.frame(dt,t,h,P);D.tick();},qualityLabel:D.qualityLabel,cycleQuality:D.cycleQuality};

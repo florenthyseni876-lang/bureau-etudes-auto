@@ -533,6 +533,7 @@ function* buildGeoGen(car){
  {const zs=S.zs,row=(z,sel)=>{const {wf}=endF(z),y=yb(z)-.002,yF=yfl(z)+.108,a=.86*hw*wf,m=.62*hw*wf,all=[[-a,y],[-m,y],[-m,yF],[m,yF],[m,y],[a,y]];return {z,pts:sel(all),closed:false};};
   ubel.push(loft(zs.map(z=>row(z,p=>p.slice(0,3)))));ubel.push(loft(zs.map(z=>row(z,p=>p.slice(3)))));
   for(const run of [zs.filter(z=>z<=lidLo+.0005),zs.filter(z=>z>=lidHi-.0005)]) if(run.length>1) ubel.push(loft(run.map(z=>row(z,p=>p.slice(2,4)))));}
+ yield;
  /* dessous (échappement, réservoir, trains, boîte…) : js/44c, un seul maillage coloré par sommet */
  /* intérieur sommaire */
  const zSeat=zc-(car.loc==='front'?.86:.55)-(car.body==='mid'?.35:0),sx=.36;
@@ -563,6 +564,7 @@ function* buildGeoGen(car){
   A.push(bxg(.07,.04,.36,sg*(hw-.09),hb-.12,zm-.05));                                                        /* accoudoir */
   const bx0=sg*sx;bar(inter,bx0+sg*.3,sy+.7,zSeat-.34,bx0-sg*.16,sy+.1,zSeat+.1,.05,.006);                    /* ceinture */
   inter.push(bxg(.05,.06,.05,bx0-sg*.2,sy+.08,zSeat+.06));}
+ yield;
  /* ancres (coordonnées de la voiture) */
  const bayZ=(lidLo+lidHi)/2,eZ=car.loc==='front'?(afz+zc)/2-.02:bayZ,anchors={
   bay:[0,gc+.1,bayZ],hubFL:[hw-tF.w/2-.015,tF.rt,afz],hubFR:[-(hw-tF.w/2-.015),tF.rt,afz],hubRL:[hw-tR.w/2-.015,tR.rt,arz],hubRR:[-(hw-tR.w/2-.015),tR.rt,arz],
