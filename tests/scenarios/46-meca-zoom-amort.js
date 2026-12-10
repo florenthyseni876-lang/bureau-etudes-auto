@@ -6,7 +6,7 @@ const preparerAtelier = require('../outils-atelier.js');
 // (bug signalé : « une roue est déposée et je ne peux plus rien faire » au moment de remonter la roue). Le démontage et le remplacement
 // des amortisseurs sont faits en avance rapide ; le joueur remonte les roues, serre les écrous au sol et termine, à la souris.
 module.exports = async function mecaAtelierAmortisseurs(page, env) {
-  const { e, photo, accueillir, pres, entrerAtelier, quitter, travailler, avancer, nbCliques } = await preparerAtelier(page, env);
+  const { e, photo, accueillir, pres, quitter, travailler, avancer, nbCliques } = await preparerAtelier(page, env);
 
   await accueillir('amort'); await pres();
   await attendre(500);
@@ -16,8 +16,9 @@ module.exports = async function mecaAtelierAmortisseurs(page, env) {
   verifier(Object.values(avant.w).some(o => o === 1), `aucune roue déposée au moment du remontage (${JSON.stringify(avant)})`);
   await pres();
   await attendre(500);
-  const id = await e(() => MWG.rig().tg.find(t => /^wheel:F[LR]$/.test(t.id) && MWG.actsOf(t).some(a => /^wp/.test(a.key) && !a.why)).id);
-  await entrerAtelier('^' + id.replace(':', '\\:') + '$');
+  // entrée directe sur la roue déposée (l'entrée avec E est couverte par les autres scénarios atelier) : la roue est au sol, hors de portée du viseur central
+  verifier(await e(() => MWZ.enter(MWG.rig().tg.find(t => /^wheel:F[LR]$/.test(t.id) && MWG.actsOf(t).some(a => /^wp/.test(a.key))))), 'entrée en atelier impossible sur la roue déposée');
+  await page.waitForFunction(() => MWZ.ready(), null, { timeout: 30000 });
   const cles = await travailler();
   const bil = await e(() => { const c = __mwj.jobs()[0]; return { w: Object.values(c.g.w).map(v => v.o), done: !!c.done.amort, bloc: MWG.blocage(c) }; });
   verifier(bil.w.every(o => o === 0), `une roue reste déposée après le remontage : ${JSON.stringify(bil)} ${cles.join(' ')}`);
