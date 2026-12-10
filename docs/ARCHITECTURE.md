@@ -119,6 +119,7 @@ rendre la main (`yield`) entre deux gros calculs : aucune tâche ne doit dépass
 | `40c-meca-cockpit.js` | `MWCOCK` | Habitacle de la vue cockpit : planche de bord, bloc compteurs, console, volant, montants, ciel de toit, rétroviseur (la caisse est masquée dans cette vue) |
 | `40v-meca-vitesse.js` | `MWVIT` | Sensation de vitesse : caméra de conduite (champ de vision, recul, tremblement), vues poursuite / capot / cockpit (touche C au volant), lignes de vitesse, compte-tours et compteur à aiguille |
 | `40w-meca-son-moteur.js` | `MWSON` | Son de la voiture du joueur synthétisé en Web Audio : moteur selon le régime et la charge, passages de rapport, limiteur, électrique, vent, roulement |
+| `40x-meca-ambiance.js` | `MWAMB` | Ambiance sonore selon le lieu, synthétisée en Web Audio : ville, pavillons, campagne, autoroute, industrie, commissariat, atelier, hall de concession, logement ; jour et nuit, fondus selon la distance, sources spatialisées (fontaines, terrasses, portes de garage, chantier), étouffement au volant, curseur « Ambiance » du menu, extraits .wav hors ligne |
 | `45-meca-decor.js` | `MWD` | Socle graphique : matières, textures, qualité graphique, éclairage, ombres |
 | `45b-meca-ville.js` | | Rues, bâtiments, arbres, mobilier urbain, voitures garées |
 | `45c-meca-garages.js` | | Garages : bâtiments, intérieurs, enseignes, ponts élévateurs |
@@ -260,6 +261,14 @@ réparation dès que le joueur a identifié la pièce coupable.
 - Outil ou consommable du coffre : `OUTILS` / `CONSO` de `js/63b-meca-ma-voiture.js` (prix et texte), puis l'utiliser par `MWCAR.tool(id)`.
 - Autoroute, nouvelle région : `MWDEP.addSites(() => [{x, z, ry, out:{x,z}}])` ajoute des lieux d'apparition (le réseau de rues de `js/53`
   est lu à chaque tirage).
+
+### 4.5 ter Ajouter un son d'ambiance
+
+Tout est dans `js/40x-meca-ambiance.js` (en-tête : fonctionnement et API `MWAMB`). Un bruit ponctuel : une fonction dans `EV` puis une ligne dans
+`EVENEMENTS` (cadence par minute dans chaque lieu, facteur selon l'heure, gain). Un fond continu : une entrée dans `COUCHES` et son volume dans
+`VOLUMES`. Une source placée dans le monde : un type dans `SOURCES` et sa position dans `listerSources`. Pour écouter le résultat sans jouer :
+`await MWAMB.enregistrer({lieu:'ville', seul:'pigeon'})` (wav en base64) ; le scénario `54-meca-ambiance` écrit tous les extraits dans
+`BEA_CAPTURES/ambiances`. Gardez les bornes (`MAX_EVENEMENTS`, `MAX_NOEUDS`) et rien ne se calcule à chaque image.
 
 ### 4.6 Ajouter une touche ou un bouton
 

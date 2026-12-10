@@ -68,6 +68,8 @@ choc décentré, choc fort qui arrête le conducteur). `52-meca-virage-tactile` 
 et volant à fond depuis 0, 20 et 50 km/h, rayon de braquage au pas, puis en jeu depuis l'arrêt au tactile avec deux doigts — joystick et pédale —,
 au clavier et à la manette). Les captures vont dans `BEA_CAPTURES`.
 
+Le scénario `54-meca-ambiance.js` couvre l'ambiance sonore (js/40x, MWAMB) : démarrage après un geste du joueur, ambiance dominante juste en ville, aux Pins, à la campagne, sur l'autoroute, au port, dans un atelier, dans le hall d'une concession, au studio et devant le commissariat ; la nuit (grillons, ville plus calme, trafic réduit) ; fondus (poids continus le long d'un trajet, couche qui décroît progressivement) ; étouffement au volant et ambiance couverte par la vitesse ; curseurs « Volume général » et « Ambiance » du menu, mémorisés, son coupé à zéro et onglet caché ; nombre de nœuds et d'événements bornés, coût de calcul ; enfin il rend hors ligne un extrait .wav de chaque ambiance dans `BEA_CAPTURES/ambiances` (sinon le dossier temporaire).
+
 Un scénario échoue dès qu'une erreur JavaScript (`pageerror`) ou une erreur de console apparaît,
 même si ses étapes ont réussi.
 

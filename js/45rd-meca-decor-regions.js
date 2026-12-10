@@ -21,6 +21,7 @@
    MWRD.libre(x, z, m)        vrai si le point est à plus de m mètres de toute chaussée, des échangeurs, de la ville et des régions
    MWRD.reserves              terrains réservés [x0, z0, x1, z1] (concessions hors région, js/45k) : jamais habillés
    MWRD.ponts                 ponts au-dessus de l'autoroute [{edge, s, x, z}]
+   MWRD.hameaux               hameaux [{id, nom, e, s0, s1, place, edge, box}] (place : abscisse de la place et de sa fontaine)
    MWRD.horizon               maillage de la couronne d'horizon (ou null avant le début de la partie) */
 const MWRD = (() => {
   const D = MWD, RT = MWRT, RN = MWRN, A = MWRA, PI = Math.PI, hyp = Math.hypot;
@@ -292,6 +293,7 @@ const MWRD = (() => {
     hameauBox.push(H.box);
     AIRES.push(H.box);
   }
+  api.hameaux = HAMEAUX;   /* lu par l'ambiance sonore (js/40x : fontaine et café de la place) */
   /* hameaux et terrains réservés (concessions de js/45k) : ni platanes ni haies */
   const dansHameau = (x, z, m) => hameauBox.concat(api.reserves).some(b => x > b[0] - m && x < b[2] + m && z > b[1] - m && z < b[3] + m);
   const TEINTES = [0xf0e2c4, 0xe8cfa8, 0xf2d8d0, 0xe6dcc8, 0xd8c8a8];

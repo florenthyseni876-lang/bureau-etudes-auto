@@ -200,7 +200,9 @@ function terrace(at,ry,len,cs){const dt=det('plain'),n=Math.max(1,Math.min(3,Mat
   for(const sx of [-1,1]){const q=at(u+sx*.62,0,1.75);dt.box(.4,.05,.4,q[0],.46,q[2],0x3a3e44,ry);dt.box(.4,.42,.05,...at(u+sx*.8,.67,1.75),0x3a3e44,ry+PI/2);
    dt.box(.04,.44,.04,q[0],.22,q[2],0x3a3e44,ry);}
   if(i%2===0||n===1){dt.cyl(.025,.025,2.2,6,c[0],1.1,c[2],0xd8d8d0);dt.cyl(.02,1.25,.42,8,c[0],2.25,c[2],i%2?0xf2efe6:cs);}
-  addCol(c[0],c[2],.7,.7);}}
+  addCol(c[0],c[2],.7,.7);}
+ /* position de la terrasse, lue par l'ambiance sonore (js/40x : murmure de café) */
+ const q=at(0,0,1.75);(D.terrasses||(D.terrasses=[])).push({x:q[0],z:q[2]});}
 H.building=building;H.randomBuilding=o=>randomBuilding(o);
 
 /* parvis : dallage entre le trottoir et la façade */

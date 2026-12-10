@@ -479,7 +479,7 @@ let lastSave=null; /* {day, min, ok} : dernière sauvegarde manuelle, affichée 
 function saveNow(){const ok=api.save();lastSave={day:S.day,min:S.min,ok};return ok;}
 function pauseMenu(msg){
  const sv=lastSave?(lastSave.ok?`<p class="mw-ok" role="status">✓ Partie sauvegardée (jour ${lastSave.day}, ${String(Math.floor(lastSave.min/60)).padStart(2,'0')} h ${String(lastSave.min%60).padStart(2,'0')}).</p>`:`<p class="mw-soon" role="alert">La sauvegarde a échoué : le navigateur refuse d'enregistrer (navigation privée ou stockage plein).</p>`):'';
- api.panel('Menu',`<p>${esc(api.timeStr())} · ${esc(fmt(S.money))}</p>${msg||''}${sv}<div class="mw-btns v">
+ api.panel('Menu',`<p>${esc(api.timeStr())} · ${esc(fmt(S.money))}</p>${msg||''}${sv}${typeof MWAMB!=='undefined'?MWAMB.htmlReglages():''}<div class="mw-btns v">
   <button type="button" class="btn" data-mw="resume">Reprendre</button>
   <button type="button" class="btn ghost" data-mw="save">Sauvegarder la partie</button>
   <button type="button" class="btn ghost" data-mw="quit">Retour à l'accueil (la partie est sauvegardée)</button>
@@ -498,7 +498,9 @@ function pauseMenu(msg){
    else if(a==='aides'){basculerAides();api.closePanel();pauseMenu();}
    else if(a==='quality'){api.decor.cycleQuality();api.closePanel();pauseMenu();}
    else if(a==='quit'){saveNow();api.closePanel();api.close();}
-   else if(a==='new') api.panel('Nouvelle carrière ?',`<p>Vous repartez de zéro : apprenti au Garage du Coin, 300 €. Votre partie actuelle (jour ${S.day}, ${esc(fmt(S.money))}) sera effacée.</p><div class="mw-btns"><button type="button" class="btn" data-mw="yes">Oui, nouvelle carrière</button><button type="button" class="btn ghost" data-mw="no">Non, revenir au menu</button></div>`,{onClick:b=>{if(b==='yes'){api.closePanel();api.reset();}else if(b==='no') pauseMenu();}});}});}
+   else if(a==='new') api.panel('Nouvelle carrière ?',`<p>Vous repartez de zéro : apprenti au Garage du Coin, 300 €. Votre partie actuelle (jour ${S.day}, ${esc(fmt(S.money))}) sera effacée.</p><div class="mw-btns"><button type="button" class="btn" data-mw="yes">Oui, nouvelle carrière</button><button type="button" class="btn ghost" data-mw="no">Non, revenir au menu</button></div>`,{onClick:b=>{if(b==='yes'){api.closePanel();api.reset();}else if(b==='no') pauseMenu();}});}});
+ /* curseurs « Volume général » et « Ambiance » (js/40x) */
+ if(typeof MWAMB!=='undefined') MWAMB.brancherReglages(ui.pb);}
 api.menu=pauseMenu;
 /* accueil : le bouton « Carrière de mécanicien » indique la partie sauvegardée */
 function homeSub(){try{const el=document.getElementById('hMecaSub');if(!el) return;if(!el.dataset.def) el.dataset.def=el.textContent;
