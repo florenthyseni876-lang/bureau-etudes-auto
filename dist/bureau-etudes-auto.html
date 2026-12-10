@@ -16699,7 +16699,10 @@ D.plaque=(w,h,x,y,z,ry,draw,texW)=>{
   BATCH.set(pg.batch.key,pg.batch);PLAQ.push(pg);}
  const px=pg.x,py=pg.y,c=pg.cx;
  c.save();c.translate(px,py);c.beginPath();c.rect(0,0,tw,th);c.clip();draw(c,tw,th);c.restore();
- pg.x+=tw+pad;pg.rowH=Math.max(pg.rowH,th);pg.mat.map.needsUpdate=true;
+ pg.x+=tw+pad;pg.rowH=Math.max(pg.rowH,th);
+ /* page à renvoyer, mais en arrière-plan (D.prepareSteps, envoisDeFond) : un needsUpdate ferait renvoyer la page entière de 2 048 px
+    par le rendu suivant, d'un seul tenant (plus de 50 ms avec three.js r170) */
+ pg.mat.map.userData.sale=true;
  const e=.5/ATLAS,uvr=[px/ATLAS+e,1-(py+th)/ATLAS+e,(px+tw)/ATLAS-e,1-py/ATLAS-e];
  pg.batch.quad(w,h,x,y,z,ry,null,uvr);};
 /* canvas libres (enseignes) */
@@ -16899,6 +16902,7 @@ let detT=0,parkT=0,shT=0,TL={A:null,B:null},clock=0,lampMat=null,glowMat=null,zo
 D.registerTL=(a,b)=>{TL.A=a;TL.B=b;};
 D.frame=(dt,t,h,P,quick)=>{
  if(!CX) return;
+ envoisDeFond();
  let a;if(h>=6&&h<19) a=(h-6)/13*PI;else a=PI+(h>=19?h-19:h+5)/11*PI;
  const alt=Math.sin(a),dayF=sm(-.10,.30,alt),dusk=Math.exp(-Math.pow((alt-.03)/.17,2)),night=1-dayF;
  sunDir.set(Math.cos(a)*.9,Math.sin(a),.35).normalize();moonDir.copy(sunDir).multiplyScalar(-1);
@@ -17022,7 +17026,7 @@ D.prepareSteps=function*(root,p0,p1){
  const vus=new Set(),lots=[],tex=new Set();
  root.traverse(o=>{const m=o.material;if(!m||!(o.isMesh||o.isPoints||o.isLine||o.isSprite)) return;
   for(const x of Array.isArray(m)?m:[m]){const k=x.uuid+(o.isInstancedMesh?'|i':'')+(o.isSkinnedMesh?'|s':'');if(vus.has(k)) continue;vus.add(k);lots.push(o);
-   for(const t of ['map','emissiveMap','normalMap','alphaMap','roughnessMap','metalnessMap','aoMap']) if(x[t]&&x[t].isTexture) tex.add(x[t]);}});
+   for(const t of ['map','emissiveMap','normalMap','alphaMap','roughnessMap','metalnessMap','aoMap','envMap']) if(x[t]&&x[t].isTexture) tex.add(x[t]);}});
  const pm=(p0+p1)/2;
  const faux={isScene:true,fog:S.fog,environment:S.environment||null,background:S.background,overrideMaterial:null,
   traverseVisible:cb=>S.traverseVisible(o=>{if(o.isLight) cb(o);}),traverse:null};
@@ -17033,7 +17037,7 @@ D.prepareSteps=function*(root,p0,p1){
    const p=R.properties.get(x).currentProgram;if(p&&p.getUniforms) p.getUniforms();}
   yield {p:p0+(pm-p0)*i/lots.length,t:'Préparation de l\'affichage'};}
  /* seulement les textures jamais envoyées ou modifiées depuis (un panneau ajouté à une page d'atlas déjà envoyée) */
- const aEnvoyer=[...tex].filter(t=>R.properties.get(t).__version!==t.version);
+ const aEnvoyer=[...tex].filter(t=>R.properties.get(t).__version!==t.version||t.userData.sale);
  let k=0;
  for(const t of aEnvoyer){
   const p=pm+(p1-pm)*k/aEnvoyer.length;let b=null;
@@ -17044,9 +17048,36 @@ D.prepareSteps=function*(root,p0,p1){
    for(let n=0;!fini&&n<300;n++) yield {p,t:'Textures'};}
   if(R.initTexture) try{envoyer(R,t,b);}catch(e){}
   ++k;yield {p:pm+(p1-pm)*k/aEnvoyer.length,t:'Textures',lourd:true};}};
+/* Filet de sécurité : un objet ajouté en cours de partie hors des unités préparées (étiquettes d'une concession, panneaux, police…)
+   envoyait ses textures à sa première image : avec three.js r170, quelques canvas faisaient une image de plus de 100 ms. Toutes les
+   40 images, on cherche dans la scène les textures jamais envoyées (ou modifiées depuis) et on les envoie en arrière-plan : une étape
+   par image (image prête du canvas, puis envoi), comme D.prepareSteps. */
+let fondN=0,fondGen=null;
+function envoisDeFond(){
+ if(!RN||!CX) return;
+ if(fondGen){try{if(fondGen.next().done) fondGen=null;}catch(e){fondGen=null;}return;}
+ if(++fondN%40===0) fondGen=fondSteps(RN);}
+const aEnvoyer=(R,t)=>t&&t.isTexture&&!t.isRenderTargetTexture&&!t.isDataTexture&&t.image&&(t.isCubeTexture||t.image.width>0)
+ &&(R.properties.get(t).__version!==t.version||!!t.userData.sale);
+function* fondSteps(R){
+ const tex=new Set();
+ CX.scene.traverse(o=>{const m=o.material;if(!m) return;
+  for(const x of Array.isArray(m)?m:[m]) for(const k of ['map','emissiveMap','alphaMap','envMap']) if(aEnvoyer(R,x[k])) tex.add(x[k]);});
+ for(const t of tex){
+  if(!aEnvoyer(R,t)) continue;   /* déjà envoyée entre-temps par un rendu */
+  let b=null;
+  if(typeof createImageBitmap==='function'&&t.isCanvasTexture){
+   let fini=false;
+   createImageBitmap(t.image,{imageOrientation:'flipY',premultiplyAlpha:'none'}).then(x=>{b=x;fini=true;},()=>{fini=true;});
+   yield;
+   for(let n=0;!fini&&n<60;n++) yield;
+   if(!aEnvoyer(R,t)){if(b) b.close();continue;}}
+  try{envoyer(R,t,b);}catch(e){}
+  yield;}}
 /* envoie la texture t au processeur graphique, depuis l'image prête b si elle existe (même contenu, déjà retournée) ; le canvas
-   redevient ensuite la source de la texture : un panneau ajouté plus tard (needsUpdate) le renverra normalement */
+   redevient ensuite la source de la texture. Une page d'atlas marquée `userData.sale` (panneau ajouté) est renvoyée ici. */
 function envoyer(R,t,b){
+ if(t.userData.sale){t.userData.sale=false;t.needsUpdate=true;}   /* page d'atlas modifiée (D.plaque) */
  if(!b){R.initTexture(t);return;}
  const image=t.image,flipY=t.flipY;
  t.image=b;t.flipY=false;
@@ -19406,6 +19437,8 @@ const MWR = (() => {
         D.fix(U.root);
       }
       if (performance.now() - t0 >= ms) break;
+      /* une étape annoncée lourde (envoi d'une texture : {lourd: true}, voir MWD.prepareSteps) commence une nouvelle tranche */
+      if (r.value && r.value.lourd) break;
     }
     const dt = performance.now() - t0;
     if (dt > sliceMax) sliceMax = dt;

@@ -161,6 +161,8 @@ const MWR = (() => {
         D.fix(U.root);
       }
       if (performance.now() - t0 >= ms) break;
+      /* une étape annoncée lourde (envoi d'une texture : {lourd: true}, voir MWD.prepareSteps) commence une nouvelle tranche */
+      if (r.value && r.value.lourd) break;
     }
     const dt = performance.now() - t0;
     if (dt > sliceMax) sliceMax = dt;
