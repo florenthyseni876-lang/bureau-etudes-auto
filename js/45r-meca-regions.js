@@ -145,6 +145,15 @@ const MWR = (() => {
       let r;
       try { r = U.gen.next(); if (r.done || r.value === 'flush') U.flush(); } catch (e) { console.error('Région ' + U.id + ' : ' + (e && e.stack
           ? e.stack : e)); U.state = 'ready'; queue.shift(); continue; }
+      if (r.done && !U.prepare && D.prepareSteps) {
+        /* avant de montrer l'unité : programmes compilés et textures envoyées par tranches (sinon la première image qui la dessine
+           compile et envoie tout d'un coup, plus de 100 ms avec three.js r170) */
+        U.root.updateMatrixWorld(true);
+        D.fix(U.root);
+        U.prepare = true;
+        U.gen = D.prepareSteps(U.root, 0, 1);
+        continue;
+      }
       if (r.done) {
         U.state = 'ready';
         queue.shift();

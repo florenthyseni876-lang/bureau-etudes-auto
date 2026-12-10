@@ -15,6 +15,7 @@
    MWD.ctx                contexte du décor en cours de construction (scène, colliders `walls`…) ; MWD.groups() lots fusionnés
    MWD.build / renderer / frame / qualityLabel / cycleQuality   points d'accroche appelés par js/40 (voir ci-dessus)
    MWD.buildSteps(ctx)    la même construction en générateur (chargement progressif de js/40 : chaque `yield` rend {p, t}, avancement et étape)
+   MWD.prepareSteps(root, p0, p1)  prépare l'affichage d'un sous-arbre (programmes, textures) par tranches ; voir sa description
    MWD.finishSteps()      fusion des lots, un maillage par étape ; MWD.precompileSteps() compile les programmes et envoie les textures par petits lots */
 const MWD=(()=>{
 const T=THREE,PI=Math.PI;
@@ -495,37 +496,45 @@ D.buildSteps=function*(ctx){
    la « scène » passée à renderer.compile ne présente que les lumières de la vraie scène et quelques maillages, avec le même brouillard. */
 D.precompileSteps=function*(){
  const R=RN||(MW.renderer&&MW.renderer()),S=CX&&CX.scene,cam=MW.cam;if(!R||!S||!cam) return;
- S.updateMatrixWorld(true);
+ yield {p:.86,t:'Préparation de l\'affichage',lourd:true};
+ yield* D.prepareSteps(S,.86,.99);};
+/* [chargement] prépare l'affichage des objets de root (la ville au chargement, chaque unité des régions dans js/45r) : compile les
+   programmes de leurs matières, puis envoie leurs textures nouvelles ou modifiées depuis le dernier envoi. Générateur : chaque `yield`
+   rend {p, t} (avancement entre p0 et p1) ; une étape annoncée lourde ({lourd:true}) commence une nouvelle tranche.
+   - three.js r170 ne vérifie un programme qu'à sa première utilisation : sans attente, toutes les compilations lancées ici se payaient
+     d'un seul tenant au premier appel synchrone suivant (plus de 100 ms). getUniforms() fait cette vérification tout de suite, deux
+     matières par étape, comme r128.
+   - une texture par tranche (une page d'atlas de 2 048 px coûte plusieurs dizaines de millisecondes). Un canvas est envoyé en deux
+     tranches : d'abord converti en image prête (ImageBitmap : le dessin différé du canvas est exécuté), puis envoyé. three.js r170
+     envoie un canvas plus lentement que r128 (texStorage2D puis texSubImage2D) : d'un seul tenant, une page dépassait 100 ms. */
+D.prepareSteps=function*(root,p0,p1){
+ const R=RN||(MW.renderer&&MW.renderer()),S=CX&&CX.scene,cam=MW.cam;if(!R||!S||!cam||!root) return;
+ root.updateMatrixWorld(true);
  const vus=new Set(),lots=[],tex=new Set();
- S.traverse(o=>{const m=o.material;if(!m||!(o.isMesh||o.isPoints||o.isLine||o.isSprite)) return;
+ root.traverse(o=>{const m=o.material;if(!m||!(o.isMesh||o.isPoints||o.isLine||o.isSprite)) return;
   for(const x of Array.isArray(m)?m:[m]){const k=x.uuid+(o.isInstancedMesh?'|i':'')+(o.isSkinnedMesh?'|s':'');if(vus.has(k)) continue;vus.add(k);lots.push(o);
    for(const t of ['map','emissiveMap','normalMap','alphaMap','roughnessMap','metalnessMap','aoMap']) if(x[t]&&x[t].isTexture) tex.add(x[t]);}});
- yield {p:.86,t:'Préparation de l\'affichage',lourd:true};
- const faux={isScene:true,fog:S.fog,environment:null,background:S.background,overrideMaterial:null,
+ const pm=(p0+p1)/2;
+ const faux={isScene:true,fog:S.fog,environment:S.environment||null,background:S.background,overrideMaterial:null,
   traverseVisible:cb=>S.traverseVisible(o=>{if(o.isLight) cb(o);}),traverse:null};
- /* three.js r170 ne vérifie un programme qu'à sa première utilisation : sans attente, toutes les compilations lancées ici se payaient
-    d'un seul tenant au premier appel synchrone suivant (l'envoi de la première texture : plus de 100 ms). getUniforms() fait cette
-    vérification tout de suite, lot par lot, comme r128. */
  for(let i=0;i<lots.length;i+=2){
   const part=lots.slice(i,i+2);faux.traverse=cb=>{for(const o of part) cb(o);};
   try{R.compile(faux,cam);}catch(e){console.error('Précompilation : '+e);return;}
   for(const o of part) for(const x of Array.isArray(o.material)?o.material:[o.material]){
    const p=R.properties.get(x).currentProgram;if(p&&p.getUniforms) p.getUniforms();}
-  yield {p:.86+.08*i/lots.length,t:'Préparation de l\'affichage'};}
+  yield {p:p0+(pm-p0)*i/lots.length,t:'Préparation de l\'affichage'};}
+ /* seulement les textures jamais envoyées ou modifiées depuis (un panneau ajouté à une page d'atlas déjà envoyée) */
+ const aEnvoyer=[...tex].filter(t=>R.properties.get(t).__version!==t.version);
  let k=0;
- /* une texture par tranche (les pages d'atlas de 2 048 px coûtent plusieurs dizaines de millisecondes chacune à l'envoi). Un canvas est
-    envoyé en deux tranches : d'abord converti en image prête (ImageBitmap : le dessin différé du canvas est exécuté), puis envoyé.
-    three.js r170 envoie un canvas plus lentement que r128 (texStorage2D puis texSubImage2D) : d'un seul tenant, une page d'atlas
-    pouvait dépasser 100 ms à la première ouverture. */
- for(const t of tex){
-  let b=null;
+ for(const t of aEnvoyer){
+  const p=pm+(p1-pm)*k/aEnvoyer.length;let b=null;
   if(typeof createImageBitmap==='function'&&t.isCanvasTexture&&t.image&&t.image.width){
    let fini=false;
    createImageBitmap(t.image,{imageOrientation:'flipY',premultiplyAlpha:'none'}).then(x=>{b=x;fini=true;},()=>{fini=true;});
-   yield {p:.94+.05*k/tex.size,t:'Textures',lourd:true};
-   for(let n=0;!fini&&n<300;n++) yield {p:.94+.05*k/tex.size,t:'Textures'};}
+   yield {p,t:'Textures',lourd:true};
+   for(let n=0;!fini&&n<300;n++) yield {p,t:'Textures'};}
   if(R.initTexture) try{envoyer(R,t,b);}catch(e){}
-  ++k;yield {p:.94+.05*k/tex.size,t:'Textures',lourd:true};}};
+  ++k;yield {p:pm+(p1-pm)*k/aEnvoyer.length,t:'Textures',lourd:true};}};
 /* envoie la texture t au processeur graphique, depuis l'image prête b si elle existe (même contenu, déjà retournée) ; le canvas
    redevient ensuite la source de la texture : un panneau ajouté plus tard (needsUpdate) le renverra normalement */
 function envoyer(R,t,b){
