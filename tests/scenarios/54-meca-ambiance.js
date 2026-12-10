@@ -1,0 +1,221 @@
+'use strict';
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { attendre, attendreVisible, attendreCondition, cliquer, verifier } = require('../outils.js');
+
+// Ambiance sonore selon le lieu (js/40x, MWAMB) :
+//   1. en jeu, après un geste du joueur, le contexte audio tourne ; dans chaque type de lieu (ville, pavillons, campagne, autoroute,
+//      zone industrielle, atelier, hall de concession, logement, commissariat), l'ambiance DOMINANTE est la bonne et ses couches jouent ;
+//   2. la nuit : grillons, ville plus calme (rumeur de circulation plus faible), plus de tondeuse ni d'oiseaux ;
+//   3. fondu entre deux lieux : les poids varient sans saut le long d'un trajet, et le volume d'une couche décroît progressivement
+//      après un changement de lieu (pas de coupure) ;
+//   4. au volant : l'extérieur est étouffé (passe-bas), et le vent de la vitesse couvre l'ambiance ;
+//   5. réglages : curseurs « Volume général » et « Ambiance » dans le menu, mémorisés ; à zéro le son s'arrête ; onglet caché → en veille ;
+//   6. bornes : nœuds audio et événements simultanés jamais au-delà de MWAMB.MAX_NOEUDS / MAX_EVENEMENTS ; coût de calcul faible ;
+//   7. extraits audio : rendu hors ligne (OfflineAudioContext) de chaque ambiance en .wav dans BEA_CAPTURES (sinon le dossier temporaire,
+//      jamais le dépôt), ni silencieux ni saturés.
+
+module.exports = async function mecaAmbiance(page, env) {
+  await page.goto(env.url);
+  await attendreVisible(page, '#hMeca', "le bouton « Carrière de mécanicien » est absent de l'accueil");
+  await cliquer(page, '#hMeca');                                     // clic = geste du joueur : le son est autorisé
+  await attendreVisible(page, '#mwRoot', "le mode Mécanicien ne s'ouvre pas");
+  await page.waitForFunction(() => window.__mw && __mw.S && window.__mwamb && window.__mwr, null, { timeout: 20000 });
+  await attendre(800);
+  const e = (f, a) => page.evaluate(f, a);
+  await e(() => {
+    if (window.__mwvie) { __mwvie.setWant(0, 0); __mwvie.clear(); }
+    if (window.__mwt) __mwt.hasard = false;
+    if (window.__mwdep) __mwdep.hasard = false;
+    __mw.S.min = 10 * 60 + 30;
+    window.__ambMax = { noeuds: 0, evts: 0 };
+    __mw.on('tick', () => {
+      const s = __mwamb.etat();
+      __ambMax.noeuds = Math.max(__ambMax.noeuds, s.noeuds);
+      __ambMax.evts = Math.max(__ambMax.evts, s.evenements.length);
+    });
+  });
+  await page.mouse.click(640, 360);
+  await page.keyboard.press('Escape').catch(() => {});
+  await e(() => { if (__mw.paused) __mw.closePanel(); });
+  await attendreCondition(page, () => __mwamb.etat().actif && __mwamb.etat().dominant, "l'ambiance ne démarre pas après un geste du joueur", 15000);
+
+  // lieux types (coordonnées lues dans le monde)
+  const lieux = await e(() => {
+    const reg = id => __mwr.regions.find(r => r.id === id).spawn;
+    const g = __mw.zone('garage1').ponts[0];
+    const L = MWK.lot('concess_rd'), P = L.P, q = L.R.w((P.sx0 + P.sx1) / 2, (P.zb0 + P.zb1) / 2);
+    const A = __mwr.roads.find(r => r.id === 'A2b').P.pos(60, 16);
+    const c = MWPOLIA.commissariat;
+    return {
+      ville: { x: 0, z: 40 }, pavillons: reg('banlieue'), campagne: reg('campagne'), industrie: reg('port'),
+      autoroute: { x: A[0], z: A[1] }, atelier: { x: g.x + 2.5, z: g.z }, concession: { x: q[0], z: q[1] },
+      commissariat: { x: c.x, z: c.z + c.d / 2 + 6 },
+    };
+  });
+  // téléporte le joueur, attend que l'ambiance attendue domine (au plus 6 s) puis laisse jouer `attente` ms
+  const aller = async (p, attente, attendu) => {
+    await e(p => { __mw.teleport(p.x, p.z, 0, 0); __mwr.ensure(p.x, p.z, true); }, p);
+    if (attendu) {
+      await page.waitForFunction(n => __mwamb.etat().dominant === n, attendu, { timeout: 6000 }).catch(() => {});
+    }
+    await attendre(attente || 1500);
+    const s = await e(() => Object.assign(__mwamb.etat(), { pos: [Math.round(__mw.player().x), Math.round(__mw.player().z)] }));
+    return s;
+  };
+
+  // 1. ambiance dominante dans chaque lieu, de jour
+  const vus = [];
+  for (const nom of ['ville', 'pavillons', 'campagne', 'autoroute', 'industrie', 'atelier', 'concession', 'commissariat']) {
+    const s = await aller(lieux[nom], 1200, nom);
+    verifier(s.actif, `${nom} : le contexte audio ne tourne pas (${s.contexte})`);
+    verifier(s.dominant === nom, `${nom} : ambiance dominante « ${s.dominant} » en ${s.pos} (poids ${JSON.stringify(s.poids)})`);
+    const couches = Object.keys(s.couches).filter(k => s.couches[k] > 0.002);
+    verifier(couches.length >= 1, `${nom} : aucune couche ne joue`);
+    vus.push(`${nom} [${couches.join('+')}${s.sources.length ? ' ; sources ' + s.sources.join(',') : ''}]`);
+  }
+  const atelier = await aller(lieux.atelier, 600);
+  verifier(atelier.int > 0.9 && atelier.couches.radio > 0 && atelier.couches.local > 0, `atelier : intérieur ${atelier.int}, couches ${JSON.stringify(atelier.couches)}`);
+  verifier(atelier.etouffement.frequence < 1000, `atelier : la rue n'est pas étouffée (${atelier.etouffement.frequence} Hz)`);
+  // logement : on entre dans le studio
+  await e(() => MWL.enter('appart'));
+  await attendre(1500);
+  const logement = await e(() => __mwamb.etat());
+  verifier(logement.dominant === 'logement' && logement.couches.frigo > 0, `logement : dominante « ${logement.dominant} », couches ${JSON.stringify(logement.couches)}`);
+  verifier(logement.etouffement.frequence < 1000, `logement : la rue n'est pas étouffée (${logement.etouffement.frequence} Hz)`);
+  vus.push(`logement [${Object.keys(logement.couches).join('+')}]`);
+  await e(() => MWL.leave());
+
+  // 2. jour / nuit (même lieu, heure changée)
+  const jourNuit = async (nom) => {
+    await e(() => { __mw.S.min = 10 * 60 + 30; });
+    const j = await aller(lieux[nom]);
+    await e(() => { __mw.S.min = 23 * 60; });
+    await attendre(1200);
+    const n = await e(() => __mwamb.etat());
+    return { j, n };
+  };
+  const pav = await jourNuit('pavillons');
+  verifier(pav.n.nuit > 0.9 && pav.j.nuit < 0.1, `pavillons : nuit ${pav.j.nuit} → ${pav.n.nuit}`);
+  verifier(pav.n.couches.grillons > 0 && !(pav.j.couches.grillons > 0.0015), `pavillons : grillons jour ${pav.j.couches.grillons}, nuit ${pav.n.couches.grillons}`);
+  const v = await jourNuit('ville');
+  verifier(v.n.cibles.rumeur < v.j.cibles.rumeur * 0.6, `ville : la nuit n'est pas plus calme (rumeur ${v.j.cibles.rumeur} → ${v.n.cibles.rumeur})`);
+  const cadences = await e(() => {
+    const a = __mwamb.analyser(0, 40, { heure: 23 }), b = __mwamb.analyser(0, 40, { heure: 10.5 });
+    return { nuit: a.trafic, jour: b.trafic, travail: a.travail };
+  });
+  verifier(cadences.nuit < cadences.jour * 0.5 && cadences.travail === 0, `nuit : trafic ${cadences.nuit} (jour ${cadences.jour}), travail ${cadences.travail}`);
+  await e(() => { __mw.S.min = 10 * 60 + 30; });
+
+  // 3. fondu : poids continus le long d'un trajet ville → campagne (sortie ouest par la RN), et décroissance progressive en jeu
+  const trajet = await e(() => {
+    let max = 0, prec = null;
+    const lieux = __mwamb.LIEUX;
+    for (let x = -200; x >= -700; x -= 5) {
+      const a = __mwamb.analyser(x, 40, { heure: 10.5 });
+      if (prec) for (const l of lieux) max = Math.max(max, Math.abs(a.poids[l] - prec.poids[l]));
+      prec = a;
+    }
+    return { max, debut: __mwamb.analyser(-200, 40).dominant, fin: __mwamb.analyser(-700, 40).dominant };
+  });
+  verifier(trajet.max < 0.2, `fondu : saut de poids de ${trajet.max.toFixed(2)} en 5 m`);
+  verifier(trajet.debut === 'ville' && trajet.fin !== 'ville', `fondu : ${trajet.debut} → ${trajet.fin}`);
+  await aller(lieux.ville, 3500);
+  const avant = await e(() => __mwamb.etat().gains.rumeur || 0);
+  await e(p => __mw.teleport(p.x, p.z, 0, 0), lieux.campagne);
+  await attendre(700);
+  const pendant = await e(() => __mwamb.etat().gains.rumeur || 0);
+  await attendre(6000);
+  const apres = await e(() => __mwamb.etat());
+  verifier(avant > 0.01 && pendant > avant * 0.25 && pendant < avant * 0.98,
+    `fondu : la rumeur passe de ${avant} à ${pendant} en 0,7 s (attendu : décroissance progressive)`);
+  verifier((apres.gains.rumeur || 0) < avant * 0.25, `fondu : la rumeur reste à ${apres.gains.rumeur} après 7 s à la campagne`);
+
+  // 4. au volant : étouffement, puis le vent de la vitesse couvre l'ambiance
+  const aPied = await aller(lieux.autoroute, 1200);
+  await e((p) => {
+    const R = __mwr.roads.find((q) => q.id === 'A2b').P, pos = R.pos(60, 4.35), t = R.tan(60), c = __mw.S.car;
+    c.x = pos[0]; c.z = pos[1]; c.ry = Math.atan2(t[0], t[1]);
+    __mw.teleport(pos[0], pos[1], c.ry, 0);
+  });
+  await page.keyboard.press('f');
+  await attendreCondition(page, () => __mw.player().inCar, 'on ne monte pas dans la voiture', 8000);
+  await attendre(1200);
+  const arret = await e(() => __mwamb.etat());
+  verifier(arret.etouffement.frequence <= 800 && arret.etouffement.gain < aPied.etouffement.gain * 0.7,
+    `au volant : extérieur non étouffé (${JSON.stringify(arret.etouffement)}, à pied ${JSON.stringify(aPied.etouffement)})`);
+  await page.keyboard.down('z');
+  await attendreCondition(page, () => Math.abs(__mw.playerCar().speed) > 25, "la voiture n'atteint pas 90 km/h", 25000);
+  await attendre(600);
+  const vite = await e(() => ({ s: __mwamb.etat(), v: __mw.playerCar().speed }));
+  await page.keyboard.up('z');
+  verifier(vite.s.etouffement.gain < arret.etouffement.gain * 0.6,
+    `à ${(vite.v * 3.6).toFixed(0)} km/h, l'ambiance n'est pas couverte (gain ${vite.s.etouffement.gain}, à l'arrêt ${arret.etouffement.gain})`);
+  await page.keyboard.press('f');
+  await attendre(800);
+
+  // 5. réglages : curseurs du menu, mémorisés ; à zéro → contexte en veille ; onglet caché → en veille
+  await e(() => __mw.menu());
+  await attendreVisible(page, '#mwRoot input[data-son="ambiance"]', 'curseur « Ambiance » absent du menu');
+  verifier(await page.locator('#mwRoot input[data-son="general"]').count() === 1, 'curseur « Volume général » absent du menu');
+  const regler = (id, v) => page.$eval(`#mwRoot input[data-son="${id}"]`, (el, v) => {
+    el.value = String(v);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+  }, v);
+  await regler('ambiance', 50);
+  await regler('general', 40);
+  const memo = await e(() => ({ n: __mwamb.niveau(), g: __mwson.volume(), ln: localStorage.getItem('bea.meca.ambiance'),
+    lg: localStorage.getItem('bea.meca.volume'), voulu: __mwamb.etat().volumeVoulu, txt: document.querySelector('[data-son-val="ambiance"]').textContent }));
+  verifier(memo.n === 0.5 && memo.ln === '0.5' && memo.g === 0.4 && memo.lg === '0.4', `réglages non mémorisés : ${JSON.stringify(memo)}`);
+  verifier(Math.abs(memo.voulu - 0.4 * 0.5 * 0.4) < 0.005, `volume en pause : ${memo.voulu} (attendu 0,08 = 0,4 × 0,5 × 0,4)`);
+  verifier(/50\s*%/.test(memo.txt), `affichage du curseur : « ${memo.txt} »`);
+  await regler('ambiance', 0);
+  await attendreCondition(page, () => __mwamb.etat().contexte === 'suspended', "réglage « Ambiance » à zéro : le son ne s'arrête pas", 5000);
+  await regler('ambiance', 80);
+  await regler('general', 55);
+  await e(() => __mw.closePanel());
+  await attendreCondition(page, () => __mwamb.etat().actif, "l'ambiance ne reprend pas", 5000);
+  await e(() => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await attendreCondition(page, () => __mwamb.etat().contexte === 'suspended', "onglet caché : l'ambiance continue", 5000);
+  await e(() => {
+    delete document.hidden;
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await attendreCondition(page, () => __mwamb.etat().actif, "onglet de nouveau visible : l'ambiance ne reprend pas", 5000);
+
+  // 6. bornes et coût
+  await aller(lieux.atelier, 4000);
+  const bornes = await e(() => ({ max: window.__ambMax, MAXN: __mwamb.MAX_NOEUDS, MAXE: __mwamb.MAX_EVENEMENTS, cout: __mwamb.etat().coutMs }));
+  verifier(bornes.max.noeuds <= bornes.MAXN, `nœuds audio : ${bornes.max.noeuds} (borne ${bornes.MAXN})`);
+  verifier(bornes.max.evts <= bornes.MAXE, `événements simultanés : ${bornes.max.evts} (borne ${bornes.MAXE})`);
+  verifier(bornes.cout.moyen < 2 && bornes.cout.max < 30, `coût d'une étape d'ambiance : ${JSON.stringify(bornes.cout)} ms`);
+
+  // 7. extraits audio hors ligne (.wav) : un par ambiance, jour et nuit, fondu, au volant
+  const dossier = path.join(process.env.BEA_CAPTURES || os.tmpdir(), 'ambiances');
+  fs.mkdirSync(dossier, { recursive: true });
+  const extraits = ['ville', 'ville-nuit', 'pavillons', 'pavillons-nuit', 'campagne', 'campagne-nuit', 'autoroute', 'industrie', 'atelier',
+    'concession', 'logement', 'commissariat', 'fondu', 'ville-volant'];
+  const niveaux = [];
+  for (const nom of extraits) {
+    const [lieu, opt] = nom.split('-');
+    const r = await e(o => __mwamb.enregistrer(o), { lieu, nuit: opt === 'nuit', auVolant: opt === 'volant', vitesse: opt === 'volant' ? 14 : 0,
+      secondes: +(process.env.BEA_AMBIANCE_S || 20) });
+    fs.writeFileSync(path.join(dossier, nom + '.wav'), Buffer.from(r.wav, 'base64'));
+    verifier(r.rms > 0.003, `extrait ${nom} : presque silencieux (rms ${r.rms})`);
+    verifier(r.crete < 0.95, `extrait ${nom} : saturé (crête ${r.crete})`);
+    verifier(r.maxNoeuds <= bornes.MAXN && r.maxEvts <= bornes.MAXE, `extrait ${nom} : ${r.maxNoeuds} nœuds, ${r.maxEvts} événements`);
+    niveaux.push(`${nom} ${(20 * Math.log10(r.rms)).toFixed(0)} dB`);
+  }
+
+  return `${vus.join(' · ')} | nuit : grillons, rumeur ${v.j.cibles.rumeur.toFixed(3)} → ${v.n.cibles.rumeur.toFixed(3)} | ` +
+    `fondu ${avant.toFixed(3)} → ${pendant.toFixed(3)} → ${(apres.gains.rumeur || 0).toFixed(3)} | volant ${arret.etouffement.frequence} Hz, ` +
+    `gain ${aPied.etouffement.gain} → ${arret.etouffement.gain} → ${vite.s.etouffement.gain} à ${(vite.v * 3.6).toFixed(0)} km/h | ` +
+    `max ${bornes.max.noeuds} nœuds, ${bornes.max.evts} événements, étape ${bornes.cout.moyen} ms (max ${bornes.cout.max}) | ` +
+    `extraits dans ${dossier} : ${niveaux.join(', ')}`;
+};
+module.exports.titre = 'mécanicien : ambiance sonore selon le lieu (ville, pavillons, campagne, autoroute, usines, atelier, concession, logement), jour et nuit, fondus, volant, réglages';
+module.exports.appareil = 'bureau';

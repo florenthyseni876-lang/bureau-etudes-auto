@@ -1232,3 +1232,9 @@ html.phone-land .mgz-on .mg-tools{left:190px;right:auto;bottom:104px;top:auto;fl
 .mw-ph .mw-concess{margin-left:auto;margin-right:8px;max-width:46vw;height:30px;font:600 14px var(--f-b,sans-serif);color:#10233d;background:#fff;border:1px solid #ffc533;border-radius:8px;padding:0 6px}
 .mw-concess + .mw-zoom{margin-left:0}
 .mw-vendeur{background:rgba(255,197,51,.12);border-left:3px solid #ffc533;padding:6px 10px;border-radius:6px}
+/* menu du mode Mécanicien : curseurs « Volume général » et « Ambiance » (js/40x) */
+.mw-son{border:1px solid #3a5070;border-radius:8px;padding:6px 12px 10px;margin:0 0 12px}
+.mw-son legend{padding:0 6px;color:#9fb6d0;font-size:.9em}
+.mw-son-l{display:grid;grid-template-columns:9.5em 1fr 3.5em;align-items:center;gap:10px;margin-top:6px}
+.mw-son-l input{width:100%;accent-color:#ffb800}
+.mw-son-l output{text-align:right;font-variant-numeric:tabular-nums}
