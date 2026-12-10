@@ -11,6 +11,7 @@
 
    ═══ API `MWD` (utilisée par 45b, 45c, 53 et les tests) ═══
    MWD.Q                  qualité graphique {level:'basse'|'moyenne'|'haute', auto} ; MWD.setQuality(niveau, enregistrer)
+   MWD.sphere(géométrie)  calcule sa sphère englobante par une boucle directe (plus rapide que computeBoundingSphere de r170)
    MWD.ctx                contexte du décor en cours de construction (scène, colliders `walls`…) ; MWD.groups() lots fusionnés
    MWD.build / renderer / frame / qualityLabel / cycleQuality   points d'accroche appelés par js/40 (voir ci-dessus)
    MWD.buildSteps(ctx)    la même construction en générateur (chargement progressif de js/40 : chaque `yield` rend {p, t}, avancement et étape)
@@ -168,7 +169,7 @@ function posterAtlas(){const w=512,h=256,c=canv(w,h),x=c.getContext('2d');
  P(3,'#e8e4d4',()=>{T1('SÉCURITÉ',64,36,19,'#b01010');x.fillStyle='#b01010';x.fillRect(14,50,100,4);for(let i=0;i<6;i++){x.fillStyle='#222';x.fillRect(18,70+i*28,12,12);x.fillRect(38,72+i*28,70,8);}});
  return c;}
 const TXC={};
-D.tex=name=>{if(TXC[name]) return TXC[name];const c=GEN[name]();const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.anisotropy=4;t.userData={lin:1};
+D.tex=name=>{if(TXC[name]) return TXC[name];const c=GEN[name]();const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;t.userData={lin:1};
  if(!['tl2','signs','win','winlit','shop','office','officelit','tl','tsign','dirs','toolpanel','posters','chest','cardboard','glow','fence'].includes(name)){t.wrapS=t.wrapT=T.RepeatWrapping;}
  else{t.wrapS=t.wrapT=T.ClampToEdgeWrapping;}
  TXC[name]=t;return t;};
@@ -183,7 +184,7 @@ D.plaque=(w,h,x,y,z,ry,draw,texW)=>{
  let pg=PLAQ[PLAQ.length-1];
  const place=p=>{if(p.x+tw+pad>ATLAS){p.x=pad;p.y+=p.rowH+pad;p.rowH=0;}return p.y+th+pad<=ATLAS;};
  if(!pg||!place(pg)){
-  const cv=canv(ATLAS,ATLAS),tex=new T.CanvasTexture(cv);tex.encoding=T.sRGBEncoding;tex.anisotropy=4;tex.userData={lin:1};
+  const cv=canv(ATLAS,ATLAS),tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;tex.userData={lin:1};
   const mat=D.signMat(tex);pg={cv,cx:cv.getContext('2d'),x:pad,y:pad,rowH:0,mat,batch:new Batch('core:plaque'+PLAQ.length,mat,'core',true)};
   BATCH.set(pg.batch.key,pg.batch);PLAQ.push(pg);}
  const px=pg.x,py=pg.y,c=pg.cx;
@@ -192,7 +193,7 @@ D.plaque=(w,h,x,y,z,ry,draw,texW)=>{
  const e=.5/ATLAS,uvr=[px/ATLAS+e,1-(py+th)/ATLAS+e,(px+tw)/ATLAS-e,1-py/ATLAS-e];
  pg.batch.quad(w,h,x,y,z,ry,null,uvr);};
 /* canvas libres (enseignes) */
-D.canvasTex=(w,h,fn)=>{const c=canv(w,h);fn(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.anisotropy=4;t.userData={lin:1};return t;};
+D.canvasTex=(w,h,fn)=>{const c=canv(w,h);fn(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;t.userData={lin:1};return t;};
 
 /* ═══════════ Matériaux ═══════════ */
 const MDEF={
@@ -228,6 +229,17 @@ const GCACHE=new Map();
 const gBox=new T.BoxGeometry(1,1,1);
 const gCyl=(rt,rb,seg)=>{const k='c'+rt+'|'+rb+'|'+seg;let g=GCACHE.get(k);if(!g){g=new T.CylinderGeometry(rt,rb,1,seg);GCACHE.set(k,g);}return g;};
 const gIco=det=>{const k='i'+det;let g=GCACHE.get(k);if(!g){g=new T.IcosahedronGeometry(1,det);GCACHE.set(k,g);}return g;};
+/* tableau brut d'un attribut de sommets (un attribut entrelacé est d'abord recopié à plat) */
+const tableau=a=>(a.isInterleavedBufferAttribute?a.clone():a).array;
+/* sphère englobante calculée par une boucle directe : même résultat que geometry.computeBoundingSphere() (centre de la boîte,
+   rayon jusqu'au sommet le plus loin), mais r170 lit chaque sommet par fonction et coûtait plusieurs ms par gros lot */
+D.sphere=g=>{const p=tableau(g.attributes.position);
+ let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity;
+ for(let i=0;i<p.length;i+=3){const x=p[i],y=p[i+1],z=p[i+2];
+  if(x<x0) x0=x;if(x>x1) x1=x;if(y<y0) y0=y;if(y>y1) y1=y;if(z<z0) z0=z;if(z>z1) z1=z;}
+ const cx=p.length?(x0+x1)/2:0,cy=p.length?(y0+y1)/2:0,cz=p.length?(z0+z1)/2:0;let r2=0;
+ for(let i=0;i<p.length;i+=3){const dx=p[i]-cx,dy=p[i+1]-cy,dz=p[i+2]-cz,d=dx*dx+dy*dy+dz*dz;if(d>r2) r2=d;}
+ g.boundingSphere=new T.Sphere(new T.Vector3(cx,cy,cz),Math.sqrt(r2));return g;};
 const M4=new T.Matrix4(),Q4=new T.Quaternion(),E4=new T.Euler(),V3=new T.Vector3(),S3=new T.Vector3(),N3=new T.Matrix3(),PV=new T.Vector3(),NV=new T.Vector3();
 const compose=(x,y,z,sx,sy,sz,ry,rx,rz)=>{E4.set(rx||0,ry||0,rz||0,'YXZ');Q4.setFromEuler(E4);return M4.compose(V3.set(x,y,z),Q4,S3.set(sx,sy,sz));};
 class Batch{
@@ -241,11 +253,16 @@ class Batch{
   const pa=g.attributes.position,na=g.attributes.normal,ua=g.attributes.uv,n=pa.count,base=this.p.length/3,cc=col==null?[1,1,1]:(typeof col==='number'?lincol(col):col),ts=this.ts,flip=m.determinant()<0;
   const ca=vc&&g.attributes.color?g.attributes.color:null;   /* [concessions] vc : couleurs par sommet de la géométrie (multipliées par col) */
   N3.getNormalMatrix(m);
+  /* lecture directe des tableaux (three.js r170 lit chaque sommet par fonction : plusieurs fois plus lent sur les gros lots) */
+  const P=tableau(pa),NA=tableau(na),UA=ua&&tableau(ua),e=m.elements,q=N3.elements;
   for(let i=0;i<n;i++){
-   PV.fromBufferAttribute(pa,i).applyMatrix4(m);NV.fromBufferAttribute(na,i).applyMatrix3(N3).normalize();
+   const j=i*3,x=P[j],y=P[j+1],z=P[j+2],w=1/(e[3]*x+e[7]*y+e[11]*z+e[15]);
+   PV.set((e[0]*x+e[4]*y+e[8]*z+e[12])*w,(e[1]*x+e[5]*y+e[9]*z+e[13])*w,(e[2]*x+e[6]*y+e[10]*z+e[14])*w);
+   const a=NA[j],b=NA[j+1],c=NA[j+2];
+   NV.set(q[0]*a+q[3]*b+q[6]*c,q[1]*a+q[4]*b+q[7]*c,q[2]*a+q[5]*b+q[8]*c).normalize();
    this.p.push(PV.x,PV.y,PV.z);this.n.push(NV.x,NV.y,NV.z);
    if(ca) this.c.push(cc[0]*ca.getX(i),cc[1]*ca.getY(i),cc[2]*ca.getZ(i));else this.c.push(cc[0],cc[1],cc[2]);
-   if(own){let u=ua?ua.getX(i):0,v=ua?ua.getY(i):0;if(uvr){u=uvr[0]+(uvr[2]-uvr[0])*u;v=uvr[1]+(uvr[3]-uvr[1])*v;}this.u.push(u,v);}
+   if(own){let u=UA?UA[i*2]:0,v=UA?UA[i*2+1]:0;if(uvr){u=uvr[0]+(uvr[2]-uvr[0])*u;v=uvr[1]+(uvr[3]-uvr[1])*v;}this.u.push(u,v);}
    else{const ax=Math.abs(NV.x),ay=Math.abs(NV.y),az=Math.abs(NV.z);
     if(ay>=ax&&ay>=az) this.u.push(PV.x/ts,PV.z/ts);else if(ax>=az) this.u.push(PV.z/ts,PV.y/ts);else this.u.push(PV.x/ts,PV.y/ts);}}
   if(g.index){const ix=g.index.array;if(flip) for(let i=0;i<ix.length;i+=3) this.i.push(base+ix[i],base+ix[i+2],base+ix[i+1]);else for(let i=0;i<ix.length;i++) this.i.push(base+ix[i]);}
@@ -280,7 +297,7 @@ const QUAD=(()=>{const g=new T.PlaneGeometry(1,1);return g;})();
 const BATCH=new Map(),CELL=130,CHUNK_MIN=12000;
 D.B=(layer,mat)=>{const k=layer+':'+mat;let b=BATCH.get(k);if(!b){b=new Batch(k,D.mat(mat),layer,true);BATCH.set(k,b);}return b;};
 function meshOf(b,c){const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(c.p,3));g.setAttribute('normal',new T.Float32BufferAttribute(c.n,3));
- g.setAttribute('uv',new T.Float32BufferAttribute(c.u,2));g.setAttribute('color',new T.Float32BufferAttribute(c.c,3));g.setIndex(c.i);g.computeBoundingSphere();
+ g.setAttribute('uv',new T.Float32BufferAttribute(c.u,2));g.setAttribute('color',new T.Float32BufferAttribute(c.c,3));g.setIndex(c.i);D.sphere(g);
  const m=new T.Mesh(g,b.mat);m.name=b.key;m.castShadow=!!b.mat.userData.cast&&(b.layer==='core'||b.key==='detail:car'||b.key.slice(0,4)==='dyn:');/* le petit détail et le lointain ne projettent pas d'ombre : la passe d'ombres reste légère */m.receiveShadow=!!b.mat.userData.recv;
  if(b.mat.transparent) m.renderOrder=3;D.tris+=c.i.length/3;c.p=c.n=c.u=c.c=c.i=[];return m;}
 /* un lot léger (< CHUNK_MIN triangles) reste d'un seul tenant : plus d'appels de dessin que de gain d'écartement sinon */
@@ -326,7 +343,7 @@ void main(){vec3 d=normalize(vD);float y=d.y;
   vec3 cc=uCl*(.74+.36*n(cp*2.3+vec2(2.,5.)));col=mix(col,cc,c*.92);}
  gl_FragColor=vec4(col,1.);
  #include <tonemapping_fragment>
- #include <encodings_fragment>
+ #include <colorspace_fragment>
 }`;
 function makeSky(){
  skyU={uTop:{value:new T.Color()},uHor:{value:new T.Color()},uGlow:{value:new T.Color()},uSun:{value:new T.Vector3(0,1,0)},uMoon:{value:new T.Vector3(0,-1,0)},uSunCol:{value:new T.Color()},uCl:{value:new T.Color()},uK:{value:new T.Vector4(0,0,0,.5)}};
@@ -365,7 +382,7 @@ D.cycleQuality=()=>{const i=QS.indexOf(Q.level);Q.res=1;D.setQuality(QS[(i+1)%3]
 
 /* ═══════════ Rendu, lumière, boucle ═══════════ */
 D.renderer=R=>{RN=R;try{const gl=R.getContext(),e=gl.getExtension('WEBGL_debug_renderer_info'),nom=e?String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)):'';Q.soft=/swiftshader|llvmpipe|software|softpipe/i.test(nom);Q.igpu=/intel|mali|adreno|powervr|videocore|apple gpu|microsoft basic|uhd|iris/i.test(nom)&&!/arc|rtx|radeon rx/i.test(nom);}catch(err){}
- R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1;
+ R.outputColorSpace=T.SRGBColorSpace;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1;
  R.shadowMap.enabled=true;R.shadowMap.type=T.PCFShadowMap;};
 const sunDir=new T.Vector3(),moonDir=new T.Vector3(),tmpC=new T.Color(),tmpC2=new T.Color(),lastTgt=new T.Vector3(1e9,0,1e9);
 let detT=0,parkT=0,shT=0,TL={A:null,B:null},clock=0,lampMat=null,glowMat=null,zonesG=[];
@@ -388,11 +405,11 @@ D.frame=(dt,t,h,P,quick)=>{
  // brouillard = horizon
  CX.scene.fog.color.copy(U.uHor.value);CX.scene.background.copy(U.uHor.value);
  // lumières
- CX.hemi.color.copy(K.hsN).lerp(K.hsD,dayF);CX.hemi.groundColor.copy(K.hgN).lerp(K.hgD,dayF);CX.hemi.intensity=lerp(.64,.72,dayF)+dusk*.04;
+ CX.hemi.color.copy(K.hsN).lerp(K.hsD,dayF);CX.hemi.groundColor.copy(K.hgN).lerp(K.hgD,dayF);CX.hemi.intensity=(lerp(.64,.72,dayF)+dusk*.04)*LUM;
  const sunUp=alt>.02;
  const dl=CX.sun;tmpC.copy(K.sunD).lerp(K.sunU,clamp01(dusk*1.3));
- if(sunUp){dl.color.copy(tmpC);dl.intensity=1.35*sm(.0,.22,alt);sunDir.y=Math.max(sunDir.y,.12);}
- else{dl.color.copy(K.moon);dl.intensity=.48*night;sunDir.copy(moonDir);sunDir.y=Math.max(sunDir.y,.25);}
+ if(sunUp){dl.color.copy(tmpC);dl.intensity=1.35*sm(.0,.22,alt)*LUM;sunDir.y=Math.max(sunDir.y,.12);}
+ else{dl.color.copy(K.moon);dl.intensity=.48*night*LUM;sunDir.copy(moonDir);sunDir.y=Math.max(sunDir.y,.25);}
  // ombres : zone autour du joueur
  const px=Math.round(P.x/2)*2,pz=Math.round(P.z/2)*2;
  dl.target.position.set(px,0,pz);dl.position.set(px+sunDir.x*110,sunDir.y*110,pz+sunDir.z*110);dl.target.updateMatrixWorld();
@@ -411,7 +428,7 @@ D.frame=(dt,t,h,P,quick)=>{
  if(TL.A){const c=(clock%48),A=c<20?0:c<23?1:2,B=c<26?2:c<44?0:1;TL.A.map.offset.x=A*.25;TL.B.map.offset.x=B*.25;}
  // éclairage intérieur des garages (lumière d'ambiance quand on s'en approche)
  let ins=0;for(const z of zonesG){const dx=Math.max(Math.abs(P.x-z.x)-z.w/2,0),dz=Math.max(Math.abs(P.z-z.z)-z.d/2,0),d=Math.hypot(dx,dz);ins=Math.max(ins,1-clamp01(d/7));}
- fill.intensity=ins*(.32+.2*night);
+ fill.intensity=ins*(.32+.2*night)*LUM;
  if(groups&&groups.anim) groups.anim(dt,P,h,night);
  /* voitures garées : dessinées seulement dans un rayon qui dépend de la qualité */
  if(groups&&(detT=(detT+1)%6)===0){/* petits détails (mobilier, outillage) : lots masqués au-delà d'un rayon qui dépend de la qualité */
@@ -431,7 +448,7 @@ D.signMat=tex=>{const m=new T.MeshLambertMaterial({map:tex,emissive:0xffffff,emi
 D.fix=scene=>{scene.traverse(o=>{const m=o.material;if(!m) return;const arr=Array.isArray(m)?m:[m];
  for(const x of arr){if(x.userData.lin) continue;x.userData.lin=1;if(x.isShaderMaterial) continue;
   if(x.color) x.color.convertSRGBToLinear();if(x.emissive&&(x.emissive.r||x.emissive.g||x.emissive.b)) x.emissive.convertSRGBToLinear();
-  for(const k of ['map','emissiveMap']){const t=x[k];if(t&&t.encoding!==T.sRGBEncoding){t.encoding=T.sRGBEncoding;t.needsUpdate=true;x.needsUpdate=true;}}}});};
+  for(const k of ['map','emissiveMap']){const t=x[k];if(t&&t.colorSpace!==T.SRGBColorSpace){t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true;x.needsUpdate=true;}}}});};
 let fixN=0;
 
 /* ═══════════ Assemblage ═══════════ */
@@ -444,9 +461,8 @@ D.buildSteps=function*(ctx){
  const rn=MW.renderer&&MW.renderer();if(rn){RN=rn;}
  // lumières et ciel
  const S=ctx.scene;S.background=new T.Color(0x9fc4e6);S.fog=new T.Fog(0xbcd9f0,60,340);
- ctx.hemi.intensity=.7;ctx.sun.shadow.mapSize.set(1024,1024);const sc=ctx.sun.shadow.camera;sc.left=-38;sc.right=38;sc.top=38;sc.bottom=-38;/* zone d'ombres autour du joueur : 76 m, carte de 1024 px (plus fine et moins d'objets à dessiner) */sc.near=10;sc.far=260;sc.updateProjectionMatrix();
+ ctx.hemi.intensity=.7*LUM;ctx.sun.shadow.mapSize.set(1024,1024);const sc=ctx.sun.shadow.camera;sc.left=-38;sc.right=38;sc.top=38;sc.bottom=-38;/* zone d'ombres autour du joueur : 76 m, carte de 1024 px (plus fine et moins d'objets à dessiner) */sc.near=10;sc.far=260;sc.updateProjectionMatrix();
  ctx.sun.shadow.bias=-.0007;ctx.sun.shadow.normalBias=.04;
- fill=new T.PointLight(0xfff0dc,0,0);fill.visible=false;// remplacé ci-dessous par une lumière ambiante (les matériaux Lambert éclairent par sommet)
  fill=new T.AmbientLight(0xfff0dc,0);S.add(fill);
  S.add(makeSky());
  // décor
@@ -487,13 +503,37 @@ D.precompileSteps=function*(){
  yield {p:.86,t:'Préparation de l\'affichage',lourd:true};
  const faux={isScene:true,fog:S.fog,environment:null,background:S.background,overrideMaterial:null,
   traverseVisible:cb=>S.traverseVisible(o=>{if(o.isLight) cb(o);}),traverse:null};
- for(let i=0;i<lots.length;i+=3){
-  const part=lots.slice(i,i+3);faux.traverse=cb=>{for(const o of part) cb(o);};
+ /* three.js r170 ne vérifie un programme qu'à sa première utilisation : sans attente, toutes les compilations lancées ici se payaient
+    d'un seul tenant au premier appel synchrone suivant (l'envoi de la première texture : plus de 100 ms). getUniforms() fait cette
+    vérification tout de suite, lot par lot, comme r128. */
+ for(let i=0;i<lots.length;i+=2){
+  const part=lots.slice(i,i+2);faux.traverse=cb=>{for(const o of part) cb(o);};
   try{R.compile(faux,cam);}catch(e){console.error('Précompilation : '+e);return;}
+  for(const o of part) for(const x of Array.isArray(o.material)?o.material:[o.material]){
+   const p=R.properties.get(x).currentProgram;if(p&&p.getUniforms) p.getUniforms();}
   yield {p:.86+.08*i/lots.length,t:'Préparation de l\'affichage'};}
  let k=0;
- /* une texture par tranche (les pages d'atlas de 2 048 px coûtent plusieurs dizaines de millisecondes chacune à l'envoi) */
- for(const t of tex){if(R.initTexture) try{R.initTexture(t);}catch(e){}++k;yield {p:.94+.05*k/tex.size,t:'Textures',lourd:true};}};
+ /* une texture par tranche (les pages d'atlas de 2 048 px coûtent plusieurs dizaines de millisecondes chacune à l'envoi). Un canvas est
+    envoyé en deux tranches : d'abord converti en image prête (ImageBitmap : le dessin différé du canvas est exécuté), puis envoyé.
+    three.js r170 envoie un canvas plus lentement que r128 (texStorage2D puis texSubImage2D) : d'un seul tenant, une page d'atlas
+    pouvait dépasser 100 ms à la première ouverture. */
+ for(const t of tex){
+  let b=null;
+  if(typeof createImageBitmap==='function'&&t.isCanvasTexture&&t.image&&t.image.width){
+   let fini=false;
+   createImageBitmap(t.image,{imageOrientation:'flipY',premultiplyAlpha:'none'}).then(x=>{b=x;fini=true;},()=>{fini=true;});
+   yield {p:.94+.05*k/tex.size,t:'Textures',lourd:true};
+   for(let n=0;!fini&&n<300;n++) yield {p:.94+.05*k/tex.size,t:'Textures'};}
+  if(R.initTexture) try{envoyer(R,t,b);}catch(e){}
+  ++k;yield {p:.94+.05*k/tex.size,t:'Textures',lourd:true};}};
+/* envoie la texture t au processeur graphique, depuis l'image prête b si elle existe (même contenu, déjà retournée) ; le canvas
+   redevient ensuite la source de la texture : un panneau ajouté plus tard (needsUpdate) le renverra normalement */
+function envoyer(R,t,b){
+ if(!b){R.initTexture(t);return;}
+ const image=t.image,flipY=t.flipY;
+ t.image=b;t.flipY=false;
+ try{R.initTexture(t);}
+ finally{t.source.data=image;t.flipY=flipY;b.close();}}
 D.groups=()=>groups;D.Q=Q;
 /* [chargement] travaux différés (voitures exposées des garages, d'Occasions du Marché et des concessions de la ville) : D.differer(gen, x, z)
    les fait avancer seulement quand le joueur est à moins de 150 m de (x, z), 3 s au moins après l'ouverture, dans un budget par image :

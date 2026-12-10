@@ -304,8 +304,8 @@ function voitureJoueur(){let m=null;if(!nouvelle) try{const s=JSON.parse(localSt
 function* buildWorld(){
  built=true;
  const bg=new T.Color(0x8fc4ee);sceneObj.background=bg;sceneObj.fog=new T.Fog(0x8fc4ee,90,330);
- hemi=new T.HemisphereLight(0xcfe4ff,0x6a6a58,.9);sceneObj.add(hemi);
- sunL=new T.DirectionalLight(0xfff0d0,.9);sceneObj.add(sunL);sceneObj.add(sunL.target);
+ hemi=new T.HemisphereLight(0xcfe4ff,0x6a6a58,.9*LUM);sceneObj.add(hemi);
+ sunL=new T.DirectionalLight(0xfff0d0,.9*LUM);sceneObj.add(sunL);sceneObj.add(sunL.target);
  const base0=sceneObj.children.length,treeL=[]; /* décor (45-meca-decor.js) : tout ce qui suit est remplacé par un décor soigné si le point d'accroche est présent */
  // sol, routes, trottoirs
  sceneObj.add(mk(gBox(1400,.2,1400),mat(0x6f9a4a),0,-.1,0));
@@ -360,7 +360,7 @@ function* buildWorld(){
  // c'est la première voiture construite de la partie) ; js/42 l'habille ensuite à l'ouverture, géométrie déjà prête
  if(typeof MWD!=='undefined'&&MWD.H&&MWD.H.preparerVoiture) yield* MWD.H.preparerVoiture(voitureJoueur(),'Votre voiture');
  carObj=api.carMesh({color:0x6f8fa8,kind:'citadine',model:voitureJoueur()});sceneObj.add(carObj);
- headL=new T.SpotLight(0xfff2d0,0,60,.7,.5,1);headL.position.set(0,.9,1.6);carObj.add(headL);const ht=new T.Object3D();ht.position.set(0,.5,12);carObj.add(ht);headL.target=ht;
+ /* phare : portée 45 m sans décroissance physique (decay 0), au plus près de l'ancienne décroissance linéaire sur 60 m (r128) */headL=new T.SpotLight(0xfff2d0,0,45,.7,.5,0);headL.position.set(0,.9,1.6);carObj.add(headL);const ht=new T.Object3D();ht.position.set(0,.5,12);carObj.add(ht);headL.target=ht;
 }
 
 /* ═══════════ État, sauvegarde ═══════════ */
@@ -607,7 +607,7 @@ api.footHits=(x,z)=>pushOut(x,z,.42).hit||MWPHYS.repousserPoint(MWPHYS.rectangle
 function syncCarMesh(dt){
  carObj.position.set(S.car.x,0,S.car.z);carObj.rotation.y=S.car.ry;
  for(const n of ['wFL','wFR','wRL','wRR']){const w=carObj.getObjectByName(n);if(!w) continue;w.rotation.x+=car.v*dt/.3;if(n[1]==='F') w.rotation.y=P.inCar?car.steer:0;}
- headL.intensity=P.inCar&&api.isNight()?1.6:0;}
+ headL.intensity=P.inCar&&api.isNight()?1.6*LUM:0;}
 
 /* ── zones, interactions ── */
 function updateZones(){
@@ -731,8 +731,8 @@ function updateSky(){
  const h=(S.min+acc)/60,alt=Math.sin((h-6)/24*PI*2),sm=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
  const dayF=sm(-.12,.3,alt),dusk=Math.exp(-Math.pow(alt/.17,2))*.65;
  cTmp.copy(cNight).lerp(cDay,dayF).lerp(cDusk,dusk);sceneObj.background.copy(cTmp);sceneObj.fog.color.copy(cTmp);
- hemi.intensity=.34+.62*dayF;hemi.color.setHex(0x9fb4e0).lerp(cDay.clone().multiplyScalar(1.1),dayF);
- sunL.intensity=.95*dayF;const a=(h-6)/12*PI;sunL.position.set(Math.cos(a)*120,Math.max(20,Math.sin(a)*120),60);
+ hemi.intensity=(.34+.62*dayF)*LUM;hemi.color.setHex(0x9fb4e0).lerp(cDay.clone().multiplyScalar(1.1),dayF);
+ sunL.intensity=.95*dayF*LUM;const a=(h-6)/12*PI;sunL.position.set(Math.cos(a)*120,Math.max(20,Math.sin(a)*120),60);
  sunL.color.setHex(0xfff0d0).lerp(cDusk,dusk*.8);
  if(lampMat) lampMat.color.setHex(dayF<.45?0xffe49a:0x7e786a);}
 

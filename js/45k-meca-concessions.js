@@ -193,7 +193,7 @@ const MWK = (() => {
     const n = e.places.length, cv = document.createElement('canvas');
     cv.width = EW * n; cv.height = EH;
     const tex = new T.CanvasTexture(cv);
-    tex.encoding = T.sRGBEncoding; tex.anisotropy = 4;
+    tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
     const pos = [], nor = [], uv = [], idx = [], pied = D.B('detail', 'plain');
     e.places.forEach((pl, i) => {
       const fx = Math.sin(pl.ry), fz = Math.cos(pl.ry), tx = Math.cos(pl.ry), tz = -Math.sin(pl.ry);

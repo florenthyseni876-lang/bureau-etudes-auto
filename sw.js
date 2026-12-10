@@ -1,11 +1,12 @@
 /* Service hors connexion : fichier généré par outils/build.py, ne pas modifier sw.js à la main. */
-const VERSION='bea-f9f1be745a';
+const VERSION='bea-31e12dc361';
 const FICHIERS=[
   './',
   'index.html',
   'manifest.webmanifest',
   'css/style.css',
-  'vendor/three.min.js',
+  'vendor/three.module.min.js',
+  'js/00a-three.js',
   'js/00-outils.js',
   'js/00b-paysage.js',
   'js/01-donnees.js',

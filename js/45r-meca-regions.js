@@ -108,7 +108,7 @@ const MWR = (() => {
     g.setAttribute('position', new T.BufferAttribute(P, 3)); g.setAttribute('normal', new T.BufferAttribute(N, 3));
     g.setAttribute('uv', new T.BufferAttribute(Uv, 2)); g.setAttribute('color', new T.BufferAttribute(C, 3));
     g.setIndex(new T.BufferAttribute(I, 1));
-    g.computeBoundingSphere();
+    D.sphere(g);   // boucle directe : computeBoundingSphere de r170 est lent sur les gros lots
     return g;
   }
   function* fuse(U) {

@@ -25,7 +25,7 @@ const LONGUEUR_MAX = 160;
 
 module.exports = async function codeLisible() {
   const index = fs.readFileSync(path.join(RACINE, 'index.html'), 'utf8');
-  const modules = [...index.matchAll(/<script src="(js\/[^"]+\.js)"><\/script>/g)].map(m => m[1]);
+  const modules = [...index.matchAll(/<script defer src="(js\/[^"]+\.js)"><\/script>/g)].map(m => m[1]);
   verifier(modules.length > 50, `liste des modules introuvable dans index.html (${modules.length})`);
   const guide = fs.readFileSync(path.join(RACINE, 'docs', 'ARCHITECTURE.md'), 'utf8');
   const sansEntete = [], sansApi = [], absentsDuGuide = [], tropLongues = [];

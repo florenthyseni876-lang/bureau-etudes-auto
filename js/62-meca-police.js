@@ -175,7 +175,7 @@ const MWPOL = (() => {
     x.textBaseline = 'middle';
     x.fillText(String(valeur), 64, 68);
     const t = new T.CanvasTexture(c);
-    t.encoding = T.sRGBEncoding;
+    t.colorSpace = T.SRGBColorSpace;
     return t;
   }
 

@@ -113,7 +113,7 @@ function atBuildScene(){
   for(let x=-6000;x<=6000;x+=3000){if(x) box(220,5200,220,steel,x,2600,-5850);box(16000,160,160,steel,0,5000,x*.9);}
   for(let x=-4500;x<=4500;x+=3000) box(1800,1400,40,new T.MeshStandardMaterial({color:0xbfe3ff,emissive:0x9fd0ff,emissiveIntensity:.55,roughness:.2}),x,3600,-5880);
   // éclairage d'atelier
-  for(const [x,z] of [[0,0],[-2600,-1500],[2600,-1500],[0,2400]]){box(1500,60,220,new T.MeshStandardMaterial({color:0xffffff,emissive:0xfff3d6,emissiveIntensity:1}),x,4300,z);const l=new T.PointLight(0xfff0d0,.22,9000,1.6);l.position.set(x,4100,z);sc.add(l);}
+  for(const [x,z] of [[0,0],[-2600,-1500],[2600,-1500],[0,2400]]){box(1500,60,220,new T.MeshStandardMaterial({color:0xffffff,emissive:0xfff3d6,emissiveIntensity:1}),x,4300,z);/* r170 : décroissance physique coupée (decay 0) sur une portée réduite, au plus près de l'ancienne décroissance (1 − d/9000)^1,6 */const l=new T.PointLight(0xfff0d0,.22*LUM,5000,0);l.position.set(x,4100,z);sc.add(l);}
   // bannière au nom du constructeur
   const bc=document.createElement('canvas');bc.width=1024;bc.height=160;{const g=bc.getContext('2d');g.fillStyle='#10233d';g.fillRect(0,0,1024,160);g.fillStyle='#ffb800';g.fillRect(0,0,1024,10);g.fillRect(0,150,1024,10);g.fillStyle='#f6f8fa';g.font='700 78px "Barlow Condensed","Arial Narrow",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(((typeof G!=='undefined'&&G)?G.co:'Bureau d\'Études Auto').toUpperCase().slice(0,26),512,84);}
   const ban=new T.Mesh(new T.PlaneGeometry(5200,810),new T.MeshBasicMaterial({map:new T.CanvasTexture(bc)}));ban.position.set(0,2500,-5890);sc.add(ban);
@@ -144,7 +144,7 @@ function atBuildScene(){
   wr.position.set(0,-330,20);wr.visible=false;aR.el.add(wr);
   AT.eng={g:eng,la:aL.sh,ra:aR.sh,le:aL.el,re:aR.el,ll:lL.hp,rl:lR.hp,lk:lL.kn,rk:lR.kn,head:headG,wr,carry:null,pos:new T.Vector3(0,0,950),tgt:new T.Vector3(0,0,950)};
   eng.position.copy(AT.eng.pos);sc.add(eng);
-  sc.add(A.cam);sc.traverse(o=>{if(o.isHemisphereLight) o.intensity=.55;else if(o.isDirectionalLight) o.intensity*=.6;});A.renderer.toneMapping=T.ACESFilmicToneMapping;A.renderer.toneMappingExposure=.95;
+  sc.add(A.cam);sc.traverse(o=>{if(o.isHemisphereLight) o.intensity=.55*LUM;else if(o.isDirectionalLight) o.intensity*=.6;});A.renderer.toneMapping=T.ACESFilmicToneMapping;A.renderer.toneMappingExposure=.95;
   A.cam.fov=58;A.cam.near=20;A.cam.far=30000;A.cam.updateProjectionMatrix();
 }
 // ── pièces : un groupe par pièce, rangé sur un établi, et la liste des étapes
@@ -284,7 +284,7 @@ function atTap(x,y){
   if(!AT||AT.done||AT.phase===5) return;
   const {T,A}=AT,q=atXY(x,y),ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(q.x/q.w*2-1,-(q.y/q.h*2-1)),A.cam);
   const s=atStep(),msg=t=>{$('#atlMsg',AT.ov).textContent=t;};
-  if(AT.phase===2){const hits=ray.intersectObjects(AT.bolts.filter(b=>!b.done).map(b=>b.sp));if(!hits.length) return;const want=AT.bolts.find(q=>q.k===AT.boltI),hit=hits.find(h=>h.object===want.sp)||hits[0],b=AT.bolts.find(q=>q.sp===hit.object);
+  if(AT.phase===2){const hits=ray.intersectObjects(AT.bolts.filter(b=>!b.done).map(b=>b.sp),false);if(!hits.length) return;const want=AT.bolts.find(q=>q.k===AT.boltI),hit=hits.find(h=>h.object===want.sp)||hits[0],b=AT.bolts.find(q=>q.sp===hit.object);
     if(b.k===AT.boltI) atBolt(b);else{AT.errs++;atSnd('err');msg(`Respectez l'ordre de serrage : vis n° ${AT.boltI+1} d'abord, sinon la pièce se déforme.`);}return;}
   // pièce encore sur un établi ou une palette : la plus proche sous le viseur
   const aimed=atAimPart(ray,p=>!p.placed&&p.g.parent===A.root),best=aimed&&aimed.p,bd=aimed?aimed.d:1e9;

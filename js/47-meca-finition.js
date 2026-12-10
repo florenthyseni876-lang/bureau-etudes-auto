@@ -134,8 +134,8 @@ function model(id){
 function ensure(){
  if(VS) return VS;
  VS=new T.Scene();VC=new T.PerspectiveCamera(62,1.6,.02,6);VS.add(VC);
- const h=new T.HemisphereLight(0xdfe8f4,0x6a5e52,.8);VS.add(h);
- const d=new T.DirectionalLight(0xfff0dc,.85);d.position.set(-.5,1,.8);VS.add(d);
+ const h=new T.HemisphereLight(0xdfe8f4,0x6a5e52,.8*LUM);VS.add(h);
+ const d=new T.DirectionalLight(0xfff0dc,.85*LUM);d.position.set(-.5,1,.8);VS.add(d);
  ROOT=new T.Group();ROOT.name='mf_vm';VS.add(ROOT);
  tipG=new T.Group();innerG=new T.Group();tipG.add(innerG);ROOT.add(tipG);
  toolS=new T.Mesh(new T.BufferGeometry(),MS);toolM=new T.Mesh(new T.BufferGeometry(),MM);toolS.frustumCulled=false;toolM.frustumCulled=false;innerG.add(toolS,toolM);
@@ -207,7 +207,7 @@ function lampBuild(){
  LH=new T.Group();const hm=new T.Mesh(bh.build(),mat());
  LH.add(hm);LG.add(base,LP,LH);
  for(const o of [base,LP,hm]){o.castShadow=false;o.frustumCulled=false;}
- LL=new T.PointLight(0xffe9c4,0,6.5,2);LL.castShadow=false;
+ /* portée 3 m sans décroissance physique (decay 0) : au plus près de l'ancienne décroissance (1 − d/6,5)² de r128 */LL=new T.PointLight(0xffe9c4,0,3,0);LL.castShadow=false;
  LG.position.set(0,-50,0);LL.position.set(0,-50,0); /* rangée sous le sol tant qu'elle ne sert pas (elle existe dès le départ) */
  MW.scene.add(LG);MW.scene.add(LL);LG.visible=false;}
 /* La lampe (et sa lumière, éteinte) est créée dès l'ouverture du mode, pas au premier capot ouvert : ajouter une lumière à la scène
@@ -239,7 +239,7 @@ function lampTick(dt){
   lampCar=R.c;
   if(!lampCol){const D=(typeof MWD!=='undefined'&&MWD.ctx);if(D&&D.walls){lampCol=[0,0,0,0];D.walls.push(lampCol);}}
   if(lampCol){lampCol[0]=LG.position.x-.3;lampCol[1]=LG.position.z-.3;lampCol[2]=LG.position.x+.3;lampCol[3]=LG.position.z+.3;}}
- LG.visible=lampK>.03&&!!cfg;LL.intensity=lampK*1.5;
+ LG.visible=lampK>.03&&!!cfg;LL.intensity=lampK*1.5*LUM;
  if(!cfg&&lampCol&&lampK<.03){const D=(typeof MWD!=='undefined'&&MWD.ctx),i=D&&D.walls?D.walls.indexOf(lampCol):-1;if(i>=0) D.walls.splice(i,1);lampCol=null;}
 }
 

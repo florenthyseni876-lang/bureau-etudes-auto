@@ -9,11 +9,11 @@ function init3D(cv){
   if(!window.THREE) return false;
   try{
     const T=THREE,renderer=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
-    renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));renderer.outputEncoding=T.sRGBEncoding;
+    renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));renderer.outputColorSpace=T.SRGBColorSpace;
     const scene=new T.Scene(),cam=new T.PerspectiveCamera(30,2,10,40000);
-    scene.add(new T.HemisphereLight(0xf4f6fa,0x39485c,.8));
-    const d1=new T.DirectionalLight(0xfff3e2,.95);d1.position.set(1,2,1.6);scene.add(d1);
-    const d2=new T.DirectionalLight(0xbfd4ff,.4);d2.position.set(-1.5,.6,-1.2);scene.add(d2);
+    scene.add(new T.HemisphereLight(0xf4f6fa,0x39485c,.8*LUM));
+    const d1=new T.DirectionalLight(0xfff3e2,.95*LUM);d1.position.set(1,2,1.6);scene.add(d1);
+    const d2=new T.DirectionalLight(0xbfd4ff,.4*LUM);d2.position.set(-1.5,.6,-1.2);scene.add(d2);
     E3={cv,renderer,scene,cam,root:null,parts:[],anim:null,sig:'',R:600,w:0,h:0,hl:new T.MeshStandardMaterial({color:0xffb800,emissive:0xff9500,emissiveIntensity:.55,roughness:.4,metalness:.3}),shown:[],pinEls:[]};
     let drag=null;
     cv.addEventListener('pointerdown',e=>{drag=pXY(e);try{cv.setPointerCapture(e.pointerId);}catch(err){}});

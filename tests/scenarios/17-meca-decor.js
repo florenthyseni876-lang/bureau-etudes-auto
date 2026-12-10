@@ -40,9 +40,9 @@ module.exports = async function mecaDecor(page, env) {
     vus.add((await lib()).replace(/ \(auto\)/, ''));
   }
   verifier(vus.size === 3, `le bouton ne parcourt pas les trois niveaux (${[...vus].join(' / ')})`);
-  const q = await page.evaluate(() => ({ stock: localStorage.getItem('bea.meca.q'), niv: MWD.Q.level, ombre: __mw.renderer().shadowMap.enabled, enc: __mw.renderer().outputEncoding }));
+  const q = await page.evaluate(() => ({ stock: localStorage.getItem('bea.meca.q'), niv: MWD.Q.level, ombre: __mw.renderer().shadowMap.enabled, enc: __mw.renderer().outputColorSpace }));
   verifier(['basse', 'moyenne', 'haute'].includes(q.stock) && q.niv === q.stock, 'le niveau de qualité n\'est pas mémorisé');
-  verifier(q.enc === 3001, 'le rendu n\'est pas en sRGB');
+  verifier(q.enc === 'srgb', 'le rendu n\'est pas en sRGB');
   await page.keyboard.press('Escape');
   await attendreCondition(page, () => !__mw.paused, 'le menu pause ne se ferme pas', 8000);
 
