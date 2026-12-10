@@ -35949,7 +35949,9 @@ function garantieTick(){
    MW.toast(`${o.client} revient avec sa ${o.mod[0]} ${o.mod[1]} : retour sous garantie (le travail est refait gratuitement).`,'warn');}}}
 api.garantieTick=garantieTick;
 /* vrai si un client revient sous garantie aujourd'hui : js/60 lui garde un pont (il passe avant un nouveau client) */
-api.garantieDue=zid=>{const g=MW.S.gest&&MW.S.gest.g[zid];return !!g&&g.gar.some(o=>o.etat==='prevu'&&o.due<=today()&&today()<=o.due+1);}; /* deux jours au plus */
+api.garantieDue=zid=>{ /* priorité pendant deux jours au plus */
+ const g=MW.S.gest&&MW.S.gest.g[zid];
+ return !!g&&g.gar.some(o=>o.etat==='prevu'&&o.due<=today()&&today()<=o.due+1);};
 
 /* ═══════════ Périodes et sommes ═══════════ */
 const PER_TXT={jour:"aujourd'hui",sem:'7 derniers jours',mois:'30 derniers jours',ex:'exercice en cours',tout:'depuis le début du suivi'};
