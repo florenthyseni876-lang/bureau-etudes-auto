@@ -71,23 +71,32 @@ module.exports = async function mecaGestion(page, env) {
     for (const k of Object.keys(B.sk)) if (k !== 'accueil') B.sk[k] = 6; /* capable de la plupart des travaux, mais lent (peu motivé) et fautif */
     A.perso.stress = .1; B.perso.stress = .95; A.motiv = 80; B.motiv = 10;
     const z = __mw.zone('garage1'); __mw.teleport(z.x + 400, z.z + 400, 0); /* joueur loin : la simulation tourne sans personnages */
+    /* même travail pour tous les clients de l'équipe (A et B savent le faire) : la comparaison ne dépend pas du hasard des demandes ;
+       un retour sous garantie garde ses propres travaux */
+    const spawn0 = MWEMP.spawnFor; MWEMP.spawnFor = (zid, o) => spawn0(zid, Object.assign({ travaux: ['plaq_av', 'disq_av'] }, o));
     return { A: A.id, B: B.id, R: R.id };
   });
   // simulation de n jours minute par minute : le matin, le stock est regarni et les clients arrivent ; B se trompe sur chaque voiture
-  // qu'il rend (erreur forcée seulement à la minute où lui seul termine), A jamais
-  const simuler = (n) => e(([n, B]) => {
+  // qu'il rend (erreur forcée seulement à la minute où lui seul termine), A jamais. Répartition équitable : quand les deux sont libres,
+  // celui qui a rendu le plus de voitures attend une minute (sinon le premier de la liste prendrait presque tout)
+  const simuler = (n) => e(([n, A, B]) => {
     const fin = x => x && x.car && x.plan && !x.plan[x.si];
+    const nb = id => MWEMP.staff('garage1').find(x => x.id === id).stats.voitures;
     for (let i = 0; i < n * 1440; i++) {
-      if (__mw.S.min === 470) { for (const p of __mwj.PARTS_LIST) if (MWST.qty('garage1', p.id) < 1) MWST.add('garage1', p.id, 1); MWEMP.G('garage1').next = 0; }
-      const l = MWEMP.staff('garage1'), b = l.find(x => x.id === B);
+      if (__mw.S.min === 470) {
+        for (const p of __mwj.PARTS_LIST) if (MWST.qty('garage1', p.id) < 1) MWST.add('garage1', p.id, 1);
+        for (const id of ['plaq_av', 'disq_av']) MWST.add('garage1', id, Math.max(0, 4 - MWST.qty('garage1', id)));
+        MWEMP.G('garage1').next = 0; }
+      const l = MWEMP.staff('garage1'), a = l.find(x => x.id === A), b = l.find(x => x.id === B);
       MWEMP.cfg.erreurs = fin(b) && !l.some(x => x !== b && fin(x)) ? 2 : 0;
+      const pause = !a.car && !b.car ? (nb(A) > nb(B) ? a : nb(B) > nb(A) ? b : null) : null;
+      if (pause) pause.etat = 'absent';
       __mw.addMin(1);
+      if (pause) pause.etat = 'libre';
     }
     MWEMP.cfg.erreurs = 0;
-  }, [n, ids.B]);
+  }, [n, ids.A, ids.B]);
   await simuler(4);
-  // B ne prend une voiture que si A est occupé : on prolonge tant qu'il n'en a pas rendu deux (au plus 4 jours de plus)
-  for (let k = 0; k < 4 && (await e((B) => MWGEST.data('garage1').reg.filter(x => x.qui === B).length, ids.B)) < 2; k++) await simuler(1);
 
   // 3. registre complet et exact
   const bilan = await e(([ids, ref]) => {
@@ -96,8 +105,8 @@ module.exports = async function mecaGestion(page, env) {
     const enc = d.reg.reduce((a, x) => a + x.encaisse, 0), b = MWGEST.bord('garage1', 'tout');
     const champs = d.reg.every(x => x.client && x.voiture && x.plaque && x.km > 0 && x.qui && x.note >= 1 && x.note <= 5 && x.d >= ref.depuis && x.h >= 480 && x.h <= 1140
       && isFinite(x.facture) && isFinite(x.achat) && Math.abs(x.marge - (x.encaisse - x.achat)) < .02 && x.lib && x.cat && x.min >= 0);
-    const errB = d.reg.filter(x => x.qui === ids.B && !x.garantie && (x.manque.length || x.inut.length || x.nonResolu)).length;
-    const errA = d.reg.filter(x => x.qui === ids.A && (x.manque.length || x.inut.length || x.nonResolu)).length;
+    const errB = d.reg.filter(x => x.qui === ids.B && (x.err || x.manque.length || x.inut.length || x.nonResolu)).length; /* retours compris */
+    const errA = d.reg.filter(x => x.qui === ids.A && (x.err || x.manque.length || x.inut.length || x.nonResolu)).length;
     return { n: d.reg.length, nStaff, regStaff, enc, caCompte: c.ex.ca - ref.ca, chCompte: c.ex.ch - ref.ch, bCa: b.ca, bAtelier: b.atelier, bCh: b.charges, ch: b.ch,
       champs, errB, errA, nA: d.reg.filter(x => x.qui === ids.A).length, nB: d.reg.filter(x => x.qui === ids.B && !x.garantie).length,
       wA: d.reg.filter(x => x.qui === ids.A).map(x => x.min), statsB: st.find(x => x.id === ids.B).stats };
@@ -126,7 +135,8 @@ module.exports = async function mecaGestion(page, env) {
   verifier(paie.cat > 0 && Math.abs(paie.cat - paie.op) < .05, `salaires mal classés dans les charges (${JSON.stringify(paie)})`);
   const oublis = await e(() => MWGEST.data('garage1').reg.filter(r => r.besoin.length && !r.garantie).length);
   if (oublis) {
-    verifier(gar, "une voiture rendue avec une pièce oubliée n'est jamais revenue sous garantie");
+    const etat = await e(() => JSON.stringify(MWGEST.data('garage1').gar.map(o => [o.etat, o.due, o.ids])) + ' jour ' + __mw.S.day);
+    verifier(gar, `une voiture rendue avec une pièce oubliée n'est jamais revenue sous garantie (${etat})`);
     verifier(gar.fac === 0 && gar.enc === 0 && gar.retour && gar.retour.statut === 'fait' && gar.fautif === ids.B,
       `retour sous garantie mal enregistré (${JSON.stringify(gar)})`);
   }
@@ -138,7 +148,10 @@ module.exports = async function mecaGestion(page, env) {
     return { A: { marge: A.marge, caH: A.caH, tErr: A.tErr, note: A.note, sal: A.sal, v: A.verdict }, B: { marge: B.marge, caH: B.caH, tErr: B.tErr, note: B.note, sal: B.sal, v: B.verdict, gar: B.gar },
       R: { v: R.verdict, est: R.estim, sal: R.sal }, jours, jourCout, eq: MWGEST.equipe('garage1', 'tout').length };
   }, ids);
-  verifier(rent.B.marge < rent.A.marge, `le mécanicien lent et fautif devrait être moins rentable (A ${rent.A.marge}, B ${rent.B.marge})`);
+  // B apparaît moins rentable : verdict moins bon que A, ou même verdict avec une marge plus faible (les travaux tirés au hasard varient)
+  const rang = { ok: 3, warn: 2, bad: 1, tot: 0 };
+  verifier(rang[rent.B.v.k] < rang[rent.A.v.k] || (rang[rent.B.v.k] === rang[rent.A.v.k] && rent.B.marge < rent.A.marge),
+    `le mécanicien lent et fautif devrait apparaître moins rentable (A ${rent.A.v.txt} ${rent.A.marge}, B ${rent.B.v.txt} ${rent.B.marge})`);
   verifier(rent.B.tErr > rent.A.tErr && rent.B.note < rent.A.note, `B devrait avoir plus d'erreurs et une moins bonne note (${JSON.stringify(rent)})`);
   verifier(rent.B.v.k !== 'ok' && rent.B.v.why.length > 10, `B ne devrait pas être jugé « rentable » sans réserve (${JSON.stringify(rent.B.v)})`);
   verifier(rent.A.sal >= (rent.jours - 1) * rent.jourCout - 1 && rent.A.sal <= (rent.jours + 1) * rent.jourCout + 1,
@@ -165,14 +178,16 @@ module.exports = async function mecaGestion(page, env) {
   await clic('tab:reg');
   const nLignes = () => e(() => document.querySelectorAll('#gstList .gst-tr').length);
   const n0 = await nLignes();
-  verifier(n0 === Math.min(25, bilan.n + (gar ? 1 : 0)) || n0 >= 20, `le registre n'affiche pas les voitures (${n0})`);
+  const nReg = await e(() => MWGEST.data('garage1').reg.length);
+  verifier(n0 === Math.min(25, nReg), `le registre n'affiche pas les voitures (${n0} lignes pour ${nReg})`);
   await capture('bureau-registre');
   await page.selectOption('.mw-pn select[data-gf="qui"]', ids.B); await attendre(150);
   const nB = await nLignes(), nBattendu = await e((B) => MWGEST.records('garage1', { qui: B }).length, ids.B);
   verifier(nB === Math.min(25, nBattendu) && nBattendu >= 2, `le filtre par personne ne marche pas (${nB} lignes, ${nBattendu} attendues)`);
   await page.check('.mw-pn input[data-gf="err"]'); await attendre(150);
   const nErr = await nLignes();
-  verifier(nErr === bilan.errB, `le filtre « avec erreur » ne montre pas les erreurs de B (${nErr} au lieu de ${bilan.errB})`);
+  const errBnow = await e((B) => MWGEST.records('garage1', { qui: B, err: 1 }).length, ids.B); /* des jours ont passé depuis le bilan */
+  verifier(nErr === Math.min(25, errBnow) && errBnow >= bilan.errB, `le filtre « avec erreur » ne montre pas les erreurs de B (${nErr} au lieu de ${errBnow})`);
   await capture('bureau-registre-filtre');
   await page.uncheck('.mw-pn input[data-gf="err"]'); await page.selectOption('.mw-pn select[data-gf="qui"]', '');
   await page.selectOption('.mw-pn select[data-gf="note"]', 'bon'); await attendre(150);

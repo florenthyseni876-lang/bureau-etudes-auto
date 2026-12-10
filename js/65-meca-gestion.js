@@ -32,6 +32,7 @@
    MWGEST.bord(zid, k)           tableau de bord : {ca, ch:{…}, charges, benefice, joueur, employes, top:[…], series}
    MWGEST.record(job, qui)       inscrit une voiture rendue (appelé par les événements 'jobDone' et 'staffJobDone')
    MWGEST.plein(zid, plein)      relevé de js/60 : un client aurait pu arriver (atelier plein ou non)
+   MWGEST.garantieDue(zid)       un retour sous garantie est attendu : js/60 n'accepte pas de nouveau client avant lui
    MWGEST.onNet(m, who, role)    messages 'gst' de js/56          MWGEST.REG_MAX, MWGEST.JOURS_MAX, MWGEST.cfg
    Données sauvegardées : MW.S.gest = {v, g:{zid:{depuis, seq, reg:[…], jours:{d:{p, ch, rx, pl}}, pers, gar:[…], avant, hors}}}. */
 const MWGEST=(()=>{
@@ -265,6 +266,8 @@ function garantieTick(){
    bump();
    MW.toast(`${o.client} revient avec sa ${o.mod[0]} ${o.mod[1]} : retour sous garantie (le travail est refait gratuitement).`,'warn');}}}
 api.garantieTick=garantieTick;
+/* vrai si un client revient sous garantie aujourd'hui : js/60 lui garde un pont (il passe avant un nouveau client) */
+api.garantieDue=zid=>{const g=MW.S.gest&&MW.S.gest.g[zid];return !!g&&g.gar.some(o=>o.etat==='prevu'&&o.due<=today()&&today()<=o.due+1);}; /* deux jours au plus */
 
 /* ═══════════ Périodes et sommes ═══════════ */
 const PER_TXT={jour:"aujourd'hui",sem:'7 derniers jours',mois:'30 derniers jours',ex:'exercice en cours',tout:'depuis le début du suivi'};
@@ -430,6 +433,8 @@ const errOf=x=>{
  for(const id of x.manque||[]) l.push('pièce oubliée : '+pn(id));
  for(const id of x.inut||[]) l.push('pièce inutile : '+pn(id));
  if(x.nonResolu) l.push('panne non résolue');
+ /* erreur de l'employé que l'évaluation du client ne voit pas (pièce usée changée en plus, facturée) */
+ if(x.err&&!l.length) l.push(x.err==='oublie'?'pièce oubliée':'pièce changée sans qu\'on le demande');
  return l;};
 const NOTE_OK={bas:n=>n<=2,moyen:n=>n===3,bon:n=>n>=4};
 const TRI={date:(a,b)=>b.n-a.n,marge:(a,b)=>b.marge-a.marge,margeAsc:(a,b)=>a.marge-b.marge,facture:(a,b)=>b.facture-a.facture,

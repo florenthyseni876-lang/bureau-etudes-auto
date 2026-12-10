@@ -434,6 +434,7 @@ function clients(zid,z){const g=G(zid),l=staffOf(zid),w=l.filter(e=>POSTES[e.pos
  const GE=typeof MWGEST!=='undefined'?MWGEST:null; /* js/65 : l'atelier plein limite ce que l'accueil peut apporter */
  if(cars.length>=lim){if(GE) GE.plein(zid,true);return;}
  if(GE) GE.plein(zid,false);
+ if(GE&&GE.garantieDue(zid)) return; /* le pont libre est gardé pour un client qui revient sous garantie (js/65) */
  const near=api.near(zid),c=api.spawnFor(zid,{});
  if(c&&recE) c.acc=recE.id; /* client accueilli par le réceptionniste (estimation de ce qu'il apporte, js/65) */
  if(c&&rec&&near) MW.toast(`${nomLieu(zid)} : la réceptionniste accueille ${c.client} (${c.marque} ${c.modele}).`,'info');}

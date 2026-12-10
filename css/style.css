@@ -1313,3 +1313,4 @@ html.phone-land .gst-f{font-size:11px;gap:3px 6px}html.phone-land .gst-f select,
 html.phone-land .gst-depuis,html.phone-land .mw-pn.gst .hint{font-size:11px;margin:2px 0}
 html.phone-land .gst-svg{max-height:140px}html.phone-land .gst-spark{max-height:60px}
 html.phone-land .gst-reg .gst-th,html.phone-land .gst-reg .gst-tr{grid-template-columns:62px minmax(0,1.6fr) minmax(0,1.3fr) minmax(0,.9fr) 58px 58px 62px}
+.gst-tr .gst-v{white-space:normal;text-align:center}
