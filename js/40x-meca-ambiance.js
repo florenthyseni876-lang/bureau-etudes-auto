@@ -2172,7 +2172,12 @@ const MWAMB = (() => {
       if (!Contexte) {
         return false;
       }
-      ctx = new Contexte({ latencyHint: 'playback' });
+      /* 24 kHz suffisent pour des ambiances (aigus jusqu'à 12 kHz) et divisent par deux le calcul du fil audio */
+      try {
+        ctx = new Contexte({ latencyHint: 'playback', sampleRate: 24000 });
+      } catch (e) {
+        ctx = new Contexte({ latencyHint: 'playback' });
+      }
       M = creerMoteur(ctx);
       M.maitre.gain.value = 0;
       M.tPlan = ctx.currentTime;
