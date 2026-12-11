@@ -32368,6 +32368,16 @@ function tow(){
  if(!best) return;const r=best.ry;
  MW.teleport(best.porte.x+Math.sin(r)*4,best.porte.z+Math.cos(r)*4,r+PI);say(`La dépanneuse remorque votre voiture devant ${best.court}.`,'info');}
 api.tow=tow;
+/* [conduite] dépanneuse de SA voiture (panne de préparation) : seulement voiture arrêtée et joueur loin (js/63b, MWCAR.peutRemorquer) ;
+   la voiture seule est déposée devant l'atelier, le joueur n'est pas téléporté. tow() reste celle de la fourrière de la police. */
+function towMa(){
+ if(typeof MWCAR!=='undefined'&&MWCAR.peutRemorquer){const v=MWCAR.peutRemorquer();if(!v.ok&&!/argent|assez/.test(v.raison)){say(v.raison,'warn');return;}}
+ if(MW.S.money<60){say('Une dépanneuse coûte 60 € : vous n’avez pas assez.','warn');return;}
+ let best=null,bd=1e9;const pc=MW.playerCar();
+ for(const id of ['tune1','tune2']){const z=MW.zone(id);if(!z) continue;const d=Math.hypot(z.porte.x-pc.x,z.porte.z-pc.z);if(d<bd){bd=d;best=z;}}
+ if(!best) return;const r=best.ry;MW.money(-60,'Dépanneuse');MW.closePanel();
+ const x=best.porte.x+Math.sin(r)*4,z=best.porte.z+Math.cos(r)*4;MW.S.car.x=x;MW.S.car.z=z;MW.S.car.ry=r+PI;
+ MW.setMarker({x,z},'Ma voiture');say(`La dépanneuse dépose votre voiture devant ${best.court} : allez la chercher (repère sur la carte).`,'info');}
 /* contrôle technique : valable 30 jours de jeu s'il n'y a aucune infraction grave */
 function ct(){
  const t=TS(),key=keyOf(),st=stats(modelOfCur(),cfgOf(key)),bad=st.legal.filter(x=>!x.soft);
@@ -32989,9 +32999,9 @@ function carPanel(){
  const h=`<p>${esc(st.sp.nom||'Votre voiture')}</p>${statRows(model,cfg,null)}
   <div class="mw-card"><div class="mw-row"><span>Fiabilité</span><b>${Math.round(relEff(key))} %</b></div><div class="mw-row"><span>Contrôle technique</span><b>${ctDays(key)>0?'valable '+ctDays(key)+' jours':'non passé'}</b></div>${pn?`<div class="mw-row"><span class="tn-dn">Panne : ${esc(pn.nom)}</span><b>${esc(fmt(pn.cost))}</b></div>`:''}</div>
   <h3 class="mw-h3">Modifications (${inst.length})</h3>${inst.length?'<ul class="mw-cond">'+inst.map(n=>`<li class="ok">${esc(n)}</li>`).join('')+'</ul>':'<p class="hint">Voiture d’origine. Les ateliers de préparation sont Prépa Vallon (sport) et l’Atelier Éclat (style), Rue des Ateliers.</p>'}
-  <div class="mw-btns">${btn('loc1','Repérer Prépa Vallon','sm ghost')}${btn('loc2','Repérer l’Atelier Éclat','sm ghost')}${pn?btn('tow','Dépanneuse · 60 €','sm'):''}${btn('close','Fermer','ghost')}</div>`;
+  <div class="mw-btns">${btn('loc1','Repérer Prépa Vallon','sm ghost')}${btn('loc2','Repérer l’Atelier Éclat','sm ghost')}${pn?btn('tow','Dépanneuse · 60 €','sm'):''}${typeof MWCAR!=='undefined'&&MWCAR.panne()?btn('towma','Dépanneuse (voiture en panne)…','sm'):''}${btn('close','Fermer','ghost')}</div>`;
  MW.panel('Ma voiture',h,{wide:true,onClick:a=>{if(a==='loc1'||a==='loc2'){const id=a==='loc1'?'tune1':'tune2';MW.closePanel();MW.setMarker(id,MW.zone(id).nom);say('Repère placé (carte : M).','info');}
-  else if(a==='tow'){if(MW.S.money>=60){MW.money(-60,'Dépanneuse');MW.closePanel();tow();}}else if(a==='close') MW.closePanel();}});}
+  else if(a==='tow'){towMa();}else if(a==='towma'){MW.closePanel();MWCAR.depanneuseVue();}else if(a==='close') MW.closePanel();}});}
 api.carPanel=carPanel;
 let visT=0;
 MW.on('tick',dt=>{
@@ -37483,10 +37493,14 @@ window.__mwpol = MWPOL;
    MWCAR.appoint(kind)            verse un consommable du coffre dans la voiture (huile | refroid | lave | frein) → {ok, msg}
    MWCAR.travail(kind)            commence un travail avec les vrais gestes (vidange | batterie | ampoules | essuie | plaquettes | freins) → ordre ou null
    MWCAR.travailEnCours()         ordre de travail de ma voiture (zone route, emplacement 0) ou null ; MWCAR.arreterTravail()
-   MWCAR.panne() / .depanneuse()  panne en cours {id,nom,txt} ou null ; appel d'une dépanneuse (coûte de l'argent, remorque au garage)
+   MWCAR.panne() / .depanneuse()  panne en cours {id,nom,txt} ou null ; appel d'une dépanneuse → vrai si acceptée (coûte de l'argent ;
+                                  seulement voiture arrêtée, joueur à pied et à plus de MWCAR.DISTANCE_DEPANNEUSE m ; la voiture seule
+                                  arrive devant le garage après MWCAR.DELAI_DEPANNEUSE minutes de jeu, le joueur n'est pas déplacé)
+   MWCAR.peutRemorquer()          {ok, raison} : la dépanneuse est-elle possible maintenant ? MWCAR.depanneuseVue() : panneau (fiche U)
    MWCAR.reparerPanne(id)         remet la voiture en route (tests ; le jeu passe par appoint, roue de secours…)
    MWCAR.zone                     zone « route » {id, ponts:[{x,z,ry}], libres} ; MWCAR.poser(i,x,z,ry) déplace un emplacement
    Données sauvegardées : MW.S.ma = {v:1, km, kmHuile, huile, refroid, lave, frein, pneus, plaq, ampoules, essuie, batt, capot, panne,
+   remorquage ({arrivee (minute absolue), garage, x, z, ry} pendant que la dépanneuse emmène la voiture, sinon null),
    coffre:{outils:{id:n}, conso:{id:n}, pieces:{id:n}}, avert:{}} (toutes les jauges sont en % ; une ancienne sauvegarde reçoit des valeurs neuves). */
 const MWCAR = (() => {
   const T = MW.THREE;
@@ -37569,7 +37583,7 @@ const MWCAR = (() => {
   }
   const arrondi = x => Math.round(x * 10) / 10;
   const bornes = x => Math.max(0, Math.min(100, x));
-  const dire = (t, g) => MW.toast(t, g || 'info');
+  const dire = (t, g, cle) => MW.toast(t, g || 'info', cle);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   /* ═══════════ Coffre ═══════════ */
@@ -37862,15 +37876,22 @@ const MWCAR = (() => {
     return false;
   }
 
-  /* ═══════════ Dépanneuse : remorque la voiture au garage le plus proche ═══════════ */
+  /* ═══════════ Dépanneuse : remorque la voiture (seule) devant un garage ═══════════
+     Demande du joueur : ce n'est pas une téléportation. On ne l'appelle que si la voiture est arrêtée, que le joueur n'est pas au
+     volant et qu'il est loin d'elle (à côté, il la répare lui-même : coffre, roue de secours, câbles…). La voiture arrive devant le
+     garage après un délai (minutes de jeu) ; le joueur reste où il est, un repère sur la carte lui montre où aller la chercher. */
   const PRIX_DEPANNEUSE = 90;
+  const DISTANCE_DEPANNEUSE = 30;      /* m : en deçà, on est « à côté » de sa voiture */
+  const DELAI_DEPANNEUSE = 40;         /* minutes de jeu entre l'appel et l'arrivée de la voiture au garage */
+  const minuteAbsolue = () => MW.S.day * 1440 + MW.S.min;
+  /* garage de destination : un garage du joueur s'il en a un (« À vous » sur la carte), sinon le plus proche de la voiture */
   function garageProche() {
     const v = voiture();
     let meilleur = null;
     let dist = 1e9;
     for (const z of MW.zones) {
       if (z.type !== 'garage' || !z.porte) continue;
-      const d = Math.hypot(z.porte.x - v.x, z.porte.z - v.z);
+      const d = Math.hypot(z.porte.x - v.x, z.porte.z - v.z) - (z.mapTag === 'À vous' ? 1e6 : 0);
       if (d < dist) {
         dist = d;
         meilleur = z;
@@ -37878,26 +37899,76 @@ const MWCAR = (() => {
     }
     return meilleur;
   }
-  function depanneuse() {
+  /* peut-on appeler la dépanneuse pour sa voiture ? → {ok, raison} */
+  function peutRemorquer() {
     const m = etat();
-    if (MW.S.money < PRIX_DEPANNEUSE) {
-      dire('Une dépanneuse coûte ' + MW.fmt(PRIX_DEPANNEUSE) + ' : vous n\'avez pas assez.', 'warn');
+    const v = voiture();
+    if (!m || !v) return { ok: false, raison: 'Pas de voiture.' };
+    if (m.remorquage) return { ok: false, raison: 'La dépanneuse est déjà en route.' };
+    if (travailEnCours()) return { ok: false, raison: 'Un travail est en cours sur la voiture : terminez-le d\'abord.' };
+    const p = MW.player();
+    if (p.inCar || Math.abs(v.speed || 0) > 0.3) {
+      return { ok: false, raison: 'Arrêtez la voiture et éloignez-vous : la dépanneuse vient la chercher quand vous n\'êtes pas avec elle.' };
+    }
+    if (Math.hypot(p.x - v.x, p.z - v.z) < DISTANCE_DEPANNEUSE) {
+      return { ok: false, raison: 'Vous êtes à côté : réparez-la vous-même (coffre, roue de secours, câbles…).' };
+    }
+    if (MW.S.money < PRIX_DEPANNEUSE) return { ok: false, raison: 'Une dépanneuse coûte ' + MW.fmt(PRIX_DEPANNEUSE) + ' : vous n\'avez pas assez.' };
+    return { ok: true, raison: '' };
+  }
+  /* appel : l'argent est débité tout de suite, la voiture arrive au garage après DELAI_DEPANNEUSE minutes de jeu */
+  function depanneuse() {
+    const verdict = peutRemorquer();
+    if (!verdict.ok) {
+      dire(verdict.raison, 'warn');
       return false;
     }
     const z = garageProche();
     if (!z) return false;
     MW.money(-PRIX_DEPANNEUSE, 'Dépanneuse');
-    MW.addMin(60);
     const r = z.ry != null ? z.ry : 0;
-    const x = z.porte.x + Math.sin(r) * 5;
-    const zz = z.porte.z + Math.cos(r) * 5;
-    MW.teleport(x, zz, r + Math.PI);
-    MW.S.car.x = x;
-    MW.S.car.z = zz;
-    MW.S.car.ry = r + Math.PI;
-    if (m && m.panne) reparerPanne();
-    dire('La dépanneuse dépose votre voiture devant ' + z.court + '. Elle est remise en route.', 'info');
+    etat().remorquage = {
+      arrivee: minuteAbsolue() + DELAI_DEPANNEUSE, garage: z.court || z.nom,
+      x: z.porte.x + Math.sin(r) * 5, z: z.porte.z + Math.cos(r) * 5, ry: r + Math.PI,
+    };
+    dire('Dépanneuse appelée : elle emmène votre voiture devant ' + (z.court || z.nom) + ' (environ ' + DELAI_DEPANNEUSE + ' min).', 'info', 'depanneuse');
     return true;
+  }
+  /* arrivée : la voiture seule est posée devant le garage, la panne réparée, un repère montre où elle est */
+  function suivreRemorquage() {
+    const m = etat();
+    const q = m && m.remorquage;
+    if (!q || minuteAbsolue() < q.arrivee) return;
+    m.remorquage = null;
+    if (MW.player().inCar) return;   /* le joueur est revenu la chercher et l'a déjà reprise : on annule */
+    MW.S.car.x = q.x;
+    MW.S.car.z = q.z;
+    MW.S.car.ry = q.ry;
+    if (m.panne) reparerPanne();
+    MW.setMarker({ x: q.x, z: q.z }, 'Ma voiture');
+    dire('Votre voiture est devant ' + q.garage + ', remise en route : allez la chercher (repère sur la carte).', 'good', 'depanneuse');
+  }
+  /* petit panneau, ouvert depuis la fiche « Ma voiture » (touche U, js/58) : marche même loin de la voiture */
+  function depanneuseVue() {
+    const m = etat();
+    if (!m) return;
+    const verdict = peutRemorquer();
+    const v = voiture();
+    const p = MW.player();
+    const loin = Math.round(Math.hypot(p.x - v.x, p.z - v.z));
+    let h = m.panne ? `<p class="mw-need"><b>${esc(m.panne.nom)}</b> — ${esc(m.panne.txt)}</p>` : '<p>Votre voiture n\'est pas en panne.</p>';
+    h += `<p>Votre voiture est à ${loin} m. La dépanneuse (${MW.fmt(PRIX_DEPANNEUSE)}) l'emmène devant le garage le plus proche ; vous allez la chercher.</p>`;
+    if (m.remorquage) h += `<p class="hint">En route vers ${esc(m.remorquage.garage)}.</p>`;
+    else if (!verdict.ok) h += `<p class="hint">${esc(verdict.raison)}</p>`;
+    h += '<div class="mw-btns">' + btn('depa', 'Appeler la dépanneuse', '', !verdict.ok || !m.panne) + btn('close', 'Fermer', 'ghost') + '</div>';
+    MW.panel('Dépanneuse', h, {
+      onClick: (a) => {
+        if (a === 'depa') {
+          MW.closePanel();
+          depanneuse();
+        } else MW.closePanel();
+      },
+    });
   }
 
   /* ═══════════ Panneaux ═══════════ */
@@ -37944,7 +38015,11 @@ const MWCAR = (() => {
     if (m.panne && m.panne.id === 'crevaison' && typeof MWDEP !== 'undefined') {
       h += btn('roue', 'Changer la roue (roue de secours et cric)', '', tool('roue') < 1 || tool('cric') < 1);
     }
-    if (m.panne) h += btn('depa', 'Appeler une dépanneuse (' + MW.fmt(PRIX_DEPANNEUSE) + ')', '');
+    if (m.panne) {
+      const verdict = peutRemorquer();
+      h += btn('depa', 'Appeler une dépanneuse (' + MW.fmt(PRIX_DEPANNEUSE) + ')', '', !verdict.ok);
+      if (!verdict.ok) h += `<p class="hint">${esc(verdict.raison)}</p>`;
+    }
     h += btn('close', 'Fermer', 'ghost') + '</div>';
     MW.panel('Ma voiture', h, { onClick: actionMenu });
   }
@@ -38176,6 +38251,7 @@ const MWCAR = (() => {
       if (m.capot) capot(false);
     }
     suivreKm();
+    suivreRemorquage();
     animerCapot(dt);
     appliquerConduite();
     if (interactions.capot) ancrerInteractions();
@@ -38187,7 +38263,8 @@ const MWCAR = (() => {
     state: etat, menu, coffre: coffreVue, boutique, capot, capotOuvert: () => !!(etat() && etat().capot),
     addKm: ajouterKm, set: patch => { Object.assign(etat(), patch); verifierPanne(); },
     tool, conso, piece, give, take, buy, OUTILS, CONSO, appoint, travail, travailEnCours, arreterTravail,
-    panne: () => (etat() ? etat().panne : null), depanneuse, reparerPanne, zone, poser,
+    panne: () => (etat() ? etat().panne : null), depanneuse, peutRemorquer, depanneuseVue, reparerPanne, zone, poser,
+    DISTANCE_DEPANNEUSE, DELAI_DEPANNEUSE, PRIX_DEPANNEUSE,
     cricOK, creneauLibre, declarerPanne, voitureProche, TRAVAUX, USURE, KM_PAR_METRE,
   };
   window.__mwcar = api;

@@ -1,7 +1,7 @@
 'use strict';
 const os = require('os');
 const path = require('path');
-const { attendre, attendreVisible, cliquer, verifier } = require('../outils.js');
+const { attendre, attendreVisible, cliquer, verifier, attendreCondition } = require('../outils.js');
 
 // Mode Mécanicien (dépannage, js/63 et js/63b) : la voiture du joueur s'ouvre et se soigne en pleine rue (capot, jauge d'huile, appoint,
 // coffre, travail avec les vrais gestes et le cric), elle s'use et tombe en panne ; des automobilistes en panne attendent sur le bas-côté
@@ -93,10 +93,42 @@ module.exports = async function mecaDepannage(page, env) {
   await e(() => { __mwcar.capot(true); __mwcar.give('conso', 'huile', 1); return __mwcar.appoint('huile'); });
   verifier(!(await e(() => __mwcar.panne())), 'l\'appoint d\'huile ne remet pas la voiture en route');
   await e(() => { __mwcar.capot(false); __mwcar.declarerPanne('crevaison'); });
-  const avantD = await e(() => __mw.S.money);
-  await e(() => __mwcar.depanneuse());
-  verifier((await e(() => __mw.S.money)) < avantD, 'la dépanneuse doit coûter de l\'argent');
-  verifier(!(await e(() => __mwcar.panne())), 'la dépanneuse devrait remettre la voiture en route');
+  // dépanneuse de MA voiture : refusée à côté d'elle et au volant (ce n'est pas une téléportation), acceptée de loin à l'arrêt ;
+  // la voiture seule est emmenée devant un garage après un délai, le joueur reste où il est
+  const voitureD = await e(() => ({ x: __mw.S.car.x, z: __mw.S.car.z, ry: __mw.S.car.ry }));
+  await pres(voitureD.x + Math.cos(voitureD.ry) * 2.4, voitureD.z - Math.sin(voitureD.ry) * 2.4, voitureD.ry);
+  const aCote = await e(() => { const m = __mw.S.money; const ok = __mwcar.depanneuse(); return { ok, v: __mwcar.peutRemorquer(), debit: m - __mw.S.money }; });
+  verifier(!aCote.ok && aCote.debit === 0 && /à côté/.test(aCote.v.raison), `à côté de sa voiture, la dépanneuse doit être refusée (${JSON.stringify(aCote)})`);
+  await page.keyboard.press('f');
+  await attendreCondition(page, () => __mw.player().inCar, 'on ne monte pas dans sa voiture en panne', 8000);
+  const auVolant = await e(() => {
+    const m = __mw.S.money;
+    const ok = __mwcar.depanneuse();
+    return { ok, v: __mwcar.peutRemorquer(), debit: m - __mw.S.money };
+  });
+  verifier(!auVolant.ok && auVolant.debit === 0 && /Arrêtez la voiture/.test(auVolant.v.raison),
+    `au volant, la dépanneuse doit être refusée (${JSON.stringify(auVolant)})`);
+  await page.keyboard.press('f');
+  await attendreCondition(page, () => !__mw.player().inCar, 'on ne descend pas de sa voiture', 8000);
+  const loinD = await e((v) => {
+    const d = __mwcar.DISTANCE_DEPANNEUSE + 12;
+    __mw.teleport(v.x + d, v.z, 0, 0);
+    const p0 = { x: __mw.player().x, z: __mw.player().z };
+    const m0 = __mw.S.money;
+    const ok = __mwcar.depanneuse();
+    const pendant = { x: __mw.S.car.x, z: __mw.S.car.z };
+    __mw.addMin(__mwcar.DELAI_DEPANNEUSE + 2);
+    return { ok, p0, p1: { x: __mw.player().x, z: __mw.player().z }, debit: m0 - __mw.S.money, pendant, apres: { x: __mw.S.car.x, z: __mw.S.car.z },
+      panne: __mwcar.panne(), enRoute: !!__mwcar.state().remorquage };
+  }, voitureD);
+  await attendre(400);
+  const encore = await e(() => ({ panne: __mwcar.panne(), x: __mw.S.car.x, z: __mw.S.car.z, enRoute: !!__mwcar.state().remorquage }));
+  verifier(loinD.ok && loinD.debit === 90, `de loin et à l'arrêt, la dépanneuse doit être acceptée et payée (${JSON.stringify(loinD)})`);
+  verifier(Math.hypot(loinD.pendant.x - voitureD.x, loinD.pendant.z - voitureD.z) < 0.1, 'la voiture ne doit pas disparaître au moment de l\'appel');
+  verifier(Math.hypot(loinD.p1.x - loinD.p0.x, loinD.p1.z - loinD.p0.z) < 0.01, `le joueur ne doit pas être téléporté (${JSON.stringify(loinD)})`);
+  verifier(Math.hypot(encore.x - voitureD.x, encore.z - voitureD.z) > 20 && !encore.enRoute,
+    `la dépanneuse n'a pas emmené la voiture au garage (${JSON.stringify(encore)})`);
+  verifier(!encore.panne, 'la dépanneuse devrait remettre la voiture en route');
 
   // 5. automobiliste en panne : apparition, voiture arrêtée, conducteur, dialogue
   await e(() => { __mw.S.car.x = 3.2; __mw.S.car.z = -100; __mw.S.car.ry = 0; });
