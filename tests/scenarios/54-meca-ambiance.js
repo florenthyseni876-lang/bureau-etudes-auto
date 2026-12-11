@@ -132,24 +132,27 @@ module.exports = async function mecaAmbiance(page, env) {
   verifier(trajet.debut === 'ville' && trajet.fin !== 'ville', `fondu : ${trajet.debut} → ${trajet.fin}`);
   await aller(lieux.ville, 3500, 'ville');
   const avant = await e(() => __mwamb.etat().gains.rumeur || 0);
-  // après le changement de lieu, on relève le volume réel de la rumeur pendant le fondu (temps du contexte audio)
+  // après le changement de lieu, on relève le volume réel de la rumeur et l'horloge du contexte audio pendant le fondu ;
+  // les relevés peuvent être très espacés sur une machine lente : on mesure donc la DURÉE du fondu en temps audio
   const fondu = await e(async (p) => {
     __mw.teleport(p.x, p.z, 0, 0);
     const releves = [];
     const t0 = performance.now();
     while (performance.now() - t0 < 30000) {
       await new Promise(r => setTimeout(r, 100));
-      const g = __mwamb.etat().gains.rumeur || 0;
-      releves.push(+g.toFixed(4));
-      if (releves.length > 5 && g < releves[0] * 0.2) break;
+      const s = __mwamb.etat(), g = s.gains.rumeur || 0;
+      releves.push([+g.toFixed(4), s.temps]);
+      if (releves.length > 5 && g < releves[0][0] * 0.1) break;
     }
     return releves;
   }, lieux.campagne);
-  const pendant = fondu.find(g => g < avant * 0.95) || 0;
-  const intermediaires = fondu.filter(g => g > avant * 0.2 && g < avant * 0.9).length;
-  const apres = { gains: { rumeur: fondu[fondu.length - 1] } };
-  verifier(avant > 0.01 && intermediaires >= 2,
-    `fondu : la rumeur passe de ${avant} à 0 sans valeurs intermédiaires (relevés ${fondu.slice(0, 12).join(', ')}…)`);
+  const haut = fondu.filter(r => r[0] >= avant * 0.9).pop();
+  const bas = fondu.find(r => r[0] < avant * 0.2);
+  const pendant = (fondu.find(r => r[0] < avant * 0.95) || [0])[0];
+  const duree = haut && bas ? bas[1] - haut[1] : 0;
+  const apres = { gains: { rumeur: fondu[fondu.length - 1][0] } };
+  verifier(avant > 0.01 && duree >= 1, `fondu : la rumeur passe de 90 % à moins de 20 % en ${duree.toFixed(2)} s d'horloge audio ` +
+    `(attendu au moins 1 s ; relevés ${fondu.slice(0, 10).map(r => r.join('@')).join(', ')}…)`);
   verifier((apres.gains.rumeur || 0) < avant * 0.25, `fondu : la rumeur reste à ${apres.gains.rumeur} après 30 s à la campagne`);
 
   // 4. au volant : étouffement, puis le vent de la vitesse couvre l'ambiance
@@ -237,7 +240,7 @@ module.exports = async function mecaAmbiance(page, env) {
   }
 
   return `${vus.join(' · ')} | nuit : grillons, rumeur ${v.j.cibles.rumeur.toFixed(3)} → ${v.n.cibles.rumeur.toFixed(3)} | ` +
-    `fondu ${avant.toFixed(3)} → ${pendant.toFixed(3)} → ${(apres.gains.rumeur || 0).toFixed(3)} | volant ${arret.etouffement.frequence} Hz, ` +
+    `fondu ${avant.toFixed(3)} → ${pendant.toFixed(3)} → (90→20 % en ${duree.toFixed(1)} s) ${(apres.gains.rumeur || 0).toFixed(3)} | volant ${arret.etouffement.frequence} Hz, ` +
     `gain ${aPied.etouffement.gain} → ${arret.etouffement.gain} → ${vite.s.etouffement.gain} à ${(vite.v * 3.6).toFixed(0)} km/h | ` +
     `max ${bornes.max.noeuds} nœuds, ${bornes.max.evts} événements, étape ${bornes.cout.moyen} ms (max ${bornes.cout.max}) | ` +
     `extraits dans ${dossier} : ${niveaux.join(', ')}`;

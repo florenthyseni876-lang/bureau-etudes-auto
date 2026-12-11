@@ -42,7 +42,7 @@
    MWAMB.etat()                      {actif, contexte ('running'|'suspended'|…), volume, dominant, poids, int, nuit, couches:{nom: volume
                                      visé}, gains:{nom: volume actuel (fondu en cours)}, evenements (en cours), noeuds (nœuds audio vivants),
                                      sources (actives), etouffement:{frequence, gain}, coutMs:{max, moyen} (temps de calcul d'une étape),
-                                     analyses (nombre d'analyses du lieu), analyseA:{x, z, minute} (position et heure de la dernière),
+                                     temps (horloge du contexte audio, s), analyses (nombre d'analyses du lieu), analyseA:{x, z, minute} (position et heure de la dernière),
                                      etapeA (idem pour la dernière analyse appliquée au son)}
    MWAMB.enregistrer(o)              Promise → {wav (base64, 16 bits stéréo), secondes, rms, crete} : rendu hors ligne d'une ambiance ;
                                      o = {lieu ('ville'… ou 'fondu' : ville → campagne), nuit, auVolant, vitesse, secondes (20), graine,
@@ -2349,6 +2349,7 @@ const MWAMB = (() => {
       int: E ? +E.int.toFixed(3) : 0,
       nuit: E ? +E.nuit.toFixed(3) : 0,
       trafic: E ? +E.trafic.toFixed(3) : 0,
+      temps: ctx ? +ctx.currentTime.toFixed(3) : 0,
       analyses: nbAnalyses,
       analyseA: E ? { x: Math.round(E.x), z: Math.round(E.z), minute: E.minute } : null,
       /* dernière étape du moteur (volumes des couches, étouffement) : position et heure de l'analyse qu'elle a appliquée */
