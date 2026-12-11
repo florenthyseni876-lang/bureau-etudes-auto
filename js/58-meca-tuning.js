@@ -633,6 +633,16 @@ function tow(){
  if(!best) return;const r=best.ry;
  MW.teleport(best.porte.x+Math.sin(r)*4,best.porte.z+Math.cos(r)*4,r+PI);say(`La dépanneuse remorque votre voiture devant ${best.court}.`,'info');}
 api.tow=tow;
+/* [conduite] dépanneuse de SA voiture (panne de préparation) : seulement voiture arrêtée et joueur loin (js/63b, MWCAR.peutRemorquer) ;
+   la voiture seule est déposée devant l'atelier, le joueur n'est pas téléporté. tow() reste celle de la fourrière de la police. */
+function towMa(){
+ if(typeof MWCAR!=='undefined'&&MWCAR.peutRemorquer){const v=MWCAR.peutRemorquer();if(!v.ok&&!/argent|assez/.test(v.raison)){say(v.raison,'warn');return;}}
+ if(MW.S.money<60){say('Une dépanneuse coûte 60 € : vous n’avez pas assez.','warn');return;}
+ let best=null,bd=1e9;const pc=MW.playerCar();
+ for(const id of ['tune1','tune2']){const z=MW.zone(id);if(!z) continue;const d=Math.hypot(z.porte.x-pc.x,z.porte.z-pc.z);if(d<bd){bd=d;best=z;}}
+ if(!best) return;const r=best.ry;MW.money(-60,'Dépanneuse');MW.closePanel();
+ const x=best.porte.x+Math.sin(r)*4,z=best.porte.z+Math.cos(r)*4;MW.S.car.x=x;MW.S.car.z=z;MW.S.car.ry=r+PI;
+ MW.setMarker({x,z},'Ma voiture');say(`La dépanneuse dépose votre voiture devant ${best.court} : allez la chercher (repère sur la carte).`,'info');}
 /* contrôle technique : valable 30 jours de jeu s'il n'y a aucune infraction grave */
 function ct(){
  const t=TS(),key=keyOf(),st=stats(modelOfCur(),cfgOf(key)),bad=st.legal.filter(x=>!x.soft);
@@ -1254,9 +1264,9 @@ function carPanel(){
  const h=`<p>${esc(st.sp.nom||'Votre voiture')}</p>${statRows(model,cfg,null)}
   <div class="mw-card"><div class="mw-row"><span>Fiabilité</span><b>${Math.round(relEff(key))} %</b></div><div class="mw-row"><span>Contrôle technique</span><b>${ctDays(key)>0?'valable '+ctDays(key)+' jours':'non passé'}</b></div>${pn?`<div class="mw-row"><span class="tn-dn">Panne : ${esc(pn.nom)}</span><b>${esc(fmt(pn.cost))}</b></div>`:''}</div>
   <h3 class="mw-h3">Modifications (${inst.length})</h3>${inst.length?'<ul class="mw-cond">'+inst.map(n=>`<li class="ok">${esc(n)}</li>`).join('')+'</ul>':'<p class="hint">Voiture d’origine. Les ateliers de préparation sont Prépa Vallon (sport) et l’Atelier Éclat (style), Rue des Ateliers.</p>'}
-  <div class="mw-btns">${btn('loc1','Repérer Prépa Vallon','sm ghost')}${btn('loc2','Repérer l’Atelier Éclat','sm ghost')}${pn?btn('tow','Dépanneuse · 60 €','sm'):''}${btn('close','Fermer','ghost')}</div>`;
+  <div class="mw-btns">${btn('loc1','Repérer Prépa Vallon','sm ghost')}${btn('loc2','Repérer l’Atelier Éclat','sm ghost')}${pn?btn('tow','Dépanneuse · 60 €','sm'):''}${typeof MWCAR!=='undefined'&&MWCAR.panne()?btn('towma','Dépanneuse (voiture en panne)…','sm'):''}${btn('close','Fermer','ghost')}</div>`;
  MW.panel('Ma voiture',h,{wide:true,onClick:a=>{if(a==='loc1'||a==='loc2'){const id=a==='loc1'?'tune1':'tune2';MW.closePanel();MW.setMarker(id,MW.zone(id).nom);say('Repère placé (carte : M).','info');}
-  else if(a==='tow'){if(MW.S.money>=60){MW.money(-60,'Dépanneuse');MW.closePanel();tow();}}else if(a==='close') MW.closePanel();}});}
+  else if(a==='tow'){towMa();}else if(a==='towma'){MW.closePanel();MWCAR.depanneuseVue();}else if(a==='close') MW.closePanel();}});}
 api.carPanel=carPanel;
 let visT=0;
 MW.on('tick',dt=>{
