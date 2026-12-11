@@ -6,13 +6,13 @@
    Infractions : excès de vitesse (limitation de la rue ou de la route, rappelée par des panneaux et par le compteur), feu rouge grillé,
    choc avec une voiture ou un piéton, voiture trop modifiée (contrôle de js/58), choc contre une voiture de police. Une infraction est
    constatée si une unité la VOIT (portée et ligne de vue), si un TÉMOIN appelle la police (choc), ou si un radar flashe. Les premières
-   infractions du joueur donnent rapidement une vraie scène : une patrouille surgit derrière lui.
+   infraction du joueur donne rapidement une vraie scène : une patrouille surgit derrière lui (ensuite, rarement).
 
    L'AFFAIRE en cours a un NIVEAU DE RECHERCHE de 1 à 5 (étoiles à l'écran) :
      1  sommation : une voiture, gyrophares et sirène, demande de se ranger ;
-     2  refus d'obtempérer : poursuite, deux voitures (l'une suit, l'autre coupe la route) ;
-     3  après 30 s de poursuite, un choc contre la police ou un piéton renversé : trois voitures, un barrage sur l'axe de fuite ;
-     4  et 5  plus de renforts et de barrages ; la voiture finit à la fourrière dès le niveau 3.
+     2  refus d'obtempérer : poursuite par la même voiture ;
+     3  après 45 s de poursuite, un choc contre la police ou un piéton renversé : deux voitures, un barrage sur l'axe de fuite ;
+     4  et 5  trois puis quatre voitures (l'une suit, l'autre coupe la route), deux barrages au niveau 5 ; fourrière dès le niveau 3.
    Le joueur sait qu'il est repéré : bandeau « REPÉRÉ », étoiles, liseret rouge et bleu, zone de recherche sur la mini-carte quand la
    police l'a perdu de vue. Hors de vue assez longtemps et hors de la zone, il s'échappe : l'avis arrive par courrier, majoré.
 
@@ -407,7 +407,7 @@ const MWPOL = (() => {
   }
 
   /* ═══════════ Déroulement d'une affaire ═══════════ */
-  const SEUILS = [0, 0, 30, 35, 40];   /* s de poursuite vue avant de passer au niveau suivant (depuis le niveau 2, 3, 4) */
+  const SEUILS = [0, 0, 45, 60, 75];   /* s de poursuite vue avant de passer au niveau suivant (depuis le niveau 2, 3, 4) */
 
   function gererAffaire(dt) {
     const p = joueur();
@@ -832,9 +832,11 @@ const MWPOL = (() => {
     }
     if (!api.reglages.scenes || tempsJeu < suivi.prochaineScene) return false;
     const d = donnees();
-    const premiere = d.scenes < 3;
-    suivi.prochaineScene = tempsJeu + (premiere ? 6 : 40);
-    if (!premiere && api.hasard() > 0.25) return false;
+    /* seule la toute première infraction est mise en scène à coup sûr ; ensuite, rarement (10 % au plus, moins hors de la ville),
+       et pas plus d'une fois toutes les deux minutes : la police ne doit pas être partout */
+    const premiere = d.scenes < 1;
+    suivi.prochaineScene = tempsJeu + (premiere ? 6 : 120);
+    if (!premiere && api.hasard() > 0.1 * MWPOLIA.presence(p.x, p.z)) return false;
     const v = MWPOLIA.envoyer(p.x, p.z, { derriere: true });
     if (!v) return false;
     lancerAffaire(v, [inf], { origine: 'scene' });
