@@ -131,7 +131,9 @@ module.exports = async function mecaAides(page, env) {
   for (const id of Object.keys(r.virages)) {
     for (const k of ['serie', 'prepa']) {
       const v = r.virages[id][k];
-      verifier(v.kmh > 45 && v.cap > 45 && v.wMax < 2.2,
+      // volant à fond, la voiture tourne franchement (≈ 88 % de l'adhérence) : elle gagne moins de vitesse qu'avec l'ancien braquage
+      // timide (45 km/h, 60° en 3 s), mais elle accélère toujours et tourne deux fois plus (plus de 90°)
+      verifier(v.kmh > 33 && v.cap > 90 && v.wMax < 2.2,
         `${id} (${k}) : pied au plancher en braquant, la voiture doit accélérer et tourner (${v.kmh.toFixed(0)} km/h après 3 s, cap ${v.cap.toFixed(0)}°)`);
     }
   }

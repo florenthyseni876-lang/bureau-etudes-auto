@@ -107,7 +107,9 @@ module.exports = async function mecaConduite(page, env) {
   const msgDepart = `4×4 ${s2(awd.t50)} s, propulsion ${s2(rwd.t50)} s, traction ${s2(fwd.t50)} s (le 4×4 doit gagner)`;
   verifier(awd.t50 < rwd.t50 && rwd.t50 <= fwd.t50 + .05, `motricité au départ : ${msgDepart}`);
   const msgDerive = `propulsion ${s1(rwd.virage.wMax)} m/s, traction ${s1(fwd.virage.wMax)}, 4×4 ${s1(awd.virage.wMax)}`;
-  verifier(rwd.virage.wMax > 3 && fwd.virage.wMax < 1.2 && awd.virage.wMax < 1.2,
+  // le braquage vise désormais ≈ 88 % de l'adhérence (au lieu de ≈ 55 %) : traction et 4×4 dérivent un peu plus (≈ 1,3 m/s) sans glisser ;
+  // la propulsion, elle, part à plus de 10 m/s : le seuil passe de 1,2 à 2 m/s, la différence reste nette
+  verifier(rwd.virage.wMax > 3 && fwd.virage.wMax < 2 && awd.virage.wMax < 2,
     `dérive en virage à pleine accélération : ${msgDerive} (la propulsion doit survirer)`);
   verifier(r.contre.reaction != null && r.contre.wFinal < 1.5,
     `le contre-braquage ne rattrape pas la glisse de la propulsion (dérive finale ${s1(r.contre.wFinal)} m/s)`);
