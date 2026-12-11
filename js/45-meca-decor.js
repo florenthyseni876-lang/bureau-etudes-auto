@@ -3,13 +3,15 @@
    Ce fichier (avec 45b-meca-ville.js et 45c-meca-garages.js) remplace les boîtes unies du monde ouvert par un décor soigné :
    textures générées dans des canvas (mises en cache, partagées), fusion des géométries statiques par matériau (peu d'appels de dessin),
    ciel en dégradé avec soleil, lune, étoiles et nuages, cycle jour / nuit (aube, crépuscule, nuit : lampadaires et fenêtres qui s'allument),
-   rendu avec couleurs corrigées (sRGB) et ACES, ombres du soleil autour du joueur (qualité haute seulement) et réglage de qualité.
+   rendu avec couleurs corrigées (sRGB) et ACES, ombres du soleil autour du joueur (qualité haute seulement : carte de 2 048 px calée
+   sur les texels, devant le regard) et réglage de qualité. Reflets, matières physiques et post-traitement : js/45p-meca-rendu.js.
 
    Points d'accroche dans js/40-meca-monde.js : `MW.decor.build(ctx)` (appelé par buildWorld, qui retire alors les boîtes de base),
    `MW.decor.renderer(R)` (réglage du moteur de rendu), `MW.decor.frame(dt,t,h)` (chaque image, à la place de updateSky),
    `MW.decor.qualityLabel()` / `MW.decor.cycleQuality()` (menu pause). Si ce fichier est absent ou plante, le monde de base reste affiché.
 
    ═══ API `MWD` (utilisée par 45b, 45c, 53 et les tests) ═══
+   MWD.ciel()             {mesh, uniforms} du ciel (reflets d'environnement de js/45p)
    MWD.Q                  qualité graphique {level:'basse'|'moyenne'|'haute', auto} ; MWD.setQuality(niveau, enregistrer)
    MWD.ctx                contexte du décor en cours de construction (scène, colliders `walls`…) ; MWD.groups() lots fusionnés
    MWD.build / renderer / frame / qualityLabel / cycleQuality   points d'accroche appelés par js/40 (voir ci-dessus)
@@ -209,10 +211,11 @@ const MDEF={
  floorconc:{map:'floorconc',ts:6,recv:1},floortile:{map:'floortile',ts:4.8,recv:1},epoxy:{map:'epoxy',ts:5,recv:1},ceil:{map:'ceil',ts:2.4,recv:1},
  wood:{map:'wood',ts:1.4,cast:1,recv:1},grass:{map:'grass',ts:6,recv:1},gravel:{map:'gravel',ts:3,recv:1},hazard:{map:'hazard',ts:.8,recv:1},
  plain:{cast:1,recv:1},mark:{recv:1,poly:-2},
- win:{map:'win',ts:1},win0:{map:'win',emap:'winlit',emis:1,ts:1},win1:{map:'win',emap:'winlit',emis:1,ts:1},win2:{map:'win',emap:'winlit',emis:1,ts:1},win3:{map:'win',emap:'winlit',emis:1,ts:1},
- shop:{map:'shop',emis:1,ts:1},office:{map:'office',ts:1},officelit:{map:'office',emap:'officelit',emis:1,ts:1},
+ win:{map:'win',ts:1,refl:1},win0:{map:'win',emap:'winlit',emis:1,ts:1,refl:1},win1:{map:'win',emap:'winlit',emis:1,ts:1,refl:1},win2:{map:'win',emap:'winlit',emis:1,ts:1,refl:1},
+ win3:{map:'win',emap:'winlit',emis:1,ts:1,refl:1},
+ shop:{map:'shop',emis:1,ts:1,refl:1},office:{map:'office',ts:1,refl:1},officelit:{map:'office',emap:'officelit',emis:1,ts:1,refl:1},
  tlA:{map:'tl',emis:1,ts:1},tlB:{map:'tl2',emis:1,ts:1},
- glass:{opts:{transparent:true,opacity:.30,depthWrite:false},ts:1},
+ glass:{opts:{transparent:true,opacity:.30,depthWrite:false},ts:1,refl:1},
  neon:{basic:1},lamph:{emisCol:0xffe6a0,ts:1},glowm:{map:'glow',basic:1,opts:{transparent:true,depthWrite:false,blending:T.AdditiveBlending,opacity:0}},
  dirs:{map:'dirs',opts:{side:T.DoubleSide},ts:1,poly:-2},tsign:{map:'tsign',opts:{alphaTest:.5,side:T.DoubleSide},ts:1,poly:-2},fence:{map:'fence',opts:{alphaTest:.4,side:T.DoubleSide},ts:1},
  toolpanel:{map:'toolpanel',ts:1,recv:1,poly:-2},posters:{map:'posters',ts:1,poly:-2},chest:{map:'chest',ts:1,cast:1},cardboard:{map:'cardboard',ts:.5,cast:1},
@@ -226,7 +229,7 @@ D.mat=name=>{if(MT[name]) return MT[name];const d=MDEF[name];if(!d) throw new Er
  if(d.opts) Object.assign(o,d.opts);
  if(d.poly){o.polygonOffset=true;o.polygonOffsetFactor=d.poly;o.polygonOffsetUnits=d.poly;}
  const m=d.basic?new T.MeshBasicMaterial(o):new T.MeshLambertMaterial(o);
- m.userData={lin:1,ts:d.ts||4,cast:!!d.cast,recv:!!d.recv};MT[name]=m;return m;};
+ m.userData={lin:1,ts:d.ts||4,cast:!!d.cast,recv:!!d.recv,reflet:!!d.refl};MT[name]=m;return m;};   /* reflet : vitres (reflets du ciel, js/45p) */
 
 /* ═══════════ Fusion des géométries ═══════════ */
 const CC=new Map(),_col=new T.Color();
@@ -323,6 +326,8 @@ const K={nTop:L3(0x050a1e),nHor:L3(0x16213f),dTop:L3(0x3c7fd0),dHor:L3(0xbcd9f0)
  hsN:L3(0x6479b0),hsD:L3(0xbcd8ff),hgN:L3(0x1b1e2a),hgD:L3(0xa0a094),sunD:L3(0xfff0d6),sunU:L3(0xff9558),moon:L3(0x7f9cff),
  clD:L3(0xffffff),clU:L3(0xffb08c),clN:L3(0x2a3556)};
 let skyMesh=null,skyU=null,Lx={};
+/* le ciel et ses uniformes (reflets d'environnement de js/45p) */
+D.ciel=()=>skyMesh&&{mesh:skyMesh,uniforms:skyU};
 const skyFrag=`varying vec3 vD;uniform vec3 uTop,uHor,uGlow,uSun,uMoon,uSunCol,uCl;uniform vec4 uK;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
@@ -364,7 +369,7 @@ D.setQuality=(lv,persist,sansRendu)=>{Q.level=lv;   /* sansRendu : pendant le ch
  const dpr=window.devicePixelRatio||1;
  /* résolution : base selon la qualité, multipliée par l'échelle dynamique Q.res (baisse seule si les images par seconde chutent) */
  RN.setPixelRatio(Math.max(.4,(Q.soft?.7:lv==='haute'?Math.min(dpr,1.5):lv==='moyenne'?Math.min(dpr,1.15):Math.min(dpr,.85))*Q.res));
- CX.sun.castShadow=lv==='haute';RN.shadowMap.autoUpdate=false;RN.shadowMap.needsUpdate=true;shT=1e9;
+ CX.sun.castShadow=lv==='haute';RN.shadowMap.autoUpdate=false;ombresHaute(lv==='haute');RN.shadowMap.needsUpdate=true;shT=1e9;
  if(groups){groups.detail.visible=lv!=='basse';groups.far.visible=lv!=='basse';}
  if(skyU) skyU.uK.value.w=lv==='basse'?0:.5;
  for(const k in TXC) if(TXC[k].anisotropy!==(lv==='haute'?4:lv==='moyenne'?2:1)){TXC[k].anisotropy=lv==='haute'?4:lv==='moyenne'?2:1;TXC[k].needsUpdate=true;}
@@ -373,6 +378,7 @@ D.setQuality=(lv,persist,sansRendu)=>{Q.level=lv;   /* sansRendu : pendant le ch
   const far=fg.far+25;if(CX.cam&&CX.cam.far!==far){CX.cam.far=far;CX.cam.updateProjectionMatrix();}if(skyMesh) skyMesh.scale.setScalar(far*.95/440);}
  try{if(MW.fit) MW.fit();}catch(e){}
  /* redimensionner vide le canevas : on redessine tout de suite pour éviter une image blanche */
+ if(typeof MWRENDU!=='undefined') try{MWRENDU.qualite(lv);}catch(e){console.error(e);}   /* rendu moderne (js/45p) */
  if(!sansRendu) try{RN.render(CX.scene,CX.cam);}catch(e){}};
 D.qualityLabel=()=>'Qualité graphique : '+QN[Q.level]+(Q.auto?' (auto)':'');
 D.cycleQuality=()=>{const i=QS.indexOf(Q.level);Q.res=1;D.setQuality(QS[(i+1)%3],true);};
@@ -380,10 +386,28 @@ D.cycleQuality=()=>{const i=QS.indexOf(Q.level);Q.res=1;D.setQuality(QS[(i+1)%3]
 /* ═══════════ Rendu, lumière, boucle ═══════════ */
 D.renderer=R=>{RN=R;try{const gl=R.getContext(),e=gl.getExtension('WEBGL_debug_renderer_info'),nom=e?String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)):'';Q.soft=/swiftshader|llvmpipe|software|softpipe/i.test(nom);Q.igpu=/intel|mali|adreno|powervr|videocore|apple gpu|microsoft basic|uhd|iris/i.test(nom)&&!/arc|rtx|radeon rx/i.test(nom);}catch(err){}
  R.outputColorSpace=T.SRGBColorSpace;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1;
- R.shadowMap.enabled=true;R.shadowMap.type=T.PCFShadowMap;};
+ R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;};   /* ombre douce (seule la qualité haute projette des ombres) */
 const sunDir=new T.Vector3(),moonDir=new T.Vector3(),tmpC=new T.Color(),tmpC2=new T.Color(),lastTgt=new T.Vector3(1e9,0,1e9);
 let detT=0,parkT=0,shT=0,TL={A:null,B:null},clock=0,lampMat=null,glowMat=null,zonesG=[];
 D.registerTL=(a,b)=>{TL.A=a;TL.B=b;};
+/* Ombres de la qualité haute : carte de 2 048 px sur une zone de 56 m (4 fois plus fine qu'avant : 1 024 px sur 76 m), centrée un peu
+   devant le regard. Le centre est calé sur la grille des texels de la carte, vue du soleil : l'ombre ne scintille plus quand on bouge.
+   (Basse et moyenne n'ont pas d'ombre portée.) */
+const OMBRE_DEMI=28,_oD=new T.Vector3(),_oX=new T.Vector3(),_oY=new T.Vector3(),_oC=new T.Vector3(),_oV=new T.Vector3();
+function ombresHaute(oui){const sh=CX.sun.shadow,taille=oui?2048:1024,demi=oui?OMBRE_DEMI:38;
+ if(sh.mapSize.x!==taille){sh.mapSize.set(taille,taille);if(sh.map){sh.map.dispose();sh.map=null;}}
+ const c=sh.camera;if(c.right!==demi){c.left=-demi;c.right=demi;c.top=demi;c.bottom=-demi;c.updateProjectionMatrix();}
+ sh.radius=oui?3:1;}
+function placerOmbre(dl,P){
+ const cam=CX.cam,sh=dl.shadow,demi=sh.camera.right,texel=2*demi/sh.mapSize.x;
+ /* centre : le joueur, avancé d'un tiers de la zone dans la direction du regard */
+ cam.getWorldDirection(_oV);_oV.y=0;if(_oV.lengthSq()>1e-6) _oV.normalize();
+ _oC.set(P.x+_oV.x*demi*.35,0,P.z+_oV.z*demi*.35);
+ /* repère du soleil : axes X et Y de la carte d'ombres */
+ _oD.copy(sunDir).normalize();_oX.set(0,1,0).cross(_oD);if(_oX.lengthSq()<1e-6) _oX.set(1,0,0);_oX.normalize();_oY.copy(_oD).cross(_oX);
+ const a=Math.round(_oC.dot(_oX)/texel)*texel,b=Math.round(_oC.dot(_oY)/texel)*texel,d=_oC.dot(_oD);
+ _oC.copy(_oX).multiplyScalar(a).addScaledVector(_oY,b).addScaledVector(_oD,d);
+ dl.target.position.copy(_oC);dl.position.copy(_oC).addScaledVector(_oD,110);dl.target.updateMatrixWorld();}
 D.frame=(dt,t,h,P,quick)=>{
  if(!CX) return;
  envoisDeFond();
@@ -409,8 +433,7 @@ D.frame=(dt,t,h,P,quick)=>{
  if(sunUp){dl.color.copy(tmpC);dl.intensity=1.35*sm(.0,.22,alt)*LUM;sunDir.y=Math.max(sunDir.y,.12);}
  else{dl.color.copy(K.moon);dl.intensity=.48*night*LUM;sunDir.copy(moonDir);sunDir.y=Math.max(sunDir.y,.25);}
  // ombres : zone autour du joueur
- const px=Math.round(P.x/2)*2,pz=Math.round(P.z/2)*2;
- dl.target.position.set(px,0,pz);dl.position.set(px+sunDir.x*110,sunDir.y*110,pz+sunDir.z*110);dl.target.updateMatrixWorld();
+ placerOmbre(dl,P);
  /* la carte d'ombres n'est recalculée qu'environ 12 fois par seconde (elle coûte une passe de dessin complète) */
  if(dl.castShadow&&RN&&(shT+=dt)>.08){shT=0;RN.shadowMap.needsUpdate=true;}
  // lampadaires, fenêtres, enseignes
@@ -493,6 +516,8 @@ D.buildSteps=function*(ctx){
    la « scène » passée à renderer.compile ne présente que les lumières de la vraie scène et quelques maillages, avec le même brouillard. */
 D.precompileSteps=function*(){
  const R=RN||(MW.renderer&&MW.renderer()),S=CX&&CX.scene,cam=MW.cam;if(!R||!S||!cam) return;
+ /* rendu moderne (js/45p) : matières physiques des voitures et post-traitement en place, pour être compilés ici */
+ if(typeof MWRENDU!=='undefined') try{MWRENDU.qualite(Q.level);}catch(e){console.error(e);}
  yield {p:.86,t:'Préparation de l\'affichage',lourd:true};
  yield* D.prepareSteps(S,.86,.99);};
 /* [chargement] prépare l'affichage des objets de root (la ville au chargement, chaque unité des régions dans js/45r) : compile les
@@ -520,8 +545,10 @@ D.prepareSteps=function*(root,p0,p1){
   for(const o of part) for(const x of Array.isArray(o.material)?o.material:[o.material]){
    const p=R.properties.get(x).currentProgram;if(p&&p.getUniforms) p.getUniforms();}
   yield {p:p0+(pm-p0)*i/lots.length,t:'Préparation de l\'affichage'};}
- /* seulement les textures jamais envoyées ou modifiées depuis (un panneau ajouté à une page d'atlas déjà envoyée) */
- const aEnvoyer=[...tex].filter(t=>R.properties.get(t).__version!==t.version||t.userData.sale);
+ /* seulement les textures jamais envoyées (ou marquées needsUpdate). Une page d'atlas déjà envoyée puis modifiée (userData.sale) n'est
+    PAS renvoyée ici : chaque unité d'une région en ajoute, elle serait renvoyée unité après unité (texSubImage2D d'une page de 2 048 px,
+    plusieurs fois par région). L'envoi de fond la renvoie une seule fois, quand plus rien n'est en préparation. */
+ const aEnvoyer=[...tex].filter(t=>R.properties.get(t).__version!==t.version);
  let k=0;
  for(const t of aEnvoyer){
   const p=pm+(p1-pm)*k/aEnvoyer.length;let b=null;
@@ -534,11 +561,13 @@ D.prepareSteps=function*(root,p0,p1){
   ++k;yield {p:pm+(p1-pm)*k/aEnvoyer.length,t:'Textures',lourd:true};}};
 /* Filet de sécurité : un objet ajouté en cours de partie hors des unités préparées (étiquettes d'une concession, panneaux, police…)
    envoyait ses textures à sa première image : avec three.js r170, quelques canvas faisaient une image de plus de 100 ms. Toutes les
-   40 images, on cherche dans la scène les textures jamais envoyées (ou modifiées depuis) et on les envoie en arrière-plan : une étape
+   40 images, quand aucune région n'est en préparation, on cherche dans la scène les textures jamais envoyées (ou modifiées depuis) et on les envoie en arrière-plan : une étape
    par image (image prête du canvas, puis envoi), comme D.prepareSteps. */
 let fondN=0,fondGen=null;
 function envoisDeFond(){
  if(!RN||!CX) return;
+ /* jamais pendant la préparation d'une région : un envoi et une tranche de préparation dans la même image dépassaient 100 ms */
+ if(typeof MWR!=='undefined'&&MWR.ready&&!MWR.ready()) return;
  if(fondGen){try{if(fondGen.next().done) fondGen=null;}catch(e){fondGen=null;}return;}
  if(++fondN%40===0) fondGen=fondSteps(RN);}
 const aEnvoyer=(R,t)=>t&&t.isTexture&&!t.isRenderTargetTexture&&!t.isDataTexture&&t.image&&(t.isCubeTexture||t.image.width>0)

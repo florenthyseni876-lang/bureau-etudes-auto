@@ -116,9 +116,25 @@ module.exports = async function mecaRegions(page, env) {
   await e(() => {
     const P = window.__perf = { f: [], r: 0, n: 0, calls: 0, cmax: 0, t0: performance.now() };
     const raf = window.requestAnimationFrame.bind(window);
-    window.requestAnimationFrame = cb => raf(t => { const a = performance.now(); cb(t); P.f.push(performance.now() - a); });
     const R = __mw.renderer(), rr = R.render.bind(R);
-    R.render = (s, c) => { const a = performance.now(); rr(s, c); P.r += performance.now() - a; P.n++; const k = R.info.render.calls; P.calls += k; P.cmax = Math.max(P.cmax, k); };
+    /* diagnostic des images longues (> 80 ms) : part du rendu, programmes, textures et géométries nouvelles, tranche de préparation */
+    let rendu = 0;
+    P.longues = [];
+    window.requestAnimationFrame = cb => raf(t => {
+      const i = R.info, p0 = i.programs.length, x0 = i.memory.textures, g0 = i.memory.geometries, s0 = __mwr.stats().maxSliceMs;
+      rendu = 0;
+      const a = performance.now(); cb(t); const d = performance.now() - a;
+      P.f.push(d);
+      if (d > 80 && P.longues.length < 5) {
+        const s1 = __mwr.stats().maxSliceMs;
+        P.longues.push(`${Math.round(d)} ms (rendu ${Math.round(rendu)}, programmes +${i.programs.length - p0}, textures +${i.memory.textures - x0}, `
+          + `géométries +${i.memory.geometries - g0}${s1 > s0 ? ', tranche ' + Math.round(s1) + ' ms' : ''})`);
+      }
+    });
+    R.render = (s, c) => {
+      const a = performance.now(); rr(s, c); const d = performance.now() - a;
+      rendu += d; P.r += d; P.n++; const k = R.info.render.calls; P.calls += k; P.cmax = Math.max(P.cmax, k);
+    };
   });
   // le pilote automatique suit l'axe d'un tronçon en pressant les touches (comme un joueur) ; renvoie les mesures
   const rouler = (idTroncon, decalage, s0, s1, tMax) => e(async ([id, off, s0, s1, tMax]) => {
@@ -167,11 +183,12 @@ module.exports = async function mecaRegions(page, env) {
   verifier(a1.argent2 < a1.argent, `le péage de l'A1 n'a rien débité (${a1.argent} → ${a1.argent2})`);
   const img = await e(() => {
     const f = __perf.f.slice().sort((a, b) => a - b), n = f.length;
-    return { n, med: f[Math.floor(n / 2)] || 0, max: f[n - 1] || 0, st: __mwr.stats(), calls: __perf.cmax };
+    return { longues: __perf.longues, n, med: f[Math.floor(n / 2)] || 0, max: f[n - 1] || 0, st: __mwr.stats(), calls: __perf.cmax };
   });
   console.log('images', JSON.stringify(img));
   verifier(img.st.maxSliceMs < 60, `une tranche de préparation dure ${img.st.maxSliceMs} ms (maximum 60)`);
-  verifier(img.max - img.med < 100, `pic d'image de ${Math.round(img.max)} ms (médiane ${Math.round(img.med)} ms) en roulant d'une région à l'autre`);
+  verifier(img.max - img.med < 100, `pic d'image de ${Math.round(img.max)} ms (médiane ${Math.round(img.med)} ms) en roulant d'une région à l'autre : `
+    + img.longues.join(' ; '));
 
   // ── 5. circulation, piétons, appels de dessin ──
   const vie = await e(async () => {

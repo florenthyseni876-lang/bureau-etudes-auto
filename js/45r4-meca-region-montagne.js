@@ -119,7 +119,15 @@
   function* relief(U, rnd) {
     const { x0, x1, z0, z1, pas } = RELIEF, nx = Math.round((x1 - x0) / pas), nz = Math.round((z1 - z0) / pas);
     const H = [];
-    for (let i = 0; i <= nx; i++) { H.push([]); for (let j = 0; j <= nz; j++) H[i].push(hauteur(x0 + i * pas, z0 + j * pas)); if (i % 12 === 11) yield; }
+    /* on rend la main toutes les 8 ms (et non toutes les n rangées) : les rangées de montagne coûtent bien plus que les rangées plates,
+       une tranche de rangées hautes dépassait 45 ms */
+    let t = performance.now();
+    const pause = () => {
+      if (performance.now() - t < 8) return false;
+      t = performance.now();
+      return true;
+    };
+    for (let i = 0; i <= nx; i++) { H.push([]); for (let j = 0; j <= nz; j++) H[i].push(hauteur(x0 + i * pas, z0 + j * pas)); if (pause()) yield; }
     const B = D.B('core', 'plain'), up = [0, 1, 0], P = (i, j) => [x0 + i * pas, H[i][j] - 0.02, z0 + j * pas];
     for (let i = 0; i < nx; i++) {
       for (let j = 0; j < nz; j++) {
@@ -132,7 +140,7 @@
           B.tri(p, q, r, couleur(hm, pt, mx, mz), null, up);
         }
       }
-      if (i % 6 === 5) yield;
+      if (pause()) yield;
     }
     /* colliders : cases dont les quatre coins dépassent 0,6 m, réunies en bandes est-ouest */
     for (let j = 0; j < nz; j++) {
@@ -205,11 +213,17 @@
       yield 'flush';
       /* ── sapins en masse sur les flancs (posés sur le relief) ── */
       const vert = [0x2b5a30, 0x2f6a38, 0x264e2c, 0x356e3a];
+      /* pause toutes les 8 ms (300 tentatives d'un coup pouvaient poser une centaine de sapins : plus de 45 ms) ; le tirage au hasard
+         ne dépend pas des pauses, la forêt reste la même */
+      let t = performance.now();
       for (let i = 0; i < 2600 && sapins < 900; i++) {
         const x = RELIEF.x0 + rnd() * (RELIEF.x1 - RELIEF.x0), z = RELIEF.z0 + rnd() * (RELIEF.z1 - RELIEF.z0), h = hauteur(x, z);
         if (h < 0.8 || h > 85 || pente(x, z) > 1.1) continue;
         sapin(U, x, z, h - 0.4, 0.9 + rnd() * 0.8, vert[i % 4]);
-        if (i % 300 === 0) yield;
+        if (performance.now() - t > 8) {
+          yield;
+          t = performance.now();
+        }
       }
       /* quelques sapins isolés sur les replats, au bord des prés (avec collider : le sol y est plat) */
       for (let i = 0; i < 160; i++) {

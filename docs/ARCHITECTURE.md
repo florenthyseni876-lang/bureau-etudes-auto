@@ -66,6 +66,17 @@ Règles de rendu héritées de r128 et conservées (voir l'en-tête de `js/00a-t
 - Dans une cible de rendu (`WebGLRenderTarget`), three.js n'applique plus le tone mapping : il s'applique en recopiant l'image à l'écran
   (voir le rétroviseur de js/62v).
 
+### 2.1 ter Rendu selon la qualité
+
+| Qualité | Rendu |
+|---|---|
+| basse | Lambert / Phong éclairés, tone mapping ACES, pas d'ombre portée : le rendu le plus léger (téléphone modeste) |
+| moyenne | + reflets du ciel préfiltrés (PMREM) sur les voitures et les vitres du décor, peinture vernie et métallisée, exposition jour / nuit (js/45p) |
+| haute | + ombres douces de 2 048 px calées sur les texels autour du regard (js/45), post-traitement : occlusion d'après la profondeur, bloom la nuit, FXAA ou MSAA (js/45p) |
+
+Le rendu moderne ne change pas le nombre d'appels de dessin de la scène : il remplace des matières (variantes physiques, remises en basse) et
+ajoute en haute 5 ou 6 passes plein écran. Ses programmes sont compilés pendant l'écran de chargement (MWD.precompileSteps).
+
 ### 2.2 Un objet global par module
 
 Chaque module du mode Mécanicien expose **un seul objet global** (son API), construit par une fonction immédiate :
@@ -121,6 +132,7 @@ rendre la main (`yield`) entre deux gros calculs : aucune tâche ne doit dépass
 | `40w-meca-son-moteur.js` | `MWSON` | Son de la voiture du joueur synthétisé en Web Audio : moteur selon le régime et la charge, passages de rapport, limiteur, électrique, vent, roulement |
 | `40x-meca-ambiance.js` | `MWAMB` | Ambiance sonore selon le lieu, synthétisée en Web Audio : ville, pavillons, campagne, autoroute, industrie, commissariat, atelier, hall de concession, logement ; jour et nuit, fondus selon la distance, sources spatialisées (fontaines, terrasses, portes de garage, chantier), étouffement au volant, curseur « Ambiance » du menu, extraits .wav hors ligne |
 | `45-meca-decor.js` | `MWD` | Socle graphique : matières, textures, qualité graphique, éclairage, ombres |
+| `45p-meca-rendu.js` | `MWRENDU` | Rendu moderne (moyenne et haute ; rien en basse) : reflets du ciel préfiltrés (PMREM), peinture vernie et métallisée, vitres, chromes et alu physiques, vitres du décor qui reflètent le ciel, exposition jour / nuit ; en haute, post-traitement (occlusion d'après la profondeur, bloom la nuit, FXAA), chaque effet désactivable (`MWRENDU.reglages`) |
 | `45b-meca-ville.js` | | Rues, bâtiments, arbres, mobilier urbain, voitures garées |
 | `45c-meca-garages.js` | | Garages : bâtiments, intérieurs, enseignes, ponts élévateurs |
 | `45g-meca-ateliers.js` | | Équipements et ambiance propres à chaque garage |
