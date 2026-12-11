@@ -35293,7 +35293,8 @@ window.__mwpolv = MWPOLV;
    MWPOLIA.voit(u, x, z)             vrai si l'unité u voit le point (portée, ligne de vue)
    MWPOLIA.temoin(x, z)              une unité libre (patrouille, garée, radar) qui voit le point, ou null
    MWPOLIA.envoyer(x, z, o)          fait venir une unité près de (x, z) : réserve du commissariat, sinon par la route, hors de vue
-                                     (o.derriere : arrive derrière le joueur ; o.lumieres) → l'unité ou null
+                                     (o.derriere : arrive derrière le joueur ; o.renfort : renfort d'une poursuite, qui peut dépasser
+                                     le nombre maximal de voitures de trois) → l'unité ou null
    MWPOLIA.poursuivre(a, dt)         tactique de l'affaire a (niveau, vu, zone, unités, barrages) : voir plus haut
    MWPOLIA.encercler(a, dt)          pendant le contrôle : les autres unités s'arrêtent autour du joueur, gyrophares allumés
    MWPOLIA.liberer(a)                fin d'affaire : gyrophares éteints, les unités repartent (barrages retirés)
@@ -35696,19 +35697,21 @@ const MWPOLIA = (() => {
   /* ═══════════ Renforts ═══════════ */
   api.envoyer = function (x, z, o) {
     const opt = o || {};
-    if (unites.length >= maxUnites()) {
-      /* on recycle une patrouille lointaine hors de vue */
-      const loin = unites.filter((u) => (u.etat === 'patrouille' || u.etat === 'repart') && !dansLeChamp(u.x, u.z))
-        .sort((a, b) => b.dJoueur - a.dJoueur)[0];
-      if (!loin) return null;
-      api.retirer(loin);
-    }
-    /* 1. une voiture garée au commissariat, s'il est assez près */
+    /* 1. une voiture garée au commissariat, s'il est assez près (elle n'ajoute aucune voiture) */
     const garee = unites.find((u) => u.etat === 'garee' && hyp(u.x - x, u.z - z) < 500);
     if (garee && !opt.derriere) {
       garee.place.unite = null;
       garee.place = null;
       return garee;
+    }
+    /* trop de voitures : on recycle une voiture libre lointaine hors de vue (patrouille, contrôle radar, voiture garée) ; un renfort
+       d'une poursuite a droit à trois voitures de plus (les barrages en prennent deux), sinon il n'arriverait jamais */
+    if (unites.length >= maxUnites() + (opt.renfort ? 3 : 0)) {
+      const loin = unites.filter((u) => (u.etat === 'patrouille' || u.etat === 'repart' || u.etat === 'radar'
+        || (u.etat === 'garee' && u.dJoueur > 150)) && !u.affaire && !dansLeChamp(u.x, u.z))
+        .sort((a, b) => b.dJoueur - a.dJoueur)[0];
+      if (!loin) return null;
+      api.retirer(loin);
     }
     /* 2. par la route, hors du champ de vision */
     let e = null;
@@ -35942,7 +35945,7 @@ const MWPOLIA = (() => {
       const d = hyp(e.x - p.x, e.z - p.z);
       if (d < 90 || (dansLeChamp(e.x, e.z) && d < 140)) continue;
       if (a.barrages.some((b) => hyp(b.x - e.x, b.z - e.z) < 60)) continue;
-      if (unites.length + 2 > maxUnites() + 2) break;
+      if (unites.length + 2 > maxUnites() + 5) break;   /* même marge que les renforts d'une poursuite (+3), plus les deux voitures */
       /* deux voitures en travers : une sur la file du joueur, une sur l'autre file */
       const travers = Math.atan2(e.tx, e.tz) + Math.PI / 2;
       const voitures = [];
@@ -36046,7 +36049,7 @@ const MWPOLIA = (() => {
     if (a.engagees.length < voulues && a.tRenfort <= 0) {
       a.tRenfort = 9;
       const c = a.vu ? p : a.zone || p;
-      const u = api.envoyer(c.x, c.z, {});
+      const u = api.envoyer(c.x, c.z, { renfort: true });
       if (u) {
         engager(a, u);
         if (a.engagees.length > 1) MW.toast(`Police : renfort en route (${a.engagees.length} voitures).`, 'warn');
@@ -36107,7 +36110,8 @@ const MWPOLIA = (() => {
       const x = p.x + Math.sin(ang) * dist;
       const z = p.z + Math.cos(ang) * dist;
       if (hyp(x - u.x, z - u.z) < 2.5 && Math.abs(u.v) < 0.5) continue;
-      MWPOLV.piloter(u, dt, x, z, 8, { arret: true, ignore: 'joueur' });
+      /* une voiture encore loin rejoint vite, puis approche au pas */
+      MWPOLV.piloter(u, dt, x, z, hyp(x - u.x, z - u.z) > 40 ? 14 : 8, { arret: true, ignore: 'joueur' });
     }
   };
 
@@ -36668,7 +36672,7 @@ const MWPOL = (() => {
   api.renfort = function () {
     if (!affaire) return false;
     const p = MWPOLIA.joueur();
-    const u = MWPOLIA.envoyer(p.x, p.z, { derriere: true }) || MWPOLIA.envoyer(p.x, p.z, {});
+    const u = MWPOLIA.envoyer(p.x, p.z, { derriere: true, renfort: true }) || MWPOLIA.envoyer(p.x, p.z, { renfort: true });
     if (!u) return false;
     MWPOLIA.engager(affaire, u);
     return true;

@@ -332,7 +332,7 @@ const MWPOL = (() => {
   api.renfort = function () {
     if (!affaire) return false;
     const p = MWPOLIA.joueur();
-    const u = MWPOLIA.envoyer(p.x, p.z, { derriere: true }) || MWPOLIA.envoyer(p.x, p.z, {});
+    const u = MWPOLIA.envoyer(p.x, p.z, { derriere: true, renfort: true }) || MWPOLIA.envoyer(p.x, p.z, { renfort: true });
     if (!u) return false;
     MWPOLIA.engager(affaire, u);
     return true;

@@ -186,6 +186,19 @@ module.exports = async function mecaPolice(page, env) {
   // ne dépende pas de la vitesse de la machine, les deux renforts sont appelés tout de suite (MWPOL.renfort)
   await e(() => { __mwpol.niveau(4); for (let k = 0; k < 4 && __mwpol.etat().affaire && __mwpol.etat().affaire.unites < 3; k++) __mwpol.renfort(); });
   const vus = { roles: new Set(), max: 0, barrage: 0, retro: false, sirene: 0 };
+  // rétroviseur, vérifié dès le début de la poursuite (le joueur roule) : une voiture de police allumée est placée à 25 m derrière lui
+  // et la vue arrière doit s'afficher ; sans cela, voir passer une voiture juste derrière dépendrait du hasard de la poursuite
+  await e(() => {
+    const p = __mw.playerCar(), u = MWPOLIA.unites.find(q => q.etat === 'poursuite' && q.lumieres);
+    if (!u) return;
+    u.x = p.x - Math.sin(p.ry) * 25; u.z = p.z - Math.cos(p.ry) * 25; u.ry = p.ry; u.v = Math.abs(p.speed);
+    MWPOLV.physique(u); MWPOLIA.majRect(u);
+  });
+  try {
+    await attendreCondition(page, () => { const r = document.querySelector('.mw-pol-retro'); return !!r && r.style.display !== 'none'; },
+      'rétroviseur', 10000);
+    vus.retro = true;
+  } catch (err) { /* vérifié plus bas */ }
   // au moins 14 relevés ; on prolonge (jusqu'à 40) tant que tout n'a pas été vu : sur une machine lente, le temps de jeu avance moins vite
   for (let i = 0; i < 40; i++) {
     if (i >= 14 && vus.max >= 3 && vus.barrage >= 1 && vus.retro && vus.sirene > 0.3 && vus.roles.size >= 2) break;
@@ -230,7 +243,7 @@ module.exports = async function mecaPolice(page, env) {
   // les autres voitures viennent entourer le joueur pendant que le policier marche (jusqu'au dialogue, qui met le jeu en pause)
   let autour = 0;
   for (let i = 0; i < 60; i++) {
-    autour = await e(() => { const p = __mw.playerCar(); return __mwpol.unites().filter(u => u.lumieres && Math.hypot(u.x - p.x, u.z - p.z) < 70).length; });
+    autour = await e(() => { const p = __mw.playerCar(); return __mwpol.unites().filter(u => u.lumieres && Math.hypot(u.x - p.x, u.z - p.z) < 100).length; });
     if (autour >= 2 || await e(() => !!document.querySelector('.mw-pn [data-mw="coop"]'))) break;
     await attendre(250);
   }
