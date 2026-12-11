@@ -1238,3 +1238,85 @@ html.phone-land .mgz-on .mg-tools{left:190px;right:auto;bottom:104px;top:auto;fl
 .mw-son-l{display:grid;grid-template-columns:9.5em 1fr 3.5em;align-items:center;gap:10px;margin-top:6px}
 .mw-son-l input{width:100%;accent-color:#ffb800}
 .mw-son-l output{text-align:right;font-variant-numeric:tabular-nums}
+
+/* ── suivi de gestion (js/65) : registre des voitures rendues, rentabilité, tableau de bord ── */
+.gst-tabs{margin:0 0 4px}.gst-per{margin:2px 0 6px}
+.gst-depuis{font-size:12px}
+.gst-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:4px 0 8px}
+.gst-k{background:#101c30;border:1px solid #2c4468;border-radius:4px;padding:6px 8px;display:flex;flex-direction:column;gap:1px;min-width:0}
+.gst-k b{font-size:18px;color:#e8f0f8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gst-k small{color:#9db3cc;font-size:11px}
+.gst-k.ok b{color:#5fdc8a}.gst-k.bad b{color:#ff7d6b}
+.gst-2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 8px}
+.gst-2>.mw-card{min-width:0}
+.mw-pn.gst .mw-card{margin:0 0 8px}.gst-2 .mw-card{margin:0}
+.mw-row.gst-tot{border-top:1px solid #35506f;padding-top:4px}
+.gst-part{height:12px;border-radius:6px;background:#e07a4f;overflow:hidden}.gst-part i{display:block;height:100%;background:#4fa3e0}
+.gst-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 4px 0 0;vertical-align:middle}
+.gst-dot.j,.gst-dot.ca{background:#4fa3e0}.gst-dot.e,.gst-dot.ch{background:#e07a4f}.gst-dot.bp{background:#ffc533}
+.gst-leg{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.gst-svg{width:100%;height:auto;display:block}
+.gst-spark{width:100%;max-width:520px;height:auto;display:block}
+.gst-ax{stroke:#5a7494;stroke-width:1}.gst-ca{fill:#4fa3e0}.gst-ch{fill:#e07a4f}
+.gst-bp{fill:#ffc533;stroke:#14233a;stroke-width:1}.gst-bn{fill:#ff5a4a;stroke:#14233a;stroke-width:1}
+.gst-pos{fill:#3ccf6a}.gst-neg{fill:#ff5a4a}
+.gst-lab{fill:#9db3cc;font-size:11px;text-anchor:middle;font-family:inherit}
+.gst-lab.gst-l0{text-anchor:start}
+.gst-f{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:flex-end;margin:4px 0 6px;font-size:12px;color:#9db3cc}
+.gst-f label{display:flex;flex-direction:column;gap:2px}
+.gst-f select,.gst-f input[type=search]{background:#0c1626;color:#e8f0f8;border:1px solid #35506f;border-radius:3px;padding:4px 6px;font:inherit;font-size:13px}
+.gst-f .gst-ck{flex-direction:row;align-items:center;gap:4px;padding-bottom:4px}
+.gst-f .gst-q{flex:1 1 160px}.gst-f .gst-q input{width:100%;box-sizing:border-box}
+.gst-sum{font-size:12.5px;color:#c9d7e8;margin:2px 0 4px}
+.gst-tab{display:flex;flex-direction:column;border:1px solid #2c4468;border-radius:4px;overflow:hidden}
+.gst-th,.gst-tr{display:grid;gap:6px;align-items:center;padding:5px 8px;font-size:12.5px;text-align:left}
+.gst-th{background:#0c1626;color:#9db3cc;font-size:11px;text-transform:uppercase;letter-spacing:.03em}
+.gst-tr{background:#101c30;border:0;border-top:1px solid #22385a;color:#e8f0f8;font:inherit;font-size:12.5px;width:100%;cursor:pointer}
+.gst-tr:hover{background:#18294a}
+.gst-tr small{display:block;color:#9db3cc;font-size:11px}
+.gst-tr i{font-style:normal;font-size:10.5px;padding:0 4px;border-radius:3px;margin-left:3px;white-space:nowrap}
+i.gst-bad{background:#8a2a1a}i.gst-warn{background:#a8600a}em.gst-bad{color:#ff7d6b;font-style:normal}
+.gst-reg .gst-th,.gst-reg .gst-tr{grid-template-columns:78px minmax(0,1.6fr) minmax(0,1.4fr) minmax(0,1fr) 72px 72px 70px}
+.gst-rent .gst-th,.gst-rent .gst-tr{grid-template-columns:minmax(0,1.5fr) 62px 80px 84px 88px 66px 48px minmax(0,1.3fr)}
+.gst-top .gst-th,.gst-top .gst-tr{grid-template-columns:minmax(0,2fr) 60px 80px 80px 74px;cursor:default}
+.gst-tr small.gst-n{display:none}
+.mw-pn.gst .mw-row>b{white-space:nowrap}
+.gst-cmp .gst-th,.gst-cmp .gst-tr{grid-template-columns:minmax(0,1.6fr) 44px 70px 50px 60px 84px;cursor:default}
+.gst-tr.gst-moi{background:#22385a}
+.gst-grid{stroke-dasharray:3 3;opacity:.5}
+.gst-v{display:inline-block;padding:1px 7px;border-radius:10px;font-size:11.5px;border:1px solid #6f86a3;background:rgba(111,134,163,.25);white-space:nowrap}
+.gst-v.ok{border-color:#3ccf6a;background:rgba(60,207,106,.22)}.gst-v.warn{border-color:#ffb800;background:rgba(255,184,0,.2)}
+.gst-v.bad{border-color:#ff5a4a;background:rgba(255,90,74,.22)}
+.mw-card .gst-v{align-self:flex-start}
+/* écran étroit (fenêtre en portrait) ; le téléphone, pivoté en paysage, garde la mise en page large en plus compact */
+@media (max-width:720px){
+ html:not(.phone-land) .gst-kpi{grid-template-columns:repeat(2,minmax(0,1fr))}
+ html:not(.phone-land) .gst-2{grid-template-columns:1fr}
+ html:not(.phone-land) .gst-th{display:none}
+ html:not(.phone-land) .gst-reg .gst-tr,html:not(.phone-land) .gst-rent .gst-tr{grid-template-columns:1fr auto;gap:2px 8px}
+ html:not(.phone-land) .gst-reg .gst-tr>span:nth-child(1){grid-column:1/-1;color:#9db3cc;font-size:11px}
+ html:not(.phone-land) .gst-reg .gst-tr>span:nth-child(3),html:not(.phone-land) .gst-reg .gst-tr>span:nth-child(4){grid-column:1/-1}
+ html:not(.phone-land) .gst-reg .gst-tr>span:nth-child(4)::before{content:'Par ';color:#9db3cc}
+ html:not(.phone-land) .gst-reg .gst-tr>span:nth-child(5)::before{content:'Facture ';color:#9db3cc}
+ html:not(.phone-land) .gst-reg .gst-tr>span:nth-child(6)::before{content:'Marge ';color:#9db3cc}
+ html:not(.phone-land) .gst-rent .gst-tr>span:nth-child(n+2):nth-child(-n+7){font-size:11.5px}
+ html:not(.phone-land) .gst-rent .gst-tr>span:nth-child(2)::before{content:'Voitures ';color:#9db3cc}
+ html:not(.phone-land) .gst-rent .gst-tr>span:nth-child(3)::before{content:'CA ';color:#9db3cc}
+ html:not(.phone-land) .gst-rent .gst-tr>span:nth-child(4)::before{content:'Coût ';color:#9db3cc}
+ html:not(.phone-land) .gst-rent .gst-tr>span:nth-child(5)::before{content:'Marge ';color:#9db3cc}
+ html:not(.phone-land) .gst-rent .gst-tr>span:nth-child(6)::before{content:'CA/h ';color:#9db3cc}
+ html:not(.phone-land) .gst-rent .gst-tr>span:nth-child(7)::before{content:'Note ';color:#9db3cc}
+ html:not(.phone-land) .gst-rent .gst-tr>span:nth-child(8){grid-column:1/-1}
+ html:not(.phone-land) .gst-top .gst-th,html:not(.phone-land) .gst-top .gst-tr{grid-template-columns:minmax(0,1fr) 30px 64px 64px;font-size:11.5px}
+ html:not(.phone-land) .gst-top .gst-tr>span:nth-child(5){display:none}
+ html:not(.phone-land) .gst-tr small.gst-n{display:inline;margin-left:4px}
+ html:not(.phone-land) .gst-cmp .gst-th,html:not(.phone-land) .gst-cmp .gst-tr{grid-template-columns:minmax(0,1fr) 30px 56px 38px 44px 64px;font-size:11px}
+ html:not(.phone-land) .gst-cmp .gst-th{display:grid}
+}
+html.phone-land .mw-pn.gst .mw-card{padding:5px 8px;gap:3px;font-size:12px}
+html.phone-land .gst-kpi{gap:4px;margin:2px 0 6px}html.phone-land .gst-k{padding:3px 6px}html.phone-land .gst-k b{font-size:14px}
+html.phone-land .gst-th,html.phone-land .gst-tr{padding:3px 6px;font-size:11px}html.phone-land .gst-tr small{font-size:10px}
+html.phone-land .gst-f{font-size:11px;gap:3px 6px}html.phone-land .gst-f select,html.phone-land .gst-f input[type=search]{font-size:12px;padding:2px 4px}
+html.phone-land .gst-depuis,html.phone-land .mw-pn.gst .hint{font-size:11px;margin:2px 0}
+html.phone-land .gst-svg{max-height:140px}html.phone-land .gst-spark{max-height:60px}
+html.phone-land .gst-reg .gst-th,html.phone-land .gst-reg .gst-tr{grid-template-columns:62px minmax(0,1.6fr) minmax(0,1.3fr) minmax(0,.9fr) 58px 58px 62px}
+.gst-tr .gst-v{white-space:normal;text-align:center}

@@ -26,6 +26,7 @@
    MWEMP.staff(zid)                 employés                                     MWEMP.fire(zid,empId)
    MWEMP.level(zid,comp)            meilleur niveau de l'équipe dans une compétence
    MWEMP.near(zid)                  vrai si le garage est assez près du joueur pour animer l'équipe
+   MWEMP.spawnFor(zid,o)            fait arriver un client chez l'équipe (options de MWJ.spawn en plus) ou null
    MWEMP.POSTES, MWEMP.COMPS        tables ; MWEMP.tickMin() / MWEMP.dayStep() : une minute / un matin de simulation (test)
    Données sauvegardées : MW.S.emp = {seq, g:{garageN:{staff, ann, cv, rdv, next, jour, hist}}} ; rien de THREE n'y est stocké. */
 const MWEMP=(()=>{
@@ -298,9 +299,10 @@ function equipePanel(zid){const g=G(zid),l=staffOf(zid),sol=typeof MWS!=='undefi
   return `<div class="emp-cv">${av(e.ap)}<div class="emp-cv-b"><b>${esc(e.nom)}</b> · ${esc(P.nom)} · ${fmt(e.salaire)}/mois <span class="emp-tag${e.etat==='absent'?' warn':''}">${esc(etatTxt(e))}</span><div class="emp-sk">${topSk(e.sk,3).map(k=>`<span>${esc(CNOM[k])} ${bar(e.sk[k])}<b>${Math.floor(e.sk[k])}</b></span>`).join('')}</div>
   <small>Humeur ${bar(e.humeur,100)} ${Math.round(e.humeur)} · Fatigue ${bar(e.fatigue,100)} ${Math.round(e.fatigue)} · Motivation ${bar(e.motiv,100)} ${Math.round(e.motiv)}<br>${e.stats.voitures} voiture${e.stats.voitures>1?'s':''} · ${e.stats.voitures?'note '+r2(e.stats.note/e.stats.voitures)+'/5':'pas encore de note'} · ${e.stats.erreurs} erreur${e.stats.erreurs>1?'s':''}</small>
   ${dem?`<p class="mw-soon">Demande une augmentation : ${fmt(dem.salaire)} brut/mois.</p>`:''}<div class="mw-btns">${dem?btn('ok:'+e.id,'Accepter l\'augmentation')+btn('no:'+e.id,'Refuser','ghost'):''}${btn('raise:'+e.id,'+5 %','ghost')}${btn('fire:'+e.id,'Licencier','ghost')}</div></div></div>`;}).join('')||'<p class="hint">Personne dans l\'équipe pour l\'instant : publiez une annonce.</p>';
- h+=`<div class="mw-btns">${btn('menu','Retour au menu','ghost')}</div>`;
+ h+=`<div class="mw-btns">${typeof MWGEST!=='undefined'&&l.length?btn('rent','Rentabilité de chacun','ghost'):''}${btn('menu','Retour au menu','ghost')}</div>`;
  MW.panel('Équipe · '+nomLieu(zid),h,{wide:true,onClick:a=>{const [k,i]=a.split(':'),e=g.staff.find(x=>x.id===i);
   if(k==='menu') return api.menu(zid);
+  if(k==='rent') return MWGEST.panel(zid,{onglet:'rent',retour:()=>equipePanel(zid)}); /* js/65 */
   if(k==='ok'&&e&&e.demande){e.salaire=e.demande.salaire;e.demande=null;e.humeur=Math.min(100,e.humeur+12);e.motiv=Math.min(100,e.motiv+8);MW.toast(`${e.nom} est content(e) de l'augmentation.`,'good');}
   else if(k==='no'&&e){e.demande=null;e.humeur=Math.max(0,e.humeur-6);}else if(k==='raise'&&e){e.salaire=Math.round(e.salaire*1.05/10)*10;e.humeur=Math.min(100,e.humeur+5);}
   else if(k==='fire'&&e){MW.panel('Licencier ?',`<p>Licencier ${esc(e.nom)} ? Indemnité : ${fmt(e.salaire)} prélevés sur le compte du garage.</p><div class="mw-btns">${btn('yes','Licencier')}${btn('back','Annuler','ghost')}</div>`,{onClick:b=>{if(b==='yes') api.fire(zid,e.id);equipePanel(zid);}});return;}
@@ -325,8 +327,8 @@ function rdvPanel(zid){const g=G(zid);
 const dueTxt=due=>{const d=Math.floor(due/1440),m=due%1440,h=Math.floor(m/60);return (d===dayEff()?"aujourd'hui":d===dayEff()+1?'demain':'jour '+d)+' à '+h+' h'+(m%60?' '+String(m%60).padStart(2,'0'):'');};
 api.menu=zid=>{if(!api.canManage(zid)) return typeof MWST!=='undefined'&&MWST.site(zid);
  const g=G(zid),nc=g.cv.filter(c=>c.statut==='nouveau').length,arr=g.rdv.filter(r=>r.etat==='arrive').length;
- const h=`<p>Bureau de <b>${esc(nomLieu(zid))}</b> · équipe : ${staffOf(zid).length} · annonces : ${g.ann.length} · CV : ${g.cv.filter(c=>c.statut!=='rejete'&&c.statut!=='embauche').length}${nc?` (${nc} nouveau${nc>1?'x':''})`:''}.</p>${arr?`<p class="mw-soon">Un candidat vous attend pour son entretien !</p>`:''}<div class="mw-btns v">${btn('pieces','Commander des pièces (Pièces Auto Express)')}${btn('ann','Recruter : publier une annonce')}${btn('cv','Trier les CV'+(nc?' ('+nc+' nouveaux)':''),'')}${btn('rdv','Entretiens ('+g.rdv.length+')','')}${btn('eq','Mon équipe',staffOf(zid).length?'':'ghost')}${btn('close','Fermer','ghost')}</div>`;
- MW.panel('Ordinateur du bureau · '+nomLieu(zid),h,{wide:true,onClick:a=>{if(a==='pieces') MWST.site(zid);else if(a==='ann') annoncePanel(zid);else if(a==='cv') cvPanel(zid);else if(a==='rdv') rdvPanel(zid);else if(a==='eq') equipePanel(zid);else MW.closePanel();}});};
+ const h=`<p>Bureau de <b>${esc(nomLieu(zid))}</b> · équipe : ${staffOf(zid).length} · annonces : ${g.ann.length} · CV : ${g.cv.filter(c=>c.statut!=='rejete'&&c.statut!=='embauche').length}${nc?` (${nc} nouveau${nc>1?'x':''})`:''}.</p>${arr?`<p class="mw-soon">Un candidat vous attend pour son entretien !</p>`:''}<div class="mw-btns v">${btn('pieces','Commander des pièces (Pièces Auto Express)')}${btn('ann','Recruter : publier une annonce')}${btn('cv','Trier les CV'+(nc?' ('+nc+' nouveaux)':''),'')}${btn('rdv','Entretiens ('+g.rdv.length+')','')}${btn('eq','Mon équipe',staffOf(zid).length?'':'ghost')}${typeof MWGEST!=='undefined'?btn('gest','Suivi de gestion : voitures rendues, rentabilité, tableau de bord'):''}${btn('close','Fermer','ghost')}</div>`;
+ MW.panel('Ordinateur du bureau · '+nomLieu(zid),h,{wide:true,onClick:a=>{if(a==='pieces') MWST.site(zid);else if(a==='ann') annoncePanel(zid);else if(a==='cv') cvPanel(zid);else if(a==='rdv') rdvPanel(zid);else if(a==='eq') equipePanel(zid);else if(a==='gest') MWGEST.panel(zid,{retour:()=>api.menu(zid)});else MW.closePanel();}});};
 /* ═══ salaires, humeur, absences (chaque matin) ═══ */
 api.dayStep=()=>{if(guest()) return;for(const zid of owned()){const g=G(zid);arrivals(zid);
   const d=MW.S.day,l=staffOf(zid);
@@ -383,6 +385,7 @@ function finishCar(zid,e,c){const g=G(zid);
  if(api.cfg.erreurs===2||(api.cfg.erreurs&&rnd()<pe)){if(api.cfg.erreurs===2?ids.length>=2:(rnd()<.5&&ids.length)){const id=ids[ids.length-1];if(c.done[id]){delete c.done[id];err='oublie';e.errTxt=`${e.nom} a oublié de remonter : ${MWJ.PARTS[id].nom.toLowerCase()}.`;}}
   else{const ex=MWJ.PARTS_LIST.find(p=>!c.done[p.id]&&!ids.includes(p.id)&&c.parts[p.id]&&!c.parts[p.id].na&&p.zone==='capot'&&p.niv<=1&&p.id!=='ampoules');if(ex){c.done[ex.id]=1;err='inutile';e.errTxt=`${e.nom} a changé une pièce inutile (${ex.nom.toLowerCase()}).`;}}}
  c.st.capot=0;c.st.lifted=0;c.st.av=0;c.st.ar=0;sync(c);
+ c.errK=err; /* registre de gestion (js/65) : pièce oubliée ou inutile */
  const job=MWJ.done(c);e.car=null;e.plan=null;e.ph='libre';e.dest=null;e.carry=[];
  if(job){e.stats.voitures++;e.stats.note+=job.note;e.stats.ca=r2(e.stats.ca+job.facture);g.jour.n++;g.jour.ca=r2(g.jour.ca+job.facture);g.jour.notes.push(job.note);
   e.humeur=clamp(e.humeur+(job.note>=4?1.5:job.note<=2?-3:0),0,100);
@@ -426,13 +429,19 @@ function tickReception(zid,e,z){if(e.etat==='absent'||!isOpen()){e.ph='libre';e.
 /* clients des garages tenus par des employés */
 function clients(zid,z){const g=G(zid),l=staffOf(zid),w=l.filter(e=>POSTES[e.poste].work&&e.etat!=='absent');if(!w.length||!isOpen()||absT()<g.next) return;
  const cars=MWJ.jobs().filter(c=>c.zone===zid&&c.staff);const lim=Math.min(z.ponts.length,w.length+1);
- const rec=l.some(e=>POSTES[e.poste].accueil&&e.etat!=='absent'),r=(MWJ.RYTHME&&MWJ.RYTHME[zid])||[10,24];
+ const recE=l.find(e=>POSTES[e.poste].accueil&&e.etat!=='absent'),rec=!!recE,r=(MWJ.RYTHME&&MWJ.RYTHME[zid])||[10,24];
  g.next=absT()+Math.max(6,Math.round(rint(r[0],r[1])*(rec?.8:1.1)*(1-clamp((MW.S.rep||0)/260,0,.3))/Math.sqrt(w.length)));
- if(cars.length>=lim) return;
- const lvf=c=>api.level(zid,c),cap=Math.max(1,...w.map(e=>Math.floor(Math.max(...WORKC.map(k=>e.sk[k]||0)))));
- const near=api.near(zid);
- const c=MWJ.spawn({emp:{id:'staff',zone:zid,niveauxAutorises:Math.min(cap,5),lvf},staff:true,silencieux:true,rend:false,nomesh:!near});
+ const GE=typeof MWGEST!=='undefined'?MWGEST:null; /* js/65 : l'atelier plein limite ce que l'accueil peut apporter */
+ if(cars.length>=lim){if(GE) GE.plein(zid,true);return;}
+ if(GE) GE.plein(zid,false);
+ if(GE&&GE.garantieDue(zid)) return; /* le pont libre est gardé pour un client qui revient sous garantie (js/65) */
+ const near=api.near(zid),c=api.spawnFor(zid,{});
+ if(c&&recE) c.acc=recE.id; /* client accueilli par le réceptionniste (estimation de ce qu'il apporte, js/65) */
  if(c&&rec&&near) MW.toast(`${nomLieu(zid)} : la réceptionniste accueille ${c.client} (${c.marque} ${c.modele}).`,'info');}
+/* fait arriver un client chez l'équipe (o : options de MWJ.spawn en plus, ex. un retour sous garantie) ; null si personne ne travaille */
+api.spawnFor=(zid,o)=>{const w=staffOf(zid).filter(e=>POSTES[e.poste].work&&e.etat!=='absent');if(!w.length) return null;
+ const lvf=c=>api.level(zid,c),cap=Math.max(1,...w.map(e=>Math.floor(Math.max(...WORKC.map(k=>e.sk[k]||0)))));
+ return MWJ.spawn(Object.assign({emp:{id:'staff',zone:zid,niveauxAutorises:Math.min(cap,5),lvf},staff:true,silencieux:true,rend:false,nomesh:!api.near(zid)},o||{}));};
 function patience(zid){for(const c of MWJ.jobs().slice()) if(c.staff&&c.zone===zid&&MWJ.openT()-c.ot0>2200){MWJ.remove(c,true);MW.S.rep=clamp(r2((MW.S.rep||0)-2),0,100);MW.toast(`${c.client} a repris sa ${c.marque} ${c.modele} : trop d'attente chez ${nomLieu(zid)}.`,'warn');}}
 api.tickMin=()=>{if(!MW.S||guest()) return;
  for(const zid of owned()){const g=G(zid),z=zn(zid);if(!z||!z.ponts) continue;if(!g.staff.length&&!g.rdv.length) continue;

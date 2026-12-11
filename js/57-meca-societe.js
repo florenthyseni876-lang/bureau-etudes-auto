@@ -29,7 +29,8 @@
    MWS.dividendes(zid, montant)     verse des dividendes (idem)               MWS.accepter(zid) / MWS.refuser(zid)   réponse à la proposition en attente
    MWS.distribuable(zid)            {benefice, is, deja, dist, payable}       MWS.tax  barèmes ; MWS.isOf(benefice)
    MWS.tick(jour)                   traitement quotidien (prêts, salaires, clôture d'exercice) : appelé à l'événement 'day' (hôte seulement)
-   MWS.panel(zid)                   panneau « Compte du garage »              MWS.dissoudre(zid, produit)  vente du garage : prêt soldé, solde partagé */
+   MWS.panel(zid)                   panneau « Compte du garage » (bouton vers le suivi de gestion, js/65) ; chaque opération émet
+                                    MW.emit('socOp', zid, dx, motif, cat) ;              MWS.dissoudre(zid, produit)  vente du garage : prêt soldé, solde partagé */
 const MWS=(()=>{
 const api={};
 const TAX={chPat:.45,chSal:.22,is1:.15,is2:.25,seuil:42500,pfu:.30,mois:30,exo:360};
@@ -76,6 +77,7 @@ function op(c,dx,motif,cat){
  c.compte=r2(c.compte+dx);
  if(cat==='ca') c.ex.ca=r2(c.ex.ca+dx);else if(cat==='ch') c.ex.ch=r2(c.ex.ch-dx);
  c.ops.push({t:MW.timeStr(),dx:r2(dx),motif,solde:c.compte});while(c.ops.length>30) c.ops.shift();
+ try{MW.emit('socOp',c.zid,r2(dx),motif,cat);}catch(e){console.error(e);} /* suivi de gestion (js/65) : charges par catégorie */
  return c.compte;}
 api.active=()=>{
  try{const e=MWC.employer();if(e&&(e.id==='proprio'||e.id==='patron')&&e.zone){if(get(e.zone)) return e.zone;if(!isGuest()&&ensure(e.zone)) return e.zone;}}catch(x){}
@@ -209,9 +211,11 @@ function html(c){
 api.panel=zid=>{
  const c=get(zid);if(!c){MW.toast("Ce garage n'a pas de société.",'warn');return;}
  panelZ=zid;
- MW.panel('Compte du garage · '+c.nom,html(c)+`<div class="mw-btns">${btn('close','Fermer','ghost')}</div>`,{wide:true,
+ const gest=typeof MWGEST!=='undefined'?btn('gest','Suivi de gestion : voitures rendues, rentabilité, tableau de bord'):'';
+ MW.panel('Compte du garage · '+c.nom,html(c)+`<div class="mw-btns">${gest}${btn('close','Fermer','ghost')}</div>`,{wide:true,
   onClose:()=>{if(panelZ===zid) panelZ=null;},
   onClick:a=>{
+   if(a==='gest'&&typeof MWGEST!=='undefined'){MWGEST.panel(zid);return;} /* js/65 : registre, rentabilité, tableau de bord */
    const rd=id=>{const i=document.getElementById(id);return i?+i.value:0;};
    if(a.startsWith('sal:')){const p=a.slice(4);api.salaire(zid,p,rd('mwSal_'+p));}
    else if(a==='div') api.dividendes(zid,rd('mwDiv'));
