@@ -1286,7 +1286,9 @@ i.gst-bad{background:#8a2a1a}i.gst-warn{background:#a8600a}em.gst-bad{color:#ff7
 .gst-rent .gst-th,.gst-rent .gst-tr{grid-template-columns:minmax(0,1.5fr) 62px 80px 84px 88px 66px 48px minmax(0,1.3fr)}
 .gst-top .gst-th,.gst-top .gst-tr{grid-template-columns:minmax(0,2fr) 60px 80px 80px 74px;cursor:default}
 .gst-tr small.gst-n{display:none}
-.mw-pn.gst .mw-row>b{white-space:nowrap}
+.mw-pn.gst .mw-row>span{flex:0 1 auto;max-width:45%}
+.mw-pn.gst .mw-row>b{flex:1 1 0;min-width:0;text-align:right;overflow-wrap:anywhere} /* texte long (pièces, modèle) : retour à la ligne, jamais de débordement */
+.mw-pn.gst .mw-card>b,.mw-pn.gst .mw-card>small{overflow-wrap:anywhere}
 .gst-cmp .gst-th,.gst-cmp .gst-tr{grid-template-columns:minmax(0,1.6fr) 44px 70px 50px 60px 84px;cursor:default}
 .gst-tr.gst-moi{background:#22385a}
 .gst-grid{stroke-dasharray:3 3;opacity:.5}
@@ -38907,7 +38909,7 @@ function bordHTML(zid,d){
   +kpi('Bénéfice',fmtS(b.benefice),b.benefice>=0?'':'perte',b.benefice>=0?'ok':'bad')+kpi('Voitures rendues',String(b.joueur.n+b.employes.n),'')+'</div>';
  h+='<div class="gst-2"><div class="mw-card"><b>Recettes et charges</b>';
  h+=row('Voitures rendues (atelier)',fmt(b.atelier))+(b.autresRx?row('Autres recettes',fmt(b.autresRx)):'');
- for(const k of Object.keys(CH)) if(b.ch[k]) h+=row(CH[k],'− '+fmt(b.ch[k]));
+ for(const k of Object.keys(CH)) if(b.ch[k]) h+=row(CH[k],'−\u00a0'+fmt(b.ch[k]));
  if(!b.charges) h+='<small>Aucune charge sur la période.</small>';
  h+=row('<b>Bénéfice</b>',fmtS(b.benefice),'gst-tot')+'</div>';
  const tot=b.joueur.ca+b.employes.ca,pj=tot>0?b.joueur.ca/tot:0,ami=isGuest()||isHost()?' et votre ami':'';
@@ -38971,7 +38973,7 @@ function ficheHTML(d,n){
   +row('Temps de travail',dur(x.min))+row("Temps à l'atelier (heures d'ouverture)",dur(x.sejour))+row('Retard',x.retard?dur(x.retard):'à l\'heure')
   +(x.acc?row('Accueilli par',esc(nomDe(d,x.acc))):'')+'</div>';
  h+='<div class="mw-card"><b>Argent</b>'+row('Pièces facturées',fmt(x.pieces))+row("Main-d'œuvre facturée",fmt(x.mo))+row('Facture',fmt(x.facture))
-  +row('Encaissé par le garage',fmt(x.encaisse)+(x.encaisse>x.facture?' (pourboire compris)':''))+row("Coût d'achat des pièces",'− '+fmt(x.achat))
+  +row('Encaissé par le garage',fmt(x.encaisse)+(x.encaisse>x.facture?' (pourboire compris)':''))+row("Coût d'achat des pièces",'−\u00a0'+fmt(x.achat))
   +row('<b>Marge</b>',fmtS(x.marge),'gst-tot')+'</div></div>';
  h+='<div class="mw-card"><b>Client</b>'+row('Note',`${'★'.repeat(x.note)}${'☆'.repeat(5-x.note)} (${x.note}/5)`)
   +row('Erreurs',e.length?esc(e.join(' ; ')):'aucune');
@@ -39011,9 +39013,9 @@ function persHTML(zid,d,qui){
    +`<small>Estimation : avec un accueil, les clients arrivent environ 1,4 fois plus souvent (intervalle × 0,8 au lieu de × 1,1).
    Environ ${pct(PART_ACCUEIL)} des voitures accueillies sont donc des clients « en plus » ; on lui attribue cette part de leur marge,
    réduite du temps où l'atelier était déjà plein (aucun client de plus possible).</small>`;}
- else h+=row('Voitures rendues',String(r.n))+row("Chiffre d'affaires",fmt(r.ca))+row('Pièces posées','− '+fmt(r.achat-r.gar))
-  +(r.gar?row('Retours sous garantie (pièces)','− '+fmt(r.gar)):'')+row('Marge brute',fmtS(r.brut));
- if(!r.player) h+=row('Coût salarial chargé (au prorata)','− '+fmt(r.sal));
+ else h+=row('Voitures rendues',String(r.n))+row("Chiffre d'affaires",fmt(r.ca))+row('Pièces posées','−\u00a0'+fmt(r.achat-r.gar))
+  +(r.gar?row('Retours sous garantie (pièces)','−\u00a0'+fmt(r.gar)):'')+row('Marge brute',fmtS(r.brut));
+ if(!r.player) h+=row('Coût salarial chargé (au prorata)','−\u00a0'+fmt(r.sal));
  h+=row('<b>'+(r.player?'Marge':'Marge nette')+'</b>',fmtS(r.player?r.brut:r.marge),'gst-tot');
  if(!r.player&&r.ca>0) h+=row('Rentabilité',`${pct(r.pctCA)} du CA${isFinite(r.ratio)?' · '+r2(r.ratio).toLocaleString('fr-FR')+' × son coût':''}`);
  h+=`</div><div class="mw-card"><b>${r.recep?'Accueil':'Qualité du travail'}</b>`;

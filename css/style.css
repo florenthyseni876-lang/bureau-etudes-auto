@@ -1279,7 +1279,9 @@ i.gst-bad{background:#8a2a1a}i.gst-warn{background:#a8600a}em.gst-bad{color:#ff7
 .gst-rent .gst-th,.gst-rent .gst-tr{grid-template-columns:minmax(0,1.5fr) 62px 80px 84px 88px 66px 48px minmax(0,1.3fr)}
 .gst-top .gst-th,.gst-top .gst-tr{grid-template-columns:minmax(0,2fr) 60px 80px 80px 74px;cursor:default}
 .gst-tr small.gst-n{display:none}
-.mw-pn.gst .mw-row>b{white-space:nowrap}
+.mw-pn.gst .mw-row>span{flex:0 1 auto;max-width:45%}
+.mw-pn.gst .mw-row>b{flex:1 1 0;min-width:0;text-align:right;overflow-wrap:anywhere} /* texte long (pièces, modèle) : retour à la ligne, jamais de débordement */
+.mw-pn.gst .mw-card>b,.mw-pn.gst .mw-card>small{overflow-wrap:anywhere}
 .gst-cmp .gst-th,.gst-cmp .gst-tr{grid-template-columns:minmax(0,1.6fr) 44px 70px 50px 60px 84px;cursor:default}
 .gst-tr.gst-moi{background:#22385a}
 .gst-grid{stroke-dasharray:3 3;opacity:.5}
