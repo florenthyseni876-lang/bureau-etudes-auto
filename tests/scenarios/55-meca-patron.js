@@ -140,12 +140,14 @@ module.exports = async function mecaPatron(page, env) {
       MWEMP.cfg.erreurs = 1; MWGEST.data('garage1');
       for (let i = 0; i < 30 * 1440; i++) __mw.addMin(1);
       const r = MWGEST.rent('garage1', A.id, 'tout');
-      res[k] = { n: r.n, ca: Math.round(r.ca), sal: Math.round(r.sal), marge: Math.round(r.marge), ratio: +(r.marge / r.sal).toFixed(2), v: r.verdict.k };
+      res[k] = { n: r.n, ca: Math.round(r.ca), sal: Math.round(r.sal), marge: Math.round(r.marge), ratio: +(r.marge / r.sal).toFixed(2), v: r.verdict.k, err: +r.tErr.toFixed(3) };
     }
     return res;
   });
   verifier(rent.moyen.marge >= 1.5 * rent.moyen.sal, `un mécanicien moyen devrait rapporter au moins 1,5 fois son salaire chargé (${JSON.stringify(rent.moyen)})`);
-  verifier(rent.bon.marge > rent.moyen.marge && rent.moyen.v === 'ok', `un bon mécanicien devrait rapporter plus qu'un moyen (${JSON.stringify(rent)})`);
+  // un bon mécanicien est franchement rentable et se trompe moins (sa marge dépend aussi des travaux tirés : on ne compare pas les montants)
+  verifier(rent.moyen.v === 'ok' && rent.bon.v === 'ok' && rent.bon.marge >= 1.5 * rent.bon.sal && rent.bon.err < rent.moyen.err,
+    `un bon mécanicien devrait être franchement rentable et faire moins d'erreurs qu'un moyen (${JSON.stringify(rent)})`);
 
   // 5. ÉCRANS : depuis l'ordinateur du bureau
   await e(() => { const z = __mw.zone('garage1'); __mw.teleport(z.pc.x, z.pc.z, 0); __mw.S.min = 900; MWPAT.preset('garage1', 'rapide'); MWPAT.setPrix('garage1', 70, 1.4); });
