@@ -770,7 +770,8 @@ function frame(t){
  if(t-mapT>(mapOpen?120:260)){mapT=t;drawMini();if(mapOpen) drawBig();updateGuide();}
  /* jeu en pause derrière un panneau : la vue ne bouge plus, on la redessine à 10 images par seconde seulement */
  if(api.paused&&t-rdT<100){emit('tick',dt);return;}rdT=t;
- R.render(sceneObj,cam);
+ /* rendu moderne (js/45p) : en qualité haute, l'image passe par le post-traitement ; sinon rendu direct */
+ if(!(typeof MWRENDU!=='undefined'&&MWRENDU.rendre(R,sceneObj,cam))) R.render(sceneObj,cam);
  if(api.afterRender){try{api.afterRender(R);}catch(e){api.afterRender=null;console.error(e);}} /* [finition] 2e passe : mains et outil au 1er plan */
  emit('tick',dt);}
 
