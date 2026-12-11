@@ -195,6 +195,8 @@ module.exports = async function mecaPolice(page, env) {
       return { a, retro: !!r && r.style.display !== 'none', sirene: __mwpolv.volume() };
     });
     if (!s.a) break;
+    // un renfort peut ne pas trouver de place (ou une voiture coincée être remplacée) : on en rappelle tant qu'il n'y en a pas trois
+    if (s.a.unites < 3) await e(() => __mwpol.renfort());
     s.a.roles.forEach(r => r && vus.roles.add(r));
     vus.max = Math.max(vus.max, s.a.unites);
     vus.barrage = Math.max(vus.barrage, s.a.barrages);
