@@ -48,6 +48,37 @@ module.exports = async function mecaMonde(page, env) {
   verifier(dem.max < 100, `tâche longue de ${dem.max} ms pendant le chargement (maximum 100) ; étapes lentes : ${JSON.stringify(dem.info.longues)}`);
   await monde.installer(page);
 
+  // ── 0 bis : la chaussée devant le studio est de l'asphalte dès l'arrivée (vue de départ, regard horizontal vers l'ouest) ──
+  // Image affichée (copiée juste après le rendu), puis couleur de trois points de la Rue Principale : ni vert dominant (la dalle d'herbe du sol
+  // passait devant la chaussée en vue rasante, sous les lignes blanches), en qualité de départ puis en qualité haute.
+  const chaussee = await e(async () => {
+    const att = ms => new Promise(r => setTimeout(r, ms));
+    __mw.S.min = 12 * 60; __mw.teleport(-26, 9, -Math.PI / 2, 0);
+    const R = __mw.renderer(), rr = R.render, out = {};
+    for (const q of [MWD.Q.level, 'haute']) {
+      if (q !== MWD.Q.level) MWD.setQuality(q, false);
+      await att(600);
+      /* l'image réellement affichée : copiée dans une toile 2D juste après son rendu (le tampon de dessin est encore valide) */
+      const img = await new Promise(res => {
+        R.render = function (sc, cam) {
+          rr.call(R, sc, cam); R.render = rr;
+          const cv = R.domElement, c2 = document.createElement('canvas'); c2.width = cv.width; c2.height = cv.height;
+          const x = c2.getContext('2d'); x.drawImage(cv, 0, 0);
+          res({ x, w: cv.width, h: cv.height, cam: cam.clone() });
+        };
+      });
+      const vert = [];
+      for (const [px0, z] of [[-42, 3.2], [-50, -3.2], [-36, -4.4]]) {
+        const v = new THREE.Vector3(px0, 0.06, z).project(img.cam);
+        const px = Math.round((v.x + 1) / 2 * img.w), py = Math.round((1 - v.y) / 2 * img.h), b = img.x.getImageData(px, py, 1, 1).data;
+        if (b[1] > b[0] + 15 && b[1] > b[2] + 15) vert.push(`(${px0}, ${z}) : ${b[0]},${b[1]},${b[2]}`);
+      }
+      out[q] = vert;
+    }
+    return out;
+  });
+  for (const q in chaussee) verifier(!chaussee[q].length, `chaussée verte (herbe) devant le studio en qualité ${q} : ${chaussee[q].join(' ; ')}`);
+
   // ── 1 à 3 et 5 : analyses statiques ──
   const r = await e(() => {
     MWV.setWant(0, 0); MWV.clear();

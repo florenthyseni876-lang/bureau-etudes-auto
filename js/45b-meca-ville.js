@@ -14,7 +14,7 @@ const FACES={N:{nx:0,nz:-1},S:{nx:0,nz:1},W:{nx:-1,nz:0},E:{nx:1,nz:0}};
 const H={FACES};D.H=H;
 
 /* ═══════ Sol, routes, trottoirs ═══════ */
-core('grass').box(1400,.2,1400,0,-.1,0);
+core('sol').box(1400,.2,1400,0,-.1,0);   /* [monde] matière « sol » : décalage de profondeur positif (voir js/45) */
 const segZ=gaps(RZ,7,-E,E),segX=gaps(RX,7,-E,E),segXs=gaps(RX,10,-E,E);
 for(const r of RX) for(const [a,b] of segZ) core('asph').box(14,.05,b-a,r,.025,(a+b)/2);
 for(const r of RZ) for(const [a,b] of segX) core('asph').box(b-a,.05,14,(a+b)/2,.025,r);
