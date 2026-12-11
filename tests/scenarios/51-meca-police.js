@@ -182,7 +182,9 @@ module.exports = async function mecaPolice(page, env) {
     "ne pas s'arrêter n'aggrave pas l'affaire (refus d'obtempérer)", 40000);
   await attendre(1500);
   await capture('04-poursuite');
-  await e(() => __mwpol.niveau(4));   // trois voitures coordonnées (niveau 4) et un barrage
+  // niveau 4 : trois voitures coordonnées et un barrage. Les renforts arrivent normalement un par un (toutes les 9 s) ; pour que le test
+  // ne dépende pas de la vitesse de la machine, les deux renforts sont appelés tout de suite (MWPOL.renfort)
+  await e(() => { __mwpol.niveau(4); for (let k = 0; k < 4 && __mwpol.etat().affaire && __mwpol.etat().affaire.unites < 3; k++) __mwpol.renfort(); });
   const vus = { roles: new Set(), max: 0, barrage: 0, retro: false, sirene: 0 };
   // au moins 14 relevés ; on prolonge (jusqu'à 40) tant que tout n'a pas été vu : sur une machine lente, le temps de jeu avance moins vite
   for (let i = 0; i < 40; i++) {

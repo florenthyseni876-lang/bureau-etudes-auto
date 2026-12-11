@@ -35622,6 +35622,7 @@ window.__mwpolia = MWPOLIA;
                                         opts.niveau : niveau de départ ; pendant une affaire, l'infraction s'y ajoute
    MWPOL.flashRadar(infraction, radar, enAffaire)   un radar a flashé le joueur (js/62i) : avis par courrier, alerte d'une patrouille
    MWPOL.niveau(n)                      impose le niveau de recherche de l'affaire en cours (tests, mode administrateur)
+   MWPOL.renfort()                      envoie tout de suite une voiture de plus sur l'affaire en cours (tests, mode administrateur)
    MWPOL.etat()                         {points, suspendu, affaire:{phase, niveau, vu, zone, unites, barrages, infractions, t, origine ('temoin' :
                                         une unité a vu l'infraction, 'scene' : patrouille surgie derrière, 'radar', 'appel', 'choc', 'controle',
                                         'ordre' : MWPOL.declencher)}, unites, avis,
@@ -35910,6 +35911,17 @@ const MWPOL = (() => {
     if (!affaire) return false;
     while (affaire.niveau < n) monter('ordre du centre de commandement');
     if (affaire.niveau > 1 && affaire.phase === 'sommation') affaire.phase = 'poursuite';
+    return true;
+  };
+
+  /* renfort immédiat (tests, mode administrateur) : une voiture arrive par la route, derrière le joueur si possible ; le rythme normal
+     des renforts (un toutes les 9 s, selon le niveau) n'est pas changé */
+  api.renfort = function () {
+    if (!affaire) return false;
+    const p = MWPOLIA.joueur();
+    const u = MWPOLIA.envoyer(p.x, p.z, { derriere: true }) || MWPOLIA.envoyer(p.x, p.z, {});
+    if (!u) return false;
+    MWPOLIA.engager(affaire, u);
     return true;
   };
 
