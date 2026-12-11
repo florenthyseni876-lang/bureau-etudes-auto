@@ -25,14 +25,14 @@ module.exports = async function mecaVirageTactile(page, env, contexte) {
   // 1. tableau vitesse / cap, pied au plancher, volant à fond (clavier)
   const tableau = await e(() => {
     const P = __mwphys;
-    const ligne = (id, v0, aides) => {
+    const ligne = (id, v0, aides, volant = 1) => {
       const p = P.specModele(id);
       const s = P.state(0, 0, 0);
       s.u = v0 / 3.6;
       const points = [];
       let vMin = s.u;
       for (let i = 1; i <= 400; i++) {
-        P.step(s, p, { gaz: 1, volant: 1, frein: false, aides }, 0.01);
+        P.step(s, p, { gaz: 1, volant, frein: false, aides }, 0.01);
         vMin = Math.min(vMin, s.u);
         if (i % 100 === 0) points.push({ kmh: s.u * 3.6, cap: Math.abs(s.ry) * 180 / Math.PI });
       }
@@ -42,10 +42,14 @@ module.exports = async function mecaVirageTactile(page, env, contexte) {
     for (const id of ['p206', 'golf7', 'bmw320d']) {
       for (const v0 of [0, 20, 50]) lignes.push(ligne(id, v0, true));
     }
+    /* l'anti-patinage : comparé sans aides au demi-volant (les pneus ont de la marge : l'aide ne doit presque rien coûter),
+       et volant à fond (sans aides, la traction part tout droit en sous-virage : plus vite, mais elle tourne moins) */
     const sansAides = ligne('p206', 0, false);
+    const demiAvec = ligne('p206', 0, true, 0.5);
+    const demiSans = ligne('p206', 0, false, 0.5);
     const rayons = {};
     for (const id of ['p206', 'golf7', 'bmw320d']) rayons[id] = P.simulerRayon(P.specModele(id), 5 / 3.6);
-    return { lignes, sansAides, rayons };
+    return { lignes, sansAides, demiAvec, demiSans, rayons };
   });
   for (const l of tableau.lignes) {
     const fin = l.points[3];
@@ -53,9 +57,15 @@ module.exports = async function mecaVirageTactile(page, env, contexte) {
     verifier(l.vMin > l.v0 - 1.5 && fin.kmh > l.v0 + (l.v0 >= 50 ? 8 : 12) && fin.cap > 90,
       `${l.id} depuis ${l.v0} km/h, pied au plancher et volant à fond : ${texte} (la voiture doit accélérer et tourner)`);
   }
-  const avec = tableau.lignes[0].points[3].kmh;
-  verifier(avec > tableau.sansAides.points[3].kmh * 0.9,
-    `l'anti-patinage coupe trop la 206 au départ braqué (${avec.toFixed(0)} km/h contre ${tableau.sansAides.points[3].kmh.toFixed(0)} sans aides)`);
+  const demiA = tableau.demiAvec.points[3];
+  const demiS = tableau.demiSans.points[3];
+  verifier(demiA.kmh > demiS.kmh * 0.92,
+    `l'anti-patinage coupe trop la 206 au demi-volant (${demiA.kmh.toFixed(0)} km/h contre ${demiS.kmh.toFixed(0)} sans aides)`);
+  const fondA = tableau.lignes[0].points[3];
+  const fondS = tableau.sansAides.points[3];
+  verifier(fondA.cap > fondS.cap && fondA.kmh > 25,
+    `volant à fond, la 206 aidée doit accélérer et tourner plus que sans aides (${fondA.kmh.toFixed(0)} km/h ${fondA.cap.toFixed(0)}° contre ` +
+    `${fondS.kmh.toFixed(0)} km/h ${fondS.cap.toFixed(0)}°)`);
   for (const [id, r] of Object.entries(tableau.rayons)) {
     verifier(r > 4.8 && r < 5.9, `${id} : rayon de braquage au pas ${r.toFixed(2)} m (attendu 5 à 5,6 m environ)`);
   }
