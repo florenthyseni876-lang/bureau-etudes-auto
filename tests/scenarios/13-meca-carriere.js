@@ -86,7 +86,7 @@ module.exports = async function mecaCarriere(page, env) {
   await attendreCondition(page, () => MWC.employer().id === 'ventoux', "l'entretien réussi n'embauche pas chez Ventoux");
   await fermer();
   const ev = await poste();
-  verifier(ev.zone === 'garage2' && ev.paie === 'mois' && ev.salaire > 1000 && ev.sem === ev.salaire, `employeur Ventoux inattendu : ${JSON.stringify(ev)}`);
+  verifier(ev.zone === 'garage2' && ev.paie === 'mois' && ev.salaire >= 500 && ev.part >= .4 && ev.sem === ev.salaire, `employeur Ventoux inattendu : ${JSON.stringify(ev)}`);
   verifier(await page.evaluate(() => MWC.payFor({ facture: 500, mainOeuvre: 200 })) === 20, 'la prime de rendement des salariés (10 % de la main-d\'œuvre) est incorrecte');
 
   // 6. paie à la semaine : tous les 7 jours de jeu
