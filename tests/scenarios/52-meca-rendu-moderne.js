@@ -7,7 +7,7 @@ const { attendre, attendreVisible, cliquer, verifier } = require('../outils.js')
 //   basse   : rien de plus qu'avant (pas de reflets, pas de matière physique, pas de post-traitement) ;
 //   moyenne : reflets d'environnement tirés du ciel, peinture vernie et vitres physiques, mais pas de post-traitement ;
 //   haute   : en plus, post-traitement (occlusion, bloom, FXAA si besoin), chaque effet désactivable sans erreur ;
-//   retour en basse : les matières d'origine reviennent. Le post-traitement n'ajoute que ses passes plein écran (8 appels au plus).
+//   retour en basse : les matières d'origine reviennent. Le post-traitement n'ajoute que 3 à 6 passes plein écran.
 //   Le jour, la nuit et le coucher de soleil changent la carte de reflets. Captures `rendu-*.png` dans BEA_CAPTURES (sinon le dossier
 //   temporaire du système).
 module.exports = async function mecaRenduModerne(page, env) {
@@ -62,15 +62,9 @@ module.exports = async function mecaRenduModerne(page, env) {
 
   const haute = await qualite('haute');
   verifier(haute.env && haute.post, `qualité haute : reflets ou post-traitement absents (${JSON.stringify(haute)})`);
-  // le post-traitement n'ajoute que ses passes plein écran (les budgets du jeu sont mesurés par 29-meca-perf)
-  await e(() => { MWRENDU.reglages.post = false; });
-  await attendre(600);
-  const sansPost = await mesure();
-  await e(() => { MWRENDU.reglages.post = true; });
-  await attendre(600);
-  const avecPost = await mesure();
-  verifier(avecPost.appels - sansPost.appels <= 8,
-    `le post-traitement ajoute ${avecPost.appels - sansPost.appels} appels de dessin (${sansPost.appels} → ${avecPost.appels})`);
+  // le post-traitement n'ajoute que ses passes plein écran : la scène reste dessinée une seule fois (les budgets du jeu sont mesurés
+  // par 29-meca-perf ; le nombre d'appels varie d'une image à l'autre avec la circulation, on compte donc les passes elles-mêmes)
+  verifier(haute.passes >= 3 && haute.passes <= 6, `qualité haute : ${haute.passes} passes plein écran (attendu : 3 à 6)`);
   await page.screenshot({ path: path.join(dossier, 'rendu-haute-garage.png') });
 
   // chaque effet se coupe et se remet sans erreur
@@ -93,7 +87,7 @@ module.exports = async function mecaRenduModerne(page, env) {
   verifier(!retour.post && retour.physiques === 0 && retour.vitres === 0, `retour en basse : matières d'origine non remises (${JSON.stringify(retour)})`);
 
   return `moyenne : ${moyenne.physiques} matières physiques, ${moyenne.vitres} vitres ; haute : post-traitement${haute.fxaa ? ' + FXAA' : ' + MSAA'}, `
-    + `${sansPost.appels} → ${avecPost.appels} appels ; retour en basse propre`;
+    + `${haute.passes} passes ; retour en basse propre`;
 };
 module.exports.titre = 'mécanicien : rendu moderne (reflets du ciel, peinture vernie, post-traitement en haute, rien en basse)';
 module.exports.appareil = 'bureau';

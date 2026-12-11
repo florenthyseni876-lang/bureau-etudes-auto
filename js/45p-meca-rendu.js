@@ -32,7 +32,7 @@
    MWRENDU.qualite(niveau)        applique la qualité 'basse' | 'moyenne' | 'haute' (matières, reflets, post-traitement)
    MWRENDU.reglages               interrupteurs {post, ao, bloom, fxaa} (vrai par défaut) ; MWRENDU.reglages.post = false coupe tout
    MWRENDU.env()                  texture de reflets en cours (ou null) ; MWRENDU.etat() résumé pour les tests (cleEnv : état du ciel
-                                  de la dernière carte de reflets) */
+                                  de la dernière carte de reflets ; passes : passes plein écran de la dernière image) */
 const MWRENDU = (() => {
   const T = THREE;
   const api = {};
@@ -204,7 +204,7 @@ const MWRENDU = (() => {
   }
 
   /* ═══════════ 4. Post-traitement (haute) ═══════════ */
-  const post = { pret: false, scene: null, quad: null, cam: null, rt: null, ao: null, b1: null, b2: null, mats: null, taille: new T.Vector2() };
+  const post = { passes: 0, pret: false, scene: null, quad: null, cam: null, rt: null, ao: null, b1: null, b2: null, mats: null, taille: new T.Vector2() };
 
   const VERTEX = 'varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = vec4( position.xy, 0.0, 1.0 ); }';
 
@@ -608,6 +608,7 @@ const MWRENDU = (() => {
   }
 
   function passe(m, cible) {
+    post.passes++;
     post.quad.material = m;
     R.setRenderTarget(cible);
     R.render(post.scene, post.cam);
@@ -635,6 +636,7 @@ const MWRENDU = (() => {
     ajusterTailles();
     const M = post.mats, nuit = MWD.ciel ? MWD.ciel().uniforms.uK.value.x : 0;
     const avant = R.getRenderTarget(), ar = R.info.autoReset;
+    post.passes = 0;
     /* la scène, une seule fois, en couleurs linéaires étendues (three.js n'applique pas le tone mapping dans une cible) */
     R.setRenderTarget(post.rt);
     R.render(scene, cam);
@@ -698,6 +700,6 @@ const MWRENDU = (() => {
   });
 
   api.etat = () => ({ niveau, post: niveau === 'haute' && reglages.post && post.pret, env: !!api.env(), variantes: variantes.size,
-    fxaa: !!post.fxaa, cleEnv: env.cle });
+    fxaa: !!post.fxaa, cleEnv: env.cle, passes: post.passes });
   return api;
 })();
