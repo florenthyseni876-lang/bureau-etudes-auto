@@ -146,7 +146,9 @@ module.exports = async function mecaAmbiance(page, env) {
   verifier(arret.etouffement.frequence <= 800 && arret.etouffement.gain < aPied.etouffement.gain * 0.7,
     `au volant : extérieur non étouffé (${JSON.stringify(arret.etouffement)}, à pied ${JSON.stringify(aPied.etouffement)})`);
   await page.keyboard.down('z');
-  await attendreCondition(page, () => Math.abs(__mw.playerCar().speed) > 25, "la voiture n'atteint pas 90 km/h", 25000);
+  // la Golf TDI de départ met une dizaine de secondes de jeu pour atteindre 90 km/h ; sur le rendu logiciel de test, le temps du jeu
+  // avance deux à trois fois moins vite que l'horloge : on laisse donc 60 s
+  await attendreCondition(page, () => Math.abs(__mw.playerCar().speed) > 25, "la voiture n'atteint pas 90 km/h", 60000);
   await attendre(600);
   const vite = await e(() => ({ s: __mwamb.etat(), v: __mw.playerCar().speed }));
   await page.keyboard.up('z');
