@@ -1,7 +1,9 @@
 'use strict';
 const { attendre, verifier, attendreCondition } = require('../outils.js');
 
-// Mode Mécanicien (tourner et accélérer en même temps, plainte du joueur) : sur téléphone en paysage.
+// Mode Mécanicien (tourner et accélérer en même temps ; « la voiture ne braque pas ») : sur téléphone en paysage.
+// 1 bis. Golf IV de départ au clavier : rayon maximal à 10, 30, 50 et 80 km/h, roues qui braquent en 0,2 s, demi-tour à 50 km/h,
+//    coup de volant franc à 130 km/h sans tête-à-queue.
 // 1. physique : 206 HDi 70 de série, Golf 7 et propulsion, pied au plancher et volant à fond, depuis 0, 20 et 50 km/h :
 //    la voiture démarre toujours (avant : une traction braquée à fond restait sur place), prend de la vitesse et tourne ;
 //    l'anti-patinage ne coûte presque rien quand les pneus tiennent ; rayon de braquage au pas réaliste (5 à 5,6 m) ;
@@ -23,14 +25,14 @@ module.exports = async function mecaVirageTactile(page, env, contexte) {
   // 1. tableau vitesse / cap, pied au plancher, volant à fond (clavier)
   const tableau = await e(() => {
     const P = __mwphys;
-    const ligne = (id, v0, aides) => {
+    const ligne = (id, v0, aides, volant = 1) => {
       const p = P.specModele(id);
       const s = P.state(0, 0, 0);
       s.u = v0 / 3.6;
       const points = [];
       let vMin = s.u;
       for (let i = 1; i <= 400; i++) {
-        P.step(s, p, { gaz: 1, volant: 1, frein: false, aides }, 0.01);
+        P.step(s, p, { gaz: 1, volant, frein: false, aides }, 0.01);
         vMin = Math.min(vMin, s.u);
         if (i % 100 === 0) points.push({ kmh: s.u * 3.6, cap: Math.abs(s.ry) * 180 / Math.PI });
       }
@@ -40,23 +42,81 @@ module.exports = async function mecaVirageTactile(page, env, contexte) {
     for (const id of ['p206', 'golf7', 'bmw320d']) {
       for (const v0 of [0, 20, 50]) lignes.push(ligne(id, v0, true));
     }
+    /* l'anti-patinage : comparé sans aides au demi-volant (les pneus ont de la marge : l'aide ne doit presque rien coûter),
+       et volant à fond (sans aides, la traction part tout droit en sous-virage : plus vite, mais elle tourne moins) */
     const sansAides = ligne('p206', 0, false);
+    const demiAvec = ligne('p206', 0, true, 0.5);
+    const demiSans = ligne('p206', 0, false, 0.5);
     const rayons = {};
     for (const id of ['p206', 'golf7', 'bmw320d']) rayons[id] = P.simulerRayon(P.specModele(id), 5 / 3.6);
-    return { lignes, sansAides, rayons };
+    return { lignes, sansAides, demiAvec, demiSans, rayons };
   });
   for (const l of tableau.lignes) {
     const fin = l.points[3];
     const texte = l.points.map((q, i) => `${i + 1} s : ${q.kmh.toFixed(0)} km/h ${q.cap.toFixed(0)}°`).join(', ');
-    verifier(l.vMin > l.v0 - 1.5 && fin.kmh > l.v0 + 20 && fin.cap > 45,
+    verifier(l.vMin > l.v0 - 1.5 && fin.kmh > l.v0 + (l.v0 >= 50 ? 8 : 12) && fin.cap > 90,
       `${l.id} depuis ${l.v0} km/h, pied au plancher et volant à fond : ${texte} (la voiture doit accélérer et tourner)`);
   }
-  const avec = tableau.lignes[0].points[3].kmh;
-  verifier(avec > tableau.sansAides.points[3].kmh * 0.9,
-    `l'anti-patinage coupe trop la 206 au départ braqué (${avec.toFixed(0)} km/h contre ${tableau.sansAides.points[3].kmh.toFixed(0)} sans aides)`);
+  const demiA = tableau.demiAvec.points[3];
+  const demiS = tableau.demiSans.points[3];
+  verifier(demiA.kmh > demiS.kmh * 0.92,
+    `l'anti-patinage coupe trop la 206 au demi-volant (${demiA.kmh.toFixed(0)} km/h contre ${demiS.kmh.toFixed(0)} sans aides)`);
+  const fondA = tableau.lignes[0].points[3];
+  const fondS = tableau.sansAides.points[3];
+  verifier(fondA.cap > fondS.cap && fondA.kmh > 25,
+    `volant à fond, la 206 aidée doit accélérer et tourner plus que sans aides (${fondA.kmh.toFixed(0)} km/h ${fondA.cap.toFixed(0)}° contre ` +
+    `${fondS.kmh.toFixed(0)} km/h ${fondS.cap.toFixed(0)}°)`);
   for (const [id, r] of Object.entries(tableau.rayons)) {
     verifier(r > 4.8 && r < 5.9, `${id} : rayon de braquage au pas ${r.toFixed(2)} m (attendu 5 à 5,6 m environ)`);
   }
+
+  // 1 bis. braquage franc au clavier (plainte « la voiture ne braque pas ») : Golf IV de départ, vitesse tenue, volant à fond
+  const braquage = await e(() => {
+    const P = __mwphys;
+    const p = P.specModele('golf4');
+    const tenir = (kmh) => {
+      const s = P.state(0, 0, 0);
+      s.u = kmh / 3.6;
+      let t = 0;
+      let demi = null;
+      let t90 = null;
+      const angles = [];
+      while (t < 25) {
+        const gaz = s.u < kmh / 3.6 ? 1 : s.u > kmh / 3.6 + 0.3 ? -0.15 : 0.2;
+        P.step(s, p, { gaz, volant: -1, frein: false, aides: true }, 0.01);
+        t += 0.01;
+        angles.push([t, Math.abs(s.steer)]);
+        if (demi == null && Math.abs(s.ry) >= Math.PI) demi = t;
+        if (demi != null && t > demi + 0.5) break;
+      }
+      const fin = angles[angles.length - 1][1];
+      t90 = angles.find((q) => q[1] >= 0.9 * fin)[0];
+      const v = Math.hypot(s.u, s.w);
+      return { kmh, rayon: v / Math.abs(s.r), g: v * Math.abs(s.r) / 9.81, demi, t90 };
+    };
+    /* coup de volant franc à 130 km/h (gauche 0,6 s, droite 0,6 s, puis lâché) : la voiture se rattrape seule */
+    const coup = (() => {
+      const s = P.state(0, 0, 0);
+      s.u = 130 / 3.6;
+      let wMax = 0;
+      for (let t = 0; t < 6; t += 0.01) {
+        P.step(s, p, { gaz: 0.5, volant: t < 0.6 ? -1 : t < 1.2 ? 1 : 0, frein: false, aides: true }, 0.01);
+        wMax = Math.max(wMax, Math.abs(s.w));
+      }
+      return { wMax, rFinal: Math.abs(s.r) };
+    })();
+    return { mesures: [10, 30, 50, 80].map(tenir), coup };
+  });
+  const RAYON_MAXI = { 10: 5.6, 30: 11, 50: 28, 80: 75 };
+  for (const m of braquage.mesures) {
+    verifier(m.rayon <= RAYON_MAXI[m.kmh], `Golf IV à ${m.kmh} km/h, volant à fond : rayon ${m.rayon.toFixed(1)} m (au plus ${RAYON_MAXI[m.kmh]} m attendu)`);
+    verifier(m.t90 <= 0.2, `Golf IV à ${m.kmh} km/h : les roues mettent ${m.t90.toFixed(2)} s à braquer (0,2 s au plus)`);
+  }
+  const m50 = braquage.mesures[2];
+  verifier(m50.demi && m50.demi <= 6.5, `Golf IV : demi-tour à 50 km/h en ${m50.demi ? m50.demi.toFixed(1) : '> 25'} s (6,5 s au plus)`);
+  verifier(braquage.coup.wMax < 3 && braquage.coup.rFinal < 0.05,
+    `coup de volant à 130 km/h : dérive ${braquage.coup.wMax.toFixed(1)} m/s, lacet final ${braquage.coup.rFinal.toFixed(2)} rad/s ` +
+    '(la voiture doit se rattraper)');
 
   // en jeu : la voiture de départ posée dans un grand champ de Valcombe (braquée à fond, elle décrit un cercle de 10 à 30 m)
   await e(() => {
@@ -149,7 +209,9 @@ module.exports = async function mecaVirageTactile(page, env, contexte) {
     `à la manette, stick à fond + gâchette : ${manette.kmh.toFixed(0)} km/h et ${manette.cap.toFixed(0)}° après 3 s`);
 
   const t206 = tableau.lignes[0].points.map((q) => `${q.kmh.toFixed(0)} km/h ${q.cap.toFixed(0)}°`).join(' → ');
-  return `206 depuis l'arrêt, braquée : ${t206} ; rayon au pas ${tableau.rayons.p206.toFixed(1)} m ; en jeu après 3 s : tactile ` +
+  const rayons = braquage.mesures.map((m) => `${m.kmh} km/h ${m.rayon.toFixed(1)} m`).join(', ');
+  return `Golf IV volant à fond : ${rayons}, demi-tour à 50 km/h en ${m50.demi.toFixed(1)} s ; ` +
+    `206 depuis l'arrêt, braquée : ${t206} ; rayon au pas ${tableau.rayons.p206.toFixed(1)} m ; en jeu après 3 s : tactile ` +
     `${tactile.kmh.toFixed(0)} km/h ${tactile.cap.toFixed(0)}°, clavier ${clavier.kmh.toFixed(0)} km/h ${clavier.cap.toFixed(0)}°, ` +
     `manette ${manette.kmh.toFixed(0)} km/h ${manette.cap.toFixed(0)}°`;
 };

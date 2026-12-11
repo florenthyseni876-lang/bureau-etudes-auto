@@ -7502,6 +7502,7 @@ const MWPHYS = (() => {
   const G = 9.81;
   const MOTRICITE = 1.15;
   const COUPURE_MAXI = 0.35;   /* l'anti-patinage ne retire jamais plus de 35 % de la demande du pied */
+  const VIRAGE_VISE = 0.88;    /* volant à fond, la voiture tire 88 % de son adhérence latérale (au-delà des 25 km/h environ) */
   const api = {};
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   const lerp = (a, b, t) => a + (b - a) * t;
@@ -7628,7 +7629,7 @@ const MWPHYS = (() => {
     const cible = clamp(entree.volant, -1, 1);
     const actuel = s.volant || 0;
     const revient = Math.abs(cible) < Math.abs(actuel) || cible * actuel < 0;
-    const vitesse = revient ? 7 : 3.4;
+    const vitesse = revient ? 9 : 6;   /* pleine butée en 0,17 s au clavier, retour en 0,11 s */
     s.volant = actuel + clamp(cible - actuel, -vitesse * h, vitesse * h);
   }
 
@@ -7663,6 +7664,16 @@ const MWPHYS = (() => {
   /* glisse réelle d'un essieu : 0 tant que l'angle de dérive reste sous la saturation des pneus, 1 bien au-delà */
   const glisseEssieu = (alpha, raideur, mu) => clamp((Math.abs(alpha) * raideur / mu - 1) / 0.6, 0, 1);
 
+  /* angle maxi des roues (rad) à la vitesse v (m/s) : minimum doux entre la butée et l'angle « au bord de l'adhérence » */
+  function angleBraquage(p, v) {
+    const ayVise = VIRAGE_VISE * p.mu * G;
+    const k = VIRAGE_VISE;
+    /* écart de dérive avant − arrière au virage visé (pneus en tanh : α = μ/raideur · atanh(k)) */
+    const ecartDerive = p.mu / p.raideur * 0.5 * Math.log((1 + k) / (1 - k)) * (1 - 1 / p.sousVirage);
+    const auBord = p.WB * ayVise / Math.max(0.5, v * v) + ecartDerive;
+    return Math.pow(Math.pow(p.deltaMax, -4) + Math.pow(auBord, -4), -0.25);
+  }
+
   /* un sous-pas d'intégration (h court : 4 ms) */
   function sousPas(s, p, entree, h) {
     const u = s.u;
@@ -7670,10 +7681,10 @@ const MWPHYS = (() => {
     const sens = u >= -0.2 ? 1 : -1;
     const aides = entree.aides !== false;
 
-    /* braquage : butée géométrique à l'arrêt (rayon réel), puis angle réduit avec la vitesse pour qu'à pleine butée
-       l'accélération latérale visée reste un peu sous l'adhérence (≈ 85 %) : on tourne fort sans décrocher */
-    const vBraquage2 = 0.85 * p.mu * G * p.WB / p.deltaMax;
-    const deltaMax = p.deltaMax / (1 + vitesseAbs * vitesseAbs / vBraquage2);
+    /* braquage : pleine butée géométrique (rayon réel) tant qu'elle reste sous l'adhérence (jusque vers 25 km/h), puis l'angle
+       qui donne VRAIMENT ≈ 88 % de l'adhérence en virage : celui de la trajectoire (WB / R) plus l'écart de dérive des pneus
+       avant et arrière (le sous-virage) ; sans cet écart, à 80 km/h la voiture ne tirait que 0,55 g volant à fond */
+    const deltaMax = angleBraquage(p, vitesseAbs);
     suivreVolant(s, entree, h);
     const cible = -s.volant * deltaMax;
     const pas = (Math.abs(cible) < Math.abs(s.steer) ? 4.5 : 3) * h / (1 + vitesseAbs / 25);
@@ -19229,8 +19240,11 @@ D.plaque=(w,h,x,y,z,ry,draw,texW)=>{
 D.canvasTex=(w,h,fn)=>{const c=canv(w,h);fn(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;t.userData={lin:1};return t;};
 
 /* ═══════════ Matériaux ═══════════ */
+/* sol : herbe des grandes dalles de sol (ville, monde) avec un décalage de profondeur POSITIF : toujours repoussée derrière ce qui est posé
+   dessus (chaussées à 5 cm). Sans lui, en vue rasante, les très grands triangles de la dalle et de la chaussée se départageaient mal (rendu
+   logiciel surtout) et la rue s'affichait en herbe sous ses lignes blanches. */
 const MDEF={
- asph:{map:'asph',ts:8,recv:1},grassB:{map:'grass',ts:6,recv:1,poly:-1},concB:{map:'conc',ts:4,cast:1,recv:1,poly:-1},asphB:{map:'asph',ts:8,recv:1,poly:-1},walk:{map:'walk',ts:3,recv:1},paving:{map:'paving',ts:2.4,recv:1},
+ asph:{map:'asph',ts:8,recv:1},sol:{map:'grass',ts:6,recv:1,poly:2},grassB:{map:'grass',ts:6,recv:1,poly:-1},concB:{map:'conc',ts:4,cast:1,recv:1,poly:-1},asphB:{map:'asph',ts:8,recv:1,poly:-1},walk:{map:'walk',ts:3,recv:1},paving:{map:'paving',ts:2.4,recv:1},
  plaster:{map:'plaster',ts:4,cast:1,recv:1},brick:{map:'brick',ts:2.4,cast:1,recv:1},stone:{map:'stone',ts:3,cast:1,recv:1},conc:{map:'conc',ts:4,cast:1,recv:1},
  tiles:{map:'tiles',ts:2,cast:1,recv:1,side:2},roofflat:{map:'roofflat',ts:4,cast:1,recv:1},
  floorconc:{map:'floorconc',ts:6,recv:1},floortile:{map:'floortile',ts:4.8,recv:1},epoxy:{map:'epoxy',ts:5,recv:1},ceil:{map:'ceil',ts:2.4,recv:1},
@@ -20793,7 +20807,7 @@ const FACES={N:{nx:0,nz:-1},S:{nx:0,nz:1},W:{nx:-1,nz:0},E:{nx:1,nz:0}};
 const H={FACES};D.H=H;
 
 /* ═══════ Sol, routes, trottoirs ═══════ */
-core('grass').box(1400,.2,1400,0,-.1,0);
+core('sol').box(1400,.2,1400,0,-.1,0);   /* [monde] matière « sol » : décalage de profondeur positif (voir js/45) */
 const segZ=gaps(RZ,7,-E,E),segX=gaps(RX,7,-E,E),segXs=gaps(RX,10,-E,E);
 for(const r of RX) for(const [a,b] of segZ) core('asph').box(14,.05,b-a,r,.025,(a+b)/2);
 for(const r of RZ) for(const [a,b] of segX) core('asph').box(b-a,.05,14,(a+b)/2,.025,r);
@@ -23055,7 +23069,7 @@ const MWRA = (() => {
     id: 'monde', box: [-1800, -1750, 2290, 1840], big: true, cityHidden: true,
     build: function* (U) {
       const W = MWR.WORLD;
-      D.B('core', 'grass').box(W.x1 - W.x0 + 100, 0.2, W.z1 - W.z0 + 100, (W.x0 + W.x1) / 2, -0.22, (W.z0 + W.z1) / 2, 0xc8e0a8);
+      D.B('core', 'sol').box(W.x1 - W.x0 + 100, 0.2, W.z1 - W.z0 + 100, (W.x0 + W.x1) / 2, -0.22, (W.z0 + W.z1) / 2, 0xc8e0a8);
       yield;
     },
   });

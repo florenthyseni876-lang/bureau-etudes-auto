@@ -201,8 +201,11 @@ D.plaque=(w,h,x,y,z,ry,draw,texW)=>{
 D.canvasTex=(w,h,fn)=>{const c=canv(w,h);fn(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;t.userData={lin:1};return t;};
 
 /* ═══════════ Matériaux ═══════════ */
+/* sol : herbe des grandes dalles de sol (ville, monde) avec un décalage de profondeur POSITIF : toujours repoussée derrière ce qui est posé
+   dessus (chaussées à 5 cm). Sans lui, en vue rasante, les très grands triangles de la dalle et de la chaussée se départageaient mal (rendu
+   logiciel surtout) et la rue s'affichait en herbe sous ses lignes blanches. */
 const MDEF={
- asph:{map:'asph',ts:8,recv:1},grassB:{map:'grass',ts:6,recv:1,poly:-1},concB:{map:'conc',ts:4,cast:1,recv:1,poly:-1},asphB:{map:'asph',ts:8,recv:1,poly:-1},walk:{map:'walk',ts:3,recv:1},paving:{map:'paving',ts:2.4,recv:1},
+ asph:{map:'asph',ts:8,recv:1},sol:{map:'grass',ts:6,recv:1,poly:2},grassB:{map:'grass',ts:6,recv:1,poly:-1},concB:{map:'conc',ts:4,cast:1,recv:1,poly:-1},asphB:{map:'asph',ts:8,recv:1,poly:-1},walk:{map:'walk',ts:3,recv:1},paving:{map:'paving',ts:2.4,recv:1},
  plaster:{map:'plaster',ts:4,cast:1,recv:1},brick:{map:'brick',ts:2.4,cast:1,recv:1},stone:{map:'stone',ts:3,cast:1,recv:1},conc:{map:'conc',ts:4,cast:1,recv:1},
  tiles:{map:'tiles',ts:2,cast:1,recv:1,side:2},roofflat:{map:'roofflat',ts:4,cast:1,recv:1},
  floorconc:{map:'floorconc',ts:6,recv:1},floortile:{map:'floortile',ts:4.8,recv:1},epoxy:{map:'epoxy',ts:5,recv:1},ceil:{map:'ceil',ts:2.4,recv:1},
