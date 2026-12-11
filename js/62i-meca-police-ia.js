@@ -1,8 +1,9 @@
 'use strict';
 /* ─────────── Mode « Mécanicien » — POLICE : INTELLIGENCE (présence, regard, poursuite, recherche) ───────────
-   Présence : des patrouilles roulent dans la circulation partout autour du joueur (centre-ville, routes des régions, autoroute),
-   sur le graphe de MWPOLR ; leur nombre suit la qualité graphique et la fluidité mesurée (moins de patrouilles si les images
-   ralentissent). Le COMMISSARIAT de la Porte Est (sortie est du centre, le long de la RN2) a trois voitures garées devant, qui
+   Présence : des patrouilles roulent dans la circulation sur le graphe de MWPOLR, surtout en ville ; sur les routes et l'autoroute on en
+   croise parfois, à la campagne et en montagne presque jamais (MWPOLIA.presence). Leur nombre suit aussi la qualité graphique, l'heure
+   et la fluidité mesurée (moins de patrouilles si les images ralentissent). Le COMMISSARIAT de la Porte Est (sortie est du centre,
+   le long de la RN2) a trois voitures garées devant, qui
    partent en renfort. Des CONTRÔLES RADAR (une voiture arrêtée sur le bas-côté) et des RADARS FIXES (autoroute, nationales)
    flashent les excès de vitesse.
 
@@ -33,7 +34,8 @@
    MWPOLIA.encercler(a, dt)          pendant le contrôle : les autres unités s'arrêtent autour du joueur, gyrophares allumés
    MWPOLIA.liberer(a)                fin d'affaire : gyrophares éteints, les unités repartent (barrages retirés)
    MWPOLIA.tick(dt, a)               population, radars, conduite des patrouilles, effets, sirène, masquage
-   MWPOLIA.voulues()                 nombre de patrouilles voulu (qualité, fluidité, heure)
+   MWPOLIA.voulues()                 nombre de patrouilles voulu (qualité, fluidité, heure, présence de l'endroit)
+   MWPOLIA.presence(x, z)            présence de la police à cet endroit (ville 0,6, routes, Port-Neuf et Les Pins 0,4, campagne 0,1)
    MWPOLIA.commissariat              {x, z, places:[{x, z, ry}]} ; MWPOLIA.radars : radars fixes [{x, z, ry, limite}]
    MWPOLIA.dessinerCarte(ctx, X, Y, mini, a)  unités et zone de recherche sur les cartes
    MWPOLIA.reset()                   retire toutes les unités
@@ -144,17 +146,31 @@ const MWPOLIA = (() => {
   }
 
   let moyenneDt = 1 / 60;
+  /* Présence de la police selon l'endroit (demande du joueur : « trop de police partout ») : la ville est surveillée, les routes un peu,
+     la campagne et la montagne presque jamais. Multiplie le nombre de patrouilles voulu en ville. */
+  const PRESENCE = { centre: 0.6, route: 0.4, port: 0.4, banlieue: 0.4, campagne: 0.1, montagne: 0.1 };
+  api.presence = function (x, z) {
+    const r = typeof MWR !== 'undefined' && MWR.regionAt ? MWR.regionAt(x, z) : null;
+    const f = r ? PRESENCE[r.id] : 1;
+    return f == null ? 0.4 : f;
+  };
+  /* nombre de patrouilles voulu autour du joueur : 2 (3 en qualité haute), une de moins la nuit ou si les images ralentissent, multiplié
+     par la présence de l'endroit (en ville : une patrouille, parfois deux) ; la partie fractionnaire est tirée au sort toutes les 45 s */
+  let tirage = { t: 0, f: 0, lieu: '' };
   api.voulues = function () {
     const niveau = typeof MWD !== 'undefined' && MWD.Q ? MWD.Q.level : 'moyenne';
-    let n = { basse: 3, moyenne: 4, haute: 6 }[niveau] || 4;
-    if (moyenneDt > 1 / 24) n -= 2;
-    else if (moyenneDt > 1 / 34) n -= 1;
+    let n = niveau === 'haute' ? 3 : 2;
+    if (moyenneDt > 1 / 28) n -= 1;
     if (MW.isNight()) n -= 1;
-    return Math.max(2, n);
+    const p = joueur();
+    const cible = Math.max(0, n) * api.presence(p.x, p.z);
+    const lieu = String(api.presence(p.x, p.z));
+    if (tirage.t <= 0 || tirage.lieu !== lieu) tirage = { t: 45, f: hasard(), lieu };
+    return Math.floor(cible) + (tirage.f < cible - Math.floor(cible) ? 1 : 0);
   };
   function maxUnites() {
     const niveau = typeof MWD !== 'undefined' && MWD.Q ? MWD.Q.level : 'moyenne';
-    const n = { basse: 8, moyenne: 10, haute: 13 }[niveau] || 10;
+    const n = { basse: 6, moyenne: 7, haute: 9 }[niveau] || 7;
     return moyenneDt > 1 / 24 ? n - 2 : n;
   }
 
@@ -198,7 +214,9 @@ const MWPOLIA = (() => {
   }
 
   function lancerPatrouille(p) {
-    const e = emplacement(p.x, p.z, 90, 230, (v) => v.cls !== 'chemin', false);
+    /* en ville, assez près pour qu'on les croise ; ailleurs plus loin (elles passent, elles ne tournent pas autour du joueur) */
+    const enVille = api.presence(p.x, p.z) >= 0.6;
+    const e = emplacement(p.x, p.z, enVille ? 110 : 150, enVille ? 260 : 320, (v) => v.cls !== 'chemin', true);
     if (!e) return null;
     const u = api.nouvelle(e.x, e.z, Math.atan2(e.tx, e.tz), 'patrouille');
     u.voie = e.voie;
@@ -389,7 +407,7 @@ const MWPOLIA = (() => {
   }
 
   /* contrôle radar : une voiture arrêtée sur le bas-côté (ou sur la file de stationnement en ville) */
-  let chronoRadar = 20;
+  let chronoRadar = 90;
   function poserControleRadar(p) {
     if (unites.some((u) => u.etat === 'radar')) return;
     const e = emplacement(p.x, p.z, 140, 260, (v) => v.cls !== 'chemin' && v.cls !== 'anneau' && v.len > 60, true);
@@ -681,7 +699,7 @@ const MWPOLIA = (() => {
   }
 
   function barragesVoulus(a) {
-    return a.niveau >= 5 ? 3 : a.niveau >= 4 ? 2 : a.niveau >= 3 ? 1 : 0;
+    return a.niveau >= 5 ? 2 : a.niveau >= 3 ? 1 : 0;
   }
 
   function retirerBarrages(a, tous) {
@@ -701,7 +719,8 @@ const MWPOLIA = (() => {
   }
 
   /* ═══════════ Poursuite ═══════════ */
-  const NOMBRE_PAR_NIVEAU = [1, 2, 3, 4, 6];
+  /* voitures engagées selon le niveau de recherche (hors barrages) : la poursuite monte progressivement */
+  const NOMBRE_PAR_NIVEAU = [1, 1, 2, 3, 4];
 
   function engager(a, u) {
     if (u.etat === 'garee' || u.etat === 'radar' || u.etat === 'patrouille' || u.etat === 'repart' || u.etat === 'barrage') {
@@ -761,7 +780,7 @@ const MWPOLIA = (() => {
     a.tRenfort = (a.tRenfort || 0) - dt;
     const voulues = NOMBRE_PAR_NIVEAU[clamp(a.niveau, 1, 5) - 1];
     if (a.engagees.length < voulues && a.tRenfort <= 0) {
-      a.tRenfort = 3.5;
+      a.tRenfort = 9;
       const c = a.vu ? p : a.zone || p;
       const u = api.envoyer(c.x, c.z, {});
       if (u) {
@@ -962,20 +981,22 @@ const MWPOLIA = (() => {
     chronoPopulation -= dt;
     if (chronoPopulation <= 0) {
       chronoPopulation = 1.5;
+      tirage.t -= 1.5;
       garerAuCommissariat(p);
       const libres = unites.filter((u) => u.etat === 'patrouille' || u.etat === 'repart');
       if (libres.length < api.voulues() && unites.length < maxUnites()) lancerPatrouille(p);
       for (const u of unites.slice()) {
         const d = hyp(u.x - p.x, u.z - p.z);
         const libre = u.etat === 'patrouille' || u.etat === 'radar' || (u.etat === 'repart' && !u.affaire);
-        if (libre && d > 330 && !dansLeChamp(u.x, u.z)) api.retirer(u);
+        if (libre && d > 380 && !dansLeChamp(u.x, u.z)) api.retirer(u);
         else if (libre && d > 520) api.retirer(u);
         else if (u.etat === 'patrouille' && !u.voie && !u.chemin) api.retirer(u);
       }
       chronoRadar -= 1.5;
       if (chronoRadar <= 0 && !a) {
-        chronoRadar = 45;
-        if (hasard() < 0.6) poserControleRadar(p);
+        /* contrôle radar : rare (une chance sur quatre toutes les deux minutes et demie), jamais en campagne ni en montagne */
+        chronoRadar = 150;
+        if (hasard() < 0.25 && api.presence(p.x, p.z) >= 0.4) poserControleRadar(p);
       }
     }
     surveillerRadars(dt, p, a);
