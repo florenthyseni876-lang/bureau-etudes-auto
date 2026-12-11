@@ -282,6 +282,16 @@ async function mecaDeuxJoueurs(page, env) {
   await attendreCondition(A, p => Math.abs(__mws.get('garage5').compte - (1000 - 16 + p)) < .02, "la facture et les pièces n'arrivent pas dans le compte du garage", 15000, fac);
   await attendreCondition(B, p => Math.abs(__mws.get('garage5').compte - (1000 - 16 + p)) < .02, "l'invité ne voit pas le compte du garage à jour", 15000, fac);
   verifier(await ea(m => __mw.S.money === m, pm[0]) && await eb(m => __mw.S.money === m, pm[1]), "la facture du garage est tombée dans une poche personnelle");
+  // 7d bis. suivi de gestion (js/65) : la voiture rendue par l'invité est inscrite au registre de l'hôte, à son nom ; l'invité voit le même registre
+  const pidB = await eb(() => __mws.pid());
+  await attendreCondition(A, q => MWGEST.data('garage5').reg.some(x => x.qui === 'p:' + q), "la voiture rendue par l'invité n'est pas au registre de l'hôte", 15000, pidB);
+  const regA = await ea(q => { const x = MWGEST.data('garage5').reg.find(r => r.qui === 'p:' + q); return { n: MWGEST.data('garage5').reg.length, plaque: x.plaque, enc: x.encaisse }; }, pidB);
+  verifier(Math.abs(regA.enc - fac) < .02, `encaissé de la voiture de l'invité faux au registre (${regA.enc} au lieu de ${fac})`);
+  await eb(() => MWGEST.panel('garage5', { onglet: 'reg' }));
+  await attendreCondition(B, n => document.querySelectorAll('#gstList .gst-tr').length === n, "l'invité ne voit pas le registre de l'hôte", 15000, regA.n);
+  verifier((await eb(() => document.querySelector('#gstList').textContent)).includes(regA.plaque), "le registre vu par l'invité n'est pas celui de l'hôte");
+  await capturer(B, 'gestion-invite');
+  await eb(() => __mw.closePanel());
 
   // 7e. salaire et dividendes à deux : proposés par l'un, acceptés par l'autre ; montants taxés exacts ; refus
   const gpid = await eb(() => __mws.pid());

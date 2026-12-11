@@ -3,11 +3,12 @@ const { attendre, attendreVisible, cliquer, verifier, attendreCondition } = requ
 
 // Mode Mécanicien (police, js/62, 62n, 62v, 62i) :
 //  1. règles : limitations par rue, panneaux, barème, permis à 12 points ;
-//  2. présence : patrouilles qui roulent en ville et sur les routes des régions, commissariat avec voitures garées, radars ;
+//  2. présence : patrouilles qui roulent en ville et sur les routes des régions, commissariat avec voitures garées, radars ; densité
+//     maximale (au plus une voiture à moins de 150 m en moyenne en ville, presque aucune à la campagne) ;
 //  3. graphe routier : itinéraire du centre-ville vers une nationale, prédiction de trajectoire, axes de fuite hors des carrefours ;
 //  4. contrôle simple : sommation, le joueur se range, policier à la portière, dialogue, amende de 135 €, 2 points ;
 //  5. SÉQUENCE DE POURSUITE (captures) : excès de vitesse sans patrouille en vue → une patrouille surgit derrière (« REPÉRÉ »),
-//     gyrophares et rétroviseur, refus d'obtempérer (niveau 2), renforts et rôles (suiveur, intercepteur), niveau 3 et barrage,
+//     gyrophares et rétroviseur, refus d'obtempérer (niveau 2), renforts et rôles (suiveur, intercepteur), niveau 4 et barrage,
 //     le joueur s'arrête → plusieurs voitures autour, policier qui marche jusqu'à la portière, amende lourde, fourrière ;
 //  6. perte de vue : zone de recherche sur la carte, puis fuite réussie (avis par courrier) ; le joueur percute une voiture de police
 //     arrêtée : elle est poussée (chocs selon les masses, js/40p) et le choc est verbalisé ;
@@ -44,7 +45,7 @@ module.exports = async function mecaPolice(page, env) {
   verifier(b.points === 12, `le permis ne démarre pas à 12 points (${b.points})`);
 
   // 2. présence : patrouilles qui roulent, commissariat, radars
-  await attendreCondition(page, () => __mwpol.unites().filter(u => u.etat === 'patrouille').length >= 2, 'moins de deux patrouilles en ville', 60000);
+  await attendreCondition(page, () => __mwpol.unites().filter(u => u.etat === 'patrouille').length >= 1, 'aucune patrouille en ville', 60000);
   const u0 = await e(() => __mwpol.unites().filter(u => u.etat === 'patrouille'));
   await attendre(2500);
   const u1 = await e(() => __mwpol.unites());
@@ -53,17 +54,41 @@ module.exports = async function mecaPolice(page, env) {
   const pres = await e(() => ({
     voulues: MWPOLIA.voulues(), radars: MWPOLIA.radars.length, com: !!__mw.zone('commissariat'),
     garees: __mwpol.unites().filter(u => u.etat === 'garee').length, dCom: Math.hypot(MWPOLIA.commissariat.x + 26, MWPOLIA.commissariat.z - 9),
+    ville: MWPOLIA.presence(0, 0), campagne: MWPOLIA.presence(MWR.regions.find(r => r.id === 'campagne').cx, MWR.regions.find(r => r.id === 'campagne').cz),
   }));
-  verifier(pres.voulues >= 2 && pres.radars >= 3 && pres.com, `présence insuffisante (${JSON.stringify(pres)})`);
+  verifier(pres.voulues >= 1 && pres.radars >= 3 && pres.com, `présence insuffisante (${JSON.stringify(pres)})`);
   verifier(pres.garees === 3 || pres.dCom > 400, `trois voitures garées devant le commissariat attendues (${JSON.stringify(pres)})`);
-  // sur l'autoroute aussi
+  // 2 bis. densité maximale (demande du joueur : « trop de police partout ») : en roulant en ville, en moyenne au plus une voiture de
+  // police à moins de 150 m ; à la campagne, presque jamais
+  verifier(pres.voulues <= 3 && pres.ville <= 0.7 && pres.campagne <= 0.15, `trop de patrouilles voulues (${JSON.stringify(pres)})`);
+  const densite = async (filtre, n) => e(async ({ f, n }) => {
+    const att = ms => new Promise(r => setTimeout(r, ms));
+    const V = MWPOLR.voies().filter(v => v.genre === 'rue' && v.len > 80 && new Function('v', 'return ' + f)(v));
+    let voie = V[Math.floor(V.length / 3)], s = 5, somme = 0, max = 0;
+    for (let i = 0; i < n; i++) {
+      const q = MWPOLR.avancer(voie, s, MWPOLR.vitesse(voie) * 0.5);
+      voie = q.voie; s = q.s;
+      __mw.teleport(q.x, q.z, Math.atan2(q.tx, q.tz), 0);
+      await att(500);
+      const k = MWPOLIA.unites.filter(u => u.etat !== 'garee' && Math.hypot(u.x - q.x, u.z - q.z) < 150).length;
+      somme += k; max = Math.max(max, k);
+    }
+    return { moyenne: somme / n, max };
+  }, { f: filtre, n });
+  const dVille = await densite('v.centre', 40);
+  verifier(dVille.moyenne <= 1, `trop de police en ville : ${dVille.moyenne.toFixed(2)} voiture(s) à moins de 150 m en moyenne (max ${dVille.max})`);
+  const dCampagne = await densite("!v.centre && MWR.regionAt(v.pts[0][0], v.pts[0][1]).id === 'campagne'", 30);
+  verifier(dCampagne.moyenne <= 0.3, `trop de police à la campagne : ${dCampagne.moyenne.toFixed(2)} voiture(s) à moins de 150 m en moyenne`);
+  // sur l'autoroute, on en croise parfois (le tirage de présence est forcé pour le test)
   await e(() => {
+    __mwpol.hasard = () => 0.05;
     const v = MWPOLR.voies().find(q => q.cls === 'autoroute' && q.genre === 'rue' && q.len > 300);
     const p = MWPOLR.at(v, v.len / 2);
     __mw.teleport(p.x - p.tz * 12, p.z + p.tx * 12, 0, 0);
   });
   await attendreCondition(page, () => __mwpol.unites().some(u => u.etat === 'patrouille' && MWPOLR.proche(u.x, u.z, null, 6)
     && !MWPOLR.proche(u.x, u.z, null, 6).voie.centre), "aucune patrouille sur les routes des régions", 40000);
+  await e(() => { __mwpol.hasard = Math.random; });
   await capture('01-patrouille-region');
 
   // 3. graphe routier
@@ -130,6 +155,7 @@ module.exports = async function mecaPolice(page, env) {
   // 5. séquence de poursuite : la police surgit, poursuit, bloque, arrête
   await e(() => {
     __mwpol.reglages.delai = 0; __mwpol.reglages.sommation = 3; __mwpol.hasard = Math.random;
+    __mw.S.police.scenes = 0;   // la toute première infraction est mise en scène
     for (const u of MWPOLIA.unites.slice()) if (u.etat !== 'garee') MWPOLIA.retirer(u);
     __mw.teleport(-200, 3.2, Math.PI / 2, 0);
   });
@@ -156,7 +182,9 @@ module.exports = async function mecaPolice(page, env) {
     "ne pas s'arrêter n'aggrave pas l'affaire (refus d'obtempérer)", 40000);
   await attendre(1500);
   await capture('04-poursuite');
-  await e(() => __mwpol.niveau(3));
+  // niveau 4 : trois voitures coordonnées et un barrage. Les renforts arrivent normalement un par un (toutes les 9 s) ; pour que le test
+  // ne dépende pas de la vitesse de la machine, les deux renforts sont appelés tout de suite (MWPOL.renfort)
+  await e(() => { __mwpol.niveau(4); for (let k = 0; k < 4 && __mwpol.etat().affaire && __mwpol.etat().affaire.unites < 3; k++) __mwpol.renfort(); });
   const vus = { roles: new Set(), max: 0, barrage: 0, retro: false, sirene: 0 };
   // au moins 14 relevés ; on prolonge (jusqu'à 40) tant que tout n'a pas été vu : sur une machine lente, le temps de jeu avance moins vite
   for (let i = 0; i < 40; i++) {
@@ -179,7 +207,7 @@ module.exports = async function mecaPolice(page, env) {
   await page.keyboard.up('z');
   verifier(vus.max >= 3 && vus.roles.has('suiveur') && (vus.roles.has('intercepteur') || vus.roles.has('flanc')),
     `plusieurs voitures coordonnées attendues (${JSON.stringify({ ...vus, roles: [...vus.roles] })})`);
-  verifier(vus.barrage >= 1, `pas de barrage au niveau 3 (${JSON.stringify({ ...vus, roles: [...vus.roles] })})`);
+  verifier(vus.barrage >= 1, `pas de barrage au niveau 4 (${JSON.stringify({ ...vus, roles: [...vus.roles] })})`);
   verifier(vus.sirene > 0.3, `sirène inaudible (${vus.sirene})`);
   verifier(vus.retro, 'le rétroviseur ne montre jamais la police qui suit le joueur');
   // le joueur s'arrête : interpellation avec plusieurs voitures
