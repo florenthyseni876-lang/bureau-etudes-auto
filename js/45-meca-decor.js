@@ -545,8 +545,10 @@ D.prepareSteps=function*(root,p0,p1){
   for(const o of part) for(const x of Array.isArray(o.material)?o.material:[o.material]){
    const p=R.properties.get(x).currentProgram;if(p&&p.getUniforms) p.getUniforms();}
   yield {p:p0+(pm-p0)*i/lots.length,t:'Préparation de l\'affichage'};}
- /* seulement les textures jamais envoyées ou modifiées depuis (un panneau ajouté à une page d'atlas déjà envoyée) */
- const aEnvoyer=[...tex].filter(t=>R.properties.get(t).__version!==t.version||t.userData.sale);
+ /* seulement les textures jamais envoyées (ou marquées needsUpdate). Une page d'atlas déjà envoyée puis modifiée (userData.sale) n'est
+    PAS renvoyée ici : chaque unité d'une région en ajoute, elle serait renvoyée unité après unité (texSubImage2D d'une page de 2 048 px,
+    plusieurs fois par région). L'envoi de fond la renvoie une seule fois, quand plus rien n'est en préparation. */
+ const aEnvoyer=[...tex].filter(t=>R.properties.get(t).__version!==t.version);
  let k=0;
  for(const t of aEnvoyer){
   const p=pm+(p1-pm)*k/aEnvoyer.length;let b=null;
@@ -559,11 +561,13 @@ D.prepareSteps=function*(root,p0,p1){
   ++k;yield {p:pm+(p1-pm)*k/aEnvoyer.length,t:'Textures',lourd:true};}};
 /* Filet de sécurité : un objet ajouté en cours de partie hors des unités préparées (étiquettes d'une concession, panneaux, police…)
    envoyait ses textures à sa première image : avec three.js r170, quelques canvas faisaient une image de plus de 100 ms. Toutes les
-   40 images, on cherche dans la scène les textures jamais envoyées (ou modifiées depuis) et on les envoie en arrière-plan : une étape
+   40 images, quand aucune région n'est en préparation, on cherche dans la scène les textures jamais envoyées (ou modifiées depuis) et on les envoie en arrière-plan : une étape
    par image (image prête du canvas, puis envoi), comme D.prepareSteps. */
 let fondN=0,fondGen=null;
 function envoisDeFond(){
  if(!RN||!CX) return;
+ /* jamais pendant la préparation d'une région : un envoi et une tranche de préparation dans la même image dépassaient 100 ms */
+ if(typeof MWR!=='undefined'&&MWR.ready&&!MWR.ready()) return;
  if(fondGen){try{if(fondGen.next().done) fondGen=null;}catch(e){fondGen=null;}return;}
  if(++fondN%40===0) fondGen=fondSteps(RN);}
 const aEnvoyer=(R,t)=>t&&t.isTexture&&!t.isRenderTargetTexture&&!t.isDataTexture&&t.image&&(t.isCubeTexture||t.image.width>0)
