@@ -231,7 +231,8 @@ async function mecaDeuxJoueurs(page, env) {
   await ea(() => { __mw.S.day = 15; __mw.emit('day', 15); });
   await attendreCondition(B, b => __mw.S.money > b + 1, "l'invité ne touche pas sa propre paie hebdomadaire", 15000, sb0);
   const sa1 = await ea(() => __mw.S.money), sb1 = await eb(() => __mw.S.money);
-  verifier(Math.abs((sa1 - sa0) - 1500) < 1 && Math.abs((sb1 - sb0) - 500) < 1, `les deux paies devraient être de 1500 € (hôte) et 500 € (invité, arrivé plus tard) : ${sa1 - sa0} / ${sb1 - sb0}`);
+  // salaire hebdomadaire de Ventoux : 800 € ; 6 jours sur 7 pour l'hôte, 2 jours sur 7 pour l'invité arrivé plus tard
+  verifier(Math.abs((sa1 - sa0) - 686) < 1 && Math.abs((sb1 - sb0) - 229) < 1, `les deux paies devraient être de 686 € (hôte) et 229 € (invité, arrivé plus tard) : ${sa1 - sa0} / ${sb1 - sb0}`);
 
   // 7c. acheter un garage à deux : l'invité refuse d'abord, puis accepte avec son apport ; les parts suivent les apports
   await ea(() => { __mw.S.money = 100000; __mw.S.rep = 70; });

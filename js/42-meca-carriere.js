@@ -10,6 +10,7 @@
                            (paie à la tâche, ou prime de rendement en plus du salaire fixe) ; id parmi
                            aucun, apprenti, meca, patron, ventoux, aurele, brivio, ing, fondateur.
    MWC.canDo(partId)     → vrai si le poste ET le niveau de compétence permettent de poser cette pièce (vrai si inconnu)
+   MWC.paieInfo(id)      → rémunération comparée d'un poste : {taux (€/h facturé), part, sem, partParHeure, salaireParHeure, totalParHeure, parVoiture}
    MWC.payFor(job)       → montant pour le joueur à la remise d'une voiture (part de la main-d'œuvre ; salariés : prime de rendement)
    MWC.post()            → texte du poste (« Apprenti · Garage du Coin »)
    MWC.level(comp)       → niveau 1..10 ; MWC.COMPS = liste [id, libellé]
@@ -46,9 +47,9 @@ const EMP={
  apprenti:{nom:'Apprenti',lieu:'Garage du Coin',zone:'garage1',paie:'tache',part:.35,sem:0,niv:2,rang:0},
  meca:{nom:'Mécanicien',lieu:'Garage du Coin',zone:'garage1',paie:'tache',part:.55,sem:0,niv:4,rang:1},
  patron:{nom:'Patron du Garage du Coin',lieu:'Garage du Coin',zone:'garage1',paie:'tache',part:1,net:true,sem:0,niv:10,rang:2,loyer:200},
- ventoux:{nom:'Mécanicien',lieu:'Ventoux Automobiles',zone:'garage2',paie:'mois',part:.1,sem:1750,niv:6,rang:2,req:{niv:{entretien:5,freinage:5},rep:35,dipl:'cap'}},
- aurele:{nom:'Mécanicien',lieu:'Maison Aurèle',zone:'garage3',paie:'mois',part:.1,sem:2600,niv:8,rang:3,req:{niv:{moteur:5,diagnostic:5,electricite:4},rep:40,dipl:'bts'}},
- brivio:{nom:'Mécanicien',lieu:'Scuderia Brivio',zone:'garage4',paie:'mois',part:.1,sem:3400,niv:10,rang:3,req:{niv:{moteur:7,transmission:5,diagnostic:6},rep:60,dipl:'bts'}},
+ ventoux:{nom:'Mécanicien',lieu:'Ventoux Automobiles',zone:'garage2',paie:'mois',part:.5,sem:800,niv:6,rang:2,req:{niv:{entretien:5,freinage:5},rep:35,dipl:'cap'}},
+ aurele:{nom:'Mécanicien',lieu:'Maison Aurèle',zone:'garage3',paie:'mois',part:.58,sem:1000,niv:8,rang:3,req:{niv:{moteur:5,diagnostic:5,electricite:4},rep:40,dipl:'bts'}},
+ brivio:{nom:'Mécanicien',lieu:'Scuderia Brivio',zone:'garage4',paie:'mois',part:.65,sem:1300,niv:10,rang:3,req:{niv:{moteur:7,transmission:5,diagnostic:6},rep:60,dipl:'bts'}},
  prepa:{nom:'Préparateur',lieu:'Prépa Vallon',zone:null,tune:'tune1',paie:'tache',part:.5,sem:0,niv:10,rang:2,req:{niv:{moteur:3,liaison:3},rep:20}}, /* js/58 : atelier de préparation sport et rallye ; les commandes de tuning viennent de MWTUNE */
  style:{nom:'Carrossier-peintre',lieu:'Atelier Éclat',zone:null,tune:'tune2',paie:'tache',part:.5,sem:0,niv:10,rang:2,req:{niv:{liaison:2,entretien:3},rep:15}},
  proprio:{nom:'Patron de votre garage',lieu:'',zone:null,paie:'tache',part:1,net:true,sem:0,niv:10,rang:2,loyer:0}, /* garage acheté (js/52) : la zone vient de c.ownZone, les charges hebdomadaires sont prélevées par js/52 */
@@ -104,6 +105,30 @@ api.payFor=job=>{
  if(e.net) return Math.round(+job.facture||0); /* pièces déjà payées au magasin */
  const mo=job.mainOeuvre!=null?+job.mainOeuvre:(+job.facture||0)*.4;
  return Math.round(Math.max(0,mo)*e.part);};
+
+/* ── rémunération comparée des postes ──
+   Plus le garage est prestigieux, plus il facture cher (TAUX de js/41 : 62, 88, 118, 155 €/h) ET plus la part de main-d'œuvre versée au
+   salarié est grande : la part en € par heure facturée monte nettement de poste en poste (34 → 44 → 68 → 101 €/h), et le total par heure
+   de travail aussi, salaire fixe compris. Hypothèse d'affichage : une semaine de HEURES_SEMAINE heures facturées ; une « voiture type »
+   représente VOITURE_TYPE_H heures de main-d'œuvre (une vidange-révision courante). */
+const HEURES_SEMAINE=35,VOITURE_TYPE_H=1.5;
+const tauxDe=zone=>{try{return MWJ.noirData.TAUX[zone]||0;}catch(e){return 0;}};
+/* ce que gagne le joueur à ce poste : {taux €/h facturé, part, sem, partParHeure, salaireParHeure, totalParHeure, parVoiture} ;
+   taux = 0 pour un poste sans tarif horaire de garage (préparateur, carrossier, ingénieur…) */
+api.paieInfo=id=>{
+ const e=EMP[id];if(!e) return null;
+ const taux=tauxDe(e.zone),partParHeure=taux*e.part,salaireParHeure=(e.sem||0)/HEURES_SEMAINE;
+ const totalParHeure=partParHeure+salaireParHeure;
+ return {id,taux,part:e.part,sem:e.sem||0,partParHeure,salaireParHeure,totalParHeure,parVoiture:totalParHeure*VOITURE_TYPE_H,
+  heuresSemaine:HEURES_SEMAINE,voitureH:VOITURE_TYPE_H};};
+const eur1=x=>fmt(Math.round(x*10)/10);
+/* lignes de rémunération affichées dans les offres d'emploi et la Carrière */
+function remuHTML(id){
+ const i=api.paieInfo(id);if(!i||!i.taux||EMP[id].net) return '';
+ const hv=Math.floor(i.voitureH),mn=Math.round((i.voitureH-hv)*60);
+ let h=`<br><small>Garage facturant ${esc(fmt(i.taux))} de l'heure · votre part : ${Math.round(i.part*100)} % de la main-d'œuvre, soit ${esc(eur1(i.partParHeure))} par heure facturée`;
+ if(i.sem) h+=` + ${esc(fmt(i.sem))} par semaine (≈ ${esc(eur1(i.salaireParHeure))} par heure sur ${i.heuresSemaine} h)`;
+ return h+` → ≈ <b>${esc(eur1(i.totalParHeure))}</b> par heure de travail, ≈ <b>${esc(fmt(Math.round(i.parVoiture)))}</b> par voiture type (${hv} h${mn?String(mn).padStart(2,'0'):''}).</small>`;}
 
 /* ── utilitaires d'interface ── */
 const btn=(a,l,cls,dis)=>`<button type="button" class="btn${cls?' '+cls:''}" data-mw="${a}"${dis?' disabled':''}>${l}</button>`;
@@ -255,10 +280,10 @@ function counter(z){
  if(id==='garage1') return counterCoin(z);
  const eid=ZONE_EMP[id],E=EMP[eid];
  if(c.emp===eid){
-  MW.panel(z.nom,`<p>Vous travaillez ici : <b>${esc(e.nom)}</b>. ${esc(fmt(e.sem))} de paie à la semaine (versée tous les ${PAYDAYS} jours de jeu), plus ${Math.round(e.part*100)} % de la main-d'œuvre de chaque voiture rendue.</p><p class="hint">Les voitures confiées vont jusqu'au niveau ${e.niveauxAutorises} de difficulté.</p><div class="mw-btns">${btn('resign','Démissionner','ghost')}${btn('close','Fermer','ghost')}</div>`,
+  MW.panel(z.nom,`<p>Vous travaillez ici : <b>${esc(e.nom)}</b>. ${esc(fmt(e.sem))} de paie à la semaine (versée tous les ${PAYDAYS} jours de jeu), plus ${Math.round(e.part*100)} % de la main-d'œuvre de chaque voiture rendue.${remuHTML(c.emp)}</p><p class="hint">Les voitures confiées vont jusqu'au niveau ${e.niveauxAutorises} de difficulté.</p><div class="mw-btns">${btn('resign','Démissionner','ghost')}${btn('close','Fermer','ghost')}</div>`,
    {onClick:a=>{if(a==='resign'){resign();MW.closePanel();say('Vous avez quitté votre poste.','warn');}}});return;}
  const wait=(c.refus[eid]||0)-day(),can=okAll(E.req);
- MW.panel(z.nom,`<p>${esc(z.nom)} recrute des mécaniciens. Paie à la semaine : <b>${esc(fmt(E.sem))}</b>, plus ${Math.round(E.part*100)} % de la main-d'œuvre. Voici ce qu'on attend d'un candidat :</p>${condHTML(E.req)}${wait>0?`<p class="mw-soon">Votre dernière candidature a été refusée : revenez dans ${wait} jour${wait>1?'s':''}.</p>`:''}<p class="hint">L'entretien d'embauche est un questionnaire de 5 questions de mécanique : il faut au moins 4 bonnes réponses.</p><div class="mw-btns">${btn('interview','Passer l\'entretien d\'embauche','',!can||wait>0)}${btn('close','Fermer','ghost')}</div>`,
+ MW.panel(z.nom,`<p>${esc(z.nom)} recrute des mécaniciens. Paie à la semaine : <b>${esc(fmt(E.sem))}</b>, plus ${Math.round(E.part*100)} % de la main-d'œuvre.${remuHTML(eid)}</p><p>Voici ce qu'on attend d'un candidat :</p>${condHTML(E.req)}${wait>0?`<p class="mw-soon">Votre dernière candidature a été refusée : revenez dans ${wait} jour${wait>1?'s':''}.</p>`:''}<p class="hint">L'entretien d'embauche est un questionnaire de 5 questions de mécanique : il faut au moins 4 bonnes réponses.</p><div class="mw-btns">${btn('interview','Passer l\'entretien d\'embauche','',!can||wait>0)}${btn('close','Fermer','ghost')}</div>`,
   {onClick:a=>{if(a==='interview') interview(eid,z);}});}
 function interview(eid,z){
  const E=EMP[eid],c=C();
@@ -270,7 +295,7 @@ function counterCoin(z){
  const c=C(),e=employer();
  if(c.emp==='aucun'||(!['apprenti','meca','patron'].includes(c.emp))){
   const back=c.everMeca;
-  MW.panel(z.nom,`<p>${back?'Le patron se souvient de vous.':'Le patron du Garage du Coin cherche un apprenti.'} Pas d'entretien : on vous prend à l'essai.</p><p class="hint">${back?'Vous reprenez votre place de mécanicien (45 % de la main-d\'œuvre).':`Vous toucherez ${Math.round(EMP.apprenti.part*100)} % de la main-d'œuvre sur chaque voiture rendue`+', et vous apprendrez l\'entretien de base.'}</p><div class="mw-btns">${btn('join',back?'Reprendre mon poste de mécanicien':'Devenir apprenti')}${btn('close','Fermer','ghost')}</div>`,
+  MW.panel(z.nom,`<p>${back?'Le patron se souvient de vous.':'Le patron du Garage du Coin cherche un apprenti.'} Pas d'entretien : on vous prend à l'essai.</p><p class="hint">${back?'Vous reprenez votre place de mécanicien ('+Math.round(EMP.meca.part*100)+' % de la main-d\'œuvre).':`Vous toucherez ${Math.round(EMP.apprenti.part*100)} % de la main-d'œuvre sur chaque voiture rendue`+', et vous apprendrez l\'entretien de base.'}</p><div class="mw-btns">${btn('join',back?'Reprendre mon poste de mécanicien':'Devenir apprenti')}${btn('close','Fermer','ghost')}</div>`,
    {onClick:a=>{if(a==='join'){hire(back?'meca':'apprenti');MW.closePanel();say(back?'Bon retour au Garage du Coin.':'Vous voilà apprenti au Garage du Coin. Un client ne devrait pas tarder.','good');}}});return;}
  let extra='';
  if(c.emp==='apprenti') extra=`<p>Pour devenir mécanicien : rendre au moins ${PROMO.jobs} voitures (vous : ${c.stats.jobs}) et atteindre le niveau ${PROMO.niv} en entretien (vous : ${level('entretien')}).</p>`;
@@ -554,7 +579,7 @@ api.startConstructor=function(o){
 /* ── panneau Carrière ── */
 function careerPanel(){
  const c=C(),e=employer(),s=MW.S;
- let h=`<div class="mw-card"><b>${esc(e.nom)}</b><br><small>${e.paie==='mois'?esc(fmt(e.sem))+' de paie à la semaine'+(e.part?', plus '+Math.round(e.part*100)+' % de la main-d\'œuvre':'')+' (prochaine paie : jour '+(Math.floor((s.day-1)/PAYDAYS)*PAYDAYS+PAYDAYS+1)+')':e.id==='aucun'?'Pas de salaire':e.id==='fondateur'?'Votre marque est fondée':e.net?'Vous encaissez les factures moins pièces ; loyer '+esc(fmt(e.loyer))+' par jour':Math.round(e.part*100)+' % de la main-d\'œuvre de chaque voiture rendue'}</small></div>`;
+ let h=`<div class="mw-card"><b>${esc(e.nom)}</b><br><small>${e.paie==='mois'?esc(fmt(e.sem))+' de paie à la semaine'+(e.part?', plus '+Math.round(e.part*100)+' % de la main-d\'œuvre':'')+' (prochaine paie : jour '+(Math.floor((s.day-1)/PAYDAYS)*PAYDAYS+PAYDAYS+1)+')':e.id==='aucun'?'Pas de salaire':e.id==='fondateur'?'Votre marque est fondée':e.net?'Vous encaissez les factures moins pièces ; loyer '+esc(fmt(e.loyer))+' par jour':Math.round(e.part*100)+' % de la main-d\'œuvre de chaque voiture rendue'}</small>${remuHTML(c.emp)}</div>`;
  h+='<h3 class="mw-h3">Compétences</h3><div class="mw-card">';
  for(const [k,n] of COMPS){const xp=(s.xp||{})[k]||0,l=level(k),a=xpFor(l),b=xpFor(l+1),p=l>=10?100:clamp((xp-a)/(b-a)*100,0,100);
   h+=`<div class="mw-sk"><span class="mw-sk-n">${esc(n)}</span><span class="mw-sk-b"><i style="width:${p.toFixed(0)}%"></i></span><b>${l}</b></div>`;}
