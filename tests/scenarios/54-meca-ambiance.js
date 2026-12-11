@@ -28,6 +28,7 @@ module.exports = async function mecaAmbiance(page, env) {
     if (window.__mwvie) { __mwvie.setWant(0, 0); __mwvie.clear(); }
     if (window.__mwt) __mwt.hasard = false;
     if (window.__mwdep) __mwdep.hasard = false;
+    __mw.timeScale = 0;   // horloge arrêtée : l'heure ne change que quand le test la règle
     __mw.S.min = 10 * 60 + 30;
     window.__ambMax = { noeuds: 0, evts: 0 };
     __mw.on('tick', () => {
@@ -54,34 +55,43 @@ module.exports = async function mecaAmbiance(page, env) {
       commissariat: { x: c.x, z: c.z + c.d / 2 + 6 },
     };
   });
-  // téléporte le joueur, attend que l'ambiance attendue domine (au plus 6 s) puis laisse jouer `attente` ms
-  const aller = async (p, attente, attendu) => {
+  // attend que le son ait été recalculé pour la position et l'heure ACTUELLES du joueur (deux étapes de suite, la seconde
+  // après au moins une analyse de plus) : jamais de délai fixe, la machine de test peut être très lente
+  const aJour = async (raison) => {
+    const n0 = await e(() => __mwamb.etat().analyses);
+    await attendreCondition(page, (n0) => {
+      const s = __mwamb.etat(), P = __mw.player(), a = s.etapeA;
+      return s.actif && s.analyses >= n0 + 2 && a && Math.abs(a.x - P.x) < 1.5 && Math.abs(a.z - P.z) < 1.5 && a.minute === __mw.S.min;
+    }, `${raison} : l'ambiance n'a pas été recalculée pour la position du joueur en 30 s`, 30000, n0);
+    return e(() => Object.assign(__mwamb.etat(), { pos: [Math.round(__mw.player().x), Math.round(__mw.player().z)] }));
+  };
+  // téléporte le joueur (horloge arrêtée pendant la mesure), attend le recalcul, puis laisse jouer `attente` ms
+  const aller = async (p, attente, nom) => {
     await e(p => { __mw.teleport(p.x, p.z, 0, 0); __mwr.ensure(p.x, p.z, true); }, p);
-    if (attendu) {
-      await page.waitForFunction(n => __mwamb.etat().dominant === n, attendu, { timeout: 6000 }).catch(() => {});
+    await aJour(nom || 'déplacement');
+    if (attente) {
+      await attendre(attente);
     }
-    await attendre(attente || 1500);
-    const s = await e(() => Object.assign(__mwamb.etat(), { pos: [Math.round(__mw.player().x), Math.round(__mw.player().z)] }));
-    return s;
+    return aJour(nom || 'déplacement');
   };
 
   // 1. ambiance dominante dans chaque lieu, de jour
   const vus = [];
   for (const nom of ['ville', 'pavillons', 'campagne', 'autoroute', 'industrie', 'atelier', 'concession', 'commissariat']) {
-    const s = await aller(lieux[nom], 1200, nom);
+    const s = await aller(lieux[nom], 800, nom);
     verifier(s.actif, `${nom} : le contexte audio ne tourne pas (${s.contexte})`);
     verifier(s.dominant === nom, `${nom} : ambiance dominante « ${s.dominant} » en ${s.pos} (poids ${JSON.stringify(s.poids)})`);
     const couches = Object.keys(s.couches).filter(k => s.couches[k] > 0.002);
     verifier(couches.length >= 1, `${nom} : aucune couche ne joue`);
     vus.push(`${nom} [${couches.join('+')}${s.sources.length ? ' ; sources ' + s.sources.join(',') : ''}]`);
   }
-  const atelier = await aller(lieux.atelier, 600);
+  const atelier = await aller(lieux.atelier, 300, 'atelier');
   verifier(atelier.int > 0.9 && atelier.couches.radio > 0 && atelier.couches.local > 0, `atelier : intérieur ${atelier.int}, couches ${JSON.stringify(atelier.couches)}`);
   verifier(atelier.etouffement.frequence < 1000, `atelier : la rue n'est pas étouffée (${atelier.etouffement.frequence} Hz)`);
   // logement : on entre dans le studio
   await e(() => MWL.enter('appart'));
-  await attendre(1500);
-  const logement = await e(() => __mwamb.etat());
+  await aJour('logement');
+  const logement = await aJour('logement');
   verifier(logement.dominant === 'logement' && logement.couches.frigo > 0, `logement : dominante « ${logement.dominant} », couches ${JSON.stringify(logement.couches)}`);
   verifier(logement.etouffement.frequence < 1000, `logement : la rue n'est pas étouffée (${logement.etouffement.frequence} Hz)`);
   vus.push(`logement [${Object.keys(logement.couches).join('+')}]`);
@@ -90,10 +100,9 @@ module.exports = async function mecaAmbiance(page, env) {
   // 2. jour / nuit (même lieu, heure changée)
   const jourNuit = async (nom) => {
     await e(() => { __mw.S.min = 10 * 60 + 30; });
-    const j = await aller(lieux[nom]);
+    const j = await aller(lieux[nom], 300, nom + ' (jour)');
     await e(() => { __mw.S.min = 23 * 60; });
-    await attendre(1200);
-    const n = await e(() => __mwamb.etat());
+    const n = await aJour(nom + ' (nuit)');
     return { j, n };
   };
   const pav = await jourNuit('pavillons');
@@ -121,16 +130,27 @@ module.exports = async function mecaAmbiance(page, env) {
   });
   verifier(trajet.max < 0.2, `fondu : saut de poids de ${trajet.max.toFixed(2)} en 5 m`);
   verifier(trajet.debut === 'ville' && trajet.fin !== 'ville', `fondu : ${trajet.debut} → ${trajet.fin}`);
-  await aller(lieux.ville, 3500);
+  await aller(lieux.ville, 3500, 'ville');
   const avant = await e(() => __mwamb.etat().gains.rumeur || 0);
-  await e(p => __mw.teleport(p.x, p.z, 0, 0), lieux.campagne);
-  await attendre(700);
-  const pendant = await e(() => __mwamb.etat().gains.rumeur || 0);
-  await attendre(6000);
-  const apres = await e(() => __mwamb.etat());
-  verifier(avant > 0.01 && pendant > avant * 0.25 && pendant < avant * 0.98,
-    `fondu : la rumeur passe de ${avant} à ${pendant} en 0,7 s (attendu : décroissance progressive)`);
-  verifier((apres.gains.rumeur || 0) < avant * 0.25, `fondu : la rumeur reste à ${apres.gains.rumeur} après 7 s à la campagne`);
+  // après le changement de lieu, on relève le volume réel de la rumeur pendant le fondu (temps du contexte audio)
+  const fondu = await e(async (p) => {
+    __mw.teleport(p.x, p.z, 0, 0);
+    const releves = [];
+    const t0 = performance.now();
+    while (performance.now() - t0 < 30000) {
+      await new Promise(r => setTimeout(r, 100));
+      const g = __mwamb.etat().gains.rumeur || 0;
+      releves.push(+g.toFixed(4));
+      if (releves.length > 5 && g < releves[0] * 0.2) break;
+    }
+    return releves;
+  }, lieux.campagne);
+  const pendant = fondu.find(g => g < avant * 0.95) || 0;
+  const intermediaires = fondu.filter(g => g > avant * 0.2 && g < avant * 0.9).length;
+  const apres = { gains: { rumeur: fondu[fondu.length - 1] } };
+  verifier(avant > 0.01 && intermediaires >= 2,
+    `fondu : la rumeur passe de ${avant} à 0 sans valeurs intermédiaires (relevés ${fondu.slice(0, 12).join(', ')}…)`);
+  verifier((apres.gains.rumeur || 0) < avant * 0.25, `fondu : la rumeur reste à ${apres.gains.rumeur} après 30 s à la campagne`);
 
   // 4. au volant : étouffement, puis le vent de la vitesse couvre l'ambiance
   const aPied = await aller(lieux.autoroute, 1200);
@@ -141,15 +161,18 @@ module.exports = async function mecaAmbiance(page, env) {
   });
   await page.keyboard.press('f');
   await attendreCondition(page, () => __mw.player().inCar, 'on ne monte pas dans la voiture', 8000);
-  await attendre(1200);
-  const arret = await e(() => __mwamb.etat());
+  await attendreCondition(page, () => { const a = __mwamb.etat().etouffement; return a.frequence <= 800; },
+    "au volant : l'extérieur n'est pas étouffé après 30 s", 30000);
+  const arret = await aJour('au volant');
   verifier(arret.etouffement.frequence <= 800 && arret.etouffement.gain < aPied.etouffement.gain * 0.7,
     `au volant : extérieur non étouffé (${JSON.stringify(arret.etouffement)}, à pied ${JSON.stringify(aPied.etouffement)})`);
   await page.keyboard.down('z');
   // la Golf TDI de départ met une dizaine de secondes de jeu pour atteindre 90 km/h ; sur le rendu logiciel de test, le temps du jeu
   // avance deux à trois fois moins vite que l'horloge : on laisse donc 60 s
   await attendreCondition(page, () => Math.abs(__mw.playerCar().speed) > 25, "la voiture n'atteint pas 90 km/h", 60000);
-  await attendre(600);
+  // la voiture roule : on attend que l'étape suivante ait vu la vitesse (au plus 30 s)
+  await page.waitForFunction(g => __mwamb.etat().etouffement.gain < g * 0.6 && Math.abs(__mw.playerCar().speed) > 25,
+    arret.etouffement.gain, { timeout: 30000 }).catch(() => {});
   const vite = await e(() => ({ s: __mwamb.etat(), v: __mw.playerCar().speed }));
   await page.keyboard.up('z');
   verifier(vite.s.etouffement.gain < arret.etouffement.gain * 0.6,

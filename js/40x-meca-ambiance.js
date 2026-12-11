@@ -41,7 +41,9 @@
                                      sources:[{id, type, x, z, d}]} ; o = {heure, auVolant, vitesse} (par défaut : l'état du jeu)
    MWAMB.etat()                      {actif, contexte ('running'|'suspended'|…), volume, dominant, poids, int, nuit, couches:{nom: volume
                                      visé}, gains:{nom: volume actuel (fondu en cours)}, evenements (en cours), noeuds (nœuds audio vivants),
-                                     sources (actives), etouffement:{frequence, gain}, coutMs:{max, moyen} (temps de calcul d'une étape)}
+                                     sources (actives), etouffement:{frequence, gain}, coutMs:{max, moyen} (temps de calcul d'une étape),
+                                     analyses (nombre d'analyses du lieu), analyseA:{x, z, minute} (position et heure de la dernière),
+                                     etapeA (idem pour la dernière analyse appliquée au son)}
    MWAMB.enregistrer(o)              Promise → {wav (base64, 16 bits stéréo), secondes, rms, crete} : rendu hors ligne d'une ambiance ;
                                      o = {lieu ('ville'… ou 'fondu' : ville → campagne), nuit, auVolant, vitesse, secondes (20), graine,
                                      seul (nom d'une couche, d'un événement ou d'un type de source : l'écouter seul)}
@@ -2154,6 +2156,7 @@ const MWAMB = (() => {
   let ctx = null, M = null, geste = false, cumulAnalyse = 0, cumulOreille = 0, dernierE = null;
   let aPreparer = ['blanc', 'rose', 'brun'];
   const cout = { max: 0, moyen: 0, n: 0 };
+  let nbAnalyses = 0;
   const dir = { x: 0, y: 0, z: -1 };
 
   function volumeFinal() {
@@ -2214,7 +2217,11 @@ const MWAMB = (() => {
   function etatJeu() {
     const P = MW.player();
     const voiture = P.inCar && MW.playerCar ? MW.playerCar() : null;
-    return analyser(P.x, P.z, { auVolant: !!P.inCar, vitesse: voiture ? Math.abs(voiture.speed || 0) : 0 });
+    const E = analyser(P.x, P.z, { auVolant: !!P.inCar, vitesse: voiture ? Math.abs(voiture.speed || 0) : 0 });
+    E.x = P.x;
+    E.z = P.z;
+    E.minute = MW.S ? MW.S.min : 0;
+    return E;
   }
 
   MW.on('tick', (dt) => {
@@ -2227,6 +2234,14 @@ const MWAMB = (() => {
     if (!M && !demarrer()) {
       return;
     }
+    /* l'analyse du lieu se fait même quand le son n'a pas encore repris : l'état reste juste (tests, reprise) */
+    cumulAnalyse += dt;
+    const analyse = cumulAnalyse >= PAS_ANALYSE || !dernierE;
+    if (analyse) {
+      cumulAnalyse = 0;
+      dernierE = etatJeu();
+      nbAnalyses++;
+    }
     if (ctx.state === 'suspended') {
       ctx.resume().catch(() => {});
       return;
@@ -2238,7 +2253,6 @@ const MWAMB = (() => {
     const debut = performance.now();
     const t = ctx.currentTime;
     cumulOreille += dt;
-    cumulAnalyse += dt;
     /* oreille : 10 fois par seconde (seulement si des sources spatialisées jouent) */
     if (cumulOreille >= PAS_AUDITEUR && Object.keys(M.sources).length) {
       cumulOreille = 0;
@@ -2251,11 +2265,9 @@ const MWAMB = (() => {
         M.auditeur(t, e[12], e[13], e[14], dir.x, dir.y, dir.z);
       }
     }
-    if (cumulAnalyse < PAS_ANALYSE && dernierE) {
+    if (!analyse) {
       return;
     }
-    cumulAnalyse = 0;
-    dernierE = etatJeu();
     M.maitre.gain.setTargetAtTime(volumeFinal(), t, 0.3);
     M.etape(t, dernierE);
     const duree = performance.now() - debut;
@@ -2337,6 +2349,10 @@ const MWAMB = (() => {
       int: E ? +E.int.toFixed(3) : 0,
       nuit: E ? +E.nuit.toFixed(3) : 0,
       trafic: E ? +E.trafic.toFixed(3) : 0,
+      analyses: nbAnalyses,
+      analyseA: E ? { x: Math.round(E.x), z: Math.round(E.z), minute: E.minute } : null,
+      /* dernière étape du moteur (volumes des couches, étouffement) : position et heure de l'analyse qu'elle a appliquée */
+      etapeA: M && M.E && M.E.x != null ? { x: Math.round(M.E.x), z: Math.round(M.E.z), minute: M.E.minute } : null,
       couches,
       gains,
       coutMs: { max: +cout.max.toFixed(2), moyen: +cout.moyen.toFixed(3) },
