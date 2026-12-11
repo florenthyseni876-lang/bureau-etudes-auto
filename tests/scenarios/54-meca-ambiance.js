@@ -135,8 +135,8 @@ module.exports = async function mecaAmbiance(page, env) {
   // après le changement de lieu, on relève le volume réel de la rumeur et l'horloge du contexte audio pendant le fondu ;
   // les relevés peuvent être très espacés sur une machine lente : on mesure donc la DURÉE du fondu en temps audio
   const fondu = await e(async (p) => {
+    const releves = [[+(__mwamb.etat().gains.rumeur || 0).toFixed(4), __mwamb.etat().temps]];   // instant du départ
     __mw.teleport(p.x, p.z, 0, 0);
-    const releves = [];
     const t0 = performance.now();
     while (performance.now() - t0 < 30000) {
       await new Promise(r => setTimeout(r, 100));
@@ -146,7 +146,8 @@ module.exports = async function mecaAmbiance(page, env) {
     }
     return releves;
   }, lieux.campagne);
-  const haut = fondu.filter(r => r[0] >= avant * 0.9).pop();
+  // dernier relevé encore au-dessus de 90 % (au pire l'instant du départ : le fondu ne commence pas avant)
+  const haut = fondu.filter(r => r[0] >= avant * 0.9).pop() || fondu[0];
   const bas = fondu.find(r => r[0] < avant * 0.2);
   const pendant = (fondu.find(r => r[0] < avant * 0.95) || [0])[0];
   const duree = haut && bas ? bas[1] - haut[1] : 0;
