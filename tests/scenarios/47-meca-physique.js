@@ -18,8 +18,8 @@ module.exports = async function mecaPhysique(page, env) {
     const freinage = P.simulerFreinage(sain, 50 / 3.6);
     const freinageSport = P.simulerFreinage(Object.assign({}, sain, { brk: 1.3, mu: 1.2 }), 50 / 3.6);
     const rayonLent = P.simulerRayon(sain, 1);
-    // butée de braquage : géométrique à l'arrêt (rayon réel), réduite avec la vitesse (js/40p)
-    const deltaLent = sain.deltaMax / (1 + 1 / (0.85 * sain.mu * 9.81 * sain.WB / sain.deltaMax));
+    // butée de braquage : pleine butée géométrique au pas (rayon réel), réduite seulement au-delà de 25 km/h environ (js/40p)
+    const deltaLent = sain.deltaMax;
     const rayonCine = sain.WB / Math.tan(deltaLent);
     // virage à fond à 14 m/s pendant 4 s : la voiture ne part pas en tête-à-queue
     const s = P.state(0, 0, 0); s.u = 14;
