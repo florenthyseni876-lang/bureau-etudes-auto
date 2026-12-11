@@ -202,6 +202,7 @@ rendre la main (`yield`) entre deux gros calculs : aucune tâche ne doit dépass
 | `58-meca-tuning.js` | `MWTUNE` | Tuning : ateliers, pièces de performance et de style, clients |
 | `60-meca-employes.js`, `60b-meca-personnages.js` | `MWEMP`, `MWPUP` | Employés : CV, entretiens, équipe au travail |
 | `65-meca-gestion.js` | `MWGEST` | Suivi de gestion d'un garage à soi : registre des voitures rendues, rentabilité de chaque salarié, tableau de bord, retours sous garantie |
+| `66-meca-patron.js` | `MWPAT` | Réglages du patron d'un garage à soi : agrandissement et réapprovisionnement automatique de la réserve, taux horaire et marge sur les pièces (effet sur l'affluence et la note), travaux acceptés |
 
 ### Divers
 
@@ -228,6 +229,19 @@ Le module ne fait que **relever** ce que le jeu produit ; il ne calcule aucune f
 
 Le panneau s'ouvre depuis l'ordinateur du bureau (bouton « Suivi de gestion »), depuis le panneau « Compte du garage » et
 depuis « Mon équipe » (« Rentabilité de chacun »).
+
+### Réglages du patron (js/66) et équilibrage des employés (js/60)
+
+- **Stock** : `MWST.cap` ajoute les places des agrandissements (`MWPAT.capPlus`) ; la commande automatique part chaque soir à 19 h
+  (événement `hour`) pour les pièces suivies sous leur minimum, dans la limite du plafond de budget et de la place libre.
+- **Prix** : `MWJ.spawn` fixe sur la voiture le taux horaire (`c.taux`), la marge sur les pièces (`c.pm`) et l'exigence du client
+  (`c.nm`, étoiles retirées si les prix sont élevés) ; l'affluence `MWPAT.flux` divise l'intervalle entre deux clients (joueur :
+  `nextGap`, équipe : `clients()` de js/60).
+- **Travaux acceptés** : `chooseJob` (js/41) ne choisit que des modèles de travaux de familles acceptées (`MWPAT.famille`) et des
+  pannes si « Pannes à diagnostiquer » est accepté ; sans travail possible, aucun client n'arrive.
+- **Équilibrage des employés** : les constantes `MARCHE`, `DUREE` et `ERREUR` en tête de js/60 règlent la marche dans l'atelier, la durée
+  de chaque pièce selon l'écart de niveau et la probabilité d'erreur ; une pièce manquante est commandée en express (avant 17 h).
+  Le test `55-meca-patron` vérifie qu'un mécanicien moyen rapporte au moins 1,5 fois son salaire chargé sur 30 jours.
 
 ---
 

@@ -19,6 +19,8 @@
    avance (pièces avancées remboursées), note, rep, competences:{comp:xp}, symptome, employeur, jour, suivi} ; `suivi` (registre de gestion, js/65) :
    {marque, modele, type, nom, retardMin, manque, inut, besoin, achat (coût d'achat des pièces posées), err, garantie, acc}.
    MWJ.spawn({garantie:{client, plaque, km, mod, rec}, travaux}) : retour sous garantie (même client, même voiture ; facture à 0).
+   Garage à soi (js/66, MWPAT) : taux horaire et marge sur les pièces du patron (c.taux, c.pm), note plus sévère si les prix sont
+   élevés (c.nm), seuls les travaux acceptés sont demandés (spawn renvoie null s'il n'y en a aucun à la portée), affluence MWPAT.flux.
    Données sauvegardées : MW.S.jobs = {cars, seq, next, outils, stats, hist, essai}. */
 const MWJ=(()=>{
 const PI=Math.PI,INV_MAX=12,OPEN0=480,OPEN1=1140,SEUIL=75;
@@ -97,7 +99,7 @@ const RYTHME={garage1:[8,20],garage2:[10,24],garage3:[18,40],garage4:[22,46],gar
 const NP=()=>{const n=MW.net;return n&&n.live&&n.players?n.players():1;};
 const FILE_MAX0=3,PATIENCE=420;
 const FILE_MAX_N=()=>FILE_MAX0*NP(); /* minutes d'ouverture (8 h – 19 h) qu'un client accepte d'attendre à l'accueil ; la nuit ne compte pas */
-function nextGap(zid){const r=RYTHME[zid]||[10,24];let g=rint(r[0],r[1])/NP();const m=MW.S.min;
+function nextGap(zid){const r=RYTHME[zid]||[10,24];let g=rint(r[0],r[1])/NP()/(PAT()?PAT().flux(zid):1);const m=MW.S.min; /* js/66 : prix et spécialité */
  if(m<600) g*=.75;else if(m>=720&&m<840) g*=1.4;else if(m>=1020) g*=1.2; /* rush du matin, creux du déjeuner, fin de journée plus calme */
  return Math.round(g);}
 const TAUX={garage1:62,garage2:88,garage3:118,garage4:155}; /* taux horaire de main-d'œuvre facturé (€/h) : quartier, généraliste, prestige, sport */
@@ -115,6 +117,7 @@ const rnd=Math.random,rint=(a,b)=>a+Math.floor(rnd()*(b-a+1));
 const pick=a=>a[Math.floor(rnd()*a.length)];
 const R2=x=>Math.round(x*100)/100;
 const fmt=x=>MW.fmt(x);
+const PAT=()=>typeof MWPAT!=='undefined'?MWPAT:null; /* réglages du patron (js/66) : prix, travaux acceptés, affluence */
 /* [société, js/57] gestion d'un garage acheté : factures, pièces, matériel passent par le compte du garage (sinon argent personnel) */
 const biz=(dx,m)=>typeof MWS!=='undefined'?MWS.biz(dx,m):MW.money(dx,m);
 const cash=()=>typeof MWS!=='undefined'?MWS.cash():MW.S.money;
@@ -166,12 +169,15 @@ function chooseJob(e,o,mdl){
  if(o.travaux){const l=o.travaux.filter(id=>PARTS[id]);return {type:'travaux',ordre:l,nom:o.nom||l.map(id=>PARTS[id].nom).join(', ')};}
  if(o.tpl){const t=TPL.find(x=>x[0]===o.tpl);if(t) return {type:'travaux',ordre:t[2].slice(),nom:t[1]};}
  if(o.symp){const y=SYMP.find(x=>x.id===o.symp);if(y) return {type:'symptome',symp:y,ordre:[],nom:y.txt};}
- const J1=J();
- if(!e.lvf&&J1.stats.rendues===1&&!J1.vidSeen&&ok('huile')&&ok('filtre_huile')) return {type:'travaux',ordre:['huile','filtre_huile'],nom:'Vidange'}; /* tutoriel : la 2e voiture est une vidange */
- if((e.lvf||J1.stats.rendues>=3)&&rnd()<.3){
+ const J1=J(),PA=PAT(),acc=f=>!PA||PA.accepte(e.zone,f); /* js/66 : travaux acceptés par le patron */
+ if(!e.lvf&&J1.stats.rendues===1&&!J1.vidSeen&&ok('huile')&&ok('filtre_huile')&&acc('vidange')) return {type:'travaux',ordre:['huile','filtre_huile'],nom:'Vidange'}; /* tutoriel : la 2e voiture est une vidange */
+ const tplOK=t=>!PA||acc(PA.famille(t)),seulPannes=PA&&!TPL.some(tplOK);
+ if((e.lvf||J1.stats.rendues>=3)&&acc('pannes')&&(rnd()<.3||seulPannes)){
   const ys=SYMP.filter(y=>ok(y.c)&&(y.ch||[]).every(ok)&&fuelOK(mdl,y)&&y.dn<=LV('diagnostic')+stretch&&(!PARTS[y.c].hid||y.dn<=1||LV('electricite')>=2||PARTS[y.c].comp!=='electricite'));
   if(ys.length){const y=pick(ys);return {type:'symptome',symp:y,ordre:[],nom:y.txt};}}
- const ts=TPL.filter(t=>t[2].every(ok));const l=ts.length?ts:[TPL[0]];
+ const ts=TPL.filter(t=>t[2].every(ok)&&tplOK(t));
+ if(!ts.length&&PA&&PA.mine(e.zone)) return null; /* aucun travail accepté à la portée de l'atelier : pas de client */
+ const l=ts.length?ts:[TPL[0]];
  let tot=0;for(const t of l) tot+=t[3];let r=rnd()*tot,t=l[0];for(const x of l){r-=x[3];if(r<=0){t=x;break;}}
  return {type:'travaux',ordre:t[2].slice(),nom:t[1]};}
 const needOf=o=>o.travaux?o.travaux.filter(id=>PARTS[id]):o.tpl?((TPL.find(x=>x[0]===o.tpl)||[0,0,[]])[2]):o.symp?sympNeed(SYMP.find(x=>x.id===o.symp)):[];
@@ -184,7 +190,11 @@ function makeCar(o){
  const j=J();let pont=-1;const nP=z.libres!=null?z.libres:z.ponts.length;for(let i=0;i<nP;i++) if(!carAt(z.id,i)){pont=i;break;}
  if(pont<0) return null;
  const GA=o.garantie||null; /* retour sous garantie (js/65) : même client, même voiture */
- const mod=(NZ&&NZ.mod)||(GA&&GA.mod)||modelFor(z.id,needOf(o),o.symp?SYMP.find(x=>x.id===o.symp):null),jb=chooseJob(e,o,mod[3]),kr=KMR[z.id]||KMR.garage1,cat=mod[3]&&typeof MWCARS!=='undefined'?MWCARS.get(mod[3]):null;
+ let mod=null,jb=null;
+ for(let essai=0;essai<8&&!jb;essai++){ /* garage spécialisé (js/66) : une voiture qui ne se prête à aucun travail accepté laisse sa place à une autre */
+  mod=(NZ&&NZ.mod)||(GA&&GA.mod)||modelFor(z.id,needOf(o),o.symp?SYMP.find(x=>x.id===o.symp):null);jb=chooseJob(e,o,mod[3]);}
+ if(!jb) return null;
+ const kr=KMR[z.id]||KMR.garage1,cat=mod[3]&&typeof MWCARS!=='undefined'?MWCARS.get(mod[3]):null;
  let km=(GA&&GA.km)||o.km||Math.round(rint(kr[0],kr[1])/100)*100,an=null;
  if(cat){const yr=2026,age=Math.round(Math.max(1,km/rint(9000,16000)));an=clamp(yr-age,cat.y0,Math.min(cat.y1,yr));if(!o.km) km=Math.round(clamp((yr-an)*rint(8000,16500)+rint(500,6000),Math.min(kr[0],4000),kr[1]*1.15)/100)*100;}
  const parts={};for(const p of PLIST) parts[p.id]=appl(mod[3],p.id)?{u:p.id==='ampoules'?rint(0,25):wearOf(p,km)}:{u:0,na:1};
@@ -198,7 +208,7 @@ function makeCar(o){
  let mo=0;for(const id of jb.ordre) mo+=PARTS[id].mo;if(jb.symp) mo=PARTS[jb.symp.c].mo+60+((sy0&&sy0.ch)||[]).reduce((a,id)=>a+(parts[id]&&!parts[id].na?PARTS[id].mo:0),0);
  const L=()=>String.fromCharCode(65+rint(0,25));
  const c={id:'j'+(++j.seq),zone:z.id,pont,client:(NZ&&NZ.client)||(GA&&GA.client)||pick(CIV)+' '+pick(NOMS),marque:mod[0],modele:mod[1],kind:mod[2],mdl:mod[3]||null,an:an,color:(NZ&&NZ.color!=null)?NZ.color:pick(COLS),
-  plaque:(GA&&GA.plaque)||L()+L()+'-'+String(rint(100,999))+'-'+L()+L(),km,fp:KFAC[mod[2]]*(z.id==='garage3'?1.5:z.id==='garage4'?1.35:z.id==='garage7'?1.25:z.id==='garage6'?1.1:1),taux:(NZ&&NZ.taux)||TAUX[z.id]||55,noir:NZ?Object.assign({},NZ):undefined,garantie:GA?{rec:GA.rec}:undefined,
+  plaque:(GA&&GA.plaque)||L()+L()+'-'+String(rint(100,999))+'-'+L()+L(),km,fp:KFAC[mod[2]]*(z.id==='garage3'?1.5:z.id==='garage4'?1.35:z.id==='garage7'?1.25:z.id==='garage6'?1.1:1),taux:(NZ&&NZ.taux)||(PAT()?PAT().taux(z.id):TAUX[z.id]||55),pm:NZ||!PAT()?undefined:PAT().marge(z.id),nm:NZ||!PAT()?undefined:PAT().exigence(z.id),noir:NZ?Object.assign({},NZ):undefined,garantie:GA?{rec:GA.rec}:undefined,
   staff:o.staff?1:undefined,rend:o.rend!=null?!!o.rend:(!NZ&&j.stats.rendues>=3&&Math.random()<.2),arrive:absT(),ot0:openT(),promis:openT()+Math.max(150,Math.round(mo*2+60)),type:jb.type,ordre:jb.ordre,symp:jb.symp?{id:jb.symp.id,txt:jb.symp.txt,c:jb.symp.c,dn:jb.symp.dn}:null,nom:jb.nom,
   parts,st:{capot:0,lifted:0,av:0,ar:0},insp:{},rem:{},done:{},reemp:{},clues:[],codes:null,essai:0,comp:{},avance:0,ni:0};
  if(jb.ordre.includes('huile')) j.vidSeen=1;
@@ -461,7 +471,7 @@ function evalJob(c){
  const F=(!c.noir&&c.fraud)||{},RE=c.reemp||{};
  for(const id in c.done){const p=PARTS[id],ord=c.ordre.includes(id),cul=c.symp&&c.symp.c===id,usee=c.parts[id].u0>=SEUIL;
   if(ord||cul) need.push(id);else if(usee) extra.push(id);else{if(RE[id]) vol.push(id);else inut.push(id);continue;}
-  const base=R2(pprice(c,p)*1.3*c.fp),re=!!RE[id],ph=re?R2(base*.6):base,prix=re&&F.neuf?base:ph;
+  const base=R2(pprice(c,p)*(c.pm||1.3)*c.fp),re=!!RE[id],ph=re?R2(base*.6):base,prix=re&&F.neuf?base:ph;
   lines.push({id,nom:pn(c,p)+(re&&!F.neuf?' (pièce de réemploi)':''),prix,mo:p.mo,extra:!(ord||cul),re});pieces+=prix;hon+=ph;mo+=p.mo;
   comp[p.comp]=(comp[p.comp]||0)+Math.round(p.mo*.35*(1+.25*(p.niv-1)));}
  const manque=c.ordre.filter(id=>!c.done[id]),nonResolu=!!(c.symp&&!c.done[c.symp.c]);
@@ -470,12 +480,12 @@ function evalJob(c){
  const late=Math.max(0,openT()-c.promis),retard=Math.min(2,Math.floor(late/30)*.5);
  const rendMiss=c.rend&&!c.noir?Object.keys(c.done).filter(id=>invFind('usagee',id,c.id)<0):[];
  const sd=symDef(c),chain=sd&&sd.ch&&!nonResolu?sd.ch.filter(id=>!c.done[id]&&c.parts[id]&&!c.parts[id].na&&c.parts[id].u0>=SEUIL):[];
- let n=5-manque.length*1.5-Math.min(3,inut.length)-retard-Math.min(2,rendMiss.length)-Math.min(2,chain.length)-(MG()?MG().malus(c):0);if(nonResolu) n=1;
+ let n=5-manque.length*1.5-Math.min(3,inut.length)-retard-Math.min(2,rendMiss.length)-Math.min(2,chain.length)-(MG()?MG().malus(c):0)-(c.nm||0);if(nonResolu) n=1; /* c.nm : prix élevés du patron (js/66) */
  if(c.caught) n=1; /* arnaque découverte au comptoir */
  const note=Math.round(clamp(n,1,5)),mult=note>=4?1:note===3?.8:.5;
  for(const k in comp) comp[k]=Math.round(comp[k]*mult*XP_K*(c.auto?.5:1)); /* travail automatique (js/55) : on apprend moins en regardant faire */
 
- let moF=0;if(!nonResolu) for(const id of (F.fant||[])) if(!c.done[id]&&PARTS[id]&&c.parts[id]&&!c.parts[id].na){const p=PARTS[id],prix=R2(pprice(c,p)*1.3*c.fp);lines.push({id,nom:pn(c,p),prix,mo:p.mo,fant:1});pieces+=prix;moF+=p.mo;}
+ let moF=0;if(!nonResolu) for(const id of (F.fant||[])) if(!c.done[id]&&PARTS[id]&&c.parts[id]&&!c.parts[id].na){const p=PARTS[id],prix=R2(pprice(c,p)*(c.pm||1.3)*c.fp);lines.push({id,nom:pn(c,p),prix,mo:p.mo,fant:1});pieces+=prix;moF+=p.mo;}
  if(nonResolu||c.garantie){pieces=0;mo=0;hon=0;moF=0;lines.length=0;} /* retour sous garantie : rien à payer */
  const honMO=R2(mo/60*c.taux),mainOeuvre=R2((mo+moF)/60*c.taux*(F.mo&&!nonResolu?1.35:1)),facture=R2(pieces+mainOeuvre);
  const kinds=[];if(F.neuf&&lines.some(l=>l.re)) kinds.push('neuf');if(F.mo&&!nonResolu) kinds.push('mo');if(moF) kinds.push('fant');if(vol.length) kinds.push('vol');

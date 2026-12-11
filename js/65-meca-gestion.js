@@ -29,7 +29,8 @@
    MWGEST.periode(zid, k)        {de, a, jours, txt} pour k = 'jour' | 'sem' | 'mois' | 'ex' | 'tout'
    MWGEST.rent(zid, qui, k)      rentabilité d'une personne sur la période k (ou 'emb' : depuis l'embauche) → {n, ca, achat, sal, marge, …, verdict}
    MWGEST.equipe(zid, k)         rentabilité de toute l'équipe (salariés puis joueurs)
-   MWGEST.bord(zid, k)           tableau de bord : {ca, ch:{…}, charges, benefice, joueur, employes, top:[…], series}
+   MWGEST.bord(zid, k)           tableau de bord : {ca, ch:{…}, charges, benefice, joueur, employes, top:[…], serie,
+                                 aff:{arr, parJour, indice, flux} (clients arrivés, prix en vigueur : js/66)}
    MWGEST.record(job, qui)       inscrit une voiture rendue (appelé par les événements 'jobDone' et 'staffJobDone')
    MWGEST.plein(zid, plein)      relevé de js/60 : un client aurait pu arriver (atelier plein ou non)
    MWGEST.garantieDue(zid)       un retour sous garantie est attendu : js/60 n'accepte pas de nouveau client avant lui
@@ -241,6 +242,14 @@ MW.on('socOp',(zid,dx,motif,cat)=>{
   const j=J(G(zid),today()),v=k[0]==='rx'?dx:-dx;
   j[k[0]][k[1]]=r2((j[k[0]][k[1]]||0)+v);
  }catch(e){console.error(e);}});
+/* affluence (js/66) : clients arrivés chaque jour, avec l'indice de prix et le facteur d'affluence en vigueur à leur arrivée */
+MW.on('jobNew',c=>{
+ try{
+  if(!c||c.noir||c.garantie||isGuest()||!managed(c.zone)) return;
+  const j=J(G(c.zone),today()),PA=typeof MWPAT!=='undefined'?MWPAT:null;
+  j.arr=(j.arr||0)+1;
+  if(PA){j.ix=r2((j.ix||0)+PA.indice(c.zone));j.fx=r2((j.fx||0)+PA.flux(c.zone));}
+ }catch(e){console.error(e);}});
 api.plein=(zid,pl)=>{try{if(isGuest()) return;J(G(zid),today()).pl[pl?0:1]++;}catch(e){}};
 MW.on('start',()=>{try{mirror=null;if(isGuest()) return;for(const z of (MW.zones||[])) if(managed(z.id)) G(z.id);}catch(e){console.error(e);}});
 
@@ -288,12 +297,12 @@ function sumP(d,qui,de,a){
  for(const f in s) s[f]=r2(s[f]);
  return s;}
 function sumG(d,de,a){
- const s={ch:{},rx:{},pl:[0,0]};if(!d) return s;
+ const s={ch:{},rx:{},pl:[0,0],arr:0,ix:0,fx:0};if(!d) return s;
  for(const k in d.jours){
   const x=+k;if(x<de||x>a) continue;const j=d.jours[k];
   for(const c in j.ch) s.ch[c]=r2((s.ch[c]||0)+j.ch[c]);
   for(const c in j.rx) s.rx[c]=r2((s.rx[c]||0)+j.rx[c]);
-  s.pl[0]+=j.pl[0];s.pl[1]+=j.pl[1];}
+  s.pl[0]+=j.pl[0];s.pl[1]+=j.pl[1];s.arr+=j.arr||0;s.ix+=j.ix||0;s.fx+=j.fx||0;}
  return s;}
 const partPlein=pl=>pl[0]+pl[1]?pl[0]/(pl[0]+pl[1]):0;
 /* salariés actuels (l'hôte les lit dans js/60 ; l'invité dans la copie), ajoutés aux données vues */
@@ -418,7 +427,8 @@ api.bord=(zid,k)=>{
  const top=Object.values(tr).map(t=>Object.assign(t,{ca:r2(t.ca),marge:r2(t.marge),mH:t.min>0?t.marge/(t.min/60):0}))
   .sort((a,b)=>b.marge-a.marge).slice(0,6);
  const premier=d.reg.length?d.reg[0].d:null;
- return {per,ca,atelier:g.rx.atelier||0,autresRx:g.rx.autres||0,ch:g.ch,charges,benefice:r2(ca-charges),joueur,employes,top,
+ const aff={arr:g.arr,parJour:r2(g.arr/Math.max(1,per.jours)),indice:g.arr?r2(g.ix/g.arr):null,flux:g.arr?r2(g.fx/g.arr):null};
+ return {aff,per,ca,atelier:g.rx.atelier||0,autresRx:g.rx.autres||0,ch:g.ch,charges,benefice:r2(ca-charges),joueur,employes,top,
   vide:Object.keys(d.jours).length===0&&!d.reg.length,tronque:!!d.hors&&premier!=null&&premier>per.de,nRec:recs.length,serie:barres(d)};};
 /* recettes, charges et bénéfice, pas à pas (graphique) */
 function barres(d){
@@ -589,6 +599,7 @@ function bordHTML(zid,d){
   +row('<span class="gst-dot j"></span>Vous'+ami,`${fmt(b.joueur.ca)} · ${voit(b.joueur.n)} · ${pct(pj)}`)
   +row('<span class="gst-dot e"></span>Les employés',`${fmt(b.employes.ca)} · ${voit(b.employes.n)} · ${tot>0?pct(1-pj):'—'}`)+'</div></div>';
  const ser=b.serie;
+ h+=prixHTML(zid,b);
  h+=`<div class="mw-card"><b>Par ${ser.pas.nom} (${derniers(ser.pas)})</b>${barChart(ser)}<small class="gst-leg"><span class="gst-dot ca"></span>Recettes
  <span class="gst-dot ch"></span>Charges <span class="gst-dot bp"></span>Bénéfice (rouge : perte)</small></div>`;
  h+='<div class="mw-card"><b>Travaux les plus rentables</b>'+(b.tronque?`<small>Sur les ${b.nRec} voitures encore détaillées dans le registre.</small>`:'');
@@ -600,6 +611,16 @@ function bordHTML(zid,d){
  h+=`</div><p class="hint">Marge d'une voiture = ce qui est encaissé − coût d'achat des pièces posées. Les charges sont celles du compte du garage
  (les achats de pièces y comptent à la commande).</p>`;
  return h;}
+
+/* prix du patron (js/66) et affluence mesurée : clients arrivés par jour, indice de prix moyen à leur arrivée */
+function prixHTML(zid,b){
+ const PA=typeof MWPAT!=='undefined'?MWPAT:null;if(!PA||!PA.mine(zid)) return '';
+ const v=x=>String(x).replace('.',','),a=b.aff;
+ let h='<div class="mw-card"><b>Prix et affluence</b>'+row('Taux horaire',`${fmt(PA.taux(zid))}/h (quartier : ${fmt(PA.tauxBase(zid))}/h)`)
+  +row('Marge sur les pièces','+'+Math.round((PA.marge(zid)-1)*100)+' %')
+  +row('Indice de prix actuel · affluence prévue',`${v(PA.indice(zid))} · × ${v(PA.flux(zid))}`)
+  +row('Clients arrivés sur la période',a.arr?`${a.arr} (${v(a.parJour)} par jour) · indice moyen ${v(a.indice)}`:'aucun');
+ return h+'<small>L\'affluence prévue tient compte des prix et des travaux acceptés (Réglages du garage).</small></div>';}
 
 /* — registre — */
 function regHTML(zid,d){

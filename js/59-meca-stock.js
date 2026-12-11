@@ -21,7 +21,9 @@
    MWST.add(lieu,id,n=1)               range n pièces (dans la limite de la capacité) → nombre rangé
    MWST.take(lieu,id,n=1)              retire n pièces du stock → vrai si elles y étaient toutes
    MWST.order(lieu,{id:n},mode,opt)    commande en ligne : mode 'next' (demain 9 h) | 'express' → {ok,why,ord} ; paie selon MWST.payer(lieu)
-   MWST.orderFor(lieu,ids,opt)         commande une pièce de chaque id manquant (livraison du lendemain) → {ok,why,ord,manque}
+   MWST.orderFor(lieu,ids,opt)         commande une pièce de chaque id manquant (livraison du lendemain, ou express si opt.mode='express'
+                                       et avant 17 h) → {ok,why,ord,manque} ;  MWST.wprice(id) prix en ligne d'une pièce
+   Garage à soi : capacité + agrandissements, réapprovisionnement automatique du soir et panneau « Stock » dans js/66 (MWPAT).
    MWST.pending(lieu)                  commandes en cours [{id,lieu,items,due,mode,cout}] ; MWST.pendQty(lieu,id)
    MWST.payer(lieu)                    'emp' (l'employeur paie) | 'biz' (compte du garage) | 'perso' | null (pas d'accès)
    MWST.lieuDeTravail()                lieu où travaille le joueur (garage de l'employeur) ou null
@@ -56,7 +58,7 @@ const common=id=>{const p=P()[id];if(!p||p.tune) return false;try{if(MWJ.STOCK1&
 api.common=common;
 /* ── capacité, quantités ── */
 function homeChest(z){try{const o=MWI.state();return o.stock[z]||(o.stock[z]=[]);}catch(e){return [];}}
-api.cap=z=>{if(isHome(z)){try{return MWI.cap(z)||0;}catch(e){return 0;}}return CAP[z]||40;};
+api.cap=z=>{if(isHome(z)){try{return MWI.cap(z)||0;}catch(e){return 0;}}return (CAP[z]||40)+(typeof MWPAT!=='undefined'?MWPAT.capPlus(z):0);}; /* + agrandissements (js/66) */
 function lieu(z){const d=D();let l=d.lieux[z];if(!l){l=d.lieux[z]={p:{}};if(!guest()) init(z,l);}return l;}
 function init(z,l){ /* stock de départ raisonnable : pièces courantes, et de quoi faire les travaux lourds dans les grands garages */
  const cap=api.cap(z),com=BASE().filter(p=>common(p.id)),rare=BASE().filter(p=>!common(p.id)),n=NIV[z]||3;let t=0;
@@ -93,6 +95,7 @@ api.dueText=due=>{const d=Math.floor(due/1440),m=due%1440,h=Math.floor(m/60),mm=
 const dueOf=mode=>{if(mode==='express'){const t=absT(),lim=dayEff()*1440+H_EXP_MAX;return t<=lim?t+EXP_MIN:nextMorning();}return nextMorning();};
 const expressOK=z=>api.payer(z)!=='emp'&&absT()<=dayEff()*1440+H_EXP_MAX;
 const wprice=id=>Math.max(1,Math.round(P()[id].prix*WEB*100)/100);
+api.wprice=wprice;
 /* ── commande ── */
 api.order=(z,items,mode,opt)=>{opt=opt||{};mode=mode==='express'?'express':'next';
  const k=opt.payer||api.payer(z);if(!k) return {ok:false,why:'Cet ordinateur est réservé au personnel du garage.'};
@@ -107,7 +110,7 @@ api.order=(z,items,mode,opt)=>{opt=opt||{};mode=mode==='express'?'express':'next
  D().cmd.push(ord);sync();return {ok:true,ord};};
 api.orderFor=(z,ids,opt)=>{const need={};for(const id of ids) if(!(api.qty(z,id)+api.pendQty(z,id)>=1+(need[id]||0))) need[id]=1;
  const manque=Object.keys(need);if(!manque.length) return {ok:true,manque:[],ord:null};
- const r=api.order(z,need,'next',opt);return Object.assign({manque},r);};
+ const r=api.order(z,need,opt&&opt.mode==='express'&&expressOK(z)?'express':'next',opt);return Object.assign({manque},r);}; /* opt.mode : 'express' si possible */
 /* ── livraison ── */
 function deliver(c){const l=nomLieu(c.lieu);let n=0;for(const id in c.items) n+=api.add(c.lieu,id,c.items[id]);
  const t=Object.keys(c.items).map(id=>`${c.items[id]} × ${P()[id].nom.toLowerCase()}`).join(', ');
@@ -176,7 +179,8 @@ function site(z){
   else if(c==='close'){MW.closePanel();return;}
   site(z);}});}
 api.site=site;
-api.panel=z=>{const g=api.get(z);MW.panel('Stock · '+nomLieu(z),`<p>${g.total}/${g.cap} pièces.</p>`+Object.keys(g.parts).map(id=>`<div class="mw-row"><span>${esc(P()[id].nom)}</span><b>${g.parts[id]}</b></div>`).join('')+`<div class="mw-btns"><button type="button" class="btn ghost" data-mw="close">Fermer</button></div>`,{onClick:()=>MW.closePanel()});};
+api.panel=z=>{if(typeof MWPAT!=='undefined'&&MWPAT.mine(z)) return MWPAT.panel(z,'stock'); /* garage à soi : réglages du stock (js/66) */
+ const g=api.get(z);MW.panel('Stock · '+nomLieu(z),`<p>${g.total}/${g.cap} pièces.</p>`+Object.keys(g.parts).map(id=>`<div class="mw-row"><span>${esc(P()[id].nom)}</span><b>${g.parts[id]}</b></div>`).join('')+`<div class="mw-btns"><button type="button" class="btn ghost" data-mw="close">Fermer</button></div>`,{onClick:()=>MW.closePanel()});};
 /* ── ordinateurs : un par garage ── */
 function start(){if(start.done) return;start.done=true;
  for(const z of MW.zones) if(isGarage(z.id)&&z.pc) MW.addInteract({id:'mst:pc:'+z.id,x:z.pc.x,z:z.pc.z,r:1.5,label:'Ordinateur · commander des pièces (Pièces Auto Express)',use:()=>{try{if(typeof MWEMP!=='undefined'&&MWEMP.canManage(z.id)) return MWEMP.menu(z.id);}catch(e){console.error(e);}site(z.id);}});}

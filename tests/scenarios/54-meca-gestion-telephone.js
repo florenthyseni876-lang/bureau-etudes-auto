@@ -103,6 +103,15 @@ module.exports = async function mecaGestionTelephone(page, env) {
   await attendre(150);
   await capture('salarie-bas');
   await e(() => __mw.closePanel());
+
+  // réglages du patron (js/66) : stock, prix, travaux acceptés
+  await e(() => { MWPAT.agrandir('garage1'); MWPAT.suivreCourantes('garage1', 1, 3); MWPAT.panel('garage1', 'stock'); });
+  for (const t of ['stock', 'prix', 'travaux']) {
+    await toucher('tab:' + t);
+    await controle('réglages du garage, ' + t);
+    await capture('reglages-' + t);
+  }
+  await e(() => __mw.closePanel());
   return `${ids.n} voitures ; tableau de bord, registre, fiche, rentabilité et fiche de salarié lisibles sur téléphone`;
 };
 module.exports.titre = 'mécanicien (gestion) sur téléphone : écrans du suivi lisibles, sans débordement';

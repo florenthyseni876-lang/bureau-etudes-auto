@@ -35,6 +35,11 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),r2=x=>Math.round(x*100)/100,rnd=Math.random,rint=(a,b)=>a+Math.floor(rnd()*(b-a+1)),pick=a=>a[Math.floor(rnd()*a.length)];
 const fmt=x=>MW.fmt(x);
 const OPEN0=480,OPEN1=1140,TAXP=.45,FRAIS_ANN=30,PILE_MAX=12,MAX_STAFF=8;
+/* ═══ RÉGLAGES D'ÉQUILIBRAGE (rentabilité des employés) ═══
+   MARCHE : mètres parcourus par minute de jeu dans l'atelier ; DUREE : durée d'une pièce = mo × (DUREE[0] − écart de niveau × DUREE[1]),
+   bornée à [DUREE[2], DUREE[3]] (mo : temps barème de js/41 ; écart = compétence − niveau de la pièce) ;
+   ERREUR : probabilité d'erreur = ERREUR[0] − ERREUR[1] × compétence + ERREUR[2] × stress + fatigue / ERREUR[3], bornée à [2 %, 30 %]. */
+const MARCHE=3,DUREE=[1.3,.11,.55,1.7],ERREUR=[.26,.05,.05,900];
 const COMPS=['entretien','freinage','liaison','moteur','transmission','electricite','diagnostic','preparation','accueil'];
 const CNOM={entretien:'Entretien',freinage:'Freinage',liaison:'Liaison au sol',moteur:'Moteur',transmission:'Transmission',electricite:'Électricité',diagnostic:'Diagnostic',preparation:'Préparation',accueil:'Accueil et relation client'};
 const POSTES={
@@ -327,8 +332,8 @@ function rdvPanel(zid){const g=G(zid);
 const dueTxt=due=>{const d=Math.floor(due/1440),m=due%1440,h=Math.floor(m/60);return (d===dayEff()?"aujourd'hui":d===dayEff()+1?'demain':'jour '+d)+' à '+h+' h'+(m%60?' '+String(m%60).padStart(2,'0'):'');};
 api.menu=zid=>{if(!api.canManage(zid)) return typeof MWST!=='undefined'&&MWST.site(zid);
  const g=G(zid),nc=g.cv.filter(c=>c.statut==='nouveau').length,arr=g.rdv.filter(r=>r.etat==='arrive').length;
- const h=`<p>Bureau de <b>${esc(nomLieu(zid))}</b> · équipe : ${staffOf(zid).length} · annonces : ${g.ann.length} · CV : ${g.cv.filter(c=>c.statut!=='rejete'&&c.statut!=='embauche').length}${nc?` (${nc} nouveau${nc>1?'x':''})`:''}.</p>${arr?`<p class="mw-soon">Un candidat vous attend pour son entretien !</p>`:''}<div class="mw-btns v">${btn('pieces','Commander des pièces (Pièces Auto Express)')}${btn('ann','Recruter : publier une annonce')}${btn('cv','Trier les CV'+(nc?' ('+nc+' nouveaux)':''),'')}${btn('rdv','Entretiens ('+g.rdv.length+')','')}${btn('eq','Mon équipe',staffOf(zid).length?'':'ghost')}${typeof MWGEST!=='undefined'?btn('gest','Suivi de gestion : voitures rendues, rentabilité, tableau de bord'):''}${btn('close','Fermer','ghost')}</div>`;
- MW.panel('Ordinateur du bureau · '+nomLieu(zid),h,{wide:true,onClick:a=>{if(a==='pieces') MWST.site(zid);else if(a==='ann') annoncePanel(zid);else if(a==='cv') cvPanel(zid);else if(a==='rdv') rdvPanel(zid);else if(a==='eq') equipePanel(zid);else if(a==='gest') MWGEST.panel(zid,{retour:()=>api.menu(zid)});else MW.closePanel();}});};
+ const h=`<p>Bureau de <b>${esc(nomLieu(zid))}</b> · équipe : ${staffOf(zid).length} · annonces : ${g.ann.length} · CV : ${g.cv.filter(c=>c.statut!=='rejete'&&c.statut!=='embauche').length}${nc?` (${nc} nouveau${nc>1?'x':''})`:''}.</p>${arr?`<p class="mw-soon">Un candidat vous attend pour son entretien !</p>`:''}<div class="mw-btns v">${btn('pieces','Commander des pièces (Pièces Auto Express)')}${btn('ann','Recruter : publier une annonce')}${btn('cv','Trier les CV'+(nc?' ('+nc+' nouveaux)':''),'')}${btn('rdv','Entretiens ('+g.rdv.length+')','')}${btn('eq','Mon équipe',staffOf(zid).length?'':'ghost')}${typeof MWGEST!=='undefined'?btn('gest','Suivi de gestion : voitures rendues, rentabilité, tableau de bord'):''}${typeof MWPAT!=='undefined'?btn('pat','Réglages du garage : stock, prix, travaux acceptés'):''}${btn('close','Fermer','ghost')}</div>`;
+ MW.panel('Ordinateur du bureau · '+nomLieu(zid),h,{wide:true,onClick:a=>{if(a==='pieces') MWST.site(zid);else if(a==='ann') annoncePanel(zid);else if(a==='cv') cvPanel(zid);else if(a==='rdv') rdvPanel(zid);else if(a==='eq') equipePanel(zid);else if(a==='gest') MWGEST.panel(zid,{retour:()=>api.menu(zid)});else if(a==='pat') MWPAT.panel(zid,'stock',()=>api.menu(zid));else MW.closePanel();}});};
 /* ═══ salaires, humeur, absences (chaque matin) ═══ */
 api.dayStep=()=>{if(guest()) return;for(const zid of owned()){const g=G(zid);arrivals(zid);
   const d=MW.S.day,l=staffOf(zid);
@@ -363,7 +368,7 @@ function mk(zid,e,c){ /* plan d'un travail : suite d'étapes {k, to, min, pose, 
  st.push({k:'walk',to:'shelf'},{k:'take',ids},{k:'walk',to:'side',i});
  if(c.symp) st.push({k:'diag',to:'capot',i,min:Math.max(8,Math.round(20/(1+(e.sk.diagnostic||0)/10))),pose:'capot'});
  const cap=ids.filter(id=>Z(id)==='capot'),sous=ids.filter(id=>Z(id)==='dessous'),roue=ids.filter(id=>Z(id)==='roue'),cab=ids.filter(id=>Z(id)==='cabine');
- const dur=id=>{const p=MWJ.PARTS[id],m=(e.sk[p.comp]||0)-p.niv;return Math.max(4,Math.round(p.mo*clamp(1.2-m*.06,.6,1.4)/sp));};
+ const dur=id=>{const p=MWJ.PARTS[id],m=(e.sk[p.comp]||0)-p.niv;return Math.max(4,Math.round(p.mo*clamp(DUREE[0]-m*DUREE[1],DUREE[2],DUREE[3])/sp));};
  if(cap.length){st.push({k:'capot',to:'capot',i,min:1,pose:'capot',on:1});for(const id of cap) st.push({k:'part',id,to:'capot',i,min:dur(id),pose:'capot'});st.push({k:'capot',to:'capot',i,min:1,pose:'capot',on:0});}
  if(roue.length||sous.length) st.push({k:'lift',to:'side',i,min:3,pose:'idle',on:1});
  if(roue.length){const ax=new Set(roue.map(id=>MWJ.PARTS[id].ax));const av=ax.has('av')||ax.has('*'),ar=ax.has('ar')||ax.has('*');
@@ -381,7 +386,8 @@ function stepEffect(zid,e,c,s){const z=zn(zid);
  else if(s.k==='part'){c.rem[s.id]=1;c.done[s.id]=1;c.parts[s.id].u=0;const x=(e.carry||[]).indexOf(s.id);if(x>=0) e.carry.splice(x,1);}}
 function finishCar(zid,e,c){const g=G(zid);
  const ids=c.ordre.concat(c.symp?[c.symp.c]:[]);let err=null;
- const pe=clamp(.22-.026*((e.sk.entretien+e.sk.moteur)/2)+.1*(e.perso.stress)+e.fatigue/450-(staffOf(zid).some(x=>POSTES[x.poste].chef&&x!==e&&x.etat!=='absent')?.06:0),.02,.4);
+ const pe=clamp(ERREUR[0]-ERREUR[1]*((e.sk.entretien+e.sk.moteur)/2)+ERREUR[2]*(e.perso.stress)+e.fatigue/ERREUR[3]
+  -(staffOf(zid).some(x=>POSTES[x.poste].chef&&x!==e&&x.etat!=='absent')?.06:0),.02,.3);
  if(api.cfg.erreurs===2||(api.cfg.erreurs&&rnd()<pe)){if(api.cfg.erreurs===2?ids.length>=2:(rnd()<.5&&ids.length)){const id=ids[ids.length-1];if(c.done[id]){delete c.done[id];err='oublie';e.errTxt=`${e.nom} a oublié de remonter : ${MWJ.PARTS[id].nom.toLowerCase()}.`;}}
   else{const ex=MWJ.PARTS_LIST.find(p=>!c.done[p.id]&&!ids.includes(p.id)&&c.parts[p.id]&&!c.parts[p.id].na&&p.zone==='capot'&&p.niv<=1&&p.id!=='ampoules');if(ex){c.done[ex.id]=1;err='inutile';e.errTxt=`${e.nom} a changé une pièce inutile (${ex.nom.toLowerCase()}).`;}}}
  c.st.capot=0;c.st.lifted=0;c.st.av=0;c.st.ar=0;sync(c);
@@ -396,7 +402,7 @@ function takeParts(zid,e,c,s){const miss=[];e.carry=e.carry||[];
  for(const id of s.ids){if(!c.parts[id]||c.parts[id].na) continue;if(e.carry.includes(id)) continue;if(typeof MWST==='undefined'||MWST.take(zid,id)) e.carry.push(id);else miss.push(id);}
  if(!miss.length) return true;
  for(const id of e.carry){if(typeof MWST!=='undefined') MWST.add(zid,id,1);}e.carry=[];
- let due=0;if(typeof MWST!=='undefined'){const r=MWST.orderFor(zid,miss,{payer:'biz'});if(r.ord) due=r.ord.due;else{const pe=MWST.pending(zid).filter(o=>miss.some(id=>o.items[id])).sort((a,b)=>a.due-b.due)[0];if(pe) due=pe.due;}}
+ let due=0;if(typeof MWST!=='undefined'){const r=MWST.orderFor(zid,miss,{payer:'biz',mode:'express'}); /* garage à soi : livraison express si possible (avant 17 h) */if(r.ord) due=r.ord.due;else{const pe=MWST.pending(zid).filter(o=>miss.some(id=>o.items[id])).sort((a,b)=>a.due-b.due)[0];if(pe) due=pe.due;}}
  if(due){c.attendLivraison=due;MW.toast(`${e.nom} attend une pièce (${miss.map(id=>MWJ.PARTS[id].nom.toLowerCase()).join(', ')}) : livraison ${dueTxt(due)}.`,'info');}
  else{c.attendLivraison=absT()+240;if(!e.alerte||MW.S.day-e.alerte>1){e.alerte=MW.S.day;MW.toast(`${nomLieu(zid)} : pièce manquante (${miss.map(id=>MWJ.PARTS[id].nom.toLowerCase()).join(', ')}) et le compte ne permet pas de la commander.`,'warn');}}
  c.empl=null;e.car=null;e.plan=null;e.ph='libre';return false;}
@@ -413,12 +419,12 @@ function tickWorker(zid,e,z){
  const s=e.plan[e.si];if(!s){finishCar(zid,e,c);return;}
  e.fatigue=Math.min(100,e.fatigue+.12);
  if(s.k==='walk'){ /* marche : la durée suit la distance */
-  if(!s.init){s.init=1;const from=e.pos||stationOf(z,'rest',e.idx),to=stationOf(z,s.to,s.i);const path=routeTo(z,from,to);s.len=pathLen(path);s.min=Math.max(1,Math.ceil(s.len/2.2));s.to2=to;PUP.go(e,path);s.t=0;}
+  if(!s.init){s.init=1;const from=e.pos||stationOf(z,'rest',e.idx),to=stationOf(z,s.to,s.i);const path=routeTo(z,from,to);s.len=pathLen(path);s.min=Math.max(1,Math.ceil(s.len/MARCHE));s.to2=to;PUP.go(e,path);s.t=0;}
   s.t++;if(s.t>=s.min){e.pos=s.to2;PUP.arrive(e);e.si++;}return;}
  if(s.k==='take'){if(!takeParts(zid,e,c,s)) return;e.si++;return;}
  /* étapes sur place : se rendre à la station, puis travailler */
  if(!s.init){s.init=1;s.t=0;const to=stationOf(z,s.to,s.i,{s:1,fb:1}),from=e.pos||stationOf(z,'rest',e.idx);s.to2=to;
-  if(Math.hypot(from.x-to.x,from.z-to.z)>.6){const path=routeTo(z,from,to);PUP.go(e,path);s.wait=Math.max(1,Math.ceil(pathLen(path)/2.2));}else s.wait=0;
+  if(Math.hypot(from.x-to.x,from.z-to.z)>.6){const path=routeTo(z,from,to);PUP.go(e,path);s.wait=Math.max(1,Math.ceil(pathLen(path)/MARCHE));}else s.wait=0;
   PUP.pose(e,s.pose,s.to,s.i);}
  if(s.wait>0){s.wait--;if(s.wait===0){e.pos=s.to2;PUP.arrive(e);PUP.pose(e,s.pose,s.to,s.i);}return;}
  if(!s.arr){s.arr=1;e.pos=s.to2;PUP.arrive(e);PUP.pose(e,s.pose,s.to,s.i);}
@@ -430,7 +436,8 @@ function tickReception(zid,e,z){if(e.etat==='absent'||!isOpen()){e.ph='libre';e.
 function clients(zid,z){const g=G(zid),l=staffOf(zid),w=l.filter(e=>POSTES[e.poste].work&&e.etat!=='absent');if(!w.length||!isOpen()||absT()<g.next) return;
  const cars=MWJ.jobs().filter(c=>c.zone===zid&&c.staff);const lim=Math.min(z.ponts.length,w.length+1);
  const recE=l.find(e=>POSTES[e.poste].accueil&&e.etat!=='absent'),rec=!!recE,r=(MWJ.RYTHME&&MWJ.RYTHME[zid])||[10,24];
- g.next=absT()+Math.max(6,Math.round(rint(r[0],r[1])*(rec?.8:1.1)*(1-clamp((MW.S.rep||0)/260,0,.3))/Math.sqrt(w.length)));
+ const flux=typeof MWPAT!=='undefined'?MWPAT.flux(zid):1; /* js/66 : prix et travaux acceptés */
+ g.next=absT()+Math.max(6,Math.round(rint(r[0],r[1])*(rec?.8:1.1)*(1-clamp((MW.S.rep||0)/260,0,.3))/Math.sqrt(w.length)/flux));
  const GE=typeof MWGEST!=='undefined'?MWGEST:null; /* js/65 : l'atelier plein limite ce que l'accueil peut apporter */
  if(cars.length>=lim){if(GE) GE.plein(zid,true);return;}
  if(GE) GE.plein(zid,false);
