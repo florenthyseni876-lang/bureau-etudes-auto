@@ -12,8 +12,10 @@ RACINE = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)
 lire = lambda p: open(os.path.join(RACINE, p), encoding='utf8').read()
 
 index = lire('index.html')
-scripts = re.findall(r'<script src="(js/[^"]+)"></script>', index)
-fichiers = ['./', 'index.html', 'manifest.webmanifest', 'css/style.css', 'vendor/three.min.js'] + scripts + \
+scripts = re.findall(r'<script defer src="(js/[^"]+)"></script>', index)
+# three.js : module r170 (vendor/three.module.min.js) publié en window.THREE par js/00a-three.js, voir l'en-tête de ce fichier
+THREE_VERSION = '0.170.0'
+fichiers = ['./', 'index.html', 'manifest.webmanifest', 'css/style.css', 'vendor/three.module.min.js', 'js/00a-three.js'] + scripts + \
            ['icons/' + f for f in sorted(os.listdir(os.path.join(RACINE, 'icons')))]
 
 # 1. service hors connexion
@@ -27,10 +29,13 @@ open(os.path.join(RACINE, 'sw.js'), 'w', encoding='utf8').write(sw)
 # 2. version Artifact en un seul fichier
 page = index
 page = re.sub(r'\s*<!-- pwa:start -->.*?<!-- pwa:end -->', '', page, flags=re.S)
-page = page.replace('<!-- three:start --><script src="vendor/three.min.js"></script><!-- three:end -->',
-                    '<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>')
+# three.js depuis le CDN (même version que vendor/), puis le module qui le publie en window.THREE ;
+# le code de l'application devient un module en ligne : les modules s'exécutent dans l'ordre du document, après celui de three.js
+cdn = 'https://cdn.jsdelivr.net/npm/three@' + THREE_VERSION + '/build/three.module.min.js'
+three = '<script type="importmap">{"imports": {"three": "' + cdn + '"}}</script>\n<script type="module">\n' + lire('js/00a-three.js') + '</script>'
+page = re.sub(r'<!-- three:start -->.*?<!-- three:end -->', lambda m: three, page, flags=re.S)
 code = '\n'.join(lire(s).replace("'use strict';\n", '', 1) for s in scripts)
-page = re.sub(r'<!-- app:start -->.*?<!-- app:end -->', lambda m: "<script>\n(()=>{'use strict';\n" + code + "})();\n</script>", page, flags=re.S)
+page = re.sub(r'<!-- app:start -->.*?<!-- app:end -->', lambda m: "<script type=\"module\">\n(()=>{'use strict';\n" + code + "})();\n</script>", page, flags=re.S)
 page = page.replace('<link rel="stylesheet" href="css/style.css">', '<style>\n' + lire('css/style.css') + '</style>')
 # l'enveloppe des Artifacts fournit doctype, html, head et body
 corps = re.search(r'<head>(.*?)</head>\s*<body>(.*)</body>', page, flags=re.S)

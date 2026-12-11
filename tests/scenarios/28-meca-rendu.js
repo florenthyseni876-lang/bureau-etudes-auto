@@ -72,7 +72,8 @@ module.exports = async function mecaRendu(page, env) {
     });
     verifier(new Set(baie.liq).size === 3, `${id} : les liquides des bocaux ne sont pas de couleurs différentes (${baie.liq})`);
     verifier(baie.ao, `${id} : pas d'ombres de contact dans la baie`);
-    verifier(baie.lampe <= 2, `${id} : la baladeuse éclaire trop fort (${baie.lampe})`);
+    verifier(baie.lampe <= 2 * Math.PI, // intensité physique (three.js r155+) : ×π
+      `${id} : la baladeuse éclaire trop fort (${baie.lampe})`);
 
     // vues : face et en diagonale, capot ouvert
     const cam = async (lx, lz, pitch) => {

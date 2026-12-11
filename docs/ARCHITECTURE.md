@@ -14,7 +14,8 @@ Le jeu est une **application web sans serveur** : une page (`index.html`), une f
 des scripts JavaScript classiques chargés dans l'ordre. Pas de framework, pas de compilation : on modifie un fichier,
 on recharge la page.
 
-- **3D** : three.js r128, embarqué dans `vendor/three.min.js` (objet global `THREE`).
+- **3D** : three.js r170, embarqué dans `vendor/three.module.min.js` (module ES), publié en objet global `THREE` par `js/00a-three.js`
+  (voir § 2.1 bis).
 - **Sauvegarde** : `localStorage` du navigateur (rien n'est envoyé ailleurs).
 - **Mise en ligne** : GitHub Pages, automatiquement à chaque envoi sur la branche `main`.
 - **Hors connexion** : `sw.js` (généré par `outils/build.py`) garde tous les fichiers en cache.
@@ -35,6 +36,35 @@ Le jeu a deux parties :
 `index.html` charge les scripts entre les marqueurs `<!-- app:start -->` et `<!-- app:end -->`, **dans l'ordre de la liste**
 (et non dans l'ordre des numéros : par exemple `51` est chargé avant `41`, car `41` utilise ses données). Un module ne peut
 utiliser que ce qui a été chargé **avant** lui, sauf à l'intérieur de fonctions appelées plus tard (événements, clics).
+
+### 2.1 bis three.js (module) et scripts différés
+
+three.js n'existe plus en script global depuis r160. `index.html` déclare une **carte d'import** (« three » → `vendor/three.module.min.js`),
+puis le module `js/00a-three.js` importe three.js et le publie en `window.THREE`. Les scripts de l'application sont marqués **`defer`** :
+le navigateur exécute modules et scripts différés dans l'ordre du document, une fois la page lue, donc `THREE` est toujours prêt avant eux.
+Pas de chargeur, pas d'outil de compilation ; `sw.js` garde les deux fichiers hors connexion et `dist/` charge la même version depuis le CDN
+(carte d'import vers jsdelivr, code de l'application en module en ligne). Tout nouveau script s'ajoute avec `<script defer src="js/…"></script>`.
+
+Règles de rendu héritées de r128 et conservées (voir l'en-tête de `js/00a-three.js`) :
+- **Couleurs** : `THREE.ColorManagement.enabled = false` — les couleurs hexadécimales sont prises telles quelles ; le monde les convertit
+  lui-même en linéaire (`MWD.fix`, `lin()`), la sortie est en sRGB (`renderer.outputColorSpace = THREE.SRGBColorSpace`) et les textures
+  peintes se déclarent `texture.colorSpace = THREE.SRGBColorSpace` (l'ancien `encoding` n'existe plus).
+- **Intensités** : physiques depuis r155. Toute intensité de lumière s'écrit `valeur * LUM` (`LUM = π`, js/00-outils.js) pour garder les
+  réglages faits en r128. Lumières ponctuelles et projecteurs : `decay` 0 et portée courte (l'ancienne décroissance linéaire n'existe plus).
+- **Passe unique** : une matière transparente à deux faces reste dessinée en une seule passe (`forceSinglePass`), sinon chaque vitre coûterait
+  un appel de dessin de plus.
+- `Raycaster.intersectObject(s)` est récursif par défaut depuis r13x : passez toujours le second argument (`false` en général).
+- Chargement (`MWD.precompileSteps`, js/45) : r170 ne vérifie un programme qu'à sa première utilisation ; la précompilation force cette
+  vérification lot par lot (`getUniforms()`), sinon toutes les compilations se payaient d'un coup au premier appel synchrone. Les canvas sont
+  envoyés en deux tranches (image prête `createImageBitmap`, puis envoi) : r170 envoie un canvas plus lentement que r128.
+- Une unité de région n'est marquée prête qu'après `MWD.prepareSteps(racine)` (programmes et textures par tranches, js/45r). Un objet
+  ajouté en cours de partie hors de ces unités est rattrapé par l'envoi de fond de js/45 (toutes les 40 images, une texture par image).
+  Une page d'atlas modifiée par `MWD.plaque` est marquée `userData.sale` au lieu de `needsUpdate` : elle est renvoyée en arrière-plan.
+- Lire les sommets d'une géométrie par `fromBufferAttribute` / `getX` est lent en r170 : dans les boucles des fusions du décor, lire le
+  tableau `attribut.array` directement (voir `Batch.add` dans js/45). `computeBoundingSphere` / `computeBoundingBox` sont remplacées par une boucle directe dans
+  js/00a-three.js (même résultat).
+- Dans une cible de rendu (`WebGLRenderTarget`), three.js n'applique plus le tone mapping : il s'applique en recopiant l'image à l'écran
+  (voir le rétroviseur de js/62v).
 
 ### 2.2 Un objet global par module
 

@@ -31,7 +31,7 @@ C'est une **application web installable** : une fois en ligne, elle s'ajoute à 
 | `js/pwa.js` | Installation, fonctionnement hors connexion, avis de mise à jour |
 | `sw.js` | Service hors connexion (généré, ne pas modifier à la main) |
 | `manifest.webmanifest`, `icons/` | Nom, icône et couleurs de l'application installée |
-| `vendor/three.min.js` | Bibliothèque 3D (three.js r128), embarquée pour marcher hors connexion |
+| `vendor/three.module.min.js` | Bibliothèque 3D (three.js r170, module ES publié en `THREE` par `js/00a-three.js`), embarquée pour marcher hors connexion |
 | `outils/build.py` | Regénère `sw.js` et la version Artifact (`dist/`) |
 | `outils/icones.py` | Regénère les icônes |
 

@@ -26,13 +26,13 @@ module.exports = async function mecaStudio(page, env) {
     const cv = document.createElement('canvas');
     cv.width = W; cv.height = H;
     const R = new T.WebGLRenderer({ canvas: cv, antialias: true, preserveDrawingBuffer: true });
-    R.outputEncoding = T.sRGBEncoding;
+    R.outputColorSpace = T.SRGBColorSpace;
     R.toneMapping = T.ACESFilmicToneMapping;
     R.toneMappingExposure = 1.0;
     const sc = new T.Scene();
     sc.background = new T.Color(0xc9d3dc);
-    sc.add(new T.HemisphereLight(0xcfe4ff, 0x6a6a58, .9));
-    const sun = new T.DirectionalLight(0xfff0d0, .9);
+    sc.add(new T.HemisphereLight(0xcfe4ff, 0x6a6a58, .9 * Math.PI));   // intensités physiques (r155+) : ×π
+    const sun = new T.DirectionalLight(0xfff0d0, .9 * Math.PI);
     sun.position.set(4, 8, 5);
     sc.add(sun);
     const sol = new T.Mesh(new T.PlaneGeometry(60, 60), new T.MeshLambertMaterial({ color: 0x8a8d90 }));

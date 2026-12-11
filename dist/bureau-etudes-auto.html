@@ -1303,8 +1303,101 @@ html.phone-land .mgz-on .mg-tools{left:190px;right:auto;bottom:104px;top:auto;fl
   </div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script>
+<script type="importmap">{"imports": {"three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+<script type="module">
+/* ───────────── Chargement de three.js (module) ─────────────
+   three.js r170 n'existe plus en script global (les fichiers « three.min.js » ont disparu après r159) : il est chargé ici comme
+   module ES, puis exposé en `window.THREE` pour les scripts de l'application, qui restent des scripts classiques.
+
+   Ordre de chargement (index.html) :
+     1. la carte d'import (`<script type="importmap">`) associe « three » à vendor/three.module.min.js ;
+     2. ce module (`<script type="module">`) importe three.js et le publie en `window.THREE` ;
+     3. les scripts de l'application sont marqués `defer` : le navigateur exécute les scripts différés ET les modules dans l'ordre
+        du document, une fois la page lue. Ils trouvent donc `THREE` prêt, sans chargeur ni outil de compilation.
+   La version en un seul fichier (dist/, outils/build.py) suit le même ordre avec des scripts en ligne.
+
+   Gestion des couleurs : depuis r152, three.js convertit lui-même les couleurs hexadécimales (sRGB) en linéaire. Le jeu fait déjà
+   cette conversion à sa façon (MWD.fix dans js/45-meca-decor.js, `lin()` des voitures dans js/44) : la conversion automatique est
+   donc désactivée ici, avant la création de la moindre couleur, pour garder exactement le rendu d'avant la mise à niveau.
+
+   Passe unique : depuis r150, une matière transparente à deux faces est dessinée en deux passes (faces arrière, puis faces avant),
+   soit un appel de dessin de plus par objet (vitres, bocaux, halos…). Le jeu compte ses appels de dessin (moins de 300 par image) et
+   n'a pas besoin de ce tri : `forceSinglePass` vaut toujours vrai, comme le comportement de r128.
+
+   Sphères et boîtes englobantes : en r170, computeBoundingSphere / computeBoundingBox lisent chaque sommet par fonction
+   (fromBufferAttribute), plusieurs fois plus lent que r128. three.js les appelle au premier dessin d'un objet (test de visibilité) :
+   une voiture qui apparaissait coûtait une image de près de 100 ms. Elles sont remplacées par une boucle directe sur le tableau des
+   positions, au résultat identique (centre de la boîte, rayon jusqu'au sommet le plus loin) ; les cas particuliers (attribut entrelacé,
+   normalisé, morphing) gardent la version de three.js.
+
+   ═══ API ═══
+   window.THREE   l'espace de noms complet de three.js r170 (objet en lecture seule : n'y ajoutez rien) */
+import * as THREE from 'three';
+
+THREE.ColorManagement.enabled = false;
+
+/* le constructeur de Material écrit `forceSinglePass = false` : une propriété calculée du prototype l'ignore */
+Object.defineProperty(THREE.Material.prototype, 'forceSinglePass', {
+  get() {
+    return true;
+  },
+  set() {},
+  configurable: true,
+});
+
+const sphereLente = THREE.BufferGeometry.prototype.computeBoundingSphere;
+const boiteLente = THREE.BufferGeometry.prototype.computeBoundingBox;
+
+/* tableau brut des positions si la boucle directe s'applique, sinon null */
+function positionsSimples(g) {
+  const a = g.attributes.position;
+  if (!a || !a.array || a.isInterleavedBufferAttribute || a.normalized || a.itemSize !== 3) return null;
+  if (g.morphAttributes && g.morphAttributes.position) return null;
+  return a.array;
+}
+
+/* boîte [x0, y0, z0, x1, y1, z1] des sommets de p */
+function bornes(p) {
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (let i = 0; i < p.length; i += 3) {
+    const x = p[i], y = p[i + 1], z = p[i + 2];
+    if (x < x0) x0 = x;
+    if (x > x1) x1 = x;
+    if (y < y0) y0 = y;
+    if (y > y1) y1 = y;
+    if (z < z0) z0 = z;
+    if (z > z1) z1 = z;
+  }
+  return [x0, y0, z0, x1, y1, z1];
+}
+
+THREE.BufferGeometry.prototype.computeBoundingBox = function () {
+  const p = positionsSimples(this);
+  if (!p || !p.length) return boiteLente.call(this);
+  const b = bornes(p);
+  if (this.boundingBox === null) this.boundingBox = new THREE.Box3();
+  this.boundingBox.min.set(b[0], b[1], b[2]);
+  this.boundingBox.max.set(b[3], b[4], b[5]);
+};
+
+THREE.BufferGeometry.prototype.computeBoundingSphere = function () {
+  const p = positionsSimples(this);
+  if (!p || !p.length) return sphereLente.call(this);
+  const b = bornes(p);
+  const cx = (b[0] + b[3]) / 2, cy = (b[1] + b[4]) / 2, cz = (b[2] + b[5]) / 2;
+  let r2 = 0;
+  for (let i = 0; i < p.length; i += 3) {
+    const dx = p[i] - cx, dy = p[i + 1] - cy, dz = p[i + 2] - cz, d = dx * dx + dy * dy + dz * dz;
+    if (d > r2) r2 = d;
+  }
+  if (this.boundingSphere === null) this.boundingSphere = new THREE.Sphere();
+  this.boundingSphere.center.set(cx, cy, cz);
+  this.boundingSphere.radius = Math.sqrt(r2);
+};
+
+window.THREE = THREE;
+</script>
+<script type="module">
 (()=>{'use strict';
 const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)), lerp=(a,b,t)=>a+(b-a)*t;
@@ -1312,6 +1405,10 @@ const sstep=x=>{x=clamp(x,0,1);return x*x*(3-2*x)};
 const nf=(x,d=0)=>{x=Number(x);if(!isFinite(x)) return '—';if(d<0){const k=Math.pow(10,-d);x=Math.round(x/k)*k;d=0;}return x.toLocaleString('fr-FR',{minimumFractionDigits:d,maximumFractionDigits:d}).replace(/[  ]/g,' ');};
 const el=(t,c,h)=>{const e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e};
 const reduced=()=>ui.noAnim;
+/* Intensité des lumières three.js. Depuis r155 les intensités sont physiques : à valeur égale, une lumière éclaire π fois moins
+   qu'en r128 (le terme 1/π du modèle de Lambert n'est plus compensé). Les réglages du jeu ont été faits en r128 : on les multiplie
+   par LUM pour garder le même éclairage. */
+const LUM=Math.PI;
 
 /* ───────────── Téléphone : tout le jeu en paysage ─────────────
    Un téléphone tenu en portrait (ou dont la rotation est verrouillée) affiche le jeu pivoté d'un quart de tour :
@@ -2369,11 +2466,11 @@ function init3D(cv){
   if(!window.THREE) return false;
   try{
     const T=THREE,renderer=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
-    renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));renderer.outputEncoding=T.sRGBEncoding;
+    renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));renderer.outputColorSpace=T.SRGBColorSpace;
     const scene=new T.Scene(),cam=new T.PerspectiveCamera(30,2,10,40000);
-    scene.add(new T.HemisphereLight(0xf4f6fa,0x39485c,.8));
-    const d1=new T.DirectionalLight(0xfff3e2,.95);d1.position.set(1,2,1.6);scene.add(d1);
-    const d2=new T.DirectionalLight(0xbfd4ff,.4);d2.position.set(-1.5,.6,-1.2);scene.add(d2);
+    scene.add(new T.HemisphereLight(0xf4f6fa,0x39485c,.8*LUM));
+    const d1=new T.DirectionalLight(0xfff3e2,.95*LUM);d1.position.set(1,2,1.6);scene.add(d1);
+    const d2=new T.DirectionalLight(0xbfd4ff,.4*LUM);d2.position.set(-1.5,.6,-1.2);scene.add(d2);
     E3={cv,renderer,scene,cam,root:null,parts:[],anim:null,sig:'',R:600,w:0,h:0,hl:new T.MeshStandardMaterial({color:0xffb800,emissive:0xff9500,emissiveIntensity:.55,roughness:.4,metalness:.3}),shown:[],pinEls:[]};
     let drag=null;
     cv.addEventListener('pointerdown',e=>{drag=pXY(e);try{cv.setPointerCapture(e.pointerId);}catch(err){}});
@@ -5287,11 +5384,11 @@ function initCar3D(cv){
   if(!window.THREE) return false;
   try{
     const T=THREE,renderer=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
-    renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+    renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
     const scene=new T.Scene(),cam=new T.PerspectiveCamera(28,2,10,60000);
-    scene.add(new T.HemisphereLight(0xffffff,0x4a5568,.9));
-    const d1=new T.DirectionalLight(0xffffff,1);d1.position.set(1.2,2.2,1.4);scene.add(d1);
-    const d2=new T.DirectionalLight(0xc8dcff,.45);d2.position.set(-1.6,.8,-1.2);scene.add(d2);
+    scene.add(new T.HemisphereLight(0xffffff,0x4a5568,.9*LUM));
+    const d1=new T.DirectionalLight(0xffffff,LUM);d1.position.set(1.2,2.2,1.4);scene.add(d1);
+    const d2=new T.DirectionalLight(0xc8dcff,.45*LUM);d2.position.set(-1.6,.8,-1.2);scene.add(d2);
     C3={cv,renderer,scene,cam,root:null,sig:''};
     let drag=null,pinch=null;
     cv.addEventListener('pointerdown',e=>{const q0=pXY(e);drag={x:q0.x,y:q0.y,id:e.pointerId};try{cv.setPointerCapture(e.pointerId);}catch(err){}});
@@ -5908,7 +6005,7 @@ function atBuildScene(){
   for(let x=-6000;x<=6000;x+=3000){if(x) box(220,5200,220,steel,x,2600,-5850);box(16000,160,160,steel,0,5000,x*.9);}
   for(let x=-4500;x<=4500;x+=3000) box(1800,1400,40,new T.MeshStandardMaterial({color:0xbfe3ff,emissive:0x9fd0ff,emissiveIntensity:.55,roughness:.2}),x,3600,-5880);
   // éclairage d'atelier
-  for(const [x,z] of [[0,0],[-2600,-1500],[2600,-1500],[0,2400]]){box(1500,60,220,new T.MeshStandardMaterial({color:0xffffff,emissive:0xfff3d6,emissiveIntensity:1}),x,4300,z);const l=new T.PointLight(0xfff0d0,.22,9000,1.6);l.position.set(x,4100,z);sc.add(l);}
+  for(const [x,z] of [[0,0],[-2600,-1500],[2600,-1500],[0,2400]]){box(1500,60,220,new T.MeshStandardMaterial({color:0xffffff,emissive:0xfff3d6,emissiveIntensity:1}),x,4300,z);/* r170 : décroissance physique coupée (decay 0) sur une portée réduite, au plus près de l'ancienne décroissance (1 − d/9000)^1,6 */const l=new T.PointLight(0xfff0d0,.22*LUM,5000,0);l.position.set(x,4100,z);sc.add(l);}
   // bannière au nom du constructeur
   const bc=document.createElement('canvas');bc.width=1024;bc.height=160;{const g=bc.getContext('2d');g.fillStyle='#10233d';g.fillRect(0,0,1024,160);g.fillStyle='#ffb800';g.fillRect(0,0,1024,10);g.fillRect(0,150,1024,10);g.fillStyle='#f6f8fa';g.font='700 78px "Barlow Condensed","Arial Narrow",sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(((typeof G!=='undefined'&&G)?G.co:'Bureau d\'Études Auto').toUpperCase().slice(0,26),512,84);}
   const ban=new T.Mesh(new T.PlaneGeometry(5200,810),new T.MeshBasicMaterial({map:new T.CanvasTexture(bc)}));ban.position.set(0,2500,-5890);sc.add(ban);
@@ -5939,7 +6036,7 @@ function atBuildScene(){
   wr.position.set(0,-330,20);wr.visible=false;aR.el.add(wr);
   AT.eng={g:eng,la:aL.sh,ra:aR.sh,le:aL.el,re:aR.el,ll:lL.hp,rl:lR.hp,lk:lL.kn,rk:lR.kn,head:headG,wr,carry:null,pos:new T.Vector3(0,0,950),tgt:new T.Vector3(0,0,950)};
   eng.position.copy(AT.eng.pos);sc.add(eng);
-  sc.add(A.cam);sc.traverse(o=>{if(o.isHemisphereLight) o.intensity=.55;else if(o.isDirectionalLight) o.intensity*=.6;});A.renderer.toneMapping=T.ACESFilmicToneMapping;A.renderer.toneMappingExposure=.95;
+  sc.add(A.cam);sc.traverse(o=>{if(o.isHemisphereLight) o.intensity=.55*LUM;else if(o.isDirectionalLight) o.intensity*=.6;});A.renderer.toneMapping=T.ACESFilmicToneMapping;A.renderer.toneMappingExposure=.95;
   A.cam.fov=58;A.cam.near=20;A.cam.far=30000;A.cam.updateProjectionMatrix();
 }
 // ── pièces : un groupe par pièce, rangé sur un établi, et la liste des étapes
@@ -6079,7 +6176,7 @@ function atTap(x,y){
   if(!AT||AT.done||AT.phase===5) return;
   const {T,A}=AT,q=atXY(x,y),ray=new T.Raycaster();ray.setFromCamera(new T.Vector2(q.x/q.w*2-1,-(q.y/q.h*2-1)),A.cam);
   const s=atStep(),msg=t=>{$('#atlMsg',AT.ov).textContent=t;};
-  if(AT.phase===2){const hits=ray.intersectObjects(AT.bolts.filter(b=>!b.done).map(b=>b.sp));if(!hits.length) return;const want=AT.bolts.find(q=>q.k===AT.boltI),hit=hits.find(h=>h.object===want.sp)||hits[0],b=AT.bolts.find(q=>q.sp===hit.object);
+  if(AT.phase===2){const hits=ray.intersectObjects(AT.bolts.filter(b=>!b.done).map(b=>b.sp),false);if(!hits.length) return;const want=AT.bolts.find(q=>q.k===AT.boltI),hit=hits.find(h=>h.object===want.sp)||hits[0],b=AT.bolts.find(q=>q.sp===hit.object);
     if(b.k===AT.boltI) atBolt(b);else{AT.errs++;atSnd('err');msg(`Respectez l'ordre de serrage : vis n° ${AT.boltI+1} d'abord, sinon la pièce se déforme.`);}return;}
   // pièce encore sur un établi ou une palette : la plus proche sous le viseur
   const aimed=atAimPart(ray,p=>!p.placed&&p.g.parent===A.root),best=aimed&&aimed.p,bd=aimed?aimed.d:1e9;
@@ -8421,8 +8518,8 @@ function voitureJoueur(){let m=null;if(!nouvelle) try{const s=JSON.parse(localSt
 function* buildWorld(){
  built=true;
  const bg=new T.Color(0x8fc4ee);sceneObj.background=bg;sceneObj.fog=new T.Fog(0x8fc4ee,90,330);
- hemi=new T.HemisphereLight(0xcfe4ff,0x6a6a58,.9);sceneObj.add(hemi);
- sunL=new T.DirectionalLight(0xfff0d0,.9);sceneObj.add(sunL);sceneObj.add(sunL.target);
+ hemi=new T.HemisphereLight(0xcfe4ff,0x6a6a58,.9*LUM);sceneObj.add(hemi);
+ sunL=new T.DirectionalLight(0xfff0d0,.9*LUM);sceneObj.add(sunL);sceneObj.add(sunL.target);
  const base0=sceneObj.children.length,treeL=[]; /* décor (45-meca-decor.js) : tout ce qui suit est remplacé par un décor soigné si le point d'accroche est présent */
  // sol, routes, trottoirs
  sceneObj.add(mk(gBox(1400,.2,1400),mat(0x6f9a4a),0,-.1,0));
@@ -8477,7 +8574,7 @@ function* buildWorld(){
  // c'est la première voiture construite de la partie) ; js/42 l'habille ensuite à l'ouverture, géométrie déjà prête
  if(typeof MWD!=='undefined'&&MWD.H&&MWD.H.preparerVoiture) yield* MWD.H.preparerVoiture(voitureJoueur(),'Votre voiture');
  carObj=api.carMesh({color:0x6f8fa8,kind:'citadine',model:voitureJoueur()});sceneObj.add(carObj);
- headL=new T.SpotLight(0xfff2d0,0,60,.7,.5,1);headL.position.set(0,.9,1.6);carObj.add(headL);const ht=new T.Object3D();ht.position.set(0,.5,12);carObj.add(ht);headL.target=ht;
+ /* phare : portée 45 m sans décroissance physique (decay 0), au plus près de l'ancienne décroissance linéaire sur 60 m (r128) */headL=new T.SpotLight(0xfff2d0,0,45,.7,.5,0);headL.position.set(0,.9,1.6);carObj.add(headL);const ht=new T.Object3D();ht.position.set(0,.5,12);carObj.add(ht);headL.target=ht;
 }
 
 /* ═══════════ État, sauvegarde ═══════════ */
@@ -8726,7 +8823,7 @@ api.footHits=(x,z)=>pushOut(x,z,.42).hit||MWPHYS.repousserPoint(MWPHYS.rectangle
 function syncCarMesh(dt){
  carObj.position.set(S.car.x,0,S.car.z);carObj.rotation.y=S.car.ry;
  for(const n of ['wFL','wFR','wRL','wRR']){const w=carObj.getObjectByName(n);if(!w) continue;w.rotation.x+=car.v*dt/.3;if(n[1]==='F') w.rotation.y=P.inCar?car.steer:0;}
- headL.intensity=P.inCar&&api.isNight()?1.6:0;}
+ headL.intensity=P.inCar&&api.isNight()?1.6*LUM:0;}
 
 /* ── zones, interactions ── */
 function updateZones(){
@@ -8850,8 +8947,8 @@ function updateSky(){
  const h=(S.min+acc)/60,alt=Math.sin((h-6)/24*PI*2),sm=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
  const dayF=sm(-.12,.3,alt),dusk=Math.exp(-Math.pow(alt/.17,2))*.65;
  cTmp.copy(cNight).lerp(cDay,dayF).lerp(cDusk,dusk);sceneObj.background.copy(cTmp);sceneObj.fog.color.copy(cTmp);
- hemi.intensity=.34+.62*dayF;hemi.color.setHex(0x9fb4e0).lerp(cDay.clone().multiplyScalar(1.1),dayF);
- sunL.intensity=.95*dayF;const a=(h-6)/12*PI;sunL.position.set(Math.cos(a)*120,Math.max(20,Math.sin(a)*120),60);
+ hemi.intensity=(.34+.62*dayF)*LUM;hemi.color.setHex(0x9fb4e0).lerp(cDay.clone().multiplyScalar(1.1),dayF);
+ sunL.intensity=.95*dayF*LUM;const a=(h-6)/12*PI;sunL.position.set(Math.cos(a)*120,Math.max(20,Math.sin(a)*120),60);
  sunL.color.setHex(0xfff0d0).lerp(cDusk,dusk*.8);
  if(lampMat) lampMat.color.setHex(dayF<.45?0xffe49a:0x7e786a);}
 
@@ -18944,6 +19041,7 @@ window.__mwae=MWAE;
    MWD.ctx                contexte du décor en cours de construction (scène, colliders `walls`…) ; MWD.groups() lots fusionnés
    MWD.build / renderer / frame / qualityLabel / cycleQuality   points d'accroche appelés par js/40 (voir ci-dessus)
    MWD.buildSteps(ctx)    la même construction en générateur (chargement progressif de js/40 : chaque `yield` rend {p, t}, avancement et étape)
+   MWD.prepareSteps(root, p0, p1)  prépare l'affichage d'un sous-arbre (programmes, textures) par tranches ; voir sa description
    MWD.finishSteps()      fusion des lots, un maillage par étape ; MWD.precompileSteps() compile les programmes et envoie les textures par petits lots */
 const MWD=(()=>{
 const T=THREE,PI=Math.PI;
@@ -19098,7 +19196,7 @@ function posterAtlas(){const w=512,h=256,c=canv(w,h),x=c.getContext('2d');
  P(3,'#e8e4d4',()=>{T1('SÉCURITÉ',64,36,19,'#b01010');x.fillStyle='#b01010';x.fillRect(14,50,100,4);for(let i=0;i<6;i++){x.fillStyle='#222';x.fillRect(18,70+i*28,12,12);x.fillRect(38,72+i*28,70,8);}});
  return c;}
 const TXC={};
-D.tex=name=>{if(TXC[name]) return TXC[name];const c=GEN[name]();const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.anisotropy=4;t.userData={lin:1};
+D.tex=name=>{if(TXC[name]) return TXC[name];const c=GEN[name]();const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;t.userData={lin:1};
  if(!['tl2','signs','win','winlit','shop','office','officelit','tl','tsign','dirs','toolpanel','posters','chest','cardboard','glow','fence'].includes(name)){t.wrapS=t.wrapT=T.RepeatWrapping;}
  else{t.wrapS=t.wrapT=T.ClampToEdgeWrapping;}
  TXC[name]=t;return t;};
@@ -19113,16 +19211,19 @@ D.plaque=(w,h,x,y,z,ry,draw,texW)=>{
  let pg=PLAQ[PLAQ.length-1];
  const place=p=>{if(p.x+tw+pad>ATLAS){p.x=pad;p.y+=p.rowH+pad;p.rowH=0;}return p.y+th+pad<=ATLAS;};
  if(!pg||!place(pg)){
-  const cv=canv(ATLAS,ATLAS),tex=new T.CanvasTexture(cv);tex.encoding=T.sRGBEncoding;tex.anisotropy=4;tex.userData={lin:1};
+  const cv=canv(ATLAS,ATLAS),tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=4;tex.userData={lin:1};
   const mat=D.signMat(tex);pg={cv,cx:cv.getContext('2d'),x:pad,y:pad,rowH:0,mat,batch:new Batch('core:plaque'+PLAQ.length,mat,'core',true)};
   BATCH.set(pg.batch.key,pg.batch);PLAQ.push(pg);}
  const px=pg.x,py=pg.y,c=pg.cx;
  c.save();c.translate(px,py);c.beginPath();c.rect(0,0,tw,th);c.clip();draw(c,tw,th);c.restore();
- pg.x+=tw+pad;pg.rowH=Math.max(pg.rowH,th);pg.mat.map.needsUpdate=true;
+ pg.x+=tw+pad;pg.rowH=Math.max(pg.rowH,th);
+ /* page à renvoyer, mais en arrière-plan (D.prepareSteps, envoisDeFond) : un needsUpdate ferait renvoyer la page entière de 2 048 px
+    par le rendu suivant, d'un seul tenant (plus de 50 ms avec three.js r170) */
+ pg.mat.map.userData.sale=true;
  const e=.5/ATLAS,uvr=[px/ATLAS+e,1-(py+th)/ATLAS+e,(px+tw)/ATLAS-e,1-py/ATLAS-e];
  pg.batch.quad(w,h,x,y,z,ry,null,uvr);};
 /* canvas libres (enseignes) */
-D.canvasTex=(w,h,fn)=>{const c=canv(w,h);fn(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.anisotropy=4;t.userData={lin:1};return t;};
+D.canvasTex=(w,h,fn)=>{const c=canv(w,h);fn(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;t.userData={lin:1};return t;};
 
 /* ═══════════ Matériaux ═══════════ */
 /* sol : herbe des grandes dalles de sol (ville, monde) avec un décalage de profondeur POSITIF : toujours repoussée derrière ce qui est posé
@@ -19161,6 +19262,8 @@ const GCACHE=new Map();
 const gBox=new T.BoxGeometry(1,1,1);
 const gCyl=(rt,rb,seg)=>{const k='c'+rt+'|'+rb+'|'+seg;let g=GCACHE.get(k);if(!g){g=new T.CylinderGeometry(rt,rb,1,seg);GCACHE.set(k,g);}return g;};
 const gIco=det=>{const k='i'+det;let g=GCACHE.get(k);if(!g){g=new T.IcosahedronGeometry(1,det);GCACHE.set(k,g);}return g;};
+/* tableau brut d'un attribut de sommets (un attribut entrelacé est d'abord recopié à plat) */
+const tableau=a=>(a.isInterleavedBufferAttribute?a.clone():a).array;
 const M4=new T.Matrix4(),Q4=new T.Quaternion(),E4=new T.Euler(),V3=new T.Vector3(),S3=new T.Vector3(),N3=new T.Matrix3(),PV=new T.Vector3(),NV=new T.Vector3();
 const compose=(x,y,z,sx,sy,sz,ry,rx,rz)=>{E4.set(rx||0,ry||0,rz||0,'YXZ');Q4.setFromEuler(E4);return M4.compose(V3.set(x,y,z),Q4,S3.set(sx,sy,sz));};
 class Batch{
@@ -19174,11 +19277,16 @@ class Batch{
   const pa=g.attributes.position,na=g.attributes.normal,ua=g.attributes.uv,n=pa.count,base=this.p.length/3,cc=col==null?[1,1,1]:(typeof col==='number'?lincol(col):col),ts=this.ts,flip=m.determinant()<0;
   const ca=vc&&g.attributes.color?g.attributes.color:null;   /* [concessions] vc : couleurs par sommet de la géométrie (multipliées par col) */
   N3.getNormalMatrix(m);
+  /* lecture directe des tableaux (three.js r170 lit chaque sommet par fonction : plusieurs fois plus lent sur les gros lots) */
+  const P=tableau(pa),NA=tableau(na),UA=ua&&tableau(ua),e=m.elements,q=N3.elements;
   for(let i=0;i<n;i++){
-   PV.fromBufferAttribute(pa,i).applyMatrix4(m);NV.fromBufferAttribute(na,i).applyMatrix3(N3).normalize();
+   const j=i*3,x=P[j],y=P[j+1],z=P[j+2],w=1/(e[3]*x+e[7]*y+e[11]*z+e[15]);
+   PV.set((e[0]*x+e[4]*y+e[8]*z+e[12])*w,(e[1]*x+e[5]*y+e[9]*z+e[13])*w,(e[2]*x+e[6]*y+e[10]*z+e[14])*w);
+   const a=NA[j],b=NA[j+1],c=NA[j+2];
+   NV.set(q[0]*a+q[3]*b+q[6]*c,q[1]*a+q[4]*b+q[7]*c,q[2]*a+q[5]*b+q[8]*c).normalize();
    this.p.push(PV.x,PV.y,PV.z);this.n.push(NV.x,NV.y,NV.z);
    if(ca) this.c.push(cc[0]*ca.getX(i),cc[1]*ca.getY(i),cc[2]*ca.getZ(i));else this.c.push(cc[0],cc[1],cc[2]);
-   if(own){let u=ua?ua.getX(i):0,v=ua?ua.getY(i):0;if(uvr){u=uvr[0]+(uvr[2]-uvr[0])*u;v=uvr[1]+(uvr[3]-uvr[1])*v;}this.u.push(u,v);}
+   if(own){let u=UA?UA[i*2]:0,v=UA?UA[i*2+1]:0;if(uvr){u=uvr[0]+(uvr[2]-uvr[0])*u;v=uvr[1]+(uvr[3]-uvr[1])*v;}this.u.push(u,v);}
    else{const ax=Math.abs(NV.x),ay=Math.abs(NV.y),az=Math.abs(NV.z);
     if(ay>=ax&&ay>=az) this.u.push(PV.x/ts,PV.z/ts);else if(ax>=az) this.u.push(PV.z/ts,PV.y/ts);else this.u.push(PV.x/ts,PV.y/ts);}}
   if(g.index){const ix=g.index.array;if(flip) for(let i=0;i<ix.length;i+=3) this.i.push(base+ix[i],base+ix[i+2],base+ix[i+1]);else for(let i=0;i<ix.length;i++) this.i.push(base+ix[i]);}
@@ -19259,7 +19367,7 @@ void main(){vec3 d=normalize(vD);float y=d.y;
   vec3 cc=uCl*(.74+.36*n(cp*2.3+vec2(2.,5.)));col=mix(col,cc,c*.92);}
  gl_FragColor=vec4(col,1.);
  #include <tonemapping_fragment>
- #include <encodings_fragment>
+ #include <colorspace_fragment>
 }`;
 function makeSky(){
  skyU={uTop:{value:new T.Color()},uHor:{value:new T.Color()},uGlow:{value:new T.Color()},uSun:{value:new T.Vector3(0,1,0)},uMoon:{value:new T.Vector3(0,-1,0)},uSunCol:{value:new T.Color()},uCl:{value:new T.Color()},uK:{value:new T.Vector4(0,0,0,.5)}};
@@ -19298,13 +19406,14 @@ D.cycleQuality=()=>{const i=QS.indexOf(Q.level);Q.res=1;D.setQuality(QS[(i+1)%3]
 
 /* ═══════════ Rendu, lumière, boucle ═══════════ */
 D.renderer=R=>{RN=R;try{const gl=R.getContext(),e=gl.getExtension('WEBGL_debug_renderer_info'),nom=e?String(gl.getParameter(e.UNMASKED_RENDERER_WEBGL)):'';Q.soft=/swiftshader|llvmpipe|software|softpipe/i.test(nom);Q.igpu=/intel|mali|adreno|powervr|videocore|apple gpu|microsoft basic|uhd|iris/i.test(nom)&&!/arc|rtx|radeon rx/i.test(nom);}catch(err){}
- R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1;
+ R.outputColorSpace=T.SRGBColorSpace;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1;
  R.shadowMap.enabled=true;R.shadowMap.type=T.PCFShadowMap;};
 const sunDir=new T.Vector3(),moonDir=new T.Vector3(),tmpC=new T.Color(),tmpC2=new T.Color(),lastTgt=new T.Vector3(1e9,0,1e9);
 let detT=0,parkT=0,shT=0,TL={A:null,B:null},clock=0,lampMat=null,glowMat=null,zonesG=[];
 D.registerTL=(a,b)=>{TL.A=a;TL.B=b;};
 D.frame=(dt,t,h,P,quick)=>{
  if(!CX) return;
+ envoisDeFond();
  let a;if(h>=6&&h<19) a=(h-6)/13*PI;else a=PI+(h>=19?h-19:h+5)/11*PI;
  const alt=Math.sin(a),dayF=sm(-.10,.30,alt),dusk=Math.exp(-Math.pow((alt-.03)/.17,2)),night=1-dayF;
  sunDir.set(Math.cos(a)*.9,Math.sin(a),.35).normalize();moonDir.copy(sunDir).multiplyScalar(-1);
@@ -19321,11 +19430,11 @@ D.frame=(dt,t,h,P,quick)=>{
  // brouillard = horizon
  CX.scene.fog.color.copy(U.uHor.value);CX.scene.background.copy(U.uHor.value);
  // lumières
- CX.hemi.color.copy(K.hsN).lerp(K.hsD,dayF);CX.hemi.groundColor.copy(K.hgN).lerp(K.hgD,dayF);CX.hemi.intensity=lerp(.64,.72,dayF)+dusk*.04;
+ CX.hemi.color.copy(K.hsN).lerp(K.hsD,dayF);CX.hemi.groundColor.copy(K.hgN).lerp(K.hgD,dayF);CX.hemi.intensity=(lerp(.64,.72,dayF)+dusk*.04)*LUM;
  const sunUp=alt>.02;
  const dl=CX.sun;tmpC.copy(K.sunD).lerp(K.sunU,clamp01(dusk*1.3));
- if(sunUp){dl.color.copy(tmpC);dl.intensity=1.35*sm(.0,.22,alt);sunDir.y=Math.max(sunDir.y,.12);}
- else{dl.color.copy(K.moon);dl.intensity=.48*night;sunDir.copy(moonDir);sunDir.y=Math.max(sunDir.y,.25);}
+ if(sunUp){dl.color.copy(tmpC);dl.intensity=1.35*sm(.0,.22,alt)*LUM;sunDir.y=Math.max(sunDir.y,.12);}
+ else{dl.color.copy(K.moon);dl.intensity=.48*night*LUM;sunDir.copy(moonDir);sunDir.y=Math.max(sunDir.y,.25);}
  // ombres : zone autour du joueur
  const px=Math.round(P.x/2)*2,pz=Math.round(P.z/2)*2;
  dl.target.position.set(px,0,pz);dl.position.set(px+sunDir.x*110,sunDir.y*110,pz+sunDir.z*110);dl.target.updateMatrixWorld();
@@ -19344,7 +19453,7 @@ D.frame=(dt,t,h,P,quick)=>{
  if(TL.A){const c=(clock%48),A=c<20?0:c<23?1:2,B=c<26?2:c<44?0:1;TL.A.map.offset.x=A*.25;TL.B.map.offset.x=B*.25;}
  // éclairage intérieur des garages (lumière d'ambiance quand on s'en approche)
  let ins=0;for(const z of zonesG){const dx=Math.max(Math.abs(P.x-z.x)-z.w/2,0),dz=Math.max(Math.abs(P.z-z.z)-z.d/2,0),d=Math.hypot(dx,dz);ins=Math.max(ins,1-clamp01(d/7));}
- fill.intensity=ins*(.32+.2*night);
+ fill.intensity=ins*(.32+.2*night)*LUM;
  if(groups&&groups.anim) groups.anim(dt,P,h,night);
  /* voitures garées : dessinées seulement dans un rayon qui dépend de la qualité */
  if(groups&&(detT=(detT+1)%6)===0){/* petits détails (mobilier, outillage) : lots masqués au-delà d'un rayon qui dépend de la qualité */
@@ -19364,7 +19473,7 @@ D.signMat=tex=>{const m=new T.MeshLambertMaterial({map:tex,emissive:0xffffff,emi
 D.fix=scene=>{scene.traverse(o=>{const m=o.material;if(!m) return;const arr=Array.isArray(m)?m:[m];
  for(const x of arr){if(x.userData.lin) continue;x.userData.lin=1;if(x.isShaderMaterial) continue;
   if(x.color) x.color.convertSRGBToLinear();if(x.emissive&&(x.emissive.r||x.emissive.g||x.emissive.b)) x.emissive.convertSRGBToLinear();
-  for(const k of ['map','emissiveMap']){const t=x[k];if(t&&t.encoding!==T.sRGBEncoding){t.encoding=T.sRGBEncoding;t.needsUpdate=true;x.needsUpdate=true;}}}});};
+  for(const k of ['map','emissiveMap']){const t=x[k];if(t&&t.colorSpace!==T.SRGBColorSpace){t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true;x.needsUpdate=true;}}}});};
 let fixN=0;
 
 /* ═══════════ Assemblage ═══════════ */
@@ -19377,9 +19486,8 @@ D.buildSteps=function*(ctx){
  const rn=MW.renderer&&MW.renderer();if(rn){RN=rn;}
  // lumières et ciel
  const S=ctx.scene;S.background=new T.Color(0x9fc4e6);S.fog=new T.Fog(0xbcd9f0,60,340);
- ctx.hemi.intensity=.7;ctx.sun.shadow.mapSize.set(1024,1024);const sc=ctx.sun.shadow.camera;sc.left=-38;sc.right=38;sc.top=38;sc.bottom=-38;/* zone d'ombres autour du joueur : 76 m, carte de 1024 px (plus fine et moins d'objets à dessiner) */sc.near=10;sc.far=260;sc.updateProjectionMatrix();
+ ctx.hemi.intensity=.7*LUM;ctx.sun.shadow.mapSize.set(1024,1024);const sc=ctx.sun.shadow.camera;sc.left=-38;sc.right=38;sc.top=38;sc.bottom=-38;/* zone d'ombres autour du joueur : 76 m, carte de 1024 px (plus fine et moins d'objets à dessiner) */sc.near=10;sc.far=260;sc.updateProjectionMatrix();
  ctx.sun.shadow.bias=-.0007;ctx.sun.shadow.normalBias=.04;
- fill=new T.PointLight(0xfff0dc,0,0);fill.visible=false;// remplacé ci-dessous par une lumière ambiante (les matériaux Lambert éclairent par sommet)
  fill=new T.AmbientLight(0xfff0dc,0);S.add(fill);
  S.add(makeSky());
  // décor
@@ -19412,21 +19520,80 @@ D.buildSteps=function*(ctx){
    la « scène » passée à renderer.compile ne présente que les lumières de la vraie scène et quelques maillages, avec le même brouillard. */
 D.precompileSteps=function*(){
  const R=RN||(MW.renderer&&MW.renderer()),S=CX&&CX.scene,cam=MW.cam;if(!R||!S||!cam) return;
- S.updateMatrixWorld(true);
- const vus=new Set(),lots=[],tex=new Set();
- S.traverse(o=>{const m=o.material;if(!m||!(o.isMesh||o.isPoints||o.isLine||o.isSprite)) return;
-  for(const x of Array.isArray(m)?m:[m]){const k=x.uuid+(o.isInstancedMesh?'|i':'')+(o.isSkinnedMesh?'|s':'');if(vus.has(k)) continue;vus.add(k);lots.push(o);
-   for(const t of ['map','emissiveMap','normalMap','alphaMap','roughnessMap','metalnessMap','aoMap']) if(x[t]&&x[t].isTexture) tex.add(x[t]);}});
  yield {p:.86,t:'Préparation de l\'affichage',lourd:true};
- const faux={isScene:true,fog:S.fog,environment:null,background:S.background,overrideMaterial:null,
+ yield* D.prepareSteps(S,.86,.99);};
+/* [chargement] prépare l'affichage des objets de root (la ville au chargement, chaque unité des régions dans js/45r) : compile les
+   programmes de leurs matières, puis envoie leurs textures nouvelles ou modifiées depuis le dernier envoi. Générateur : chaque `yield`
+   rend {p, t} (avancement entre p0 et p1) ; une étape annoncée lourde ({lourd:true}) commence une nouvelle tranche.
+   - three.js r170 ne vérifie un programme qu'à sa première utilisation : sans attente, toutes les compilations lancées ici se payaient
+     d'un seul tenant au premier appel synchrone suivant (plus de 100 ms). getUniforms() fait cette vérification tout de suite, deux
+     matières par étape, comme r128.
+   - une texture par tranche (une page d'atlas de 2 048 px coûte plusieurs dizaines de millisecondes). Un canvas est envoyé en deux
+     tranches : d'abord converti en image prête (ImageBitmap : le dessin différé du canvas est exécuté), puis envoyé. three.js r170
+     envoie un canvas plus lentement que r128 (texStorage2D puis texSubImage2D) : d'un seul tenant, une page dépassait 100 ms. */
+D.prepareSteps=function*(root,p0,p1){
+ const R=RN||(MW.renderer&&MW.renderer()),S=CX&&CX.scene,cam=MW.cam;if(!R||!S||!cam||!root) return;
+ root.updateMatrixWorld(true);
+ const vus=new Set(),lots=[],tex=new Set();
+ root.traverse(o=>{const m=o.material;if(!m||!(o.isMesh||o.isPoints||o.isLine||o.isSprite)) return;
+  for(const x of Array.isArray(m)?m:[m]){const k=x.uuid+(o.isInstancedMesh?'|i':'')+(o.isSkinnedMesh?'|s':'');if(vus.has(k)) continue;vus.add(k);lots.push(o);
+   for(const t of ['map','emissiveMap','normalMap','alphaMap','roughnessMap','metalnessMap','aoMap','envMap']) if(x[t]&&x[t].isTexture) tex.add(x[t]);}});
+ const pm=(p0+p1)/2;
+ const faux={isScene:true,fog:S.fog,environment:S.environment||null,background:S.background,overrideMaterial:null,
   traverseVisible:cb=>S.traverseVisible(o=>{if(o.isLight) cb(o);}),traverse:null};
- for(let i=0;i<lots.length;i+=3){
-  const part=lots.slice(i,i+3);faux.traverse=cb=>{for(const o of part) cb(o);};
+ for(let i=0;i<lots.length;i+=2){
+  const part=lots.slice(i,i+2);faux.traverse=cb=>{for(const o of part) cb(o);};
   try{R.compile(faux,cam);}catch(e){console.error('Précompilation : '+e);return;}
-  yield {p:.86+.08*i/lots.length,t:'Préparation de l\'affichage'};}
+  for(const o of part) for(const x of Array.isArray(o.material)?o.material:[o.material]){
+   const p=R.properties.get(x).currentProgram;if(p&&p.getUniforms) p.getUniforms();}
+  yield {p:p0+(pm-p0)*i/lots.length,t:'Préparation de l\'affichage'};}
+ /* seulement les textures jamais envoyées ou modifiées depuis (un panneau ajouté à une page d'atlas déjà envoyée) */
+ const aEnvoyer=[...tex].filter(t=>R.properties.get(t).__version!==t.version||t.userData.sale);
  let k=0;
- /* une texture par tranche (les pages d'atlas de 2 048 px coûtent plusieurs dizaines de millisecondes chacune à l'envoi) */
- for(const t of tex){if(R.initTexture) try{R.initTexture(t);}catch(e){}++k;yield {p:.94+.05*k/tex.size,t:'Textures',lourd:true};}};
+ for(const t of aEnvoyer){
+  const p=pm+(p1-pm)*k/aEnvoyer.length;let b=null;
+  if(typeof createImageBitmap==='function'&&t.isCanvasTexture&&t.image&&t.image.width){
+   let fini=false;
+   createImageBitmap(t.image,{imageOrientation:'flipY',premultiplyAlpha:'none'}).then(x=>{b=x;fini=true;},()=>{fini=true;});
+   yield {p,t:'Textures',lourd:true};
+   for(let n=0;!fini&&n<300;n++) yield {p,t:'Textures'};}
+  if(R.initTexture) try{envoyer(R,t,b);}catch(e){}
+  ++k;yield {p:pm+(p1-pm)*k/aEnvoyer.length,t:'Textures',lourd:true};}};
+/* Filet de sécurité : un objet ajouté en cours de partie hors des unités préparées (étiquettes d'une concession, panneaux, police…)
+   envoyait ses textures à sa première image : avec three.js r170, quelques canvas faisaient une image de plus de 100 ms. Toutes les
+   40 images, on cherche dans la scène les textures jamais envoyées (ou modifiées depuis) et on les envoie en arrière-plan : une étape
+   par image (image prête du canvas, puis envoi), comme D.prepareSteps. */
+let fondN=0,fondGen=null;
+function envoisDeFond(){
+ if(!RN||!CX) return;
+ if(fondGen){try{if(fondGen.next().done) fondGen=null;}catch(e){fondGen=null;}return;}
+ if(++fondN%40===0) fondGen=fondSteps(RN);}
+const aEnvoyer=(R,t)=>t&&t.isTexture&&!t.isRenderTargetTexture&&!t.isDataTexture&&t.image&&(t.isCubeTexture||t.image.width>0)
+ &&(R.properties.get(t).__version!==t.version||!!t.userData.sale);
+function* fondSteps(R){
+ const tex=new Set();
+ CX.scene.traverse(o=>{const m=o.material;if(!m) return;
+  for(const x of Array.isArray(m)?m:[m]) for(const k of ['map','emissiveMap','alphaMap','envMap']) if(aEnvoyer(R,x[k])) tex.add(x[k]);});
+ for(const t of tex){
+  if(!aEnvoyer(R,t)) continue;   /* déjà envoyée entre-temps par un rendu */
+  let b=null;
+  if(typeof createImageBitmap==='function'&&t.isCanvasTexture){
+   let fini=false;
+   createImageBitmap(t.image,{imageOrientation:'flipY',premultiplyAlpha:'none'}).then(x=>{b=x;fini=true;},()=>{fini=true;});
+   yield;
+   for(let n=0;!fini&&n<60;n++) yield;
+   if(!aEnvoyer(R,t)){if(b) b.close();continue;}}
+  try{envoyer(R,t,b);}catch(e){}
+  yield;}}
+/* envoie la texture t au processeur graphique, depuis l'image prête b si elle existe (même contenu, déjà retournée) ; le canvas
+   redevient ensuite la source de la texture. Une page d'atlas marquée `userData.sale` (panneau ajouté) est renvoyée ici. */
+function envoyer(R,t,b){
+ if(t.userData.sale){t.userData.sale=false;t.needsUpdate=true;}   /* page d'atlas modifiée (D.plaque) */
+ if(!b){R.initTexture(t);return;}
+ const image=t.image,flipY=t.flipY;
+ t.image=b;t.flipY=false;
+ try{R.initTexture(t);}
+ finally{t.source.data=image;t.flipY=flipY;b.close();}}
 D.groups=()=>groups;D.Q=Q;
 /* [chargement] travaux différés (voitures exposées des garages, d'Occasions du Marché et des concessions de la ville) : D.differer(gen, x, z)
    les fait avancer seulement quand le joueur est à moins de 150 m de (x, z), 3 s au moins après l'ouverture, dans un budget par image :
@@ -21767,6 +21934,15 @@ const MWR = (() => {
       let r;
       try { r = U.gen.next(); if (r.done || r.value === 'flush') U.flush(); } catch (e) { console.error('Région ' + U.id + ' : ' + (e && e.stack
           ? e.stack : e)); U.state = 'ready'; queue.shift(); continue; }
+      if (r.done && !U.prepare && D.prepareSteps) {
+        /* avant de montrer l'unité : programmes compilés et textures envoyées par tranches (sinon la première image qui la dessine
+           compile et envoie tout d'un coup, plus de 100 ms avec three.js r170) */
+        U.root.updateMatrixWorld(true);
+        D.fix(U.root);
+        U.prepare = true;
+        U.gen = D.prepareSteps(U.root, 0, 1);
+        continue;
+      }
       if (r.done) {
         U.state = 'ready';
         queue.shift();
@@ -21774,6 +21950,8 @@ const MWR = (() => {
         D.fix(U.root);
       }
       if (performance.now() - t0 >= ms) break;
+      /* une étape annoncée lourde (envoi d'une texture : {lourd: true}, voir MWD.prepareSteps) commence une nouvelle tranche */
+      if (r.value && r.value.lourd) break;
     }
     const dt = performance.now() - t0;
     if (dt > sliceMax) sliceMax = dt;
@@ -24514,7 +24692,7 @@ const MWK = (() => {
     const n = e.places.length, cv = document.createElement('canvas');
     cv.width = EW * n; cv.height = EH;
     const tex = new T.CanvasTexture(cv);
-    tex.encoding = T.sRGBEncoding; tex.anisotropy = 4;
+    tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
     const pos = [], nor = [], uv = [], idx = [], pied = D.B('detail', 'plain');
     e.places.forEach((pl, i) => {
       const fx = Math.sin(pl.ry), fz = Math.cos(pl.ry), tx = Math.cos(pl.ry), tz = -Math.sin(pl.ry);
@@ -27240,8 +27418,8 @@ function model(id){
 function ensure(){
  if(VS) return VS;
  VS=new T.Scene();VC=new T.PerspectiveCamera(62,1.6,.02,6);VS.add(VC);
- const h=new T.HemisphereLight(0xdfe8f4,0x6a5e52,.8);VS.add(h);
- const d=new T.DirectionalLight(0xfff0dc,.85);d.position.set(-.5,1,.8);VS.add(d);
+ const h=new T.HemisphereLight(0xdfe8f4,0x6a5e52,.8*LUM);VS.add(h);
+ const d=new T.DirectionalLight(0xfff0dc,.85*LUM);d.position.set(-.5,1,.8);VS.add(d);
  ROOT=new T.Group();ROOT.name='mf_vm';VS.add(ROOT);
  tipG=new T.Group();innerG=new T.Group();tipG.add(innerG);ROOT.add(tipG);
  toolS=new T.Mesh(new T.BufferGeometry(),MS);toolM=new T.Mesh(new T.BufferGeometry(),MM);toolS.frustumCulled=false;toolM.frustumCulled=false;innerG.add(toolS,toolM);
@@ -27313,7 +27491,7 @@ function lampBuild(){
  LH=new T.Group();const hm=new T.Mesh(bh.build(),mat());
  LH.add(hm);LG.add(base,LP,LH);
  for(const o of [base,LP,hm]){o.castShadow=false;o.frustumCulled=false;}
- LL=new T.PointLight(0xffe9c4,0,6.5,2);LL.castShadow=false;
+ /* portée 3 m sans décroissance physique (decay 0) : au plus près de l'ancienne décroissance (1 − d/6,5)² de r128 */LL=new T.PointLight(0xffe9c4,0,3,0);LL.castShadow=false;
  LG.position.set(0,-50,0);LL.position.set(0,-50,0); /* rangée sous le sol tant qu'elle ne sert pas (elle existe dès le départ) */
  MW.scene.add(LG);MW.scene.add(LL);LG.visible=false;}
 /* La lampe (et sa lumière, éteinte) est créée dès l'ouverture du mode, pas au premier capot ouvert : ajouter une lumière à la scène
@@ -27345,7 +27523,7 @@ function lampTick(dt){
   lampCar=R.c;
   if(!lampCol){const D=(typeof MWD!=='undefined'&&MWD.ctx);if(D&&D.walls){lampCol=[0,0,0,0];D.walls.push(lampCol);}}
   if(lampCol){lampCol[0]=LG.position.x-.3;lampCol[1]=LG.position.z-.3;lampCol[2]=LG.position.x+.3;lampCol[3]=LG.position.z+.3;}}
- LG.visible=lampK>.03&&!!cfg;LL.intensity=lampK*1.5;
+ LG.visible=lampK>.03&&!!cfg;LL.intensity=lampK*1.5*LUM;
  if(!cfg&&lampCol&&lampK<.03){const D=(typeof MWD!=='undefined'&&MWD.ctx),i=D&&D.walls?D.walls.indexOf(lampCol):-1;if(i>=0) D.walls.splice(i,1);lampCol=null;}
 }
 
@@ -28441,10 +28619,10 @@ function ftex(kind,rw,rh){
   else{x.fillStyle='#d8d2c4';x.fillRect(0,0,128,128);for(let i=0;i<2;i++)for(let j=0;j<2;j++){const v=r()*10-5;x.fillStyle=`rgb(${240+v},${236+v},${226+v})`;x.fillRect(i*64+1,j*64+1,62,62);
     x.strokeStyle='rgba(150,140,120,.3)';x.beginPath();x.moveTo(i*64+r()*60,j*64);x.bezierCurveTo(i*64+r()*60,j*64+20,i*64+r()*60,j*64+40,i*64+r()*60,j*64+64);x.stroke();}}
   base=TEXC[k]=c;}
- const t=new T.CanvasTexture(base);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rw/1.0*(kind==='conc'?.5:1)*(kind==='marble'||kind==='tile'?.5:1),rh/1.0*(kind==='conc'?.5:1)*(kind==='marble'||kind==='tile'?.5:1));t.anisotropy=4;if(LIN) t.encoding=T.sRGBEncoding;return t;}
+ const t=new T.CanvasTexture(base);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rw/1.0*(kind==='conc'?.5:1)*(kind==='marble'||kind==='tile'?.5:1),rh/1.0*(kind==='conc'?.5:1)*(kind==='marble'||kind==='tile'?.5:1));t.anisotropy=4;if(LIN) t.colorSpace=T.SRGBColorSpace;return t;}
 let SKY=null;
 function skyTex(){if(SKY) return SKY;const c=document.createElement('canvas');c.width=4;c.height=64;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,64);g.addColorStop(0,'#7fb4ec');g.addColorStop(.6,'#c8e2f8');g.addColorStop(1,'#e9f2e0');x.fillStyle=g;x.fillRect(0,0,4,64);
- SKY=new T.CanvasTexture(c);if(LIN) SKY.encoding=T.sRGBEncoding;return SKY;}
+ SKY=new T.CanvasTexture(c);if(LIN) SKY.colorSpace=T.SRGBColorSpace;return SKY;}
 
 /* ═══ Repères ═══ */
 function frameOf(z){const n=z.n,ry0=Math.atan2(n.x,n.z),t={x:Math.cos(ry0),z:-Math.sin(ry0)};return {n,t,ry0,d:z.door};}
@@ -28456,7 +28634,7 @@ function colW(z,b){const a=toW(z,b[0],b[1]),c=toW(z,b[2],b[3]);return [Math.min(
 function build(id){
  if(LB[id]) return LB[id];
  const L=LAY[id],z=MW.zone(id);if(!L||!z) return null;
- try{const R=MW.renderer&&MW.renderer();LIN=!!R&&R.outputEncoding===T.sRGBEncoding;}catch(e){LIN=false;}
+ try{const R=MW.renderer&&MW.renderer();LIN=!!R&&R.outputColorSpace===T.SRGBColorSpace;}catch(e){LIN=false;}
  if(!LIGHT){LIGHT=new T.AmbientLight(0xffe2b8,0);MW.scene.add(LIGHT);}
  const S=new Acc(),G=new Acc(),grp=new T.Group(),f=frameOf(z),cols=[],H=L.H,t=L.t,iw=L.iw,idp=L.id,wl=P.wall[L.wall],bs=P.base[L.wall];
  grp.name='logement-'+id;grp.position.set(f.d.x,FL,f.d.z);grp.rotation.y=f.ry0;grp.visible=false;
@@ -28528,7 +28706,7 @@ function deskPanel(id,z){
   {onClick:a=>{if(a==='car'){try{MWC.panel();}catch(e){console.error(e);}}else if(a==='biens'){MWI.panel();}else if(a==='carnet'){try{MWJ.openCarnet();}catch(e){console.error(e);}}else if(a==='pieces'){try{MWST.site(id);}catch(e){console.error(e);}}}});}
 
 /* ═══ Décor qui suit la progression : cadres, trophées, maquettes, voitures du garage ═══ */
-function tex2(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);if(LIN) t.encoding=T.sRGBEncoding;t.anisotropy=4;return t;}
+function tex2(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);if(LIN) t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;}
 const DIPLN={cap:['CAP','Maintenance des véhicules'],bts:['BTS','Maintenance des véhicules'],ing:['INGÉNIEUR','Diplôme d’ingénieur automobile']};
 function diplTex(k){const [t1,t2]=DIPLN[k];return tex2(256,180,(x,w,h)=>{x.fillStyle='#f4ecd0';x.fillRect(0,0,w,h);x.strokeStyle='#b8902a';x.lineWidth=5;x.strokeRect(8,8,w-16,h-16);x.lineWidth=1.5;x.strokeRect(15,15,w-30,h-30);
  x.fillStyle='#3a2a16';x.textAlign='center';x.font='bold 15px Georgia,serif';x.fillText('DIPLÔME',w/2,42);x.font='bold 34px Georgia,serif';x.fillText(t1,w/2,86);x.font='15px Georgia,serif';x.fillText(t2,w/2,112);
@@ -28608,7 +28786,7 @@ MW.on('tick',()=>{
  if(cur){const B=LB[cur],h=MW.hourF(),k=h>=7.5&&h<17.5?1:h>=17.5&&h<20?1-(h-17.5)/2.5*.85:h>=5.5&&h<7.5?.15+(h-5.5)/2*.85:.15;
   if(B.sk!==k){B.sk=k;for(const w of B.wins) w.material.color.setRGB(k,k,k*1.05>1?1:k*1.05);}
   /* la nuit, les lampes éclairent : lumière d'ambiance chaude (jamais allumée dehors) */
-  const li=.2+(1-k)*.85;if(LIGHT.intensity!==li) LIGHT.intensity=li;}
+  const li=(.2+(1-k)*.85)*LUM;if(LIGHT.intensity!==li) LIGHT.intensity=li;}
  else if(LIGHT&&LIGHT.intensity!==0) LIGHT.intensity=0;
  if(!cur&&!now){ /* partie chargée dedans : reconstruire l'intérieur (le joueur est dans l'emprise d'un logement) */
   if(p.zoneObj&&IDS.includes(p.zone)&&!p.inCar&&!LB[p.zone]){const z=p.zoneObj,l=toL(z,p.x,p.z),L=LAY[p.zone];if(l.x>-L.iw/2&&l.x<L.iw/2&&l.z>.3&&l.z<L.id&&ownedL(p.zone)) build(p.zone);}}});
@@ -31486,7 +31664,7 @@ function makeViewer(host,model,color,plate){
  let R=null;try{R=new T.WebGLRenderer({canvas:cv,antialias:true});}catch(e){return null;}
  R.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
  const sc=new T.Scene();sc.background=new T.Color(0x24344a);
- sc.add(new T.HemisphereLight(0xdfeaff,0x4a4e56,.95));const d=new T.DirectionalLight(0xffffff,.85);d.position.set(5,8,6);sc.add(d);const d2=new T.DirectionalLight(0xaac4ff,.35);d2.position.set(-6,3,-5);sc.add(d2);
+ sc.add(new T.HemisphereLight(0xdfeaff,0x4a4e56,.95*LUM));const d=new T.DirectionalLight(0xffffff,.85*LUM);d.position.set(5,8,6);sc.add(d);const d2=new T.DirectionalLight(0xaac4ff,.35*LUM);d2.position.set(-6,3,-5);sc.add(d2);
  const fl=new T.Mesh(new T.CircleGeometry(6,48),new T.MeshLambertMaterial({color:0x3a4048}));fl.rotation.x=-PI/2;sc.add(fl);
  const ring=new T.Mesh(new T.RingGeometry(3.3,3.4,48),new T.MeshBasicMaterial({color:0xffb800,side:T.DoubleSide}));ring.rotation.x=-PI/2;ring.position.y=.01;sc.add(ring);
  let car=MW.carMesh({model,color,plate:plate||'TU-NE-58',bay:false});sc.add(car);
@@ -33792,8 +33970,8 @@ const MWPOLV = (() => {
     });
     racine.appendChild(cadre);
     const cible = new T.WebGLRenderTarget(384, 128);
-    const quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({ map: cible.texture, depthTest: false, depthWrite: false,
-      toneMapped: false }));
+    const quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({ map: cible.texture, depthTest: false, depthWrite: false }));
+    /* depuis r153, three.js n'applique plus le tone mapping dans une cible de rendu : il est appliqué ici, en recopiant l'image à l'écran */
     quad.frustumCulled = false;
     const scene = new T.Scene();
     scene.add(quad);
@@ -33826,7 +34004,7 @@ const MWPOLV = (() => {
       r.prochain = maintenant + 125;
       if (r.cible.width !== w * 2) {
         r.cible.setSize(w * 2, h * 2);
-        r.cible.texture.encoding = R.outputEncoding;
+        r.cible.texture.colorSpace = R.outputColorSpace;
       }
       const fx = Math.sin(voiture.ry);
       const fz = Math.cos(voiture.ry);
@@ -34453,7 +34631,7 @@ const MWPOLIA = (() => {
     x.textBaseline = 'middle';
     x.fillText('POLICE NATIONALE', 256, 50);
     const t = new T.CanvasTexture(c);
-    t.encoding = T.sRGBEncoding;
+    t.colorSpace = T.SRGBColorSpace;
     return t;
   }
 
@@ -35442,7 +35620,7 @@ const MWPOL = (() => {
     x.textBaseline = 'middle';
     x.fillText(String(valeur), 64, 68);
     const t = new T.CanvasTexture(c);
-    t.encoding = T.sRGBEncoding;
+    t.colorSpace = T.SRGBColorSpace;
     return t;
   }
 

@@ -237,7 +237,7 @@ const MWPOLIA = (() => {
     x.textBaseline = 'middle';
     x.fillText('POLICE NATIONALE', 256, 50);
     const t = new T.CanvasTexture(c);
-    t.encoding = T.sRGBEncoding;
+    t.colorSpace = T.SRGBColorSpace;
     return t;
   }
 

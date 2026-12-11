@@ -363,8 +363,8 @@ const MWPOLV = (() => {
     });
     racine.appendChild(cadre);
     const cible = new T.WebGLRenderTarget(384, 128);
-    const quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({ map: cible.texture, depthTest: false, depthWrite: false,
-      toneMapped: false }));
+    const quad = new T.Mesh(new T.PlaneGeometry(2, 2), new T.MeshBasicMaterial({ map: cible.texture, depthTest: false, depthWrite: false }));
+    /* depuis r153, three.js n'applique plus le tone mapping dans une cible de rendu : il est appliqué ici, en recopiant l'image à l'écran */
     quad.frustumCulled = false;
     const scene = new T.Scene();
     scene.add(quad);
@@ -397,7 +397,7 @@ const MWPOLV = (() => {
       r.prochain = maintenant + 125;
       if (r.cible.width !== w * 2) {
         r.cible.setSize(w * 2, h * 2);
-        r.cible.texture.encoding = R.outputEncoding;
+        r.cible.texture.colorSpace = R.outputColorSpace;
       }
       const fx = Math.sin(voiture.ry);
       const fz = Math.cos(voiture.ry);

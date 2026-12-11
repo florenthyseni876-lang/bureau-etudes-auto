@@ -790,7 +790,7 @@ function makeViewer(host,model,color,plate){
  let R=null;try{R=new T.WebGLRenderer({canvas:cv,antialias:true});}catch(e){return null;}
  R.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
  const sc=new T.Scene();sc.background=new T.Color(0x24344a);
- sc.add(new T.HemisphereLight(0xdfeaff,0x4a4e56,.95));const d=new T.DirectionalLight(0xffffff,.85);d.position.set(5,8,6);sc.add(d);const d2=new T.DirectionalLight(0xaac4ff,.35);d2.position.set(-6,3,-5);sc.add(d2);
+ sc.add(new T.HemisphereLight(0xdfeaff,0x4a4e56,.95*LUM));const d=new T.DirectionalLight(0xffffff,.85*LUM);d.position.set(5,8,6);sc.add(d);const d2=new T.DirectionalLight(0xaac4ff,.35*LUM);d2.position.set(-6,3,-5);sc.add(d2);
  const fl=new T.Mesh(new T.CircleGeometry(6,48),new T.MeshLambertMaterial({color:0x3a4048}));fl.rotation.x=-PI/2;sc.add(fl);
  const ring=new T.Mesh(new T.RingGeometry(3.3,3.4,48),new T.MeshBasicMaterial({color:0xffb800,side:T.DoubleSide}));ring.rotation.x=-PI/2;ring.position.y=.01;sc.add(ring);
  let car=MW.carMesh({model,color,plate:plate||'TU-NE-58',bay:false});sc.add(car);

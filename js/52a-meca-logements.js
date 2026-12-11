@@ -205,10 +205,10 @@ function ftex(kind,rw,rh){
   else{x.fillStyle='#d8d2c4';x.fillRect(0,0,128,128);for(let i=0;i<2;i++)for(let j=0;j<2;j++){const v=r()*10-5;x.fillStyle=`rgb(${240+v},${236+v},${226+v})`;x.fillRect(i*64+1,j*64+1,62,62);
     x.strokeStyle='rgba(150,140,120,.3)';x.beginPath();x.moveTo(i*64+r()*60,j*64);x.bezierCurveTo(i*64+r()*60,j*64+20,i*64+r()*60,j*64+40,i*64+r()*60,j*64+64);x.stroke();}}
   base=TEXC[k]=c;}
- const t=new T.CanvasTexture(base);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rw/1.0*(kind==='conc'?.5:1)*(kind==='marble'||kind==='tile'?.5:1),rh/1.0*(kind==='conc'?.5:1)*(kind==='marble'||kind==='tile'?.5:1));t.anisotropy=4;if(LIN) t.encoding=T.sRGBEncoding;return t;}
+ const t=new T.CanvasTexture(base);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rw/1.0*(kind==='conc'?.5:1)*(kind==='marble'||kind==='tile'?.5:1),rh/1.0*(kind==='conc'?.5:1)*(kind==='marble'||kind==='tile'?.5:1));t.anisotropy=4;if(LIN) t.colorSpace=T.SRGBColorSpace;return t;}
 let SKY=null;
 function skyTex(){if(SKY) return SKY;const c=document.createElement('canvas');c.width=4;c.height=64;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,64);g.addColorStop(0,'#7fb4ec');g.addColorStop(.6,'#c8e2f8');g.addColorStop(1,'#e9f2e0');x.fillStyle=g;x.fillRect(0,0,4,64);
- SKY=new T.CanvasTexture(c);if(LIN) SKY.encoding=T.sRGBEncoding;return SKY;}
+ SKY=new T.CanvasTexture(c);if(LIN) SKY.colorSpace=T.SRGBColorSpace;return SKY;}
 
 /* ═══ Repères ═══ */
 function frameOf(z){const n=z.n,ry0=Math.atan2(n.x,n.z),t={x:Math.cos(ry0),z:-Math.sin(ry0)};return {n,t,ry0,d:z.door};}
@@ -220,7 +220,7 @@ function colW(z,b){const a=toW(z,b[0],b[1]),c=toW(z,b[2],b[3]);return [Math.min(
 function build(id){
  if(LB[id]) return LB[id];
  const L=LAY[id],z=MW.zone(id);if(!L||!z) return null;
- try{const R=MW.renderer&&MW.renderer();LIN=!!R&&R.outputEncoding===T.sRGBEncoding;}catch(e){LIN=false;}
+ try{const R=MW.renderer&&MW.renderer();LIN=!!R&&R.outputColorSpace===T.SRGBColorSpace;}catch(e){LIN=false;}
  if(!LIGHT){LIGHT=new T.AmbientLight(0xffe2b8,0);MW.scene.add(LIGHT);}
  const S=new Acc(),G=new Acc(),grp=new T.Group(),f=frameOf(z),cols=[],H=L.H,t=L.t,iw=L.iw,idp=L.id,wl=P.wall[L.wall],bs=P.base[L.wall];
  grp.name='logement-'+id;grp.position.set(f.d.x,FL,f.d.z);grp.rotation.y=f.ry0;grp.visible=false;
@@ -292,7 +292,7 @@ function deskPanel(id,z){
   {onClick:a=>{if(a==='car'){try{MWC.panel();}catch(e){console.error(e);}}else if(a==='biens'){MWI.panel();}else if(a==='carnet'){try{MWJ.openCarnet();}catch(e){console.error(e);}}else if(a==='pieces'){try{MWST.site(id);}catch(e){console.error(e);}}}});}
 
 /* ═══ Décor qui suit la progression : cadres, trophées, maquettes, voitures du garage ═══ */
-function tex2(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);if(LIN) t.encoding=T.sRGBEncoding;t.anisotropy=4;return t;}
+function tex2(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);if(LIN) t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;}
 const DIPLN={cap:['CAP','Maintenance des véhicules'],bts:['BTS','Maintenance des véhicules'],ing:['INGÉNIEUR','Diplôme d’ingénieur automobile']};
 function diplTex(k){const [t1,t2]=DIPLN[k];return tex2(256,180,(x,w,h)=>{x.fillStyle='#f4ecd0';x.fillRect(0,0,w,h);x.strokeStyle='#b8902a';x.lineWidth=5;x.strokeRect(8,8,w-16,h-16);x.lineWidth=1.5;x.strokeRect(15,15,w-30,h-30);
  x.fillStyle='#3a2a16';x.textAlign='center';x.font='bold 15px Georgia,serif';x.fillText('DIPLÔME',w/2,42);x.font='bold 34px Georgia,serif';x.fillText(t1,w/2,86);x.font='15px Georgia,serif';x.fillText(t2,w/2,112);
@@ -372,7 +372,7 @@ MW.on('tick',()=>{
  if(cur){const B=LB[cur],h=MW.hourF(),k=h>=7.5&&h<17.5?1:h>=17.5&&h<20?1-(h-17.5)/2.5*.85:h>=5.5&&h<7.5?.15+(h-5.5)/2*.85:.15;
   if(B.sk!==k){B.sk=k;for(const w of B.wins) w.material.color.setRGB(k,k,k*1.05>1?1:k*1.05);}
   /* la nuit, les lampes éclairent : lumière d'ambiance chaude (jamais allumée dehors) */
-  const li=.2+(1-k)*.85;if(LIGHT.intensity!==li) LIGHT.intensity=li;}
+  const li=(.2+(1-k)*.85)*LUM;if(LIGHT.intensity!==li) LIGHT.intensity=li;}
  else if(LIGHT&&LIGHT.intensity!==0) LIGHT.intensity=0;
  if(!cur&&!now){ /* partie chargée dedans : reconstruire l'intérieur (le joueur est dans l'emprise d'un logement) */
   if(p.zoneObj&&IDS.includes(p.zone)&&!p.inCar&&!LB[p.zone]){const z=p.zoneObj,l=toL(z,p.x,p.z),L=LAY[p.zone];if(l.x>-L.iw/2&&l.x<L.iw/2&&l.z>.3&&l.z<L.id&&ownedL(p.zone)) build(p.zone);}}});

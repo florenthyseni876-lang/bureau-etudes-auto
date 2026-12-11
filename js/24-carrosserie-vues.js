@@ -174,11 +174,11 @@ function initCar3D(cv){
   if(!window.THREE) return false;
   try{
     const T=THREE,renderer=new T.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
-    renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+    renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
     const scene=new T.Scene(),cam=new T.PerspectiveCamera(28,2,10,60000);
-    scene.add(new T.HemisphereLight(0xffffff,0x4a5568,.9));
-    const d1=new T.DirectionalLight(0xffffff,1);d1.position.set(1.2,2.2,1.4);scene.add(d1);
-    const d2=new T.DirectionalLight(0xc8dcff,.45);d2.position.set(-1.6,.8,-1.2);scene.add(d2);
+    scene.add(new T.HemisphereLight(0xffffff,0x4a5568,.9*LUM));
+    const d1=new T.DirectionalLight(0xffffff,LUM);d1.position.set(1.2,2.2,1.4);scene.add(d1);
+    const d2=new T.DirectionalLight(0xc8dcff,.45*LUM);d2.position.set(-1.6,.8,-1.2);scene.add(d2);
     C3={cv,renderer,scene,cam,root:null,sig:''};
     let drag=null,pinch=null;
     cv.addEventListener('pointerdown',e=>{const q0=pXY(e);drag={x:q0.x,y:q0.y,id:e.pointerId};try{cv.setPointerCapture(e.pointerId);}catch(err){}});
