@@ -42,8 +42,8 @@
    MWAMB.etat()                      {actif, contexte ('running'|'suspended'|…), volume, dominant, poids, int, nuit, couches:{nom: volume
                                      visé}, gains:{nom: volume actuel (fondu en cours)}, evenements (en cours), noeuds (nœuds audio vivants),
                                      sources (actives), etouffement:{frequence, gain}, coutMs:{max, moyen} (temps de calcul d'une étape),
-                                     temps (horloge du contexte audio, s), analyses (nombre d'analyses du lieu), analyseA:{x, z, minute} (position et heure de la dernière),
-                                     etapeA (idem pour la dernière analyse appliquée au son)}
+                                     temps (horloge du contexte audio, s), analyses (nombre d'analyses du lieu),
+                                     analyseA:{x, z, minute} (position et heure de la dernière), etapeA (idem pour la dernière analyse appliquée au son)}
    MWAMB.enregistrer(o)              Promise → {wav (base64, 16 bits stéréo), secondes, rms, crete} : rendu hors ligne d'une ambiance ;
                                      o = {lieu ('ville'… ou 'fondu' : ville → campagne), nuit, auVolant, vitesse, secondes (20), graine,
                                      seul (nom d'une couche, d'un événement ou d'un type de source : l'écouter seul)}
