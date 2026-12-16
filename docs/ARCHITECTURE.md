@@ -153,7 +153,7 @@ rendre la main (`yield`) entre deux gros calculs : aucune tâche ne doit dépass
 | `62n-meca-police-routes.js` | `MWPOLR` | Police : graphe routier unique (grille du centre + voies des régions), itinéraires A*, prédiction de la trajectoire du joueur, axes de fuite |
 | `62v-meca-police-voitures.js` | `MWPOLV` | Police : voitures (réserve), gyrophares instanciés (rampes, halos, reflets au sol, sans lumière ajoutée), sirène spatialisée, rétroviseur, conduite physique (MWPHYS) |
 | `62i-meca-police-ia.js` | `MWPOLIA` | Police : présence dosée par région (ville surtout, routes parfois, campagne presque jamais ; commissariat, contrôles radar rares, radars fixes), regard, rôles de poursuite (suiveur, intercepteur, flanc), renforts, barrages, zone de recherche, carte |
-| `62-meca-police.js` | `MWPOL` | Police : règles, limitations et panneaux, infractions, témoins, niveau de recherche 1 à 5 (étoiles, bandeau « REPÉRÉ »), interpellation, amende, permis à points, fourrière |
+| `62-meca-police.js` | `MWPOL` | Police : règles, limitations et panneaux, infractions, témoins, niveau de recherche 1 à 5 (étoiles, bandeau « REPÉRÉ »), contrôle de conformité par une patrouille (vitres, bruit…), interpellation, amende, permis à points ; jamais de fourrière ni d'immobilisation |
 
 ### Voitures
 

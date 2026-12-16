@@ -46,7 +46,8 @@ module.exports = async function mecaTuningAtelier(page, env) {
   verifier(await e(() => { const m0 = __mw.S.money; const ok = __mwt.repair({ zone: 'tune1' }); return ok && __mw.S.money < m0 && __mw.drv.eng === 1 && !__mw.S.tune.panne[__mwt.keyOf()]; }), 'la réparation ne remet pas la voiture en état');
   const pol = await e(() => { const m0 = __mw.S.money; const r = __mwt.police(); return { fine: r && r.fine, grave: r && r.grave, d: m0 - __mw.S.money, panel: !!document.querySelector('#mwPb') && /gendarmes/.test(document.querySelector('#mwPb').textContent) }; });
   verifier(pol.fine > 100 && pol.d >= pol.fine - .01 && pol.panel, `le contrôle de police ne verbalise pas une voiture trop modifiée (${JSON.stringify(pol)})`);
-  verifier(pol.grave && await e(() => __mw.drv.eng === 0), 'une voiture beaucoup trop modifiée n\'est pas immobilisée');
+  // une voiture beaucoup trop modifiée paie une amende majorée, mais elle n'est plus immobilisée ni remorquée (demande du joueur)
+  verifier(pol.grave && await e(() => __mw.drv.eng > 0 && !__mw.S.tune.ban[__mwt.keyOf()]), 'une voiture beaucoup trop modifiée est immobilisée');
   await e(() => __mw.closePanel());
   await attendre(500);
   // remise en conformité : on dépose les pièces fautives, la voiture reprend la route

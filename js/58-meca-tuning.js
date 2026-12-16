@@ -24,7 +24,8 @@
    Rendu : MWTUNE.apply(mesh,cfg)   dessine les modifications sur un maillage MW.carMesh(...) (peinture, jantes, kits, aileron, vitres, feux, échappement, caisse abaissée…) ; MWTUNE.clear(mesh)
            MWTUNE.pack(key) / MWTUNE.unpack(s) : forme compacte envoyée à l'autre joueur (js/56)
    Conduite : MW.drv (js/40) est réglé d'après la voiture du joueur (accélération, vitesse maxi, freinage, braquage, moteur) ; son : MWTUNE.sound()
-   Fiabilité, pannes (symptômes js/51) et contrôles de police : MWTUNE.wear(key), MWTUNE.breakdown(), MWTUNE.police(force), MWTUNE.ct()
+   Fiabilité, pannes (symptômes js/51) et contrôles de police : MWTUNE.wear(key), MWTUNE.breakdown(), MWTUNE.police(force), MWTUNE.ct() ;
+             MWTUNE.conformite() {inf, ctJours} lu par la police (js/62 : seule une patrouille contrôle la conformité) ; MWTUNE.compterAmende(m)
    Clients : MWTUNE.orders() commandes en cours ; MWTUNE.spawn(opts) fait arriver un client de tuning ; MWTUNE.station(id) ouvre son poste de travail ; MWTUNE.step(id,i) fait une étape ;
              MWTUNE.deliver(id) rend la voiture (facture, note, expérience en « préparation »)
    Pièces : adaptateur `stk` — si MWST (js/59, stock et commande de pièces) existe, les pièces de tuning se prennent dans le stock ou se commandent ; sinon achat direct à l'atelier.
@@ -126,6 +127,7 @@ function TS(){const s=MW.S;if(!s) return null;
  if(!s.tune||typeof s.tune!=='object') s.tune={};const t=s.tune;
  if(t.v!==1){t.v=1;}
  for(const k of ['cars','wear','panne','ct','ban','equip','nn']) if(!t[k]||typeof t[k]!=='object') t[k]={};
+ for(const k in t.ban) delete t.ban[k]; /* [police] plus aucune voiture immobilisée : les interdictions des anciennes sauvegardes sont levées */
  if(!Array.isArray(t.orders)) t.orders=[];
  if(t.seq==null) t.seq=0;if(t.next==null) t.next=0;
  if(!t.stats) t.stats={done:0,earn:0,stars:0,fines:0,dyno:0,km:0};
@@ -577,7 +579,6 @@ function refreshDrv(){
  const D=MW.drv;if(!D||!MW.S) return;const t=TS(),key=keyOf(),model=modelOfCur(),st=stats(model,cfgOf(key)),b=st.drv;
  let eng=1,vm=b.vm;const pn=t.panne[key];
  if(pn){eng=pn.eng;vm=Math.min(vm,22*.75);}
- if(t.ban[key]) eng=0;
  const Reff=relEff(key);if(Reff<30&&!pn) eng*=clamp(.6+Reff/75,.6,1);
  D.vm=vm;D.acc=b.acc;D.brk=b.brk;D.turn=b.turn;D.eng=eng;
  /* [physique] js/40p : masse réelle (allègement compris), puissance, adhérence des pneus, autobloquant et garde au sol alimentent le modèle de conduite */
@@ -627,14 +628,8 @@ function service(opt){ /* révision : remet l'usure à zéro */
  if(MW.S.money<cost){say(`Révision : il vous faut ${fmt(cost)}.`,'warn');return false;}
  MW.money(-cost,'Révision de la voiture préparée');MW.addMin(90);t.wear[key]=0;refreshDrv();say('Révision faite : usure remise à zéro.','good');return true;}
 api.service=service;
-function tow(){
- let best=null,bd=1e9;const pc=MW.playerCar();
- for(const id of ['tune1','tune2']){const z=MW.zone(id);if(!z) continue;const d=Math.hypot(z.porte.x-pc.x,z.porte.z-pc.z);if(d<bd){bd=d;best=z;}}
- if(!best) return;const r=best.ry;
- MW.teleport(best.porte.x+Math.sin(r)*4,best.porte.z+Math.cos(r)*4,r+PI);say(`La dépanneuse remorque votre voiture devant ${best.court}.`,'info');}
-api.tow=tow;
 /* [conduite] dépanneuse de SA voiture (panne de préparation) : seulement voiture arrêtée et joueur loin (js/63b, MWCAR.peutRemorquer) ;
-   la voiture seule est déposée devant l'atelier, le joueur n'est pas téléporté. tow() reste celle de la fourrière de la police. */
+   la voiture seule est déposée devant l'atelier, le joueur n'est pas téléporté (la police n'enlève plus aucune voiture). */
 function towMa(){
  if(typeof MWCAR!=='undefined'&&MWCAR.peutRemorquer){const v=MWCAR.peutRemorquer();if(!v.ok&&!/argent|assez/.test(v.raison)){say(v.raison,'warn');return;}}
  if(MW.S.money<60){say('Une dépanneuse coûte 60 € : vous n’avez pas assez.','warn');return;}
@@ -651,28 +646,34 @@ function ct(){
  if(bad.length){say(`Contrôle technique refusé : ${bad[0].txt}.`,'crit');return {ok:false,legal:st.legal};}
  t.ct[key]=MW.S.day+30;say('Contrôle technique passé : valable 30 jours, la police vous laissera tranquille.','good');return {ok:true,legal:st.legal};}
 api.ct=ct;
+/* Contrôle de conformité. Il n'est plus tiré au hasard : seule une patrouille qui croise le joueur le déclenche (js/62, sommation,
+   policier à la portière, dialogue, amende) ; police(force) reste pour les tests et l'ancien panneau. Une voiture très modifiée sans
+   contrôle technique paie une amende majorée et reçoit un rappel de mise en conformité ; elle n'est plus jamais immobilisée ni remorquée. */
 function police(force){
  const t=TS(),key=keyOf(),st=stats(modelOfCur(),cfgOf(key)),inf=st.legal;if(!inf.length&&!force) return null;
  const n=inf.reduce((a,x)=>a+x.g,0),valid=ctDays(key)>0;
- let fine=Math.round((68+55*n)*(valid?.5:1)*(.9+rnd()*.3));if(!inf.length) fine=0;
  const grave=n>=4&&!valid;
+ let fine=Math.round((68+55*n)*(valid?.5:1)*(grave?1.5:1)*(.9+rnd()*.3));if(!inf.length) fine=0;
  t.stats.fines=R2((t.stats.fines||0)+fine);
  if(fine) MW.money(-Math.min(fine,Math.max(0,MW.S.money)),'Amende : contrôle de police');
- if(grave){t.ban[key]=MW.S.day;refreshDrv();}
- const h=`<p>Les gendarmes contrôlent votre voiture.</p>${inf.length?'<ul class="mw-cond">'+inf.map(x=>`<li class="no">${esc(x.txt)}<br><small>${esc(x.fix)}</small></li>`).join('')+'</ul>':'<p>Rien à signaler.</p>'}<p>Amende : <b>${esc(fmt(fine))}</b>${valid?' (réduite : contrôle technique valable)':''}.</p>${grave?'<p class="mw-soon">Voiture immobilisée : une dépanneuse la remorque à l’atelier. Remettez-la en conformité pour reprendre la route.</p>':''}<div class="mw-btns">${btn('close','Compris')}</div>`;
- MW.panel('Contrôle de police',h,{onClick:a=>{if(a==='close') MW.closePanel();},onClose:()=>{if(grave) setTimeout(tow,300);}});
+ const li=inf.map(x=>`<li class="no">${esc(x.txt)}<br><small>${esc(x.fix)}</small></li>`).join('');
+ const nuance=valid?' (réduite : contrôle technique valable)':grave?' (majorée : voiture très modifiée)':'';
+ const rappel=grave?'<p class="mw-soon">Remettez la voiture en conformité au plus vite : le prochain contrôle coûtera autant.</p>':'';
+ const h=`<p>Les gendarmes contrôlent votre voiture.</p>${inf.length?'<ul class="mw-cond">'+li+'</ul>':'<p>Rien à signaler.</p>'}`
+  +`<p>Amende : <b>${esc(fmt(fine))}</b>${nuance}.</p>${rappel}<div class="mw-btns">${btn('close','Compris')}</div>`;
+ MW.panel('Contrôle de police',h,{onClick:a=>{if(a==='close') MW.closePanel();}});
  return {fine,grave,inf};}
 api.police=police;
-function banCheck(){const t=TS(),key=keyOf();if(!t||!t.ban[key]) return;
- const st=stats(modelOfCur(),cfgOf(key));if(!st.legal.some(x=>!x.soft&&x.g>=2)){delete t.ban[key];refreshDrv();say('Votre voiture est de nouveau en règle : vous pouvez reprendre la route.','good');}}
+/* lu par la police (js/62) : infractions de conformité de la voiture du joueur et jours de contrôle technique restants */
+api.conformite=()=>{const key=keyOf(),st=stats(modelOfCur(),cfgOf(key));return {inf:st.legal.filter(x=>!x.soft),ctJours:ctDays(key)};};
+api.compterAmende=m=>{const t=TS();if(t) t.stats.fines=R2((t.stats.fines||0)+m);};
 function onMinute(){
  const t=TS();if(!t||!MW.S) return;
- const pl=MW.player(),pc=MW.playerCar(),key=keyOf(),cfg=cfgOf(key);
- banCheck();
- if(api.hasard===false||!pl.inCar||Math.abs(pc.speed||0)<3) return; /* api.hasard=false : pas de panne ni de contrôle au hasard (tests) */
- const st=stats(modelOfCur(),cfg),R=relEff(key);
- if(!t.panne[key]&&R<85&&!t.ban[key]){const pb=(85-R)/85*.0045;if(rnd()<pb) breakdown();}
- if(st.legal.length&&!t.ban[key]&&!pl.zone&&!t.panne[key]){const n=st.legal.reduce((a,x)=>a+x.g,0),valid=ctDays(key)>0;if(rnd()<.006*n*(valid?.4:1)) police();}}
+ const pl=MW.player(),pc=MW.playerCar(),key=keyOf();
+ if(api.hasard===false||!pl.inCar||Math.abs(pc.speed||0)<3) return; /* api.hasard=false : pas de panne au hasard (tests) */
+ const R=relEff(key);
+ if(!t.panne[key]&&R<85){const pb=(85-R)/85*.0045;if(rnd()<pb) breakdown();}}
+/* [police] le contrôle de conformité n'est plus tiré au hasard ici : une patrouille doit voir la voiture (js/62) */
 
 /* ═══════════ 5. Son du moteur (plus grave avec l'échappement sport), adaptateur de stock, banc de puissance ═══════════ */
 let AU=null,AUinit=false;
