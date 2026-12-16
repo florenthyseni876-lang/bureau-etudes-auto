@@ -3,7 +3,7 @@
    Présence : des patrouilles roulent dans la circulation sur le graphe de MWPOLR, surtout en ville ; sur les routes et l'autoroute on en
    croise parfois, à la campagne et en montagne presque jamais (MWPOLIA.presence). Leur nombre suit aussi la qualité graphique, l'heure
    et la fluidité mesurée (moins de patrouilles si les images ralentissent). Le COMMISSARIAT de la Porte Est (sortie est du centre,
-   le long de la RN2) a trois voitures garées devant, qui
+   le long de la RN2) a deux voitures garées devant, qui
    partent en renfort. Des CONTRÔLES RADAR (une voiture arrêtée sur le bas-côté) et des RADARS FIXES (autoroute, nationales)
    flashent les excès de vitesse.
 
@@ -35,7 +35,7 @@
    MWPOLIA.encercler(a, dt)          pendant le contrôle : les autres unités s'arrêtent autour du joueur, gyrophares allumés
    MWPOLIA.liberer(a)                fin d'affaire : gyrophares éteints, les unités repartent (barrages retirés)
    MWPOLIA.tick(dt, a)               population, radars, conduite des patrouilles, effets, sirène, masquage
-   MWPOLIA.voulues()                 nombre de patrouilles voulu (qualité, fluidité, heure, présence de l'endroit)
+   MWPOLIA.voulues()                 nombre de patrouilles voulu (qualité, fluidité, heure, présence de l'endroit) ; MWPOLIA.nouveauTirage()
    MWPOLIA.presence(x, z)            présence de la police à cet endroit (ville 0,6, routes, Port-Neuf et Les Pins 0,4, campagne 0,1)
    MWPOLIA.commissariat              {x, z, places:[{x, z, ry}]} ; MWPOLIA.radars : radars fixes [{x, z, ry, limite}]
    MWPOLIA.dessinerCarte(ctx, X, Y, mini, a)  unités et zone de recherche sur les cartes
@@ -155,14 +155,16 @@ const MWPOLIA = (() => {
     const f = r ? PRESENCE[r.id] : 1;
     return f == null ? 0.4 : f;
   };
-  /* nombre de patrouilles voulu autour du joueur : 2 (3 en qualité haute), une de moins la nuit ou si les images ralentissent, multiplié
-     par la présence de l'endroit (en ville : une patrouille, parfois deux) ; la partie fractionnaire est tirée au sort toutes les 45 s */
+  /* nombre de patrouilles voulu autour du joueur (demande du joueur : « encore moins de police ») : 1 (2 en qualité haute), un peu moins
+     la nuit ou si les images ralentissent, multiplié par la présence de l'endroit (en ville : une patrouille un peu plus d'une fois sur
+     deux) ; la partie fractionnaire est tirée au sort toutes les 45 s (MWPOLIA.nouveauTirage() le refait, pour les tests) */
   let tirage = { t: 0, f: 0, lieu: '' };
+  api.nouveauTirage = () => { tirage.t = 0; };
   api.voulues = function () {
     const niveau = typeof MWD !== 'undefined' && MWD.Q ? MWD.Q.level : 'moyenne';
-    let n = niveau === 'haute' ? 3 : 2;
-    if (moyenneDt > 1 / 28) n -= 1;
-    if (MW.isNight()) n -= 1;
+    let n = niveau === 'haute' ? 2 : 1;
+    if (moyenneDt > 1 / 28) n *= 0.7;
+    if (MW.isNight()) n *= 0.6;
     const p = joueur();
     const cible = Math.max(0, n) * api.presence(p.x, p.z);
     const lieu = String(api.presence(p.x, p.z));
@@ -239,7 +241,7 @@ const MWPOLIA = (() => {
   /* ═══════════ Commissariat de la Porte Est ═══════════ */
   const COM = {
     x: 345, z: 23, w: 24, d: 11, nom: 'Commissariat de la Porte Est',
-    places: [{ x: 337, z: 11.4, ry: Math.PI }, { x: 345, z: 11.4, ry: Math.PI }, { x: 353, z: 11.4, ry: Math.PI }],
+    places: [{ x: 339, z: 11.4, ry: Math.PI }, { x: 351, z: 11.4, ry: Math.PI }],
   };
   api.commissariat = COM;
 
@@ -998,9 +1000,9 @@ const MWPOLIA = (() => {
       }
       chronoRadar -= 1.5;
       if (chronoRadar <= 0 && !a) {
-        /* contrôle radar : rare (une chance sur quatre toutes les deux minutes et demie), jamais en campagne ni en montagne */
-        chronoRadar = 150;
-        if (hasard() < 0.25 && api.presence(p.x, p.z) >= 0.4) poserControleRadar(p);
+        /* contrôle radar : rare (une chance sur six toutes les cinq minutes), jamais en campagne ni en montagne */
+        chronoRadar = 300;
+        if (hasard() < 0.15 && api.presence(p.x, p.z) >= 0.4) poserControleRadar(p);
       }
     }
     surveillerRadars(dt, p, a);

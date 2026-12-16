@@ -9,7 +9,10 @@ const { attendre, attendreVisible, cliquer, verifier, attendreCondition } = requ
 //  4. contrôle simple : sommation, le joueur se range, policier à la portière, dialogue, amende de 135 €, 2 points ;
 //  5. SÉQUENCE DE POURSUITE (captures) : excès de vitesse sans patrouille en vue → une patrouille surgit derrière (« REPÉRÉ »),
 //     gyrophares et rétroviseur, refus d'obtempérer (niveau 2), renforts et rôles (suiveur, intercepteur), niveau 4 et barrage,
-//     le joueur s'arrête → plusieurs voitures autour, policier qui marche jusqu'à la portière, amende lourde, fourrière ;
+//     le joueur s'arrête → plusieurs voitures autour, policier qui marche jusqu'à la portière, amende lourde et frais de procédure, la
+//     voiture reste au joueur (plus de fourrière) ;
+//  5 bis. contrôle de conformité (vitres trop teintées) : plus aucun contrôle tiré au hasard (js/58) ; une patrouille qui croise la voiture
+//     la contrôle (motif affiché), policier à la portière, amende, rien d'enlevé, pas de nouveau contrôle tout de suite ;
 //  6. perte de vue : zone de recherche sur la carte, puis fuite réussie (avis par courrier) ; le joueur percute une voiture de police
 //     arrêtée : elle est poussée (chocs selon les masses, js/40p) et le choc est verbalisé ;
 //  7. appels de dessin raisonnables avec plusieurs voitures de police.
@@ -44,7 +47,9 @@ module.exports = async function mecaPolice(page, env) {
   verifier(b.panneaux >= 6, `panneaux de limitation absents (${b.panneaux} maillages)`);
   verifier(b.points === 12, `le permis ne démarre pas à 12 points (${b.points})`);
 
-  // 2. présence : patrouilles qui roulent, commissariat, radars
+  // 2. présence : patrouilles qui roulent, commissariat, radars (en ville, une patrouille un peu plus d'une fois sur deux : le tirage de
+  // présence est forcé pour le test)
+  await e(() => { __mwpol.hasard = () => 0.05; MWPOLIA.nouveauTirage(); });
   await attendreCondition(page, () => __mwpol.unites().filter(u => u.etat === 'patrouille').length >= 1, 'aucune patrouille en ville', 60000);
   const u0 = await e(() => __mwpol.unites().filter(u => u.etat === 'patrouille'));
   await attendre(2500);
@@ -57,7 +62,8 @@ module.exports = async function mecaPolice(page, env) {
     ville: MWPOLIA.presence(0, 0), campagne: MWPOLIA.presence(MWR.regions.find(r => r.id === 'campagne').cx, MWR.regions.find(r => r.id === 'campagne').cz),
   }));
   verifier(pres.voulues >= 1 && pres.radars >= 3 && pres.com, `présence insuffisante (${JSON.stringify(pres)})`);
-  verifier(pres.garees === 3 || pres.dCom > 400, `trois voitures garées devant le commissariat attendues (${JSON.stringify(pres)})`);
+  verifier(pres.garees === 2 || pres.dCom > 400, `deux voitures garées devant le commissariat attendues (${JSON.stringify(pres)})`);
+  await e(() => { __mwpol.hasard = Math.random; });
   // 2 bis. densité maximale (demande du joueur : « trop de police partout ») : en roulant en ville, en moyenne au plus une voiture de
   // police à moins de 150 m ; à la campagne, presque jamais
   verifier(pres.voulues <= 3 && pres.ville <= 0.7 && pres.campagne <= 0.15, `trop de patrouilles voulues (${JSON.stringify(pres)})`);
@@ -252,6 +258,7 @@ module.exports = async function mecaPolice(page, env) {
   await capture('07-dialogue');
   verifier(autour >= 2, `plusieurs voitures de police attendues autour du joueur arrêté (${autour})`);
   const argent1 = await e(() => __mw.S.money);
+  const pArret = await e(() => [__mw.playerCar().x, __mw.playerCar().z]);
   await cliquer(page, '.mw-pn [data-mw="coop"]', 'bouton Coopérer absent');
   await attendreVisible(page, '.mw-pn [data-mw="ok"]', "pas d'avis après la poursuite", 8000);
   const avis2 = await e(() => document.querySelector('.mw-pn').textContent);
@@ -259,7 +266,11 @@ module.exports = async function mecaPolice(page, env) {
   const fin = await e(() => ({ argent: __mw.S.money, pts: __mwpol.etat().points, p: [__mw.playerCar().x, __mw.playerCar().z] }));
   verifier(argent1 - fin.argent >= 1500, `le refus d'obtempérer devrait coûter au moins 1 500 € (débité : ${argent1 - fin.argent})`);
   verifier(fin.pts <= 4, `les points du permis devraient tomber à 4 ou moins (reste ${fin.pts})`);
-  verifier(/fourrière/.test(avis2) && Math.hypot(fin.p[0] + 146.8, fin.p[1] - 70) < 8, `niveau 3 : fourrière attendue (${avis2.slice(0, 120)} ; ${fin.p})`);
+  // niveau 3 et plus : frais de procédure sur l'avis, mais la voiture reste au joueur, là où il s'est arrêté (plus de fourrière)
+  verifier(/Frais de procédure/.test(avis2) && !/fourrière/i.test(avis2),
+    `niveau 3 : frais de procédure attendus sur l'avis, sans fourrière (${avis2.replace(/\s+/g, ' ').slice(40, 400)})`);
+  const deplace = Math.hypot(fin.p[0] - pArret[0], fin.p[1] - pArret[1]);
+  verifier(deplace < 3, `niveau 3 : la voiture doit rester là où le joueur s'est arrêté (déplacée de ${deplace.toFixed(1)} m)`);
   await attendreCondition(page, () => !__mwpol.etat().affaire, "la police ne repart pas après la poursuite", 60000);
 
   // 6. perte de vue : zone de recherche, puis fuite réussie
@@ -309,11 +320,84 @@ module.exports = async function mecaPolice(page, env) {
   verifier(choc.infractions.includes('police'), `percuter une voiture de police n'est pas verbalisé (${JSON.stringify(choc)})`);
   await e(() => __mwpol.reset());
 
+  // 6 ter. contrôle de conformité : vitres trop teintées
+  await e(() => {
+    __mwpol.reset(); __mwpol.reglages.delai = 0;
+    const k = __mwt.keyOf(), c = __mwt.cfg(k);
+    __mwt.setCfg(k, Object.assign({}, c, { p: Object.assign({}, c.p, { tint: 'tn3' }) }));
+  });
+  const conf = await e(() => MWTUNE.conformite());
+  verifier(conf.inf.some(x => /Vitres/.test(x.txt)), `les vitres noires ne sont pas une infraction de conformité (${JSON.stringify(conf)})`);
+  // plus aucun contrôle tiré au hasard par js/58 : on roule, les minutes passent, aucun panneau de contrôle, aucune affaire
+  await e(() => __mw.teleport(-200, 3.2, Math.PI / 2, 0));
+  await attendre(800);
+  await page.keyboard.down('z');
+  await attendreCondition(page, () => Math.abs(__mw.playerCar().speed) > 4, "la voiture n'avance pas", 15000);
+  const hasard = await e(() => {
+    for (const u of MWPOLIA.unites.slice()) if (u.etat !== 'garee') MWPOLIA.retirer(u);
+    // panneau visible seulement (un panneau fermé reste dans la page, caché)
+    const panneau = () => {
+      const pn = document.querySelector('.mw-pn');
+      return !!pn && pn.offsetParent !== null && /Contrôle de police/.test(pn.textContent);
+    };
+    let vu = false;
+    for (let i = 0; i < 150; i++) { __mw.emit('minute'); vu = vu || panneau(); }
+    return { panneau: vu, affaire: !!__mwpol.etat().affaire };
+  });
+  await page.keyboard.up('z');
+  verifier(!hasard.panneau && !hasard.affaire, `un contrôle de conformité a lieu sans patrouille (${JSON.stringify(hasard)})`);
+  // une patrouille arrêtée au bord de la route, à 14 m devant le joueur : elle voit la voiture et la contrôle
+  const avantCtl = await e(() => {
+    __mw.teleport(-100, 3.2, Math.PI / 2, 0);   // la téléportation arrête aussi la voiture
+    for (const u of MWPOLIA.unites.slice()) if (u.etat !== 'garee') MWPOLIA.retirer(u);
+    __mwpol.hasard = () => 0.1;
+    const u = MWPOLIA.nouvelle(-86, 6.6, -Math.PI / 2, 'radar');
+    return { id: u.id, argent: __mw.S.money, p: [__mw.playerCar().x, __mw.playerCar().z] };
+  });
+  await attendreCondition(page, () => { const a = __mwpol.etat().affaire; return a && a.infractions.includes('modifie'); },
+    "une patrouille qui croise une voiture aux vitres noires ne la contrôle pas", 20000);
+  await attendre(600);
+  const ctl = await e(() => ({ a: __mwpol.etat().affaire, bandeau: (document.querySelector('.mw-pol-alerte') || {}).textContent || '',
+    hud: (document.querySelector('[data-h="police"]') || {}).textContent || '' }));
+  verifier(/Vitres/.test(ctl.a.motif || '') && /CONTRÔLE/.test(ctl.bandeau) && /Vitres/.test(ctl.hud),
+    `le motif du contrôle (vitres) n'est pas affiché (${JSON.stringify(ctl)})`);
+  await capture('08-controle-vitres');
+  await attendreCondition(page, () => { const a = __mwpol.etat().affaire; return a && a.agent; },
+    "le policier ne vient pas à la portière (contrôle)", 90000);
+  await attendre(1500);
+  await capture('09-policier-vitres');
+  await attendreVisible(page, '.mw-pn [data-mw="coop"]', 'pas de dialogue de contrôle', 60000);
+  const dlg = await e(() => document.querySelector('.mw-pn').textContent);
+  verifier(/Vitres avant trop teintées/.test(dlg), `le dialogue ne nomme pas les vitres : ${dlg.slice(0, 200)}`);
+  await capture('10-dialogue-vitres');
+  await cliquer(page, '.mw-pn [data-mw="coop"]', 'bouton Coopérer absent');
+  await attendreVisible(page, '.mw-pn [data-mw="ok"]', "pas d'avis après le contrôle", 8000);
+  const avisCtl = await e(() => document.querySelector('.mw-pn').textContent);
+  await capture('11-avis-vitres');
+  await cliquer(page, '.mw-pn [data-mw="ok"]', "bouton de l'avis absent");
+  const apresCtl = await e(() => ({ argent: __mw.S.money, p: [__mw.playerCar().x, __mw.playerCar().z], eng: __mw.drv.eng,
+    ban: !!__mw.S.tune.ban[__mwt.keyOf()] }));
+  verifier(/Vitres avant trop teintées/.test(avisCtl) && /À faire/.test(avisCtl) && apresCtl.argent < avantCtl.argent,
+    `avis de contrôle incomplet ou sans amende : ${avisCtl.slice(0, 200)}`);
+  verifier(apresCtl.eng > 0 && !apresCtl.ban && Math.hypot(apresCtl.p[0] - avantCtl.p[0], apresCtl.p[1] - avantCtl.p[1]) < 3,
+    `la voiture a été immobilisée ou déplacée après le contrôle (${JSON.stringify(apresCtl)})`);
+  await attendreCondition(page, () => !__mwpol.etat().affaire, 'la police ne repart pas après le contrôle', 60000);
+  // pas de nouveau contrôle tout de suite, même avec une autre patrouille juste à côté
+  const recontrole = await e(() => { MWPOLIA.nouvelle(-90, 6.6, -Math.PI / 2, 'radar'); return __mwpol.controleConformite(20); });
+  verifier(!recontrole, 'la voiture est recontrôlée tout de suite');
+  await e(() => {
+    __mwpol.hasard = Math.random; __mwpol.reset();
+    const k = __mwt.keyOf(), c = __mwt.cfg(k);
+    const sans = Object.assign({}, c.p); delete sans.tint;
+    __mwt.setCfg(k, Object.assign({}, c, { p: sans }));
+  });
+
   // 7. appels de dessin avec plusieurs voitures de police
   const n = await e(() => new Promise(res => { __mw.teleport(-26, 9, -1.57, 0); setTimeout(() => res(__mw.renderer().info.render.calls), 900); }));
   verifier(n < 300, `trop d'appels de dessin avec la police : ${n}`);
   return `patrouilles en ville et sur l'autoroute, ${pres.radars} radars, commissariat ; scène surgie derrière, jusqu'à ${vus.max} voitures `
-    + `(${[...vus.roles].join(', ')}), ${vus.barrage} barrage(s), arrestation et fourrière ; fuite réussie ; permis ${fin.pts}/12 ; ${n} appels de dessin`;
+    + `(${[...vus.roles].join(', ')}), ${vus.barrage} barrage(s), arrestation (frais, sans fourrière) ; ` +
+    `contrôle des vitres teintées ; fuite réussie ; permis ${fin.pts}/12 ; ${n} appels de dessin`;
 };
 module.exports.titre = 'mécanicien (police) : présence, graphe routier, contrôle, poursuite à plusieurs, barrage, arrestation, perte de vue';
 module.exports.appareil = 'bureau';

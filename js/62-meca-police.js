@@ -4,7 +4,8 @@
    devant le commissariat de la Porte Est, des contrôles radar et des radars fixes surveillent la vitesse (js/62i, MWPOLIA).
 
    Infractions : excès de vitesse (limitation de la rue ou de la route, rappelée par des panneaux et par le compteur), feu rouge grillé,
-   choc avec une voiture ou un piéton, voiture trop modifiée (contrôle de js/58), choc contre une voiture de police. Une infraction est
+   choc avec une voiture ou un piéton, voiture non conforme (vitres trop teintées, bruit… : une patrouille qui croise la voiture la
+   contrôle, seul chemin vers ces amendes), choc contre une voiture de police. Une infraction est
    constatée si une unité la VOIT (portée et ligne de vue), si un TÉMOIN appelle la police (choc), ou si un radar flashe. Les premières
    infraction du joueur donne rapidement une vraie scène : une patrouille surgit derrière lui (ensuite, rarement).
 
@@ -12,7 +13,8 @@
      1  sommation : une voiture, gyrophares et sirène, demande de se ranger ;
      2  refus d'obtempérer : poursuite par la même voiture ;
      3  après 45 s de poursuite, un choc contre la police ou un piéton renversé : deux voitures, un barrage sur l'axe de fuite ;
-     4  et 5  trois puis quatre voitures (l'une suit, l'autre coupe la route), deux barrages au niveau 5 ; fourrière dès le niveau 3.
+     4  et 5  trois puis quatre voitures (l'une suit, l'autre coupe la route), deux barrages au niveau 5 ; frais de procédure dès le
+              niveau 3. La police n'enlève jamais la voiture du joueur (ni fourrière, ni immobilisation).
    Le joueur sait qu'il est repéré : bandeau « REPÉRÉ », étoiles, liseret rouge et bleu, zone de recherche sur la mini-carte quand la
    police l'a perdu de vue. Hors de vue assez longtemps et hors de la zone, il s'échappe : l'avis arrive par courrier, majoré.
 
@@ -29,7 +31,8 @@
    ═══ API `MWPOL` (aussi `window.__mwpol`) ═══
    MWPOL.limiteAt(x, z)                 limitation de vitesse (km/h) à cet endroit
    MWPOL.bareme(infraction)             {montant (€), points, texte} ; infraction = {type:'vitesse'|'feu'|'accident'|'pieton'|'modifie'|'fuite'
-                                        |'police', exces (km/h, pour la vitesse), motifs (liste, pour modifie)}
+                                        |'police', exces (km/h, pour la vitesse), motifs, conseils (listes), ct, grave (pour modifie)}
+   MWPOL.controleConformite(kmh)        une patrouille proche qui voit la voiture la contrôle-t-elle ? (tests ; même règle qu'en jeu)
    MWPOL.declencher(infraction, opts)   fait constater une infraction (aussi pour les tests) : l'unité libre la plus proche qui peut la voir
                                         (ou, avec opts.nimporte, n'importe laquelle) se lance → vrai si une affaire a démarré ;
                                         opts.niveau : niveau de départ ; pendant une affaire, l'infraction s'y ajoute
@@ -45,7 +48,7 @@
    MWPOL.hasard                         fonction de tirage (Math.random) : remplaçable pour des tests déterministes
    MWPOL.reglages                       {sommation (s pour se ranger), delai (s entre deux affaires), scenes (vrai : premières infractions
                                         mises en scène), actif (la police constate les infractions ; faux par défaut sous automate)}
-   MWPOL.reset()                        retire les voitures de police et l'affaire en cours (nouvelle partie)
+   MWPOL.reset()                        retire les voitures de police et l'affaire en cours, ferme son dialogue (nouvelle partie)
    Données sauvegardées : MW.S.police = {pts, avis:[…], dettes:[…], derniere (jour de la dernière infraction), seq, scenes}. */
 const MWPOL = (() => {
   const T = THREE;
@@ -68,8 +71,7 @@ const MWPOL = (() => {
   };
   const LIMITE_DEFAUT = 50;
   const POINTS_MAX = 12;
-  const FRAIS_FOURRIERE = 150;
-  const FOURRIERE = { x: -150 + VOIE, z: 70, ry: 0, nom: 'la fourrière municipale (avenue du Vallon)' };
+  const FRAIS_POURSUITE = 150;      /* frais de procédure ajoutés à l'avis après une poursuite (niveau 3 et plus) : plus de fourrière */
 
   api.bareme = function (inf) {
     switch (inf.type) {
@@ -86,9 +88,13 @@ const MWPOL = (() => {
       case 'accident': return { montant: 135, points: 2, texte: 'Collision avec un véhicule (défaut de maîtrise)' };
       case 'pieton': return { montant: 450, points: 4, texte: 'Piéton percuté par un véhicule' };
       case 'modifie': {
+        /* contrôle de conformité (js/58) : réduit de moitié, sans point, avec un contrôle technique valable ; majoré d'une moitié si la
+           voiture est très modifiée sans contrôle technique */
         const n = (inf.motifs || []).length || 1;
         const motifs = (inf.motifs || []).join(' ; ') || 'modifications non homologuées';
-        return { montant: 90 + 45 * n, points: Math.min(2, n), texte: 'Véhicule non conforme : ' + motifs };
+        const k = inf.ct ? 0.5 : inf.grave ? 1.5 : 1;
+        const precision = inf.ct ? ' (contrôle technique valable : amende réduite)' : inf.grave ? ' (voiture très modifiée : amende majorée)' : '';
+        return { montant: Math.round((90 + 45 * n) * k), points: inf.ct ? 0 : Math.min(2, n), texte: 'Véhicule non conforme : ' + motifs + precision };
       }
       case 'fuite': return { montant: 1500, points: 6, texte: "Refus d'obtempérer (fuite devant la police)" };
       case 'police': return { montant: 750, points: 4, texte: 'Collision avec un véhicule de police' };
@@ -252,7 +258,7 @@ const MWPOL = (() => {
     affaire = {
       unite, infractions: infractions.slice(), niveau: o.niveau || 1, t: 0, tNiveau: 0, phase: o.niveau > 1 ? 'poursuite' : 'sommation',
       sommation: api.reglages.sommation, agent: null, engagees: [], barrages: [], perdu: 0, vu: true, vuUneFois: true, zone: null,
-      derniere: { x: p.x, z: p.z, ry: p.ry, v: p.v, t: 0 }, fourriere: false, lent: 0, origine: o.origine || 'ordre',
+      derniere: { x: p.x, z: p.z, ry: p.ry, v: p.v, t: 0 }, frais: false, lent: 0, origine: o.origine || 'ordre',
     };
     if (unite) MWPOLIA.engager(affaire, unite);
     /* l'unité qui a constaté est loin (voiture garée, radar, patrouille lointaine) : une patrouille surgit derrière le joueur et mène
@@ -275,8 +281,15 @@ const MWPOL = (() => {
     if (o.recherche) {
       alerte('RECHERCHÉ', o.message || 'La police vous recherche dans le secteur.');
     } else {
-      alerte('REPÉRÉ', affaire.niveau > 1 ? 'La police vous poursuit : arrêtez-vous !' : 'Gyrophares derrière vous : rangez-vous et arrêtez-vous.');
-      MW.toast('Police : gyrophares derrière vous ! Rangez-vous sur le bord de la route et arrêtez-vous.', 'crit');
+      const ctl = affaire.infractions.find((i) => i.type === 'modifie');
+      if (ctl) {
+        affaire.motif = ctl.motifs.join(' ; ');
+        alerte('CONTRÔLE', `${affaire.motif} : rangez-vous et arrêtez-vous.`);
+        MW.toast(`Police : contrôle de votre voiture (${affaire.motif}). Rangez-vous sur le bord de la route et arrêtez-vous.`, 'crit');
+      } else {
+        alerte('REPÉRÉ', affaire.niveau > 1 ? 'La police vous poursuit : arrêtez-vous !' : 'Gyrophares derrière vous : rangez-vous et arrêtez-vous.');
+        MW.toast('Police : gyrophares derrière vous ! Rangez-vous sur le bord de la route et arrêtez-vous.', 'crit');
+      }
     }
   }
 
@@ -315,7 +328,7 @@ const MWPOL = (() => {
     if (!affaire || affaire.niveau >= 5) return;
     affaire.niveau++;
     affaire.tNiveau = 0;
-    if (affaire.niveau >= 3) affaire.fourriere = true;
+    if (affaire.niveau >= 3) affaire.frais = true;
     MW.toast(`Niveau de recherche ${affaire.niveau} : ${raison}`, 'crit');
     alerte('★'.repeat(affaire.niveau), NOMS_NIVEAU[affaire.niveau]);
   }
@@ -402,7 +415,7 @@ const MWPOL = (() => {
     const unites = affaire.engagees.length + affaire.barrages.length * 2;
     let txt;
     if (affaire.phase === 'sommation' && affaire.vu) {
-      txt = `rangez-vous et arrêtez-vous (${Math.max(0, Math.ceil(affaire.sommation))} s)`;
+      txt = `${affaire.motif ? 'contrôle (' + esc(affaire.motif) + ') : ' : ''}rangez-vous et arrêtez-vous (${Math.max(0, Math.ceil(affaire.sommation))} s)`;
     } else if (affaire.phase === 'sommation' || affaire.phase === 'poursuite') {
       if (!affaire.vu) {
         const z = affaire.zone;
@@ -410,7 +423,7 @@ const MWPOL = (() => {
         const dedans = z && Math.hypot(p.x - z.x, p.z - z.z) < z.r;
         txt = dedans ? 'hors de vue : quittez la zone de recherche' : `hors de vue : restez caché (${Math.max(0, Math.ceil(delaiFuite() - affaire.perdu))} s)`;
       } else txt = `${NOMS_NIVEAU[n]} · ${unites} voiture${unites > 1 ? 's' : ''}`;
-    } else txt = 'contrôle de police';
+    } else txt = affaire.motif ? 'contrôle : ' + esc(affaire.motif) : 'contrôle de police';
     MW.hud('police', `<b>🚨 Police</b> ${etoiles} · ${txt}`);
   }
 
@@ -509,7 +522,7 @@ const MWPOL = (() => {
     affaire.unite = u;
     affaire.phase = 'arret';
     affaire.tArret = 0;
-    if (affaire.niveau >= 3) affaire.fourriere = true;
+    if (affaire.niveau >= 3) affaire.frais = true;
   }
 
   /* Point où la police doit s'arrêter : 6,5 m DERRIÈRE le joueur si elle arrive par l'arrière ; si elle l'a déjà dépassé (elle lui a
@@ -638,7 +651,7 @@ const MWPOL = (() => {
       montant += b.montant;
       lignes.push({ ...b, inf: { type: 'sanspermis' } });
     }
-    if (affaire.fourriere) montant += FRAIS_FOURRIERE;
+    if (affaire.frais) montant += FRAIS_POURSUITE;
     return { montant, points, lignes };
   }
 
@@ -646,7 +659,7 @@ const MWPOL = (() => {
     const t = totalAffaire();
     const points = (n) => (n ? `, ${n} point${n > 1 ? 's' : ''}` : '');
     const items = t.lignes.map((l) => `<li>${esc(l.texte)} — <b>${fmt(l.montant)}</b>${points(l.points)}</li>`).join('');
-    return `<ul class="mw-cond">${items}</ul>${affaire.fourriere ? `<p><b>Mise en fourrière</b> : ${fmt(FRAIS_FOURRIERE)} de frais.</p>` : ''}`
+    return `<ul class="mw-cond">${items}</ul>${affaire.frais ? `<p><b>Frais de procédure</b> (poursuite) : ${fmt(FRAIS_POURSUITE)}.</p>` : ''}`
       + `<p>Total : <b>${fmt(t.montant)}</b> · ${t.points} point${t.points > 1 ? 's' : ''} du permis (il vous en reste ${donnees().pts}).</p>`;
   }
 
@@ -654,7 +667,9 @@ const MWPOL = (() => {
     const grave = affaire.niveau > 1;
     const intro = grave
       ? "« Vous avez refusé de vous arrêter. Permis de conduire et carte grise, s.v.p. »"
-      : '« Bonjour, contrôle de police. Vous avez commis une infraction. Voici ce que j\'ai constaté : »';
+      : affaire.motif
+        ? '« Bonjour, contrôle de police. Votre véhicule n\'est pas conforme, voici ce que j\'ai constaté : »'
+        : '« Bonjour, contrôle de police. Vous avez commis une infraction. Voici ce que j\'ai constaté : »';
     MW.panel('Contrôle de police', `<p><i>${esc(intro)}</i></p>${texteAffaire()}
       <div class="mw-btns v">
        <button type="button" class="btn" data-mw="coop">Coopérer : « Vous avez raison, je paie. »</button>
@@ -703,6 +718,7 @@ const MWPOL = (() => {
     d.seq++;
     const numero = 'PV-' + String(d.seq).padStart(4, '0');
     const motifs = total.lignes.map((l) => l.texte);
+    if (affaire.frais && montant > 0) motifs.push(`Frais de procédure (poursuite) : ${fmt(FRAIS_POURSUITE)}`);
     if (montant > 0) MW.money(-montant, 'Amende : ' + motifs[0]);
     d.pts = Math.max(0, d.pts - points);
     if (montant > 0 || points > 0) d.derniere = MW.S.day;
@@ -711,11 +727,14 @@ const MWPOL = (() => {
     };
     d.avis.unshift(avis);
     if (d.avis.length > 30) d.avis.pop();
-    const fourriere = affaire.fourriere;
-    affaire.resultat = { avis, phrase, fourriere };
-    MW.panel('Avis de contravention', avisHtml(avis, phrase, fourriere), {
+    const conseils = conseilsAffaire();
+    affaire.resultat = { avis, phrase };
+    if (montant > 0 && affaire.infractions.some((i) => i.type === 'modifie') && typeof MWTUNE !== 'undefined' && MWTUNE.compterAmende) {
+      MWTUNE.compterAmende(montant);
+    }
+    MW.panel('Avis de contravention', avisHtml(avis, phrase, conseils), {
       onClick: () => MW.closePanel(),
-      onClose: () => terminerDialogue(fourriere),
+      onClose: () => terminerDialogue(),
     });
   }
 
@@ -729,7 +748,13 @@ const MWPOL = (() => {
     return 'en ville';
   }
 
-  function avisHtml(a, phrase, fourriere) {
+  /* ce qu'il faut corriger sur la voiture (contrôle de conformité) */
+  function conseilsAffaire() {
+    const inf = affaire.infractions.find((i) => i.type === 'modifie');
+    return inf && inf.conseils ? inf.conseils : [];
+  }
+
+  function avisHtml(a, phrase, conseils) {
     return `<p><i>${esc(phrase)}</i></p>
       <div class="mw-prt"><div class="mw-prt-h"><b>Avis de contravention ${esc(a.no)}</b>
       <span class="mw-tag${a.montant ? ' warn' : ' ok'}">${esc(a.statut)}</span></div>
@@ -737,18 +762,15 @@ const MWPOL = (() => {
       <ul class="mw-cond">${a.motifs.map((m) => `<li>${esc(m)}</li>`).join('')}</ul>
       <p>Montant : <b>${fmt(a.montant)}</b> · retrait de <b>${a.points}</b> point${a.points > 1 ? 's' : ''}
       · solde du permis : <b>${donnees().pts}/${POINTS_MAX}</b></p>
-      ${fourriere ? `<p>Votre voiture est mise en fourrière : elle vous est rendue à ${esc(FOURRIERE.nom)}.</p>` : ''}</div>
+      ${conseils.length ? `<p><b>À faire</b> : ${conseils.map(esc).join(' ')} Un contrôle technique valable réduit l'amende.</p>` : ''}</div>
       <div class="mw-btns"><button type="button" class="btn" data-mw="ok">Prendre l'avis</button></div>`;
   }
 
 
-  function terminerDialogue(fourriere) {
+  /* le policier retourne à sa voiture ; le joueur garde toujours la sienne (plus de fourrière) */
+  function terminerDialogue() {
     if (!affaire) return;
     affaire.phase = 'retour';
-    if (fourriere) {
-      MW.teleport(FOURRIERE.x, FOURRIERE.z, FOURRIERE.ry);
-      retirerAgent();
-    }
   }
 
   function finirAffaire() {
@@ -817,7 +839,7 @@ const MWPOL = (() => {
   };
 
   /* ═══════════ Détection des infractions ═══════════ */
-  const suivi = { exces: 0, dansCarrefour: false, controleT: 0, prochaineScene: 0, appel: null };
+  const suivi = { exces: 0, dansCarrefour: false, controleT: 0, prochainControle: 0, prochaineScene: 0, appel: null };
 
   function signalRouge(axe) {
     try {
@@ -891,19 +913,7 @@ const MWPOL = (() => {
       }
       if (!suivi.appel) suivi.appel = { inf: { type: choc }, t: 4 + api.hasard() * 3, x: pj.x, z: pj.z };
     }
-    /* contrôle d'une voiture trop modifiée, quand une patrouille croise le joueur de près */
-    const pj = MWPOLIA.joueur();
-    const proche = MWPOLIA.unites.find((u) => (u.etat === 'patrouille' || u.etat === 'radar') && Math.hypot(u.x - pj.x, u.z - pj.z) < 22);
-    if (proche && kmh < 70) {
-      suivi.controleT += dt;
-      if (suivi.controleT > 1.5) {
-        suivi.controleT = -25;
-        const motifs = infractionsMods();
-        if (motifs.length && api.hasard() < 0.5) lancerAffaire(proche, [{ type: 'modifie', motifs }], { origine: 'controle' });
-      }
-    } else {
-      suivi.controleT = Math.min(0, suivi.controleT);
-    }
+    if (controleConformite(dt, kmh)) return;
     /* choc contre une voiture de police (hors affaire) */
     for (const u of MWPOLIA.unites) {
       if (!affaire && heurtRecent(u)) {
@@ -931,13 +941,48 @@ const MWPOL = (() => {
     lancerAffaire(u, [a.inf], { origine: 'appel', recherche: { x: a.x, z: a.z, r: 90 }, message: `Un témoin a signalé ${quoi}.` });
   }
 
-  function infractionsMods() {
+  /* Contrôle de conformité (vitres trop teintées, échappement trop bruyant, pneus, puissance…, js/58) : c'est le SEUL chemin vers ces
+     amendes. Une patrouille qui croise la voiture de près (moins de 25 m, en la voyant, plus d'une seconde) peut la contrôler : 80 % des
+     cas, 25 % seulement avec un contrôle technique valable. Une même patrouille ne contrôle qu'une fois, et pas plus d'un contrôle toutes
+     les quatre minutes de jeu : le joueur n'est pas harcelé. Ensuite : sommation, le joueur se range, policier à la portière, amende. */
+  function controleConformite(dt, kmh) {
+    if (tempsJeu < suivi.prochainControle || kmh > 90) {
+      suivi.controleT = 0;
+      return false;
+    }
+    const pj = MWPOLIA.joueur();
+    const proche = MWPOLIA.unites.find((u) => (u.etat === 'patrouille' || u.etat === 'radar' || u.etat === 'repart') && !u.controle
+      && Math.hypot(u.x - pj.x, u.z - pj.z) < 25 && MWPOLIA.voit(u, pj.x, pj.z));
+    if (!proche) {
+      suivi.controleT = 0;
+      return false;
+    }
+    suivi.controleT += dt;
+    if (suivi.controleT < 1) return false;
+    suivi.controleT = 0;
+    proche.controle = true;
+    const c = conformite();
+    if (!c || !c.inf.length) return false;
+    suivi.prochainControle = tempsJeu + 240;
+    if (api.hasard() > (c.ctJours > 0 ? 0.25 : 0.8)) return false;
+    const n = c.inf.reduce((a, x) => a + (x.g || 1), 0);
+    const inf = {
+      type: 'modifie', motifs: c.inf.map((l) => l.txt), conseils: c.inf.map((l) => l.fix).filter(Boolean), ct: c.ctJours > 0,
+      grave: n >= 4 && !(c.ctJours > 0),
+    };
+    lancerAffaire(proche, [inf], { origine: 'controle' });
+    return true;
+  }
+  api.controleConformite = (kmh) => controleConformite(10, kmh || 0);
+
+  function conformite() {
     try {
-      if (typeof MWTUNE === 'undefined' || !MWTUNE.status) return [];
+      if (typeof MWTUNE === 'undefined') return null;
+      if (MWTUNE.conformite) return MWTUNE.conformite();
       const st = MWTUNE.status();
-      return (st.legal || []).filter((l) => !l.soft).map((l) => l.txt);
+      return { inf: (st.legal || []).filter((l) => !l.soft), ctJours: 0 };
     } catch (e) {
-      return [];
+      return null;
     }
   }
 
@@ -1083,7 +1128,8 @@ const MWPOL = (() => {
     points: donnees().pts,
     suspendu: donnees().pts <= 0,
     affaire: affaire && {
-      phase: affaire.phase, niveau: affaire.niveau, vu: affaire.vu, origine: affaire.origine, zone: affaire.zone && Object.assign({}, affaire.zone),
+      phase: affaire.phase, niveau: affaire.niveau, vu: affaire.vu, origine: affaire.origine, motif: affaire.motif || null,
+      zone: affaire.zone && Object.assign({}, affaire.zone),
       unites: affaire.engagees.length, barrages: affaire.barrages.length, infractions: affaire.infractions.map((i) => i.type), t: affaire.t,
       roles: affaire.engagees.map((u) => u.role), agent: !!affaire.agent,
     },
@@ -1097,9 +1143,12 @@ const MWPOL = (() => {
     retirerAgent();
     if (affaire) MWPOLIA.liberer(affaire);
     MWPOLIA.reset();
+    const dialogue = affaire && affaire.phase === 'dialogue';
     affaire = null;
+    if (dialogue) MW.closePanel();   /* le panneau du contrôle en cours ne doit pas rester ouvert */
     finAffaire = -1e9;
     suivi.appel = null;
+    suivi.prochainControle = 0;
     MW.hud('police', '');
   };
 
