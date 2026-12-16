@@ -5,6 +5,9 @@
 
    ═══ Objet global `MWC` ═══
    MWC.employer()        → {id, nom, lieu, zone ('garage1'…'garage4' ou null), salaire, paie:'tache'|'mois', part, sem, mois, niveauxAutorises, loyer}
+                           (l'EMPLOI : où l'on travaille ; 'patron' / 'proprio' = dans son propre garage)
+   MWC.owns(zid)         → vrai si le garage est à vous (PROPRIÉTÉ, indépendante de l'emploi : Garage du Coin c.coin, achats js/52)
+   MWC.ownedGarages()    → garages possédés ; MWC.workCoin() revenir travailler au Garage du Coin ; MWC.sellCoin() revendre le fonds
                            paie:'mois' = salaire fixe (nom historique), versé CHAQUE SEMAINE de jeu : `sem` (= `salaire`) est le montant
                            hebdomadaire, `mois` son équivalent sur 30 jours ; `part` = part de la main-d'œuvre de chaque voiture rendue
                            (paie à la tâche, ou prime de rendement en plus du salaire fixe) ; id parmi
@@ -46,7 +49,8 @@ const EMP={
  aucun:{nom:'Sans emploi',lieu:'',zone:null,paie:'tache',part:0,sem:0,niv:0,rang:0},
  apprenti:{nom:'Apprenti',lieu:'Garage du Coin',zone:'garage1',paie:'tache',part:.35,sem:0,niv:2,rang:0},
  meca:{nom:'Mécanicien',lieu:'Garage du Coin',zone:'garage1',paie:'tache',part:.55,sem:0,niv:4,rang:1},
- patron:{nom:'Patron du Garage du Coin',lieu:'Garage du Coin',zone:'garage1',paie:'tache',part:1,net:true,sem:0,niv:10,rang:2,loyer:200},
+ patron:{nom:'Patron du Garage du Coin',lieu:'Garage du Coin',zone:'garage1',paie:'tache',part:1,net:true,sem:0,niv:10,rang:2,loyer:120},
+ /* ↑ loyer par jour, dû tant qu'on possède le garage (3 ponts, comme le Garage Delmas : 850 €/semaine) */
  ventoux:{nom:'Mécanicien',lieu:'Ventoux Automobiles',zone:'garage2',paie:'mois',part:.5,sem:800,niv:6,rang:2,req:{niv:{entretien:5,freinage:5},rep:35,dipl:'cap'}},
  aurele:{nom:'Mécanicien',lieu:'Maison Aurèle',zone:'garage3',paie:'mois',part:.58,sem:1000,niv:8,rang:3,req:{niv:{moteur:5,diagnostic:5,electricite:4},rep:40,dipl:'bts'}},
  brivio:{nom:'Mécanicien',lieu:'Scuderia Brivio',zone:'garage4',paie:'mois',part:.65,sem:1300,niv:10,rang:3,req:{niv:{moteur:7,transmission:5,diagnostic:6},rep:60,dipl:'bts'}},
@@ -58,7 +62,13 @@ const EMP={
 const ING_REQ={dipl:'ing',rep:30,niv:{moteur:4}};
 const PROMO={jobs:6,niv:4}; /* apprenti → mécanicien */
 const OWN={prix:1300,reserve:500,req:{rep:25,niv:{entretien:4,moteur:3}}}; /* reserve = de quoi acheter les premières pièces */
-const isPat=c=>c.emp==='patron'||c.emp==='proprio';
+/* PROPRIÉTÉ et EMPLOI sont séparés : on peut posséder un garage (que ses salariés font tourner) et travailler ailleurs.
+   Garage du Coin : c.coin ; garages achetés : js/52 (MWI.owned). L'emploi 'patron' / 'proprio' veut dire « je travaille dans mon garage ». */
+const ownsZone=zid=>{
+ const c=C();if(zid==='garage1') return !!c.coin||c.emp==='patron';
+ try{return typeof MWI!=='undefined'&&!!MWI.owned(zid);}catch(e){return false;}};
+const ownedZones=()=>{const l=[];try{for(const z of MW.zones) if(/^(garage|tune)\d$/.test(z.id)&&ownsZone(z.id)) l.push(z.id);}catch(e){}return l;};
+const isPat=c=>c.emp==='patron'||c.emp==='proprio'||ownedZones().length>0;
 const ZONE_EMP={garage2:'ventoux',garage3:'aurele',garage4:'brivio'};
 /* Fondation : apport personnel net de dettes (`capital`), réputation, poste. Les investisseurs complètent : leur apport est proportionnel
    à la réputation et au grade (voir investors()). Développer un premier modèle à l'époque actuelle coûte plusieurs dizaines de millions
@@ -67,9 +77,11 @@ const FOUND={capital:48000,rep:60,niv:{moteur:7},investBase:3e6,fac:2};
 const INV_COEF={ing1:1,ing2:1.5,ing3:2.2,patron:.8};
 
 function newC(){return {emp:'aucun',grade:0,hired:0,payFrom:0,dipl:{},loans:[],refus:{},form:null,mission:null,qual:0,missions:0,notes:[],
- stats:{jobs:0,paid:0,vid:0,earn:0},lv:{},car:null,founded:null,everMeca:false,ownZone:null,t:{}};}
+ stats:{jobs:0,paid:0,vid:0,earn:0},lv:{},car:null,founded:null,everMeca:false,ownZone:null,coin:null,t:{}};}
 function C(){const s=MW.S;if(!s) return newC();if(!s.career||typeof s.career!=='object') s.career=newC();
- const c=s.career,d=newC();for(const k in d) if(c[k]==null) c[k]=d[k];for(const k in d.stats) if(c.stats[k]==null) c.stats[k]=0;return c;}
+ const c=s.career,d=newC();for(const k in d) if(c[k]==null) c[k]=d[k];for(const k in d.stats) if(c.stats[k]==null) c.stats[k]=0;
+ if(c.coin==null) c.coin=c.emp==='patron'; /* ancienne sauvegarde : le patron du Garage du Coin en est propriétaire */
+ return c;}
 api.state=C;
 
 function employer(){
@@ -151,6 +163,7 @@ function hire(id){
  const c=C();if(!EMP[id]) return false;
  c.emp=id;c.hired=day();c.payFrom=day();if(id==='meca'||id==='patron'||id==='proprio'||id==='ventoux'||id==='aurele'||id==='brivio'||id==='prepa'||id==='style') c.everMeca=true;
  if(id!=='ing') c.mission=null;
+ if(id==='patron') c.coin=true; /* travailler au Garage du Coin comme patron = en être propriétaire */
  MW.emit('employerChanged',id);refresh();return true;}
 api.hire=hire;
 function resign(){const c=C();c.emp='aucun';c.mission=null;MW.emit('employerChanged','aucun');refresh();}
@@ -192,12 +205,18 @@ function tutorial(){const c=C();
  if(c.stats.vid<1) return {id:'t_vid',titre:'Faites votre première vidange',aide:'Vidange : huile et filtre à huile, au pont du garage.',zone:'garage1'};
  if(c.stats.paid<1) return {id:'t_paie',titre:'Touchez votre première paie',aide:'Rendez une voiture réparée : votre part de la main-d\'œuvre vous est versée.',zone:null};
  return null;}
+/* « Patron : Garage du Coin » quand on possède un garage où l'on ne travaille pas (les deux statuts s'additionnent) */
+const nomZone=zid=>{try{return MW.zone(zid).nom;}catch(e){return zid;}};
+function patronTxt(e){
+ const l=ownedZones().filter(z=>!(e&&e.zone===z&&(e.id==='patron'||e.id==='proprio')));
+ return l.length?'Patron : '+l.map(nomZone).join(', ')+(l.length>1?' (vos salariés les font tourner)':' (vos salariés le font tourner)'):'';}
 function currentGoal(){const t=tutorial();if(t) return t;const g=longGoals()[0];return g?{id:g.id,titre:g.titre,aide:g.manque[0]||'',zone:g.zone}:null;}
 let lastGoal='',lastCareer='';
 function refresh(){
  if(!MW.S) return;const e=employer();
  const ch=`<b>${esc(e.nom)}</b><br><small>${e.paie==='mois'?esc(fmt(e.sem))+' par semaine'+(e.part?' + '+Math.round(e.part*100)+' % de la main-d\'œuvre':''):e.id==='aucun'?'Sans salaire':e.id==='fondateur'?'':e.net?'Factures moins pièces et loyer':Math.round(e.part*100)+' % de la main-d\'œuvre'}</small>`;
- if(ch!==lastCareer){lastCareer=ch;MW.hud('career',ch);}
+ const pat=patronTxt(e),ch2=ch+(pat?`<br><small>${esc(pat)}</small>`:'');
+ if(ch2!==lastCareer){lastCareer=ch2;MW.hud('career',ch2);}
  const g=currentGoal();
  const html=g?`Objectif : <b>${esc(g.titre)}</b>${g.aide?`<br><small>${esc(g.aide)}</small>`:''}`:'';
  const key=html+'|'+(g&&g.zone||'');
@@ -293,6 +312,7 @@ function interview(eid,z){
    else{c.refus[eid]=day()+3;MW.panel('Candidature refusée',`<p>${s} bonne${s>1?'s':''} réponse${s>1?'s':''} sur ${n} : ce n'est pas suffisant. Revenez dans 3 jours.</p>${missHTML(miss)}<div class="mw-btns">${btn('close','Fermer','ghost')}</div>`);}}});}
 function counterCoin(z){
  const c=C(),e=employer();
+ if(c.coin&&c.emp!=='patron') return counterOwner(z);
  if(c.emp==='aucun'||(!['apprenti','meca','patron'].includes(c.emp))){
   const back=c.everMeca;
   MW.panel(z.nom,`<p>${back?'Le patron se souvient de vous.':'Le patron du Garage du Coin cherche un apprenti.'} Pas d'entretien : on vous prend à l'essai.</p><p class="hint">${back?'Vous reprenez votre place de mécanicien ('+Math.round(EMP.meca.part*100)+' % de la main-d\'œuvre).':`Vous toucherez ${Math.round(EMP.apprenti.part*100)} % de la main-d'œuvre sur chaque voiture rendue`+', et vous apprendrez l\'entretien de base.'}</p><div class="mw-btns">${btn('join',back?'Reprendre mon poste de mécanicien':'Devenir apprenti')}${btn('close','Fermer','ghost')}</div>`,
@@ -307,12 +327,39 @@ function counterCoin(z){
     if(typeof MWS!=='undefined'){ /* société du garage (js/57) : la reprise est l'apport, la réserve part sur le compte du garage */
      MW.money(-(OWN.prix+OWN.reserve),'Reprise du Garage du Coin (dont '+fmt(OWN.reserve)+' pour le compte du garage)');
      let nom='Vous';try{nom=MWNET.myName();}catch(x){}
-     MWS.create('garage1',[{pid:MWS.pid(),nom,apport:OWN.prix}],null);MWS.deposit('garage1',OWN.reserve,'Apport pour les premières pièces');hire('patron');MW.closePanel();
+     MWS.create('garage1',[{pid:MWS.pid(),nom,apport:OWN.prix}],null);MWS.deposit('garage1',OWN.reserve,'Apport pour les premières pièces');c.coin=true;hire('patron');MW.closePanel();
      say(`Le Garage du Coin est à vous ! Les factures arrivent sur le compte du garage (${fmt(OWN.reserve)} déjà versés pour les premières pièces), qui paie les pièces et le loyer. Pour vous payer : salaire ou dividendes, au bureau du garage.`,'good');}
-    else{MW.money(-OWN.prix,'Reprise du Garage du Coin');hire('patron');MW.closePanel();say('Le Garage du Coin est à vous ! Vous gardez la main-d\'œuvre, mais payez les pièces et le loyer.','good');}}
+    else{MW.money(-OWN.prix,'Reprise du Garage du Coin');c.coin=true;hire('patron');MW.closePanel();say('Le Garage du Coin est à vous ! Vous gardez la main-d\'œuvre, mais payez les pièces et le loyer.','good');}}
    else if(a==='compte'){MWS.ensure('garage1');MWS.panel('garage1');}
-   else if(a==='sell'){if(typeof MWS!=='undefined'&&MWS.has('garage1')){hire('meca');MWS.dissoudre('garage1',OWN.prix*.6);MW.closePanel();MW.toast('Fonds revendu : le reste du compte du garage vous revient.','good');}else{MW.money(OWN.prix*.6,'Revente du fonds de commerce');hire('meca');MW.closePanel();}}
+   else if(a==='sell'){sellCoin();MW.closePanel();}
    else if(a==='resign'){resign();MW.closePanel();say('Vous avez quitté votre poste.','warn');}}});}
+
+/* revente du fonds : on perd le garage, pas son poste (si l'on travaillait ici, le nouveau patron vous garde comme mécanicien) */
+function sellCoin(){
+ const c=C();c.coin=false;
+ if(typeof MWS!=='undefined'&&MWS.has('garage1')){
+  MWS.dissoudre('garage1',OWN.prix*.6);MW.toast('Fonds revendu : le reste du compte du garage vous revient.','good');}
+ else MW.money(OWN.prix*.6,'Revente du fonds de commerce');
+ if(c.emp==='patron') hire('meca');else{MW.emit('employerChanged',c.emp);refresh();}}
+api.sellCoin=sellCoin;
+/* propriétaire du Garage du Coin qui travaille ailleurs : ses salariés font tourner le garage ; il peut revenir y travailler */
+function counterOwner(z){
+ const e=employer(),bilan=garageBilan('garage1');
+ let h=`<p>Le Garage du Coin est à vous. Vous travaillez actuellement : <b>${esc(e.nom)}</b>.</p>`;
+ h+=`<p class="hint">Pendant ce temps, vos salariés font tourner le garage (embauche à l'ordinateur du bureau). Loyer et charges : `
+  +`${esc(fmt(EMP.patron.loyer))} par jour, payés par le compte du garage.${bilan}</p>`;
+ const quitte=e.id!=='aucun'?` : vous quitterez votre poste actuel (${esc(e.nom)})`:'';
+ h+=`<p class="hint">Revenir travailler ici : vous encaissez toute la main-d'œuvre de vos voitures${quitte}.</p>`;
+ h+=`<div class="mw-btns">${btn('work','Travailler dans mon garage')}${typeof MWS!=='undefined'?btn('compte','Compte du garage'):''}`
+  +`${btn('sell','Revendre le fonds ('+esc(fmt(OWN.prix*.6))+')','ghost')}${btn('close','Fermer','ghost')}</div>`;
+ MW.panel(z.nom,h,{onClick:a=>{
+  if(a==='work'){hire('patron');MW.closePanel();say('Vous travaillez de nouveau dans votre garage.','good');}
+  else if(a==='compte'){MWS.ensure('garage1');MWS.panel('garage1');}
+  else if(a==='sell'){sellCoin();MW.closePanel();}}});}
+/* bénéfice des 7 derniers jours d'un garage à soi (suivi de gestion, js/65) */
+function garageBilan(zid){
+ try{if(typeof MWGEST==='undefined') return '';const b=MWGEST.bord(zid,'sem');if(!b||b.vide) return '';
+  return ` Ces 7 derniers jours : chiffre d'affaires ${fmt(Math.round(b.ca))}, bénéfice ${fmt(Math.round(b.benefice))}.`;}catch(x){return '';}}
 
 /* ── Centre de formation ── */
 const STAGES=COMPS.map(([k,n])=>({id:'stage_'+k,comp:k,nom:'Stage : '+n.toLocaleLowerCase(),cout:250,jours:2,xp:120}));
@@ -534,6 +581,9 @@ api.foundOk=foundOk;api.foundLines=foundLines;
 api.req={ok:okAll,html:condHTML,list:checks,missing};api.DIPL=DIPL;api.PAYDAYS=PAYDAYS;
 /* garage acheté (js/52) : le joueur travaille à son compte dans CE garage (mêmes règles que le patron du Garage du Coin) */
 api.workAt=zid=>{const c=C();c.ownZone=zid;hire('proprio');};
+api.owns=ownsZone;        /* vrai si le garage zid est à vous (quel que soit votre emploi) */
+api.ownedGarages=ownedZones;
+api.workCoin=()=>{const c=C();if(!c.coin) return false;hire('patron');return true;};
 api.stopWork=()=>{if(C().emp==='proprio') resign();};
 function land(z){
  const c=C(),s=MW.S;
@@ -580,6 +630,12 @@ api.startConstructor=function(o){
 function careerPanel(){
  const c=C(),e=employer(),s=MW.S;
  let h=`<div class="mw-card"><b>${esc(e.nom)}</b><br><small>${e.paie==='mois'?esc(fmt(e.sem))+' de paie à la semaine'+(e.part?', plus '+Math.round(e.part*100)+' % de la main-d\'œuvre':'')+' (prochaine paie : jour '+(Math.floor((s.day-1)/PAYDAYS)*PAYDAYS+PAYDAYS+1)+')':e.id==='aucun'?'Pas de salaire':e.id==='fondateur'?'Votre marque est fondée':e.net?'Vous encaissez les factures moins pièces ; loyer '+esc(fmt(e.loyer))+' par jour':Math.round(e.part*100)+' % de la main-d\'œuvre de chaque voiture rendue'}</small>${remuHTML(c.emp)}</div>`;
+ const og=ownedZones();
+ if(og.length){
+  h+='<h3 class="mw-h3">Mes garages</h3>';
+  for(const z of og){const ici=e.zone===z&&(e.id==='patron'||e.id==='proprio');
+   h+=`<div class="mw-card"><b>Patron · ${esc(nomZone(z))}</b><small>${ici?'Vous y travaillez (toute la main-d\'œuvre de vos voitures).'
+    :'Vous travaillez ailleurs : vos salariés font tourner le garage, ses revenus s\'ajoutent à votre paie.'}${garageBilan(z)}</small></div>`;}}
  h+='<h3 class="mw-h3">Compétences</h3><div class="mw-card">';
  for(const [k,n] of COMPS){const xp=(s.xp||{})[k]||0,l=level(k),a=xpFor(l),b=xpFor(l+1),p=l>=10?100:clamp((xp-a)/(b-a)*100,0,100);
   h+=`<div class="mw-sk"><span class="mw-sk-n">${esc(n)}</span><span class="mw-sk-b"><i style="width:${p.toFixed(0)}%"></i></span><b>${l}</b></div>`;}
@@ -616,7 +672,8 @@ MW.on('money',(dx,motif)=>{if(dx>0&&/salaire|paie/i.test(motif||'')){const c=C()
 MW.on('day',d=>{
  const c=C(),e=employer();
  // loyer du garage
- if(e.loyer&&!(MW.net&&MW.net.live&&MW.net.guest)){if(e.id==='patron'&&typeof MWS!=='undefined'&&MWS.ensure('garage1')) MWS.charge('garage1',e.loyer,'Loyer du garage');else MW.money(-e.loyer,'Loyer du garage');} /* [réseau] le loyer du garage de l'hôte n'est pas celui de l'invité */
+ if(c.coin&&!(MW.net&&MW.net.live&&MW.net.guest)){ /* propriétaire du Garage du Coin, où qu'il travaille ; [réseau] pas l'invité */
+  const L=EMP.patron.loyer;if(typeof MWS!=='undefined'&&MWS.ensure('garage1')) MWS.charge('garage1',L,'Loyer du garage');else MW.money(-L,'Loyer du garage');}
  // prêts
  for(const l of c.loans.slice()){const p=Math.min(l.per,l.rest);MW.money(-p,'Remboursement du prêt');l.rest=Math.round((l.rest-p)*100)/100;if(l.rest<=.5) c.loans.splice(c.loans.indexOf(l),1);}
  // paie à la semaine : tous les 7 jours de jeu (jours 8, 15, 22, …), au prorata si l'embauche est récente

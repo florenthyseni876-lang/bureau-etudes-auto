@@ -25,7 +25,10 @@
    MWPAT.exigence(zid)           étoiles retirées à la note quand les prix sont élevés (0 sinon)
    MWPAT.famille(tpl) / MWPAT.FAMILLES / MWPAT.PRESETS   familles de travaux ; MWPAT.accepte(zid, famille)
    MWPAT.preset(zid, cle)        applique un préréglage ; MWPAT.part(zid) part des demandes acceptées (0 à 1)
-   MWPAT.panel(zid, onglet)      panneau « Réglages du garage » ('stock' | 'prix' | 'travaux')
+   MWPAT.panel(zid, onglet)      panneau « Mon garage » ('garage' | 'stock' | 'prix' | 'travaux')
+   MWPAT.reputation(zid) / etoiles(zid)   réputation du garage (0 à 100, 30 au départ) et étoiles (1 à 5)
+   MWPAT.objectifs(zid) / suivant(zid)    objectifs du patron [{id, nom, rec, fait, ok}] ; MWPAT.OBJECTIFS
+   MWPAT.proposer(zid) / accepter(zid) / refuser(zid)   contrat de flotte (G(zid).contrat) ; MWPAT.recap(zid) récapitulatif de la semaine
    Données sauvegardées : MW.S.pat = {g:{zid:{niv, auto, taux, marge, acc}}}. À deux, seul l'hôte règle son garage : les clients
    (travaux, prix) naissent dans sa partie ; l'invité n'a pas accès à ce panneau. */
 const MWPAT=(()=>{
@@ -128,9 +131,11 @@ api.taux=zid=>{const g=lu(zid),b=api.tauxBase(zid);return g&&g.taux?clamp(Math.r
 api.marge=zid=>{const g=lu(zid);return g?clamp(+g.marge||MARGE0,MARGE_MIN,MARGE_MAX):MARGE0;};
 /* indice de prix vu par le client : main-d'œuvre (60 %) et pièces (40 %) ; 1 = prix habituels */
 api.indice=zid=>r2(.6*api.taux(zid)/api.tauxBase(zid)+.4*api.marge(zid)/MARGE0);
-const fluxPrix=zid=>clamp(Math.pow(api.indice(zid),-2),FLUX_MIN,FLUX_MAX);
+/* indice ressenti : un garage réputé fait accepter des prix plus hauts (au-dessus de 1, l'écart est divisé par 1 + réputation/100) */
+const ressenti=zid=>{const i=api.indice(zid);return i<=1?i:1+(i-1)/(1+api.reputation(zid)/100);};
+const fluxPrix=zid=>clamp(Math.pow(ressenti(zid),-2),FLUX_MIN,FLUX_MAX);
 /* plus cher que d'habitude : le client juge plus sévèrement (2,5 étoiles de moins pour des prix doublés) ; jamais de bonus */
-api.exigence=zid=>lu(zid)?r2(Math.max(0,api.indice(zid)-1)*2.5):0;
+api.exigence=zid=>lu(zid)?r2(Math.max(0,ressenti(zid)-1)*2.5):0;
 api.setPrix=(zid,taux,marge)=>{
  if(isGuest()||!api.mine(zid)) return false;
  const g=api.G(zid),b=api.tauxBase(zid);
@@ -160,8 +165,104 @@ api.part=zid=>{
  let tot=0,ok=0;for(const t of MWJ.TPL){tot+=t[3];if(api.accepte(zid,api.famille(t))) ok+=t[3];}
  const travaux=tot?ok/tot:1;
  return r2(.7*travaux+.3*(api.accepte(zid,'pannes')?1:0));};
-/* affluence : prix × spécialisation (racine de la part acceptée : un spécialiste attire au-delà de sa part) */
-api.flux=zid=>lu(zid)?r2(fluxPrix(zid)*Math.sqrt(Math.max(.05,api.part(zid)))):1;
+/* affluence : prix × spécialisation (racine de la part acceptée : un spécialiste attire au-delà de sa part) × réputation × bonus
+   des objectifs atteints × contrat de flotte en cours */
+api.flux=zid=>{
+ const g=lu(zid);if(!g) return 1;
+ const rep=.8+.5*api.reputation(zid)/100,bonus=1+(g.bonus||0),flotte=g.contrat&&g.contrat.statut==='encours'?CONTRAT_FLUX:1;
+ return r2(fluxPrix(zid)*Math.sqrt(Math.max(.05,api.part(zid)))*rep*bonus*flotte);};
+
+/* ═══════════ Vie du patron : réputation, objectifs, contrats de flotte, récapitulatif de la semaine ═══════════ */
+const REP0=30;            /* réputation d'un garage qui démarre (sur 100) */
+const CONTRAT_FLUX=1.25;  /* contrat de flotte en cours : 25 % de voitures en plus */
+api.reputation=zid=>{const g=S().g[zid];return g&&g.rep!=null?g.rep:REP0;};
+api.etoiles=zid=>Math.min(5,1+Math.floor(api.reputation(zid)/20));
+const ajRep=(zid,dx)=>{const g=api.G(zid);g.rep=r2(clamp((g.rep!=null?g.rep:REP0)+dx,0,100));};
+/* chaque voiture rendue dans le garage (joueur ou employé) : à l'heure et satisfaite, la réputation monte ; un retard, un client
+   mécontent ou un retour sous garantie la font baisser */
+function rendue(job){
+ if(!job||job.noir||isGuest()||!api.mine(job.zone)) return;
+ const su=job.suivi||{},n=job.note||0;
+ let dx=n>=4?.2:n===3?0:-1.5; /* la note tient déjà compte du retard ; environ deux mois de bon travail (un mécanicien) pour 5 étoiles */
+ if(su.garantie) dx-=2;
+ ajRep(job.zone,dx);
+ const g=api.G(job.zone),c=g.contrat;
+ if(c&&c.statut==='encours'&&n>=3&&!su.garantie) c.faits++;
+ objectifs(job.zone);}
+MW.on('jobDone',rendue);
+MW.on('staffJobDone',rendue);
+/* objectifs du patron : un but visible à chaque étape, avec une récompense */
+const OBJ=[
+ {id:'premier',nom:'Une voiture rendue par un salarié',rec:'+3 de réputation',f:d=>d.vEq>=1,r:(z)=>ajRep(z,3)},
+ {id:'equipe2',nom:'Deux salariés dans l\'équipe',rec:'+3 de réputation',f:d=>d.staff>=2,r:(z)=>ajRep(z,3)},
+ {id:'reserve',nom:'Agrandir la réserve une fois',rec:'+2 de réputation',f:d=>d.niv>=1,r:(z)=>ajRep(z,2)},
+ {id:'v25',nom:'25 voitures rendues par l\'équipe',rec:'Enseigne lumineuse : affluence +5 %',f:d=>d.vEq>=25,r:(z,g)=>{g.bonus=r2((g.bonus||0)+.05);}},
+ {id:'benef7',nom:'Bénéfice de 1 500 € sur 7 jours',rec:'Bouche-à-oreille : affluence +5 %',f:d=>d.b7>=1500,r:(z,g)=>{g.bonus=r2((g.bonus||0)+.05);}},
+ {id:'rep60',nom:'Réputation de 4 étoiles',rec:'Clientèle d\'entreprise : primes des contrats +50 %',f:d=>d.rep>=60,r:(z,g)=>{g.primePlus=.5;}},
+ {id:'v100',nom:'100 voitures rendues par l\'équipe',rec:'Garage de référence : affluence +10 %',f:d=>d.vEq>=100,r:(z,g)=>{g.bonus=r2((g.bonus||0)+.1);}},
+ {id:'benef30',nom:'Bénéfice de 8 000 € sur 30 jours',rec:'+5 de réputation',f:d=>d.b30>=8000,r:(z)=>ajRep(z,5)}];
+api.OBJECTIFS=OBJ;
+function etat(zid){ /* ce que mesurent les objectifs (données du suivi de gestion, js/65) */
+ const g=api.G(zid),o={staff:0,vEq:0,b7:0,b30:0,niv:g.niv||0,rep:api.reputation(zid)};
+ try{o.staff=MWEMP.staff(zid).filter(e=>MWEMP.POSTES[e.poste].work).length;}catch(e){}
+ try{const d=MWGEST.data(zid);if(d) for(const k in d.jours) for(const q in d.jours[k].p) if(!/^p:/.test(q)) o.vEq+=d.jours[k].p[q].n||0;
+  o.b7=MWGEST.bord(zid,'sem').benefice;o.b30=MWGEST.bord(zid,'mois').benefice;}catch(e){}
+ return o;}
+function objectifs(zid){
+ if(isGuest()||!api.mine(zid)) return;
+ const g=api.G(zid);if(!g.obj) g.obj={};const d=etat(zid);
+ for(const o of OBJ) if(!g.obj[o.id]&&o.f(d)){g.obj[o.id]=MW.S.day;o.r(zid,g);
+  MW.toast(`${nomLieu(zid)} — objectif atteint : ${o.nom}. Récompense : ${o.rec}.`,'good');}}
+api.objectifs=zid=>{const g=api.G(zid),d=etat(zid);return OBJ.map(o=>({id:o.id,nom:o.nom,rec:o.rec,fait:!!(g.obj&&g.obj[o.id]),ok:o.f(d)}));};
+api.suivant=zid=>api.objectifs(zid).find(o=>!o.fait)||null;
+/* contrats de flotte : une entreprise propose un nombre de voitures en 7 jours contre une prime ; proposé à un garage qui a une
+   équipe et au moins 2 étoiles, à accepter dans les 2 jours ; réussi : prime et réputation ; manqué : réputation en baisse */
+const CLIENTS=['Taxis du Port','Ambulances Lemoine','Livraisons Express Roux','Auto-école Martin','Location Vallon'];
+function proposer(zid){
+ const g=api.G(zid);if(g.contrat&&g.contrat.statut!=='fini') return;
+ let n=0;try{n=MWEMP.staff(zid).filter(e=>MWEMP.POSTES[e.poste].work).length;}catch(e){}
+ if(!n||api.reputation(zid)<35) return;
+ const obj=28*n,prime=Math.round(obj*25*(1+(g.primePlus||0))/10)*10; /* un mécanicien rend ~35 voitures par semaine */
+ const nom=CLIENTS[Math.floor(Math.random()*CLIENTS.length)];
+ g.contrat={nom,obj,prime,faits:0,statut:'propose',expire:MW.S.day+2,fin:0};
+ MW.toast(`${nomLieu(zid)} : ${nom} propose un contrat (${obj} voitures en 7 jours, prime ${fmt(prime)}). Voir « Mon garage ».`,'info');}
+api.proposer=proposer;
+api.accepter=zid=>{const g=api.G(zid),c=g.contrat;if(!c||c.statut!=='propose'||isGuest()) return false;
+ c.statut='encours';c.fin=MW.S.day+7;c.faits=0;return true;};
+api.refuser=zid=>{const g=api.G(zid);if(g.contrat&&g.contrat.statut==='propose') g.contrat.statut='fini';return true;};
+function finContrat(zid){
+ const g=api.G(zid),c=g.contrat;if(!c) return;
+ if(c.statut==='propose'&&MW.S.day>c.expire){c.statut='fini';c.issue='expire';return;}
+ if(c.statut!=='encours'||MW.S.day<c.fin) return;
+ c.statut='fini';
+ if(c.faits>=c.obj){
+  c.issue='reussi';ajRep(zid,4);
+  const motif='Contrat de flotte : '+c.nom;
+  if(typeof MWS!=='undefined'&&(MWS.get(zid)||MWS.ensure(zid))) MWS.revenu(zid,c.prime,motif);else MW.money(c.prime,motif);
+  MW.toast(`${nomLieu(zid)} : contrat ${c.nom} réussi (${c.faits}/${c.obj}) ! Prime de ${fmt(c.prime)} et réputation en hausse.`,'good');}
+ else{c.issue='manque';ajRep(zid,-3);MW.toast(`${nomLieu(zid)} : contrat ${c.nom} manqué (${c.faits}/${c.obj}) : réputation en baisse.`,'warn');}}
+/* récapitulatif de la semaine : chiffre d'affaires, bénéfice, voitures, meilleur employé, objectif suivant */
+function recap(zid){
+ const g=api.G(zid);if(!g.recaps) g.recaps=[];
+ let b=null,best=null;
+ try{b=MWGEST.bord(zid,'sem');const l=MWGEST.equipe(zid,'sem').filter(r=>!r.player&&!r.recep&&r.n);if(l.length) best=l[0];}catch(e){}
+ if(!b||b.vide) return;
+ const n=b.joueur.n+b.employes.n,s=api.suivant(zid);
+ const r={d:MW.S.day,ca:Math.round(b.ca),benef:Math.round(b.benefice),n,best:best?{nom:best.nom,marge:Math.round(best.marge)}:null,suivant:s?s.nom:null};
+ g.recaps.unshift(r);while(g.recaps.length>8) g.recaps.pop();
+ MW.toast(`Semaine au ${nomLieu(zid)} : ${n} voitures, chiffre d'affaires ${fmt(r.ca)}, bénéfice ${fmt(r.benef)}`
+  +(best?`, meilleur employé : ${best.nom}`:'')+(s?`. Objectif suivant : ${s.nom}.`:'.'),r.benef>=0?'good':'warn');}
+api.recap=recap;
+MW.on('day',d=>{
+ if(!MW.S||isGuest()) return;
+ try{
+  const zs=typeof MWC!=='undefined'&&MWC.ownedGarages?MWC.ownedGarages():Object.keys(S().g);
+  for(const zid of zs){
+  if(!api.mine(zid)) continue;
+  finContrat(zid);objectifs(zid);
+  if(d%7===3&&Math.random()<.7) proposer(zid);
+  if((d-1)%7===0) recap(zid);}
+ }catch(e){console.error(e);}});
 
 /* ═══════════ Rayonnages en 3D (agrandissements) ═══════════ */
 const RAY={};
@@ -183,10 +284,10 @@ function decor(zid){
  }catch(e){console.error(e);}}
 MW.on('start',()=>{try{for(const zid of Object.keys(S().g)) decor(zid);}catch(e){console.error(e);}});
 
-/* ═══════════ Panneau « Réglages du garage » ═══════════ */
+/* ═══════════ Panneau « Mon garage » ═══════════ */
 let vue=null; /* {zid, onglet, retour} */
-api.panel=(zid,onglet,retour)=>{vue={zid,onglet:onglet||'stock',retour:retour||(vue&&vue.zid===zid?vue.retour:null)};rendu();};
-const onglets=()=>`<div class="mw-btns gst-tabs">${[['stock','Stock'],['prix','Prix'],['travaux','Travaux acceptés']]
+api.panel=(zid,onglet,retour)=>{vue={zid,onglet:onglet||'garage',retour:retour||(vue&&vue.zid===zid?vue.retour:null)};rendu();};
+const onglets=()=>`<div class="mw-btns gst-tabs">${[['garage','Garage'],['stock','Stock'],['prix','Prix'],['travaux','Travaux acceptés']]
  .map(([k,l])=>btn('tab:'+k,l,vue.onglet===k?'':'ghost')).join('')}</div>`;
 const row=(a,b)=>`<div class="mw-row"><span>${a}</span><b>${b}</b></div>`;
 function rendu(){
@@ -194,11 +295,12 @@ function rendu(){
  const zid=vue.zid,ro=isGuest();
  let h=onglets();
  if(ro) h+='<p class="hint">Partie à deux : seul l\'hôte de la partie règle le garage.</p>';
- if(vue.onglet==='stock') h+=stockHTML(zid,ro);
+ if(vue.onglet==='garage') h+=garageHTML(zid,ro);
+ else if(vue.onglet==='stock') h+=stockHTML(zid,ro);
  else if(vue.onglet==='prix') h+=prixHTML(zid,ro);
  else h+=travauxHTML(zid,ro);
  h+=`<div class="mw-btns">${vue.retour?btn('retour','Retour au menu','ghost'):''}${btn('close','Fermer','ghost')}</div>`;
- MW.panel('Réglages du garage · '+nomLieu(zid),h,{wide:true,onClose:()=>{vue=null;},onClick:clic});
+ MW.panel('Mon garage · '+nomLieu(zid),h,{wide:true,onClose:()=>{vue=null;},onClick:clic});
  const pn=document.querySelector('.mw-pn');if(pn) pn.classList.add('gst');
  const pb=document.getElementById('mwPb');
  if(pb) pb.querySelectorAll('input[data-pat]').forEach(el=>el.addEventListener('change',()=>saisie(el)));}
@@ -225,9 +327,42 @@ function clic(a){
   if(r&&!r.n&&!r.why) MW.toast('Rien à commander : les pièces suivies sont au-dessus de leur minimum.','info');}
  else if(k==='normal') api.setPrix(zid,api.tauxBase(zid),MARGE0);
  else if(k==='preset') api.preset(zid,v);
+ else if(k==='accepter'){if(api.accepter(zid)) MW.toast('Contrat accepté : 7 jours pour le remplir.','good');}
+ else if(k==='refuser') api.refuser(zid);
  else if(k==='fam') api.basculer(zid,v);
  else if(k==='site'){vue=null;MWST.site(zid);return;}
  rendu();}
+
+/* — onglet Garage : réputation, contrat de flotte, objectifs, semaines passées — */
+function garageHTML(zid,ro){
+ const g=api.G(zid),r=api.reputation(zid),et=api.etoiles(zid),c=g.contrat,s=api.suivant(zid);
+ let h='<div class="gst-kpi">'+kpi('Réputation du garage','★'.repeat(et)+'☆'.repeat(5-et),Math.round(r)+' / 100')
+  +kpi('Affluence','× '+v(api.flux(zid)),'prix, spécialité, réputation')
+  +kpi('Objectifs atteints',`${api.objectifs(zid).filter(o=>o.fait).length} / ${OBJ.length}`,s?'suivant : '+s.nom:'tous atteints')
+  +kpi('Bonus d\'affluence','+'+Math.round((g.bonus||0)*100)+' %','objectifs atteints')+'</div>';
+ h+=`<div class="mw-card"><b>Réputation</b><small>Elle monte avec chaque voiture rendue à l'heure à un client content, et baisse avec
+ les retards, les clients mécontents et les retours sous garantie. Plus elle est haute, plus les clients viennent (jusqu'à × 1,3)
+ et mieux ils acceptent des prix au-dessus de ceux du quartier.</small></div>`;
+ h+='<div class="mw-card"><b>Contrat de flotte</b>';
+ if(c&&c.statut==='propose') h+=row(esc(c.nom),`${c.obj} voitures en 7 jours · prime ${fmt(c.prime)}`)
+  +`<div class="mw-btns">${btn('accepter','Accepter le contrat','',ro)}${btn('refuser','Refuser','ghost',ro)}</div>`
+  +`<small>Proposition valable jusqu'au jour ${c.expire}. Pendant le contrat, la flotte amène 25 % de voitures en plus.</small>`;
+ else if(c&&c.statut==='encours') h+=row(esc(c.nom),`${c.faits} / ${c.obj} voitures · fin le jour ${c.fin}`)
+  +`<div class="gst-part" title="Avancement"><i style="width:${Math.min(100,c.faits/c.obj*100).toFixed(0)}%"></i></div>`
+  +`<small>Chaque voiture rendue à un client au moins satisfait compte. Prime ${fmt(c.prime)} si l'objectif est atteint.</small>`;
+ else{h+=`<small>Des entreprises (taxis, ambulances, livreurs…) proposent parfois un contrat à un garage d'au moins 2 étoiles qui a une équipe.`;
+  if(c&&c.issue) h+=` Dernier contrat (${esc(c.nom)}) : ${c.issue==='reussi'?'réussi, prime touchée':c.issue==='manque'?'manqué':'non accepté'}.`;
+  h+='</small>';}
+ h+='</div><div class="mw-card"><b>Objectifs du patron</b>';
+ for(const o of api.objectifs(zid)){
+  h+=`<div class="mw-row"><span>${o.fait?'✓':o.ok?'◐':'○'} ${esc(o.nom)}</span><b class="${o.fait?'':'gst-gris'}">${esc(o.rec)}</b></div>`;}
+ h+='</div>';
+ if(g.recaps&&g.recaps.length){
+  h+='<div class="mw-card"><b>Semaines passées</b>';
+  for(const x of g.recaps) h+=row(`Semaine finie le jour ${x.d-1}`,`${x.n} voitures · CA ${fmt(x.ca)} · bénéfice ${fmt(x.benef)}`
+   +(x.best?` · meilleur : ${esc(x.best.nom)}`:''));
+  h+='</div>';}
+ return h;}
 
 /* — onglet Stock — */
 function usage(zid){ /* pièces les plus posées, d'après le registre des voitures rendues (js/65) */

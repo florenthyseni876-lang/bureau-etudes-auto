@@ -285,7 +285,8 @@ function mine(p,z,w){
   let e=null;try{e=MWC.employer();}catch(x){}
   const here=!!e&&e.id==='proprio'&&e.zone===p.id;
   if(here) h+='<p class="mw-soon">Vous travaillez ici à votre compte : les clients arrivent de 8 h à 19 h, approchez-vous d’un pont.</p>';
-  else{h+='<p class="hint">Les clients ne viennent que si vous travaillez ici.'+(e&&e.id!=='aucun'?' Vous quitterez votre poste actuel : '+esc(e.nom)+'.':'')+'</p>';}
+  else{h+='<p class="hint">Sans vous, seuls vos salariés reçoivent des clients (embauche à l\'ordinateur du bureau) : vous pouvez garder votre emploi.'
+   +(e&&e.id!=='aucun'?' Travailler ici à votre compte vous fera quitter votre poste actuel : '+esc(e.nom)+'.':'')+'</p>';}
   btns+=here?btn('stopwork','Cesser de travailler ici','ghost'):btn('work','Travailler ici à mon compte');
   if(hasSoc()&&MWS.ensure(p.id)) btns+=btn('compte','Compte du garage');}
  if(p.kind==='usine'){

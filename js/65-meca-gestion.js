@@ -30,7 +30,8 @@
    MWGEST.rent(zid, qui, k)      rentabilité d'une personne sur la période k (ou 'emb' : depuis l'embauche) → {n, ca, achat, sal, marge, …, verdict}
    MWGEST.equipe(zid, k)         rentabilité de toute l'équipe (salariés puis joueurs)
    MWGEST.bord(zid, k)           tableau de bord : {ca, ch:{…}, charges, benefice, joueur, employes, top:[…], serie,
-                                 aff:{arr, parJour, indice, flux} (clients arrivés, prix en vigueur : js/66)}
+                                 aff:{arr, parJour, indice, flux} (clients arrivés, prix en vigueur : js/66),
+                                 sansVous (bénéfice moins la marge des voitures du joueur)}
    MWGEST.record(job, qui)       inscrit une voiture rendue (appelé par les événements 'jobDone' et 'staffJobDone')
    MWGEST.plein(zid, plein)      relevé de js/60 : un client aurait pu arriver (atelier plein ou non)
    MWGEST.garantieDue(zid)       un retour sous garantie est attendu : js/60 n'accepte pas de nouveau client avant lui
@@ -229,7 +230,7 @@ function catOf(dx,motif,cat){
  if(cat==='ca') return /^Voiture rendue/.test(m)?['rx','atelier']:['rx','autres'];
  if(cat==='is'||/Impôt/.test(m)) return ['ch','impots'];
  if(cat!=='ch') return null; /* dividendes, apports, revente : hors exploitation */
- if(/^Salaires de la semaine|^Indemnité de licenciement|^Annonce d'embauche/.test(m)) return ['ch','personnel'];
+ if(/^Salaires de la semaine|^Indemnité de licenciement|^Annonce d'embauche|^Formation/.test(m)) return ['ch','personnel'];
  if(/^Salaire de /.test(m)) return ['ch','associes'];
  if(/prêt/i.test(m)) return ['ch','pret'];
  if(/^Charges du garage|^Loyer/.test(m)) return ['ch','batiment'];
@@ -420,6 +421,8 @@ api.bord=(zid,k)=>{
  const ca=r2((g.rx.atelier||0)+(g.rx.autres||0)),charges=r2(Object.values(g.ch).reduce((a,b)=>a+b,0));
  /* travaux les plus rentables : marge totale par type de demande, sur les voitures du registre */
  const recs=d.reg.filter(x=>x.d>=per.de&&x.d<=per.a),tr={};
+ /* le garage sans le joueur : bénéfice moins ce que ses propres voitures ont rapporté (encaissé − pièces posées) */
+ const margeJoueur=recs.filter(x=>isPlayer(x.qui)).reduce((a,x)=>a+x.marge,0);
  for(const x of recs){
   if(x.garantie) continue;
   const t=tr[x.lib]||(tr[x.lib]={lib:x.lib,n:0,ca:0,marge:0,min:0});
@@ -428,7 +431,8 @@ api.bord=(zid,k)=>{
   .sort((a,b)=>b.marge-a.marge).slice(0,6);
  const premier=d.reg.length?d.reg[0].d:null;
  const aff={arr:g.arr,parJour:r2(g.arr/Math.max(1,per.jours)),indice:g.arr?r2(g.ix/g.arr):null,flux:g.arr?r2(g.fx/g.arr):null};
- return {aff,per,ca,atelier:g.rx.atelier||0,autresRx:g.rx.autres||0,ch:g.ch,charges,benefice:r2(ca-charges),joueur,employes,top,
+ return {sansVous:r2(ca-charges-margeJoueur),aff,
+  per,ca,atelier:g.rx.atelier||0,autresRx:g.rx.autres||0,ch:g.ch,charges,benefice:r2(ca-charges),joueur,employes,top,
   vide:Object.keys(d.jours).length===0&&!d.reg.length,tronque:!!d.hors&&premier!=null&&premier>per.de,nRec:recs.length,serie:barres(d)};};
 /* recettes, charges et bénéfice, pas à pas (graphique) */
 function barres(d){
@@ -597,7 +601,9 @@ function bordHTML(zid,d){
  const tot=b.joueur.ca+b.employes.ca,pj=tot>0?b.joueur.ca/tot:0,ami=isGuest()||isHost()?' et votre ami':'';
  h+=`<div class="mw-card"><b>Qui rapporte ?</b><div class="gst-part" title="Part du chiffre d'affaires"><i style="width:${(pj*100).toFixed(1)}%"></i></div>`
   +row('<span class="gst-dot j"></span>Vous'+ami,`${fmt(b.joueur.ca)} · ${voit(b.joueur.n)} · ${pct(pj)}`)
-  +row('<span class="gst-dot e"></span>Les employés',`${fmt(b.employes.ca)} · ${voit(b.employes.n)} · ${tot>0?pct(1-pj):'—'}`)+'</div></div>';
+  +row('<span class="gst-dot e"></span>Les employés',`${fmt(b.employes.ca)} · ${voit(b.employes.n)} · ${tot>0?pct(1-pj):'—'}`)
+  +row('<b>Ce que le garage rapporte sans vous</b>',fmtS(b.sansVous),'gst-tot')
+  +'<small>Bénéfice du garage moins la marge de vos propres voitures : ce qu\'il gagne quand vous travaillez ailleurs.</small></div></div>';
  const ser=b.serie;
  h+=prixHTML(zid,b);
  h+=`<div class="mw-card"><b>Par ${ser.pas.nom} (${derniers(ser.pas)})</b>${barChart(ser)}<small class="gst-leg"><span class="gst-dot ca"></span>Recettes
@@ -620,7 +626,7 @@ function prixHTML(zid,b){
   +row('Marge sur les pièces','+'+Math.round((PA.marge(zid)-1)*100)+' %')
   +row('Indice de prix actuel · affluence prévue',`${v(PA.indice(zid))} · × ${v(PA.flux(zid))}`)
   +row('Clients arrivés sur la période',a.arr?`${a.arr} (${v(a.parJour)} par jour) · indice moyen ${v(a.indice)}`:'aucun');
- return h+'<small>L\'affluence prévue tient compte des prix et des travaux acceptés (Réglages du garage).</small></div>';}
+ return h+'<small>L\'affluence prévue tient compte des prix et des travaux acceptés (« Mon garage »).</small></div>';}
 
 /* — registre — */
 function regHTML(zid,d){
