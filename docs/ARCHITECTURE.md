@@ -230,6 +230,16 @@ Le module ne fait que **relever** ce que le jeu produit ; il ne calcule aucune f
 Le panneau s'ouvre depuis l'ordinateur du bureau (bouton « Suivi de gestion »), depuis le panneau « Compte du garage » et
 depuis « Mon équipe » (« Rentabilité de chacun »).
 
+### Propriété et emploi (js/42)
+
+Posséder un garage et y travailler sont deux choses distinctes :
+- **propriété** : `MWC.owns(zid)` (Garage du Coin : `career.coin` ; garages achetés : `MWI.owned`, js/52). C'est elle que testent
+  `MWEMP.canManage` (js/60), `MWS.ensure` (js/57), `MWPAT.mine` (js/66) et le suivi de gestion (js/65) ;
+- **emploi** : `MWC.employer()` (où l'on travaille ; `patron` / `proprio` = dans son propre garage).
+On peut donc être mécanicien chez Brivio et patron d'un garage que ses salariés font tourner : la paie arrive sur l'argent personnel,
+les factures du garage sur son compte ; le loyer du Garage du Coin est dû tant qu'on le possède. Démissionner ne fait pas perdre le
+garage ; le revendre ne fait pas perdre le poste. Une ancienne sauvegarde de patron reçoit `coin = true` au chargement.
+
 ### Réglages du patron (js/66) et équilibrage des employés (js/60)
 
 - **Stock** : `MWST.cap` ajoute les places des agrandissements (`MWPAT.capPlus`) ; la commande automatique part chaque soir à 19 h
@@ -242,6 +252,11 @@ depuis « Mon équipe » (« Rentabilité de chacun »).
 - **Équilibrage des employés** : les constantes `MARCHE`, `DUREE` et `ERREUR` en tête de js/60 règlent la marche dans l'atelier, la durée
   de chaque pièce selon l'écart de niveau et la probabilité d'erreur ; une pièce manquante est commandée en express (avant 17 h).
   Le test `55-meca-patron` vérifie qu'un mécanicien moyen rapporte au moins 1,5 fois son salaire chargé sur 30 jours.
+- **Vie du patron** (onglet « Garage » de « Mon garage ») : réputation du garage (0 à 100, étoiles ; +0,2 par client content, −1,5 par
+  client mécontent, −2 par retour sous garantie) qui augmente l'affluence (× 0,8 à × 1,3) et la tolérance aux prix élevés ; 8 objectifs
+  avec récompense (réputation, bonus d'affluence permanent, primes de contrat) ; contrats de flotte (28 voitures par mécanicien en
+  7 jours, 25 € de prime par voiture) ; récapitulatif de chaque semaine ; formation d'un employé (js/60, `MWEMP.former` : 1 200 €,
+  2 jours, +1 dans chaque compétence d'atelier).
 
 ---
 

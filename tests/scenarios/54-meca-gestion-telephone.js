@@ -106,11 +106,16 @@ module.exports = async function mecaGestionTelephone(page, env) {
 
   // réglages du patron (js/66) : stock, prix, travaux acceptés
   await e(() => { MWPAT.agrandir('garage1'); MWPAT.suivreCourantes('garage1', 1, 3); MWPAT.panel('garage1', 'stock'); });
-  for (const t of ['stock', 'prix', 'travaux']) {
+  for (const t of ['garage', 'stock', 'prix', 'travaux']) {
     await toucher('tab:' + t);
     await controle('réglages du garage, ' + t);
     await capture('reglages-' + t);
   }
+  await e(() => __mw.closePanel());
+  // carrière : un emploi chez Brivio et le garage possédé, les deux statuts
+  await e(() => { MWC.hire('brivio'); MWC.panel(); });
+  await controle('carrière (emploi et garage)');
+  await capture('carriere');
   await e(() => __mw.closePanel());
   return `${ids.n} voitures ; tableau de bord, registre, fiche, rentabilité et fiche de salarié lisibles sur téléphone`;
 };

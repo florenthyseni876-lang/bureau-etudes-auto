@@ -26,6 +26,7 @@
    MWEMP.staff(zid)                 employés                                     MWEMP.fire(zid,empId)
    MWEMP.level(zid,comp)            meilleur niveau de l'équipe dans une compétence
    MWEMP.near(zid)                  vrai si le garage est assez près du joueur pour animer l'équipe
+   MWEMP.former(zid,empId)          formation (MWEMP.FORMATION : prix, jours, gain de compétence) → {ok, why}
    MWEMP.spawnFor(zid,o)            fait arriver un client chez l'équipe (options de MWJ.spawn en plus) ou null
    MWEMP.POSTES, MWEMP.COMPS        tables ; MWEMP.tickMin() / MWEMP.dayStep() : une minute / un matin de simulation (test)
    Données sauvegardées : MW.S.emp = {seq, g:{garageN:{staff, ann, cv, rdv, next, jour, hist}}} ; rien de THREE n'y est stocké. */
@@ -67,8 +68,10 @@ const absT=()=>MW.S.day*1440+(MW.S.min<360?MW.S.min+1440:MW.S.min);
 const isOpen=()=>MW.S.min>=OPEN0&&MW.S.min<OPEN1;
 const nomLieu=zid=>{try{return zn(zid).nom;}catch(e){return zid;}};
 /* ═══ garages à soi ═══ */
-api.canManage=zid=>{try{if(!zid||!zn(zid)||!/^(garage|tune)\d$/.test(zid)) return false;if(zid==='garage1') return MWC.employer().id==='patron';
- if(typeof MWI!=='undefined'&&MWI.owned(zid)) return true;const e=MWC.employer();return !!(e&&e.id==='proprio'&&e.zone===zid);}catch(e){return false;}};
+/* garage à soi : la PROPRIÉTÉ compte (js/42, MWC.owns), pas l'emploi : on peut travailler ailleurs pendant que l'équipe tourne */
+api.canManage=zid=>{try{if(!zid||!zn(zid)||!/^(garage|tune)\d$/.test(zid)) return false;if(MWC.owns) return MWC.owns(zid);
+ if(zid==='garage1') return MWC.employer().id==='patron';if(typeof MWI!=='undefined'&&MWI.owned(zid)) return true;
+ const e=MWC.employer();return !!(e&&e.id==='proprio'&&e.zone===zid);}catch(e){return false;}};
 const owned=()=>{const l=[];try{for(const z of MW.zones) if(api.canManage(z.id)) l.push(z.id);}catch(e){}return l;};
 const prestige=zid=>({garage1:0,garage2:.4,garage3:1,garage4:.8,garage5:0,garage6:.3,garage7:.7,tune1:.6,tune2:.5})[zid]||.2;
 const staffOf=zid=>G(zid).staff.filter(e=>e.etat!=='parti');
@@ -303,16 +306,17 @@ function equipePanel(zid){const g=G(zid),l=staffOf(zid),sol=typeof MWS!=='undefi
  h+=l.map(e=>{const P=POSTES[e.poste],dem=e.demande;
   return `<div class="emp-cv">${av(e.ap)}<div class="emp-cv-b"><b>${esc(e.nom)}</b> · ${esc(P.nom)} · ${fmt(e.salaire)}/mois <span class="emp-tag${e.etat==='absent'?' warn':''}">${esc(etatTxt(e))}</span><div class="emp-sk">${topSk(e.sk,3).map(k=>`<span>${esc(CNOM[k])} ${bar(e.sk[k])}<b>${Math.floor(e.sk[k])}</b></span>`).join('')}</div>
   <small>Humeur ${bar(e.humeur,100)} ${Math.round(e.humeur)} · Fatigue ${bar(e.fatigue,100)} ${Math.round(e.fatigue)} · Motivation ${bar(e.motiv,100)} ${Math.round(e.motiv)}<br>${e.stats.voitures} voiture${e.stats.voitures>1?'s':''} · ${e.stats.voitures?'note '+r2(e.stats.note/e.stats.voitures)+'/5':'pas encore de note'} · ${e.stats.erreurs} erreur${e.stats.erreurs>1?'s':''}</small>
-  ${dem?`<p class="mw-soon">Demande une augmentation : ${fmt(dem.salaire)} brut/mois.</p>`:''}<div class="mw-btns">${dem?btn('ok:'+e.id,'Accepter l\'augmentation')+btn('no:'+e.id,'Refuser','ghost'):''}${btn('raise:'+e.id,'+5 %','ghost')}${btn('fire:'+e.id,'Licencier','ghost')}</div></div></div>`;}).join('')||'<p class="hint">Personne dans l\'équipe pour l\'instant : publiez une annonce.</p>';
+  ${dem?`<p class="mw-soon">Demande une augmentation : ${fmt(dem.salaire)} brut/mois.</p>`:''}<div class="mw-btns">${dem?btn('ok:'+e.id,'Accepter l\'augmentation')+btn('no:'+e.id,'Refuser','ghost'):''}${btn('raise:'+e.id,'+5 %','ghost')}${P.work&&e.etat!=='absent'?btn('form:'+e.id,`Former (${fmt(FORMATION.prix)}, ${FORMATION.jours} j)`,'ghost'):''}${btn('fire:'+e.id,'Licencier','ghost')}</div></div></div>`;}).join('')||'<p class="hint">Personne dans l\'équipe pour l\'instant : publiez une annonce.</p>';
  h+=`<div class="mw-btns">${typeof MWGEST!=='undefined'&&l.length?btn('rent','Rentabilité de chacun','ghost'):''}${btn('menu','Retour au menu','ghost')}</div>`;
  MW.panel('Équipe · '+nomLieu(zid),h,{wide:true,onClick:a=>{const [k,i]=a.split(':'),e=g.staff.find(x=>x.id===i);
   if(k==='menu') return api.menu(zid);
   if(k==='rent') return MWGEST.panel(zid,{onglet:'rent',retour:()=>equipePanel(zid)}); /* js/65 */
   if(k==='ok'&&e&&e.demande){e.salaire=e.demande.salaire;e.demande=null;e.humeur=Math.min(100,e.humeur+12);e.motiv=Math.min(100,e.motiv+8);MW.toast(`${e.nom} est content(e) de l'augmentation.`,'good');}
+  else if(k==='form'&&e){const r=api.former(zid,e.id);if(!r.ok) MW.toast(r.why,'warn');}
   else if(k==='no'&&e){e.demande=null;e.humeur=Math.max(0,e.humeur-6);}else if(k==='raise'&&e){e.salaire=Math.round(e.salaire*1.05/10)*10;e.humeur=Math.min(100,e.humeur+5);}
   else if(k==='fire'&&e){MW.panel('Licencier ?',`<p>Licencier ${esc(e.nom)} ? Indemnité : ${fmt(e.salaire)} prélevés sur le compte du garage.</p><div class="mw-btns">${btn('yes','Licencier')}${btn('back','Annuler','ghost')}</div>`,{onClick:b=>{if(b==='yes') api.fire(zid,e.id);equipePanel(zid);}});return;}
   equipePanel(zid);}});}
-const etatTxt=e=>e.etat==='absent'?`absent(e) (maladie, ${Math.max(1,e.absent-MW.S.day)} j)`:e.ph==='libre'?(POSTES[e.poste].accueil?'à l\'accueil':'disponible'):e.ph==='pause'?'en pause':e.ph==='attente'?'attend une pièce':'au travail';
+const etatTxt=e=>e.etat==='absent'?`absent(e) (${e.formation?'en formation':'maladie'}, ${Math.max(1,e.absent-MW.S.day)} j)`:e.ph==='libre'?(POSTES[e.poste].accueil?'à l\'accueil':'disponible'):e.ph==='pause'?'en pause':e.ph==='attente'?'attend une pièce':'au travail';
 function annoncePanel(zid,po,sal){const g=G(zid);po=po||'mecanicien';const P=POSTES[po];sal=sal||(P.sal);
  let h=`<p class="hint">Une annonce coûte ${fmt(FRAIS_ANN)} (compte du garage) et reste en ligne 21 jours. Plus le salaire est élevé, plus les CV sont nombreux et bons. Salaire de référence : ${fmt(P.sal)}.</p><div class="mw-btns">${Object.keys(POSTES).map(k=>btn('p:'+k,esc(POSTES[k].nom),k===po?'':'ghost')).join('')}</div>`;
  h+=`<div class="mw-card"><b>${esc(P.nom)}</b> · salaire proposé : <b>${fmt(sal)}</b> brut/mois<div class="mw-btns">${btn('s:-100','−100','ghost')}${btn('s:-300','−300','ghost')}${btn('s:100','+100','ghost')}${btn('s:300','+300','ghost')}${btn('pub','Publier l\'annonce')}</div></div>`;
@@ -332,8 +336,8 @@ function rdvPanel(zid){const g=G(zid);
 const dueTxt=due=>{const d=Math.floor(due/1440),m=due%1440,h=Math.floor(m/60);return (d===dayEff()?"aujourd'hui":d===dayEff()+1?'demain':'jour '+d)+' à '+h+' h'+(m%60?' '+String(m%60).padStart(2,'0'):'');};
 api.menu=zid=>{if(!api.canManage(zid)) return typeof MWST!=='undefined'&&MWST.site(zid);
  const g=G(zid),nc=g.cv.filter(c=>c.statut==='nouveau').length,arr=g.rdv.filter(r=>r.etat==='arrive').length;
- const h=`<p>Bureau de <b>${esc(nomLieu(zid))}</b> · équipe : ${staffOf(zid).length} · annonces : ${g.ann.length} · CV : ${g.cv.filter(c=>c.statut!=='rejete'&&c.statut!=='embauche').length}${nc?` (${nc} nouveau${nc>1?'x':''})`:''}.</p>${arr?`<p class="mw-soon">Un candidat vous attend pour son entretien !</p>`:''}<div class="mw-btns v">${btn('pieces','Commander des pièces (Pièces Auto Express)')}${btn('ann','Recruter : publier une annonce')}${btn('cv','Trier les CV'+(nc?' ('+nc+' nouveaux)':''),'')}${btn('rdv','Entretiens ('+g.rdv.length+')','')}${btn('eq','Mon équipe',staffOf(zid).length?'':'ghost')}${typeof MWGEST!=='undefined'?btn('gest','Suivi de gestion : voitures rendues, rentabilité, tableau de bord'):''}${typeof MWPAT!=='undefined'?btn('pat','Réglages du garage : stock, prix, travaux acceptés'):''}${btn('close','Fermer','ghost')}</div>`;
- MW.panel('Ordinateur du bureau · '+nomLieu(zid),h,{wide:true,onClick:a=>{if(a==='pieces') MWST.site(zid);else if(a==='ann') annoncePanel(zid);else if(a==='cv') cvPanel(zid);else if(a==='rdv') rdvPanel(zid);else if(a==='eq') equipePanel(zid);else if(a==='gest') MWGEST.panel(zid,{retour:()=>api.menu(zid)});else if(a==='pat') MWPAT.panel(zid,'stock',()=>api.menu(zid));else MW.closePanel();}});};
+ const h=`<p>Bureau de <b>${esc(nomLieu(zid))}</b> · équipe : ${staffOf(zid).length} · annonces : ${g.ann.length} · CV : ${g.cv.filter(c=>c.statut!=='rejete'&&c.statut!=='embauche').length}${nc?` (${nc} nouveau${nc>1?'x':''})`:''}.</p>${arr?`<p class="mw-soon">Un candidat vous attend pour son entretien !</p>`:''}<div class="mw-btns v">${btn('pieces','Commander des pièces (Pièces Auto Express)')}${btn('ann','Recruter : publier une annonce')}${btn('cv','Trier les CV'+(nc?' ('+nc+' nouveaux)':''),'')}${btn('rdv','Entretiens ('+g.rdv.length+')','')}${btn('eq','Mon équipe',staffOf(zid).length?'':'ghost')}${typeof MWGEST!=='undefined'?btn('gest','Suivi de gestion : voitures rendues, rentabilité, tableau de bord'):''}${typeof MWPAT!=='undefined'?btn('pat','Mon garage : réputation, objectifs, stock, prix, travaux acceptés'):''}${btn('close','Fermer','ghost')}</div>`;
+ MW.panel('Ordinateur du bureau · '+nomLieu(zid),h,{wide:true,onClick:a=>{if(a==='pieces') MWST.site(zid);else if(a==='ann') annoncePanel(zid);else if(a==='cv') cvPanel(zid);else if(a==='rdv') rdvPanel(zid);else if(a==='eq') equipePanel(zid);else if(a==='gest') MWGEST.panel(zid,{retour:()=>api.menu(zid)});else if(a==='pat') MWPAT.panel(zid,'garage',()=>api.menu(zid));else MW.closePanel();}});};
 /* ═══ salaires, humeur, absences (chaque matin) ═══ */
 api.dayStep=()=>{if(guest()) return;for(const zid of owned()){const g=G(zid);arrivals(zid);
   const d=MW.S.day,l=staffOf(zid);
@@ -343,7 +347,10 @@ api.dayStep=()=>{if(guest()) return;for(const zid of owned()){const g=G(zid);arr
     if(tot>0){MWS.charge(zid,tot,`Salaires de la semaine (${l.length} employé${l.length>1?'s':''}, charges comprises)`);MW.toast(`${nomLieu(zid)} : salaires payés par le compte du garage (${fmt(tot)}).`,'info');
      if(MWS.solde(zid)<0){MW.toast(`Le compte de ${nomLieu(zid)} est à découvert : l'équipe s'inquiète.`,'warn');for(const e of l) e.humeur=Math.max(0,e.humeur-10);}}}}
   for(const e of l.slice()){
-   if(e.etat==='absent'){if(d>=e.absent){e.etat='libre';e.ph='libre';MW.toast(`${e.nom} est de retour.`,'info');}continue;}
+   if(e.etat==='absent'){if(d>=e.absent){e.etat='libre';e.ph='libre';
+     if(e.formation){e.formation=0;for(const k of WORKC) e.sk[k]=Math.min(10,(e.sk[k]||0)+FORMATION.gain);e.motiv=clamp(e.motiv+10,0,100);
+      MW.toast(`${e.nom} revient de formation : +${FORMATION.gain} dans chaque compétence d'atelier.`,'good');}
+     else MW.toast(`${e.nom} est de retour.`,'info');}continue;}
    const ratio=e.salaire/marche(e),note=g.jour.notes.length?g.jour.notes.reduce((a,b)=>a+b,0)/g.jour.notes.length:3.5;
    e.humeur=clamp(e.humeur+clamp((ratio-1)*22,-7,5)+(e.motiv-50)/30+(note>=4?2:note<=2?-3:0)-(e.fatigue>70?3:0)+(rnd()-.5)*3,0,100);
    e.fatigue=Math.max(0,e.fatigue-50);e.motiv=clamp(e.motiv+(e.humeur-50)/25,0,100);
@@ -445,6 +452,17 @@ function clients(zid,z){const g=G(zid),l=staffOf(zid),w=l.filter(e=>POSTES[e.pos
  const near=api.near(zid),c=api.spawnFor(zid,{});
  if(c&&recE) c.acc=recE.id; /* client accueilli par le réceptionniste (estimation de ce qu'il apporte, js/65) */
  if(c&&rec&&near) MW.toast(`${nomLieu(zid)} : la réceptionniste accueille ${c.client} (${c.marque} ${c.modele}).`,'info');}
+/* formation d'un employé : payée par le compte du garage, absent quelques jours, revient plus compétent (plus rapide, moins d'erreurs) */
+const FORMATION={prix:1200,jours:2,gain:1};
+api.FORMATION=FORMATION;
+api.former=(zid,id)=>{
+ const e=staffOf(zid).find(x=>x.id===id);if(!e||!POSTES[e.poste].work) return {ok:false,why:'Employé introuvable.'};
+ if(e.etat==='absent') return {ok:false,why:`${e.nom} est déjà absent(e).`};
+ const c=typeof MWS!=='undefined'?MWS.get(zid):null;
+ if(c&&c.compte<FORMATION.prix) return {ok:false,why:`Le compte du garage ne contient que ${fmt(c.compte)}.`};
+ if(c) MWS.charge(zid,FORMATION.prix,'Formation : '+e.nom);else MW.money(-FORMATION.prix,'Formation : '+e.nom);
+ releaseCar(zid,e);e.etat='absent';e.formation=1;e.absent=MW.S.day+FORMATION.jours;
+ MW.toast(`${e.nom} part en formation pour ${FORMATION.jours} jours.`,'info');return {ok:true};};
 /* fait arriver un client chez l'équipe (o : options de MWJ.spawn en plus, ex. un retour sous garantie) ; null si personne ne travaille */
 api.spawnFor=(zid,o)=>{const w=staffOf(zid).filter(e=>POSTES[e.poste].work&&e.etat!=='absent');if(!w.length) return null;
  const lvf=c=>api.level(zid,c),cap=Math.max(1,...w.map(e=>Math.floor(Math.max(...WORKC.map(k=>e.sk[k]||0)))));

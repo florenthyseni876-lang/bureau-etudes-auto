@@ -70,7 +70,8 @@ api.create=(zid,parts,pret)=>{
 function ensure(zid){
  if(isGuest()||get(zid)) return get(zid);
  let ok=false;try{ok=MWI.owned(zid)&&MWI.CAT.some(p=>p.id===zid&&p.kind==='garage');}catch(e){}
- if(!ok&&zid==='garage1'){try{ok=MWC.employer().id==='patron';}catch(e){}} /* Garage du Coin repris en patron (js/42) */
+ /* Garage du Coin repris (js/42), même si l'on travaille ailleurs */
+ if(!ok&&zid==='garage1'){try{ok=MWC.owns?MWC.owns('garage1'):MWC.employer().id==='patron';}catch(e){}}
  return ok?api.create(zid,[{pid:pid(),nom:myNom(),apport:0}]):null;}
 api.ensure=ensure;
 function op(c,dx,motif,cat){

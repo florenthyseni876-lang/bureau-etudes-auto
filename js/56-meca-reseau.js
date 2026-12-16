@@ -186,7 +186,7 @@ function hostWelcome(m){
  startLive();
  for(const c of cars){lastN[c.id]=clone(c);lastStr[c.id]=JSON.stringify(c);}
  send({t:'welcome',v:1,name:myName,pid:MWS.pid(),day:S.day,min:S.min,rep:S.rep||0,soc:clone(S.soc||{}),seq:J.seq,next:J.next,file:clone(J.file)||[],cars:clone(cars),
-  career:{emp:C.emp,grade:C.grade,ownZone:C.ownZone,founded:C.founded,everMeca:C.everMeca},px:pl.x,pz:pl.z,zone:(MWC&&MWC.employer?MWC.employer().zone:null)});
+  career:{emp:C.emp,grade:C.grade,ownZone:C.ownZone,coin:C.coin,founded:C.founded,everMeca:C.everMeca},px:pl.x,pz:pl.z,zone:(MWC&&MWC.employer?MWC.employer().zone:null)});
  {const due=MWS.flushDue(other.pid);if(due>0) send({t:'pay',dx:due,motif:'Versements de la société en attente'});}
  lastSoc=MWS.snapshot();
  toast(`${other.name} a rejoint votre garage. Les clients arrivent deux fois plus vite : chacun peut prendre une voiture.`,'good');}
@@ -441,7 +441,7 @@ function leave(why,o){
  if(was&&why&&!o.silent) toast(why+(wasGuest?' Vous retrouvez votre partie solo.':' Vous continuez seul.'),'warn');
  refreshPanel();}
 api.leave=()=>{leave(null,{silent:true});};
-MW.on('employerChanged',()=>{if(N.live&&role==='host'){const C=MWC.state();send({t:'emp',career:{emp:C.emp,grade:C.grade,ownZone:C.ownZone,founded:C.founded}});}});
+MW.on('employerChanged',()=>{if(N.live&&role==='host'){const C=MWC.state();send({t:'emp',career:{emp:C.emp,grade:C.grade,ownZone:C.ownZone,coin:C.coin,founded:C.founded}});}});
 MW.on('close',()=>{if(role) leave('Partie à deux terminée.',{silent:true});});
 MW.on('start',()=>{if(!selfStart&&role){leave('La partie a été remplacée.',{noRestore:true});}});
 window.addEventListener('pagehide',()=>{if(link){try{link.send({t:'bye'});}catch(e){}}});

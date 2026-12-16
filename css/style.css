@@ -1329,3 +1329,4 @@ html.phone-land .gst-reg .gst-th,html.phone-land .gst-reg .gst-tr{grid-template-
 .gst-rupt{color:#ff7d6b;font-weight:700}
 @media (max-width:720px){html:not(.phone-land) .gst-stk .gst-th,html:not(.phone-land) .gst-stk .gst-tr{grid-template-columns:minmax(0,1fr) 40px 40px 52px 52px;font-size:11px}
  html:not(.phone-land) .gst-stk .gst-th{display:grid}html:not(.phone-land) .gst-stk .gst-tr>span:nth-child(6){grid-column:1/-1}}
+.gst-gris{color:#9db3cc;font-weight:400}
