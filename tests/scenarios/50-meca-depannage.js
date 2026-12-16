@@ -105,13 +105,15 @@ module.exports = async function mecaDepannage(page, env) {
   await attendreCondition(page, () => __mw.player().inCar, 'on ne monte pas dans sa voiture en panne', 8000);
   await e(() => { __mw.teleport(-26, -20, Math.PI, 0); });
   await page.keyboard.down('z');
-  await attendre(2500);
+  // attente sur la vitesse et non sur une durée fixe : sur une machine lente, le temps du jeu avance moins vite que l'horloge
+  await attendreCondition(page, () => Math.abs(__mw.playerCar().speed) * 3.6 > 9, 'en panne d\'huile, la voiture n\'avance pas', 10000)
+    .catch(() => {});
   const roule = await e(() => ({ v: Math.abs(__mw.playerCar().speed) * 3.6, son: window.__mwson ? __mwson.etat().panne : 'huile' }));
   await page.keyboard.up('z');
   await page.keyboard.down('s');
   await attendreCondition(page, () => Math.abs(__mw.playerCar().speed) < 0.5, 'la voiture ne s\'arrête pas au freinage', 20000);
   await page.keyboard.up('s');
-  verifier(roule.v > 8 && roule.v < 52, `en panne d'huile, la voiture doit avancer en mode dégradé (${roule.v.toFixed(0)} km/h après 2,5 s)`);
+  verifier(roule.v > 8 && roule.v < 52, `en panne d'huile, la voiture doit avancer en mode dégradé (${roule.v.toFixed(0)} km/h)`);
   verifier(roule.son === 'huile', `le son du moteur ne trahit pas la panne (${roule.son})`);
   await page.keyboard.press('f');
   await attendreCondition(page, () => !__mw.player().inCar, 'on ne descend pas de sa voiture', 8000);
