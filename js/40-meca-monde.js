@@ -60,7 +60,8 @@
    MW.player()          {x,z,ry,inCar,zone (identifiant ou null), zoneObj, pitch}
    MW.teleport(x,z,ry)  déplace le joueur (et sa voiture s'il est dedans)
    MW.playerCar()       {mesh (THREE.Group), x, z, ry, speed (m/s)}
-   MW.drv               {vm (vitesse maxi, m/s ; 0 = celle de la voiture), acc, brk, turn, eng, mass, ch, nm, grip, trac, gc, demul, trainee, appui} :
+   MW.drv               {vm (vitesse maxi, m/s ; 0 = celle de la voiture), acc, brk, turn, eng, mass, ch, nm, grip, trac, gc, demul, trainee, appui,
+                        degrade (mode dégradé d'une panne, js/63b : {eng, vm, grip, brk, cle} ou null)} :
                         conduite de la voiture du joueur, réglée par js/58 (tuning) selon les pièces montées (voir js/40p et js/40m)
    MW.carSpec()         gabarit physique de la voiture du joueur (MWPHYS.spec) ; MW.carDyn() : état dynamique {ax, ay, slip, steer, u, w, r,
                         rpm, rapport, passage, gaz, choc, inCar} (lecture seule : ressenti, son, compteurs)
@@ -582,7 +583,8 @@ let specVoiture=null,specCle='';
 function carSpec(){
  const ud=(carObj&&carObj.userData)||{},d=api.drv;
  /* [conduite] la vitesse maxi est celle de la voiture (puissance, rapports, traînée : js/40m) partout ; api.vmFactor (js/45r) n'est plus lu */
- const cle=[ud.mdl,ud.L,ud.W,ud.WB,d.vm,d.acc,d.brk,d.turn,d.eng,d.mass,d.ch,d.nm,d.grip,d.trac,d.gc,d.demul,d.trainee,d.appui,d.libre].join('|');
+ const cle=[ud.mdl,ud.L,ud.W,ud.WB,d.vm,d.acc,d.brk,d.turn,d.eng,d.mass,d.ch,d.nm,d.grip,d.trac,d.gc,d.demul,d.trainee,d.appui,d.libre,
+  d.degrade?d.degrade.cle:''].join('|'); /* [conduite] degrade : mode dégradé d'une panne (js/63b) */
  if(cle!==specCle){specCle=cle;specVoiture=MWPHYS.spec(ud,d);}
  return specVoiture;}
 api.carSpec=carSpec;

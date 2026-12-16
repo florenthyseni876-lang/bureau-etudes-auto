@@ -14,7 +14,8 @@
      « Pièces Auto Express » (E devant la vitrine) ; les pièces se rangent depuis l'inventaire, ou depuis le stock du lieu où l'on est
      (js/59, MWST). Les pièces du coffre passent dans l'inventaire au début d'un travail.
    · Usure : kilométrage (1 m conduit = 0,025 km), huile, pneus, plaquettes, ampoules, essuie-glaces, batterie, liquides. Négligée, la
-     voiture tombe en panne (huile, surchauffe, crevaison, batterie à plat) : le moteur se coupe (MW.drv.eng = 0) jusqu'au dépannage.
+     voiture tombe en panne (huile, surchauffe, crevaison, batterie à plat) : elle passe en MODE DÉGRADÉ (moins de puissance, vitesse
+     plafonnée, voyant à l'écran, ratés au son de js/40w) jusqu'à la réparation sur place ou au garage. Plus de dépanneuse ni de remorquage.
    La zone « route » (emplacements 0 = ma voiture, 1 = automobiliste en panne de js/63) est partagée avec MWDEP.
    S'appuie sur MW (40), MWJ (41), MWC (42, voiture du joueur) ; MWCARS, MWTUNE, MWST, MWDEP sont facultatifs.
 
@@ -28,14 +29,15 @@
    MWCAR.appoint(kind)            verse un consommable du coffre dans la voiture (huile | refroid | lave | frein) → {ok, msg}
    MWCAR.travail(kind)            commence un travail avec les vrais gestes (vidange | batterie | ampoules | essuie | plaquettes | freins) → ordre ou null
    MWCAR.travailEnCours()         ordre de travail de ma voiture (zone route, emplacement 0) ou null ; MWCAR.arreterTravail()
-   MWCAR.panne() / .depanneuse()  panne en cours {id,nom,txt} ou null ; appel d'une dépanneuse → vrai si acceptée (coûte de l'argent ;
-                                  seulement voiture arrêtée, joueur à pied et à plus de MWCAR.DISTANCE_DEPANNEUSE m ; la voiture seule
-                                  arrive devant le garage après MWCAR.DELAI_DEPANNEUSE minutes de jeu, le joueur n'est pas déplacé)
-   MWCAR.peutRemorquer()          {ok, raison} : la dépanneuse est-elle possible maintenant ? MWCAR.depanneuseVue() : panneau (fiche U)
+   MWCAR.panne()                  panne en cours {id,nom,txt} ou null : la voiture roule en MODE DÉGRADÉ (jamais immobilisée)
+   MWCAR.degrade()                multiplicateurs en cours {eng, vm (m/s), grip, brk, cause} (aussi MW.drv.degrade, lu par js/40p) ou null
+   MWCAR.PANNES                   catalogue {id: {nom, voyant, txt, degrade:{eng, vm (km/h), grip}}}
+   MWCAR.coupDeCables()           batterie à plat : un passant vous relance aux câbles, sur place (gratuit avec vos câbles, sinon
+                                  MWCAR.PRIX_COUP_DE_CABLES) → {ok, msg}
    MWCAR.reparerPanne(id)         remet la voiture en route (tests ; le jeu passe par appoint, roue de secours…)
    MWCAR.zone                     zone « route » {id, ponts:[{x,z,ry}], libres} ; MWCAR.poser(i,x,z,ry) déplace un emplacement
    Données sauvegardées : MW.S.ma = {v:1, km, kmHuile, huile, refroid, lave, frein, pneus, plaq, ampoules, essuie, batt, capot, panne,
-   remorquage ({arrivee (minute absolue), garage, x, z, ry} pendant que la dépanneuse emmène la voiture, sinon null),
+   (un ancien champ « remorquage » est effacé au chargement : la voiture reste à sa place, en mode dégradé)
    coffre:{outils:{id:n}, conso:{id:n}, pieces:{id:n}}, avert:{}} (toutes les jauges sont en % ; une ancienne sauvegarde reçoit des valeurs neuves). */
 const MWCAR = (() => {
   const T = MW.THREE;
@@ -111,6 +113,8 @@ const MWCAR = (() => {
     if (depart) Object.assign(neuf, VIEILLE);
     for (const k in neuf) if (typeof m[k] !== 'number') m[k] = neuf[k];
     if (m.panne === undefined) m.panne = null;
+    /* ancienne sauvegarde : dépanneuse en route → annulée, la voiture reste à sa place (la panne passe en mode dégradé) */
+    if (m.remorquage !== undefined) delete m.remorquage;
     if (!m.coffre) m.coffre = {};
     for (const k of ['outils', 'conso', 'pieces']) if (!m.coffre[k]) m.coffre[k] = {};
     if (!m.avert) m.avert = {};
@@ -201,12 +205,31 @@ const MWCAR = (() => {
   }
 
   /* ═══════════ Usure et pannes ═══════════ */
+  /* une panne n'immobilise jamais la voiture (demande du joueur) : elle passe en MODE DÉGRADÉ, assez pour rouler jusqu'à un garage
+     ou chez soi. degrade = {eng (part de la puissance), vm (vitesse maxi, km/h), grip (adhérence), voyant} lu par js/40p via MW.drv */
   const PANNES = {
-    huile: { nom: 'Plus d\'huile', txt: 'Le voyant d\'huile est rouge : le moteur s\'est coupé avant la casse. Faites l\'appoint d\'huile.' },
-    surchauffe: { nom: 'Surchauffe', txt: 'De la vapeur sort du capot : le moteur a surchauffé. Laissez refroidir, puis refaites le niveau de liquide de refroidissement.' },
-    crevaison: { nom: 'Pneu crevé', txt: 'Un pneu est à plat. Il faut changer la roue (roue de secours et cric) ou appeler une dépanneuse.' },
-    batterie: { nom: 'Batterie à plat', txt: 'Le démarreur ne tourne plus : la batterie est vide. Il faut des câbles et une autre voiture, ou une dépanneuse.' },
+    huile: {
+      nom: 'Plus d\'huile', voyant: 'Voyant d\'huile',
+      txt: 'Le voyant d\'huile est rouge : le moteur se protège (puissance réduite, 50 km/h). Faites l\'appoint d\'huile (capot, E).',
+      degrade: { eng: 0.4, vm: 50, grip: 1 },
+    },
+    surchauffe: {
+      nom: 'Surchauffe', voyant: 'Température moteur',
+      txt: 'De la vapeur sort du capot : le moteur chauffe (puissance réduite, 60 km/h). Refaites le niveau de liquide de refroidissement.',
+      degrade: { eng: 0.5, vm: 60, grip: 1 },
+    },
+    crevaison: {
+      nom: 'Pneu crevé', voyant: 'Pression des pneus',
+      txt: 'Un pneu est à plat : roulez doucement (40 km/h). Changez la roue (roue de secours et cric) ou faites-le au garage.',
+      degrade: { eng: 1, vm: 40, grip: 0.8 },
+    },
+    batterie: {
+      nom: 'Batterie à plat', voyant: 'Voyant de charge',
+      txt: 'La batterie est vide : la voiture roule en secours (70 km/h). Démarrage aux câbles sur place, ou batterie neuve au garage.',
+      degrade: { eng: 0.75, vm: 70, grip: 1 },
+    },
   };
+  const PRIX_COUP_DE_CABLES = 20;   /* un passant vous dépanne aux câbles (avec vos câbles du coffre : gratuit) */
   let derniere = null;
   function suivreKm() {
     const m = etat();
@@ -266,19 +289,27 @@ const MWCAR = (() => {
     if (p === 'batterie') m.batt = Math.max(m.batt, 60);
     m.panne = null;
     refaireMoteur();
-    dire('Votre voiture redémarre.', 'good');
+    dire('Réparé : la voiture retrouve toute sa puissance.', 'good');
     return true;
   }
   function refaireMoteur() {
     if (typeof MWTUNE !== 'undefined' && MWTUNE.refreshDrv) MWTUNE.refreshDrv();
   }
-  /* à chaque image : une voiture en panne ne démarre pas ; des plaquettes usées freinent mal */
+  /* à chaque image : la panne en cours et des plaquettes usées donnent MW.drv.degrade (multiplicateurs lus par js/40p : les réglages
+     de base de MW.drv ne sont jamais modifiés, une réparation rend donc la voiture intacte) ; voyant affiché tant que la panne dure */
+  let degradeCle = '';
   function appliquerConduite() {
     const m = etat();
     const D = MW.drv;
     if (!m || !D) return;
-    if (m.panne) D.eng = 0;
-    else if (m.plaq < 12 && D.brk > 0) D.brk = D.brk * (0.55 + m.plaq / 30);
+    const d = m.panne && PANNES[m.panne.id] ? PANNES[m.panne.id].degrade : null;
+    const brk = m.plaq < 12 ? 0.55 + m.plaq / 30 : 1;
+    const cle = (d ? m.panne.id : '') + '|' + brk.toFixed(2);
+    if (cle === degradeCle) return;
+    degradeCle = cle;
+    D.degrade = d || brk < 1 ? { eng: d ? d.eng : 1, vm: d ? d.vm / 3.6 : 0, grip: d ? d.grip : 1, brk, cause: d ? m.panne.id : 'plaquettes', cle } : null;
+    const p = m.panne && PANNES[m.panne.id];
+    MW.hud('maPanne', p ? `<b>⚠ ${esc(p.voyant)}</b><br><small>Mode dégradé : ${p.degrade.vm} km/h maxi. ${esc(m.panne.nom)}.</small>` : '');
   }
 
   /* ═══════════ Appoints ═══════════ */
@@ -411,99 +442,18 @@ const MWCAR = (() => {
     return false;
   }
 
-  /* ═══════════ Dépanneuse : remorque la voiture (seule) devant un garage ═══════════
-     Demande du joueur : ce n'est pas une téléportation. On ne l'appelle que si la voiture est arrêtée, que le joueur n'est pas au
-     volant et qu'il est loin d'elle (à côté, il la répare lui-même : coffre, roue de secours, câbles…). La voiture arrive devant le
-     garage après un délai (minutes de jeu) ; le joueur reste où il est, un repère sur la carte lui montre où aller la chercher. */
-  const PRIX_DEPANNEUSE = 90;
-  const DISTANCE_DEPANNEUSE = 30;      /* m : en deçà, on est « à côté » de sa voiture */
-  const DELAI_DEPANNEUSE = 40;         /* minutes de jeu entre l'appel et l'arrivée de la voiture au garage */
-  const minuteAbsolue = () => MW.S.day * 1440 + MW.S.min;
-  /* garage de destination : un garage du joueur s'il en a un (« À vous » sur la carte), sinon le plus proche de la voiture */
-  function garageProche() {
-    const v = voiture();
-    let meilleur = null;
-    let dist = 1e9;
-    for (const z of MW.zones) {
-      if (z.type !== 'garage' || !z.porte) continue;
-      const d = Math.hypot(z.porte.x - v.x, z.porte.z - v.z) - (z.mapTag === 'À vous' ? 1e6 : 0);
-      if (d < dist) {
-        dist = d;
-        meilleur = z;
-      }
-    }
-    return meilleur;
-  }
-  /* peut-on appeler la dépanneuse pour sa voiture ? → {ok, raison} */
-  function peutRemorquer() {
+  /* ═══════════ Coup de câbles d'un passant (batterie à plat), sur place ═══════════ */
+  function coupDeCables() {
     const m = etat();
-    const v = voiture();
-    if (!m || !v) return { ok: false, raison: 'Pas de voiture.' };
-    if (m.remorquage) return { ok: false, raison: 'La dépanneuse est déjà en route.' };
-    if (travailEnCours()) return { ok: false, raison: 'Un travail est en cours sur la voiture : terminez-le d\'abord.' };
-    const p = MW.player();
-    if (p.inCar || Math.abs(v.speed || 0) > 0.3) {
-      return { ok: false, raison: 'Arrêtez la voiture et éloignez-vous : la dépanneuse vient la chercher quand vous n\'êtes pas avec elle.' };
-    }
-    if (Math.hypot(p.x - v.x, p.z - v.z) < DISTANCE_DEPANNEUSE) {
-      return { ok: false, raison: 'Vous êtes à côté : réparez-la vous-même (coffre, roue de secours, câbles…).' };
-    }
-    if (MW.S.money < PRIX_DEPANNEUSE) return { ok: false, raison: 'Une dépanneuse coûte ' + MW.fmt(PRIX_DEPANNEUSE) + ' : vous n\'avez pas assez.' };
-    return { ok: true, raison: '' };
-  }
-  /* appel : l'argent est débité tout de suite, la voiture arrive au garage après DELAI_DEPANNEUSE minutes de jeu */
-  function depanneuse() {
-    const verdict = peutRemorquer();
-    if (!verdict.ok) {
-      dire(verdict.raison, 'warn');
-      return false;
-    }
-    const z = garageProche();
-    if (!z) return false;
-    MW.money(-PRIX_DEPANNEUSE, 'Dépanneuse');
-    const r = z.ry != null ? z.ry : 0;
-    etat().remorquage = {
-      arrivee: minuteAbsolue() + DELAI_DEPANNEUSE, garage: z.court || z.nom,
-      x: z.porte.x + Math.sin(r) * 5, z: z.porte.z + Math.cos(r) * 5, ry: r + Math.PI,
-    };
-    dire('Dépanneuse appelée : elle emmène votre voiture devant ' + (z.court || z.nom) + ' (environ ' + DELAI_DEPANNEUSE + ' min).', 'info', 'depanneuse');
-    return true;
-  }
-  /* arrivée : la voiture seule est posée devant le garage, la panne réparée, un repère montre où elle est */
-  function suivreRemorquage() {
-    const m = etat();
-    const q = m && m.remorquage;
-    if (!q || minuteAbsolue() < q.arrivee) return;
-    m.remorquage = null;
-    if (MW.player().inCar) return;   /* le joueur est revenu la chercher et l'a déjà reprise : on annule */
-    MW.S.car.x = q.x;
-    MW.S.car.z = q.z;
-    MW.S.car.ry = q.ry;
-    if (m.panne) reparerPanne();
-    MW.setMarker({ x: q.x, z: q.z }, 'Ma voiture');
-    dire('Votre voiture est devant ' + q.garage + ', remise en route : allez la chercher (repère sur la carte).', 'good', 'depanneuse');
-  }
-  /* petit panneau, ouvert depuis la fiche « Ma voiture » (touche U, js/58) : marche même loin de la voiture */
-  function depanneuseVue() {
-    const m = etat();
-    if (!m) return;
-    const verdict = peutRemorquer();
-    const v = voiture();
-    const p = MW.player();
-    const loin = Math.round(Math.hypot(p.x - v.x, p.z - v.z));
-    let h = m.panne ? `<p class="mw-need"><b>${esc(m.panne.nom)}</b> — ${esc(m.panne.txt)}</p>` : '<p>Votre voiture n\'est pas en panne.</p>';
-    h += `<p>Votre voiture est à ${loin} m. La dépanneuse (${MW.fmt(PRIX_DEPANNEUSE)}) l'emmène devant le garage le plus proche ; vous allez la chercher.</p>`;
-    if (m.remorquage) h += `<p class="hint">En route vers ${esc(m.remorquage.garage)}.</p>`;
-    else if (!verdict.ok) h += `<p class="hint">${esc(verdict.raison)}</p>`;
-    h += '<div class="mw-btns">' + btn('depa', 'Appeler la dépanneuse', '', !verdict.ok || !m.panne) + btn('close', 'Fermer', 'ghost') + '</div>';
-    MW.panel('Dépanneuse', h, {
-      onClick: (a) => {
-        if (a === 'depa') {
-          MW.closePanel();
-          depanneuse();
-        } else MW.closePanel();
-      },
-    });
+    if (!m || !m.panne || m.panne.id !== 'batterie') return { ok: false, msg: 'La batterie n\'est pas à plat.' };
+    const prix = tool('cables') > 0 ? 0 : PRIX_COUP_DE_CABLES;
+    if (MW.S.money < prix) return { ok: false, msg: 'Un passant demande ' + MW.fmt(prix) + ' pour ses câbles : vous n\'avez pas assez.' };
+    if (prix) MW.money(-prix, 'Démarrage aux câbles');
+    MW.addMin(10);
+    reparerPanne('batterie');
+    const msg = prix ? 'Un passant vous dépanne avec ses câbles (' + MW.fmt(prix) + ').' : 'Un passant prête sa batterie : vos câbles font le reste.';
+    dire(msg, 'good');
+    return { ok: true, msg };
   }
 
   /* ═══════════ Panneaux ═══════════ */
@@ -550,10 +500,9 @@ const MWCAR = (() => {
     if (m.panne && m.panne.id === 'crevaison' && typeof MWDEP !== 'undefined') {
       h += btn('roue', 'Changer la roue (roue de secours et cric)', '', tool('roue') < 1 || tool('cric') < 1);
     }
-    if (m.panne) {
-      const verdict = peutRemorquer();
-      h += btn('depa', 'Appeler une dépanneuse (' + MW.fmt(PRIX_DEPANNEUSE) + ')', '', !verdict.ok);
-      if (!verdict.ok) h += `<p class="hint">${esc(verdict.raison)}</p>`;
+    if (m.panne && m.panne.id === 'batterie') {
+      const texte = tool('cables') > 0 ? 'Démarrer aux câbles avec un passant' : 'Un passant vous dépanne aux câbles (' + MW.fmt(PRIX_COUP_DE_CABLES) + ')';
+      h += btn('cables', texte, '');
     }
     h += btn('close', 'Fermer', 'ghost') + '</div>';
     MW.panel('Ma voiture', h, { onClick: actionMenu });
@@ -571,9 +520,9 @@ const MWCAR = (() => {
       menu();
     } else if (a === 'roue') {
       MWDEP.proc('roue', { cible: 'moi', titre: 'Changer la roue de ma voiture', fin: () => reparerPanne('crevaison') });
-    } else if (a === 'depa') {
-      MW.closePanel();
-      depanneuse();
+    } else if (a === 'cables') {
+      coupDeCables();
+      menu();
     }
   }
 
@@ -771,6 +720,7 @@ const MWCAR = (() => {
   MW.on('start', () => {
     const m = etat();
     derniere = null;
+    degradeCle = '';
     capotAng = m ? (m.capot ? -1 : 0) : 0;
     reposerApresChargement();
     if (travailEnCours()) cacherVoiture(true);
@@ -786,7 +736,6 @@ const MWCAR = (() => {
       if (m.capot) capot(false);
     }
     suivreKm();
-    suivreRemorquage();
     animerCapot(dt);
     appliquerConduite();
     if (interactions.capot) ancrerInteractions();
@@ -798,8 +747,8 @@ const MWCAR = (() => {
     state: etat, menu, coffre: coffreVue, boutique, capot, capotOuvert: () => !!(etat() && etat().capot),
     addKm: ajouterKm, set: patch => { Object.assign(etat(), patch); verifierPanne(); },
     tool, conso, piece, give, take, buy, OUTILS, CONSO, appoint, travail, travailEnCours, arreterTravail,
-    panne: () => (etat() ? etat().panne : null), depanneuse, peutRemorquer, depanneuseVue, reparerPanne, zone, poser,
-    DISTANCE_DEPANNEUSE, DELAI_DEPANNEUSE, PRIX_DEPANNEUSE,
+    panne: () => (etat() ? etat().panne : null), degrade: () => (MW.drv && MW.drv.degrade) || null, coupDeCables, reparerPanne, zone, poser,
+    PANNES, PRIX_COUP_DE_CABLES,
     cricOK, creneauLibre, declarerPanne, voitureProche, TRAVAUX, USURE, KM_PAR_METRE,
   };
   window.__mwcar = api;

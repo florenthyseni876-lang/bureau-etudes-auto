@@ -83,52 +83,65 @@ module.exports = async function mecaDepannage(page, env) {
   await e(() => __mwcar.arreterTravail());
   verifier(await e(() => __mw.playerCar().mesh.visible && !__mwcar.travailEnCours()), 'l\'arrêt du travail ne rend pas la voiture');
 
-  // 4. usure et panne de ma voiture : négligée, elle s'arrête ; l'appoint ou la dépanneuse la remet en route
+  // 4. usure et panne de ma voiture : négligée, elle tombe en panne, mais ne s'arrête JAMAIS (demande du joueur) : mode dégradé
+  //    (moins de puissance, vitesse plafonnée, voyant, ratés), réparation sur place (appoint, câbles d'un passant) ; plus de dépanneuse
   await e(() => { __mwcar.set({ huile: 90, pneus: 100, batt: 100, refroid: 100 }); __mwcar.addKm(1000); });
   verifier((await e(() => __mwcar.state().km)) >= 1000, 'le kilométrage ne progresse pas');
   await e(() => __mwcar.set({ huile: 3 }));
   verifier((await e(() => __mwcar.panne() && __mwcar.panne().id)) === 'huile', 'plus d\'huile : la voiture devrait tomber en panne');
   await attendre(300);
-  verifier((await e(() => __mw.drv.eng)) === 0, 'une voiture en panne ne doit pas démarrer');
-  await e(() => { __mwcar.capot(true); __mwcar.give('conso', 'huile', 1); return __mwcar.appoint('huile'); });
-  verifier(!(await e(() => __mwcar.panne())), 'l\'appoint d\'huile ne remet pas la voiture en route');
-  await e(() => { __mwcar.capot(false); __mwcar.declarerPanne('crevaison'); });
-  // dépanneuse de MA voiture : refusée à côté d'elle et au volant (ce n'est pas une téléportation), acceptée de loin à l'arrêt ;
-  // la voiture seule est emmenée devant un garage après un délai, le joueur reste où il est
-  const voitureD = await e(() => ({ x: __mw.S.car.x, z: __mw.S.car.z, ry: __mw.S.car.ry }));
-  await pres(voitureD.x + Math.cos(voitureD.ry) * 2.4, voitureD.z - Math.sin(voitureD.ry) * 2.4, voitureD.ry);
-  const aCote = await e(() => { const m = __mw.S.money; const ok = __mwcar.depanneuse(); return { ok, v: __mwcar.peutRemorquer(), debit: m - __mw.S.money }; });
-  verifier(!aCote.ok && aCote.debit === 0 && /à côté/.test(aCote.v.raison), `à côté de sa voiture, la dépanneuse doit être refusée (${JSON.stringify(aCote)})`);
+  const degrade = await e(() => {
+    const d = __mwcar.degrade();
+    const spec = __mw.carSpec();
+    return { d, eng: __mw.drv.eng, vLimite: spec.gmp.vLimite * 3.6, pMax: spec.gmp.pMax, voyant: document.body.textContent.includes('Voyant d\'huile') };
+  });
+  verifier(degrade.d && degrade.d.eng < 1 && degrade.eng > 0 && degrade.vLimite <= 51 && degrade.pMax > 0,
+    `une voiture en panne doit rouler en mode dégradé, pas s'arrêter (${JSON.stringify(degrade)})`);
+  verifier(degrade.voyant, 'le voyant de la panne n\'est pas affiché');
+  // la voiture roule vraiment : au volant, pied au plancher, elle avance (plafonnée à 50 km/h)
+  const voitureH = await e(() => ({ x: __mw.S.car.x, z: __mw.S.car.z, ry: __mw.S.car.ry }));
+  await pres(voitureH.x + Math.cos(voitureH.ry) * 2.4, voitureH.z - Math.sin(voitureH.ry) * 2.4, voitureH.ry);
   await page.keyboard.press('f');
   await attendreCondition(page, () => __mw.player().inCar, 'on ne monte pas dans sa voiture en panne', 8000);
-  const auVolant = await e(() => {
-    const m = __mw.S.money;
-    const ok = __mwcar.depanneuse();
-    return { ok, v: __mwcar.peutRemorquer(), debit: m - __mw.S.money };
-  });
-  verifier(!auVolant.ok && auVolant.debit === 0 && /Arrêtez la voiture/.test(auVolant.v.raison),
-    `au volant, la dépanneuse doit être refusée (${JSON.stringify(auVolant)})`);
+  await e(() => { __mw.teleport(-26, -20, Math.PI, 0); });
+  await page.keyboard.down('z');
+  await attendre(2500);
+  const roule = await e(() => ({ v: Math.abs(__mw.playerCar().speed) * 3.6, son: window.__mwson ? __mwson.etat().panne : 'huile' }));
+  await page.keyboard.up('z');
+  await page.keyboard.down('s');
+  await attendreCondition(page, () => Math.abs(__mw.playerCar().speed) < 0.5, 'la voiture ne s\'arrête pas au freinage', 20000);
+  await page.keyboard.up('s');
+  verifier(roule.v > 8 && roule.v < 52, `en panne d'huile, la voiture doit avancer en mode dégradé (${roule.v.toFixed(0)} km/h après 2,5 s)`);
+  verifier(roule.son === 'huile', `le son du moteur ne trahit pas la panne (${roule.son})`);
   await page.keyboard.press('f');
   await attendreCondition(page, () => !__mw.player().inCar, 'on ne descend pas de sa voiture', 8000);
-  const loinD = await e((v) => {
-    const d = __mwcar.DISTANCE_DEPANNEUSE + 12;
-    __mw.teleport(v.x + d, v.z, 0, 0);
-    const p0 = { x: __mw.player().x, z: __mw.player().z };
-    const m0 = __mw.S.money;
-    const ok = __mwcar.depanneuse();
-    const pendant = { x: __mw.S.car.x, z: __mw.S.car.z };
-    __mw.addMin(__mwcar.DELAI_DEPANNEUSE + 2);
-    return { ok, p0, p1: { x: __mw.player().x, z: __mw.player().z }, debit: m0 - __mw.S.money, pendant, apres: { x: __mw.S.car.x, z: __mw.S.car.z },
-      panne: __mwcar.panne(), enRoute: !!__mwcar.state().remorquage };
-  }, voitureD);
-  await attendre(400);
-  const encore = await e(() => ({ panne: __mwcar.panne(), x: __mw.S.car.x, z: __mw.S.car.z, enRoute: !!__mwcar.state().remorquage }));
-  verifier(loinD.ok && loinD.debit === 90, `de loin et à l'arrêt, la dépanneuse doit être acceptée et payée (${JSON.stringify(loinD)})`);
-  verifier(Math.hypot(loinD.pendant.x - voitureD.x, loinD.pendant.z - voitureD.z) < 0.1, 'la voiture ne doit pas disparaître au moment de l\'appel');
-  verifier(Math.hypot(loinD.p1.x - loinD.p0.x, loinD.p1.z - loinD.p0.z) < 0.01, `le joueur ne doit pas être téléporté (${JSON.stringify(loinD)})`);
-  verifier(Math.hypot(encore.x - voitureD.x, encore.z - voitureD.z) > 20 && !encore.enRoute,
-    `la dépanneuse n'a pas emmené la voiture au garage (${JSON.stringify(encore)})`);
-  verifier(!encore.panne, 'la dépanneuse devrait remettre la voiture en route');
+  await e(() => { __mwcar.capot(true); __mwcar.give('conso', 'huile', 1); return __mwcar.appoint('huile'); });
+  verifier(!(await e(() => __mwcar.panne())), 'l\'appoint d\'huile ne remet pas la voiture en route');
+  await attendre(200);
+  verifier(!(await e(() => __mwcar.degrade())), 'la voiture réparée reste en mode dégradé');
+  // batterie à plat : un passant la relance aux câbles, sur place (sans câbles dans le coffre : quelques euros) ; ni voiture ni joueur déplacés
+  await e(() => { __mwcar.capot(false); if (__mwcar.tool('cables') > 0) __mwcar.take('outil', 'cables', __mwcar.tool('cables')); __mwcar.declarerPanne('batterie'); });
+  await attendre(200);
+  const avantC = await e(() => ({ argent: __mw.S.money, car: { x: __mw.S.car.x, z: __mw.S.car.z }, p: { x: __mw.player().x, z: __mw.player().z } }));
+  const menuPanne = await e(() => { __mwcar.menu(); const t = document.querySelector('#mwPb').innerHTML; __mw.closePanel(); return t; });
+  verifier(/data-mw="cables"/.test(menuPanne) && !/dépanneuse/i.test(menuPanne), 'le menu de la voiture doit proposer les câbles, plus la dépanneuse');
+  const cables = await e(() => __mwcar.coupDeCables());
+  const apresC = await e(() => ({
+    argent: __mw.S.money, car: { x: __mw.S.car.x, z: __mw.S.car.z }, p: { x: __mw.player().x, z: __mw.player().z }, panne: __mwcar.panne(),
+  }));
+  verifier(cables.ok && !apresC.panne && avantC.argent - apresC.argent === 20,
+    `le coup de câbles d'un passant ne remet pas la voiture en route (${JSON.stringify(cables)})`);
+  const bougeC = Math.hypot(apresC.car.x - avantC.car.x, apresC.car.z - avantC.car.z);
+  const bougeP = Math.hypot(apresC.p.x - avantC.p.x, apresC.p.z - avantC.p.z);
+  verifier(bougeC < 0.01 && bougeP < 0.01, 'le dépannage aux câbles ne doit déplacer ni la voiture ni le joueur');
+  // ancienne sauvegarde : un remorquage en cours est annulé, la voiture reste à sa place
+  const migre = await e(() => {
+    __mw.S.ma.remorquage = { arrivee: 99999, garage: 'Garage du Coin', x: 0, z: 0, ry: 0 };
+    const x = __mw.S.car.x;
+    const st = __mwcar.state();
+    return { reste: st.remorquage !== undefined, bouge: __mw.S.car.x !== x };
+  });
+  verifier(!migre.reste && !migre.bouge, `une sauvegarde avec remorquage en cours n'est pas remise d'aplomb (${JSON.stringify(migre)})`);
 
   // 5. automobiliste en panne : apparition, voiture arrêtée, conducteur, dialogue
   await e(() => { __mw.S.car.x = 3.2; __mw.S.car.z = -100; __mw.S.car.ry = 0; });

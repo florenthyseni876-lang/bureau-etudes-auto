@@ -26,7 +26,8 @@
    MWPHYS.spec(userData, drv)          gabarit physique d'une voiture : userData = celui de MW.carMesh ({L, W, H, WB, mdl, kind}),
                                         drv = réglages de MW.drv (js/58, tuning) : {vm (limiteur, m/s ; 0 = constructeur), acc, brk, turn, eng}
                                         et, si présents, {mass (kg), ch, nm, grip (adhérence des pneus, 1 = série), trac (autobloquant),
-                                        gc (garde au sol en cm), demul (rapports), trainee, appui, libre (bridage supprimé)}
+                                        gc (garde au sol en cm), demul (rapports), trainee, appui, libre (bridage supprimé),
+                                        degrade (mode dégradé d'une panne : {eng, vm (m/s), grip, brk} multiplicateurs, js/63b)}
                                         → {m (kg), puissance (W), gmp (groupe js/40m), L, W, WB, a, b, Iz, h, vm, brk, mu, appui, traction, lsd, …}
    MWPHYS.specModele(id, drv)          même chose pour un modèle du catalogue MWCARS, sans voiture construite
    MWPHYS.state(x, z, ry)              état initial {x, z, ry, u, w, r, steer, volant, ax, ay, slip, gmp:{rapport, rpm, passage}}
@@ -99,6 +100,14 @@ const MWPHYS = (() => {
     } catch (e) {
       fiche = null;
     }
+    /* mode dégradé d'une panne (js/63b) : moins de puissance, vitesse plafonnée, adhérence ou freinage réduits ; les réglages
+       de base ne sont pas touchés, la voiture est intacte une fois réparée */
+    const deg = reglages.degrade;
+    if (deg) {
+      reglages.eng = reglages.eng * (deg.eng == null ? 1 : deg.eng);
+      if (deg.vm > 0) reglages.vm = reglages.vm > 0 ? Math.min(reglages.vm, deg.vm) : deg.vm;
+      reglages.brk = reglages.brk * (deg.brk == null ? 1 : deg.brk);
+    }
     const masse = reglages.mass || (fiche && fiche.mass) || 1250;
     const chevaux = reglages.ch || (fiche && fiche.eng && fiche.eng.ch) || 90;
     const avant = partAvant(fiche);
@@ -107,7 +116,7 @@ const MWPHYS = (() => {
     const b = WB - a;
     const traction = fiche && fiche.drive ? fiche.drive : 'fwd';
     /* adhérence : celle des pneus (js/58, 1 = pneus de série) ; à défaut, déduite des multiplicateurs de braquage et de freinage */
-    const serie = adherencePneus(fiche);
+    const serie = adherencePneus(fiche) * (deg && deg.grip ? deg.grip : 1);
     const mu = reglages.grip
       ? clamp(serie * reglages.grip, 0.7, 1.6)
       : clamp(serie * (1 + 0.22 * (reglages.turn - 1) + 0.1 * (reglages.brk - 1)), 0.7, 1.5);
