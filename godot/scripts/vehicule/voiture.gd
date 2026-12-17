@@ -12,7 +12,10 @@ signal choc(vitesse: float)
 const FICHE := preload("res://scripts/vehicule/fiche_compacte.gd")
 
 @export var couleur := Color(0.13, 0.32, 0.62)
-var fiche: Dictionary = FICHE.FICHE
+var fiche: Dictionary = FICHE.FICHE  ## fiche au format du catalogue web (Catalogues.voiture(id))
+var modele_id := "compacte"         ## identifiant du modèle (catalogue web), « compacte » pour la voiture générique
+var reglages := {}                  ## réglages de conduite (MW.drv : tuning, js/58) passés à PhysiqueVoiture.creer
+var degrade := {}                   ## mode dégradé d'une panne : {eng, vm (km/h), grip, brk, cle} ; vide = voiture saine
 var physique: PhysiqueVoiture
 var carrosserie: Carrosserie
 var son: SonMoteur
@@ -32,8 +35,18 @@ var _roulis := 0.0
 var _au_repos_depuis := 0.0
 
 
+## Pannes qui ne coupent jamais le moteur : la voiture passe en mode dégradé pour rejoindre un garage (js/63b PANNES).
+## eng = part de la puissance, vm = vitesse maxi (km/h), grip = adhérence.
+const PANNES := {
+	"huile": {"eng": 0.4, "vm": 50.0, "grip": 1.0},
+	"surchauffe": {"eng": 0.5, "vm": 60.0, "grip": 1.0},
+	"crevaison": {"eng": 1.0, "vm": 40.0, "grip": 0.8},
+	"batterie": {"eng": 0.75, "vm": 70.0, "grip": 1.0},
+}
+
+
 func _ready() -> void:
-	physique = PhysiqueVoiture.creer(fiche)
+	physique = _creer_physique()
 	carrosserie = Carrosserie.new()
 	carrosserie.name = "Carrosserie"
 	add_child(carrosserie)
@@ -51,8 +64,77 @@ func _ready() -> void:
 	son.name = "Son"
 	son.position = Vector3(0, 0.6, 1.4)
 	add_child(son)
+	son.regler_moteur(physique.gmp, fiche)
 	physique.placer(position.x, position.z, rotation.y)
 	_y = position.y
+
+
+func _creer_physique() -> PhysiqueVoiture:
+	var r := reglages.duplicate()
+	if not degrade.is_empty():
+		var d := degrade.duplicate()
+		d.vm = float(d.get("vm", 0.0)) / 3.6          # la physique attend des m/s (js/63b : vm / 3.6)
+		r.degrade = d
+	return PhysiqueVoiture.creer(fiche, r)
+
+
+## Recrée la physique (après un changement de fiche, de réglages ou de panne) sans arrêter la voiture.
+func _rebatir_physique() -> void:
+	var ancien := physique
+	physique = _creer_physique()
+	if ancien:
+		physique.placer(ancien.x, ancien.z, ancien.ry)
+		physique.u = ancien.u
+		physique.w = ancien.w
+		physique.r = ancien.r
+		physique.gmp.rapport = ancien.gmp.rapport
+		physique.gmp.rpm = ancien.gmp.rpm
+	if son:
+		son.regler_moteur(physique.gmp, fiche)
+
+
+## Change de modèle d'après le catalogue web (id de Catalogues.voiture). La carrosserie propre au modèle est l'affaire
+## du lot Voitures (Carrosserie.construire_modele) ; ici, physique, son et nom.
+func changer_modele(id: String) -> bool:
+	var f: Dictionary = FICHE.FICHE.duplicate(true) if id == "compacte" else Catalogues.fiche_physique(id)
+	if f.is_empty():
+		return false
+	modele_id = id
+	fiche = f
+	nom_affiche = str(f.get("nom_complet", id))
+	_rebatir_physique()
+	Partie.emettre("conduite:modele", {"voiture": self, "id": id})
+	return true
+
+
+## Mode dégradé d'une panne (js/63b) : « huile », « surchauffe », « crevaison », « batterie », ou "" pour réparer.
+## Le moteur ne s'arrête jamais : puissance réduite et vitesse plafonnée, assez pour rejoindre un garage.
+func regler_panne(cause: String) -> void:
+	if cause == "":
+		regler_degrade({})
+		return
+	var d: Dictionary = PANNES.get(cause, {}).duplicate()
+	d.cle = cause
+	regler_degrade(d)
+
+
+## Mode dégradé brut {eng, vm (km/h), grip, brk, cle} (MW.drv.degrade) ; {} = voiture saine.
+func regler_degrade(d: Dictionary) -> void:
+	if d == degrade:
+		return
+	degrade = d.duplicate()
+	if physique:
+		_rebatir_physique()
+	if son:
+		son.panne = str(degrade.get("cle", ""))
+	Partie.emettre("conduite:degrade", {"voiture": self, "degrade": degrade})
+
+
+## Réglages de conduite (tuning) : {ch, nm, mass, vm, acc, brk, turn, grip, trac, demul, trainee, appui…}.
+func regler_reglages(r: Dictionary) -> void:
+	reglages = r.duplicate()
+	if physique:
+		_rebatir_physique()
 
 
 ## Place la voiture (arrêtée) à cet endroit, ce cap.
@@ -187,7 +269,8 @@ func _animer(entree: Dictionary, delta: float) -> void:
 	son.rpm = p.gmp.rpm if son.actif else 0.0
 	son.charge = clampf(float(entree.get("gaz", 0.0)), 0.0, 1.0)
 	son.vitesse = absf(p.u)
-	son.limiteur = p.gmp.rpm > p.gmp.rouge * 0.995
+	son.limiteur = not p.gmp.ev and p.gmp.rpm > p.gmp.rouge * 0.985 and float(entree.get("gaz", 0.0)) > 0.5
+	son.passage = p.gmp.en_passage > 0.0
 	son.klaxon = pilote and Input.is_action_pressed("klaxon")
 
 

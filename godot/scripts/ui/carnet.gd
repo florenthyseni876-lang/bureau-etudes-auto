@@ -33,9 +33,10 @@ static func _resume(p: Panneau, jeu: Jeu) -> void:
 		["Gains cumulés", Partie.euros(float(Partie.stats.get("gains", 0.0)))],
 	], [], Interface.COULEUR_ACCENT)
 	var v := jeu.voiture
-	p.carte(o, v.nom_affiche, str(v.fiche.get("nom", "")), [
+	var moteur: Dictionary = v.fiche.get("eng", {})
+	p.carte(o, v.nom_affiche, str(v.fiche.get("nom_complet", "")), [
 		["Kilomètres parcourus", String.num(v.kilometres, 1).replace(".", ",") + " km"],
-		["Puissance", "%d ch" % int(v.fiche.get("ch", 0))],
+		["Puissance", "%d ch (%s)" % [int(moteur.get("ch", 0)), moteur.get("nom", "")]],
 		["Masse", "%d kg" % int(v.fiche.get("mass", 0))],
 	])
 

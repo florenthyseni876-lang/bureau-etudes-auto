@@ -9,7 +9,79 @@ func tests() -> Array:
 		["Diamètre de braquage", _test_braquage],
 		["Coût de la logique par image", _test_cout_logique],
 		["Descendre, marcher, remonter (F)", _test_monter_descendre],
+		["Recette : 0-100 et vmax de 10 modèles à ±5 % du web", _test_recette_modeles],
+		["Pannes : mode dégradé sans calage", _test_mode_degrade],
 	]
+
+
+const MODELES_RECETTE := ["clio4", "golf7", "zoe", "bmw320d", "rs3", "huracan", "mustang", "kangoo2", "fiat500", "p911"]
+
+
+## PLAN.md, lot 3 : 0-100 chronométré dans la vraie scène et vmax (équilibre puissance / traînée) de 10 modèles,
+## comparés aux chiffres calculés par la version web (donnees/performances_web.json, outils/extraire_donnees.js).
+## Les 66 modèles sont aussi vérifiés hors scène (même calcul que la version web).
+func _test_recette_modeles() -> Array:
+	var v := jeu.voiture
+	var pire := 0.0
+	var lignes: Array[String] = []
+	var ok := true
+	for id: String in MODELES_RECETTE:
+		var web := Catalogues.performances_web(id)
+		ok = ok and v.changer_modele(id) and not web.is_empty()
+		v.placer(Vector3(-150.0, 0, Ville.VOIE), PI * 0.5)
+		v.commande_externe = {"gaz": 1.0, "volant": 0.0}
+		var t := 0.0
+		while v.vitesse_kmh() < 100.0 and t < 30.0:
+			await _images(1)
+			t += 1.0 / 60.0
+		v.commande_externe = {"gaz": -1.0, "volant": 0.0}
+		var vmax := float(v.physique.performances().vmax)
+		var e1 := (t - float(web.t100)) / float(web.t100)
+		var e2 := (vmax - float(web.vmax)) / float(web.vmax)
+		pire = maxf(pire, maxf(absf(e1), absf(e2)))
+		lignes.append("%s %.1f s/%d km/h" % [id, t, int(vmax)])
+	v.commande_externe = {}
+	# hors scène : les 66 modèles
+	var pire_66 := 0.0
+	for w: Dictionary in Catalogues.donnees("performances_web").get("performances", []):
+		var perf := PhysiqueVoiture.creer(Catalogues.fiche_physique(w.id)).performances()
+		pire_66 = maxf(pire_66, maxf(absf(perf.t100 / float(w.t100) - 1.0), absf(perf.vmax / float(w.vmax) - 1.0)))
+	v.changer_modele("compacte")
+	v.placer(Vector3(-150.0, 0, Ville.VOIE), PI * 0.5)
+	ok = ok and pire <= 0.05 and pire_66 <= 0.05
+	return [ok, "pire écart en scène %.1f %% (%s) ; hors scène, pire écart sur les 66 modèles %.1f %%" % [
+		pire * 100.0, ", ".join(lignes), pire_66 * 100.0]]
+
+
+## Chaque panne plafonne la vitesse (js/63b) sans jamais couper le moteur ; réparée, la voiture retrouve sa vitesse.
+func _test_mode_degrade() -> Array:
+	var v := jeu.voiture
+	var lignes: Array[String] = []
+	var ok := true
+	for cause: String in ["huile", "surchauffe", "crevaison", "batterie"]:
+		var plafond := float(Voiture.PANNES[cause].vm)
+		v.regler_panne(cause)
+		v.placer(Vector3(-150.0, 0, Ville.VOIE), PI * 0.5)
+		v.commande_externe = {"gaz": 1.0, "volant": 0.0}
+		var maxi := 0.0
+		var rpm_mini := 99999.0
+		for i in 60 * 12:
+			await _images(1)
+			maxi = maxf(maxi, v.vitesse_kmh())
+			if i > 30:
+				rpm_mini = minf(rpm_mini, v.physique.gmp.rpm)
+		var bon := maxi <= plafond + 2.0 and maxi >= plafond * 0.85 and rpm_mini > 500.0 and v.son.panne == cause
+		ok = ok and bon
+		lignes.append("%s %d/%d km/h, régime ≥ %d tr/min" % [cause, int(maxi), int(plafond), int(rpm_mini)])
+	v.regler_panne("")
+	v.placer(Vector3(-150.0, 0, Ville.VOIE), PI * 0.5)
+	v.commande_externe = {"gaz": 1.0, "volant": 0.0}
+	await _images(60 * 8)
+	var repare := v.vitesse_kmh()
+	v.commande_externe = {}
+	v.placer(Vector3(-150.0, 0, Ville.VOIE), PI * 0.5)
+	ok = ok and repare > 75.0 and v.degrade.is_empty()
+	return [ok, "%s ; réparée : %d km/h après 8 s" % ["; ".join(lignes), int(repare)]]
 
 
 ## Pied au plancher sur la rue principale : chronomètre 0-100 km/h dans la vraie scène (physique, boîte, collisions).
