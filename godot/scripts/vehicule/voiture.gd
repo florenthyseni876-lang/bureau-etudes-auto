@@ -22,6 +22,7 @@ var phares_allumes := false
 var hauteur_imposee := NAN          ## pont élévateur : hauteur du sol sous la voiture (NAN = sol de la ville)
 var sol: Callable                   ## fonction (x, z) → hauteur du sol
 var nom_affiche := "Compacte"
+var verrouillee := false            ## voiture d'un client pas encore confiée : on ne peut pas y monter
 var kilometres := 0.0
 
 var _angle_roues := 0.0

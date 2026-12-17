@@ -1,0 +1,227 @@
+class_name MenuPause
+extends CanvasLayer
+## Menu Échap (le jeu est en pause) : reprendre, réglages, enregistrer, charger, quitter.
+## Réglages : résolution, plein écran, qualité graphique, volume, sensibilité, aides à la conduite, touches (réattribuables).
+## Se manie à la souris, au clavier ou à la manette (focus des boutons).
+
+var ouvert := false
+var _fond: ColorRect
+var _principal: VBoxContainer
+var _reglages: PanelContainer
+var _touches_liste: VBoxContainer
+var _attente_touche := ""          ## action en cours de réattribution (on attend une touche)
+var _boutons_touches := {}
+
+
+func _ready() -> void:
+	layer = 20
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	_fond = ColorRect.new()
+	_fond.color = Color(0.02, 0.03, 0.05, 0.62)
+	_fond.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(_fond)
+	# ── menu principal ──
+	var cadre := PanelContainer.new()
+	cadre.add_theme_stylebox_override("panel", Hud.style_panneau(0.94))
+	cadre.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	cadre.offset_left = -170
+	cadre.offset_right = 170
+	cadre.offset_top = -215
+	cadre.offset_bottom = 215
+	_fond.add_child(cadre)
+	_principal = VBoxContainer.new()
+	_principal.add_theme_constant_override("separation", 10)
+	cadre.add_child(_principal)
+	var titre := Label.new()
+	titre.text = "Pause"
+	titre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	titre.add_theme_font_size_override("font_size", 28)
+	_principal.add_child(titre)
+	_bouton(_principal, "Reprendre", fermer)
+	_bouton(_principal, "Réglages", func() -> void: _montrer_reglages(true))
+	_bouton(_principal, "Enregistrer la partie", func() -> void: Etat.sauvegarder())
+	_bouton(_principal, "Charger la partie", func() -> void:
+		if Etat.charger():
+			fermer())
+	_bouton(_principal, "Nouvelle partie", func() -> void:
+		Etat.nouvelle_partie()
+		get_tree().paused = false
+		get_tree().reload_current_scene())
+	_bouton(_principal, "Quitter le jeu", func() -> void:
+		Etat.sauvegarder()
+		get_tree().quit())
+	var aide := Label.new()
+	aide.text = "La partie est aussi enregistrée à chaque voiture rendue."
+	aide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	aide.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	aide.add_theme_font_size_override("font_size", 13)
+	aide.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
+	_principal.add_child(aide)
+	_construire_reglages()
+	visible = false
+
+
+func _bouton(parent: Control, texte: String, action: Callable) -> Button:
+	var b := Button.new()
+	b.text = texte
+	b.custom_minimum_size = Vector2(0, 42)
+	b.add_theme_font_size_override("font_size", 18)
+	b.pressed.connect(action)
+	parent.add_child(b)
+	return b
+
+
+func _ligne(parent: Control, libelle: String, controle: Control) -> void:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	var l := Label.new()
+	l.text = libelle
+	l.custom_minimum_size = Vector2(230, 0)
+	l.add_theme_font_size_override("font_size", 16)
+	h.add_child(l)
+	controle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(controle)
+	parent.add_child(h)
+
+
+func _construire_reglages() -> void:
+	_reglages = PanelContainer.new()
+	_reglages.add_theme_stylebox_override("panel", Hud.style_panneau(0.95))
+	_reglages.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	_reglages.offset_left = -330
+	_reglages.offset_right = 330
+	_reglages.offset_top = -320
+	_reglages.offset_bottom = 320
+	_fond.add_child(_reglages)
+	var defil := ScrollContainer.new()
+	defil.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_reglages.add_child(defil)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 10)
+	defil.add_child(v)
+	var titre := Label.new()
+	titre.text = "Réglages"
+	titre.add_theme_font_size_override("font_size", 26)
+	v.add_child(titre)
+	# affichage
+	var res := OptionButton.new()
+	for r in Reglages.RESOLUTIONS:
+		res.add_item("%d × %d" % [r.x, r.y])
+	res.selected = Reglages.resolution
+	res.item_selected.connect(func(i: int) -> void: Reglages.modifier("resolution", i))
+	_ligne(v, "Résolution (fenêtre)", res)
+	var plein := CheckButton.new()
+	plein.button_pressed = Reglages.plein_ecran
+	plein.toggled.connect(func(b: bool) -> void: Reglages.modifier("plein_ecran", b))
+	_ligne(v, "Plein écran", plein)
+	var qual := OptionButton.new()
+	for q in Reglages.QUALITES:
+		qual.add_item(q)
+	qual.selected = Reglages.qualite
+	qual.item_selected.connect(func(i: int) -> void: Reglages.modifier("qualite", i))
+	_ligne(v, "Qualité graphique", qual)
+	var note := Label.new()
+	note.text = "Basse : sans ombres ni occlusion, rendu à 75 %. Moyenne : ombres, FXAA. Haute : ombres fines, occlusion ambiante, MSAA ×2."
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	note.add_theme_font_size_override("font_size", 13)
+	note.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
+	v.add_child(note)
+	# son et commandes
+	var vol := HSlider.new()
+	vol.min_value = 0.0
+	vol.max_value = 1.0
+	vol.step = 0.05
+	vol.value = Reglages.volume
+	vol.value_changed.connect(func(x: float) -> void: Reglages.modifier("volume", x))
+	_ligne(v, "Volume", vol)
+	var sens := HSlider.new()
+	sens.min_value = 0.2
+	sens.max_value = 3.0
+	sens.step = 0.1
+	sens.value = Reglages.sensibilite
+	sens.value_changed.connect(func(x: float) -> void: Reglages.modifier("sensibilite", x))
+	_ligne(v, "Sensibilité (souris, stick)", sens)
+	var aides := CheckButton.new()
+	aides.button_pressed = Reglages.aides
+	aides.toggled.connect(func(b: bool) -> void: Reglages.modifier("aides", b))
+	_ligne(v, "Aides à la conduite (ESP, antipatinage)", aides)
+	# touches
+	var t := Label.new()
+	t.text = "Touches (clic, puis appuyez sur la nouvelle touche)"
+	t.add_theme_font_size_override("font_size", 18)
+	v.add_child(t)
+	_touches_liste = VBoxContainer.new()
+	v.add_child(_touches_liste)
+	for action: String in Reglages.ACTIONS_MODIFIABLES:
+		var b := Button.new()
+		b.pressed.connect(func() -> void:
+			_attente_touche = action
+			b.text = "Appuyez sur une touche…")
+		_boutons_touches[action] = b
+		_ligne(_touches_liste, Reglages.ACTIONS[action][0], b)
+	_maj_touches()
+	var manette := Label.new()
+	manette.text = "Manette : stick gauche = diriger / marcher, gâchettes = accélérer / freiner, A = agir, Y = monter / descendre, X = frein à main, B = vue, stick droit = regarder, Start = menu."
+	manette.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	manette.add_theme_font_size_override("font_size", 13)
+	manette.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+	v.add_child(manette)
+	var bas := HBoxContainer.new()
+	bas.add_theme_constant_override("separation", 10)
+	v.add_child(bas)
+	_bouton(bas, "Touches par défaut", func() -> void:
+		Reglages.reinitialiser_touches()
+		_maj_touches()).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_bouton(bas, "Retour", func() -> void: _montrer_reglages(false)).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_reglages.visible = false
+
+
+func _maj_touches() -> void:
+	for action: String in _boutons_touches:
+		(_boutons_touches[action] as Button).text = Reglages.nom_touche(action)
+
+
+func _montrer_reglages(oui: bool) -> void:
+	_reglages.visible = oui
+	_principal.get_parent().visible = not oui
+	if not oui:
+		(_principal.get_child(1) as Button).grab_focus()
+
+
+func ouvrir() -> void:
+	ouvert = true
+	visible = true
+	_montrer_reglages(false)
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	(_principal.get_child(1) as Button).grab_focus()
+
+
+func fermer() -> void:
+	ouvert = false
+	visible = false
+	_attente_touche = ""
+	get_tree().paused = false
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+func _input(ev: InputEvent) -> void:
+	# réattribution d'une touche : la prochaine touche pressée (Échap annule)
+	if _attente_touche != "" and ev is InputEventKey and ev.pressed:
+		var k := ev as InputEventKey
+		if k.physical_keycode != KEY_ESCAPE:
+			Reglages.changer_touche(_attente_touche, k.physical_keycode)
+		_attente_touche = ""
+		_maj_touches()
+		get_viewport().set_input_as_handled()
+		return
+	if ev.is_action_pressed("menu"):
+		if not ouvert:
+			ouvrir()
+		elif _reglages.visible:
+			_montrer_reglages(false)
+		else:
+			fermer()
+		get_viewport().set_input_as_handled()

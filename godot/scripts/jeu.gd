@@ -20,7 +20,10 @@ var ambiance: Ambiance
 var bruitages: Bruitages
 var pieton: Pieton
 var interactions: Interactions
+var atelier: Atelier
+var menu: MenuPause
 var mode := "volant"               ## "volant" ou "pieton"
+var reprendre_sauvegarde := true   ## au lancement, reprend la partie enregistrée s'il y en a une (faux pour les tests)
 var voiture_conduite: Voiture      ## voiture où se trouve le joueur (au volant)
 var _action_hud := {"texte": "", "progression": -1.0}
 
@@ -68,11 +71,36 @@ func _ready() -> void:
 	interactions.bruitages = bruitages
 	add_child(interactions)
 	_interactions_garage()
+	atelier = Atelier.new()
+	atelier.name = "Atelier"
+	atelier.jeu = self
+	add_child(atelier)
+	menu = MenuPause.new()
+	menu.name = "Menu"
+	add_child(menu)
 	monter(voiture)
 	Reglages.change.connect(appliquer_qualite)
 	appliquer_qualite()
+	Etat.avant_sauvegarde.connect(_sauver)
+	Etat.apres_chargement.connect(_charger)
+	if reprendre_sauvegarde and Etat.sauvegarde_existe():
+		Etat.charger.call_deferred()
+	print("Bureau d'Études Auto — prototype prêt (Godot %s, rendu %s, %d voitures, %d points d'interaction)" % [
+		Engine.get_version_info().string, RenderingServer.get_current_rendering_method(), voitures.size(), interactions.liste.size()])
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Ajoute une voiture au monde (clients) ; `retirer_voiture` l'enlève.
+func ajouter_voiture(c: Color, pos: Vector3, cap: float) -> Voiture:
+	return _nouvelle_voiture(c, pos, cap)
+
+
+func retirer_voiture(v: Voiture) -> void:
+	if v == voiture_conduite:
+		descendre()
+	voitures.erase(v)
+	v.queue_free()
 
 
 func _nouvelle_voiture(c: Color, pos: Vector3, cap: float) -> Voiture:
@@ -157,15 +185,47 @@ func voiture_proche() -> Voiture:
 	var meilleure: Voiture = null
 	var dmin := DISTANCE_PORTIERE
 	for v in voitures:
-		if v.hauteur_imposee == v.hauteur_imposee:   # pas NAN : la voiture est sur le pont
+		if not is_nan(v.hauteur_imposee):   # la voiture est sur le pont élévateur
 			continue
-		if not v.commande_externe.is_empty():
+		if not v.commande_externe.is_empty() or v.verrouillee:
 			continue
 		var d := Vector2(v.global_position.x - pieton.global_position.x, v.global_position.z - pieton.global_position.z).length()
 		if d < dmin:
 			dmin = d
 			meilleure = v
 	return meilleure
+
+
+# ═══════════ Sauvegarde : voiture du joueur et position ═══════════
+
+func _sauver() -> void:
+	var p := voiture.physique
+	var d := {"voiture": {"x": p.x, "z": p.z, "ry": p.ry, "km": voiture.kilometres}, "mode": mode}
+	if mode == "pieton":
+		d["pieton"] = {"x": pieton.position.x, "z": pieton.position.z, "ry": pieton.rotation.y}
+	elif voiture_conduite != voiture:
+		d["mode"] = "pieton"   # au volant d'une voiture de client : on reprendra à pied à côté
+		var s := voiture_conduite.point_de_sortie(get_world_3d().direct_space_state)
+		d["pieton"] = {"x": s.x, "z": s.z, "ry": voiture_conduite.physique.ry + PI}
+	Etat.extra["joueur"] = d
+
+
+func _charger() -> void:
+	var d: Variant = Etat.extra.get("joueur", {})
+	if not d is Dictionary or d.is_empty():
+		return
+	var vd: Dictionary = d.get("voiture", {})
+	if voiture_conduite and voiture_conduite != voiture:
+		descendre()
+	voiture.placer(Vector3(float(vd.get("x", 6.0)), 0, float(vd.get("z", Ville.VOIE))), float(vd.get("ry", PI * 0.5)))
+	voiture.kilometres = float(vd.get("km", 0.0))
+	if d.get("mode", "volant") == "pieton" and d.has("pieton"):
+		if mode == "volant":
+			descendre()
+		var pd: Dictionary = d.pieton
+		pieton.placer(Vector3(float(pd.x), 0, float(pd.z)), float(pd.ry) - PI)
+	elif mode == "pieton":
+		monter(voiture)
 
 
 func appliquer_qualite() -> void:

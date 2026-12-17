@@ -16,6 +16,7 @@ var echecs := 0
 
 func _ready() -> void:
 	Etat.temps_fige = true
+	Etat.fichier = "user://tests_sauvegarde.json"   # jamais la vraie sauvegarde du joueur
 	_lancer.call_deferred()
 
 
@@ -27,9 +28,18 @@ func _lancer() -> void:
 		["Coût de la logique par image", _test_cout_logique],
 		["Descendre, marcher, remonter (F)", _test_monter_descendre],
 		["Entrer au garage et lever le pont (E)", _test_pont],
+		["Vidange complète, du client au paiement", _test_vidange],
+		["Sauvegarde et chargement", _test_sauvegarde],
+		["Menu Échap et réglages", _test_menu],
 	]
-	if has_method("_tests_suivants"):
-		tests.append_array(call("_tests_suivants"))
+	# on peut ne lancer que certains tests : … res://tests/tests.tscn -- 7 8 (numéros dans la liste)
+	var choix := OS.get_cmdline_user_args()
+	if not choix.is_empty():
+		var garde := []
+		for n in choix:
+			if n.is_valid_int() and int(n) >= 1 and int(n) <= tests.size():
+				garde.append(tests[int(n) - 1])
+		tests = garde
 	for t: Array in tests:
 		await _nouveau_jeu()
 		var debut := Time.get_ticks_msec()
@@ -57,7 +67,9 @@ func _nouveau_jeu() -> void:
 		await get_tree().process_frame
 	Etat.depuis_dictionnaire({"argent": 150.0, "jour": 1, "minute": 600.0})
 	jeu = JEU.instantiate()
+	jeu.reprendre_sauvegarde = false
 	add_child(jeu)
+	jeu.atelier.prochain_client = INF   # pas de client automatique pendant les tests (sauf celui qu'on fait venir)
 	await _images(3)
 
 
@@ -239,3 +251,262 @@ func _test_pont() -> Array:
 	var ok := vise and pont.hauteur == 0.0 and hauteur_voiture > 1.7 and not bloque and t_montee < 7.0 and absf(v.position.y) < 0.01
 	return [ok, "voiture posée à %.2f / %.2f m du centre du pont ; commande visée : %s ; montée à %.2f m en %.1f s ; passage dessous : %s ; redescendue en %.1f s" % [
 		ecart.x, ecart.y, "oui" if vise else "non", hauteur_voiture, t_montee, "libre" if not bloque else "bloqué", t_descente]]
+
+
+# ═══════════ Vidange complète ═══════════
+
+## Le piéton se place près d'un point et le vise.
+func _viser(n: Node3D, distance: float = 1.2, decalage: Vector3 = Vector3(1, 0, 1)) -> void:
+	var p := n.global_position
+	var d := decalage.normalized() * distance
+	jeu.pieton.placer(Vector3(p.x + d.x, 0.0, p.z + d.z), 0.0)
+	await _images(2)
+	jeu.pieton.regarder(p)
+	await _images(3)
+
+
+func _nom_cible() -> String:
+	return jeu.interactions.cible.nom if jeu.interactions.cible else "(rien)"
+
+
+## Vise un point, vérifie que l'action attendue est proposée, puis appuie (ou maintient) E.
+func _geste(n: Node3D, nom_attendu: String, maintien: float = 0.0, journal: Array[String] = [], decalage := Vector3(1, 0, 1), distance := 1.2) -> bool:
+	await _viser(n, distance, decalage)
+	var cible := _nom_cible()
+	if cible != nom_attendu:
+		journal.append("cible « %s » au lieu de « %s »" % [cible, nom_attendu])
+		return false
+	var raison := jeu.interactions.cible.pourquoi_pas()
+	if raison != "":
+		journal.append("%s refusé : %s" % [nom_attendu, raison])
+		return false
+	if maintien > 0.0:
+		await _maintenir("interagir", maintien + 0.1)
+	else:
+		await _appuyer("interagir")
+	return true
+
+
+## Conduit une voiture par commandes jusqu'à un point (marche avant), avec le pilote automatique du jeu.
+func _conduire(v: Voiture, points: Array[Vector3]) -> void:
+	var c := ConducteurAuto.new()
+	jeu.add_child(c)
+	c.vitesse_croisiere = 10.0
+	c.vitesse_finale = 4.0
+	c.precision = 0.3
+	c.demarrer(v, points)
+	var t := 0.0
+	while c.voiture.commande_externe.size() > 0 and t < 30.0:
+		await _images(1)
+		t += 1.0 / 60.0
+	c.queue_free()
+
+
+func _test_vidange() -> Array:
+	var a := jeu.atelier
+	var g := jeu.garage
+	var j: Array[String] = []
+	var argent0 := Etat.argent
+	# 1. le client arrive en voiture (pilote automatique), se gare, va au comptoir
+	jeu.voiture.placer(Vector3(-20.0, 0, Ville.VOIE), PI * 0.5)
+	await _appuyer("voiture")   # le joueur descend de sa propre voiture
+	a.prochain_client = 0.0
+	var t := 0.0
+	while a.e.phase != "accueil" and t < 60.0:
+		await _images(1)
+		t += 1.0 / 60.0
+	var vc := a.voiture_client
+	if a.e.phase != "accueil":
+		return [false, "le client n'est pas arrivé (phase %s)" % a.e.phase]
+	var arrivee := "client garé dans la cour en %.0f s" % t
+	while a.client.en_marche() and t < 90.0:
+		await _images(1)
+		t += 1.0 / 60.0
+	# 2. comptoir : accepter
+	if not await _geste(g.comptoir, "comptoir", 0.0, j, Vector3(0, 0, 1), 1.0):
+		return [false, "comptoir : " + "; ".join(j)]
+	if a.e.phase != "travail":
+		return [false, "le travail n'a pas été accepté"]
+	# 3. fournitures à l'étagère
+	if not await _geste(g.etagere, "etagere", 0.0, j, Vector3(0, 0, 1), 1.0):
+		return [false, "étagère : " + "; ".join(j)]
+	# 4. monter dans la voiture du client et la conduire sur le pont
+	jeu.pieton.placer(vc.global_position + vc.global_transform.basis.x * 1.4, 0.0)
+	await _images(2)
+	await _appuyer("voiture")
+	if jeu.voiture_conduite != vc:
+		return [false, "impossible de monter dans la voiture du client"]
+	var c := Garage.CENTRE_PONT
+	await _conduire(vc, [Vector3(c.x + 1.2, 0, -17.0), Vector3(c.x, 0, c.z + 3.0), Vector3(c.x, 0, c.z + 0.1)])
+	await _images(20)
+	if g.pont.voiture_en_place() != vc:
+		return [false, "voiture du client mal placée sur le pont (%.2f, %.2f)" % [vc.position.x - c.x, vc.position.z - c.z]]
+	await _appuyer("voiture")
+	# 5. lever le pont
+	if not await _geste(g.pont.commande, "pont", 0.0, j, Vector3(1, 0, 0.6)):
+		return [false, "pont : " + "; ".join(j)]
+	await _images(int(6.0 * 60))
+	if not g.pont.est_leve():
+		return [false, "le pont n'est pas monté"]
+	# 6. bac : le prendre, le poser sous le carter
+	if not await _geste(g.rangement_bac, "bac:prendre", 0.0, j, Vector3(1, 0, 0)):
+		return [false, "bac : " + "; ".join(j)]
+	var sous: Node3D = a._sous_carter
+	if not await _geste(sous, "bac:poser", 0.0, j, Vector3(1, 0, 0.3), 1.0):
+		return [false, "bac : " + "; ".join(j)]
+	# 7. bouchon de vidange (2 s au cliquet), l'huile coule 9 s
+	var pv: Node3D = a._points["vidange"]
+	var pf: Node3D = a._points["filtre"]
+	if not await _geste(pv, "voiture:bouchon", 2.0, j, Vector3(1, 0, 0.3), 1.0):
+		return [false, "bouchon : " + "; ".join(j)]
+	if not a.e.coule:
+		return [false, "l'huile ne coule pas après le bouchon"]
+	# 8. pendant que ça coule : le filtre (dévisser 1,8 s, huiler 0,7 s, visser 1,3 s)
+	for geste: float in [1.8, 0.7, 1.3]:
+		if not await _geste(pf, "voiture:filtre", geste, j, Vector3(-1, 0, 0.3), 1.0):
+			return [false, "filtre : " + "; ".join(j)]
+	if a.e.filtre != "neuf":
+		return [false, "filtre non remplacé (%s)" % a.e.filtre]
+	t = 0.0
+	while a.e.coule and t < 15.0:
+		await _images(1)
+		t += 1.0 / 60.0
+	# 9. revisser le bouchon au couple, retirer et vider le bac
+	if not await _geste(pv, "voiture:bouchon", 1.6, j, Vector3(1, 0, 0.3), 1.0):
+		return [false, "bouchon (remontage) : " + "; ".join(j)]
+	if not await _geste(sous, "bac:poser", 0.0, j, Vector3(1, 0, 0.3), 1.0):
+		return [false, "retrait du bac : " + "; ".join(j)]
+	# 10. baisser le pont
+	if not await _geste(g.pont.commande, "pont", 0.0, j, Vector3(1, 0, 0.6)):
+		return [false, "pont (baisser) : " + "; ".join(j)]
+	await _images(int(6.0 * 60))
+	if g.pont.hauteur > 0.0:
+		return [false, "le pont n'est pas redescendu"]
+	# 11. capot, bouchon de remplissage, verser ≈ 4 l en maintenant E, jauge, refermer
+	var pc: Node3D = a._points["capot"]
+	var pr: Node3D = a._points["remplissage"]
+	var pj: Node3D = a._points["jauge"]
+	if not await _geste(pc, "voiture:capot", 0.0, j, Vector3(0, 0, -1), 1.4):
+		return [false, "capot : " + "; ".join(j)]
+	await _images(60)
+	if not await _geste(pr, "voiture:remplissage", 0.5, j, Vector3(0.3, 0, -1), 0.9):
+		return [false, "bouchon de remplissage : " + "; ".join(j)]
+	await _viser(pr, 0.9, Vector3(0.3, 0, -1))
+	if _nom_cible() != "voiture:verser":
+		return [false, "on ne peut pas verser (cible %s)" % _nom_cible()]
+	Input.action_press("interagir")
+	t = 0.0
+	while float(a.e.verse) < a.capacite and t < 15.0:
+		await _images(1)
+		t += 1.0 / 60.0
+	Input.action_release("interagir")
+	await _images(3)
+	var verse := float(a.e.verse)
+	if not await _geste(pj, "voiture:jauge", 0.0, j, Vector3(-0.3, 0, -1), 0.9):
+		return [false, "jauge : " + "; ".join(j)]
+	if not await _geste(pr, "voiture:remplissage", 0.5, j, Vector3(0.3, 0, -1), 0.9):
+		return [false, "refermer le remplissage : " + "; ".join(j)]
+	if not await _geste(pc, "voiture:capot", 0.0, j, Vector3(0, 0, -1), 1.4):
+		return [false, "fermer le capot : " + "; ".join(j)]
+	# 12. ramener la voiture dans la cour (marche arrière), descendre
+	jeu.pieton.placer(vc.global_position + vc.global_transform.basis.x * 1.4, 0.0)
+	await _images(2)
+	await _appuyer("voiture")
+	vc.commande_externe = {"gaz": -0.5, "volant": 0.0}
+	t = 0.0
+	while vc.position.z < -12.5 and t < 20.0:
+		await _images(1)
+		t += 1.0 / 60.0
+	vc.commande_externe = {"gaz": 0.6, "volant": 0.0}   # freine (en marche arrière, l'avant freine)
+	await _images(40)
+	vc.commande_externe = {}
+	await _images(20)
+	await _appuyer("voiture")
+	# 13. rendre la voiture au comptoir et encaisser
+	var manque := a.manque()
+	if not await _geste(g.comptoir, "comptoir", 0.0, j, Vector3(0, 0, 1), 1.0):
+		return [false, "rendre : " + "; ".join(j) + " (manque : %s)" % manque]
+	var gain := Etat.argent - argent0
+	var ok: bool = gain > 19.0 and a.e.phase == "depart"
+	return [ok, "%s ; travail accepté au comptoir ; pont levé ; vidange, filtre, bouchon ; %s l versés ; jauge lue ; voiture rendue dans la cour : +%s (part 55 %% de 36,17 € + pourboire)" % [
+		arrivee, String.num(verse, 2), Etat.euros(gain)]]
+
+
+# ═══════════ Sauvegarde ═══════════
+
+func _test_sauvegarde() -> Array:
+	var fichier := "user://test_sauvegarde.json"
+	var a := jeu.atelier
+	# un travail en cours : client arrivé, accepté, voiture sur le pont levé, vidange faite à moitié
+	a.faire_venir_client(true)
+	await _images(5)
+	a.accepter()
+	a.voiture_client.placer(Garage.CENTRE_PONT, PI)
+	await _images(5)
+	jeu.garage.pont.regler_hauteur(PontElevateur.HAUT, a.voiture_client)
+	a.e.fournitures = true
+	a.e.bac = "pose"
+	a.e.bouchon = "retire"
+	a.e.vidange = 0.5
+	a.e.coule = true
+	Etat.argent = 321.5
+	Etat.minute = 14.0 * 60.0 + 7.0
+	Etat.jour = 3
+	jeu.voiture.placer(Vector3(-40.0, 0, Ville.VOIE), PI * 0.5)
+	var ok_ecrit := Etat.sauvegarder(fichier)
+	# nouvelle partie : tout est remis à zéro, puis on recharge
+	await _nouveau_jeu()
+	var ok_lu := Etat.charger(fichier)
+	await _images(5)
+	var a2 := jeu.atelier
+	var restaure := a2.voiture_client != null and jeu.garage.pont.voiture == a2.voiture_client and absf(jeu.garage.pont.hauteur - PontElevateur.HAUT) < 0.01
+	var etat_ok: bool = a2.e.phase == "travail" and a2.e.bac == "pose" and a2.e.bouchon == "retire" and a2.e.fournitures
+	var pos_ok := absf(jeu.voiture.position.x + 40.0) < 0.1
+	var ok: bool = ok_ecrit and ok_lu and is_equal_approx(Etat.argent, 321.5) and Etat.jour == 3 and int(Etat.minute) == 847 and restaure and etat_ok and pos_ok
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(fichier))
+	return [ok, "écrit : %s, relu : %s ; argent %s, jour %d, %s ; voiture du client sur le pont levé : %s ; état de la vidange : %s ; voiture du joueur replacée : %s" % [
+		ok_ecrit, ok_lu, Etat.euros(Etat.argent), Etat.jour, Etat.heure_texte(), restaure, etat_ok, pos_ok]]
+
+
+# ═══════════ Menu et réglages ═══════════
+
+func _evenement_action(action: String) -> void:
+	var ev := InputEventAction.new()
+	ev.action = action
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await get_tree().process_frame
+	var ev2 := InputEventAction.new()
+	ev2.action = action
+	ev2.pressed = false
+	Input.parse_input_event(ev2)
+	await get_tree().process_frame
+
+
+func _test_menu() -> Array:
+	var qualite0 := Reglages.qualite
+	await _evenement_action("menu")
+	var en_pause := get_tree().paused and jeu.menu.ouvert
+	# l'heure ne tourne pas en pause
+	Etat.temps_fige = false
+	var m0 := Etat.minute
+	await get_tree().create_timer(0.3, true).timeout
+	var fige := is_equal_approx(m0, Etat.minute)
+	Etat.temps_fige = true
+	# réglages : qualité basse (enregistrée dans user://reglages.cfg), touche « agir » déplacée sur R
+	Reglages.modifier("qualite", 0)
+	var cfg := ConfigFile.new()
+	var lu := cfg.load(Reglages.FICHIER) == OK and int(cfg.get_value("affichage", "qualite", -1)) == 0
+	var ombres_coupees := not jeu.ciel.soleil.shadow_enabled
+	Reglages.changer_touche("interagir", KEY_R)
+	var touche_r := false
+	for ev in InputMap.action_get_events("interagir"):
+		if ev is InputEventKey and (ev as InputEventKey).physical_keycode == KEY_R:
+			touche_r = true
+	Reglages.reinitialiser_touches()
+	Reglages.modifier("qualite", qualite0)
+	await _evenement_action("menu")
+	var repris := not get_tree().paused and not jeu.menu.ouvert
+	var ok: bool = en_pause and fige and lu and ombres_coupees and touche_r and repris
+	return [ok, "Échap met en pause : %s ; heure figée : %s ; qualité basse enregistrée : %s, ombres coupées : %s ; touche « agir » sur R : %s ; Échap reprend : %s" % [
+		en_pause, fige, lu, ombres_coupees, touche_r, repris]]

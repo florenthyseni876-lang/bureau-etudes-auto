@@ -5,6 +5,9 @@ extends Node3D
 ## Repère local : +Z vers l'avant, +X vers la GAUCHE de la voiture, +Y en haut, origine au sol au centre des essieux.
 
 const RAYON_ROUE := 0.31
+const T_CHARNIERE := 0.735    ## position (0 = arrière, 1 = avant) de la charnière du capot, au pied du pare-brise
+const T_NEZ := 0.965          ## le capot s'arrête au nez
+const OUVERTURE_CAPOT := 78.0 ## angle du capot ouvert (degrés) : il dégage la vue sur le moteur
 const LARGEUR_PNEU := 0.205
 
 var couleur := Color(0.13, 0.32, 0.62)
@@ -24,6 +27,12 @@ var phares: Array[SpotLight3D] = []
 var interieur: Node3D            ## planche de bord, sièges : visibles surtout en vue intérieure
 var mat_caisse: StandardMaterial3D
 var suspendu: Node3D             ## caisse, vitres, habitacle : tout ce qui bouge sur les suspensions
+## Points utiles à l'atelier (repère de la carrosserie) : bouchon de vidange, filtre, bouchon de remplissage, jauge.
+var points := {}
+var bouchon_vidange: Node3D
+var filtre_ancien: Node3D
+var filtre_neuf: Node3D
+var bouchon_remplissage: Node3D
 
 
 func construire(p_couleur: Color, p_L: float = 4.255, p_W: float = 1.799, p_WB: float = 2.637) -> void:
@@ -60,10 +69,12 @@ func construire(p_couleur: Color, p_L: float = 4.255, p_W: float = 1.799, p_WB: 
 	# distances d'affichage : l'habitacle ne se voit que de près, les petits détails jusqu'à 70 m
 	_limiter_distance(interieur, 14.0)
 	for c in suspendu.get_children():
-		if c is MeshInstance3D and c.name != "Caisse" and c.name != "Vitres":
+		if c is MeshInstance3D and c.name != "Caisse" and c.name != "Vitres" and (c as MeshInstance3D).visibility_range_end == 0.0:
 			(c as MeshInstance3D).visibility_range_end = 70.0
 	for r in roues:
 		_limiter_distance(r, 120.0)
+	# pièces fixes de la caisse et de l'habitacle : un maillage par matériau ; les pièces animées ou modifiées restent à part
+	Outils3D.fusionner(suspendu, [capot, volant, feux_stop, feux_avant, bouchon_vidange, filtre_ancien, filtre_neuf, bouchon_remplissage])
 
 
 func _limiter_distance(n: Node, distance: float) -> void:
@@ -162,6 +173,10 @@ func _caisse(mat_caisse_p: Material, mat_vitre: Material, mat_noir: Material) ->
 	st_caisse.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var st_vitre := SurfaceTool.new()
 	st_vitre.begin(Mesh.PRIMITIVE_TRIANGLES)
+	# capot : la partie haute de la caisse entre le pare-brise et le nez, sur sa propre charnière (il s'ouvre)
+	var st_capot := SurfaceTool.new()
+	st_capot.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var charniere := Vector3(0, _profil(T_CHARNIERE)[2], lerpf(-L * 0.5, L * 0.5, T_CHARNIERE) + 0.06)
 	var decalage_z := 0.06   # porte-à-faux avant un peu plus long que l'arrière : la caisse avance de 6 cm sur les essieux
 	for k in n_stations:
 		var t := (float(k) + 0.5) / n_stations
@@ -172,11 +187,16 @@ func _caisse(mat_caisse_p: Material, mat_vitre: Material, mat_noir: Material) ->
 		var zb: float = zs[k + 1] + decalage_z
 		for i in a.size() - 1:
 			var st := st_vitre if _role_segment(i, tt) == "vitre" else st_caisse
+			var sur_capot := i >= 4 and tt > T_CHARNIERE and tt < T_NEZ
+			var origine := Vector3.ZERO
+			if sur_capot:
+				st = st_capot
+				origine = charniere
 			for cote: float in [1.0, -1.0]:
-				var p0 := Vector3(a[i].x * cote, a[i].y, za)
-				var p1 := Vector3(a[i + 1].x * cote, a[i + 1].y, za)
-				var p2 := Vector3(b[i + 1].x * cote, b[i + 1].y, zb)
-				var p3 := Vector3(b[i].x * cote, b[i].y, zb)
+				var p0 := Vector3(a[i].x * cote, a[i].y, za) - origine
+				var p1 := Vector3(a[i + 1].x * cote, a[i + 1].y, za) - origine
+				var p2 := Vector3(b[i + 1].x * cote, b[i + 1].y, zb) - origine
+				var p3 := Vector3(b[i].x * cote, b[i].y, zb) - origine
 				if cote > 0:
 					_quad(st, p0, p3, p2, p1)
 				else:
@@ -208,6 +228,25 @@ func _caisse(mat_caisse_p: Material, mat_vitre: Material, mat_noir: Material) ->
 	vitres.material_override = mat_vitre
 	vitres.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(vitres)
+	st_capot.generate_normals()
+	capot = Node3D.new()
+	capot.name = "CapotPivot"
+	capot.position = charniere
+	add_child(capot)
+	var tole := MeshInstance3D.new()
+	tole.name = "Capot"
+	tole.mesh = st_capot.commit()
+	tole.material_override = mat_caisse_p
+	capot.add_child(tole)
+	# baie moteur et dessous de caisse : ne se voient que de près (capot ouvert, pont levé) ; pas d'ombre portée
+	var avant_pieces := get_child_count()
+	_baie_moteur(charniere)
+	_dessous()
+	for k in range(avant_pieces, get_child_count()):
+		var g := get_child(k) as GeometryInstance3D
+		if g:
+			g.visibility_range_end = 12.0
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# bas de caisse et passages de roue sombres (donnent l'impression d'ailes découpées)
 	for z: float in [WB * 0.5, -WB * 0.5]:
 		for cote: float in [1.0, -1.0]:
@@ -276,11 +315,6 @@ func _details(mat_noir: Material) -> void:
 	for z: float in [0.25, -0.65]:
 		for cote: float in [1.0, -1.0]:
 			Outils3D.boite(self, Vector3(0.03, 0.03, 0.16), Vector3(cote * (W * 0.5 + 0.005), 0.93, z), mat_noir)
-	# capot : une plaque qui pivote vers le haut (ouverte au garage)
-	capot = Node3D.new()
-	capot.name = "CapotPivot"
-	capot.position = Vector3(0, 1.0, L * 0.5 * 0.44 + 0.06)
-	add_child(capot)
 	# phares réels (projecteurs) : allumés la nuit
 	for cote: float in [1.0, -1.0]:
 		var sp := SpotLight3D.new()
@@ -394,6 +428,56 @@ func _habitacle() -> void:
 	branche.name = "Branche"
 	Outils3D.boite(volant, Vector3(0.04, 0.02, 0.17), Vector3(0, 0, 0.085), mat_planche)
 	Outils3D.cylindre(volant, 0.06, 0.05, Vector3(0, -0.01, 0), mat_planche, 12)
+
+
+# ═══════════ Compartiment moteur (sous le capot) et dessous de caisse ═══════════
+
+func _baie_moteur(charniere: Vector3) -> void:
+	var avant := L * 0.5 + 0.06
+	var long := avant - charniere.z - 0.12
+	var cz := charniere.z + long * 0.5 + 0.02
+	# bac sombre de la baie, bloc moteur, couvre-culasse, batterie, vase d'expansion
+	Outils3D.boite(self, Vector3(W - 0.16, 0.05, long), Vector3(0, 0.5, cz), Outils3D.materiau(Color(0.05, 0.05, 0.06), 0.9))
+	Outils3D.boite(self, Vector3(0.62, 0.34, 0.42), Vector3(0.05, 0.68, cz + 0.02), Outils3D.materiau(Color(0.42, 0.43, 0.45), 0.5, 0.6))
+	Outils3D.boite(self, Vector3(0.58, 0.08, 0.36), Vector3(0.05, 0.89, cz + 0.02), Outils3D.materiau(Color(0.1, 0.1, 0.11), 0.4))
+	Outils3D.boite(self, Vector3(0.24, 0.2, 0.17), Vector3(-0.55, 0.72, cz - 0.05), Outils3D.materiau(Color(0.12, 0.12, 0.13), 0.6))
+	Outils3D.cylindre(self, 0.07, 0.14, Vector3(0.55, 0.8, cz + 0.1), Outils3D.materiau(Color(0.85, 0.85, 0.8), 0.5), 12)
+	# bouchon de remplissage d'huile (jaune) sur le couvre-culasse, jauge (anneau jaune) à côté
+	bouchon_remplissage = Outils3D.cylindre(self, 0.04, 0.035, Vector3(0.2, 0.95, cz + 0.08), Outils3D.materiau(Color(0.95, 0.75, 0.1), 0.4), 14)
+	bouchon_remplissage.name = "BouchonRemplissage"
+	var jauge := Outils3D.cylindre(self, 0.025, 0.12, Vector3(-0.22, 0.92, cz - 0.12), Outils3D.materiau(Color(0.95, 0.75, 0.1), 0.4), 10)
+	jauge.name = "Jauge"
+	points["remplissage"] = Vector3(0.2, 0.98, cz + 0.08)
+	points["jauge"] = Vector3(-0.22, 0.98, cz - 0.12)
+	points["capot"] = Vector3(0, 0.82, avant - 0.05)
+
+
+func _dessous() -> void:
+	var mat_metal := Outils3D.materiau(Color(0.25, 0.26, 0.28), 0.5, 0.6)
+	var zc := WB * 0.5 - 0.3   # carter d'huile, juste derrière l'essieu avant
+	Outils3D.boite(self, Vector3(0.5, 0.12, 0.4), Vector3(0.05, 0.2, zc), Outils3D.materiau(Color(0.32, 0.33, 0.35), 0.45, 0.7)).name = "Carter"
+	bouchon_vidange = Outils3D.cylindre(self, 0.018, 0.025, Vector3(0.05, 0.13, zc - 0.12), Outils3D.materiau(Color(0.72, 0.74, 0.77), 0.3, 0.9), 6)
+	bouchon_vidange.name = "BouchonVidange"
+	points["vidange"] = Vector3(0.05, 0.13, zc - 0.12)
+	# filtre à huile vissé sous le bloc, côté droit (−X)
+	filtre_ancien = Outils3D.cylindre(self, 0.045, 0.11, Vector3(-0.3, 0.2, zc + 0.05), Outils3D.materiau(Color(0.16, 0.14, 0.12), 0.6), 14)
+	filtre_ancien.name = "FiltreAncien"
+	filtre_neuf = Outils3D.cylindre(self, 0.045, 0.11, Vector3(-0.3, 0.2, zc + 0.05), Outils3D.materiau(Color(0.15, 0.35, 0.75), 0.4), 14)
+	filtre_neuf.name = "FiltreNeuf"
+	filtre_neuf.visible = false
+	points["filtre"] = Vector3(-0.3, 0.17, zc + 0.05)
+	# ligne d'échappement et silencieux, réservoir, traverses
+	var tube := Outils3D.cylindre(self, 0.03, L * 0.72, Vector3(0.38, 0.18, -0.35), mat_metal, 8)
+	tube.rotation.x = PI * 0.5
+	Outils3D.boite(self, Vector3(0.36, 0.2, 0.55), Vector3(0.38, 0.22, -L * 0.5 + 0.55), mat_metal)
+	Outils3D.boite(self, Vector3(0.9, 0.18, 0.6), Vector3(-0.15, 0.3, -WB * 0.5 + 0.55), Outils3D.materiau(Color(0.1, 0.1, 0.11), 0.7))
+	for z: float in [WB * 0.5, -WB * 0.5]:
+		Outils3D.boite(self, Vector3(voie - 0.2, 0.08, 0.1), Vector3(0, 0.3, z), mat_metal)
+
+
+## Ouvre (1) ou ferme (0) le capot : angle de la charnière.
+func regler_capot(ouverture: float) -> void:
+	capot.rotation.x = -deg_to_rad(OUVERTURE_CAPOT) * ouverture
 
 
 ## Met à jour roues, volant et feux d'après l'état de la physique.

@@ -41,6 +41,8 @@ func _ready() -> void:
 	_enseigne()
 	_eclairage()
 	_amenager()
+	# murs, comptoir, établi, décor : un maillage par matériau (le pont, animé, reste à part)
+	Outils3D.fusionner(self, [pont])
 
 
 func _batiment() -> void:

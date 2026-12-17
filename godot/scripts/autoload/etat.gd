@@ -8,6 +8,8 @@ signal avant_sauvegarde    ## juste avant l'écriture : chacun range son état d
 signal apres_chargement    ## juste après la lecture : chacun relit son état dans `extra`
 
 const FICHIER := "user://sauvegarde.json"
+## Fichier utilisé par défaut (les tests le remplacent pour ne jamais toucher à la vraie sauvegarde du joueur).
+var fichier := FICHIER
 const VERSION := 1
 ## Vitesse du temps : 1 seconde réelle = 1 minute de jeu (une journée dure 24 minutes).
 const MINUTES_PAR_SECONDE := 1.0
@@ -82,9 +84,10 @@ func depuis_dictionnaire(d: Dictionary) -> void:
 
 
 ## Enregistre la partie (les systèmes qui ont un état à sauver écoutent `avant_sauvegarde`).
-func sauvegarder(fichier: String = FICHIER) -> bool:
+func sauvegarder(chemin: String = "") -> bool:
+	var fichier_vise := chemin if chemin != "" else fichier
 	avant_sauvegarde.emit()
-	var f := FileAccess.open(fichier, FileAccess.WRITE)
+	var f := FileAccess.open(fichier_vise, FileAccess.WRITE)
 	if f == null:
 		message.emit("Sauvegarde impossible.", "attention")
 		return false
@@ -94,11 +97,12 @@ func sauvegarder(fichier: String = FICHIER) -> bool:
 	return true
 
 
-func charger(fichier: String = FICHIER) -> bool:
-	if not FileAccess.file_exists(fichier):
+func charger(chemin: String = "") -> bool:
+	var fichier_vise := chemin if chemin != "" else fichier
+	if not FileAccess.file_exists(fichier_vise):
 		message.emit("Aucune sauvegarde.", "attention")
 		return false
-	var texte := FileAccess.get_file_as_string(fichier)
+	var texte := FileAccess.get_file_as_string(fichier_vise)
 	var d: Variant = JSON.parse_string(texte)
 	if not d is Dictionary:
 		message.emit("Sauvegarde illisible.", "attention")
@@ -109,5 +113,13 @@ func charger(fichier: String = FICHIER) -> bool:
 	return true
 
 
-func sauvegarde_existe(fichier: String = FICHIER) -> bool:
+## Nouvelle partie : efface la sauvegarde et repart de zéro (la scène est rechargée par l'appelant).
+func nouvelle_partie() -> void:
+	if FileAccess.file_exists(fichier):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(fichier))
+	depuis_dictionnaire({"argent": 150.0, "jour": 1, "minute": 480.0})
+	stats = {"vidanges": 0, "gains": 0.0, "km": 0.0}
+
+
+func sauvegarde_existe() -> bool:
 	return FileAccess.file_exists(fichier)

@@ -139,3 +139,45 @@ static func st_boite(st: SurfaceTool, centre: Vector3, taille: Vector3, couleur:
 			st.set_normal(n)
 			st.set_uv(uv[i])
 			st.add_vertex(p[i])
+
+
+## Fusionne tous les MeshInstance3D statiques sous `racine` en un maillage par matériau (beaucoup moins d'appels de rendu).
+## Les sous-arbres listés dans `garder` (pièces animées ou modifiées en jeu) ne sont pas touchés. Les pièces ne sont réunies
+## qu'avec celles qui ont la même distance d'affichage et la même ombre portée.
+static func fusionner(racine: Node3D, garder: Array = []) -> int:
+	var groupes := {}   # clé (matériau, distance, ombre) → [SurfaceTool, matériau, distance, ombre]
+	var a_supprimer: Array[Node] = []
+	var inverse := racine.global_transform.affine_inverse()
+	for n in racine.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var ignore := false
+		for g: Node in garder:
+			if g != null and (g == mi or g.is_ancestor_of(mi)):
+				ignore = true
+				break
+		if ignore or mi.mesh == null or mi.material_override == null or not mi.visible:
+			continue
+		var mat := mi.material_override
+		var cle := "%d|%.1f|%d" % [mat.get_instance_id(), mi.visibility_range_end, mi.cast_shadow]
+		if not groupes.has(cle):
+			var st0 := SurfaceTool.new()
+			st0.begin(Mesh.PRIMITIVE_TRIANGLES)
+			groupes[cle] = [st0, mat, mi.visibility_range_end, mi.cast_shadow]
+		var st: SurfaceTool = groupes[cle][0]
+		var t := inverse * mi.global_transform
+		for s in mi.mesh.get_surface_count():
+			st.append_from(mi.mesh, s, t)
+		a_supprimer.append(mi)
+	for cle: String in groupes:
+		var g: Array = groupes[cle]
+		var mi := MeshInstance3D.new()
+		mi.name = "Fusion"
+		mi.mesh = (g[0] as SurfaceTool).commit()
+		mi.material_override = g[1]
+		mi.visibility_range_end = g[2]
+		mi.cast_shadow = g[3]
+		racine.add_child(mi)
+	for n in a_supprimer:
+		n.get_parent().remove_child(n)
+		n.free()
+	return a_supprimer.size()

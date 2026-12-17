@@ -1,0 +1,73 @@
+class_name ConducteurAuto
+extends Node
+## Pilote automatique simple pour la voiture d'un client : suit une suite de points (poursuite d'un point visé),
+## règle la vitesse (plus lent dans les virages et à l'approche), s'arrête au dernier point.
+## Il agit par `commande_externe` sur la vraie physique de la voiture : la voiture du client conduit comme celle du joueur.
+
+signal termine
+
+var voiture: Voiture
+var points: Array[Vector3] = []
+var vitesse_croisiere := 32.0   ## km/h
+var vitesse_finale := 9.0
+var delai_max := 40.0           ## au-delà, on « téléporte » la voiture au dernier point (sécurité)
+var cap_final := NAN
+var precision := 0.8            ## distance (m) au dernier point à laquelle on freine pour s'arrêter
+var _temps := 0.0
+var _fini := false
+var _bloque := 0.0              ## temps passé à pousser sans avancer (obstacle)
+
+
+func demarrer(v: Voiture, p_points: Array[Vector3], p_cap_final: float = NAN) -> void:
+	voiture = v
+	points = p_points.duplicate()
+	cap_final = p_cap_final
+	_temps = 0.0
+	_fini = false
+	voiture.commande_externe = {"gaz": 0.0, "volant": 0.0, "frein": false}
+
+
+func _physics_process(delta: float) -> void:
+	if _fini or voiture == null or points.is_empty():
+		return
+	_temps += delta
+	var pos := Vector3(voiture.physique.x, 0, voiture.physique.z)
+	# on passe au point suivant quand on en est assez près (sauf le dernier)
+	while points.size() > 1 and Vector2(points[0].x - pos.x, points[0].z - pos.z).length() < 4.0:
+		points.remove_at(0)
+	var cible := points[0]
+	var d := Vector2(cible.x - pos.x, cible.z - pos.z)
+	var dist := d.length()
+	var cap_voulu := atan2(d.x, d.y)
+	var ecart := wrapf(cap_voulu - voiture.physique.ry, -PI, PI)
+	var dernier := points.size() == 1
+	# volant : positif à droite ; un écart positif demande de tourner à gauche
+	var volant := clampf(-ecart * 2.2, -1.0, 1.0)
+	var v_cible := vitesse_croisiere
+	if absf(ecart) > 0.35:
+		v_cible = minf(v_cible, 14.0)
+	if dernier:
+		v_cible = minf(v_cible, maxf(3.0, minf(vitesse_finale, dist * 3.0)))
+	var v := voiture.vitesse_kmh()
+	var gaz := clampf((v_cible - v) * 0.12, -1.0, 0.6)
+	if dernier and dist < precision:
+		gaz = -1.0
+		volant = 0.0
+		if v < 0.3:
+			_terminer()
+			return
+	voiture.commande_externe = {"gaz": gaz, "volant": volant, "frein": false}
+	# coincé contre un obstacle (voiture garée en travers, joueur…) : au bout de 4 s, on abrège
+	_bloque = _bloque + delta if (gaz > 0.1 and v < 1.0) else 0.0
+	if _temps > delai_max or _bloque > 4.0:
+		voiture.placer(points[-1], cap_final if not is_nan(cap_final) else voiture.physique.ry)
+		_terminer()
+
+
+func _terminer() -> void:
+	_fini = true
+	voiture.commande_externe = {}
+	voiture.physique.u = 0.0
+	voiture.physique.w = 0.0
+	voiture.physique.r = 0.0
+	termine.emit()

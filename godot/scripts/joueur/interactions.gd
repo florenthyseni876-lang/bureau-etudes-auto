@@ -10,6 +10,7 @@ var cible: Interactif
 var _maintenu := 0.0
 var _en_continu := false
 var _repere: Sprite3D
+var _attente_relache := false   ## E était déjà tenu quand la cible a changé : il faut le relâcher avant d'agir
 var bruitages: Bruitages
 
 
@@ -64,6 +65,9 @@ func mettre_a_jour(oeil: Vector3, regard: Vector3, delta: float, actif: bool) ->
 	if meilleure != cible:
 		_annuler()
 		cible = meilleure
+		_attente_relache = Input.is_action_pressed("interagir")
+	if _attente_relache and not Input.is_action_pressed("interagir"):
+		_attente_relache = false
 	if cible == null:
 		_repere.visible = false
 		return {"texte": "", "progression": -1.0}
@@ -77,7 +81,7 @@ func mettre_a_jour(oeil: Vector3, regard: Vector3, delta: float, actif: bool) ->
 		return {"texte": "%s\n[color=#a8acb4]%s[/color]" % [cible.texte(), empeche], "progression": -1.0}
 	_repere.modulate = Color(1.0, 0.8, 0.3, 0.95)
 	var progression := -1.0
-	var appuye := Input.is_action_pressed("interagir")
+	var appuye := Input.is_action_pressed("interagir") and not _attente_relache
 	if cible.continu:
 		if appuye:
 			if not _en_continu:
@@ -91,10 +95,9 @@ func mettre_a_jour(oeil: Vector3, regard: Vector3, delta: float, actif: bool) ->
 			_bruit("", false)
 			if cible.relache.is_valid():
 				cible.relache.call()
-		var indic := "maintenir"
-		return {"texte": "%s %s · %s" % [touche, indic, cible.texte()], "progression": progression}
+		return {"texte": "%s maintenir · %s" % [touche, cible.texte()], "progression": progression}
 	if cible.maintien <= 0.0:
-		if Input.is_action_just_pressed("interagir"):
+		if Input.is_action_just_pressed("interagir") and not _attente_relache:
 			_executer(cible)
 		return {"texte": "%s %s" % [touche, cible.texte()], "progression": -1.0}
 	# action à maintenir
