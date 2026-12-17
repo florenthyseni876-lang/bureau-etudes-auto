@@ -33,9 +33,12 @@ const ACTIONS := {
 	"klaxon": ["Klaxon", [KEY_H], [JOY_BUTTON_RIGHT_STICK], []],
 	"menu": ["Menu", [KEY_ESCAPE], [JOY_BUTTON_START], []],
 	"performances": ["Afficher les performances", [KEY_F3], [], []],
+	"carnet": ["Carnet (argent, voitures, pièces)", [KEY_TAB], [JOY_BUTTON_BACK], []],
+	"onglet_suivant": ["Onglet suivant", [KEY_PAGEDOWN], [JOY_BUTTON_RIGHT_SHOULDER], []],
+	"onglet_precedent": ["Onglet précédent", [KEY_PAGEUP], [JOY_BUTTON_LEFT_SHOULDER], []],
 }
 ## Actions que le joueur peut réattribuer dans le menu (touche principale).
-const ACTIONS_MODIFIABLES := ["avancer", "reculer", "gauche", "droite", "frein_main", "interagir", "voiture", "vue", "courir", "klaxon"]
+const ACTIONS_MODIFIABLES := ["avancer", "reculer", "gauche", "droite", "frein_main", "interagir", "voiture", "vue", "courir", "klaxon", "carnet"]
 
 var resolution := 0
 var plein_ecran := false
@@ -129,7 +132,7 @@ func nom_touche_physique(k: int) -> String:
 		nom = OS.get_keycode_string(DisplayServer.keyboard_get_label_from_physical(k))
 	if nom == "":
 		nom = OS.get_keycode_string(k)
-	return {"Space": "Espace", "Shift": "Maj", "Escape": "Échap", "Up": "↑", "Down": "↓", "Left": "←", "Right": "→"}.get(nom, nom)
+	return {"Space": "Espace", "Shift": "Maj", "Escape": "Échap", "Tab": "Tab", "Up": "↑", "Down": "↓", "Left": "←", "Right": "→"}.get(nom, nom)
 
 
 func changer_touche(action: String, physical_keycode: int) -> void:

@@ -1,0 +1,140 @@
+'use strict';
+// Conversion des DONNÉES de la version web (référence) en fichiers JSON pour Godot : godot/donnees/*.json.
+// À relancer après toute modification des données web :   node godot/outils/extraire_donnees.js
+//
+// Méthode : le jeu web est servi en local et ouvert dans Chromium (Playwright) ; on lit les données telles que le jeu les
+// a chargées (catalogues complétés par les fichiers d'extension, champs calculés comme la capacité d'huile). Les quelques
+// constantes non exportées (emplois, capacités des stocks…) sont lues dans le source : ce sont des littéraux simples.
+// Les fonctions et les objets three.js sont ignorés : seules les données pures sont écrites.
+const path = require('path');
+const http = require('http');
+const fs = require('fs');
+const vm = require('vm');
+const { chromium } = require('playwright');
+
+const RACINE = path.resolve(__dirname, '../..');
+const SORTIE = path.resolve(__dirname, '../donnees');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+
+function serveur() {
+  return new Promise((ok) => {
+    const s = http.createServer((req, res) => {
+      const p = path.join(RACINE, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'));
+      if (!p.startsWith(RACINE) || !fs.existsSync(p) || fs.statSync(p).isDirectory()) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, { 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream' });
+      fs.createReadStream(p).pipe(res);
+    });
+    s.listen(0, '127.0.0.1', () => ok(s));
+  });
+}
+
+/* Lit le littéral `const NOM=…;` d'un fichier js/ (objet ou tableau sans appel de fonction) et l'évalue à part. */
+function litteral(fichier, nom) {
+  const src = fs.readFileSync(path.join(RACINE, 'js', fichier), 'utf8');
+  const m = new RegExp(`const ${nom}\\s*=\\s*([\\[{])`).exec(src);
+  if (!m) throw new Error(`${nom} introuvable dans ${fichier}`);
+  let i = m.index + m[0].length - 1;
+  const ouvrant = src[i];
+  const fermant = ouvrant === '{' ? '}' : ']';
+  let profondeur = 0;
+  let chaine = null;
+  const debut = i;
+  for (; i < src.length; i++) {
+    const c = src[i];
+    if (chaine) {
+      if (c === '\\') { i++; continue; }
+      if (c === chaine) chaine = null;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === '`') { chaine = c; continue; }
+    if (c === '/' && src[i + 1] === '*') { i = src.indexOf('*/', i + 2) + 1; continue; }
+    if (c === ouvrant) profondeur++;
+    else if (c === fermant && --profondeur === 0) break;
+  }
+  return vm.runInNewContext('(' + src.slice(debut, i + 1) + ')');
+}
+
+function ecrire(nom, source, donnees) {
+  const contenu = {
+    _source: source,
+    _extrait_par: 'godot/outils/extraire_donnees.js (ne pas modifier à la main : relancer le script)',
+    ...donnees,
+  };
+  fs.writeFileSync(path.join(SORTIE, nom + '.json'), JSON.stringify(contenu, null, 1) + '\n', 'utf8');
+  const taille = fs.statSync(path.join(SORTIE, nom + '.json')).size;
+  console.log(`  ${nom}.json (${(taille / 1024).toFixed(0)} Ko)`);
+}
+
+(async () => {
+  fs.mkdirSync(SORTIE, { recursive: true });
+  const s = await serveur();
+  const nav = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const page = await nav.newPage({ viewport: { width: 1280, height: 720 } });
+  page.on('pageerror', (e) => console.log('Erreur de la page :', e.message));
+  await page.goto(`http://127.0.0.1:${s.address().port}/`, { waitUntil: 'load' });
+  await page.waitForSelector('#hMeca', { state: 'visible', timeout: 60000 });
+  await new Promise((r) => setTimeout(r, 1500));
+  for (let essai = 0; essai < 4; essai++) {
+    await page.click('#hMeca');
+    const ouvert = await page.waitForFunction(() => window.__mw && window.__mw.S, null, { timeout: 45000 }).then(() => true, () => false);
+    if (ouvert) break;
+  }
+
+  /* lecture dans la page : copie « pure » (sans fonctions ni objets three.js, sans références circulaires) */
+  const d = await page.evaluate(() => {
+    const pur = (v, vus = new WeakSet()) => {
+      if (v === null || typeof v === 'number' || typeof v === 'string' || typeof v === 'boolean') return v;
+      if (typeof v !== 'object') return undefined;
+      if (vus.has(v)) return undefined;
+      if (v.isObject3D || v.isMaterial || v.isBufferGeometry || v.isVector3 || v.isColor) return undefined;
+      vus.add(v);
+      if (Array.isArray(v)) return v.map((x) => pur(x, vus)).filter((x) => x !== undefined);
+      const o = {};
+      for (const k of Object.keys(v)) {
+        const x = pur(v[k], vus);
+        if (x !== undefined) o[k] = x;
+      }
+      vus.delete(v);
+      return o;
+    };
+    const voitures = MWCARS.list.map((c) => Object.assign(pur(c), {
+      huile_l: MWCARS.oilL(c), nom_complet: MWCARS.fullName(c), libelle: MWCARS.label(c, {}),
+    }));
+    return {
+      voitures,
+      carrosseries: { defaut: pur(MWBODY.DEFAUT), familles: pur(MWBODY.FAMILLES), modeles: pur(MWBODY.MODELES), silhouettes: pur(MWBODY.SILHOUETTES) },
+      pieces: pur(MWJ.PARTS_LIST),
+      travaux: { modeles: pur(MWJ.TPL), taux_horaire: pur(MWJ.TAUX || (MWJ.noirData && MWJ.noirData.TAUX)), outils: pur(MWJ.OUTILS),
+        competences: pur(MWJ.SKILLS), noms_competences: pur(MWJ.SK_NOM), essais: pur(MWJ.ESS_NOM),
+        kilometrage_facteurs: pur(MWJ.KFAC || (MWJ.noirData && MWJ.noirData.KFAC)), inventaire_max: MWJ.INV_MAX,
+        modeles_clients: pur(MWJ.noirData && MWJ.noirData.MODELS), noms_clients: pur(MWJ.noirData && MWJ.noirData.NOMS) },
+      pannes: { pieces: pur(MWP.PD), modeles: pur(MWP.TPL), outils: pur(MWP.TOOLS), essais: pur(MWP.ESS), symptomes: pur(MWP.SYMP) },
+      tuning: { emplacements: pur(MWTUNE.SLOTS), pieces: pur(MWTUNE.LIST), peintures: pur(MWTUNE.PAINTS), films: pur(MWTUNE.WRAPS),
+        jantes: pur(MWTUNE.WHEELS), couleurs: pur(MWTUNE.COLORS), equipements: pur(MWTUNE.EQUIP), modeles: pur(MWTUNE.TPLS) },
+    };
+  });
+  await nav.close();
+  s.close();
+
+  console.log('Écriture dans godot/donnees/ :');
+  ecrire('voitures', 'js/44-meca-voitures.js (MWCARS.list ; huile_l, nom_complet et libelle calculés par MWCARS)', { voitures: d.voitures });
+  ecrire('carrosseries', 'js/44b-meca-carrosserie.js (MWBODY : DEFAUT, FAMILLES, MODELES, SILHOUETTES)', d.carrosseries);
+  ecrire('pieces', 'js/41-meca-travaux.js (MWJ.PARTS_LIST, pièces de js/51 et js/51b comprises)', { pieces: d.pieces });
+  ecrire('travaux', 'js/41-meca-travaux.js (MWJ : TPL, TAUX, OUTILS, SKILLS…)', d.travaux);
+  ecrire('pannes', 'js/51-meca-pannes.js et js/51b-meca-boites-donnees.js (MWP)', d.pannes);
+  ecrire('tuning', 'js/58-meca-tuning.js (MWTUNE)', d.tuning);
+  ecrire('emplois', 'js/42-meca-carriere.js (EMP, COMPS, DIPL, GRADES, PROMO, ING_REQ)', {
+    emplois: litteral('42-meca-carriere.js', 'EMP'),
+    competences: litteral('42-meca-carriere.js', 'COMPS'),
+    diplomes: litteral('42-meca-carriere.js', 'DIPL'),
+    grades_ingenieur: litteral('42-meca-carriere.js', 'GRADES'),
+    promotion: litteral('42-meca-carriere.js', 'PROMO'),
+    ingenieur_requis: litteral('42-meca-carriere.js', 'ING_REQ'),
+  });
+  ecrire('stock', 'js/59-meca-stock.js (CAP, NIV, NOM, FRAIS)', {
+    capacites: litteral('59-meca-stock.js', 'CAP'),
+    quantites_cibles: litteral('59-meca-stock.js', 'NIV'),
+    lieux: litteral('59-meca-stock.js', 'NOM'),
+    frais_livraison: litteral('59-meca-stock.js', 'FRAIS'),
+  });
+})().catch((e) => { console.error(e); process.exit(1); });

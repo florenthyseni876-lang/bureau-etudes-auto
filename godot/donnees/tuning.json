@@ -1,0 +1,1502 @@
+{
+ "_source": "js/58-meca-tuning.js (MWTUNE)",
+ "_extrait_par": "godot/outils/extraire_donnees.js (ne pas modifier à la main : relancer le script)",
+ "emplacements": {
+  "ecu": "Reprogrammation",
+  "adm": "Admission",
+  "exh": "Échappement sport",
+  "boost": "Suralimentation",
+  "inter": "Intercooler",
+  "clutch": "Embrayage",
+  "fly": "Volant moteur",
+  "gear": "Boîte de vitesses",
+  "lsd": "Différentiel",
+  "brakes": "Freinage",
+  "tyres": "Pneus",
+  "susp": "Suspension",
+  "arb": "Barres antiroulis",
+  "light": "Allègement",
+  "spoiler": "Aileron / becquet",
+  "front": "Pare-chocs avant",
+  "skirt": "Bas de caisse",
+  "rear": "Diffuseur arrière",
+  "arch": "Ailes élargies",
+  "hood": "Capot",
+  "tint": "Vitres teintées",
+  "hlights": "Feux avant",
+  "tlights": "Feux arrière",
+  "tips": "Échappement visible",
+  "neon": "Éclairage de plancher"
+ },
+ "pieces": [
+  {
+   "id": "ecu1",
+   "slot": "ecu",
+   "cat": "perf",
+   "nom": "Reprogrammation · stage 1",
+   "prix": 480,
+   "niv": 2,
+   "mo": 90,
+   "lieu": "sport",
+   "fx": {
+    "pw": 0.11,
+    "tq": 0.1,
+    "rel": 1.2,
+    "snd": 0.05
+   },
+   "req": null,
+   "ice": true,
+   "txt": "Nouvelle cartographie : le moteur respire mieux, un peu plus de couple dès les bas régimes.",
+   "cond": null
+  },
+  {
+   "id": "ecu2",
+   "slot": "ecu",
+   "cat": "perf",
+   "nom": "Reprogrammation · stage 2",
+   "prix": 1050,
+   "niv": 4,
+   "mo": 150,
+   "lieu": "sport",
+   "fx": {
+    "pw": 0.21,
+    "tq": 0.19,
+    "rel": 3,
+    "snd": 0.1,
+    "db": 1
+   },
+   "req": {
+    "adm": 1,
+    "exh": 1
+   },
+   "ice": true,
+   "txt": "Cartographie poussée : demande une admission et un échappement sport.",
+   "cond": null
+  },
+  {
+   "id": "ecu3",
+   "slot": "ecu",
+   "cat": "perf",
+   "nom": "Reprogrammation · stage 3",
+   "prix": 2100,
+   "niv": 6,
+   "mo": 240,
+   "lieu": "sport",
+   "fx": {
+    "pw": 0.33,
+    "tq": 0.3,
+    "rel": 7,
+    "snd": 0.15,
+    "db": 2
+   },
+   "req": {
+    "boost": 1,
+    "inter": 1,
+    "clutch": 1
+   },
+   "ice": true,
+   "txt": "Cartographie de compétition : turbo ou compresseur, intercooler et embrayage renforcé obligatoires.",
+   "cond": null
+  },
+  {
+   "id": "adm1",
+   "slot": "adm",
+   "cat": "perf",
+   "nom": "Filtre à air sport",
+   "prix": 160,
+   "niv": 1,
+   "mo": 40,
+   "lieu": "sport",
+   "fx": {
+    "pw": 0.035,
+    "snd": 0.08,
+    "db": 2
+   },
+   "req": null,
+   "ice": true,
+   "txt": "Filtre à cône : un peu plus de souffle, un bruit d’aspiration plus sec.",
+   "cond": null
+  },
+  {
+   "id": "adm2",
+   "slot": "adm",
+   "cat": "perf",
+   "nom": "Admission directe + boîte à air",
+   "prix": 420,
+   "niv": 2,
+   "mo": 75,
+   "lieu": "sport",
+   "fx": {
+    "pw": 0.06,
+    "snd": 0.15,
+    "db": 4
+   },
+   "req": null,
+   "ice": true,
+   "txt": "Admission en tube, boîte à air dédiée : gain net à haut régime.",
+   "cond": null
+  },
+  {
+   "id": "exh1",
+   "slot": "exh",
+   "cat": "perf",
+   "nom": "Silencieux sport (cat-back)",
+   "prix": 340,
+   "niv": 2,
+   "mo": 70,
+   "lieu": "sport",
+   "fx": {
+    "pw": 0.04,
+    "snd": 0.45,
+    "db": 7,
+    "dm": -4
+   },
+   "req": null,
+   "ice": true,
+   "txt": "Le son devient plus grave dès le ralenti.",
+   "cond": null
+  },
+  {
+   "id": "exh2",
+   "slot": "exh",
+   "cat": "perf",
+   "nom": "Ligne inox complète + catalyseur sport",
+   "prix": 780,
+   "niv": 3,
+   "mo": 120,
+   "lieu": "sport",
+   "fx": {
+    "pw": 0.07,
+    "snd": 0.7,
+    "db": 11,
+    "dm": -8
+   },
+   "req": null,
+   "ice": true,
+   "txt": "Moins de contre-pression, son rauque en accélération.",
+   "cond": null
+  },
+  {
+   "id": "exh3",
+   "slot": "exh",
+   "cat": "perf",
+   "nom": "Ligne racing (sans silencieux)",
+   "prix": 1350,
+   "niv": 5,
+   "mo": 150,
+   "lieu": "sport",
+   "fx": {
+    "pw": 0.1,
+    "snd": 1,
+    "db": 19,
+    "dm": -14
+   },
+   "req": null,
+   "ice": true,
+   "txt": "Le bruit d’une voiture de course. La gendarmerie et la mairie ne l’aiment pas.",
+   "cond": null
+  },
+  {
+   "id": "cmp",
+   "slot": "boost",
+   "cat": "perf",
+   "nom": "Compresseur volumétrique",
+   "prix": 1650,
+   "niv": 4,
+   "mo": 300,
+   "lieu": "sport",
+   "fx": {
+    "pw": 0.22,
+    "tq": 0.26,
+    "rel": 4,
+    "snd": 0.1
+   },
+   "req": {
+    "ecu": 1
+   },
+   "ice": true,
+   "txt": "Moteur atmosphérique seulement : de la poussée linéaire dès les bas régimes.",
+   "cond": {
+    "asp": "atmo"
+   }
+  },
+  {
+   "id": "trbk",
+   "slot": "boost",
+   "cat": "perf",
+   "nom": "Kit turbo",
+   "prix": 2900,
+   "niv": 6,
+   "mo": 480,
+   "lieu": "sport",
+   "fx": {
+    "pw": 0.42,
+    "tq": 0.45,
+    "rel": 7,
+    "snd": 0.2
+   },
+   "req": {
+    "ecu": 2
+   },
+   "ice": true,
+   "txt": "Moteur atmosphérique seulement : transforme le moteur. Stage 2 minimum.",
+   "cond": {
+    "asp": "atmo"
+   }
+  },
+  {
+   "id": "trbh",
+   "slot": "boost",
+   "cat": "perf",
+   "nom": "Turbo hybride",
+   "prix": 1500,
+   "niv": 4,
+   "mo": 240,
+   "lieu": "sport",
+   "fx": {
+    "pw": 0.13,
+    "tq": 0.14,
+    "rel": 3
+   },
+   "req": null,
+   "ice": true,
+   "txt": "Moteur turbo seulement : turbine plus grosse, plus de pression.",
+   "cond": {
+    "asp": "turbo"
+   }
+  },
+  {
+   "id": "trbg",
+   "slot": "boost",
+   "cat": "perf",
+   "nom": "Gros turbo",
+   "prix": 2600,
+   "niv": 6,
+   "mo": 420,
+   "lieu": "sport",
+   "fx": {
+    "pw": 0.26,
+    "tq": 0.22,
+    "rel": 7,
+    "snd": 0.1
+   },
+   "req": {
+    "ecu": 2
+   },
+   "ice": true,
+   "txt": "Moteur turbo seulement : le grand format, à partir du stage 2.",
+   "cond": {
+    "asp": "turbo"
+   }
+  },
+  {
+   "id": "inter",
+   "slot": "inter",
+   "cat": "perf",
+   "nom": "Intercooler grand volume",
+   "prix": 420,
+   "niv": 3,
+   "mo": 90,
+   "lieu": "sport",
+   "fx": {
+    "pw": 0.04,
+    "rel": -1.5
+   },
+   "req": null,
+   "ice": true,
+   "txt": "Air plus frais, moins de contraintes sur un moteur suralimenté.",
+   "cond": {
+    "boosted": 1
+   }
+  },
+  {
+   "id": "clt1",
+   "slot": "clutch",
+   "cat": "perf",
+   "nom": "Embrayage renforcé",
+   "prix": 560,
+   "niv": 3,
+   "mo": 180,
+   "lieu": "sport",
+   "fx": {
+    "cl": 1.7
+   },
+   "req": null,
+   "ice": true,
+   "txt": "Encaisse le couple supplémentaire sans patiner.",
+   "cond": {
+    "noev": 1
+   }
+  },
+  {
+   "id": "clt2",
+   "slot": "clutch",
+   "cat": "perf",
+   "nom": "Embrayage racing (métal fritté)",
+   "prix": 980,
+   "niv": 5,
+   "mo": 200,
+   "lieu": "sport",
+   "fx": {
+    "cl": 2.6,
+    "snd": 0.03
+   },
+   "req": null,
+   "ice": true,
+   "txt": "Pour les gros couples : sec, mordant, bruyant au ralenti.",
+   "cond": {
+    "noev": 1
+   }
+  },
+  {
+   "id": "fly",
+   "slot": "fly",
+   "cat": "perf",
+   "nom": "Volant moteur allégé",
+   "prix": 380,
+   "niv": 4,
+   "mo": 150,
+   "lieu": "sport",
+   "fx": {
+    "acc": 0.04,
+    "snd": 0.05,
+    "rel": 0.5
+   },
+   "req": null,
+   "ice": true,
+   "txt": "Le moteur monte plus vite dans les tours.",
+   "cond": {
+    "noev": 1
+   }
+  },
+  {
+   "id": "gear",
+   "slot": "gear",
+   "cat": "perf",
+   "nom": "Boîte courte (rapports rapprochés)",
+   "prix": 720,
+   "niv": 4,
+   "mo": 240,
+   "lieu": "sport",
+   "fx": {
+    "acc": 0.1,
+    "vm": -0.06
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Reprises plus vives, vitesse maxi un peu plus basse.",
+   "cond": {
+    "noev": 1
+   }
+  },
+  {
+   "id": "lsd",
+   "slot": "lsd",
+   "cat": "perf",
+   "nom": "Différentiel autobloquant",
+   "prix": 560,
+   "niv": 4,
+   "mo": 150,
+   "lieu": "sport",
+   "fx": {
+    "trac": 0.1,
+    "turn": 0.03
+   },
+   "req": null,
+   "ice": false,
+   "txt": "La puissance passe au sol, la voiture sort mieux des virages.",
+   "cond": null
+  },
+  {
+   "id": "brk1",
+   "slot": "brakes",
+   "cat": "perf",
+   "nom": "Disques rainurés + plaquettes sport",
+   "prix": 340,
+   "niv": 2,
+   "mo": 90,
+   "lieu": "sport",
+   "fx": {
+    "brk": 0.12
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Freinage plus mordant et plus résistant à la chauffe.",
+   "cond": null
+  },
+  {
+   "id": "brk2",
+   "slot": "brakes",
+   "cat": "perf",
+   "nom": "Freins gros diamètre (étriers colorés)",
+   "prix": 1100,
+   "niv": 4,
+   "mo": 150,
+   "lieu": "sport",
+   "fx": {
+    "brk": 0.32,
+    "dm": 3
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Disques de très grand diamètre, étriers à plusieurs pistons.",
+   "cond": null
+  },
+  {
+   "id": "tyr1",
+   "slot": "tyres",
+   "cat": "perf",
+   "nom": "Pneus sport",
+   "prix": 480,
+   "niv": 1,
+   "mo": 60,
+   "lieu": "both",
+   "fx": {
+    "grip": 0.1
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Gomme plus tendre, meilleure adhérence sur route sèche.",
+   "cond": null
+  },
+  {
+   "id": "tyr2",
+   "slot": "tyres",
+   "cat": "perf",
+   "nom": "Pneus semi-slicks",
+   "prix": 760,
+   "niv": 3,
+   "mo": 60,
+   "lieu": "both",
+   "fx": {
+    "grip": 0.22,
+    "rel": 1,
+    "db": 2
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Presque des pneus de course : adhérence énorme, non homologués route.",
+   "cond": {
+    "legalTyre": 1
+   }
+  },
+  {
+   "id": "sus0",
+   "slot": "susp",
+   "cat": "perf",
+   "nom": "Rabaissement (ressorts courts)",
+   "prix": 280,
+   "niv": 1,
+   "mo": 100,
+   "lieu": "both",
+   "fx": {
+    "gc": -3,
+    "turn": 0.03
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Caisse plus basse de 3 cm, centre de gravité abaissé.",
+   "cond": null
+  },
+  {
+   "id": "sus1",
+   "slot": "susp",
+   "cat": "perf",
+   "nom": "Suspension sport (ressorts + amortisseurs)",
+   "prix": 780,
+   "niv": 3,
+   "mo": 180,
+   "lieu": "both",
+   "fx": {
+    "gc": -2.5,
+    "turn": 0.07
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Amortissement ferme et caisse plus basse.",
+   "cond": null
+  },
+  {
+   "id": "sus2",
+   "slot": "susp",
+   "cat": "perf",
+   "nom": "Combinés filetés réglables",
+   "prix": 1650,
+   "niv": 4,
+   "mo": 240,
+   "lieu": "both",
+   "fx": {
+    "gc": 0,
+    "turn": 0.1,
+    "adj": 1
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Hauteur de caisse et dureté réglables : vous choisissez de −6 cm à +1 cm.",
+   "cond": null
+  },
+  {
+   "id": "sus3",
+   "slot": "susp",
+   "cat": "perf",
+   "nom": "Kit rehausse",
+   "prix": 220,
+   "niv": 1,
+   "mo": 80,
+   "lieu": "both",
+   "fx": {
+    "gc": 3,
+    "turn": -0.02
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Caisse plus haute de 3 cm, idéale en rallye ou sur mauvaises routes.",
+   "cond": null
+  },
+  {
+   "id": "arb1",
+   "slot": "arb",
+   "cat": "perf",
+   "nom": "Barre antiroulis avant",
+   "prix": 240,
+   "niv": 2,
+   "mo": 60,
+   "lieu": "both",
+   "fx": {
+    "turn": 0.03
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Moins de roulis, entrée de virage plus précise.",
+   "cond": null
+  },
+  {
+   "id": "arb2",
+   "slot": "arb",
+   "cat": "perf",
+   "nom": "Barres antiroulis avant et arrière",
+   "prix": 460,
+   "niv": 3,
+   "mo": 100,
+   "lieu": "both",
+   "fx": {
+    "turn": 0.06
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Équilibre fin de la voiture en appui.",
+   "cond": null
+  },
+  {
+   "id": "lt1",
+   "slot": "light",
+   "cat": "perf",
+   "nom": "Allègement léger (sièges arrière, insonorisant)",
+   "prix": 300,
+   "niv": 1,
+   "mo": 120,
+   "lieu": "sport",
+   "fx": {
+    "dm": -38
+   },
+   "req": null,
+   "ice": false,
+   "txt": "On enlève ce qui ne sert pas à rouler.",
+   "cond": null
+  },
+  {
+   "id": "lt2",
+   "slot": "light",
+   "cat": "perf",
+   "nom": "Allègement poussé (batterie lithium, vitres fines)",
+   "prix": 950,
+   "niv": 4,
+   "mo": 240,
+   "lieu": "sport",
+   "fx": {
+    "dm": -75
+   },
+   "req": null,
+   "ice": false,
+   "txt": "La voiture perd 75 kg.",
+   "cond": null
+  },
+  {
+   "id": "lt3",
+   "slot": "light",
+   "cat": "perf",
+   "nom": "Allègement extrême (carbone, capot et hayon)",
+   "prix": 2600,
+   "niv": 6,
+   "mo": 420,
+   "lieu": "sport",
+   "fx": {
+    "dm": -120,
+    "cap": 1
+   },
+   "req": null,
+   "ice": false,
+   "txt": "120 kg de moins : capot carbone compris.",
+   "cond": null
+  },
+  {
+   "id": "sp1",
+   "slot": "spoiler",
+   "cat": "style",
+   "nom": "Becquet de hayon",
+   "prix": 190,
+   "niv": 1,
+   "mo": 45,
+   "lieu": "style",
+   "fx": {
+    "df": 0.01
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Un petit becquet discret sur le hayon ou le coffre.",
+   "cond": null
+  },
+  {
+   "id": "sp4",
+   "slot": "spoiler",
+   "cat": "style",
+   "nom": "Ducktail (becquet relevé)",
+   "prix": 340,
+   "niv": 2,
+   "mo": 60,
+   "lieu": "style",
+   "fx": {
+    "df": 0.02
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Un bec de canard relevé à l’arrière.",
+   "cond": null
+  },
+  {
+   "id": "sp2",
+   "slot": "spoiler",
+   "cat": "style",
+   "nom": "Aileron GT",
+   "prix": 540,
+   "niv": 2,
+   "mo": 90,
+   "lieu": "style",
+   "fx": {
+    "df": 0.035,
+    "drag": 0.01
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Un aileron sur pieds, façon GT.",
+   "cond": null
+  },
+  {
+   "id": "sp3",
+   "slot": "spoiler",
+   "cat": "style",
+   "nom": "Aileron racing (grand plan)",
+   "prix": 1050,
+   "niv": 4,
+   "mo": 120,
+   "lieu": "style",
+   "fx": {
+    "df": 0.06,
+    "drag": 0.025
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Grand plan, dérives latérales : appui énorme à haute vitesse.",
+   "cond": null
+  },
+  {
+   "id": "fr1",
+   "slot": "front",
+   "cat": "style",
+   "nom": "Lame de pare-chocs avant (splitter)",
+   "prix": 320,
+   "niv": 2,
+   "mo": 90,
+   "lieu": "style",
+   "fx": {
+    "df": 0.015
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Une lèvre sous le pare-chocs.",
+   "cond": null
+  },
+  {
+   "id": "fr2",
+   "slot": "front",
+   "cat": "style",
+   "nom": "Pare-chocs avant racing + canards",
+   "prix": 780,
+   "niv": 3,
+   "mo": 150,
+   "lieu": "style",
+   "fx": {
+    "df": 0.03
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Grandes prises d’air, lame large et ailettes.",
+   "cond": null
+  },
+  {
+   "id": "sk1",
+   "slot": "skirt",
+   "cat": "style",
+   "nom": "Jupes latérales",
+   "prix": 340,
+   "niv": 2,
+   "mo": 100,
+   "lieu": "style",
+   "fx": {},
+   "req": null,
+   "ice": false,
+   "txt": "Bas de caisse plus agressifs.",
+   "cond": null
+  },
+  {
+   "id": "sk2",
+   "slot": "skirt",
+   "cat": "style",
+   "nom": "Jupes racing",
+   "prix": 620,
+   "niv": 3,
+   "mo": 120,
+   "lieu": "style",
+   "fx": {
+    "df": 0.01
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Jupes profilées avec ailette.",
+   "cond": null
+  },
+  {
+   "id": "rr1",
+   "slot": "rear",
+   "cat": "style",
+   "nom": "Diffuseur arrière",
+   "prix": 360,
+   "niv": 2,
+   "mo": 100,
+   "lieu": "style",
+   "fx": {
+    "df": 0.015
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Des ailettes sous le pare-chocs arrière.",
+   "cond": null
+  },
+  {
+   "id": "rr2",
+   "slot": "rear",
+   "cat": "style",
+   "nom": "Diffuseur racing",
+   "prix": 640,
+   "niv": 4,
+   "mo": 140,
+   "lieu": "style",
+   "fx": {
+    "df": 0.03
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Grand diffuseur à ailettes hautes.",
+   "cond": null
+  },
+  {
+   "id": "ar1",
+   "slot": "arch",
+   "cat": "style",
+   "nom": "Élargisseurs d’ailes",
+   "prix": 700,
+   "niv": 3,
+   "mo": 240,
+   "lieu": "style",
+   "fx": {
+    "wide": 0.035
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Les roues sortent un peu : look musclé.",
+   "cond": null
+  },
+  {
+   "id": "ar2",
+   "slot": "arch",
+   "cat": "style",
+   "nom": "Kit large (widebody)",
+   "prix": 2400,
+   "niv": 5,
+   "mo": 480,
+   "lieu": "style",
+   "fx": {
+    "wide": 0.07,
+    "legalBody": 1
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Ailes très larges. Impressionnant, mais pas homologué partout.",
+   "cond": null
+  },
+  {
+   "id": "hd1",
+   "slot": "hood",
+   "cat": "style",
+   "nom": "Capot à ouïes en carbone",
+   "prix": 880,
+   "niv": 3,
+   "mo": 120,
+   "lieu": "style",
+   "fx": {
+    "dm": -9,
+    "cap": 1
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Un capot léger avec ouïes d’aération.",
+   "cond": null
+  },
+  {
+   "id": "tn1",
+   "slot": "tint",
+   "cat": "style",
+   "nom": "Vitres teintées légères",
+   "prix": 90,
+   "niv": 1,
+   "mo": 60,
+   "lieu": "style",
+   "fx": {
+    "tint": 0.35
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Teinte légère, tout à fait légale.",
+   "cond": null
+  },
+  {
+   "id": "tn2",
+   "slot": "tint",
+   "cat": "style",
+   "nom": "Vitres très teintées",
+   "prix": 140,
+   "niv": 1,
+   "mo": 60,
+   "lieu": "style",
+   "fx": {
+    "tint": 0.2
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Teinte foncée : à la limite de la loi.",
+   "cond": null
+  },
+  {
+   "id": "tn3",
+   "slot": "tint",
+   "cat": "style",
+   "nom": "Vitres noires intégrales",
+   "prix": 180,
+   "niv": 1,
+   "mo": 60,
+   "lieu": "style",
+   "fx": {
+    "tint": 0.07,
+    "legalTint": 1
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Impossible de voir à l’intérieur… ni de bien voir dehors.",
+   "cond": null
+  },
+  {
+   "id": "hl1",
+   "slot": "hlights",
+   "cat": "style",
+   "nom": "Feux avant au xénon",
+   "prix": 260,
+   "niv": 1,
+   "mo": 60,
+   "lieu": "style",
+   "fx": {},
+   "req": null,
+   "ice": false,
+   "txt": "Faisceau blanc-bleu.",
+   "cond": null
+  },
+  {
+   "id": "hl2",
+   "slot": "hlights",
+   "cat": "style",
+   "nom": "Feux avant à LED + signature lumineuse",
+   "prix": 540,
+   "niv": 2,
+   "mo": 90,
+   "lieu": "style",
+   "fx": {},
+   "req": null,
+   "ice": false,
+   "txt": "Phares à LED avec liseré lumineux.",
+   "cond": null
+  },
+  {
+   "id": "tl1",
+   "slot": "tlights",
+   "cat": "style",
+   "nom": "Feux arrière fumés",
+   "prix": 210,
+   "niv": 1,
+   "mo": 50,
+   "lieu": "style",
+   "fx": {},
+   "req": null,
+   "ice": false,
+   "txt": "Verres sombres sur les feux arrière.",
+   "cond": null
+  },
+  {
+   "id": "tl2",
+   "slot": "tlights",
+   "cat": "style",
+   "nom": "Feux arrière à LED",
+   "prix": 420,
+   "niv": 2,
+   "mo": 70,
+   "lieu": "style",
+   "fx": {},
+   "req": null,
+   "ice": false,
+   "txt": "Feux à LED avec barre lumineuse.",
+   "cond": null
+  },
+  {
+   "id": "tp1",
+   "slot": "tips",
+   "cat": "style",
+   "nom": "Embout d’échappement chromé",
+   "prix": 90,
+   "niv": 1,
+   "mo": 30,
+   "lieu": "style",
+   "fx": {},
+   "req": null,
+   "ice": true,
+   "txt": "Un embout poli.",
+   "cond": null
+  },
+  {
+   "id": "tp2",
+   "slot": "tips",
+   "cat": "style",
+   "nom": "Double sortie inox",
+   "prix": 190,
+   "niv": 2,
+   "mo": 60,
+   "lieu": "style",
+   "fx": {},
+   "req": null,
+   "ice": true,
+   "txt": "Deux sorties inox.",
+   "cond": null
+  },
+  {
+   "id": "tp3",
+   "slot": "tips",
+   "cat": "style",
+   "nom": "Embouts titane brûlé",
+   "prix": 340,
+   "niv": 3,
+   "mo": 60,
+   "lieu": "style",
+   "fx": {},
+   "req": null,
+   "ice": true,
+   "txt": "Reflets bleutés de titane.",
+   "cond": null
+  },
+  {
+   "id": "tp4",
+   "slot": "tips",
+   "cat": "style",
+   "nom": "Quadruple sortie noire",
+   "prix": 260,
+   "niv": 2,
+   "mo": 90,
+   "lieu": "style",
+   "fx": {},
+   "req": null,
+   "ice": true,
+   "txt": "Quatre sorties de style compétition.",
+   "cond": null
+  },
+  {
+   "id": "nn1",
+   "slot": "neon",
+   "cat": "style",
+   "nom": "Éclairage de plancher (néons)",
+   "prix": 220,
+   "niv": 1,
+   "mo": 60,
+   "lieu": "style",
+   "fx": {
+    "legalNeon": 1
+   },
+   "req": null,
+   "ice": false,
+   "txt": "Un halo coloré sous la voiture. Amende garantie en ville.",
+   "cond": null
+  }
+ ],
+ "peintures": {
+  "brillant": {
+   "nom": "Brillante",
+   "prix": 640,
+   "niv": 2,
+   "sh": 70,
+   "sp": 4473924
+  },
+  "metal": {
+   "nom": "Métallisée",
+   "prix": 820,
+   "niv": 3,
+   "sh": 120,
+   "sp": 8947848
+  },
+  "nacre": {
+   "nom": "Nacrée",
+   "prix": 1150,
+   "niv": 4,
+   "sh": 140,
+   "sp": 11184810
+  },
+  "mat": {
+   "nom": "Mate",
+   "prix": 960,
+   "niv": 3,
+   "sh": 3,
+   "sp": 0
+  },
+  "satin": {
+   "nom": "Satinée",
+   "prix": 880,
+   "niv": 3,
+   "sh": 22,
+   "sp": 2236962
+  }
+ },
+ "films": {
+  "satin": {
+   "nom": "Film satiné (toute la voiture)",
+   "prix": 520,
+   "niv": 2,
+   "mo": 300
+  },
+  "chrome": {
+   "nom": "Film chromé",
+   "prix": 1250,
+   "niv": 4,
+   "mo": 360
+  },
+  "carbone": {
+   "nom": "Carbone (capot et toit)",
+   "prix": 420,
+   "niv": 3,
+   "mo": 180
+  },
+  "bandes": {
+   "nom": "Bandes racing",
+   "prix": 260,
+   "niv": 1,
+   "mo": 90
+  }
+ },
+ "jantes": {
+  "etoile5": {
+   "nom": "Étoile à 5 branches",
+   "base": 180
+  },
+  "multi10": {
+   "nom": "Multi-branches (10 rayons)",
+   "base": 260
+  },
+  "turbine": {
+   "nom": "Turbine",
+   "base": 320
+  },
+  "grille": {
+   "nom": "Grille (type maillage)",
+   "base": 420
+  },
+  "rally": {
+   "nom": "Rallye 4 branches",
+   "base": 240
+  },
+  "concave": {
+   "nom": "Concave profonde",
+   "base": 560
+  }
+ },
+ "couleurs": [
+  [
+   "Rouge rallye",
+   12855324
+  ],
+  [
+   "Bleu nuit",
+   2046602
+  ],
+  [
+   "Bleu électrique",
+   1997823
+  ],
+  [
+   "Vert anglais",
+   2054714
+  ],
+  [
+   "Vert acide",
+   8048672
+  ],
+  [
+   "Jaune course",
+   15777808
+  ],
+  [
+   "Orange",
+   15233052
+  ],
+  [
+   "Violet",
+   6957722
+  ],
+  [
+   "Rose",
+   14700682
+  ],
+  [
+   "Blanc",
+   15658734
+  ],
+  [
+   "Gris ciment",
+   9080468
+  ],
+  [
+   "Gris anthracite",
+   3290426
+  ],
+  [
+   "Noir",
+   1052948
+  ],
+  [
+   "Or",
+   13148208
+  ],
+  [
+   "Bronze",
+   8018490
+  ],
+  [
+   "Argent",
+   12896462
+  ]
+ ],
+ "equipements": {
+  "banc": {
+   "nom": "Banc de puissance",
+   "prix": 18000
+  },
+  "cabine": {
+   "nom": "Cabine de peinture",
+   "prix": 16000
+  }
+ },
+ "modeles": [
+  [
+   "stage1",
+   "« Un stage 1, s’il vous plaît. »",
+   "sport",
+   [
+    {
+     "k": "part",
+     "id": "ecu1"
+    }
+   ]
+  ],
+  [
+   "stage1x",
+   "« Stage 1 et un échappement sport. »",
+   "sport",
+   [
+    {
+     "k": "part",
+     "id": "exh1"
+    },
+    {
+     "k": "part",
+     "id": "ecu1"
+    }
+   ]
+  ],
+  [
+   "admexh",
+   "« Admission et échappement, surtout pour le son. »",
+   "sport",
+   [
+    {
+     "k": "part",
+     "id": "adm1"
+    },
+    {
+     "k": "part",
+     "id": "exh1"
+    }
+   ]
+  ],
+  [
+   "stage2",
+   "« Stage 2 complet : je veux de la puissance ! »",
+   "sport",
+   [
+    {
+     "k": "part",
+     "id": "adm2"
+    },
+    {
+     "k": "part",
+     "id": "exh2"
+    },
+    {
+     "k": "part",
+     "id": "ecu2"
+    }
+   ]
+  ],
+  [
+   "frpn",
+   "« Freins et pneus sport pour la route. »",
+   "sport",
+   [
+    {
+     "k": "part",
+     "id": "brk1"
+    },
+    {
+     "k": "part",
+     "id": "tyr1"
+    }
+   ]
+  ],
+  [
+   "circuit",
+   "« Préparation circuit : semi-slicks et gros freins. »",
+   "sport",
+   [
+    {
+     "k": "part",
+     "id": "tyr2"
+    },
+    {
+     "k": "part",
+     "id": "brk2"
+    }
+   ]
+  ],
+  [
+   "allege",
+   "« Allégez-la : on sort les sièges arrière. »",
+   "sport",
+   [
+    {
+     "k": "part",
+     "id": "lt1"
+    }
+   ]
+  ],
+  [
+   "boite",
+   "« Une boîte courte et un autobloquant. »",
+   "sport",
+   [
+    {
+     "k": "part",
+     "id": "gear"
+    },
+    {
+     "k": "part",
+     "id": "lsd"
+    }
+   ]
+  ],
+  [
+   "rabarb",
+   "« Un rabaissement et des barres antiroulis. »",
+   "both",
+   [
+    {
+     "k": "part",
+     "id": "sus0"
+    },
+    {
+     "k": "part",
+     "id": "arb1"
+    }
+   ]
+  ],
+  [
+   "rabjan",
+   "« Un rabaissement et des jantes de 18 pouces. »",
+   "both",
+   [
+    {
+     "k": "part",
+     "id": "sus0"
+    },
+    {
+     "k": "wheels",
+     "m": "etoile5",
+     "i": 18,
+     "c": 3816772
+    }
+   ]
+  ],
+  [
+   "suspsp",
+   "« Une suspension sport et des pneus sport. »",
+   "both",
+   [
+    {
+     "k": "part",
+     "id": "sus1"
+    },
+    {
+     "k": "part",
+     "id": "tyr1"
+    }
+   ]
+  ],
+  [
+   "mat",
+   "« Une peinture mate noire, toute la voiture. »",
+   "style",
+   [
+    {
+     "k": "paint",
+     "f": "mat",
+     "c": 1052948,
+     "c2": null
+    }
+   ]
+  ],
+  [
+   "nacre",
+   "« Une peinture nacrée bleu nuit. »",
+   "style",
+   [
+    {
+     "k": "paint",
+     "f": "nacre",
+     "c": 2046602,
+     "c2": null
+    }
+   ]
+  ],
+  [
+   "bicolore",
+   "« Bicolore : carrosserie rouge, toit noir. »",
+   "style",
+   [
+    {
+     "k": "paint",
+     "f": "brillant",
+     "c": 12855324,
+     "c2": 1052948
+    }
+   ]
+  ],
+  [
+   "bandes",
+   "« Des bandes racing sur le capot et le toit. »",
+   "style",
+   [
+    {
+     "k": "wrap",
+     "t": "bandes",
+     "c": 1052948
+    }
+   ]
+  ],
+  [
+   "vitres",
+   "« Vitres teintées et feux arrière fumés. »",
+   "style",
+   [
+    {
+     "k": "part",
+     "id": "tn1"
+    },
+    {
+     "k": "part",
+     "id": "tl1"
+    }
+   ]
+  ],
+  [
+   "kit",
+   "« Un kit carrosserie avec un aileron. »",
+   "style",
+   [
+    {
+     "k": "part",
+     "id": "fr1"
+    },
+    {
+     "k": "part",
+     "id": "sk1"
+    },
+    {
+     "k": "part",
+     "id": "sp2"
+    }
+   ]
+  ],
+  [
+   "jant",
+   "« Des jantes multi-branches et un échappement visible. »",
+   "style",
+   [
+    {
+     "k": "wheels",
+     "m": "multi10",
+     "i": 18,
+     "c": 12896462
+    },
+    {
+     "k": "part",
+     "id": "tp2"
+    }
+   ]
+  ],
+  [
+   "led",
+   "« Des feux à LED, devant et derrière. »",
+   "style",
+   [
+    {
+     "k": "part",
+     "id": "hl2"
+    },
+    {
+     "k": "part",
+     "id": "tl2"
+    }
+   ]
+  ]
+ ]
+}

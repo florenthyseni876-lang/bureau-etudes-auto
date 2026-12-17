@@ -1,0 +1,132 @@
+extends SuiteTests
+## Tests du domaine « conduite » : performances mesurées dans la vraie scène, coût de la logique, monter et descendre.
+
+
+func tests() -> Array:
+	return [
+		["Accélération 0-100 km/h", _test_acceleration],
+		["Freinage 100-0 km/h", _test_freinage],
+		["Diamètre de braquage", _test_braquage],
+		["Coût de la logique par image", _test_cout_logique],
+		["Descendre, marcher, remonter (F)", _test_monter_descendre],
+	]
+
+
+## Pied au plancher sur la rue principale : chronomètre 0-100 km/h dans la vraie scène (physique, boîte, collisions).
+func _test_acceleration() -> Array:
+	var v := jeu.voiture
+	v.placer(Vector3(-150.0, 0, Ville.VOIE), PI * 0.5)
+	v.commande_externe = {"gaz": 1.0, "volant": 0.0}
+	var t := 0.0
+	var t50 := -1.0
+	while v.vitesse_kmh() < 100.0 and t < 30.0:
+		await _images(1)
+		t += 1.0 / 60.0
+		if t50 < 0.0 and v.vitesse_kmh() >= 50.0:
+			t50 = t
+	var ecart_voie := absf(v.position.z - Ville.VOIE)
+	var ok := t > 7.0 and t < 12.0 and ecart_voie < 0.5
+	return [ok, "0-50 en %.1f s, 0-100 en %.1f s (attendu 7 à 12 s ; une compacte de 125 ch fait ≈ 9 s), écart de trajectoire %.2f m" % [t50, t, ecart_voie]]
+
+
+func _test_freinage() -> Array:
+	var v := jeu.voiture
+	v.placer(Vector3(-150.0, 0, Ville.VOIE), PI * 0.5)
+	v.physique.u = 100.0 / 3.6
+	v.commande_externe = {"gaz": -1.0, "volant": 0.0}
+	var depart := v.position.x
+	var t := 0.0
+	while v.physique.u > 0.05 and t < 10.0:
+		await _images(1)
+		t += 1.0 / 60.0
+	var d := v.position.x - depart
+	var ok := d > 34.0 and d < 50.0
+	return [ok, "100-0 km/h en %.1f m et %.1f s (attendu 34 à 50 m)" % [d, t]]
+
+
+## Volant à fond à 10 km/h, hors des rues (espace dégagé) : diamètre du cercle décrit par le centre de la voiture
+
+
+## Volant à fond à 10 km/h, hors des rues (espace dégagé) : diamètre du cercle décrit par le centre de la voiture
+## et diamètre « entre trottoirs » (roue avant extérieure), comme sur les fiches techniques.
+func _test_braquage() -> Array:
+	var v := jeu.voiture
+	v.placer(Vector3(-60.0, 0, 140.0), PI * 0.5)
+	v.physique.u = 10.0 / 3.6
+	v.commande_externe = {"gaz": 0.0, "volant": -1.0}
+	var points: Array[Vector2] = []
+	var t := 0.0
+	while t < 14.0:
+		v.commande_externe.gaz = 0.25 if v.vitesse_kmh() < 10.0 else 0.0
+		await _images(1)
+		t += 1.0 / 60.0
+		if t > 4.0:
+			points.append(Vector2(v.position.x, v.position.z))
+	var diametre := 0.0
+	for i in range(0, points.size(), 4):
+		for j in range(i + 1, points.size(), 4):
+			diametre = maxf(diametre, points[i].distance_to(points[j]))
+	# roue avant extérieure : centre de l'essieu arrière sur un rayon R_ar, roue avant à (R_ar + voie/2, empattement)
+	var p := v.physique
+	var r_centre := diametre * 0.5
+	var r_ar := sqrt(maxf(0.0, r_centre * r_centre - p.b * p.b))
+	var r_ext := Vector2(r_ar + v.carrosserie.voie * 0.5 + 0.1, p.WB).length()
+	var ok := r_ext * 2.0 > 10.0 and r_ext * 2.0 < 11.8
+	return [ok, "cercle du centre de la voiture : %.1f m de diamètre ; entre trottoirs (roue avant extérieure) : %.1f m (attendu 10 à 11,8 m ; constructeur ≈ 10,9 m)" % [diametre, r_ext * 2.0]]
+
+
+## Temps de calcul de la logique (scripts, physique, sons synthétisés) par image, sans rendu (--headless) :
+
+
+## Temps de calcul de la logique (scripts, physique, sons synthétisés) par image, sans rendu (--headless) :
+## voiture conduite dans la rue, voitures garées, ambiance. Le rendu se mesure à part (captures/performances.txt).
+func _test_cout_logique() -> Array:
+	var v := jeu.voiture
+	v.placer(Vector3(-100.0, 0, Ville.VOIE), PI * 0.5)
+	v.commande_externe = {"gaz": 0.6, "volant": 0.0}
+	await _images(30)
+	# temps réel mesuré autour des images (avec --fixed-fps, les moniteurs de temps de Godot ne sont pas fiables)
+	var n := 300
+	var debut := Time.get_ticks_usec()
+	await _images(n)
+	var ms_image := (Time.get_ticks_usec() - debut) / 1000.0 / n
+	var memoire := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
+	var ok := ms_image < 8.0
+	return [ok, "%.2f ms par image pour toute la logique (scripts, physique, sons synthétisés ; budget 8 ms) ; mémoire %.0f Mo ; %d objets, %d nœuds" % [
+		ms_image, memoire, Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_NODE_COUNT)]]
+
+
+# ═══════════ À pied, garage, pont ═══════════
+
+## Appuie sur une action pendant une image (comme une vraie touche).
+
+
+func _test_monter_descendre() -> Array:
+	var v := jeu.voiture
+	v.placer(Vector3(31.0, 0, -12.0), PI)
+	await _images(5)
+	await _appuyer("voiture")
+	if jeu.mode != "pieton":
+		return [false, "F n'a pas fait descendre le joueur"]
+	var sortie := jeu.pieton.global_position
+	var ecart_portiere := Vector2(sortie.x - v.position.x, sortie.z - v.position.z).length()
+	# marche 1 s vers l'avant (dos à la voiture : on s'éloigne), puis demi-tour et retour
+	jeu.pieton.regarder(sortie + (sortie - v.position) * Vector3(1, 0, 1) + Vector3(0, 1.65, 0))
+	jeu.pieton.commande_externe = {"avant": 1.0}
+	await _images(60)
+	jeu.pieton.commande_externe = {}
+	await _images(10)
+	var marche := Vector2(jeu.pieton.global_position.x - sortie.x, jeu.pieton.global_position.z - sortie.z).length()
+	jeu.pieton.commande_externe = {"avant": -1.0}
+	await _images(60)
+	jeu.pieton.commande_externe = {}
+	await _images(10)
+	var proche := jeu.voiture_proche() == v
+	await _appuyer("voiture")
+	var remonte := jeu.mode == "volant" and jeu.voiture_conduite == v
+	var ok := ecart_portiere > 1.0 and ecart_portiere < 2.0 and marche > 2.7 and marche < 3.6 and proche and remonte
+	return [ok, "sortie côté conducteur à %.2f m du centre ; 1 s de marche = %.2f m (3,3 m/s attendus) ; voiture proposée : %s ; remonté : %s" % [
+		ecart_portiere, marche, "oui" if proche else "non", "oui" if remonte else "non"]]
+
+
+## La voiture entre au garage par la grande porte (pilotée, en ligne droite), s'arrête sur le pont ;

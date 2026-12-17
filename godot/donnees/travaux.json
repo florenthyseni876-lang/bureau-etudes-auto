@@ -1,0 +1,812 @@
+{
+ "_source": "js/41-meca-travaux.js (MWJ : TPL, TAUX, OUTILS, SKILLS…)",
+ "_extrait_par": "godot/outils/extraire_donnees.js (ne pas modifier à la main : relancer le script)",
+ "modeles": [
+  [
+   "vidange",
+   "Vidange",
+   [
+    "huile",
+    "filtre_huile"
+   ],
+   4
+  ],
+  [
+   "essuie",
+   "Remplacement des essuie-glaces",
+   [
+    "essuie"
+   ],
+   2
+  ],
+  [
+   "ampoule",
+   "Remplacement d'une ampoule",
+   [
+    "ampoules"
+   ],
+   2
+  ],
+  [
+   "pneus",
+   "Changement des 4 pneus",
+   [
+    "pneus"
+   ],
+   2
+  ],
+  [
+   "batterie",
+   "Remplacement de la batterie",
+   [
+    "batterie"
+   ],
+   1.5
+  ],
+  [
+   "filtres",
+   "Filtres à air et d'habitacle",
+   [
+    "filtre_air",
+    "filtre_hab"
+   ],
+   2
+  ],
+  [
+   "revision",
+   "Révision d'entretien",
+   [
+    "huile",
+    "filtre_huile",
+    "filtre_air",
+    "filtre_hab"
+   ],
+   2.5
+  ],
+  [
+   "plaq_av",
+   "Plaquettes de frein avant",
+   [
+    "plaq_av"
+   ],
+   2
+  ],
+  [
+   "plaq_ar",
+   "Plaquettes de frein arrière",
+   [
+    "plaq_ar"
+   ],
+   1
+  ],
+  [
+   "frein_av",
+   "Freinage avant complet (plaquettes et disques)",
+   [
+    "plaq_av",
+    "disq_av"
+   ],
+   1.5
+  ],
+  [
+   "liquide",
+   "Purge du liquide de frein",
+   [
+    "liquide_frein"
+   ],
+   1
+  ],
+  [
+   "bougies",
+   "Remplacement des bougies",
+   [
+    "bougies"
+   ],
+   1.5
+  ],
+  [
+   "cr_acc",
+   "Courroie d'accessoires",
+   [
+    "courroie_acc"
+   ],
+   1
+  ],
+  [
+   "rev_c",
+   "Révision complète",
+   [
+    "huile",
+    "filtre_huile",
+    "filtre_air",
+    "filtre_hab",
+    "bougies",
+    "liquide_frein"
+   ],
+   1.5
+  ],
+  [
+   "distri",
+   "Kit de distribution",
+   [
+    "courroie_dist"
+   ],
+   1
+  ],
+  [
+   "embr",
+   "Remplacement de l'embrayage",
+   [
+    "embrayage"
+   ],
+   0.8
+  ],
+  [
+   "amort",
+   "Amortisseurs avant",
+   [
+    "amort"
+   ],
+   1
+  ],
+  [
+   "alt",
+   "Remplacement de l'alternateur",
+   [
+    "alternateur"
+   ],
+   0.8
+  ],
+  [
+   "dem",
+   "Remplacement du démarreur",
+   [
+    "demarreur"
+   ],
+   0.8
+  ],
+  [
+   "sonde",
+   "Sonde lambda",
+   [
+    "sonde_lambda"
+   ],
+   0.8
+  ],
+  [
+   "thermo",
+   "Remplacement du thermostat",
+   [
+    "thermostat"
+   ],
+   0.8
+  ],
+  [
+   "pompe_eau",
+   "Remplacement de la pompe à eau",
+   [
+    "pompe_eau"
+   ],
+   0.6
+  ],
+  [
+   "bobines",
+   "Bobines d'allumage",
+   [
+    "bobines"
+   ],
+   0.8
+  ],
+  [
+   "egr",
+   "Remplacement de la vanne EGR",
+   [
+    "vanne_egr"
+   ],
+   0.6
+  ],
+  [
+   "rotules",
+   "Rotules de suspension",
+   [
+    "rotule"
+   ],
+   0.8
+  ],
+  [
+   "roulement",
+   "Roulement de roue",
+   [
+    "roulement"
+   ],
+   0.8
+  ],
+  [
+   "gazole",
+   "Filtre à gazole",
+   [
+    "filtre_gazole"
+   ],
+   0.9
+  ],
+  [
+   "radiateur",
+   "Remplacement du radiateur",
+   [
+    "radiateur"
+   ],
+   0.5
+  ],
+  [
+   "cata",
+   "Remplacement du catalyseur",
+   [
+    "catalyseur"
+   ],
+   0.4
+  ],
+  [
+   "joint_cc",
+   "Joint de cache-culbuteurs",
+   [
+    "joint_cc"
+   ],
+   0.5
+  ],
+  [
+   "durites",
+   "Durites de refroidissement",
+   [
+    "durite"
+   ],
+   0.6
+  ],
+  [
+   "vid_boite",
+   "Vidange de la boîte de vitesses",
+   [
+    "huile_boite"
+   ],
+   0.9
+  ],
+  [
+   "vid_boite_auto",
+   "Vidange de boîte automatique avec filtre",
+   [
+    "huile_boite",
+    "filtre_boite"
+   ],
+   0.7
+  ],
+  [
+   "supp_boite",
+   "Support de boîte de vitesses",
+   [
+    "support_boite"
+   ],
+   0.5
+  ],
+  [
+   "cables_boite",
+   "Câbles de commande de boîte",
+   [
+    "cables_boite"
+   ],
+   0.5
+  ],
+  [
+   "soufflets",
+   "Soufflets de cardan",
+   [
+    "soufflet_cardan"
+   ],
+   0.5
+  ],
+  [
+   "spi_boite",
+   "Fuite de boîte : joint spi de sortie",
+   [
+    "joint_spi_boite"
+   ],
+   0.5
+  ]
+ ],
+ "taux_horaire": {
+  "garage1": 62,
+  "garage2": 88,
+  "garage3": 118,
+  "garage4": 155,
+  "garage5": 70,
+  "garage6": 96,
+  "garage7": 125,
+  "tune1": 110,
+  "tune2": 98,
+  "garage9": 82,
+  "garage8": 74,
+  "garage10": 66,
+  "garage11": 88
+ },
+ "outils": {
+  "cles": {
+   "nom": "Jeu de clés et douilles",
+   "prix": 0
+  },
+  "cle_dyn": {
+   "nom": "Clé dynamométrique",
+   "prix": 85
+  },
+  "valise": {
+   "nom": "Valise de diagnostic",
+   "prix": 220
+  }
+ },
+ "competences": [
+  "entretien",
+  "freinage",
+  "liaison",
+  "moteur",
+  "transmission",
+  "electricite",
+  "diagnostic"
+ ],
+ "noms_competences": {
+  "entretien": "Entretien",
+  "freinage": "Freinage",
+  "liaison": "Liaison au sol",
+  "moteur": "Moteur",
+  "transmission": "Transmission",
+  "electricite": "Électricité",
+  "diagnostic": "Diagnostic"
+ },
+ "essais": {
+  "demarrage": "Au démarrage",
+  "froid": "À froid",
+  "ralenti": "Au ralenti",
+  "accel": "En accélération",
+  "vitesse": "À vitesse stabilisée",
+  "chaud": "Moteur chaud",
+  "frein": "Au freinage",
+  "virage": "En virage",
+  "bosses": "Sur les bosses"
+ },
+ "kilometrage_facteurs": {
+  "citadine": 1,
+  "berline": 1.2,
+  "utilitaire": 1.2,
+  "suv": 1.5,
+  "sport": 2.2
+ },
+ "inventaire_max": 12,
+ "modeles_clients": {
+  "garage1": [
+   [
+    "Renault",
+    "Clio IV 1.5 dCi 90",
+    "citadine",
+    "clio4"
+   ],
+   [
+    "Peugeot",
+    "208 I 1.2 VTi 82",
+    "citadine",
+    "p208"
+   ],
+   [
+    "Peugeot",
+    "308 II 1.2 PureTech 110",
+    "berline",
+    "p308"
+   ],
+   [
+    "Citroën",
+    "C3 II 1.2 PureTech 82",
+    "citadine",
+    "c3"
+   ],
+   [
+    "Dacia",
+    "Sandero II 0.9 TCe 90",
+    "citadine",
+    "sandero"
+   ],
+   [
+    "Renault",
+    "Mégane III 1.5 dCi 110",
+    "berline",
+    "megane3"
+   ],
+   [
+    "Volkswagen",
+    "Golf VII 1.6 TDI 105",
+    "berline",
+    "golf7"
+   ],
+   [
+    "Toyota",
+    "Yaris III 1.33 VVT-i 100",
+    "citadine",
+    "yaris3"
+   ],
+   [
+    "Ford",
+    "Fiesta VII 1.0 EcoBoost 100",
+    "citadine",
+    "fiesta7"
+   ],
+   [
+    "Opel",
+    "Corsa F 1.2 Turbo 100",
+    "citadine",
+    "corsa6"
+   ],
+   [
+    "Renault",
+    "Kangoo II 1.5 dCi 90",
+    "utilitaire",
+    "kangoo2"
+   ],
+   [
+    "Peugeot",
+    "Partner II 1.6 HDi 92",
+    "utilitaire",
+    "partner2"
+   ],
+   [
+    "Fiat",
+    "500 II 1.2 8V 69",
+    "citadine",
+    "fiat500"
+   ],
+   [
+    "Peugeot",
+    "206 1.4 HDi 70",
+    "citadine",
+    "p206"
+   ],
+   [
+    "Citroën",
+    "C1 II 1.0 VVT-i 72",
+    "citadine",
+    "c1"
+   ],
+   [
+    "Dacia",
+    "Spring Moteur électrique 33 kW",
+    "citadine",
+    "spring"
+   ],
+   [
+    "Škoda",
+    "Fabia IV 1.0 TSI 95",
+    "citadine",
+    "fabia4"
+   ],
+   [
+    "Dacia",
+    "Jogger 1.0 TSI 95",
+    "berline",
+    "jogger"
+   ],
+   [
+    "Volkswagen",
+    "Golf IV 1.9 TDI 110",
+    "berline",
+    "golf4"
+   ],
+   [
+    "Renault",
+    "Twingo II 1.2 16V 75",
+    "citadine",
+    "twingo2"
+   ],
+   [
+    "Peugeot",
+    "301 1.2 PureTech 82",
+    "berline",
+    "p301"
+   ],
+   [
+    "Dacia",
+    "Logan III 0.9 TCe 90",
+    "berline",
+    "logan3"
+   ]
+  ],
+  "garage2": [
+   [
+    "Renault",
+    "Clio V 1.0 TCe 100",
+    "citadine",
+    "clio5"
+   ],
+   [
+    "Renault",
+    "Captur II 1.3 TCe 140",
+    "suv",
+    "captur2"
+   ],
+   [
+    "Peugeot",
+    "3008 II 1.5 BlueHDi 130",
+    "suv",
+    "p3008"
+   ],
+   [
+    "Ford",
+    "Focus IV 1.0 EcoBoost 125",
+    "berline",
+    "focus4"
+   ],
+   [
+    "Volkswagen",
+    "Tiguan II 2.0 TDI 150",
+    "suv",
+    "tiguan2"
+   ],
+   [
+    "Škoda",
+    "Octavia Combi IV 1.5 TSI 150",
+    "berline",
+    "octavia4"
+   ],
+   [
+    "Dacia",
+    "Duster II 1.5 Blue dCi 115",
+    "suv",
+    "duster2"
+   ],
+   [
+    "Renault",
+    "Zoe II R135 électrique 100 kW",
+    "citadine",
+    "zoe"
+   ],
+   [
+    "Citroën",
+    "Berlingo III 1.5 BlueHDi 130",
+    "utilitaire",
+    "berlingo3"
+   ],
+   [
+    "Volkswagen",
+    "Polo VI 1.0 TSI 95",
+    "citadine",
+    "polo6"
+   ],
+   [
+    "Peugeot",
+    "2008 II 1.2 PureTech 110",
+    "suv",
+    "p2008"
+   ],
+   [
+    "Nissan",
+    "Qashqai III 1.3 TCe 140",
+    "suv",
+    "qashqai3"
+   ],
+   [
+    "Peugeot",
+    "e-208 Moteur électrique 100 kW",
+    "citadine",
+    "e208"
+   ],
+   [
+    "Peugeot",
+    "508 II 1.5 BlueHDi 130",
+    "berline",
+    "p508"
+   ],
+   [
+    "Renault",
+    "Trafic III 2.0 dCi 145",
+    "utilitaire",
+    "trafic3"
+   ],
+   [
+    "Volkswagen",
+    "Passat B8 2.0 TDI 150",
+    "berline",
+    "passat8"
+   ],
+   [
+    "Volkswagen",
+    "Passat Variant B8 2.0 TDI 150",
+    "berline",
+    "passat8sw"
+   ]
+  ],
+  "garage3": [
+   [
+    "BMW",
+    "Série 3 G20 2.0 d 190 (B47)",
+    "berline",
+    "bmw320d"
+   ],
+   [
+    "Mercedes-Benz",
+    "Classe C W205 2.1 220 d (OM651)",
+    "berline",
+    "c220d"
+   ],
+   [
+    "Audi",
+    "A4 B9 2.0 TFSI 190",
+    "berline",
+    "a4b9"
+   ],
+   [
+    "Volvo",
+    "XC60 II 2.0 D4 190",
+    "suv",
+    "xc60"
+   ],
+   [
+    "Audi",
+    "A6 C8 3.0 V6 TDI 231",
+    "berline",
+    "a6c8"
+   ],
+   [
+    "Mercedes-Benz",
+    "Classe A W177 1.3 turbo 163",
+    "berline",
+    "classea"
+   ],
+   [
+    "Audi",
+    "A3 Sportback 8Y 1.5 TSI 150",
+    "berline",
+    "a3_8y"
+   ],
+   [
+    "Tesla",
+    "Model 3 Propulsion électrique 208 kW",
+    "berline",
+    "model3"
+   ],
+   [
+    "BMW",
+    "Série 5 G30 2.0 d 190 (B47)",
+    "berline",
+    "bmw520d"
+   ],
+   [
+    "BMW",
+    "Série 5 Touring G31 2.0 d 190 (B47)",
+    "berline",
+    "bmw520dt"
+   ],
+   [
+    "Mercedes-Benz",
+    "Classe E W213 2.1 220 d (OM651)",
+    "berline",
+    "classe_e"
+   ],
+   [
+    "Mercedes-Benz",
+    "Classe E Break S213 2.1 220 d (OM651)",
+    "berline",
+    "classe_e_break"
+   ],
+   [
+    "BMW",
+    "Série 7 G11 3.0 V6 TDI 231",
+    "berline",
+    "serie7"
+   ],
+   [
+    "Mercedes-Benz",
+    "Classe S W222 3.0 V6 TDI 231",
+    "berline",
+    "classe_s"
+   ],
+   [
+    "Audi",
+    "A8 D5 3.0 V6 TDI 231",
+    "berline",
+    "a8d5"
+   ]
+  ],
+  "garage4": [
+   [
+    "Porsche",
+    "911 Carrera 992 3.0 flat-6 biturbo 385",
+    "sport",
+    "p911"
+   ],
+   [
+    "Alpine",
+    "A110 1.8 turbo 252",
+    "sport",
+    "a110"
+   ],
+   [
+    "Audi",
+    "RS3 Sportback 8Y 2.5 TFSI 400",
+    "sport",
+    "rs3"
+   ],
+   [
+    "BMW",
+    "M3 G80 3.0 biturbo 480 (S58)",
+    "sport",
+    "m3g80"
+   ],
+   [
+    "Renault",
+    "Mégane RS III 2.0 turbo 265",
+    "sport",
+    "meganers"
+   ],
+   [
+    "Volkswagen",
+    "Golf GTI Performance VII 2.0 TSI 245",
+    "sport",
+    "golfgti"
+   ],
+   [
+    "Ford",
+    "Mustang GT S550 5.0 V8 450",
+    "sport",
+    "mustang"
+   ],
+   [
+    "Porsche",
+    "718 Cayman 982 2.0 flat-4 turbo 300",
+    "sport",
+    "cayman"
+   ],
+   [
+    "Toyota",
+    "GR Yaris 1.6 turbo 261",
+    "sport",
+    "gryaris"
+   ],
+   [
+    "Lamborghini",
+    "Huracán LP610-4 5.2 V10 610",
+    "sport",
+    "huracan"
+   ],
+   [
+    "Mazda",
+    "MX-5 ND 2.0 atmo 184",
+    "sport",
+    "mx5nd"
+   ],
+   [
+    "Toyota",
+    "GR86 2.4 flat-4 235",
+    "sport",
+    "gr86"
+   ]
+  ],
+  "garage6": [],
+  "garage7": [],
+  "tune1": [],
+  "tune2": []
+ },
+ "noms_clients": [
+  "Dupuis",
+  "Lambert",
+  "Moreau",
+  "Fabre",
+  "Garnier",
+  "Roux",
+  "Lefèvre",
+  "Marchand",
+  "Perrin",
+  "Collet",
+  "Benoît",
+  "Masson",
+  "Vidal",
+  "Carpentier",
+  "Girard",
+  "Noël",
+  "Blanc",
+  "Rey",
+  "Barre",
+  "Colin"
+ ]
+}

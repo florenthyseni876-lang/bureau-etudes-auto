@@ -1,18 +1,18 @@
-# Prototype Godot (dossier godot/) : tests automatiques, puis exports Windows et Linux déposés en artefacts téléchargeables.
-# Déclenché par un push sur la branche prototype-godot, ou à la main (onglet Actions → « Prototype Godot » → Run workflow).
+# Jeu Godot (dossier godot/) : tous les tests automatiques, puis exports Windows et Linux déposés en artefacts téléchargeables.
+# Déclenché par un push sur la branche d'intégration godot (ou prototype-godot), ou à la main (onglet Actions → Run workflow).
 # Godot 4.7.2 et ses modèles d'export viennent des releases officielles GitHub ; leurs empreintes SHA-512 sont vérifiées.
 name: Prototype Godot
 
 on:
   push:
-    branches: [prototype-godot]
+    branches: [godot, prototype-godot]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: prototype-godot
+  group: godot-${{ github.ref_name }}
   cancel-in-progress: true
 
 env:

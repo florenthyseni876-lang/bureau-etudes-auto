@@ -1,0 +1,1446 @@
+{
+ "_source": "js/44b-meca-carrosserie.js (MWBODY : DEFAUT, FAMILLES, MODELES, SILHOUETTES)",
+ "_extrait_par": "godot/outils/extraire_donnees.js (ne pas modifier à la main : relancer le script)",
+ "defaut": {
+  "uc": 0.275,
+  "uf": 0.465,
+  "ur": 0.745,
+  "ub": 0.955,
+  "hn": 0.55,
+  "hb": 0.645,
+  "hd": 0.665,
+  "rb": 0.35,
+  "fb": 0.46,
+  "pill": [
+   0.5
+  ],
+  "cp": 0.04,
+  "roofW": 0.8,
+  "nF": 2.5,
+  "nR": 3.2,
+  "eF": 0.34,
+  "eR": 0.26,
+  "nezBas": 0.02,
+  "capot": 1.9,
+  "descend": 0,
+  "cintre": 0.055,
+  "epaule": 0.1,
+  "ailes": 0.014,
+  "taille": 0,
+  "bombe": 0.008,
+  "tuck": 0.07,
+  "arete": 0.035,
+  "bombeToit": 0.042,
+  "deckDrop": 0.03,
+  "rampe": 0.3,
+  "custode": 0.12,
+  "visage": "std",
+  "queue": "barre"
+ },
+ "familles": {
+  "hatch": {
+   "custode": 0.4,
+   "uc": 0.29,
+   "uf": 0.475,
+   "ur": 0.865,
+   "ub": 0.965,
+   "hn": 0.545,
+   "hb": 0.655,
+   "hd": 0.675,
+   "rb": 0.42,
+   "fb": 0.4,
+   "pill": [
+    0.5
+   ],
+   "cp": 0.03,
+   "roofW": 0.8,
+   "descend": 0.03,
+   "capot": 2,
+   "eR": 0.16,
+   "nR": 3.4
+  },
+  "mini": {
+   "custode": 0.3,
+   "uc": 0.235,
+   "uf": 0.43,
+   "ur": 0.88,
+   "ub": 0.98,
+   "hn": 0.52,
+   "hb": 0.64,
+   "hd": 0.65,
+   "rb": 0.55,
+   "fb": 0.42,
+   "pill": [],
+   "cp": 0.04,
+   "roofW": 0.82,
+   "nF": 2.2,
+   "nR": 2.6,
+   "eR": 0.14,
+   "visage": "rond",
+   "capot": 2.5
+  },
+  "sedan": {
+   "custode": 0.1,
+   "uc": 0.315,
+   "uf": 0.452,
+   "ur": 0.715,
+   "ub": 0.87,
+   "hn": 0.565,
+   "hb": 0.655,
+   "hd": 0.685,
+   "rb": 0.4,
+   "fb": 0.34,
+   "pill": [
+    0.535
+   ],
+   "cp": 0.06,
+   "roofW": 0.8,
+   "eR": 0.16,
+   "nR": 4,
+   "deckDrop": 0,
+   "rampe": 0.1
+  },
+  "wagon": {
+   "custode": 0.16,
+   "uc": 0.32,
+   "uf": 0.462,
+   "ur": 0.915,
+   "ub": 0.985,
+   "hn": 0.565,
+   "hb": 0.655,
+   "hd": 0.68,
+   "rb": 0.8,
+   "fb": 0.36,
+   "pill": [
+    0.535,
+    0.79
+   ],
+   "cp": 0.02,
+   "roofW": 0.82,
+   "eR": 0.12,
+   "nR": 4,
+   "deckDrop": 0
+  },
+  "suv": {
+   "custode": 0.24,
+   "uc": 0.29,
+   "uf": 0.455,
+   "ur": 0.895,
+   "ub": 0.975,
+   "hn": 0.62,
+   "hb": 0.69,
+   "hd": 0.7,
+   "rb": 0.7,
+   "fb": 0.4,
+   "pill": [
+    0.5,
+    0.75
+   ],
+   "cp": 0.03,
+   "roofW": 0.8,
+   "visage": "suv",
+   "cintre": 0.04,
+   "eR": 0.14,
+   "nR": 3.4
+  },
+  "van": {
+   "uc": 0.2,
+   "uf": 0.37,
+   "ur": 0.93,
+   "ub": 0.995,
+   "hn": 0.5,
+   "hb": 0.575,
+   "hd": 0.6,
+   "rb": 0.9,
+   "fb": 0.42,
+   "pill": [
+    0.5
+   ],
+   "cp": 0.03,
+   "roofW": 0.84,
+   "visage": "utilitaire",
+   "queue": "verticale",
+   "nF": 3,
+   "nR": 3.4,
+   "cintre": 0.03
+  },
+  "coupe": {
+   "uc": 0.32,
+   "uf": 0.5,
+   "ur": 0.76,
+   "ub": 0.95,
+   "hn": 0.47,
+   "hb": 0.615,
+   "hd": 0.63,
+   "rb": 0.3,
+   "fb": 0.4,
+   "pill": [],
+   "cp": 0.12,
+   "roofW": 0.76,
+   "visage": "sport"
+  },
+  "mid": {
+   "uc": 0.32,
+   "uf": 0.5,
+   "ur": 0.63,
+   "ub": 0.72,
+   "hn": 0.47,
+   "hb": 0.6,
+   "hd": 0.575,
+   "rb": 0.4,
+   "fb": 0.46,
+   "pill": [],
+   "cp": 0.12,
+   "roofW": 0.76,
+   "lidR": 0.945,
+   "visage": "sport",
+   "queue": "enveloppe",
+   "cintre": 0.08,
+   "ailes": 0.02
+  },
+  "rear": {
+   "uc": 0.33,
+   "uf": 0.52,
+   "ur": 0.62,
+   "ub": 0.8,
+   "hn": 0.53,
+   "hb": 0.6,
+   "hd": 0.585,
+   "rb": 0.3,
+   "fb": 0.46,
+   "pill": [],
+   "cp": 0.12,
+   "roofW": 0.78,
+   "lidR": 0.935,
+   "visage": "rond",
+   "queue": "rond",
+   "cintre": 0.07,
+   "ailes": 0.02
+  }
+ },
+ "modeles": {
+  "clio4": {
+   "visage": "std",
+   "queue": "enveloppe",
+   "uc": 0.285,
+   "uf": 0.465,
+   "ur": 0.82,
+   "ub": 0.95,
+   "hb": 0.66,
+   "hd": 0.69,
+   "rb": 0.32,
+   "hn": 0.53
+  },
+  "clio5": {
+   "calandre": {
+    "w": 0.42,
+    "h": 0.09
+   },
+   "capot": 2.6,
+   "bombe": 0.02,
+   "embleme": "losange",
+   "ailes": 0.024,
+   "cBas": 0.11,
+   "poigneesAr": false,
+   "visage": "pointu",
+   "queue": "c",
+   "uc": 0.295,
+   "uf": 0.475,
+   "ur": 0.83,
+   "ub": 0.955,
+   "hb": 0.65,
+   "hd": 0.675,
+   "rb": 0.34,
+   "hn": 0.535
+  },
+  "p208": {
+   "visage": "pointu",
+   "queue": "griffes",
+   "uc": 0.28,
+   "uf": 0.465,
+   "ur": 0.855,
+   "ub": 0.966,
+   "hb": 0.665,
+   "hn": 0.55,
+   "roofW": 0.78,
+   "rb": 0.44
+  },
+  "p308": {
+   "lampe": {
+    "h": 0.07,
+    "mont": 0.055,
+    "tour": 0.24
+   },
+   "crocs": 0.15,
+   "calandre": {
+    "w": 0.5,
+    "h": 0.14,
+    "evase": 1.2,
+    "barres": 4
+   },
+   "visage": "pointu",
+   "queue": "griffes",
+   "uc": 0.3,
+   "uf": 0.485,
+   "ur": 0.86,
+   "ub": 0.965,
+   "rb": 0.4,
+   "hb": 0.645,
+   "hn": 0.54
+  },
+  "c3": {
+   "airbump": true,
+   "visage": "rond",
+   "queue": "barre",
+   "uc": 0.28,
+   "uf": 0.46,
+   "ur": 0.87,
+   "ub": 0.97,
+   "rb": 0.58,
+   "hb": 0.675,
+   "hn": 0.55,
+   "roofW": 0.85,
+   "lampe": {
+    "h": 0.09
+   }
+  },
+  "sandero": {
+   "visage": "std",
+   "queue": "barre",
+   "uc": 0.29,
+   "uf": 0.465,
+   "ur": 0.875,
+   "ub": 0.97,
+   "rb": 0.55,
+   "hb": 0.665,
+   "roofW": 0.83
+  },
+  "megane3": {
+   "visage": "std",
+   "queue": "enveloppe",
+   "uc": 0.28,
+   "uf": 0.475,
+   "ur": 0.83,
+   "ub": 0.95,
+   "rb": 0.32,
+   "hb": 0.66
+  },
+  "golf7": {
+   "feuXi": 0.3,
+   "calandre": {
+    "w": 0.4,
+    "h": 0.05,
+    "barres": 2
+   },
+   "lampe": {
+    "xi": 0.36,
+    "xo": 0.97,
+    "h": 0.1,
+    "mont": 0,
+    "tour": 0.14
+   },
+   "joncNoir": true,
+   "custode": 0.56,
+   "visage": "std",
+   "queue": "barre",
+   "uc": 0.29,
+   "uf": 0.475,
+   "ur": 0.88,
+   "ub": 0.968,
+   "rb": 0.46,
+   "hb": 0.655,
+   "hd": 0.685,
+   "roofW": 0.82,
+   "descend": 0.02,
+   "hn": 0.545
+  },
+  "polo6": {
+   "uc": 0.285,
+   "uf": 0.465,
+   "ur": 0.885,
+   "ub": 0.972,
+   "rb": 0.52,
+   "hb": 0.66,
+   "hd": 0.69,
+   "hn": 0.555
+  },
+  "fabia4": {
+   "uc": 0.29,
+   "uf": 0.47,
+   "ur": 0.87,
+   "ub": 0.965,
+   "rb": 0.44,
+   "hb": 0.65
+  },
+  "yaris3": {
+   "uc": 0.25,
+   "uf": 0.45,
+   "ur": 0.87,
+   "ub": 0.975,
+   "visage": "pointu",
+   "calandre": {
+    "w": 0.36,
+    "h": 0.05,
+    "barres": 1
+   },
+   "rb": 0.55,
+   "hb": 0.665
+  },
+  "fiesta7": {
+   "visage": "std",
+   "queue": "barre",
+   "uc": 0.28,
+   "uf": 0.47,
+   "ur": 0.85,
+   "ub": 0.96,
+   "rb": 0.4,
+   "hb": 0.65
+  },
+  "corsa6": {
+   "visage": "pointu",
+   "queue": "barre",
+   "uc": 0.28,
+   "uf": 0.475,
+   "ur": 0.83,
+   "ub": 0.955,
+   "rb": 0.32,
+   "hb": 0.645,
+   "hn": 0.55
+  },
+  "e208": {
+   "uc": 0.3,
+   "uf": 0.485,
+   "ur": 0.835,
+   "ub": 0.958,
+   "hb": 0.655,
+   "hn": 0.555,
+   "rb": 0.34,
+   "visage": "pointu",
+   "queue": "griffes"
+  },
+  "zoe": {
+   "visage": "ferme",
+   "queue": "barre",
+   "uc": 0.27,
+   "uf": 0.46,
+   "ur": 0.86,
+   "ub": 0.965,
+   "rb": 0.5,
+   "hb": 0.66
+  },
+  "kangoo2": {
+   "uc": 0.2,
+   "uf": 0.37,
+   "lampe": {
+    "h": 0.17
+   }
+  },
+  "partner2": {
+   "uc": 0.21,
+   "uf": 0.375,
+   "lampe": {
+    "h": 0.15
+   }
+  },
+  "fiat500": {
+   "uc": 0.265,
+   "uf": 0.43,
+   "ur": 0.86,
+   "ub": 0.98,
+   "visage": "rond",
+   "queue": "rond",
+   "hb": 0.64,
+   "rb": 0.6
+  },
+  "c1": {
+   "uc": 0.25,
+   "uf": 0.44,
+   "ur": 0.87,
+   "ub": 0.975,
+   "visage": "rond",
+   "rb": 0.6
+  },
+  "spring": {
+   "uc": 0.25,
+   "uf": 0.44,
+   "ur": 0.88,
+   "ub": 0.975,
+   "rb": 0.62,
+   "hn": 0.56,
+   "hb": 0.67,
+   "visage": "suv"
+  },
+  "golf4": {
+   "visage": "std",
+   "queue": "barre",
+   "marque": "",
+   "custode": 0.6,
+   "bombeToit": 0.055,
+   "arete": 0.05,
+   "feuXi": 0.64,
+   "calandre": {
+    "w": 0.4,
+    "h": 0.065,
+    "barres": 1
+   },
+   "lampe": {
+    "xi": 0.4,
+    "xo": 0.96,
+    "h": 0.12,
+    "mont": 0.025,
+    "tour": 0.12,
+    "ronds": 2
+   }
+  },
+  "p206": {
+   "uc": 0.26,
+   "uf": 0.45,
+   "ur": 0.82,
+   "ub": 0.95,
+   "visage": "std",
+   "queue": "enveloppe",
+   "rb": 0.4
+  },
+  "captur2": {
+   "uc": 0.285,
+   "uf": 0.46,
+   "ur": 0.86,
+   "ub": 0.965,
+   "visage": "suv",
+   "queue": "enveloppe",
+   "roofW": 0.82,
+   "rb": 0.5
+  },
+  "p2008": {
+   "uc": 0.285,
+   "uf": 0.46,
+   "ur": 0.87,
+   "ub": 0.97,
+   "visage": "suv",
+   "queue": "griffes",
+   "rb": 0.55
+  },
+  "p3008": {
+   "uc": 0.3,
+   "uf": 0.48,
+   "ur": 0.88,
+   "ub": 0.97,
+   "visage": "suv",
+   "queue": "griffes",
+   "rb": 0.6
+  },
+  "qashqai3": {
+   "uc": 0.285,
+   "uf": 0.465,
+   "ur": 0.865,
+   "ub": 0.965,
+   "rb": 0.5,
+   "hb": 0.68,
+   "hd": 0.69,
+   "custode": 0.3
+  },
+  "duster2": {
+   "uc": 0.29,
+   "uf": 0.46,
+   "ur": 0.905,
+   "ub": 0.98,
+   "queue": "barre",
+   "roofW": 0.84,
+   "rb": 0.78
+  },
+  "tiguan2": {
+   "uc": 0.3,
+   "uf": 0.475,
+   "ur": 0.9,
+   "ub": 0.98,
+   "queue": "barre",
+   "rb": 0.72
+  },
+  "xc60": {
+   "uc": 0.32,
+   "uf": 0.49,
+   "ur": 0.89,
+   "ub": 0.975,
+   "visage": "prestige",
+   "queue": "verticale",
+   "rb": 0.62
+  },
+  "focus4": {
+   "visage": "pointu",
+   "queue": "barre",
+   "uc": 0.31,
+   "uf": 0.5,
+   "ur": 0.85,
+   "ub": 0.96,
+   "rb": 0.36,
+   "hb": 0.635,
+   "hn": 0.53
+  },
+  "octavia4": {
+   "uc": 0.315,
+   "uf": 0.465,
+   "ur": 0.91,
+   "ub": 0.98,
+   "visage": "std"
+  },
+  "jogger": {
+   "queue": "y",
+   "uc": 0.27,
+   "uf": 0.44,
+   "ur": 0.93,
+   "ub": 0.985,
+   "rb": 0.85,
+   "hb": 0.62
+  },
+  "berlingo3": {
+   "uc": 0.22,
+   "uf": 0.38,
+   "lampe": {
+    "h": 0.15
+   }
+  },
+  "bmw320d": {
+   "visage": "prestige",
+   "queue": "barre",
+   "uc": 0.345,
+   "uf": 0.475,
+   "ur": 0.72,
+   "ub": 0.872,
+   "hn": 0.57,
+   "rb": 0.42
+  },
+  "c220d": {
+   "visage": "prestige",
+   "queue": "barre",
+   "uc": 0.335,
+   "uf": 0.47,
+   "ur": 0.715,
+   "ub": 0.868,
+   "rb": 0.46
+  },
+  "a4b9": {
+   "visage": "prestige",
+   "queue": "barre",
+   "uc": 0.33,
+   "uf": 0.465,
+   "ur": 0.715,
+   "ub": 0.868,
+   "rb": 0.4
+  },
+  "a6c8": {
+   "visage": "prestige",
+   "uc": 0.335,
+   "uf": 0.465,
+   "ur": 0.72,
+   "ub": 0.868,
+   "rb": 0.4
+  },
+  "model3": {
+   "uc": 0.29,
+   "uf": 0.47,
+   "ur": 0.7,
+   "ub": 0.87,
+   "hn": 0.47,
+   "hb": 0.64,
+   "rb": 0.3,
+   "visage": "ferme"
+  },
+  "p301": {
+   "visage": "std",
+   "queue": "barre",
+   "uc": 0.31,
+   "uf": 0.45,
+   "ur": 0.695,
+   "ub": 0.845,
+   "roofW": 0.84,
+   "rb": 0.5,
+   "hb": 0.645
+  },
+  "logan3": {
+   "visage": "std",
+   "queue": "y",
+   "uc": 0.31,
+   "uf": 0.45,
+   "ur": 0.7,
+   "ub": 0.85,
+   "hb": 0.645,
+   "hd": 0.68,
+   "roofW": 0.85,
+   "rb": 0.5
+  },
+  "p508": {
+   "visage": "pointu",
+   "queue": "griffes",
+   "uc": 0.32,
+   "uf": 0.46,
+   "ur": 0.69,
+   "ub": 0.93,
+   "hn": 0.54,
+   "hb": 0.655,
+   "hd": 0.7,
+   "rb": 0.22,
+   "roofW": 0.78
+  },
+  "passat8": {
+   "visage": "prestige",
+   "queue": "barre",
+   "uc": 0.32,
+   "uf": 0.452,
+   "ur": 0.71,
+   "ub": 0.862,
+   "rb": 0.42
+  },
+  "passat8sw": {
+   "visage": "prestige",
+   "queue": "barre",
+   "uc": 0.32,
+   "uf": 0.455,
+   "ur": 0.92,
+   "ub": 0.985,
+   "rb": 0.82
+  },
+  "bmw520d": {
+   "visage": "prestige",
+   "queue": "barre",
+   "uc": 0.35,
+   "uf": 0.48,
+   "ur": 0.725,
+   "ub": 0.872,
+   "hn": 0.57,
+   "rb": 0.42
+  },
+  "bmw520dt": {
+   "visage": "prestige",
+   "queue": "barre",
+   "uc": 0.35,
+   "uf": 0.48,
+   "ur": 0.915,
+   "ub": 0.982,
+   "hn": 0.57,
+   "rb": 0.72
+  },
+  "classe_e": {
+   "visage": "prestige",
+   "queue": "barre",
+   "uc": 0.34,
+   "uf": 0.47,
+   "ur": 0.72,
+   "ub": 0.865,
+   "rb": 0.55
+  },
+  "classe_e_break": {
+   "visage": "prestige",
+   "queue": "barre",
+   "uc": 0.34,
+   "uf": 0.47,
+   "ur": 0.912,
+   "ub": 0.985,
+   "rb": 0.68
+  },
+  "serie7": {
+   "visage": "prestige",
+   "queue": "barre",
+   "uc": 0.345,
+   "uf": 0.47,
+   "ur": 0.735,
+   "ub": 0.876,
+   "hn": 0.57,
+   "hb": 0.65,
+   "rb": 0.45
+  },
+  "classe_s": {
+   "visage": "prestige",
+   "queue": "barre",
+   "uc": 0.335,
+   "uf": 0.462,
+   "ur": 0.735,
+   "ub": 0.875,
+   "hn": 0.57,
+   "hb": 0.65,
+   "rb": 0.58
+  },
+  "a8d5": {
+   "visage": "prestige",
+   "queue": "barre",
+   "uc": 0.33,
+   "uf": 0.458,
+   "ur": 0.74,
+   "ub": 0.878,
+   "hn": 0.57,
+   "hb": 0.65,
+   "rb": 0.4
+  },
+  "mustang": {
+   "uc": 0.43,
+   "uf": 0.6,
+   "ur": 0.72,
+   "ub": 0.87,
+   "hn": 0.5,
+   "hb": 0.66,
+   "hd": 0.67,
+   "visage": "sport",
+   "queue": "trois",
+   "nF": 3.2
+  },
+  "m3g80": {
+   "visage": "sport",
+   "uc": 0.345,
+   "uf": 0.475,
+   "ur": 0.72,
+   "ub": 0.872,
+   "rb": 0.42
+  },
+  "gryaris": {
+   "uc": 0.29,
+   "uf": 0.48,
+   "ur": 0.76,
+   "ub": 0.94,
+   "visage": "sport"
+  },
+  "meganers": {
+   "uc": 0.3,
+   "uf": 0.5,
+   "ur": 0.8,
+   "ub": 0.95,
+   "visage": "sport"
+  },
+  "golfgti": {
+   "uc": 0.29,
+   "uf": 0.475,
+   "ur": 0.875,
+   "ub": 0.966,
+   "rb": 0.46,
+   "hb": 0.65,
+   "descend": 0.02,
+   "visage": "sport"
+  },
+  "rs3": {
+   "uc": 0.29,
+   "uf": 0.48,
+   "ur": 0.86,
+   "ub": 0.965,
+   "rb": 0.42,
+   "visage": "sport"
+  },
+  "huracan": {
+   "hb": 0.6,
+   "uc": 0.3,
+   "uf": 0.52,
+   "ur": 0.6,
+   "ub": 0.7,
+   "visage": "sport",
+   "lampe": {
+    "xo": 0.78,
+    "h": 0.06,
+    "mont": 0.02
+   },
+   "calandre": {
+    "w": 0.3,
+    "h": 0.04
+   }
+  },
+  "a110": {
+   "lampe": {
+    "rond": 0.072,
+    "xi": 0.46,
+    "xo": 0.84
+   },
+   "uc": 0.3,
+   "uf": 0.49,
+   "ur": 0.62,
+   "ub": 0.74,
+   "hd": 0.58,
+   "hb": 0.62,
+   "rb": 0.35,
+   "visage": "rond",
+   "queue": "enveloppe"
+  },
+  "cayman": {
+   "uc": 0.3,
+   "uf": 0.49,
+   "ur": 0.62,
+   "ub": 0.72,
+   "hd": 0.6,
+   "hb": 0.62,
+   "rb": 0.4,
+   "visage": "rond"
+  },
+  "twingo2": {
+   "lampe": {
+    "rond": 0.092,
+    "xi": 0.4,
+    "xo": 0.86
+   },
+   "sourire": 0.07,
+   "visage": "rond",
+   "queue": "barre",
+   "uc": 0.215,
+   "uf": 0.42,
+   "ur": 0.86,
+   "ub": 0.98,
+   "rb": 0.62,
+   "hb": 0.66,
+   "hn": 0.5,
+   "roofW": 0.76,
+   "descend": 0.03,
+   "capot": 2.8,
+   "nF": 2,
+   "nR": 2.4
+  },
+  "a3_8y": {
+   "uc": 0.3,
+   "uf": 0.48,
+   "ur": 0.875,
+   "ub": 0.97,
+   "rb": 0.48,
+   "hb": 0.645,
+   "hn": 0.54,
+   "visage": "prestige"
+  },
+  "classea": {
+   "uc": 0.31,
+   "uf": 0.49,
+   "ur": 0.86,
+   "ub": 0.965,
+   "rb": 0.38,
+   "hb": 0.64,
+   "hn": 0.54,
+   "visage": "prestige"
+  },
+  "mx5nd": {
+   "uc": 0.4,
+   "uf": 0.52,
+   "ur": 0.655,
+   "ub": 0.755,
+   "hb": 0.64,
+   "hd": 0.64,
+   "rb": 0.5,
+   "custode": 0.08,
+   "visage": "pointu"
+  },
+  "gr86": {
+   "hb": 0.63,
+   "uc": 0.3,
+   "uf": 0.475,
+   "ur": 0.66,
+   "ub": 0.86,
+   "hd": 0.64,
+   "rb": 0.25,
+   "visage": "sport"
+  },
+  "p911": {
+   "uc": 0.31,
+   "uf": 0.51,
+   "ur": 0.63,
+   "ub": 0.81,
+   "hd": 0.575,
+   "rb": 0.3,
+   "hb": 0.61,
+   "hn": 0.48,
+   "visage": "rond",
+   "queue": "enveloppe"
+  }
+ },
+ "silhouettes": {
+  "golf4": {
+   "nez": 0.51,
+   "pied": [
+    0.28,
+    0.645
+   ],
+   "pb": [
+    0.47,
+    0.965
+   ],
+   "crete": [
+    0.6,
+    1
+   ],
+   "toitAr": [
+    0.87,
+    0.95
+   ],
+   "lunette": [
+    0.96,
+    0.69
+   ],
+   "queue": 0.665,
+   "galbe": 0.52
+  },
+  "p206": {
+   "nez": 0.52,
+   "pied": [
+    0.27,
+    0.64
+   ],
+   "pb": [
+    0.47,
+    0.965
+   ],
+   "crete": [
+    0.62,
+    1
+   ],
+   "toitAr": [
+    0.83,
+    0.92
+   ],
+   "lunette": [
+    0.95,
+    0.68
+   ],
+   "queue": 0.66,
+   "galbe": 0.4
+  },
+  "p208": {
+   "nez": 0.55,
+   "pied": [
+    0.28,
+    0.665
+   ],
+   "pb": [
+    0.465,
+    0.975
+   ],
+   "crete": [
+    0.6,
+    1
+   ],
+   "toitAr": [
+    0.855,
+    0.94
+   ],
+   "lunette": [
+    0.966,
+    0.69
+   ],
+   "queue": 0.67,
+   "galbe": 0.42
+  },
+  "clio4": {
+   "nez": 0.53,
+   "pied": [
+    0.285,
+    0.66
+   ],
+   "pb": [
+    0.465,
+    0.97
+   ],
+   "crete": [
+    0.6,
+    1
+   ],
+   "toitAr": [
+    0.82,
+    0.92
+   ],
+   "lunette": [
+    0.95,
+    0.69
+   ],
+   "queue": 0.67,
+   "galbe": 0.32
+  },
+  "clio5": {
+   "nez": 0.53,
+   "pied": [
+    0.29,
+    0.65
+   ],
+   "pb": [
+    0.475,
+    0.97
+   ],
+   "crete": [
+    0.6,
+    1
+   ],
+   "toitAr": [
+    0.83,
+    0.93
+   ],
+   "lunette": [
+    0.955,
+    0.675
+   ],
+   "queue": 0.66,
+   "galbe": 0.34
+  },
+  "golf7": {
+   "nez": 0.54,
+   "pied": [
+    0.285,
+    0.655
+   ],
+   "pb": [
+    0.465,
+    0.975
+   ],
+   "crete": [
+    0.62,
+    1
+   ],
+   "toitAr": [
+    0.875,
+    0.955
+   ],
+   "lunette": [
+    0.965,
+    0.685
+   ],
+   "queue": 0.66,
+   "galbe": 0.46
+  },
+  "p308": {
+   "nez": 0.53,
+   "pied": [
+    0.3,
+    0.645
+   ],
+   "pb": [
+    0.485,
+    0.975
+   ],
+   "crete": [
+    0.63,
+    1
+   ],
+   "toitAr": [
+    0.86,
+    0.95
+   ],
+   "lunette": [
+    0.962,
+    0.675
+   ],
+   "queue": 0.655,
+   "galbe": 0.4
+  },
+  "c3": {
+   "nez": 0.56,
+   "pied": [
+    0.28,
+    0.675
+   ],
+   "pb": [
+    0.46,
+    0.98
+   ],
+   "crete": [
+    0.6,
+    1
+   ],
+   "toitAr": [
+    0.87,
+    0.96
+   ],
+   "lunette": [
+    0.97,
+    0.7
+   ],
+   "queue": 0.68,
+   "galbe": 0.58
+  },
+  "sandero": {
+   "nez": 0.55,
+   "pied": [
+    0.29,
+    0.665
+   ],
+   "pb": [
+    0.465,
+    0.975
+   ],
+   "crete": [
+    0.62,
+    1
+   ],
+   "toitAr": [
+    0.875,
+    0.955
+   ],
+   "lunette": [
+    0.97,
+    0.69
+   ],
+   "queue": 0.67,
+   "galbe": 0.55
+  },
+  "twingo2": {
+   "nez": 0.5,
+   "pied": [
+    0.215,
+    0.64
+   ],
+   "pb": [
+    0.43,
+    0.97
+   ],
+   "crete": [
+    0.62,
+    1
+   ],
+   "toitAr": [
+    0.86,
+    0.94
+   ],
+   "lunette": [
+    0.98,
+    0.66
+   ],
+   "queue": 0.64,
+   "galbe": 0.62
+  },
+  "megane3": {
+   "nez": 0.53,
+   "pied": [
+    0.29,
+    0.66
+   ],
+   "pb": [
+    0.48,
+    0.97
+   ],
+   "crete": [
+    0.62,
+    1
+   ],
+   "toitAr": [
+    0.84,
+    0.93
+   ],
+   "lunette": [
+    0.955,
+    0.69
+   ],
+   "queue": 0.67,
+   "galbe": 0.32
+  },
+  "logan3": {
+   "nez": 0.56,
+   "pied": [
+    0.31,
+    0.645
+   ],
+   "pb": [
+    0.45,
+    0.975
+   ],
+   "crete": [
+    0.58,
+    1
+   ],
+   "toitAr": [
+    0.7,
+    0.94
+   ],
+   "lunette": [
+    0.85,
+    0.68
+   ],
+   "queue": 0.68,
+   "galbe": 0.5
+  },
+  "captur2": {
+   "nez": 0.6,
+   "pied": [
+    0.285,
+    0.675
+   ],
+   "pb": [
+    0.46,
+    0.975
+   ],
+   "crete": [
+    0.6,
+    1
+   ],
+   "toitAr": [
+    0.865,
+    0.94
+   ],
+   "lunette": [
+    0.965,
+    0.7
+   ],
+   "queue": 0.69,
+   "galbe": 0.5
+  },
+  "p3008": {
+   "nez": 0.63,
+   "pied": [
+    0.3,
+    0.69
+   ],
+   "pb": [
+    0.48,
+    0.98
+   ],
+   "crete": [
+    0.62,
+    1
+   ],
+   "toitAr": [
+    0.88,
+    0.95
+   ],
+   "lunette": [
+    0.97,
+    0.71
+   ],
+   "queue": 0.7,
+   "galbe": 0.6
+  },
+  "bmw320d": {
+   "nez": 0.56,
+   "pied": [
+    0.34,
+    0.655
+   ],
+   "pb": [
+    0.47,
+    0.975
+   ],
+   "crete": [
+    0.57,
+    1
+   ],
+   "toitAr": [
+    0.72,
+    0.93
+   ],
+   "lunette": [
+    0.87,
+    0.69
+   ],
+   "queue": 0.685,
+   "galbe": 0.42
+  },
+  "classe_s": {
+   "nez": 0.57,
+   "pied": [
+    0.335,
+    0.65
+   ],
+   "pb": [
+    0.462,
+    0.975
+   ],
+   "crete": [
+    0.56,
+    1
+   ],
+   "toitAr": [
+    0.745,
+    0.94
+   ],
+   "lunette": [
+    0.875,
+    0.69
+   ],
+   "queue": 0.685,
+   "galbe": 0.6
+  },
+  "a110": {
+   "nez": 0.46,
+   "pied": [
+    0.3,
+    0.62
+   ],
+   "pb": [
+    0.45,
+    0.97
+   ],
+   "crete": [
+    0.53,
+    1
+   ],
+   "toitAr": [
+    0.62,
+    0.92
+   ],
+   "lunette": [
+    0.8,
+    0.66
+   ],
+   "queue": 0.62,
+   "galbe": 0.3
+  },
+  "p508": {
+   "nez": 0.54,
+   "pied": [
+    0.32,
+    0.655
+   ],
+   "pb": [
+    0.46,
+    0.975
+   ],
+   "crete": [
+    0.57,
+    1
+   ],
+   "toitAr": [
+    0.69,
+    0.93
+   ],
+   "lunette": [
+    0.93,
+    0.7
+   ],
+   "queue": 0.69,
+   "galbe": 0.22
+  },
+  "bmw520d": {
+   "nez": 0.57,
+   "pied": [
+    0.35,
+    0.655
+   ],
+   "pb": [
+    0.48,
+    0.975
+   ],
+   "crete": [
+    0.58,
+    1
+   ],
+   "toitAr": [
+    0.725,
+    0.93
+   ],
+   "lunette": [
+    0.872,
+    0.69
+   ],
+   "queue": 0.685,
+   "galbe": 0.42
+  },
+  "classe_e": {
+   "nez": 0.56,
+   "pied": [
+    0.34,
+    0.655
+   ],
+   "pb": [
+    0.47,
+    0.975
+   ],
+   "crete": [
+    0.57,
+    1
+   ],
+   "toitAr": [
+    0.72,
+    0.93
+   ],
+   "lunette": [
+    0.865,
+    0.69
+   ],
+   "queue": 0.685,
+   "galbe": 0.55
+  }
+ }
+}

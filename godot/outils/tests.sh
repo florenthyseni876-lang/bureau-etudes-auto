@@ -8,7 +8,7 @@ timeout 180 outils/godot.sh --headless --path . --import >/dev/null 2>&1 || true
 echo "── Physique seule (fiche technique) ──"
 timeout 120 outils/godot.sh --headless --path . --script res://tests/test_physique.gd 2>&1 | grep -v "^Godot Engine\|^$"
 echo "── Tests dans la scène du jeu ──"
-outils/godot.sh --headless --path . --fixed-fps 60 --audio-driver Dummy res://tests/tests.tscn > "$JOURNAL" 2>&1 &
+outils/godot.sh --headless --path . --fixed-fps 60 --audio-driver Dummy res://tests/lancer.tscn > "$JOURNAL" 2>&1 &
 PID=$!
 # attente du bilan (3 min au plus) ; si le moteur tarde à s'arrêter après le bilan, on l'arrête au bout de 5 s
 for i in $(seq 1 180); do

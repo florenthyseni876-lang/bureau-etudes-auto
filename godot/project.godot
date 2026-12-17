@@ -14,8 +14,11 @@ config/custom_user_dir_name="BureauEtudesAuto"
 
 [autoload]
 
-Reglages="*res://scripts/autoload/reglages.gd"
-Etat="*res://scripts/autoload/etat.gd"
+Reglages="*res://scripts/noyau/reglages.gd"
+Interface="*res://scripts/noyau/interface.gd"
+Partie="*res://scripts/noyau/partie.gd"
+Sauvegarde="*res://scripts/noyau/sauvegarde.gd"
+Catalogues="*res://scripts/noyau/catalogues.gd"
 
 [display]
 

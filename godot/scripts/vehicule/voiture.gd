@@ -70,7 +70,7 @@ func vitesse_kmh() -> float:
 func _entree() -> Dictionary:
 	if not commande_externe.is_empty():
 		return commande_externe
-	if pilote:
+	if pilote and not Interface.bloque_le_jeu():
 		var accel := maxf(Input.get_action_strength("avancer"), Input.get_action_strength("accelerer"))
 		var frein := maxf(Input.get_action_strength("reculer"), Input.get_action_strength("freiner"))
 		return {

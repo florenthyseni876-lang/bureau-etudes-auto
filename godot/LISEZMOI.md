@@ -1,4 +1,7 @@
-# Prototype Godot — Carrière de mécanicien
+# Bureau d'Études Auto — version Godot
+
+> Portage complet en cours : voir [ARCHITECTURE.md](ARCHITECTURE.md) (règles communes, autoloads, panneaux, modules,
+> tests) et [PLAN.md](PLAN.md) (lots de portage). Ce qui suit décrit le prototype de départ et le mode d'emploi.
 
 Tranche verticale du mode « Carrière de mécanicien » de Bureau d'Études Auto, refaite dans **Godot 4** (GDScript)
 pour la comparer avec la version web (three.js) avant de décider d'un portage complet et d'une sortie sur Steam.
@@ -63,6 +66,8 @@ Toutes les touches se changent dans le même menu.
 | Klaxon | H | clic du stick droit |
 | Regarder | souris | stick droit |
 | Menu | Échap | Start |
+| Carnet (argent, voitures, pièces, tarifs) | Tab | Select |
+| Onglet précédent / suivant (panneaux) | Page préc. / Page suiv. | LB / RB |
 | Afficher les performances | F3 | — |
 
 ## Tests automatiques
@@ -73,8 +78,9 @@ Une seule commande lance tous les tests, sans fenêtre et sans intervention :
 GODOT=/chemin/vers/Godot_v4.7.2-stable_linux.x86_64 godot/outils/tests.sh
 ```
 
-Le script importe le projet, affiche la fiche technique calculée (`tests/test_physique.gd`), puis charge la vraie scène du jeu et la
-pilote (`tests/tests.tscn`, une image = 1/60 s simulée, aussi vite que possible). Le résultat est écrit dans
+Le script importe le projet, affiche la fiche technique calculée (`tests/test_physique.gd`), puis lance le lanceur unique
+(`tests/lancer.tscn`) : il découvre toutes les suites de `tests/domaines/` et pilote la vraie scène du jeu (une image =
+1/60 s simulée, aussi vite que possible). Un domaine seul : `… res://tests/lancer.tscn -- atelier` ; un test : `-- atelier:2`. Le résultat est écrit dans
 `godot/tests/resultats.txt` (fichier ignoré par git : le dépôt reste propre). Code de sortie 0 si tout passe. Les tests n'écrivent
 jamais dans la vraie sauvegarde du joueur.
 
@@ -88,9 +94,12 @@ jamais dans la vraie sauvegarde du joueur.
 | Entrer au garage et lever le pont (E) | placement sur le pont, commande visée, montée, passage sous la voiture, descente |
 | Vidange complète | arrivée du client, comptoir, étagère, conduite sur le pont, chaque geste avec E, remplissage, jauge, cour, paiement |
 | Sauvegarde et chargement | argent, heure, voiture du joueur, travail en cours (voiture du client sur le pont levé, état de la vidange) |
-| Menu Échap et réglages | pause, heure figée, qualité enregistrée et appliquée, touche réattribuée, reprise, lettres AZERTY (Z Q S D) |
+| Menu Échap et réglages | pause, heure figée, qualité enregistrée et appliquée, touche réattribuée, reprise, lettres AZERTY (Z Q S D), Ultra, F3 |
+| Migration de sauvegarde | une sauvegarde de la version 1 est migrée en version 2 et relue ; section inconnue conservée |
+| Catalogues | 66 voitures, pièces, travaux, symptômes, emplois, tuning ; une voiture du catalogue roule avec la vraie physique |
+| Panneaux | carnet (Tab) : 4 onglets, cartes, commandes du jeu bloquées, onglet suivant au clavier et à la manette, Échap |
 
-On peut ne lancer que certains tests : `godot --headless --path godot --fixed-fps 60 res://tests/tests.tscn -- 7 8`.
+Suites actuelles : `conduite` (5 tests), `atelier` (2), `noyau` (5 : sauvegarde, menu, migration, catalogues, panneaux).
 
 ## Captures d'écran
 

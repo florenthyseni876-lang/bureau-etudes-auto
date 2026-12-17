@@ -23,6 +23,7 @@ var interactions: Interactions
 var atelier: Atelier
 var menu: MenuPause
 var mode := "volant"               ## "volant" ou "pieton"
+var modules: Array[ModuleDomaine] = []   ## domaines branchés depuis modules/ (voir ARCHITECTURE.md)
 var reprendre_sauvegarde := true   ## au lancement, reprend la partie enregistrée s'il y en a une (faux pour les tests)
 var voiture_conduite: Voiture      ## voiture où se trouve le joueur (au volant)
 var _action_hud := {"texte": "", "progression": -1.0}
@@ -81,14 +82,30 @@ func _ready() -> void:
 	monter(voiture)
 	Reglages.change.connect(appliquer_qualite)
 	appliquer_qualite()
-	Etat.avant_sauvegarde.connect(_sauver)
-	Etat.apres_chargement.connect(_charger)
-	if reprendre_sauvegarde and Etat.sauvegarde_existe():
-		Etat.charger.call_deferred()
-	print("Bureau d'Études Auto — prototype prêt (Godot %s, rendu %s, %d voitures, %d points d'interaction)" % [
-		Engine.get_version_info().string, RenderingServer.get_current_rendering_method(), voitures.size(), interactions.liste.size()])
+	Sauvegarde.enregistrer_section("joueur", _sauver, _charger)
+	_brancher_modules()
+	if reprendre_sauvegarde and Sauvegarde.existe():
+		Sauvegarde.charger.call_deferred()
+	print("Bureau d'Études Auto — prêt (Godot %s, rendu %s, %d voitures en scène, %d points d'interaction, catalogue : %d modèles, %d pièces, %d module(s) de domaine)" % [
+		Engine.get_version_info().string, RenderingServer.get_current_rendering_method(), voitures.size(), interactions.liste.size(),
+		Catalogues.voitures().size(), Catalogues.pieces().size(), modules.size()])
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## Découvre et branche les modules de domaine (fichiers modules/*.gd héritant de ModuleDomaine).
+func _brancher_modules() -> void:
+	for f: String in ModuleDomaine.scripts_du_dossier("res://modules/"):
+		var m: Variant = load("res://modules/" + f).new()
+		if m is ModuleDomaine:
+			(m as ModuleDomaine).jeu = self
+			modules.append(m)
+		else:
+			push_warning("modules/%s n'hérite pas de ModuleDomaine : ignoré" % f)
+	modules.sort_custom(func(a: ModuleDomaine, b: ModuleDomaine) -> bool: return a.priorite < b.priorite)
+	for m in modules:
+		add_child(m)
+		m.brancher()
 
 
 ## Ajoute une voiture au monde (clients) ; `retirer_voiture` l'enlève.
@@ -157,6 +174,7 @@ func monter(v: Voiture) -> void:
 	camera.voiture = v
 	camera.changer_mode("poursuite" if camera.mode != "interieur" else "interieur")
 	bruitages.jouer("portiere")
+	Partie.emettre("joueur:monte", {"voiture": v})
 
 
 ## Le joueur descend de la voiture (à l'arrêt ou presque).
@@ -165,7 +183,7 @@ func descendre() -> bool:
 	if v == null:
 		return false
 	if v.vitesse_kmh() > 6.0:
-		Etat.message.emit("Arrêtez-vous avant de descendre.", "attention")
+		Interface.notifier("Arrêtez-vous avant de descendre.", "attention")
 		return false
 	var sortie := v.point_de_sortie(get_world_3d().direct_space_state)
 	v.pilote = false
@@ -177,6 +195,7 @@ func descendre() -> bool:
 	pieton.placer(Vector3(sortie.x, ville.hauteur_sol(sortie.x, sortie.z), sortie.z), v.physique.ry)
 	camera.changer_mode("pieton")
 	bruitages.jouer("portiere")
+	Partie.emettre("joueur:descend", {"voiture": v})
 	return true
 
 
@@ -198,7 +217,8 @@ func voiture_proche() -> Voiture:
 
 # ═══════════ Sauvegarde : voiture du joueur et position ═══════════
 
-func _sauver() -> void:
+## Section « joueur » de la sauvegarde : voiture du joueur, à pied ou au volant.
+func _sauver() -> Dictionary:
 	var p := voiture.physique
 	var d := {"voiture": {"x": p.x, "z": p.z, "ry": p.ry, "km": voiture.kilometres}, "mode": mode}
 	if mode == "pieton":
@@ -207,12 +227,11 @@ func _sauver() -> void:
 		d["mode"] = "pieton"   # au volant d'une voiture de client : on reprendra à pied à côté
 		var s := voiture_conduite.point_de_sortie(get_world_3d().direct_space_state)
 		d["pieton"] = {"x": s.x, "z": s.z, "ry": voiture_conduite.physique.ry + PI}
-	Etat.extra["joueur"] = d
+	return d
 
 
-func _charger() -> void:
-	var d: Variant = Etat.extra.get("joueur", {})
-	if not d is Dictionary or d.is_empty():
+func _charger(d: Dictionary) -> void:
+	if d.is_empty():
 		return
 	var vd: Dictionary = d.get("voiture", {})
 	if voiture_conduite and voiture_conduite != voiture:
@@ -242,7 +261,7 @@ func appliquer_qualite() -> void:
 
 
 func _process(delta: float) -> void:
-	ciel.regler_heure(Etat.minute)
+	ciel.regler_heure(Partie.minute)
 	ville.regler_nuit(ciel.nuit)
 	garage.regler_jour(1.0 - ciel.nuit, Reglages.qualite, camera.global_position)
 	ambiance.nuit = ciel.nuit
@@ -251,7 +270,7 @@ func _process(delta: float) -> void:
 	for v in voitures:
 		v.phares_allumes = ciel.nuit > 0.45 and (v.pilote or not v.commande_externe.is_empty())
 	# commandes générales (lues à chaque image : elles marchent aussi avec les actions simulées des tests)
-	if not get_tree().paused:
+	if not get_tree().paused and not Interface.bloque_le_jeu():
 		if Input.is_action_just_pressed("voiture"):
 			if mode == "volant":
 				descendre()
@@ -264,7 +283,7 @@ func _process(delta: float) -> void:
 		if Input.is_action_just_pressed("vue") and mode == "volant":
 			camera.changer_mode("interieur" if camera.mode == "poursuite" else "poursuite")
 	# interactions à pied
-	_action_hud = interactions.mettre_a_jour(pieton.tete.global_position, pieton.direction_regard(), delta, mode == "pieton" and not get_tree().paused)
+	_action_hud = interactions.mettre_a_jour(pieton.tete.global_position, pieton.direction_regard(), delta, mode == "pieton" and not get_tree().paused and not Interface.bloque_le_jeu())
 	_mettre_a_jour_hud()
 
 
@@ -309,10 +328,10 @@ func _mettre_a_jour_hud() -> void:
 		texte = _guide_pont()
 	hud.regler_action(texte, _action_hud.progression)
 	if mode == "volant":
-		hud.regler_aide("%s %s %s %s : conduire · %s : frein à main · %s : vue · %s : descendre · %s : klaxon · Échap : menu" % [
+		hud.regler_aide("%s %s %s %s : conduire · %s : frein à main · %s : vue · %s : descendre · %s : klaxon · %s : carnet · Échap : menu" % [
 			Reglages.nom_touche("avancer"), Reglages.nom_touche("gauche"), Reglages.nom_touche("reculer"), Reglages.nom_touche("droite"),
-			Reglages.nom_touche("frein_main"), Reglages.nom_touche("vue"), Reglages.nom_touche("voiture"), Reglages.nom_touche("klaxon")])
+			Reglages.nom_touche("frein_main"), Reglages.nom_touche("vue"), Reglages.nom_touche("voiture"), Reglages.nom_touche("klaxon"), Reglages.nom_touche("carnet")])
 	else:
-		hud.regler_aide("%s %s %s %s : marcher · %s : courir · souris : regarder · %s : agir · %s : monter · Échap : menu" % [
+		hud.regler_aide("%s %s %s %s : marcher · %s : courir · souris : regarder · %s : agir · %s : monter · %s : carnet · Échap : menu" % [
 			Reglages.nom_touche("avancer"), Reglages.nom_touche("gauche"), Reglages.nom_touche("reculer"), Reglages.nom_touche("droite"),
-			Reglages.nom_touche("courir"), Reglages.nom_touche("interagir"), Reglages.nom_touche("voiture")])
+			Reglages.nom_touche("courir"), Reglages.nom_touche("interagir"), Reglages.nom_touche("voiture"), Reglages.nom_touche("carnet")])

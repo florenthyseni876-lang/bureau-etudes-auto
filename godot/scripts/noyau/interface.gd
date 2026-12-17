@@ -1,0 +1,181 @@
+extends CanvasLayer
+## Interface commune (autochargée sous le nom « Interface ») : thème du jeu, notifications, pile de panneaux.
+##
+##  · `Interface.notifier(texte, genre)` : message qui s'efface seul ; genre = "info", "bien", "attention".
+##  · `Interface.ouvrir(panneau)` / `Interface.fermer()` : fenêtres génériques (voir panneau.gd) ; une seule à la fois au
+##    premier plan, les autres restent dessous (pile). Pendant qu'un panneau est ouvert, la souris est libre et les
+##    commandes du jeu ne réagissent plus (`Interface.bloque_le_jeu()`).
+##  · `Interface.theme_jeu` : le thème partagé (polices, boutons, focus visible pour la manette) ; le HUD et le menu
+##    l'utilisent aussi, pour un aspect unique.
+## L'affichage s'adapte de 1366 × 768 à la 4K : le projet travaille sur une base 1280 × 720 mise à l'échelle
+## (display/window/stretch = canvas_items), les panneaux prennent au plus 92 % de l'écran.
+
+signal panneau_ouvert(p: Control)
+signal panneau_ferme(p: Control)
+
+const COULEUR_ACCENT := Color(0.98, 0.72, 0.25)
+const COULEUR_FOND := Color(0.06, 0.07, 0.09, 0.94)
+
+var theme_jeu: Theme
+var _racine: Control
+var _notifications: VBoxContainer
+var _pile: Array[Control] = []
+var _souris_avant := Input.MOUSE_MODE_VISIBLE
+
+
+func _ready() -> void:
+	layer = 30
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	theme_jeu = _creer_theme()
+	_racine = Control.new()
+	_racine.name = "Racine"
+	_racine.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_racine.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_racine.theme = theme_jeu
+	add_child(_racine)
+	_notifications = VBoxContainer.new()
+	_notifications.name = "Notifications"
+	_notifications.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	_notifications.offset_left = -320
+	_notifications.offset_right = 320
+	_notifications.offset_top = 16
+	_notifications.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_racine.add_child(_notifications)
+
+
+# ═══════════ Notifications ═══════════
+
+func notifier(texte: String, genre: String = "info") -> void:
+	var p := PanelContainer.new()
+	var sb := style_panneau(0.9)
+	sb.border_color = {"bien": Color(0.4, 0.85, 0.45), "attention": Color(0.95, 0.6, 0.2)}.get(genre, Color(0.5, 0.7, 0.95))
+	sb.border_width_left = 4
+	p.add_theme_stylebox_override("panel", sb)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var l := Label.new()
+	l.text = texte
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.add_theme_font_size_override("font_size", 17)
+	p.add_child(l)
+	_notifications.add_child(p)
+	while _notifications.get_child_count() > 4:
+		var ancien := _notifications.get_child(0)
+		_notifications.remove_child(ancien)
+		ancien.queue_free()
+	var tw := p.create_tween()
+	tw.tween_interval(3.6)
+	tw.tween_property(p, "modulate:a", 0.0, 0.6)
+	tw.tween_callback(p.queue_free)
+
+
+## Textes des notifications visibles (tests).
+func notifications_visibles() -> Array[String]:
+	var t: Array[String] = []
+	for p in _notifications.get_children():
+		t.append((p.get_child(0) as Label).text)
+	return t
+
+
+# ═══════════ Panneaux ═══════════
+
+func ouvrir(p: Control) -> void:
+	if _pile.is_empty():
+		_souris_avant = Input.mouse_mode
+	if not _pile.is_empty():
+		_pile[-1].visible = false
+	_pile.append(p)
+	_racine.add_child(p)
+	if DisplayServer.get_name() != "headless":
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	if p.has_method("_a_l_ouverture"):
+		p.call("_a_l_ouverture")
+	panneau_ouvert.emit(p)
+
+
+## Ferme le panneau du dessus (ou `p` s'il est donné).
+func fermer(p: Control = null) -> void:
+	if _pile.is_empty():
+		return
+	var cible: Control = p if p != null else _pile[-1]
+	_pile.erase(cible)
+	cible.queue_free()
+	if not _pile.is_empty():
+		_pile[-1].visible = true
+		if _pile[-1].has_method("_a_l_ouverture"):
+			_pile[-1].call("_a_l_ouverture")
+	elif DisplayServer.get_name() != "headless":
+		Input.mouse_mode = _souris_avant
+	panneau_ferme.emit(cible)
+
+
+func panneau_actif() -> Control:
+	return null if _pile.is_empty() else _pile[-1]
+
+
+## Vrai quand un panneau a la main : le jeu ignore alors ses commandes (déplacement, E, F…).
+func bloque_le_jeu() -> bool:
+	return not _pile.is_empty()
+
+
+func fermer_tout() -> void:
+	while not _pile.is_empty():
+		fermer()
+
+
+# ═══════════ Thème ═══════════
+
+static func style_panneau(alpha: float = 0.78) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.06, 0.07, 0.09, alpha)
+	sb.set_corner_radius_all(10)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 8
+	sb.content_margin_bottom = 8
+	sb.border_color = Color(1, 1, 1, 0.08)
+	sb.set_border_width_all(1)
+	return sb
+
+
+static func _boite(fond: Color, bord: Color, epaisseur: int = 1, rayon: int = 8) -> StyleBoxFlat:
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = fond
+	sb.border_color = bord
+	sb.set_border_width_all(epaisseur)
+	sb.set_corner_radius_all(rayon)
+	sb.content_margin_left = 14
+	sb.content_margin_right = 14
+	sb.content_margin_top = 7
+	sb.content_margin_bottom = 7
+	return sb
+
+
+func _creer_theme() -> Theme:
+	var t := Theme.new()
+	t.default_font_size = 17
+	var blanc := Color(0.94, 0.95, 0.96)
+	t.set_color("font_color", "Label", blanc)
+	t.set_color("default_color", "RichTextLabel", blanc)
+	# boutons : sombres, bord clair au survol, bord jaune épais au focus (manette, clavier)
+	t.set_stylebox("normal", "Button", _boite(Color(0.16, 0.18, 0.22), Color(1, 1, 1, 0.1)))
+	t.set_stylebox("hover", "Button", _boite(Color(0.22, 0.25, 0.3), Color(1, 1, 1, 0.3)))
+	t.set_stylebox("pressed", "Button", _boite(Color(0.3, 0.24, 0.1), COULEUR_ACCENT))
+	t.set_stylebox("focus", "Button", _boite(Color(0, 0, 0, 0), COULEUR_ACCENT, 3))
+	t.set_stylebox("disabled", "Button", _boite(Color(0.12, 0.13, 0.15), Color(1, 1, 1, 0.05)))
+	t.set_color("font_color", "Button", blanc)
+	t.set_color("font_hover_color", "Button", Color.WHITE)
+	t.set_color("font_focus_color", "Button", Color.WHITE)
+	t.set_color("font_disabled_color", "Button", Color(1, 1, 1, 0.35))
+	t.set_font_size("font_size", "Button", 17)
+	# onglets
+	t.set_stylebox("tab_selected", "TabBar", _boite(Color(0.2, 0.22, 0.27), COULEUR_ACCENT, 0, 6))
+	t.set_stylebox("tab_unselected", "TabBar", _boite(Color(0.1, 0.11, 0.14), Color(0, 0, 0, 0), 0, 6))
+	t.set_stylebox("tab_hovered", "TabBar", _boite(Color(0.16, 0.18, 0.22), Color(0, 0, 0, 0), 0, 6))
+	t.set_stylebox("tab_focus", "TabBar", _boite(Color(0, 0, 0, 0), COULEUR_ACCENT, 2, 6))
+	t.set_stylebox("panel", "TabContainer", StyleBoxEmpty.new())
+	t.set_color("font_selected_color", "TabBar", COULEUR_ACCENT)
+	t.set_color("font_unselected_color", "TabBar", Color(1, 1, 1, 0.7))
+	t.set_font_size("font_size", "TabBar", 17)
+	t.set_stylebox("panel", "PanelContainer", style_panneau(0.94))
+	return t

@@ -1,0 +1,91 @@
+class_name Carnet
+extends RefCounted
+## Carnet du joueur (touche Tab, ou Select à la manette) : un panneau à onglets construit avec le système commun
+## (Panneau) et nourri par les catalogues de données convertis de la version web.
+##   · Résumé : argent, jour, heure, vidanges faites, gains, voiture ;
+##   · Voitures : les 66 modèles du jeu (catégorie, moteur, masse, boîte, huile) ;
+##   · Pièces : prix, main-d'œuvre, niveau requis, outil ;
+##   · Tarifs : les travaux proposés aux clients, chiffrés au taux du Garage du Coin.
+
+const CATEGORIES := {"pop": "Populaire", "gen": "Généraliste", "prem": "Premium", "sport": "Sportive"}
+const BOITES := {"man": "manuelle", "auto": "automatique", "dct": "double embrayage", "ev": "électrique"}
+const ZONES := {"capot": "Sous le capot", "dessous": "Dessous (pont levé)", "roue": "Roues et freins", "cabine": "Habitacle"}
+
+
+static func ouvrir(jeu: Jeu) -> Panneau:
+	var p := Panneau.creer("Carnet", "Garage du Coin · %s" % Partie.heure_texte())
+	p.touche_fermeture = "carnet"
+	_resume(p, jeu)
+	_voitures(p)
+	_pieces(p)
+	_tarifs(p)
+	p.bouton_pied("Fermer", p.fermer, true)
+	Interface.ouvrir(p)
+	return p
+
+
+static func _resume(p: Panneau, jeu: Jeu) -> void:
+	var o := p.onglet("Résumé")
+	p.carte(o, "Situation", "Mécanicien au Garage du Coin", [
+		["Argent", Partie.euros(Partie.argent)],
+		["Jour", "%d · %s" % [Partie.jour, Partie.heure_texte()]],
+		["Vidanges faites", str(int(Partie.stats.get("vidanges", 0)))],
+		["Gains cumulés", Partie.euros(float(Partie.stats.get("gains", 0.0)))],
+	], [], Interface.COULEUR_ACCENT)
+	var v := jeu.voiture
+	p.carte(o, v.nom_affiche, str(v.fiche.get("nom", "")), [
+		["Kilomètres parcourus", String.num(v.kilometres, 1).replace(".", ",") + " km"],
+		["Puissance", "%d ch" % int(v.fiche.get("ch", 0))],
+		["Masse", "%d kg" % int(v.fiche.get("mass", 0))],
+	])
+
+
+static func _voitures(p: Panneau) -> void:
+	var o := p.onglet("Voitures")
+	var liste := Catalogues.voitures()
+	p.texte(o, "[b]%d modèles[/b] (catalogue de la version web, js/44)." % liste.size())
+	for v: Dictionary in liste:
+		var e: Dictionary = v.get("eng", {})
+		p.carte(o, "%s %s" % [v.get("mk", ""), v.get("nom_complet", v.get("mo", ""))],
+			"%s · %s · %d–%d" % [CATEGORIES.get(v.get("cat", ""), "—"), str(v.get("kind", "")), int(v.get("y0", 0)), int(v.get("y1", 0))], [
+				["Moteur", "%s (%d ch, %d N·m, %s)" % [e.get("nom", "?"), int(e.get("ch", 0)), int(e.get("nm", 0)), e.get("fuel", "")]],
+				["Boîte", "%s, %d rapports · %s" % [BOITES.get(v.get("gb", ""), str(v.get("gb", ""))), int(v.get("gears", 5)), str(v.get("drive", "")).to_upper()]],
+				["Masse · pneus", "%d kg · %s" % [int(v.get("mass", 0)), v.get("tyreR", v.get("tyre", ""))]],
+				["Huile moteur", "%s l %s" % [String.num(float(v.get("huile_l", 0.0)), 1).replace(".", ","), e.get("visc", "")]],
+			])
+
+
+static func _pieces(p: Panneau) -> void:
+	var o := p.onglet("Pièces")
+	var liste := Catalogues.pieces()
+	p.texte(o, "[b]%d pièces[/b] (js/41, js/51, js/51b). Prix de base, avant adaptation au modèle." % liste.size())
+	for z: String in ZONES:
+		p.texte(o, "\n[b][color=#fbb83f]%s[/color][/b]" % ZONES[z])
+		for pc: Dictionary in liste:
+			if pc.get("zone", "") != z:
+				continue
+			p.carte(o, str(pc.get("nom", pc.id)), str(pc.get("usTxt", "")), [
+				["Prix", Partie.euros(float(pc.get("prix", 0)))],
+				["Main-d'œuvre", "%d min · niveau %d · outil : %s" % [int(pc.get("mo", 0)), int(pc.get("niv", 1)), pc.get("outil", "")]],
+			])
+
+
+static func _tarifs(p: Panneau) -> void:
+	var o := p.onglet("Tarifs")
+	var taux := Catalogues.taux_horaire("garage1")
+	p.texte(o, "Travaux proposés aux clients, chiffrés au taux du Garage du Coin ([b]%s/h[/b])." % Partie.euros(taux))
+	for t: Array in Catalogues.modeles_travaux():
+		var pieces := 0.0
+		var mo := 0.0
+		var noms: Array[String] = []
+		for id: String in t[2]:
+			var pc := Catalogues.piece(id)
+			pieces += float(pc.get("prix", 0))
+			mo += float(pc.get("mo", 0))
+			noms.append(str(pc.get("ab", id)))
+		var main := mo / 60.0 * taux
+		p.carte(o, str(t[1]), ", ".join(noms), [
+			["Pièces", Partie.euros(pieces)],
+			["Main-d'œuvre (%d min)" % int(mo), Partie.euros(main)],
+			["Total", Partie.euros(pieces + main)],
+		])

@@ -1,0 +1,166 @@
+# Architecture du jeu Godot
+
+Le jeu « Bureau d'Études Auto » est porté de la version web (three.js, dossier `js/`) vers Godot 4.7 (GDScript), domaine
+par domaine, par plusieurs personnes en parallèle. Ce document fixe ce qui est commun et ce que chacun a le droit de
+toucher. Le découpage du travail est dans [PLAN.md](PLAN.md) ; le mode d'emploi (jouer, tester, exporter) est dans
+[LISEZMOI.md](LISEZMOI.md).
+
+**La version web reste la référence du gameplay** : valeurs, règles, textes. On porte ses règles, pas ses défauts ; tout
+écart volontaire est écrit dans le code (commentaire) et dans le rapport du lot.
+
+## Arborescence
+
+```
+godot/
+├── project.godot             autoloads, actions de base, rendu
+├── ARCHITECTURE.md  PLAN.md  LISEZMOI.md
+├── donnees/                  catalogues JSON produits par outils/extraire_donnees.js (jamais modifiés à la main)
+├── modules/                  un fichier par domaine : <domaine>.gd (ModuleDomaine), découvert et branché par Jeu
+├── scenes/jeu.tscn           scène principale (scripts/jeu.gd)
+├── scripts/
+│   ├── noyau/                commun à tous : Partie, Sauvegarde, Reglages, Interface, Catalogues, Panneau, ModuleDomaine
+│   ├── jeu.gd                assemblage de la partie (monde, voiture du joueur, piéton, caméra, HUD) — propriété du noyau
+│   ├── vehicule/             conduite : physique, moteur et boîte, voiture, carrosserie
+│   ├── monde/                ville, garage, ciel, outils de construction (Outils3D)
+│   ├── joueur/               piéton, caméra, interactions (viser + E)
+│   ├── travaux/              atelier : clients, gestes, facture
+│   ├── son/                  sons synthétisés (moteur, ambiance, bruitages)
+│   ├── ui/                   HUD, compteur, jauge, menu Échap, carnet
+│   └── <domaine>/            un dossier par nouveau domaine (carriere/, police/, entreprise/…)
+├── tests/
+│   ├── cadre/                SuiteTests, lanceur unique, PlansCaptures
+│   ├── domaines/<domaine>.gd suites de tests (découvertes automatiquement)
+│   ├── plans/<domaine>.gd    plans de captures (découverts automatiquement)
+│   ├── lancer.tscn           scène du lanceur de tests ; captures.tscn : celle des captures
+│   └── test_physique.gd      fiche technique calculée (sans scène)
+├── captures/                 images 1280 × 720 (et 1366 × 768, 4K), performances.txt, comparaisons web / Godot
+└── outils/                   tests.sh, captures.sh, exporter.sh, extraire_donnees.js, captures_web.js, comparaisons.py
+```
+
+## Conventions
+
+- **Français partout** : noms de variables, de fonctions, de fichiers, commentaires, messages de commit, textes du jeu.
+  Les mots de l'API Godot restent en anglais (`_ready`, `add_child`…). Pas de logo de marque (les noms de modèles réels
+  sont permis), pas d'identifiant de modèle d'IA nulle part.
+- **GDScript typé** : `var x := 1.0`, `func f(a: float) -> Dictionary`, `for v: Dictionary in liste`. Les avertissements
+  de typage sont traités comme des erreurs à corriger.
+- **Un domaine = un dossier `scripts/<domaine>/` + un module `modules/<domaine>.gd`** (voir plus bas). Une classe par
+  fichier (`class_name` quand d'autres domaines doivent la nommer), des fichiers de moins de ~600 lignes.
+- **Signaux plutôt que références croisées** : un domaine ne lit pas les variables d'un autre domaine. Il écoute
+  `Partie.evenement` (bus commun) ou appelle l'API publique de l'autre, documentée en tête de son fichier.
+- **Tout est généré en code ou en données** : maillages procéduraux (`Outils3D`, SurfaceTool), shaders procéduraux, sons
+  synthétisés. Un fichier d'image ou de son n'est ajouté que s'il est créé par nous (licence claire), dans `ressources/<domaine>/`.
+- **Performance** : objets répétés en MultiMesh ; décor fixe fusionné (`Outils3D.fusionner`) ; distances d'affichage ;
+  ombres seulement là où elles se voient ; sons calculés seulement quand ils s'entendent. Un lot ne doit pas augmenter
+  le coût de la logique au-delà de 8 ms par image (test « Coût de la logique par image »).
+- **Aucune constante de jeu inventée** quand la version web en a une : on la lit dans `Catalogues` ou on la recopie avec
+  la référence (`# js/41 : TAUX garage1`).
+
+## Autoloads communs (`scripts/noyau/`)
+
+| Nom | Rôle | API principale |
+|---|---|---|
+| `Reglages` | commandes, affichage, qualité, volume | `ACTIONS`, `nom_touche(action)`, `modifier(cle, valeur)`, signal `change` |
+| `Interface` | thème, notifications, pile de panneaux | `notifier(texte, genre)`, `ouvrir(panneau)`, `fermer()`, `panneau_actif()`, `bloque_le_jeu()`, `theme_jeu`, `style_panneau()` |
+| `Partie` | argent, temps, nuit, statistiques, bus d'événements | `argent`, `jour`, `minute`, `nuit`, `gagner()`, `depenser()`, `euros()`, `heure_texte()`, `emettre(nom, donnees)`, signaux `evenement`, `argent_change`, `nouveau_jour` |
+| `Sauvegarde` | fichier JSON versionné, sections par domaine, migrations | `enregistrer_section(nom, ecrire, lire)`, `sauvegarder()`, `charger()`, `existe()`, `effacer()`, `migrer(d)`, `VERSION`, `MIGRATIONS` |
+| `Catalogues` | données converties de la version web | `voitures()`, `voiture(id)`, `fiche_physique(id)`, `carrosserie(id)`, `pieces()`, `piece(id)`, `modeles_travaux()`, `taux_horaire(lieu)`, `symptomes()`, `emplois()`, `tuning()`, `stock()` |
+
+Ordre de chargement : Reglages, Interface, Partie, Sauvegarde, Catalogues.
+
+### Événements (`Partie.evenement`)
+
+Nom `"domaine:quoi"`, données dans un dictionnaire. Chaque domaine documente les siens ici (à compléter par chaque lot) :
+
+| Événement | Données | Émis par |
+|---|---|---|
+| `joueur:monte` / `joueur:descend` | `voiture` | jeu.gd |
+| `atelier:client_arrive` | — | travaux/atelier.gd |
+| `atelier:travail_accepte` | `client`, `travail` | travaux/atelier.gd |
+| `atelier:voiture_rendue` | `client`, `facture`, `pieces`, `main_oeuvre`, `part`, `pourboire`, `note`, `remarques` | travaux/atelier.gd |
+
+### Sauvegarde
+
+`user://sauvegarde.json`, format version 2 : `{"version", "partie", "sections": {"<domaine>": {...}}}`. Chaque domaine
+déclare **sa** section dans son module (`Sauvegarde.enregistrer_section("carriere", _ecrire, _lire)`), écrit un
+dictionnaire JSON simple (pas d'objets), et accepte `{}` au chargement (nouvelle partie ou ancienne sauvegarde). Une
+section inconnue est conservée. Si un domaine change le format de sa section, il gère lui-même la compatibilité dans `lire`
+(champ `"v"` dans sa section) ; si le format **global** change, on monte `Sauvegarde.VERSION` et on ajoute une
+migration dans `MIGRATIONS` (lot « noyau » seulement), avec un test.
+
+### Panneaux (`Panneau`, `scripts/noyau/panneau.gd`)
+
+Toutes les fenêtres du jeu (comptoir, carrière, concession, stock, banque, carte…) se font avec `Panneau`, comme les
+panneaux de la version web : titre, sous-titre, onglets, cartes (titre, lignes « libellé … valeur », boutons), texte
+BBCode, boutons de pied. Souris, clavier (Tab, flèches, Entrée, Échap, Page préc./suiv.) et manette (A, B, LB/RB). La
+base 1280 × 720 est mise à l'échelle : lisible de 1366 × 768 à la 4K (captures `carnet_voitures*.png`).
+
+```gdscript
+var p := Panneau.creer("Concession", "Occasions du jour")
+var o := p.onglet("Voitures")
+p.carte(o, "Renault Clio IV", "2016 · 128 400 km", [["Prix", Partie.euros(7900)]], [["Acheter", func(): acheter("clio4")]])
+p.bouton_pied("Fermer", p.fermer, true)
+Interface.ouvrir(p)
+```
+
+Pendant qu'un panneau est ouvert, `Interface.bloque_le_jeu()` est vrai : la conduite, la marche et les interactions
+s'arrêtent (la partie continue de tourner, sauf `p.pause_jeu = true`).
+
+### Interactions à pied
+
+`jeu.interactions.ajouter(Interactif.creer(nom, noeud, libelle, action, maintien))` : le joueur vise le point, voit
+« E action » (ou la raison grisée qui l'empêche), appuie ou maintient E. Préfixer les noms par le domaine
+(`"police:amende"`) ; `retirer_par_nom("police:")` les enlève d'un coup.
+
+## Brancher un domaine : `modules/<domaine>.gd`
+
+```gdscript
+extends ModuleDomaine
+## Module « carriere » : emplois, promotions, paie (js/42).
+
+func brancher() -> void:
+	priorite = 50                       # facultatif : le monde (10) avant les métiers (50) avant l'interface (90)
+	var c := Carriere.new()             # classe de scripts/carriere/
+	jeu.add_child(c)
+	Sauvegarde.enregistrer_section("carriere", c.ecrire, c.lire)
+	Partie.evenement.connect(c.sur_evenement)
+```
+
+`Jeu` découvre seul les fichiers de `modules/` (aussi dans un jeu exporté) : **aucun domaine ne modifie `jeu.gd`**.
+Exemple réel : `modules/carnet.gd`.
+
+## Ce que chaque domaine a le droit de toucher
+
+| Fichiers | Qui |
+|---|---|
+| `scripts/<domaine>/`, `modules/<domaine>.gd`, `tests/domaines/<domaine>.gd`, `tests/plans/<domaine>.gd`, `ressources/<domaine>/`, captures `captures/<domaine>_*.png` | le lot du domaine, librement |
+| `scripts/noyau/`, `scripts/jeu.gd`, `project.godot`, `tests/cadre/`, `outils/`, `.github/workflows/` | lot « noyau » (architecte) ; les autres demandent un ajout précis au coordinateur |
+| `donnees/*.json` | seulement en relançant `node godot/outils/extraire_donnees.js` (on peut y ajouter un catalogue : modifier le script) |
+| dossiers déjà existants (`vehicule/`, `monde/`, `joueur/`, `travaux/`, `son/`, `ui/`) | le lot qui en hérite dans PLAN.md (conduite, monde, joueur, atelier…) |
+| ARCHITECTURE.md | chaque lot complète la table des événements et la liste des API qu'il expose |
+
+Une nouvelle **action de commande** (touche) s'ajoute dans `Reglages.ACTIONS` : c'est un ajout d'une ligne au noyau,
+à demander dans le rapport du lot.
+
+## Tests et captures
+
+- **Ajouter un test** : créer ou compléter `tests/domaines/<domaine>.gd` (`extends SuiteTests`, fonction `tests()` qui
+  renvoie `[["Nom", _test_x]]`, chaque test renvoie `[ok, "message avec les valeurs mesurées"]`). Le lanceur le trouve seul.
+  Outils : `jeu`, `_images(n)`, `_appuyer(action)`, `_maintenir(action, s)`, `_viser(noeud)`, `_geste(noeud, nom, maintien)`,
+  `_conduire(voiture, points)`, `_evenement_action(action)`. Chaque test reçoit une partie neuve.
+- **Tout lancer** : `GODOT=/chemin/vers/godot godot/outils/tests.sh` (fiche physique + tous les domaines). Un domaine :
+  `… res://tests/lancer.tscn -- atelier` ; un test : `-- atelier:2`.
+- **Ajouter une capture** : `tests/plans/<domaine>.gd` (`extends PlansCaptures`, `plans()` → `{"nom": [minute, _plan_x]}`),
+  puis `godot/outils/captures.sh nom` (Xvfb ; `RESOLUTION=3840x2160`, `RENDU=gl_compatibility`, `CLAVIER=qwerty` au besoin).
+- Le workflow GitHub `prototype-godot.yml` lance **tous** les tests avant d'exporter : un test rouge bloque les exports.
+
+## Fusion
+
+- Branche d'intégration `godot` (créée depuis `prototype-godot`). Chaque spécialiste travaille sur `godot-<domaine>`,
+  partie de `godot` à jour, et fusionne `godot` dans sa branche avant de rendre son lot.
+- Le coordinateur fusionne `godot-<domaine>` dans `godot` quand : tous les tests passent (`tests.sh`), les captures du lot
+  sont à jour, ARCHITECTURE.md est complété (événements, API), aucun fichier hors du périmètre n'est modifié (sinon, le
+  rapport dit pourquoi).
+- Conflits : les fichiers partagés sont rares par construction (modules découverts, sections de sauvegarde, tests
+  découverts). Un conflit dans `scripts/noyau/` se règle par le lot « noyau ».
+- La version web sur `main` reste en ligne et inchangée pendant le portage.

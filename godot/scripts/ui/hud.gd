@@ -9,7 +9,6 @@ var compteur: Compteur
 var panneau_action: PanelContainer
 var lbl_action: RichTextLabel
 var barre_maintien: ProgressBar
-var notifications: VBoxContainer
 var panneau_fiche: PanelContainer
 var lbl_fiche: RichTextLabel
 var lbl_aide: Label
@@ -21,16 +20,7 @@ var jauge: Control
 
 
 static func style_panneau(alpha: float = 0.78) -> StyleBoxFlat:
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.06, 0.07, 0.09, alpha)
-	sb.set_corner_radius_all(10)
-	sb.content_margin_left = 14
-	sb.content_margin_right = 14
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
-	sb.border_color = Color(1, 1, 1, 0.08)
-	sb.set_border_width_all(1)
-	return sb
+	return Interface.style_panneau(alpha)
 
 
 func _ready() -> void:
@@ -90,15 +80,6 @@ func _ready() -> void:
 	barre_maintien.add_theme_stylebox_override("fill", plein)
 	vb.add_child(barre_maintien)
 	panneau_action.visible = false
-	# ── haut centre : notifications ──
-	notifications = VBoxContainer.new()
-	notifications.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	notifications.offset_left = -320
-	notifications.offset_right = 320
-	notifications.offset_top = 16
-	notifications.alignment = BoxContainer.ALIGNMENT_BEGIN
-	notifications.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(notifications)
 	# ── droite : fiche de travail ──
 	panneau_fiche = PanelContainer.new()
 	panneau_fiche.add_theme_stylebox_override("panel", style_panneau())
@@ -154,12 +135,11 @@ func _ready() -> void:
 	_carte = RenderingServer.get_video_adapter_name()
 	if _carte == "":
 		_carte = "(sans carte graphique : mode sans fenêtre)"
-	Etat.message.connect(notifier)
 
 
 func _process(_delta: float) -> void:
-	lbl_heure.text = "Jour %d · %s" % [Etat.jour, Etat.heure_texte()]
-	lbl_argent.text = Etat.euros(Etat.argent)
+	lbl_heure.text = "Jour %d · %s" % [Partie.jour, Partie.heure_texte()]
+	lbl_argent.text = Partie.euros(Partie.argent)
 
 
 ## Compteur de performances : images par seconde, temps d'image, carte graphique, rendu et qualité actifs.
@@ -198,26 +178,3 @@ func regler_fiche(texte: String) -> void:
 
 func regler_aide(texte: String) -> void:
 	lbl_aide.text = texte
-
-
-## Notification qui s'efface seule.
-func notifier(texte: String, genre: String = "info") -> void:
-	var p := PanelContainer.new()
-	var sb := style_panneau(0.88)
-	sb.border_color = {"bien": Color(0.4, 0.85, 0.45), "attention": Color(0.95, 0.6, 0.2)}.get(genre, Color(0.5, 0.7, 0.95))
-	sb.border_width_left = 4
-	p.add_theme_stylebox_override("panel", sb)
-	var l := Label.new()
-	l.text = texte
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.add_theme_font_size_override("font_size", 17)
-	p.add_child(l)
-	notifications.add_child(p)
-	while notifications.get_child_count() > 4:
-		notifications.get_child(0).queue_free()
-		notifications.remove_child(notifications.get_child(0))
-	var tw := p.create_tween()
-	tw.tween_interval(3.6)
-	tw.tween_property(p, "modulate:a", 0.0, 0.6)
-	tw.tween_callback(p.queue_free)

@@ -362,8 +362,8 @@ func _texte(t: String, taille: int, couleur: Color) -> Label3D:
 
 func _process(_delta: float) -> void:
 	if horloge_h:
-		horloge_h.rotation.z = -TAU * fmod(Etat.minute / 720.0, 1.0)
-		horloge_m.rotation.z = -TAU * fmod(Etat.minute / 60.0, 1.0)
+		horloge_h.rotation.z = -TAU * fmod(Partie.minute / 720.0, 1.0)
+		horloge_m.rotation.z = -TAU * fmod(Partie.minute / 60.0, 1.0)
 
 
 func _etabli() -> void:

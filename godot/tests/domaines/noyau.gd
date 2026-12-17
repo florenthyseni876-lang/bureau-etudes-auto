@@ -1,0 +1,155 @@
+extends SuiteTests
+## Tests du noyau commun : sauvegarde (avec migration), menu et réglages, catalogues, panneaux.
+
+
+func tests() -> Array:
+	return [
+		["Sauvegarde et chargement", _test_sauvegarde],
+		["Menu Échap et réglages", _test_menu],
+		["Migration d'une sauvegarde de la version 1", _test_migration],
+		["Catalogues de données (version web)", _test_catalogues],
+		["Panneaux : carnet, onglets, clavier, Échap", _test_panneaux],
+	]
+
+
+func _test_sauvegarde() -> Array:
+	var fichier := "user://test_sauvegarde.json"
+	var a := jeu.atelier
+	# un travail en cours : client arrivé, accepté, voiture sur le pont levé, vidange faite à moitié
+	a.faire_venir_client(true)
+	await _images(5)
+	a.accepter()
+	a.voiture_client.placer(Garage.CENTRE_PONT, PI)
+	await _images(5)
+	jeu.garage.pont.regler_hauteur(PontElevateur.HAUT, a.voiture_client)
+	a.e.fournitures = true
+	a.e.bac = "pose"
+	a.e.bouchon = "retire"
+	a.e.vidange = 0.5
+	a.e.coule = true
+	Partie.argent = 321.5
+	Partie.minute = 14.0 * 60.0 + 7.0
+	Partie.jour = 3
+	jeu.voiture.placer(Vector3(-40.0, 0, Ville.VOIE), PI * 0.5)
+	var ok_ecrit := Sauvegarde.sauvegarder(fichier)
+	# nouvelle partie : tout est remis à zéro, puis on recharge
+	await _nouveau_jeu()
+	var ok_lu := Sauvegarde.charger(fichier)
+	await _images(5)
+	var a2 := jeu.atelier
+	var restaure := a2.voiture_client != null and jeu.garage.pont.voiture == a2.voiture_client and absf(jeu.garage.pont.hauteur - PontElevateur.HAUT) < 0.01
+	var etat_ok: bool = a2.e.phase == "travail" and a2.e.bac == "pose" and a2.e.bouchon == "retire" and a2.e.fournitures
+	var pos_ok := absf(jeu.voiture.position.x + 40.0) < 0.1
+	var ok: bool = ok_ecrit and ok_lu and is_equal_approx(Partie.argent, 321.5) and Partie.jour == 3 and int(Partie.minute) == 847 and restaure and etat_ok and pos_ok
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(fichier))
+	return [ok, "écrit : %s, relu : %s ; argent %s, jour %d, %s ; voiture du client sur le pont levé : %s ; état de la vidange : %s ; voiture du joueur replacée : %s" % [
+		ok_ecrit, ok_lu, Partie.euros(Partie.argent), Partie.jour, Partie.heure_texte(), restaure, etat_ok, pos_ok]]
+
+
+func _test_menu() -> Array:
+	var qualite0 := Reglages.qualite
+	await _evenement_action("menu")
+	var en_pause := get_tree().paused and jeu.menu.ouvert
+	# l'heure ne tourne pas en pause
+	Partie.temps_fige = false
+	var m0 := Partie.minute
+	await get_tree().create_timer(0.3, true).timeout
+	var fige := is_equal_approx(m0, Partie.minute)
+	Partie.temps_fige = true
+	# réglages : qualité basse (enregistrée dans user://reglages.cfg), touche « agir » déplacée sur R
+	Reglages.modifier("qualite", 0)
+	var cfg := ConfigFile.new()
+	var lu := cfg.load(Reglages.FICHIER) == OK and int(cfg.get_value("affichage", "qualite", -1)) == 0
+	var ombres_coupees := not jeu.ciel.soleil.shadow_enabled
+	Reglages.changer_touche("interagir", KEY_R)
+	var touche_r := false
+	for ev in InputMap.action_get_events("interagir"):
+		if ev is InputEventKey and (ev as InputEventKey).physical_keycode == KEY_R:
+			touche_r = true
+	Reglages.reinitialiser_touches()
+	Reglages.modifier("qualite", qualite0)
+	# lettres affichées : en AZERTY, les touches physiques W A S D s'appellent Z Q S D
+	var dispo0 := Reglages.disposition
+	Reglages.disposition = 1
+	var azerty := "%s %s %s %s" % [Reglages.nom_touche("avancer"), Reglages.nom_touche("gauche"), Reglages.nom_touche("reculer"), Reglages.nom_touche("droite")]
+	Reglages.disposition = dispo0
+	# qualité Ultra (effets Forward+ appliqués selon le rendu) et compteur de performances avec F3
+	Reglages.modifier("qualite", 3)
+	var ultra := jeu.get_viewport().msaa_3d == Viewport.MSAA_4X and jeu.ciel.soleil.directional_shadow_max_distance == 140.0
+	Reglages.modifier("qualite", qualite0)
+	await _evenement_action("menu")
+	var repris := not get_tree().paused and not jeu.menu.ouvert
+	# F3 (menu fermé) : le compteur de performances apparaît et disparaît
+	var perf0 := Reglages.afficher_performances
+	Input.action_press("performances")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	Input.action_release("performances")
+	await get_tree().process_frame
+	var f3 := Reglages.afficher_performances != perf0 and jeu.hud.panneau_perf.visible == Reglages.afficher_performances
+	Reglages.modifier("afficher_performances", perf0)
+	var ok: bool = en_pause and fige and lu and ombres_coupees and touche_r and repris and azerty == "Z Q S D" and ultra and f3
+	return [ok, "Échap met en pause : %s ; heure figée : %s ; qualité basse enregistrée : %s, ombres coupées : %s ; touche « agir » sur R : %s ; Échap reprend : %s ; aide en AZERTY : « %s » ; qualité Ultra : %s ; F3 affiche les performances : %s" % [
+		en_pause, fige, lu, ombres_coupees, touche_r, repris, azerty, ultra, f3]]
+
+
+## Une sauvegarde de la version 1 (prototype, jalon 3) est migrée et relue.
+func _test_migration() -> Array:
+	var ancienne := {
+		"version": 1, "argent": 444.5, "jour": 7, "minute": 615.0, "stats": {"vidanges": 3, "gains": 66.0, "km": 12.0},
+		"extra": {"joueur": {"voiture": {"x": -33.0, "z": Ville.VOIE, "ry": PI * 0.5, "km": 12.0}, "mode": "volant"},
+			"atelier": {"e": {}, "nom": "", "prochain": 40.0}, "domaine_futur": {"x": 1}},
+	}
+	var v2 := Sauvegarde.migrer(ancienne.duplicate(true))
+	Sauvegarde.appliquer(ancienne.duplicate(true))
+	await _images(3)
+	var relu := is_equal_approx(Partie.argent, 444.5) and Partie.jour == 7 and int(Partie.stats.vidanges) == 3
+	var voiture_ok := absf(jeu.voiture.position.x + 33.0) < 0.1
+	var garde: bool = Sauvegarde.vers_dictionnaire().get("sections", {}).has("domaine_futur")
+	var ok: bool = int(v2.version) == Sauvegarde.VERSION and v2.has("partie") and v2.has("sections") and relu and voiture_ok and garde
+	return [ok, "version 1 → %d : partie relue (%s, jour %d, %d vidanges) : %s ; voiture replacée : %s ; section inconnue conservée : %s" % [
+		int(v2.version), Partie.euros(Partie.argent), Partie.jour, int(Partie.stats.vidanges), relu, voiture_ok, garde]]
+
+
+## Les catalogues convertis de la version web sont complets et utilisables (physique d'un modèle réel).
+func _test_catalogues() -> Array:
+	var nb_voitures := Catalogues.voitures().size()
+	var golf := Catalogues.voiture("golf7")
+	var huile := Catalogues.piece("huile")
+	var vidange: Array = Catalogues.modeles_travaux()[0]
+	var fiche := Catalogues.fiche_physique("golf7")
+	var p := PhysiqueVoiture.creer(fiche)
+	var perf := p.performances()
+	var ok: bool = nb_voitures == 66 and golf.get("mk", "") == "Volkswagen" and float(huile.get("prix", 0)) == 35.0 \
+		and vidange[0] == "vidange" and Catalogues.taux_horaire("garage1") == 62.0 and Catalogues.symptomes().size() > 50 \
+		and Catalogues.emploi("meca").get("part", 0.0) == 0.55 and Catalogues.tuning().get("pieces", []).size() > 40 \
+		and perf.t100 > 8.0 and perf.t100 < 16.0
+	return [ok, "%d voitures, %d pièces, %d travaux, %d symptômes, %d emplois, %d pièces de tuning ; Golf VII 1.6 TDI du catalogue : 0-100 en %.1f s, %d km/h" % [
+		nb_voitures, Catalogues.pieces().size(), Catalogues.modeles_travaux().size(), Catalogues.symptomes().size(),
+		Catalogues.emplois().size(), Catalogues.tuning().get("pieces", []).size(), perf.t100, int(perf.vmax)]]
+
+
+## Panneau générique : le carnet s'ouvre (Tab), bloque les commandes du jeu, change d'onglet, se ferme (Échap).
+func _test_panneaux() -> Array:
+	var v := jeu.voiture
+	v.placer(Vector3(-60.0, 0, Ville.VOIE), PI * 0.5)
+	await _appuyer("carnet")
+	var p := Interface.panneau_actif() as Panneau
+	if p == null:
+		return [false, "Tab n'ouvre pas le carnet"]
+	var onglets := p.nombre_onglets()
+	var cartes := p.find_children("*", "PanelContainer", true, false).size()
+	# les commandes du jeu sont ignorées tant que le panneau est ouvert
+	Input.action_press("avancer")
+	await _images(30)
+	Input.action_release("avancer")
+	var immobile := v.vitesse_kmh() < 0.5
+	await _evenement_action("onglet_suivant")
+	var onglet2 := p.onglet_courant() == 1
+	var focus := get_viewport().gui_get_focus_owner() != null
+	await _evenement_action("ui_cancel")
+	await _images(2)
+	var ferme := Interface.panneau_actif() == null
+	var ok: bool = onglets == 4 and cartes > 150 and immobile and onglet2 and focus and ferme
+	return [ok, "carnet ouvert : %d onglets, %d cartes ; voiture immobile sous le panneau : %s ; onglet suivant (PgSuiv / RB) : %s ; focus clavier-manette : %s ; Échap ferme : %s" % [
+		onglets, cartes, immobile, onglet2, focus, ferme]]

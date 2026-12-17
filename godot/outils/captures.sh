@@ -9,9 +9,9 @@ if [ -f /opt/lavapipe/lvp_icd.json ]; then export VK_ICD_FILENAMES=/opt/lavapipe
 CLAVIER="${CLAVIER:-azerty}"
 ARGS=""
 if [ $# -gt 0 ]; then ARGS=$(printf ' %q' "$@"); fi
-COMMANDE="outils/godot.sh --path . --resolution 1280x720 ${RENDU:+--rendering-method $RENDU} res://tests/captures.tscn -- --clavier=$CLAVIER$ARGS"
+COMMANDE="outils/godot.sh --path . --resolution ${RESOLUTION:-1280x720} ${RENDU:+--rendering-method $RENDU} res://tests/captures.tscn -- --clavier=$CLAVIER$ARGS"
 if [ -z "$DISPLAY" ]; then
-	xvfb-run -a -s "-screen 0 1280x720x24" bash -c "$COMMANDE"
+	xvfb-run -a -s "-screen 0 ${RESOLUTION:-1280x720}x24" bash -c "$COMMANDE"
 else
 	bash -c "$COMMANDE"
 fi

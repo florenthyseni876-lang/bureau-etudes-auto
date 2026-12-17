@@ -1,0 +1,56 @@
+extends PlansCaptures
+## Vues du noyau commun : menu, performances, panneaux (carnet).
+
+
+func plans() -> Dictionary:
+	return {
+		"menu_reglages": [12.0 * 60, _plan_menu],
+		"ultra_performances": [17.5 * 60, _plan_ultra],
+		"carnet_voitures": [16.0 * 60, _plan_carnet_voitures],
+		"carnet_tarifs": [16.0 * 60, _plan_carnet_tarifs],
+	}
+
+
+## Menu Échap ouvert sur les réglages.
+func _plan_menu() -> void:
+	await _attendre(20)   # capture seule : le décor et l'interface se posent avant d'ouvrir le menu
+	jeu.menu.ouvrir()
+	jeu.menu._montrer_reglages(true)
+
+
+## Qualité Ultra et compteur de performances (F3) dans la rue, en fin d'après-midi.
+
+
+## Qualité Ultra et compteur de performances (F3) dans la rue, en fin d'après-midi.
+func _plan_ultra() -> void:
+	if jeu.menu.ouvert:
+		jeu.menu.fermer()
+	Reglages.qualite = 3
+	Reglages.afficher_performances = true
+	jeu.appliquer_qualite()
+	jeu.voiture.placer(Vector3(14.0, 0, Ville.VOIE), PI * 0.5)
+	if jeu.mode != "volant":
+		jeu.monter(jeu.voiture)
+	jeu.camera.changer_mode("libre")
+	jeu.camera.global_position = Vector3(2.0, 4.2, 9.5)
+	jeu.camera.look_at(Vector3(30.0, 2.0, -6.0))
+	jeu.camera.fov = 70.0
+
+
+## Le carnet (panneau générique à onglets) : onglet Voitures, puis onglet Tarifs.
+func _plan_carnet_voitures() -> void:
+	if jeu.menu.ouvert:
+		jeu.menu.fermer()
+	Interface.fermer_tout()
+	Reglages.qualite = 2
+	Reglages.afficher_performances = false
+	jeu.appliquer_qualite()
+	var p := Carnet.ouvrir(jeu)
+	p.choisir_onglet(1)
+
+
+func _plan_carnet_tarifs() -> void:
+	var p := Interface.panneau_actif() as Panneau
+	if p == null:
+		p = Carnet.ouvrir(jeu)
+	p.choisir_onglet(3)

@@ -1,0 +1,44 @@
+{
+ "_source": "js/59-meca-stock.js (CAP, NIV, NOM, FRAIS)",
+ "_extrait_par": "godot/outils/extraire_donnees.js (ne pas modifier à la main : relancer le script)",
+ "capacites": {
+  "garage1": 90,
+  "garage2": 150,
+  "garage3": 130,
+  "garage4": 110,
+  "garage5": 70,
+  "garage6": 110,
+  "garage7": 200,
+  "tune1": 120,
+  "tune2": 100
+ },
+ "quantites_cibles": {
+  "garage1": 3,
+  "garage2": 4,
+  "garage3": 4,
+  "garage4": 3,
+  "garage5": 2,
+  "garage6": 3,
+  "garage7": 3,
+  "tune1": 2,
+  "tune2": 2
+ },
+ "lieux": {
+  "garage1": "Garage du Coin",
+  "garage2": "Ventoux",
+  "garage3": "Maison Aurèle",
+  "garage4": "Scuderia Brivio",
+  "garage5": "Atelier de la Rue Basse",
+  "garage6": "Garage Delmas",
+  "garage7": "Grand Garage de l'Esplanade",
+  "appart": "le studio",
+  "loge1": "la maison de ville",
+  "loge2": "l'appartement du Centre",
+  "loge3": "le pavillon",
+  "loge4": "la villa"
+ },
+ "frais_livraison": {
+  "next": 6,
+  "express": 18
+ }
+}

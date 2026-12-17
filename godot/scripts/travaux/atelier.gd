@@ -41,7 +41,6 @@ var _jet: MeshInstance3D
 var _gouttes: CPUParticles3D
 var _points := {}                    ## nom → Node3D (points d'interaction sur la voiture du client)
 var _jauge_minuterie := 0.0
-var _rendu_panneau: PanelContainer
 var _rng := RandomNumberGenerator.new()
 var _sous_carter: Node3D             ## point au sol sous le bouchon de vidange (où l'on pose le bac)
 var _maj_gestes: Callable            ## ajuste les durées de maintien selon l'étape (dévisser, huiler, visser…)
@@ -75,8 +74,7 @@ func _ready() -> void:
 		if e.phase == "travail" and e.filtre != "neuf" and e.filtre != "ancien" and _voiture_sur_pont():
 			return "Le filtre à huile n'est pas remonté."
 		return "")
-	Etat.avant_sauvegarde.connect(_sauver)
-	Etat.apres_chargement.connect(_charger)
+	Sauvegarde.enregistrer_section("atelier", _sauver, _charger)
 
 
 # ═══════════ Client : arrivée, comptoir, départ ═══════════
@@ -99,6 +97,7 @@ func _process(delta: float) -> void:
 func faire_venir_client(instantane: bool = false) -> void:
 	e = etat_neuf()
 	e.phase = "arrivee"
+	Partie.emettre("atelier:client_arrive", {})
 	nom_client = NOMS[_rng.randi() % NOMS.size()]
 	var couleur: Color = COULEURS[_rng.randi() % COULEURS.size()]
 	var garee := Vector3(31.5, 0, -12.6)
@@ -118,7 +117,7 @@ func faire_venir_client(instantane: bool = false) -> void:
 	var chemin: Array[Vector3] = [Vector3(44.0, 0, -Ville.VOIE), Vector3(36.0, 0, -3.2), Vector3(32.2, 0, -7.5), garee]
 	conducteur.demarrer(voiture_client, chemin, PI)
 	conducteur.termine.connect(_client_descend, CONNECT_ONE_SHOT)
-	Etat.message.emit("Un client arrive au garage (par l'est).", "info")
+	Interface.notifier("Un client arrive au garage (par l'est).", "info")
 
 
 func _client_descend() -> void:
@@ -139,10 +138,11 @@ func _client_descend() -> void:
 ## Le joueur accepte le travail au comptoir.
 func accepter() -> void:
 	e.phase = "travail"
-	e.debut = Etat.minute + Etat.jour * 1440.0
+	e.debut = Partie.minute + Partie.jour * 1440.0
 	voiture_client.verrouillee = false
 	jeu.bruitages.jouer("fait")
-	Etat.message.emit("%s vous confie sa voiture pour une vidange. Montez-la sur le pont." % nom_client, "info")
+	Partie.emettre("atelier:travail_accepte", {"client": nom_client, "travail": "vidange"})
+	Interface.notifier("%s vous confie sa voiture pour une vidange. Montez-la sur le pont." % nom_client, "info")
 	# le client patiente près de la vitrine
 	client.aller([Vector3(38.5, 0, -17.2)], Vector3(31.0, 1.0, -12.0))
 
@@ -196,8 +196,8 @@ func rendre() -> Dictionary:
 		"client": nom_client, "facture": facture, "pieces": pieces, "main_oeuvre": main_oeuvre,
 		"part": part, "pourboire": pourboire, "note": note, "remarques": remarques,
 	}
-	Etat.gagner(part + pourboire)
-	Etat.stats.vidanges = int(Etat.stats.vidanges) + 1
+	Partie.gagner(part + pourboire)
+	Partie.stats.vidanges = int(Partie.stats.vidanges) + 1
 	jeu.bruitages.jouer("caisse")
 	_afficher_facture(resume)
 	# le client repart avec sa voiture
@@ -206,7 +206,8 @@ func rendre() -> Dictionary:
 	client.aller([Vector3(36.0, 0, -18.4), Vector3(31.0, 0, -15.0), voiture_client.global_position + voiture_client.global_transform.basis.x * 1.2], voiture_client.global_position)
 	client.arrive.connect(_client_repart, CONNECT_ONE_SHOT)
 	travail_rendu.emit(resume)
-	Etat.sauvegarder()
+	Partie.emettre("atelier:voiture_rendue", resume)
+	Sauvegarde.sauvegarder()
 	return resume
 
 
@@ -362,7 +363,7 @@ func _points_voiture() -> void:
 		if e.trop and e.jauge:
 			e.verse = capacite
 			e.trop = false
-			Etat.message.emit("Excédent aspiré : le niveau est au repère MAXI.", "bien")
+			Interface.notifier("Excédent aspiré : le niveau est au repère MAXI.", "bien")
 		else:
 			e.jauge = true
 			_montrer_jauge("Contrôle à la jauge"))
@@ -380,11 +381,11 @@ func _fin_versement() -> void:
 	_verse_actif = false
 	var v := float(e.verse)
 	if v < capacite * 0.93:
-		Etat.message.emit("Il en faut encore : %s l au total." % _l(capacite), "info")
+		Interface.notifier("Il en faut encore : %s l au total." % _l(capacite), "info")
 	elif v > capacite * 1.12:
-		Etat.message.emit("Trop d'huile : le niveau dépasse le repère MAXI (aspirez l'excédent à la jauge).", "attention")
+		Interface.notifier("Trop d'huile : le niveau dépasse le repère MAXI (aspirez l'excédent à la jauge).", "attention")
 	else:
-		Etat.message.emit("Niveau entre MINI et MAXI : contrôlez à la jauge, puis refermez.", "bien")
+		Interface.notifier("Niveau entre MINI et MAXI : contrôlez à la jauge, puis refermez.", "bien")
 
 
 func _l(v: float) -> String:
@@ -407,7 +408,7 @@ func _interactions() -> void:
 	var i_comptoir := Interactif.creer("comptoir", g.comptoir, func() -> String:
 		match e.phase:
 			"accueil":
-				return "Accueillir %s : vidange et filtre (devis %s)" % [nom_client, Etat.euros(PRIX_HUILE + PRIX_FILTRE + MAIN_OEUVRE_MIN / 60.0 * TAUX_HORAIRE)]
+				return "Accueillir %s : vidange et filtre (devis %s)" % [nom_client, Partie.euros(PRIX_HUILE + PRIX_FILTRE + MAIN_OEUVRE_MIN / 60.0 * TAUX_HORAIRE)]
 			"travail":
 				return "Rendre la voiture à %s et encaisser" % nom_client
 			"arrivee":
@@ -450,7 +451,7 @@ func _interactions() -> void:
 		else:
 			e.bac = "range"
 			e.bac_vide = true
-			Etat.message.emit("%s l d'huile usagée versés dans le fût." % _l(capacite), "info"), 0.0)
+			Interface.notifier("%s l d'huile usagée versés dans le fût." % _l(capacite), "info"), 0.0)
 	i_bac.visible = func() -> bool: return e.phase == "travail" and _leve() and (e.bac == "main" or e.bac == "pose")
 	i_bac.raison = func() -> String:
 		if e.bac == "pose" and e.bouchon != "serre":
@@ -526,7 +527,7 @@ func _ecoulement(delta: float) -> void:
 		e.vidange = minf(1.0, float(e.vidange) + delta / TEMPS_VIDANGE)
 		if e.vidange >= 1.0:
 			e.coule = false
-			Etat.message.emit("Huile vidangée : %s l récupérés dans le bac." % _l(capacite), "info")
+			Interface.notifier("Huile vidangée : %s l récupérés dans le bac." % _l(capacite), "info")
 
 
 func _visuels() -> void:
@@ -631,52 +632,37 @@ func fiche_texte() -> String:
 # ═══════════ Facture ═══════════
 
 func _afficher_facture(r: Dictionary) -> void:
-	if _rendu_panneau:
-		_rendu_panneau.queue_free()
-	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Hud.style_panneau(0.92))
-	p.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
-	p.offset_left = -260
-	p.offset_right = 260
-	p.offset_top = -150
-	p.offset_bottom = 150
-	var t := RichTextLabel.new()
-	t.bbcode_enabled = true
-	t.fit_content = true
-	t.scroll_active = false
-	t.custom_minimum_size = Vector2(490, 0)
-	t.add_theme_font_size_override("normal_font_size", 17)
-	t.add_theme_font_size_override("bold_font_size", 19)
 	var etoiles := "★".repeat(r.note) + "☆".repeat(5 - r.note)
 	var humeur := "est ravi(e) !" if r.note >= 4 else ("repart satisfait(e)." if r.note == 3 else "n'est pas content(e).")
-	var txt := "[center][b]Voiture rendue[/b]\n[color=#fbb83f]%s[/color]\n%s %s[/center]\n\n" % [etoiles, r.client, humeur]
-	txt += "Huile moteur 5W-30 et filtre : %s\nMain-d'œuvre (35 min à 62 €/h) : %s\n[b]Facture client : %s[/b]\n\n" % [Etat.euros(r.pieces), Etat.euros(r.main_oeuvre), Etat.euros(r.facture)]
-	txt += "[color=#7fe08a][b]Votre part (55 %% de la main-d'œuvre) : %s[/b][/color]" % Etat.euros(r.part)
+	var p := Panneau.creer("Voiture rendue", "%s %s %s" % [etoiles, r.client, humeur], 620.0, 470.0 if (r.remarques as Array).is_empty() else 520.0)
+	var c := p.corps()
+	p.carte(c, "Facture client", "Vidange et filtre à huile", [
+		["Huile moteur 5W-30 et filtre", Partie.euros(r.pieces)],
+		["Main-d'œuvre (35 min à 62 €/h)", Partie.euros(r.main_oeuvre)],
+		["Total", Partie.euros(r.facture)],
+	])
+	var paie := [["Votre part (55 % de la main-d'œuvre)", Partie.euros(r.part)]]
 	if r.pourboire > 0.0:
-		txt += "\n[color=#7fe08a]Pourboire : %s[/color]" % Etat.euros(r.pourboire)
+		paie.append(["Pourboire", Partie.euros(r.pourboire)])
+	p.carte(c, "Votre paie", "Mécanicien du Garage du Coin", paie, [], Color(0.4, 0.85, 0.45))
 	if not (r.remarques as Array).is_empty():
-		txt += "\n[color=#f0a050]Remarques : %s[/color]" % ", ".join(r.remarques)
-	t.text = txt
-	p.add_child(t)
-	jeu.hud.add_child(p)
-	_rendu_panneau = p
-	var tw := p.create_tween()
-	tw.tween_interval(7.0)
-	tw.tween_property(p, "modulate:a", 0.0, 0.6)
-	tw.tween_callback(p.queue_free)
+		p.texte(c, "[color=#f0a050]Remarques du client : %s[/color]" % ", ".join(r.remarques))
+	p.bouton_pied("Continuer", p.fermer, true)
+	Interface.ouvrir(p)
 
 
 # ═══════════ Sauvegarde ═══════════
 
-func _sauver() -> void:
+## Section « atelier » de la sauvegarde : travail en cours, client, voiture du client et pont.
+func _sauver() -> Dictionary:
 	var d := {"e": e.duplicate(), "nom": nom_client, "prochain": prochain_client}
 	if voiture_client and (e.phase == "travail" or e.phase == "accueil"):
 		var p := voiture_client.physique
 		d["voiture"] = {"x": p.x, "z": p.z, "ry": p.ry, "couleur": voiture_client.couleur.to_html(), "pont": jeu.garage.pont.hauteur if _voiture_sur_pont() else -1.0}
-	Etat.extra["atelier"] = d
+	return d
 
 
-func _charger() -> void:
+func _charger(d: Dictionary) -> void:
 	# on repart d'un atelier vide, puis on reconstruit le travail enregistré
 	if conducteur:
 		conducteur.queue_free()
@@ -692,8 +678,7 @@ func _charger() -> void:
 	jeu.interactions.retirer_par_nom("voiture:")
 	_points.clear()
 	e = etat_neuf()
-	var d: Variant = Etat.extra.get("atelier", {})
-	if not d is Dictionary or d.is_empty():
+	if d.is_empty():
 		prochain_client = 6.0
 		return
 	prochain_client = float(d.get("prochain", 6.0))

@@ -20,6 +20,7 @@ func _ready() -> void:
 	_fond = ColorRect.new()
 	_fond.color = Color(0.02, 0.03, 0.05, 0.62)
 	_fond.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_fond.theme = Interface.theme_jeu   # même aspect que les panneaux (boutons, focus visible à la manette)
 	add_child(_fond)
 	# ── menu principal ──
 	var cadre := PanelContainer.new()
@@ -40,16 +41,17 @@ func _ready() -> void:
 	_principal.add_child(titre)
 	_bouton(_principal, "Reprendre", fermer)
 	_bouton(_principal, "Réglages", func() -> void: _montrer_reglages(true))
-	_bouton(_principal, "Enregistrer la partie", func() -> void: Etat.sauvegarder())
+	_bouton(_principal, "Enregistrer la partie", func() -> void: Sauvegarde.sauvegarder())
 	_bouton(_principal, "Charger la partie", func() -> void:
-		if Etat.charger():
+		if Sauvegarde.charger():
 			fermer())
 	_bouton(_principal, "Nouvelle partie", func() -> void:
-		Etat.nouvelle_partie()
+		Sauvegarde.effacer()
+		Partie.reinitialiser()
 		get_tree().paused = false
 		get_tree().reload_current_scene())
 	_bouton(_principal, "Quitter le jeu", func() -> void:
-		Etat.sauvegarder()
+		Sauvegarde.sauvegarder()
 		get_tree().quit())
 	var aide := Label.new()
 	aide.text = "La partie est aussi enregistrée à chaque voiture rendue."
@@ -239,6 +241,8 @@ func _input(ev: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if ev.is_action_pressed("menu"):
+		if not ouvert and Interface.bloque_le_jeu():
+			return   # un panneau est ouvert : Échap le ferme (voir Panneau)
 		if not ouvert:
 			ouvrir()
 		elif _reglages.visible:

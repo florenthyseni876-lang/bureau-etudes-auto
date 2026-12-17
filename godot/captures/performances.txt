@@ -1,19 +1,23 @@
 # Dernière image de chaque capture (rendu logiciel lavapipe, 1280×720, qualité haute) : appels de rendu, primitives,
 # objets dessinés, mémoire vidéo. « process » = temps total d'une image en rendu LOGICIEL (≈ 4 images/s), pas des FPS réels.
 # Les lignes « compat_ » sont le mode Compatibility (OpenGL).
-rue_jour             appels de rendu  419 · primitives  112540 · objets  894 · mémoire vidéo   115 Mo · process 159.8 ms · physique 1.2 ms
-rue_nuit             appels de rendu  186 · primitives   31248 · objets  596 · mémoire vidéo   115 Mo · process 154.5 ms · physique 1.1 ms
-compat_rue_nuit      appels de rendu  225 · primitives   31248 · objets  596 · mémoire vidéo    47 Mo · process 127.8 ms · physique 6.0 ms
-voiture_poursuite    appels de rendu  453 · primitives  107046 · objets  902 · mémoire vidéo   115 Mo · process 173.5 ms · physique 4.7 ms
-voiture_interieur    appels de rendu  497 · primitives  119324 · objets  995 · mémoire vidéo   115 Mo · process 195.1 ms · physique 1.0 ms
-garage_exterieur     appels de rendu  376 · primitives  112120 · objets  812 · mémoire vidéo   115 Mo · process 161.1 ms · physique 1.4 ms
+carnet_voitures_3840x2160 appels de rendu  533 · primitives  117618 · objets 1527 · mémoire vidéo   720 Mo · process 1233.0 ms · physique 1.0 ms
+carnet_voitures_1366x768 appels de rendu  533 · primitives  117618 · objets 1527 · mémoire vidéo   171 Mo · process 246.5 ms · physique 1.5 ms
 garage_interieur     appels de rendu  533 · primitives  138830 · objets  800 · mémoire vidéo   147 Mo · process 216.0 ms · physique 1.0 ms
 pont_leve            appels de rendu  473 · primitives  134668 · objets  748 · mémoire vidéo   147 Mo · process 235.2 ms · physique 1.5 ms
 comptoir             appels de rendu  363 · primitives  134036 · objets  684 · mémoire vidéo   147 Mo · process 202.3 ms · physique 1.4 ms
-guidage_pont         appels de rendu  556 · primitives  143208 · objets 1009 · mémoire vidéo   147 Mo · process 241.3 ms · physique 4.6 ms
 client_comptoir      appels de rendu  466 · primitives  153646 · objets  937 · mémoire vidéo   148 Mo · process 235.6 ms · physique 1.6 ms
 vidange_pont         appels de rendu  482 · primitives  140910 · objets 1127 · mémoire vidéo   148 Mo · process 252.1 ms · physique 1.2 ms
 remplissage          appels de rendu  429 · primitives  152568 · objets 1138 · mémoire vidéo   148 Mo · process 219.0 ms · physique 1.4 ms
-facture              appels de rendu  623 · primitives  173908 · objets 1305 · mémoire vidéo   148 Mo · process 199.0 ms · physique 1.6 ms
-menu_reglages        appels de rendu  585 · primitives  143630 · objets 1672 · mémoire vidéo   148 Mo · process 171.2 ms · physique 0.2 ms
+facture              appels de rendu  473 · primitives  113682 · objets 1282 · mémoire vidéo   160 Mo · process 208.5 ms · physique 5.0 ms
+voiture_poursuite    appels de rendu  453 · primitives  107046 · objets  902 · mémoire vidéo   115 Mo · process 173.5 ms · physique 4.7 ms
+voiture_interieur    appels de rendu  497 · primitives  119324 · objets  995 · mémoire vidéo   115 Mo · process 195.1 ms · physique 1.0 ms
+guidage_pont         appels de rendu  556 · primitives  143208 · objets 1009 · mémoire vidéo   147 Mo · process 241.3 ms · physique 4.6 ms
+rue_jour             appels de rendu  419 · primitives  112540 · objets  894 · mémoire vidéo   115 Mo · process 159.8 ms · physique 1.2 ms
+rue_nuit             appels de rendu  186 · primitives   31248 · objets  596 · mémoire vidéo   115 Mo · process 154.5 ms · physique 1.1 ms
+compat_rue_nuit      appels de rendu  225 · primitives   31248 · objets  596 · mémoire vidéo    47 Mo · process 127.8 ms · physique 6.0 ms
+garage_exterieur     appels de rendu  376 · primitives  112120 · objets  812 · mémoire vidéo   115 Mo · process 161.1 ms · physique 1.4 ms
+menu_reglages        appels de rendu  451 · primitives  110492 · objets 1429 · mémoire vidéo   118 Mo · process 187.5 ms · physique 0.3 ms
 ultra_performances   appels de rendu  481 · primitives  116634 · objets 1059 · mémoire vidéo   275 Mo · process 475.3 ms · physique 1.4 ms
+carnet_voitures      appels de rendu  533 · primitives  117618 · objets 1527 · mémoire vidéo   160 Mo · process 227.4 ms · physique 1.8 ms
+carnet_tarifs        appels de rendu  536 · primitives  117388 · objets 1360 · mémoire vidéo   160 Mo · process 209.0 ms · physique 1.3 ms

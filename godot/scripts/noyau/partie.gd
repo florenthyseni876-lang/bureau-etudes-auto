@@ -1,0 +1,97 @@
+extends Node
+## État de la partie (autochargé sous le nom « Partie ») : argent, temps (jour, minute), nuit, statistiques,
+## et un bus d'événements pour que les domaines se parlent sans se connaître.
+##
+## Règle : un domaine ne lit pas les variables d'un autre domaine ; il écoute `Partie.evenement` ou appelle l'API de
+## l'autre domaine documentée dans ARCHITECTURE.md. Les noms d'événements sont des chaînes « domaine:quoi »
+## (ex. « atelier:voiture_rendue », « conduite:choc », « carriere:promotion »).
+
+signal argent_change(montant: float)
+signal nouveau_jour(jour: int)
+signal evenement(nom: String, donnees: Dictionary)   ## bus commun (voir ARCHITECTURE.md, « Événements »)
+
+## Vitesse du temps : 1 seconde réelle = 1 minute de jeu (une journée dure 24 minutes).
+const MINUTES_PAR_SECONDE := 1.0
+const ARGENT_DEPART := 150.0
+
+var argent := ARGENT_DEPART
+var jour := 1
+var minute := 8.0 * 60.0      ## minute du jour (0..1440)
+var nuit := 0.0               ## 0 = plein jour, 1 = nuit noire (réglé par le ciel, lu par tous)
+var temps_fige := false       ## tests et captures : l'heure ne bouge pas
+var stats := {"vidanges": 0, "gains": 0.0, "km": 0.0}
+
+
+func _process(delta: float) -> void:
+	if temps_fige or get_tree().paused:
+		return
+	minute += delta * MINUTES_PAR_SECONDE
+	if minute >= 1440.0:
+		minute -= 1440.0
+		jour += 1
+		nouveau_jour.emit(jour)
+
+
+## Émet un événement sur le bus commun.
+func emettre(nom: String, donnees: Dictionary = {}) -> void:
+	evenement.emit(nom, donnees)
+
+
+func heure_texte() -> String:
+	var m := int(minute)
+	return "%02d:%02d" % [m / 60, m % 60]
+
+
+func gagner(montant: float, raison: String = "") -> void:
+	argent += montant
+	stats.gains = float(stats.gains) + montant
+	argent_change.emit(argent)
+	if raison != "":
+		Interface.notifier("%s : +%s" % [raison, euros(montant)], "bien")
+
+
+func depenser(montant: float) -> bool:
+	if montant > argent:
+		return false
+	argent -= montant
+	argent_change.emit(argent)
+	return true
+
+
+## Montant en euros à la française : « 1 234,50 € ».
+static func euros(v: float) -> String:
+	var entier := int(floor(absf(v)))
+	var cents := int(round((absf(v) - entier) * 100.0))
+	if cents == 100:
+		entier += 1
+		cents = 0
+	var s := str(entier)
+	var groupes := ""
+	while s.length() > 3:
+		groupes = "\u202f" + s.substr(s.length() - 3) + groupes
+		s = s.substr(0, s.length() - 3)
+	return "%s%s%s,%02d €" % ["−" if v < 0 else "", s, groupes, cents]
+
+
+## Nouvelle partie : valeurs de départ.
+func reinitialiser() -> void:
+	argent = ARGENT_DEPART
+	jour = 1
+	minute = 8.0 * 60.0
+	stats = {"vidanges": 0, "gains": 0.0, "km": 0.0}
+	argent_change.emit(argent)
+
+
+func vers_dictionnaire() -> Dictionary:
+	return {"argent": argent, "jour": jour, "minute": minute, "stats": stats.duplicate()}
+
+
+func depuis_dictionnaire(d: Dictionary) -> void:
+	argent = float(d.get("argent", ARGENT_DEPART))
+	jour = int(d.get("jour", 1))
+	minute = float(d.get("minute", 480.0))
+	stats = {"vidanges": 0, "gains": 0.0, "km": 0.0}
+	var s: Variant = d.get("stats", {})
+	if s is Dictionary:
+		stats.merge(s, true)
+	argent_change.emit(argent)
