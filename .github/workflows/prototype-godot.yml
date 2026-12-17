@@ -1,0 +1,84 @@
+# Prototype Godot (dossier godot/) : tests automatiques, puis exports Windows et Linux déposés en artefacts téléchargeables.
+# Déclenché par un push sur la branche prototype-godot, ou à la main (onglet Actions → « Prototype Godot » → Run workflow).
+# Godot 4.7.2 et ses modèles d'export viennent des releases officielles GitHub ; leurs empreintes SHA-512 sont vérifiées.
+name: Prototype Godot
+
+on:
+  push:
+    branches: [prototype-godot]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prototype-godot
+  cancel-in-progress: true
+
+env:
+  VERSION_GODOT: 4.7.2-stable
+
+jobs:
+  construire:
+    name: Tests et exports
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Télécharger Godot et les modèles d'export (empreintes vérifiées)
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/godot" && cd "$HOME/godot"
+          base="https://github.com/godotengine/godot/releases/download/${VERSION_GODOT}"
+          editeur="Godot_v${VERSION_GODOT}_linux.x86_64"
+          modeles="Godot_v${VERSION_GODOT}_export_templates.tpz"
+          curl -sSfLO "$base/$editeur.zip"
+          curl -sSfLO "$base/$modeles"
+          curl -sSfLO "$base/SHA512-SUMS.txt"
+          grep -E "  (${editeur}\.zip|${modeles})$" SHA512-SUMS.txt > a-verifier.txt
+          test "$(wc -l < a-verifier.txt)" -eq 2
+          sha512sum -c a-verifier.txt
+          unzip -q "$editeur.zip"
+          dossier="$HOME/.local/share/godot/export_templates/${VERSION_GODOT/-/.}"
+          mkdir -p "$dossier"
+          unzip -q -j "$modeles" templates/version.txt templates/linux_release.x86_64 templates/linux_debug.x86_64 \
+            templates/windows_release_x86_64.exe templates/windows_debug_x86_64.exe -d "$dossier"
+          rm -f "$modeles"
+          echo "GODOT=$HOME/godot/$editeur" >> "$GITHUB_ENV"
+
+      - name: Tests automatiques (sans fenêtre)
+        run: godot/outils/tests.sh
+
+      - name: Exports Windows et Linux (et démarrage de l'export Linux)
+        run: |
+          set -euo pipefail
+          godot/outils/exporter.sh
+          # Linux : archive tar pour garder le droit d'exécution
+          tar -C godot/exports/linux -czf godot/exports/BureauEtudesAuto-linux.tar.gz BureauEtudesAuto.x86_64
+
+      - name: Artefact Windows
+        uses: actions/upload-artifact@v4
+        with:
+          name: BureauEtudesAuto-windows
+          path: godot/exports/windows/BureauEtudesAuto.exe
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Artefact Linux
+        uses: actions/upload-artifact@v4
+        with:
+          name: BureauEtudesAuto-linux
+          path: godot/exports/BureauEtudesAuto-linux.tar.gz
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Résultats des tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultats-tests
+          path: godot/tests/resultats.txt
+          retention-days: 30
+          if-no-files-found: ignore

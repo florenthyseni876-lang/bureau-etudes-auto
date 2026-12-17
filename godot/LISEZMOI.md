@@ -118,6 +118,14 @@ Les exécutables (un seul fichier chacun, données intégrées) vont dans `godot
 `linux/BureauEtudesAuto.x86_64` et `windows/BureauEtudesAuto.exe`. Le script lance ensuite l'export Linux sans fenêtre pour
 vérifier qu'il démarre. Dans l'éditeur : **Projet → Exporter**, préréglages « Linux » et « Windows » (`export_presets.cfg`).
 
+### Version à installer (GitHub Actions)
+
+Le workflow `.github/workflows/prototype-godot.yml` se lance à chaque push sur la branche `prototype-godot` (ou à la main :
+onglet **Actions** → « Prototype Godot » → **Run workflow**). Il télécharge Godot 4.7.2 et ses modèles d'export officiels
+(empreintes SHA-512 vérifiées), lance `tests.sh`, exporte, puis dépose les artefacts téléchargeables pendant 30 jours :
+`BureauEtudesAuto-windows` (l'exe, à lancer directement) et `BureauEtudesAuto-linux` (archive `.tar.gz` à décompresser,
+puis lancer `./BureauEtudesAuto.x86_64`). Les résultats des tests sont dans l'artefact `resultats-tests`.
+
 ## Organisation du code
 
 | Dossier / fichier | Rôle |
