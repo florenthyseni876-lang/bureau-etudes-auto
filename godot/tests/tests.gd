@@ -25,6 +25,8 @@ func _lancer() -> void:
 		["Freinage 100-0 km/h", _test_freinage],
 		["Diamètre de braquage", _test_braquage],
 		["Coût de la logique par image", _test_cout_logique],
+		["Descendre, marcher, remonter (F)", _test_monter_descendre],
+		["Entrer au garage et lever le pont (E)", _test_pont],
 	]
 	if has_method("_tests_suivants"):
 		tests.append_array(call("_tests_suivants"))
@@ -142,3 +144,98 @@ func _test_cout_logique() -> Array:
 	var ok := ms_image < 8.0
 	return [ok, "%.2f ms par image pour toute la logique (scripts, physique, sons synthétisés ; budget 8 ms) ; mémoire %.0f Mo ; %d objets, %d nœuds" % [
 		ms_image, memoire, Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_NODE_COUNT)]]
+
+
+# ═══════════ À pied, garage, pont ═══════════
+
+## Appuie sur une action pendant une image (comme une vraie touche).
+func _appuyer(action: String) -> void:
+	Input.action_press(action)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	Input.action_release(action)
+	await get_tree().process_frame
+
+
+func _maintenir(action: String, secondes: float) -> void:
+	Input.action_press(action)
+	await _images(int(secondes * 60.0))
+	Input.action_release(action)
+	await get_tree().process_frame
+
+
+func _test_monter_descendre() -> Array:
+	var v := jeu.voiture
+	v.placer(Vector3(31.0, 0, -12.0), PI)
+	await _images(5)
+	await _appuyer("voiture")
+	if jeu.mode != "pieton":
+		return [false, "F n'a pas fait descendre le joueur"]
+	var sortie := jeu.pieton.global_position
+	var ecart_portiere := Vector2(sortie.x - v.position.x, sortie.z - v.position.z).length()
+	# marche 1 s vers l'avant (dos à la voiture : on s'éloigne), puis demi-tour et retour
+	jeu.pieton.regarder(sortie + (sortie - v.position) * Vector3(1, 0, 1) + Vector3(0, 1.65, 0))
+	jeu.pieton.commande_externe = {"avant": 1.0}
+	await _images(60)
+	jeu.pieton.commande_externe = {}
+	await _images(10)
+	var marche := Vector2(jeu.pieton.global_position.x - sortie.x, jeu.pieton.global_position.z - sortie.z).length()
+	jeu.pieton.commande_externe = {"avant": -1.0}
+	await _images(60)
+	jeu.pieton.commande_externe = {}
+	await _images(10)
+	var proche := jeu.voiture_proche() == v
+	await _appuyer("voiture")
+	var remonte := jeu.mode == "volant" and jeu.voiture_conduite == v
+	var ok := ecart_portiere > 1.0 and ecart_portiere < 2.0 and marche > 2.7 and marche < 3.6 and proche and remonte
+	return [ok, "sortie côté conducteur à %.2f m du centre ; 1 s de marche = %.2f m (3,3 m/s attendus) ; voiture proposée : %s ; remonté : %s" % [
+		ecart_portiere, marche, "oui" if proche else "non", "oui" if remonte else "non"]]
+
+
+## La voiture entre au garage par la grande porte (pilotée, en ligne droite), s'arrête sur le pont ;
+## le joueur descend, vise la commande du pont, appuie sur E ; le pont monte ; on vérifie qu'on passe dessous.
+func _test_pont() -> Array:
+	var v := jeu.voiture
+	var pont := jeu.garage.pont
+	v.placer(Vector3(Garage.CENTRE_PONT.x, 0, -8.0), PI)
+	# avance au pas, freine quand le centre de la voiture arrive au centre du pont
+	v.commande_externe = {"gaz": 0.25, "volant": 0.0}
+	var t := 0.0
+	while v.position.z > Garage.CENTRE_PONT.z + 0.45 and t < 20.0:
+		v.commande_externe.gaz = 0.25 if v.vitesse_kmh() < 8.0 else 0.0
+		await _images(1)
+		t += 1.0 / 60.0
+	v.commande_externe = {"gaz": -0.5, "volant": 0.0}
+	while v.vitesse_kmh() > 0.1 and t < 25.0:
+		await _images(1)
+		t += 1.0 / 60.0
+	v.commande_externe = {}
+	await _images(10)
+	var ecart := Vector2(v.position.x - Garage.CENTRE_PONT.x, v.position.z - Garage.CENTRE_PONT.z)
+	if pont.voiture_en_place() != v:
+		return [false, "voiture mal placée sur le pont (écart %.2f, %.2f m)" % [ecart.x, ecart.y]]
+	await _appuyer("voiture")
+	# aller devant la commande et la viser
+	jeu.pieton.placer(pont.commande.global_position + Vector3(0.9, -pont.commande.global_position.y, 0.6), 0.0)
+	jeu.pieton.regarder(pont.commande.global_position)
+	await _images(3)
+	var vise := jeu.interactions.cible != null and jeu.interactions.cible.nom == "pont"
+	await _appuyer("interagir")
+	var t_montee := 0.0
+	while not pont.est_leve() and t_montee < 12.0:
+		await _images(1)
+		t_montee += 1.0 / 60.0
+	var hauteur_voiture := v.position.y
+	# le joueur peut-il se tenir sous la voiture ?
+	var bloque := jeu.pieton.test_move(Transform3D(Basis(), Vector3(v.position.x + 1.2, 0.0, v.position.z)), Vector3(-1.2, 0, 0))
+	# on redescend
+	await _appuyer("interagir")
+	var t_descente := 0.0
+	await _images(2)
+	while pont.en_mouvement() and t_descente < 12.0:
+		await _images(1)
+		t_descente += 1.0 / 60.0
+	await _images(30)   # la voiture se repose sur ses roues
+	var ok := vise and pont.hauteur == 0.0 and hauteur_voiture > 1.7 and not bloque and t_montee < 7.0 and absf(v.position.y) < 0.01
+	return [ok, "voiture posée à %.2f / %.2f m du centre du pont ; commande visée : %s ; montée à %.2f m en %.1f s ; passage dessous : %s ; redescendue en %.1f s" % [
+		ecart.x, ecart.y, "oui" if vise else "non", hauteur_voiture, t_montee, "libre" if not bloque else "bloqué", t_descente]]

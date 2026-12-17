@@ -20,6 +20,10 @@ func _plans() -> Dictionary:
 		"voiture_poursuite": [15.0 * 60, _plan_poursuite],
 		"voiture_interieur": [11.0 * 60, _plan_interieur],
 		"garage_exterieur": [9.5 * 60, _plan_garage_exterieur],
+		"garage_interieur": [10.0 * 60, _plan_garage_interieur],
+		"pont_leve": [10.0 * 60, _plan_pont_leve],
+		"comptoir": [16.0 * 60, _plan_comptoir],
+		"guidage_pont": [10.0 * 60, _plan_guidage],
 	}
 
 
@@ -104,3 +108,41 @@ func _plan_garage_exterieur() -> void:
 	jeu.camera.global_position = Vector3(18.0, 2.4, 6.5)
 	jeu.camera.look_at(Vector3(33.0, 2.6, -16.0))
 	jeu.camera.fov = 65.0
+
+
+## À pied dans le garage : la voiture du joueur sur le pont (en bas), établi, étagère.
+func _plan_garage_interieur() -> void:
+	jeu.garage.pont.regler_hauteur(0.0, null)
+	jeu.voiture.placer(Garage.CENTRE_PONT, PI)
+	await _attendre(2)
+	jeu.descendre()
+	jeu.pieton.placer(Vector3(34.5, 0, -18.0), PI)
+	jeu.pieton.regarder(Vector3(27.0, 1.2, -28.0))
+
+
+## Pont levé, voiture en l'air, le joueur à côté de la colonne, regard vers le dessous de caisse.
+func _plan_pont_leve() -> void:
+	jeu.voiture.placer(Garage.CENTRE_PONT, PI)
+	await _attendre(2)
+	jeu.descendre()
+	jeu.garage.pont.regler_hauteur(PontElevateur.HAUT, jeu.voiture)
+	jeu.pieton.placer(Vector3(31.3, 0, -24.3), PI)
+	jeu.pieton.regarder(jeu.garage.pont.commande.global_position)
+
+
+## Le comptoir d'accueil, vu de l'atelier.
+func _plan_comptoir() -> void:
+	jeu.voiture.placer(Vector3(28.2, 0, -12.0), PI)
+	await _attendre(2)
+	jeu.descendre()
+	jeu.pieton.placer(Vector3(37.0, 0, -24.5), PI)
+	jeu.pieton.regarder(Vector3(40.2, 1.05, -20.8))
+
+
+## Au volant, en entrant au garage : l'aide au placement sur le pont s'affiche.
+func _plan_guidage() -> void:
+	jeu.garage.pont.regler_hauteur(0.0, null)
+	jeu.voiture.placer(Vector3(28.6, 0, -23.0), PI)
+	if jeu.mode != "volant":
+		jeu.monter(jeu.voiture)
+	jeu.camera.changer_mode("poursuite")

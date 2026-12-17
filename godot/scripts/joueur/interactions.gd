@@ -1,0 +1,147 @@
+class_name Interactions
+extends Node3D
+## Gestion des interactions à pied : trouve le point visé (le plus proche du centre de l'écran, à portée),
+## l'entoure d'un repère, affiche l'action (ou la raison qui l'empêche), gère l'appui et le maintien de E.
+
+signal action_faite(inter: Interactif)
+
+var liste: Array[Interactif] = []
+var cible: Interactif
+var _maintenu := 0.0
+var _en_continu := false
+var _repere: Sprite3D
+var bruitages: Bruitages
+
+
+func _ready() -> void:
+	_repere = Sprite3D.new()
+	_repere.texture = _texture_anneau()
+	_repere.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_repere.no_depth_test = true
+	_repere.fixed_size = true
+	_repere.pixel_size = 0.0009
+	_repere.modulate = Color(1.0, 0.8, 0.3, 0.95)
+	_repere.render_priority = 10
+	_repere.visible = false
+	add_child(_repere)
+
+
+func ajouter(i: Interactif) -> Interactif:
+	liste.append(i)
+	return i
+
+
+func retirer_par_nom(prefixe: String) -> void:
+	liste = liste.filter(func(i: Interactif) -> bool: return not i.nom.begins_with(prefixe))
+
+
+## Appelé à chaque image par le piéton : `oeil` = position des yeux, `regard` = direction (unitaire).
+## Renvoie {texte (BBCode), progression (−1 sans barre)} pour l'interface.
+func mettre_a_jour(oeil: Vector3, regard: Vector3, delta: float, actif: bool) -> Dictionary:
+	if not actif:
+		_repere.visible = false
+		_annuler()
+		cible = null
+		return {"texte": "", "progression": -1.0}
+	# choix de la cible : petit angle entre le regard et la direction du point, pondéré par sa taille apparente
+	var meilleure: Interactif = null
+	var meilleur_score := INF
+	for i in liste:
+		if not i.est_visible():
+			continue
+		var d := i.position() - oeil
+		var dist := d.length()
+		if dist > i.portee or dist < 0.05:
+			continue
+		var angle := regard.angle_to(d / dist)
+		var tolerance := atan2(i.rayon, dist) + 0.07
+		if angle > tolerance * 2.2:
+			continue
+		var score := angle / tolerance + dist * 0.05
+		if score < meilleur_score:
+			meilleur_score = score
+			meilleure = i
+	if meilleure != cible:
+		_annuler()
+		cible = meilleure
+	if cible == null:
+		_repere.visible = false
+		return {"texte": "", "progression": -1.0}
+	_repere.visible = true
+	_repere.global_position = cible.position()
+	var touche := "[b][color=#fbb83f]%s[/color][/b]" % Reglages.nom_touche("interagir")
+	var empeche := cible.pourquoi_pas()
+	if empeche != "":
+		_repere.modulate = Color(0.75, 0.75, 0.78, 0.8)
+		_annuler()
+		return {"texte": "%s\n[color=#a8acb4]%s[/color]" % [cible.texte(), empeche], "progression": -1.0}
+	_repere.modulate = Color(1.0, 0.8, 0.3, 0.95)
+	var progression := -1.0
+	var appuye := Input.is_action_pressed("interagir")
+	if cible.continu:
+		if appuye:
+			if not _en_continu:
+				_en_continu = true
+			cible.action.call(delta)
+			_bruit(cible.son, true)
+			if cible.progression.is_valid():
+				progression = cible.progression.call()
+		elif _en_continu:
+			_en_continu = false
+			_bruit("", false)
+			if cible.relache.is_valid():
+				cible.relache.call()
+		var indic := "maintenir"
+		return {"texte": "%s %s · %s" % [touche, indic, cible.texte()], "progression": progression}
+	if cible.maintien <= 0.0:
+		if Input.is_action_just_pressed("interagir"):
+			_executer(cible)
+		return {"texte": "%s %s" % [touche, cible.texte()], "progression": -1.0}
+	# action à maintenir
+	if appuye:
+		_maintenu += delta
+		_bruit(cible.son, true)
+		if _maintenu >= cible.maintien:
+			_maintenu = 0.0
+			_bruit("", false)
+			_executer(cible)
+			return {"texte": "", "progression": -1.0}
+		progression = _maintenu / cible.maintien
+	else:
+		_maintenu = 0.0
+		_bruit("", false)
+	return {"texte": "%s maintenir · %s" % [touche, cible.texte()], "progression": progression}
+
+
+func _executer(i: Interactif) -> void:
+	i.action.call()
+	if bruitages:
+		bruitages.jouer("fait")
+	action_faite.emit(i)
+
+
+func _annuler() -> void:
+	_maintenu = 0.0
+	if _en_continu and cible and cible.relache.is_valid():
+		cible.relache.call()
+	_en_continu = false
+	_bruit("", false)
+
+
+func _bruit(nom: String, actif: bool) -> void:
+	if bruitages:
+		bruitages.continu(nom if actif else "")
+
+
+func _texture_anneau() -> ImageTexture:
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	var c := Vector2(n, n) * 0.5
+	for y in n:
+		for x in n:
+			var d := Vector2(x + 0.5, y + 0.5).distance_to(c)
+			var a := clampf(1.0 - absf(d - 24.0) / 3.0, 0.0, 1.0)
+			if d < 3.5:
+				a = 1.0
+			img.set_pixel(x, y, Color(1, 1, 1, a))
+	return ImageTexture.create_from_image(img)

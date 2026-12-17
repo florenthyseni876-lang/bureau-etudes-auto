@@ -1,12 +1,13 @@
 class_name Jeu
 extends Node3D
-## Scène principale : assemble le monde (ciel, ville, garage), la voiture du joueur, la caméra, l'interface et les sons,
-## et gère les modes (au volant / à pied), la qualité graphique et la sauvegarde.
+## Scène principale : assemble le monde (ciel, ville, garage), les voitures, le joueur (au volant ou à pied),
+## la caméra, l'interface et les sons ; gère le passage voiture ↔ piéton (F), les interactions (E), la qualité.
 
 const COULEURS_GAREES := [
 	Color(0.7, 0.1, 0.1), Color(0.85, 0.85, 0.83), Color(0.1, 0.1, 0.12), Color(0.45, 0.5, 0.55),
 	Color(0.2, 0.4, 0.25), Color(0.75, 0.6, 0.2),
 ]
+const DISTANCE_PORTIERE := 2.6      ## on peut monter dans une voiture à moins de 2,6 m de son centre
 
 var ciel: Ciel
 var ville: Ville
@@ -16,8 +17,12 @@ var voitures: Array[Voiture] = []  ## toutes les voitures (joueur, garées, clie
 var camera: CameraJeu
 var hud: Hud
 var ambiance: Ambiance
+var bruitages: Bruitages
+var pieton: Pieton
+var interactions: Interactions
 var mode := "volant"               ## "volant" ou "pieton"
 var voiture_conduite: Voiture      ## voiture où se trouve le joueur (au volant)
+var _action_hud := {"texte": "", "progression": -1.0}
 
 
 func _ready() -> void:
@@ -30,6 +35,7 @@ func _ready() -> void:
 	garage = Garage.new()
 	garage.name = "Garage"
 	add_child(garage)
+	garage.pont.voitures = func() -> Array[Voiture]: return voitures
 	# voiture du joueur : sur la voie de droite de la rue principale, cap à l'est
 	voiture = _nouvelle_voiture(Color(0.13, 0.32, 0.62), Vector3(6.0, 0.0, Ville.VOIE), PI * 0.5)
 	voiture.name = "VoitureJoueur"
@@ -45,6 +51,23 @@ func _ready() -> void:
 	ambiance = Ambiance.new()
 	ambiance.name = "Ambiance"
 	add_child(ambiance)
+	bruitages = Bruitages.new()
+	bruitages.name = "Bruitages"
+	add_child(bruitages)
+	var son_pont := Bruitages.new()
+	son_pont.name = "SonPont"
+	add_child(son_pont)
+	garage.pont.son = son_pont
+	pieton = Pieton.new()
+	pieton.name = "Pieton"
+	pieton.sol = ville.hauteur_sol
+	add_child(pieton)
+	camera.tete_pieton = pieton.tete
+	interactions = Interactions.new()
+	interactions.name = "Interactions"
+	interactions.bruitages = bruitages
+	add_child(interactions)
+	_interactions_garage()
 	monter(voiture)
 	Reglages.change.connect(appliquer_qualite)
 	appliquer_qualite()
@@ -74,13 +97,75 @@ func _voitures_garees() -> void:
 		v.name = "Garee%d" % i
 
 
+## Interactions fixes du garage : commande du pont élévateur.
+func _interactions_garage() -> void:
+	var pont := garage.pont
+	var cmd := Interactif.creer("pont", pont.commande, func() -> String:
+		if pont.en_mouvement():
+			return "Pont en mouvement…"
+		return "Baisser le pont élévateur" if pont.hauteur > 0.01 else "Lever le pont élévateur", func() -> void:
+		if pont.hauteur > 0.01:
+			pont.baisser()
+		else:
+			pont.lever())
+	cmd.raison = func() -> String:
+		if pont.en_mouvement():
+			return "Attendez la fin du mouvement."
+		return pont.raison_baisser() if pont.hauteur > 0.01 else pont.raison_lever()
+	cmd.rayon = 0.3
+	interactions.ajouter(cmd)
+
+
+# ═══════════ Voiture ↔ piéton ═══════════
+
 ## Le joueur prend le volant de la voiture v.
 func monter(v: Voiture) -> void:
 	mode = "volant"
 	voiture_conduite = v
 	v.pilote = true
+	pieton.actif = false
+	pieton.visible = false
+	pieton.process_mode = Node.PROCESS_MODE_DISABLED
 	camera.voiture = v
-	camera.changer_mode("poursuite" if camera.mode == "pieton" else camera.mode)
+	camera.changer_mode("poursuite" if camera.mode != "interieur" else "interieur")
+	bruitages.jouer("portiere")
+
+
+## Le joueur descend de la voiture (à l'arrêt ou presque).
+func descendre() -> bool:
+	var v := voiture_conduite
+	if v == null:
+		return false
+	if v.vitesse_kmh() > 6.0:
+		Etat.message.emit("Arrêtez-vous avant de descendre.", "attention")
+		return false
+	var sortie := v.point_de_sortie(get_world_3d().direct_space_state)
+	v.pilote = false
+	voiture_conduite = null
+	mode = "pieton"
+	pieton.process_mode = Node.PROCESS_MODE_INHERIT
+	pieton.visible = true
+	pieton.actif = true
+	pieton.placer(Vector3(sortie.x, ville.hauteur_sol(sortie.x, sortie.z), sortie.z), v.physique.ry)
+	camera.changer_mode("pieton")
+	bruitages.jouer("portiere")
+	return true
+
+
+## Voiture la plus proche dans laquelle le joueur à pied peut monter (ou null).
+func voiture_proche() -> Voiture:
+	var meilleure: Voiture = null
+	var dmin := DISTANCE_PORTIERE
+	for v in voitures:
+		if v.hauteur_imposee == v.hauteur_imposee:   # pas NAN : la voiture est sur le pont
+			continue
+		if not v.commande_externe.is_empty():
+			continue
+		var d := Vector2(v.global_position.x - pieton.global_position.x, v.global_position.z - pieton.global_position.z).length()
+		if d < dmin:
+			dmin = d
+			meilleure = v
+	return meilleure
 
 
 func appliquer_qualite() -> void:
@@ -94,20 +179,73 @@ func appliquer_qualite() -> void:
 	vp.mesh_lod_threshold = 4.0 if q == 0 else 1.0
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	ciel.regler_heure(Etat.minute)
 	ville.regler_nuit(ciel.nuit)
 	ambiance.nuit = ciel.nuit
 	ambiance.dedans = garage.contient(camera.global_position)
 	for v in voitures:
 		v.phares_allumes = ciel.nuit > 0.45 and (v.pilote or not v.commande_externe.is_empty())
+	# commandes générales (lues à chaque image : elles marchent aussi avec les actions simulées des tests)
+	if not get_tree().paused:
+		if Input.is_action_just_pressed("voiture"):
+			if mode == "volant":
+				descendre()
+			else:
+				var v := voiture_proche()
+				if v:
+					monter(v)
+		if Input.is_action_just_pressed("vue") and mode == "volant":
+			camera.changer_mode("interieur" if camera.mode == "poursuite" else "poursuite")
+	# interactions à pied
+	_action_hud = interactions.mettre_a_jour(pieton.tete.global_position, pieton.direction_regard(), delta, mode == "pieton" and not get_tree().paused)
+	_mettre_a_jour_hud()
+
+
+## Au volant près du pont : aide au placement (avancer, reculer, se décaler), comme un guidage de station de lavage.
+func _guide_pont() -> String:
+	var v := voiture_conduite
+	var pont := garage.pont
+	if v == null or pont.hauteur > 0.0:
+		return ""
+	var local := pont.global_transform.affine_inverse() * v.global_position
+	if absf(local.x) > 2.5 or absf(local.z) > 5.0:
+		return ""
+	# repère de la voiture : « avant » selon son cap
+	var avant := Vector2(sin(v.physique.ry), cos(v.physique.ry))
+	var vers_centre := Vector2(pont.global_position.x - v.global_position.x, pont.global_position.z - v.global_position.z)
+	var long := vers_centre.dot(avant)
+	var lat := vers_centre.dot(Vector2(avant.y, -avant.x))   # > 0 : le centre est à gauche de la voiture
+	var axe := absf(wrapf(v.physique.ry - pont.global_rotation.y, -PI * 0.5, PI * 0.5))
+	var conseils: Array[String] = []
+	if axe > 0.3:
+		conseils.append("redressez la voiture dans l'axe")
+	if absf(lat) > 0.45:
+		conseils.append("décalez-vous vers la %s (%s m)" % ["gauche" if lat > 0 else "droite", String.num(absf(lat), 1).replace(".", ",")])
+	if long > 0.7:
+		conseils.append("avancez encore de %s m" % String.num(long, 1).replace(".", ","))
+	elif long < -0.7:
+		conseils.append("reculez de %s m" % String.num(-long, 1).replace(".", ","))
+	if conseils.is_empty():
+		return "[color=#7fe08a][b]Bien placé sur le pont.[/b][/color] Arrêtez-vous, descendez (%s) et levez le pont à la commande." % Reglages.nom_touche("voiture")
+	return "[b]Pont élévateur :[/b] " + ", ".join(conseils) + "."
+
+
+func _mettre_a_jour_hud() -> void:
 	hud.regler_compteur(voiture_conduite if mode == "volant" else null)
+	var texte: String = _action_hud.texte
+	if mode == "pieton" and texte == "":
+		var v := voiture_proche()
+		if v:
+			texte = "[b][color=#fbb83f]%s[/color][/b] Monter dans la voiture (%s)" % [Reglages.nom_touche("voiture"), v.nom_affiche]
+	if mode == "volant" and texte == "":
+		texte = _guide_pont()
+	hud.regler_action(texte, _action_hud.progression)
 	if mode == "volant":
-		hud.regler_aide("%s %s %s %s : conduire · %s : frein à main · %s : vue · %s : klaxon · Échap : menu" % [
+		hud.regler_aide("%s %s %s %s : conduire · %s : frein à main · %s : vue · %s : descendre · %s : klaxon · Échap : menu" % [
 			Reglages.nom_touche("avancer"), Reglages.nom_touche("gauche"), Reglages.nom_touche("reculer"), Reglages.nom_touche("droite"),
-			Reglages.nom_touche("frein_main"), Reglages.nom_touche("vue"), Reglages.nom_touche("klaxon")])
-
-
-func _unhandled_input(ev: InputEvent) -> void:
-	if ev.is_action_pressed("vue") and mode == "volant":
-		camera.changer_mode("interieur" if camera.mode == "poursuite" else "poursuite")
+			Reglages.nom_touche("frein_main"), Reglages.nom_touche("vue"), Reglages.nom_touche("voiture"), Reglages.nom_touche("klaxon")])
+	else:
+		hud.regler_aide("%s %s %s %s : marcher · %s : courir · souris : regarder · %s : agir · %s : monter · Échap : menu" % [
+			Reglages.nom_touche("avancer"), Reglages.nom_touche("gauche"), Reglages.nom_touche("reculer"), Reglages.nom_touche("droite"),
+			Reglages.nom_touche("courir"), Reglages.nom_touche("interagir"), Reglages.nom_touche("voiture")])

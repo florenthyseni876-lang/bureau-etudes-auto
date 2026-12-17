@@ -4,3 +4,13 @@ voiture_poursuite    appels de rendu  304 · primitives   88290 · objets  717 �
 voiture_interieur    appels de rendu  404 · primitives   99512 · objets  860 · mémoire vidéo   112 Mo · process 200.6 ms · physique 1.9 ms
 garage_exterieur     appels de rendu  275 · primitives   83456 · objets  675 · mémoire vidéo   112 Mo · process 189.0 ms · physique 1.0 ms
 rue_nuit             appels de rendu  184 · primitives   23648 · objets  519 · mémoire vidéo    46 Mo · process 145.0 ms · physique 1.4 ms
+garage_interieur     appels de rendu  293 · primitives   78012 · objets  532 · mémoire vidéo   134 Mo · process 189.6 ms · physique 1.0 ms
+pont_leve            appels de rendu  233 · primitives   75764 · objets  472 · mémoire vidéo   134 Mo · process 203.0 ms · physique 4.0 ms
+comptoir             appels de rendu  323 · primitives   92412 · objets  643 · mémoire vidéo   134 Mo · process 177.6 ms · physique 3.3 ms
+guidage_pont         appels de rendu  285 · primitives   81604 · objets  524 · mémoire vidéo   134 Mo · process 187.5 ms · physique 1.0 ms
+garage_interieur     appels de rendu  293 · primitives   78012 · objets  532 · mémoire vidéo   630 Mo · process 234.0 ms · physique 4.6 ms
+pont_leve            appels de rendu  222 · primitives   75632 · objets  461 · mémoire vidéo   630 Mo · process 206.8 ms · physique 1.2 ms
+comptoir             appels de rendu  323 · primitives   92412 · objets  643 · mémoire vidéo   630 Mo · process 205.1 ms · physique 1.4 ms
+guidage_pont         appels de rendu  320 · primitives   83086 · objets  749 · mémoire vidéo   630 Mo · process 210.8 ms · physique 2.0 ms
+garage_interieur     appels de rendu  293 · primitives   78012 · objets  532 · mémoire vidéo   630 Mo · process 181.7 ms · physique 0.9 ms
+pont_leve            appels de rendu  218 · primitives   75692 · objets  478 · mémoire vidéo   630 Mo · process 186.9 ms · physique 1.1 ms
