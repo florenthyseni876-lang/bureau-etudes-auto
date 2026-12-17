@@ -16,3 +16,4 @@ vidange_pont         appels de rendu  482 · primitives  140910 · objets 1127 �
 remplissage          appels de rendu  429 · primitives  152568 · objets 1138 · mémoire vidéo   148 Mo · process 219.0 ms · physique 1.4 ms
 facture              appels de rendu  623 · primitives  173908 · objets 1305 · mémoire vidéo   148 Mo · process 199.0 ms · physique 1.6 ms
 menu_reglages        appels de rendu  585 · primitives  143630 · objets 1672 · mémoire vidéo   148 Mo · process 171.2 ms · physique 0.2 ms
+ultra_performances   appels de rendu  481 · primitives  116634 · objets 1059 · mémoire vidéo   275 Mo · process 475.3 ms · physique 1.4 ms

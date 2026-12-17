@@ -13,6 +13,9 @@ var notifications: VBoxContainer
 var panneau_fiche: PanelContainer
 var lbl_fiche: RichTextLabel
 var lbl_aide: Label
+var panneau_perf: PanelContainer
+var lbl_perf: Label
+var _carte := ""
 var panneau_jauge: PanelContainer
 var jauge: Control
 
@@ -138,12 +141,39 @@ func _ready() -> void:
 	lbl_aide.add_theme_constant_override("shadow_offset_x", 1)
 	lbl_aide.add_theme_constant_override("shadow_offset_y", 1)
 	add_child(lbl_aide)
+	# ── sous l'heure : compteur de performances (F3) ──
+	panneau_perf = PanelContainer.new()
+	panneau_perf.add_theme_stylebox_override("panel", style_panneau(0.7))
+	panneau_perf.position = Vector2(16, 64)
+	add_child(panneau_perf)
+	lbl_perf = Label.new()
+	lbl_perf.add_theme_font_size_override("font_size", 14)
+	lbl_perf.add_theme_color_override("font_color", Color(0.75, 0.95, 0.75))
+	panneau_perf.add_child(lbl_perf)
+	panneau_perf.visible = false
+	_carte = RenderingServer.get_video_adapter_name()
+	if _carte == "":
+		_carte = "(sans carte graphique : mode sans fenêtre)"
 	Etat.message.connect(notifier)
 
 
 func _process(_delta: float) -> void:
 	lbl_heure.text = "Jour %d · %s" % [Etat.jour, Etat.heure_texte()]
 	lbl_argent.text = Etat.euros(Etat.argent)
+
+
+## Compteur de performances : images par seconde, temps d'image, carte graphique, rendu et qualité actifs.
+func regler_performances(visible_: bool) -> void:
+	panneau_perf.visible = visible_
+	if not visible_:
+		return
+	var fps := Engine.get_frames_per_second()
+	var ms := 1000.0 / maxf(fps, 0.001)
+	lbl_perf.text = "%d images/s · %s ms par image\n%s\nRendu %s · qualité %s · %d appels de rendu" % [
+		fps, String.num(ms, 1).replace(".", ","), _carte,
+		"Forward+" if RenderingServer.get_current_rendering_method() == "forward_plus" else "Compatibility",
+		Reglages.QUALITES[Reglages.qualite],
+		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)]
 
 
 func regler_compteur(voiture: Voiture) -> void:

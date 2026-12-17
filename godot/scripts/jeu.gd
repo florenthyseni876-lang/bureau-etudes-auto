@@ -233,8 +233,10 @@ func appliquer_qualite() -> void:
 	ciel.regler_qualite(q)
 	ville.regler_qualite(q)
 	var vp := get_viewport()
-	vp.msaa_3d = Viewport.MSAA_2X if q >= 2 else Viewport.MSAA_DISABLED
+	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
+	# Ultra : antialiasing temporel en plus du MSAA ×4 (Forward+ seulement)
+	vp.use_taa = q >= 3 and RenderingServer.get_current_rendering_method() == "forward_plus"
 	vp.scaling_3d_scale = 0.75 if q == 0 else 1.0
 	vp.mesh_lod_threshold = 4.0 if q == 0 else 1.0
 
@@ -257,6 +259,8 @@ func _process(delta: float) -> void:
 				var v := voiture_proche()
 				if v:
 					monter(v)
+		if Input.is_action_just_pressed("performances"):
+			Reglages.modifier("afficher_performances", not Reglages.afficher_performances)
 		if Input.is_action_just_pressed("vue") and mode == "volant":
 			camera.changer_mode("interieur" if camera.mode == "poursuite" else "poursuite")
 	# interactions à pied
@@ -294,6 +298,7 @@ func _guide_pont() -> String:
 
 
 func _mettre_a_jour_hud() -> void:
+	hud.regler_performances(Reglages.afficher_performances)
 	hud.regler_compteur(voiture_conduite if mode == "volant" else null)
 	var texte: String = _action_hud.texte
 	if mode == "pieton" and texte == "":

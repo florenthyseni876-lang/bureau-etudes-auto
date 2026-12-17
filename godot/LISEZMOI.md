@@ -25,7 +25,12 @@ les prix et la paie viennent de ses fichiers (voir « Correspondance avec la ver
   remplissage en maintenant E avec la jauge qui monte, contrôle à la jauge), on rend la voiture dans la cour, on est payé
   (facture 83,17 €, part du mécanicien 20 €, pourboire si le travail est parfait).
 - **Interface en français** : argent, heure, compteur (vitesse, régime, rapport), fiche de travail, invites d'action,
-  menu Échap (réglages : résolution, plein écran, qualité graphique, volume, sensibilité, aides à la conduite, touches).
+  menu Échap (réglages : résolution, plein écran, qualité graphique Basse / Moyenne / Haute / Ultra, volume, sensibilité,
+  aides à la conduite, touches, lettres affichées, compteur de performances).
+- **Compteur de performances** (F3 ou case « Afficher les performances ») : images par seconde, temps d'image, carte graphique,
+  rendu, qualité active et appels de rendu, pour savoir si le jeu est fluide sur un PC donné.
+- **Qualité Ultra** (PC puissants, rendu Forward+) : ombres plus fines (atlas 4096, filtre doux élevé) et portées à 140 m,
+  SSAO et éclairage indirect SSIL, reflets d'écran (SSR), brouillard volumétrique léger, MSAA ×4 et TAA.
 - **Sauvegarde** dans `user://sauvegarde.json` (fichier JSON lisible), y compris un travail en cours ; la partie est
   enregistrée à chaque voiture rendue et reprise au lancement.
 
@@ -58,6 +63,7 @@ Toutes les touches se changent dans le même menu.
 | Klaxon | H | clic du stick droit |
 | Regarder | souris | stick droit |
 | Menu | Échap | Start |
+| Afficher les performances | F3 | — |
 
 ## Tests automatiques
 

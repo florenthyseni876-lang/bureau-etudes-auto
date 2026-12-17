@@ -29,6 +29,7 @@ func _plans() -> Dictionary:
 		"remplissage": [11.0 * 60, _plan_remplissage],
 		"facture": [11.5 * 60, _plan_facture],
 		"menu_reglages": [12.0 * 60, _plan_menu],
+		"ultra_performances": [17.5 * 60, _plan_ultra],
 	}
 
 
@@ -255,3 +256,19 @@ func _plan_facture() -> void:
 func _plan_menu() -> void:
 	jeu.menu.ouvrir()
 	jeu.menu._montrer_reglages(true)
+
+
+## Qualité Ultra et compteur de performances (F3) dans la rue, en fin d'après-midi.
+func _plan_ultra() -> void:
+	if jeu.menu.ouvert:
+		jeu.menu.fermer()
+	Reglages.qualite = 3
+	Reglages.afficher_performances = true
+	jeu.appliquer_qualite()
+	jeu.voiture.placer(Vector3(14.0, 0, Ville.VOIE), PI * 0.5)
+	if jeu.mode != "volant":
+		jeu.monter(jeu.voiture)
+	jeu.camera.changer_mode("libre")
+	jeu.camera.global_position = Vector3(2.0, 4.2, 9.5)
+	jeu.camera.look_at(Vector3(30.0, 2.0, -6.0))
+	jeu.camera.fov = 70.0

@@ -11,6 +11,7 @@ var _reglages: PanelContainer
 var _touches_liste: VBoxContainer
 var _attente_touche := ""          ## action en cours de réattribution (on attend une touche)
 var _boutons_touches := {}
+var _case_perf: CheckButton
 
 
 func _ready() -> void:
@@ -122,11 +123,17 @@ func _construire_reglages() -> void:
 	qual.item_selected.connect(func(i: int) -> void: Reglages.modifier("qualite", i))
 	_ligne(v, "Qualité graphique", qual)
 	var note := Label.new()
-	note.text = "Basse : sans ombres ni occlusion, rendu à 75 %. Moyenne : ombres, FXAA. Haute : ombres fines, occlusion ambiante, MSAA ×2."
+	note.text = "Basse : sans ombres ni occlusion, rendu à 75 %. Moyenne : ombres, FXAA. Haute : ombres fines, occlusion ambiante, MSAA ×2. Ultra (pour les PC puissants) : ombres très fines et lointaines, éclairage indirect (SSIL), reflets d'écran, brouillard volumétrique, MSAA ×4 et TAA."
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_font_size_override("font_size", 13)
 	note.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
 	v.add_child(note)
+	var perf := CheckButton.new()
+	perf.button_pressed = Reglages.afficher_performances
+	perf.toggled.connect(func(b: bool) -> void: Reglages.modifier("afficher_performances", b))
+	_case_perf = perf
+	Reglages.change.connect(_sur_reglages)   # méthode du menu : débranchée automatiquement quand le menu disparaît
+	_ligne(v, "Afficher les performances (F3)", perf)
 	# son et commandes
 	var vol := HSlider.new()
 	vol.min_value = 0.0
@@ -183,6 +190,12 @@ func _construire_reglages() -> void:
 		_maj_touches()).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_bouton(bas, "Retour", func() -> void: _montrer_reglages(false)).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_reglages.visible = false
+
+
+## La case « Afficher les performances » suit la touche F3.
+func _sur_reglages() -> void:
+	if _case_perf:
+		_case_perf.set_pressed_no_signal(Reglages.afficher_performances)
 
 
 func _maj_touches() -> void:

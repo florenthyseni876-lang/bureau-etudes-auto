@@ -515,8 +515,21 @@ func _test_menu() -> Array:
 	Reglages.disposition = 1
 	var azerty := "%s %s %s %s" % [Reglages.nom_touche("avancer"), Reglages.nom_touche("gauche"), Reglages.nom_touche("reculer"), Reglages.nom_touche("droite")]
 	Reglages.disposition = dispo0
+	# qualité Ultra (effets Forward+ appliqués selon le rendu) et compteur de performances avec F3
+	Reglages.modifier("qualite", 3)
+	var ultra := jeu.get_viewport().msaa_3d == Viewport.MSAA_4X and jeu.ciel.soleil.directional_shadow_max_distance == 140.0
+	Reglages.modifier("qualite", qualite0)
 	await _evenement_action("menu")
 	var repris := not get_tree().paused and not jeu.menu.ouvert
-	var ok: bool = en_pause and fige and lu and ombres_coupees and touche_r and repris and azerty == "Z Q S D"
-	return [ok, "Échap met en pause : %s ; heure figée : %s ; qualité basse enregistrée : %s, ombres coupées : %s ; touche « agir » sur R : %s ; Échap reprend : %s ; aide en AZERTY : « %s »" % [
-		en_pause, fige, lu, ombres_coupees, touche_r, repris, azerty]]
+	# F3 (menu fermé) : le compteur de performances apparaît et disparaît
+	var perf0 := Reglages.afficher_performances
+	Input.action_press("performances")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	Input.action_release("performances")
+	await get_tree().process_frame
+	var f3 := Reglages.afficher_performances != perf0 and jeu.hud.panneau_perf.visible == Reglages.afficher_performances
+	Reglages.modifier("afficher_performances", perf0)
+	var ok: bool = en_pause and fige and lu and ombres_coupees and touche_r and repris and azerty == "Z Q S D" and ultra and f3
+	return [ok, "Échap met en pause : %s ; heure figée : %s ; qualité basse enregistrée : %s, ombres coupées : %s ; touche « agir » sur R : %s ; Échap reprend : %s ; aide en AZERTY : « %s » ; qualité Ultra : %s ; F3 affiche les performances : %s" % [
+		en_pause, fige, lu, ombres_coupees, touche_r, repris, azerty, ultra, f3]]

@@ -12,7 +12,7 @@ const FICHIER := "user://reglages.cfg"
 const RESOLUTIONS: Array[Vector2i] = [
 	Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440),
 ]
-const QUALITES := ["Basse", "Moyenne", "Haute"]
+const QUALITES := ["Basse", "Moyenne", "Haute", "Ultra"]
 const DISPOSITIONS := ["Automatique (clavier détecté)", "AZERTY", "QWERTY"]
 ## Touches physiques (position QWERTY) dont la lettre diffère sur un clavier AZERTY.
 const AZERTY := {KEY_Q: "A", KEY_W: "Z", KEY_A: "Q", KEY_Z: "W", KEY_SEMICOLON: "M", KEY_M: ","}
@@ -32,6 +32,7 @@ const ACTIONS := {
 	"courir": ["Courir", [KEY_SHIFT], [JOY_BUTTON_LEFT_STICK], []],
 	"klaxon": ["Klaxon", [KEY_H], [JOY_BUTTON_RIGHT_STICK], []],
 	"menu": ["Menu", [KEY_ESCAPE], [JOY_BUTTON_START], []],
+	"performances": ["Afficher les performances", [KEY_F3], [], []],
 }
 ## Actions que le joueur peut réattribuer dans le menu (touche principale).
 const ACTIONS_MODIFIABLES := ["avancer", "reculer", "gauche", "droite", "frein_main", "interagir", "voiture", "vue", "courir", "klaxon"]
@@ -42,6 +43,7 @@ var qualite := 2
 var volume := 0.7
 var sensibilite := 1.0
 var aides := true
+var afficher_performances := false   ## compteur d'images par seconde (F3)
 var disposition := 0   ## lettres affichées : 0 = celles du clavier détecté, 1 = AZERTY, 2 = QWERTY
 var touches := {}   ## action → physical_keycode choisi par le joueur (remplace la 1re touche par défaut)
 
@@ -59,7 +61,8 @@ func charger() -> void:
 		return
 	resolution = clampi(int(cfg.get_value("affichage", "resolution", resolution)), 0, RESOLUTIONS.size() - 1)
 	plein_ecran = bool(cfg.get_value("affichage", "plein_ecran", plein_ecran))
-	qualite = clampi(int(cfg.get_value("affichage", "qualite", qualite)), 0, 2)
+	qualite = clampi(int(cfg.get_value("affichage", "qualite", qualite)), 0, QUALITES.size() - 1)
+	afficher_performances = bool(cfg.get_value("affichage", "performances", afficher_performances))
 	volume = clampf(float(cfg.get_value("son", "volume", volume)), 0.0, 1.0)
 	sensibilite = clampf(float(cfg.get_value("commandes", "sensibilite", sensibilite)), 0.2, 3.0)
 	aides = bool(cfg.get_value("commandes", "aides", aides))
@@ -73,6 +76,7 @@ func enregistrer() -> void:
 	cfg.set_value("affichage", "resolution", resolution)
 	cfg.set_value("affichage", "plein_ecran", plein_ecran)
 	cfg.set_value("affichage", "qualite", qualite)
+	cfg.set_value("affichage", "performances", afficher_performances)
 	cfg.set_value("son", "volume", volume)
 	cfg.set_value("commandes", "sensibilite", sensibilite)
 	cfg.set_value("commandes", "aides", aides)

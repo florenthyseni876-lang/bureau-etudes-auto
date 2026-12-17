@@ -92,11 +92,24 @@ func regler_heure(minute: float) -> void:
 	nuit_changee.emit(nuit)
 
 
-## Qualité : 0 basse (ombres courtes, sans SSAO ni halo), 1 moyenne, 2 haute.
+## Qualité : 0 basse (ombres coupées, sans SSAO ni halo), 1 moyenne, 2 haute, 3 ultra (ombres fines et lointaines,
+## SSAO et SSIL, reflets d'écran, brouillard volumétrique léger). Les effets propres au rendu Forward+ sont ignorés en
+## mode Compatibility.
 func regler_qualite(q: int) -> void:
+	var forward := RenderingServer.get_current_rendering_method() == "forward_plus"
 	soleil.shadow_enabled = q >= 1
 	soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	soleil.directional_shadow_max_distance = 90.0 if q >= 2 else 55.0
+	soleil.directional_shadow_max_distance = [55.0, 55.0, 90.0, 140.0][q]
+	soleil.shadow_blur = 1.5 if q >= 3 else 1.0
+	RenderingServer.directional_shadow_atlas_set_size(4096 if q >= 3 else 2048, true)
+	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if q >= 3 else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	environnement.ssao_enabled = q >= 2
 	environnement.glow_enabled = q >= 1
 	environnement.fog_aerial_perspective = 0.6 if q >= 1 else 0.0
+	environnement.ssil_enabled = forward and q >= 3
+	environnement.ssr_enabled = forward and q >= 3
+	environnement.ssr_max_steps = 48
+	environnement.volumetric_fog_enabled = forward and q >= 3
+	environnement.volumetric_fog_density = 0.004
+	environnement.volumetric_fog_length = 80.0
+	environnement.volumetric_fog_ambient_inject = 0.0
