@@ -13,6 +13,9 @@ const RESOLUTIONS: Array[Vector2i] = [
 	Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440),
 ]
 const QUALITES := ["Basse", "Moyenne", "Haute"]
+const DISPOSITIONS := ["Automatique (clavier détecté)", "AZERTY", "QWERTY"]
+## Touches physiques (position QWERTY) dont la lettre diffère sur un clavier AZERTY.
+const AZERTY := {KEY_Q: "A", KEY_W: "Z", KEY_A: "Q", KEY_Z: "W", KEY_SEMICOLON: "M", KEY_M: ","}
 
 ## Actions du jeu : nom → [libellé, touches physiques par défaut, boutons manette, axes manette ([axe, sens])].
 const ACTIONS := {
@@ -39,6 +42,7 @@ var qualite := 2
 var volume := 0.7
 var sensibilite := 1.0
 var aides := true
+var disposition := 0   ## lettres affichées : 0 = celles du clavier détecté, 1 = AZERTY, 2 = QWERTY
 var touches := {}   ## action → physical_keycode choisi par le joueur (remplace la 1re touche par défaut)
 
 
@@ -59,6 +63,7 @@ func charger() -> void:
 	volume = clampf(float(cfg.get_value("son", "volume", volume)), 0.0, 1.0)
 	sensibilite = clampf(float(cfg.get_value("commandes", "sensibilite", sensibilite)), 0.2, 3.0)
 	aides = bool(cfg.get_value("commandes", "aides", aides))
+	disposition = clampi(int(cfg.get_value("commandes", "disposition", disposition)), 0, 2)
 	var t: Variant = cfg.get_value("commandes", "touches", {})
 	touches = t if t is Dictionary else {}
 
@@ -71,6 +76,7 @@ func enregistrer() -> void:
 	cfg.set_value("son", "volume", volume)
 	cfg.set_value("commandes", "sensibilite", sensibilite)
 	cfg.set_value("commandes", "aides", aides)
+	cfg.set_value("commandes", "disposition", disposition)
 	cfg.set_value("commandes", "touches", touches)
 	cfg.save(FICHIER)
 
@@ -107,9 +113,15 @@ func nom_touche(action: String) -> String:
 	if def.is_empty() or def[1].is_empty():
 		return "?"
 	var k: int = int(touches.get(action, def[1][0]))
-	# nom de la touche selon la disposition réelle du clavier (« Z » sur un AZERTY pour la touche physique W)
+	return nom_touche_physique(k)
+
+
+## Lettre d'une touche physique selon le clavier du joueur : « Z » sur un AZERTY pour la touche physique W.
+func nom_touche_physique(k: int) -> String:
 	var nom := ""
-	if DisplayServer.get_name() != "headless":
+	if disposition == 1 and AZERTY.has(k):
+		nom = AZERTY[k]
+	elif disposition == 0 and DisplayServer.get_name() != "headless":
 		nom = OS.get_keycode_string(DisplayServer.keyboard_get_label_from_physical(k))
 	if nom == "":
 		nom = OS.get_keycode_string(k)

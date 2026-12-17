@@ -4,6 +4,14 @@
 set -e
 cd "$(dirname "$0")/.."
 if [ -f /opt/lavapipe/lvp_icd.json ]; then export VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json; fi
-LANCE=""
-if [ -z "$DISPLAY" ]; then LANCE="xvfb-run -a -s \"-screen 0 1280x720x24\""; fi
-eval $LANCE outils/godot.sh --path . --resolution 1280x720 ${RENDU:+--rendering-method $RENDU} res://tests/captures.tscn -- "$@"
+# lettres affichées dans l'aide : AZERTY par défaut (le clavier du joueur) ; l'affichage virtuel Xvfb ne transmet pas
+# la disposition du clavier à Godot, on la choisit donc comme le ferait un joueur dans Réglages (CLAVIER=qwerty pour l'autre)
+CLAVIER="${CLAVIER:-azerty}"
+ARGS=""
+if [ $# -gt 0 ]; then ARGS=$(printf ' %q' "$@"); fi
+COMMANDE="outils/godot.sh --path . --resolution 1280x720 ${RENDU:+--rendering-method $RENDU} res://tests/captures.tscn -- --clavier=$CLAVIER$ARGS"
+if [ -z "$DISPLAY" ]; then
+	xvfb-run -a -s "-screen 0 1280x720x24" bash -c "$COMMANDE"
+else
+	bash -c "$COMMANDE"
+fi

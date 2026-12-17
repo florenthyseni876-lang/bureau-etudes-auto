@@ -57,6 +57,11 @@ func _lancer() -> void:
 	if f:
 		f.store_string("\n".join(resultats) + "\n")
 		f.close()
+	# on libère la scène (voitures, sons synthétisés) avant de quitter : l'arrêt du moteur est plus sûr
+	if jeu:
+		jeu.queue_free()
+		jeu = null
+	await _images(5)
 	get_tree().quit(1 if echecs > 0 else 0)
 
 
@@ -505,8 +510,13 @@ func _test_menu() -> Array:
 			touche_r = true
 	Reglages.reinitialiser_touches()
 	Reglages.modifier("qualite", qualite0)
+	# lettres affichées : en AZERTY, les touches physiques W A S D s'appellent Z Q S D
+	var dispo0 := Reglages.disposition
+	Reglages.disposition = 1
+	var azerty := "%s %s %s %s" % [Reglages.nom_touche("avancer"), Reglages.nom_touche("gauche"), Reglages.nom_touche("reculer"), Reglages.nom_touche("droite")]
+	Reglages.disposition = dispo0
 	await _evenement_action("menu")
 	var repris := not get_tree().paused and not jeu.menu.ouvert
-	var ok: bool = en_pause and fige and lu and ombres_coupees and touche_r and repris
-	return [ok, "Échap met en pause : %s ; heure figée : %s ; qualité basse enregistrée : %s, ombres coupées : %s ; touche « agir » sur R : %s ; Échap reprend : %s" % [
-		en_pause, fige, lu, ombres_coupees, touche_r, repris]]
+	var ok: bool = en_pause and fige and lu and ombres_coupees and touche_r and repris and azerty == "Z Q S D"
+	return [ok, "Échap met en pause : %s ; heure figée : %s ; qualité basse enregistrée : %s, ombres coupées : %s ; touche « agir » sur R : %s ; Échap reprend : %s ; aide en AZERTY : « %s »" % [
+		en_pause, fige, lu, ombres_coupees, touche_r, repris, azerty]]

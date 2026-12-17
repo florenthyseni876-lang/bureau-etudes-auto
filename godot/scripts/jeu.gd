@@ -242,8 +242,10 @@ func appliquer_qualite() -> void:
 func _process(delta: float) -> void:
 	ciel.regler_heure(Etat.minute)
 	ville.regler_nuit(ciel.nuit)
+	garage.regler_jour(1.0 - ciel.nuit, Reglages.qualite, camera.global_position)
 	ambiance.nuit = ciel.nuit
 	ambiance.dedans = garage.contient(camera.global_position)
+	ciel.dedans = move_toward(ciel.dedans, 1.0 if ambiance.dedans else 0.0, delta * 2.0)
 	for v in voitures:
 		v.phares_allumes = ciel.nuit > 0.45 and (v.pilote or not v.commande_externe.is_empty())
 	# commandes générales (lues à chaque image : elles marchent aussi avec les actions simulées des tests)

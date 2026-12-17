@@ -146,6 +146,14 @@ func _construire_reglages() -> void:
 	aides.button_pressed = Reglages.aides
 	aides.toggled.connect(func(b: bool) -> void: Reglages.modifier("aides", b))
 	_ligne(v, "Aides à la conduite (ESP, antipatinage)", aides)
+	var dispo := OptionButton.new()
+	for d in Reglages.DISPOSITIONS:
+		dispo.add_item(d)
+	dispo.selected = Reglages.disposition
+	dispo.item_selected.connect(func(i: int) -> void:
+		Reglages.modifier("disposition", i)
+		_maj_touches())
+	_ligne(v, "Lettres affichées des touches", dispo)
 	# touches
 	var t := Label.new()
 	t.text = "Touches (clic, puis appuyez sur la nouvelle touche)"

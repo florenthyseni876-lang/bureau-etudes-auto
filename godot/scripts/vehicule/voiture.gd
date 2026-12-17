@@ -175,6 +175,7 @@ func _animer(entree: Dictionary, delta: float) -> void:
 	_angle_roues = fmod(_angle_roues, TAU)
 	var freine := float(entree.get("gaz", 0.0)) < -0.05 and p.u > 0.4
 	carrosserie.animer(p.steer, _angle_roues, p.volant, freine, phares_allumes)
+	carrosserie.regler_compteurs(vitesse_kmh(), p.gmp.rpm if (pilote or not commande_externe.is_empty()) else 0.0)
 	# transfert de charge visible : la caisse plonge au freinage, s'accroupit à l'accélération, prend du roulis en virage
 	var t_cible := clampf(-p.ax * 0.007, -0.06, 0.06)
 	var r_cible := clampf(p.ay * 0.0055, -0.06, 0.06)

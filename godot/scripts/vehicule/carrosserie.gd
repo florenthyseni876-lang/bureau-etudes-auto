@@ -20,6 +20,8 @@ var voie := 1.54
 var roues: Array[Node3D] = []
 var jantes: Array[Node3D] = []   ## parties qui tournent (pneu + jante)
 var volant: Node3D
+var aiguille_vitesse: Node3D
+var aiguille_regime: Node3D
 var feux_stop: MeshInstance3D
 var feux_avant: MeshInstance3D
 var capot: Node3D                ## pivot du capot (s'ouvre au garage)
@@ -47,7 +49,7 @@ func construire(p_couleur: Color, p_L: float = 4.255, p_W: float = 1.799, p_WB: 
 	mat_caisse.roughness = 0.32
 	mat_caisse.clearcoat_enabled = true
 	mat_caisse.clearcoat = 0.6
-	mat_caisse.cull_mode = BaseMaterial3D.CULL_DISABLED   # vue intérieure : on voit l'envers de la tôle
+	# simple face : depuis l'habitacle, l'envers de la tôle est invisible (on voit les garnitures intérieures)
 	var mat_vitre := StandardMaterial3D.new()
 	mat_vitre.albedo_color = Color(0.08, 0.1, 0.12, 0.55)
 	mat_vitre.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -74,7 +76,7 @@ func construire(p_couleur: Color, p_L: float = 4.255, p_W: float = 1.799, p_WB: 
 	for r in roues:
 		_limiter_distance(r, 120.0)
 	# pièces fixes de la caisse et de l'habitacle : un maillage par matériau ; les pièces animées ou modifiées restent à part
-	Outils3D.fusionner(suspendu, [capot, volant, feux_stop, feux_avant, bouchon_vidange, filtre_ancien, filtre_neuf, bouchon_remplissage])
+	Outils3D.fusionner(suspendu, [capot, volant, aiguille_vitesse, aiguille_regime, feux_stop, feux_avant, bouchon_vidange, filtre_ancien, filtre_neuf, bouchon_remplissage])
 
 
 func _limiter_distance(n: Node, distance: float) -> void:
@@ -309,8 +311,9 @@ func _details(mat_noir: Material) -> void:
 	Outils3D.boite(self, Vector3(0.52, 0.11, 0.02), Vector3(0, 0.62, arriere - 0.02), mat_plaque)
 	# rétroviseurs
 	for cote: float in [1.0, -1.0]:
-		var r := Outils3D.boite(self, Vector3(0.2, 0.12, 0.1), Vector3(cote * (W * 0.5 + 0.06), 1.03, 0.62), mat_caisse)
+		var r := Outils3D.boite(self, Vector3(0.15, 0.09, 0.07), Vector3(cote * (W * 0.5 + 0.07), 1.0, 0.72), mat_caisse)
 		r.rotation.y = cote * 0.25
+		Outils3D.boite(self, Vector3(0.05, 0.03, 0.04), Vector3(cote * (W * 0.5 + 0.01), 0.99, 0.74), Outils3D.materiau(Color(0.06, 0.06, 0.065), 0.8))
 	# poignées
 	for z: float in [0.25, -0.65]:
 		for cote: float in [1.0, -1.0]:
@@ -385,49 +388,112 @@ func _habitacle() -> void:
 	interieur = Node3D.new()
 	interieur.name = "Habitacle"
 	add_child(interieur)
-	var mat_planche := Outils3D.materiau(Color(0.1, 0.1, 0.11), 0.85)
-	var mat_siege := Outils3D.materiau(Color(0.18, 0.18, 0.2), 0.95)
-	var mat_ciel := Outils3D.materiau(Color(0.55, 0.53, 0.5), 0.95)
-	# planche de bord (basse, pour bien voir la route)
-	Outils3D.boite(interieur, Vector3(W - 0.2, 0.2, 0.45), Vector3(0, 0.84, 0.98), mat_planche)
-	Outils3D.boite(interieur, Vector3(W - 0.24, 0.05, 0.3), Vector3(0, 0.95, 1.06), mat_planche)
-	# bloc compteurs (derrière le volant, côté conducteur = gauche = +X) : deux petits cadrans
-	Outils3D.boite(interieur, Vector3(0.34, 0.09, 0.12), Vector3(0.37, 0.97, 0.86), mat_planche)
-	var cadrans := Outils3D.materiau(Color(0.75, 0.62, 0.35), 0.4, 0.0, 0.35)
-	for dx: float in [-0.075, 0.075]:
-		var c := Outils3D.cylindre(interieur, 0.038, 0.01, Vector3(0.37 + dx, 0.975, 0.795), cadrans, 16)
-		c.rotation.x = PI * 0.5
-	# garnitures de portes (cachent l'envers de la tôle)
+	var noir := Outils3D.materiau(Color(0.06, 0.06, 0.065), 0.8)
+	var planche := Outils3D.materiau(Color(0.13, 0.13, 0.14), 0.75)
+	var garniture := Outils3D.materiau(Color(0.24, 0.24, 0.25), 0.9)
+	var tissu := Outils3D.materiau(Color(0.2, 0.21, 0.24), 0.97)
+	var tissu_clair := Outils3D.materiau(Color(0.32, 0.33, 0.37), 0.97)
+	var ciel := Outils3D.materiau(Color(0.62, 0.6, 0.56), 0.95)
+	var moquette := Outils3D.materiau(Color(0.08, 0.08, 0.09), 1.0)
+	var alu := Outils3D.materiau(Color(0.6, 0.62, 0.65), 0.35, 0.8)
+	var b := interieur
+	# plancher, tablier (côté moteur), tunnel
+	Outils3D.boite(b, Vector3(W - 0.16, 0.04, 2.7), Vector3(0, 0.3, -0.3), moquette)
+	Outils3D.boite(b, Vector3(W - 0.2, 0.55, 0.05), Vector3(0, 0.57, 1.22), moquette)
+	Outils3D.boite(b, Vector3(0.2, 0.16, 1.4), Vector3(0, 0.38, 0.35), moquette)
+	# garnitures de portes jusqu'à la ceinture de caisse, accoudoirs, poignées
 	for cote: float in [1.0, -1.0]:
-		Outils3D.boite(interieur, Vector3(0.04, 0.46, 1.9), Vector3(cote * (W * 0.5 - 0.07), 0.72, -0.15), Outils3D.materiau(Color(0.22, 0.22, 0.23), 0.9))
-	# console centrale, sièges, ciel de toit, montants
-	Outils3D.boite(interieur, Vector3(0.24, 0.3, 0.9), Vector3(0, 0.6, 0.35), mat_planche)
+		var x := cote * (W * 0.5 - 0.075)
+		Outils3D.boite(b, Vector3(0.05, 0.68, 2.45), Vector3(x, 0.66, -0.27), garniture)
+		Outils3D.boite(b, Vector3(0.1, 0.05, 0.6), Vector3(x - cote * 0.05, 0.78, -0.05), tissu_clair)
+		Outils3D.boite(b, Vector3(0.03, 0.03, 0.12), Vector3(x - cote * 0.04, 0.9, 0.3), alu)
+		# montants : A (le long du pare-brise, fin), B (entre les portes), custode arrière
+		_barre(b, Vector3(cote * 0.79, 1.0, 1.0), Vector3(cote * 0.66, 1.41, 0.33), 0.055, planche)
+		_barre(b, Vector3(cote * 0.84, 1.0, -0.58), Vector3(cote * 0.7, 1.41, -0.58), 0.09, garniture)
+		Outils3D.boite(b, Vector3(0.05, 0.42, 0.55), Vector3(cote * 0.78, 1.2, -1.55), garniture)
+	# pavillon (ciel de toit) et pare-soleils
+	Outils3D.boite(b, Vector3(1.36, 0.03, 2.0), Vector3(0, 1.425, -0.65), ciel)
 	for x: float in [0.37, -0.37]:
-		Outils3D.boite(interieur, Vector3(0.5, 0.14, 0.52), Vector3(x, 0.52, -0.05), mat_siege)
-		var dossier := Outils3D.boite(interieur, Vector3(0.5, 0.66, 0.12), Vector3(x, 0.9, -0.33), mat_siege)
-		dossier.rotation.x = -0.18
-		Outils3D.boite(interieur, Vector3(0.26, 0.2, 0.1), Vector3(x, 1.32, -0.4), mat_siege)
-	Outils3D.boite(interieur, Vector3(W - 0.2, 0.4, 0.5), Vector3(0, 0.62, -0.95), mat_siege)   # banquette arrière
-	Outils3D.boite(interieur, Vector3(W * 0.74, 0.02, 1.6), Vector3(0, 1.43, -0.35), mat_ciel)
+		var ps := Outils3D.boite(b, Vector3(0.36, 0.015, 0.16), Vector3(x, 1.39, 0.27), ciel)
+		ps.rotation.x = 0.25
+	# rétroviseur intérieur
+	Outils3D.boite(b, Vector3(0.02, 0.07, 0.02), Vector3(0, 1.37, 0.4), noir)
+	Outils3D.boite(b, Vector3(0.24, 0.065, 0.03), Vector3(0, 1.32, 0.39), noir)
+	Outils3D.boite(b, Vector3(0.22, 0.05, 0.005), Vector3(0, 1.32, 0.374), Outils3D.materiau(Color(0.55, 0.6, 0.65), 0.05, 0.9))
+	# planche de bord : corps, dessus rembourré, aérateurs, écran central, console
+	Outils3D.boite(b, Vector3(W - 0.18, 0.26, 0.48), Vector3(0, 0.82, 1.02), planche)
+	var dessus := Outils3D.boite(b, Vector3(W - 0.2, 0.05, 0.5), Vector3(0, 0.96, 1.07), noir)
+	dessus.rotation.x = -0.12
+	for x: float in [0.68, 0.12, -0.12, -0.68]:
+		Outils3D.boite(b, Vector3(0.12, 0.05, 0.02), Vector3(x, 0.88, 0.775), noir)
+	Outils3D.boite(b, Vector3(0.24, 0.14, 0.02), Vector3(0, 0.99, 0.8), noir)
+	Outils3D.boite(b, Vector3(0.22, 0.12, 0.005), Vector3(0, 0.99, 0.789), Outils3D.materiau(Color(0.25, 0.4, 0.55), 0.3, 0.0, 0.7))
+	Outils3D.boite(b, Vector3(0.22, 0.3, 0.55), Vector3(0, 0.55, 0.55), planche)
+	Outils3D.boite(b, Vector3(0.05, 0.1, 0.05), Vector3(0, 0.75, 0.38), alu)   # levier de vitesses
+	# bloc compteurs face au conducteur (gauche = +X) : visière, deux cadrans avec aiguilles
+	Outils3D.boite(b, Vector3(0.4, 0.05, 0.18), Vector3(0.37, 1.04, 0.86), noir)
+	Outils3D.boite(b, Vector3(0.38, 0.13, 0.02), Vector3(0.37, 0.96, 0.82), noir)
+	var cadran := Outils3D.materiau(Color(0.82, 0.84, 0.86), 0.5, 0.0, 0.25)
+	var rouge := Outils3D.materiau(Color(1.0, 0.25, 0.1), 0.4, 0.0, 1.5)
+	for i in 2:
+		var centre := Vector3(0.37 + (0.085 if i == 0 else -0.085), 0.96, 0.81)
+		var disque := Outils3D.cylindre(b, 0.055, 0.004, centre, cadran, 20)
+		disque.rotation.x = PI * 0.5
+		var pivot := Node3D.new()
+		pivot.position = centre + Vector3(0, 0, -0.004)
+		b.add_child(pivot)
+		Outils3D.boite(pivot, Vector3(0.004, 0.045, 0.002), Vector3(0, 0.02, 0), rouge)
+		if i == 0:
+			aiguille_vitesse = pivot
+		else:
+			aiguille_regime = pivot
+	# sièges avant (assise, dossier à joues, appui-tête), banquette, plage arrière
+	for x: float in [0.37, -0.37]:
+		Outils3D.boite(b, Vector3(0.5, 0.13, 0.5), Vector3(x, 0.5, -0.05), tissu)
+		var dos := Node3D.new()
+		dos.position = Vector3(x, 0.55, -0.3)
+		dos.rotation.x = -0.2
+		b.add_child(dos)
+		Outils3D.boite(dos, Vector3(0.46, 0.66, 0.1), Vector3(0, 0.33, 0), tissu)
+		for jx: float in [0.22, -0.22]:
+			Outils3D.boite(dos, Vector3(0.07, 0.5, 0.16), Vector3(jx, 0.28, 0.03), tissu_clair)
+		Outils3D.boite(dos, Vector3(0.26, 0.18, 0.1), Vector3(0, 0.78, -0.01), tissu)
+	Outils3D.boite(b, Vector3(W - 0.22, 0.15, 0.48), Vector3(0, 0.52, -1.0), tissu)
+	var dos_ar := Outils3D.boite(b, Vector3(W - 0.22, 0.55, 0.1), Vector3(0, 0.85, -1.26), tissu)
+	dos_ar.rotation.x = -0.15
+	Outils3D.boite(b, Vector3(W - 0.2, 0.02, 0.5), Vector3(0, 1.0, -1.65), noir)
 	# volant
 	volant = Node3D.new()
 	volant.name = "Volant"
-	volant.position = Vector3(0.37, 1.0, 0.62)
+	volant.position = Vector3(0.37, 0.98, 0.6)
 	volant.rotation.x = deg_to_rad(-62)   # colonne inclinée
-	interieur.add_child(volant)
+	b.add_child(volant)
 	var couronne := MeshInstance3D.new()
 	var tore := TorusMesh.new()
 	tore.inner_radius = 0.165
 	tore.outer_radius = 0.19
-	tore.rings = 24
-	tore.ring_segments = 8
+	tore.rings = 32
+	tore.ring_segments = 10
 	couronne.mesh = tore
-	couronne.material_override = mat_planche
+	couronne.material_override = noir
 	volant.add_child(couronne)
-	var branche := Outils3D.boite(volant, Vector3(0.34, 0.02, 0.04), Vector3.ZERO, mat_planche)
-	branche.name = "Branche"
-	Outils3D.boite(volant, Vector3(0.04, 0.02, 0.17), Vector3(0, 0, 0.085), mat_planche)
-	Outils3D.cylindre(volant, 0.06, 0.05, Vector3(0, -0.01, 0), mat_planche, 12)
+	Outils3D.boite(volant, Vector3(0.34, 0.02, 0.04), Vector3.ZERO, noir).name = "Branche"
+	Outils3D.boite(volant, Vector3(0.04, 0.02, 0.17), Vector3(0, 0, 0.085), noir)
+	Outils3D.cylindre(volant, 0.065, 0.05, Vector3(0, -0.01, 0), planche, 16)
+	Outils3D.cylindre(b, 0.03, 0.3, Vector3(0.37, 0.9, 0.75), noir, 8).rotation.x = deg_to_rad(28)
+
+
+## Boîte allongée entre deux points (montants de pavillon).
+func _barre(parent: Node3D, a: Vector3, b2: Vector3, epaisseur: float, mat: Material) -> void:
+	var mi := Outils3D.boite(parent, Vector3(epaisseur, epaisseur, a.distance_to(b2)), (a + b2) * 0.5, mat)
+	mi.look_at_from_position((a + b2) * 0.5, b2, Vector3.UP if absf((b2 - a).normalized().y) < 0.95 else Vector3.FORWARD)
+
+
+## Aiguilles des compteurs (vue intérieure) : vitesse sur 0-240 km/h, régime sur 0-7 000 tr/min, 240° de course.
+func regler_compteurs(kmh: float, rpm: float) -> void:
+	if aiguille_vitesse:
+		aiguille_vitesse.rotation.z = deg_to_rad(120.0 - 240.0 * clampf(kmh / 240.0, 0.0, 1.0))
+		aiguille_regime.rotation.z = deg_to_rad(120.0 - 240.0 * clampf(rpm / 7000.0, 0.0, 1.0))
 
 
 # ═══════════ Compartiment moteur (sous le capot) et dessous de caisse ═══════════

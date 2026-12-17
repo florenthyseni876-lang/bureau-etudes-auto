@@ -14,9 +14,12 @@ les prix et la paie viennent de ses fichiers (voir « Correspondance avec la ver
 - **La voiture du joueur** : une compacte générique type Golf, sans logo (1.4 turbo 125 ch, 1 250 kg, boîte 6). Physique et
   boîte portées de la version web : 0-100 km/h en 9,3 s, freinage 100-0 en 43,7 m, braquage de 11,1 m entre trottoirs.
   La caisse plonge au freinage et prend du roulis. Son moteur synthétisé (régime, charge, limiteur, vent, roulement, klaxon).
-  Caméra poursuite douce et vue intérieure, au clavier et à la manette.
+  Caméra poursuite douce et vue intérieure (habitacle complet : tableau de bord et aiguilles qui bougent, montants fins,
+  rétroviseur, sièges), au clavier et à la manette.
 - **À pied** : vue à la première personne, marche et course, monter et descendre de voiture (F), agir (E).
-- **Le Garage du Coin** : pont élévateur à deux colonnes, comptoir d'accueil, établi, servante, étagère des fournitures.
+- **Le Garage du Coin** : pont élévateur à deux colonnes, porte sectionnelle, sol en béton taché d'huile, carrelage, établi,
+  servante, étagère des fournitures, un peu de désordre (chiffons, cric, cartons, tuyau d'air), lumière du jour par la porte ;
+  accueil avec comptoir, fenêtres sur la rue, tableau des tarifs, horloge à l'heure du jeu, chaises d'attente, plante, café.
 - **Une boucle de jeu complète** : un client arrive en voiture pour une vidange, on l'accueille au comptoir, on monte sa voiture
   sur le pont (aide au placement), on lève, on fait les gestes (bac, bouchon, écoulement de l'huile, filtre, remontage au couple,
   remplissage en maintenant E avec la jauge qui monte, contrôle à la jauge), on rend la voiture dans la cour, on est payé
@@ -38,8 +41,9 @@ Le projet utilise le rendu **Forward+** sur ordinateur. Pour les petites cartes 
 
 ## Commandes
 
-Les touches sont des touches **physiques** : sur un clavier AZERTY, ce sont Z Q S D ; en QWERTY, W A S D (l'écran affiche
-la bonne lettre). Toutes les touches se changent dans le menu Échap → Réglages.
+Les touches sont des touches **physiques** : sur un clavier AZERTY, ce sont Z Q S D ; en QWERTY, W A S D. L'écran affiche les
+lettres du clavier du joueur (détecté automatiquement ; sinon, menu Échap → Réglages → « Lettres affichées » : AZERTY ou QWERTY).
+Toutes les touches se changent dans le même menu.
 
 | Action | Clavier | Manette |
 |---|---|---|
@@ -65,7 +69,8 @@ GODOT=/chemin/vers/Godot_v4.7.2-stable_linux.x86_64 godot/outils/tests.sh
 
 Le script importe le projet, affiche la fiche technique calculée (`tests/test_physique.gd`), puis charge la vraie scène du jeu et la
 pilote (`tests/tests.tscn`, une image = 1/60 s simulée, aussi vite que possible). Le résultat est écrit dans
-`godot/tests/resultats.txt`. Code de sortie 0 si tout passe. Les tests n'écrivent jamais dans la vraie sauvegarde du joueur.
+`godot/tests/resultats.txt` (fichier ignoré par git : le dépôt reste propre). Code de sortie 0 si tout passe. Les tests n'écrivent
+jamais dans la vraie sauvegarde du joueur.
 
 | Test | Ce qui est vérifié |
 |---|---|
@@ -77,7 +82,7 @@ pilote (`tests/tests.tscn`, une image = 1/60 s simulée, aussi vite que possible
 | Entrer au garage et lever le pont (E) | placement sur le pont, commande visée, montée, passage sous la voiture, descente |
 | Vidange complète | arrivée du client, comptoir, étagère, conduite sur le pont, chaque geste avec E, remplissage, jauge, cour, paiement |
 | Sauvegarde et chargement | argent, heure, voiture du joueur, travail en cours (voiture du client sur le pont levé, état de la vidange) |
-| Menu Échap et réglages | pause, heure figée, qualité enregistrée et appliquée, touche réattribuée, reprise |
+| Menu Échap et réglages | pause, heure figée, qualité enregistrée et appliquée, touche réattribuée, reprise, lettres AZERTY (Z Q S D) |
 
 On peut ne lancer que certains tests : `godot --headless --path godot --fixed-fps 60 res://tests/tests.tscn -- 7 8`.
 
@@ -88,7 +93,11 @@ GODOT=… godot/outils/captures.sh                 # toutes les captures (affich
 GODOT=… godot/outils/captures.sh rue_nuit        # une seule
 RENDU=gl_compatibility GODOT=… godot/outils/captures.sh rue_nuit   # en mode Compatibility
 node godot/outils/captures_web.js                # mêmes vues dans la version web (Playwright), pour comparer
+python3 godot/outils/comparaisons.py             # planches côte à côte « version web | prototype Godot »
 ```
+
+Les captures sont prises avec les lettres AZERTY (`CLAVIER=qwerty` pour l'autre) : l'affichage virtuel Xvfb ne transmet pas
+la disposition du clavier à Godot, elle est donc choisie comme le ferait le joueur dans les réglages.
 
 Les images (1280 × 720) vont dans `godot/captures/` ; `captures/performances.txt` donne pour chaque vue les appels de rendu,
 les primitives et la mémoire vidéo. `captures/son_moteur.wav` est un enregistrement du son moteur synthétisé
@@ -140,10 +149,14 @@ Aucun fichier d'image, de modèle 3D ou de son n'est nécessaire : tout est gén
   sonde d'ambiance dans l'atelier.
 - Sons synthétisés seulement quand ils s'entendent (une voiture garée ne calcule rien).
 - Décor fixe du garage et pièces fixes de chaque voiture **fusionnés** en un maillage par matériau au chargement
-  (`Outils3D.fusionner`) : la rue de jour est passée de 587 à 303 appels de rendu.
-- Atlas de reflets réduit (4 sondes de 128 px) : la sonde de l'atelier coûtait sinon ≈ 470 Mo de mémoire vidéo.
-- Mesures : logique complète **0,6 ms par image** (test) ; rue de jour 303 appels de rendu et 95 000 primitives, de nuit 139,
-  intérieur du garage 211 ; mémoire vidéo 156 Mo (51 Mo en Compatibility) (`captures/performances.txt`). Les captures sont faites ici en rendu logiciel (≈ 4 images/s) : elles ne mesurent pas les FPS réels.
+  (`Outils3D.fusionner`) : à décor égal, la rue de jour est passée de 587 à 303 appels de rendu.
+- Pas de sonde de reflets dans l'atelier (elle coûtait ≈ 470 Mo de mémoire vidéo) : quand la caméra entre, l'ambiance passe en
+  douceur de la lumière du ciel à celle des néons. Ombres : seuls les deux projecteurs au-dessus du pont et le jour par la porte
+  en portent (projecteurs : une passe d'ombre, au lieu de six pour une lumière omnidirectionnelle).
+- Ombres de l'atelier calculées seulement quand la caméra est dans le garage ou devant.
+- Mesures (qualité haute) : logique complète **0,6 ms par image** (test) ; rue de jour 419 appels de rendu et 113 000 primitives,
+  de nuit 186 ; atelier 533 (ombres des projecteurs et du jour comprises) ; mémoire vidéo 115 à 148 Mo (47 Mo en Compatibility)
+  (`captures/performances.txt`). La qualité « moyenne » coupe les ombres des néons, la « basse » toutes les ombres. Les captures sont faites ici en rendu logiciel (≈ 4 images/s) : elles ne mesurent pas les FPS réels.
 
 ## Correspondance avec la version web
 

@@ -43,7 +43,12 @@ func _ready() -> void:
 	jeu.atelier.prochain_client = INF
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	await get_tree().process_frame
-	var demandes := OS.get_cmdline_user_args()
+	var demandes: Array = []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--clavier="):
+			Reglages.disposition = 1 if a.get_slice("=", 1) == "azerty" else 2   # comme le réglage « Lettres affichées »
+		elif a != "":
+			demandes.append(a)
 	var plans := _plans()
 	var noms: Array = demandes if not demandes.is_empty() else plans.keys()
 	for nom: String in noms:
@@ -54,21 +59,42 @@ func _ready() -> void:
 		await (plans[nom][1] as Callable).call()
 		await _attendre(24)
 		var img := get_viewport().get_texture().get_image()
-		var chemin := dossier.path_join(nom + ".png")
+		# en mode Compatibility, les images sont préfixées « compat_ » (elles ne remplacent pas celles du rendu Forward+)
+		var fichier := ("compat_" if RenderingServer.get_current_rendering_method() == "gl_compatibility" else "") + nom
+		var chemin := dossier.path_join(fichier + ".png")
 		img.save_png(chemin)
 		print("Capture : ", chemin, " (", img.get_width(), "×", img.get_height(), ")")
 		mesures.append(_mesure(nom))
-	# performances de rendu (rendu logiciel ici : les temps ne valent que pour comparer, pas les FPS réels)
-	var f := FileAccess.open(dossier.path_join("performances.txt"), FileAccess.WRITE if demandes.is_empty() else FileAccess.READ_WRITE)
+	# performances de rendu : une ligne par vue, mise à jour (les autres vues gardent leur dernière mesure)
+	var chemin_perf := dossier.path_join("performances.txt")
+	var lignes := {}
+	if FileAccess.file_exists(chemin_perf):
+		for l in FileAccess.get_file_as_string(chemin_perf).split("\n"):
+			if l.strip_edges() != "" and not l.begins_with("#"):
+				lignes[l.get_slice(" ", 0)] = l
+	for m in mesures:
+		lignes[m.get_slice(" ", 0)] = m
+	var f := FileAccess.open(chemin_perf, FileAccess.WRITE)
 	if f:
-		f.seek_end()
-		f.store_string("\n".join(mesures) + "\n")
+		f.store_string("# Dernière image de chaque capture (rendu logiciel lavapipe, 1280×720, qualité haute) : appels de rendu, primitives,\n")
+		f.store_string("# objets dessinés, mémoire vidéo. « process » = temps total d'une image en rendu LOGICIEL (≈ 4 images/s), pas des FPS réels.\n")
+		f.store_string("# Les lignes « compat_ » sont le mode Compatibility (OpenGL).\n")
+		var ordre: Array = plans.keys()
+		var noms_tries: Array = lignes.keys()
+		noms_tries.sort_custom(func(a: String, b: String) -> bool:
+			var ia := ordre.find(a.trim_prefix("compat_")) * 2 + (1 if a.begins_with("compat_") else 0)
+			var ib := ordre.find(b.trim_prefix("compat_")) * 2 + (1 if b.begins_with("compat_") else 0)
+			return ia < ib)
+		for n: String in noms_tries:
+			f.store_string(lignes[n] + "\n")
 		f.close()
 	get_tree().quit(0)
 
 
 ## Compteurs de rendu de la dernière image : appels de rendu, primitives, objets, mémoire vidéo, temps CPU.
 func _mesure(nom: String) -> String:
+	if RenderingServer.get_current_rendering_method() == "gl_compatibility":
+		nom = "compat_" + nom
 	var ligne := "%-20s appels de rendu %4d · primitives %7d · objets %4d · mémoire vidéo %5.0f Mo · process %.1f ms · physique %.1f ms" % [
 		nom,
 		Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME),

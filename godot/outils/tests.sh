@@ -8,7 +8,20 @@ timeout 180 outils/godot.sh --headless --path . --import >/dev/null 2>&1 || true
 echo "── Physique seule (fiche technique) ──"
 timeout 120 outils/godot.sh --headless --path . --script res://tests/test_physique.gd 2>&1 | grep -v "^Godot Engine\|^$"
 echo "── Tests dans la scène du jeu ──"
-timeout 600 outils/godot.sh --headless --path . --fixed-fps 60 --audio-driver Dummy res://tests/tests.tscn > "$JOURNAL" 2>&1
+outils/godot.sh --headless --path . --fixed-fps 60 --audio-driver Dummy res://tests/tests.tscn > "$JOURNAL" 2>&1 &
+PID=$!
+# attente du bilan (3 min au plus) ; si le moteur tarde à s'arrêter après le bilan, on l'arrête au bout de 5 s
+for i in $(seq 1 180); do
+	if ! kill -0 "$PID" 2>/dev/null; then break; fi
+	if grep -qE "^[0-9]+ test\(s\)" "$JOURNAL"; then
+		for j in 1 2 3 4 5; do kill -0 "$PID" 2>/dev/null || break; sleep 1; done
+		kill "$PID" 2>/dev/null
+		break
+	fi
+	sleep 1
+done
+kill "$PID" 2>/dev/null
+wait "$PID" 2>/dev/null
 grep -E "^(OK|ÉCHEC|[0-9]+ test)|SCRIPT ERROR|Parse Error" "$JOURNAL"
 # verdict lu dans le bilan (plus sûr que le code de sortie si l'arrêt du moteur traîne)
 if grep -qE "^[0-9]+ test\(s\), 0 échec\(s\)" "$JOURNAL"; then rm -f "$JOURNAL"; exit 0; fi

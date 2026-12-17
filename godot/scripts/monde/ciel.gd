@@ -10,6 +10,7 @@ var lune: DirectionalLight3D
 var environnement: Environment
 var ciel_mat: ProceduralSkyMaterial
 var nuit := 0.0
+var dedans := 0.0   ## 0 dehors, 1 dans le garage : l'ambiance ne vient plus du ciel bleu mais des néons (neutre, plus basse)
 
 const LEVER := 6.5 * 60.0      ## lever du soleil (minutes)
 const COUCHER := 20.5 * 60.0   ## coucher du soleil
@@ -83,8 +84,9 @@ func regler_heure(minute: float) -> void:
 	ciel_mat.ground_horizon_color = ciel_mat.sky_horizon_color
 	ciel_mat.ground_bottom_color = Color(0.04, 0.04, 0.05).lerp(Color(0.3, 0.3, 0.3), jour)
 	ciel_mat.sun_angle_max = 20.0
-	environnement.ambient_light_color = Color(0.2, 0.22, 0.3).lerp(Color(0.72, 0.7, 0.66), jour)
-	environnement.ambient_light_energy = lerpf(0.35, 0.9, jour)
+	environnement.ambient_light_sky_contribution = 0.55 * (1.0 - dedans)
+	environnement.ambient_light_color = Color(0.2, 0.22, 0.3).lerp(Color(0.72, 0.7, 0.66), jour).lerp(Color(0.62, 0.6, 0.56), dedans)
+	environnement.ambient_light_energy = lerpf(lerpf(0.35, 0.9, jour), 0.42, dedans)
 	environnement.fog_light_color = ciel_mat.sky_horizon_color
 	environnement.fog_light_energy = lerpf(0.3, 1.0, jour)
 	nuit_changee.emit(nuit)

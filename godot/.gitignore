@@ -1,3 +1,5 @@
 # Fichiers générés par Godot (import, cache) et exports
 .godot/
 exports/
+# résultats de la dernière exécution des tests (régénérés à chaque fois)
+tests/resultats.txt
