@@ -123,7 +123,7 @@ vérifier qu'il démarre. Dans l'éditeur : **Projet → Exporter**, préréglag
 Le workflow `.github/workflows/prototype-godot.yml` se lance à chaque push sur la branche `prototype-godot` (ou à la main :
 onglet **Actions** → « Prototype Godot » → **Run workflow**). Il télécharge Godot 4.7.2 et ses modèles d'export officiels
 (empreintes SHA-512 vérifiées), lance `tests.sh`, exporte, puis dépose les artefacts téléchargeables pendant 30 jours :
-`BureauEtudesAuto-windows` (l'exe, à lancer directement) et `BureauEtudesAuto-linux` (archive `.tar.gz` à décompresser,
+`BureauEtudesAuto-Windows` (l'exe, à lancer directement) et `BureauEtudesAuto-Linux` (archive `.tar.gz` à décompresser,
 puis lancer `./BureauEtudesAuto.x86_64`). Les résultats des tests sont dans l'artefact `resultats-tests`.
 
 ## Organisation du code
