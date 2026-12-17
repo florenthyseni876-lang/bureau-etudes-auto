@@ -1,0 +1,5 @@
+OK    Accélération 0-100 km/h : 0-50 en 3.3 s, 0-100 en 9.3 s (attendu 7 à 12 s ; une compacte de 125 ch fait ≈ 9 s), écart de trajectoire 0.00 m (0.4 s)
+OK    Freinage 100-0 km/h : 100-0 km/h en 43.7 m et 3.3 s (attendu 34 à 50 m) (0.1 s)
+OK    Diamètre de braquage : cercle du centre de la voiture : 8.6 m de diamètre ; entre trottoirs (roue avant extérieure) : 11.1 m (attendu 10 à 11,8 m ; constructeur ≈ 10,9 m) (0.4 s)
+OK    Coût de la logique par image : 0.50 ms par image pour toute la logique (scripts, physique, sons synthétisés ; budget 8 ms) ; mémoire 72 Mo ; 3230 objets, 944 nœuds (0.2 s)
+4 test(s), 0 échec(s)

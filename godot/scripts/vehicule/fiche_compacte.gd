@@ -11,5 +11,6 @@ const FICHE := {
 	"gb": "man", "gears": 6,
 	"kind": "berline", "drive": "fwd",
 	"tyre": "205/55 R16",
+	"braquage": 10.9,   # diamètre de braquage entre trottoirs (m), valeur constructeur d'une compacte de ce gabarit
 	"huile_l": 4.0,
 }

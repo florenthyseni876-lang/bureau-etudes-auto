@@ -79,7 +79,15 @@ static func creer(fiche: Dictionary) -> PhysiqueVoiture:
 	p.mu = clampf(0.95 + (largeur - 195.0) * 0.002, 0.92, 1.12)
 	p.Iz = p.m * (p.L * p.L + p.W * p.W) / 12.0 * 1.15
 	p.h = clampf(maxf(0.45, p.H * 0.34), 0.35, 0.8)
-	p.delta_max = atan(p.WB / clampf(1.25 + 1.4 * p.WB, 4.6, 5.3))
+	# braquage maxi : d'après le diamètre de braquage « entre trottoirs » de la fiche (roue avant extérieure),
+	# sinon la règle de la version web (rayon de 5 à 5,6 m au centre de la voiture)
+	if fiche.has("braquage"):
+		var r_ext := float(fiche.braquage) * 0.5
+		var voie := p.W - 0.26
+		var r_ar := sqrt(maxf(1.0, r_ext * r_ext - p.WB * p.WB)) - voie * 0.5 - 0.1
+		p.delta_max = atan(p.WB / maxf(2.0, r_ar))
+	else:
+		p.delta_max = atan(p.WB / clampf(1.25 + 1.4 * p.WB, 4.6, 5.3))
 	p.gmp = GroupeMotopropulseur.creer(fiche)
 	return p
 

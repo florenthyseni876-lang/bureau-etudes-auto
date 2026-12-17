@@ -1,0 +1,158 @@
+extends Node
+## Réglages du joueur (autochargé sous le nom « Reglages ») : commandes clavier et manette, affichage, qualité, volume.
+## Les réglages sont enregistrés dans user://reglages.cfg.
+##
+## Les touches sont des touches PHYSIQUES : « Z Q S D » sur un clavier AZERTY sont les mêmes touches que « W A S D » en QWERTY.
+
+signal change   ## émis après chaque modification (le jeu réapplique qualité, volume, etc.)
+
+const FICHIER := "user://reglages.cfg"
+
+## Résolutions proposées dans le menu (fenêtré).
+const RESOLUTIONS: Array[Vector2i] = [
+	Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440),
+]
+const QUALITES := ["Basse", "Moyenne", "Haute"]
+
+## Actions du jeu : nom → [libellé, touches physiques par défaut, boutons manette, axes manette ([axe, sens])].
+const ACTIONS := {
+	"avancer": ["Avancer / accélérer", [KEY_W, KEY_UP], [], [[JOY_AXIS_LEFT_Y, -1.0]]],
+	"reculer": ["Reculer / freiner", [KEY_S, KEY_DOWN], [], [[JOY_AXIS_LEFT_Y, 1.0]]],
+	"gauche": ["Gauche", [KEY_A, KEY_LEFT], [], [[JOY_AXIS_LEFT_X, -1.0]]],
+	"droite": ["Droite", [KEY_D, KEY_RIGHT], [], [[JOY_AXIS_LEFT_X, 1.0]]],
+	"accelerer": ["Accélérateur (manette)", [], [], [[JOY_AXIS_TRIGGER_RIGHT, 1.0]]],
+	"freiner": ["Frein (manette)", [], [], [[JOY_AXIS_TRIGGER_LEFT, 1.0]]],
+	"frein_main": ["Frein à main", [KEY_SPACE], [JOY_BUTTON_X], []],
+	"interagir": ["Agir", [KEY_E], [JOY_BUTTON_A], []],
+	"voiture": ["Monter / descendre", [KEY_F], [JOY_BUTTON_Y], []],
+	"vue": ["Changer de vue", [KEY_C], [JOY_BUTTON_B], []],
+	"courir": ["Courir", [KEY_SHIFT], [JOY_BUTTON_LEFT_STICK], []],
+	"klaxon": ["Klaxon", [KEY_H], [JOY_BUTTON_RIGHT_STICK], []],
+	"menu": ["Menu", [KEY_ESCAPE], [JOY_BUTTON_START], []],
+}
+## Actions que le joueur peut réattribuer dans le menu (touche principale).
+const ACTIONS_MODIFIABLES := ["avancer", "reculer", "gauche", "droite", "frein_main", "interagir", "voiture", "vue", "courir", "klaxon"]
+
+var resolution := 0
+var plein_ecran := false
+var qualite := 2
+var volume := 0.7
+var sensibilite := 1.0
+var aides := true
+var touches := {}   ## action → physical_keycode choisi par le joueur (remplace la 1re touche par défaut)
+
+
+func _ready() -> void:
+	charger()
+	appliquer_touches()
+	appliquer_affichage()
+	appliquer_volume()
+
+
+func charger() -> void:
+	var cfg := ConfigFile.new()
+	if cfg.load(FICHIER) != OK:
+		return
+	resolution = clampi(int(cfg.get_value("affichage", "resolution", resolution)), 0, RESOLUTIONS.size() - 1)
+	plein_ecran = bool(cfg.get_value("affichage", "plein_ecran", plein_ecran))
+	qualite = clampi(int(cfg.get_value("affichage", "qualite", qualite)), 0, 2)
+	volume = clampf(float(cfg.get_value("son", "volume", volume)), 0.0, 1.0)
+	sensibilite = clampf(float(cfg.get_value("commandes", "sensibilite", sensibilite)), 0.2, 3.0)
+	aides = bool(cfg.get_value("commandes", "aides", aides))
+	var t: Variant = cfg.get_value("commandes", "touches", {})
+	touches = t if t is Dictionary else {}
+
+
+func enregistrer() -> void:
+	var cfg := ConfigFile.new()
+	cfg.set_value("affichage", "resolution", resolution)
+	cfg.set_value("affichage", "plein_ecran", plein_ecran)
+	cfg.set_value("affichage", "qualite", qualite)
+	cfg.set_value("son", "volume", volume)
+	cfg.set_value("commandes", "sensibilite", sensibilite)
+	cfg.set_value("commandes", "aides", aides)
+	cfg.set_value("commandes", "touches", touches)
+	cfg.save(FICHIER)
+
+
+## Crée (ou recrée) toutes les actions du jeu dans l'InputMap.
+func appliquer_touches() -> void:
+	for action: String in ACTIONS:
+		var def: Array = ACTIONS[action]
+		if InputMap.has_action(action):
+			InputMap.action_erase_events(action)
+		else:
+			InputMap.add_action(action, 0.2)
+		var cles: Array = def[1].duplicate()
+		if touches.has(action) and cles.size() > 0:
+			cles[0] = int(touches[action])
+		for k: int in cles:
+			var ev := InputEventKey.new()
+			ev.physical_keycode = k
+			InputMap.action_add_event(action, ev)
+		for bouton: int in def[2]:
+			var evb := InputEventJoypadButton.new()
+			evb.button_index = bouton
+			InputMap.action_add_event(action, evb)
+		for axe: Array in def[3]:
+			var eva := InputEventJoypadMotion.new()
+			eva.axis = axe[0]
+			eva.axis_value = axe[1]
+			InputMap.action_add_event(action, eva)
+
+
+## Nom lisible de la touche principale d'une action (pour les aides à l'écran).
+func nom_touche(action: String) -> String:
+	var def: Array = ACTIONS.get(action, [])
+	if def.is_empty() or def[1].is_empty():
+		return "?"
+	var k: int = int(touches.get(action, def[1][0]))
+	# nom de la touche selon la disposition réelle du clavier (« Z » sur un AZERTY pour la touche physique W)
+	var nom := ""
+	if DisplayServer.get_name() != "headless":
+		nom = OS.get_keycode_string(DisplayServer.keyboard_get_label_from_physical(k))
+	if nom == "":
+		nom = OS.get_keycode_string(k)
+	return {"Space": "Espace", "Shift": "Maj", "Escape": "Échap", "Up": "↑", "Down": "↓", "Left": "←", "Right": "→"}.get(nom, nom)
+
+
+func changer_touche(action: String, physical_keycode: int) -> void:
+	touches[action] = physical_keycode
+	appliquer_touches()
+	enregistrer()
+	change.emit()
+
+
+func reinitialiser_touches() -> void:
+	touches = {}
+	appliquer_touches()
+	enregistrer()
+	change.emit()
+
+
+func appliquer_affichage() -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	if plein_ecran:
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+	else:
+		if DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN:
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
+		DisplayServer.window_set_size(RESOLUTIONS[resolution])
+
+
+func appliquer_volume() -> void:
+	var bus := AudioServer.get_bus_index("Master")
+	AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(volume, 0.0001)))
+	AudioServer.set_bus_mute(bus, volume <= 0.001)
+
+
+func modifier(cle: String, valeur: Variant) -> void:
+	set(cle, valeur)
+	match cle:
+		"resolution", "plein_ecran":
+			appliquer_affichage()
+		"volume":
+			appliquer_volume()
+	enregistrer()
+	change.emit()

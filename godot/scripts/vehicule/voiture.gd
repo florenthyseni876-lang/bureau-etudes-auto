@@ -1,0 +1,216 @@
+class_name Voiture
+extends CharacterBody3D
+## Une voiture : physique de conduite (PhysiqueVoiture, portée de la version web), carrosserie, son, phares.
+## Le joueur peut la conduire ; sinon elle reste garée (frein à main) ou suit une commande externe (client, tests).
+##
+## Le déplacement horizontal vient de la physique ; les collisions contre les murs passent par le moteur physique
+## de Godot (move_and_collide) puis sont rendues à la physique comme une impulsion (rebond doux, rotation si le choc
+## est décentré). La hauteur suit le sol (trottoirs, pont élévateur), la caisse plonge et prend du roulis.
+
+signal choc(vitesse: float)
+
+const FICHE := preload("res://scripts/vehicule/fiche_compacte.gd")
+
+@export var couleur := Color(0.13, 0.32, 0.62)
+var fiche: Dictionary = FICHE.FICHE
+var physique: PhysiqueVoiture
+var carrosserie: Carrosserie
+var son: SonMoteur
+var pilote := false                 ## le joueur est au volant
+var commande_externe := {}          ## si non vide : {gaz, volant, frein} imposés (client, tests)
+var phares_allumes := false
+var hauteur_imposee := NAN          ## pont élévateur : hauteur du sol sous la voiture (NAN = sol de la ville)
+var sol: Callable                   ## fonction (x, z) → hauteur du sol
+var nom_affiche := "Compacte"
+var kilometres := 0.0
+
+var _angle_roues := 0.0
+var _y := 0.0
+var _tangage := 0.0
+var _roulis := 0.0
+var _au_repos_depuis := 0.0
+
+
+func _ready() -> void:
+	physique = PhysiqueVoiture.creer(fiche)
+	carrosserie = Carrosserie.new()
+	carrosserie.name = "Carrosserie"
+	add_child(carrosserie)
+	carrosserie.construire(couleur, physique.L, physique.W, physique.WB)
+	collision_layer = Outils3D.COUCHE_VOITURES
+	collision_mask = Outils3D.COUCHE_MURS | Outils3D.COUCHE_VOITURES
+	var forme := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(physique.W, 1.05, physique.L)
+	forme.shape = bs
+	forme.position = Vector3(0, 0.78, 0.06)
+	add_child(forme)
+	safe_margin = 0.02
+	son = SonMoteur.new()
+	son.name = "Son"
+	son.position = Vector3(0, 0.6, 1.4)
+	add_child(son)
+	physique.placer(position.x, position.z, rotation.y)
+	_y = position.y
+
+
+## Place la voiture (arrêtée) à cet endroit, ce cap.
+func placer(pos: Vector3, cap: float) -> void:
+	position = pos
+	rotation = Vector3(0, cap, 0)
+	physique.placer(pos.x, pos.z, cap)
+	_y = pos.y
+
+
+func vitesse_kmh() -> float:
+	return physique.vitesse_kmh()
+
+
+func _entree() -> Dictionary:
+	if not commande_externe.is_empty():
+		return commande_externe
+	if pilote:
+		var accel := maxf(Input.get_action_strength("avancer"), Input.get_action_strength("accelerer"))
+		var frein := maxf(Input.get_action_strength("reculer"), Input.get_action_strength("freiner"))
+		return {
+			"gaz": accel - frein,
+			"volant": Input.get_axis("gauche", "droite"),
+			"frein": Input.is_action_pressed("frein_main"),
+			"aides": Reglages.aides,
+		}
+	return {"gaz": 0.0, "volant": 0.0, "frein": true}
+
+
+func _physics_process(delta: float) -> void:
+	var entree := _entree()
+	var p := physique
+	# voiture garée et immobile : rien à calculer
+	var immobile := absf(p.u) < 0.01 and absf(p.w) < 0.01 and absf(p.r) < 0.01
+	if not pilote and commande_externe.is_empty() and immobile:
+		_au_repos_depuis += delta
+		son.actif = false
+		son.vitesse = 0.0
+		if _au_repos_depuis > 0.5:
+			_suivre_sol(delta)
+			return
+	else:
+		_au_repos_depuis = 0.0
+	var avant := Vector3(p.x, 0, p.z)
+	p.pas(entree, delta)
+	if not pilote and commande_externe.is_empty():
+		# sans conducteur : la voiture s'arrête doucement
+		p.u = move_toward(p.u, 0.0, 6.0 * delta)
+		p.w = move_toward(p.w, 0.0, 6.0 * delta)
+		p.r = move_toward(p.r, 0.0, 3.0 * delta)
+	# déplacement avec collisions
+	rotation.y = p.ry
+	var mouvement := Vector3(p.x - position.x, 0, p.z - position.z)
+	var collision := move_and_collide(mouvement)
+	if collision:
+		var n := collision.get_normal()
+		n.y = 0.0
+		if n.length() > 0.01:
+			n = n.normalized()
+			var rc := collision.get_position() - global_position
+			var autre := collision.get_collider()
+			var v_avant := Vector3(p.u * sin(p.ry) + p.w * cos(p.ry), 0, p.u * cos(p.ry) - p.w * sin(p.ry))
+			var vitesse_choc := p.impulsion(n.x, n.z, rc.x, rc.z, 0.2)
+			if autre is Voiture:
+				# l'autre voiture est poussée (impulsion répartie selon les masses)
+				var v_apres := Vector3(p.u * sin(p.ry) + p.w * cos(p.ry), 0, p.u * cos(p.ry) - p.w * sin(p.ry))
+				(autre as Voiture).pousser((v_avant - v_apres) * p.m / (autre as Voiture).physique.m)
+			if vitesse_choc > 1.5:
+				choc.emit(vitesse_choc)
+			# on glisse le long de l'obstacle pour le reste du mouvement
+			var reste := collision.get_remainder().slide(n)
+			move_and_collide(reste)
+	p.x = position.x
+	p.z = position.z
+	kilometres += Vector2(p.x - avant.x, p.z - avant.z).length() / 1000.0
+	_suivre_sol(delta)
+	_animer(entree, delta)
+
+
+## Reçoit un changement de vitesse (m/s, monde) d'un choc.
+func pousser(dv: Vector3) -> void:
+	var p := physique
+	var s := sin(p.ry)
+	var c := cos(p.ry)
+	var vx := p.u * s + p.w * c + dv.x
+	var vz := p.u * c - p.w * s + dv.z
+	p.u = vx * s + vz * c
+	p.w = vx * c - vz * s
+	_au_repos_depuis = 0.0
+
+
+## Hauteur de la caisse : moyenne des quatre roues sur le sol (trottoirs), ou le pont élévateur.
+func _suivre_sol(delta: float) -> void:
+	var cible := 0.0
+	var tangage_sol := 0.0
+	var roulis_sol := 0.0
+	if not is_nan(hauteur_imposee):
+		cible = hauteur_imposee
+	elif sol.is_valid():
+		var b := global_transform.basis
+		var av := physique.WB * 0.5
+		var demi := carrosserie.voie * 0.5
+		var h := []
+		for o: Vector3 in [Vector3(demi, 0, av), Vector3(-demi, 0, av), Vector3(demi, 0, -av), Vector3(-demi, 0, -av)]:
+			var q := global_position + b * o
+			h.append(float(sol.call(q.x, q.z)))
+		cible = (h[0] + h[1] + h[2] + h[3]) * 0.25
+		tangage_sol = atan2((h[0] + h[1]) - (h[2] + h[3]), 2.0 * physique.WB)
+		roulis_sol = atan2((h[0] + h[2]) - (h[1] + h[3]), 2.0 * carrosserie.voie)
+	_y = cible if absf(_y - cible) > 0.5 else lerpf(_y, cible, minf(1.0, delta * 14.0))
+	position.y = _y
+	# tangage et roulis dus au sol (bordure) : on incline tout le véhicule
+	rotation.x = lerpf(rotation.x, -tangage_sol, minf(1.0, delta * 12.0))
+	rotation.z = lerpf(rotation.z, roulis_sol, minf(1.0, delta * 12.0))
+
+
+func _animer(entree: Dictionary, delta: float) -> void:
+	var p := physique
+	_angle_roues += p.u * delta / Carrosserie.RAYON_ROUE
+	_angle_roues = fmod(_angle_roues, TAU)
+	var freine := float(entree.get("gaz", 0.0)) < -0.05 and p.u > 0.4
+	carrosserie.animer(p.steer, _angle_roues, p.volant, freine, phares_allumes)
+	# transfert de charge visible : la caisse plonge au freinage, s'accroupit à l'accélération, prend du roulis en virage
+	var t_cible := clampf(-p.ax * 0.007, -0.06, 0.06)
+	var r_cible := clampf(p.ay * 0.0055, -0.06, 0.06)
+	_tangage = lerpf(_tangage, t_cible, minf(1.0, delta * 6.0))
+	_roulis = lerpf(_roulis, r_cible, minf(1.0, delta * 6.0))
+	carrosserie.suspendu.rotation = Vector3(_tangage, 0, _roulis)
+	# son
+	son.actif = pilote or not commande_externe.is_empty()
+	son.rpm = p.gmp.rpm if son.actif else 0.0
+	son.charge = clampf(float(entree.get("gaz", 0.0)), 0.0, 1.0)
+	son.vitesse = absf(p.u)
+	son.limiteur = p.gmp.rpm > p.gmp.rouge * 0.995
+	son.klaxon = pilote and Input.is_action_pressed("klaxon")
+
+
+## Rapport engagé lisible : « 1 » à « 6 », « R » en marche arrière, « N » à l'arrêt.
+func rapport_texte() -> String:
+	var g := physique.gmp
+	if g.rapport < 0:
+		return "R"
+	if absf(physique.u) < 0.3 and float(_entree().get("gaz", 0.0)) <= 0.05:
+		return "N"
+	return str(g.rapport)
+
+
+## Point de sortie du conducteur (côté gauche, porte conducteur) ; à droite si la gauche est bloquée.
+func point_de_sortie(espace: PhysicsDirectSpaceState3D) -> Vector3:
+	var b := global_transform.basis
+	for cote: float in [1.0, -1.0]:
+		var p := global_position + b.x * cote * (physique.W * 0.5 + 0.55) + b.z * 0.1
+		p.y = global_position.y
+		var q := PhysicsShapeQueryParameters3D.new()
+		var s := SphereShape3D.new()
+		s.radius = 0.3
+		q.shape = s
+		q.transform = Transform3D(Basis(), p + Vector3(0, 0.9, 0))
+		q.collision_mask = Outils3D.COUCHE_MURS | Outils3D.COUCHE_VOITURES
+		if espace.intersect_shape(q, 1).is_empty():
+			return p
+	return global_position + b.z * (physique.L * 0.5 + 0.8)

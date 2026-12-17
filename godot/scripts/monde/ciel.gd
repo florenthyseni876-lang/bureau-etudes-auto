@@ -1,0 +1,100 @@
+class_name Ciel
+extends Node3D
+## Jour et nuit : soleil (lumière directionnelle avec ombres maîtrisées), lune, ciel procédural, brouillard, ambiance.
+## `regler_heure(minute)` place le soleil ; `nuit` (0..1) sert à la ville (fenêtres, lampadaires) et à l'ambiance sonore.
+
+signal nuit_changee(n: float)
+
+var soleil: DirectionalLight3D
+var lune: DirectionalLight3D
+var environnement: Environment
+var ciel_mat: ProceduralSkyMaterial
+var nuit := 0.0
+
+const LEVER := 6.5 * 60.0      ## lever du soleil (minutes)
+const COUCHER := 20.5 * 60.0   ## coucher du soleil
+
+
+func _ready() -> void:
+	ciel_mat = ProceduralSkyMaterial.new()
+	ciel_mat.sky_curve = 0.12
+	ciel_mat.ground_curve = 0.05
+	ciel_mat.sun_angle_max = 20.0
+	var ciel := Sky.new()
+	ciel.sky_material = ciel_mat
+	ciel.radiance_size = Sky.RADIANCE_SIZE_64
+	ciel.process_mode = Sky.PROCESS_MODE_INCREMENTAL   # le ciel change avec l'heure (mis à jour par petites touches)
+	environnement = Environment.new()
+	environnement.background_mode = Environment.BG_SKY
+	environnement.sky = ciel
+	environnement.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	environnement.ambient_light_sky_contribution = 0.55   # le reste : lumière ambiante neutre (sinon tout bleuit à l'ombre)
+	environnement.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
+	environnement.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environnement.tonemap_white = 6.0
+	environnement.fog_enabled = true
+	environnement.fog_density = 0.0035
+	environnement.fog_sky_affect = 0.15
+	environnement.fog_aerial_perspective = 0.6
+	environnement.glow_enabled = true
+	environnement.glow_intensity = 0.6
+	environnement.glow_bloom = 0.05
+	environnement.glow_hdr_threshold = 1.2
+	environnement.ssao_enabled = true
+	environnement.ssao_radius = 1.2
+	environnement.ssao_intensity = 1.6
+	var we := WorldEnvironment.new()
+	we.environment = environnement
+	add_child(we)
+
+	soleil = DirectionalLight3D.new()
+	soleil.name = "Soleil"
+	soleil.shadow_enabled = true
+	soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	soleil.directional_shadow_max_distance = 70.0
+	soleil.shadow_blur = 1.0
+	soleil.light_angular_distance = 0.5
+	add_child(soleil)
+	lune = DirectionalLight3D.new()
+	lune.name = "Lune"
+	lune.light_color = Color(0.55, 0.65, 0.95)
+	lune.light_energy = 0.12
+	lune.shadow_enabled = false
+	lune.rotation_degrees = Vector3(-50, 30, 0)
+	add_child(lune)
+
+
+## Place le soleil et règle les couleurs pour cette minute du jour (0..1440).
+func regler_heure(minute: float) -> void:
+	# hauteur du soleil : 0 au lever et au coucher, maxi vers 13 h 30
+	var t := (minute - LEVER) / (COUCHER - LEVER)
+	var hauteur := sin(t * PI) * 58.0 if t > 0.0 and t < 1.0 else -12.0 - 20.0 * sin(clampf((minute - COUCHER if minute > COUCHER else minute + 1440.0 - COUCHER) / (1440.0 - (COUCHER - LEVER)), 0.0, 1.0) * PI)
+	var azimut := lerpf(-100.0, 100.0, clampf(t, 0.0, 1.0))
+	soleil.rotation_degrees = Vector3(-maxf(hauteur, 2.0), azimut + 180.0, 0.0)
+	var jour := smoothstep(-6.0, 8.0, hauteur)
+	var rasant := 1.0 - smoothstep(3.0, 25.0, hauteur)   # lumière dorée au lever et au coucher
+	nuit = 1.0 - jour
+	soleil.visible = hauteur > -4.0
+	soleil.light_energy = 2.0 * smoothstep(-4.0, 10.0, hauteur)
+	soleil.light_color = Color(1.0, 0.97, 0.92).lerp(Color(1.0, 0.62, 0.35), rasant * 0.8)
+	lune.visible = nuit > 0.3
+	ciel_mat.sky_top_color = Color(0.03, 0.05, 0.12).lerp(Color(0.32, 0.52, 0.8), jour)
+	ciel_mat.sky_horizon_color = Color(0.08, 0.1, 0.18).lerp(Color(0.66, 0.76, 0.88), jour).lerp(Color(0.95, 0.62, 0.42), rasant * jour * 0.7)
+	ciel_mat.ground_horizon_color = ciel_mat.sky_horizon_color
+	ciel_mat.ground_bottom_color = Color(0.04, 0.04, 0.05).lerp(Color(0.3, 0.3, 0.3), jour)
+	ciel_mat.sun_angle_max = 20.0
+	environnement.ambient_light_color = Color(0.2, 0.22, 0.3).lerp(Color(0.72, 0.7, 0.66), jour)
+	environnement.ambient_light_energy = lerpf(0.35, 0.9, jour)
+	environnement.fog_light_color = ciel_mat.sky_horizon_color
+	environnement.fog_light_energy = lerpf(0.3, 1.0, jour)
+	nuit_changee.emit(nuit)
+
+
+## Qualité : 0 basse (ombres courtes, sans SSAO ni halo), 1 moyenne, 2 haute.
+func regler_qualite(q: int) -> void:
+	soleil.shadow_enabled = q >= 1
+	soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	soleil.directional_shadow_max_distance = 90.0 if q >= 2 else 55.0
+	environnement.ssao_enabled = q >= 2
+	environnement.glow_enabled = q >= 1
+	environnement.fog_aerial_perspective = 0.6 if q >= 1 else 0.0

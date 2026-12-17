@@ -1,0 +1,6 @@
+rue_jour             appels de rendu  319 · primitives   91656 · objets  758 · mémoire vidéo   112 Mo · process 195.6 ms · physique 2.5 ms
+rue_nuit             appels de rendu  145 · primitives   23648 · objets  519 · mémoire vidéo   112 Mo · process 158.4 ms · physique 1.4 ms
+voiture_poursuite    appels de rendu  304 · primitives   88290 · objets  717 · mémoire vidéo   112 Mo · process 203.2 ms · physique 1.3 ms
+voiture_interieur    appels de rendu  404 · primitives   99512 · objets  860 · mémoire vidéo   112 Mo · process 200.6 ms · physique 1.9 ms
+garage_exterieur     appels de rendu  275 · primitives   83456 · objets  675 · mémoire vidéo   112 Mo · process 189.0 ms · physique 1.0 ms
+rue_nuit             appels de rendu  184 · primitives   23648 · objets  519 · mémoire vidéo    46 Mo · process 145.0 ms · physique 1.4 ms

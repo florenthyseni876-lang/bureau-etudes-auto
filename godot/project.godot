@@ -10,6 +10,11 @@ config/description="Prototype Godot de la carrière de mécanicien : conduite, G
 run/main_scene="res://scenes/jeu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 
+[autoload]
+
+Reglages="*res://scripts/autoload/reglages.gd"
+Etat="*res://scripts/autoload/etat.gd"
+
 [display]
 
 window/size/viewport_width=1280
