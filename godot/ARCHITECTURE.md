@@ -179,6 +179,24 @@ s'arrêtent (la partie continue de tourner, sauf `p.pause_jeu = true`).
 « E action » (ou la raison grisée qui l'empêche), appuie ou maintient E. Préfixer les noms par le domaine
 (`"police:amende"`) ; `retirer_par_nom("police:")` les enlève d'un coup.
 
+### Voitures (lot 1 : `scripts/voitures/`, `vehicule/carrosserie.gd`)
+
+Les 66 modèles de la version web sont générés en code (portage de js/44, 44b, 44c) : loft de sections lissées pour la
+coque et l'habitacle, vitres, visage (optiques, calandres, signatures de marque **sans logo**), feux, flancs, roues, freins,
+dessous, habitacle et compartiment moteur simplifié. Une construction par modèle (≈ 250 ms), mise en cache : les voitures
+suivantes du même modèle coûtent ≈ 1 ms.
+
+| API | Rôle |
+|---|---|
+| `Voiture.modele_id` | modèle du catalogue (vide : l'ancienne compacte) ; la physique vient de `Catalogues.fiche_physique(id)` |
+| `Carrosserie.construire_modele(id, couleur)` | instancie le modèle (le contrat `suspendu`, `roues`, `jantes`, `voie`, `rayon_roue`, `oeil_conducteur`, `animer`, `regler_capot`, `points` est inchangé) |
+| `Carrosserie.ancre(nom)` / `.ancres` | points d'ancrage aux noms de `MWCARS.anchor` (hubFL…hubRR, oilPlug, oilFilter, oilCap, dipstick, bay, hoodPivot, cabin, battery, coolant, washer, brakeFluid, radiator, alternator, airbox, exhaust, fuelCap, headL, tailL, wiperD, under, cata, lambda, pump…), repère de la carrosserie (origine au milieu des essieux) |
+| `FabriqueVoitures.modele(id)` | maillages et repères du modèle (cache) : caisse, capot, intérieur, baie, dessous, roues, niveau lointain, `chassis.pieces` (pièces amovibles de js/44c) |
+| `ChassisVoiture.piece(ch, id, i, usee)` | géométrie d'une pièce amovible du dessous (amortisseur, rotule, roulement, cardan, catalyseur, FAP, sonde lambda, pompe), neuve ou usée, centrée sur son pivot |
+
+Niveaux de détail : complet jusqu'à 38 m (habitacle 14 m, dessous et baie 12-14 m, freins 25 m), puis un maillage lointain
+(coque et habitacle allégés, vitres) et des roues simplifiées.
+
 ## Brancher un domaine : `modules/<domaine>.gd`
 
 ```gdscript

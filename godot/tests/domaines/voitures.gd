@@ -1,0 +1,244 @@
+extends SuiteTests
+## Lot 1 — Voitures : les 66 modèles en 3D (scripts/voitures/, vehicule/carrosserie.gd).
+## Recette (PLAN.md) : tous les modèles se construisent, aucune silhouette identique, rien d'enfoncé dans la tôle,
+## construction < 30 ms avec le cache, ancres aux noms de MWCARS.anchor, 0-100 et vmax comparés aux fiches web.
+
+## Modèles de la première livraison : citadines, compactes, berlines, break, SUV, sportives, utilitaire.
+const LIVRAISON_1 := ["clio5", "twingo2", "golf7", "p308", "bmw320d", "passat8sw", "p3008", "a110", "mustang", "kangoo2", "c3", "classe_s"]
+
+## Ancres exigées (mêmes noms que MWCARS.anchor de js/44).
+const ANCRES := ["bay", "hubFL", "hubFR", "hubRL", "hubRR", "under", "oilPlug", "oilFilter", "battery", "airbox", "exhaust",
+	"fuelCap", "coolant", "washer", "brakeFluid", "radiator", "oilCap", "dipstick", "alternator", "hoodPivot", "cabin", "headL", "tailL", "wiperD"]
+
+## MWPHYS.performances de la version web, mesurées dans le navigateur par outils/voitures_web.js : [0-100 s, vmax km/h].
+const REFERENCES_WEB := {
+	"clio4": [10.56, 181.8],
+	"clio5": [10.1, 189],
+	"golf7": [10.26, 195.3],
+	"p308": [9.72, 199.8],
+	"bmw320d": [7.12, 240.3],
+	"passat8sw": [8.44, 220.5],
+	"p3008": [9.44, 190.8],
+	"xc60": [7.9, 212.4],
+	"zoe": [8.66, 141.3],
+	"m3g80": [4.78, 249.3],
+	"a110": [4.7, 249.3],
+	"mustang": [4.88, 249.3],
+}
+
+
+func tests() -> Array:
+	return [
+		["Construction des 66 modèles", _test_construction],
+		["Silhouettes de profil toutes différentes", _test_silhouettes],
+		["Lissage et pièces enfoncées dans la tôle", _test_enfoncement],
+		["Cache : construction < 30 ms, ancres", _test_cache],
+		["Voiture d'un modèle : physique du catalogue", _test_voiture_modele],
+		["0-100 km/h et vitesse maxi comparés à la version web", _test_performances],
+		["Apparition d'un nouveau modèle en jeu : pire image", _test_apparition],
+	]
+
+
+## Tout le catalogue (66 modèles).
+func _modeles() -> Array:
+	return Catalogues.voitures().map(func(v: Dictionary) -> String: return str(v.id))
+
+
+func _test_construction() -> Array:
+	var lignes: Array[String] = []
+	var ok := true
+	for id: String in _modeles():
+		var m := FabriqueVoitures.modele(id)
+		if m.is_empty():
+			ok = false
+			lignes.append("%s : échec" % id)
+			continue
+		var tri: int = m.triangles
+		var bon: bool = tri > 5000 and m.caisse.get_surface_count() >= 6
+		ok = ok and bon
+		lignes.append("%s %d tri %.0f ms" % [id, tri, m.temps_ms])
+	return [ok, "%d modèles : %s" % [lignes.size(), ", ".join(lignes)]]
+
+
+## Masque de profil (160 × 48, voiture ramenée à sa longueur), comme 52-meca-studio.js : toutes les pièces de la caisse
+## et les pneus, projetés de côté (caméra orthographique de −L/2 − 5 cm à L/2 + 5 cm, de −5 cm à H + 5 cm).
+func _masque(m: Dictionary) -> PackedByteArray:
+	var S: FormeCaisse = m.S
+	var masque := PackedByteArray()
+	masque.resize(160 * 48)
+	var geos: Array = []
+	for k: String in m.pieces_caisse:
+		geos.append_array(m.pieces_caisse[k])
+	for av: bool in [true, false]:
+		var pn: GeoVoiture = RouesVoiture.roue(S.tF if av else S.tR, RouesVoiture.style_jante(S.car), 5).pneu
+		var hub: Vector3 = m.ancres.hubFL if av else m.ancres.hubRL
+		geos.append(pn.copie().tf(hub))
+	var sx := 160.0 / (S.L + 0.1)
+	var sy := 48.0 / (S.H + 0.1)
+	for g: GeoVoiture in geos:
+		var k := 0
+		while k < g.i.size():
+			var a := Vector2((g.p[g.i[k]].z - S.zr + 0.05) * sx, (S.H + 0.05 - g.p[g.i[k]].y) * sy)
+			var b := Vector2((g.p[g.i[k + 1]].z - S.zr + 0.05) * sx, (S.H + 0.05 - g.p[g.i[k + 1]].y) * sy)
+			var c := Vector2((g.p[g.i[k + 2]].z - S.zr + 0.05) * sx, (S.H + 0.05 - g.p[g.i[k + 2]].y) * sy)
+			k += 3
+			var x0 := maxi(0, ceili(minf(a.x, minf(b.x, c.x)) - 0.5))
+			var x1 := mini(159, floori(maxf(a.x, maxf(b.x, c.x)) - 0.5))
+			var y0 := maxi(0, ceili(minf(a.y, minf(b.y, c.y)) - 0.5))
+			var y1 := mini(47, floori(maxf(a.y, maxf(b.y, c.y)) - 0.5))
+			if x1 < x0 or y1 < y0:
+				continue
+			var aire := (b - a).cross(c - a)
+			if absf(aire) < 1e-9:
+				continue
+			for py in range(y0, y1 + 1):
+				for px in range(x0, x1 + 1):
+					var q := Vector2(px + 0.5, py + 0.5)
+					var w0 := (b - q).cross(c - q) / aire
+					var w1 := (c - q).cross(a - q) / aire
+					if w0 >= 0.0 and w1 >= 0.0 and w0 + w1 <= 1.0:
+						masque[py * 160 + px] = 1
+	return masque
+
+
+func _test_silhouettes() -> Array:
+	var ids := _modeles()
+	var masques := {}
+	for id: String in ids:
+		masques[id] = _masque(FabriqueVoitures.modele(id))
+	var jumeaux: Array[String] = []
+	var plus_proche := 1.0
+	for a in ids.size():
+		for b in range(a + 1, ids.size()):
+			var ma: PackedByteArray = masques[ids[a]]
+			var mb: PackedByteArray = masques[ids[b]]
+			var diff := 0
+			for k in ma.size():
+				if ma[k] != mb[k]:
+					diff += 1
+			var part := float(diff) / ma.size()
+			plus_proche = minf(plus_proche, part)
+			if part < 0.01:
+				jumeaux.append("%s/%s" % [ids[a], ids[b]])
+	return [jumeaux.is_empty(), "%d silhouettes comparées ; écart minimal %.1f %% des pixels ; jumeaux : %s" % [ids.size(), plus_proche * 100.0, ", ".join(jumeaux) if not jumeaux.is_empty() else "aucun"]]
+
+
+func _test_enfoncement() -> Array:
+	var pire_global := 0.0
+	var lignes: Array[String] = []
+	var ok := true
+	for id: String in _modeles():
+		var m := FabriqueVoitures.modele(id)
+		var S: FormeCaisse = m.S
+		var li := CaisseVoiture.lissage([m.geo_coque, m.geo_habitacle])
+		var o: Dictionary = m.pieces_caisse
+		var pire := 0.0
+		var ou := ""
+		# mêmes pièces que 46-meca-lissage.js : verres, phares, feux, clignotants, chromes, puis les pneus
+		for k: String in ["glass", "lens", "head", "tail", "amber", "chrome"]:
+			for g: GeoVoiture in o[k]:
+				for v in g.p:
+					var pr := S.profondeur(v.x, v.y, v.z)
+					if pr > pire:
+						pire = pr
+						ou = k
+		for av: bool in [true, false]:
+			var t: Dictionary = S.tF if av else S.tR
+			var pn: GeoVoiture = RouesVoiture.roue(t, RouesVoiture.style_jante(S.car), 5).pneu
+			var hub: Vector3 = m.ancres.hubFL if av else m.ancres.hubRL
+			var j := 0
+			while j < pn.p.size():
+				var v := pn.p[j] + hub
+				var pr := S.profondeur(v.x, v.y, v.z)
+				if pr > pire:
+					pire = pr
+					ou = "pneu"
+				j += 3
+		pire_global = maxf(pire_global, pire)
+		var bon: bool = pire <= 0.006 and float(li.moyenne) < 17.0 and int(m.n_tranches) >= 60
+		ok = ok and bon
+		lignes.append("%s %d tr. %.1f° %.1f mm%s" % [id, m.n_tranches, li.moyenne, pire * 1000.0, (" (" + ou + ")") if pire > 0.006 else ""])
+	return [ok, "tranches (≥ 60), angle moyen entre normales voisines (< 17°), enfoncement maxi (≤ 6 mm) : " + ", ".join(lignes)]
+
+
+func _test_cache() -> Array:
+	var id := "golf7"
+	FabriqueVoitures.modele(id)
+	var t0 := Time.get_ticks_usec()
+	var c := Carrosserie.new()
+	add_child(c)
+	c.construire_modele(id, Color.RED)
+	var ms := (Time.get_ticks_usec() - t0) / 1000.0
+	var manque: Array[String] = []
+	for a: String in ANCRES:
+		if c.ancre(a) == Vector3.INF:
+			manque.append(a)
+	var detail := ", ".join(c.detail_construction.keys().map(func(k: String) -> String: return "%s %.1f" % [k, c.detail_construction[k]]))
+	var dims := "(" + detail + " ms) ; L %.3f W %.3f empattement %.3f voie %.2f rayon de roue %.3f" % [c.L, c.W, c.WB, c.voie, c.rayon_roue]
+	var roues_ok := c.roues.size() == 4 and absf(c.roues[0].position.z - c.WB * 0.5) < 0.01
+	c.queue_free()
+	return [ms < 30.0 and manque.is_empty() and roues_ok, "carrosserie instanciée en %.1f ms (cache) ; %s ; ancres manquantes : %s ; roues à ±WB/2 : %s" % [ms, dims, ", ".join(manque) if not manque.is_empty() else "aucune", roues_ok]]
+
+
+func _test_voiture_modele() -> Array:
+	var v := Voiture.new()
+	v.modele_id = "clio5"
+	v.couleur = Color(0.8, 0.2, 0.1)
+	jeu.add_child(v)
+	v.placer(Vector3(-20, 0, Ville.VOIE), PI * 0.5)
+	await _images(2)
+	var perf := v.physique.performances()
+	var ok := v.carrosserie.modele_id == "clio5" and absf(v.physique.L - 4.05) < 0.1
+	var msg := "%s : L %.3f m, 0-100 en %.1f s, vmax %.0f km/h" % [v.nom_affiche, v.physique.L, perf.t100, perf.vmax]
+	v.queue_free()
+	return [ok, msg]
+
+
+func _test_performances() -> Array:
+	var lignes: Array[String] = []
+	var bons := 0
+	for id: String in REFERENCES_WEB:
+		var p := PhysiqueVoiture.creer(Catalogues.fiche_physique(id))
+		var perf := p.performances()
+		var ref: Array = REFERENCES_WEB[id]
+		var e100 := float(perf.t100) / float(ref[0]) - 1.0
+		var ev := float(perf.vmax) / float(ref[1]) - 1.0
+		var bon := absf(e100) <= 0.05 and absf(ev) <= 0.05
+		bons += 1 if bon else 0
+		lignes.append("%s %.1f s (web %.1f) %.0f km/h (web %.0f)%s" % [id, perf.t100, ref[0], perf.vmax, ref[1], "" if bon else " ÉCART"])
+	# recette du lot 1 : 10 modèles conformes. Les boîtes électrique et à double embrayage (MWBOX, js/07c) relèvent du lot 3.
+	return [bons >= 10, "%d/%d modèles à ±5 %% : %s" % [bons, REFERENCES_WEB.size(), ", ".join(lignes)]]
+
+
+## Le préchauffage calcule les modèles en tâche de fond ; une fois fini, faire apparaître des voitures de modèles
+## jamais instanciés ne doit pas faire sauter d'image (on mesure l'instanciation et les images suivantes).
+func _test_apparition() -> Array:
+	FabriqueVoitures.vider_cache()
+	var pre: PrechauffageVoitures = jeu.get_node("ModuleVoitures/Prechauffage")
+	pre.queue_free()
+	await _images(1)
+	var p := PrechauffageVoitures.new()
+	jeu.add_child(p)
+	var t0 := Time.get_ticks_msec()
+	var pire_pendant := 0.0
+	var avant := Time.get_ticks_usec()
+	while not p.fini and Time.get_ticks_msec() - t0 < 120000:
+		await get_tree().process_frame
+		var maintenant := Time.get_ticks_usec()
+		pire_pendant = maxf(pire_pendant, (maintenant - avant) / 1000.0)
+		avant = maintenant
+	var duree := (Time.get_ticks_msec() - t0) / 1000.0
+	var pire := 0.0
+	var ids := ["xc60", "huracan", "trafic3", "spring"]
+	for id: String in ids:
+		var a := Time.get_ticks_usec()
+		var v := Voiture.new()
+		v.modele_id = id
+		jeu.add_child(v)
+		v.placer(Vector3(-30, 0, Ville.VOIE), 0.0)
+		await get_tree().process_frame
+		pire = maxf(pire, (Time.get_ticks_usec() - a) / 1000.0)
+		v.queue_free()
+	p.queue_free()
+	var ok := p.fini and pire < 33.0 and pire_pendant < 50.0
+	return [ok, "préchauffage des 66 modèles en %.1f s (%d fils), pire image pendant le préchauffage %.1f ms ; apparition d'un modèle neuf (instanciation + 1 image) : pire %.1f ms" % [duree, p._paralleles, pire_pendant, pire]]
