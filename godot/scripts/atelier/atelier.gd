@@ -95,6 +95,7 @@ func _gestes_vidange() -> GestesVidange:
 func _ready() -> void:
 	_rng.randomize()
 	enregistrer_garage(_garage_du_coin())
+	_garages_du_monde()
 	prochain["garage1"] = t_abs() + PREMIER_CLIENT
 	Sauvegarde.enregistrer_section("atelier", ecrire, lire)
 
@@ -133,7 +134,10 @@ func garage_depuis_monde(gc: Node3D, id: String, nom: String) -> GarageAtelier:
 	if lateral.x < 0.0:
 		lateral = -lateral
 	g.places = [[p0, cap0]]
-	for k: int in [1, 2]:
+	var places_api: Variant = gc.get("places_clients")
+	if places_api is Array and (places_api as Array).size() > 1:
+		g.places = (places_api as Array).map(func(pk: Vector3) -> Array: return [pk, cap0])
+	for k: int in ([] if g.places.size() > 1 else [1, 2]):
 		var pk: Vector3 = p0 + lateral * 6.0 * float(k)
 		if g.cour.has_point(Vector2(pk.x, pk.z)):
 			g.places.append([pk, cap0])
@@ -161,6 +165,22 @@ func garage_depuis_monde(gc: Node3D, id: String, nom: String) -> GarageAtelier:
 	return g
 
 
+## Les autres garages de la ville (lot monde, Garage.par_zone) : leur accueil est la porte du lieu (AccesMonde) ; quand
+## le joueur y travaille, elle ouvre le comptoir de l'atelier, sinon une présentation du garage.
+func _garages_du_monde() -> void:
+	for id: String in Garage.par_zone:
+		var gm := Garage.de_zone(id)
+		if id == "garage1" or gm == null or garages.has(id):
+			continue
+		var nom := str(Monde.zone(id).get("nom", StockAtelier.nom_lieu(id)))
+		enregistrer_garage(garage_depuis_monde(gm, id, nom), false)
+		AccesMonde.definir_porte(id, func(_z: Dictionary) -> void:
+			if zone_travail() == id:
+				PanneauxAtelier.comptoir(self, id)
+			else:
+				PanneauxAtelier.presentation_garage(self, id))
+
+
 func _repere(nom: String, p: Vector3) -> Node3D:
 	var n := Node3D.new()
 	n.name = nom
@@ -170,11 +190,12 @@ func _repere(nom: String, p: Vector3) -> Node3D:
 
 
 ## Ajoute un garage (lot monde) : ses ponts, son comptoir, son étagère, son établi, son ordinateur deviennent actifs.
-func enregistrer_garage(g: GarageAtelier) -> void:
+## `avec_comptoir` faux : l'accueil est déjà un point du monde (porte du lieu), l'atelier n'en ajoute pas un second.
+func enregistrer_garage(g: GarageAtelier, avec_comptoir: bool = true) -> void:
 	garages[g.id] = g
 	for p: PontElevateur in g.ponts:
 		p.bloqueurs_baisser.append(func() -> String: return _raison_baisser(p))
-	PointsAtelier.points_du_garage(self, g)
+	PointsAtelier.points_du_garage(self, g, avec_comptoir)
 
 
 ## Ajoute une famille de gestes détaillés (lot 4b) ; elle passe avant celles déjà connues pour ses pièces.
