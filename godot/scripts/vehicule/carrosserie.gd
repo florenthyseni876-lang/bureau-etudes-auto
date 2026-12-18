@@ -52,6 +52,8 @@ var filtre_ancien: Node3D
 var filtre_neuf: Node3D
 var bouchon_remplissage: Node3D
 var temps_construction_ms := 0.0
+var capot_longueur := 1.0          ## longueur du capot (m, hoodLen de MWCARS)
+var capot_bord := Vector3.ZERO     ## bord avant du capot (dessus), repère de « suspendu » (vue capot)
 var detail_construction := {}       ## durée (ms) de chaque étape de l'instanciation
 
 var _doublure: MeshInstance3D
@@ -355,6 +357,8 @@ func _points_atelier() -> void:
 	points["jauge"] = (a.dipstick as Vector3) + Vector3(0, 0.06, 0)
 	var z_bord := S.lid_hi if not S.rear_lid else S.lid_lo
 	points["capot"] = Vector3(0, S.top(z_bord) + 0.02, z_bord) + _decalage
+	capot_longueur = float(modele.capot_longueur)
+	capot_bord = Vector3(0, S.top(S.lid_hi), S.lid_hi) + _decalage
 
 
 ## Point d'ancrage (repère de la carrosserie) ou Vector3.INF s'il n'existe pas (équivalent de MWCARS.anchor).
