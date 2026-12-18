@@ -31,6 +31,7 @@ var materiau_sol: ShaderMaterial
 var batiments: Batiments
 var mobilier: Mobilier
 var garages := {}                           ## id de zone → Garage
+var concessions := {}                       ## id de zone → Concession (js/45k)
 var trottoirs: Array[Rect2] = []            ## rectangles en relief (trottoirs, parvis) : servent à hauteur_sol()
 var bateaux: Array[Rect2] = []              ## entrées de garage (trottoir abaissé)
 var dalles: Array[Rect2] = []               ## dalles de béton au niveau de la chaussée (entrées, cours)
@@ -60,6 +61,7 @@ func _ready() -> void:
 	mobilier.ville = self
 	add_child(mobilier)
 	_construire_garages()
+	_construire_concessions()
 	_construire_limites()
 	print("Ville : %d zones, %d immeubles, %d maillages de façades, %d garages aménagés" % [Monde.zones().size(), nb_immeubles, murs, garages.size()])
 
@@ -595,6 +597,16 @@ func _construire_garages() -> void:
 		g.name = "Garage_" + String(q.id)
 		add_child(g)
 		garages[q.id] = g
+
+
+func _construire_concessions() -> void:
+	for q in Monde.zones():
+		if q.has("concession"):
+			var c := Concession.new()
+			c.zone_id = q.id
+			c.name = "Concession_" + String(q.id)
+			add_child(c)
+			concessions[q.id] = c
 
 
 ## Le Garage du Coin s'inscrit ici quand jeu.gd l'ajoute (voir Garage._ready).

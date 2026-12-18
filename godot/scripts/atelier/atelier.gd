@@ -38,6 +38,7 @@ var fournisseur_employeur: Callable   ## lot carrière : Callable() → employeu
 var garages := {}                     ## id → GarageAtelier
 var familles_gestes: Array = [GestesVidange]
 var arrivees_automatiques := true
+var essai: EssaiRoute                 ## essai sur route (lot 4c)
 
 var _gestes := {}                     ## ordre.id → Array de GestesTravail (une instance par famille)
 var _scene := {}                      ## ordre.id → {voiture, client, conducteur}
@@ -96,6 +97,10 @@ func _ready() -> void:
 	_rng.randomize()
 	enregistrer_garage(_garage_du_coin())
 	_garages_du_monde()
+	essai = EssaiRoute.new()
+	essai.name = "EssaiRoute"
+	essai.atelier = self
+	add_child(essai)
 	prochain["garage1"] = t_abs() + PREMIER_CLIENT
 	Sauvegarde.enregistrer_section("atelier", ecrire, lire)
 
@@ -959,25 +964,7 @@ func lire_valise(o: Dictionary) -> String:
 	if niveau("electricite") < 2:
 		return "Lire la valise demande de l'électronique : niveau 2 en électricité."
 	avancer_minutes(10)
-	var y: Dictionary = ReglesAtelier.symptome(str(o.symp.id)) if o.get("symp") is Dictionary else {}
-	var l := []
-	for q: Dictionary in Catalogues.pieces():
-		var pr: Dictionary = o.parts.get(q.id, {})
-		if pr.is_empty() or pr.has("na") or o.done.has(q.id):
-			continue
-		if not y.is_empty() and y.c == q.id and not (y.get("cod", []) as Array).is_empty():
-			if float(pr.u) >= 60.0:
-				for t: String in y.cod:
-					if not l.has(t):
-						l.append(t)
-			continue
-		if str(q.code) != "" and float(pr.u) >= ReglesAtelier.SEUIL and not l.has(q.code):
-			l.append(q.code)
-	if not y.is_empty():
-		for id: String in y.get("fx", {}):
-			var pr: Dictionary = o.parts.get(id, {})
-			if not pr.is_empty() and not pr.has("na") and not o.done.has(id) and float(pr.u) >= 40.0 and not l.has(y.fx[id]):
-				l.append(y.fx[id])
+	var l := Diagnostic.codes(o)
 	o.codes = l if not l.is_empty() else ["Aucun défaut mémorisé."]
 	if not o.get("vu", false):
 		o.vu = 1
@@ -985,20 +972,10 @@ func lire_valise(o: Dictionary) -> String:
 	return ""
 
 
-## Texte d'inspection d'une pièce (js/41 inspLine).
+## Texte d'inspection d'une pièce (js/41 inspLine), avec une majuscule pour le panneau.
 func texte_inspection(o: Dictionary, id: String) -> String:
-	var p := Catalogues.piece(id)
-	var u := float(o.parts[id].u)
-	var y: Dictionary = ReglesAtelier.symptome(str(o.symp.id)) if o.get("symp") is Dictionary else {}
-	var it := str(y.get("ins", {}).get(id, ""))
-	if p.hid:
-		return "Rien d'anormal à l'œil nu%s ; la valise de diagnostic le dira." % (" : " + it if it != "" else "")
-	var etat := ""
-	if u >= ReglesAtelier.SEUIL:
-		etat = ("hors d'usage. " if u >= 90.0 else "à remplacer. ") + (it if it != "" else str(p.usTxt))
-	else:
-		etat = ("bon état." if u < 35.0 else ("usure correcte." if u < 60.0 else "à surveiller.")) + (" " + it if it != "" else "")
-	return "Usure %d %% — %s" % [int(u), etat]
+	var t := Diagnostic.inspection(o, id)
+	return t.left(1).to_upper() + t.substr(1)
 
 
 # ═══════════ Stock et magasin ═══════════

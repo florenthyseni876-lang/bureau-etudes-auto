@@ -78,6 +78,18 @@ func amenager() -> void:
 			_ventoux()
 		"garage3":
 			_aurele()
+		"garage4":
+			_scuderia()
+		"garage5":
+			_rue_basse()
+		"garage6":
+			_delmas()
+		"garage7":
+			_esplanade()
+		"tune1":
+			_prepa_vallon()
+		"tune2":
+			_atelier_eclat()
 
 
 # ═══════════ Ponts élévateurs (classe PontElevateur, animée) ═══════════
@@ -734,3 +746,217 @@ static func texture_matiere(matiere: int) -> ImageTexture:
 	var t := ImageTexture.create_from_image(img)
 	_textures[matiere] = t
 	return t
+
+
+# ═══════════ Scuderia Brivio (js/45c, js/45g : garage4) : course ═══════════
+
+func _scuderia() -> void:
+	var rouge := H(0xc01818)
+	_voiture_exposee(-hx + 3.5, 6.0, rouge, "podium")
+	# damier au sol devant le podium
+	var ck := g.poser(-hx + 3.5, 2.2, "porte")
+	for i in 7:
+		for j in 2:
+			B(ck, Vector3(0.4, 0.012, 0.4), Vector3(-1.2 + i * 0.4, 0.016, -0.2 + j * 0.4), M(H(0x111111) if (i + j) % 2 else H(0xf4f4f4), 0.5))
+	# mur de pneus rouges et blancs (mur de gauche)
+	for i in 8:
+		var p := g.poser(-hx + 1.0, d * 0.55 + i * 0.62, "u+")
+		for k in 3:
+			C(p, 0.32, 0.28, Vector3(0, 0.14 + k * 0.28, 0), M(H(0x1a1a1c), 0.85), 16)
+			C(p, 0.2, 0.29, Vector3(0, 0.14 + k * 0.28, 0), M(rouge if (i + k) % 2 else H(0xf4f4f4), 0.5), 12)
+	g.collision(-hx + 1.0, d * 0.55 + 2.2, 1.0, 5.2)
+	# poste de télémétrie : trois écrans, tabourets
+	var tel := g.poser(0.0, 2.0, "fond")
+	B(tel, Vector3(3.2, 0.06, 0.8), Vector3(0, 0.76, 0), M(H(0x1a1a1c), 0.4))
+	for sx: float in [-1.5, 1.5]:
+		B(tel, Vector3(0.06, 0.74, 0.7), Vector3(sx, 0.37, 0), M(H(0x30343a), 0.5, 0.5))
+	for k in 3:
+		B(tel, Vector3(0.9, 0.55, 0.04), Vector3((k - 1) * 0.95, 1.25, 0.2), M(H(0x0e1013), 0.4))
+		B(tel, Vector3(0.82, 0.45, 0.01), Vector3((k - 1) * 0.95, 1.25, 0.177), M(H([0x1fbf5a, 0x2a8af0, 0xf0a020][k]), 0.3, 0.0, 1.0))
+	for sx: float in [-0.9, 0.9]:
+		C(tel, 0.2, 0.05, Vector3(sx, 0.62, -0.9), M(H(0x2a2c30), 0.5), 12)
+		C(tel, 0.03, 0.5, Vector3(sx, 0.34, -0.9), M(H(0x55595e), 0.4, 0.7), 6)
+	g.collision(0.0, 2.0, 3.3, 0.9)
+	# bannières rouges et blanches au mur de droite, couvertures chauffantes empilées
+	for v: float in [d * 0.62, d * 0.78]:
+		var b := g.poser(hx - 0.3, v, "u-", 2.6)
+		B(b, Vector3(1.2, 2.2, 0.03), Vector3.ZERO, M(rouge, 0.6))
+		B(b, Vector3(0.25, 2.2, 0.035), Vector3.ZERO, M(H(0xf4f4f4), 0.6))
+	var cw := g.poser(hx - 1.6, d * 0.85, "u-")
+	for k in 3:
+		B(cw, Vector3(1.0, 0.1, 1.0), Vector3(0, 0.05 + k * 0.1, 0), M(H(0x1a1a1a) if k % 2 else rouge, 0.7))
+	_banc_geometrie(0.0, d - 8.0, rouge)
+	var bande := Enseigne.creer(g, "SCUDERIA BRIVIO", "ON NE LÂCHE RIEN", rouge, Color.WHITE, 9.0, 1.7, true, 80.0)
+	bande.position = g.L(-hx * 0.2, d - 0.3, minf(3.6, h - 1.2))
+	bande.rotation.y = PI
+	# dehors : mâts à drapeaux rouges, marquise noire liserée de rouge
+	var dehors := Node3D.new()
+	g.add_child(dehors)
+	for i in 5:
+		var f := Node3D.new()
+		f.position = g.L(-hx + 3.0 + i * 5.5, -1.2)
+		dehors.add_child(f)
+		C(f, 0.05, 6.5, Vector3(0, 3.25, 0), M(H(0x222222), 0.4, 0.6), 6)
+		B(f, Vector3(1.3, 0.85, 0.02), Vector3(0.7, 6.0, 0), M(rouge, 0.6))
+	for pu in g.portes_u:
+		var m := Node3D.new()
+		m.position = g.L(pu, -0.2)
+		dehors.add_child(m)
+		var sens := 1.0 if g.su > 0 else -1.0
+		B(m, Vector3(Garage.LARGEUR_PORTE + 1.4, 0.18, 1.2), Vector3(0, Garage.PORTE_H + 0.5, -0.5 * sens), M(H(0x1a1a1c), 0.5))
+		B(m, Vector3(Garage.LARGEUR_PORTE + 1.4, 0.14, 0.12), Vector3(0, Garage.PORTE_H + 0.37, -1.1 * sens), M(rouge, 0.5))
+
+
+# ═══════════ Atelier de la Rue Basse (garage5) : petit atelier de quartier ═══════════
+
+func _rue_basse() -> void:
+	# coin d'attente le long de la façade (hors des allées des ponts)
+	var banc := g.poser(-hx + 2.7, 1.1, "fond")
+	B(banc, Vector3(1.8, 0.1, 0.5), Vector3(0, 0.46, 0), M(H(0x5a3a22), 0.7))
+	B(banc, Vector3(1.8, 0.5, 0.08), Vector3(0, 0.8, -0.22), M(H(0x5a3a22), 0.7))
+	for sx: float in [-0.8, 0.8]:
+		B(banc, Vector3(0.08, 0.44, 0.4), Vector3(sx, 0.22, 0), M(H(0x30343a), 0.5, 0.5))
+	g.collision(-hx + 2.7, 1.1, 1.9, 0.6)
+	_plante(-1.6, 0.8)
+	# tableau des tarifs (js/45g : 80, 130, 55, 40 €) et étagère de bidons
+	var tab := g.poser(hx - 0.3, 9.0, "u-", 2.2)
+	B(tab, Vector3(1.8, 1.0, 0.03), Vector3.ZERO, M(H(0xf2ecd2), 0.8))
+	B(tab, Vector3(1.8, 0.28, 0.035), Vector3(0, 0.36, 0), M(H(0x2f8a4a), 0.7))
+	Enseigne.texte(tab, "TARIFS", Color.WHITE, 0.14, 1.0, 30.0).position = Vector3(0, 0.36, 0.02)
+	var l := Enseigne.texte(tab, "Vidange ........... 80 €\nFreins ............ 130 €\nPneus ............... 55 €\nDiagnostic ....... 40 €", Color(0.13, 0.13, 0.13), 0.06, 1.6, 25.0)
+	l.position = Vector3(0, -0.12, 0.02)
+	_rayon_bidons(hx - 0.4, d * 0.75)
+
+
+func _rayon_bidons(u: float, v: float) -> void:
+	var sh := g.poser(u, v, "u-")
+	for y: float in [1.2, 1.8]:
+		B(sh, Vector3(2.0, 0.04, 0.4), Vector3(0, y, 0), M(H(0x6a5034), 0.7))
+	for s: float in [-0.95, 0.95]:
+		B(sh, Vector3(0.04, 1.8, 0.04), Vector3(s, 0.9, 0), M(H(0x3a444e), 0.5, 0.5))
+	var c: Array[int] = [0xe8c020, 0x2a7a3a, 0xc02020, 0x1f4a8a, 0xf0f0f0]
+	for i in 5:
+		C(sh, 0.09, 0.26, Vector3(-0.8 + i * 0.4, 1.35, 0), M(H(c[i]), 0.45), 10)
+		C(sh, 0.09, 0.26, Vector3(-0.8 + i * 0.4, 1.95, 0), M(H(c[(i + 2) % 5]), 0.45), 10)
+	g.collision(u, v, 0.5, 2.1, 2.0)
+
+
+# ═══════════ Garage Delmas et Fils (garage6) : garage familial ═══════════
+
+func _delmas() -> void:
+	# bureau d'« & Fils » entre les allées, classeur, banc, plante
+	var b := g.poser(-4.2, 1.6, "fond")
+	B(b, Vector3(1.6, 0.06, 0.8), Vector3(0, 0.76, 0), M(H(0x8a6a44), 0.6))
+	for sx: float in [-0.75, 0.75]:
+		B(b, Vector3(0.06, 0.74, 0.7), Vector3(sx, 0.37, 0), M(H(0x30343a), 0.5, 0.5))
+	B(b, Vector3(0.5, 0.34, 0.04), Vector3(0.2, 1.1, 0.18), M(H(0x15171a), 0.4))
+	B(b, Vector3(0.6, 1.3, 0.5), Vector3(-1.3, 0.65, 0), M(H(0x8a9096), 0.5, 0.4))
+	g.collision(-4.6, 1.6, 2.5, 0.9)
+	_plante(-2.4, 0.8)
+	_banc_geometrie(4.2, d - 8.0, H(0xd8841a))
+	_ratelier_pneus(hx - 0.7, d * 0.78 - 0.5, "u-")
+	var photo := g.poser(-hx + 0.3, d * 0.78, "u+", 1.9)
+	B(photo, Vector3(0.9, 0.7, 0.03), Vector3.ZERO, M(H(0x6a4a2a), 0.6))
+	B(photo, Vector3(0.78, 0.58, 0.035), Vector3.ZERO, M(H(0xd8c8a0), 0.7))
+	Enseigne.texte(photo, "DELMAS\n& FILS\n1974", H(0x3a2a1a), 0.07, 0.7, 20.0).position = Vector3(0, 0, 0.02)
+
+
+# ═══════════ Grand Garage de l'Esplanade (garage7) : grand garage vitré ═══════════
+
+func _esplanade() -> void:
+	_salon(-12.5, 4.6, H(0x1a6a9a), H(0xdfe4ea))
+	var tapis := g.poser(-12.5, 4.6, "porte")
+	B(tapis, Vector3(4.4, 0.012, 5.2), Vector3(0, 0.016, 0), M(H(0xc8d4e0), 0.9))
+	B(tapis, Vector3(4.2, 0.014, 5.0), Vector3(0, 0.018, 0), M(H(0xe8eef4), 0.9))
+	_plante(-8.8, 3.4)
+	_plante(-10.0, 7.6)
+	var cafe := g.poser(-11.0, 1.0, "fond")
+	B(cafe, Vector3(1.2, 1.0, 0.6), Vector3(0, 0.5, 0), M(H(0xdfe4ea), 0.5))
+	B(cafe, Vector3(1.3, 0.05, 0.7), Vector3(0, 1.02, 0), M(H(0x1a6a9a), 0.4))
+	B(cafe, Vector3(0.4, 0.35, 0.3), Vector3(0, 1.2, -0.1), M(H(0x2f3338), 0.4, 0.4))
+	g.collision(-11.0, 1.0, 1.4, 0.8)
+	var bienvenue := Enseigne.creer(g, "Bienvenue", "Café offert en salle d'attente", H(0x0e2a40), Color.WHITE, 2.0, 1.0, true, 40.0)
+	bienvenue.position = g.L(-12.5, 0.32, 2.8)
+	_banc_geometrie(0.0, d - 8.0, H(0x1a6a9a))
+	_ratelier_pneus(-hx + 0.7, d * 0.72, "u+")
+	_ratelier_pneus(-hx + 0.7, d * 0.72 + 3.2, "u+")
+
+
+# ═══════════ Prépa Vallon (tune1) : sport et rallye, banc de puissance ═══════════
+
+func _prepa_vallon() -> void:
+	var jaune := H(0xe8a020)
+	# banc de puissance : rouleaux dans une fosse, ventilateur, console (js/58 : banc)
+	var bp := g.poser(0.0, d - 7.5, "porte")
+	B(bp, Vector3(2.6, 0.02, 1.6), Vector3(0, 0.012, 1.2), M(H(0x1a1a1c), 0.6))
+	for z: float in [0.9, 1.5]:
+		Cx(bp, 0.16, 2.2, Vector3(0, 0.02, z), M(H(0x9aa0a6), 0.3, 0.9), 16)
+	for s: float in [-1.0, 1.0]:
+		B(bp, Vector3(0.12, 0.03, 1.6), Vector3(s * 1.35, 0.03, 1.2), M(jaune, 0.5))
+	var ventilo := Node3D.new()
+	ventilo.position = Vector3(0, 0, -1.8)
+	bp.add_child(ventilo)
+	B(ventilo, Vector3(1.4, 1.4, 0.5), Vector3(0, 0.9, 0), M(H(0x2a2c30), 0.5, 0.4))
+	Cz(ventilo, 0.55, 0.52, Vector3(0, 0.9, 0), M(H(0x101012), 0.5), 24)
+	B(bp, Vector3(0.6, 1.2, 0.4), Vector3(2.0, 0.6, 1.0), M(H(0x2a2c30), 0.5))
+	B(bp, Vector3(0.5, 0.35, 0.02), Vector3(2.0, 1.3, 0.79), M(H(0x2ad070), 0.3, 0.0, 1.0))
+	g.collision(0.0, d - 7.5 + 1.8, 1.5, 0.6)
+	g.collision(2.0, d - 7.5 - 1.0, 0.7, 0.5)
+	var p := Enseigne.creer(g, "BANC DE PUISSANCE", "ch · N·m · 0-100", H(0x15161a), jaune, 3.4, 0.8, true, 50.0)
+	p.position = g.L(0.0, d - 7.5 - 1.8, 2.8)
+	p.rotation.y = PI
+	# râtelier de pneus de course, sièges baquets, arceau au mur, bandes jaunes
+	_ratelier_pneus(hx - 0.7, d * 0.75, "u-")
+	for i in 2:
+		var sb := g.poser(-hx + 0.6, d * 0.6 + i * 0.9, "u+")
+		B(sb, Vector3(0.55, 0.12, 0.5), Vector3(0, 0.45, 0), M(H(0x15161a), 0.6))
+		B(sb, Vector3(0.55, 0.8, 0.12), Vector3(0, 0.85, -0.22), M(H(0x15161a), 0.6))
+		B(sb, Vector3(0.1, 0.5, 0.02), Vector3(0, 1.0, -0.15), M(jaune, 0.5))
+	var arceau := g.poser(-hx + 0.25, d * 0.82, "u+", 1.6)
+	for s: float in [-0.7, 0.7]:
+		Cx(arceau, 0.03, 0.05, Vector3(s, 0, 0), M(H(0x2a2c30), 0.3, 0.8), 6)
+		B(arceau, Vector3(0.05, 1.4, 0.05), Vector3(s, 0, 0.05), M(H(0xc8ccd0), 0.3, 0.9))
+	B(arceau, Vector3(1.45, 0.05, 0.05), Vector3(0, 0.7, 0.05), M(H(0xc8ccd0), 0.3, 0.9))
+	for v: float in [d * 0.25, d * 0.45]:
+		var b := g.poser(hx - 0.3, v, "u-", 2.8)
+		B(b, Vector3(1.2, 1.8, 0.03), Vector3.ZERO, M(H(0x15161a), 0.6))
+		B(b, Vector3(1.2, 0.3, 0.035), Vector3(0, -0.6, 0), M(jaune, 0.6))
+
+
+# ═══════════ Atelier Éclat (tune2) : style et carrosserie, cabine de peinture ═══════════
+
+func _atelier_eclat() -> void:
+	var violet := H(0x8a2ad0)
+	# cabine de peinture vitrée au fond, entre les allées
+	var cab := g.poser(0.0, d - 7.0, "porte")
+	var cadre := M(H(0xdcdce4), 0.4, 0.5)
+	var verre := StandardMaterial3D.new()
+	verre.albedo_color = Color(0.85, 0.85, 0.95, 0.2)
+	verre.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	verre.roughness = 0.05
+	for s: float in [-1.0, 1.0]:
+		B(cab, Vector3(0.1, 3.0, 5.0), Vector3(s * 2.8, 1.5, 0), cadre)
+		B(cab, Vector3(0.03, 2.6, 4.8), Vector3(s * 2.78, 1.5, 0), verre).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	B(cab, Vector3(5.7, 0.4, 5.0), Vector3(0, 3.1, 0), cadre)
+	B(cab, Vector3(5.5, 0.05, 4.8), Vector3(0, 2.88, 0), M(H(0xf8f6ff), 0.3, 0.0, 2.0))
+	B(cab, Vector3(5.6, 3.0, 0.1), Vector3(0, 1.5, 2.5), cadre)
+	B(cab, Vector3(5.4, 0.02, 4.8), Vector3(0, 0.012, 0), M(H(0x9a9aa6), 0.5, 0.3))
+	B(cab, Vector3(0.6, 2.2, 0.6), Vector3(3.3, 1.1, 1.8), M(H(0x6a6a74), 0.5, 0.4))
+	for x: float in [-2.8, 2.8]:
+		g.collision(x, d - 7.0, 0.2, 5.0, 3.0)
+	g.collision(0.0, d - 7.0 - 2.5, 5.7, 0.2, 3.0)
+	var en := Enseigne.creer(g, "CABINE DE PEINTURE", "Portes fermées pendant l'application", violet, Color.WHITE, 3.4, 0.7, true, 50.0)
+	en.position = g.L(0.0, d - 7.0 + 2.65, 3.6)
+	en.rotation.y = PI
+	# mur de jantes (présentoir) et nuancier de teintes
+	var mj := g.poser(hx - 0.3, d * 0.45, "u-", 0.0)
+	B(mj, Vector3(3.2, 2.2, 0.04), Vector3(0, 1.6, 0), M(H(0x2a2a30), 0.6))
+	for i in 4:
+		for j in 2:
+			var c := Cz(mj, 0.3, 0.06, Vector3(-1.2 + i * 0.8, 1.1 + j * 0.9, 0.06), M(H([0xc8ccd0, 0x1a1a1c, 0xd8b040, 0x8a2ad0][(i + j) % 4]), 0.25, 0.9), 20)
+			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var nuancier := g.poser(-hx + 0.3, d * 0.6, "u+", 1.8)
+	for i in 12:
+		B(nuancier, Vector3(0.18, 0.18, 0.02), Vector3(-1.1 + (i % 6) * 0.44, 0.25 - (i / 6) * 0.45, 0), M(Color.from_hsv(i / 12.0, 0.65, 0.85), 0.2, 0.3))
+	_plante(-2.4, 0.8)
+	_plante(2.4, 0.8)
