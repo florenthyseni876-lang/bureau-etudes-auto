@@ -1,0 +1,215 @@
+extends SuiteTests
+## Tests du domaine « monde » (lot 2) : plan de la ville de la version web, rues dégagées, garages (ponts, établi,
+## étagère, comptoir, portes), hauteur du sol, entrée en voiture sur un pont d'un autre garage, événements de zone.
+
+## Valeurs de la version web (js/40 : ZD puis makeZone), calculées par node sur js/40-meca-monde.js :
+## [id, porte x, porte z, cap] et pour les garages [ponts (x, z…), établi x, z, étagère x, z, accueil x, z].
+const REFERENCE_WEB := [
+	["appart", -30, 10.7, 0],
+	["garage1", -72, 10.7, 0, [-77.2, 20.4, -66.8, 20.4], -81.4, 30.8, -62.4, 31.1, -62.2, 15],
+	["pieces", 22, 10.7, 0],
+	["concess", 66, 10.7, 0],
+	["garage2", -78, -10.7, 3.14, [-88.08, -25.44, -78, -25.44, -67.92, -25.44], -92.4, -42.8, -63.4, -43.1, -63.2, -15],
+	["garage3", 50, -10.7, 3.14, [40.48, -25.44, 50, -25.44, 59.52, -25.44], 36.6, -42.8, 63.6, -43.1, 63.8, -15],
+	["garage4", 110, -10.7, 3.14, [104, -23.76, 116, -23.76], 98.6, -38.8, 121.6, -39.1, 121.8, -15],
+	["ecole", -70, 137.3, 3.14],
+	["banque", -30, 137.3, 3.14],
+	["bureau", 80, 138.3, 3.14],
+	["terrain", -160.7, 70, -1.57],
+	["loge1", -115, 137.8, 3.14],
+	["loge2", 35, 137.8, 3.14],
+	["loge3", -100, 162.2, 0],
+	["loge4", -35, -12.2, 3.14],
+	["garage5", -112, 12.2, 0, [-116.4, 21.06, -107.6, 21.06], -119.4, 30.3, -104.4, 30.6, -104.2, 16.5],
+	["garage6", 110, 12.2, 0, [101.6, 23.58, 110, 23.58, 118.4, 23.58], 98.6, 36.3, 121.6, 36.6, 121.8, 16.5],
+	["tune1", -60, -139.3, 0, [-66, -127.08, -54, -127.08], -71.4, -113.2, -48.4, -112.9, -48.2, -135],
+	["tune2", 60, -160.7, 3.14, [54, -172.92, 66, -172.92], 48.6, -186.8, 71.6, -187.1, 71.8, -165],
+	["garage7", 70, 162.2, 0, [53.5, 176.1, 64.5, 176.1, 75.5, 176.1, 86.5, 176.1], 51.6, 192.3, 88.6, 192.6, 88.8, 166.5],
+	["usine1", -162.2, -40, -1.57],
+	["usine2", -162.2, -95, -1.57],
+]
+
+
+func tests() -> Array:
+	return [
+		["Zones et garages de la version web", _test_zones],
+		["Rues dégagées (aucune voie bloquée)", _test_voies_degagees],
+		["Garages : ponts, établi, étagère, comptoir, portes", _test_garages],
+		["Hauteur du sol : trottoirs, chaussée, entrées", _test_hauteur_sol],
+		["Entrer au Ventoux en voiture et lever un pont", _test_pont_ventoux],
+		["Entrée et sortie des zones (événements)", _test_evenements_zone],
+	]
+
+
+func _proche(a: float, b: float, tol: float = 0.06) -> bool:
+	return absf(a - b) <= tol
+
+
+## Toutes les zones de MW.zones, aux coordonnées de la version web (portes, caps, ponts, établis, étagères, comptoirs).
+func _test_zones() -> Array:
+	var erreurs: Array[String] = []
+	if Monde.zones().size() != REFERENCE_WEB.size():
+		erreurs.append("%d zones au lieu de %d" % [Monde.zones().size(), REFERENCE_WEB.size()])
+	var nb_ponts := 0
+	for r: Array in REFERENCE_WEB:
+		var q := Monde.zone(r[0])
+		if q.is_empty():
+			erreurs.append("zone absente : " + String(r[0]))
+			continue
+		var porte: Vector2 = q.porte
+		if not (_proche(porte.x, r[1]) and _proche(porte.y, r[2]) and _proche(q.ry, r[3], 0.01)):
+			erreurs.append("%s : porte (%.2f, %.2f) cap %.2f" % [r[0], porte.x, porte.y, q.ry])
+		if r.size() > 4:
+			var ponts: Array = r[4]
+			if q.ponts.size() * 2 != ponts.size():
+				erreurs.append("%s : %d ponts" % [r[0], q.ponts.size()])
+				continue
+			for i in q.ponts.size():
+				nb_ponts += 1
+				if not (_proche(q.ponts[i].x, ponts[2 * i]) and _proche(q.ponts[i].z, ponts[2 * i + 1])):
+					erreurs.append("%s : pont %d en (%.2f, %.2f)" % [r[0], i, q.ponts[i].x, q.ponts[i].z])
+			for k: Array in [["etabli", 5], ["etagere", 7], ["accueil", 9]]:
+				var p: Vector2 = q[k[0]]
+				if not (_proche(p.x, r[k[1]]) and _proche(p.y, r[k[1] + 1])):
+					erreurs.append("%s : %s en (%.2f, %.2f)" % [r[0], k[0], p.x, p.y])
+	# MW.zoneAt : intérieur d'un garage, parvis d'un bâtiment sans intérieur, rue
+	var dans: bool = Monde.zone_en(-72.0, 22.0).get("id", "") == "garage1"
+	var parvis: bool = Monde.zone_en(22.0, 10.0).get("id", "") == "pieces"
+	var rue := Monde.zone_en(0.0, 0.0).is_empty()
+	if not (dans and parvis and rue):
+		erreurs.append("zone_en : garage %s, parvis %s, rue %s" % [dans, parvis, rue])
+	return [erreurs.is_empty(), "%d zones (%d garages, %d ponts) aux coordonnées web ; zone_en : garage1, parvis des Pièces, rue libre%s" % [
+		Monde.zones().size(), Monde.zones_du_type("garage").size(), nb_ponts, "" if erreurs.is_empty() else " ; ÉCARTS : " + "; ".join(erreurs)]]
+
+
+## Le long de chaque voie de chaque rue (sauf les carrefours), une boîte de la taille d'une voiture ne touche aucun
+## obstacle fixe (immeubles, garages, lampadaires, arbres, feux, panneaux) : js/45rt « voies dégagées ».
+func _test_voies_degagees() -> Array:
+	var espace := jeu.get_world_3d().direct_space_state
+	var forme := BoxShape3D.new()
+	forme.size = Vector3(1.9, 1.0, 1.9)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = forme
+	q.collision_mask = Outils3D.COUCHE_MURS
+	var bloques: Array[String] = []
+	var essais := 0
+	for horizontal: bool in [true, false]:
+		var axes: Array[float] = Monde.RZ if horizontal else Monde.RX
+		for a in axes:
+			for voie: float in [-Ville.VOIE, Ville.VOIE]:
+				var t := -Monde.ETENDUE_RUES + 3.0
+				while t < Monde.ETENDUE_RUES - 3.0:
+					var p := Vector3(t, 0.9, a + voie) if horizontal else Vector3(a + voie, 0.9, t)
+					q.transform = Transform3D(Basis(), p)
+					essais += 1
+					if not espace.intersect_shape(q, 1).is_empty():
+						bloques.append("(%.0f, %.0f)" % [p.x, p.z])
+					t += 2.0
+	return [bloques.is_empty(), "%d positions testées sur 12 voies de 600 m : %d bloquée(s)%s" % [essais, bloques.size(), "" if bloques.is_empty() else " : " + ", ".join(bloques.slice(0, 8))]]
+
+
+func _test_garages() -> Array:
+	var erreurs: Array[String] = []
+	var espace := jeu.get_world_3d().direct_space_state
+	var forme := BoxShape3D.new()
+	forme.size = Vector3(1.9, 1.0, 1.0)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = forme
+	q.collision_mask = Outils3D.COUCHE_MURS
+	var nb := 0
+	for z in Monde.zones_du_type("garage"):
+		var g := Garage.de_zone(z.id)
+		if g == null:
+			erreurs.append("%s absent de la scène" % z.id)
+			continue
+		nb += 1
+		if g.ponts.size() != z.ponts.size():
+			erreurs.append("%s : %d ponts" % [z.id, g.ponts.size()])
+		for i in g.ponts.size():
+			var p := g.ponts[i].global_position
+			if Vector2(p.x - z.ponts[i].x, p.z - z.ponts[i].z).length() > 0.05:
+				erreurs.append("%s : pont %d mal placé" % [z.id, i])
+			# allée libre de la rue jusqu'au pont, par sa porte (une voiture de 1,9 m passe)
+			var depart := g.approche_pont(i)
+			for k in 20:
+				var c := depart.lerp(p, k / 20.0 * 0.82)
+				q.transform = Transform3D(Basis(), c + Vector3(0, 0.9, 0))
+				if not espace.intersect_shape(q, 1).is_empty():
+					erreurs.append("%s : allée du pont %d bloquée en (%.1f, %.1f)" % [z.id, i, c.x, c.z])
+					break
+		for k: Array in [["etabli", g.etabli], ["etagere", g.etagere], ["accueil", g.comptoir]]:
+			var n: Node3D = k[1]
+			var ref: Vector2 = z[k[0]]
+			if n == null or Vector2(n.global_position.x - ref.x, n.global_position.z - ref.y).length() > 1.0:
+				erreurs.append("%s : %s absent ou loin de la position web" % [z.id, k[0]])
+	return [erreurs.is_empty(), "%d garages en scène : ponts aux positions web, allées libres de la rue aux ponts, établi, étagère et comptoir présents%s" % [
+		nb, "" if erreurs.is_empty() else " ; " + "; ".join(erreurs)]]
+
+
+func _test_hauteur_sol() -> Array:
+	var v := jeu.ville
+	var mesures := {
+		"trottoir": v.hauteur_sol(-30.0, 8.5),
+		"chaussée": v.hauteur_sol(-30.0, 2.0),
+		"entrée du Garage du Coin": v.hauteur_sol(-77.2, 8.5),
+		"carrefour": v.hauteur_sol(0.0, 0.0),
+		"trottoir d'angle": v.hauteur_sol(8.5, 8.5),
+		"parvis des Pièces": v.hauteur_sol(22.0, 11.0),
+	}
+	var ok: bool = _proche(mesures["trottoir"], Ville.HAUTEUR_TROTTOIR, 0.001) and mesures["chaussée"] == 0.0 and mesures["entrée du Garage du Coin"] == 0.0 \
+		and mesures["carrefour"] == 0.0 and _proche(mesures["trottoir d'angle"], Ville.HAUTEUR_TROTTOIR, 0.001) and _proche(mesures["parvis des Pièces"], Ville.HAUTEUR_TROTTOIR, 0.001)
+	var l: Array[String] = []
+	for k: String in mesures:
+		l.append("%s %.2f m" % [k, mesures[k]])
+	return [ok, ", ".join(l)]
+
+
+## La voiture du joueur entre par la porte du pont du milieu de l'Atelier Ventoux, s'arrête sur le pont ; le joueur
+## descend, vise la commande, appuie sur E : le pont monte.
+func _test_pont_ventoux() -> Array:
+	var g := Garage.de_zone("garage2")
+	var pont := g.ponts[1]
+	var v := jeu.voiture
+	v.placer(g.approche_pont(1), g.cap_pont())
+	var avant := Vector3(sin(g.cap_pont()), 0, cos(g.cap_pont()))
+	v.commande_externe = {"gaz": 0.25, "volant": 0.0}
+	var t := 0.0
+	while (pont.global_position - v.global_position).dot(avant) > 0.45 and t < 25.0:
+		v.commande_externe.gaz = 0.25 if v.vitesse_kmh() < 8.0 else 0.0
+		await _images(1)
+		t += 1.0 / 60.0
+	v.commande_externe = {"gaz": -0.5, "volant": 0.0}
+	while v.vitesse_kmh() > 0.1 and t < 30.0:
+		await _images(1)
+		t += 1.0 / 60.0
+	v.commande_externe = {}
+	await _images(10)
+	var local := pont.global_transform.affine_inverse() * v.global_position
+	if pont.voiture_en_place() != v:
+		return [false, "voiture mal placée sur le pont du milieu (écart %.2f, %.2f m)" % [local.x, local.z]]
+	await _appuyer("voiture")
+	var j: Array[String] = []
+	if not await _geste(pont.commande, "monde:pont:garage2:1", 0.0, j, Vector3(1, 0, -0.6)):
+		return [false, "commande du pont : " + "; ".join(j)]
+	var t_montee := 0.0
+	while not pont.est_leve() and t_montee < 12.0:
+		await _images(1)
+		t_montee += 1.0 / 60.0
+	return [pont.est_leve() and v.position.y > 1.7, "entrée en %.1f s par la porte du pont ; voiture à %.2f / %.2f m du centre ; pont levé en %.1f s, voiture à %.2f m" % [
+		t, local.x, local.z, t_montee, v.position.y]]
+
+
+func _test_evenements_zone() -> Array:
+	var recus: Array[String] = []
+	var f := func(nom: String, d: Dictionary) -> void:
+		if nom.begins_with("monde:"):
+			recus.append("%s %s" % [nom, d.get("zone", "")])
+	Partie.evenement.connect(f)
+	await _appuyer("voiture")
+	jeu.pieton.placer(Vector3(-72.0, 0, 24.0), 0.0)
+	await _images(30)
+	jeu.pieton.placer(Vector3(-40.0, 0, 3.0), 0.0)
+	await _images(30)
+	Partie.evenement.disconnect(f)
+	var ok := recus.has("monde:entre_zone garage1") and recus.has("monde:quitte_zone garage1")
+	return [ok, "événements reçus : " + ", ".join(recus)]

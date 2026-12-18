@@ -14,6 +14,7 @@ const VITESSE := 0.32          ## m/s (≈ 5,5 s pour monter)
 const ECART_COLONNES := 3.7
 const LONG_BRAS := 1.63
 
+var couleur := Color(0.12, 0.3, 0.6)   ## colonnes (couleur du garage, js/45c : lift)
 var hauteur := 0.0
 var cible := 0.0
 var voiture: Voiture            ## voiture posée sur les bras (pendant la levée)
@@ -28,7 +29,7 @@ var _deploiement := 0.0         ## 0 = bras repliés le long de l'axe, 1 = bras 
 
 
 func _ready() -> void:
-	var mat_colonne := Outils3D.materiau(Color(0.12, 0.3, 0.6), 0.45, 0.3)
+	var mat_colonne := Outils3D.materiau(couleur, 0.45, 0.3)
 	var mat_bras := Outils3D.materiau(Color(0.2, 0.22, 0.25), 0.5, 0.6)
 	var mat_tampon := Outils3D.materiau(Color(0.08, 0.08, 0.08), 0.9)
 	var mat_jaune := Outils3D.materiau(Color(0.95, 0.72, 0.1), 0.6)
@@ -66,6 +67,8 @@ func _ready() -> void:
 	Outils3D.boite(commande, Vector3(0.03, 0.06, 0.06), Vector3(0.06, 0.07, 0), Outils3D.materiau(Color(0.1, 0.7, 0.2), 0.4, 0.0, 0.8))
 	Outils3D.boite(commande, Vector3(0.03, 0.06, 0.06), Vector3(0.06, -0.06, 0), Outils3D.materiau(Color(0.85, 0.1, 0.1), 0.4, 0.0, 0.8))
 	_placer_bras()
+	# colonnes, semelles, moteur et boîtier : fixes, fondus en quelques maillages (les chariots et les bras bougent)
+	Outils3D.fusionner(self, _chariots)
 
 
 ## La voiture correctement placée entre les colonnes (ou null).

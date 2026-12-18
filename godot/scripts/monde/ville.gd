@@ -1,71 +1,148 @@
 class_name Ville
 extends Node3D
-## Le morceau de ville autour du Garage du Coin : rue principale (le long de X), carrefour, rue transversale (le long de Z),
-## trottoirs, immeubles, arbres, lampadaires et quelques voitures garées.
+## La ville complète de la version web (js/40 : carte ; js/45b : rues, trottoirs, bâtiments, parvis ; js/45c : garages) :
+## trois rues nord-sud et trois rues est-ouest de 14 m, trottoirs, toutes les zones de `Monde` (garages, magasin de pièces,
+## concession, studio, école, banque, centre technique, logements, usines, terrain) et des immeubles sur toutes les façades.
+##
+## API : hauteur_sol(x, z) (trottoirs et parvis en relief, chaussée et entrées des garages à 0), regler_nuit(n),
+## regler_qualite(q), garages (id de zone → Garage ; le Garage du Coin est ajouté par jeu.gd et s'inscrit lui-même).
 ##
 ## Optimisation :
-##  · le sol entier est un seul plan avec un shader (chaussée, marquages, passages piétons, cour du garage) ;
-##  · tous les immeubles forment UN maillage (un appel de rendu) ; les fenêtres sont dessinées par le shader de façade ;
-##  · arbres, lampadaires et bordures sont des MultiMesh, avec une distance de visibilité ;
-##  · les lumières des lampadaires ne s'allument que la nuit, sans ombres, et s'effacent avec la distance.
+##  · le sol entier est un seul plan avec un shader (chaussées, marquages, passages piétons, pelouses, dalles) ;
+##  · les façades d'un quartier (case de 150 m) forment UN maillage, les toits à deux pans un autre ; fenêtres, vitrines,
+##    briques et pierres sont dessinées par le shader de façade ;
+##  · arbres, lampadaires, feux et bornes sont des MultiMesh avec une distance de visibilité ;
+##  · seules les lumières des lampadaires les plus proches de la caméra sont allumées la nuit (sans ombres) ;
+##  · l'intérieur des garages n'est dessiné qu'à proximité (Garage : distance de visibilité, lumières coupées au loin).
 
-const DEMI_CHAUSSEE := 6.0        ## deux voies de 3,5 m et deux bandes de stationnement de 2,5 m
-const BORD_TROTTOIR := 9.5         ## les trottoirs vont de 6 à 9,5 m de l'axe
+const DEMI_CHAUSSEE := Monde.DEMI_CHAUSSEE      ## 7 m : chaussée de 14 m
+const BORD_TROTTOIR := Monde.BORD_TROTTOIR      ## trottoirs de 7 à 10 m de l'axe
 const HAUTEUR_TROTTOIR := 0.12
-const LONGUEUR_X := 160.0
-const LONGUEUR_Z := 120.0
-## Emprise du Garage du Coin (côté nord de la rue principale) : x0, z0, x1, z1.
-const GARAGE := Rect2(22.0, -33.5, 24.0, 18.0)
-## Cour du garage (entre le trottoir et la porte).
-const COUR := Rect2(22.0, -15.5, 24.0, 6.0)
-
-var materiau_facade: ShaderMaterial
-var materiau_sol: ShaderMaterial
-var materiau_ampoule: StandardMaterial3D
-var lumieres: Array[OmniLight3D] = []
-## Voies de circulation : axe de la voie de droite à ±1,9 m ; voitures garées à ±4,8 m.
+## Voies : axe de la voie de droite à ±1,9 m (on roule à droite) ; voitures garées à ±5,4 m (js/45b : 5,55).
 const VOIE := 1.9
-const STATIONNEMENT := 4.8
-## Rectangles des trottoirs (Rect2 en x/z) : servent à hauteur_sol().
-var trottoirs: Array[Rect2] = []
+const STATIONNEMENT := 5.4
+## Cour du Garage du Coin (devant ses portes, places de stationnement comprises) : voir Garage.cour.
+const COUR := Rect2(-90.0, 4.0, 28.0, 8.0)
+## Emprise du Garage du Coin (x0, z0, largeur, profondeur) : compatibilité avec le prototype (préférer Monde.emprise).
+const GARAGE := Rect2(-85.0, 12.0, 26.0, 20.0)
+const LARGEUR_BATEAU := 4.6     ## entrée de garage : trottoir abaissé sur 4,6 m devant chaque porte de pont
+
+var materiau_sol: ShaderMaterial
+var batiments: Batiments
+var mobilier: Mobilier
+var garages := {}                           ## id de zone → Garage
+var trottoirs: Array[Rect2] = []            ## rectangles en relief (trottoirs, parvis) : servent à hauteur_sol()
+var bateaux: Array[Rect2] = []              ## entrées de garage (trottoir abaissé)
+var dalles: Array[Rect2] = []               ## dalles de béton au niveau de la chaussée (entrées, cours)
+var emprises: Array[Rect2] = []             ## bâtiments posés (zones et immeubles), pour ne rien poser dessus
+var nb_immeubles := 0
+var _grille := {}                           ## Vector2i → Array[Rect2] (trottoirs en relief, cases de 16 m)
 var _rng := RandomNumberGenerator.new()
+var _nuit := 0.0
+var _qualite := 2
+
+const CASE := 16.0
 
 
 func _ready() -> void:
-	_rng.seed = 1977   # la ville est toujours la même
-	_construire_sol()
+	_rng.seed = 4242   # la ville est toujours la même
+	for q in Monde.zones():
+		emprises.append(Monde.emprise(q))
+	_entrees_garages()
 	_construire_trottoirs()
+	batiments = Batiments.new()
+	_construire_zones()
 	_construire_immeubles()
-	_construire_arbres()
-	_construire_lampadaires()
-	_construire_mobilier()
+	_construire_sol()
+	var murs := batiments.terminer(self)
+	mobilier = Mobilier.new()
+	mobilier.name = "Mobilier"
+	mobilier.ville = self
+	add_child(mobilier)
+	_construire_garages()
 	_construire_limites()
+	print("Ville : %d zones, %d immeubles, %d maillages de façades, %d garages aménagés" % [Monde.zones().size(), nb_immeubles, murs, garages.size()])
 
 
-## Hauteur du sol (m) au point (x, z) : trottoirs surélevés, chaussée à 0.
+## Hauteur du sol (m) au point (x, z) : trottoirs et parvis surélevés, chaussée, pelouses et entrées des garages à 0.
 func hauteur_sol(x: float, z: float) -> float:
-	for r in trottoirs:
-		if r.has_point(Vector2(x, z)):
+	var c := Vector2i(floori(x / CASE), floori(z / CASE))
+	var p := Vector2(x, z)
+	for r: Rect2 in _grille.get(c, []):
+		if r.has_point(p):
 			return HAUTEUR_TROTTOIR
 	return 0.0
 
 
-## 0 = jour, 1 = nuit : fenêtres et lampadaires.
+## 0 = jour, 1 = nuit : fenêtres, lampadaires, enseignes.
 func regler_nuit(n: float) -> void:
-	materiau_facade.set_shader_parameter("nuit", n)
-	materiau_ampoule.emission_energy_multiplier = lerpf(0.2, 6.0, n)
-	var allume := n > 0.15
-	for l in lumieres:
-		l.visible = allume
-		l.light_energy = 4.5 * n
+	_nuit = n
+	batiments.materiau_facade.set_shader_parameter("nuit", n)
+	mobilier.regler_nuit(n)
 
 
 func regler_qualite(q: int) -> void:
-	# en basse qualité, seule une lumière de lampadaire sur deux est réelle (les ampoules restent lumineuses)
-	for i in lumieres.size():
-		lumieres[i].set_meta("active", q >= 1 or i % 2 == 0)
-		if not lumieres[i].get_meta("active"):
-			lumieres[i].visible = false
+	_qualite = q
+	mobilier.regler_qualite(q)
+
+
+func _process(_delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	mobilier.suivre_camera(cam.global_position)
+	# garages aménagés par la ville (le Garage du Coin est réglé par jeu.gd)
+	for id: String in garages:
+		var g: Garage = garages[id]
+		if id != "garage1":
+			g.regler_jour(1.0 - _nuit, _qualite, cam.global_position)
+
+
+# ═══════════ Entrées des garages : trottoir abaissé devant chaque pont, dalle de béton jusqu'à la façade ═══════════
+
+func _entrees_garages() -> void:
+	for q in Monde.zones_du_type("garage"):
+		var rue := _rue_devant(q)
+		if rue.is_empty():
+			continue
+		var n: Vector2 = q.n
+		var e: Vector2 = q.entree
+		var axe: float = rue.axe
+		var horizontal: bool = rue.horizontal
+		# dalle : toute la façade, du bord du trottoir (côté immeuble) jusqu'au mur
+		var bord := axe + signf((e.y if horizontal else e.x) - axe) * BORD_TROTTOIR
+		var mur := e.y if horizontal else e.x
+		var demi_w := float(q.w if absf(n.y) > 0.5 else q.d) * 0.5
+		if horizontal:
+			dalles.append(Rect2(e.x - demi_w - 1.0, minf(bord, mur), demi_w * 2.0 + 2.0, absf(mur - bord)).abs())
+		else:
+			dalles.append(Rect2(minf(bord, mur), e.y - demi_w - 1.0, absf(mur - bord), demi_w * 2.0 + 2.0).abs())
+		# bateau devant chaque porte de pont : de la chaussée (7 m) jusqu'au mur
+		var bord_chaussee := axe + signf(mur - axe) * DEMI_CHAUSSEE
+		for p: Dictionary in q.ponts:
+			var c := Vector2(p.x, p.z)
+			var r: Rect2
+			if horizontal:
+				r = Rect2(c.x - LARGEUR_BATEAU * 0.5, minf(bord_chaussee, mur), LARGEUR_BATEAU, absf(mur - bord_chaussee))
+			else:
+				r = Rect2(minf(bord_chaussee, mur), c.y - LARGEUR_BATEAU * 0.5, absf(mur - bord_chaussee), LARGEUR_BATEAU)
+			bateaux.append(r)
+			dalles.append(r)
+
+
+## Rue devant la porte d'une zone (à moins de 8 m du trottoir) : {axe, horizontal} ou {}.
+func _rue_devant(q: Dictionary) -> Dictionary:
+	var n: Vector2 = q.n
+	var e: Vector2 = q.entree
+	var horizontal := absf(n.y) > 0.5      # porte au nord ou au sud : rue est-ouest (z constant)
+	var axes: Array[float] = Monde.RZ if horizontal else Monde.RX
+	var v := e.y if horizontal else e.x
+	var sortie := -(n.y if horizontal else n.x)
+	for a in axes:
+		var ecart := (v - a) * -sortie - BORD_TROTTOIR   # distance du mur au trottoir, du côté de la sortie
+		if ecart >= -0.5 and ecart < 8.0:
+			return {"axe": a, "horizontal": horizontal}
+	return {}
 
 
 # ═══════════ Sol ═══════════
@@ -74,20 +151,28 @@ func _construire_sol() -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "Sol"
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(LONGUEUR_X * 2.0 + 80.0, LONGUEUR_Z * 2.0 + 80.0)
-	pm.subdivide_width = 0
-	pm.subdivide_depth = 0
+	pm.size = Vector2(1400.0, 1400.0)
 	mi.mesh = pm
 	materiau_sol = ShaderMaterial.new()
 	materiau_sol.shader = preload("res://scripts/monde/sol.gdshader")
+	materiau_sol.set_shader_parameter("rues_x", Vector3(Monde.RX[0], Monde.RX[1], Monde.RX[2]))
+	materiau_sol.set_shader_parameter("rues_z", Vector3(Monde.RZ[0], Monde.RZ[1], Monde.RZ[2]))
 	materiau_sol.set_shader_parameter("demi_chaussee", DEMI_CHAUSSEE)
-	materiau_sol.set_shader_parameter("longueur_x", LONGUEUR_X)
-	materiau_sol.set_shader_parameter("longueur_z", LONGUEUR_Z)
-	materiau_sol.set_shader_parameter("cour_garage", Vector4(COUR.position.x, COUR.position.y, COUR.end.x, COUR.end.y))
+	materiau_sol.set_shader_parameter("etendue", Monde.ETENDUE_RUES)
+	var liste: Array[Vector4] = []
+	for r in dalles:
+		if liste.size() < 48:
+			liste.append(Vector4(r.position.x, r.position.y, r.end.x, r.end.y))
+	while liste.size() < 48:
+		liste.append(Vector4.ZERO)
+	materiau_sol.set_shader_parameter("dalles", liste)
+	materiau_sol.set_shader_parameter("nb_dalles", mini(dalles.size(), 48))
 	mi.material_override = materiau_sol
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	# le sol porte le joueur à pied (collision plane, couche des murs pour que rien ne passe dessous)
 	var corps := StaticBody3D.new()
+	corps.name = "CorpsSol"
 	corps.collision_layer = Outils3D.COUCHE_MURS
 	var forme := CollisionShape3D.new()
 	forme.shape = WorldBoundaryShape3D.new()
@@ -96,289 +181,437 @@ func _construire_sol() -> void:
 	add_child(corps)
 
 
-# ═══════════ Trottoirs (un maillage) et bordures ═══════════
+# ═══════════ Trottoirs (un maillage), bordures, parvis ═══════════
 
 func _construire_trottoirs() -> void:
 	var a := DEMI_CHAUSSEE
 	var b := BORD_TROTTOIR
-	# rue principale : 4 bandes, coupées au carrefour ; devant le garage, bateau (bordure abaissée) pour entrer
-	for signe: float in [-1.0, 1.0]:
-		var z0: float = minf(signe * a, signe * b)
-		trottoirs.append(Rect2(-LONGUEUR_X, z0, LONGUEUR_X - a, b - a))
-		trottoirs.append(Rect2(a, z0, LONGUEUR_X - a, b - a))
-	# rue transversale
-	for signe: float in [-1.0, 1.0]:
-		var x0: float = minf(signe * a, signe * b)
-		trottoirs.append(Rect2(x0, -LONGUEUR_Z, b - a, LONGUEUR_Z - b))
-		trottoirs.append(Rect2(x0, b, b - a, LONGUEUR_Z - b))
-	# le bateau devant le garage : on retire le trottoir nord sur la largeur de la porte
-	var bateau := Rect2(COUR.position.x, -b, COUR.size.x, b - a)
-	var decoupes: Array[Rect2] = []
-	for r in trottoirs:
-		if r.intersects(bateau):
-			# on coupe la bande en deux morceaux de part et d'autre du bateau
-			if r.position.x < bateau.position.x:
-				decoupes.append(Rect2(r.position.x, r.position.y, bateau.position.x - r.position.x, r.size.y))
-			if r.end.x > bateau.end.x:
-				decoupes.append(Rect2(bateau.end.x, r.position.y, r.end.x - bateau.end.x, r.size.y))
-		else:
-			decoupes.append(r)
-	trottoirs = decoupes
+	var e := Monde.ETENDUE_RUES
+	var bandes: Array[Rect2] = []
+	# js/45b : trottoirs des rues nord-sud coupés au droit des rues est-ouest (±7 m), ceux des rues est-ouest à ±10 m
+	for rx in Monde.RX:
+		for s: float in [-1.0, 1.0]:
+			for seg in _intervalles(Monde.RZ, a, -e, e):
+				bandes.append(Rect2(rx + minf(s * a, s * b), seg.x, b - a, seg.y - seg.x))
+	for rz in Monde.RZ:
+		for s: float in [-1.0, 1.0]:
+			for seg in _intervalles(Monde.RX, b, -e, e):
+				bandes.append(Rect2(seg.x, rz + minf(s * a, s * b), seg.y - seg.x, b - a))
+	# entrées de garage : on coupe les bandes
+	for r in bandes:
+		for morceau in _soustraire(r, bateaux):
+			trottoirs.append(morceau)
+	_maillage_trottoirs(trottoirs, true)
+
+
+## Intervalles [a, b] entre les rues (centres `axes`, demi-largeur `demi`) de `debut` à `fin`.
+func _intervalles(axes: Array[float], demi: float, debut: float, fin: float) -> Array[Vector2]:
+	var l: Array[Vector2] = []
+	var a := debut
+	for c in axes:
+		l.append(Vector2(a, c - demi))
+		a = c + demi
+	l.append(Vector2(a, fin))
+	return l
+
+
+## Rectangle r privé des rectangles `trous` (découpe en bandes le long du grand côté).
+func _soustraire(r: Rect2, trous: Array[Rect2]) -> Array[Rect2]:
+	var morceaux: Array[Rect2] = [r]
+	for t in trous:
+		var suivants: Array[Rect2] = []
+		for m in morceaux:
+			if not m.intersects(t):
+				suivants.append(m)
+				continue
+			if m.size.x >= m.size.y:
+				if t.position.x > m.position.x:
+					suivants.append(Rect2(m.position.x, m.position.y, t.position.x - m.position.x, m.size.y))
+				if t.end.x < m.end.x:
+					suivants.append(Rect2(t.end.x, m.position.y, m.end.x - t.end.x, m.size.y))
+			else:
+				if t.position.y > m.position.y:
+					suivants.append(Rect2(m.position.x, m.position.y, m.size.x, t.position.y - m.position.y))
+				if t.end.y < m.end.y:
+					suivants.append(Rect2(m.position.x, t.end.y, m.size.x, m.end.y - t.end.y))
+		morceaux = suivants
+	return morceaux
+
+
+## Ajoute des rectangles en relief (trottoirs ou parvis) : maillage dallé, bordures de béton côté chaussée, grille de hauteur.
+func _maillage_trottoirs(rects: Array[Rect2], bordures: bool) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	for r in trottoirs:
-		Outils3D.st_boite(st, Vector3(r.get_center().x, HAUTEUR_TROTTOIR * 0.5, r.get_center().y), Vector3(r.size.x, HAUTEUR_TROTTOIR, r.size.y))
+	var stb := SurfaceTool.new()
+	stb.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var h := HAUTEUR_TROTTOIR
+	for r in rects:
+		Outils3D.st_boite(st, Vector3(r.get_center().x, h * 0.5, r.get_center().y), Vector3(r.size.x, h, r.size.y))
+		_inscrire(r)
+		if bordures:
+			# bordure de 25 cm au bord de la chaussée (le côté du rectangle le plus proche d'un axe de rue)
+			var c := r.get_center()
+			if r.size.x < r.size.y:
+				var bord := r.position.x if _pres_axe(r.position.x, Monde.RX) else r.end.x
+				Outils3D.st_boite(stb, Vector3(bord, h * 0.5 + 0.015, c.y), Vector3(0.25, h + 0.03, r.size.y), Color(0.8, 0.79, 0.76))
+			else:
+				var bord := r.position.y if _pres_axe(r.position.y, Monde.RZ) else r.end.y
+				Outils3D.st_boite(stb, Vector3(c.x, h * 0.5 + 0.015, bord), Vector3(r.size.x, h + 0.03, 0.25), Color(0.8, 0.79, 0.76))
 	var mi := MeshInstance3D.new()
-	mi.name = "Trottoirs"
+	mi.name = "Trottoirs" if bordures else "Parvis"
 	mi.mesh = st.commit()
+	mi.material_override = _materiau_dalles()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
+	if bordures:
+		var mb := MeshInstance3D.new()
+		mb.name = "Bordures"
+		mb.mesh = stb.commit()
+		var m := StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true
+		m.roughness = 0.85
+		mb.material_override = m
+		mb.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mb)
+
+
+func _pres_axe(v: float, axes: Array[float]) -> bool:
+	for a in axes:
+		if absf(absf(v - a) - DEMI_CHAUSSEE) < 0.01:
+			return true
+	return false
+
+
+func _inscrire(r: Rect2) -> void:
+	for i in range(floori(r.position.x / CASE), floori(r.end.x / CASE) + 1):
+		for j in range(floori(r.position.y / CASE), floori(r.end.y / CASE) + 1):
+			var c := Vector2i(i, j)
+			if not _grille.has(c):
+				_grille[c] = []
+			(_grille[c] as Array).append(r)
+
+
+static var _mat_dalles: StandardMaterial3D
+
+
+func _materiau_dalles() -> StandardMaterial3D:
+	if _mat_dalles:
+		return _mat_dalles
 	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(0.62, 0.6, 0.57)
+	m.albedo_color = Color(0.66, 0.64, 0.61)
 	m.roughness = 0.9
 	m.uv1_triplanar = true
 	m.uv1_world_triplanar = true
 	m.albedo_texture = _texture_dalles()
 	m.uv1_scale = Vector3(0.5, 0.5, 0.5)
-	mi.material_override = m
-	add_child(mi)
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	_mat_dalles = m
+	return m
 
 
-## Petite texture de dalles 2 × 2 générée en code (joints sombres).
+## Petite texture de dalles 2 × 2 générée en code (joints sombres, dalles légèrement différentes).
 func _texture_dalles() -> ImageTexture:
 	var n := 64
 	var img := Image.create(n, n, true, Image.FORMAT_RGB8)
+	var teintes: Array[float] = [0.8, 0.84, 0.77, 0.82]
 	for y in n:
 		for x in n:
-			var joint := x % 32 < 1 or y % 32 < 1
-			var v := 0.78 + _rng.randf() * 0.08
-			if joint:
-				v = 0.55
-			img.set_pixel(x, y, Color(v, v, v))
+			var v := teintes[(x / 32) + 2 * (y / 32)] + _rng.randf() * 0.07
+			if x % 32 < 1 or y % 32 < 1:
+				v = 0.56
+			img.set_pixel(x, y, Color(v, v, v * 0.98))
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
 
-# ═══════════ Immeubles : un seul maillage ═══════════
+# ═══════════ Bâtiments de la carte (hors garages) ═══════════
 
-const COULEURS_ENDUIT := [
-	Color(0.86, 0.80, 0.68), Color(0.80, 0.70, 0.58), Color(0.90, 0.86, 0.78), Color(0.72, 0.62, 0.52),
-	Color(0.84, 0.76, 0.70), Color(0.68, 0.70, 0.66), Color(0.88, 0.78, 0.60), Color(0.76, 0.66, 0.66),
-]
+## js/45b : ZB (habillage de chaque zone), avec les teintes et hauteurs de js/40.
+func _habillage(id: String) -> Dictionary:
+	match id:
+		"appart":
+			return {"style": Batiments.ENDUIT, "teinte": 0xe6d2ac, "toit": "pans", "teinte_toit": 0xd89070, "rh": 2.2, "couleur_porte": 0x4a5a78}
+		"pieces":
+			return {"style": Batiments.ENDUIT, "teinte": 0xeedf9a, "boutique": true, "acrotere": 0xd8b830, "auvent": 0xd8b830}
+		"concess":
+			return {"style": Batiments.ENDUIT, "teinte": 0xe0cce8, "boutique": true, "acrotere": 0x7a3aa0, "auvent": 0x7a3aa0}
+		"ecole":
+			return {"style": Batiments.ENDUIT, "teinte": 0xd6e4c8, "acrotere": 0x4a6a3a, "pas": 3.6}
+		"banque":
+			return {"style": Batiments.PIERRE, "teinte": 0xffffff, "acrotere": 0x1f3558, "corniche": 0x1f3558, "pas": 3.4}
+		"bureau":
+			return {"style": Batiments.BUREAUX, "teinte": 0xdfe6ec, "acrotere": 0xaab4be, "corniche": 0x6a7886}
+		"loge1":
+			return {"style": Batiments.ENDUIT, "teinte": 0xeedcb8, "toit": "pans", "teinte_toit": 0xd89070, "rh": 2.0, "couleur_porte": 0x3a5a7a}
+		"loge2":
+			return {"style": Batiments.BRIQUE, "teinte": 0xf0e0d8, "acrotere": 0x5a5a60, "couleur_porte": 0x6a4a8a}
+		"loge3":
+			return {"style": Batiments.ENDUIT, "teinte": 0xf4ead2, "toit": "pans", "teinte_toit": 0xc88060, "rh": 2.4, "couleur_porte": 0x2f7a5a}
+		"loge4":
+			return {"style": Batiments.PIERRE, "teinte": 0xffffff, "toit": "pans", "teinte_toit": 0xa8a8b0, "rh": 2.2, "couleur_porte": 0x1c1c22, "pas": 3.4}
+		"usine1":
+			return {"style": Batiments.BETON, "teinte": 0xd8d6cc, "acrotere": 0x5a5f66, "corniche": 0x5a5f66, "porte": false}
+		"usine2":
+			return {"style": Batiments.BETON, "teinte": 0xc8ccd2, "acrotere": 0x4a5058, "corniche": 0x4a5058, "porte": false}
+	return {}
+
+
+func _construire_zones() -> void:
+	var murs := Node3D.new()
+	murs.name = "CollisionsZones"
+	add_child(murs)
+	var enseignes := Node3D.new()
+	enseignes.name = "Enseignes"
+	add_child(enseignes)
+	for q in Monde.zones():
+		if q.type == "garage" or q.region != "":
+			continue
+		var devant := _devant(q)
+		if q.type == "terrain":
+			_terrain(q, murs, enseignes)
+			continue
+		var h := _habillage(q.id)
+		var o := {"x": q.x, "z": q.z, "w": q.w, "d": q.d, "H": q.H, "devant": devant}
+		for k: String in h:
+			o[k] = Monde.couleur(h[k]) if (h[k] is int and k != "style") else h[k]
+		batiments.batiment(o)
+		_parvis(q, devant)
+		Outils3D.mur(murs, Vector3(q.w, q.H, q.d), Vector3(q.x, q.H * 0.5, q.z))
+		# enseigne lumineuse sur la façade, au-dessus de la porte (js/40 : sign ; js/45b : zoneSign)
+		var largeur := minf(float(q.w) - 3.0, 9.0)
+		var en := Enseigne.creer(enseignes, String(q.nom).to_upper(), "", Monde.couleur(q.enseigne), Monde.couleur(q.texte), largeur, largeur * 0.18)
+		_poser_sur_facade(en, q, float(q.H) - 1.25, 0.12)
+	Outils3D.fusionner(enseignes)
+
+
+## Côté de la façade avant (js/45b : zoneFront) : la porte donne sur l'extérieur, à l'opposé de n.
+func _devant(q: Dictionary) -> String:
+	var n: Vector2 = q.n
+	if n.y > 0.5:
+		return "N"
+	if n.y < -0.5:
+		return "S"
+	return "W" if n.x > 0.5 else "E"
+
+
+## Place un nœud (qui regarde vers +z) au milieu de la façade avant, à la hauteur y, décollé de `ecart`.
+func _poser_sur_facade(noeud: Node3D, q: Dictionary, y: float, ecart: float) -> void:
+	var n: Vector2 = q.n
+	var e: Vector2 = q.entree
+	noeud.position = Vector3(e.x - n.x * ecart, y, e.y - n.y * ecart)
+	noeud.rotation.y = atan2(-n.x, -n.y)
+
+
+## js/45b : parvis (dallage entre le trottoir et la façade), en relief comme le trottoir.
+func _parvis(q: Dictionary, devant: String) -> void:
+	var r := Monde.emprise(q)
+	var rects: Array[Rect2] = []
+	match devant:
+		"N":
+			var bord := _bord_rue(r.position.y, Monde.RZ, -1)
+			if r.position.y - bord > 0.1 and r.position.y - bord < 40.0:
+				rects.append(Rect2(r.position.x, bord, r.size.x, r.position.y - bord))
+		"S":
+			var bord := _bord_rue(r.end.y, Monde.RZ, 1)
+			if bord - r.end.y > 0.1 and bord - r.end.y < 40.0:
+				rects.append(Rect2(r.position.x, r.end.y, r.size.x, bord - r.end.y))
+		"W":
+			var bord := _bord_rue(r.position.x, Monde.RX, -1)
+			if r.position.x - bord > 0.1 and r.position.x - bord < 40.0:
+				rects.append(Rect2(bord, r.position.y, r.position.x - bord, r.size.y))
+		"E":
+			var bord := _bord_rue(r.end.x, Monde.RX, 1)
+			if bord - r.end.x > 0.1 and bord - r.end.x < 40.0:
+				rects.append(Rect2(r.end.x, r.position.y, bord - r.end.x, r.size.y))
+	if not rects.is_empty():
+		_maillage_trottoirs(rects, false)
+
+
+## js/45b : pickEdge — bord du trottoir le plus proche de v dans la direction `sens` (−1 vers les petites valeurs).
+func _bord_rue(v: float, axes: Array[float], sens: int) -> float:
+	var meilleur := NAN
+	for c in axes:
+		var bord := c + BORD_TROTTOIR if sens < 0 else c - BORD_TROTTOIR
+		if sens < 0 and bord <= v + 0.01 and (is_nan(meilleur) or bord > meilleur):
+			meilleur = bord
+		if sens > 0 and bord >= v - 0.01 and (is_nan(meilleur) or bord < meilleur):
+			meilleur = bord
+	return v if is_nan(meilleur) else meilleur
+
+
+## Terrain industriel à vendre : clôture, panneau sur deux poteaux, citernes et conteneur (js/40 et js/45b).
+func _terrain(q: Dictionary, murs: Node3D, enseignes: Node3D) -> void:
+	var r := Monde.emprise(q)
+	dalles.append(r)
+	var poteaux: Array = []
+	var mat := Outils3D.materiau(Color(0.45, 0.47, 0.5), 0.5, 0.6)
+	var x := r.position.x
+	while x <= r.end.x:
+		poteaux.append(Transform3D(Basis(), Vector3(x, 0.9, r.position.y)))
+		poteaux.append(Transform3D(Basis(), Vector3(x, 0.9, r.end.y)))
+		x += 3.0
+	var z := r.position.y + 3.0
+	while z < r.end.y:
+		poteaux.append(Transform3D(Basis(), Vector3(r.position.x, 0.9, z)))
+		if absf(z - float(q.z)) > 4.0:   # portail ouvert côté rue (est)
+			poteaux.append(Transform3D(Basis(), Vector3(r.end.x, 0.9, z)))
+		z += 3.0
+	var pm := CylinderMesh.new()
+	pm.top_radius = 0.04
+	pm.bottom_radius = 0.04
+	pm.height = 1.8
+	pm.radial_segments = 6
+	Outils3D.multimesh(self, pm, poteaux, mat, [], 160.0).name = "PoteauxTerrain"
+	for zz: float in [r.position.y, r.end.y]:
+		batiments.uni(Vector3(r.get_center().x, 1.5, zz), Vector3(r.size.x, 0.05, 0.05), Color(0.45, 0.47, 0.5))
+		batiments.uni(Vector3(r.get_center().x, 0.3, zz), Vector3(r.size.x, 0.05, 0.05), Color(0.45, 0.47, 0.5))
+		Outils3D.mur(murs, Vector3(r.size.x, 1.8, 0.1), Vector3(r.get_center().x, 0.9, zz))
+	batiments.uni(Vector3(r.position.x, 1.5, r.get_center().y), Vector3(0.05, 0.05, r.size.y), Color(0.45, 0.47, 0.5))
+	Outils3D.mur(murs, Vector3(0.1, 1.8, r.size.y), Vector3(r.position.x, 0.9, r.get_center().y))
+	# conteneur de chantier et citernes
+	var p := Monde.loc(q, 8.0, 10.0)
+	batiments.uni(p + Vector3(0, 1.3, 0), Vector3(2.4, 2.6, 6.0), Monde.couleur(0x8a3a2a))
+	Outils3D.mur(murs, Vector3(2.4, 2.6, 6.0), p + Vector3(0, 1.3, 0))
+	for uv: Vector2 in [Vector2(-12, 10), Vector2(-10, 12), Vector2(14, 22)]:
+		var c := Monde.loc(q, uv.x, uv.y)
+		Outils3D.cylindre(self, 0.5, 1.0, c + Vector3(0, 0.5, 0), Outils3D.materiau(Monde.couleur(0x3a5a8a), 0.5, 0.3), 12)
+	# panneau « À vendre » sur deux poteaux, tourné vers la rue
+	var en := Enseigne.creer(enseignes, String(q.nom).to_upper(), "Renseignements : agence du quartier", Monde.couleur(q.enseigne), Monde.couleur(q.texte), 9.0, 1.7, false)
+	_poser_sur_facade(en, q, float(q.H) + 1.6, 0.3)
+	for s: float in [-1.0, 1.0]:
+		var pied := en.position + Vector3(0, -en.position.y * 0.5, s * 4.4)
+		Outils3D.boite(self, Vector3(0.2, en.position.y, 0.2), pied, Outils3D.materiau(Color(0.27, 0.27, 0.27), 0.6))
+
+
+# ═══════════ Immeubles de remplissage sur toutes les façades de rue (js/45b : infill, randomBuilding) ═══════════
+
+func _libre(r: Rect2, marge: float) -> bool:
+	var g := r.grow(marge)
+	for e in emprises:
+		if g.intersects(e):
+			return false
+	return true
 
 
 func _construire_immeubles() -> void:
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var murs := Node3D.new()
 	murs.name = "CollisionsImmeubles"
 	add_child(murs)
-	# rangées le long de la rue principale (nord et sud)
-	for signe: float in [-1.0, 1.0]:
-		for cote_x: float in [-1.0, 1.0]:
-			var x := BORD_TROTTOIR + 4.0
-			while x < LONGUEUR_X - 6.0:
-				var largeur := _rng.randf_range(10.0, 18.0)
-				var x0: float = x if cote_x > 0 else -x - largeur
-				var x1 := x0 + largeur
-				var libre := true
-				if signe < 0 and x1 > GARAGE.position.x - 2.0 and x0 < GARAGE.end.x + 2.0:
-					libre = false   # emplacement du Garage du Coin
-				if libre and _rng.randf() > 0.12:   # quelques trous (cours, passages)
-					var profondeur := _rng.randf_range(12.0, 16.0)
-					var z0: float = BORD_TROTTOIR if signe > 0 else -BORD_TROTTOIR - profondeur
-					_immeuble(st, murs, x0 + 0.3, x1 - 0.3, z0, z0 + profondeur)
-				x += largeur
-	# rangées le long de la rue transversale (au-delà des immeubles d'angle)
-	for signe: float in [-1.0, 1.0]:
-		for cote_z: float in [-1.0, 1.0]:
-			var z := BORD_TROTTOIR + 20.0
-			while z < LONGUEUR_Z - 6.0:
-				var largeur := _rng.randf_range(10.0, 18.0)
-				var z0: float = z if cote_z > 0 else -z - largeur
-				if _rng.randf() > 0.12:
-					var profondeur := _rng.randf_range(12.0, 16.0)
-					var x0: float = BORD_TROTTOIR if signe > 0 else -BORD_TROTTOIR - profondeur
-					_immeuble(st, murs, x0, x0 + profondeur, z0 + 0.3, z0 + largeur - 0.3)
-				z += largeur
-	# immeubles d'angle au carrefour (comblent les coins)
-	for sx: float in [-1.0, 1.0]:
-		for sz: float in [-1.0, 1.0]:
-			var xa: float = sx * BORD_TROTTOIR
-			var za: float = sz * BORD_TROTTOIR
-			_immeuble(st, murs, minf(xa, xa + sx * 4.0), maxf(xa, xa + sx * 4.0), minf(za, za + sz * 19.7), maxf(za, za + sz * 19.7))
-	st.generate_tangents()
-	var mi := MeshInstance3D.new()
-	mi.name = "Immeubles"
-	mi.mesh = st.commit()
-	materiau_facade = ShaderMaterial.new()
-	materiau_facade.shader = preload("res://scripts/monde/facade.gdshader")
-	mi.material_override = materiau_facade
-	add_child(mi)
+	var e := 282.0
+	for horizontal: bool in [true, false]:
+		var axes: Array[float] = Monde.RZ if horizontal else Monde.RX
+		var croisees: Array[float] = Monde.RX if horizontal else Monde.RZ
+		for r in axes:
+			for sd: float in [-1.0, 1.0]:
+				var t := -e + _rng.randf_range(0.0, 6.0)
+				while t < e:
+					var longueur := _rng.randf_range(10.0, 21.0)
+					var prof := _rng.randf_range(6.0, 9.0)
+					var c := t + longueur * 0.5
+					var pres := false
+					for q in croisees:
+						if absf(c - q) < longueur * 0.5 + 14.0:
+							pres = true
+					if pres:
+						t += 6.0
+						continue
+					var dist := 12.8 + prof * 0.5
+					var cx := c if horizontal else r + sd * dist
+					var cz := r + sd * dist if horizontal else c
+					var w := longueur if horizontal else prof
+					var d := prof if horizontal else longueur
+					var rect := Rect2(cx - w * 0.5, cz - d * 0.5, w, d)
+					# js/45b : la cour devant le studio reste libre
+					if not _libre(rect, 1.2) or rect.intersects(Rect2(-48.0, 26.0, 50.0, 30.0)):
+						t += 4.0
+						continue
+					var devant := ("S" if sd < 0 else "N") if horizontal else ("E" if sd < 0 else "W")
+					_immeuble_au_hasard(rect, devant, Vector2(cx, cz).length() < 230.0)
+					emprises.append(rect)
+					Outils3D.mur(murs, Vector3(w, 12.0, d), Vector3(cx, 6.0, cz))
+					# dallage entre le trottoir et la façade
+					var f := Batiments._normale(devant)
+					var parvis: Rect2
+					if absf(f.z) > 0.5:
+						parvis = Rect2(rect.position.x, (rect.end.y if f.z > 0 else rect.position.y - 2.8), w, 2.8)
+					else:
+						parvis = Rect2((rect.end.x if f.x > 0 else rect.position.x - 2.8), rect.position.y, 2.8, d)
+					_parvis_immeubles.append(parvis)
+					nb_immeubles += 1
+					t += longueur + _rng.randf_range(0.5, 3.5)
+	# maisons de fond au milieu des îlots (js/40 : rows)
+	for rangee: Array in [[168.0, "N"], [-168.0, "S"], [-132.0, "N"], [132.0, "S"]]:
+		var rz: float = rangee[0]
+		var x := -262.0
+		while x <= 262.0:
+			var hw := 7.0 + _rng.randf() * 3.0
+			var hd := 5.0 + _rng.randf() * 2.0
+			var cx := x + _rng.randf() * 6.0 - 3.0
+			x += 30.0
+			var proche := false
+			for a in Monde.RX:
+				if absf(cx - a) < hw + 13.0:
+					proche = true
+			var rect := Rect2(cx - hw, rz - hd, hw * 2.0, hd * 2.0)
+			if proche or not _libre(rect, 3.0):
+				continue
+			_immeuble_au_hasard(rect, rangee[1], true)
+			emprises.append(rect)
+			Outils3D.mur(murs, Vector3(hw * 2.0, 12.0, hd * 2.0), Vector3(cx, 6.0, rz))
+			nb_immeubles += 1
+	_maillage_trottoirs(_parvis_immeubles, false)
 
 
-func _immeuble(st: SurfaceTool, murs: Node3D, x0: float, x1: float, z0: float, z1: float) -> void:
-	var etages := _rng.randi_range(2, 6)
-	var hauteur := 3.4 + etages * 3.0 + 0.6
-	var c: Color = COULEURS_ENDUIT[_rng.randi() % COULEURS_ENDUIT.size()]
-	c.a = hauteur / 100.0
-	var centre := Vector3((x0 + x1) * 0.5, hauteur * 0.5, (z0 + z1) * 0.5)
-	var taille := Vector3(x1 - x0, hauteur, z1 - z0)
-	Outils3D.st_boite(st, centre, taille, c)
-	Outils3D.mur(murs, taille, centre)
+var _parvis_immeubles: Array[Rect2] = []
 
 
-# ═══════════ Arbres (MultiMesh : troncs, feuillages) ═══════════
-
-func _construire_arbres() -> void:
-	var troncs: Array = []
-	var feuillages: Array = []
-	var couleurs: Array = []
-	var murs := Node3D.new()
-	murs.name = "CollisionsArbres"
-	add_child(murs)
-	var positions: Array[Vector3] = []
-	for signe: float in [-1.0, 1.0]:
-		var x := -LONGUEUR_X + 10.0
-		while x < LONGUEUR_X - 5.0:
-			var z: float = signe * (BORD_TROTTOIR - 1.2)
-			var devant_garage: bool = signe < 0 and x > COUR.position.x - 2.0 and x < COUR.end.x + 2.0
-			if absf(x) > BORD_TROTTOIR + 9.0 and not devant_garage:
-				positions.append(Vector3(x, HAUTEUR_TROTTOIR, z))
-			x += 16.0
-	for signe: float in [-1.0, 1.0]:
-		var z := -LONGUEUR_Z + 10.0
-		while z < LONGUEUR_Z - 5.0:
-			if absf(z) > BORD_TROTTOIR + 9.0:
-				positions.append(Vector3(signe * (BORD_TROTTOIR - 1.2), HAUTEUR_TROTTOIR, z))
-			z += 16.0
-	for p in positions:
-		var echelle := _rng.randf_range(0.85, 1.2)
-		var b := Basis().rotated(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * echelle)
-		troncs.append(Transform3D(b, p + Vector3(0, 1.6 * echelle, 0)))
-		feuillages.append(Transform3D(b.scaled(Vector3(1.0, _rng.randf_range(0.85, 1.1), 1.0)), p + Vector3(0, 4.3 * echelle, 0)))
-		couleurs.append(Color(0.13, 0.26, 0.09).lerp(Color(0.22, 0.33, 0.1), _rng.randf()))
-		Outils3D.poteau(murs, 0.25, 3.0, p + Vector3(0, 1.5, 0))
-	var tronc := CylinderMesh.new()
-	tronc.top_radius = 0.13
-	tronc.bottom_radius = 0.2
-	tronc.height = 3.2
-	tronc.radial_segments = 8
-	tronc.rings = 1
-	Outils3D.multimesh(self, tronc, troncs, Outils3D.materiau(Color(0.33, 0.25, 0.18), 0.95), [], 160.0).name = "Troncs"
-	var feuille := SphereMesh.new()
-	feuille.radius = 2.2
-	feuille.height = 3.8
-	feuille.radial_segments = 10
-	feuille.rings = 6
-	var mf := StandardMaterial3D.new()
-	mf.vertex_color_use_as_albedo = true
-	mf.roughness = 0.95
-	var mmi := Outils3D.multimesh(self, feuille, feuillages, mf, couleurs, 200.0)
-	mmi.name = "Feuillages"
+## js/45b : randomBuilding — matière, teinte, étages, boutique, toit.
+func _immeuble_au_hasard(r: Rect2, devant: String, boutique_permise: bool) -> void:
+	var tirage := _rng.randf()
+	var etages := _rng.randi_range(2, 5)
+	var style := Batiments.ENDUIT if tirage < 0.40 else (Batiments.BRIQUE if tirage < 0.62 else (Batiments.PIERRE if tirage < 0.77 else Batiments.ENDUIT))
+	var boutique := boutique_permise and etages >= 2 and _rng.randf() < 0.48
+	var hh := 3.9 + (etages - 1) * 3.1 if boutique else etages * 3.1 + 0.6
+	var teintes: Array = Batiments.TEINTES[style]
+	var o := {
+		"x": r.get_center().x, "z": r.get_center().y, "w": r.size.x, "d": r.size.y, "H": hh, "devant": devant,
+		"style": style, "teinte": Monde.couleur(teintes[_rng.randi() % teintes.size()]), "boutique": boutique,
+		"toit": "plat" if (hh > 11.0 or _rng.randf() < 0.62) else "pans",
+		"teinte_toit": Monde.couleur([0xd07a5a, 0xb8705a, 0x8a8a90][_rng.randi() % 3]),
+		"couleur_porte": Monde.couleur([0x6a4a34, 0x2a4a6a, 0x7a2a2a, 0x3a5a4a, 0x30343a][_rng.randi() % 5]),
+		"auvent": Monde.couleur([0x7a2a22, 0x2a4a6a, 0x2f6a3a, 0x8a6a2a, 0x3a3e44][_rng.randi() % 5]),
+	}
+	batiments.batiment(o)
 
 
-# ═══════════ Lampadaires (MultiMesh) + lumières de nuit ═══════════
+# ═══════════ Garages (sauf le Garage du Coin, ajouté par jeu.gd) ═══════════
 
-func _construire_lampadaires() -> void:
-	var mats: Array = []
-	var bras: Array = []
-	var tetes: Array = []
-	var murs := Node3D.new()
-	murs.name = "CollisionsLampadaires"
-	add_child(murs)
-	var points: Array = []   # [position du pied, direction vers la chaussée]
-	var x := -LONGUEUR_X + 18.0
-	var alterne := 1.0
-	while x < LONGUEUR_X - 5.0:
-		if absf(x) > BORD_TROTTOIR + 4.0:
-			points.append([Vector3(x, HAUTEUR_TROTTOIR, alterne * (DEMI_CHAUSSEE + 0.6)), Vector3(0, 0, -alterne)])
-		alterne = -alterne
-		x += 22.0
-	var z := -LONGUEUR_Z + 18.0
-	while z < LONGUEUR_Z - 5.0:
-		if absf(z) > BORD_TROTTOIR + 4.0:
-			points.append([Vector3(alterne * (DEMI_CHAUSSEE + 0.6), HAUTEUR_TROTTOIR, z), Vector3(-alterne, 0, 0)])
-		alterne = -alterne
-		z += 22.0
-	for pt in points:
-		var p: Vector3 = pt[0]
-		var d: Vector3 = pt[1]
-		var b := Basis.looking_at(-d, Vector3.UP) if d.length() > 0.5 else Basis()
-		mats.append(Transform3D(Basis(), p + Vector3(0, 3.5, 0)))
-		bras.append(Transform3D(b, p + Vector3(0, 6.9, 0) + d * 0.6))
-		tetes.append(Transform3D(b, p + Vector3(0, 6.8, 0) + d * 1.25))
-		Outils3D.poteau(murs, 0.12, 7.0, p + Vector3(0, 3.5, 0))
-		var l := OmniLight3D.new()
-		l.position = p + Vector3(0, 6.4, 0) + d * 1.25
-		l.omni_range = 16.0
-		l.omni_attenuation = 1.0
-		l.light_color = Color(1.0, 0.82, 0.58)
-		l.shadow_enabled = false
-		l.distance_fade_enabled = true
-		l.distance_fade_begin = 70.0
-		l.distance_fade_length = 25.0
-		l.visible = false
-		l.set_meta("active", true)
-		add_child(l)
-		lumieres.append(l)
-	var mat_poteau := Outils3D.materiau(Color(0.22, 0.24, 0.26), 0.6, 0.5)
-	var mat_cyl := CylinderMesh.new()
-	mat_cyl.top_radius = 0.07
-	mat_cyl.bottom_radius = 0.11
-	mat_cyl.height = 7.0
-	mat_cyl.radial_segments = 8
-	mat_cyl.rings = 1
-	Outils3D.multimesh(self, mat_cyl, mats, mat_poteau, [], 180.0).name = "Mats"
-	var bras_m := BoxMesh.new()
-	bras_m.size = Vector3(0.06, 0.06, 1.3)
-	Outils3D.multimesh(self, bras_m, bras, mat_poteau, [], 120.0).name = "Bras"
-	var tete := BoxMesh.new()
-	tete.size = Vector3(0.36, 0.14, 0.6)
-	materiau_ampoule = StandardMaterial3D.new()
-	materiau_ampoule.albedo_color = Color(1.0, 0.92, 0.75)
-	materiau_ampoule.emission_enabled = true
-	materiau_ampoule.emission = Color(1.0, 0.84, 0.6)
-	materiau_ampoule.emission_energy_multiplier = 0.2
-	Outils3D.multimesh(self, tete, tetes, materiau_ampoule, [], 220.0).name = "Lanternes"
+func _construire_garages() -> void:
+	for q in Monde.zones_du_type("garage"):
+		if q.id == "garage1" or q.region != "":
+			continue
+		var g := Garage.new()
+		g.zone_id = q.id
+		g.name = "Garage_" + String(q.id)
+		add_child(g)
+		garages[q.id] = g
 
 
-# ═══════════ Mobilier : bordures de chaussée, potelets, panneaux, voitures garées ═══════════
-
-func _construire_mobilier() -> void:
-	# potelets le long du bateau du garage (empêchent de se garer sur le trottoir)
-	var potelets: Array = []
-	for i in 3:
-		for x0: float in [COUR.position.x - 0.6 - i * 1.4, COUR.end.x + 0.6 + i * 1.4]:
-			potelets.append(Transform3D(Basis(), Vector3(x0, HAUTEUR_TROTTOIR + 0.45, -DEMI_CHAUSSEE - 0.5)))
-	var pm := CylinderMesh.new()
-	pm.top_radius = 0.06
-	pm.bottom_radius = 0.07
-	pm.height = 0.9
-	pm.radial_segments = 8
-	Outils3D.multimesh(self, pm, potelets, Outils3D.materiau(Color(0.25, 0.27, 0.3), 0.5, 0.6), [], 90.0).name = "Potelets"
-	var murs := Node3D.new()
-	murs.name = "CollisionsMobilier"
-	add_child(murs)
-	for t: Transform3D in potelets:
-		Outils3D.poteau(murs, 0.08, 1.0, t.origin)
-	# feux tricolores au carrefour (décor)
-	for sx: float in [-1.0, 1.0]:
-		var p := Vector3(sx * (DEMI_CHAUSSEE + 0.5), HAUTEUR_TROTTOIR, sx * (DEMI_CHAUSSEE + 0.5))
-		Outils3D.cylindre(self, 0.07, 3.2, p + Vector3(0, 1.6, 0), Outils3D.materiau(Color(0.2, 0.22, 0.24), 0.6, 0.4), 8)
-		var boitier := Outils3D.boite(self, Vector3(0.32, 0.9, 0.28), p + Vector3(0, 3.4, 0), Outils3D.materiau(Color(0.12, 0.13, 0.12), 0.7))
-		boitier.rotation.y = 0.0 if sx > 0 else PI
-		for i in 3:
-			var couleur: Color = [Color(0.9, 0.15, 0.1), Color(0.95, 0.65, 0.1), Color(0.2, 0.85, 0.3)][i]
-			Outils3D.boite(boitier, Vector3(0.18, 0.18, 0.04), Vector3(0, 0.28 - i * 0.28, 0.15), Outils3D.materiau(couleur, 0.4, 0.0, 1.5 if i == 2 else 0.15))
-		Outils3D.poteau(murs, 0.1, 3.2, p + Vector3(0, 1.6, 0))
+## Le Garage du Coin s'inscrit ici quand jeu.gd l'ajoute (voir Garage._ready).
+func inscrire_garage(g: Garage) -> void:
+	garages[g.zone_id] = g
 
 
-# ═══════════ Limites invisibles (on ne sort pas du quartier) ═══════════
+# ═══════════ Limites (bout des rues) ═══════════
 
 func _construire_limites() -> void:
 	var murs := Node3D.new()
 	murs.name = "Limites"
 	add_child(murs)
-	Outils3D.mur(murs, Vector3(1, 6, 20), Vector3(LONGUEUR_X + 0.5, 3, 0))
-	Outils3D.mur(murs, Vector3(1, 6, 20), Vector3(-LONGUEUR_X - 0.5, 3, 0))
-	Outils3D.mur(murs, Vector3(20, 6, 1), Vector3(0, 3, LONGUEUR_Z + 0.5))
-	Outils3D.mur(murs, Vector3(20, 6, 1), Vector3(0, 3, -LONGUEUR_Z - 0.5))
+	var e := Monde.ETENDUE_RUES + 0.5
+	for a in Monde.RX:
+		Outils3D.mur(murs, Vector3(20, 6, 1), Vector3(a, 3, e))
+		Outils3D.mur(murs, Vector3(20, 6, 1), Vector3(a, 3, -e))
+	for a in Monde.RZ:
+		Outils3D.mur(murs, Vector3(1, 6, 20), Vector3(e, 3, a))
+		Outils3D.mur(murs, Vector3(1, 6, 20), Vector3(-e, 3, a))
