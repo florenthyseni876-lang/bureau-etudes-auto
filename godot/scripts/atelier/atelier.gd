@@ -39,7 +39,7 @@ var garages := {}                     ## id → GarageAtelier
 var familles_gestes: Array = [GestesVidange]
 var arrivees_automatiques := true
 
-var _gestes := {}                     ## ordre.id → GestesTravail
+var _gestes := {}                     ## ordre.id → Array de GestesTravail (une instance par famille)
 var _scene := {}                      ## ordre.id → {voiture, client, conducteur}
 var _rng := RandomNumberGenerator.new()
 var _derniere_minute := -1
@@ -80,11 +80,13 @@ var prochain_client: float:
 
 func _gestes_vidange() -> GestesVidange:
 	var o := ordre_courant()
-	if not o.is_empty() and _gestes.get(o.id) is GestesVidange:
-		return _gestes[o.id]
+	for g: GestesTravail in familles_de(o):
+		if g is GestesVidange:
+			return g
 	for id: String in _gestes:
-		if _gestes[id] is GestesVidange:
-			return _gestes[id]
+		for g: GestesTravail in _gestes[id]:
+			if g is GestesVidange:
+				return g
 	return null
 
 
@@ -93,6 +95,7 @@ func _gestes_vidange() -> GestesVidange:
 func _ready() -> void:
 	_rng.randomize()
 	enregistrer_garage(_garage_du_coin())
+	_garages_du_monde()
 	prochain["garage1"] = t_abs() + PREMIER_CLIENT
 	Sauvegarde.enregistrer_section("atelier", ecrire, lire)
 
@@ -131,7 +134,10 @@ func garage_depuis_monde(gc: Node3D, id: String, nom: String) -> GarageAtelier:
 	if lateral.x < 0.0:
 		lateral = -lateral
 	g.places = [[p0, cap0]]
-	for k: int in [1, 2]:
+	var places_api: Variant = gc.get("places_clients")
+	if places_api is Array and (places_api as Array).size() > 1:
+		g.places = (places_api as Array).map(func(pk: Vector3) -> Array: return [pk, cap0])
+	for k: int in ([] if g.places.size() > 1 else [1, 2]):
 		var pk: Vector3 = p0 + lateral * 6.0 * float(k)
 		if g.cour.has_point(Vector2(pk.x, pk.z)):
 			g.places.append([pk, cap0])
@@ -159,6 +165,22 @@ func garage_depuis_monde(gc: Node3D, id: String, nom: String) -> GarageAtelier:
 	return g
 
 
+## Les autres garages de la ville (lot monde, Garage.par_zone) : leur accueil est la porte du lieu (AccesMonde) ; quand
+## le joueur y travaille, elle ouvre le comptoir de l'atelier, sinon une présentation du garage.
+func _garages_du_monde() -> void:
+	for id: String in Garage.par_zone:
+		var gm := Garage.de_zone(id)
+		if id == "garage1" or gm == null or garages.has(id):
+			continue
+		var nom := str(Monde.zone(id).get("nom", StockAtelier.nom_lieu(id)))
+		enregistrer_garage(garage_depuis_monde(gm, id, nom), false)
+		AccesMonde.definir_porte(id, func(_z: Dictionary) -> void:
+			if zone_travail() == id:
+				PanneauxAtelier.comptoir(self, id)
+			else:
+				PanneauxAtelier.presentation_garage(self, id))
+
+
 func _repere(nom: String, p: Vector3) -> Node3D:
 	var n := Node3D.new()
 	n.name = nom
@@ -168,11 +190,12 @@ func _repere(nom: String, p: Vector3) -> Node3D:
 
 
 ## Ajoute un garage (lot monde) : ses ponts, son comptoir, son étagère, son établi, son ordinateur deviennent actifs.
-func enregistrer_garage(g: GarageAtelier) -> void:
+## `avec_comptoir` faux : l'accueil est déjà un point du monde (porte du lieu), l'atelier n'en ajoute pas un second.
+func enregistrer_garage(g: GarageAtelier, avec_comptoir: bool = true) -> void:
 	garages[g.id] = g
 	for p: PontElevateur in g.ponts:
 		p.bloqueurs_baisser.append(func() -> String: return _raison_baisser(p))
-	PointsAtelier.points_du_garage(self, g)
+	PointsAtelier.points_du_garage(self, g, avec_comptoir)
 
 
 ## Ajoute une famille de gestes détaillés (lot 4b) ; elle passe avant celles déjà connues pour ses pièces.
@@ -285,8 +308,15 @@ func ordre_de_voiture(v: Voiture) -> Dictionary:
 	return {}
 
 
+## Familles de gestes actives sur cet ordre (une par groupe de pièces : vidange, freins, roues… au lot 4b).
+func familles_de(o: Dictionary) -> Array:
+	return _gestes.get(o.get("id", ""), [])
+
+
+## Première famille de gestes de l'ordre (ou null).
 func gestes_de(o: Dictionary) -> GestesTravail:
-	return _gestes.get(o.get("id", ""))
+	var l := familles_de(o)
+	return l[0] if not l.is_empty() else null
 
 
 func garage_de(o: Dictionary) -> GarageAtelier:
@@ -351,6 +381,7 @@ func faire_venir_client(instantane: bool = false, options: Dictionary = {}, zone
 	v.name = "VoitureClient_" + str(ordre.id)
 	v.nom_affiche = "%s de %s" % [nom_voiture(ordre), ordre.client]
 	v.verrouillee = true
+	_modele(v, ordre)
 	_scene[ordre.id] = {"voiture": v, "client": null, "conducteur": null}
 	PointsAtelier.points_de_voiture(self, ordre, v)
 	Partie.emettre("atelier:client_arrive", {"ordre": ordre})
@@ -385,6 +416,13 @@ func _bord_de_cour(g: GarageAtelier, p: Vector3) -> Vector3:
 	var c := g.cour
 	var cote_garage := c.position.y if absf(c.position.y - g.attente_client.z) < absf(c.end.y - g.attente_client.z) else c.end.y
 	return Vector3(clampf(p.x - 0.5, c.position.x + 0.5, c.end.x - 0.5), 0, cote_garage + (0.5 if cote_garage == c.position.y else -0.5))
+
+
+## La voiture du client prend le modèle du catalogue (physique et dimensions, lot conduite) avant qu'on y pose les points.
+func _modele(v: Voiture, o: Dictionary) -> void:
+	if str(o.get("mdl", "")) != "" and v.has_method("changer_modele"):
+		v.changer_modele(str(o.mdl))
+	v.nom_affiche = "%s de %s" % [nom_voiture(o), o.client]
 
 
 func demande(o: Dictionary) -> String:
@@ -435,17 +473,23 @@ func accepter(o: Dictionary = {}) -> void:
 		cl.aller([g.attente_client + Vector3(0.0, 0, 0.6 * _en_cours(str(o.zone)).find(o))], g.cour.get_center().x * Vector3.RIGHT + Vector3(0, 1.0, g.cour.get_center().y))
 
 
-## Crée les gestes détaillés de l'ordre (une famille par groupe de pièces, une seule instance par famille à la fois).
+## Crée les gestes détaillés de l'ordre : une instance par famille qui prend en charge au moins une pièce de l'ordre
+## (une famille n'a qu'une instance à la fois dans l'atelier : un seul bac de vidange…). Renvoie la première.
 func _brancher_gestes(o: Dictionary) -> GestesTravail:
-	if not gestes_detailles or _gestes.has(o.id) or voiture_de(o) == null:
-		return _gestes.get(o.id)
+	if not gestes_detailles or voiture_de(o) == null:
+		return gestes_de(o)
+	var liste: Array = _gestes.get(o.id, [])
+	var prises_ailleurs := []
+	for g: GestesTravail in liste:
+		prises_ailleurs.append_array((g.get_script() as GDScript).call("pieces_prises"))
 	for f: GDScript in familles_gestes:
 		var prises: Array = f.call("pieces_prises")
-		if not prises.any(func(id: String) -> bool: return (o.ordre as Array).has(id)):
+		if not prises.any(func(id: String) -> bool: return (o.ordre as Array).has(id) and not prises_ailleurs.has(id)):
 			continue
 		var deja := false
-		for g: GestesTravail in _gestes.values():
-			deja = deja or g.get_script() == f
+		for l: Array in _gestes.values():
+			for g: GestesTravail in l:
+				deja = deja or g.get_script() == f
 		if deja:
 			continue
 		var g: GestesTravail = f.new()
@@ -454,15 +498,27 @@ func _brancher_gestes(o: Dictionary) -> GestesTravail:
 		g.voiture = voiture_de(o)
 		add_child(g)
 		g.commencer()
-		_gestes[o.id] = g
-		return g
-	return null
+		liste.append(g)
+		prises_ailleurs.append_array(prises)
+	if not liste.is_empty():
+		_gestes[o.id] = liste
+	return gestes_de(o)
 
 
 ## Pièces de l'ordre faites par des gestes détaillés (les boutons du panneau ne les proposent pas).
 func pieces_par_gestes(o: Dictionary) -> Array:
-	var g := gestes_de(o)
-	return (g.get_script() as GDScript).call("pieces_prises") if g else []
+	var l := []
+	for g: GestesTravail in familles_de(o):
+		l.append_array((g.get_script() as GDScript).call("pieces_prises"))
+	return l
+
+
+## Pièces neuves que les gestes ont déjà prises (inutile de les reprendre à l'étagère).
+func pieces_fournies(o: Dictionary) -> Array:
+	var l := []
+	for g: GestesTravail in familles_de(o):
+		l.append_array(g.pieces_fournies())
+	return l
 
 
 func piece_posee(o: Dictionary, id: String) -> void:
@@ -493,8 +549,7 @@ func blocage(o: Dictionary) -> Array:
 	var rem: Array = (o.rem as Dictionary).keys()
 	if not rem.is_empty():
 		l.append("une pièce est démontée (%s)" % ", ".join(rem.map(func(id: String) -> String: return PiecesAuto.nom(str(o.mdl), id).to_lower())))
-	var g := gestes_de(o)
-	if g:
+	for g: GestesTravail in familles_de(o):
 		l.append_array(g.blocage())
 	return l
 
@@ -519,9 +574,9 @@ func manque(o: Dictionary = {}) -> String:
 		o = ordre_courant()
 	if o.is_empty():
 		return ""
-	var g := gestes_de(o)
-	if g and g.manque() != "":
-		return g.manque()
+	for g: GestesTravail in familles_de(o):
+		if g.manque() != "":
+			return g.manque()
 	var restants: Array = (o.ordre as Array).filter(func(id: String) -> bool: return not o.done.has(id) and not o.parts[id].has("na"))
 	if not restants.is_empty():
 		return "Reste à remplacer : %s." % ", ".join(restants.map(func(id: String) -> String: return PiecesAuto.nom(str(o.mdl), id).to_lower()))
@@ -529,11 +584,15 @@ func manque(o: Dictionary = {}) -> String:
 
 
 func evaluer(o: Dictionary) -> Dictionary:
-	var g := gestes_de(o)
-	var ctx := {"ot": t_ouvert(), "malus": g.malus() if g else 0.0,
+	var malus := 0.0
+	var remarques := []
+	for g: GestesTravail in familles_de(o):
+		malus += g.malus()
+		remarques.append_array(g.remarques())
+	var ctx := {"ot": t_ouvert(), "malus": malus,
 		"pieces_rendues": func(id: String) -> bool: return id == "huile" or inventaire.trouver("usagee", id, str(o.id)) >= 0}
 	var ev := ReglesAtelier.evaluer(o, ctx)
-	ev["remarques"] = g.remarques() if g else []
+	ev["remarques"] = remarques
 	return ev
 
 
@@ -596,10 +655,9 @@ func rendre(o: Dictionary = {}) -> Dictionary:
 ## Le client reprend sa voiture et s'en va (rendue, ou reprise faute d'attente).
 func _faire_partir(o: Dictionary) -> void:
 	o.etat = "depart"
-	var g: GestesTravail = _gestes.get(o.id)
-	if g:
+	for g: GestesTravail in familles_de(o):
 		g.arreter()
-		_gestes.erase(o.id)
+	_gestes.erase(o.id)
 	jeu.interactions.retirer_par_nom("atelier:%s:" % o.id)
 	var s: Dictionary = _scene.get(o.id, {})
 	var v: Voiture = s.get("voiture")
@@ -665,9 +723,9 @@ func _raison_baisser(p: PontElevateur) -> String:
 			var z := str(Catalogues.piece(id).zone)
 			if z == "dessous" or z == "roue":
 				return "Une pièce est démontée sous la voiture."
-		var g := gestes_de(o)
-		if g and g.raison_baisser() != "":
-			return g.raison_baisser()
+		for g: GestesTravail in familles_de(o):
+			if g.raison_baisser() != "":
+				return g.raison_baisser()
 	return ""
 
 
@@ -683,7 +741,7 @@ func _process(delta: float) -> void:
 	_hud_t -= delta
 	if _hud_t <= 0.0:
 		_hud_t = 0.2
-		jeu.hud.regler_fiche(PanneauxAtelier.fiche(self))
+		jeu.hud.regler_fiche("" if Interface.bloque_le_jeu() else PanneauxAtelier.fiche(self))   # pas de fiche sous un panneau
 
 
 ## Une minute de jeu (js/41 onMinute, js/59 tick) : livraisons, patience des clients, arrivées.
@@ -964,12 +1022,11 @@ func besoins(zone: String) -> Array:
 	for o: Dictionary in _en_cours(zone):
 		if o.get("etat", "") != "travail" and o.get("etat", "") != "accueil":
 			continue
-		var g := gestes_de(o)
-		var deja_fourni: bool = g is GestesVidange and (g as GestesVidange).e.fournitures
+		var fournies := pieces_fournies(o)
 		for id: String in o.ordre:
 			if o.done.has(id) or o.parts[id].has("na") or prendre.has(id) or commander.has(id):
 				continue
-			if deja_fourni and (id == "huile" or id == "filtre_huile"):
+			if fournies.has(id):
 				continue
 			if inventaire.trouver("neuve", id) >= 0:
 				continue
@@ -981,6 +1038,36 @@ func besoins(zone: String) -> Array:
 			else:
 				commander.append(id)
 	return [prendre, commander]
+
+
+## Rapporte au stock les pièces neuves prises à l'étagère (js/41 putall) ; renvoie le nombre rangé.
+func rapporter_neuves(zone: String) -> int:
+	var n := 0
+	for i in range(inventaire.objets.size() - 1, -1, -1):
+		var it: Dictionary = inventaire.objets[i]
+		if it.k == "neuve" and it.get("src", "") == "etagere":
+			if stock.ajouter(zone, str(it.id)) != 1:
+				break
+			inventaire.retirer(i)
+			n += 1
+	return n
+
+
+## Range au stock les pièces achetées au magasin (js/41 rangeachat, garage à son compte) : le garage rembourse leur prix.
+func ranger_achats(zone: String) -> Array:
+	var n := 0
+	var rembourse := 0.0
+	for i in range(inventaire.objets.size() - 1, -1, -1):
+		var it: Dictionary = inventaire.objets[i]
+		if it.k == "neuve" and it.get("src", "") == "achat":
+			if stock.ajouter(zone, str(it.id)) != 1:
+				break
+			inventaire.retirer(i)
+			n += 1
+			rembourse += float(it.get("paye", 0.0))
+	# js/41 : remboursement au joueur par le compte du garage ; tant que le compte de la société (lot entreprise) n'existe
+	# pas, le compte du garage est l'argent du joueur : les deux mouvements s'annulent.
+	return [n, rembourse]
 
 
 func prendre_besoins(zone: String) -> int:
@@ -1084,11 +1171,11 @@ func travail_auto(o: Dictionary, rendre_aussi: bool = false) -> String:
 	if o.get("symp") is Dictionary and not ids.has(o.symp.c):
 		ids.append(o.symp.c)
 	ids = ids.filter(func(id: String) -> bool: return not o.done.has(id) and not o.parts[id].has("na"))
-	var g := gestes_de(o)
 	var par_gestes: Array = pieces_par_gestes(o)
+	var fournies := pieces_fournies(o)
 	# pièces : stock du garage, sinon commande et la voiture attend sa livraison
 	for id: String in ids:
-		if par_gestes.has(id) and g is GestesVidange and (g as GestesVidange).e.fournitures:
+		if fournies.has(id):
 			continue
 		if inventaire.trouver_a_monter(o, id, ordres) >= 0:
 			continue
@@ -1108,7 +1195,7 @@ func travail_auto(o: Dictionary, rendre_aussi: bool = false) -> String:
 		o.autoDiag = 1
 		avancer_minutes(20)
 		o.insp[o.symp.c] = 1
-	if g:
+	for g: GestesTravail in familles_de(o):
 		g.faire_tout()
 	for id: String in ids:
 		if o.done.has(id):
@@ -1167,8 +1254,11 @@ func ecrire() -> Dictionary:
 			continue
 		var p := pont_de(v)
 		scene[o.id] = {"x": v.physique.x, "z": v.physique.z, "ry": v.physique.ry, "pont": p.hauteur if p and p.voiture == v else -1.0}
-		if _gestes.has(o.id):
-			gestes[o.id] = (_gestes[o.id] as GestesTravail).ecrire()
+		var par_famille := {}
+		for g: GestesTravail in familles_de(o):
+			par_famille[(g.get_script() as GDScript).get_global_name()] = g.ecrire()
+		if not par_famille.is_empty():
+			gestes[o.id] = par_famille
 	return {"v": 2, "ordres": ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart").duplicate(true),
 		"file": file.duplicate(true), "seq": seq, "prochain": prochain.duplicate(), "stats": stats.duplicate(), "hist": hist.duplicate(true),
 		"xp": xp.duplicate(), "rep": reputation, "vidange_vue": vidange_vue, "inventaire": inventaire.ecrire(), "stock": stock.ecrire(),
@@ -1177,7 +1267,8 @@ func ecrire() -> Dictionary:
 
 func _vider() -> void:
 	for id: String in _gestes:
-		(_gestes[id] as GestesTravail).arreter()
+		for g: GestesTravail in _gestes[id]:
+			g.arreter()
 	_gestes.clear()
 	for o: Dictionary in ordres:
 		var s: Dictionary = _scene.get(o.id, {})
@@ -1232,6 +1323,7 @@ func _restaurer(o: Dictionary, sc: Dictionary, gestes: Dictionary) -> void:
 	v.name = "VoitureClient_" + str(o.id)
 	v.nom_affiche = "%s de %s" % [nom_voiture(o), o.client]
 	v.verrouillee = o.etat != "travail"
+	_modele(v, o)
 	_scene[o.id] = {"voiture": v, "client": null, "conducteur": null}
 	PointsAtelier.points_de_voiture(self, o, v)
 	if float(sc.get("pont", -1.0)) > 0.0:
@@ -1240,9 +1332,13 @@ func _restaurer(o: Dictionary, sc: Dictionary, gestes: Dictionary) -> void:
 				p.regler_hauteur(float(sc.pont), v)
 				break
 	if o.etat == "travail":
-		var ge := _brancher_gestes(o)
-		if ge and not gestes.is_empty():
-			ge.lire(gestes)
+		_brancher_gestes(o)
+		for ge: GestesTravail in familles_de(o):
+			var nom := (ge.get_script() as GDScript).get_global_name()
+			if gestes.has(nom):
+				ge.lire(gestes[nom])
+			elif gestes.has("phase") and ge is GestesVidange:   # sauvegarde de la 1re livraison, ou du prototype : l'état de la vidange
+				ge.lire(gestes)
 	var cl := Personnage.new()
 	cl.name = "Client_" + str(o.id)
 	cl.construire(Color(0.35, 0.4, 0.55), Color(0.15, 0.17, 0.22))

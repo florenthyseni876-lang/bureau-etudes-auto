@@ -21,6 +21,11 @@ func tests() -> Array:
 		["Plaquettes avant par les panneaux, du comptoir à la facture", _test_plaquettes],
 		["Travail automatique, file d'attente, client impatient", _test_auto],
 		["Sauvegarde de l'atelier : ordres, stock, inventaire", _test_sauvegarde],
+		["Diagnostic, valise, magasin, outils, ferraille (scénario web 12)", _test_scenario_12],
+		["Stock par les panneaux : étagère, ordinateur, patron, livraison (scénario web 43)", _test_scenario_43],
+		["Les garages de la ville : clientèle, taux, stock et paie par zone", _test_garages],
+		["Garage du Coin à sa place web : deux ponts", _test_deux_ponts],
+		["Touches H (guide) et J (travail automatique), à pied", _test_touches],
 	]
 
 
@@ -599,3 +604,241 @@ func _test_sauvegarde() -> Array:
 	return [ok, "ordre %s relu (%s, %s, capot ouvert : %s) ; voiture remise en scène : %s ; freinage niveau %d ; réputation %s ; stock d'huile %d ; commande en cours : %d ; inventaire : %d plaquettes" % [
 		o2.get("id", "?"), o2.get("nom", "?"), o2.get("marque", "") + " " + str(o2.get("modele", "")), int(o2.get("st", {}).get("capot", 0)) == 1, a2.voiture_de(o2) != null,
 		a2.niveau("freinage"), String.num(a2.reputation, 1), a2.stock.qte("garage1", "huile"), a2.stock.en_commande("garage1", "disq_av"), a2.inventaire.nombre("neuve", "plaq_av")]]
+
+
+## Emploi du catalogue (emplois.json) au format de Atelier.employeur().
+func _emploi(id: String) -> Dictionary:
+	var m := Catalogues.emploi(id)
+	return {"id": id, "nom": str(m.nom), "lieu": str(m.lieu), "zone": m.zone, "part": float(m.part), "paie": str(m.paie),
+		"niveauxAutorises": int(m.niv), "net": bool(m.get("net", false))}
+
+
+## Scénario web 12 (suite) : une panne de feu arrière, réparée d'abord avec la mauvaise pièce (le client ne paie rien,
+## 1★), puis avec la bonne ; valise (batterie faible) ; achat au magasin, outil, ferraille.
+func _test_scenario_12() -> Array:
+	var a := jeu.atelier
+	a.gestes_detailles = false
+	a.stats.rendues = 5
+	Partie.argent = 1000.0
+	var o := a.faire_venir_client(true, {"symp": "feu", "rend": false})
+	a.accepter(o)
+	a.inventaire.objets.clear()
+	a.inventaire.ajouter({"k": "neuve", "id": "essuie", "src": "etagere"})
+	a.inventaire.ajouter({"k": "neuve", "id": "ampoules", "src": "etagere"})
+	var panneau := PanneauxAtelier.point(a, o, "cabine")
+	var cabine_ok := panneau.titre.begins_with("Habitacle")
+	Interface.fermer_tout()
+	var r1 := a.demonter(o, "essuie") + a.monter(o, "essuie")
+	var ev1 := a.evaluer(o)
+	PanneauxAtelier.rendre(a, o)
+	var avertit := false
+	for b: Button in _panneau().boutons():
+		avertit = avertit or b.text == "Rendre les clés"
+	var texte := ""
+	for n: Node in _panneau().find_children("*", "RichTextLabel", true, false):
+		texte += (n as RichTextLabel).get_parsed_text()
+	Interface.fermer_tout()
+	var mauvais: bool = r1 == "" and ev1.nonResolu and int(ev1.note) == 1 and float(ev1.facture) == 0.0 and texte.contains("n'est pas réparée")
+	var r2 := a.demonter(o, "ampoules") + a.monter(o, "ampoules")
+	var job := a.rendre(o)
+	var bon: bool = r2 == "" and bool(job.get("resolu", false)) and int(job.get("note", 0)) >= 3 and float(job.competences.get("diagnostic", 0.0)) > 0.0
+	# valise de diagnostic : à acheter, électricité niveau 2
+	var o2 := a.faire_venir_client(true, {"symp": "sifflet"} if not ReglesAtelier.symptome("sifflet").is_empty() else {"tpl": "cr_acc"})
+	a.accepter(o2)
+	var sans_valise := a.lire_valise(o2)
+	var argent0 := Partie.argent
+	var achat_valise := a.acheter_outil("valise")
+	a.xp["electricite"] = 60.0
+	o2.parts.courroie_acc.u = 30
+	o2.parts.batterie.u = 90
+	var lu := a.lire_valise(o2)
+	var batterie_faible: bool = lu == "" and (o2.codes as Array).any(func(t: String) -> bool: return t.contains("batterie faible"))
+	var valise_ok: bool = sans_valise.contains("valise") and achat_valise == "" and _egal(argent0 - Partie.argent, 220.0) and batterie_faible
+	# magasin et outils
+	var m0 := Partie.argent
+	var achat := a.acheter_piece("disq_av")
+	var magasin_ok: bool = achat == "" and _egal(m0 - Partie.argent, 110.0) and a.inventaire.trouver("neuve", "disq_av") >= 0
+	var dyn := a.acheter_outil("cle_dyn") == "" and a.inventaire.a_outil("cle_dyn")
+	# ferraille : les pièces usagées déposées
+	a.inventaire.ajouter({"k": "usagee", "id": "disq_av", "u": 85, "job": "ancien"})
+	var f0 := Partie.argent
+	var gain := a.vendre_ferraille()
+	var ferraille_ok := gain > 0.0 and _egal(Partie.argent - f0, gain) and a.inventaire.nombre("usagee") == 0
+	# carnet
+	var carnet := PanneauxAtelier.carnet(a)
+	var carnet_ok := carnet.nombre_onglets() == 3
+	Interface.fermer_tout()
+	var ok := cabine_ok and mauvais and not avertit == false and bon and valise_ok and magasin_ok and dyn and ferraille_ok and carnet_ok
+	return [ok, "feu arrière : essuie-glaces changés à la place → « %s », %d★, facture %s ; ampoule changée → résolu, %d★, diagnostic +%d ; valise refusée sans l'outil, achetée 220 € : %s ; disques achetés 110 € : %s ; clé dynamométrique : %s ; ferraille %s ; carnet : %d onglets" % [
+		"panne non réparée" if mauvais else "?", int(ev1.note), Partie.euros(float(ev1.facture)), int(job.get("note", 0)), int(job.get("competences", {}).get("diagnostic", 0)),
+		" · ".join(o2.codes) if o2.codes is Array else "-", magasin_ok, dyn, Partie.euros(gain), carnet.nombre_onglets()]]
+
+
+func _test_scenario_43() -> Array:
+	var a := jeu.atelier
+	a.gestes_detailles = false
+	var z := "garage1"
+	a.inventaire.objets.clear()
+	# 1. étagère : quantités, « Prendre » retire du stock ; en rupture, le bouton est grisé
+	var q0 := a.stock.qte(z, "huile")
+	var p := PanneauxAtelier.etagere(a, z)
+	p.choisir_onglet(1)
+	var pris := p.appuyer("Prendre") and a.stock.qte(z, "huile") == q0 - 1 and a.inventaire.trouver("neuve", "huile") >= 0
+	Interface.fermer_tout()
+	a.stock.prendre(z, "huile", a.stock.qte(z, "huile"))
+	p = PanneauxAtelier.etagere(a, z)
+	p.choisir_onglet(1)
+	await _images(1)
+	var rupture := false
+	for b: Button in p.boutons():
+		if b.text == "En rupture":
+			rupture = b.disabled
+			break
+	Interface.fermer_tout()
+	# 2. ordinateur : l'employeur paie, livraison demain à 9 h
+	var argent0 := Partie.argent
+	p = PanneauxAtelier.ordinateur(a, z, {"embrayage": 1}, "next")
+	var commande := p.appuyer("Commander")
+	Interface.fermer_tout()
+	var cmds := a.stock.commandes(z)
+	var emp_ok: bool = commande and cmds.size() == 1 and int(cmds[0].items.embrayage) == 1 and float(cmds[0].cout) == 0.0 \
+		and StockAtelier.texte_echeance(int(cmds[0].due), a.t_abs()).begins_with("demain à 9 h") and Partie.argent == argent0
+	var e0 := a.stock.qte(z, "embrayage")
+	a.stock.livrer(float(cmds[0].due))
+	var livre := a.stock.qte(z, "embrayage") == e0 + 1 and a.stock.commandes(z).is_empty()
+	# 3. patron : le compte du garage paie, express possible
+	a.fournisseur_employeur = func() -> Dictionary: return _emploi("patron")
+	Partie.argent = 5000.0
+	var r := a.commander(z, {"huile": 2}, "express")
+	var patron_ok: bool = r.ok and r.ord.mode == "express" and float(r.ord.cout) > 18.0 and _egal(5000.0 - Partie.argent, float(r.ord.cout))
+	# 4. ce qu'on achète au magasin se range au stock
+	var fa := a.stock.qte(z, "filtre_air")
+	a.inventaire.ajouter({"k": "neuve", "id": "filtre_air", "src": "achat", "paye": 18.0})
+	p = PanneauxAtelier.etagere(a, z)
+	var range_ok := p.appuyer("Ranger mes pièces achetées (1)") and a.stock.qte(z, "filtre_air") == fa + 1
+	Interface.fermer_tout()
+	# 5. travail automatique : la pièce manquante est commandée à l'arrivée, la voiture attend sa livraison
+	a.fournisseur_employeur = Callable()
+	for c: Dictionary in a.stock.cmd.duplicate():
+		a.stock.cmd.erase(c)
+	a.stock.prendre(z, "embrayage", a.stock.qte(z, "embrayage"))
+	a.xp["transmission"] = 5000.0
+	a.inventaire.outils["cle_dyn"] = 1
+	var o := a.faire_venir_client(true, {"travaux": ["embrayage"], "mdl": "clio4"})
+	var commande_arrivee := a.stock.en_commande(z, "embrayage") == 1
+	var r1 := a.travail_auto(o, false)
+	var attend: bool = r1.contains("livraison") and not o.done.has("embrayage") and int(o.get("attendLivraison", -1)) > 0
+	a.stock.livrer(float(a.stock.commandes(z)[0].due) if not a.stock.commandes(z).is_empty() else a.t_abs())
+	var r2 := a.travail_auto(o, false)
+	var fait: bool = r2 == "" and o.done.has("embrayage")
+	var ok: bool = pris and rupture and emp_ok and livre and patron_ok and range_ok and commande_arrivee and attend and fait
+	return [ok, "étagère : prendre retire du stock (%s), rupture grisée (%s) ; ordinateur : embrayage commandé par l'employeur, gratuit, demain à 9 h (%s), livré au stock (%s) ; patron : express %s payé par le compte (%s) ; achat rangé au stock (%s) ; travail auto : embrayage commandé à l'arrivée (%s), voiture en attente (« %s »), fait après la livraison (%s)" % [
+		pris, rupture, emp_ok, livre, Partie.euros(float(r.get("ord", {}).get("cout", 0.0))), patron_ok, range_ok, commande_arrivee, r1.left(60), fait]]
+
+
+## Tous les garages de la ville (lot monde, Garage.par_zone) sont enregistrés dans l'atelier. Employé dans chacun, un
+## client y arrive avec la clientèle (js/41 MODELS, Garage du Coin par défaut), le taux horaire et le stock de ce garage ;
+## chez Ventoux, la paie est de 50 % de la main-d'œuvre.
+func _test_garages() -> Array:
+	var a := jeu.atelier
+	a.gestes_detailles = false
+	a.xp = {"entretien": 2000.0, "freinage": 2000.0}
+	var ecarts: Array[String] = []
+	var vus: Array[String] = []
+	var clienteles: Dictionary = Catalogues.donnees("travaux").modeles_clients
+	for id: String in Garage.par_zone:
+		if not id.begins_with("garage"):
+			continue
+		var g: GarageAtelier = a.garages.get(id)
+		if g == null or g.ponts.is_empty() or g.ponts[0] != Garage.de_zone(id).ponts[0]:
+			ecarts.append("%s non enregistré" % id)
+			continue
+		var gid := id
+		a.fournisseur_employeur = func() -> Dictionary:
+			var e := _emploi("ventoux") if gid == "garage2" else _emploi("meca")
+			e.zone = gid
+			return e
+		var o := a.faire_venir_client(true, {"tpl": "vidange"})
+		var pool: Array = clienteles.get(id, []) if not (clienteles.get(id, []) as Array).is_empty() else clienteles.garage1
+		if o.is_empty() or o.zone != id or not _egal(float(o.taux), Catalogues.taux_horaire(id)) or not pool.map(func(m: Array) -> String: return str(m[3])).has(str(o.mdl)):
+			ecarts.append("%s : client %s" % [id, o.get("mdl", "?")])
+			continue
+		vus.append("%s %s €/h %s" % [id, int(o.taux), o.mdl])
+		if id == "garage2":
+			a.accepter(o)
+			for pid: String in o.ordre:
+				o.done[pid] = 1
+			o.promis = 1e9
+			var job := a.rendre(o)
+			if job.is_empty() or not _egal(float(job.part), ReglesAtelier.rond(float(job.mainOeuvre) * 0.5)) or int(job.partPct) != 50:
+				ecarts.append("garage2 : paie %s" % job.get("part", "?"))
+		else:
+			a._faire_partir(o)
+			a._fin_client(o)
+		Interface.fermer_tout()
+	a.fournisseur_employeur = Callable()
+	var stock_ok := a.stock.capacite("garage2") == 150 and a.stock.qte("garage2", "courroie_dist") >= 1 and a.stock.qte("garage1", "courroie_dist") == 0
+	return [ecarts.is_empty() and vus.size() >= 7 and stock_ok, "%d garages : %s ; stock de Ventoux 150 places avec pièces rares : %s ; paie Ventoux 50 %% ; écarts : %s" % [
+		vus.size(), " · ".join(vus), stock_ok, "aucun" if ecarts.is_empty() else "; ".join(ecarts)]]
+
+
+## Le Garage du Coin à sa place web a deux ponts : une 2e voiture se monte et se lève sur le 2e pont, et l'atelier y
+## travaille (point « dessous », roues, panneau) comme sur le premier.
+func _test_deux_ponts() -> Array:
+	var a := jeu.atelier
+	a.gestes_detailles = false
+	a.xp = {"freinage": 60.0}
+	var g: GarageAtelier = a.garages.garage1
+	var deux := g.ponts.size() == 2 and g.capacite == 2
+	var o1 := a.faire_venir_client(true, {"tpl": "essuie"})
+	var o2 := a.faire_venir_client(true, {"tpl": "plaq_av", "mdl": "p208"})
+	a.accepter(o1)
+	a.accepter(o2)
+	var places_ok := a.voiture_de(o1).global_position.distance_to(a.voiture_de(o2).global_position) > 2.0
+	var v := a.voiture_de(o2)
+	jeu.pieton.placer(v.global_position + v.global_transform.basis.x * 1.4, 0.0)
+	await _images(2)
+	await _appuyer("voiture")
+	var chemin: Array[Vector3] = []
+	chemin.assign(jeu.garage.chemin_vers_pont(1))
+	# la voiture part de l'entrée du chemin, dans l'axe (depuis sa place de la cour, le joueur fait ce créneau lui-même)
+	var d0 := chemin[1] - chemin[0]
+	v.placer(chemin[0], atan2(d0.x, d0.z))
+	await _images(5)
+	await _conduire(v, chemin)
+	await _images(20)
+	var pont := g.ponts[1]
+	var en_place := pont.voiture_en_place() == v and a.pont_de(v) == pont
+	await _appuyer("voiture")
+	var r := a.basculer_pont(o2)
+	await _images(int(6.0 * 60))
+	var leve := a.leve(o2) and r == ""
+	var r2 := a.basculer_roues(o2, "av") + a.demonter(o2, "plaq_av")
+	var travail: bool = r2 == "" and o2.rem.has("plaq_av")
+	var bloque := pont.raison_baisser() != ""
+	var ok: bool = deux and places_ok and en_place and leve and travail and bloque
+	return [ok, "Garage du Coin : %d ponts, %d voitures à la fois ; 2 voitures garées à des places différentes : %s ; Peugeot 208 conduite sur le pont 2 : %s ; levée : %s ; roues déposées et plaquettes démontées : %s ; pont bloqué tant qu'une pièce est démontée : %s" % [
+		g.ponts.size(), g.capacite, places_ok, en_place, leve, travail, bloque]]
+
+
+func _test_touches() -> Array:
+	var a := jeu.atelier
+	jeu.voiture.placer(Vector3(-20.0, 0, Ville.VOIE), PI * 0.5)
+	await _appuyer("voiture")
+	await _appuyer("guide")
+	var guide := _panneau() != null and _panneau().titre == "Guide du mécanicien"
+	Interface.fermer_tout()
+	await _images(2)
+	await _appuyer("travail_auto")
+	var garage := _panneau() != null and _panneau().titre == "Travail automatique" and _panneau().boutons().any(func(b: Button) -> bool: return b.text == "Toutes les voitures")
+	Interface.fermer_tout()
+	var o := a.faire_venir_client(true, {"tpl": "essuie"})
+	a.accepter(o)
+	var v := a.voiture_de(o)
+	jeu.pieton.placer(v.global_position + v.global_transform.basis.x * 1.6, 0.0)
+	await _images(3)
+	await _appuyer("travail_auto")
+	var voiture := _panneau() != null and _panneau().titre == "Travail automatique" and _panneau().boutons().any(func(b: Button) -> bool: return b.text == "Faire ce travail")
+	Interface.fermer_tout()
+	return [guide and garage and voiture, "%s : guide %s ; %s loin des voitures : mode « toutes les voitures » %s ; près de la voiture : « Faire ce travail » %s" % [
+		Reglages.nom_touche("guide"), guide, Reglages.nom_touche("travail_auto"), garage, voiture]]

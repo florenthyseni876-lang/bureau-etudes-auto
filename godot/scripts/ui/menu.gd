@@ -206,7 +206,11 @@ func _sur_reglages() -> void:
 
 func _maj_touches() -> void:
 	for action: String in _boutons_touches:
-		(_boutons_touches[action] as Button).text = Reglages.nom_touche(action)
+		var texte := Reglages.nom_touche(action)
+		var conflits := Reglages.conflits(action)
+		if not conflits.is_empty():
+			texte += "  ⚠ aussi : " + ", ".join(conflits.map(func(a: String) -> String: return str(Reglages.ACTIONS[a][0])))
+		(_boutons_touches[action] as Button).text = texte
 
 
 func _montrer_reglages(oui: bool) -> void:

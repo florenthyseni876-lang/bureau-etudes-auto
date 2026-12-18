@@ -5,7 +5,7 @@ extends RefCounted
 ## de PanneauxAtelier. Noms : « atelier:<garage>:<point> » et « atelier:<ordre>:<point> ».
 
 
-static func points_du_garage(a: Atelier, g: GarageAtelier) -> void:
+static func points_du_garage(a: Atelier, g: GarageAtelier, avec_comptoir: bool = true) -> void:
 	var inter := a.jeu.interactions
 	var z := g.id
 	var accueil := func() -> Dictionary:
@@ -40,7 +40,8 @@ static func points_du_garage(a: Atelier, g: GarageAtelier) -> void:
 		return ""
 	i_comptoir.rayon = 0.6
 	i_comptoir.portee = 3.0
-	inter.ajouter(i_comptoir)
+	if avec_comptoir:
+		inter.ajouter(i_comptoir)
 	# ── étagère : le stock du garage ──
 	if g.etagere:
 		var i_etagere := Interactif.creer("atelier:%s:etagere" % z, g.etagere, func() -> String:

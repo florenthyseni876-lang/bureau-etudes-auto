@@ -168,7 +168,7 @@ func monter(v: Voiture) -> void:
 	pieton.visible = false
 	pieton.process_mode = Node.PROCESS_MODE_DISABLED
 	camera.voiture = v
-	camera.changer_mode("poursuite" if camera.mode != "interieur" else "interieur")
+	camera.changer_mode(camera.mode if camera.mode in CameraJeu.VUES else "poursuite")
 	bruitages.jouer("portiere")
 	Partie.emettre("joueur:monte", {"voiture": v})
 
@@ -277,7 +277,7 @@ func _process(delta: float) -> void:
 		if Input.is_action_just_pressed("performances"):
 			Reglages.modifier("afficher_performances", not Reglages.afficher_performances)
 		if Input.is_action_just_pressed("vue") and mode == "volant":
-			camera.changer_mode("interieur" if camera.mode == "poursuite" else "poursuite")
+			camera.vue_suivante()
 	# interactions à pied
 	_action_hud = interactions.mettre_a_jour(pieton.tete.global_position, pieton.direction_regard(), delta, mode == "pieton" and not get_tree().paused and not Interface.bloque_le_jeu())
 	_mettre_a_jour_hud()

@@ -53,8 +53,13 @@ func _plan_garage_interieur() -> void:
 	jeu.voiture.placer(_pont().global_position, _cap_pont())
 	await _attendre(2)
 	jeu.descendre()
-	jeu.pieton.placer(Vector3(34.5, 0, -18.0), PI)
-	jeu.pieton.regarder(Vector3(27.0, 1.2, -28.0))
+	# près de la porte, regard vers le fond de l'atelier (repère du garage du lot monde : v croît vers le fond)
+	var g := jeu.garage
+	var fond := (g.W(0, 1) - g.W(0, 0)).normalized()
+	var cote := Vector3(fond.z, 0, -fond.x)
+	var p := _pont().global_position - fond * 6.5 + cote * 2.5
+	jeu.pieton.placer(Vector3(p.x, 0, p.z), 0.0)
+	jeu.pieton.regarder(_pont().global_position + fond * 4.0 - cote * 2.0 + Vector3(0, 1.2, 0))
 
 
 ## Pont levé, voiture en l'air, le joueur à côté de la colonne, regard vers le dessous de caisse.
@@ -77,8 +82,12 @@ func _plan_client_comptoir() -> void:
 	a.client.chemin.clear()
 	jeu.voiture.placer(Vector3(10.0, 0, Ville.VOIE), PI * 0.5)
 	await _a_pied()
-	jeu.pieton.placer(jeu.garage.comptoir.global_position + Vector3(-0.2, -jeu.garage.comptoir.global_position.y, -2.0), 0.0)
-	jeu.pieton.regarder(jeu.garage.comptoir.global_position)
+	# derrière le comptoir, face au client
+	var c := jeu.garage.comptoir.global_position
+	var vers_employe := Vector3(c.x - jeu.garage.place_client.x, 0, c.z - jeu.garage.place_client.z).normalized()
+	var p := c + vers_employe * 1.3
+	jeu.pieton.placer(Vector3(p.x, 0, p.z), 0.0)
+	jeu.pieton.regarder(jeu.garage.place_client + Vector3(0, 1.45, 0))
 
 
 ## Le panneau du comptoir : la demande du client et le devis.
@@ -123,7 +132,7 @@ func _plan_remplissage() -> void:
 	await _attendre(12)
 	var pr: Node3D = (a.gestes_de(o) as GestesVidange).point("remplissage")
 	var avant := a.voiture_de(o).global_transform.basis.z
-	var p := pr.global_position + avant * 1.55 + a.voiture_de(o).global_transform.basis.x * 0.3
+	var p := pr.global_position + avant * 2.0 + a.voiture_de(o).global_transform.basis.x * 0.6
 	jeu.pieton.placer(Vector3(p.x, 0, p.z), 0.0)
 	await _attendre(2)
 	jeu.pieton.regarder(pr.global_position)

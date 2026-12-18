@@ -41,6 +41,15 @@ const ACTIONS := {
 	"onglet_suivant": ["Onglet suivant", [KEY_PAGEDOWN], [JOY_BUTTON_RIGHT_SHOULDER], []],
 	"onglet_precedent": ["Onglet précédent", [KEY_PAGEUP], [JOY_BUTTON_LEFT_SHOULDER], []],
 }
+## Contexte de chaque action : « volant » (au volant), « pieton » (à pied), « panneau » (panneau ouvert) ; absente = partout.
+## Deux actions peuvent partager une touche si leurs contextes ne se recouvrent pas (H : klaxon au volant, guide à pied ;
+## Maj : courir à pied, monter un rapport au volant) : le menu ne signale alors pas de conflit.
+const CONTEXTES := {
+	"accelerer": "volant", "freiner": "volant", "frein_main": "volant", "vue": "volant", "klaxon": "volant",
+	"rapport_plus": "volant", "rapport_moins": "volant",
+	"courir": "pieton", "guide": "pieton", "travail_auto": "pieton",
+	"onglet_suivant": "panneau", "onglet_precedent": "panneau",
+}
 ## Actions que le joueur peut réattribuer dans le menu (touche principale).
 const ACTIONS_MODIFIABLES := ["avancer", "reculer", "gauche", "droite", "frein_main", "interagir", "voiture", "vue", "courir", "klaxon", "rapport_plus", "rapport_moins", "travail_auto", "guide", "carnet"]
 
@@ -147,6 +156,41 @@ func changer_touche(action: String, physical_keycode: int) -> void:
 	appliquer_touches()
 	enregistrer()
 	change.emit()
+
+
+## Touche physique principale d'une action (celle du joueur, sinon celle par défaut ; 0 si aucune).
+func touche(action: String) -> int:
+	var def: Array = ACTIONS.get(action, [])
+	if def.is_empty() or def[1].is_empty():
+		return 0
+	return int(touches.get(action, def[1][0]))
+
+
+## Contexte d'une action (« volant », « pieton », « panneau » ou « partout »).
+func contexte(action: String) -> String:
+	return str(CONTEXTES.get(action, "partout"))
+
+
+## Vrai si l'action peut servir dans ce contexte (« volant » ou « pieton »).
+func active_en(action: String, ctx: String) -> bool:
+	var c := contexte(action)
+	return c == "partout" or c == ctx
+
+
+## Actions qui partagent la touche principale de `action` dans un contexte commun (vrais conflits).
+func conflits(action: String) -> Array[String]:
+	var res: Array[String] = []
+	var k := touche(action)
+	if k == 0:
+		return res
+	var c := contexte(action)
+	for autre: String in ACTIONS:
+		if autre == action or touche(autre) != k:
+			continue
+		var c2 := contexte(autre)
+		if c == "partout" or c2 == "partout" or c == c2:
+			res.append(autre)
+	return res
 
 
 func reinitialiser_touches() -> void:

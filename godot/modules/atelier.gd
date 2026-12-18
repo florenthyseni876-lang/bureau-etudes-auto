@@ -14,3 +14,18 @@ func brancher() -> void:
 	a.jeu = jeu
 	jeu.atelier = a
 	jeu.add_child(a)
+
+
+## Touches de l'atelier (js/55 J, js/50 H) : à pied seulement (H est aussi le klaxon au volant).
+func _process(_delta: float) -> void:
+	var a := jeu.atelier
+	if a == null or get_tree().paused or Interface.bloque_le_jeu() or jeu.mode != "pieton":
+		return
+	if Input.is_action_just_pressed("guide"):
+		GuideAtelier.ouvrir(a)
+	elif Input.is_action_just_pressed("travail_auto"):
+		var o := PanneauxAtelier._ordre_proche(a)
+		if o.is_empty():
+			PanneauxAtelier.auto_garage(a)
+		else:
+			PanneauxAtelier.auto(a, o)

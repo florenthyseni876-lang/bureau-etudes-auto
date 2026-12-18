@@ -9,10 +9,12 @@ func tests() -> Array:
 		["Diamètre de braquage", _test_braquage],
 		["Coût de la logique par image", _test_cout_logique],
 		["Descendre, marcher, remonter (F)", _test_monter_descendre],
-		["Recette : 0-100 et vmax de 10 modèles à ±5 % du web", _test_recette_modeles],
+		["Recette : 0-100, vmax, freinage, braquage à ±5 % du web", _test_recette_modeles],
 		["Pannes : mode dégradé sans calage", _test_mode_degrade],
 		["Boîte manuelle séquentielle (option)", _test_boite_manuelle],
 		["Choc entre deux voitures", _test_choc_voitures],
+		["Ressenti : roulis, crissement, traces de pneus", _test_ressenti],
+		["Sensation de vitesse : caméra, vues (C), lignes", _test_sensation_vitesse],
 	]
 
 
@@ -45,14 +47,20 @@ func _test_recette_modeles() -> Array:
 	v.commande_externe = {}
 	# hors scène : les 66 modèles
 	var pire_66 := 0.0
+	var pire_frein := 0.0
+	var pire_rayon := 0.0
 	for w: Dictionary in Catalogues.donnees("performances_web").get("performances", []):
 		var perf := PhysiqueVoiture.creer(Catalogues.fiche_physique(w.id)).performances()
 		pire_66 = maxf(pire_66, maxf(absf(perf.t100 / float(w.t100) - 1.0), absf(perf.vmax / float(w.vmax) - 1.0)))
+		var frein := PhysiqueVoiture.creer(Catalogues.fiche_physique(w.id)).simuler_freinage(100.0 / 3.6)
+		var rayon := PhysiqueVoiture.creer(Catalogues.fiche_physique(w.id)).simuler_rayon(5.0 / 3.6)
+		pire_frein = maxf(pire_frein, absf(frein / float(w.freinage_100) - 1.0))
+		pire_rayon = maxf(pire_rayon, absf(rayon / float(w.rayon_5kmh) - 1.0))
 	v.changer_modele("compacte")
 	v.placer(Vector3(-150.0, 0, Ville.VOIE), PI * 0.5)
-	ok = ok and pire <= 0.05 and pire_66 <= 0.05
-	return [ok, "pire écart en scène %.1f %% (%s) ; hors scène, pire écart sur les 66 modèles %.1f %%" % [
-		pire * 100.0, ", ".join(lignes), pire_66 * 100.0]]
+	ok = ok and pire <= 0.05 and pire_66 <= 0.05 and pire_frein <= 0.05 and pire_rayon <= 0.05
+	return [ok, "pire écart en scène %.1f %% (%s) ; hors scène, sur les 66 modèles : 0-100 et vmax %.1f %%, freinage 100-0 %.1f %%, rayon à 5 km/h %.1f %%" % [
+		pire * 100.0, ", ".join(lignes), pire_66 * 100.0, pire_frein * 100.0, pire_rayon * 100.0]]
 
 
 ## Chaque panne plafonne la vitesse (js/63b) sans jamais couper le moteur ; réparée, la voiture retrouve sa vitesse.
@@ -118,14 +126,14 @@ func _test_freinage() -> Array:
 	return [ok, "100-0 km/h en %.1f m et %.1f s (attendu 34 à 50 m)" % [d, t]]
 
 
-## Volant à fond à 10 km/h, hors des rues (espace dégagé) : diamètre du cercle décrit par le centre de la voiture
+## Volant à fond à 10 km/h, au carrefour central de la ville web (espace dégagé : le cercle tient dans la chaussée) : diamètre du cercle décrit par le centre de la voiture
 
 
-## Volant à fond à 10 km/h, hors des rues (espace dégagé) : diamètre du cercle décrit par le centre de la voiture
+## Volant à fond à 10 km/h, au carrefour central de la ville web (espace dégagé : le cercle tient dans la chaussée) : diamètre du cercle décrit par le centre de la voiture
 ## et diamètre « entre trottoirs » (roue avant extérieure), comme sur les fiches techniques.
 func _test_braquage() -> Array:
 	var v := jeu.voiture
-	v.placer(Vector3(-60.0, 0, 140.0), PI * 0.5)
+	v.placer(Vector3(0.0, 0, 5.0), PI * 0.5)
 	v.physique.u = 10.0 / 3.6
 	v.commande_externe = {"gaz": 0.0, "volant": -1.0}
 	var points: Array[Vector2] = []
@@ -287,3 +295,63 @@ func _test_choc_voitures() -> Array:
 	v.placer(Vector3(-150.0, 0, Ville.VOIE), PI * 0.5)
 	await _images(2)
 	return [ok, detail]
+
+
+## js/40s : en virage serré à 70 km/h sans aides, la caisse prend du roulis vers l'extérieur, les pneus crissent
+## (glissement > 0,72) et laissent des traces au sol.
+func _test_ressenti() -> Array:
+	var v := jeu.voiture
+	var module := jeu.get_node("ModuleConduite")
+	var traces: TracesPneus = module.traces
+	var avant := traces.posees
+	v.placer(Vector3(-150.0, 0, Ville.VOIE), PI * 0.5)
+	await _images(2)
+	v.physique.u = 70.0 / 3.6
+	v.commande_externe = {"gaz": 1.0, "volant": 1.0, "aides": false}
+	var roulis_max := 0.0
+	var crisse_max := 0.0
+	var glisse_max := 0.0
+	for i in 90:
+		await _images(1)
+		roulis_max = maxf(roulis_max, absf(v.carrosserie.suspendu.rotation.z))
+		crisse_max = maxf(crisse_max, v.son.crissement)
+		glisse_max = maxf(glisse_max, v.physique.slip)
+	v.commande_externe = {"gaz": -1.0, "volant": 0.0}
+	await _images(120)
+	v.commande_externe = {}
+	var nb := traces.posees - avant
+	v.placer(Vector3(-150.0, 0, Ville.VOIE), PI * 0.5)
+	var ok := roulis_max > 0.01 and glisse_max > 0.9 and crisse_max > 0.05 and nb > 4
+	return [ok, "roulis maxi %.1f° ; glissement maxi %.2f ; crissement %.2f ; %d traces posées" % [
+		rad_to_deg(roulis_max), glisse_max, crisse_max, nb]]
+
+
+## js/40v : à 200 km/h la caméra de poursuite recule, s'abaisse, élargit le champ (64° → ≈ 80°), tremble ; les lignes de
+## vitesse apparaissent ; C passe poursuite → capot → intérieur → poursuite.
+func _test_sensation_vitesse() -> Array:
+	var v := jeu.voiture
+	var cam := jeu.camera
+	cam.changer_mode("poursuite")
+	v.placer(Vector3(-150.0, 0, Ville.VOIE), PI * 0.5)
+	await _images(60)
+	var fov_arret := cam.fov
+	var h_arret := cam.global_position.y
+	var module := jeu.get_node("ModuleConduite")
+	for i in 90:
+		v.physique.u = 200.0 / 3.6
+		v.physique.placer(-150.0 + i * 0.1, Ville.VOIE, PI * 0.5)
+		v.physique.u = 200.0 / 3.6
+		await _images(1)
+	var fov_vite := cam.fov
+	var h_vite := cam.global_position.y - v.global_position.y
+	var tremble := cam.tremblement
+	var lignes: float = module.lignes.intensite
+	v.physique.u = 0.0
+	var vues: Array[String] = []
+	for i in 3:
+		await _appuyer("vue")
+		vues.append(cam.mode)
+	var ok := fov_arret < 66.0 and fov_vite > 76.0 and h_vite < h_arret - 0.3 and tremble > 0.005 and lignes > 0.5 \
+		and vues == ["capot", "interieur", "poursuite"]
+	return [ok, "champ %d° à l'arrêt, %d° à 200 km/h ; hauteur %.2f → %.2f m ; tremblement %.3f m ; lignes %.2f ; vues : %s" % [
+		int(fov_arret), int(fov_vite), h_arret, h_vite, tremble, lignes, " → ".join(vues)]]

@@ -41,6 +41,10 @@ var _alu: StandardMaterial3D
 var _ciel: StandardMaterial3D
 var _moquette: StandardMaterial3D
 var _accent: StandardMaterial3D
+var _insert: StandardMaterial3D
+var _lumiere: OmniLight3D
+
+static var _chine: NoiseTexture2D
 
 static var _grain: NoiseTexture2D
 
@@ -52,7 +56,7 @@ func construire(gabarit: Dictionary = {}, fiche: Dictionary = {}) -> void:
 	_materiaux(str(fiche.get("kind", "berline")))
 	_graduations(fiche)
 	var sx: float = _g.siege_x
-	oeil_conducteur = Vector3(sx, float(_g.toit) - 0.28, -0.36)
+	oeil_conducteur = Vector3(sx, float(_g.toit) - 0.315, -0.29)
 	_planche()
 	_combine()
 	_volant()
@@ -62,6 +66,24 @@ func construire(gabarit: Dictionary = {}, fiche: Dictionary = {}) -> void:
 		_siege(Vector3(x, 0.0, 0.0))
 	_banquette()
 	_portes_et_pavillon()
+	# plafonnier : lumière douce (sans ombre) pour lire le relief en vue intérieure ; allumée par la caméra
+	_lumiere = OmniLight3D.new()
+	_lumiere.name = "LumiereHabitacle"
+	_lumiere.position = Vector3(0, float(_g.toit) - 0.12, -0.25)
+	_lumiere.omni_range = 1.9
+	_lumiere.omni_attenuation = 1.4
+	_lumiere.light_energy = 0.55
+	_lumiere.light_color = Color(1.0, 0.95, 0.88)
+	_lumiere.light_specular = 0.25
+	_lumiere.shadow_enabled = false
+	_lumiere.visible = false
+	add_child(_lumiere)
+
+
+## Lumière d'habitacle (vue intérieure seulement).
+func regler_eclairage(allume: bool) -> void:
+	if _lumiere:
+		_lumiere.visible = allume
 
 
 ## Aiguilles : vitesse sur 0..vitesse_cadran, régime sur 0..regime_cadran, 240° de course dans le sens horaire (vu du conducteur).
@@ -84,28 +106,43 @@ func _materiaux(kind: String) -> void:
 		_grain.as_normal_map = true
 		_grain.bump_strength = 3.0
 		_grain.noise = bruit
-	var teinte_tissu := Color(0.16, 0.165, 0.18)
-	var teinte_joues := Color(0.24, 0.245, 0.27)
-	var accent := Color(0.5, 0.52, 0.55)
+	if _chine == null:
+		var b2 := FastNoiseLite.new()
+		b2.frequency = 0.35
+		b2.fractal_octaves = 2
+		_chine = NoiseTexture2D.new()
+		_chine.width = 128
+		_chine.height = 128
+		_chine.seamless = true
+		_chine.noise = b2
+	# palette : planche anthracite, inserts plus clairs, tissu gris chiné, ciel de toit clair
+	var teinte_tissu := Color(0.36, 0.365, 0.38)
+	var teinte_joues := Color(0.2, 0.2, 0.21)
+	var accent := Color(0.62, 0.64, 0.67)
+	var insert := Color(0.3, 0.3, 0.31)
 	match kind:
 		"sport":
-			teinte_tissu = Color(0.09, 0.09, 0.095)       # alcantara
-			teinte_joues = Color(0.13, 0.13, 0.135)
-			accent = Color(0.75, 0.08, 0.06)             # surpiqûres rouges
+			teinte_tissu = Color(0.15, 0.15, 0.155)      # alcantara
+			teinte_joues = Color(0.08, 0.08, 0.085)
+			accent = Color(0.78, 0.1, 0.07)              # surpiqûres rouges
+			insert = Color(0.2, 0.2, 0.21)
 		"citadine":
-			teinte_tissu = Color(0.27, 0.28, 0.31)
-			teinte_joues = Color(0.2, 0.205, 0.22)
+			teinte_tissu = Color(0.42, 0.43, 0.46)
+			insert = Color(0.38, 0.39, 0.41)
 		"utilitaire":
-			teinte_tissu = Color(0.19, 0.2, 0.21)
-	_plastique = _mat(Color(0.075, 0.077, 0.082), 0.82, 0.0, 0.35)
-	_plastique_doux = _mat(Color(0.11, 0.112, 0.118), 0.9, 0.0, 0.2)
+			teinte_tissu = Color(0.28, 0.29, 0.3)
+			insert = Color(0.22, 0.22, 0.23)
+	_plastique = _mat(Color(0.1, 0.1, 0.105), 0.78, 0.0, 0.35)
+	_plastique_doux = _mat(Color(0.17, 0.17, 0.175), 0.88, 0.0, 0.25)
+	_insert = _mat(insert, 0.7, 0.0, 0.3)
 	_tissu = _mat(teinte_tissu, 0.97, 0.0, 0.8)
-	_tissu_joues = _mat(teinte_joues, 0.9, 0.0, 0.5)
-	_cuir = _mat(Color(0.045, 0.045, 0.048), 0.55, 0.0, 0.25)
-	_alu = _mat(Color(0.62, 0.64, 0.67), 0.3, 0.85, 0.0)
-	_ciel = _mat(Color(0.6, 0.585, 0.55), 0.96, 0.0, 0.6)
-	_moquette = _mat(Color(0.065, 0.065, 0.07), 1.0, 0.0, 1.0)
-	_accent = _mat(accent, 0.5, 0.0 if kind == "sport" else 0.8, 0.0)
+	_tissu.albedo_texture = _chine            # gris chiné (triplanaire, comme le grain)
+	_tissu_joues = _mat(teinte_joues, 0.85, 0.0, 0.5)
+	_cuir = _mat(Color(0.06, 0.06, 0.062), 0.5, 0.0, 0.25)
+	_alu = _mat(Color(0.66, 0.68, 0.71), 0.28, 0.85, 0.0)
+	_ciel = _mat(Color(0.74, 0.72, 0.68), 0.97, 0.0, 0.6)
+	_moquette = _mat(Color(0.09, 0.09, 0.095), 1.0, 0.0, 1.0)
+	_accent = _mat(accent, 0.45, 0.0 if kind == "sport" else 0.8, 0.0)
 
 
 ## Matériau double face (on voit l'habitacle de l'intérieur) avec un grain en relief appliqué sans UV (triplanaire).
@@ -197,6 +234,15 @@ func _planche() -> void:
 		rang_a.append(Vector3(x, cb - 0.205, lev + r - 0.003))
 		rang_b.append(Vector3(x, cb - 0.22, lev + r + 0.002))
 	_loft([rang_a, rang_b], _accent, "Baguette")
+	# bandeau clair sous la baguette (insert)
+	var rang_c := PackedVector3Array()
+	var rang_d := PackedVector3Array()
+	for k in n + 1:
+		var x := lerpf(-demi + 0.02, demi - 0.02, float(k) / n)
+		var r := smoothstep(0.75, 1.0, absf(x) / demi) * 0.14
+		rang_c.append(Vector3(x, cb - 0.225, lev + r - 0.002))
+		rang_d.append(Vector3(x, cb - 0.29, lev + r + 0.028))
+	_loft([rang_c, rang_d], _insert, "Insert")
 	# aérateurs (grilles) : deux au centre, un à chaque extrémité
 	for x: float in [0.13, -0.13, demi - 0.12, -demi + 0.12]:
 		var r := smoothstep(0.75, 1.0, absf(x) / demi) * 0.14
@@ -355,7 +401,7 @@ func _volant() -> void:
 	var lev: float = float(_g.z_pare_brise_bas) - 0.36
 	volant = Node3D.new()
 	volant.name = "Volant"
-	volant.position = Vector3(sx, float(_g.ceinture) - 0.12, lev - 0.2)
+	volant.position = Vector3(sx, float(_g.ceinture) - 0.17, lev - 0.21)
 	volant.rotation.x = deg_to_rad(-64)   # colonne inclinée : le plan du volant fait face au conducteur
 	add_child(volant)
 	var couronne := MeshInstance3D.new()
@@ -374,7 +420,7 @@ func _volant() -> void:
 		var b := Outils3D.boite(volant, Vector3(0.05, 0.016, 0.12), dir * 0.115, _plastique)
 		b.rotation.y = a
 	# moyeu (coussin de sac gonflable) côté conducteur : l'axe local +Y du volant pointe vers lui
-	var coussin := Outils3D.cylindre(volant, 0.075, 0.05, Vector3(0, 0.012, -0.01), _cuir, 24)
+	var coussin := Outils3D.cylindre(volant, 0.075, 0.05, Vector3(0, 0.012, -0.01), _plastique_doux, 24)
 	coussin.scale = Vector3(1.0, 1.0, 0.82)
 	Outils3D.cylindre(volant, 0.012, 0.003, Vector3(0, 0.039, 0.0), _alu, 12)
 	# colonne et carénage, dans l'axe du volant vers la planche
@@ -537,8 +583,10 @@ func _portes_et_pavillon() -> void:
 				rang.append(Vector3(x - cote * creux, h, z))
 			rangs.append(rang)
 		_loft(rangs, _plastique_doux, "Garniture")
-		Outils3D.boite(self, Vector3(0.09, 0.04, 0.55), Vector3(x - cote * 0.05, 0.78, -0.05), _tissu_joues)
-		Outils3D.boite(self, Vector3(0.025, 0.025, 0.11), Vector3(x - cote * 0.035, 0.9, 0.32), _alu)
+		# accoudoir posé sur la garniture, poignée d'ouverture dans une cuvette
+		Outils3D.boite(self, Vector3(0.08, 0.035, 0.5), Vector3(x - cote * 0.045, 0.775, -0.05), _insert)
+		Outils3D.boite(self, Vector3(0.012, 0.05, 0.13), Vector3(x - cote * 0.028, 0.9, 0.3), _plastique)
+		Outils3D.boite(self, Vector3(0.014, 0.014, 0.1), Vector3(x - cote * 0.036, 0.9, 0.3), _alu)
 		var hp := Outils3D.cylindre(self, 0.07, 0.01, Vector3(x - cote * 0.005, 0.45, 0.35), _plastique, 20)
 		hp.rotation.z = PI * 0.5
 		# montant de pare-brise : fin et à plat dans le plan de la vitre
@@ -567,10 +615,60 @@ func _portes_et_pavillon() -> void:
 	Outils3D.boite(self, Vector3(0.018, 0.06, 0.018), Vector3(0, toit - 0.07, zh + 0.06), _plastique)
 	var retro := Node3D.new()
 	retro.name = "Retroviseur"
-	retro.position = Vector3(0, toit - 0.12, zh + 0.05)
+	retro.position = Vector3(0, toit - 0.125, zh + 0.05)
+	retro.rotation = Vector3(0.05, 0.12, 0)     # orienté vers le conducteur
 	add_child(retro)
-	Outils3D.boite(retro, Vector3(0.25, 0.065, 0.025), Vector3.ZERO, _plastique)
-	Outils3D.boite(retro, Vector3(0.235, 0.052, 0.004), Vector3(0, 0, -0.014), Outils3D.materiau(Color(0.55, 0.6, 0.66), 0.04, 0.9))
+	# boîtier plastique noir aplati aux coins arrondis ; glace (reflet) seulement côté conducteur (face −Z)
+	var boitier := MeshInstance3D.new()
+	boitier.mesh = _plaque_arrondie(0.25, 0.068, 0.018, 0.032)
+	boitier.material_override = _plastique
+	boitier.name = "Boitier"
+	retro.add_child(boitier)
+	var glace := MeshInstance3D.new()
+	glace.mesh = _plaque_arrondie(0.236, 0.055, 0.013, 0.002)
+	var reflet := StandardMaterial3D.new()
+	reflet.albedo_color = Color(0.5, 0.53, 0.56)
+	reflet.metallic = 0.85
+	reflet.roughness = 0.06
+	glace.material_override = reflet
+	glace.position = Vector3(0, 0, -0.017)
+	glace.name = "Glace"
+	retro.add_child(glace)
+	# poignées de maintien au-dessus des portes
+	for cote: float in [1.0, -1.0]:
+		var poignee := Outils3D.boite(self, Vector3(0.025, 0.02, 0.2), Vector3(cote * (dt - 0.02), toit - 0.1, -0.35), _plastique_doux)
+		poignee.rotation.z = cote * 0.5
+
+
+## Plaque aux coins arrondis (largeur × hauteur dans le plan XY, rayon des coins, épaisseur selon Z), centrée.
+func _plaque_arrondie(largeur: float, hauteur: float, rayon: float, epaisseur: float) -> ArrayMesh:
+	var contour := PackedVector2Array()
+	var centres := [Vector2(largeur * 0.5 - rayon, hauteur * 0.5 - rayon), Vector2(-largeur * 0.5 + rayon, hauteur * 0.5 - rayon),
+		Vector2(-largeur * 0.5 + rayon, -hauteur * 0.5 + rayon), Vector2(largeur * 0.5 - rayon, -hauteur * 0.5 + rayon)]
+	for c in 4:
+		for i in 7:
+			var a := PI * 0.5 * c + PI * 0.5 * i / 6.0
+			contour.append(centres[c] + Vector2(cos(a), sin(a)) * rayon)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var e := epaisseur * 0.5
+	var n := contour.size()
+	for i in n:
+		var p0 := contour[i]
+		var p1 := contour[(i + 1) % n]
+		# faces avant et arrière (éventail depuis le centre), flanc
+		for z: float in [-e, e]:
+			st.add_vertex(Vector3(0, 0, z))
+			st.add_vertex(Vector3(p0.x, p0.y, z))
+			st.add_vertex(Vector3(p1.x, p1.y, z))
+		st.add_vertex(Vector3(p0.x, p0.y, -e))
+		st.add_vertex(Vector3(p1.x, p1.y, -e))
+		st.add_vertex(Vector3(p1.x, p1.y, e))
+		st.add_vertex(Vector3(p0.x, p0.y, -e))
+		st.add_vertex(Vector3(p1.x, p1.y, e))
+		st.add_vertex(Vector3(p0.x, p0.y, e))
+	st.generate_normals()
+	return st.commit()
 
 
 ## Montant entre a et b : bande de largeur `large` tangente à la vitre, épaisseur `epais` vers l'intérieur.
