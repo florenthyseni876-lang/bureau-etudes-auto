@@ -416,7 +416,17 @@ func x_habitacle(g: Toit, y: float) -> float:
 
 
 func win_top(z: float) -> float:
-	return maxf(toit.y(z) - _bombe_toit - 0.05, ybw + 0.03)
+	return maxf(toit.y(z) - _bombe_toit - 0.05, ybw_z(z) + 0.03)
+
+
+## Bas des vitres latérales à l'abscisse z : la ceinture peut remonter vers l'arrière (retouche Godot « ceinture_montante »,
+## en mètres, atteinte au bout de la vitre ; Clio V, 208, C3).
+func ybw_z(z: float) -> float:
+	var m := float(sh.get("ceinture_montante", 0.0))
+	if m == 0.0 or zS - zE < 0.1:
+		return ybw
+	var t := clampf((zS - z) / (zS - zE), 0.0, 1.0)
+	return ybw + m * t * t
 
 
 func side_x(z: float, y: float) -> float:
@@ -466,8 +476,9 @@ func hauteurs_du_flanc(g: Toit) -> Array:
 		for k in 6:
 			ys.append(g.y0 + maxf(0.002, haut - g.y0) * k / 5.0)
 		return [ys, false]
-	var yw := clampf(win_top(g.z), ybw + 0.03, haut - 0.003)
-	return [PackedFloat32Array([g.y0, ybw, yw, lerpf(yw, haut, 0.4), lerpf(yw, haut, 0.75), haut]), true]
+	var yb := ybw_z(g.z)
+	var yw := clampf(win_top(g.z), yb + 0.03, haut - 0.003)
+	return [PackedFloat32Array([g.y0, yb, yw, lerpf(yw, haut, 0.4), lerpf(yw, haut, 0.75), haut]), true]
 
 
 ## Tronçons du pourtour de l'habitacle laissés vides : baies vitrées (côtés, pare-brise, lunette) ; montants pleins.

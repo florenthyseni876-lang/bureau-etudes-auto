@@ -182,7 +182,8 @@ static func baguettes(S: FormeCaisse, o: Dictionary) -> void:
 		var pts := PackedVector3Array()
 		for k in 17:
 			var z := lerpf(S.zS + 0.02, S.zE - 0.02, k / 16.0)
-			pts.append(Vector3(sg * (S.x_habitacle(S.gz(z), S.ybw - 0.01) + 0.011), S.ybw - 0.01, z))
+			var yj := S.ybw_z(z) - 0.01
+			pts.append(Vector3(sg * (S.x_habitacle(S.gz(z), yj) + 0.011), yj, z))
 		o.chrome.append(GeoVoiture.tube(pts, 0.004, 4))
 		if cat != "prem" and jonc != "tour":
 			continue
