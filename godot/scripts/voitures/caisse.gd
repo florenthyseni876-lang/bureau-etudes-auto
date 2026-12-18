@@ -78,7 +78,7 @@ static func verre_axial(S: FormeCaisse, za: float, zb: float, ecart: float, marg
 		var x := a * (2.0 * t - 1.0)
 		var pente := (S.roof_y(z + 0.01) - S.roof_y(z - 0.01)) / 0.02
 		var k := sqrt(1.0 + pente * pente)
-		return Vector3(x, S.toit_y(g, minf(absf(x), g.wt)) + (ecart + 0.0045) * k, z)
+		return Vector3(x, S.dessus_y(g, x) + (ecart + 0.0045) * k, z)
 	return GeoVoiture.nappe(14, 8, fn, Vector3.UP)
 
 
@@ -89,7 +89,8 @@ static func verre_lateral(S: FormeCaisse, za: float, zb: float, sg: float, ecart
 		var z := za + (zb - za) * s
 		var g := S.gz(z)
 		var y_b := S.ybw_z(z) - marge
-		var y_t := minf(S.win_top(z) + marge, S.roof_y(z) - 0.02 + marge * 0.3)
+		# le verre ne monte jamais au-dessus de l'arête du toit sur le côté (près des montants le toit redescend)
+		var y_t := minf(minf(S.win_top(z) + marge, S.roof_y(z) - 0.02 + marge * 0.3), g.yW - 0.004)
 		var y := y_b + (y_t - y_b) * t
 		return Vector3(sg * (S.x_habitacle(g, y) + ecart), y, z)
 	return GeoVoiture.nappe(nz, 5, fn, Vector3(sg, 0, 0))
@@ -120,7 +121,7 @@ static func cadre_axial(S: FormeCaisse, za: float, zb: float, ecart: float, marg
 		var g := S.gz(z)
 		var pente := (S.roof_y(z + 0.01) - S.roof_y(z - 0.01)) / 0.02
 		var k := sqrt(1.0 + pente * pente)
-		return Vector3(x, S.toit_y(g, minf(absf(x), g.wt)) + (ecart + 0.0045) * k, z)
+		return Vector3(x, S.dessus_y(g, x) + (ecart + 0.0045) * k, z)
 	var cote := func(k: int, u: float, t: float) -> Vector3:
 		var m := marge * t
 		if k == 0:
@@ -144,7 +145,7 @@ static func cadre_lateral(S: FormeCaisse, za: float, zb: float, sg: float, ecart
 	var pt := func(z: float, y: float) -> Vector3:
 		return Vector3(sg * (S.x_habitacle(S.gz(z), y) + ecart), y, z)
 	var haut := func(z: float) -> float:
-		return minf(S.win_top(z), S.roof_y(z) - 0.03)
+		return minf(minf(S.win_top(z), S.roof_y(z) - 0.03), S.gz(z).yW - 0.006)
 	var cote := func(k: int, u: float, t: float) -> Vector3:
 		var m := marge * t
 		if k == 0:
