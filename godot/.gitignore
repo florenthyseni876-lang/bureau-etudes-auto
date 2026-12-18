@@ -3,3 +3,4 @@
 exports/
 # résultats de la dernière exécution des tests (régénérés à chaque fois)
 tests/resultats.txt
+captures/performances.txt

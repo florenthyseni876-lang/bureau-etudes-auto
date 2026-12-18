@@ -119,6 +119,8 @@ Panneaux : `PanneauxAtelier.comptoir / point / rendre / voiture_rendue / etagere
   `place_client`, `etabli`, `etagere`, `ordinateur`, `rangement_bac`, `cour`, `place_client_garee`, `cap_client_gare`,
   `places_clients`, `depart_client`, `cap_depart_client`, `chemin_arrivee()`, `chemin_depart(p)`, `chemin_vers_pont(i)`,
   `approche_pont(i)`, `attente_client`, `W(u, v, y)` (repère web → monde), `contient(p)`.
+- `Concession` (jeu.ville.concessions[id], js/45k : concess_rd, concess_pc ; zones de type « occasion », champ `concession`) :
+  `places_occasions` [{position, cap}], `livraison`, `vendeur` ; `Monde.plan_concession(c)`, `Monde.local_concession(c, x, z)`.
 - `AccesMonde.definir_porte(id, fonction(zone))` : remplace l'action de la porte d'un lieu (js/40 : MW.setDoor) ;
   interactions `monde:porte:<id>` et `monde:pont:<garage>:<i>`.
 
@@ -138,6 +140,9 @@ identiques à `donnees/performances_web.json`, vérifié par le test « Recette 
 | `Voiture.PANNES` | catalogue des pannes ci-dessus |
 | `gmp.manuel`, `gmp.demander(±1)` | boîte séquentielle (option `Reglages.boite_manuelle`, actions `rapport_plus` Maj/RB, `rapport_moins` Ctrl/LB) ; rétrogradage refusé au-delà de la zone rouge |
 | `PhysiqueVoiture.choc_deux_voitures(a, b, n, ra, rb)` | choc entre voitures : masses, inerties de lacet, quantité de mouvement conservée ; événement `conduite:choc` |
+| `modules/conduite.gd` | traces de pneus (`TracesPneus`, js/40s) et lignes de vitesse / vignettage (`LignesVitesse`, js/40v) |
+| `CameraJeu.VUES`, `vue_suivante()` | poursuite vivante (champ 64→84°, recul, glisse, tremblement, secousse de choc), capot, intérieur (C) |
+| `Habitacle` (`vehicule/habitacle.gd`) | habitacle détaillé, compteurs gradués selon la fiche, `regler_eclairage` (allumé par la caméra en vue intérieure) |
 | `carrosserie.oeil_conducteur`, `carrosserie.rayon_roue` | interface avec le lot Voitures : vue intérieure et rotation des roues ; `construire_modele(id, couleur)` est appelé par `changer_modele` s'il existe |
 | `son.carburant` / `son.panne` | son synthétisé : essence, diesel (claquement, filtre fermé), électrique (onduleur) ; ratés, vapeur, pneu qui bat |
 

@@ -152,6 +152,7 @@ func batiment(o: Dictionary) -> void:
 	var boutique := bool(o.get("boutique", false))
 	var pas := float(o.get("pas", 5.0 if style == BETON else 3.0))
 	boite(Vector3(cx, hh * 0.5, cz), Vector3(w, hh, d), teinte, hh, style, boutique, pas)
+	_reliefs(o, cx, cz, w, d, hh, style, boutique, pas, teinte)
 	# socle et corniche en relief
 	uni(Vector3(cx, 0.3, cz), Vector3(w + 0.14, 0.6, d + 0.14), o.get("socle", Color(0.55, 0.54, 0.52)))
 	var corniche: Color = o.get("corniche", Color(0.86, 0.84, 0.8))
@@ -181,6 +182,65 @@ func batiment(o: Dictionary) -> void:
 		var t := Vector3(absf(n.z), 0, absf(n.x))
 		var l := (w if absf(n.z) > 0.5 else d) - 1.0
 		uni(f + n * 0.7 + Vector3(0, 3.0, 0), t * l + Vector3(0, 0.08, 0) + n.abs() * 1.4, o.get("auvent", Color(0.55, 0.16, 0.12)))
+
+
+## Reliefs de façade (js/45b : winRow sill/lintel/shut, balcony, roofFlat clutter) : appuis et linteaux des fenêtres de la
+## façade sur rue, bandeau au-dessus du rez-de-chaussée, balcons, édicules et climatiseurs sur les toits-terrasses.
+## Les positions des fenêtres sont celles que dessine facade.gdshader (pas, rangées centrées, étages de 3,1 m).
+func _reliefs(o: Dictionary, cx: float, cz: float, w: float, d: float, hh: float, style: int, boutique: bool, pas: float, teinte: Color) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = int(absf(cx * 13.0 + cz * 7.0 + hh * 3.0))
+	var pierre := Color(0.87, 0.86, 0.82)
+	if o.has("devant") and style != BUREAUX and style != BETON and style != UNI:
+		var n := _normale(o.devant)
+		var t := Vector3(absf(n.z), 0, absf(n.x))
+		var long := w if absf(n.z) > 0.5 else d
+		var f := Vector3(cx, 0, cz) + n * (absf(n.x) * w * 0.5 + absf(n.z) * d * 0.5)
+		var nb := maxi(1, floori((long - 1.4) / pas))
+		var y0 := 3.9 if boutique else 0.0
+		var lf := 0.48 * pas
+		# bandeau entre le rez-de-chaussée et les étages
+		uni(f + n * 0.06 + Vector3(0, (3.9 if boutique else 3.1) + 0.06, 0), t * (long + 0.1) + Vector3(0, 0.14, 0) + n.abs() * 0.12, teinte * 0.86)
+		var balcons := hh > 6.5 and rng.randf() < 0.6
+		var etage := 0
+		while true:
+			var bas := y0 + etage * 3.1 + 0.3 * 3.1
+			var haut := y0 + etage * 3.1 + 0.8 * 3.1
+			if haut > hh - 0.7:
+				break
+			for k in nb:
+				var u := -nb * pas * 0.5 + (k + 0.5) * pas
+				if not boutique and etage == 0 and absf(u) < 0.9:
+					continue   # porte d'entrée
+				var c := f + t * u
+				uni(c + n * 0.13 + Vector3(0, bas - 0.05, 0), t * (lf + 0.3) + Vector3(0, 0.09, 0) + n.abs() * 0.26, pierre)
+				if style != BRIQUE:
+					uni(c + n * 0.05 + Vector3(0, haut + 0.07, 0), t * (lf + 0.2) + Vector3(0, 0.12, 0) + n.abs() * 0.1, pierre * 0.96)
+				else:
+					uni(c + n * 0.04 + Vector3(0, haut + 0.06, 0), t * (lf + 0.16) + Vector3(0, 0.12, 0) + n.abs() * 0.08, Color(0.55, 0.3, 0.24))
+				# balcons aux étages, une fenêtre sur deux
+				if balcons and etage >= 1 and k % 2 == 1:
+					uni(c + n * 0.5 + Vector3(0, bas - 0.12, 0), t * (lf + 0.5) + Vector3(0, 0.12, 0) + n.abs() * 0.95, pierre * 0.9)
+					var fer := Color(0.16, 0.17, 0.18)
+					uni(c + n * 0.95 + Vector3(0, bas + 0.45, 0), t * (lf + 0.5) + Vector3(0, 0.05, 0) + n.abs() * 0.05, fer)
+					uni(c + n * 0.95 + Vector3(0, bas + 0.2, 0), t * (lf + 0.46) + Vector3(0, 0.42, 0) + n.abs() * 0.02, fer * 1.4)
+					for sgn: float in [-1.0, 1.0]:
+						uni(c + n * 0.52 + t * sgn * (lf * 0.5 + 0.24) + Vector3(0, bas + 0.25, 0), t * 0.04 + Vector3(0, 0.5, 0) + n.abs() * 0.9, fer)
+			etage += 1
+	# toit-terrasse : édicule d'escalier, climatiseurs, conduits (js/45b : roofFlat clutter)
+	if o.get("toit", "plat") != "pans" and w > 6.0 and d > 6.0:
+		for i in rng.randi_range(1, 3):
+			var ux := (rng.randf() - 0.5) * (w - 4.0)
+			var uz := (rng.randf() - 0.5) * (d - 4.0)
+			var p := Vector3(cx + ux, hh, cz + uz)
+			if rng.randf() < 0.5:
+				uni(p + Vector3(0, 0.35, 0), Vector3(1.1, 0.7, 0.9), Color(0.72, 0.74, 0.75))
+				uni(p + Vector3(0, 0.72, 0), Vector3(0.7, 0.05, 0.7), Color(0.33, 0.35, 0.37))
+			else:
+				uni(p + Vector3(0, 1.1, 0), Vector3(2.2, 2.2, 2.0), teinte * 0.85)
+				uni(p + Vector3(0, 2.25, 0), Vector3(2.4, 0.1, 2.2), Color(0.45, 0.46, 0.48))
+		if rng.randf() < 0.5:
+			uni(Vector3(cx + (rng.randf() - 0.5) * w * 0.5, hh + 1.2, cz), Vector3(0.12, 2.4, 0.12), Color(0.2, 0.21, 0.23))
 
 
 static func _normale(cote: String) -> Vector3:

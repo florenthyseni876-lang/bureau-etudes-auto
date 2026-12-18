@@ -34,6 +34,7 @@ var _tangage := 0.0
 var _roulis := 0.0
 var _au_repos_depuis := 0.0
 var _forme: CollisionShape3D
+var choc_recent := 0.0              ## vitesse (m/s) du dernier choc, lue puis remise à zéro par la caméra (secousse)
 
 
 ## Pannes qui ne coupent jamais le moteur : la voiture passe en mode dégradé pour rejoindre un garage (js/63b PANNES).
@@ -237,7 +238,12 @@ func _physics_process(delta: float) -> void:
 			else:
 				vitesse_choc = p.impulsion(n.x, n.z, rc.x, rc.z, 0.2)
 			if vitesse_choc > 1.5:
+				choc_recent = maxf(choc_recent, vitesse_choc)
 				choc.emit(vitesse_choc)
+				if pilote:
+					# retour de force à la manette : secousse proportionnelle au choc
+					var f := clampf(vitesse_choc / 12.0, 0.2, 1.0)
+					Input.start_joy_vibration(0, f * 0.6, f, 0.25 + 0.3 * f)
 			# on glisse le long de l'obstacle pour le reste du mouvement
 			var reste := collision.get_remainder().slide(n)
 			move_and_collide(reste)
@@ -298,10 +304,13 @@ func _animer(entree: Dictionary, delta: float) -> void:
 	carrosserie.animer(p.steer, _angle_roues, p.volant, freine, phares_allumes)
 	carrosserie.regler_compteurs(vitesse_kmh(), p.gmp.rpm if (pilote or not commande_externe.is_empty()) else 0.0)
 	# transfert de charge visible : la caisse plonge au freinage, s'accroupit à l'accélération, prend du roulis en virage
-	var t_cible := clampf(-p.ax * 0.007, -0.06, 0.06)
-	var r_cible := clampf(p.ay * 0.0055, -0.06, 0.06)
-	_tangage = lerpf(_tangage, t_cible, minf(1.0, delta * 6.0))
-	_roulis = lerpf(_roulis, r_cible, minf(1.0, delta * 6.0))
+	# js/40s : ≈ 2° de roulis et 1,2° de tangage par g ; une suspension plus ferme (réglage « turn ») réduit les deux
+	var fermete := maxf(0.6, float(reglages.get("turn", 1.0)))
+	var t_cible := clampf(-0.021 * p.ax / 9.81 / fermete, -0.06, 0.06)
+	var r_cible := clampf(0.035 * p.ay / 9.81 / (fermete * fermete), -0.06, 0.06)
+	var k := 1.0 - exp(-7.0 * delta)
+	_tangage += (t_cible - _tangage) * k
+	_roulis += (r_cible - _roulis) * k
 	carrosserie.suspendu.rotation = Vector3(_tangage, 0, _roulis)
 	# son
 	son.actif = pilote or not commande_externe.is_empty()
@@ -310,6 +319,10 @@ func _animer(entree: Dictionary, delta: float) -> void:
 	son.vitesse = absf(p.u)
 	son.limiteur = not p.gmp.ev and p.gmp.rpm > p.gmp.rouge * 0.985 and float(entree.get("gaz", 0.0)) > 0.5
 	son.passage = p.gmp.en_passage > 0.0
+	son.glissement = p.slip if son.actif else 0.0
+	# manette : légère vibration quand les pneus crissent (au volant seulement)
+	if pilote and son.crissement > 0.15:
+		Input.start_joy_vibration(0, 0.25 * son.crissement, 0.0, 0.1)
 	son.klaxon = pilote and Input.is_action_pressed("klaxon")
 
 

@@ -59,6 +59,17 @@ const _ZD: Array[Dictionary] = [
 	{"id": "usine2", "nom": "Grande usine du Vallon", "court": "Grande usine", "type": "usine", "x": -191.5, "z": -95.0, "w": 56.0, "d": 36.0, "cote": "E", "H": 11.0, "mur": 0xa8b0b8, "toit": 0x4a5058, "enseigne": 0x1a4a8a, "texte": 0xffffff, "immo": true},
 ]
 
+## js/45k : LOTS (concessions « vitrine » du centre-ville, ajoutées par MW.addZone) et js/42d : noms et couleurs.
+## W = largeur le long de la rue, Dp = profondeur ; la porte est celle du hall (calculée par _concession).
+const CONCESSIONS: Array[Dictionary] = [
+	{"id": "concess_rd", "nom": "Vallon Automobiles · Renault Dacia", "court": "Renault Dacia", "x": -27.0, "z": -85.0, "W": 44.0, "Dp": 33.0, "cote": "E",
+		"marques": "RENAULT · DACIA", "fond": 0xf2c200, "texte": 0x1c1c1c, "bande": 0x2a2c30,
+		"hall": [0xe8a020, 0xe9e9e4, 0x3a7a9a], "expo": [0x3a6a3a, 0x8a8f98, 0x2a4a8a, 0xd4d4d0]},
+	{"id": "concess_pc", "nom": "Grand Garage Central · Peugeot Citroën", "court": "Peugeot Citroën", "x": 27.0, "z": 78.0, "W": 44.0, "Dp": 33.0, "cote": "W",
+		"marques": "PEUGEOT · CITROËN", "fond": 0x16285a, "texte": 0xffffff, "bande": 0x16285a,
+		"hall": [0xd8a020, 0x202428, 0x9a2a2a], "expo": [0x2a5a9a, 0xc02a2a, 0xe0e0e0, 0x8a8f98]},
+]
+
 static var _zones: Array[Dictionary] = []
 static var _par_id := {}
 
@@ -68,6 +79,10 @@ static func zones() -> Array[Dictionary]:
 	if _zones.is_empty():
 		for d: Dictionary in _ZD:
 			var z := _fabriquer(d)
+			_zones.append(z)
+			_par_id[z.id] = z
+		for c: Dictionary in CONCESSIONS:
+			var z := _concession(c)
 			_zones.append(z)
 			_par_id[z.id] = z
 	return _zones
@@ -149,6 +164,40 @@ static func _fabriquer(d: Dictionary) -> Dictionary:
 		q.etagere = _v2(loc(q, w * 0.5 - 3.4, float(d.d) - 0.9))
 		q.accueil = _v2(loc(q, w * 0.5 - 3.2, 3.0))
 	return q
+
+
+## js/45k : repere() et plan() d'une concession vitrine ; zone de type « occasion », région « centre ».
+## Repère local : origine au milieu du bord de rue, +z vers le fond, +x le long de la rue (rotation y = cap ry).
+static func _concession(c: Dictionary) -> Dictionary:
+	var ew: bool = c.cote == "E" or c.cote == "W"
+	var q := _fabriquer({"id": c.id, "nom": c.nom, "court": c.court, "type": "occasion", "x": c.x, "z": c.z, "w": c.Dp if ew else c.W,
+		"d": c.W if ew else c.Dp, "cote": c.cote, "H": 6.6, "mur": 0xe8e8e4, "toit": 0x3a3d42, "enseigne": c.fond, "texte": c.texte})
+	q.region = "centre"
+	q.concession = c
+	var plan := plan_concession(c)
+	q.entree = _v2(local_concession(c, plan.porte.x, plan.porte.y))
+	q.porte = _v2(local_concession(c, plan.porte.x, plan.porte.y - 1.3))
+	return q
+
+
+## Plan d'une concession vitrine (js/45k : plan) : hall, atelier des occasions, porte, livraison, vendeur (repère local).
+static func plan_concession(c: Dictionary) -> Dictionary:
+	var W: float = c.W
+	var Dp: float = c.Dp
+	var zb0 := Dp - 15.0 - 1.0
+	var sx0 := -W / 2.0 + 1.0
+	var sx1 := sx0 + roundf(W * 0.6)
+	return {"zb0": zb0, "zb1": Dp - 1.0, "sx0": sx0, "sx1": sx1, "ax0": sx1, "ax1": W / 2.0 - 1.0, "Hs": 6.6, "Ha": 5.0,
+		"porte": Vector2((sx0 + sx1) / 2.0, zb0), "livraison": Vector2(sx1 - 3.2, zb0 - 4.4), "vendeur": Vector2((sx0 + sx1) / 2.0 + 2.3, zb0 - 1.2)}
+
+
+## Point monde (y = 0) du repère local d'une concession.
+static func local_concession(c: Dictionary, lx: float, lz: float) -> Vector3:
+	var n: Vector2 = COTES[c.cote]
+	var ry := atan2(n.x, n.y)
+	var fx := float(c.x) - n.x * float(c.Dp) / 2.0
+	var fz := float(c.z) - n.y * float(c.Dp) / 2.0
+	return Vector3(fx + lx * cos(ry) + lz * sin(ry), 0.0, fz - lx * sin(ry) + lz * cos(ry))
 
 
 static func _v2(p: Vector3) -> Vector2:
