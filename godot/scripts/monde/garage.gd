@@ -54,6 +54,9 @@ var cap_client_gare := 0.0
 var depart_client := Vector3.ZERO
 var cap_depart_client := 0.0
 var attente_client := Vector3.ZERO
+## Places de la cour pour les voitures des clients (même cap que cap_client_gare), la première = place_client_garee.
+var places_clients: Array[Vector3] = []
+var ordinateur: Node3D             ## poste de commande des pièces (bureau près de l'accueil)
 var portes_u: Array[float] = []    ## milieu de chaque porte de pont (u web)
 var porte_pietonne_u := 0.0
 var mat_mur: ShaderMaterial
@@ -525,6 +528,10 @@ func _api_positions() -> void:
 	depart_client = _sur_rue(porte0.x - sens * 45.0, Ville.VOIE)
 	cap_depart_client = cap_client_gare
 	attente_client = W(hx - 2.2, 6.0)
+	places_clients = [place_client_garee]
+	for p: Vector3 in [place_client_garee - Vector3(sens * 6.0, 0, 0), _sur_rue(W(portes_u[portes_u.size() - 1], 0).x + sens * 5.5, Ville.STATIONNEMENT)]:
+		if cour.has_point(Vector2(p.x, p.z)) and p.distance_to(place_client_garee) > 5.0:
+			places_clients.append(p)
 	if comptoir:
 		place_client = comptoir.global_position + (W(0, 0) - W(0, 1)).normalized() * 1.1
 		place_client.y = 0.0

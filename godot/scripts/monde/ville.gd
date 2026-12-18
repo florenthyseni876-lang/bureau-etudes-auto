@@ -23,6 +23,8 @@ const VOIE := 1.9
 const STATIONNEMENT := 5.4
 ## Cour du Garage du Coin (devant ses portes, places de stationnement comprises) : voir Garage.cour.
 const COUR := Rect2(-90.0, 4.0, 28.0, 8.0)
+## Emprise du Garage du Coin (x0, z0, largeur, profondeur) : compatibilité avec le prototype (préférer Monde.emprise).
+const GARAGE := Rect2(-85.0, 12.0, 26.0, 20.0)
 const LARGEUR_BATEAU := 4.6     ## entrée de garage : trottoir abaissé sur 4,6 m devant chaque porte de pont
 
 var materiau_sol: ShaderMaterial

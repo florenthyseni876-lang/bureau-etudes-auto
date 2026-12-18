@@ -230,6 +230,10 @@ func _poste_commandes() -> void:
 	B(n, Vector3(0.5, 0.08, 0.5), Vector3(0, 0.5, 0.95), f)
 	B(n, Vector3(0.5, 0.6, 0.08), Vector3(0, 0.85, 1.2), f)
 	g.collision(u, v, 0.9, 1.7)
+	g.ordinateur = Node3D.new()
+	g.ordinateur.name = "PointOrdinateur"
+	g.ordinateur.position = g.L(u - 0.55, v - 0.2, 1.1)
+	g.add_child(g.ordinateur)
 
 
 # ═══════════ Panneaux suspendus aux poutres (js/45g : hang) ═══════════

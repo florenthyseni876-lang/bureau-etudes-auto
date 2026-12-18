@@ -83,6 +83,7 @@ Nom `"domaine:quoi"`, données dans un dictionnaire. Chaque domaine documente le
 | `atelier:piece_posee` | `ordre`, `piece` | atelier/atelier.gd |
 | `atelier:voiture_rendue` | job de js/41 `done` : `id`, `client`, `voiture`, `plaque`, `km`, `travaux`, `facture`, `pieces`, `mainOeuvre` (= `main_oeuvre`), `pay` (pourboire compris), `part`, `partPct`, `pourboire`, `avance`, `note`, `rep`, `competences`, `employeur`, `zone`, `jour`, `heure`, `resolu`, `lignes`, `remarques` | atelier/atelier.gd |
 | `atelier:client_parti` | `ordre`, `raison` | atelier/atelier.gd |
+| `monde:entre_zone` / `monde:quitte_zone` | `zone` (id de Monde) | monde/acces_monde.gd |
 
 ### Atelier (`jeu.atelier`, classe `Atelier`, lot 4a)
 
@@ -105,6 +106,19 @@ arrondis que le web), pièces selon la voiture dans `PiecesAuto` (`nom`, `prix`,
 Panneaux : `PanneauxAtelier.comptoir / point / rendre / voiture_rendue / etagere / etabli / ordinateur / carnet / auto`,
 `GuideAtelier.ouvrir`. Points d'interaction : `atelier:<garage>:comptoir|etagere|etabli|ordinateur`,
 `atelier:<ordre>:capot|habitacle|dessous|roue_av|roue_ar`, gestes `vidange:<ordre>:…`.
+
+### Monde (`Monde`, `Ville`, `Garage`, `AccesMonde`) — lot 2
+
+- `Monde` (données pures, js/40 : ZD, makeZone) : `Monde.zone(id)`, `zones()`, `zones_du_type(type)`, `zone_en(x, z)`,
+  `loc(zone, u, v)`, `emprise(zone)`, `RX`, `RZ`, `RUES`, `ETENDUE_RUES`. Champs d'une zone : `id nom court type x z w d cote H
+  interieur np immo tune n entree porte ry` ; garages : `ponts` [{x, z, ry, u}], `etabli`, `etagere`, `accueil` (Vector2).
+- `Ville` (jeu.ville) : `hauteur_sol(x, z)`, `garages` (id → Garage), `VOIE`, `STATIONNEMENT`, `HAUTEUR_TROTTOIR`, `emprises`.
+- `Garage` (un par zone garage ; jeu.garage = Garage du Coin) : `Garage.de_zone(id)`, `pont`, `ponts`, `cap_pont()`, `comptoir`,
+  `place_client`, `etabli`, `etagere`, `ordinateur`, `rangement_bac`, `cour`, `place_client_garee`, `cap_client_gare`,
+  `places_clients`, `depart_client`, `cap_depart_client`, `chemin_arrivee()`, `chemin_depart(p)`, `chemin_vers_pont(i)`,
+  `approche_pont(i)`, `attente_client`, `W(u, v, y)` (repère web → monde), `contient(p)`.
+- `AccesMonde.definir_porte(id, fonction(zone))` : remplace l'action de la porte d'un lieu (js/40 : MW.setDoor) ;
+  interactions `monde:porte:<id>` et `monde:pont:<garage>:<i>`.
 
 ### Conduite (`Voiture`, `scripts/vehicule/voiture.gd`) — lot 3
 

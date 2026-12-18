@@ -118,14 +118,14 @@ func _test_freinage() -> Array:
 	return [ok, "100-0 km/h en %.1f m et %.1f s (attendu 34 à 50 m)" % [d, t]]
 
 
-## Volant à fond à 10 km/h, hors des rues (espace dégagé) : diamètre du cercle décrit par le centre de la voiture
+## Volant à fond à 10 km/h, au carrefour central de la ville web (espace dégagé : le cercle tient dans la chaussée) : diamètre du cercle décrit par le centre de la voiture
 
 
-## Volant à fond à 10 km/h, hors des rues (espace dégagé) : diamètre du cercle décrit par le centre de la voiture
+## Volant à fond à 10 km/h, au carrefour central de la ville web (espace dégagé : le cercle tient dans la chaussée) : diamètre du cercle décrit par le centre de la voiture
 ## et diamètre « entre trottoirs » (roue avant extérieure), comme sur les fiches techniques.
 func _test_braquage() -> Array:
 	var v := jeu.voiture
-	v.placer(Vector3(-60.0, 0, 140.0), PI * 0.5)
+	v.placer(Vector3(0.0, 0, 5.0), PI * 0.5)
 	v.physique.u = 10.0 / 3.6
 	v.commande_externe = {"gaz": 0.0, "volant": -1.0}
 	var points: Array[Vector2] = []
