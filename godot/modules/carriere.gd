@@ -18,6 +18,8 @@ func brancher() -> void:
 	Sauvegarde.enregistrer_section("carriere", car.ecrire, car.lire)
 	var a := jeu.atelier
 	a.fournisseur_employeur = car.employeur
+	a.caisse = car.mouvement
+	a.solde_caisse = car.disponible
 	a.cartes_comptoir.append(func(p: Panneau, conteneur: Container, zone: String) -> void: PanneauxCarriere.cartes_comptoir(car, p, conteneur, zone))
 	# Partie est un autoload : ses signaux survivent à la partie, on s'en détache quand la partie se ferme
 	Partie.nouveau_jour.connect(car.nouveau_jour)

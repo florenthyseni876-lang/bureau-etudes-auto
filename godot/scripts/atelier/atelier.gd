@@ -38,6 +38,10 @@ var fournisseur_employeur: Callable   ## lot carrière : Callable() → employeu
 var garages := {}                     ## id → GarageAtelier
 var familles_gestes: Array = [GestesVidange]
 var arrivees_automatiques := true
+## Caisse professionnelle (js/57 MWS.biz) : le compte du garage quand on travaille dans le sien (lot carrière), sinon votre
+## argent. `caisse.call(dx, motif)` crédite (dx > 0) ou débite ; `solde_caisse.call()` → disponible.
+var caisse: Callable
+var solde_caisse: Callable
 ## Cartes ajoutées au comptoir d'un garage par d'autres domaines (carrière : embauche, poste…) : Callable(panneau, conteneur, zone).
 var cartes_comptoir: Array[Callable] = []
 var essai: EssaiRoute                 ## essai sur route (lot 4c)
@@ -222,6 +226,20 @@ func enregistrer_gestes(famille: GDScript) -> void:
 # ═══════════ Temps ═══════════
 
 ## Minutes absolues (jour × 1440 + minute).
+func mouvement(dx: float, motif: String) -> void:
+	if caisse.is_valid():
+		caisse.call(dx, motif)
+	elif dx > 0.0:
+		Partie.gagner(dx)
+	else:
+		Partie.argent += dx
+		Partie.argent_change.emit(Partie.argent)
+
+
+func disponible() -> float:
+	return float(solde_caisse.call()) if solde_caisse.is_valid() else Partie.argent
+
+
 func t_abs() -> float:
 	return Partie.jour * 1440.0 + Partie.minute
 
@@ -650,7 +668,7 @@ func rendre(o: Dictionary = {}) -> Dictionary:
 		ajouter_xp(k, float(ev.comp[k]))
 	var total := ReglesAtelier.r2(float(job.pay) + rembourse)
 	if total > 0.0:
-		Partie.gagner(total)
+		mouvement(total, "Voiture rendue : %s" % nom_voiture(o))
 	stats.rendues = int(stats.rendues) + 1
 	stats.note = int(stats.note) + int(ev.note)
 	stats.gain = ReglesAtelier.r2(float(stats.gain) + total)
@@ -1085,8 +1103,9 @@ func acheter_piece(id: String) -> String:
 	var prix := float(Catalogues.piece(id).prix)
 	if inventaire.plein():
 		return "Inventaire plein."
-	if not Partie.depenser(prix):
+	if disponible() < prix:
 		return "Pas assez d'argent."
+	mouvement(-prix, str(Catalogues.piece(id).nom))
 	inventaire.ajouter({"k": "neuve", "id": id, "src": "achat", "paye": prix})
 	return ""
 
@@ -1095,8 +1114,9 @@ func acheter_outil(k: String) -> String:
 	var o: Dictionary = ReglesAtelier.outils_catalogue().get(k, {})
 	if o.is_empty() or inventaire.a_outil(k):
 		return "Vous l'avez déjà."
-	if not Partie.depenser(float(o.prix)):
+	if disponible() < float(o.prix):
 		return "Pas assez d'argent."
+	mouvement(-float(o.prix), str(o.nom))
 	inventaire.outils[k] = 1
 	return ""
 
@@ -1110,7 +1130,7 @@ func vendre_ferraille() -> float:
 			t += InventaireAtelier.valeur_ferraille(it)
 			inventaire.retirer(i)
 	if t > 0.0:
-		Partie.gagner(t)
+		mouvement(t, "Ferraille")
 	return t
 
 
@@ -1123,8 +1143,8 @@ func payeur(zone: String) -> String:
 
 
 func commander(zone: String, panier: Dictionary, mode: String) -> Dictionary:
-	return stock.commander(zone, panier, mode, payeur(zone), t_abs(), func() -> float: return Partie.argent,
-		func(m: float, _motif: String) -> void: Partie.depenser(m))
+	return stock.commander(zone, panier, mode, payeur(zone), t_abs(), disponible,
+		func(m: float, motif: String) -> void: mouvement(-m, motif))
 
 
 ## Nouveau jour : l'employeur réapprovisionne les pièces courantes (js/59 matin).

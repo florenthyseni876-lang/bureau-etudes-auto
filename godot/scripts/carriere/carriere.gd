@@ -19,7 +19,7 @@ var c := {}            ## état enregistré (js/42 newC)
 
 static func etat_neuf() -> Dictionary:
 	return {"emp": "aucun", "hired": 0, "payFrom": 0, "dipl": {}, "loans": [], "refus": {}, "form": null,
-		"stats": {"jobs": 0, "paid": 0, "vid": 0, "earn": 0.0}, "everMeca": false, "ownZone": null, "coin": false, "t": {}}
+		"stats": {"jobs": 0, "paid": 0, "vid": 0, "earn": 0.0}, "everMeca": false, "ownZone": null, "coin": false, "t": {}, "soc": {}}
 
 
 func _init() -> void:
@@ -55,6 +55,8 @@ func employeur() -> Dictionary:
 	var nom := str(e.nom) + (" · " + str(e.lieu) if str(e.get("lieu", "")) != "" else "")
 	var lieu := str(e.get("lieu", ""))
 	var zone: Variant = e.get("zone")
+	if id == "fondateur":
+		nom = "Fondateur de " + (str(c.get("founded")) if c.get("founded") else "votre marque")   # js/42 employer
 	if id == "proprio":
 		zone = c.ownZone
 		lieu = StockAtelier.nom_lieu(str(zone)) if zone != null else ""
@@ -119,8 +121,12 @@ func reprendre_garage() -> String:
 	var r := raison_reprise()
 	if r != "":
 		return r
-	# sans société (lot entreprise), la réserve reste dans votre argent pour payer les premières pièces
-	Partie.depenser(float(ReglesCarriere.reprise().prix))
+	# js/42 + js/57 : le prix de reprise est l'apport, la réserve part sur le compte du garage (premières pièces)
+	var own := ReglesCarriere.reprise()
+	Partie.depenser(float(own.prix) + float(own.reserve))
+	var s := Societe.creer("garage1", "Garage du Coin", jour())
+	Societe.op(s, float(own.reserve), "Apport pour les premières pièces", "cap")
+	c.soc["garage1"] = s
 	c.coin = true
 	embaucher("patron")
 	return ""
@@ -129,7 +135,12 @@ func reprendre_garage() -> String:
 ## Revente du fonds (js/42 sellCoin) : 60 % du prix ; si l'on y travaillait, le nouveau patron vous garde comme mécanicien.
 func revendre_garage() -> void:
 	c.coin = false
-	Partie.gagner(float(ReglesCarriere.reprise().prix) * 0.6)
+	var produit := float(ReglesCarriere.reprise().prix) * 0.6
+	if (c.soc as Dictionary).has("garage1"):
+		Societe.dissoudre(c.soc.garage1, produit)
+		(c.soc as Dictionary).erase("garage1")
+	else:
+		Partie.gagner(produit)
 	if c.emp == "patron":
 		embaucher("meca")
 	else:
@@ -169,6 +180,49 @@ func voiture_rendue(job: Dictionary) -> void:
 		c.stats.paid = int(c.stats.paid) + 1
 		c.stats.earn = float(c.stats.earn) + p
 	verifier_promotion()
+
+
+# ═══════════ Société du garage (js/57) ═══════════
+
+## Société d'un garage possédé (créée au besoin, compte à 0, comme js/57 ensure).
+func societe(zone: String) -> Dictionary:
+	if not (c.soc as Dictionary).has(zone):
+		c.soc[zone] = Societe.creer(zone, StockAtelier.nom_lieu(zone), jour())
+	return c.soc[zone]
+
+
+## Zone de la société où l'on travaille (patron dans son garage), ou "" (js/57 active).
+func societe_active() -> String:
+	var e := employeur()
+	if (e.id == "patron" or e.id == "proprio") and e.zone != null and possede(str(e.zone)):
+		return str(e.zone)
+	return ""
+
+
+## Mouvement professionnel (js/57 biz) : compte du garage si l'on travaille dans son garage, sinon votre argent.
+func mouvement(dx: float, motif: String) -> void:
+	var z := societe_active()
+	if z == "":
+		if dx > 0.0:
+			Partie.gagner(dx)
+		else:
+			Partie.argent += dx
+			Partie.argent_change.emit(Partie.argent)
+		return
+	Societe.op(societe(z), dx, motif, "ca" if dx > 0.0 else "ch")
+
+
+func disponible() -> float:
+	var z := societe_active()
+	return float(societe(z).compte) if z != "" else Partie.argent
+
+
+## Apport de votre argent au compte du garage (js/57 dep).
+func apporter(zone: String, x: float) -> bool:
+	if x <= 0.0 or not Partie.depenser(x):
+		return false
+	Societe.op(societe(zone), x, "Apport en compte courant", "cap")
+	return true
 
 
 # ═══════════ Banque ═══════════
@@ -251,10 +305,11 @@ func resultat_examen(reussi: bool) -> void:
 
 func nouveau_jour(d: int) -> void:
 	var e := employeur()
-	# loyer du Garage du Coin, où que l'on travaille
+	# loyer du Garage du Coin, où que l'on travaille : payé par le compte du garage (js/42 + js/57 charge)
 	if c.coin:
-		Partie.argent -= float(ReglesCarriere.emploi("patron").get("loyer", 120.0))
-		Partie.argent_change.emit(Partie.argent)
+		Societe.op(societe("garage1"), -float(ReglesCarriere.emploi("patron").get("loyer", 120.0)), "Loyer du garage", "ch")
+	for z: String in c.soc:
+		Societe.jour_suivant(c.soc[z], d)
 	# prêts
 	for l: Dictionary in (c.loans as Array).duplicate():
 		var p := minf(float(l.per), float(l.rest))
