@@ -1,0 +1,254 @@
+class_name StockAtelier
+extends RefCounted
+## Réserves de pièces des garages, commandes en ligne et livraisons (portage de js/59-meca-stock.js, MWST).
+##
+##   qte(lieu, id) · total(lieu) · capacite(lieu) · libre(lieu)        quantités et place
+##   ajouter(lieu, id, n) → nombre rangé · prendre(lieu, id, n) → bool    ranger, retirer
+##   commander(lieu, {id: n}, mode, payeur) → {ok, why, ord}            mode « next » (demain 9 h) ou « express » (≈ 1 h 30, avant 17 h)
+##   commander_manquantes(lieu, ids, payeur) → {ok, manque, ord}         une pièce de chaque id manquant (l'employeur commande)
+##   en_commande(lieu, id) · commandes(lieu)                             commandes pas encore livrées
+##   livrer(t_abs) → commandes livrées · reapprovisionner(lieu) → n       pièces courantes remises au niveau (chaque matin, salarié)
+##   texte_echeance(due, t_abs)                                           « demain à 9 h », « aujourd'hui à 14 h 30 »
+## Les payeurs : "emp" (l'employeur paie, livraison du lendemain seulement), "biz" (compte du garage), "perso" (votre argent).
+## État enregistré : {lieux: {garageN: {p: {id: n}}}, cmd: [commandes], seq}.
+
+const H9 := 540                 ## js/59 : livraison le lendemain à 9 h
+const EXPRESS_MAX := 1020       ## js/59 H_EXP_MAX : express seulement avant 17 h
+const EXPRESS_DELAI := 90       ## js/59 EXP_MIN : environ 1 h 30
+const PRIX_WEB := 0.92          ## js/59 WEB : prix en ligne 8 % sous le comptoir
+
+var lieux := {}
+var cmd: Array = []
+var seq := 0
+
+
+static func _capacites() -> Dictionary:
+	return Catalogues.stock().get("capacites", {})
+
+
+static func _niveaux() -> Dictionary:
+	return Catalogues.stock().get("quantites_cibles", {})
+
+
+static func frais(mode: String) -> float:
+	return float(Catalogues.stock().get("frais_livraison", {}).get(mode, 6.0))
+
+
+static func nom_lieu(lieu: String) -> String:
+	return str(Catalogues.stock().get("lieux", {}).get(lieu, lieu))
+
+
+## Pièce « courante » : réapprovisionnée chaque matin pour un salarié (js/59 common).
+static func courante(id: String) -> bool:
+	var p := Catalogues.piece(id)
+	if p.is_empty():
+		return false
+	return ReglesAtelier.STOCK_COURANT.has(id) or (int(p.niv) <= 2 and float(p.prix) <= 80.0)
+
+
+## Prix d'une pièce sur le site de commande (8 % sous le comptoir).
+static func prix_web(id: String) -> float:
+	return maxf(1.0, round(float(Catalogues.piece(id).get("prix", 0.0)) * PRIX_WEB * 100.0) / 100.0)
+
+
+func capacite(lieu: String) -> int:
+	return int(_capacites().get(lieu, 40))
+
+
+## Réserve d'un lieu, créée à la première visite avec un stock de départ raisonnable (js/59 init).
+func _lieu(lieu: String) -> Dictionary:
+	if not lieux.has(lieu):
+		var l := {"p": {}}
+		lieux[lieu] = l
+		var cap := capacite(lieu)
+		var n := int(_niveaux().get(lieu, 3))
+		var t := 0
+		var mettre := func(id: String, k: int) -> int:
+			var m := mini(k, cap - t)
+			if m > 0:
+				l.p[id] = int(l.p.get(id, 0)) + m
+			return maxi(m, 0)
+		for p: Dictionary in Catalogues.pieces():
+			if courante(p.id):
+				t += mettre.call(p.id, n)
+		if lieu == "garage2" or lieu == "garage3" or lieu == "garage4":
+			for p: Dictionary in Catalogues.pieces():
+				if not courante(p.id):
+					t += mettre.call(p.id, 1)
+	return lieux[lieu]
+
+
+func qte(lieu: String, id: String) -> int:
+	return int(_lieu(lieu).p.get(id, 0))
+
+
+func total(lieu: String) -> int:
+	var t := 0
+	for k: String in _lieu(lieu).p:
+		t += int(_lieu(lieu).p[k])
+	return t
+
+
+func libre(lieu: String) -> int:
+	return maxi(0, capacite(lieu) - total(lieu))
+
+
+func en_commande(lieu: String, id: String) -> int:
+	var n := 0
+	for c: Dictionary in cmd:
+		if c.lieu == lieu:
+			n += int(c.items.get(id, 0))
+	return n
+
+
+func _en_commande_total(lieu: String) -> int:
+	var n := 0
+	for c: Dictionary in cmd:
+		if c.lieu == lieu:
+			for id: String in c.items:
+				n += int(c.items[id])
+	return n
+
+
+func commandes(lieu: String = "") -> Array:
+	return cmd.filter(func(c: Dictionary) -> bool: return lieu == "" or c.lieu == lieu)
+
+
+## Range n pièces (dans la limite de la place) ; renvoie le nombre rangé.
+func ajouter(lieu: String, id: String, n: int = 1) -> int:
+	if Catalogues.piece(id).is_empty():
+		return 0
+	var m := mini(n, libre(lieu))
+	if m <= 0:
+		return 0
+	var l := _lieu(lieu)
+	l.p[id] = int(l.p.get(id, 0)) + m
+	return m
+
+
+## Retire n pièces ; faux (et rien n'est retiré) s'il n'y en a pas assez.
+func prendre(lieu: String, id: String, n: int = 1) -> bool:
+	if qte(lieu, id) < n:
+		return false
+	var l := _lieu(lieu)
+	l.p[id] = int(l.p[id]) - n
+	if int(l.p[id]) <= 0:
+		l.p.erase(id)
+	return true
+
+
+## Jour « effectif » (la journée de travail va jusqu'à 6 h du matin, comme js/40) et matin suivant, en minutes absolues
+## (jour × 1440 + minute).
+static func _jour_effectif(t_abs: float) -> int:
+	var d := int(t_abs) / 1440
+	return d - 1 if int(t_abs) % 1440 < 360 else d
+
+
+static func _matin_suivant(t_abs: float) -> int:
+	return (_jour_effectif(t_abs) + 1) * 1440 + H9
+
+
+static func express_possible(t_abs: float, payeur: String) -> bool:
+	return payeur != "emp" and int(t_abs) % 1440 <= EXPRESS_MAX
+
+
+static func echeance(mode: String, t_abs: float) -> int:
+	if mode == "express" and int(t_abs) % 1440 <= EXPRESS_MAX:
+		return int(t_abs) + EXPRESS_DELAI
+	return _matin_suivant(t_abs)
+
+
+static func texte_echeance(due: int, t_abs: float) -> String:
+	var d := due / 1440
+	var m := due % 1440
+	var hh := "%d h" % (m / 60) + (" %02d" % (m % 60) if m % 60 != 0 else "")
+	var jour := _jour_effectif(t_abs)
+	var quand := "aujourd'hui" if d == jour else ("demain" if d == jour + 1 else "jour %d" % d)
+	return "%s à %s" % [quand, hh]
+
+
+## Commande en ligne. `argent` : Callable() → float disponible ; `payer` : Callable(montant, motif).
+## Renvoie {ok, why, ord}. L'employeur paie tout (rien n'est débité), mais livre seulement le lendemain.
+func commander(lieu: String, items: Dictionary, mode: String, payeur: String, t_abs: float, argent := Callable(), payer := Callable()) -> Dictionary:
+	if payeur == "":
+		return {"ok": false, "why": "Cet ordinateur est réservé au personnel du garage."}
+	if mode != "express" or payeur == "emp":
+		mode = "next"
+	var ids: Array = items.keys().filter(func(id: String) -> bool: return not Catalogues.piece(id).is_empty() and int(items[id]) > 0)
+	if ids.is_empty():
+		return {"ok": false, "why": "Le panier est vide."}
+	var n := 0
+	for id: String in ids:
+		n += int(items[id])
+	var place := libre(lieu) - _en_commande_total(lieu)
+	if n > place:
+		return {"ok": false, "why": "Pas assez de place dans le stock de %s : %d place(s) libre(s) pour %d pièce(s)." % [nom_lieu(lieu), maxi(0, place), n]}
+	var cout := 0.0
+	if payeur != "emp":
+		for id: String in ids:
+			cout += prix_web(id) * int(items[id])
+		cout = round((cout + frais(mode)) * 100.0) / 100.0
+		var dispo: float = argent.call() if argent.is_valid() else 0.0
+		if dispo < cout:
+			return {"ok": false, "why": "Il manque %s (%s)." % [Partie.euros(cout - dispo), "compte du garage" if payeur == "biz" else "votre argent"]}
+		if payer.is_valid():
+			payer.call(cout, "Pièces Auto Express : commande en ligne")
+	seq += 1
+	var it := {}
+	for id: String in ids:
+		it[id] = int(items[id])
+	var ordre := {"id": "c%d" % seq, "lieu": lieu, "items": it, "due": echeance(mode, t_abs), "mode": mode, "cout": cout, "payer": payeur}
+	cmd.append(ordre)
+	return {"ok": true, "ord": ordre}
+
+
+## Une pièce de chaque id qui n'est ni en stock ni déjà commandée (js/59 orderFor) : l'employeur commande pour un client.
+func commander_manquantes(lieu: String, ids: Array, payeur: String, t_abs: float) -> Dictionary:
+	var need := {}
+	for id: String in ids:
+		if qte(lieu, id) + en_commande(lieu, id) < 1 + int(need.get(id, 0)):
+			need[id] = 1
+	if need.is_empty():
+		return {"ok": true, "manque": [], "ord": null}
+	var r := commander(lieu, need, "next", payeur, t_abs)
+	r["manque"] = need.keys()
+	return r
+
+
+## Livre les commandes arrivées à échéance ; renvoie la liste des commandes livrées.
+func livrer(t_abs: float) -> Array:
+	var faites := []
+	for c: Dictionary in cmd.duplicate():
+		if float(c.due) <= t_abs:
+			cmd.erase(c)
+			for id: String in c.items:
+				ajouter(str(c.lieu), id, int(c.items[id]))
+			faites.append(c)
+	return faites
+
+
+## Réapprovisionnement du matin : pièces courantes remises au niveau cible (js/59 restock).
+func reapprovisionner(lieu: String) -> int:
+	var n := 0
+	var cible := int(_niveaux().get(lieu, 3))
+	for p: Dictionary in Catalogues.pieces():
+		if not courante(p.id):
+			continue
+		var m := mini(cible - qte(lieu, p.id), libre(lieu) - _en_commande_total(lieu))
+		if m > 0:
+			n += ajouter(lieu, p.id, m)
+	return n
+
+
+func ecrire() -> Dictionary:
+	return {"lieux": lieux.duplicate(true), "cmd": cmd.duplicate(true), "seq": seq}
+
+
+func lire(d: Dictionary) -> void:
+	lieux = (d.get("lieux", {}) as Dictionary).duplicate(true)
+	cmd = (d.get("cmd", []) as Array).duplicate(true)
+	seq = int(d.get("seq", 0))
+	# JSON : les quantités reviennent en flottants
+	for l: String in lieux:
+		for id: String in lieux[l].get("p", {}):
+			lieux[l].p[id] = int(lieux[l].p[id])

@@ -1,0 +1,1265 @@
+class_name Atelier
+extends Node3D
+## L'atelier (portage de js/41-meca-travaux.js, MWJ, et js/59-meca-stock.js, MWST) : les clients arrivent en voiture au
+## garage de votre employeur, se présentent au comptoir (devis), vous confient leur voiture ; vous la montez sur le pont,
+## inspectez, démontez, prenez les pièces neuves à l'étagère (stock réel), montez, puis rendez la voiture dans la cour :
+## facture, note sur 5, paie, réputation, expérience. Les règles chiffrées sont dans ReglesAtelier (mêmes valeurs que
+## la version web), les fenêtres dans PanneauxAtelier, les gestes détaillés dans les familles GestesTravail (lot 4b).
+##
+## ═══ API (pour les autres domaines) ═══
+##   faire_venir_client(instantane, options, zone) → ordre   options : {tpl} | {travaux, nom} | {symp} | {mdl} | {km} | {client}
+##   accepter(ordre) · rendre(ordre) → job · evaluer(ordre) → évaluation (facture, note…) · pret_a_rendre(ordre) → raison
+##   ordres (tous les ordres en cours) · ordres_de(zone) · voiture_de(ordre) · ordre_de_voiture(v) · garage_de(ordre)
+##   employeur() → {id, nom, zone, part, paie, niveauxAutorises, net}   (fournisseur_employeur : Callable du lot carrière)
+##   niveau(comp) · xp · reputation · stats · stock (StockAtelier) · inventaire (InventaireAtelier)
+##   enregistrer_garage(GarageAtelier) : un garage de plus (lot monde) · enregistrer_gestes(classe) : une famille de gestes (lot 4b)
+##   travail_auto(ordre, rendre) → message (js/55) · avancer_minutes(m)
+## Événements : atelier:client_arrive {ordre}, atelier:travail_accepte {client, travail, ordre},
+##   atelier:piece_posee {ordre, piece}, atelier:voiture_rendue {job…}, atelier:client_parti {ordre, raison}.
+
+signal travail_rendu(job: Dictionary)
+
+const PREMIER_CLIENT := 6.0          ## minutes avant le premier client d'une partie (prototype)
+
+var jeu: Jeu
+var stock := StockAtelier.new()
+var inventaire := InventaireAtelier.new()
+var xp := {}                          ## compétence → points d'expérience (js/41 MW.S.xp)
+var reputation := 0.0                 ## 0 à 100 (js/41 MW.S.rep)
+var stats := {"rendues": 0, "note": 0, "gain": 0.0}
+var hist: Array = []                  ## 15 dernières voitures rendues
+var ordres: Array = []                ## ordres en cours (dictionnaires JSON, voir ReglesAtelier)
+var file: Array = []                  ## clients en attente à l'accueil (sans voiture) : {client, ot, zone, warn}
+var seq := 0
+var prochain := {}                    ## zone → minute absolue de la prochaine arrivée
+var vidange_vue := false
+var gestes_detailles := true          ## faux : toutes les pièces se font par les boutons du panneau (menus classiques)
+var fournisseur_employeur: Callable   ## lot carrière : Callable() → employeur ; sinon mécanicien du Garage du Coin
+var garages := {}                     ## id → GarageAtelier
+var familles_gestes: Array = [GestesVidange]
+var arrivees_automatiques := true
+
+var _gestes := {}                     ## ordre.id → GestesTravail
+var _scene := {}                      ## ordre.id → {voiture, client, conducteur}
+var _rng := RandomNumberGenerator.new()
+var _derniere_minute := -1
+var _e_vide := GestesVidange.etat_neuf()
+var _hud_t := 0.0
+
+
+# ═══════════ Compatibilité avec le prototype (tests du noyau, captures) ═══════════
+
+## Voiture de l'ordre le plus récent encore à l'atelier.
+var voiture_client: Voiture:
+	get:
+		return voiture_de(ordre_courant())
+var client: Personnage:
+	get:
+		var o := ordre_courant()
+		return _scene[o.id].client if not o.is_empty() and _scene.has(o.id) else null
+## État des gestes de la vidange en cours (voir GestesVidange.etat_neuf).
+var e: Dictionary:
+	get:
+		var g := _gestes_vidange()
+		return g.e if g else _e_vide
+var capacite: float:
+	get:
+		var g := _gestes_vidange()
+		return g.capacite if g else 4.0
+## Minutes avant le prochain client (INF : plus de client automatique, pour les tests).
+var prochain_client: float:
+	get:
+		return float(prochain.get(zone_travail(), INF)) - t_abs()
+	set(v):
+		if is_inf(v):
+			arrivees_automatiques = false
+		else:
+			arrivees_automatiques = true
+			prochain[zone_travail()] = t_abs() + v
+
+
+func _gestes_vidange() -> GestesVidange:
+	var o := ordre_courant()
+	if not o.is_empty() and _gestes.get(o.id) is GestesVidange:
+		return _gestes[o.id]
+	for id: String in _gestes:
+		if _gestes[id] is GestesVidange:
+			return _gestes[id]
+	return null
+
+
+# ═══════════ Mise en place ═══════════
+
+func _ready() -> void:
+	_rng.randomize()
+	enregistrer_garage(_garage_du_coin())
+	prochain["garage1"] = t_abs() + PREMIER_CLIENT
+	Sauvegarde.enregistrer_section("atelier", ecrire, lire)
+
+
+## Le Garage du Coin, décrit à partir de l'API Garage du lot monde (cour, place_client_garee, chemin_arrivee…) quand elle
+## existe, sinon avec les positions du prototype (mêmes valeurs) : rien n'est codé en dur ailleurs dans l'atelier.
+func _garage_du_coin() -> GarageAtelier:
+	return garage_depuis_monde(jeu.garage, "garage1", "Garage du Coin")
+
+
+## Décrit un garage du monde pour l'atelier. Lit les champs de l'API Garage (lot 2) s'ils existent.
+func garage_depuis_monde(gc: Node3D, id: String, nom: String) -> GarageAtelier:
+	var g := GarageAtelier.new()
+	g.id = id
+	g.nom = nom
+	var ponts: Variant = gc.get("ponts")
+	if ponts is Array and not (ponts as Array).is_empty():
+		for p: PontElevateur in ponts:
+			g.ponts.append(p)
+	else:
+		g.ponts = [gc.get("pont")]
+	g.capacite = maxi(2, g.ponts.size())   # js/40 : le Garage du Coin a 2 ponts
+	g.comptoir = gc.get("comptoir")
+	g.place_client = gc.get("place_client")
+	g.etagere = gc.get("etagere")
+	g.rangement_bac = gc.get("rangement_bac")
+	g.cour = gc.get("cour") if gc.get("cour") is Rect2 else Ville.COUR
+	g.attente_client = gc.get("attente_client") if gc.get("attente_client") is Vector3 else Vector3(38.5, 0, -17.2)
+	var comptoir_pos: Vector3 = g.comptoir.global_position
+	g.etabli = gc.get("etabli") if gc.get("etabli") is Node3D else _repere("Etabli_" + id, Vector3(Ville.GARAGE.position.x + Garage.EPAISSEUR + 0.4, 1.05, -24.0))
+	g.ordinateur = gc.get("ordinateur") if gc.get("ordinateur") is Node3D else _repere("Ordinateur_" + id, comptoir_pos + Vector3(0.9, 0.2, -0.2))
+	# places de la cour : la place du lot monde, puis deux autres le long de la cour
+	var p0: Vector3 = gc.get("place_client_garee") if gc.get("place_client_garee") is Vector3 else Vector3(31.5, 0, -12.6)
+	var cap0: float = float(gc.get("cap_client_gare")) if gc.get("cap_client_gare") != null else PI
+	var lateral := Vector3(cos(cap0), 0, -sin(cap0))   # perpendiculaire au cap
+	if lateral.x < 0.0:
+		lateral = -lateral
+	g.places = [[p0, cap0]]
+	for k: int in [1, 2]:
+		var pk: Vector3 = p0 + lateral * 6.0 * float(k)
+		if g.cour.has_point(Vector2(pk.x, pk.z)):
+			g.places.append([pk, cap0])
+	var a_api := gc.has_method("chemin_arrivee")
+	g.chemin_arrivee = func(i: int) -> Array[Vector3]:
+		var pl: Vector3 = g.places[i][0]
+		var chemin: Array[Vector3] = []
+		if a_api:
+			chemin.assign(gc.call("chemin_arrivee"))
+			if not chemin.is_empty():
+				var dep: Vector3 = gc.get("depart_client") if gc.get("depart_client") is Vector3 else chemin[0]
+				chemin.push_front(dep)
+				var decal := pl - p0
+				for j in range(1, chemin.size()):
+					chemin[j] += decal * (float(j) / float(chemin.size() - 1))
+				return chemin
+		return [Vector3(95.0, 0, -Ville.VOIE), Vector3(minf(pl.x + 12.5, 60.0), 0, -Ville.VOIE), Vector3(pl.x + 4.5, 0, -3.2), Vector3(pl.x + 0.7, 0, -7.5), pl]
+	g.cap_arrivee = float(gc.get("cap_depart_client")) if gc.get("cap_depart_client") != null else -PI * 0.5
+	g.chemin_depart = func(p: Vector3) -> Array[Vector3]:
+		if gc.has_method("chemin_depart"):
+			var c: Array[Vector3] = []
+			c.assign(gc.call("chemin_depart", p))
+			return c
+		return [p + Vector3(0, 0, 4.0), Vector3(p.x + 4.0, 0, -3.0), Vector3(p.x + 14.0, 0, Ville.VOIE), Vector3(155.0, 0, Ville.VOIE)]
+	return g
+
+
+func _repere(nom: String, p: Vector3) -> Node3D:
+	var n := Node3D.new()
+	n.name = nom
+	add_child(n)
+	n.global_position = p
+	return n
+
+
+## Ajoute un garage (lot monde) : ses ponts, son comptoir, son étagère, son établi, son ordinateur deviennent actifs.
+func enregistrer_garage(g: GarageAtelier) -> void:
+	garages[g.id] = g
+	for p: PontElevateur in g.ponts:
+		p.bloqueurs_baisser.append(func() -> String: return _raison_baisser(p))
+	PointsAtelier.points_du_garage(self, g)
+
+
+## Ajoute une famille de gestes détaillés (lot 4b) ; elle passe avant celles déjà connues pour ses pièces.
+func enregistrer_gestes(famille: GDScript) -> void:
+	familles_gestes.push_front(famille)
+
+
+# ═══════════ Temps ═══════════
+
+## Minutes absolues (jour × 1440 + minute).
+func t_abs() -> float:
+	return Partie.jour * 1440.0 + Partie.minute
+
+
+## Minutes d'ouverture écoulées depuis le début de la partie (8 h – 19 h, js/41 openT) : les retards se comptent ainsi.
+func t_ouvert() -> float:
+	return Partie.jour * 660.0 + clampf(Partie.minute - ReglesAtelier.OUVERTURE, 0.0, 660.0)
+
+
+func ouvert() -> bool:
+	return Partie.minute >= ReglesAtelier.OUVERTURE and Partie.minute < ReglesAtelier.FERMETURE
+
+
+## Un geste ou une action de l'atelier fait avancer l'horloge (js/40 MW.addMin).
+func avancer_minutes(m: float) -> void:
+	Partie.minute += m
+
+
+# ═══════════ Employeur, compétences ═══════════
+
+func employeur() -> Dictionary:
+	if fournisseur_employeur.is_valid():
+		var e2: Variant = fournisseur_employeur.call()
+		if e2 is Dictionary:
+			return e2
+	var m := Catalogues.emploi("meca")
+	return {"id": "meca", "nom": str(m.get("nom", "Mécanicien")), "lieu": "Garage du Coin", "zone": "garage1", "part": float(m.get("part", 0.55)),
+		"paie": str(m.get("paie", "tache")), "niveauxAutorises": int(m.get("niv", 4)), "net": false}
+
+
+func zone_travail() -> String:
+	var z: Variant = employeur().get("zone")
+	return str(z) if z != null and str(z) != "" else "garage1"
+
+
+func niveau(comp: String) -> int:
+	return ReglesAtelier.niveau(float(xp.get(comp, 0.0)))
+
+
+func niveau_max() -> int:
+	var m := 1
+	for k: String in ReglesAtelier.competences():
+		m = maxi(m, niveau(k))
+	return m
+
+
+func ajouter_xp(comp: String, n: float) -> void:
+	if n <= 0.0:
+		return
+	var avant := niveau(comp)
+	xp[comp] = float(xp.get(comp, 0.0)) + n
+	if niveau(comp) > avant:
+		Interface.notifier("Niveau %d en %s !" % [niveau(comp), ReglesAtelier.nom_competence(comp).to_lower()], "bien")
+
+
+## Le poste ET le niveau permettent-ils de poser cette pièce ? (js/42 MWC.canDo)
+func peut_faire(id: String) -> bool:
+	var p := Catalogues.piece(id)
+	return int(p.niv) <= int(employeur().get("niveauxAutorises", 3)) and niveau(str(p.comp)) >= int(p.niv)
+
+
+## L'outil est-il disponible ? Les clés toujours ; l'atelier d'un grand garage prête les siens (js/41 outilOK).
+func outil_ok(k: String) -> bool:
+	if inventaire.a_outil(k):
+		return true
+	var em := employeur()
+	return str(em.get("zone", "garage1")) != "garage1" and not em.get("net", false)
+
+
+# ═══════════ Ordres ═══════════
+
+func ordre_courant() -> Dictionary:
+	for i in range(ordres.size() - 1, -1, -1):
+		if ordres[i].get("etat", "") != "depart":
+			return ordres[i]
+	return {}
+
+
+func ordres_de(zone: String) -> Array:
+	return ordres.filter(func(o: Dictionary) -> bool: return o.zone == zone)
+
+
+func ordre_par_id(id: String) -> Dictionary:
+	for o: Dictionary in ordres:
+		if o.id == id:
+			return o
+	return {}
+
+
+func voiture_de(o: Dictionary) -> Voiture:
+	if o.is_empty() or not _scene.has(o.id):
+		return null
+	return _scene[o.id].voiture
+
+
+func ordre_de_voiture(v: Voiture) -> Dictionary:
+	for o: Dictionary in ordres:
+		if voiture_de(o) == v:
+			return o
+	return {}
+
+
+func gestes_de(o: Dictionary) -> GestesTravail:
+	return _gestes.get(o.get("id", ""))
+
+
+func garage_de(o: Dictionary) -> GarageAtelier:
+	return garages.get(o.get("zone", "garage1"), garages["garage1"])
+
+
+func pont_de(v: Voiture) -> PontElevateur:
+	if v == null:
+		return null
+	for g: GarageAtelier in garages.values():
+		var p := g.pont_de(v)
+		if p:
+			return p
+	return null
+
+
+## Voiture levée en haut sur un pont (js/41 st.lifted).
+func leve(o: Dictionary) -> bool:
+	var v := voiture_de(o)
+	var p := pont_de(v)
+	return p != null and p.voiture == v and p.hauteur > PontElevateur.HAUT - 0.05
+
+
+func nom_voiture(o: Dictionary) -> String:
+	return "%s %s" % [o.marque, o.modele]
+
+
+## Ordres « au travail » (pas en route vers le garage ni sur le départ).
+func _en_cours(zone: String) -> Array:
+	return ordres.filter(func(o: Dictionary) -> bool: return o.zone == zone and o.get("etat", "") != "depart" and not o.has("staff"))
+
+
+func _contexte(zone: String) -> Dictionary:
+	seq += 1
+	return {"zone": zone, "employeur": employeur(), "niveaux": niveau, "rendues": int(stats.rendues), "vidange_vue": vidange_vue,
+		"seq": seq, "ot": t_ouvert(), "abs": t_abs(), "taux": Catalogues.taux_horaire(zone), "pannes": true}
+
+
+## Fait venir un client (js/41 makeCar). Sans options, le travail est tiré au hasard selon les niveaux du joueur ;
+## le tout premier client d'une partie demande une vidange (tutoriel, comme le prototype).
+func faire_venir_client(instantane: bool = false, options: Dictionary = {}, zone: String = "") -> Dictionary:
+	if zone == "":
+		zone = zone_travail()
+	var g: GarageAtelier = garages.get(zone, garages["garage1"])
+	var o := options.duplicate()
+	if o.is_empty() and int(stats.rendues) == 0 and not vidange_vue and _en_cours(zone).is_empty():
+		o["tpl"] = "vidange"
+	var ordre := ReglesAtelier.creer_ordre(_contexte(zone), o, _rng)
+	if ordre.is_empty():
+		return {}
+	ordre["etat"] = "arrivee"
+	if (ordre.ordre as Array).has("huile"):
+		vidange_vue = true
+	ordres.append(ordre)
+	var place := g.place_libre(jeu.voitures)
+	if place < 0:
+		place = 0
+	var p: Vector3 = g.places[place][0]
+	var cap: float = g.places[place][1]
+	var chemin: Array[Vector3] = g.chemin_arrivee.call(place)
+	var v := jeu.ajouter_voiture(Color.hex((int(ordre.couleur) << 8) | 0xff), chemin[0] if not instantane else p, g.cap_arrivee if not instantane else cap)
+	v.name = "VoitureClient_" + str(ordre.id)
+	v.nom_affiche = "%s de %s" % [nom_voiture(ordre), ordre.client]
+	v.verrouillee = true
+	_scene[ordre.id] = {"voiture": v, "client": null, "conducteur": null}
+	PointsAtelier.points_de_voiture(self, ordre, v)
+	Partie.emettre("atelier:client_arrive", {"ordre": ordre})
+	_commande_employeur(ordre)
+	if instantane:
+		_client_descend(ordre)
+		return ordre
+	var conducteur := ConducteurAuto.new()
+	conducteur.name = "Conducteur_" + str(ordre.id)
+	add_child(conducteur)
+	_scene[ordre.id].conducteur = conducteur
+	conducteur.demarrer(v, chemin.slice(1), cap)
+	conducteur.termine.connect(_client_descend.bind(ordre), CONNECT_ONE_SHOT)
+	Interface.notifier("%s arrive au %s avec sa %s : « %s »." % [ordre.client, g.nom, nom_voiture(ordre), demande(ordre)], "info")
+	return ordre
+
+
+## Un client apporte un travail précis : l'employeur commande ce qui manque au stock (livraison demain 9 h, js/59 jobNew).
+func _commande_employeur(o: Dictionary) -> void:
+	if o.type != "travaux" or employeur().get("net", false):
+		return
+	var ids: Array = (o.ordre as Array).filter(func(id: String) -> bool: return not o.parts[id].has("na"))
+	var r := stock.commander_manquantes(str(o.zone), ids, "emp", t_abs())
+	if r.get("ord") is Dictionary:
+		var noms: Array = (r.manque as Array).map(func(id: String) -> String: return str(Catalogues.piece(id).nom).to_lower())
+		Interface.notifier("%s commande %s : livraison %s. %s attend." % [StockAtelier.nom_lieu(str(o.zone)), ", ".join(noms),
+			StockAtelier.texte_echeance(int(r.ord.due), t_abs()), o.client], "info")
+
+
+## Point de la cour, côté garage, à hauteur d'une voiture : le client y passe à pied.
+func _bord_de_cour(g: GarageAtelier, p: Vector3) -> Vector3:
+	var c := g.cour
+	var cote_garage := c.position.y if absf(c.position.y - g.attente_client.z) < absf(c.end.y - g.attente_client.z) else c.end.y
+	return Vector3(clampf(p.x - 0.5, c.position.x + 0.5, c.end.x - 0.5), 0, cote_garage + (0.5 if cote_garage == c.position.y else -0.5))
+
+
+func demande(o: Dictionary) -> String:
+	return "« %s »" % o.symp.txt if o.get("symp") is Dictionary else str(o.nom)
+
+
+func _client_descend(o: Dictionary) -> void:
+	if not _scene.has(o.id):
+		return
+	var s: Dictionary = _scene[o.id]
+	if s.conducteur:
+		s.conducteur.queue_free()
+		s.conducteur = null
+	var v: Voiture = s.voiture
+	var cl := Personnage.new()
+	cl.name = "Client_" + str(o.id)
+	cl.construire(Color(0.2 + _rng.randf() * 0.5, 0.25 + _rng.randf() * 0.3, 0.35 + _rng.randf() * 0.4), Color(0.15, 0.17, 0.22))
+	add_child(cl)
+	s.client = cl
+	cl.global_position = v.global_position + v.global_transform.basis.x * 1.3
+	var g := garage_de(o)
+	cl.aller([_bord_de_cour(g, v.global_position), g.attente_client, g.place_client], g.comptoir.global_position)
+	o.etat = "accueil"
+
+
+## Le joueur accepte le travail au comptoir (le client lui confie ses clés).
+func accepter(o: Dictionary = {}) -> void:
+	if o.is_empty():
+		for x: Dictionary in ordres:
+			if x.get("etat", "") == "accueil":
+				o = x
+				break
+	if o.is_empty():
+		o = ordre_courant()
+	if o.is_empty():
+		return
+	o.etat = "travail"
+	var v := voiture_de(o)
+	if v:
+		v.verrouillee = false
+	_brancher_gestes(o)
+	jeu.bruitages.jouer("fait")
+	Partie.emettre("atelier:travail_accepte", {"client": o.client, "travail": o.nom, "ordre": o})
+	Interface.notifier("%s vous confie sa %s : %s. Montez-la sur le pont." % [o.client, nom_voiture(o), demande(o)], "info")
+	var cl: Personnage = _scene[o.id].client if _scene.has(o.id) else null
+	if cl:
+		var g := garage_de(o)
+		cl.aller([g.attente_client + Vector3(0.0, 0, 0.6 * _en_cours(str(o.zone)).find(o))], g.cour.get_center().x * Vector3.RIGHT + Vector3(0, 1.0, g.cour.get_center().y))
+
+
+## Crée les gestes détaillés de l'ordre (une famille par groupe de pièces, une seule instance par famille à la fois).
+func _brancher_gestes(o: Dictionary) -> GestesTravail:
+	if not gestes_detailles or _gestes.has(o.id) or voiture_de(o) == null:
+		return _gestes.get(o.id)
+	for f: GDScript in familles_gestes:
+		var prises: Array = f.call("pieces_prises")
+		if not prises.any(func(id: String) -> bool: return (o.ordre as Array).has(id)):
+			continue
+		var deja := false
+		for g: GestesTravail in _gestes.values():
+			deja = deja or g.get_script() == f
+		if deja:
+			continue
+		var g: GestesTravail = f.new()
+		g.atelier = self
+		g.ordre = o
+		g.voiture = voiture_de(o)
+		add_child(g)
+		g.commencer()
+		_gestes[o.id] = g
+		return g
+	return null
+
+
+## Pièces de l'ordre faites par des gestes détaillés (les boutons du panneau ne les proposent pas).
+func pieces_par_gestes(o: Dictionary) -> Array:
+	var g := gestes_de(o)
+	return (g.get_script() as GDScript).call("pieces_prises") if g else []
+
+
+func piece_posee(o: Dictionary, id: String) -> void:
+	Partie.emettre("atelier:piece_posee", {"ordre": o, "piece": id})
+
+
+## Une pièce usagée déposée part dans l'inventaire (js/41 doDep).
+func deposer_usagee(o: Dictionary, id: String) -> bool:
+	o.rem[id] = 1
+	o.insp[id] = 1
+	return inventaire.ajouter({"k": "usagee", "id": id, "u": int(o.parts[id].u), "job": o.id, "pv": PiecesAuto.prix(str(o.mdl), id),
+		"car": nom_voiture(o), "rend": true if o.get("rend", false) else null})
+
+
+# ═══════════ Rendre la voiture ═══════════
+
+## Ce qui empêche de rendre la voiture (js/41 blocage), plus les règles du jeu en 3D : voiture dans la cour, joueur descendu.
+func blocage(o: Dictionary) -> Array:
+	var l := []
+	if int(o.st.capot) == 1:
+		l.append("le capot est ouvert")
+	if int(o.st.av) == 1 or int(o.st.ar) == 1:
+		l.append("des roues sont déposées")
+	var v := voiture_de(o)
+	var p := pont_de(v)
+	if p and p.voiture == v and p.hauteur > 0.0:
+		l.append("le pont est levé")
+	var rem: Array = (o.rem as Dictionary).keys()
+	if not rem.is_empty():
+		l.append("une pièce est démontée (%s)" % ", ".join(rem.map(func(id: String) -> String: return PiecesAuto.nom(str(o.mdl), id).to_lower())))
+	var g := gestes_de(o)
+	if g:
+		l.append_array(g.blocage())
+	return l
+
+
+func pret_a_rendre(o: Dictionary) -> String:
+	if o.get("etat", "") != "travail":
+		return "Le travail n'a pas commencé."
+	var b := blocage(o)
+	if not b.is_empty():
+		return "Impossible de rendre la voiture : %s." % " ; ".join(b)
+	var v := voiture_de(o)
+	if v and not garage_de(o).dans_la_cour(v.global_position):
+		return "Ramenez la voiture dans la cour du garage."
+	if v and v.pilote:
+		return "Descendez de la voiture du client."
+	return ""
+
+
+## Ce qui reste à faire (gestes, pièces demandées) : affiché au comptoir et dans la fiche.
+func manque(o: Dictionary = {}) -> String:
+	if o.is_empty():
+		o = ordre_courant()
+	if o.is_empty():
+		return ""
+	var g := gestes_de(o)
+	if g and g.manque() != "":
+		return g.manque()
+	var restants: Array = (o.ordre as Array).filter(func(id: String) -> bool: return not o.done.has(id) and not o.parts[id].has("na"))
+	if not restants.is_empty():
+		return "Reste à remplacer : %s." % ", ".join(restants.map(func(id: String) -> String: return PiecesAuto.nom(str(o.mdl), id).to_lower()))
+	return pret_a_rendre(o)
+
+
+func evaluer(o: Dictionary) -> Dictionary:
+	var g := gestes_de(o)
+	var ctx := {"ot": t_ouvert(), "malus": g.malus() if g else 0.0,
+		"pieces_rendues": func(id: String) -> bool: return id == "huile" or inventaire.trouver("usagee", id, str(o.id)) >= 0}
+	var ev := ReglesAtelier.evaluer(o, ctx)
+	ev["remarques"] = g.remarques() if g else []
+	return ev
+
+
+## Rend la voiture (js/41 done) : facture, paie, réputation, expérience ; le client repart avec sa voiture.
+func rendre(o: Dictionary = {}) -> Dictionary:
+	if o.is_empty():
+		for x: Dictionary in ordres:
+			if x.get("etat", "") == "travail" and pret_a_rendre(x) == "":
+				o = x
+				break
+	if o.is_empty() or o.get("etat", "") != "travail":
+		return {}
+	var em := employeur()
+	var ev := evaluer(o)
+	var job := {"id": o.id, "client": o.client, "voiture": nom_voiture(o), "plaque": o.plaque, "km": o.km,
+		"travaux": (o.done as Dictionary).keys(), "symptome": o.symp.txt if o.get("symp") is Dictionary else null,
+		"facture": ev.facture, "pieces": ev.pieces, "mainOeuvre": ev.mainOeuvre, "main_oeuvre": ev.mainOeuvre, "note": ev.note,
+		"competences": ev.comp, "employeur": em.get("id"), "jour": Partie.jour, "zone": o.zone, "heure": Partie.heure_texte(),
+		"resolu": not ev.nonResolu, "lignes": ev.lignes, "remarques": ev.remarques, "taux": o.taux, "minutes": ev.minutes}
+	var paie_ := ReglesAtelier.paie(job, em)
+	var tip := ReglesAtelier.pourboire(int(ev.note), paie_)
+	var a_son_compte: bool = em.get("net", false)
+	var rembourse := 0.0 if a_son_compte else float(o.avance)
+	job["pay"] = ReglesAtelier.r2(paie_ + tip)
+	job["part"] = paie_
+	job["pourboire"] = tip
+	job["avance"] = rembourse
+	job["partPct"] = null if a_son_compte or float(em.get("part", 0.0)) <= 0.0 else int(ReglesAtelier.rond(float(em.part) * 100.0))
+	var dr := ReglesAtelier.delta_reputation(int(ev.note))
+	reputation = clampf(ReglesAtelier.r2(reputation + dr), 0.0, 100.0)
+	job["rep"] = dr
+	for k: String in ev.comp:
+		ajouter_xp(k, float(ev.comp[k]))
+	var total := ReglesAtelier.r2(float(job.pay) + rembourse)
+	if total > 0.0:
+		Partie.gagner(total)
+	stats.rendues = int(stats.rendues) + 1
+	stats.note = int(stats.note) + int(ev.note)
+	stats.gain = ReglesAtelier.r2(float(stats.gain) + total)
+	if (o.done as Dictionary).has("huile"):
+		Partie.stats.vidanges = int(Partie.stats.vidanges) + 1
+	hist.push_front({"jour": Partie.jour, "client": o.client, "voiture": nom_voiture(o), "facture": ev.facture, "pay": job.pay, "note": ev.note})
+	while hist.size() > 15:
+		hist.pop_back()
+	# le client récupère ses anciennes pièces
+	if o.get("rend", false):
+		for i in range(inventaire.objets.size() - 1, -1, -1):
+			var it: Dictionary = inventaire.objets[i]
+			if it.k == "usagee" and str(it.get("job", "")) == str(o.id):
+				inventaire.retirer(i)
+	prochain[str(o.zone)] = maxf(float(prochain.get(o.zone, 0.0)), t_abs() + 4 + _rng.randi() % 7)
+	jeu.bruitages.jouer("caisse")
+	_faire_partir(o)
+	travail_rendu.emit(job)
+	Partie.emettre("atelier:voiture_rendue", job)
+	Sauvegarde.sauvegarder()
+	return job
+
+
+## Le client reprend sa voiture et s'en va (rendue, ou reprise faute d'attente).
+func _faire_partir(o: Dictionary) -> void:
+	o.etat = "depart"
+	var g: GestesTravail = _gestes.get(o.id)
+	if g:
+		g.arreter()
+		_gestes.erase(o.id)
+	jeu.interactions.retirer_par_nom("atelier:%s:" % o.id)
+	var s: Dictionary = _scene.get(o.id, {})
+	var v: Voiture = s.get("voiture")
+	if v == null:
+		_fin_client(o)
+		return
+	v.verrouillee = true
+	var cl: Personnage = s.get("client")
+	if cl == null:
+		_client_repart(o)
+		return
+	var b := v.global_transform.basis
+	cl.aller([garage_de(o).attente_client, _bord_de_cour(garage_de(o), v.global_position), v.global_position + b.x * 1.2], v.global_position)
+	cl.arrive.connect(_client_repart.bind(o), CONNECT_ONE_SHOT)
+
+
+func _client_repart(o: Dictionary) -> void:
+	var s: Dictionary = _scene.get(o.id, {})
+	if s.get("client"):
+		(s.client as Personnage).queue_free()
+		s.client = null
+	var v: Voiture = s.get("voiture")
+	if v == null:
+		_fin_client(o)
+		return
+	var p := pont_de(v)
+	if p and p.voiture == v:
+		p.regler_hauteur(0.0, null)
+	var conducteur := ConducteurAuto.new()
+	conducteur.name = "Conducteur_" + str(o.id)
+	add_child(conducteur)
+	s.conducteur = conducteur
+	var chemin: Array[Vector3] = garage_de(o).chemin_depart.call(v.global_position)
+	conducteur.vitesse_finale = 30.0
+	conducteur.demarrer(v, chemin)
+	conducteur.termine.connect(_fin_client.bind(o), CONNECT_ONE_SHOT)
+
+
+func _fin_client(o: Dictionary) -> void:
+	var s: Dictionary = _scene.get(o.id, {})
+	if s.get("conducteur"):
+		(s.conducteur as Node).queue_free()
+	if s.get("client"):
+		(s.client as Node).queue_free()
+	if s.get("voiture"):
+		var v: Voiture = s.voiture
+		var p := pont_de(v)
+		if p and p.voiture == v:
+			p.regler_hauteur(0.0, null)
+		jeu.retirer_voiture(v)
+	_scene.erase(o.id)
+	ordres.erase(o)
+
+
+func _raison_baisser(p: PontElevateur) -> String:
+	for o: Dictionary in ordres:
+		var v := voiture_de(o)
+		if v == null or p.voiture != v:
+			continue
+		if int(o.st.av) == 1 or int(o.st.ar) == 1:
+			return "Remontez d'abord les roues."
+		for id: String in o.rem:
+			var z := str(Catalogues.piece(id).zone)
+			if z == "dessous" or z == "roue":
+				return "Une pièce est démontée sous la voiture."
+		var g := gestes_de(o)
+		if g and g.raison_baisser() != "":
+			return g.raison_baisser()
+	return ""
+
+
+# ═══════════ Chaque image, chaque minute ═══════════
+
+func _process(delta: float) -> void:
+	var m := int(t_abs())
+	if m != _derniere_minute:
+		_derniere_minute = m
+		_minute()
+	for o: Dictionary in ordres:
+		_visuels(o, delta)
+	_hud_t -= delta
+	if _hud_t <= 0.0:
+		_hud_t = 0.2
+		jeu.hud.regler_fiche(PanneauxAtelier.fiche(self))
+
+
+## Une minute de jeu (js/41 onMinute, js/59 tick) : livraisons, patience des clients, arrivées.
+func _minute() -> void:
+	for c: Dictionary in stock.livrer(t_abs()):
+		var t: Array = (c.items as Dictionary).keys().map(func(id: String) -> String: return "%d × %s" % [int(c.items[id]), str(Catalogues.piece(id).nom).to_lower()])
+		Interface.notifier("Livraison reçue à %s : %s." % [StockAtelier.nom_lieu(str(c.lieu)), ", ".join(t)], "bien")
+	var zone := zone_travail()
+	for o: Dictionary in ordres.duplicate():
+		if o.get("etat", "") == "depart" or o.get("etat", "") == "arrivee":
+			continue
+		if t_ouvert() - float(o.ot0) > ReglesAtelier.ABANDON:
+			reputation = clampf(ReglesAtelier.r2(reputation - 2.0), 0.0, 100.0)
+			Interface.notifier("%s a repris sa %s : trop d'attente. Votre réputation en souffre." % [o.client, nom_voiture(o)], "alerte")
+			Partie.emettre("atelier:client_parti", {"ordre": o, "raison": "attente"})
+			_faire_partir(o)
+	if not arrivees_automatiques:
+		return
+	# file d'attente à l'accueil : les clients patientent, repartent si l'attente dure trop
+	for w: Dictionary in file.duplicate():
+		var att := t_ouvert() - float(w.ot)
+		if att > ReglesAtelier.PATIENCE:
+			file.erase(w)
+			reputation = clampf(ReglesAtelier.r2(reputation - 1.0), 0.0, 100.0)
+			Interface.notifier("%s est reparti : trop d'attente à l'accueil." % w.client, "attention")
+		elif att > ReglesAtelier.PATIENCE * 0.66 and not w.get("warn", false):
+			w["warn"] = true
+			Interface.notifier("%s s'impatiente à l'accueil : libérez un pont rapidement." % w.client, "attention")
+	if not ouvert():
+		return
+	var g: GarageAtelier = garages.get(zone, garages["garage1"])
+	var max_ := ReglesAtelier.voitures_max(g.capacite, niveau_max())
+	if not file.is_empty() and _en_cours(zone).size() < max_ and g.place_libre(jeu.voitures) >= 0:
+		var w: Dictionary = file.pop_front()
+		faire_venir_client(false, {"client": w.client}, zone)
+		return
+	if t_abs() < float(prochain.get(zone, 0.0)):
+		return
+	prochain[zone] = t_abs() + ReglesAtelier.intervalle_client(zone, Partie.minute, _rng)
+	if _en_cours(zone).size() >= max_ or g.place_libre(jeu.voitures) < 0:
+		if file.size() < ReglesAtelier.FILE_MAX:
+			var noms: Array = Catalogues.donnees("travaux").get("noms_clients", ["Dupuis"])
+			var w := {"client": "%s %s" % [ReglesAtelier.CIVILITES[_rng.randi() % 5], noms[_rng.randi() % noms.size()]], "ot": t_ouvert(), "zone": zone}
+			file.append(w)
+			Interface.notifier("%s attend à l'accueil (%d en attente)." % [w.client, file.size()], "info")
+		return
+	faire_venir_client(false, {}, zone)
+
+
+func _visuels(o: Dictionary, delta: float) -> void:
+	var v := voiture_de(o)
+	if v == null:
+		return
+	o.st.lifted = 1 if leve(o) else 0
+	var c := v.carrosserie
+	var ouverture := move_toward(c.capot.rotation.x / -deg_to_rad(Carrosserie.OUVERTURE_CAPOT), float(o.st.capot), delta * 1.8)
+	c.regler_capot(ouverture)
+	for i in 4:
+		c.roues[i].visible = int(o.st.av if i < 2 else o.st.ar) == 0
+
+
+# ═══════════ Actions du panneau (js/41 togCapot, togPont, togRoues, doInspect, doDep, doPose, doRem, doValise) ═══════════
+
+## Accès à la zone de la pièce : "" si on peut y travailler, sinon ce qu'il faut faire (js/41 acces).
+func acces(o: Dictionary, id: String) -> String:
+	var p := Catalogues.piece(id)
+	match str(p.zone):
+		"capot":
+			return "" if int(o.st.capot) == 1 else "Ouvrez le capot."
+		"cabine":
+			return ""
+	if not leve(o):
+		return "Levez le pont."
+	if p.zone == "dessous":
+		return ""
+	if p.ax == "*":
+		return "" if int(o.st.av) == 1 and int(o.st.ar) == 1 else "Déposez les quatre roues."
+	return "" if int(o.st[p.ax]) == 1 else "Déposez les roues %s." % ("avant" if p.ax == "av" else "arrière")
+
+
+## Raison qui interdit un geste sur cette pièce (accès, niveau, outil), ou "".
+func raison_geste(o: Dictionary, id: String) -> String:
+	var a := acces(o, id)
+	if a != "":
+		return a
+	var p := Catalogues.piece(id)
+	if not peut_faire(id):
+		return "Réservé aux mécaniciens plus expérimentés : %s niveau %d requis (vous : niveau %d)." % [ReglesAtelier.nom_competence(str(p.comp)).to_lower(), int(p.niv), niveau(str(p.comp))]
+	if not outil_ok(str(p.outil)):
+		return "Il vous faut : %s (en vente chez Pièces Auto Express)." % str(ReglesAtelier.outils_catalogue()[p.outil].nom).to_lower()
+	return ""
+
+
+func basculer_capot(o: Dictionary) -> String:
+	if int(o.st.capot) == 1:
+		for id: String in o.rem:
+			if Catalogues.piece(id).zone == "capot":
+				return "Une pièce est démontée sous le capot."
+		o.st.capot = 0
+	else:
+		o.st.capot = 1
+	avancer_minutes(1)
+	return ""
+
+
+func basculer_pont(o: Dictionary) -> String:
+	var v := voiture_de(o)
+	var p := pont_de(v)
+	if p == null:
+		return "Amenez d'abord la voiture sur un pont élévateur."
+	if p.en_mouvement():
+		return "Attendez la fin du mouvement du pont."
+	if p.hauteur > 0.01:
+		var r := p.raison_baisser()
+		if r != "":
+			return r
+		p.baisser()
+		avancer_minutes(2)
+	else:
+		var r := p.raison_lever()
+		if r != "":
+			return r
+		p.lever()
+		avancer_minutes(3)
+	return ""
+
+
+func basculer_roues(o: Dictionary, ax: String) -> String:
+	if not leve(o):
+		return "Levez d'abord le pont."
+	if int(o.st[ax]) == 1:
+		for id: String in o.rem:
+			var p := Catalogues.piece(id)
+			if p.zone == "roue" and (p.ax == ax or p.ax == "*"):
+				return "Une pièce est démontée sur ces roues."
+		o.st[ax] = 0
+	else:
+		o.st[ax] = 1
+	avancer_minutes(8)
+	return ""
+
+
+func inspecter(o: Dictionary, id: String) -> String:
+	var a := acces(o, id)
+	if a != "":
+		return a
+	avancer_minutes(4)
+	if not o.insp.has(id):
+		o.insp[id] = 1
+		o.ni = int(o.ni) + 1
+		if int(o.ni) <= 8:
+			o.comp["diagnostic"] = float(o.comp.get("diagnostic", 0.0)) + 2.0
+	return ""
+
+
+func demonter(o: Dictionary, id: String) -> String:
+	if o.done.has(id) or o.rem.has(id):
+		return "Pièce déjà démontée."
+	var r := raison_geste(o, id)
+	if r != "":
+		return r
+	if inventaire.plein():
+		return "Inventaire plein : jetez ou revendez des pièces usagées."
+	avancer_minutes(maxf(4.0, ReglesAtelier.rond(float(Catalogues.piece(id).mo) * 0.4)))
+	deposer_usagee(o, id)
+	Interface.notifier("%s déposé(e) : rangé(e) dans l'inventaire%s." % [PiecesAuto.nom(str(o.mdl), id), " (le client veut la récupérer)" if o.get("rend", false) else ""], "info")
+	return ""
+
+
+func monter(o: Dictionary, id: String) -> String:
+	if not o.rem.has(id):
+		return "Démontez d'abord l'ancienne pièce."
+	var r := raison_geste(o, id)
+	if r != "":
+		return r
+	var i := inventaire.trouver_a_monter(o, id, ordres)
+	if i < 0:
+		return "Il vous faut %s neuf(ve) : prenez-le à l'étagère ou achetez-le chez Pièces Auto Express." % PiecesAuto.nom(str(o.mdl), id).to_lower()
+	var it := inventaire.retirer(i)
+	avancer_minutes(maxf(4.0, ReglesAtelier.rond(float(Catalogues.piece(id).mo) * 0.6)))
+	if str(it.get("src", "")) == "achat":
+		o.avance = ReglesAtelier.r2(float(o.avance) + float(it.get("paye", 0.0)))
+	var occasion: bool = it.k == "usagee"
+	o.rem.erase(id)
+	o.done[id] = 1
+	o.parts[id].u = int(it.get("u", 0)) if occasion else 0
+	if occasion:
+		o.reemp[id] = {"u": it.get("u", 0), "ren": it.get("ren", false)}
+	else:
+		o.reemp.erase(id)
+	if id == "huile" and str(o.mdl) != "":
+		Interface.notifier("%s : %s l versés, niveau au repère maxi." % [PiecesAuto.nom(str(o.mdl), id), PiecesAuto._fm(PiecesAuto.huile_l(str(o.mdl)))], "bien")
+	else:
+		Interface.notifier("%s : %s." % [PiecesAuto.nom(str(o.mdl), id), "pièce de réemploi montée" if occasion else "monté(e)"], "bien")
+	piece_posee(o, id)
+	return ""
+
+
+func remettre_ancienne(o: Dictionary, id: String) -> String:
+	if not o.rem.has(id):
+		return ""
+	var i := inventaire.trouver("usagee", id, str(o.id))
+	if i < 0:
+		return "L'ancienne pièce n'est plus dans votre inventaire."
+	inventaire.retirer(i)
+	avancer_minutes(maxf(3.0, ReglesAtelier.rond(float(Catalogues.piece(id).mo) * 0.3)))
+	o.rem.erase(id)
+	return ""
+
+
+## Valise de diagnostic (js/41 doValise, codesOf) : codes des pièces à capteur très usées et du coupable de la panne.
+func lire_valise(o: Dictionary) -> String:
+	if not outil_ok("valise"):
+		return "Il vous faut une valise de diagnostic (en vente chez Pièces Auto Express)."
+	if niveau("electricite") < 2:
+		return "Lire la valise demande de l'électronique : niveau 2 en électricité."
+	avancer_minutes(10)
+	var y: Dictionary = ReglesAtelier.symptome(str(o.symp.id)) if o.get("symp") is Dictionary else {}
+	var l := []
+	for q: Dictionary in Catalogues.pieces():
+		var pr: Dictionary = o.parts.get(q.id, {})
+		if pr.is_empty() or pr.has("na") or o.done.has(q.id):
+			continue
+		if not y.is_empty() and y.c == q.id and not (y.get("cod", []) as Array).is_empty():
+			if float(pr.u) >= 60.0:
+				for t: String in y.cod:
+					if not l.has(t):
+						l.append(t)
+			continue
+		if str(q.code) != "" and float(pr.u) >= ReglesAtelier.SEUIL and not l.has(q.code):
+			l.append(q.code)
+	if not y.is_empty():
+		for id: String in y.get("fx", {}):
+			var pr: Dictionary = o.parts.get(id, {})
+			if not pr.is_empty() and not pr.has("na") and not o.done.has(id) and float(pr.u) >= 40.0 and not l.has(y.fx[id]):
+				l.append(y.fx[id])
+	o.codes = l if not l.is_empty() else ["Aucun défaut mémorisé."]
+	if not o.get("vu", false):
+		o.vu = 1
+		o.comp["diagnostic"] = float(o.comp.get("diagnostic", 0.0)) + 4.0
+	return ""
+
+
+## Texte d'inspection d'une pièce (js/41 inspLine).
+func texte_inspection(o: Dictionary, id: String) -> String:
+	var p := Catalogues.piece(id)
+	var u := float(o.parts[id].u)
+	var y: Dictionary = ReglesAtelier.symptome(str(o.symp.id)) if o.get("symp") is Dictionary else {}
+	var it := str(y.get("ins", {}).get(id, ""))
+	if p.hid:
+		return "Rien d'anormal à l'œil nu%s ; la valise de diagnostic le dira." % (" : " + it if it != "" else "")
+	var etat := ""
+	if u >= ReglesAtelier.SEUIL:
+		etat = ("hors d'usage. " if u >= 90.0 else "à remplacer. ") + (it if it != "" else str(p.usTxt))
+	else:
+		etat = ("bon état." if u < 35.0 else ("usure correcte." if u < 60.0 else "à surveiller.")) + (" " + it if it != "" else "")
+	return "Usure %d %% — %s" % [int(u), etat]
+
+
+# ═══════════ Stock et magasin ═══════════
+
+## Prend une pièce neuve à l'étagère du garage (js/41 etagere, take).
+func prendre_etagere(zone: String, id: String) -> String:
+	if stock.qte(zone, id) <= 0:
+		return "%s : en rupture, à commander." % Catalogues.piece(id).nom
+	if inventaire.plein():
+		return "Inventaire plein."
+	stock.prendre(zone, id)
+	inventaire.ajouter({"k": "neuve", "id": id, "src": "etagere", "lieu": zone})
+	return ""
+
+
+## Pièces neuves qui manquent pour les ordres en cours de ce garage : [à prendre au stock], [à commander].
+func besoins(zone: String) -> Array:
+	var reste := {}
+	var prendre := []
+	var commander := []
+	for o: Dictionary in _en_cours(zone):
+		if o.get("etat", "") != "travail" and o.get("etat", "") != "accueil":
+			continue
+		var g := gestes_de(o)
+		var deja_fourni: bool = g is GestesVidange and (g as GestesVidange).e.fournitures
+		for id: String in o.ordre:
+			if o.done.has(id) or o.parts[id].has("na") or prendre.has(id) or commander.has(id):
+				continue
+			if deja_fourni and (id == "huile" or id == "filtre_huile"):
+				continue
+			if inventaire.trouver("neuve", id) >= 0:
+				continue
+			if not reste.has(id):
+				reste[id] = stock.qte(zone, id)
+			if int(reste[id]) > 0:
+				reste[id] = int(reste[id]) - 1
+				prendre.append(id)
+			else:
+				commander.append(id)
+	return [prendre, commander]
+
+
+func prendre_besoins(zone: String) -> int:
+	var n := 0
+	for id: String in besoins(zone)[0]:
+		if prendre_etagere(zone, id) == "":
+			n += 1
+	return n
+
+
+## Achat au comptoir de Pièces Auto Express (js/41 shop) : la pièce va dans l'inventaire ; remboursée à la facture.
+func acheter_piece(id: String) -> String:
+	var prix := float(Catalogues.piece(id).prix)
+	if inventaire.plein():
+		return "Inventaire plein."
+	if not Partie.depenser(prix):
+		return "Pas assez d'argent."
+	inventaire.ajouter({"k": "neuve", "id": id, "src": "achat", "paye": prix})
+	return ""
+
+
+func acheter_outil(k: String) -> String:
+	var o: Dictionary = ReglesAtelier.outils_catalogue().get(k, {})
+	if o.is_empty() or inventaire.a_outil(k):
+		return "Vous l'avez déjà."
+	if not Partie.depenser(float(o.prix)):
+		return "Pas assez d'argent."
+	inventaire.outils[k] = 1
+	return ""
+
+
+## Vend à la ferraille toutes les pièces usagées qui ne sont pas à rendre à un client ; renvoie la somme.
+func vendre_ferraille() -> float:
+	var t := 0.0
+	for i in range(inventaire.objets.size() - 1, -1, -1):
+		var it: Dictionary = inventaire.objets[i]
+		if it.k == "usagee" and not InventaireAtelier.bloquee(it, ordres):
+			t += InventaireAtelier.valeur_ferraille(it)
+			inventaire.retirer(i)
+	if t > 0.0:
+		Partie.gagner(t)
+	return t
+
+
+## Payeur des commandes à l'ordinateur de ce garage (js/59 payer) : l'employeur, le compte du garage, ou personne.
+func payeur(zone: String) -> String:
+	var em := employeur()
+	if str(em.get("zone", "")) != zone or em.get("id", "aucun") == "aucun":
+		return ""
+	return "biz" if em.get("net", false) else "emp"
+
+
+func commander(zone: String, panier: Dictionary, mode: String) -> Dictionary:
+	return stock.commander(zone, panier, mode, payeur(zone), t_abs(), func() -> float: return Partie.argent,
+		func(m: float, _motif: String) -> void: Partie.depenser(m))
+
+
+## Nouveau jour : l'employeur réapprovisionne les pièces courantes (js/59 matin).
+func reapprovisionner_matin() -> void:
+	var z := zone_travail()
+	if payeur(z) != "emp":
+		return
+	var n := stock.reapprovisionner(z)
+	if n > 0:
+		Interface.notifier("%s : l'employeur a réapprovisionné les pièces courantes (%d)." % [StockAtelier.nom_lieu(z), n], "info")
+
+
+# ═══════════ Travail automatique (js/55) ═══════════
+
+## Une compétence au niveau 2 débloque le travail automatique de ses travaux.
+const NIVEAU_AUTO := 2
+
+
+func competences_de(o: Dictionary) -> Array:
+	var ks := []
+	for id: String in o.ordre:
+		var k := str(Catalogues.piece(id).comp)
+		if not ks.has(k):
+			ks.append(k)
+	if o.get("symp") is Dictionary:
+		for k: String in ["diagnostic", str(Catalogues.piece(str(o.symp.c)).comp)]:
+			if not ks.has(k):
+				ks.append(k)
+	return ks
+
+
+func auto_manque(o: Dictionary) -> Array:
+	return competences_de(o).filter(func(k: String) -> bool: return niveau(k) < NIVEAU_AUTO)
+
+
+## Le mécanicien fait tout le travail de cette voiture (pièces prises au stock, commandées s'il en manque) ;
+## si `rendre_aussi`, il la rend. Renvoie "" ou la raison de l'arrêt. Expérience divisée par deux.
+func travail_auto(o: Dictionary, rendre_aussi: bool = false) -> String:
+	var manque_ := auto_manque(o)
+	if not manque_.is_empty():
+		return "Travail automatique pas encore débloqué : il faut le niveau %d en %s." % [NIVEAU_AUTO,
+			", ".join(manque_.map(func(k: String) -> String: return ReglesAtelier.nom_competence(k).to_lower()))]
+	if o.get("etat", "") == "accueil":
+		accepter(o)
+	var ids: Array = (o.ordre as Array).duplicate()
+	if o.get("symp") is Dictionary and not ids.has(o.symp.c):
+		ids.append(o.symp.c)
+	ids = ids.filter(func(id: String) -> bool: return not o.done.has(id) and not o.parts[id].has("na"))
+	var g := gestes_de(o)
+	var par_gestes: Array = pieces_par_gestes(o)
+	# pièces : stock du garage, sinon commande et la voiture attend sa livraison
+	for id: String in ids:
+		if par_gestes.has(id) and g is GestesVidange and (g as GestesVidange).e.fournitures:
+			continue
+		if inventaire.trouver_a_monter(o, id, ordres) >= 0:
+			continue
+		if prendre_etagere(str(o.zone), id) == "":
+			continue
+		var r := stock.commander_manquantes(str(o.zone), [id], payeur(str(o.zone)) if payeur(str(o.zone)) != "" else "emp", t_abs())
+		var due: int = int(r.ord.due) if r.get("ord") is Dictionary else -1
+		if due < 0:
+			for c: Dictionary in stock.commandes(str(o.zone)):
+				if c.items.has(id):
+					due = int(c.due)
+		o.attendLivraison = due
+		return "Pièce manquante : %s commandée, livraison %s. La voiture attend sa livraison." % [str(Catalogues.piece(id).nom).to_lower(),
+			StockAtelier.texte_echeance(due, t_abs()) if due >= 0 else "à commander"]
+	o.auto = 1
+	if o.get("symp") is Dictionary and not o.get("autoDiag", false):
+		o.autoDiag = 1
+		avancer_minutes(20)
+		o.insp[o.symp.c] = 1
+	if g:
+		g.faire_tout()
+	for id: String in ids:
+		if o.done.has(id):
+			continue
+		var minutes := float(Catalogues.piece(id).mo)
+		avancer_minutes(minutes)
+		if not par_gestes.has(id) and not inventaire.plein():
+			deposer_usagee(o, id)    # l'ancienne pièce part dans l'inventaire (rendue au client, ou à la ferraille)
+		var i := inventaire.trouver_a_monter(o, id, ordres)
+		if i >= 0:
+			var it := inventaire.retirer(i)
+			if str(it.get("src", "")) == "achat":
+				o.avance = ReglesAtelier.r2(float(o.avance) + float(it.get("paye", 0.0)))
+		o.done[id] = 1
+		o.parts[id].u = 0
+		o.rem.erase(id)
+		piece_posee(o, id)
+	o.st.capot = 0
+	o.st.av = 0
+	o.st.ar = 0
+	if not rendre_aussi:
+		return ""
+	# le mécanicien ramène la voiture dans la cour, puis la rend
+	var v := voiture_de(o)
+	if v and not garage_de(o).dans_la_cour(v.global_position):
+		var p := pont_de(v)
+		if p and p.voiture == v:
+			p.regler_hauteur(0.0, null)
+		var place := garage_de(o).place_libre(jeu.voitures.filter(func(x: Voiture) -> bool: return x != v))
+		var pl: Array = garage_de(o).places[maxi(place, 0)]
+		v.placer(pl[0], pl[1])
+	var job := rendre(o)
+	if job.is_empty():
+		return pret_a_rendre(o)
+	# les pièces usagées déposées par le mécanicien partent à la ferraille (js/55 ferraille)
+	var t := 0.0
+	for i in range(inventaire.objets.size() - 1, -1, -1):
+		var it: Dictionary = inventaire.objets[i]
+		if it.k == "usagee" and str(it.get("job", "")) == str(o.id):
+			t += InventaireAtelier.valeur_ferraille(it)
+			inventaire.retirer(i)
+	if t > 0.0:
+		Partie.gagner(t)
+	return ""
+
+
+# ═══════════ Sauvegarde ═══════════
+
+## Section « atelier » : ordres, file, stock, inventaire, expérience, et la scène (voitures des clients, pont).
+func ecrire() -> Dictionary:
+	var scene := {}
+	var gestes := {}
+	for o: Dictionary in ordres:
+		var v := voiture_de(o)
+		if v == null or o.get("etat", "") == "depart":
+			continue
+		var p := pont_de(v)
+		scene[o.id] = {"x": v.physique.x, "z": v.physique.z, "ry": v.physique.ry, "pont": p.hauteur if p and p.voiture == v else -1.0}
+		if _gestes.has(o.id):
+			gestes[o.id] = (_gestes[o.id] as GestesTravail).ecrire()
+	return {"v": 2, "ordres": ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart").duplicate(true),
+		"file": file.duplicate(true), "seq": seq, "prochain": prochain.duplicate(), "stats": stats.duplicate(), "hist": hist.duplicate(true),
+		"xp": xp.duplicate(), "rep": reputation, "vidange_vue": vidange_vue, "inventaire": inventaire.ecrire(), "stock": stock.ecrire(),
+		"scene": scene, "gestes": gestes}
+
+
+func _vider() -> void:
+	for id: String in _gestes:
+		(_gestes[id] as GestesTravail).arreter()
+	_gestes.clear()
+	for o: Dictionary in ordres:
+		var s: Dictionary = _scene.get(o.id, {})
+		for k: String in ["conducteur", "client"]:
+			if s.get(k):
+				(s[k] as Node).queue_free()
+		var v: Voiture = s.get("voiture")
+		if v:
+			var p := pont_de(v)
+			if p and p.voiture == v:
+				p.regler_hauteur(0.0, null)
+			jeu.retirer_voiture(v)
+		jeu.interactions.retirer_par_nom("atelier:%s:" % o.id)
+	_scene.clear()
+	ordres.clear()
+
+
+func lire(d: Dictionary) -> void:
+	_vider()
+	file.clear()
+	if not d.has("v"):
+		_lire_prototype(d)
+		return
+	seq = int(d.get("seq", 0))
+	file = (d.get("file", []) as Array).duplicate(true)
+	prochain = (d.get("prochain", {}) as Dictionary).duplicate()
+	stats = {"rendues": 0, "note": 0, "gain": 0.0}
+	stats.merge(d.get("stats", {}), true)
+	hist = (d.get("hist", []) as Array).duplicate(true)
+	xp = (d.get("xp", {}) as Dictionary).duplicate()
+	reputation = float(d.get("rep", 0.0))
+	vidange_vue = bool(d.get("vidange_vue", false))
+	inventaire.lire(d.get("inventaire", {}))
+	stock.lire(d.get("stock", {}))
+	var scene: Dictionary = d.get("scene", {})
+	var gestes: Dictionary = d.get("gestes", {})
+	for o0: Dictionary in d.get("ordres", []):
+		var o := o0.duplicate(true)
+		if o.get("symp") == null:
+			o.symp = null
+		if o.get("etat", "") == "arrivee":
+			o.etat = "accueil"
+		_restaurer(o, scene.get(o.id, {}), gestes.get(o.id, {}))
+
+
+## Remet en scène un ordre relu : voiture à sa place (sur le pont s'il y était), client au comptoir ou en attente.
+func _restaurer(o: Dictionary, sc: Dictionary, gestes: Dictionary) -> void:
+	ordres.append(o)
+	var g := garage_de(o)
+	var pos := Vector3(float(sc.get("x", g.places[0][0].x)), 0, float(sc.get("z", g.places[0][0].z)))
+	var v := jeu.ajouter_voiture(Color.hex((int(o.couleur) << 8) | 0xff), pos, float(sc.get("ry", PI)))
+	v.name = "VoitureClient_" + str(o.id)
+	v.nom_affiche = "%s de %s" % [nom_voiture(o), o.client]
+	v.verrouillee = o.etat != "travail"
+	_scene[o.id] = {"voiture": v, "client": null, "conducteur": null}
+	PointsAtelier.points_de_voiture(self, o, v)
+	if float(sc.get("pont", -1.0)) > 0.0:
+		for p: PontElevateur in g.ponts:
+			if p.voiture_en_place() == v or g.ponts.size() == 1:
+				p.regler_hauteur(float(sc.pont), v)
+				break
+	if o.etat == "travail":
+		var ge := _brancher_gestes(o)
+		if ge and not gestes.is_empty():
+			ge.lire(gestes)
+	var cl := Personnage.new()
+	cl.name = "Client_" + str(o.id)
+	cl.construire(Color(0.35, 0.4, 0.55), Color(0.15, 0.17, 0.22))
+	add_child(cl)
+	cl.global_position = g.place_client if o.etat == "accueil" else g.attente_client
+	cl.regard = g.comptoir.global_position
+	_scene[o.id].client = cl
+
+
+## Ancienne sauvegarde du prototype (une vidange, section {e, nom, prochain, voiture}).
+func _lire_prototype(d: Dictionary) -> void:
+	var sauve: Dictionary = d.get("e", {})
+	if not d.has("voiture") or not (sauve.get("phase", "") in ["travail", "accueil"]):
+		return
+	var o := ReglesAtelier.creer_ordre(_contexte("garage1"), {"tpl": "vidange", "client": str(d.get("nom", "M. Lefèvre"))}, _rng)
+	o["etat"] = sauve.phase
+	vidange_vue = true
+	var vd: Dictionary = d.voiture
+	o.couleur = Color.html(str(vd.get("couleur", "#c0c0c0"))).to_rgba32() >> 8
+	_restaurer(o, {"x": vd.x, "z": vd.z, "ry": vd.ry, "pont": vd.get("pont", -1.0)}, sauve)
