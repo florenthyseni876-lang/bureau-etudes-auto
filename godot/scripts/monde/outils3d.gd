@@ -141,13 +141,24 @@ static func st_boite(st: SurfaceTool, centre: Vector3, taille: Vector3, couleur:
 			st.add_vertex(p[i])
 
 
-## Fusionne tous les MeshInstance3D statiques sous `racine` en un maillage par matériau (beaucoup moins d'appels de rendu).
+## Fusionne tous les MeshInstance3D statiques sous `racine` en peu de maillages (beaucoup moins d'appels de rendu).
+## · Les matériaux unis du cache (Outils3D.materiau) sont fondus ensemble : leur couleur passe dans les couleurs de
+##   sommets, rugosité et métal dans la 2e coordonnée de texture (couleur_sommets.gdshader) : un matériau par émission.
+## · Les autres (shaders, textures, transparence, matériaux propres à un objet) : un maillage par matériau.
 ## Les sous-arbres listés dans `garder` (pièces animées ou modifiées en jeu) ne sont pas touchés. Les pièces ne sont réunies
-## qu'avec celles qui ont la même distance d'affichage et la même ombre portée.
+## qu'avec celles qui ont la même distance d'affichage et la même ombre portée. Renvoie le nombre de pièces fondues.
+static var _ids_cache := {}
+static var _materiaux_couleur := {}
+
+
 static func fusionner(racine: Node3D, garder: Array = []) -> int:
-	var groupes := {}   # clé (matériau, distance, ombre) → [SurfaceTool, matériau, distance, ombre]
+	var groupes := {}   # clé → {mat, distance, ombre, v, n, uv, c, i}
 	var a_supprimer: Array[Node] = []
 	var inverse := racine.global_transform.affine_inverse()
+	if _ids_cache.size() != _cache_materiaux.size():
+		_ids_cache.clear()
+		for m: Material in _cache_materiaux.values():
+			_ids_cache[m.get_instance_id()] = true
 	for n in racine.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		var ignore := false
@@ -158,24 +169,67 @@ static func fusionner(racine: Node3D, garder: Array = []) -> int:
 		if ignore or mi.mesh == null or mi.material_override == null or not mi.visible:
 			continue
 		var mat := mi.material_override
-		var cle := "%d|%.1f|%d" % [mat.get_instance_id(), mi.visibility_range_end, mi.cast_shadow]
+		var couleur := Color.WHITE
+		var rugo_metal := Vector2(0.7, 0.0)
+		var cle: String
+		var sm := mat as StandardMaterial3D
+		if sm and _ids_cache.has(sm.get_instance_id()) and sm.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and sm.albedo_texture == null:
+			var em := snappedf(sm.emission_energy_multiplier, 0.25) if sm.emission_enabled else 0.0
+			couleur = sm.albedo_color
+			rugo_metal = Vector2(sm.roughness, sm.metallic)
+			var cm := "%.2f" % em
+			if not _materiaux_couleur.has(cm):
+				var m := ShaderMaterial.new()
+				m.shader = preload("res://scripts/monde/couleur_sommets.gdshader")
+				m.set_shader_parameter("emission", em)
+				_materiaux_couleur[cm] = m
+			mat = _materiaux_couleur[cm]
+		cle = "%d|%.1f|%d" % [mat.get_instance_id(), mi.visibility_range_end, mi.cast_shadow]
 		if not groupes.has(cle):
-			var st0 := SurfaceTool.new()
-			st0.begin(Mesh.PRIMITIVE_TRIANGLES)
-			groupes[cle] = [st0, mat, mi.visibility_range_end, mi.cast_shadow]
-		var st: SurfaceTool = groupes[cle][0]
+			groupes[cle] = {"mat": mat, "distance": mi.visibility_range_end, "ombre": mi.cast_shadow,
+				"v": PackedVector3Array(), "n": PackedVector3Array(), "uv": PackedVector2Array(), "uv2": PackedVector2Array(), "c": PackedColorArray(), "i": PackedInt32Array()}
+		var gr: Dictionary = groupes[cle]
 		var t := inverse * mi.global_transform
+		var tn := t.basis.inverse().transposed()
 		for s in mi.mesh.get_surface_count():
-			st.append_from(mi.mesh, s, t)
+			var a := mi.mesh.surface_get_arrays(s)
+			var sv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			var snr = a[Mesh.ARRAY_NORMAL]
+			var suv = a[Mesh.ARRAY_TEX_UV]
+			var sc = a[Mesh.ARRAY_COLOR]
+			var si = a[Mesh.ARRAY_INDEX]
+			var base: int = (gr.v as PackedVector3Array).size()
+			for k in sv.size():
+				gr.v.append(t * sv[k])
+				gr.n.append((tn * (snr[k] as Vector3)).normalized() if snr != null and (snr as PackedVector3Array).size() > k else Vector3.UP)
+				gr.uv.append(suv[k] if suv != null and (suv as PackedVector2Array).size() > k else Vector2.ZERO)
+				gr.uv2.append(rugo_metal)
+				gr.c.append(couleur * ((sc[k] as Color) if sc != null and (sc as PackedColorArray).size() > k else Color.WHITE))
+			if si != null and (si as PackedInt32Array).size() > 0:
+				for k: int in si:
+					gr.i.append(base + k)
+			else:
+				for k in sv.size():
+					gr.i.append(base + k)
 		a_supprimer.append(mi)
 	for cle: String in groupes:
-		var g: Array = groupes[cle]
+		var g: Dictionary = groupes[cle]
+		var arrays := []
+		arrays.resize(Mesh.ARRAY_MAX)
+		arrays[Mesh.ARRAY_VERTEX] = g.v
+		arrays[Mesh.ARRAY_NORMAL] = g.n
+		arrays[Mesh.ARRAY_TEX_UV] = g.uv
+		arrays[Mesh.ARRAY_TEX_UV2] = g.uv2
+		arrays[Mesh.ARRAY_COLOR] = g.c
+		arrays[Mesh.ARRAY_INDEX] = g.i
+		var am := ArrayMesh.new()
+		am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		var mi := MeshInstance3D.new()
 		mi.name = "Fusion"
-		mi.mesh = (g[0] as SurfaceTool).commit()
-		mi.material_override = g[1]
-		mi.visibility_range_end = g[2]
-		mi.cast_shadow = g[3]
+		mi.mesh = am
+		mi.material_override = g.mat
+		mi.visibility_range_end = g.distance
+		mi.cast_shadow = g.ombre
 		racine.add_child(mi)
 	for n in a_supprimer:
 		n.get_parent().remove_child(n)

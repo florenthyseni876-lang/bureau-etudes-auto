@@ -1,11 +1,15 @@
-// Sol de la ville : chaussée (enrobé, marquages, passages piétons) et dalles des parcelles, dessinés en procédural
-// d'après la position dans le monde. Rue principale le long de X (z = 0), rue transversale le long de Z (x = 0).
+// Sol de la ville (js/45b : sol, routes, marquages) dessiné en procédural d'après la position dans le monde :
+// trois rues nord-sud (x = rues_x) et trois rues est-ouest (z = rues_z) de 14 m, lignes de rive, ligne médiane
+// discontinue, passages piétons, lignes d'arrêt ; pelouses des îlots ; dalles de béton (cours, entrées des garages).
+// Les trottoirs et les parvis sont des maillages (en relief), posés par Ville.
 shader_type spatial;
 
-uniform float demi_chaussee = 6.0;     // demi-largeur de la chaussée (m)
-uniform float longueur_x = 160.0;      // la rue principale va de −longueur_x à +longueur_x
-uniform float longueur_z = 120.0;
-uniform vec4 cour_garage = vec4(22.0, -15.5, 46.0, -9.5);   // cour du garage (x0, z0, x1, z1) : béton
+uniform vec3 rues_x = vec3(-150.0, 0.0, 150.0);
+uniform vec3 rues_z = vec3(-150.0, 0.0, 150.0);
+uniform float demi_chaussee = 7.0;
+uniform float etendue = 300.0;
+uniform vec4 dalles[48];          // rectangles de béton (x0, z0, x1, z1)
+uniform int nb_dalles = 0;
 
 varying vec3 pos_monde;
 
@@ -24,61 +28,110 @@ void vertex() {
 	pos_monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
+// distance (signée) au plus proche axe d'une liste de rues
+float plus_proche(float v, vec3 axes, out float axe) {
+	float d = v - axes.x;
+	axe = axes.x;
+	if (abs(v - axes.y) < abs(d)) { d = v - axes.y; axe = axes.y; }
+	if (abs(v - axes.z) < abs(d)) { d = v - axes.z; axe = axes.z; }
+	return d;
+}
+
+// marquage d'une rue : l = abscisse le long de la rue, t = position en travers (0 sur l'axe), dc = écart au carrefour
+// le plus proche (l − axe de la rue croisée)
+bool marquage(float l, float t, float dc) {
+	float adc = abs(dc);
+	float at = abs(t);
+	if (adc < demi_chaussee) {
+		return false;   // dans le carrefour
+	}
+	// passage piéton dans le prolongement des trottoirs de la rue croisée (bandes de 50 cm tous les mètres)
+	if (adc > demi_chaussee && adc < demi_chaussee + 3.0 && at < 6.25) {
+		return fract(t + 0.25) < 0.5;
+	}
+	// ligne d'arrêt (sur la voie qui arrive au carrefour)
+	if (abs(adc - 10.9) < 0.225 && -t * sign(dc) > 0.35 && at < 6.25) {
+		return true;
+	}
+	if (adc < 11.8) {
+		return false;
+	}
+	// lignes de rive
+	if (abs(at - 6.35) < 0.065) {
+		return true;
+	}
+	// ligne médiane : traits de 3 m tous les 9 m
+	if (at < 0.07) {
+		return fract((l - 2.0) / 9.0) < 0.3333;
+	}
+	return false;
+}
+
 void fragment() {
 	vec2 p = pos_monde.xz;
-	float ax = abs(p.x);
-	float az = abs(p.y);
-	bool rue_x = az < demi_chaussee && ax < longueur_x;
-	bool rue_z = ax < demi_chaussee && az < longueur_z;
+	float ax;
+	float az;
+	float dx = plus_proche(p.x, rues_x, ax);
+	float dz = plus_proche(p.y, rues_z, az);
+	bool dans_ville = abs(p.x) < etendue && abs(p.y) < etendue;
+	bool rue_ns = abs(dx) < demi_chaussee && abs(p.y) < etendue;
+	bool rue_eo = abs(dz) < demi_chaussee && abs(p.x) < etendue;
 	float grain = bruit(p * 6.0) * 0.5 + bruit(p * 23.0) * 0.5;
 	vec3 couleur;
 	float rugosite = 0.95;
-	if (rue_x || rue_z) {
-		// enrobé : gris anthracite, grain fin, taches d'usure au milieu des voies
-		couleur = vec3(0.12, 0.12, 0.13) + 0.035 * grain;
-		couleur *= 0.92 + 0.12 * bruit(p * 0.15);
+	float specul = 0.5;
+	if (rue_ns || rue_eo) {
+		// enrobé : gris anthracite, grain fin, taches d'usure au milieu des voies, rapiéçages
+		couleur = vec3(0.115, 0.115, 0.125) + 0.035 * grain;
+		couleur *= 0.9 + 0.14 * bruit(p * 0.15);
+		float usure = rue_eo ? abs(abs(dz) - 2.0) : abs(abs(dx) - 2.0);
+		couleur *= 1.0 + 0.06 * smoothstep(1.2, 0.0, usure);
+		vec2 cellule = floor(p / 7.0);
+		if (hash(cellule) > 0.93 && bruit(p * 0.9) > 0.55) {
+			couleur *= 0.8;   // rapiéçage plus sombre
+		}
 		bool blanc = false;
-		bool carrefour = ax < demi_chaussee + 3.5 && az < demi_chaussee + 3.5;
-		if (!carrefour) {
-			// coordonnée le long de la rue (l) et en travers (t)
-			float l = rue_x ? p.x : p.y;
-			float t = rue_x ? p.y : p.x;
-			float al = abs(l);
-			// ligne médiane discontinue (3 m de trait, 3,5 m d'espace), continue à l'approche du carrefour
-			if (abs(t) < 0.07) {
-				blanc = al < 22.0 ? true : fract(l / 6.5) < 0.46;
-			}
-			// limite des places de stationnement (trait discontinu court)
-			if (abs(abs(t) - 3.6) < 0.06 && al > 30.0) {
-				blanc = fract(l / 2.0) < 0.5;
-			}
-			// passage piéton et ligne d'arrêt
-			if (al > demi_chaussee + 4.0 && al < demi_chaussee + 7.0 && abs(t) < demi_chaussee - 0.5) {
-				blanc = fract(t / 1.0 + 0.25) < 0.5;
-			}
-			if (al > demi_chaussee + 7.4 && al < demi_chaussee + 7.7 && t * sign(l) > 0.0 && abs(t) < demi_chaussee - 0.4) {
-				blanc = true;
-			}
+		if (rue_eo && !rue_ns) {
+			blanc = marquage(p.x, dz, p.x - ax);
+		} else if (rue_ns && !rue_eo) {
+			blanc = marquage(p.y, dx, p.y - az);
 		}
 		if (blanc) {
-			couleur = vec3(0.82, 0.82, 0.8) * (0.9 + 0.1 * grain);
+			couleur = vec3(0.84, 0.84, 0.8) * (0.88 + 0.12 * grain);
 			rugosite = 0.7;
 		}
-	} else if (p.x > cour_garage.x && p.x < cour_garage.z && p.y > cour_garage.y && p.y < cour_garage.w) {
-		// cour du garage : béton clair avec joints
-		couleur = vec3(0.52, 0.51, 0.48) * (0.92 + 0.08 * grain);
-		vec2 j = fract(p / 4.0);
-		if (j.x < 0.01 || j.y < 0.01) {
-			couleur *= 0.7;
-		}
 	} else {
-		// parcelles : dalles grises
-		couleur = vec3(0.4, 0.39, 0.37) * (0.9 + 0.1 * grain);
-		vec2 j = fract(p / 1.5);
-		if (j.x < 0.02 || j.y < 0.02) {
-			couleur *= 0.8;
+		bool beton = false;
+		for (int i = 0; i < nb_dalles; i++) {
+			vec4 r = dalles[i];
+			if (p.x > r.x && p.x < r.z && p.y > r.y && p.y < r.w) {
+				beton = true;
+			}
+		}
+		if (beton) {
+			// béton clair avec joints tous les 4 m et traces sombres
+			couleur = vec3(0.55, 0.54, 0.51) * (0.9 + 0.1 * grain);
+			couleur *= 0.94 + 0.08 * bruit(p * 0.5);
+			vec2 j = fract(p / 4.0);
+			if (j.x < 0.01 || j.y < 0.01) {
+				couleur *= 0.72;
+			}
+			rugosite = 0.9;
+		} else {
+			// pelouse : deux verts mêlés, touffes plus sombres, terre par endroits
+			float b1 = bruit(p * 0.35);
+			float b2 = bruit(p * 2.3);
+			couleur = mix(vec3(0.19, 0.30, 0.10), vec3(0.27, 0.38, 0.14), b1);
+			couleur *= 0.85 + 0.25 * b2;
+			couleur = mix(couleur, vec3(0.32, 0.27, 0.18), smoothstep(0.78, 0.92, bruit(p * 0.6 + 17.0)) * 0.5);
+			couleur *= 0.9 + 0.1 * grain;
+			if (!dans_ville) {
+				couleur *= 0.92;
+			}
+			specul = 0.2;
 		}
 	}
 	ALBEDO = couleur;
 	ROUGHNESS = rugosite;
+	SPECULAR = specul;
 }

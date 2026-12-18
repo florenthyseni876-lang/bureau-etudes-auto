@@ -1,30 +1,110 @@
 extends PlansCaptures
-## Vues de la ville (rue de jour et de nuit, garage vu de la rue).
+## Vues de la ville complète (lot 2) : mêmes cadrages que la version web (godot/outils/captures_web.js autour du
+## Garage du Coin, tests/outils-monde.js : VUES « ville-haut » et « ville-rue ») pour les comparaisons, plus les
+## intérieurs des garages et un plan vu de haut.
 
 
 func plans() -> Dictionary:
 	return {
-		"rue_jour": [10.5 * 60, _plan_rue],
-		"rue_nuit": [22.5 * 60, _plan_rue],
-		"garage_exterieur": [9.5 * 60, _plan_garage_exterieur],
+		"monde_rue_jour": [10.5 * 60, _plan_rue],
+		"monde_rue_nuit": [22.5 * 60, _plan_rue],
+		"monde_garage1_exterieur": [9.5 * 60, _plan_garage1_exterieur],
+		"monde_garage1_interieur": [10.0 * 60, _plan_garage1_interieur],
+		"monde_garage1_atelier": [10.0 * 60, _plan_garage1_atelier],
+		"monde_garage2_exterieur": [11.0 * 60, _plan_garage2_exterieur],
+		"monde_garage2_interieur": [11.0 * 60, _plan_garage2_interieur],
+		"monde_garage3_exterieur": [16.5 * 60, _plan_garage3_exterieur],
+		"monde_garage3_interieur": [15.0 * 60, _plan_garage3_interieur],
+		"monde_ville_haut": [12.0 * 60, _plan_ville_haut],
+		"monde_ville_rue": [12.0 * 60, _plan_ville_rue],
+		"monde_carrefour_nuit": [21.0 * 60, _plan_carrefour],
+		"monde_plan": [12.0 * 60, _plan_vu_du_ciel],
 	}
 
 
-## Rue principale, vue haute depuis le carrefour vers le garage, voiture du joueur au premier plan.
+func _camera(pos: Vector3, cible: Vector3, fov: float = 70.0) -> void:
+	jeu.camera.changer_mode("libre")
+	jeu.camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+	jeu.camera.global_position = pos
+	jeu.camera.look_at(cible)
+	jeu.camera.fov = fov
+
+
+## Rue Principale devant le Garage du Coin (cadrage de web_rue_jour : garage + 32, 4,2, −22).
 func _plan_rue() -> void:
-	jeu.voiture.placer(Vector3(14.0, 0, Ville.VOIE), PI * 0.5)
+	var z := Monde.zone("garage1")
+	jeu.voiture.placer(Vector3(-56.0, 0, Ville.VOIE), PI * 0.5)
+	_camera(Vector3(z.x + 32.0, 4.2, z.z - 22.0), Vector3(z.x, 2.0, z.z - 6.0))
+
+
+func _plan_garage1_exterieur() -> void:
+	var z := Monde.zone("garage1")
+	jeu.voiture.placer(Vector3(-84.0, 0, Ville.STATIONNEMENT), PI * 0.5)
+	# cadrage web (garage + 14, 2,4, −30) décalé de 6 m vers la rue : à cet endroit, un arbre d'alignement et une
+	# voiture garée (absents de la version web) masquent la vue
+	_camera(Vector3(z.x + 14.0, 2.6, z.z - 24.0), Vector3(z.x, 2.6, z.z - 8.0), 65.0)
+
+
+## Cadrage de web_garage_interieur (garage + 10, 1,65, −6 vers garage − 4, 1, +6) ; la voiture du joueur sur le pont.
+func _plan_garage1_interieur() -> void:
+	var z := Monde.zone("garage1")
+	jeu.garage.pont.regler_hauteur(0.0, null)
+	jeu.voiture.placer(jeu.garage.pont.global_position, jeu.garage.cap_pont())
+	_camera(Vector3(z.x + 10.0, 1.65, z.z - 6.0), Vector3(z.x - 4.0, 1.0, z.z + 6.0))
+
+
+## Vers le fond de l'atelier : établi, compresseur, étagère, panneaux suspendus.
+func _plan_garage1_atelier() -> void:
+	jeu.voiture.placer(Vector3(-40.0, 0, Ville.VOIE), PI * 0.5)
+	var g: Garage = jeu.garage
+	_camera(g.W(2.0, 3.0, 1.7), g.W(-2.0, 19.0, 1.4))
+
+
+func _plan_garage2_exterieur() -> void:
+	var g := Garage.de_zone("garage2")
+	jeu.voiture.placer(Vector3(-60.0, 0, -Ville.VOIE), -PI * 0.5)
+	_camera(g.W(14.0, -22.0, 3.0), g.W(-2.0, 0.0, 3.2), 65.0)
+
+
+func _plan_garage2_interieur() -> void:
+	var g := Garage.de_zone("garage2")
+	_camera(g.W(12.0, 2.0, 2.0), g.W(-8.0, 16.0, 1.0))
+
+
+func _plan_garage3_exterieur() -> void:
+	var g := Garage.de_zone("garage3")
+	jeu.voiture.placer(Vector3(30.0, 0, -Ville.VOIE), -PI * 0.5)
+	_camera(g.W(-12.0, -20.0, 2.6), g.W(2.0, 0.0, 3.4), 65.0)
+
+
+func _plan_garage3_interieur() -> void:
+	var g := Garage.de_zone("garage3")
+	_camera(g.W(-13.0, 2.2, 2.0), g.W(4.0, 10.0, 1.0))
+
+
+## VUES « ville-haut » de tests/outils-monde.js : [−30, 25, 60] vers [20, 2, 0].
+func _plan_ville_haut() -> void:
+	jeu.voiture.placer(Vector3(6.0, 0, Ville.VOIE), PI * 0.5)
+	_camera(Vector3(-30.0, 25.0, 60.0), Vector3(20.0, 2.0, 0.0))
+
+
+## VUES « ville-rue » : [3, 2,2, 90] vers [0, 1,5, 20] (Avenue Centrale vers le nord).
+func _plan_ville_rue() -> void:
+	jeu.voiture.placer(Vector3(-Ville.VOIE, 0, 60.0), PI)
+	_camera(Vector3(3.0, 2.2, 90.0), Vector3(0.0, 1.5, 20.0))
+
+
+func _plan_carrefour() -> void:
+	jeu.voiture.placer(Vector3(-20.0, 0, Ville.VOIE), PI * 0.5)
+	_camera(Vector3(-22.0, 5.0, 4.0), Vector3(10.0, 1.0, -6.0))
+
+
+## Toute la ville vue d'en haut (projection orthogonale), nord en haut.
+func _plan_vu_du_ciel() -> void:
 	jeu.camera.changer_mode("libre")
-	jeu.camera.global_position = Vector3(2.0, 4.2, 9.5)
-	jeu.camera.look_at(Vector3(30.0, 2.0, -6.0))
-	jeu.camera.fov = 70.0
-
-
-func _plan_garage_exterieur() -> void:
-	jeu.voiture.placer(Vector3(31.0, 0, -11.0), PI * 0.2)
-	jeu.camera.changer_mode("libre")
-	jeu.camera.global_position = Vector3(18.0, 2.4, 6.5)
-	jeu.camera.look_at(Vector3(33.0, 2.6, -16.0))
-	jeu.camera.fov = 65.0
-
-
-## À pied dans le garage : la voiture du joueur sur le pont (en bas), établi, étagère.
+	jeu.camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+	jeu.camera.size = 620.0
+	jeu.camera.global_position = Vector3(0, 400.0, 0)
+	jeu.camera.rotation = Vector3(-PI * 0.5, 0, 0)
+	jeu.camera.far = 800.0
+	jeu.ciel.environnement.fog_enabled = false
