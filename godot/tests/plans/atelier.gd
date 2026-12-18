@@ -1,23 +1,56 @@
 extends PlansCaptures
-## Vues de l'atelier et de la vidange.
+## Vues de l'atelier : garage, client au comptoir, vidange par les gestes, et les panneaux du système de travaux
+## (devis, point de la voiture, facture, voiture rendue, étagère, ordinateur, carnet, guide).
 
 
 func plans() -> Dictionary:
 	return {
 		"garage_interieur": [10.0 * 60, _plan_garage_interieur],
 		"pont_leve": [10.0 * 60, _plan_pont_leve],
-		"comptoir": [16.0 * 60, _plan_comptoir],
-		"client_comptoir": [9.0 * 60, _plan_client_comptoir],
-		"vidange_pont": [10.5 * 60, _plan_vidange],
-		"remplissage": [11.0 * 60, _plan_remplissage],
-		"facture": [11.5 * 60, _plan_facture],
+		"atelier_client_comptoir": [9.0 * 60, _plan_client_comptoir],
+		"atelier_devis": [9.0 * 60, _plan_devis],
+		"atelier_vidange_pont": [10.5 * 60, _plan_vidange],
+		"atelier_remplissage": [11.0 * 60, _plan_remplissage],
+		"atelier_panneau_roues": [11.0 * 60, _plan_panneau_roues],
+		"atelier_facture": [11.5 * 60, _plan_facture],
+		"atelier_voiture_rendue": [11.5 * 60, _plan_voiture_rendue],
+		"atelier_etagere": [14.0 * 60, _plan_etagere],
+		"atelier_ordinateur": [14.0 * 60, _plan_ordinateur],
+		"atelier_carnet": [15.0 * 60, _plan_carnet],
+		"atelier_guide": [15.0 * 60, _plan_guide],
 	}
+
+
+func _pont() -> PontElevateur:
+	return jeu.garage.pont
+
+
+func _cap_pont() -> float:
+	return float((Garage as Script).get_script_constant_map().get("CAP_PONT", PI))
+
+
+## Un client (voiture du catalogue) dont le travail est accepté ; la voiture est sur le pont.
+func _client_sur_pont(options: Dictionary, leve: bool) -> Dictionary:
+	var a := jeu.atelier
+	Interface.fermer_tout()
+	var o := a.faire_venir_client(true, options)
+	await _attendre(2)
+	a.accepter(o)
+	a.client.global_position = a.garages["garage1"].attente_client
+	a.client.chemin.clear()
+	var v := a.voiture_de(o)
+	v.placer(_pont().global_position, _cap_pont())
+	await _attendre(2)
+	if leve:
+		_pont().regler_hauteur(PontElevateur.HAUT, v)
+	return o
 
 
 ## À pied dans le garage : la voiture du joueur sur le pont (en bas), établi, étagère.
 func _plan_garage_interieur() -> void:
-	jeu.garage.pont.regler_hauteur(0.0, null)
-	jeu.voiture.placer(Garage.CENTRE_PONT, PI)
+	Interface.fermer_tout()
+	_pont().regler_hauteur(0.0, null)
+	jeu.voiture.placer(_pont().global_position, _cap_pont())
 	await _attendre(2)
 	jeu.descendre()
 	jeu.pieton.placer(Vector3(34.5, 0, -18.0), PI)
@@ -25,84 +58,73 @@ func _plan_garage_interieur() -> void:
 
 
 ## Pont levé, voiture en l'air, le joueur à côté de la colonne, regard vers le dessous de caisse.
-
-
-## Pont levé, voiture en l'air, le joueur à côté de la colonne, regard vers le dessous de caisse.
 func _plan_pont_leve() -> void:
-	jeu.voiture.placer(Garage.CENTRE_PONT, PI)
+	Interface.fermer_tout()
+	jeu.voiture.placer(_pont().global_position, _cap_pont())
 	await _attendre(2)
 	jeu.descendre()
-	jeu.garage.pont.regler_hauteur(PontElevateur.HAUT, jeu.voiture)
-	jeu.pieton.placer(Vector3(31.3, 0, -24.3), PI)
-	jeu.pieton.regarder(jeu.garage.pont.commande.global_position)
-
-
-## Le comptoir d'accueil, vu de l'atelier.
-
-
-## Le comptoir d'accueil, vu de l'atelier.
-func _plan_comptoir() -> void:
-	jeu.voiture.placer(Vector3(28.2, 0, -12.0), PI)
-	await _attendre(2)
-	jeu.descendre()
-	jeu.pieton.placer(Vector3(37.0, 0, -24.5), PI)
-	jeu.pieton.regarder(Vector3(40.2, 1.05, -20.8))
-
-
-## Au volant, en entrant au garage : l'aide au placement sur le pont s'affiche.
+	_pont().regler_hauteur(PontElevateur.HAUT, jeu.voiture)
+	jeu.pieton.placer(_pont().global_position + Vector3(3.1, 0, 1.9), PI)
+	jeu.pieton.regarder(_pont().commande.global_position)
 
 
 ## Le client attend au comptoir ; le joueur le vise : « E Accueillir… ».
 func _plan_client_comptoir() -> void:
-	jeu.atelier.faire_venir_client(true)
+	var a := jeu.atelier
+	a.faire_venir_client(true, {"tpl": "frein_av", "mdl": "p308"})
 	await _attendre(2)
-	jeu.atelier.client.global_position = jeu.garage.place_client
-	jeu.atelier.client.chemin.clear()
+	a.client.global_position = jeu.garage.place_client
+	a.client.chemin.clear()
 	jeu.voiture.placer(Vector3(10.0, 0, Ville.VOIE), PI * 0.5)
 	await _a_pied()
-	jeu.pieton.placer(Vector3(40.0, 0, -23.0), 0.0)
+	jeu.pieton.placer(jeu.garage.comptoir.global_position + Vector3(-0.2, -jeu.garage.comptoir.global_position.y, -2.0), 0.0)
 	jeu.pieton.regarder(jeu.garage.comptoir.global_position)
 
 
-## Pont levé, bac sous le carter, bouchon dévissé : l'huile coule ; le joueur vise le filtre.
+## Le panneau du comptoir : la demande du client et le devis.
+func _plan_devis() -> void:
+	var a := jeu.atelier
+	if a.ordres.is_empty():
+		await _plan_client_comptoir()
+		await _attendre(2)
+	PanneauxAtelier.comptoir(a, "garage1")
 
 
 ## Pont levé, bac sous le carter, bouchon dévissé : l'huile coule ; le joueur vise le filtre.
 func _plan_vidange() -> void:
 	var a := jeu.atelier
-	if a.voiture_client == null:
-		a.faire_venir_client(true)
-		await _attendre(2)
-	a.accepter()
-	a.client.global_position = Vector3(38.5, 0, -17.2)
-	a.client.chemin.clear()
-	a.voiture_client.placer(Garage.CENTRE_PONT, PI)
-	await _attendre(2)
-	jeu.garage.pont.regler_hauteur(PontElevateur.HAUT, a.voiture_client)
+	var o: Dictionary = await _client_sur_pont({"tpl": "vidange", "mdl": "clio4"}, true)
 	a.e.fournitures = true
 	a.e.bac = "pose"
 	a.e.bouchon = "retire"
 	a.e.coule = true
 	a.e.vidange = 0.25
 	await _a_pied()
-	await _attendre(4)   # la voiture monte avec le pont avant qu'on la vise
-	var pv: Node3D = a._points["vidange"]
-	jeu.pieton.placer(Vector3(pv.global_position.x + 0.6, 0, pv.global_position.z + 2.6), 0.0)
+	await _attendre(4)
+	var pv: Node3D = (a.gestes_de(o) as GestesVidange).point("vidange")
+	var cote := a.voiture_de(o).global_transform.basis.x
+	var arriere := -a.voiture_de(o).global_transform.basis.z
+	var p := pv.global_position + cote * 0.6 + arriere * 2.6
+	jeu.pieton.placer(Vector3(p.x, 0, p.z), 0.0)
 	await _attendre(2)
 	jeu.pieton.regarder(Vector3(pv.global_position.x, 1.05, pv.global_position.z))
 
 
 ## Capot ouvert, on verse l'huile : la jauge de remplissage monte.
-
-
-## Capot ouvert, on verse l'huile : la jauge de remplissage monte.
 func _plan_remplissage() -> void:
 	var a := jeu.atelier
-	jeu.garage.pont.regler_hauteur(0.0, null)
-	a.e.merge({"bac": "range", "bac_vide": true, "bouchon": "serre", "coule": false, "vidange": 1.0, "filtre": "neuf", "capot": true, "remplissage_ouvert": true, "verse": 2.6}, true)
+	var o := a.ordre_courant()
+	if o.is_empty() or not (a.gestes_de(o) is GestesVidange):
+		o = await _client_sur_pont({"tpl": "vidange", "mdl": "clio4"}, false)
+	_pont().regler_hauteur(0.0, null)
+	o.st.capot = 1
+	a.e.merge({"fournitures": true, "bac": "range", "bac_vide": true, "bouchon": "serre", "coule": false, "vidange": 1.0, "filtre": "neuf", "remplissage_ouvert": true, "verse": 2.6}, true)
+	await _a_pied()
 	await _attendre(12)
-	var pr: Node3D = a._points["remplissage"]
-	jeu.pieton.placer(Vector3(pr.global_position.x + 0.3, 0, pr.global_position.z - 1.55), 0.0)
+	var pr: Node3D = (a.gestes_de(o) as GestesVidange).point("remplissage")
+	var avant := a.voiture_de(o).global_transform.basis.z
+	var p := pr.global_position + avant * 1.55 + a.voiture_de(o).global_transform.basis.x * 0.3
+	jeu.pieton.placer(Vector3(p.x, 0, p.z), 0.0)
 	await _attendre(2)
 	jeu.pieton.regarder(pr.global_position)
 	await _attendre(3)
@@ -110,23 +132,91 @@ func _plan_remplissage() -> void:
 	await _attendre(3)
 
 
-## Voiture rendue : la facture et la part du joueur.
-
-
-## Voiture rendue : la facture et la part du joueur.
-func _plan_facture() -> void:
+## Panneau des roues avant (menus de js/41) : plaquettes démontées, pièce neuve à monter.
+func _plan_panneau_roues() -> void:
 	Input.action_release("interagir")
 	var a := jeu.atelier
-	if a.voiture_client == null:   # capture seule : on prépare un client et son travail
-		a.faire_venir_client(true)
-		await _attendre(2)
-		a.accepter()
-	a.e.merge({"verse": 4.0, "rempli": true, "trop": false, "remplissage_ouvert": false, "capot": false, "jauge": true}, true)
-	a.voiture_client.placer(Vector3(31.5, 0, -12.6), PI)
-	jeu.pieton.placer(Vector3(40.0, 0, -23.0), 0.0)
+	a.xp["freinage"] = 60.0
+	a.gestes_detailles = false
+	var o: Dictionary = await _client_sur_pont({"tpl": "frein_av", "mdl": "p308"}, true)
+	await _attendre(4)
+	o.st.av = 1
+	o.insp["disq_av"] = 1
+	a.xp["freinage"] = 210.0
+	a.demonter(o, "plaq_av")
+	a.prendre_etagere("garage1", "plaq_av")
+	await _a_pied()
+	jeu.pieton.placer(_pont().global_position + Vector3(2.4, 0, -1.2), 0.0)
+	jeu.pieton.regarder(a.voiture_de(o).global_position + Vector3(0, 1.4, 0))
+	await _attendre(3)
+	PanneauxAtelier.point(a, o, "av")
+
+
+## Rendre la voiture : la facture avant de rendre les clés.
+func _plan_facture() -> void:
+	var a := jeu.atelier
+	a.gestes_detailles = false
+	Interface.fermer_tout()
+	var o := a.faire_venir_client(true, {"tpl": "revision", "mdl": "golf7", "rend": false})
+	await _attendre(2)
+	a.accepter(o)
+	for id: String in o.ordre:
+		o.done[id] = 1
+	o.promis = 1e9
+	await _a_pied()
+	jeu.pieton.placer(jeu.garage.comptoir.global_position + Vector3(0, -jeu.garage.comptoir.global_position.y, 1.6), PI)
 	jeu.pieton.regarder(jeu.garage.comptoir.global_position)
 	await _attendre(3)
-	a.rendre()
+	PanneauxAtelier.rendre(a, o)
 
 
-## Menu Échap ouvert sur les réglages.
+## Voiture rendue : note, facture, part du joueur, pourboire, réputation, expérience.
+func _plan_voiture_rendue() -> void:
+	var a := jeu.atelier
+	var p := Interface.panneau_actif() as Panneau
+	if p and p.appuyer("Rendre les clés"):
+		return
+	await _plan_facture()
+	await _attendre(2)
+	(Interface.panneau_actif() as Panneau).appuyer("Rendre les clés")
+
+
+## L'étagère : pièces des ordres en cours, stock réel.
+func _plan_etagere() -> void:
+	var a := jeu.atelier
+	Interface.fermer_tout()
+	var o := a.faire_venir_client(true, {"tpl": "rev_c", "mdl": "megane3"})
+	await _attendre(2)
+	a.accepter(o)
+	a.stock.prendre("garage1", "liquide_frein", a.stock.qte("garage1", "liquide_frein"))
+	await _a_pied()
+	jeu.pieton.placer(jeu.garage.etagere.global_position + Vector3(0, -jeu.garage.etagere.global_position.y, 1.6), PI)
+	jeu.pieton.regarder(jeu.garage.etagere.global_position)
+	await _attendre(3)
+	PanneauxAtelier.etagere(a, "garage1")
+
+
+## L'ordinateur du bureau : commande en ligne (panier, livraison demain à 9 h).
+func _plan_ordinateur() -> void:
+	var a := jeu.atelier
+	Interface.fermer_tout()
+	a.stock.commander("garage1", {"courroie_dist": 1}, "next", "emp", a.t_abs())
+	PanneauxAtelier.ordinateur(a, "garage1", {"disq_av": 2, "amort": 1}, "next")
+
+
+## Le carnet d'atelier : ordres en cours, expérience, historique.
+func _plan_carnet() -> void:
+	var a := jeu.atelier
+	Interface.fermer_tout()
+	a.xp = {"entretien": 130.0, "freinage": 60.0, "liaison": 20.0}
+	a.hist = [{"jour": 1, "client": "Mme Garnier", "voiture": "Renault Clio IV 1.5 dCi 90", "facture": 92.72, "pay": 22.0, "note": 5},
+		{"jour": 1, "client": "M. Roux", "voiture": "Peugeot 208 I 1.2 VTi 82", "facture": 95.22, "pay": 25.0, "note": 4}]
+	a.stats = {"rendues": 2, "note": 9, "gain": 47.0}
+	a.reputation = 4.8
+	PanneauxAtelier.carnet(a).choisir_onglet(1)
+
+
+## Le guide du mécanicien.
+func _plan_guide() -> void:
+	Interface.fermer_tout()
+	GuideAtelier.ouvrir(jeu.atelier)

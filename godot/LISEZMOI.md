@@ -154,8 +154,8 @@ puis lancer `./BureauEtudesAuto.x86_64`). Les résultats des tests sont dans l'a
 | `scripts/monde/ville.gd`, `sol.gdshader`, `facade.gdshader` | la ville (sol et façades dessinés par shader) |
 | `scripts/monde/garage.gd`, `pont_elevateur.gd`, `ciel.gd` | le Garage du Coin, le pont élévateur, jour et nuit |
 | `scripts/joueur/` | piéton, caméra, système d'interaction (viser, appuyer ou maintenir E) |
-| `scripts/travaux/atelier.gd` | client, comptoir, gestes de la vidange, facture et paie (`js/41`, `js/42`, `js/46`) |
-| `scripts/travaux/conducteur_auto.gd`, `personnage.gd` | pilote automatique des clients, client à pied |
+| `scripts/atelier/` | clients, ordres, devis, facture, paie, stock, inventaire, panneaux, gestes de la vidange (`js/41`, `js/42`, `js/46`, `js/55`, `js/59`) |
+| `scripts/atelier/conducteur_auto.gd`, `personnage.gd` | pilote automatique des clients, client à pied |
 | `scripts/son/` | son moteur (`js/40w`), ambiance de rue (`js/40x`), bruitages de l'atelier : tout est synthétisé |
 | `scripts/ui/` | interface : compteur, jauge d'huile, menu Échap |
 | `tests/`, `outils/` | tests automatiques, captures, export |
@@ -188,9 +188,9 @@ Aucun fichier d'image, de modèle 3D ou de son n'est nécessaire : tout est gén
 | `js/40p-meca-physique.js` (MWPHYS) | `scripts/vehicule/physique.gd` : mêmes équations, mêmes constantes |
 | `js/40m-meca-moteur-boite.js` (MWGMP) | `scripts/vehicule/gmp.gd` |
 | `js/40-meca-monde.js` (marche 3,3 m/s, course 6,2 m/s, F, E) | `scripts/joueur/pieton.gd`, `scripts/jeu.gd` |
-| `js/41-meca-travaux.js` (vidange : huile 35 €, filtre 12 €, 35 min, 62 €/h) | `scripts/travaux/atelier.gd` |
-| `js/42-meca-carriere.js` (mécanicien du Garage du Coin : 55 % de la main-d'œuvre, pourboire 10 % à 5 étoiles) | `scripts/travaux/atelier.gd` |
-| `js/46-meca-gestes.js` (buildVidange : bac, bouchon 2 s, écoulement 9 s, filtre, 0,55 l/s, MINI/MAXI) | `scripts/travaux/atelier.gd` |
+| `js/41-meca-travaux.js` (vidange : huile 35 €, filtre 12 €, 35 min, 62 €/h) | `scripts/atelier/regles_atelier.gd`, `pieces_auto.gd` |
+| `js/42-meca-carriere.js` (mécanicien du Garage du Coin : 55 % de la main-d'œuvre, pourboire 10 % à 5 étoiles) | `scripts/atelier/regles_atelier.gd` (`paie`) |
+| `js/46-meca-gestes.js` (buildVidange : bac, bouchon 2 s, écoulement 9 s, filtre, 0,55 l/s, MINI/MAXI) | `scripts/atelier/gestes_vidange.gd` |
 | `js/40w`, `js/40x` (sons synthétisés) | `scripts/son/` |
 
 **Écart volontaire** : le braquage maxi est réglé sur un diamètre constructeur de **10,9 m entre trottoirs** (champ `braquage`
