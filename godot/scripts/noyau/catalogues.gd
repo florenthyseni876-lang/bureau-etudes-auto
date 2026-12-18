@@ -12,6 +12,8 @@ extends Node
 ##   Catalogues.tuning()                          pièces, peintures, jantes de préparation (js/58)
 ##   Catalogues.stock()                           capacités et quantités cibles des réserves (js/59)
 ##   Catalogues.fiche_physique(id)                fiche prête pour PhysiqueVoiture.creer() (voir vehicule/physique.gd)
+##   Catalogues.performances_web(id)              0-100, vmax, freinage… calculés par la version web (recette de la conduite)
+##   Catalogues.boite(id)                         boîte de vitesses du modèle (js/07c) : type, nom, code, huile
 ## Chaque fichier n'est lu qu'une fois, à la première demande.
 
 const DOSSIER := "res://donnees/"
@@ -57,21 +59,25 @@ func carrosserie(id: String) -> Dictionary:
 	return c.get("modeles", {}).get(id, {})
 
 
-## Fiche au format de PhysiqueVoiture.creer() (portage de MWPHYS.spec : masse, moteur, boîte, pneus, traction).
+## Fiche prête pour PhysiqueVoiture.creer() : c'est la fiche du catalogue elle-même (format web), copiée.
 func fiche_physique(id: String) -> Dictionary:
-	var v := voiture(id)
-	if v.is_empty():
-		return {}
-	var e: Dictionary = v.get("eng", {})
-	return {
-		"nom": "%s %s" % [v.get("mk", ""), v.get("nom_complet", v.get("mo", ""))],
-		"L": v.get("L", 4.2), "W": v.get("W", 1.75), "H": v.get("H", 1.45), "WB": v.get("WB", 2.6),
-		"mass": v.get("mass", 1250), "drive": v.get("drive", "fwd"), "gb": v.get("gb", "man"), "gears": v.get("gears", 5),
-		"kind": v.get("kind", "berline"), "tyre": v.get("tyreR", v.get("tyre", "195/65 R15")),
-		"ch": e.get("ch", 90), "nm": e.get("nm", 150), "rpm": e.get("rpm", 6000), "ccm": e.get("ccm", 1600),
-		"fuel": e.get("fuel", "essence"), "turbo": str(e.get("asp", "")).contains("turbo"),
-		"huile_l": v.get("huile_l", 4.0),
-	}
+	return voiture(id).duplicate(true)
+
+
+## Performances calculées par la version web (MWPHYS.performances) : recette de la conduite.
+func performances_web(id: String) -> Dictionary:
+	for p: Dictionary in donnees("performances_web").get("performances", []):
+		if p.id == id:
+			return p
+	return {}
+
+
+## Boîte de vitesses du modèle (MWBOX.specOf, js/07c) : {type, nom, code, huile_l, huile}.
+func boite(id: String) -> Dictionary:
+	for b: Dictionary in donnees("boites").get("boites", []):
+		if b.id == id:
+			return b
+	return {}
 
 
 # ═══════════ Atelier ═══════════

@@ -328,9 +328,13 @@ func _mettre_a_jour_hud() -> void:
 		texte = _guide_pont()
 	hud.regler_action(texte, _action_hud.progression)
 	if mode == "volant":
-		hud.regler_aide("%s %s %s %s : conduire · %s : frein à main · %s : vue · %s : descendre · %s : klaxon · %s : carnet · Échap : menu" % [
+		var rapports := ""
+		if Reglages.boite_manuelle:
+			rapports = "%s / %s : rapports · " % [Reglages.nom_touche("rapport_plus"), Reglages.nom_touche("rapport_moins")]
+		hud.regler_aide("%s %s %s %s : conduire · %s%s : frein à main · %s : vue · %s : descendre · %s : klaxon · %s : carnet · Échap : menu" % [
 			Reglages.nom_touche("avancer"), Reglages.nom_touche("gauche"), Reglages.nom_touche("reculer"), Reglages.nom_touche("droite"),
-			Reglages.nom_touche("frein_main"), Reglages.nom_touche("vue"), Reglages.nom_touche("voiture"), Reglages.nom_touche("klaxon"), Reglages.nom_touche("carnet")])
+			rapports, Reglages.nom_touche("frein_main"), Reglages.nom_touche("vue"), Reglages.nom_touche("voiture"), Reglages.nom_touche("klaxon"),
+			Reglages.nom_touche("carnet")])
 	else:
 		hud.regler_aide("%s %s %s %s : marcher · %s : courir · souris : regarder · %s : agir · %s : monter · %s : carnet · Échap : menu" % [
 			Reglages.nom_touche("avancer"), Reglages.nom_touche("gauche"), Reglages.nom_touche("reculer"), Reglages.nom_touche("droite"),

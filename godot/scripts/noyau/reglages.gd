@@ -31,6 +31,8 @@ const ACTIONS := {
 	"vue": ["Changer de vue", [KEY_C], [JOY_BUTTON_B], []],
 	"courir": ["Courir", [KEY_SHIFT], [JOY_BUTTON_LEFT_STICK], []],
 	"klaxon": ["Klaxon", [KEY_H], [JOY_BUTTON_RIGHT_STICK], []],
+	"rapport_plus": ["Monter un rapport (boîte manuelle)", [KEY_SHIFT], [JOY_BUTTON_RIGHT_SHOULDER], []],
+	"rapport_moins": ["Descendre un rapport (boîte manuelle)", [KEY_CTRL], [JOY_BUTTON_LEFT_SHOULDER], []],
 	"menu": ["Menu", [KEY_ESCAPE], [JOY_BUTTON_START], []],
 	"performances": ["Afficher les performances", [KEY_F3], [], []],
 	"carnet": ["Carnet (argent, voitures, pièces)", [KEY_TAB], [JOY_BUTTON_BACK], []],
@@ -38,7 +40,7 @@ const ACTIONS := {
 	"onglet_precedent": ["Onglet précédent", [KEY_PAGEUP], [JOY_BUTTON_LEFT_SHOULDER], []],
 }
 ## Actions que le joueur peut réattribuer dans le menu (touche principale).
-const ACTIONS_MODIFIABLES := ["avancer", "reculer", "gauche", "droite", "frein_main", "interagir", "voiture", "vue", "courir", "klaxon", "carnet"]
+const ACTIONS_MODIFIABLES := ["avancer", "reculer", "gauche", "droite", "frein_main", "interagir", "voiture", "vue", "courir", "klaxon", "rapport_plus", "rapport_moins", "carnet"]
 
 var resolution := 0
 var plein_ecran := false
@@ -46,6 +48,7 @@ var qualite := 2
 var volume := 0.7
 var sensibilite := 1.0
 var aides := true
+var boite_manuelle := false   ## passages au choix du joueur (rapport_plus / rapport_moins) ; sinon boîte automatique comme le web
 var afficher_performances := false   ## compteur d'images par seconde (F3)
 var disposition := 0   ## lettres affichées : 0 = celles du clavier détecté, 1 = AZERTY, 2 = QWERTY
 var touches := {}   ## action → physical_keycode choisi par le joueur (remplace la 1re touche par défaut)
@@ -69,6 +72,7 @@ func charger() -> void:
 	volume = clampf(float(cfg.get_value("son", "volume", volume)), 0.0, 1.0)
 	sensibilite = clampf(float(cfg.get_value("commandes", "sensibilite", sensibilite)), 0.2, 3.0)
 	aides = bool(cfg.get_value("commandes", "aides", aides))
+	boite_manuelle = bool(cfg.get_value("commandes", "boite_manuelle", boite_manuelle))
 	disposition = clampi(int(cfg.get_value("commandes", "disposition", disposition)), 0, 2)
 	var t: Variant = cfg.get_value("commandes", "touches", {})
 	touches = t if t is Dictionary else {}
@@ -83,6 +87,7 @@ func enregistrer() -> void:
 	cfg.set_value("son", "volume", volume)
 	cfg.set_value("commandes", "sensibilite", sensibilite)
 	cfg.set_value("commandes", "aides", aides)
+	cfg.set_value("commandes", "boite_manuelle", boite_manuelle)
 	cfg.set_value("commandes", "disposition", disposition)
 	cfg.set_value("commandes", "touches", touches)
 	cfg.save(FICHIER)

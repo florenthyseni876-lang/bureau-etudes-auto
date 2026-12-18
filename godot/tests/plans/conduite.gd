@@ -7,7 +7,37 @@ func plans() -> Dictionary:
 		"voiture_poursuite": [15.0 * 60, _plan_poursuite],
 		"voiture_interieur": [11.0 * 60, _plan_interieur],
 		"guidage_pont": [10.0 * 60, _plan_guidage],
+		"conduite_modeles": [11.0 * 60, _plan_modeles],
+		"conduite_manuelle": [11.0 * 60, _plan_manuelle],
 	}
+
+
+## Trois modèles du catalogue (gabarits de la fiche : Huracán, Kangoo, Fiat 500) devant la compacte.
+func _plan_modeles() -> void:
+	var z := Ville.VOIE - 5.4
+	for id: String in ["huracan", "kangoo2", "fiat500"]:
+		var pos := Vector3(-18.0, 0, z)
+		var v: Voiture = jeu.ajouter_voiture(Color(0.75, 0.75, 0.72), pos, PI * 0.3)
+		v.changer_modele(id)
+		v.placer(pos, PI * 0.3)
+		z += 3.6
+	jeu.voiture.placer(Vector3(-36.0, 0, Ville.VOIE), PI * 0.5)
+	jeu.camera.changer_mode("poursuite")
+	await _attendre(2)
+
+
+## Boîte manuelle : au volant, vue intérieure, compteur « M2 » pied au plancher.
+func _plan_manuelle() -> void:
+	var v := jeu.voiture
+	v.placer(Vector3(-150.0, 0, Ville.VOIE), PI * 0.5)
+	jeu.camera.changer_mode("interieur")
+	v.commande_externe = {"gaz": 1.0, "volant": 0.0, "manuel": true}
+	# le rendu logiciel est lent : on attend des vitesses, pas un nombre d'images
+	while v.vitesse_kmh() < 42.0:
+		await _attendre(1)
+	v.physique.gmp.demander(1)
+	while v.vitesse_kmh() < 58.0:
+		await _attendre(1)
 
 
 func _plan_poursuite() -> void:
