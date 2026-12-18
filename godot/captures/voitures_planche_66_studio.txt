@@ -1,0 +1,66 @@
+0|0|Renault Clio IV · hatch
+600|0|Peugeot 208 I · hatch
+1200|0|Peugeot 308 II · hatch
+0|193|Citroën C3 II · hatch
+600|193|Dacia Sandero II · hatch
+1200|193|Renault Mégane III · hatch
+0|386|Volkswagen Golf VII · hatch
+600|386|Toyota Yaris III · hatch
+1200|386|Ford Fiesta VII · hatch
+0|579|Opel Corsa F · hatch
+600|579|Renault Kangoo II · van
+1200|579|Peugeot Partner II · van
+0|772|Fiat 500 II · mini
+600|772|Peugeot 206 · hatch
+1200|772|Renault Clio V · hatch
+0|965|Renault Captur II · suv
+600|965|Peugeot 3008 II · suv
+1200|965|Ford Focus IV · hatch
+0|1158|Volkswagen Tiguan II · suv
+600|1158|Škoda Octavia Combi IV · wagon
+1200|1158|Dacia Duster II · suv
+0|1351|Renault Zoe II · hatch
+600|1351|Citroën Berlingo III · van
+1200|1351|BMW Série 3 G20 · sedan
+0|1544|Mercedes-Benz Classe C W205 · sedan
+600|1544|Audi A4 B9 · sedan
+1200|1544|Volvo XC60 II · suv
+0|1737|Audi A6 C8 · sedan
+600|1737|Porsche 911 Carrera 992 · rear
+1200|1737|Alpine A110 · mid
+0|1930|Audi RS3 Sportback 8Y · hatch
+600|1930|BMW M3 G80 · sedan
+1200|1930|Renault Mégane RS III · coupe
+0|2123|Volkswagen Golf GTI Performance VII · hatch
+600|2123|Ford Mustang GT S550 · coupe
+1200|2123|Porsche 718 Cayman 982 · mid
+0|2316|Toyota GR Yaris · hatch
+600|2316|Lamborghini Huracán LP610-4 · mid
+1200|2316|Citroën C1 II · mini
+0|2509|Dacia Spring · mini
+600|2509|Škoda Fabia IV · hatch
+1200|2509|Dacia Jogger · wagon
+0|2702|Volkswagen Polo VI · hatch
+600|2702|Peugeot 2008 II · suv
+1200|2702|Nissan Qashqai III · suv
+0|2895|Peugeot e-208 · hatch
+600|2895|Peugeot 508 II · sedan
+1200|2895|Renault Trafic III · van
+0|3088|Mercedes-Benz Classe A W177 · hatch
+600|3088|Audi A3 Sportback 8Y · hatch
+1200|3088|Tesla Model 3 · sedan
+0|3281|Mazda MX-5 ND · coupe
+600|3281|Toyota GR86 · coupe
+1200|3281|Volkswagen Golf IV · hatch
+0|3474|Renault Twingo II · mini
+600|3474|Peugeot 301 · sedan
+1200|3474|Dacia Logan III · sedan
+0|3667|Volkswagen Passat B8 · sedan
+600|3667|Volkswagen Passat Variant B8 · wagon
+1200|3667|BMW Série 5 G30 · sedan
+0|3860|BMW Série 5 Touring G31 · wagon
+600|3860|Mercedes-Benz Classe E W213 · sedan
+1200|3860|Mercedes-Benz Classe E Break S213 · wagon
+0|4053|BMW Série 7 G11 · sedan
+600|4053|Mercedes-Benz Classe S W222 · sedan
+1200|4053|Audi A8 D5 · sedan

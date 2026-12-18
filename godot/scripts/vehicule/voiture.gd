@@ -13,7 +13,7 @@ const FICHE := preload("res://scripts/vehicule/fiche_compacte.gd")
 
 @export var couleur := Color(0.13, 0.32, 0.62)
 var fiche: Dictionary = FICHE.FICHE  ## fiche au format du catalogue web (Catalogues.voiture(id))
-var modele_id := "compacte"         ## identifiant du modèle (catalogue web), « compacte » pour la voiture générique
+@export var modele_id := "compacte"  ## identifiant du modèle (catalogue web), « compacte » pour la voiture générique
 var reglages := {}                  ## réglages de conduite (MW.drv : tuning, js/58) passés à PhysiqueVoiture.creer
 var degrade := {}                   ## mode dégradé d'une panne : {eng, vm (km/h), grip, brk, cle} ; vide = voiture saine
 var physique: PhysiqueVoiture
@@ -48,6 +48,12 @@ const PANNES := {
 
 
 func _ready() -> void:
+	# modèle choisi avant l'entrée dans la scène (Voiture.new(), modele_id = …) : sa fiche du catalogue
+	if modele_id != "compacte" and fiche == FICHE.FICHE:
+		var f := Catalogues.fiche_physique(modele_id)
+		if not f.is_empty():
+			fiche = f
+			nom_affiche = str(f.get("nom_complet", modele_id))
 	physique = _creer_physique()
 	_construire_carrosserie()
 	collision_layer = Outils3D.COUCHE_VOITURES
