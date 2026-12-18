@@ -8,6 +8,14 @@ const REFERENCES := "res://tests/domaines/pannes_references.json"
 var _refs := {}
 
 
+
+## Chaque test commence employé comme mécanicien au Garage du Coin (le lot carrière démarre sans emploi, comme le web).
+func _nouveau_jeu() -> void:
+	await super._nouveau_jeu()
+	if jeu.has_meta("carriere"):
+		(jeu.get_meta("carriere") as Carriere).embaucher("meca")
+
+
 func tests() -> Array:
 	return [
 		["Chaque symptôme a une cause trouvable (indices, valise, inspection = web)", _test_symptomes],
