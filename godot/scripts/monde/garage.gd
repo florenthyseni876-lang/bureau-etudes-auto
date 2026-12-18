@@ -20,8 +20,27 @@ const CENTRE_PONT := Vector3(28.2, 0.0, -26.2)
 ## Comptoir d'accueil (bureau, à droite de la porte) : le client se tient côté porte.
 const COMPTOIR := Vector3(40.5, 0.0, -21.0)
 
+## ═══ API d'accès pour les autres domaines (atelier, carrière, employés…) ═══
+## Cap d'une voiture posée sur le pont principal (elle entre nez vers le fond du garage).
+const CAP_PONT := PI
+
+## Garages présents dans la scène, par identifiant de zone (voir Garage.de_zone).
+static var par_zone := {}
+
+var zone_id := "garage1"           ## identifiant de la zone (Monde.zone(id)) : garage1 = Garage du Coin
 var lumieres: Array[Light3D] = []
-var pont: PontElevateur
+var pont: PontElevateur            ## pont principal (le premier de `ponts`)
+var ponts: Array[PontElevateur] = []
+## Cour devant le garage (x, z) : la voiture du client y attend avant et après le travail.
+var cour := Rect2()
+## Où la voiture du client se gare dans la cour, et son cap.
+var place_client_garee := Vector3.ZERO
+var cap_client_gare := 0.0
+## Où la voiture d'un client apparaît (dans la rue, à distance) et son cap de départ.
+var depart_client := Vector3.ZERO
+var cap_depart_client := 0.0
+## Où le client attend pendant le travail (salle d'attente).
+var attente_client := Vector3.ZERO
 var comptoir: Node3D           ## point d'interaction du comptoir (dessus du comptoir)
 var place_client: Vector3      ## où le client attend devant le comptoir
 var etagere: Node3D            ## étagère des fournitures (huile, filtres)
@@ -35,6 +54,8 @@ var horloge_m: Node3D
 
 
 func _ready() -> void:
+	par_zone[zone_id] = self
+	_api_positions()
 	var r := Ville.GARAGE
 	interieur = Rect2(r.position + Vector2(EPAISSEUR, EPAISSEUR), r.size - Vector2(EPAISSEUR, EPAISSEUR) * 2.0)
 	# matériaux procéduraux : béton taché d'huile au sol, carrelage et peinture aux murs
@@ -224,6 +245,7 @@ func _amenager() -> void:
 	pont.name = "Pont"
 	pont.position = CENTRE_PONT
 	add_child(pont)
+	ponts = [pont]
 	_comptoir()
 	_etabli()
 	_etagere()
@@ -467,6 +489,45 @@ func _decor() -> void:
 	# affiche murale (aplats de couleur, sans marque)
 	Outils3D.boite(self, Vector3(1.2, 0.8, 0.02), Vector3(31.0, 2.6, Ville.GARAGE.position.y + EPAISSEUR + 0.01), Outils3D.materiau(Color(0.85, 0.3, 0.15), 0.8))
 	Outils3D.boite(self, Vector3(0.9, 0.3, 0.025), Vector3(31.0, 2.5, Ville.GARAGE.position.y + EPAISSEUR + 0.015), Outils3D.materiau(Color(0.95, 0.9, 0.75), 0.8))
+
+
+## Garage d'une zone ("garage1"…), ou null s'il n'est pas dans la scène.
+static func de_zone(id: String) -> Garage:
+	var g: Variant = par_zone.get(id)
+	return g if is_instance_valid(g) else null
+
+
+## Positions de l'API (prototype : garage au nord de la rue principale, porte au sud).
+func _api_positions() -> void:
+	cour = Ville.COUR
+	place_client_garee = Vector3(31.5, 0, -12.6)
+	cap_client_gare = PI
+	depart_client = Vector3(95.0, 0, -Ville.VOIE)
+	cap_depart_client = -PI * 0.5
+	attente_client = Vector3(38.5, 0, -17.2)
+
+
+## Points à suivre (ConducteurAuto) de `depart_client` jusqu'à `place_client_garee` (dernier point compris).
+func chemin_arrivee() -> Array[Vector3]:
+	return [Vector3(44.0, 0, -Ville.VOIE), Vector3(36.0, 0, -3.2), Vector3(32.2, 0, -7.5), place_client_garee]
+
+
+## Points pour quitter le garage depuis `depuis` (voiture dans la cour) jusqu'à la sortie du quartier.
+func chemin_depart(depuis: Vector3) -> Array[Vector3]:
+	var p := depuis
+	return [p + Vector3(0, 0, 4.0), Vector3(p.x + 4.0, 0, -3.0), Vector3(p.x + 14.0, 0, Ville.VOIE), Vector3(155.0, 0, Ville.VOIE)]
+
+
+## Points pour amener une voiture de la cour sur le pont i (dernier point : centre du pont, à 10 cm près).
+func chemin_vers_pont(i: int = 0) -> Array[Vector3]:
+	var c := ponts[i].global_position if i < ponts.size() else CENTRE_PONT
+	return [Vector3(c.x + 1.2, 0, -17.0), Vector3(c.x, 0, c.z + 3.0), Vector3(c.x, 0, c.z + 0.1)]
+
+
+## Point de départ dans la rue, aligné sur le pont i, pour y entrer en ligne droite (cap CAP_PONT).
+func approche_pont(i: int = 0) -> Vector3:
+	var c := ponts[i].global_position if i < ponts.size() else CENTRE_PONT
+	return Vector3(c.x, 0, -8.0)
 
 
 ## Le joueur (ou la caméra) est-il dans le garage ?
