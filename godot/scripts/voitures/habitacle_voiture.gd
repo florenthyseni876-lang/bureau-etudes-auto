@@ -1,0 +1,154 @@
+class_name HabitacleVoiture
+extends RefCounted
+## Habitacle et compartiment moteur d'un modèle (js/44 buildGeo « intérieur » et repères d'ancrage, js/44h pour la place
+## des sièges et du pédalier). Tout est coloré par sommet (un seul appel de rendu) ; les pièces animées (volant, aiguilles,
+## bouchons, filtres, jauge) sont créées à part par la carrosserie, aux positions rendues ici.
+
+const TISSU := Color(0.2, 0.21, 0.24)
+const TISSU_CLAIR := Color(0.32, 0.33, 0.37)
+const PLANCHE := Color(0.13, 0.13, 0.14)
+const NOIR := Color(0.06, 0.06, 0.065)
+const GARNITURE := Color(0.24, 0.24, 0.25)
+const CIEL := Color(0.62, 0.6, 0.56)
+const MOQUETTE := Color(0.08, 0.08, 0.09)
+const ALU := Color(0.6, 0.62, 0.65)
+
+
+static func _boite(g: GeoVoiture, col: Color, w: float, h: float, d: float, pos: Vector3, rot := Vector3.ZERO) -> void:
+	g.ajouter(GeoVoiture.bxg(w, h, d, pos, rot).colorer(col))
+
+
+## Barre de section w × h entre deux points.
+static func _barre(g: GeoVoiture, col: Color, a: Vector3, b: Vector3, w: float, h: float) -> void:
+	g.ajouter(GeoVoiture.boite(w, maxf(a.distance_to(b), 0.01), h).aligner((a + b) * 0.5, b - a).colorer(col))
+
+
+## Intérieur : renvoie {geo, z_siege, sx, sy, tableau_y, volant (position), oeil (yeux du conducteur), compteurs (centre)}.
+static func interieur(S: FormeCaisse) -> Dictionary:
+	var g := GeoVoiture.new()
+	var car := S.car
+	var hw := S.hw
+	var W := S.W
+	var zc := S.zc
+	var hb := S.hb
+	var body := str(car.get("body", ""))
+	var z_seat := zc - (0.86 if str(car.get("loc", "front")) == "front" else 0.55) - (0.35 if body == "mid" else 0.0)
+	var sx := 0.36
+	# sièges plus bas dans une voiture basse : l'appui-tête reste sous le toit (MX-5, 911…)
+	var sy := clampf(0.4 - maxf(0.0, 0.4 + 0.76 - (S.roof_y(z_seat - 0.31) - 0.07)), 0.22, 0.4)
+	for x: float in [sx, -sx]:
+		_boite(g, TISSU, 0.5, 0.13, 0.5, Vector3(x, sy, z_seat))
+		_boite(g, TISSU, 0.5, 0.55, 0.12, Vector3(x, sy + 0.33, z_seat - 0.27), Vector3(-0.18, 0, 0))
+		for jx: float in [0.22, -0.22]:
+			_boite(g, TISSU_CLAIR, 0.07, 0.45, 0.15, Vector3(x + jx, sy + 0.32, z_seat - 0.25), Vector3(-0.18, 0, 0))
+		_boite(g, TISSU, 0.22, 0.14, 0.09, Vector3(x, sy + 0.68, z_seat - 0.31), Vector3(-0.18, 0, 0))
+	if int(car.get("doors", 5)) > 2 and body != "mid" and body != "rear":
+		_boite(g, TISSU, 1.2, 0.13, 0.5, Vector3(0, sy, z_seat - 0.86))
+		_boite(g, TISSU, 1.2, 0.5, 0.12, Vector3(0, sy + 0.3, z_seat - 1.12), Vector3(-0.18, 0, 0))
+	var dash_y := hb - 0.12
+	var z_dash := zc - 0.36
+	_boite(g, PLANCHE, W - 0.34, 0.2, 0.3, Vector3(0, dash_y, zc - 0.2))
+	_boite(g, NOIR, W - 0.36, 0.04, 0.34, Vector3(0, dash_y + 0.11, zc - 0.18), Vector3(-0.1, 0, 0))
+	_boite(g, PLANCHE, 0.26, 0.22, 0.5, Vector3(0, sy + 0.1, z_seat + 0.2))   # console
+	_boite(g, MOQUETTE, W - 0.32, 0.02, maxf(1.0, zc - S.zrb - 0.6), Vector3(0, 0.27, (zc + S.zrb) / 2.0 - 0.1))
+	# combiné (visière), aérateurs, autoradio, commodo, levier de vitesses, frein à main
+	_boite(g, NOIR, 0.4, 0.12, 0.14, Vector3(sx, dash_y + 0.13, zc - 0.4))
+	for k: float in [-0.5, -0.2, 0.2, 0.5]:
+		_boite(g, NOIR, 0.1, 0.04, 0.02, Vector3(k * hw, dash_y + 0.07, z_dash))
+	_boite(g, NOIR, 0.24, 0.13, 0.03, Vector3(0, dash_y - 0.03, z_dash - 0.005))
+	_boite(g, Color(0.2, 0.32, 0.45), 0.22, 0.11, 0.004, Vector3(0, dash_y - 0.03, z_dash - 0.022))
+	_boite(g, NOIR, 0.18, 0.06, 0.03, Vector3(0, dash_y - 0.13, z_dash - 0.005))
+	_boite(g, NOIR, 0.06, 0.03, 0.1, Vector3(sx + 0.14, dash_y + 0.12, zc - 0.58))
+	_barre(g, NOIR, Vector3(sx, dash_y + 0.08, zc - 0.62), Vector3(sx, dash_y - 0.02, zc - 0.45), 0.05, 0.05)
+	_barre(g, ALU, Vector3(0, sy + 0.2, z_seat + 0.3), Vector3(0, sy + 0.4, z_seat + 0.28), 0.025, 0.025)
+	_boite(g, NOIR, 0.05, 0.05, 0.05, Vector3(0, sy + 0.43, z_seat + 0.28))
+	_barre(g, NOIR, Vector3(0, sy + 0.2, z_seat + 0.02), Vector3(0, sy + 0.28, z_seat - 0.2), 0.02, 0.03)
+	# ciel de toit, pédales (accélérateur, embrayage, frein)
+	_boite(g, CIEL, W - 0.4, 0.012, maxf(0.4, S.zRr - S.zRf - 0.2), Vector3(0, S.H - 0.1, (S.zRf + S.zRr) / 2.0))
+	var pz := z_seat + 0.42
+	_boite(g, NOIR, 0.06, 0.14, 0.02, Vector3(sx - 0.14, 0.3, pz), Vector3(-0.5, 0, 0))
+	_boite(g, NOIR, 0.08, 0.14, 0.02, Vector3(sx + 0.14, 0.3, pz + 0.02), Vector3(-0.5, 0, 0))
+	_boite(g, NOIR, 0.085, 0.05, 0.02, Vector3(sx, 0.32, pz + 0.04), Vector3(-0.5, 0, 0))
+	# contre-portes, accoudoirs, ceintures
+	var r := S.reperes
+	var dz0: float = r.dz0
+	var d_rear: float = r.d_rear
+	for sg: float in [-1.0, 1.0]:
+		var zm := (dz0 + d_rear) / 2.0
+		_boite(g, GARNITURE, 0.04, 0.34, absf(dz0 - d_rear) - 0.1, Vector3(sg * (hw - 0.07), (float(r.sill) + hb) / 2.0 - 0.06, zm))
+		_boite(g, TISSU_CLAIR, 0.07, 0.04, 0.36, Vector3(sg * (hw - 0.09), hb - 0.12, zm - 0.05))
+		var bx0 := sg * sx
+		_barre(g, NOIR, Vector3(bx0 + sg * 0.3, sy + 0.7, z_seat - 0.34), Vector3(bx0 - sg * 0.16, sy + 0.1, z_seat + 0.1), 0.05, 0.006)
+	# rétroviseur intérieur
+	var zr := S.zRf - 0.12
+	_boite(g, NOIR, 0.24, 0.065, 0.03, Vector3(0, S.roof_y(zr) - 0.1, zr))
+	return {
+		"geo": g, "z_siege": z_seat, "sx": sx, "sy": sy, "tableau_y": dash_y,
+		"volant": Vector3(sx, dash_y + 0.12, zc - 0.66),
+		"compteurs": Vector3(sx, dash_y + 0.12, zc - 0.475),
+		"oeil": Vector3(sx, sy + 0.72, z_seat - 0.12),
+	}
+
+
+## Compartiment moteur simplifié (le moteur détaillé viendra du lot « bureau d'études » / gestes) : bac, bloc, cache,
+## carter d'huile, boîte, batterie, bocaux, radiateur. Renvoie {geo, ancres} ; les ancres d'huile suivent ce dessin.
+static func baie(S: FormeCaisse, ancres: Dictionary) -> Dictionary:
+	var g := GeoVoiture.new()
+	var car := S.car
+	var ev := bool(car.get("ev", false))
+	var front := not S.rear_lid
+	var e: Dictionary = car.get("eng", {})
+	var n := int(e.get("n", 4))
+	var trans := str(car.get("ori", "T")) == "T"
+	var lo := S.lid_lo
+	var hi := S.lid_hi
+	var zb := (lo + hi) / 2.0
+	var top_min := INF
+	for k in 9:
+		top_min = minf(top_min, S.top(lerpf(lo, hi, k / 8.0)))
+	var plafond := top_min - 0.07     # sous le capot fermé
+	var largeur := S.hw * 1.6
+	var fond := S.gc + 0.26
+	_boite(g, Color(0.09, 0.09, 0.1), largeur, 0.03, hi - lo - 0.08, Vector3(0, fond, zb))
+	if ev:
+		_boite(g, Color(0.55, 0.57, 0.6), 0.6, 0.3, 0.42, Vector3(0, fond + 0.18, zb))
+		_boite(g, Color(0.85, 0.45, 0.1), 0.06, 0.06, 0.3, Vector3(0.3, fond + 0.36, zb))   # câbles haute tension
+	else:
+		var lg_bloc := clampf(0.12 * n + 0.1, 0.4, 0.95) if n > 0 else 0.5
+		var vee := str(e.get("lay", "I")) == "V"
+		var bw := (lg_bloc if trans else 0.5) * (0.75 if vee else 1.0)
+		var bd := (0.42 if trans else lg_bloc)
+		if vee:
+			bw = maxf(bw, 0.62)
+		var h_bloc := clampf(plafond - (S.gc + 0.2) - 0.08, 0.28, 0.5)
+		var yb := S.gc + 0.2 + h_bloc / 2.0
+		var zm := zb + (0.02 if front else 0.0)
+		_boite(g, Color(0.42, 0.43, 0.45), bw, h_bloc, bd, Vector3(0.05, yb, zm))
+		_boite(g, Color(0.1, 0.1, 0.11), bw * 0.92, 0.06, bd * 0.9, Vector3(0.05, yb + h_bloc / 2.0 + 0.03, zm))
+		# carter d'huile (dessous), boîte de vitesses accolée
+		_boite(g, Color(0.32, 0.33, 0.35), bw * 0.8, 0.1, bd * 0.75, Vector3(0.05, S.gc + 0.13, zm))
+		if trans:
+			_boite(g, Color(0.48, 0.5, 0.52), 0.32, 0.3, 0.34, Vector3(0.05 - bw / 2.0 - 0.16, yb - 0.04, zm))
+		else:
+			_boite(g, Color(0.48, 0.5, 0.52), 0.3, 0.28, 0.5, Vector3(0.05, yb - 0.04, zm - 0.5 * (1.0 if front else -1.0)))
+		var oil := Vector3(0.05, yb + h_bloc / 2.0 + 0.075, zm + bd * 0.2)
+		ancres.oilCap = oil
+		ancres.dipstick = Vector3(-0.2, yb + h_bloc / 2.0 + 0.05, zm - bd * 0.3)
+		ancres.oilPlug = Vector3(0.05, S.gc + 0.075, zm - bd * 0.25)
+		ancres.oilFilter = Vector3(-bw / 2.0 + 0.02, S.gc + 0.2, zm + bd * 0.2)
+		ancres.alternator = Vector3(bw / 2.0 + 0.04, yb, zm + 0.1)
+	# batterie, vase d'expansion, lave-glace, liquide de frein, radiateur
+	var yh := minf(plafond, fond + 0.35)
+	_boite(g, Color(0.12, 0.13, 0.15), 0.24, 0.2, 0.17, Vector3(-S.hw * 0.62, fond + 0.11, zb - 0.05))
+	ancres.battery = Vector3(-S.hw * 0.62, fond + 0.22, zb - 0.05)
+	g.ajouter(GeoVoiture.cyg(0.07, 0.07, 0.14, 12, Vector3(S.hw * 0.6, yh - 0.08, zb + 0.12)).colorer(Color(0.88, 0.88, 0.83)))
+	ancres.coolant = Vector3(S.hw * 0.6, yh, zb + 0.12)
+	g.ajouter(GeoVoiture.cyg(0.06, 0.06, 0.16, 12, Vector3(-S.hw * 0.66, yh - 0.1, zb + 0.3)).colorer(Color(0.3, 0.55, 0.86)))
+	ancres.washer = Vector3(-S.hw * 0.66, yh - 0.02, zb + 0.3)
+	g.ajouter(GeoVoiture.cyg(0.035, 0.035, 0.08, 10, Vector3(S.hw * 0.4, yh - 0.05, lo + 0.08)).colorer(Color(0.86, 0.62, 0.2)))
+	ancres.brakeFluid = Vector3(S.hw * 0.4, yh, lo + 0.08)
+	if front:
+		var hr := clampf(S.top(hi) - S.gc - 0.3, 0.25, 0.55)
+		_boite(g, Color(0.14, 0.16, 0.18), largeur * 0.7, hr, 0.04, Vector3(0, S.gc + 0.25 + hr / 2.0, hi - 0.06))
+		ancres.radiator = Vector3(0, S.gc + 0.25 + hr / 2.0, hi - 0.06)
+	return {"geo": g}

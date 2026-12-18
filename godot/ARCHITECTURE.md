@@ -83,7 +83,9 @@ Nom `"domaine:quoi"`, données dans un dictionnaire. Chaque domaine documente le
 | `atelier:piece_posee` | `ordre`, `piece` | atelier/atelier.gd |
 | `atelier:voiture_rendue` | job de js/41 `done` : `id`, `client`, `voiture`, `plaque`, `km`, `travaux`, `facture`, `pieces`, `mainOeuvre` (= `main_oeuvre`), `pay` (pourboire compris), `part`, `partPct`, `pourboire`, `avance`, `note`, `rep`, `competences`, `employeur`, `zone`, `jour`, `heure`, `resolu`, `lignes`, `remarques` | atelier/atelier.gd |
 | `atelier:client_parti` | `ordre`, `raison` | atelier/atelier.gd |
+| `pannes:essai` | `ordre`, `indices`, `metres` | atelier/pannes/essai_route.gd (fin d'un essai sur route) |
 | `monde:entre_zone` / `monde:quitte_zone` | `zone` (id de Monde) | monde/acces_monde.gd |
+| `carte:repere` | `cible` (id de zone, Vector2/Vector3 ou null), `etiquette` | carte/carte.gd |
 
 ### Atelier (`jeu.atelier`, classe `Atelier`, lot 4a)
 
@@ -105,6 +107,10 @@ arrondis que le web), pièces selon la voiture dans `PiecesAuto` (`nom`, `prix`,
 | `travail_auto(ordre, rendre)` | travail automatique (js/55) ; touches J (`travail_auto`) et H (`guide`) lues à pied par `modules/atelier.gd` |
 | `avancer_minutes(m)` | une action fait avancer l'horloge (js/40 `MW.addMin`) |
 
+Pannes (lot 4c, `scripts/atelier/pannes/`) : `Diagnostic.indices(ordre, situation)`, `codes(ordre)`, `inspection(ordre, piece)`,
+`moyens(ordre)` (inspection / valise / essai), `situations()` ; `jeu.atelier.essai` (`EssaiRoute` : l'essai commence quand
+le joueur conduit hors du garage une voiture confiée et remontée, et se termine quand il en descend).
+
 Panneaux : `PanneauxAtelier.comptoir / point / rendre / voiture_rendue / etagere / etabli / ordinateur / carnet / auto / auto_garage`,
 `GuideAtelier.ouvrir`. Points d'interaction : `atelier:<garage>:comptoir|etagere|etabli|ordinateur`,
 `atelier:<ordre>:capot|habitacle|dessous|roue_av|roue_ar`, gestes `vidange:<ordre>:…`.
@@ -119,8 +125,17 @@ Panneaux : `PanneauxAtelier.comptoir / point / rendre / voiture_rendue / etagere
   `place_client`, `etabli`, `etagere`, `ordinateur`, `rangement_bac`, `cour`, `place_client_garee`, `cap_client_gare`,
   `places_clients`, `depart_client`, `cap_depart_client`, `chemin_arrivee()`, `chemin_depart(p)`, `chemin_vers_pont(i)`,
   `approche_pont(i)`, `attente_client`, `W(u, v, y)` (repère web → monde), `contient(p)`.
+- `Concession` (jeu.ville.concessions[id], js/45k : concess_rd, concess_pc ; zones de type « occasion », champ `concession`) :
+  `places_occasions` [{position, cap}], `livraison`, `vendeur` ; `Monde.plan_concession(c)`, `Monde.local_concession(c, x, z)`.
 - `AccesMonde.definir_porte(id, fonction(zone))` : remplace l'action de la porte d'un lieu (js/40 : MW.setDoor) ;
   interactions `monde:porte:<id>` et `monde:pont:<garage>:<i>`.
+
+### Carte (`Carte.instance`, `scripts/carte/`) — lot 7
+
+- `definir_repere(cible, etiquette)` (MW.setMarker : id de zone, Vector3 / Vector2 (x, z), ou null), `repere_position()`,
+  `nom_repere()`, `itineraire()` (points x, z par les rues), `ouvrir_grande_carte()` ; `Itineraire.calculer(a, b)`,
+  `Itineraire.longueur(pts)` ; `PlanCarte` (dessin réutilisable). Sauvegarde : section « carte ». Touche : action « carte »
+  (M ; ajoutée par le module tant qu'elle n'est pas dans Reglages.ACTIONS).
 
 ### Conduite (`Voiture`, `scripts/vehicule/voiture.gd`) — lot 3
 
@@ -176,6 +191,24 @@ s'arrêtent (la partie continue de tourner, sauf `p.pause_jeu = true`).
 `jeu.interactions.ajouter(Interactif.creer(nom, noeud, libelle, action, maintien))` : le joueur vise le point, voit
 « E action » (ou la raison grisée qui l'empêche), appuie ou maintient E. Préfixer les noms par le domaine
 (`"police:amende"`) ; `retirer_par_nom("police:")` les enlève d'un coup.
+
+### Voitures (lot 1 : `scripts/voitures/`, `vehicule/carrosserie.gd`)
+
+Les 66 modèles de la version web sont générés en code (portage de js/44, 44b, 44c) : loft de sections lissées pour la
+coque et l'habitacle, vitres, visage (optiques, calandres, signatures de marque **sans logo**), feux, flancs, roues, freins,
+dessous, habitacle et compartiment moteur simplifié. Une construction par modèle (≈ 250 ms), mise en cache : les voitures
+suivantes du même modèle coûtent ≈ 1 ms.
+
+| API | Rôle |
+|---|---|
+| `Voiture.modele_id` | modèle du catalogue (vide : l'ancienne compacte) ; la physique vient de `Catalogues.fiche_physique(id)` |
+| `Carrosserie.construire_modele(id, couleur)` | instancie le modèle (le contrat `suspendu`, `roues`, `jantes`, `voie`, `rayon_roue`, `oeil_conducteur`, `animer`, `regler_capot`, `points` est inchangé) |
+| `Carrosserie.ancre(nom)` / `.ancres` | points d'ancrage aux noms de `MWCARS.anchor` (hubFL…hubRR, oilPlug, oilFilter, oilCap, dipstick, bay, hoodPivot, cabin, battery, coolant, washer, brakeFluid, radiator, alternator, airbox, exhaust, fuelCap, headL, tailL, wiperD, under, cata, lambda, pump…), repère de la carrosserie (origine au milieu des essieux) |
+| `FabriqueVoitures.modele(id)` | maillages et repères du modèle (cache) : caisse, capot, intérieur, baie, dessous, roues, niveau lointain, `chassis.pieces` (pièces amovibles de js/44c) |
+| `ChassisVoiture.piece(ch, id, i, usee)` | géométrie d'une pièce amovible du dessous (amortisseur, rotule, roulement, cardan, catalyseur, FAP, sonde lambda, pompe), neuve ou usée, centrée sur son pivot |
+
+Niveaux de détail : complet jusqu'à 38 m (habitacle 14 m, dessous et baie 12-14 m, freins 25 m), puis un maillage lointain
+(coque et habitacle allégés, vitres) et des roues simplifiées.
 
 ## Brancher un domaine : `modules/<domaine>.gd`
 

@@ -48,8 +48,16 @@ func _proche(a: float, b: float, tol: float = 0.06) -> bool:
 ## Toutes les zones de MW.zones, aux coordonnées de la version web (portes, caps, ponts, établis, étagères, comptoirs).
 func _test_zones() -> Array:
 	var erreurs: Array[String] = []
-	if Monde.zones().size() != REFERENCE_WEB.size():
-		erreurs.append("%d zones au lieu de %d" % [Monde.zones().size(), REFERENCE_WEB.size()])
+	# les zones de js/40 (ZD) plus les deux concessions du centre-ville ajoutées par js/45k (MW.addZone)
+	if Monde.zones().size() != REFERENCE_WEB.size() + 2:
+		erreurs.append("%d zones au lieu de %d" % [Monde.zones().size(), REFERENCE_WEB.size() + 2])
+	for r: Array in [["concess_rd", -26.2, -93.0, -1.57], ["concess_pc", 26.2, 86.0, 1.57]]:
+		var q := Monde.zone(r[0])
+		var porte: Vector2 = q.get("porte", Vector2.INF)
+		if q.is_empty() or not (_proche(porte.x, r[1]) and _proche(porte.y, r[2]) and _proche(q.ry, r[3], 0.01)):
+			erreurs.append("concession %s absente ou porte (%s)" % [r[0], porte])
+		elif jeu.ville.concessions.get(r[0]) == null:
+			erreurs.append("concession %s non construite" % r[0])
 	var nb_ponts := 0
 	for r: Array in REFERENCE_WEB:
 		var q := Monde.zone(r[0])

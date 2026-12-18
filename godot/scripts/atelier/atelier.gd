@@ -38,6 +38,7 @@ var fournisseur_employeur: Callable   ## lot carrière : Callable() → employeu
 var garages := {}                     ## id → GarageAtelier
 var familles_gestes: Array = [GestesVidange]
 var arrivees_automatiques := true
+var essai: EssaiRoute                 ## essai sur route (lot 4c)
 
 var _gestes := {}                     ## ordre.id → Array de GestesTravail (une instance par famille)
 var _scene := {}                      ## ordre.id → {voiture, client, conducteur}
@@ -95,6 +96,11 @@ func _gestes_vidange() -> GestesVidange:
 func _ready() -> void:
 	_rng.randomize()
 	enregistrer_garage(_garage_du_coin())
+	_garages_du_monde()
+	essai = EssaiRoute.new()
+	essai.name = "EssaiRoute"
+	essai.atelier = self
+	add_child(essai)
 	prochain["garage1"] = t_abs() + PREMIER_CLIENT
 	Sauvegarde.enregistrer_section("atelier", ecrire, lire)
 
@@ -133,7 +139,10 @@ func garage_depuis_monde(gc: Node3D, id: String, nom: String) -> GarageAtelier:
 	if lateral.x < 0.0:
 		lateral = -lateral
 	g.places = [[p0, cap0]]
-	for k: int in [1, 2]:
+	var places_api: Variant = gc.get("places_clients")
+	if places_api is Array and (places_api as Array).size() > 1:
+		g.places = (places_api as Array).map(func(pk: Vector3) -> Array: return [pk, cap0])
+	for k: int in ([] if g.places.size() > 1 else [1, 2]):
 		var pk: Vector3 = p0 + lateral * 6.0 * float(k)
 		if g.cour.has_point(Vector2(pk.x, pk.z)):
 			g.places.append([pk, cap0])
@@ -161,6 +170,31 @@ func garage_depuis_monde(gc: Node3D, id: String, nom: String) -> GarageAtelier:
 	return g
 
 
+## Les autres garages de la ville (lot monde, Garage.par_zone) : leur accueil est la porte du lieu (AccesMonde) ; quand
+## le joueur y travaille, elle ouvre le comptoir de l'atelier, sinon une présentation du garage.
+func _garages_du_monde() -> void:
+	for id: String in Garage.par_zone:
+		var gm := Garage.de_zone(id)
+		if id == "garage1" or gm == null or garages.has(id):
+			continue
+		var nom := str(Monde.zone(id).get("nom", StockAtelier.nom_lieu(id)))
+		enregistrer_garage(garage_depuis_monde(gm, id, nom), false)
+		AccesMonde.definir_porte(id, func(_z: Dictionary) -> void:
+			if zone_travail() == id:
+				PanneauxAtelier.comptoir(self, id)
+			else:
+				PanneauxAtelier.presentation_garage(self, id))
+
+
+## Redescend d'un coup le pont et repose sa voiture sur ses roues (regler_hauteur seul laisse la voiture à la hauteur
+## imposée par les bras).
+func poser_au_sol(p: PontElevateur) -> void:
+	var v := p.voiture
+	p.regler_hauteur(0.0, null)
+	if v and is_instance_valid(v):
+		v.hauteur_imposee = NAN
+
+
 func _repere(nom: String, p: Vector3) -> Node3D:
 	var n := Node3D.new()
 	n.name = nom
@@ -170,11 +204,12 @@ func _repere(nom: String, p: Vector3) -> Node3D:
 
 
 ## Ajoute un garage (lot monde) : ses ponts, son comptoir, son étagère, son établi, son ordinateur deviennent actifs.
-func enregistrer_garage(g: GarageAtelier) -> void:
+## `avec_comptoir` faux : l'accueil est déjà un point du monde (porte du lieu), l'atelier n'en ajoute pas un second.
+func enregistrer_garage(g: GarageAtelier, avec_comptoir: bool = true) -> void:
 	garages[g.id] = g
 	for p: PontElevateur in g.ponts:
 		p.bloqueurs_baisser.append(func() -> String: return _raison_baisser(p))
-	PointsAtelier.points_du_garage(self, g)
+	PointsAtelier.points_du_garage(self, g, avec_comptoir)
 
 
 ## Ajoute une famille de gestes détaillés (lot 4b) ; elle passe avant celles déjà connues pour ses pièces.
@@ -664,7 +699,7 @@ func _client_repart(o: Dictionary) -> void:
 		return
 	var p := pont_de(v)
 	if p and p.voiture == v:
-		p.regler_hauteur(0.0, null)
+		poser_au_sol(p)
 	var conducteur := ConducteurAuto.new()
 	conducteur.name = "Conducteur_" + str(o.id)
 	add_child(conducteur)
@@ -685,7 +720,7 @@ func _fin_client(o: Dictionary) -> void:
 		var v: Voiture = s.voiture
 		var p := pont_de(v)
 		if p and p.voiture == v:
-			p.regler_hauteur(0.0, null)
+			poser_au_sol(p)
 		jeu.retirer_voiture(v)
 	_scene.erase(o.id)
 	ordres.erase(o)
@@ -938,25 +973,7 @@ func lire_valise(o: Dictionary) -> String:
 	if niveau("electricite") < 2:
 		return "Lire la valise demande de l'électronique : niveau 2 en électricité."
 	avancer_minutes(10)
-	var y: Dictionary = ReglesAtelier.symptome(str(o.symp.id)) if o.get("symp") is Dictionary else {}
-	var l := []
-	for q: Dictionary in Catalogues.pieces():
-		var pr: Dictionary = o.parts.get(q.id, {})
-		if pr.is_empty() or pr.has("na") or o.done.has(q.id):
-			continue
-		if not y.is_empty() and y.c == q.id and not (y.get("cod", []) as Array).is_empty():
-			if float(pr.u) >= 60.0:
-				for t: String in y.cod:
-					if not l.has(t):
-						l.append(t)
-			continue
-		if str(q.code) != "" and float(pr.u) >= ReglesAtelier.SEUIL and not l.has(q.code):
-			l.append(q.code)
-	if not y.is_empty():
-		for id: String in y.get("fx", {}):
-			var pr: Dictionary = o.parts.get(id, {})
-			if not pr.is_empty() and not pr.has("na") and not o.done.has(id) and float(pr.u) >= 40.0 and not l.has(y.fx[id]):
-				l.append(y.fx[id])
+	var l := Diagnostic.codes(o)
 	o.codes = l if not l.is_empty() else ["Aucun défaut mémorisé."]
 	if not o.get("vu", false):
 		o.vu = 1
@@ -964,20 +981,10 @@ func lire_valise(o: Dictionary) -> String:
 	return ""
 
 
-## Texte d'inspection d'une pièce (js/41 inspLine).
+## Texte d'inspection d'une pièce (js/41 inspLine), avec une majuscule pour le panneau.
 func texte_inspection(o: Dictionary, id: String) -> String:
-	var p := Catalogues.piece(id)
-	var u := float(o.parts[id].u)
-	var y: Dictionary = ReglesAtelier.symptome(str(o.symp.id)) if o.get("symp") is Dictionary else {}
-	var it := str(y.get("ins", {}).get(id, ""))
-	if p.hid:
-		return "Rien d'anormal à l'œil nu%s ; la valise de diagnostic le dira." % (" : " + it if it != "" else "")
-	var etat := ""
-	if u >= ReglesAtelier.SEUIL:
-		etat = ("hors d'usage. " if u >= 90.0 else "à remplacer. ") + (it if it != "" else str(p.usTxt))
-	else:
-		etat = ("bon état." if u < 35.0 else ("usure correcte." if u < 60.0 else "à surveiller.")) + (" " + it if it != "" else "")
-	return "Usure %d %% — %s" % [int(u), etat]
+	var t := Diagnostic.inspection(o, id)
+	return t.left(1).to_upper() + t.substr(1)
 
 
 # ═══════════ Stock et magasin ═══════════
@@ -1202,7 +1209,7 @@ func travail_auto(o: Dictionary, rendre_aussi: bool = false) -> String:
 	if v and not garage_de(o).dans_la_cour(v.global_position):
 		var p := pont_de(v)
 		if p and p.voiture == v:
-			p.regler_hauteur(0.0, null)
+			poser_au_sol(p)
 		var place := garage_de(o).place_libre(jeu.voitures.filter(func(x: Voiture) -> bool: return x != v))
 		var pl: Array = garage_de(o).places[maxi(place, 0)]
 		v.placer(pl[0], pl[1])
@@ -1258,7 +1265,7 @@ func _vider() -> void:
 		if v:
 			var p := pont_de(v)
 			if p and p.voiture == v:
-				p.regler_hauteur(0.0, null)
+				poser_au_sol(p)
 			jeu.retirer_voiture(v)
 		jeu.interactions.retirer_par_nom("atelier:%s:" % o.id)
 	_scene.clear()

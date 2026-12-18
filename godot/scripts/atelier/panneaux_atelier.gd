@@ -94,6 +94,24 @@ static func comptoir(a: Atelier, zone: String) -> Panneau:
 	return p
 
 
+## Accueil d'un garage où le joueur ne travaille pas : taux, clientèle, travaux (le lot carrière y proposera l'embauche).
+static func presentation_garage(a: Atelier, zone: String) -> Panneau:
+	var g: GarageAtelier = a.garages.get(zone)
+	var p := Panneau.creer(g.nom if g else zone, "Garage ouvert de 8 h à 19 h", 640.0, 460.0)
+	var c := p.corps()
+	var clientele: Array = Catalogues.donnees("travaux").get("modeles_clients", {}).get(zone, [])
+	var km: Array = ReglesAtelier.KMR.get(zone, ReglesAtelier.KMR.garage1)
+	p.carte(c, "Atelier", "", [["Taux horaire de main-d'œuvre", "%s/h" % _e(Catalogues.taux_horaire(zone))],
+		["Ponts élévateurs", str(g.ponts.size() if g else 0)], ["Réserve de pièces", "%d places" % a.stock.capacite(zone)],
+		["Kilométrage des voitures", "%s à %s km" % [Carnet_nombre(float(km[0])), Carnet_nombre(float(km[1]))]]])
+	if not clientele.is_empty():
+		p.texte(c, "[b]Clientèle :[/b] " + ", ".join(clientele.slice(0, 8).map(func(m: Array) -> String: return "%s %s" % [m[0], m[1]])) + ("…" if clientele.size() > 8 else ""))
+	p.texte(c, "Vous ne travaillez pas ici : les clients de ce garage sont pris en charge par son personnel.")
+	p.bouton_pied("Fermer", p.fermer, true)
+	Interface.ouvrir(p)
+	return p
+
+
 # ═══════════ Points de la voiture (js/41 openPoint, rowHTML) ═══════════
 
 static func _pieces_du_point(o: Dictionary, kind: String) -> Array:
@@ -127,6 +145,9 @@ static func point(a: Atelier, o: Dictionary, kind: String) -> Panneau:
 		commandes.append(["Rendre la voiture", func() -> void: _rafraichir(p, func() -> void: rendre(a, o))])
 	p.carte(c, "État de la voiture", etat, [], commandes)
 	if kind == "cabine":
+		if o.get("symp") is Dictionary:
+			p.texte(c, "[color=#9aa0a8]Essai sur route : une fois la voiture entièrement remontée, prenez le volant (%s) et roulez : accélérez, freinez franchement, prenez un virage, roulez assez longtemps pour que le moteur chauffe.%s[/color]" % [
+				Reglages.nom_touche("voiture"), " Déjà essayée." if int(o.get("essai", 0)) == 1 else ""])
 		if o.get("codes") is Array:
 			p.texte(c, "[b]Valise :[/b] " + " · ".join(o.codes))
 		if not (o.get("clues", []) as Array).is_empty():
@@ -168,7 +189,7 @@ static func _carte_piece(a: Atelier, p: Panneau, c: Container, o: Dictionary, q:
 		boutons.append(["Démonter", func() -> void: _agir(p, func() -> String: return a.demonter(o, id), rouvrir)])
 	if o.insp.has(id) and not o.done.has(id):
 		if q.hid and o.get("vu", false):
-			info.append(str(q.code) if float(o.parts[id].u) >= ReglesAtelier.SEUIL else "Mesures normales à la valise.")
+			info.append(Diagnostic.code_piece(o, id) if float(o.parts[id].u) >= ReglesAtelier.SEUIL else "Mesures normales à la valise.")
 		else:
 			info.append(a.texte_inspection(o, id))
 	var besoins := []

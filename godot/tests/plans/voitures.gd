@@ -1,0 +1,227 @@
+extends PlansCaptures
+## Captures du lot Voitures : studio (profil et 3/4 de chaque modèle, assemblés en planche), voitures dans la rue,
+## détails (face avant, compartiment moteur, dessous levé).
+## Modèles de la planche : variable d'environnement STUDIO="golf7,clio5" (sinon la sélection de la livraison 1, ou
+## STUDIO=tous pour les 66).
+
+const SELECTION := ["clio5", "twingo2", "c3", "golf7", "p308", "bmw320d", "classe_s", "passat8sw", "p3008", "kangoo2", "a110", "mustang"]
+const STUDIO := Vector3(4000, 0, 4000)   ## le studio est loin de la ville (même ciel, même soleil)
+const ROUGE := Color(0.6, 0.07, 0.08)
+
+var _studio: Node3D
+var _camera: Camera3D
+
+
+func plans() -> Dictionary:
+	return {
+		"voitures_planche": [11.0 * 60, _plan_planche],
+		"voitures_planche_66": [11.0 * 60, _plan_planche_66],
+		"voitures_vitrine": [16.5 * 60, _plan_vitrine],
+		"voitures_face": [10.5 * 60, _plan_face],
+		"voitures_arriere": [10.5 * 60, _plan_arriere],
+		"voitures_dessus": [10.5 * 60, _plan_dessus],
+		"voitures_rue": [10.5 * 60, _plan_rue],
+	}
+
+
+func _modeles() -> Array:
+	var e := OS.get_environment("STUDIO")
+	if e == "tous":
+		return Catalogues.voitures().map(func(v: Dictionary) -> String: return str(v.id))
+	if e != "":
+		return Array(e.split(","))
+	return SELECTION
+
+
+## Studio : grand sol gris clair, caméra propre.
+func _preparer_studio() -> void:
+	if _studio:
+		return
+	_studio = Node3D.new()
+	_studio.position = STUDIO
+	jeu.add_child(_studio)
+	var sol := MeshInstance3D.new()
+	var pm := PlaneMesh.new()
+	pm.size = Vector2(80, 80)
+	sol.mesh = pm
+	sol.material_override = MateriauxVoiture.uni(Color(0.55, 0.56, 0.57), 0.85)
+	_studio.add_child(sol)
+	_camera = Camera3D.new()
+	_camera.fov = 28.0
+	_camera.far = 300.0
+	_studio.add_child(_camera)
+	_camera.make_current()
+	jeu.hud.visible = false
+
+
+func _poser(id: String, pos: Vector3, cap: float, couleur: Color = ROUGE) -> Carrosserie:
+	var c := Carrosserie.new()
+	_studio.add_child(c)
+	c.construire_modele(id, couleur)
+	c.position = pos
+	c.rotation.y = cap
+	return c
+
+
+## Vue d'un modèle : direction (x, z) de la caméra par rapport à la voiture, hauteur relative (comme 52-meca-studio.js).
+func _viser(c: Carrosserie, v: Vector3) -> void:
+	var car: Dictionary = c.modele.car
+	var d := maxf(float(car.L), 3.6) * 1.75
+	var h := float(car.H)
+	var cible := c.global_position + Vector3(0, h * 0.45, 0)
+	_camera.global_position = c.global_position + Vector3(v.x * d, h * 0.5 + v.z * d * 0.35, v.y * d)
+	_camera.look_at(cible)
+
+
+func _plan_planche() -> void:
+	_preparer_studio()
+	var ids := _modeles()
+	var vues := [Vector3(1, 0, 0.32), Vector3(0.78, 0.62, 0.38), Vector3(0.78, -0.62, 0.38)]
+	var lw := 400
+	var lh := 225
+	var colonnes := 3
+	var planche := Image.create(lw * colonnes, (lh + 26) * ids.size(), false, Image.FORMAT_RGB8)
+	planche.fill(Color(0.07, 0.08, 0.09))
+	for n in ids.size():
+		var id: String = ids[n]
+		var c := _poser(id, Vector3.ZERO, 0.0)
+		for k in vues.size():
+			_viser(c, vues[k])
+			await _attendre(6)
+			var img := jeu.get_viewport().get_texture().get_image()
+			img.convert(Image.FORMAT_RGB8)
+			img.resize(lw, lh, Image.INTERPOLATE_LANCZOS)
+			planche.blit_rect(img, Rect2i(0, 0, lw, lh), Vector2i(k * lw, n * (lh + 26) + 26))
+		var car: Dictionary = c.modele.car
+		print("Planche : %s %s (%s) %.0f ms" % [car.mk, car.nom_complet, car.body, c.modele.temps_ms])
+		_titres.append([n, "%s %s · %s · %.2f × %.2f × %.2f m" % [car.mk, car.nom_complet, car.kind, car.L, car.W, car.H]])
+		c.queue_free()
+	planche.save_png(ProjectSettings.globalize_path("res://captures/voitures_planche_studio.png"))
+	_ecrire_titres(planche, lh)
+	# dernière image : la vitrine reprend la main
+	var fin := _poser(ids[0], Vector3.ZERO, 0.0)
+	_viser(fin, vues[1])
+
+
+var _titres: Array = []
+
+
+## Les 66 modèles : profil et 3/4 avant, trois modèles par rangée (voitures_planche_66_studio.png + .txt pour les titres).
+func _plan_planche_66() -> void:
+	_preparer_studio()
+	var ids: Array = Catalogues.voitures().map(func(v: Dictionary) -> String: return str(v.id))
+	var vues := [Vector3(1, 0, 0.32), Vector3(0.78, 0.62, 0.38)]
+	var lw := 300
+	var lh := 169
+	var par_rangee := 3
+	var rangees := ceili(ids.size() / float(par_rangee))
+	var planche := Image.create(lw * 2 * par_rangee, (lh + 24) * rangees, false, Image.FORMAT_RGB8)
+	planche.fill(Color(0.07, 0.08, 0.09))
+	var lignes: Array[String] = []
+	for n in ids.size():
+		var c := _poser(ids[n], Vector3.ZERO, 0.0)
+		for k in vues.size():
+			_viser(c, vues[k])
+			await _attendre(5)
+			var img := jeu.get_viewport().get_texture().get_image()
+			img.convert(Image.FORMAT_RGB8)
+			img.resize(lw, lh, Image.INTERPOLATE_LANCZOS)
+			planche.blit_rect(img, Rect2i(0, 0, lw, lh), Vector2i(((n % par_rangee) * 2 + k) * lw, (n / par_rangee) * (lh + 24) + 24))
+		var car: Dictionary = c.modele.car
+		lignes.append("%d|%d|%s %s · %s" % [(n % par_rangee) * 2 * lw, (n / par_rangee) * (lh + 24), car.mk, car.nom_complet, car.body])
+		c.queue_free()
+	planche.save_png(ProjectSettings.globalize_path("res://captures/voitures_planche_66_studio.png"))
+	var f := FileAccess.open(ProjectSettings.globalize_path("res://captures/voitures_planche_66_studio.txt"), FileAccess.WRITE)
+	if f:
+		f.store_string("\n".join(lignes))
+		f.close()
+
+
+## Les titres sont écrits par un petit script Python (outils/planche_titres.py) s'il est là ; sinon la planche reste sans texte.
+func _ecrire_titres(_planche: Image, _lh: int) -> void:
+	var f := FileAccess.open(ProjectSettings.globalize_path("res://captures/voitures_planche_studio.txt"), FileAccess.WRITE)
+	if f:
+		for t: Array in _titres:
+			f.store_line(str(t[1]))
+		f.close()
+
+
+## Vitrine : six modèles côte à côte en 3/4 avant, en fin d'après-midi.
+func _plan_vitrine() -> void:
+	_preparer_studio()
+	for c in _studio.get_children():
+		if c is Carrosserie:
+			c.queue_free()
+	var ids := ["clio5", "golf7", "p3008", "bmw320d", "a110", "mustang"]
+	var couleurs := [Color(0.85, 0.35, 0.08), Color(0.12, 0.3, 0.62), Color(0.75, 0.76, 0.78), Color(0.06, 0.06, 0.07), Color(0.15, 0.35, 0.75), Color(0.65, 0.05, 0.05)]
+	for k in ids.size():
+		_poser(ids[k], Vector3((k % 3 - 1) * 3.0, 0, -(k / 3) * 5.2 + (k % 3) * 0.6), deg_to_rad(35.0), couleurs[k])
+	_camera.fov = 38.0
+	_camera.global_position = STUDIO + Vector3(5.2, 2.2, 7.8)
+	_camera.look_at(STUDIO + Vector3(-0.8, 0.5, -2.2))
+
+
+## Face avant et flanc de près (Golf VII), pour juger optiques, calandre, jantes.
+func _plan_face() -> void:
+	_preparer_studio()
+	for c in _studio.get_children():
+		if c is Carrosserie:
+			c.queue_free()
+	var c := _poser("golf7", Vector3.ZERO, 0.0, Color(0.78, 0.79, 0.8))
+	_camera.fov = 32.0
+	_camera.global_position = STUDIO + Vector3(2.4, 1.05, 4.2)
+	_camera.look_at(STUDIO + Vector3(0.1, 0.55, 1.2))
+	await _attendre(2)
+	c.name = "Face"
+
+
+## Arrière de près (Série 3 et Golf VII) : feux, plaque, bouclier, lunette.
+func _plan_arriere() -> void:
+	_preparer_studio()
+	for c in _studio.get_children():
+		if c is Carrosserie:
+			c.queue_free()
+	_poser("bmw320d", Vector3(-1.2, 0, 0), 0.5, Color(0.15, 0.3, 0.6))
+	_poser("golf7", Vector3(1.6, 0, 2.5), 0.5, Color(0.78, 0.79, 0.8))
+	_camera.fov = 40.0
+	_camera.global_position = STUDIO + Vector3(-1.5, 1.4, -5.5)
+	_camera.look_at(STUDIO + Vector3(0.2, 0.6, 0.5))
+
+
+## Vue plongeante (toits, capots, vitres) : 3008, Golf, Kangoo.
+func _plan_dessus() -> void:
+	_preparer_studio()
+	for c in _studio.get_children():
+		if c is Carrosserie:
+			c.queue_free()
+	_poser("p3008", Vector3(-2.3, 0, 0), 0.3, Color(0.75, 0.76, 0.78))
+	_poser("golf7", Vector3(0.3, 0, -0.5), 0.3, Color(0.12, 0.3, 0.62))
+	_poser("kangoo2", Vector3(2.9, 0, -1.0), 0.3, Color(0.9, 0.9, 0.88))
+	_camera.fov = 40.0
+	_camera.global_position = STUDIO + Vector3(1.0, 6.5, 7.0)
+	_camera.look_at(STUDIO + Vector3(0.3, 0.5, -0.4))
+
+
+## Dans la rue : plusieurs modèles garés devant le garage, caméra de rue.
+func _plan_rue() -> void:
+	if _camera:
+		_camera.clear_current()
+	jeu.hud.visible = true
+	var ids := ["clio5", "p3008", "bmw320d", "twingo2", "kangoo2", "a110"]
+	var couleurs := [Color(0.85, 0.82, 0.78), Color(0.1, 0.12, 0.16), Color(0.15, 0.3, 0.6), Color(0.85, 0.65, 0.1), Color(0.9, 0.9, 0.9), Color(0.1, 0.3, 0.7)]
+	for k in ids.size():
+		var v := Voiture.new()
+		v.modele_id = ids[k]
+		v.couleur = couleurs[k]
+		v.sol = jeu.ville.hauteur_sol
+		jeu.add_child(v)
+		v.placer(Vector3(-6.0 - k * 5.6, 0, Ville.STATIONNEMENT), PI * 0.5)
+	jeu.voiture.placer(Vector3(60.0, 0, Ville.VOIE), -PI * 0.5)   # hors du champ (son ombre tachait le premier plan)
+	_a_pied()
+	jeu.pieton.placer(Vector3(40.0, 0, -12.0), 0.0)   # le piéton hors du champ
+	jeu.pieton.visible = false
+	jeu.camera.changer_mode("libre")
+	jeu.camera.make_current()
+	jeu.camera.global_position = Vector3(6.0, 2.3, Ville.STATIONNEMENT - 7.0)
+	jeu.camera.look_at(Vector3(-16.0, 0.8, Ville.STATIONNEMENT))
+	jeu.camera.fov = 60.0

@@ -261,8 +261,7 @@ func regler_feux(etats: Array[int]) -> void:
 
 func _arbres() -> void:
 	var troncs: Array = []
-	var masses: Array = []
-	var couleurs: Array = []
+	var masses: Array = [[], [], []]   ## trois formes de feuillage : [transformation, couleur]
 	var cones: Array = []
 	var verts: Array[Color] = [Color("3f7a2a"), Color("4a8a30"), Color("58963a"), Color("2f6a2c"), Color("68a040"), Color("7a9a32"), Color("3a7a40")]
 	var places: Array[Vector3] = []
@@ -308,14 +307,18 @@ func _arbres() -> void:
 				cones.append(Transform3D(Basis().scaled(Vector3(r, s, r)), p + Vector3(0, (2.6 + i * 1.45) * s, 0)))
 			continue
 		var vert := verts[_rng.randi() % verts.size()]
-		for i in 4:
-			var a := i / 3.0 * TAU + _rng.randf() * 2.0
-			var rd := (1.0 * (_rng.randf() * 0.9 + 0.3) if i < 3 else 0.0) * s
-			var r := ((1.15 + _rng.randf() * 0.5) if i < 3 else 1.7) * s
-			var h := ((3.2 + _rng.randf()) * s + (0.4 * s if i == 0 else 0.0)) if i < 3 else 3.7 * s
-			var b := Basis().rotated(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(r, r * 0.86, r))
-			masses.append(Transform3D(b, p + Vector3(cos(a) * rd, h, sin(a) * rd)))
-			couleurs.append(vert.darkened(0.12 * (i % 2)) * _rng.randf_range(0.9, 1.05))
+		# silhouettes : large (masses étalées), haute et étroite (peuplier), ronde ; 5 à 7 masses de tailles variées
+		var genre := _rng.randi() % 3
+		var nb := _rng.randi_range(5, 7)
+		var etire := 1.0 if genre != 1 else 1.9
+		var etale := 1.25 if genre == 0 else (0.6 if genre == 1 else 1.0)
+		for i in nb:
+			var a := TAU * i / nb + _rng.randf() * 0.8
+			var rd := (0.0 if i == 0 else _rng.randf_range(0.6, 1.3)) * s * etale
+			var r := (_rng.randf_range(1.2, 1.6) if i == 0 else _rng.randf_range(0.75, 1.2)) * s * (0.75 if genre == 1 else 1.0)
+			var h := (3.5 + (0.0 if i == 0 else _rng.randf_range(-0.6, 1.0)) * etire) * s + (0.8 * s if genre == 1 else 0.0)
+			var b := Basis().rotated(Vector3.UP, _rng.randf() * TAU).rotated(Vector3.RIGHT, _rng.randf() * 0.5).scaled(Vector3(r, r * 0.85 * etire, r))
+			masses[_rng.randi() % masses.size()].append([Transform3D(b, p + Vector3(cos(a) * rd, h, sin(a) * rd)), vert.lerp(verts[_rng.randi() % verts.size()], 0.35) * _rng.randf_range(0.82, 1.08)])
 	var tronc := CylinderMesh.new()
 	tronc.top_radius = 0.15
 	tronc.bottom_radius = 0.24
@@ -323,21 +326,69 @@ func _arbres() -> void:
 	tronc.radial_segments = 7
 	tronc.rings = 1
 	Outils3D.multimesh(self, tronc, troncs, Outils3D.materiau(Color(0.33, 0.24, 0.16), 0.95), [], 180.0).name = "Troncs"
-	var boule := SphereMesh.new()
-	boule.radius = 1.0
-	boule.height = 2.0
-	boule.radial_segments = 10
-	boule.rings = 6
 	var mf := StandardMaterial3D.new()
 	mf.vertex_color_use_as_albedo = true
 	mf.roughness = 0.95
-	Outils3D.multimesh(self, boule, masses, mf, couleurs, 240.0).name = "Feuillages"
+	for k in masses.size():
+		var t: Array = []
+		var c: Array = []
+		for m: Array in masses[k]:
+			t.append(m[0])
+			c.append(m[1])
+		Outils3D.multimesh(self, _maillage_feuillage(31 + k * 17), t, mf, c, 240.0).name = "Feuillages%d" % k
 	var cone := CylinderMesh.new()
 	cone.top_radius = 0.05
 	cone.bottom_radius = 1.0
 	cone.height = 2.3
 	cone.radial_segments = 8
 	Outils3D.multimesh(self, cone, cones, Outils3D.materiau(Color(0.17, 0.4, 0.2), 0.95), [], 240.0).name = "Coniferes"
+
+
+## Masse de feuillage découpée : icosphère subdivisée, sommets déplacés au hasard, facettes à plat, plus sombre dessous
+## (ombre propre). Le rayon moyen vaut 1 (mis à l'échelle par instance).
+func _maillage_feuillage(graine: int) -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = graine
+	var t := (1.0 + sqrt(5.0)) * 0.5
+	var pts: Array[Vector3] = [Vector3(-1, t, 0), Vector3(1, t, 0), Vector3(-1, -t, 0), Vector3(1, -t, 0), Vector3(0, -1, t), Vector3(0, 1, t),
+		Vector3(0, -1, -t), Vector3(0, 1, -t), Vector3(t, 0, -1), Vector3(t, 0, 1), Vector3(-t, 0, -1), Vector3(-t, 0, 1)]
+	var faces: Array = [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+		[3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]]
+	# une subdivision (80 facettes)
+	var milieux := {}
+	var milieu := func(a: int, b: int) -> int:
+		var cle := Vector2i(mini(a, b), maxi(a, b))
+		if not milieux.has(cle):
+			pts.append(((pts[a] + pts[b]) * 0.5))
+			milieux[cle] = pts.size() - 1
+		return milieux[cle]
+	var fines: Array = []
+	for f: Array in faces:
+		var ab: int = milieu.call(f[0], f[1])
+		var bc: int = milieu.call(f[1], f[2])
+		var ca: int = milieu.call(f[2], f[0])
+		fines.append_array([[f[0], ab, ca], [f[1], bc, ab], [f[2], ca, bc], [ab, bc, ca]])
+	for i in pts.size():
+		pts[i] = pts[i].normalized() * rng.randf_range(0.78, 1.12)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for f: Array in fines:
+		var a: Vector3 = pts[f[0]]
+		var b: Vector3 = pts[f[1]]
+		var c: Vector3 = pts[f[2]]
+		var n := (c - a).cross(b - a).normalized()
+		if n.dot(a + b + c) < 0.0:
+			n = -n
+			var tmp := b
+			b = c
+			c = tmp
+		var y := (a.y + b.y + c.y) / 3.0
+		var teinte := lerpf(0.55, 1.08, clampf(y * 0.5 + 0.5, 0.0, 1.0)) * rng.randf_range(0.9, 1.05)
+		for p: Vector3 in [a, b, c]:   # face avant : produit vectoriel opposé à la normale (sens horaire)
+			st.set_color(Color(teinte, teinte, teinte))
+			st.set_normal(n)
+			st.add_vertex(p)
+	return st.commit()
 
 
 # ═══════════ Bancs, poubelles, abribus (js/45b) ═══════════
