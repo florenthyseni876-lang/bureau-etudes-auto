@@ -1,0 +1,348 @@
+class_name Carriere
+extends Node
+## La carrière de mécanicien (portage de js/42-meca-carriere.js, MWC) : l'EMPLOI (où l'on travaille : apprenti puis
+## mécanicien au Garage du Coin, Ventoux, Maison Aurèle, Scuderia Brivio, patron de son garage) et la PROPRIÉTÉ (le Garage
+## du Coin repris, indépendante de l'emploi : on peut posséder un garage et travailler ailleurs). Diplômes et stages
+## (centre de formation), prêts (banque), paie à la semaine, loyer du garage, promotion d'apprenti à mécanicien.
+## Les compétences et la réputation sont celles de l'atelier (jeu.atelier.xp, jeu.atelier.reputation).
+##
+## ═══ API ═══
+##   employeur() → {id, nom, lieu, zone, salaire, paie, part, sem, mois, niveauxAutorises, loyer, net, compte, rang}  (MWC.employer)
+##   embaucher(id) · demissionner() · possede(zone) · garages_possedes() · reprendre_garage() → raison · revendre_garage()
+##   travailler_au_coin() · profil() · objectifs() · tutoriel() · emprunter(x) → bool · rembourser(i) · du()
+##   inscrire_diplome(id) → raison · inscrire_stage(comp) → raison · reussir_examen(ok) · nouveau_jour(jour)
+## Événements : carriere:emploi {id}, carriere:diplome {id}, carriere:paie {montant}.
+
+var jeu: Jeu
+var c := {}            ## état enregistré (js/42 newC)
+
+
+static func etat_neuf() -> Dictionary:
+	return {"emp": "aucun", "hired": 0, "payFrom": 0, "dipl": {}, "loans": [], "refus": {}, "form": null,
+		"stats": {"jobs": 0, "paid": 0, "vid": 0, "earn": 0.0}, "everMeca": false, "ownZone": null, "coin": false, "t": {}}
+
+
+func _init() -> void:
+	c = etat_neuf()
+
+
+func _atelier() -> Atelier:
+	return jeu.atelier
+
+
+func jour() -> int:
+	return Partie.jour
+
+
+func reputation() -> float:
+	return _atelier().reputation if _atelier() else 0.0
+
+
+func niveau(comp: String) -> int:
+	return _atelier().niveau(comp) if _atelier() else 1
+
+
+func profil() -> Dictionary:
+	return {"niveau": niveau, "rep": reputation(), "dipl": c.dipl}
+
+
+# ═══════════ Emploi et propriété ═══════════
+
+## L'emploi actuel au format de js/42 MWC.employer() (c'est le fournisseur d'employeur de l'atelier).
+func employeur() -> Dictionary:
+	var id: String = c.emp if not ReglesCarriere.emploi(str(c.emp)).is_empty() else "aucun"
+	var e := ReglesCarriere.emploi(id)
+	var nom := str(e.nom) + (" · " + str(e.lieu) if str(e.get("lieu", "")) != "" else "")
+	var lieu := str(e.get("lieu", ""))
+	var zone: Variant = e.get("zone")
+	if id == "proprio":
+		zone = c.ownZone
+		lieu = StockAtelier.nom_lieu(str(zone)) if zone != null else ""
+		nom = "Patron · " + lieu
+	var sem := float(e.get("sem", 0.0))
+	var paie := str(e.get("paie", "tache"))
+	return {"id": id, "nom": nom, "lieu": lieu, "zone": zone, "salaire": sem if paie == "mois" else float(e.get("part", 0.0)), "paie": paie,
+		"part": float(e.get("part", 0.0)), "sem": sem, "mois": ReglesAtelier.rond(sem * 30.0 / ReglesCarriere.PAYDAYS),
+		"niveauxAutorises": int(e.get("niv", 0)), "loyer": float(e.get("loyer", 0.0)), "net": bool(e.get("net", false)),
+		"compte": bool(e.get("net", false)), "rang": int(e.get("rang", 0))}
+
+
+## Embauche (js/42 hire) : change de poste, la paie à la semaine repart d'aujourd'hui.
+func embaucher(id: String) -> bool:
+	if ReglesCarriere.emploi(id).is_empty():
+		return false
+	c.emp = id
+	c.hired = jour()
+	c.payFrom = jour()
+	if ReglesCarriere.POSTES_MECA.has(id):
+		c.everMeca = true
+	if id == "patron":
+		c.coin = true         # travailler au Garage du Coin comme patron = en être propriétaire
+	Partie.emettre("carriere:emploi", {"id": id})
+	return true
+
+
+func demissionner() -> void:
+	c.emp = "aucun"
+	Partie.emettre("carriere:emploi", {"id": "aucun"})
+
+
+## Ce garage est-il à vous, quel que soit votre emploi ? (js/42 ownsZone ; garages achetés : lot entreprise)
+func possede(zone: String) -> bool:
+	if zone == "garage1":
+		return bool(c.coin) or c.emp == "patron"
+	return c.emp == "proprio" and str(c.ownZone) == zone
+
+
+func garages_possedes() -> Array:
+	var l := []
+	for z: String in ["garage1", "garage2", "garage3", "garage4", "garage5", "garage6", "garage7"]:
+		if possede(z):
+			l.append(z)
+	return l
+
+
+## Reprendre le fonds du Garage du Coin (js/42 counterCoin, buy) : mécanicien, conditions, prix + réserve en poche.
+func raison_reprise() -> String:
+	var own := ReglesCarriere.reprise()
+	if c.emp != "meca":
+		return "Il faut être mécanicien au Garage du Coin."
+	var m := ReglesCarriere.manquants(own.get("req", {}), profil())
+	if not m.is_empty():
+		return "Conditions : %s." % ", ".join(m)
+	if Partie.argent < float(own.prix) + float(own.reserve):
+		return "Il vous faut %s (reprise) et %s pour vos premières pièces." % [Partie.euros(float(own.prix)), Partie.euros(float(own.reserve))]
+	return ""
+
+
+func reprendre_garage() -> String:
+	var r := raison_reprise()
+	if r != "":
+		return r
+	# sans société (lot entreprise), la réserve reste dans votre argent pour payer les premières pièces
+	Partie.depenser(float(ReglesCarriere.reprise().prix))
+	c.coin = true
+	embaucher("patron")
+	return ""
+
+
+## Revente du fonds (js/42 sellCoin) : 60 % du prix ; si l'on y travaillait, le nouveau patron vous garde comme mécanicien.
+func revendre_garage() -> void:
+	c.coin = false
+	Partie.gagner(float(ReglesCarriere.reprise().prix) * 0.6)
+	if c.emp == "patron":
+		embaucher("meca")
+	else:
+		Partie.emettre("carriere:emploi", {"id": c.emp})
+
+
+## Propriétaire du Garage du Coin qui travaillait ailleurs : il revient y travailler (js/42 workCoin).
+func travailler_au_coin() -> bool:
+	if not c.coin:
+		return false
+	return embaucher("patron")
+
+
+## Promotion d'apprenti à mécanicien (js/42 promoCheck) : 6 voitures rendues et le niveau 4 en entretien.
+func verifier_promotion() -> bool:
+	var pr := ReglesCarriere.promotion()
+	if c.emp == "apprenti" and int(c.stats.jobs) >= int(pr.jobs) and niveau("entretien") >= int(pr.niv):
+		embaucher("meca")
+		Interface.notifier("Le patron vous nomme mécanicien : vous êtes payé davantage et on vous confie des travaux plus délicats.", "bien")
+		return true
+	return false
+
+
+## Bus d'événements de la partie.
+func sur_evenement(nom: String, d: Dictionary) -> void:
+	if nom == "atelier:voiture_rendue":
+		voiture_rendue(d)
+
+
+## Une voiture rendue (événement de l'atelier) : statistiques, promotion (js/42 jobDone).
+func voiture_rendue(job: Dictionary) -> void:
+	c.stats.jobs = int(c.stats.jobs) + 1
+	if (job.get("travaux", []) as Array).has("huile"):
+		c.stats.vid = int(c.stats.vid) + 1
+	var p := float(job.get("part", 0.0))
+	if p > 0.0:
+		c.stats.paid = int(c.stats.paid) + 1
+		c.stats.earn = float(c.stats.earn) + p
+	verifier_promotion()
+
+
+# ═══════════ Banque ═══════════
+
+func du() -> float:
+	var t := 0.0
+	for l: Dictionary in c.loans:
+		t += float(l.rest)
+	return t
+
+
+func pret_max() -> float:
+	return ReglesCarriere.pret_max(reputation(), int(employeur().rang))
+
+
+func emprunter(x: float, jours: int = 0, force: bool = false) -> bool:
+	var place := maxf(0.0, pret_max() - du())
+	if x <= 0.0 or (not force and x > place + 1.0):
+		return false
+	(c.loans as Array).append(ReglesCarriere.pret(x, jours))
+	Partie.gagner(x)
+	return true
+
+
+func rembourser(i: int) -> bool:
+	if i < 0 or i >= (c.loans as Array).size():
+		return false
+	var l: Dictionary = c.loans[i]
+	if not Partie.depenser(float(l.rest)):
+		return false
+	(c.loans as Array).remove_at(i)
+	return true
+
+
+# ═══════════ Formation ═══════════
+
+func inscrire_diplome(id: String) -> String:
+	var d := ReglesCarriere.diplome(id)
+	if d.is_empty() or (c.dipl as Dictionary).has(id):
+		return "Diplôme déjà obtenu."
+	if c.form != null:
+		return "Une formation est déjà en cours."
+	if not ReglesCarriere.tout_ok(d.get("req", {}), profil()):
+		return "Conditions non remplies."
+	if not Partie.depenser(float(d.cout)):
+		return "Il vous faut %s." % Partie.euros(float(d.cout))
+	c.form = {"type": "dipl", "id": id, "fin": jour() + int(d.jours)}
+	return ""
+
+
+func inscrire_stage(comp: String) -> String:
+	if c.form != null:
+		return "Une formation est déjà en cours."
+	if not Partie.depenser(float(ReglesCarriere.STAGE.cout)):
+		return "Il vous faut %s." % Partie.euros(float(ReglesCarriere.STAGE.cout))
+	c.form = {"type": "stage", "id": "stage_" + comp, "comp": comp, "xp": ReglesCarriere.STAGE.xp, "fin": jour() + int(ReglesCarriere.STAGE.jours)}
+	return ""
+
+
+func examen_ouvert() -> bool:
+	return c.form is Dictionary and c.form.type == "dipl" and jour() >= int(c.form.fin)
+
+
+## Résultat de l'examen (js/42 exam) : diplôme et +2 de réputation, ou nouvel essai demain.
+func resultat_examen(reussi: bool) -> void:
+	if not (c.form is Dictionary) or c.form.type != "dipl":
+		return
+	var id := str(c.form.id)
+	if reussi:
+		c.dipl[id] = jour()
+		c.form = null
+		if _atelier():
+			_atelier().reputation = minf(100.0, reputation() + 2.0)
+		Partie.emettre("carriere:diplome", {"id": id})
+	else:
+		c.form.fin = jour() + 1
+
+
+# ═══════════ Jour après jour (js/42 'day') ═══════════
+
+func nouveau_jour(d: int) -> void:
+	var e := employeur()
+	# loyer du Garage du Coin, où que l'on travaille
+	if c.coin:
+		Partie.argent -= float(ReglesCarriere.emploi("patron").get("loyer", 120.0))
+		Partie.argent_change.emit(Partie.argent)
+	# prêts
+	for l: Dictionary in (c.loans as Array).duplicate():
+		var p := minf(float(l.per), float(l.rest))
+		Partie.argent -= p
+		Partie.argent_change.emit(Partie.argent)
+		l.rest = ReglesAtelier.r2(float(l.rest) - p)
+		if float(l.rest) <= 0.5:
+			(c.loans as Array).erase(l)
+	# paie à la semaine
+	if e.paie == "mois":
+		var montant := ReglesCarriere.paie_semaine(d, float(e.sem), int(c.payFrom))
+		if montant > 0.0:
+			Partie.gagner(montant)
+			c.stats.paid = int(c.stats.paid) + 1
+			Interface.notifier("Paie à la semaine : %s." % Partie.euros(montant), "bien")
+			Partie.emettre("carriere:paie", {"montant": montant})
+	if (d - 1) % ReglesCarriere.PAYDAYS == 0:
+		c.payFrom = d
+	# formations
+	var f: Variant = c.form
+	if f is Dictionary and d >= int(f.fin):
+		if f.type == "stage":
+			if _atelier():
+				_atelier().xp[f.comp] = float(_atelier().xp.get(f.comp, 0.0)) + float(f.xp)
+			c.form = null
+			Interface.notifier("Stage terminé : vous avez gagné de l'expérience.", "bien")
+		elif not (c.t as Dictionary).has("exam%s%d" % [f.id, int(f.fin)]):
+			c.t["exam%s%d" % [f.id, int(f.fin)]] = 1
+			Interface.notifier("Votre examen est ouvert : passez au centre de formation.", "bien")
+	verifier_promotion()
+
+
+# ═══════════ Objectifs (js/42 tutorial, longGoals) ═══════════
+
+func tutoriel() -> Dictionary:
+	if c.emp == "aucun" and not c.everMeca and int(c.stats.jobs) == 0:
+		return {"titre": "Présentez-vous au comptoir du Garage du Coin", "aide": "Allez au comptoir d'accueil et appuyez sur %s : on vous prendra comme apprenti." % Reglages.nom_touche("interagir"), "zone": "garage1"}
+	if int(c.stats.jobs) < 1:
+		return {"titre": "Réparez votre premier client", "aide": "Accueillez-le au comptoir, prenez les pièces à l'étagère, montez la voiture sur le pont.", "zone": "garage1"}
+	if int(c.stats.vid) < 1:
+		return {"titre": "Faites votre première vidange", "aide": "Vidange : huile et filtre à huile, au pont du garage.", "zone": "garage1"}
+	if int(c.stats.paid) < 1:
+		return {"titre": "Touchez votre première paie", "aide": "Rendez une voiture réparée : votre part de la main-d'œuvre vous est versée.", "zone": ""}
+	return {}
+
+
+func objectifs() -> Array:
+	var g := []
+	var e := employeur()
+	var p := profil()
+	var pr := ReglesCarriere.promotion()
+	var occupe := func(ids: Array) -> bool: return ids.has(c.emp)
+	if e.id == "aucun" and not c.everMeca:
+		g.append({"titre": "Se faire embaucher au Garage du Coin", "manque": ["Présentez-vous au comptoir d'accueil"], "zone": "garage1"})
+	if c.emp == "apprenti":
+		var m := []
+		if int(c.stats.jobs) < int(pr.jobs):
+			var n := int(pr.jobs) - int(c.stats.jobs)
+			m.append("Rendre %d voiture%s de plus" % [n, "s" if n > 1 else ""])
+		if niveau("entretien") < int(pr.niv):
+			m.append("Entretien : niveau %d" % int(pr.niv))
+		g.append({"titre": "Devenir mécanicien au Garage du Coin", "manque": m, "zone": "garage1"})
+	if not (c.dipl as Dictionary).has("cap"):
+		g.append({"titre": "Passer le CAP de maintenance", "manque": ["Formation en cours, fin au jour %d" % int(c.form.fin)] if c.form is Dictionary and c.form.id == "cap" else ["S'inscrire au centre de formation"], "zone": "ecole"})
+	if not occupe.call(["ventoux", "aurele", "brivio", "ing"]):
+		g.append({"titre": "Être embauché chez Ventoux Automobiles", "manque": ReglesCarriere.manquants(ReglesCarriere.emploi("ventoux").get("req", {}), p), "zone": "garage2"})
+	if not (c.dipl as Dictionary).has("bts"):
+		g.append({"titre": "Obtenir le BTS de maintenance", "manque": ReglesCarriere.manquants(ReglesCarriere.diplome("bts").get("req", {}), p), "zone": "ecole"})
+	if not occupe.call(["aurele", "brivio"]):
+		g.append({"titre": "Être embauché chez Maison Aurèle", "manque": ReglesCarriere.manquants(ReglesCarriere.emploi("aurele").get("req", {}), p), "zone": "garage3"})
+	if c.emp != "brivio":
+		g.append({"titre": "Être embauché chez Scuderia Brivio", "manque": ReglesCarriere.manquants(ReglesCarriere.emploi("brivio").get("req", {}), p), "zone": "garage4"})
+	if c.emp == "meca" and not c.coin:
+		g.append({"titre": "Reprendre le Garage du Coin", "manque": ReglesCarriere.manquants(ReglesCarriere.reprise().get("req", {}), p), "zone": "garage1"})
+	return g
+
+
+# ═══════════ Sauvegarde ═══════════
+
+func ecrire() -> Dictionary:
+	return c.duplicate(true)
+
+
+func lire(d: Dictionary) -> void:
+	c = etat_neuf()
+	c.merge(d.duplicate(true), true)
+	if c.coin == null:
+		c.coin = c.emp == "patron"
+	var st := {"jobs": 0, "paid": 0, "vid": 0, "earn": 0.0}
+	st.merge(c.stats, true)
+	c.stats = st

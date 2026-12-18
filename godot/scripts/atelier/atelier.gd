@@ -38,6 +38,8 @@ var fournisseur_employeur: Callable   ## lot carrière : Callable() → employeu
 var garages := {}                     ## id → GarageAtelier
 var familles_gestes: Array = [GestesVidange]
 var arrivees_automatiques := true
+## Cartes ajoutées au comptoir d'un garage par d'autres domaines (carrière : embauche, poste…) : Callable(panneau, conteneur, zone).
+var cartes_comptoir: Array[Callable] = []
 var essai: EssaiRoute                 ## essai sur route (lot 4c)
 
 var _gestes := {}                     ## ordre.id → Array de GestesTravail (une instance par famille)
@@ -248,6 +250,12 @@ func employeur() -> Dictionary:
 	var m := Catalogues.emploi("meca")
 	return {"id": "meca", "nom": str(m.get("nom", "Mécanicien")), "lieu": "Garage du Coin", "zone": "garage1", "part": float(m.get("part", 0.55)),
 		"paie": str(m.get("paie", "tache")), "niveauxAutorises": int(m.get("niv", 4)), "net": false}
+
+
+## Garage de l'emploi actuel, ou "" sans emploi dans un garage (pas de clients).
+func zone_emploi() -> String:
+	var z: Variant = employeur().get("zone")
+	return str(z) if z != null else ""
 
 
 func zone_travail() -> String:
@@ -772,7 +780,15 @@ func _minute() -> void:
 			Interface.notifier("%s a repris sa %s : trop d'attente. Votre réputation en souffre." % [o.client, nom_voiture(o)], "alerte")
 			Partie.emettre("atelier:client_parti", {"ordre": o, "raison": "attente"})
 			_faire_partir(o)
-	if not arrivees_automatiques:
+	# js/41 onMinute : quand on travaille dans un autre garage, les voitures de l'ancien repartent avec leur client
+	# (sans emploi, on peut encore finir les voitures présentes ; il n'en arrive plus de nouvelles)
+	var ze := zone_emploi()
+	for o: Dictionary in ordres.duplicate():
+		if ze != "" and o.get("etat", "") != "depart" and str(o.zone) != ze and not o.has("staff"):
+			_faire_partir(o)
+	if ze == "":
+		file.clear()
+	if not arrivees_automatiques or ze == "":
 		return
 	# file d'attente à l'accueil : les clients patientent, repartent si l'attente dure trop
 	for w: Dictionary in file.duplicate():

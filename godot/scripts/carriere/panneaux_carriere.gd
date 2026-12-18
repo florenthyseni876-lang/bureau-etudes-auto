@@ -1,0 +1,273 @@
+class_name PanneauxCarriere
+extends RefCounted
+## Fenêtres de la carrière (js/42) : « Ma carrière » (touche C à pied), cartes du comptoir des garages (embauche,
+## entretien, poste, reprise et revente du Garage du Coin), centre de formation (diplômes, stages, examen), banque.
+
+const VERT := Color(0.4, 0.85, 0.45)
+const ORANGE := Color(0.98, 0.72, 0.25)
+
+
+static func _e(v: float) -> String:
+	return Partie.euros(v)
+
+
+static func _rafraichir(p: Panneau, rouvrir: Callable) -> void:
+	p.fermer()
+	rouvrir.call()
+
+
+## Liste ✓ / ✗ des conditions (js/42 condHTML).
+static func _conditions(car: Carriere, req: Dictionary) -> String:
+	return "\n".join(ReglesCarriere.conditions(req, car.profil()).map(func(x: Dictionary) -> String:
+		return "[color=%s]%s %s[/color] [color=#9aa0a8](%s)[/color]" % ["#7fe08a" if x.ok else "#f07a6a", "✓" if x.ok else "✗", x.t, x.now]))
+
+
+## Rémunération comparée d'un poste (js/42 remuHTML).
+static func _remuneration(id: String) -> String:
+	var i := ReglesCarriere.paie_info(id)
+	if i.is_empty() or float(i.taux) <= 0.0 or ReglesCarriere.emploi(id).get("net", false):
+		return ""
+	var t := "Garage facturant %s de l'heure · votre part : %d %% de la main-d'œuvre, soit %s par heure facturée" % [_e(float(i.taux)), int(ReglesAtelier.rond(float(i.part) * 100.0)), _e(snappedf(float(i.partParHeure), 0.1))]
+	if float(i.sem) > 0.0:
+		t += " + %s par semaine (≈ %s par heure sur %d h)" % [_e(float(i.sem)), _e(snappedf(float(i.salaireParHeure), 0.1)), ReglesCarriere.HEURES_SEMAINE]
+	return t + " → ≈ %s par heure de travail, ≈ %s par voiture type (1 h 30)." % [_e(snappedf(float(i.totalParHeure), 0.1)), _e(ReglesAtelier.rond(float(i.parVoiture)))]
+
+
+# ═══════════ Ma carrière (js/42 careerPanel) ═══════════
+
+static func carriere(car: Carriere) -> Panneau:
+	var e := car.employeur()
+	var c := car.c
+	var p := Panneau.creer("Ma carrière", str(e.nom))
+	var o := p.onglet("Poste")
+	var paie := ""
+	if e.paie == "mois":
+		paie = "%s de paie à la semaine%s (prochaine paie : jour %d)" % [_e(float(e.sem)), ", plus %d %% de la main-d'œuvre" % int(float(e.part) * 100.0) if float(e.part) > 0.0 else "", ReglesCarriere.prochaine_paie(Partie.jour)]
+	elif e.id == "aucun":
+		paie = "Pas de salaire : présentez-vous au comptoir du Garage du Coin."
+	elif e.net:
+		paie = "Vous encaissez les factures moins les pièces ; loyer %s par jour" % _e(float(e.loyer) if float(e.loyer) > 0.0 else 120.0)
+	else:
+		paie = "%d %% de la main-d'œuvre de chaque voiture rendue" % int(float(e.part) * 100.0)
+	p.carte(o, str(e.nom), paie + ("\n" + _remuneration(str(e.id)) if _remuneration(str(e.id)) != "" else ""), [], [], ORANGE)
+	for z: String in car.garages_possedes():
+		var ici: bool = e.zone == z and (e.id == "patron" or e.id == "proprio")
+		p.carte(o, "Patron · %s" % StockAtelier.nom_lieu(z), "Vous y travaillez : toute la main-d'œuvre de vos voitures." if ici else "Vous travaillez ailleurs : vos salariés font tourner le garage.", [["Loyer", "%s par jour" % _e(120.0)]])
+	var t := car.tutoriel()
+	if not t.is_empty():
+		p.carte(o, "Objectif : " + str(t.titre), str(t.aide), [], [], VERT)
+	for g: Dictionary in car.objectifs().slice(0, 4):
+		p.carte(o, str(g.titre), "\n".join((g.manque as Array).map(func(x: String) -> String: return "✗ " + x)) if not (g.manque as Array).is_empty() else "Conditions remplies.")
+	var oc := p.onglet("Compétences")
+	for k: Array in ReglesCarriere.competences():
+		var l := car.niveau(str(k[0]))
+		var x := float(car.jeu.atelier.xp.get(k[0], 0.0)) if car.jeu.atelier else 0.0
+		var a := ReglesCarriere.xp_niveau(l)
+		var b := ReglesCarriere.xp_niveau(l + 1)
+		var pct := 100 if l >= 10 else int(clampf((x - a) / (b - a) * 100.0, 0.0, 100.0))
+		p.carte(oc, "%s · niveau %d" % [k[1], l], "%d points · %d %% vers le niveau %d" % [int(x), pct, l + 1] if l < 10 else "%d points · niveau maximal" % int(x))
+	p.carte(oc, "Réputation · %d / 100" % int(ReglesAtelier.rond(car.reputation())), "Elle monte avec les clients satisfaits et les diplômes ; elle ouvre les meilleurs garages et la banque.")
+	var od := p.onglet("Diplômes et argent")
+	var dipl := (c.dipl as Dictionary).keys().map(func(k: String) -> String: return "✓ " + str(ReglesCarriere.diplome(k).nom))
+	p.texte(od, "[b]Diplômes :[/b] " + ("\n".join(dipl) if not dipl.is_empty() else "aucun pour le moment."))
+	if c.form is Dictionary:
+		p.texte(od, "[color=#9aa0a8]Formation en cours, fin au jour %d.[/color]" % int(c.form.fin))
+	var prets: float = (c.loans as Array).reduce(func(s: float, l: Dictionary) -> float: return s + float(l.per), 0.0)
+	p.texte(od, "[b]Argent :[/b] %s%s" % [_e(Partie.argent), " · prêts : %s à rembourser (%s par jour)" % [_e(car.du()), _e(prets)] if not (c.loans as Array).is_empty() else ""])
+	p.touche_fermeture = "vue"
+	p.bouton_pied("Fermer", p.fermer, true)
+	Interface.ouvrir(p)
+	return p
+
+
+# ═══════════ Comptoir des garages (js/42 counter, counterCoin, counterOwner) ═══════════
+
+## Cartes de la carrière ajoutées au comptoir d'un garage (crochet Atelier.cartes_comptoir).
+static func cartes_comptoir(car: Carriere, p: Panneau, conteneur: Container, zone: String) -> void:
+	var rouvrir := func() -> void:
+		p.fermer()
+		PanneauxAtelier.comptoir(car.jeu.atelier, zone) if car.jeu.atelier.zone_travail() == zone and car.employeur().zone != null else PanneauxAtelier.presentation_garage(car.jeu.atelier, zone)
+	if zone == "garage1":
+		_comptoir_coin(car, p, conteneur, rouvrir)
+	elif ReglesCarriere.ZONE_EMPLOI.has(zone):
+		_comptoir_marque(car, p, conteneur, zone, rouvrir)
+
+
+static func _comptoir_coin(car: Carriere, p: Panneau, ct: Container, rouvrir: Callable) -> void:
+	var c := car.c
+	var pr := ReglesCarriere.promotion()
+	var own := ReglesCarriere.reprise()
+	if c.coin and c.emp != "patron":
+		p.carte(ct, "Le Garage du Coin est à vous", "Vous travaillez actuellement : %s. Vos salariés font tourner le garage ; loyer %s par jour.\nRevenir travailler ici : vous encaissez toute la main-d'œuvre de vos voitures." % [car.employeur().nom, _e(120.0)], [],
+			[["Travailler dans mon garage", func() -> void:
+				car.travailler_au_coin()
+				Interface.notifier("Vous travaillez de nouveau dans votre garage.", "bien")
+				rouvrir.call()],
+			["Revendre le fonds (%s)" % _e(float(own.prix) * 0.6), func() -> void:
+				car.revendre_garage()
+				rouvrir.call()]], ORANGE)
+		return
+	if not ["apprenti", "meca", "patron"].has(c.emp):
+		var retour: bool = c.everMeca
+		p.carte(ct, "Le patron se souvient de vous." if retour else "Le patron du Garage du Coin cherche un apprenti.",
+			"Pas d'entretien : on vous prend à l'essai. " + ("Vous reprenez votre place de mécanicien (%d %% de la main-d'œuvre)." % int(float(ReglesCarriere.emploi("meca").part) * 100.0) if retour
+			else "Vous toucherez %d %% de la main-d'œuvre sur chaque voiture rendue, et vous apprendrez l'entretien de base." % int(float(ReglesCarriere.emploi("apprenti").part) * 100.0)), [],
+			[["Reprendre mon poste de mécanicien" if retour else "Devenir apprenti", func() -> void:
+				car.embaucher("meca" if retour else "apprenti")
+				Interface.notifier("Bon retour au Garage du Coin." if retour else "Vous voilà apprenti au Garage du Coin. Un client ne devrait pas tarder.", "bien")
+				rouvrir.call()]], ORANGE)
+		return
+	var texte := "Vous travaillez ici : %s." % car.employeur().nom
+	var boutons := []
+	if c.emp == "apprenti":
+		texte += "\nPour devenir mécanicien : rendre au moins %d voitures (vous : %d) et atteindre le niveau %d en entretien (vous : %d)." % [int(pr.jobs), int(c.stats.jobs), int(pr.niv), car.niveau("entretien")]
+	elif c.emp == "meca":
+		texte += "\nLe patron songe à prendre sa retraite. Reprendre le fonds de commerce : %s, plus de quoi acheter vos premières pièces (gardez %s en poche). Loyer et charges : %s par jour. Vous encaisseriez toutes les factures, mais paieriez vous-même les pièces.\n%s" % [
+			_e(float(own.prix)), _e(float(own.reserve)), _e(120.0), _conditions(car, own.get("req", {}))]
+		boutons.append(["Reprendre le garage (%s)" % _e(float(own.prix)), func() -> void:
+			var r := car.reprendre_garage()
+			Interface.notifier(r if r != "" else "Le Garage du Coin est à vous ! Vous gardez la main-d'œuvre, mais payez les pièces et le loyer.", "attention" if r != "" else "bien")
+			rouvrir.call(), car.raison_reprise() == ""])
+	elif c.emp == "patron":
+		texte += "\nVous êtes propriétaire du garage. Loyer et charges : %s par jour de jeu." % _e(120.0)
+		boutons.append(["Revendre le fonds (%s)" % _e(float(own.prix) * 0.6), func() -> void:
+			car.revendre_garage()
+			rouvrir.call()])
+	boutons.append(["Démissionner", func() -> void:
+		car.demissionner()
+		Interface.notifier("Vous avez quitté votre poste.", "attention")
+		rouvrir.call()])
+	p.carte(ct, "Votre poste", texte, [], boutons, ORANGE)
+
+
+static func _comptoir_marque(car: Carriere, p: Panneau, ct: Container, zone: String, rouvrir: Callable) -> void:
+	var eid: String = ReglesCarriere.ZONE_EMPLOI[zone]
+	var em := ReglesCarriere.emploi(eid)
+	var c := car.c
+	if c.emp == eid:
+		p.carte(ct, "Vous travaillez ici", "%s : %s de paie à la semaine (versée tous les %d jours), plus %d %% de la main-d'œuvre de chaque voiture rendue. Voitures jusqu'au niveau %d de difficulté.\n%s" % [
+			car.employeur().nom, _e(float(em.sem)), ReglesCarriere.PAYDAYS, int(float(em.part) * 100.0), int(em.niv), _remuneration(eid)], [],
+			[["Démissionner", func() -> void:
+				car.demissionner()
+				Interface.notifier("Vous avez quitté votre poste.", "attention")
+				rouvrir.call()]], ORANGE)
+		return
+	var attente := int(c.refus.get(eid, 0)) - Partie.jour
+	var peut := ReglesCarriere.tout_ok(em.get("req", {}), car.profil())
+	var texte := "%s recrute des mécaniciens. Paie à la semaine : %s, plus %d %% de la main-d'œuvre.\n%s\n\nCe qu'on attend d'un candidat :\n%s" % [
+		em.lieu, _e(float(em.sem)), int(float(em.part) * 100.0), _remuneration(eid), _conditions(car, em.get("req", {}))]
+	if attente > 0:
+		texte += "\n[color=#f0a050]Votre dernière candidature a été refusée : revenez dans %d jour%s.[/color]" % [attente, "s" if attente > 1 else ""]
+	texte += "\nL'entretien d'embauche est un questionnaire de %d questions de mécanique : il faut au moins %d bonnes réponses." % [int(ReglesCarriere.ENTRETIEN.n), int(ReglesCarriere.ENTRETIEN.min)]
+	var carte := p.carte(ct, "Candidature", "", [], [["Passer l'entretien d'embauche", func() -> void:
+		p.fermer()
+		entretien(car, eid), peut and attente <= 0]], ORANGE)
+	p.texte(carte.get_child(0) as Container, texte)
+
+
+## Entretien d'embauche (js/42 interview) : QCM de 5 questions, 4 bonnes réponses.
+static func entretien(car: Carriere, eid: String) -> void:
+	var em := ReglesCarriere.emploi(eid)
+	Qcm.lancer("Entretien d'embauche · " + str(em.lieu), int(ReglesCarriere.ENTRETIEN.n), int(ReglesCarriere.ENTRETIEN.min), "Le responsable de l'atelier vous pose quelques questions techniques.",
+		func(ok: bool, s: int, n: int, ratees: Array) -> void:
+			var p: Panneau
+			if ok:
+				car.embaucher(eid)
+				p = Panneau.creer("Embauché !", str(em.lieu), 640.0, 420.0)
+				p.texte(p.corps(), "Bravo, %d bonnes réponses sur %d. Vous êtes engagé chez [b]%s[/b] : %s de paie à la semaine.\nLes clients de cet atelier vous attendent désormais." % [s, n, em.lieu, _e(float(em.sem))])
+				p.bouton_pied("Au travail", p.fermer, true)
+			else:
+				car.c.refus[eid] = Partie.jour + ReglesCarriere.REFUS_JOURS
+				p = Panneau.creer("Candidature refusée", str(em.lieu), 680.0, 520.0)
+				p.texte(p.corps(), "%d bonne%s réponse%s sur %d : ce n'est pas suffisant. Revenez dans %d jours.\n\n%s" % [s, "s" if s > 1 else "", "s" if s > 1 else "", n, ReglesCarriere.REFUS_JOURS, Qcm.a_retenir(ratees)])
+				p.bouton_pied("Fermer", p.fermer, true)
+			Interface.ouvrir(p))
+
+
+# ═══════════ Centre de formation (js/42 school, exam) ═══════════
+
+static func ecole(car: Carriere) -> Panneau:
+	var c := car.c
+	var rouvrir := func() -> void: ecole(car)
+	var p := Panneau.creer("Centre de formation automobile", "Diplômes et stages · vous avez %s" % _e(Partie.argent))
+	var od := p.onglet("Diplômes")
+	p.texte(od, "Une formation dure des jours de jeu : vous continuez à travailler en attendant.")
+	if c.form is Dictionary:
+		var f: Dictionary = c.form
+		if f.type == "dipl":
+			var d := ReglesCarriere.diplome(str(f.id))
+			var ouvert := car.examen_ouvert()
+			p.carte(od, "En cours : %s" % d.nom, "L'examen est ouvert !" if ouvert else "Encore %d jour(s) (fin au jour %d)." % [int(f.fin) - Partie.jour, int(f.fin)], [],
+				[["Passer l'examen", func() -> void:
+					p.fermer()
+					examen(car), ouvert]], ORANGE)
+		else:
+			p.carte(od, "Stage en cours", "Fin au jour %d." % int(f.fin))
+	for id: String in ReglesCarriere.donnees().get("diplomes", {}):
+		var d := ReglesCarriere.diplome(id)
+		if (c.dipl as Dictionary).has(id):
+			p.carte(od, "✓ " + str(d.nom), "Obtenu au jour %d." % int(c.dipl[id]), [], [], VERT)
+			continue
+		var did := id
+		var req: Dictionary = d.get("req", {})
+		var ok := ReglesCarriere.tout_ok(req, car.profil())
+		p.carte(od, str(d.nom), "%s · %d jours · examen de %d questions (%d bonnes réponses)%s" % [_e(float(d.cout)), int(d.jours), int(d.n), int(d.min), "\n" + _conditions(car, req) if not req.is_empty() else ""], [],
+			[["S'inscrire", func() -> void:
+				var r := car.inscrire_diplome(did)
+				Interface.notifier(r if r != "" else "Inscription validée. Examen disponible au jour %d." % int(car.c.form.fin), "attention" if r != "" else "bien")
+				_rafraichir(p, rouvrir), ok and c.form == null and Partie.argent >= float(d.cout)]])
+	var os := p.onglet("Stages")
+	p.texte(os, "Stages courts : %s, %d jours, +%d points d'expérience dans la compétence." % [_e(float(ReglesCarriere.STAGE.cout)), int(ReglesCarriere.STAGE.jours), int(ReglesCarriere.STAGE.xp)])
+	for k: Array in ReglesCarriere.competences():
+		var comp := str(k[0])
+		p.carte(os, "Stage : %s" % str(k[1]).to_lower(), "Vous : niveau %d" % car.niveau(comp), [], [["S'inscrire", func() -> void:
+			var r := car.inscrire_stage(comp)
+			Interface.notifier(r if r != "" else "Stage commencé : fin au jour %d." % int(car.c.form.fin), "attention" if r != "" else "bien")
+			_rafraichir(p, rouvrir), c.form == null and Partie.argent >= float(ReglesCarriere.STAGE.cout)]])
+	p.bouton_pied("Fermer", p.fermer, true)
+	Interface.ouvrir(p)
+	return p
+
+
+static func examen(car: Carriere) -> void:
+	if not car.examen_ouvert():
+		return
+	var d := ReglesCarriere.diplome(str(car.c.form.id))
+	Qcm.lancer("Examen · " + str(d.nom), int(d.n), int(d.min), "Examen : %d questions, %d bonnes réponses pour réussir." % [int(d.n), int(d.min)],
+		func(ok: bool, s: int, n: int, ratees: Array) -> void:
+			car.resultat_examen(ok)
+			var p := Panneau.creer("Diplôme obtenu" if ok else "Examen raté", str(d.nom), 680.0, 520.0)
+			if ok:
+				p.texte(p.corps(), "%d bonnes réponses sur %d : vous obtenez le [b]%s[/b]. Votre réputation progresse." % [s, n, d.nom])
+			else:
+				p.texte(p.corps(), "%d bonne(s) réponse(s) sur %d : il en fallait %d. Révisez et repassez l'examen demain (jour %d).\n\n%s" % [s, n, int(d.min), int(car.c.form.fin), Qcm.a_retenir(ratees)])
+			p.bouton_pied("Fermer", p.fermer, true)
+			Interface.ouvrir(p))
+
+
+# ═══════════ Banque (js/42 bank) ═══════════
+
+static func banque(car: Carriere) -> Panneau:
+	var rouvrir := func() -> void: banque(car)
+	var max_ := car.pret_max()
+	var place := maxf(0.0, max_ - car.du())
+	var p := Panneau.creer("Banque du Quartier", "Vous pouvez emprunter jusqu'à %s · déjà dû : %s · disponible : %s" % [_e(max_), _e(car.du()), _e(place)])
+	var c := p.corps()
+	p.texte(c, "La banque prête selon votre réputation et votre poste. Remboursement chaque jour de jeu, avec %d %% d'intérêts par an." % int(ReglesCarriere.LOAN_RATE * 100.0))
+	for i in (car.c.loans as Array).size():
+		var l: Dictionary = car.c.loans[i]
+		var k := i
+		p.carte(c, "Prêt de %s" % _e(float(l.x)), "Reste %s · %s par jour" % [_e(float(l.rest)), _e(float(l.per))], [], [["Solder", func() -> void:
+			car.rembourser(k)
+			_rafraichir(p, rouvrir), Partie.argent >= float(l.rest)]])
+	var montants: Array = (ReglesCarriere.donnees().get("prets", []) as Array).filter(func(x: float) -> bool: return x <= place)
+	if montants.is_empty():
+		p.texte(c, "[color=#9aa0a8]Aucun prêt possible pour le moment : remboursez ou progressez dans votre carrière.[/color]")
+	else:
+		var boutons := montants.map(func(x: float) -> Array: return ["%s sur %d j" % [_e(x), ReglesCarriere.pret_jours(x)], func() -> void:
+			car.emprunter(x)
+			_rafraichir(p, rouvrir)])
+		p.carte(c, "Emprunter", "Total à rembourser : capital + %d %% par an au prorata de la durée." % int(ReglesCarriere.LOAN_RATE * 100.0), [], boutons, ORANGE)
+	p.bouton_pied("Fermer", p.fermer, true)
+	Interface.ouvrir(p)
+	return p
