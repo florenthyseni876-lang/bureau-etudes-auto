@@ -99,10 +99,12 @@ arrondis que le web), pièces selon la voiture dans `PiecesAuto` (`nom`, `prix`,
 | `stock` (`StockAtelier` : `qte`, `prendre`, `ajouter`, `commander`, `livrer`, `reapprovisionner`), `inventaire` (`InventaireAtelier`) | réserves par garage, commandes, 12 places |
 | `enregistrer_garage(GarageAtelier)`, `garage_depuis_monde(garage, id, nom)` | un garage de plus (lot monde) : ponts, comptoir, étagère, établi, ordinateur, cour, places, chemins |
 | `enregistrer_gestes(classe)` | une famille de gestes détaillés (lot 4b) : classe héritant de `GestesTravail` (voir son en-tête) ; `GestesVidange` en est le premier exemple |
-| `travail_auto(ordre, rendre)` | travail automatique (js/55) |
+| `familles_de(ordre)`, `gestes_de(ordre)`, `pieces_par_gestes(ordre)`, `pieces_fournies(ordre)` | plusieurs familles de gestes par ordre : malus, remarques, blocages et étapes additionnés |
+| `rapporter_neuves(zone)`, `ranger_achats(zone)`, `prendre_besoins(zone)`, `besoins(zone)` | étagère : pièces des ordres, rangement au stock |
+| `travail_auto(ordre, rendre)` | travail automatique (js/55) ; touches J (`travail_auto`) et H (`guide`) lues à pied par `modules/atelier.gd` |
 | `avancer_minutes(m)` | une action fait avancer l'horloge (js/40 `MW.addMin`) |
 
-Panneaux : `PanneauxAtelier.comptoir / point / rendre / voiture_rendue / etagere / etabli / ordinateur / carnet / auto`,
+Panneaux : `PanneauxAtelier.comptoir / point / rendre / voiture_rendue / etagere / etabli / ordinateur / carnet / auto / auto_garage`,
 `GuideAtelier.ouvrir`. Points d'interaction : `atelier:<garage>:comptoir|etagere|etabli|ordinateur`,
 `atelier:<ordre>:capot|habitacle|dessous|roue_av|roue_ar`, gestes `vidange:<ordre>:…`.
 
