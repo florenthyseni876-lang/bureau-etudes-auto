@@ -119,6 +119,8 @@ Panneaux : `PanneauxAtelier.comptoir / point / rendre / voiture_rendue / etagere
   `place_client`, `etabli`, `etagere`, `ordinateur`, `rangement_bac`, `cour`, `place_client_garee`, `cap_client_gare`,
   `places_clients`, `depart_client`, `cap_depart_client`, `chemin_arrivee()`, `chemin_depart(p)`, `chemin_vers_pont(i)`,
   `approche_pont(i)`, `attente_client`, `W(u, v, y)` (repère web → monde), `contient(p)`.
+- `Concession` (jeu.ville.concessions[id], js/45k : concess_rd, concess_pc ; zones de type « occasion », champ `concession`) :
+  `places_occasions` [{position, cap}], `livraison`, `vendeur` ; `Monde.plan_concession(c)`, `Monde.local_concession(c, x, z)`.
 - `AccesMonde.definir_porte(id, fonction(zone))` : remplace l'action de la porte d'un lieu (js/40 : MW.setDoor) ;
   interactions `monde:porte:<id>` et `monde:pont:<garage>:<i>`.
 
