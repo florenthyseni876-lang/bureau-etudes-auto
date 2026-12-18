@@ -104,6 +104,7 @@ static func parametres(voiture: Dictionary) -> Dictionary:
 		f.merge({"hn": t.nez, "uc": t.pied[0], "hb": t.pied[1], "uf": t.pb[0], "vf": t.pb[1], "crete": t.crete[0],
 			"ur": t.toitAr[0], "vr": t.toitAr[1], "ub": t.lunette[0], "hd": t.lunette[1], "hq": t.queue, "rb": t.galbe}, true)
 	f.merge(voiture.get("sh", {}), true)
+	CaractereVoitures.appliquer(f, str(voiture.get("id", "")))
 	return f
 
 
