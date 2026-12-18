@@ -15,6 +15,7 @@ var _camera: Camera3D
 func plans() -> Dictionary:
 	return {
 		"voitures_planche": [11.0 * 60, _plan_planche],
+		"voitures_planche_66": [11.0 * 60, _plan_planche_66],
 		"voitures_vitrine": [16.5 * 60, _plan_vitrine],
 		"voitures_face": [10.5 * 60, _plan_face],
 		"voitures_arriere": [10.5 * 60, _plan_arriere],
@@ -103,6 +104,37 @@ func _plan_planche() -> void:
 
 
 var _titres: Array = []
+
+
+## Les 66 modèles : profil et 3/4 avant, trois modèles par rangée (voitures_planche_66_studio.png + .txt pour les titres).
+func _plan_planche_66() -> void:
+	_preparer_studio()
+	var ids: Array = Catalogues.voitures().map(func(v: Dictionary) -> String: return str(v.id))
+	var vues := [Vector3(1, 0, 0.32), Vector3(0.78, 0.62, 0.38)]
+	var lw := 300
+	var lh := 169
+	var par_rangee := 3
+	var rangees := ceili(ids.size() / float(par_rangee))
+	var planche := Image.create(lw * 2 * par_rangee, (lh + 24) * rangees, false, Image.FORMAT_RGB8)
+	planche.fill(Color(0.07, 0.08, 0.09))
+	var lignes: Array[String] = []
+	for n in ids.size():
+		var c := _poser(ids[n], Vector3.ZERO, 0.0)
+		for k in vues.size():
+			_viser(c, vues[k])
+			await _attendre(5)
+			var img := jeu.get_viewport().get_texture().get_image()
+			img.convert(Image.FORMAT_RGB8)
+			img.resize(lw, lh, Image.INTERPOLATE_LANCZOS)
+			planche.blit_rect(img, Rect2i(0, 0, lw, lh), Vector2i(((n % par_rangee) * 2 + k) * lw, (n / par_rangee) * (lh + 24) + 24))
+		var car: Dictionary = c.modele.car
+		lignes.append("%d|%d|%s %s · %s" % [(n % par_rangee) * 2 * lw, (n / par_rangee) * (lh + 24), car.mk, car.nom_complet, car.body])
+		c.queue_free()
+	planche.save_png(ProjectSettings.globalize_path("res://captures/voitures_planche_66_studio.png"))
+	var f := FileAccess.open(ProjectSettings.globalize_path("res://captures/voitures_planche_66_studio.txt"), FileAccess.WRITE)
+	if f:
+		f.store_string("\n".join(lignes))
+		f.close()
 
 
 ## Les titres sont écrits par un petit script Python (outils/planche_titres.py) s'il est là ; sinon la planche reste sans texte.

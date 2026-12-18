@@ -22,6 +22,7 @@ ultra_performances   appels de rendu  481 · primitives  116634 · objets 1059 �
 carnet_voitures      appels de rendu  533 · primitives  117618 · objets 1527 · mémoire vidéo   160 Mo · process 227.4 ms · physique 1.8 ms
 carnet_tarifs        appels de rendu  536 · primitives  117388 · objets 1360 · mémoire vidéo   160 Mo · process 209.0 ms · physique 1.3 ms
 voitures_planche     appels de rendu   73 · primitives  113886 · objets   83 · mémoire vidéo   113 Mo · process 168.2 ms · physique 0.9 ms
+voitures_planche_66  appels de rendu    5 · primitives      10 · objets    5 · mémoire vidéo   162 Mo · process 130.3 ms · physique 1.6 ms
 voitures_vitrine     appels de rendu  382 · primitives  671058 · objets  461 · mémoire vidéo   113 Mo · process 229.0 ms · physique 1.1 ms
 voitures_face        appels de rendu   65 · primitives   85978 · objets   76 · mémoire vidéo   113 Mo · process 186.2 ms · physique 1.4 ms
 voitures_arriere     appels de rendu  154 · primitives  241934 · objets  178 · mémoire vidéo   113 Mo · process 178.1 ms · physique 1.1 ms

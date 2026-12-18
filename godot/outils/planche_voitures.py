@@ -34,4 +34,12 @@ if os.path.exists(web):
         for k, (im, v) in enumerate([(w, 0), (g, 0), (w, 1), (g, 1)]):
             out.paste(im.crop((v * LW, y0, v * LW + LW, y0 + LH)), (k * LW, Y + 28))
     out.save(os.path.join(D, 'voitures_comparaison_web.png'))
+p66 = os.path.join(D, 'voitures_planche_66_studio.png')
+if os.path.exists(p66):
+    im = Image.open(p66).convert('RGB')
+    d = ImageDraw.Draw(im)
+    for l in open(os.path.join(D, 'voitures_planche_66_studio.txt'), encoding='utf-8').read().strip().split('\n'):
+        x, y, t = l.split('|', 2)
+        d.text((int(x) + 8, int(y) + 4), t, font=police(14), fill=(230, 230, 230))
+    im.save(p66)
 print('Planches : voitures_planche_studio.png, voitures_comparaison_web.png')

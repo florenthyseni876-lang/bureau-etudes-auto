@@ -29,7 +29,7 @@ const REFERENCES_WEB := {
 
 func tests() -> Array:
 	return [
-		["Construction des modèles (livraison 1)", _test_construction],
+		["Construction des 66 modèles", _test_construction],
 		["Silhouettes de profil toutes différentes", _test_silhouettes],
 		["Lissage et pièces enfoncées dans la tôle", _test_enfoncement],
 		["Cache : construction < 30 ms, ancres", _test_cache],
@@ -38,14 +38,9 @@ func tests() -> Array:
 	]
 
 
+## Tout le catalogue (66 modèles).
 func _modeles() -> Array:
-	var ids: Array = []
-	for a in OS.get_cmdline_user_args():
-		if a.begins_with("--modeles="):
-			ids = Array(a.get_slice("=", 1).split(","))
-	if ids.is_empty():
-		ids = LIVRAISON_1
-	return ids
+	return Catalogues.voitures().map(func(v: Dictionary) -> String: return str(v.id))
 
 
 func _test_construction() -> Array:
@@ -61,23 +56,47 @@ func _test_construction() -> Array:
 		var bon: bool = tri > 5000 and m.caisse.get_surface_count() >= 6
 		ok = ok and bon
 		lignes.append("%s %d tri %.0f ms" % [id, tri, m.temps_ms])
-	return [ok, ", ".join(lignes)]
+	return [ok, "%d modèles : %s" % [lignes.size(), ", ".join(lignes)]]
 
 
-## Masque de profil (160 × 48, voiture ramenée à sa longueur) d'après les sections : comme 52-meca-studio.js.
+## Masque de profil (160 × 48, voiture ramenée à sa longueur), comme 52-meca-studio.js : toutes les pièces de la caisse
+## et les pneus, projetés de côté (caméra orthographique de −L/2 − 5 cm à L/2 + 5 cm, de −5 cm à H + 5 cm).
 func _masque(m: Dictionary) -> PackedByteArray:
 	var S: FormeCaisse = m.S
 	var masque := PackedByteArray()
 	masque.resize(160 * 48)
-	for cx in 160:
-		var z := S.zr + (cx + 0.5) / 160.0 * S.L
-		var bas := S.yb(z)
-		var haut := S.top(z)
-		if z > S.zrb and z < S.zc:
-			haut = maxf(haut, S.roof_y(z))
-		for cy in 48:
-			var y := (cy + 0.5) / 48.0 * S.H * 1.02
-			masque[cy * 160 + cx] = 1 if y >= bas and y <= haut else 0
+	var geos: Array = []
+	for k: String in m.pieces_caisse:
+		geos.append_array(m.pieces_caisse[k])
+	for av: bool in [true, false]:
+		var pn: GeoVoiture = RouesVoiture.roue(S.tF if av else S.tR, RouesVoiture.style_jante(S.car), 5).pneu
+		var hub: Vector3 = m.ancres.hubFL if av else m.ancres.hubRL
+		geos.append(pn.copie().tf(hub))
+	var sx := 160.0 / (S.L + 0.1)
+	var sy := 48.0 / (S.H + 0.1)
+	for g: GeoVoiture in geos:
+		var k := 0
+		while k < g.i.size():
+			var a := Vector2((g.p[g.i[k]].z - S.zr + 0.05) * sx, (S.H + 0.05 - g.p[g.i[k]].y) * sy)
+			var b := Vector2((g.p[g.i[k + 1]].z - S.zr + 0.05) * sx, (S.H + 0.05 - g.p[g.i[k + 1]].y) * sy)
+			var c := Vector2((g.p[g.i[k + 2]].z - S.zr + 0.05) * sx, (S.H + 0.05 - g.p[g.i[k + 2]].y) * sy)
+			k += 3
+			var x0 := maxi(0, ceili(minf(a.x, minf(b.x, c.x)) - 0.5))
+			var x1 := mini(159, floori(maxf(a.x, maxf(b.x, c.x)) - 0.5))
+			var y0 := maxi(0, ceili(minf(a.y, minf(b.y, c.y)) - 0.5))
+			var y1 := mini(47, floori(maxf(a.y, maxf(b.y, c.y)) - 0.5))
+			if x1 < x0 or y1 < y0:
+				continue
+			var aire := (b - a).cross(c - a)
+			if absf(aire) < 1e-9:
+				continue
+			for py in range(y0, y1 + 1):
+				for px in range(x0, x1 + 1):
+					var q := Vector2(px + 0.5, py + 0.5)
+					var w0 := (b - q).cross(c - q) / aire
+					var w1 := (c - q).cross(a - q) / aire
+					if w0 >= 0.0 and w1 >= 0.0 and w0 + w1 <= 1.0:
+						masque[py * 160 + px] = 1
 	return masque
 
 
