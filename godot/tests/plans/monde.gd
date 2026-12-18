@@ -19,6 +19,12 @@ func plans() -> Dictionary:
 		"monde_ville_rue": [12.0 * 60, _plan_ville_rue],
 		"monde_carrefour_nuit": [21.0 * 60, _plan_carrefour],
 		"monde_plan": [12.0 * 60, _plan_vu_du_ciel],
+		"monde_garage4_interieur": [11.0 * 60, func() -> void: _interieur("garage4")],
+		"monde_garage5_interieur": [11.0 * 60, func() -> void: _interieur("garage5")],
+		"monde_garage6_interieur": [11.0 * 60, func() -> void: _interieur("garage6")],
+		"monde_garage7_interieur": [11.0 * 60, func() -> void: _interieur("garage7")],
+		"monde_tune1_interieur": [11.0 * 60, func() -> void: _interieur("tune1")],
+		"monde_tune2_interieur": [11.0 * 60, func() -> void: _interieur("tune2")],
 	}
 
 
@@ -108,3 +114,9 @@ func _plan_vu_du_ciel() -> void:
 	jeu.camera.rotation = Vector3(-PI * 0.5, 0, 0)
 	jeu.camera.far = 800.0
 	jeu.ciel.environnement.fog_enabled = false
+
+
+## Vue d'ensemble d'un atelier depuis l'entrée, côté accueil, vers le fond opposé.
+func _interieur(id: String) -> void:
+	var g := Garage.de_zone(id)
+	_camera(g.W(g.hx - 5.8, 1.2, 2.0), g.W(-g.hx * 0.4, g.profondeur * 0.75, 0.9))

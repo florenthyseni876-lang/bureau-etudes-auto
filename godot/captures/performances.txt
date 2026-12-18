@@ -34,6 +34,12 @@ monde_ville_haut     appels de rendu  305 · primitives  946494 · objets  833 �
 monde_ville_rue      appels de rendu  336 · primitives  942374 · objets  932 · mémoire vidéo   153 Mo · process 243.7 ms · physique 5.4 ms
 monde_carrefour_nuit appels de rendu  156 · primitives  224368 · objets  586 · mémoire vidéo   121 Mo · process 223.9 ms · physique 4.2 ms
 monde_plan           appels de rendu  355 · primitives  220386 · objets  759 · mémoire vidéo   153 Mo · process 231.1 ms · physique 1.5 ms
+monde_garage4_interieur appels de rendu  476 · primitives 1545244 · objets  880 · mémoire vidéo   183 Mo · process 270.6 ms · physique 1.4 ms
+monde_garage5_interieur appels de rendu  409 · primitives 1398448 · objets  813 · mémoire vidéo   183 Mo · process 260.0 ms · physique 1.6 ms
+monde_garage6_interieur appels de rendu  573 · primitives 1648506 · objets 1039 · mémoire vidéo   183 Mo · process 276.0 ms · physique 1.9 ms
+monde_garage7_interieur appels de rendu  498 · primitives 1686880 · objets  902 · mémoire vidéo   183 Mo · process 255.6 ms · physique 1.3 ms
+monde_tune1_interieur appels de rendu  433 · primitives 1462316 · objets  837 · mémoire vidéo   183 Mo · process 260.8 ms · physique 1.4 ms
+monde_tune2_interieur appels de rendu  287 · primitives 1274348 · objets  691 · mémoire vidéo   183 Mo · process 235.2 ms · physique 1.6 ms
 menu_reglages        appels de rendu  451 · primitives  110492 · objets 1429 · mémoire vidéo   118 Mo · process 187.5 ms · physique 0.3 ms
 ultra_performances   appels de rendu  481 · primitives  116634 · objets 1059 · mémoire vidéo   275 Mo · process 475.3 ms · physique 1.4 ms
 carnet_voitures      appels de rendu  533 · primitives  117618 · objets 1527 · mémoire vidéo   160 Mo · process 227.4 ms · physique 1.8 ms
