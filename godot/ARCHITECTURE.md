@@ -185,6 +185,11 @@ Exemple réel : `modules/carnet.gd`.
 | dossiers déjà existants (`vehicule/`, `monde/`, `joueur/`, `atelier/`, `son/`, `ui/`) | le lot qui en hérite dans PLAN.md (conduite, monde, joueur, atelier…) |
 | ARCHITECTURE.md | chaque lot complète la table des événements et la liste des API qu'il expose |
 
+Modules branchés aujourd'hui : `carnet` (Tab), `atelier` (priorité 50 : crée l'`Atelier` et renseigne `jeu.atelier`).
+Actions par domaine : conduite `rapport_plus` / `rapport_moins` (Maj / Ctrl, RB / LB) ; atelier `travail_auto` (J),
+`guide` (H, partagé avec le klaxon : l'un au volant, l'autre à pied). Le carnet a un onglet « Atelier » qui ouvre
+`PanneauxAtelier.carnet`.
+
 Une nouvelle **action de commande** (touche) s'ajoute dans `Reglages.ACTIONS` : c'est un ajout d'une ligne au noyau,
 à demander dans le rapport du lot.
 
