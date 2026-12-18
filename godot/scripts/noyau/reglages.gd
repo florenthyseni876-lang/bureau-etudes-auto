@@ -31,6 +31,8 @@ const ACTIONS := {
 	"vue": ["Changer de vue", [KEY_C], [JOY_BUTTON_B], []],
 	"courir": ["Courir", [KEY_SHIFT], [JOY_BUTTON_LEFT_STICK], []],
 	"klaxon": ["Klaxon", [KEY_H], [JOY_BUTTON_RIGHT_STICK], []],
+	"travail_auto": ["Faire le travail automatiquement (atelier)", [KEY_J], [], []],
+	"guide": ["Guide de l'atelier", [KEY_H], [], []],
 	"rapport_plus": ["Monter un rapport (boîte manuelle)", [KEY_SHIFT], [JOY_BUTTON_RIGHT_SHOULDER], []],
 	"rapport_moins": ["Descendre un rapport (boîte manuelle)", [KEY_CTRL], [JOY_BUTTON_LEFT_SHOULDER], []],
 	"menu": ["Menu", [KEY_ESCAPE], [JOY_BUTTON_START], []],
@@ -40,7 +42,7 @@ const ACTIONS := {
 	"onglet_precedent": ["Onglet précédent", [KEY_PAGEUP], [JOY_BUTTON_LEFT_SHOULDER], []],
 }
 ## Actions que le joueur peut réattribuer dans le menu (touche principale).
-const ACTIONS_MODIFIABLES := ["avancer", "reculer", "gauche", "droite", "frein_main", "interagir", "voiture", "vue", "courir", "klaxon", "rapport_plus", "rapport_moins", "carnet"]
+const ACTIONS_MODIFIABLES := ["avancer", "reculer", "gauche", "droite", "frein_main", "interagir", "voiture", "vue", "courir", "klaxon", "rapport_plus", "rapport_moins", "travail_auto", "guide", "carnet"]
 
 var resolution := 0
 var plein_ecran := false
