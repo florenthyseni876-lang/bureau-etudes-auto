@@ -9,7 +9,7 @@ func tests() -> Array:
 		["Diamètre de braquage", _test_braquage],
 		["Coût de la logique par image", _test_cout_logique],
 		["Descendre, marcher, remonter (F)", _test_monter_descendre],
-		["Recette : 0-100 et vmax de 10 modèles à ±5 % du web", _test_recette_modeles],
+		["Recette : 0-100, vmax, freinage, braquage à ±5 % du web", _test_recette_modeles],
 		["Pannes : mode dégradé sans calage", _test_mode_degrade],
 		["Boîte manuelle séquentielle (option)", _test_boite_manuelle],
 		["Choc entre deux voitures", _test_choc_voitures],
@@ -45,14 +45,20 @@ func _test_recette_modeles() -> Array:
 	v.commande_externe = {}
 	# hors scène : les 66 modèles
 	var pire_66 := 0.0
+	var pire_frein := 0.0
+	var pire_rayon := 0.0
 	for w: Dictionary in Catalogues.donnees("performances_web").get("performances", []):
 		var perf := PhysiqueVoiture.creer(Catalogues.fiche_physique(w.id)).performances()
 		pire_66 = maxf(pire_66, maxf(absf(perf.t100 / float(w.t100) - 1.0), absf(perf.vmax / float(w.vmax) - 1.0)))
+		var frein := PhysiqueVoiture.creer(Catalogues.fiche_physique(w.id)).simuler_freinage(100.0 / 3.6)
+		var rayon := PhysiqueVoiture.creer(Catalogues.fiche_physique(w.id)).simuler_rayon(5.0 / 3.6)
+		pire_frein = maxf(pire_frein, absf(frein / float(w.freinage_100) - 1.0))
+		pire_rayon = maxf(pire_rayon, absf(rayon / float(w.rayon_5kmh) - 1.0))
 	v.changer_modele("compacte")
 	v.placer(Vector3(-150.0, 0, Ville.VOIE), PI * 0.5)
-	ok = ok and pire <= 0.05 and pire_66 <= 0.05
-	return [ok, "pire écart en scène %.1f %% (%s) ; hors scène, pire écart sur les 66 modèles %.1f %%" % [
-		pire * 100.0, ", ".join(lignes), pire_66 * 100.0]]
+	ok = ok and pire <= 0.05 and pire_66 <= 0.05 and pire_frein <= 0.05 and pire_rayon <= 0.05
+	return [ok, "pire écart en scène %.1f %% (%s) ; hors scène, sur les 66 modèles : 0-100 et vmax %.1f %%, freinage 100-0 %.1f %%, rayon à 5 km/h %.1f %%" % [
+		pire * 100.0, ", ".join(lignes), pire_66 * 100.0, pire_frein * 100.0, pire_rayon * 100.0]]
 
 
 ## Chaque panne plafonne la vitesse (js/63b) sans jamais couper le moteur ; réparée, la voiture retrouve sa vitesse.
