@@ -175,7 +175,8 @@ static func trappe_carburant(S: FormeCaisse, o: Dictionary) -> void:
 ## Jonc chromé sous les vitres (sauf populaires) ; tout autour des vitres sur le haut de gamme.
 static func baguettes(S: FormeCaisse, o: Dictionary) -> void:
 	var cat := str(S.car.get("cat", ""))
-	if cat == "pop":
+	var jonc := str(S.sh.get("jonc_vitrage", ""))   # retouche Godot (CaractereVoitures)
+	if cat == "pop" and jonc == "":
 		return
 	for sg: float in [-1.0, 1.0]:
 		var pts := PackedVector3Array()
@@ -183,7 +184,7 @@ static func baguettes(S: FormeCaisse, o: Dictionary) -> void:
 			var z := lerpf(S.zS + 0.02, S.zE - 0.02, k / 16.0)
 			pts.append(Vector3(sg * (S.x_habitacle(S.gz(z), S.ybw - 0.01) + 0.011), S.ybw - 0.01, z))
 		o.chrome.append(GeoVoiture.tube(pts, 0.004, 4))
-		if cat != "prem":
+		if cat != "prem" and jonc != "tour":
 			continue
 		var haut := PackedVector3Array()
 		for k in 25:

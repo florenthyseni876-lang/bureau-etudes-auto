@@ -13,7 +13,7 @@ extends RefCounted
 const VERSION := 1
 
 ## Surfaces de la caisse, dans cet ordre.
-const SURFACES := ["peinture", "garniture", "chrome", "verre", "optique", "phares", "feux", "orange", "miroir"]
+const SURFACES := ["peinture", "garniture", "chrome", "verre", "optique", "phares", "feux", "orange", "miroir", "toit"]
 
 static var _cache := {}               ## id → modèle prêt (maillages assemblés)
 static var _calcules := {}            ## id → calcul terminé en tâche de fond, pas encore assemblé
@@ -189,10 +189,16 @@ static func _construire(car: Dictionary) -> Dictionary:
 		garn.ajouter(g.colorer(sombre))
 	for g: GeoVoiture in o.trim + o.wiper + o.blade_d:
 		garn.ajouter(g.colorer(gris))
-	var listes := [o.paint, [garn], o.chrome, o.glass, o.lens, o.head, o.tail, o.amber, o.mirror]
+	# toit de couleur contrastée (passe « caractère », CaractereVoitures)
+	var toit := []
+	if S.sh.has("toit_contraste"):
+		toit.append(CaractereVoitures.toit(S))
+	var couleur_toit := Color.html(str(S.sh.get("toit_contraste", "#141518")))
+	var listes := [o.paint, [garn], o.chrome, o.glass, o.lens, o.head, o.tail, o.amber, o.mirror, toit]
 	var mats := [func() -> Material: return MateriauxVoiture.peinture(Color.GRAY), MateriauxVoiture.garniture, MateriauxVoiture.chrome,
 		MateriauxVoiture.verre, MateriauxVoiture.verre_optique, func() -> Material: return MateriauxVoiture.feux(false),
-		func() -> Material: return MateriauxVoiture.feux(true), MateriauxVoiture.orange, MateriauxVoiture.miroir]
+		func() -> Material: return MateriauxVoiture.feux(true), MateriauxVoiture.orange, MateriauxVoiture.miroir,
+		func() -> Material: return MateriauxVoiture.peinture(couleur_toit)]
 	var caisse := MaillageDiffere.new()
 	var triangles := 0
 	var index_surfaces := {}
