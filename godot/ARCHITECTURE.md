@@ -83,6 +83,7 @@ Nom `"domaine:quoi"`, données dans un dictionnaire. Chaque domaine documente le
 | `atelier:piece_posee` | `ordre`, `piece` | atelier/atelier.gd |
 | `atelier:voiture_rendue` | job de js/41 `done` : `id`, `client`, `voiture`, `plaque`, `km`, `travaux`, `facture`, `pieces`, `mainOeuvre` (= `main_oeuvre`), `pay` (pourboire compris), `part`, `partPct`, `pourboire`, `avance`, `note`, `rep`, `competences`, `employeur`, `zone`, `jour`, `heure`, `resolu`, `lignes`, `remarques` | atelier/atelier.gd |
 | `atelier:client_parti` | `ordre`, `raison` | atelier/atelier.gd |
+| `pannes:essai` | `ordre`, `indices`, `metres` | atelier/pannes/essai_route.gd (fin d'un essai sur route) |
 | `monde:entre_zone` / `monde:quitte_zone` | `zone` (id de Monde) | monde/acces_monde.gd |
 
 ### Atelier (`jeu.atelier`, classe `Atelier`, lot 4a)
@@ -104,6 +105,10 @@ arrondis que le web), pièces selon la voiture dans `PiecesAuto` (`nom`, `prix`,
 | `rapporter_neuves(zone)`, `ranger_achats(zone)`, `prendre_besoins(zone)`, `besoins(zone)` | étagère : pièces des ordres, rangement au stock |
 | `travail_auto(ordre, rendre)` | travail automatique (js/55) ; touches J (`travail_auto`) et H (`guide`) lues à pied par `modules/atelier.gd` |
 | `avancer_minutes(m)` | une action fait avancer l'horloge (js/40 `MW.addMin`) |
+
+Pannes (lot 4c, `scripts/atelier/pannes/`) : `Diagnostic.indices(ordre, situation)`, `codes(ordre)`, `inspection(ordre, piece)`,
+`moyens(ordre)` (inspection / valise / essai), `situations()` ; `jeu.atelier.essai` (`EssaiRoute` : l'essai commence quand
+le joueur conduit hors du garage une voiture confiée et remontée, et se termine quand il en descend).
 
 Panneaux : `PanneauxAtelier.comptoir / point / rendre / voiture_rendue / etagere / etabli / ordinateur / carnet / auto / auto_garage`,
 `GuideAtelier.ouvrir`. Points d'interaction : `atelier:<garage>:comptoir|etagere|etabli|ordinateur`,
