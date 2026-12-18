@@ -145,6 +145,9 @@ static func point(a: Atelier, o: Dictionary, kind: String) -> Panneau:
 		commandes.append(["Rendre la voiture", func() -> void: _rafraichir(p, func() -> void: rendre(a, o))])
 	p.carte(c, "État de la voiture", etat, [], commandes)
 	if kind == "cabine":
+		if o.get("symp") is Dictionary:
+			p.texte(c, "[color=#9aa0a8]Essai sur route : une fois la voiture entièrement remontée, prenez le volant (%s) et roulez : accélérez, freinez franchement, prenez un virage, roulez assez longtemps pour que le moteur chauffe.%s[/color]" % [
+				Reglages.nom_touche("voiture"), " Déjà essayée." if int(o.get("essai", 0)) == 1 else ""])
 		if o.get("codes") is Array:
 			p.texte(c, "[b]Valise :[/b] " + " · ".join(o.codes))
 		if not (o.get("clues", []) as Array).is_empty():
@@ -186,7 +189,7 @@ static func _carte_piece(a: Atelier, p: Panneau, c: Container, o: Dictionary, q:
 		boutons.append(["Démonter", func() -> void: _agir(p, func() -> String: return a.demonter(o, id), rouvrir)])
 	if o.insp.has(id) and not o.done.has(id):
 		if q.hid and o.get("vu", false):
-			info.append(str(q.code) if float(o.parts[id].u) >= ReglesAtelier.SEUIL else "Mesures normales à la valise.")
+			info.append(Diagnostic.code_piece(o, id) if float(o.parts[id].u) >= ReglesAtelier.SEUIL else "Mesures normales à la valise.")
 		else:
 			info.append(a.texte_inspection(o, id))
 	var besoins := []

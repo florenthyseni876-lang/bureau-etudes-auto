@@ -1,0 +1,1016 @@
+{
+ "_source": "version web (js/41, js/42, js/51), calculé par godot/tests/domaines/pannes_references.js",
+ "cas": [
+  {
+   "symp": "frott",
+   "mdl": "p208",
+   "titre": "bonne réparation",
+   "opts": {
+    "done": [
+     "plaq_av"
+    ]
+   },
+   "note": 5,
+   "facture": 110.72,
+   "pieces": 53.89,
+   "mainOeuvre": 56.83,
+   "nonResolu": false,
+   "chain": [],
+   "inut": [],
+   "extra": [],
+   "comp": {
+    "freinage": 36,
+    "diagnostic": 30
+   },
+   "pay": 34,
+   "pourboire": 3,
+   "rep": 2.4,
+   "gain": 34,
+   "lignes": [
+    {
+     "id": "plaq_av",
+     "prix": 53.89
+    }
+   ]
+  },
+  {
+   "symp": "frott",
+   "mdl": "p208",
+   "titre": "mauvaise pièce : panne non réparée",
+   "opts": {
+    "done": [
+     "plaq_ar"
+    ]
+   },
+   "note": 1,
+   "facture": 0,
+   "pieces": 0,
+   "mainOeuvre": 0,
+   "nonResolu": true,
+   "chain": [],
+   "inut": [
+    "plaq_ar"
+   ],
+   "extra": [],
+   "comp": {},
+   "pay": 0,
+   "pourboire": 0,
+   "rep": -2.4,
+   "gain": 0,
+   "lignes": []
+  },
+  {
+   "symp": "plaq_metal",
+   "mdl": "p208",
+   "titre": "dégâts en chaîne laissés (disques)",
+   "opts": {
+    "done": [
+     "plaq_av"
+    ]
+   },
+   "note": 4,
+   "facture": 110.72,
+   "pieces": 53.89,
+   "mainOeuvre": 56.83,
+   "nonResolu": false,
+   "chain": [
+    "disq_av"
+   ],
+   "inut": [],
+   "extra": [],
+   "comp": {
+    "freinage": 36,
+    "diagnostic": 60
+   },
+   "pay": 31,
+   "pourboire": 0,
+   "rep": 1.2,
+   "gain": 31,
+   "lignes": [
+    {
+     "id": "plaq_av",
+     "prix": 53.89
+    }
+   ]
+  },
+  {
+   "symp": "plaq_metal",
+   "mdl": "p208",
+   "titre": "dégâts en chaîne réparés",
+   "opts": {
+    "done": [
+     "plaq_av",
+     "disq_av"
+    ]
+   },
+   "note": 5,
+   "facture": 304.45,
+   "pieces": 185.62,
+   "mainOeuvre": 118.83,
+   "nonResolu": false,
+   "chain": [],
+   "inut": [],
+   "extra": [
+    "disq_av"
+   ],
+   "comp": {
+    "freinage": 100,
+    "diagnostic": 60
+   },
+   "pay": 72,
+   "pourboire": 7,
+   "rep": 2.4,
+   "gain": 72,
+   "lignes": [
+    {
+     "id": "plaq_av",
+     "prix": 53.89
+    },
+    {
+     "id": "disq_av",
+     "prix": 131.73
+    }
+   ]
+  },
+  {
+   "symp": "voyant",
+   "mdl": "clio4",
+   "titre": "pièce invisible trouvée à la valise et inspectée",
+   "opts": {
+    "done": [
+     "alternateur"
+    ],
+    "comp": {
+     "diagnostic": 6
+    }
+   },
+   "note": 5,
+   "facture": 342.5,
+   "pieces": 234,
+   "mainOeuvre": 108.5,
+   "nonResolu": false,
+   "chain": [],
+   "inut": [],
+   "extra": [],
+   "comp": {
+    "electricite": 94,
+    "diagnostic": 102
+   },
+   "pay": 66,
+   "pourboire": 6,
+   "rep": 2.4,
+   "gain": 66,
+   "lignes": [
+    {
+     "id": "alternateur",
+     "prix": 234
+    }
+   ]
+  },
+  {
+   "symp": "turbo",
+   "mdl": "golf7",
+   "titre": "turbo changé, huile et filtre abîmés laissés",
+   "opts": {
+    "done": [
+     "turbo"
+    ]
+   },
+   "note": 3,
+   "facture": 1714.5,
+   "pieces": 1482,
+   "mainOeuvre": 232.5,
+   "nonResolu": false,
+   "chain": [
+    "huile",
+    "filtre_huile"
+   ],
+   "inut": [],
+   "extra": [],
+   "comp": {
+    "moteur": 206,
+    "diagnostic": 96
+   },
+   "pay": 128,
+   "pourboire": 0,
+   "rep": 0,
+   "gain": 128,
+   "lignes": [
+    {
+     "id": "turbo",
+     "prix": 1482
+    }
+   ]
+  }
+ ],
+ "essais": [
+  {
+   "symp": "frott",
+   "mdl": "clio4",
+   "situations": {
+    "frein": [
+     "Au freinage : grincement métallique aigu à l'avant, la pédale reste ferme."
+    ]
+   },
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. Garnitures à ras : le support métallique touche le disque. C'est le bruit entendu."
+  },
+  {
+   "symp": "plaq_metal",
+   "mdl": "clio4",
+   "situations": {
+    "frein": [
+     "Au freinage : grincement grave de métal contre métal, légère vibration dans le volant.",
+     "Le volant vibre au freinage."
+    ]
+   },
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. Plus aucune garniture : le métal frotte sur le disque."
+  },
+  {
+   "symp": "feu",
+   "mdl": "clio4",
+   "situations": {},
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. Le filament est coupé et le verre noirci."
+  },
+  {
+   "symp": "traces",
+   "mdl": "clio4",
+   "situations": {},
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. Gomme durcie et fendue : elle ne plaque plus sur la vitre."
+  },
+  {
+   "symp": "vibfrein",
+   "mdl": "clio4",
+   "situations": {
+    "frein": [
+     "Au freinage depuis une vitesse élevée : le volant tremble et la pédale pulse."
+    ]
+   },
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. Disques voilés et bleuis par la chauffe : épaisseur irrégulière."
+  },
+  {
+   "symp": "molle",
+   "mdl": "clio4",
+   "situations": {
+    "frein": [
+     "Au freinage : la pédale s'enfonce loin et devient spongieuse après quelques freinages."
+    ]
+   },
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. Liquide brun, chargé d'eau : il a bouilli. Le testeur d'humidité est dans le rouge."
+  },
+  {
+   "symp": "bosses",
+   "mdl": "clio4",
+   "situations": {
+    "bosses": [
+     "Sur les bosses : la voiture rebondit plusieurs fois et claque à l'avant."
+    ]
+   },
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. Tiges huileuses, fuite le long du corps : l'amortisseur est vide."
+  },
+  {
+   "symp": "amort_pneus",
+   "mdl": "clio4",
+   "situations": {
+    "vitesse": [
+     "À vitesse stabilisée : léger bruit de roulement sourd sur les pneus cuvetés."
+    ],
+    "virage": [
+     "La voiture manque d'adhérence dans les virages."
+    ],
+    "bosses": [
+     "Sur les bosses : rebonds multiples, roues qui sautillent."
+    ]
+   },
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. Tiges huileuses, effet « pogo » au test : les amortisseurs sont fatigués."
+  },
+  {
+   "symp": "pneus_us",
+   "mdl": "clio4",
+   "situations": {
+    "virage": [
+     "En virage : le train avant décroche vite, les pneus glissent."
+    ]
+   },
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. Témoins d'usure atteints, flancs craquelés."
+  },
+  {
+   "symp": "rotule",
+   "mdl": "clio4",
+   "situations": {
+    "virage": [
+     "En virage : claquement sec et direction imprécise."
+    ],
+    "bosses": [
+     "Sur les bosses : claquement métallique à l'avant."
+    ]
+   },
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. Soufflet déchiré, jeu au levier : la rotule bouge dans son logement."
+  },
+  {
+   "symp": "roulement",
+   "mdl": "clio4",
+   "situations": {
+    "vitesse": [
+     "À vitesse stabilisée : ronronnement qui monte avec la vitesse."
+    ],
+    "virage": [
+     "En virage : le bruit augmente d'un côté et diminue de l'autre."
+    ]
+   },
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. La roue bouge quand on la secoue, bruit de roulement à la main."
+  },
+  {
+   "symp": "cardan",
+   "mdl": "clio4",
+   "situations": {
+    "virage": [
+     "En braquant à fond sous accélération : claquement répété, au rythme des roues."
+    ]
+   },
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. Soufflet déchiré, graisse projetée autour, jeu dans le joint."
+  },
+  {
+   "symp": "huile_bruit",
+   "mdl": "clio4",
+   "situations": {
+    "ralenti": [
+     "Au ralenti : cliquetis léger dans la partie haute du moteur."
+    ]
+   },
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. Huile noire et pâteuse, jauge collante."
+  },
+  {
+   "symp": "reprise",
+   "mdl": "clio4",
+   "situations": {
+    "accel": [
+     "En accélérant : le moteur répond mollement, surtout à pleine charge."
+    ]
+   },
+   "codes": [
+    "P0101 : performance du débitmètre d'air (un filtre bouché fausse la mesure)."
+   ],
+   "inspection": "usure 95 % — hors d'usage. Filtre noir de poussière, plié, presque bouché."
+  },
+  {
+   "symp": "moisi",
+   "mdl": "clio4",
+   "situations": {},
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. Filtre gris et humide, feuilles et odeur de moisi."
+  },
+  {
+   "symp": "demarre",
+   "mdl": "clio4",
+   "situations": {
+    "demarrage": [
+     "Au démarrage : le démarreur tourne mollement et les phares faiblissent."
+    ]
+   },
+   "codes": [
+    "Tension à vide 11,4 V : batterie faible."
+   ],
+   "inspection": "rien d'anormal à l'œil nu : Bornes sulfatées (poudre blanche), la batterie s'effondre au test de charge. ; la valise de diagnostic le dira."
+  },
+  {
+   "symp": "sifflet",
+   "mdl": "clio4",
+   "situations": {
+    "demarrage": [
+     "Au démarrage, surtout à froid : un sifflement strident qui diminue ensuite."
+    ]
+   },
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. Courroie vitrifiée et craquelée, elle patine sur les poulies."
+  },
+  {
+   "symp": "voyant",
+   "mdl": "clio4",
+   "situations": {
+    "ralenti": [
+     "Moteur tournant : le voyant de charge s'allume et les phares faiblissent au ralenti."
+    ]
+   },
+   "codes": [
+    "P0562 : tension de charge insuffisante (11,9 V moteur tournant)."
+   ],
+   "inspection": "rien d'anormal à l'œil nu : Roulement bruyant, courroie propre : la charge ne remonte pas. ; la valise de diagnostic le dira."
+  },
+  {
+   "symp": "clic",
+   "mdl": "clio4",
+   "situations": {
+    "demarrage": [
+     "À la clé : un simple clic, mais les phares restent bien allumés."
+    ]
+   },
+   "codes": [
+    "Appel de courant anormal du démarreur."
+   ],
+   "inspection": "rien d'anormal à l'œil nu : Le solénoïde claque sans lancer le moteur : les charbons sont usés. ; la valise de diagnostic le dira."
+  },
+  {
+   "symp": "alt_batt",
+   "mdl": "clio4",
+   "situations": {
+    "demarrage": [
+     "Le démarreur tourne mollement.",
+     "Au démarrage : démarreur mou ; le voyant de charge reste allumé en roulant."
+    ]
+   },
+   "codes": [
+    "Tension à vide 11,4 V : batterie faible.",
+    "P0562 : tension de charge insuffisante (11,9 V moteur tournant)."
+   ],
+   "inspection": "rien d'anormal à l'œil nu : Tension 12,1 V moteur tournant : les diodes sont grillées, l'alternateur ne charge pas. ; la valise de diagnostic le dira."
+  },
+  {
+   "symp": "prechauf",
+   "mdl": "clio4",
+   "situations": {
+    "froid": [
+     "À froid : démarrage long, fumée blanche, voyant de préchauffage qui clignote."
+    ]
+   },
+   "codes": [
+    "P0380 : circuit des bougies de préchauffage défectueux.",
+    "P0671 : bougie de préchauffage du cylindre 1."
+   ],
+   "inspection": "usure 95 % — hors d'usage. Bougies de préchauffage coupées : la résistance ne chauffe plus (au contrôleur)."
+  },
+  {
+   "symp": "cale_froid",
+   "mdl": "clio4",
+   "situations": {
+    "froid": [
+     "À froid : le moteur tousse et fume noir (mélange trop riche)."
+    ],
+    "chaud": [
+     "Moteur chaud : le ventilateur tourne en permanence."
+    ]
+   },
+   "codes": [
+    "P0117 : signal de la sonde de température d'eau trop bas."
+   ],
+   "inspection": "rien d'anormal à l'œil nu : Connecteur oxydé : elle annonce −40 °C en permanence, le calculateur croit le moteur glacé. ; la valise de diagnostic le dira."
+  },
+  {
+   "symp": "acoups",
+   "mdl": "p208",
+   "situations": {
+    "accel": [
+     "En accélérant : à-coups et trous, surtout à mi-régime."
+    ]
+   },
+   "codes": [
+    "P0300 : ratés d'allumage détectés (plusieurs cylindres)."
+   ],
+   "inspection": "usure 95 % — hors d'usage. Électrodes usées et écartées, dépôt noir."
+  },
+  {
+   "symp": "rates_bobine",
+   "mdl": "p208",
+   "situations": {
+    "froid": [
+     "À froid : ratés et vibrations dans le volant."
+    ],
+    "accel": [
+     "En accélérant : trous, le voyant clignote."
+    ]
+   },
+   "codes": [
+    "P0302 : raté d'allumage, cylindre 2.",
+    "P0352 : circuit de la bobine d'allumage B."
+   ],
+   "inspection": "usure 95 % — hors d'usage. Isolant fissuré et traces d'étincelles : le courant fuit vers la masse."
+  },
+  {
+   "symp": "rates_longs",
+   "mdl": "p208",
+   "situations": {
+    "accel": [
+     "En accélérant : trous et manque de puissance, odeur d'essence brûlée.",
+     "La voiture s'essouffle en côte et sent l'œuf pourri."
+    ]
+   },
+   "codes": [
+    "P0300 : ratés d'allumage détectés (plusieurs cylindres).",
+    "P0420 : efficacité du catalyseur sous le seuil."
+   ],
+   "inspection": "usure 95 % — hors d'usage. Plusieurs bobines claquées : l'essence non brûlée part à l'échappement."
+  },
+  {
+   "symp": "froid",
+   "mdl": "clio4",
+   "situations": {
+    "ralenti": [
+     "Au ralenti : régime instable, odeur d'essence à l'échappement."
+    ]
+   },
+   "codes": [
+    "P0130 : circuit de la sonde lambda défectueux (banc 1).",
+    "P0133 : réponse lente de la sonde lambda."
+   ],
+   "inspection": "rien d'anormal à l'œil nu : Rien à voir à l'œil : une sonde s'encrasse sans se casser. ; la valise de diagnostic le dira."
+  },
+  {
+   "symp": "debitmetre",
+   "mdl": "clio4",
+   "situations": {
+    "ralenti": [
+     "Au ralenti : régime irrégulier."
+    ],
+    "accel": [
+     "En accélérant : creux et manque de reprise (mode dégradé)."
+    ]
+   },
+   "codes": [
+    "P0101 : performance du débitmètre d'air (plage de mesure).",
+    "P0401 : débit de recirculation des gaz (EGR) insuffisant (peut venir d'un débit d'air mal mesuré)."
+   ],
+   "inspection": "rien d'anormal à l'œil nu : Élément chaud encrassé : il mesure moins d'air qu'il n'en passe. ; la valise de diagnostic le dira."
+  },
+  {
+   "symp": "fumee",
+   "mdl": "clio4",
+   "situations": {
+    "ralenti": [
+     "Au ralenti : irrégulier, fumée noire à l'échappement."
+    ],
+    "accel": [
+     "En accélérant : fumée noire épaisse."
+    ]
+   },
+   "codes": [
+    "P0301 : raté de combustion, cylindre 1.",
+    "P0303 : raté de combustion, cylindre 3."
+   ],
+   "inspection": "rien d'anormal à l'œil nu : Rampe sèche, aucune fuite extérieure : les injecteurs fuient à l'intérieur. ; la valise de diagnostic le dira."
+  },
+  {
+   "symp": "inj_dilue",
+   "mdl": "clio4",
+   "situations": {
+    "ralenti": [
+     "Le moteur est bruyant : l'huile est épuisée.",
+     "Au ralenti : cliquetis net du cylindre noyé, fumée noire."
+    ]
+   },
+   "codes": [
+    "P0301 : raté de combustion, cylindre 1.",
+    "P0263 : déséquilibre de puissance du cylindre 1."
+   ],
+   "inspection": "rien d'anormal à l'œil nu : Un injecteur reste ouvert : le gazole coule dans le cylindre et passe dans l'huile. ; la valise de diagnostic le dira."
+  },
+  {
+   "symp": "gazole",
+   "mdl": "clio4",
+   "situations": {
+    "accel": [
+     "À pleine charge : à-coups, puis perte de puissance."
+    ]
+   },
+   "codes": [
+    "P0087 : pression de rampe de carburant trop basse."
+   ],
+   "inspection": "usure 95 % — hors d'usage. Cartouche noire et eau au fond du bocal."
+  },
+  {
+   "symp": "pompe_carb",
+   "mdl": "clio4",
+   "situations": {
+    "accel": [
+     "À pleine charge : le moteur s'étouffe."
+    ],
+    "chaud": [
+     "Moteur chaud : à-coups puis calage, sifflement vers l'arrière."
+    ]
+   },
+   "codes": [
+    "P0087 : pression de rampe de carburant trop basse.",
+    "P0171 : mélange trop pauvre (banc 1)."
+   ],
+   "inspection": "usure 95 % — hors d'usage. Pompe bruyante, crépine colmatée, débit faible au test."
+  },
+  {
+   "symp": "pmh",
+   "mdl": "clio4",
+   "situations": {
+    "demarrage": [
+     "Au redémarrage à chaud : le démarreur tourne mais le moteur ne prend pas."
+    ],
+    "chaud": [
+     "Moteur chaud : calage soudain, le compte-tours tombe à zéro."
+    ]
+   },
+   "codes": [
+    "P0335 : circuit du capteur de vilebrequin (PMH) défectueux."
+   ],
+   "inspection": "rien d'anormal à l'œil nu : Propre à l'œil, mais le signal disparaît à chaud (test à l'oscilloscope). ; la valise de diagnostic le dira."
+  },
+  {
+   "symp": "arbre",
+   "mdl": "clio4",
+   "situations": {
+    "demarrage": [
+     "Au démarrage : la rotation est longue avant que le moteur prenne."
+    ],
+    "accel": [
+     "En accélérant : à-coups et puissance limitée (mode dégradé)."
+    ]
+   },
+   "codes": [
+    "P0340 : circuit du capteur d'arbre à cames défectueux.",
+    "P0341 : performance du capteur d'arbre à cames."
+   ],
+   "inspection": "rien d'anormal à l'œil nu : Connecteur et capteur propres : le défaut est électrique. ; la valise de diagnostic le dira."
+  },
+  {
+   "symp": "egr",
+   "mdl": "clio4",
+   "situations": {
+    "ralenti": [
+     "Au ralenti : le moteur tremble et menace de caler."
+    ],
+    "accel": [
+     "Aux bas régimes : trou à l'accélération, fumée noire."
+    ]
+   },
+   "codes": [
+    "P0401 : débit de recirculation des gaz (EGR) insuffisant.",
+    "P0403 : circuit de commande de la vanne EGR.",
+    "P0101 : performance du débitmètre d'air (l'air mesuré est faussé par l'EGR)."
+   ],
+   "inspection": "usure 95 % — hors d'usage. Calamine noire et huileuse, clapet collé ouvert."
+  },
+  {
+   "symp": "fap",
+   "mdl": "clio4",
+   "situations": {
+    "accel": [
+     "En accélérant : la voiture se bride (mode dégradé), odeur âcre."
+    ],
+    "chaud": [
+     "Moteur chaud : ventilateur qui tourne après l'arrêt, régénération qui n'aboutit jamais."
+    ]
+   },
+   "codes": [
+    "P2002 : efficacité du filtre à particules sous le seuil (banc 1).",
+    "P2463 : accumulation de suie dans le filtre à particules."
+   ],
+   "inspection": "usure 95 % — hors d'usage. Filtre saturé de suie : contre-pression élevée, capteur de pression différentielle correct."
+  },
+  {
+   "symp": "turbo",
+   "mdl": "clio4",
+   "situations": {
+    "ralenti": [
+     "Le moteur est bruyant : l'huile est épuisée."
+    ],
+    "accel": [
+     "En accélérant : sifflement de sirène, pas de poussée, fumée bleutée."
+    ],
+    "vitesse": [
+     "À vitesse stabilisée : la puissance s'effondre dès qu'on appuie."
+    ]
+   },
+   "codes": [
+    "P0299 : pression de suralimentation insuffisante."
+   ],
+   "inspection": "usure 95 % — hors d'usage. Jeu excessif de l'arbre de turbine, huile dans les conduits d'admission."
+  },
+  {
+   "symp": "cata",
+   "mdl": "clio4",
+   "situations": {
+    "ralenti": [
+     "Au ralenti : cliquetis sous le plancher."
+    ],
+    "accel": [
+     "En côte : puissance limitée, odeur d'œuf pourri."
+    ]
+   },
+   "codes": [
+    "P0420 : efficacité du catalyseur sous le seuil (banc 1).",
+    "P0136 : circuit de la sonde lambda aval défectueux (souvent une conséquence du catalyseur)."
+   ],
+   "inspection": "usure 95 % — hors d'usage. Céramique brisée : ça cliquette quand on tape sur le boîtier."
+  },
+  {
+   "symp": "surchauffe",
+   "mdl": "clio4",
+   "situations": {
+    "chaud": [
+     "Moteur chaud : l'aiguille de température monte jusqu'au rouge."
+    ]
+   },
+   "codes": [
+    "P0217 : surchauffe du moteur détectée."
+   ],
+   "inspection": "usure 95 % — hors d'usage. Boîtier suintant, clapet resté fermé : la durite du bas reste froide."
+  },
+  {
+   "symp": "surchauffe_grave",
+   "mdl": "clio4",
+   "situations": {
+    "chaud": [
+     "Moteur chaud : fumée blanche sucrée, la température grimpe.",
+     "Fumée blanche épaisse et surchauffe moteur chaud."
+    ]
+   },
+   "codes": [
+    "P0217 : surchauffe du moteur détectée."
+   ],
+   "inspection": "usure 95 % — hors d'usage. Clapet resté fermé : c'est lui qui a causé la surchauffe."
+  },
+  {
+   "symp": "thermo_ouvert",
+   "mdl": "clio4",
+   "situations": {
+    "froid": [
+     "À froid : la température reste basse très longtemps."
+    ],
+    "chaud": [
+     "Même après vingt minutes : l'aiguille n'atteint pas 90 °C."
+    ]
+   },
+   "codes": [
+    "P0128 : température du liquide de refroidissement sous le seuil de régulation."
+   ],
+   "inspection": "usure 95 % — hors d'usage. Clapet bloqué ouvert : le liquide passe toujours par le radiateur."
+  },
+  {
+   "symp": "culasse",
+   "mdl": "clio4",
+   "situations": {
+    "ralenti": [
+     "Au ralenti : léger tremblement et vapeur."
+    ],
+    "chaud": [
+     "Moteur chaud : fumée blanche sucrée à l'échappement, température qui grimpe."
+    ]
+   },
+   "codes": [
+    "P0217 : surchauffe du moteur détectée."
+   ],
+   "inspection": "usure 95 % — hors d'usage. Huile laiteuse (mayonnaise) sous le bouchon, bulles dans le vase : le joint est percé."
+  },
+  {
+   "symp": "pompe_eau",
+   "mdl": "clio4",
+   "situations": {
+    "demarrage": [
+     "Un sifflement strident au démarrage."
+    ],
+    "ralenti": [
+     "Au ralenti : léger grondement de roulement côté courroie."
+    ],
+    "chaud": [
+     "Moteur chaud : sifflement et odeur sucrée sous le capot."
+    ]
+   },
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. Trace rose séchée sous l'orifice témoin de la pompe, jeu dans la poulie."
+  },
+  {
+   "symp": "radiateur",
+   "mdl": "clio4",
+   "situations": {
+    "chaud": [
+     "Moteur chaud, en côte : la température monte, odeur sucrée."
+    ]
+   },
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. Suintement rose aux boîtes à eau, ailettes noyées de liquide."
+  },
+  {
+   "symp": "durite",
+   "mdl": "clio4",
+   "situations": {
+    "chaud": [
+     "Moteur chaud : vapeur et odeur sucrée au premier arrêt."
+    ]
+   },
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. Durite gonflée et craquelée, goutte au collier : c'est le point de fuite."
+  },
+  {
+   "symp": "ventilo",
+   "mdl": "clio4",
+   "situations": {
+    "ralenti": [
+     "À l'arrêt, moteur chaud : la température monte, le ventilateur reste immobile."
+    ],
+    "vitesse": [
+     "À vitesse stabilisée : la température redescend."
+    ]
+   },
+   "codes": [
+    "P0480 : circuit de commande du ventilateur de refroidissement."
+   ],
+   "inspection": "usure 95 % — hors d'usage. Hélice calée à la main, connecteur noirci : il ne tourne jamais."
+  },
+  {
+   "symp": "claque",
+   "mdl": "clio4",
+   "situations": {
+    "ralenti": [
+     "Au ralenti : claquement irrégulier côté distribution."
+    ]
+   },
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. Dents usées, galet qui accroche : risque de rupture."
+  },
+  {
+   "symp": "distri_cassee",
+   "mdl": "clio4",
+   "situations": {
+    "demarrage": [
+     "Au démarrage : le démarreur tourne à vide, trop vite, sans aucune compression."
+    ],
+    "chaud": [
+     "Fumée blanche épaisse et surchauffe moteur chaud."
+    ]
+   },
+   "codes": [
+    "P0016 : corrélation vilebrequin et arbre à cames (banc 1).",
+    "P0217 : surchauffe du moteur détectée."
+   ],
+   "inspection": "usure 95 % — hors d'usage. Courroie rompue : le vilebrequin et l'arbre à cames ne sont plus synchronisés."
+  },
+  {
+   "symp": "joint_cc",
+   "mdl": "p208",
+   "situations": {
+    "ralenti": [
+     "À l'arrêt, moteur chaud : odeur d'huile brûlée."
+    ],
+    "accel": [
+     "Le moteur a des à-coups en accélérant.",
+     "En accélérant : ratés légers."
+    ]
+   },
+   "codes": [
+    "P0301 : raté d'allumage, cylindre 1."
+   ],
+   "inspection": "usure 95 % — hors d'usage. Huile suintante sur le haut du moteur : le joint de cache-culbuteurs est dur et fendu."
+  },
+  {
+   "symp": "joint_spi",
+   "mdl": "clio4",
+   "situations": {
+    "demarrage": [
+     "Un sifflement strident au démarrage."
+    ],
+    "ralenti": [
+     "À l'arrêt : odeur d'huile chaude du côté de la courroie."
+    ]
+   },
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. L'huile coule derrière la poulie de vilebrequin : le joint spi est durci."
+  },
+  {
+   "symp": "patine",
+   "mdl": "clio4",
+   "situations": {
+    "accel": [
+     "En accélérant : le régime monte sans que la voiture avance, odeur de brûlé."
+    ]
+   },
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. Friction brûlée, disque fendu ; la pédale accroche très haut."
+  },
+  {
+   "symp": "bimasse",
+   "mdl": "clio4",
+   "situations": {
+    "demarrage": [
+     "À l'arrêt du moteur : grosse secousse."
+    ],
+    "ralenti": [
+     "Au ralenti : claquement sourd régulier, vibrations dans le plancher."
+    ],
+    "accel": [
+     "Le moteur monte dans les tours sans accélérer : l'embrayage patine."
+    ]
+   },
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. Jeu angulaire excessif entre les deux masses, graisse rejetée."
+  },
+  {
+   "symp": "craque",
+   "mdl": "clio4",
+   "situations": {
+    "froid": [
+     "À froid : craquement net en passant la deuxième, qui disparaît quand la boîte chauffe."
+    ]
+   },
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. Huile sombre, odeur de brûlé, limaille fine sur l'aimant du bouchon : les synchros travaillent à sec."
+  },
+  {
+   "symp": "dur",
+   "mdl": "clio4",
+   "situations": {
+    "vitesse": [
+     "À l'arrêt, moteur tournant : le levier se balade dans toutes les positions et la marche arrière résiste."
+    ]
+   },
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. Gaine fendue et embout ovalisé : le levier a du jeu avant que la boîte réagisse."
+  },
+  {
+   "symp": "acoups_auto",
+   "mdl": "p3008",
+   "situations": {
+    "accel": [
+     "En accélérant : les rapports passent avec un à-coup, parfois avec un glissement.",
+     "La boîte automatique a des à-coups au passage des rapports."
+    ],
+    "chaud": [
+     "À chaud : à-coups plus marqués, rétrogradages brutaux."
+    ]
+   },
+   "codes": [
+    "P0741 : embrayage de pontage du convertisseur de couple, performance."
+   ],
+   "inspection": "usure 95 % — hors d'usage. Huile brune, brûlée, avec des particules de garniture : à vidanger."
+  },
+  {
+   "symp": "acoups_dct",
+   "mdl": "tiguan2",
+   "situations": {
+    "ralenti": [
+     "En manœuvre : à-coups au moment où l'embrayage se ferme, voiture qui broute."
+    ]
+   },
+   "codes": [
+    "P0841 : capteur de pression hydraulique de boîte, plage de mesure."
+   ],
+   "inspection": "usure 95 % — hors d'usage. Huile oxydée et chargée de poussière d'embrayage : elle ne protège plus les lamelles."
+  },
+  {
+   "symp": "clong",
+   "mdl": "clio4",
+   "situations": {
+    "ralenti": [
+     "Au ralenti, vitesse enclenchée : vibrations dans le levier."
+    ],
+    "accel": [
+     "En lâchant puis en reprenant l'accélérateur : un « clong » sourd venu du plancher."
+    ]
+   },
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. Bloc de caoutchouc déchiré : la boîte monte et tape contre le berceau à chaque variation de couple."
+  },
+  {
+   "symp": "fuite_boite",
+   "mdl": "clio4",
+   "situations": {
+    "ralenti": [
+     "À l'arrêt : une goutte d'huile se forme sous la sortie de boîte."
+    ]
+   },
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. Huile suintante autour de la sortie de cardan : la lèvre du joint est durcie."
+  },
+  {
+   "symp": "graisse",
+   "mdl": "clio4",
+   "situations": {
+    "virage": [
+     "En braquant : petit claquement sec, qui n'existe pas en ligne droite."
+    ]
+   },
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. Soufflet fendu, graisse projetée sur le dessous : le joint prend la poussière."
+  },
+  {
+   "symp": "bruit_boite",
+   "mdl": "clio4",
+   "situations": {
+    "ralenti": [
+     "Des gouttes d'huile tombent sous la boîte, et le niveau baisse."
+    ],
+    "vitesse": [
+     "À vitesse stabilisée : sifflement qui monte avec le régime, plus net au point mort pédale enfoncée."
+    ]
+   },
+   "codes": [],
+   "inspection": "usure 95 % — hors d'usage. Huile très diluée et grise : un roulement de boîte s'use, de la limaille brille dans le bouchon."
+  }
+ ]
+}
