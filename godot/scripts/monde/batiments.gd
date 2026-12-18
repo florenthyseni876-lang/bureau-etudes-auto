@@ -1,0 +1,230 @@
+class_name Batiments
+extends RefCounted
+## Construction des bâtiments de la ville en peu d'appels de rendu (js/45b : building, roofFlat, gable, randomBuilding).
+## Les murs de tous les bâtiments d'un quartier (case de 150 m) vont dans un seul maillage au matériau de façade
+## (fenêtres, vitrines et briques sont dessinées par facade.gdshader) ; les toits à deux pans dans un second maillage.
+## Les détails en relief (corniches, socles, auvents, portes) partagent le même matériau (style 5 : uni).
+
+const TAILLE_QUARTIER := 150.0
+const ENDUIT := 0
+const BRIQUE := 1
+const PIERRE := 2
+const BUREAUX := 3
+const BETON := 4
+const UNI := 5
+
+## js/45b : TINTS (teintes par matière).
+const TEINTES := {
+	ENDUIT: [0xf0e2c4, 0xe8cfa8, 0xf2d8d0, 0xd8e4ec, 0xdde8d0, 0xf4ecd8, 0xe6c8a0, 0xefe0e8],
+	BRIQUE: [0xffffff, 0xf0e0d8, 0xd8c8c0, 0xe8d0c0],
+	PIERRE: [0xffffff, 0xf4eee4, 0xe6e0d4],
+}
+
+var _murs := {}      ## Vector2i (quartier) → SurfaceTool des façades
+var _toits := {}     ## Vector2i → SurfaceTool des toits à deux pans
+var materiau_facade: ShaderMaterial
+var materiau_tuiles: StandardMaterial3D
+
+
+func _init() -> void:
+	materiau_facade = ShaderMaterial.new()
+	materiau_facade.shader = preload("res://scripts/monde/facade.gdshader")
+	materiau_tuiles = StandardMaterial3D.new()
+	materiau_tuiles.vertex_color_use_as_albedo = true
+	materiau_tuiles.albedo_texture = _texture_tuiles()
+	materiau_tuiles.roughness = 0.85
+	materiau_tuiles.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+
+
+func _st(table: Dictionary, x: float, z: float) -> SurfaceTool:
+	var cle := Vector2i(floori(x / TAILLE_QUARTIER), floori(z / TAILLE_QUARTIER))
+	if not table.has(cle):
+		var st := SurfaceTool.new()
+		st.begin(Mesh.PRIMITIVE_TRIANGLES)
+		table[cle] = st
+	return table[cle]
+
+
+## Une boîte de façade alignée sur les axes : chaque face verticale reçoit ses coordonnées de fenêtres.
+## `hauteur_bat` = hauteur totale du bâtiment (pour les corniches), `style`, `boutique` (vitrines au rez-de-chaussée).
+func boite(centre: Vector3, taille: Vector3, teinte: Color, hauteur_bat: float, style: int, boutique: bool = false, pas: float = 3.0) -> void:
+	var st := _st(_murs, centre.x, centre.z)
+	var c := teinte
+	c.a = hauteur_bat / 100.0
+	var code := float(style * 10 + (1 if boutique else 0))
+	var h := taille * 0.5
+	# faces : normale, axe u (le long de la façade), axe v (vertical)
+	var faces := [
+		[Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0)],
+		[Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0)],
+		[Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0)],
+		[Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(0, 1, 0)],
+		[Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)],
+		[Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1)],
+	]
+	for f: Array in faces:
+		var n: Vector3 = f[0]
+		var tu: Vector3 = f[1]
+		var tv: Vector3 = f[2]
+		var cf := centre + n * (h * n.abs()).length()
+		var du := tu * (h * tu.abs()).length()
+		var dv := tv * (h * tv.abs()).length()
+		var lu := du.length() * 2.0
+		var lv := dv.length() * 2.0
+		var nb := maxi(1, floori((lu - 1.4) / pas))
+		var utile := nb * pas
+		var decalage := (lu - utile) * 0.5
+		var p := [cf - du - dv, cf + du - dv, cf + du + dv, cf - du + dv]
+		var uv := [Vector2(-decalage, lv), Vector2(lu - decalage, lv), Vector2(lu - decalage, 0), Vector2(-decalage, 0)]
+		for i: int in [0, 2, 1, 0, 3, 2]:
+			st.set_color(c)
+			st.set_normal(n)
+			st.set_uv(uv[i])
+			st.set_uv2(Vector2(code, utile))
+			st.add_vertex(p[i])
+
+
+## Détail en relief, couleur unie (corniche, socle, auvent, cadre de porte, bandeau).
+func uni(centre: Vector3, taille: Vector3, couleur: Color) -> void:
+	boite(centre, taille, couleur, 100.0, UNI)
+
+
+## Toit à deux pans (js/45b : gable) : faîtage le long de x si `faitage_x`, pignons triangulaires.
+func toit_deux_pans(cx: float, cz: float, w: float, d: float, hh: float, faitage_x: bool, teinte_toit: Color, teinte_mur: Color, rh: float = -1.0) -> void:
+	var st := _st(_toits, cx, cz)
+	var a := w if faitage_x else d       # longueur le long du faîtage
+	var b := d if faitage_x else w       # largeur en travers
+	var debord := 0.55
+	if rh < 0.0:
+		rh = minf(a, b) * 0.3
+	var hb := b * 0.5 + debord
+	var ww := a * 0.5 + debord
+	var P := func(u: float, y: float, v: float) -> Vector3:
+		return Vector3(cx + u, y, cz + v) if faitage_x else Vector3(cx + v, y, cz + u)
+	for s: float in [-1.0, 1.0]:
+		var q := [P.call(-ww, hh - 0.12, s * hb), P.call(ww, hh - 0.12, s * hb), P.call(ww, hh + rh, 0.0), P.call(-ww, hh + rh, 0.0)]
+		var n := ((q[1] - q[0]) as Vector3).cross((q[3] - q[0]) as Vector3).normalized()
+		if n.y < 0.0:
+			n = -n
+		var pente := Vector2(hb, rh).length()
+		var uv := [Vector2(0, pente), Vector2(a + 2 * debord, pente), Vector2(a + 2 * debord, 0), Vector2(0, 0)]
+		var ordre: Array = [0, 2, 1, 0, 3, 2]
+		if ((q[1] - q[0]) as Vector3).cross((q[2] - q[0]) as Vector3).dot(n) < 0.0:
+			ordre = [0, 1, 2, 0, 2, 3]
+		for i: int in ordre:
+			st.set_color(teinte_toit)
+			st.set_normal(n)
+			st.set_uv(uv[i] * 0.5)
+			st.add_vertex(q[i])
+	# pignons (dans le matériau des façades, couleur unie du mur)
+	var hpig := rh * (b * 0.5) / hb
+	for s: float in [-1.0, 1.0]:
+		var p0: Vector3 = P.call(s * a * 0.5, hh, -b * 0.5)
+		var p1: Vector3 = P.call(s * a * 0.5, hh, b * 0.5)
+		var p2: Vector3 = P.call(s * a * 0.5, hh + hpig, 0.0)
+		var n: Vector3 = (Vector3(s, 0, 0) if faitage_x else Vector3(0, 0, s))
+		var stm := _st(_murs, cx, cz)
+		var c := teinte_mur
+		c.a = 1.0
+		# face avant : sens horaire vu de l'extérieur (produit vectoriel opposé à la normale), comme Outils3D.st_boite
+		var tri := [p0, p2, p1] if ((p1 - p0).cross(p2 - p0)).dot(n) > 0.0 else [p0, p1, p2]
+		for p: Vector3 in tri:
+			stm.set_color(c)
+			stm.set_normal(n)
+			stm.set_uv(Vector2.ZERO)
+			stm.set_uv2(Vector2(UNI * 10, 1.0))
+			stm.add_vertex(p)
+	# faîtage
+	var rg := Vector3(a + debord * 2.0 + 0.1, 0.16, 0.3) if faitage_x else Vector3(0.3, 0.16, a + debord * 2.0 + 0.1)
+	uni(Vector3(cx, hh + rh + 0.04, cz), rg, teinte_toit * 0.75)
+
+
+## Bâtiment complet (js/45b : building) : murs, socle, corniche, acrotère ou toit à deux pans, porte et auvent.
+## o : {x, z, w, d, H, devant ("N", "S", "E", "W"), style, teinte, boutique, toit ("plat" ou "pans"), teinte_toit, rh, pas}
+func batiment(o: Dictionary) -> void:
+	var cx := float(o.x)
+	var cz := float(o.z)
+	var w := float(o.w)
+	var d := float(o.d)
+	var hh := float(o.H)
+	var style := int(o.get("style", ENDUIT))
+	var teinte: Color = o.get("teinte", Color(0.9, 0.86, 0.78))
+	var boutique := bool(o.get("boutique", false))
+	var pas := float(o.get("pas", 5.0 if style == BETON else 3.0))
+	boite(Vector3(cx, hh * 0.5, cz), Vector3(w, hh, d), teinte, hh, style, boutique, pas)
+	# socle et corniche en relief
+	uni(Vector3(cx, 0.3, cz), Vector3(w + 0.14, 0.6, d + 0.14), o.get("socle", Color(0.55, 0.54, 0.52)))
+	var corniche: Color = o.get("corniche", Color(0.86, 0.84, 0.8))
+	if o.get("toit", "plat") == "pans":
+		uni(Vector3(cx, hh - 0.11, cz), Vector3(w + 0.3, 0.22, d + 0.3), corniche)
+		toit_deux_pans(cx, cz, w, d, hh, bool(o.get("faitage_x", w >= d)), o.get("teinte_toit", Color(0.72, 0.36, 0.28)), teinte, float(o.get("rh", -1.0)))
+	else:
+		var ac: Color = o.get("acrotere", teinte * 0.9)
+		for s: float in [-1.0, 1.0]:
+			uni(Vector3(cx, hh + 0.25, cz + s * (d * 0.5 - 0.02)), Vector3(w + 0.2, 0.5, 0.24), ac)
+			uni(Vector3(cx + s * (w * 0.5 - 0.02), hh + 0.25, cz), Vector3(0.24, 0.5, d - 0.2), ac)
+		uni(Vector3(cx, hh + 0.53, cz), Vector3(w + 0.34, 0.07, d + 0.34), corniche)
+	# porte : encadrement et auvent sur la façade avant (les vitrines ont leur propre devanture)
+	if o.has("devant") and not boutique and bool(o.get("porte", true)):
+		var n := _normale(o.devant)
+		var f := Vector3(cx, 0, cz) + n * (absf(n.x) * w * 0.5 + absf(n.z) * d * 0.5)
+		var t := Vector3(absf(n.z), 0, absf(n.x))
+		var porte: Color = o.get("couleur_porte", Color(0.3, 0.22, 0.16))
+		uni(f + n * 0.05 + Vector3(0, 1.2, 0), t * 1.5 + Vector3(0, 2.4, 0) + n.abs() * 0.1, porte)
+		uni(f + n * 0.06 + Vector3(0, 2.5, 0), t * 1.8 + Vector3(0, 0.16, 0) + n.abs() * 0.14, Color(0.85, 0.84, 0.8))
+		uni(f + n * 0.5 + Vector3(0, 2.75, 0), t * 2.2 + Vector3(0, 0.1, 0) + n.abs() * 1.0, o.get("auvent", Color(0.3, 0.32, 0.34)))
+		uni(f + n * 0.3 + Vector3(0, 0.08, 0), t * 2.0 + Vector3(0, 0.16, 0) + n.abs() * 0.6, Color(0.7, 0.69, 0.66))
+	elif o.has("devant") and boutique:
+		# devanture : auvent de toile au-dessus des vitrines
+		var n := _normale(o.devant)
+		var f := Vector3(cx, 0, cz) + n * (absf(n.x) * w * 0.5 + absf(n.z) * d * 0.5)
+		var t := Vector3(absf(n.z), 0, absf(n.x))
+		var l := (w if absf(n.z) > 0.5 else d) - 1.0
+		uni(f + n * 0.7 + Vector3(0, 3.0, 0), t * l + Vector3(0, 0.08, 0) + n.abs() * 1.4, o.get("auvent", Color(0.55, 0.16, 0.12)))
+
+
+static func _normale(cote: String) -> Vector3:
+	match cote:
+		"N":
+			return Vector3(0, 0, -1)
+		"S":
+			return Vector3(0, 0, 1)
+		"W":
+			return Vector3(-1, 0, 0)
+	return Vector3(1, 0, 0)
+
+
+## Ajoute les maillages (un par quartier et par matériau) sous `parent` ; renvoie le nombre de maillages.
+func terminer(parent: Node3D) -> int:
+	var nb := 0
+	for table: Dictionary in [_murs, _toits]:
+		for cle: Vector2i in table:
+			var st: SurfaceTool = table[cle]
+			var mi := MeshInstance3D.new()
+			mi.name = ("Facades_%d_%d" if table == _murs else "Toits_%d_%d") % [cle.x, cle.y]
+			mi.mesh = st.commit()
+			mi.material_override = materiau_facade if table == _murs else materiau_tuiles
+			parent.add_child(mi)
+			nb += 1
+	_murs.clear()
+	_toits.clear()
+	return nb
+
+
+## Petite texture de tuiles mécaniques (rangs ondulés), générée en code.
+static func _texture_tuiles() -> ImageTexture:
+	var n := 64
+	var img := Image.create(n, n, false, Image.FORMAT_RGB8)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 31
+	for y in n:
+		for x in n:
+			var rang := y / 16
+			var fy := float(y % 16) / 16.0
+			var fx := fmod(float(x) / 10.67 + (0.5 if rang % 2 == 1 else 0.0), 1.0)
+			var v := 0.78 + 0.12 * sin(fx * PI) - 0.25 * fy + rng.randf() * 0.06
+			if fy > 0.88:
+				v *= 0.55
+			img.set_pixel(x, y, Color(v, v, v))
+	img.generate_mipmaps()
+	return ImageTexture.create_from_image(img)

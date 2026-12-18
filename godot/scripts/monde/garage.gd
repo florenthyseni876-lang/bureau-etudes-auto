@@ -1,385 +1,473 @@
 class_name Garage
 extends Node3D
-## Le Garage du Coin : bâtiment (murs, toit, grande porte sur la rue), enseigne, éclairage intérieur.
-## L'aménagement (pont élévateur, comptoir, établi) est ajouté par `amenager()` (jalon 2).
-## Coordonnées dans le monde (le nœud reste à l'origine) : emprise Ville.GARAGE.
+## Un garage de la ville (js/40 : zones garage1..7, tune1..2 ; js/45c : bâtiment et intérieur ; js/45g : équipements) :
+## murs, toit, une porte sectionnelle devant chaque pont, porte piétonne près de l'accueil, enseigne, éclairage, ponts
+## élévateurs (PontElevateur), établi, étagère, comptoir et équipements (GarageAmenagement), dans le style du garage.
+##
+## Repère local : origine au milieu de la façade (Monde.zone(id).entree), +z de la porte vers le fond, x le long de la
+## façade. Les portes au sud sont tournées de π ; le repère web (Monde.loc) y est en miroir : u = su × x.
+##
+## Écart volontaire à la version web (plus jouable) : la version web n'a qu'une porte de 4,6 m au milieu et pose les
+## voitures des clients directement sur les ponts ; ici chaque pont a sa porte, on y entre en voiture.
+##
+## ═══ API pour les autres domaines (atelier, carrière, employés…) ═══
+##   Garage.de_zone(id) -> Garage, zone_id, pont (le premier), ponts, cour (Rect2 x/z), place_client_garee et
+##   cap_client_gare, depart_client et cap_depart_client, chemin_arrivee(), chemin_depart(depuis), attente_client,
+##   chemin_vers_pont(i), approche_pont(i), comptoir (point d'interaction de l'accueil), place_client, etagere,
+##   etabli, rangement_bac, contient(p), regler_jour(jour, qualite, camera).
 
-const HAUTEUR := 5.2
+## Pont principal du Garage du Coin et cap d'une voiture posée sur un pont du Garage du Coin (elle entre vers +z).
+const CENTRE_PONT := Vector3(-77.2, 0.0, 20.4)
+const CAP_PONT := 0.0
 const EPAISSEUR := 0.3
-## Grande porte (côté rue, mur sud) : de x = 24,5 à 33,5.
-const PORTE_X0 := 24.5
-const PORTE_X1 := 33.5
-const PORTE_H := 4.2
-## Fenêtres du bureau (façade, à droite de la porte) : intervalles en x, de FEN_Y0 à FEN_Y1 en hauteur.
-const FENETRES: Array[Vector2] = [Vector2(35.8, 38.8), Vector2(40.3, 43.3)]
-const FEN_Y0 := 1.0
-const FEN_Y1 := 2.6
+const PORTE_H := 3.8               ## hauteur des portes sectionnelles
+const LARGEUR_PORTE := 3.6
+const DISTANCE_INTERIEUR := 75.0   ## l'intérieur n'est dessiné qu'à moins de 75 m
 
-## Centre du pont élévateur (aire marquée en jaune) ; la voiture y entre nez vers le fond (cap π).
-const CENTRE_PONT := Vector3(28.2, 0.0, -26.2)
-## Comptoir d'accueil (bureau, à droite de la porte) : le client se tient côté porte.
-const COMPTOIR := Vector3(40.5, 0.0, -21.0)
-
-## ═══ API d'accès pour les autres domaines (atelier, carrière, employés…) ═══
-## Cap d'une voiture posée sur le pont principal (elle entre nez vers le fond du garage).
-const CAP_PONT := PI
-
-## Garages présents dans la scène, par identifiant de zone (voir Garage.de_zone).
+## Garages présents dans la scène, par identifiant de zone.
 static var par_zone := {}
 
-var zone_id := "garage1"           ## identifiant de la zone (Monde.zone(id)) : garage1 = Garage du Coin
+var zone_id := "garage1"
+var zone: Dictionary
+var style: Dictionary
+var largeur := 26.0                ## le long de la façade
+var profondeur := 20.0             ## de la porte au fond
+var hauteur := 5.4
+var hx := 13.0
+var su := 1.0                      ## repère web : u = su × x local
+
 var lumieres: Array[Light3D] = []
-var pont: PontElevateur            ## pont principal (le premier de `ponts`)
+var jour_portes: Array[SpotLight3D] = []
+var pont: PontElevateur
 var ponts: Array[PontElevateur] = []
-## Cour devant le garage (x, z) : la voiture du client y attend avant et après le travail.
+var comptoir: Node3D               ## point d'interaction du comptoir (dessus du comptoir)
+var place_client: Vector3          ## où le client se tient devant le comptoir
+var etagere: Node3D                ## étagère des pièces (point d'interaction)
+var etabli: Node3D                 ## établi (point d'interaction)
+var rangement_bac: Node3D          ## emplacement du bac de vidange quand on ne s'en sert pas
+var horloge_h: Node3D
+var horloge_m: Node3D
+var interieur := Rect2()           ## zone intérieure (x, z monde) : ambiance étouffée, lumières
 var cour := Rect2()
-## Où la voiture du client se gare dans la cour, et son cap.
 var place_client_garee := Vector3.ZERO
 var cap_client_gare := 0.0
-## Où la voiture d'un client apparaît (dans la rue, à distance) et son cap de départ.
 var depart_client := Vector3.ZERO
 var cap_depart_client := 0.0
-## Où le client attend pendant le travail (salle d'attente).
 var attente_client := Vector3.ZERO
-var comptoir: Node3D           ## point d'interaction du comptoir (dessus du comptoir)
-var place_client: Vector3      ## où le client attend devant le comptoir
-var etagere: Node3D            ## étagère des fournitures (huile, filtres)
-var rangement_bac: Node3D      ## emplacement du bac de vidange quand on ne s'en sert pas
-var interieur := Rect2()           ## zone intérieure (x, z) : ambiance étouffée, lumières
+var portes_u: Array[float] = []    ## milieu de chaque porte de pont (u web)
+var porte_pietonne_u := 0.0
 var mat_mur: ShaderMaterial
 var mat_sol: ShaderMaterial
-var jour_porte: SpotLight3D       ## lumière du jour qui entre par la grande porte
-var horloge_h: Node3D             ## aiguilles de l'horloge murale (heure du jeu)
-var horloge_m: Node3D
+var mat_fenetre: StandardMaterial3D
+var _dedans: Node3D                ## tout ce qui n'est visible que de près
+var _ombres_interieur: Array[GeometryInstance3D] = []   ## maillages de l'intérieur : ombres seulement de près
+var _ombres_actives := true
+var _rue := {}                     ## rue devant la porte : {axe, cote (+1/−1 : côté de la façade), sens (+1/−1 : sens de la voie)}
 
 
 func _ready() -> void:
+	zone = Monde.zone(zone_id)
+	if zone.is_empty():
+		push_error("Garage : zone inconnue « %s »" % zone_id)
+		return
+	style = GarageStyles.de(zone_id)
 	par_zone[zone_id] = self
+	largeur = float(zone.w)
+	profondeur = float(zone.d)
+	hauteur = float(zone.H)
+	hx = largeur * 0.5
+	var n: Vector2 = zone.n
+	var e: Vector2 = zone.entree
+	position = Vector3(e.x, 0.0, e.y)
+	rotation.y = atan2(n.x, n.y)
+	su = 1.0 if n.y > 0.0 else -1.0
+	interieur = Monde.emprise(zone).grow(-EPAISSEUR)
+	for p: Dictionary in zone.ponts:
+		portes_u.append(float(p.u))
+	porte_pietonne_u = hx - 1.4
+	_materiaux()
+	_dedans = Node3D.new()
+	_dedans.name = "Interieur"
+	add_child(_dedans)
+	_batiment()
+	_facade()
+	_eclairage()
+	GarageAmenagement.new(self).amenager()
 	_api_positions()
-	var r := Ville.GARAGE
-	interieur = Rect2(r.position + Vector2(EPAISSEUR, EPAISSEUR), r.size - Vector2(EPAISSEUR, EPAISSEUR) * 2.0)
-	# matériaux procéduraux : béton taché d'huile au sol, carrelage et peinture aux murs
+	# tout ce qui est dedans n'est dessiné que de près ; puis un maillage par matériau (ponts et horloge à part)
+	for mi: Node in _dedans.find_children("*", "GeometryInstance3D", true, false):
+		var gi := mi as GeometryInstance3D
+		if gi.visibility_range_end == 0.0:
+			gi.visibility_range_end = DISTANCE_INTERIEUR
+	for p in ponts:
+		for gi: Node in p.find_children("*", "GeometryInstance3D", true, false):
+			(gi as GeometryInstance3D).visibility_range_end = DISTANCE_INTERIEUR
+	var garder: Array = [horloge_h, horloge_m]
+	garder.append_array(ponts)
+	Outils3D.fusionner(self, garder)
+	for gi: Node in find_children("*", "GeometryInstance3D", true, false):
+		if (gi as GeometryInstance3D).visibility_range_end == DISTANCE_INTERIEUR:
+			_ombres_interieur.append(gi)
+	_regler_ombres_interieur(false)
+
+
+# ═══════════ Repère ═══════════
+
+## Position locale d'un point du repère web (u, v), à la hauteur y.
+func L(u: float, v: float, y: float = 0.0) -> Vector3:
+	return Vector3(su * u, y, v)
+
+
+## Position monde d'un point du repère web (u, v).
+func W(u: float, v: float, y: float = 0.0) -> Vector3:
+	return to_global(L(u, v, y))
+
+
+## Rotation locale (y) d'un objet dont la face avant (+z) regarde : "porte" (vers −v), "fond" (+v), "u+" ou "u-".
+func rot(face: String) -> float:
+	match face:
+		"porte":
+			return PI
+		"fond":
+			return 0.0
+		"u+":
+			return su * PI * 0.5
+	return -su * PI * 0.5
+
+
+## Nœud posé en (u, v), tourné vers `face`, enfant de l'intérieur : on y construit un meuble dans son propre repère.
+func poser(u: float, v: float, face: String, y: float = 0.0) -> Node3D:
+	var n := Node3D.new()
+	n.position = L(u, v, y)
+	n.rotation.y = rot(face)
+	_dedans.add_child(n)
+	return n
+
+
+## Boîte de collision (taille dans le repère u, v) posée dans le garage.
+func collision(u: float, v: float, tu: float, tv: float, h: float = 1.2) -> void:
+	var murs := get_node_or_null("Collisions")
+	if murs == null:
+		murs = Node3D.new()
+		murs.name = "Collisions"
+		add_child(murs)
+	Outils3D.mur(murs, Vector3(tu, h, tv), L(u, v, h * 0.5))
+
+
+func dedans() -> Node3D:
+	return _dedans
+
+
+# ═══════════ Matériaux ═══════════
+
+func _materiaux() -> void:
 	mat_mur = ShaderMaterial.new()
 	mat_mur.shader = preload("res://scripts/monde/mur_atelier.gdshader")
+	mat_mur.set_shader_parameter("couleur_lambris", GarageStyles.c(style, "lambris"))
+	mat_mur.set_shader_parameter("couleur_haut", GarageStyles.c(style, "haut"))
+	mat_mur.set_shader_parameter("couleur_lisere", GarageStyles.c(style, "lisere"))
+	mat_mur.set_shader_parameter("carrelage", bool(style.get("carrelage", false)))
+	mat_mur.set_shader_parameter("salete", 1.0 if style.get("desordre", false) else 0.35)
 	mat_sol = ShaderMaterial.new()
 	mat_sol.shader = preload("res://scripts/monde/sol_atelier.gdshader")
-	_batiment()
-	_enseigne()
-	_eclairage()
-	_amenager()
-	# murs, comptoir, établi, décor : un maillage par matériau (le pont, animé, reste à part)
-	Outils3D.fusionner(self, [pont, horloge_h, horloge_m])
+	var liste: Array[Vector4] = []
+	for p: Dictionary in zone.ponts:
+		liste.append(Vector4(su * float(p.u), float(zone.d) * 0.42, 0, 0))
+	while liste.size() < 4:
+		liste.append(Vector4(0, -100, 0, 0))
+	mat_sol.set_shader_parameter("ponts", liste)
+	mat_sol.set_shader_parameter("nb_ponts", zone.ponts.size())
+	mat_sol.set_shader_parameter("etabli", Vector2(su * (-hx + 3.6), profondeur - 1.2))
+	var ts := GarageStyles.c(style, "teinte_sol")
+	mat_sol.set_shader_parameter("teinte", Vector3(ts.r, ts.g, ts.b))
+	mat_sol.set_shader_parameter("matiere", {"beton": 0, "epoxy": 1, "carrelage": 2}.get(style.sol, 0))
+	mat_sol.set_shader_parameter("salete", 1.0 if style.get("desordre", false) else 0.3)
+	mat_fenetre = StandardMaterial3D.new()
+	mat_fenetre.albedo_color = Color(0.75, 0.85, 0.92)
+	mat_fenetre.emission_enabled = true
+	mat_fenetre.emission = Color(0.8, 0.9, 1.0)
+	mat_fenetre.emission_energy_multiplier = 0.8
+	mat_fenetre.roughness = 0.1
 
+
+## Matériau des murs extérieurs selon la matière du style (enduit, brique, pierre), texture procédurale en triplanaire.
+var _mat_ext: StandardMaterial3D
+
+
+func _materiau_exterieur() -> StandardMaterial3D:
+	if _mat_ext:
+		return _mat_ext
+	var m := StandardMaterial3D.new()
+	_mat_ext = m
+	m.albedo_color = GarageStyles.c(style, "teinte")
+	m.roughness = 0.9
+	m.uv1_triplanar = true
+	m.uv1_world_triplanar = true
+	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	m.albedo_texture = GarageAmenagement.texture_matiere(int(style.mur))
+	m.uv1_scale = Vector3.ONE * (1.0 if int(style.mur) == Batiments.BRIQUE else 0.5)
+	return m
+
+
+# ═══════════ Bâtiment : murs, toit, plafond, sol, poutres ═══════════
 
 func _batiment() -> void:
-	var r := Ville.GARAGE
-	var x0 := r.position.x
-	var x1 := r.end.x
-	var z0 := r.position.y      # fond (nord)
-	var z1 := r.end.y           # façade (sud, côté rue)
 	var e := EPAISSEUR
-	var h := HAUTEUR
-	var mat_bardage := StandardMaterial3D.new()
-	mat_bardage.albedo_color = Color(0.36, 0.42, 0.48)
-	mat_bardage.roughness = 0.55
-	mat_bardage.metallic = 0.35
+	var h := hauteur
+	var p := profondeur
+	var mat_ext := _materiau_exterieur()
 	var murs := Node3D.new()
-	murs.name = "MursGarage"
+	murs.name = "Collisions"
 	add_child(murs)
-	# sol intérieur (béton), légèrement au-dessus de la ville pour éviter le scintillement
-	Outils3D.boite(self, Vector3(r.size.x - 2 * e, 0.02, r.size.y - 2 * e), Vector3(r.get_center().x, 0.01, r.get_center().y), mat_sol, "SolGarage")
-	# murs : fond, côtés, façade (avec la grande porte) ; [taille, centre, normale vers l'extérieur]
+	# sol intérieur (un cheveu au-dessus de la dalle de la ville)
+	Outils3D.boite(self, Vector3(largeur - 2 * e, 0.02, p - 2 * e), Vector3(0, 0.01, p * 0.5), mat_sol, "SolGarage").cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# fond et côtés : mur intérieur (shader), peau extérieure, collision
 	var pieces := [
-		[Vector3(r.size.x, h, e), Vector3(r.get_center().x, h * 0.5, z0 + e * 0.5), Vector3(0, 0, -1)],
-		[Vector3(e, h, r.size.y), Vector3(x0 + e * 0.5, h * 0.5, r.get_center().y), Vector3(-1, 0, 0)],
-		[Vector3(e, h, r.size.y), Vector3(x1 - e * 0.5, h * 0.5, r.get_center().y), Vector3(1, 0, 0)],
-		[Vector3(PORTE_X0 - x0, h, e), Vector3((x0 + PORTE_X0) * 0.5, h * 0.5, z1 - e * 0.5), Vector3(0, 0, 1)],
-		# façade à droite de la porte, percée de deux fenêtres de bureau (allège, linteau, trumeaux)
-		[Vector3(x1 - PORTE_X1, FEN_Y0, e), Vector3((PORTE_X1 + x1) * 0.5, FEN_Y0 * 0.5, z1 - e * 0.5), Vector3(0, 0, 1)],
-		[Vector3(x1 - PORTE_X1, h - FEN_Y1, e), Vector3((PORTE_X1 + x1) * 0.5, (h + FEN_Y1) * 0.5, z1 - e * 0.5), Vector3(0, 0, 1)],
-		[Vector3(FENETRES[0].x - PORTE_X1, FEN_Y1 - FEN_Y0, e), Vector3((PORTE_X1 + FENETRES[0].x) * 0.5, (FEN_Y0 + FEN_Y1) * 0.5, z1 - e * 0.5), Vector3(0, 0, 1)],
-		[Vector3(FENETRES[1].x - FENETRES[0].y, FEN_Y1 - FEN_Y0, e), Vector3((FENETRES[0].y + FENETRES[1].x) * 0.5, (FEN_Y0 + FEN_Y1) * 0.5, z1 - e * 0.5), Vector3(0, 0, 1)],
-		[Vector3(x1 - FENETRES[1].y, FEN_Y1 - FEN_Y0, e), Vector3((FENETRES[1].y + x1) * 0.5, (FEN_Y0 + FEN_Y1) * 0.5, z1 - e * 0.5), Vector3(0, 0, 1)],
-		[Vector3(PORTE_X1 - PORTE_X0, h - PORTE_H, e), Vector3((PORTE_X0 + PORTE_X1) * 0.5, (h + PORTE_H) * 0.5, z1 - e * 0.5), Vector3(0, 0, 1)],
+		[Vector3(largeur, h, e), Vector3(0, h * 0.5, p - e * 0.5), Vector3(0, 0, 1)],
+		[Vector3(e, h, p), Vector3(-hx + e * 0.5, h * 0.5, p * 0.5), Vector3(-1, 0, 0)],
+		[Vector3(e, h, p), Vector3(hx - e * 0.5, h * 0.5, p * 0.5), Vector3(1, 0, 0)],
 	]
-	for i in pieces.size():
-		var taille: Vector3 = pieces[i][0]
-		var pos: Vector3 = pieces[i][1]
-		var n: Vector3 = pieces[i][2]
-		# mur clair à l'intérieur, fine peau de bardage métallique à l'extérieur
-		var mur := Outils3D.boite(self, taille, pos, mat_mur)
-		mur.name = "Mur%d" % i
-		var peau := taille * (Vector3.ONE - n.abs()) + n.abs() * 0.04
-		Outils3D.boite(self, peau, pos + n * (e * 0.5 + 0.02), mat_bardage).name = "Bardage%d" % i
+	for piece: Array in pieces:
+		var taille: Vector3 = piece[0]
+		var pos: Vector3 = piece[1]
+		var nrm: Vector3 = piece[2]
+		Outils3D.boite(self, taille, pos, mat_mur)
+		var peau := taille * (Vector3.ONE - nrm.abs()) + nrm.abs() * 0.04 + (Vector3.ONE - nrm.abs()) * Vector3(0.08, 0, 0.08)
+		Outils3D.boite(self, peau, pos + nrm * (e * 0.5 + 0.02), mat_ext)
 		Outils3D.mur(murs, taille, pos)
-	# les fenêtres arrêtent le piéton (vitre) : une seule boîte de collision pour la partie vitrée
-	Outils3D.mur(murs, Vector3(FENETRES[1].y - FENETRES[0].x, FEN_Y1 - FEN_Y0, e), Vector3((FENETRES[0].x + FENETRES[1].y) * 0.5, (FEN_Y0 + FEN_Y1) * 0.5, z1 - e * 0.5))
-	# toit (pente légère cachée par un acrotère) et plafond
-	var toit := Outils3D.boite(self, Vector3(r.size.x + 0.4, 0.25, r.size.y + 0.4), Vector3(r.get_center().x, h + 0.12, r.get_center().y), Outils3D.materiau(Color(0.25, 0.26, 0.28), 0.8))
-	toit.name = "Toit"
-	Outils3D.boite(self, Vector3(r.size.x - 2 * e, 0.05, r.size.y - 2 * e), Vector3(r.get_center().x, h - 0.03, r.get_center().y), Outils3D.materiau(Color(0.9, 0.9, 0.88), 0.9), "Plafond")
-	# encadrement de la porte (bande jaune et noire de sécurité en haut)
+	# soubassement de béton autour du bâtiment et corniche
+	var socle := Outils3D.materiau(Color(0.52, 0.53, 0.54), 0.9)
+	var corniche := Outils3D.materiau(Color(0.85, 0.84, 0.8), 0.8)
+	Outils3D.boite(self, Vector3(largeur + 0.2, 0.55, 0.06), Vector3(0, 0.275, p + 0.05), socle)
+	for s: float in [-1.0, 1.0]:
+		Outils3D.boite(self, Vector3(0.06, 0.55, p + 0.2), Vector3(s * (hx + 0.05), 0.275, p * 0.5), socle)
+	# toit plat à acrotère (js/45b : roofFlat) et plafond
+	var mat_acrotere := Outils3D.materiau(GarageStyles.c(style, "acrotere"), 0.8)
+	Outils3D.boite(self, Vector3(largeur + 0.5, 0.25, p + 0.5), Vector3(0, h + 0.12, p * 0.5), Outils3D.materiau(Color(0.26, 0.27, 0.29), 0.95), "Toit")
+	for s: float in [-1.0, 1.0]:
+		Outils3D.boite(self, Vector3(largeur + 0.7, 0.55, 0.25), Vector3(0, h + 0.4, p * 0.5 + s * (p * 0.5 + 0.12)), mat_acrotere)
+		Outils3D.boite(self, Vector3(0.25, 0.55, p + 0.7), Vector3(s * (hx + 0.22), h + 0.4, p * 0.5), mat_acrotere)
+	Outils3D.boite(self, Vector3(largeur + 0.85, 0.07, 0.4), Vector3(0, h + 0.7, -0.1), corniche)
+	# équipements sur le toit (climatiseurs, cheminée d'aération)
+	var mat_cvc := Outils3D.materiau(Color(0.72, 0.74, 0.76), 0.6, 0.4)
+	Outils3D.boite(self, Vector3(1.1, 0.7, 0.9), Vector3(-hx * 0.4, h + 0.6, p * 0.65), mat_cvc)
+	Outils3D.boite(self, Vector3(0.9, 1.6, 0.9), Vector3(hx * 0.5, h + 1.05, p * 0.35), mat_cvc)
+	Outils3D.boite(_dedans, Vector3(largeur - 2 * e, 0.05, p - 2 * e), Vector3(0, h - 0.03, p * 0.5), Outils3D.materiau(GarageStyles.c(style, "plafond"), 0.9), "Plafond")
+	# poutres tous les 5 m
+	var mat_poutre := Outils3D.materiau(Color(0.24, 0.24, 0.27) if style.get("luxe", false) else Color(0.4, 0.42, 0.45), 0.6, 0.5)
+	var v := 5.0
+	while v < p - 1.0:
+		Outils3D.boite(_dedans, Vector3(largeur - 2 * e, 0.36, 0.26), Vector3(0, h - 0.24, v), mat_poutre)
+		v += 5.0
+	# fenêtres hautes des côtés et du fond (verre clair dehors, jour dedans)
+	var verre_ext := Outils3D.materiau(Color(0.18, 0.24, 0.3), 0.08, 0.6)
+	var cadre := Outils3D.materiau(Color(0.32, 0.34, 0.36), 0.4, 0.6)
+	var y_fen := minf(h - 1.2, 3.4)
+	for s: float in [-1.0, 1.0]:
+		var z := 3.0
+		while z < p - 2.5:
+			var c := Vector3(s * hx, y_fen, z)
+			Outils3D.boite(self, Vector3(0.06, 0.9, 1.6), c + Vector3(s * 0.04, 0, 0), verre_ext)
+			Outils3D.boite(self, Vector3(0.08, 1.0, 1.7), c + Vector3(s * 0.03, 0, 0), cadre)
+			Outils3D.boite(_dedans, Vector3(0.02, 0.9, 1.6), c - Vector3(s * (e + 0.01), 0, 0), mat_fenetre)
+			z += 3.6
+	var x := -hx + 3.0
+	while x < hx - 2.0:
+		var c := Vector3(x, y_fen, p)
+		Outils3D.boite(self, Vector3(1.6, 0.9, 0.06), c + Vector3(0, 0, 0.04), verre_ext)
+		Outils3D.boite(self, Vector3(1.7, 1.0, 0.08), c + Vector3(0, 0, 0.03), cadre)
+		Outils3D.boite(_dedans, Vector3(1.6, 0.9, 0.02), c - Vector3(0, 0, e + 0.01), mat_fenetre)
+		x += 3.6
+
+
+# ═══════════ Façade : portes des ponts, porte piétonne, vitrage, enseigne ═══════════
+
+func _facade() -> void:
+	var e := EPAISSEUR
+	var h := hauteur
+	var mat_ext := _materiau_exterieur()
+	var murs := get_node("Collisions")
+	var vitree := bool(style.get("vitree", false))
+	# ouvertures (u web) triées le long de la façade, en x local
+	var ouvertures: Array = []   # [x0, x1, hauteur]
+	for u in portes_u:
+		ouvertures.append([su * u - LARGEUR_PORTE * 0.5, su * u + LARGEUR_PORTE * 0.5, PORTE_H])
+	ouvertures.append([su * porte_pietonne_u - 0.55, su * porte_pietonne_u + 0.55, 2.25])
+	ouvertures.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var x := -hx
+	var segments: Array = []
+	for o: Array in ouvertures:
+		segments.append([x, float(o[0]), 0.0, h])
+		segments.append([float(o[0]), float(o[1]), float(o[2]), h])
+		x = o[1]
+	segments.append([x, hx, 0.0, h])
+	var verre := StandardMaterial3D.new()
+	verre.albedo_color = Color(0.7, 0.82, 0.9, 0.25)
+	verre.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	verre.roughness = 0.04
+	verre.metallic = 0.3
+	verre.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var meneau := Outils3D.materiau(Color(0.85, 0.87, 0.9), 0.35, 0.7)
+	for s: Array in segments:
+		var x0: float = s[0]
+		var x1: float = s[1]
+		var y0: float = s[2]
+		var y1: float = s[3]
+		if x1 - x0 < 0.01:
+			continue
+		var c := Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, e * 0.5)
+		var t := Vector3(x1 - x0, y1 - y0, e)
+		if vitree and y0 == 0.0 and x1 - x0 > 1.5:
+			# façade vitrée (js/45c : glassFront) : allège, verre transparent, bandeau haut, meneaux tous les 3 m
+			Outils3D.boite(self, Vector3(t.x, 0.5, e), Vector3(c.x, 0.25, c.z), Outils3D.materiau(Color(0.9, 0.92, 0.94), 0.6))
+			Outils3D.boite(self, Vector3(t.x, h - 0.6 - 0.5, 0.04), Vector3(c.x, (0.5 + h - 0.6) * 0.5, c.z), verre).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			Outils3D.boite(self, Vector3(t.x, 0.6, e + 0.04), Vector3(c.x, h - 0.3, c.z), mat_ext)
+			var nb := maxi(1, roundi(t.x / 3.0))
+			for i in nb + 1:
+				Outils3D.boite(self, Vector3(0.12, h - 1.1, 0.34), Vector3(x0 + t.x * i / nb, (0.5 + h - 0.6) * 0.5, c.z), meneau)
+			Outils3D.boite(self, Vector3(t.x, 0.12, 0.3), Vector3(c.x, 3.55, c.z), meneau)
+		else:
+			Outils3D.boite(self, t, c, mat_mur)
+			Outils3D.boite(self, Vector3(t.x + (0.08 if y0 == 0.0 else 0.0), t.y, 0.04), c - Vector3(0, 0, e * 0.5 + 0.02), mat_ext)
+		Outils3D.mur(murs, t, c)
+	# encadrements des portes de pont : montants, linteau, seuil, bande jaune et noire, porte relevée sous le plafond
+	var mat_cadre := Outils3D.materiau(Color(0.23, 0.25, 0.27), 0.5, 0.4)
 	var mat_jaune := Outils3D.materiau(Color(0.95, 0.72, 0.1), 0.6)
-	Outils3D.boite(self, Vector3(PORTE_X1 - PORTE_X0, 0.25, 0.34), Vector3((PORTE_X0 + PORTE_X1) * 0.5, PORTE_H + 0.12, z1 - e * 0.5), mat_jaune)
-	for x: float in [PORTE_X0, PORTE_X1]:
-		Outils3D.boite(self, Vector3(0.2, PORTE_H, 0.34), Vector3(x, PORTE_H * 0.5, z1 - e * 0.5), mat_jaune)
-	# porte sectionnelle relevée : panneaux nervurés sous le plafond, rails verticaux et horizontaux
-	var mat_porte := Outils3D.materiau(Color(0.72, 0.74, 0.76), 0.45, 0.5)
+	var mat_porte := Outils3D.materiau(Color(0.86, 0.87, 0.88), 0.45, 0.4)
 	var mat_rail := Outils3D.materiau(Color(0.35, 0.37, 0.4), 0.4, 0.7)
-	var largeur := PORTE_X1 - PORTE_X0 - 0.3
-	var cx := (PORTE_X0 + PORTE_X1) * 0.5
-	for k in 7:
-		Outils3D.boite(self, Vector3(largeur, 0.05, 0.52), Vector3(cx, PORTE_H + 0.18, z1 - 0.65 - k * 0.55), mat_porte)
-		Outils3D.boite(self, Vector3(largeur, 0.03, 0.04), Vector3(cx, PORTE_H + 0.14, z1 - 0.9 - k * 0.55), mat_rail)
-	for x: float in [PORTE_X0 + 0.18, PORTE_X1 - 0.18]:
-		Outils3D.boite(self, Vector3(0.06, PORTE_H, 0.08), Vector3(x, PORTE_H * 0.5, z1 - e - 0.06), mat_rail)
-		Outils3D.boite(self, Vector3(0.06, 0.08, 4.2), Vector3(x, PORTE_H + 0.2, z1 - 2.3), mat_rail)
-	Outils3D.boite(self, Vector3(0.3, 0.25, 0.4), Vector3(cx, PORTE_H + 0.45, z1 - 4.5), Outils3D.materiau(Color(0.2, 0.21, 0.22), 0.6))   # moteur de porte
-	# fenêtres de bureau : vraies vitres (on voit la rue), cadres aluminium, appuis
-	var mat_vitre := StandardMaterial3D.new()
-	mat_vitre.albedo_color = Color(0.75, 0.85, 0.9, 0.18)
-	mat_vitre.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat_vitre.metallic = 0.3
-	mat_vitre.roughness = 0.03
-	mat_vitre.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var mat_cadre := Outils3D.materiau(Color(0.62, 0.64, 0.66), 0.35, 0.8)
-	for f: Vector2 in FENETRES:
-		var c := Vector3((f.x + f.y) * 0.5, (FEN_Y0 + FEN_Y1) * 0.5, z1 - e * 0.5)
-		var vitre := Outils3D.boite(self, Vector3(f.y - f.x, FEN_Y1 - FEN_Y0, 0.02), c, mat_vitre)
-		vitre.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		vitre.name = "Vitre"
-		for y: float in [FEN_Y0, FEN_Y1]:
-			Outils3D.boite(self, Vector3(f.y - f.x + 0.1, 0.06, e + 0.04), Vector3(c.x, y, c.z), mat_cadre)
-		for x: float in [f.x, f.y, (f.x + f.y) * 0.5]:
-			Outils3D.boite(self, Vector3(0.06, FEN_Y1 - FEN_Y0, e + 0.04), Vector3(x, c.y, c.z), mat_cadre)
-		Outils3D.boite(self, Vector3(f.y - f.x + 0.2, 0.04, 0.3), Vector3(c.x, FEN_Y0 - 0.02, z1 - e - 0.1), Outils3D.materiau(Color(0.85, 0.84, 0.8), 0.6))
+	var mat_lampe := Outils3D.materiau(Color(1.0, 0.95, 0.85), 0.3, 0.0, 2.5)
+	for u in portes_u:
+		var cx := su * u
+		for s: float in [-1.0, 1.0]:
+			Outils3D.boite(self, Vector3(0.3, PORTE_H + 0.15, 0.6), Vector3(cx + s * (LARGEUR_PORTE * 0.5 + 0.11), (PORTE_H + 0.15) * 0.5, e * 0.5), mat_cadre)
+			Outils3D.boite(self, Vector3(0.12, 1.0, 0.62), Vector3(cx + s * (LARGEUR_PORTE * 0.5 + 0.02), 0.5, e * 0.5), mat_jaune)   # chasse-roue
+		Outils3D.boite(self, Vector3(LARGEUR_PORTE + 0.6, 0.22, 0.6), Vector3(cx, PORTE_H + 0.1, e * 0.5), mat_cadre)
+		Outils3D.boite(self, Vector3(LARGEUR_PORTE, 0.1, 0.62), Vector3(cx, PORTE_H - 0.05, e * 0.5), mat_jaune)
+		Outils3D.boite(self, Vector3(LARGEUR_PORTE + 0.2, 0.03, 0.7), Vector3(cx, 0.015, e * 0.5), Outils3D.materiau(Color(0.5, 0.5, 0.5), 0.6, 0.7))
+		# applique extérieure au-dessus de la porte
+		Outils3D.boite(self, Vector3(0.5, 0.12, 0.35), Vector3(cx, PORTE_H + 0.45, -0.18), mat_cadre)
+		Outils3D.boite(self, Vector3(0.42, 0.03, 0.27), Vector3(cx, PORTE_H + 0.38, -0.2), mat_lampe)
+		# porte sectionnelle relevée (panneaux nervurés sous le plafond) et ses rails
+		for k in 8:
+			var pz := 0.55 + k * 0.5
+			Outils3D.boite(_dedans, Vector3(LARGEUR_PORTE - 0.15, 0.05, 0.48), Vector3(cx, PORTE_H + 0.12, pz), mat_porte)
+			Outils3D.boite(_dedans, Vector3(LARGEUR_PORTE - 0.15, 0.03, 0.04), Vector3(cx, PORTE_H + 0.08, pz + 0.24), mat_rail)
+		for s: float in [-1.0, 1.0]:
+			Outils3D.boite(_dedans, Vector3(0.06, PORTE_H, 0.08), Vector3(cx + s * (LARGEUR_PORTE * 0.5 - 0.1), PORTE_H * 0.5, e + 0.06), mat_rail)
+			Outils3D.boite(_dedans, Vector3(0.06, 0.08, 4.3), Vector3(cx + s * (LARGEUR_PORTE * 0.5 - 0.1), PORTE_H + 0.18, 2.4), mat_rail)
+		Outils3D.boite(_dedans, Vector3(0.3, 0.25, 0.4), Vector3(cx, PORTE_H + 0.45, 4.6), Outils3D.materiau(Color(0.2, 0.21, 0.22), 0.6))
+	# porte piétonne vitrée (accueil)
+	var cp := su * porte_pietonne_u
+	for s: float in [-1.0, 1.0]:
+		Outils3D.boite(self, Vector3(0.08, 2.3, e + 0.06), Vector3(cp + s * 0.6, 1.15, e * 0.5), meneau)
+	Outils3D.boite(self, Vector3(1.28, 0.1, e + 0.06), Vector3(cp, 2.3, e * 0.5), meneau)
+	Outils3D.boite(self, Vector3(1.6, 0.08, 1.0), Vector3(cp, 2.65, -0.45), mat_cadre)   # marquise
+	var porte := Outils3D.boite(self, Vector3(0.9, 2.15, 0.04), Vector3(cp - 0.35, 1.08, 0.05), verre)
+	porte.rotation.y = su * -1.1   # entrouverte vers l'intérieur
+	porte.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# enseigne au-dessus des portes (js/45c : zoneSign, signDraw)
+	var en: Dictionary = style.enseigne
+	var eh := minf(float(en.h), hauteur - PORTE_H - 0.5)
+	var enseigne := Enseigne.creer(self, en.t1, en.t2, Monde.couleur(en.fond), Monde.couleur(en.encre), float(en.w), eh)
+	enseigne.position = Vector3(0, PORTE_H + 0.3 + eh * 0.5, -0.12)
+	enseigne.rotation.y = PI
 
 
-func _enseigne() -> void:
-	var z1 := Ville.GARAGE.end.y
-	var panneau := Outils3D.boite(self, Vector3(9.0, 1.0, 0.15), Vector3(29.0, HAUTEUR - 0.05, z1 + 0.1), Outils3D.materiau(Color(0.12, 0.22, 0.4), 0.5))
-	panneau.name = "Enseigne"
-	var texte := Label3D.new()
-	texte.text = "GARAGE DU COIN"
-	texte.font_size = 96
-	texte.pixel_size = 0.006
-	texte.outline_size = 0
-	texte.modulate = Color(1.0, 0.95, 0.85)
-	texte.position = Vector3(29.0, HAUTEUR - 0.05, z1 + 0.19)
-	texte.rotation.y = 0.0
-	texte.shaded = false
-	add_child(texte)
-	var sous := Label3D.new()
-	sous.text = "Mécanique · Entretien · Vidange"
-	sous.font_size = 48
-	sous.pixel_size = 0.006
-	sous.modulate = Color(0.95, 0.72, 0.1)
-	sous.position = Vector3(40.0, 3.25, z1 + 0.19)
-	add_child(sous)
-
+# ═══════════ Éclairage : néons, projecteurs sur les ponts, jour par les portes ═══════════
 
 func _eclairage() -> void:
-	# réglettes (néons) au plafond : boîtier, tube lumineux ; lumières réelles, celles du pont avec ombres (qualité haute)
-	var mat_neon := Outils3D.materiau(Color(0.95, 0.97, 1.0), 0.3, 0.0, 4.0)
+	var h := hauteur
+	var mat_neon := Outils3D.materiau(Color(0.96, 0.97, 1.0), 0.3, 0.0, 4.0)
 	var mat_boitier := Outils3D.materiau(Color(0.75, 0.76, 0.78), 0.5, 0.3)
-	for x: float in [27.5, 33.5, 40.0]:
-		for z: float in [-29.0, -21.5]:
-			Outils3D.boite(self, Vector3(0.26, 0.08, 2.5), Vector3(x, HAUTEUR - 0.1, z), mat_boitier)
-			Outils3D.boite(self, Vector3(0.12, 0.04, 2.36), Vector3(x, HAUTEUR - 0.16, z), mat_neon)
-			# au-dessus du pont : projecteurs vers le bas avec ombres (une seule passe d'ombre, contrairement à une
-			# lumière omnidirectionnelle qui en demande six) ; ailleurs, lumières omnidirectionnelles sans ombre
-			var l: Light3D
-			if x < 30.0:
-				var sp := SpotLight3D.new()
-				sp.spot_range = 9.0
-				sp.spot_angle = 70.0
-				sp.spot_attenuation = 0.6
-				sp.rotation_degrees = Vector3(-90, 0, 0)
-				sp.shadow_enabled = true
-				sp.set_meta("ombre", true)
-				l = sp
+	var luxe := bool(style.get("luxe", false))
+	var nu := 3 if largeur > 30.0 else 2
+	var nv := maxi(2, roundi(profondeur / 7.0))
+	for i in nu:
+		for j in nv:
+			var u := (i - (nu - 1) * 0.5) * largeur / nu * (0.85 if nu > 2 else 0.9)
+			var v := profondeur * (j + 0.7) / (nv + 0.1)
+			if luxe:
+				for du: float in [-0.8, 0.8]:
+					Outils3D.cylindre(_dedans, 0.17, 0.05, L(u + du, v, h - 0.09), Outils3D.materiau(Color(1.0, 0.95, 0.85), 0.3, 0.0, 4.0), 12)
 			else:
-				var om := OmniLight3D.new()
-				om.omni_range = 9.0
-				om.omni_attenuation = 1.2
-				om.shadow_enabled = false
-				om.set_meta("ombre", false)
-				l = om
-			l.position = Vector3(x, HAUTEUR - 0.3, z)
-			l.light_energy = 1.5
-			l.light_color = Color(0.96, 0.98, 1.0)
-			l.distance_fade_enabled = true
-			l.distance_fade_begin = 50.0
-			l.distance_fade_length = 15.0
-			add_child(l)
-			lumieres.append(l)
-	# lumière du jour qui entre par la grande porte (tache claire sur le sol, réglée par l'heure)
-	jour_porte = SpotLight3D.new()
-	jour_porte.name = "JourPorte"
-	var depart := Vector3((PORTE_X0 + PORTE_X1) * 0.5, 6.5, Ville.GARAGE.end.y + 5.0)
-	add_child(jour_porte)
-	jour_porte.look_at_from_position(depart, Vector3((PORTE_X0 + PORTE_X1) * 0.5, 0.0, Ville.GARAGE.end.y - 5.0), Vector3.UP)
-	jour_porte.spot_range = 22.0
-	jour_porte.spot_angle = 28.0
-	jour_porte.light_color = Color(1.0, 0.96, 0.88)
-	jour_porte.light_energy = 3.0
-	jour_porte.shadow_enabled = true
-
-
-## Lumière du jour par la porte (0 la nuit, 1 en plein jour) ; ombres selon la qualité, et seulement si la caméra est
-## dans le garage ou devant (depuis la rue, ces ombres coûteraient des passes de rendu sans se voir).
-func regler_jour(jour: float, qualite: int, camera: Vector3) -> void:
-	var r := Ville.GARAGE.grow(6.0)
-	var proche := r.has_point(Vector2(camera.x, camera.z))
-	jour_porte.light_energy = 3.0 * jour
-	jour_porte.visible = jour > 0.05
-	jour_porte.shadow_enabled = qualite >= 1 and proche
+				Outils3D.boite(_dedans, Vector3(2.8, 0.06, 0.26), L(u, v, h - 0.55), mat_boitier)
+				Outils3D.boite(_dedans, Vector3(2.6, 0.05, 0.14), L(u, v, h - 0.6), mat_neon)
+				for s: float in [-1.1, 1.1]:
+					Outils3D.boite(_dedans, Vector3(0.02, 0.5, 0.02), L(u + s, v, h - 0.3), mat_boitier)
+	# une lumière d'ambiance par travée (sans ombre) et un projecteur au-dessus de chaque pont (ombres en qualité haute)
+	for i in nu:
+		var u := (i - (nu - 1) * 0.5) * largeur / nu
+		for v: float in [profondeur * 0.22, profondeur * 0.78]:
+			var om := OmniLight3D.new()
+			om.omni_range = maxf(9.0, largeur / nu * 1.1)
+			om.omni_attenuation = 1.1
+			om.light_energy = 1.2
+			om.light_color = Color(0.96, 0.98, 1.0) if not luxe else Color(1.0, 0.94, 0.85)
+			om.shadow_enabled = false
+			om.set_meta("ombre", false)
+			om.position = L(u, v, h - 0.8)
+			add_child(om)
+			lumieres.append(om)
+	for p: Dictionary in zone.ponts:
+		var sp := SpotLight3D.new()
+		sp.spot_range = h + 3.0
+		sp.spot_angle = 62.0
+		sp.spot_attenuation = 0.6
+		sp.light_energy = 1.6
+		sp.light_color = Color(0.96, 0.98, 1.0)
+		sp.rotation_degrees = Vector3(-90, 0, 0)
+		sp.position = L(float(p.u), profondeur * 0.42, h - 0.4)
+		sp.set_meta("ombre", true)
+		add_child(sp)
+		lumieres.append(sp)
 	for l in lumieres:
+		l.distance_fade_enabled = true
+		l.distance_fade_begin = 45.0
+		l.distance_fade_length = 15.0
+	# jour qui entre par les portes (une tache claire au sol devant chaque porte)
+	for u in portes_u:
+		var jp := SpotLight3D.new()
+		jp.name = "JourPorte"
+		add_child(jp)
+		jp.look_at_from_position(to_global(L(u, -5.0, 6.0)), to_global(L(u, 5.0, 0.0)), Vector3.UP)
+		jp.spot_range = 16.0
+		jp.spot_angle = 24.0
+		jp.light_color = Color(1.0, 0.96, 0.88)
+		jp.light_energy = 2.5
+		jp.shadow_enabled = false
+		jp.distance_fade_enabled = true
+		jp.distance_fade_begin = 50.0
+		jp.distance_fade_length = 15.0
+		jour_portes.append(jp)
+
+
+## Lumière du jour par les portes (0 la nuit, 1 en plein jour) ; ombres selon la qualité, et seulement si la caméra est
+## dans le garage ou devant ; au loin, toutes les lumières du garage s'éteignent (elles ne se voient plus).
+func regler_jour(jour: float, qualite: int, camera: Vector3) -> void:
+	if zone.is_empty():
+		return
+	var r := Monde.emprise(zone)
+	var proche := r.grow(6.0).has_point(Vector2(camera.x, camera.z))
+	var loin := not r.grow(40.0).has_point(Vector2(camera.x, camera.z))
+	for jp in jour_portes:
+		jp.light_energy = 2.5 * jour
+		jp.visible = jour > 0.05 and not loin
+		jp.shadow_enabled = qualite >= 2 and proche and jp == jour_portes[0]
+	for l in lumieres:
+		l.visible = not loin
 		l.shadow_enabled = bool(l.get_meta("ombre", false)) and qualite >= 2 and proche
+	mat_fenetre.emission_energy_multiplier = lerpf(0.05, 0.9, jour)
+	_regler_ombres_interieur(proche)
 
 
-# ═══════════ Aménagement : pont, comptoir, établi, étagère, décor ═══════════
-
-func _amenager() -> void:
-	pont = PontElevateur.new()
-	pont.name = "Pont"
-	pont.position = CENTRE_PONT
-	add_child(pont)
-	ponts = [pont]
-	_comptoir()
-	_etabli()
-	_etagere()
-	_decor()
-
-
-func _comptoir() -> void:
-	var c := COMPTOIR
-	var murs := Node3D.new()
-	murs.name = "CollisionsComptoir"
-	add_child(murs)
-	var mat_bois := Outils3D.materiau(Color(0.55, 0.38, 0.24), 0.6)
-	var mat_facade := Outils3D.materiau(Color(0.16, 0.3, 0.52), 0.5)
-	# comptoir en L : long côté parallèle à la façade
-	Outils3D.boite(self, Vector3(4.0, 1.0, 0.6), c + Vector3(0, 0.5, 0), mat_facade).name = "Comptoir"
-	Outils3D.boite(self, Vector3(4.1, 0.05, 0.75), c + Vector3(0, 1.03, 0), mat_bois)
-	Outils3D.boite(self, Vector3(0.6, 1.0, 1.6), c + Vector3(2.3, 0.5, -0.5), mat_facade)
-	Outils3D.boite(self, Vector3(0.75, 0.05, 1.7), c + Vector3(2.3, 1.03, -0.5), mat_bois)
-	Outils3D.mur(murs, Vector3(4.0, 1.1, 0.6), c + Vector3(0, 0.55, 0))
-	Outils3D.mur(murs, Vector3(0.6, 1.1, 1.6), c + Vector3(2.3, 0.55, -0.5))
-	# caisse enregistreuse, écran, sonnette, porte-documents
-	var mat_noir := Outils3D.materiau(Color(0.08, 0.08, 0.09), 0.5)
-	Outils3D.boite(self, Vector3(0.4, 0.15, 0.35), c + Vector3(-1.2, 1.13, -0.05), mat_noir).name = "Caisse"
-	var ecran := Outils3D.boite(self, Vector3(0.5, 0.32, 0.03), c + Vector3(0.6, 1.35, -0.15), mat_noir)
-	ecran.rotation.y = PI
-	Outils3D.boite(self, Vector3(0.46, 0.27, 0.01), c + Vector3(0.6, 1.35, -0.135), Outils3D.materiau(Color(0.3, 0.5, 0.75), 0.3, 0.0, 0.9))
-	Outils3D.cylindre(self, 0.04, 0.03, c + Vector3(-0.3, 1.07, 0.15), Outils3D.materiau(Color(0.8, 0.75, 0.5), 0.2, 0.9), 12)
-	Outils3D.boite(self, Vector3(0.3, 0.02, 0.22), c + Vector3(1.4, 1.065, 0.1), Outils3D.materiau(Color(0.95, 0.95, 0.92), 0.8))
-	comptoir = Node3D.new()
-	comptoir.name = "PointComptoir"
-	comptoir.position = c + Vector3(-0.3, 1.15, 0.0)
-	add_child(comptoir)
-	place_client = c + Vector3(-0.3, 0.0, 1.1)
-	_accueil()
-
-
-## Coin accueil du bureau : tableau des tarifs lisible, horloge, affiches, chaises d'attente, table basse, plante,
-## machine à café, présentoir d'huiles. Rien de marque : des aplats de couleur et du texte en français.
-func _accueil() -> void:
-	var mur_est := Ville.GARAGE.end.x - EPAISSEUR
-	var facade := Ville.GARAGE.end.y - EPAISSEUR
-	# tableau des tarifs sur le mur est, face au comptoir (lisible à 3 m)
-	var tableau := Vector3(mur_est - 0.02, 1.95, -21.2)
-	Outils3D.boite(self, Vector3(0.03, 1.15, 1.7), tableau, Outils3D.materiau(Color(0.12, 0.16, 0.22), 0.6))
-	Outils3D.boite(self, Vector3(0.035, 1.21, 1.76), tableau + Vector3(0.005, 0, 0), Outils3D.materiau(Color(0.62, 0.64, 0.66), 0.35, 0.8))
-	var titre := _texte("NOS TARIFS", 46, Color(0.98, 0.75, 0.2))
-	titre.position = tableau + Vector3(-0.03, 0.42, 0)
-	titre.rotation.y = -PI * 0.5
-	var lignes := _texte("Vidange + filtre   83 €\nPlaquettes avant   125 €\nBatterie   140 €\nMain-d'œuvre   62 €/h", 34, Color(0.95, 0.95, 0.92))
-	lignes.position = tableau + Vector3(-0.03, -0.1, 0)
-	lignes.rotation.y = -PI * 0.5
-	# horloge murale au-dessus des fenêtres (aiguilles à l'heure du jeu)
-	var h := Vector3(39.55, 3.35, facade - 0.04)
-	var cadran := Outils3D.cylindre(self, 0.22, 0.04, h, Outils3D.materiau(Color(0.95, 0.95, 0.93), 0.6), 24)
-	cadran.rotation.x = PI * 0.5
-	var lunette := MeshInstance3D.new()
-	var tore := TorusMesh.new()
-	tore.inner_radius = 0.21
-	tore.outer_radius = 0.24
-	lunette.mesh = tore
-	lunette.material_override = Outils3D.materiau(Color(0.15, 0.15, 0.16), 0.4, 0.5)
-	lunette.position = h
-	lunette.rotation.x = PI * 0.5
-	add_child(lunette)
-	for k in 12:
-		var a := TAU * k / 12.0
-		Outils3D.boite(self, Vector3(0.015, 0.04 if k % 3 == 0 else 0.02, 0.01), h + Vector3(sin(a) * 0.17, cos(a) * 0.17, -0.025), Outils3D.materiau(Color(0.1, 0.1, 0.1), 0.5)).rotation.z = -a
-	horloge_h = Node3D.new()
-	horloge_h.position = h + Vector3(0, 0, -0.03)
-	add_child(horloge_h)
-	Outils3D.boite(horloge_h, Vector3(0.02, 0.11, 0.008), Vector3(0, 0.045, 0), Outils3D.materiau(Color(0.08, 0.08, 0.08), 0.5))
-	horloge_m = Node3D.new()
-	horloge_m.position = h + Vector3(0, 0, -0.036)
-	add_child(horloge_m)
-	Outils3D.boite(horloge_m, Vector3(0.012, 0.16, 0.008), Vector3(0, 0.07, 0), Outils3D.materiau(Color(0.08, 0.08, 0.08), 0.5))
-	# affiches (aplats colorés et titres en français)
-	for af: Array in [[Vector3(45.6, 2.0, -27.5), "ENTRETIEN\nRÉVISION", Color(0.18, 0.42, 0.7)], [Vector3(45.6, 2.0, -24.6), "PNEUS\nÉTÉ · HIVER", Color(0.75, 0.28, 0.15)]]:
-		var pos: Vector3 = af[0]
-		Outils3D.boite(self, Vector3(0.02, 1.0, 0.72), pos, Outils3D.materiau(af[2], 0.8))
-		Outils3D.boite(self, Vector3(0.021, 0.42, 0.6), pos + Vector3(0, -0.2, 0), Outils3D.materiau(Color(0.95, 0.93, 0.86), 0.8))
-		var t := _texte(af[1], 26, Color(1, 1, 1))
-		t.position = pos + Vector3(-0.02, 0.25, 0)
-		t.rotation.y = -PI * 0.5
-	# coin d'attente côté vitrine : trois chaises, table basse avec revues, plante
-	var mat_chaise := Outils3D.materiau(Color(0.15, 0.32, 0.55), 0.6)
-	var mat_pied := Outils3D.materiau(Color(0.55, 0.57, 0.6), 0.35, 0.8)
-	for k in 3:
-		var c := Vector3(36.4 + k * 0.62, 0.0, facade - 0.55)
-		Outils3D.boite(self, Vector3(0.5, 0.06, 0.48), c + Vector3(0, 0.46, 0), mat_chaise)
-		Outils3D.boite(self, Vector3(0.5, 0.5, 0.06), c + Vector3(0, 0.74, 0.22), mat_chaise)
-		for dx: float in [-0.21, 0.21]:
-			Outils3D.boite(self, Vector3(0.03, 0.44, 0.42), c + Vector3(dx, 0.22, 0), mat_pied)
-	var table := Vector3(37.0, 0.0, facade - 1.4)
-	Outils3D.boite(self, Vector3(0.9, 0.04, 0.5), table + Vector3(0, 0.42, 0), Outils3D.materiau(Color(0.55, 0.4, 0.26), 0.5))
-	Outils3D.boite(self, Vector3(0.8, 0.4, 0.4), table + Vector3(0, 0.2, 0), mat_pied)
-	for k in 3:
-		var revue := Outils3D.boite(self, Vector3(0.21, 0.012, 0.29), table + Vector3(-0.2 + k * 0.18, 0.447 + k * 0.012, 0.02), Outils3D.materiau([Color(0.85, 0.2, 0.15), Color(0.2, 0.5, 0.75), Color(0.9, 0.8, 0.3)][k], 0.7))
-		revue.rotation.y = 0.3 * (k - 1)
-	var plante := Vector3(44.9, 0.0, facade - 0.6)
-	Outils3D.cylindre(self, 0.2, 0.42, plante + Vector3(0, 0.21, 0), Outils3D.materiau(Color(0.75, 0.45, 0.3), 0.8), 14)
-	var feuilles := MeshInstance3D.new()
-	var sm := SphereMesh.new()
-	sm.radius = 0.42
-	sm.height = 0.95
-	sm.radial_segments = 10
-	sm.rings = 6
-	feuilles.mesh = sm
-	feuilles.material_override = Outils3D.materiau(Color(0.18, 0.38, 0.16), 0.9)
-	feuilles.position = plante + Vector3(0, 0.92, 0)
-	add_child(feuilles)
-	# machine à café et présentoir d'huiles (bidons colorés)
-	var cafe := Vector3(45.3, 0.0, -18.6)
-	Outils3D.boite(self, Vector3(0.6, 1.0, 0.5), cafe + Vector3(0, 0.5, 0), Outils3D.materiau(Color(0.3, 0.3, 0.32), 0.5, 0.3))
-	Outils3D.boite(self, Vector3(0.5, 0.45, 0.45), cafe + Vector3(0, 1.25, 0), Outils3D.materiau(Color(0.12, 0.12, 0.13), 0.4, 0.4))
-	Outils3D.boite(self, Vector3(0.02, 0.18, 0.28), cafe + Vector3(-0.26, 1.3, 0), Outils3D.materiau(Color(0.9, 0.55, 0.2), 0.4, 0.0, 0.6))
-	var pres := Vector3(43.9, 0.0, facade - 0.35)
-	Outils3D.boite(self, Vector3(0.9, 1.3, 0.35), pres + Vector3(0, 0.65, 0), Outils3D.materiau(Color(0.85, 0.85, 0.83), 0.6))
-	var couleurs := [Color(0.95, 0.72, 0.1), Color(0.15, 0.4, 0.75), Color(0.2, 0.55, 0.3), Color(0.8, 0.2, 0.15)]
-	for etage in 3:
-		for k in 5:
-			Outils3D.boite(self, Vector3(0.12, 0.22, 0.09), pres + Vector3(-0.32 + k * 0.16, 0.42 + etage * 0.36, -0.05), Outils3D.materiau(couleurs[(k + etage) % 4], 0.45))
-
-
-func _texte(t: String, taille: int, couleur: Color) -> Label3D:
-	var l := Label3D.new()
-	l.text = t
-	l.font_size = taille
-	l.pixel_size = 0.0045
-	l.modulate = couleur
-	l.outline_size = 0
-	l.shaded = false
-	l.double_sided = false
-	add_child(l)
-	return l
+## L'intérieur ne projette d'ombres que si la caméra est dans le garage ou devant : sous le toit, le soleil ne l'atteint
+## pas, et vu de la rue ces ombres doubleraient les appels de rendu des passes d'ombre pour rien.
+func _regler_ombres_interieur(actives: bool) -> void:
+	if actives == _ombres_actives:
+		return
+	_ombres_actives = actives
+	for gi in _ombres_interieur:
+		gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if actives else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _process(_delta: float) -> void:
@@ -388,108 +476,12 @@ func _process(_delta: float) -> void:
 		horloge_m.rotation.z = -TAU * fmod(Partie.minute / 60.0, 1.0)
 
 
-func _etabli() -> void:
-	var x0 := Ville.GARAGE.position.x + EPAISSEUR
-	var murs := Node3D.new()
-	murs.name = "CollisionsEtabli"
-	add_child(murs)
-	var mat_metal := Outils3D.materiau(Color(0.35, 0.37, 0.4), 0.5, 0.6)
-	# établi le long du mur ouest
-	var c := Vector3(x0 + 0.4, 0.0, -24.0)
-	Outils3D.boite(self, Vector3(0.75, 0.06, 3.2), c + Vector3(0, 0.92, 0), Outils3D.materiau(Color(0.5, 0.36, 0.22), 0.7)).name = "Etabli"
-	for dz: float in [-1.5, 1.5]:
-		Outils3D.boite(self, Vector3(0.7, 0.9, 0.06), c + Vector3(0, 0.45, dz), mat_metal)
-	Outils3D.boite(self, Vector3(0.65, 0.04, 3.0), c + Vector3(0, 0.25, 0), mat_metal)
-	Outils3D.mur(murs, Vector3(0.75, 1.0, 3.2), c + Vector3(0, 0.5, 0))
-	# panneau perforé avec outils (silhouettes)
-	Outils3D.boite(self, Vector3(0.03, 1.1, 3.0), Vector3(x0 + 0.02, 1.75, -24.0), Outils3D.materiau(Color(0.75, 0.7, 0.6), 0.9))
-	var mat_outil := Outils3D.materiau(Color(0.2, 0.22, 0.25), 0.4, 0.7)
-	for k in 9:
-		var o := Outils3D.boite(self, Vector3(0.04, 0.3 + 0.05 * (k % 3), 0.05), Vector3(x0 + 0.06, 1.75, -25.2 + k * 0.3), mat_outil)
-		o.rotation.x = 0.2 * (k % 2)
-	# servante (chariot à outils rouge)
-	var sv := Vector3(x0 + 1.6, 0.0, -21.6)
-	Outils3D.boite(self, Vector3(0.5, 0.85, 0.8), sv + Vector3(0, 0.52, 0), Outils3D.materiau(Color(0.75, 0.1, 0.08), 0.4, 0.3)).name = "Servante"
-	for k in 5:
-		Outils3D.boite(self, Vector3(0.02, 0.012, 0.6), sv + Vector3(0.26, 0.3 + k * 0.15, 0), mat_metal)
-	Outils3D.mur(murs, Vector3(0.5, 1.0, 0.8), sv + Vector3(0, 0.5, 0))
-	rangement_bac = Node3D.new()
-	rangement_bac.name = "RangementBac"
-	rangement_bac.position = Vector3(x0 + 1.4, 0.0, -27.2)
-	add_child(rangement_bac)
+## Le joueur (ou la caméra) est-il dans le garage ?
+func contient(p: Vector3) -> bool:
+	return interieur.has_point(Vector2(p.x, p.z)) and p.y < hauteur
 
 
-func _etagere() -> void:
-	# étagère des fournitures contre le mur du fond : bidons d'huile, filtres neufs en boîte
-	var z0 := Ville.GARAGE.position.y + EPAISSEUR
-	var c := Vector3(35.5, 0.0, z0 + 0.3)
-	var mat_metal := Outils3D.materiau(Color(0.45, 0.47, 0.5), 0.5, 0.5)
-	var murs := Node3D.new()
-	murs.name = "CollisionsEtagere"
-	add_child(murs)
-	for k in 4:
-		Outils3D.boite(self, Vector3(2.4, 0.03, 0.5), c + Vector3(0, 0.3 + k * 0.55, 0), mat_metal)
-	for dx: float in [-1.18, 1.18]:
-		Outils3D.boite(self, Vector3(0.04, 2.1, 0.5), c + Vector3(dx, 1.05, 0), mat_metal)
-	Outils3D.mur(murs, Vector3(2.4, 2.1, 0.5), c + Vector3(0, 1.05, 0))
-	var bidons: Array = []
-	var boites: Array = []
-	for k in 10:
-		bidons.append(Transform3D(Basis(), c + Vector3(-1.0 + k * 0.21, 0.3 + 0.55 + 0.14, 0.02)))
-	for k in 8:
-		boites.append(Transform3D(Basis(), c + Vector3(-0.95 + k * 0.26, 0.3 + 1.1 + 0.07, 0.0)))
-	var bm := BoxMesh.new()
-	bm.size = Vector3(0.16, 0.26, 0.1)
-	Outils3D.multimesh(self, bm, bidons, Outils3D.materiau(Color(0.95, 0.75, 0.1), 0.5), [], 40.0).name = "Bidons"
-	var fm := BoxMesh.new()
-	fm.size = Vector3(0.12, 0.12, 0.12)
-	Outils3D.multimesh(self, fm, boites, Outils3D.materiau(Color(0.15, 0.35, 0.7), 0.6), [], 40.0).name = "BoitesFiltres"
-	etagere = Node3D.new()
-	etagere.name = "PointEtagere"
-	etagere.position = c + Vector3(0, 1.1, 0.25)
-	add_child(etagere)
-
-
-func _decor() -> void:
-	# pile de pneus, extincteur, compresseur, fût d'huile usagée
-	var mat_pneu := Outils3D.materiau(Color(0.06, 0.06, 0.065), 0.9)
-	var tm := TorusMesh.new()
-	tm.inner_radius = 0.2
-	tm.outer_radius = 0.33
-	tm.rings = 16
-	tm.ring_segments = 8
-	var piles: Array = []
-	for p: Vector3 in [Vector3(44.6, 0, -31.8), Vector3(44.6, 0, -31.0)]:
-		for k in 5:
-			piles.append(Transform3D(Basis().scaled(Vector3(1, 1.5, 1)), p + Vector3(0, 0.1 + k * 0.2, 0)))
-	Outils3D.multimesh(self, tm, piles, mat_pneu, [], 40.0).name = "Pneus"
-	Outils3D.cylindre(self, 0.09, 0.55, Vector3(Ville.GARAGE.position.x + 0.5, 0.3, -17.0), Outils3D.materiau(Color(0.85, 0.08, 0.06), 0.4), 12).name = "Extincteur"
-	Outils3D.cylindre(self, 0.3, 0.9, Vector3(Ville.GARAGE.position.x + 0.7, 0.45, -31.6), Outils3D.materiau(Color(0.2, 0.3, 0.2), 0.6, 0.3), 16).name = "FutHuileUsagee"
-	Outils3D.boite(self, Vector3(0.6, 0.7, 0.4), Vector3(33.5, 0.35, -32.6), Outils3D.materiau(Color(0.2, 0.45, 0.25), 0.5, 0.3)).name = "Compresseur"
-	# désordre crédible : chiffons, bidons entamés, seau, cric rouleur, chariot-planche, cartons, tuyau d'air, flaque sous le fût
-	var x0 := Ville.GARAGE.position.x + EPAISSEUR
-	for c: Array in [[Vector3(x0 + 0.55, 0.96, -23.1), Color(0.8, 0.15, 0.12)], [Vector3(x0 + 0.3, 0.96, -25.2), Color(0.9, 0.9, 0.86)], [Vector3(26.0, 0.03, -21.0), Color(0.75, 0.2, 0.15)]]:
-		var chiffon := Outils3D.boite(self, Vector3(0.28, 0.025, 0.22), c[0], Outils3D.materiau(c[1], 0.95))
-		chiffon.rotation = Vector3(0.05, randf_range(-0.8, 0.8), 0.04)
-	for c: Array in [[Vector3(x0 + 0.5, 1.07, -24.6), Color(0.95, 0.72, 0.1)], [Vector3(x0 + 0.62, 1.07, -24.35), Color(0.15, 0.4, 0.75)], [Vector3(x0 + 0.25, 0.14, -22.6), Color(0.2, 0.2, 0.22)]]:
-		Outils3D.boite(self, Vector3(0.16, 0.26, 0.1), c[0], Outils3D.materiau(c[1], 0.5))
-	Outils3D.cylindre(self, 0.16, 0.3, Vector3(32.4, 0.15, -31.9), Outils3D.materiau(Color(0.25, 0.45, 0.7), 0.5), 14)   # seau
-	var cric := Vector3(32.6, 0.0, -24.0)
-	Outils3D.boite(self, Vector3(0.32, 0.14, 0.75), cric + Vector3(0, 0.12, 0), Outils3D.materiau(Color(0.8, 0.12, 0.08), 0.45, 0.3))
-	var manche := Outils3D.boite(self, Vector3(0.04, 0.04, 1.1), cric + Vector3(0, 0.45, 0.75), Outils3D.materiau(Color(0.15, 0.15, 0.16), 0.5, 0.5))
-	manche.rotation.x = 0.6
-	Outils3D.boite(self, Vector3(0.45, 0.05, 1.0), Vector3(24.6, 0.09, -30.6), Outils3D.materiau(Color(0.2, 0.2, 0.22), 0.6))   # chariot-planche
-	for k in 3:
-		var carton := Outils3D.boite(self, Vector3(0.5, 0.35, 0.4), Vector3(38.0 + k * 0.1, 0.18 + k * 0.35, -32.6), Outils3D.materiau(Color(0.62, 0.48, 0.3), 0.9))
-		carton.rotation.y = 0.15 * (k - 1)
-	var tuyau := Outils3D.cylindre(self, 0.012, 3.0, Vector3(33.0, 0.015, -30.9), Outils3D.materiau(Color(0.85, 0.2, 0.1), 0.6), 6)
-	tuyau.rotation = Vector3(0, 0.5, PI * 0.5)
-	var enrouleur := Outils3D.cylindre(self, 0.22, 0.12, Vector3(Ville.GARAGE.end.x - EPAISSEUR - 0.08, 2.4, -29.5), Outils3D.materiau(Color(0.85, 0.2, 0.1), 0.6), 16)
-	enrouleur.rotation.z = PI * 0.5
-	# affiche murale (aplats de couleur, sans marque)
-	Outils3D.boite(self, Vector3(1.2, 0.8, 0.02), Vector3(31.0, 2.6, Ville.GARAGE.position.y + EPAISSEUR + 0.01), Outils3D.materiau(Color(0.85, 0.3, 0.15), 0.8))
-	Outils3D.boite(self, Vector3(0.9, 0.3, 0.025), Vector3(31.0, 2.5, Ville.GARAGE.position.y + EPAISSEUR + 0.015), Outils3D.materiau(Color(0.95, 0.9, 0.75), 0.8))
-
+# ═══════════ API : cour, place du client, chemins ═══════════
 
 ## Garage d'une zone ("garage1"…), ou null s'il n'est pas dans la scène.
 static func de_zone(id: String) -> Garage:
@@ -497,39 +489,75 @@ static func de_zone(id: String) -> Garage:
 	return g if is_instance_valid(g) else null
 
 
-## Positions de l'API (prototype : garage au nord de la rue principale, porte au sud).
+## Rue devant la porte : axe, côté de la façade et sens de circulation de la voie qui longe le garage (on roule à droite).
+func _calculer_rue() -> void:
+	var n: Vector2 = zone.n
+	var e: Vector2 = zone.entree
+	var meilleur := INF
+	for a in Monde.RZ:
+		var d := absf(e.y - a)
+		if d < meilleur:
+			meilleur = d
+			var cote := signf(e.y - a)
+			# voie du côté du garage : côté +z → on roule vers +x (la droite de +x est +z) ; côté −z → vers −x
+			_rue = {"axe": a, "cote": cote, "sens": cote, "horizontal": true}
+	if absf(n.x) > 0.5:
+		push_warning("Garage %s : porte à l'est ou à l'ouest, chemins approximatifs" % zone_id)
+
+
+## Point monde sur la rue : t le long de la rue (x), décalage d depuis l'axe vers le garage.
+func _sur_rue(t: float, d: float) -> Vector3:
+	return Vector3(t, 0.0, float(_rue.axe) + float(_rue.cote) * d)
+
+
 func _api_positions() -> void:
-	cour = Ville.COUR
-	place_client_garee = Vector3(31.5, 0, -12.6)
-	cap_client_gare = PI
-	depart_client = Vector3(95.0, 0, -Ville.VOIE)
-	cap_depart_client = -PI * 0.5
-	attente_client = Vector3(38.5, 0, -17.2)
+	_calculer_rue()
+	var sens := float(_rue.sens)
+	var mur := W(0, 0)
+	var bord := float(_rue.axe) + float(_rue.cote) * 4.0
+	var a := W(-hx - 4.0, 0)
+	var b := W(hx + 4.0, 0)
+	cour = Rect2(minf(a.x, b.x), minf(bord, mur.z), absf(b.x - a.x), absf(mur.z - bord))
+	# la voiture du client se gare sur la file de stationnement, 5,5 m avant la porte du premier pont (rayon de braquage)
+	var porte0 := W(portes_u[0], 0)
+	place_client_garee = _sur_rue(porte0.x - sens * 5.5, Ville.STATIONNEMENT)
+	cap_client_gare = PI * 0.5 * sens
+	depart_client = _sur_rue(porte0.x - sens * 45.0, Ville.VOIE)
+	cap_depart_client = cap_client_gare
+	attente_client = W(hx - 2.2, 6.0)
+	if comptoir:
+		place_client = comptoir.global_position + (W(0, 0) - W(0, 1)).normalized() * 1.1
+		place_client.y = 0.0
 
 
 ## Points à suivre (ConducteurAuto) de `depart_client` jusqu'à `place_client_garee` (dernier point compris).
 func chemin_arrivee() -> Array[Vector3]:
-	return [Vector3(44.0, 0, -Ville.VOIE), Vector3(36.0, 0, -3.2), Vector3(32.2, 0, -7.5), place_client_garee]
+	var sens := float(_rue.sens)
+	var p := place_client_garee
+	return [_sur_rue(p.x - sens * 16.0, Ville.VOIE), _sur_rue(p.x - sens * 7.0, 3.9), p]
 
 
-## Points pour quitter le garage depuis `depuis` (voiture dans la cour) jusqu'à la sortie du quartier.
+## Points pour quitter le garage depuis `depuis` (voiture dans la cour) jusqu'au bout de la rue.
 func chemin_depart(depuis: Vector3) -> Array[Vector3]:
-	var p := depuis
-	return [p + Vector3(0, 0, 4.0), Vector3(p.x + 4.0, 0, -3.0), Vector3(p.x + 14.0, 0, Ville.VOIE), Vector3(155.0, 0, Ville.VOIE)]
+	var sens := float(_rue.sens)
+	var fin := clampf(depuis.x + sens * 60.0, -Monde.ETENDUE_RUES + 20.0, Monde.ETENDUE_RUES - 20.0)
+	return [_sur_rue(depuis.x + sens * 8.0, Ville.VOIE + 0.6), _sur_rue(depuis.x + sens * 16.0, Ville.VOIE), _sur_rue(fin, Ville.VOIE)]
 
 
-## Points pour amener une voiture de la cour sur le pont i (dernier point : centre du pont, à 10 cm près).
+## Points pour amener une voiture garée dans la cour sur le pont i : virage vers la porte, puis tout droit.
 func chemin_vers_pont(i: int = 0) -> Array[Vector3]:
-	var c := ponts[i].global_position if i < ponts.size() else CENTRE_PONT
-	return [Vector3(c.x + 1.2, 0, -17.0), Vector3(c.x, 0, c.z + 3.0), Vector3(c.x, 0, c.z + 0.1)]
+	var c := ponts[i].global_position
+	var porte := W(portes_u[i], 0)
+	var dedans_dir := (W(0, 1) - W(0, 0)).normalized()
+	var sens := float(_rue.sens)
+	return [porte - dedans_dir * 5.0 - Vector3(sens * 1.6, 0, 0), porte - dedans_dir * 1.1, c - dedans_dir * 3.0, c + dedans_dir * 0.1]
 
 
-## Point de départ dans la rue, aligné sur le pont i, pour y entrer en ligne droite (cap CAP_PONT).
+## Point dans la rue aligné sur le pont i : on y entre en ligne droite (cap du pont).
 func approche_pont(i: int = 0) -> Vector3:
-	var c := ponts[i].global_position if i < ponts.size() else CENTRE_PONT
-	return Vector3(c.x, 0, -8.0)
+	return W(portes_u[i], -6.0)
 
 
-## Le joueur (ou la caméra) est-il dans le garage ?
-func contient(p: Vector3) -> bool:
-	return interieur.has_point(Vector2(p.x, p.z)) and p.y < HAUTEUR
+## Cap d'une voiture posée sur les ponts de ce garage (elle entre nez vers le fond).
+func cap_pont() -> float:
+	return float(zone.ry)
