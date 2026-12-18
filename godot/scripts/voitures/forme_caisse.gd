@@ -236,9 +236,9 @@ func end_f(z: float) -> Vector3:
 	var wf := 1.0
 	var vf := 1.0
 	if d < E:
-		wf = pow(1.0 - pow(1.0 - d / E, nn), 1.0 / nn)
+		wf = pow(maxf(0.0, 1.0 - pow(clampf(1.0 - d / E, 0.0, 1.0), nn)), 1.0 / nn)
 	if d < EV:
-		vf = pow(1.0 - pow(1.0 - d / EV, 3.0), 1.0 / 3.0)
+		vf = pow(maxf(0.0, 1.0 - pow(clampf(1.0 - d / EV, 0.0, 1.0), 3.0)), 1.0 / 3.0)
 	return Vector3(wf, vf, d)
 
 
@@ -345,6 +345,11 @@ func tranches() -> PackedFloat32Array:
 	for e: float in [-0.003, 0.0, 0.003]:
 		ens[snappedf(lid_lo + e, 0.0001)] = true
 		ens[snappedf(lid_hi + e, 0.0001)] = true
+	# les deux bouts exactement à zr et zf (l'arrondi au dixième de millimètre pourrait les faire sortir de la caisse)
+	ens.erase(snappedf(zr, 0.0001))
+	ens.erase(snappedf(zf, 0.0001))
+	ens[zr] = true
+	ens[zf] = true
 	var liste: Array = ens.keys().filter(func(z: float) -> bool:
 		return z >= zr and z <= zf and (z - zr < 0.0001 or zf - z < 0.0001 or (z - zr > 0.005 and zf - z > 0.005)))
 	liste.sort()

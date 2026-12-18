@@ -3,7 +3,7 @@ extends RefCounted
 ## Arrière de la voiture (js/44b §11) : feux (barre, enveloppe, verticaux, C, Y, ronds, trois colonnes, griffes) et leur
 ## retour sur l'aile, feux de recul, bouclier, sortie d'échappement, emplacements des plaques.
 
-const A := AppliqueVoiture
+const A := preload("res://scripts/voitures/appliques.gd")
 
 
 static func _q(a: float, b: float) -> Vector2:

@@ -12,6 +12,8 @@ signal choc(vitesse: float)
 const FICHE := preload("res://scripts/vehicule/fiche_compacte.gd")
 
 @export var couleur := Color(0.13, 0.32, 0.62)
+## Modèle du catalogue (Catalogues.voiture) ; vide : l'ancienne compacte (physique de fiche_compacte, carrosserie « golf7 »).
+@export var modele_id := ""
 var fiche: Dictionary = FICHE.FICHE
 var physique: PhysiqueVoiture
 var carrosserie: Carrosserie
@@ -33,11 +35,14 @@ var _au_repos_depuis := 0.0
 
 
 func _ready() -> void:
+	if modele_id != "" and not Catalogues.fiche_physique(modele_id).is_empty():
+		fiche = Catalogues.fiche_physique(modele_id)
+		nom_affiche = str(fiche.nom)
 	physique = PhysiqueVoiture.creer(fiche)
 	carrosserie = Carrosserie.new()
 	carrosserie.name = "Carrosserie"
 	add_child(carrosserie)
-	carrosserie.construire(couleur, physique.L, physique.W, physique.WB)
+	carrosserie.construire_modele(modele_id if modele_id != "" else Carrosserie.MODELE_PAR_DEFAUT, couleur)
 	collision_layer = Outils3D.COUCHE_VOITURES
 	collision_mask = Outils3D.COUCHE_MURS | Outils3D.COUCHE_VOITURES
 	var forme := CollisionShape3D.new()
@@ -171,7 +176,7 @@ func _suivre_sol(delta: float) -> void:
 
 func _animer(entree: Dictionary, delta: float) -> void:
 	var p := physique
-	_angle_roues += p.u * delta / Carrosserie.RAYON_ROUE
+	_angle_roues += p.u * delta / carrosserie.rayon_roue
 	_angle_roues = fmod(_angle_roues, TAU)
 	var freine := float(entree.get("gaz", 0.0)) < -0.05 and p.u > 0.4
 	carrosserie.animer(p.steer, _angle_roues, p.volant, freine, phares_allumes)

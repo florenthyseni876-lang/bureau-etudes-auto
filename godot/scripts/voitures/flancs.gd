@@ -3,7 +3,7 @@ extends RefCounted
 ## Flancs et dessus (js/44b §12) : joints de portes, poignées, rétroviseurs, bas de caisse, ourlets d'aile, baguettes,
 ## « Airbump » (C3), écopes (moteur central), trappe à carburant, joncs chromés, barres de toit, essuie-glaces.
 
-const A := AppliqueVoiture
+const A := preload("res://scripts/voitures/appliques.gd")
 
 
 ## Repères des portes (bas, haut, coupes, poignées) : s'appuient sur la zone vitrée.
@@ -233,3 +233,20 @@ static func essuie_glaces(S: FormeCaisse, o: Dictionary) -> void:
 		var rt := -atan((S.roof_y(rz + 0.02) - S.roof_y(rz - 0.02)) / 0.04)
 		o.wiper.append(GeoVoiture.bxg(0.36, 0.012, 0.02, Vector3(0, ry, rz), Vector3(rt, 0, 0)))
 		o.wiper.append(GeoVoiture.tube(PackedVector3Array([Vector3(0, ry, rz - 0.03), Vector3(0.1, ry, rz)]), 0.007, 4))
+
+
+## Coquilles de passage de roue (pare-boue en plastique noir) : l'intérieur de l'aile est sombre, comme sur une vraie voiture.
+static func coquilles_de_roue(S: FormeCaisse, o: Dictionary) -> void:
+	for r: Array in S.roues:
+		var z0: float = r[0]
+		var rt: float = r[1]
+		var R := S.arch_r(rt) - 0.004
+		for sg: float in [-1.0, 1.0]:
+			var fn := func(s: float, t: float) -> Vector3:
+				var a := lerpf(-0.12, PI + 0.12, s)
+				var z := z0 + R * cos(a)
+				var y := rt + R * sin(a) * 0.97
+				var x_ext := S.x_flanc(z, maxf(y, S.gc + 0.05)) - 0.01
+				return Vector3(sg * lerpf(S.hw * 0.52, x_ext, t), y, z)
+			var g := GeoVoiture.nappe(24, 2, fn, Vector3(0, -1, 0))
+			o.dark.append(g)

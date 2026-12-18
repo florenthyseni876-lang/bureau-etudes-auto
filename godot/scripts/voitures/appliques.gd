@@ -69,7 +69,7 @@ static func elargi(c: Array, m: float) -> Array:
 
 
 ## Trait posé sur la face, de p à q, épaisseur e (m).
-static func trait(S: FormeCaisse, liste: Array, front: bool, p: Vector2, q: Vector2, e: float, niv: float) -> void:
+static func trait_sur_face(S: FormeCaisse, liste: Array, front: bool, p: Vector2, q: Vector2, e: float, niv: float) -> void:
 	var d := q - p
 	var l := d.length()
 	if l == 0.0:
@@ -85,9 +85,9 @@ static func y_lumineux(S: FormeCaisse, liste: Array, front: bool, c: Array, niv:
 	var c2: Vector2 = c[2]
 	var c3: Vector2 = c[3]
 	var m := Vector2(lerpf(c0.x, c1.x, 0.45), lerpf((c0.y + c3.y) / 2.0, (c1.y + c2.y) / 2.0, 0.45))
-	trait(S, liste, front, Vector2(lerpf(c0.x, c1.x, 0.1), (c0.y + c3.y) / 2.0), m, 0.014, niv)
-	trait(S, liste, front, m, Vector2(lerpf(c0.x, c1.x, 0.92), lerpf(c1.y, c2.y, 0.18)), 0.014, niv)
-	trait(S, liste, front, m, Vector2(lerpf(c0.x, c1.x, 0.92), lerpf(c1.y, c2.y, 0.82)), 0.014, niv)
+	trait_sur_face(S, liste, front, Vector2(lerpf(c0.x, c1.x, 0.1), (c0.y + c3.y) / 2.0), m, 0.014, niv)
+	trait_sur_face(S, liste, front, m, Vector2(lerpf(c0.x, c1.x, 0.92), lerpf(c1.y, c2.y, 0.18)), 0.014, niv)
+	trait_sur_face(S, liste, front, m, Vector2(lerpf(c0.x, c1.x, 0.92), lerpf(c1.y, c2.y, 0.82)), 0.014, niv)
 
 
 ## Point de la tôle du côté sg à (z, y), décalé de dx vers l'extérieur.

@@ -3,7 +3,7 @@ extends RefCounted
 ## Face avant (js/44b §10) : optiques (débord sur l'aile, projecteurs, feux de jour), calandre, prises d'air, jupe, et
 ## les signatures de marque SANS LOGO (forme de la calandre et dessin des feux de jour seulement).
 
-const A := AppliqueVoiture
+const A := preload("res://scripts/voitures/appliques.gd")
 
 ## Visages : lampe {xi, xo (fractions de la demi-largeur), h, mont, tour, rond}, calandre {w, h, bas, cadre, barres},
 ## prise {w, h}, drl (feux de jour) : "ligne" | "c" | "trois". js/44b, VISAGES.
@@ -41,12 +41,12 @@ static func lampe_avant(S: FormeCaisse, o: Dictionary, v: Dictionary, yh: float,
 		var cy := yh - h * 0.5
 		o.dark.append(A.applique(S, true, A.disque(cx, cy, r * 1.22), 2, 20, A.FOND))
 		o.chrome.append(A.applique(S, true, A.disque(cx, cy, r * 1.08), 2, 20, A.BORD))
-		o.glass.append(A.applique(S, true, A.disque(cx, cy, r), 3, 20, A.VERRE))
+		o.lens.append(A.applique(S, true, A.disque(cx, cy, r), 3, 20, A.VERRE))
 		o.head.append(A.applique(S, true, A.disque(cx, cy, r * 0.42), 2, 14, A.SAILLIE))
 		return c
 	o.dark.append(A.applique(S, true, A.quad(A.elargi(c, 0.012)), 5, 5, A.FOND))
 	o.chrome.append(A.applique(S, true, A.quad(c), 6, 3, A.BORD))
-	o.glass.append(A.applique(S, true, A.quad(c), 8, 4, A.VERRE))
+	o.lens.append(A.applique(S, true, A.quad(c), 8, 4, A.VERRE))
 	if int(L.get("ronds", 0)) == 2:
 		deux_ronds(S, o, c, L)
 	else:
@@ -71,7 +71,7 @@ static func phare_sur_aile(S: FormeCaisse, o: Dictionary, c: Array, L: Dictionar
 		return A.applique_flanc(S, sg, fn, 8, 3, rel)
 	o.dark.append(forme.call(0.01, A.FOND))
 	o.chrome.append(forme.call(0.0, A.BORD))
-	o.glass.append(forme.call(0.0, A.VERRE))
+	o.lens.append(forme.call(0.0, A.VERRE))
 	# fil lumineux (feu de jour) le long du haut de l'optique
 	var fil := func(s: float, t: float) -> Vector2:
 		return Vector2(z0 - s * lg * 0.75, lerpf(yT, lerpf(yT, yB, 0.55), pow(s, 1.3)) - 0.012 - t * 0.011)
@@ -317,14 +317,14 @@ static func face_de_marque(S: FormeCaisse, o: Dictionary, v: Dictionary, yh: flo
 		var xo := absf(cotes[0][1].x) * 0.98
 		for k in 2:
 			var y0 := yh - 0.012 - k * 0.03
-			A.trait(S, o.chrome, true, _q(-xo, y0), _q(0, y0 + 0.03), 0.016, A.VERRE + 0.012)
-			A.trait(S, o.chrome, true, _q(0, y0 + 0.03), _q(xo, y0), 0.016, A.VERRE + 0.012)
+			A.trait_sur_face(S, o.chrome, true, _q(-xo, y0), _q(0, y0 + 0.03), 0.016, A.VERRE + 0.012)
+			A.trait_sur_face(S, o.chrome, true, _q(0, y0 + 0.03), _q(xo, y0), 0.016, A.VERRE + 0.012)
 		return true
 	if marque == "v":
 		calandre(S, o, _avec_calandre(v, {"w": 0.42, "h": 0.12, "barres": 4, "evase": 0.6}), yh)
 		var w := minf(hw * 0.42, hw * float(v.lampe.xi) - 0.035)
-		A.trait(S, o.chrome, true, _q(-w - 0.01, yh - 0.005), _q(0, yh - 0.15), 0.02, A.VERRE + 0.01)
-		A.trait(S, o.chrome, true, _q(0, yh - 0.15), _q(w + 0.01, yh - 0.005), 0.02, A.VERRE + 0.01)
+		A.trait_sur_face(S, o.chrome, true, _q(-w - 0.01, yh - 0.005), _q(0, yh - 0.15), 0.02, A.VERRE + 0.01)
+		A.trait_sur_face(S, o.chrome, true, _q(0, yh - 0.15), _q(w + 0.01, yh - 0.005), 0.02, A.VERRE + 0.01)
 		return true
 	if marque == "ford":
 		var w := minf(hw * 0.44, hw * float(v.lampe.xi) - 0.035)
