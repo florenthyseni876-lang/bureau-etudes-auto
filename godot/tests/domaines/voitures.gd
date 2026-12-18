@@ -218,6 +218,8 @@ func _test_apparition() -> Array:
 	pre.queue_free()
 	await _images(1)
 	var p := PrechauffageVoitures.new()
+	var ids := ["xc60", "huracan", "trafic3", "spring"]
+	p.ids = LIVRAISON_1 + ids   # 16 modèles (le préchauffage des 66 prend ≈ 30 s : trop long pour le lanceur)
 	jeu.add_child(p)
 	var t0 := Time.get_ticks_msec()
 	var pire_pendant := 0.0
@@ -229,7 +231,6 @@ func _test_apparition() -> Array:
 		avant = maintenant
 	var duree := (Time.get_ticks_msec() - t0) / 1000.0
 	var pire := 0.0
-	var ids := ["xc60", "huracan", "trafic3", "spring"]
 	for id: String in ids:
 		var a := Time.get_ticks_usec()
 		var v := Voiture.new()
@@ -241,4 +242,4 @@ func _test_apparition() -> Array:
 		v.queue_free()
 	p.queue_free()
 	var ok := p.fini and pire < 33.0 and pire_pendant < 50.0
-	return [ok, "préchauffage des 66 modèles en %.1f s (%d fils), pire image pendant le préchauffage %.1f ms ; apparition d'un modèle neuf (instanciation + 1 image) : pire %.1f ms" % [duree, p._paralleles, pire_pendant, pire]]
+	return [ok, "préchauffage de %d modèles en %.1f s (%d fils), pire image pendant le préchauffage %.1f ms ; apparition d'un modèle neuf (instanciation + 1 image) : pire %.1f ms" % [p.ids.size(), duree, p._paralleles, pire_pendant, pire]]
