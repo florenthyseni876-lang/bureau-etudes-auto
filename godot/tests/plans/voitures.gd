@@ -216,8 +216,10 @@ func _plan_rue() -> void:
 		v.sol = jeu.ville.hauteur_sol
 		jeu.add_child(v)
 		v.placer(Vector3(-6.0 - k * 5.6, 0, Ville.STATIONNEMENT), PI * 0.5)
-	jeu.voiture.placer(Vector3(10.0, 0, Ville.VOIE), -PI * 0.5)
+	jeu.voiture.placer(Vector3(60.0, 0, Ville.VOIE), -PI * 0.5)   # hors du champ (son ombre tachait le premier plan)
 	_a_pied()
+	jeu.pieton.placer(Vector3(40.0, 0, -12.0), 0.0)   # le piéton hors du champ
+	jeu.pieton.visible = false
 	jeu.camera.changer_mode("libre")
 	jeu.camera.make_current()
 	jeu.camera.global_position = Vector3(6.0, 2.3, Ville.STATIONNEMENT - 7.0)

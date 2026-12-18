@@ -16,6 +16,7 @@ const RAYON_ROUE := 0.31          ## ancienne constante (compacte) ; utiliser `r
 const OUVERTURE_CAPOT := 78.0     ## angle du capot ouvert (degrés)
 const MODELE_PAR_DEFAUT := "golf7"
 const DISTANCE_LOD := 38.0        ## au-delà : niveau de détail lointain
+const DISTANCE_HABITACLE := 7.0   ## caméra plus proche : habitacle détaillé
 
 var modele_id := ""
 var modele: Dictionary = {}
@@ -51,8 +52,10 @@ var filtre_ancien: Node3D
 var filtre_neuf: Node3D
 var bouchon_remplissage: Node3D
 var temps_construction_ms := 0.0
+var detail_construction := {}       ## durée (ms) de chaque étape de l'instanciation
 
 var _doublure: MeshInstance3D
+var _interieur_leger: Node3D
 var _decalage := Vector3.ZERO
 
 
@@ -88,13 +91,15 @@ func construire_modele(p_modele_id: String, p_couleur: Color, p_fiche: Dictionar
 	corps.name = "Modele"
 	corps.position = _decalage
 	suspendu.add_child(corps)
-	_caisse(corps)
-	_capot(corps)
-	_habitacle(corps)
-	_mecanique(corps)
-	_plaques(corps)
-	_roues()
-	_points_atelier()
+	var etapes := {}
+	var t := Time.get_ticks_usec()
+	for e: Array in [["caisse", _caisse.bind(corps)], ["capot", _capot.bind(corps)], ["habitacle", _habitacle.bind(corps)],
+			["mecanique", _mecanique.bind(corps)], ["plaques", _plaques.bind(corps)], ["roues", _roues], ["points", _points_atelier]]:
+		(e[1] as Callable).call()
+		var t2 := Time.get_ticks_usec()
+		etapes[e[0]] = (t2 - t) / 1000.0
+		t = t2
+	detail_construction = etapes
 	temps_construction_ms = (Time.get_ticks_usec() - t0) / 1000.0
 
 
@@ -150,8 +155,64 @@ func _capot(corps: Node3D) -> void:
 	_doublure = mi
 
 
+## Habitacle : un intérieur léger (un maillage, volant, deux aiguilles) pour toutes les voitures ; l'habitacle détaillé
+## du lot Conduite (Habitacle, ≈ 35 ms à construire) seulement pour la voiture conduite ou vue de près (atelier).
 func _habitacle(corps: Node3D) -> void:
-	# habitacle détaillé du lot Conduite (Habitacle), construit d'après le gabarit de ce modèle ; repère de « suspendu »
+	_habitacle_leger(corps)
+	oeil_conducteur = (modele.habitacle.oeil as Vector3) + _decalage
+
+
+func _habitacle_leger(corps: Node3D) -> void:
+	interieur = Node3D.new()
+	interieur.name = "HabitacleLeger"
+	corps.add_child(interieur)
+	_interieur_leger = interieur
+	var mi := _instance(interieur, modele.interieur, "Interieur", 14.0)
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var hab: Dictionary = modele.habitacle
+	var noir := MateriauxVoiture.uni(Color(0.05, 0.05, 0.055), 0.7)
+	# volant : couronne, branches, moyeu ; colonne inclinée
+	volant = Node3D.new()
+	volant.name = "Volant"
+	volant.position = hab.volant
+	volant.rotation.x = deg_to_rad(-62)
+	interieur.add_child(volant)
+	var tore := TorusMesh.new()
+	tore.inner_radius = 0.155
+	tore.outer_radius = 0.18
+	tore.rings = 32
+	tore.ring_segments = 10
+	var couronne := _instance(volant, tore, "Couronne", 14.0)
+	couronne.material_override = noir
+	Outils3D.boite(volant, Vector3(0.32, 0.02, 0.04), Vector3.ZERO, noir).name = "Branche"
+	Outils3D.boite(volant, Vector3(0.04, 0.02, 0.16), Vector3(0, 0, 0.08), noir)
+	Outils3D.cylindre(volant, 0.06, 0.05, Vector3(0, -0.01, 0), MateriauxVoiture.uni(Color(0.13, 0.13, 0.14), 0.75), 16)
+	# deux cadrans avec aiguilles, face au conducteur
+	var cadran := Outils3D.materiau(Color(0.82, 0.84, 0.86), 0.5, 0.0, 0.25)
+	var rouge := Outils3D.materiau(Color(1.0, 0.25, 0.1), 0.4, 0.0, 1.5)
+	var c: Vector3 = hab.compteurs
+	for k in 2:
+		var centre := c + Vector3(0.085 if k == 0 else -0.085, 0, 0)
+		var disque := Outils3D.cylindre(interieur, 0.052, 0.004, centre, cadran, 20)
+		disque.rotation.x = PI * 0.5
+		var pivot := Node3D.new()
+		pivot.position = centre + Vector3(0, 0, -0.004)
+		interieur.add_child(pivot)
+		Outils3D.boite(pivot, Vector3(0.004, 0.042, 0.002), Vector3(0, 0.019, 0), rouge)
+		if k == 0:
+			aiguille_vitesse = pivot
+		else:
+			aiguille_regime = pivot
+	for g in interieur.find_children("*", "GeometryInstance3D", true, false):
+		(g as GeometryInstance3D).visibility_range_end = 14.0
+
+
+
+
+## Construit l'habitacle détaillé (une fois) et masque l'intérieur léger.
+func detailler_habitacle() -> void:
+	if interieur is Habitacle:
+		return
 	var S: FormeCaisse = modele.S
 	var dz := _decalage.z
 	var mi_toit := S.gz((S.zRf + S.zRr) * 0.5)
@@ -163,11 +224,27 @@ func _habitacle(corps: Node3D) -> void:
 		"z_pare_brise_bas": S.zc + dz, "z_pare_brise_haut": S.zRf + dz, "z_lunette": S.zRr + dz,
 		"siege_x": 0.37 * W / 1.799,
 	}, fiche)
+	if _interieur_leger:
+		_interieur_leger.queue_free()
+		_interieur_leger = null
 	interieur = h
 	volant = h.volant
 	aiguille_vitesse = h.aiguille_vitesse
 	aiguille_regime = h.aiguille_regime
 	oeil_conducteur = h.oeil_conducteur
+
+
+## Habitacle détaillé à la demande : voiture conduite, ou caméra à moins de DISTANCE_HABITACLE m.
+func _process(_delta: float) -> void:
+	if interieur is Habitacle or modele.is_empty():
+		set_process(false)
+		return
+	var v := get_parent()
+	var conduite: bool = v != null and v.get("pilote") == true
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var proche := cam != null and cam.global_position.distance_to(global_position) < DISTANCE_HABITACLE
+	if conduite or proche:
+		detailler_habitacle()
 
 
 ## Compartiment moteur, dessous de caisse et pièces que l'atelier manipule (bouchon, filtres, remplissage, jauge).
@@ -285,10 +362,13 @@ func ancre(nom: String) -> Vector3:
 	return ancres.get(nom, Vector3.INF)
 
 
-## Aiguilles des compteurs (vue intérieure) : graduations du modèle (Habitacle).
+## Aiguilles des compteurs (vue intérieure) : graduations du modèle (Habitacle), sinon 0-240 km/h et 0-7 000 tr/min.
 func regler_compteurs(kmh: float, rpm: float) -> void:
 	if interieur is Habitacle:
 		(interieur as Habitacle).regler_compteurs(kmh, rpm)
+	elif aiguille_vitesse:
+		aiguille_vitesse.rotation.z = deg_to_rad(120.0 - 240.0 * clampf(kmh / 240.0, 0.0, 1.0))
+		aiguille_regime.rotation.z = deg_to_rad(120.0 - 240.0 * clampf(rpm / 7000.0, 0.0, 1.0))
 
 
 ## Ouvre (1) ou ferme (0) le capot (ou le capot arrière des moteurs arrière et central).

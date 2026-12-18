@@ -35,6 +35,7 @@ func tests() -> Array:
 		["Cache : construction < 30 ms, ancres", _test_cache],
 		["Voiture d'un modèle : physique du catalogue", _test_voiture_modele],
 		["0-100 km/h et vitesse maxi comparés à la version web", _test_performances],
+		["Apparition d'un nouveau modèle en jeu : pire image", _test_apparition],
 	]
 
 
@@ -172,7 +173,8 @@ func _test_cache() -> Array:
 	for a: String in ANCRES:
 		if c.ancre(a) == Vector3.INF:
 			manque.append(a)
-	var dims := "L %.3f W %.3f empattement %.3f voie %.2f rayon de roue %.3f" % [c.L, c.W, c.WB, c.voie, c.rayon_roue]
+	var detail := ", ".join(c.detail_construction.keys().map(func(k: String) -> String: return "%s %.1f" % [k, c.detail_construction[k]]))
+	var dims := "(" + detail + " ms) ; L %.3f W %.3f empattement %.3f voie %.2f rayon de roue %.3f" % [c.L, c.W, c.WB, c.voie, c.rayon_roue]
 	var roues_ok := c.roues.size() == 4 and absf(c.roues[0].position.z - c.WB * 0.5) < 0.01
 	c.queue_free()
 	return [ms < 30.0 and manque.is_empty() and roues_ok, "carrosserie instanciée en %.1f ms (cache) ; %s ; ancres manquantes : %s ; roues à ±WB/2 : %s" % [ms, dims, ", ".join(manque) if not manque.is_empty() else "aucune", roues_ok]]
@@ -206,3 +208,37 @@ func _test_performances() -> Array:
 		lignes.append("%s %.1f s (web %.1f) %.0f km/h (web %.0f)%s" % [id, perf.t100, ref[0], perf.vmax, ref[1], "" if bon else " ÉCART"])
 	# recette du lot 1 : 10 modèles conformes. Les boîtes électrique et à double embrayage (MWBOX, js/07c) relèvent du lot 3.
 	return [bons >= 10, "%d/%d modèles à ±5 %% : %s" % [bons, REFERENCES_WEB.size(), ", ".join(lignes)]]
+
+
+## Le préchauffage calcule les modèles en tâche de fond ; une fois fini, faire apparaître des voitures de modèles
+## jamais instanciés ne doit pas faire sauter d'image (on mesure l'instanciation et les images suivantes).
+func _test_apparition() -> Array:
+	FabriqueVoitures.vider_cache()
+	var pre: PrechauffageVoitures = jeu.get_node("ModuleVoitures/Prechauffage")
+	pre.queue_free()
+	await _images(1)
+	var p := PrechauffageVoitures.new()
+	jeu.add_child(p)
+	var t0 := Time.get_ticks_msec()
+	var pire_pendant := 0.0
+	var avant := Time.get_ticks_usec()
+	while not p.fini and Time.get_ticks_msec() - t0 < 120000:
+		await get_tree().process_frame
+		var maintenant := Time.get_ticks_usec()
+		pire_pendant = maxf(pire_pendant, (maintenant - avant) / 1000.0)
+		avant = maintenant
+	var duree := (Time.get_ticks_msec() - t0) / 1000.0
+	var pire := 0.0
+	var ids := ["xc60", "huracan", "trafic3", "spring"]
+	for id: String in ids:
+		var a := Time.get_ticks_usec()
+		var v := Voiture.new()
+		v.modele_id = id
+		jeu.add_child(v)
+		v.placer(Vector3(-30, 0, Ville.VOIE), 0.0)
+		await get_tree().process_frame
+		pire = maxf(pire, (Time.get_ticks_usec() - a) / 1000.0)
+		v.queue_free()
+	p.queue_free()
+	var ok := p.fini and pire < 33.0 and pire_pendant < 50.0
+	return [ok, "préchauffage des 66 modèles en %.1f s (%d fils), pire image pendant le préchauffage %.1f ms ; apparition d'un modèle neuf (instanciation + 1 image) : pire %.1f ms" % [duree, p._paralleles, pire_pendant, pire]]

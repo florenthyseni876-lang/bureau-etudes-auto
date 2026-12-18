@@ -66,6 +66,9 @@ var _roofW: float
 var _arete: float
 var _bombe_toit: float
 
+## Catalogue des carrosseries, lu une fois sur le fil principal (les calculs en tâche de fond ne touchent pas l'arbre).
+static var donnees_carrosseries := {}
+
 var _memo_demi := {}
 var _tables := {}
 
@@ -91,7 +94,7 @@ static func sstep(a: float, b: float, x: float) -> float:
 
 ## Paramètres de forme d'un modèle (forme() de js/44b) : DEFAUT, gabarit de la famille, retouches, table de silhouette.
 static func parametres(voiture: Dictionary) -> Dictionary:
-	var donnees := Catalogues.donnees("carrosseries")
+	var donnees := donnees_carrosseries if not donnees_carrosseries.is_empty() else Catalogues.donnees("carrosseries")
 	var f: Dictionary = (donnees.get("defaut", {}) as Dictionary).duplicate(true)
 	var familles: Dictionary = donnees.get("familles", {})
 	f.merge(familles.get(voiture.get("body", "hatch"), familles.get("hatch", {})), true)

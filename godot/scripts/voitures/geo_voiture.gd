@@ -131,10 +131,9 @@ static func fusionner(liste: Array) -> GeoVoiture:
 	return o
 
 
-## Ajoute la géométrie comme surface d'un ArrayMesh (triangles retournés pour Godot).
-func vers_surface(mesh: ArrayMesh, mat: Material, nom: String = "") -> void:
-	if p.is_empty():
-		return
+## Tableaux de surface pour Godot (triangles retournés : face avant dans le sens horaire). Sans ressource : utilisable
+## depuis un fil de travail.
+func vers_tableaux() -> Array:
 	var tab := []
 	tab.resize(Mesh.ARRAY_MAX)
 	tab[Mesh.ARRAY_VERTEX] = p
@@ -149,7 +148,14 @@ func vers_surface(mesh: ArrayMesh, mat: Material, nom: String = "") -> void:
 		idx[k + 2] = t
 		k += 3
 	tab[Mesh.ARRAY_INDEX] = idx
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tab)
+	return tab
+
+
+## Ajoute la géométrie comme surface d'un ArrayMesh (fil principal).
+func vers_surface(mesh: ArrayMesh, mat: Material, nom: String = "") -> void:
+	if p.is_empty():
+		return
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, vers_tableaux())
 	var s := mesh.get_surface_count() - 1
 	mesh.surface_set_material(s, mat)
 	if nom != "":

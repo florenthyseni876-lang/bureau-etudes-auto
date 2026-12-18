@@ -15,8 +15,11 @@ const VERSION := 1
 ## Surfaces de la caisse, dans cet ordre.
 const SURFACES := ["peinture", "garniture", "chrome", "verre", "optique", "phares", "feux", "orange", "miroir"]
 
-static var _cache := {}
-static var dernier_temps_ms := 0.0     ## durée de la dernière construction complète (sans cache)
+static var _cache := {}               ## id → modèle prêt (maillages assemblés)
+static var _calcules := {}            ## id → calcul terminé en tâche de fond, pas encore assemblé
+static var _taches := {}              ## id → tâche du WorkerThreadPool en cours
+static var _verrou := Mutex.new()
+static var dernier_temps_ms := 0.0     ## durée du dernier calcul complet (sans cache)
 
 
 static func est_en_cache(id: String) -> bool:
@@ -24,21 +27,121 @@ static func est_en_cache(id: String) -> bool:
 
 
 static func vider_cache() -> void:
+	attendre_tout()
 	_cache.clear()
+	_calcules.clear()
 
 
+## Modèle prêt à instancier. S'il n'est pas encore calculé, le calcul est fait ici (ou on attend la tâche de fond en
+## cours) : cela BLOQUE l'image ; en jeu, le préchauffage (PrechauffageVoitures) fait ce travail à l'avance.
 static func modele(id: String) -> Dictionary:
 	if _cache.has(id):
 		return _cache[id]
+	if _taches.has(id):
+		WorkerThreadPool.wait_for_task_completion(_taches[id])
+		_taches.erase(id)
+	var calc: Dictionary
+	_verrou.lock()
+	calc = _calcules.get(id, {})
+	_calcules.erase(id)
+	_verrou.unlock()
+	if calc.is_empty():
+		var car := Catalogues.voiture(id)
+		if car.is_empty():
+			push_error("Modèle de voiture inconnu : " + id)
+			return {}
+		calc = _calculer_chrono(car)
+	var m := assembler(calc)
+	_cache[id] = m
+	return m
+
+
+## Lance le calcul d'un modèle en tâche de fond (sans rien bloquer). Faux si rien à faire.
+static func preparer(id: String) -> bool:
+	if _cache.has(id) or _taches.has(id):
+		return false
+	_verrou.lock()
+	var deja := _calcules.has(id)
+	_verrou.unlock()
+	if deja:
+		return false
 	var car := Catalogues.voiture(id)
 	if car.is_empty():
-		push_error("Modèle de voiture inconnu : " + id)
-		return {}
+		return false
+	FormeCaisse.donnees_carrosseries = Catalogues.donnees("carrosseries")   # lu sur le fil principal
+	var tache := func() -> void:
+		var c := _calculer_chrono(car)
+		_verrou.lock()
+		_calcules[id] = c
+		_verrou.unlock()
+	_taches[id] = WorkerThreadPool.add_task(tache, false, "voiture " + id)
+	return true
+
+
+## Modèles calculés en attente d'assemblage.
+static func nb_calcules() -> int:
+	_verrou.lock()
+	var n := _calcules.size()
+	_verrou.unlock()
+	return n
+
+
+## Nombre de tâches de fond en cours.
+static func en_cours() -> int:
+	return _taches.size()
+
+
+## Fil principal : range les tâches terminées et assemble au plus `nb` modèles calculés (≈ quelques ms chacun).
+## Renvoie les identifiants devenus prêts.
+static func avancer(nb: int = 1) -> Array:
+	for id: String in _taches.keys():
+		if WorkerThreadPool.is_task_completed(_taches[id]):
+			WorkerThreadPool.wait_for_task_completion(_taches[id])
+			_taches.erase(id)
+	var prets := []
+	_verrou.lock()
+	var ids := _calcules.keys()
+	_verrou.unlock()
+	for id: String in ids:
+		if prets.size() >= nb:
+			break
+		_verrou.lock()
+		var calc: Dictionary = _calcules[id]
+		_calcules.erase(id)
+		_verrou.unlock()
+		_cache[id] = assembler(calc)
+		prets.append(id)
+	return prets
+
+
+static func attendre_tout() -> void:
+	for id: String in _taches.keys():
+		WorkerThreadPool.wait_for_task_completion(_taches[id])
+	_taches.clear()
+
+
+static func _calculer_chrono(car: Dictionary) -> Dictionary:
 	var t0 := Time.get_ticks_usec()
-	var m := _construire(car)
-	dernier_temps_ms = (Time.get_ticks_usec() - t0) / 1000.0
-	m.temps_ms = dernier_temps_ms
-	_cache[id] = m
+	var calc := _construire(car)
+	calc.temps_ms = (Time.get_ticks_usec() - t0) / 1000.0
+	dernier_temps_ms = calc.temps_ms
+	return calc
+
+
+## Fil principal : crée les ArrayMesh des surfaces préparées (les MaillageDiffere deviennent des ArrayMesh).
+static func assembler(calc: Dictionary) -> Dictionary:
+	var t0 := Time.get_ticks_usec()
+	var m := calc.duplicate()
+	for k: String in ["caisse", "capot", "interieur", "dessous", "baie", "lointain"]:
+		m[k] = (calc[k] as MaillageDiffere).construire()
+	var roues := {}
+	for cote: String in calc.roues:
+		var r: Dictionary = (calc.roues[cote] as Dictionary).duplicate()
+		for k: String in ["roue", "frein", "loin"]:
+			r[k] = (r[k] as MaillageDiffere).construire()
+		roues[cote] = r
+	m.roues = roues
+	m.assemblage_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	return m
 
 
@@ -87,22 +190,23 @@ static func _construire(car: Dictionary) -> Dictionary:
 	for g: GeoVoiture in o.trim + o.wiper + o.blade_d:
 		garn.ajouter(g.colorer(gris))
 	var listes := [o.paint, [garn], o.chrome, o.glass, o.lens, o.head, o.tail, o.amber, o.mirror]
-	var mats := [MateriauxVoiture.peinture(Color.GRAY), MateriauxVoiture.garniture(), MateriauxVoiture.chrome(), MateriauxVoiture.verre(),
-		MateriauxVoiture.verre_optique(), MateriauxVoiture.feux(false), MateriauxVoiture.feux(true), MateriauxVoiture.orange(), MateriauxVoiture.miroir()]
-	var caisse := ArrayMesh.new()
+	var mats := [func() -> Material: return MateriauxVoiture.peinture(Color.GRAY), MateriauxVoiture.garniture, MateriauxVoiture.chrome,
+		MateriauxVoiture.verre, MateriauxVoiture.verre_optique, func() -> Material: return MateriauxVoiture.feux(false),
+		func() -> Material: return MateriauxVoiture.feux(true), MateriauxVoiture.orange, MateriauxVoiture.miroir]
+	var caisse := MaillageDiffere.new()
 	var triangles := 0
 	var index_surfaces := {}
 	for k in listes.size():
 		var g := GeoVoiture.fusionner(listes[k])
 		if g.nb_sommets() == 0:
 			continue
-		index_surfaces[SURFACES[k]] = caisse.get_surface_count()
+		index_surfaces[SURFACES[k]] = caisse.nb_surfaces()
 		triangles += g.nb_triangles()
-		g.vers_surface(caisse, mats[k], SURFACES[k])
+		caisse.ajouter(g, mats[k], SURFACES[k])
 
-	var capot_mesh := ArrayMesh.new()
-	(capot[0] as GeoVoiture).vers_surface(capot_mesh, mats[0], "peinture")
-	(capot[1] as GeoVoiture).vers_surface(capot_mesh, MateriauxVoiture.dessous_capot(), "doublure")
+	var capot_mesh := MaillageDiffere.new()
+	capot_mesh.ajouter((capot[0] as GeoVoiture), mats[0], "peinture")
+	capot_mesh.ajouter((capot[1] as GeoVoiture), func() -> Material: return MateriauxVoiture.dessous_capot(), "doublure")
 
 	# ── dessous : plancher sombre et voûtes de roues ; il s'interrompt sous le compartiment moteur ──
 	var hw := S.hw
@@ -161,12 +265,12 @@ static func _construire(car: Dictionary) -> Dictionary:
 	ancres.merge(ch.ancres, true)
 	var baie := HabitacleVoiture.baie(S, ancres)
 
-	var interieur := ArrayMesh.new()
-	(hab.geo as GeoVoiture).vers_surface(interieur, MateriauxVoiture.couleurs_sommets(), "habitacle")
-	var dessous := ArrayMesh.new()
-	(ch.complet as GeoVoiture).vers_surface(dessous, MateriauxVoiture.couleurs_sommets(), "dessous")
-	var baie_mesh := ArrayMesh.new()
-	(baie.geo as GeoVoiture).vers_surface(baie_mesh, MateriauxVoiture.couleurs_sommets(), "baie")
+	var interieur := MaillageDiffere.new()
+	interieur.ajouter((hab.geo as GeoVoiture), func() -> Material: return MateriauxVoiture.couleurs_sommets(), "habitacle")
+	var dessous := MaillageDiffere.new()
+	dessous.ajouter((ch.complet as GeoVoiture), func() -> Material: return MateriauxVoiture.couleurs_sommets(), "dessous")
+	var baie_mesh := MaillageDiffere.new()
+	baie_mesh.ajouter((baie.geo as GeoVoiture), func() -> Material: return MateriauxVoiture.couleurs_sommets(), "baie")
 
 	# ── roues et freins ──
 	var cat := str(car.get("cat", ""))
@@ -177,18 +281,18 @@ static func _construire(car: Dictionary) -> Dictionary:
 	for av: bool in [true, false]:
 		var t: Dictionary = tF if av else tR
 		var r := RouesVoiture.roue(t, style, nn)
-		var rm := ArrayMesh.new()
-		(r.pneu as GeoVoiture).vers_surface(rm, MateriauxVoiture.pneu(), "pneu")
-		(r.jante as GeoVoiture).vers_surface(rm, MateriauxVoiture.jante(genre_jante), "jante")
+		var rm := MaillageDiffere.new()
+		rm.ajouter((r.pneu as GeoVoiture), func() -> Material: return MateriauxVoiture.pneu(), "pneu")
+		rm.ajouter((r.jante as GeoVoiture), func() -> Material: return MateriauxVoiture.jante(genre_jante), "jante")
 		var f := RouesVoiture.frein(car, av)
-		var fm := ArrayMesh.new()
-		(f.disque as GeoVoiture).vers_surface(fm, MateriauxVoiture.disque(f.tambour), "disque")
+		var fm := MaillageDiffere.new()
+		fm.ajouter((f.disque as GeoVoiture), func() -> Material: return MateriauxVoiture.disque(f.tambour), "disque")
 		if f.etrier != null:
-			(f.etrier as GeoVoiture).vers_surface(fm, MateriauxVoiture.etrier(cat), "etrier")
+			fm.ajouter((f.etrier as GeoVoiture), func() -> Material: return MateriauxVoiture.etrier(cat), "etrier")
 		var rl := RouesVoiture.roue_lointaine(t)
-		var lm := ArrayMesh.new()
-		(rl.pneu as GeoVoiture).vers_surface(lm, MateriauxVoiture.pneu(), "pneu")
-		(rl.jante as GeoVoiture).vers_surface(lm, MateriauxVoiture.jante(genre_jante), "jante")
+		var lm := MaillageDiffere.new()
+		lm.ajouter((rl.pneu as GeoVoiture), func() -> Material: return MateriauxVoiture.pneu(), "pneu")
+		lm.ajouter((rl.jante as GeoVoiture), func() -> Material: return MateriauxVoiture.jante(genre_jante), "jante")
 		roues["av" if av else "ar"] = {"roue": rm, "frein": fm, "loin": lm, "rt": t.rt, "w": t.w}
 
 	return {
@@ -207,7 +311,7 @@ static func _construire(car: Dictionary) -> Dictionary:
 
 ## Niveau de détail lointain : coque et habitacle à une tranche sur trois et un point sur deux, toit fermé,
 ## vitres sombres opaques ; deux surfaces.
-static func _lointain(S: FormeCaisse, vitres: Array) -> ArrayMesh:
+static func _lointain(S: FormeCaisse, vitres: Array) -> MaillageDiffere:
 	var choix := []
 	for k in S.zs.size():
 		if k % 3 == 0 or k == S.zs.size() - 1:
@@ -235,8 +339,8 @@ static func _lointain(S: FormeCaisse, vitres: Array) -> ArrayMesh:
 		r.saut = [(r.pts as PackedVector2Array).size() / 2 - 1]
 		hab.append(r)
 	var g_hab := GeoVoiture.loft(hab, true)
-	var m := ArrayMesh.new()
+	var m := MaillageDiffere.new()
 	var peinture := GeoVoiture.fusionner([coque, g_hab])
-	peinture.vers_surface(m, MateriauxVoiture.peinture(Color.GRAY), "peinture")
-	GeoVoiture.fusionner(vitres).vers_surface(m, MateriauxVoiture.uni(Color(0.03, 0.04, 0.05), 0.08, 0.6), "vitrage")
+	m.ajouter(peinture, func() -> Material: return MateriauxVoiture.peinture(Color.GRAY), "peinture")
+	m.ajouter(GeoVoiture.fusionner(vitres), func() -> Material: return MateriauxVoiture.uni(Color(0.03, 0.04, 0.05), 0.08, 0.6), "vitrage")
 	return m

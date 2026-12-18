@@ -15,6 +15,7 @@ const JANTES := {
 }
 
 static var _cache := {}
+static var _verrou := Mutex.new()   ## les roues se calculent aussi en tâche de fond
 
 
 ## Dessin de jante selon la gamme : tôle (populaires), 5 ou 7 rayons, jumelés (premium), maillage fin (sportives).
@@ -82,8 +83,12 @@ static func pneu(t: Dictionary, w: float, rim_r: float, seg: int) -> GeoVoiture:
 ## Roue complète : {pneu, jante, jante_nue (sans écrous), largeur de jante}. Axe X, face vers +X. Mise en cache.
 static func roue(t: Dictionary, style: String, nn: int, seg: int = 32) -> Dictionary:
 	var cle := "%s|%s|%s|%s|%d|%d" % [t.w, t.a, t.rim, style, nn, seg]
+	_verrou.lock()
 	if _cache.has(cle):
-		return _cache[cle]
+		var deja: Dictionary = _cache[cle]
+		_verrou.unlock()
+		return deja
+	_verrou.unlock()
 	var w: float = t.w
 	var rim_r: float = t.rimR
 	var R := rim_r - 0.004
@@ -119,7 +124,9 @@ static func roue(t: Dictionary, style: String, nn: int, seg: int = 32) -> Dictio
 	jante.transformer(axe)
 	nue.transformer(axe)
 	var r := {"pneu": tire, "jante": jante, "jante_nue": nue, "rw": rw}
+	_verrou.lock()
 	_cache[cle] = r
+	_verrou.unlock()
 	return r
 
 
@@ -129,8 +136,12 @@ static func frein(car: Dictionary, avant: bool) -> Dictionary:
 	var d := float(b.fd if avant else b.rd) / 2000.0
 	var genre := str(b.f if avant else b.r)
 	var cle := "frein|%s|%s|%s" % [genre, d, str(car.get("cat", "")) == "sport"]
+	_verrou.lock()
 	if _cache.has(cle):
-		return _cache[cle]
+		var deja: Dictionary = _cache[cle]
+		_verrou.unlock()
+		return deja
+	_verrou.unlock()
 	var disque := []
 	var etrier := []
 	if genre == "drum":
@@ -150,19 +161,27 @@ static func frein(car: Dictionary, avant: bool) -> Dictionary:
 		etrier.append(GeoVoiture.bxg(0.08, 0.1, 0.15, Vector3(0, sin(ca) * rc, -cos(ca) * rc)))
 		etrier.append(GeoVoiture.bxg(0.085, 0.024, 0.17, Vector3(0, sin(ca) * rc + 0.06, -cos(ca) * rc)))
 	var r := {"disque": GeoVoiture.fusionner(disque), "etrier": GeoVoiture.fusionner(etrier) if not etrier.is_empty() else null, "d": d, "tambour": genre == "drum"}
+	_verrou.lock()
 	_cache[cle] = r
+	_verrou.unlock()
 	return r
 
 
 ## Roue simplifiée pour le niveau de détail lointain : un cylindre (pneu) et un disque (jante).
 static func roue_lointaine(t: Dictionary) -> Dictionary:
 	var cle := "loin|%s|%s|%s" % [t.w, t.a, t.rim]
+	_verrou.lock()
 	if _cache.has(cle):
-		return _cache[cle]
+		var deja: Dictionary = _cache[cle]
+		_verrou.unlock()
+		return deja
+	_verrou.unlock()
 	var axe := Transform3D(Basis(Vector3.BACK, -PI * 0.5), Vector3.ZERO)
 	var w: float = t.w
 	var tire := GeoVoiture.cylindre(t.rt, t.rt, w * 0.95, 14).transformer(axe)
 	var jante := GeoVoiture.cylindre(float(t.rimR) * 0.95, float(t.rimR) * 0.95, 0.01, 12).transformer(Transform3D(axe.basis, Vector3(w * 0.48, 0, 0)))
 	var r := {"pneu": tire, "jante": jante}
+	_verrou.lock()
 	_cache[cle] = r
+	_verrou.unlock()
 	return r
