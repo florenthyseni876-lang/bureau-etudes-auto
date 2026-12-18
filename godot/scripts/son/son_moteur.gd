@@ -7,6 +7,7 @@ extends AudioStreamPlayer3D
 ##  · diesel : claquement plus fort, filtre plus fermé ; échappement sport : plus grave, plus fort ;
 ##  · électrique : sifflement de l'onduleur proportionnel à la vitesse (180 Hz + 38 Hz par m/s), pas de moteur thermique ;
 ##  · claquement d'échappement au passage d'une boîte rapide ;
+##  · crissement des pneus au-delà de la limite d'adhérence (js/40s) ;
 ##  · panne en mode dégradé (js/63b) : ratés du moteur (huile, surchauffe, batterie), vapeur qui siffle (surchauffe),
 ##    pneu crevé qui bat ;
 ##  · vent (monte avec le carré de la vitesse) et roulement des pneus ; klaxon à deux tons.
@@ -23,6 +24,7 @@ var carburant := "essence"  ## « essence », « diesel » ou « electrique » (
 var cylindres := 4
 var sport := 0.0          ## 0..1 : échappement sport (tuning)
 var passage := false      ## un rapport est en train de passer (claquement d'une boîte rapide)
+var glissement := 0.0     ## glissement des pneus (PhysiqueVoiture.slip) : crissement au-delà de 0,72 (js/40s)
 var panne := ""           ## cause du mode dégradé entendue : « huile », « surchauffe », « crevaison », « batterie » ou ""
 
 var _lecture: AudioStreamGeneratorPlayback
@@ -44,6 +46,10 @@ var _claque := 0.0
 var _passage_avant := false
 var _aigu := 0.0          ## bruit passe-haut (claquement diesel, vapeur)
 var _bruit_avant := 0.0
+var crissement := 0.0     ## volume du crissement (0..1), lissé à chaque image comme js/40s
+var _crisse := 0.0        ## même volume, lissé à l'échelle de l'échantillon
+var _bp1 := 0.0           ## état du filtre passe-bande du crissement
+var _bp2 := 0.0
 
 
 func _ready() -> void:
@@ -69,7 +75,9 @@ func _bruit() -> float:
 	return float(_graine) / 1073741824.0 - 1.0
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	var cible := clampf((glissement - 0.72) / 0.5, 0.0, 1.0) if vitesse > 2.5 else 0.0
+	crissement += (cible - crissement) * (1.0 - exp(-10.0 * delta))
 	# voiture silencieuse (moteur coupé, à l'arrêt) : on n'occupe pas le processeur à fabriquer du silence
 	var silencieux := not actif and vitesse < 0.1 and _niveau < 0.001 and not klaxon
 	if silencieux:
@@ -100,6 +108,12 @@ func generer(n: int) -> PackedVector2Array:
 	if passage and not _passage_avant and not electrique:
 		_claque = 1.0
 	_passage_avant = passage
+	# crissement des pneus (js/40s) : bruit passe-bande 1 100 à 2 000 Hz, volume selon le glissement au-delà de 0,72
+	var f_crisse := 1100.0 + 900.0 * minf(1.0, vitesse / 20.0)
+	var w0 := TAU * f_crisse * dt
+	var amort := exp(-w0 / (2.0 * 3.2))           # résonateur à deux pôles, Q ≈ 3,2
+	var a1 := 2.0 * amort * cos(w0)
+	var a2 := -amort * amort
 	for i in n:
 		_niveau += (cible_niveau - _niveau) * 0.0004
 		_charge_lisse += (charge - _charge_lisse) * 0.002
@@ -152,6 +166,12 @@ func generer(n: int) -> PackedVector2Array:
 			# claquement d'échappement au passage d'un rapport
 			x += b * _claque * (0.25 + 0.35 * sport)
 			x *= _niveau
+		_crisse += (crissement - _crisse) * 0.002
+		if _crisse > 0.002:
+			var y := (1.0 - amort) * b + a1 * _bp1 + a2 * _bp2
+			_bp2 = _bp1
+			_bp1 = y
+			x += y * _crisse * 0.9
 		# vapeur qui siffle sous le capot (surchauffe), même au ralenti
 		if panne == "surchauffe":
 			x += _aigu * 0.06
