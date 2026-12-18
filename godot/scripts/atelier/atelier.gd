@@ -351,6 +351,7 @@ func faire_venir_client(instantane: bool = false, options: Dictionary = {}, zone
 	v.name = "VoitureClient_" + str(ordre.id)
 	v.nom_affiche = "%s de %s" % [nom_voiture(ordre), ordre.client]
 	v.verrouillee = true
+	_modele(v, ordre)
 	_scene[ordre.id] = {"voiture": v, "client": null, "conducteur": null}
 	PointsAtelier.points_de_voiture(self, ordre, v)
 	Partie.emettre("atelier:client_arrive", {"ordre": ordre})
@@ -385,6 +386,13 @@ func _bord_de_cour(g: GarageAtelier, p: Vector3) -> Vector3:
 	var c := g.cour
 	var cote_garage := c.position.y if absf(c.position.y - g.attente_client.z) < absf(c.end.y - g.attente_client.z) else c.end.y
 	return Vector3(clampf(p.x - 0.5, c.position.x + 0.5, c.end.x - 0.5), 0, cote_garage + (0.5 if cote_garage == c.position.y else -0.5))
+
+
+## La voiture du client prend le modèle du catalogue (physique et dimensions, lot conduite) avant qu'on y pose les points.
+func _modele(v: Voiture, o: Dictionary) -> void:
+	if str(o.get("mdl", "")) != "" and v.has_method("changer_modele"):
+		v.changer_modele(str(o.mdl))
+	v.nom_affiche = "%s de %s" % [nom_voiture(o), o.client]
 
 
 func demande(o: Dictionary) -> String:
@@ -683,7 +691,7 @@ func _process(delta: float) -> void:
 	_hud_t -= delta
 	if _hud_t <= 0.0:
 		_hud_t = 0.2
-		jeu.hud.regler_fiche(PanneauxAtelier.fiche(self))
+		jeu.hud.regler_fiche("" if Interface.bloque_le_jeu() else PanneauxAtelier.fiche(self))   # pas de fiche sous un panneau
 
 
 ## Une minute de jeu (js/41 onMinute, js/59 tick) : livraisons, patience des clients, arrivées.
@@ -1232,6 +1240,7 @@ func _restaurer(o: Dictionary, sc: Dictionary, gestes: Dictionary) -> void:
 	v.name = "VoitureClient_" + str(o.id)
 	v.nom_affiche = "%s de %s" % [nom_voiture(o), o.client]
 	v.verrouillee = o.etat != "travail"
+	_modele(v, o)
 	_scene[o.id] = {"voiture": v, "client": null, "conducteur": null}
 	PointsAtelier.points_de_voiture(self, o, v)
 	if float(sc.get("pont", -1.0)) > 0.0:
