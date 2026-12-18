@@ -109,6 +109,18 @@ function ecrire(nom, source, donnees) {
         kilometrage_facteurs: pur(MWJ.KFAC || (MWJ.noirData && MWJ.noirData.KFAC)), inventaire_max: MWJ.INV_MAX,
         modeles_clients: pur(MWJ.noirData && MWJ.noirData.MODELS), noms_clients: pur(MWJ.noirData && MWJ.noirData.NOMS) },
       pannes: { pieces: pur(MWP.PD), modeles: pur(MWP.TPL), outils: pur(MWP.TOOLS), essais: pur(MWP.ESS), symptomes: pur(MWP.SYMP) },
+      performances: MWCARS.list.map((c) => {
+        const sp = MWPHYS.specModele(c.id);
+        const perf = MWPHYS.performances(sp);
+        const g = sp.gmp;
+        return { id: c.id, t100: perf.t100, t50: perf.t50, vmax: perf.vmax,
+          freinage_100: MWPHYS.simulerFreinage(sp, 100 / 3.6), rayon_5kmh: MWPHYS.simulerRayon(sp, 5 / 3.6),
+          masse: sp.m, mu: sp.mu, a: sp.a, b: sp.b, h: sp.h, delta_max: sp.deltaMax, traction: sp.traction,
+          gmp: { p_max: g.pMax, c_max: g.cMax, ralenti: g.ralenti, rpm_puissance: g.rpmPuissance, rpm_couple: g.rpmCouple, rouge: g.rouge,
+            boite: g.boite, rendement: g.rendement, scx: g.SCx, r_roue: g.rRoue, inertie: g.inertie, v_limite: g.vLimite, v_haut: g.vHaut,
+            rapports: g.rapports, ev: g.ev, diesel: g.diesel, turbo: g.turbo } };
+      }),
+      boites: MWCARS.list.map((c) => { const b = MWBOX.specOf(c); return { id: c.id, type: b.type, nom: b.nom, code: b.code || '', huile_l: b.huileL, huile: b.huile }; }),
       tuning: { emplacements: pur(MWTUNE.SLOTS), pieces: pur(MWTUNE.LIST), peintures: pur(MWTUNE.PAINTS), films: pur(MWTUNE.WRAPS),
         jantes: pur(MWTUNE.WHEELS), couleurs: pur(MWTUNE.COLORS), equipements: pur(MWTUNE.EQUIP), modeles: pur(MWTUNE.TPLS) },
     };
@@ -123,6 +135,8 @@ function ecrire(nom, source, donnees) {
   ecrire('travaux', 'js/41-meca-travaux.js (MWJ : TPL, TAUX, OUTILS, SKILLS…)', d.travaux);
   ecrire('pannes', 'js/51-meca-pannes.js et js/51b-meca-boites-donnees.js (MWP)', d.pannes);
   ecrire('tuning', 'js/58-meca-tuning.js (MWTUNE)', d.tuning);
+  ecrire('performances_web', 'js/40p-meca-physique.js et js/40m (MWPHYS.performances(MWPHYS.specModele(id)) : recette de la conduite)', { performances: d.performances });
+  ecrire('boites', 'js/07c-boites.js (MWBOX.specOf : famille, nom, code, huile)', { boites: d.boites });
   ecrire('emplois', 'js/42-meca-carriere.js (EMP, COMPS, DIPL, GRADES, PROMO, ING_REQ)', {
     emplois: litteral('42-meca-carriere.js', 'EMP'),
     competences: litteral('42-meca-carriere.js', 'COMPS'),

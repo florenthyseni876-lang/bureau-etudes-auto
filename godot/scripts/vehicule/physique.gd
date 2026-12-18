@@ -35,6 +35,8 @@ var sous_virage := 1.18
 var traction := "fwd"
 var delta_max := 0.49    ## braquage maxi des roues (rad)
 var brk := 1.0
+var appui := 0.0          ## appui aérodynamique (ailerons)
+var lsd := 0.0            ## autobloquant (0..0,3)
 var gmp: GroupeMotopropulseur
 
 # ── État ──
@@ -58,29 +60,45 @@ static func lisse(a0: float, b0: float, xv: float) -> float:
 
 ## Gabarit d'après une fiche de voiture :
 ## {L, W, H, WB, mass, ch, nm, rpm, fuel, turbo, ccm, gb, gears, kind, tyre, drive}
-static func creer(fiche: Dictionary) -> PhysiqueVoiture:
+## Gabarit d'après une fiche AU FORMAT DU CATALOGUE WEB (Catalogues.voiture(id)) et des réglages facultatifs
+## (MW.drv : {vm, acc, brk, turn, eng, mass, ch, nm, grip, trac, gc, demul, trainee, appui, libre, degrade}).
+## Portage de MWPHYS.spec (js/40p). Écart volontaire : si la fiche a un champ « braquage » (diamètre entre trottoirs,
+## en m), l'angle maxi des roues en découle ; sinon, règle de la version web.
+static func creer(fiche: Dictionary, reglages: Dictionary = {}) -> PhysiqueVoiture:
 	var p := PhysiqueVoiture.new()
+	var r := {"vm": 0.0, "acc": 1.0, "brk": 1.0, "turn": 1.0, "eng": 1.0}
+	r.merge(reglages, true)
+	# mode dégradé d'une panne (js/63b) : moins de puissance, vitesse plafonnée, adhérence ou freinage réduits
+	var deg: Dictionary = r.get("degrade", {})
+	if not deg.is_empty():
+		r.eng = float(r.eng) * float(deg.get("eng", 1.0))
+		var vm_deg := float(deg.get("vm", 0.0))
+		if vm_deg > 0.0:
+			r.vm = minf(float(r.vm), vm_deg) if float(r.vm) > 0.0 else vm_deg
+		r.brk = float(r.brk) * float(deg.get("brk", 1.0))
 	p.L = float(fiche.get("L", 4.2))
 	p.W = float(fiche.get("W", 1.75))
 	p.H = float(fiche.get("H", 1.45))
 	p.WB = float(fiche.get("WB", p.L * 0.62))
-	p.m = float(fiche.get("mass", 1250.0))
+	p.m = float(r.get("mass", fiche.get("mass", 1250.0)))
 	p.traction = str(fiche.get("drive", "fwd"))
-	var avant := 0.53 if p.traction == "rwd" else 0.60
-	p.a = p.WB * (1.0 - avant)
+	p.a = p.WB * (1.0 - part_avant(fiche))
 	p.b = p.WB - p.a
-	# adhérence de série selon la largeur des pneus : 0,95 pour un 195
-	var largeur := 195.0
-	var re := RegEx.new()
-	re.compile("^(\\d+)/")
-	var mt := re.search(str(fiche.get("tyre", "")))
-	if mt:
-		largeur = float(mt.get_string(1))
-	p.mu = clampf(0.95 + (largeur - 195.0) * 0.002, 0.92, 1.12)
+	var serie := adherence_pneus(fiche) * float(deg.get("grip", 1.0))
+	if r.has("grip"):
+		p.mu = clampf(serie * float(r.grip), 0.7, 1.6)
+	else:
+		p.mu = clampf(serie * (1.0 + 0.22 * (float(r.turn) - 1.0) + 0.1 * (float(r.brk) - 1.0)), 0.7, 1.5)
+	# centre de gravité : plus bas si la caisse est abaissée (js/58)
+	var decalage_gc := 0.0
+	if r.has("gc") and fiche.has("gc"):
+		decalage_gc = (float(r.gc) - float(fiche.gc) * 100.0) / 100.0
+	p.h = clampf(maxf(0.45, p.H * 0.34) + decalage_gc, 0.35, 0.8)
 	p.Iz = p.m * (p.L * p.L + p.W * p.W) / 12.0 * 1.15
-	p.h = clampf(maxf(0.45, p.H * 0.34), 0.35, 0.8)
-	# braquage maxi : d'après le diamètre de braquage « entre trottoirs » de la fiche (roue avant extérieure),
-	# sinon la règle de la version web (rayon de 5 à 5,6 m au centre de la voiture)
+	p.brk = float(r.brk)
+	p.appui = float(r.get("appui", 0.0))
+	p.lsd = clampf(float(r.get("trac", 0.0)), 0.0, 0.3)
+	p.raideur = 11.0 * clampf(float(r.turn), 0.7, 1.8)
 	if fiche.has("braquage"):
 		var r_ext := float(fiche.braquage) * 0.5
 		var voie := p.W - 0.26
@@ -88,8 +106,32 @@ static func creer(fiche: Dictionary) -> PhysiqueVoiture:
 		p.delta_max = atan(p.WB / maxf(2.0, r_ar))
 	else:
 		p.delta_max = atan(p.WB / clampf(1.25 + 1.4 * p.WB, 4.6, 5.3))
-	p.gmp = GroupeMotopropulseur.creer(fiche)
+	# groupe motopropulseur : puissance de la fiche, ou des réglages ; « acc » ne joue que sans « ch » (js/40p)
+	var r_gmp := r.duplicate()
+	r_gmp.eng = float(r.eng) * (1.0 if r.has("ch") else float(r.acc))
+	p.gmp = GroupeMotopropulseur.creer(fiche, r_gmp)
 	return p
+
+
+## Part de la masse sur l'essieu avant selon l'architecture (js/40p partAvant).
+static func part_avant(fiche: Dictionary) -> float:
+	match str(fiche.get("loc", "front")):
+		"rear":
+			return 0.40
+		"mid":
+			return 0.44
+	return 0.53 if fiche.get("drive", "fwd") == "rwd" else 0.60
+
+
+## Adhérence de série selon la largeur des pneus (arrière si différente) : 0,95 pour un 195, ≈ 1,1 pour un 275.
+static func adherence_pneus(fiche: Dictionary) -> float:
+	var largeur := 195.0
+	var re := RegEx.new()
+	re.compile("^(\\d+)/")
+	var mt := re.search(str(fiche.get("tyreR", fiche.get("tyre", ""))))
+	if mt:
+		largeur = float(mt.get_string(1))
+	return clampf(0.95 + (largeur - 195.0) * 0.002, 0.92, 1.12)
 
 
 func placer(px: float, pz: float, pry: float) -> void:
@@ -193,8 +235,9 @@ func _sous_pas(entree: Dictionary, dt: float) -> void:
 	var fz_avant0 := m * G * b / WB
 	var fz_arriere0 := m * G * a / WB
 	var transfert := m * ax * h / WB
-	var fz_avant := clampf(fz_avant0 - transfert, 0.15 * fz_avant0, 2.0 * fz_avant0)
-	var fz_arriere := clampf(fz_arriere0 + transfert, 0.15 * fz_arriere0, 2.0 * fz_arriere0)
+	var charge_aero := 1.0 + appui * 2.2 * minf(1.6, (u * u) / 1600.0)
+	var fz_avant := clampf(fz_avant0 - transfert, 0.15 * fz_avant0, 2.0 * fz_avant0) * charge_aero
+	var fz_arriere := clampf(fz_arriere0 + transfert, 0.15 * fz_arriere0, 2.0 * fz_arriere0) * charge_aero
 	var charge_laterale := minf(1.0, absf(ay) / (mu * G))
 	var mu_eff := mu * (1.0 - 0.08 * charge_laterale * charge_laterale)
 	var mu_arriere := mu_eff * (0.32 if frein_main else 1.0)
@@ -209,7 +252,7 @@ func _sous_pas(entree: Dictionary, dt: float) -> void:
 	var f_moteur: float = moteur.f
 	if f_moteur != 0.0:
 		var rep := [0.4, 0.6] if traction == "awd" else ([0.0, 1.0] if traction == "rwd" else [1.0, 0.0])
-		var motricite := MOTRICITE
+		var motricite := MOTRICITE * (1.0 + lsd * 1.5)
 		var plafond_av := motricite * mu_eff * fz_avant
 		var plafond_ar := motricite * mu_arriere * fz_arriere
 		if aides and f_moteur > 0.0:
@@ -305,6 +348,50 @@ func impulsion(nx: float, nz: float, rcx: float, rcz: float, restitution: float 
 	u = vx * s + vz * c
 	w = vx * c - vz * s
 	return -vn
+
+
+## Choc entre deux voitures : impulsion le long de la normale n (de b vers a, plan du sol), aux points de contact
+## ra (depuis le centre de a) et rb (depuis le centre de b), en tenant compte des masses et des inerties de lacet :
+## la quantité de mouvement est conservée, un choc décentré fait tourner les deux voitures. Renvoie la vitesse de choc (m/s).
+static func choc_deux_voitures(a: PhysiqueVoiture, b: PhysiqueVoiture, nx: float, nz: float, ra: Vector2, rb: Vector2,
+		restitution: float = 0.25) -> float:
+	var va := a.vitesse_point(ra.x, ra.y)
+	var vb := b.vitesse_point(rb.x, rb.y)
+	var vn := (va.x - vb.x) * nx + (va.y - vb.y) * nz
+	if vn >= 0.0:
+		return 0.0
+	var bras_a := ra.y * nx - ra.x * nz
+	var bras_b := rb.y * nx - rb.x * nz
+	var j := -(1.0 + restitution) * vn / (1.0 / a.m + 1.0 / b.m + bras_a * bras_a / a.Iz + bras_b * bras_b / b.Iz)
+	a.appliquer_impulsion(j * nx, j * nz, bras_a)
+	b.appliquer_impulsion(-j * nx, -j * nz, -bras_b)
+	return -vn
+
+
+## Vitesse (monde, x et z) d'un point de la caisse à (rcx, rcz) du centre (monde).
+func vitesse_point(rcx: float, rcz: float) -> Vector2:
+	var s := sin(ry)
+	var c := cos(ry)
+	return Vector2(u * s + w * c + r * rcz, u * c - w * s - r * rcx)
+
+
+## Applique une impulsion (N·s, monde) ; bras = moment autour du centre (m) dans la convention de impulsion().
+## Un peu de frottement de caisse à caisse freine le glissement tangentiel.
+func appliquer_impulsion(jx: float, jz: float, bras: float) -> void:
+	var s := sin(ry)
+	var c := cos(ry)
+	var vx := u * s + w * c + jx / m
+	var vz := u * c - w * s + jz / m
+	var jn := sqrt(jx * jx + jz * jz)
+	r = clampf(r + jn * bras / Iz, -3.5, 3.5)
+	if jn > 0.0:
+		var tx := -jz / jn
+		var tz := jx / jn
+		var vt := vx * tx + vz * tz
+		vx -= vt * 0.08 * tx
+		vz -= vt * 0.08 * tz
+	u = vx * s + vz * c
+	w = vx * c - vz * s
 
 
 # ═══════════ Mesures (tests et fiche technique) ═══════════

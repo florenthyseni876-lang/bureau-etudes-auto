@@ -1,0 +1,593 @@
+class_name Habitacle
+extends Node3D
+## Habitacle d'une voiture (vue intérieure), construit en code d'après le gabarit de la caisse et la fiche du modèle :
+##  · planche de bord galbée (surface lissée), casquette au-dessus du combiné, aérateurs, écran central ;
+##  · combiné d'instruments : compteur et compte-tours gradués (vitesse maxi et zone rouge de la fiche), aiguilles ;
+##  · volant à trois branches gainé de cuir, colonne, pédalier (deux pédales en boîte automatique) ;
+##  · console centrale et sélecteur selon la boîte (levier manuel, sélecteur automatique, molette électrique) ;
+##  · sièges à joues (assise et dossier galbés), appuis-tête, banquette, garnitures de portes, pavillon ;
+##  · montants de pare-brise fins, à plat dans le plan de la vitre (la vue reste dégagée).
+## Repère : celui de la partie suspendue de la carrosserie (+X = gauche, côté conducteur ; +Z = avant ; y depuis le sol).
+## Utilisation (lot Voitures, Carrosserie.construire_modele) :
+##   var h := Habitacle.new(); suspendu.add_child(h); h.construire(gabarit, fiche)
+##   puis h.volant, h.aiguille_vitesse, h.aiguille_regime, h.oeil_conducteur, h.regler_compteurs(kmh, rpm).
+
+## Gabarit par défaut : la compacte générique (Carrosserie.construire).
+const GABARIT := {
+	"W": 1.799,                 ## largeur hors tout (m)
+	"ceinture": 1.0,            ## haut des portières, au pied du pare-brise
+	"toit": 1.45,
+	"demi_toit": 0.63,          ## demi-largeur intérieure du pavillon
+	"z_pare_brise_bas": 0.99,
+	"z_pare_brise_haut": 0.32,
+	"z_lunette": -1.55,         ## haut de la lunette arrière
+	"siege_x": 0.37,            ## axe du siège conducteur
+}
+
+var volant: Node3D
+var aiguille_vitesse: Node3D
+var aiguille_regime: Node3D
+var oeil_conducteur := Vector3(0.37, 1.17, -0.36)
+var vitesse_cadran := 240.0     ## km/h en bout de cadran
+var regime_cadran := 7000.0     ## tr/min en bout de cadran
+
+var _g := {}
+var _plastique: StandardMaterial3D
+var _plastique_doux: StandardMaterial3D
+var _tissu: StandardMaterial3D
+var _tissu_joues: StandardMaterial3D
+var _cuir: StandardMaterial3D
+var _alu: StandardMaterial3D
+var _ciel: StandardMaterial3D
+var _moquette: StandardMaterial3D
+var _accent: StandardMaterial3D
+
+static var _grain: NoiseTexture2D
+
+
+func construire(gabarit: Dictionary = {}, fiche: Dictionary = {}) -> void:
+	_g = GABARIT.duplicate()
+	_g.merge(gabarit, true)
+	name = "Habitacle"
+	_materiaux(str(fiche.get("kind", "berline")))
+	_graduations(fiche)
+	var sx: float = _g.siege_x
+	oeil_conducteur = Vector3(sx, float(_g.toit) - 0.28, -0.36)
+	_planche()
+	_combine()
+	_volant()
+	_console(str(fiche.get("gb", "man")), bool(fiche.get("ev", false)) or fiche.get("gb", "") == "ev")
+	_pedalier(fiche.get("gb", "man") == "man")
+	for x: float in [sx, -sx]:
+		_siege(Vector3(x, 0.0, 0.0))
+	_banquette()
+	_portes_et_pavillon()
+
+
+## Aiguilles : vitesse sur 0..vitesse_cadran, régime sur 0..regime_cadran, 240° de course dans le sens horaire (vu du conducteur).
+func regler_compteurs(kmh: float, rpm: float) -> void:
+	if aiguille_vitesse:
+		aiguille_vitesse.rotation.z = deg_to_rad(-120.0 + 240.0 * clampf(kmh / vitesse_cadran, 0.0, 1.0))
+		aiguille_regime.rotation.z = deg_to_rad(-120.0 + 240.0 * clampf(rpm / regime_cadran, 0.0, 1.0))
+
+
+# ═══════════ Matériaux ═══════════
+
+func _materiaux(kind: String) -> void:
+	if _grain == null:
+		var bruit := FastNoiseLite.new()
+		bruit.frequency = 0.9
+		_grain = NoiseTexture2D.new()
+		_grain.width = 128
+		_grain.height = 128
+		_grain.seamless = true
+		_grain.as_normal_map = true
+		_grain.bump_strength = 3.0
+		_grain.noise = bruit
+	var teinte_tissu := Color(0.16, 0.165, 0.18)
+	var teinte_joues := Color(0.24, 0.245, 0.27)
+	var accent := Color(0.5, 0.52, 0.55)
+	match kind:
+		"sport":
+			teinte_tissu = Color(0.09, 0.09, 0.095)       # alcantara
+			teinte_joues = Color(0.13, 0.13, 0.135)
+			accent = Color(0.75, 0.08, 0.06)             # surpiqûres rouges
+		"citadine":
+			teinte_tissu = Color(0.27, 0.28, 0.31)
+			teinte_joues = Color(0.2, 0.205, 0.22)
+		"utilitaire":
+			teinte_tissu = Color(0.19, 0.2, 0.21)
+	_plastique = _mat(Color(0.075, 0.077, 0.082), 0.82, 0.0, 0.35)
+	_plastique_doux = _mat(Color(0.11, 0.112, 0.118), 0.9, 0.0, 0.2)
+	_tissu = _mat(teinte_tissu, 0.97, 0.0, 0.8)
+	_tissu_joues = _mat(teinte_joues, 0.9, 0.0, 0.5)
+	_cuir = _mat(Color(0.045, 0.045, 0.048), 0.55, 0.0, 0.25)
+	_alu = _mat(Color(0.62, 0.64, 0.67), 0.3, 0.85, 0.0)
+	_ciel = _mat(Color(0.6, 0.585, 0.55), 0.96, 0.0, 0.6)
+	_moquette = _mat(Color(0.065, 0.065, 0.07), 1.0, 0.0, 1.0)
+	_accent = _mat(accent, 0.5, 0.0 if kind == "sport" else 0.8, 0.0)
+
+
+## Matériau double face (on voit l'habitacle de l'intérieur) avec un grain en relief appliqué sans UV (triplanaire).
+func _mat(c: Color, rugosite: float, metal: float, grain: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.albedo_color = c
+	m.roughness = rugosite
+	m.metallic = metal
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if grain > 0.0:
+		m.normal_enabled = true
+		m.normal_texture = _grain
+		m.normal_scale = grain
+		m.uv1_triplanar = true
+		m.uv1_scale = Vector3(40, 40, 40)
+	return m
+
+
+# ═══════════ Surfaces lissées ═══════════
+
+## Surface entre des rangées de points (chaque rangée : même nombre de points) ; normales lissées.
+func _loft(rangs: Array, mat: Material, nom: String) -> MeshInstance3D:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for k in rangs.size() - 1:
+		var a: PackedVector3Array = rangs[k]
+		var b: PackedVector3Array = rangs[k + 1]
+		for i in a.size() - 1:
+			st.add_vertex(a[i])
+			st.add_vertex(b[i])
+			st.add_vertex(b[i + 1])
+			st.add_vertex(a[i])
+			st.add_vertex(b[i + 1])
+			st.add_vertex(a[i + 1])
+	st.index()
+	st.generate_normals()
+	var mi := MeshInstance3D.new()
+	mi.mesh = st.commit()
+	mi.material_override = mat
+	mi.name = nom
+	add_child(mi)
+	return mi
+
+
+# ═══════════ Planche de bord ═══════════
+
+## Profil de la planche (z, y) du pied du pare-brise jusque sous la planche, vers le conducteur ; `retrait` (0..1)
+## fait reculer la face vers l'avant aux extrémités (elle suit les portières).
+func _profil_planche(retrait: float) -> PackedVector2Array:
+	var zb: float = _g.z_pare_brise_bas
+	var cb: float = float(_g.ceinture) - 0.03
+	var lev := zb - 0.36 + 0.14 * retrait        # lèvre face au conducteur
+	var p := PackedVector2Array()
+	p.append(Vector2(zb + 0.02, cb - 0.01))
+	p.append(Vector2(lerpf(zb, lev, 0.35), cb - 0.015))
+	p.append(Vector2(lerpf(zb, lev, 0.7), cb - 0.035))
+	p.append(Vector2(lev + 0.03, cb - 0.07))
+	p.append(Vector2(lev, cb - 0.12))
+	p.append(Vector2(lev + 0.005, cb - 0.2))
+	p.append(Vector2(lev + 0.04, cb - 0.3))
+	p.append(Vector2(lev + 0.11, cb - 0.38))
+	p.append(Vector2(lev + 0.24, cb - 0.43))
+	p.append(Vector2(zb - 0.02, cb - 0.46))
+	return p
+
+
+func _planche() -> void:
+	var demi := float(_g.W) * 0.5 - 0.09
+	var rangs := []
+	var n := 28
+	for k in n + 1:
+		var x := lerpf(-demi, demi, float(k) / n)
+		var bord := absf(x) / demi
+		var retrait := smoothstep(0.75, 1.0, bord)
+		var rang := PackedVector3Array()
+		for q: Vector2 in _profil_planche(retrait):
+			rang.append(Vector3(x, q.y, q.x))
+		rangs.append(rang)
+	_loft(rangs, _plastique_doux, "Planche")
+	var zb: float = _g.z_pare_brise_bas
+	var cb: float = float(_g.ceinture) - 0.03
+	var lev := zb - 0.36
+	# baguette décorative sur toute la largeur (accent alu ou rouge)
+	var rang_a := PackedVector3Array()
+	var rang_b := PackedVector3Array()
+	for k in n + 1:
+		var x := lerpf(-demi + 0.02, demi - 0.02, float(k) / n)
+		var r := smoothstep(0.75, 1.0, absf(x) / demi) * 0.14
+		rang_a.append(Vector3(x, cb - 0.205, lev + r - 0.003))
+		rang_b.append(Vector3(x, cb - 0.22, lev + r + 0.002))
+	_loft([rang_a, rang_b], _accent, "Baguette")
+	# aérateurs (grilles) : deux au centre, un à chaque extrémité
+	for x: float in [0.13, -0.13, demi - 0.12, -demi + 0.12]:
+		var r := smoothstep(0.75, 1.0, absf(x) / demi) * 0.14
+		var ae := Outils3D.boite(self, Vector3(0.12, 0.055, 0.02), Vector3(x, cb - 0.15, lev + r - 0.004), _plastique)
+		ae.name = "Aerateur"
+		for i in 3:
+			Outils3D.boite(self, Vector3(0.11, 0.005, 0.012), Vector3(x, cb - 0.165 + i * 0.015, lev + r - 0.012), _alu)
+	# écran central posé sur la planche (pivot simple : pas de maillage enfant d'un maillage, pour la fusion)
+	var support := Node3D.new()
+	support.position = Vector3(0, cb + 0.0, lev + 0.11)
+	support.rotation.x = -0.18
+	add_child(support)
+	Outils3D.boite(support, Vector3(0.25, 0.13, 0.025), Vector3.ZERO, _plastique)
+	Outils3D.boite(support, Vector3(0.23, 0.11, 0.004), Vector3(0, 0, -0.013),
+		Outils3D.materiau(Color(0.13, 0.22, 0.32), 0.25, 0.0, 0.55)).name = "Ecran"
+	# tablier (côté moteur) et plancher
+	Outils3D.boite(self, Vector3(float(_g.W) - 0.2, 0.5, 0.04), Vector3(0, 0.55, zb + 0.15), _moquette)
+	Outils3D.boite(self, Vector3(float(_g.W) - 0.16, 0.03, 2.7), Vector3(0, 0.3, -0.3), _moquette)
+
+
+# ═══════════ Combiné d'instruments ═══════════
+
+func _graduations(fiche: Dictionary) -> void:
+	var eng: Dictionary = fiche.get("eng", {})
+	var ch := float(eng.get("ch", 120))
+	var ev: bool = bool(fiche.get("ev", false)) or fiche.get("gb", "") == "ev"
+	vitesse_cadran = 200.0 if ev else (240.0 if ch < 200 else (280.0 if ch < 380 else 340.0))
+	var rpm := float(eng.get("rpm", 6000))
+	regime_cadran = 12000.0 if ev else maxf(6000.0, ceilf((rpm + 900.0) / 1000.0) * 1000.0)
+	_g.rouge = 0.0 if ev else rpm + 400.0
+
+
+func _combine() -> void:
+	var sx: float = _g.siege_x
+	var cb: float = float(_g.ceinture) - 0.03
+	var lev: float = float(_g.z_pare_brise_bas) - 0.36
+	# casquette : demi-coque au-dessus des cadrans
+	var rangs := []
+	for k in 13:
+		var a := lerpf(-PI * 0.5, PI * 0.5, float(k) / 12.0)
+		var x := sx + sin(a) * 0.22
+		var h := cos(a)
+		var rang := PackedVector3Array()
+		rang.append(Vector3(x, cb - 0.02, lev + 0.17))
+		rang.append(Vector3(x, cb + 0.05 * h, lev + 0.12))
+		rang.append(Vector3(x, cb + 0.065 * h, lev + 0.03))
+		rang.append(Vector3(x, cb + 0.05 * h - 0.01, lev - 0.04))
+		rangs.append(rang)
+	_loft(rangs, _plastique, "Casquette")
+	# fond du combiné et cadrans gradués
+	var centre_y := cb - 0.035
+	Outils3D.boite(self, Vector3(0.42, 0.15, 0.01), Vector3(sx, centre_y, lev + 0.06), _plastique)
+	for i in 2:
+		var vitesse := i == 0
+		var c := Vector3(sx + (0.095 if vitesse else -0.095), centre_y, lev + 0.052)
+		var cadran := MeshInstance3D.new()
+		var q := QuadMesh.new()
+		q.size = Vector2(0.15, 0.15)
+		cadran.mesh = q
+		cadran.position = c
+		cadran.rotation.y = PI          # face au conducteur (qui regarde vers +Z)
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = _texture_cadran(vitesse)
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+		m.emission_enabled = true
+		m.emission_texture = m.albedo_texture
+		m.emission_energy_multiplier = 0.35
+		m.roughness = 0.4
+		cadran.material_override = m
+		cadran.name = "Cadran"
+		add_child(cadran)
+		# chiffres : tous les 20 ou 40 km/h, tous les 1 000 tr/min
+		var maxi := vitesse_cadran if vitesse else regime_cadran / 1000.0
+		var pas := (40.0 if maxi > 200.0 else 20.0) if vitesse else (2.0 if maxi > 8.0 else 1.0)
+		var v := 0.0
+		while v <= maxi + 0.01:
+			var th := deg_to_rad(-120.0 + 240.0 * v / maxi)
+			var l := Label3D.new()
+			l.text = str(int(v))
+			l.font_size = 22
+			l.pixel_size = 0.0005
+			l.outline_size = 0
+			l.modulate = Color(0.92, 0.93, 0.95)
+			l.shaded = false
+			l.position = c + Vector3(-sin(th) * 0.05, cos(th) * 0.05, -0.002)
+			l.rotation.y = PI
+			add_child(l)
+			v += pas
+		var unite := Label3D.new()
+		unite.text = "km/h" if vitesse else "×1000 tr/min"
+		unite.font_size = 14
+		unite.pixel_size = 0.0005
+		unite.modulate = Color(0.7, 0.72, 0.75)
+		unite.shaded = false
+		unite.position = c + Vector3(0, -0.038, -0.002)
+		unite.rotation.y = PI
+		add_child(unite)
+		# aiguille sur pivot (rotation.z positive = sens horaire vu du conducteur)
+		var pivot := Node3D.new()
+		pivot.name = "AiguilleVitesse" if vitesse else "AiguilleRegime"
+		pivot.position = c + Vector3(0, 0, -0.004)
+		add_child(pivot)
+		Outils3D.boite(pivot, Vector3(0.003, 0.058, 0.002), Vector3(0, 0.024, 0), Outils3D.materiau(Color(1.0, 0.3, 0.08), 0.4, 0.0, 1.6))
+		var moyeu := Outils3D.cylindre(pivot, 0.008, 0.006, Vector3.ZERO, _plastique, 12)
+		moyeu.rotation.x = PI * 0.5
+		if vitesse:
+			aiguille_vitesse = pivot
+		else:
+			aiguille_regime = pivot
+	regler_compteurs(0.0, 0.0)
+
+
+## Fond de cadran dessiné : graduations blanches sur 240°, zone rouge du compte-tours.
+func _texture_cadran(vitesse: bool) -> ImageTexture:
+	var n := 256
+	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	img.fill(Color(0, 0, 0, 0))
+	var c := Vector2(n, n) * 0.5
+	var r_ext := n * 0.48
+	for y in n:
+		for x in n:
+			var d := Vector2(x, y).distance_to(c)
+			if d < r_ext:
+				img.set_pixel(x, y, Color(0.035, 0.037, 0.042) if d < r_ext - 4.0 else Color(0.55, 0.57, 0.6))
+	var maxi := vitesse_cadran if vitesse else regime_cadran
+	var petit := (10.0 if vitesse else 500.0)
+	var grand := (20.0 if vitesse else 1000.0)
+	var rouge: float = 0.0 if vitesse else float(_g.get("rouge", 0.0))
+	var v := 0.0
+	while v <= maxi + 0.01:
+		var th := deg_to_rad(-120.0 + 240.0 * v / maxi)
+		var dir := Vector2(sin(th), -cos(th))
+		var fort := fmod(v + 0.01, grand) < 0.1
+		var long := 18.0 if fort else 9.0
+		var coul := Color(1.0, 0.25, 0.15) if rouge > 0.0 and v >= rouge else Color(0.93, 0.94, 0.96)
+		for s in int(long):
+			for e in (3 if fort else 2):
+				var p := c + dir * (r_ext - 8.0 - s) + Vector2(-dir.y, dir.x) * (e - 1)
+				img.set_pixelv(p.round(), coul)
+		v += petit
+	# arc rouge du compte-tours
+	if rouge > 0.0:
+		for i in 200:
+			var k := rouge / maxi + (1.0 - rouge / maxi) * i / 199.0
+			var th := deg_to_rad(-120.0 + 240.0 * k)
+			var dir := Vector2(sin(th), -cos(th))
+			for e in 4:
+				img.set_pixelv((c + dir * (r_ext - 6.0 - e)).round(), Color(0.85, 0.12, 0.08))
+	return ImageTexture.create_from_image(img)
+
+
+# ═══════════ Volant, colonne, pédalier ═══════════
+
+func _volant() -> void:
+	var sx: float = _g.siege_x
+	var lev: float = float(_g.z_pare_brise_bas) - 0.36
+	volant = Node3D.new()
+	volant.name = "Volant"
+	volant.position = Vector3(sx, float(_g.ceinture) - 0.12, lev - 0.2)
+	volant.rotation.x = deg_to_rad(-64)   # colonne inclinée : le plan du volant fait face au conducteur
+	add_child(volant)
+	var couronne := MeshInstance3D.new()
+	var tore := TorusMesh.new()
+	tore.inner_radius = 0.162
+	tore.outer_radius = 0.19
+	tore.rings = 40
+	tore.ring_segments = 12
+	couronne.mesh = tore
+	couronne.material_override = _cuir
+	couronne.name = "Couronne"
+	volant.add_child(couronne)
+	# trois branches : gauche, droite, bas (l'axe local +Z du volant pointe vers le haut de la couronne)
+	for a: float in [PI * 0.5, -PI * 0.5, PI]:
+		var dir := Vector3(sin(a), 0, cos(a))
+		var b := Outils3D.boite(volant, Vector3(0.05, 0.016, 0.12), dir * 0.115, _plastique)
+		b.rotation.y = a
+	# moyeu (coussin de sac gonflable) côté conducteur : l'axe local +Y du volant pointe vers lui
+	var coussin := Outils3D.cylindre(volant, 0.075, 0.05, Vector3(0, 0.012, -0.01), _cuir, 24)
+	coussin.scale = Vector3(1.0, 1.0, 0.82)
+	Outils3D.cylindre(volant, 0.012, 0.003, Vector3(0, 0.039, 0.0), _alu, 12)
+	# colonne et carénage, dans l'axe du volant vers la planche
+	var axe := Vector3(0, -cos(deg_to_rad(64)), sin(deg_to_rad(64)))
+	var colonne := Outils3D.cylindre(self, 0.045, 0.24, volant.position + axe * 0.16, _plastique, 14)
+	colonne.rotation.x = deg_to_rad(-64)
+
+
+func _pedalier(trois: bool) -> void:
+	var sx: float = _g.siege_x
+	var zb: float = _g.z_pare_brise_bas
+	var pedales: Array[float] = [sx + 0.05, sx - 0.1]
+	if trois:
+		pedales = [sx + 0.12, sx, sx - 0.11]
+	for i in pedales.size():
+		var large: bool = (not trois and i == 0) or (trois and i == 1)
+		var p := Outils3D.boite(self, Vector3(0.1 if large else 0.06, 0.09, 0.012), Vector3(pedales[i], 0.42, zb - 0.02), _alu)
+		p.rotation.x = -0.5
+		Outils3D.boite(self, Vector3(0.015, 0.2, 0.015), Vector3(pedales[i], 0.52, zb + 0.03), _plastique).rotation.x = -0.3
+
+
+# ═══════════ Console, sélecteur ═══════════
+
+func _console(gb: String, ev: bool) -> void:
+	var zb: float = _g.z_pare_brise_bas
+	var lev := zb - 0.36
+	var cb: float = float(_g.ceinture) - 0.03
+	# console : section arrondie qui descend de la planche jusqu'entre les sièges
+	var rangs := []
+	var pts_z: Array[float] = [lev + 0.12, lev - 0.02, lev - 0.25, lev - 0.55, lev - 0.95]
+	var pts_y: Array[float] = [cb - 0.42, 0.56, 0.5, 0.49, 0.6]
+	for k in pts_z.size():
+		var rang := PackedVector3Array()
+		for i in 9:
+			var a := lerpf(-PI * 0.5, PI * 0.5, i / 8.0)
+			var larg := 0.11 if k < pts_z.size() - 1 else 0.095
+			rang.append(Vector3(sin(a) * larg, 0.32 + (pts_y[k] - 0.32) * (0.75 + 0.25 * cos(a)), pts_z[k]))
+		rangs.append(rang)
+	_loft(rangs, _plastique, "Console")
+	# accoudoir central
+	var acc := Outils3D.boite(self, Vector3(0.19, 0.06, 0.32), Vector3(0, 0.63, lev - 0.85), _tissu_joues)
+	acc.name = "Accoudoir"
+	var pos := Vector3(0, 0.53, lev - 0.33)
+	if ev:
+		var molette := Outils3D.cylindre(self, 0.03, 0.03, pos + Vector3(0, 0.01, 0), _alu, 20)
+		molette.name = "Molette"
+	elif gb == "man":
+		var tige := Outils3D.cylindre(self, 0.008, 0.14, pos + Vector3(0, 0.07, 0.01), _alu, 8)
+		tige.rotation.x = -0.15
+		var pommeau := MeshInstance3D.new()
+		var sphere := SphereMesh.new()
+		sphere.radius = 0.028
+		sphere.height = 0.05
+		pommeau.mesh = sphere
+		pommeau.material_override = _cuir
+		pommeau.position = pos + Vector3(0, 0.145, 0.0)
+		add_child(pommeau)
+		var soufflet := Outils3D.cylindre(self, 0.045, 0.03, pos + Vector3(0, 0.0, 0.01), _cuir, 12)
+		soufflet.scale = Vector3(1, 1, 1.3)
+	else:
+		Outils3D.boite(self, Vector3(0.08, 0.008, 0.18), pos + Vector3(0, 0.0, 0.0), _alu)
+		var poignee := Outils3D.boite(self, Vector3(0.045, 0.08, 0.06), pos + Vector3(0, 0.045, -0.02), _cuir)
+		poignee.rotation.x = -0.2
+
+
+# ═══════════ Sièges ═══════════
+
+func _siege(base: Vector3) -> void:
+	var siege := Node3D.new()
+	siege.name = "Siege"
+	siege.position = base
+	add_child(siege)
+	# assise : rangées de l'avant vers l'arrière, joues relevées sur les côtés
+	var rangs := []
+	for k in 7:
+		var z := lerpf(0.22, -0.3, k / 6.0)
+		var nez := 0.02 * smoothstep(0.1, 0.22, z)
+		var rang := PackedVector3Array()
+		for i in 11:
+			var x := lerpf(-0.26, 0.26, i / 10.0)
+			var joue := 0.055 * smoothstep(0.15, 0.25, absf(x))
+			rang.append(Vector3(x, 0.55 + joue + nez - 0.025 * (1.0 - absf(x) / 0.26), z))
+		rangs.append(rang)
+	var assise := _loft(rangs, _tissu, "Assise")
+	assise.reparent(siege, false)
+	Outils3D.boite(siege, Vector3(0.5, 0.17, 0.5), Vector3(0, 0.45, -0.04), _tissu_joues)
+	# dossier incliné : rangées du bas vers le haut, joues vers l'avant
+	var dos := Node3D.new()
+	dos.position = Vector3(0, 0.56, -0.3)
+	dos.rotation.x = -0.22
+	siege.add_child(dos)
+	var rangs_d := []
+	for k in 8:
+		var h := lerpf(0.02, 0.62, k / 7.0)
+		var largeur := lerpf(0.26, 0.22, k / 7.0)
+		var lombaire := 0.025 * exp(-pow((h - 0.18) / 0.1, 2.0))
+		var rang := PackedVector3Array()
+		for i in 11:
+			var x := lerpf(-largeur, largeur, i / 10.0)
+			var joue := 0.07 * smoothstep(0.12, 0.24, absf(x)) * (1.0 - smoothstep(0.4, 0.62, h))
+			rang.append(Vector3(x, h, 0.04 + joue + lombaire))
+		rangs_d.append(rang)
+	var face := _loft(rangs_d, _tissu, "Dossier")
+	face.reparent(dos, false)
+	Outils3D.boite(dos, Vector3(0.5, 0.64, 0.08), Vector3(0, 0.32, -0.01), _tissu_joues)
+	# appui-tête arrondi sur deux tiges
+	var tete := MeshInstance3D.new()
+	var capsule := CapsuleMesh.new()
+	capsule.radius = 0.07
+	capsule.height = 0.27
+	tete.mesh = capsule
+	tete.material_override = _tissu_joues
+	tete.rotation.z = PI * 0.5
+	tete.scale = Vector3(1.0, 1.0, 0.6)
+	tete.position = Vector3(0, 0.76, 0.0)
+	dos.add_child(tete)
+	for x: float in [0.06, -0.06]:
+		Outils3D.cylindre(dos, 0.006, 0.1, Vector3(x, 0.66, 0.0), _alu, 6)
+	# surpiqûre d'accent au milieu du dossier
+	Outils3D.boite(dos, Vector3(0.006, 0.5, 0.004), Vector3(0.12, 0.3, 0.085), _accent)
+	Outils3D.boite(dos, Vector3(0.006, 0.5, 0.004), Vector3(-0.12, 0.3, 0.085), _accent)
+
+
+func _banquette() -> void:
+	var larg := float(_g.W) - 0.3
+	var rangs := []
+	for k in 5:
+		var z := lerpf(-0.78, -1.22, k / 4.0)
+		var rang := PackedVector3Array()
+		for i in 13:
+			var x := lerpf(-larg * 0.5, larg * 0.5, i / 12.0)
+			rang.append(Vector3(x, 0.56 - 0.02 * cos(x * 9.0), z))
+		rangs.append(rang)
+	_loft(rangs, _tissu, "Banquette")
+	Outils3D.boite(self, Vector3(larg, 0.18, 0.46), Vector3(0, 0.46, -1.0), _tissu_joues)
+	var dos := Outils3D.boite(self, Vector3(larg, 0.56, 0.1), Vector3(0, 0.86, -1.3), _tissu)
+	dos.rotation.x = -0.15
+	Outils3D.boite(self, Vector3(larg + 0.04, 0.02, 0.45), Vector3(0, float(_g.ceinture) - 0.0, float(_g.z_lunette) + 0.12), _plastique)
+
+
+# ═══════════ Portes, montants, pavillon ═══════════
+
+func _portes_et_pavillon() -> void:
+	var W: float = _g.W
+	var cb: float = _g.ceinture
+	var toit: float = _g.toit
+	var zb: float = _g.z_pare_brise_bas
+	var zh: float = _g.z_pare_brise_haut
+	var zl: float = _g.z_lunette
+	var dt: float = _g.demi_toit
+	for cote: float in [1.0, -1.0]:
+		var x := cote * (W * 0.5 - 0.075)
+		# garniture de porte galbée : panneau, accoudoir, poignée, haut-parleur
+		var rangs := []
+		for k in 6:
+			var z := lerpf(zb - 0.35, zl + 0.25, k / 5.0)
+			var rang := PackedVector3Array()
+			for h: float in [0.33, 0.6, 0.78, 0.84, cb - 0.04, cb]:
+				var creux := 0.03 if h > 0.7 and h < 0.85 else 0.0
+				rang.append(Vector3(x - cote * creux, h, z))
+			rangs.append(rang)
+		_loft(rangs, _plastique_doux, "Garniture")
+		Outils3D.boite(self, Vector3(0.09, 0.04, 0.55), Vector3(x - cote * 0.05, 0.78, -0.05), _tissu_joues)
+		Outils3D.boite(self, Vector3(0.025, 0.025, 0.11), Vector3(x - cote * 0.035, 0.9, 0.32), _alu)
+		var hp := Outils3D.cylindre(self, 0.07, 0.01, Vector3(x - cote * 0.005, 0.45, 0.35), _plastique, 20)
+		hp.rotation.z = PI * 0.5
+		# montant de pare-brise : fin et à plat dans le plan de la vitre
+		var a := Vector3(cote * (W * 0.5 - 0.035), cb, zb)
+		var b := Vector3(cote * dt, toit - 0.02, zh)
+		_montant(a, b, 0.065, 0.025, cote)
+		# montant milieu (B), plus large mais derrière le conducteur
+		_montant(Vector3(cote * (W * 0.5 - 0.06), cb, -0.6), Vector3(cote * (dt + 0.02), toit - 0.02, -0.6), 0.1, 0.03, cote)
+		# custode arrière
+		_montant(Vector3(cote * (W * 0.5 - 0.07), cb, zl + 0.3), Vector3(cote * (dt - 0.02), toit - 0.04, zl + 0.45), 0.22, 0.03, cote)
+	# pavillon : légèrement bombé, plus bas sur les bords
+	var rangs_p := []
+	for k in 7:
+		var z := lerpf(zh - 0.02, zl + 0.15, k / 6.0)
+		var rang := PackedVector3Array()
+		for i in 11:
+			var x := lerpf(-dt, dt, i / 10.0)
+			rang.append(Vector3(x, toit - 0.03 - 0.035 * pow(absf(x) / dt, 3.0), z))
+		rangs_p.append(rang)
+	_loft(rangs_p, _ciel, "Pavillon")
+	# pare-soleils, plafonnier, rétroviseur intérieur
+	for x: float in [float(_g.siege_x), -float(_g.siege_x)]:
+		var ps := Outils3D.boite(self, Vector3(0.34, 0.016, 0.15), Vector3(x, toit - 0.06, zh - 0.08), _ciel)
+		ps.rotation.x = 0.22
+	Outils3D.boite(self, Vector3(0.12, 0.012, 0.07), Vector3(0, toit - 0.04, zh - 0.14), _ciel)
+	Outils3D.boite(self, Vector3(0.018, 0.06, 0.018), Vector3(0, toit - 0.07, zh + 0.06), _plastique)
+	var retro := Node3D.new()
+	retro.name = "Retroviseur"
+	retro.position = Vector3(0, toit - 0.12, zh + 0.05)
+	add_child(retro)
+	Outils3D.boite(retro, Vector3(0.25, 0.065, 0.025), Vector3.ZERO, _plastique)
+	Outils3D.boite(retro, Vector3(0.235, 0.052, 0.004), Vector3(0, 0, -0.014), Outils3D.materiau(Color(0.55, 0.6, 0.66), 0.04, 0.9))
+
+
+## Montant entre a et b : bande de largeur `large` tangente à la vitre, épaisseur `epais` vers l'intérieur.
+func _montant(a: Vector3, b: Vector3, large: float, epais: float, cote: float) -> void:
+	var axe := (b - a).normalized()
+	var lateral := Vector3(cote, 0, 0)
+	var dans_vitre := (lateral - axe * lateral.dot(axe)).normalized()   # largeur : vers l'extérieur, perpendiculaire au montant
+	var interieur := axe.cross(dans_vitre).normalized()
+	if interieur.y > 0.0:
+		interieur = -interieur
+	var demi := dans_vitre * large * 0.5
+	var rangs := []
+	for p: Vector3 in [a, b]:
+		var rang := PackedVector3Array()
+		rang.append(p - demi)
+		rang.append(p - demi * 0.6 + interieur * epais)
+		rang.append(p + demi * 0.6 + interieur * epais)
+		rang.append(p + demi)
+		rangs.append(rang)
+	_loft(rangs, _plastique_doux, "Montant")

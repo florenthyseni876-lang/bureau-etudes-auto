@@ -23,7 +23,7 @@ godot/
 │   ├── vehicule/             conduite : physique, moteur et boîte, voiture, carrosserie
 │   ├── monde/                ville, garage, ciel, outils de construction (Outils3D)
 │   ├── joueur/               piéton, caméra, interactions (viser + E)
-│   ├── travaux/              atelier : clients, gestes, facture
+│   ├── atelier/              atelier : clients, ordres, devis, facture, paie, stock, inventaire, gestes (lot 4a)
 │   ├── son/                  sons synthétisés (moteur, ambiance, bruitages)
 │   ├── ui/                   HUD, compteur, jauge, menu Échap, carnet
 │   └── <domaine>/            un dossier par nouveau domaine (carriere/, police/, entreprise/…)
@@ -64,7 +64,7 @@ godot/
 | `Interface` | thème, notifications, pile de panneaux | `notifier(texte, genre)`, `ouvrir(panneau)`, `fermer()`, `panneau_actif()`, `bloque_le_jeu()`, `theme_jeu`, `style_panneau()` |
 | `Partie` | argent, temps, nuit, statistiques, bus d'événements | `argent`, `jour`, `minute`, `nuit`, `gagner()`, `depenser()`, `euros()`, `heure_texte()`, `emettre(nom, donnees)`, signaux `evenement`, `argent_change`, `nouveau_jour` |
 | `Sauvegarde` | fichier JSON versionné, sections par domaine, migrations | `enregistrer_section(nom, ecrire, lire)`, `sauvegarder()`, `charger()`, `existe()`, `effacer()`, `migrer(d)`, `VERSION`, `MIGRATIONS` |
-| `Catalogues` | données converties de la version web | `voitures()`, `voiture(id)`, `fiche_physique(id)`, `carrosserie(id)`, `pieces()`, `piece(id)`, `modeles_travaux()`, `taux_horaire(lieu)`, `symptomes()`, `emplois()`, `tuning()`, `stock()` |
+| `Catalogues` | données converties de la version web | `voitures()`, `voiture(id)`, `fiche_physique(id)`, `performances_web(id)`, `boite(id)`, `carrosserie(id)`, `pieces()`, `piece(id)`, `modeles_travaux()`, `taux_horaire(lieu)`, `symptomes()`, `emplois()`, `tuning()`, `stock()` |
 
 Ordre de chargement : Reglages, Interface, Partie, Sauvegarde, Catalogues.
 
@@ -75,9 +75,55 @@ Nom `"domaine:quoi"`, données dans un dictionnaire. Chaque domaine documente le
 | Événement | Données | Émis par |
 |---|---|---|
 | `joueur:monte` / `joueur:descend` | `voiture` | jeu.gd |
-| `atelier:client_arrive` | — | travaux/atelier.gd |
-| `atelier:travail_accepte` | `client`, `travail` | travaux/atelier.gd |
-| `atelier:voiture_rendue` | `client`, `facture`, `pieces`, `main_oeuvre`, `part`, `pourboire`, `note`, `remarques` | travaux/atelier.gd |
+| `conduite:modele` | `voiture`, `id` | vehicule/voiture.gd (`changer_modele`) |
+| `conduite:choc` | `voiture`, `autre`, `vitesse` (m/s) | vehicule/voiture.gd (choc entre deux voitures) |
+| `conduite:degrade` | `voiture`, `degrade` ({} = réparée) | vehicule/voiture.gd (`regler_panne`, `regler_degrade`) |
+| `atelier:client_arrive` | `ordre` | atelier/atelier.gd |
+| `atelier:travail_accepte` | `client`, `travail`, `ordre` | atelier/atelier.gd |
+| `atelier:piece_posee` | `ordre`, `piece` | atelier/atelier.gd |
+| `atelier:voiture_rendue` | job de js/41 `done` : `id`, `client`, `voiture`, `plaque`, `km`, `travaux`, `facture`, `pieces`, `mainOeuvre` (= `main_oeuvre`), `pay` (pourboire compris), `part`, `partPct`, `pourboire`, `avance`, `note`, `rep`, `competences`, `employeur`, `zone`, `jour`, `heure`, `resolu`, `lignes`, `remarques` | atelier/atelier.gd |
+| `atelier:client_parti` | `ordre`, `raison` | atelier/atelier.gd |
+
+### Atelier (`jeu.atelier`, classe `Atelier`, lot 4a)
+
+Règles chiffrées sans scène dans `ReglesAtelier` (devis = `MWJ.quote`, `evaluer` = `evalJob`, `paie` = `MWC.payFor`, mêmes
+arrondis que le web), pièces selon la voiture dans `PiecesAuto` (`nom`, `prix`, `applique`, `huile_l`, `boite`).
+
+| API | Rôle |
+|---|---|
+| `faire_venir_client(instantane, options, zone)` → ordre | un client arrive (`{tpl}`, `{travaux, nom}`, `{symp}`, `{mdl}`, `{km}`, `{client}`, `{rend}`) |
+| `accepter(ordre)`, `rendre(ordre)` → job, `evaluer(ordre)`, `pret_a_rendre(ordre)` → raison | cycle d'un ordre |
+| `ordres`, `ordres_de(zone)`, `ordre_courant()`, `voiture_de(ordre)`, `ordre_de_voiture(v)`, `garage_de(ordre)` | ordres en cours (dictionnaires JSON) |
+| `employeur()`, `fournisseur_employeur` (Callable du lot carrière) | `{id, nom, lieu, zone, part, paie, niveauxAutorises, net}` ; par défaut : mécanicien du Garage du Coin |
+| `xp`, `niveau(comp)`, `ajouter_xp(comp, n)`, `reputation`, `stats`, `hist` | expérience, réputation, bilan |
+| `stock` (`StockAtelier` : `qte`, `prendre`, `ajouter`, `commander`, `livrer`, `reapprovisionner`), `inventaire` (`InventaireAtelier`) | réserves par garage, commandes, 12 places |
+| `enregistrer_garage(GarageAtelier)`, `garage_depuis_monde(garage, id, nom)` | un garage de plus (lot monde) : ponts, comptoir, étagère, établi, ordinateur, cour, places, chemins |
+| `enregistrer_gestes(classe)` | une famille de gestes détaillés (lot 4b) : classe héritant de `GestesTravail` (voir son en-tête) ; `GestesVidange` en est le premier exemple |
+| `travail_auto(ordre, rendre)` | travail automatique (js/55) |
+| `avancer_minutes(m)` | une action fait avancer l'horloge (js/40 `MW.addMin`) |
+
+Panneaux : `PanneauxAtelier.comptoir / point / rendre / voiture_rendue / etagere / etabli / ordinateur / carnet / auto`,
+`GuideAtelier.ouvrir`. Points d'interaction : `atelier:<garage>:comptoir|etagere|etabli|ordinateur`,
+`atelier:<ordre>:capot|habitacle|dessous|roue_av|roue_ar`, gestes `vidange:<ordre>:…`.
+
+### Conduite (`Voiture`, `scripts/vehicule/voiture.gd`) — lot 3
+
+Les fiches sont **au format du catalogue web** (`Catalogues.voiture(id)`) ; `PhysiqueVoiture.creer(fiche, reglages)` et
+`GroupeMotopropulseur.creer` sont les portages exacts de MWPHYS.spec et MWGMP.creer (0-100 et vmax des 66 modèles
+identiques à `donnees/performances_web.json`, vérifié par le test « Recette »).
+
+| API | Rôle |
+|---|---|
+| `fiche`, `modele_id`, `nom_affiche` | modèle conduit (« compacte » = voiture générique de départ, `vehicule/fiche_compacte.gd`) |
+| `changer_modele(id) -> bool` | physique et son du modèle (la carrosserie propre au modèle : lot Voitures) |
+| `regler_panne(cause)` | mode dégradé (js/63b) : `huile` 0,4 × puissance / 50 km/h, `surchauffe` 0,5 / 60, `crevaison` 40 km/h et adhérence × 0,8, `batterie` 0,75 / 70 ; `""` = réparée. Le moteur ne cale jamais |
+| `regler_degrade({eng, vm (km/h), grip, brk, cle})` | mode dégradé brut (MW.drv.degrade), p. ex. plaquettes usées : `{brk: 0.6, cle: "plaquettes"}` |
+| `regler_reglages(r)` | réglages de conduite du tuning (MW.drv : ch, nm, mass, vm, acc, brk, turn, grip, trac, demul, trainee, appui…) |
+| `Voiture.PANNES` | catalogue des pannes ci-dessus |
+| `gmp.manuel`, `gmp.demander(±1)` | boîte séquentielle (option `Reglages.boite_manuelle`, actions `rapport_plus` Maj/RB, `rapport_moins` Ctrl/LB) ; rétrogradage refusé au-delà de la zone rouge |
+| `PhysiqueVoiture.choc_deux_voitures(a, b, n, ra, rb)` | choc entre voitures : masses, inerties de lacet, quantité de mouvement conservée ; événement `conduite:choc` |
+| `carrosserie.oeil_conducteur`, `carrosserie.rayon_roue` | interface avec le lot Voitures : vue intérieure et rotation des roues ; `construire_modele(id, couleur)` est appelé par `changer_modele` s'il existe |
+| `son.carburant` / `son.panne` | son synthétisé : essence, diesel (claquement, filtre fermé), électrique (onduleur) ; ratés, vapeur, pneu qui bat |
 
 ### Sauvegarde
 
@@ -154,8 +200,13 @@ Exemple réel : `modules/carnet.gd`.
 | `scripts/<domaine>/`, `modules/<domaine>.gd`, `tests/domaines/<domaine>.gd`, `tests/plans/<domaine>.gd`, `ressources/<domaine>/`, captures `captures/<domaine>_*.png` | le lot du domaine, librement |
 | `scripts/noyau/`, `scripts/jeu.gd`, `project.godot`, `tests/cadre/`, `outils/`, `.github/workflows/` | lot « noyau » (architecte) ; les autres demandent un ajout précis au coordinateur |
 | `donnees/*.json` | seulement en relançant `node godot/outils/extraire_donnees.js` (on peut y ajouter un catalogue : modifier le script) |
-| dossiers déjà existants (`vehicule/`, `monde/`, `joueur/`, `travaux/`, `son/`, `ui/`) | le lot qui en hérite dans PLAN.md (conduite, monde, joueur, atelier…) |
+| dossiers déjà existants (`vehicule/`, `monde/`, `joueur/`, `atelier/`, `son/`, `ui/`) | le lot qui en hérite dans PLAN.md (conduite, monde, joueur, atelier…) |
 | ARCHITECTURE.md | chaque lot complète la table des événements et la liste des API qu'il expose |
+
+Modules branchés aujourd'hui : `carnet` (Tab), `atelier` (priorité 50 : crée l'`Atelier` et renseigne `jeu.atelier`).
+Actions par domaine : conduite `rapport_plus` / `rapport_moins` (Maj / Ctrl, RB / LB) ; atelier `travail_auto` (J),
+`guide` (H, partagé avec le klaxon : l'un au volant, l'autre à pied). Le carnet a un onglet « Atelier » qui ouvre
+`PanneauxAtelier.carnet`.
 
 Une nouvelle **action de commande** (touche) s'ajoute dans `Reglages.ACTIONS` : c'est un ajout d'une ligne au noyau,
 à demander dans le rapport du lot.

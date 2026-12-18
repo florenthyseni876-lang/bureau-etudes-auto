@@ -20,6 +20,7 @@ const DISTANCE_LOD := 38.0        ## au-delà : niveau de détail lointain
 var modele_id := ""
 var modele: Dictionary = {}
 var couleur := Color(0.13, 0.32, 0.62)
+var fiche := {}                   ## fiche du modèle (graduations des compteurs, sélecteur, teinte de l'habitacle)
 var L := 4.255
 var W := 1.799
 var WB := 2.637
@@ -56,15 +57,16 @@ var _decalage := Vector3.ZERO
 
 
 ## Ancienne interface (compacte générique) : on prend le modèle par défaut.
-func construire(p_couleur: Color, _p_L: float = 4.255, _p_W: float = 1.799, _p_WB: float = 2.637) -> void:
-	construire_modele(MODELE_PAR_DEFAUT, p_couleur)
+func construire(p_couleur: Color, _p_L: float = 4.255, _p_W: float = 1.799, _p_WB: float = 2.637, p_fiche: Dictionary = {}) -> void:
+	construire_modele(MODELE_PAR_DEFAUT, p_couleur, p_fiche)
 
 
-func construire_modele(p_modele_id: String, p_couleur: Color) -> void:
+func construire_modele(p_modele_id: String, p_couleur: Color, p_fiche: Dictionary = {}) -> void:
 	var t0 := Time.get_ticks_usec()
 	modele_id = p_modele_id if Catalogues.voiture(p_modele_id).size() > 0 else MODELE_PAR_DEFAUT
 	couleur = p_couleur
 	modele = FabriqueVoitures.modele(modele_id)
+	fiche = p_fiche if not p_fiche.is_empty() else Catalogues.fiche_physique(modele_id)
 	var car: Dictionary = modele.car
 	L = float(car.L)
 	W = float(car.W)
@@ -149,47 +151,23 @@ func _capot(corps: Node3D) -> void:
 
 
 func _habitacle(corps: Node3D) -> void:
-	interieur = Node3D.new()
-	interieur.name = "Habitacle"
-	corps.add_child(interieur)
-	var mi := _instance(interieur, modele.interieur, "Interieur", 14.0)
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var hab: Dictionary = modele.habitacle
-	var noir := MateriauxVoiture.uni(Color(0.05, 0.05, 0.055), 0.7)
-	# volant : couronne, branches, moyeu ; colonne inclinée
-	volant = Node3D.new()
-	volant.name = "Volant"
-	volant.position = hab.volant
-	volant.rotation.x = deg_to_rad(-62)
-	interieur.add_child(volant)
-	var tore := TorusMesh.new()
-	tore.inner_radius = 0.155
-	tore.outer_radius = 0.18
-	tore.rings = 32
-	tore.ring_segments = 10
-	var couronne := _instance(volant, tore, "Couronne", 14.0)
-	couronne.material_override = noir
-	Outils3D.boite(volant, Vector3(0.32, 0.02, 0.04), Vector3.ZERO, noir).name = "Branche"
-	Outils3D.boite(volant, Vector3(0.04, 0.02, 0.16), Vector3(0, 0, 0.08), noir)
-	Outils3D.cylindre(volant, 0.06, 0.05, Vector3(0, -0.01, 0), MateriauxVoiture.uni(Color(0.13, 0.13, 0.14), 0.75), 16)
-	# deux cadrans avec aiguilles, face au conducteur
-	var cadran := Outils3D.materiau(Color(0.82, 0.84, 0.86), 0.5, 0.0, 0.25)
-	var rouge := Outils3D.materiau(Color(1.0, 0.25, 0.1), 0.4, 0.0, 1.5)
-	var c: Vector3 = hab.compteurs
-	for k in 2:
-		var centre := c + Vector3(0.085 if k == 0 else -0.085, 0, 0)
-		var disque := Outils3D.cylindre(interieur, 0.052, 0.004, centre, cadran, 20)
-		disque.rotation.x = PI * 0.5
-		var pivot := Node3D.new()
-		pivot.position = centre + Vector3(0, 0, -0.004)
-		interieur.add_child(pivot)
-		Outils3D.boite(pivot, Vector3(0.004, 0.042, 0.002), Vector3(0, 0.019, 0), rouge)
-		if k == 0:
-			aiguille_vitesse = pivot
-		else:
-			aiguille_regime = pivot
-	for g in interieur.find_children("*", "GeometryInstance3D", true, false):
-		(g as GeometryInstance3D).visibility_range_end = 14.0
+	# habitacle détaillé du lot Conduite (Habitacle), construit d'après le gabarit de ce modèle ; repère de « suspendu »
+	var S: FormeCaisse = modele.S
+	var dz := _decalage.z
+	var mi_toit := S.gz((S.zRf + S.zRr) * 0.5)
+	var h := Habitacle.new()
+	h.name = "Habitacle"
+	suspendu.add_child(h)
+	h.construire({
+		"W": W, "ceinture": S.top(S.zc), "toit": S.H - 0.03, "demi_toit": mi_toit.wt - 0.05,
+		"z_pare_brise_bas": S.zc + dz, "z_pare_brise_haut": S.zRf + dz, "z_lunette": S.zRr + dz,
+		"siege_x": 0.37 * W / 1.799,
+	}, fiche)
+	interieur = h
+	volant = h.volant
+	aiguille_vitesse = h.aiguille_vitesse
+	aiguille_regime = h.aiguille_regime
+	oeil_conducteur = h.oeil_conducteur
 
 
 ## Compartiment moteur, dessous de caisse et pièces que l'atelier manipule (bouchon, filtres, remplissage, jauge).
@@ -307,11 +285,10 @@ func ancre(nom: String) -> Vector3:
 	return ancres.get(nom, Vector3.INF)
 
 
-## Aiguilles des compteurs (vue intérieure) : vitesse sur 0-240 km/h, régime sur 0-7 000 tr/min, 240° de course.
+## Aiguilles des compteurs (vue intérieure) : graduations du modèle (Habitacle).
 func regler_compteurs(kmh: float, rpm: float) -> void:
-	if aiguille_vitesse:
-		aiguille_vitesse.rotation.z = deg_to_rad(120.0 - 240.0 * clampf(kmh / 240.0, 0.0, 1.0))
-		aiguille_regime.rotation.z = deg_to_rad(120.0 - 240.0 * clampf(rpm / 7000.0, 0.0, 1.0))
+	if interieur is Habitacle:
+		(interieur as Habitacle).regler_compteurs(kmh, rpm)
 
 
 ## Ouvre (1) ou ferme (0) le capot (ou le capot arrière des moteurs arrière et central).

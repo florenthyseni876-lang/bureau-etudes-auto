@@ -20,7 +20,7 @@ var ambiance: Ambiance
 var bruitages: Bruitages
 var pieton: Pieton
 var interactions: Interactions
-var atelier: Atelier
+var atelier: Atelier   ## posé par modules/atelier.gd (lot Atelier)
 var menu: MenuPause
 var mode := "volant"               ## "volant" ou "pieton"
 var modules: Array[ModuleDomaine] = []   ## domaines branchés depuis modules/ (voir ARCHITECTURE.md)
@@ -72,10 +72,6 @@ func _ready() -> void:
 	interactions.bruitages = bruitages
 	add_child(interactions)
 	_interactions_garage()
-	atelier = Atelier.new()
-	atelier.name = "Atelier"
-	atelier.jeu = self
-	add_child(atelier)
 	menu = MenuPause.new()
 	menu.name = "Menu"
 	add_child(menu)
@@ -328,9 +324,13 @@ func _mettre_a_jour_hud() -> void:
 		texte = _guide_pont()
 	hud.regler_action(texte, _action_hud.progression)
 	if mode == "volant":
-		hud.regler_aide("%s %s %s %s : conduire · %s : frein à main · %s : vue · %s : descendre · %s : klaxon · %s : carnet · Échap : menu" % [
+		var rapports := ""
+		if Reglages.boite_manuelle:
+			rapports = "%s / %s : rapports · " % [Reglages.nom_touche("rapport_plus"), Reglages.nom_touche("rapport_moins")]
+		hud.regler_aide("%s %s %s %s : conduire · %s%s : frein à main · %s : vue · %s : descendre · %s : klaxon · %s : carnet · Échap : menu" % [
 			Reglages.nom_touche("avancer"), Reglages.nom_touche("gauche"), Reglages.nom_touche("reculer"), Reglages.nom_touche("droite"),
-			Reglages.nom_touche("frein_main"), Reglages.nom_touche("vue"), Reglages.nom_touche("voiture"), Reglages.nom_touche("klaxon"), Reglages.nom_touche("carnet")])
+			rapports, Reglages.nom_touche("frein_main"), Reglages.nom_touche("vue"), Reglages.nom_touche("voiture"), Reglages.nom_touche("klaxon"),
+			Reglages.nom_touche("carnet")])
 	else:
 		hud.regler_aide("%s %s %s %s : marcher · %s : courir · souris : regarder · %s : agir · %s : monter · %s : carnet · Échap : menu" % [
 			Reglages.nom_touche("avancer"), Reglages.nom_touche("gauche"), Reglages.nom_touche("reculer"), Reglages.nom_touche("droite"),

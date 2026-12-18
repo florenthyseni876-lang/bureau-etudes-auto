@@ -107,6 +107,6 @@ func _interieur(delta: float) -> void:
 		_orbite = _orbite.lerp(Vector2.ZERO, 1.0 - exp(-delta * 3.0))
 	var suspendu := voiture.carrosserie.suspendu
 	# tête du conducteur (côté gauche = +X local), un peu en arrière du volant ; la caméra regarde vers +Z (l'avant)
-	var tete := Transform3D(Basis(Vector3.UP, PI + _orbite.x) * Basis(Vector3.RIGHT, -0.07 + _orbite.y), Vector3(0.37, 1.17, -0.36))
+	var tete := Transform3D(Basis(Vector3.UP, PI + _orbite.x) * Basis(Vector3.RIGHT, -0.07 + _orbite.y), voiture.carrosserie.oeil_conducteur)
 	global_transform = suspendu.global_transform * tete
 	fov = lerpf(fov, 76.0, minf(1.0, delta * 4.0))

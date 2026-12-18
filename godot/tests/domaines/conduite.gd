@@ -9,7 +9,81 @@ func tests() -> Array:
 		["Diamètre de braquage", _test_braquage],
 		["Coût de la logique par image", _test_cout_logique],
 		["Descendre, marcher, remonter (F)", _test_monter_descendre],
+		["Recette : 0-100 et vmax de 10 modèles à ±5 % du web", _test_recette_modeles],
+		["Pannes : mode dégradé sans calage", _test_mode_degrade],
+		["Boîte manuelle séquentielle (option)", _test_boite_manuelle],
+		["Choc entre deux voitures", _test_choc_voitures],
 	]
+
+
+const MODELES_RECETTE := ["clio4", "golf7", "zoe", "bmw320d", "rs3", "huracan", "mustang", "kangoo2", "fiat500", "p911"]
+
+
+## PLAN.md, lot 3 : 0-100 chronométré dans la vraie scène et vmax (équilibre puissance / traînée) de 10 modèles,
+## comparés aux chiffres calculés par la version web (donnees/performances_web.json, outils/extraire_donnees.js).
+## Les 66 modèles sont aussi vérifiés hors scène (même calcul que la version web).
+func _test_recette_modeles() -> Array:
+	var v := jeu.voiture
+	var pire := 0.0
+	var lignes: Array[String] = []
+	var ok := true
+	for id: String in MODELES_RECETTE:
+		var web := Catalogues.performances_web(id)
+		ok = ok and v.changer_modele(id) and not web.is_empty()
+		v.placer(Vector3(-150.0, 0, Ville.VOIE), PI * 0.5)
+		v.commande_externe = {"gaz": 1.0, "volant": 0.0}
+		var t := 0.0
+		while v.vitesse_kmh() < 100.0 and t < 30.0:
+			await _images(1)
+			t += 1.0 / 60.0
+		v.commande_externe = {"gaz": -1.0, "volant": 0.0}
+		var vmax := float(v.physique.performances().vmax)
+		var e1 := (t - float(web.t100)) / float(web.t100)
+		var e2 := (vmax - float(web.vmax)) / float(web.vmax)
+		pire = maxf(pire, maxf(absf(e1), absf(e2)))
+		lignes.append("%s %.1f s/%d km/h" % [id, t, int(vmax)])
+	v.commande_externe = {}
+	# hors scène : les 66 modèles
+	var pire_66 := 0.0
+	for w: Dictionary in Catalogues.donnees("performances_web").get("performances", []):
+		var perf := PhysiqueVoiture.creer(Catalogues.fiche_physique(w.id)).performances()
+		pire_66 = maxf(pire_66, maxf(absf(perf.t100 / float(w.t100) - 1.0), absf(perf.vmax / float(w.vmax) - 1.0)))
+	v.changer_modele("compacte")
+	v.placer(Vector3(-150.0, 0, Ville.VOIE), PI * 0.5)
+	ok = ok and pire <= 0.05 and pire_66 <= 0.05
+	return [ok, "pire écart en scène %.1f %% (%s) ; hors scène, pire écart sur les 66 modèles %.1f %%" % [
+		pire * 100.0, ", ".join(lignes), pire_66 * 100.0]]
+
+
+## Chaque panne plafonne la vitesse (js/63b) sans jamais couper le moteur ; réparée, la voiture retrouve sa vitesse.
+func _test_mode_degrade() -> Array:
+	var v := jeu.voiture
+	var lignes: Array[String] = []
+	var ok := true
+	for cause: String in ["huile", "surchauffe", "crevaison", "batterie"]:
+		var plafond := float(Voiture.PANNES[cause].vm)
+		v.regler_panne(cause)
+		v.placer(Vector3(-150.0, 0, Ville.VOIE), PI * 0.5)
+		v.commande_externe = {"gaz": 1.0, "volant": 0.0}
+		var maxi := 0.0
+		var rpm_mini := 99999.0
+		for i in 60 * 12:
+			await _images(1)
+			maxi = maxf(maxi, v.vitesse_kmh())
+			if i > 30:
+				rpm_mini = minf(rpm_mini, v.physique.gmp.rpm)
+		var bon := maxi <= plafond + 2.0 and maxi >= plafond * 0.85 and rpm_mini > 500.0 and v.son.panne == cause
+		ok = ok and bon
+		lignes.append("%s %d/%d km/h, régime ≥ %d tr/min" % [cause, int(maxi), int(plafond), int(rpm_mini)])
+	v.regler_panne("")
+	v.placer(Vector3(-150.0, 0, Ville.VOIE), PI * 0.5)
+	v.commande_externe = {"gaz": 1.0, "volant": 0.0}
+	await _images(60 * 8)
+	var repare := v.vitesse_kmh()
+	v.commande_externe = {}
+	v.placer(Vector3(-150.0, 0, Ville.VOIE), PI * 0.5)
+	ok = ok and repare > 75.0 and v.degrade.is_empty()
+	return [ok, "%s ; réparée : %d km/h après 8 s" % ["; ".join(lignes), int(repare)]]
 
 
 ## Pied au plancher sur la rue principale : chronomètre 0-100 km/h dans la vraie scène (physique, boîte, collisions).
@@ -130,3 +204,86 @@ func _test_monter_descendre() -> Array:
 
 
 ## La voiture entre au garage par la grande porte (pilotée, en ligne droite), s'arrête sur le pont ;
+
+
+## Option « boîte manuelle » : le joueur au volant reste sur le rapport choisi (limiteur), monte avec rapport_plus ;
+## un rétrogradage qui ferait dépasser la zone rouge est refusé ; l'électrique n'a qu'un rapport.
+func _test_boite_manuelle() -> Array:
+	var v := jeu.voiture
+	if jeu.mode != "volant" or jeu.voiture_conduite != v:
+		return [false, "le joueur doit être au volant (lancer avec le test « Descendre, marcher, remonter »)"]
+	var avant := Reglages.boite_manuelle
+	Reglages.boite_manuelle = true
+	v.placer(Vector3(-150.0, 0, Ville.VOIE), PI * 0.5)
+	await _images(2)
+	Input.action_press("avancer")
+	await _images(60 * 4)
+	var g := v.physique.gmp
+	var reste_en_1 := g.rapport == 1 and g.rpm > g.rouge * 0.95
+	var texte := v.rapport_texte()
+	await _appuyer("rapport_plus")
+	await _images(30)
+	var en_2 := g.rapport == 2
+	await _images(60 * 2)
+	var regime_2 := g.rpm
+	await _appuyer("rapport_moins")
+	await _images(30)
+	var refuse := g.rapport == 2
+	Input.action_release("avancer")
+	v.commande_externe = {"gaz": -1.0, "volant": 0.0}
+	await _images(60 * 3)
+	v.commande_externe = {}
+	Reglages.boite_manuelle = avant
+	await _images(2)
+	var auto_revenu := not g.manuel
+	var zoe := PhysiqueVoiture.creer(Catalogues.fiche_physique("zoe"))
+	zoe.gmp.manuel = true
+	var ev_refuse := not zoe.gmp.demander(1)
+	v.placer(Vector3(-150.0, 0, Ville.VOIE), PI * 0.5)
+	var ok := reste_en_1 and texte == "M1" and en_2 and refuse and auto_revenu and ev_refuse
+	return [ok, "reste en 1re au limiteur : %s (affiché « %s ») ; %s : 2e : %s ; %s à %d tr/min : refusé : %s ; retour en automatique : %s ; électrique : passage refusé : %s" % [
+		reste_en_1, texte, Reglages.nom_touche("rapport_plus"), en_2, Reglages.nom_touche("rapport_moins"), int(regime_2), refuse, auto_revenu, ev_refuse]]
+
+
+## Une compacte lancée à 30 km/h percute l'arrière d'une Fiat 500 arrêtée, décalée de 0,8 m : la quantité de mouvement
+## est conservée au choc, la petite voiture est poussée, et le choc décentré fait tourner les deux.
+func _test_choc_voitures() -> Array:
+	var v := jeu.voiture
+	var cible := jeu.ajouter_voiture(Color(0.8, 0.2, 0.2), Vector3(-100.0, 0, Ville.VOIE + 0.8), PI * 0.5)
+	cible.changer_modele("fiat500")
+	cible.placer(Vector3(-100.0, 0, Ville.VOIE + 0.8), PI * 0.5)
+	v.placer(Vector3(-125.0, 0, Ville.VOIE), PI * 0.5)
+	await _images(3)
+	v.physique.u = 30.0 / 3.6
+	v.commande_externe = {"gaz": 0.0, "volant": 0.0}
+	var mesure := {}
+	var p1 := v.physique.m * v.physique.u
+	var sur_choc := func(vitesse: float) -> void:
+		if mesure.is_empty():
+			mesure.merge({"vitesse": vitesse, "u1": v.physique.u, "w1": v.physique.w, "r1": v.physique.r,
+				"u2": cible.physique.u, "w2": cible.physique.w, "r2": cible.physique.r})   # merge : la lambda partage le dictionnaire
+	v.choc.connect(sur_choc)
+	var depart := cible.position.x
+	var t := 0.0
+	while mesure.is_empty() and t < 6.0:
+		p1 = v.physique.m * v.physique.u + cible.physique.m * cible.physique.u   # juste avant l'image du choc
+		await _images(1)
+		t += 1.0 / 60.0
+	await _images(60)
+	v.choc.disconnect(sur_choc)
+	v.commande_externe = {}
+	var pousse := cible.position.x - depart
+	var ok := false
+	var detail := "pas de choc"
+	if not mesure.is_empty():
+		# composantes le long de l'axe de la rue (les deux voitures ont le cap +x : u est la vitesse le long de x)
+		var p_apres: float = v.physique.m * float(mesure.u1) + cible.physique.m * float(mesure.u2)
+		var ecart := absf(p_apres - p1) / p1
+		ok = ecart < 0.08 and float(mesure.u2) > float(mesure.u1) and pousse > 0.5 and absf(float(mesure.r1)) > 0.02 \
+			and absf(float(mesure.r2)) > 0.02
+		detail = "choc à %.1f km/h ; quantité de mouvement conservée à %.1f %% ; après : compacte %.1f km/h, Fiat 500 %.1f km/h ; lacet %.2f / %.2f rad/s ; Fiat 500 poussée de %.1f m" % [
+			float(mesure.vitesse) * 3.6, ecart * 100.0, float(mesure.u1) * 3.6, float(mesure.u2) * 3.6, float(mesure.r1), float(mesure.r2), pousse]
+	jeu.retirer_voiture(cible)
+	v.placer(Vector3(-150.0, 0, Ville.VOIE), PI * 0.5)
+	await _images(2)
+	return [ok, detail]

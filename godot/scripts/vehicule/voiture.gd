@@ -12,9 +12,10 @@ signal choc(vitesse: float)
 const FICHE := preload("res://scripts/vehicule/fiche_compacte.gd")
 
 @export var couleur := Color(0.13, 0.32, 0.62)
-## Modèle du catalogue (Catalogues.voiture) ; vide : l'ancienne compacte (physique de fiche_compacte, carrosserie « golf7 »).
-@export var modele_id := ""
-var fiche: Dictionary = FICHE.FICHE
+var fiche: Dictionary = FICHE.FICHE  ## fiche au format du catalogue web (Catalogues.voiture(id))
+@export var modele_id := "compacte"  ## identifiant du modèle (catalogue web), « compacte » pour la voiture générique
+var reglages := {}                  ## réglages de conduite (MW.drv : tuning, js/58) passés à PhysiqueVoiture.creer
+var degrade := {}                   ## mode dégradé d'une panne : {eng, vm (km/h), grip, brk, cle} ; vide = voiture saine
 var physique: PhysiqueVoiture
 var carrosserie: Carrosserie
 var son: SonMoteur
@@ -32,32 +33,135 @@ var _y := 0.0
 var _tangage := 0.0
 var _roulis := 0.0
 var _au_repos_depuis := 0.0
+var _forme: CollisionShape3D
+
+
+## Pannes qui ne coupent jamais le moteur : la voiture passe en mode dégradé pour rejoindre un garage (js/63b PANNES).
+## eng = part de la puissance, vm = vitesse maxi (km/h), grip = adhérence.
+const PANNES := {
+	"huile": {"eng": 0.4, "vm": 50.0, "grip": 1.0},
+	"surchauffe": {"eng": 0.5, "vm": 60.0, "grip": 1.0},
+	"crevaison": {"eng": 1.0, "vm": 40.0, "grip": 0.8},
+	"batterie": {"eng": 0.75, "vm": 70.0, "grip": 1.0},
+}
 
 
 func _ready() -> void:
-	if modele_id != "" and not Catalogues.fiche_physique(modele_id).is_empty():
-		fiche = Catalogues.fiche_physique(modele_id)
-		nom_affiche = str(fiche.nom)
-	physique = PhysiqueVoiture.creer(fiche)
-	carrosserie = Carrosserie.new()
-	carrosserie.name = "Carrosserie"
-	add_child(carrosserie)
-	carrosserie.construire_modele(modele_id if modele_id != "" else Carrosserie.MODELE_PAR_DEFAUT, couleur)
+	# modèle choisi avant l'entrée dans la scène (Voiture.new(), modele_id = …) : sa fiche du catalogue
+	if modele_id != "compacte" and fiche == FICHE.FICHE:
+		var f := Catalogues.fiche_physique(modele_id)
+		if not f.is_empty():
+			fiche = f
+			nom_affiche = str(f.get("nom_complet", modele_id))
+	physique = _creer_physique()
+	_construire_carrosserie()
 	collision_layer = Outils3D.COUCHE_VOITURES
 	collision_mask = Outils3D.COUCHE_MURS | Outils3D.COUCHE_VOITURES
-	var forme := CollisionShape3D.new()
-	var bs := BoxShape3D.new()
-	bs.size = Vector3(physique.W, 1.05, physique.L)
-	forme.shape = bs
-	forme.position = Vector3(0, 0.78, 0.06)
-	add_child(forme)
+	_forme = CollisionShape3D.new()
+	_forme.name = "Forme"
+	_forme.shape = BoxShape3D.new()
+	add_child(_forme)
+	_ajuster_forme()
 	safe_margin = 0.02
 	son = SonMoteur.new()
 	son.name = "Son"
 	son.position = Vector3(0, 0.6, 1.4)
 	add_child(son)
+	son.regler_moteur(physique.gmp, fiche)
 	physique.placer(position.x, position.z, rotation.y)
 	_y = position.y
+
+
+## Carrosserie du modèle : celle du lot Voitures si elle sait construire ce modèle (construire_modele), sinon la
+## carrosserie générique aux dimensions de la fiche.
+func _construire_carrosserie() -> void:
+	if carrosserie:
+		remove_child(carrosserie)
+		carrosserie.queue_free()
+	carrosserie = Carrosserie.new()
+	carrosserie.name = "Carrosserie"
+	add_child(carrosserie)
+	if modele_id != "compacte" and carrosserie.has_method("construire_modele"):
+		carrosserie.call("construire_modele", modele_id, couleur)
+	else:
+		carrosserie.construire(couleur, physique.L, physique.W, physique.WB, fiche)
+
+
+## Boîte de collision aux dimensions de la caisse.
+func _ajuster_forme() -> void:
+	(_forme.shape as BoxShape3D).size = Vector3(physique.W, 1.05, physique.L)
+	_forme.position = Vector3(0, 0.78, 0.06)
+
+
+func _creer_physique() -> PhysiqueVoiture:
+	var r := reglages.duplicate()
+	if not degrade.is_empty():
+		var d := degrade.duplicate()
+		d.vm = float(d.get("vm", 0.0)) / 3.6          # la physique attend des m/s (js/63b : vm / 3.6)
+		r.degrade = d
+	return PhysiqueVoiture.creer(fiche, r)
+
+
+## Recrée la physique (après un changement de fiche, de réglages ou de panne) sans arrêter la voiture.
+func _rebatir_physique() -> void:
+	var ancien := physique
+	physique = _creer_physique()
+	if ancien:
+		physique.placer(ancien.x, ancien.z, ancien.ry)
+		physique.u = ancien.u
+		physique.w = ancien.w
+		physique.r = ancien.r
+		physique.gmp.rapport = ancien.gmp.rapport
+		physique.gmp.rpm = ancien.gmp.rpm
+	if son:
+		son.regler_moteur(physique.gmp, fiche)
+
+
+## Change de modèle d'après le catalogue web (id de Catalogues.voiture). La carrosserie propre au modèle est l'affaire
+## du lot Voitures (Carrosserie.construire_modele) ; ici, physique, son et nom.
+func changer_modele(id: String) -> bool:
+	var f: Dictionary = FICHE.FICHE.duplicate(true) if id == "compacte" else Catalogues.fiche_physique(id)
+	if f.is_empty():
+		return false
+	modele_id = id
+	fiche = f
+	nom_affiche = str(f.get("nom_complet", id)) if id != "compacte" else "Compacte"
+	_rebatir_physique()
+	if is_inside_tree() and carrosserie:
+		_construire_carrosserie()
+		_ajuster_forme()
+	Partie.emettre("conduite:modele", {"voiture": self, "id": id})
+	return true
+
+
+## Mode dégradé d'une panne (js/63b) : « huile », « surchauffe », « crevaison », « batterie », ou "" pour réparer.
+## Le moteur ne s'arrête jamais : puissance réduite et vitesse plafonnée, assez pour rejoindre un garage.
+func regler_panne(cause: String) -> void:
+	if cause == "":
+		regler_degrade({})
+		return
+	var d: Dictionary = PANNES.get(cause, {}).duplicate()
+	d.cle = cause
+	regler_degrade(d)
+
+
+## Mode dégradé brut {eng, vm (km/h), grip, brk, cle} (MW.drv.degrade) ; {} = voiture saine.
+func regler_degrade(d: Dictionary) -> void:
+	if d == degrade:
+		return
+	degrade = d.duplicate()
+	if physique:
+		_rebatir_physique()
+	if son:
+		son.panne = str(degrade.get("cle", ""))
+	Partie.emettre("conduite:degrade", {"voiture": self, "degrade": degrade})
+
+
+## Réglages de conduite (tuning) : {ch, nm, mass, vm, acc, brk, turn, grip, trac, demul, trainee, appui…}.
+func regler_reglages(r: Dictionary) -> void:
+	reglages = r.duplicate()
+	if physique:
+		_rebatir_physique()
 
 
 ## Place la voiture (arrêtée) à cet endroit, ce cap.
@@ -102,6 +206,13 @@ func _physics_process(delta: float) -> void:
 	else:
 		_au_repos_depuis = 0.0
 	var avant := Vector3(p.x, 0, p.z)
+	# boîte : le joueur choisit ses rapports si la boîte manuelle est réglée (les clients et les tests : automatique)
+	p.gmp.manuel = (pilote and commande_externe.is_empty() and Reglages.boite_manuelle) or bool(commande_externe.get("manuel", false))
+	if p.gmp.manuel and not Interface.bloque_le_jeu():
+		if Input.is_action_just_pressed("rapport_plus"):
+			p.gmp.demander(1)
+		elif Input.is_action_just_pressed("rapport_moins"):
+			p.gmp.demander(-1)
 	p.pas(entree, delta)
 	if not pilote and commande_externe.is_empty():
 		# sans conducteur : la voiture s'arrête doucement
@@ -119,12 +230,18 @@ func _physics_process(delta: float) -> void:
 			n = n.normalized()
 			var rc := collision.get_position() - global_position
 			var autre := collision.get_collider()
-			var v_avant := Vector3(p.u * sin(p.ry) + p.w * cos(p.ry), 0, p.u * cos(p.ry) - p.w * sin(p.ry))
-			var vitesse_choc := p.impulsion(n.x, n.z, rc.x, rc.z, 0.2)
+			var vitesse_choc := 0.0
 			if autre is Voiture:
-				# l'autre voiture est poussée (impulsion répartie selon les masses)
-				var v_apres := Vector3(p.u * sin(p.ry) + p.w * cos(p.ry), 0, p.u * cos(p.ry) - p.w * sin(p.ry))
-				(autre as Voiture).pousser((v_avant - v_apres) * p.m / (autre as Voiture).physique.m)
+				# choc entre deux voitures : masses et inerties des deux, les deux tournent si le choc est décentré
+				var o := autre as Voiture
+				var rb := collision.get_position() - o.global_position
+				vitesse_choc = PhysiqueVoiture.choc_deux_voitures(p, o.physique, n.x, n.z, Vector2(rc.x, rc.z), Vector2(rb.x, rb.z))
+				o.reveiller()
+				if vitesse_choc > 1.5:
+					o.choc.emit(vitesse_choc)
+					Partie.emettre("conduite:choc", {"voiture": self, "autre": o, "vitesse": vitesse_choc})
+			else:
+				vitesse_choc = p.impulsion(n.x, n.z, rc.x, rc.z, 0.2)
 			if vitesse_choc > 1.5:
 				choc.emit(vitesse_choc)
 			# on glisse le long de l'obstacle pour le reste du mouvement
@@ -135,6 +252,11 @@ func _physics_process(delta: float) -> void:
 	kilometres += Vector2(p.x - avant.x, p.z - avant.z).length() / 1000.0
 	_suivre_sol(delta)
 	_animer(entree, delta)
+
+
+## Sort la voiture garée de son repos (elle vient d'être heurtée) : sa physique reprend à l'image suivante.
+func reveiller() -> void:
+	_au_repos_depuis = 0.0
 
 
 ## Reçoit un changement de vitesse (m/s, monde) d'un choc.
@@ -192,18 +314,19 @@ func _animer(entree: Dictionary, delta: float) -> void:
 	son.rpm = p.gmp.rpm if son.actif else 0.0
 	son.charge = clampf(float(entree.get("gaz", 0.0)), 0.0, 1.0)
 	son.vitesse = absf(p.u)
-	son.limiteur = p.gmp.rpm > p.gmp.rouge * 0.995
+	son.limiteur = not p.gmp.ev and p.gmp.rpm > p.gmp.rouge * 0.985 and float(entree.get("gaz", 0.0)) > 0.5
+	son.passage = p.gmp.en_passage > 0.0
 	son.klaxon = pilote and Input.is_action_pressed("klaxon")
 
 
-## Rapport engagé lisible : « 1 » à « 6 », « R » en marche arrière, « N » à l'arrêt.
+## Rapport engagé lisible : « 1 » à « 6 » (« M3 » en boîte manuelle), « R » en marche arrière, « N » à l'arrêt.
 func rapport_texte() -> String:
 	var g := physique.gmp
 	if g.rapport < 0:
 		return "R"
-	if absf(physique.u) < 0.3 and float(_entree().get("gaz", 0.0)) <= 0.05:
+	if absf(physique.u) < 0.3 and float(_entree().get("gaz", 0.0)) <= 0.05 and not g.manuel:
 		return "N"
-	return str(g.rapport)
+	return ("M" if g.manuel else "") + str(g.rapport)
 
 
 ## Point de sortie du conducteur (côté gauche, porte conducteur) ; à droite si la gauche est bloquée.

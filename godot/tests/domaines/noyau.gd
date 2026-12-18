@@ -150,6 +150,16 @@ func _test_panneaux() -> Array:
 	await _evenement_action("ui_cancel")
 	await _images(2)
 	var ferme := Interface.panneau_actif() == null
-	var ok: bool = onglets == 4 and cartes > 150 and immobile and onglet2 and focus and ferme
-	return [ok, "carnet ouvert : %d onglets, %d cartes ; voiture immobile sous le panneau : %s ; onglet suivant (PgSuiv / RB) : %s ; focus clavier-manette : %s ; Échap ferme : %s" % [
-		onglets, cartes, immobile, onglet2, focus, ferme]]
+	# onglet Atelier : son bouton ouvre le carnet d'atelier du lot Atelier à la place du carnet
+	var p2 := Carnet.ouvrir(jeu)
+	p2.choisir_onglet(1)
+	await _images(2)
+	var atelier_ouvert := p2.appuyer("Ouvrir le carnet d'atelier")
+	await _images(2)
+	var actif := Interface.panneau_actif()
+	atelier_ouvert = atelier_ouvert and actif != null and actif != p2
+	Interface.fermer_tout()
+	await _images(2)
+	var ok: bool = onglets == 5 and cartes > 150 and immobile and onglet2 and focus and ferme and atelier_ouvert
+	return [ok, "carnet ouvert : %d onglets, %d cartes ; voiture immobile sous le panneau : %s ; onglet suivant (PgSuiv / RB) : %s ; focus clavier-manette : %s ; Échap ferme : %s ; carnet d'atelier ouvert depuis l'onglet Atelier : %s" % [
+		onglets, cartes, immobile, onglet2, focus, ferme, atelier_ouvert]]
