@@ -86,9 +86,16 @@ void fragment() {
 		couleur *= 0.9 + 0.14 * bruit(p * 0.15);
 		float usure = rue_eo ? abs(abs(dz) - 2.0) : abs(abs(dx) - 2.0);
 		couleur *= 1.0 + 0.06 * smoothstep(1.2, 0.0, usure);
+		// rapiéçages (js/45b) : rectangles nets d'enrobé plus sombre, hors des carrefours (une tache floue passait pour une ombre)
 		vec2 cellule = floor(p / 7.0);
-		if (hash(cellule) > 0.93 && bruit(p * 0.9) > 0.55) {
-			couleur *= 0.8;   // rapiéçage plus sombre
+		float hc = hash(cellule);
+		if (hc > 0.9 && !(rue_ns && rue_eo)) {
+			vec2 dans = fract(p / 7.0) * 7.0;
+			vec2 taille = vec2(1.5 + 3.0 * hash(cellule + 3.7), 1.2 + 1.5 * hash(cellule + 9.1));
+			vec2 origine = vec2(0.5 + (6.0 - taille.x) * hash(cellule + 1.3), 0.5 + (6.0 - taille.y) * hash(cellule + 5.9));
+			if (all(greaterThan(dans, origine)) && all(lessThan(dans, origine + taille))) {
+				couleur = couleur * 0.82 + vec3(0.004);
+			}
 		}
 		bool blanc = false;
 		if (rue_eo && !rue_ns) {

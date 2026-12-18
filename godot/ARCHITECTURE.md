@@ -84,6 +84,7 @@ Nom `"domaine:quoi"`, données dans un dictionnaire. Chaque domaine documente le
 | `atelier:voiture_rendue` | job de js/41 `done` : `id`, `client`, `voiture`, `plaque`, `km`, `travaux`, `facture`, `pieces`, `mainOeuvre` (= `main_oeuvre`), `pay` (pourboire compris), `part`, `partPct`, `pourboire`, `avance`, `note`, `rep`, `competences`, `employeur`, `zone`, `jour`, `heure`, `resolu`, `lignes`, `remarques` | atelier/atelier.gd |
 | `atelier:client_parti` | `ordre`, `raison` | atelier/atelier.gd |
 | `monde:entre_zone` / `monde:quitte_zone` | `zone` (id de Monde) | monde/acces_monde.gd |
+| `carte:repere` | `cible` (id de zone, Vector2/Vector3 ou null), `etiquette` | carte/carte.gd |
 
 ### Atelier (`jeu.atelier`, classe `Atelier`, lot 4a)
 
@@ -123,6 +124,13 @@ Panneaux : `PanneauxAtelier.comptoir / point / rendre / voiture_rendue / etagere
   `places_occasions` [{position, cap}], `livraison`, `vendeur` ; `Monde.plan_concession(c)`, `Monde.local_concession(c, x, z)`.
 - `AccesMonde.definir_porte(id, fonction(zone))` : remplace l'action de la porte d'un lieu (js/40 : MW.setDoor) ;
   interactions `monde:porte:<id>` et `monde:pont:<garage>:<i>`.
+
+### Carte (`Carte.instance`, `scripts/carte/`) — lot 7
+
+- `definir_repere(cible, etiquette)` (MW.setMarker : id de zone, Vector3 / Vector2 (x, z), ou null), `repere_position()`,
+  `nom_repere()`, `itineraire()` (points x, z par les rues), `ouvrir_grande_carte()` ; `Itineraire.calculer(a, b)`,
+  `Itineraire.longueur(pts)` ; `PlanCarte` (dessin réutilisable). Sauvegarde : section « carte ». Touche : action « carte »
+  (M ; ajoutée par le module tant qu'elle n'est pas dans Reglages.ACTIONS).
 
 ### Conduite (`Voiture`, `scripts/vehicule/voiture.gd`) — lot 3
 
