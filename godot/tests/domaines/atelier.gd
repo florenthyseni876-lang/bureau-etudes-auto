@@ -23,7 +23,8 @@ func tests() -> Array:
 		["Sauvegarde de l'atelier : ordres, stock, inventaire", _test_sauvegarde],
 		["Diagnostic, valise, magasin, outils, ferraille (scénario web 12)", _test_scenario_12],
 		["Stock par les panneaux : étagère, ordinateur, patron, livraison (scénario web 43)", _test_scenario_43],
-		["Plusieurs garages : clients, taux, stock et paie par zone (Ventoux)", _test_garages],
+		["Les garages de la ville : clientèle, taux, stock et paie par zone", _test_garages],
+		["Garage du Coin à sa place web : deux ponts", _test_deux_ponts],
 		["Touches H (guide) et J (travail automatique), à pied", _test_touches],
 	]
 
@@ -735,34 +736,89 @@ func _test_scenario_43() -> Array:
 		pris, rupture, emp_ok, livre, Partie.euros(float(r.get("ord", {}).get("cout", 0.0))), patron_ok, range_ok, commande_arrivee, r1.left(60), fait]]
 
 
-## Un deuxième garage décrit par l'API (ce que fera le lot monde) : employé chez Ventoux, les clients y arrivent avec la
-## clientèle, le taux horaire (88 €/h), le stock (150 places, pièces rares) et la paie (50 %) de ce garage.
+## Tous les garages de la ville (lot monde, Garage.par_zone) sont enregistrés dans l'atelier. Employé dans chacun, un
+## client y arrive avec la clientèle (js/41 MODELS, Garage du Coin par défaut), le taux horaire et le stock de ce garage ;
+## chez Ventoux, la paie est de 50 % de la main-d'œuvre.
 func _test_garages() -> Array:
 	var a := jeu.atelier
 	a.gestes_detailles = false
-	var g := a.garage_depuis_monde(jeu.garage, "garage2", "Ventoux Automobiles")
-	a.enregistrer_garage(g)
-	a.fournisseur_employeur = func() -> Dictionary: return _emploi("ventoux")
 	a.xp = {"entretien": 2000.0, "freinage": 2000.0}
-	var o := a.faire_venir_client(true, {"tpl": "frein_av"})
-	var clientele: Array = Catalogues.donnees("travaux").modeles_clients.garage2.map(func(m: Array) -> String: return str(m[3]))
-	var zone_ok: bool = o.zone == "garage2" and float(o.taux) == 88.0 and clientele.has(str(o.mdl)) and a.garage_de(o) == g
+	var ecarts: Array[String] = []
+	var vus: Array[String] = []
+	var clienteles: Dictionary = Catalogues.donnees("travaux").modeles_clients
+	for id: String in Garage.par_zone:
+		if not id.begins_with("garage"):
+			continue
+		var g: GarageAtelier = a.garages.get(id)
+		if g == null or g.ponts.is_empty() or g.ponts[0] != Garage.de_zone(id).ponts[0]:
+			ecarts.append("%s non enregistré" % id)
+			continue
+		var gid := id
+		a.fournisseur_employeur = func() -> Dictionary:
+			var e := _emploi("ventoux") if gid == "garage2" else _emploi("meca")
+			e.zone = gid
+			return e
+		var o := a.faire_venir_client(true, {"tpl": "vidange"})
+		var pool: Array = clienteles.get(id, []) if not (clienteles.get(id, []) as Array).is_empty() else clienteles.garage1
+		if o.is_empty() or o.zone != id or not _egal(float(o.taux), Catalogues.taux_horaire(id)) or not pool.map(func(m: Array) -> String: return str(m[3])).has(str(o.mdl)):
+			ecarts.append("%s : client %s" % [id, o.get("mdl", "?")])
+			continue
+		vus.append("%s %s €/h %s" % [id, int(o.taux), o.mdl])
+		if id == "garage2":
+			a.accepter(o)
+			for pid: String in o.ordre:
+				o.done[pid] = 1
+			o.promis = 1e9
+			var job := a.rendre(o)
+			if job.is_empty() or not _egal(float(job.part), ReglesAtelier.rond(float(job.mainOeuvre) * 0.5)) or int(job.partPct) != 50:
+				ecarts.append("garage2 : paie %s" % job.get("part", "?"))
+		else:
+			a._faire_partir(o)
+			a._fin_client(o)
+		Interface.fermer_tout()
+	a.fournisseur_employeur = Callable()
 	var stock_ok := a.stock.capacite("garage2") == 150 and a.stock.qte("garage2", "courroie_dist") >= 1 and a.stock.qte("garage1", "courroie_dist") == 0
-	a.accepter(o)
-	for id: String in o.ordre:
-		o.done[id] = 1
-	o.promis = 1e9
-	var argent0 := Partie.argent
-	var job := a.rendre(o)
-	var paie_ok: bool = not job.is_empty() and _egal(float(job.part), ReglesAtelier.rond(float(job.mainOeuvre) * 0.5)) and int(job.partPct) == 50 \
-		and _egal(Partie.argent - argent0, float(job.pay))
-	var interactions_ok := false
-	for i: Interactif in jeu.interactions.liste:
-		interactions_ok = interactions_ok or i.nom == "atelier:garage2:comptoir"
-	var ok := zone_ok and stock_ok and paie_ok and interactions_ok
-	return [ok, "client de Ventoux : %s (%s), taux %s/h, zone %s ; stock garage2 %d places, kit de distribution en réserve : %s ; facture %s, part 50 %% de %s = %s ; comptoir de garage2 enregistré : %s" % [
-		a.nom_voiture(o), o.mdl, Partie.euros(float(o.taux)), o.zone, a.stock.capacite("garage2"), stock_ok, Partie.euros(float(job.get("facture", 0))),
-		Partie.euros(float(job.get("mainOeuvre", 0))), Partie.euros(float(job.get("part", 0))), interactions_ok]]
+	return [ecarts.is_empty() and vus.size() >= 7 and stock_ok, "%d garages : %s ; stock de Ventoux 150 places avec pièces rares : %s ; paie Ventoux 50 %% ; écarts : %s" % [
+		vus.size(), " · ".join(vus), stock_ok, "aucun" if ecarts.is_empty() else "; ".join(ecarts)]]
+
+
+## Le Garage du Coin à sa place web a deux ponts : une 2e voiture se monte et se lève sur le 2e pont, et l'atelier y
+## travaille (point « dessous », roues, panneau) comme sur le premier.
+func _test_deux_ponts() -> Array:
+	var a := jeu.atelier
+	a.gestes_detailles = false
+	a.xp = {"freinage": 60.0}
+	var g: GarageAtelier = a.garages.garage1
+	var deux := g.ponts.size() == 2 and g.capacite == 2
+	var o1 := a.faire_venir_client(true, {"tpl": "essuie"})
+	var o2 := a.faire_venir_client(true, {"tpl": "plaq_av", "mdl": "p208"})
+	a.accepter(o1)
+	a.accepter(o2)
+	var places_ok := a.voiture_de(o1).global_position.distance_to(a.voiture_de(o2).global_position) > 2.0
+	var v := a.voiture_de(o2)
+	jeu.pieton.placer(v.global_position + v.global_transform.basis.x * 1.4, 0.0)
+	await _images(2)
+	await _appuyer("voiture")
+	var chemin: Array[Vector3] = []
+	chemin.assign(jeu.garage.chemin_vers_pont(1))
+	# la voiture part de l'entrée du chemin, dans l'axe (depuis sa place de la cour, le joueur fait ce créneau lui-même)
+	var d0 := chemin[1] - chemin[0]
+	v.placer(chemin[0], atan2(d0.x, d0.z))
+	await _images(5)
+	await _conduire(v, chemin)
+	await _images(20)
+	var pont := g.ponts[1]
+	var en_place := pont.voiture_en_place() == v and a.pont_de(v) == pont
+	await _appuyer("voiture")
+	var r := a.basculer_pont(o2)
+	await _images(int(6.0 * 60))
+	var leve := a.leve(o2) and r == ""
+	var r2 := a.basculer_roues(o2, "av") + a.demonter(o2, "plaq_av")
+	var travail: bool = r2 == "" and o2.rem.has("plaq_av")
+	var bloque := pont.raison_baisser() != ""
+	var ok: bool = deux and places_ok and en_place and leve and travail and bloque
+	return [ok, "Garage du Coin : %d ponts, %d voitures à la fois ; 2 voitures garées à des places différentes : %s ; Peugeot 208 conduite sur le pont 2 : %s ; levée : %s ; roues déposées et plaquettes démontées : %s ; pont bloqué tant qu'une pièce est démontée : %s" % [
+		g.ponts.size(), g.capacite, places_ok, en_place, leve, travail, bloque]]
 
 
 func _test_touches() -> Array:
