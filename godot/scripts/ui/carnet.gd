@@ -3,6 +3,7 @@ extends RefCounted
 ## Carnet du joueur (touche Tab, ou Select à la manette) : un panneau à onglets construit avec le système commun
 ## (Panneau) et nourri par les catalogues de données convertis de la version web.
 ##   · Résumé : argent, jour, heure, vidanges faites, gains, voiture ;
+##   · Atelier : ordres, voitures rendues, réputation, et le carnet d'atelier complet (PanneauxAtelier.carnet) ;
 ##   · Voitures : les 66 modèles du jeu (catégorie, moteur, masse, boîte, huile) ;
 ##   · Pièces : prix, main-d'œuvre, niveau requis, outil ;
 ##   · Tarifs : les travaux proposés aux clients, chiffrés au taux du Garage du Coin.
@@ -16,6 +17,7 @@ static func ouvrir(jeu: Jeu) -> Panneau:
 	var p := Panneau.creer("Carnet", "Garage du Coin · %s" % Partie.heure_texte())
 	p.touche_fermeture = "carnet"
 	_resume(p, jeu)
+	_atelier(p, jeu)
 	_voitures(p)
 	_pieces(p)
 	_tarifs(p)
@@ -33,11 +35,27 @@ static func _resume(p: Panneau, jeu: Jeu) -> void:
 		["Gains cumulés", Partie.euros(float(Partie.stats.get("gains", 0.0)))],
 	], [], Interface.COULEUR_ACCENT)
 	var v := jeu.voiture
-	p.carte(o, v.nom_affiche, str(v.fiche.get("nom", "")), [
+	var moteur: Dictionary = v.fiche.get("eng", {})
+	p.carte(o, v.nom_affiche, str(v.fiche.get("nom_complet", "")), [
 		["Kilomètres parcourus", String.num(v.kilometres, 1).replace(".", ",") + " km"],
-		["Puissance", "%d ch" % int(v.fiche.get("ch", 0))],
+		["Puissance", "%d ch (%s)" % [int(moteur.get("ch", 0)), moteur.get("nom", "")]],
 		["Masse", "%d kg" % int(v.fiche.get("mass", 0))],
 	])
+
+
+## Onglet « Atelier » : résumé ; le carnet d'atelier complet (ordres, expérience, historique) est celui du lot Atelier.
+static func _atelier(p: Panneau, jeu: Jeu) -> void:
+	var a := jeu.atelier
+	if a == null:
+		return
+	var o := p.onglet("Atelier")
+	p.carte(o, "Atelier", "Garage du Coin", [
+		["Ordres en cours", str(a.ordres.size())],
+		["Voitures rendues", str(int(a.stats.get("rendues", 0)))],
+		["Réputation", "%s / 100" % String.num(a.reputation, 1).replace(".", ",")],
+	], [["Ouvrir le carnet d'atelier", func() -> void:
+		p.fermer()
+		PanneauxAtelier.carnet(a)]], Interface.COULEUR_ACCENT)
 
 
 static func _voitures(p: Panneau) -> void:

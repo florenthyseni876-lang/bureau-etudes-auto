@@ -8,6 +8,7 @@ garage_exterieur     appels de rendu  376 · primitives  112120 · objets  812 �
 rue_jour             appels de rendu  419 · primitives  112540 · objets  894 · mémoire vidéo   115 Mo · process 159.8 ms · physique 1.2 ms
 rue_nuit             appels de rendu  186 · primitives   31248 · objets  596 · mémoire vidéo   115 Mo · process 154.5 ms · physique 1.1 ms
 compat_rue_nuit      appels de rendu  225 · primitives   31248 · objets  596 · mémoire vidéo    47 Mo · process 127.8 ms · physique 6.0 ms
+conduite_choc        appels de rendu  481 · primitives  113942 · objets  986 · mémoire vidéo   107 Mo · process 218.6 ms · physique 1.2 ms
 garage_interieur     appels de rendu  533 · primitives  138830 · objets  800 · mémoire vidéo   147 Mo · process 216.0 ms · physique 1.0 ms
 pont_leve            appels de rendu  473 · primitives  134668 · objets  748 · mémoire vidéo   147 Mo · process 235.2 ms · physique 1.5 ms
 comptoir             appels de rendu  363 · primitives  134036 · objets  684 · mémoire vidéo   147 Mo · process 202.3 ms · physique 1.4 ms
@@ -16,7 +17,7 @@ vidange_pont         appels de rendu  482 · primitives  140910 · objets 1127 �
 remplissage          appels de rendu  429 · primitives  152568 · objets 1138 · mémoire vidéo   148 Mo · process 219.0 ms · physique 1.4 ms
 facture              appels de rendu  473 · primitives  113682 · objets 1282 · mémoire vidéo   160 Mo · process 208.5 ms · physique 5.0 ms
 voiture_poursuite    appels de rendu  453 · primitives  107046 · objets  902 · mémoire vidéo   115 Mo · process 173.5 ms · physique 4.7 ms
-voiture_interieur    appels de rendu  497 · primitives  119324 · objets  995 · mémoire vidéo   115 Mo · process 195.1 ms · physique 1.0 ms
+voiture_interieur    appels de rendu  565 · primitives  187810 · objets 1096 · mémoire vidéo   126 Mo · process 268.1 ms · physique 3.0 ms
 guidage_pont         appels de rendu  556 · primitives  143208 · objets 1009 · mémoire vidéo   147 Mo · process 241.3 ms · physique 4.6 ms
 monde_rue_jour       appels de rendu  475 · primitives  961022 · objets  998 · mémoire vidéo   121 Mo · process 301.9 ms · physique 1.6 ms
 monde_rue_nuit       appels de rendu  243 · primitives  244392 · objets  686 · mémoire vidéo   121 Mo · process 247.2 ms · physique 2.3 ms
@@ -31,6 +32,8 @@ monde_ville_haut     appels de rendu  292 · primitives  926054 · objets  820 �
 monde_ville_rue      appels de rendu  336 · primitives  942374 · objets  932 · mémoire vidéo   153 Mo · process 243.7 ms · physique 5.4 ms
 monde_carrefour_nuit appels de rendu  156 · primitives  224368 · objets  586 · mémoire vidéo   121 Mo · process 223.9 ms · physique 4.2 ms
 monde_plan           appels de rendu  355 · primitives  220386 · objets  759 · mémoire vidéo   153 Mo · process 231.1 ms · physique 1.5 ms
+conduite_modeles     appels de rendu  585 · primitives  137218 · objets 1204 · mémoire vidéo   107 Mo · process 208.5 ms · physique 3.2 ms
+conduite_manuelle    appels de rendu  613 · primitives  193986 · objets 1153 · mémoire vidéo   126 Mo · process 250.8 ms · physique 1.8 ms
 menu_reglages        appels de rendu  451 · primitives  110492 · objets 1429 · mémoire vidéo   118 Mo · process 187.5 ms · physique 0.3 ms
 ultra_performances   appels de rendu  481 · primitives  116634 · objets 1059 · mémoire vidéo   275 Mo · process 475.3 ms · physique 1.4 ms
 carnet_voitures      appels de rendu  533 · primitives  117618 · objets 1527 · mémoire vidéo   160 Mo · process 227.4 ms · physique 1.8 ms

@@ -1,9 +1,14 @@
 class_name SonMoteur
 extends AudioStreamPlayer3D
 ## Son de la voiture synthétisé en direct (aucun fichier son), comme js/40w-meca-son-moteur.js :
-##  · moteur 4 cylindres : fréquence d'allumage = régime / 60 × 2 (3 000 tr/min → 100 Hz) ; fondamentale, sous-harmonique
-##    (grondement) et harmoniques, saturées puis filtrées ; le filtre s'ouvre avec le régime et la charge ;
-##  · grain de combustion (bruit rythmé par les allumages), limiteur de régime haché ;
+##  · moteur thermique : fréquence d'allumage = régime / 60 × cylindres / 2 (un 4 cylindres à 3 000 tr/min → 100 Hz) ;
+##    fondamentale, sous-harmonique (grondement) et harmoniques, saturées puis filtrées ; le filtre s'ouvre avec le régime
+##    et la charge ; grain de combustion (bruit rythmé par les allumages), limiteur de régime haché ;
+##  · diesel : claquement plus fort, filtre plus fermé ; échappement sport : plus grave, plus fort ;
+##  · électrique : sifflement de l'onduleur proportionnel à la vitesse (180 Hz + 38 Hz par m/s), pas de moteur thermique ;
+##  · claquement d'échappement au passage d'une boîte rapide ;
+##  · panne en mode dégradé (js/63b) : ratés du moteur (huile, surchauffe, batterie), vapeur qui siffle (surchauffe),
+##    pneu crevé qui bat ;
 ##  · vent (monte avec le carré de la vitesse) et roulement des pneus ; klaxon à deux tons.
 
 const FREQ := 22050.0
@@ -14,6 +19,11 @@ var charge := 0.0         ## 0..1 : pied sur l'accélérateur
 var vitesse := 0.0        ## m/s
 var limiteur := false
 var klaxon := false
+var carburant := "essence"  ## « essence », « diesel » ou « electrique » (voir regler_moteur)
+var cylindres := 4
+var sport := 0.0          ## 0..1 : échappement sport (tuning)
+var passage := false      ## un rapport est en train de passer (claquement d'une boîte rapide)
+var panne := ""           ## cause du mode dégradé entendue : « huile », « surchauffe », « crevaison », « batterie » ou ""
 
 var _lecture: AudioStreamGeneratorPlayback
 var _phase := 0.0
@@ -27,6 +37,13 @@ var _niveau := 0.0        ## volume moteur lissé (démarrage / arrêt)
 var _charge_lisse := 0.0
 var _rpm_lisse := 850.0
 var _hache := 0.0
+var _phase_ev := 0.0
+var _rates := 0.0         ## < 0 : raté d'allumage en cours (js/40w)
+var _tour_roue := 0.0
+var _claque := 0.0
+var _passage_avant := false
+var _aigu := 0.0          ## bruit passe-haut (claquement diesel, vapeur)
+var _bruit_avant := 0.0
 
 
 func _ready() -> void:
@@ -38,6 +55,12 @@ func _ready() -> void:
 	max_db = 3.0
 	volume_db = -4.0
 	attenuation_filter_cutoff_hz = 20500.0
+
+
+## Règle le type de moteur d'après le groupe motopropulseur et la fiche (eng.n = nombre de cylindres, 4 par défaut).
+func regler_moteur(gmp: GroupeMotopropulseur, fiche: Dictionary) -> void:
+	carburant = "electrique" if gmp.ev else ("diesel" if gmp.diesel else "essence")
+	cylindres = int(fiche.get("eng", {}).get("n", 4))
 
 
 func _bruit() -> float:
@@ -71,38 +94,76 @@ func generer(n: int) -> PackedVector2Array:
 	tampon.resize(n)
 	var cible_niveau := 1.0 if actif else 0.0
 	var dt := 1.0 / FREQ
+	var electrique := carburant == "electrique"
+	var diesel := carburant == "diesel"
+	var rates_possibles := panne == "huile" or panne == "surchauffe" or panne == "batterie"
+	if passage and not _passage_avant and not electrique:
+		_claque = 1.0
+	_passage_avant = passage
 	for i in n:
 		_niveau += (cible_niveau - _niveau) * 0.0004
 		_charge_lisse += (charge - _charge_lisse) * 0.002
 		_rpm_lisse += (rpm - _rpm_lisse) * 0.004
-		var f := _rpm_lisse / 60.0 * 2.0
-		_phase += f * dt
-		if _phase > 1000.0:
-			_phase -= 1000.0
-		var ph := _phase - floorf(_phase)
+		_claque *= 1.0 - 16.0 * dt
+		var b := _bruit()
+		_aigu = b - _bruit_avant
+		_bruit_avant = b
 		var x := 0.0
-		if _niveau > 0.001:
-			x = 0.5 * sin(TAU * _phase) + 0.38 * sin(PI * _phase) + 0.2 * sin(2.0 * TAU * _phase) + 0.12 * sin(3.0 * TAU * _phase)
+		if _niveau > 0.001 and electrique:
+			# onduleur : sifflement suivant la vitesse, léger bourdonnement à l'octave, rien à l'arrêt complet
+			_phase_ev += (180.0 + vitesse * 38.0) * dt
+			if _phase_ev > 1000.0:
+				_phase_ev -= 1000.0
+			var fort := 0.07 + 0.24 * _charge_lisse * minf(1.0, vitesse / 6.0)
+			x = (sin(TAU * _phase_ev) + 0.25 * sin(2.0 * TAU * _phase_ev)) * fort * _niveau
+			x += _aigu * 0.02 * _charge_lisse * _niveau
+		elif _niveau > 0.001:
+			var f := _rpm_lisse / 60.0 * float(cylindres) * 0.5 * (1.0 - 0.18 * sport)
+			_phase += f * dt
+			if _phase > 1000.0:
+				_phase -= 1000.0
+			var ph := _phase - floorf(_phase)
+			x = 0.5 * sin(TAU * _phase) + (0.38 + 0.3 * sport) * sin(PI * _phase) + 0.2 * sin(2.0 * TAU * _phase) + 0.12 * sin(3.0 * TAU * _phase)
 			# impulsion d'allumage : un petit claquement à chaque explosion, plus fort en charge
 			var env := (1.0 - ph)
 			env = env * env * env
-			x += _bruit() * env * (0.18 + 0.5 * _charge_lisse)
+			x += b * env * (0.18 + 0.5 * _charge_lisse)
 			x = tanh(x * (1.2 + 1.8 * _charge_lisse))
 			if limiteur:
 				_hache += dt
 				if fmod(_hache, 0.09) < 0.035:
 					x *= 0.25
-			# filtre passe-bas : s'ouvre avec le régime et la charge
-			var fc := 260.0 + _rpm_lisse * 0.16 + 1400.0 * _charge_lisse
+			# filtre passe-bas : s'ouvre avec le régime et la charge (plus fermé en diesel)
+			var fc := (220.0 + _rpm_lisse * 0.12 + 500.0 * _charge_lisse) if diesel else (320.0 + _rpm_lisse * 0.2 + 1300.0 * _charge_lisse)
+			fc -= 160.0 * sport
 			var k := 1.0 - exp(-TAU * fc * dt)
 			_filtre += k * (x - _filtre)
-			x = _filtre * _niveau * (0.55 + 0.45 * _charge_lisse)
-		# vent et roulement (même moteur coupé, tant que la voiture roule)
-		var b := _bruit()
+			x = _filtre * (0.55 + 0.45 * _charge_lisse) * (1.0 + 0.7 * sport)
+			# claquement du diesel : bruit aigu rythmé par les injections
+			if diesel:
+				x += _aigu * env * env * (0.12 + 0.18 * _charge_lisse)
+			# ratés : le moteur tousse par moments (huile, surchauffe, batterie)
+			if rates_possibles:
+				_rates -= dt
+				if _rates < -0.06:
+					_rates = 0.12 + float(_graine % 1000) / 1000.0 * 0.35
+				if _rates < 0.0:
+					x *= 0.25
+			# claquement d'échappement au passage d'un rapport
+			x += b * _claque * (0.25 + 0.35 * sport)
+			x *= _niveau
+		# vapeur qui siffle sous le capot (surchauffe), même au ralenti
+		if panne == "surchauffe":
+			x += _aigu * 0.06
+		# vent et roulement (même moteur coupé, tant que la voiture roule) ; un pneu crevé bat à chaque tour de roue
 		_vent += 0.08 * (b - _vent)
 		_roul += 0.012 * (b - _roul)
 		var v := vitesse
-		x += _vent * minf(1.0, (v / 45.0) * (v / 45.0)) * 0.35 + _roul * minf(1.0, v / 25.0) * 0.9
+		var battement := 1.0
+		if panne == "crevaison":
+			_tour_roue += dt * v / 1.95
+			battement = 1.0 + 2.5 * pow(maxf(0.0, sin(_tour_roue * TAU)), 6.0)
+		x += _vent * minf(1.0, (v / 45.0) * (v / 45.0)) * 0.35 + _roul * minf(1.0, v / 25.0) * 0.9 * battement
 		if klaxon:
 			_phase_k1 += 415.0 * dt
 			_phase_k2 += 523.0 * dt

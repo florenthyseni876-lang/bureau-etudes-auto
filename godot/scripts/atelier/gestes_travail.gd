@@ -1,0 +1,99 @@
+class_name GestesTravail
+extends Node3D
+## Gestes détaillés d'une famille de travaux, faits en 3D sur la voiture du client (comme js/46-meca-gestes.js).
+## C'est ici que se branche le lot 4b : une classe par famille de gestes, qui hérite de GestesTravail et s'enregistre
+## auprès de l'atelier : `jeu.atelier.enregistrer_gestes(MaClasse)`. Quand un client confie une voiture dont l'ordre
+## contient des pièces prises en charge par une famille de gestes, l'atelier crée une instance de cette classe pour la
+## voiture ; les pièces concernées ne se font plus par les boutons « Démonter / Monter » du panneau, mais par les gestes.
+## La vidange du prototype (GestesVidange) est la première famille.
+##
+## Ce que l'atelier appelle (à redéfinir) :
+##   static func pieces_prises() -> Array        pièces que cette famille prend en charge (« huile », « filtre_huile »)
+##   func commencer() -> void                    points d'interaction sur la voiture, objets (bac…) : le travail commence
+##   func arreter() -> void                      voiture rendue ou partie : tout retirer
+##   func manque() -> String                     prochaine étape à faire (vide si les gestes sont finis)
+##   func blocage() -> Array                     ce qui empêche de rendre la voiture (bouchon ouvert…) (js/46 MWG.blocage)
+##   func raison_baisser() -> String             ce qui empêche de baisser le pont (bac sous la voiture…)
+##   func malus() -> float                       points retirés à la note pour des gestes mal faits (js/46 MWG.malus)
+##   func remarques() -> Array                   ce que dira le client (« niveau d'huile trop bas »)
+##   func etapes() -> Array                      [[texte, fait]] pour la fiche de travail à l'écran
+##   func faire_tout() -> void                   travail automatique : tous les gestes d'un coup (js/55)
+##   func ecrire() -> Dictionary / lire(d)       état enregistré dans la sauvegarde
+## Ce que la famille trouve : `atelier`, `ordre` (dictionnaire de l'ordre), `voiture` (Voiture du client).
+## Quand une pièce est posée, la famille appelle `poser(id)` : l'ordre la compte comme faite (comme doPose de js/41).
+
+var atelier: Atelier
+var ordre: Dictionary
+var voiture: Voiture
+
+
+static func pieces_prises() -> Array:
+	return []
+
+
+func commencer() -> void:
+	pass
+
+
+func arreter() -> void:
+	queue_free()
+
+
+func manque() -> String:
+	return ""
+
+
+func blocage() -> Array:
+	return []
+
+
+func raison_baisser() -> String:
+	return ""
+
+
+func malus() -> float:
+	return 0.0
+
+
+func remarques() -> Array:
+	return []
+
+
+func etapes() -> Array:
+	return []
+
+
+func faire_tout() -> void:
+	pass
+
+
+func ecrire() -> Dictionary:
+	return {}
+
+
+func lire(_d: Dictionary) -> void:
+	pass
+
+
+## La pièce est posée (neuve) : l'ordre la compte comme remplacée, son usure repart à zéro.
+func poser(id: String) -> void:
+	ordre.done[id] = 1
+	ordre.rem.erase(id)
+	if ordre.parts.has(id):
+		ordre.parts[id].u = 0
+	atelier.piece_posee(ordre, id)
+
+
+## Pont sur lequel est la voiture (ou null) et voiture levée en haut.
+func pont() -> PontElevateur:
+	return atelier.pont_de(voiture)
+
+
+func leve() -> bool:
+	var p := pont()
+	return p != null and p.voiture == voiture and p.hauteur > PontElevateur.HAUT - 0.05
+
+
+func pont_bas() -> bool:
+	var p := pont()
+	return p == null or p.hauteur <= 0.0
