@@ -66,6 +66,7 @@ var _flotte: Array[Dictionary] = []
 var _mm_caisses := {}               ## id du modèle → MultiMeshInstance3D
 var _mm_roues: MultiMeshInstance3D
 var _mm_p := {}                     ## partie du piéton → MultiMeshInstance3D
+var _buf := {}                      ## partie du piéton → PackedFloat32Array (MultiMesh.buffer : 12 flottants + couleur)
 var _materiau_voitures: ShaderMaterial
 var _corps: Array[AnimatableBody3D] = []
 var _cercles: Array = []            ## [x, z, rayon, vx, vz, genre, propriétaire] ; genre 0 voiture, 1 piéton, 2 joueur, 3 voiture du joueur
@@ -80,6 +81,8 @@ var _cam_dir := Vector3.FORWARD
 var _nuit := 0.0
 var _klaxon: KlaxonVille
 var _dernier_choc := -9.0
+var _par_rue: Array = [[], [], [], [], [], []]   ## voitures de chaque rue (o × 3 + ax), recalculé à chaque pas
+var _occupants := {}                ## Vector2i (indices du carrefour) → voitures dans ou près du carrefour
 var _pair := false
 var _pair_rendu := false
 
@@ -168,18 +171,24 @@ func etape(dt: float) -> void:
 		_cibles()
 		_reconcilier()
 	_construire_cercles()
-	# les piétons à plus de 40 m sont simulés une étape sur deux (pas doublé) : moitié moins de calcul, invisible de loin
+	# les piétons à plus de 20 m sont simulés une étape sur deux (pas doublé) : moitié moins de calcul, invisible de loin
 	_pair = not _pair
 	for p in pietons:
 		if p.on:
-			var loin: bool = absf(p.x - _joueur.x) > 40.0 or absf(p.z - _joueur.z) > 40.0
+			var loin: bool = absf(p.x - _joueur.x) > 20.0 or absf(p.z - _joueur.z) > 20.0
 			if not loin:
 				_maj_pieton(p, dt)
 			elif (p.i % 2 == 0) == _pair:
 				_maj_pieton(p, dt * 2.0)
+	_repartir_voitures()
+	# voitures à plus de 35 m du joueur : un pas sur deux (pas doublé), alternées par indice
 	for c in voitures:
 		if c.on:
-			_maj_voiture(c, dt)
+			var loin: bool = absf(c.x - _joueur.x) > 35.0 or absf(c.z - _joueur.z) > 35.0
+			if not loin:
+				_maj_voiture(c, dt)
+			elif (c.i % 2 == 0) == _pair:
+				_maj_voiture(c, dt * 2.0)
 	if controle_accidents:
 		_controler_accidents()
 
@@ -329,13 +338,50 @@ func _cercles_pres(x: float, z: float, portee: float) -> Array:
 	return res
 
 
+## Répartit les voitures par rue et par carrefour (évite de parcourir toutes les voitures pour chacune).
+func _repartir_voitures() -> void:
+	for l in _par_rue:
+		l.clear()
+	_occupants.clear()
+	var m := CARREFOUR + 1.5
+	for c in voitures:
+		if not c.on:
+			continue
+		_par_rue[c.o * 3 + c.ax].append(c)
+		for i in 3:
+			if absf(c.x - RX[i]) <= m:
+				for j in 3:
+					if absf(c.z - RZ[j]) <= m:
+						var cle := Vector2i(i, j)
+						if not _occupants.has(cle):
+							_occupants[cle] = []
+						_occupants[cle].append(c)
+
+
+## Cercles des cases que traverse une bande (départ, direction, longueur, demi-largeur) : bien moins de cases qu'un carré.
+func _cercles_le_long(x: float, z: float, hx: float, hz: float, longueur: float, demi: float) -> Array:
+	var cases := {}
+	var t := -1.0
+	while t <= longueur + 6.0:
+		var px := x + hx * t
+		var pz := z + hz * t
+		for e: float in [-demi, demi]:
+			cases[Vector2i(floori((px - hz * e) / 12.0), floori((pz + hx * e) / 12.0))] = true
+		t += 6.0
+	var res := []
+	for cle: Vector2i in cases:
+		if _grille.has(cle):
+			res.append_array(_grille[cle])
+	return res
+
+
 ## Plus petite vitesse permise par les obstacles devant la voiture (cap hx, hz) : {vs, qui (cercle), f}.
 func _obstacle(c: Dictionary, hx: float, hz: float, ignorer_voitures: bool) -> Dictionary:
 	var regard: float = 9.0 + c.v * 2.6 + c.L * 0.5
 	var B := 4.6
 	var vs := 1e9
 	var qui: Variant = null
-	for k: int in _cercles_pres(c.x + hx * regard * 0.5, c.z + hz * regard * 0.5, regard * 0.5 + 3.0):
+	for k: int in _cercles_le_long(c.x, c.z, hx, hz, regard + 3.0, 3.5):
 		var q: Array = _cercles[k]
 		if is_same(q[6], c):
 			continue
@@ -548,7 +594,7 @@ func _retirer_voiture(c: Dictionary) -> void:
 ## arrêtée à sa ligne d'arrêt ne gêne pas ; deux voitures face à face qui tournent toutes deux à gauche passent l'une
 ## après l'autre (la plus petite d'indice d'abord) : pas d'interblocage.
 func _conflit_gauche(c: Dictionary, nx: Dictionary) -> bool:
-	for o in voitures:
+	for o in _par_rue[c.o * 3 + c.ax]:
 		if not o.on or is_same(o, c) or o.o != c.o or o.ax != c.ax or o.dir != -c.dir:
 			continue
 		if o.etat == "virage":
@@ -579,13 +625,19 @@ func _sortie_libre(c: Dictionary, nx: Dictionary) -> bool:
 	var C := Vector2(RX[nx.k], RZ[c.ax]) if c.o == 0 else Vector2(RX[c.ax], RZ[nx.k])
 	var d2: Vector2 = d if c.plan == "t" else (droite if c.plan == "d" else -droite)
 	var lat := Vector2(-d2.y, d2.x)          # droite du cap de sortie : la voie est à +VOIE de ce côté
-	var p: Vector2 = C + d2 * (CARREFOUR + c.L * 0.5 + 1.0) + lat * VOIE
-	var rayon: float = c.L * 0.5 + 1.0
+	# zone de sortie (une longueur de voiture et 2 m de marge après le carrefour) : vide, même si la voiture qui s'y trouve
+	# roule encore (elle peut s'arrêter juste après le carrefour, derrière une file)
+	var p: Vector2 = C + d2 * (CARREFOUR + c.L * 0.5 + 2.0) + lat * VOIE
+	var rayon: float = c.L * 0.5 + 2.0
 	for k: int in _cercles_pres(p.x, p.y, rayon + 2.0):
 		var q: Array = _cercles[k]
 		if is_same(q[6], c) or (q[5] != 0 and q[5] != 3):
 			continue
-		if Vector2(q[0] - p.x, q[1] - p.y).length() < rayon + q[2] and Vector2(q[3], q[4]).length() < 3.0:
+		var qv := Vector2(q[3], q[4])
+		# une voiture qui s'éloigne vite dans le sens de la sortie libère la place
+		if qv.dot(d2) > 6.0:
+			continue
+		if Vector2(q[0] - p.x, q[1] - p.y).length() < rayon + q[2]:
 			return false
 	return true
 
@@ -594,9 +646,9 @@ func _sortie_libre(c: Dictionary, nx: Dictionary) -> bool:
 ## (encore dedans quand le feu change) ? Les voitures de la même rue en face vont tout droit : pas de croisement.
 func _carrefour_occupe(c: Dictionary, nx: Dictionary) -> bool:
 	var C := Vector2(RX[nx.k], RZ[c.ax]) if c.o == 0 else Vector2(RX[c.ax], RZ[nx.k])
-	var m := CARREFOUR + 1.5
-	for o in voitures:
-		if not o.on or is_same(o, c) or absf(o.x - C.x) > m or absf(o.z - C.y) > m:
+	var cle := Vector2i(nx.k, c.ax) if c.o == 0 else Vector2i(c.ax, nx.k)
+	for o in _occupants.get(cle, []):
+		if is_same(o, c):
 			continue
 		if o.etat == "virage" and o.get("vc", Vector2.INF) == C:
 			# même voie que nous (on le suit) : géré par l'obstacle devant
@@ -609,7 +661,7 @@ func _carrefour_occupe(c: Dictionary, nx: Dictionary) -> bool:
 
 
 func _gauche_libre(c: Dictionary) -> bool:
-	for o in voitures:
+	for o in _par_rue[c.o * 3 + c.ax]:
 		if o.on and not is_same(o, c) and o.o == c.o and o.ax == c.ax and o.dir == -c.dir:
 			var d: float = c.dir * (o.s - c.s)
 			if d > -8.0 and d < 45.0:
@@ -988,14 +1040,14 @@ func _habiller(p: Dictionary) -> void:
 	p.sac = 1 if _rng.randf() < 0.3 else (2 if _rng.randf() < 0.25 else 0)
 	p.couleur_sac = pick.call(SACS)
 	var i: int = p.i
-	_mm_p.torse.multimesh.set_instance_color(i, p.haut)
-	_mm_p.tete.multimesh.set_instance_color(i, p.peau)
-	_mm_p.cheveux.multimesh.set_instance_color(i, p.casquette if p.coiffure == 2 else p.cheveux)
-	_mm_p.sac.multimesh.set_instance_color(i, p.couleur_sac)
+	_coul("torse", i, p.haut)
+	_coul("tete", i, p.peau)
+	_coul("cheveux", i, p.casquette if p.coiffure == 2 else p.cheveux)
+	_coul("sac", i, p.couleur_sac)
 	for s in 2:
-		_mm_p.jambes.multimesh.set_instance_color(i * 2 + s, p.bas)
-		_mm_p.chaussures.multimesh.set_instance_color(i * 2 + s, p.chaussures)
-		_mm_p.bras.multimesh.set_instance_color(i * 2 + s, p.haut if p.manches else p.peau)
+		_coul("jambes", i * 2 + s, p.bas)
+		_coul("chaussures", i * 2 + s, p.chaussures)
+		_coul("bras", i * 2 + s, p.haut if p.manches else p.peau)
 
 
 func _apparition_pieton(p: Dictionary, libre: bool) -> bool:
@@ -1076,9 +1128,9 @@ func _retirer_pieton(p: Dictionary) -> void:
 	var zero := Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO)
 	for s in 2:
 		for k: String in ["jambes", "chaussures", "bras"]:
-			_mm_p[k].multimesh.set_instance_transform(p.i * 2 + s, zero)
+			_tr(k, p.i * 2 + s, zero)
 	for k: String in ["torse", "tete", "cheveux", "sac"]:
-		_mm_p[k].multimesh.set_instance_transform(p.i, zero)
+		_tr(k, p.i, zero)
 
 
 func _maj_pieton(p: Dictionary, dt: float) -> void:
@@ -1275,6 +1327,12 @@ func _construire_rendu() -> void:
 		mm.mesh = st.commit()
 		mm.instance_count = f[2]
 		_mm_p[nom] = _mmi(mm, mat_p, "Pietons_" + nom)
+		var tampon := PackedFloat32Array()
+		tampon.resize(mm.instance_count * 16)       # transformations nulles (invisibles), couleur blanche
+		for i in mm.instance_count:
+			for q in 4:
+				tampon[i * 16 + 12 + q] = 1.0
+		_buf[nom] = tampon
 
 
 func _mmi(mm: MultiMesh, mat: Material, nom: String) -> MultiMeshInstance3D:
@@ -1298,9 +1356,39 @@ func _ecrire_instances() -> void:
 	_pair_rendu = not _pair_rendu
 	for p in pietons:
 		if p.on:
-			var loin: bool = absf(p.x - _cam_pos.x) > 40.0 or absf(p.z - _cam_pos.z) > 40.0
+			var loin: bool = absf(p.x - _cam_pos.x) > 15.0 or absf(p.z - _cam_pos.z) > 15.0
 			if not loin or (p.i % 2 == 0) == _pair_rendu:
 				_ecrire_pieton(p)
+	for nom: String in _buf:
+		(_mm_p[nom] as MultiMeshInstance3D).multimesh.buffer = _buf[nom]
+
+
+## Écrit la transformation d'une instance de piéton dans le tampon (envoyé en une fois par _ecrire_instances).
+func _tr(partie: String, i: int, t: Transform3D) -> void:
+	var a: PackedFloat32Array = _buf[partie]
+	var o := i * 16
+	var b := t.basis
+	a[o] = b.x.x
+	a[o + 1] = b.y.x
+	a[o + 2] = b.z.x
+	a[o + 3] = t.origin.x
+	a[o + 4] = b.x.y
+	a[o + 5] = b.y.y
+	a[o + 6] = b.z.y
+	a[o + 7] = t.origin.y
+	a[o + 8] = b.x.z
+	a[o + 9] = b.y.z
+	a[o + 10] = b.z.z
+	a[o + 11] = t.origin.z
+
+
+func _coul(partie: String, i: int, c: Color) -> void:
+	var a: PackedFloat32Array = _buf[partie]
+	var o := i * 16 + 12
+	a[o] = c.r
+	a[o + 1] = c.g
+	a[o + 2] = c.b
+	a[o + 3] = c.a
 
 
 func _ecrire_voiture(c: Dictionary) -> void:
@@ -1332,8 +1420,8 @@ func _ecrire_pieton(p: Dictionary) -> void:
 	var rebond := absf(cos(p.ph)) * 0.035 * k if marche else 0.0
 	var b := Basis(Vector3.UP, p.ry)
 	var base := Vector3(p.x, y + rebond, p.z)
-	_mm_p.torse.multimesh.set_instance_transform(i, _place(b, base, Vector3(0, 1.18 * k, 0), 0.0, Vector3(0.42 * k * bw, 0.6 * k, 0.24 * k * bw)))
-	_mm_p.tete.multimesh.set_instance_transform(i, _place(b, base, Vector3(0, 1.62 * k, 0.01), 0.0, Vector3(0.2 * k, 0.24 * k, 0.22 * k)))
+	_tr("torse", i, _place(b, base, Vector3(0, 1.18 * k, 0), 0.0, Vector3(0.42 * k * bw, 0.6 * k, 0.24 * k * bw)))
+	_tr("tete", i, _place(b, base, Vector3(0, 1.62 * k, 0.01), 0.0, Vector3(0.2 * k, 0.24 * k, 0.22 * k)))
 	var tc: Transform3D
 	if p.coiffure == 0:
 		tc = _place(b, base, Vector3(0, 1.705 * k, -0.008), 0.0, Vector3(0.215 * k, 0.115 * k, 0.235 * k))
@@ -1341,7 +1429,7 @@ func _ecrire_pieton(p: Dictionary) -> void:
 		tc = _place(b, base, Vector3(0, 1.585 * k, -0.05), 0.0, Vector3(0.235 * k, 0.34 * k, 0.2 * k))
 	else:
 		tc = _place(b, base, Vector3(0, 1.74 * k, 0.03), 0.0, Vector3(0.22 * k, 0.07 * k, 0.3 * k))
-	_mm_p.cheveux.multimesh.set_instance_transform(i, tc)
+	_tr("cheveux", i, tc)
 	var jg := sw * amp
 	var jd := -sw * amp
 	var bg := -jg * 0.8
@@ -1357,15 +1445,15 @@ func _ecrire_pieton(p: Dictionary) -> void:
 		var a := jd if sd == 1 else jg
 		var ab := bd if sd == 1 else bg
 		var j := i * 2 + sd
-		_mm_p.jambes.multimesh.set_instance_transform(j, _place(b, base, Vector3(sg * 0.1 * k * bw, 0.88 * k, 0), a, Vector3(0.17 * k, 0.88 * k, 0.2 * k)))
-		_mm_p.chaussures.multimesh.set_instance_transform(j, _place(b, base, Vector3(sg * 0.1 * k * bw, 0.88 * k, 0), a, Vector3(k, k, k)))
-		_mm_p.bras.multimesh.set_instance_transform(j, _place(b, base, Vector3(sg * 0.265 * k * bw, 1.46 * k, 0), ab, Vector3(0.095 * k, 0.6 * k, 0.1 * k)))
+		_tr("jambes", j, _place(b, base, Vector3(sg * 0.1 * k * bw, 0.88 * k, 0), a, Vector3(0.17 * k, 0.88 * k, 0.2 * k)))
+		_tr("chaussures", j, _place(b, base, Vector3(sg * 0.1 * k * bw, 0.88 * k, 0), a, Vector3(k, k, k)))
+		_tr("bras", j, _place(b, base, Vector3(sg * 0.265 * k * bw, 1.46 * k, 0), ab, Vector3(0.095 * k, 0.6 * k, 0.1 * k)))
 	if p.sac == 1:
-		_mm_p.sac.multimesh.set_instance_transform(i, _place(b, base, Vector3(0, 1.2 * k, -0.2 * k * bw), 0.0, Vector3(0.32 * k, 0.4 * k, 0.16 * k)))
+		_tr("sac", i, _place(b, base, Vector3(0, 1.2 * k, -0.2 * k * bw), 0.0, Vector3(0.32 * k, 0.4 * k, 0.16 * k)))
 	elif p.sac == 2:
-		_mm_p.sac.multimesh.set_instance_transform(i, _place(b, base, Vector3(0.33 * k * bw, 0.82 * k, 0), 0.0, Vector3(0.1 * k, 0.28 * k, 0.34 * k)))
+		_tr("sac", i, _place(b, base, Vector3(0.33 * k * bw, 0.82 * k, 0), 0.0, Vector3(0.1 * k, 0.28 * k, 0.34 * k)))
 	else:
-		_mm_p.sac.multimesh.set_instance_transform(i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
+		_tr("sac", i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
 
 
 ## Transformation d'une partie du piéton : décalage o (repère du piéton), tangage (pivot en haut du membre), échelle.
