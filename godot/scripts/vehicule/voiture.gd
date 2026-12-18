@@ -240,6 +240,10 @@ func _physics_process(delta: float) -> void:
 			if vitesse_choc > 1.5:
 				choc_recent = maxf(choc_recent, vitesse_choc)
 				choc.emit(vitesse_choc)
+				if pilote:
+					# retour de force à la manette : secousse proportionnelle au choc
+					var f := clampf(vitesse_choc / 12.0, 0.2, 1.0)
+					Input.start_joy_vibration(0, f * 0.6, f, 0.25 + 0.3 * f)
 			# on glisse le long de l'obstacle pour le reste du mouvement
 			var reste := collision.get_remainder().slide(n)
 			move_and_collide(reste)
@@ -316,6 +320,9 @@ func _animer(entree: Dictionary, delta: float) -> void:
 	son.limiteur = not p.gmp.ev and p.gmp.rpm > p.gmp.rouge * 0.985 and float(entree.get("gaz", 0.0)) > 0.5
 	son.passage = p.gmp.en_passage > 0.0
 	son.glissement = p.slip if son.actif else 0.0
+	# manette : légère vibration quand les pneus crissent (au volant seulement)
+	if pilote and son.crissement > 0.15:
+		Input.start_joy_vibration(0, 0.25 * son.crissement, 0.0, 0.1)
 	son.klaxon = pilote and Input.is_action_pressed("klaxon")
 
 
