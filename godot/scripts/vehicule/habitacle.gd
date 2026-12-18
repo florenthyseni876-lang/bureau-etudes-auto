@@ -618,35 +618,57 @@ func _portes_et_pavillon() -> void:
 	retro.position = Vector3(0, toit - 0.125, zh + 0.05)
 	retro.rotation = Vector3(0.05, 0.12, 0)     # orienté vers le conducteur
 	add_child(retro)
-	var cadre := MeshInstance3D.new()
-	var gelule := CapsuleMesh.new()
-	gelule.radius = 0.034
-	gelule.height = 0.25
-	cadre.mesh = gelule
-	cadre.material_override = _plastique
-	cadre.rotation.z = PI * 0.5
-	cadre.scale = Vector3(1.0, 1.0, 0.45)
-	retro.add_child(cadre)
+	# boîtier plastique noir aplati aux coins arrondis ; glace (reflet) seulement côté conducteur (face −Z)
+	var boitier := MeshInstance3D.new()
+	boitier.mesh = _plaque_arrondie(0.25, 0.068, 0.018, 0.032)
+	boitier.material_override = _plastique
+	boitier.name = "Boitier"
+	retro.add_child(boitier)
 	var glace := MeshInstance3D.new()
-	var g2 := CapsuleMesh.new()
-	g2.radius = 0.028
-	g2.height = 0.236
-	glace.mesh = g2
+	glace.mesh = _plaque_arrondie(0.236, 0.055, 0.013, 0.002)
 	var reflet := StandardMaterial3D.new()
-	reflet.albedo_color = Color(0.42, 0.45, 0.48)
-	reflet.metallic = 0.7
-	reflet.roughness = 0.12
-	reflet.rim_enabled = true
-	reflet.rim = 0.4
+	reflet.albedo_color = Color(0.5, 0.53, 0.56)
+	reflet.metallic = 0.85
+	reflet.roughness = 0.06
 	glace.material_override = reflet
-	glace.rotation.z = PI * 0.5
-	glace.scale = Vector3(1.0, 1.0, 0.12)
-	glace.position = Vector3(0, 0, -0.012)
+	glace.position = Vector3(0, 0, -0.017)
+	glace.name = "Glace"
 	retro.add_child(glace)
 	# poignées de maintien au-dessus des portes
 	for cote: float in [1.0, -1.0]:
 		var poignee := Outils3D.boite(self, Vector3(0.025, 0.02, 0.2), Vector3(cote * (dt - 0.02), toit - 0.1, -0.35), _plastique_doux)
 		poignee.rotation.z = cote * 0.5
+
+
+## Plaque aux coins arrondis (largeur × hauteur dans le plan XY, rayon des coins, épaisseur selon Z), centrée.
+func _plaque_arrondie(largeur: float, hauteur: float, rayon: float, epaisseur: float) -> ArrayMesh:
+	var contour := PackedVector2Array()
+	var centres := [Vector2(largeur * 0.5 - rayon, hauteur * 0.5 - rayon), Vector2(-largeur * 0.5 + rayon, hauteur * 0.5 - rayon),
+		Vector2(-largeur * 0.5 + rayon, -hauteur * 0.5 + rayon), Vector2(largeur * 0.5 - rayon, -hauteur * 0.5 + rayon)]
+	for c in 4:
+		for i in 7:
+			var a := PI * 0.5 * c + PI * 0.5 * i / 6.0
+			contour.append(centres[c] + Vector2(cos(a), sin(a)) * rayon)
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var e := epaisseur * 0.5
+	var n := contour.size()
+	for i in n:
+		var p0 := contour[i]
+		var p1 := contour[(i + 1) % n]
+		# faces avant et arrière (éventail depuis le centre), flanc
+		for z: float in [-e, e]:
+			st.add_vertex(Vector3(0, 0, z))
+			st.add_vertex(Vector3(p0.x, p0.y, z))
+			st.add_vertex(Vector3(p1.x, p1.y, z))
+		st.add_vertex(Vector3(p0.x, p0.y, -e))
+		st.add_vertex(Vector3(p1.x, p1.y, -e))
+		st.add_vertex(Vector3(p1.x, p1.y, e))
+		st.add_vertex(Vector3(p0.x, p0.y, -e))
+		st.add_vertex(Vector3(p1.x, p1.y, e))
+		st.add_vertex(Vector3(p0.x, p0.y, e))
+	st.generate_normals()
+	return st.commit()
 
 
 ## Montant entre a et b : bande de largeur `large` tangente à la vitre, épaisseur `epais` vers l'intérieur.
