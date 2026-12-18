@@ -34,6 +34,13 @@ static func lampe_avant(S: FormeCaisse, o: Dictionary, v: Dictionary, yh: float,
 	var xo := sg * hw * float(L.xo)
 	var h := float(L.h)
 	var mont := float(L.mont)
+	var etage := float(L.get("etage", 0.0))
+	if etage > 0.0:
+		# optiques sur deux étages (ajout Godot, C3) : feu de jour fin à la hauteur du capot, phare plus bas
+		var dj := [_q(xi, yh), _q(xo, yh + mont), _q(xo, yh + mont - 0.02), _q(xi, yh - 0.02)]
+		o.dark.append(A.applique(S, true, A.quad(A.elargi(dj, 0.006)), 8, 2, A.FOND))
+		o.head.append(A.applique(S, true, A.quad(dj), 10, 2, A.SAILLIE))
+		yh -= etage
 	var c := [_q(xi, yh), _q(xo, yh + mont), _q(xo, yh - h + mont * 0.5), _q(xi, yh - h)]   # l'optique monte sur l'aile
 	if float(L.get("rond", 0.0)) > 0.0:
 		var r := float(L.rond)

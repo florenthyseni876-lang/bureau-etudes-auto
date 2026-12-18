@@ -15,7 +15,7 @@ static func coque(S: FormeCaisse) -> GeoVoiture:
 		# conducteur ; écart volontaire : la version web ferme la caisse à hauteur de ceinture)
 		var capot := z >= S.lid_lo - 0.0005 and z <= S.lid_hi + 0.0005
 		var cabine := z > S.zrb + 0.01 and z < S.zc - 0.01
-		anneaux.append(S.anneau(z, capot or cabine))
+		anneaux.append(S.anneau(z, capot or cabine, cabine))
 	var g := GeoVoiture.loft(anneaux, true)
 	# aux deux bouts la section se réduit à un point : sa normale est mise à l'horizontale (vers l'avant ou l'arrière)
 	var K: int = (anneaux[0].pts as PackedVector2Array).size()

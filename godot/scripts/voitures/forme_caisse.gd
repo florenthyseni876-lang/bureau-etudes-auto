@@ -104,6 +104,7 @@ static func parametres(voiture: Dictionary) -> Dictionary:
 		f.merge({"hn": t.nez, "uc": t.pied[0], "hb": t.pied[1], "uf": t.pb[0], "vf": t.pb[1], "crete": t.crete[0],
 			"ur": t.toitAr[0], "vr": t.toitAr[1], "ub": t.lunette[0], "hd": t.lunette[1], "hq": t.queue, "rb": t.galbe}, true)
 	f.merge(voiture.get("sh", {}), true)
+	CaractereVoitures.appliquer(f, str(voiture.get("id", "")))
 	return f
 
 
@@ -303,13 +304,22 @@ func demi_section(z: float) -> PackedVector2Array:
 
 
 ## Anneau complet (gauche → dessus ← droite) pour le loft ; `ouvert` : le dessus (capot) est laissé libre.
-func anneau(z: float, ouvert: bool) -> Dictionary:
+## `epaule` : sous l'habitacle, le dessus de la section (au-delà de l'épaulement, au-dessus de la ceinture) est aussi
+## laissé libre : depuis la place du conducteur on voit la contre-porte de l'habitacle, pas l'envers de la tôle.
+func anneau(z: float, ouvert: bool, epaule: bool = false) -> Dictionary:
 	var r := demi_section(z)
 	var pts := PackedVector2Array()
 	for k in range(r.size() - 1, -1, -1):
 		pts.append(Vector2(-r[k].x, r[k].y))
 	pts.append_array(r)
-	return {"z": z, "pts": pts, "ferme": not ouvert, "saut": [r.size() - 1]}
+	var n := r.size()
+	var saut := [n - 1]
+	if epaule:
+		# points 20 à 26 de la demi-section : clés 10 à 13 (haut de la tôle, au-dessus de la ceinture)
+		for j in range(0, n - 20):
+			saut.append(j)
+			saut.append(2 * n - 2 - j)
+	return {"z": z, "pts": pts, "ferme": not ouvert, "saut": saut}
 
 
 ## Abscisse x de la tôle du flanc à la hauteur y (côté +x).

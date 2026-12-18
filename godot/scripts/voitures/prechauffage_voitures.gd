@@ -11,13 +11,15 @@ signal termine
 var _file: Array[String] = []
 var _paralleles := 2
 var fini := false
+var ids: Array = []   ## modèles à préchauffer (vide : tout le catalogue)
 
 
 func _ready() -> void:
 	_paralleles = clampi(OS.get_processor_count() - 2, 1, 4)
-	for v: Dictionary in Catalogues.voitures():
-		if not FabriqueVoitures.est_en_cache(str(v.id)):
-			_file.append(str(v.id))
+	var liste: Array = ids if not ids.is_empty() else Catalogues.voitures().map(func(v: Dictionary) -> String: return str(v.id))
+	for id: String in liste:
+		if not FabriqueVoitures.est_en_cache(id):
+			_file.append(id)
 
 
 ## En quittant la partie : on attend les calculs en cours (ils ne doivent pas survivre à la scène).
