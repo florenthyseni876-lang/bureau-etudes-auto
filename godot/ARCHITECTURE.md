@@ -84,6 +84,10 @@ Nom `"domaine:quoi"`, données dans un dictionnaire. Chaque domaine documente le
 | `atelier:voiture_rendue` | job de js/41 `done` : `id`, `client`, `voiture`, `plaque`, `km`, `travaux`, `facture`, `pieces`, `mainOeuvre` (= `main_oeuvre`), `pay` (pourboire compris), `part`, `partPct`, `pourboire`, `avance`, `note`, `rep`, `competences`, `employeur`, `zone`, `jour`, `heure`, `resolu`, `lignes`, `remarques` | atelier/atelier.gd |
 | `atelier:client_parti` | `ordre`, `raison` | atelier/atelier.gd |
 | `pannes:essai` | `ordre`, `indices`, `metres` | atelier/pannes/essai_route.gd (fin d'un essai sur route) |
+| `carriere:emploi` | `id` (poste) | carriere/carriere.gd (embauche, démission, promotion) |
+| `carriere:diplome` | `id` | carriere/carriere.gd |
+| `carriere:paie` | `montant` | carriere/carriere.gd (paie à la semaine) |
+| `carriere:operation` | `zone`, `dx`, `motif`, `cat` | carriere/societe.gd (mouvement du compte d'un garage) |
 | `monde:entre_zone` / `monde:quitte_zone` | `zone` (id de Monde) | monde/acces_monde.gd |
 | `carte:repere` | `cible` (id de zone, Vector2/Vector3 ou null), `etiquette` | carte/carte.gd |
 
@@ -110,6 +114,15 @@ arrondis que le web), pièces selon la voiture dans `PiecesAuto` (`nom`, `prix`,
 Pannes (lot 4c, `scripts/atelier/pannes/`) : `Diagnostic.indices(ordre, situation)`, `codes(ordre)`, `inspection(ordre, piece)`,
 `moyens(ordre)` (inspection / valise / essai), `situations()` ; `jeu.atelier.essai` (`EssaiRoute` : l'essai commence quand
 le joueur conduit hors du garage une voiture confiée et remontée, et se termine quand il en descend).
+
+Carrière (lot 5, `scripts/carriere/`, `jeu.get_meta("carriere")`, classe `Carriere`) : `employeur()` (format de js/42
+`MWC.employer`, branché sur `Atelier.fournisseur_employeur`), `embaucher(id)`, `demissionner()`, `possede(zone)`,
+`garages_possedes()`, `reprendre_garage()`, `revendre_garage()`, `travailler_au_coin()`, `societe(zone)` (`Societe` : compte,
+salaire, dividendes, impôt, `jour_suivant`), `mouvement(dx, motif)` / `disponible()` (caisse de l'atelier : `Atelier.caisse`,
+`Atelier.solde_caisse`), `emprunter(x)`, `inscrire_diplome(id)`, `inscrire_stage(comp)`, `objectif_courant()` (repère sur la
+carte du lot 7), `nouveau_jour(d)`. Panneaux : `PanneauxCarriere.carriere / ecole / banque / compte_garage / entretien`,
+cartes du comptoir par le crochet `Atelier.cartes_comptoir` ; ligne d'objectif par `Atelier.textes_fiche`. Touche C à pied
+(action « vue », libre à pied) : « Ma carrière ».
 
 Panneaux : `PanneauxAtelier.comptoir / point / rendre / voiture_rendue / etagere / etabli / ordinateur / carnet / auto / auto_garage`,
 `GuideAtelier.ouvrir`. Points d'interaction : `atelier:<garage>:comptoir|etagere|etabli|ordinateur`,

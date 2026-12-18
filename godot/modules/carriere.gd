@@ -18,6 +18,7 @@ func brancher() -> void:
 	Sauvegarde.enregistrer_section("carriere", car.ecrire, car.lire)
 	var a := jeu.atelier
 	a.fournisseur_employeur = car.employeur
+	a.textes_fiche.append(car.texte_fiche)
 	a.caisse = car.mouvement
 	a.solde_caisse = car.disponible
 	a.cartes_comptoir.append(func(p: Panneau, conteneur: Container, zone: String) -> void: PanneauxCarriere.cartes_comptoir(car, p, conteneur, zone))

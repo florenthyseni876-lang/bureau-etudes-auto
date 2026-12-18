@@ -42,6 +42,8 @@ var arrivees_automatiques := true
 ## argent. `caisse.call(dx, motif)` crédite (dx > 0) ou débite ; `solde_caisse.call()` → disponible.
 var caisse: Callable
 var solde_caisse: Callable
+## Lignes ajoutées en bas de la fiche à l'écran par d'autres domaines (carrière : objectif) : Callable() → String.
+var textes_fiche: Array[Callable] = []
 ## Cartes ajoutées au comptoir d'un garage par d'autres domaines (carrière : embauche, poste…) : Callable(panneau, conteneur, zone).
 var cartes_comptoir: Array[Callable] = []
 var essai: EssaiRoute                 ## essai sur route (lot 4c)

@@ -387,6 +387,44 @@ func objectifs() -> Array:
 	return g
 
 
+## Objectif courant (js/42 currentGoal) : le tutoriel, sinon le premier objectif à long terme ; {titre, aide, zone}.
+func objectif_courant() -> Dictionary:
+	var t := tutoriel()
+	if not t.is_empty():
+		return t
+	var g := objectifs()
+	if g.is_empty():
+		return {}
+	var o: Dictionary = g[0]
+	return {"titre": o.titre, "aide": (o.manque as Array)[0] if not (o.manque as Array).is_empty() else "", "zone": o.zone}
+
+
+var _repere := "?"
+var _minuterie := 0.0
+
+
+## Repère de l'objectif sur la carte (js/42 refresh → MW.setMarker), vérifié deux fois par seconde.
+func _process(delta: float) -> void:
+	_minuterie -= delta
+	if _minuterie > 0.0:
+		return
+	_minuterie = 0.5
+	var g := objectif_courant()
+	var zone := str(g.get("zone", ""))
+	if zone == _repere or Carte.instance == null:
+		return
+	_repere = zone
+	Carte.instance.definir_repere(zone if zone != "" else null)   # le guidage affiche le nom du lieu (js/40 setMarker)
+
+
+## Ligne de la fiche à l'écran : l'objectif de carrière.
+func texte_fiche() -> String:
+	var g := objectif_courant()
+	if g.is_empty():
+		return ""
+	return "[color=#fbb83f]Objectif :[/color] [b]%s[/b]%s" % [g.titre, "\n[color=#c8ccd2]%s[/color]" % g.aide if str(g.get("aide", "")) != "" else ""]
+
+
 # ═══════════ Sauvegarde ═══════════
 
 func ecrire() -> Dictionary:

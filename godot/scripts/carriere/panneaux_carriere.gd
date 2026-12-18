@@ -16,7 +16,13 @@ static func _rafraichir(p: Panneau, rouvrir: Callable) -> void:
 	rouvrir.call()
 
 
-## Liste ✓ / ✗ des conditions (js/42 condHTML).
+## Liste ✓ / ✗ des conditions en texte simple (sous-titres des cartes).
+static func _conditions_simples(car: Carriere, req: Dictionary) -> String:
+	return "\n".join(ReglesCarriere.conditions(req, car.profil()).map(func(x: Dictionary) -> String:
+		return "%s %s (%s)" % ["✓" if x.ok else "✗", x.t, x.now]))
+
+
+## Liste ✓ / ✗ des conditions en couleur (js/42 condHTML), pour les textes BBCode.
 static func _conditions(car: Carriere, req: Dictionary) -> String:
 	return "\n".join(ReglesCarriere.conditions(req, car.profil()).map(func(x: Dictionary) -> String:
 		return "[color=%s]%s %s[/color] [color=#9aa0a8](%s)[/color]" % ["#7fe08a" if x.ok else "#f07a6a", "✓" if x.ok else "✗", x.t, x.now]))
@@ -52,7 +58,11 @@ static func carriere(car: Carriere) -> Panneau:
 	p.carte(o, str(e.nom), paie + ("\n" + _remuneration(str(e.id)) if _remuneration(str(e.id)) != "" else ""), [], [], ORANGE)
 	for z: String in car.garages_possedes():
 		var ici: bool = e.zone == z and (e.id == "patron" or e.id == "proprio")
-		p.carte(o, "Patron · %s" % StockAtelier.nom_lieu(z), "Vous y travaillez : toute la main-d'œuvre de vos voitures." if ici else "Vous travaillez ailleurs : vos salariés font tourner le garage.", [["Loyer", "%s par jour" % _e(120.0)]])
+		var zz := z
+		p.carte(o, "Patron · %s" % StockAtelier.nom_lieu(z), "Vous y travaillez : toute la main-d'œuvre de vos voitures." if ici else "Vous travaillez ailleurs : vos salariés font tourner le garage.",
+			[["Loyer", "%s par jour" % _e(120.0)], ["Compte du garage", _e(float(car.societe(z).compte))]], [["Compte du garage", func() -> void:
+				p.fermer()
+				compte_garage(car, zz)]])
 	var t := car.tutoriel()
 	if not t.is_empty():
 		p.carte(o, "Objectif : " + str(t.titre), str(t.aide), [], [], VERT)
@@ -80,6 +90,59 @@ static func carriere(car: Carriere) -> Panneau:
 	return p
 
 
+# ═══════════ Compte du garage (js/57 panel) ═══════════
+
+static func compte_garage(car: Carriere, zone: String) -> Panneau:
+	var s := car.societe(zone)
+	var rouvrir := func() -> void: compte_garage(car, zone)
+	var d := Societe.distribuable(s)
+	var p := Panneau.creer("Compte du garage · " + str(s.nom), "Solde : %s · vous avez %s" % [_e(float(s.compte)), _e(Partie.argent)])
+	var o := p.onglet("Compte")
+	var brut := float(s.sal)
+	var tx: Dictionary = Societe.TAX
+	p.carte(o, "Votre salaire mensuel (versé tous les 30 jours)", "Brut %s · coût pour le garage %s · net pour vous %s" % [_e(brut), _e(Societe.r2(brut * (1.0 + float(tx.chPat)))), _e(Societe.r2(brut * (1.0 - float(tx.chSal))))] if brut > 0.0 else "Pas de salaire.", [],
+		[["0 €", func() -> void:
+			Societe.fixer_salaire(s, 0.0)
+			_rafraichir(p, rouvrir)],
+		["1 000 €", func() -> void:
+			Societe.fixer_salaire(s, 1000.0)
+			_rafraichir(p, rouvrir)],
+		["2 000 €", func() -> void:
+			Societe.fixer_salaire(s, 2000.0)
+			_rafraichir(p, rouvrir)],
+		["3 000 €", func() -> void:
+			Societe.fixer_salaire(s, 3000.0)
+			_rafraichir(p, rouvrir)]], ORANGE)
+	var payable := float(d.payable)
+	p.carte(o, "Dividendes", "Sur le bénéfice de l'exercice, après l'impôt sur les sociétés, moins 30 % de prélèvement forfaitaire.",
+		[["Bénéfice de l'exercice", _e(float(d.benefice))], ["Impôt sur les sociétés dû", _e(float(d.is))], ["Déjà versé (brut)", _e(float(d.deja))], ["Distribuable", _e(float(d.dist))]],
+		[["Verser %s (brut)" % _e(floorf(payable)), func() -> void:
+			var r := Societe.dividendes(s, floorf(payable))
+			Interface.notifier(r if r != "" else "Dividendes versés.", "attention" if r != "" else "bien")
+			_rafraichir(p, rouvrir), payable >= 1.0]])
+	p.carte(o, "Apporter de mon argent au compte", "Pour payer les premières pièces ou une grosse dépense : apport en compte courant, hors chiffre d'affaires.", [],
+		[["Apporter 500 €", func() -> void:
+			car.apporter(zone, 500.0)
+			_rafraichir(p, rouvrir), Partie.argent >= 500.0],
+		["Apporter 2 000 €", func() -> void:
+			car.apporter(zone, 2000.0)
+			_rafraichir(p, rouvrir), Partie.argent >= 2000.0]])
+	var ob := p.onglet("Opérations et bilan")
+	var ops: Array = (s.ops as Array).slice(-10)
+	ops.reverse()
+	for op: Dictionary in ops:
+		p.ligne(ob, "Jour %d %s · %s" % [int(op.jour), op.heure, op.motif], ("+ " if float(op.dx) > 0.0 else "− ") + _e(absf(float(op.dx))))
+	var ex: Dictionary = s.ex
+	p.carte(ob, "Exercice en cours (depuis le jour %d)" % int(ex.debut), "", [["Chiffre d'affaires", _e(float(ex.ca))], ["Charges (pièces, loyer, prêt, salaires)", _e(float(ex.ch))],
+		["Bénéfice", _e(Societe.r2(float(ex.ca) - float(ex.ch)))], ["Dividendes bruts / prélèvement 30 %", "%s / %s" % [_e(float(ex.div)), _e(float(ex.pfu))]]])
+	if not (s.bilans as Array).is_empty():
+		var b: Dictionary = (s.bilans as Array)[-1]
+		p.carte(ob, "Dernier exercice clos (n° %d)" % int(b.annee), "", [["Chiffre d'affaires / charges", "%s / %s" % [_e(float(b.ca)), _e(float(b.ch))]], ["Bénéfice · impôt", "%s · %s" % [_e(float(b.benefice)), _e(float(b["is"]))]]])
+	p.bouton_pied("Fermer", p.fermer, true)
+	Interface.ouvrir(p)
+	return p
+
+
 # ═══════════ Comptoir des garages (js/42 counter, counterCoin, counterOwner) ═══════════
 
 ## Cartes de la carrière ajoutées au comptoir d'un garage (crochet Atelier.cartes_comptoir).
@@ -99,7 +162,10 @@ static func _comptoir_coin(car: Carriere, p: Panneau, ct: Container, rouvrir: Ca
 	var own := ReglesCarriere.reprise()
 	if c.coin and c.emp != "patron":
 		p.carte(ct, "Le Garage du Coin est à vous", "Vous travaillez actuellement : %s. Vos salariés font tourner le garage ; loyer %s par jour.\nRevenir travailler ici : vous encaissez toute la main-d'œuvre de vos voitures." % [car.employeur().nom, _e(120.0)], [],
-			[["Travailler dans mon garage", func() -> void:
+			[["Compte du garage", func() -> void:
+				p.fermer()
+				compte_garage(car, "garage1")],
+			["Travailler dans mon garage", func() -> void:
 				car.travailler_au_coin()
 				Interface.notifier("Vous travaillez de nouveau dans votre garage.", "bien")
 				rouvrir.call()],
@@ -123,13 +189,16 @@ static func _comptoir_coin(car: Carriere, p: Panneau, ct: Container, rouvrir: Ca
 		texte += "\nPour devenir mécanicien : rendre au moins %d voitures (vous : %d) et atteindre le niveau %d en entretien (vous : %d)." % [int(pr.jobs), int(c.stats.jobs), int(pr.niv), car.niveau("entretien")]
 	elif c.emp == "meca":
 		texte += "\nLe patron songe à prendre sa retraite. Reprendre le fonds de commerce : %s, plus de quoi acheter vos premières pièces (gardez %s en poche). Loyer et charges : %s par jour. Vous encaisseriez toutes les factures, mais paieriez vous-même les pièces.\n%s" % [
-			_e(float(own.prix)), _e(float(own.reserve)), _e(120.0), _conditions(car, own.get("req", {}))]
+			_e(float(own.prix)), _e(float(own.reserve)), _e(120.0), _conditions_simples(car, own.get("req", {}))]
 		boutons.append(["Reprendre le garage (%s)" % _e(float(own.prix)), func() -> void:
 			var r := car.reprendre_garage()
 			Interface.notifier(r if r != "" else "Le Garage du Coin est à vous ! Vous gardez la main-d'œuvre, mais payez les pièces et le loyer.", "attention" if r != "" else "bien")
 			rouvrir.call(), car.raison_reprise() == ""])
 	elif c.emp == "patron":
 		texte += "\nVous êtes propriétaire du garage. Loyer et charges : %s par jour de jeu." % _e(120.0)
+		boutons.append(["Compte du garage", func() -> void:
+			p.fermer()
+			compte_garage(car, "garage1")])
 		boutons.append(["Revendre le fonds (%s)" % _e(float(own.prix) * 0.6), func() -> void:
 			car.revendre_garage()
 			rouvrir.call()])
@@ -159,10 +228,11 @@ static func _comptoir_marque(car: Carriere, p: Panneau, ct: Container, zone: Str
 	if attente > 0:
 		texte += "\n[color=#f0a050]Votre dernière candidature a été refusée : revenez dans %d jour%s.[/color]" % [attente, "s" if attente > 1 else ""]
 	texte += "\nL'entretien d'embauche est un questionnaire de %d questions de mécanique : il faut au moins %d bonnes réponses." % [int(ReglesCarriere.ENTRETIEN.n), int(ReglesCarriere.ENTRETIEN.min)]
-	var carte := p.carte(ct, "Candidature", "", [], [["Passer l'entretien d'embauche", func() -> void:
+	var carte := p.carte(ct, "Candidature", "", [], [], ORANGE)
+	p.texte(carte.get_child(0) as Container, texte)
+	p.carte(ct, "Entretien d'embauche", "" if peut and attente <= 0 else "Remplissez d'abord les conditions ci-dessus.", [], [["Passer l'entretien d'embauche", func() -> void:
 		p.fermer()
 		entretien(car, eid), peut and attente <= 0]], ORANGE)
-	p.texte(carte.get_child(0) as Container, texte)
 
 
 ## Entretien d'embauche (js/42 interview) : QCM de 5 questions, 4 bonnes réponses.
@@ -211,7 +281,7 @@ static func ecole(car: Carriere) -> Panneau:
 		var did := id
 		var req: Dictionary = d.get("req", {})
 		var ok := ReglesCarriere.tout_ok(req, car.profil())
-		p.carte(od, str(d.nom), "%s · %d jours · examen de %d questions (%d bonnes réponses)%s" % [_e(float(d.cout)), int(d.jours), int(d.n), int(d.min), "\n" + _conditions(car, req) if not req.is_empty() else ""], [],
+		p.carte(od, str(d.nom), "%s · %d jours · examen de %d questions (%d bonnes réponses)%s" % [_e(float(d.cout)), int(d.jours), int(d.n), int(d.min), "\n" + _conditions_simples(car, req) if not req.is_empty() else ""], [],
 			[["S'inscrire", func() -> void:
 				var r := car.inscrire_diplome(did)
 				Interface.notifier(r if r != "" else "Inscription validée. Examen disponible au jour %d." % int(car.c.form.fin), "attention" if r != "" else "bien")

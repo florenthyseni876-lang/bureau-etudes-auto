@@ -54,14 +54,19 @@ static func lancer(p_titre: String, n: int, p_min: int, p_intro: String, p_fin: 
 
 func _montrer() -> void:
 	var it: Dictionary = items[i]
-	var p := Panneau.creer(titre, "Question %d sur %d" % [i + 1, items.size()], 760.0, 520.0)
+	var p := Panneau.creer("%s · question %d sur %d" % [titre, i + 1, items.size()], "", 820.0, 560.0)
 	var c := p.corps()
 	if i == 0 and intro != "":
-		p.texte(c, intro)
-	p.texte(c, "[b]%s[/b]" % it.q)
+		p.texte(c, "[color=#9aa0a8]%s[/color]" % intro)
+	var choix := ""
+	for j in (it.opts as Array).size():
+		choix += "\n[b]%s.[/b] %s" % ["ABCD"[j], it.opts[j]]
+	p.texte(c, "[b]%s[/b]\n%s" % [it.q, choix])
+	var boutons := []
 	for j in (it.opts as Array).size():
 		var k := j
-		p.carte(c, "%s. %s" % ["ABCD"[j], it.opts[j]], "", [], [["Réponse %s" % "ABCD"[j], func() -> void: repondre(k, p)]])
+		boutons.append(["Réponse %s" % "ABCD"[j], func() -> void: repondre(k, p)])
+	p.carte(c, "Votre réponse", "", [], boutons)
 	p.fermeture_echap = false
 	Interface.ouvrir(p)
 

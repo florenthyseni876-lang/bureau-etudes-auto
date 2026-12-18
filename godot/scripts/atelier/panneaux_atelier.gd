@@ -542,6 +542,15 @@ static func auto_garage(a: Atelier) -> Panneau:
 # ═══════════ Fiche de travail (à droite de l'écran, js/41 hudJobs) ═══════════
 
 static func fiche(a: Atelier) -> String:
+	var t := _fiche_ordres(a)
+	for f: Callable in a.textes_fiche:
+		var x := str(f.call())
+		if x != "":
+			t = (t + "\n\n" if t != "" else "") + x
+	return t
+
+
+static func _fiche_ordres(a: Atelier) -> String:
 	var lignes: Array[String] = []
 	var proche := _ordre_proche(a)
 	if not proche.is_empty() and proche.get("etat", "") == "travail":
