@@ -170,6 +170,10 @@ func faire_tout() -> void:
 			poser(id)
 
 
+func pieces_fournies() -> Array:
+	return ["huile", "filtre_huile"] if e.fournitures else []
+
+
 func ecrire() -> Dictionary:
 	return e.duplicate()
 
