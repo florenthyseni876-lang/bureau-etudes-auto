@@ -5,7 +5,9 @@ extends Node3D
 ## auprès de l'atelier : `jeu.atelier.enregistrer_gestes(MaClasse)`. Quand un client confie une voiture dont l'ordre
 ## contient des pièces prises en charge par une famille de gestes, l'atelier crée une instance de cette classe pour la
 ## voiture ; les pièces concernées ne se font plus par les boutons « Démonter / Monter » du panneau, mais par les gestes.
-## La vidange du prototype (GestesVidange) est la première famille.
+## La vidange du prototype (GestesVidange) est la première famille. Plusieurs familles peuvent travailler sur la même
+## voiture (révision complète : vidange par les gestes, filtres par une autre famille…) : l'atelier additionne leurs
+## malus, remarques, blocages et étapes. Une famille n'a qu'une instance à la fois dans l'atelier.
 ##
 ## Ce que l'atelier appelle (à redéfinir) :
 ##   static func pieces_prises() -> Array        pièces que cette famille prend en charge (« huile », « filtre_huile »)
@@ -18,6 +20,7 @@ extends Node3D
 ##   func remarques() -> Array                   ce que dira le client (« niveau d'huile trop bas »)
 ##   func etapes() -> Array                      [[texte, fait]] pour la fiche de travail à l'écran
 ##   func faire_tout() -> void                   travail automatique : tous les gestes d'un coup (js/55)
+##   func pieces_fournies() -> Array             pièces neuves déjà prises par les gestes (l'étagère ne les redemande pas)
 ##   func ecrire() -> Dictionary / lire(d)       état enregistré dans la sauvegarde
 ## Ce que la famille trouve : `atelier`, `ordre` (dictionnaire de l'ordre), `voiture` (Voiture du client).
 ## Quand une pièce est posée, la famille appelle `poser(id)` : l'ordre la compte comme faite (comme doPose de js/41).
@@ -65,6 +68,10 @@ func etapes() -> Array:
 
 func faire_tout() -> void:
 	pass
+
+
+func pieces_fournies() -> Array:
+	return []
 
 
 func ecrire() -> Dictionary:

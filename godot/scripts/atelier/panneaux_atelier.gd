@@ -284,6 +284,20 @@ static func etagere(a: Atelier, zone: String) -> Panneau:
 		p.texte(o_pieces, "[color=#f0a050]À commander (ordinateur du bureau) : %s.[/color]" % ", ".join(manque.map(func(id: String) -> String: return str(Catalogues.piece(id).nom))))
 	if prendre.is_empty() and manque.is_empty():
 		p.texte(o_pieces, "Rien à prendre pour les ordres en cours : vous avez déjà ce qu'il faut, ou aucun travail n'est accepté.")
+	var n_neuves := a.inventaire.objets.filter(func(it: Dictionary) -> bool: return it.k == "neuve" and it.get("src", "") == "etagere").size()
+	var n_achats := a.inventaire.objets.filter(func(it: Dictionary) -> bool: return it.k == "neuve" and it.get("src", "") == "achat").size() if a.employeur().get("net", false) else 0
+	if n_neuves + n_achats > 0:
+		var boutons := []
+		if n_neuves > 0:
+			boutons.append(["Rapporter mes pièces neuves (%d)" % n_neuves, func() -> void:
+				Interface.notifier("%d pièce(s) rapportée(s) au stock." % a.rapporter_neuves(zone), "info")
+				_rafraichir(p, rouvrir)])
+		if n_achats > 0:
+			boutons.append(["Ranger mes pièces achetées (%d)" % n_achats, func() -> void:
+				var r := a.ranger_achats(zone)
+				Interface.notifier("%d pièce(s) rangée(s) au stock : %s remboursés par le compte du garage." % [r[0], _e(r[1])], "bien")
+				_rafraichir(p, rouvrir)])
+		p.carte(o_pieces, "Pièces neuves dans votre inventaire", "Rangez celles qui ne servent plus : elles libèrent une place (%d/%d)." % [a.inventaire.objets.size(), ReglesAtelier.INV_MAX], [], boutons)
 	var o_tout := p.onglet("Toutes les pièces")
 	for q: Dictionary in Catalogues.pieces():
 		var n := s.qte(zone, q.id)
@@ -473,8 +487,9 @@ static func fiche(a: Atelier) -> String:
 	var proche := _ordre_proche(a)
 	if not proche.is_empty() and proche.get("etat", "") == "travail":
 		lignes.append("[b]%s · %s[/b]" % [proche.nom if proche.type == "travaux" else "Diagnostic", a.nom_voiture(proche)])
-		var g := a.gestes_de(proche)
-		var etapes: Array = g.etapes() if g else []
+		var etapes: Array = []
+		for g: GestesTravail in a.familles_de(proche):
+			etapes.append_array(g.etapes())
 		for id: String in proche.ordre:
 			if not a.pieces_par_gestes(proche).has(id):
 				etapes.append([PiecesAuto.nom(str(proche.mdl), id) + (" (démonté)" if proche.rem.has(id) else ""), proche.done.has(id)])
@@ -491,7 +506,8 @@ static func fiche(a: Atelier) -> String:
 		var pt := a.pont_de(a.voiture_de(proche))
 		if pt and pt.en_mouvement():
 			lignes.append("[i]Pont en mouvement…[/i]")
-		if g is GestesVidange and (g as GestesVidange).e.bac == "main":
+		var gv: GestesTravail = a.gestes_de(proche)
+		if gv is GestesVidange and (gv as GestesVidange).e.bac == "main":
 			lignes.append("[color=#8fb8ff]En main : bac de vidange[/color]")
 		return "\n".join(lignes)
 	var actifs := a.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart")
