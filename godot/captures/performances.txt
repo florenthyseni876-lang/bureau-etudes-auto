@@ -16,6 +16,8 @@ voiture_interieur    appels de rendu  563 · primitives  222722 · objets 1091 �
 guidage_pont         appels de rendu  556 · primitives  143208 · objets 1009 · mémoire vidéo   147 Mo · process 241.3 ms · physique 4.6 ms
 conduite_modeles     appels de rendu  585 · primitives  137218 · objets 1204 · mémoire vidéo   107 Mo · process 208.5 ms · physique 3.2 ms
 conduite_manuelle    appels de rendu  615 · primitives  227622 · objets 1146 · mémoire vidéo   127 Mo · process 267.3 ms · physique 1.2 ms
+conduite_capot       appels de rendu  449 · primitives  128526 · objets  954 · mémoire vidéo   127 Mo · process 165.6 ms · physique 1.3 ms
+conduite_vitesse     appels de rendu  329 · primitives  149592 · objets 1639 · mémoire vidéo   127 Mo · process 187.5 ms · physique 4.7 ms
 rue_jour             appels de rendu  419 · primitives  112540 · objets  894 · mémoire vidéo   115 Mo · process 159.8 ms · physique 1.2 ms
 rue_nuit             appels de rendu  186 · primitives   31248 · objets  596 · mémoire vidéo   115 Mo · process 154.5 ms · physique 1.1 ms
 compat_rue_nuit      appels de rendu  225 · primitives   31248 · objets  596 · mémoire vidéo    47 Mo · process 127.8 ms · physique 6.0 ms
