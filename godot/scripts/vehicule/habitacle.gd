@@ -356,7 +356,18 @@ func _combine() -> void:
 
 
 ## Fond de cadran dessiné : graduations blanches sur 240°, zone rouge du compte-tours.
+## Cadrans déjà dessinés, par (genre, graduation, zone rouge) : le dessin pixel par pixel coûtait ≈ 30 ms par voiture.
+static var _cadrans := {}
+
+
 func _texture_cadran(vitesse: bool) -> ImageTexture:
+	var cle := "%s|%d|%d" % ["v" if vitesse else "r", int(vitesse_cadran if vitesse else regime_cadran), int(_g.get("rouge", 0.0))]
+	if not _cadrans.has(cle):
+		_cadrans[cle] = _dessiner_cadran(vitesse)
+	return _cadrans[cle]
+
+
+func _dessiner_cadran(vitesse: bool) -> ImageTexture:
 	var n := 256
 	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0, 0, 0, 0))
