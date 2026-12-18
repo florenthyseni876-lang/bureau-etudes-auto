@@ -480,6 +480,40 @@ static func auto(a: Atelier, o: Dictionary) -> Panneau:
 	return p
 
 
+## Sans voiture devant soi : toutes les voitures du garage, l'une après l'autre (js/55, mode continu). Les voitures dont
+## un travail n'est pas débloqué, ou dont une pièce manque (commandée), restent au joueur.
+static func auto_garage(a: Atelier) -> Panneau:
+	var z := a.zone_travail()
+	var au_travail := a.ordres_de(z).filter(func(o: Dictionary) -> bool: return o.get("etat", "") == "travail" or o.get("etat", "") == "accueil")
+	var p := Panneau.creer("Travail automatique", "%d voiture(s) au garage" % au_travail.size(), 680.0, 520.0)
+	var c := p.corps()
+	p.texte(c, "Le mécanicien s'occupe de toutes les voitures du garage : pièces prises au stock, travail, voiture rendue, pièces usagées revendues à la ferraille. " +
+		"Les voitures dont un travail n'est pas encore débloqué (niveau %d de la compétence) vous sont laissées. Expérience divisée par deux." % Atelier.NIVEAU_AUTO)
+	for o: Dictionary in au_travail:
+		var manque := a.auto_manque(o)
+		p.carte(c, "%s · %s" % [a.nom_voiture(o), a.demande(o)], "Débloqué" if manque.is_empty() else "Laissée pour vous : niveau %d en %s" % [Atelier.NIVEAU_AUTO,
+			", ".join(manque.map(func(k: String) -> String: return ReglesAtelier.nom_competence(k).to_lower()))], [], [], VERT if manque.is_empty() else Color(0, 0, 0, 0))
+	p.bouton_pied("Toutes les voitures", func() -> void:
+		var n := 0
+		var gain := Partie.argent
+		var laissees: Array[String] = []
+		for o: Dictionary in au_travail:
+			if not a.auto_manque(o).is_empty():
+				laissees.append(a.nom_voiture(o))
+				continue
+			var r := a.travail_auto(o, true)
+			if r == "":
+				n += 1
+			else:
+				laissees.append("%s (%s)" % [a.nom_voiture(o), r])
+		p.fermer()
+		Interface.notifier("Mode automatique : %d voiture(s) rendue(s), %s gagnés%s." % [n, _e(Partie.argent - gain), " ; laissées : " + ", ".join(laissees) if not laissees.is_empty() else ""], "bien"),
+		not au_travail.is_empty())
+	p.bouton_pied("Fermer", p.fermer, true)
+	Interface.ouvrir(p)
+	return p
+
+
 # ═══════════ Fiche de travail (à droite de l'écran, js/41 hudJobs) ═══════════
 
 static func fiche(a: Atelier) -> String:

@@ -18,7 +18,8 @@ static func ouvrir(a: Atelier) -> Panneau:
 		"6. [b]Rendez la voiture au comptoir[/b] : facture, note sur 5, votre part de la main-d'œuvre, pourboire pour un travail parfait, réputation et expérience.",
 		"",
 		"[b]La note du client[/b] : −1,5 par travail demandé non fait, −1 par pièce changée pour rien, −0,5 par demi-heure de retard, et les gestes mal faits (niveau d'huile).",
-		"[b]Travail automatique[/b] : une compétence au niveau %d le débloque pour ses travaux (habitacle → Travail automatique) ; on gagne deux fois moins d'expérience." % Atelier.NIVEAU_AUTO,
+		"[b]Travail automatique[/b] : une compétence au niveau %d le débloque pour ses travaux (touche %s près de la voiture, ou habitacle → Travail automatique) ; on gagne deux fois moins d'expérience." % [Atelier.NIVEAU_AUTO, Reglages.nom_touche("travail_auto")],
+		"[b]Touches[/b] : %s ouvre ce guide (à pied), %s le travail automatique, %s le carnet (onglet Atelier)." % [Reglages.nom_touche("guide"), Reglages.nom_touche("travail_auto"), Reglages.nom_touche("carnet")],
 	]))
 	var choisi := 0
 	for niv in range(1, 6):

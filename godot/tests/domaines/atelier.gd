@@ -24,6 +24,7 @@ func tests() -> Array:
 		["Diagnostic, valise, magasin, outils, ferraille (scénario web 12)", _test_scenario_12],
 		["Stock par les panneaux : étagère, ordinateur, patron, livraison (scénario web 43)", _test_scenario_43],
 		["Plusieurs garages : clients, taux, stock et paie par zone (Ventoux)", _test_garages],
+		["Touches H (guide) et J (travail automatique), à pied", _test_touches],
 	]
 
 
@@ -762,3 +763,26 @@ func _test_garages() -> Array:
 	return [ok, "client de Ventoux : %s (%s), taux %s/h, zone %s ; stock garage2 %d places, kit de distribution en réserve : %s ; facture %s, part 50 %% de %s = %s ; comptoir de garage2 enregistré : %s" % [
 		a.nom_voiture(o), o.mdl, Partie.euros(float(o.taux)), o.zone, a.stock.capacite("garage2"), stock_ok, Partie.euros(float(job.get("facture", 0))),
 		Partie.euros(float(job.get("mainOeuvre", 0))), Partie.euros(float(job.get("part", 0))), interactions_ok]]
+
+
+func _test_touches() -> Array:
+	var a := jeu.atelier
+	jeu.voiture.placer(Vector3(-20.0, 0, Ville.VOIE), PI * 0.5)
+	await _appuyer("voiture")
+	await _appuyer("guide")
+	var guide := _panneau() != null and _panneau().titre == "Guide du mécanicien"
+	Interface.fermer_tout()
+	await _images(2)
+	await _appuyer("travail_auto")
+	var garage := _panneau() != null and _panneau().titre == "Travail automatique" and _panneau().boutons().any(func(b: Button) -> bool: return b.text == "Toutes les voitures")
+	Interface.fermer_tout()
+	var o := a.faire_venir_client(true, {"tpl": "essuie"})
+	a.accepter(o)
+	var v := a.voiture_de(o)
+	jeu.pieton.placer(v.global_position + v.global_transform.basis.x * 1.6, 0.0)
+	await _images(3)
+	await _appuyer("travail_auto")
+	var voiture := _panneau() != null and _panneau().titre == "Travail automatique" and _panneau().boutons().any(func(b: Button) -> bool: return b.text == "Faire ce travail")
+	Interface.fermer_tout()
+	return [guide and garage and voiture, "%s : guide %s ; %s loin des voitures : mode « toutes les voitures » %s ; près de la voiture : « Faire ce travail » %s" % [
+		Reglages.nom_touche("guide"), guide, Reglages.nom_touche("travail_auto"), garage, voiture]]
