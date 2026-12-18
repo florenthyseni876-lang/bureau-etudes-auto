@@ -56,6 +56,8 @@ var rpm := 0.0
 var en_passage := 0.0     ## temps restant du passage en cours (s)
 var vers := 1             ## rapport visé par le passage
 var attente := 0.0        ## délai avant un nouveau passage (s)
+var manuel := false       ## boîte séquentielle au choix du conducteur (demander) ; sinon passages automatiques
+var _u := 0.0             ## dernière vitesse vue par force()
 
 
 static func lisse(a: float, b: float, x: float) -> float:
@@ -170,13 +172,36 @@ func rpm_roues(k: int, u: float) -> float:
 	return absf(u) * rapports[k - 1] / RAD
 
 
-## Choix automatique du rapport (boîte robotisée « intelligente »).
+## Passage demandé par le conducteur en mode manuel : +1 monte, −1 descend. Refusé pendant un passage, en marche arrière,
+## au-delà des rapports, ou si le rapport inférieur ferait dépasser la zone rouge (protection du moteur, comme une
+## boîte robotisée). Renvoie vrai si le passage commence.
+func demander(sens: int) -> bool:
+	if ev or rapports.size() <= 1 or rapport < 1 or en_passage > 0.0:
+		return false
+	var cible := rapport + signi(sens)
+	if cible < 1 or cible > rapports.size():
+		return false
+	if sens < 0 and rpm_roues(cible, _u) > rouge * 0.98:
+		return false
+	vers = cible
+	if passage > 0.0:
+		en_passage = passage
+	else:
+		rapport = cible
+	attente = 0.0
+	return true
+
+
+## Choix automatique du rapport (boîte robotisée « intelligente »). En mode manuel, seul le rétrogradage forcé
+## près du ralenti reste automatique (le moteur ne cale jamais).
 func _choisir_rapport(u: float, gaz: float) -> int:
 	var n := rapports.size()
 	if n == 1 or en_passage > 0.0 or attente > 0.0:
 		return rapport
 	var k := rapport
 	var r := rpm_roues(k, u)
+	if manuel:
+		return k - 1 if k > 1 and r < ralenti * 1.05 and rpm_roues(k - 1, u) < rouge * 0.9 else k
 	var plein := gaz > 0.6
 	var seuil_montee := rouge * 0.97 if plein else (rpm_couple * 1.25 + 500.0 if gaz > 0.05 else rpm_couple * 1.05)
 	if k < n and r > seuil_montee and rpm_roues(k + 1, u) > ralenti * 1.3:
@@ -193,6 +218,7 @@ func _choisir_rapport(u: float, gaz: float) -> int:
 
 ## Fait avancer l'état de h secondes ; renvoie {f (N aux roues, frein moteur négatif), masse (kg ajoutés par l'inertie)}.
 func force(u: float, gaz: float, h: float) -> Dictionary:
+	_u = u
 	var v := absf(u)
 	if u < -0.3 or (gaz < -0.05 and v < 0.4):
 		rapport = -1

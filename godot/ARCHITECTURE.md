@@ -76,6 +76,7 @@ Nom `"domaine:quoi"`, données dans un dictionnaire. Chaque domaine documente le
 |---|---|---|
 | `joueur:monte` / `joueur:descend` | `voiture` | jeu.gd |
 | `conduite:modele` | `voiture`, `id` | vehicule/voiture.gd (`changer_modele`) |
+| `conduite:choc` | `voiture`, `autre`, `vitesse` (m/s) | vehicule/voiture.gd (choc entre deux voitures) |
 | `conduite:degrade` | `voiture`, `degrade` ({} = réparée) | vehicule/voiture.gd (`regler_panne`, `regler_degrade`) |
 | `atelier:client_arrive` | — | travaux/atelier.gd |
 | `atelier:travail_accepte` | `client`, `travail` | travaux/atelier.gd |
@@ -95,6 +96,9 @@ identiques à `donnees/performances_web.json`, vérifié par le test « Recette 
 | `regler_degrade({eng, vm (km/h), grip, brk, cle})` | mode dégradé brut (MW.drv.degrade), p. ex. plaquettes usées : `{brk: 0.6, cle: "plaquettes"}` |
 | `regler_reglages(r)` | réglages de conduite du tuning (MW.drv : ch, nm, mass, vm, acc, brk, turn, grip, trac, demul, trainee, appui…) |
 | `Voiture.PANNES` | catalogue des pannes ci-dessus |
+| `gmp.manuel`, `gmp.demander(±1)` | boîte séquentielle (option `Reglages.boite_manuelle`, actions `rapport_plus` Maj/RB, `rapport_moins` Ctrl/LB) ; rétrogradage refusé au-delà de la zone rouge |
+| `PhysiqueVoiture.choc_deux_voitures(a, b, n, ra, rb)` | choc entre voitures : masses, inerties de lacet, quantité de mouvement conservée ; événement `conduite:choc` |
+| `carrosserie.oeil_conducteur`, `carrosserie.rayon_roue` | interface avec le lot Voitures : vue intérieure et rotation des roues ; `construire_modele(id, couleur)` est appelé par `changer_modele` s'il existe |
 | `son.carburant` / `son.panne` | son synthétisé : essence, diesel (claquement, filtre fermé), électrique (onduleur) ; ratés, vapeur, pneu qui bat |
 
 ### Sauvegarde

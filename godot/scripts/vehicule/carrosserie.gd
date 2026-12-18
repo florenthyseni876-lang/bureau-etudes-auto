@@ -15,6 +15,9 @@ var L := 4.255
 var W := 1.799
 var WB := 2.637
 var voie := 1.54
+## Interface avec la conduite (lot 3) : à garder dans toute carrosserie de modèle (lot 1, construire_modele).
+var rayon_roue := RAYON_ROUE                     ## rayon des roues dessinées (m) : rotation des jantes
+var oeil_conducteur := Vector3(0.37, 1.17, -0.36)  ## yeux du conducteur dans le repère de « suspendu » (+X = gauche, +Z = avant)
 
 ## Pivots des roues : [avant gauche, avant droite, arrière gauche, arrière droite] ; les avant braquent.
 var roues: Array[Node3D] = []
@@ -43,6 +46,7 @@ func construire(p_couleur: Color, p_L: float = 4.255, p_W: float = 1.799, p_WB: 
 	W = p_W
 	WB = p_WB
 	voie = W - 0.26
+	oeil_conducteur = Vector3(0.37 * W / 1.799, 1.17, -0.36)
 	mat_caisse = StandardMaterial3D.new()
 	mat_caisse.albedo_color = couleur
 	mat_caisse.metallic = 0.55

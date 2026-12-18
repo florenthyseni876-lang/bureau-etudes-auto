@@ -350,6 +350,50 @@ func impulsion(nx: float, nz: float, rcx: float, rcz: float, restitution: float 
 	return -vn
 
 
+## Choc entre deux voitures : impulsion le long de la normale n (de b vers a, plan du sol), aux points de contact
+## ra (depuis le centre de a) et rb (depuis le centre de b), en tenant compte des masses et des inerties de lacet :
+## la quantité de mouvement est conservée, un choc décentré fait tourner les deux voitures. Renvoie la vitesse de choc (m/s).
+static func choc_deux_voitures(a: PhysiqueVoiture, b: PhysiqueVoiture, nx: float, nz: float, ra: Vector2, rb: Vector2,
+		restitution: float = 0.25) -> float:
+	var va := a.vitesse_point(ra.x, ra.y)
+	var vb := b.vitesse_point(rb.x, rb.y)
+	var vn := (va.x - vb.x) * nx + (va.y - vb.y) * nz
+	if vn >= 0.0:
+		return 0.0
+	var bras_a := ra.y * nx - ra.x * nz
+	var bras_b := rb.y * nx - rb.x * nz
+	var j := -(1.0 + restitution) * vn / (1.0 / a.m + 1.0 / b.m + bras_a * bras_a / a.Iz + bras_b * bras_b / b.Iz)
+	a.appliquer_impulsion(j * nx, j * nz, bras_a)
+	b.appliquer_impulsion(-j * nx, -j * nz, -bras_b)
+	return -vn
+
+
+## Vitesse (monde, x et z) d'un point de la caisse à (rcx, rcz) du centre (monde).
+func vitesse_point(rcx: float, rcz: float) -> Vector2:
+	var s := sin(ry)
+	var c := cos(ry)
+	return Vector2(u * s + w * c + r * rcz, u * c - w * s - r * rcx)
+
+
+## Applique une impulsion (N·s, monde) ; bras = moment autour du centre (m) dans la convention de impulsion().
+## Un peu de frottement de caisse à caisse freine le glissement tangentiel.
+func appliquer_impulsion(jx: float, jz: float, bras: float) -> void:
+	var s := sin(ry)
+	var c := cos(ry)
+	var vx := u * s + w * c + jx / m
+	var vz := u * c - w * s + jz / m
+	var jn := sqrt(jx * jx + jz * jz)
+	r = clampf(r + jn * bras / Iz, -3.5, 3.5)
+	if jn > 0.0:
+		var tx := -jz / jn
+		var tz := jx / jn
+		var vt := vx * tx + vz * tz
+		vx -= vt * 0.08 * tx
+		vz -= vt * 0.08 * tz
+	u = vx * s + vz * c
+	w = vx * c - vz * s
+
+
 # ═══════════ Mesures (tests et fiche technique) ═══════════
 
 ## Distance (m) pour passer de v0 (m/s) à l'arrêt, plein frein, ligne droite.

@@ -155,6 +155,10 @@ func _construire_reglages() -> void:
 	aides.button_pressed = Reglages.aides
 	aides.toggled.connect(func(b: bool) -> void: Reglages.modifier("aides", b))
 	_ligne(v, "Aides à la conduite (ESP, antipatinage)", aides)
+	var manuelle := CheckButton.new()
+	manuelle.button_pressed = Reglages.boite_manuelle
+	manuelle.toggled.connect(func(b: bool) -> void: Reglages.modifier("boite_manuelle", b))
+	_ligne(v, "Boîte manuelle séquentielle (sinon automatique)", manuelle)
 	var dispo := OptionButton.new()
 	for d in Reglages.DISPOSITIONS:
 		dispo.add_item(d)
