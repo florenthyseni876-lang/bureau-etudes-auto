@@ -215,7 +215,8 @@ static func essuie_glaces(S: FormeCaisse, o: Dictionary) -> void:
 	var th := -atan((S.roof_y(wz + 0.02) - S.roof_y(wz - 0.02)) / 0.04)
 	var aw := g.wt * 0.9
 	var lg := aw * 0.78
-	o.dark.append(GeoVoiture.bxg(aw * 2.0, 0.014, 0.1, Vector3(0, S.top(S.zc) + 0.014, S.zc)))
+	# grille d'auvent au pied du pare-brise, posée sur la tôle (elle ne doit pas flotter vue de l'habitacle)
+	o.dark.append(GeoVoiture.bxg(aw * 2.0, 0.01, 0.1, Vector3(0, S.top(S.zc + 0.05) + 0.003, S.zc + 0.05)))
 	for sg: float in [-1.0, 1.0]:
 		var cx := sg * aw * 0.5
 		var liste: Array = o.blade_d if sg > 0.0 else o.wiper
