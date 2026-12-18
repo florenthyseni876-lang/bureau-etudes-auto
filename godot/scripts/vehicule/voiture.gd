@@ -78,7 +78,7 @@ func _construire_carrosserie() -> void:
 	if modele_id != "compacte" and carrosserie.has_method("construire_modele"):
 		carrosserie.call("construire_modele", modele_id, couleur)
 	else:
-		carrosserie.construire(couleur, physique.L, physique.W, physique.WB)
+		carrosserie.construire(couleur, physique.L, physique.W, physique.WB, fiche)
 
 
 ## Boîte de collision aux dimensions de la caisse.

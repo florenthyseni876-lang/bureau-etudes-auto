@@ -20,7 +20,7 @@ var ambiance: Ambiance
 var bruitages: Bruitages
 var pieton: Pieton
 var interactions: Interactions
-var atelier: Atelier
+var atelier: Atelier   ## posé par modules/atelier.gd (lot Atelier)
 var menu: MenuPause
 var mode := "volant"               ## "volant" ou "pieton"
 var modules: Array[ModuleDomaine] = []   ## domaines branchés depuis modules/ (voir ARCHITECTURE.md)
@@ -72,10 +72,6 @@ func _ready() -> void:
 	interactions.bruitages = bruitages
 	add_child(interactions)
 	_interactions_garage()
-	atelier = Atelier.new()
-	atelier.name = "Atelier"
-	atelier.jeu = self
-	add_child(atelier)
 	menu = MenuPause.new()
 	menu.name = "Menu"
 	add_child(menu)
