@@ -137,6 +137,13 @@ Panneaux : `PanneauxAtelier.comptoir / point / rendre / voiture_rendue / etagere
   `Itineraire.longueur(pts)` ; `PlanCarte` (dessin réutilisable). Sauvegarde : section « carte ». Touche : action « carte »
   (M ; ajoutée par le module tant qu'elle n'est pas dans Reglages.ACTIONS).
 
+### Ambiance sonore (`jeu.ambiance`, classe `Ambiance`, `scripts/son/`) — lot 8
+
+- `analyser(x, z, o)` → {poids (ville, pavillons, industrie, atelier, concession), int, nuit, trafic, travail, dominant,
+  radio, sources} ; `etat()` ; `niveau` (0..1, réglage « Ambiance ») ; `jouer(nom, db, bus)` (événement ponctuel) ;
+  `enregistrer(lieu, secondes, chemin)` (WAV hors ligne). Bus créés au lancement : « Ambiance » → Master,
+  « AmbianceExterieur » (passe-bas) et « AmbianceInterieur » (réverbération) → Ambiance. Sons : `SyntheAmbiance`.
+
 ### Conduite (`Voiture`, `scripts/vehicule/voiture.gd`) — lot 3
 
 Les fiches sont **au format du catalogue web** (`Catalogues.voiture(id)`) ; `PhysiqueVoiture.creer(fiche, reglages)` et

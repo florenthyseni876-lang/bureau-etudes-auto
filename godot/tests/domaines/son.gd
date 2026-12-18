@@ -1,0 +1,92 @@
+extends SuiteTests
+## Tests du domaine « son » (lot 8) : sons d'ambiance calculés en arrière-plan, analyse du lieu, couches qui suivent le
+## lieu (et l'étouffement), coût par image, enregistrements WAV de 7 ambiances (captures/son_ambiance_*.wav).
+
+
+func tests() -> Array:
+	return [
+		["Sons d'ambiance calculés en arrière-plan", _test_calcul],
+		["Analyse du lieu (ville, atelier, industrie, hall, pavillons)", _test_analyse],
+		["Les couches suivent le lieu et le dehors s'étouffe", _test_couches],
+		["Coût de l'ambiance par image", _test_cout],
+		["Enregistrements WAV des ambiances", _test_wav],
+	]
+
+
+func _amb() -> Ambiance:
+	return jeu.ambiance
+
+
+func _attendre_sons() -> float:
+	var t := 0.0
+	while not _amb().pret and t < 60.0:
+		await _images(6)
+		t += 0.1
+	return t
+
+
+func _test_calcul() -> Array:
+	var t := await _attendre_sons()
+	var e := _amb().etat()
+	return [e.pret, "sons prêts après %.1f s (fil d'arrière-plan, le jeu tourne pendant ce temps) : %d couches, %d bus d'ambiance" % [t, e.couches.size(), 3 if AudioServer.get_bus_index("AmbianceInterieur") >= 0 else 0]]
+
+
+func _test_analyse() -> Array:
+	var a := _amb()
+	var pc: Dictionary = Monde.zone("concess_pc").concession
+	var pl := Monde.plan_concession(pc)
+	var hall := Monde.local_concession(pc, (pl.sx0 + pl.sx1) * 0.5, (pl.zb0 + pl.zb1) * 0.5)
+	var cas := [
+		["rue", Vector2(-30, 2), "ville"],
+		["Garage du Coin", Vector2(-72, 24), "atelier"],
+		["usines", Vector2(-150, -95), "industrie"],
+		["hall Peugeot Citroën", Vector2(hall.x, hall.z), "concession"],
+	]
+	var l: Array[String] = []
+	var ok := true
+	for c: Array in cas:
+		var e := a.analyser(c[1].x, c[1].y, {"heure": 11.0, "nuit": 0.0})
+		l.append("%s → %s (%.2f)" % [c[0], e.dominant, e.poids[e.dominant]])
+		ok = ok and e.dominant == c[2]
+	var bord := a.analyser(10.0, 260.0, {"heure": 23.0, "nuit": 1.0})
+	l.append("bord de ville la nuit : pavillons %.2f, trafic %.2f" % [bord.poids.pavillons, bord.trafic])
+	ok = ok and bord.poids.pavillons > 0.3 and bord.trafic < 0.6
+	var g := a.analyser(-72, 24, {"heure": 11.0})
+	ok = ok and g.int > 0.9 and g.radio
+	return [ok, "; ".join(l) + " ; dans le garage : int %.2f, radio %s" % [g.int, g.radio]]
+
+
+func _test_couches() -> Array:
+	await _attendre_sons()
+	var a := _amb()
+	await _appuyer("voiture")
+	jeu.pieton.placer(Vector3(-30.0, 0, 8.5), 0.0)
+	jeu.camera.changer_mode("pieton")
+	await _images(int(4.0 * 60))
+	var rue := a.etat()
+	jeu.pieton.placer(Vector3(-72.0, 0, 24.0), 0.0)
+	await _images(int(5.0 * 60))
+	var garage := a.etat()
+	var ok: bool = rue.gains.rumeur_ville > garage.gains.rumeur_ville and garage.gains.atelier > 0.2 and rue.gains.atelier < 0.05 \
+		and garage.coupure < 1000.0 and rue.coupure > 10000.0
+	return [ok, "rue : rumeur %.2f, atelier %.2f, coupure %.0f Hz ; garage : rumeur %.2f, atelier %.2f, radio %.2f, coupure %.0f Hz (dominant %s)" % [
+		rue.gains.rumeur_ville, rue.gains.atelier, rue.coupure, garage.gains.rumeur_ville, garage.gains.atelier, garage.gains.radio, garage.coupure, garage.dominant]]
+
+
+func _test_cout() -> Array:
+	await _attendre_sons()
+	await _images(150)
+	var c: float = _amb().etat().cout_ms
+	return [c < 1.0, "%.3f ms par image pour l'analyse du lieu, les fondus et les tirages d'événements (budget 1 ms ; le mélange est fait par le moteur audio)" % c]
+
+
+func _test_wav() -> Array:
+	await _attendre_sons()
+	var dossier := ProjectSettings.globalize_path("res://captures")
+	var l: Array[String] = []
+	var ok := true
+	for lieu: String in ["ville", "ville_nuit", "pavillons_nuit", "atelier", "industrie", "concession", "au_volant"]:
+		var r := _amb().enregistrer(lieu, 12.0, dossier.path_join("son_ambiance_%s.wav" % lieu))
+		l.append("%s rms %.3f" % [lieu, r.rms])
+		ok = ok and r.rms > 0.01 and FileAccess.file_exists(dossier.path_join("son_ambiance_%s.wav" % lieu))
+	return [ok, "7 extraits de 12 s : " + ", ".join(l)]
