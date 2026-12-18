@@ -9,6 +9,7 @@ func tests() -> Array:
 		["Migration d'une sauvegarde de la version 1", _test_migration],
 		["Catalogues de données (version web)", _test_catalogues],
 		["Panneaux : carnet, onglets, clavier, Échap", _test_panneaux],
+		["Touches par contexte : H guide à pied, klaxon au volant", _test_touches_contexte],
 	]
 
 
@@ -163,3 +164,37 @@ func _test_panneaux() -> Array:
 	var ok: bool = onglets == 5 and cartes > 150 and immobile and onglet2 and focus and ferme and atelier_ouvert
 	return [ok, "carnet ouvert : %d onglets, %d cartes ; voiture immobile sous le panneau : %s ; onglet suivant (PgSuiv / RB) : %s ; focus clavier-manette : %s ; Échap ferme : %s ; carnet d'atelier ouvert depuis l'onglet Atelier : %s" % [
 		onglets, cartes, immobile, onglet2, focus, ferme, atelier_ouvert]]
+
+
+## H : guide de l'atelier à pied, klaxon au volant ; pas de conflit annoncé pour les touches partagées entre contextes,
+## mais un vrai conflit (même contexte) est signalé.
+func _test_touches_contexte() -> Array:
+	var sans_conflit := Reglages.conflits("klaxon").is_empty() and Reglages.conflits("guide").is_empty() \
+		and Reglages.conflits("courir").is_empty() and Reglages.conflits("rapport_plus").is_empty()
+	var avant: Dictionary = Reglages.touches.duplicate()
+	Reglages.touches["vue"] = KEY_H
+	var conflit_vu := Reglages.conflits("klaxon").has("vue")
+	Reglages.touches = avant
+	# au volant : H klaxonne, aucun panneau
+	var v := jeu.voiture
+	var au_volant := jeu.mode == "volant"
+	Input.action_press("klaxon")
+	Input.action_press("guide")
+	await _images(3)
+	var klaxonne := v.son.klaxon
+	var panneau_volant := Interface.panneau_actif() != null
+	Input.action_release("klaxon")
+	Input.action_release("guide")
+	await _images(2)
+	# à pied : H ouvre le guide
+	await _appuyer("voiture")
+	var a_pied := jeu.mode == "pieton"
+	await _appuyer("guide")
+	await _images(2)
+	var guide := Interface.panneau_actif()
+	var guide_ouvert := guide != null
+	Interface.fermer_tout()
+	await _images(2)
+	var ok := sans_conflit and conflit_vu and au_volant and klaxonne and not panneau_volant and a_pied and guide_ouvert
+	return [ok, "conflits annoncés pour H / Maj partagés entre contextes : %s ; conflit réel (vue sur H) signalé : %s ; au volant H klaxonne : %s, ouvre un panneau : %s ; à pied H ouvre le guide : %s" % [
+		not sans_conflit, conflit_vu, klaxonne, panneau_volant, guide_ouvert]]

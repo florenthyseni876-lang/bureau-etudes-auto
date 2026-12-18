@@ -187,7 +187,10 @@ Exemple réel : `modules/carnet.gd`.
 
 Modules branchés aujourd'hui : `carnet` (Tab), `atelier` (priorité 50 : crée l'`Atelier` et renseigne `jeu.atelier`).
 Actions par domaine : conduite `rapport_plus` / `rapport_moins` (Maj / Ctrl, RB / LB) ; atelier `travail_auto` (J),
-`guide` (H, partagé avec le klaxon : l'un au volant, l'autre à pied). Le carnet a un onglet « Atelier » qui ouvre
+`guide` (H, ouvre GuideAtelier à pied ; au volant H est le klaxon).
+Chaque action déclare son contexte dans `Reglages.CONTEXTES` (« volant », « pieton », « panneau », sinon partout) :
+deux actions de contextes disjoints peuvent partager une touche ; `Reglages.conflits(action)` liste les vrais conflits
+(affichés dans le menu des touches), `Reglages.active_en(action, ctx)` dit si une action sert dans un contexte. Le carnet a un onglet « Atelier » qui ouvre
 `PanneauxAtelier.carnet`.
 
 Une nouvelle **action de commande** (touche) s'ajoute dans `Reglages.ACTIONS` : c'est un ajout d'une ligne au noyau,

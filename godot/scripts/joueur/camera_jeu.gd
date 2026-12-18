@@ -21,6 +21,23 @@ const DISTANCE := 5.6
 const HAUTEUR := 1.9
 
 
+var _habitacle_eclaire: Habitacle
+
+
+## Lumière douce dans l'habitacle seulement en vue intérieure (une lumière de plus, pour la seule voiture conduite).
+func _eclairer_habitacle() -> void:
+	var h: Habitacle = null
+	if mode == "interieur" and voiture and voiture.carrosserie and voiture.carrosserie.interieur is Habitacle:
+		h = voiture.carrosserie.interieur as Habitacle
+	if h == _habitacle_eclaire:
+		return
+	if is_instance_valid(_habitacle_eclaire):
+		_habitacle_eclaire.regler_eclairage(false)
+	_habitacle_eclaire = h
+	if h:
+		h.regler_eclairage(true)
+
+
 func _ready() -> void:
 	near = 0.05
 	far = 600.0
@@ -51,6 +68,7 @@ func _process(delta: float) -> void:
 		_orbite.x -= stick.x * delta * 2.4
 		_orbite.y = clampf(_orbite.y - stick.y * delta * 1.6, -0.5, 0.6)
 		_orbite_delai = 1.0
+	_eclairer_habitacle()
 	match mode:
 		"poursuite":
 			_poursuite(delta)
@@ -107,6 +125,6 @@ func _interieur(delta: float) -> void:
 		_orbite = _orbite.lerp(Vector2.ZERO, 1.0 - exp(-delta * 3.0))
 	var suspendu := voiture.carrosserie.suspendu
 	# tête du conducteur (côté gauche = +X local), un peu en arrière du volant ; la caméra regarde vers +Z (l'avant)
-	var tete := Transform3D(Basis(Vector3.UP, PI + _orbite.x) * Basis(Vector3.RIGHT, -0.07 + _orbite.y), voiture.carrosserie.oeil_conducteur)
+	var tete := Transform3D(Basis(Vector3.UP, PI + _orbite.x) * Basis(Vector3.RIGHT, -0.09 + _orbite.y), voiture.carrosserie.oeil_conducteur)
 	global_transform = suspendu.global_transform * tete
-	fov = lerpf(fov, 76.0, minf(1.0, delta * 4.0))
+	fov = lerpf(fov, 72.0, minf(1.0, delta * 4.0))
