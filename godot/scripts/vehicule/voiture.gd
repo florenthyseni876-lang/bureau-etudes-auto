@@ -201,7 +201,7 @@ func _physics_process(delta: float) -> void:
 		_au_repos_depuis = 0.0
 	var avant := Vector3(p.x, 0, p.z)
 	# boîte : le joueur choisit ses rapports si la boîte manuelle est réglée (les clients et les tests : automatique)
-	p.gmp.manuel = pilote and commande_externe.is_empty() and Reglages.boite_manuelle
+	p.gmp.manuel = (pilote and commande_externe.is_empty() and Reglages.boite_manuelle) or bool(commande_externe.get("manuel", false))
 	if p.gmp.manuel and not Interface.bloque_le_jeu():
 		if Input.is_action_just_pressed("rapport_plus"):
 			p.gmp.demander(1)
