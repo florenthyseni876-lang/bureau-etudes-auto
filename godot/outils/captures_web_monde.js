@@ -1,7 +1,7 @@
 'use strict';
 // Captures de la VERSION WEB (référence) aux mêmes cadrages que tests/plans/monde.gd (lot 2 : la ville), pour les
 // comparaisons web / Godot. Usage (depuis la racine du dépôt) : node godot/outils/captures_web_monde.js
-// Enregistre godot/captures/monde_web_*.png (1280 × 720) ; planches : python3 godot/outils/comparaisons_monde.py
+// Enregistre godot/captures/monde_web_*.png et carte_web_*.png (1280 × 720) ; planches : python3 godot/outils/comparaisons_monde.py
 const path = require('path');
 const http = require('http');
 const fs = require('fs');
@@ -72,6 +72,17 @@ const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
     await attendre(2600);
     await page.screenshot({ path: path.join(SORTIE, nom + '.png') });
     console.log('Capture web :', nom);
+  }
+  // lot 7 : grande carte (M) et mini-carte, joueur sur la Rue Principale, repère sur Maison Aurèle
+  if (!process.env.SANS_CARTE) {
+    await page.evaluate(() => { __monde.camera(null); __mw.teleport(-40, 1.9, Math.PI / 2); __mw.S.min = 600; __mw.setMarker('garage3'); });
+    await attendre(2500);
+    await page.screenshot({ path: path.join(SORTIE, 'carte_web_minicarte.png') });
+    await page.keyboard.press('m');
+    await attendre(1500);
+    await page.screenshot({ path: path.join(SORTIE, 'carte_web_grande.png') });
+    await page.keyboard.press('m');
+    console.log('Capture web : carte_web_minicarte, carte_web_grande');
   }
   await nav.close();
   s.close();

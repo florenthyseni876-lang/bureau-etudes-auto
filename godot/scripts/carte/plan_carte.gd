@@ -301,6 +301,12 @@ func _etiquettes(boites: Array[Rect2]) -> void:
 				for j in boites.size():
 					if j != i:
 						c += r.intersection(boites[j]).get_area() * 1.5
+				if not mini:
+					# js/40 : éviter de poser une étiquette sur une rue
+					for rd in Monde.RZ:
+						c += r.intersection(Rect2(0, versY(rd - 9.0), w, 18.0 * echelle)).get_area() * 0.8
+					for rd in Monde.RX:
+						c += r.intersection(Rect2(versX(rd - 9.0), 0, 18.0 * echelle, h)).get_area() * 0.8
 				if r.position.x < 2 or r.end.x > w - 2 or r.position.y < 2 or r.end.y > h - 2:
 					c += 900.0
 				if c < cout:
