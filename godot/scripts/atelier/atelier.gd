@@ -186,6 +186,15 @@ func _garages_du_monde() -> void:
 				PanneauxAtelier.presentation_garage(self, id))
 
 
+## Redescend d'un coup le pont et repose sa voiture sur ses roues (regler_hauteur seul laisse la voiture à la hauteur
+## imposée par les bras).
+func poser_au_sol(p: PontElevateur) -> void:
+	var v := p.voiture
+	p.regler_hauteur(0.0, null)
+	if v and is_instance_valid(v):
+		v.hauteur_imposee = NAN
+
+
 func _repere(nom: String, p: Vector3) -> Node3D:
 	var n := Node3D.new()
 	n.name = nom
@@ -690,7 +699,7 @@ func _client_repart(o: Dictionary) -> void:
 		return
 	var p := pont_de(v)
 	if p and p.voiture == v:
-		p.regler_hauteur(0.0, null)
+		poser_au_sol(p)
 	var conducteur := ConducteurAuto.new()
 	conducteur.name = "Conducteur_" + str(o.id)
 	add_child(conducteur)
@@ -711,7 +720,7 @@ func _fin_client(o: Dictionary) -> void:
 		var v: Voiture = s.voiture
 		var p := pont_de(v)
 		if p and p.voiture == v:
-			p.regler_hauteur(0.0, null)
+			poser_au_sol(p)
 		jeu.retirer_voiture(v)
 	_scene.erase(o.id)
 	ordres.erase(o)
@@ -1200,7 +1209,7 @@ func travail_auto(o: Dictionary, rendre_aussi: bool = false) -> String:
 	if v and not garage_de(o).dans_la_cour(v.global_position):
 		var p := pont_de(v)
 		if p and p.voiture == v:
-			p.regler_hauteur(0.0, null)
+			poser_au_sol(p)
 		var place := garage_de(o).place_libre(jeu.voitures.filter(func(x: Voiture) -> bool: return x != v))
 		var pl: Array = garage_de(o).places[maxi(place, 0)]
 		v.placer(pl[0], pl[1])
@@ -1256,7 +1265,7 @@ func _vider() -> void:
 		if v:
 			var p := pont_de(v)
 			if p and p.voiture == v:
-				p.regler_hauteur(0.0, null)
+				poser_au_sol(p)
 			jeu.retirer_voiture(v)
 		jeu.interactions.retirer_par_nom("atelier:%s:" % o.id)
 	_scene.clear()

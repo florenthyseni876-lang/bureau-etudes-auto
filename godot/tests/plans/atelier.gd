@@ -49,7 +49,7 @@ func _client_sur_pont(options: Dictionary, leve: bool) -> Dictionary:
 ## À pied dans le garage : la voiture du joueur sur le pont (en bas), établi, étagère.
 func _plan_garage_interieur() -> void:
 	Interface.fermer_tout()
-	_pont().regler_hauteur(0.0, null)
+	jeu.atelier.poser_au_sol(_pont())
 	jeu.voiture.placer(_pont().global_position, _cap_pont())
 	await _attendre(2)
 	jeu.descendre()
@@ -125,7 +125,7 @@ func _plan_remplissage() -> void:
 	var o := a.ordre_courant()
 	if o.is_empty() or not (a.gestes_de(o) is GestesVidange):
 		o = await _client_sur_pont({"tpl": "vidange", "mdl": "clio4"}, false)
-	_pont().regler_hauteur(0.0, null)
+	jeu.atelier.poser_au_sol(_pont())
 	o.st.capot = 1
 	a.e.merge({"fournitures": true, "bac": "range", "bac_vide": true, "bouchon": "serre", "coule": false, "vidange": 1.0, "filtre": "neuf", "remplissage_ouvert": true, "verse": 2.6}, true)
 	await _a_pied()
