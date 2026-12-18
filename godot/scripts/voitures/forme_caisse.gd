@@ -1,0 +1,604 @@
+class_name FormeCaisse
+extends RefCounted
+## Forme d'une caisse (l'objet « S » de js/44b-meca-carrosserie.js, §2 à §4, §7 et §9) : silhouette du modèle (gabarit de
+## famille + retouches + table de silhouette relevée sur la vraie voiture), profil central, plan, dessous, sections
+## transversales, ligne de toit, flanc de l'habitacle, projection de points sur les faces avant et arrière.
+## Toutes les cotes en mètres, repère de la voiture (+X à gauche, +Z vers l'avant, sol à y = 0, milieu de la longueur à z = 0).
+
+# ── Fiche et cotes ──
+var car: Dictionary
+var sh: Dictionary          ## paramètres de forme fusionnés (DEFAUT ← famille ← modèle ← silhouette ← car.sh)
+var L: float
+var W: float
+var H: float
+var WB: float
+var hw: float
+var zf: float
+var zr: float
+var gc: float
+var tF: Dictionary          ## pneus {w, a, rim, rimR, rt}
+var tR: Dictionary
+var afz: float              ## axe des roues avant, arrière
+var arz: float
+
+# ── Positions clés ──
+var hn: float
+var hb: float
+var hd: float
+var zc: float               ## pied du pare-brise
+var zRf: float              ## avant du toit
+var zRr: float              ## arrière du toit
+var zrb: float              ## pied de la lunette
+var rear_lid: bool          ## capot à l'arrière (moteur arrière ou central)
+var lid_lo: float
+var lid_hi: float
+var roues: Array = []       ## [[z, rt], …]
+var zs := PackedFloat32Array()
+var n_tranches := 0
+
+# ── Toit et vitres ──
+var toit: CourbeLisse
+var ybw: float              ## bas des vitres
+var zS: float               ## début (avant) et fin (arrière) de la vitre latérale
+var zE: float
+var pilier_z := PackedFloat32Array()
+
+## Repères posés pendant la construction (portes, poignées, feux, plaques, trappe, essuie-glaces…) : nom → valeur.
+var reperes := {}
+
+# ── Paramètres de forme lus souvent ──
+var _uc: float
+var _ub: float
+var _capot: float
+var _rampe: float
+var _deck: float
+var _hq := NAN
+var _eF: float
+var _eR: float
+var _nF: float
+var _nR: float
+var _ailes: float
+var _taille: float
+var _tuck: float
+var _cintre: float
+var _epaule: float
+var _roofW: float
+var _arete: float
+var _bombe_toit: float
+
+var _memo_demi := {}
+var _tables := {}
+
+
+## Pneu « 205/55 R16 » → {w, a, rim, rimR, rt} (parseTyre de js/44).
+static func pneu(s: String) -> Dictionary:
+	var re := RegEx.new()
+	re.compile("(\\d+)/(\\d+)\\s*R(\\d+)")
+	var m := re.search(s)
+	if m == null:
+		m = re.search("205/55 R16")
+	var w := float(m.get_string(1)) / 1000.0
+	var a := float(m.get_string(2))
+	var rim := float(m.get_string(3))
+	var rim_r := rim * 0.0254 / 2.0
+	return {"w": w, "a": a, "rim": rim, "rimR": rim_r, "rt": rim_r + w * a / 100.0}
+
+
+static func sstep(a: float, b: float, x: float) -> float:
+	var t := clampf((x - a) / (b - a), 0.0, 1.0)
+	return t * t * (3.0 - 2.0 * t)
+
+
+## Paramètres de forme d'un modèle (forme() de js/44b) : DEFAUT, gabarit de la famille, retouches, table de silhouette.
+static func parametres(voiture: Dictionary) -> Dictionary:
+	var donnees := Catalogues.donnees("carrosseries")
+	var f: Dictionary = (donnees.get("defaut", {}) as Dictionary).duplicate(true)
+	var familles: Dictionary = donnees.get("familles", {})
+	f.merge(familles.get(voiture.get("body", "hatch"), familles.get("hatch", {})), true)
+	f.merge(donnees.get("modeles", {}).get(voiture.get("id", ""), {}), true)
+	var t: Dictionary = donnees.get("silhouettes", {}).get(voiture.get("id", ""), {})
+	if not t.is_empty():
+		f.merge({"hn": t.nez, "uc": t.pied[0], "hb": t.pied[1], "uf": t.pb[0], "vf": t.pb[1], "crete": t.crete[0],
+			"ur": t.toitAr[0], "vr": t.toitAr[1], "ub": t.lunette[0], "hd": t.lunette[1], "hq": t.queue, "rb": t.galbe}, true)
+	f.merge(voiture.get("sh", {}), true)
+	return f
+
+
+## Mise en place (mise_en_place de js/44b) : cotes, positions clés, profils ; puis zone vitrée et zone du capot.
+static func creer(voiture: Dictionary) -> FormeCaisse:
+	var S := FormeCaisse.new()
+	S.car = voiture
+	S.sh = parametres(voiture)
+	S.L = float(voiture.L)
+	S.W = float(voiture.W)
+	S.H = float(voiture.H)
+	S.WB = float(voiture.WB)
+	S.hw = S.W * 0.5
+	S.zf = S.L * 0.5
+	S.zr = -S.L * 0.5
+	S.gc = float(voiture.get("gc", 0.14))
+	S.tF = pneu(str(voiture.get("tyre", "205/55 R16")))
+	S.tR = pneu(str(voiture.get("tyreR", voiture.get("tyre", "205/55 R16"))))
+	var of := float(voiture.get("of", 0.0))
+	if of <= 0.0:
+		of = (S.L - S.WB) * 0.52
+	S.afz = S.zf - of
+	S.arz = S.afz - S.WB
+	var sh := S.sh
+	S._uc = float(sh.uc)
+	S._ub = float(sh.ub)
+	S._capot = float(sh.capot)
+	S._rampe = float(sh.rampe)
+	S._deck = float(sh.deckDrop)
+	if sh.has("hq") and sh.hq != null:
+		S._hq = float(sh.hq)
+	S._eF = float(sh.eF)
+	S._eR = float(sh.eR)
+	S._nF = float(sh.nF)
+	S._nR = float(sh.nR)
+	S._ailes = float(sh.ailes)
+	S._taille = float(sh.taille)
+	S._tuck = float(sh.tuck)
+	S._cintre = float(sh.cintre)
+	S._epaule = float(sh.epaule)
+	S._roofW = float(sh.roofW)
+	S._arete = float(sh.arete)
+	S._bombe_toit = float(sh.bombeToit)
+	S.hn = (float(sh.hn) - float(sh.nezBas)) * S.H
+	S.hb = float(sh.hb) * S.H
+	S.hd = float(sh.hd) * S.H
+	S.zc = S.uz(S._uc)
+	S.zRf = S.uz(float(sh.uf))
+	S.zRr = S.uz(float(sh.ur))
+	S.zrb = S.uz(S._ub)
+	S.roues = [[S.afz, float(S.tF.rt)], [S.arz, float(S.tR.rt)]]
+	S.rear_lid = str(voiture.get("loc", "front")) != "front"
+	S._zone_vitree()
+	S._zone_capot()
+	return S
+
+
+func uz(u: float) -> float:
+	return zf - u * L
+
+
+func arch_r(rt: float) -> float:
+	return rt + 0.045   # jour du passage de roue
+
+
+func guard(rt: float) -> float:
+	return 2.0 * rt + 0.085
+
+
+# ═══════════ Profil central, plan, dessous (§3) ═══════════
+
+## Ligne médiane : capot, ceinture, coffre.
+func top(z: float) -> float:
+	var u := (zf - z) / L
+	if u < _uc:
+		var t := clampf((_uc - u) / (_uc - 0.03), 0.0, 1.0)
+		return hb - (hb - hn) * pow(t, _capot)
+	var t2 := clampf((u - _ub) / (1.0 - _ub), 0.0, 1.0)
+	if not is_nan(_hq):
+		if u < _ub:
+			return lerpf(hb, hd, sstep(_ub - 0.1, _ub, u))
+		return lerpf(hd, _hq * H, sstep(0.0, 1.0, t2))
+	if u < _ub:
+		return hb
+	return lerpf(hb, hd, sstep(0.0, _rampe, t2)) - _deck * sstep(0.7, 1.0, t2)
+
+
+## Hauteur minimale de l'aile au droit d'une roue : elle doit recouvrir le pneu.
+func gdz(z: float) -> float:
+	var g := 0.0
+	for r: Array in roues:
+		var dz := absf(z - float(r[0]))
+		var R := arch_r(r[1])
+		g = maxf(g, guard(r[1]) * (1.0 - sstep(R * 0.85, R + 0.26, dz)))
+	return g
+
+
+func bosse_roue(z: float) -> float:
+	var b := 0.0
+	for r: Array in roues:
+		b = maxf(b, 1.0 - sstep(0.0, arch_r(r[1]) + 0.55, absf(z - float(r[0]))))
+	return b
+
+
+## Dessous : remonte aux deux bouts (angles d'attaque et de fuite).
+func yfl(z: float) -> float:
+	var d := minf(zf - z, z - zr)
+	if zf - z < z - zr:
+		return gc + (0.2 * pow(1.0 - d / 0.85, 2) if d < 0.85 else 0.0)
+	return gc + (0.12 * pow(1.0 - d / 0.7, 2) if d < 0.7 else 0.0)
+
+
+## Bas de la caisse, avec les passages de roue.
+func yb(z: float) -> float:
+	var y := yfl(z)
+	for r: Array in roues:
+		var dz := absf(z - float(r[0]))
+		var R := arch_r(r[1])
+		if dz < R:
+			y = maxf(y, float(r[1]) + sqrt(R * R - dz * dz) * 0.97)
+	return y
+
+
+## Arrondi des extrémités : Vector3(largeur relative wf, hauteur relative vf, distance au bout d).
+func end_f(z: float) -> Vector3:
+	var dF := zf - z
+	var dR := z - zr
+	var front := dF < dR
+	var d := dF if front else dR
+	var E := _eF if front else _eR
+	var nn := _nF if front else _nR
+	var EV := 0.09 if front else 0.07
+	var wf := 1.0
+	var vf := 1.0
+	if d < E:
+		wf = pow(1.0 - pow(1.0 - d / E, nn), 1.0 / nn)
+	if d < EV:
+		vf = pow(1.0 - pow(1.0 - d / EV, 3.0), 1.0 / 3.0)
+	return Vector3(wf, vf, d)
+
+
+func half_w(z: float) -> float:
+	return hw * end_f(z).x * (1.0 - _taille * (1.0 - bosse_roue(z)))
+
+
+# ═══════════ Section transversale (§4) ═══════════
+
+## Demi-section (x ≥ 0) de la caisse à l'abscisse z, du centre du fond au centre du dessus (points lissés, mis en mémoire).
+func demi_section(z: float) -> PackedVector2Array:
+	var cle := roundi(z * 100000.0)
+	if _memo_demi.has(cle):
+		return _memo_demi[cle]
+	var e := end_f(z)
+	var wf := e.x
+	var vf := e.y
+	var wfc := maxf(wf, 0.07)
+	var vfc := maxf(vf, 0.07)
+	var w := (hw - 0.012) * wfc
+	var bo := bosse_roue(z)
+	var we := w * (1.0 - _ailes * (1.0 - bo))
+	var yB := yb(z)
+	var ytc := top(z)
+	var ytf := maxf(ytc, minf(ytc + 0.3, gdz(z)))
+	var yS := ytf - 0.006
+	var ep := minf(hb - _epaule, yS - 0.045)
+	var bas := minf(gc + 0.2, ep - 0.12)
+	var ys := PackedFloat32Array([yB, yB + 0.002, yB + 0.03, bas, lerpf(bas, ep, 0.55), ep - 0.022, ep, ep + 0.012,
+		lerpf(ep, yS, 0.55), yS - 0.014, yS])
+	for k in range(1, ys.size()):
+		ys[k] = maxf(ys[k], ys[k - 1] + 0.004)
+	var tuck := _tuck
+	var cin := _cintre
+	var cles := PackedVector2Array([
+		Vector2(0.5 * w, ys[0]),
+		Vector2(w * (1.0 - tuck) - 0.01, ys[1]),
+		Vector2(w * (1.0 - tuck * 0.55), ys[2]),
+		Vector2(we * (1.0 - tuck * 0.2), ys[3]),
+		Vector2(we * (1.0 - 0.006), ys[4]),
+		Vector2(we - 0.002, ys[5]),
+		Vector2(we + 0.002, ys[6]),
+		Vector2(we - 0.004, ys[7]),
+		Vector2(w * (1.0 - cin * 0.72), ys[8]),
+		Vector2(w * (1.0 - cin) + 0.002, ys[9]),
+		Vector2(w * (1.0 - cin) - 0.006, ys[10]),
+		Vector2(w * (1.0 - cin) - 0.03, yS + 0.2 * (ytc - yS)),
+		Vector2(w * (0.9 - cin), yS + 0.55 * (ytc - yS) + 0.002),
+		Vector2(0.62 * w, ytc),
+	])
+	var pts := CourbeLisse.lisser(cles, 2)
+	var ym := (yB + ytc) * 0.5
+	var sx := wf / wfc
+	var sy := vf / vfc
+	for k in pts.size():
+		pts[k] = Vector2(pts[k].x * sx, ym + (pts[k].y - ym) * sy)
+	_memo_demi[cle] = pts
+	return pts
+
+
+## Anneau complet (gauche → dessus ← droite) pour le loft ; `ouvert` : le dessus (capot) est laissé libre.
+func anneau(z: float, ouvert: bool) -> Dictionary:
+	var r := demi_section(z)
+	var pts := PackedVector2Array()
+	for k in range(r.size() - 1, -1, -1):
+		pts.append(Vector2(-r[k].x, r[k].y))
+	pts.append_array(r)
+	return {"z": z, "pts": pts, "ferme": not ouvert, "saut": [r.size() - 1]}
+
+
+## Abscisse x de la tôle du flanc à la hauteur y (côté +x).
+func x_flanc(z: float, y: float) -> float:
+	var r := demi_section(z)
+	var best := 0.0
+	for k in r.size() - 1:
+		var a := r[k]
+		var b := r[k + 1]
+		if (y >= a.y and y <= b.y) or (y <= a.y and y >= b.y):
+			var dy := b.y - a.y
+			var t := (y - a.y) / (dy if dy != 0.0 else 1.0)
+			return a.x + (b.x - a.x) * t
+		best = maxf(best, a.x)
+	return best
+
+
+# ═══════════ Capot (zone) et tranches de la coque (§5) ═══════════
+
+func _zone_capot() -> void:
+	lid_lo = zr + L * (1.0 - float(sh.get("lidR", 0.93))) if rear_lid else zc
+	lid_hi = zrb - 0.02 if rear_lid else zf - 0.13
+
+
+## Abscisses des tranches : régulières (plus serrées aux bouts) + autour des passages de roue et du capot.
+func tranches() -> PackedFloat32Array:
+	var ens := {}
+	var N := roundi(L * 18.0)
+	for k in N + 1:
+		ens[snappedf(zr + L * (0.5 - 0.5 * cos(PI * k / N)), 0.0001)] = true
+	for r: Array in roues:
+		var R := arch_r(r[1])
+		for s: float in [-1.0, 1.0]:
+			for e: float in [-0.004, 0.0, 0.004, 0.03, 0.06]:
+				ens[snappedf(float(r[0]) + s * (R + e), 0.0001)] = true
+	for e: float in [-0.003, 0.0, 0.003]:
+		ens[snappedf(lid_lo + e, 0.0001)] = true
+		ens[snappedf(lid_hi + e, 0.0001)] = true
+	var liste: Array = ens.keys().filter(func(z: float) -> bool:
+		return z >= zr and z <= zf and (z - zr < 0.0001 or zf - z < 0.0001 or (z - zr > 0.005 and zf - z > 0.005)))
+	liste.sort()
+	return PackedFloat32Array(liste)
+
+
+# ═══════════ Toit et habitacle (§7) ═══════════
+
+## Profil de l'habitacle à l'abscisse z (gz de js/44b).
+class Toit:
+	var z: float
+	var y0: float
+	var yR: float
+	var wg: float
+	var wt: float
+	var h: float
+	var cc: float
+	var sag: float
+	var yW: float
+
+
+func roof_y(z: float) -> float:
+	return toit.y(z)
+
+
+func gz(z: float) -> Toit:
+	var g := Toit.new()
+	g.z = z
+	var wf := end_f(z).x
+	var t := top(z)
+	g.y0 = t - 0.015
+	g.yR = maxf(toit.y(z), t)
+	g.wg = ((hw - 0.012) * (1.0 - _cintre) - 0.01) * wf
+	g.h = g.yR - g.y0
+	g.wt = g.wg * lerpf(1.0, _roofW, sstep(0.0, 0.3, g.h))
+	g.cc = minf(_arete, maxf(0.002, g.h) * 0.35)
+	g.sag = minf(_bombe_toit, g.h * 0.4)
+	g.yW = g.yR - g.sag - g.cc
+	return g
+
+
+## Hauteur du dessus du toit à la distance x de l'axe (bombé en travers).
+func toit_y(g: Toit, x: float) -> float:
+	return g.yR - g.sag * pow(x / maxf(0.1, g.wt), 2)
+
+
+## x de la paroi latérale de l'habitacle à la hauteur y.
+func x_habitacle(g: Toit, y: float) -> float:
+	var t := clampf((y - g.y0) / maxf(1e-4, g.yW - g.y0), 0.0, 1.0)
+	return g.wg + (g.wt - g.wg) * t + 0.012 * sin(PI * t)
+
+
+func win_top(z: float) -> float:
+	return maxf(toit.y(z) - _bombe_toit - 0.05, ybw + 0.03)
+
+
+func side_x(z: float, y: float) -> float:
+	return x_habitacle(gz(z), y) + 0.0135
+
+
+func _ligne_de_toit() -> void:
+	var pts := PackedVector2Array([
+		Vector2(zrb, top(zrb)),
+		Vector2(lerpf(zrb, zRr, 0.25), lerpf(top(zrb), H, float(sh.rb))),
+		Vector2(zRr, float(sh.vr) * H if sh.has("vr") else H - 0.03 - float(sh.descend)),
+		Vector2(uz(float(sh.crete)) if sh.has("crete") else lerpf(zRr, zRf, 0.62 if float(sh.descend) > 0.0 else 0.5), H),
+		Vector2(zRf, minf(H - 0.012, float(sh.vf) * H) if sh.has("vf") else H - 0.012),
+		Vector2(lerpf(zRf, zc, 0.55), lerpf(H - 0.012, top(zc), 0.4 + float(sh.fb) * 0.2)),
+		Vector2(zc, top(zc)),
+	])
+	toit = CourbeLisse.fonction(pts)
+
+
+## Bas des vitres, début et fin de la vitre latérale, montants de porte.
+func _zone_vitree() -> void:
+	_ligne_de_toit()
+	ybw = hb + 0.028
+	var z_s := zc
+	while z_s > zRf and toit.y(z_s) < ybw + 0.15:
+		z_s -= 0.01
+	z_s -= 0.04
+	var z_e := zrb
+	while z_e < zRr and toit.y(z_e) < ybw + 0.15:
+		z_e += 0.01
+	z_e += float(sh.cp)
+	# custode : la vitre latérale s'arrête `custode` m en avant de la fin du toit
+	z_e = maxf(z_e, zRr + float(sh.custode))
+	zS = z_s
+	zE = z_e
+	pilier_z = PackedFloat32Array()
+	if int(car.get("doors", 5)) > 3:
+		for u: float in sh.get("pill", []):
+			pilier_z.append(uz(u))
+
+
+## Hauteurs des 6 points du flanc de l'habitacle et présence de la vitre.
+func hauteurs_du_flanc(g: Toit) -> Array:
+	var haut := g.yW
+	if haut < ybw + 0.08:
+		var ys := PackedFloat32Array()
+		for k in 6:
+			ys.append(g.y0 + maxf(0.002, haut - g.y0) * k / 5.0)
+		return [ys, false]
+	var yw := clampf(win_top(g.z), ybw + 0.03, haut - 0.003)
+	return [PackedFloat32Array([g.y0, ybw, yw, lerpf(yw, haut, 0.4), lerpf(yw, haut, 0.75), haut]), true]
+
+
+## Tronçons du pourtour de l'habitacle laissés vides : baies vitrées (côtés, pare-brise, lunette) ; montants pleins.
+func baies(z: float, nd: int, vitre_ok: bool) -> Array:
+	var saut := [nd - 1]
+	if not vitre_ok:
+		return saut
+	var dans_baie := z > zE + 0.01 and z < zS - 0.01
+	for b in pilier_z:
+		if absf(z - b) < 0.055:
+			dans_baie = false
+	if dans_baie:
+		saut.append_array([nd + 1, nd - 3])
+	var sur_toit := (z > zRf + 0.04 and z < zc - 0.04) or (z > zrb + 0.04 and z < zRr - 0.04)
+	if sur_toit:
+		for k in range(8, nd - 1):
+			saut.append_array([nd + k, nd - 2 - k])
+		saut.append(2 * nd - 1)
+	return saut
+
+
+func anneau_habitacle(z: float) -> Dictionary:
+	var g := gz(z)
+	var demi := PackedVector2Array()
+	var fl := hauteurs_du_flanc(g)
+	for y: float in fl[0]:
+		demi.append(Vector2(x_habitacle(g, y), y))
+	var xc := g.wt - g.cc
+	for k in range(1, 7):
+		var a := k / 6.0 * PI * 0.5
+		var x := xc + g.cc * cos(a)
+		demi.append(Vector2(x, toit_y(g, minf(x, g.wt)) - g.cc * (1.0 - sin(a))))
+	for k in range(1, 4):
+		var x := xc * (1.0 - k / 4.0)
+		demi.append(Vector2(x, toit_y(g, x)))
+	var pts := PackedVector2Array()
+	for k in range(demi.size() - 1, -1, -1):
+		pts.append(Vector2(-demi[k].x, demi[k].y))
+	pts.append_array(demi)
+	return {"z": z, "pts": pts, "ferme": true, "saut": baies(z, demi.size(), fl[1])}
+
+
+# ═══════════ Faces avant et arrière : où poser feux, calandre, plaques (§9) ═══════════
+
+## Table de sections espacées de 4 mm depuis le bout (avant ou arrière) : [[d, demi, bas, haut], …].
+func table_bout(front: bool) -> Array:
+	if _tables.has(front):
+		return _tables[front]
+	var E := (_eF if front else _eR) + 0.06
+	var tab := []
+	var d := 0.0
+	while d <= E:
+		var z := zf - d if front else zr + d
+		var demi := demi_section(z)
+		tab.append([d, demi, demi[0].y, demi[demi.size() - 1].y])
+		d += 0.004
+	_tables[front] = tab
+	return tab
+
+
+## Marge (m) du point (xa, y) à l'intérieur de la section : positive = dans la tôle.
+static func marge_section(row: Array, xa: float, y: float) -> float:
+	var bas: float = row[2]
+	var haut: float = row[3]
+	if y < bas or y > haut:
+		return minf(y - bas, haut - y)
+	var r: PackedVector2Array = row[1]
+	var x := 0.0
+	for k in r.size() - 1:
+		var a := r[k]
+		var b := r[k + 1]
+		if (y >= a.y and y <= b.y) or (y <= a.y and y >= b.y):
+			var dy := b.y - a.y
+			x = a.x + (b.x - a.x) * (y - a.y) / (dy if dy != 0.0 else 1.0)
+			break
+	return minf(x - xa, minf(y - bas, haut - y))
+
+
+## z de la surface (face avant ou arrière) au point (xa = |x|, y).
+func z_bout(front: bool, xa: float, y: float) -> float:
+	var tab := table_bout(front)
+	var lo := 0
+	var hi := tab.size() - 1
+	if marge_section(tab[hi], xa, y) < 0.0:
+		return zf - float(tab[hi][0]) if front else zr + float(tab[hi][0])
+	while hi - lo > 1:
+		var m := (lo + hi) >> 1
+		if marge_section(tab[m], xa, y) >= 0.0:
+			hi = m
+		else:
+			lo = m
+	var a := marge_section(tab[lo], xa, y)
+	var b := marge_section(tab[hi], xa, y)
+	var t := clampf(-a / (b - a), 0.0, 1.0) if b - a > 1e-9 else 1.0
+	var d := lerpf(float(tab[lo][0]), float(tab[hi][0]), t)
+	return zf - d if front else zr + d
+
+
+## Hauteur de la tôle à la distance xa de l'axe (partie haute de la section).
+static func haut_a(row: Array, xa: float) -> float:
+	var r: PackedVector2Array = row[1]
+	for k in range(r.size() - 1, 0, -1):
+		if r[k - 1].x >= xa and r[k].x <= xa:
+			var dx := r[k - 1].x - r[k].x
+			var t := (xa - r[k].x) / (dx if dx != 0.0 else 1.0)
+			return r[k].y + (r[k - 1].y - r[k].y) * t
+	return row[3]
+
+
+## Ramène (xa, y) à l'intérieur de la section pleine, pour qu'un feu ne déborde jamais de la caisse.
+func dans_la_tole(front: bool, xa: float, y: float) -> Vector2:
+	var tab := table_bout(front)
+	var row: Array = tab[tab.size() - 1]
+	var r: PackedVector2Array = row[1]
+	var xmax := 0.0
+	for q in r:
+		xmax = maxf(xmax, q.x)
+	var yc := clampf(y, float(row[2]) + 0.01, haut_a(row, minf(xa, xmax)) - 0.012)
+	var x := 0.0
+	for k in r.size() - 1:
+		var a := r[k]
+		var b := r[k + 1]
+		if (yc >= a.y and yc <= b.y) or (yc <= a.y and yc >= b.y):
+			var dy := b.y - a.y
+			x = a.x + (b.x - a.x) * (yc - a.y) / (dy if dy != 0.0 else 1.0)
+			break
+	return Vector2(minf(xa, maxf(0.02, x - 0.012)), yc)
+
+
+# ═══════════ Mesure : enfoncement dans la tôle (§8b) ═══════════
+
+## Profondeur (m) dont le point s'enfonce dans la coque ou dans l'habitacle ; 0 s'il est dehors.
+## Le capot (zone ouverte au-dessus de ±62 % de la demi-largeur) n'est pas compté : on y voit le moteur.
+func profondeur(x: float, y: float, z: float) -> float:
+	var xa := absf(x)
+	var pr := 0.0
+	if z < zf and z > zr:
+		var demi := demi_section(z)
+		var row := [0.0, demi, demi[0].y, demi[demi.size() - 1].y]
+		var m := marge_section(row, xa, y)
+		var sous_capot := z >= lid_lo and z <= lid_hi and xa < 0.62 * half_w(z) and y > top(z) - 0.1
+		if m > 0.0 and not sous_capot:
+			pr = m
+	if y > hb and z < zc and z > zrb:
+		var g := gz(z)
+		var dehors := x_habitacle(g, y)
+		var ty := toit_y(g, minf(xa, g.wt))
+		if y < ty - 0.001 and xa < g.wt - g.cc and y > g.y0 + 0.01:
+			pr = maxf(pr, ty - y)
+		elif y > g.y0 + 0.02 and y < g.yW and xa < dehors:
+			pr = maxf(pr, dehors - xa)
+	return pr
