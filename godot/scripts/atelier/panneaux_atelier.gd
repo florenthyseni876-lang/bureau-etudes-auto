@@ -57,6 +57,8 @@ static func comptoir(a: Atelier, zone: String) -> Panneau:
 	var g: GarageAtelier = a.garages.get(zone, a.garages["garage1"])
 	var p := Panneau.creer("Comptoir · " + g.nom, "%s · réputation %s / 100 · %d voiture(s) rendue(s)" % [Partie.heure_texte(), String.num(a.reputation, 1).replace(".", ","), int(a.stats.rendues)])
 	var c := p.corps()
+	for f: Callable in a.cartes_comptoir:
+		f.call(p, c, zone)
 	var rien := true
 	for o: Dictionary in a.ordres_de(zone):
 		var etat := str(o.get("etat", ""))
@@ -97,7 +99,7 @@ static func comptoir(a: Atelier, zone: String) -> Panneau:
 ## Accueil d'un garage où le joueur ne travaille pas : taux, clientèle, travaux (le lot carrière y proposera l'embauche).
 static func presentation_garage(a: Atelier, zone: String) -> Panneau:
 	var g: GarageAtelier = a.garages.get(zone)
-	var p := Panneau.creer(g.nom if g else zone, "Garage ouvert de 8 h à 19 h", 640.0, 460.0)
+	var p := Panneau.creer(g.nom if g else zone, "Garage ouvert de 8 h à 19 h", 760.0, 600.0)
 	var c := p.corps()
 	var clientele: Array = Catalogues.donnees("travaux").get("modeles_clients", {}).get(zone, [])
 	var km: Array = ReglesAtelier.KMR.get(zone, ReglesAtelier.KMR.garage1)
@@ -107,6 +109,8 @@ static func presentation_garage(a: Atelier, zone: String) -> Panneau:
 	if not clientele.is_empty():
 		p.texte(c, "[b]Clientèle :[/b] " + ", ".join(clientele.slice(0, 8).map(func(m: Array) -> String: return "%s %s" % [m[0], m[1]])) + ("…" if clientele.size() > 8 else ""))
 	p.texte(c, "Vous ne travaillez pas ici : les clients de ce garage sont pris en charge par son personnel.")
+	for f: Callable in a.cartes_comptoir:
+		f.call(p, c, zone)
 	p.bouton_pied("Fermer", p.fermer, true)
 	Interface.ouvrir(p)
 	return p
@@ -538,6 +542,15 @@ static func auto_garage(a: Atelier) -> Panneau:
 # ═══════════ Fiche de travail (à droite de l'écran, js/41 hudJobs) ═══════════
 
 static func fiche(a: Atelier) -> String:
+	var t := _fiche_ordres(a)
+	for f: Callable in a.textes_fiche:
+		var x := str(f.call())
+		if x != "":
+			t = (t + "\n\n" if t != "" else "") + x
+	return t
+
+
+static func _fiche_ordres(a: Atelier) -> String:
 	var lignes: Array[String] = []
 	var proche := _ordre_proche(a)
 	if not proche.is_empty() and proche.get("etat", "") == "travail":

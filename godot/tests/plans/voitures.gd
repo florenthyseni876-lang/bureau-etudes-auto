@@ -52,6 +52,9 @@ func _preparer_studio() -> void:
 	_studio.add_child(_camera)
 	_camera.make_current()
 	jeu.hud.visible = false
+	# toute l'interface (mini-carte, aides…) hors du studio
+	for c in jeu.find_children("*", "CanvasLayer", true, false):
+		(c as CanvasLayer).visible = false
 
 
 func _poser(id: String, pos: Vector3, cap: float, couleur: Color = ROUGE) -> Carrosserie:
@@ -167,7 +170,7 @@ func _plan_face() -> void:
 	for c in _studio.get_children():
 		if c is Carrosserie:
 			c.queue_free()
-	var c := _poser("golf7", Vector3.ZERO, 0.0, Color(0.78, 0.79, 0.8))
+	var c := _poser(OS.get_environment("FACE") if OS.get_environment("FACE") != "" else "golf7", Vector3.ZERO, 0.0, Color(0.78, 0.79, 0.8))
 	_camera.fov = 32.0
 	_camera.global_position = STUDIO + Vector3(2.4, 1.05, 4.2)
 	_camera.look_at(STUDIO + Vector3(0.1, 0.55, 1.2))

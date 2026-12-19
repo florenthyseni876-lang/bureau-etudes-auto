@@ -36,6 +36,7 @@ func tests() -> Array:
 		["Voiture d'un modèle : physique du catalogue", _test_voiture_modele],
 		["0-100 km/h et vitesse maxi comparés à la version web", _test_performances],
 		["Apparition d'un nouveau modèle en jeu : pire image", _test_apparition],
+		["Aucune forme d'emblème de marque", _test_emblemes],
 	]
 
 
@@ -219,7 +220,7 @@ func _test_apparition() -> Array:
 	await _images(1)
 	var p := PrechauffageVoitures.new()
 	var ids := ["xc60", "huracan", "trafic3", "spring"]
-	p.ids = LIVRAISON_1 + ids   # 16 modèles (le préchauffage des 66 prend ≈ 30 s : trop long pour le lanceur)
+	# les 66 modèles (≈ 30 s ; le lanceur accorde 10 min)
 	jeu.add_child(p)
 	var t0 := Time.get_ticks_msec()
 	var pire_pendant := 0.0
@@ -242,4 +243,25 @@ func _test_apparition() -> Array:
 		v.queue_free()
 	p.queue_free()
 	var ok := p.fini and pire < 33.0 and pire_pendant < 50.0
-	return [ok, "préchauffage de %d modèles en %.1f s (%d fils), pire image pendant le préchauffage %.1f ms ; apparition d'un modèle neuf (instanciation + 1 image) : pire %.1f ms" % [p.ids.size(), duree, p._paralleles, pire_pendant, pire]]
+	return [ok, "préchauffage de %d modèles en %.1f s (%d fils), pire image pendant le préchauffage %.1f ms ; apparition d'un modèle neuf (instanciation + 1 image) : pire %.1f ms" % [66, duree, p._paralleles, pire_pendant, pire]]
+
+
+## Règle « aucun logo » (version commerciale) : aucun modèle ne construit de forme d'emblème de marque ; tous ont le même
+## support neutre, et le générateur ne contient plus de fonction qui en dessine.
+func _test_emblemes() -> Array:
+	var source := FileAccess.get_file_as_string("res://scripts/voitures/visage.gd")
+	var fonctions: Array[String] = []
+	for nom: String in VisageVoiture.EMBLEMES_INTERDITS:
+		if source.contains("func " + nom):
+			fonctions.append(nom)
+	var autres: Array[String] = []
+	for id: String in _modeles():
+		var S: FormeCaisse = FabriqueVoitures.modele(id).S
+		if S.reperes.get("embleme", "") != "neutre":
+			autres.append(id)
+	for style: String in VisageVoiture.MARQUES.values():
+		for nom: String in VisageVoiture.EMBLEMES_INTERDITS:
+			if style == nom:
+				autres.append("style " + style)
+	var ok := fonctions.is_empty() and autres.is_empty()
+	return [ok, "%d modèles avec le support neutre ; fonctions d'emblème : %s ; écarts : %s" % [_modeles().size() - autres.size(), ", ".join(fonctions) if not fonctions.is_empty() else "aucune", ", ".join(autres) if not autres.is_empty() else "aucun"]]

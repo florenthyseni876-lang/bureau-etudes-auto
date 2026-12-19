@@ -9,20 +9,21 @@ extends RefCounted
 ##   toit_contraste : couleur du toit (« #rrggbb ») — C3, Captur, 2008
 ##   lampe.etage    : optiques sur deux étages, le feu de jour fin en haut, le phare `etage` m plus bas (C3)
 ##   jonc_vitrage   : "bas" (jonc chromé sous les vitres) ou "tour" (tout autour), même sur les populaires
+##   ceinture_montante : le bas des vitres remonte vers l'arrière (m, au bout de la vitre)
 
 const RETOUCHES := {
 	# Clio V : optiques fines et effilées qui pointent vers la calandre, jonc chromé sous les vitres
-	"clio5": {"lampe": {"xi": 0.42, "xo": 0.985, "h": 0.068, "mont": 0.065, "tour": 0.28}, "jonc_vitrage": "bas"},
+	"clio5": {"lampe": {"xi": 0.42, "xo": 0.985, "h": 0.068, "mont": 0.065, "tour": 0.28}, "jonc_vitrage": "bas", "ceinture_montante": 0.07},
 	# Golf VII : optiques rectangulaires et horizontales, calandre fine dans leur prolongement
 	"golf7": {"lampe": {"xi": 0.33, "h": 0.085, "mont": 0.0, "tour": 0.12}},
 	# 308 II : optiques très fines et étirées sur l'aile, jonc chromé tout autour des vitres
 	"p308": {"lampe": {"xi": 0.40, "xo": 0.985, "h": 0.058, "mont": 0.07, "tour": 0.27}, "jonc_vitrage": "tour"},
 	# C3 II : feu de jour fin sous le capot, phares un étage plus bas, toit blanc, feux arrière dans les ailes
-	"c3": {"lampe": {"etage": 0.09, "xi": 0.42, "xo": 0.95, "h": 0.07, "mont": 0.0, "tour": 0.08}, "toit_contraste": "#ececea", "queue": "enveloppe", "feuXi": 0.6},
+	"c3": {"lampe": {"etage": 0.09, "xi": 0.42, "xo": 0.95, "h": 0.07, "mont": 0.0, "tour": 0.08}, "toit_contraste": "#ececea", "queue": "enveloppe", "feuXi": 0.6, "ceinture_montante": 0.04},
 	"captur2": {"toit_contraste": "#141518"},
 	"p2008": {"toit_contraste": "#141518"},
 	# 208 I : grandes optiques en amande qui remontent sur l'aile
-	"p208": {"lampe": {"h": 0.09, "mont": 0.07, "tour": 0.3}},
+	"p208": {"lampe": {"h": 0.09, "mont": 0.07, "tour": 0.3}, "ceinture_montante": 0.05},
 	# Clio IV : optiques hautes en amande, calandre noire large et basse
 	"clio4": {"lampe": {"xi": 0.36, "h": 0.105, "mont": 0.04, "tour": 0.22}, "calandre": {"w": 0.5, "h": 0.06}},
 	# Sandero II : optiques hautes et droites, grande calandre chromée
@@ -54,6 +55,13 @@ static func toit(S: FormeCaisse) -> GeoVoiture:
 	var fn := func(s: float, t: float) -> Vector3:
 		var z := lerpf(za, zb, s)
 		var g := S.gz(z)
-		var x := (g.wt - g.cc * 0.2) * (2.0 * t - 1.0)
-		return Vector3(x, S.toit_y(g, absf(x)) + 0.004, z)
-	return GeoVoiture.nappe(24, 12, fn, Vector3.UP)
+		# jusqu'au bord du toit : la partie extérieure suit l'arrondi d'arête (le toit contrasté se voit de côté)
+		var x := (g.wt + 0.004) * (2.0 * t - 1.0)
+		var xc := g.wt - g.cc
+		var ax := absf(x)
+		var y := S.toit_y(g, minf(ax, g.wt)) + 0.005
+		if ax > xc:
+			var a := clampf((ax - xc) / maxf(g.cc, 0.001), 0.0, 1.0)
+			y -= g.cc * (1.0 - sqrt(maxf(0.0, 1.0 - a * a)))
+		return Vector3(x, y, z)
+	return GeoVoiture.nappe(24, 20, fn, Vector3.UP)
