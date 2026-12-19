@@ -40,6 +40,7 @@ const ACTIONS := {
 	"performances": ["Afficher les performances", [KEY_F3], [], []],
 	"carnet": ["Carnet (argent, voitures, pièces)", [KEY_TAB], [JOY_BUTTON_BACK], []],
 	"carte": ["Carte de la ville", [], [], [], [KEY_M]],
+	"carriere": ["Ma carrière (à pied)", [KEY_C], [JOY_BUTTON_B], []],
 	"onglet_suivant": ["Onglet suivant", [KEY_PAGEDOWN], [JOY_BUTTON_RIGHT_SHOULDER], []],
 	"onglet_precedent": ["Onglet précédent", [KEY_PAGEUP], [JOY_BUTTON_LEFT_SHOULDER], []],
 }
@@ -51,11 +52,11 @@ const CONTEXTES := {
 	"accelerer": "volant", "freiner": "volant", "frein_main": "volant", "vue": "volant", "klaxon": "volant",
 	"rapport_plus": "volant", "rapport_moins": "volant",
 	"courir": "pieton", "guide": "pieton", "travail_auto": "pieton",
-	"carte": "jeu",
+	"carte": "jeu", "carriere": "pieton",
 	"onglet_suivant": "panneau", "onglet_precedent": "panneau",
 }
 ## Actions que le joueur peut réattribuer dans le menu (touche principale).
-const ACTIONS_MODIFIABLES := ["avancer", "reculer", "gauche", "droite", "frein_main", "interagir", "voiture", "vue", "courir", "klaxon", "rapport_plus", "rapport_moins", "travail_auto", "guide", "carnet", "carte"]
+const ACTIONS_MODIFIABLES := ["avancer", "reculer", "gauche", "droite", "frein_main", "interagir", "voiture", "vue", "courir", "klaxon", "rapport_plus", "rapport_moins", "travail_auto", "guide", "carnet", "carte", "carriere"]
 
 var resolution := 0
 var plein_ecran := false
@@ -63,6 +64,7 @@ var qualite := 2
 var volume := 0.7
 var sensibilite := 1.0
 var aides := true
+var ambiance := 0.8           ## volume de l'ambiance de la ville (js/40x : bea.meca.ambiance), lu par jeu.ambiance
 var boite_manuelle := false   ## passages au choix du joueur (rapport_plus / rapport_moins) ; sinon boîte automatique comme le web
 var afficher_performances := false   ## compteur d'images par seconde (F3)
 var disposition := 0   ## lettres affichées : 0 = celles du clavier détecté, 1 = AZERTY, 2 = QWERTY
@@ -85,6 +87,7 @@ func charger() -> void:
 	qualite = clampi(int(cfg.get_value("affichage", "qualite", qualite)), 0, QUALITES.size() - 1)
 	afficher_performances = bool(cfg.get_value("affichage", "performances", afficher_performances))
 	volume = clampf(float(cfg.get_value("son", "volume", volume)), 0.0, 1.0)
+	ambiance = clampf(float(cfg.get_value("son", "ambiance", ambiance)), 0.0, 1.0)
 	sensibilite = clampf(float(cfg.get_value("commandes", "sensibilite", sensibilite)), 0.2, 3.0)
 	aides = bool(cfg.get_value("commandes", "aides", aides))
 	boite_manuelle = bool(cfg.get_value("commandes", "boite_manuelle", boite_manuelle))
@@ -100,6 +103,7 @@ func enregistrer() -> void:
 	cfg.set_value("affichage", "qualite", qualite)
 	cfg.set_value("affichage", "performances", afficher_performances)
 	cfg.set_value("son", "volume", volume)
+	cfg.set_value("son", "ambiance", ambiance)
 	cfg.set_value("commandes", "sensibilite", sensibilite)
 	cfg.set_value("commandes", "aides", aides)
 	cfg.set_value("commandes", "boite_manuelle", boite_manuelle)

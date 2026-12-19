@@ -171,7 +171,8 @@ func _test_panneaux() -> Array:
 ## mais un vrai conflit (même contexte) est signalé.
 func _test_touches_contexte() -> Array:
 	var sans_conflit := Reglages.conflits("klaxon").is_empty() and Reglages.conflits("guide").is_empty() \
-		and Reglages.conflits("courir").is_empty() and Reglages.conflits("rapport_plus").is_empty()
+		and Reglages.conflits("courir").is_empty() and Reglages.conflits("rapport_plus").is_empty() \
+		and Reglages.conflits("carriere").is_empty() and Reglages.conflits("vue").is_empty()
 	var avant: Dictionary = Reglages.touches.duplicate()
 	Reglages.touches["vue"] = KEY_H
 	var conflit_vu := Reglages.conflits("klaxon").has("vue")

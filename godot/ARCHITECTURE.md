@@ -173,6 +173,7 @@ identiques à `donnees/performances_web.json`, vérifié par le test « Recette 
 | `Voiture.PANNES` | catalogue des pannes ci-dessus |
 | `gmp.manuel`, `gmp.demander(±1)` | boîte séquentielle (option `Reglages.boite_manuelle`, actions `rapport_plus` Maj/RB, `rapport_moins` Ctrl/LB) ; rétrogradage refusé au-delà de la zone rouge |
 | `PhysiqueVoiture.choc_deux_voitures(a, b, n, ra, rb)` | choc entre voitures : masses, inerties de lacet, quantité de mouvement conservée ; événement `conduite:choc` |
+| `modules/circulation.gd`, `scripts/circulation/` | lot 6 : voitures de la ville et piétons (`Circulation` : `stats()`, `imposer_densite`, `poser_voiture`, `poser_pieton`, `regler_graine`, `feux`) ; événement `circulation:choc` |
 | `modules/conduite.gd` | traces de pneus (`TracesPneus`, js/40s) et lignes de vitesse / vignettage (`LignesVitesse`, js/40v) |
 | `CameraJeu.VUES`, `vue_suivante()` | poursuite vivante (champ 64→84°, recul, glisse, tremblement, secousse de choc), capot, intérieur (C) |
 | `Habitacle` (`vehicule/habitacle.gd`) | habitacle détaillé, compteurs gradués selon la fiche, `regler_eclairage` (allumé par la caméra en vue intérieure) |
@@ -260,6 +261,10 @@ Exemple réel : `modules/carnet.gd`.
 Modules branchés aujourd'hui : `carnet` (Tab), `atelier` (priorité 50 : crée l'`Atelier` et renseigne `jeu.atelier`).
 Actions par domaine : conduite `rapport_plus` / `rapport_moins` (Maj / Ctrl, RB / LB) ; atelier `travail_auto` (J),
 `guide` (H, ouvre GuideAtelier à pied ; au volant H est le klaxon).
+Autres actions : `carte` (M, touche logique, contexte « jeu »), `carriere` (C, à pied ; au volant C change de vue).
+Réglage `Reglages.ambiance` (0,8 par défaut) → `jeu.ambiance.niveau`. Horloge : `Partie.arreter_horloge(qui)` /
+`reprendre_horloge(qui)`, ou `Panneau.arrete_horloge = true` (la grande carte) : l'heure s'arrête, le moteur tourne.
+Fiche d'objectifs du HUD : sous la mini-carte (`Hud.HAUT_FICHE`).
 Chaque action déclare son contexte dans `Reglages.CONTEXTES` (« volant », « pieton », « panneau », sinon partout) :
 deux actions de contextes disjoints peuvent partager une touche ; `Reglages.conflits(action)` liste les vrais conflits
 (affichés dans le menu des touches), `Reglages.active_en(action, ctx)` dit si une action sert dans un contexte. Le carnet a un onglet « Atelier » qui ouvre

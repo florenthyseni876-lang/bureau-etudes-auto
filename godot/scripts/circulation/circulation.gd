@@ -87,9 +87,16 @@ var _pair := false
 var _pair_rendu := false
 
 
+## Tests : graine imposée à la création (flotte et apparitions reproductibles) ; −1 = hasard.
+static var graine_imposee := -1
+
+
 func _ready() -> void:
 	name = "Circulation"
-	_rng.randomize()
+	if graine_imposee >= 0:
+		_rng.seed = graine_imposee
+	else:
+		_rng.randomize()
 	_graphe_pietons()
 	_flotte = _choisir_flotte()
 	_construire_rendu()
@@ -124,6 +131,11 @@ func regler_qualite(q: int) -> void:
 func regler_nuit(n: float) -> void:
 	_nuit = n
 	_materiau_voitures.set_shader_parameter("nuit", clampf((n - 0.3) / 0.5, 0.0, 1.0))
+
+
+## Graine du hasard (tests : résultats reproductibles).
+func regler_graine(graine: int) -> void:
+	_rng.seed = graine
 
 
 ## Impose le nombre de piétons et de voitures ([] = selon la qualité et l'heure).

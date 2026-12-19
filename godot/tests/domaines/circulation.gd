@@ -3,6 +3,7 @@ extends SuiteTests
 
 
 func tests() -> Array:
+	Circulation.graine_imposee = 2026    # les jeux créés pour ces tests ont la même flotte et les mêmes apparitions
 	return [
 		["Feux : cycle de 48 s, décor animé", _test_feux],
 		["Voiture de la ville : arrêt au feu rouge, départ au vert", _test_arret_feu],
@@ -14,9 +15,13 @@ func tests() -> Array:
 
 
 ## La circulation, avec la voiture du joueur rangée dans la cour du garage (hors des rues).
+## (graine fixe : chaque test de la circulation se déroule toujours de la même façon)
 func _circ() -> Circulation:
 	jeu.voiture.placer(Vector3(-76, 0, 8), 0.0)
-	return jeu.get_node("Circulation") as Circulation
+	var c := jeu.get_node("Circulation") as Circulation
+	c.regler_graine(2026)
+	c.feux.horloge = 0.0
+	return c
 
 
 func _test_feux() -> Array:
