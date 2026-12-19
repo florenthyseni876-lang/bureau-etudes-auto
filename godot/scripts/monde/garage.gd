@@ -108,6 +108,7 @@ func _ready() -> void:
 	var garder: Array = [horloge_h, horloge_m]
 	garder.append_array(ponts)
 	Outils3D.fusionner(self, garder)
+	Partie.emettre("monde:garage_construit", {"zone": zone_id})
 	for gi: Node in find_children("*", "GeometryInstance3D", true, false):
 		if (gi as GeometryInstance3D).visibility_range_end == DISTANCE_INTERIEUR:
 			_ombres_interieur.append(gi)

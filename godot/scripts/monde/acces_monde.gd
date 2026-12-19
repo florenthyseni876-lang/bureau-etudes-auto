@@ -30,9 +30,16 @@ static func definir_porte(id: String, fonction: Callable) -> void:
 		_portes.erase(id)
 
 
+var _ponts_branches := {}       ## garages dont les ponts ont leur commande
+
+
 func _ready() -> void:
 	_portes_des_lieux()
 	_commandes_des_ponts()
+	# garages construits plus tard (régions, chargement progressif)
+	Partie.evenement.connect(func(nom: String, d: Dictionary) -> void:
+		if nom == "monde:garage_construit":
+			_commandes_des_ponts())
 
 
 func _portes_des_lieux() -> void:
@@ -73,8 +80,9 @@ func ouvrir(z: Dictionary) -> void:
 func _commandes_des_ponts() -> void:
 	for id: String in Garage.par_zone:
 		var g := Garage.de_zone(id)
-		if g == null:
+		if g == null or _ponts_branches.has(id):
 			continue
+		_ponts_branches[id] = true
 		for k in g.ponts.size():
 			var pont := g.ponts[k]
 			pont.voitures = func() -> Array[Voiture]: return jeu.voitures
