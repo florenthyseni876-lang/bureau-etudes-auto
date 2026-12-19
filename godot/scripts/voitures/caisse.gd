@@ -88,7 +88,7 @@ static func verre_lateral(S: FormeCaisse, za: float, zb: float, sg: float, ecart
 	var fn := func(s: float, t: float) -> Vector3:
 		var z := za + (zb - za) * s
 		var g := S.gz(z)
-		var y_b := S.ybw - marge
+		var y_b := S.ybw_z(z) - marge
 		var y_t := minf(S.win_top(z) + marge, S.roof_y(z) - 0.02 + marge * 0.3)
 		var y := y_b + (y_t - y_b) * t
 		return Vector3(sg * (S.x_habitacle(g, y) + ecart), y, z)
@@ -148,13 +148,14 @@ static func cadre_lateral(S: FormeCaisse, za: float, zb: float, sg: float, ecart
 	var cote := func(k: int, u: float, t: float) -> Vector3:
 		var m := marge * t
 		if k == 0:
-			return pt.call(lerpf(za, zb, u), S.ybw - m)
+			var z0 := lerpf(za, zb, u)
+			return pt.call(z0, S.ybw_z(z0) - m)
 		if k == 1:
-			return pt.call(zb - dir * m, lerpf(S.ybw, float(haut.call(zb)), u))
+			return pt.call(zb - dir * m, lerpf(S.ybw_z(zb), float(haut.call(zb)), u))
 		if k == 2:
 			var z := lerpf(zb, za, u)
 			return pt.call(z, float(haut.call(z)) + m * 0.5)
-		return pt.call(za + dir * m, lerpf(float(haut.call(za)), S.ybw, u))
+		return pt.call(za + dir * m, lerpf(float(haut.call(za)), S.ybw_z(za), u))
 	return anneau_de_cadre(cote, Vector3(sg, 0, 0), maxi(6, roundi((za - zb) / 0.06)))
 
 

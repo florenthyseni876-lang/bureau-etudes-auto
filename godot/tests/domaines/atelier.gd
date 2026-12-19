@@ -7,6 +7,14 @@ extends SuiteTests
 const REFERENCES := "res://tests/domaines/atelier_references.json"
 
 
+
+## Chaque test commence employé comme mécanicien au Garage du Coin (le lot carrière démarre sans emploi, comme le web).
+func _nouveau_jeu() -> void:
+	await super._nouveau_jeu()
+	if jeu.has_meta("carriere"):
+		(jeu.get_meta("carriere") as Carriere).embaucher("meca")
+
+
 func tests() -> Array:
 	return [
 		["Entrer au garage et lever le pont (E)", _test_pont],

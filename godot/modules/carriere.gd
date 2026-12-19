@@ -1,0 +1,41 @@
+extends ModuleDomaine
+## Module « carriere » (lot 5, js/42) : emplois, propriété du Garage du Coin, diplômes, banque. La carrière fournit
+## l'employeur de l'atelier (Atelier.fournisseur_employeur), ajoute ses cartes au comptoir des garages, ouvre les portes
+## du centre de formation et de la banque, et la touche C à pied (« Ma carrière »).
+
+
+func _init() -> void:
+	priorite = 60   # après l'atelier (50) : il doit exister pour s'y brancher
+
+
+func brancher() -> void:
+	name = "ModuleCarriere"
+	var car := Carriere.new()
+	car.name = "Carriere"
+	car.jeu = jeu
+	jeu.add_child(car)
+	jeu.set_meta("carriere", car)
+	Sauvegarde.enregistrer_section("carriere", car.ecrire, car.lire)
+	var a := jeu.atelier
+	a.fournisseur_employeur = car.employeur
+	a.textes_fiche.append(car.texte_fiche)
+	a.caisse = car.mouvement
+	a.solde_caisse = car.disponible
+	a.cartes_comptoir.append(func(p: Panneau, conteneur: Container, zone: String) -> void: PanneauxCarriere.cartes_comptoir(car, p, conteneur, zone))
+	# Partie est un autoload : ses signaux survivent à la partie, on s'en détache quand la partie se ferme
+	Partie.nouveau_jour.connect(car.nouveau_jour)
+	Partie.evenement.connect(car.sur_evenement)
+	car.tree_exiting.connect(func() -> void:
+		Partie.nouveau_jour.disconnect(car.nouveau_jour)
+		Partie.evenement.disconnect(car.sur_evenement))
+	AccesMonde.definir_porte("ecole", func(_z: Dictionary) -> void: PanneauxCarriere.ecole(car))
+	AccesMonde.definir_porte("banque", func(_z: Dictionary) -> void: PanneauxCarriere.banque(car))
+
+
+## La carrière de la partie (tests, autres domaines) : `jeu.get_meta("carriere")`.
+func _process(_delta: float) -> void:
+	if Interface.bloque_le_jeu() or jeu.mode != "pieton" or get_tree().paused:
+		return
+	# C à pied : « Ma carrière » (comme js/42 ; au volant, la même touche change de vue)
+	if Input.is_action_just_pressed("vue"):
+		PanneauxCarriere.carriere(jeu.get_meta("carriere"))

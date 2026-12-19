@@ -18,9 +18,14 @@ const VISAGES := {
 	"ferme": {"lampe": {"xi": 0.40, "xo": 0.98, "h": 0.09, "mont": 0.045, "tour": 0.2}, "calandre": {"w": 0.30, "h": 0.05, "bas": 0.07, "cadre": false, "barres": 0}, "prise": {"w": 0.64, "h": 0.12}, "drl": "ligne"},
 }
 
-## Signatures de marque (formes seulement, aucun logo). js/44b, MARQUES.
-const MARQUES := {"BMW": "haricot", "Mercedes-Benz": "etoile", "Audi": "hexa", "Peugeot": "griffe", "Renault": "renault",
-	"Dacia": "dacia", "Volkswagen": "horiz", "Škoda": "horiz", "Opel": "horiz", "Citroën": "chevrons", "Nissan": "v", "Ford": "ford"}
+## Style de face par marque : calandre et signature lumineuse SEULEMENT. Écart volontaire avec js/44b (MARQUES) : aucune
+## forme d'emblème ni de calandre déposée (losange, double chevron, « V », double haricot…) n'est dessinée — règle
+## « aucun logo » de la version commerciale. Toutes les marques ont le même support d'emblème neutre (plaque lisse).
+const MARQUES := {"BMW": "verticale", "Mercedes-Benz": "lames", "Audi": "cadre", "Peugeot": "griffe", "Renault": "c",
+	"Dacia": "y", "Volkswagen": "horiz", "Škoda": "horiz", "Opel": "horiz", "Citroën": "double_trait", "Nissan": "cadre", "Ford": "cadre"}
+
+## Formes d'emblème de marque : aucune ne doit être construite (vérifié par tests/domaines/voitures.gd).
+const EMBLEMES_INTERDITS := ["losange", "chevron", "haricot", "etoile", "hexa", "ford", "renault"]
 
 
 static func _q(a: float, b: float) -> Vector2:
@@ -209,21 +214,20 @@ static func cadre_chrome(S: FormeCaisse, o: Dictionary, c: Array, e: float) -> v
 	o.chrome.append(A.applique(S, true, A.quad(vert.call(b, d)), 1, 6, A.VERRE))
 
 
-## Double haricot : deux grandes ouvertures contiguës, cadre chromé, barres verticales.
-static func haricot(S: FormeCaisse, o: Dictionary, yt: float) -> void:
-	var hw := S.hw
-	var yb := yt - 0.125
-	for sg: float in [-1.0, 1.0]:
-		var c := [_q(sg * 0.014, yt), _q(sg * hw * 0.21, yt), _q(sg * hw * 0.185, yb), _q(sg * 0.014, yb)]
-		o.dark.append(A.applique(S, true, A.quad(c), 10, 4, A.FOND))
-		cadre_chrome(S, o, c, 0.006)
-		for k in range(1, 5):
-			var x := lerpf(sg * 0.014, sg * hw * 0.2, k / 5.0)
-			o.trim.append(A.applique(S, true, A.quad([_q(x + 0.004, yt - 0.01), _q(x - 0.004, yt - 0.01), _q(x - 0.004, yb + 0.01), _q(x + 0.004, yb + 0.01)]), 1, 4, A.BORD))
+## Calandre large à barres verticales et cadre chromé (une seule ouverture : pas de double haricot).
+static func calandre_verticale(S: FormeCaisse, o: Dictionary, yt: float) -> void:
+	var w := S.hw * 0.4
+	var yb := yt - 0.11
+	var c := [_q(-w, yt), _q(w, yt), _q(w * 0.94, yb), _q(-w * 0.94, yb)]
+	o.dark.append(A.applique(S, true, A.quad(c), 14, 4, A.FOND))
+	cadre_chrome(S, o, c, 0.006)
+	for k in range(1, 12):
+		var x := lerpf(-w * 0.95, w * 0.95, k / 12.0)
+		o.trim.append(A.applique(S, true, A.quad([_q(x + 0.004, yt - 0.01), _q(x - 0.004, yt - 0.01), _q(x - 0.004, yb + 0.01), _q(x + 0.004, yb + 0.01)]), 1, 4, A.BORD))
 
 
 ## Grande calandre large et basse à lames horizontales chromées.
-static func etoile(S: FormeCaisse, o: Dictionary, yt: float) -> void:
+static func calandre_lames(S: FormeCaisse, o: Dictionary, yt: float) -> void:
 	var w := S.hw * 0.5
 	var yb := yt - 0.115
 	var c := [_q(-w, yt), _q(w, yt), _q(w * 0.93, yb), _q(-w * 0.93, yb)]
@@ -232,22 +236,6 @@ static func etoile(S: FormeCaisse, o: Dictionary, yt: float) -> void:
 	for k in range(1, 5):
 		var y := lerpf(yt, yb, k / 5.0)
 		o.chrome.append(A.applique(S, true, A.quad([_q(-w * 0.95, y + 0.004), _q(w * 0.95, y + 0.004), _q(w * 0.95, y - 0.004), _q(-w * 0.95, y - 0.004)]), 16, 1, A.BORD))
-
-
-## Calandre hexagonale unique, cadre chromé, lames verticales.
-static func hexa(S: FormeCaisse, o: Dictionary, yt: float) -> void:
-	var rx := S.hw * 0.3
-	var ry := 0.058
-	var cy := yt - ry - 0.005
-	var fond := func(s: float, t: float) -> Vector2:
-		return Vector2(rx * s * cos(t * TAU), cy + ry * s * sin(t * TAU))
-	var cercle := func(s: float, t: float) -> Vector2:
-		return Vector2(rx * (0.9 + 0.1 * s) * cos(t * TAU), cy + ry * (0.9 + 0.1 * s) * sin(t * TAU))
-	o.dark.append(A.applique(S, true, fond, 2, 6, A.FOND))
-	o.chrome.append(A.applique(S, true, cercle, 1, 6, A.VERRE))
-	for k in range(-4, 5):
-		var x := rx * k / 5.0
-		o.trim.append(A.applique(S, true, A.quad([_q(x + 0.004, cy + ry * 0.8), _q(x - 0.004, cy + ry * 0.8), _q(x - 0.004, cy - ry * 0.8), _q(x + 0.004, cy - ry * 0.8)]), 1, 4, A.BORD))
 
 
 ## Griffes : trois traits lumineux obliques sous chaque optique.
@@ -284,17 +272,12 @@ static func crocs(S: FormeCaisse, o: Dictionary, c: Array, sg: float) -> void:
 		o.head.append(A.applique(S, true, A.quad([_q(x, yb - 0.006), _q(x + sg * 0.016, yb - 0.006), _q(x + sg * 0.012, yb - h), _q(x - sg * 0.004, yb - h)]), 1, 5, A.SAILLIE))
 
 
-## Support d'emblème en losange, en relief (la forme seule, sans logo).
-static func losange(S: FormeCaisse, o: Dictionary, y: float) -> void:
-	var r := 0.065
-	var f := func(m: float, rel: float) -> GeoVoiture:
-		var fn := func(s2: float, t: float) -> Vector2:
-			var a := s2 * TAU
-			var k := 1.0 / (absf(cos(a)) + absf(sin(a)))
-			return Vector2(cos(a) * k * (r + m) * t * 0.82, y + sin(a) * k * (r + m) * t)
-		return A.applique(S, true, fn, 16, 2, rel)
-	o.dark.append(f.call(0.012, A.VERRE))
-	o.chrome.append(f.call(0.0, A.SAILLIE + 0.006))
+## Support d'emblème NEUTRE, identique pour toutes les marques : petite plaque rectangulaire lisse, sans aucun motif.
+static func support_neutre(S: FormeCaisse, o: Dictionary, y: float) -> void:
+	var c := [_q(-0.055, y + 0.022), _q(0.055, y + 0.022), _q(0.055, y - 0.022), _q(-0.055, y - 0.022)]
+	o.dark.append(A.applique(S, true, A.quad(A.elargi(c, 0.006)), 4, 2, A.VERRE))
+	o.chrome.append(A.applique(S, true, A.quad(c), 4, 2, A.SAILLIE + 0.006))
+	S.reperes["embleme"] = "neutre"
 
 
 static func _avec_calandre(v: Dictionary, g: Dictionary) -> Dictionary:
@@ -305,40 +288,36 @@ static func _avec_calandre(v: Dictionary, g: Dictionary) -> Dictionary:
 	return vv
 
 
-## Faces de marque sans logo : forme de la calandre et signature lumineuse ; vrai si la marque dessine sa calandre.
+## Faces de marque sans logo : forme de la calandre et signature lumineuse ; vrai si le style dessine sa calandre.
 static func face_de_marque(S: FormeCaisse, o: Dictionary, v: Dictionary, yh: float, marque: String, cotes: Array) -> bool:
 	var hw := S.hw
-	if marque == "renault":
+	if marque == "c":
+		# calandre basse et horizontale (signature en C dans les optiques : c_lumineux)
 		calandre(S, o, _avec_calandre(v, {"w": 0.44, "h": 0.055, "bas": 0.07, "cadre": false, "barres": 2, "evase": 0.96}), yh)
-		losange(S, o, yh - 0.04)
 		return true
-	if marque == "dacia":
+	if marque == "y":
+		# barre chromée horizontale jusqu'aux optiques, Y lumineux dans chaque optique (signature lumineuse)
 		calandre(S, o, _avec_calandre(v, {"w": 0.42, "h": 0.075, "bas": 0.06, "cadre": false, "barres": 0}), yh)
 		var xo := absf(cotes[0][0].x)
 		o.chrome.append(A.applique(S, true, A.quad([_q(-xo, yh - 0.034), _q(xo, yh - 0.034), _q(xo, yh - 0.05), _q(-xo, yh - 0.05)]), 30, 1, A.VERRE + 0.01))
 		for c: Array in cotes:
 			A.y_lumineux(S, o.head, true, c, A.SAILLIE)
 		return true
-	if marque == "chevrons":
+	if marque == "double_trait":
+		# deux traits chromés horizontaux qui relient les feux de jour (droits : pas de chevrons)
 		calandre(S, o, _avec_calandre(v, {"w": 0.40, "h": 0.06, "barres": 0}), yh)
 		var xo := absf(cotes[0][1].x) * 0.98
 		for k in 2:
 			var y0 := yh - 0.012 - k * 0.03
-			A.trait_sur_face(S, o.chrome, true, _q(-xo, y0), _q(0, y0 + 0.03), 0.016, A.VERRE + 0.012)
-			A.trait_sur_face(S, o.chrome, true, _q(0, y0 + 0.03), _q(xo, y0), 0.016, A.VERRE + 0.012)
+			A.trait_sur_face(S, o.chrome, true, _q(-xo, y0), _q(xo, y0), 0.012, A.VERRE + 0.012)
 		return true
-	if marque == "v":
-		calandre(S, o, _avec_calandre(v, {"w": 0.42, "h": 0.12, "barres": 4, "evase": 0.6}), yh)
-		var w := minf(hw * 0.42, hw * float(v.lampe.xi) - 0.035)
-		A.trait_sur_face(S, o.chrome, true, _q(-w - 0.01, yh - 0.005), _q(0, yh - 0.15), 0.02, A.VERRE + 0.01)
-		A.trait_sur_face(S, o.chrome, true, _q(0, yh - 0.15), _q(w + 0.01, yh - 0.005), 0.02, A.VERRE + 0.01)
-		return true
-	if marque == "ford":
+	if marque == "cadre":
+		# grande calandre trapézoïdale cerclée de chrome
 		var w := minf(hw * 0.44, hw * float(v.lampe.xi) - 0.035)
 		var yt := yh - 0.012
 		var yb := yt - 0.12
-		calandre(S, o, _avec_calandre(v, {"w": 0.44, "h": 0.12, "barres": 3, "evase": 1.18}), yh)
-		cadre_chrome(S, o, [_q(-w, yt), _q(w, yt), _q(w * 1.18, yb), _q(-w * 1.18, yb)], 0.006)
+		calandre(S, o, _avec_calandre(v, {"w": 0.44, "h": 0.12, "barres": 3, "evase": 1.1}), yh)
+		cadre_chrome(S, o, [_q(-w, yt), _q(w, yt), _q(w * 1.1, yb), _q(-w * 1.1, yb)], 0.006)
 		return true
 	return false
 
@@ -358,12 +337,10 @@ static func visage(S: FormeCaisse, o: Dictionary) -> Vector3:
 	feux_de_jour(S, o, v, cotes[0], 1.0)
 	feux_de_jour(S, o, v, cotes[1], -1.0)
 	var marque := str(S.sh.get("marque", MARQUES.get(str(S.car.get("mk", "")), "")))
-	if marque == "haricot":
-		haricot(S, o, yh - 0.01)
-	elif marque == "etoile":
-		etoile(S, o, yh - 0.01)
-	elif marque == "hexa":
-		hexa(S, o, yh - 0.01)
+	if marque == "verticale":
+		calandre_verticale(S, o, yh - 0.01)
+	elif marque == "lames":
+		calandre_lames(S, o, yh - 0.01)
 	elif not face_de_marque(S, o, v, yh, marque, cotes):
 		calandre(S, o, v, yh)
 	for k in 2:
@@ -372,7 +349,7 @@ static func visage(S: FormeCaisse, o: Dictionary) -> Vector3:
 			crocs(S, o, cotes[k], sg)
 		elif marque == "griffe":
 			griffes(S, o, cotes[k], sg)
-		elif marque == "c" or marque == "renault":
+		elif marque == "c":
 			c_lumineux(S, o, cotes[k], sg)
 	var xo := S.hw * float(lampe.xo)
 	if S.sh.get("joncNoir", false):
@@ -385,8 +362,7 @@ static func visage(S: FormeCaisse, o: Dictionary) -> Vector3:
 		var y := yh - 0.01 - 0.035
 		var l := xo * 0.92
 		o.chrome.append(A.applique(S, true, A.quad([_q(-l, y + 0.005), _q(l, y + 0.005), _q(l, y - 0.005), _q(-l, y - 0.005)]), 30, 1, A.VERRE + 0.01))
-	if str(S.sh.get("embleme", "")) == "losange" and marque != "renault":
-		losange(S, o, yh - 0.01 - float(cal.h) * 0.5)
+	support_neutre(S, o, yh - 0.035)
 	jupe(S, o, true, S.gc + 0.1, 0.1)
 	prise_d_air(S, o, v)
 	var c: Array = cotes[0]

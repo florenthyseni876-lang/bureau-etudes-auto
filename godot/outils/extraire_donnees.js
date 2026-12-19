@@ -137,13 +137,17 @@ function ecrire(nom, source, donnees) {
   ecrire('tuning', 'js/58-meca-tuning.js (MWTUNE)', d.tuning);
   ecrire('performances_web', 'js/40p-meca-physique.js et js/40m (MWPHYS.performances(MWPHYS.specModele(id)) : recette de la conduite)', { performances: d.performances });
   ecrire('boites', 'js/07c-boites.js (MWBOX.specOf : famille, nom, code, huile)', { boites: d.boites });
-  ecrire('emplois', 'js/42-meca-carriere.js (EMP, COMPS, DIPL, GRADES, PROMO, ING_REQ)', {
+  ecrire('emplois', 'js/42-meca-carriere.js (EMP, COMPS, DIPL, GRADES, PROMO, ING_REQ, OWN, FOUND, BANK, LOAN_STEPS)', {
     emplois: litteral('42-meca-carriere.js', 'EMP'),
     competences: litteral('42-meca-carriere.js', 'COMPS'),
     diplomes: litteral('42-meca-carriere.js', 'DIPL'),
     grades_ingenieur: litteral('42-meca-carriere.js', 'GRADES'),
     promotion: litteral('42-meca-carriere.js', 'PROMO'),
     ingenieur_requis: litteral('42-meca-carriere.js', 'ING_REQ'),
+    reprise_garage: litteral('42-meca-carriere.js', 'OWN'),
+    fondation: litteral('42-meca-carriere.js', 'FOUND'),
+    qcm: litteral('42-meca-carriere.js', 'BANK'),
+    prets: litteral('42-meca-carriere.js', 'LOAN_STEPS'),
   });
   ecrire('stock', 'js/59-meca-stock.js (CAP, NIV, NOM, FRAIS)', {
     capacites: litteral('59-meca-stock.js', 'CAP'),

@@ -38,6 +38,14 @@ var fournisseur_employeur: Callable   ## lot carrière : Callable() → employeu
 var garages := {}                     ## id → GarageAtelier
 var familles_gestes: Array = [GestesVidange]
 var arrivees_automatiques := true
+## Caisse professionnelle (js/57 MWS.biz) : le compte du garage quand on travaille dans le sien (lot carrière), sinon votre
+## argent. `caisse.call(dx, motif)` crédite (dx > 0) ou débite ; `solde_caisse.call()` → disponible.
+var caisse: Callable
+var solde_caisse: Callable
+## Lignes ajoutées en bas de la fiche à l'écran par d'autres domaines (carrière : objectif) : Callable() → String.
+var textes_fiche: Array[Callable] = []
+## Cartes ajoutées au comptoir d'un garage par d'autres domaines (carrière : embauche, poste…) : Callable(panneau, conteneur, zone).
+var cartes_comptoir: Array[Callable] = []
 var essai: EssaiRoute                 ## essai sur route (lot 4c)
 
 var _gestes := {}                     ## ordre.id → Array de GestesTravail (une instance par famille)
@@ -220,6 +228,20 @@ func enregistrer_gestes(famille: GDScript) -> void:
 # ═══════════ Temps ═══════════
 
 ## Minutes absolues (jour × 1440 + minute).
+func mouvement(dx: float, motif: String) -> void:
+	if caisse.is_valid():
+		caisse.call(dx, motif)
+	elif dx > 0.0:
+		Partie.gagner(dx)
+	else:
+		Partie.argent += dx
+		Partie.argent_change.emit(Partie.argent)
+
+
+func disponible() -> float:
+	return float(solde_caisse.call()) if solde_caisse.is_valid() else Partie.argent
+
+
 func t_abs() -> float:
 	return Partie.jour * 1440.0 + Partie.minute
 
@@ -248,6 +270,12 @@ func employeur() -> Dictionary:
 	var m := Catalogues.emploi("meca")
 	return {"id": "meca", "nom": str(m.get("nom", "Mécanicien")), "lieu": "Garage du Coin", "zone": "garage1", "part": float(m.get("part", 0.55)),
 		"paie": str(m.get("paie", "tache")), "niveauxAutorises": int(m.get("niv", 4)), "net": false}
+
+
+## Garage de l'emploi actuel, ou "" sans emploi dans un garage (pas de clients).
+func zone_emploi() -> String:
+	var z: Variant = employeur().get("zone")
+	return str(z) if z != null else ""
 
 
 func zone_travail() -> String:
@@ -642,7 +670,7 @@ func rendre(o: Dictionary = {}) -> Dictionary:
 		ajouter_xp(k, float(ev.comp[k]))
 	var total := ReglesAtelier.r2(float(job.pay) + rembourse)
 	if total > 0.0:
-		Partie.gagner(total)
+		mouvement(total, "Voiture rendue : %s" % nom_voiture(o))
 	stats.rendues = int(stats.rendues) + 1
 	stats.note = int(stats.note) + int(ev.note)
 	stats.gain = ReglesAtelier.r2(float(stats.gain) + total)
@@ -772,7 +800,15 @@ func _minute() -> void:
 			Interface.notifier("%s a repris sa %s : trop d'attente. Votre réputation en souffre." % [o.client, nom_voiture(o)], "alerte")
 			Partie.emettre("atelier:client_parti", {"ordre": o, "raison": "attente"})
 			_faire_partir(o)
-	if not arrivees_automatiques:
+	# js/41 onMinute : quand on travaille dans un autre garage, les voitures de l'ancien repartent avec leur client
+	# (sans emploi, on peut encore finir les voitures présentes ; il n'en arrive plus de nouvelles)
+	var ze := zone_emploi()
+	for o: Dictionary in ordres.duplicate():
+		if ze != "" and o.get("etat", "") != "depart" and str(o.zone) != ze and not o.has("staff"):
+			_faire_partir(o)
+	if ze == "":
+		file.clear()
+	if not arrivees_automatiques or ze == "":
 		return
 	# file d'attente à l'accueil : les clients patientent, repartent si l'attente dure trop
 	for w: Dictionary in file.duplicate():
@@ -1069,8 +1105,9 @@ func acheter_piece(id: String) -> String:
 	var prix := float(Catalogues.piece(id).prix)
 	if inventaire.plein():
 		return "Inventaire plein."
-	if not Partie.depenser(prix):
+	if disponible() < prix:
 		return "Pas assez d'argent."
+	mouvement(-prix, str(Catalogues.piece(id).nom))
 	inventaire.ajouter({"k": "neuve", "id": id, "src": "achat", "paye": prix})
 	return ""
 
@@ -1079,8 +1116,9 @@ func acheter_outil(k: String) -> String:
 	var o: Dictionary = ReglesAtelier.outils_catalogue().get(k, {})
 	if o.is_empty() or inventaire.a_outil(k):
 		return "Vous l'avez déjà."
-	if not Partie.depenser(float(o.prix)):
+	if disponible() < float(o.prix):
 		return "Pas assez d'argent."
+	mouvement(-float(o.prix), str(o.nom))
 	inventaire.outils[k] = 1
 	return ""
 
@@ -1094,7 +1132,7 @@ func vendre_ferraille() -> float:
 			t += InventaireAtelier.valeur_ferraille(it)
 			inventaire.retirer(i)
 	if t > 0.0:
-		Partie.gagner(t)
+		mouvement(t, "Ferraille")
 	return t
 
 
@@ -1107,8 +1145,8 @@ func payeur(zone: String) -> String:
 
 
 func commander(zone: String, panier: Dictionary, mode: String) -> Dictionary:
-	return stock.commander(zone, panier, mode, payeur(zone), t_abs(), func() -> float: return Partie.argent,
-		func(m: float, _motif: String) -> void: Partie.depenser(m))
+	return stock.commander(zone, panier, mode, payeur(zone), t_abs(), disponible,
+		func(m: float, motif: String) -> void: mouvement(-m, motif))
 
 
 ## Nouveau jour : l'employeur réapprovisionne les pièces courantes (js/59 matin).
