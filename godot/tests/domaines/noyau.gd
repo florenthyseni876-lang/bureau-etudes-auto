@@ -10,6 +10,7 @@ func tests() -> Array:
 		["Catalogues de données (version web)", _test_catalogues],
 		["Panneaux : carnet, onglets, clavier, Échap", _test_panneaux],
 		["Touches par contexte : H guide à pied, klaxon au volant", _test_touches_contexte],
+		["Horloge arrêtée par un panneau (grande carte), moteur actif", _test_horloge_arretee],
 	]
 
 
@@ -198,3 +199,25 @@ func _test_touches_contexte() -> Array:
 	var ok := sans_conflit and conflit_vu and au_volant and klaxonne and not panneau_volant and a_pied and guide_ouvert
 	return [ok, "conflits annoncés pour H / Maj partagés entre contextes : %s ; conflit réel (vue sur H) signalé : %s ; au volant H klaxonne : %s, ouvre un panneau : %s ; à pied H ouvre le guide : %s" % [
 		not sans_conflit, conflit_vu, klaxonne, panneau_volant, guide_ouvert]]
+
+
+## Panneau.arrete_horloge (grande carte, comme le web) : l'heure ne tourne plus, mais le moteur continue (les images
+## et la physique avancent, les tests aussi) ; elle repart à la fermeture. Action « carte » : M, sans conflit.
+func _test_horloge_arretee() -> Array:
+	Partie.temps_fige = false
+	var p := Panneau.creer("Essai", "")
+	p.arrete_horloge = true
+	Interface.ouvrir(p)
+	var m0 := Partie.minute
+	var f0 := Engine.get_physics_frames()
+	await _images(60)
+	var arretee := absf(Partie.minute - m0) < 0.001
+	var moteur := Engine.get_physics_frames() - f0 >= 50
+	Interface.fermer_tout()
+	await _images(30)
+	var repart := Partie.minute > m0
+	var lettre := Reglages.nom_touche("carte")
+	var sans_conflit := Reglages.conflits("carte").is_empty()
+	var ok := arretee and moteur and repart and lettre == "M" and sans_conflit
+	return [ok, "heure figée pendant le panneau : %s ; moteur actif (%d images physiques) : %s ; repart à la fermeture : %s ; carte : « %s », sans conflit : %s" % [
+		arretee, Engine.get_physics_frames() - f0, moteur, repart, lettre, sans_conflit]]
