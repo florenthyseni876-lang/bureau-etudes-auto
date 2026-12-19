@@ -1,5 +1,5 @@
 {
- "_source": "js/42-meca-carriere.js (EMP, COMPS, DIPL, GRADES, PROMO, ING_REQ)",
+ "_source": "js/42-meca-carriere.js (EMP, COMPS, DIPL, GRADES, PROMO, ING_REQ, OWN, FOUND, BANK, LOAN_STEPS)",
  "_extrait_par": "godot/outils/extraire_donnees.js (ne pas modifier à la main : relancer le script)",
  "emplois": {
   "aucun": {
@@ -273,5 +273,394 @@
   "niv": {
    "moteur": 4
   }
- }
+ },
+ "reprise_garage": {
+  "prix": 1300,
+  "reserve": 500,
+  "req": {
+   "rep": 25,
+   "niv": {
+    "entretien": 4,
+    "moteur": 3
+   }
+  }
+ },
+ "fondation": {
+  "capital": 48000,
+  "rep": 60,
+  "niv": {
+   "moteur": 7
+  },
+  "investBase": 3000000,
+  "fac": 2
+ },
+ "qcm": [
+  [
+   "Que mesure un couple exprimé en newton-mètres (Nm) ?",
+   "La force de rotation disponible sur l'arbre moteur",
+   "La vitesse maximale du moteur",
+   "La consommation de carburant",
+   "La température de l'huile"
+  ],
+  [
+   "Dans un moteur à quatre temps, quel est l'ordre des temps ?",
+   "Admission, compression, combustion-détente, échappement",
+   "Admission, échappement, compression, détente",
+   "Compression, admission, détente, échappement",
+   "Échappement, admission, détente, compression"
+  ],
+  [
+   "Quel est le rôle du filtre à huile ?",
+   "Retenir les impuretés et les particules métalliques en circulation",
+   "Refroidir l'huile",
+   "Augmenter la pression d'huile",
+   "Mesurer le niveau d'huile"
+  ],
+  [
+   "Que remplace-t-on systématiquement avec l'huile lors d'une vidange ?",
+   "Le filtre à huile et le joint du bouchon de vidange",
+   "Les bougies",
+   "Le liquide de refroidissement",
+   "Les plaquettes de frein"
+  ],
+  [
+   "Pourquoi remplace-t-on le liquide de frein tous les deux ans environ ?",
+   "Il absorbe l'humidité et son point d'ébullition baisse",
+   "Il devient de l'huile",
+   "Il perd sa couleur",
+   "Il bouche les durites"
+  ],
+  [
+   "Un bruit de frottement métallique au freinage indique le plus souvent :",
+   "Des plaquettes usées jusqu'au support métallique",
+   "Un manque d'huile moteur",
+   "Une batterie faible",
+   "Un filtre à air colmaté"
+  ],
+  [
+   "Le voyant rouge de pression d'huile s'allume en roulant. Que faire ?",
+   "S'arrêter immédiatement et couper le moteur",
+   "Continuer jusqu'au prochain garage",
+   "Ajouter du liquide de refroidissement",
+   "Accélérer pour refroidir"
+  ],
+  [
+   "À quoi sert la courroie de distribution ?",
+   "À synchroniser le vilebrequin et l'arbre à cames",
+   "À entraîner l'alternateur",
+   "À transmettre la puissance aux roues",
+   "À alimenter l'injection"
+  ],
+  [
+   "Que risque un moteur à interférence si la courroie de distribution casse ?",
+   "Les pistons percutent les soupapes : casse moteur",
+   "Il tourne simplement plus doucement",
+   "Seul le démarreur est touché",
+   "Rien, on peut repartir"
+  ],
+  [
+   "Quel est le rôle d'une bougie d'allumage sur un moteur à essence ?",
+   "Enflammer le mélange air-carburant par une étincelle",
+   "Préchauffer le gazole",
+   "Filtrer l'air",
+   "Refroidir le piston"
+  ],
+  [
+   "Dans un moteur diesel, le gazole s'enflamme grâce :",
+   "À la forte température de l'air comprimé",
+   "À une étincelle de bougie",
+   "Au démarreur",
+   "Au turbo"
+  ],
+  [
+   "Quelle tension affiche une batterie 12 V en bon état, moteur à l'arrêt ?",
+   "Environ 12,6 V",
+   "Environ 9 V",
+   "Environ 15 V",
+   "Environ 6 V"
+  ],
+  [
+   "Moteur tournant, quelle tension doit fournir l'alternateur ?",
+   "Environ 13,8 à 14,5 V",
+   "Environ 8 V",
+   "Moins de 11 V",
+   "Environ 20 V"
+  ],
+  [
+   "À quoi sert la sonde lambda ?",
+   "À mesurer l'oxygène des gaz d'échappement pour corriger le dosage",
+   "À mesurer la température d'eau",
+   "À mesurer la pression d'huile",
+   "À détecter l'usure des plaquettes"
+  ],
+  [
+   "Un mélange « pauvre » contient :",
+   "Trop d'air par rapport au carburant",
+   "Trop de carburant",
+   "Trop d'huile",
+   "Pas d'air du tout"
+  ],
+  [
+   "Quel est le rapport stœchiométrique d'un moteur à essence ?",
+   "Environ 14,7 kg d'air pour 1 kg d'essence",
+   "Environ 5 kg d'air pour 1 kg d'essence",
+   "Environ 30 kg d'air pour 1 kg d'essence",
+   "1 kg d'air pour 1 kg d'essence"
+  ],
+  [
+   "Que fait un pot catalytique ?",
+   "Il transforme le CO, les HC et les NOx en CO2, eau et azote",
+   "Il réduit uniquement le bruit",
+   "Il refroidit les gaz",
+   "Il augmente la puissance"
+  ],
+  [
+   "À quoi sert un turbocompresseur ?",
+   "À comprimer l'air d'admission grâce aux gaz d'échappement",
+   "À refroidir l'huile",
+   "À filtrer le carburant",
+   "À entraîner la pompe à eau"
+  ],
+  [
+   "Pourquoi un échangeur (intercooler) est-il placé après le turbo ?",
+   "Pour refroidir l'air comprimé et en augmenter la densité",
+   "Pour chauffer l'habitacle",
+   "Pour filtrer l'air",
+   "Pour produire de l'électricité"
+  ],
+  [
+   "Où trouve-t-on la pression de gonflage recommandée ?",
+   "Sur l'étiquette du montant de porte ou dans le carnet d'entretien",
+   "Sur la plaque d'immatriculation",
+   "Sur la batterie",
+   "Sur le filtre à air"
+  ],
+  [
+   "Quelle est la profondeur minimale légale des sculptures d'un pneu en France ?",
+   "1,6 mm",
+   "0,5 mm",
+   "3 mm",
+   "5 mm"
+  ],
+  [
+   "Un parallélisme déréglé provoque surtout :",
+   "Une usure irrégulière des pneus et une direction imprécise",
+   "Une surchauffe moteur",
+   "Une perte de puissance",
+   "De la fumée blanche"
+  ],
+  [
+   "Quel est le rôle d'un amortisseur ?",
+   "Freiner les oscillations du ressort pour garder le contact pneu-sol",
+   "Porter le poids du véhicule",
+   "Freiner la voiture",
+   "Assurer la direction"
+  ],
+  [
+   "Un ronflement qui augmente avec la vitesse et change dans les virages évoque :",
+   "Un roulement de roue usé",
+   "Une courroie détendue",
+   "Un filtre à air bouché",
+   "Une bougie encrassée"
+  ],
+  [
+   "À quoi sert l'embrayage ?",
+   "À désolidariser temporairement le moteur de la boîte de vitesses",
+   "À refroidir la boîte",
+   "À multiplier le couple",
+   "À lubrifier la boîte"
+  ],
+  [
+   "Le régime moteur monte mais la voiture n'accélère pas : quelle panne ?",
+   "Un disque d'embrayage usé qui patine",
+   "Une batterie faible",
+   "Des injecteurs encrassés",
+   "Un radiateur bouché"
+  ],
+  [
+   "Que permet le différentiel ?",
+   "Aux roues motrices de tourner à des vitesses différentes dans un virage",
+   "De changer de rapport",
+   "De freiner",
+   "De refroidir la boîte"
+  ],
+  [
+   "Un claquement en braquant à fond sous accélération évoque :",
+   "Un joint de cardan de transmission usé",
+   "Des plaquettes usées",
+   "Une sonde lambda défaillante",
+   "Un alternateur fatigué"
+  ],
+  [
+   "À quoi sert le liquide de refroidissement ?",
+   "À évacuer la chaleur du moteur et à éviter le gel",
+   "À lubrifier les pistons",
+   "À nettoyer l'injection",
+   "À alimenter la direction assistée"
+  ],
+  [
+   "Un thermostat bloqué en position fermée provoque :",
+   "Une surchauffe du moteur",
+   "Un moteur qui ne chauffe jamais",
+   "Une batterie vide",
+   "Un claquement de soupapes"
+  ],
+  [
+   "Quand peut-on ouvrir le bouchon du vase d'expansion ?",
+   "Moteur froid, pour éviter les projections de liquide brûlant",
+   "Moteur chaud à plein régime",
+   "Jamais",
+   "Pendant la conduite"
+  ],
+  [
+   "Un voyant moteur orange allumé fixe signale :",
+   "Un défaut du système d'injection ou de dépollution à diagnostiquer",
+   "Un plein de carburant à faire",
+   "Une ceinture non bouclée",
+   "Un pneu à gonfler"
+  ],
+  [
+   "À quoi sert la prise de diagnostic (OBD) ?",
+   "À lire les codes défaut du calculateur avec une valise",
+   "À recharger la batterie",
+   "À gonfler les pneus",
+   "À régler les phares"
+  ],
+  [
+   "Un code défaut P0300 correspond à :",
+   "Des ratés d'allumage multiples",
+   "Une panne de climatisation",
+   "Un défaut d'ABS",
+   "Une pression de pneu basse"
+  ],
+  [
+   "Quel est le rôle de l'ABS ?",
+   "Éviter le blocage des roues au freinage pour garder la direction",
+   "Augmenter la puissance",
+   "Réduire la consommation",
+   "Chauffer les freins"
+  ],
+  [
+   "Des vibrations dans la pédale et le volant au freinage évoquent :",
+   "Des disques de frein voilés",
+   "Un filtre d'habitacle sale",
+   "Une courroie détendue",
+   "Un alternateur défaillant"
+  ],
+  [
+   "La purge du circuit de freinage est nécessaire après :",
+   "Un remplacement du liquide ou une ouverture du circuit",
+   "Un changement d'ampoule",
+   "Un remplacement de filtre à air",
+   "Un changement de balais d'essuie-glace"
+  ],
+  [
+   "Une pédale de frein spongieuse indique généralement :",
+   "De l'air dans le circuit hydraulique",
+   "Des plaquettes neuves",
+   "Des pneus trop gonflés",
+   "Un alternateur défaillant"
+  ],
+  [
+   "Que protège le filtre à air ?",
+   "Le moteur contre les poussières aspirées",
+   "La boîte de vitesses",
+   "Le circuit de frein",
+   "La batterie"
+  ],
+  [
+   "À quoi sert le filtre à particules (FAP) d'un diesel ?",
+   "À piéger les suies, qui sont brûlées lors des régénérations",
+   "À chauffer l'habitacle",
+   "À augmenter la pression du turbo",
+   "À filtrer l'eau du gazole"
+  ],
+  [
+   "Des injecteurs encrassés provoquent typiquement :",
+   "Un ralenti instable et une consommation en hausse",
+   "Des pneus usés",
+   "Un freinage allongé",
+   "Un bruit de portière"
+  ],
+  [
+   "Comment serre-t-on les écrous de roue ?",
+   "En étoile, à la clé dynamométrique, au couple prescrit",
+   "À la visseuse à fond, dans l'ordre circulaire",
+   "À la main, sans outil",
+   "Un seul écrou suffit sur les quatre"
+  ],
+  [
+   "Avant de travailler sous une voiture sur un pont élévateur, il faut :",
+   "Vérifier que les bras sont bien positionnés et le pont verrouillé",
+   "Laisser le moteur tourner",
+   "Retirer les cales",
+   "Faire le plein"
+  ],
+  [
+   "Peut-on travailler sous une voiture soutenue seulement par un cric ?",
+   "Non : il faut des chandelles de sécurité",
+   "Oui, pour les petits travaux",
+   "Oui, si le frein à main est serré",
+   "Oui, si le cric est neuf"
+  ],
+  [
+   "Dans une huile 5W-30, que représente le « 5W » ?",
+   "La viscosité à froid (fluidité au démarrage)",
+   "La viscosité à chaud",
+   "La quantité d'huile",
+   "La température d'ébullition"
+  ],
+  [
+   "Que représente la cylindrée d'un moteur ?",
+   "Le volume balayé par les pistons dans les cylindres",
+   "La puissance maximale",
+   "Le poids du moteur",
+   "La contenance du réservoir"
+  ],
+  [
+   "Que décrit le rapport volumétrique de compression ?",
+   "Le rapport entre le volume maximal et minimal du cylindre",
+   "La pression de l'huile",
+   "Le rapport entre puissance et poids",
+   "Le nombre de soupapes par cylindre"
+  ],
+  [
+   "Un voyant de batterie allumé en roulant signale souvent :",
+   "Un défaut de charge : alternateur ou courroie d'accessoires",
+   "Un plein de lave-glace",
+   "Une porte mal fermée",
+   "Un pneu crevé"
+  ],
+  [
+   "À quoi sert une barre stabilisatrice ?",
+   "À limiter le roulis dans les virages",
+   "À freiner la voiture",
+   "À refroidir le moteur",
+   "À amplifier la direction"
+  ],
+  [
+   "Le moteur cale à froid mais tourne bien à chaud. Quelle piste vérifier en premier ?",
+   "La sonde de température ou le ralenti (papillon encrassé)",
+   "Les plaquettes",
+   "Les amortisseurs",
+   "La pression des pneus"
+  ],
+  [
+   "Que se passe-t-il si l'on mélange du gazole dans un réservoir d'essence ?",
+   "Le moteur s'étouffe, il faut vidanger le réservoir",
+   "La puissance augmente",
+   "Rien de particulier",
+   "Le catalyseur se nettoie"
+  ]
+ ],
+ "prets": [
+  1000,
+  3000,
+  10000,
+  30000,
+  100000,
+  300000,
+  1000000,
+  3000000
+ ]
 }

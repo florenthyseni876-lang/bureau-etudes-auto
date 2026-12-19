@@ -1,0 +1,320 @@
+extends SuiteTests
+## Tests du domaine « carriere » (lot 5) : postes, paie, prêts, journées (paie à la semaine, loyer, prêts, stage),
+## société du garage (salaire, dividendes, impôt) identiques à la version web (tests/domaines/carriere_references.json,
+## produit par carriere_references.js depuis le jeu web) ; parcours en jeu : apprenti au comptoir, promotion,
+## entretien d'embauche chez Ventoux, reprise du Garage du Coin et cumul avec un emploi ailleurs, diplôme, sauvegarde.
+
+const REFERENCES := "res://tests/domaines/carriere_references.json"
+
+var _refs := {}
+
+
+func tests() -> Array:
+	return [
+		["Postes, rémunération comparée et paie par voiture = web", _test_postes],
+		["Prêts : plafonds, totaux et mensualités = web", _test_prets],
+		["Quinze jours : paie à la semaine, prêt, stage = web", _test_jours],
+		["Société du garage : salaire, dividendes, impôt = web", _test_societe],
+		["Parcours : apprenti au comptoir, clients, promotion", _test_apprenti],
+		["Entretien d'embauche chez Ventoux (QCM), clients du nouveau garage", _test_ventoux],
+		["Reprise du Garage du Coin, compte du garage, cumul avec un emploi ailleurs", _test_patron],
+		["Centre de formation : CAP par examen, stage ; sauvegarde de la carrière", _test_ecole],
+	]
+
+
+func _ref(cle: String) -> Variant:
+	if _refs.is_empty():
+		_refs = JSON.parse_string(FileAccess.get_file_as_string(REFERENCES))
+	return _refs.get(cle)
+
+
+static func _egal(a: float, b: float, tol: float = 0.005) -> bool:
+	return absf(a - b) <= tol
+
+
+func _car() -> Carriere:
+	return jeu.get_meta("carriere")
+
+
+func _panneau() -> Panneau:
+	return Interface.panneau_actif() as Panneau
+
+
+## Répond au QCM affiché : bonnes réponses (ou toutes fausses).
+func _repondre_qcm(juste: bool) -> int:
+	var n := 0
+	while Qcm.courant != null and n < 20:
+		var q := Qcm.courant
+		var a := int(q.items[q.i].a)
+		q.repondre(a if juste else (a + 1) % 4, _panneau())
+		n += 1
+		await _images(1)
+	return n
+
+
+func _test_postes() -> Array:
+	var car := _car()
+	var ecarts: Array[String] = []
+	var job := {"facture": 312.5, "mainOeuvre": 124.33}
+	for r: Dictionary in _ref("postes"):
+		car.embaucher(str(r.id))
+		var e := car.employeur()
+		for k: String in ["nom", "paie", "part", "sem", "mois", "niveauxAutorises", "loyer", "net", "rang"]:
+			var w: Variant = r.employeur[k]
+			var g: Variant = e[k]
+			if (w is float or w is int) and not _egal(float(g), float(w)) or (w is String or w is bool) and g != w:
+				ecarts.append("%s %s : %s ≠ %s" % [r.id, k, g, w])
+		if str(e.zone) != str(r.employeur.zone) and not (e.zone == null and r.employeur.zone == null):
+			ecarts.append("%s zone %s ≠ %s" % [r.id, e.zone, r.employeur.zone])
+		var pi := ReglesCarriere.paie_info(str(r.id))
+		for k: String in ["taux", "part", "sem", "partParHeure", "salaireParHeure", "totalParHeure", "parVoiture"]:
+			if not _egal(float(pi.get(k, 0.0)), float(r.paieInfo[k]), 0.001):
+				ecarts.append("%s paieInfo %s %.3f ≠ %.3f" % [r.id, k, float(pi.get(k, 0.0)), float(r.paieInfo[k])])
+		var paie := ReglesAtelier.paie(job, e)
+		if not _egal(paie, float(r.payFor)):
+			ecarts.append("%s payFor %.2f ≠ %.2f" % [r.id, paie, float(r.payFor)])
+	return [ecarts.is_empty(), "%d postes comparés (employeur, rémunération comparée, paie d'une voiture à 124,33 € de main-d'œuvre : apprenti 44 €, mécanicien 68 €, patron 313 €, Brivio 81 €) ; écarts : %s" % [
+		(_ref("postes") as Array).size(), "aucun" if ecarts.is_empty() else "; ".join(ecarts.slice(0, 4))]]
+
+
+func _test_prets() -> Array:
+	var car := _car()
+	var ecarts: Array[String] = []
+	for r: Dictionary in _ref("prets"):
+		car.embaucher(str(r.id))
+		jeu.atelier.reputation = float(r.rep)
+		car.c.loans = []
+		if not _egal(car.pret_max() - car.du(), float(r.max)):
+			ecarts.append("%s rep %s : plafond %.0f ≠ %.0f" % [r.id, r.rep, car.pret_max(), float(r.max)])
+	car.embaucher("brivio")
+	jeu.atelier.reputation = 100.0
+	for w: Dictionary in _ref("totaux"):
+		car.c.loans = []
+		var argent0 := Partie.argent
+		car.emprunter(float(w.x))
+		var l: Dictionary = car.c.loans[0]
+		for k: String in ["rest", "per", "n"]:
+			if not _egal(float(l[k]), float(w[k])):
+				ecarts.append("prêt %s %s %.0f ≠ %.0f" % [w.x, k, float(l[k]), float(w[k])])
+		if not _egal(Partie.argent - argent0, float(w.x)):
+			ecarts.append("prêt %s non versé" % w.x)
+	return [ecarts.is_empty(), "plafonds (mécanicien sans réputation 17 000 €, Brivio réputation 80 : 153 000 €) et 5 prêts de 1 000 à 100 000 € (total, par jour, durée) ; écarts : %s" % ["aucun" if ecarts.is_empty() else "; ".join(ecarts)]]
+
+
+func _test_jours() -> Array:
+	var car := _car()
+	jeu.atelier.reputation = 100.0
+	jeu.atelier.xp = {}
+	car.c.loans = []
+	car.c.coin = true
+	car.societe("garage1")
+	Partie.jour = 3
+	car.embaucher("ventoux")
+	car.emprunter(3000.0)
+	car.c.form = {"type": "stage", "id": "stage_freinage", "comp": "freinage", "xp": 120, "fin": 6}
+	var ecarts: Array[String] = []
+	var bilan: Array[String] = []
+	for r: Dictionary in _ref("jours"):
+		var argent0 := Partie.argent
+		Partie.jour = int(r.jour)
+		car.nouveau_jour(int(r.jour))
+		var delta := Partie.argent - argent0
+		var reste := float(car.c.loans[0].rest) if not (car.c.loans as Array).is_empty() else 0.0
+		bilan.append("j%d %+d" % [int(r.jour), int(delta)])
+		if not _egal(delta, float(r.delta)) or not _egal(reste, float(r.reste)) or not _egal(float(jeu.atelier.xp.get("freinage", 0.0)), float(r.xp_freinage)) or int(car.c.payFrom) != int(r.payFrom):
+			ecarts.append("jour %d : %.2f / reste %.0f / xp %s / payé depuis %d (web %.2f / %.0f / %s / %d)" % [int(r.jour), delta, reste, jeu.atelier.xp.get("freinage", 0), int(car.c.payFrom), float(r.delta), float(r.reste), r.xp_freinage, int(r.payFrom)])
+	var loyer := float((car.c.soc.garage1 as Dictionary).ex.ch)
+	return [ecarts.is_empty() and _egal(loyer, 120.0 * 13.0), "embauché chez Ventoux au jour 3, prêt de 3 000 €, stage de freinage : %s ; loyer du Garage du Coin payé par son compte : %s ; écarts : %s" % [
+		" ".join(bilan), Partie.euros(loyer), "aucun" if ecarts.is_empty() else "; ".join(ecarts.slice(0, 3))]]
+
+
+func _test_societe() -> Array:
+	var etapes: Array = (_ref("societe") as Dictionary).etapes
+	var s := Societe.creer("garage1", "Garage du Coin", 20)
+	Societe.op(s, 500.0, "Apport pour les premières pièces", "cap")
+	Societe.op(s, 8000.0, "Voitures rendues", "ca")
+	Societe.op(s, -2150.4, "Pièces", "ch")
+	Societe.fixer_salaire(s, 1500.0)
+	var argent0 := Partie.argent
+	var web0 := float(etapes[0].argent)
+	var ecarts: Array[String] = []
+	var verifier := func(i: int) -> void:
+		var w: Dictionary = etapes[i]
+		var d := Societe.distribuable(s)
+		if not _egal(float(s.compte), float(w.compte)) or not _egal(float(s.ex.ca), float(w.ca)) or not _egal(float(s.ex.ch), float(w.ch)) \
+				or not _egal(Partie.argent - argent0, float(w.argent) - web0) or not _egal(float(d.dist), float(w.dist.dist)) or not _egal(float(d.is), float(w.dist.is)):
+			ecarts.append("%s : compte %.2f, ca %.2f, ch %.2f, argent %+.2f, distribuable %.2f (web %.2f, %.2f, %.2f, %+.2f, %.2f)" % [w.quoi, float(s.compte), float(s.ex.ca), float(s.ex.ch),
+				Partie.argent - argent0, float(d.dist), float(w.compte), float(w.ca), float(w.ch), float(w.argent) - web0, float(w.dist.dist)])
+	verifier.call(0)
+	for d in range(21, 51):
+		Societe.jour_suivant(s, d)
+	verifier.call(1)
+	Societe.dividendes(s, 1000.0)
+	verifier.call(2)
+	Societe.op(s, 60000.0, "Grosse année", "ca")
+	Societe.jour_suivant(s, 380)
+	verifier.call(3)
+	var b: Dictionary = (s.bilans as Array)[-1] if not (s.bilans as Array).is_empty() else {}
+	return [ecarts.is_empty(), "salaire 1 500 € brut (coût 2 175 €, net 1 170 €), dividendes 1 000 € (net 700 €), exercice clos : bénéfice %s, impôt %s ; compte final %s ; écarts : %s" % [
+		Partie.euros(float(b.get("benefice", 0))), Partie.euros(float(b.get("is", 0))), Partie.euros(float(s.compte)), "aucun" if ecarts.is_empty() else "; ".join(ecarts)]]
+
+
+## Nouvelle partie : sans emploi, aucun client n'arrive ; au comptoir, « Devenir apprenti » ; les clients arrivent alors,
+## avec des travaux de niveau 2 au plus ; 6 voitures et l'entretien au niveau 4 font de l'apprenti un mécanicien.
+func _test_apprenti() -> Array:
+	var car := _car()
+	var a := jeu.atelier
+	a.arrivees_automatiques = true
+	a.prochain["garage1"] = 0.0
+	Partie.temps_fige = false
+	await _images(90)
+	var aucun: bool = a.ordres.is_empty() and car.employeur().id == "aucun"
+	Partie.temps_fige = true
+	var tuto := str(car.tutoriel().get("titre", ""))
+	PanneauxAtelier.comptoir(a, "garage1")
+	var embauche: bool = _panneau().appuyer("Devenir apprenti") and car.c.emp == "apprenti"
+	Interface.fermer_tout()
+	a.prochain["garage1"] = 0.0
+	Partie.temps_fige = false
+	var t := 0
+	while a.ordres.is_empty() and t < 300:
+		await _images(1)
+		t += 1
+	Partie.temps_fige = true
+	var arrive := not a.ordres.is_empty()
+	var niveau_ok := arrive and (a.ordres[0].ordre as Array).all(func(id: String) -> bool: return int(Catalogues.piece(id).niv) <= 2)
+	car.c.stats.jobs = 5
+	a.xp["entretien"] = 450.0
+	car.voiture_rendue({"travaux": ["huile", "filtre_huile"], "part": 13.0})
+	var promu: bool = car.c.emp == "meca" and int(car.c.stats.vid) == 1
+	var ok: bool = aucun and tuto.begins_with("Présentez-vous") and embauche and arrive and niveau_ok and promu
+	return [ok, "sans emploi : pas de client (%s), objectif « %s » ; comptoir → apprenti : %s ; un client arrive (%s, %s) ; 6 voitures et entretien 4 → mécanicien : %s" % [
+		aucun, tuto, embauche, a.ordres[0].nom if arrive else "-", "niveau ≤ 2" if niveau_ok else "niveau trop élevé", promu]]
+
+
+## Chez Ventoux : candidature grisée tant que les conditions manquent ; avec elles, entretien de 5 questions ; raté →
+## revenir dans 3 jours ; réussi → embauché, et les clients arrivent désormais à Ventoux (88 €/h).
+func _test_ventoux() -> Array:
+	var car := _car()
+	var a := jeu.atelier
+	car.embaucher("meca")
+	PanneauxAtelier.presentation_garage(a, "garage2")
+	var grise := not _panneau().appuyer("Passer l'entretien d'embauche")
+	Interface.fermer_tout()
+	a.xp = {"entretien": 900.0, "freinage": 900.0}
+	a.reputation = 40.0
+	car.c.dipl["cap"] = 1
+	PanneauxAtelier.presentation_garage(a, "garage2")
+	var lance := _panneau().appuyer("Passer l'entretien d'embauche")
+	await _images(2)
+	var n1 := await _repondre_qcm(false)
+	var refuse: bool = car.c.emp == "meca" and int(car.c.refus.get("ventoux", 0)) == Partie.jour + 3
+	Interface.fermer_tout()
+	car.c.refus.erase("ventoux")
+	PanneauxAtelier.presentation_garage(a, "garage2")
+	_panneau().appuyer("Passer l'entretien d'embauche")
+	await _images(2)
+	var n2 := await _repondre_qcm(true)
+	var embauche: bool = car.c.emp == "ventoux" and _panneau() != null and _panneau().titre == "Embauché !"
+	Interface.fermer_tout()
+	var o := a.faire_venir_client(true, {"tpl": "vidange"})
+	var ok: bool = grise and lance and n1 == 5 and refuse and n2 == 5 and embauche and o.zone == "garage2" and float(o.taux) == 88.0
+	return [ok, "conditions manquantes : entretien grisé (%s) ; 5 mauvaises réponses → refusé, revenir dans 3 jours (%s) ; 5 bonnes → embauché (%s) ; client à %s, %s/h" % [
+		grise, refuse, embauche, o.get("zone", "?"), Partie.euros(float(o.get("taux", 0)))]]
+
+
+## Mécanicien, réputation 25, entretien 4, moteur 3 : reprise du Garage du Coin au comptoir (1 300 € + 500 € de réserve
+## versés au compte du garage). Une voiture rendue est encaissée par le compte (toute la facture) ; le loyer est payé par
+## le compte. Embauché ailleurs, il reste propriétaire ; il peut revenir travailler dans son garage ou revendre le fonds.
+func _test_patron() -> Array:
+	var car := _car()
+	var a := jeu.atelier
+	car.embaucher("meca")
+	a.reputation = 25.0
+	a.xp = {"entretien": 450.0, "moteur": 200.0, "freinage": 60.0}
+	Partie.argent = 2000.0
+	PanneauxAtelier.comptoir(a, "garage1")
+	var repris: bool = _panneau().boutons().any(func(b: Button) -> bool: return b.text.begins_with("Reprendre le garage") and not b.disabled)
+	for b: Button in _panneau().boutons():
+		if b.text.begins_with("Reprendre le garage"):
+			b.pressed.emit()
+			break
+	Interface.fermer_tout()
+	var s: Dictionary = car.c.soc.get("garage1", {})
+	var patron: bool = repris and car.c.emp == "patron" and car.c.coin and _egal(Partie.argent, 200.0) and _egal(float(s.get("compte", 0.0)), 500.0)
+	# une voiture rendue : toute la facture va au compte du garage
+	a.gestes_detailles = false
+	var o := a.faire_venir_client(true, {"tpl": "plaq_av", "mdl": "p208", "rend": false})
+	a.accepter(o)
+	o.done["plaq_av"] = 1
+	o.promis = 1e9
+	var job := a.rendre(o)
+	Interface.fermer_tout()
+	var encaisse: bool = not job.is_empty() and _egal(float(s.compte), 500.0 + float(job.pay)) and _egal(Partie.argent, 200.0) and _egal(float(job.part), ReglesAtelier.rond(float(job.facture)))
+	var compte0 := float(s.compte)
+	Partie.jour += 1
+	car.nouveau_jour(Partie.jour)
+	var loyer := _egal(compte0 - float(s.compte), 120.0)
+	# cumul : employé chez Ventoux, toujours propriétaire du Garage du Coin
+	car.embaucher("ventoux")
+	var cumul := car.possede("garage1") and car.garages_possedes() == ["garage1"] and car.societe_active() == ""
+	PanneauxAtelier.comptoir(a, "garage1")
+	var retour: bool = _panneau().appuyer("Travailler dans mon garage") and car.c.emp == "patron"
+	Interface.fermer_tout()
+	var argent1 := Partie.argent
+	var reste := float(s.compte)
+	car.revendre_garage()
+	var revendu: bool = not car.c.coin and _egal(Partie.argent - argent1, reste + 780.0) and car.c.emp == "meca"
+	var ok: bool = patron and encaisse and loyer and cumul and retour and revendu
+	return [ok, "reprise : %s (compte 500 €, il vous reste %s) ; plaquettes rendues : %s encaissés par le compte (%s) ; loyer 120 € payé par le compte : %s ; chez Ventoux et propriétaire : %s ; retour au garage : %s ; revente : +%s (compte + 780 €), redevenu mécanicien : %s" % [
+		patron, Partie.euros(200.0), Partie.euros(float(job.get("pay", 0))), encaisse, loyer, cumul, retour, Partie.euros(reste + 780.0), revendu]]
+
+
+## CAP : inscription (600 €), 2 jours, examen ouvert ; raté → demain ; réussi → diplôme et +2 de réputation. Stage de
+## moteur : +120 points au bout de 2 jours. La carrière se sauvegarde et se relit.
+func _test_ecole() -> Array:
+	var car := _car()
+	var a := jeu.atelier
+	Partie.argent = 2000.0
+	a.reputation = 10.0
+	PanneauxCarriere.ecole(car)
+	var inscrit := false
+	for b: Button in _panneau().boutons():
+		if b.text == "S'inscrire" and not b.disabled:
+			b.pressed.emit()
+			inscrit = true
+			break
+	await _images(1)
+	Interface.fermer_tout()
+	var cap_ok: bool = inscrit and car.c.form is Dictionary and car.c.form.id == "cap" and _egal(Partie.argent, 1400.0)
+	Partie.jour += 2
+	car.nouveau_jour(Partie.jour)
+	var ouvert := car.examen_ouvert()
+	PanneauxCarriere.examen(car)
+	await _images(1)
+	await _repondre_qcm(false)
+	Interface.fermer_tout()
+	var rate: bool = not car.c.dipl.has("cap") and int(car.c.form.fin) == Partie.jour + 1
+	Partie.jour += 1
+	PanneauxCarriere.examen(car)
+	await _images(1)
+	await _repondre_qcm(true)
+	Interface.fermer_tout()
+	var diplome: bool = car.c.dipl.has("cap") and car.c.form == null and _egal(a.reputation, 12.0)
+	car.inscrire_stage("moteur")
+	Partie.jour += 2
+	car.nouveau_jour(Partie.jour)
+	var stage := _egal(float(a.xp.get("moteur", 0.0)), 120.0) and car.c.form == null
+	var rep_finale := a.reputation
+	# sauvegarde
+	car.embaucher("meca")
+	var fichier := "user://test_carriere.json"
+	Sauvegarde.sauvegarder(fichier)
+	await _nouveau_jeu()
+	Sauvegarde.charger(fichier)
+	var car2 := _car()
+	var relu: bool = car2.c.emp == "meca" and car2.c.dipl.has("cap")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(fichier))
+	var ok := cap_ok and ouvert and rate and diplome and stage and relu
+	return [ok, "CAP : inscription 600 € (%s), examen ouvert après 2 jours (%s), raté → demain (%s), réussi → diplôme, réputation 10 → %s (%s) ; stage moteur +120 points (%s) ; carrière relue : %s" % [
+		cap_ok, ouvert, rate, String.num(rep_finale, 0), diplome, stage, relu]]

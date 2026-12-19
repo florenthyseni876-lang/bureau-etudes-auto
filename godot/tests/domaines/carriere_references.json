@@ -1,0 +1,525 @@
+{
+ "_source": "version web (js/42), calculé par godot/tests/domaines/carriere_references.js",
+ "postes": [
+  {
+   "id": "aucun",
+   "employeur": {
+    "nom": "Sans emploi",
+    "zone": null,
+    "paie": "tache",
+    "part": 0,
+    "sem": 0,
+    "mois": 0,
+    "niveauxAutorises": 0,
+    "loyer": 0,
+    "net": false,
+    "rang": 0
+   },
+   "paieInfo": {
+    "id": "aucun",
+    "taux": 0,
+    "part": 0,
+    "sem": 0,
+    "partParHeure": 0,
+    "salaireParHeure": 0,
+    "totalParHeure": 0,
+    "parVoiture": 0,
+    "heuresSemaine": 35,
+    "voitureH": 1.5
+   },
+   "payFor": 0
+  },
+  {
+   "id": "apprenti",
+   "employeur": {
+    "nom": "Apprenti · Garage du Coin",
+    "zone": "garage1",
+    "paie": "tache",
+    "part": 0.35,
+    "sem": 0,
+    "mois": 0,
+    "niveauxAutorises": 2,
+    "loyer": 0,
+    "net": false,
+    "rang": 0
+   },
+   "paieInfo": {
+    "id": "apprenti",
+    "taux": 62,
+    "part": 0.35,
+    "sem": 0,
+    "partParHeure": 21.7,
+    "salaireParHeure": 0,
+    "totalParHeure": 21.7,
+    "parVoiture": 32.55,
+    "heuresSemaine": 35,
+    "voitureH": 1.5
+   },
+   "payFor": 44
+  },
+  {
+   "id": "meca",
+   "employeur": {
+    "nom": "Mécanicien · Garage du Coin",
+    "zone": "garage1",
+    "paie": "tache",
+    "part": 0.55,
+    "sem": 0,
+    "mois": 0,
+    "niveauxAutorises": 4,
+    "loyer": 0,
+    "net": false,
+    "rang": 1
+   },
+   "paieInfo": {
+    "id": "meca",
+    "taux": 62,
+    "part": 0.55,
+    "sem": 0,
+    "partParHeure": 34.1,
+    "salaireParHeure": 0,
+    "totalParHeure": 34.1,
+    "parVoiture": 51.150000000000006,
+    "heuresSemaine": 35,
+    "voitureH": 1.5
+   },
+   "payFor": 68
+  },
+  {
+   "id": "patron",
+   "employeur": {
+    "nom": "Patron du Garage du Coin · Garage du Coin",
+    "zone": "garage1",
+    "paie": "tache",
+    "part": 1,
+    "sem": 0,
+    "mois": 0,
+    "niveauxAutorises": 10,
+    "loyer": 120,
+    "net": true,
+    "rang": 2
+   },
+   "paieInfo": {
+    "id": "patron",
+    "taux": 62,
+    "part": 1,
+    "sem": 0,
+    "partParHeure": 62,
+    "salaireParHeure": 0,
+    "totalParHeure": 62,
+    "parVoiture": 93,
+    "heuresSemaine": 35,
+    "voitureH": 1.5
+   },
+   "payFor": 313
+  },
+  {
+   "id": "ventoux",
+   "employeur": {
+    "nom": "Mécanicien · Ventoux Automobiles",
+    "zone": "garage2",
+    "paie": "mois",
+    "part": 0.5,
+    "sem": 800,
+    "mois": 3429,
+    "niveauxAutorises": 6,
+    "loyer": 0,
+    "net": false,
+    "rang": 2
+   },
+   "paieInfo": {
+    "id": "ventoux",
+    "taux": 88,
+    "part": 0.5,
+    "sem": 800,
+    "partParHeure": 44,
+    "salaireParHeure": 22.857142857142858,
+    "totalParHeure": 66.85714285714286,
+    "parVoiture": 100.28571428571429,
+    "heuresSemaine": 35,
+    "voitureH": 1.5
+   },
+   "payFor": 62
+  },
+  {
+   "id": "aurele",
+   "employeur": {
+    "nom": "Mécanicien · Maison Aurèle",
+    "zone": "garage3",
+    "paie": "mois",
+    "part": 0.58,
+    "sem": 1000,
+    "mois": 4286,
+    "niveauxAutorises": 8,
+    "loyer": 0,
+    "net": false,
+    "rang": 3
+   },
+   "paieInfo": {
+    "id": "aurele",
+    "taux": 118,
+    "part": 0.58,
+    "sem": 1000,
+    "partParHeure": 68.44,
+    "salaireParHeure": 28.571428571428573,
+    "totalParHeure": 97.01142857142857,
+    "parVoiture": 145.51714285714286,
+    "heuresSemaine": 35,
+    "voitureH": 1.5
+   },
+   "payFor": 72
+  },
+  {
+   "id": "brivio",
+   "employeur": {
+    "nom": "Mécanicien · Scuderia Brivio",
+    "zone": "garage4",
+    "paie": "mois",
+    "part": 0.65,
+    "sem": 1300,
+    "mois": 5571,
+    "niveauxAutorises": 10,
+    "loyer": 0,
+    "net": false,
+    "rang": 3
+   },
+   "paieInfo": {
+    "id": "brivio",
+    "taux": 155,
+    "part": 0.65,
+    "sem": 1300,
+    "partParHeure": 100.75,
+    "salaireParHeure": 37.142857142857146,
+    "totalParHeure": 137.89285714285714,
+    "parVoiture": 206.83928571428572,
+    "heuresSemaine": 35,
+    "voitureH": 1.5
+   },
+   "payFor": 81
+  },
+  {
+   "id": "prepa",
+   "employeur": {
+    "nom": "Préparateur · Prépa Vallon",
+    "zone": null,
+    "paie": "tache",
+    "part": 0.5,
+    "sem": 0,
+    "mois": 0,
+    "niveauxAutorises": 10,
+    "loyer": 0,
+    "net": false,
+    "rang": 2
+   },
+   "paieInfo": {
+    "id": "prepa",
+    "taux": 0,
+    "part": 0.5,
+    "sem": 0,
+    "partParHeure": 0,
+    "salaireParHeure": 0,
+    "totalParHeure": 0,
+    "parVoiture": 0,
+    "heuresSemaine": 35,
+    "voitureH": 1.5
+   },
+   "payFor": 62
+  },
+  {
+   "id": "style",
+   "employeur": {
+    "nom": "Carrossier-peintre · Atelier Éclat",
+    "zone": null,
+    "paie": "tache",
+    "part": 0.5,
+    "sem": 0,
+    "mois": 0,
+    "niveauxAutorises": 10,
+    "loyer": 0,
+    "net": false,
+    "rang": 2
+   },
+   "paieInfo": {
+    "id": "style",
+    "taux": 0,
+    "part": 0.5,
+    "sem": 0,
+    "partParHeure": 0,
+    "salaireParHeure": 0,
+    "totalParHeure": 0,
+    "parVoiture": 0,
+    "heuresSemaine": 35,
+    "voitureH": 1.5
+   },
+   "payFor": 62
+  },
+  {
+   "id": "ing",
+   "employeur": {
+    "nom": "Ingénieur · Centre technique",
+    "zone": null,
+    "paie": "mois",
+    "part": 0,
+    "sem": 4800,
+    "mois": 20571,
+    "niveauxAutorises": 10,
+    "loyer": 0,
+    "net": false,
+    "rang": 3
+   },
+   "paieInfo": {
+    "id": "ing",
+    "taux": 0,
+    "part": 0,
+    "sem": 4800,
+    "partParHeure": 0,
+    "salaireParHeure": 137.14285714285714,
+    "totalParHeure": 137.14285714285714,
+    "parVoiture": 205.71428571428572,
+    "heuresSemaine": 35,
+    "voitureH": 1.5
+   },
+   "payFor": 0
+  },
+  {
+   "id": "fondateur",
+   "employeur": {
+    "nom": "Fondateur de votre marque",
+    "zone": null,
+    "paie": "tache",
+    "part": 0,
+    "sem": 0,
+    "mois": 0,
+    "niveauxAutorises": 10,
+    "loyer": 0,
+    "net": false,
+    "rang": 4
+   },
+   "paieInfo": {
+    "id": "fondateur",
+    "taux": 0,
+    "part": 0,
+    "sem": 0,
+    "partParHeure": 0,
+    "salaireParHeure": 0,
+    "totalParHeure": 0,
+    "parVoiture": 0,
+    "heuresSemaine": 35,
+    "voitureH": 1.5
+   },
+   "payFor": 0
+  }
+ ],
+ "prets": [
+  {
+   "id": "meca",
+   "rep": 0,
+   "max": 17000
+  },
+  {
+   "id": "meca",
+   "rep": 37.5,
+   "max": 24500
+  },
+  {
+   "id": "ventoux",
+   "rep": 50,
+   "max": 72000
+  },
+  {
+   "id": "brivio",
+   "rep": 80,
+   "max": 153000
+  }
+ ],
+ "jours": [
+  {
+   "jour": 4,
+   "delta": -101,
+   "reste": 2916,
+   "xp_freinage": 0,
+   "payFrom": 3
+  },
+  {
+   "jour": 5,
+   "delta": -101,
+   "reste": 2815,
+   "xp_freinage": 0,
+   "payFrom": 3
+  },
+  {
+   "jour": 6,
+   "delta": -101,
+   "reste": 2714,
+   "xp_freinage": 120,
+   "payFrom": 3
+  },
+  {
+   "jour": 7,
+   "delta": -101,
+   "reste": 2613,
+   "xp_freinage": 120,
+   "payFrom": 3
+  },
+  {
+   "jour": 8,
+   "delta": 470,
+   "reste": 2512,
+   "xp_freinage": 120,
+   "payFrom": 8
+  },
+  {
+   "jour": 9,
+   "delta": -101,
+   "reste": 2411,
+   "xp_freinage": 120,
+   "payFrom": 8
+  },
+  {
+   "jour": 10,
+   "delta": -101,
+   "reste": 2310,
+   "xp_freinage": 120,
+   "payFrom": 8
+  },
+  {
+   "jour": 11,
+   "delta": -101,
+   "reste": 2209,
+   "xp_freinage": 120,
+   "payFrom": 8
+  },
+  {
+   "jour": 12,
+   "delta": -101,
+   "reste": 2108,
+   "xp_freinage": 120,
+   "payFrom": 8
+  },
+  {
+   "jour": 13,
+   "delta": -101,
+   "reste": 2007,
+   "xp_freinage": 120,
+   "payFrom": 8
+  },
+  {
+   "jour": 14,
+   "delta": -101,
+   "reste": 1906,
+   "xp_freinage": 120,
+   "payFrom": 8
+  },
+  {
+   "jour": 15,
+   "delta": 699,
+   "reste": 1805,
+   "xp_freinage": 120,
+   "payFrom": 15
+  },
+  {
+   "jour": 16,
+   "delta": -101,
+   "reste": 1704,
+   "xp_freinage": 120,
+   "payFrom": 15
+  }
+ ],
+ "promotion": {
+  "emp": "meca",
+  "jobs": 6,
+  "vid": 1
+ },
+ "totaux": [
+  {
+   "rest": 1006,
+   "per": 34,
+   "n": 30,
+   "x": 1000
+  },
+  {
+   "rest": 3017,
+   "per": 101,
+   "n": 30,
+   "x": 3000
+  },
+  {
+   "rest": 10173,
+   "per": 114,
+   "n": 90,
+   "x": 10000
+  },
+  {
+   "rest": 30518,
+   "per": 340,
+   "n": 90,
+   "x": 30000
+  },
+  {
+   "rest": 103452,
+   "per": 575,
+   "n": 180,
+   "x": 100000
+  }
+ ],
+ "societe": {
+  "etapes": [
+   {
+    "quoi": "départ",
+    "compte": 6349.6,
+    "ca": 8000,
+    "ch": 2150.4,
+    "argent": 147358,
+    "dist": {
+     "benefice": 5849.6,
+     "is": 877.44,
+     "deja": 0,
+     "dist": 4972.16,
+     "payable": 4972.16
+    }
+   },
+   {
+    "quoi": "après 30 jours (un salaire)",
+    "compte": 4174.6,
+    "ca": 8000,
+    "ch": 4325.4,
+    "argent": 148528,
+    "dist": {
+     "benefice": 3674.6,
+     "is": 551.19,
+     "deja": 0,
+     "dist": 3123.41,
+     "payable": 3123.41
+    }
+   },
+   {
+    "quoi": "dividendes de 1 000 €",
+    "compte": 3174.6,
+    "ca": 8000,
+    "ch": 4325.4,
+    "argent": 149228,
+    "dist": {
+     "benefice": 3674.6,
+     "is": 551.19,
+     "deja": 1000,
+     "dist": 2123.41,
+     "payable": 2123.41
+    }
+   },
+   {
+    "quoi": "clôture de l'exercice",
+    "compte": 33287.16,
+    "ca": 0,
+    "ch": 0,
+    "argent": 162098,
+    "dist": {
+     "benefice": 0,
+     "is": 0,
+     "deja": 0,
+     "dist": 0,
+     "payable": 0
+    }
+   }
+  ]
+ }
+}
