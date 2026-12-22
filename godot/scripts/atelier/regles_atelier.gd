@@ -317,7 +317,10 @@ static func creer_ordre(ctx: Dictionary, o: Dictionary, rng: RandomNumberGenerat
 	var noms: Array = Catalogues.donnees("travaux").get("noms_clients", ["Dupuis"])
 	var client := str(o.get("client", "%s %s" % [CIVILITES[rng.randi() % CIVILITES.size()], noms[rng.randi() % noms.size()]]))
 	var couleur: int = COULEURS[rng.randi() % COULEURS.size()]
+	if o.has("couleur"):
+		couleur = int(o.couleur)
 	var plaque := "%s%s-%d-%s%s" % [lettre.call(), lettre.call(), _entre(rng, 100, 999), lettre.call(), lettre.call()]
+	plaque = str(o.get("plaque", plaque))   # retour sous garantie (js/65) : même client, même voiture
 	var ot := float(ctx.ot)
 	var rend := bool(o.get("rend", int(ctx.get("rendues", 0)) >= 3 and rng.randf() < 0.2))
 	return {
@@ -331,6 +334,7 @@ static func creer_ordre(ctx: Dictionary, o: Dictionary, rng: RandomNumberGenerat
 		"type": jb.type, "ordre": ordre,
 		"symp": {"id": y.id, "txt": y.txt, "c": y.c, "dn": y.dn} if not y.is_empty() else null,
 		"nom": jb.nom, "parts": parts, "st": {"capot": 0, "lifted": 0, "av": 0, "ar": 0},
+		"garantie": o.get("garantie"),
 		"insp": {}, "rem": {}, "done": {}, "reemp": {}, "clues": [], "codes": null, "essai": 0, "comp": {}, "avance": 0.0, "ni": 0,
 	}
 

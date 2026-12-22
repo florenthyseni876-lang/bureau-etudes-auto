@@ -17,6 +17,7 @@ var jeu: Jeu
 var c := {}            ## état enregistré (js/42 newC)
 var patron: Patron     ## réglages et vie du patron de ses garages (js/66), état dans c.pat
 var employes: Employes ## salariés de ses garages (js/60), état dans c.equipe
+var gestion: Gestion   ## registre, rentabilité, tableau de bord (js/65), état dans c.pat.gest
 var noir: Noir         ## travail au noir dans la cour du studio (js/43), état dans c.noir
 
 
@@ -30,6 +31,7 @@ func _init() -> void:
 	c = etat_neuf()
 	patron = Patron.new(self)
 	patron.etat = c.pat
+	gestion = Gestion.new(self)
 	employes = Employes.new(self)
 	employes.etat = c.equipe
 	patron.effectif = employes.effectif
@@ -367,6 +369,7 @@ func nouveau_jour(d: int) -> void:
 	maj_parkings()
 	noir.jour_suivant(d)
 	employes.jour_suivant(d)
+	gestion.jour_suivant(d)
 	patron.nouveau_jour(d)
 
 
@@ -467,7 +470,7 @@ var essai := {}        ## essai en cours {avant, reste (s)} (non enregistré)
 var parkings := {}     ## id de concession → Node3D des occasions exposées
 
 
-## La voiture du joueur au format de js/42 getCar ({} tant qu'on n'en a pas acheté : la voiture de départ).
+## La voiture du joueur au format de js/42 getCar (la vieille Golf IV tant qu'on n'en a pas acheté).
 func voiture_joueur() -> Dictionary:
 	return (c.car as Dictionary) if not (c.car as Dictionary).is_empty() else Concessions.VIEILLE
 
@@ -477,14 +480,15 @@ func changer_voiture(v: Dictionary) -> void:
 	appliquer_voiture()
 
 
-## Donne à la voiture du joueur le modèle et la couleur choisis (rien tant qu'aucune voiture n'a été achetée).
+## Donne à la voiture du joueur son modèle et sa couleur (au départ : la vieille Golf IV de js/42).
 func appliquer_voiture() -> void:
-	if (c.car as Dictionary).is_empty() or jeu == null or jeu.voiture == null:
+	if jeu == null or jeu.voiture == null:
 		return
+	var car := voiture_joueur()
 	var v := jeu.voiture
-	v.couleur = Color.hex((int(c.car.get("color", 0xd8d8d4)) << 8) | 0xff)
-	v.changer_modele(str(c.car.model))
-	v.nom_affiche = str(c.car.get("nom", v.nom_affiche))
+	v.couleur = Color.hex((int(car.get("color", 0xd8d8d4)) << 8) | 0xff)
+	v.changer_modele(str(car.model))
+	v.nom_affiche = "Votre vieille Golf IV" if car.id == "vieille" else str(car.get("nom", v.nom_affiche))
 
 
 func _concession_monde(cid: String) -> Node3D:
@@ -544,14 +548,9 @@ func essayer(o: Dictionary) -> bool:
 func rendre_essai() -> void:
 	if essai.is_empty():
 		return
-	var avant: Dictionary = essai.avant
+	c.car = essai.avant
 	essai = {}
-	c.car = avant
-	if avant.is_empty() and jeu and jeu.voiture:
-		jeu.voiture.couleur = Color(0.13, 0.32, 0.62)
-		jeu.voiture.changer_modele("compacte")
-	else:
-		appliquer_voiture()
+	appliquer_voiture()
 	Interface.notifier("Vous rendez les clés : votre voiture est de retour.", "info")
 
 

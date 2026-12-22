@@ -142,14 +142,18 @@ travail, clients de l'équipe, rendez-vous), `animer()` (personnages en bleu de 
 que le web avec la même suite). Entretien : `Entretien.ouvrir(eq, zone, rdv)`, `choisir(i)`, `conclure(dec)`. L'atelier
 offre `client_equipe(zone, options, equipe)`, `rendre_equipe(o, emp)` (événement `atelier:voiture_equipe`, encaissé par la
 carrière sur le compte du garage), `retirer_equipe`, `pont_equipe_lever`, `ponts_libres`, et les crochets `bureau(zone)` /
-`garage_a_soi(zone)` (ordinateur du bureau → `PanneauxEmployes.bureau`). Les voitures de l'équipe (`ordre.staff`) ne sont
-ni enregistrées ni montrées dans la fiche du joueur.
+`garage_a_soi(zone)` (ordinateur du bureau → `PanneauxEmployes.bureau`). Les voitures de l'équipe (`ordre.staff`) sont
+enregistrées avec l'atelier (chaque salarié reprend la sienne au chargement) et ne sont pas montrées dans la fiche du joueur.
+`trajet(zone, a, b)` contourne voitures et colonnes ; `ReglesEmployes.accord(personne, texte)` accorde « embauché(e) ».
+Suivi de gestion (js/65, `car.gestion`, classe `Gestion`, données dans `pat.gest`, panneaux `PanneauxGestion`) : `inscrire(job)`
+(registre, à partir de `job.suivi` = `Atelier.suivi_de`), `rentabilite`, `equipe`, `verdict`, `bord`, `registre(zone, filtre)`,
+`retours()` / `garantie_due` (retours sous garantie : ordre avec `garantie {rec}`, facture nulle).
 Concessions (js/42d, `Concessions` statique, panneau `PanneauxConcession.ouvrir(car, id)` sur la porte de chaque concession) :
 `prix_neuf`, `prix_occasion`, `fiche` (0 à 100 et vitesse maxi de `Catalogues.performances_web`), `catalogue(id)`,
 `annonce(id, k)` / `stock(id, jour, vendues)` / `parking(...)` (mulberry32, mêmes annonces que le web), `reprise(voiture)`.
 Voiture du joueur (js/42 getCar/setCar) : `car.voiture_joueur()`, `changer_voiture(v)`, `acheter(offre, "cash"|"credit")`,
 `essayer(offre)` / `rendre_essai()`, `maj_parkings()` (occasions exposées sur `Concession.places_occasions`, sans
-physique) ; événement `carriere:voiture_achetee`. Tant qu'aucune voiture n'est achetée, la voiture du noyau reste telle quelle.
+physique) ; événement `carriere:voiture_achetee`. Au départ, le joueur conduit la vieille Golf IV du web.
 Travail au noir (js/43, `scripts/carriere/noir/`, `car.noir`, classe `Noir`, état dans la section carrière) : jauge de la
 voisine (`gauge`, `mult`, `bruit`, `geste` branché sur `Atelier.geste_noir`), `demande(o)` / `accepter` / `refuser`,
 `minute()` (rendez-vous : `Atelier.client_noir` pose la voiture sur un emplacement de la cour), `paie` (`Atelier.paie_noir`,
@@ -157,7 +161,7 @@ liquide), `rendue`, `denoncer` / `controle` / `mairie`, `heure_suivante`, `jour_
 auto-entrepreneur. La cour (`CourNoir`) est déclarée à l'atelier comme garage « cour » sans comptoir, ses emplacements sont
 des `Chandelles` (sous-classe de `PontElevateur` : 45 cm, méta « haut » lue par `Atelier.leve`) ; `Atelier.levage_noir`
 exige le cric et les chandelles. Panneaux `PanneauxNoir` (touche N, porte de Pièces Auto Express : matériel du noir). Les
-voitures au noir ne sont pas enregistrées (comme celles de l'équipe).
+voitures au noir sont enregistrées avec l'atelier.
 
 Panneaux : `PanneauxAtelier.comptoir / point / rendre / voiture_rendue / etagere / etabli / ordinateur / carnet / auto / auto_garage`,
 `GuideAtelier.ouvrir`. Points d'interaction : `atelier:<garage>:comptoir|etagere|etabli|ordinateur`,

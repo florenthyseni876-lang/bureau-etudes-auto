@@ -28,6 +28,8 @@ func tests() -> Array:
 		["Mon garage en jeu : clients aux prix du patron, réserve agrandie, réapprovisionnement, bilan, contrat", _test_mon_garage],
 		["Employés : CV tirés au même hasard, quinze matins (salaires, humeur, formation), plans de travail = web", _test_employes_web],
 		["Employés en jeu : annonce, CV, entretien, embauche, voitures rendues par l'équipe, formation, licenciement", _test_employes_jeu],
+		["Suivi de gestion : registre, rentabilité, verdicts, tableau de bord = web", _test_gestion_web],
+		["Équipe : voiture en cours gardée au chargement, retour sous garantie, trajets sans traverser voitures ni poteaux", _test_equipe_suite],
 		["Concessions : prix neufs et d'occasion, fiches, catalogues, annonces du jour, parkings, reprises = web", _test_concessions_web],
 		["Concession en jeu : essai, achat comptant puis à crédit, voiture livrée, occasion vendue retirée du parking", _test_concession_jeu],
 		["Travail au noir : unité, prix, bruit des gestes, paiement, contrôle, mairie, jours = web", _test_noir_web],
@@ -462,7 +464,8 @@ func _test_mon_garage() -> Array:
 	var propose: bool = c.get("statut") == "propose" and int(c.obj) == 28 and _egal(float(c.prime), 700.0)
 	pa.accepter(z)
 	for k in 28:
-		pa.rendue({"zone": z, "note": 4, "facture": 90.0}, "e1")
+		pa.rendue({"id": "x%d" % k, "zone": z, "client": "M. Test", "voiture": "Clio", "plaque": "AA-1-BB", "km": 90000, "travaux": ["huile"], "note": 4, "facture": 90.0, "staff": true,
+			"suivi": {"type": "travaux", "nom": "Vidange", "ot0": 0.0, "fin": 60.0}}, "e1")
 	var compte2 := float(s.compte)
 	Partie.jour += 7
 	pa.fin_contrat(z)
@@ -733,7 +736,7 @@ func _test_concession_jeu() -> Array:
 	var en_essai: bool = jeu.voiture.modele_id == str(o.model)
 	car.essai.reste = 0.01
 	await _images(3)
-	var rendu: bool = car.essai.is_empty() and jeu.voiture.modele_id == "compacte"
+	var rendu: bool = car.essai.is_empty() and jeu.voiture.modele_id == "golf4"
 	# achat comptant : reprise de 600 €, voiture livrée, occasion retirée du parking
 	var argent0 := Partie.argent
 	var r := car.acheter(o, "cash")
@@ -922,3 +925,196 @@ func _test_noir_jeu() -> Array:
 	var ok: bool = debloque and achat and annonce and accepte and dans_la_cour and leve and roues and bruyant and paye and controle and panneau
 	return [ok, "débloqué : %s ; chandelles achetées : %s ; annonce : %s ; demande acceptée : %s ; voiture dans la cour : %s ; levée sur chandelles : %s, roues : %s, jauge de la voisine %s → %s ; payé en liquide (%s) : %s ; contrôle (amende %s, interdiction jusqu'au jour %d, chandelles saisies) : %s ; panneau : %s" % [
 		debloque, achat, annonce, accepte, dans_la_cour, leve, roues, snappedf(g0, 0.01), snappedf(g1, 0.01), Partie.euros(float(job.get("pay", 0.0))), paye, Partie.euros(float(rep.get("amende", 0.0))), int(no.n.ban), controle, panneau]]
+
+
+func _test_gestion_web() -> Array:
+	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/gestion_references.json"))
+	Partie.jour = 1
+	Partie.minute = 0.0
+	Partie.temps_fige = true
+	var car := _devenir_patron()
+	var ge := car.gestion
+	var z := "garage1"
+	var ecarts: Array[String] = []
+	car.employes.lire({})
+	car.c.equipe = car.employes.etat
+	for e: Dictionary in ref.emp:
+		(car.employes.G(z).staff as Array).append({"id": e.id, "nom": e.nom, "poste": e.poste, "salaire": e.salaire, "jour": 1, "etat": "libre", "sk": {}, "ph": "libre"})
+	ge.rnd = func() -> float: return 0.5
+	var mesures := {}
+	for m: Dictionary in ref.mesures:
+		mesures[int(m.jour)] = m
+	for jj: Dictionary in ref.jours:
+		var d := int(jj.jour)
+		Partie.jour = d
+		for x: Dictionary in ref.jobs:
+			if int(x.jour) != d:
+				continue
+			var job: Dictionary = x.job.duplicate(true)
+			var su: Dictionary = job.suivi
+			su.retard = su.retardMin
+			if x.mins != null:
+				su.travail = x.mins
+			var rec := ge.inscrire(job, Gestion.MOI if x.qui == "moi" else str(x.qui))
+			for k: String in ["lib", "cat", "min", "encaisse", "marge"]:
+				if not _pareil(rec[k], x.rec[k]):
+					ecarts.append("voiture %s · %s : %s au lieu de %s" % [job.id, k, rec[k], x.rec[k]])
+		for op: Array in ref.ops:
+			if int(op[0]) == d:
+				car.patron.operation(z, float(op[1]), str(op[2]), str(op[3]))
+		var j := ge.J(z, d)
+		j.pl = jj.pl
+		for q: String in jj.p:
+			Gestion.P(j, q).merge(jj.p[q], true)
+		if not mesures.has(d):
+			continue
+		var m: Dictionary = mesures[d]
+		for per: String in m.equipe:
+			var l := ge.equipe(z, per)
+			var lw: Array = m.equipe[per]
+			if l.size() != lw.size():
+				ecarts.append("jour %d %s : %d personnes au lieu de %d" % [d, per, l.size(), lw.size()])
+				continue
+			for i in l.size():
+				var r: Dictionary = l[i]
+				var w: Dictionary = lw[i]
+				var v := {"qui": "moi" if r.player else r.qui, "k": r.verdict.k, "txt": r.verdict.txt, "why": _trois_chiffres(_espaces(r.verdict.why)), "serie": (r.serie as Array).map(func(t: Dictionary) -> float: return t.v), "labs": (r.serie as Array).map(func(t: Dictionary) -> String: return t.lab)}
+				for k: String in ["n", "ca", "achat", "gar", "sal", "marge", "brut", "note", "tErr", "tLate", "occ", "caH"]:
+					v[k] = r[k]
+				w.why = _espaces(w.why)
+				for k: String in v:
+					if not _pareil(v[k], w[k]):
+						ecarts.append("jour %d %s %s · %s : %s au lieu de %s" % [d, per, w.qui, k, v[k], w[k]])
+			var b := ge.bord(z, per)
+			var vb := {"ca": b.ca, "charges": b.charges, "benefice": b.benefice, "sansVous": b.sansVous, "joueur": b.joueur, "employes": b.employes, "nRec": b.nRec,
+				"top": (b.top as Array).map(func(t: Dictionary) -> Array: return [t.lib, t.n, t.ca, t.marge]), "serie": (b.serie as Array).map(func(t: Dictionary) -> Array: return [t.ca, t.ch, t.b])}
+			for k: String in vb:
+				if not _pareil(vb[k], m.bord[per][k]):
+					ecarts.append("jour %d bord %s · %s : %s au lieu de %s" % [d, per, k, vb[k], m.bord[per][k]])
+		if not _pareil(ge.registre(z, {"tri": "marge"}).map(func(x: Dictionary) -> int: return x.n), m.registre) or not _pareil(ge.registre(z, {"err": true}).map(func(x: Dictionary) -> int: return x.n), m.erreurs):
+			ecarts.append("registre du jour %d" % d)
+	Partie.temps_fige = false
+	return [ecarts.is_empty(), "%d voitures inscrites en 32 jours, %d mesures (équipe, verdicts, bord, séries sur 3 périodes, registre trié et filtré) ; écarts : %s" % [
+		(ref.jobs as Array).size(), mesures.size(), " | ".join(ecarts.slice(0, 6)) if not ecarts.is_empty() else "aucun"]]
+
+
+## Les textes du web arrondissent les montants à trois chiffres significatifs au-delà de 1 000 € ; ceux de Godot sont exacts.
+static func _trois_chiffres(t: String) -> String:
+	var re := RegEx.create_from_string("(\\d{1,3}) (\\d{3}) €")
+	for m: RegExMatch in re.search_all(t):
+		var n := int(m.get_string(1) + m.get_string(2))
+		var pas := int(pow(10, str(n).length() - 3))
+		var v := str(int(ReglesAtelier.rond(float(n) / pas)) * pas)
+		t = t.replace(m.get_string(), v.left(-3) + " " + v.right(3) + " €")
+	return t
+
+
+## Espaces insécables et fines du web ramenées à l'espace simple.
+static func _espaces(t: String) -> String:
+	for c: int in [0xa0, 0x202f, 0x2009]:
+		t = t.replace(String.chr(c), " ")
+	return t.replace(",00 €", " €")
+
+
+func _test_equipe_suite() -> Array:
+	var car := _devenir_patron()
+	var a := jeu.atelier
+	var z := "garage1"
+	Partie.temps_fige = true
+	a.arrivees_automatiques = false
+	Partie.jour = 2
+	Partie.minute = 9.0 * 60.0
+	var eq := car.employes
+	eq.cfg = {"erreurs": 0, "ailleurs": 0.0, "maladie": 0.0}
+	var s := car.societe(z)
+	Societe.op(s, 5000.0, "Apport en compte courant", "cap")
+	var g := eq.G(z)
+	(g.cv as Array).append(ReglesEmployes.cv(eq.rnd, z, "mecanicien", 0.8, "cvx", 2))
+	var e := eq.embaucher(z, "cvx", 2300)
+	for k: String in ReglesEmployes.WORKC:
+		e.sk[k] = 6.0
+	g.next = 1e9
+	a.stock.places_en_plus = func(_l: String) -> int: return 200
+	a.stock.ajouter(z, "plaq_av", 3)
+	var o := a.client_equipe(z, {"tpl": "plaq_av", "mdl": "p208"}, {"niveaux": func(_c: String) -> int: return 6, "niv_max": 5})
+	# au milieu du travail : roues déposées, pièce en main
+	var n := 0
+	while n < 200 and not (e.plan is Array and int(e.si) < (e.plan as Array).size() and str(e.plan[int(e.si)].k) == "part"):
+		Partie.minute += 1.0
+		eq.minute()
+		n += 1
+	eq._derniere = -1.0   # l'heure a été changée à la main : pas de rattrapage des minutes
+	await _images(2)
+	var rep := a.reputation
+	var plaq := a.stock.qte(z, "plaq_av")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(Sauvegarde.vers_dictionnaire()))
+	Sauvegarde.appliquer(d)
+	Partie.temps_fige = true
+	await _images(3)
+	e = eq.staff(z)[0]
+	var o2 := a.ordre_par_id(str(e.car)) if e.get("car") != null else {}
+	var garde: bool = not o2.is_empty() and o2.id == o.id and a.leve(o2) and int(o2.st.av) == 1 and e.plan is Array and _egal(a.reputation, rep) and a.stock.qte(z, "plaq_av") == plaq
+	s = car.societe(z)
+	n = 0
+	while n < 200 and int(e.stats.voitures) == 0:
+		Partie.minute += 1.0
+		eq.minute()
+		n += 1
+	var fini: bool = int(e.stats.voitures) == 1 and (car.gestion.G(z).reg as Array).size() == 1 and float(car.gestion.G(z).reg[0].min) > 10.0
+	# une pièce oubliée : le client revient sous garantie, travail refait gratuitement, coût imputé au fautif
+	await _images(90)
+	eq.cfg.erreurs = 2
+	var o3 := a.client_equipe(z, {"tpl": "vidange", "mdl": "p208"}, {"niveaux": func(_c: String) -> int: return 6, "niv_max": 5})
+	a.stock.ajouter(z, "huile", 3)
+	a.stock.ajouter(z, "filtre_huile", 3)
+	n = 0
+	while n < 250 and not o3.is_empty() and int(e.stats.voitures) == 1:
+		Partie.minute = minf(Partie.minute + 1.0, 1100.0)
+		if Partie.minute >= 750.0 and Partie.minute < 810.0:
+			Partie.minute = 810.0
+		eq.minute()
+		n += 1
+	eq.cfg.erreurs = 0
+	var gar: Array = car.gestion.G(z).gar
+	var prevu: bool = gar.size() == 1
+	var revenu := false
+	var gratuit := false
+	if prevu:
+		Partie.jour = int(gar[0].due)
+		Partie.minute = 9.0 * 60.0
+		await _images(200)
+		car.gestion.retours()
+		revenu = gar[0].etat == "encours"
+		var compte := float(s.compte)
+		n = 0
+		while n < 250 and int(e.stats.voitures) == 2:
+			Partie.minute += 1.0
+			eq.minute()
+			n += 1
+		var reg: Array = car.gestion.G(z).reg
+		gratuit = int(e.stats.voitures) == 3 and float(reg[-1].facture) == 0.0 and reg[-1].garantie != null and reg[-2].retour.statut == "fait" and float(s.compte) <= compte
+	# trajets : aucun point de passage dans une voiture ou une colonne
+	var traverse := 0
+	var essais := 0
+	var ga: GarageAtelier = a.garages[z]
+	var stations := [["rest", 0], ["shelf", 0], ["reception", 0]]
+	for i in ga.ponts.size():
+		for k: String in ["side", "wheel", "capot"]:
+			stations.append([k, i])
+	for x: Array in stations:
+		for y: Array in stations:
+			if x == y:
+				continue
+			essais += 1
+			var p := eq.station(z, x[0], x[1])
+			for q: Vector3 in eq.trajet(z, p, eq.station(z, y[0], y[1])):
+				var m := maxi(1, ceili(p.distance_to(q) / 0.1))
+				for t in m + 1:
+					for po: PontElevateur in ga.ponts:
+						var l := po.global_transform.affine_inverse() * p.lerp(q, float(t) / m)
+						if absf(l.x) < 0.95 and absf(l.z) < 2.3 or absf(absf(l.x) - 1.85) < 0.35 and absf(l.z) < 0.4:
+							traverse += 1
+				p = q
+	Partie.temps_fige = false
+	return [garde and fini and prevu and revenu and gratuit and traverse == 0, "voiture en cours retrouvée au chargement (pont levé, roues, plan, réputation, stock) : %s, finie et inscrite : %s ; pièce oubliée → retour prévu : %s, revenue : %s, refaite gratuitement : %s ; %d trajets, %d passages dans une voiture ou une colonne" % [
+		garde, fini, prevu, revenu, gratuit, essais, traverse]]

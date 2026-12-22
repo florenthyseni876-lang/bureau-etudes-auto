@@ -584,6 +584,7 @@ func pont_equipe_lever(o: Dictionary, haut: bool, instantane := false) -> void:
 	else:
 		p.baisser()
 	o.st.lifted = 1 if haut else 0
+	o.pont_haut = haut   # position voulue : une partie enregistrée pendant la montée reprend pont levé
 
 
 ## Voiture rendue par un salarié (js/41 doneStaff) : la facture entre au compte du garage (par l'événement
@@ -594,7 +595,7 @@ func rendre_equipe(o: Dictionary, emp_id: String) -> Dictionary:
 		"travaux": (o.done as Dictionary).keys(), "symptome": o.symp.txt if o.get("symp") is Dictionary else null,
 		"facture": ev.facture, "pieces": ev.pieces, "mainOeuvre": ev.mainOeuvre, "note": ev.note, "competences": ev.comp,
 		"employeur": "staff", "jour": Partie.jour, "zone": o.zone, "heure": Partie.heure_texte(), "resolu": not ev.nonResolu,
-		"staff": true, "emp": emp_id, "pay": 0.0, "garantie": false}
+		"staff": true, "emp": emp_id, "pay": 0.0, "garantie": o.get("garantie") is Dictionary, "suivi": suivi_de(o, ev)}
 	var dr := ReglesAtelier.r2((float(ev.note) - 3.0) * 0.8)
 	reputation = clampf(ReglesAtelier.r2(reputation + dr), 0.0, 100.0)
 	job["rep"] = dr
@@ -739,7 +740,30 @@ func pieces_fournies(o: Dictionary) -> Array:
 
 
 func piece_posee(o: Dictionary, id: String) -> void:
+	_premier_geste(o)
 	Partie.emettre("atelier:piece_posee", {"ordre": o, "piece": id})
+
+
+## Début du travail du joueur sur cette voiture, en minutes d'ouverture (js/65 first : temps de travail du registre).
+func _premier_geste(o: Dictionary) -> void:
+	if not o.has("staff") and not o.has("t1"):
+		o.t1 = t_ouvert()
+
+
+## Ce que le registre des voitures rendues retient (js/41 suiviOf) : séjour, retard, erreurs, coût d'achat des pièces posées
+## (une pièce de réemploi ne coûte rien), pièces à refaire en cas de retour sous garantie.
+func suivi_de(o: Dictionary, ev: Dictionary) -> Dictionary:
+	var achat := 0.0
+	for id: String in o.done:
+		if not (o.get("reemp", {}) as Dictionary).has(id):
+			achat += PiecesAuto.prix(str(o.mdl), id)
+	var besoin: Array = (ev.manque as Array).duplicate()
+	if ev.nonResolu and o.get("symp") is Dictionary:
+		besoin.append(str(o.symp.c))
+	return {"mdl": o.mdl, "an": o.get("an"), "couleur": o.couleur, "type": o.type, "nom": o.nom, "ot0": float(o.ot0), "fin": t_ouvert(),
+		"t1": float(o.get("t1", o.ot0)), "travail": int(o.get("travail_min", 0)), "retard": maxf(0.0, t_ouvert() - float(o.promis)),
+		"manque": (ev.manque as Array).duplicate(), "inut": (ev.inut as Array).duplicate(), "besoin": besoin, "achat": ReglesAtelier.r2(achat),
+		"err": o.get("errK"), "garantie": o.garantie.rec if o.get("garantie") is Dictionary else null, "acc": o.get("acc")}
 
 
 ## Une pièce usagée déposée part dans l'inventaire (js/41 doDep).
@@ -828,7 +852,8 @@ func rendre(o: Dictionary = {}) -> Dictionary:
 		"travaux": (o.done as Dictionary).keys(), "symptome": o.symp.txt if o.get("symp") is Dictionary else null,
 		"facture": ev.facture, "pieces": ev.pieces, "mainOeuvre": ev.mainOeuvre, "main_oeuvre": ev.mainOeuvre, "note": ev.note,
 		"competences": ev.comp, "employeur": em.get("id"), "jour": Partie.jour, "zone": o.zone, "heure": Partie.heure_texte(),
-		"resolu": not ev.nonResolu, "lignes": ev.lignes, "remarques": ev.remarques, "taux": o.taux, "minutes": ev.minutes}
+		"resolu": not ev.nonResolu, "lignes": ev.lignes, "remarques": ev.remarques, "taux": o.taux, "minutes": ev.minutes,
+		"garantie": o.get("garantie") is Dictionary, "suivi": suivi_de(o, ev)}
 	var noir: Variant = o.get("noir")
 	if noir is Dictionary:   # noir : prix convenu en liquide, sans facture d'employeur ni remboursement de pièces (js/41 done)
 		job.noir = true
@@ -1143,6 +1168,7 @@ func inspecter(o: Dictionary, id: String) -> String:
 	var a := acces(o, id)
 	if a != "":
 		return a
+	_premier_geste(o)
 	avancer_minutes(4)
 	_ng(o, "insp", id, 4)
 	if not o.insp.has(id):
@@ -1486,7 +1512,7 @@ func ecrire() -> Dictionary:
 	var gestes := {}
 	for o: Dictionary in ordres:
 		var v := voiture_de(o)
-		if v == null or o.get("etat", "") == "depart" or o.has("staff") or o.has("noir"):
+		if v == null or o.get("etat", "") == "depart":
 			continue
 		var p := pont_de(v)
 		scene[o.id] = {"x": v.physique.x, "z": v.physique.z, "ry": v.physique.ry, "pont": p.hauteur if p and p.voiture == v else -1.0}
@@ -1495,7 +1521,7 @@ func ecrire() -> Dictionary:
 			par_famille[(g.get_script() as GDScript).get_global_name()] = g.ecrire()
 		if not par_famille.is_empty():
 			gestes[o.id] = par_famille
-	return {"v": 2, "ordres": ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart" and not o.has("staff") and not o.has("noir")).duplicate(true),
+	return {"v": 2, "ordres": ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart").duplicate(true),
 		"file": file.duplicate(true), "seq": seq, "prochain": prochain.duplicate(), "stats": stats.duplicate(), "hist": hist.duplicate(true),
 		"xp": xp.duplicate(), "rep": reputation, "vidange_vue": vidange_vue, "inventaire": inventaire.ecrire(), "stock": stock.ecrire(), "occ": occasion.ecrire(),
 		"scene": scene, "gestes": gestes}
@@ -1562,6 +1588,11 @@ func _restaurer(o: Dictionary, sc: Dictionary, gestes: Dictionary) -> void:
 	v.verrouillee = o.etat != "travail"
 	_modele(v, o)
 	_scene[o.id] = {"voiture": v, "client": null, "conducteur": null}
+	if o.has("staff"):   # voiture de l'équipe : sur son pont, sans client ni points d'interaction
+		var pe := pont_equipe(o)
+		if pe and o.get("pont_haut", false):
+			pe.regler_hauteur(PontElevateur.HAUT, v)
+		return
 	PointsAtelier.points_de_voiture(self, o, v)
 	if float(sc.get("pont", -1.0)) > 0.0:
 		for p: PontElevateur in g.ponts:
@@ -1576,6 +1607,8 @@ func _restaurer(o: Dictionary, sc: Dictionary, gestes: Dictionary) -> void:
 				ge.lire(gestes[nom])
 			elif gestes.has("phase") and ge is GestesVidange:   # sauvegarde de la 1re livraison, ou du prototype : l'état de la vidange
 				ge.lire(gestes)
+	if o.has("noir"):
+		return   # au noir : pas de client dans la cour
 	var cl := Personnage.new()
 	cl.name = "Client_" + str(o.id)
 	cl.construire(Color(0.35, 0.4, 0.55), Color(0.15, 0.17, 0.22))

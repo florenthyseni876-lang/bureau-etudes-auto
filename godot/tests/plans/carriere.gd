@@ -21,6 +21,11 @@ func plans() -> Dictionary:
 		"carriere_cv": [10.0 * 60, _plan_cv],
 		"carriere_entretien_embauche": [10.0 * 60, _plan_entretien_embauche],
 		"carriere_equipe": [10.0 * 60, _plan_equipe],
+		"carriere_gestion_bord": [18.0 * 60, _plan_gestion.bind(0)],
+		"carriere_gestion_registre": [18.0 * 60, _plan_gestion.bind(1)],
+		"carriere_gestion_rentabilite": [18.0 * 60, _plan_gestion.bind(2)],
+		"carriere_concession_achat": [15.0 * 60, _plan_concession_achat],
+		"carriere_revente": [15.0 * 60, _plan_revente],
 		"carriere_concession": [15.0 * 60, _plan_concession],
 		"carriere_concession_parking": [15.0 * 60, _plan_concession_parking],
 		"carriere_noir_cour": [16.5 * 60, _plan_noir_cour],
@@ -320,3 +325,52 @@ func _plan_noir_voisine() -> void:
 	car.noir.fixer_gauge(66.0)
 	Partie.argent = 420.0
 	PanneauxNoir.voisine(car)
+
+
+## Suivi de gestion après 32 jours : les voitures et les comptes de la référence web (gestion_references.json).
+func _plan_gestion(onglet: int) -> void:
+	var car := _patron_equipe()
+	var ge := car.gestion
+	var z := "garage1"
+	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/gestion_references.json"))
+	var jour := Partie.jour
+	(car.patron.etat.gest as Dictionary).erase(z)
+	var staff := car.employes.staff(z)
+	var ids := {ref.emp[0].id: staff[1].id, ref.emp[1].id: staff[0].id}
+	Partie.jour = 1
+	ge.G(z)
+	for jj: Dictionary in ref.jours:
+		Partie.jour = int(jj.jour)
+		for x: Dictionary in ref.jobs:
+			if int(x.jour) == Partie.jour:
+				var job: Dictionary = x.job.duplicate(true)
+				job.suivi.retard = job.suivi.retardMin
+				job.suivi.travail = x.mins if x.mins != null else 0
+				job.suivi.acc = null
+				ge.inscrire(job, Gestion.MOI if x.qui == "moi" else str(ids[x.qui]))
+		for op: Array in ref.ops:
+			if int(op[0]) == Partie.jour:
+				car.patron.operation(z, float(op[1]), str(op[2]), str(op[3]))
+		for q: String in ids:
+			Gestion.P(ge.J(z, Partie.jour), str(ids[q])).merge(jj.p[q], true)
+	PanneauxGestion.vue = {"per": "mois", "perR": "mois", "f": {"per": "tout", "tri": "date"}, "lim": 25}
+	PanneauxGestion.ouvrir(car, z, onglet)
+	await _attendre(3)
+	Partie.jour = jour
+
+
+func _plan_concession_achat() -> void:
+	Interface.fermer_tout()
+	Partie.argent = 9800.0
+	PanneauxConcession.confirmer(_car(), "concess_rd", Concessions.stock("concess_rd", Partie.jour, [])[1], "credit", 1)
+
+
+## Établi : revendre les pièces usagées (ferraille, trois prix d'occasion, remise en état).
+func _plan_revente() -> void:
+	Interface.fermer_tout()
+	var a := jeu.atelier
+	a.inventaire.objets.clear()
+	a.xp["electricite"] = 900.0
+	for x: Array in [["alternateur", 82], ["disq_av", 48], ["filtre_huile", 100], ["pneus", 40]]:
+		a.inventaire.ajouter({"k": "usagee", "id": x[0], "u": x[1], "job": "x", "car": "Renault Clio IV"})
+	PanneauxAtelier.etabli(a, "garage1").choisir_onglet(1)

@@ -43,6 +43,7 @@ func brancher() -> void:
 		var cid := str(co.id)
 		AccesMonde.definir_porte(cid, func(_z: Dictionary) -> void: PanneauxConcession.ouvrir(car, cid))
 	car.maj_parkings.call_deferred(true)
+	car.appliquer_voiture()   # au départ : la vieille Golf IV (js/42 CARS)
 	# travail au noir (js/43) : la cour du studio, la voisine, le comptoir de Pièces Auto Express
 	var cour := CourNoir.new()
 	jeu.add_child(cour)

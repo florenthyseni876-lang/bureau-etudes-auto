@@ -38,7 +38,7 @@ static func ouvrir(e: Employes, zone: String, r: Dictionary) -> Entretien:
 		if a.poste == c.poste:
 			iv.annonce = float(a.salaire)
 	r.en_cours = true
-	iv.derniere = "Le/la candidat(e) s'assoit en face de vous, un dossier à la main."
+	iv.derniere = ReglesEmployes.accord(c, "Le/la candidat(e) s'assoit en face de vous, un dossier à la main.")
 	iv._preparer()
 	return iv
 
@@ -215,7 +215,7 @@ func choisir(i: int) -> void:
 	if clue != "" and not notes.has(clue):
 		notes.append(clue)
 	journal.append({"q": noeud.q, "a": ch.lab, "r": r.txt})
-	derniere = str(r.txt)
+	derniere = ReglesEmployes.accord(cv, str(r.txt))
 	if eq.carriere and eq.carriere.jeu and eq.carriere.jeu.atelier:
 		eq.carriere.jeu.atelier.avancer_minutes(5)
 	if nom_etape() == "salaire" and contre > 0.0 and not second_tour:
@@ -241,13 +241,13 @@ func conclure(dec: String) -> Dictionary:
 		var ailleurs := _r() < float(eq.cfg.ailleurs)
 		if off >= pl * 0.98 and humeur >= 25.0 and not ailleurs:
 			eq.embaucher(zid, str(cv.id), off)
-			return {"embauche": true, "txt": "%s est embauché(e) comme %s à %s brut par mois. Il/elle commence tout de suite." % [cv.nom, str(ReglesEmployes.poste(str(cv.poste)).nom).to_lower(), _e(off)]}
+			return {"embauche": true, "txt": ReglesEmployes.accord(cv, "%s est embauché(e) comme %s à %s brut par mois. Il/elle commence tout de suite.") % [cv.nom, str(ReglesEmployes.poste(str(cv.poste)).nom).to_lower(), _e(off)]}
 		cv.statut = "refuse"
 		var why := "a trouvé un autre poste entre-temps" if ailleurs else ("juge le salaire insuffisant" if off < pl * 0.98 else "n'a pas aimé l'entretien")
 		return {"embauche": false, "txt": "%s décline l'offre : %s." % [cv.nom, why]}
 	if dec == "keep":
 		cv.statut = "garde"
-		return {"embauche": false, "txt": "%s est mis(e) de côté." % cv.nom}
+		return {"embauche": false, "txt": ReglesEmployes.accord(cv, "%s est mis(e) de côté.") % cv.nom}
 	cv.statut = "rejete"
 	return {"embauche": false, "txt": "Candidature de %s refusée." % cv.nom}
 
