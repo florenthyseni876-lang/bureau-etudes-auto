@@ -80,7 +80,11 @@ func construire_modele(p_modele_id: String, p_couleur: Color, p_fiche: Dictionar
 	rayon_roue = float(modele.roues.av.rt)
 	_decalage = Vector3(0, 0, -float(modele.centre_essieux))
 	for k: String in modele.ancres:
-		ancres[k] = (modele.ancres[k] as Vector3) + _decalage
+		var a: Variant = modele.ancres[k]
+		if a is Array:   # repères multiples (bougies : un par cylindre)
+			ancres[k] = (a as Array).map(func(p: Vector3) -> Vector3: return p + _decalage)
+		else:
+			ancres[k] = (a as Vector3) + _decalage
 	oeil_conducteur = (modele.habitacle.oeil as Vector3) + _decalage
 	mat_caisse = MateriauxVoiture.peinture(couleur)
 	mat_phares = MateriauxVoiture.feux(false)
@@ -368,7 +372,8 @@ func _points_atelier() -> void:
 
 ## Point d'ancrage (repère de la carrosserie) ou Vector3.INF s'il n'existe pas (équivalent de MWCARS.anchor).
 func ancre(nom: String) -> Vector3:
-	return ancres.get(nom, Vector3.INF)
+	var a: Variant = ancres.get(nom, Vector3.INF)
+	return a if a is Vector3 else Vector3.INF
 
 
 ## Aiguilles des compteurs (vue intérieure) : graduations du modèle (Habitacle), sinon 0-240 km/h et 0-7 000 tr/min.
