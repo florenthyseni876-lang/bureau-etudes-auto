@@ -79,6 +79,12 @@ func _souffler() -> void:
 	if progressif:
 		await Regions.instance.tranche()
 
+## Fin de partie : le registre des garages ne garde pas un garage libéré.
+func _exit_tree() -> void:
+	if par_zone.get(zone_id) == self:
+		par_zone.erase(zone_id)
+
+
 
 func _ready() -> void:
 	zone = Monde.zone(zone_id)

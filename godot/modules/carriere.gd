@@ -35,6 +35,11 @@ func brancher() -> void:
 
 
 ## La carrière de la partie (tests, autres domaines) : `jeu.get_meta("carriere")`.
+## Fin de partie : un questionnaire en cours (Qcm.courant garde un Callable de la partie) est oublié.
+func _exit_tree() -> void:
+	Qcm.courant = null
+
+
 func _process(_delta: float) -> void:
 	if Interface.bloque_le_jeu() or jeu.mode != "pieton" or get_tree().paused:
 		return

@@ -179,7 +179,7 @@ identiques à `donnees/performances_web.json`, vérifié par le test « Recette 
 | `Voiture.PANNES` | catalogue des pannes ci-dessus |
 | `gmp.manuel`, `gmp.demander(±1)` | boîte séquentielle (option `Reglages.boite_manuelle`, actions `rapport_plus` Maj/RB, `rapport_moins` Ctrl/LB) ; rétrogradage refusé au-delà de la zone rouge |
 | `PhysiqueVoiture.choc_deux_voitures(a, b, n, ra, rb)` | choc entre voitures : masses, inerties de lacet, quantité de mouvement conservée ; événement `conduite:choc` |
-| `modules/circulation.gd`, `scripts/circulation/` | lot 6 : voitures de la ville et piétons (`Circulation` : `stats()`, `imposer_densite`, `poser_voiture`, `poser_pieton`, `regler_graine`, `feux`) ; événement `circulation:choc` |
+| `modules/circulation.gd`, `scripts/circulation/` | lot 6 : voitures de la ville et piétons (`Circulation` : `stats()`, `imposer_densite`, `poser_voiture`, `poser_pieton`, `regler_graine`, `feux`) ; événement `circulation:choc` ; passants : un maillage (`MaillagePieton`) habillé et animé par `pieton.gdshader`, un appel de rendu |
 | `modules/conduite.gd` | traces de pneus (`TracesPneus`, js/40s) et lignes de vitesse / vignettage (`LignesVitesse`, js/40v) |
 | `CameraJeu.VUES`, `vue_suivante()` | poursuite vivante (champ 64→84°, recul, glisse, tremblement, secousse de choc), capot, intérieur (C) |
 | `Habitacle` (`vehicule/habitacle.gd`) | habitacle détaillé, compteurs gradués selon la fiche, `regler_eclairage` (allumé par la caméra en vue intérieure) |
@@ -278,6 +278,13 @@ deux actions de contextes disjoints peuvent partager une touche ; `Reglages.conf
 
 Une nouvelle **action de commande** (touche) s'ajoute dans `Reglages.ACTIONS` : c'est un ajout d'une ligne au noyau,
 à demander dans le rapport du lot.
+
+## Variables statiques
+
+Une partie peut être recommencée sans relancer le moteur : aucun nœud ni `Callable` de la partie ne doit rester dans une
+variable statique. Les caches statiques gardent des ressources (`ArrayMesh`, `PackedScene`, textures) ou des valeurs ;
+un registre de nœuds se vide dans `_exit_tree` (`Garage.par_zone`, `Carte.instance`, `AccesMonde`, `Qcm.courant`).
+Le test noyau « Recommencer la partie 5 fois » le vérifie : y ajouter tout nouveau registre statique.
 
 ## Tests et captures
 
