@@ -137,6 +137,30 @@ static func baie(S: FormeCaisse, ancres: Dictionary) -> Dictionary:
 		ancres.oilPlug = Vector3(0.05, S.gc + 0.075, zm - bd * 0.25)
 		ancres.oilFilter = Vector3(-bw / 2.0 + 0.02, S.gc + 0.2, zm + bd * 0.2)
 		ancres.alternator = Vector3(bw / 2.0 + 0.04, yb, zm + 0.1)
+		# repères des gestes (lot 4b) : bobines / bougies au-dessus de chaque cylindre, boîte, démarreur, distribution,
+		# rampe d'injection, courroie d'accessoires et son tendeur, sonde lambda (collecteur d'échappement)
+		var y_haut := yb + h_bloc / 2.0 + 0.06
+		var bougies := []
+		var nc := clampi(n, 1, 8)
+		for i in nc:
+			var t := (i - (nc - 1) / 2.0) * minf(0.09, (lg_bloc - 0.08) / maxf(1.0, nc))
+			bougies.append(Vector3(0.05 + t, y_haut, zm - bd * 0.05) if trans else Vector3(0.05, y_haut, zm + t))
+		ancres.coils = bougies
+		if trans:
+			ancres.gearbox = Vector3(0.05 - bw / 2.0 - 0.16, yb - 0.04, zm)
+			ancres.starter = Vector3(0.05 - bw / 2.0 + 0.02, S.gc + 0.3, zm - bd * 0.42)
+			ancres.timing = Vector3(0.05 + bw / 2.0 + 0.03, yb + 0.06, zm - 0.05)
+		else:
+			ancres.gearbox = Vector3(0.05, yb - 0.04, zm - 0.5 * (1.0 if front else -1.0))
+			ancres.starter = Vector3(0.05 - bw / 2.0 - 0.03, S.gc + 0.3, zm - lg_bloc * 0.45 * (1.0 if front else -1.0))
+			ancres.timing = Vector3(0.05, yb + 0.06, zm + (lg_bloc / 2.0 + 0.03) * (1.0 if front else -1.0))
+		# cloche d'embrayage, vue du dessous : sous le plancher de la baie (fond), entre le bloc et la boîte
+		var gb: Vector3 = ancres.gearbox
+		ancres.bellhousing = Vector3(gb.x + (0.12 if trans else 0.0), S.gc + 0.12, gb.z if trans else gb.z + 0.2 * (1.0 if front else -1.0))
+		ancres.inj = Vector3(0.05, y_haut - 0.02, zm + bd * 0.32 if trans else zm)
+		ancres.belt = Vector3(bw / 2.0 + 0.05, yb - 0.02, zm + 0.02) if trans else Vector3(0.05, yb - 0.02, zm + (lg_bloc / 2.0 + 0.05) * (1.0 if front else -1.0))
+		ancres.tens = (ancres.belt as Vector3) + Vector3(0, 0.1, -0.06)
+		ancres.lambda = Vector3(0.05 + bw * 0.25, S.gc + 0.12, zm - bd * 0.62 if front else zm + bd * 0.62)
 	# batterie, vase d'expansion, lave-glace, liquide de frein, radiateur
 	var yh := minf(plafond, fond + 0.35)
 	_boite(g, Color(0.12, 0.13, 0.15), 0.24, 0.2, 0.17, Vector3(-S.hw * 0.62, fond + 0.11, zb - 0.05))
