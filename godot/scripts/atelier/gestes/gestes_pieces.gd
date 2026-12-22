@@ -94,12 +94,24 @@ func commencer() -> void:
 		_construire_bougies()
 	if _concerne("courroie_acc"):
 		_construire_courroie()
+	if _v.has("embrayage") or _v.has("sonde_lambda"):
+		_construire_baladeuse()
+	# la batterie et la boîte d'origine sont dans la baie : on les sépare, la pièce des gestes les remplace
+	var origine := {"batterie": "batterie", "embrayage": "boite"}
+	for id: String in origine:
+		if _v.has(id):
+			var p: Dictionary = voiture.carrosserie.separer_baie()
+			if p.has(origine[id]):
+				_v[id].origine = p[origine[id]]
+				(p[origine[id]] as Node3D).visible = id != "batterie"   # la boîte reste jusqu'à sa dépose
 	_visuels()
 
 
 func arreter() -> void:
 	e.phase = "aucun"
 	atelier.jeu.interactions.retirer_par_nom("pieces:%s:" % ordre.id)
+	if voiture and is_instance_valid(voiture):
+		voiture.carrosserie.reunir_baie()
 	for id: String in _v:
 		var v: Dictionary = _v[id]
 		for n: Variant in [v.base, v.usee, v.get("cover")]:
@@ -110,6 +122,8 @@ func arreter() -> void:
 			(u.base as Node).queue_free()
 		if is_instance_valid(u.usee):
 			(u.usee as Node).queue_free()
+	if _baladeuse and is_instance_valid(_baladeuse):
+		_baladeuse.queue_free()
 	for k: String in ["courroie", "tendeur", "usee"]:
 		if _courroie.get(k) != null and is_instance_valid(_courroie[k]):
 			(_courroie[k] as Node).queue_free()
@@ -501,6 +515,8 @@ func _visuels() -> void:
 			(v.fix[i] as Node3D).visible = int(s.f[i]) == 1
 		if v.cover != null:
 			(v.cover as Node3D).visible = cv
+		if v.get("origine") != null and id == "embrayage" and is_instance_valid(v.origine):
+			(v.origine as Node3D).visible = cv
 		if x >= 1 and not v.sol:
 			v.sol = true
 			_poser_au_sol(v.usee)
@@ -539,6 +555,44 @@ func _visuels() -> void:
 func _process(_delta: float) -> void:
 	if e.phase == "travail":
 		_visuels()
+		if _baladeuse:
+			var dessous := ["embrayage", "sonde_lambda"].any(func(id: String) -> bool: return _v.has(id) and (_voulu(id) or int(e.s[id].x) == 1 or int(e.s[id].get("cv", 1)) == 0))
+			_baladeuse.visible = atelier.leve(ordre) and dessous
+
+
+## Baladeuse accrochée sous la caisse (travail par en dessous, pont levé) : cage, ampoule, lumière chaude vers le haut.
+var _baladeuse: Node3D
+
+
+func _construire_baladeuse() -> void:
+	var c := voiture.carrosserie
+	var p := c.ancre("bellhousing")
+	if p == Vector3.INF:
+		p = c.ancre("under")
+	var b := Node3D.new()
+	b.name = "Baladeuse"
+	b.position = Vector3(p.x * 0.3 - 0.25, float(c.modele.car.get("gc", 0.14)) - 0.3, p.z - 0.35)
+	c.add_child(b)
+	_cyl(b, 0.03, 0.16, Vector3.ZERO, Color(1.0, 0.95, 0.8), "x", 12, 0.2)
+	var verre := b.get_child(0) as MeshInstance3D
+	var m := StandardMaterial3D.new()   # matériau propre : ceux de MateriauxVoiture.uni sont partagés
+	m.albedo_color = Color(1.0, 0.95, 0.8)
+	verre.material_override = m
+	m.emission_enabled = true
+	m.emission = Color(1.0, 0.9, 0.7)
+	m.emission_energy_multiplier = 3.0
+	for k in 4:
+		_boite(b, Vector3(0.18, 0.006, 0.006), Vector3(0, cos(k * PI / 2.0) * 0.036, sin(k * PI / 2.0) * 0.036), Color(0.9, 0.55, 0.1))
+	_cyl(b, 0.004, 0.32, Vector3(0.09, 0.16, 0), Color(0.08, 0.08, 0.08))   # câble jusqu'à la caisse
+	var l := OmniLight3D.new()
+	l.light_color = Color(1.0, 0.88, 0.7)
+	l.light_energy = 2.2
+	l.omni_range = 2.6
+	l.shadow_enabled = false
+	l.position = Vector3(0, -0.05, 0)
+	b.add_child(l)
+	b.visible = false
+	_baladeuse = b
 
 
 # ═══════════ Points d'interaction ═══════════

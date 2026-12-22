@@ -4,7 +4,7 @@ extends PlansCaptures
 ##   gestes_freins_disques  disque rouillé déposé d'un côté, disque neuf posé de l'autre
 ##   gestes_freins_tambour  tambour arrière déposé, mâchoires à nu
 ##   gestes_pneus           roues déposées au sol : pneu neuf (noir, rainuré) à côté d'un pneu usé (lisse)
-##   gestes_batterie        capot ouvert : batterie usée (bornes sulfatées) posée au sol, batterie neuve en place
+##   gestes_batterie        capot ouvert : batterie usée (bornes sulfatées) posée au sol, emplacement vide
 ##   gestes_bougies         bobines crayon sorties, bougies usées dehors, bougie neuve vissée
 ##   gestes_embrayage       pont levé, boîte de vitesses déposée : embrayage neuf posé
 
@@ -188,10 +188,10 @@ func _plan_batterie() -> void:
 	var o := await _client("batterie", "c3", ["batterie"])
 	jeu.atelier.basculer_capot(o)
 	await _attendre(30)
-	await _faire(o, ["p/fix:batterie:0", "p/fix:batterie:1", "p/fix:batterie:2", "p/piece:batterie"])
+	await _faire(o, ["p/fix:batterie:0", "p/fix:batterie:1", "p/fix:batterie:2"])   # la dernière fixation libère la batterie : emplacement vide
 	var c := jeu.atelier.voiture_de(o).carrosserie
 	var b := c.ancre("battery")
-	await _cadrer(o, b + Vector3(0, -0.1, 0.1), Vector3(b.x * 1.2 + 0.4 * signf(b.x), 0.75, 1.15))
+	await _cadrer(o, b + Vector3(0, -0.1, 0.1), Vector3(0.45 * signf(b.x), 1.0, 0.75))
 
 
 func _plan_bougies() -> void:
@@ -221,7 +221,6 @@ func _plan_embrayage() -> void:
 	noms.append_array(["p/cv:embrayage", "p/piece:embrayage", "p/piece:embrayage"])
 	await _faire(o, noms)
 	var v := jeu.atelier.voiture_de(o)
-	_pont().regler_hauteur(1.15, v)
-	await _attendre(30)
+	await _attendre(30)   # pont tout en haut : la baladeuse est allumée
 	var gb := v.carrosserie.ancre("bellhousing")
 	await _cadrer(o, gb, Vector3(0.45, -0.75, -0.55), 64.0)

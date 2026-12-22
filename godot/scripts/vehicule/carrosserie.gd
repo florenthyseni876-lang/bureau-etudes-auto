@@ -47,6 +47,8 @@ var mat_phares: StandardMaterial3D
 var mat_feux: StandardMaterial3D
 var points := {}
 var ancres := {}
+var _baie: MeshInstance3D           ## compartiment moteur (un seul maillage, sauf voiture en réparation)
+var _pieces_baie := {}              ## pièces démontables séparées de la baie (separer_baie)
 var bouchon_vidange: Node3D
 var filtre_ancien: Node3D
 var filtre_neuf: Node3D
@@ -215,6 +217,31 @@ func _habitacle_leger(corps: Node3D) -> void:
 
 
 
+## Voiture en réparation (gestes du lot 4b) : la baie passe en version « sans pièces démontables » et chaque pièce
+## (batterie, boîte de vitesses) devient un maillage à part, que les gestes masquent quand ils la remplacent.
+## Deux appels de rendu de plus, sur cette voiture seulement. Renvoie {id: MeshInstance3D}.
+func separer_baie() -> Dictionary:
+	if not _pieces_baie.is_empty() or _baie == null or not modele.has("baie_sans"):
+		return _pieces_baie
+	_baie.mesh = modele.baie_sans
+	for k: String in modele.baie_pieces:
+		var mi := _instance(_baie.get_parent() as Node3D, modele.baie_pieces[k], "Baie_" + k, 12.0)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_pieces_baie[k] = mi
+	return _pieces_baie
+
+
+## Fin de réparation : la baie redevient un seul maillage.
+func reunir_baie() -> void:
+	if _pieces_baie.is_empty():
+		return
+	for k: String in _pieces_baie:
+		(_pieces_baie[k] as Node).queue_free()
+	_pieces_baie.clear()
+	if _baie and is_instance_valid(_baie):
+		_baie.mesh = modele.baie
+
+
 ## Construit l'habitacle détaillé (une fois) et masque l'intérieur léger.
 func detailler_habitacle() -> void:
 	if interieur is Habitacle:
@@ -265,6 +292,7 @@ func _process(_delta: float) -> void:
 func _mecanique(corps: Node3D) -> void:
 	var baie := _instance(corps, modele.baie, "Baie", 12.0)
 	baie.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_baie = baie
 	var dessous := _instance(corps, modele.dessous, "Dessous", 14.0)
 	dessous.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var a: Dictionary = modele.ancres
