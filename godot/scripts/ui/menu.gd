@@ -28,8 +28,8 @@ func _ready() -> void:
 	cadre.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	cadre.offset_left = -170
 	cadre.offset_right = 170
-	cadre.offset_top = -215
-	cadre.offset_bottom = 215
+	cadre.offset_top = -245
+	cadre.offset_bottom = 245
 	_fond.add_child(cadre)
 	_principal = VBoxContainer.new()
 	_principal.add_theme_constant_override("separation", 10)

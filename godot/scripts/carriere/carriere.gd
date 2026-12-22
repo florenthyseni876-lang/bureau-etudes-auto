@@ -209,6 +209,12 @@ func verifier_promotion() -> bool:
 	return false
 
 
+## Mode administrateur (js/54) : l'argent remonte dès qu'il passe sous la moitié.
+func argent_change(x: float) -> void:
+	if Admin.actif(self) and x < Admin.ARGENT * 0.5:
+		Admin.appliquer.call_deferred(self)
+
+
 ## Bus d'événements de la partie.
 func sur_evenement(nom: String, d: Dictionary) -> void:
 	if nom == "atelier:voiture_rendue":
@@ -411,6 +417,7 @@ func nouveau_jour(d: int) -> void:
 	employes.jour_suivant(d)
 	gestion.jour_suivant(d)
 	patron.nouveau_jour(d)
+	Admin.appliquer(self)
 
 
 # ═══════════ Objectifs (js/42 tutorial, longGoals) ═══════════

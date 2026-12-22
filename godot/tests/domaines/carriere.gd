@@ -40,6 +40,7 @@ func tests() -> Array:
 		["Immobilier : achats, crédits, location, charges, prestige, reventes, voitures gardées = web", _test_immo_web],
 		["Intérieurs : visite des dix logements, lit, coffre, bureau, commande livrée, voitures du garage, grille si loué, sauvegarde dedans", _test_logements],
 		["Usines : visite avant l'achat, chaîne en marche, banc d'essai, nom de la marque, sortie", _test_usines],
+		["Mode administrateur : niveaux, argent, faire venir un travail et une panne, pièces, travail fini, téléportation", _test_admin],
 		["Chez soi : logement acheté, ancienne voiture gardée puis reprise, nuit, coffre, garage à son compte, sauvegarde", _test_immo_jeu],
 	]
 
@@ -1575,3 +1576,36 @@ func _test_usines() -> Array:
 	Interface.fermer_tout()
 	Partie.temps_fige = false
 	return [err.is_empty() and marque, "construction %s ms ; nom de la marque gardé : %s ; erreurs : %s" % [ms, marque, ", ".join(err) if not err.is_empty() else "aucune"]]
+
+
+func _test_admin() -> Array:
+	var car := _car()
+	var a := jeu.atelier
+	Partie.temps_fige = true
+	Partie.minute = 600.0
+	a.gestes_detailles = false
+	var bouton: bool = jeu.menu._principal.get_children().any(func(n: Node) -> bool: return n is Button and (n as Button).text == "Mode administrateur…")
+	Admin.ouvrir(car)
+	await _images(1)
+	var actif: bool = _panneau().appuyer("Activer le mode administrateur") and Admin.actif(car) and Partie.argent == Admin.ARGENT and car.niveau("moteur") == 10 and a.reputation == 100.0 and (car.c.dipl as Dictionary).has("ing") and a.inventaire.a_outil("valise")
+	Partie.depenser(6000000.0)
+	await _images(2)
+	var illimite := Partie.argent == Admin.ARGENT
+	await _images(1)
+	_panneau().choisir_onglet(1)
+	var venue: bool = _panneau().appuyer(str(ReglesAtelier.modele_travaux("plaq_av")[1])) and Admin.voiture(car).get("ordre", []) == ["plaq_av"]
+	var o := Admin.voiture(car)
+	a.accepter(o)
+	await _images(1)
+	_panneau().choisir_onglet(0)
+	var pieces: bool = _panneau().appuyer("Pièces neuves de l'ordre") and a.inventaire.nombre("neuve", "plaq_av") == 1
+	await _images(1)
+	var fini: bool = _panneau().appuyer("Finir le travail") and (o.done as Dictionary).has("plaq_av")
+	var panne: bool = Admin.faire_venir(car, {"symp": "feu"}) == ""
+	Interface.fermer_tout()
+	Admin.aller(car, "banque")
+	await _images(5)
+	var porte: Vector2 = Monde.zone("banque").porte
+	var la: bool = jeu.mode == "pieton" and Vector2(jeu.pieton.global_position.x, jeu.pieton.global_position.z).distance_to(porte) < 2.0
+	Partie.temps_fige = false
+	return [bouton and actif and illimite and venue and pieces and fini and panne and la, "bouton du menu : %s ; activé : %s ; argent illimité : %s ; plaquettes : %s, pièces : %s, finies : %s ; panne : %s ; devant la banque : %s" % [bouton, actif, illimite, venue, pieces, fini, panne, la]]

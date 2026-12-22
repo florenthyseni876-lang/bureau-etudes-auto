@@ -179,6 +179,8 @@ y = −30 sous le bâtiment ; pendant la visite `pieton.sol` rend cette hauteur,
 Usines (js/52u, `scripts/entreprise/usines.gd`, `car.usines`, classe `Usines`) : `entrer(id)` (même avant l'achat), `sortir()`,
 `info(id)`, `lancer_banc()`. `Logements` et `Usines` héritent de `Interieur` (salle sous la ville, sol, lumière, brume, retour
 devant la porte).
+Mode administrateur (js/54, `scripts/entreprise/admin.gd`, classe `Admin`, état `c.admin`) : bouton du menu Échap ;
+`regler(car, oui)`, `appliquer(car)`, `faire_venir(car, options)`, `aller(car, zone)`.
 Honnêteté (js/49, `scripts/carriere/arnaque.gd`, `car.arnaque`, classe `Arnaque`, état `c.arn`) : facture arrondie
 (`ordre.fraud` = {neuf, mo, fant}, `ReglesAtelier.evaluer(…).fraude` = {kinds, gain, vol}), `risque(genres)`, `au_comptoir(ordre)`
 avant la facture, `apres(ordre, job, ev)`, `vol_de_stock`, `jour_suivant`. Crochets de l'atelier : `au_comptoir`, `apres_rendu`,

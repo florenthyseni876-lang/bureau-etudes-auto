@@ -37,6 +37,8 @@ func plans() -> Dictionary:
 		"usine_vallon_banc": [10.0 * 60, _plan_usine.bind("usine2", Vector3(-17.0, 0, -6.6), Vector3(-20.5, 1.2, -14.0))],
 		"usine_vallon_expedition": [10.0 * 60, _plan_usine.bind("usine2", Vector3(2.0, 0, 16.5), Vector3(22.0, 1.4, 8.0))],
 		"usine_vallon_etudes": [10.0 * 60, _plan_usine.bind("usine2", Vector3(25.0, 0, -8.8), Vector3(19.5, 1.0, -15.5))],
+		"admin": [10.0 * 60, _plan_admin],
+		"admin_menu": [10.0 * 60, _plan_admin_menu],
 		"immo_fiche": [15.0 * 60, _plan_immo_fiche],
 		"immo_biens": [15.0 * 60, _plan_immo_biens],
 		"immo_garage_prive": [15.0 * 60, _plan_immo_voitures],
@@ -494,3 +496,15 @@ func _plan_usine(id: String, oeil: Vector3, cible: Vector3) -> void:
 	jeu.pieton.placer(us._racine.to_global(oeil), 0.0)
 	jeu.pieton.regarder(us._racine.to_global(cible))
 	await _attendre(3)
+
+
+func _plan_admin() -> void:
+	Interface.fermer_tout()
+	_car().embaucher("patron")
+	Admin.regler(_car(), true)
+	Admin.ouvrir(_car())
+
+
+func _plan_admin_menu() -> void:
+	Interface.fermer_tout()
+	jeu.menu.ouvrir()
