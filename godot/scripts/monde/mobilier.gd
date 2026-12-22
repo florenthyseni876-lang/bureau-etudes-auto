@@ -14,6 +14,8 @@ var _materiaux_feux: Array = [null, null]   ## matériaux des lentilles [est-oue
 var _etats_feux: Array[int] = [-1, -1]
 var ville: Ville
 var lampadaires: Array[Vector3] = []      ## position de la lumière sous chaque tête
+var projecteurs: Array[Vector3] = []      ## têtes de mâts hauts (port) : lumières à longue portée, à part
+var _lumieres_hautes: Array[OmniLight3D] = []
 var materiau_ampoule: StandardMaterial3D
 var _lumieres: Array[OmniLight3D] = []
 var _nb_lumieres := 20
@@ -52,6 +54,15 @@ func _ready() -> void:
 		l.visible = false
 		add_child(l)
 		_lumieres.append(l)
+	for i in 5:
+		var l := OmniLight3D.new()
+		l.omni_range = 62.0
+		l.omni_attenuation = 0.9
+		l.light_color = Color(1.0, 0.9, 0.74)
+		l.shadow_enabled = false
+		l.visible = false
+		add_child(l)
+		_lumieres_hautes.append(l)
 
 
 func regler_nuit(n: float) -> void:
@@ -70,12 +81,15 @@ func suivre_camera(cam: Vector3) -> void:
 	if not allume:
 		for l in _lumieres:
 			l.visible = false
+		for l in _lumieres_hautes:
+			l.visible = false
 		return
 	if _minuterie > 0.0:
 		for l in _lumieres:
 			l.light_energy = 6.0 * _nuit
 		return
 	_minuterie = 0.25
+	_allumer_projecteurs(cam)
 	var proches: Array = []
 	for p in lampadaires:
 		var d := Vector2(p.x - cam.x, p.z - cam.z).length_squared()
@@ -90,6 +104,21 @@ func suivre_camera(cam: Vector3) -> void:
 			l.light_energy = 6.0 * _nuit
 		else:
 			l.visible = false
+
+
+func _allumer_projecteurs(cam: Vector3) -> void:
+	var proches: Array = []
+	for p in projecteurs:
+		var d := Vector2(p.x - cam.x, p.z - cam.z).length_squared()
+		if d < 240.0 * 240.0:
+			proches.append([d, p])
+	proches.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for i in _lumieres_hautes.size():
+		var l := _lumieres_hautes[i]
+		l.visible = i < proches.size()
+		if l.visible:
+			l.position = proches[i][1]
+			l.light_energy = 14.0 * _nuit
 
 
 func _pres(v: float, axes: Array[float], marge: float) -> bool:
