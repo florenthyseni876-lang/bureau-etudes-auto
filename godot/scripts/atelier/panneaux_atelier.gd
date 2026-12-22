@@ -578,7 +578,7 @@ static func _fiche_ordres(a: Atelier) -> String:
 		if gv is GestesVidange and (gv as GestesVidange).e.bac == "main":
 			lignes.append("[color=#8fb8ff]En main : bac de vidange[/color]")
 		return "\n".join(lignes)
-	var actifs := a.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart")
+	var actifs := a.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart" and not o.has("staff"))
 	if actifs.is_empty() and a.file.is_empty():
 		return ""
 	lignes.append("[b]%s[/b]" % (a.garages.get(a.zone_travail(), a.garages["garage1"]) as GarageAtelier).nom)

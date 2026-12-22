@@ -1,0 +1,1243 @@
+{
+ "_source": "version web (js/60), calculé par godot/tests/domaines/employes_references.js",
+ "cvs": [
+  {
+   "po": "mecanicien",
+   "q": 0.55,
+   "graine": 11,
+   "lus": 40,
+   "nom": "Inès Leroy",
+   "age": 45,
+   "ap": {
+    "skin": 9790015,
+    "hair": 9079434,
+    "hs": 2,
+    "shirt": 3103400,
+    "pants": 4864554,
+    "work": 2768746,
+    "h": 1.7248754947934652,
+    "beard": false,
+    "glasses": true,
+    "fem": true,
+    "seed": 985025
+   },
+   "vrai": {
+    "entretien": 4,
+    "freinage": 4,
+    "liaison": 4,
+    "moteur": 5,
+    "transmission": 5,
+    "electricite": 4,
+    "diagnostic": 5
+   },
+   "decl": {
+    "entretien": 4,
+    "freinage": 4,
+    "liaison": 4,
+    "moteur": 5,
+    "transmission": 5,
+    "electricite": 4,
+    "diagnostic": 5
+   },
+   "perso": {
+    "honnete": 0.6885752377908562,
+    "ponct": 0.74,
+    "motiv": 0.84,
+    "courtoisie": 0.73,
+    "stress": 0.1196038683082927
+   },
+   "enj": false,
+   "faux": false,
+   "trou": false,
+   "dipl": [
+    {
+     "nom": "BTS maintenance des véhicules",
+     "vrai": true
+    }
+   ],
+   "exp": [
+    {
+     "lieu": "Garage de la Gare",
+     "poste": "Mécanicien confirmé",
+     "ans": 4,
+     "gonfle": false
+    },
+    {
+     "lieu": "Concession Rivière",
+     "poste": "Mécanicien",
+     "ans": 4,
+     "gonfle": false
+    },
+    {
+     "lieu": "Carrosserie Lemoine",
+     "poste": "Mécanicien",
+     "ans": 5,
+     "gonfle": false
+    }
+   ],
+   "qual": [
+    "Honnête",
+    "Ponctuel",
+    "Motivé",
+    "Aimable avec les clients"
+   ],
+   "def": [],
+   "pret": 2460
+  },
+  {
+   "po": "apprenti",
+   "q": 0.3,
+   "graine": 12,
+   "lus": 37,
+   "nom": "Anaïs Poirier",
+   "age": 17,
+   "ap": {
+    "skin": 15119498,
+    "hair": 13218682,
+    "hs": 2,
+    "shirt": 10107450,
+    "pants": 2106412,
+    "work": 6957594,
+    "h": 1.6216823579565074,
+    "beard": false,
+    "glasses": false,
+    "fem": true,
+    "seed": 74573
+   },
+   "vrai": {
+    "entretien": 0,
+    "freinage": 0,
+    "liaison": 1,
+    "moteur": 2,
+    "transmission": 1,
+    "electricite": 2,
+    "diagnostic": 1
+   },
+   "decl": {
+    "entretien": 0,
+    "freinage": 0,
+    "liaison": 1,
+    "moteur": 2,
+    "transmission": 1,
+    "electricite": 2,
+    "diagnostic": 1
+   },
+   "perso": {
+    "honnete": 0.17571844122638852,
+    "ponct": 0.74,
+    "motiv": 0.7,
+    "courtoisie": 0.77,
+    "stress": 0.18047694724541016
+   },
+   "enj": false,
+   "faux": false,
+   "trou": true,
+   "dipl": [
+    {
+     "nom": "Brevet des collèges",
+     "vrai": true
+    },
+    {
+     "nom": "Bac pro maintenance (en cours)",
+     "vrai": true
+    }
+   ],
+   "exp": [],
+   "qual": [
+    "Ponctuel",
+    "Motivé",
+    "Aimable avec les clients",
+    "Calme sous pression"
+   ],
+   "def": [],
+   "pret": 950
+  },
+  {
+   "po": "chef",
+   "q": 0.8,
+   "graine": 13,
+   "lus": 41,
+   "nom": "Manon Fontaine",
+   "age": 32,
+   "ap": {
+    "skin": 6175527,
+    "hair": 13218682,
+    "hs": 2,
+    "shirt": 13148208,
+    "pants": 4864554,
+    "work": 2050698,
+    "h": 1.6584892211195499,
+    "beard": false,
+    "glasses": false,
+    "fem": true,
+    "seed": 164121
+   },
+   "vrai": {
+    "entretien": 8,
+    "freinage": 8,
+    "liaison": 7,
+    "moteur": 10,
+    "transmission": 7,
+    "electricite": 7,
+    "diagnostic": 8
+   },
+   "decl": {
+    "entretien": 8,
+    "freinage": 8,
+    "liaison": 7,
+    "moteur": 10,
+    "transmission": 7,
+    "electricite": 7,
+    "diagnostic": 8
+   },
+   "perso": {
+    "honnete": 0.5878616446619209,
+    "ponct": 0.72,
+    "motiv": 0.74,
+    "courtoisie": 0.24,
+    "stress": 0.041350026182527685
+   },
+   "enj": false,
+   "faux": false,
+   "trou": false,
+   "dipl": [
+    {
+     "nom": "BTS maintenance des véhicules",
+     "vrai": true
+    }
+   ],
+   "exp": [
+    {
+     "lieu": "Auto Services du Port",
+     "poste": "Mécanicien confirmé",
+     "ans": 4,
+     "gonfle": false
+    },
+    {
+     "lieu": "Dépannage Fabre",
+     "poste": "Mécanicien",
+     "ans": 2,
+     "gonfle": false
+    },
+    {
+     "lieu": "Atelier du Centre",
+     "poste": "Mécanicien",
+     "ans": 1,
+     "gonfle": false
+    }
+   ],
+   "qual": [
+    "Ponctuel",
+    "Motivé",
+    "Aimable avec les clients",
+    "Calme sous pression"
+   ],
+   "def": [],
+   "pret": 4510
+  },
+  {
+   "po": "receptionniste",
+   "q": 0.5,
+   "graine": 14,
+   "lus": 41,
+   "nom": "Marion Petit",
+   "age": 26,
+   "ap": {
+    "skin": 13208930,
+    "hair": 11041082,
+    "hs": 2,
+    "shirt": 3816002,
+    "pants": 2106412,
+    "work": 3820074,
+    "h": 1.6952960842825922,
+    "beard": false,
+    "glasses": false,
+    "fem": true,
+    "seed": 253668
+   },
+   "vrai": {
+    "accueil": 6,
+    "entretien": 0,
+    "freinage": 0,
+    "liaison": 0,
+    "moteur": 0,
+    "transmission": 0,
+    "electricite": 0,
+    "diagnostic": 0
+   },
+   "decl": {
+    "accueil": 7,
+    "entretien": 0,
+    "freinage": 0,
+    "liaison": 0,
+    "moteur": 0,
+    "transmission": 0,
+    "electricite": 0,
+    "diagnostic": 0
+   },
+   "perso": {
+    "honnete": 0.3438335518091142,
+    "ponct": 0.2,
+    "motiv": 0.76,
+    "courtoisie": 0.46,
+    "stress": 0.02259465194428091
+   },
+   "enj": true,
+   "faux": false,
+   "trou": false,
+   "dipl": [
+    {
+     "nom": "BTS gestion de la PME",
+     "vrai": true
+    }
+   ],
+   "exp": [
+    {
+     "lieu": "Concession Rivière",
+     "poste": "Accueil",
+     "ans": 1,
+     "gonfle": false
+    }
+   ],
+   "qual": [
+    "Fiable",
+    "Ponctuel",
+    "Motivé",
+    "Calme sous pression"
+   ],
+   "def": [],
+   "pret": 2220
+  },
+  {
+   "po": "preparateur",
+   "q": 0.65,
+   "graine": 15,
+   "lus": 38,
+   "nom": "Julie Guérin",
+   "age": 28,
+   "ap": {
+    "skin": 15978414,
+    "hair": 7030052,
+    "hs": 2,
+    "shirt": 14210248,
+    "pants": 4864554,
+    "work": 6957594,
+    "h": 1.7321029474456344,
+    "beard": false,
+    "glasses": true,
+    "fem": true,
+    "seed": 343216
+   },
+   "vrai": {
+    "entretien": 6,
+    "freinage": 7,
+    "liaison": 4,
+    "moteur": 6,
+    "transmission": 6,
+    "electricite": 5,
+    "diagnostic": 5,
+    "preparation": 6
+   },
+   "decl": {
+    "entretien": 6,
+    "freinage": 7,
+    "liaison": 4,
+    "moteur": 6,
+    "transmission": 6,
+    "electricite": 5,
+    "diagnostic": 5,
+    "preparation": 6
+   },
+   "perso": {
+    "honnete": 0.53359554875111,
+    "ponct": 0.76,
+    "motiv": 0.47,
+    "courtoisie": 0.84,
+    "stress": 0.5359006039918869
+   },
+   "enj": false,
+   "faux": false,
+   "trou": false,
+   "dipl": [
+    {
+     "nom": "Bac pro maintenance des véhicules",
+     "vrai": true
+    }
+   ],
+   "exp": [
+    {
+     "lieu": "Garage des Lilas",
+     "poste": "Mécanicien confirmé",
+     "ans": 5,
+     "gonfle": false
+    }
+   ],
+   "qual": [
+    "Ponctuel",
+    "Aimable avec les clients"
+   ],
+   "def": [],
+   "pret": 2910
+  },
+  {
+   "po": "mecanicien",
+   "q": 0.1,
+   "graine": 16,
+   "lus": 39,
+   "nom": "Élise Simon",
+   "age": 30,
+   "ap": {
+    "skin": 9790015,
+    "hair": 3810838,
+    "hs": 1,
+    "shirt": 3103400,
+    "pants": 2106412,
+    "work": 2768746,
+    "h": 1.6289098106086766,
+    "beard": false,
+    "glasses": false,
+    "fem": true,
+    "seed": 432764
+   },
+   "vrai": {
+    "entretien": 2,
+    "freinage": 1,
+    "liaison": 1,
+    "moteur": 3,
+    "transmission": 3,
+    "electricite": 2,
+    "diagnostic": 4
+   },
+   "decl": {
+    "entretien": 2,
+    "freinage": 1,
+    "liaison": 1,
+    "moteur": 3,
+    "transmission": 3,
+    "electricite": 2,
+    "diagnostic": 4
+   },
+   "perso": {
+    "honnete": 0.754291254968518,
+    "ponct": 0.31,
+    "motiv": 0.32,
+    "courtoisie": 0.55,
+    "stress": 0.6939692629938803
+   },
+   "enj": false,
+   "faux": false,
+   "trou": false,
+   "dipl": [
+    {
+     "nom": "BTS maintenance des véhicules",
+     "vrai": true
+    }
+   ],
+   "exp": [
+    {
+     "lieu": "Pneus & Freins Express",
+     "poste": "Mécanicien",
+     "ans": 2,
+     "gonfle": false
+    }
+   ],
+   "qual": [
+    "Honnête",
+    "Motivé"
+   ],
+   "def": [
+    "Un peu stressé(e)",
+    "Pas toujours matinal(e)"
+   ],
+   "pret": 2110
+  },
+  {
+   "po": "mecanicien",
+   "q": 0.95,
+   "graine": 17,
+   "lus": 50,
+   "nom": "Nadia Chevalier",
+   "age": 32,
+   "ap": {
+    "skin": 15119498,
+    "hair": 3810838,
+    "hs": 1,
+    "shirt": 2783834,
+    "pants": 2767450,
+    "work": 6957594,
+    "h": 1.6657166737717188,
+    "beard": false,
+    "glasses": false,
+    "fem": true,
+    "seed": 522312
+   },
+   "vrai": {
+    "entretien": 4,
+    "freinage": 5,
+    "liaison": 6,
+    "moteur": 6,
+    "transmission": 4,
+    "electricite": 6,
+    "diagnostic": 4
+   },
+   "decl": {
+    "entretien": 6,
+    "freinage": 7,
+    "liaison": 7,
+    "moteur": 8,
+    "transmission": 5,
+    "electricite": 7,
+    "diagnostic": 6
+   },
+   "perso": {
+    "honnete": 0.3514344584040504,
+    "ponct": 0.38,
+    "motiv": 0.45,
+    "courtoisie": 0.85,
+    "stress": 0.47484234193099767
+   },
+   "enj": true,
+   "faux": false,
+   "trou": false,
+   "dipl": [
+    {
+     "nom": "CAP maintenance des véhicules",
+     "vrai": true
+    }
+   ],
+   "exp": [
+    {
+     "lieu": "Auto Services du Port",
+     "poste": "Mécanicien confirmé",
+     "ans": 2,
+     "gonfle": true
+    },
+    {
+     "lieu": "Auto Services du Port",
+     "poste": "Mécanicien",
+     "ans": 2,
+     "gonfle": false
+    },
+    {
+     "lieu": "Pneus & Freins Express",
+     "poste": "Mécanicien",
+     "ans": 2,
+     "gonfle": false
+    }
+   ],
+   "qual": [
+    "Fiable",
+    "Aimable avec les clients"
+   ],
+   "def": [],
+   "pret": 2450
+  },
+  {
+   "po": "apprenti",
+   "q": 0.7,
+   "graine": 18,
+   "lus": 36,
+   "nom": "Camille Bonnet",
+   "age": 21,
+   "ap": {
+    "skin": 6175527,
+    "hair": 1446415,
+    "hs": 1,
+    "shirt": 13148208,
+    "pants": 3817290,
+    "work": 2050698,
+    "h": 1.7025235369347613,
+    "beard": false,
+    "glasses": false,
+    "fem": true,
+    "seed": 611859
+   },
+   "vrai": {
+    "entretien": 2,
+    "freinage": 1,
+    "liaison": 2,
+    "moteur": 2,
+    "transmission": 2,
+    "electricite": 1,
+    "diagnostic": 1
+   },
+   "decl": {
+    "entretien": 2,
+    "freinage": 1,
+    "liaison": 2,
+    "moteur": 2,
+    "transmission": 2,
+    "electricite": 1,
+    "diagnostic": 1
+   },
+   "perso": {
+    "honnete": 0.6885776618395827,
+    "ponct": 0.37,
+    "motiv": 0.31,
+    "courtoisie": 0.89,
+    "stress": 0.7257154208681152
+   },
+   "enj": false,
+   "faux": false,
+   "trou": false,
+   "dipl": [
+    {
+     "nom": "Brevet des collèges",
+     "vrai": true
+    },
+    {
+     "nom": "Bac pro maintenance (en cours)",
+     "vrai": true
+    }
+   ],
+   "exp": [],
+   "qual": [
+    "Honnête",
+    "Motivé",
+    "Aimable avec les clients"
+   ],
+   "def": [],
+   "pret": 1010
+  }
+ ],
+ "jours": [
+  {
+   "jour": 4,
+   "compte": 5000,
+   "e1": {
+    "humeur": 71.03905635648755,
+    "motiv": 78.8415622542595,
+    "fatigue": 0,
+    "etat": "libre",
+    "due": 76.67,
+    "sk": {
+     "entretien": 5,
+     "freinage": 4,
+     "liaison": 4,
+     "moteur": 5,
+     "transmission": 3,
+     "electricite": 3,
+     "diagnostic": 3
+    },
+    "demande": null
+   },
+   "e2": {
+    "humeur": 67.89710144927535,
+    "motiv": 73.71588405797101,
+    "due": 33.33,
+    "demande": null
+   }
+  },
+  {
+   "jour": 5,
+   "compte": 5000,
+   "e1": {
+    "humeur": 72.10616478811708,
+    "motiv": 79.72580884578419,
+    "fatigue": 0,
+    "etat": "libre",
+    "due": 153.34,
+    "sk": {
+     "entretien": 5,
+     "freinage": 4,
+     "liaison": 4,
+     "moteur": 5,
+     "transmission": 3,
+     "electricite": 3,
+     "diagnostic": 3
+    },
+    "demande": null
+   },
+   "e2": {
+    "humeur": 65.81806570048309,
+    "motiv": 74.34860668599033,
+    "due": 66.66,
+    "demande": null
+   }
+  },
+  {
+   "jour": 6,
+   "compte": 5000,
+   "e1": {
+    "humeur": 73.20274810613077,
+    "motiv": 80.65391877002942,
+    "fatigue": 0,
+    "etat": "libre",
+    "due": 230.01,
+    "sk": {
+     "entretien": 5,
+     "freinage": 4,
+     "liaison": 4,
+     "moteur": 5,
+     "transmission": 3,
+     "electricite": 3,
+     "diagnostic": 3
+    },
+    "demande": null
+   },
+   "e2": {
+    "humeur": 63.76012070595813,
+    "motiv": 74.89901151422866,
+    "due": 99.99,
+    "demande": null
+   }
+  },
+  {
+   "jour": 7,
+   "compte": 4362,
+   "e1": {
+    "humeur": 74.3302684216193,
+    "motiv": 81.62712950689419,
+    "fatigue": 0,
+    "etat": "libre",
+    "due": 0,
+    "sk": {
+     "entretien": 5,
+     "freinage": 4,
+     "liaison": 4,
+     "moteur": 5,
+     "transmission": 3,
+     "electricite": 3,
+     "diagnostic": 3
+    },
+    "demande": null
+   },
+   "e2": {
+    "humeur": 61.72052253904111,
+    "motiv": 75.3678324157903,
+    "due": 0,
+    "demande": null
+   }
+  },
+  {
+   "jour": 8,
+   "compte": 4362,
+   "e1": {
+    "humeur": 75.49022909500331,
+    "motiv": 82.64673867069432,
+    "fatigue": 0,
+    "etat": "libre",
+    "due": 76.67,
+    "sk": {
+     "entretien": 5,
+     "freinage": 4,
+     "liaison": 4,
+     "moteur": 5,
+     "transmission": 3,
+     "electricite": 3,
+     "diagnostic": 3
+    },
+    "demande": null
+   },
+   "e2": {
+    "humeur": 59.69655173550949,
+    "motiv": 75.75569448521068,
+    "due": 33.33,
+    "demande": null
+   }
+  },
+  {
+   "jour": 9,
+   "compte": 3162,
+   "e1": {
+    "humeur": 75.49022909500331,
+    "motiv": 82.64673867069432,
+    "fatigue": 0,
+    "etat": "absent",
+    "due": 153.34,
+    "sk": {
+     "entretien": 5,
+     "freinage": 4,
+     "liaison": 4,
+     "moteur": 5,
+     "transmission": 3,
+     "electricite": 3,
+     "diagnostic": 3
+    },
+    "demande": null
+   },
+   "e2": {
+    "humeur": 57.685509667625205,
+    "motiv": 76.06311487191569,
+    "due": 66.66,
+    "demande": null
+   }
+  },
+  {
+   "jour": 10,
+   "compte": 3162,
+   "e1": {
+    "humeur": 75.49022909500331,
+    "motiv": 82.64673867069432,
+    "fatigue": 0,
+    "etat": "absent",
+    "due": 230.01,
+    "sk": {
+     "entretien": 5,
+     "freinage": 4,
+     "liaison": 4,
+     "moteur": 5,
+     "transmission": 3,
+     "electricite": 3,
+     "diagnostic": 3
+    },
+    "demande": null
+   },
+   "e2": {
+    "humeur": 55.68471494596442,
+    "motiv": 76.29050346975427,
+    "due": 99.99,
+    "demande": null
+   }
+  },
+  {
+   "jour": 11,
+   "compte": 3162,
+   "e1": {
+    "humeur": 75.49022909500331,
+    "motiv": 92.64673867069432,
+    "fatigue": 0,
+    "etat": "libre",
+    "due": 306.68,
+    "sk": {
+     "entretien": 6,
+     "freinage": 5,
+     "liaison": 5,
+     "moteur": 6,
+     "transmission": 4,
+     "electricite": 4,
+     "diagnostic": 4
+    },
+    "demande": null
+   },
+   "e2": {
+    "humeur": 53.69149984423159,
+    "motiv": 76.43816346352354,
+    "due": 133.32,
+    "demande": null
+   }
+  },
+  {
+   "jour": 12,
+   "compte": 3162,
+   "e1": {
+    "humeur": 76.42539249286999,
+    "motiv": 93.70375437040911,
+    "fatigue": 0,
+    "etat": "libre",
+    "due": 383.35,
+    "sk": {
+     "entretien": 6,
+     "freinage": 5,
+     "liaison": 5,
+     "moteur": 6,
+     "transmission": 4,
+     "electricite": 4,
+     "diagnostic": 4
+    },
+    "demande": null
+   },
+   "e2": {
+    "humeur": 51.70320674229107,
+    "motiv": 76.50629173321518,
+    "due": 166.65,
+    "demande": null
+   }
+  },
+  {
+   "jour": 13,
+   "compte": 3162,
+   "e1": {
+    "humeur": 77.39578974739382,
+    "motiv": 94.79958596030487,
+    "fatigue": 0,
+    "etat": "libre",
+    "due": 460.02,
+    "sk": {
+     "entretien": 6,
+     "freinage": 5,
+     "liaison": 5,
+     "moteur": 6,
+     "transmission": 4,
+     "electricite": 4,
+     "diagnostic": 4
+    },
+    "demande": null
+   },
+   "e2": {
+    "humeur": 49.71718458267361,
+    "motiv": 76.49497911652212,
+    "due": 199.98,
+    "demande": null
+   }
+  },
+  {
+   "jour": 14,
+   "compte": 2046,
+   "e1": {
+    "humeur": 78.40271472158085,
+    "motiv": 95.9356945491681,
+    "fatigue": 0,
+    "etat": "libre",
+    "due": 0,
+    "sk": {
+     "entretien": 6,
+     "freinage": 5,
+     "liaison": 5,
+     "moteur": 6,
+     "transmission": 4,
+     "electricite": 4,
+     "diagnostic": 4
+    },
+    "demande": null
+   },
+   "e2": {
+    "humeur": 47.73078533583304,
+    "motiv": 76.40421052995544,
+    "due": 0,
+    "demande": null
+   }
+  },
+  {
+   "jour": 15,
+   "compte": 2046,
+   "e1": {
+    "humeur": 79.44750998206332,
+    "motiv": 97.11359494845064,
+    "fatigue": 0,
+    "etat": "libre",
+    "due": 76.67,
+    "sk": {
+     "entretien": 6,
+     "freinage": 5,
+     "liaison": 5,
+     "moteur": 6,
+     "transmission": 4,
+     "electricite": 4,
+     "diagnostic": 4
+    },
+    "demande": null
+   },
+   "e2": {
+    "humeur": 45.74136046944025,
+    "motiv": 76.23386494873304,
+    "due": 33.33,
+    "demande": null
+   }
+  },
+  {
+   "jour": 16,
+   "compte": 2046,
+   "e1": {
+    "humeur": 80.53156858918855,
+    "motiv": 98.33485769201818,
+    "fatigue": 0,
+    "etat": "libre",
+    "due": 153.34,
+    "sk": {
+     "entretien": 6,
+     "freinage": 5,
+     "liaison": 5,
+     "moteur": 6,
+     "transmission": 4,
+     "electricite": 4,
+     "diagnostic": 4
+    },
+    "demande": null
+   },
+   "e2": {
+    "humeur": 43.74625741700672,
+    "motiv": 75.98371524541331,
+    "due": 66.66,
+    "demande": null
+   }
+  },
+  {
+   "jour": 17,
+   "compte": 2046,
+   "e1": {
+    "humeur": 81.65633595443269,
+    "motiv": 99.60111113019548,
+    "fatigue": 0,
+    "etat": "libre",
+    "due": 230.01,
+    "sk": {
+     "entretien": 6,
+     "freinage": 5,
+     "liaison": 5,
+     "moteur": 6,
+     "transmission": 4,
+     "electricite": 4,
+     "diagnostic": 4
+    },
+    "demande": null
+   },
+   "e2": {
+    "humeur": 41.74281604112919,
+    "motiv": 75.65342788705847,
+    "due": 99.99,
+    "demande": null
+   }
+  },
+  {
+   "jour": 18,
+   "compte": 2046,
+   "e1": {
+    "humeur": 82.82331176761608,
+    "motiv": 100,
+    "fatigue": 0,
+    "etat": "libre",
+    "due": 306.68,
+    "sk": {
+     "entretien": 6,
+     "freinage": 5,
+     "liaison": 5,
+     "moteur": 6,
+     "transmission": 4,
+     "electricite": 4,
+     "diagnostic": 4
+    },
+    "demande": null
+   },
+   "e2": {
+    "humeur": 39.72836508663983,
+    "motiv": 75.24256249052407,
+    "due": 133.32,
+    "demande": null
+   }
+  }
+ ],
+ "plans": [
+  {
+   "tpl": "plaq_av",
+   "motiv": 50,
+   "sk": 4,
+   "ordre": [
+    "plaq_av"
+   ],
+   "etapes": [
+    [
+     "lift",
+     3,
+     null
+    ],
+    [
+     "roues",
+     5,
+     null
+    ],
+    [
+     "part",
+     43,
+     "plaq_av"
+    ],
+    [
+     "roues",
+     5,
+     null
+    ],
+    [
+     "lift",
+     3,
+     null
+    ],
+    [
+     "fin",
+     2,
+     null
+    ]
+   ]
+  },
+  {
+   "tpl": "vidange",
+   "motiv": 80,
+   "sk": 2,
+   "ordre": [
+    "huile",
+    "filtre_huile"
+   ],
+   "etapes": [
+    [
+     "lift",
+     3,
+     null
+    ],
+    [
+     "part",
+     28,
+     "huile"
+    ],
+    [
+     "part",
+     11,
+     "filtre_huile"
+    ],
+    [
+     "lift",
+     3,
+     null
+    ],
+    [
+     "fin",
+     2,
+     null
+    ]
+   ]
+  },
+  {
+   "tpl": "pneus",
+   "motiv": 30,
+   "sk": 6,
+   "ordre": [
+    "pneus"
+   ],
+   "etapes": [
+    [
+     "lift",
+     3,
+     null
+    ],
+    [
+     "roues",
+     5,
+     null
+    ],
+    [
+     "part",
+     47,
+     "pneus"
+    ],
+    [
+     "roues",
+     5,
+     null
+    ],
+    [
+     "lift",
+     3,
+     null
+    ],
+    [
+     "fin",
+     2,
+     null
+    ]
+   ]
+  },
+  {
+   "tpl": "distri",
+   "motiv": 65,
+   "sk": 7,
+   "ordre": [
+    "courroie_dist"
+   ],
+   "etapes": [
+    [
+     "capot",
+     1,
+     null
+    ],
+    [
+     "part",
+     168,
+     "courroie_dist"
+    ],
+    [
+     "capot",
+     1,
+     null
+    ],
+    [
+     "fin",
+     2,
+     null
+    ]
+   ]
+  },
+  {
+   "tpl": "embr",
+   "motiv": 50,
+   "sk": 8,
+   "ordre": [
+    "embrayage"
+   ],
+   "etapes": [
+    [
+     "lift",
+     3,
+     null
+    ],
+    [
+     "part",
+     206,
+     "embrayage"
+    ],
+    [
+     "lift",
+     3,
+     null
+    ],
+    [
+     "fin",
+     2,
+     null
+    ]
+   ]
+  },
+  {
+   "tpl": "batterie",
+   "motiv": 95,
+   "sk": 1,
+   "ordre": [
+    "batterie"
+   ],
+   "etapes": [
+    [
+     "capot",
+     1,
+     null
+    ],
+    [
+     "part",
+     18,
+     "batterie"
+    ],
+    [
+     "capot",
+     1,
+     null
+    ],
+    [
+     "fin",
+     2,
+     null
+    ]
+   ]
+  }
+ ],
+ "cv1": "cv9",
+ "e1": {
+  "sk": {
+   "entretien": 1,
+   "freinage": 1,
+   "liaison": 1,
+   "moteur": 1,
+   "transmission": 1,
+   "electricite": 1,
+   "diagnostic": 1
+  },
+  "salaire": 2300
+ },
+ "e2": {
+  "sk": {
+   "entretien": 0,
+   "freinage": 0,
+   "liaison": 0,
+   "moteur": 2,
+   "transmission": 2,
+   "electricite": 2,
+   "diagnostic": 1
+  },
+  "salaire": 1000
+ }
+}

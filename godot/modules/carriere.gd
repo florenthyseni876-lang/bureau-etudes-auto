@@ -23,6 +23,12 @@ func brancher() -> void:
 	a.solde_caisse = car.disponible
 	a.reglages_patron = car.patron.reglages
 	a.stock.places_en_plus = car.patron.cap_plus
+	a.garage_a_soi = car.possede
+	a.bureau = func(z: String) -> bool:
+		if not car.possede(z):
+			return false
+		PanneauxEmployes.bureau(car, z)
+		return true
 	a.cartes_comptoir.append(func(p: Panneau, conteneur: Container, zone: String) -> void: PanneauxCarriere.cartes_comptoir(car, p, conteneur, zone))
 	# Partie est un autoload : ses signaux survivent à la partie, on s'en détache quand la partie se ferme
 	Partie.nouveau_jour.connect(car.nouveau_jour)
