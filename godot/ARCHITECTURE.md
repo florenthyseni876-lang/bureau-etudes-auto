@@ -189,6 +189,8 @@ Ancres de la baie utilisées : `coils` (tableau, un par cylindre), `gearbox`, `b
   deux petits travaux. `preparer_autour(x, z, true)` construit tout de suite (tests, téléportation), `pret()`, `stats()`, `hauteur_sol(x, z)`.
 - Une région = un fichier `region_<nom>.gd` : `ZONES` (lieux, ajoutés à `Monde`), `routes(reseau)`, `enregistrer(regions)`,
   `construire(unite, regions)`. Décor commun : `DecorRegion` ; chaussées : `RouteMaillage`.
+- `VoiesRegions.liste()` : files de circulation des régions et leurs raccords, au format de `RoutesPolice.ajouter_voies()`.
+- `Regions.sols` : surfaces en relief ([Rect2, hauteur]) lues par `hauteur_sol` (quai de Port-Neuf).
 - `Garage` et `Concession` : `progressif = true` avant l'ajout à la scène pour une construction étalée (signal `fini`).
 
 ### Ambiance sonore (`jeu.ambiance`, classe `Ambiance`, `scripts/son/`) — lot 8
