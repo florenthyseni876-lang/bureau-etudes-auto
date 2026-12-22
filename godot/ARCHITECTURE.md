@@ -184,6 +184,9 @@ Mode administrateur (js/54, `scripts/entreprise/admin.gd`, classe `Admin`, état
 Bureau d'études (lot 13, `scripts/bureau_etudes/`) : tables `donnees/bureau_etudes.json` lues par `OutilsBE.t(table, clé)` ; une
 conception est un dictionnaire JSON (`OutilsBE.conception(o)`, mêmes clés que js/01 DEF). `MoteurBE.new(conception, pannes)` (js/03)
 calcule tout le moteur ; les résultats gardent les noms courts du web (`peakP`, `rel`, `fails`…).
+`VehiculeBE.new(conception, moteur)` (js/04) calcule la voiture (`temps.t100`, `vmax`, `costs`, `seg`, `controles`…) ;
+`OutilsBE.corriger(conception)` (js/02 sanitize) remplace les choix incompatibles. Compter 18 ms par voiture : ne pas recalculer à
+chaque image.
 Honnêteté (js/49, `scripts/carriere/arnaque.gd`, `car.arnaque`, classe `Arnaque`, état `c.arn`) : facture arrondie
 (`ordre.fraud` = {neuf, mo, fant}, `ReglesAtelier.evaluer(…).fraude` = {kinds, gain, vol}), `risque(genres)`, `au_comptoir(ordre)`
 avant la facture, `apres(ordre, job, ev)`, `vol_de_stock`, `jour_suivant`. Crochets de l'atelier : `au_comptoir`, `apres_rendu`,
