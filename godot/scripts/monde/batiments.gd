@@ -256,19 +256,30 @@ static func _normale(cote: String) -> Vector3:
 
 ## Ajoute les maillages (un par quartier et par matériau) sous `parent` ; renvoie le nombre de maillages.
 func terminer(parent: Node3D) -> int:
-	var nb := 0
-	for table: Dictionary in [_murs, _toits]:
-		for cle: Vector2i in table:
-			var st: SurfaceTool = table[cle]
-			var mi := MeshInstance3D.new()
-			mi.name = ("Facades_%d_%d" if table == _murs else "Toits_%d_%d") % [cle.x, cle.y]
-			mi.mesh = st.commit()
-			mi.material_override = materiau_facade if table == _murs else materiau_tuiles
-			parent.add_child(mi)
-			nb += 1
+	var liste := a_poser()
+	for g in liste:
+		poser(parent, g)
+	return liste.size()
+
+
+## Groupes à poser un par un (constructions des régions, étalées sur plusieurs images) : [nom, SurfaceTool, matériau].
+func a_poser() -> Array:
+	var liste: Array = []
+	for cle: Vector2i in _murs:
+		liste.append(["Facades_%d_%d" % [cle.x, cle.y], _murs[cle], materiau_facade])
+	for cle: Vector2i in _toits:
+		liste.append(["Toits_%d_%d" % [cle.x, cle.y], _toits[cle], materiau_tuiles])
 	_murs.clear()
 	_toits.clear()
-	return nb
+	return liste
+
+
+func poser(parent: Node3D, groupe: Array) -> void:
+	var mi := MeshInstance3D.new()
+	mi.name = groupe[0]
+	mi.mesh = (groupe[1] as SurfaceTool).commit()
+	mi.material_override = groupe[2]
+	parent.add_child(mi)
 
 
 ## Petite texture de tuiles mécaniques (rangs ondulés), générée en code.

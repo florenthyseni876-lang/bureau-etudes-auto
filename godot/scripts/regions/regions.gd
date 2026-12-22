@@ -37,6 +37,11 @@ func _ready() -> void:
 	RegionPins.enregistrer(self)
 
 
+func _exit_tree() -> void:
+	if instance == self:
+		instance = null
+
+
 ## Ajoute une région (js/45r : addRegion) : d = {id, nom, court, boite (Rect2), limite, construire (Callable(unite))}.
 func ajouter_region(d: Dictionary) -> void:
 	regions.append(d)
@@ -105,7 +110,7 @@ func _construire_morceau(u: Dictionary, e: Dictionary, s0: float, s1: float) -> 
 	await tranche()
 	m.terminer(r, VUE)
 	await tranche()
-	dec.terminer()
+	await dec.terminer()
 
 
 func _construire_echangeur(u: Dictionary, h: Dictionary) -> void:
@@ -113,13 +118,17 @@ func _construire_echangeur(u: Dictionary, h: Dictionary) -> void:
 	var m := RouteMaillage.new()
 	m.giratoire(h)
 	await tranche()
+	m.giratoire_marques(h)
+	await tranche()
+	m.giratoire_ilot(h)
+	await tranche()
 	var dec := DecorRegion.new(r, hash(u.id))
 	dec.ilot(h)
 	dec.lampadaires_giratoire(h)
 	await tranche()
 	m.terminer(r, VUE)
 	await tranche()
-	dec.terminer()
+	await dec.terminer()
 
 
 # ═══════════ Chargement progressif ═══════════

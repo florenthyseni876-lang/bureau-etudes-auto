@@ -78,12 +78,21 @@ func terminer(parent: Node3D, distance: float = 0.0) -> int:
 
 func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
 	# face vers le haut (normale +y), sens horaire vu de dessus comme Outils3D.st_boite
-	var n := (b - a).cross(d - a)
-	var tri: Array = [a, b, c, a, c, d] if n.y < 0.0 else [a, c, b, a, d, c]
-	for p: Vector3 in tri:
-		st.set_color(col)
-		st.set_normal(Vector3.UP)
-		st.add_vertex(p)
+	st.set_color(col)
+	st.set_normal(Vector3.UP)
+	st.add_vertex(a)
+	if (b - a).cross(d - a).y < 0.0:
+		st.add_vertex(b)
+		st.add_vertex(c)
+		st.add_vertex(a)
+		st.add_vertex(c)
+		st.add_vertex(d)
+	else:
+		st.add_vertex(c)
+		st.add_vertex(b)
+		st.add_vertex(a)
+		st.add_vertex(d)
+		st.add_vertex(c)
 
 
 ## Ruban le long d'un chemin : bandes [a, b, y, couleur] (décalages à droite du sens de parcours).
@@ -116,10 +125,19 @@ func _poutre(st: SurfaceTool, a: Vector2, b: Vector2, y0: float, y1: float, larg
 		return
 	var c := (a + b) * 0.5
 	var xf := Transform3D(Basis(Vector3.UP, atan2(d.x, d.y)), Vector3(c.x, (y0 + y1) * 0.5, c.y))
-	var tmp := SurfaceTool.new()
-	tmp.begin(Mesh.PRIMITIVE_TRIANGLES)
-	Outils3D.st_boite(tmp, Vector3.ZERO, Vector3(larg, y1 - y0, l), col)
-	st.append_from(tmp.commit(), 0, xf)
+	# sommets écrits directement (des milliers de poteaux : un maillage intermédiaire par poutre coûtait trop cher)
+	st.set_color(col)
+	var x := xf.basis.x * larg * 0.5
+	var y := xf.basis.y * (y1 - y0) * 0.5
+	var z := xf.basis.z * l * 0.5
+	for f: Array in [[x, y, z], [-x, z, y], [y, z, x], [-y, x, z], [z, x, y], [-z, y, x]]:
+		var n: Vector3 = f[0]
+		var u: Vector3 = f[1]
+		var v: Vector3 = f[2]
+		var m := xf.origin + n
+		st.set_normal(n.normalized())
+		for p: Vector3 in [m - u - v, m + u + v, m + u - v, m - u - v, m - u + v, m + u + v]:
+			st.add_vertex(p)
 
 
 func _collision(a: Vector2, b: Vector2, h: float, larg: float) -> void:
@@ -233,9 +251,36 @@ func _deux_sens(e: Dictionary, ch: Chemin, s0: float, s1: float, w: float, accot
 
 
 func _rue(ch: Chemin, s0: float, s1: float) -> void:
-	ruban(ch, [[-3.5, 3.5, Y_ROUTE, ASPHALTE], [3.75, 6.1, 0.13, Color(0.66, 0.64, 0.61, 0.0)], [-6.1, -3.75, 0.13, Color(0.66, 0.64, 0.61, 0.0)],
+	ruban(ch, [[-3.5, 3.5, Y_ROUTE, ASPHALTE], [3.55, 6.1, 0.13, Color(0.66, 0.64, 0.61, 0.0)], [-6.1, -3.55, 0.13, Color(0.66, 0.64, 0.61, 0.0)],
 		[3.5, 3.75, 0.15, BETON], [-3.75, -3.5, 0.15, BETON]], s0, s1, 12.0)
+	# faces verticales : bordure côté chaussée, chant du trottoir côté jardins
+	for sd: float in [1.0, -1.0]:
+		_chant(ch, sd * 3.5, 0.15, -sd, s0, s1, BETON * 0.9)
+		_chant(ch, sd * 6.1, 0.13, sd, s0, s1, BETON * 0.8)
 	pointilles(ch, 0.0, 0.13, 3.0, 7.0, s0, s1)
+
+
+## Face verticale du sol à la hauteur h, au décalage o, tournée vers la droite (vers = 1) ou la gauche (−1) du chemin.
+func _chant(ch: Chemin, o: float, h: float, vers: float, s0: float, s1: float, col: Color) -> void:
+	col.a = 0.0
+	st_route.set_color(col)
+	var st := ch.stations(12.0, s0, s1)
+	for i in st.size() - 1:
+		var p := ch.pos(st[i], o)
+		var q := ch.pos(st[i + 1], o)
+		var n := Vector3(-(q.y - p.y), 0, q.x - p.x).normalized() * vers
+		if vers < 0.0:
+			var x := p
+			p = q
+			q = x
+		st_route.set_normal(n)
+		var a := Vector3(p.x, 0, p.y)
+		var b := Vector3(q.x, 0, q.y)
+		var c := Vector3(q.x, h, q.y)
+		var d := Vector3(p.x, h, p.y)
+		# sens horaire vu de face
+		for v: Vector3 in ([a, b, c, a, c, d] if (b - a).cross(c - a).dot(n) < 0.0 else [a, c, b, a, d, c]):
+			st_route.add_vertex(v)
 
 
 ## Raccord avec la ville (js/45rv) : la chaussée de 14 m de la ville se resserre sur la largeur de la nationale.
@@ -283,9 +328,22 @@ func giratoire(h: Dictionary) -> void:
 	var w1: float = float(h.ro) - rr
 	# marche anti-horaire : la droite du sens de parcours est l'extérieur
 	ruban(anneau, [[-w0, w1, Y_ROUTE, ASPHALTE]], 0.0, anneau.longueur, 6.0)
+
+
+## Marquages et bordure intérieure de l'anneau.
+func giratoire_marques(h: Dictionary) -> void:
+	var rr: float = h.rr
+	var anneau := Chemin.new(Chemin.arc(Vector2(h.cx, h.cz), rr, 0.0, -TAU, 72))
+	var w0: float = rr - float(h.ri)
+	var w1: float = float(h.ro) - rr
 	ruban(anneau, [[w1 - 0.6, w1 - 0.45, Y_MARQUE, BLANC], [-w0 + 0.45, -w0 + 0.6, Y_MARQUE, BLANC]], 0.0, anneau.longueur, 6.0)
 	pointilles(anneau, 0.0, 0.15, 2.5, 5.0, 0.0, anneau.longueur)
 	ruban(anneau, [[-w0 - 1.0, -w0, 0.14, BETON]], 0.0, anneau.longueur, 6.0)
+
+
+## Suite du giratoire : bordure en béton, collider et pelouse bombée de l'îlot.
+func giratoire_ilot(h: Dictionary) -> void:
+	var c := Vector2(h.cx, h.cz)
 	var ri: float = h.ri
 	for i in 36:
 		var a0 := TAU * i / 36.0

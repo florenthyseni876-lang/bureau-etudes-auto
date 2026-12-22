@@ -7,6 +7,7 @@ func tests() -> Array:
 	return [
 		["Chaque lieu à la bonne place sur la carte", _test_lieux],
 		["Itinéraire par les rues de la ville", _test_itineraire],
+		["Itinéraire vers une autre région, par les routes", _test_longue_distance],
 		["Repère du Garage du Coin, effacé à la première visite", _test_repere],
 		["Touche M : grande carte, zoom, fermeture", _test_touche_m],
 		["Guidage et sauvegarde d'un repère", _test_guidage_sauvegarde],
@@ -74,6 +75,43 @@ func _test_itineraire() -> Array:
 		if l < a.distance_to(b) - 0.01:
 			erreurs.append("%s → %s : plus court que la ligne droite" % c)
 	return [erreurs.is_empty(), "itinéraires par la grille des rues : " + ", ".join(details) + ("" if erreurs.is_empty() else " ; " + "; ".join(erreurs))]
+
+
+## Ville ↔ Les Pins et d'un bout à l'autre du monde : tracé continu, toujours sur une route, longueur raisonnable, coût.
+func _test_longue_distance() -> Array:
+	var r := Regions.instance.reseau
+	var cas := {
+		"Garage du Coin → Garage des Pins": [Monde.zone("garage1").porte, Monde.zone("garage8").porte],
+		"Garage des Pins → Garage du Coin": [Monde.zone("garage8").porte, Monde.zone("garage1").porte],
+		"Station des Pins → Centre commercial": [Monde.zone("station_pins").porte, Monde.zone("cc_pins").porte],
+		"Port-Neuf → Valcombe": [Vector2(1300, 430), Vector2(-900, 432)],
+	}
+	var erreurs: Array[String] = []
+	var details: Array[String] = []
+	Itineraire.calculer(Vector2(0, 400), Vector2(0, 1300))   # construit le graphe, hors mesure
+	for nom: String in cas:
+		var a: Vector2 = cas[nom][0]
+		var b: Vector2 = cas[nom][1]
+		var t0 := Time.get_ticks_usec()
+		var pts := Itineraire.calculer(a, b)
+		var ms := (Time.get_ticks_usec() - t0) / 1000.0
+		var l := Itineraire.longueur(pts)
+		details.append("%s %d m (%.1f ms)" % [nom, roundi(l), ms])
+		if pts[0] != a or pts[pts.size() - 1] != b:
+			erreurs.append(nom + " : extrémités")
+		if l < a.distance_to(b) - 0.1 or l > a.distance_to(b) * 2.6 + 100.0:
+			erreurs.append("%s : longueur %d m" % [nom, roundi(l)])
+		# entre le premier et le dernier point (hors route : devant une porte), chaque pas de 5 m est sur une route
+		var milieu := Chemin.new(pts.slice(1, pts.size() - 1))
+		var s := 0.0
+		while s < milieu.longueur:
+			var p := milieu.point(s)
+			var dans_ville := Itineraire.en_ville(p) and p.distance_to(Itineraire.sur_rue(p)) < 0.5
+			if not dans_ville and r.plus_proche(p.x, p.y, 4.0).is_empty():
+				erreurs.append("%s : hors des routes en (%.0f, %.0f)" % [nom, p.x, p.y])
+				break
+			s += 5.0
+	return [erreurs.is_empty(), "; ".join(details) + ("" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs))]
 
 
 func _test_repere() -> Array:
