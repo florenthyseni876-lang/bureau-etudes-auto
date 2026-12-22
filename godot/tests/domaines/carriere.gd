@@ -39,6 +39,7 @@ func tests() -> Array:
 		["Régions : magasin au comptoir (pièces, outils, ferraille), garage et occasions bâtis à l'approche", _test_regions],
 		["Immobilier : achats, crédits, location, charges, prestige, reventes, voitures gardées = web", _test_immo_web],
 		["Intérieurs : visite des dix logements, lit, coffre, bureau, commande livrée, voitures du garage, grille si loué, sauvegarde dedans", _test_logements],
+		["Usines : visite avant l'achat, chaîne en marche, banc d'essai, nom de la marque, sortie", _test_usines],
 		["Chez soi : logement acheté, ancienne voiture gardée puis reprise, nuit, coffre, garage à son compte, sauvegarde", _test_immo_jeu],
 	]
 
@@ -1511,3 +1512,66 @@ func _test_logements() -> Array:
 	return [err.is_empty() and visites == 10 and garage and voit and prise and livre and bureau and sauve and dehors,
 		"%d logements visités, construction au pire %.0f ms ; voiture au garage : %s, prise au volant : %s ; commande livrée au coffre (%s) : %s ; bureau : %s ; sauvegarde dedans : %s ; sortie devant la porte : %s ; erreurs : %s" % [
 		visites, pire, voit, prise, Partie.euros(float(cmd.ord.cout)) if cmd.ok else cmd.why, livre, bureau, sauve, dehors, ", ".join(err.slice(0, 5)) if not err.is_empty() else "aucune"]]
+
+
+func _test_usines() -> Array:
+	var car := _car()
+	var us := car.usines
+	Partie.temps_fige = true
+	Partie.minute = 600.0
+	Partie.argent = 3000000.0
+	jeu.atelier.reputation = 80.0
+	car.c.dipl = {"cap": 1, "bts": 1, "ing": 1}
+	await _a_pied_test()
+	var err: Array[String] = []
+	var ms := []
+	for id: String in ["usine1", "usine2"]:
+		PanneauxImmo.fiche(car, id)
+		await _images(1)
+		if not _panneau().appuyer("Entrer"):
+			err.append("%s : pas de visite proposée" % id)
+		await _images(60)
+		if us.dedans != id:
+			err.append("%s : on n'entre pas" % id)
+			continue
+		ms.append(int(us.duree_ms))
+		# la chaîne avance et les voitures passent de la plateforme à la voiture peinte
+		var x0: float = (us._unites[1].r as Node3D).position.x
+		await _images(60)
+		if absf((us._unites[1].r as Node3D).position.x - x0) < 0.5:
+			err.append("%s : chaîne arrêtée" % id)
+		var stades := {}
+		for u: Dictionary in us._unites:
+			stades[u.stade] = 1
+		if stades.size() < 2:
+			err.append("%s : stades %s" % [id, stades.keys()])
+		# marcher droit devant : la chaîne arrête le joueur, il reste dans la salle
+		jeu.pieton.commande_externe = {"avant": 1.0, "courir": true}
+		await _images(300)
+		jeu.pieton.commande_externe = {}
+		var q: Vector3 = us._racine.to_local(jeu.pieton.global_position)
+		if q.z < float(us._chaine.z) or absf(q.x) > float(Usines.SALLES[id].w) * 0.5 or absf(q.y) > 0.1:
+			err.append("%s : joueur en %s" % [id, q])
+		if id == "usine2":
+			us.lancer_banc()
+			await _images(300)
+			if us.regime < 4500.0:
+				err.append("banc à %d tr/min" % us.regime)
+		PanneauxImmo.bureau_etudes(car, id)
+		await _images(1)
+		if not _panneau().appuyer("Voir la fiche d'achat"):
+			err.append("%s : pas de fiche d'achat au bureau" % id)
+		await _images(1)
+		Interface.fermer_tout()
+		us.sortir()
+		await _images(3)
+		if us.dedans != "" or not jeu.ville.visible or Vector2(jeu.pieton.global_position.x, jeu.pieton.global_position.z).distance_to(Monde.zone(id).porte) > 0.5:
+			err.append("%s : sortie" % id)
+	car.immo.acheter("usine1", "cash")
+	PanneauxImmo.bureau_etudes(car, "usine1")
+	await _images(1)
+	(_panneau().find_children("*", "LineEdit", true, false)[0] as LineEdit).text = " Automobiles Vallon "
+	var marque: bool = _panneau().appuyer("Enregistrer le nom") and str(car.immo.s.get("brand", "")) == "Automobiles Vallon"
+	Interface.fermer_tout()
+	Partie.temps_fige = false
+	return [err.is_empty() and marque, "construction %s ms ; nom de la marque gardé : %s ; erreurs : %s" % [ms, marque, ", ".join(err) if not err.is_empty() else "aucune"]]

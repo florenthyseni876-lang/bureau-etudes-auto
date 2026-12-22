@@ -1,5 +1,5 @@
 class_name Logements
-extends Node3D
+extends Interieur
 ## Intérieurs des logements (portage de js/52a-meca-logements.js, MWL) : studio, maison, appartement, pavillon, villa et
 ## logements des régions (même plan que leur modèle, `like`). Plans : donnees/logements.json. L'intérieur est bâti quand on
 ## entre et retiré quand on sort ; il est posé sous la ville, à l'aplomb du bâtiment (la carte reste juste).
@@ -9,23 +9,16 @@ extends Node3D
 ##   entrer(id) → raison · sortir() · dedans ("" dehors) · plan(id) · etat() (tests)
 ## Repère d'un intérieur : x vers la droite en entrant, z vers le fond, porte en (0, 0).
 
-const PROFONDEUR := -30.0       ## hauteur du sol des intérieurs
 const GENRE_SOL := {"lam": 0, "parq": 1, "tile": 2, "conc": 3, "carpet": 4, "marble": 5}
 const TOURS := [0.0, PI * 0.5, PI, -PI * 0.5]
 const FACE := [Vector2(0, 1), Vector2(1, 0), Vector2(0, -1), Vector2(-1, 0)]
 
-var carriere: Carriere
-var dedans := ""
 var decor := {"diplomes": 0, "trophees": 0, "maquettes": 0, "voitures": 0, "grille": false}
-var duree_ms := 0.0             ## construction du dernier intérieur
-var _racine: Node3D
 var _dyn: Node3D                ## décor qui dépend de la partie, refait quand elle change
-var _murs: StaticBody3D
 var _grille: CollisionShape3D
 var _lampes: Array[OmniLight3D] = []
 var _jours: Array[SpotLight3D] = []
 var _ciel: StandardMaterial3D
-var _loin := 0.0
 
 
 static func plan(id: String) -> Dictionary:
@@ -36,6 +29,7 @@ static func plan(id: String) -> Dictionary:
 
 func _ready() -> void:
 	name = "Logements"
+	prefixe = "logis:"
 	Partie.evenement.connect(_sur_evenement)
 
 
@@ -64,43 +58,20 @@ func entrer(id: String) -> String:
 		return "Descendez de la voiture (%s) pour entrer." % Reglages.nom_touche("voiture")
 	_quitter()
 	var t0 := Time.get_ticks_usec()
-	dedans = id
 	carriere.immo.s.dedans = id
-	_batir(l, z)
+	_installer(id, z.entree, z.ry)
+	_batir(l)
 	duree_ms = (Time.get_ticks_usec() - t0) / 1000.0
-	jeu.pieton.sol = func(_x: float, _z: float) -> float: return PROFONDEUR
-	jeu.pieton.placer(_racine.to_global(Vector3(0, 0, 1.5)), _racine.rotation.y)
-	_loin = jeu.camera.far
-	jeu.camera.far = 60.0
-	jeu.ville.visible = false
+	_accueillir(Vector3(0, 0, 1.5), 0.0)
 	Partie.emettre("carriere:entre_logement", {"bien": id})
 	return ""
-
-
-func sortir() -> void:
-	if dedans == "":
-		return
-	var z := Monde.zone(dedans)
-	_quitter()
-	var p: Vector2 = z.porte
-	var n: Vector2 = z.n
-	var jeu := carriere.jeu
-	if jeu.mode == "pieton":
-		jeu.pieton.placer(Vector3(p.x, jeu.ville.hauteur_sol(p.x, p.y), p.y), atan2(-n.x, -n.y))
 
 
 func _quitter() -> void:
 	if dedans == "":
 		return
-	var jeu := carriere.jeu
-	jeu.interactions.retirer_par_nom("logis:")
-	dedans = ""
 	carriere.immo.s.erase("dedans")
-	jeu.pieton.sol = jeu.ville.hauteur_sol
-	jeu.camera.far = _loin
-	jeu.ville.visible = true
-	_racine.queue_free()
-	_racine = null
+	super()
 	_dyn = null
 	_lampes.clear()
 	_jours.clear()
@@ -108,17 +79,7 @@ func _quitter() -> void:
 
 # ═══════════ Construction ═══════════
 
-func _batir(l: Dictionary, z: Dictionary) -> void:
-	_racine = Node3D.new()
-	_racine.name = "Logement_" + dedans
-	add_child(_racine)
-	var e: Vector2 = z.entree
-	_racine.global_position = Vector3(e.x, PROFONDEUR, e.y)
-	_racine.rotation.y = z.ry
-	_murs = StaticBody3D.new()
-	_murs.collision_layer = Outils3D.COUCHE_MURS
-	_murs.collision_mask = 0
-	_racine.add_child(_murs)
+func _batir(l: Dictionary) -> void:
 	var t := int(l.t)
 	var larg := float(l.iw)
 	var prof := float(l.id)
@@ -175,20 +136,10 @@ func _batir(l: Dictionary, z: Dictionary) -> void:
 			_choc(Vector3(it[1], 0.9, it[2]), Vector3(ta.y if q % 2 else ta.x, 1.8, ta.x if q % 2 else ta.y))
 		if not pose.has(type) and (type != "desk" or o.get("main", 0)):
 			pose[type] = it
-	var mi := MeshInstance3D.new()
-	mi.name = "Meubles"
-	mi.mesh = m.maillage()
-	mi.material_override = _matiere()
-	_racine.add_child(mi)
+	_poser(m, _racine, "Meubles")
 	_interactions(pose)
 	_decorer()
 	_eclairer()
-
-
-static func _matiere() -> ShaderMaterial:
-	var s := ShaderMaterial.new()
-	s.shader = load("res://scripts/entreprise/meuble.gdshader")
-	return s
 
 
 ## Cloison de a à b (alignée sur un axe), d'épaisseur e, ouverte aux passages [[début, fin]…] mesurés depuis a (js/52a wallRun).
@@ -226,38 +177,10 @@ func _mur(m: Meubles, l: Dictionary, a: Vector2, b: Vector2, e: float, passages:
 		c0 = t1
 
 
-func _choc(centre: Vector3, taille: Vector3) -> CollisionShape3D:
-	var f := CollisionShape3D.new()
-	var b := BoxShape3D.new()
-	b.size = taille
-	f.shape = b
-	f.position = centre
-	_murs.add_child(f)
-	return f
-
-
 func _sols(l: Dictionary) -> void:
 	for i in (l.rooms as Array).size():
 		var r: Dictionary = l.rooms[i]
-		var x0 := float(r.x0)
-		var z0 := float(r.z0)
-		var x1 := float(r.x1)
-		var z1 := float(r.z1)
-		var y := 0.002 + i * 0.0015
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		st.set_normal(Vector3.UP)
-		for p: Vector3 in [Vector3(x0, y, z0), Vector3(x1, y, z0), Vector3(x1, y, z1), Vector3(x0, y, z0), Vector3(x1, y, z1), Vector3(x0, y, z1)]:
-			st.add_vertex(p)
-		var mi := MeshInstance3D.new()
-		mi.name = "Sol%d" % i
-		mi.mesh = st.commit()
-		var ma := ShaderMaterial.new()
-		ma.shader = load("res://scripts/entreprise/sol_logement.gdshader")
-		ma.set_shader_parameter("genre", GENRE_SOL.get(str(r.f), 0))
-		mi.material_override = ma
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_racine.add_child(mi)
+		_dalle(Vector2(r.x0, r.z0), Vector2(r.x1, r.z1), 0.002 + i * 0.0015, GENRE_SOL.get(str(r.f), 0))
 
 
 ## Fenêtres : ciel peint derrière les croisées, et une lumière du jour qui entre (js/52a : win).
@@ -326,28 +249,13 @@ func _eclairer() -> void:
 		li.light_energy = lerpf(1.5, 0.55, k)
 
 
-func _process(_delta: float) -> void:
-	if dedans == "":
-		return
-	carriere.jeu.ciel.dedans = 1.0   # lumière ambiante des intérieurs (Ciel.regler_heure)
-	_eclairer()
+func _process(delta: float) -> void:
+	super(delta)
+	if dedans != "":
+		_eclairer()
 
 
 # ═══════════ Interactions ═══════════
-
-func _point(x: float, y: float, z: float) -> Node3D:
-	var n := Node3D.new()
-	n.position = Vector3(x, y, z)
-	_racine.add_child(n)
-	return n
-
-
-func _ajouter(nom: String, noeud: Node3D, libelle: Variant, action: Callable, rayon := 0.5) -> void:
-	var i := Interactif.creer("logis:" + nom, noeud, libelle, action)
-	i.rayon = rayon
-	i.portee = 3.0
-	carriere.jeu.interactions.ajouter(i)
-
 
 func _interactions(pose: Dictionary) -> void:
 	var id := dedans
@@ -483,10 +391,7 @@ func _decorer() -> void:
 				_ajouter("place%d" % k, pt, "Prendre : %s (votre voiture actuelle prend sa place)" % v.get("nom", "voiture"), func() -> void:
 					if im.prendre(i):
 						Interface.notifier("Vous prenez %s." % v.get("nom", "cette voiture"), "bien"), 1.4)
-	var mi2 := MeshInstance3D.new()
-	mi2.mesh = m.maillage()
-	mi2.material_override = _matiere()
-	_dyn.add_child(mi2)
+	_poser(m, _dyn)
 	decor = {"diplomes": dipl.size(), "trophees": nt, "maquettes": nm, "voitures": nv, "grille": loue and l.has("gate")}
 
 

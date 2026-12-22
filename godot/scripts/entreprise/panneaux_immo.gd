@@ -36,7 +36,9 @@ static func _avantages(p: Dictionary, loue: bool) -> Array:
 			l.append(str(p.clients))
 			l.append("Vous travaillez à votre compte : vous encaissez les factures et payez vos pièces")
 		"usine":
-			l.append("Niveau d'usine de départ : %d" % int(p.fac))
+			var i := Usines.info(str(p.id))
+			l.append("Niveau d'usine de départ : %d (%s), capacité %s voitures par an" % [i.fac, i.niveau, Concessions._milliers(i.cap)])
+			l.append("Visitable : chaîne d'assemblage, bureau d'études, stock de pièces, expédition")
 			l.append("Apport personnel exigé pour fonder votre marque : %s, le bâtiment fait partie de votre capital" % _e(float(p.capital)))
 	return l
 
@@ -70,6 +72,8 @@ static func fiche(car: Carriere, id: String) -> Panneau:
 	pan.carte(o, "Le bien", "✓ " + "\n✓ ".join(_avantages(p, loue)), lignes, [], VERT if not w.is_empty() else ORANGE)
 	if w.is_empty():
 		var ok := im.conditions_ok(p)
+		if p.kind == "usine":
+			_visiter(car, pan, o, id)
 		pan.texte(o, "[b]Conditions[/b]\n" + PanneauxCarriere._conditions(car, p.get("req", {})))
 		var b := [["Acheter comptant (%s)" % _e(float(p.prix)), func() -> void: agir.call(im.acheter(id, "cash")), im.raison_achat(id, "cash") == ""],
 			["Acheter à crédit (apport %s)" % _e(Immobilier.apport(p)), func() -> void: agir.call(im.acheter(id, "credit")), im.raison_achat(id, "credit") == ""]]
@@ -120,6 +124,7 @@ static func _a_moi(car: Carriere, pan: Panneau, o: Container, p: Dictionary, rou
 			pan.texte(o, "[b]Fonder votre marque ici[/b]\n" + "\n".join(car.conditions_fondation(float(p.capital)).map(func(x: Dictionary) -> String:
 				return "[color=%s]%s %s[/color] [color=#9aa0a8](%s)[/color]" % ["#7fe08a" if x.ok else "#f07a6a", "✓" if x.ok else "✗", x.t, x.now])) \
 				+ "\n[color=#c8ccd2]L'usine sera le siège de votre marque quand le mode constructeur ouvrira.[/color]")
+			_visiter(car, pan, o, id)
 	pan.carte(o, "Résilier le bail" if loue else "Revendre", "La caution vous est rendue." if loue else "La valeur de revente est inférieure au prix d'achat." + (" Le prêt du garage est soldé, le reste du compte vous revient." if p.kind == "garage" else ""), [],
 		[["Résilier (%s rendus)" % _e(Immobilier.caution(p)) if loue else "Revendre (%s)" % _e(im.valeur(id)), func() -> void: agir.call(im.vendre(id))]])
 
@@ -177,6 +182,73 @@ static func bureau(car: Carriere, id: String) -> Panneau:
 			["Carnet d'atelier", "Voitures rendues, notes, expérience.", func() -> void: PanneauxAtelier.carnet(car.jeu.atelier)],
 			["Commander des pièces", "Livrées chez vous, rangées au coffre (%d/%d)." % [car.immo.coffre(id).size(), car.immo.capacite_coffre(id)], func() -> void: PanneauxAtelier.ordinateur(car.jeu.atelier, id)]]:
 		pan.carte(o, x[0], x[1], [], [["Ouvrir", vers.call(x[2])]])
+	pan.bouton_pied("Fermer", pan.fermer, true)
+	Interface.ouvrir(pan)
+	return pan
+
+
+# ═══════════ Usines (js/52u) ═══════════
+
+static func _visiter(car: Carriere, pan: Panneau, o: Container, id: String) -> void:
+	if car.usines.dedans != "":
+		return
+	pan.carte(o, "Visiter l'usine", "Chaîne d'assemblage en marche, stock de pièces, bureau d'études, quai d'expédition.", [], [["Entrer", func() -> void:
+		pan.fermer()
+		if car.jeu.mode != "pieton":
+			_dire("Descendez de la voiture (%s) pour entrer dans l'usine." % Reglages.nom_touche("voiture"))
+			return
+		nuit_noire(car, func() -> void: _dire(car.usines.entrer(id)), 0.25)]])
+
+
+static func _capacite(id: String) -> Array:
+	var i := Usines.info(id)
+	return [["Niveau d'usine de départ", "%s (niveau %d)" % [i.niveau, i.fac]], ["Capacité de production", "%s voitures par an" % Concessions._milliers(i.cap)],
+		["Soit environ", "%s voitures par jour" % Concessions._milliers(i.jour)], ["Charges, tant que vous êtes mécanicien", "%s par semaine" % _e(i.charges)],
+		["Apport personnel exigé à la fondation", _e(i.capital)]]
+
+
+static func production(_car: Carriere, id: String) -> Panneau:
+	var pan := Panneau.creer("Tableau de production", str(Usines.info(id).nom), 760.0, 440.0)
+	pan.carte(pan.corps(), "Ce que cette usine donnera à votre marque", "Soudure robotisée, cabine de peinture, montage, banc d'essai et quai d'expédition." if id == "usine2" else "Petite chaîne de montage, établis et stock de pièces.", _capacite(id))
+	pan.texte(pan.corps(), "[color=#c8ccd2]Dans la carrière de constructeur, cette capacité plafonne le nombre de voitures vendues par an.[/color]")
+	pan.bouton_pied("Fermer", pan.fermer, true)
+	Interface.ouvrir(pan)
+	return pan
+
+
+## Bureau d'études : nom de la future marque, conditions de fondation (js/52u bureau).
+static func bureau_etudes(car: Carriere, id: String) -> Panneau:
+	var im := car.immo
+	var i := Usines.info(id)
+	var pan := Panneau.creer("Bureau d'études", str(i.nom))
+	var o := pan.corps()
+	pan.carte(o, "Capacité", "C'est ici que votre future marque prend forme : son nom, ses plans, sa production.", _capacite(id))
+	if im.a(id):
+		pan.texte(o, "[b]Nom de votre marque[/b]")
+		var champ := LineEdit.new()
+		champ.max_length = 30
+		champ.text = str(im.s.get("brand", ""))
+		champ.placeholder_text = "Automobiles…"
+		o.add_child(champ)
+		var garder := func(_t := "") -> void:
+			im.s.brand = champ.text.strip_edges()
+			Interface.notifier("Nom de la marque enregistré : %s." % im.s.brand if im.s.brand != "" else "Aucun nom saisi : « Automobiles Nouvelles » sera utilisé.", "bien")
+		champ.text_submitted.connect(garder)
+		pan.carte(o, "Fonder la marque", "\n".join(car.conditions_fondation(float(i.capital)).map(func(x: Dictionary) -> String: return "%s %s (%s)" % ["✓" if x.ok else "✗", x.t, x.now])) \
+			+ "\nLa fondation se fera quand le mode constructeur ouvrira.", [], [["Enregistrer le nom", garder]])
+	else:
+		pan.carte(o, "Cette usine est à vendre · %s" % _e(i.prix), "Vous visitez avec l'agent de l'agence. Une fois propriétaire, vous choisirez ici le nom de votre marque.", [], [["Voir la fiche d'achat", func() -> void:
+			pan.fermer()
+			fiche(car, id)]], ORANGE)
+	pan.bouton_pied("Fermer", pan.fermer, true)
+	Interface.ouvrir(pan)
+	return pan
+
+
+static func expedition(id: String) -> Panneau:
+	var i := Usines.info(id)
+	var pan := Panneau.creer("Expédition", str(i.nom), 700.0, 340.0)
+	pan.carte(pan.corps(), "Quai d'expédition", "Les voitures terminées sont chargées ici. Dans la carrière de constructeur, chaque voiture vendue part par ce quai.", [["Expéditions possibles", "%s voitures par an" % Concessions._milliers(i.cap)]])
 	pan.bouton_pied("Fermer", pan.fermer, true)
 	Interface.ouvrir(pan)
 	return pan

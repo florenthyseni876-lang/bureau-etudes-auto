@@ -20,6 +20,7 @@ var employes: Employes ## salariés de ses garages (js/60), état dans c.equipe
 var arnaque: Arnaque   ## honnêteté (js/49), état dans c.arn
 var immo: Immobilier   ## logements, garages, usines, voitures garées (js/52), état dans c.immo
 var logis: Logements   ## intérieurs des logements (js/52a)
+var usines: Usines     ## intérieurs des usines (js/52u)
 var gestion: Gestion   ## registre, rentabilité, tableau de bord (js/65), état dans c.pat.gest
 var noir: Noir         ## travail au noir dans la cour du studio (js/43), état dans c.noir
 
@@ -46,6 +47,9 @@ func _init() -> void:
 	logis = Logements.new()
 	logis.carriere = self
 	add_child(logis)
+	usines = Usines.new()
+	usines.carriere = self
+	add_child(usines)
 	c.immo = immo.s
 
 
@@ -676,6 +680,7 @@ func lire(d: Dictionary) -> void:
 	arnaque.lire(c.get("arn"))
 	c.arn = arnaque.s
 	logis._quitter()
+	usines._quitter()
 	immo.lire(c.get("immo"))
 	var chez := str(immo.s.get("dedans", ""))
 	immo.s.erase("dedans")

@@ -176,6 +176,9 @@ Intérieurs des logements (js/52a, `scripts/entreprise/logements.gd`, `car.logis
 `donnees/logements.json`, meubles `Meubles`) : `entrer(id)` / `sortir()` / `dedans`. Bâti à l'entrée, retiré à la sortie, posé à
 y = −30 sous le bâtiment ; pendant la visite `pieton.sol` rend cette hauteur, la ville est cachée et `ciel.dedans` vaut 1.
 `StockAtelier.coffre_de` : une commande en ligne passée chez soi est livrée au coffre.
+Usines (js/52u, `scripts/entreprise/usines.gd`, `car.usines`, classe `Usines`) : `entrer(id)` (même avant l'achat), `sortir()`,
+`info(id)`, `lancer_banc()`. `Logements` et `Usines` héritent de `Interieur` (salle sous la ville, sol, lumière, brume, retour
+devant la porte).
 Honnêteté (js/49, `scripts/carriere/arnaque.gd`, `car.arnaque`, classe `Arnaque`, état `c.arn`) : facture arrondie
 (`ordre.fraud` = {neuf, mo, fant}, `ReglesAtelier.evaluer(…).fraude` = {kinds, gain, vol}), `risque(genres)`, `au_comptoir(ordre)`
 avant la facture, `apres(ordre, job, ev)`, `vol_de_stock`, `jour_suivant`. Crochets de l'atelier : `au_comptoir`, `apres_rendu`,
