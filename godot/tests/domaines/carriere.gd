@@ -36,6 +36,7 @@ func tests() -> Array:
 		["Travail au noir en jeu : annonce, demande, rendez-vous, voiture dans la cour, chandelles, payé en liquide, dénonciation", _test_noir_jeu],
 		["Arnaques et honnêteté : risques, factures gonflées, découvertes, retenue, licenciement, amende = web", _test_arnaque_web],
 		["Facture arrondie en jeu : écran de rendu, client qui relit la facture, avertissement, licenciement, carnet", _test_arnaque_jeu],
+		["Régions : magasin au comptoir (pièces, outils, ferraille), garage et occasions bâtis à l'approche", _test_regions],
 	]
 
 
@@ -883,7 +884,7 @@ func _test_noir_jeu() -> Array:
 	car.c.stats.paid = 1
 	var debloque := no.debloque()
 	# matériel et annonce au comptoir de Pièces Auto Express
-	PanneauxNoir.magasin(car)
+	PanneauxMagasin.ouvrir(car, Monde.zone("pieces"), 3)
 	await _images(2)
 	var achat: bool = _panneau() != null and _panneau().appuyer("Acheter")   # chandelles et cric (première ligne)
 	Interface.fermer_tout()
@@ -1254,3 +1255,44 @@ func _test_arnaque_jeu() -> Array:
 	Partie.temps_fige = false
 	return [bouton and passee and vue and licencie and honnete_ok and carnet and sauve, "bouton : %s ; facture %s → %s, passée au comptoir : %s ; pièce fantôme repérée (note %s) : %s ; licencié au 2e avertissement : %s ; facture honnête sans suite : %s ; carnet : %s ; sauvegarde : %s" % [
 		bouton, Partie.euros(honnete), Partie.euros(gonflee), passee, job.get("note"), vue, licencie, honnete_ok, carnet, sauve]]
+
+
+## Comptoir de Pièces Auto Express comme sur le web (js/41 shop), ouvert aussi par les magasins des régions ; garage8 et
+## concession des Pins pris en charge quand la région les construit.
+func _test_regions() -> Array:
+	var car := _car()
+	var a := jeu.atelier
+	Partie.argent = 500.0
+	a.inventaire.objets.clear()
+	a.inventaire.outils.erase("cle_dyn")
+	a.inventaire.ajouter({"k": "usagee", "id": "batterie", "u": 90, "job": "x"})
+	var acces: AccesMonde = jeu.find_children("*", "AccesMonde", true, false)[0]
+	acces.ouvrir(Monde.zone("pieces3"))
+	await _images(2)
+	var nom_ok: bool = _panneau() != null and _panneau().titre == str(Monde.zone("pieces3").nom)
+	var piece: bool = _panneau().appuyer("Acheter") and a.inventaire.nombre("neuve", str(Catalogues.pieces()[0].id)) == 1
+	_panneau().choisir_onglet(1)
+	var outil: bool = _panneau().appuyer("Acheter") and a.inventaire.a_outil("cle_dyn")
+	var avant := Partie.argent
+	_panneau().choisir_onglet(2)
+	var f := OccasionPieces.ferraille({"k": "usagee", "id": "batterie", "u": 90})
+	var ferraille: bool = _panneau().appuyer("Vendre à la ferraille") and _egal(Partie.argent, avant + f) and f > 0.0
+	Interface.fermer_tout()
+	# à l'approche des Pins : garage à l'atelier, occasions sur le parking des concessions
+	var sans := not a.garages.has("garage8")
+	var reg: Regions = Regions.instance
+	await reg.preparer_autour(0.0, 1400.0, true)
+	await _images(20)
+	var garage: bool = a.garages.has("garage8") and (a.garages.garage8 as GarageAtelier).ponts.size() == 2 and (a.garages.garage8 as GarageAtelier).nom == "Garage des Pins"
+	acces.ouvrir(Monde.zone("garage8"))
+	await _images(1)
+	var presente: bool = _panneau() != null
+	Interface.fermer_tout()
+	var expos := {}
+	for cid: String in ["concess_bm", "concess2"]:
+		var n: Node3D = car.parkings.get(cid)
+		expos[cid] = n.get_child_count() if n != null else 0
+	var attendu: int = Concessions.parking("concess_bm", Partie.jour, car.c.deal.sold).filter(func(x: Dictionary) -> bool: return not x.is_empty()).size()
+	var ok: bool = nom_ok and piece and outil and ferraille and sans and garage and presente and int(expos.concess_bm) == attendu and attendu > 0
+	return [ok, "« %s » : pièce %s, outil %s, ferraille %s (%s) ; garage8 absent au départ : %s, puis pris par l'atelier : %s, accueil : %s ; occasions exposées %s (attendu %d)" % [
+		Monde.zone("pieces3").nom, piece, outil, ferraille, Partie.euros(f), sans, garage, presente, expos, attendu]]
