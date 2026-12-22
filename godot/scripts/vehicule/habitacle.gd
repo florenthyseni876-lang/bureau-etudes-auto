@@ -51,6 +51,7 @@ static var _grain: NoiseTexture2D
 
 ## Habitacles déjà construits, par gabarit et fiche : les suivants du même modèle en sont des copies (maillages et
 ## matériaux partagés), ≈ 1 ms au lieu de ≈ 30 ms.
+## (gardés en PackedScene, donc des ressources : aucun nœud ne survit à la partie)
 static var _prototypes := {}
 
 
@@ -82,21 +83,41 @@ func construire(gabarit: Dictionary = {}, fiche: Dictionary = {}) -> void:
 		_copier(_prototypes[cle])
 		return
 	_construire_tout(fiche)
-	var proto := Node3D.new()
+	var racine := Node3D.new()
 	for enfant in get_children():
-		proto.add_child(enfant.duplicate())
-	_prototypes[cle] = proto
+		racine.add_child(enfant.duplicate())
+	_donner_proprietaire(racine, racine)
+	var proto := PackedScene.new()
+	if proto.pack(racine) == OK:
+		_prototypes[cle] = proto
+	racine.free()
+
+
+static func _donner_proprietaire(n: Node, racine: Node) -> void:
+	for enfant in n.get_children():
+		enfant.owner = racine
+		_donner_proprietaire(enfant, racine)
 
 
 ## Reprend les nœuds d'un habitacle déjà construit (maillages partagés) et retrouve les pièces animées.
-func _copier(proto: Node3D) -> void:
-	for enfant in proto.get_children():
-		add_child(enfant.duplicate())
+func _copier(proto: PackedScene) -> void:
+	var racine := proto.instantiate()
+	for enfant in racine.get_children():
+		_sans_proprietaire(enfant)
+		racine.remove_child(enfant)
+		add_child(enfant)
+	racine.free()
 	volant = find_child("Volant", false, false) as Node3D
 	aiguille_vitesse = find_child("AiguilleVitesse", false, false) as Node3D
 	aiguille_regime = find_child("AiguilleRegime", false, false) as Node3D
 	_lumiere = find_child("LumiereHabitacle", false, false) as OmniLight3D
 	regler_compteurs(0.0, 0.0)
+
+
+static func _sans_proprietaire(n: Node) -> void:
+	n.owner = null
+	for enfant in n.get_children():
+		_sans_proprietaire(enfant)
 
 
 func _construire_tout(fiche: Dictionary) -> void:

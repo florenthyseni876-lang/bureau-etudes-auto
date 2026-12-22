@@ -11,7 +11,7 @@ extends Node3D
 ##
 ## Performance : rien n'est simulé loin du joueur (piétons au-delà de 85 m, voitures au-delà de 150 m : retirés et
 ## replacés près de lui, hors de sa vue si possible) ; tout est dessiné en MultiMesh (une carrosserie par modèle de la
-## flotte, 12 au plus, roues, piétons en 7 maillages). Le nombre de voitures et de piétons suit la qualité graphique
+## flotte, 12 au plus, roues, piétons en un seul maillage animé par son shader). Le nombre de voitures et de piétons suit la qualité graphique
 ## et l'heure. Chaque voiture a un corps cinématique (AnimatableBody3D) : elle est solide pour le joueur.
 ##
 ## API (tests) : etape(dt) avance la simulation ; stats() ; imposer_densite(pietons, voitures) ; poser_voiture(o, ax, dir,
@@ -29,6 +29,7 @@ const R_VOITURE := 150.0
 const MAX_P := 80
 const MAX_V := 50
 const FLOTTE := 12
+const PAS_TAMPON := 20       ## flottants par piéton dans MultiMesh.buffer
 ## [piétons, voitures] voulus selon la qualité (Basse, Moyenne, Haute, Ultra) ; Ultra = densité maximale du PLAN.
 const DENSITES := [[14, 8], [30, 16], [48, 24], [80, 50]]
 ## densité selon l'heure (js/53 : PD, CD)
@@ -38,7 +39,8 @@ const COULEURS_VOITURES := ["b03030", "2a4a8a", "e0e0e0", "202428", "3a7a4a", "d
 	"f0f0f0", "1a1a1a", "5a7a9a", "a04020", "9aa4b0", "2f3a4a", "8a1a24"]
 const COULEURS_UTILITAIRES := ["f0f0f0", "f0f0f0", "e0e0e0", "c4c4c0", "2a4a8a", "b03030", "8a8f98"]
 const PEAUX := ["f0c8a0", "e0b088", "c88c60", "a86c44", "7a4a30", "5a3422", "f4d4b8"]
-const CHEVEUX := ["1a1410", "3a2616", "5a3a1c", "8a5a2a", "c8a050", "8a8a8a", "d8d0c0", "602018"]
+const CHEVEUX := ["1a1410", "3a2616", "5a3a1c", "8a5a2a", "c8a050", "8a8a8a", "d8d0c0", "602018",
+	"8a8a8a", "d8d0c0", "b8b4ac"]   ## les trois dernières : personnes âgées
 const HAUTS := ["c8302a", "2a5aa8", "e8e0d0", "2a8a5a", "e0b020", "6a3a8a", "202428", "e87a2a", "8ab0d0", "d870a0", "5a6a2a", "9a9a9a", "f4f0e6", "3a3a5a"]
 const BAS := ["2a3a5a", "1c1c20", "4a4036", "6a5a46", "8a8070", "3a4a6a", "5a2a2a", "2a2a3a", "6a7a8a"]
 const CHAUSSURES := ["1a1a1a", "3a2a1c", "e8e8e8", "2a3a6a", "5a1a1a"]
@@ -65,8 +67,8 @@ var _rng := RandomNumberGenerator.new()
 var _flotte: Array[Dictionary] = []
 var _mm_caisses := {}               ## id du modèle → MultiMeshInstance3D
 var _mm_roues: MultiMeshInstance3D
-var _mm_p := {}                     ## partie du piéton → MultiMeshInstance3D
-var _buf := {}                      ## partie du piéton → PackedFloat32Array (MultiMesh.buffer : 12 flottants + couleur)
+var _mm_pietons: MultiMeshInstance3D
+var _tampon_p := PackedFloat32Array()   ## MultiMesh.buffer des piétons : 12 transformation, 4 couleurs, 4 animation
 var _materiau_voitures: ShaderMaterial
 var _corps: Array[AnimatableBody3D] = []
 var _cercles: Array = []            ## [x, z, rayon, vx, vz, genre, propriétaire] ; genre 0 voiture, 1 piéton, 2 joueur, 3 voiture du joueur
@@ -114,6 +116,21 @@ func _ready() -> void:
 	add_child(_klaxon)
 
 
+## Fin de partie : rien ne survit (les piétons qui discutent se référencent l'un l'autre).
+func _exit_tree() -> void:
+	for p in pietons:
+		p.clear()
+	for c in voitures:
+		c.clear()
+	pietons.clear()
+	voitures.clear()
+	_cercles.clear()
+	_grille.clear()
+	_occupants.clear()
+	for l in _par_rue:
+		l.clear()
+
+
 func _physics_process(delta: float) -> void:
 	if auto and not get_tree().paused:
 		etape(minf(delta, 0.05))
@@ -125,6 +142,8 @@ func _process(_delta: float) -> void:
 
 func regler_qualite(q: int) -> void:
 	qualite = clampi(q, 0, DENSITES.size() - 1)
+	# ombre des piétons (un maillage de plus dans la passe d'ombre) à partir de la qualité Haute
+	_mm_pietons.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if qualite >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_recon = 0.0
 
 
@@ -159,7 +178,7 @@ func stats() -> Dictionary:
 			nv += 1
 			if c.v > 0.5:
 				mv += 1
-	var appels := _flotte.size() + 1 + _mm_p.size()
+	var appels := _flotte.size() + 2
 	return {"pietons": np, "voitures": nv, "pietons_en_marche": mp, "voitures_en_mouvement": mv, "voulus_p": _voulu_p,
 		"voulus_v": _voulu_v, "appels": appels, "accidents": accidents, "bloquees_max": bloquees_max, "immobiles_max": bloquees_max, "klaxons": klaxons}
 
@@ -1024,15 +1043,14 @@ func _choisir_arete(p: Dictionary, n: int) -> int:
 
 
 func _habiller(p: Dictionary) -> void:
-	var pick := func(a: Array) -> Color: return Color(a[_rng.randi() % a.size()]).srgb_to_linear()
 	p.k = _rng.randf_range(0.93, 1.07)
-	p.peau = pick.call(PEAUX)
-	p.cheveux = pick.call(CHEVEUX)
+	p.peau = _rng.randi() % PEAUX.size()
+	p.cheveux = _rng.randi() % 8
 	p.coiffure = 1 if _rng.randf() < 0.42 else (2 if _rng.randf() < 0.12 else 0)
-	p.casquette = pick.call(CASQUETTES)
-	p.haut = pick.call(HAUTS)
-	p.bas = pick.call(BAS)
-	p.chaussures = pick.call(CHAUSSURES)
+	p.casquette = _rng.randi() % CASQUETTES.size()
+	p.haut = _rng.randi() % HAUTS.size()
+	p.bas = _rng.randi() % BAS.size()
+	p.chaussures = _rng.randi() % CHAUSSURES.size()
 	p.manches = _rng.randf() < 0.6
 	p.vit = _rng.randf_range(2.4, 3.2) if _rng.randf() < 0.05 else _rng.randf_range(1.05, 1.6)
 	p.foulee = _rng.randf_range(0.9, 1.1)
@@ -1043,23 +1061,20 @@ func _habiller(p: Dictionary) -> void:
 		p.vit = _rng.randf_range(1.2, 1.9)
 		p.carrure = _rng.randf_range(0.95, 1.05)
 	elif age < 0.2:
-		p.cheveux = pick.call(["8a8a8a", "d8d0c0", "b8b4ac"])
+		p.cheveux = 8 + _rng.randi() % 3          # cheveux gris ou blancs
 		p.vit = _rng.randf_range(0.7, 1.05)
 		p.coiffure = 2 if _rng.randf() < 0.5 else 1
 		p.carrure = _rng.randf_range(1.0, 1.15)
-	if _rng.randf() < 0.16:
-		p.bas = p.haut            # robe
+	p.jupe = p.coiffure == 1 and _rng.randf() < 0.38
 	p.sac = 1 if _rng.randf() < 0.3 else (2 if _rng.randf() < 0.25 else 0)
-	p.couleur_sac = pick.call(SACS)
-	var i: int = p.i
-	_coul("torse", i, p.haut)
-	_coul("tete", i, p.peau)
-	_coul("cheveux", i, p.casquette if p.coiffure == 2 else p.cheveux)
-	_coul("sac", i, p.couleur_sac)
-	for s in 2:
-		_coul("jambes", i * 2 + s, p.bas)
-		_coul("chaussures", i * 2 + s, p.chaussures)
-		_coul("bras", i * 2 + s, p.haut if p.manches else p.peau)
+	p.couleur_sac = _rng.randi() % SACS.size()
+	# indices de palette et options, décodés par pieton.gdshader
+	var o: int = p.i * PAS_TAMPON
+	_tampon_p[o + 12] = p.peau + 8 * p.cheveux
+	_tampon_p[o + 13] = p.haut + 16 * p.bas
+	_tampon_p[o + 14] = p.chaussures + 8 * p.couleur_sac + 64 * p.casquette
+	_tampon_p[o + 15] = p.carrure
+	_tampon_p[o + 19] = p.coiffure + 4 * p.sac + (16 if p.manches else 0) + (32 if p.jupe else 0)
 
 
 func _apparition_pieton(p: Dictionary, libre: bool) -> bool:
@@ -1135,14 +1150,9 @@ func poser_pieton(x: float, z: float) -> Dictionary:
 
 func _retirer_pieton(p: Dictionary) -> void:
 	p.on = false
-	if _mm_p.is_empty():
-		return
-	var zero := Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO)
-	for s in 2:
-		for k: String in ["jambes", "chaussures", "bras"]:
-			_tr(k, p.i * 2 + s, zero)
-	for k: String in ["torse", "tete", "cheveux", "sac"]:
-		_tr(k, p.i, zero)
+	p.paire = null
+	for q in 12:
+		_tampon_p[p.i * PAS_TAMPON + q] = 0.0       # échelle nulle : invisible
 
 
 func _maj_pieton(p: Dictionary, dt: float) -> void:
@@ -1318,33 +1328,24 @@ func _construire_rendu() -> void:
 	mat_roue.roughness = 0.7
 	mat_roue.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mm_roues = _mmi(mr, mat_roue, "Roues")
-	# piétons : sept maillages (boîtes ; jambes et bras pivotent en haut du membre)
-	var mat_p := StandardMaterial3D.new()
-	mat_p.vertex_color_use_as_albedo = true
-	mat_p.roughness = 0.85
-	var formes := {
-		"torse": [Vector3(1, 1, 1), Vector3.ZERO, MAX_P], "tete": [Vector3(1, 1, 1), Vector3.ZERO, MAX_P],
-		"cheveux": [Vector3(1, 1, 1), Vector3.ZERO, MAX_P], "sac": [Vector3(1, 1, 1), Vector3.ZERO, MAX_P],
-		"jambes": [Vector3(1, 1, 1), Vector3(0, -0.5, 0), MAX_P * 2], "bras": [Vector3(1, 1, 1), Vector3(0, -0.5, 0), MAX_P * 2],
-		"chaussures": [Vector3(0.16, 0.1, 0.3), Vector3(0, -0.84, 0.06), MAX_P * 2],
-	}
-	for nom: String in formes:
-		var f: Array = formes[nom]
-		var st := SurfaceTool.new()
-		st.begin(Mesh.PRIMITIVE_TRIANGLES)
-		Outils3D.st_boite(st, f[1], f[0])
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.mesh = st.commit()
-		mm.instance_count = f[2]
-		_mm_p[nom] = _mmi(mm, mat_p, "Pietons_" + nom)
-		var tampon := PackedFloat32Array()
-		tampon.resize(mm.instance_count * 16)       # transformations nulles (invisibles), couleur blanche
-		for i in mm.instance_count:
-			for q in 4:
-				tampon[i * 16 + 12 + q] = 1.0
-		_buf[nom] = tampon
+	# piétons : un seul maillage, habillé et animé par pieton.gdshader
+	var mat_p := ShaderMaterial.new()
+	mat_p.shader = load("res://scripts/circulation/pieton.gdshader")
+	var palette := PackedVector3Array()
+	for liste: Array in [PEAUX, CHEVEUX, CASQUETTES, HAUTS, BAS, CHAUSSURES, SACS]:
+		for h: String in liste:
+			var c := Color(h).srgb_to_linear()
+			palette.append(Vector3(c.r, c.g, c.b))
+	palette.resize(64)
+	mat_p.set_shader_parameter("palette", palette)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.use_custom_data = true
+	mm.mesh = MaillagePieton.maillage()
+	mm.instance_count = MAX_P
+	_mm_pietons = _mmi(mm, mat_p, "Pietons")
+	_tampon_p.resize(MAX_P * PAS_TAMPON)
 
 
 func _mmi(mm: MultiMesh, mat: Material, nom: String) -> MultiMeshInstance3D:
@@ -1371,36 +1372,7 @@ func _ecrire_instances() -> void:
 			var loin: bool = absf(p.x - _cam_pos.x) > 15.0 or absf(p.z - _cam_pos.z) > 15.0
 			if not loin or (p.i % 2 == 0) == _pair_rendu:
 				_ecrire_pieton(p)
-	for nom: String in _buf:
-		(_mm_p[nom] as MultiMeshInstance3D).multimesh.buffer = _buf[nom]
-
-
-## Écrit la transformation d'une instance de piéton dans le tampon (envoyé en une fois par _ecrire_instances).
-func _tr(partie: String, i: int, t: Transform3D) -> void:
-	var a: PackedFloat32Array = _buf[partie]
-	var o := i * 16
-	var b := t.basis
-	a[o] = b.x.x
-	a[o + 1] = b.y.x
-	a[o + 2] = b.z.x
-	a[o + 3] = t.origin.x
-	a[o + 4] = b.x.y
-	a[o + 5] = b.y.y
-	a[o + 6] = b.z.y
-	a[o + 7] = t.origin.y
-	a[o + 8] = b.x.z
-	a[o + 9] = b.y.z
-	a[o + 10] = b.z.z
-	a[o + 11] = t.origin.z
-
-
-func _coul(partie: String, i: int, c: Color) -> void:
-	var a: PackedFloat32Array = _buf[partie]
-	var o := i * 16 + 12
-	a[o] = c.r
-	a[o + 1] = c.g
-	a[o + 2] = c.b
-	a[o + 3] = c.a
+	_mm_pietons.multimesh.buffer = _tampon_p
 
 
 func _ecrire_voiture(c: Dictionary) -> void:
@@ -1422,53 +1394,23 @@ func _ecrire_voiture(c: Dictionary) -> void:
 
 
 func _ecrire_pieton(p: Dictionary) -> void:
-	var i: int = p.i
 	var k: float = p.k
-	var bw: float = p.carrure
 	var y := float(jeu.ville.hauteur_sol(p.x, p.z)) if jeu and jeu.ville else Ville.HAUTEUR_TROTTOIR
 	var marche: bool = p.etat == "marche" and p.v > 0.15
-	var amp := minf(0.75, 0.18 + p.v * 0.34) if marche else 0.0
-	var sw := sin(p.ph)
-	var rebond := absf(cos(p.ph)) * 0.035 * k if marche else 0.0
-	var b := Basis(Vector3.UP, p.ry)
-	var base := Vector3(p.x, y + rebond, p.z)
-	_tr("torse", i, _place(b, base, Vector3(0, 1.18 * k, 0), 0.0, Vector3(0.42 * k * bw, 0.6 * k, 0.24 * k * bw)))
-	_tr("tete", i, _place(b, base, Vector3(0, 1.62 * k, 0.01), 0.0, Vector3(0.2 * k, 0.24 * k, 0.22 * k)))
-	var tc: Transform3D
-	if p.coiffure == 0:
-		tc = _place(b, base, Vector3(0, 1.705 * k, -0.008), 0.0, Vector3(0.215 * k, 0.115 * k, 0.235 * k))
-	elif p.coiffure == 1:
-		tc = _place(b, base, Vector3(0, 1.585 * k, -0.05), 0.0, Vector3(0.235 * k, 0.34 * k, 0.2 * k))
-	else:
-		tc = _place(b, base, Vector3(0, 1.74 * k, 0.03), 0.0, Vector3(0.22 * k, 0.07 * k, 0.3 * k))
-	_tr("cheveux", i, tc)
-	var jg := sw * amp
-	var jd := -sw * amp
-	var bg := -jg * 0.8
-	var bd := -jd * 0.8
-	if p.etat == "discute":
-		bg = -0.2
-		bd = -0.9 + sin(p.ph * 1.7) * 0.35
-	elif p.etat == "vitrine":
-		bg = 0.0
-		bd = 0.0
-	for sd in 2:
-		var sg := 1.0 if sd == 1 else -1.0
-		var a := jd if sd == 1 else jg
-		var ab := bd if sd == 1 else bg
-		var j := i * 2 + sd
-		_tr("jambes", j, _place(b, base, Vector3(sg * 0.1 * k * bw, 0.88 * k, 0), a, Vector3(0.17 * k, 0.88 * k, 0.2 * k)))
-		_tr("chaussures", j, _place(b, base, Vector3(sg * 0.1 * k * bw, 0.88 * k, 0), a, Vector3(k, k, k)))
-		_tr("bras", j, _place(b, base, Vector3(sg * 0.265 * k * bw, 1.46 * k, 0), ab, Vector3(0.095 * k, 0.6 * k, 0.1 * k)))
-	if p.sac == 1:
-		_tr("sac", i, _place(b, base, Vector3(0, 1.2 * k, -0.2 * k * bw), 0.0, Vector3(0.32 * k, 0.4 * k, 0.16 * k)))
-	elif p.sac == 2:
-		_tr("sac", i, _place(b, base, Vector3(0.33 * k * bw, 0.82 * k, 0), 0.0, Vector3(0.1 * k, 0.28 * k, 0.34 * k)))
-	else:
-		_tr("sac", i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
-
-
-## Transformation d'une partie du piéton : décalage o (repère du piéton), tangage (pivot en haut du membre), échelle.
-static func _place(b: Basis, base: Vector3, o: Vector3, tangage: float, echelle: Vector3) -> Transform3D:
-	var r := b if tangage == 0.0 else b * Basis(Vector3.RIGHT, tangage)
-	return Transform3D(r.scaled_local(echelle), base + b * o)
+	var amp := minf(0.62, 0.16 + p.v * 0.24) if marche else 0.0
+	var o: int = p.i * PAS_TAMPON
+	var c := cos(p.ry) * k
+	var s := sin(p.ry) * k
+	# le corps s'abaisse un peu quand les jambes sont écartées
+	y -= (1.0 - cos(sin(p.ph) * amp)) * 0.8 * k
+	_tampon_p[o] = c
+	_tampon_p[o + 2] = s
+	_tampon_p[o + 3] = p.x
+	_tampon_p[o + 5] = k
+	_tampon_p[o + 7] = y
+	_tampon_p[o + 8] = -s
+	_tampon_p[o + 10] = c
+	_tampon_p[o + 11] = p.z
+	_tampon_p[o + 16] = fmod(p.ph, TAU)
+	_tampon_p[o + 17] = amp
+	_tampon_p[o + 18] = 1.0 if p.etat == "discute" else 0.0

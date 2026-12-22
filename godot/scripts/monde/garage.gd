@@ -68,6 +68,13 @@ var _ombres_actives := true
 var _rue := {}                     ## rue devant la porte : {axe, cote (+1/−1 : côté de la façade), sens (+1/−1 : sens de la voie)}
 
 
+## Fin de partie : le registre des garages ne garde pas un garage libéré.
+func _exit_tree() -> void:
+	if par_zone.get(zone_id) == self:
+		par_zone.erase(zone_id)
+
+
+
 func _ready() -> void:
 	zone = Monde.zone(zone_id)
 	if zone.is_empty():
