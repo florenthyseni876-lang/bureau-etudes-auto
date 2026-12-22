@@ -253,13 +253,12 @@ static func rapport(r: Dictionary) -> Panneau:
 	return p
 
 
-## Comptoir de Pièces Auto Express : le matériel du noir et les petites annonces (js/43 shopHTML).
-static func magasin(car: Carriere) -> Panneau:
+## Onglets du noir au comptoir de Pièces Auto Express (PanneauxMagasin) : matériel et petites annonces (js/43 shopHTML).
+static func onglets_magasin(car: Carriere, p: Panneau, ref: Callable) -> void:
 	var no := _no(car)
 	var n := no.n
-	var p := Panneau.creer("Pièces Auto Express", "Matériel pour travailler dans la cour du studio (voir le coffre à outils). Vous avez %s." % _e(Partie.argent))
 	var o := p.onglet("Matériel du noir")
-	var ref := func() -> void: _rouvrir(p, func() -> void: magasin(car))
+	p.texte(o, "Pour travailler dans la cour du studio, payé de votre poche (%s)." % _e(Partie.argent))
 	for k: String in Noir.MAT:
 		var c := Noir.prix(float(Noir.K.matPrix[k]))
 		var a := int(n.mat[k]) > 0
@@ -278,6 +277,3 @@ static func magasin(car: Carriere) -> Panneau:
 					var r := no.deposer_annonce(t)
 					Interface.notifier(r if r != "" else "Annonce déposée.", "attention" if r != "" else "bien")
 					ref.call(), Partie.argent >= c]])
-	p.bouton_pied("Fermer", p.fermer, true)
-	Interface.ouvrir(p)
-	return p
