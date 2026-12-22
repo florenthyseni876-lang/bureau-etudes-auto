@@ -223,4 +223,6 @@ func _voiture(x: float, z: float, y: float, cap: float, couleur: Color, murs: No
 	for n: Node in car.find_children("*", "GeometryInstance3D", true, false):
 		var gi := n as GeometryInstance3D
 		gi.visibility_range_end = minf(gi.visibility_range_end, 110.0) if gi.visibility_range_end > 0.0 else 110.0
+		if String(car.get_path_to(gi)).begins_with("Roue"):
+			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # celle de la caisse suffit
 	Outils3D.mur(murs, Vector3(1.9, 1.4, 4.4), car.position + Vector3(0, 0.7, 0)).rotation.y = cap

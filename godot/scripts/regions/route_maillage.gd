@@ -97,15 +97,28 @@ func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col:
 
 ## Ruban le long d'un chemin : bandes [a, b, y, couleur] (décalages à droite du sens de parcours).
 func ruban(ch: Chemin, bandes: Array, s0: float, s1: float, pas: float = 10.0) -> void:
-	var st := ch.stations(pas, s0, s1)
-	for i in st.size() - 1:
-		for b: Array in bandes:
-			var p0 := ch.pos(st[i], b[0])
-			var p1 := ch.pos(st[i], b[1])
-			var q0 := ch.pos(st[i + 1], b[0])
-			var q1 := ch.pos(st[i + 1], b[1])
-			var y: float = b[2]
-			_quad(st_route, Vector3(p0.x, y, p0.y), Vector3(p1.x, y, p1.y), Vector3(q1.x, y, q1.y), Vector3(q0.x, y, q0.y), b[3])
+	# un seul calcul d'axe et de normale par abscisse, partagé par toutes les bandes
+	var axe0 := Vector2.ZERO
+	var nor0 := Vector2.ZERO
+	var premier := true
+	for s in ch.stations(pas, s0, s1):
+		var q := ch.a(s)
+		var t := ch.tangente(s)
+		var axe: Vector2 = q.p
+		var nor := Vector2(-t.y, t.x) / maxf(0.55, t.dot(q.t))
+		if not premier:
+			for b: Array in bandes:
+				var o0: float = b[0]
+				var o1: float = b[1]
+				var y: float = b[2]
+				var p0 := axe0 + nor0 * o0
+				var p1 := axe0 + nor0 * o1
+				var q0 := axe + nor * o0
+				var q1 := axe + nor * o1
+				_quad(st_route, Vector3(p0.x, y, p0.y), Vector3(p1.x, y, p1.y), Vector3(q1.x, y, q1.y), Vector3(q0.x, y, q0.y), b[3])
+		premier = false
+		axe0 = axe
+		nor0 = nor
 	_vide = false
 
 
@@ -260,6 +273,11 @@ func _rue(ch: Chemin, s0: float, s1: float) -> void:
 	pointilles(ch, 0.0, 0.13, 3.0, 7.0, s0, s1)
 
 
+## Dalle plate d'un seul tenant (sol d'une cour, d'un quai).
+func dalle(r: Rect2, y: float, col: Color) -> void:
+	_quad(st_route, Vector3(r.position.x, y, r.position.y), Vector3(r.end.x, y, r.position.y), Vector3(r.end.x, y, r.end.y), Vector3(r.position.x, y, r.end.y), col)
+
+
 ## Face verticale du sol à la hauteur h, au décalage o, tournée vers la droite (vers = 1) ou la gauche (−1) du chemin.
 func _chant(ch: Chemin, o: float, h: float, vers: float, s0: float, s1: float, col: Color) -> void:
 	col.a = 0.0
@@ -321,24 +339,32 @@ func placette(n: Dictionary) -> void:
 
 ## Giratoire (js/45rn : hubSurface) : anneau, marquages, bordure surélevée, îlot bombé, collider de l'îlot.
 func giratoire(h: Dictionary) -> void:
-	var c := Vector2(h.cx, h.cz)
-	var rr: float = h.rr
-	var anneau := Chemin.new(Chemin.arc(c, rr, 0.0, -TAU, 72))
-	var w0: float = rr - float(h.ri)
-	var w1: float = float(h.ro) - rr
-	# marche anti-horaire : la droite du sens de parcours est l'extérieur
-	ruban(anneau, [[-w0, w1, Y_ROUTE, ASPHALTE]], 0.0, anneau.longueur, 6.0)
+	_couronne(h, float(h.ri), float(h.ro), Y_ROUTE, ASPHALTE, 0.0, TAU, 72)
 
 
 ## Marquages et bordure intérieure de l'anneau.
 func giratoire_marques(h: Dictionary) -> void:
+	var ri: float = h.ri
+	var ro: float = h.ro
 	var rr: float = h.rr
-	var anneau := Chemin.new(Chemin.arc(Vector2(h.cx, h.cz), rr, 0.0, -TAU, 72))
-	var w0: float = rr - float(h.ri)
-	var w1: float = float(h.ro) - rr
-	ruban(anneau, [[w1 - 0.6, w1 - 0.45, Y_MARQUE, BLANC], [-w0 + 0.45, -w0 + 0.6, Y_MARQUE, BLANC]], 0.0, anneau.longueur, 6.0)
-	pointilles(anneau, 0.0, 0.15, 2.5, 5.0, 0.0, anneau.longueur)
-	ruban(anneau, [[-w0 - 1.0, -w0, 0.14, BETON]], 0.0, anneau.longueur, 6.0)
+	_couronne(h, ro - 0.6, ro - 0.45, Y_MARQUE, BLANC, 0.0, TAU, 72)
+	_couronne(h, ri + 0.45, ri + 0.6, Y_MARQUE, BLANC, 0.0, TAU, 72)
+	_couronne(h, ri - 1.0, ri, 0.14, BETON, 0.0, TAU, 48)
+	var n := roundi(TAU * rr / 5.0)
+	for i in n:
+		var a := TAU * i / n
+		_couronne(h, rr - 0.075, rr + 0.075, Y_MARQUE, BLANC, a, a + 2.5 / rr, 1)
+
+
+## Couronne plate autour du centre du giratoire, entre les rayons r0 et r1 et les angles a0 et a1.
+func _couronne(h: Dictionary, r0: float, r1: float, y: float, col: Color, a0: float, a1: float, n: int) -> void:
+	var c := Vector3(h.cx, y, h.cz)
+	var u := Vector3(cos(a0), 0, sin(a0))
+	for i in n:
+		var a := lerpf(a0, a1, float(i + 1) / n)
+		var v := Vector3(cos(a), 0, sin(a))
+		_quad(st_route, c + u * r0, c + u * r1, c + v * r1, c + v * r0, col)
+		u = v
 
 
 ## Suite du giratoire : bordure en béton, collider et pelouse bombée de l'îlot.

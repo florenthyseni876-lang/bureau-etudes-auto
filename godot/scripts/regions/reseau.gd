@@ -43,6 +43,7 @@ static func principal() -> Reseau:
 		_principal = Reseau.new()
 		_principal._autoroute()
 		RegionPins.routes(_principal)
+		RegionPort.routes(_principal)
 		_principal._finir()
 	return _principal
 
