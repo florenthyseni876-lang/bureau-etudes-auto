@@ -5,6 +5,9 @@ extends RefCounted
 ## Une infraction ne compte que si une unité la voit. Deux exceptions, comme sur le web : la mise en scène (la toute
 ## première infraction, puis 10 % × présence, au plus une fois toutes les deux minutes, une patrouille arrive derrière le
 ## joueur) et l'appel d'un témoin 4 à 7 s après un accrochage ou un piéton renversé.
+## Contrôle de conformité (vitres trop teintées, échappement trop bruyant…) : seul chemin vers ces amendes. Une patrouille
+## qui croise la voiture à moins de 25 m, en la voyant plus d'une seconde, peut la contrôler ; il faut ensuite que le
+## joueur s'arrête. L'état de la voiture est donné par `conformite` (lot 10, tuning).
 ## Chaque constat est rendu à `constatee(unite, infraction, origine, options)` et émis sur le bus (« police:infraction »).
 ## origine : temoin | scene | appel | choc.
 
@@ -12,6 +15,8 @@ const TOLERANCE := 10.0            ## km/h au-dessus de la limite avant qu'on s'
 const ALLURE_CHOC := 2.5           ## m/s : en dessous, un contact n'est pas une infraction
 
 var police: Police
+## Voiture → {inf: [{txt, fix, g (gravité)}], ct_jours (contrôle technique encore valable)} ; non branchée : tout est conforme
+var conformite := Callable()
 var constatee := Callable()        ## affaire de police (étape c)
 var occupee := Callable()          ## → vrai : affaire en cours ou délai de répit, on ne constate rien de plus
 var scenes := true                 ## mise en scène permise
@@ -20,6 +25,8 @@ var derniere := {}                 ## dernier constat (tests) : {infraction, uni
 
 var _exces := 0.0
 var _dans_carrefour := false
+var _t_controle := 0.0
+var _prochain_controle := 0.0
 var _prochaine_scene := 0.0
 var _appel := {}
 var _au_contact := false           ## un piéton est déjà touché : il ne compte qu'une fois
@@ -29,6 +36,8 @@ var _choc := {}                    ## accrochage signalé par la circulation, co
 func reinitialiser() -> void:
 	_exces = 0.0
 	_dans_carrefour = false
+	_t_controle = 0.0
+	_prochain_controle = 0.0
 	_prochaine_scene = 0.0
 	_appel = {}
 	_choc = {}
@@ -85,6 +94,41 @@ func etape(dt: float) -> void:
 			_rendre(u, inf, "temoin", {})
 		elif _appel.is_empty():
 			_appel = {"infraction": inf, "t": 4.0 + police.hasard() * 3.0, "p": p}
+		return
+	_controler(dt, v, p, kmh)
+
+
+## Contrôle de conformité (js/62 : controleConformite) : 80 % des cas, 25 % avec un contrôle technique valable ; une même
+## patrouille ne contrôle qu'une fois, et au plus un contrôle toutes les quatre minutes.
+func _controler(dt: float, v: Voiture, p: Vector2, kmh: float) -> void:
+	var proche: UnitePolice = null
+	if conformite.is_valid() and temps >= _prochain_controle and kmh <= 90.0:
+		for u in police.unites:
+			if u.etat in ["patrouille", "radar", "repart"] and not u.controle and Vector2(u.x, u.z).distance_to(p) < 25.0 and police.voit(u, p):
+				proche = u
+				break
+	if proche == null:
+		_t_controle = 0.0
+		return
+	_t_controle += dt
+	if _t_controle < 1.0:
+		return
+	_t_controle = 0.0
+	proche.controle = true
+	var c: Dictionary = conformite.call(v)
+	var liste: Array = c.get("inf", [])
+	if liste.is_empty():
+		return
+	_prochain_controle = temps + 240.0
+	var ct: bool = c.get("ct_jours", 0) > 0
+	if police.hasard() > (0.25 if ct else 0.8):
+		return
+	var gravite := 0
+	for l: Dictionary in liste:
+		gravite += int(l.get("g", 1))
+	_rendre(proche, {"type": "modifie", "ct": ct, "grave": gravite >= 4 and not ct,
+		"motifs": liste.map(func(l: Dictionary) -> String: return l.txt),
+		"conseils": liste.map(func(l: Dictionary) -> String: return l.get("fix", "")).filter(func(t: String) -> bool: return t != "")}, "controle", {})
 
 
 ## La voiture du joueur touche-t-elle un piéton, à plus de 2,5 m/s ?

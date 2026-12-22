@@ -27,6 +27,7 @@ var decalage := 0.0                     ## écart vers la gauche de la voie (con
 var contourne := false
 var bloquee := 0.0                      ## temps passé arrêtée derrière un obstacle (s)
 var deja_vu := false                    ## elle a vu le joueur : en patrouille, elle s'éloigne ensuite
+var controle := false                   ## elle a déjà contrôlé la conformité de la voiture du joueur
 var attente := 0.0                      ## arrêtée un moment (après un choc)
 var lumieres := false                   ## gyrophares
 # conduite physique (ConduitePolice) : poursuite, contrôle, départ

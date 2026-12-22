@@ -23,6 +23,7 @@ func tests() -> Array:
 		["Interception : la police rejoint et arrête un joueur qui se laisse prendre", _test_poursuite_reelle],
 		["Fin de poursuite : amende avec frais, jamais de voiture prise, rétroviseur", _test_fin_poursuite],
 		["Radars : fixes (courrier, patrouille), contrôle au bord de la route", _test_radars],
+		["Conformité : seulement vue de près et arrêtée, rare, jamais par courrier", _test_conformite],
 		["Courrier, points récupérés, onglet « Amendes », limitation au compteur", _test_courrier],
 	]
 
@@ -80,6 +81,8 @@ const PARTIES := 30        ## moins de parties : la mesure de nuit varie de ± 0
 func _test_presence() -> Array:
 	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/police_references.json"))
 	var p := _police()
+	if OS.has_environment("GRAINE"):
+		p.regler_graine(int(OS.get_environment("GRAINE")))
 	p.circulation.auto = false
 	jeu.voiture.placer(Vector3(-76, 0, 8), 0.0)
 	var lignes: Array[String] = []
@@ -102,10 +105,12 @@ func _test_presence() -> Array:
 				if i % 5:
 					continue
 				n += 1
-				somme += p.unites.size()
-				if not p.unites.is_empty():
+				# patrouilles seulement, comme la mesure web (les rares contrôles radar sont à part)
+				var patrouilles := p.unites.filter(func(u: UnitePolice) -> bool: return u.etat == "patrouille")
+				somme += patrouilles.size()
+				if not patrouilles.is_empty():
 					presence += 1
-					if p.unites.any(func(u: UnitePolice) -> bool: return p.voit(u, p.joueur_fixe)):
+					if patrouilles.any(func(u: UnitePolice) -> bool: return p.voit(u, p.joueur_fixe)):
 						vues += 1
 		var a := float(presence) / n
 		var b := float(somme) / n
@@ -641,6 +646,52 @@ func _test_radars() -> Array:
 		r.constat = not constat.is_empty() and constat.unite == c and p.hud.flashs == avant + 1
 	p.reinitialiser()
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %d radars fixes, le premier sur une route à %d km/h" % [r, liste.size(), limite]]
+
+
+func _test_conformite() -> Array:
+	var p := _police()
+	var r := {}
+	p.infractions.scenes = false
+	p.nuit_imposee = 0
+	var etat := {"inf": [{"txt": "vitres avant trop teintées", "fix": "Retirez le film des vitres avant.", "g": 1}], "ct_jours": 0}
+	var croiser := func(distance: float) -> Dictionary:
+		var u := p.nouvelle(Vector2(30 + distance, -3.2), -PI * 0.5, "patrouille")
+		var d := _rouler(p, Vector2(30, 3.2), PI * 0.5, 0.5, 1.5)
+		if p.unites.has(u):
+			p.retirer(u)
+		return d
+	r.non_branchee = croiser.call(12.0).is_empty()
+	p.infractions.conformite = func(_v: Voiture) -> Dictionary: return etat
+	_sans_affaire(p)
+	r.trop_loin = croiser.call(32.0).is_empty()
+	# part des contrôles, sans puis avec contrôle technique ; délai de quatre minutes après chacun
+	var n := {false: 0, true: 0}
+	for ct: bool in [false, true]:
+		etat.ct_jours = 100 if ct else 0
+		for i in 200:
+			p.infractions.temps += 241.0
+			if not croiser.call(12.0).is_empty():
+				n[ct] += 1
+	r.frequence = absi(n[false] - 160) < 20 and absi(n[true] - 50) < 22
+	var de_suite := 0
+	etat.ct_jours = 0
+	p.infractions.temps += 241.0
+	for i in 20:
+		if not croiser.call(12.0).is_empty():
+			de_suite += 1
+	r.espaces = de_suite <= 1
+	# arrêté : amende ; semé : rien pour la conformité, et rien du tout si c'était le seul motif
+	p.infractions.constatee = p.lancer_affaire
+	var inf := {"type": "modifie", "motifs": ["vitres avant trop teintées"], "conseils": ["Retirez le film."], "ct": false, "grave": false}
+	p.lancer_affaire(p.nouvelle(Vector2(20, 3.2), PI * 0.5, "patrouille"), inf, "controle")
+	r.motif = p.hud.titre_alerte() == "CONTRÔLE" and p.affaire.texte_etat().contains("vitres avant trop teintées")
+	p.affaire._echapper()
+	r.semee = p.affaire == null and p.dossier.dettes.is_empty()
+	p.lancer_affaire(p.nouvelle(Vector2(20, 3.2), PI * 0.5, "patrouille"), inf, "controle", {"niveau": 2})
+	p.affaire._echapper()
+	r.fuite_seule = p.dossier.dettes.size() == 1 and p.dossier.dettes[0].montant == 2250.0 and p.dossier.dettes[0].motifs.size() == 1
+	p.reinitialiser()
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; contrôles sur 200 rencontres : %d sans contrôle technique (80 %%), %d avec (25 %%)" % [r, n[false], n[true]]]
 
 
 func _test_courrier() -> Array:
