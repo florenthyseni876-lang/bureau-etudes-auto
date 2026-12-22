@@ -3,6 +3,7 @@ extends PlansCaptures
 ##   gestes_freins_etrier   roue avant déposée au sol, étrier basculé, plaquettes usées sorties
 ##   gestes_freins_disques  disque rouillé déposé d'un côté, disque neuf posé de l'autre
 ##   gestes_freins_tambour  tambour arrière déposé, mâchoires à nu
+##   gestes_pneus           roues déposées au sol : pneu neuf (noir, rainuré) à côté d'un pneu usé (lisse)
 
 
 func plans() -> Dictionary:
@@ -10,6 +11,7 @@ func plans() -> Dictionary:
 		"gestes_freins_etrier": [10.5 * 60, _plan_etrier],
 		"gestes_freins_disques": [11.0 * 60, _plan_disques],
 		"gestes_freins_tambour": [14.5 * 60, _plan_tambour],
+		"gestes_pneus": [15.0 * 60, _plan_pneus],
 	}
 
 
@@ -124,3 +126,28 @@ func _plan_tambour() -> void:
 	await _deposer_roues(o, [2, 3])
 	await _faire(o, ["tambour:2"])
 	await _regarder_coin(o, 2, 0.85, 0.75, 0.45, 0.12)
+
+
+func _plan_pneus() -> void:
+	var o := await _client("pneus", "megane3", ["pneus"])
+	await _deposer_roues(o, [0, 1, 2, 3])
+	await _faire(o, ["pneu:0"])
+	var v := jeu.atelier.voiture_de(o)
+	_pont().regler_hauteur(1.2, v)
+	await _attendre(30)
+	await _a_pied()
+	var g := _famille(o)
+	var r0 := (g._coins[0].roue_sol as Node3D).global_position
+	var r1 := (g._coins[1].roue_sol as Node3D).global_position
+	var milieu := (r0 + r1) * 0.5
+	var avant := v.global_transform.basis.z * signf((milieu - v.global_position).dot(v.global_transform.basis.z))
+	jeu.pieton.placer(v.global_position - avant * 5.0, 0.0)
+	await _attendre(2)
+	jeu.camera.changer_mode("libre")
+	# gros plan sur la roue avant gauche (pneu neuf, noir et rainuré) ; la roue arrière (pneu usé, lisse) derrière
+	var bx := v.global_transform.basis.x
+	var dehors := bx * signf((r0 - v.global_position).dot(bx))
+	jeu.camera.global_position = r0 + dehors * 0.9 + avant * 0.75 + Vector3.UP * 0.55
+	jeu.camera.look_at(r0 - avant * 0.9 + Vector3.UP * 0.05)
+	jeu.camera.fov = 62.0
+	await _attendre(4)
