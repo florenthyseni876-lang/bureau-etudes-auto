@@ -155,10 +155,10 @@ func _test_patrouille() -> Array:
 			if u.voie == null:
 				continue
 			# franchissement : passage d'une rue à un raccord
-			var cle: Array = voies.get(u.id, [u.voie.genre, u.voie.o])
-			if cle[0] == "rue" and u.voie.genre == "raccord" and c.feux.etat(cle[1]) == FeuxVille.ROUGE:
+			var cle: Array = voies.get(u.id, [u.voie.genre, u.voie.o, u.voie.carrefour])
+			if cle[0] == "rue" and cle[2] != Vector2.INF and u.voie.genre == "raccord" and c.feux.etat(cle[1]) == FeuxVille.ROUGE:
 				au_rouge += 1
-			voies[u.id] = [u.voie.genre, u.voie.o]
+			voies[u.id] = [u.voie.genre, u.voie.o, u.voie.carrefour]
 			immobile[u.id] = immobile.get(u.id, 0.0) + 0.05 if u.v < 0.3 and c.feux.etat(u.voie.o) == FeuxVille.VERT else 0.0
 			blocage = maxf(blocage, immobile[u.id])
 			for o in c.voitures:
