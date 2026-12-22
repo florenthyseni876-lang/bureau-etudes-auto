@@ -69,6 +69,11 @@ func notifier(texte: String, genre: String = "info") -> void:
 	tw.tween_callback(p.queue_free)
 
 
+## Laisse libres les `hauteur` premiers pixels de l'écran (rétroviseur de la poursuite…) ; 0 : place normale.
+func descendre_notifications(hauteur: float) -> void:
+	_notifications.offset_top = 16.0 + hauteur
+
+
 ## Textes des notifications visibles (tests).
 func notifications_visibles() -> Array[String]:
 	var t: Array[String] = []

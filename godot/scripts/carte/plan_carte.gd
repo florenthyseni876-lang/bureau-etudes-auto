@@ -220,6 +220,8 @@ func _draw() -> void:
 	draw_colored_polygon(fleche, Color.WHITE)
 	fleche.append(fleche[0])
 	draw_polyline(fleche, BORD_CARTE, 1.5, true)
+	# dessins des autres domaines (police…) : méthode dessiner_carte(plan) des nœuds du groupe « dessins_carte »
+	get_tree().call_group("dessins_carte", "dessiner_carte", self)
 	# nord et échelle
 	if mini:
 		_texte("N", Vector2(w * 0.5, 9.0), 11, Color(0.04, 0.08, 0.14, 0.8), Color(0, 0, 0, 0))

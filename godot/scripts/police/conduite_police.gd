@@ -7,6 +7,7 @@ extends RefCounted
 const REGLAGES := {"vm": 46.0, "acc": 1.25, "brk": 1.1, "turn": 1.15, "eng": 1.5}
 
 var police: Police
+var calculs := 1                 ## itinéraires encore permis dans ce pas (un par pas : pas d'à-coup quand quatre voitures poursuivent)
 
 
 ## Passe l'unité en conduite physique, à sa position et à sa vitesse actuelles.
@@ -137,7 +138,8 @@ func itineraire(u: UnitePolice, cible: Dictionary) -> Array:
 ## Roule vers {voie, s, p} par les routes ; renvoie la distance qui reste (m).
 func aller_par(u: UnitePolice, dt: float, cible: Dictionary, vitesse: float, o := {}) -> float:
 	u.t_chemin -= dt
-	if u.chemin.is_empty() or u.t_chemin <= 0.0 or u.voie_cible != cible.voie:
+	if u.chemin.is_empty() or (calculs > 0 and (u.t_chemin <= 0.0 or u.voie_cible != cible.voie)):
+		calculs -= 1
 		u.t_chemin = 1.2 + police.hasard() * 0.4
 		u.chemin = itineraire(u, cible)
 		u.etape_chemin = 0
@@ -152,7 +154,8 @@ func aller_par(u: UnitePolice, dt: float, cible: Dictionary, vitesse: float, o :
 	var pt := viser(u, clampf(6.0 + absf(u.v) * 0.45, 6.0, 26.0), u.depasse)
 	var fin: float = pt.fin
 	# le chemin s'arrête au bout de la voie visée ; la cible est à l'abscisse s de cette voie
-	fin -= (cible.voie as RoutesPolice.Voie).longueur - cible.s
+	if u.voie_cible == cible.voie:
+		fin -= (cible.voie as RoutesPolice.Voie).longueur - cible.s
 	var v := minf(vitesse, pt.virage)
 	if o.get("arret", false) and fin < 40.0:
 		v = minf(v, sqrt(10.0 * maxf(0.0, fin - 2.0)))

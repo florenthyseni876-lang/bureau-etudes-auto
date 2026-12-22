@@ -99,7 +99,7 @@ func actualiser(a: AffairePolice, dt: float) -> void:
 	if a == null:
 		return
 	if liseret.visible:
-		var force := 0.3 + 0.08 * a.niveau
+		var force := 0.18 + 0.05 * a.niveau
 		(liseret.material as ShaderMaterial).set_shader_parameter("teinte", Color(1, 0.12, 0.12, force) if flash else Color(0.16, 0.32, 1, force))
 	var texte := "[b]Police[/b]  [color=#ffd24a]%s[/color][color=#ffffff50]%s[/color]  %s" % ["★".repeat(a.niveau), "★".repeat(5 - a.niveau), a.texte_etat()]
 	if _etat.text != texte:

@@ -19,6 +19,9 @@ func tests() -> Array:
 		["Refus de s'arrêter, choc, fuite pendant le contrôle", _test_refus],
 		["Police semée : zone de recherche, avis dû par courrier", _test_semee],
 		["Réponses au policier : payer, contester, s'excuser", _test_reponses],
+		["Poursuite : niveaux 1 à 5, renforts, rôles, barrages", _test_niveaux],
+		["Interception : la police rejoint et arrête un joueur qui se laisse prendre", _test_poursuite_reelle],
+		["Fin de poursuite : amende avec frais, jamais de voiture prise, rétroviseur", _test_fin_poursuite],
 	]
 
 
@@ -424,6 +427,159 @@ func _test_reponses() -> Array:
 		gagnes.fuite += 1 if x.montant == 0.0 else 0
 	r.contester = absi(gagnes.petit - 80) < 22 and absi(gagnes.gros - 30) < 16 and gagnes.fuite == 0 and x.montant == roundf(1680 * 1.3)
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; contestations acceptées sur 200 : léger %d (40 %%), sérieux %d (15 %%) ; après une fuite %d" % [r, gagnes.petit, gagnes.gros, gagnes.fuite]]
+
+
+# ═══════════ Étape d ═══════════
+
+## Le joueur glisse sur les rues (sans physique) à `v` m/s en suivant les voies ; la police avance d'un pas.
+func _glisser(p: Police, etat: Dictionary, v: float, dt: float) -> void:
+	var q := p.routes.avancer(etat.voie, etat.s, v * dt)
+	if q.voie != etat.voie and q.voie.genre == "rue" and etat.voie.genre != "rue":
+		etat.tours += 1
+	# tourne à droite à chaque carrefour (l'avance « tout droit » finirait au bord de la ville)
+	var reste: float = etat.voie.longueur - etat.s
+	if v * dt >= reste and etat.voie.suivantes.size() > 1:
+		var t: Vector2 = p.routes.at(etat.voie, etat.voie.longueur)[1]
+		var choix: RoutesPolice.Voie = null
+		for id: int in etat.voie.suivantes:
+			var w := p.routes.voies[id]
+			var fin: Vector2 = p.routes.at(w, w.longueur)[1]
+			if w.genre == "raccord" and t.cross(fin) > 0.5:
+				choix = w
+		if choix:
+			q = {"voie": choix, "s": v * dt - reste, "p": p.routes.at(choix, v * dt - reste)[0], "t": p.routes.at(choix, v * dt - reste)[1]}
+	etat.voie = q.voie
+	etat.s = q.s
+	jeu.voiture.placer(Vector3(q.p.x, 0, q.p.y), atan2(q.t.x, q.t.y))
+	jeu.voiture.physique.u = v
+
+
+func _test_niveaux() -> Array:
+	var p := _police()
+	var r := {}
+	var u := _derriere(p, 40.0, -120.0)
+	p.auto = false
+	p.niveau_impose = 1
+	jeu.voiture.set_physics_process(false)
+	var q := p.routes.proche(Vector2(-120, 3.2), PI * 0.5)
+	var etat := {"voie": q.voie, "s": q.s, "tours": 0}
+	p.lancer_affaire(u, {"type": "vitesse", "exces": 30.0, "limite": 50, "vitesse": 80.0}, "temoin")
+	var instants := {}
+	var maxi_ := {}
+	var barrages := 0
+	var roles := {}
+	var unites_max := 0
+	var chevauchements := 0
+	var retro := false
+	var t := 0.0
+	var temps: Array[int] = []
+	while t < 330.0 and p.affaire and p.affaire.phase in ["sommation", "poursuite"]:
+		_glisser(p, etat, 12.0, 1.0 / 30.0)
+		var debut := Time.get_ticks_usec()
+		p.etape(1.0 / 30.0)
+		temps.append(Time.get_ticks_usec() - debut)
+		t += 1.0 / 30.0
+		var a := p.affaire
+		if a == null:
+			break
+		if not instants.has(a.niveau):
+			instants[a.niveau] = t
+		maxi_[a.niveau] = maxi(maxi_.get(a.niveau, 0), a.engagees.size())
+		barrages = maxi(barrages, a.poursuite.barrages.size())
+		unites_max = maxi(unites_max, p.unites.size())
+		retro = retro or p._suivi_de_pres()
+		for v in a.engagees:
+			roles[v.role] = roles.get(v.role, 0) + 1
+		if int(t * 30.0) % 10 == 0:
+			p.circulation._construire_cercles()
+			await _images(1)
+			for i in p.unites.size():
+				for k in range(i + 1, p.unites.size()):
+					if Circulation._chevauchent(p.unites[i].obstacle, p.unites[k].obstacle):
+						chevauchements += 1
+	temps.sort()
+	var moyen: float = temps.reduce(func(a: int, b: int) -> int: return a + b) / 1000.0 / temps.size()
+	var p99 := temps[temps.size() * 99 / 100] / 1000.0
+	var pire := temps[-1] / 1000.0
+	r.niveau_5 = instants.has(5)
+	r.durees = r.niveau_5 and instants[2] > 11.5 and instants[3] - instants[2] >= 44.5 and instants[4] - instants[3] >= 59.5 and instants[5] - instants[4] >= 74.5
+	r.renforts = maxi_.get(1, 0) == 1 and maxi_.get(3, 0) >= 2 and maxi_.get(5, 0) >= 3 and maxi_.values().max() <= 5
+	r.barrages = barrages >= 1 and barrages <= 2
+	r.roles = roles.has("suiveur") and roles.has("intercepteur")
+	r.pas_trop = unites_max <= 7 + 5
+	r.retro = retro
+	r.chevauchements = chevauchements <= 3
+	jeu.voiture.set_physics_process(true)
+	if OS.has_environment("DIAG_POLICE"):
+		print("DIAG ", [t, p.affaire, p.dossier.dettes, instants, maxi_, roles])
+	p.reinitialiser()
+	r.rangees = p.unites.is_empty()
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; niveaux atteints à %s s ; voitures engagées par niveau %s ; %d voitures de police au plus, %d barrage(s) ; rôles %s ; chevauchements %d ; pas moyen %.2f ms, 99 %% sous %.2f ms, le plus long %.1f ms" % [
+		r, instants, maxi_, unites_max, barrages, roles, chevauchements, moyen, p99, pire]]
+
+
+## Physique réelle : le joueur roule à 45 km/h, la police (niveau 3) le rattrape par l'arrière et par l'avant ; il s'arrête.
+func _test_poursuite_reelle() -> Array:
+	var p := _police()
+	var r := {}
+	var u := _derriere(p, 45.0, -140.0)
+	jeu.voiture.choc_recent = 0.0
+	p.lancer_affaire(u, {"type": "feu"}, "temoin", {"niveau": 2})
+	p.affaire.poursuite.monter("essai")
+	r.renfort = false
+	var t := 0.0
+	var ecart_max := 0.0
+	while t < 15.0 and p.affaire.phase == "poursuite" and jeu.voiture.physique.x < 130.0:
+		await _piloter_a(45.0, 0.1, func() -> bool: return false)
+		t += 0.1
+		r.renfort = r.renfort or p.affaire.engagees.size() >= 2
+		if t > 5.0:
+			ecart_max = maxf(ecart_max, Vector2(u.x, u.z).distance_to(p.joueur().p))
+	r.colle = ecart_max < 35.0
+	r.sans_choc = jeu.voiture.choc_recent < 3.0
+	var t2 := await _piloter_a(0.0, 25.0, _phase(p, "dialogue"))
+	r.arrete = p.affaire != null and p.affaire.phase == "dialogue"
+	var choc := jeu.voiture.choc_recent
+	Interface.fermer_tout()
+	jeu.voiture.commande_externe = {}
+	p.reinitialiser()
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; écart au plus %.0f m ; dialogue %.1f s après l'arrêt ; plus fort contact %.1f m/s" % [r, ecart_max, t2, choc]]
+
+
+func _test_fin_poursuite() -> Array:
+	var p := _police()
+	var r := {}
+	var u := _derriere(p, 0.0, -60.0)
+	p.auto = false
+	p.lancer_affaire(u, {"type": "feu"}, "temoin", {"niveau": 2})
+	for i in 5:
+		p.affaire.poursuite.monter("essai")
+	r.niveau_maxi = p.affaire.niveau == 5
+	var a := p.affaire
+	a.phase = "dialogue"
+	a._ouvrir_dialogue()
+	a.repondre("cooperer")
+	r.frais = a.resultat.montant == 135.0 + 1500.0 + 150.0 and a.resultat.points == 10
+	Interface.fermer_tout()
+	p.finir_affaire()
+	# le joueur garde sa voiture, qui roule, et n'est ni déplacé ni immobilisé
+	var avant := jeu.voiture.global_position
+	r.voiture = jeu.voiture_conduite == jeu.voiture and jeu.voitures.has(jeu.voiture) and jeu.voiture.reglages.is_empty()
+	await _piloter_a(30.0, 3.0, func() -> bool: return false)
+	r.roule = jeu.voiture.global_position.distance_to(avant) > 8.0
+	jeu.voiture.commande_externe = {}
+	# rétroviseur : affiché quand une voiture allumée suit de près, notifications décalées, puis tout revient
+	u = _derriere(p, 0.0, -60.0)
+	p.auto = false
+	p.lancer_affaire(u, {"type": "feu"}, "temoin")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	r.retro = p.retro.visible and p.retro.images > 0 and Interface._notifications.offset_top > 100.0
+	p.reinitialiser()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	r.retro_cache = not p.retro.visible and Interface._notifications.offset_top == 16.0
+	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
 
 
 ## Roule à `kmh` pendant `duree` depuis p : la voiture est déplacée à la main (sans physique). Renvoie le dernier constat.
