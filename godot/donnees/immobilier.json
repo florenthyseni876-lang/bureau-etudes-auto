@@ -1,0 +1,462 @@
+{
+ "_source": "js/52-meca-immo.js (MWI.CAT, biens des régions de js/45r* compris ; surface et nombre de pièces : js/52a MWL.info)",
+ "_extrait_par": "godot/outils/extraire_donnees.js (ne pas modifier à la main : relancer le script)",
+ "biens": [
+  {
+   "id": "loge1",
+   "kind": "logement",
+   "nom": "Maison de ville",
+   "prix": 62000,
+   "charges": 80,
+   "loyer": 140,
+   "decote": 0.15,
+   "credit": 300,
+   "req": {
+    "rep": 10
+   },
+   "reveil": 420,
+   "stock": 8,
+   "parking": 1,
+   "prestige": 0,
+   "repos": 0,
+   "signU": -3.6,
+   "signY": 1.9,
+   "signW": 2.4,
+   "desc": "Une petite maison mitoyenne avec deux chambres et un coin pour ranger vos outils : bien plus calme que le studio.",
+   "surface": 76,
+   "nb_pieces": 5
+  },
+  {
+   "id": "loge2",
+   "kind": "logement",
+   "nom": "Appartement du Centre",
+   "prix": 98000,
+   "charges": 140,
+   "loyer": 230,
+   "decote": 0.15,
+   "credit": 300,
+   "req": {
+    "rep": 20,
+    "dipl": "cap"
+   },
+   "reveil": 405,
+   "stock": 12,
+   "parking": 1,
+   "prestige": 1,
+   "repos": 10,
+   "signU": -5.6,
+   "signY": 2,
+   "signW": 2.6,
+   "desc": "Un trois-pièces lumineux au troisième étage, avec balcon et une place de parking en sous-sol. Une adresse qui compte en ville.",
+   "surface": 101,
+   "nb_pieces": 5
+  },
+  {
+   "id": "loge3",
+   "kind": "logement",
+   "nom": "Pavillon avec garage",
+   "prix": 158000,
+   "charges": 210,
+   "decote": 0.15,
+   "credit": 300,
+   "req": {
+    "rep": 30,
+    "dipl": "cap"
+   },
+   "reveil": 405,
+   "stock": 20,
+   "parking": 2,
+   "prestige": 1,
+   "repos": 20,
+   "signU": -4.6,
+   "signY": 1.9,
+   "signW": 2.6,
+   "desc": "Un pavillon avec jardin, un grand atelier et un garage double. Vous pouvez y garder vos anciennes voitures.",
+   "surface": 127,
+   "nb_pieces": 7
+  },
+  {
+   "id": "loge4",
+   "kind": "logement",
+   "nom": "Villa des Hauts",
+   "prix": 420000,
+   "charges": 520,
+   "decote": 0.15,
+   "credit": 300,
+   "req": {
+    "rep": 45,
+    "dipl": "bts"
+   },
+   "reveil": 390,
+   "stock": 36,
+   "parking": 4,
+   "prestige": 2,
+   "repos": 40,
+   "signU": -7.4,
+   "signY": 2,
+   "signW": 3,
+   "desc": "Une villa de prestige avec colonnes, balcons et garage pour quatre voitures. Elle vous ouvre des portes dans le métier.",
+   "surface": 291,
+   "nb_pieces": 9
+  },
+  {
+   "id": "garage5",
+   "kind": "garage",
+   "nom": "Atelier de la Rue Basse",
+   "prix": 38000,
+   "charges": 380,
+   "taux": 70,
+   "ponts": 2,
+   "decote": 0.2,
+   "credit": 240,
+   "req": {
+    "rep": 20,
+    "niv": {
+     "entretien": 3
+    }
+   },
+   "clients": "Clientèle de quartier : citadines et petites berlines.",
+   "signU": -4.3,
+   "signY": 2.2,
+   "signW": 2.8,
+   "desc": "Un petit atelier de quartier avec deux ponts, un établi et une étagère. Peu de charges, une clientèle fidèle."
+  },
+  {
+   "id": "garage6",
+   "kind": "garage",
+   "nom": "Garage Delmas et Fils",
+   "prix": 125000,
+   "charges": 850,
+   "taux": 96,
+   "ponts": 3,
+   "decote": 0.2,
+   "credit": 240,
+   "req": {
+    "rep": 35,
+    "dipl": "cap",
+    "niv": {
+     "moteur": 4
+    }
+   },
+   "clients": "Clientèle familiale : berlines, SUV et utilitaires.",
+   "signU": -4.3,
+   "signY": 2.2,
+   "signW": 2.8,
+   "desc": "Un garage de mécanique générale avec trois ponts, bien placé sur la grande avenue. Le taux horaire est plus élevé."
+  },
+  {
+   "id": "garage7",
+   "kind": "garage",
+   "nom": "Grand Garage de l'Esplanade",
+   "prix": 360000,
+   "charges": 1900,
+   "taux": 125,
+   "ponts": 4,
+   "decote": 0.2,
+   "credit": 240,
+   "req": {
+    "rep": 50,
+    "dipl": "bts",
+    "niv": {
+     "moteur": 6,
+     "diagnostic": 5
+    }
+   },
+   "clients": "Clientèle haut de gamme : berlines premium et SUV.",
+   "signU": -4.3,
+   "signY": 2.4,
+   "signW": 3,
+   "desc": "Un grand garage vitré avec quatre ponts, salon d’attente et clientèle exigeante. Les charges sont lourdes, les factures aussi."
+  },
+  {
+   "id": "tune1",
+   "kind": "garage",
+   "nom": "Prépa Vallon",
+   "prix": 210000,
+   "charges": 1300,
+   "taux": 110,
+   "ponts": 2,
+   "decote": 0.2,
+   "credit": 240,
+   "req": {
+    "rep": 45,
+    "dipl": "cap",
+    "niv": {
+     "moteur": 5,
+     "preparation": 4
+    }
+   },
+   "nosign": 1,
+   "clients": "Clientèle de passionnés : sportives, compactes préparées et rallye.",
+   "signU": -4.3,
+   "signY": 2.3,
+   "signW": 2.8,
+   "desc": "Le préparateur sport et rallye de la Rue du Commerce : banc de puissance, deux ponts, atelier de reprogrammation. Vous gardez les commandes de tuning des clients."
+  },
+  {
+   "id": "tune2",
+   "kind": "garage",
+   "nom": "Atelier Éclat",
+   "prix": 150000,
+   "charges": 1000,
+   "taux": 98,
+   "ponts": 2,
+   "decote": 0.2,
+   "credit": 240,
+   "req": {
+    "rep": 35,
+    "dipl": "cap",
+    "niv": {
+     "liaison": 3,
+     "preparation": 3
+    }
+   },
+   "nosign": 1,
+   "clients": "Clientèle soucieuse de style : peinture, jantes, kits carrosserie.",
+   "signU": -4.3,
+   "signY": 2.3,
+   "signW": 2.8,
+   "desc": "L’atelier de style et de carrosserie : cabine de peinture, pont, stock de jantes. Peinture, covering et kits pour toutes les voitures."
+  },
+  {
+   "id": "usine1",
+   "kind": "usine",
+   "nom": "Atelier de fabrication Marchand",
+   "prix": 420000,
+   "charges": 1600,
+   "fac": 3,
+   "capital": 10000,
+   "decote": 0.3,
+   "credit": 360,
+   "req": {
+    "rep": 45,
+    "dipl": "bts"
+   },
+   "signU": 9,
+   "signY": 3.2,
+   "signW": 3.4,
+   "desc": "Un atelier de fabrication équipé de machines-outils et d’une chaîne de montage. Vous y fondez votre propre marque avec une usine déjà bien équipée."
+  },
+  {
+   "id": "usine2",
+   "kind": "usine",
+   "nom": "Grande usine du Vallon",
+   "prix": 1800000,
+   "charges": 6000,
+   "fac": 4,
+   "capital": 10000,
+   "decote": 0.3,
+   "credit": 360,
+   "req": {
+    "rep": 60,
+    "dipl": "ing"
+   },
+   "signU": 15,
+   "signY": 3.4,
+   "signW": 3.8,
+   "desc": "Une grande usine avec halls de production, cuves et cheminées. Votre marque y démarre au niveau d’un complexe industriel."
+  },
+  {
+   "id": "garage9",
+   "kind": "garage",
+   "nom": "Garage Poids Lourds du Port",
+   "prix": 52000,
+   "charges": 480,
+   "taux": 82,
+   "ponts": 2,
+   "decote": 0.2,
+   "credit": 240,
+   "req": {
+    "rep": 22
+   },
+   "clients": "Clientèle professionnelle : utilitaires, camionnettes et berlines de service.",
+   "signU": -4.3,
+   "signY": 2.2,
+   "signW": 2.8,
+   "desc": "Un garage de dockers à deux ponts, près des quais : beaucoup d’utilitaires et de clients pressés."
+  },
+  {
+   "id": "loge7",
+   "kind": "logement",
+   "nom": "Logement de docker",
+   "like": "loge1",
+   "prix": 44000,
+   "charges": 60,
+   "loyer": 110,
+   "decote": 0.15,
+   "credit": 300,
+   "req": {
+    "rep": 5
+   },
+   "reveil": 405,
+   "stock": 20,
+   "parking": 2,
+   "prestige": 1,
+   "repos": 20,
+   "signU": -4.6,
+   "signY": 1.9,
+   "signW": 2.6,
+   "desc": "Un petit logement d’ouvrier près des quais : bruyant, bon marché, à deux pas du travail.",
+   "surface": 76,
+   "nb_pieces": 5
+  },
+  {
+   "id": "garage8",
+   "kind": "garage",
+   "nom": "Garage des Pins",
+   "prix": 44000,
+   "charges": 420,
+   "taux": 74,
+   "ponts": 2,
+   "decote": 0.2,
+   "credit": 240,
+   "req": {
+    "rep": 20
+   },
+   "clients": "Clientèle de banlieue : citadines, familiales et monospaces.",
+   "signU": -4.3,
+   "signY": 2.2,
+   "signW": 2.8,
+   "desc": "Un garage de lotissement à deux ponts, sur la grande avenue des Pins."
+  },
+  {
+   "id": "loge5",
+   "kind": "logement",
+   "nom": "Pavillon des Pins",
+   "like": "loge3",
+   "prix": 118000,
+   "charges": 160,
+   "loyer": 190,
+   "decote": 0.15,
+   "credit": 300,
+   "req": {
+    "rep": 20
+   },
+   "reveil": 405,
+   "stock": 20,
+   "parking": 2,
+   "prestige": 1,
+   "repos": 20,
+   "signU": -4.6,
+   "signY": 1.9,
+   "signW": 2.6,
+   "desc": "Un pavillon de lotissement avec jardin, atelier et garage double.",
+   "surface": 127,
+   "nb_pieces": 7
+  },
+  {
+   "id": "loge6",
+   "kind": "logement",
+   "nom": "Maison du lotissement",
+   "like": "loge3",
+   "prix": 96000,
+   "charges": 130,
+   "loyer": 170,
+   "decote": 0.15,
+   "credit": 300,
+   "req": {
+    "rep": 15
+   },
+   "reveil": 405,
+   "stock": 20,
+   "parking": 2,
+   "prestige": 1,
+   "repos": 20,
+   "signU": -4.6,
+   "signY": 1.9,
+   "signW": 2.6,
+   "desc": "Une maison simple dans un lotissement calme, avec un grand garage.",
+   "surface": 127,
+   "nb_pieces": 7
+  },
+  {
+   "id": "garage10",
+   "kind": "garage",
+   "nom": "Garage de Valcombe",
+   "prix": 36000,
+   "charges": 360,
+   "taux": 66,
+   "ponts": 2,
+   "decote": 0.2,
+   "credit": 240,
+   "req": {
+    "rep": 15
+   },
+   "clients": "Clientèle rurale : vieilles berlines, utilitaires et petits tracteurs.",
+   "signU": -4.3,
+   "signY": 2.2,
+   "signW": 2.8,
+   "desc": "Le garage du village : peu de charges, une clientèle fidèle et beaucoup de vieilles voitures."
+  },
+  {
+   "id": "loge8",
+   "kind": "logement",
+   "nom": "Longère de campagne",
+   "like": "loge3",
+   "prix": 85000,
+   "charges": 110,
+   "loyer": 160,
+   "decote": 0.15,
+   "credit": 300,
+   "req": {
+    "rep": 15
+   },
+   "reveil": 405,
+   "stock": 20,
+   "parking": 2,
+   "prestige": 1,
+   "repos": 20,
+   "signU": -4.6,
+   "signY": 1.9,
+   "signW": 2.6,
+   "desc": "Une longère en pierre avec grange, au calme, à deux pas du village.",
+   "surface": 127,
+   "nb_pieces": 7
+  },
+  {
+   "id": "garage11",
+   "kind": "garage",
+   "nom": "Garage du Col",
+   "prix": 64000,
+   "charges": 560,
+   "taux": 88,
+   "ponts": 2,
+   "decote": 0.2,
+   "credit": 240,
+   "req": {
+    "rep": 28
+   },
+   "clients": "Clientèle de montagne : 4x4, SUV et voitures de touristes.",
+   "signU": -4.3,
+   "signY": 2.2,
+   "signW": 2.8,
+   "desc": "Le garage de la route du col : dépannages, pneus neige et clients de passage."
+  },
+  {
+   "id": "loge9",
+   "kind": "logement",
+   "nom": "Villa de la Corniche",
+   "like": "loge4",
+   "prix": 560000,
+   "charges": 640,
+   "loyer": 1200,
+   "decote": 0.15,
+   "credit": 300,
+   "req": {
+    "rep": 55,
+    "dipl": "bts"
+   },
+   "reveil": 405,
+   "stock": 20,
+   "parking": 2,
+   "prestige": 1,
+   "repos": 20,
+   "signU": -4.6,
+   "signY": 1.9,
+   "signW": 2.6,
+   "desc": "Une villa avec vue sur la mer, au-dessus de la corniche : calme et prestige.",
+   "surface": 291,
+   "nb_pieces": 9
+  }
+ ]
+}

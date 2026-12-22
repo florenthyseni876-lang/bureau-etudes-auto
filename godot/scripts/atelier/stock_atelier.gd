@@ -37,7 +37,7 @@ static func frais(mode: String) -> float:
 
 
 static func nom_lieu(lieu: String) -> String:
-	return str(Catalogues.stock().get("lieux", {}).get(lieu, lieu))
+	return str(Catalogues.stock().get("lieux", {}).get(lieu, Monde.zone(lieu).get("nom", lieu)))   # régions : nom du lieu
 
 
 ## Pièce « courante » : réapprovisionnée chaque matin pour un salarié (js/59 common).

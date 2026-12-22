@@ -162,6 +162,9 @@ auto-entrepreneur. La cour (`CourNoir`) est déclarée à l'atelier comme garage
 des `Chandelles` (sous-classe de `PontElevateur` : 45 cm, méta « haut » lue par `Atelier.leve`) ; `Atelier.levage_noir`
 exige le cric et les chandelles. Panneaux `PanneauxNoir` (touche N, porte de Pièces Auto Express : matériel du noir). Les
 voitures au noir sont enregistrées avec l'atelier.
+Magasins (js/41 shop) : `PanneauxMagasin.ouvrir(car, zone, onglet)`, porte « pieces » (et pieces2, pieces3, casse par
+`AccesMonde.MEME_PORTE`) : pièces, outils, ferraille, matériel du noir, petites annonces. Régions : l'atelier enregistre les garages
+sur `monde:garage_construit`, la carrière expose les occasions sur `monde:concession_construite` (une voiture par image).
 Honnêteté (js/49, `scripts/carriere/arnaque.gd`, `car.arnaque`, classe `Arnaque`, état `c.arn`) : facture arrondie
 (`ordre.fraud` = {neuf, mo, fant}, `ReglesAtelier.evaluer(…).fraude` = {kinds, gain, vol}), `risque(genres)`, `au_comptoir(ordre)`
 avant la facture, `apres(ordre, job, ev)`, `vol_de_stock`, `jour_suivant`. Crochets de l'atelier : `au_comptoir`, `apres_rendu`,

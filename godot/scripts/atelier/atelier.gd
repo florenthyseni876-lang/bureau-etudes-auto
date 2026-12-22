@@ -126,6 +126,7 @@ func _ready() -> void:
 	_rng.randomize()
 	enregistrer_garage(_garage_du_coin())
 	_garages_du_monde()
+	Partie.evenement.connect(_sur_evenement)
 	essai = EssaiRoute.new()
 	essai.name = "EssaiRoute"
 	essai.atelier = self
@@ -213,6 +214,12 @@ func _garages_du_monde() -> void:
 				PanneauxAtelier.comptoir(self, id)
 			else:
 				PanneauxAtelier.presentation_garage(self, id))
+
+
+## Garage d'une région construit quand le joueur s'en approche : l'atelier le prend en charge à ce moment-là.
+func _sur_evenement(nom: String, _d: Dictionary) -> void:
+	if nom == "monde:garage_construit":
+		_garages_du_monde()
 
 
 ## Redescend d'un coup le pont et repose sa voiture sur ses roues (regler_hauteur seul laisse la voiture à la hauteur
@@ -1371,6 +1378,22 @@ func acheter_outil(k: String) -> String:
 		return "Pas assez d'argent."
 	mouvement(-float(o.prix), str(o.nom))
 	inventaire.outils[k] = 1
+	return ""
+
+
+## Vend une pièce usagée à la ferraille, ou la dépose au recyclage si elle ne vaut rien (js/41 shop, « sell »).
+func vendre_une_ferraille(i: int) -> String:
+	if i < 0 or i >= inventaire.objets.size():
+		return ""
+	var it: Dictionary = inventaire.objets[i]
+	if it.k != "usagee" or InventaireAtelier.bloquee(it, ordres):
+		return "Cette pièce est à rendre au client."
+	var v := InventaireAtelier.valeur_ferraille(it)
+	inventaire.retirer(i)
+	if v > 0.0:
+		mouvement(v, "Ferraille : %s" % Catalogues.piece(str(it.id)).nom)
+	else:
+		Interface.notifier("%s : au recyclage." % Catalogues.piece(str(it.id)).nom, "info")
 	return ""
 
 

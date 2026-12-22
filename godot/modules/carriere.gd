@@ -58,7 +58,7 @@ func brancher() -> void:
 	a.facturation = car.arnaque.carte_facture
 	a.vol_de_stock = car.arnaque.vol_de_stock
 	a.textes_carnet.append(car.arnaque.texte_carnet)
-	AccesMonde.definir_porte("pieces", func(_z: Dictionary) -> void: PanneauxNoir.magasin(car))
+	AccesMonde.definir_porte("pieces", func(z: Dictionary) -> void: PanneauxMagasin.ouvrir(car, z))   # js/41 : MW.setDoor('pieces')
 
 
 ## La carrière de la partie (tests, autres domaines) : `jeu.get_meta("carriere")`.

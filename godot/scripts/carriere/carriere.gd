@@ -195,6 +195,12 @@ func sur_evenement(nom: String, d: Dictionary) -> void:
 		patron.operation(str(d.zone), float(d.dx), str(d.motif), str(d.cat))
 	elif nom == "atelier:client_arrive":
 		patron.arrivee(d.get("ordre", {}))
+	elif nom == "monde:concession_construite":
+		# concession d'une région, bâtie quand on s'en approche : ses occasions arrivent une par image
+		var cm := jeu.find_child("Concession_" + str(d.zone), true, false) as Node3D
+		if cm != null:
+			_concessions_regions[str(d.zone)] = cm
+			maj_parkings(false, true)
 
 
 ## Une voiture rendue (événement de l'atelier) : statistiques, promotion (js/42 jobDone).
@@ -443,6 +449,10 @@ func _process(delta: float) -> void:
 	employes.avancer()
 	employes.animer()
 	noir.avancer()
+	if not _a_exposer.is_empty():
+		var f: Callable = _a_exposer.pop_front()
+		if is_instance_valid(f.get_bound_arguments()[0]):   # le parking a pu être refait entre-temps
+			f.call()
 	if not essai.is_empty() and not get_tree().paused and not Interface.bloque_le_jeu():
 		essai.reste = float(essai.reste) - delta
 		if float(essai.reste) <= 0.0:
@@ -471,6 +481,8 @@ func texte_fiche() -> String:
 # ═══════════ Voiture du joueur et concessions (js/42 getCar/setCar, js/42d buy, testDrive) ═══════════
 
 var essai := {}        ## essai en cours {avant, reste (s)} (non enregistré)
+var _concessions_regions := {}   ## id de zone → Concession bâtie par une région
+var _a_exposer: Array[Callable] = []   ## voitures à poser, une par image (concessions des régions)
 var parkings := {}     ## id de concession → Node3D des occasions exposées
 
 
@@ -498,6 +510,8 @@ func appliquer_voiture() -> void:
 func _concession_monde(cid: String) -> Node3D:
 	if jeu == null or jeu.get("ville") == null:
 		return null
+	if is_instance_valid(_concessions_regions.get(cid)):
+		return _concessions_regions[cid]
 	var cs: Dictionary = jeu.ville.get("concessions") if jeu.ville.get("concessions") is Dictionary else {}
 	return cs.get(cid)
 
@@ -559,7 +573,7 @@ func rendre_essai() -> void:
 
 
 ## Les occasions du jour exposées sur le parking des concessions dessinées par le monde (js/45k), sans physique.
-func maj_parkings(forcer := false) -> void:
+func maj_parkings(forcer := false, une_par_image := false) -> void:
 	for co: Dictionary in Concessions.CONC:
 		var cm := _concession_monde(str(co.id))
 		if cm == null:
@@ -581,15 +595,22 @@ func maj_parkings(forcer := false) -> void:
 			var a: Dictionary = annonces[i]
 			if a.is_empty():
 				continue
-			var car := Carrosserie.new()
-			n.add_child(car)
-			car.global_position = places[i].position
-			car.global_rotation.y = float(places[i].cap) + PI
-			car.construire_modele(str(a.model), Color.hex((int(a.color) << 8) | 0xff))
-			for ph in car.phares:
-				ph.visible = false
-			for gi: Node in car.find_children("*", "GeometryInstance3D", true, false):
-				(gi as GeometryInstance3D).visibility_range_end = 110.0
+			if une_par_image:
+				_a_exposer.append(_exposer.bind(n, places[i], a))
+			else:
+				_exposer(n, places[i], a)
+
+
+func _exposer(parent: Node3D, place: Dictionary, a: Dictionary) -> void:
+	var car := Carrosserie.new()
+	parent.add_child(car)
+	car.global_position = place.position
+	car.global_rotation.y = float(place.cap) + PI
+	car.construire_modele(str(a.model), Color.hex((int(a.color) << 8) | 0xff))
+	for ph in car.phares:
+		ph.visible = false
+	for gi: Node in car.find_children("*", "GeometryInstance3D", true, false):
+		(gi as GeometryInstance3D).visibility_range_end = 110.0
 
 
 # ═══════════ Sauvegarde ═══════════

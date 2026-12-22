@@ -361,30 +361,15 @@ static func etabli(a: Atelier, zone: String) -> Panneau:
 					return ""
 				return "Le stock est plein.", rouvrir)])
 		p.carte(o_inv, str(Catalogues.piece(str(it.id)).nom), sous, [], boutons, VERT if it.k == "neuve" else ORANGE)
-	var ferraille := 0.0
-	for it: Dictionary in a.inventaire.objets:
-		if it.k == "usagee" and not InventaireAtelier.bloquee(it, a.ordres):
-			ferraille += InventaireAtelier.valeur_ferraille(it)
-	if ferraille > 0.0:
-		p.carte(o_inv, "Pièces usagées", "Ferraille au poids, consigne des pièces d'échange.", [], [["Tout vendre à la ferraille (%s)" % _e(ferraille), func() -> void:
-			_agir(p, func() -> void: a.vendre_ferraille(), rouvrir)]])
 	_revente(a, p, rouvrir)
 	var o_outils := p.onglet("Outils")
 	for k: String in ReglesAtelier.outils_catalogue():
 		var od: Dictionary = ReglesAtelier.outils_catalogue()[k]
 		var a_lui := a.inventaire.a_outil(k)
 		var fourni := not a_lui and a.outil_ok(k)
-		var kk := k
-		p.carte(o_outils, str(od.nom), "Dans votre caisse à outils" if a_lui else ("Fourni par l'atelier" if fourni else "À acheter : %s" % _e(float(od.prix))), [],
-			[] if a_lui or float(od.prix) <= 0.0 else [["Acheter (%s)" % _e(float(od.prix)), func() -> void: _agir(p, func() -> String: return a.acheter_outil(kk), rouvrir), Partie.argent >= float(od.prix)]],
+		p.carte(o_outils, str(od.nom), "Dans votre caisse à outils" if a_lui else ("Fourni par l'atelier" if fourni else "À acheter chez Pièces Auto Express : %s" % _e(float(od.prix))), [],
+			[],
 			VERT if a_lui else Color(0, 0, 0, 0))
-	# Magasin Pièces Auto Express : en attendant sa boutique en ville (lot monde), il est joignable depuis l'établi.
-	var o_mag := p.onglet("Magasin")
-	p.texte(o_mag, "Pièces Auto Express : une pièce achetée pour un client est remboursée à la facture. Vous avez %s." % _e(Partie.argent))
-	for q: Dictionary in Catalogues.pieces():
-		var id: String = q.id
-		p.carte(o_mag, str(q.nom), "%s niv. %d" % [ReglesAtelier.nom_competence(str(q.comp)), int(q.niv)], [["Prix", _e(float(q.prix))]],
-			[["Acheter", func() -> void: _agir(p, func() -> String: return a.acheter_piece(id), rouvrir), Partie.argent >= float(q.prix) and not a.inventaire.plein()]])
 	p.bouton_pied("Carnet d'atelier", func() -> void: _rafraichir(p, func() -> void: carnet(a)))
 	p.bouton_pied("Guide", func() -> void: _rafraichir(p, func() -> void: GuideAtelier.ouvrir(a)))
 	p.bouton_pied("Fermer", p.fermer, true)
