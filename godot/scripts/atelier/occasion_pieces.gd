@@ -140,6 +140,8 @@ func mettre_en_vente(a: Atelier, i: int, niv: String) -> String:
 	a.inventaire.retirer(i)
 	etat.seq = int(etat.seq) + 1
 	(etat.ann as Array).append({"id": "a%d" % int(etat.seq), "it": it, "prix": prix, "niv": niv if NIV.has(niv) else "juste", "jour": Partie.jour})
+	if volee(it) and a.vol_de_stock.is_valid():
+		a.vol_de_stock.call(it, prix)   # le patron finira peut-être par s'en apercevoir (js/49)
 	return ""
 
 

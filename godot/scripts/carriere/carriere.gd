@@ -17,6 +17,7 @@ var jeu: Jeu
 var c := {}            ## état enregistré (js/42 newC)
 var patron: Patron     ## réglages et vie du patron de ses garages (js/66), état dans c.pat
 var employes: Employes ## salariés de ses garages (js/60), état dans c.equipe
+var arnaque: Arnaque   ## honnêteté (js/49), état dans c.arn
 var gestion: Gestion   ## registre, rentabilité, tableau de bord (js/65), état dans c.pat.gest
 var noir: Noir         ## travail au noir dans la cour du studio (js/43), état dans c.noir
 
@@ -24,7 +25,7 @@ var noir: Noir         ## travail au noir dans la cour du studio (js/43), état 
 static func etat_neuf() -> Dictionary:
 	return {"emp": "aucun", "hired": 0, "payFrom": 0, "dipl": {}, "loans": [], "refus": {}, "form": null,
 		"stats": {"jobs": 0, "paid": 0, "vid": 0, "earn": 0.0}, "everMeca": false, "ownZone": null, "coin": false, "t": {}, "soc": {}, "pat": {"g": {}, "gest": {}}, "equipe": {"seq": 0, "g": {}},
-		"car": {}, "deal": {"sold": []}, "noir": {}}
+		"car": {}, "deal": {"sold": []}, "noir": {}, "arn": {}}
 
 
 func _init() -> void:
@@ -37,6 +38,8 @@ func _init() -> void:
 	patron.effectif = employes.effectif
 	noir = Noir.new(self)
 	c.noir = noir.n
+	arnaque = Arnaque.new(self)
+	c.arn = arnaque.s
 
 
 func _atelier() -> Atelier:
@@ -368,6 +371,7 @@ func nouveau_jour(d: int) -> void:
 	verifier_promotion()
 	maj_parkings()
 	noir.jour_suivant(d)
+	arnaque.jour_suivant()
 	employes.jour_suivant(d)
 	gestion.jour_suivant(d)
 	patron.nouveau_jour(d)
@@ -612,6 +616,8 @@ func lire(d: Dictionary) -> void:
 		c.deal = {"sold": []}
 	noir.lire(c.get("noir"))
 	c.noir = noir.n
+	arnaque.lire(c.get("arn"))
+	c.arn = arnaque.s
 	if noir.cour:
 		noir.cour.maj()
 	essai = {}

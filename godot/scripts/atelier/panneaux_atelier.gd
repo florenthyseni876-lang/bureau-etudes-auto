@@ -244,6 +244,8 @@ static func rendre(a: Atelier, o: Dictionary) -> Panneau:
 		w.append("Gestes : %s." % ", ".join(ev.remarques))
 	if not w.is_empty():
 		p.texte(c, "[color=#f0a050]%s[/color]" % "\n".join(w))
+	if a.facturation.is_valid():
+		a.facturation.call(p, c, o, ev, func() -> void: _rafraichir(p, func() -> void: rendre(a, o)))
 	p.bouton_pied("Retour", func() -> void: _rafraichir(p, func() -> void: point(a, o, "cabine")))
 	p.bouton_pied("Rendre les clés", func() -> void:
 		var job := a.rendre(o)
@@ -508,6 +510,8 @@ static func carnet(a: Atelier) -> Panneau:
 	if a.ordres.is_empty():
 		p.texte(o_ordres, "Aucun client pour le moment. Les voitures arrivent de 8 h à 19 h.")
 	for o: Dictionary in a.ordres:
+		if o.has("staff"):
+			continue
 		var retard := a.t_ouvert() > float(o.promis)
 		p.carte(o_ordres, "%s · %s (%s)" % [a.nom_voiture(o), a.demande(o), _progres(a, o)], _ligne_voiture(o) + ("\nEn retard sur la promesse faite au client." if retard else "\nPromis dans environ %d min de travail." % int(maxf(0.0, float(o.promis) - a.t_ouvert()))),
 			[], [], ROUGE if retard else Color(0, 0, 0, 0))
@@ -519,6 +523,10 @@ static func carnet(a: Atelier) -> Panneau:
 		p.carte(o_xp, "%s · niveau %d" % [ReglesAtelier.nom_competence(k), n], "%d points%s · travail automatique %s" % [int(x), " · niveau %d à %d points" % [n + 1, int(suivant)] if n < 10 else "",
 			"débloqué" if n >= Atelier.NIVEAU_AUTO else "au niveau %d" % Atelier.NIVEAU_AUTO])
 	var o_hist := p.onglet("Historique")
+	for f: Callable in a.textes_carnet:
+		var t := str(f.call())
+		if t != "":
+			p.texte(o_hist, t)
 	if a.hist.is_empty():
 		p.texte(o_hist, "Aucune voiture rendue pour l'instant.")
 	for h: Dictionary in a.hist:

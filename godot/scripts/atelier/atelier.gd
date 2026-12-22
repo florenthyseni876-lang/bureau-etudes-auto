@@ -59,6 +59,14 @@ var garage_a_soi: Callable
 ## geste (bruit, temps en plus) ; `levage_noir.call(ordre)` → "" ou la raison qui empêche de lever (chandelles).
 var geste_noir: Callable
 var levage_noir: Callable
+## Honnêteté (lot carrière, js/49) : relecture de la facture au comptoir `au_comptoir.call(ordre)`, suites
+## `apres_rendu.call(ordre, job, évaluation)`, carte de l'écran de rendu `facturation.call(panneau, conteneur, ordre, évaluation,
+## rouvrir)`, pièce neuve de l'employeur mise en vente `vol_de_stock.call(pièce, prix)`, textes du carnet.
+var au_comptoir: Callable
+var apres_rendu: Callable
+var facturation: Callable
+var vol_de_stock: Callable
+var textes_carnet: Array[Callable] = []
 var paie_noir: Callable   ## Callable(ordre, évaluation) → somme payée en liquide (js/43 payOf)
 
 var _gestes := {}                     ## ordre.id → Array de GestesTravail (une instance par famille)
@@ -846,6 +854,8 @@ func rendre(o: Dictionary = {}) -> Dictionary:
 				break
 	if o.is_empty() or o.get("etat", "") != "travail":
 		return {}
+	if not o.has("noir") and au_comptoir.is_valid():
+		au_comptoir.call(o)   # le client relit la facture
 	var em := employeur()
 	var ev := evaluer(o)
 	var job := {"id": o.id, "client": o.client, "voiture": nom_voiture(o), "plaque": o.plaque, "km": o.km,
@@ -899,6 +909,8 @@ func rendre(o: Dictionary = {}) -> Dictionary:
 	prochain[str(o.zone)] = maxf(float(prochain.get(o.zone, 0.0)), t_abs() + 4 + _rng.randi() % 7)
 	jeu.bruitages.jouer("caisse")
 	_faire_partir(o)
+	if not o.has("noir") and apres_rendu.is_valid():
+		apres_rendu.call(o, job, ev)
 	travail_rendu.emit(job)
 	Partie.emettre("atelier:voiture_rendue", job)
 	Sauvegarde.sauvegarder()

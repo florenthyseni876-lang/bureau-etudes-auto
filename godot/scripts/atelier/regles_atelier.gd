@@ -353,6 +353,7 @@ static func evaluer(c: Dictionary, ctx: Dictionary) -> Dictionary:
 	var extra := []
 	var inut := []
 	var vol := []
+	var honnete := 0.0   # prix des pièces sans tricher (js/49)
 	var fraude: Dictionary = c.get("fraud", {}) if c.get("fraud") is Dictionary else {}
 	var re: Dictionary = c.get("reemp", {})
 	var y: Dictionary = c.symp if c.get("symp") is Dictionary else {}
@@ -380,6 +381,7 @@ static func evaluer(c: Dictionary, ctx: Dictionary) -> Dictionary:
 		lignes.append({"id": id, "nom": PiecesAuto.nom(mdl, id) + (" (pièce de réemploi)" if occasion and not fraude.get("neuf", false) else ""),
 			"prix": prix, "mo": float(p.mo), "extra": not (ord or cul), "re": occasion})
 		pieces += prix
+		honnete += ph
 		mo += float(p.mo)
 		comp[p.comp] = float(comp.get(p.comp, 0.0)) + rond(float(p.mo) * 0.35 * (1.0 + 0.25 * (float(p.niv) - 1.0)))
 	var manque: Array = c.ordre.filter(func(id: String) -> bool: return not c.done.has(id))
@@ -422,8 +424,18 @@ static func evaluer(c: Dictionary, ctx: Dictionary) -> Dictionary:
 		pieces = 0.0
 		mo = 0.0
 		mo_fantome = 0.0
+		honnete = 0.0
 		lignes.clear()
 	var main_oeuvre := r2((mo + mo_fantome) / 60.0 * float(c.taux) * (1.35 if fraude.get("mo", false) and not non_resolu else 1.0))
+	var genres := []   # tricheries de cette facture (js/49)
+	if fraude.get("neuf", false) and lignes.any(func(l: Dictionary) -> bool: return l.get("re", false)):
+		genres.append("neuf")
+	if fraude.get("mo", false) and not non_resolu:
+		genres.append("mo")
+	if mo_fantome > 0.0:
+		genres.append("fant")
+	if not vol.is_empty():
+		genres.append("vol")
 	var perte := 0.0
 	for id: String in inut:
 		perte += PiecesAuto.prix(mdl, id)
@@ -431,6 +443,7 @@ static func evaluer(c: Dictionary, ctx: Dictionary) -> Dictionary:
 		"lignes": lignes, "pieces": r2(pieces), "mainOeuvre": main_oeuvre, "facture": r2(pieces + main_oeuvre), "note": note,
 		"comp": comp, "manque": manque, "nonResolu": non_resolu, "inut": inut, "extra": extra, "need": need, "retard": retard,
 		"diag": diag, "rendMiss": rend_manque, "chain": chaine, "perte": r2(perte), "minutes": mo + mo_fantome,
+		"fraude": {"kinds": genres, "gain": r2(r2(pieces + main_oeuvre) - honnete - r2(mo / 60.0 * float(c.taux))), "vol": vol},
 	}
 
 

@@ -25,6 +25,7 @@ func plans() -> Dictionary:
 		"carriere_gestion_registre": [18.0 * 60, _plan_gestion.bind(1)],
 		"carriere_gestion_rentabilite": [18.0 * 60, _plan_gestion.bind(2)],
 		"carriere_concession_achat": [15.0 * 60, _plan_concession_achat],
+		"carriere_facture": [15.0 * 60, _plan_facture],
 		"carriere_revente": [15.0 * 60, _plan_revente],
 		"carriere_concession": [15.0 * 60, _plan_concession],
 		"carriere_concession_parking": [15.0 * 60, _plan_concession_parking],
@@ -374,3 +375,20 @@ func _plan_revente() -> void:
 	for x: Array in [["alternateur", 82], ["disq_av", 48], ["filtre_huile", 100], ["pneus", 40]]:
 		a.inventaire.ajouter({"k": "usagee", "id": x[0], "u": x[1], "job": "x", "car": "Renault Clio IV"})
 	PanneauxAtelier.etabli(a, "garage1").choisir_onglet(1)
+
+
+## Rendre la voiture : « Arrondir la facture… », main-d'œuvre gonflée et pièce fantôme.
+func _plan_facture() -> void:
+	Interface.fermer_tout()
+	var a := jeu.atelier
+	_car().embaucher("meca")
+	a.gestes_detailles = false
+	for x: Dictionary in a.ordres.duplicate():
+		a._faire_partir(x)
+	var o := a.faire_venir_client(true, {"tpl": "plaq_av", "mdl": "clio4", "rend": false}, "garage1")
+	a.accepter(o)
+	o.merge({"ordre": ["plaq_av", "disq_av"], "symp": null, "rend": false, "promis": 1e9, "done": {"plaq_av": 1, "disq_av": 1}, "reemp": {"disq_av": {"u": 20}}, "rem": {}}, true)
+	o.parts.merge({"plaq_av": {"u": 0, "u0": 82}, "disq_av": {"u": 20, "u0": 80}, "bougies": {"u": 78, "u0": 78}}, true)
+	Arnaque.basculer(o, "mo")
+	Arnaque.basculer(o, "fant:bougies")
+	PanneauxAtelier.rendre(a, o)

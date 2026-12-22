@@ -52,6 +52,12 @@ func brancher() -> void:
 	a.geste_noir = car.noir.geste
 	a.levage_noir = car.noir.raison_levage
 	a.paie_noir = car.noir.paie
+	# honnêteté (js/49)
+	a.au_comptoir = car.arnaque.au_comptoir
+	a.apres_rendu = car.arnaque.apres
+	a.facturation = car.arnaque.carte_facture
+	a.vol_de_stock = car.arnaque.vol_de_stock
+	a.textes_carnet.append(car.arnaque.texte_carnet)
 	AccesMonde.definir_porte("pieces", func(_z: Dictionary) -> void: PanneauxNoir.magasin(car))
 
 
