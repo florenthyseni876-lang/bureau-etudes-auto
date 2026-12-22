@@ -14,6 +14,8 @@ func tests() -> Array:
 		["Péage de l'A1 et aire de repos de l'A2", _test_peage_aire],
 		["Corniche du Mistral : relief, routes à plat, garage, mer", _test_montagne],
 		["Voies de circulation des régions (police, trafic)", _test_voies_circulation],
+		["Trafic sur l'autoroute et dans les régions : files, distances, accidents", _test_trafic],
+		["Trafic : arrêt derrière le joueur, choc, coût par image", _test_trafic_joueur],
 		["Ville → Les Pins à 130 km/h : pire image et mémoire", _test_passage],
 		["Autoroute A2 → Port-Neuf à 130 km/h : pire image et mémoire", _test_passage_port],
 		["Autoroute A4 → Corniche à 130 km/h : pire image et mémoire", _test_passage_montagne],
@@ -507,3 +509,115 @@ func _test_montagne() -> Array:
 			erreurs.append("%s : porte gênée en (%.0f, %.0f)" % [id, choc.position.x, choc.position.z])
 	return [erreurs.is_empty(), "construit en %d ms, relief compris ; sommet à %.0f m, routes à %.2f m ; %d cases hautes sondées, toutes solides ; bord de mer fermé ; garage à 2 ponts%s" % [
 		duree, sommet, h_route, sondes, "" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs)]]
+
+
+func _camera(p: Vector3, cible: Vector3) -> Camera3D:
+	var cam := Camera3D.new()
+	jeu.add_child(cam)
+	cam.current = true
+	cam.global_position = p
+	cam.look_at(cible)
+	return cam
+
+
+## 90 s simulées à l'échangeur Centre, aux Pins et au port : les voitures roulent sur leur file, sous la limite, sans se
+## toucher et sans bouchon.
+func _test_trafic() -> Array:
+	var t: TraficRegions = jeu.get_node("TraficRegions")
+	t.set_process(false)
+	var erreurs: Array[String] = []
+	var details: Array[String] = []
+	for lieu: Array in [["échangeur Centre", Vector3(0, 3, 470)], ["Les Pins", Vector3(0, 3, 1430)], ["Port-Neuf", Vector3(1760, 3, 440)]]:
+		var cam := _camera(lieu[1], lieu[1] + Vector3(10, 0, 30))
+		t.vider()
+		t.imposer(TraficRegions.MAX)
+		var chocs := {}
+		var km := 0.0
+		var depasse := 0
+		var giratoires := {}
+		var arret_max := 0.0
+		var arrets := {}
+		for i in 60 * 90:
+			t.etape(1.0 / 60.0)
+			if i % 6:
+				continue
+			var l := t.voitures
+			for a in l.size():
+				if not l[a].on:
+					arrets[a] = 0.0
+					continue
+				km += float(l[a].v) * 0.1 / 1000.0
+				arrets[a] = float(arrets.get(a, 0.0)) + 0.1 if l[a].v < 0.3 else 0.0
+				arret_max = maxf(arret_max, arrets[a])
+				if float(l[a].v) * 3.6 > float(t._voies[l[a].voie].limite) + 6.0 and t._voies[l[a].voie].genre == "rue":
+					depasse += 1
+				if t._voies[l[a].voie].cls == "bretelle":
+					giratoires[l[a].i] = true
+				for b in range(a + 1, l.size()):
+					if l[b].on and Vector2(l[a].x, l[a].z).distance_to(Vector2(l[b].x, l[b].z)) < 1.75:
+						chocs["%d-%d" % [a, b]] = true
+		var n: int = t.stats().voitures
+		details.append("%s : %d voitures, %.1f km, %d passages en giratoire, %d accrochage(s), plus long arrêt %.0f s" % [lieu[0], n, km, giratoires.size(), chocs.size(), arret_max])
+		if n < 12 or km < 8.0:
+			erreurs.append("%s : trafic trop faible" % lieu[0])
+		if chocs.size() > 0:
+			erreurs.append("%s : %d accrochages" % [lieu[0], chocs.size()])
+		if depasse > 20:
+			erreurs.append("%s : %d excès de vitesse" % [lieu[0], depasse])
+		# densité maximale : une file se forme à l'entrée des giratoires, elle doit s'écouler
+		if arret_max > 60.0:
+			erreurs.append("%s : arrêt de %.0f s" % [lieu[0], arret_max])
+		cam.queue_free()
+		await _images(1)
+	return [erreurs.is_empty(), "; ".join(details) + ("" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs))]
+
+
+func _test_trafic_joueur() -> Array:
+	var t: TraficRegions = jeu.get_node("TraficRegions")
+	t.set_process(false)
+	t.imposer(0)
+	t.vider()
+	var erreurs: Array[String] = []
+	# file de droite de l'A1 vers le sud ; la voiture du joueur y est arrêtée, une autre arrive à 120 km/h
+	var voie := -1
+	for i in t._voies.size():
+		if t._voies[i].troncon == "A1" and t._voies[i].pts[0].y < 600.0 and voie < 0:
+			voie = i
+	var q := t._au(voie, 300.0)
+	jeu.monter(jeu.voiture)
+	jeu.voiture.placer(Vector3(q[0].x, 0, q[0].y), atan2(q[1].x, q[1].y))
+	var cam := _camera(Vector3(q[0].x, 4, q[0].y - 20), Vector3(q[0].x, 1, q[0].y))
+	var c := t.poser(voie, 130.0, 33.0)
+	for i in 60 * 14:
+		t.etape(1.0 / 60.0)
+	var ecart := Vector2(c.x, c.z).distance_to(q[0])
+	if c.v > 0.1 or ecart < 3.8 or ecart > 12.0:
+		erreurs.append("arrêt à %.1f m, %.1f m/s" % [ecart, c.v])
+	# choc : le joueur percute la voiture arrêtée, l'impulsion est rendue
+	var p := jeu.voiture.physique
+	var avant := p.u
+	p.u = -8.0
+	var vitesse := t.choc_joueur(c.i, p, Vector3(q[1].x, 0, q[1].y), Vector3(c.x, 0.5, c.z) + Vector3(q[1].x, 0, q[1].y) * 2.0, jeu.voiture.global_position)
+	if vitesse < 2.0 or absf(p.u) > 7.0 or c.attente < 2.0:
+		erreurs.append("choc %.1f m/s, joueur à %.1f m/s" % [vitesse, p.u])
+	p.u = avant
+	# le joueur s'en va : la voiture repart
+	jeu.voiture.placer(Vector3(0, 0, 0), 0.0)
+	for i in 60 * 8:
+		t.etape(1.0 / 60.0)
+	if c.on and c.v < 5.0:
+		erreurs.append("ne repart pas (%.1f m/s)" % c.v)
+	# coût avec le maximum de voitures
+	t.imposer(TraficRegions.MAX)
+	for i in 600:
+		t.etape(1.0 / 60.0)
+	var t0 := Time.get_ticks_usec()
+	for i in 600:
+		t.etape(1.0 / 60.0)
+	var ms := (Time.get_ticks_usec() - t0) / 600000.0
+	if ms > 2.0:
+		erreurs.append("%.2f ms par image" % ms)
+	var n: int = t.stats().voitures
+	cam.queue_free()
+	return [erreurs.is_empty(), "arrêt à %.1f m derrière le joueur ; choc à %.0f km/h rendu ; repart ensuite ; %.2f ms par image avec %d voitures%s" % [
+		ecart, vitesse * 3.6, ms, n, "" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs)]]
