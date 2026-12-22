@@ -36,7 +36,7 @@ static func avis(d: Dictionary, phrase: String, conseils: Array, solde: int) -> 
 	var p := Panneau.creer("Avis de contravention", "", 760.0, 460.0)
 	p.arrete_horloge = true
 	p.texte(p.corps(), "[i]%s[/i]" % phrase)
-	carte_avis(p, d)
+	carte_avis(p, p.corps(), d)
 	p.texte(p.corps(), "Solde du permis : [b]%d/%d[/b]" % [solde, BaremePolice.POINTS_MAX])
 	if not conseils.is_empty():
 		p.texte(p.corps(), "[b]À faire[/b] : %s Un contrôle technique valable réduit l'amende." % " ".join(conseils))
@@ -44,11 +44,30 @@ static func avis(d: Dictionary, phrase: String, conseils: Array, solde: int) -> 
 	return p
 
 
-static func carte_avis(p: Panneau, d: Dictionary) -> void:
+## Onglet « Amendes » du carnet (js/62 : ouvrirAmendes).
+static func amendes(p: Panneau, d: DossierPolice) -> void:
+	var o := p.onglet("Amendes")
+	p.texte(o, "Permis à points : [b]%d/%d[/b]" % [d.points, BaremePolice.POINTS_MAX])
+	if d.points <= 0:
+		p.texte(o, "[b]Permis invalidé[/b] : chaque contrôle sera plus lourd. Un point revient après sept jours sans infraction.")
+	elif d.points < BaremePolice.POINTS_MAX:
+		p.texte(o, "Un point revient après sept jours sans infraction.")
+	if not d.dettes.is_empty():
+		var du := 0.0
+		for x: Dictionary in d.dettes:
+			du += x.montant
+		p.texte(o, "[color=#fbb83f]%d avis à recevoir par courrier : %s.[/color]" % [d.dettes.size(), Partie.euros(du)])
+	if d.avis.is_empty():
+		p.texte(o, "Aucun avis de contravention.")
+	for a: Dictionary in d.avis:
+		carte_avis(p, o, a)
+
+
+static func carte_avis(p: Panneau, dans: Container, d: Dictionary) -> void:
 	var lignes := []
 	for m: String in d.motifs:
 		lignes.append(["• " + m, ""])
 	lignes.append(["Montant", Partie.euros(d.montant)])
-	lignes.append(["Retrait", _points(d.points)])
-	p.carte(p.corps(), "%s · %s" % [d.no, d.statut], "Jour %d, %s · %s" % [d.jour, d.heure, d.lieu], lignes, [],
+	lignes.append(["Retrait", _points(int(d.points))])
+	p.carte(dans, "%s · %s" % [d.no, d.statut], "Jour %d, %s · %s" % [int(d.jour), d.heure, d.lieu], lignes, [],
 		Color(0.95, 0.6, 0.2) if d.montant > 0.0 else Color(0.4, 0.85, 0.45))

@@ -4,6 +4,7 @@ extends RefCounted
 ## (Panneau) et nourri par les catalogues de données convertis de la version web.
 ##   · Résumé : argent, jour, heure, vidanges faites, gains, voiture ;
 ##   · Atelier : ordres, voitures rendues, réputation, et le carnet d'atelier complet (PanneauxAtelier.carnet) ;
+##   · Amendes : permis à points et avis (rempli par le domaine police) ;
 ##   · Voitures : les 66 modèles du jeu (catégorie, moteur, masse, boîte, huile) ;
 ##   · Pièces : prix, main-d'œuvre, niveau requis, outil ;
 ##   · Tarifs : les travaux proposés aux clients, chiffrés au taux du Garage du Coin.
@@ -18,6 +19,8 @@ static func ouvrir(jeu: Jeu) -> Panneau:
 	p.touche_fermeture = "carnet"
 	_resume(p, jeu)
 	_atelier(p, jeu)
+	# onglets des autres domaines (police : amendes) : méthode remplir_carnet(panneau) des nœuds du groupe « onglets_carnet »
+	jeu.get_tree().call_group("onglets_carnet", "remplir_carnet", p)
 	_voitures(p)
 	_pieces(p)
 	_tarifs(p)

@@ -22,6 +22,8 @@ func tests() -> Array:
 		["Poursuite : niveaux 1 à 5, renforts, rôles, barrages", _test_niveaux],
 		["Interception : la police rejoint et arrête un joueur qui se laisse prendre", _test_poursuite_reelle],
 		["Fin de poursuite : amende avec frais, jamais de voiture prise, rétroviseur", _test_fin_poursuite],
+		["Radars : fixes (courrier, patrouille), contrôle au bord de la route", _test_radars],
+		["Courrier, points récupérés, onglet « Amendes », limitation au compteur", _test_courrier],
 	]
 
 
@@ -579,6 +581,99 @@ func _test_fin_poursuite() -> Array:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	r.retro_cache = not p.retro.visible and Interface._notifications.offset_top == 16.0
+	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
+# ═══════════ Étape e ═══════════
+
+func _test_radars() -> Array:
+	var p := _police()
+	var r := {}
+	p.infractions.scenes = false
+	var liste := p.radars.radars
+	var trop_pres := 0
+	var mal := 0
+	for i in liste.size():
+		var q := Reseau.principal().plus_proche(liste[i].p.x, liste[i].p.y, 2.0)
+		if q.is_empty() or not q.classe in ["autoroute", "nationale"] or absf(q.o) < q.demi:
+			mal += 1
+		for k in range(i + 1, liste.size()):
+			if liste[i].p.distance_to(liste[k].p) < 500.0:
+				trop_pres += 1
+	r.places = liste.size() >= 5 and liste.size() <= 10 and trop_pres == 0 and mal == 0
+	# passage devant le premier radar, à sa gauche, dans le sens de la voie : trop vite, dans la tolérance, puis à contresens
+	var rad: Dictionary = liste[0]
+	var sens := Vector2(sin(rad.ry), cos(rad.ry))
+	var gauche := Vector2(sens.y, -sens.x)
+	var limite: int = rad.limite
+	var passer := func(kmh: float, dir: float) -> int:
+		p.dossier.dettes.clear()
+		rad.flash = 0.0
+		for i in 80:
+			p.radars.etape(0.02, {"p": rad.p + gauche * 5.0 - sens * dir * (40.0 - i), "ry": rad.ry if dir > 0.0 else rad.ry + PI, "v": kmh / 3.6, "au_volant": true})
+		return p.dossier.dettes.size()
+	r.tolerance = passer.call(limite + 4.0, 1.0) == 0
+	r.contresens = passer.call(limite + 25.0, -1.0) == 0
+	var avant := p.hud.flashs
+	r.flash = passer.call(limite + 25.0, 1.0) == 1 and p.hud.flashs == avant + 1
+	r.dette = p.dossier.dettes[0].montant == 135.0 and p.dossier.dettes[0].points == 2
+	# gros excès près de la ville : une patrouille part à la recherche du joueur
+	p.dossier.dettes.clear()
+	jeu.voiture.placer(Vector3(0, 0, 60), 0.0)
+	p.etape(0.01)
+	p.flasher({"type": "vitesse", "exces": 42.0, "limite": 50, "vitesse": 92.0})
+	r.patrouille = p.affaire != null and p.affaire.origine == "radar" and p.affaire.zone.r == 110.0 and p.dossier.dettes.is_empty()
+	p.reinitialiser()
+	# contrôle au bord de la route : hors de la voie, il voit l'excès et flashe
+	p.nuit_imposee = 0
+	jeu.voiture.placer(Vector3(0, 0, 3.2), PI * 0.5)
+	p._lire_joueur()
+	var c: UnitePolice = null
+	for i in 20:
+		if c == null:
+			c = p.poser_controle_radar()
+	r.controle = c != null and p.routes.proche(Vector2(c.x, c.z), c.ry, 6.0).d > 2.3 and p.poser_controle_radar() == null
+	if c:
+		var pos := Vector2(c.x, c.z) - Vector2(sin(c.ry), cos(c.ry)) * 40.0 + Vector2(cos(c.ry), -sin(c.ry)) * 2.5
+		avant = p.hud.flashs
+		_sans_affaire(p)
+		var constat := _rouler(p, pos, c.ry, 110.0, 2.0)
+		r.constat = not constat.is_empty() and constat.unite == c and p.hud.flashs == avant + 1
+	p.reinitialiser()
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %d radars fixes, le premier sur une route à %d km/h" % [r, liste.size(), limite]]
+
+
+func _test_courrier() -> Array:
+	var p := _police()
+	var r := {}
+	var d := p.dossier
+	Partie.argent = 1000.0
+	d.dettes = [{"montant": 203.0, "points": 4, "jour": 1, "motifs": ["Feu rouge non respecté"]}, {"montant": 68.0, "points": 1, "jour": 1, "motifs": ["Excès"]}]
+	Partie.jour = 2
+	Partie.nouveau_jour.emit(2)
+	r.preleve = Partie.argent == 729.0 and d.points == 7 and d.dettes.is_empty() and d.avis.size() == 2 and d.avis[0].jour == 2
+	for j in range(3, 9):
+		Partie.jour = j
+		Partie.nouveau_jour.emit(j)
+	r.pas_encore = d.points == 7
+	Partie.jour = 9
+	Partie.nouveau_jour.emit(9)
+	r.recupere = d.points == 8 and d.derniere == 9
+	d.dettes = [{"montant": 135.0, "points": 2, "jour": 9, "motifs": ["Excès"]}]
+	var c := Carnet.ouvrir(jeu)
+	var textes: Array[String] = []
+	for n in c.find_children("*", "", true, false):
+		if n is RichTextLabel or n is Label:
+			textes.append(n.text)
+	var tout := "\n".join(textes)
+	r.onglet = tout.contains("8/12") and tout.contains("1 avis à recevoir") and tout.contains("PV-0002") and tout.contains("Feu rouge non respecté")
+	c.fermer()
+	# limitation au compteur
+	jeu.voiture.placer(Vector3(150 - 3.2, 0, 60), 0.0)
+	p._t_limite = 0.0
+	p._process(0.02)
+	r.compteur = jeu.hud.compteur.limite == 70
+	Partie.jour = 1
 	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
 
 

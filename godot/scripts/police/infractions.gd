@@ -111,6 +111,8 @@ static func _carrefour(p: Vector2) -> bool:
 func _constater(inf: Dictionary, p: Vector2) -> bool:
 	var u := police.temoin(p)
 	if u:
+		if u.etat == "radar":
+			police.hud.flasher()
 		return _rendre(u, inf, "temoin", {})
 	if not scenes or temps < _prochaine_scene:
 		return false
