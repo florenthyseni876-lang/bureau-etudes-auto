@@ -6,6 +6,9 @@ extends GestesTravail
 ##   plaquettes neuves (0,5 s) · [disque : vis du support (1,1 s), disque déposé puis neuf (0,6 s)] · étrier remis, vis ·
 ##   roue reposée · écrous vissés · pont baissé · serrage au couple en étoile (0,9 s) · pédale pompée (1,6 s).
 ## Freins arrière à tambour : tambour déposé (0,7 s), mâchoires (1,2 s, pinces), tambour reposé.
+## Pneus (×4) : chaque roue déposée passe à la machine à pneus (2,2 s) ; quand les quatre ont un pneu neuf, les pneus
+## usés sont déposés et les neufs posés (js/46 tiresCheck). La bande de roulement se voit : lisse et claire si usée,
+## sombre et rainurée si neuve.
 ## Une pièce d'essieu (plaq_av, disq_ar…) est déposée quand les deux côtés sont démontés, posée quand les deux côtés
 ## sont refaits (comme doDep / doPose de js/41, ici atelier.demonter / atelier.monter : temps, inventaire, facture).
 ## Note (js/46 MWG.malus) : une vis ou un écrou oublié dans le bac magnétique −1 (au plus −3).
@@ -22,7 +25,7 @@ var _pedale: Node3D
 
 
 static func pieces_prises() -> Array:
-	return ["plaq_av", "plaq_ar", "disq_av", "disq_ar"]
+	return ["plaq_av", "plaq_ar", "disq_av", "disq_ar", "pneus"]
 
 
 static func etat_neuf(nb_ecrous: int = 5) -> Dictionary:
@@ -32,7 +35,7 @@ static func etat_neuf(nb_ecrous: int = 5) -> Dictionary:
 		var n := []
 		for _k in nb_ecrous:
 			n.append(3)
-		w.append({"n": n, "o": 0})
+		w.append({"n": n, "o": 0, "t": 0})
 		b.append({"cb": [1, 1], "tl": 0, "pd": 0, "pi": 0, "br": [1, 1], "ds": 0, "dd": 0, "dsd": 0})
 	return {"phase": "aucun", "w": w, "b": b, "bac": {}, "pompe": false}
 
@@ -52,6 +55,7 @@ func commencer() -> void:
 	e.phase = "travail"
 	for i in 4:
 		_coins.append(_construire_coin(i))
+		_creer_roue_sol(i)
 	_interactions()
 	_visuels()
 
@@ -67,7 +71,8 @@ func arreter() -> void:
 			c.jantes[i].visible = true
 			_roue_maillage(i, false)
 	for k: Dictionary in _coins:
-		for n: Node in [k.groupe, k.roue_sol] + (k.ecrous as Array):
+		var bande: Dictionary = k.get("bande", {})
+		for n: Node in [k.groupe, k.roue_sol, bande.get("usee"), bande.get("neuve")] + (k.ecrous as Array):
 			if is_instance_valid(n):
 				n.queue_free()
 	queue_free()
@@ -88,6 +93,8 @@ func manque() -> String:
 				return "Levez le pont."
 			return "Retirez les écrous puis déposez la roue %s." % nom
 		if w.o == 1:
+			if _voulu("pneus") and int(w.get("t", 0)) == 0:
+				return "Montez un pneu neuf sur la roue %s (machine à pneus)." % nom
 			if _voulu("plaq_" + ax) and b.pd != 2:
 				return ("Remplacez les mâchoires de frein %s (tambour déposé)." if _tambour(i) else "Remplacez les plaquettes %s (vis de l'étrier, étrier basculé, piston repoussé).") % nom
 			if _voulu("disq_" + ax) and b.ds != 2:
@@ -162,8 +169,16 @@ func etapes() -> Array:
 			l.append(["%s %s neufs" % ["Disques" if not _tambour(coins[0]) else "Tambours", nom], _fait("disq_" + ax)])
 		l.append(["Reposer les roues %s, visser les écrous" % nom, coins.all(func(i: int) -> bool: return e.w[i].o == 0 and not (e.w[i].n as Array).has(0)) and (_fait("plaq_" + ax) or _fait("disq_" + ax))])
 		l.append(["Pont baissé : serrage au couple en étoile", coins.all(func(i: int) -> bool: return (e.w[i].n as Array).all(func(x: int) -> bool: return x == 3)) and (_fait("plaq_" + ax) or _fait("disq_" + ax))])
-	if not l.is_empty():
-		l.append(["Pomper la pédale de frein", not e.pompe and pieces_prises().any(func(id: String) -> bool: return _fait(id))])
+	if _voulu("pneus") or _fait("pneus"):
+		var tous := [0, 1, 2, 3]
+		l.append(["Desserrer au sol les écrous des quatre roues", tous.all(func(i: int) -> bool: return not (e.w[i].n as Array).has(3) or e.w[i].o == 1 or int(e.w[i].get("t", 0)) == 1)])
+		l.append(["Lever le pont, déposer les roues", tous.all(func(i: int) -> bool: return e.w[i].o == 1 or int(e.w[i].get("t", 0)) == 1)])
+		l.append(["Pneus neufs à la machine (%d/4)" % tous.filter(func(i: int) -> bool: return int(e.w[i].get("t", 0)) == 1).size(), _fait("pneus")])
+		l.append(["Reposer les roues, visser les écrous", tous.all(func(i: int) -> bool: return e.w[i].o == 0 and not (e.w[i].n as Array).has(0)) and _fait("pneus")])
+		l.append(["Pont baissé : serrage au couple en étoile", tous.all(func(i: int) -> bool: return (e.w[i].n as Array).all(func(x: int) -> bool: return x == 3)) and _fait("pneus")])
+	var freins := ["plaq_av", "plaq_ar", "disq_av", "disq_ar"]
+	if freins.any(func(id: String) -> bool: return _voulu(id) or _fait(id)):
+		l.append(["Pomper la pédale de frein", not e.pompe and freins.any(func(id: String) -> bool: return _fait(id))])
 	return l
 
 
@@ -174,6 +189,7 @@ func faire_tout() -> void:
 		for k in n.size():
 			n[k] = 3
 		e.w[i].o = 0
+		e.w[i].t = 1 if _voulu("pneus") or _fait("pneus") else int(e.w[i].get("t", 0))
 		e.b[i] = {"cb": [1, 1], "tl": 0, "pd": 2, "pi": 1, "br": [1, 1], "ds": 2, "dd": 1, "dsd": 1}
 	e.bac = {}
 	e.pompe = false
@@ -218,14 +234,15 @@ func _tambour(i: int) -> bool:
 ## La roue de ce coin doit être déposée pour une pièce encore à faire.
 func _a_faire(i: int) -> bool:
 	var ax := _ax(i)
-	return _voulu("plaq_" + ax) or _voulu("disq_" + ax)
+	return _voulu("plaq_" + ax) or _voulu("disq_" + ax) or (_voulu("pneus") and int(e.w[i].get("t", 0)) == 0)
 
 
 ## Le coin participe au travail (pièce à faire ou déjà touchée).
 func _concerne(i: int) -> bool:
 	var ax := _ax(i)
 	var w: Dictionary = e.w[i]
-	return _a_faire(i) or w.o == 1 or (w.n as Array).any(func(x: int) -> bool: return x != 3) or _fait("plaq_" + ax) or _fait("disq_" + ax)
+	return _a_faire(i) or w.o == 1 or (w.n as Array).any(func(x: int) -> bool: return x != 3) or _fait("plaq_" + ax) or _fait("disq_" + ax) \
+		or (ordre.ordre as Array).has("pneus")
 
 
 func _ordre_etoile(n: int) -> Array:
@@ -283,6 +300,25 @@ func _poser_si_essieu(i: int, id: String, cle: String, valeur: int) -> void:
 			Interface.notifier(r, "attention")
 		else:
 			e.pompe = true
+
+
+## Les quatre roues ont un pneu neuf : pneus usés déposés, pneus neufs posés (js/46 tiresCheck). L'accès « quatre
+## roues déposées » de l'atelier est vérifié roue par roue par la machine : on le lève le temps de l'écriture.
+func _pneus_si_tous() -> void:
+	if not _voulu("pneus") or not range(4).all(func(i: int) -> bool: return int(e.w[i].get("t", 0)) == 1):
+		return
+	var st: Dictionary = (ordre.st as Dictionary).duplicate()
+	ordre.st.av = 1
+	ordre.st.ar = 1
+	var r := ""
+	if not ordre.rem.has("pneus"):
+		r = atelier.demonter(ordre, "pneus")
+	if r == "":
+		r = atelier.monter(ordre, "pneus")
+	ordre.st.av = st.av
+	ordre.st.ar = st.ar
+	if r != "":
+		Interface.notifier(r, "attention")
 
 
 # ═══════════ Visuels ═══════════
@@ -370,13 +406,39 @@ func _plaquettes(g: Node3D, cy0: float, s: float, usure: int) -> Node3D:
 	return p
 
 
+## Mâchoires d'un frein à tambour, vues roue déposée : flasque, deux mâchoires en arc (garniture usée claire et
+## fine, ou neuve sombre et épaisse) sur leur âme d'acier, cylindre de roue en haut, butée en bas, deux ressorts.
 func _machoires(g: Node3D, d_r: float, s: float, usee: bool) -> Node3D:
 	var p := Node3D.new()
 	g.add_child(p)
-	var garniture := _mat(Color(0.53, 0.45, 0.37) if usee else Color(0.36, 0.31, 0.26), 0.9)
-	for y: float in [d_r * 0.55, -d_r * 0.55]:
-		Outils3D.boite(p, Vector3(0.034, 0.03, d_r * 1.3), Vector3(-s * 0.062, y, 0), garniture)
-	_cyl_x(p, 0.0135, 0.075, Vector3(-s * 0.062, d_r * 0.83, 0), _mat(Color(0.72, 0.74, 0.77), 0.3, 0.8), 12).rotation = Vector3(PI * 0.5, 0, 0)
+	var x := -s * 0.062
+	var garniture := _mat(Color(0.55, 0.46, 0.36) if usee else Color(0.25, 0.22, 0.19), 0.95)
+	var ame := _mat(Color(0.42, 0.44, 0.47), 0.5, 0.6)
+	var ep := 0.006 if usee else 0.014
+	var r_ame := d_r * 0.86
+	for cote: float in [1.0, -1.0]:
+		# arc de 125° centré vers l'avant (z+) ou l'arrière (z-) de la voiture
+		var n := 9
+		for k in n:
+			var ang := deg_to_rad(-62.5 + 125.0 * (k + 0.5) / n)
+			var dir := Vector3(0, sin(ang), cos(ang) * cote)
+			var long := r_ame * deg_to_rad(125.0) / n * 1.04
+			var piece := Node3D.new()
+			piece.position = Vector3(x, 0, 0) + dir * r_ame
+			piece.rotation = Vector3(-ang * cote, 0, 0)
+			p.add_child(piece)
+			Outils3D.boite(piece, Vector3(0.036, long, 0.004), Vector3(0, 0, -cote * 0.002), ame)
+			Outils3D.boite(piece, Vector3(0.032, long * 0.98, ep), Vector3(0, 0, cote * ep * 0.5), garniture)
+		# âme radiale (nervure) de la mâchoire
+		Outils3D.boite(p, Vector3(0.006, r_ame * 1.5, r_ame * 0.12), Vector3(x - s * 0.012, 0, cote * r_ame * 0.86), ame)
+	var acier := _mat(Color(0.72, 0.74, 0.77), 0.3, 0.8)
+	# cylindre de roue en haut, butée en bas
+	_cyl_x(p, 0.0135, d_r * 0.45, Vector3(x - s * 0.01, r_ame * 0.9, 0), acier, 12).rotation = Vector3(PI * 0.5, 0, 0)
+	Outils3D.boite(p, Vector3(0.03, 0.025, d_r * 0.35), Vector3(x - s * 0.01, -r_ame * 0.9, 0), _mat(Color(0.3, 0.31, 0.33), 0.6, 0.4))
+	# ressorts de rappel
+	var ressort := _mat(Color(0.12, 0.35, 0.62), 0.5, 0.5)
+	for y: float in [r_ame * 0.62, -r_ame * 0.62]:
+		_cyl_x(p, 0.005, r_ame * 1.25, Vector3(x + s * 0.008, y, 0), ressort, 8).rotation = Vector3(PI * 0.5, 0, 0)
 	return p
 
 
@@ -434,6 +496,12 @@ func _visuels() -> void:
 				m.scale = Vector3.ONE * (1.0 if st != 1 else 1.05)
 			c.jantes[i].visible = w.o == 0
 			_roue_au_sol(i, w.o == 1)
+			var pneus := (ordre.ordre as Array).has("pneus")
+			var neuf := int(w.get("t", 0)) == 1 or _fait("pneus")
+			if pneus and k.get("bande") == null and c.jantes[i].get_child_count() > 0:
+				k.bande = _bande(c.jantes[i].get_child(0) as Node3D, c.modele.roues.av if i < 2 else c.modele.roues.ar, false)
+			_maj_bande(k.get("bande"), pneus, neuf)
+			_maj_bande(k.get("bande_sol"), pneus, neuf)
 		var t := _tambour(i)
 		(k.disque_u as Node3D).visible = b.ds == 0
 		(k.disque_n as Node3D).visible = b.ds == 2
@@ -450,28 +518,98 @@ func _visuels() -> void:
 		(k.plaq_n as Node3D).visible = b.pd == 2
 
 
-## Roue déposée : posée debout contre la voiture, au sol (repère du monde : le pont peut être levé).
+## Roue déposée : posée debout contre la voiture, au sol (repère du monde : le pont peut être levé). Le nœud existe
+## dès le début (la machine à pneus s'y accroche) ; il est replacé chaque fois que la roue est déposée.
+func _creer_roue_sol(i: int) -> void:
+	var k: Dictionary = _coins[i]
+	var r: Dictionary = voiture.carrosserie.modele.roues.av if i < 2 else voiture.carrosserie.modele.roues.ar
+	var mi := MeshInstance3D.new()
+	mi.name = "RoueDeposee" + COINS[i]
+	mi.mesh = r.roue
+	mi.visible = false
+	atelier.add_child(mi)
+	k.roue_sol = mi
+	k.bande_sol = _bande(mi, r, false)
+
+
 func _roue_au_sol(i: int, au_sol: bool) -> void:
 	var k: Dictionary = _coins[i]
-	if not au_sol:
-		if k.roue_sol != null and is_instance_valid(k.roue_sol):
-			(k.roue_sol as Node3D).visible = false
+	var mi := k.roue_sol as MeshInstance3D
+	if mi == null or not is_instance_valid(mi):
 		return
-	var c := voiture.carrosserie
-	var r: Dictionary = c.modele.roues.av if i < 2 else c.modele.roues.ar
-	if k.roue_sol == null or not is_instance_valid(k.roue_sol):
-		var mi := MeshInstance3D.new()
-		mi.name = "RoueDeposee" + COINS[i]
-		mi.mesh = r.roue
-		atelier.add_child(mi)
+	if au_sol and not mi.visible:
+		var r: Dictionary = voiture.carrosserie.modele.roues.av if i < 2 else voiture.carrosserie.modele.roues.ar
 		var hub := (k.groupe as Node3D).global_transform
 		var dehors := hub.basis.x.normalized() * _cote(i)
 		var p := hub.origin + dehors * 0.95
 		p.y = float(atelier.jeu.ville.hauteur_sol(p.x, p.z)) + float(r.rt) + 0.01
-		mi.global_transform = Transform3D(hub.basis.orthonormalized().rotated(Vector3.UP, 0.0) * (Basis.IDENTITY if _cote(i) > 0 else Basis(Vector3.UP, PI)), p)
+		mi.global_transform = Transform3D(hub.basis.orthonormalized() * (Basis.IDENTITY if _cote(i) > 0 else Basis(Vector3.UP, PI)), p)
 		mi.rotate_object_local(Vector3.FORWARD, 0.07 * _cote(i))
-		k.roue_sol = mi
-	(k.roue_sol as Node3D).visible = true
+	mi.visible = au_sol
+
+
+## Bande de roulement par-dessus le pneu (axe X de la roue) : usée = lisse et grise ; neuve = noire, quatre nervures
+## séparées par des rainures. Renvoie {usee, neuve}.
+func _bande(roue: Node3D, r: Dictionary, _neuve: bool) -> Dictionary:
+	var rt := float(r.rt) + 0.002
+	var larg := float(r.get("rw", 0.2)) * 0.62
+	var usee := Node3D.new()
+	roue.add_child(usee)
+	var mu := MeshInstance3D.new()
+	var cu := CylinderMesh.new()
+	cu.top_radius = rt
+	cu.bottom_radius = rt
+	cu.height = larg
+	cu.radial_segments = 40
+	cu.cap_top = false
+	cu.cap_bottom = false
+	mu.mesh = cu
+	mu.material_override = _mat(Color(0.25, 0.24, 0.23), 0.45)
+	mu.rotation.z = PI * 0.5
+	usee.add_child(mu)
+	var neuve := Node3D.new()
+	roue.add_child(neuve)
+	var gomme := _mat(Color(0.05, 0.05, 0.055), 0.95)
+	var rainure := _mat(Color(0.015, 0.015, 0.015), 1.0)
+	for q in 4:
+		var mn := MeshInstance3D.new()
+		var cn := CylinderMesh.new()
+		cn.top_radius = rt + 0.004
+		cn.bottom_radius = rt + 0.004
+		cn.height = larg / 4.0 - 0.012
+		cn.radial_segments = 40
+		cn.cap_top = false
+		cn.cap_bottom = false
+		mn.mesh = cn
+		mn.material_override = gomme
+		mn.rotation.z = PI * 0.5
+		mn.position.x = (q - 1.5) * larg / 4.0
+		neuve.add_child(mn)
+	var mr := MeshInstance3D.new()
+	var cr := CylinderMesh.new()
+	cr.top_radius = rt - 0.001
+	cr.bottom_radius = rt - 0.001
+	cr.height = larg
+	cr.radial_segments = 40
+	cr.cap_top = false
+	cr.cap_bottom = false
+	mr.mesh = cr
+	mr.material_override = rainure
+	mr.rotation.z = PI * 0.5
+	neuve.add_child(mr)
+	usee.visible = false
+	neuve.visible = false
+	return {"usee": usee, "neuve": neuve}
+
+
+func _maj_bande(bande: Variant, montrer: bool, neuve: bool) -> void:
+	if bande == null:
+		return
+	var d: Dictionary = bande
+	if not is_instance_valid(d.usee):
+		return
+	(d.usee as Node3D).visible = montrer and not neuve
+	(d.neuve as Node3D).visible = montrer and neuve
 
 
 func _process(_delta: float) -> void:
@@ -593,8 +731,26 @@ func _interactions_roue(i: int) -> void:
 			var r := _frein_pret(i)
 			if r != "":
 				return r
+			if _voulu("pneus") and int(w.get("t", 0)) == 0:
+				return "Montez d'abord le pneu neuf (machine à pneus)."
 			return "" if leve() else "La voiture doit être sur le pont pour reposer la roue.",
 		0.3, "vis")
+	# la roue déposée passe à la machine à pneus (js/46 : « Monter un pneu neuf », 2,2 s)
+	_ajouter("pneu:%d" % i, k.roue_sol, Vector3.ZERO,
+		func() -> String: return "Monter un pneu neuf (machine à pneus) · roue %s" % nom,
+		func() -> void:
+			w.t = 1
+			_pneus_si_tous(),
+		2.2,
+		func() -> bool: return w.o == 1 and _voulu("pneus") and int(w.get("t", 0)) == 0,
+		func() -> String:
+			var r := atelier.raison_geste(ordre, "pneus") if leve() else "Levez le pont."
+			if r.begins_with("Déposez"):
+				r = ""   # la machine prend les roues une à une
+			if r == "" and not _neuve_dispo("pneus"):
+				return "Il vous faut des pneus neufs : prenez-les à l'étagère ou commandez-les."
+			return r,
+		0.35, "vis")
 
 
 func _interactions_disque(i: int) -> void:

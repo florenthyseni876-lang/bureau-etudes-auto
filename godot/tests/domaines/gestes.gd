@@ -14,6 +14,7 @@ func tests() -> Array:
 		["Freinage avant complet : plaquettes et disques (Golf VII)", _test_freinage_complet],
 		["Freins arrière à tambour : mâchoires (Clio IV)", _test_tambours],
 		["Écrou oublié dans le bac magnétique : malus et remarque", _test_bac],
+		["Quatre pneus à la machine, du comptoir au paiement (Mégane III)", _test_pneus],
 		["Durées de maintien de la version web", _test_durees],
 	]
 
@@ -226,6 +227,44 @@ func _test_plaquettes() -> Array:
 	return [ok, "Peugeot 208 : %s écrous desserrés au sol, roues déposées, vis d'étrier, étrier basculé, plaquettes, piston, plaquettes neuves, remontage, serrage en étoile pont baissé, pédale pompée ; facture %s (web %s), %d★, gain %s, horloge +%d min (visée réelle du 1er écrou : %s)" % [
 		nb_ecrous * 2, Partie.euros(float(h.facture)), Partie.euros(float(ref.get("facture", 0.0))), int(h.note),
 		Partie.euros(Partie.argent - argent0), int(Partie.minute - 600.0), "oui" if vise else "non"]]
+
+
+func _test_pneus() -> Array:
+	var j: Array[String] = []
+	var a := jeu.atelier
+	var zone := a.zone_travail()
+	if a.stock.qte(zone, "pneus") <= 0:
+		a.stock.ajouter(zone, "pneus", 1)
+	var o := await _preparer("pneus", "megane3", j)
+	if o.is_empty():
+		return [false, "; ".join(j)]
+	var tous := [0, 1, 2, 3]
+	if not await _deposer_roues(o, tous, j):
+		return [false, "roues : " + "; ".join(j)]
+	# la roue ne se repose pas avec son pneu usé
+	var it := _interactif(o, "roue:0")
+	if it.pourquoi_pas() == "":
+		return [false, "la roue avant gauche se repose sans pneu neuf"]
+	for i: int in tous:
+		if not await _faire(o, "pneu:%d" % i, j):
+			return [false, "pneu %d : %s" % [i, "; ".join(j)]]
+	if not o.done.has("pneus"):
+		return [false, "les quatre pneus neufs ne sont pas comptés comme posés"]
+	if not await _reposer_roues(o, tous, j):
+		return [false, "remontage : " + "; ".join(j)]
+	var bl := a.blocage(o)
+	if not await _rendre(o, j):
+		return [false, "; ".join(j) + " ; blocages : " + ", ".join(bl)]
+	var ref: Dictionary = {}
+	for r: Dictionary in _ref("paies"):
+		if r.tpl == "pneus":
+			ref = r
+	if a.hist.is_empty():
+		return [false, "voiture rendue mais rien dans l'historique"]
+	var h: Dictionary = a.hist[0]
+	var ok: bool = absf(float(h.facture) - float(ref.facture)) < 0.01 and int(h.note) == 5
+	return [ok, "Mégane III : 4 roues déposées, 4 pneus neufs à la machine (2,2 s chacun), roues reposées, serrage en étoile ; facture %s (web %s), %d★" % [
+		Partie.euros(float(h.facture)), Partie.euros(float(ref.get("facture", 0.0))), int(h.note)]]
 
 
 func _test_freinage_complet() -> Array:
