@@ -24,6 +24,7 @@ func brancher() -> void:
 	a.reglages_patron = car.patron.reglages
 	a.stock.places_en_plus = car.patron.cap_plus
 	a.garage_a_soi = car.possede
+	a.stock.coffre_de = car.immo.reserve
 	a.bureau = func(z: String) -> bool:
 		if not car.possede(z):
 			return false
@@ -33,9 +34,17 @@ func brancher() -> void:
 	# Partie est un autoload : ses signaux survivent à la partie, on s'en détache quand la partie se ferme
 	Partie.nouveau_jour.connect(car.nouveau_jour)
 	Partie.evenement.connect(car.sur_evenement)
+	Partie.argent_change.connect(car.argent_change)
 	car.tree_exiting.connect(func() -> void:
+		Partie.argent_change.disconnect(car.argent_change)
 		Partie.nouveau_jour.disconnect(car.nouveau_jour)
 		Partie.evenement.disconnect(car.sur_evenement))
+	# mode administrateur (js/54) : bouton du menu Échap, avant « Quitter »
+	var bouton := jeu.menu._bouton(jeu.menu._principal, "Mode administrateur…", func() -> void:
+		jeu.menu.fermer()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		Admin.ouvrir(car))
+	jeu.menu._principal.move_child(bouton, jeu.menu._principal.get_child_count() - 3)
 	AccesMonde.definir_porte("ecole", func(_z: Dictionary) -> void: PanneauxCarriere.ecole(car))
 	AccesMonde.definir_porte("banque", func(_z: Dictionary) -> void: PanneauxCarriere.banque(car))
 	# concessions (js/42d) : la porte de chacune ouvre son panneau ; les occasions du jour sur leur parking

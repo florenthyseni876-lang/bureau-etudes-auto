@@ -24,6 +24,18 @@ var seq := 0
 var places_en_plus: Callable
 
 
+## Coffre d'un logement (js/59 homeChest) : Callable(lieu) → {objets, cap}, vide si le lieu est un garage.
+var coffre_de: Callable
+
+
+func _coffre(lieu: String) -> Dictionary:
+	return coffre_de.call(lieu) if coffre_de.is_valid() else {}
+
+
+func est_maison(lieu: String) -> bool:
+	return not _coffre(lieu).is_empty()
+
+
 static func _capacites() -> Dictionary:
 	return Catalogues.stock().get("capacites", {})
 
@@ -54,6 +66,8 @@ static func prix_web(id: String) -> float:
 
 
 func capacite(lieu: String) -> int:
+	if est_maison(lieu):
+		return int(_coffre(lieu).cap)
 	return int(_capacites().get(lieu, 40)) + (int(places_en_plus.call(lieu)) if places_en_plus.is_valid() else 0)
 
 
@@ -81,10 +95,14 @@ func _lieu(lieu: String) -> Dictionary:
 
 
 func qte(lieu: String, id: String) -> int:
+	if est_maison(lieu):
+		return (_coffre(lieu).objets as Array).filter(func(it: Dictionary) -> bool: return it.k == "neuve" and it.id == id).size()
 	return int(_lieu(lieu).p.get(id, 0))
 
 
 func total(lieu: String) -> int:
+	if est_maison(lieu):
+		return (_coffre(lieu).objets as Array).size()
 	var t := 0
 	for k: String in _lieu(lieu).p:
 		t += int(_lieu(lieu).p[k])
@@ -123,6 +141,10 @@ func ajouter(lieu: String, id: String, n: int = 1) -> int:
 	var m := mini(n, libre(lieu))
 	if m <= 0:
 		return 0
+	if est_maison(lieu):
+		for i in m:
+			(_coffre(lieu).objets as Array).append({"k": "neuve", "id": id, "src": "achat", "paye": prix_web(id)})
+		return m
 	var l := _lieu(lieu)
 	l.p[id] = int(l.p.get(id, 0)) + m
 	return m

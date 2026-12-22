@@ -172,6 +172,15 @@ Immobilier (js/52, `scripts/entreprise/immobilier.gd`, `car.immo`, classe `Immob
 `car.travailler_a(zone)` y travaille à son compte (emploi « proprio »). `car.acheter(offre, mode, garder)` : l'ancienne voiture
 est reprise, ou rangée au garage privé. Fenêtres `PanneauxImmo` (touche B : mes biens). `Atelier.accueil_garage` ouvre la fiche
 à l'accueil d'un garage où l'on ne travaille pas. Événement `carriere:immo {bien}`.
+Intérieurs des logements (js/52a, `scripts/entreprise/logements.gd`, `car.logis`, classe `Logements`, plans
+`donnees/logements.json`, meubles `Meubles`) : `entrer(id)` / `sortir()` / `dedans`. Bâti à l'entrée, retiré à la sortie, posé à
+y = −30 sous le bâtiment ; pendant la visite `pieton.sol` rend cette hauteur, la ville est cachée et `ciel.dedans` vaut 1.
+`StockAtelier.coffre_de` : une commande en ligne passée chez soi est livrée au coffre.
+Usines (js/52u, `scripts/entreprise/usines.gd`, `car.usines`, classe `Usines`) : `entrer(id)` (même avant l'achat), `sortir()`,
+`info(id)`, `lancer_banc()`. `Logements` et `Usines` héritent de `Interieur` (salle sous la ville, sol, lumière, brume, retour
+devant la porte).
+Mode administrateur (js/54, `scripts/entreprise/admin.gd`, classe `Admin`, état `c.admin`) : bouton du menu Échap ;
+`regler(car, oui)`, `appliquer(car)`, `faire_venir(car, options)`, `aller(car, zone)`.
 Honnêteté (js/49, `scripts/carriere/arnaque.gd`, `car.arnaque`, classe `Arnaque`, état `c.arn`) : facture arrondie
 (`ordre.fraud` = {neuf, mo, fant}, `ReglesAtelier.evaluer(…).fraude` = {kinds, gain, vol}), `risque(genres)`, `au_comptoir(ordre)`
 avant la facture, `apres(ordre, job, ev)`, `vol_de_stock`, `jour_suivant`. Crochets de l'atelier : `au_comptoir`, `apres_rendu`,
