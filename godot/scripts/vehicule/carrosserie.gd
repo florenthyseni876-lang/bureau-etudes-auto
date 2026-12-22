@@ -234,6 +234,9 @@ func detailler_habitacle() -> void:
 		"z_custode": S.zE + dz,
 		"hauteur_toit": func(z: float) -> float: return S.roof_y(z - dz) - 0.03,
 		"demi_toit_a": func(z: float) -> float: return S.gz(z - dz).wt - 0.05,
+		# demi-largeur intérieure au bas des vitres (la caisse rentre au-dessus de la ceinture) : le pied des montants
+		# doit rester en deçà, sinon il ressort devant la tôle
+		"demi_ceinture": func(z: float) -> float: return S.gz(z - dz).wg - 0.035,
 	}, fiche)
 	if _interieur_leger:
 		_interieur_leger.queue_free()

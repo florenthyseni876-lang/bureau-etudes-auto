@@ -114,10 +114,15 @@ static func avancer(nb: int = 1) -> Array:
 	return prets
 
 
+## Fin de partie : attend les calculs en cours et oublie ceux qui ne sont pas assemblés (leurs MaillageDiffere gardent
+## des Callable de matériaux : rien de tel ne doit rester en statique après la partie).
 static func attendre_tout() -> void:
 	for id: String in _taches.keys():
 		WorkerThreadPool.wait_for_task_completion(_taches[id])
 	_taches.clear()
+	_verrou.lock()
+	_calcules.clear()
+	_verrou.unlock()
 
 
 static func _calculer_chrono(car: Dictionary) -> Dictionary:

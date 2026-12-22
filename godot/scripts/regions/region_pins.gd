@@ -114,6 +114,7 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 			s += 17.5
 			await regions.tranche()
 		await regions.tranche()
+	await _verdure(dec, rng, regions, places)
 	# lieux
 	for q in Monde.zones():
 		if q.region != "banlieue" or q.has("concession"):
@@ -153,7 +154,7 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	await regions.tranche()
 	m.terminer(racine, Regions.VUE)
 	await regions.tranche()
-	dec.terminer()
+	await dec.terminer()
 	u.maisons = n_maisons
 
 
@@ -168,7 +169,8 @@ static func _maison(dec: DecorRegion, rng: RandomNumberGenerator, regions: Regio
 	for p in places:
 		if r.grow(2.0).intersects(p):
 			return false
-	if not regions.reseau.plus_proche(x, z, 13.0).is_empty():
+	# la maison entière et son jardinet hors des rues (celle de devant et celles des carrefours)
+	if not regions.reseau.plus_proche(x, z, maxf(w, d) * 0.5 + 2.5).is_empty():
 		return false
 	var etages := 1 + (1 if rng.randf() < 0.4 else 0)
 	var teintes: Array[int] = [0xf0e2c4, 0xe8cfa8, 0xf2d8d0, 0xd8e4ec, 0xdde8d0]
@@ -178,11 +180,67 @@ static func _maison(dec: DecorRegion, rng: RandomNumberGenerator, regions: Regio
 	dec.collision(Vector3(x, 3.0, z), Vector3(w, 6.0, d))
 	places.append(r)
 	var f := Batiments._normale(devant)
-	if rng.randf() < 0.7:
-		dec.haie(x - f.z * 3.5 + f.x * (w * 0.5 + 2.0), z + f.x * 3.5 + f.z * (d * 0.5 + 2.0), 5.0, absf(f.z) > 0.5)
+	_jardin(dec, rng, x, z, w if absf(f.z) > 0.5 else d, d if absf(f.z) > 0.5 else w, f)
 	if rng.randf() < 0.8:
 		var tx := x + (rng.randf() - 0.5) * 6.0 - f.x * 8.0
 		var tz := z + (rng.randf() - 0.5) * 6.0 - f.z * 8.0
 		if regions.reseau.plus_proche(tx, tz, 8.0).is_empty():
 			dec.arbre(tx, tz, 0.8 + rng.randf() * 0.5)
 	return true
+
+
+## Parcelle d'un pavillon : allée d'enrobé jusqu'à la rue, muret ou haie de clôture côté rue, haies entre voisins et au
+## fond du jardin. `large` : façade, `prof` : profondeur de la maison, f : direction de la rue.
+static func _jardin(dec: DecorRegion, rng: RandomNumberGenerator, x: float, z: float, large: float, prof: float, f: Vector3) -> void:
+	var c := Vector3(x, 0, z)
+	var g := Vector3(-f.z, 0, f.x)                 # le long de la rue
+	var x_large := absf(g.x) > 0.5
+	var rue := 17.0 - 6.4                          # du centre de la maison au bord du trottoir
+	var t := func(le_long: float, vers_rue: float, h: float) -> Vector3:
+		return Vector3(le_long, h, vers_rue) if x_large else Vector3(vers_rue, h, le_long)
+	var cote := 1.0 if rng.randf() < 0.5 else -1.0
+	var allee := cote * (large * 0.5 + 1.7)
+	dec.batiments.uni(c + g * allee + f * (rue * 0.5) + Vector3(0, 0.03, 0), t.call(2.8, rue, 0.04), Color(0.46, 0.45, 0.44))
+	# clôture côté rue, ouverte devant l'allée et le portillon
+	var bord := f * (rue - 0.3)
+	var teinte := Color(0.2, 0.36, 0.16)
+	var h := 1.0
+	var ep := 0.6
+	if rng.randf() < 0.45:
+		teinte = Color(0.86, 0.83, 0.76)
+		h = 0.8
+		ep = 0.22
+	var demi := 8.4                                # demi-parcelle (un pavillon tous les 17,5 m)
+	var a0 := allee - 1.7
+	var a1 := allee + 1.7
+	for seg: Vector2 in [Vector2(-demi, minf(a0, -0.7)), Vector2(maxf(a1, 0.7), demi), Vector2(a1, -0.7), Vector2(0.7, a0)]:
+		if seg.y - seg.x > 0.5:
+			dec.batiments.uni(c + bord + g * ((seg.x + seg.y) * 0.5) + Vector3(0, h * 0.5, 0), t.call(seg.y - seg.x, ep, h), teinte)
+	# haies mitoyennes et fond de jardin
+	var fond := prof * 0.5 + 9.0
+	var vert := Color(0.2, 0.36, 0.16) * rng.randf_range(0.85, 1.15)
+	dec.batiments.uni(c - g * demi - f * (fond * 0.5 - rue * 0.5) + Vector3(0, 0.7, 0), t.call(0.6, fond + rue, 1.4), vert)
+	dec.batiments.uni(c - f * fond + Vector3(0, 0.8, 0), t.call(demi * 2.0, 0.7, 1.6), vert)
+
+
+## Arbres d'alignement au bord des trottoirs, puis bosquets au cœur des îlots.
+static func _verdure(dec: DecorRegion, rng: RandomNumberGenerator, regions: Regions, places: Array[Rect2]) -> void:
+	for e in _rues:
+		var ch: Chemin = e.chemin
+		var s: float = float(e.coupe_a) + 6.0
+		while s < float(e.longueur) - float(e.coupe_b) - 6.0:
+			for sd: float in [-1.0, 1.0]:
+				var q := ch.pos(s, sd * 7.5)
+				if not _dans_lieu(q.x, q.y) and not PARKING.grow(3.0).has_point(q) and regions.reseau.plus_proche(q.x, q.y, 0.8).is_empty() and rng.randf() < 0.85:
+					dec.arbre(q.x, q.y, 0.75 + rng.randf() * 0.25)
+			s += 17.5
+			await regions.tranche()
+	for k in 170:
+		var p := Vector2(rng.randf_range(BOITE.position.x + 10.0, BOITE.end.x - 10.0), rng.randf_range(1130.0, BOITE.end.y - 10.0))
+		var gene := _dans_lieu(p.x, p.y) or PARKING.grow(6.0).has_point(p) or not regions.reseau.plus_proche(p.x, p.y, 27.0).is_empty()
+		for r in places:
+			gene = gene or r.grow(3.0).has_point(p)
+		if not gene:
+			dec.arbre(p.x, p.y, 0.9 + rng.randf() * 0.7, rng.randf() < 0.3)
+		if k % 8 == 7:
+			await regions.tranche()

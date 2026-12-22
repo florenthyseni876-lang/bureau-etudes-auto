@@ -10,6 +10,8 @@ func plans() -> Dictionary:
 		"regions_echangeur": [12.0 * 60, func() -> void: await _vue(Vector3(-70, 35, 370), Vector3(0, 0, 430))],
 		"regions_pins_avenue": [16.0 * 60, func() -> void: await _vue(Vector3(5, 2.2, 1180), Vector3(-5, 2.0, 1300))],
 		"regions_pins_haut": [15.0 * 60, func() -> void: await _vue(Vector3(-150, 60, 1150), Vector3(0, 0, 1380))],
+		"regions_pins_rue": [15.0 * 60, func() -> void: await _vue(Vector3(-60, 2.2, 1622), Vector3(-160, 2.0, 1622))],
+		"regions_pins_concession": [15.0 * 60, func() -> void: await _vue(Vector3(8, 2.4, 1208), Vector3(45, 4.0, 1215))],
 		"regions_pins_nuit": [21.5 * 60, func() -> void: await _vue(Vector3(5, 2.2, 1180), Vector3(-5, 2.0, 1300))],
 	}
 

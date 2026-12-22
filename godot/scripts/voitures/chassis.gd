@@ -324,6 +324,14 @@ static func construire(car: Dictionary, X: Dictionary) -> Dictionary:
 	complet.g = base.g.copie()
 	for pc: Dictionary in pieces:
 		(pc.dessin as Callable).call(complet, false)
+	# les pièces amovibles sont dessinées tout de suite (usée et neuve) : le modèle, gardé dans le cache statique de la
+	# fabrique, ne garde aucun Callable (règle d'ARCHITECTURE.md)
+	for pc: Dictionary in pieces:
+		for usee: bool in [true, false]:
+			var b := Bloc.new()
+			(pc.dessin as Callable).call(b, usee)
+			pc["geo_usee" if usee else "geo_neuve"] = b.g.tf(-Vector3(pc.piv))
+		pc.erase("dessin")
 	return {"complet": complet.g, "base": base.g, "pieces": pieces, "ancres": A}
 
 
@@ -331,7 +339,5 @@ static func construire(car: Dictionary, X: Dictionary) -> Dictionary:
 static func piece(ch: Dictionary, id: String, i: int, usee: bool) -> GeoVoiture:
 	for pc: Dictionary in ch.pieces:
 		if pc.id == id and int(pc.i) == i:
-			var b := Bloc.new()
-			(pc.dessin as Callable).call(b, usee)
-			return b.g.tf(-Vector3(pc.piv))
+			return pc.geo_usee if usee else pc.geo_neuve
 	return null

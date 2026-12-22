@@ -20,10 +20,10 @@ static func creer(parent: Node3D, titre: String, sous_titre: String, fond: Color
 	var m := hauteur * 0.08
 	for s: float in [-1.0, 1.0]:
 		var b := Outils3D.boite(racine, Vector3(largeur - 2.0 * m, e, 0.01), Vector3(0, s * (hauteur * 0.5 - m), 0.025), mat_lisere)
-		b.visibility_range_end = distance
+		b.visibility_range_end = minf(distance, 75.0)   # trop fin de loin : il scintille
 		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var c := Outils3D.boite(racine, Vector3(e, hauteur - 2.0 * m, 0.01), Vector3(s * (largeur * 0.5 - m), 0, 0.025), mat_lisere)
-		c.visibility_range_end = distance
+		c.visibility_range_end = minf(distance, 75.0)
 		c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var haut_titre := hauteur * (0.46 if sous_titre != "" else 0.56)
 	var t := texte(racine, titre, encre, haut_titre, largeur * 0.86, distance)
