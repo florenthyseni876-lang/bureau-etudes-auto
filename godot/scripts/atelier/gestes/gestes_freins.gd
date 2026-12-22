@@ -370,13 +370,39 @@ func _plaquettes(g: Node3D, cy0: float, s: float, usure: int) -> Node3D:
 	return p
 
 
+## Mâchoires d'un frein à tambour, vues roue déposée : flasque, deux mâchoires en arc (garniture usée claire et
+## fine, ou neuve sombre et épaisse) sur leur âme d'acier, cylindre de roue en haut, butée en bas, deux ressorts.
 func _machoires(g: Node3D, d_r: float, s: float, usee: bool) -> Node3D:
 	var p := Node3D.new()
 	g.add_child(p)
-	var garniture := _mat(Color(0.53, 0.45, 0.37) if usee else Color(0.36, 0.31, 0.26), 0.9)
-	for y: float in [d_r * 0.55, -d_r * 0.55]:
-		Outils3D.boite(p, Vector3(0.034, 0.03, d_r * 1.3), Vector3(-s * 0.062, y, 0), garniture)
-	_cyl_x(p, 0.0135, 0.075, Vector3(-s * 0.062, d_r * 0.83, 0), _mat(Color(0.72, 0.74, 0.77), 0.3, 0.8), 12).rotation = Vector3(PI * 0.5, 0, 0)
+	var x := -s * 0.062
+	var garniture := _mat(Color(0.55, 0.46, 0.36) if usee else Color(0.25, 0.22, 0.19), 0.95)
+	var ame := _mat(Color(0.42, 0.44, 0.47), 0.5, 0.6)
+	var ep := 0.006 if usee else 0.014
+	var r_ame := d_r * 0.86
+	for cote: float in [1.0, -1.0]:
+		# arc de 125° centré vers l'avant (z+) ou l'arrière (z-) de la voiture
+		var n := 9
+		for k in n:
+			var ang := deg_to_rad(-62.5 + 125.0 * (k + 0.5) / n)
+			var dir := Vector3(0, sin(ang), cos(ang) * cote)
+			var long := r_ame * deg_to_rad(125.0) / n * 1.04
+			var piece := Node3D.new()
+			piece.position = Vector3(x, 0, 0) + dir * r_ame
+			piece.rotation = Vector3(-ang * cote, 0, 0)
+			p.add_child(piece)
+			Outils3D.boite(piece, Vector3(0.036, long, 0.004), Vector3(0, 0, -cote * 0.002), ame)
+			Outils3D.boite(piece, Vector3(0.032, long * 0.98, ep), Vector3(0, 0, cote * ep * 0.5), garniture)
+		# âme radiale (nervure) de la mâchoire
+		Outils3D.boite(p, Vector3(0.006, r_ame * 1.5, r_ame * 0.12), Vector3(x - s * 0.012, 0, cote * r_ame * 0.86), ame)
+	var acier := _mat(Color(0.72, 0.74, 0.77), 0.3, 0.8)
+	# cylindre de roue en haut, butée en bas
+	_cyl_x(p, 0.0135, d_r * 0.45, Vector3(x - s * 0.01, r_ame * 0.9, 0), acier, 12).rotation = Vector3(PI * 0.5, 0, 0)
+	Outils3D.boite(p, Vector3(0.03, 0.025, d_r * 0.35), Vector3(x - s * 0.01, -r_ame * 0.9, 0), _mat(Color(0.3, 0.31, 0.33), 0.6, 0.4))
+	# ressorts de rappel
+	var ressort := _mat(Color(0.12, 0.35, 0.62), 0.5, 0.5)
+	for y: float in [r_ame * 0.62, -r_ame * 0.62]:
+		_cyl_x(p, 0.005, r_ame * 1.25, Vector3(x + s * 0.008, y, 0), ressort, 8).rotation = Vector3(PI * 0.5, 0, 0)
 	return p
 
 
