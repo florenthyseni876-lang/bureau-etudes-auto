@@ -220,6 +220,8 @@ func _draw() -> void:
 	draw_colored_polygon(fleche, Color.WHITE)
 	fleche.append(fleche[0])
 	draw_polyline(fleche, BORD_CARTE, 1.5, true)
+	# dessins des autres domaines (police…) : méthode dessiner_carte(plan) des nœuds du groupe « dessins_carte »
+	get_tree().call_group("dessins_carte", "dessiner_carte", self)
 	# nord et échelle
 	if mini:
 		_texte("N", Vector2(w * 0.5, 9.0), 11, Color(0.04, 0.08, 0.14, 0.8), Color(0, 0, 0, 0))
@@ -255,6 +257,8 @@ func _regions_fond() -> void:
 	for r in Regions.instance.regions:
 		if vue.intersects(r.boite):
 			draw_rect(Rect2(vers_ecran((r.boite as Rect2).position), (r.boite as Rect2).size * echelle), r.get("couleur", VERT.lightened(0.08)))
+			if r.has("eau"):
+				draw_rect(Rect2(vers_ecran((r.eau as Rect2).position), (r.eau as Rect2).size * echelle), Color("2f6fa8"))
 	var reseau := Regions.instance.reseau
 	var visibles: Array[Dictionary] = []
 	for e in reseau.troncons:

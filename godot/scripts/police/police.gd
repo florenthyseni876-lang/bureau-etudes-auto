@@ -1,6 +1,9 @@
 class_name Police
 extends Node3D
-## Police de la ville (lot 12 ; portage de js/62i) — étape a : présence et patrouilles ; regard (voit, temoin).
+## Police de la ville (lot 12 ; portage de js/62i). Étape a : présence et patrouilles, regard (voit, temoin).
+## Étape d : niveaux, renforts, rôles, barrages (PoursuitePolice), rétroviseur, police sur la carte.
+## Étape c : contrôle (AffairePolice), conduite physique (ConduitePolice), gyrophares, sirène, affichage.
+## Étape b : infractions (Infractions), limitations et panneaux (Limitations), dossier du conducteur (DossierPolice).
 ##
 ## Présence (mêmes règles que la version web, réglées sur les demandes du joueur : peu de police) : une patrouille voulue
 ## autour du joueur (deux en qualité Haute ou Ultra), moins la nuit ou si les images ralentissent, multipliée par la
@@ -9,23 +12,35 @@ extends Node3D
 ## feux (la version web les ignore). Elles sont des obstacles pour la circulation (Circulation.supplement).
 ##
 ## API (tests) : etape(dt) ; unites ; nouvelle(p, ry, etat) ; retirer(u) ; voit(u, p) ; temoin(p) ; voulues() ;
-## presence(p) ; nouveau_tirage() ; reinitialiser() ; vue_degagee(a, b) ; regler_graine(n).
+## presence(p) ; envoyer(p, derriere) ; dossier ; infractions ; nouveau_tirage() ; reinitialiser() ; vue_degagee(a, b) ; regler_graine(n).
 
 const PORTEE_JOUR := 95.0
-const PORTEE_NUIT := 75.0
+const PORTEE_NUIT := 66.0             ## web : 75 ; réduite car nos patrouilles s'arrêtent aux feux et restent plus longtemps en vue
+const EN_TROP := 310.0                ## distance où s'en va une patrouille en trop (380 sinon)
+const REPIT := 60.0                      ## s sans nouvelle affaire après la précédente
 const PRESENCE := {"centre": 0.6, "route": 0.4, "port": 0.4, "banlieue": 0.4, "campagne": 0.1, "montagne": 0.1}
 
 var jeu: Jeu
 var circulation: Circulation
 var routes := RoutesPolice.new()
+var dossier := DossierPolice.new()
+var infractions := Infractions.new()
+var conduite := ConduitePolice.new()
+var affaire: AffairePolice              ## contrôle ou poursuite en cours, ou null
+var effets := EffetsPolice.new()
+var sirenes := SirenePolice.new()
+var hud: HudPolice
+var retro: RetroPolice
 var unites: Array[UnitePolice] = []
 var auto := true                        ## faux : la police n'avance que par etape() (tests)
 var active := true                      ## faux : aucune patrouille (tests des autres domaines)
+var verbalise := true                   ## la police relève les infractions
 var joueur_fixe := Vector2.INF          ## tests : position imposée du joueur
 var nuit_imposee := -1                  ## tests : 0 jour, 1 nuit
 var niveau_impose := -1                 ## tests : qualité graphique
 var region_en := Callable()             ## lot régions : Vector2 → identifiant de région (« port », « campagne »…)
 
+var _fin_affaire := -1e9                ## instant de la fin de la dernière affaire (Infractions.temps)
 var _rng := RandomNumberGenerator.new()
 var _id := 0
 var _moyenne_dt := 1.0 / 60.0
@@ -37,6 +52,25 @@ var _joueur := Vector2.ZERO
 func _ready() -> void:
 	name = "Police"
 	_rng.randomize()
+	infractions.police = self
+	infractions.constatee = lancer_affaire
+	infractions.occupee = func() -> bool: return affaire != null or infractions.temps - _fin_affaire < REPIT
+	conduite.police = self
+	add_child(effets)
+	add_child(sirenes)
+	hud = HudPolice.new()
+	jeu.hud.add_child(hud)
+	jeu.hud.move_child(hud, 0)
+	retro = RetroPolice.new()
+	jeu.hud.add_child(retro)
+	add_to_group("dessins_carte")
+	add_child(Limitations.new())
+	Partie.evenement.connect(_evenement)
+
+
+func _evenement(nom: String, donnees: Dictionary) -> void:
+	if nom == "circulation:choc" and active:
+		infractions.choc_ville(donnees)
 
 
 func _physics_process(delta: float) -> void:
@@ -49,18 +83,34 @@ func regler_graine(n: int) -> void:
 	_rng.seed = n
 
 
+func alea() -> RandomNumberGenerator:
+	return _rng
+
+
+func hasard() -> float:
+	return _rng.randf()
+
+
 func etape(dt: float) -> void:
+	conduite.calculs = 1
 	_lire_joueur()
 	_chrono -= dt
 	if _chrono <= 0.0:
 		_chrono = 1.5
 		_tirage.t -= 1.5
 		_population()
-	for u in unites:
+	for u: UnitePolice in unites.duplicate():
 		if u.etat == "patrouille" and u.voie:
 			_patrouiller(u, dt)
+		elif u.etat == "repart":
+			conduite.repartir(u, dt)
+	if affaire:
+		affaire.etape(dt)
+	for u in unites:
 		u.poser()
 	circulation.supplement = unites.map(func(u: UnitePolice) -> Dictionary: return u.obstacle)
+	if verbalise:
+		infractions.etape(dt)
 
 
 func _lire_joueur() -> void:
@@ -115,30 +165,39 @@ func _max_unites() -> int:
 
 func _population() -> void:
 	var libres := unites.filter(func(u: UnitePolice) -> bool: return u.etat == "patrouille" or u.etat == "repart")
-	if libres.size() < voulues() and unites.size() < _max_unites():
+	var n := voulues()
+	if libres.size() < n and unites.size() < _max_unites():
 		_lancer_patrouille()
 	for u: UnitePolice in unites.duplicate():
 		var d := Vector2(u.x, u.z).distance_to(_joueur)
+		if not u.deja_vu and voit(u, _joueur):
+			u.deja_vu = true
+			if u.etat == "patrouille" and u.voie:
+				u.suivante = _choisir(u.voie, u)
 		var libre := u.etat == "patrouille" or u.etat == "radar" or u.etat == "repart"
-		if libre and (d > 520.0 or (d > 380.0 and not _dans_le_champ(u.x, u.z))):
+		# en trop (le tirage en veut moins) : elle quitte le quartier plus tôt, sans être remplacée
+		if libre and (d > 520.0 or (d > (EN_TROP if unites.size() > n else 380.0) and not dans_le_champ(u.x, u.z))):
 			retirer(u)
 		elif u.etat == "patrouille" and u.voie == null:
 			retirer(u)
 
 
-func _dans_le_champ(x: float, z: float) -> bool:
+func dans_le_champ(x: float, z: float) -> bool:
 	return jeu != null and jeu.camera != null and jeu.camera.is_inside_tree() and jeu.camera.is_position_in_frustum(Vector3(x, 1.0, z))
 
 
 ## Emplacement libre et hors de vue sur une voie, entre rmin et rmax du joueur ; {} s'il n'y en a pas.
-func _emplacement(rmin: float, rmax: float) -> Dictionary:
-	for q: Dictionary in routes.points(_joueur, rmin, rmax, 10, _rng, func(v: RoutesPolice.Voie) -> bool: return v.cls != "chemin"):
+func _emplacement(rmin: float, rmax: float, autour := Vector2.INF, condition := Callable()) -> Dictionary:
+	var centre := _joueur if autour == Vector2.INF else autour
+	for q: Dictionary in routes.points(centre, rmin, rmax, 10, _rng, func(v: RoutesPolice.Voie) -> bool: return v.cls != "chemin"):
 		var p: Vector2 = q.p
+		if condition.is_valid() and not condition.call(p):
+			continue
 		if unites.any(func(u: UnitePolice) -> bool: return Vector2(u.x, u.z).distance_to(p) < 25.0):
 			continue
 		if circulation.voitures.any(func(c: Dictionary) -> bool: return c.on and Vector2(c.x, c.z).distance_to(p) < 12.0):
 			continue
-		if not (_dans_le_champ(p.x, p.y) and p.distance_to(_joueur) < 170.0):
+		if not (dans_le_champ(p.x, p.y) and p.distance_to(_joueur) < 170.0):
 			return q
 	return {}
 
@@ -150,11 +209,71 @@ func _lancer_patrouille() -> void:
 	if e.is_empty():
 		return
 	var t: Vector2 = e.t
+	_sur_la_voie(e).v = RoutesPolice.vitesse(e.voie) * 0.7
+
+
+## Nouvelle patrouille posée sur la voie de e = {voie, s, p, t}.
+func _sur_la_voie(e: Dictionary) -> UnitePolice:
+	var t: Vector2 = e.t
 	var u := nouvelle(e.p, atan2(t.x, t.y), "patrouille")
 	u.voie = e.voie
 	u.s = e.s
 	u.suivante = _choisir(u.voie)
-	u.v = RoutesPolice.vitesse(u.voie) * 0.7
+	return u
+
+
+## Fait venir une voiture vers p (js/62i : envoyer) : derrière le joueur, sur sa voie, si `derriere` ; sinon par la route,
+## hors du champ de vision. S'il y a trop de voitures, une patrouille lointaine et hors de vue est reprise. null si
+## aucune place ne convient. `renfort` : droit à trois voitures de plus.
+func envoyer(p: Vector2, derriere: bool, renfort := false) -> UnitePolice:
+	_lire_joueur()
+	if unites.size() >= _max_unites() + (3 if renfort else 0):
+		var loin: UnitePolice = null
+		for u in unites:
+			if u.etat in ["patrouille", "radar", "repart"] and not dans_le_champ(u.x, u.z):
+				if loin == null or Vector2(u.x, u.z).distance_to(_joueur) > Vector2(loin.x, loin.z).distance_to(_joueur):
+					loin = u
+		if loin == null:
+			return null
+		retirer(loin)
+	var e := {}
+	if derriere:
+		var ry := _cap_joueur()
+		var avant := Vector2(sin(ry), cos(ry))
+		var q := routes.proche(_joueur, ry, 18.0)
+		if not q.is_empty():
+			for d: float in [-90.0, -120.0, -70.0, -150.0]:
+				var c := routes.avancer(q.voie, q.s, d)
+				var cp: Vector2 = c.p
+				if (cp - _joueur).dot(avant) < -30.0 and (c.t as Vector2).dot(avant) > 0.3 and place_libre(cp):
+					e = c
+					break
+		if e.is_empty():
+			# pas de place sur la voie du joueur (bout de rue) : une autre voie, mais derrière lui
+			e = _emplacement(60.0, 180.0, p, func(c: Vector2) -> bool: return (c - _joueur).dot(avant) < -30.0)
+	if e.is_empty():
+		e = _emplacement(110.0, 240.0, p)
+	if e.is_empty():
+		e = _emplacement(150.0, 300.0, p)
+	if e.is_empty():
+		return null
+	var u := _sur_la_voie(e)
+	u.v = minf(18.0, RoutesPolice.vitesse(u.voie))
+	return u
+
+
+## Ni voiture de police à moins de `police_a` mètres, ni voiture de la ville à moins de 8.
+func place_libre(p: Vector2, police_a := 15.0) -> bool:
+	return not unites.any(func(u: UnitePolice) -> bool: return u.etat != "barrage" and Vector2(u.x, u.z).distance_to(p) < police_a) \
+		and not circulation.voitures.any(func(c: Dictionary) -> bool: return c.on and Vector2(c.x, c.z).distance_to(p) < 8.0)
+
+
+func place_pour(n: int, marge: int) -> bool:
+	return unites.size() + n <= _max_unites() + marge
+
+
+func _cap_joueur() -> float:
+	return jeu.voiture_conduite.physique.ry if jeu.mode == "volant" and jeu.voiture_conduite else jeu.pieton.rotation.y
 
 
 func nouvelle(p: Vector2, ry: float, etat: String) -> UnitePolice:
@@ -179,10 +298,113 @@ func retirer(u: UnitePolice) -> void:
 	u.queue_free()
 
 
+## État du joueur : {p, ry, v (m/s, vers l'avant), au_volant, W}.
+func joueur() -> Dictionary:
+	if jeu.mode == "volant" and jeu.voiture_conduite:
+		var ph := jeu.voiture_conduite.physique
+		return {"p": Vector2(ph.x, ph.z), "ry": ph.ry, "v": ph.u, "au_volant": true, "W": ph.W}
+	var q := jeu.pieton.global_position
+	return {"p": Vector2(q.x, q.z), "ry": jeu.pieton.rotation.y, "v": 0.0, "au_volant": false, "W": 0.6}
+
+
+# ═══════════ Affaire ═══════════
+
+func lancer_affaire(u: UnitePolice, inf: Dictionary, origine: String, options := {}) -> void:
+	if affaire:
+		affaire.ajouter(inf)
+		return
+	affaire = AffairePolice.new(self, u, inf, origine, options)
+
+
+func finir_affaire() -> void:
+	if affaire == null:
+		return
+	affaire.clore()
+	affaire = null
+	_fin_affaire = infractions.temps
+
+
+func alerter(titre: String, texte: String) -> void:
+	hud.alerter(titre, texte)
+
+
+func lieu(p: Vector2) -> String:
+	return Limitations.rue(p, 12.0).get("nom", "en ville" if maxf(absf(p.x), absf(p.y)) <= Monde.DEMI_MONDE else "sur la route")
+
+
+## La voiture est revenue sur sa voie : elle reprend sa patrouille.
+func reprendre_patrouille(u: UnitePolice, v: RoutesPolice.Voie, s: float) -> void:
+	u.etat = "patrouille"
+	u.voie = v
+	u.s = s
+	u.v = maxf(0.0, u.v)
+	u.phys = null
+	u.chemin = []
+	u.deja_vu = true
+	u.suivante = _choisir(v, u)
+
+
+func _process(delta: float) -> void:
+	if jeu == null or hud == null:
+		return
+	effets.afficher(unites, delta, est_nuit())
+	var cam := get_viewport().get_camera_3d()
+	if cam:
+		sirenes.suivre(unites, cam.global_position, delta)
+	hud.actualiser(affaire, delta)
+	retro.actualiser(_suivi_de_pres(), jeu.voiture_conduite, delta)
+
+
+## Une voiture de police, gyrophares allumés, est-elle derrière la voiture du joueur ? (js/62 : majRetro)
+func _suivi_de_pres() -> bool:
+	if affaire == null or not affaire.phase in ["sommation", "poursuite", "arret"] or jeu.mode != "volant" or Interface.bloque_le_jeu():
+		return false
+	var j := joueur()
+	var avant := Vector2(sin(j.ry), cos(j.ry))
+	for u in affaire.engagees:
+		var d := Vector2(u.x, u.z) - (j.p as Vector2)
+		var derriere := -d.dot(avant)
+		if derriere > 2.0 and derriere < 65.0 and absf(d.cross(avant)) < derriere * 0.6 + 4.0:
+			return true
+	return false
+
+
+## Appelé par PlanCarte (groupe « dessins_carte ») : zone de recherche et voitures de police (js/62i : dessinerCarte).
+func dessiner_carte(plan: PlanCarte) -> void:
+	var flash := int(Time.get_ticks_msec() / 250.0) % 2 == 0
+	if affaire and not affaire.vu and not affaire.zone.is_empty():
+		var c := plan.vers_ecran(affaire.zone.p)
+		var r: float = affaire.zone.r * plan.echelle
+		plan.draw_circle(c, r, Color(0.86, 0.16, 0.16, 0.22) if flash else Color(0.16, 0.35, 0.94, 0.22))
+		plan.draw_arc(c, r, 0.0, TAU, 48, Color(1, 0.27, 0.27, 0.9) if flash else Color(0.31, 0.55, 1, 0.9), 2.0, true)
+	for u in unites:
+		var p := plan.vers_ecran(Vector2(u.x, u.z))
+		var rayon := 3.6 if plan.mini else 4.5
+		plan.draw_circle(p, rayon + 1.4, Color.WHITE)
+		plan.draw_circle(p, rayon, (Color("ff3b3b") if flash == (u.id % 2 == 0) else Color("3b6bff")) if u.lumieres else Color("1d3f8a"))
+
+
+func _exit_tree() -> void:
+	# l'affaire tient la police et la police tient l'affaire : on rompt le cycle
+	if affaire:
+		affaire.poursuite = null
+	affaire = null
+	infractions.constatee = Callable()
+	infractions.occupee = Callable()
+
+
 func reinitialiser() -> void:
+	if affaire:
+		var pan := affaire.panneau
+		affaire.clore()
+		affaire = null
+		if pan and is_instance_valid(pan) and not pan.is_queued_for_deletion():
+			pan.fermer()
+	_fin_affaire = -1e9
 	for u: UnitePolice in unites.duplicate():
 		retirer(u)
 	circulation.supplement = []
+	infractions.reinitialiser()
 	_chrono = 0.0
 	nouveau_tirage()
 
@@ -190,11 +412,21 @@ func reinitialiser() -> void:
 # ═══════════ Patrouille ═══════════
 
 ## À chaque carrefour : au hasard, rarement un demi-tour, plutôt la même classe de route ; null au bout.
-func _choisir(v: RoutesPolice.Voie) -> RoutesPolice.Voie:
+## Une patrouille qui a déjà vu le joueur s'éloigne de lui : elle passe, elle ne tourne pas autour (arrêtée aux feux, elle
+## le verrait sinon plus souvent que sur le web, où elle les ignore).
+func _choisir(v: RoutesPolice.Voie, u: UnitePolice = null) -> RoutesPolice.Voie:
 	var n: Array = v.suivantes.map(func(id: int) -> RoutesPolice.Voie: return routes.voies[id])
 	var droit := n.filter(func(w: RoutesPolice.Voie) -> bool: return w.genre != "demi")
 	if droit.is_empty():
 		return null if n.is_empty() else n[0]
+	if u and u.deja_vu:
+		var loin := func(w: RoutesPolice.Voie) -> float:
+			var bout := routes.voies[w.suivantes[0]] if w.genre == "raccord" and not w.suivantes.is_empty() else w
+			return bout.pts[bout.pts.size() - 1].distance_to(_joueur)
+		var ici := v.pts[v.pts.size() - 1].distance_to(_joueur)
+		var s_eloignent := droit.filter(func(w: RoutesPolice.Voie) -> bool: return loin.call(w) > ici)
+		if not s_eloignent.is_empty():
+			droit = s_eloignent
 	var memes := droit.filter(func(w: RoutesPolice.Voie) -> bool: return w.cls == v.cls and w.cls != "chemin")
 	var liste := memes if not memes.is_empty() and _rng.randf() < 0.6 else droit
 	return liste[_rng.randi() % liste.size()]
@@ -232,7 +464,7 @@ func _patrouiller(u: UnitePolice, dt: float) -> void:
 			return
 		u.s -= u.voie.longueur
 		u.voie = u.suivante
-		u.suivante = _choisir(u.voie)
+		u.suivante = _choisir(u.voie, u)
 	var q := routes.at(u.voie, u.s)
 	u.x = q[0].x + q[1].y * u.decalage
 	u.z = q[0].y - q[1].x * u.decalage
@@ -297,7 +529,7 @@ func _passage_libre(u: UnitePolice) -> bool:
 
 # ═══════════ Regard ═══════════
 
-## L'unité voit-elle ce point ? Moins de 95 m le jour, 75 m la nuit (× 1,4 en poursuite), sans bâtiment entre les deux.
+## L'unité voit-elle ce point ? Moins de 95 m le jour, 66 m la nuit (× 1,4 en poursuite), sans bâtiment entre les deux.
 func voit(u: UnitePolice, p: Vector2) -> bool:
 	var a := Vector2(u.x, u.z)
 	var d := a.distance_to(p)
@@ -347,15 +579,24 @@ func temoin(p: Vector2) -> UnitePolice:
 
 ## Choc de la voiture du joueur : impulsion entre les deux masses ; la patrouille reste arrêtée un moment.
 func choc(u: UnitePolice, p: PhysiqueVoiture, n: Vector3, contact: Vector3, centre: Vector3) -> float:
-	var autre := PhysiqueVoiture.new()
-	autre.m = UnitePolice.MASSE
-	autre.Iz = autre.m * (u.L * u.L + u.W * u.W) / 12.0 * 1.15
-	autre.ry = u.ry
-	autre.u = u.v
+	var autre := u.phys                  # conduite physique : elle reçoit l'impulsion
+	if autre == null:
+		autre = PhysiqueVoiture.new()
+		autre.m = UnitePolice.MASSE
+		autre.Iz = autre.m * (u.L * u.L + u.W * u.W) / 12.0 * 1.15
+		autre.ry = u.ry
+		autre.u = u.v
+	# faute du joueur (js/62i) : l'essentiel de la vitesse de rapprochement venait de lui, pas de la voiture de police
+	var vers_joueur := maxf(0.0, Vector2(sin(u.ry), cos(u.ry)).dot(Vector2(n.x, n.z)) * u.v)
 	var vitesse := PhysiqueVoiture.choc_deux_voitures(p, autre, n.x, n.z,
 		Vector2(contact.x - centre.x, contact.z - centre.z), Vector2(contact.x - u.x, contact.z - u.z))
 	if vitesse > 0.0:
-		u.v = 0.0
-		u.attente = maxf(u.attente, 2.5)
-		Partie.emettre("police:choc", {"vitesse": vitesse, "unite": u})
+		if u.phys == null:
+			u.v = 0.0
+			u.attente = maxf(u.attente, 2.5)
+		var faute := vitesse > 3.0 and vers_joueur < vitesse * 0.5
+		Partie.emettre("police:choc", {"vitesse": vitesse, "unite": u, "faute": faute})
+		if faute:
+			u.heurt = affaire != null
+			infractions.choc_police(u)
 	return vitesse

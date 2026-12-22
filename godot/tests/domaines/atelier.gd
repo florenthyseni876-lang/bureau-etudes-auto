@@ -35,6 +35,7 @@ func tests() -> Array:
 		["Les garages de la ville : clientèle, taux, stock et paie par zone", _test_garages],
 		["Garage du Coin à sa place web : deux ponts", _test_deux_ponts],
 		["Touches H (guide) et J (travail automatique), à pied", _test_touches],
+		["Revente des pièces usagées : ferraille, occasion, remise en état = web ; vente au marché", _test_occasion],
 	]
 
 
@@ -852,6 +853,34 @@ func _test_touches() -> Array:
 	Interface.fermer_tout()
 	return [guide and garage and voiture, "%s : guide %s ; %s loin des voitures : mode « toutes les voitures » %s ; près de la voiture : « Faire ce travail » %s" % [
 		Reglages.nom_touche("guide"), guide, Reglages.nom_touche("travail_auto"), garage, voiture]]
+
+
+## js/48 : 45 pièces × 7 états (usure, remise en état, prix à la dépose, neuve du stock ou achetée) ; puis une remise en
+## état et une vente d'occasion forcée en jeu.
+func _test_occasion() -> Array:
+	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/occasion_references.json"))
+	var ecarts: Array[String] = []
+	for r: Dictionary in ref.pieces:
+		var it: Dictionary = r.it
+		var m := {"ferraille": OccasionPieces.ferraille(it), "occ": OccasionPieces.valeur_occasion(it), "occOK": OccasionPieces.occasion_ok(it),
+			"renOK": OccasionPieces.remise_ok(it) if it.k == "usagee" else false}
+		for k: String in m:
+			if (m[k] is bool and m[k] != r[k]) or (not m[k] is bool and not _egal(float(m[k]), float(r[k]))):
+				ecarts.append("%s %s u=%s · %s : %s au lieu de %s" % [it.k, it.id, it.get("u"), k, m[k], r[k]])
+	var a := jeu.atelier
+	a.inventaire.objets.clear()
+	a.xp["electricite"] = 900.0
+	Partie.argent = 500.0
+	a.inventaire.ajouter({"k": "usagee", "id": "alternateur", "u": 82, "job": "x", "pv": 260.0, "car": "Clio"})
+	var v0 := OccasionPieces.valeur_occasion(a.inventaire.objets[0])
+	var remise: bool = a.occasion.remettre_en_etat(a, 0) == "" and int(a.inventaire.objets[0].u) == 12 and a.inventaire.objets[0].get("ren", 0) == 1
+	var v1 := OccasionPieces.valeur_occasion(a.inventaire.objets[0])
+	var vente: bool = a.occasion.mettre_en_vente(a, 0, "bas") == "" and a.inventaire.objets.is_empty()
+	var argent := Partie.argent
+	var nb := a.occasion.heure_de_marche(a.reputation, true)
+	var vendu: bool = nb == 1 and _egal(Partie.argent - argent, OccasionPieces.rond(v1 * 0.8))
+	return [ecarts.is_empty() and remise and vente and vendu, "%d cas comparés au web (ferraille, occasion, remise en état possible) ; écarts : %s ; alternateur usé à 82 %% : %s → remis en état %s (usure 12 %%), mis en vente au prix bas, vendu %s : %s" % [
+		(ref.pieces as Array).size(), ", ".join(ecarts.slice(0, 5)) if not ecarts.is_empty() else "aucun", Partie.euros(v0), Partie.euros(v1), Partie.euros(OccasionPieces.rond(v1 * 0.8)), remise and vente and vendu]]
 
 
 ## Avec chaque famille de gestes (vidange, freins, pneus, moteur) et sans : un client qui veut ses anciennes pièces les

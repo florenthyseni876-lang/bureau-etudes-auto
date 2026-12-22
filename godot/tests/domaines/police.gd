@@ -1,5 +1,6 @@
 extends SuiteTests
 ## Tests du domaine « police » (lot 12). Étape a : graphe routier, présence comparée à la version web, patrouilles, regard.
+## Étape b : barème, limitations, infractions, dossier. Étape c : contrôle, refus, police semée, réponses.
 
 
 func tests() -> Array:
@@ -9,6 +10,18 @@ func tests() -> Array:
 		["Patrouilles : feux, voie, aucune collision avec la circulation", _test_patrouille],
 		["Voiture abandonnée sur la voie : la patrouille la contourne", _test_contourner],
 		["Regard : portée jour et nuit, bâtiments", _test_regard],
+		["Barème des amendes : identique à la version web", _test_bareme],
+		["Limitations : rues de la ville, autoroute, panneaux à droite", _test_limitations],
+		["Infractions : excès et feu rouge, vus ou non", _test_infractions],
+		["Accrochage et piéton : témoin, appel, choc contre la police", _test_chocs],
+		["Dossier du conducteur : sauvegarde", _test_dossier],
+		["Contrôle : sommation, arrêt, policier, dialogue, amende, départ", _test_controle],
+		["Refus de s'arrêter, choc, fuite pendant le contrôle", _test_refus],
+		["Police semée : zone de recherche, avis dû par courrier", _test_semee],
+		["Réponses au policier : payer, contester, s'excuser", _test_reponses],
+		["Poursuite : niveaux 1 à 5, renforts, rôles, barrages", _test_niveaux],
+		["Interception : la police rejoint et arrête un joueur qui se laisse prendre", _test_poursuite_reelle],
+		["Fin de poursuite : amende avec frais, jamais de voiture prise, rétroviseur", _test_fin_poursuite],
 	]
 
 
@@ -18,6 +31,12 @@ func _police() -> Police:
 	p.active = true
 	p.regler_graine(12)
 	return p
+
+
+## Étape b seule : les constats sont relevés, sans lancer d'affaire.
+func _sans_affaire(p: Police) -> void:
+	p.infractions.constatee = Callable()
+	p.infractions.occupee = Callable()
 
 
 func _test_routes() -> Array:
@@ -89,7 +108,8 @@ func _test_presence() -> Array:
 		var a := float(presence) / n
 		var b := float(somme) / n
 		var v := float(vues) / n
-		ok = ok and absf(a - m.presence) < 0.1 and absf(b - m.patrouilles) < 0.2 and v < float(m.voit_joueur) * 2.0
+		# demande du joueur : jamais plus de police que sur le web (tirage fixe : la marge couvre la taille de l'échantillon)
+		ok = ok and a < m.presence + 0.03 and a > m.presence - 0.12 and b < m.patrouilles + 0.05 and v < float(m.voit_joueur) * 1.05
 		lignes.append("%s %s %d %% (web %d %%), voit le joueur %.1f %% (web %.1f %%)" % [m.niveau, "nuit" if m.nuit else "jour",
 			roundi(a * 100), roundi(m.presence * 100), v * 100, m.voit_joueur * 100])
 	p.reinitialiser()
@@ -181,3 +201,535 @@ func _test_regard() -> Array:
 	p.reinitialiser()
 	var ok := pres and not loin and not nuit and cache and temoin
 	return [ok, "voit à 90 m : %s ; à 100 m : %s ; à 90 m la nuit : %s ; caché par un bâtiment : %s ; témoin trouvé : %s" % [pres, loin, nuit, cache, temoin]]
+
+
+# ═══════════ Étape b ═══════════
+
+func _test_bareme() -> Array:
+	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/police_references.json"))
+	var ecarts: Array[String] = []
+	for c: Dictionary in ref.bareme:
+		var b := BaremePolice.calculer(c.inf)
+		if b.montant != c.attendu.montant or b.points != int(c.attendu.points) or b.texte != c.attendu.texte:
+			ecarts.append("%s : %s au lieu de %s" % [c.inf, b, c.attendu])
+	return [ecarts.is_empty() and ref.bareme.size() >= 25, "%d cas ; écarts : %s" % [ref.bareme.size(), ecarts]]
+
+
+func _test_limitations() -> Array:
+	var l := [Limitations.en(Vector2(60, -150)), Limitations.en(Vector2(60, 3)), Limitations.en(Vector2(153, 60)), Limitations.en(Vector2(40, 40))]
+	var t: Dictionary = Reseau.principal().troncons.filter(func(e: Dictionary) -> bool: return e.classe == "autoroute")[0]
+	var pts := (t.chemin as Chemin).pts
+	var q := pts[pts.size() / 2]
+	var autoroute := Limitations.en(q)
+	# chaque panneau est au bord droit d'une voie, et sa face regarde les voitures qui y roulent
+	var p := _police()
+	var n := 0
+	var mal := 0
+	var places := Limitations.emplacements()
+	for limite: int in places:
+		for tr: Transform3D in places[limite]:
+			n += 1
+			var pos := Vector2(tr.origin.x, tr.origin.z)
+			var face := Vector2(tr.basis.z.x, tr.basis.z.z)
+			var v := p.routes.proche(pos, atan2(-face.x, -face.y), 8.0)
+			if v.is_empty():
+				mal += 1
+				continue
+			var a: Array = p.routes.at(v.voie, v.s)
+			var droite := Vector2(-a[1].y, a[1].x)
+			if (pos - a[0]).dot(droite) < 4.0 or Limitations.en(a[0]) != limite:
+				mal += 1
+	var ok: bool = l == [30, 50, 70, 50] and autoroute == 130 and n == 36 and mal == 0
+	return [ok, "rue des Ateliers, Principale, Esplanade, hors rue : %s ; autoroute : %d ; %d panneaux, mal placés : %d" % [l, autoroute, n, mal]]
+
+
+# ═══════════ Étape c ═══════════
+
+## Partie de rue sans circulation, une voiture de police 25 m derrière le joueur qui roule vers l'est à `kmh`.
+func _derriere(p: Police, kmh: float, x := -130.0) -> UnitePolice:
+	p.reinitialiser()
+	p.dossier.lire({})
+	p.dossier.scenes = 1
+	p.infractions.scenes = false
+	p.nuit_imposee = 0
+	p.auto = true
+	jeu.voiture.placer(Vector3(x, 0, 3.2), PI * 0.5)
+	jeu.voiture.physique.u = kmh / 3.6
+	var u := p.nouvelle(Vector2(x - 25.0, 3.2), PI * 0.5, "patrouille")
+	var q := p.routes.proche(Vector2(x - 25.0, 3.2), PI * 0.5)
+	u.voie = q.voie
+	u.s = q.s
+	u.suivante = p.routes.tout_droit(u.voie)
+	u.v = kmh / 3.6
+	return u
+
+
+## Conduit tout droit à `kmh` (0 : freine) pendant au plus `duree` s, tant que `fin` n'est pas vraie. Renvoie le temps.
+func _piloter_a(kmh: float, duree: float, fin: Callable) -> float:
+	var v := jeu.voiture
+	var t := 0.0
+	while t < duree and not fin.call():
+		var ph := v.physique
+		var cap := wrapf(PI * 0.5 - ph.ry, -PI, PI) + clampf((ph.z - 3.2) * 0.05, -0.2, 0.2)
+		var gaz := clampf((kmh / 3.6 - ph.u) * 0.5, -1.0, 1.0)
+		v.commande_externe = {"gaz": gaz if kmh > 0.0 or ph.u > 0.5 else 0.0, "volant": clampf(-cap * 3.0, -1.0, 1.0), "frein": kmh <= 0.0 and ph.u < 0.5, "aides": true}
+		await _images(1)
+		t += 1.0 / 60.0
+	return t
+
+
+func _phase(p: Police, nom: String) -> Callable:
+	return func() -> bool: return p.affaire != null and p.affaire.phase == nom
+
+
+func _test_controle() -> Array:
+	var p := _police()
+	var r := {}
+	var u := _derriere(p, 70.0)
+	# 70 km/h dans une rue à 50 : vu par la patrouille qui suit
+	await _piloter_a(70.0, 4.0, func() -> bool: return p.affaire != null)
+	r.sommation = p.affaire != null and p.affaire.phase == "sommation" and u.lumieres and p.hud.titre_alerte() == "REPÉRÉ" and p.affaire.infractions[0].type == "vitesse"
+	if not r.sommation:
+		return [false, "pas de sommation : %s" % [p.affaire]]
+	await _piloter_a(70.0, 1.5, func() -> bool: return false)
+	r.gyrophares = p.effets.allumees == 1 and p.hud.liseret.visible and p.hud.ligne.visible
+	var t1 := await _piloter_a(0.0, 25.0, _phase(p, "marche"))
+	var ecart := Vector2(u.x, u.z).distance_to(p.joueur().p)
+	var recul := (Vector2(u.x, u.z) - (p.joueur().p as Vector2)).dot(Vector2(sin(jeu.voiture.physique.ry), cos(jeu.voiture.physique.ry)))
+	r.rangee = p.affaire != null and p.affaire.phase == "marche" and recul < -5.0 and ecart < 12.0 and jeu.voiture.choc_recent < 0.5
+	var t2 := await _piloter_a(0.0, 20.0, _phase(p, "dialogue"))
+	var a := p.affaire
+	r.portiere = a.agent != null and Vector2(a.agent.position.x, a.agent.position.z).distance_to(p.joueur().p) < 2.2
+	r.panneau = Interface.panneau_actif() == a.panneau and a.panneau != null
+	# le contrôle va à son terme : un panneau fermé sans réponse se rouvre
+	a.panneau.fermer()
+	await _images(4)
+	r.rouvre = Interface.panneau_actif() == a.panneau and a.resultat.is_empty()
+	var avant := Partie.argent
+	a.panneau.appuyer("Coopérer : « Vous avez raison, je paie. »")
+	await _images(2)
+	var du: Dictionary = BaremePolice.calculer(a.infractions[0])
+	r.amende = is_equal_approx(avant - Partie.argent, du.montant) and p.dossier.points == 12 - int(du.points) and p.dossier.avis.size() == 1 and p.dossier.avis[0].lieu == "Rue Principale"
+	r.avis = a.panneau.appuyer("Prendre l'avis")
+	var t3 := await _piloter_a(0.0, 20.0, func() -> bool: return p.affaire == null)
+	r.fin = p.affaire == null and not u.lumieres and not Interface.bloque_le_jeu() and jeu.voiture_conduite == jeu.voiture
+	var t4 := await _piloter_a(0.0, 30.0, func() -> bool: return u.etat == "patrouille" or not p.unites.has(u))
+	r.repart = p.unites.has(u) and u.etat == "patrouille" and u.phys == null
+	if OS.has_environment("DIAG_POLICE"):
+		print("DIAG ", [u.x, u.z, u.ry, u.v, u.etat, u.devant, u.depasse, u.recul, u.chemin.size(), p.joueur()])
+	jeu.voiture.commande_externe = {}
+	p.reinitialiser()
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; rangée à %.1f m en %.1f s, policier à la portière %.1f s, reparti %.1f s, patrouille reprise %.1f s ; amende %s" % [
+		r, ecart, t1, t2, t3, t4, Partie.euros(du.montant)]]
+
+
+func _test_refus() -> Array:
+	var p := _police()
+	var r := {}
+	var u := _derriere(p, 40.0)
+	p.lancer_affaire(u, {"type": "feu"}, "temoin")
+	var t := await _piloter_a(40.0, 16.0, _phase(p, "poursuite"))
+	var a := p.affaire
+	r.refus = a.niveau == 2 and a.infractions.size() == 2 and a.infractions[1].type == "fuite" and absf(t - 12.0) < 0.6
+	var ecart := Vector2(u.x, u.z).distance_to(p.joueur().p)
+	r.suit = ecart < 30.0 and u.phys.u > 6.0
+	# elle ne se gare pas dans le joueur : jamais de contact pendant la filature
+	r.sans_choc = not u.heurt and jeu.voiture.choc_recent < 0.5
+	# arrêt, puis fuite quand la police s'approche
+	await _piloter_a(0.0, 20.0, func() -> bool: return p.affaire.phase != "poursuite")
+	r.arret = a.phase == "arret" or a.phase == "marche"
+	jeu.voiture.placer(Vector3(u.x + 24.0, 0, 3.2), PI * 0.5)
+	jeu.voiture.physique.u = 9.0
+	await _piloter_a(40.0, 1.0, _phase(p, "poursuite"))
+	r.reparti = a.phase == "poursuite" and a.agent == null
+	# choc par la faute du joueur, hors affaire : poursuite immédiate
+	u = _derriere(p, 0.0, -25.0)
+	u.s = p.routes.proche(Vector2(-11.0, 3.2), PI * 0.5).s
+	u.voie = p.routes.proche(Vector2(-11.0, 3.2), PI * 0.5).voie
+	u.x = -11.0
+	u.v = 0.0
+	u.attente = 5.0
+	u.poser()
+	jeu.voiture.physique.u = 9.0
+	await _piloter_a(35.0, 3.0, func() -> bool: return p.affaire != null)
+	a = p.affaire
+	r.choc = a != null and a.niveau == 2 and a.infractions[0].type == "police" and a.origine == "choc"
+	jeu.voiture.commande_externe = {}
+	p.reinitialiser()
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; refus après %.1f s ; suivi à %.1f m" % [r, t, ecart]]
+
+
+func _test_semee() -> Array:
+	var p := _police()
+	var r := {}
+	var u := _derriere(p, 40.0, -130.0)
+	p.auto = false
+	p.lancer_affaire(u, {"type": "feu"}, "temoin")
+	p.etape(0.05)
+	# le joueur disparaît de l'autre côté de la ville
+	jeu.voiture.placer(Vector3(140, 0, 153.2), PI * 0.5)
+	var t := 0.0
+	var zone_max := 0.0
+	while p.affaire and t < 90.0:
+		await _images(1)
+		p.etape(1.0 / 60.0)
+		t += 1.0 / 60.0
+		if p.affaire and not p.affaire.zone.is_empty():
+			zone_max = maxf(zone_max, p.affaire.zone.r)
+	r.semee = p.affaire == null and t > 13.5 and t < 40.0
+	r.zone = zone_max > 80.0
+	r.dette = p.dossier.dettes.size() == 1 and p.dossier.dettes[0].montant == roundf(135 * 1.5) and p.dossier.dettes[0].points == 4
+	r.solde = p.dossier.points == 12 and p.dossier.avis.is_empty()
+	# répit : une minute sans nouvelle affaire
+	r.repit = p.infractions.occupee.call()
+	p.infractions.temps += 61.0
+	r.fin_repit = not p.infractions.occupee.call()
+	p.reinitialiser()
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; semée en %.1f s, zone jusqu'à %.0f m" % [r, t, zone_max]]
+
+
+func _test_reponses() -> Array:
+	var p := _police()
+	var r := {}
+	var repondre := func(infs: Array, niveau: int, choix: String, points: int) -> Dictionary:
+		var u := _derriere(p, 0.0)
+		p.auto = false
+		p.dossier.points = points
+		p.lancer_affaire(u, infs[0], "temoin", {"niveau": niveau})
+		var a := p.affaire
+		for i in range(1, infs.size()):
+			a.ajouter(infs[i])
+		a.phase = "dialogue"
+		a._ouvrir_dialogue()
+		a.repondre(choix)
+		var res := a.resultat
+		Interface.fermer_tout()
+		p.reinitialiser()
+		return res
+	Partie.argent = 100.0
+	var petit := {"type": "vitesse", "exces": 12.0, "limite": 50, "vitesse": 62.0}
+	var gros := {"type": "vitesse", "exces": 35.0, "limite": 50, "vitesse": 85.0}
+	var x: Dictionary = repondre.call([gros, {"type": "feu"}], 1, "excuser", 12)
+	r.excuse = x.montant == roundf(315 * 0.9) and x.points == 7
+	x = repondre.call([{"type": "feu"}], 1, "excuser", 12)
+	r.excuse_legere = x.montant == 108.0 and x.points == 3
+	x = repondre.call([gros], 2, "excuser", 12)
+	r.excuse_fuite = x.montant == 1680.0 and x.points == 9
+	r.dette_permise = Partie.argent < 0.0
+	x = repondre.call([petit], 1, "cooperer", 0)
+	r.sans_permis = x.montant == 568.0 and x.motifs.size() == 2
+	var gagnes := {"petit": 0, "gros": 0, "fuite": 0}
+	for i in 200:
+		gagnes.petit += 1 if repondre.call([petit], 1, "contester", 12).montant == 0.0 else 0
+		gagnes.gros += 1 if repondre.call([gros], 1, "contester", 12).montant == 0.0 else 0
+	for i in 40:
+		x = repondre.call([gros], 2, "contester", 12)
+		gagnes.fuite += 1 if x.montant == 0.0 else 0
+	r.contester = absi(gagnes.petit - 80) < 22 and absi(gagnes.gros - 30) < 16 and gagnes.fuite == 0 and x.montant == roundf(1680 * 1.3)
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; contestations acceptées sur 200 : léger %d (40 %%), sérieux %d (15 %%) ; après une fuite %d" % [r, gagnes.petit, gagnes.gros, gagnes.fuite]]
+
+
+# ═══════════ Étape d ═══════════
+
+## Le joueur glisse sur les rues (sans physique) à `v` m/s en suivant les voies ; la police avance d'un pas.
+func _glisser(p: Police, etat: Dictionary, v: float, dt: float) -> void:
+	var q := p.routes.avancer(etat.voie, etat.s, v * dt)
+	if q.voie != etat.voie and q.voie.genre == "rue" and etat.voie.genre != "rue":
+		etat.tours += 1
+	# tourne à droite à chaque carrefour (l'avance « tout droit » finirait au bord de la ville)
+	var reste: float = etat.voie.longueur - etat.s
+	if v * dt >= reste and etat.voie.suivantes.size() > 1:
+		var t: Vector2 = p.routes.at(etat.voie, etat.voie.longueur)[1]
+		var choix: RoutesPolice.Voie = null
+		for id: int in etat.voie.suivantes:
+			var w := p.routes.voies[id]
+			var fin: Vector2 = p.routes.at(w, w.longueur)[1]
+			if w.genre == "raccord" and t.cross(fin) > 0.5:
+				choix = w
+		if choix:
+			q = {"voie": choix, "s": v * dt - reste, "p": p.routes.at(choix, v * dt - reste)[0], "t": p.routes.at(choix, v * dt - reste)[1]}
+	etat.voie = q.voie
+	etat.s = q.s
+	jeu.voiture.placer(Vector3(q.p.x, 0, q.p.y), atan2(q.t.x, q.t.y))
+	jeu.voiture.physique.u = v
+
+
+func _test_niveaux() -> Array:
+	var p := _police()
+	var r := {}
+	var u := _derriere(p, 40.0, -120.0)
+	p.auto = false
+	p.niveau_impose = 1
+	jeu.voiture.set_physics_process(false)
+	var q := p.routes.proche(Vector2(-120, 3.2), PI * 0.5)
+	var etat := {"voie": q.voie, "s": q.s, "tours": 0}
+	p.lancer_affaire(u, {"type": "vitesse", "exces": 30.0, "limite": 50, "vitesse": 80.0}, "temoin")
+	var instants := {}
+	var maxi_ := {}
+	var barrages := 0
+	var roles := {}
+	var unites_max := 0
+	var chevauchements := 0
+	var retro := false
+	var t := 0.0
+	var temps: Array[int] = []
+	while t < 330.0 and p.affaire and p.affaire.phase in ["sommation", "poursuite"]:
+		_glisser(p, etat, 12.0, 1.0 / 30.0)
+		var debut := Time.get_ticks_usec()
+		p.etape(1.0 / 30.0)
+		temps.append(Time.get_ticks_usec() - debut)
+		t += 1.0 / 30.0
+		var a := p.affaire
+		if a == null:
+			break
+		if not instants.has(a.niveau):
+			instants[a.niveau] = t
+		maxi_[a.niveau] = maxi(maxi_.get(a.niveau, 0), a.engagees.size())
+		barrages = maxi(barrages, a.poursuite.barrages.size())
+		unites_max = maxi(unites_max, p.unites.size())
+		retro = retro or p._suivi_de_pres()
+		for v in a.engagees:
+			roles[v.role] = roles.get(v.role, 0) + 1
+		if int(t * 30.0) % 10 == 0:
+			p.circulation._construire_cercles()
+			await _images(1)
+			for i in p.unites.size():
+				for k in range(i + 1, p.unites.size()):
+					if Circulation._chevauchent(p.unites[i].obstacle, p.unites[k].obstacle):
+						chevauchements += 1
+	temps.sort()
+	var moyen: float = temps.reduce(func(a: int, b: int) -> int: return a + b) / 1000.0 / temps.size()
+	var p99 := temps[temps.size() * 99 / 100] / 1000.0
+	var pire := temps[-1] / 1000.0
+	r.niveau_5 = instants.has(5)
+	r.durees = r.niveau_5 and instants[2] > 11.5 and instants[3] - instants[2] >= 44.5 and instants[4] - instants[3] >= 59.5 and instants[5] - instants[4] >= 74.5
+	r.renforts = maxi_.get(1, 0) == 1 and maxi_.get(3, 0) >= 2 and maxi_.get(5, 0) >= 3 and maxi_.values().max() <= 5
+	r.barrages = barrages >= 1 and barrages <= 2
+	r.roles = roles.has("suiveur") and roles.has("intercepteur")
+	r.pas_trop = unites_max <= 7 + 5
+	r.retro = retro
+	r.chevauchements = chevauchements <= 3
+	jeu.voiture.set_physics_process(true)
+	if OS.has_environment("DIAG_POLICE"):
+		print("DIAG ", [t, p.affaire, p.dossier.dettes, instants, maxi_, roles])
+	p.reinitialiser()
+	r.rangees = p.unites.is_empty()
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; niveaux atteints à %s s ; voitures engagées par niveau %s ; %d voitures de police au plus, %d barrage(s) ; rôles %s ; chevauchements %d ; pas moyen %.2f ms, 99 %% sous %.2f ms, le plus long %.1f ms" % [
+		r, instants, maxi_, unites_max, barrages, roles, chevauchements, moyen, p99, pire]]
+
+
+## Physique réelle : le joueur roule à 45 km/h, la police (niveau 3) le rattrape par l'arrière et par l'avant ; il s'arrête.
+func _test_poursuite_reelle() -> Array:
+	var p := _police()
+	var r := {}
+	var u := _derriere(p, 45.0, -140.0)
+	jeu.voiture.choc_recent = 0.0
+	p.lancer_affaire(u, {"type": "feu"}, "temoin", {"niveau": 2})
+	p.affaire.poursuite.monter("essai")
+	r.renfort = false
+	var t := 0.0
+	var ecart_max := 0.0
+	while t < 15.0 and p.affaire.phase == "poursuite" and jeu.voiture.physique.x < 130.0:
+		await _piloter_a(45.0, 0.1, func() -> bool: return false)
+		t += 0.1
+		r.renfort = r.renfort or p.affaire.engagees.size() >= 2
+		if t > 5.0:
+			ecart_max = maxf(ecart_max, Vector2(u.x, u.z).distance_to(p.joueur().p))
+	r.colle = ecart_max < 35.0
+	r.sans_choc = jeu.voiture.choc_recent < 3.0
+	var t2 := await _piloter_a(0.0, 25.0, _phase(p, "dialogue"))
+	r.arrete = p.affaire != null and p.affaire.phase == "dialogue"
+	var choc := jeu.voiture.choc_recent
+	Interface.fermer_tout()
+	jeu.voiture.commande_externe = {}
+	p.reinitialiser()
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; écart au plus %.0f m ; dialogue %.1f s après l'arrêt ; plus fort contact %.1f m/s" % [r, ecart_max, t2, choc]]
+
+
+func _test_fin_poursuite() -> Array:
+	var p := _police()
+	var r := {}
+	var u := _derriere(p, 0.0, -60.0)
+	p.auto = false
+	p.lancer_affaire(u, {"type": "feu"}, "temoin", {"niveau": 2})
+	for i in 5:
+		p.affaire.poursuite.monter("essai")
+	r.niveau_maxi = p.affaire.niveau == 5
+	var a := p.affaire
+	a.phase = "dialogue"
+	a._ouvrir_dialogue()
+	a.repondre("cooperer")
+	r.frais = a.resultat.montant == 135.0 + 1500.0 + 150.0 and a.resultat.points == 10
+	Interface.fermer_tout()
+	p.finir_affaire()
+	# le joueur garde sa voiture, qui roule, et n'est ni déplacé ni immobilisé
+	var avant := jeu.voiture.global_position
+	r.voiture = jeu.voiture_conduite == jeu.voiture and jeu.voitures.has(jeu.voiture) and jeu.voiture.reglages.is_empty()
+	await _piloter_a(30.0, 3.0, func() -> bool: return false)
+	r.roule = jeu.voiture.global_position.distance_to(avant) > 8.0
+	jeu.voiture.commande_externe = {}
+	# rétroviseur : affiché quand une voiture allumée suit de près, notifications décalées, puis tout revient
+	u = _derriere(p, 0.0, -60.0)
+	p.auto = false
+	p.lancer_affaire(u, {"type": "feu"}, "temoin")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	r.retro = p.retro.visible and p.retro.images > 0 and Interface._notifications.offset_top > 100.0
+	p.reinitialiser()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	r.retro_cache = not p.retro.visible and Interface._notifications.offset_top == 16.0
+	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
+## Roule à `kmh` pendant `duree` depuis p : la voiture est déplacée à la main (sans physique). Renvoie le dernier constat.
+func _rouler(p: Police, de: Vector2, ry: float, kmh: float, duree: float) -> Dictionary:
+	var ph := jeu.voiture.physique
+	jeu.voiture.set_physics_process(false)
+	p.infractions.derniere = {}
+	var sens := Vector2(sin(ry), cos(ry))
+	var t := 0.0
+	while t < duree and p.infractions.derniere.is_empty():
+		var q := de + sens * kmh / 3.6 * t
+		ph.x = q.x
+		ph.z = q.y
+		ph.ry = ry
+		ph.u = kmh / 3.6
+		p.infractions.etape(0.05)
+		t += 0.05
+	ph.u = 0.0
+	return p.infractions.derniere
+
+
+func _test_infractions() -> Array:
+	var p := _police()
+	p.circulation.auto = false
+	p.nuit_imposee = 0
+	p.infractions.scenes = false
+	_sans_affaire(p)
+	var feux := p.circulation.feux
+	var r := {}
+	feux.horloge = 5.0
+	feux.avancer(0.0)          # vert est-ouest, rouge nord-sud
+	r.non_vu = _rouler(p, Vector2(20, 3.2), PI * 0.5, 80.0, 4.0).is_empty()
+	var u := p.nouvelle(Vector2(75, -3.2), -PI * 0.5, "patrouille")
+	r.tolerance = _rouler(p, Vector2(20, 3.2), PI * 0.5, 59.0, 5.0).is_empty()
+	r.bref = _rouler(p, Vector2(20, 3.2), PI * 0.5, 80.0, 0.8).is_empty()
+	var vu := _rouler(p, Vector2(20, 3.2), PI * 0.5, 80.0, 4.0)
+	r.vitesse = not vu.is_empty() and vu.unite == u and vu.infraction.type == "vitesse" and absf(vu.infraction.exces - 30.0) < 0.1 and vu.origine == "temoin"
+	# le carrefour central, dans les deux sens de circulation
+	u.x = 25.0
+	r.vert = _rouler(p, Vector2(-20, 3.2), PI * 0.5, 40.0, 4.0).is_empty()
+	var grille := _rouler(p, Vector2(-3.2, -20), 0.0, 40.0, 4.0)
+	r.feu = not grille.is_empty() and grille.infraction.type == "feu"
+	feux.horloge = 21.0
+	feux.avancer(0.0)
+	r.orange = _rouler(p, Vector2(-20, 3.2), PI * 0.5, 40.0, 4.0).is_empty()
+	p.reinitialiser()
+	r.feu_non_vu = _rouler(p, Vector2(-3.2, -20), 0.0, 40.0, 4.0).is_empty()
+	# mise en scène : la première infraction à coup sûr (patrouille derrière, dans le même sens), les suivantes rarement
+	p.infractions.scenes = true
+	var scene := _rouler(p, Vector2(20, 3.2), PI * 0.5, 80.0, 4.0)
+	var venue: UnitePolice = scene.get("unite")
+	r.scene = venue != null and scene.origine == "scene" and venue.x < jeu.voiture.physique.x - 30.0 and p.unites.size() == 1
+	p.dossier.scenes = 1
+	var venues := 0
+	for i in 400:
+		p.reinitialiser()
+		if not _rouler(p, Vector2(20, 3.2), PI * 0.5, 80.0, 1.5).is_empty():
+			venues += 1
+	r.rares = venues >= 10 and venues <= 42       # 10 % × 0,6 = 6 % attendus : 24 ± 3 écarts types
+	p.dossier.scenes = 0
+	p.reinitialiser()
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; mises en scène suivantes : %.1f %% (6 %% attendus)" % [r, venues / 4.0]]
+
+
+func _test_chocs() -> Array:
+	var p := _police()
+	var c := p.circulation
+	c.auto = false
+	p.nuit_imposee = 0
+	_sans_affaire(p)
+	var ph := jeu.voiture.physique
+	var r := {}
+	# vrai choc à 30 km/h contre une voiture de la ville, sans police : un témoin appelle au bout de 4 à 7 s
+	c.poser_voiture(0, 1, 1, 40.0, 0.0)
+	c.etape(0.02)
+	var cible: Dictionary = c.voitures.filter(func(o: Dictionary) -> bool: return o.on)[0]
+	var essai := func(kmh: float) -> void:
+		p.infractions.reinitialiser()
+		jeu.voiture.placer(Vector3(cible.x - 9.0, 0, cible.z), PI * 0.5)
+		ph.u = kmh / 3.6
+	essai.call(6.0)
+	for i in 100:
+		await _images(1)
+		p.infractions.etape(1.0 / 60.0)
+	r.doucement = p.infractions._appel.is_empty()
+	essai.call(30.0)
+	var t := 0.0
+	var appel := -1.0
+	while t < 12.0 and p.infractions.derniere.is_empty():
+		await _images(1)
+		p.infractions.etape(1.0 / 60.0)
+		t += 1.0 / 60.0
+		if appel < 0.0 and not p.infractions._appel.is_empty():
+			appel = t
+	var d := p.infractions.derniere
+	r.appel = not d.is_empty() and d.origine == "appel" and d.infraction.type == "accident" and t - appel > 3.9 and t - appel < 7.2 and p.unites.has(d.unite)
+	# même choc sous les yeux d'une patrouille
+	p.reinitialiser()
+	var u := p.nouvelle(Vector2(cible.x - 40.0, -3.2), PI * 0.5, "patrouille")
+	essai.call(30.0)
+	for i in 120:
+		await _images(1)
+		p.infractions.etape(1.0 / 60.0)
+	d = p.infractions.derniere
+	r.vu = not d.is_empty() and d.origine == "temoin" and d.unite == u
+	c.vider()
+	# piéton renversé devant la patrouille ; il ne compte qu'une fois
+	p.infractions.reinitialiser()
+	jeu.voiture.placer(Vector3(30, 0, 3.2), PI * 0.5)
+	var q := c.poser_pieton(32.0, 3.2)
+	q.x = 32.0
+	q.z = 3.2
+	ph.u = 1.0
+	r.pieton_lent = not p.infractions.pieton_touche()
+	ph.u = 8.0
+	r.pieton = p.infractions.pieton_touche()
+	q.z = 5.2
+	r.pieton_a_cote = not p.infractions.pieton_touche()
+	c.vider()
+	# choc contre une voiture de police : par la faute du joueur (il roule), puis non (elle roule, il est arrêté)
+	p.reinitialiser()
+	u = p.nouvelle(Vector2(60, 3.2), PI * 0.5, "patrouille")
+	jeu.voiture.placer(Vector3(52, 0, 3.2), PI * 0.5)
+	ph.u = 10.0
+	await _images(60)
+	d = p.infractions.derniere
+	r.police = not d.is_empty() and d.infraction.type == "police" and d.origine == "choc"
+	p.infractions.derniere = {}
+	var fixe := PhysiqueVoiture.creer(Catalogues.voiture("clio4"))
+	fixe.x = 60.0
+	fixe.z = 3.2
+	u.v = 10.0
+	u.x = 55.0
+	p.choc(u, fixe, Vector3(1, 0, 0), Vector3(57.5, 0, 3.2), Vector3(60, 0, 3.2))
+	r.sans_faute = p.infractions.derniere.is_empty()
+	p.reinitialiser()
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; appel du témoin %.1f s après le choc" % [r, t - appel]]
+
+
+func _test_dossier() -> Array:
+	var d := DossierPolice.new()
+	d.points = 7
+	d.seq = 3
+	d.scenes = 2
+	d.dettes = [{"montant": 202.0, "motifs": ["Feu rouge non respecté"], "points": 4, "jour": 2}]
+	d.avis = [{"no": "PV-0003", "montant": 68.0}]
+	var e := DossierPolice.new()
+	e.lire(JSON.parse_string(JSON.stringify(d.ecrire())))
+	var meme: bool = e.points == 7 and e.seq == 3 and e.scenes == 2 and e.dettes[0].montant == 202.0 and e.avis[0].no == "PV-0003"
+	e.lire({})
+	var neuf: bool = e.points == 12 and e.avis.is_empty() and e.dettes.is_empty() and e.scenes == 0
+	var section: bool = Sauvegarde.vers_dictionnaire().sections.has("police")
+	return [meme and neuf and section, "relu à l'identique : %s ; ancienne partie sans section : %s ; section présente : %s" % [meme, neuf, section]]

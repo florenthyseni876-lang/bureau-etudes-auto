@@ -32,7 +32,7 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
   for (const niveau of ['moyenne', 'haute']) {
     for (const nuit of [false, true]) {
       const m = await page.evaluate(({ niveau, nuit }) => {
-        const RUNS = 30;
+        const RUNS = 120;   /* 30 parties : ± 0,6 point sur « voit le joueur », trop peu pour comparer */
         const DT = 1 / 30;                         /* au-dessus de 28 images/s : pas de réduction pour lenteur */
         let g = 12345;
         MWPOL.hasard = () => { g = (g * 1103515245 + 12345) % 2147483648; return g / 2147483648; };
@@ -73,9 +73,11 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
       mesures.push(m);
     }
   }
-  fs.writeFileSync(path.resolve(__dirname, '../tests/domaines/police_references.json'), JSON.stringify({
+  const but = path.resolve(__dirname, '../tests/domaines/police_references.json');
+  const { bareme } = JSON.parse(fs.readFileSync(but, 'utf8'));      /* écrit par references_bareme_police.js : conservé */
+  fs.writeFileSync(but, JSON.stringify({
     _source: 'js/62i-meca-police-ia.js (MWPOLIA.tick), 10 minutes simulées par partie, joueur à pied immobile en ville',
-    _extrait_par: 'godot/outils/mesurer_police_web.js', mesures }, null, 1) + '\n');
+    _extrait_par: 'godot/outils/mesurer_police_web.js', mesures, bareme }, null, 1) + '\n');
   await nav.close();
   s.close();
 })();

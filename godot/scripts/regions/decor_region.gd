@@ -14,6 +14,7 @@ var _masses: Array = []
 var _cones: Array = []
 var _tetes: Array = []           ## têtes lumineuses des lampadaires (MultiMesh émissif)
 var _mats: Array = []
+var portee_fixe := 300.0         ## distance de vue des petits objets fixes
 
 static var materiau_feuillage: StandardMaterial3D
 static var feuillages: Array[ArrayMesh] = []
@@ -61,23 +62,17 @@ func terminer() -> void:
 		tronc.bottom_radius = 0.24
 		tronc.height = 2.6
 		tronc.radial_segments = 7
-		await _par_carres(tronc, _troncs, Outils3D.materiau(Color(0.33, 0.24, 0.16), 0.95), 240.0, true)
+		await par_carres(tronc, _troncs, Outils3D.materiau(Color(0.33, 0.24, 0.16), 0.95), 240.0, true)
 		if not _masses.is_empty():
-			if materiau_feuillage == null:
-				materiau_feuillage = StandardMaterial3D.new()
-				materiau_feuillage.vertex_color_use_as_albedo = true
-				materiau_feuillage.roughness = 0.95
-				for k in 3:
-					feuillages.append(Mobilier.maillage_feuillage(31 + k * 17))
-			await _par_carres(null, _masses, materiau_feuillage, 300.0, true)
+			await par_carres(null, _masses, mat_feuillage(), 300.0, true)
 		if not _cones.is_empty():
 			var cone := CylinderMesh.new()
 			cone.top_radius = 0.05
 			cone.bottom_radius = 1.0
 			cone.height = 2.3
 			cone.radial_segments = 8
-			await _par_carres(cone, _cones, Outils3D.materiau(Color(0.17, 0.4, 0.2), 0.95), 300.0, true)
-	if not _mats.is_empty():
+			await par_carres(cone, _cones, Outils3D.materiau(Color(0.17, 0.4, 0.2), 0.95), 300.0, true)
+	if not _tetes.is_empty():
 		# la réserve de lumières du mobilier urbain suit aussi ces lampadaires (les plus proches de la caméra éclairent)
 		var mobilier: Mobilier = (regions.get_parent() as Jeu).ville.mobilier
 		for t: Transform3D in _tetes:
@@ -87,14 +82,29 @@ func terminer() -> void:
 		mat.bottom_radius = 0.12
 		mat.height = 1.0
 		mat.radial_segments = 6
-		await _par_carres(mat, _mats, Outils3D.materiau(Color(0.21, 0.24, 0.26), 0.55, 0.6), 260.0, false)
+		await par_carres(mat, _mats, Outils3D.materiau(Color(0.21, 0.24, 0.26), 0.55, 0.6), 260.0, false)
 		var tete := BoxMesh.new()
 		tete.size = Vector3(0.45, 0.1, 1.0)
-		await _par_carres(tete, _tetes, mobilier.materiau_ampoule, 400.0, false)
-	Outils3D.fusionner(fixe)
-	for gi: Node in fixe.find_children("*", "GeometryInstance3D", true, false):
-		(gi as GeometryInstance3D).visibility_range_end = 300.0
-	await regions.tranche()
+		await par_carres(tete, _tetes, mobilier.materiau_ampoule, 400.0, false)
+	# petits objets : fusionnés par carré, sinon leur distance de vue se mesurerait depuis le centre de la région
+	var carres := {}
+	for n: Node in fixe.get_children():
+		var p := (n as Node3D).position
+		var cle := Vector2i(floori(p.x / CARRE), floori(p.z / CARRE))
+		if not carres.has(cle):
+			carres[cle] = Node3D.new()
+			racine.add_child(carres[cle])
+		n.reparent(carres[cle], false)
+	fixe.free()
+	for c: Node3D in carres.values():
+		if regions._budget_ms == INF:
+			Outils3D.fusionner(c)
+		else:
+			await Outils3D.fusionner_par_tranches(c)
+		for n: Node in c.find_children("*", "GeometryInstance3D", true, false):
+			var gi := n as GeometryInstance3D
+			gi.visibility_range_end = minf(gi.visibility_range_end, portee_fixe) if gi.visibility_range_end > 0.0 else portee_fixe
+		await regions.tranche()
 	if corps.get_child_count() > 0:
 		racine.add_child(corps)
 	else:
@@ -104,9 +114,25 @@ func terminer() -> void:
 const CARRE := 160.0
 
 
+## Matière des feuillages (et des rochers) : couleur par instance ; maillages irréguliers partagés.
+func mat_feuillage() -> StandardMaterial3D:
+	if materiau_feuillage == null:
+		materiau_feuillage = StandardMaterial3D.new()
+		materiau_feuillage.vertex_color_use_as_albedo = true
+		materiau_feuillage.roughness = 0.95
+		for k in 3:
+			feuillages.append(Mobilier.maillage_feuillage(31 + k * 17))
+	return materiau_feuillage
+
+
+## Tête lumineuse seule (projecteur en haut d'un mât), éclairée par la réserve de lumières comme un lampadaire.
+func tete(p: Vector3, echelle: Vector3) -> void:
+	_tetes.append(Transform3D(Basis().scaled(echelle), p))
+
+
 ## Un MultiMesh par carré ; `objets` : Transform3D, ou [Transform3D, Color] pour les feuillages (maillage null : un des
 ## trois feuillages, choisi par carré).
-func _par_carres(maillage: Mesh, objets: Array, mat: Material, portee: float, ombre: bool) -> void:
+func par_carres(maillage: Mesh, objets: Array, mat: Material, portee: float, ombre: bool) -> void:
 	var carres := {}
 	for o: Variant in objets:
 		var t: Transform3D = o[0] if o is Array else o
@@ -157,6 +183,11 @@ func arbres_bord(e: Dictionary, s0: float, s1: float, reseau: Reseau) -> void:
 		var q := ch.pos(s, o)
 		s += 22.0 + _rng.randf() * 26.0
 		if absf(q.x) < 340.0 and absf(q.y) < 340.0:
+			continue
+		var reserve := false
+		for r in EquipementsAutoroute.RESERVES:
+			reserve = reserve or r.has_point(q)
+		if reserve:
 			continue
 		var pr := reseau.plus_proche(q.x, q.y, 8.0)
 		if not pr.is_empty():
@@ -304,6 +335,33 @@ func station(q: Dictionary) -> void:
 	l.distance_fade_begin = 80.0
 	l.distance_fade_length = 20.0
 	racine.add_child(l)
+
+
+## Volume uni ; la matière des bâtiments attend des couleurs linéaires, celles d'ici sont en sRGB (comme le web).
+func uni(centre: Vector3, taille: Vector3, couleur: Color) -> void:
+	batiments.uni(centre, taille, couleur.srgb_to_linear())
+
+
+## Tous les lieux d'une région : garages, stations, concessions, façades ; `o` : options de facade_lieu.
+func lieux(region: String, regions: Regions, o: Dictionary = {}) -> void:
+	for q in Monde.zones():
+		if q.region != region:
+			continue
+		if q.has("concession"):
+			await EquipementsAutoroute._concession({"racine": racine}, q.id)
+		elif q.type == "garage":
+			var g := Garage.new()
+			g.zone_id = q.id
+			g.progressif = true
+			g.name = "Garage_" + String(q.id)
+			racine.add_child(g)
+			if not g.construit:
+				await g.fini
+		elif q.type == "station":
+			station(q)
+		else:
+			facade_lieu(q, o.merged({"H": float(q.H)}))
+		await regions.tranche()
 
 
 ## Haie basse (js/45b : hedge) de longueur `long`, orientée selon x (horizontale) ou z.

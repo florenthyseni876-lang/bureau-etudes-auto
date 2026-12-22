@@ -195,6 +195,15 @@ static func qualite_cv(salaire: float, po: String, rep: float, zid: String, r: f
 	return _c(0.38 + (ratio - 1.0) * 1.3 + rep / 100.0 * 0.25 + prestige(zid) * 0.12 + (r - 0.5) * 0.55, 0.02, 0.98)
 
 
+## Accorde un texte (« attentif(ve) », « Le/la candidat(e) », « il/elle ») selon l'apparence tirée du candidat ou du salarié.
+static func accord(qui: Dictionary, t: String) -> String:
+	var f := bool((qui.get("ap", {}) as Dictionary).get("fem", false))
+	for r: Array in [["attentif(ve)", "attentif", "attentive"], ["franc(he)", "franc", "franche"], ["Le/la", "Le", "La"], ["le/la", "le", "la"],
+			["Il/elle", "Il", "Elle"], ["il/elle", "il", "elle"], ["(e)", "", "e"]]:
+		t = t.replace(str(r[0]), str(r[2 if f else 1]))
+	return t
+
+
 ## Salaire du marché d'un employé (js/60 marche) : plus il est compétent, plus il vaut cher.
 static func marche(e: Dictionary) -> float:
 	var m := 0.0
