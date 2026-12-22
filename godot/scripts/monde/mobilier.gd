@@ -335,7 +335,7 @@ func _arbres() -> void:
 		for m: Array in masses[k]:
 			t.append(m[0])
 			c.append(m[1])
-		Outils3D.multimesh(self, _maillage_feuillage(31 + k * 17), t, mf, c, 240.0).name = "Feuillages%d" % k
+		Outils3D.multimesh(self, maillage_feuillage(31 + k * 17), t, mf, c, 240.0).name = "Feuillages%d" % k
 	var cone := CylinderMesh.new()
 	cone.top_radius = 0.05
 	cone.bottom_radius = 1.0
@@ -346,7 +346,7 @@ func _arbres() -> void:
 
 ## Masse de feuillage découpée : icosphère subdivisée, sommets déplacés au hasard, facettes à plat, plus sombre dessous
 ## (ombre propre). Le rayon moyen vaut 1 (mis à l'échelle par instance).
-func _maillage_feuillage(graine: int) -> ArrayMesh:
+static func maillage_feuillage(graine: int) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = graine
 	var t := (1.0 + sqrt(5.0)) * 0.5

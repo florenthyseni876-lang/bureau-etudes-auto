@@ -50,8 +50,8 @@ func _proche(a: float, b: float, tol: float = 0.06) -> bool:
 func _test_zones() -> Array:
 	var erreurs: Array[String] = []
 	# les zones de js/40 (ZD) plus les deux concessions du centre-ville ajoutées par js/45k (MW.addZone)
-	if Monde.zones().size() != REFERENCE_WEB.size() + 2:
-		erreurs.append("%d zones au lieu de %d" % [Monde.zones().size(), REFERENCE_WEB.size() + 2])
+	if Monde.zones_ville().size() != REFERENCE_WEB.size() + 2:
+		erreurs.append("%d zones au lieu de %d" % [Monde.zones_ville().size(), REFERENCE_WEB.size() + 2])
 	for r: Array in [["concess_rd", -26.2, -93.0, -1.57], ["concess_pc", 26.2, 86.0, 1.57]]:
 		var q := Monde.zone(r[0])
 		var porte: Vector2 = q.get("porte", Vector2.INF)
@@ -88,7 +88,7 @@ func _test_zones() -> Array:
 	if not (dans and parvis and rue):
 		erreurs.append("zone_en : garage %s, parvis %s, rue %s" % [dans, parvis, rue])
 	return [erreurs.is_empty(), "%d zones (%d garages, %d ponts) aux coordonnées web ; zone_en : garage1, parvis des Pièces, rue libre%s" % [
-		Monde.zones().size(), Monde.zones_du_type("garage").size(), nb_ponts, "" if erreurs.is_empty() else " ; ÉCARTS : " + "; ".join(erreurs)]]
+		Monde.zones_ville().size(), Monde.zones_du_type("garage").size(), nb_ponts, "" if erreurs.is_empty() else " ; ÉCARTS : " + "; ".join(erreurs)]]
 
 
 ## Le long de chaque voie de chaque rue (sauf les carrefours), une boîte de la taille d'une voiture ne touche aucun
@@ -127,6 +127,8 @@ func _test_garages() -> Array:
 	q.collision_mask = Outils3D.COUCHE_MURS
 	var nb := 0
 	for z in Monde.zones_du_type("garage"):
+		if z.region != "":
+			continue   # garages des régions : construits à l'approche (tests du domaine regions)
 		var g := Garage.de_zone(z.id)
 		if g == null:
 			erreurs.append("%s absent de la scène" % z.id)
