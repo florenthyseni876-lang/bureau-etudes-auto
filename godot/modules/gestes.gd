@@ -1,6 +1,6 @@
 extends ModuleDomaine
 ## Module « gestes » (lot 4b) : branche les familles de gestes détaillés sur l'atelier (scripts/atelier/gestes/).
-## Chaque famille hérite de GestesTravail et prend en charge un groupe de pièces (roues et freins…).
+## Chaque famille hérite de GestesTravail et prend en charge un groupe de pièces (roues, freins et pneus ; filtres, batterie, bougies, courroies, embrayage…).
 
 
 func _init() -> void:
@@ -12,3 +12,4 @@ func brancher() -> void:
 	if jeu.atelier == null:
 		return
 	jeu.atelier.enregistrer_gestes(GestesFreins)
+	jeu.atelier.enregistrer_gestes(GestesPieces)

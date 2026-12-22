@@ -1,0 +1,4998 @@
+{
+ "_source": "version web (js/42d), calculé par godot/tests/domaines/concessions_references.js",
+ "neuf": {
+  "clio4": 16200,
+  "p208": 15200,
+  "p308": 18000,
+  "c3": 15300,
+  "sandero": 15900,
+  "megane3": 18500,
+  "golf7": 18000,
+  "yaris3": 16600,
+  "fiesta7": 17000,
+  "corsa6": 17000,
+  "kangoo2": 16700,
+  "partner2": 17200,
+  "fiat500": 13800,
+  "p206": 14200,
+  "clio5": 18900,
+  "captur2": 23100,
+  "p3008": 22700,
+  "focus4": 21800,
+  "tiguan2": 25200,
+  "octavia4": 24200,
+  "duster2": 21000,
+  "zoe": 30600,
+  "berlingo3": 22700,
+  "bmw320d": 38200,
+  "c220d": 35700,
+  "a4b9": 37600,
+  "xc60": 39600,
+  "a6c8": 44500,
+  "p911": 67100,
+  "a110": 47700,
+  "rs3": 69500,
+  "m3g80": 80600,
+  "meganers": 51100,
+  "golfgti": 48500,
+  "mustang": 76700,
+  "cayman": 55300,
+  "gryaris": 50000,
+  "huracan": 209700,
+  "c1": 13900,
+  "spring": 19400,
+  "fabia4": 16600,
+  "jogger": 17200,
+  "polo6": 18700,
+  "p2008": 20400,
+  "qashqai3": 23600,
+  "e208": 30700,
+  "p508": 22900,
+  "trafic3": 37000,
+  "classea": 34300,
+  "a3_8y": 32600,
+  "model3": 57300,
+  "mx5nd": 38800,
+  "gr86": 46600,
+  "golf4": 18300,
+  "twingo2": 14600,
+  "p301": 15500,
+  "logan3": 16000,
+  "passat8": 24800,
+  "passat8sw": 25000,
+  "bmw520d": 39100,
+  "bmw520dt": 39500,
+  "classe_e": 37100,
+  "classe_e_break": 37300,
+  "serie7": 65400,
+  "classe_s": 65800,
+  "a8d5": 66200
+ },
+ "fiches": {
+  "clio4": {
+   "ch": 90,
+   "nm": 220,
+   "mass": 1100,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "5",
+   "consUnit": "l/100 km",
+   "zeroCent": "10,6",
+   "vmax": 182,
+   "carb": "Diesel"
+  },
+  "p208": {
+   "ch": 82,
+   "nm": 118,
+   "mass": 975,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "5,5",
+   "consUnit": "l/100 km",
+   "zeroCent": "11,4",
+   "vmax": 177,
+   "carb": "Essence"
+  },
+  "p308": {
+   "ch": 110,
+   "nm": 205,
+   "mass": 1160,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "6,2",
+   "consUnit": "l/100 km",
+   "zeroCent": "9,7",
+   "vmax": 200,
+   "carb": "Essence"
+  },
+  "c3": {
+   "ch": 82,
+   "nm": 118,
+   "mass": 1000,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "5,6",
+   "consUnit": "l/100 km",
+   "zeroCent": "11,6",
+   "vmax": 176,
+   "carb": "Essence"
+  },
+  "sandero": {
+   "ch": 90,
+   "nm": 140,
+   "mass": 1010,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "5,7",
+   "consUnit": "l/100 km",
+   "zeroCent": "10,4",
+   "vmax": 183,
+   "carb": "Essence"
+  },
+  "megane3": {
+   "ch": 110,
+   "nm": 260,
+   "mass": 1300,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "5,6",
+   "consUnit": "l/100 km",
+   "zeroCent": "10",
+   "vmax": 199,
+   "carb": "Diesel"
+  },
+  "golf7": {
+   "ch": 105,
+   "nm": 250,
+   "mass": 1270,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "5,5",
+   "consUnit": "l/100 km",
+   "zeroCent": "10,3",
+   "vmax": 195,
+   "carb": "Diesel"
+  },
+  "yaris3": {
+   "ch": 99,
+   "nm": 125,
+   "mass": 1010,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "5,8",
+   "consUnit": "l/100 km",
+   "zeroCent": "10,2",
+   "vmax": 189,
+   "carb": "Essence"
+  },
+  "fiesta7": {
+   "ch": 100,
+   "nm": 170,
+   "mass": 1100,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "6",
+   "consUnit": "l/100 km",
+   "zeroCent": "10,2",
+   "vmax": 189,
+   "carb": "Essence"
+  },
+  "corsa6": {
+   "ch": 100,
+   "nm": 205,
+   "mass": 1090,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "6",
+   "consUnit": "l/100 km",
+   "zeroCent": "10,2",
+   "vmax": 189,
+   "carb": "Essence"
+  },
+  "kangoo2": {
+   "ch": 90,
+   "nm": 220,
+   "mass": 1235,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "5,3",
+   "consUnit": "l/100 km",
+   "zeroCent": "12,4",
+   "vmax": 161,
+   "carb": "Diesel"
+  },
+  "partner2": {
+   "ch": 92,
+   "nm": 230,
+   "mass": 1330,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "5,5",
+   "consUnit": "l/100 km",
+   "zeroCent": "12,7",
+   "vmax": 162,
+   "carb": "Diesel"
+  },
+  "fiat500": {
+   "ch": 69,
+   "nm": 102,
+   "mass": 865,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "5,2",
+   "consUnit": "l/100 km",
+   "zeroCent": "12,2",
+   "vmax": 167,
+   "carb": "Essence"
+  },
+  "p206": {
+   "ch": 68,
+   "nm": 160,
+   "mass": 1000,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "4,5",
+   "consUnit": "l/100 km",
+   "zeroCent": "13,2",
+   "vmax": 166,
+   "carb": "Diesel"
+  },
+  "clio5": {
+   "ch": 100,
+   "nm": 160,
+   "mass": 1100,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "6",
+   "consUnit": "l/100 km",
+   "zeroCent": "10,1",
+   "vmax": 189,
+   "carb": "Essence"
+  },
+  "captur2": {
+   "ch": 140,
+   "nm": 240,
+   "mass": 1290,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "6,8",
+   "consUnit": "l/100 km",
+   "zeroCent": "8,8",
+   "vmax": 196,
+   "carb": "Essence"
+  },
+  "p3008": {
+   "ch": 130,
+   "nm": 300,
+   "mass": 1400,
+   "drive": "Traction",
+   "trans": "Automatique",
+   "cons": "6,1",
+   "consUnit": "l/100 km",
+   "zeroCent": "9,4",
+   "vmax": 191,
+   "carb": "Diesel"
+  },
+  "focus4": {
+   "ch": 125,
+   "nm": 170,
+   "mass": 1300,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "6,7",
+   "consUnit": "l/100 km",
+   "zeroCent": "9,4",
+   "vmax": 208,
+   "carb": "Essence"
+  },
+  "tiguan2": {
+   "ch": 150,
+   "nm": 340,
+   "mass": 1600,
+   "drive": "Traction",
+   "trans": "Double embrayage",
+   "cons": "6,7",
+   "consUnit": "l/100 km",
+   "zeroCent": "8,7",
+   "vmax": 200,
+   "carb": "Diesel"
+  },
+  "octavia4": {
+   "ch": 150,
+   "nm": 250,
+   "mass": 1350,
+   "drive": "Traction",
+   "trans": "Double embrayage",
+   "cons": "7,1",
+   "consUnit": "l/100 km",
+   "zeroCent": "8",
+   "vmax": 221,
+   "carb": "Essence"
+  },
+  "duster2": {
+   "ch": 115,
+   "nm": 260,
+   "mass": 1300,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "5,7",
+   "consUnit": "l/100 km",
+   "zeroCent": "10,1",
+   "vmax": 183,
+   "carb": "Diesel"
+  },
+  "zoe": {
+   "ch": 136,
+   "nm": 245,
+   "mass": 1502,
+   "drive": "Traction",
+   "trans": "Réducteur unique (électrique)",
+   "cons": "17,3",
+   "consUnit": "kWh/100 km",
+   "zeroCent": "8,7",
+   "vmax": 141,
+   "carb": "Électrique"
+  },
+  "berlingo3": {
+   "ch": 130,
+   "nm": 300,
+   "mass": 1400,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "6,1",
+   "consUnit": "l/100 km",
+   "zeroCent": "9,8",
+   "vmax": 184,
+   "carb": "Diesel"
+  },
+  "bmw320d": {
+   "ch": 190,
+   "nm": 400,
+   "mass": 1540,
+   "drive": "Propulsion",
+   "trans": "Automatique",
+   "cons": "7",
+   "consUnit": "l/100 km",
+   "zeroCent": "7,1",
+   "vmax": 240,
+   "carb": "Diesel"
+  },
+  "c220d": {
+   "ch": 170,
+   "nm": 400,
+   "mass": 1500,
+   "drive": "Propulsion",
+   "trans": "Automatique",
+   "cons": "6,7",
+   "consUnit": "l/100 km",
+   "zeroCent": "7,6",
+   "vmax": 231,
+   "carb": "Diesel"
+  },
+  "a4b9": {
+   "ch": 190,
+   "nm": 320,
+   "mass": 1420,
+   "drive": "Traction",
+   "trans": "Double embrayage",
+   "cons": "7,7",
+   "consUnit": "l/100 km",
+   "zeroCent": "6,9",
+   "vmax": 240,
+   "carb": "Essence"
+  },
+  "xc60": {
+   "ch": 190,
+   "nm": 400,
+   "mass": 1800,
+   "drive": "4x4 (transmission intégrale)",
+   "trans": "Automatique",
+   "cons": "7,6",
+   "consUnit": "l/100 km",
+   "zeroCent": "7,9",
+   "vmax": 212,
+   "carb": "Diesel"
+  },
+  "a6c8": {
+   "ch": 231,
+   "nm": 500,
+   "mass": 1830,
+   "drive": "4x4 (transmission intégrale)",
+   "trans": "Automatique",
+   "cons": "8,1",
+   "consUnit": "l/100 km",
+   "zeroCent": "6,6",
+   "vmax": 249,
+   "carb": "Diesel"
+  },
+  "p911": {
+   "ch": 385,
+   "nm": 450,
+   "mass": 1505,
+   "drive": "Propulsion",
+   "trans": "Double embrayage",
+   "cons": "10",
+   "consUnit": "l/100 km",
+   "zeroCent": "4",
+   "vmax": 311,
+   "carb": "Essence"
+  },
+  "a110": {
+   "ch": 252,
+   "nm": 320,
+   "mass": 1103,
+   "drive": "Propulsion",
+   "trans": "Double embrayage",
+   "cons": "7,7",
+   "consUnit": "l/100 km",
+   "zeroCent": "4,7",
+   "vmax": 249,
+   "carb": "Essence"
+  },
+  "rs3": {
+   "ch": 400,
+   "nm": 500,
+   "mass": 1575,
+   "drive": "4x4 (transmission intégrale)",
+   "trans": "Double embrayage",
+   "cons": "10,3",
+   "consUnit": "l/100 km",
+   "zeroCent": "3,6",
+   "vmax": 249,
+   "carb": "Essence"
+  },
+  "m3g80": {
+   "ch": 480,
+   "nm": 550,
+   "mass": 1730,
+   "drive": "Propulsion",
+   "trans": "Manuelle",
+   "cons": "11,5",
+   "consUnit": "l/100 km",
+   "zeroCent": "4,8",
+   "vmax": 249,
+   "carb": "Essence"
+  },
+  "meganers": {
+   "ch": 265,
+   "nm": 360,
+   "mass": 1387,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "8,4",
+   "consUnit": "l/100 km",
+   "zeroCent": "6,3",
+   "vmax": 249,
+   "carb": "Essence"
+  },
+  "golfgti": {
+   "ch": 245,
+   "nm": 370,
+   "mass": 1370,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "8,2",
+   "consUnit": "l/100 km",
+   "zeroCent": "6,5",
+   "vmax": 249,
+   "carb": "Essence"
+  },
+  "mustang": {
+   "ch": 450,
+   "nm": 529,
+   "mass": 1720,
+   "drive": "Propulsion",
+   "trans": "Manuelle",
+   "cons": "11,2",
+   "consUnit": "l/100 km",
+   "zeroCent": "4,9",
+   "vmax": 249,
+   "carb": "Essence"
+  },
+  "cayman": {
+   "ch": 300,
+   "nm": 380,
+   "mass": 1335,
+   "drive": "Propulsion",
+   "trans": "Manuelle",
+   "cons": "8,7",
+   "consUnit": "l/100 km",
+   "zeroCent": "4,9",
+   "vmax": 286,
+   "carb": "Essence"
+  },
+  "gryaris": {
+   "ch": 261,
+   "nm": 360,
+   "mass": 1280,
+   "drive": "4x4 (transmission intégrale)",
+   "trans": "Manuelle",
+   "cons": "8,2",
+   "consUnit": "l/100 km",
+   "zeroCent": "4,8",
+   "vmax": 249,
+   "carb": "Essence"
+  },
+  "huracan": {
+   "ch": 610,
+   "nm": 560,
+   "mass": 1422,
+   "drive": "4x4 (transmission intégrale)",
+   "trans": "Double embrayage",
+   "cons": "12,3",
+   "consUnit": "l/100 km",
+   "zeroCent": "3",
+   "vmax": 360,
+   "carb": "Essence"
+  },
+  "c1": {
+   "ch": 72,
+   "nm": 93,
+   "mass": 840,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "5,2",
+   "consUnit": "l/100 km",
+   "zeroCent": "11,6",
+   "vmax": 170,
+   "carb": "Essence"
+  },
+  "spring": {
+   "ch": 45,
+   "nm": 125,
+   "mass": 985,
+   "drive": "Traction",
+   "trans": "Réducteur unique (électrique)",
+   "cons": "15,1",
+   "consUnit": "kWh/100 km",
+   "zeroCent": "19",
+   "vmax": 121,
+   "carb": "Électrique"
+  },
+  "fabia4": {
+   "ch": 95,
+   "nm": 175,
+   "mass": 1090,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "5,9",
+   "consUnit": "l/100 km",
+   "zeroCent": "10,5",
+   "vmax": 185,
+   "carb": "Essence"
+  },
+  "jogger": {
+   "ch": 95,
+   "nm": 175,
+   "mass": 1250,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "6,3",
+   "consUnit": "l/100 km",
+   "zeroCent": "11,4",
+   "vmax": 188,
+   "carb": "Essence"
+  },
+  "polo6": {
+   "ch": 95,
+   "nm": 175,
+   "mass": 1160,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "6,1",
+   "consUnit": "l/100 km",
+   "zeroCent": "10,9",
+   "vmax": 185,
+   "carb": "Essence"
+  },
+  "p2008": {
+   "ch": 110,
+   "nm": 205,
+   "mass": 1250,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "6,4",
+   "consUnit": "l/100 km",
+   "zeroCent": "10,4",
+   "vmax": 180,
+   "carb": "Essence"
+  },
+  "qashqai3": {
+   "ch": 140,
+   "nm": 240,
+   "mass": 1430,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "7,1",
+   "consUnit": "l/100 km",
+   "zeroCent": "9,4",
+   "vmax": 195,
+   "carb": "Essence"
+  },
+  "e208": {
+   "ch": 136,
+   "nm": 260,
+   "mass": 1530,
+   "drive": "Traction",
+   "trans": "Réducteur unique (électrique)",
+   "cons": "17,4",
+   "consUnit": "kWh/100 km",
+   "zeroCent": "8,7",
+   "vmax": 141,
+   "carb": "Électrique"
+  },
+  "p508": {
+   "ch": 130,
+   "nm": 300,
+   "mass": 1450,
+   "drive": "Traction",
+   "trans": "Automatique",
+   "cons": "6,2",
+   "consUnit": "l/100 km",
+   "zeroCent": "9,3",
+   "vmax": 210,
+   "carb": "Diesel"
+  },
+  "trafic3": {
+   "ch": 145,
+   "nm": 360,
+   "mass": 1800,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "7,1",
+   "consUnit": "l/100 km",
+   "zeroCent": "10,6",
+   "vmax": 189,
+   "carb": "Diesel"
+  },
+  "classea": {
+   "ch": 163,
+   "nm": 250,
+   "mass": 1385,
+   "drive": "Traction",
+   "trans": "Double embrayage",
+   "cons": "7,3",
+   "consUnit": "l/100 km",
+   "zeroCent": "7,5",
+   "vmax": 228,
+   "carb": "Essence"
+  },
+  "a3_8y": {
+   "ch": 150,
+   "nm": 250,
+   "mass": 1350,
+   "drive": "Traction",
+   "trans": "Double embrayage",
+   "cons": "7,1",
+   "consUnit": "l/100 km",
+   "zeroCent": "7,9",
+   "vmax": 221,
+   "carb": "Essence"
+  },
+  "model3": {
+   "ch": 283,
+   "nm": 420,
+   "mass": 1800,
+   "drive": "Propulsion",
+   "trans": "Réducteur unique (électrique)",
+   "cons": "18,6",
+   "consUnit": "kWh/100 km",
+   "zeroCent": "5,8",
+   "vmax": 221,
+   "carb": "Électrique"
+  },
+  "mx5nd": {
+   "ch": 184,
+   "nm": 205,
+   "mass": 1060,
+   "drive": "Propulsion",
+   "trans": "Manuelle",
+   "cons": "6,9",
+   "consUnit": "l/100 km",
+   "zeroCent": "6,7",
+   "vmax": 242,
+   "carb": "Essence"
+  },
+  "gr86": {
+   "ch": 235,
+   "nm": 250,
+   "mass": 1270,
+   "drive": "Propulsion",
+   "trans": "Manuelle",
+   "cons": "7,9",
+   "consUnit": "l/100 km",
+   "zeroCent": "6,4",
+   "vmax": 249,
+   "carb": "Essence"
+  },
+  "golf4": {
+   "ch": 110,
+   "nm": 235,
+   "mass": 1250,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "5,5",
+   "consUnit": "l/100 km",
+   "zeroCent": "9,9",
+   "vmax": 196,
+   "carb": "Diesel"
+  },
+  "twingo2": {
+   "ch": 75,
+   "nm": 107,
+   "mass": 960,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "5,4",
+   "consUnit": "l/100 km",
+   "zeroCent": "12,1",
+   "vmax": 172,
+   "carb": "Essence"
+  },
+  "p301": {
+   "ch": 82,
+   "nm": 118,
+   "mass": 1070,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "5,7",
+   "consUnit": "l/100 km",
+   "zeroCent": "12,1",
+   "vmax": 180,
+   "carb": "Essence"
+  },
+  "logan3": {
+   "ch": 90,
+   "nm": 140,
+   "mass": 1030,
+   "drive": "Traction",
+   "trans": "Manuelle",
+   "cons": "5,8",
+   "consUnit": "l/100 km",
+   "zeroCent": "10,5",
+   "vmax": 186,
+   "carb": "Essence"
+  },
+  "passat8": {
+   "ch": 150,
+   "nm": 340,
+   "mass": 1500,
+   "drive": "Traction",
+   "trans": "Double embrayage",
+   "cons": "6,5",
+   "consUnit": "l/100 km",
+   "zeroCent": "8,2",
+   "vmax": 221,
+   "carb": "Diesel"
+  },
+  "passat8sw": {
+   "ch": 150,
+   "nm": 340,
+   "mass": 1560,
+   "drive": "Traction",
+   "trans": "Double embrayage",
+   "cons": "6,6",
+   "consUnit": "l/100 km",
+   "zeroCent": "8,4",
+   "vmax": 221,
+   "carb": "Diesel"
+  },
+  "bmw520d": {
+   "ch": 190,
+   "nm": 400,
+   "mass": 1700,
+   "drive": "Propulsion",
+   "trans": "Automatique",
+   "cons": "7,4",
+   "consUnit": "l/100 km",
+   "zeroCent": "7,6",
+   "vmax": 239,
+   "carb": "Diesel"
+  },
+  "bmw520dt": {
+   "ch": 190,
+   "nm": 400,
+   "mass": 1780,
+   "drive": "Propulsion",
+   "trans": "Automatique",
+   "cons": "7,5",
+   "consUnit": "l/100 km",
+   "zeroCent": "7,8",
+   "vmax": 239,
+   "carb": "Diesel"
+  },
+  "classe_e": {
+   "ch": 170,
+   "nm": 400,
+   "mass": 1750,
+   "drive": "Propulsion",
+   "trans": "Automatique",
+   "cons": "7,2",
+   "consUnit": "l/100 km",
+   "zeroCent": "8,4",
+   "vmax": 230,
+   "carb": "Diesel"
+  },
+  "classe_e_break": {
+   "ch": 170,
+   "nm": 400,
+   "mass": 1800,
+   "drive": "Propulsion",
+   "trans": "Automatique",
+   "cons": "7,4",
+   "consUnit": "l/100 km",
+   "zeroCent": "8,6",
+   "vmax": 230,
+   "carb": "Diesel"
+  },
+  "serie7": {
+   "ch": 231,
+   "nm": 500,
+   "mass": 1950,
+   "drive": "Propulsion",
+   "trans": "Automatique",
+   "cons": "8,3",
+   "consUnit": "l/100 km",
+   "zeroCent": "7",
+   "vmax": 249,
+   "carb": "Diesel"
+  },
+  "classe_s": {
+   "ch": 231,
+   "nm": 500,
+   "mass": 1990,
+   "drive": "Propulsion",
+   "trans": "Automatique",
+   "cons": "8,4",
+   "consUnit": "l/100 km",
+   "zeroCent": "7,1",
+   "vmax": 249,
+   "carb": "Diesel"
+  },
+  "a8d5": {
+   "ch": 231,
+   "nm": 500,
+   "mass": 2050,
+   "drive": "4x4 (transmission intégrale)",
+   "trans": "Automatique",
+   "cons": "8,5",
+   "consUnit": "l/100 km",
+   "zeroCent": "7,3",
+   "vmax": 249,
+   "carb": "Diesel"
+  }
+ },
+ "occasion": [
+  {
+   "id": "clio4",
+   "y": 2010,
+   "km": 150000,
+   "prix": 1950
+  },
+  {
+   "id": "clio4",
+   "y": 2019,
+   "km": 42000,
+   "prix": 6750
+  },
+  {
+   "id": "clio4",
+   "y": 2024,
+   "km": 8000,
+   "prix": 14000
+  },
+  {
+   "id": "p208",
+   "y": 2010,
+   "km": 150000,
+   "prix": 1800
+  },
+  {
+   "id": "p208",
+   "y": 2019,
+   "km": 42000,
+   "prix": 6350
+  },
+  {
+   "id": "p208",
+   "y": 2024,
+   "km": 8000,
+   "prix": 13100
+  },
+  {
+   "id": "p308",
+   "y": 2010,
+   "km": 150000,
+   "prix": 2150
+  },
+  {
+   "id": "p308",
+   "y": 2019,
+   "km": 42000,
+   "prix": 7500
+  },
+  {
+   "id": "p308",
+   "y": 2024,
+   "km": 8000,
+   "prix": 15550
+  },
+  {
+   "id": "c3",
+   "y": 2010,
+   "km": 150000,
+   "prix": 1850
+  },
+  {
+   "id": "c3",
+   "y": 2019,
+   "km": 42000,
+   "prix": 6400
+  },
+  {
+   "id": "c3",
+   "y": 2024,
+   "km": 8000,
+   "prix": 13200
+  },
+  {
+   "id": "sandero",
+   "y": 2010,
+   "km": 150000,
+   "prix": 1900
+  },
+  {
+   "id": "sandero",
+   "y": 2019,
+   "km": 42000,
+   "prix": 6650
+  },
+  {
+   "id": "sandero",
+   "y": 2024,
+   "km": 8000,
+   "prix": 13750
+  },
+  {
+   "id": "megane3",
+   "y": 2010,
+   "km": 150000,
+   "prix": 2200
+  },
+  {
+   "id": "megane3",
+   "y": 2019,
+   "km": 42000,
+   "prix": 7750
+  },
+  {
+   "id": "megane3",
+   "y": 2024,
+   "km": 8000,
+   "prix": 15950
+  },
+  {
+   "id": "golf7",
+   "y": 2010,
+   "km": 150000,
+   "prix": 2150
+  },
+  {
+   "id": "golf7",
+   "y": 2019,
+   "km": 42000,
+   "prix": 7500
+  },
+  {
+   "id": "golf7",
+   "y": 2024,
+   "km": 8000,
+   "prix": 15550
+  },
+  {
+   "id": "yaris3",
+   "y": 2010,
+   "km": 150000,
+   "prix": 2000
+  },
+  {
+   "id": "yaris3",
+   "y": 2019,
+   "km": 42000,
+   "prix": 6950
+  },
+  {
+   "id": "yaris3",
+   "y": 2024,
+   "km": 8000,
+   "prix": 14350
+  },
+  {
+   "id": "fiesta7",
+   "y": 2010,
+   "km": 150000,
+   "prix": 2050
+  },
+  {
+   "id": "fiesta7",
+   "y": 2019,
+   "km": 42000,
+   "prix": 7100
+  },
+  {
+   "id": "fiesta7",
+   "y": 2024,
+   "km": 8000,
+   "prix": 14700
+  },
+  {
+   "id": "corsa6",
+   "y": 2010,
+   "km": 150000,
+   "prix": 2050
+  },
+  {
+   "id": "corsa6",
+   "y": 2019,
+   "km": 42000,
+   "prix": 7100
+  },
+  {
+   "id": "corsa6",
+   "y": 2024,
+   "km": 8000,
+   "prix": 14700
+  },
+  {
+   "id": "kangoo2",
+   "y": 2010,
+   "km": 150000,
+   "prix": 2000
+  },
+  {
+   "id": "kangoo2",
+   "y": 2019,
+   "km": 42000,
+   "prix": 7000
+  },
+  {
+   "id": "kangoo2",
+   "y": 2024,
+   "km": 8000,
+   "prix": 14400
+  },
+  {
+   "id": "partner2",
+   "y": 2010,
+   "km": 150000,
+   "prix": 2050
+  },
+  {
+   "id": "partner2",
+   "y": 2019,
+   "km": 42000,
+   "prix": 7200
+  },
+  {
+   "id": "partner2",
+   "y": 2024,
+   "km": 8000,
+   "prix": 14850
+  },
+  {
+   "id": "fiat500",
+   "y": 2010,
+   "km": 150000,
+   "prix": 1650
+  },
+  {
+   "id": "fiat500",
+   "y": 2019,
+   "km": 42000,
+   "prix": 5750
+  },
+  {
+   "id": "fiat500",
+   "y": 2024,
+   "km": 8000,
+   "prix": 11900
+  },
+  {
+   "id": "p206",
+   "y": 2010,
+   "km": 150000,
+   "prix": 1700
+  },
+  {
+   "id": "p206",
+   "y": 2019,
+   "km": 42000,
+   "prix": 5950
+  },
+  {
+   "id": "p206",
+   "y": 2024,
+   "km": 8000,
+   "prix": 12250
+  },
+  {
+   "id": "clio5",
+   "y": 2010,
+   "km": 150000,
+   "prix": 2250
+  },
+  {
+   "id": "clio5",
+   "y": 2019,
+   "km": 42000,
+   "prix": 7900
+  },
+  {
+   "id": "clio5",
+   "y": 2024,
+   "km": 8000,
+   "prix": 16300
+  },
+  {
+   "id": "captur2",
+   "y": 2010,
+   "km": 150000,
+   "prix": 2750
+  },
+  {
+   "id": "captur2",
+   "y": 2019,
+   "km": 42000,
+   "prix": 9650
+  },
+  {
+   "id": "captur2",
+   "y": 2024,
+   "km": 8000,
+   "prix": 19950
+  },
+  {
+   "id": "p3008",
+   "y": 2010,
+   "km": 150000,
+   "prix": 2700
+  },
+  {
+   "id": "p3008",
+   "y": 2019,
+   "km": 42000,
+   "prix": 9500
+  },
+  {
+   "id": "p3008",
+   "y": 2024,
+   "km": 8000,
+   "prix": 19600
+  },
+  {
+   "id": "focus4",
+   "y": 2010,
+   "km": 150000,
+   "prix": 2600
+  },
+  {
+   "id": "focus4",
+   "y": 2019,
+   "km": 42000,
+   "prix": 9100
+  },
+  {
+   "id": "focus4",
+   "y": 2024,
+   "km": 8000,
+   "prix": 18800
+  },
+  {
+   "id": "tiguan2",
+   "y": 2010,
+   "km": 150000,
+   "prix": 3000
+  },
+  {
+   "id": "tiguan2",
+   "y": 2019,
+   "km": 42000,
+   "prix": 10550
+  },
+  {
+   "id": "tiguan2",
+   "y": 2024,
+   "km": 8000,
+   "prix": 21750
+  },
+  {
+   "id": "octavia4",
+   "y": 2010,
+   "km": 150000,
+   "prix": 2900
+  },
+  {
+   "id": "octavia4",
+   "y": 2019,
+   "km": 42000,
+   "prix": 10100
+  },
+  {
+   "id": "octavia4",
+   "y": 2024,
+   "km": 8000,
+   "prix": 20900
+  },
+  {
+   "id": "duster2",
+   "y": 2010,
+   "km": 150000,
+   "prix": 2500
+  },
+  {
+   "id": "duster2",
+   "y": 2019,
+   "km": 42000,
+   "prix": 8800
+  },
+  {
+   "id": "duster2",
+   "y": 2024,
+   "km": 8000,
+   "prix": 18150
+  },
+  {
+   "id": "zoe",
+   "y": 2010,
+   "km": 150000,
+   "prix": 3650
+  },
+  {
+   "id": "zoe",
+   "y": 2019,
+   "km": 42000,
+   "prix": 12800
+  },
+  {
+   "id": "zoe",
+   "y": 2024,
+   "km": 8000,
+   "prix": 26400
+  },
+  {
+   "id": "berlingo3",
+   "y": 2010,
+   "km": 150000,
+   "prix": 2700
+  },
+  {
+   "id": "berlingo3",
+   "y": 2019,
+   "km": 42000,
+   "prix": 9500
+  },
+  {
+   "id": "berlingo3",
+   "y": 2024,
+   "km": 8000,
+   "prix": 19600
+  },
+  {
+   "id": "bmw320d",
+   "y": 2010,
+   "km": 150000,
+   "prix": 4600
+  },
+  {
+   "id": "bmw320d",
+   "y": 2019,
+   "km": 42000,
+   "prix": 15950
+  },
+  {
+   "id": "bmw320d",
+   "y": 2024,
+   "km": 8000,
+   "prix": 33000
+  },
+  {
+   "id": "c220d",
+   "y": 2010,
+   "km": 150000,
+   "prix": 4300
+  },
+  {
+   "id": "c220d",
+   "y": 2019,
+   "km": 42000,
+   "prix": 14900
+  },
+  {
+   "id": "c220d",
+   "y": 2024,
+   "km": 8000,
+   "prix": 30800
+  },
+  {
+   "id": "a4b9",
+   "y": 2010,
+   "km": 150000,
+   "prix": 4500
+  },
+  {
+   "id": "a4b9",
+   "y": 2019,
+   "km": 42000,
+   "prix": 15700
+  },
+  {
+   "id": "a4b9",
+   "y": 2024,
+   "km": 8000,
+   "prix": 32450
+  },
+  {
+   "id": "xc60",
+   "y": 2010,
+   "km": 150000,
+   "prix": 4750
+  },
+  {
+   "id": "xc60",
+   "y": 2019,
+   "km": 42000,
+   "prix": 16550
+  },
+  {
+   "id": "xc60",
+   "y": 2024,
+   "km": 8000,
+   "prix": 34200
+  },
+  {
+   "id": "a6c8",
+   "y": 2010,
+   "km": 150000,
+   "prix": 5350
+  },
+  {
+   "id": "a6c8",
+   "y": 2019,
+   "km": 42000,
+   "prix": 18600
+  },
+  {
+   "id": "a6c8",
+   "y": 2024,
+   "km": 8000,
+   "prix": 38400
+  },
+  {
+   "id": "p911",
+   "y": 2010,
+   "km": 150000,
+   "prix": 8050
+  },
+  {
+   "id": "p911",
+   "y": 2019,
+   "km": 42000,
+   "prix": 28050
+  },
+  {
+   "id": "p911",
+   "y": 2024,
+   "km": 8000,
+   "prix": 57900
+  },
+  {
+   "id": "a110",
+   "y": 2010,
+   "km": 150000,
+   "prix": 5700
+  },
+  {
+   "id": "a110",
+   "y": 2019,
+   "km": 42000,
+   "prix": 19950
+  },
+  {
+   "id": "a110",
+   "y": 2024,
+   "km": 8000,
+   "prix": 41200
+  },
+  {
+   "id": "rs3",
+   "y": 2010,
+   "km": 150000,
+   "prix": 8350
+  },
+  {
+   "id": "rs3",
+   "y": 2019,
+   "km": 42000,
+   "prix": 29050
+  },
+  {
+   "id": "rs3",
+   "y": 2024,
+   "km": 8000,
+   "prix": 60000
+  },
+  {
+   "id": "m3g80",
+   "y": 2010,
+   "km": 150000,
+   "prix": 9650
+  },
+  {
+   "id": "m3g80",
+   "y": 2019,
+   "km": 42000,
+   "prix": 33700
+  },
+  {
+   "id": "m3g80",
+   "y": 2024,
+   "km": 8000,
+   "prix": 69600
+  },
+  {
+   "id": "meganers",
+   "y": 2010,
+   "km": 150000,
+   "prix": 6150
+  },
+  {
+   "id": "meganers",
+   "y": 2019,
+   "km": 42000,
+   "prix": 21350
+  },
+  {
+   "id": "meganers",
+   "y": 2024,
+   "km": 8000,
+   "prix": 44100
+  },
+  {
+   "id": "golfgti",
+   "y": 2010,
+   "km": 150000,
+   "prix": 5800
+  },
+  {
+   "id": "golfgti",
+   "y": 2019,
+   "km": 42000,
+   "prix": 20250
+  },
+  {
+   "id": "golfgti",
+   "y": 2024,
+   "km": 8000,
+   "prix": 41850
+  },
+  {
+   "id": "mustang",
+   "y": 2010,
+   "km": 150000,
+   "prix": 9200
+  },
+  {
+   "id": "mustang",
+   "y": 2019,
+   "km": 42000,
+   "prix": 32050
+  },
+  {
+   "id": "mustang",
+   "y": 2024,
+   "km": 8000,
+   "prix": 66200
+  },
+  {
+   "id": "cayman",
+   "y": 2010,
+   "km": 150000,
+   "prix": 6650
+  },
+  {
+   "id": "cayman",
+   "y": 2019,
+   "km": 42000,
+   "prix": 23100
+  },
+  {
+   "id": "cayman",
+   "y": 2024,
+   "km": 8000,
+   "prix": 47750
+  },
+  {
+   "id": "gryaris",
+   "y": 2010,
+   "km": 150000,
+   "prix": 6000
+  },
+  {
+   "id": "gryaris",
+   "y": 2019,
+   "km": 42000,
+   "prix": 20900
+  },
+  {
+   "id": "gryaris",
+   "y": 2024,
+   "km": 8000,
+   "prix": 43150
+  },
+  {
+   "id": "huracan",
+   "y": 2010,
+   "km": 150000,
+   "prix": 25150
+  },
+  {
+   "id": "huracan",
+   "y": 2019,
+   "km": 42000,
+   "prix": 87650
+  },
+  {
+   "id": "huracan",
+   "y": 2024,
+   "km": 8000,
+   "prix": 181000
+  },
+  {
+   "id": "c1",
+   "y": 2010,
+   "km": 150000,
+   "prix": 1650
+  },
+  {
+   "id": "c1",
+   "y": 2019,
+   "km": 42000,
+   "prix": 5800
+  },
+  {
+   "id": "c1",
+   "y": 2024,
+   "km": 8000,
+   "prix": 12000
+  },
+  {
+   "id": "spring",
+   "y": 2010,
+   "km": 150000,
+   "prix": 2350
+  },
+  {
+   "id": "spring",
+   "y": 2019,
+   "km": 42000,
+   "prix": 8100
+  },
+  {
+   "id": "spring",
+   "y": 2024,
+   "km": 8000,
+   "prix": 16750
+  },
+  {
+   "id": "fabia4",
+   "y": 2010,
+   "km": 150000,
+   "prix": 2000
+  },
+  {
+   "id": "fabia4",
+   "y": 2019,
+   "km": 42000,
+   "prix": 6950
+  },
+  {
+   "id": "fabia4",
+   "y": 2024,
+   "km": 8000,
+   "prix": 14350
+  },
+  {
+   "id": "jogger",
+   "y": 2010,
+   "km": 150000,
+   "prix": 2050
+  },
+  {
+   "id": "jogger",
+   "y": 2019,
+   "km": 42000,
+   "prix": 7200
+  },
+  {
+   "id": "jogger",
+   "y": 2024,
+   "km": 8000,
+   "prix": 14850
+  },
+  {
+   "id": "polo6",
+   "y": 2010,
+   "km": 150000,
+   "prix": 2250
+  },
+  {
+   "id": "polo6",
+   "y": 2019,
+   "km": 42000,
+   "prix": 7800
+  },
+  {
+   "id": "polo6",
+   "y": 2024,
+   "km": 8000,
+   "prix": 16150
+  },
+  {
+   "id": "p2008",
+   "y": 2010,
+   "km": 150000,
+   "prix": 2450
+  },
+  {
+   "id": "p2008",
+   "y": 2019,
+   "km": 42000,
+   "prix": 8550
+  },
+  {
+   "id": "p2008",
+   "y": 2024,
+   "km": 8000,
+   "prix": 17600
+  },
+  {
+   "id": "qashqai3",
+   "y": 2010,
+   "km": 150000,
+   "prix": 2850
+  },
+  {
+   "id": "qashqai3",
+   "y": 2019,
+   "km": 42000,
+   "prix": 9850
+  },
+  {
+   "id": "qashqai3",
+   "y": 2024,
+   "km": 8000,
+   "prix": 20350
+  },
+  {
+   "id": "e208",
+   "y": 2010,
+   "km": 150000,
+   "prix": 3700
+  },
+  {
+   "id": "e208",
+   "y": 2019,
+   "km": 42000,
+   "prix": 12850
+  },
+  {
+   "id": "e208",
+   "y": 2024,
+   "km": 8000,
+   "prix": 26500
+  },
+  {
+   "id": "p508",
+   "y": 2010,
+   "km": 150000,
+   "prix": 2750
+  },
+  {
+   "id": "p508",
+   "y": 2019,
+   "km": 42000,
+   "prix": 9550
+  },
+  {
+   "id": "p508",
+   "y": 2024,
+   "km": 8000,
+   "prix": 19750
+  },
+  {
+   "id": "trafic3",
+   "y": 2010,
+   "km": 150000,
+   "prix": 4450
+  },
+  {
+   "id": "trafic3",
+   "y": 2019,
+   "km": 42000,
+   "prix": 15450
+  },
+  {
+   "id": "trafic3",
+   "y": 2024,
+   "km": 8000,
+   "prix": 31950
+  },
+  {
+   "id": "classea",
+   "y": 2010,
+   "km": 150000,
+   "prix": 4100
+  },
+  {
+   "id": "classea",
+   "y": 2019,
+   "km": 42000,
+   "prix": 14350
+  },
+  {
+   "id": "classea",
+   "y": 2024,
+   "km": 8000,
+   "prix": 29600
+  },
+  {
+   "id": "a3_8y",
+   "y": 2010,
+   "km": 150000,
+   "prix": 3900
+  },
+  {
+   "id": "a3_8y",
+   "y": 2019,
+   "km": 42000,
+   "prix": 13650
+  },
+  {
+   "id": "a3_8y",
+   "y": 2024,
+   "km": 8000,
+   "prix": 28150
+  },
+  {
+   "id": "model3",
+   "y": 2010,
+   "km": 150000,
+   "prix": 6900
+  },
+  {
+   "id": "model3",
+   "y": 2019,
+   "km": 42000,
+   "prix": 23950
+  },
+  {
+   "id": "model3",
+   "y": 2024,
+   "km": 8000,
+   "prix": 49450
+  },
+  {
+   "id": "mx5nd",
+   "y": 2010,
+   "km": 150000,
+   "prix": 4650
+  },
+  {
+   "id": "mx5nd",
+   "y": 2019,
+   "km": 42000,
+   "prix": 16200
+  },
+  {
+   "id": "mx5nd",
+   "y": 2024,
+   "km": 8000,
+   "prix": 33500
+  },
+  {
+   "id": "gr86",
+   "y": 2010,
+   "km": 150000,
+   "prix": 5600
+  },
+  {
+   "id": "gr86",
+   "y": 2019,
+   "km": 42000,
+   "prix": 19500
+  },
+  {
+   "id": "gr86",
+   "y": 2024,
+   "km": 8000,
+   "prix": 40250
+  },
+  {
+   "id": "golf4",
+   "y": 2010,
+   "km": 150000,
+   "prix": 2200
+  },
+  {
+   "id": "golf4",
+   "y": 2019,
+   "km": 42000,
+   "prix": 7650
+  },
+  {
+   "id": "golf4",
+   "y": 2024,
+   "km": 8000,
+   "prix": 15800
+  },
+  {
+   "id": "twingo2",
+   "y": 2010,
+   "km": 150000,
+   "prix": 1750
+  },
+  {
+   "id": "twingo2",
+   "y": 2019,
+   "km": 42000,
+   "prix": 6100
+  },
+  {
+   "id": "twingo2",
+   "y": 2024,
+   "km": 8000,
+   "prix": 12600
+  },
+  {
+   "id": "p301",
+   "y": 2010,
+   "km": 150000,
+   "prix": 1850
+  },
+  {
+   "id": "p301",
+   "y": 2019,
+   "km": 42000,
+   "prix": 6500
+  },
+  {
+   "id": "p301",
+   "y": 2024,
+   "km": 8000,
+   "prix": 13400
+  },
+  {
+   "id": "logan3",
+   "y": 2010,
+   "km": 150000,
+   "prix": 1900
+  },
+  {
+   "id": "logan3",
+   "y": 2019,
+   "km": 42000,
+   "prix": 6700
+  },
+  {
+   "id": "logan3",
+   "y": 2024,
+   "km": 8000,
+   "prix": 13800
+  },
+  {
+   "id": "passat8",
+   "y": 2010,
+   "km": 150000,
+   "prix": 3000
+  },
+  {
+   "id": "passat8",
+   "y": 2019,
+   "km": 42000,
+   "prix": 10350
+  },
+  {
+   "id": "passat8",
+   "y": 2024,
+   "km": 8000,
+   "prix": 21400
+  },
+  {
+   "id": "passat8sw",
+   "y": 2010,
+   "km": 150000,
+   "prix": 3000
+  },
+  {
+   "id": "passat8sw",
+   "y": 2019,
+   "km": 42000,
+   "prix": 10450
+  },
+  {
+   "id": "passat8sw",
+   "y": 2024,
+   "km": 8000,
+   "prix": 21600
+  },
+  {
+   "id": "bmw520d",
+   "y": 2010,
+   "km": 150000,
+   "prix": 4700
+  },
+  {
+   "id": "bmw520d",
+   "y": 2019,
+   "km": 42000,
+   "prix": 16350
+  },
+  {
+   "id": "bmw520d",
+   "y": 2024,
+   "km": 8000,
+   "prix": 33750
+  },
+  {
+   "id": "bmw520dt",
+   "y": 2010,
+   "km": 150000,
+   "prix": 4750
+  },
+  {
+   "id": "bmw520dt",
+   "y": 2019,
+   "km": 42000,
+   "prix": 16500
+  },
+  {
+   "id": "bmw520dt",
+   "y": 2024,
+   "km": 8000,
+   "prix": 34100
+  },
+  {
+   "id": "classe_e",
+   "y": 2010,
+   "km": 150000,
+   "prix": 4450
+  },
+  {
+   "id": "classe_e",
+   "y": 2019,
+   "km": 42000,
+   "prix": 15500
+  },
+  {
+   "id": "classe_e",
+   "y": 2024,
+   "km": 8000,
+   "prix": 32050
+  },
+  {
+   "id": "classe_e_break",
+   "y": 2010,
+   "km": 150000,
+   "prix": 4500
+  },
+  {
+   "id": "classe_e_break",
+   "y": 2019,
+   "km": 42000,
+   "prix": 15600
+  },
+  {
+   "id": "classe_e_break",
+   "y": 2024,
+   "km": 8000,
+   "prix": 32200
+  },
+  {
+   "id": "serie7",
+   "y": 2010,
+   "km": 150000,
+   "prix": 7850
+  },
+  {
+   "id": "serie7",
+   "y": 2019,
+   "km": 42000,
+   "prix": 27350
+  },
+  {
+   "id": "serie7",
+   "y": 2024,
+   "km": 8000,
+   "prix": 56450
+  },
+  {
+   "id": "classe_s",
+   "y": 2010,
+   "km": 150000,
+   "prix": 7900
+  },
+  {
+   "id": "classe_s",
+   "y": 2019,
+   "km": 42000,
+   "prix": 27500
+  },
+  {
+   "id": "classe_s",
+   "y": 2024,
+   "km": 8000,
+   "prix": 56800
+  },
+  {
+   "id": "a8d5",
+   "y": 2010,
+   "km": 150000,
+   "prix": 7950
+  },
+  {
+   "id": "a8d5",
+   "y": 2019,
+   "km": 42000,
+   "prix": 27650
+  },
+  {
+   "id": "a8d5",
+   "y": 2024,
+   "km": 8000,
+   "prix": 57150
+  }
+ ],
+ "catalogues": {
+  "concess": [
+   [
+    "fiat500",
+    13800
+   ],
+   [
+    "c1",
+    13900
+   ],
+   [
+    "c3",
+    15300
+   ],
+   [
+    "p301",
+    15500
+   ],
+   [
+    "logan3",
+    16000
+   ],
+   [
+    "fabia4",
+    16600
+   ],
+   [
+    "fiesta7",
+    17000
+   ],
+   [
+    "corsa6",
+    17000
+   ],
+   [
+    "jogger",
+    17200
+   ],
+   [
+    "polo6",
+    18700
+   ],
+   [
+    "clio5",
+    18900
+   ],
+   [
+    "spring",
+    19400
+   ],
+   [
+    "p2008",
+    20400
+   ],
+   [
+    "duster2",
+    21000
+   ],
+   [
+    "focus4",
+    21800
+   ],
+   [
+    "p3008",
+    22700
+   ],
+   [
+    "berlingo3",
+    22700
+   ],
+   [
+    "p508",
+    22900
+   ],
+   [
+    "captur2",
+    23100
+   ],
+   [
+    "qashqai3",
+    23600
+   ],
+   [
+    "octavia4",
+    24200
+   ],
+   [
+    "passat8",
+    24800
+   ],
+   [
+    "passat8sw",
+    25000
+   ],
+   [
+    "tiguan2",
+    25200
+   ],
+   [
+    "zoe",
+    30600
+   ],
+   [
+    "e208",
+    30700
+   ],
+   [
+    "a3_8y",
+    32600
+   ],
+   [
+    "classea",
+    34300
+   ],
+   [
+    "trafic3",
+    37000
+   ],
+   [
+    "classe_e",
+    37100
+   ],
+   [
+    "classe_e_break",
+    37300
+   ],
+   [
+    "a4b9",
+    37600
+   ],
+   [
+    "bmw320d",
+    38200
+   ],
+   [
+    "mx5nd",
+    38800
+   ],
+   [
+    "bmw520d",
+    39100
+   ],
+   [
+    "bmw520dt",
+    39500
+   ],
+   [
+    "xc60",
+    39600
+   ],
+   [
+    "a6c8",
+    44500
+   ],
+   [
+    "gr86",
+    46600
+   ],
+   [
+    "a110",
+    47700
+   ],
+   [
+    "gryaris",
+    50000
+   ],
+   [
+    "cayman",
+    55300
+   ],
+   [
+    "model3",
+    57300
+   ],
+   [
+    "serie7",
+    65400
+   ],
+   [
+    "a8d5",
+    66200
+   ],
+   [
+    "p911",
+    67100
+   ],
+   [
+    "rs3",
+    69500
+   ],
+   [
+    "mustang",
+    76700
+   ],
+   [
+    "m3g80",
+    80600
+   ]
+  ],
+  "concess_rd": [
+   [
+    "logan3",
+    16000
+   ],
+   [
+    "jogger",
+    17200
+   ],
+   [
+    "clio5",
+    18900
+   ],
+   [
+    "spring",
+    19400
+   ],
+   [
+    "duster2",
+    21000
+   ],
+   [
+    "captur2",
+    23100
+   ],
+   [
+    "zoe",
+    30600
+   ],
+   [
+    "trafic3",
+    37000
+   ]
+  ],
+  "concess_pc": [
+   [
+    "c1",
+    13900
+   ],
+   [
+    "c3",
+    15300
+   ],
+   [
+    "p301",
+    15500
+   ],
+   [
+    "p2008",
+    20400
+   ],
+   [
+    "p3008",
+    22700
+   ],
+   [
+    "berlingo3",
+    22700
+   ],
+   [
+    "p508",
+    22900
+   ],
+   [
+    "e208",
+    30700
+   ]
+  ],
+  "concess2": [
+   [
+    "polo6",
+    18700
+   ],
+   [
+    "passat8",
+    24800
+   ],
+   [
+    "passat8sw",
+    25000
+   ],
+   [
+    "tiguan2",
+    25200
+   ],
+   [
+    "a3_8y",
+    32600
+   ],
+   [
+    "a4b9",
+    37600
+   ],
+   [
+    "a6c8",
+    44500
+   ],
+   [
+    "a8d5",
+    66200
+   ],
+   [
+    "rs3",
+    69500
+   ]
+  ],
+  "concess_bm": [
+   [
+    "classea",
+    34300
+   ],
+   [
+    "classe_e",
+    37100
+   ],
+   [
+    "classe_e_break",
+    37300
+   ],
+   [
+    "bmw320d",
+    38200
+   ],
+   [
+    "bmw520d",
+    39100
+   ],
+   [
+    "bmw520dt",
+    39500
+   ],
+   [
+    "serie7",
+    65400
+   ],
+   [
+    "m3g80",
+    80600
+   ]
+  ],
+  "concess_val": [],
+  "concess_sp": [
+   [
+    "a110",
+    47700
+   ],
+   [
+    "cayman",
+    55300
+   ],
+   [
+    "p911",
+    67100
+   ]
+  ]
+ },
+ "stocks": [
+  {
+   "jour": 1,
+   "c": "concess",
+   "sold": [],
+   "l": [
+    {
+     "id": "occ0",
+     "model": "p208",
+     "year": 2015,
+     "km": 159000,
+     "color": 12593706,
+     "prix": 2650,
+     "slot": 0
+    },
+    {
+     "id": "occ1",
+     "model": "fiat500",
+     "year": 2024,
+     "km": 13000,
+     "color": 8028040,
+     "prix": 11750,
+     "slot": 1
+    },
+    {
+     "id": "occ2",
+     "model": "p206",
+     "year": 2004,
+     "km": 297500,
+     "color": 2106408,
+     "prix": 1700,
+     "slot": 2
+    },
+    {
+     "id": "occ3",
+     "model": "polo6",
+     "year": 2021,
+     "km": 44000,
+     "color": 14196768,
+     "prix": 10050,
+     "slot": 3
+    },
+    {
+     "id": "occ4",
+     "model": "c3",
+     "year": 2020,
+     "km": 89500,
+     "color": 6957658,
+     "prix": 6350,
+     "slot": -1
+    },
+    {
+     "id": "occ5",
+     "model": "berlingo3",
+     "year": 2022,
+     "km": 31000,
+     "color": 2771594,
+     "prix": 14350,
+     "slot": -1
+    },
+    {
+     "id": "occ6",
+     "model": "gr86",
+     "year": 2022,
+     "km": 47500,
+     "color": 2771594,
+     "prix": 28150,
+     "slot": -1
+    },
+    {
+     "id": "occ7",
+     "model": "rs3",
+     "year": 2024,
+     "km": 17000,
+     "color": 3832394,
+     "prix": 58700,
+     "slot": -1
+    }
+   ]
+  },
+  {
+   "jour": 1,
+   "c": "concess_rd",
+   "sold": [],
+   "l": [
+    {
+     "id": "concess_rd-0",
+     "model": "trafic3",
+     "year": 2018,
+     "km": 102500,
+     "color": 12593706,
+     "prix": 11450,
+     "slot": 0
+    },
+    {
+     "id": "concess_rd-1",
+     "model": "trafic3",
+     "year": 2018,
+     "km": 118500,
+     "color": 3832394,
+     "prix": 10850,
+     "slot": 1
+    },
+    {
+     "id": "concess_rd-2",
+     "model": "spring",
+     "year": 2021,
+     "km": 54000,
+     "color": 2771594,
+     "prix": 10150,
+     "slot": 2
+    },
+    {
+     "id": "concess_rd-3",
+     "model": "kangoo2",
+     "year": 2019,
+     "km": 60500,
+     "color": 14737632,
+     "prix": 6650,
+     "slot": 3
+    },
+    {
+     "id": "concess_rd-4",
+     "model": "zoe",
+     "year": 2022,
+     "km": 35500,
+     "color": 14196768,
+     "prix": 19100,
+     "slot": 4
+    },
+    {
+     "id": "concess_rd-5",
+     "model": "logan3",
+     "year": 2022,
+     "km": 55500,
+     "color": 2106408,
+     "prix": 9450,
+     "slot": -1
+    },
+    {
+     "id": "concess_rd-6",
+     "model": "duster2",
+     "year": 2019,
+     "km": 106000,
+     "color": 2771594,
+     "prix": 7300,
+     "slot": -1
+    },
+    {
+     "id": "concess_rd-7",
+     "model": "logan3",
+     "year": 2023,
+     "km": 32500,
+     "color": 8028040,
+     "prix": 11450,
+     "slot": -1
+    }
+   ]
+  },
+  {
+   "jour": 1,
+   "c": "concess_pc",
+   "sold": [],
+   "l": [
+    {
+     "id": "concess_pc-0",
+     "model": "p3008",
+     "year": 2023,
+     "km": 37500,
+     "color": 12593706,
+     "prix": 16000,
+     "slot": 0
+    },
+    {
+     "id": "concess_pc-1",
+     "model": "c3",
+     "year": 2020,
+     "km": 63500,
+     "color": 12593706,
+     "prix": 6850,
+     "slot": 1
+    },
+    {
+     "id": "concess_pc-2",
+     "model": "p308",
+     "year": 2021,
+     "km": 72000,
+     "color": 14737632,
+     "prix": 8950,
+     "slot": 2
+    },
+    {
+     "id": "concess_pc-3",
+     "model": "p208",
+     "year": 2018,
+     "km": 68500,
+     "color": 9080728,
+     "prix": 5200,
+     "slot": 3
+    },
+    {
+     "id": "concess_pc-4",
+     "model": "p208",
+     "year": 2019,
+     "km": 76500,
+     "color": 12593706,
+     "prix": 5750,
+     "slot": 4
+    },
+    {
+     "id": "concess_pc-5",
+     "model": "berlingo3",
+     "year": 2022,
+     "km": 45500,
+     "color": 2106408,
+     "prix": 13800,
+     "slot": -1
+    },
+    {
+     "id": "concess_pc-6",
+     "model": "p308",
+     "year": 2020,
+     "km": 93000,
+     "color": 6957658,
+     "prix": 7400,
+     "slot": -1
+    },
+    {
+     "id": "concess_pc-7",
+     "model": "p208",
+     "year": 2018,
+     "km": 117500,
+     "color": 14196768,
+     "prix": 4450,
+     "slot": -1
+    }
+   ]
+  },
+  {
+   "jour": 1,
+   "c": "concess2",
+   "sold": [],
+   "l": [
+    {
+     "id": "concess2-0",
+     "model": "polo6",
+     "year": 2024,
+     "km": 16500,
+     "color": 12593706,
+     "prix": 15800,
+     "slot": 0
+    },
+    {
+     "id": "concess2-1",
+     "model": "passat8sw",
+     "year": 2019,
+     "km": 63000,
+     "color": 8028040,
+     "prix": 9850,
+     "slot": 1
+    },
+    {
+     "id": "concess2-2",
+     "model": "passat8",
+     "year": 2021,
+     "km": 44500,
+     "color": 13948112,
+     "prix": 13300,
+     "slot": 2
+    },
+    {
+     "id": "concess2-3",
+     "model": "passat8sw",
+     "year": 2019,
+     "km": 84000,
+     "color": 13948112,
+     "prix": 9300,
+     "slot": 3
+    },
+    {
+     "id": "concess2-4",
+     "model": "a4b9",
+     "year": 2019,
+     "km": 56500,
+     "color": 14737632,
+     "prix": 15100,
+     "slot": 4
+    },
+    {
+     "id": "concess2-5",
+     "model": "a6c8",
+     "year": 2018,
+     "km": 116000,
+     "color": 14196768,
+     "prix": 13150,
+     "slot": -1
+    },
+    {
+     "id": "concess2-6",
+     "model": "a3_8y",
+     "year": 2024,
+     "km": 18000,
+     "color": 13948112,
+     "prix": 27450,
+     "slot": -1
+    },
+    {
+     "id": "concess2-7",
+     "model": "a3_8y",
+     "year": 2023,
+     "km": 26500,
+     "color": 12593706,
+     "prix": 23650,
+     "slot": -1
+    }
+   ]
+  },
+  {
+   "jour": 1,
+   "c": "concess_bm",
+   "sold": [],
+   "l": [
+    {
+     "id": "concess_bm-0",
+     "model": "c220d",
+     "year": 2020,
+     "km": 76000,
+     "color": 9080728,
+     "prix": 15450,
+     "slot": 0
+    },
+    {
+     "id": "concess_bm-1",
+     "model": "serie7",
+     "year": 2021,
+     "km": 46500,
+     "color": 13948112,
+     "prix": 34900,
+     "slot": 1
+    },
+    {
+     "id": "concess_bm-2",
+     "model": "bmw520dt",
+     "year": 2023,
+     "km": 36500,
+     "color": 14737632,
+     "prix": 27950,
+     "slot": 2
+    },
+    {
+     "id": "concess_bm-3",
+     "model": "classe_e",
+     "year": 2021,
+     "km": 48500,
+     "color": 13948112,
+     "prix": 19700,
+     "slot": 3
+    },
+    {
+     "id": "concess_bm-4",
+     "model": "bmw520dt",
+     "year": 2023,
+     "km": 26000,
+     "color": 13948112,
+     "prix": 28700,
+     "slot": 4
+    },
+    {
+     "id": "concess_bm-5",
+     "model": "bmw520d",
+     "year": 2022,
+     "km": 46000,
+     "color": 6957658,
+     "prix": 23750,
+     "slot": -1
+    },
+    {
+     "id": "concess_bm-6",
+     "model": "classe_e_break",
+     "year": 2023,
+     "km": 28500,
+     "color": 8028040,
+     "prix": 26950,
+     "slot": -1
+    },
+    {
+     "id": "concess_bm-7",
+     "model": "m3g80",
+     "year": 2023,
+     "km": 30500,
+     "color": 8028040,
+     "prix": 57900,
+     "slot": -1
+    }
+   ]
+  },
+  {
+   "jour": 1,
+   "c": "concess_val",
+   "sold": [],
+   "l": [
+    {
+     "id": "concess_val-0",
+     "model": "a4b9",
+     "year": 2016,
+     "km": 198000,
+     "color": 13948112,
+     "prix": 6300,
+     "slot": 0
+    },
+    {
+     "id": "concess_val-1",
+     "model": "trafic3",
+     "year": 2016,
+     "km": 172500,
+     "color": 9080728,
+     "prix": 6900,
+     "slot": 1
+    },
+    {
+     "id": "concess_val-2",
+     "model": "kangoo2",
+     "year": 2015,
+     "km": 204500,
+     "color": 2771594,
+     "prix": 2400,
+     "slot": 2
+    },
+    {
+     "id": "concess_val-3",
+     "model": "clio4",
+     "year": 2015,
+     "km": 192000,
+     "color": 3832394,
+     "prix": 2450,
+     "slot": 3
+    },
+    {
+     "id": "concess_val-4",
+     "model": "partner2",
+     "year": 2012,
+     "km": 242500,
+     "color": 13948112,
+     "prix": 2050,
+     "slot": 4
+    },
+    {
+     "id": "concess_val-5",
+     "model": "p3008",
+     "year": 2016,
+     "km": 144500,
+     "color": 12593706,
+     "prix": 4700,
+     "slot": 5
+    },
+    {
+     "id": "concess_val-6",
+     "model": "p208",
+     "year": 2015,
+     "km": 140000,
+     "color": 6957658,
+     "prix": 2800,
+     "slot": 6
+    },
+    {
+     "id": "concess_val-7",
+     "model": "passat8sw",
+     "year": 2016,
+     "km": 207500,
+     "color": 8028040,
+     "prix": 4000,
+     "slot": -1
+    },
+    {
+     "id": "concess_val-8",
+     "model": "partner2",
+     "year": 2010,
+     "km": 331000,
+     "color": 13948112,
+     "prix": 2050,
+     "slot": -1
+    }
+   ]
+  },
+  {
+   "jour": 1,
+   "c": "concess_sp",
+   "sold": [],
+   "l": [
+    {
+     "id": "concess_sp-0",
+     "model": "a110",
+     "year": 2024,
+     "km": 17000,
+     "color": 12593706,
+     "prix": 40300,
+     "slot": 0
+    },
+    {
+     "id": "concess_sp-1",
+     "model": "cayman",
+     "year": 2019,
+     "km": 86000,
+     "color": 3832394,
+     "prix": 20400,
+     "slot": 1
+    },
+    {
+     "id": "concess_sp-2",
+     "model": "a110",
+     "year": 2018,
+     "km": 72500,
+     "color": 6957658,
+     "prix": 16150,
+     "slot": 2
+    },
+    {
+     "id": "concess_sp-3",
+     "model": "cayman",
+     "year": 2023,
+     "km": 32000,
+     "color": 3832394,
+     "prix": 39550,
+     "slot": 3
+    },
+    {
+     "id": "concess_sp-4",
+     "model": "a110",
+     "year": 2019,
+     "km": 92000,
+     "color": 3832394,
+     "prix": 17300,
+     "slot": -1
+    },
+    {
+     "id": "concess_sp-5",
+     "model": "a110",
+     "year": 2022,
+     "km": 37000,
+     "color": 14196768,
+     "prix": 29650,
+     "slot": -1
+    }
+   ]
+  },
+  {
+   "jour": 2,
+   "c": "concess",
+   "sold": [],
+   "l": [
+    {
+     "id": "occ2",
+     "model": "p206",
+     "year": 2004,
+     "km": 297500,
+     "color": 2106408,
+     "prix": 1700,
+     "slot": 2
+    },
+    {
+     "id": "occ3",
+     "model": "polo6",
+     "year": 2021,
+     "km": 44000,
+     "color": 14196768,
+     "prix": 10050,
+     "slot": 3
+    },
+    {
+     "id": "occ4",
+     "model": "c3",
+     "year": 2020,
+     "km": 89500,
+     "color": 6957658,
+     "prix": 6350,
+     "slot": -1
+    },
+    {
+     "id": "occ5",
+     "model": "berlingo3",
+     "year": 2022,
+     "km": 31000,
+     "color": 2771594,
+     "prix": 14350,
+     "slot": -1
+    },
+    {
+     "id": "occ6",
+     "model": "gr86",
+     "year": 2022,
+     "km": 47500,
+     "color": 2771594,
+     "prix": 28150,
+     "slot": -1
+    },
+    {
+     "id": "occ7",
+     "model": "rs3",
+     "year": 2024,
+     "km": 17000,
+     "color": 3832394,
+     "prix": 58700,
+     "slot": -1
+    },
+    {
+     "id": "occ8",
+     "model": "huracan",
+     "year": 2017,
+     "km": 141500,
+     "color": 6957658,
+     "prix": 50000,
+     "slot": 0
+    },
+    {
+     "id": "occ9",
+     "model": "yaris3",
+     "year": 2013,
+     "km": 123000,
+     "color": 14196768,
+     "prix": 2550,
+     "slot": 1
+    }
+   ]
+  },
+  {
+   "jour": 2,
+   "c": "concess_rd",
+   "sold": [],
+   "l": [
+    {
+     "id": "concess_rd-2",
+     "model": "spring",
+     "year": 2021,
+     "km": 54000,
+     "color": 2771594,
+     "prix": 10150,
+     "slot": 2
+    },
+    {
+     "id": "concess_rd-3",
+     "model": "kangoo2",
+     "year": 2019,
+     "km": 60500,
+     "color": 14737632,
+     "prix": 6650,
+     "slot": 3
+    },
+    {
+     "id": "concess_rd-4",
+     "model": "zoe",
+     "year": 2022,
+     "km": 35500,
+     "color": 14196768,
+     "prix": 19100,
+     "slot": 4
+    },
+    {
+     "id": "concess_rd-5",
+     "model": "logan3",
+     "year": 2022,
+     "km": 55500,
+     "color": 2106408,
+     "prix": 9450,
+     "slot": -1
+    },
+    {
+     "id": "concess_rd-6",
+     "model": "duster2",
+     "year": 2019,
+     "km": 106000,
+     "color": 2771594,
+     "prix": 7300,
+     "slot": -1
+    },
+    {
+     "id": "concess_rd-7",
+     "model": "logan3",
+     "year": 2023,
+     "km": 32500,
+     "color": 8028040,
+     "prix": 11450,
+     "slot": -1
+    },
+    {
+     "id": "concess_rd-8",
+     "model": "sandero",
+     "year": 2018,
+     "km": 103500,
+     "color": 2106408,
+     "prix": 4900,
+     "slot": 0
+    },
+    {
+     "id": "concess_rd-9",
+     "model": "trafic3",
+     "year": 2023,
+     "km": 27500,
+     "color": 14196768,
+     "prix": 26800,
+     "slot": 1
+    }
+   ]
+  },
+  {
+   "jour": 2,
+   "c": "concess_pc",
+   "sold": [],
+   "l": [
+    {
+     "id": "concess_pc-2",
+     "model": "p308",
+     "year": 2021,
+     "km": 72000,
+     "color": 14737632,
+     "prix": 8950,
+     "slot": 2
+    },
+    {
+     "id": "concess_pc-3",
+     "model": "p208",
+     "year": 2018,
+     "km": 68500,
+     "color": 9080728,
+     "prix": 5200,
+     "slot": 3
+    },
+    {
+     "id": "concess_pc-4",
+     "model": "p208",
+     "year": 2019,
+     "km": 76500,
+     "color": 12593706,
+     "prix": 5750,
+     "slot": 4
+    },
+    {
+     "id": "concess_pc-5",
+     "model": "berlingo3",
+     "year": 2022,
+     "km": 45500,
+     "color": 2106408,
+     "prix": 13800,
+     "slot": -1
+    },
+    {
+     "id": "concess_pc-6",
+     "model": "p308",
+     "year": 2020,
+     "km": 93000,
+     "color": 6957658,
+     "prix": 7400,
+     "slot": -1
+    },
+    {
+     "id": "concess_pc-7",
+     "model": "p208",
+     "year": 2018,
+     "km": 117500,
+     "color": 14196768,
+     "prix": 4450,
+     "slot": -1
+    },
+    {
+     "id": "concess_pc-8",
+     "model": "p308",
+     "year": 2021,
+     "km": 58500,
+     "color": 2771594,
+     "prix": 9300,
+     "slot": 0
+    },
+    {
+     "id": "concess_pc-9",
+     "model": "partner2",
+     "year": 2018,
+     "km": 122000,
+     "color": 3832394,
+     "prix": 5000,
+     "slot": 1
+    }
+   ]
+  },
+  {
+   "jour": 2,
+   "c": "concess2",
+   "sold": [],
+   "l": [
+    {
+     "id": "concess2-2",
+     "model": "passat8",
+     "year": 2021,
+     "km": 44500,
+     "color": 13948112,
+     "prix": 13300,
+     "slot": 2
+    },
+    {
+     "id": "concess2-3",
+     "model": "passat8sw",
+     "year": 2019,
+     "km": 84000,
+     "color": 13948112,
+     "prix": 9300,
+     "slot": 3
+    },
+    {
+     "id": "concess2-4",
+     "model": "a4b9",
+     "year": 2019,
+     "km": 56500,
+     "color": 14737632,
+     "prix": 15100,
+     "slot": 4
+    },
+    {
+     "id": "concess2-5",
+     "model": "a6c8",
+     "year": 2018,
+     "km": 116000,
+     "color": 14196768,
+     "prix": 13150,
+     "slot": -1
+    },
+    {
+     "id": "concess2-6",
+     "model": "a3_8y",
+     "year": 2024,
+     "km": 18000,
+     "color": 13948112,
+     "prix": 27450,
+     "slot": -1
+    },
+    {
+     "id": "concess2-7",
+     "model": "a3_8y",
+     "year": 2023,
+     "km": 26500,
+     "color": 12593706,
+     "prix": 23650,
+     "slot": -1
+    },
+    {
+     "id": "concess2-8",
+     "model": "a6c8",
+     "year": 2022,
+     "km": 51000,
+     "color": 14196768,
+     "prix": 26650,
+     "slot": 0
+    },
+    {
+     "id": "concess2-9",
+     "model": "a3_8y",
+     "year": 2021,
+     "km": 41000,
+     "color": 3832394,
+     "prix": 17650,
+     "slot": 1
+    }
+   ]
+  },
+  {
+   "jour": 2,
+   "c": "concess_bm",
+   "sold": [],
+   "l": [
+    {
+     "id": "concess_bm-2",
+     "model": "bmw520dt",
+     "year": 2023,
+     "km": 36500,
+     "color": 14737632,
+     "prix": 27950,
+     "slot": 2
+    },
+    {
+     "id": "concess_bm-3",
+     "model": "classe_e",
+     "year": 2021,
+     "km": 48500,
+     "color": 13948112,
+     "prix": 19700,
+     "slot": 3
+    },
+    {
+     "id": "concess_bm-4",
+     "model": "bmw520dt",
+     "year": 2023,
+     "km": 26000,
+     "color": 13948112,
+     "prix": 28700,
+     "slot": 4
+    },
+    {
+     "id": "concess_bm-5",
+     "model": "bmw520d",
+     "year": 2022,
+     "km": 46000,
+     "color": 6957658,
+     "prix": 23750,
+     "slot": -1
+    },
+    {
+     "id": "concess_bm-6",
+     "model": "classe_e_break",
+     "year": 2023,
+     "km": 28500,
+     "color": 8028040,
+     "prix": 26950,
+     "slot": -1
+    },
+    {
+     "id": "concess_bm-7",
+     "model": "m3g80",
+     "year": 2023,
+     "km": 30500,
+     "color": 8028040,
+     "prix": 57900,
+     "slot": -1
+    },
+    {
+     "id": "concess_bm-8",
+     "model": "bmw320d",
+     "year": 2020,
+     "km": 62500,
+     "color": 13948112,
+     "prix": 17150,
+     "slot": 0
+    },
+    {
+     "id": "concess_bm-9",
+     "model": "serie7",
+     "year": 2020,
+     "km": 54000,
+     "color": 3832394,
+     "prix": 30100,
+     "slot": 1
+    }
+   ]
+  },
+  {
+   "jour": 2,
+   "c": "concess_val",
+   "sold": [],
+   "l": [
+    {
+     "id": "concess_val-2",
+     "model": "kangoo2",
+     "year": 2015,
+     "km": 204500,
+     "color": 2771594,
+     "prix": 2400,
+     "slot": 2
+    },
+    {
+     "id": "concess_val-3",
+     "model": "clio4",
+     "year": 2015,
+     "km": 192000,
+     "color": 3832394,
+     "prix": 2450,
+     "slot": 3
+    },
+    {
+     "id": "concess_val-4",
+     "model": "partner2",
+     "year": 2012,
+     "km": 242500,
+     "color": 13948112,
+     "prix": 2050,
+     "slot": 4
+    },
+    {
+     "id": "concess_val-5",
+     "model": "p3008",
+     "year": 2016,
+     "km": 144500,
+     "color": 12593706,
+     "prix": 4700,
+     "slot": 5
+    },
+    {
+     "id": "concess_val-6",
+     "model": "p208",
+     "year": 2015,
+     "km": 140000,
+     "color": 6957658,
+     "prix": 2800,
+     "slot": 6
+    },
+    {
+     "id": "concess_val-7",
+     "model": "passat8sw",
+     "year": 2016,
+     "km": 207500,
+     "color": 8028040,
+     "prix": 4000,
+     "slot": -1
+    },
+    {
+     "id": "concess_val-8",
+     "model": "partner2",
+     "year": 2010,
+     "km": 331000,
+     "color": 13948112,
+     "prix": 2050,
+     "slot": -1
+    },
+    {
+     "id": "concess_val-9",
+     "model": "p208",
+     "year": 2015,
+     "km": 142000,
+     "color": 3832394,
+     "prix": 2800,
+     "slot": 0
+    },
+    {
+     "id": "concess_val-10",
+     "model": "golf4",
+     "year": 2003,
+     "km": 519500,
+     "color": 13948112,
+     "prix": 2200,
+     "slot": 1
+    }
+   ]
+  },
+  {
+   "jour": 2,
+   "c": "concess_sp",
+   "sold": [],
+   "l": [
+    {
+     "id": "concess_sp-2",
+     "model": "a110",
+     "year": 2018,
+     "km": 72500,
+     "color": 6957658,
+     "prix": 16150,
+     "slot": 2
+    },
+    {
+     "id": "concess_sp-3",
+     "model": "cayman",
+     "year": 2023,
+     "km": 32000,
+     "color": 3832394,
+     "prix": 39550,
+     "slot": 3
+    },
+    {
+     "id": "concess_sp-4",
+     "model": "a110",
+     "year": 2019,
+     "km": 92000,
+     "color": 3832394,
+     "prix": 17300,
+     "slot": -1
+    },
+    {
+     "id": "concess_sp-5",
+     "model": "a110",
+     "year": 2022,
+     "km": 37000,
+     "color": 14196768,
+     "prix": 29650,
+     "slot": -1
+    },
+    {
+     "id": "concess_sp-6",
+     "model": "p911",
+     "year": 2023,
+     "km": 30500,
+     "color": 6957658,
+     "prix": 48200,
+     "slot": 0
+    },
+    {
+     "id": "concess_sp-7",
+     "model": "cayman",
+     "year": 2019,
+     "km": 107500,
+     "color": 13948112,
+     "prix": 19100,
+     "slot": 1
+    }
+   ]
+  },
+  {
+   "jour": 5,
+   "c": "concess",
+   "sold": [
+    "occ9",
+    "concess_rd-10"
+   ],
+   "l": [
+    {
+     "id": "occ8",
+     "model": "huracan",
+     "year": 2017,
+     "km": 141500,
+     "color": 6957658,
+     "prix": 50000,
+     "slot": 0
+    },
+    {
+     "id": "occ10",
+     "model": "zoe",
+     "year": 2024,
+     "km": 15500,
+     "color": 8028040,
+     "prix": 25950,
+     "slot": 2
+    },
+    {
+     "id": "occ11",
+     "model": "golfgti",
+     "year": 2018,
+     "km": 99500,
+     "color": 6957658,
+     "prix": 15150,
+     "slot": 3
+    },
+    {
+     "id": "occ12",
+     "model": "megane3",
+     "year": 2009,
+     "km": 259500,
+     "color": 3832394,
+     "prix": 2200,
+     "slot": -1
+    },
+    {
+     "id": "occ13",
+     "model": "p208",
+     "year": 2012,
+     "km": 153500,
+     "color": 6957658,
+     "prix": 1850,
+     "slot": -1
+    },
+    {
+     "id": "occ14",
+     "model": "p508",
+     "year": 2021,
+     "km": 45000,
+     "color": 13948112,
+     "prix": 12250,
+     "slot": -1
+    },
+    {
+     "id": "occ15",
+     "model": "bmw520dt",
+     "year": 2023,
+     "km": 32000,
+     "color": 14196768,
+     "prix": 28250,
+     "slot": -1
+    }
+   ]
+  },
+  {
+   "jour": 5,
+   "c": "concess_rd",
+   "sold": [
+    "occ9",
+    "concess_rd-10"
+   ],
+   "l": [
+    {
+     "id": "concess_rd-8",
+     "model": "sandero",
+     "year": 2018,
+     "km": 103500,
+     "color": 2106408,
+     "prix": 4900,
+     "slot": 0
+    },
+    {
+     "id": "concess_rd-9",
+     "model": "trafic3",
+     "year": 2023,
+     "km": 27500,
+     "color": 14196768,
+     "prix": 26800,
+     "slot": 1
+    },
+    {
+     "id": "concess_rd-11",
+     "model": "trafic3",
+     "year": 2022,
+     "km": 47500,
+     "color": 9080728,
+     "prix": 22350,
+     "slot": 3
+    },
+    {
+     "id": "concess_rd-12",
+     "model": "spring",
+     "year": 2022,
+     "km": 49000,
+     "color": 2771594,
+     "prix": 11700,
+     "slot": 4
+    },
+    {
+     "id": "concess_rd-13",
+     "model": "captur2",
+     "year": 2020,
+     "km": 64000,
+     "color": 2771594,
+     "prix": 10350,
+     "slot": -1
+    },
+    {
+     "id": "concess_rd-14",
+     "model": "zoe",
+     "year": 2020,
+     "km": 53000,
+     "color": 8028040,
+     "prix": 14100,
+     "slot": -1
+    },
+    {
+     "id": "concess_rd-15",
+     "model": "spring",
+     "year": 2021,
+     "km": 41000,
+     "color": 2771594,
+     "prix": 10500,
+     "slot": -1
+    }
+   ]
+  },
+  {
+   "jour": 5,
+   "c": "concess_pc",
+   "sold": [
+    "occ9",
+    "concess_rd-10"
+   ],
+   "l": [
+    {
+     "id": "concess_pc-8",
+     "model": "p308",
+     "year": 2021,
+     "km": 58500,
+     "color": 2771594,
+     "prix": 9300,
+     "slot": 0
+    },
+    {
+     "id": "concess_pc-9",
+     "model": "partner2",
+     "year": 2018,
+     "km": 122000,
+     "color": 3832394,
+     "prix": 5000,
+     "slot": 1
+    },
+    {
+     "id": "concess_pc-10",
+     "model": "p508",
+     "year": 2023,
+     "km": 25000,
+     "color": 2771594,
+     "prix": 16700,
+     "slot": 2
+    },
+    {
+     "id": "concess_pc-11",
+     "model": "p3008",
+     "year": 2018,
+     "km": 101000,
+     "color": 14737632,
+     "prix": 7050,
+     "slot": 3
+    },
+    {
+     "id": "concess_pc-12",
+     "model": "c1",
+     "year": 2022,
+     "km": 47500,
+     "color": 8028040,
+     "prix": 8400,
+     "slot": 4
+    },
+    {
+     "id": "concess_pc-13",
+     "model": "p3008",
+     "year": 2019,
+     "km": 56500,
+     "color": 2771594,
+     "prix": 9100,
+     "slot": -1
+    },
+    {
+     "id": "concess_pc-14",
+     "model": "p208",
+     "year": 2018,
+     "km": 86500,
+     "color": 9080728,
+     "prix": 4950,
+     "slot": -1
+    },
+    {
+     "id": "concess_pc-15",
+     "model": "p301",
+     "year": 2019,
+     "km": 80000,
+     "color": 14737632,
+     "prix": 5850,
+     "slot": -1
+    }
+   ]
+  },
+  {
+   "jour": 5,
+   "c": "concess2",
+   "sold": [
+    "occ9",
+    "concess_rd-10"
+   ],
+   "l": [
+    {
+     "id": "concess2-8",
+     "model": "a6c8",
+     "year": 2022,
+     "km": 51000,
+     "color": 14196768,
+     "prix": 26650,
+     "slot": 0
+    },
+    {
+     "id": "concess2-9",
+     "model": "a3_8y",
+     "year": 2021,
+     "km": 41000,
+     "color": 3832394,
+     "prix": 17650,
+     "slot": 1
+    },
+    {
+     "id": "concess2-10",
+     "model": "a3_8y",
+     "year": 2022,
+     "km": 45500,
+     "color": 14737632,
+     "prix": 19800,
+     "slot": 2
+    },
+    {
+     "id": "concess2-11",
+     "model": "passat8sw",
+     "year": 2023,
+     "km": 32000,
+     "color": 2771594,
+     "prix": 17900,
+     "slot": 3
+    },
+    {
+     "id": "concess2-12",
+     "model": "a3_8y",
+     "year": 2021,
+     "km": 56000,
+     "color": 8028040,
+     "prix": 16950,
+     "slot": 4
+    },
+    {
+     "id": "concess2-13",
+     "model": "rs3",
+     "year": 2022,
+     "km": 39500,
+     "color": 6957658,
+     "prix": 42900,
+     "slot": -1
+    },
+    {
+     "id": "concess2-14",
+     "model": "polo6",
+     "year": 2022,
+     "km": 52000,
+     "color": 8028040,
+     "prix": 11150,
+     "slot": -1
+    },
+    {
+     "id": "concess2-15",
+     "model": "a8d5",
+     "year": 2023,
+     "km": 24500,
+     "color": 3832394,
+     "prix": 48250,
+     "slot": -1
+    }
+   ]
+  },
+  {
+   "jour": 5,
+   "c": "concess_bm",
+   "sold": [
+    "occ9",
+    "concess_rd-10"
+   ],
+   "l": [
+    {
+     "id": "concess_bm-8",
+     "model": "bmw320d",
+     "year": 2020,
+     "km": 62500,
+     "color": 13948112,
+     "prix": 17150,
+     "slot": 0
+    },
+    {
+     "id": "concess_bm-9",
+     "model": "serie7",
+     "year": 2020,
+     "km": 54000,
+     "color": 3832394,
+     "prix": 30100,
+     "slot": 1
+    },
+    {
+     "id": "concess_bm-10",
+     "model": "bmw320d",
+     "year": 2020,
+     "km": 57500,
+     "color": 13948112,
+     "prix": 17400,
+     "slot": 2
+    },
+    {
+     "id": "concess_bm-11",
+     "model": "serie7",
+     "year": 2020,
+     "km": 72500,
+     "color": 14737632,
+     "prix": 28550,
+     "slot": 3
+    },
+    {
+     "id": "concess_bm-12",
+     "model": "c220d",
+     "year": 2020,
+     "km": 72500,
+     "color": 14196768,
+     "prix": 15600,
+     "slot": 4
+    },
+    {
+     "id": "concess_bm-13",
+     "model": "classe_s",
+     "year": 2019,
+     "km": 76500,
+     "color": 2771594,
+     "prix": 25000,
+     "slot": -1
+    },
+    {
+     "id": "concess_bm-14",
+     "model": "serie7",
+     "year": 2020,
+     "km": 89000,
+     "color": 2106408,
+     "prix": 27200,
+     "slot": -1
+    },
+    {
+     "id": "concess_bm-15",
+     "model": "bmw320d",
+     "year": 2021,
+     "km": 59000,
+     "color": 12593706,
+     "prix": 19700,
+     "slot": -1
+    }
+   ]
+  },
+  {
+   "jour": 5,
+   "c": "concess_val",
+   "sold": [
+    "occ9",
+    "concess_rd-10"
+   ],
+   "l": [
+    {
+     "id": "concess_val-8",
+     "model": "partner2",
+     "year": 2010,
+     "km": 331000,
+     "color": 13948112,
+     "prix": 2050,
+     "slot": -1
+    },
+    {
+     "id": "concess_val-9",
+     "model": "p208",
+     "year": 2015,
+     "km": 142000,
+     "color": 3832394,
+     "prix": 2800,
+     "slot": 0
+    },
+    {
+     "id": "concess_val-10",
+     "model": "golf4",
+     "year": 2003,
+     "km": 519500,
+     "color": 13948112,
+     "prix": 2200,
+     "slot": 1
+    },
+    {
+     "id": "concess_val-11",
+     "model": "c1",
+     "year": 2015,
+     "km": 197000,
+     "color": 2106408,
+     "prix": 2050,
+     "slot": 2
+    },
+    {
+     "id": "concess_val-12",
+     "model": "megane3",
+     "year": 2012,
+     "km": 185500,
+     "color": 14196768,
+     "prix": 2200,
+     "slot": 3
+    },
+    {
+     "id": "concess_val-13",
+     "model": "megane3",
+     "year": 2012,
+     "km": 230000,
+     "color": 14737632,
+     "prix": 2200,
+     "slot": 4
+    },
+    {
+     "id": "concess_val-14",
+     "model": "passat8sw",
+     "year": 2015,
+     "km": 129500,
+     "color": 3832394,
+     "prix": 4800,
+     "slot": 5
+    },
+    {
+     "id": "concess_val-15",
+     "model": "golf4",
+     "year": 2003,
+     "km": 523500,
+     "color": 3832394,
+     "prix": 2200,
+     "slot": 6
+    },
+    {
+     "id": "concess_val-16",
+     "model": "passat8",
+     "year": 2015,
+     "km": 187000,
+     "color": 3832394,
+     "prix": 3850,
+     "slot": -1
+    }
+   ]
+  },
+  {
+   "jour": 5,
+   "c": "concess_sp",
+   "sold": [
+    "occ9",
+    "concess_rd-10"
+   ],
+   "l": [
+    {
+     "id": "concess_sp-8",
+     "model": "p911",
+     "year": 2020,
+     "km": 64000,
+     "color": 3832394,
+     "prix": 30000,
+     "slot": 2
+    },
+    {
+     "id": "concess_sp-9",
+     "model": "p911",
+     "year": 2020,
+     "km": 87500,
+     "color": 12593706,
+     "prix": 28050,
+     "slot": 3
+    },
+    {
+     "id": "concess_sp-10",
+     "model": "cayman",
+     "year": 2019,
+     "km": 106000,
+     "color": 3832394,
+     "prix": 19200,
+     "slot": -1
+    },
+    {
+     "id": "concess_sp-11",
+     "model": "cayman",
+     "year": 2023,
+     "km": 22000,
+     "color": 14737632,
+     "prix": 40600,
+     "slot": -1
+    },
+    {
+     "id": "concess_sp-12",
+     "model": "cayman",
+     "year": 2023,
+     "km": 27500,
+     "color": 13948112,
+     "prix": 40000,
+     "slot": 0
+    },
+    {
+     "id": "concess_sp-13",
+     "model": "cayman",
+     "year": 2022,
+     "km": 46500,
+     "color": 6957658,
+     "prix": 33500,
+     "slot": 1
+    }
+   ]
+  },
+  {
+   "jour": 30,
+   "c": "concess",
+   "sold": [],
+   "l": [
+    {
+     "id": "occ58",
+     "model": "classea",
+     "year": 2023,
+     "km": 24000,
+     "color": 14737632,
+     "prix": 25050,
+     "slot": 2
+    },
+    {
+     "id": "occ59",
+     "model": "serie7",
+     "year": 2018,
+     "km": 76500,
+     "color": 12593706,
+     "prix": 21850,
+     "slot": 3
+    },
+    {
+     "id": "occ60",
+     "model": "mx5nd",
+     "year": 2024,
+     "km": 12500,
+     "color": 14196768,
+     "prix": 33150,
+     "slot": -1
+    },
+    {
+     "id": "occ61",
+     "model": "fiesta7",
+     "year": 2021,
+     "km": 74500,
+     "color": 12593706,
+     "prix": 8400,
+     "slot": -1
+    },
+    {
+     "id": "occ62",
+     "model": "spring",
+     "year": 2022,
+     "km": 49000,
+     "color": 6957658,
+     "prix": 11700,
+     "slot": -1
+    },
+    {
+     "id": "occ63",
+     "model": "e208",
+     "year": 2022,
+     "km": 39000,
+     "color": 6957658,
+     "prix": 19000,
+     "slot": -1
+    },
+    {
+     "id": "occ64",
+     "model": "fiat500",
+     "year": 2024,
+     "km": 13000,
+     "color": 2771594,
+     "prix": 11750,
+     "slot": 0
+    },
+    {
+     "id": "occ65",
+     "model": "p208",
+     "year": 2013,
+     "km": 215000,
+     "color": 14196768,
+     "prix": 1800,
+     "slot": 1
+    }
+   ]
+  },
+  {
+   "jour": 30,
+   "c": "concess_rd",
+   "sold": [],
+   "l": [
+    {
+     "id": "concess_rd-58",
+     "model": "sandero",
+     "year": 2019,
+     "km": 88000,
+     "color": 2771594,
+     "prix": 5850,
+     "slot": 2
+    },
+    {
+     "id": "concess_rd-59",
+     "model": "jogger",
+     "year": 2022,
+     "km": 42500,
+     "color": 13948112,
+     "prix": 10550,
+     "slot": 3
+    },
+    {
+     "id": "concess_rd-60",
+     "model": "clio4",
+     "year": 2019,
+     "km": 68500,
+     "color": 8028040,
+     "prix": 6300,
+     "slot": 4
+    },
+    {
+     "id": "concess_rd-61",
+     "model": "sandero",
+     "year": 2019,
+     "km": 59000,
+     "color": 2106408,
+     "prix": 6350,
+     "slot": -1
+    },
+    {
+     "id": "concess_rd-62",
+     "model": "kangoo2",
+     "year": 2018,
+     "km": 124500,
+     "color": 2771594,
+     "prix": 4800,
+     "slot": -1
+    },
+    {
+     "id": "concess_rd-63",
+     "model": "captur2",
+     "year": 2024,
+     "km": 16000,
+     "color": 3832394,
+     "prix": 19550,
+     "slot": -1
+    },
+    {
+     "id": "concess_rd-64",
+     "model": "jogger",
+     "year": 2022,
+     "km": 39500,
+     "color": 12593706,
+     "prix": 10600,
+     "slot": 0
+    },
+    {
+     "id": "concess_rd-65",
+     "model": "clio5",
+     "year": 2019,
+     "km": 92500,
+     "color": 14196768,
+     "prix": 6850,
+     "slot": 1
+    }
+   ]
+  },
+  {
+   "jour": 30,
+   "c": "concess_pc",
+   "sold": [],
+   "l": [
+    {
+     "id": "concess_pc-58",
+     "model": "c3",
+     "year": 2022,
+     "km": 43000,
+     "color": 3832394,
+     "prix": 9350,
+     "slot": 2
+    },
+    {
+     "id": "concess_pc-59",
+     "model": "e208",
+     "year": 2024,
+     "km": 10500,
+     "color": 13948112,
+     "prix": 26350,
+     "slot": 3
+    },
+    {
+     "id": "concess_pc-60",
+     "model": "berlingo3",
+     "year": 2022,
+     "km": 33500,
+     "color": 6957658,
+     "prix": 14250,
+     "slot": 4
+    },
+    {
+     "id": "concess_pc-61",
+     "model": "berlingo3",
+     "year": 2022,
+     "km": 38500,
+     "color": 2106408,
+     "prix": 14050,
+     "slot": -1
+    },
+    {
+     "id": "concess_pc-62",
+     "model": "berlingo3",
+     "year": 2023,
+     "km": 22000,
+     "color": 8028040,
+     "prix": 16650,
+     "slot": -1
+    },
+    {
+     "id": "concess_pc-63",
+     "model": "c1",
+     "year": 2019,
+     "km": 81000,
+     "color": 2106408,
+     "prix": 5200,
+     "slot": -1
+    },
+    {
+     "id": "concess_pc-64",
+     "model": "p208",
+     "year": 2019,
+     "km": 61000,
+     "color": 13948112,
+     "prix": 6050,
+     "slot": 0
+    },
+    {
+     "id": "concess_pc-65",
+     "model": "c3",
+     "year": 2018,
+     "km": 103500,
+     "color": 14196768,
+     "prix": 4700,
+     "slot": 1
+    }
+   ]
+  },
+  {
+   "jour": 30,
+   "c": "concess2",
+   "sold": [],
+   "l": [
+    {
+     "id": "concess2-58",
+     "model": "a4b9",
+     "year": 2024,
+     "km": 19500,
+     "color": 2106408,
+     "prix": 31550,
+     "slot": 2
+    },
+    {
+     "id": "concess2-59",
+     "model": "a8d5",
+     "year": 2018,
+     "km": 91000,
+     "color": 2106408,
+     "prix": 21200,
+     "slot": 3
+    },
+    {
+     "id": "concess2-60",
+     "model": "passat8",
+     "year": 2019,
+     "km": 87500,
+     "color": 14196768,
+     "prix": 9100,
+     "slot": 4
+    },
+    {
+     "id": "concess2-61",
+     "model": "golfgti",
+     "year": 2020,
+     "km": 55500,
+     "color": 13948112,
+     "prix": 22200,
+     "slot": -1
+    },
+    {
+     "id": "concess2-62",
+     "model": "a6c8",
+     "year": 2021,
+     "km": 47000,
+     "color": 14737632,
+     "prix": 23700,
+     "slot": -1
+    },
+    {
+     "id": "concess2-63",
+     "model": "a3_8y",
+     "year": 2021,
+     "km": 70500,
+     "color": 2106408,
+     "prix": 16250,
+     "slot": -1
+    },
+    {
+     "id": "concess2-64",
+     "model": "polo6",
+     "year": 2020,
+     "km": 78500,
+     "color": 2771594,
+     "prix": 8000,
+     "slot": 0
+    },
+    {
+     "id": "concess2-65",
+     "model": "a4b9",
+     "year": 2021,
+     "km": 70500,
+     "color": 2771594,
+     "prix": 18750,
+     "slot": 1
+    }
+   ]
+  },
+  {
+   "jour": 30,
+   "c": "concess_bm",
+   "sold": [],
+   "l": [
+    {
+     "id": "concess_bm-58",
+     "model": "m3g80",
+     "year": 2024,
+     "km": 18500,
+     "color": 2771594,
+     "prix": 67800,
+     "slot": 2
+    },
+    {
+     "id": "concess_bm-59",
+     "model": "bmw520dt",
+     "year": 2020,
+     "km": 59000,
+     "color": 2771594,
+     "prix": 17900,
+     "slot": 3
+    },
+    {
+     "id": "concess_bm-60",
+     "model": "bmw320d",
+     "year": 2023,
+     "km": 29500,
+     "color": 8028040,
+     "prix": 27500,
+     "slot": 4
+    },
+    {
+     "id": "concess_bm-61",
+     "model": "classe_e_break",
+     "year": 2019,
+     "km": 78000,
+     "color": 13948112,
+     "prix": 14100,
+     "slot": -1
+    },
+    {
+     "id": "concess_bm-62",
+     "model": "bmw320d",
+     "year": 2021,
+     "km": 60500,
+     "color": 13948112,
+     "prix": 19600,
+     "slot": -1
+    },
+    {
+     "id": "concess_bm-63",
+     "model": "m3g80",
+     "year": 2022,
+     "km": 41000,
+     "color": 12593706,
+     "prix": 49550,
+     "slot": -1
+    },
+    {
+     "id": "concess_bm-64",
+     "model": "classe_s",
+     "year": 2020,
+     "km": 50500,
+     "color": 12593706,
+     "prix": 30550,
+     "slot": 0
+    },
+    {
+     "id": "concess_bm-65",
+     "model": "m3g80",
+     "year": 2024,
+     "km": 21500,
+     "color": 3832394,
+     "prix": 67300,
+     "slot": 1
+    }
+   ]
+  },
+  {
+   "jour": 30,
+   "c": "concess_val",
+   "sold": [],
+   "l": [
+    {
+     "id": "concess_val-58",
+     "model": "p208",
+     "year": 2014,
+     "km": 200000,
+     "color": 6957658,
+     "prix": 1950,
+     "slot": 4
+    },
+    {
+     "id": "concess_val-59",
+     "model": "p206",
+     "year": 2007,
+     "km": 230000,
+     "color": 9080728,
+     "prix": 1700,
+     "slot": 5
+    },
+    {
+     "id": "concess_val-60",
+     "model": "c3",
+     "year": 2016,
+     "km": 201000,
+     "color": 12593706,
+     "prix": 2500,
+     "slot": 6
+    },
+    {
+     "id": "concess_val-61",
+     "model": "p3008",
+     "year": 2016,
+     "km": 136000,
+     "color": 8028040,
+     "prix": 4850,
+     "slot": -1
+    },
+    {
+     "id": "concess_val-62",
+     "model": "megane3",
+     "year": 2015,
+     "km": 126000,
+     "color": 14196768,
+     "prix": 3600,
+     "slot": -1
+    },
+    {
+     "id": "concess_val-63",
+     "model": "megane3",
+     "year": 2010,
+     "km": 205500,
+     "color": 6957658,
+     "prix": 2200,
+     "slot": 0
+    },
+    {
+     "id": "concess_val-64",
+     "model": "a4b9",
+     "year": 2016,
+     "km": 201500,
+     "color": 12593706,
+     "prix": 6200,
+     "slot": 1
+    },
+    {
+     "id": "concess_val-65",
+     "model": "tiguan2",
+     "year": 2016,
+     "km": 195500,
+     "color": 9080728,
+     "prix": 4250,
+     "slot": 2
+    },
+    {
+     "id": "concess_val-66",
+     "model": "sandero",
+     "year": 2014,
+     "km": 173000,
+     "color": 2771594,
+     "prix": 2300,
+     "slot": 3
+    }
+   ]
+  },
+  {
+   "jour": 30,
+   "c": "concess_sp",
+   "sold": [],
+   "l": [
+    {
+     "id": "concess_sp-58",
+     "model": "p911",
+     "year": 2022,
+     "km": 52500,
+     "color": 14196768,
+     "prix": 40000,
+     "slot": -1
+    },
+    {
+     "id": "concess_sp-59",
+     "model": "p911",
+     "year": 2023,
+     "km": 22500,
+     "color": 13948112,
+     "prix": 49200,
+     "slot": -1
+    },
+    {
+     "id": "concess_sp-60",
+     "model": "cayman",
+     "year": 2022,
+     "km": 53500,
+     "color": 13948112,
+     "prix": 32900,
+     "slot": 0
+    },
+    {
+     "id": "concess_sp-61",
+     "model": "p911",
+     "year": 2019,
+     "km": 93000,
+     "color": 12593706,
+     "prix": 24250,
+     "slot": 1
+    },
+    {
+     "id": "concess_sp-62",
+     "model": "p911",
+     "year": 2021,
+     "km": 54500,
+     "color": 12593706,
+     "prix": 35000,
+     "slot": 2
+    },
+    {
+     "id": "concess_sp-63",
+     "model": "a110",
+     "year": 2017,
+     "km": 125500,
+     "color": 9080728,
+     "prix": 12050,
+     "slot": 3
+    }
+   ]
+  }
+ ],
+ "parkings": [
+  {
+   "jour": 1,
+   "c": "concess",
+   "l": [
+    "occ0",
+    "occ1",
+    "occ2",
+    "occ3"
+   ]
+  },
+  {
+   "jour": 1,
+   "c": "concess_rd",
+   "l": [
+    "concess_rd-0",
+    "concess_rd-1",
+    "concess_rd-2",
+    "concess_rd-3",
+    "concess_rd-4"
+   ]
+  },
+  {
+   "jour": 1,
+   "c": "concess_pc",
+   "l": [
+    "concess_pc-0",
+    "concess_pc-1",
+    "concess_pc-2",
+    "concess_pc-3",
+    "concess_pc-4"
+   ]
+  },
+  {
+   "jour": 1,
+   "c": "concess2",
+   "l": [
+    "concess2-0",
+    "concess2-1",
+    "concess2-2",
+    "concess2-3",
+    "concess2-4"
+   ]
+  },
+  {
+   "jour": 1,
+   "c": "concess_bm",
+   "l": [
+    "concess_bm-0",
+    "concess_bm-1",
+    "concess_bm-2",
+    "concess_bm-3",
+    "concess_bm-4"
+   ]
+  },
+  {
+   "jour": 1,
+   "c": "concess_val",
+   "l": [
+    "concess_val-0",
+    "concess_val-1",
+    "concess_val-2",
+    "concess_val-3",
+    "concess_val-4",
+    "concess_val-5",
+    "concess_val-6"
+   ]
+  },
+  {
+   "jour": 1,
+   "c": "concess_sp",
+   "l": [
+    "concess_sp-0",
+    "concess_sp-1",
+    "concess_sp-2",
+    "concess_sp-3"
+   ]
+  },
+  {
+   "jour": 2,
+   "c": "concess",
+   "l": [
+    "occ8",
+    "occ9",
+    "occ2",
+    "occ3"
+   ]
+  },
+  {
+   "jour": 2,
+   "c": "concess_rd",
+   "l": [
+    "concess_rd-8",
+    "concess_rd-9",
+    "concess_rd-2",
+    "concess_rd-3",
+    "concess_rd-4"
+   ]
+  },
+  {
+   "jour": 2,
+   "c": "concess_pc",
+   "l": [
+    "concess_pc-8",
+    "concess_pc-9",
+    "concess_pc-2",
+    "concess_pc-3",
+    "concess_pc-4"
+   ]
+  },
+  {
+   "jour": 2,
+   "c": "concess2",
+   "l": [
+    "concess2-8",
+    "concess2-9",
+    "concess2-2",
+    "concess2-3",
+    "concess2-4"
+   ]
+  },
+  {
+   "jour": 2,
+   "c": "concess_bm",
+   "l": [
+    "concess_bm-8",
+    "concess_bm-9",
+    "concess_bm-2",
+    "concess_bm-3",
+    "concess_bm-4"
+   ]
+  },
+  {
+   "jour": 2,
+   "c": "concess_val",
+   "l": [
+    "concess_val-9",
+    "concess_val-10",
+    "concess_val-2",
+    "concess_val-3",
+    "concess_val-4",
+    "concess_val-5",
+    "concess_val-6"
+   ]
+  },
+  {
+   "jour": 2,
+   "c": "concess_sp",
+   "l": [
+    "concess_sp-6",
+    "concess_sp-7",
+    "concess_sp-2",
+    "concess_sp-3"
+   ]
+  },
+  {
+   "jour": 5,
+   "c": "concess",
+   "l": [
+    "occ8",
+    null,
+    "occ10",
+    "occ11"
+   ]
+  },
+  {
+   "jour": 5,
+   "c": "concess_rd",
+   "l": [
+    "concess_rd-8",
+    "concess_rd-9",
+    null,
+    "concess_rd-11",
+    "concess_rd-12"
+   ]
+  },
+  {
+   "jour": 5,
+   "c": "concess_pc",
+   "l": [
+    "concess_pc-8",
+    "concess_pc-9",
+    "concess_pc-10",
+    "concess_pc-11",
+    "concess_pc-12"
+   ]
+  },
+  {
+   "jour": 5,
+   "c": "concess2",
+   "l": [
+    "concess2-8",
+    "concess2-9",
+    "concess2-10",
+    "concess2-11",
+    "concess2-12"
+   ]
+  },
+  {
+   "jour": 5,
+   "c": "concess_bm",
+   "l": [
+    "concess_bm-8",
+    "concess_bm-9",
+    "concess_bm-10",
+    "concess_bm-11",
+    "concess_bm-12"
+   ]
+  },
+  {
+   "jour": 5,
+   "c": "concess_val",
+   "l": [
+    "concess_val-9",
+    "concess_val-10",
+    "concess_val-11",
+    "concess_val-12",
+    "concess_val-13",
+    "concess_val-14",
+    "concess_val-15"
+   ]
+  },
+  {
+   "jour": 5,
+   "c": "concess_sp",
+   "l": [
+    "concess_sp-12",
+    "concess_sp-13",
+    "concess_sp-8",
+    "concess_sp-9"
+   ]
+  },
+  {
+   "jour": 30,
+   "c": "concess",
+   "l": [
+    "occ64",
+    "occ65",
+    "occ58",
+    "occ59"
+   ]
+  },
+  {
+   "jour": 30,
+   "c": "concess_rd",
+   "l": [
+    "concess_rd-64",
+    "concess_rd-65",
+    "concess_rd-58",
+    "concess_rd-59",
+    "concess_rd-60"
+   ]
+  },
+  {
+   "jour": 30,
+   "c": "concess_pc",
+   "l": [
+    "concess_pc-64",
+    "concess_pc-65",
+    "concess_pc-58",
+    "concess_pc-59",
+    "concess_pc-60"
+   ]
+  },
+  {
+   "jour": 30,
+   "c": "concess2",
+   "l": [
+    "concess2-64",
+    "concess2-65",
+    "concess2-58",
+    "concess2-59",
+    "concess2-60"
+   ]
+  },
+  {
+   "jour": 30,
+   "c": "concess_bm",
+   "l": [
+    "concess_bm-64",
+    "concess_bm-65",
+    "concess_bm-58",
+    "concess_bm-59",
+    "concess_bm-60"
+   ]
+  },
+  {
+   "jour": 30,
+   "c": "concess_val",
+   "l": [
+    "concess_val-63",
+    "concess_val-64",
+    "concess_val-65",
+    "concess_val-66",
+    "concess_val-58",
+    "concess_val-59",
+    "concess_val-60"
+   ]
+  },
+  {
+   "jour": 30,
+   "c": "concess_sp",
+   "l": [
+    "concess_sp-60",
+    "concess_sp-61",
+    "concess_sp-62",
+    "concess_sp-63"
+   ]
+  }
+ ],
+ "reprises": [
+  {
+   "car": {
+    "id": "vieille"
+   },
+   "valeur": 600
+  },
+  {
+   "car": {
+    "id": "achat:x",
+    "model": "clio5"
+   },
+   "valeur": 6850
+  },
+  {
+   "car": {
+    "id": "achat:y",
+    "model": "p911"
+   },
+   "valeur": 24300
+  },
+  {
+   "car": {
+    "id": "achat:z",
+    "model": "golf7"
+   },
+   "valeur": 6500
+  }
+ ],
+ "noms": {
+  "clio4": "Renault Clio IV 1.5 dCi 90",
+  "p208": "Peugeot 208 I 1.2 VTi 82",
+  "p308": "Peugeot 308 II 1.2 PureTech 110",
+  "c3": "Citroën C3 II 1.2 PureTech 82",
+  "sandero": "Dacia Sandero II 0.9 TCe 90",
+  "megane3": "Renault Mégane III 1.5 dCi 110",
+  "golf7": "Volkswagen Golf VII 1.6 TDI 105",
+  "yaris3": "Toyota Yaris III 1.33 VVT-i 100",
+  "fiesta7": "Ford Fiesta VII 1.0 EcoBoost 100",
+  "corsa6": "Opel Corsa F 1.2 Turbo 100",
+  "kangoo2": "Renault Kangoo II 1.5 dCi 90",
+  "partner2": "Peugeot Partner II 1.6 HDi 92",
+  "fiat500": "Fiat 500 II 1.2 8V 69",
+  "p206": "Peugeot 206 1.4 HDi 70",
+  "clio5": "Renault Clio V 1.0 TCe 100",
+  "captur2": "Renault Captur II 1.3 TCe 140",
+  "p3008": "Peugeot 3008 II 1.5 BlueHDi 130",
+  "focus4": "Ford Focus IV 1.0 EcoBoost 125",
+  "tiguan2": "Volkswagen Tiguan II 2.0 TDI 150",
+  "octavia4": "Škoda Octavia Combi IV 1.5 TSI 150",
+  "duster2": "Dacia Duster II 1.5 Blue dCi 115",
+  "zoe": "Renault Zoe II R135 électrique 100 kW",
+  "berlingo3": "Citroën Berlingo III 1.5 BlueHDi 130",
+  "bmw320d": "BMW Série 3 G20 2.0 d 190 (B47)",
+  "c220d": "Mercedes-Benz Classe C W205 2.1 220 d (OM651)",
+  "a4b9": "Audi A4 B9 2.0 TFSI 190",
+  "xc60": "Volvo XC60 II 2.0 D4 190",
+  "a6c8": "Audi A6 C8 3.0 V6 TDI 231",
+  "p911": "Porsche 911 Carrera 992 3.0 flat-6 biturbo 385",
+  "a110": "Alpine A110 1.8 turbo 252",
+  "rs3": "Audi RS3 Sportback 8Y 2.5 TFSI 400",
+  "m3g80": "BMW M3 G80 3.0 biturbo 480 (S58)",
+  "meganers": "Renault Mégane RS III 2.0 turbo 265",
+  "golfgti": "Volkswagen Golf GTI Performance VII 2.0 TSI 245",
+  "mustang": "Ford Mustang GT S550 5.0 V8 450",
+  "cayman": "Porsche 718 Cayman 982 2.0 flat-4 turbo 300",
+  "gryaris": "Toyota GR Yaris 1.6 turbo 261",
+  "huracan": "Lamborghini Huracán LP610-4 5.2 V10 610",
+  "c1": "Citroën C1 II 1.0 VVT-i 72",
+  "spring": "Dacia Spring Moteur électrique 33 kW",
+  "fabia4": "Škoda Fabia IV 1.0 TSI 95",
+  "jogger": "Dacia Jogger 1.0 TSI 95",
+  "polo6": "Volkswagen Polo VI 1.0 TSI 95",
+  "p2008": "Peugeot 2008 II 1.2 PureTech 110",
+  "qashqai3": "Nissan Qashqai III 1.3 TCe 140",
+  "e208": "Peugeot e-208 Moteur électrique 100 kW",
+  "p508": "Peugeot 508 II 1.5 BlueHDi 130",
+  "trafic3": "Renault Trafic III 2.0 dCi 145",
+  "classea": "Mercedes-Benz Classe A W177 1.3 turbo 163",
+  "a3_8y": "Audi A3 Sportback 8Y 1.5 TSI 150",
+  "model3": "Tesla Model 3 Propulsion électrique 208 kW",
+  "mx5nd": "Mazda MX-5 ND 2.0 atmo 184",
+  "gr86": "Toyota GR86 2.4 flat-4 235",
+  "golf4": "Volkswagen Golf IV 1.9 TDI 110",
+  "twingo2": "Renault Twingo II 1.2 16V 75",
+  "p301": "Peugeot 301 1.2 PureTech 82",
+  "logan3": "Dacia Logan III 0.9 TCe 90",
+  "passat8": "Volkswagen Passat B8 2.0 TDI 150",
+  "passat8sw": "Volkswagen Passat Variant B8 2.0 TDI 150",
+  "bmw520d": "BMW Série 5 G30 2.0 d 190 (B47)",
+  "bmw520dt": "BMW Série 5 Touring G31 2.0 d 190 (B47)",
+  "classe_e": "Mercedes-Benz Classe E W213 2.1 220 d (OM651)",
+  "classe_e_break": "Mercedes-Benz Classe E Break S213 2.1 220 d (OM651)",
+  "serie7": "BMW Série 7 G11 3.0 V6 TDI 231",
+  "classe_s": "Mercedes-Benz Classe S W222 3.0 V6 TDI 231",
+  "a8d5": "Audi A8 D5 3.0 V6 TDI 231"
+ }
+}

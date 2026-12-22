@@ -15,6 +15,12 @@ func tests() -> Array:
 		["Freins arrière à tambour : mâchoires (Clio IV)", _test_tambours],
 		["Écrou oublié dans le bac magnétique : malus et remarque", _test_bac],
 		["Quatre pneus à la machine, du comptoir au paiement (Mégane III)", _test_pneus],
+		["Batterie : cosses, bride, batterie neuve, du comptoir au paiement (C3)", _test_batterie],
+		["Filtres à air et d'habitacle : clips, filtre usé au sol, filtre neuf (208)", _test_filtres],
+		["Bougies d'allumage, étape par étape (208 essence)", _test_bougies.bind("p208")],
+		["Bougies de préchauffage, étape par étape (Clio IV diesel)", _test_bougies.bind("clio4")],
+		["Courroie d'accessoires : schéma, tendeur goupillé, courroie neuve", _test_courroie],
+		["Embrayage : pont levé, boîte de vitesses déposée, embrayage neuf", _test_embrayage],
 		["Durées de maintien de la version web", _test_durees],
 	]
 
@@ -30,7 +36,7 @@ func _ref(cle: String) -> Array:
 
 
 func _interactif(o: Dictionary, nom: String) -> Interactif:
-	var plein := "freins:%s:%s" % [o.id, nom]
+	var plein := ("%s:%s" % [o.id, nom]).insert(0, "pieces:" if nom.begins_with("p/") else "freins:").replace("p/", "")
 	for it: Interactif in jeu.interactions.liste:
 		if it.nom == plein:
 			return it
@@ -60,7 +66,8 @@ func _preparer(tpl: String, mdl: String, journal: Array[String]) -> Dictionary:
 	var a := jeu.atelier
 	var g := jeu.garage
 	a.stats.rendues = 5
-	a.xp = {"freinage": 200.0}
+	# niveau 2 dans chaque compétence (le joueur a déjà fait ses classes) ; l'embrayage (niveau 4) règle le sien
+	a.xp = {"freinage": 200.0, "moteur": 200.0, "entretien": 200.0, "electricite": 200.0, "liaison": 200.0, "transmission": 200.0}
 	# employé mécanicien au Garage du Coin (le lot carrière démarre sans emploi, comme le web)
 	var m := Catalogues.emploi("meca")
 	a.fournisseur_employeur = func() -> Dictionary: return {"id": "meca", "nom": str(m.nom), "lieu": str(m.lieu), "zone": m.zone,
@@ -265,6 +272,176 @@ func _test_pneus() -> Array:
 	var ok: bool = absf(float(h.facture) - float(ref.facture)) < 0.01 and int(h.note) == 5
 	return [ok, "Mégane III : 4 roues déposées, 4 pneus neufs à la machine (2,2 s chacun), roues reposées, serrage en étoile ; facture %s (web %s), %d★" % [
 		Partie.euros(float(h.facture)), Partie.euros(float(ref.get("facture", 0.0))), int(h.note)]]
+
+
+func _famille_pieces(o: Dictionary) -> GestesPieces:
+	for f: GestesTravail in jeu.atelier.familles_de(o):
+		if f is GestesPieces:
+			return f
+	return null
+
+
+## Toutes les étapes génériques d'une pièce : fixations, couvercle, dépose, pose, couvercle, fixations.
+func _piece_generique(o: Dictionary, id: String, journal: Array[String]) -> bool:
+	var sp: Dictionary = GestesPieces.SPECS[id]
+	var n := (sp.fix as Array).size()
+	var pas := []
+	for i in n:
+		pas.append("p/fix:%s:%d" % [id, i])
+	if sp.has("cover"):
+		pas.append("p/cv:%s" % id)
+	var g := _famille_pieces(o)
+	for p: String in pas:
+		if not await _faire(o, p, journal):
+			return false
+	if int(g.e.s[id].x) == 0 and not await _faire(o, "p/piece:%s" % id, journal):
+		return false
+	if not o.rem.has(id):
+		journal.append("%s : pièce usée pas déposée" % id)
+		return false
+	if not await _faire(o, "p/piece:%s" % id, journal):
+		return false
+	pas.reverse()
+	for p: String in pas:
+		if not await _faire(o, p, journal):
+			return false
+	return o.done.has(id)
+
+
+func _capot(o: Dictionary, ouvert: bool) -> void:
+	if (int(o.st.capot) == 1) != ouvert:
+		jeu.atelier.basculer_capot(o)
+	await _images(2)
+
+
+func _stock(ids: Array) -> void:
+	var a := jeu.atelier
+	for id: String in ids:
+		if a.stock.qte(a.zone_travail(), id) <= 0:
+			a.stock.ajouter(a.zone_travail(), id, 1)
+
+
+func _test_batterie() -> Array:
+	var j: Array[String] = []
+	_stock(["batterie"])
+	var o := await _preparer("batterie", "c3", j)
+	if o.is_empty():
+		return [false, "; ".join(j)]
+	if _famille_pieces(o) == null:
+		return [false, "la famille de gestes des pièces n'est pas active"]
+	var it := _interactif(o, "p/fix:batterie:0")
+	if it == null or it.est_visible():
+		return [false, "la cosse se voit capot fermé"]
+	await _capot(o, true)
+	if not await _piece_generique(o, "batterie", j):
+		return [false, "batterie : " + "; ".join(j)]
+	var g := _famille_pieces(o)
+	var au_sol := (g._v.batterie.usee as Node3D).get_parent() == jeu.atelier
+	await _capot(o, false)
+	if not await _rendre(o, j):
+		return [false, "; ".join(j) + " ; blocages : " + ", ".join(jeu.atelier.blocage(o))]
+	var ref: Dictionary = {}
+	for r: Dictionary in _ref("paies"):
+		if r.tpl == "batterie":
+			ref = r
+	var h: Dictionary = jeu.atelier.hist[0]
+	var ok: bool = absf(float(h.facture) - float(ref.facture)) < 0.01 and int(h.note) == 5 and au_sol
+	return [ok, "Citroën C3 : capot ouvert, 3 cosses et bride dans le bac, batterie usée posée au sol (%s), neuve montée, cosses resserrées ; facture %s (web %s), %d★" % [
+		"oui" if au_sol else "non", Partie.euros(float(h.facture)), Partie.euros(float(ref.get("facture", 0.0))), int(h.note)]]
+
+
+func _test_filtres() -> Array:
+	var j: Array[String] = []
+	_stock(["filtre_air", "filtre_hab"])
+	var o := await _preparer("filtres", "p208", j)
+	if o.is_empty():
+		return [false, "; ".join(j)]
+	await _capot(o, true)
+	for id: String in ["filtre_air", "filtre_hab"]:
+		if not await _piece_generique(o, id, j):
+			return [false, "%s : %s" % [id, "; ".join(j)]]
+	# un clip oublié : malus
+	var g := _famille_pieces(o)
+	g.e.s.filtre_air.f[0] = 0
+	g._bac("clip", 1)
+	var m: float = g.malus()
+	var bl := jeu.atelier.blocage(o)
+	g.e.s.filtre_air.f[0] = 1
+	g._bac("clip", -1)
+	return [m == 1.0 and not bl.is_empty() and g.blocage().is_empty(), "208 : filtre à air (4 clips du couvercle) et filtre d'habitacle (butées de la boîte à gants) changés ; clip oublié : malus %d, blocage « %s »" % [int(m), ", ".join(bl)]]
+
+
+func _test_bougies(mdl: String) -> Array:
+	var j: Array[String] = []
+	var l := []
+	for cas: Array in [[mdl]]:
+		_stock(["bougies"])
+		var o := await _preparer("bougies", str(cas[0]), j)
+		if o.is_empty():
+			return [false, "; ".join(j)]
+		await _capot(o, true)
+		var g := _famille_pieces(o)
+		var n := (g.e.bp.st as Array).size()
+		var etapes := 0
+		var pas := g._pas_bougies()
+		var sortie := pas.find_custom(func(q: Dictionary) -> bool: return q.get("sortie", false)) + 1
+		# d'abord toutes les bougies usées dehors, puis les neuves (le joueur ne peut pas visser une neuve avant)
+		for but: int in [sortie, pas.size()]:
+			for i in n:
+				var garde := 0
+				while int(g.e.bp.st[i]) < but and garde < 10:
+					garde += 1
+					if not await _faire(o, "p/bougie:%d" % i, j):
+						return [false, "%s bougie %d étape %d : %s" % [cas[0], i, int(g.e.bp.st[i]), "; ".join(j)]]
+					etapes += 1
+		if not o.done.has("bougies"):
+			return [false, "%s : bougies non posées (%s)" % [cas[0], str(g.e.bp.st)]]
+		await _capot(o, false)
+		l.append("%s %d cylindres, %d gestes (%s)" % [cas[0], n, etapes, "préchauffage : cosse, bougie, couple" if pas.size() == 4 else "connecteur, bobine crayon, bougie, écartement, couple"])
+		if not await _rendre(o, j):
+			return [false, "; ".join(j)]
+	return [true, "bougies : " + " ; ".join(l)]
+
+
+func _test_courroie() -> Array:
+	var j: Array[String] = []
+	_stock(["courroie_acc"])
+	var o := await _preparer("cr_acc", "golf7", j)
+	if o.is_empty():
+		return [false, "; ".join(j)]
+	await _capot(o, true)
+	var it := _interactif(o, "p/courroie:tendeur")
+	if it.est_visible():
+		return [false, "le tendeur se propose avant le repérage du passage"]
+	var pas := ["courroie", "tendeur", "tendeur", "courroie", "courroie", "courroie", "tendeur", "courroie"]
+	for p: String in pas:
+		if not await _faire(o, "p/courroie:" + p, j):
+			return [false, "; ".join(j)]
+	await _capot(o, false)
+	var ok: bool = o.done.has("courroie_acc") and _famille_pieces(o).blocage().is_empty()
+	return [ok, "Golf VII : passage repéré, tendeur détendu et goupillé, courroie usée au sol, galets contrôlés, courroie neuve, tendeur relâché, gorges vérifiées"]
+
+
+func _test_embrayage() -> Array:
+	var j: Array[String] = []
+	_stock(["embrayage"])
+	var o := await _preparer("embr", "clio4", j)
+	if o.is_empty():
+		return [false, "; ".join(j)]
+	var a := jeu.atelier
+	a.xp["transmission"] = 5000.0
+	a.inventaire.outils["cle_dyn"] = 1
+	var em: Dictionary = a.fournisseur_employeur.call()
+	em.niveauxAutorises = 5
+	a.fournisseur_employeur = func() -> Dictionary: return em
+	var it := _interactif(o, "p/fix:embrayage:0")
+	var r0 := it.pourquoi_pas() if it.est_visible() else "invisible"
+	await _lever(o)
+	if not await _piece_generique(o, "embrayage", j):
+		return [false, "embrayage : " + "; ".join(j)]
+	var r := jeu.garage.pont.raison_baisser()
+	await _baisser(o, j)
+	return [o.done.has("embrayage") and r == "" and r0 != "", "Clio IV : pont bas « %s » ; 5 fixations (câbles, support, cardan, vis de cloche), boîte déposée, embrayage neuf, boîte reposée" % r0]
 
 
 func _test_freinage_complet() -> Array:

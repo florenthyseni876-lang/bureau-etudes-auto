@@ -1,0 +1,70 @@
+class_name PanneauxConcession
+extends RefCounted
+## Panneau d'une concession (portage de js/42d open) : accueil du vendeur, voiture actuelle et reprise, onglets Voitures
+## neuves / Occasions ; chaque offre avec sa fiche (puissance, couple, masse, transmission, boîte, consommation, 0 à 100,
+## vitesse maxi), essai, achat comptant ou à crédit.
+
+const ORANGE := Color(0.98, 0.72, 0.25)
+const VERT := Color(0.4, 0.85, 0.45)
+
+
+static func _e(v: float) -> String:
+	return Partie.euros(v)
+
+
+static func accueil(c: Dictionary) -> String:
+	var v: Dictionary = c.vendeur
+	if c.id == "concess_val":
+		return "« Bonjour ! Moi c'est %s. Ici, que des occasions pas chères, révisées à l'atelier. Faites le tour, je ne bouge pas. »" % v.nom
+	var role := "conseillère commerciale" if v.fem else "conseiller commercial"
+	return "« Bonjour et bienvenue ! Je suis %s, %s%s. Une voiture neuve, une occasion, un essai ? »" % [v.nom, role, (" " + " et ".join(c.marques)) if c.marques != null else ""]
+
+
+static func ouvrir(car: Carriere, cid: String, onglet := -1) -> Panneau:
+	var c := Concessions.conc(cid)
+	var vj := car.voiture_joueur()
+	var rep := Concessions.reprise(vj)
+	var neufs := Concessions.catalogue(cid)
+	var occs := Concessions.stock(cid, Partie.jour, car.c.deal.sold)
+	var p := Panneau.creer(str(c.nom), "Votre voiture : %s · reprise estimée : %s · vous avez %s" % [vj.nom, _e(rep), _e(Partie.argent)])
+	var rouvrir := func() -> void:
+		var i := p.onglet_courant()
+		p.fermer()
+		ouvrir(car, cid, i)
+	var listes := []
+	if c.neuf:
+		listes.append(["Voitures neuves (%d)" % neufs.size(), neufs])
+	listes.append(["Occasions (%d)" % occs.size(), occs])
+	for l: Array in listes:
+		var o := p.onglet(str(l[0]))
+		p.texte(o, "[b]%s[/b] [color=#c8ccd2]%s[/color]" % [c.vendeur.nom, accueil(c)])
+		if not car.essai.is_empty():
+			p.carte(o, "Essai en cours", "Il reste %d s avant de rendre la voiture." % int(car.essai.reste), [], [["Rendre les clés de l'essai", func() -> void:
+				car.rendre_essai()
+				rouvrir.call()]], VERT)
+		var offres: Array = l[1]
+		if offres.is_empty():
+			p.texte(o, "Plus rien pour aujourd'hui : de nouvelles voitures arrivent chaque matin.")
+		for of: Dictionary in offres:
+			var f := Concessions.fiche(str(of.model))
+			var net := maxf(0.0, float(of.prix) - rep)
+			p.carte(o, Concessions.nom_offre(of), "%d ch · %d Nm · %d kg · %s · %s · %s %s · 0 à 100 km/h en %s s%s" % [f.ch, f.nm, f.mass, f.drive, f.trans, f.cons, f.consUnit, f.zeroCent,
+				(" · %d km/h" % int(f.vmax)) if f.vmax != null else ""],
+				[["Prix", _e(float(of.prix)) + (" · reprise déduite : %s" % _e(net) if rep > 0.0 else "")]],
+				[["Essai", func() -> void:
+					if car.essayer(of):
+						p.fermer()],
+				["Acheter", func() -> void:
+					var r := car.acheter(of, "cash")
+					Interface.notifier(("Belle voiture ! Elle vous attend sur la place de livraison, devant la concession." if r.livraison else "Belle voiture ! Félicitations.") if r.ok else str(r.raison), "bien" if r.ok else "alerte")
+					rouvrir.call(), Partie.argent >= net],
+				["À crédit", func() -> void:
+					var r := car.acheter(of, "credit")
+					Interface.notifier(("Belle voiture ! Elle vous attend sur la place de livraison, devant la concession." if r.livraison else "Belle voiture ! Félicitations.") if r.ok else str(r.raison), "bien" if r.ok else "alerte")
+					rouvrir.call()]], ORANGE if of.kind == "occ" else Color(0, 0, 0, 0))
+		p.texte(o, "[color=#c8ccd2]Achat comptant, ou à crédit avec 20 % d'apport (le reste est emprunté à la banque, remboursé chaque jour de jeu). Les occasions changent chaque jour ; la voiture achetée vous attend sur la place de livraison.[/color]")
+	if onglet >= 0:
+		p.choisir_onglet(mini(onglet, listes.size() - 1))
+	p.bouton_pied("Fermer", p.fermer, true)
+	Interface.ouvrir(p)
+	return p

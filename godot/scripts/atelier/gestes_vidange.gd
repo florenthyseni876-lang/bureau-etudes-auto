@@ -151,6 +151,7 @@ func etapes() -> Array:
 
 
 ## Travail automatique (js/55) : la vidange est faite proprement, d'un coup.
+## Travail automatique : gestes finis. Les pièces, elles, sont échangées par Atelier.travail_auto (inventaire, temps, avance).
 func faire_tout() -> void:
 	e.fournitures = true
 	e.vidange = 1.0
@@ -165,9 +166,6 @@ func faire_tout() -> void:
 	e.trop = false
 	e.jauge = true
 	e.remplissage_ouvert = false
-	for id: String in ["filtre_huile", "huile"]:
-		if not ordre.done.has(id):
-			poser(id)
 
 
 func pieces_fournies() -> Array:

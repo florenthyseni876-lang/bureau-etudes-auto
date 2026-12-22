@@ -88,6 +88,7 @@ Nom `"domaine:quoi"`, données dans un dictionnaire. Chaque domaine documente le
 | `carriere:diplome` | `id` | carriere/carriere.gd |
 | `carriere:paie` | `montant` | carriere/carriere.gd (paie à la semaine) |
 | `carriere:operation` | `zone`, `dx`, `motif`, `cat` | carriere/societe.gd (mouvement du compte d'un garage) |
+| `carriere:voiture_achetee` | `offre` | carriere/carriere.gd (achat en concession) |
 | `atelier:voiture_equipe` | job (comme `atelier:voiture_rendue`, plus `staff`, `emp`) | atelier/atelier.gd (voiture rendue par un salarié) |
 | `monde:entre_zone` / `monde:quitte_zone` | `zone` (id de Monde) | monde/acces_monde.gd |
 | `carte:repere` | `cible` (id de zone, Vector2/Vector3 ou null), `etiquette` | carte/carte.gd |
@@ -139,10 +140,20 @@ offre `client_equipe(zone, options, equipe)`, `rendre_equipe(o, emp)` (événeme
 carrière sur le compte du garage), `retirer_equipe`, `pont_equipe_lever`, `ponts_libres`, et les crochets `bureau(zone)` /
 `garage_a_soi(zone)` (ordinateur du bureau → `PanneauxEmployes.bureau`). Les voitures de l'équipe (`ordre.staff`) ne sont
 ni enregistrées ni montrées dans la fiche du joueur.
+Concessions (js/42d, `Concessions` statique, panneau `PanneauxConcession.ouvrir(car, id)` sur la porte de chaque concession) :
+`prix_neuf`, `prix_occasion`, `fiche` (0 à 100 et vitesse maxi de `Catalogues.performances_web`), `catalogue(id)`,
+`annonce(id, k)` / `stock(id, jour, vendues)` / `parking(...)` (mulberry32, mêmes annonces que le web), `reprise(voiture)`.
+Voiture du joueur (js/42 getCar/setCar) : `car.voiture_joueur()`, `changer_voiture(v)`, `acheter(offre, "cash"|"credit")`,
+`essayer(offre)` / `rendre_essai()`, `maj_parkings()` (occasions exposées sur `Concession.places_occasions`, sans
+physique) ; événement `carriere:voiture_achetee`. Tant qu'aucune voiture n'est achetée, la voiture du noyau reste telle quelle.
 
 Panneaux : `PanneauxAtelier.comptoir / point / rendre / voiture_rendue / etagere / etabli / ordinateur / carnet / auto / auto_garage`,
 `GuideAtelier.ouvrir`. Points d'interaction : `atelier:<garage>:comptoir|etagere|etabli|ordinateur`,
 `atelier:<ordre>:capot|habitacle|dessous|roue_av|roue_ar`, gestes `vidange:<ordre>:…`.
+Gestes du lot 4b (`scripts/atelier/gestes/`, module `gestes`) : `GestesFreins` (roues, freins, pneus : `freins:<ordre>:ecrou:<coin>:<n>|roue:<coin>|pneu:<coin>|vis_et|etrier|plaquettes|piston|vis_br|disque|tambour|machoires:<coin>…|pedale`)
+et `GestesPieces` (filtres, batterie, alternateur, démarreur, injecteurs, distribution, embrayage, sonde lambda, ampoules,
+essuie-glaces, bougies, courroie d'accessoires : `pieces:<ordre>:fix:<pièce>:<n>|cv:<pièce>|piece:<pièce>|bougie:<n>|courroie:courroie|courroie:tendeur`).
+Ancres de la baie utilisées : `coils` (tableau, un par cylindre), `gearbox`, `bellhousing`, `starter`, `timing`, `inj`, `belt`, `tens`, `lambda`.
 
 ### Monde (`Monde`, `Ville`, `Garage`, `AccesMonde`) — lot 2
 

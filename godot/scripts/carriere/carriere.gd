@@ -21,7 +21,8 @@ var employes: Employes ## salariés de ses garages (js/60), état dans c.equipe
 
 static func etat_neuf() -> Dictionary:
 	return {"emp": "aucun", "hired": 0, "payFrom": 0, "dipl": {}, "loans": [], "refus": {}, "form": null,
-		"stats": {"jobs": 0, "paid": 0, "vid": 0, "earn": 0.0}, "everMeca": false, "ownZone": null, "coin": false, "t": {}, "soc": {}, "pat": {"g": {}, "gest": {}}, "equipe": {"seq": 0, "g": {}}}
+		"stats": {"jobs": 0, "paid": 0, "vid": 0, "earn": 0.0}, "everMeca": false, "ownZone": null, "coin": false, "t": {}, "soc": {}, "pat": {"g": {}, "gest": {}}, "equipe": {"seq": 0, "g": {}},
+		"car": {}, "deal": {"sold": []}}
 
 
 func _init() -> void:
@@ -357,6 +358,7 @@ func nouveau_jour(d: int) -> void:
 			c.t["exam%s%d" % [f.id, int(f.fin)]] = 1
 			Interface.notifier("Votre examen est ouvert : passez au centre de formation.", "bien")
 	verifier_promotion()
+	maj_parkings()
 	employes.jour_suivant(d)
 	patron.nouveau_jour(d)
 
@@ -426,6 +428,10 @@ var _minuterie := 0.0
 func _process(delta: float) -> void:
 	employes.avancer()
 	employes.animer()
+	if not essai.is_empty() and not get_tree().paused and not Interface.bloque_le_jeu():
+		essai.reste = float(essai.reste) - delta
+		if float(essai.reste) <= 0.0:
+			rendre_essai()
 	_minuterie -= delta
 	if _minuterie > 0.0:
 		return
@@ -447,6 +453,134 @@ func texte_fiche() -> String:
 	return "[color=#fbb83f]Objectif :[/color] [b]%s[/b]%s" % [g.titre, "\n[color=#c8ccd2]%s[/color]" % g.aide if str(g.get("aide", "")) != "" else ""]
 
 
+# ═══════════ Voiture du joueur et concessions (js/42 getCar/setCar, js/42d buy, testDrive) ═══════════
+
+var essai := {}        ## essai en cours {avant, reste (s)} (non enregistré)
+var parkings := {}     ## id de concession → Node3D des occasions exposées
+
+
+## La voiture du joueur au format de js/42 getCar ({} tant qu'on n'en a pas acheté : la voiture de départ).
+func voiture_joueur() -> Dictionary:
+	return (c.car as Dictionary) if not (c.car as Dictionary).is_empty() else Concessions.VIEILLE
+
+
+func changer_voiture(v: Dictionary) -> void:
+	c.car = v.duplicate()
+	appliquer_voiture()
+
+
+## Donne à la voiture du joueur le modèle et la couleur choisis (rien tant qu'aucune voiture n'a été achetée).
+func appliquer_voiture() -> void:
+	if (c.car as Dictionary).is_empty() or jeu == null or jeu.voiture == null:
+		return
+	var v := jeu.voiture
+	v.couleur = Color.hex((int(c.car.get("color", 0xd8d8d4)) << 8) | 0xff)
+	v.changer_modele(str(c.car.model))
+	v.nom_affiche = str(c.car.get("nom", v.nom_affiche))
+
+
+func _concession_monde(cid: String) -> Node3D:
+	if jeu == null or jeu.get("ville") == null:
+		return null
+	var cs: Dictionary = jeu.ville.get("concessions") if jeu.ville.get("concessions") is Dictionary else {}
+	return cs.get(cid)
+
+
+## La voiture achetée (ou d'essai) attend le joueur sur la place de livraison, s'il est à pied (js/42d livrer).
+func livrer(cid: String) -> bool:
+	var cm := _concession_monde(cid)
+	if cm == null or jeu.mode != "pieton":
+		return false
+	jeu.voiture.placer(cm.get("livraison"), cm.rotation.y + PI)
+	return true
+
+
+## Achat d'une offre (js/42d buy) : comptant, ou à crédit (20 % d'apport, prêt auto de 540 jours hors plafond).
+func acheter(o: Dictionary, mode: String) -> Dictionary:
+	if not essai.is_empty():
+		rendre_essai()
+	var prix := maxf(0.0, float(o.prix) - Concessions.reprise(voiture_joueur()))
+	if mode == "credit":
+		var apport := Concessions.rond(prix * 0.2)
+		if Partie.argent < apport:
+			return {"ok": false, "raison": "Apport insuffisant"}
+		if not emprunter(prix - apport, 540, true):
+			return {"ok": false, "raison": "La banque refuse ce prêt"}
+	elif Partie.argent < prix:
+		return {"ok": false, "raison": "Pas assez d'argent"}
+	Partie.argent -= prix
+	Partie.argent_change.emit(Partie.argent)
+	var car := Catalogues.voiture(str(o.model))
+	changer_voiture({"id": "achat:" + str(o.id), "nom": Concessions.nom_offre(o), "kind": car.get("kind", "berline"), "color": int(o.get("color", 0xd8d8d4)), "model": o.model})
+	if o.kind == "occ":
+		(c.deal.sold as Array).append(str(o.id))
+		maj_parkings(true)
+	var liv := livrer(str(o.conc))
+	Partie.emettre("carriere:voiture_achetee", {"offre": o})
+	return {"ok": true, "livraison": liv}
+
+
+## Essai (js/42d testDrive) : la voiture est prêtée 3 minutes, puis l'ancienne revient.
+func essayer(o: Dictionary) -> bool:
+	if not essai.is_empty():
+		return false
+	essai = {"avant": (c.car as Dictionary).duplicate(), "reste": Concessions.ESSAI_S}
+	var car := Catalogues.voiture(str(o.model))
+	c.car = {"id": "essai", "nom": "Essai : " + Concessions.nom_offre(o), "kind": car.get("kind", "berline"), "color": int(o.get("color", 0xd8d8d4)), "model": o.model}
+	appliquer_voiture()
+	livrer(str(o.conc))
+	Interface.notifier("Essai de la voiture : 3 minutes, bon trajet ! Elle vous attend sur le parking.", "info")
+	return true
+
+
+func rendre_essai() -> void:
+	if essai.is_empty():
+		return
+	var avant: Dictionary = essai.avant
+	essai = {}
+	c.car = avant
+	if avant.is_empty() and jeu and jeu.voiture:
+		jeu.voiture.couleur = Color(0.13, 0.32, 0.62)
+		jeu.voiture.changer_modele("compacte")
+	else:
+		appliquer_voiture()
+	Interface.notifier("Vous rendez les clés : votre voiture est de retour.", "info")
+
+
+## Les occasions du jour exposées sur le parking des concessions dessinées par le monde (js/45k), sans physique.
+func maj_parkings(forcer := false) -> void:
+	for co: Dictionary in Concessions.CONC:
+		var cm := _concession_monde(str(co.id))
+		if cm == null:
+			continue
+		var cle := "%d:%d" % [Partie.jour, (c.deal.sold as Array).size()]
+		var n: Node3D = parkings.get(co.id)
+		if n != null and is_instance_valid(n) and n.get_meta("cle", "") == cle and not forcer:
+			continue
+		if n != null and is_instance_valid(n):
+			n.queue_free()
+		n = Node3D.new()
+		n.name = "OccasionsExposees"
+		n.set_meta("cle", cle)
+		cm.add_child(n)
+		parkings[co.id] = n
+		var places: Array = cm.get("places_occasions")
+		var annonces := Concessions.parking(str(co.id), Partie.jour, c.deal.sold)
+		for i in mini(places.size(), annonces.size()):
+			var a: Dictionary = annonces[i]
+			if a.is_empty():
+				continue
+			var car := Carrosserie.new()
+			n.add_child(car)
+			car.global_position = places[i].position
+			car.global_rotation.y = float(places[i].cap) + PI
+			car.construire_modele(str(a.model), Color.hex((int(a.color) << 8) | 0xff))
+			for ph in car.phares:
+				ph.visible = false
+			for gi: Node in car.find_children("*", "GeometryInstance3D", true, false):
+				(gi as GeometryInstance3D).visibility_range_end = 110.0
+
+
 # ═══════════ Sauvegarde ═══════════
 
 func ecrire() -> Dictionary:
@@ -465,3 +599,10 @@ func lire(d: Dictionary) -> void:
 	c.pat = patron.etat
 	employes.lire(c.get("equipe"))
 	c.equipe = employes.etat
+	if not (c.get("car") is Dictionary):
+		c.car = {}
+	if not (c.get("deal") is Dictionary) or not (c.deal as Dictionary).has("sold"):
+		c.deal = {"sold": []}
+	essai = {}
+	appliquer_voiture()
+	maj_parkings(true)
