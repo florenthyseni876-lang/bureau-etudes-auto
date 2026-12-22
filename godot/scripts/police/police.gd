@@ -12,7 +12,7 @@ extends Node3D
 ## Les patrouilles roulent sur RoutesPolice, freinent derrière les voitures, les piétons et le joueur, et s'arrêtent aux
 ## feux (la version web les ignore). Elles sont des obstacles pour la circulation (Circulation.supplement).
 ##
-## API (tests) : etape(dt) ; unites ; nouvelle(p, ry, etat) ; retirer(u) ; voit(u, p) ; temoin(p) ; voulues() ;
+## API (tests) : etape(dt) ; unites ; nouvelle(p, ry, etat) ; retirer(u) ; voit(u, p) ; temoin(p) ; voulues() ; commissariat ;
 ## presence(p) ; envoyer(p, derriere) ; dossier ; infractions ; nouveau_tirage() ; reinitialiser() ; vue_degagee(a, b) ; regler_graine(n).
 
 const PORTEE_JOUR := 95.0
@@ -33,6 +33,7 @@ var sirenes := SirenePolice.new()
 var hud: HudPolice
 var retro: RetroPolice
 var radars := RadarsPolice.new()
+var commissariat := Commissariat.new()
 var unites: Array[UnitePolice] = []
 var auto := true                        ## faux : la police n'avance que par etape() (tests)
 var active := true                      ## faux : aucune patrouille (tests des autres domaines)
@@ -40,10 +41,10 @@ var verbalise := true                   ## la police relève les infractions
 var joueur_fixe := Vector2.INF          ## tests : position imposée du joueur
 var nuit_imposee := -1                  ## tests : 0 jour, 1 nuit
 var niveau_impose := -1                 ## tests : qualité graphique
-var region_en := Callable()             ## lot régions : Vector2 → identifiant de région (« port », « campagne »…)
 
 var _chrono_radar := 90.0               ## avant le prochain tirage d'un contrôle radar (s)
 var _t_limite := 0.0
+var _regions_branchees := false
 var _fin_affaire := -1e9                ## instant de la fin de la dernière affaire (Infractions.temps)
 var _rng := RandomNumberGenerator.new()
 var _id := 0
@@ -71,6 +72,9 @@ func _ready() -> void:
 	add_to_group("onglets_carnet")
 	radars.police = self
 	add_child(radars)
+	commissariat.police = self
+	add_child(commissariat)
+	_brancher_regions.call_deferred()       # au chargement, pas pendant la conduite
 	Partie.nouveau_jour.connect(_courrier)
 	Sauvegarde.apres_chargement.connect(reinitialiser)      # partie rechargée : ni affaire ni voitures de l'ancienne
 	add_child(Limitations.new())
@@ -100,13 +104,22 @@ func hasard() -> float:
 	return _rng.randf()
 
 
+## Les routes des régions s'ajoutent au graphe une fois tous les modules branchés.
+func _brancher_regions() -> void:
+	if not _regions_branchees and Regions.instance:
+		_regions_branchees = true
+		routes.ajouter_voies(VoiesRegions.liste())
+
+
 func etape(dt: float) -> void:
+	_brancher_regions()
 	conduite.calculs = 1
 	_lire_joueur()
 	_chrono -= dt
 	if _chrono <= 0.0:
 		_chrono = 1.5
 		_tirage.t -= 1.5
+		commissariat.garer(_joueur)
 		_population()
 		_chrono_radar -= 1.5
 		if _chrono_radar <= 0.0 and affaire == null:
@@ -149,7 +162,7 @@ func est_nuit() -> bool:
 func presence(p: Vector2) -> float:
 	if maxf(absf(p.x), absf(p.y)) <= RoutesPolice.SORTIE:
 		return PRESENCE.centre
-	return PRESENCE.get(region_en.call(p) if region_en.is_valid() else "route", 0.4)
+	return PRESENCE.get(Regions.instance.region_en(p.x, p.y).id if Regions.instance else "route", 0.4)
 
 
 func nouveau_tirage() -> void:
@@ -192,7 +205,7 @@ func _population() -> void:
 				u.suivante = _choisir(u.voie, u)
 		var libre := u.etat == "patrouille" or u.etat == "radar" or u.etat == "repart"
 		# en trop (le tirage en veut moins) : elle quitte le quartier plus tôt, sans être remplacée
-		if libre and (d > 520.0 or (d > (EN_TROP if unites.size() > n else 380.0) and not dans_le_champ(u.x, u.z))):
+		if libre and (d > 520.0 or (d > (EN_TROP if libres.size() > n else 380.0) and not dans_le_champ(u.x, u.z))):
 			retirer(u)
 		elif u.etat == "patrouille" and u.voie == null:
 			retirer(u)
@@ -243,6 +256,10 @@ func _sur_la_voie(e: Dictionary) -> UnitePolice:
 ## aucune place ne convient. `renfort` : droit à trois voitures de plus.
 func envoyer(p: Vector2, derriere: bool, renfort := false) -> UnitePolice:
 	_lire_joueur()
+	if not derriere:
+		var garee := commissariat.disponible(p)
+		if garee:
+			return garee
 	if unites.size() >= _max_unites() + (3 if renfort else 0):
 		var loin: UnitePolice = null
 		for u in unites:
@@ -454,6 +471,11 @@ func dessiner_carte(plan: PlanCarte) -> void:
 		plan.draw_circle(p, rayon, (Color("ff3b3b") if flash == (u.id % 2 == 0) else Color("3b6bff")) if u.lumieres else Color("1d3f8a"))
 
 
+## Hauteur de la route (relief du col de la Montagne ; 0 ailleurs).
+func _sol(p: Vector2) -> float:
+	return RegionMontagne.hauteur(p.x, p.y)
+
+
 func _exit_tree() -> void:
 	# l'affaire tient la police et la police tient l'affaire : on rompt le cycle
 	if affaire:
@@ -624,7 +646,11 @@ func voit(u: UnitePolice, p: Vector2) -> bool:
 
 
 ## Aucun bâtiment ne coupe le segment (les bouts touchant un mur ne comptent pas, comme js/62v).
+## Hors de la ville : rayon contre les murs, à hauteur d'yeux (au-dessus des glissières).
 func vue_degagee(a: Vector2, b: Vector2) -> bool:
+	if maxf(maxf(absf(a.x), absf(a.y)), maxf(absf(b.x), absf(b.y))) > RoutesPolice.SORTIE:
+		var rayon := PhysicsRayQueryParameters3D.create(Vector3(a.x, _sol(a) + 1.4, a.y), Vector3(b.x, _sol(b) + 1.4, b.y), Outils3D.COUCHE_MURS)
+		return get_world_3d().direct_space_state.intersect_ray(rayon).is_empty()
 	var boite := Rect2(a, Vector2.ZERO).expand(b)
 	var d := b - a
 	for r in jeu.ville.emprises:

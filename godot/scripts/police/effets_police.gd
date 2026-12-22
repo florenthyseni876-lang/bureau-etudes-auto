@@ -81,7 +81,7 @@ func afficher(unites: Array[UnitePolice], dt: float, nuit: bool) -> void:
 		var cote := 0 if phase < 0.5 else 1
 		var eclat := int(phase * 12.0) % 2 == 0
 		var base := ROUGE if cote == 0 else BLEU
-		var repere := Transform3D(Basis(Vector3.UP, u.ry), Vector3(u.x, 0, u.z))
+		var repere := Transform3D(Basis(Vector3.UP, u.ry), Vector3(u.x, u.hauteur, u.z))
 		if eclat:
 			var p := repere * Vector3(-0.3 if cote == 0 else 0.3, u.H + 0.09, 0)
 			_rampes.set_instance_transform(nr, Transform3D(repere.basis, p))
@@ -91,7 +91,7 @@ func afficher(unites: Array[UnitePolice], dt: float, nuit: bool) -> void:
 			_halos.set_instance_color(nr, _teinte(base, 1.0 if nuit else 0.75))
 			nr += 1
 		var force := (0.8 if nuit else 0.42) * (1.0 if eclat else 0.45)
-		_sol.set_instance_transform(ns, Transform3D(repere.basis.scaled_local(Vector3(u.W + 6.5, 1, u.L + 6.5)), Vector3(u.x, 0.06, u.z)))
+		_sol.set_instance_transform(ns, Transform3D(repere.basis.scaled_local(Vector3(u.W + 6.5, 1, u.L + 6.5)), Vector3(u.x, u.hauteur + 0.06, u.z)))
 		_sol.set_instance_color(ns, _teinte(base, force))
 		ns += 1
 	_rampes.visible_instance_count = nr

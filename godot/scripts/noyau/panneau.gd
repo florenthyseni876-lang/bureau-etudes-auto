@@ -165,6 +165,12 @@ func choisir_onglet(i: int) -> void:
 		_focus_premier()
 
 
+func montrer_onglet(nom: String) -> void:
+	for i in _onglets.get_tab_count():
+		if _onglets.get_tab_title(i) == nom:
+			choisir_onglet(i)
+
+
 func nombre_onglets() -> int:
 	return _onglets.get_tab_count()
 

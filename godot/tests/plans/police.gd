@@ -5,7 +5,8 @@ extends PlansCaptures
 func plans() -> Dictionary:
 	return {"police_patrouille": [11.0 * 60, _plan_patrouille], "police_panneau": [11.0 * 60, _plan_panneau],
 		"police_controle": [21.5 * 60, _plan_controle], "police_dialogue": [15.0 * 60, _plan_dialogue],
-		"police_poursuite": [21.0 * 60, _plan_poursuite], "police_amendes": [15.0 * 60, _plan_amendes], "police_radar": [15.0 * 60, _plan_radar],
+		"police_poursuite": [21.0 * 60, _plan_poursuite], "police_commissariat": [15.0 * 60, _plan_commissariat],
+		"police_amendes": [15.0 * 60, _plan_amendes], "police_radar": [15.0 * 60, _plan_radar],
 		"police_barrage": [16.0 * 60, _plan_barrage]}
 
 
@@ -125,3 +126,17 @@ func _plan_radar() -> void:
 	jeu.voiture.set_physics_process(false)
 	jeu.voiture.physique.u = 21.0
 	await _attendre(12)
+
+
+## Commissariat de la Porte Est, vu de la nationale.
+func _plan_commissariat() -> void:
+	await _a_pied()
+	var p := jeu.get_node("Police") as Police
+	p.reinitialiser()
+	p.auto = false
+	for q: Vector2 in Commissariat.PLACES:
+		p.nouvelle(q, Commissariat.CAP, "garee")
+	jeu.pieton.placer(Vector3(326, 0, -4), 0.6)
+	await Regions.instance.preparer_autour(345.0, 0.0, true)
+	jeu.pieton.regarder(Vector3(344, 3.0, 18))
+	await _attendre(8)
