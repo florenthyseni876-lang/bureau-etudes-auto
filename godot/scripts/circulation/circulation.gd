@@ -948,6 +948,7 @@ func choc_joueur(i: int, p: PhysiqueVoiture, n: Vector3, contact: Vector3, centr
 	autre.r = 0.0
 	var ra := Vector2(contact.x - centre_joueur.x, contact.z - centre_joueur.z)
 	var rb := Vector2(contact.x - c.x, contact.z - c.z)
+	var allure := p.u        # vitesse du joueur juste avant le choc (la police en a besoin)
 	var vitesse := PhysiqueVoiture.choc_deux_voitures(p, autre, n.x, n.z, ra, rb)
 	# la voiture de la ville est repoussée un peu (≈ variation de vitesse × 0,12 s, au plus 1 m) et s'arrête
 	var dvx := clampf((sin(autre.ry) * autre.u + cos(autre.ry) * autre.w - sin(c.ry) * c.v) * 0.12, -1.0, 1.0)
@@ -965,7 +966,7 @@ func choc_joueur(i: int, p: PhysiqueVoiture, n: Vector3, contact: Vector3, centr
 		Interface.notifier("Vous avez heurté une voiture : le conducteur klaxonne.", "attention")
 	elif temps - _dernier_choc > 2.5:
 		_klaxonner(c.x, c.z, false)
-	Partie.emettre("circulation:choc", {"vitesse": vitesse, "modele": c.modele.id})
+	Partie.emettre("circulation:choc", {"vitesse": vitesse, "modele": c.modele.id, "allure": allure})
 	return vitesse
 
 

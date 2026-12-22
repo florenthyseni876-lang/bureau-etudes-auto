@@ -26,6 +26,7 @@ var au_bout := false
 var decalage := 0.0                     ## écart vers la gauche de la voie (contournement d'un obstacle arrêté)
 var contourne := false
 var bloquee := 0.0                      ## temps passé arrêtée derrière un obstacle (s)
+var deja_vu := false                    ## elle a vu le joueur : en patrouille, elle s'éloigne ensuite
 var attente := 0.0                      ## arrêtée un moment (après un choc)
 var lumieres := false                   ## gyrophares
 var obstacle := {}                      ## description pour la circulation : {x, z, ry, L, W, v}
