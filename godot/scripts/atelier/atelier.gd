@@ -1408,7 +1408,6 @@ func travail_auto(o: Dictionary, rendre_aussi: bool = false) -> String:
 	if o.get("symp") is Dictionary and not ids.has(o.symp.c):
 		ids.append(o.symp.c)
 	ids = ids.filter(func(id: String) -> bool: return not o.done.has(id) and not o.parts[id].has("na"))
-	var par_gestes: Array = pieces_par_gestes(o)
 	var fournies := pieces_fournies(o)
 	# pièces : stock du garage, sinon commande et la voiture attend sa livraison
 	for id: String in ids:
@@ -1439,7 +1438,7 @@ func travail_auto(o: Dictionary, rendre_aussi: bool = false) -> String:
 			continue
 		var minutes := float(Catalogues.piece(id).mo)
 		avancer_minutes(minutes)
-		if not par_gestes.has(id) and not inventaire.plein():
+		if id != "huile" and not o.rem.has(id) and not inventaire.plein():
 			deposer_usagee(o, id)    # l'ancienne pièce part dans l'inventaire (rendue au client, ou à la ferraille)
 		var i := inventaire.trouver_a_monter(o, id, ordres)
 		if i >= 0:

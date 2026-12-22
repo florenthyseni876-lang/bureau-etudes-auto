@@ -1,0 +1,311 @@
+class_name RouteMaillage
+extends RefCounted
+## Géométrie des routes des régions (js/45rn : surfaces des classes, giratoires, placettes ; js/45rt : ruban, pointillés,
+## glissière, muret ; js/45rv : raccord avec la chaussée de la ville). Tout va dans trois SurfaceTool (chaussées et
+## marquages, glissières et murets, bordures) puis en trois maillages ; les colliders (glissières, murets, îlots des
+## giratoires) vont dans un StaticBody3D par lot de construction.
+
+const ASPHALTE := Color(0.13, 0.13, 0.14, 1.0)
+const ACCOTEMENT := Color(0.2, 0.2, 0.21, 1.0)   ## js/45rn : LIGHT (bande d'arrêt, accotement)
+const BLANC := Color(0.86, 0.86, 0.82, 0.0)
+const HERBE := Color(0.42, 0.55, 0.3, 0.0)
+const BETON := Color(0.78, 0.77, 0.74, 0.0)
+const Y_ROUTE := 0.035
+const Y_MARQUE := 0.045
+
+static var materiau_route: ShaderMaterial
+static var materiau_metal: StandardMaterial3D
+static var materiau_beton: StandardMaterial3D
+
+var st_route := SurfaceTool.new()
+var st_metal := SurfaceTool.new()
+var st_beton := SurfaceTool.new()
+var corps: StaticBody3D
+var _vide := true
+
+
+func _init() -> void:
+	st_route.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st_metal.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st_beton.begin(Mesh.PRIMITIVE_TRIANGLES)
+	corps = StaticBody3D.new()
+	corps.collision_layer = Outils3D.COUCHE_MURS
+	corps.collision_mask = 0
+	if materiau_route == null:
+		materiau_route = ShaderMaterial.new()
+		materiau_route.shader = preload("res://scripts/regions/route.gdshader")
+		materiau_metal = StandardMaterial3D.new()
+		materiau_metal.vertex_color_use_as_albedo = true
+		materiau_metal.metallic = 0.7
+		materiau_metal.roughness = 0.35
+		materiau_beton = StandardMaterial3D.new()
+		materiau_beton.vertex_color_use_as_albedo = true
+		materiau_beton.roughness = 0.9
+
+
+## Construction abandonnée (partie fermée entre deux tranches) : le bloc de collisions n'est encore dans aucune scène.
+func _notification(quoi: int) -> void:
+	if quoi == NOTIFICATION_PREDELETE and is_instance_valid(corps) and corps.get_parent() == null:
+		corps.free()
+
+
+## Les maillages et les colliders sous `parent` (renvoie le nombre de maillages).
+func terminer(parent: Node3D, distance: float = 0.0) -> int:
+	var n := 0
+	for paire: Array in [[st_route, materiau_route, false], [st_metal, materiau_metal, true], [st_beton, materiau_beton, true]]:
+		var st: SurfaceTool = paire[0]
+		var m := st.commit()
+		if m.get_surface_count() == 0:
+			continue
+		var mi := MeshInstance3D.new()
+		mi.mesh = m
+		mi.material_override = paire[1]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if paire[2] else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if distance > 0.0:
+			mi.visibility_range_end = distance
+			mi.visibility_range_end_margin = 20.0
+			mi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+		parent.add_child(mi)
+		n += 1
+	if corps.get_child_count() > 0:
+		parent.add_child(corps)
+	else:
+		corps.free()
+	return n
+
+
+# ═══════════ Primitives ═══════════
+
+func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+	# face vers le haut (normale +y), sens horaire vu de dessus comme Outils3D.st_boite
+	var n := (b - a).cross(d - a)
+	var tri: Array = [a, b, c, a, c, d] if n.y < 0.0 else [a, c, b, a, d, c]
+	for p: Vector3 in tri:
+		st.set_color(col)
+		st.set_normal(Vector3.UP)
+		st.add_vertex(p)
+
+
+## Ruban le long d'un chemin : bandes [a, b, y, couleur] (décalages à droite du sens de parcours).
+func ruban(ch: Chemin, bandes: Array, s0: float, s1: float, pas: float = 10.0) -> void:
+	var st := ch.stations(pas, s0, s1)
+	for i in st.size() - 1:
+		for b: Array in bandes:
+			var p0 := ch.pos(st[i], b[0])
+			var p1 := ch.pos(st[i], b[1])
+			var q0 := ch.pos(st[i + 1], b[0])
+			var q1 := ch.pos(st[i + 1], b[1])
+			var y: float = b[2]
+			_quad(st_route, Vector3(p0.x, y, p0.y), Vector3(p1.x, y, p1.y), Vector3(q1.x, y, q1.y), Vector3(q0.x, y, q0.y), b[3])
+	_vide = false
+
+
+## Pointillés : traits de `long` m tous les `periode` m, centrés sur le décalage `o`.
+func pointilles(ch: Chemin, o: float, larg: float, long: float, periode: float, s0: float, s1: float) -> void:
+	var s := s0 + fmod(periode - fmod(s0, periode), periode)
+	while s + long < s1:
+		ruban(ch, [[o - larg * 0.5, o + larg * 0.5, Y_MARQUE, BLANC]], s, s + long, long)
+		s += periode
+
+
+## Boîte orientée (segment a → b à la hauteur y, largeur, épaisseur) dans un SurfaceTool à couleurs de sommets.
+func _poutre(st: SurfaceTool, a: Vector2, b: Vector2, y0: float, y1: float, larg: float, col: Color) -> void:
+	var d := b - a
+	var l := d.length()
+	if l < 0.05:
+		return
+	var c := (a + b) * 0.5
+	var xf := Transform3D(Basis(Vector3.UP, atan2(d.x, d.y)), Vector3(c.x, (y0 + y1) * 0.5, c.y))
+	var tmp := SurfaceTool.new()
+	tmp.begin(Mesh.PRIMITIVE_TRIANGLES)
+	Outils3D.st_boite(tmp, Vector3.ZERO, Vector3(larg, y1 - y0, l), col)
+	st.append_from(tmp.commit(), 0, xf)
+
+
+func _collision(a: Vector2, b: Vector2, h: float, larg: float) -> void:
+	var d := b - a
+	var l := d.length()
+	if l < 0.1:
+		return
+	var f := CollisionShape3D.new()
+	var bs := BoxShape3D.new()
+	bs.size = Vector3(larg, h, l)
+	f.shape = bs
+	var c := (a + b) * 0.5
+	f.transform = Transform3D(Basis(Vector3.UP, atan2(d.x, d.y)), Vector3(c.x, h * 0.5, c.y))
+	corps.add_child(f)
+
+
+## Glissière métallique (js/45rt : rail) au décalage o : lisse, poteaux tous les 4 m, collider.
+func glissiere(ch: Chemin, o: float, s0: float, s1: float) -> void:
+	var st := ch.stations(8.0, s0, s1)
+	var gris := Color(0.72, 0.74, 0.76)
+	for i in st.size() - 1:
+		var a := ch.pos(st[i], o)
+		var b := ch.pos(st[i + 1], o)
+		_poutre(st_metal, a, b, 0.55, 0.85, 0.08, gris)
+		_collision(a, b, 1.0, 0.3)
+	var s := s0
+	while s < s1:
+		var p := ch.pos(s, o + (0.1 if o > 0.0 else -0.1))
+		_poutre(st_metal, p - Vector2(0.06, 0), p + Vector2(0.06, 0), 0.0, 0.8, 0.1, Color(0.5, 0.52, 0.55))
+		s += 4.0
+
+
+## Muret de béton (js/45rt : wall) centré sur o.
+func muret(ch: Chemin, o: float, h: float, larg: float, s0: float, s1: float) -> void:
+	var st := ch.stations(10.0, s0, s1)
+	for i in st.size() - 1:
+		var a := ch.pos(st[i], o)
+		var b := ch.pos(st[i + 1], o)
+		_poutre(st_beton, a, b, 0.0, h, larg, Color(0.79, 0.79, 0.77))
+		_collision(a, b, h, larg)
+
+
+# ═══════════ Surfaces des classes (js/45rn : SURF) ═══════════
+
+## Chaussée d'un tronçon entre les abscisses s0 et s1.
+func surface(e: Dictionary, s0: float = 0.0, s1: float = -1.0) -> void:
+	if s1 < 0.0:
+		s1 = e.longueur
+	s0 = maxf(maxf(float(e.coupe_a), float(e.surface_a)), s0)
+	s1 = minf(float(e.longueur) - float(e.coupe_b), s1)
+	if s1 - s0 < 0.5:
+		return
+	var ch: Chemin = e.chemin
+	match String(e.classe):
+		"autoroute":
+			_autoroute(e, ch, s0, s1)
+		"nationale":
+			_deux_sens(e, ch, s0, s1, 3.4, 1.0)
+		"dep":
+			_deux_sens(e, ch, s0, s1, 3.0, 0.6)
+		"rue":
+			_rue(ch, s0, s1)
+		"chemin":
+			ruban(ch, [[-2.1, 2.1, Y_ROUTE, Color(0.68, 0.6, 0.48, 0.0)]], s0, s1)
+		"bretelle":
+			ruban(ch, [[-3.6, 3.6, Y_ROUTE, ASPHALTE], [3.6, 4.4, Y_ROUTE, ACCOTEMENT], [-4.4, -3.6, Y_ROUTE, ACCOTEMENT]], s0, s1, 8.0)
+			ruban(ch, [[-3.5, -3.38, Y_MARQUE, BLANC], [3.38, 3.5, Y_MARQUE, BLANC]], s0, s1, 8.0)
+
+
+func _autoroute(e: Dictionary, ch: Chemin, s0: float, s1: float) -> void:
+	var bandes: Array = [[-2.0, 2.0, Y_ROUTE - 0.005, HERBE]]
+	for sd: float in [1.0, -1.0]:
+		for b: Array in [[2.0, 2.6, ACCOTEMENT], [2.6, 9.6, ASPHALTE], [9.6, 12.0, ACCOTEMENT]]:
+			var x: float = b[0] * sd
+			var y: float = b[1] * sd
+			bandes.append([minf(x, y), maxf(x, y), Y_ROUTE, b[2]])
+	ruban(ch, bandes, s0, s1)
+	var lignes: Array = []
+	for sd: float in [1.0, -1.0]:
+		lignes.append([sd * 2.6 - 0.1, sd * 2.6 + 0.1, Y_MARQUE, BLANC])
+		lignes.append([sd * 9.6 - 0.1, sd * 9.6 + 0.1, Y_MARQUE, BLANC])
+	ruban(ch, lignes, s0, s1)
+	for sd: float in [1.0, -1.0]:
+		pointilles(ch, sd * 6.1, 0.15, 3.0, 9.0, s0, s1)
+	muret(ch, 0.0, 0.85, 0.55, s0, s1)
+	for sd: float in [1.0, -1.0]:
+		_glissiere_cote(e, ch, sd, 12.7, s0, s1)
+
+
+## Glissière d'un côté, avec ses trouées (e.trous_glissieres[côté] = [Vector2(s0, s1)…]).
+func _glissiere_cote(e: Dictionary, ch: Chemin, sd: float, o: float, s0: float, s1: float) -> void:
+	var a := s0
+	var trous: Array = (e.trous_glissieres as Dictionary).get(int(sd), [])
+	for t: Vector2 in trous:
+		if t.y <= s0 or t.x >= s1:
+			continue
+		if t.x > a + 1.0:
+			glissiere(ch, sd * o, a, t.x)
+		a = maxf(a, t.y)
+	if s1 > a + 1.0:
+		glissiere(ch, sd * o, a, s1)
+
+
+func _deux_sens(e: Dictionary, ch: Chemin, s0: float, s1: float, w: float, accot: float) -> void:
+	ruban(ch, [[-w, w, Y_ROUTE, ASPHALTE], [w, w + accot, Y_ROUTE, ACCOTEMENT], [-w - accot, -w, Y_ROUTE, ACCOTEMENT]], s0, s1, 8.0)
+	ruban(ch, [[-w + 0.15, -w + 0.27, Y_MARQUE, BLANC], [w - 0.27, w - 0.15, Y_MARQUE, BLANC]], s0, s1, 8.0)
+	pointilles(ch, 0.0, 0.14, 3.0, 9.0, s0, s1)
+	if e.glissieres:
+		for sd: float in [1.0, -1.0]:
+			_glissiere_cote(e, ch, sd, w + accot + 0.8, s0, s1)
+
+
+func _rue(ch: Chemin, s0: float, s1: float) -> void:
+	ruban(ch, [[-3.5, 3.5, Y_ROUTE, ASPHALTE], [3.75, 6.1, 0.13, Color(0.66, 0.64, 0.61, 0.0)], [-6.1, -3.75, 0.13, Color(0.66, 0.64, 0.61, 0.0)],
+		[3.5, 3.75, 0.15, BETON], [-3.75, -3.5, 0.15, BETON]], s0, s1, 12.0)
+	pointilles(ch, 0.0, 0.13, 3.0, 7.0, s0, s1)
+
+
+## Raccord avec la ville (js/45rv) : la chaussée de 14 m de la ville se resserre sur la largeur de la nationale.
+func raccord_ville(e: Dictionary) -> void:
+	var ch: Chemin = e.chemin
+	var l: float = e.surface_a
+	if l <= 0.0:
+		return
+	var st := ch.stations(5.0, 0.0, l)
+	var w_fin := 4.4
+	for i in st.size() - 1:
+		var k0 := st[i] / l
+		var k1 := st[i + 1] / l
+		var w0 := lerpf(7.0, w_fin, k0 * k0 * (3.0 - 2.0 * k0))
+		var w1 := lerpf(7.0, w_fin, k1 * k1 * (3.0 - 2.0 * k1))
+		var a0 := ch.pos(st[i], -w0)
+		var b0 := ch.pos(st[i], w0)
+		var a1 := ch.pos(st[i + 1], -w1)
+		var b1 := ch.pos(st[i + 1], w1)
+		_quad(st_route, Vector3(a0.x, Y_ROUTE, a0.y), Vector3(b0.x, Y_ROUTE, b0.y), Vector3(b1.x, Y_ROUTE, b1.y), Vector3(a1.x, Y_ROUTE, a1.y), ASPHALTE)
+	pointilles(ch, 0.0, 0.14, 3.0, 9.0, 0.0, l)
+
+
+## Placette de carrefour (js/45rn : nodePatch) : disque d'enrobé.
+func placette(n: Dictionary) -> void:
+	var r: float = maxf(float(n.degage), 6.0)
+	var c := Vector3(n.x, Y_ROUTE - 0.002, n.z)
+	for i in 16:
+		var a0 := TAU * i / 16.0
+		var a1 := TAU * (i + 1) / 16.0
+		var p0 := c + Vector3(cos(a0), 0, sin(a0)) * r
+		var p1 := c + Vector3(cos(a1), 0, sin(a1)) * r
+		for p: Vector3 in [c, p0, p1]:
+			st_route.set_color(ASPHALTE)
+			st_route.set_normal(Vector3.UP)
+			st_route.add_vertex(p)
+
+
+## Giratoire (js/45rn : hubSurface) : anneau, marquages, bordure surélevée, îlot bombé, collider de l'îlot.
+func giratoire(h: Dictionary) -> void:
+	var c := Vector2(h.cx, h.cz)
+	var rr: float = h.rr
+	var anneau := Chemin.new(Chemin.arc(c, rr, 0.0, -TAU, 72))
+	var w0: float = rr - float(h.ri)
+	var w1: float = float(h.ro) - rr
+	# marche anti-horaire : la droite du sens de parcours est l'extérieur
+	ruban(anneau, [[-w0, w1, Y_ROUTE, ASPHALTE]], 0.0, anneau.longueur, 6.0)
+	ruban(anneau, [[w1 - 0.6, w1 - 0.45, Y_MARQUE, BLANC], [-w0 + 0.45, -w0 + 0.6, Y_MARQUE, BLANC]], 0.0, anneau.longueur, 6.0)
+	pointilles(anneau, 0.0, 0.15, 2.5, 5.0, 0.0, anneau.longueur)
+	ruban(anneau, [[-w0 - 1.0, -w0, 0.14, BETON]], 0.0, anneau.longueur, 6.0)
+	var ri: float = h.ri
+	for i in 36:
+		var a0 := TAU * i / 36.0
+		var a1 := TAU * (i + 1) / 36.0
+		var p0 := c + Vector2(cos(a0), sin(a0)) * (ri - 0.75)
+		var p1 := c + Vector2(cos(a1), sin(a1)) * (ri - 0.75)
+		_poutre(st_beton, p0, p1, 0.0, 0.42, 0.5, Color(0.84, 0.83, 0.8))
+		_collision(p0, p1, 0.6, 0.6)
+	# îlot : pelouse bombée
+	var r := ri - 1.0
+	for i in 24:
+		var a0 := TAU * i / 24.0
+		var a1 := TAU * (i + 1) / 24.0
+		var A := Vector3(c.x + cos(a0) * r, 0.4, c.y + sin(a0) * r)
+		var B := Vector3(c.x + cos(a1) * r, 0.4, c.y + sin(a1) * r)
+		var C := Vector3(c.x, 0.9, c.y)
+		var nrm := (B - A).cross(C - A).normalized()
+		if nrm.y < 0.0:
+			nrm = -nrm
+		for p: Vector3 in [A, C, B] if (C - A).cross(B - A).dot(nrm) < 0.0 else [A, B, C]:
+			st_route.set_color(Color(0.36, 0.5, 0.25, 0.0))
+			st_route.set_normal(nrm)
+			st_route.add_vertex(p)

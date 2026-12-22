@@ -1,0 +1,281 @@
+class_name DecorRegion
+extends RefCounted
+## Décor d'une unité des régions (js/45rd, js/45ra : lamps, shell, station ; js/45rt : tree) : arbres (MultiMesh),
+## lampadaires et candélabres, panneaux d'autoroute, îlots des giratoires, bâtiments (Batiments : façades fusionnées),
+## stations-service, haies. Tout est rassemblé puis posé d'un coup par terminer() : peu d'appels de rendu par unité.
+
+var racine: Node3D
+var batiments: Batiments
+var corps: StaticBody3D
+var fixe: Node3D                 ## petits objets fusionnés à la fin (Outils3D.fusionner)
+var _rng := RandomNumberGenerator.new()
+var _troncs: Array = []
+var _masses: Array = [[], [], []]
+var _cones: Array = []
+var _tetes: Array = []           ## têtes lumineuses des lampadaires (MultiMesh émissif)
+var _mats: Array = []
+
+const VERTS: Array[Color] = [Color("3f7a2a"), Color("4a8a30"), Color("58963a"), Color("2f6a2c"), Color("68a040"), Color("7a9a32"), Color("3a7a40")]
+
+
+func _init(p_racine: Node3D, graine: int) -> void:
+	racine = p_racine
+	_rng.seed = graine
+	batiments = Batiments.new()
+	corps = StaticBody3D.new()
+	corps.collision_layer = Outils3D.COUCHE_MURS
+	corps.collision_mask = 0
+	fixe = Node3D.new()
+	fixe.name = "Fixe"
+	racine.add_child(fixe)
+
+
+## Construction abandonnée (partie fermée entre deux tranches) : le bloc de collisions n'est encore dans aucune scène.
+func _notification(quoi: int) -> void:
+	if quoi == NOTIFICATION_PREDELETE and is_instance_valid(corps) and corps.get_parent() == null:
+		corps.free()
+
+
+func collision(p: Vector3, taille: Vector3, rot_y: float = 0.0) -> void:
+	var f := CollisionShape3D.new()
+	var b := BoxShape3D.new()
+	b.size = taille
+	f.shape = b
+	f.transform = Transform3D(Basis(Vector3.UP, rot_y), p)
+	corps.add_child(f)
+
+
+func terminer() -> void:
+	batiments.terminer(racine)
+	var mf := StandardMaterial3D.new()
+	mf.vertex_color_use_as_albedo = true
+	mf.roughness = 0.95
+	if not _troncs.is_empty():
+		var tronc := CylinderMesh.new()
+		tronc.top_radius = 0.15
+		tronc.bottom_radius = 0.24
+		tronc.height = 2.6
+		tronc.radial_segments = 7
+		Outils3D.multimesh(racine, tronc, _troncs, Outils3D.materiau(Color(0.33, 0.24, 0.16), 0.95), [], 260.0)
+		for k in 3:
+			if (_masses[k] as Array).is_empty():
+				continue
+			var t: Array = []
+			var c: Array = []
+			for m: Array in _masses[k]:
+				t.append(m[0])
+				c.append(m[1])
+			Outils3D.multimesh(racine, Mobilier.maillage_feuillage(31 + k * 17), t, mf, c, 320.0)
+		if not _cones.is_empty():
+			var cone := CylinderMesh.new()
+			cone.top_radius = 0.05
+			cone.bottom_radius = 1.0
+			cone.height = 2.3
+			cone.radial_segments = 8
+			Outils3D.multimesh(racine, cone, _cones, Outils3D.materiau(Color(0.17, 0.4, 0.2), 0.95), [], 320.0)
+	if not _mats.is_empty():
+		var mat := CylinderMesh.new()
+		mat.top_radius = 0.08
+		mat.bottom_radius = 0.12
+		mat.height = 1.0
+		mat.radial_segments = 6
+		Outils3D.multimesh(racine, mat, _mats, Outils3D.materiau(Color(0.21, 0.24, 0.26), 0.55, 0.6), [], 300.0)
+		var tete := BoxMesh.new()
+		tete.size = Vector3(0.45, 0.1, 1.0)
+		var mt := Outils3D.multimesh(racine, tete, _tetes, Outils3D.materiau(Color(1.0, 0.94, 0.8), 0.4, 0.0, 1.5), [], 400.0)
+		mt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Outils3D.fusionner(fixe)
+	for gi: Node in fixe.find_children("*", "GeometryInstance3D", true, false):
+		(gi as GeometryInstance3D).visibility_range_end = 300.0
+	if corps.get_child_count() > 0:
+		racine.add_child(corps)
+	else:
+		corps.free()
+
+
+# ═══════════ Arbres (js/45rt : tree) ═══════════
+
+func arbre(x: float, z: float, s: float = 1.0, conifere: bool = false, avec_collision: bool = true) -> void:
+	var p := Vector3(x, 0.0, z)
+	_troncs.append(Transform3D(Basis().scaled(Vector3(s, s, s)), p + Vector3(0, 1.3 * s, 0)))
+	if avec_collision:
+		collision(p + Vector3(0, 1.3, 0), Vector3(0.5, 2.6, 0.5))
+	if conifere:
+		for i in 3:
+			var r := (2.0 - i * 0.55) * s
+			_cones.append(Transform3D(Basis().scaled(Vector3(r, s, r)), p + Vector3(0, (2.6 + i * 1.45) * s, 0)))
+		return
+	var vert := VERTS[_rng.randi() % VERTS.size()]
+	var nb := _rng.randi_range(5, 7)
+	for i in nb:
+		var a := TAU * i / nb + _rng.randf() * 0.8
+		var rd := (0.0 if i == 0 else _rng.randf_range(0.6, 1.3)) * s
+		var r := (_rng.randf_range(1.2, 1.6) if i == 0 else _rng.randf_range(0.75, 1.2)) * s
+		var h := (3.5 + (0.0 if i == 0 else _rng.randf_range(-0.6, 1.0))) * s
+		var b := Basis().rotated(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(r, r * 0.85, r))
+		_masses[_rng.randi() % 3].append([Transform3D(b, p + Vector3(cos(a) * rd, h, sin(a) * rd)), vert.lerp(VERTS[_rng.randi() % VERTS.size()], 0.35) * _rng.randf_range(0.82, 1.08)])
+
+
+## Arbres le long d'un tronçon, hors chaussée et hors de la ville (js/45ra).
+func arbres_bord(e: Dictionary, s0: float, s1: float, reseau: Reseau) -> void:
+	var ch: Chemin = e.chemin
+	var s := s0 + 20.0
+	while s < s1 - 10.0:
+		var cote := -1.0 if _rng.randf() < 0.5 else 1.0
+		var o: float = (float(e.c.demi) + 5.0 + _rng.randf() * 14.0) * cote
+		var q := ch.pos(s, o)
+		s += 22.0 + _rng.randf() * 26.0
+		if absf(q.x) < 340.0 and absf(q.y) < 340.0:
+			continue
+		var pr := reseau.plus_proche(q.x, q.y, 8.0)
+		if not pr.is_empty():
+			continue
+		arbre(q.x, q.y, 0.9 + _rng.randf() * 0.7, _rng.randf() < 0.35)
+
+
+# ═══════════ Lampadaires ═══════════
+
+func lampadaire(p: Vector2, vers: Vector2, h: float = 7.0) -> void:
+	_mats.append(Transform3D(Basis().scaled(Vector3(1, h, 1)), Vector3(p.x, h * 0.5, p.y)))
+	var b := Basis.looking_at(Vector3(vers.x, 0, vers.y).normalized(), Vector3.UP)
+	_tetes.append(Transform3D(b, Vector3(p.x, h + 0.05, p.y) + Vector3(vers.x, 0, vers.y).normalized() * 0.5))
+	collision(Vector3(p.x, h * 0.5, p.y), Vector3(0.25, h, 0.25))
+
+
+## Lampadaires des deux côtés d'un tronçon, en quinconce, tous les `pas` mètres (js/45ra : lamps).
+func lampadaires_troncon(e: Dictionary, pas: float, off: float = -1.0) -> void:
+	var ch: Chemin = e.chemin
+	if off < 0.0:
+		off = float(e.c.demi) + 1.2
+	var s: float = float(e.coupe_a) + 12.0
+	var k := 0
+	while s < float(e.longueur) - float(e.coupe_b) - 8.0:
+		var sd := 1.0 if k % 2 else -1.0
+		var q := ch.pos(s, sd * off)
+		lampadaire(q, ch.pos(s, 0.0) - q)
+		s += pas
+		k += 1
+
+
+## Candélabres du terre-plein central de l'autoroute (doubles), tous les 60 m.
+func candelabres_autoroute(e: Dictionary, s0: float, s1: float) -> void:
+	var ch: Chemin = e.chemin
+	var s := s0 + fmod(60.0 - fmod(s0, 60.0), 60.0)
+	while s < s1:
+		var q := ch.pos(s, 0.0)
+		var t := ch.tangente(s)
+		var n := Vector2(-t.y, t.x)
+		_mats.append(Transform3D(Basis().scaled(Vector3(1, 10.0, 1)), Vector3(q.x, 5.0, q.y)))
+		for sd: float in [1.0, -1.0]:
+			var b := Basis.looking_at(Vector3(n.x * sd, 0, n.y * sd), Vector3.UP)
+			_tetes.append(Transform3D(b, Vector3(q.x, 10.0, q.y) + Vector3(n.x, 0, n.y) * sd * 1.2))
+		s += 60.0
+
+
+func lampadaires_giratoire(h: Dictionary) -> void:
+	var c := Vector2(h.cx, h.cz)
+	for i in 8:
+		var a := TAU * i / 8.0 + 0.4
+		var genant := false
+		for br: Dictionary in h.branches:
+			var d := absf(wrapf(a - float(br.ang), -PI, PI))
+			if d < 0.5:
+				genant = true
+		if genant:
+			continue
+		var p := c + Vector2(cos(a), sin(a)) * (float(h.ro) + 1.8)
+		lampadaire(p, c - p, 8.0)
+
+
+## Îlot de giratoire : arbres et buissons (js/45rn : hubSurface, js/45rd : hubExtras).
+func ilot(h: Dictionary) -> void:
+	var ri: float = h.ri
+	for i in 7:
+		var a := TAU * i / 7.0 + _rng.randf()
+		var d := ri * 0.45 * _rng.randf()
+		arbre(float(h.cx) + cos(a) * d, float(h.cz) + sin(a) * d, 0.9 + _rng.randf() * 0.5, _rng.randf() < 0.4, false)
+
+
+# ═══════════ Panneaux d'autoroute (js/45ra : signsOf, RT.sign) ═══════════
+
+const DIRECTIONS := {
+	"A1": ["Les Pins", "Centre · Est · Ouest"], "A2a": ["Est · Port-Neuf", "Centre · Ouest"], "A2b": ["Port-Neuf", "Est · Centre"],
+	"A3": ["Valcombe", "Centre · Les Pins"], "A4": ["Corniche du Mistral", "Est · Centre"],
+}
+
+
+func panneau_autoroute(e: Dictionary, s: float, inverse: bool) -> void:
+	var d: Array = DIRECTIONS.get(e.id, [])
+	if d.is_empty():
+		return
+	var ch: Chemin = e.chemin
+	var sd := -1.0 if inverse else 1.0
+	var q := ch.pos(s, sd * 14.2)
+	var t := ch.tangente(s) * (-1.0 if inverse else 1.0)
+	var n := Node3D.new()
+	n.position = Vector3(q.x, 0, q.y)
+	# le panneau regarde les voitures qui arrivent
+	n.rotation.y = atan2(-t.x, -t.y)
+	fixe.add_child(n)
+	var gris := Outils3D.materiau(Color(0.55, 0.57, 0.6), 0.4, 0.7)
+	for x: float in [-2.4, 2.4]:
+		Outils3D.cylindre(n, 0.1, 5.6, Vector3(x, 2.8, 0), gris, 8)
+	var km := roundf((s if inverse else float(e.longueur) - s) / 100.0) / 10.0
+	var p := Enseigne.creer(n, "%s · %s" % [e.nom, d[1] if inverse else d[0]], "%s km" % String.num(km, 1).replace(".", ","), Color("1d3f7a"), Color.WHITE, 5.2, 2.0, false, 260.0)
+	p.position = Vector3(0, 4.6, 0.06)
+	collision(Vector3(q.x, 2.8, q.y), Vector3(5.2, 5.6, 0.4), n.rotation.y)
+
+
+# ═══════════ Bâtiments ═══════════
+
+## Bâtiment simple d'un lieu (js/45ra : shell) : volume, fenêtres, porte, toit, enseigne lumineuse au-dessus de la porte.
+func facade_lieu(q: Dictionary, o: Dictionary = {}) -> void:
+	var n: Vector2 = q.n
+	var devant := "S" if n.y > 0.5 else ("N" if n.y < -0.5 else ("W" if n.x < -0.5 else "E"))
+	var d := {"x": q.x, "z": q.z, "w": q.w, "d": q.d, "H": float(o.get("H", q.H)), "devant": devant, "style": o.get("style", Batiments.ENDUIT),
+		"teinte": Monde.couleur(q.mur), "boutique": bool(o.get("boutique", false)), "toit": o.get("toit", "plat"),
+		"teinte_toit": Monde.couleur(q.toit if int(q.toit) >= 0 else 0x5a5a60), "couleur_porte": Monde.couleur(q.enseigne)}
+	batiments.batiment(d)
+	collision(Vector3(q.x, float(d.H) * 0.5, q.z), Vector3(q.w, d.H, q.d))
+	var largeur := minf(float(q.w) - 1.5, 9.0)
+	var e := Enseigne.creer(racine, String(q.nom).to_upper(), "", Monde.couleur(q.enseigne), Monde.couleur(q.texte), largeur, largeur / 4.0, true, 200.0)
+	var en: Vector2 = q.entree
+	e.position = Vector3(en.x - n.x * 0.35, float(d.H) - 1.0, en.y - n.y * 0.35)
+	e.rotation.y = atan2(-n.x, -n.y)
+
+
+## Station-service (js/45ra : station) : boutique, auvent sur quatre poteaux, deux îlots de pompes.
+func station(q: Dictionary) -> void:
+	facade_lieu(q, {"H": 4.2})
+	var n: Vector2 = q.n
+	var out := -n
+	var c := Vector2(q.x, q.z) + out * (float(q.d) * 0.5 + 9.0) if absf(out.y) > 0.5 else Vector2(q.x, q.z) + out * (float(q.w) * 0.5 + 9.0)
+	var horizontal := absf(out.y) > 0.5
+	var lx := 20.0 if horizontal else 10.0
+	var lz := 10.0 if horizontal else 20.0
+	batiments.uni(Vector3(c.x, 5.6, c.y), Vector3(lx, 0.5, lz), Monde.couleur(q.enseigne))
+	batiments.uni(Vector3(c.x, 5.25, c.y), Vector3(lx + 0.4, 0.2, lz + 0.4), Color(0.9, 0.9, 0.88))
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			var p := c + Vector2(sx * (8.0 if horizontal else 3.5), sz * (3.5 if horizontal else 8.0))
+			Outils3D.cylindre(fixe, 0.25, 5.2, Vector3(p.x, 2.6, p.y), Outils3D.materiau(Color(0.85, 0.85, 0.82), 0.5), 8)
+			collision(Vector3(p.x, 2.6, p.y), Vector3(0.5, 5.2, 0.5))
+	for k: float in [-1.0, 1.0]:
+		var p := c + (Vector2(k * 4.0, 0) if horizontal else Vector2(0, k * 4.0))
+		Outils3D.boite(fixe, Vector3(0.9, 0.16, 0.9), Vector3(p.x, 0.15, p.y), Outils3D.materiau(Color(0.72, 0.72, 0.7), 0.7))
+		Outils3D.boite(fixe, Vector3(0.7, 1.5, 0.45), Vector3(p.x, 0.9, p.y), Outils3D.materiau(Color(0.82, 0.16, 0.16), 0.4))
+		collision(Vector3(p.x, 0.75, p.y), Vector3(1.0, 1.5, 1.0))
+	var l := OmniLight3D.new()
+	l.position = Vector3(c.x, 5.0, c.y)
+	l.omni_range = 14.0
+	l.light_energy = 1.2
+	l.distance_fade_enabled = true
+	l.distance_fade_begin = 80.0
+	l.distance_fade_length = 20.0
+	racine.add_child(l)
+
+
+## Haie basse (js/45b : hedge) de longueur `long`, orientée selon x (horizontale) ou z.
+func haie(x: float, z: float, long: float, le_long_de_x: bool) -> void:
+	var t := Vector3(long, 0.9, 0.6) if le_long_de_x else Vector3(0.6, 0.9, long)
+	batiments.uni(Vector3(x, 0.45, z), t, Color(0.2, 0.36, 0.16))

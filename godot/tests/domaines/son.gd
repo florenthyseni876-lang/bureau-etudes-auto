@@ -11,6 +11,7 @@ func tests() -> Array:
 		["Coût de l'ambiance par image", _test_cout],
 		["Enregistrements WAV des ambiances", _test_wav],
 		["Partie fermée pendant le calcul des sons", _test_fermeture_pendant_calcul],
+		["Sons générés : le générateur survit à son lecteur", _test_flux_generes],
 	]
 
 
@@ -93,17 +94,52 @@ func _test_wav() -> Array:
 	return [ok, "7 extraits de 12 s : " + ", ".join(l)]
 
 
-## Recommencer ou quitter dans les premières secondes : la tâche de fond ne doit pas survivre à la partie.
+## Recommencer ou quitter dans les premières secondes : le calcul s'arrête avec la partie et la suivante le reprend.
 func _test_fermeture_pendant_calcul() -> Array:
 	await _attendre_sons()
 	var sons := Ambiance._cache
 	Ambiance._cache = {}
+	Ambiance._complet = false
+	Ambiance._synthe = null
 	var a := Ambiance.new()
 	add_child(a)
 	await get_tree().process_frame
-	var en_cours := a._tache >= 0 and not a.pret
+	var en_cours := Ambiance._tache >= 0 and not a.pret
 	a.free()
-	var garde := Ambiance._cache.size() == sons.size()
-	await _images(120)   # sans l'attente à la fermeture, la tâche écrit ici dans un objet détruit
-	Ambiance._cache = sons
-	return [en_cours and garde, "fermée pendant le calcul : %s, sons gardés pour la partie suivante : %s" % [en_cours, garde]]
+	var arrete := Ambiance._tache < 0
+	var faits := Ambiance._cache.size()
+	a = Ambiance.new()
+	add_child(a)
+	var t := 0
+	while not a.pret and t < 600:
+		await get_tree().process_frame
+		OS.delay_msec(5)
+		t += 1
+	var repris := a.pret and Ambiance._cache.size() == sons.size()
+	a.free()
+	return [en_cours and arrete and faits < sons.size() and repris,
+		"fermée pendant le calcul : %s, calcul arrêté à %d sons sur %d, terminé par la partie suivante : %s" % [en_cours and arrete, faits, sons.size(), repris]]
+
+
+## Un générateur libéré pendant la lecture bloque le fil audio (voir FluxGenere) : aucun autre ne doit être créé.
+func _test_flux_generes() -> Array:
+	var fautifs: Array[String] = []
+	var dossiers: Array[String] = ["res://scripts", "res://modules"]
+	while not dossiers.is_empty():
+		var d: String = dossiers.pop_back()
+		for sous in DirAccess.get_directories_at(d):
+			dossiers.append(d.path_join(sous))
+		for f in DirAccess.get_files_at(d):
+			var chemin := d.path_join(f)
+			if f.ends_with(".gd") and f != "flux_genere.gd" and FileAccess.get_file_as_string(chemin).contains("AudioStreamGenerator.new("):
+				fautifs.append(chemin)
+	var lecteur := AudioStreamPlayer.new()
+	lecteur.stream = FluxGenere.obtenir(22050.0, 0.08)
+	add_child(lecteur)
+	lecteur.play()
+	var id := lecteur.stream.get_instance_id()
+	lecteur.free()
+	await _images(3)
+	var vivant := is_instance_id_valid(id) and FluxGenere.obtenir(22050.0, 0.08).get_instance_id() == id
+	return [fautifs.is_empty() and vivant, "générateur toujours là après la mort de son lecteur : %s ; créés hors de FluxGenere : %s" % [
+		vivant, "aucun" if fautifs.is_empty() else ", ".join(fautifs)]]

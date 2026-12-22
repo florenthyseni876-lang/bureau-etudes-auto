@@ -28,6 +28,7 @@ func tests() -> Array:
 		["Vidange complète par les gestes, du client au paiement", _test_vidange],
 		["Plaquettes avant par les panneaux, du comptoir à la facture", _test_plaquettes],
 		["Travail automatique, file d'attente, client impatient", _test_auto],
+		["Travail automatique : anciennes pièces rendues au client, pièces neuves montées", _test_auto_pieces_rendues],
 		["Sauvegarde de l'atelier : ordres, stock, inventaire", _test_sauvegarde],
 		["Diagnostic, valise, magasin, outils, ferraille (scénario web 12)", _test_scenario_12],
 		["Stock par les panneaux : étagère, ordinateur, patron, livraison (scénario web 43)", _test_scenario_43],
@@ -483,6 +484,7 @@ func _test_vidange() -> Array:
 ## Plaquettes avant d'une Peugeot 208 entièrement par les panneaux (menus de js/41) : facture et paie de la référence web.
 func _test_plaquettes() -> Array:
 	var a := jeu.atelier
+	a.familles_gestes.erase(GestesFreins)   # ce scénario fait les plaquettes aux boutons du panneau (sans les gestes du lot 4b)
 	var g := jeu.garage
 	var j: Array[String] = []
 	a.stats.rendues = 5
@@ -879,3 +881,32 @@ func _test_occasion() -> Array:
 	var vendu: bool = nb == 1 and _egal(Partie.argent - argent, OccasionPieces.rond(v1 * 0.8))
 	return [ecarts.is_empty() and remise and vente and vendu, "%d cas comparés au web (ferraille, occasion, remise en état possible) ; écarts : %s ; alternateur usé à 82 %% : %s → remis en état %s (usure 12 %%), mis en vente au prix bas, vendu %s : %s" % [
 		(ref.pieces as Array).size(), ", ".join(ecarts.slice(0, 5)) if not ecarts.is_empty() else "aucun", Partie.euros(v0), Partie.euros(v1), Partie.euros(OccasionPieces.rond(v1 * 0.8)), remise and vente and vendu]]
+
+
+## Avec chaque famille de gestes (vidange, freins, pneus, moteur) et sans : un client qui veut ses anciennes pièces les
+## retrouve, et aucune pièce neuve prise au stock ne reste dans l'inventaire du joueur.
+func _test_auto_pieces_rendues() -> Array:
+	var a := jeu.atelier
+	a.stats.rendues = 5
+	for k: String in Catalogues.donnees("travaux").get("noms_competences", {}):
+		a.xp[k] = 5000.0
+	a.stock.places_en_plus = func(_lieu: String) -> int: return 500
+	var defauts: Array[String] = []
+	var faits: Array[String] = []
+	for tpl: String in ["filtres", "vidange", "frein_av", "pneus", "bougies", "batterie", "embr", "distri", "amort"]:
+		var t := ReglesAtelier.modele_travaux(tpl)
+		if t.is_empty():
+			continue
+		for id: String in t[2]:
+			a.stock.ajouter("garage1", id, 2)
+		var o := a.faire_venir_client(true, {"tpl": tpl})
+		o.rend = true
+		var r := a.travail_auto(o, true)
+		var h: Dictionary = a.hist[0] if not a.hist.is_empty() else {}
+		var restes := a.inventaire.objets.map(func(it: Dictionary) -> String: return "%s %s" % [it.k, it.id])
+		if r != "" or int(h.get("note", 0)) != 5 or not restes.is_empty():
+			defauts.append("%s : %s %d★, reste %s" % [tpl, r, int(h.get("note", 0)), restes])
+		faits.append(tpl)
+		a.inventaire.objets.clear()
+		await _images(3)
+	return [defauts.is_empty() and faits.size() >= 5, "%d travaux (%s) : %s" % [faits.size(), ", ".join(faits), "5★, inventaire vide" if defauts.is_empty() else " | ".join(defauts)]]

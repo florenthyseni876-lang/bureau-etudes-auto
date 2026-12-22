@@ -32,6 +32,11 @@ var _minuterie := 0.0
 var _fermee_a := -10
 
 
+func _exit_tree() -> void:
+	if instance == self:
+		instance = null
+
+
 func _ready() -> void:
 	instance = self
 	_interface()

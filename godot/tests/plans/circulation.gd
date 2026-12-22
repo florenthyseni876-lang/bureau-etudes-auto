@@ -6,12 +6,14 @@ func plans() -> Dictionary:
 	return {
 		"circulation_carrefour": [11.0 * 60, _plan_carrefour],
 		"circulation_pietons": [11.0 * 60, _plan_pietons],
+		"circulation_silhouettes": [11.0 * 60, _plan_silhouettes],
 	}
 
 
 ## Remplit la ville autour d'un point (simulation accélérée, sans attendre le rendu) puis rend la main au jeu.
 func _remplir(centre: Vector3, secondes: float) -> Circulation:
 	var c := jeu.get_node("Circulation") as Circulation
+	c.vider()
 	c.regler_graine(7)
 	c.imposer_densite(Circulation.DENSITES[3][0], Circulation.DENSITES[3][1])
 	c.auto = false
@@ -41,3 +43,27 @@ func _plan_pietons() -> void:
 	var c := _remplir(Vector3(-12, 0, 12), 120.0)
 	c.feux.horloge = 30.0
 	await _attendre(20)
+
+
+## Passants vus de près : marche de face, de profil et de dos, discussion.
+func _plan_silhouettes() -> void:
+	await _a_pied()
+	var c := jeu.get_node("Circulation") as Circulation
+	c.imposer_densite(0, 0)
+	c.vider()
+	c.auto = false
+	c.regler_graine(21)
+	jeu.pieton.placer(Vector3(-30.0, Ville.HAUTEUR_TROTTOIR, 8.6), -PI * 0.5)
+	# [distance devant, décalage, cap, phase, état]
+	var poses := [[2.6, -1.0, PI * 0.5, 0.9, "marche"], [2.9, -0.1, PI, 2.3, "marche"], [3.4, 0.9, PI * 0.85, 1.0, "discute"],
+		[3.5, 1.7, -PI * 0.2, 2.0, "discute"], [5.0, -1.3, -PI * 0.5, 4.1, "marche"], [5.6, 0.4, PI * 0.5, 5.4, "marche"], [6.5, -0.4, 0.0, 0.0, "attend"]]
+	for q: Array in poses:
+		var p := c.poser_pieton(-40.0, 8.5)
+		p.x = -30.0 - float(q[0])
+		p.z = 8.6 + float(q[1])
+		p.ry = q[2]
+		p.ph = q[3]
+		p.etat = q[4]
+		p.v = 1.3 if q[4] == "marche" else 0.0
+	jeu.pieton.regarder(Vector3(-34.0, 1.05, 8.7))
+	await _attendre(8)
