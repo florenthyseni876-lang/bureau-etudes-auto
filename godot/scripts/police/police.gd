@@ -146,8 +146,7 @@ func _lire_joueur() -> void:
 	if joueur_fixe != Vector2.INF:
 		_joueur = joueur_fixe
 	else:
-		var p := jeu.voiture_conduite.global_position if jeu.mode == "volant" and jeu.voiture_conduite else jeu.pieton.global_position
-		_joueur = Vector2(p.x, p.z)
+		_joueur = joueur().p
 
 
 func est_nuit() -> bool:
@@ -273,7 +272,7 @@ func envoyer(p: Vector2, derriere: bool, renfort := false) -> UnitePolice:
 	if derriere:
 		var ry := _cap_joueur()
 		var avant := Vector2(sin(ry), cos(ry))
-		var q := routes.proche(_joueur, ry, 18.0)
+		var q := routes.proche(_joueur, ry, 18.0, true)
 		if not q.is_empty():
 			for d: float in [-90.0, -120.0, -70.0, -150.0]:
 				var c := routes.avancer(q.voie, q.s, d)

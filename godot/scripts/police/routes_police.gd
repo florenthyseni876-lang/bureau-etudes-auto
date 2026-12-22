@@ -217,10 +217,12 @@ func _autour(p: Vector2, r: float) -> Array[Voie]:
 	return res
 
 
-## Voie la plus proche ; si ry est donné, dans le sens de ry : {voie, s, d} ou {}.
-func proche(p: Vector2, ry := NAN, rayon := 20.0) -> Dictionary:
+## Voie la plus proche ; si ry est donné, dans le sens de ry ; `rues` : sans les virages des carrefours. {voie, s, d} ou {}.
+func proche(p: Vector2, ry := NAN, rayon := 20.0, rues := false) -> Dictionary:
 	var best := {}
 	for v in _autour(p, rayon):
+		if rues and v.genre != "rue":
+			continue
 		var q := projeter(v, p)
 		if q.d > rayon:
 			continue
