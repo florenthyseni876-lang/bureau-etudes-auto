@@ -43,9 +43,28 @@ func brancher() -> void:
 		var cid := str(co.id)
 		AccesMonde.definir_porte(cid, func(_z: Dictionary) -> void: PanneauxConcession.ouvrir(car, cid))
 	car.maj_parkings.call_deferred(true)
+	car.appliquer_voiture()   # au départ : la vieille Golf IV (js/42 CARS)
+	# travail au noir (js/43) : la cour du studio, la voisine, le comptoir de Pièces Auto Express
+	var cour := CourNoir.new()
+	jeu.add_child(cour)
+	cour.construire(car.noir, jeu)
+	car.noir.cour = cour
+	a.geste_noir = car.noir.geste
+	a.levage_noir = car.noir.raison_levage
+	a.paie_noir = car.noir.paie
+	# honnêteté (js/49)
+	a.au_comptoir = car.arnaque.au_comptoir
+	a.apres_rendu = car.arnaque.apres
+	a.facturation = car.arnaque.carte_facture
+	a.vol_de_stock = car.arnaque.vol_de_stock
+	a.textes_carnet.append(car.arnaque.texte_carnet)
+	AccesMonde.definir_porte("pieces", func(_z: Dictionary) -> void: PanneauxNoir.magasin(car))
 
 
 ## La carrière de la partie (tests, autres domaines) : `jeu.get_meta("carriere")`.
+var _n_enfonce := false
+
+
 ## Fin de partie : un questionnaire en cours (Qcm.courant garde un Callable de la partie) est oublié.
 func _exit_tree() -> void:
 	Qcm.courant = null
@@ -57,3 +76,7 @@ func _process(_delta: float) -> void:
 	# C à pied : « Ma carrière » (action « carriere », contexte à pied ; au volant, C change de vue)
 	if Input.is_action_just_pressed("carriere"):
 		PanneauxCarriere.carriere(jeu.get_meta("carriere"))
+	# N : travail au noir (js/43 ; action « noir » du noyau si elle existe, sinon la touche N)
+	if (InputMap.has_action("noir") and Input.is_action_just_pressed("noir")) or (not InputMap.has_action("noir") and Input.is_physical_key_pressed(KEY_N) and not _n_enfonce):
+		PanneauxNoir.ouvrir(jeu.get_meta("carriere"))
+	_n_enfonce = Input.is_physical_key_pressed(KEY_N)

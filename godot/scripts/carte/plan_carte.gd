@@ -257,6 +257,8 @@ func _regions_fond() -> void:
 	for r in Regions.instance.regions:
 		if vue.intersects(r.boite):
 			draw_rect(Rect2(vers_ecran((r.boite as Rect2).position), (r.boite as Rect2).size * echelle), r.get("couleur", VERT.lightened(0.08)))
+			if r.has("eau"):
+				draw_rect(Rect2(vers_ecran((r.eau as Rect2).position), (r.eau as Rect2).size * echelle), Color("2f6fa8"))
 	var reseau := Regions.instance.reseau
 	var visibles: Array[Dictionary] = []
 	for e in reseau.troncons:

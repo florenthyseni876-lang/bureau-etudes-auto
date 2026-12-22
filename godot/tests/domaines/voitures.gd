@@ -37,6 +37,7 @@ func tests() -> Array:
 		["0-100 km/h et vitesse maxi comparés à la version web", _test_performances],
 		["Apparition d'un nouveau modèle en jeu : pire image", _test_apparition],
 		["Aucune forme d'emblème de marque", _test_emblemes],
+		["Pièces du moteur visibles capot ouvert (66 modèles)", _test_pieces_visibles],
 	]
 
 
@@ -265,3 +266,32 @@ func _test_emblemes() -> Array:
 				autres.append("style " + style)
 	var ok := fonctions.is_empty() and autres.is_empty()
 	return [ok, "%d modèles avec le support neutre ; fonctions d'emblème : %s ; écarts : %s" % [_modeles().size() - autres.size(), ", ".join(fonctions) if not fonctions.is_empty() else "aucune", ", ".join(autres) if not autres.is_empty() else "aucun"]]
+
+
+## Ce que le joueur démonte sous le capot doit être dans l'ouverture du capot (pas sous l'aile), sous le capot fermé et
+## hors du bloc moteur : sinon le geste se fait sur une pièce invisible.
+func _test_pieces_visibles() -> Array:
+	var defauts: Array[String] = []
+	var n := 0
+	for id: String in _modeles():
+		var m := FabriqueVoitures.modele(id)
+		var S: FormeCaisse = m.S
+		var bloc: AABB = m.bloc_moteur
+		var ev := bool(m.car.get("ev", false))
+		var pts := {"battery": m.ancres.battery}
+		if not ev:
+			for k: String in ["airbox", "alternator", "starter", "timing", "inj", "belt", "tens"]:
+				pts[k] = m.ancres[k]
+			for i in (m.ancres.coils as Array).size():
+				pts["coils%d" % i] = m.ancres.coils[i]
+		for k: String in pts:
+			var p: Vector3 = pts[k]
+			n += 1
+			var ouverture := 0.62 * S.hw * S.end_f(p.z).x
+			if absf(p.x) > ouverture or p.z < S.lid_lo or p.z > S.lid_hi:
+				defauts.append("%s %s hors de l'ouverture (x %.2f / %.2f)" % [id, k, p.x, ouverture])
+			elif p.y > S.top(p.z) + 0.02:
+				defauts.append("%s %s dépasse du capot de %.2f" % [id, k, p.y - S.top(p.z)])
+			elif not ev and bloc.grow(-0.005).has_point(p):
+				defauts.append("%s %s dans le bloc" % [id, k])
+	return [defauts.is_empty(), "%d repères vérifiés ; défauts %d : %s" % [n, defauts.size(), " | ".join(defauts.slice(0, 25))]]

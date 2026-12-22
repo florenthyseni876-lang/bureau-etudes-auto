@@ -21,6 +21,7 @@ static var instance: Regions
 var reseau: Reseau
 var unites: Array[Dictionary] = []
 var regions: Array[Dictionary] = []
+var sols: Array = []             ## surfaces en relief des régions : [Rect2, hauteur (m)]
 var tranche_max_ms := 0.0
 var _file: Array[Dictionary] = []
 var _en_cours: Dictionary = {}
@@ -35,6 +36,7 @@ func _ready() -> void:
 	regions.append({"id": "centre", "nom": "Centre-ville", "court": "Centre-ville", "boite": Rect2(-310, -310, 620, 620), "limite": 50})
 	_unites_routes()
 	RegionPins.enregistrer(self)
+	RegionPort.enregistrer(self)
 
 
 func _exit_tree() -> void:
@@ -219,6 +221,9 @@ func stats() -> Dictionary:
 
 ## Hauteur du sol hors de la ville : trottoirs des rues des régions (0,13 m), sinon 0.
 func hauteur_sol(x: float, z: float) -> float:
+	for s: Array in sols:
+		if (s[0] as Rect2).has_point(Vector2(x, z)):
+			return s[1]
 	var q := reseau.plus_proche(x, z)
 	if not q.is_empty() and q.classe == "rue":
 		var ao := absf(float(q.o))

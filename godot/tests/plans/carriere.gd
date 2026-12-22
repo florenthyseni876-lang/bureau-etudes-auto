@@ -21,8 +21,17 @@ func plans() -> Dictionary:
 		"carriere_cv": [10.0 * 60, _plan_cv],
 		"carriere_entretien_embauche": [10.0 * 60, _plan_entretien_embauche],
 		"carriere_equipe": [10.0 * 60, _plan_equipe],
+		"carriere_gestion_bord": [18.0 * 60, _plan_gestion.bind(0)],
+		"carriere_gestion_registre": [18.0 * 60, _plan_gestion.bind(1)],
+		"carriere_gestion_rentabilite": [18.0 * 60, _plan_gestion.bind(2)],
+		"carriere_concession_achat": [15.0 * 60, _plan_concession_achat],
+		"carriere_facture": [15.0 * 60, _plan_facture],
+		"carriere_revente": [15.0 * 60, _plan_revente],
 		"carriere_concession": [15.0 * 60, _plan_concession],
 		"carriere_concession_parking": [15.0 * 60, _plan_concession_parking],
+		"carriere_noir_cour": [16.5 * 60, _plan_noir_cour],
+		"carriere_noir_panneau": [16.5 * 60, _plan_noir_panneau],
+		"carriere_noir_voisine": [16.5 * 60, _plan_noir_voisine],
 	}
 
 
@@ -258,3 +267,128 @@ func _plan_concession_parking() -> void:
 	jeu.pieton.placer(Vector3(p.x, 0, p.z), 0.0)
 	jeu.pieton.regarder(milieu + Vector3(0, 0.8, 0))
 	await _attendre(20)
+
+
+## La cour du studio : une voiture au noir sur chandelles, roues avant déposées, une flaque, la voisine agacée à sa fenêtre.
+func _noir_en_cours() -> Carriere:
+	Interface.fermer_tout()
+	var car := _car()
+	var no := car.noir
+	car.c.stats.paid = 2
+	no.debloque()
+	no.n.mat.chandelles = 1
+	no.n.mat.bache = 0
+	no.n.slots = 2
+	no.n.annonce = {"tier": 1, "fin": Partie.jour + 5}
+	no.n.flaques = [{"x": -46.2, "z": 41.6, "r": 0.6}]
+	jeu.atelier.xp = {"entretien": 450.0, "freinage": 220.0, "moteur": 160.0, "liaison": 160.0}
+	no.cour.maj()
+	return car
+
+
+func _plan_noir_cour() -> void:
+	var car := _noir_en_cours()
+	var no := car.noir
+	var a := jeu.atelier
+	Partie.temps_fige = true
+	var r := no.demande({"tpl": "plaq_av", "rdvIn": 0, "prix": 140, "mod": ["Renault", "Clio IV 1.5 dCi 90", "citadine", "clio4"]})
+	no.accepter(str(r.id))
+	no.minute()
+	var o := a.ordre_par_id(str(r.get("car", "")))
+	await _attendre(3)
+	if not o.is_empty():
+		a.basculer_pont(o)
+		for k in 200:
+			if a.leve(o):
+				break
+			await _attendre(1)
+		o.st.av = 1
+		o.st.capot = 1
+	no.fixer_gauge(72.0)
+	await _a_pied()
+	jeu.pieton.placer(Vector3(-50.5, 0, 46.5), 0.0)
+	jeu.pieton.regarder(Vector3(-36.0, 1.0, 38.5))
+	await _attendre(30)
+	Partie.temps_fige = false
+
+
+func _plan_noir_panneau() -> void:
+	var car := _noir_en_cours()
+	var no := car.noir
+	no.fixer_gauge(41.0)
+	for k in 2:
+		no.demande()
+	PanneauxNoir.ouvrir(car, 0)
+
+
+func _plan_noir_voisine() -> void:
+	var car := _noir_en_cours()
+	car.noir.fixer_gauge(66.0)
+	Partie.argent = 420.0
+	PanneauxNoir.voisine(car)
+
+
+## Suivi de gestion après 32 jours : les voitures et les comptes de la référence web (gestion_references.json).
+func _plan_gestion(onglet: int) -> void:
+	var car := _patron_equipe()
+	var ge := car.gestion
+	var z := "garage1"
+	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/gestion_references.json"))
+	var jour := Partie.jour
+	(car.patron.etat.gest as Dictionary).erase(z)
+	var staff := car.employes.staff(z)
+	var ids := {ref.emp[0].id: staff[1].id, ref.emp[1].id: staff[0].id}
+	Partie.jour = 1
+	ge.G(z)
+	for jj: Dictionary in ref.jours:
+		Partie.jour = int(jj.jour)
+		for x: Dictionary in ref.jobs:
+			if int(x.jour) == Partie.jour:
+				var job: Dictionary = x.job.duplicate(true)
+				job.suivi.retard = job.suivi.retardMin
+				job.suivi.travail = x.mins if x.mins != null else 0
+				job.suivi.acc = null
+				ge.inscrire(job, Gestion.MOI if x.qui == "moi" else str(ids[x.qui]))
+		for op: Array in ref.ops:
+			if int(op[0]) == Partie.jour:
+				car.patron.operation(z, float(op[1]), str(op[2]), str(op[3]))
+		for q: String in ids:
+			Gestion.P(ge.J(z, Partie.jour), str(ids[q])).merge(jj.p[q], true)
+	PanneauxGestion.vue = {"per": "mois", "perR": "mois", "f": {"per": "tout", "tri": "date"}, "lim": 25}
+	PanneauxGestion.ouvrir(car, z, onglet)
+	await _attendre(3)
+	Partie.jour = jour
+
+
+func _plan_concession_achat() -> void:
+	Interface.fermer_tout()
+	Partie.argent = 9800.0
+	PanneauxConcession.confirmer(_car(), "concess_rd", Concessions.stock("concess_rd", Partie.jour, [])[1], "credit", 1)
+
+
+## Établi : revendre les pièces usagées (ferraille, trois prix d'occasion, remise en état).
+func _plan_revente() -> void:
+	Interface.fermer_tout()
+	var a := jeu.atelier
+	a.inventaire.objets.clear()
+	a.xp["electricite"] = 900.0
+	for x: Array in [["alternateur", 82], ["disq_av", 48], ["filtre_huile", 100], ["pneus", 40]]:
+		a.inventaire.ajouter({"k": "usagee", "id": x[0], "u": x[1], "job": "x", "car": "Renault Clio IV"})
+	PanneauxAtelier.etabli(a, "garage1").choisir_onglet(1)
+
+
+## Rendre la voiture : « Arrondir la facture… », main-d'œuvre gonflée et pièce fantôme.
+func _plan_facture() -> void:
+	Interface.fermer_tout()
+	var a := jeu.atelier
+	_car().embaucher("meca")
+	a.gestes_detailles = false
+	for x: Dictionary in a.ordres.duplicate():
+		a._faire_partir(x)
+	var o := a.faire_venir_client(true, {"tpl": "plaq_av", "mdl": "clio4", "rend": false}, "garage1")
+	a.accepter(o)
+	o.merge({"ordre": ["plaq_av", "disq_av"], "symp": null, "rend": false, "promis": 1e9, "done": {"plaq_av": 1, "disq_av": 1}, "reemp": {"disq_av": {"u": 20}}, "rem": {}}, true)
+	o.parts.merge({"plaq_av": {"u": 0, "u0": 82}, "disq_av": {"u": 20, "u0": 80}, "bougies": {"u": 78, "u0": 78}}, true)
+	Arnaque.basculer(o, "mo")
+	Arnaque.basculer(o, "fant:bougies")
+	PanneauxAtelier.rendre(a, o)

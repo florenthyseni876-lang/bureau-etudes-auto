@@ -12,6 +12,11 @@ func plans() -> Dictionary:
 		"regions_pins_haut": [15.0 * 60, func() -> void: await _vue(Vector3(-150, 60, 1150), Vector3(0, 0, 1380))],
 		"regions_pins_rue": [15.0 * 60, func() -> void: await _vue(Vector3(-60, 2.2, 1622), Vector3(-160, 2.0, 1622))],
 		"regions_pins_concession": [15.0 * 60, func() -> void: await _vue(Vector3(8, 2.4, 1208), Vector3(45, 4.0, 1215))],
+		"regions_port_quai": [10.5 * 60, func() -> void: await _vue(Vector3(2012, 2.6, 250), Vector3(2060, 8.0, 420))],
+		"regions_port_entree": [10.5 * 60, func() -> void: await _vue(Vector3(1700, 2.4, 434), Vector3(1850, 4.0, 428))],
+		"regions_port_haut": [15.0 * 60, func() -> void: await _vue(Vector3(1700, 95, 720), Vector3(1960, 0, 400))],
+		"regions_port_docks": [16.0 * 60, func() -> void: await _vue(Vector3(1763, 2.4, 340), Vector3(1730, 3.0, 200))],
+		"regions_port_nuit": [21.5 * 60, func() -> void: await _vue(Vector3(1700, 2.4, 434), Vector3(1850, 4.0, 428))],
 		"regions_pins_nuit": [21.5 * 60, func() -> void: await _vue(Vector3(5, 2.2, 1180), Vector3(-5, 2.0, 1300))],
 	}
 
