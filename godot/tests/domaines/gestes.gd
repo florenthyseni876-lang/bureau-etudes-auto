@@ -69,9 +69,8 @@ func _preparer(tpl: String, mdl: String, journal: Array[String]) -> Dictionary:
 	# niveau 2 dans chaque compétence (le joueur a déjà fait ses classes) ; l'embrayage (niveau 4) règle le sien
 	a.xp = {"freinage": 200.0, "moteur": 200.0, "entretien": 200.0, "electricite": 200.0, "liaison": 200.0, "transmission": 200.0}
 	# employé mécanicien au Garage du Coin (le lot carrière démarre sans emploi, comme le web)
-	var m := Catalogues.emploi("meca")
-	a.fournisseur_employeur = func() -> Dictionary: return {"id": "meca", "nom": str(m.nom), "lieu": str(m.lieu), "zone": m.zone,
-		"part": float(m.part), "paie": str(m.paie), "niveauxAutorises": int(m.niv), "net": bool(m.get("net", false))}
+	if jeu.has_meta("carriere"):
+		(jeu.get_meta("carriere") as Carriere).embaucher("meca")
 	jeu.voiture.placer(Vector3(-20.0, 0, Ville.VOIE), PI * 0.5)
 	await _appuyer("voiture")
 	var o := a.faire_venir_client(true, {"tpl": tpl, "mdl": mdl, "rend": false})

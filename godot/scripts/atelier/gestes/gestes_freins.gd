@@ -160,22 +160,17 @@ func etapes() -> Array:
 		var nom := "avant" if ax == "av" else "arrière"
 		if not (_voulu("plaq_" + ax) or _voulu("disq_" + ax) or _fait("plaq_" + ax) or _fait("disq_" + ax)):
 			continue
-		var desserres := coins.all(func(i: int) -> bool: return not (e.w[i].n as Array).has(3) or e.w[i].o == 1 or _fait("plaq_" + ax) or _fait("disq_" + ax))
-		l.append(["Desserrer au sol les écrous des roues %s" % nom, desserres])
-		l.append(["Lever le pont, déposer les roues %s" % nom, coins.all(func(i: int) -> bool: return e.w[i].o == 1) or _fait("plaq_" + ax) or _fait("disq_" + ax)])
+		l.append(["Roues %s déposées (écrous desserrés au sol, pont levé)" % nom, coins.all(func(i: int) -> bool: return e.w[i].o == 1) or _fait("plaq_" + ax) or _fait("disq_" + ax)])
 		if _voulu("plaq_" + ax) or _fait("plaq_" + ax):
 			l.append(["Plaquettes %s neuves (étrier, piston)" % nom if not _tambour(coins[0]) else "Mâchoires %s neuves" % nom, _fait("plaq_" + ax)])
 		if _voulu("disq_" + ax) or _fait("disq_" + ax):
 			l.append(["%s %s neufs" % ["Disques" if not _tambour(coins[0]) else "Tambours", nom], _fait("disq_" + ax)])
-		l.append(["Reposer les roues %s, visser les écrous" % nom, coins.all(func(i: int) -> bool: return e.w[i].o == 0 and not (e.w[i].n as Array).has(0)) and (_fait("plaq_" + ax) or _fait("disq_" + ax))])
-		l.append(["Pont baissé : serrage au couple en étoile", coins.all(func(i: int) -> bool: return (e.w[i].n as Array).all(func(x: int) -> bool: return x == 3)) and (_fait("plaq_" + ax) or _fait("disq_" + ax))])
+		l.append(["Roues %s reposées, serrées au couple en étoile pont baissé" % nom, coins.all(func(i: int) -> bool: return (e.w[i].n as Array).all(func(x: int) -> bool: return x == 3) and e.w[i].o == 0) and (_fait("plaq_" + ax) or _fait("disq_" + ax))])
 	if _voulu("pneus") or _fait("pneus"):
 		var tous := [0, 1, 2, 3]
-		l.append(["Desserrer au sol les écrous des quatre roues", tous.all(func(i: int) -> bool: return not (e.w[i].n as Array).has(3) or e.w[i].o == 1 or int(e.w[i].get("t", 0)) == 1)])
-		l.append(["Lever le pont, déposer les roues", tous.all(func(i: int) -> bool: return e.w[i].o == 1 or int(e.w[i].get("t", 0)) == 1)])
+		l.append(["Roues déposées (écrous desserrés au sol, pont levé)", tous.all(func(i: int) -> bool: return e.w[i].o == 1 or int(e.w[i].get("t", 0)) == 1)])
 		l.append(["Pneus neufs à la machine (%d/4)" % tous.filter(func(i: int) -> bool: return int(e.w[i].get("t", 0)) == 1).size(), _fait("pneus")])
-		l.append(["Reposer les roues, visser les écrous", tous.all(func(i: int) -> bool: return e.w[i].o == 0 and not (e.w[i].n as Array).has(0)) and _fait("pneus")])
-		l.append(["Pont baissé : serrage au couple en étoile", tous.all(func(i: int) -> bool: return (e.w[i].n as Array).all(func(x: int) -> bool: return x == 3)) and _fait("pneus")])
+		l.append(["Roues reposées, serrées au couple en étoile pont baissé", tous.all(func(i: int) -> bool: return e.w[i].o == 0 and (e.w[i].n as Array).all(func(x: int) -> bool: return x == 3)) and _fait("pneus")])
 	var freins := ["plaq_av", "plaq_ar", "disq_av", "disq_ar"]
 	if freins.any(func(id: String) -> bool: return _voulu(id) or _fait(id)):
 		l.append(["Pomper la pédale de frein", not e.pompe and freins.any(func(id: String) -> bool: return _fait(id))])

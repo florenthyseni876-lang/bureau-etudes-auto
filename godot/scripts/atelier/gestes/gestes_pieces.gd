@@ -200,18 +200,16 @@ func etapes() -> Array:
 		var s: Dictionary = _etat(id)
 		var nom := _nom_piece(id)
 		var zone := str(Catalogues.piece(id).zone)
-		if zone == "capot":
+		if zone == "capot" and not l.any(func(x: Array) -> bool: return x[0] == "Ouvrir le capot"):
 			l.append(["Ouvrir le capot", int(ordre.st.capot) == 1 or _fait(id)])
-		elif zone != "cabine":
+		elif zone == "dessous":
 			l.append(["Lever le pont", atelier.leve(ordre) or _fait(id)])
-		l.append(["%s : %s" % [nom, str(sp.get("fix_lab", "dévisser les fixations")).to_lower()], not (s.f as Array).has(1) or _fait(id)])
-		if sp.has("cover"):
-			l.append(["Déposer %s" % str(sp.cover.nom).to_lower(), int(s.cv) == 0 or _fait(id)])
-		l.append([str(sp.pose_lab), _fait(id)])
-		l.append(["Remonter et revisser", _fait(id) and not (s.f as Array).has(0) and int(s.get("cv", 1)) == 1])
+		l.append(["%s : pièce usée sortie (%s%s)" % [nom, str(sp.get("fix_nom", "fixations")).to_lower(), ", " + str(sp.cover.nom).to_lower() if sp.has("cover") else ""], int(s.x) >= 1 or _fait(id)])
+		l.append(["%s, puis remonter et revisser" % str(sp.pose_lab), _fait(id) and not (s.f as Array).has(0) and int(s.get("cv", 1)) == 1])
 	if _voulu("bougies") or _fait("bougies"):
 		var n := (e.bp.get("st", []) as Array).size()
-		l.append(["Ouvrir le capot", int(ordre.st.capot) == 1 or _fait("bougies")])
+		if not l.any(func(x: Array) -> bool: return x[0] == "Ouvrir le capot"):
+			l.append(["Ouvrir le capot", int(ordre.st.capot) == 1 or _fait("bougies")])
 		l.append(["Bougies neuves (%d cylindres)" % n, _fait("bougies")])
 	if _voulu("courroie_acc") or _fait("courroie_acc"):
 		l.append(["Repérer le passage de la courroie", bool(e.cr.get("sch", false))])
