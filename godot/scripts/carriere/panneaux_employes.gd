@@ -44,7 +44,7 @@ static func bureau(car: Carriere, zone: String) -> Panneau:
 	if arr > 0:
 		var r: Dictionary = (g.rdv as Array).filter(func(x: Dictionary) -> bool: return x.etat == "arrive")[0]
 		var c := eq.cv_par_id(zone, str(r.cv))
-		p.carte(o, "%s vous attend pour son entretien." % c.get("nom", "Un candidat"), "Il/elle est assis(e) au bureau (%s)." % ReglesEmployes.poste(str(c.get("poste", ""))).get("nom", ""), [], [["Commencer l'entretien", func() -> void:
+		p.carte(o, "%s vous attend pour son entretien." % c.get("nom", "Un candidat"), ReglesEmployes.accord(c, "Il/elle est assis(e) au bureau (%s).") % ReglesEmployes.poste(str(c.get("poste", ""))).get("nom", ""), [], [["Commencer l'entretien", func() -> void:
 			var iv := Entretien.ouvrir(eq, zone, r)
 			if iv:
 				_rouvrir(p, func() -> void: entretien(car, iv))]], VERT)
@@ -53,6 +53,7 @@ static func bureau(car: Carriere, zone: String) -> Panneau:
 		["CV reçus" + (" (%d)" % ncv if ncv > 0 else ""), func() -> void: _rouvrir(p, func() -> void: cvs(car, zone))],
 		["Entretiens" + (" (%d)" % (g.rdv as Array).size() if not (g.rdv as Array).is_empty() else ""), func() -> void: _rouvrir(p, func() -> void: entretiens(car, zone))],
 		["Équipe" + (" (%d)" % eq.staff(zone).size() if not eq.staff(zone).is_empty() else ""), func() -> void: _rouvrir(p, func() -> void: equipe(car, zone))],
+		["Suivi de gestion", func() -> void: _rouvrir(p, func() -> void: PanneauxGestion.ouvrir(car, zone))],
 		["Mon garage (réglages)", func() -> void: _rouvrir(p, func() -> void: PanneauxPatron.ouvrir(car, zone))],
 		["Compte du garage", func() -> void: _rouvrir(p, func() -> void: PanneauxCarriere.compte_garage(car, zone))],
 		["Commander des pièces", func() -> void: _rouvrir(p, func() -> void: PanneauxAtelier.ordinateur(a, zone)), a.payeur(zone) != ""]], ORANGE)
@@ -152,6 +153,7 @@ static func cvs(car: Carriere, zone: String) -> Panneau:
 		p.texte(o, "[color=#c8ccd2]Aucun CV ne correspond. Publiez une annonce : les CV arrivent chaque matin.[/color]")
 	for c: Dictionary in l:
 		var etiquette: String = {"garde": " · ★ mis de côté", "convoque": " · convoqué(e)", "nouveau": " · nouveau"}.get(str(c.statut), "")
+		etiquette = ReglesEmployes.accord(c, etiquette)
 		var qual: Array = c.qual
 		p.carte(o, "%s · %d ans · %s%s" % [c.nom, int(c.age), ReglesEmployes.poste(str(c.poste)).nom, etiquette],
 			"Prétentions : %s/mois brut%s" % [_e(float(c.pret)), (" · " + ", ".join(qual.slice(0, 2))) if not qual.is_empty() else ""],
@@ -190,7 +192,7 @@ static func fiche_cv(car: Carriere, zone: String, id: String) -> Panneau:
 	if not (c.qual as Array).is_empty():
 		info.append("Qualités : " + ", ".join(c.qual))
 	if not (c.def as Array).is_empty():
-		info.append("À savoir : " + ", ".join(c.def))
+		info.append("À savoir : " + ReglesEmployes.accord(c, ", ".join(c.def)))
 	if not (c.notes as Array).is_empty():
 		info.append("Vos notes d'entretien :\n" + "\n".join(c.notes))
 	if not info.is_empty():
@@ -207,7 +209,7 @@ static func fiche_cv(car: Carriere, zone: String, id: String) -> Panneau:
 		for s: Dictionary in eq.creneaux():
 			cr.append([str(s.lab), func() -> void:
 				var r := eq.convoquer(zone, id, float(s.due))
-				Interface.notifier(("%s est convoqué(e) %s." % [c.nom, str(s.lab).to_lower()]) if r.ok else str(r.why), "bien" if r.ok else "attention")
+				Interface.notifier((ReglesEmployes.accord(c, "%s est convoqué(e) %s.") % [c.nom, str(s.lab).to_lower()]) if r.ok else str(r.why), "bien" if r.ok else "attention")
 				_rouvrir(p, func() -> void: cvs(car, zone))])
 		PanneauxPatron._carte_boutons(p, o, "Convoquer à un entretien", "Le candidat viendra au bureau à l'heure dite (un candidat peu ponctuel peut ne pas venir).", [], cr, ORANGE)
 	p.bouton_pied("Retour à la liste", func() -> void: _rouvrir(p, func() -> void: cvs(car, zone)))
@@ -230,7 +232,7 @@ static func entretiens(car: Carriere, zone: String) -> Panneau:
 			continue
 		var arrive: bool = r.etat == "arrive"
 		p.carte(o, "%s · %s" % [c.nom, ReglesEmployes.poste(str(c.poste)).nom],
-			"Est arrivé(e) : il/elle vous attend au bureau." if arrive else "Attendu(e) %s." % StockAtelier.texte_echeance(int(r.due), car.jeu.atelier.t_abs()).replace("à", "à"), [],
+			ReglesEmployes.accord(c, "Est arrivé(e) : il/elle vous attend au bureau.") if arrive else ReglesEmployes.accord(c, "Attendu(e) %s.") % StockAtelier.texte_echeance(int(r.due), car.jeu.atelier.t_abs()), [],
 			[["Commencer l'entretien", func() -> void:
 				var iv := Entretien.ouvrir(eq, zone, r)
 				if iv:
@@ -248,7 +250,7 @@ static func entretiens(car: Carriere, zone: String) -> Panneau:
 ## L'entretien en cours : réplique du candidat, question, choix (js/60 ivRender).
 static func entretien(car: Carriere, iv: Entretien) -> Panneau:
 	var c := iv.cv
-	var p := Panneau.creer("Entretien · " + str(c.nom), "%s · %d ans · %s · échange %d / 8" % [ReglesEmployes.poste(str(c.poste)).nom, int(c.age), Entretien.humeur_texte(iv.humeur), mini(iv.etape + 1, 8)], 760.0, 560.0)
+	var p := Panneau.creer("Entretien · " + str(c.nom), "%s · %d ans · %s · échange %d / 8" % [ReglesEmployes.poste(str(c.poste)).nom, int(c.age), ReglesEmployes.accord(c, Entretien.humeur_texte(iv.humeur)), mini(iv.etape + 1, 8)], 760.0, 560.0)
 	p.ferme.connect(func() -> void:
 		if not p.has_meta("rouvre"):
 			iv.interrompre())
@@ -270,10 +272,10 @@ static func entretien(car: Carriere, iv: Entretien) -> Panneau:
 		var choix := []
 		var n: Dictionary = iv.noeud
 		for i in (n.ch as Array).size():
-			choix.append([str(n.ch[i].lab), func() -> void:
+			choix.append([ReglesEmployes.accord(c, str(n.ch[i].lab)), func() -> void:
 				iv.choisir(i)
 				_rouvrir(p, func() -> void: entretien(car, iv))])
-		var carte := p.carte(o, "Vous — " + str(n.q), "", [], [], ORANGE)
+		var carte := p.carte(o, "Vous — " + ReglesEmployes.accord(c, str(n.q)), "", [], [], ORANGE)
 		var vb := VBoxContainer.new()
 		vb.add_theme_constant_override("separation", 6)
 		carte.get_child(0).add_child(vb)
@@ -289,7 +291,7 @@ static func entretien(car: Carriere, iv: Entretien) -> Panneau:
 
 static func _etat(car: Carriere, e: Dictionary) -> String:
 	if e.etat == "absent":
-		return "absent(e) (%s, %d j)" % ["en formation" if int(e.get("formation", 0)) == 1 else "maladie", maxi(1, int(e.absent) - Partie.jour)]
+		return ReglesEmployes.accord(e, "absent(e) (%s, %d j)") % ["en formation" if int(e.get("formation", 0)) == 1 else "maladie", maxi(1, int(e.absent) - Partie.jour)]
 	if ReglesEmployes.poste(str(e.poste)).get("accueil", false):
 		return "à l'accueil"
 	match str(e.ph):
@@ -315,6 +317,8 @@ static func equipe(car: Carriere, zone: String) -> Panneau:
 	var o := p.onglet("Équipe")
 	var j: Dictionary = g.jour
 	var notes: Array = j.notes
+	if not l.is_empty():
+		p.bouton_pied("Rentabilité de chacun", func() -> void: _rouvrir(p, func() -> void: PanneauxGestion.ouvrir(car, zone, 2)))
 	p.carte(o, "Aujourd'hui", "%d voiture%s rendue%s · chiffre d'affaires %s%s" % [int(j.n), "s" if int(j.n) > 1 else "", "s" if int(j.n) > 1 else "", _e(float(j.ca)),
 		(" · note moyenne %s/5" % str(snappedf(notes.reduce(func(a: float, b: Variant) -> float: return a + float(b), 0.0) / notes.size(), 0.01)).replace(".", ",")) if not notes.is_empty() else ""])
 	if l.is_empty():

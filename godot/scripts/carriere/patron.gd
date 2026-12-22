@@ -62,7 +62,7 @@ const CLIENTS := ["Taxis du Port", "Ambulances Lemoine", "Livraisons Express Rou
 const CHARGES := {"personnel": "Salaires des employés (charges comprises), recrutement", "pieces": "Achats de pièces",
 	"batiment": "Bâtiment (loyer, charges)", "pret": "Remboursement du prêt", "associes": "Rémunération des associés",
 	"impots": "Impôts", "autres": "Autres (outillage, équipement…)"}
-const MOI := "p:moi"   ## le joueur dans les comptes (js/65 : 'p:' + pid)
+const MOI := Gestion.MOI   ## le joueur dans les comptes
 
 var carriere: Carriere
 var etat := {"g": {}, "gest": {}}
@@ -362,29 +362,14 @@ func rendue(job: Dictionary, qui := MOI) -> void:
 	var c: Variant = G(zid).get("contrat")
 	if c is Dictionary and c.statut == "encours" and n >= 3 and not garantie:
 		c.faits = int(c.faits) + 1
-	var j := _j(zid, _jour())
-	if not (j.p as Dictionary).has(qui):
-		j.p[qui] = {"n": 0, "ca": 0.0}
-	j.p[qui].n = int(j.p[qui].n) + 1
-	j.p[qui].ca = r2(float(j.p[qui].ca) + float(job.get("facture", 0.0)))
+	carriere.gestion.inscrire(job, qui)
 	verifier_objectifs(zid)
 
 
 # ═══════════ Suivi de gestion (js/65 : agrégats par jour, tableau de bord) ═══════════
 
-func _gest(zid: String) -> Dictionary:
-	var gs: Dictionary = etat.gest
-	if not gs.has(zid):
-		gs[zid] = {"depuis": _jour(), "jours": {}}
-	return gs[zid]
-
-
 func _j(zid: String, d: int) -> Dictionary:
-	var jours: Dictionary = _gest(zid).jours
-	var k := str(d)
-	if not jours.has(k):
-		jours[k] = {"p": {}, "ch": {}, "rx": {}, "arr": 0, "ix": 0.0, "fx": 0.0}
-	return jours[k]
+	return carriere.gestion.J(zid, d)
 
 
 ## Catégorie d'une opération du compte (js/65 catOf) : [rx|ch, clé] ou [] (hors exploitation).
@@ -432,51 +417,9 @@ func arrivee(ordre: Dictionary) -> void:
 	j.fx = r2(float(j.fx) + flux(zid))
 
 
-## Période (js/65 periode) : k = "jour" | "sem" | "mois" | "tout".
-func periode(zid: String, k: String) -> Dictionary:
-	var t := _jour()
-	var dep := int(_gest(zid).depuis)
-	var de := dep
-	if k == "jour":
-		de = t
-	elif k == "sem":
-		de = t - 6
-	elif k == "mois":
-		de = t - 29
-	de = maxi(de, dep)
-	return {"de": de, "a": t, "jours": t - de + 1}
-
-
-## Tableau de bord (js/65 bord) : {ca, ch, charges, benefice, joueur {n, ca}, employes {n, ca}, aff {arr, parJour}, vide}.
+## Tableau de bord (js/65 bord), tenu par Gestion.
 func bord(zid: String, k: String) -> Dictionary:
-	var per := periode(zid, k)
-	var ch := {}
-	var rx := {}
-	var joueur := {"n": 0, "ca": 0.0}
-	var employes := {"n": 0, "ca": 0.0}
-	var arr := 0
-	var jours: Dictionary = _gest(zid).jours
-	for kj: String in jours:
-		var x := int(kj)
-		if x < int(per.de) or x > int(per.a):
-			continue
-		var j: Dictionary = jours[kj]
-		for c: String in j.ch:
-			ch[c] = r2(float(ch.get(c, 0.0)) + float(j.ch[c]))
-		for c: String in j.rx:
-			rx[c] = r2(float(rx.get(c, 0.0)) + float(j.rx[c]))
-		for q: String in j.p:
-			var o := joueur if q.begins_with("p:") else employes
-			o.n = int(o.n) + int(j.p[q].n)
-			o.ca = r2(float(o.ca) + float(j.p[q].ca))
-		arr += int(j.arr)
-	var ca := r2(float(rx.get("atelier", 0.0)) + float(rx.get("autres", 0.0)))
-	var charges := 0.0
-	for c: String in ch:
-		charges += float(ch[c])
-	charges = r2(charges)
-	return {"per": per, "ca": ca, "ch": ch, "charges": charges, "benefice": r2(ca - charges), "joueur": joueur, "employes": employes,
-		"aff": {"arr": arr, "parJour": r2(float(arr) / maxf(1.0, float(per.jours)))}, "vide": jours.is_empty()}
+	return carriere.gestion.bord(zid, k)
 
 
 # ═══════════ Objectifs, contrats de flotte, récapitulatif ═══════════
@@ -485,7 +428,7 @@ func etat_objectifs(zid: String) -> Dictionary:
 	var o := {"staff": 0, "vEq": 0, "b7": 0.0, "b30": 0.0, "niv": int(G(zid).niv), "rep": reputation(zid)}
 	if effectif.is_valid():
 		o.staff = int(effectif.call(zid))
-	var jours: Dictionary = _gest(zid).jours
+	var jours: Dictionary = carriere.gestion.G(zid).jours
 	for kj: String in jours:
 		for q: String in jours[kj].p:
 			if not q.begins_with("p:"):
@@ -607,12 +550,16 @@ func recap(zid: String) -> Dictionary:
 		return {}
 	var n := int(b.joueur.n) + int(b.employes.n)
 	var s := suivant(zid)
-	var r := {"d": _jour(), "ca": ReglesAtelier.rond(float(b.ca)), "benef": ReglesAtelier.rond(float(b.benefice)), "n": n, "suivant": s.get("nom")}
+	var r := {"d": _jour(), "ca": ReglesAtelier.rond(float(b.ca)), "benef": ReglesAtelier.rond(float(b.benefice)), "n": n, "suivant": s.get("nom"), "best": null}
+	for x: Dictionary in carriere.gestion.equipe(zid, "sem"):   # meilleur employé de la semaine
+		if not x.player and not x.recep and int(x.n) > 0:
+			r.best = {"nom": x.nom, "marge": ReglesAtelier.rond(float(x.marge))}
+			break
 	(g.recaps as Array).push_front(r)
 	while (g.recaps as Array).size() > 8:
 		(g.recaps as Array).pop_back()
-	Interface.notifier("Semaine au %s : %d voitures, chiffre d'affaires %s, bénéfice %s%s" % [StockAtelier.nom_lieu(zid), n,
-		Partie.euros(float(r.ca)), Partie.euros(float(r.benef)), (". Objectif suivant : %s." % s.nom) if not s.is_empty() else "."],
+	Interface.notifier("Semaine au %s : %d voitures, chiffre d'affaires %s, bénéfice %s%s%s" % [StockAtelier.nom_lieu(zid), n,
+		Partie.euros(float(r.ca)), Partie.euros(float(r.benef)), (", meilleur employé : %s" % r.best.nom) if r.best is Dictionary else "", (". Objectif suivant : %s." % s.nom) if not s.is_empty() else "."],
 		"bien" if float(r.benef) >= 0.0 else "attention")
 	return r
 

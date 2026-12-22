@@ -173,7 +173,7 @@ func convoquer(zid: String, cv_id: String, due := -1.0) -> Dictionary:
 	if c.is_empty():
 		return {"ok": false, "why": "CV introuvable."}
 	if c.statut == "convoque":
-		return {"ok": false, "why": "Déjà convoqué(e)."}
+		return {"ok": false, "why": ReglesEmployes.accord(c, "Déjà convoqué(e).")}
 	var r := {"id": _sid("r"), "cv": cv_id, "due": due if due >= 0.0 else _t() + 60.0, "etat": "att"}
 	(g.rdv as Array).append(r)
 	c.statut = "convoque"
@@ -222,7 +222,7 @@ func licencier(zid: String, id: String) -> bool:
 	e.etat = "parti"
 	(g.staff as Array).erase(e)
 	_oublier(str(e.id))
-	Interface.notifier("%s est licencié(e) (indemnité : %s)." % [e.nom, Partie.euros(ind)], "info")
+	Interface.notifier(ReglesEmployes.accord(e, "%s est licencié(e) (indemnité : %s).") % [e.nom, Partie.euros(ind)], "info")
 	return true
 
 
@@ -231,7 +231,7 @@ func former(zid: String, id: String) -> Dictionary:
 	if e.is_empty() or not ReglesEmployes.travaille(str(e.poste)):
 		return {"ok": false, "why": "Employé introuvable."}
 	if e.etat == "absent":
-		return {"ok": false, "why": "%s est déjà absent(e)." % e.nom}
+		return {"ok": false, "why": ReglesEmployes.accord(e, "%s est déjà absent(e).") % e.nom}
 	var s := carriere.societe(zid)
 	var prix := float(ReglesEmployes.FORMATION.prix)
 	if float(s.compte) < prix:
@@ -257,7 +257,7 @@ func accepter_demande(e: Dictionary) -> void:
 	e.demande = null
 	e.humeur = minf(100.0, float(e.humeur) + 12.0)
 	e.motiv = minf(100.0, float(e.motiv) + 8.0)
-	Interface.notifier("%s est content(e) de l'augmentation." % e.nom, "bien")
+	Interface.notifier(ReglesEmployes.accord(e, "%s est content(e) de l'augmentation.") % e.nom, "bien")
 
 
 func refuser_demande(e: Dictionary) -> void:
@@ -378,6 +378,8 @@ func minute() -> void:
 		var g := G(zid)
 		if (g.staff as Array).is_empty() and (g.rdv as Array).is_empty():
 			continue
+		if _ouvert():
+			carriere.gestion.minute(zid)
 		for e: Dictionary in staff(zid):
 			if ReglesEmployes.poste(str(e.poste)).get("accueil", false):
 				_tick_accueil(zid, e)
@@ -386,6 +388,8 @@ func minute() -> void:
 		_clients(zid)
 		_patience(zid)
 		_rendez_vous(zid)
+	if _ouvert() and int(Partie.minute) % 10 == 0:
+		carriere.gestion.retours()
 
 
 func voitures(zid: String) -> Array:
@@ -621,15 +625,32 @@ func _clients(zid: String) -> void:
 	var flux := carriere.patron.flux(zid)
 	var rep := _a().reputation
 	g.next = _t() + maxf(6.0, ReglesEmployes.rond(float(_rint(int(r[0]), int(r[1]))) * (0.8 if rec else 1.1) * (1.0 - _c(rep / 260.0, 0.0, 0.3)) / sqrt(float(w.size())) / flux))
-	if voitures(zid).size() >= lim:
+	var est_plein := voitures(zid).size() >= lim
+	carriere.gestion.plein(zid, est_plein)
+	if est_plein or carriere.gestion.garantie_due(zid):
+		return   # atelier plein, ou pont gardé pour un client qui revient sous garantie (js/65)
+	var o := client(zid, {})
+	if o.is_empty():
 		return
-	var cap := 1
-	for e: Dictionary in w:
-		for k: String in ReglesEmployes.WORKC:
-			cap = maxi(cap, int(floor(float(e.sk.get(k, 0)))))
-	var o := _a().client_equipe(zid, {}, {"niveaux": func(comp: String) -> int: return niveau(zid, comp), "niv_max": mini(cap, 5)})
-	if not o.is_empty() and rec and _proche(zid):
+	for e: Dictionary in l:
+		if ReglesEmployes.poste(str(e.poste)).get("accueil", false) and e.etat != "absent":
+			o.acc = e.id   # client accueilli (estimation de ce que rapporte l'accueil)
+			break
+	if rec and _proche(zid):
 		Interface.notifier("%s : l'accueil reçoit %s (%s)." % [_nom_lieu(zid), o.client, _a().nom_voiture(o)], "info")
+
+
+## Fait arriver un client chez l'équipe (js/60 spawnFor) ; {} si personne ne travaille ou si aucun pont n'est libre.
+func client(zid: String, options: Dictionary) -> Dictionary:
+	var cap := 0
+	for e: Dictionary in staff(zid):
+		if e.etat != "absent" and ReglesEmployes.travaille(str(e.poste)):
+			cap = maxi(cap, 1)
+			for k: String in ReglesEmployes.WORKC:
+				cap = maxi(cap, int(floor(float(e.sk.get(k, 0)))))
+	if cap == 0:
+		return {}
+	return _a().client_equipe(zid, options, {"niveaux": func(comp: String) -> int: return niveau(zid, comp), "niv_max": mini(cap, 5)})
 
 
 ## Un client de l'équipe trop longtemps sans nouvelles reprend sa voiture (js/60 patience).
@@ -655,15 +676,15 @@ func _rendez_vous(zid: String) -> void:
 			if float(c.perso.ponct) < 0.3 and float(rnd.call()) < 0.3:
 				c.statut = "rejete"
 				fin_rdv(zid, r)
-				Interface.notifier("%s ne s'est pas présenté(e) à l'entretien." % c.nom, "attention")
+				Interface.notifier(ReglesEmployes.accord(c, "%s ne s'est pas présenté(e) à l'entretien.") % c.nom, "attention")
 				continue
 			r.etat = "arrive"
 			r.arr = _t()
-			Interface.notifier("%s est arrivé(e) pour l'entretien à %s : rendez-vous à l'ordinateur du bureau." % [c.nom, _nom_lieu(zid)], "bien")
+			Interface.notifier(ReglesEmployes.accord(c, "%s est arrivé(e) pour l'entretien à %s : rendez-vous à l'ordinateur du bureau.") % [c.nom, _nom_lieu(zid)], "bien")
 		elif r.etat == "arrive" and _t() - float(r.arr) > 150.0 and not r.get("en_cours", false):
 			c.statut = "lu"
 			fin_rdv(zid, r)
-			Interface.notifier("%s est reparti(e) : vous l'avez fait attendre." % c.nom, "attention")
+			Interface.notifier(ReglesEmployes.accord(c, "%s est reparti(e) : vous l'avez fait attendre.") % c.nom, "attention")
 
 
 # ═══════════ Géométrie et personnages (js/60 stationOf, PUP) ═══════════
@@ -740,8 +761,90 @@ func _regard(zid: String, nom: String, i: int) -> Vector3:
 func _distance(zid: String, e: Dictionary, s: Dictionary) -> float:
 	var de: Array = e.get("pos", ["rest", int(e.get("idx", 0))]) if e.get("pos") is Array else ["rest", int(e.get("idx", 0))]
 	var a := station(zid, str(de[0]), int(de[1]))
-	var b := station(zid, str(s.to), int(s.get("i", 0)))
-	return a.distance_to(b)
+	var d := 0.0
+	for p: Vector3 in trajet(zid, a, station(zid, str(s.to), int(s.get("i", 0)))):
+		d += a.distance_to(p)
+		a = p
+	return d
+
+
+## Emprise d'un pont (voiture et colonnes), demi-largeur et demi-longueur ; couloir entre la voiture et les colonnes.
+const EMPRISE := Vector2(2.05, 2.75)
+const COULOIR := 1.35
+
+
+## Trajet à pied de a à b sans traverser les voitures ni les colonnes (js/60 routeTo) : on contourne chaque pont par ses
+## coins ; on y entre par le couloir, entre la voiture et la colonne. Renvoie les points à suivre, b compris.
+func trajet(zid: String, a: Vector3, b: Vector3) -> Array[Vector3]:
+	var g := _garage(zid)
+	var fin: Array[Vector3] = [b]
+	if g == null or a.distance_to(b) < 0.3:
+		return fin
+	var boites := []
+	for p: PontElevateur in g.ponts:
+		boites.append(Transform3D(Basis(Vector3.UP, p.global_rotation.y), p.global_position * Vector3(1, 0, 1)))
+	var ia := _boite_de(boites, a)
+	var ib := _boite_de(boites, b)
+	if ia >= 0 and ia == ib:   # d'un poste à l'autre du même pont : par le couloir s'ils sont du même côté
+		var la: Vector3 = boites[ia].affine_inverse() * a
+		var lb: Vector3 = boites[ia].affine_inverse() * b
+		if signf(la.x) == signf(lb.x):
+			var direct: Array[Vector3] = [boites[ia] * Vector3(signf(la.x) * COULOIR, 0, la.z), boites[ia] * Vector3(signf(la.x) * COULOIR, 0, lb.z), b]
+			return direct
+	var pts: Array[Vector3] = [a, b]
+	for t: Transform3D in boites:
+		for sz: float in [-1.0, 1.0]:
+			for x: float in [-2.45, -COULOIR, COULOIR, 2.45]:
+				pts.append(t * Vector3(x, 0, sz * 3.1))
+	# plus court chemin entre ces points (Dijkstra)
+	var dist := {0: 0.0}
+	var avant := {}
+	var faits := {}
+	while true:
+		var u := -1
+		for k: int in dist:
+			if not faits.has(k) and (u < 0 or float(dist[k]) < float(dist[u])):
+				u = k
+		if u < 0 or u == 1:
+			break
+		faits[u] = true
+		for v in pts.size():
+			if faits.has(v) or not _passage(boites, pts[u], pts[v]):
+				continue
+			var d := float(dist[u]) + pts[u].distance_to(pts[v])
+			if d < float(dist.get(v, INF)):
+				dist[v] = d
+				avant[v] = u
+	if not avant.has(1):
+		return fin
+	var chemin: Array[Vector3] = []
+	var k := 1
+	while k != 0:
+		chemin.push_front(pts[k])
+		k = avant[k]
+	return chemin
+
+
+static func _boite_de(boites: Array, p: Vector3) -> int:
+	for i in boites.size():
+		var l: Vector3 = (boites[i] as Transform3D).affine_inverse() * p
+		if absf(l.x) < EMPRISE.x and absf(l.z) < EMPRISE.y:
+			return i
+	return -1
+
+
+## Le segment p → q évite-t-il les voitures et les colonnes ? Dans l'emprise d'un pont, seul le couloir est praticable.
+static func _passage(boites: Array, p: Vector3, q: Vector3) -> bool:
+	var n := maxi(2, ceili(p.distance_to(q) / 0.2))
+	for t: Transform3D in boites:
+		var inv := t.affine_inverse()
+		var lp := inv * p
+		var lq := inv * q
+		for i in range(1, n):
+			var l := lp.lerp(lq, float(i) / n)
+			if absf(l.x) < EMPRISE.x and absf(l.z) < EMPRISE.y and absf(absf(l.x) - COULOIR) > 0.12 and minf(absf(l.x - lp.x) + absf(l.z - lp.z), absf(l.x - lq.x) + absf(l.z - lq.z)) > 0.25:
+				return false
+	return true
 
 
 ## Le joueur est-il assez près pour voir l'équipe ? (js/60 near : 60 m autour du garage)
@@ -812,8 +915,7 @@ func _montrer(zid: String, cle: String, ap: Dictionary, travail: bool, pos: Vect
 		_cible[cle] = pos
 	if (_cible.get(cle, Vector3.INF) as Vector3).distance_to(pos) > 0.05:
 		_cible[cle] = pos
-		var chemin: Array[Vector3] = [pos]
-		p.aller(chemin, regard)
+		p.aller(trajet(zid, p.global_position * Vector3(1, 0, 1), pos), regard)
 	else:
 		p.regard = regard
 	p.pose = pose
@@ -844,10 +946,5 @@ func lire(d: Variant) -> void:
 	etat = {"seq": 0, "g": {}}
 	if d is Dictionary:
 		etat.merge((d as Dictionary).duplicate(true), true)
-	# les voitures de l'équipe ne sont pas enregistrées : les salariés repartent à zéro
-	for zid: String in etat.g:
-		for e: Dictionary in G(zid).staff:
-			e.car = null
-			e.plan = null
-			e.ph = "libre"
-			e.pos = null
+	# les voitures de l'équipe sont enregistrées avec l'atelier : chacun reprend la sienne là où il en était (js/60 'start')
+	_derniere = -1.0

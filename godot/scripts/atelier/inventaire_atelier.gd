@@ -72,9 +72,9 @@ func trouver_a_monter(c: Dictionary, id: String, ordres_en_cours: Array) -> int:
 	return i if i >= 0 else trouver_reemploi(c, id, ordres_en_cours)
 
 
-## Valeur à la ferraille d'une pièce usagée (js/41 scrapV, sans le module d'occasion js/48 : 12 % du prix, au moins 1 €).
+## Valeur à la ferraille d'une pièce usagée (js/41 scrapV avec js/48 : selon la matière, voir OccasionPieces).
 static func valeur_ferraille(it: Dictionary) -> float:
-	return maxf(1.0, round(float(Catalogues.piece(str(it.id)).get("prix", 0.0)) * 0.12))
+	return OccasionPieces.ferraille(it)
 
 
 func a_outil(k: String) -> bool:

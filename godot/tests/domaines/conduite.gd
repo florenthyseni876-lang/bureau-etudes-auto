@@ -133,6 +133,7 @@ func _test_freinage() -> Array:
 ## et diamètre « entre trottoirs » (roue avant extérieure), comme sur les fiches techniques.
 func _test_braquage() -> Array:
 	var v := jeu.voiture
+	v.changer_modele("compacte")   # la valeur attendue est celle de la compacte, pas de la voiture de départ (Golf IV)
 	v.placer(Vector3(0.0, 0, 5.0), PI * 0.5)
 	v.physique.u = 10.0 / 3.6
 	v.commande_externe = {"gaz": 0.0, "volant": -1.0}

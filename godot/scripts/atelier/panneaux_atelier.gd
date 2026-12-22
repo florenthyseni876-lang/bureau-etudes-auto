@@ -197,9 +197,9 @@ static func _carte_piece(a: Atelier, p: Panneau, c: Container, o: Dictionary, q:
 		else:
 			info.append(a.texte_inspection(o, id))
 	var besoins := []
-	if not a.peut_faire(id):
+	if not a.peut_faire(id, o):
 		besoins.append("niveau %d en %s" % [int(q.niv), ReglesAtelier.nom_competence(str(q.comp)).to_lower()])
-	if not a.outil_ok(str(q.outil)):
+	if not a.outil_ok(str(q.outil), o):
 		besoins.append(str(ReglesAtelier.outils_catalogue()[q.outil].nom).to_lower())
 	if not besoins.is_empty():
 		info.append("Requis : %s." % ", ".join(besoins))
@@ -244,6 +244,8 @@ static func rendre(a: Atelier, o: Dictionary) -> Panneau:
 		w.append("Gestes : %s." % ", ".join(ev.remarques))
 	if not w.is_empty():
 		p.texte(c, "[color=#f0a050]%s[/color]" % "\n".join(w))
+	if a.facturation.is_valid():
+		a.facturation.call(p, c, o, ev, func() -> void: _rafraichir(p, func() -> void: rendre(a, o)))
 	p.bouton_pied("Retour", func() -> void: _rafraichir(p, func() -> void: point(a, o, "cabine")))
 	p.bouton_pied("Rendre les clés", func() -> void:
 		var job := a.rendre(o)
@@ -366,6 +368,7 @@ static func etabli(a: Atelier, zone: String) -> Panneau:
 	if ferraille > 0.0:
 		p.carte(o_inv, "Pièces usagées", "Ferraille au poids, consigne des pièces d'échange.", [], [["Tout vendre à la ferraille (%s)" % _e(ferraille), func() -> void:
 			_agir(p, func() -> void: a.vendre_ferraille(), rouvrir)]])
+	_revente(a, p, rouvrir)
 	var o_outils := p.onglet("Outils")
 	for k: String in ReglesAtelier.outils_catalogue():
 		var od: Dictionary = ReglesAtelier.outils_catalogue()[k]
@@ -387,6 +390,57 @@ static func etabli(a: Atelier, zone: String) -> Panneau:
 	p.bouton_pied("Fermer", p.fermer, true)
 	Interface.ouvrir(p)
 	return p
+
+
+## Onglet « Revendre » de l'établi (js/48 etabliHTML) : ferraille, occasion à trois prix, remise en état, annonces en cours.
+static func _revente(a: Atelier, p: Panneau, rouvrir: Callable) -> void:
+	var o := p.onglet("Revendre")
+	var oc := a.occasion
+	p.texte(o, "[color=#c8ccd2]Une pièce encore bonne se vend d'occasion à des particuliers (ils passent entre 8 h et 20 h). Les autres partent à la ferraille. Certaines se remettent en état ici pour se revendre plus cher.[/color]")
+	var n := 0
+	for i in a.inventaire.objets.size():
+		var it: Dictionary = a.inventaire.objets[i]
+		if it.k != "usagee" and it.k != "neuve":
+			continue
+		n += 1
+		var idx := i
+		var bl := InventaireAtelier.bloquee(it, a.ordres)
+		var q := Catalogues.piece(str(it.id))
+		var etiquette := "à rendre au client" if bl else ("neuve · stock du patron" if OccasionPieces.volee(it) else ("neuve" if it.k == "neuve" else ("remise en état" if it.get("ren", false) else "usure %d %%" % int(it.get("u", 0)))))
+		var boutons := []
+		var v := OccasionPieces.valeur_occasion(it)
+		if not bl and v > 0.0:
+			for k: String in OccasionPieces.NIV:
+				boutons.append(["%s : %s" % [OccasionPieces.NIV[k].nom, _e(OccasionPieces.rond(v * float(OccasionPieces.NIV[k].k)))], func() -> void:
+					_agir(p, func() -> String:
+						var r := oc.mettre_en_vente(a, idx, k)
+						if r == "":
+							Interface.notifier("Annonce publiée. La pièce reste rangée à l'atelier en attendant l'acheteur.", "bien")
+						return r, rouvrir), (oc.etat.ann as Array).size() < OccasionPieces.ANN_MAX])
+		if not bl and it.k == "usagee" and OccasionPieces.remise_ok(it):
+			var rr: Dictionary = OccasionPieces.regle(it).r
+			boutons.append(["Remettre en état (%d min, kit %s)" % [int(rr.min), _e(OccasionPieces.cout_kit(it))], func() -> void:
+				_agir(p, func() -> String: return oc.remettre_en_etat(a, idx), rouvrir), a.niveau(str(q.comp)) >= int(q.niv) and Partie.argent >= OccasionPieces.cout_kit(it)])
+		var c := p.carte(o, "%s · %s" % [q.nom, etiquette], OccasionPieces.texte_valeur(it) + (" " + OccasionPieces.texte_ferraille(it) if it.k == "usagee" else ""), [], [], ORANGE if bl or OccasionPieces.volee(it) else Color(0, 0, 0, 0))
+		if not boutons.is_empty():
+			var fl := HFlowContainer.new()
+			fl.add_theme_constant_override("h_separation", 8)
+			fl.add_theme_constant_override("v_separation", 6)
+			c.get_child(0).add_child(fl)
+			for b: Array in boutons:
+				var bt := p._bouton(str(b[0]), b[1])
+				bt.disabled = b.size() > 2 and not bool(b[2])
+				fl.add_child(bt)
+	if n == 0:
+		p.texte(o, "Aucune pièce usagée dans votre inventaire. Les pièces que vous déposez sur les voitures y arrivent.")
+	var ann: Array = oc.etat.ann
+	p.texte(o, "[b]Annonces d'occasion (%d/%d)[/b]" % [ann.size(), OccasionPieces.ANN_MAX])
+	for an: Dictionary in ann:
+		var age := Partie.jour - int(an.jour)
+		p.carte(o, "%s · %s" % [Catalogues.piece(str(an.it.id)).nom, _e(float(an.prix))], "%s · en ligne depuis %s." % [OccasionPieces.NIV[an.niv].nom, ("%d jour(s)" % age) if age > 0 else "aujourd'hui"], [],
+			[["Retirer l'annonce", func() -> void: _agir(p, func() -> String: return oc.retirer_annonce(a, str(an.id)), rouvrir)]])
+	if int(oc.etat.ventes) > 0:
+		p.texte(o, "[color=#c8ccd2]%d pièce(s) vendue(s) d'occasion pour %s%s.[/color]" % [int(oc.etat.ventes), _e(float(oc.etat.gain)), (" · %d remise(s) en état" % int(oc.etat.renov)) if int(oc.etat.renov) > 0 else ""])
 
 
 # ═══════════ Ordinateur : commandes en ligne (js/59 site) ═══════════
@@ -456,6 +510,8 @@ static func carnet(a: Atelier) -> Panneau:
 	if a.ordres.is_empty():
 		p.texte(o_ordres, "Aucun client pour le moment. Les voitures arrivent de 8 h à 19 h.")
 	for o: Dictionary in a.ordres:
+		if o.has("staff"):
+			continue
 		var retard := a.t_ouvert() > float(o.promis)
 		p.carte(o_ordres, "%s · %s (%s)" % [a.nom_voiture(o), a.demande(o), _progres(a, o)], _ligne_voiture(o) + ("\nEn retard sur la promesse faite au client." if retard else "\nPromis dans environ %d min de travail." % int(maxf(0.0, float(o.promis) - a.t_ouvert()))),
 			[], [], ROUGE if retard else Color(0, 0, 0, 0))
@@ -467,6 +523,10 @@ static func carnet(a: Atelier) -> Panneau:
 		p.carte(o_xp, "%s · niveau %d" % [ReglesAtelier.nom_competence(k), n], "%d points%s · travail automatique %s" % [int(x), " · niveau %d à %d points" % [n + 1, int(suivant)] if n < 10 else "",
 			"débloqué" if n >= Atelier.NIVEAU_AUTO else "au niveau %d" % Atelier.NIVEAU_AUTO])
 	var o_hist := p.onglet("Historique")
+	for f: Callable in a.textes_carnet:
+		var t := str(f.call())
+		if t != "":
+			p.texte(o_hist, t)
 	if a.hist.is_empty():
 		p.texte(o_hist, "Aucune voiture rendue pour l'instant.")
 	for h: Dictionary in a.hist:
@@ -561,7 +621,7 @@ static func _fiche_ordres(a: Atelier) -> String:
 		for id: String in proche.ordre:
 			if not a.pieces_par_gestes(proche).has(id):
 				etapes.append([PiecesAuto.nom(str(proche.mdl), id) + (" (démonté)" if proche.rem.has(id) else ""), proche.done.has(id)])
-		etapes.append(["Rendre la voiture (cour, comptoir)", false])
+		etapes.append(["Rendre la voiture (panneau de la voiture : liquide)" if proche.has("noir") else "Rendre la voiture (cour, comptoir)", false])
 		var courante := true
 		for et: Array in etapes:
 			if et[1]:

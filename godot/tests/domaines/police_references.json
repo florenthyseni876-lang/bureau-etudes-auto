@@ -5,12 +5,12 @@
   {
    "niveau": "moyenne",
    "nuit": false,
-   "parties": 30,
-   "presence": 0.851638888888889,
-   "patrouilles": 0.851638888888889,
-   "voit_joueur": 0.0532777777777778,
-   "presence_mini": 0.5366666666666666,
-   "presence_maxi": 0.9991666666666666,
+   "parties": 120,
+   "presence": 0.8229444444444448,
+   "patrouilles": 0.8229444444444448,
+   "voit_joueur": 0.054229166666666655,
+   "presence_mini": 0.5191666666666667,
+   "presence_maxi": 0.9966666666666667,
    "joueur": [
     -40,
     8.5
@@ -20,12 +20,12 @@
   {
    "niveau": "moyenne",
    "nuit": true,
-   "parties": 30,
-   "presence": 0.6382222222222222,
-   "patrouilles": 0.6382222222222222,
-   "voit_joueur": 0.03005555555555555,
-   "presence_mini": 0.2225,
-   "presence_maxi": 0.9566666666666667,
+   "parties": 120,
+   "presence": 0.6491527777777778,
+   "patrouilles": 0.6491527777777778,
+   "voit_joueur": 0.033416666666666664,
+   "presence_mini": 0.14416666666666667,
+   "presence_maxi": 0.9941666666666666,
    "joueur": [
     -40,
     8.5
@@ -35,11 +35,11 @@
   {
    "niveau": "haute",
    "nuit": false,
-   "parties": 30,
-   "presence": 0.9909166666666669,
-   "patrouilles": 1.3303888888888893,
-   "voit_joueur": 0.07936111111111109,
-   "presence_mini": 0.9791666666666666,
+   "parties": 120,
+   "presence": 0.9918194444444447,
+   "patrouilles": 1.3660277777777778,
+   "voit_joueur": 0.0850208333333333,
+   "presence_mini": 0.9766666666666667,
    "presence_maxi": 0.9991666666666666,
    "joueur": [
     -40,
@@ -50,17 +50,376 @@
   {
    "niveau": "haute",
    "nuit": true,
-   "parties": 30,
-   "presence": 0.905638888888889,
-   "patrouilles": 0.905638888888889,
-   "voit_joueur": 0.044333333333333336,
-   "presence_mini": 0.7683333333333333,
-   "presence_maxi": 0.9933333333333333,
+   "parties": 120,
+   "presence": 0.8966527777777777,
+   "patrouilles": 0.8966527777777777,
+   "voit_joueur": 0.04543750000000002,
+   "presence_mini": 0.5383333333333333,
+   "presence_maxi": 0.9958333333333333,
    "joueur": [
     -40,
     8.5
    ],
    "lieu": 0.6
+  }
+ ],
+ "bareme": [
+  {
+   "inf": {
+    "type": "feu"
+   },
+   "attendu": {
+    "montant": 135,
+    "points": 4,
+    "texte": "Feu rouge non respecté"
+   }
+  },
+  {
+   "inf": {
+    "type": "accident"
+   },
+   "attendu": {
+    "montant": 135,
+    "points": 2,
+    "texte": "Collision avec un véhicule (défaut de maîtrise)"
+   }
+  },
+  {
+   "inf": {
+    "type": "pieton"
+   },
+   "attendu": {
+    "montant": 450,
+    "points": 4,
+    "texte": "Piéton percuté par un véhicule"
+   }
+  },
+  {
+   "inf": {
+    "type": "fuite"
+   },
+   "attendu": {
+    "montant": 1500,
+    "points": 6,
+    "texte": "Refus d'obtempérer (fuite devant la police)"
+   }
+  },
+  {
+   "inf": {
+    "type": "police"
+   },
+   "attendu": {
+    "montant": 750,
+    "points": 4,
+    "texte": "Collision avec un véhicule de police"
+   }
+  },
+  {
+   "inf": {
+    "type": "sanspermis"
+   },
+   "attendu": {
+    "montant": 500,
+    "points": 0,
+    "texte": "Conduite avec un permis invalidé"
+   }
+  },
+  {
+   "inf": {
+    "type": "autre"
+   },
+   "attendu": {
+    "montant": 68,
+    "points": 1,
+    "texte": "Infraction au code de la route"
+   }
+  },
+  {
+   "inf": {
+    "type": "vitesse",
+    "exces": 11,
+    "limite": 50
+   },
+   "attendu": {
+    "montant": 68,
+    "points": 1,
+    "texte": "Excès de vitesse de 11 km/h (limite 50 km/h)"
+   }
+  },
+  {
+   "inf": {
+    "type": "vitesse",
+    "exces": 19.6,
+    "limite": 50
+   },
+   "attendu": {
+    "montant": 68,
+    "points": 1,
+    "texte": "Excès de vitesse de 20 km/h (limite 50 km/h)"
+   }
+  },
+  {
+   "inf": {
+    "type": "vitesse",
+    "exces": 20,
+    "limite": 50
+   },
+   "attendu": {
+    "montant": 135,
+    "points": 2,
+    "texte": "Excès de vitesse de 20 km/h (limite 50 km/h)"
+   }
+  },
+  {
+   "inf": {
+    "type": "vitesse",
+    "exces": 29.4,
+    "limite": 50
+   },
+   "attendu": {
+    "montant": 135,
+    "points": 2,
+    "texte": "Excès de vitesse de 29 km/h (limite 50 km/h)"
+   }
+  },
+  {
+   "inf": {
+    "type": "vitesse",
+    "exces": 30,
+    "limite": 50
+   },
+   "attendu": {
+    "montant": 180,
+    "points": 3,
+    "texte": "Excès de vitesse de 30 km/h (limite 50 km/h)"
+   }
+  },
+  {
+   "inf": {
+    "type": "vitesse",
+    "exces": 39,
+    "limite": 50
+   },
+   "attendu": {
+    "montant": 180,
+    "points": 3,
+    "texte": "Excès de vitesse de 39 km/h (limite 50 km/h)"
+   }
+  },
+  {
+   "inf": {
+    "type": "vitesse",
+    "exces": 40,
+    "limite": 50
+   },
+   "attendu": {
+    "montant": 375,
+    "points": 4,
+    "texte": "Excès de vitesse de 40 km/h (limite 50 km/h)"
+   }
+  },
+  {
+   "inf": {
+    "type": "vitesse",
+    "exces": 49,
+    "limite": 50
+   },
+   "attendu": {
+    "montant": 375,
+    "points": 4,
+    "texte": "Excès de vitesse de 49 km/h (limite 50 km/h)"
+   }
+  },
+  {
+   "inf": {
+    "type": "vitesse",
+    "exces": 50,
+    "limite": 50
+   },
+   "attendu": {
+    "montant": 1500,
+    "points": 6,
+    "texte": "Excès de vitesse de 50 km/h (limite 50 km/h)"
+   }
+  },
+  {
+   "inf": {
+    "type": "vitesse",
+    "exces": 82,
+    "limite": 50
+   },
+   "attendu": {
+    "montant": 1500,
+    "points": 6,
+    "texte": "Excès de vitesse de 82 km/h (limite 50 km/h)"
+   }
+  },
+  {
+   "inf": {
+    "type": "modifie",
+    "motifs": []
+   },
+   "attendu": {
+    "montant": 135,
+    "points": 1,
+    "texte": "Véhicule non conforme : modifications non homologuées"
+   }
+  },
+  {
+   "inf": {
+    "type": "modifie",
+    "motifs": [],
+    "ct": true
+   },
+   "attendu": {
+    "montant": 68,
+    "points": 0,
+    "texte": "Véhicule non conforme : modifications non homologuées (contrôle technique valable : amende réduite)"
+   }
+  },
+  {
+   "inf": {
+    "type": "modifie",
+    "motifs": [],
+    "grave": true
+   },
+   "attendu": {
+    "montant": 203,
+    "points": 1,
+    "texte": "Véhicule non conforme : modifications non homologuées (voiture très modifiée : amende majorée)"
+   }
+  },
+  {
+   "inf": {
+    "type": "modifie",
+    "motifs": [
+     "vitres"
+    ]
+   },
+   "attendu": {
+    "montant": 135,
+    "points": 1,
+    "texte": "Véhicule non conforme : vitres"
+   }
+  },
+  {
+   "inf": {
+    "type": "modifie",
+    "motifs": [
+     "vitres"
+    ],
+    "ct": true
+   },
+   "attendu": {
+    "montant": 68,
+    "points": 0,
+    "texte": "Véhicule non conforme : vitres (contrôle technique valable : amende réduite)"
+   }
+  },
+  {
+   "inf": {
+    "type": "modifie",
+    "motifs": [
+     "vitres"
+    ],
+    "grave": true
+   },
+   "attendu": {
+    "montant": 203,
+    "points": 1,
+    "texte": "Véhicule non conforme : vitres (voiture très modifiée : amende majorée)"
+   }
+  },
+  {
+   "inf": {
+    "type": "modifie",
+    "motifs": [
+     "vitres",
+     "bruit"
+    ]
+   },
+   "attendu": {
+    "montant": 180,
+    "points": 2,
+    "texte": "Véhicule non conforme : vitres ; bruit"
+   }
+  },
+  {
+   "inf": {
+    "type": "modifie",
+    "motifs": [
+     "vitres",
+     "bruit"
+    ],
+    "ct": true
+   },
+   "attendu": {
+    "montant": 90,
+    "points": 0,
+    "texte": "Véhicule non conforme : vitres ; bruit (contrôle technique valable : amende réduite)"
+   }
+  },
+  {
+   "inf": {
+    "type": "modifie",
+    "motifs": [
+     "vitres",
+     "bruit"
+    ],
+    "grave": true
+   },
+   "attendu": {
+    "montant": 270,
+    "points": 2,
+    "texte": "Véhicule non conforme : vitres ; bruit (voiture très modifiée : amende majorée)"
+   }
+  },
+  {
+   "inf": {
+    "type": "modifie",
+    "motifs": [
+     "vitres",
+     "bruit",
+     "pneus"
+    ]
+   },
+   "attendu": {
+    "montant": 225,
+    "points": 2,
+    "texte": "Véhicule non conforme : vitres ; bruit ; pneus"
+   }
+  },
+  {
+   "inf": {
+    "type": "modifie",
+    "motifs": [
+     "vitres",
+     "bruit",
+     "pneus"
+    ],
+    "ct": true
+   },
+   "attendu": {
+    "montant": 113,
+    "points": 0,
+    "texte": "Véhicule non conforme : vitres ; bruit ; pneus (contrôle technique valable : amende réduite)"
+   }
+  },
+  {
+   "inf": {
+    "type": "modifie",
+    "motifs": [
+     "vitres",
+     "bruit",
+     "pneus"
+    ],
+    "grave": true
+   },
+   "attendu": {
+    "montant": 338,
+    "points": 2,
+    "texte": "Véhicule non conforme : vitres ; bruit ; pneus (voiture très modifiée : amende majorée)"
+   }
   }
  ]
 }

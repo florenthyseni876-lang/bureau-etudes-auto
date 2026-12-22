@@ -113,6 +113,10 @@ arrondis que le web), pièces selon la voiture dans `PiecesAuto` (`nom`, `prix`,
 | `travail_auto(ordre, rendre)` | travail automatique (js/55) ; touches J (`travail_auto`) et H (`guide`) lues à pied par `modules/atelier.gd` |
 | `avancer_minutes(m)` | une action fait avancer l'horloge (js/40 `MW.addMin`) |
 
+Revente des pièces usagées (js/48, `OccasionPieces`, `atelier.occasion`, enregistrée avec l'atelier) : `ferraille(it)` selon la
+matière, `valeur_occasion(it)`, `mettre_en_vente`, `remettre_en_etat`, `heure_de_marche` (de 8 h à 20 h) ; onglet « Revendre » de
+l'établi ; événement `atelier:occasion_vendue {annonce, prix}`.
+
 Pannes (lot 4c, `scripts/atelier/pannes/`) : `Diagnostic.indices(ordre, situation)`, `codes(ordre)`, `inspection(ordre, piece)`,
 `moyens(ordre)` (inspection / valise / essai), `situations()` ; `jeu.atelier.essai` (`EssaiRoute` : l'essai commence quand
 le joueur conduit hors du garage une voiture confiée et remontée, et se termine quand il en descend).
@@ -138,14 +142,31 @@ travail, clients de l'équipe, rendez-vous), `animer()` (personnages en bleu de 
 que le web avec la même suite). Entretien : `Entretien.ouvrir(eq, zone, rdv)`, `choisir(i)`, `conclure(dec)`. L'atelier
 offre `client_equipe(zone, options, equipe)`, `rendre_equipe(o, emp)` (événement `atelier:voiture_equipe`, encaissé par la
 carrière sur le compte du garage), `retirer_equipe`, `pont_equipe_lever`, `ponts_libres`, et les crochets `bureau(zone)` /
-`garage_a_soi(zone)` (ordinateur du bureau → `PanneauxEmployes.bureau`). Les voitures de l'équipe (`ordre.staff`) ne sont
-ni enregistrées ni montrées dans la fiche du joueur.
+`garage_a_soi(zone)` (ordinateur du bureau → `PanneauxEmployes.bureau`). Les voitures de l'équipe (`ordre.staff`) sont
+enregistrées avec l'atelier (chaque salarié reprend la sienne au chargement) et ne sont pas montrées dans la fiche du joueur.
+`trajet(zone, a, b)` contourne voitures et colonnes ; `ReglesEmployes.accord(personne, texte)` accorde « embauché(e) ».
+Suivi de gestion (js/65, `car.gestion`, classe `Gestion`, données dans `pat.gest`, panneaux `PanneauxGestion`) : `inscrire(job)`
+(registre, à partir de `job.suivi` = `Atelier.suivi_de`), `rentabilite`, `equipe`, `verdict`, `bord`, `registre(zone, filtre)`,
+`retours()` / `garantie_due` (retours sous garantie : ordre avec `garantie {rec}`, facture nulle).
 Concessions (js/42d, `Concessions` statique, panneau `PanneauxConcession.ouvrir(car, id)` sur la porte de chaque concession) :
 `prix_neuf`, `prix_occasion`, `fiche` (0 à 100 et vitesse maxi de `Catalogues.performances_web`), `catalogue(id)`,
 `annonce(id, k)` / `stock(id, jour, vendues)` / `parking(...)` (mulberry32, mêmes annonces que le web), `reprise(voiture)`.
 Voiture du joueur (js/42 getCar/setCar) : `car.voiture_joueur()`, `changer_voiture(v)`, `acheter(offre, "cash"|"credit")`,
 `essayer(offre)` / `rendre_essai()`, `maj_parkings()` (occasions exposées sur `Concession.places_occasions`, sans
-physique) ; événement `carriere:voiture_achetee`. Tant qu'aucune voiture n'est achetée, la voiture du noyau reste telle quelle.
+physique) ; événement `carriere:voiture_achetee`. Au départ, le joueur conduit la vieille Golf IV du web.
+Travail au noir (js/43, `scripts/carriere/noir/`, `car.noir`, classe `Noir`, état dans la section carrière) : jauge de la
+voisine (`gauge`, `mult`, `bruit`, `geste` branché sur `Atelier.geste_noir`), `demande(o)` / `accepter` / `refuser`,
+`minute()` (rendez-vous : `Atelier.client_noir` pose la voiture sur un emplacement de la cour), `paie` (`Atelier.paie_noir`,
+liquide), `rendue`, `denoncer` / `controle` / `mairie`, `heure_suivante`, `jour_suivant`, matériel, annonces, voisine,
+auto-entrepreneur. La cour (`CourNoir`) est déclarée à l'atelier comme garage « cour » sans comptoir, ses emplacements sont
+des `Chandelles` (sous-classe de `PontElevateur` : 45 cm, méta « haut » lue par `Atelier.leve`) ; `Atelier.levage_noir`
+exige le cric et les chandelles. Panneaux `PanneauxNoir` (touche N, porte de Pièces Auto Express : matériel du noir). Les
+voitures au noir sont enregistrées avec l'atelier.
+Honnêteté (js/49, `scripts/carriere/arnaque.gd`, `car.arnaque`, classe `Arnaque`, état `c.arn`) : facture arrondie
+(`ordre.fraud` = {neuf, mo, fant}, `ReglesAtelier.evaluer(…).fraude` = {kinds, gain, vol}), `risque(genres)`, `au_comptoir(ordre)`
+avant la facture, `apres(ordre, job, ev)`, `vol_de_stock`, `jour_suivant`. Crochets de l'atelier : `au_comptoir`, `apres_rendu`,
+`facturation` (carte de l'écran de rendu), `vol_de_stock`, `textes_carnet`. Événement
+`carriere:arnaque_decouverte {client, genres, comptoir}`. Sans objet pour les voitures au noir.
 
 Panneaux : `PanneauxAtelier.comptoir / point / rendre / voiture_rendue / etagere / etabli / ordinateur / carnet / auto / auto_garage`,
 `GuideAtelier.ouvrir`. Points d'interaction : `atelier:<garage>:comptoir|etagere|etabli|ordinateur`,
@@ -217,7 +238,7 @@ identiques à `donnees/performances_web.json`, vérifié par le test « Recette 
 | `gmp.manuel`, `gmp.demander(±1)` | boîte séquentielle (option `Reglages.boite_manuelle`, actions `rapport_plus` Maj/RB, `rapport_moins` Ctrl/LB) ; rétrogradage refusé au-delà de la zone rouge |
 | `PhysiqueVoiture.choc_deux_voitures(a, b, n, ra, rb)` | choc entre voitures : masses, inerties de lacet, quantité de mouvement conservée ; événement `conduite:choc` |
 | `modules/circulation.gd`, `scripts/circulation/` | lot 6 : voitures de la ville et piétons (`Circulation` : `stats()`, `imposer_densite`, `poser_voiture`, `poser_pieton`, `regler_graine`, `feux`) ; événement `circulation:choc` ; passants : un maillage (`MaillagePieton`) habillé et animé par `pieton.gdshader`, un appel de rendu |
-| `modules/police.gd`, `scripts/police/` | lot 12 (étape a) : `RoutesPolice` (graphe des voies, A*, barrages ; `ajouter_voies` pour les régions), `Police` (`etape`, `unites`, `voit`, `temoin`, `voulues`, `nouvelle`, `region_en`), `UnitePolice` ; événement `police:choc` ; obstacles pour la circulation : `Circulation.supplement`. Référence web de la présence : `outils/mesurer_police_web.js` |
+| `modules/police.gd`, `scripts/police/` | lot 12 (étapes a et b) : `RoutesPolice` (graphe des voies, A*, barrages ; `ajouter_voies` pour les régions), `Police` (`etape`, `unites`, `voit`, `temoin`, `voulues`, `nouvelle`, `region_en`), `UnitePolice` ; `envoyer` ; `Infractions` (excès, feu, accrochage, piéton : vus, mis en scène ou signalés par un témoin ; événement `police:infraction` : `unite`, `infraction`, `origine`), `Limitations.en(p)` (km/h) et panneaux, `BaremePolice.calculer(inf)`, `DossierPolice` (points, avis ; section « police ») ; événement `police:choc` (`vitesse`, `unite`, `faute`) ; `circulation:choc` donne aussi `allure` ; obstacles pour la circulation : `Circulation.supplement`. Référence web de la présence : `outils/mesurer_police_web.js` |
 | `modules/conduite.gd` | traces de pneus (`TracesPneus`, js/40s) et lignes de vitesse / vignettage (`LignesVitesse`, js/40v) |
 | `CameraJeu.VUES`, `vue_suivante()` | poursuite vivante (champ 64→84°, recul, glisse, tremblement, secousse de choc), capot, intérieur (C) |
 | `Habitacle` (`vehicule/habitacle.gd`) | habitacle détaillé, compteurs gradués selon la fiche, `regler_eclairage` (allumé par la caméra en vue intérieure) |

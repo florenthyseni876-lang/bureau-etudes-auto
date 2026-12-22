@@ -667,17 +667,17 @@ func _portes_et_pavillon() -> void:
 		var hp := Outils3D.cylindre(self, 0.07, 0.01, Vector3(x - cote * 0.005, 0.45, 0.35), _plastique, 20)
 		hp.rotation.z = PI * 0.5
 		# montant de pare-brise : fin et à plat dans le plan de la vitre
-		var a := Vector3(cote * (W * 0.5 - 0.035), cb, zb)
-		var b := Vector3(cote * dt, toit - 0.02, zh)
+		var a := Vector3(cote * _pied_montant(zb, 0.035), cb, zb)
+		var b := Vector3(cote * (_demi_toit_en(zh) - 0.01), toit - 0.02, zh)
 		_montant(a, b, 0.065, 0.025, cote)
 		# montant milieu (B), plus large mais derrière le conducteur ; custode arrière. Le haut suit le pavillon réel du
 		# modèle (gabarit du lot Voitures : z_montant_b, z_custode, hauteur_toit(z), demi_toit_a(z)) ; sinon, valeurs
 		# génériques. Un peu sous le pavillon : rien ne traverse le toit d'une caisse dont le pavillon descend vers l'arrière.
 		var zb_m := float(_g.get("z_montant_b", -0.6))
-		_montant(Vector3(cote * (W * 0.5 - 0.06), cb, zb_m), Vector3(cote * (_demi_toit_en(zb_m) + 0.02), _toit_en(zb_m) - 0.04, zb_m), 0.1, 0.03, cote)
+		_montant(Vector3(cote * _pied_montant(zb_m, 0.06), cb, zb_m), Vector3(cote * (_demi_toit_en(zb_m) + 0.02), _toit_en(zb_m) - 0.04, zb_m), 0.1, 0.03, cote)
 		var zc0 := zl + 0.3
 		var zc1 := float(_g.get("z_custode", zl + 0.45))
-		_montant(Vector3(cote * (W * 0.5 - 0.07), minf(cb, _toit_en(zc0) - 0.1), zc0), Vector3(cote * (_demi_toit_en(zc1) - 0.02), _toit_en(zc1) - 0.06, zc1), 0.22, 0.03, cote)
+		_montant(Vector3(cote * _pied_montant(zc0, 0.07), minf(cb, _toit_en(zc0) - 0.1), zc0), Vector3(cote * (_demi_toit_en(zc1) - 0.03), _toit_en(zc1) - 0.06, zc1), 0.22, 0.03, cote)
 	# pavillon (ciel de toit) : légèrement bombé, plus bas sur les bords ; suit le profil réel du toit s'il est connu
 	var rangs_p := []
 	for k in 9:
@@ -760,6 +760,16 @@ func _toit_en(z: float) -> float:
 	if f is Callable and (f as Callable).is_valid():
 		return float((f as Callable).call(z))
 	return float(_g.toit)
+
+
+## Écart au milieu du pied d'un montant à z : au bas des vitres (gabarit : demi_ceinture(z)), la caisse rentrant au-dessus
+## de la ceinture ; sans cette clé, la largeur hors tout moins `marge`.
+func _pied_montant(z: float, marge: float) -> float:
+	var x := float(_g.W) * 0.5 - marge
+	var f: Variant = _g.get("demi_ceinture")
+	if f is Callable and (f as Callable).is_valid():
+		x = minf(x, float((f as Callable).call(z)))
+	return x
 
 
 ## Demi-largeur du pavillon à z (Callable demi_toit_a ; sinon demi_toit constant).

@@ -1,0 +1,666 @@
+{
+ "_source": "version web (js/49), calculé par godot/tests/domaines/arnaque_references.js",
+ "risques": [
+  {
+   "susp": 0,
+   "k": [
+    "neuf"
+   ],
+   "r": {
+    "now": 0.06000000000000005,
+    "later": 0.30000000000000004
+   }
+  },
+  {
+   "susp": 0,
+   "k": [
+    "mo"
+   ],
+   "r": {
+    "now": 0.09999999999999998,
+    "later": 0.19999999999999996
+   }
+  },
+  {
+   "susp": 0,
+   "k": [
+    "fant"
+   ],
+   "r": {
+    "now": 0.12,
+    "later": 0.44999999999999996
+   }
+  },
+  {
+   "susp": 0,
+   "k": [
+    "vol"
+   ],
+   "r": {
+    "now": 0,
+    "later": 0.25
+   }
+  },
+  {
+   "susp": 0,
+   "k": [
+    "stock"
+   ],
+   "r": {
+    "now": 0,
+    "later": 0.35
+   }
+  },
+  {
+   "susp": 0,
+   "k": [
+    "neuf",
+    "mo"
+   ],
+   "r": {
+    "now": 0.15400000000000003,
+    "later": 0.44000000000000006
+   }
+  },
+  {
+   "susp": 0,
+   "k": [
+    "mo",
+    "fant",
+    "vol"
+   ],
+   "r": {
+    "now": 0.20799999999999996,
+    "later": 0.6699999999999999
+   }
+  },
+  {
+   "susp": 0,
+   "k": [
+    "neuf",
+    "mo",
+    "fant",
+    "vol"
+   ],
+   "r": {
+    "now": 0.25551999999999997,
+    "later": 0.769
+   }
+  },
+  {
+   "susp": 20,
+   "k": [
+    "neuf"
+   ],
+   "r": {
+    "now": 0.08400000000000007,
+    "later": 0.36000000000000004
+   }
+  },
+  {
+   "susp": 20,
+   "k": [
+    "mo"
+   ],
+   "r": {
+    "now": 0.13999999999999996,
+    "later": 0.23999999999999994
+   }
+  },
+  {
+   "susp": 20,
+   "k": [
+    "fant"
+   ],
+   "r": {
+    "now": 0.16799999999999998,
+    "later": 0.5399999999999999
+   }
+  },
+  {
+   "susp": 20,
+   "k": [
+    "vol"
+   ],
+   "r": {
+    "now": 0,
+    "later": 0.3
+   }
+  },
+  {
+   "susp": 20,
+   "k": [
+    "stock"
+   ],
+   "r": {
+    "now": 0,
+    "later": 0.42
+   }
+  },
+  {
+   "susp": 20,
+   "k": [
+    "neuf",
+    "mo"
+   ],
+   "r": {
+    "now": 0.2156,
+    "later": 0.528
+   }
+  },
+  {
+   "susp": 20,
+   "k": [
+    "mo",
+    "fant",
+    "vol"
+   ],
+   "r": {
+    "now": 0.2911999999999999,
+    "later": 0.8039999999999999
+   }
+  },
+  {
+   "susp": 20,
+   "k": [
+    "neuf",
+    "mo",
+    "fant",
+    "vol"
+   ],
+   "r": {
+    "now": 0.35772799999999993,
+    "later": 0.9
+   }
+  },
+  {
+   "susp": 47,
+   "k": [
+    "neuf"
+   ],
+   "r": {
+    "now": 0.1164000000000001,
+    "later": 0.44100000000000006
+   }
+  },
+  {
+   "susp": 47,
+   "k": [
+    "mo"
+   ],
+   "r": {
+    "now": 0.19399999999999995,
+    "later": 0.29399999999999993
+   }
+  },
+  {
+   "susp": 47,
+   "k": [
+    "fant"
+   ],
+   "r": {
+    "now": 0.23279999999999998,
+    "later": 0.6615
+   }
+  },
+  {
+   "susp": 47,
+   "k": [
+    "vol"
+   ],
+   "r": {
+    "now": 0,
+    "later": 0.3675
+   }
+  },
+  {
+   "susp": 47,
+   "k": [
+    "stock"
+   ],
+   "r": {
+    "now": 0,
+    "later": 0.5145
+   }
+  },
+  {
+   "susp": 47,
+   "k": [
+    "neuf",
+    "mo"
+   ],
+   "r": {
+    "now": 0.29876,
+    "later": 0.6468
+   }
+  },
+  {
+   "susp": 47,
+   "k": [
+    "mo",
+    "fant",
+    "vol"
+   ],
+   "r": {
+    "now": 0.40351999999999993,
+    "later": 0.9
+   }
+  },
+  {
+   "susp": 47,
+   "k": [
+    "neuf",
+    "mo",
+    "fant",
+    "vol"
+   ],
+   "r": {
+    "now": 0.49570879999999995,
+    "later": 0.9
+   }
+  },
+  {
+   "susp": 100,
+   "k": [
+    "neuf"
+   ],
+   "r": {
+    "now": 0.18000000000000016,
+    "later": 0.6000000000000001
+   }
+  },
+  {
+   "susp": 100,
+   "k": [
+    "mo"
+   ],
+   "r": {
+    "now": 0.29999999999999993,
+    "later": 0.3999999999999999
+   }
+  },
+  {
+   "susp": 100,
+   "k": [
+    "fant"
+   ],
+   "r": {
+    "now": 0.36,
+    "later": 0.8999999999999999
+   }
+  },
+  {
+   "susp": 100,
+   "k": [
+    "vol"
+   ],
+   "r": {
+    "now": 0,
+    "later": 0.5
+   }
+  },
+  {
+   "susp": 100,
+   "k": [
+    "stock"
+   ],
+   "r": {
+    "now": 0,
+    "later": 0.7
+   }
+  },
+  {
+   "susp": 100,
+   "k": [
+    "neuf",
+    "mo"
+   ],
+   "r": {
+    "now": 0.4620000000000001,
+    "later": 0.8800000000000001
+   }
+  },
+  {
+   "susp": 100,
+   "k": [
+    "mo",
+    "fant",
+    "vol"
+   ],
+   "r": {
+    "now": 0.6,
+    "later": 0.9
+   }
+  },
+  {
+   "susp": 100,
+   "k": [
+    "neuf",
+    "mo",
+    "fant",
+    "vol"
+   ],
+   "r": {
+    "now": 0.6,
+    "later": 0.9
+   }
+  }
+ ],
+ "factures": [
+  {
+   "nom": "honnête",
+   "fraud": null,
+   "reemp": {},
+   "done": [
+    "plaq_av"
+   ],
+   "facture": 99.83,
+   "pieces": 58.5,
+   "mo": 41.33,
+   "kinds": [],
+   "gain": 0,
+   "vol": []
+  },
+  {
+   "nom": "mo",
+   "fraud": {
+    "neuf": 0,
+    "mo": 1,
+    "fant": []
+   },
+   "reemp": {},
+   "done": [
+    "plaq_av"
+   ],
+   "facture": 114.3,
+   "pieces": 58.5,
+   "mo": 55.8,
+   "kinds": [
+    "mo"
+   ],
+   "gain": 14.47,
+   "vol": []
+  },
+  {
+   "nom": "neuf",
+   "fraud": {
+    "neuf": 1,
+    "mo": 0,
+    "fant": []
+   },
+   "reemp": {
+    "disq_av": {
+     "u": 20
+    }
+   },
+   "done": [
+    "plaq_av",
+    "disq_av"
+   ],
+   "facture": 304.83,
+   "pieces": 201.5,
+   "mo": 103.33,
+   "kinds": [
+    "neuf"
+   ],
+   "gain": 57.2,
+   "vol": []
+  },
+  {
+   "nom": "réemploi honnête",
+   "fraud": {
+    "neuf": 0,
+    "mo": 0,
+    "fant": []
+   },
+   "reemp": {
+    "disq_av": {
+     "u": 20
+    }
+   },
+   "done": [
+    "plaq_av",
+    "disq_av"
+   ],
+   "facture": 247.63,
+   "pieces": 144.3,
+   "mo": 103.33,
+   "kinds": [],
+   "gain": 0,
+   "vol": []
+  },
+  {
+   "nom": "fant",
+   "fraud": {
+    "neuf": 0,
+    "mo": 0,
+    "fant": [
+     "bougies",
+     "amort"
+    ]
+   },
+   "reemp": {},
+   "done": [
+    "plaq_av"
+   ],
+   "facture": 494.01,
+   "pieces": 328.68,
+   "mo": 165.33,
+   "kinds": [
+    "fant"
+   ],
+   "gain": 394.18,
+   "vol": []
+  },
+  {
+   "nom": "vol",
+   "fraud": null,
+   "reemp": {
+    "batterie": {
+     "u": 60
+    }
+   },
+   "done": [
+    "plaq_av",
+    "batterie"
+   ],
+   "facture": 99.83,
+   "pieces": 58.5,
+   "mo": 41.33,
+   "kinds": [
+    "vol"
+   ],
+   "gain": 0,
+   "vol": [
+    "batterie"
+   ]
+  },
+  {
+   "nom": "tout",
+   "fraud": {
+    "neuf": 1,
+    "mo": 1,
+    "fant": [
+     "bougies"
+    ]
+   },
+   "reemp": {
+    "disq_av": {
+     "u": 20
+    },
+    "batterie": {
+     "u": 60
+    }
+   },
+   "done": [
+    "plaq_av",
+    "disq_av",
+    "batterie"
+   ],
+   "facture": 436.93,
+   "pieces": 255.58,
+   "mo": 181.35,
+   "kinds": [
+    "neuf",
+    "mo",
+    "fant",
+    "vol"
+   ],
+   "gain": 189.3,
+   "vol": [
+    "batterie"
+   ]
+  }
+ ],
+ "suites": [
+  {
+   "quoi": "salarié",
+   "id": "meca",
+   "force": "pris",
+   "pas": [
+    {
+     "kinds": [
+      "mo"
+     ],
+     "due": 13,
+     "argent": 4916,
+     "rep": 52,
+     "susp": 20,
+     "pris": 1,
+     "fraudes": 1,
+     "gain": 84.4,
+     "avert": {
+      "meca": 1
+     },
+     "pend": 0,
+     "emp": "meca"
+    },
+    {
+     "kinds": [
+      "fant",
+      "neuf"
+     ],
+     "due": 13,
+     "argent": 4832,
+     "rep": 36,
+     "susp": 39,
+     "pris": 2,
+     "fraudes": 2,
+     "gain": 168.8,
+     "avert": {
+      "meca": 0
+     },
+     "pend": 0,
+     "emp": "aucun"
+    },
+    {
+     "kinds": [
+      "mo"
+     ],
+     "due": 13,
+     "argent": 3163.2,
+     "rep": 28,
+     "susp": 58,
+     "pris": 3,
+     "fraudes": 3,
+     "gain": 253.2,
+     "avert": {
+      "meca": 0
+     },
+     "pend": 0,
+     "emp": "aucun"
+    }
+   ]
+  },
+  {
+   "quoi": "patron",
+   "id": "patron",
+   "force": "pris",
+   "pas": [
+    {
+     "kinds": [
+      "mo"
+     ],
+     "due": 13,
+     "argent": 4831.2,
+     "rep": 52,
+     "susp": 20,
+     "pris": 1,
+     "fraudes": 1,
+     "gain": 84.4,
+     "avert": {},
+     "pend": 0,
+     "emp": "patron"
+    },
+    {
+     "kinds": [
+      "fant"
+     ],
+     "due": 13,
+     "argent": 4662.4,
+     "rep": 44,
+     "susp": 39,
+     "pris": 2,
+     "fraudes": 2,
+     "gain": 168.8,
+     "avert": {},
+     "pend": 0,
+     "emp": "patron"
+    },
+    {
+     "kinds": [
+      "neuf",
+      "mo"
+     ],
+     "due": 13,
+     "argent": 2993.6,
+     "rep": 33,
+     "susp": 58,
+     "pris": 3,
+     "fraudes": 3,
+     "gain": 253.2,
+     "avert": {},
+     "pend": 0,
+     "emp": "patron"
+    }
+   ]
+  },
+  {
+   "quoi": "jamais vu",
+   "id": "ventoux",
+   "force": "libre",
+   "pas": [
+    {
+     "kinds": [
+      "mo"
+     ],
+     "due": 13,
+     "argent": 5000,
+     "rep": 60,
+     "susp": 0,
+     "pris": 0,
+     "fraudes": 1,
+     "gain": 84.4,
+     "avert": {},
+     "pend": 0,
+     "emp": "ventoux"
+    },
+    {
+     "kinds": [
+      "stock"
+     ],
+     "due": 13,
+     "argent": 5000,
+     "rep": 60,
+     "susp": 0,
+     "pris": 0,
+     "fraudes": 2,
+     "gain": 294.4,
+     "avert": {},
+     "pend": 0,
+     "emp": "ventoux"
+    }
+   ]
+  }
+ ]
+}
