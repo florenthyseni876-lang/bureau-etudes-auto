@@ -9,6 +9,7 @@ func tests() -> Array:
 		["Présence : la même que la version web sur 10 minutes", _test_presence],
 		["Patrouilles : feux, voie, aucune collision avec la circulation", _test_patrouille],
 		["Voiture abandonnée sur la voie : la patrouille la contourne", _test_contourner],
+		["Deux patrouilles face à face tournent à gauche : aucun blocage", _test_face_a_face],
 		["Regard : portée jour et nuit, bâtiments", _test_regard],
 		["Barème des amendes : identique à la version web", _test_bareme],
 		["Limitations : rues de la ville, autoroute, panneaux à droite", _test_limitations],
@@ -22,6 +23,9 @@ func tests() -> Array:
 		["Poursuite : niveaux 1 à 5, renforts, rôles, barrages", _test_niveaux],
 		["Interception : la police rejoint et arrête un joueur qui se laisse prendre", _test_poursuite_reelle],
 		["Fin de poursuite : amende avec frais, jamais de voiture prise, rétroviseur", _test_fin_poursuite],
+		["Radars : fixes (courrier, patrouille), contrôle au bord de la route", _test_radars],
+		["Conformité : seulement vue de près et arrêtée, rare, jamais par courrier", _test_conformite],
+		["Courrier, points récupérés, onglet « Amendes », limitation au compteur", _test_courrier],
 	]
 
 
@@ -78,10 +82,14 @@ const PARTIES := 30        ## moins de parties : la mesure de nuit varie de ± 0
 func _test_presence() -> Array:
 	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/police_references.json"))
 	var p := _police()
+	if OS.has_environment("GRAINE"):
+		p.regler_graine(int(OS.get_environment("GRAINE")))
 	p.circulation.auto = false
 	jeu.voiture.placer(Vector3(-76, 0, 8), 0.0)
 	var lignes: Array[String] = []
 	var ok := true
+	var vue_totale := 0.0
+	var vue_web := 0.0
 	for m: Dictionary in ref.mesures:
 		p.joueur_fixe = Vector2(m.joueur[0], m.joueur[1])
 		p.niveau_impose = 1 if m.niveau == "moyenne" else 2
@@ -100,20 +108,26 @@ func _test_presence() -> Array:
 				if i % 5:
 					continue
 				n += 1
-				somme += p.unites.size()
-				if not p.unites.is_empty():
+				# patrouilles seulement, comme la mesure web (les rares contrôles radar sont à part)
+				var patrouilles := p.unites.filter(func(u: UnitePolice) -> bool: return u.etat == "patrouille")
+				somme += patrouilles.size()
+				if not patrouilles.is_empty():
 					presence += 1
-					if p.unites.any(func(u: UnitePolice) -> bool: return p.voit(u, p.joueur_fixe)):
+					if patrouilles.any(func(u: UnitePolice) -> bool: return p.voit(u, p.joueur_fixe)):
 						vues += 1
 		var a := float(presence) / n
 		var b := float(somme) / n
 		var v := float(vues) / n
-		# demande du joueur : jamais plus de police que sur le web (tirage fixe : la marge couvre la taille de l'échantillon)
-		ok = ok and a < m.presence + 0.03 and a > m.presence - 0.12 and b < m.patrouilles + 0.05 and v < float(m.voit_joueur) * 1.05
+		# demande du joueur : jamais plus de police que sur le web. Une mesure seule varie de ± 0,6 point (30 parties) : elle est
+		# bornée à + 30 % ; le total des quatre, bien plus stable, ne doit pas dépasser celui du web.
+		ok = ok and a < m.presence + 0.05 and a > m.presence - 0.15 and b < m.patrouilles + 0.07 and v < float(m.voit_joueur) * 1.3
+		vue_totale += v
+		vue_web += float(m.voit_joueur)
 		lignes.append("%s %s %d %% (web %d %%), voit le joueur %.1f %% (web %.1f %%)" % [m.niveau, "nuit" if m.nuit else "jour",
 			roundi(a * 100), roundi(m.presence * 100), v * 100, m.voit_joueur * 100])
 	p.reinitialiser()
-	return [ok, "patrouille dans les environs : " + " ; ".join(lignes)]
+	ok = ok and vue_totale <= vue_web
+	return [ok, "patrouille dans les environs : %s ; vue totale %.1f %% (web %.1f %%)" % [" ; ".join(lignes), vue_totale * 100.0, vue_web * 100.0]]
 
 
 func _test_patrouille() -> Array:
@@ -181,6 +195,43 @@ func _test_contourner() -> Array:
 			mini_ = minf(mini_, absf(u.z - 3.2))
 	var ok: bool = u.x >= 108.0 and mini_ > 2.2 and absf(u.z - 3.2) < 0.8
 	return [ok, "passée en %.0f s, à %.1f m de côté au plus près ; revenue à %.1f m de l'axe de sa voie" % [t, mini_, absf(u.z - 3.2)]]
+
+
+func _test_face_a_face() -> Array:
+	var p := _police()
+	var c := p.circulation
+	c.auto = false
+	p.verbalise = false
+	p.joueur_fixe = Vector2(-60, 30)
+	p.niveau_impose = 0
+	var pire := 0.0
+	var chocs := 0
+	for decalage: float in [0.0, 2.0, 5.0, 9.0]:
+		p.reinitialiser()
+		p._chrono = 1e9
+		c.feux.horloge = 0.0
+		var paire: Array[UnitePolice] = []
+		for k: Array in [[Vector2(-45.0 - decalage, 3.2), PI * 0.5], [Vector2(45.0, -3.2), -PI * 0.5]]:
+			var q := p.routes.proche(k[0], k[1])
+			var u := p.nouvelle(k[0], k[1], "patrouille")
+			u.voie = q.voie
+			u.s = q.s
+			u.v = 10.0
+			var t: Vector2 = p.routes.at(u.voie, u.voie.longueur)[1]
+			for id: int in u.voie.suivantes:
+				if t.cross(p.routes.at(p.routes.voies[id], p.routes.voies[id].longueur)[1]) < -0.5:
+					u.suivante = p.routes.voies[id]
+			paire.append(u)
+		var t := 0.0
+		while t < 60.0 and paire.any(func(u: UnitePolice) -> bool: return u.voie and u.voie.o == 0 and u.voie.carrefour == Vector2.ZERO or (u.voie and u.voie.genre == "raccord")):
+			c.etape(0.05)
+			p.etape(0.05)
+			t += 0.05
+			if Circulation._chevauchent(paire[0].obstacle, paire[1].obstacle):
+				chocs += 1
+		pire = maxf(pire, t)
+	p.reinitialiser()
+	return [pire < 30.0 and chocs == 0, "quatre écarts d'arrivée : carrefour dégagé en %.0f s au plus ; chevauchements : %d" % [pire, chocs]]
 
 
 func _test_regard() -> Array:
@@ -582,6 +633,145 @@ func _test_fin_poursuite() -> Array:
 	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
 
 
+# ═══════════ Étape e ═══════════
+
+func _test_radars() -> Array:
+	var p := _police()
+	var r := {}
+	p.infractions.scenes = false
+	var liste := p.radars.radars
+	var trop_pres := 0
+	var mal := 0
+	for i in liste.size():
+		var q := Reseau.principal().plus_proche(liste[i].p.x, liste[i].p.y, 2.0)
+		if q.is_empty() or not q.classe in ["autoroute", "nationale"] or absf(q.o) < q.demi:
+			mal += 1
+		for k in range(i + 1, liste.size()):
+			if liste[i].p.distance_to(liste[k].p) < 500.0:
+				trop_pres += 1
+	r.places = liste.size() >= 5 and liste.size() <= 10 and trop_pres == 0 and mal == 0
+	# passage devant le premier radar, à sa gauche, dans le sens de la voie : trop vite, dans la tolérance, puis à contresens
+	var rad: Dictionary = liste[0]
+	var sens := Vector2(sin(rad.ry), cos(rad.ry))
+	var gauche := Vector2(sens.y, -sens.x)
+	var limite: int = rad.limite
+	var passer := func(kmh: float, dir: float) -> int:
+		p.dossier.dettes.clear()
+		rad.flash = 0.0
+		for i in 80:
+			p.radars.etape(0.02, {"p": rad.p + gauche * 5.0 - sens * dir * (40.0 - i), "ry": rad.ry if dir > 0.0 else rad.ry + PI, "v": kmh / 3.6, "au_volant": true})
+		return p.dossier.dettes.size()
+	r.tolerance = passer.call(limite + 4.0, 1.0) == 0
+	r.contresens = passer.call(limite + 25.0, -1.0) == 0
+	var avant := p.hud.flashs
+	r.flash = passer.call(limite + 25.0, 1.0) == 1 and p.hud.flashs == avant + 1
+	r.dette = p.dossier.dettes[0].montant == 135.0 and p.dossier.dettes[0].points == 2
+	# gros excès près de la ville : une patrouille part à la recherche du joueur
+	p.dossier.dettes.clear()
+	jeu.voiture.placer(Vector3(0, 0, 60), 0.0)
+	p.etape(0.01)
+	p.flasher({"type": "vitesse", "exces": 42.0, "limite": 50, "vitesse": 92.0})
+	r.patrouille = p.affaire != null and p.affaire.origine == "radar" and p.affaire.zone.r == 110.0 and p.dossier.dettes.is_empty()
+	p.reinitialiser()
+	# contrôle au bord de la route : hors de la voie, il voit l'excès et flashe
+	p.nuit_imposee = 0
+	jeu.voiture.placer(Vector3(0, 0, 3.2), PI * 0.5)
+	p._lire_joueur()
+	var c: UnitePolice = null
+	for i in 20:
+		if c == null:
+			c = p.poser_controle_radar()
+	r.controle = c != null and p.routes.proche(Vector2(c.x, c.z), c.ry, 6.0).d > 2.3 and p.poser_controle_radar() == null
+	if c:
+		var pos := Vector2(c.x, c.z) - Vector2(sin(c.ry), cos(c.ry)) * 40.0 + Vector2(cos(c.ry), -sin(c.ry)) * 2.5
+		avant = p.hud.flashs
+		_sans_affaire(p)
+		var constat := _rouler(p, pos, c.ry, 110.0, 2.0)
+		r.constat = not constat.is_empty() and constat.unite == c and p.hud.flashs == avant + 1
+	p.reinitialiser()
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %d radars fixes, le premier sur une route à %d km/h" % [r, liste.size(), limite]]
+
+
+func _test_conformite() -> Array:
+	var p := _police()
+	var r := {}
+	p.infractions.scenes = false
+	p.nuit_imposee = 0
+	var etat := {"inf": [{"txt": "vitres avant trop teintées", "fix": "Retirez le film des vitres avant.", "g": 1}], "ct_jours": 0}
+	var croiser := func(distance: float) -> Dictionary:
+		var u := p.nouvelle(Vector2(30 + distance, -3.2), -PI * 0.5, "patrouille")
+		var d := _rouler(p, Vector2(30, 3.2), PI * 0.5, 0.5, 1.5)
+		if p.unites.has(u):
+			p.retirer(u)
+		return d
+	r.non_branchee = croiser.call(12.0).is_empty()
+	p.infractions.conformite = func(_v: Voiture) -> Dictionary: return etat
+	_sans_affaire(p)
+	r.trop_loin = croiser.call(32.0).is_empty()
+	# part des contrôles, sans puis avec contrôle technique ; délai de quatre minutes après chacun
+	var n := {false: 0, true: 0}
+	for ct: bool in [false, true]:
+		etat.ct_jours = 100 if ct else 0
+		for i in 200:
+			p.infractions.temps += 241.0
+			if not croiser.call(12.0).is_empty():
+				n[ct] += 1
+	r.frequence = absi(n[false] - 160) < 20 and absi(n[true] - 50) < 22
+	var de_suite := 0
+	etat.ct_jours = 0
+	p.infractions.temps += 241.0
+	for i in 20:
+		if not croiser.call(12.0).is_empty():
+			de_suite += 1
+	r.espaces = de_suite <= 1
+	# arrêté : amende ; semé : rien pour la conformité, et rien du tout si c'était le seul motif
+	p.infractions.constatee = p.lancer_affaire
+	var inf := {"type": "modifie", "motifs": ["vitres avant trop teintées"], "conseils": ["Retirez le film."], "ct": false, "grave": false}
+	p.lancer_affaire(p.nouvelle(Vector2(20, 3.2), PI * 0.5, "patrouille"), inf, "controle")
+	r.motif = p.hud.titre_alerte() == "CONTRÔLE" and p.affaire.texte_etat().contains("vitres avant trop teintées")
+	p.affaire._echapper()
+	r.semee = p.affaire == null and p.dossier.dettes.is_empty()
+	p.lancer_affaire(p.nouvelle(Vector2(20, 3.2), PI * 0.5, "patrouille"), inf, "controle", {"niveau": 2})
+	p.affaire._echapper()
+	r.fuite_seule = p.dossier.dettes.size() == 1 and p.dossier.dettes[0].montant == 2250.0 and p.dossier.dettes[0].motifs.size() == 1
+	p.reinitialiser()
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; contrôles sur 200 rencontres : %d sans contrôle technique (80 %%), %d avec (25 %%)" % [r, n[false], n[true]]]
+
+
+func _test_courrier() -> Array:
+	var p := _police()
+	var r := {}
+	var d := p.dossier
+	Partie.argent = 1000.0
+	d.dettes = [{"montant": 203.0, "points": 4, "jour": 1, "motifs": ["Feu rouge non respecté"]}, {"montant": 68.0, "points": 1, "jour": 1, "motifs": ["Excès"]}]
+	Partie.jour = 2
+	Partie.nouveau_jour.emit(2)
+	r.preleve = Partie.argent == 729.0 and d.points == 7 and d.dettes.is_empty() and d.avis.size() == 2 and d.avis[0].jour == 2
+	for j in range(3, 9):
+		Partie.jour = j
+		Partie.nouveau_jour.emit(j)
+	r.pas_encore = d.points == 7
+	Partie.jour = 9
+	Partie.nouveau_jour.emit(9)
+	r.recupere = d.points == 8 and d.derniere == 9
+	d.dettes = [{"montant": 135.0, "points": 2, "jour": 9, "motifs": ["Excès"]}]
+	var c := Carnet.ouvrir(jeu)
+	var textes: Array[String] = []
+	for n in c.find_children("*", "", true, false):
+		if n is RichTextLabel or n is Label:
+			textes.append(n.text)
+	var tout := "\n".join(textes)
+	r.onglet = tout.contains("8/12") and tout.contains("1 avis à recevoir") and tout.contains("PV-0002") and tout.contains("Feu rouge non respecté")
+	c.fermer()
+	# limitation au compteur
+	jeu.voiture.placer(Vector3(150 - 3.2, 0, 60), 0.0)
+	p._t_limite = 0.0
+	p._process(0.02)
+	r.compteur = jeu.hud.compteur.limite == 70
+	Partie.jour = 1
+	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
 ## Roule à `kmh` pendant `duree` depuis p : la voiture est déplacée à la main (sans physique). Renvoie le dernier constat.
 func _rouler(p: Police, de: Vector2, ry: float, kmh: float, duree: float) -> Dictionary:
 	var ph := jeu.voiture.physique
@@ -627,21 +817,28 @@ func _test_infractions() -> Array:
 	r.orange = _rouler(p, Vector2(-20, 3.2), PI * 0.5, 40.0, 4.0).is_empty()
 	p.reinitialiser()
 	r.feu_non_vu = _rouler(p, Vector2(-3.2, -20), 0.0, 40.0, 4.0).is_empty()
-	# mise en scène : la première infraction à coup sûr (patrouille derrière, dans le même sens), les suivantes rarement
+	# mise en scène : 10 % × 0,6 = 6 %, y compris la toute première infraction d'une partie neuve (écart voulu : à coup sûr
+	# sur le web) ; la patrouille arrive derrière, dans le même sens
 	p.infractions.scenes = true
-	var scene := _rouler(p, Vector2(20, 3.2), PI * 0.5, 80.0, 4.0)
-	var venue: UnitePolice = scene.get("unite")
-	r.scene = venue != null and scene.origine == "scene" and venue.x < jeu.voiture.physique.x - 30.0 and p.unites.size() == 1
-	p.dossier.scenes = 1
 	var venues := 0
-	for i in 400:
+	var devant := 0
+	for i in 800:
 		p.reinitialiser()
-		if not _rouler(p, Vector2(20, 3.2), PI * 0.5, 80.0, 1.5).is_empty():
+		p.dossier.lire({})
+		var scene := _rouler(p, Vector2(20, 3.2), PI * 0.5, 80.0, 1.5)
+		if not scene.is_empty():
 			venues += 1
-	r.rares = venues >= 10 and venues <= 42       # 10 % × 0,6 = 6 % attendus : 24 ± 3 écarts types
+			if scene.origine != "scene" or scene.unite.x > jeu.voiture.physique.x - 30.0:
+				devant += 1
+	r.derriere = venues > 0 and devant == 0
+	# un seul tirage toutes les deux minutes, même si l'excès continue
+	p.reinitialiser()
+	_rouler(p, Vector2(-140, 3.2), PI * 0.5, 80.0, 1.5)
+	r.delai = absf(p.infractions._prochaine_scene - p.infractions.temps - 120.0) < 1.0
+	r.rares = venues >= 28 and venues <= 68       # 48 attendues ± 3 écarts types
 	p.dossier.scenes = 0
 	p.reinitialiser()
-	return [r.values().all(func(b: bool) -> bool: return b), "%s ; mises en scène suivantes : %.1f %% (6 %% attendus)" % [r, venues / 4.0]]
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; première infraction non vue : patrouille dans %.1f %% de 800 parties (6 %% attendus)" % [r, venues / 8.0]]
 
 
 func _test_chocs() -> Array:

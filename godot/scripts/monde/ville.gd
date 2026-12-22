@@ -83,6 +83,8 @@ func regler_nuit(n: float) -> void:
 	_nuit = n
 	batiments.materiau_facade.set_shader_parameter("nuit", n)
 	mobilier.regler_nuit(n)
+	Outils3D.regler_nuit(n)
+	DecorRegion.regler_nuit(n)
 
 
 func regler_qualite(q: int) -> void:
@@ -156,7 +158,8 @@ func _construire_sol() -> void:
 	mi.name = "Sol"
 	var pm := PlaneMesh.new()
 	# tout le monde des régions (js/45r : WORLD), centré sur sa boîte ; le shader dessine la ville au milieu
-	var monde := Regions.MONDE.grow(100.0)
+	# (bien au-delà des limites : depuis une hauteur, le bord du sol se perd dans le brouillard)
+	var monde := Regions.MONDE.grow(3500.0)
 	pm.size = monde.size
 	mi.mesh = pm
 	mi.position = Vector3(monde.get_center().x, 0.0, monde.get_center().y)

@@ -5,7 +5,8 @@ extends PlansCaptures
 func plans() -> Dictionary:
 	return {"police_patrouille": [11.0 * 60, _plan_patrouille], "police_panneau": [11.0 * 60, _plan_panneau],
 		"police_controle": [21.5 * 60, _plan_controle], "police_dialogue": [15.0 * 60, _plan_dialogue],
-		"police_poursuite": [21.0 * 60, _plan_poursuite], "police_barrage": [16.0 * 60, _plan_barrage]}
+		"police_poursuite": [21.0 * 60, _plan_poursuite], "police_amendes": [15.0 * 60, _plan_amendes], "police_radar": [15.0 * 60, _plan_radar],
+		"police_barrage": [16.0 * 60, _plan_barrage]}
 
 
 ## Une patrouille croise le joueur sur l'avenue.
@@ -98,3 +99,29 @@ func _plan_barrage() -> void:
 	jeu.pieton.regarder(Vector3(60.0, 0.8, 1.0))
 	p.effets._t = 0.02
 	await _attendre(8)
+
+
+## Carnet, onglet « Amendes ».
+func _plan_amendes() -> void:
+	var p := jeu.get_node("Police") as Police
+	p.dossier.sanctionner(["Excès de vitesse de 24 km/h (limite 50 km/h)"], 135.0, 2, "Rue Principale", "payée")
+	p.dossier.sanctionner(["Feu rouge non respecté", "Refus d'obtempérer (fuite devant la police)"], 1635.0, 6, "Avenue Centrale", "payée")
+	p.dossier.dettes.append({"montant": 68.0, "points": 1, "jour": 1, "motifs": ["Excès"]})
+	var c := Carnet.ouvrir(jeu)
+	for i in c.nombre_onglets():
+		c.choisir_onglet(i)
+		if c._onglets.get_tab_title(i) == "Amendes":
+			break
+	await _attendre(8)
+
+
+## Contrôle radar au bord de l'avenue, vu en arrivant trop vite (limitation au compteur).
+func _plan_radar() -> void:
+	var p := jeu.get_node("Police") as Police
+	p.reinitialiser()
+	p.auto = false
+	p.nouvelle(Vector2(-103, 5.7), PI * 0.5, "radar")
+	jeu.voiture.placer(Vector3(-118, 0, 3.2), PI * 0.5)
+	jeu.voiture.set_physics_process(false)
+	jeu.voiture.physique.u = 21.0
+	await _attendre(12)

@@ -56,7 +56,7 @@ static func routes(r: Reseau) -> void:
 
 static func enregistrer(regions: Regions) -> void:
 	regions.ajouter_region({"id": "montagne", "nom": "Corniche du Mistral", "court": "Corniche", "boite": BOITE, "limite": 80, "couleur": Color("7e8c6a"),
-		"eau": Rect2(1010, -1740, 490, 750), "construire": func(u: Dictionary) -> void: await construire(u, regions)})
+		"eau": Rect2(1010, -1740, 1270, 750), "construire": func(u: Dictionary) -> void: await construire(u, regions)})
 
 
 ## Fin de partie : le calcul du relief ne survit pas à la partie (au plus une rangée de grille).
@@ -381,18 +381,7 @@ static func _port_mistral(dec: DecorRegion, rng: RandomNumberGenerator, regions:
 
 
 ## Mer, muret de la promenade, jetée, phare, bateaux, enrochements au sud.
-static func _cote(racine: Node3D, m: RouteMaillage, dec: DecorRegion, rng: RandomNumberGenerator, regions: Regions) -> void:
-	var mer := MeshInstance3D.new()
-	mer.name = "Mer"
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(490, 750)
-	mer.mesh = pm
-	var mm := ShaderMaterial.new()
-	mm.shader = preload("res://scripts/regions/mer.gdshader")
-	mer.material_override = mm
-	mer.position = Vector3(1255, 0.02, -1365)
-	mer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	racine.add_child(mer)
+static func _cote(_racine: Node3D, m: RouteMaillage, dec: DecorRegion, rng: RandomNumberGenerator, regions: Regions) -> void:
 	var pierre := Color("d8ccb0")
 	for z: Vector2 in [Vector2(-1740, -1561), Vector2(-1551, -990)]:
 		m.poutre(Vector2(1009.6, z.x), Vector2(1009.6, z.y), 0.0, 0.8, 0.8, pierre)
@@ -431,10 +420,7 @@ static func _cote(racine: Node3D, m: RouteMaillage, dec: DecorRegion, rng: Rando
 		var gris: Color = [Color("8a8680"), Color("6e6a64"), Color("9a958c")][rng.randi() % 3]
 		rochers.append([Transform3D(Basis(Vector3.UP, rng.randf() * 3.0).scaled(s), Vector3(x, 0.3, -990.0 + (rng.randf() - 0.5) * 1.4)), gris])
 		x += 2.4
-	x = -1738.0
-	while x < -990.0:
-		rochers.append([Transform3D(Basis(Vector3.UP, rng.randf() * 3.0).scaled(Vector3(1.8, 1.2, 1.7)), Vector3(1500, 0.3, x)), Color("7a766f")])
-		x += 2.8
-	dec.collision(Vector3(1255, 1, -990), Vector3(490, 2, 2.4))
-	dec.collision(Vector3(1500, 1, -1365), Vector3(2.4, 2, 750))
+	# la côte continue vers l'est jusqu'au bout du monde
+	dec.uni(Vector3(1890, 0.5, -990), Vector3(784, 1.0, 1.6), Color("8a8680"))
+	dec.collision(Vector3(1645, 1, -990), Vector3(1270, 2, 2.4))
 	await dec.par_carres(null, rochers, dec.mat_feuillage(), 500.0, false)
