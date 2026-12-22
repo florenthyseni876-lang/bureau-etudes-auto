@@ -12,6 +12,10 @@ func plans() -> Dictionary:
 		"carriere_ecole": [14.0 * 60, _plan_ecole],
 		"carriere_banque": [15.0 * 60, _plan_banque],
 		"carriere_compte_garage": [16.0 * 60, _plan_compte],
+		"carriere_mon_garage": [17.0 * 60, _plan_mon_garage.bind(0)],
+		"carriere_mon_garage_stock": [17.0 * 60, _plan_mon_garage.bind(1)],
+		"carriere_mon_garage_prix": [17.0 * 60, _plan_mon_garage.bind(2)],
+		"carriere_mon_garage_travaux": [17.0 * 60, _plan_mon_garage.bind(3)],
 	}
 
 
@@ -89,3 +93,32 @@ func _plan_compte() -> void:
 	Societe.op(s, -120.0, "Loyer du garage", "ch")
 	Societe.fixer_salaire(s, 1000.0)
 	PanneauxCarriere.compte_garage(car, "garage1")
+
+
+## Patron du Garage du Coin depuis trois semaines : « Mon garage » (réputation, contrat de flotte, objectifs ; stock ; prix ; travaux).
+func _plan_mon_garage(onglet: int) -> void:
+	Interface.fermer_tout()
+	var car := _car()
+	car.c.coin = true
+	car.embaucher("patron")
+	var pa := car.patron
+	var z := "garage1"
+	pa.lire({})
+	car.c.pat = pa.etat
+	(car.c.soc as Dictionary).erase(z)
+	var s := car.societe(z)
+	Societe.op(s, 6200.0, "Apport en compte courant", "cap")
+	pa.G(z).rep = 46.4
+	pa.G(z).niv = 1
+	pa.G(z).obj = {"reserve": Partie.jour}
+	pa.fixer_prix(z, 68, 1.4)
+	pa.preset(z, "meca")
+	pa.suivre_courantes(z, 1, 3)
+	pa.G(z).contrat = {"nom": "Taxis du Port", "obj": 28, "prime": 700, "faits": 0, "statut": "propose", "expire": Partie.jour + 2, "fin": 0}
+	for k in 9:
+		pa.rendue({"zone": z, "note": 4 if k % 3 else 5, "facture": 140.0 + 17.0 * k})
+		Societe.op(s, 140.0 + 17.0 * k, "Voiture rendue : client %d" % k, "ca")
+	Societe.op(s, -412.6, "Pièces Auto Express : commande en ligne", "ch")
+	Societe.op(s, -360.0, "Loyer du garage", "ch")
+	pa.G(z).recaps = [{"d": Partie.jour, "ca": 1810, "benef": 612, "n": 13, "suivant": "Une voiture rendue par un salarié"}]
+	PanneauxPatron.ouvrir(car, z, onglet)

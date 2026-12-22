@@ -409,6 +409,18 @@ func toit_y(g: Toit, x: float) -> float:
 	return g.yR - g.sag * pow(x / maxf(0.1, g.wt), 2)
 
 
+## Hauteur réelle du dessus de l'habitacle à la distance x de l'axe : bombé du toit, puis arrondi d'arête près du bord
+## (toit_y seul ignore l'arête : une pièce posée au bord flotterait).
+func dessus_y(g: Toit, x: float) -> float:
+	var ax := absf(x)
+	var y := toit_y(g, minf(ax, g.wt))
+	var xc := g.wt - g.cc
+	if ax > xc:
+		var a := clampf((ax - xc) / maxf(g.cc, 0.001), 0.0, 1.0)
+		y -= g.cc * (1.0 - sqrt(maxf(0.0, 1.0 - a * a)))
+	return y
+
+
 ## x de la paroi latérale de l'habitacle à la hauteur y.
 func x_habitacle(g: Toit, y: float) -> float:
 	var t := clampf((y - g.y0) / maxf(1e-4, g.yW - g.y0), 0.0, 1.0)

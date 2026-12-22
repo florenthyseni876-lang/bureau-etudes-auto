@@ -17,7 +17,8 @@ const DISPOSITIONS := ["Automatique (clavier détecté)", "AZERTY", "QWERTY"]
 ## Touches physiques (position QWERTY) dont la lettre diffère sur un clavier AZERTY.
 const AZERTY := {KEY_Q: "A", KEY_W: "Z", KEY_A: "Q", KEY_Z: "W", KEY_SEMICOLON: "M", KEY_M: ","}
 
-## Actions du jeu : nom → [libellé, touches physiques par défaut, boutons manette, axes manette ([axe, sens])].
+## Actions du jeu : nom → [libellé, touches physiques par défaut, boutons manette, axes manette ([axe, sens]),
+## facultatif : touches logiques (la lettre, quelle que soit sa place sur le clavier : M sur AZERTY comme sur QWERTY)].
 const ACTIONS := {
 	"avancer": ["Avancer / accélérer", [KEY_W, KEY_UP], [], [[JOY_AXIS_LEFT_Y, -1.0]]],
 	"reculer": ["Reculer / freiner", [KEY_S, KEY_DOWN], [], [[JOY_AXIS_LEFT_Y, 1.0]]],
@@ -38,20 +39,24 @@ const ACTIONS := {
 	"menu": ["Menu", [KEY_ESCAPE], [JOY_BUTTON_START], []],
 	"performances": ["Afficher les performances", [KEY_F3], [], []],
 	"carnet": ["Carnet (argent, voitures, pièces)", [KEY_TAB], [JOY_BUTTON_BACK], []],
+	"carte": ["Carte de la ville", [], [], [], [KEY_M]],
+	"carriere": ["Ma carrière (à pied)", [KEY_C], [JOY_BUTTON_B], []],
 	"onglet_suivant": ["Onglet suivant", [KEY_PAGEDOWN], [JOY_BUTTON_RIGHT_SHOULDER], []],
 	"onglet_precedent": ["Onglet précédent", [KEY_PAGEUP], [JOY_BUTTON_LEFT_SHOULDER], []],
 }
-## Contexte de chaque action : « volant » (au volant), « pieton » (à pied), « panneau » (panneau ouvert) ; absente = partout.
+## Contexte de chaque action : « volant » (au volant), « pieton » (à pied), « jeu » (au volant ou à pied, pas dans un
+## panneau), « panneau » (panneau ouvert) ; absente = partout.
 ## Deux actions peuvent partager une touche si leurs contextes ne se recouvrent pas (H : klaxon au volant, guide à pied ;
 ## Maj : courir à pied, monter un rapport au volant) : le menu ne signale alors pas de conflit.
 const CONTEXTES := {
 	"accelerer": "volant", "freiner": "volant", "frein_main": "volant", "vue": "volant", "klaxon": "volant",
 	"rapport_plus": "volant", "rapport_moins": "volant",
 	"courir": "pieton", "guide": "pieton", "travail_auto": "pieton",
+	"carte": "jeu", "carriere": "pieton",
 	"onglet_suivant": "panneau", "onglet_precedent": "panneau",
 }
 ## Actions que le joueur peut réattribuer dans le menu (touche principale).
-const ACTIONS_MODIFIABLES := ["avancer", "reculer", "gauche", "droite", "frein_main", "interagir", "voiture", "vue", "courir", "klaxon", "rapport_plus", "rapport_moins", "travail_auto", "guide", "carnet"]
+const ACTIONS_MODIFIABLES := ["avancer", "reculer", "gauche", "droite", "frein_main", "interagir", "voiture", "vue", "courir", "klaxon", "rapport_plus", "rapport_moins", "travail_auto", "guide", "carnet", "carte", "carriere"]
 
 var resolution := 0
 var plein_ecran := false
@@ -59,6 +64,7 @@ var qualite := 2
 var volume := 0.7
 var sensibilite := 1.0
 var aides := true
+var ambiance := 0.8           ## volume de l'ambiance de la ville (js/40x : bea.meca.ambiance), lu par jeu.ambiance
 var boite_manuelle := false   ## passages au choix du joueur (rapport_plus / rapport_moins) ; sinon boîte automatique comme le web
 var afficher_performances := false   ## compteur d'images par seconde (F3)
 var disposition := 0   ## lettres affichées : 0 = celles du clavier détecté, 1 = AZERTY, 2 = QWERTY
@@ -81,6 +87,7 @@ func charger() -> void:
 	qualite = clampi(int(cfg.get_value("affichage", "qualite", qualite)), 0, QUALITES.size() - 1)
 	afficher_performances = bool(cfg.get_value("affichage", "performances", afficher_performances))
 	volume = clampf(float(cfg.get_value("son", "volume", volume)), 0.0, 1.0)
+	ambiance = clampf(float(cfg.get_value("son", "ambiance", ambiance)), 0.0, 1.0)
 	sensibilite = clampf(float(cfg.get_value("commandes", "sensibilite", sensibilite)), 0.2, 3.0)
 	aides = bool(cfg.get_value("commandes", "aides", aides))
 	boite_manuelle = bool(cfg.get_value("commandes", "boite_manuelle", boite_manuelle))
@@ -96,6 +103,7 @@ func enregistrer() -> void:
 	cfg.set_value("affichage", "qualite", qualite)
 	cfg.set_value("affichage", "performances", afficher_performances)
 	cfg.set_value("son", "volume", volume)
+	cfg.set_value("son", "ambiance", ambiance)
 	cfg.set_value("commandes", "sensibilite", sensibilite)
 	cfg.set_value("commandes", "aides", aides)
 	cfg.set_value("commandes", "boite_manuelle", boite_manuelle)
@@ -119,6 +127,12 @@ func appliquer_touches() -> void:
 			var ev := InputEventKey.new()
 			ev.physical_keycode = k
 			InputMap.action_add_event(action, ev)
+		# touches logiques (lettre) tant que le joueur n'a pas choisi une touche physique
+		if def.size() > 4 and not touches.has(action):
+			for kl: int in def[4]:
+				var evl := InputEventKey.new()
+				evl.keycode = kl
+				InputMap.action_add_event(action, evl)
 		for bouton: int in def[2]:
 			var evb := InputEventJoypadButton.new()
 			evb.button_index = bouton
@@ -133,7 +147,11 @@ func appliquer_touches() -> void:
 ## Nom lisible de la touche principale d'une action (pour les aides à l'écran).
 func nom_touche(action: String) -> String:
 	var def: Array = ACTIONS.get(action, [])
-	if def.is_empty() or def[1].is_empty():
+	if def.is_empty():
+		return "?"
+	if def.size() > 4 and not touches.has(action) and not def[4].is_empty():
+		return OS.get_keycode_string(def[4][0])
+	if def[1].is_empty() and not touches.has(action):
 		return "?"
 	var k: int = int(touches.get(action, def[1][0]))
 	return nom_touche_physique(k)
@@ -161,9 +179,14 @@ func changer_touche(action: String, physical_keycode: int) -> void:
 ## Touche physique principale d'une action (celle du joueur, sinon celle par défaut ; 0 si aucune).
 func touche(action: String) -> int:
 	var def: Array = ACTIONS.get(action, [])
-	if def.is_empty() or def[1].is_empty():
+	if def.is_empty():
 		return 0
-	return int(touches.get(action, def[1][0]))
+	if touches.has(action):
+		return int(touches[action])
+	if def[1].is_empty():
+		# touche logique : sa place sur un clavier QWERTY (pour comparer avec les touches physiques)
+		return int(def[4][0]) if def.size() > 4 and not def[4].is_empty() else 0
+	return int(def[1][0])
 
 
 ## Contexte d'une action (« volant », « pieton », « panneau » ou « partout »).
@@ -171,10 +194,10 @@ func contexte(action: String) -> String:
 	return str(CONTEXTES.get(action, "partout"))
 
 
-## Vrai si l'action peut servir dans ce contexte (« volant » ou « pieton »).
+## Vrai si l'action peut servir dans ce contexte (« volant », « pieton » ou « panneau »).
 func active_en(action: String, ctx: String) -> bool:
 	var c := contexte(action)
-	return c == "partout" or c == ctx
+	return c == "partout" or c == ctx or (c == "jeu" and ctx != "panneau")
 
 
 ## Actions qui partagent la touche principale de `action` dans un contexte commun (vrais conflits).
@@ -187,10 +210,16 @@ func conflits(action: String) -> Array[String]:
 	for autre: String in ACTIONS:
 		if autre == action or touche(autre) != k:
 			continue
-		var c2 := contexte(autre)
-		if c == "partout" or c2 == "partout" or c == c2:
+		if _recouvrent(c, contexte(autre)):
 			res.append(autre)
 	return res
+
+
+static func _recouvrent(a: String, b: String) -> bool:
+	if a == "partout" or b == "partout" or a == b:
+		return true
+	var jeu := ["jeu", "volant", "pieton"]
+	return (a == "jeu" and b in jeu) or (b == "jeu" and a in jeu)
 
 
 func reinitialiser_touches() -> void:

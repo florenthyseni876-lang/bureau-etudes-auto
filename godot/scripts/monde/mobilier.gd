@@ -10,6 +10,8 @@ const PAS_LAMPADAIRES := 32.0
 const CLES_DIRECTION: Array[String] = ["garage1", "pieces", "concess", "garage2", "garage3", "garage4", "ecole", "banque", "bureau"]
 const LUMIERES_PAR_QUALITE: Array[int] = [8, 14, 20, 28]
 
+var _materiaux_feux: Array = [null, null]   ## matériaux des lentilles [est-ouest, nord-sud] (regler_feux)
+var _etats_feux: Array[int] = [-1, -1]
 var ville: Ville
 var lampadaires: Array[Vector3] = []      ## position de la lumière sous chaque tête
 var materiau_ampoule: StandardMaterial3D
@@ -224,12 +226,35 @@ func _feux() -> void:
 	lm.height = 0.03
 	lm.radial_segments = 12
 	var rot := Basis().rotated(Vector3.RIGHT, PI * 0.5)
+	# deux groupes de lentilles, chacun avec son matériau : face aux rues nord-sud, face aux rues est-ouest ;
+	# la circulation (lot 6) les anime avec regler_feux (vert, orange, rouge)
+	var k := 0
 	for groupe: Array in [[verts, Color(0.25, 1.0, 0.45)], [rouges, Color(1.0, 0.18, 0.1)]]:
 		var l: Array = []
 		for t: Transform3D in groupe[0]:
 			l.append(Transform3D(t.basis * rot, t.origin))
-		var mm := Outils3D.multimesh(self, lm, l, Outils3D.materiau(groupe[1], 0.3, 0.0, 3.0), [], 160.0)
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = groupe[1]
+		mat.roughness = 0.3
+		mat.emission_enabled = true
+		mat.emission = groupe[1]
+		mat.emission_energy_multiplier = 3.0
+		var mm := Outils3D.multimesh(self, lm, l, mat, [], 160.0)
 		mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_materiaux_feux[1 - k] = mat     # k = 0 : face aux rues nord-sud (o = 1) ; k = 1 : est-ouest (o = 0)
+		k += 1
+
+
+## Couleur des feux d'après l'état des rues [est-ouest, nord-sud] (FeuxVille : 0 vert, 1 orange, 2 rouge).
+func regler_feux(etats: Array[int]) -> void:
+	for o in 2:
+		var mat: StandardMaterial3D = _materiaux_feux[o]
+		if mat == null or _etats_feux[o] == etats[o]:
+			continue
+		_etats_feux[o] = etats[o]
+		var c: Color = [Color(0.25, 1.0, 0.45), Color(1.0, 0.62, 0.08), Color(1.0, 0.18, 0.1)][etats[o]]
+		mat.albedo_color = c
+		mat.emission = c
 
 
 # ═══════════ Arbres (js/45b : tree) : feuillus en trois masses, conifères ═══════════

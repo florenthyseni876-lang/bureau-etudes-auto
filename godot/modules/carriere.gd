@@ -21,6 +21,8 @@ func brancher() -> void:
 	a.textes_fiche.append(car.texte_fiche)
 	a.caisse = car.mouvement
 	a.solde_caisse = car.disponible
+	a.reglages_patron = car.patron.reglages
+	a.stock.places_en_plus = car.patron.cap_plus
 	a.cartes_comptoir.append(func(p: Panneau, conteneur: Container, zone: String) -> void: PanneauxCarriere.cartes_comptoir(car, p, conteneur, zone))
 	# Partie est un autoload : ses signaux survivent à la partie, on s'en détache quand la partie se ferme
 	Partie.nouveau_jour.connect(car.nouveau_jour)
@@ -36,6 +38,6 @@ func brancher() -> void:
 func _process(_delta: float) -> void:
 	if Interface.bloque_le_jeu() or jeu.mode != "pieton" or get_tree().paused:
 		return
-	# C à pied : « Ma carrière » (comme js/42 ; au volant, la même touche change de vue)
-	if Input.is_action_just_pressed("vue"):
+	# C à pied : « Ma carrière » (action « carriere », contexte à pied ; au volant, C change de vue)
+	if Input.is_action_just_pressed("carriere"):
 		PanneauxCarriere.carriere(jeu.get_meta("carriere"))

@@ -19,17 +19,32 @@ var jour := 1
 var minute := 8.0 * 60.0      ## minute du jour (0..1440)
 var nuit := 0.0               ## 0 = plein jour, 1 = nuit noire (réglé par le ciel, lu par tous)
 var temps_fige := false       ## tests et captures : l'heure ne bouge pas
+var _arrets := {}             ## qui arrête l'horloge (id d'objet → vrai) : grande carte, panneaux « hors du temps »
 var stats := {"vidanges": 0, "gains": 0.0, "km": 0.0}
 
 
 func _process(delta: float) -> void:
-	if temps_fige or get_tree().paused:
+	if temps_fige or get_tree().paused or not _arrets.is_empty():
 		return
 	minute += delta * MINUTES_PAR_SECONDE
 	if minute >= 1440.0:
 		minute -= 1440.0
 		jour += 1
 		nouveau_jour.emit(jour)
+
+
+## Arrête l'horloge de la partie (l'heure ne tourne plus) sans mettre le moteur en pause : la physique, les sons et les
+## tests continuent. Plusieurs demandeurs peuvent l'arrêter en même temps ; elle repart quand tous l'ont relâchée.
+func arreter_horloge(qui: Object) -> void:
+	_arrets[qui.get_instance_id()] = true
+
+
+func reprendre_horloge(qui: Object) -> void:
+	_arrets.erase(qui.get_instance_id())
+
+
+func horloge_arretee() -> bool:
+	return temps_fige or not _arrets.is_empty()
 
 
 ## Émet un événement sur le bus commun.

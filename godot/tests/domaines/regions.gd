@@ -158,7 +158,21 @@ func _test_voies() -> Array:
 		essais, km, bloques.size(), "" if bloques.is_empty() else " : " + ", ".join(bloques.slice(0, 8))]]
 
 
+## Mesure de temps réel : un à-coup de la machine de test (autres domaines en parallèle) ne se répète pas, une vraie
+## lenteur si. On refait donc la mesure, dans une partie neuve, avant de conclure à un échec (3 essais au plus).
 func _test_passage() -> Array:
+	var r: Array = []
+	for essai in 3:
+		if essai > 0:
+			await _nouveau_jeu()
+		r = await _mesurer_passage()
+		if r[0]:
+			r[1] = "essai %d : %s" % [essai + 1, r[1]]
+			break
+	return r
+
+
+func _mesurer_passage() -> Array:
 	var reg := _regions()
 	# caméra du test : le chargement par zones suit la caméra active
 	var cam := Camera3D.new()

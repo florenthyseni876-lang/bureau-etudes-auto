@@ -10,6 +10,7 @@ func tests() -> Array:
 		["Les couches suivent le lieu et le dehors s'étouffe", _test_couches],
 		["Coût de l'ambiance par image", _test_cout],
 		["Enregistrements WAV des ambiances", _test_wav],
+		["Partie fermée pendant le calcul des sons", _test_fermeture_pendant_calcul],
 	]
 
 
@@ -90,3 +91,33 @@ func _test_wav() -> Array:
 		l.append("%s rms %.3f" % [lieu, r.rms])
 		ok = ok and r.rms > 0.01 and FileAccess.file_exists(dossier.path_join("son_ambiance_%s.wav" % lieu))
 	return [ok, "7 extraits de 12 s : " + ", ".join(l)]
+
+
+## Recommencer ou quitter dans les premières secondes : la tâche de fond ne doit pas survivre à la partie.
+func _test_fermeture_pendant_calcul() -> Array:
+	await _attendre_sons()
+	var sons := Ambiance._cache
+	Ambiance._cache = {}
+	Ambiance._complet = false
+	Ambiance._synthe = null
+	var a := Ambiance.new()
+	add_child(a)
+	await get_tree().process_frame
+	var en_cours := Ambiance._tache >= 0 and not a.pret
+	var t0 := Time.get_ticks_msec()
+	a.free()
+	var attente := Time.get_ticks_msec() - t0
+	var arretee := Ambiance._tache < 0 and not Ambiance._complet
+	var gardes := Ambiance._cache.size()
+	await _images(60)
+	arretee = arretee and Ambiance._cache.size() == gardes   # plus aucune tâche n'écrit après la fermeture
+	# la partie suivante reprend le calcul et le termine
+	var b := Ambiance.new()
+	add_child(b)
+	var debut := Time.get_ticks_msec()
+	while not b.pret and Time.get_ticks_msec() - debut < 30000:
+		await get_tree().process_frame
+	var reprise := b.pret and Ambiance._cache.size() == sons.size()
+	b.free()
+	return [en_cours and arretee and reprise, "fermée pendant le calcul : %s, tâche arrêtée en %d ms (%d sons gardés) : %s ; reprise par la partie suivante, %d sons sur %d : %s" % [
+		en_cours, attente, gardes, arretee, Ambiance._cache.size(), sons.size(), reprise]]

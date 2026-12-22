@@ -47,6 +47,8 @@ var textes_fiche: Array[Callable] = []
 ## Cartes ajoutées au comptoir d'un garage par d'autres domaines (carrière : embauche, poste…) : Callable(panneau, conteneur, zone).
 var cartes_comptoir: Array[Callable] = []
 var essai: EssaiRoute                 ## essai sur route (lot 4c)
+## Réglages du patron d'un garage à soi (lot carrière, js/66) : Callable(zone) → {taux, pm, nm, flux, accepte, famille} ou {}.
+var reglages_patron: Callable
 
 var _gestes := {}                     ## ordre.id → Array de GestesTravail (une instance par famille)
 var _scene := {}                      ## ordre.id → {voiture, client, conducteur}
@@ -393,8 +395,15 @@ func _en_cours(zone: String) -> Array:
 
 func _contexte(zone: String) -> Dictionary:
 	seq += 1
-	return {"zone": zone, "employeur": employeur(), "niveaux": niveau, "rendues": int(stats.rendues), "vidange_vue": vidange_vue,
+	var ctx := {"zone": zone, "employeur": employeur(), "niveaux": niveau, "rendues": int(stats.rendues), "vidange_vue": vidange_vue,
 		"seq": seq, "ot": t_ouvert(), "abs": t_abs(), "taux": Catalogues.taux_horaire(zone), "pannes": true}
+	ctx.merge(reglages(zone), true)   # garage à soi : taux, marge (pm), exigence (nm), travaux acceptés (js/66)
+	return ctx
+
+
+## Réglages du patron pour un garage ({} hors d'un garage à soi) : {taux, pm, nm, flux, accepte: Callable(famille), famille: Callable(tpl)}.
+func reglages(zone: String) -> Dictionary:
+	return reglages_patron.call(zone) if reglages_patron.is_valid() else {}
 
 
 ## Fait venir un client (js/41 makeCar). Sans options, le travail est tiré au hasard selon les niveaux du joueur ;
@@ -830,7 +839,7 @@ func _minute() -> void:
 		return
 	if t_abs() < float(prochain.get(zone, 0.0)):
 		return
-	prochain[zone] = t_abs() + ReglesAtelier.intervalle_client(zone, Partie.minute, _rng)
+	prochain[zone] = t_abs() + ReglesAtelier.intervalle_client(zone, Partie.minute, _rng, 1, float(reglages(zone).get("flux", 1.0)))
 	if _en_cours(zone).size() >= max_ or g.place_libre(jeu.voitures) < 0:
 		if file.size() < ReglesAtelier.FILE_MAX:
 			var noms: Array = Catalogues.donnees("travaux").get("noms_clients", ["Dupuis"])
