@@ -2,9 +2,9 @@ class_name Infractions
 extends RefCounted
 ## Détection des infractions du joueur (js/62 : detecter, constater, appelTemoin, chocAvecTiers).
 ##
-## Une infraction ne compte que si une unité la voit. Deux exceptions, comme sur le web : la mise en scène (la toute
-## première infraction, puis 10 % × présence, au plus une fois toutes les deux minutes, une patrouille arrive derrière le
-## joueur) et l'appel d'un témoin 4 à 7 s après un accrochage ou un piéton renversé.
+## Une infraction ne compte que si une unité la voit. Deux exceptions, comme sur le web : la mise en scène (10 % ×
+## présence, au plus une fois toutes les deux minutes, une patrouille arrive derrière le joueur ; la première infraction
+## comme les suivantes) et l'appel d'un témoin 4 à 7 s après un accrochage ou un piéton renversé.
 ## Contrôle de conformité (vitres trop teintées, échappement trop bruyant…) : seul chemin vers ces amendes. Une patrouille
 ## qui croise la voiture à moins de 25 m, en la voyant plus d'une seconde, peut la contrôler ; il faut ensuite que le
 ## joueur s'arrête. L'état de la voiture est donné par `conformite` (lot 10, tuning).
@@ -160,10 +160,9 @@ func _constater(inf: Dictionary, p: Vector2) -> bool:
 		return _rendre(u, inf, "temoin", {})
 	if not scenes or temps < _prochaine_scene:
 		return false
-	# seule la toute première infraction est mise en scène à coup sûr : la police ne doit pas être partout
-	var premiere := police.dossier.scenes < 1
-	_prochaine_scene = temps + (6.0 if premiere else 120.0)
-	if not premiere and police.hasard() > 0.1 * police.presence(p):
+	# écart voulu avec le web, où la toute première amenait une patrouille à coup sûr : trop de police dès le début
+	_prochaine_scene = temps + 120.0
+	if police.hasard() > 0.1 * police.presence(p):
 		return false
 	u = police.envoyer(p, true)
 	return u != null and _rendre(u, inf, "scene", {})
