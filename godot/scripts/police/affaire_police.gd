@@ -377,7 +377,7 @@ func repondre(choix: String) -> void:
 	resultat = police.dossier.sanctionner(motifs, montant, points, police.lieu(police.joueur().p), "payée" if montant > 0.0 else "classée")
 	if montant > 0.0:
 		Partie.prelever(montant, "Amende : " + str(motifs[0]))
-	Partie.emettre("police:avis", resultat)
+	Partie.emettre("police:avis", resultat.merged({"coopere": choix == "cooperer" and niveau == 1}))
 	panneau.fermer()
 	panneau = PanneauxPolice.avis(resultat, phrase, _conseils(), police.dossier.points)
 	Interface.ouvrir(panneau)

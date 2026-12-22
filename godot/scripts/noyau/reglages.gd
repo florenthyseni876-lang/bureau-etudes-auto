@@ -4,6 +4,7 @@ extends Node
 ##
 ## Les touches sont des touches PHYSIQUES : « Z Q S D » sur un clavier AZERTY sont les mêmes touches que « W A S D » en QWERTY.
 
+signal commande_changee     ## clavier ↔ manette
 signal change   ## émis après chaque modification (le jeu réapplique qualité, volume, etc.)
 
 const FICHIER := "user://reglages.cfg"
@@ -36,20 +37,30 @@ const ACTIONS := {
 	"vue": ["Changer de vue", [KEY_C], [JOY_BUTTON_B], []],
 	"courir": ["Courir", [KEY_SHIFT], [JOY_BUTTON_LEFT_STICK], []],
 	"klaxon": ["Klaxon", [KEY_H], [JOY_BUTTON_RIGHT_STICK], []],
-	"travail_auto": ["Faire le travail automatiquement (atelier)", [KEY_J], [], []],
-	"guide": ["Guide de l'atelier", [KEY_H], [], []],
+	"travail_auto": ["Faire le travail automatiquement (atelier)", [KEY_J], [JOY_BUTTON_RIGHT_SHOULDER], []],
+	"guide": ["Guide de l'atelier", [KEY_H], [JOY_BUTTON_LEFT_SHOULDER], []],
 	"rapport_plus": ["Monter un rapport (boîte manuelle)", [KEY_SHIFT], [JOY_BUTTON_RIGHT_SHOULDER], []],
 	"rapport_moins": ["Descendre un rapport (boîte manuelle)", [KEY_CTRL], [JOY_BUTTON_LEFT_SHOULDER], []],
 	"menu": ["Menu", [KEY_ESCAPE], [JOY_BUTTON_START], []],
 	"performances": ["Afficher les performances", [KEY_F3], [], []],
 	"carnet": ["Carnet (argent, voitures, pièces)", [KEY_TAB], [JOY_BUTTON_BACK], []],
-	"carte": ["Carte de la ville", [], [], [], [KEY_M]],
+	"carte": ["Carte de la ville", [], [JOY_BUTTON_DPAD_DOWN], [], [KEY_M]],
 	"carriere": ["Ma carrière (à pied)", [KEY_C], [JOY_BUTTON_B], []],
 	"vue_atelier": ["Vue rapprochée d'une pièce (atelier)", [], [JOY_BUTTON_DPAD_UP], [], [], [MOUSE_BUTTON_RIGHT]],
-	"noir": ["Travail au noir (à pied)", [KEY_N], [], []],
-	"biens": ["Mes biens (à pied)", [KEY_B], [], []],
+	"noir": ["Travail au noir (à pied)", [KEY_N], [JOY_BUTTON_DPAD_LEFT], []],
+	"biens": ["Mes biens (à pied)", [KEY_B], [JOY_BUTTON_DPAD_RIGHT], []],
 	"onglet_suivant": ["Onglet suivant", [KEY_PAGEDOWN], [JOY_BUTTON_RIGHT_SHOULDER], []],
 	"onglet_precedent": ["Onglet précédent", [KEY_PAGEUP], [JOY_BUTTON_LEFT_SHOULDER], []],
+}
+const BOUTONS := {
+	JOY_BUTTON_A: "A", JOY_BUTTON_B: "B", JOY_BUTTON_X: "X", JOY_BUTTON_Y: "Y", JOY_BUTTON_BACK: "Select", JOY_BUTTON_START: "Start",
+	JOY_BUTTON_LEFT_STICK: "clic stick G", JOY_BUTTON_RIGHT_STICK: "clic stick D", JOY_BUTTON_LEFT_SHOULDER: "LB",
+	JOY_BUTTON_RIGHT_SHOULDER: "RB", JOY_BUTTON_DPAD_UP: "croix ↑", JOY_BUTTON_DPAD_DOWN: "croix ↓", JOY_BUTTON_DPAD_LEFT: "croix ←",
+	JOY_BUTTON_DPAD_RIGHT: "croix →",
+}
+const AXES := {
+	[JOY_AXIS_LEFT_Y, -1.0]: "stick G ↑", [JOY_AXIS_LEFT_Y, 1.0]: "stick G ↓", [JOY_AXIS_LEFT_X, -1.0]: "stick G ←",
+	[JOY_AXIS_LEFT_X, 1.0]: "stick G →", [JOY_AXIS_TRIGGER_RIGHT, 1.0]: "RT", [JOY_AXIS_TRIGGER_LEFT, 1.0]: "LT",
 }
 ## Contexte de chaque action : « volant » (au volant), « pieton » (à pied), « jeu » (au volant ou à pied, pas dans un
 ## panneau), « panneau » (panneau ouvert) ; absente = partout.
@@ -76,6 +87,7 @@ var ambiance := 0.8           ## volume de l'ambiance de la ville (js/40x : bea.
 var boite_manuelle := false   ## passages au choix du joueur (rapport_plus / rapport_moins) ; sinon boîte automatique comme le web
 var afficher_performances := false   ## compteur d'images par seconde (F3)
 var disposition := 0   ## lettres affichées : 0 = celles du clavier détecté, 1 = AZERTY, 2 = QWERTY
+var manette_active := false   ## le joueur se sert de la manette : les aides à l'écran donnent ses boutons
 var touches := {}   ## action → physical_keycode choisi par le joueur (remplace la 1re touche par défaut)
 
 
@@ -84,6 +96,17 @@ func _ready() -> void:
 	appliquer_touches()
 	appliquer_affichage()
 	appliquer_volume()
+
+
+## La dernière commande utilisée (clavier et souris, ou manette) décide des noms affichés.
+func _input(ev: InputEvent) -> void:
+	var avant := manette_active
+	if ev is InputEventJoypadButton or (ev is InputEventJoypadMotion and absf((ev as InputEventJoypadMotion).axis_value) > 0.5):
+		manette_active = true
+	elif ev is InputEventKey or ev is InputEventMouseButton or (ev is InputEventMouseMotion and (ev as InputEventMouseMotion).relative.length() > 3.0):
+		manette_active = false
+	if avant != manette_active:
+		commande_changee.emit()
 
 
 func charger() -> void:
@@ -162,8 +185,29 @@ func appliquer_touches() -> void:
 			InputMap.action_add_event(action, eva)
 
 
-## Nom lisible de la touche principale d'une action (pour les aides à l'écran).
+## Nom lisible de la commande d'une action pour les aides à l'écran : bouton de la manette si le joueur s'en sert, sinon touche.
 func nom_touche(action: String) -> String:
+	if manette_active:
+		var bouton := nom_bouton(action)
+		if bouton != "":
+			return bouton
+	return nom_clavier(action)
+
+
+## Bouton de manette d'une action (disposition Xbox et Steam Deck) ; "" si elle n'en a pas.
+func nom_bouton(action: String) -> String:
+	var def: Array = ACTIONS.get(action, [])
+	if def.is_empty():
+		return ""
+	if not def[2].is_empty():
+		return str(BOUTONS.get(def[2][0], ""))
+	if not def[3].is_empty():
+		return str(AXES.get([def[3][0][0], signf(def[3][0][1])], ""))
+	return ""
+
+
+## Touche du clavier (ou bouton de la souris) d'une action.
+func nom_clavier(action: String) -> String:
 	var def: Array = ACTIONS.get(action, [])
 	if def.is_empty():
 		return "?"

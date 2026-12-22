@@ -82,6 +82,9 @@ func _ready() -> void:
 	_brancher_modules()
 	if reprendre_sauvegarde and Sauvegarde.existe():
 		Sauvegarde.charger.call_deferred()
+	if reprendre_sauvegarde and not MenuPrincipal.passer and not "--sans-menu" in OS.get_cmdline_user_args():
+		MenuPrincipal.ouvrir.call_deferred(self)
+	MenuPrincipal.passer = false
 	print("Bureau d'Études Auto — prêt (Godot %s, rendu %s, %d voitures en scène, %d points d'interaction, catalogue : %d modèles, %d pièces, %d module(s) de domaine)" % [
 		Engine.get_version_info().string, RenderingServer.get_current_rendering_method(), voitures.size(), interactions.liste.size(),
 		Catalogues.voitures().size(), Catalogues.pieces().size(), modules.size()])
@@ -324,7 +327,11 @@ func _mettre_a_jour_hud() -> void:
 	if mode == "volant" and texte == "":
 		texte = _guide_pont()
 	hud.regler_action(texte, _action_hud.progression)
-	if mode == "volant":
+	if Reglages.manette_active:
+		hud.regler_aide(("Stick G : diriger · RT / LT : accélérer, freiner · %s : frein à main · %s : vue · %s : descendre · %s : klaxon · %s : carnet · Start : menu" if mode == "volant"
+			else "Stick G : marcher · stick D : regarder · %s : courir · %s : agir · %s : monter · %s : carrière · %s : carnet · Start : menu") % (
+			["frein_main", "vue", "voiture", "klaxon", "carnet"] if mode == "volant" else ["courir", "interagir", "voiture", "carriere", "carnet"]).map(Reglages.nom_bouton))
+	elif mode == "volant":
 		var rapports := ""
 		if Reglages.boite_manuelle:
 			rapports = "%s / %s : rapports · " % [Reglages.nom_touche("rapport_plus"), Reglages.nom_touche("rapport_moins")]
