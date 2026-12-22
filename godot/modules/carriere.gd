@@ -38,6 +38,11 @@ func brancher() -> void:
 		Partie.evenement.disconnect(car.sur_evenement))
 	AccesMonde.definir_porte("ecole", func(_z: Dictionary) -> void: PanneauxCarriere.ecole(car))
 	AccesMonde.definir_porte("banque", func(_z: Dictionary) -> void: PanneauxCarriere.banque(car))
+	# concessions (js/42d) : la porte de chacune ouvre son panneau ; les occasions du jour sur leur parking
+	for co: Dictionary in Concessions.CONC:
+		var cid := str(co.id)
+		AccesMonde.definir_porte(cid, func(_z: Dictionary) -> void: PanneauxConcession.ouvrir(car, cid))
+	car.maj_parkings.call_deferred(true)
 
 
 ## La carrière de la partie (tests, autres domaines) : `jeu.get_meta("carriere")`.
