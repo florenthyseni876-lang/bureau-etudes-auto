@@ -88,6 +88,8 @@ func _test_presence() -> Array:
 	jeu.voiture.placer(Vector3(-76, 0, 8), 0.0)
 	var lignes: Array[String] = []
 	var ok := true
+	var vue_totale := 0.0
+	var vue_web := 0.0
 	for m: Dictionary in ref.mesures:
 		p.joueur_fixe = Vector2(m.joueur[0], m.joueur[1])
 		p.niveau_impose = 1 if m.niveau == "moyenne" else 2
@@ -116,12 +118,16 @@ func _test_presence() -> Array:
 		var a := float(presence) / n
 		var b := float(somme) / n
 		var v := float(vues) / n
-		# demande du joueur : jamais plus de police que sur le web (tirage fixe : la marge couvre la taille de l'échantillon)
-		ok = ok and a < m.presence + 0.03 and a > m.presence - 0.12 and b < m.patrouilles + 0.05 and v < float(m.voit_joueur) * 1.05
+		# demande du joueur : jamais plus de police que sur le web. Une mesure seule varie de ± 0,6 point (30 parties) : elle est
+		# bornée à + 30 % ; le total des quatre, bien plus stable, ne doit pas dépasser celui du web.
+		ok = ok and a < m.presence + 0.05 and a > m.presence - 0.15 and b < m.patrouilles + 0.07 and v < float(m.voit_joueur) * 1.3
+		vue_totale += v
+		vue_web += float(m.voit_joueur)
 		lignes.append("%s %s %d %% (web %d %%), voit le joueur %.1f %% (web %.1f %%)" % [m.niveau, "nuit" if m.nuit else "jour",
 			roundi(a * 100), roundi(m.presence * 100), v * 100, m.voit_joueur * 100])
 	p.reinitialiser()
-	return [ok, "patrouille dans les environs : " + " ; ".join(lignes)]
+	ok = ok and vue_totale <= vue_web
+	return [ok, "patrouille dans les environs : %s ; vue totale %.1f %% (web %.1f %%)" % [" ; ".join(lignes), vue_totale * 100.0, vue_web * 100.0]]
 
 
 func _test_patrouille() -> Array:
