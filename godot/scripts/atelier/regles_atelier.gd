@@ -167,9 +167,15 @@ static func choisir_travail(ctx: Dictionary, o: Dictionary, mdl: String, rng: Ra
 		if not y.is_empty():
 			return {"type": "symptome", "symp": y, "ordre": [], "nom": str(y.txt)}
 	# tutoriel : la 2e voiture est une vidange
-	if int(ctx.get("rendues", 0)) == 1 and not bool(ctx.get("vidange_vue", false)) and ok.call("huile") and ok.call("filtre_huile"):
+	# garage à soi : seuls les travaux acceptés par le patron (js/66)
+	var accepte: Callable = ctx.get("accepte", func(_f: String) -> bool: return true)
+	var famille: Callable = ctx.get("famille", func(_t: Variant) -> String: return "")
+	var patron := ctx.has("accepte")
+	var tpl_ok := func(t: Array) -> bool: return not patron or bool(accepte.call(famille.call(t)))
+	var seul_pannes := patron and not Catalogues.modeles_travaux().any(tpl_ok)
+	if int(ctx.get("rendues", 0)) == 1 and not bool(ctx.get("vidange_vue", false)) and ok.call("huile") and ok.call("filtre_huile") and accepte.call("vidange"):
 		return {"type": "travaux", "ordre": ["huile", "filtre_huile"], "nom": "Vidange"}
-	if int(ctx.get("rendues", 0)) >= 3 and bool(ctx.get("pannes", true)) and rng.randf() < 0.3:
+	if int(ctx.get("rendues", 0)) >= 3 and bool(ctx.get("pannes", true)) and accepte.call("pannes") and (rng.randf() < 0.3 or seul_pannes):
 		var ys := []
 		for y: Dictionary in Catalogues.symptomes():
 			var c := piece(str(y.c))
@@ -187,8 +193,10 @@ static func choisir_travail(ctx: Dictionary, o: Dictionary, mdl: String, rng: Ra
 		var tout := true
 		for id: String in t[2]:
 			tout = tout and ok.call(id)
-		if tout:
+		if tout and tpl_ok.call(t):
 			ts.append(t)
+	if ts.is_empty() and patron:
+		return {}   # aucun travail accepté à la portée de l'atelier : pas de client
 	if ts.is_empty():
 		ts = [Catalogues.modeles_travaux()[0]]
 	var total := 0.0
@@ -318,6 +326,7 @@ static func creer_ordre(ctx: Dictionary, o: Dictionary, rng: RandomNumberGenerat
 		"couleur": couleur, "plaque": plaque, "km": km,
 		"fp": facteur_type(str(mod[2])) * float(FACTEUR_ZONE.get(zone, 1.0)),
 		"taux": float(ctx.get("taux", Catalogues.taux_horaire(zone))),
+		"pm": float(ctx.get("pm", 1.3)), "nm": float(ctx.get("nm", 0.0)),
 		"rend": rend, "arrive": float(ctx.get("abs", 0.0)), "ot0": ot, "promis": ot + maxf(150.0, rond(mo * 2.0 + 60.0)),
 		"type": jb.type, "ordre": ordre,
 		"symp": {"id": y.id, "txt": y.txt, "c": y.c, "dn": y.dn} if not y.is_empty() else null,
@@ -447,9 +456,9 @@ static func delta_reputation(note: int) -> float:
 
 
 ## Minutes d'attente avant le prochain client (js/41 nextGap) : rush du matin, creux du déjeuner, soirée plus calme.
-static func intervalle_client(zone: String, minute: float, rng: RandomNumberGenerator, joueurs: int = 1) -> int:
+static func intervalle_client(zone: String, minute: float, rng: RandomNumberGenerator, joueurs: int = 1, flux := 1.0) -> int:
 	var r: Array = RYTHME.get(zone, [10, 24])
-	var g := float(_entre(rng, r[0], r[1])) / float(joueurs)
+	var g := float(_entre(rng, r[0], r[1])) / float(joueurs) / flux   # flux : affluence du garage à soi (js/66)
 	if minute < 600.0:
 		g *= 0.75
 	elif minute >= 720.0 and minute < 840.0:

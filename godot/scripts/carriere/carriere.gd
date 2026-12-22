@@ -15,15 +15,18 @@ extends Node
 
 var jeu: Jeu
 var c := {}            ## état enregistré (js/42 newC)
+var patron: Patron     ## réglages et vie du patron de ses garages (js/66), état dans c.pat
 
 
 static func etat_neuf() -> Dictionary:
 	return {"emp": "aucun", "hired": 0, "payFrom": 0, "dipl": {}, "loans": [], "refus": {}, "form": null,
-		"stats": {"jobs": 0, "paid": 0, "vid": 0, "earn": 0.0}, "everMeca": false, "ownZone": null, "coin": false, "t": {}, "soc": {}}
+		"stats": {"jobs": 0, "paid": 0, "vid": 0, "earn": 0.0}, "everMeca": false, "ownZone": null, "coin": false, "t": {}, "soc": {}, "pat": {"g": {}, "gest": {}}}
 
 
 func _init() -> void:
 	c = etat_neuf()
+	patron = Patron.new(self)
+	patron.etat = c.pat
 
 
 func _atelier() -> Atelier:
@@ -168,6 +171,11 @@ func verifier_promotion() -> bool:
 func sur_evenement(nom: String, d: Dictionary) -> void:
 	if nom == "atelier:voiture_rendue":
 		voiture_rendue(d)
+		patron.rendue(d)
+	elif nom == "carriere:operation":
+		patron.operation(str(d.zone), float(d.dx), str(d.motif), str(d.cat))
+	elif nom == "atelier:client_arrive":
+		patron.arrivee(d.get("ordre", {}))
 
 
 ## Une voiture rendue (événement de l'atelier) : statistiques, promotion (js/42 jobDone).
@@ -340,6 +348,7 @@ func nouveau_jour(d: int) -> void:
 			c.t["exam%s%d" % [f.id, int(f.fin)]] = 1
 			Interface.notifier("Votre examen est ouvert : passez au centre de formation.", "bien")
 	verifier_promotion()
+	patron.nouveau_jour(d)
 
 
 # ═══════════ Objectifs (js/42 tutorial, longGoals) ═══════════
@@ -409,6 +418,7 @@ func _process(delta: float) -> void:
 	if _minuterie > 0.0:
 		return
 	_minuterie = 0.5
+	patron.surveiller_heure()
 	var g := objectif_courant()
 	var zone := str(g.get("zone", ""))
 	if zone == _repere or Carte.instance == null:
@@ -439,3 +449,5 @@ func lire(d: Dictionary) -> void:
 	var st := {"jobs": 0, "paid": 0, "vid": 0, "earn": 0.0}
 	st.merge(c.stats, true)
 	c.stats = st
+	patron.lire(c.get("pat"))
+	c.pat = patron.etat

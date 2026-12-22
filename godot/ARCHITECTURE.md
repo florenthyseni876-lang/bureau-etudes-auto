@@ -123,6 +123,12 @@ salaire, dividendes, impôt, `jour_suivant`), `mouvement(dx, motif)` / `disponib
 carte du lot 7), `nouveau_jour(d)`. Panneaux : `PanneauxCarriere.carriere / ecole / banque / compte_garage / entretien`,
 cartes du comptoir par le crochet `Atelier.cartes_comptoir` ; ligne d'objectif par `Atelier.textes_fiche`. Touche C à pied
 (action « vue », libre à pied) : « Ma carrière ».
+Patron (js/66, `car.patron`, classe `Patron`, état dans la section carrière) : `taux / marge / indice / flux / exigence(zone)`,
+`fixer_prix`, `famille(tpl)`, `accepte / preset / basculer / part`, `agrandir` (réserve, `cap_plus` branché sur
+`StockAtelier.places_en_plus`), `reappro(zone, force)` (19 h), `reputation / etoiles`, `rendue(job, qui)`, `objectifs`,
+`proposer / accepter / refuser / fin_contrat` (flotte), `bord(zone, periode)` et `recap` (js/65), `effectif` (crochet des
+employés). L'atelier lit `Atelier.reglages_patron(zone)` → `{taux, pm, nm, flux, accepte, famille}` pour les clients qui
+arrivent. Panneau : `PanneauxPatron.ouvrir(car, zone, onglet)` (« Mon garage », bouton du comptoir).
 
 Panneaux : `PanneauxAtelier.comptoir / point / rendre / voiture_rendue / etagere / etabli / ordinateur / carnet / auto / auto_garage`,
 `GuideAtelier.ouvrir`. Points d'interaction : `atelier:<garage>:comptoir|etagere|etabli|ordinateur`,
