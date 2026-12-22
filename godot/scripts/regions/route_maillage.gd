@@ -43,6 +43,12 @@ func _init() -> void:
 		materiau_beton.roughness = 0.9
 
 
+## Construction abandonnée (partie fermée entre deux tranches) : le bloc de collisions n'est encore dans aucune scène.
+func _notification(quoi: int) -> void:
+	if quoi == NOTIFICATION_PREDELETE and is_instance_valid(corps) and corps.get_parent() == null:
+		corps.free()
+
+
 ## Les maillages et les colliders sous `parent` (renvoie le nombre de maillages).
 func terminer(parent: Node3D, distance: float = 0.0) -> int:
 	var n := 0
