@@ -48,6 +48,8 @@ var mat_feux: StandardMaterial3D
 var points := {}
 var ancres := {}
 var _baie: MeshInstance3D           ## compartiment moteur (un seul maillage, sauf voiture en réparation)
+var _dessous: MeshInstance3D        ## châssis (un seul maillage, sauf voiture en réparation)
+var _pieces_chassis := {}           ## pièces du châssis séparées : {"amort:0": {pivot, usee, neuve}} (separer_chassis)
 var _pieces_baie := {}              ## pièces démontables séparées de la baie (separer_baie)
 var bouchon_vidange: Node3D
 var filtre_ancien: Node3D
@@ -221,11 +223,16 @@ func _habitacle_leger(corps: Node3D) -> void:
 ## (batterie, boîte de vitesses) devient un maillage à part, que les gestes masquent quand ils la remplacent.
 ## Deux appels de rendu de plus, sur cette voiture seulement. Renvoie {id: MeshInstance3D}.
 func separer_baie() -> Dictionary:
-	if not _pieces_baie.is_empty() or _baie == null or not modele.has("baie_sans"):
+	if not _pieces_baie.is_empty() or _baie == null or not modele.has("geo_baie_sans"):
 		return _pieces_baie
-	_baie.mesh = modele.baie_sans
-	for k: String in modele.baie_pieces:
-		var mi := _instance(_baie.get_parent() as Node3D, modele.baie_pieces[k], "Baie_" + k, 12.0)
+	# maillages faits à la demande : rien de plus à préparer pour les voitures ordinaires
+	var maillage := func(g: GeoVoiture, nom: String) -> ArrayMesh:
+		var md := MaillageDiffere.new()
+		md.ajouter(g, func() -> Material: return MateriauxVoiture.couleurs_sommets(), nom)
+		return md.construire()
+	_baie.mesh = maillage.call(modele.geo_baie_sans, "baie")
+	for k: String in modele.geo_baie_pieces:
+		var mi := _instance(_baie.get_parent() as Node3D, maillage.call(modele.geo_baie_pieces[k], k), "Baie_" + k, 12.0)
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_pieces_baie[k] = mi
 	return _pieces_baie
@@ -240,6 +247,50 @@ func reunir_baie() -> void:
 	_pieces_baie.clear()
 	if _baie and is_instance_valid(_baie):
 		_baie.mesh = modele.baie
+
+
+## Voiture en réparation : les pièces du châssis `ids` (amort, rotule, roulement, cardan, catalyseur, fap, sonde_lambda,
+## pompe_carburant) sortent du maillage « Dessous » et deviennent des nœuds à part, dessinés usés et neufs (ChassisVoiture),
+## que les gestes montrent ou masquent. Renvoie {"id:i": {pivot: Node3D, usee, neuve}} ; i = 0 à gauche, 1 à droite.
+func separer_chassis(ids: Array) -> Dictionary:
+	var ch: Dictionary = modele.get("chassis", {})
+	if _dessous == null or not ch.has("pieces"):
+		return {}
+	var nouvelles := (ch.pieces as Array).filter(func(pc: Dictionary) -> bool: return ids.has(pc.id) and not _pieces_chassis.has("%s:%d" % [pc.id, int(pc.i)]))
+	if nouvelles.is_empty():
+		return _pieces_chassis
+	var matiere := func() -> Material: return MateriauxVoiture.couleurs_sommets()
+	for pc: Dictionary in nouvelles:
+		var pivot := Node3D.new()
+		pivot.name = "Chassis_%s_%d" % [pc.id, int(pc.i)]
+		_dessous.get_parent().add_child(pivot)
+		pivot.position = _dessous.position + Vector3(pc.piv)
+		var d := {"pivot": pivot}
+		for etat: String in ["usee", "neuve"]:
+			var md := MaillageDiffere.new()
+			md.ajouter(pc["geo_" + etat], matiere, etat)
+			d[etat] = _instance(pivot, md.construire(), etat, 14.0)
+		(d.neuve as Node3D).visible = false
+		_pieces_chassis["%s:%d" % [pc.id, int(pc.i)]] = d
+	# le reste du châssis, sans les pièces séparées
+	var reste: GeoVoiture = (ch.base as GeoVoiture).copie()
+	for pc: Dictionary in ch.pieces:
+		if not _pieces_chassis.has("%s:%d" % [pc.id, int(pc.i)]):
+			reste.ajouter((pc.geo_neuve as GeoVoiture).copie().tf(Vector3(pc.piv)))
+	var m := MaillageDiffere.new()
+	m.ajouter(reste, matiere, "dessous")
+	_dessous.mesh = m.construire()
+	return _pieces_chassis
+
+
+func reunir_chassis() -> void:
+	for d: Dictionary in _pieces_chassis.values():
+		for k: String in ["pivot", "usee", "neuve"]:
+			if is_instance_valid(d[k]):
+				(d[k] as Node).queue_free()
+	if not _pieces_chassis.is_empty() and is_instance_valid(_dessous):
+		_dessous.mesh = modele.dessous
+	_pieces_chassis.clear()
 
 
 ## Construit l'habitacle détaillé (une fois) et masque l'intérieur léger.
@@ -294,6 +345,7 @@ func _mecanique(corps: Node3D) -> void:
 	baie.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_baie = baie
 	var dessous := _instance(corps, modele.dessous, "Dessous", 14.0)
+	_dessous = dessous
 	dessous.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var a: Dictionary = modele.ancres
 	var diesel := str(modele.car.get("eng", {}).get("fuel", "")) == "diesel"

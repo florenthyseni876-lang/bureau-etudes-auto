@@ -211,6 +211,9 @@ Ancres de la baie utilisées : `coils` (tableau, un par cylindre), `gearbox`, `b
 - Une région = un fichier `region_<nom>.gd` : `ZONES` (lieux, ajoutés à `Monde`), `routes(reseau)`, `enregistrer(regions)`,
   `construire(unite, regions)`. Décor commun : `DecorRegion` ; chaussées : `RouteMaillage`.
 - `VoiesRegions.liste()` : files de circulation des régions et leurs raccords, au format de `RoutesPolice.ajouter_voies()`.
+- Événements : « monde:garage_construit », « monde:concession_construite » ({zone}) quand un lieu d'une région vient d'être bâti ;
+  « regions:peage » ({montant}).
+- `RegionMontagne.hauteur(x, z)` : relief de la Corniche (calculé dans un fil d'arrière-plan, données seules).
 - `Regions.sols` : surfaces en relief ([Rect2, hauteur]) lues par `hauteur_sol` (quai de Port-Neuf).
 - `Garage` et `Concession` : `progressif = true` avant l'ajout à la scène pour une construction étalée (signal `fini`).
 

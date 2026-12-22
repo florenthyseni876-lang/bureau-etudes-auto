@@ -153,6 +153,27 @@ func _poutre(st: SurfaceTool, a: Vector2, b: Vector2, y0: float, y1: float, larg
 			st.add_vertex(p)
 
 
+## Poutre, poteau et câble dans le lot des bétons (couleurs sRGB) : clôtures, lignes, bêtes… sans un nœud par pièce.
+func poutre(a: Vector2, b: Vector2, y0: float, y1: float, larg: float, col: Color) -> void:
+	_poutre(st_beton, a, b, y0, y1, larg, col.srgb_to_linear())
+
+
+func poteau(p: Vector2, h: float, larg: float, col: Color) -> void:
+	_poutre(st_beton, p - Vector2(0, larg * 0.5), p + Vector2(0, larg * 0.5), 0.0, h, larg, col.srgb_to_linear())
+
+
+## Fin ruban vertical entre deux hauteurs (câble tendu), visible des deux côtés.
+func cable(a: Vector2, ya: float, b: Vector2, yb: float) -> void:
+	var n := Vector3(-(b.y - a.y), 0, b.x - a.x).normalized()
+	st_beton.set_color(Color(0.02, 0.02, 0.02))
+	var p := [Vector3(a.x, ya, a.y), Vector3(b.x, yb, b.y), Vector3(b.x, yb + 0.04, b.y), Vector3(a.x, ya + 0.04, a.y)]
+	for o: Array in [[0, 1, 2, 0, 2, 3], [0, 2, 1, 0, 3, 2]]:
+		st_beton.set_normal(n)
+		for i: int in o:
+			st_beton.add_vertex(p[i])
+		n = -n
+
+
 func _collision(a: Vector2, b: Vector2, h: float, larg: float) -> void:
 	var d := b - a
 	var l := d.length()
@@ -184,12 +205,12 @@ func glissiere(ch: Chemin, o: float, s0: float, s1: float) -> void:
 
 
 ## Muret de béton (js/45rt : wall) centré sur o.
-func muret(ch: Chemin, o: float, h: float, larg: float, s0: float, s1: float) -> void:
+func muret(ch: Chemin, o: float, h: float, larg: float, s0: float, s1: float, col: Color = Color(0.79, 0.79, 0.77)) -> void:
 	var st := ch.stations(10.0, s0, s1)
 	for i in st.size() - 1:
 		var a := ch.pos(st[i], o)
 		var b := ch.pos(st[i + 1], o)
-		_poutre(st_beton, a, b, 0.0, h, larg, Color(0.79, 0.79, 0.77))
+		_poutre(st_beton, a, b, 0.0, h, larg, col)
 		_collision(a, b, h, larg)
 
 

@@ -14,6 +14,7 @@ var _masses: Array = []
 var _cones: Array = []
 var _tetes: Array = []           ## têtes lumineuses des lampadaires (MultiMesh émissif)
 var _mats: Array = []
+var portee_arbres := 300.0       ## distance de vue des feuillages et des sapins
 var portee_fixe := 300.0         ## distance de vue des petits objets fixes
 
 static var materiau_feuillage: StandardMaterial3D
@@ -62,16 +63,16 @@ func terminer() -> void:
 		tronc.bottom_radius = 0.24
 		tronc.height = 2.6
 		tronc.radial_segments = 7
-		await par_carres(tronc, _troncs, Outils3D.materiau(Color(0.33, 0.24, 0.16), 0.95), 240.0, true)
+		await par_carres(tronc, _troncs, Outils3D.materiau(Color(0.33, 0.24, 0.16), 0.95), portee_arbres * 0.8, true)
 		if not _masses.is_empty():
-			await par_carres(null, _masses, mat_feuillage(), 300.0, true)
+			await par_carres(null, _masses, mat_feuillage(), portee_arbres, true)
 		if not _cones.is_empty():
 			var cone := CylinderMesh.new()
 			cone.top_radius = 0.05
 			cone.bottom_radius = 1.0
 			cone.height = 2.3
 			cone.radial_segments = 8
-			await par_carres(cone, _cones, Outils3D.materiau(Color(0.17, 0.4, 0.2), 0.95), 300.0, true)
+			await par_carres(cone, _cones, Outils3D.materiau(Color(0.17, 0.4, 0.2), 0.95), portee_arbres, true)
 	if not _tetes.is_empty():
 		# la réserve de lumières du mobilier urbain suit aussi ces lampadaires (les plus proches de la caméra éclairent)
 		var mobilier: Mobilier = (regions.get_parent() as Jeu).ville.mobilier
@@ -173,6 +174,16 @@ func arbre(x: float, z: float, s: float = 1.0, conifere: bool = false, avec_coll
 		_masses.append([Transform3D(b, p + Vector3(cos(a) * rd, h, sin(a) * rd)), vert.lerp(VERTS[_rng.randi() % VERTS.size()], 0.35) * _rng.randf_range(0.82, 1.08)])
 
 
+## Sapin posé à la hauteur y (flancs de montagne) ; solide seulement là où l'on peut rouler.
+func sapin(x: float, y: float, z: float, s: float, solide: bool) -> void:
+	_troncs.append(Transform3D(Basis().scaled(Vector3(s * 0.9, s, s * 0.9)), Vector3(x, y + 1.3 * s, z)))
+	for k in 3:
+		var r := (1.9 - k * 0.5) * s
+		_cones.append(Transform3D(Basis().scaled(Vector3(r, s, r)), Vector3(x, y + (2.5 + k * 1.5) * s, z)))
+	if solide:
+		collision(Vector3(x, 1.5, z), Vector3(0.7, 3, 0.7))
+
+
 ## Arbres le long d'un tronçon, hors chaussée et hors de la ville (js/45ra).
 func arbres_bord(e: Dictionary, s0: float, s1: float, reseau: Reseau) -> void:
 	var ch: Chemin = e.chemin
@@ -183,6 +194,11 @@ func arbres_bord(e: Dictionary, s0: float, s1: float, reseau: Reseau) -> void:
 		var q := ch.pos(s, o)
 		s += 22.0 + _rng.randf() * 26.0
 		if absf(q.x) < 340.0 and absf(q.y) < 340.0:
+			continue
+		var reserve := false
+		for r in EquipementsAutoroute.RESERVES:
+			reserve = reserve or r.has_point(q)
+		if reserve:
 			continue
 		var pr := reseau.plus_proche(q.x, q.y, 8.0)
 		if not pr.is_empty():
@@ -330,6 +346,33 @@ func station(q: Dictionary) -> void:
 	l.distance_fade_begin = 80.0
 	l.distance_fade_length = 20.0
 	racine.add_child(l)
+
+
+## Volume uni ; la matière des bâtiments attend des couleurs linéaires, celles d'ici sont en sRGB (comme le web).
+func uni(centre: Vector3, taille: Vector3, couleur: Color) -> void:
+	batiments.uni(centre, taille, couleur.srgb_to_linear())
+
+
+## Tous les lieux d'une région : garages, stations, concessions, façades ; `o` : options de facade_lieu.
+func lieux(region: String, regions: Regions, o: Dictionary = {}) -> void:
+	for q in Monde.zones():
+		if q.region != region:
+			continue
+		if q.has("concession"):
+			await EquipementsAutoroute._concession({"racine": racine}, q.id)
+		elif q.type == "garage":
+			var g := Garage.new()
+			g.zone_id = q.id
+			g.progressif = true
+			g.name = "Garage_" + String(q.id)
+			racine.add_child(g)
+			if not g.construit:
+				await g.fini
+		elif q.type == "station":
+			station(q)
+		else:
+			facade_lieu(q, o.merged({"H": float(q.H)}))
+		await regions.tranche()
 
 
 ## Haie basse (js/45b : hedge) de longueur `long`, orientée selon x (horizontale) ou z.

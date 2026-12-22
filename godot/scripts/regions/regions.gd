@@ -21,6 +21,7 @@ static var instance: Regions
 var reseau: Reseau
 var unites: Array[Dictionary] = []
 var regions: Array[Dictionary] = []
+var rotors: Array = []           ## pièces qui tournent sur leur axe z : [Node3D, rad/s] (éoliennes, moulin)
 var sols: Array = []             ## surfaces en relief des régions : [Rect2, hauteur (m)]
 var tranche_max_ms := 0.0
 var _file: Array[Dictionary] = []
@@ -37,9 +38,14 @@ func _ready() -> void:
 	_unites_routes()
 	RegionPins.enregistrer(self)
 	RegionPort.enregistrer(self)
+	RegionValcombe.enregistrer(self)
+	RegionMontagne.enregistrer(self)
+	EquipementsAutoroute.enregistrer(self)
+	_portes()
 
 
 func _exit_tree() -> void:
+	RegionMontagne.arreter()
 	if instance == self:
 		instance = null
 
@@ -101,8 +107,10 @@ func _construire_morceau(u: Dictionary, e: Dictionary, s0: float, s1: float) -> 
 	var dec := DecorRegion.new(r, hash(u.id))
 	if e.classe == "autoroute":
 		# portiques et panneaux 160 m avant chaque échangeur, dans les deux sens (js/45ra : signsOf)
-		if float(e.longueur) - 160.0 >= s0 and float(e.longueur) - 160.0 < s1:
-			dec.panneau_autoroute(e, float(e.longueur) - 160.0, false)
+		# (A2 : 90 m, la sortie de l'aire de repos passe là où il serait)
+		var avant := float(e.longueur) - (90.0 if e.id == "A2a" else 160.0)
+		if avant >= s0 and avant < s1:
+			dec.panneau_autoroute(e, avant, false)
 		if 160.0 >= s0 and 160.0 < s1:
 			dec.panneau_autoroute(e, 160.0, true)
 		dec.candelabres_autoroute(e, s0, s1)
@@ -161,6 +169,8 @@ func _process(delta: float) -> void:
 	if _minuterie <= 0.0:
 		_minuterie = 0.25
 		_mettre_a_jour(p)
+	for r: Array in rotors:
+		(r[0] as Node3D).rotation.z += float(r[1]) * delta
 	_debut_tranche = Time.get_ticks_usec()
 	if _en_cours.is_empty() and not _file.is_empty():
 		_lancer(_file.pop_front())
@@ -206,6 +216,11 @@ func preparer_autour(x: float, z: float, sync: bool = false) -> void:
 	_budget_ms = budget
 
 
+## Construction d'un trait demandée (preparer_autour(…, true)) : ne pas rendre la main.
+func immediat() -> bool:
+	return _budget_ms == INF
+
+
 ## Rien n'est en préparation (près de la caméra).
 func pret() -> bool:
 	return _file.is_empty() and _en_cours.is_empty()
@@ -221,6 +236,10 @@ func stats() -> Dictionary:
 
 ## Hauteur du sol hors de la ville : trottoirs des rues des régions (0,13 m), sinon 0.
 func hauteur_sol(x: float, z: float) -> float:
+	if RegionMontagne.RELIEF.has_point(Vector2(x, z)):
+		var h := RegionMontagne.hauteur(x, z)
+		if h > 0.0:
+			return h
 	for s: Array in sols:
 		if (s[0] as Rect2).has_point(Vector2(x, z)):
 			return s[1]
@@ -230,3 +249,31 @@ func hauteur_sol(x: float, z: float) -> float:
 		if ao > 3.6 and ao < 6.1:
 			return 0.13
 	return 0.0
+
+
+# ═══════════ Portes des lieux (js/45ra : stationDoor, mallDoor) ═══════════
+
+func _portes() -> void:
+	for id: String in ["station_port", "station_pins", "station_val", "station_col", "station_aire"]:
+		AccesMonde.definir_porte(id, func(z: Dictionary) -> void: _achats(z,
+			"Pompes, lavage et petite boutique : de quoi faire une pause et soigner la voiture.",
+			[["Faire le plein", 45.0, "Plein fait.", 0.0], ["Lavage de la voiture", 12.0, "Voiture lavée : elle brille.", 0.0],
+				["Café et sandwich (15 min)", 5.0, "Une pause bien méritée.", 15.0]]))
+	AccesMonde.definir_porte("cc_pins", func(z: Dictionary) -> void: _achats(z,
+		"Supermarché, boutiques et café. Rien d'indispensable, mais on y trouve de tout.", [["Faire les courses", 35.0, "Courses faites.", 0.0]]))
+
+
+## Panneau de petits achats : [libellé, prix, message, minutes].
+func _achats(z: Dictionary, texte: String, liste: Array) -> void:
+	var p := Panneau.creer(String(z.nom), String(z.court), 620.0, 420.0)
+	p.texte(p.corps(), texte)
+	for a: Array in liste:
+		p.carte(p.corps(), a[0], Partie.euros(a[1]), [], [["Payer", func() -> void:
+			if not Partie.depenser(a[1]):
+				Interface.notifier("Pas assez d'argent.", "attention")
+				return
+			if a[3] > 0.0:
+				Partie.minute += a[3]
+			Interface.notifier(a[2], "bien")]])
+	p.bouton_pied("Fermer", p.fermer, true)
+	Interface.ouvrir(p)

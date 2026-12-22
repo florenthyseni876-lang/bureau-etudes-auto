@@ -44,6 +44,8 @@ static func principal() -> Reseau:
 		_principal._autoroute()
 		RegionPins.routes(_principal)
 		RegionPort.routes(_principal)
+		RegionValcombe.routes(_principal)
+		RegionMontagne.routes(_principal)
 		_principal._finir()
 	return _principal
 
@@ -123,7 +125,7 @@ func _autoroute() -> void:
 	noeud("villeN", 0, -300, "bout")
 	var hn := Reseau.id_branche
 	troncon("A1", hn.call("C", "S"), hn.call("B", "N"), {"classe": "autoroute", "nom": "A1", "via": [Vector2(0, 650), Vector2(50, 760), Vector2(50, 860), Vector2(0, 960)], "arrondi": 280.0})
-	troncon("A2a", hn.call("C", "E"), hn.call("E", "W"), {"classe": "autoroute", "nom": "A2"})
+	troncon("A2a", hn.call("C", "E"), hn.call("E", "W"), {"classe": "autoroute", "nom": "A2", "trous_glissieres": {1: [Vector2(345, 568)], -1: [Vector2(385, 525)]}})
 	troncon("A2b", hn.call("E", "E"), hn.call("P", "W"), {"classe": "autoroute", "nom": "A2"})
 	troncon("A3", hn.call("C", "W"), hn.call("V", "E"), {"classe": "autoroute", "nom": "A3", "via": [Vector2(-400, 430), Vector2(-600, 500), Vector2(-800, 500), Vector2(-900, 430)], "arrondi": 250.0})
 	troncon("A4", hn.call("E", "N"), hn.call("M", "S"), {"classe": "autoroute", "nom": "A4", "via": [Vector2(780, 100), Vector2(850, -120), Vector2(850, -520), Vector2(780, -740)], "arrondi": 400.0})
