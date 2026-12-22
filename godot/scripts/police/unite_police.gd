@@ -23,6 +23,7 @@ var voie: RoutesPolice.Voie
 var s := 0.0
 var suivante: RoutesPolice.Voie
 var au_bout := false
+var reserve := Vector2.INF              ## carrefour où elle est engagée (centre) : une seule patrouille à la fois
 var decalage := 0.0                     ## écart vers la gauche de la voie (contournement d'un obstacle arrêté)
 var contourne := false
 var bloquee := 0.0                      ## temps passé arrêtée derrière un obstacle (s)

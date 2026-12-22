@@ -9,6 +9,7 @@ func tests() -> Array:
 		["Présence : la même que la version web sur 10 minutes", _test_presence],
 		["Patrouilles : feux, voie, aucune collision avec la circulation", _test_patrouille],
 		["Voiture abandonnée sur la voie : la patrouille la contourne", _test_contourner],
+		["Deux patrouilles face à face tournent à gauche : aucun blocage", _test_face_a_face],
 		["Regard : portée jour et nuit, bâtiments", _test_regard],
 		["Barème des amendes : identique à la version web", _test_bareme],
 		["Limitations : rues de la ville, autoroute, panneaux à droite", _test_limitations],
@@ -188,6 +189,43 @@ func _test_contourner() -> Array:
 			mini_ = minf(mini_, absf(u.z - 3.2))
 	var ok: bool = u.x >= 108.0 and mini_ > 2.2 and absf(u.z - 3.2) < 0.8
 	return [ok, "passée en %.0f s, à %.1f m de côté au plus près ; revenue à %.1f m de l'axe de sa voie" % [t, mini_, absf(u.z - 3.2)]]
+
+
+func _test_face_a_face() -> Array:
+	var p := _police()
+	var c := p.circulation
+	c.auto = false
+	p.verbalise = false
+	p.joueur_fixe = Vector2(-60, 30)
+	p.niveau_impose = 0
+	var pire := 0.0
+	var chocs := 0
+	for decalage: float in [0.0, 2.0, 5.0, 9.0]:
+		p.reinitialiser()
+		p._chrono = 1e9
+		c.feux.horloge = 0.0
+		var paire: Array[UnitePolice] = []
+		for k: Array in [[Vector2(-45.0 - decalage, 3.2), PI * 0.5], [Vector2(45.0, -3.2), -PI * 0.5]]:
+			var q := p.routes.proche(k[0], k[1])
+			var u := p.nouvelle(k[0], k[1], "patrouille")
+			u.voie = q.voie
+			u.s = q.s
+			u.v = 10.0
+			var t: Vector2 = p.routes.at(u.voie, u.voie.longueur)[1]
+			for id: int in u.voie.suivantes:
+				if t.cross(p.routes.at(p.routes.voies[id], p.routes.voies[id].longueur)[1]) < -0.5:
+					u.suivante = p.routes.voies[id]
+			paire.append(u)
+		var t := 0.0
+		while t < 60.0 and paire.any(func(u: UnitePolice) -> bool: return u.voie and u.voie.o == 0 and u.voie.carrefour == Vector2.ZERO or (u.voie and u.voie.genre == "raccord")):
+			c.etape(0.05)
+			p.etape(0.05)
+			t += 0.05
+			if Circulation._chevauchent(paire[0].obstacle, paire[1].obstacle):
+				chocs += 1
+		pire = maxf(pire, t)
+	p.reinitialiser()
+	return [pire < 30.0 and chocs == 0, "quatre écarts d'arrivée : carrefour dégagé en %.0f s au plus ; chevauchements : %d" % [pire, chocs]]
 
 
 func _test_regard() -> Array:

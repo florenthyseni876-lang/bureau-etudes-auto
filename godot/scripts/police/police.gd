@@ -518,6 +518,10 @@ func _patrouiller(u: UnitePolice, dt: float) -> void:
 		var stop := feu == FeuxVille.ROUGE or (feu == FeuxVille.ORANGE and u.v * u.v / 10.0 < ligne + 0.4)
 		if ligne > -1.2 and (stop or (ligne < 25.0 and not _passage_libre(u))):
 			vise = minf(vise, sqrt(8.0 * maxf(0.0, ligne - 0.3)))
+			if stop:
+				u.reserve = Vector2.INF
+		elif ligne < u.v * u.v / 8.0 + 2.0:
+			u.reserve = u.voie.carrefour
 	if u.suivante and u.suivante.limite < u.voie.limite:
 		var vn := RoutesPolice.vitesse(u.suivante) * 0.8
 		vise = minf(vise, sqrt(vn * vn + 6.0 * maxf(0.0, reste - 3.0)))
@@ -535,6 +539,8 @@ func _patrouiller(u: UnitePolice, dt: float) -> void:
 		u.s -= u.voie.longueur
 		u.voie = u.suivante
 		u.suivante = _choisir(u.voie, u)
+	if u.voie.genre == "rue" and u.voie.carrefour != u.reserve and u.s > u.L * 0.5 + 2.0:
+		u.reserve = Vector2.INF
 	var q := routes.at(u.voie, u.s)
 	u.x = q[0].x + q[1].y * u.decalage
 	u.z = q[0].y - q[1].x * u.decalage
@@ -580,6 +586,13 @@ func _passage_libre(u: UnitePolice) -> bool:
 	var sortie := routes.voies[u.suivante.suivantes[0]]
 	var q := routes.at(sortie, u.L * 0.5 + 1.0)
 	var a_gauche := sens.cross(q[1]) < -0.5
+	# les autres voitures de police : une seule à la fois (deux patrouilles face à face qui tournaient à gauche se
+	# bloquaient nez à nez) ; le carrefour est réservé par la première qui ne peut plus s'arrêter
+	for o in unites:
+		if o == u or o.etat == "radar" or o.etat == "barrage":
+			continue
+		if (o.etat == "patrouille" and o.reserve == c) or maxf(absf(o.x - c.x), absf(o.z - c.y)) < 9.0:
+			return false
 	for o in circulation.voitures:
 		if not o.on:
 			continue
