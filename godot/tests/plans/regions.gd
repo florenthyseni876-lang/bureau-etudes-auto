@@ -42,6 +42,5 @@ func _vue(pos: Vector3, cible: Vector3) -> void:
 	jeu.camera.global_position = pos
 	jeu.camera.look_at(cible)
 	jeu.camera.fov = 70.0
-	jeu.camera.far = 1200.0
 	await Regions.instance.preparer_autour(pos.x, pos.z, true)
 	await _attendre(4)

@@ -139,6 +139,9 @@ func _hall(murs: Node3D) -> void:
 	var e := Enseigne.creer(self, String(c.marques), "", Monde.couleur(c.fond), Monde.couleur(c.texte), minf(x1 - x0 - 2.0, 16.0), 1.15)
 	e.position = _l(cx, z0 - 0.22, hh - 0.6)
 	e.rotation.y = PI
+	# filets lumineux au-dessus et au-dessous du bandeau, discrets le jour
+	for y: float in [hh + 0.12, hh - 1.34]:
+		Outils3D.boite(self, Vector3(x1 - x0 + 0.42, 0.07, 0.06), _l(cx, z0 - 0.22, y), M(Color(0.96, 0.97, 1.0), 0.4, 0.0, 0.85)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	Outils3D.boite(self, Vector3(x1 - x0 + 0.6, 0.3, z1 - z0 + 0.6), _l(cx, cz, hh + 0.15), M(Color(0.23, 0.24, 0.26), 0.9))
 	Outils3D.boite(self, Vector3(4.0, 0.14, 2.0), _l(porte.x, z0 - 1.0, 3.0), M(Monde.couleur(c.bande), 0.5))
 	# éclairage du hall (dalles lumineuses) et voitures neuves sur des estrades
@@ -154,7 +157,7 @@ func _hall(murs: Node3D) -> void:
 	l.omni_range = 14.0
 	l.light_energy = 1.4
 	l.distance_fade_enabled = true
-	l.distance_fade_begin = 60.0
+	l.distance_fade_begin = 120.0
 	l.distance_fade_length = 20.0
 	add_child(l)
 
