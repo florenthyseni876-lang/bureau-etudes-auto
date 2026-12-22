@@ -177,8 +177,9 @@ func garage_depuis_monde(gc: Node3D, id: String, nom: String) -> GarageAtelier:
 		if g.cour.has_point(Vector2(pk.x, pk.z)):
 			g.places.append([pk, cap0])
 	var a_api := gc.has_method("chemin_arrivee")
+	var places := g.places   # sans `g` dans la fonction : le garage se garderait lui-même en vie
 	g.chemin_arrivee = func(i: int) -> Array[Vector3]:
-		var pl: Vector3 = g.places[i][0]
+		var pl: Vector3 = places[i][0]
 		var chemin: Array[Vector3] = []
 		if a_api:
 			chemin.assign(gc.call("chemin_arrivee"))
