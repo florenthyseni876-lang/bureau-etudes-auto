@@ -19,10 +19,7 @@ var _phase := 0.0
 
 
 func _ready() -> void:
-	var gen := AudioStreamGenerator.new()
-	gen.mix_rate = FREQ
-	gen.buffer_length = 0.08
-	stream = gen
+	stream = FluxGenere.obtenir(FREQ, 0.08)
 	volume_db = -3.0
 	play()
 	_lecture = get_stream_playback()

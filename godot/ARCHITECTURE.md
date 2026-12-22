@@ -296,6 +296,8 @@ Le test noyau « Recommencer la partie 5 fois » le vérifie : y ajouter tout no
   en parallèle). Quelques domaines : `tests.sh atelier carriere` ; un seul test : `… res://tests/lancer.tscn -- atelier:2`.
   Un plantage du moteur, même à la fermeture, fait échouer le domaine.
 - **Variables statiques** : jamais de `Callable` ni de nœud gardés après la partie (les vider dans `_exit_tree`).
+- **Sons calculés en direct** : toujours `FluxGenere.obtenir(freq, duree)`, jamais `AudioStreamGenerator.new()` (sinon le fil audio peut
+  boucler sans fin et le jeu ne se ferme plus : défaut de Godot, expliqué dans `scripts/son/flux_genere.gd`).
 - **Ajouter une capture** : `tests/plans/<domaine>.gd` (`extends PlansCaptures`, `plans()` → `{"nom": [minute, _plan_x]}`),
   puis `godot/outils/captures.sh nom` (Xvfb ; `RESOLUTION=3840x2160`, `RENDU=gl_compatibility`, `CLAVIER=qwerty` au besoin).
 - Le workflow GitHub `prototype-godot.yml` lance **tous** les tests avant d'exporter : un test rouge bloque les exports.
