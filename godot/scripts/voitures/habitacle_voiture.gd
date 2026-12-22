@@ -94,6 +94,8 @@ static func interieur(S: FormeCaisse) -> Dictionary:
 ## carter d'huile, boîte, batterie, bocaux, radiateur. Renvoie {geo, ancres} ; les ancres d'huile suivent ce dessin.
 static func baie(S: FormeCaisse, ancres: Dictionary) -> Dictionary:
 	var g := GeoVoiture.new()
+	var p_bat := GeoVoiture.new()     ## pièces démontables (gestes du lot 4b)
+	var p_boite := GeoVoiture.new()
 	var car := S.car
 	var ev := bool(car.get("ev", false))
 	var front := not S.rear_lid
@@ -110,6 +112,10 @@ static func baie(S: FormeCaisse, ancres: Dictionary) -> Dictionary:
 	var largeur := S.hw * 1.6
 	var fond := S.gc + 0.26
 	_boite(g, Color(0.09, 0.09, 0.1), largeur, 0.03, hi - lo - 0.08, Vector3(0, fond, zb))
+	var bloc := AABB()                # bloc moteur (rien de démontable ne doit être dedans)
+	# batterie : dans l'ouverture du capot (62 % de la largeur), sinon l'aile la cache au joueur
+	var x_bat := -(0.62 * S.hw * S.end_f(zb).x - 0.15)
+	var y_bat := fond + 0.11
 	if ev:
 		_boite(g, Color(0.55, 0.57, 0.6), 0.6, 0.3, 0.42, Vector3(0, fond + 0.18, zb))
 		_boite(g, Color(0.85, 0.45, 0.1), 0.06, 0.06, 0.3, Vector3(0.3, fond + 0.36, zb))   # câbles haute tension
@@ -124,19 +130,23 @@ static func baie(S: FormeCaisse, ancres: Dictionary) -> Dictionary:
 		var yb := S.gc + 0.2 + h_bloc / 2.0
 		var zm := zb + (0.02 if front else 0.0)
 		_boite(g, Color(0.42, 0.43, 0.45), bw, h_bloc, bd, Vector3(0.05, yb, zm))
+		bloc = AABB(Vector3(0.05 - bw / 2.0, yb - h_bloc / 2.0, zm - bd / 2.0), Vector3(bw, h_bloc, bd))
+		if trans:
+			y_bat = maxf(y_bat, minf(yb + 0.21, plafond - 0.11))   # sur son bac, au-dessus de la boîte de vitesses
 		_boite(g, Color(0.1, 0.1, 0.11), bw * 0.92, 0.06, bd * 0.9, Vector3(0.05, yb + h_bloc / 2.0 + 0.03, zm))
 		# carter d'huile (dessous), boîte de vitesses accolée
 		_boite(g, Color(0.32, 0.33, 0.35), bw * 0.8, 0.1, bd * 0.75, Vector3(0.05, S.gc + 0.13, zm))
+		# (la boîte est une pièce démontable : maillage à part, voir plus bas)
 		if trans:
-			_boite(g, Color(0.48, 0.5, 0.52), 0.32, 0.3, 0.34, Vector3(0.05 - bw / 2.0 - 0.16, yb - 0.04, zm))
+			_boite(p_boite, Color(0.48, 0.5, 0.52), 0.32, 0.3, 0.34, Vector3(0.05 - bw / 2.0 - 0.16, yb - 0.04, zm))
 		else:
-			_boite(g, Color(0.48, 0.5, 0.52), 0.3, 0.28, 0.5, Vector3(0.05, yb - 0.04, zm - 0.5 * (1.0 if front else -1.0)))
+			_boite(p_boite, Color(0.48, 0.5, 0.52), 0.3, 0.28, 0.5, Vector3(0.05, yb - 0.04, zm - 0.5 * (1.0 if front else -1.0)))
 		var oil := Vector3(0.05, yb + h_bloc / 2.0 + 0.075, zm + bd * 0.2)
 		ancres.oilCap = oil
 		ancres.dipstick = Vector3(-0.2, yb + h_bloc / 2.0 + 0.05, zm - bd * 0.3)
 		ancres.oilPlug = Vector3(0.05, S.gc + 0.075, zm - bd * 0.25)
 		ancres.oilFilter = Vector3(-bw / 2.0 + 0.02, S.gc + 0.2, zm + bd * 0.2)
-		ancres.alternator = Vector3(bw / 2.0 + 0.04, yb, zm + 0.1)
+		ancres.alternator = Vector3(0.05 + bw / 2.0 + 0.07, yb, zm + 0.1)
 		# repères des gestes (lot 4b) : bobines / bougies au-dessus de chaque cylindre, boîte, démarreur, distribution,
 		# rampe d'injection, courroie d'accessoires et son tendeur, sonde lambda (collecteur d'échappement)
 		var y_haut := yb + h_bloc / 2.0 + 0.06
@@ -148,7 +158,7 @@ static func baie(S: FormeCaisse, ancres: Dictionary) -> Dictionary:
 		ancres.coils = bougies
 		if trans:
 			ancres.gearbox = Vector3(0.05 - bw / 2.0 - 0.16, yb - 0.04, zm)
-			ancres.starter = Vector3(0.05 - bw / 2.0 + 0.02, S.gc + 0.3, zm - bd * 0.42)
+			ancres.starter = Vector3(-0.12, S.gc + 0.34, zm + (bd / 2.0 + 0.05) * (1.0 if front else -1.0))
 			ancres.timing = Vector3(0.05 + bw / 2.0 + 0.03, yb + 0.06, zm - 0.05)
 		else:
 			ancres.gearbox = Vector3(0.05, yb - 0.04, zm - 0.5 * (1.0 if front else -1.0))
@@ -157,14 +167,18 @@ static func baie(S: FormeCaisse, ancres: Dictionary) -> Dictionary:
 		# cloche d'embrayage, vue du dessous : sous le plancher de la baie (fond), entre le bloc et la boîte
 		var gb: Vector3 = ancres.gearbox
 		ancres.bellhousing = Vector3(gb.x + (0.12 if trans else 0.0), S.gc + 0.12, gb.z if trans else gb.z + 0.2 * (1.0 if front else -1.0))
+		# boîte à air : devant le bloc (moteur en travers) ou à côté (en long) ; la cartouche se voit par-dessus
+		var pa := Vector3(0.22, yb + h_bloc / 2.0 - 0.06, zm + (bd / 2.0 + 0.1) * (1.0 if front else -1.0)) if trans else Vector3(0.05 + bw / 2.0 + 0.13, yb + h_bloc / 2.0 - 0.06, zm)
+		_boite(g, Color(0.13, 0.13, 0.14), 0.24, 0.1, 0.18, pa)
+		ancres.airbox = pa
 		ancres.inj = Vector3(0.05, y_haut - 0.02, zm + bd * 0.32 if trans else zm)
-		ancres.belt = Vector3(bw / 2.0 + 0.05, yb - 0.02, zm + 0.02) if trans else Vector3(0.05, yb - 0.02, zm + (lg_bloc / 2.0 + 0.05) * (1.0 if front else -1.0))
-		ancres.tens = (ancres.belt as Vector3) + Vector3(0, 0.1, -0.06)
+		ancres.belt = Vector3(0.05 + bw / 2.0 + 0.02, yb - 0.02, zm + 0.02) if trans else Vector3(0.05, yb - 0.02, zm + (lg_bloc / 2.0 + 0.05) * (1.0 if front else -1.0))
+		ancres.tens = (ancres.belt as Vector3) + (Vector3(0, 0.1, -0.06) if trans else Vector3(-0.06, 0.1, 0))
 		ancres.lambda = Vector3(0.05 + bw * 0.25, S.gc + 0.12, zm - bd * 0.62 if front else zm + bd * 0.62)
 	# batterie, vase d'expansion, lave-glace, liquide de frein, radiateur
 	var yh := minf(plafond, fond + 0.35)
-	_boite(g, Color(0.12, 0.13, 0.15), 0.24, 0.2, 0.17, Vector3(-S.hw * 0.62, fond + 0.11, zb - 0.05))
-	ancres.battery = Vector3(-S.hw * 0.62, fond + 0.22, zb - 0.05)
+	_boite(p_bat, Color(0.12, 0.13, 0.15), 0.24, 0.2, 0.17, Vector3(x_bat, y_bat, zb - 0.05))
+	ancres.battery = Vector3(x_bat, y_bat + 0.11, zb - 0.05)
 	g.ajouter(GeoVoiture.cyg(0.07, 0.07, 0.14, 12, Vector3(S.hw * 0.6, yh - 0.08, zb + 0.12)).colorer(Color(0.88, 0.88, 0.83)))
 	ancres.coolant = Vector3(S.hw * 0.6, yh, zb + 0.12)
 	g.ajouter(GeoVoiture.cyg(0.06, 0.06, 0.16, 12, Vector3(-S.hw * 0.66, yh - 0.1, zb + 0.3)).colorer(Color(0.3, 0.55, 0.86)))
@@ -175,4 +189,20 @@ static func baie(S: FormeCaisse, ancres: Dictionary) -> Dictionary:
 		var hr := clampf(S.top(hi) - S.gc - 0.3, 0.25, 0.55)
 		_boite(g, Color(0.14, 0.16, 0.18), largeur * 0.7, hr, 0.04, Vector3(0, S.gc + 0.25 + hr / 2.0, hi - 0.06))
 		ancres.radiator = Vector3(0, S.gc + 0.25 + hr / 2.0, hi - 0.06)
-	return {"geo": g}
+	# petites baies (moteur arrière) : les repères restent dans l'ouverture du capot, au-dessus du bloc au besoin
+	for k: String in ["airbox", "alternator", "starter", "timing", "inj", "belt", "tens"]:
+		if not ev:
+			var q: Vector3 = ancres[k]
+			q.z = clampf(q.z, lo + 0.05, hi - 0.05)
+			if bloc.has_point(q):
+				q.y = bloc.end.y + 0.05
+			ancres[k] = q
+	# baie complète (voitures ordinaires : un seul maillage) ; baie sans les pièces démontables et ces pièces à part
+	# (voiture en réparation : la pièce déposée disparaît vraiment, voir Carrosserie.separer_baie)
+	var complete := g.copie()
+	var pieces := {"batterie": p_bat}
+	complete.ajouter(p_bat)
+	if not p_boite.p.is_empty():
+		complete.ajouter(p_boite)
+		pieces["boite"] = p_boite
+	return {"geo": complete, "sans": g, "pieces": pieces, "bloc": bloc}
