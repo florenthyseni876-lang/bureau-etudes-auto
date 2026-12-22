@@ -16,10 +16,7 @@ var _lecture: AudioStreamGeneratorPlayback
 
 
 func _ready() -> void:
-	var g := AudioStreamGenerator.new()
-	g.mix_rate = FREQ
-	g.buffer_length = 0.15
-	stream = g
+	stream = FluxGenere.obtenir(FREQ, 0.15)
 	unit_size = 12.0
 	max_db = 2.0
 

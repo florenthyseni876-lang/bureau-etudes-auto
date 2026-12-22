@@ -68,11 +68,22 @@ var _ombres_actives := true
 var _rue := {}                     ## rue devant la porte : {axe, cote (+1/−1 : côté de la façade), sens (+1/−1 : sens de la voie)}
 
 
+## Construction par tranches (régions, à l'approche) : à régler avant l'ajout à la scène ; `fini` est émis à la fin.
+signal fini
+var progressif := false
+var construit := false
+
+
+## Entre deux étapes : rend la main si la construction est progressive.
+func _souffler() -> void:
+	if progressif:
+		await Regions.instance.tranche()
+
+
 ## Fin de partie : le registre des garages ne garde pas un garage libéré.
 func _exit_tree() -> void:
 	if par_zone.get(zone_id) == self:
 		par_zone.erase(zone_id)
-
 
 
 func _ready() -> void:
@@ -100,9 +111,12 @@ func _ready() -> void:
 	_dedans.name = "Interieur"
 	add_child(_dedans)
 	_batiment()
+	await _souffler()
 	_facade()
 	_eclairage()
+	await _souffler()
 	GarageAmenagement.new(self).amenager()
+	await _souffler()
 	_api_positions()
 	# tout ce qui est dedans n'est dessiné que de près ; puis un maillage par matériau (ponts et horloge à part)
 	for mi: Node in _dedans.find_children("*", "GeometryInstance3D", true, false):
@@ -114,11 +128,17 @@ func _ready() -> void:
 			(gi as GeometryInstance3D).visibility_range_end = DISTANCE_INTERIEUR
 	var garder: Array = [horloge_h, horloge_m]
 	garder.append_array(ponts)
-	Outils3D.fusionner(self, garder)
+	if progressif:
+		await Outils3D.fusionner_par_tranches(self, garder)
+	else:
+		Outils3D.fusionner(self, garder)
+	Partie.emettre("monde:garage_construit", {"zone": zone_id})
 	for gi: Node in find_children("*", "GeometryInstance3D", true, false):
 		if (gi as GeometryInstance3D).visibility_range_end == DISTANCE_INTERIEUR:
 			_ombres_interieur.append(gi)
 	_regler_ombres_interieur(false)
+	construit = true
+	fini.emit()
 
 
 # ═══════════ Repère ═══════════

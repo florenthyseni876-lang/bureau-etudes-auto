@@ -27,7 +27,7 @@ func _test_lieux() -> Array:
 	plan.echelle = Carte.vue_ville(plan.size)
 	await _images(2)
 	var erreurs: Array[String] = []
-	for q in Monde.zones():
+	for q in Monde.zones_ville():
 		var attendu := plan.size * 0.5 + Vector2(q.x, q.z) * plan.echelle
 		var px := plan.vers_ecran(Vector2(q.x, q.z))
 		var retour := plan.vers_monde(px)
@@ -39,7 +39,7 @@ func _test_lieux() -> Array:
 	var echelle := plan.echelle
 	p.fermer()
 	await _images(2)
-	return [erreurs.is_empty(), "%d lieux placés sur la grande carte (%.0f × %.0f px, %.2f px/m)%s" % [Monde.zones().size(), taille.x, taille.y, echelle, "" if erreurs.is_empty() else " ; écarts : " + ", ".join(erreurs)]]
+	return [erreurs.is_empty(), "%d lieux placés sur la grande carte (%.0f × %.0f px, %.2f px/m)%s" % [Monde.zones_ville().size(), taille.x, taille.y, echelle, "" if erreurs.is_empty() else " ; écarts : " + ", ".join(erreurs)]]
 
 
 func _sur_une_rue(p: Vector2) -> bool:

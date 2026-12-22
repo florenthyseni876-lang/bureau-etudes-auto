@@ -16,6 +16,18 @@ var livraison := Vector3.ZERO
 var vendeur := Vector3.ZERO
 
 
+## Construction par tranches (régions, à l'approche) : à régler avant l'ajout à la scène ; `fini` est émis à la fin.
+signal fini
+var progressif := false
+var construit := false
+
+
+## Entre deux étapes : rend la main si la construction est progressive.
+func _souffler() -> void:
+	if progressif:
+		await Regions.instance.tranche()
+
+
 func _ready() -> void:
 	zone = Monde.zone(zone_id)
 	c = zone.concession
@@ -30,10 +42,19 @@ func _ready() -> void:
 	add_child(murs)
 	_sol()
 	_hall(murs)
+	await _souffler()
 	_atelier(murs)
+	await _souffler()
 	_parking(murs)
+	await _souffler()
 	_rue(murs)
-	Outils3D.fusionner(self)
+	await _souffler()
+	if progressif:
+		await Outils3D.fusionner_par_tranches(self)
+	else:
+		Outils3D.fusionner(self)
+	construit = true
+	fini.emit()
 
 
 func _l(x: float, z: float, y: float = 0.0) -> Vector3:

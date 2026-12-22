@@ -68,6 +68,12 @@ const CONCESSIONS: Array[Dictionary] = [
 	{"id": "concess_pc", "nom": "Grand Garage Central · Peugeot Citroën", "court": "Peugeot Citroën", "x": 27.0, "z": 78.0, "W": 44.0, "Dp": 33.0, "cote": "W",
 		"marques": "PEUGEOT · CITROËN", "fond": 0x16285a, "texte": 0xffffff, "bande": 0x16285a,
 		"hall": [0xd8a020, 0x202428, 0x9a2a2a], "expo": [0x2a5a9a, 0xc02a2a, 0xe0e0e0, 0x8a8f98]},
+	{"id": "concess2", "nom": "Auto Plus · Volkswagen Audi", "court": "Volkswagen Audi", "x": -95.0, "z": 1474.0, "W": 44.0, "Dp": 34.0, "cote": "N",
+		"marques": "VOLKSWAGEN · AUDI", "fond": 0x13305e, "texte": 0xffffff, "bande": 0x2a2c30, "region": "banlieue",
+		"hall": [0xd8d8d4, 0x2a4a7a, 0x202428], "expo": [0xc02a2a, 0x8a8f98, 0xe0e0e0, 0x3a6a9a]},
+	{"id": "concess_bm", "nom": "Prestige des Pins · BMW Mercedes-Benz", "court": "BMW Mercedes", "x": 40.0, "z": 1215.0, "W": 44.0, "Dp": 33.0, "cote": "W",
+		"marques": "BMW · MERCEDES-BENZ", "fond": 0x1c1e22, "texte": 0xe8e8ea, "bande": 0x1c1e22, "region": "banlieue",
+		"hall": [0x2a4a8a, 0xd8d8d4, 0x5a8a3a], "expo": [0x202428, 0xd8d8d4, 0x8a8f98, 0x2a4a8a]},
 ]
 
 static var _zones: Array[Dictionary] = []
@@ -85,7 +91,22 @@ static func zones() -> Array[Dictionary]:
 			var z := _concession(c)
 			_zones.append(z)
 			_par_id[z.id] = z
+		# lieux des régions (js/45r* : MW.addZone)
+		for d: Dictionary in RegionPins.ZONES:
+			var z := _fabriquer(d)
+			z.region = String(d.region)
+			_zones.append(z)
+			_par_id[z.id] = z
 	return _zones
+
+
+## Zones de la ville seulement (sans les régions).
+static func zones_ville() -> Array[Dictionary]:
+	var l: Array[Dictionary] = []
+	for q in zones():
+		if q.region == "" or q.region == "centre":
+			l.append(q)
+	return l
 
 
 ## Zone par identifiant (MW.zone) ; {} si elle n'existe pas.
@@ -172,7 +193,7 @@ static func _concession(c: Dictionary) -> Dictionary:
 	var ew: bool = c.cote == "E" or c.cote == "W"
 	var q := _fabriquer({"id": c.id, "nom": c.nom, "court": c.court, "type": "occasion", "x": c.x, "z": c.z, "w": c.Dp if ew else c.W,
 		"d": c.W if ew else c.Dp, "cote": c.cote, "H": 6.6, "mur": 0xe8e8e4, "toit": 0x3a3d42, "enseigne": c.fond, "texte": c.texte})
-	q.region = "centre"
+	q.region = String(c.get("region", "centre"))
 	q.concession = c
 	var plan := plan_concession(c)
 	q.entree = _v2(local_concession(c, plan.porte.x, plan.porte.y))

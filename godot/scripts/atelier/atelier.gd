@@ -49,6 +49,10 @@ var cartes_comptoir: Array[Callable] = []
 var essai: EssaiRoute                 ## essai sur route (lot 4c)
 ## Réglages du patron d'un garage à soi (lot carrière, js/66) : Callable(zone) → {taux, pm, nm, flux, accepte, famille} ou {}.
 var reglages_patron: Callable
+## Ordinateur du bureau d'un garage à soi (lot carrière, js/60 menu) : `bureau.call(zone)` ouvre le menu du patron et renvoie
+## vrai (sinon : commandes de pièces) ; `garage_a_soi.call(zone)` → bool.
+var bureau: Callable
+var garage_a_soi: Callable
 
 var _gestes := {}                     ## ordre.id → Array de GestesTravail (une instance par famille)
 var _scene := {}                      ## ordre.id → {voiture, client, conducteur}
@@ -323,7 +327,7 @@ func outil_ok(k: String) -> bool:
 
 func ordre_courant() -> Dictionary:
 	for i in range(ordres.size() - 1, -1, -1):
-		if ordres[i].get("etat", "") != "depart":
+		if ordres[i].get("etat", "") != "depart" and not ordres[i].has("staff"):
 			return ordres[i]
 	return {}
 
@@ -448,6 +452,114 @@ func faire_venir_client(instantane: bool = false, options: Dictionary = {}, zone
 	conducteur.termine.connect(_client_descend.bind(ordre), CONNECT_ONE_SHOT)
 	Interface.notifier("%s arrive au %s avec sa %s : « %s »." % [ordre.client, g.nom, nom_voiture(ordre), demande(ordre)], "info")
 	return ordre
+
+
+# ═══════════ Voitures de l'équipe d'un garage à soi (js/60 spawnFor, js/41 doneStaff) ═══════════
+
+## Ponts sans voiture d'un garage (indices).
+func ponts_libres(zone: String) -> Array:
+	var g: GarageAtelier = garages.get(zone)
+	if g == null:
+		return []
+	var l := []
+	for i in g.ponts.size():
+		var p := g.ponts[i]
+		var prise := false
+		for o: Dictionary in ordres:
+			if o.get("etat", "") == "depart" or str(o.zone) != zone:
+				continue
+			var v := voiture_de(o)
+			if v and (p.voiture == v or (v.global_position * Vector3(1, 0, 1)).distance_to(p.global_position * Vector3(1, 0, 1)) < 2.6):
+				prise = true
+		if not prise and p.voiture_en_place() == null:
+			l.append(i)
+	return l
+
+
+## Un client de l'équipe : sa voiture est posée directement sur un pont libre (les salariés l'ont accueilli). `equipe` :
+## {niveaux: Callable(comp) → int, niv_max: int}. Renvoie {} si aucun pont n'est libre ou si aucun travail ne convient.
+func client_equipe(zone: String, options: Dictionary, equipe: Dictionary) -> Dictionary:
+	var g: GarageAtelier = garages.get(zone)
+	var libres := ponts_libres(zone)
+	if g == null or libres.is_empty():
+		return {}
+	var ctx := _contexte(zone)
+	ctx.employeur = {"id": "staff", "zone": zone, "niveauxAutorises": int(equipe.get("niv_max", 3))}
+	ctx.niveaux = equipe.niveaux
+	ctx.rendues = 99
+	ctx.vidange_vue = true
+	var o := options.duplicate()
+	o["rend"] = false
+	var ordre := ReglesAtelier.creer_ordre(ctx, o, _rng)
+	if ordre.is_empty():
+		return {}
+	ordre["staff"] = true
+	ordre["etat"] = "equipe"
+	ordre["pont"] = int(libres[0])
+	ordres.append(ordre)
+	var p: PontElevateur = g.ponts[int(libres[0])]
+	var v := jeu.ajouter_voiture(Color.hex((int(ordre.couleur) << 8) | 0xff), p.global_position, p.global_rotation.y)
+	v.name = "VoitureEquipe_" + str(ordre.id)
+	v.verrouillee = true
+	_modele(v, ordre)
+	_scene[ordre.id] = {"voiture": v, "client": null, "conducteur": null}
+	Partie.emettre("atelier:client_arrive", {"ordre": ordre})
+	return ordre
+
+
+## Pont de la voiture d'un ordre de l'équipe (ou null).
+func pont_equipe(o: Dictionary) -> PontElevateur:
+	var g: GarageAtelier = garages.get(str(o.zone))
+	if g == null or int(o.get("pont", -1)) < 0 or int(o.pont) >= g.ponts.size():
+		return null
+	return g.ponts[int(o.pont)]
+
+
+## Lève ou baisse le pont d'une voiture de l'équipe (sans animation quand personne ne regarde).
+func pont_equipe_lever(o: Dictionary, haut: bool, instantane := false) -> void:
+	var p := pont_equipe(o)
+	var v := voiture_de(o)
+	if p == null or v == null:
+		return
+	if instantane:
+		p.regler_hauteur(PontElevateur.HAUT if haut else 0.0, v)
+		if not haut:
+			v.hauteur_imposee = NAN
+	elif haut:
+		p.lever()
+	else:
+		p.baisser()
+	o.st.lifted = 1 if haut else 0
+
+
+## Voiture rendue par un salarié (js/41 doneStaff) : la facture entre au compte du garage (par l'événement
+## atelier:voiture_equipe, que la carrière encaisse), la réputation bouge de (note − 3) × 0,8.
+func rendre_equipe(o: Dictionary, emp_id: String) -> Dictionary:
+	var ev := evaluer(o)
+	var job := {"id": o.id, "client": o.client, "voiture": nom_voiture(o), "plaque": o.plaque, "km": o.km,
+		"travaux": (o.done as Dictionary).keys(), "symptome": o.symp.txt if o.get("symp") is Dictionary else null,
+		"facture": ev.facture, "pieces": ev.pieces, "mainOeuvre": ev.mainOeuvre, "note": ev.note, "competences": ev.comp,
+		"employeur": "staff", "jour": Partie.jour, "zone": o.zone, "heure": Partie.heure_texte(), "resolu": not ev.nonResolu,
+		"staff": true, "emp": emp_id, "pay": 0.0, "garantie": false}
+	var dr := ReglesAtelier.r2((float(ev.note) - 3.0) * 0.8)
+	reputation = clampf(ReglesAtelier.r2(reputation + dr), 0.0, 100.0)
+	job["rep"] = dr
+	o.st.capot = 0
+	o.st.av = 0
+	o.st.ar = 0
+	pont_equipe_lever(o, false, true)
+	_faire_partir(o)
+	Partie.emettre("atelier:voiture_equipe", job)
+	return job
+
+
+## Un client de l'équipe reprend sa voiture (trop d'attente) : elle repart sans facture.
+func retirer_equipe(o: Dictionary) -> void:
+	o.st.capot = 0
+	o.st.av = 0
+	o.st.ar = 0
+	pont_equipe_lever(o, false, true)
+	_faire_partir(o)
 
 
 ## Un client apporte un travail précis : l'employeur commande ce qui manque au stock (livraison demain 9 h, js/59 jobNew).
@@ -802,7 +914,7 @@ func _minute() -> void:
 		Interface.notifier("Livraison reçue à %s : %s." % [StockAtelier.nom_lieu(str(c.lieu)), ", ".join(t)], "bien")
 	var zone := zone_travail()
 	for o: Dictionary in ordres.duplicate():
-		if o.get("etat", "") == "depart" or o.get("etat", "") == "arrivee":
+		if o.get("etat", "") == "depart" or o.get("etat", "") == "arrivee" or o.has("staff"):
 			continue
 		if t_ouvert() - float(o.ot0) > ReglesAtelier.ABANDON:
 			reputation = clampf(ReglesAtelier.r2(reputation - 2.0), 0.0, 100.0)
@@ -1283,7 +1395,7 @@ func ecrire() -> Dictionary:
 	var gestes := {}
 	for o: Dictionary in ordres:
 		var v := voiture_de(o)
-		if v == null or o.get("etat", "") == "depart":
+		if v == null or o.get("etat", "") == "depart" or o.has("staff"):
 			continue
 		var p := pont_de(v)
 		scene[o.id] = {"x": v.physique.x, "z": v.physique.z, "ry": v.physique.ry, "pont": p.hauteur if p and p.voiture == v else -1.0}
@@ -1292,7 +1404,7 @@ func ecrire() -> Dictionary:
 			par_famille[(g.get_script() as GDScript).get_global_name()] = g.ecrire()
 		if not par_famille.is_empty():
 			gestes[o.id] = par_famille
-	return {"v": 2, "ordres": ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart").duplicate(true),
+	return {"v": 2, "ordres": ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart" and not o.has("staff")).duplicate(true),
 		"file": file.duplicate(true), "seq": seq, "prochain": prochain.duplicate(), "stats": stats.duplicate(), "hist": hist.duplicate(true),
 		"xp": xp.duplicate(), "rep": reputation, "vidange_vue": vidange_vue, "inventaire": inventaire.ecrire(), "stock": stock.ecrire(),
 		"scene": scene, "gestes": gestes}
