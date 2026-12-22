@@ -17,6 +17,13 @@ func plans() -> Dictionary:
 		"regions_port_haut": [15.0 * 60, func() -> void: await _vue(Vector3(1700, 95, 720), Vector3(1960, 0, 400))],
 		"regions_port_docks": [16.0 * 60, func() -> void: await _vue(Vector3(1763, 2.4, 340), Vector3(1730, 3.0, 200))],
 		"regions_port_nuit": [21.5 * 60, func() -> void: await _vue(Vector3(1700, 2.4, 434), Vector3(1850, 4.0, 428))],
+		"regions_valcombe_route": [10.0 * 60, func() -> void: await _vue(Vector3(-1215, 2.4, 432), Vector3(-1330, 3.0, 425))],
+		"regions_valcombe_village": [17.0 * 60, func() -> void: await _vue(Vector3(-1370, 2.4, 432), Vector3(-1455, 7.0, 400))],
+		"regions_valcombe_haut": [15.0 * 60, func() -> void: await _vue(Vector3(-1130, 80, 640), Vector3(-1400, 0, 400))],
+		"regions_valcombe_occasions": [15.0 * 60, func() -> void: await _vue(Vector3(-1418, 2.4, 486), Vector3(-1450, 2.0, 502))],
+		"regions_peage": [11.0 * 60, func() -> void: await _vue(Vector3(-6, 2.6, 522), Vector3(-3, 3.0, 560))],
+		"regions_aire": [11.0 * 60, func() -> void: await _vue(Vector3(400, 9, 436), Vector3(480, 0, 500))],
+		"regions_sport": [16.0 * 60, func() -> void: await _vue(Vector3(-152, 2.4, 780), Vector3(-120, 3.0, 802))],
 		"regions_pins_nuit": [21.5 * 60, func() -> void: await _vue(Vector3(5, 2.2, 1180), Vector3(-5, 2.0, 1300))],
 	}
 

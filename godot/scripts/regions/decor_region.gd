@@ -184,6 +184,11 @@ func arbres_bord(e: Dictionary, s0: float, s1: float, reseau: Reseau) -> void:
 		s += 22.0 + _rng.randf() * 26.0
 		if absf(q.x) < 340.0 and absf(q.y) < 340.0:
 			continue
+		var reserve := false
+		for r in EquipementsAutoroute.RESERVES:
+			reserve = reserve or r.has_point(q)
+		if reserve:
+			continue
 		var pr := reseau.plus_proche(q.x, q.y, 8.0)
 		if not pr.is_empty():
 			continue
@@ -330,6 +335,33 @@ func station(q: Dictionary) -> void:
 	l.distance_fade_begin = 80.0
 	l.distance_fade_length = 20.0
 	racine.add_child(l)
+
+
+## Volume uni ; la matière des bâtiments attend des couleurs linéaires, celles d'ici sont en sRGB (comme le web).
+func uni(centre: Vector3, taille: Vector3, couleur: Color) -> void:
+	batiments.uni(centre, taille, couleur.srgb_to_linear())
+
+
+## Tous les lieux d'une région : garages, stations, concessions, façades ; `o` : options de facade_lieu.
+func lieux(region: String, regions: Regions, o: Dictionary = {}) -> void:
+	for q in Monde.zones():
+		if q.region != region:
+			continue
+		if q.has("concession"):
+			await EquipementsAutoroute._concession({"racine": racine}, q.id)
+		elif q.type == "garage":
+			var g := Garage.new()
+			g.zone_id = q.id
+			g.progressif = true
+			g.name = "Garage_" + String(q.id)
+			racine.add_child(g)
+			if not g.construit:
+				await g.fini
+		elif q.type == "station":
+			station(q)
+		else:
+			facade_lieu(q, o.merged({"H": float(q.H)}))
+		await regions.tranche()
 
 
 ## Haie basse (js/45b : hedge) de longueur `long`, orientée selon x (horizontale) ou z.

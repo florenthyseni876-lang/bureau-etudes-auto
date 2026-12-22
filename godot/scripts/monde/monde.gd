@@ -74,6 +74,11 @@ const CONCESSIONS: Array[Dictionary] = [
 	{"id": "concess_bm", "nom": "Prestige des Pins · BMW Mercedes-Benz", "court": "BMW Mercedes", "x": 40.0, "z": 1215.0, "W": 44.0, "Dp": 33.0, "cote": "W",
 		"marques": "BMW · MERCEDES-BENZ", "fond": 0x1c1e22, "texte": 0xe8e8ea, "bande": 0x1c1e22, "region": "banlieue",
 		"hall": [0x2a4a8a, 0xd8d8d4, 0x5a8a3a], "expo": [0x202428, 0xd8d8d4, 0x8a8f98, 0x2a4a8a]},
+	{"id": "concess_val", "nom": "Occasions de Valcombe", "court": "Occasions Valcombe", "x": -1447.0, "z": 500.0, "W": 32.0, "Dp": 28.0, "cote": "E", "style": "campagne",
+		"marques": "", "fond": 0x2f6a32, "texte": 0xfff4d8, "bande": 0x2f6a32, "region": "campagne", "hall": [], "expo": []},
+	{"id": "concess_sp", "nom": "Sport Autos du Vallon · Alpine Porsche", "court": "Alpine Porsche", "x": -121.5, "z": 798.0, "W": 44.0, "Dp": 33.0, "cote": "W",
+		"marques": "ALPINE · PORSCHE", "fond": 0x101a3a, "texte": 0xffffff, "bande": 0x15171c, "region": "route",
+		"hall": [0x1a4ac0, 0xd8d8d4, 0xc02a2a], "expo": [0x1a4ac0, 0x8a8f98, 0xe0e0e0, 0x202428]},
 ]
 
 static var _zones: Array[Dictionary] = []
@@ -92,7 +97,7 @@ static func zones() -> Array[Dictionary]:
 			_zones.append(z)
 			_par_id[z.id] = z
 		# lieux des régions (js/45r* : MW.addZone)
-		for d: Dictionary in RegionPins.ZONES + RegionPort.ZONES:
+		for d: Dictionary in RegionPins.ZONES + RegionPort.ZONES + RegionValcombe.ZONES + EquipementsAutoroute.ZONES:
 			var z := _fabriquer(d)
 			z.region = String(d.region)
 			_zones.append(z)
@@ -141,6 +146,28 @@ static func loc(q: Dictionary, u: float, v: float) -> Vector3:
 	var t := Vector2(absf(n.y), absf(n.x))
 	var e: Vector2 = q.entree
 	return Vector3(e.x + t.x * u + n.x * v, 0.0, e.y + t.y * u + n.y * v)
+
+
+## Un lieu de cette région est-il à moins de m mètres (son emprise agrandie) ?
+static func lieu_de_region_proche(region: String, x: float, z: float, m: float) -> bool:
+	for q in zones():
+		if q.region == region and absf(x - float(q.x)) < float(q.w) * 0.5 + m and absf(z - float(q.z)) < float(q.d) * 0.5 + m:
+			return true
+	return false
+
+
+## Le rectangle gêne-t-il l'accès d'un lieu de cette région (de sa façade jusqu'à `profondeur` mètres devant) ?
+static func gene_un_acces(region: String, r: Rect2, profondeur: float = 26.0) -> bool:
+	for q in zones():
+		if q.region != region:
+			continue
+		var n: Vector2 = q.n
+		var e: Vector2 = q.entree
+		var t := Vector2(absf(n.y), absf(n.x)) * (float(q.w if absf(n.y) > 0.5 else q.d) * 0.5 + 1.0)
+		var acces := Rect2(e - t, Vector2.ZERO).expand(e + t).expand(e + t - n * profondeur).expand(e - t - n * profondeur)
+		if acces.intersects(r):
+			return true
+	return false
 
 
 ## Rectangle (x, z) de l'emprise au sol de la zone.
@@ -205,6 +232,11 @@ static func _concession(c: Dictionary) -> Dictionary:
 static func plan_concession(c: Dictionary) -> Dictionary:
 	var W: float = c.W
 	var Dp: float = c.Dp
+	if c.get("style", "") == "campagne":
+		# js/45k : maison de village au fond à gauche, cour de gravier
+		var bx0 := -W / 2.0 + 1.0
+		return {"bx0": bx0, "bx1": bx0 + 12.0, "sx0": bx0, "sx1": bx0 + 12.0, "zb0": Dp - 10.0, "zb1": Dp - 1.0, "porte": Vector2(bx0 + 6.0, Dp - 10.0),
+			"livraison": Vector2(W / 2.0 - 4.5, 12.5), "vendeur": Vector2(bx0 + 8.4, Dp - 11.4)}
 	var zb0 := Dp - 15.0 - 1.0
 	var sx0 := -W / 2.0 + 1.0
 	var sx1 := sx0 + roundf(W * 0.6)

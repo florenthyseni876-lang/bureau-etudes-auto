@@ -15,6 +15,8 @@ const DESCRIPTIONS := {
 	"occasion": "Voitures d'occasion.", "usine": "Une usine à vendre.", "logement": "Un logement.",
 }
 
+const MEME_PORTE := {"pieces2": "pieces", "pieces3": "pieces", "casse": "pieces"}
+
 static var _portes := {}     ## id de zone → Callable(zone: Dictionary), vidé à la fin de la partie
 
 var jeu: Jeu
@@ -71,7 +73,9 @@ func _portes_des_lieux() -> void:
 
 ## Action de la porte d'un lieu : celle d'un domaine (definir_porte), sinon le panneau par défaut.
 func ouvrir(z: Dictionary) -> void:
-	var f: Callable = _portes.get(z.id, Callable())
+	# js/45ra : les magasins des régions ouvrent le même comptoir que celui de la ville
+	var id: String = z.id if _portes.has(z.id) else MEME_PORTE.get(z.id, z.id)
+	var f: Callable = _portes.get(id, Callable())
 	if f.is_valid():
 		f.call(z)
 		return
