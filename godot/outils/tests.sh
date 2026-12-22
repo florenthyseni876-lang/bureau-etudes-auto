@@ -8,6 +8,7 @@
 # Résultats : console et godot/tests/resultats.txt.
 cd "$(dirname "$0")/.."
 DOSSIER="$(mktemp -d)"
+DOMAINES_MESURES="circulation"
 export DOSSIER LIMITE="${LIMITE_TESTS:-600}"
 
 tester_domaine() {
@@ -32,7 +33,15 @@ echo "── Physique seule (fiche technique) ──"
 timeout 120 outils/godot.sh --headless --path . --script res://tests/test_physique.gd 2>&1 | grep -v "^Godot Engine\|^$"
 echo "── Tests dans la scène du jeu ──"
 if [ $# -gt 0 ]; then DOMAINES=("$@"); else DOMAINES=($(basename -s .gd tests/domaines/*.gd)); fi
-printf '%s\n' "${DOMAINES[@]}" | xargs -P "${PARALLELE:-3}" -I{} bash -c 'tester_domaine {}' > "$DOSSIER/bilans" 2>/dev/null
+# les domaines qui mesurent un temps par image passent seuls, après les autres : la mesure serait faussée
+ENSEMBLE=(); SEULS=()
+for d in "${DOMAINES[@]}"; do
+	if [[ " $DOMAINES_MESURES " == *" $d "* ]]; then SEULS+=("$d"); else ENSEMBLE+=("$d"); fi
+done
+{
+	[ ${#ENSEMBLE[@]} -gt 0 ] && printf '%s\n' "${ENSEMBLE[@]}" | xargs -P "${PARALLELE:-3}" -I{} bash -c 'tester_domaine {}'
+	for d in "${SEULS[@]}"; do tester_domaine "$d"; done
+} > "$DOSSIER/bilans" 2>/dev/null
 
 for d in "${DOMAINES[@]}"; do grep -aE "^(OK|ÉCHEC)|SCRIPT ERROR|Parse Error" "$DOSSIER/$d.txt"; done | tee tests/resultats.txt
 echo "── Bilan par domaine ──"
