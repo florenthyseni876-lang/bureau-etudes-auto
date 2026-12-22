@@ -137,7 +137,7 @@ static func assembler(calc: Dictionary) -> Dictionary:
 	var roues := {}
 	for cote: String in calc.roues:
 		var r: Dictionary = (calc.roues[cote] as Dictionary).duplicate()
-		for k: String in ["roue", "frein", "loin"]:
+		for k: String in ["roue", "roue_nue", "frein", "loin"]:
 			r[k] = (r[k] as MaillageDiffere).construire()
 		roues[cote] = r
 	m.roues = roues
@@ -290,6 +290,10 @@ static func _construire(car: Dictionary) -> Dictionary:
 		var rm := MaillageDiffere.new()
 		rm.ajouter((r.pneu as GeoVoiture), func() -> Material: return MateriauxVoiture.pneu(), "pneu")
 		rm.ajouter((r.jante as GeoVoiture), func() -> Material: return MateriauxVoiture.jante(genre_jante), "jante")
+		# même roue sans écrous : les gestes de l'atelier (lot 4b) posent leurs propres écrous
+		var rn := MaillageDiffere.new()
+		rn.ajouter((r.pneu as GeoVoiture), func() -> Material: return MateriauxVoiture.pneu(), "pneu")
+		rn.ajouter((r.jante_nue as GeoVoiture), func() -> Material: return MateriauxVoiture.jante(genre_jante), "jante")
 		var f := RouesVoiture.frein(car, av)
 		var fm := MaillageDiffere.new()
 		fm.ajouter((f.disque as GeoVoiture), func() -> Material: return MateriauxVoiture.disque(f.tambour), "disque")
@@ -299,7 +303,7 @@ static func _construire(car: Dictionary) -> Dictionary:
 		var lm := MaillageDiffere.new()
 		lm.ajouter((rl.pneu as GeoVoiture), func() -> Material: return MateriauxVoiture.pneu(), "pneu")
 		lm.ajouter((rl.jante as GeoVoiture), func() -> Material: return MateriauxVoiture.jante(genre_jante), "jante")
-		roues["av" if av else "ar"] = {"roue": rm, "frein": fm, "loin": lm, "rt": t.rt, "w": t.w}
+		roues["av" if av else "ar"] = {"roue": rm, "roue_nue": rn, "frein": fm, "loin": lm, "rt": t.rt, "w": t.w, "rw": r.rw, "nn": nn}
 
 	return {
 		"id": str(car.id), "car": car, "S": S,
