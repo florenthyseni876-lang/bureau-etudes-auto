@@ -1,6 +1,7 @@
 class_name Police
 extends Node3D
 ## Police de la ville (lot 12 ; portage de js/62i). Étape a : présence et patrouilles, regard (voit, temoin).
+## Étape d : niveaux, renforts, rôles, barrages (PoursuitePolice), rétroviseur, police sur la carte.
 ## Étape c : contrôle (AffairePolice), conduite physique (ConduitePolice), gyrophares, sirène, affichage.
 ## Étape b : infractions (Infractions), limitations et panneaux (Limitations), dossier du conducteur (DossierPolice).
 ##
@@ -29,6 +30,7 @@ var affaire: AffairePolice              ## contrôle ou poursuite en cours, ou n
 var effets := EffetsPolice.new()
 var sirenes := SirenePolice.new()
 var hud: HudPolice
+var retro: RetroPolice
 var unites: Array[UnitePolice] = []
 var auto := true                        ## faux : la police n'avance que par etape() (tests)
 var active := true                      ## faux : aucune patrouille (tests des autres domaines)
@@ -59,6 +61,9 @@ func _ready() -> void:
 	hud = HudPolice.new()
 	jeu.hud.add_child(hud)
 	jeu.hud.move_child(hud, 0)
+	retro = RetroPolice.new()
+	jeu.hud.add_child(retro)
+	add_to_group("dessins_carte")
 	add_child(Limitations.new())
 	Partie.evenement.connect(_evenement)
 
@@ -78,11 +83,16 @@ func regler_graine(n: int) -> void:
 	_rng.seed = n
 
 
+func alea() -> RandomNumberGenerator:
+	return _rng
+
+
 func hasard() -> float:
 	return _rng.randf()
 
 
 func etape(dt: float) -> void:
+	conduite.calculs = 1
 	_lire_joueur()
 	_chrono -= dt
 	if _chrono <= 0.0:
@@ -235,7 +245,7 @@ func envoyer(p: Vector2, derriere: bool, renfort := false) -> UnitePolice:
 			for d: float in [-90.0, -120.0, -70.0, -150.0]:
 				var c := routes.avancer(q.voie, q.s, d)
 				var cp: Vector2 = c.p
-				if (cp - _joueur).dot(avant) < -30.0 and (c.t as Vector2).dot(avant) > 0.3 and _place_libre(cp):
+				if (cp - _joueur).dot(avant) < -30.0 and (c.t as Vector2).dot(avant) > 0.3 and place_libre(cp):
 					e = c
 					break
 		if e.is_empty():
@@ -252,9 +262,14 @@ func envoyer(p: Vector2, derriere: bool, renfort := false) -> UnitePolice:
 	return u
 
 
-func _place_libre(p: Vector2) -> bool:
-	return not unites.any(func(u: UnitePolice) -> bool: return Vector2(u.x, u.z).distance_to(p) < 15.0) \
+## Ni voiture de police à moins de `police_a` mètres, ni voiture de la ville à moins de 8.
+func place_libre(p: Vector2, police_a := 15.0) -> bool:
+	return not unites.any(func(u: UnitePolice) -> bool: return u.etat != "barrage" and Vector2(u.x, u.z).distance_to(p) < police_a) \
 		and not circulation.voitures.any(func(c: Dictionary) -> bool: return c.on and Vector2(c.x, c.z).distance_to(p) < 8.0)
+
+
+func place_pour(n: int, marge: int) -> bool:
+	return unites.size() + n <= _max_unites() + marge
 
 
 func _cap_joueur() -> float:
@@ -337,10 +352,42 @@ func _process(delta: float) -> void:
 	if cam:
 		sirenes.suivre(unites, cam.global_position, delta)
 	hud.actualiser(affaire, delta)
+	retro.actualiser(_suivi_de_pres(), jeu.voiture_conduite, delta)
+
+
+## Une voiture de police, gyrophares allumés, est-elle derrière la voiture du joueur ? (js/62 : majRetro)
+func _suivi_de_pres() -> bool:
+	if affaire == null or not affaire.phase in ["sommation", "poursuite", "arret"] or jeu.mode != "volant" or Interface.bloque_le_jeu():
+		return false
+	var j := joueur()
+	var avant := Vector2(sin(j.ry), cos(j.ry))
+	for u in affaire.engagees:
+		var d := Vector2(u.x, u.z) - (j.p as Vector2)
+		var derriere := -d.dot(avant)
+		if derriere > 2.0 and derriere < 65.0 and absf(d.cross(avant)) < derriere * 0.6 + 4.0:
+			return true
+	return false
+
+
+## Appelé par PlanCarte (groupe « dessins_carte ») : zone de recherche et voitures de police (js/62i : dessinerCarte).
+func dessiner_carte(plan: PlanCarte) -> void:
+	var flash := int(Time.get_ticks_msec() / 250.0) % 2 == 0
+	if affaire and not affaire.vu and not affaire.zone.is_empty():
+		var c := plan.vers_ecran(affaire.zone.p)
+		var r: float = affaire.zone.r * plan.echelle
+		plan.draw_circle(c, r, Color(0.86, 0.16, 0.16, 0.22) if flash else Color(0.16, 0.35, 0.94, 0.22))
+		plan.draw_arc(c, r, 0.0, TAU, 48, Color(1, 0.27, 0.27, 0.9) if flash else Color(0.31, 0.55, 1, 0.9), 2.0, true)
+	for u in unites:
+		var p := plan.vers_ecran(Vector2(u.x, u.z))
+		var rayon := 3.6 if plan.mini else 4.5
+		plan.draw_circle(p, rayon + 1.4, Color.WHITE)
+		plan.draw_circle(p, rayon, (Color("ff3b3b") if flash == (u.id % 2 == 0) else Color("3b6bff")) if u.lumieres else Color("1d3f8a"))
 
 
 func _exit_tree() -> void:
 	# l'affaire tient la police et la police tient l'affaire : on rompt le cycle
+	if affaire:
+		affaire.poursuite = null
 	affaire = null
 	infractions.constatee = Callable()
 	infractions.occupee = Callable()

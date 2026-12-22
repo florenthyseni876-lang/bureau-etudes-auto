@@ -4,7 +4,8 @@ extends PlansCaptures
 
 func plans() -> Dictionary:
 	return {"police_patrouille": [11.0 * 60, _plan_patrouille], "police_panneau": [11.0 * 60, _plan_panneau],
-		"police_controle": [21.5 * 60, _plan_controle], "police_dialogue": [15.0 * 60, _plan_dialogue]}
+		"police_controle": [21.5 * 60, _plan_controle], "police_dialogue": [15.0 * 60, _plan_dialogue],
+		"police_poursuite": [21.0 * 60, _plan_poursuite], "police_barrage": [16.0 * 60, _plan_barrage]}
 
 
 ## Une patrouille croise le joueur sur l'avenue.
@@ -64,4 +65,36 @@ func _plan_dialogue() -> void:
 	p.affaire.ajouter({"type": "feu"})
 	p.affaire.phase = "dialogue"
 	p.affaire._ouvrir_dialogue()
+	await _attendre(8)
+
+
+## Poursuite de nuit : étoiles, liseret, rétroviseur, police sur la mini-carte.
+func _plan_poursuite() -> void:
+	var p := jeu.get_node("Police") as Police
+	p.reinitialiser()
+	p.auto = false
+	jeu.voiture.placer(Vector3(40, 0, 3.2), PI * 0.5)
+	var u := p.nouvelle(Vector2(29, 3.2), PI * 0.5, "patrouille")
+	p.lancer_affaire(u, {"type": "feu"}, "temoin", {"niveau": 2})
+	p.affaire.poursuite.monter("la poursuite se prolonge")
+	var v := p.nouvelle(Vector2(18, 0.2), PI * 0.5, "patrouille")
+	p.affaire.engager(v)
+	for q: UnitePolice in [u, v]:
+		q.poser()
+	p.effets._t = 0.02
+	await _attendre(14)
+
+
+## Barrage : deux voitures en travers.
+func _plan_barrage() -> void:
+	await _a_pied()
+	var p := jeu.get_node("Police") as Police
+	p.reinitialiser()
+	p.auto = false
+	for k: Array in [[0.0, -0.2], [4.8, 0.25]]:
+		var u := p.nouvelle(Vector2(60.0, 3.2 - k[0]), PI + k[1], "barrage")
+		u.lumieres = true
+	jeu.pieton.placer(Vector3(48.0, 0, 3.0), PI * 0.5)
+	jeu.pieton.regarder(Vector3(60.0, 0.8, 1.0))
+	p.effets._t = 0.02
 	await _attendre(8)
