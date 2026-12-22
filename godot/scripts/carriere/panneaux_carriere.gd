@@ -165,6 +165,9 @@ static func _comptoir_coin(car: Carriere, p: Panneau, ct: Container, rouvrir: Ca
 			[["Compte du garage", func() -> void:
 				p.fermer()
 				compte_garage(car, "garage1")],
+			["Mon garage", func() -> void:
+				p.fermer()
+				PanneauxPatron.ouvrir(car, "garage1")],
 			["Travailler dans mon garage", func() -> void:
 				car.travailler_au_coin()
 				Interface.notifier("Vous travaillez de nouveau dans votre garage.", "bien")
@@ -199,6 +202,9 @@ static func _comptoir_coin(car: Carriere, p: Panneau, ct: Container, rouvrir: Ca
 		boutons.append(["Compte du garage", func() -> void:
 			p.fermer()
 			compte_garage(car, "garage1")])
+		boutons.append(["Mon garage", func() -> void:
+			p.fermer()
+			PanneauxPatron.ouvrir(car, "garage1")])
 		boutons.append(["Revendre le fonds (%s)" % _e(float(own.prix) * 0.6), func() -> void:
 			car.revendre_garage()
 			rouvrir.call()])

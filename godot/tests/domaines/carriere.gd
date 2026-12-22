@@ -5,8 +5,10 @@ extends SuiteTests
 ## entretien d'embauche chez Ventoux, reprise du Garage du Coin et cumul avec un emploi ailleurs, diplôme, sauvegarde.
 
 const REFERENCES := "res://tests/domaines/carriere_references.json"
+const REFERENCES_PATRON := "res://tests/domaines/patron_references.json"
 
 var _refs := {}
+var _refs_patron := {}
 
 
 func tests() -> Array:
@@ -19,6 +21,8 @@ func tests() -> Array:
 		["Entretien d'embauche chez Ventoux (QCM), clients du nouveau garage", _test_ventoux],
 		["Reprise du Garage du Coin, compte du garage, cumul avec un emploi ailleurs", _test_patron],
 		["Centre de formation : CAP par examen, stage ; sauvegarde de la carrière", _test_ecole],
+		["Réglages du patron : prix, affluence, exigence, travaux acceptés, réputation = web", _test_reglages_patron],
+		["Mon garage en jeu : clients aux prix du patron, réserve agrandie, réapprovisionnement, bilan, contrat", _test_mon_garage],
 	]
 
 
@@ -318,3 +322,154 @@ func _test_ecole() -> Array:
 	var ok := cap_ok and ouvert and rate and diplome and stage and relu
 	return [ok, "CAP : inscription 600 € (%s), examen ouvert après 2 jours (%s), raté → demain (%s), réussi → diplôme, réputation 10 → %s (%s) ; stage moteur +120 points (%s) ; carrière relue : %s" % [
 		cap_ok, ouvert, rate, String.num(rep_finale, 0), diplome, stage, relu]]
+
+
+## Famille de travaux d'un ordre (modèle de travaux aux mêmes pièces, sinon panne).
+static func _famille_ordre(o: Dictionary) -> String:
+	if o.type == "symptome":
+		return "pannes"
+	for t: Array in Catalogues.modeles_travaux():
+		if t[2] == o.ordre:
+			return Patron.famille(t)
+	return "?" + str(o.ordre)
+
+
+## Patron du Garage du Coin (sans passer par le comptoir), réglages remis à neuf.
+func _devenir_patron() -> Carriere:
+	var car := _car()
+	car.c.coin = true
+	car.embaucher("patron")
+	car.patron.lire({})
+	car.c.pat = car.patron.etat
+	return car
+
+
+## Mêmes manipulations que patron_references.js, mêmes valeurs mesurées (js/66 MWPAT).
+func _test_reglages_patron() -> Array:
+	if _refs_patron.is_empty():
+		_refs_patron = JSON.parse_string(FileAccess.get_file_as_string(REFERENCES_PATRON))
+	var pa := _devenir_patron().patron
+	var z := "garage1"
+	var ecarts: Array[String] = []
+	var cas: Array = _refs_patron.cas
+	var compteur := [0]   # les lambdas capturent les variables locales par valeur
+	var mesure := func(quoi: String) -> void:
+		var r: Dictionary = cas[compteur[0]]
+		var m := {"taux": pa.taux(z), "marge": pa.marge(z), "indice": pa.indice(z), "flux": pa.flux(z), "exigence": pa.exigence(z),
+			"part": pa.part(z), "rep": pa.reputation(z), "etoiles": pa.etoiles(z)}
+		for k: String in m:
+			if not _egal(float(m[k]), float(r[k])):
+				ecarts.append("%s · %s : %s au lieu de %s" % [quoi, k, m[k], r[k]])
+		compteur[0] += 1
+	mesure.call("prix habituels")
+	pa.fixer_prix(z, 80, 1.5)
+	mesure.call("taux 80")
+	pa.fixer_prix(z, 40, 1.1)
+	mesure.call("taux 40")
+	pa.fixer_prix(z, 500, 3)
+	mesure.call("bornes hautes")
+	pa.G(z).rep = 80.0
+	mesure.call("réputation 80")
+	pa.G(z).rep = 30.0
+	pa.fixer_prix(z, 61, 1.45)
+	mesure.call("taux 61")
+	pa.fixer_prix(z, pa.taux_base(z), 1.3)
+	for k: String in ["rapide", "vidanges", "meca", "tout"]:
+		pa.preset(z, k)
+		mesure.call("préréglage " + k)
+	pa.basculer(z, "pannes")
+	pa.basculer(z, "freins")
+	mesure.call("sans pannes ni freinage")
+	pa.preset(z, "tout")
+	pa.G(z).bonus = 0.1
+	pa.G(z).contrat = {"statut": "encours", "faits": 0, "obj": 28}
+	mesure.call("bonus et contrat")
+	pa.G(z).bonus = 0.0
+	pa.G(z).contrat = null
+	var fam: Dictionary = _refs_patron.familles
+	for t: Array in Catalogues.modeles_travaux():
+		if Patron.famille(t) != str(fam.get(str(t[0]), "?")):
+			ecarts.append("famille de %s : %s au lieu de %s" % [t[0], Patron.famille(t), fam.get(str(t[0]))])
+	for r: Dictionary in _refs_patron.etoiles:
+		pa.G(z).rep = float(r.rep)
+		if pa.etoiles(z) != int(r.etoiles):
+			ecarts.append("étoiles à %s : %d au lieu de %d" % [r.rep, pa.etoiles(z), int(r.etoiles)])
+	pa.G(z).rep = 30.0
+	for r: Dictionary in _refs_patron.rendues:
+		pa.rendue({"zone": z, "note": int(r.note), "garantie": int(r.garantie) == 1, "facture": 100.0})
+		if not _egal(pa.reputation(z), float(r.rep)):
+			ecarts.append("réputation après une note %d : %s au lieu de %s" % [int(r.note), pa.reputation(z), r.rep])
+	return [ecarts.is_empty() and compteur[0] == cas.size(), "%d cas de prix et de travaux, %d familles, %d étoiles, %d voitures rendues ; écarts : %s" % [
+		cas.size(), fam.size(), (_refs_patron.etoiles as Array).size(), (_refs_patron.rendues as Array).size(), ", ".join(ecarts) if not ecarts.is_empty() else "aucun"]]
+
+
+## En jeu : les clients du garage à soi arrivent aux prix du patron et ne demandent que les travaux acceptés ; la réserve
+## s'agrandit sur le compte du garage ; le réapprovisionnement commande ce qui manque ; le bilan relève recettes et charges ;
+## un contrat de flotte proposé s'accepte et se réussit ; le panneau « Mon garage » répond.
+func _test_mon_garage() -> Array:
+	var car := _devenir_patron()
+	var pa := car.patron
+	var a := jeu.atelier
+	var z := "garage1"
+	var s := car.societe(z)
+	Societe.op(s, 4000.0, "Apport en compte courant", "cap")
+	pa.fixer_prix(z, 80, 1.5)
+	pa.preset(z, "vidanges")
+	a.stats.rendues = 5
+	var familles := {}
+	var prix_ok := true
+	for k in 6:
+		var o := a.faire_venir_client(true, {}, z)
+		if o.is_empty():
+			continue
+		familles[_famille_ordre(o)] = true
+		prix_ok = prix_ok and _egal(float(o.taux), 80.0) and _egal(float(o.pm), 1.5) and _egal(float(o.nm), pa.exigence(z))
+		a.ordres.erase(o)
+		a._faire_partir(o)
+	var seulement_vidanges: bool = familles.keys() == ["vidange"]
+	# réserve : 900 € sur le compte, +40 places
+	var cap0 := a.stock.capacite(z)
+	var r := pa.agrandir(z)
+	var agrandi: bool = r.ok and a.stock.capacite(z) == cap0 + 40 and _egal(float(s.compte), 3100.0)
+	# réapprovisionnement : une pièce suivie vidée est commandée sur le compte du garage
+	for id: String in ["huile", "filtre_huile"]:
+		while a.stock.qte(z, id) > 0:
+			a.stock.prendre(z, id)
+	pa.G(z).auto.ids = {"huile": [1, 3], "filtre_huile": [2, 4]}
+	pa.G(z).auto.on = true
+	var compte1 := float(s.compte)
+	Partie.minute = 19.0 * 60.0 + 1.0
+	pa.surveiller_heure()
+	var reappro: bool = a.stock.en_commande(z, "huile") == 3 and a.stock.en_commande(z, "filtre_huile") == 4 and float(s.compte) < compte1
+	# bilan de la semaine : recettes et charges du compte
+	Societe.op(s, 300.0, "Voiture rendue : test", "ca")
+	var b := pa.bord(z, "sem")
+	var bilan: bool = _egal(float(b.ch.get("pieces", 0.0)), compte1 - (float(s.compte) - 300.0)) and _egal(float(b.ch.batiment if b.ch.has("batiment") else 0.0), 0.0) and float(b.ch.get("autres", 0.0)) >= 900.0 and _egal(float(b.ca), 300.0)
+	# contrat de flotte : une équipe d'un salarié, 35 de réputation
+	pa.effectif = func(_zid: String) -> int: return 1
+	pa.G(z).rep = 40.0
+	pa.proposer(z)
+	var c: Dictionary = pa.G(z).get("contrat", {})
+	var propose: bool = c.get("statut") == "propose" and int(c.obj) == 28 and _egal(float(c.prime), 700.0)
+	pa.accepter(z)
+	for k in 28:
+		pa.rendue({"zone": z, "note": 4, "facture": 90.0}, "e1")
+	var compte2 := float(s.compte)
+	Partie.jour += 7
+	pa.fin_contrat(z)
+	var reussi: bool = c.get("issue") == "reussi" and _egal(float(s.compte) - compte2, 700.0)
+	pa.verifier_objectifs(z)
+	var obj: Dictionary = pa.G(z).get("obj", {})
+	var objectifs: bool = obj.has("premier") and obj.has("reserve") and obj.has("v25")
+	pa.effectif = Callable()
+	# panneau : quatre onglets, un clic sur « Taux + 5 € »
+	PanneauxPatron.ouvrir(car, z, 2)
+	await _images(2)
+	var t0 := pa.taux(z)
+	var clic: bool = _panneau().appuyer("Taux − 5 €")
+	await _images(2)
+	var panneau: bool = clic and _egal(pa.taux(z), t0 - 5.0) and _panneau() != null and _panneau().onglet_courant() == 2
+	Interface.fermer_tout()
+	var ok: bool = prix_ok and seulement_vidanges and agrandi and reappro and bilan and propose and reussi and objectifs and panneau
+	return [ok, "clients aux prix du patron (80 €/h, marge 1,5, note −%s) : %s ; vidanges seulement : %s (%s) ; réserve +40 places pour 900 € : %s ; commande de 19 h : %s ; bilan (pièces, agrandissement, recette) : %s ; contrat proposé (28 voitures, 700 €) : %s, réussi : %s ; objectifs atteints : %s ; panneau : %s" % [
+		pa.exigence(z), prix_ok, seulement_vidanges, familles.keys(), agrandi, reappro, bilan, propose, reussi, obj.keys(), panneau]]
