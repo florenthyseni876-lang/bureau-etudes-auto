@@ -33,6 +33,12 @@ func _init(p_racine: Node3D, graine: int) -> void:
 	racine.add_child(fixe)
 
 
+## Construction abandonnée (partie fermée entre deux tranches) : le bloc de collisions n'est encore dans aucune scène.
+func _notification(quoi: int) -> void:
+	if quoi == NOTIFICATION_PREDELETE and is_instance_valid(corps) and corps.get_parent() == null:
+		corps.free()
+
+
 func collision(p: Vector3, taille: Vector3, rot_y: float = 0.0) -> void:
 	var f := CollisionShape3D.new()
 	var b := BoxShape3D.new()

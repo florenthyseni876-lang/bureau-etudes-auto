@@ -53,10 +53,7 @@ var _bp2 := 0.0
 
 
 func _ready() -> void:
-	var gen := AudioStreamGenerator.new()
-	gen.mix_rate = FREQ
-	gen.buffer_length = 0.12
-	stream = gen
+	stream = FluxGenere.obtenir(FREQ, 0.12)
 	unit_size = 8.0
 	max_db = 3.0
 	volume_db = -4.0

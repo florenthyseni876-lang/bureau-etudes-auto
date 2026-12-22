@@ -482,6 +482,7 @@ func _test_vidange() -> Array:
 ## Plaquettes avant d'une Peugeot 208 entièrement par les panneaux (menus de js/41) : facture et paie de la référence web.
 func _test_plaquettes() -> Array:
 	var a := jeu.atelier
+	a.familles_gestes.erase(GestesFreins)   # ce scénario fait les plaquettes aux boutons du panneau (sans les gestes du lot 4b)
 	var g := jeu.garage
 	var j: Array[String] = []
 	a.stats.rendues = 5

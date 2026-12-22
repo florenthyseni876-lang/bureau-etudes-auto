@@ -88,6 +88,7 @@ Nom `"domaine:quoi"`, données dans un dictionnaire. Chaque domaine documente le
 | `carriere:diplome` | `id` | carriere/carriere.gd |
 | `carriere:paie` | `montant` | carriere/carriere.gd (paie à la semaine) |
 | `carriere:operation` | `zone`, `dx`, `motif`, `cat` | carriere/societe.gd (mouvement du compte d'un garage) |
+| `atelier:voiture_equipe` | job (comme `atelier:voiture_rendue`, plus `staff`, `emp`) | atelier/atelier.gd (voiture rendue par un salarié) |
 | `monde:entre_zone` / `monde:quitte_zone` | `zone` (id de Monde) | monde/acces_monde.gd |
 | `carte:repere` | `cible` (id de zone, Vector2/Vector3 ou null), `etiquette` | carte/carte.gd |
 
@@ -129,6 +130,15 @@ Patron (js/66, `car.patron`, classe `Patron`, état dans la section carrière) :
 `proposer / accepter / refuser / fin_contrat` (flotte), `bord(zone, periode)` et `recap` (js/65), `effectif` (crochet des
 employés). L'atelier lit `Atelier.reglages_patron(zone)` → `{taux, pm, nm, flux, accepte, famille}` pour les clients qui
 arrivent. Panneau : `PanneauxPatron.ouvrir(car, zone, onglet)` (« Mon garage », bouton du comptoir).
+Employés (js/60, `car.employes`, classe `Employes`, règles `ReglesEmployes`, état dans la section carrière) : `publier`,
+`arrivees(zone, force)` (CV du matin), `convoquer`, `embaucher(zone, cv, salaire)`, `licencier`, `former` (1 200 €, 2 jours,
++1), `augmenter`, `jour_suivant(d)` (salaires +45 % le 7e jour, humeur, démissions, maladies), `minute()` (salariés au
+travail, clients de l'équipe, rendez-vous), `animer()` (personnages en bleu de travail), `rnd` (hasard injectable : mêmes CV
+que le web avec la même suite). Entretien : `Entretien.ouvrir(eq, zone, rdv)`, `choisir(i)`, `conclure(dec)`. L'atelier
+offre `client_equipe(zone, options, equipe)`, `rendre_equipe(o, emp)` (événement `atelier:voiture_equipe`, encaissé par la
+carrière sur le compte du garage), `retirer_equipe`, `pont_equipe_lever`, `ponts_libres`, et les crochets `bureau(zone)` /
+`garage_a_soi(zone)` (ordinateur du bureau → `PanneauxEmployes.bureau`). Les voitures de l'équipe (`ordre.staff`) ne sont
+ni enregistrées ni montrées dans la fiche du joueur.
 
 Panneaux : `PanneauxAtelier.comptoir / point / rendre / voiture_rendue / etagere / etabli / ordinateur / carnet / auto / auto_garage`,
 `GuideAtelier.ouvrir`. Points d'interaction : `atelier:<garage>:comptoir|etagere|etabli|ordinateur`,
@@ -193,7 +203,8 @@ identiques à `donnees/performances_web.json`, vérifié par le test « Recette 
 | `Voiture.PANNES` | catalogue des pannes ci-dessus |
 | `gmp.manuel`, `gmp.demander(±1)` | boîte séquentielle (option `Reglages.boite_manuelle`, actions `rapport_plus` Maj/RB, `rapport_moins` Ctrl/LB) ; rétrogradage refusé au-delà de la zone rouge |
 | `PhysiqueVoiture.choc_deux_voitures(a, b, n, ra, rb)` | choc entre voitures : masses, inerties de lacet, quantité de mouvement conservée ; événement `conduite:choc` |
-| `modules/circulation.gd`, `scripts/circulation/` | lot 6 : voitures de la ville et piétons (`Circulation` : `stats()`, `imposer_densite`, `poser_voiture`, `poser_pieton`, `regler_graine`, `feux`) ; événement `circulation:choc` |
+| `modules/circulation.gd`, `scripts/circulation/` | lot 6 : voitures de la ville et piétons (`Circulation` : `stats()`, `imposer_densite`, `poser_voiture`, `poser_pieton`, `regler_graine`, `feux`) ; événement `circulation:choc` ; passants : un maillage (`MaillagePieton`) habillé et animé par `pieton.gdshader`, un appel de rendu |
+| `modules/police.gd`, `scripts/police/` | lot 12 (étape a) : `RoutesPolice` (graphe des voies, A*, barrages ; `ajouter_voies` pour les régions), `Police` (`etape`, `unites`, `voit`, `temoin`, `voulues`, `nouvelle`, `region_en`), `UnitePolice` ; événement `police:choc` ; obstacles pour la circulation : `Circulation.supplement`. Référence web de la présence : `outils/mesurer_police_web.js` |
 | `modules/conduite.gd` | traces de pneus (`TracesPneus`, js/40s) et lignes de vitesse / vignettage (`LignesVitesse`, js/40v) |
 | `CameraJeu.VUES`, `vue_suivante()` | poursuite vivante (champ 64→84°, recul, glisse, tremblement, secousse de choc), capot, intérieur (C) |
 | `Habitacle` (`vehicule/habitacle.gd`) | habitacle détaillé, compteurs gradués selon la fiche, `regler_eclairage` (allumé par la caméra en vue intérieure) |
@@ -293,6 +304,13 @@ deux actions de contextes disjoints peuvent partager une touche ; `Reglages.conf
 Une nouvelle **action de commande** (touche) s'ajoute dans `Reglages.ACTIONS` : c'est un ajout d'une ligne au noyau,
 à demander dans le rapport du lot.
 
+## Variables statiques
+
+Une partie peut être recommencée sans relancer le moteur : aucun nœud ni `Callable` de la partie ne doit rester dans une
+variable statique. Les caches statiques gardent des ressources (`ArrayMesh`, `PackedScene`, textures) ou des valeurs ;
+un registre de nœuds se vide dans `_exit_tree` (`Garage.par_zone`, `Carte.instance`, `AccesMonde`, `Qcm.courant`).
+Le test noyau « Recommencer la partie 5 fois » le vérifie : y ajouter tout nouveau registre statique.
+
 ## Tests et captures
 
 - **Ajouter un test** : créer ou compléter `tests/domaines/<domaine>.gd` (`extends SuiteTests`, fonction `tests()` qui
@@ -303,6 +321,8 @@ Une nouvelle **action de commande** (touche) s'ajoute dans `Reglages.ACTIONS` : 
   en parallèle). Quelques domaines : `tests.sh atelier carriere` ; un seul test : `… res://tests/lancer.tscn -- atelier:2`.
   Un plantage du moteur, même à la fermeture, fait échouer le domaine.
 - **Variables statiques** : jamais de `Callable` ni de nœud gardés après la partie (les vider dans `_exit_tree`).
+- **Sons calculés en direct** : toujours `FluxGenere.obtenir(freq, duree)`, jamais `AudioStreamGenerator.new()` (sinon le fil audio peut
+  boucler sans fin et le jeu ne se ferme plus : défaut de Godot, expliqué dans `scripts/son/flux_genere.gd`).
 - **Ajouter une capture** : `tests/plans/<domaine>.gd` (`extends PlansCaptures`, `plans()` → `{"nom": [minute, _plan_x]}`),
   puis `godot/outils/captures.sh nom` (Xvfb ; `RESOLUTION=3840x2160`, `RENDU=gl_compatibility`, `CLAVIER=qwerty` au besoin).
 - Le workflow GitHub `prototype-godot.yml` lance **tous** les tests avant d'exporter : un test rouge bloque les exports.

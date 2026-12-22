@@ -20,6 +20,7 @@ static var _portes := {}     ## id de zone → Callable(zone: Dictionary), vidé
 var jeu: Jeu
 var zone_courante := ""
 var _minuterie := 0.0
+var _ponts_branches := {}       ## garages dont les ponts ont leur commande
 
 
 ## Remplace l'action de la porte d'un lieu (js/40 : MW.setDoor) ; une fonction vide rétablit le panneau par défaut.
@@ -28,9 +29,6 @@ static func definir_porte(id: String, fonction: Callable) -> void:
 		_portes[id] = fonction
 	else:
 		_portes.erase(id)
-
-
-var _ponts_branches := {}       ## garages dont les ponts ont leur commande
 
 
 func _ready() -> void:

@@ -8,15 +8,38 @@
 # Résultats : console et godot/tests/resultats.txt.
 cd "$(dirname "$0")/.."
 DOSSIER="$(mktemp -d)"
-DOMAINES_MESURES="circulation"
+DOMAINES_MESURES="circulation regions"
 export DOSSIER LIMITE="${LIMITE_TESTS:-600}"
+
+# Lance un domaine ; code 200 si le moteur est toujours là 30 s après le bilan (arrêt bloqué) : sa pile est dans le journal.
+lancer_domaine() {
+	local journal="$DOSSIER/$1.txt" depuis_bilan=0 debut=$SECONDS pid
+	XDG_DATA_HOME="$DOSSIER/donnees_$1" outils/godot.sh --headless --path . --fixed-fps 60 \
+		--audio-driver Dummy res://tests/lancer.tscn -- "$1" > "$journal" 2>&1 &
+	pid=$!
+	while kill -0 "$pid" 2>/dev/null; do
+		sleep 1
+		grep -qaE '^[0-9]+ test\(s\)' "$journal" && depuis_bilan=$((depuis_bilan + 1))
+		if [ $depuis_bilan -ge 30 ]; then
+			for t in /proc/"$pid"/task/*; do echo "fil $(cat "$t/comm") : $(cat "$t/wchan" 2>/dev/null)"; done >> "$journal"
+			command -v gdb >/dev/null && gdb -q -batch -p "$pid" -ex "thread apply all bt 25" >> "$journal" 2>&1
+			kill -SEGV "$pid"; sleep 3; kill -9 "$pid" 2>/dev/null   # SEGV : Godot écrit sa pile, scripts compris
+			return 200
+		fi
+		if [ $((SECONDS - debut)) -ge "$LIMITE" ]; then kill -9 "$pid"; return 124; fi
+	done
+	wait "$pid"
+}
 
 tester_domaine() {
 	local journal="$DOSSIER/$1.txt" debut=$SECONDS code bilan
 	mkdir -p "$DOSSIER/donnees_$1"
-	XDG_DATA_HOME="$DOSSIER/donnees_$1" timeout "$LIMITE" outils/godot.sh --headless --path . --fixed-fps 60 \
-		--audio-driver Dummy res://tests/lancer.tscn -- "$1" > "$journal" 2>&1
-	code=$?
+	lancer_domaine "$1"; code=$?
+	if [ "$code" = 200 ]; then
+		cp "$journal" "tests/arret_bloque_$1.txt"
+		echo "AVERTISSEMENT $1 : le moteur ne s'est pas arrêté après le bilan (pile dans tests/arret_bloque_$1.txt), domaine refait"
+		lancer_domaine "$1"; code=$?
+	fi
 	bilan="$(grep -aE '^[0-9]+ test\(s\)' "$journal")"
 	if [ "$code" = 0 ] && [[ "$bilan" =~ ^[1-9][0-9]*\ test\(s\),\ 0\ échec ]]; then
 		echo "$1 : $bilan, $((SECONDS - debut)) s"
@@ -26,7 +49,7 @@ tester_domaine() {
 		echo "ÉCHEC $1 : ${bilan:-aucun bilan}, code du moteur $code"
 	fi
 }
-export -f tester_domaine
+export -f lancer_domaine tester_domaine
 
 timeout 180 outils/godot.sh --headless --path . --import >/dev/null 2>&1 || true
 echo "── Physique seule (fiche technique) ──"
@@ -47,7 +70,7 @@ for d in "${DOMAINES[@]}"; do grep -aE "^(OK|ÉCHEC)|SCRIPT ERROR|Parse Error" "
 echo "── Bilan par domaine ──"
 sort "$DOSSIER/bilans" | tee -a tests/resultats.txt
 TOTAL="$(grep -ahoE '^[0-9]+ test' "$DOSSIER"/*.txt | awk '{n += $1} END {print n + 0}')"
-if [ "$(wc -l < "$DOSSIER/bilans")" = "${#DOMAINES[@]}" ] && ! grep -q "^ÉCHEC" "$DOSSIER/bilans"; then
+if [ "$(grep -vc "^AVERTISSEMENT" "$DOSSIER/bilans")" = "${#DOMAINES[@]}" ] && ! grep -q "^ÉCHEC" "$DOSSIER/bilans"; then
 	echo "$TOTAL test(s), 0 échec(s)" | tee -a tests/resultats.txt
 	rm -rf "$DOSSIER"
 	exit 0

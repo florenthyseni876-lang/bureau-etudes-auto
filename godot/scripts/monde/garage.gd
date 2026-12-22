@@ -80,6 +80,12 @@ func _souffler() -> void:
 		await Regions.instance.tranche()
 
 
+## Fin de partie : le registre des garages ne garde pas un garage libéré.
+func _exit_tree() -> void:
+	if par_zone.get(zone_id) == self:
+		par_zone.erase(zone_id)
+
+
 func _ready() -> void:
 	zone = Monde.zone(zone_id)
 	if zone.is_empty():
@@ -133,12 +139,6 @@ func _ready() -> void:
 	_regler_ombres_interieur(false)
 	construit = true
 	fini.emit()
-
-
-## Aucun nœud ne reste en variable statique après la partie.
-func _exit_tree() -> void:
-	if par_zone.get(zone_id) == self:
-		par_zone.erase(zone_id)
 
 
 # ═══════════ Repère ═══════════
