@@ -97,7 +97,7 @@ static func zones() -> Array[Dictionary]:
 			_zones.append(z)
 			_par_id[z.id] = z
 		# lieux des régions (js/45r* : MW.addZone)
-		for d: Dictionary in RegionPins.ZONES + RegionPort.ZONES + RegionValcombe.ZONES + EquipementsAutoroute.ZONES:
+		for d: Dictionary in RegionPins.ZONES + RegionPort.ZONES + RegionValcombe.ZONES + RegionMontagne.ZONES + EquipementsAutoroute.ZONES:
 			var z := _fabriquer(d)
 			z.region = String(d.region)
 			_zones.append(z)

@@ -184,6 +184,10 @@ Panneaux : `PanneauxAtelier.comptoir / point / rendre / voiture_rendue / etagere
 Gestes du lot 4b (`scripts/atelier/gestes/`, module `gestes`) : `GestesFreins` (roues, freins, pneus : `freins:<ordre>:ecrou:<coin>:<n>|roue:<coin>|pneu:<coin>|vis_et|etrier|plaquettes|piston|vis_br|disque|tambour|machoires:<coin>…|pedale`)
 et `GestesPieces` (filtres, batterie, alternateur, démarreur, injecteurs, distribution, embrayage, sonde lambda, ampoules,
 essuie-glaces, bougies, courroie d'accessoires : `pieces:<ordre>:fix:<pièce>:<n>|cv:<pièce>|piece:<pièce>|bougie:<n>|courroie:courroie|courroie:tendeur`).
+Vue rapprochée (js/46z, 46m) : `VueAtelier.entrer(jeu, interactif)` (clic droit ou croix haut devant une pièce), panneau de
+l'Interface ; `zones()`, `aller(zone)`, `entrees(cible)`, `lancer(cible, en_serie)`, `occupe()`, `quitter()`. Les séries comparent
+le nom sans numéro final (`freins:<ordre>:ecrou:0:`) et le libellé sans chiffres : garder cette forme pour de nouveaux points.
+Pièces séparées sur la voiture en réparation : `Carrosserie.separer_baie()` / `reunir_baie()`, `separer_chassis(ids)` / `reunir_chassis()`.
 Ancres de la baie utilisées : `coils` (tableau, un par cylindre), `gearbox`, `bellhousing`, `starter`, `timing`, `inj`, `belt`, `tens`, `lambda`.
 
 ### Monde (`Monde`, `Ville`, `Garage`, `AccesMonde`) — lot 2
@@ -221,6 +225,9 @@ Ancres de la baie utilisées : `coils` (tableau, un par cylindre), `gearbox`, `b
 - Une région = un fichier `region_<nom>.gd` : `ZONES` (lieux, ajoutés à `Monde`), `routes(reseau)`, `enregistrer(regions)`,
   `construire(unite, regions)`. Décor commun : `DecorRegion` ; chaussées : `RouteMaillage`.
 - `VoiesRegions.liste()` : files de circulation des régions et leurs raccords, au format de `RoutesPolice.ajouter_voies()`.
+- Événements : « monde:garage_construit », « monde:concession_construite » ({zone}) quand un lieu d'une région vient d'être bâti ;
+  « regions:peage » ({montant}).
+- `RegionMontagne.hauteur(x, z)` : relief de la Corniche (calculé dans un fil d'arrière-plan, données seules).
 - `Regions.sols` : surfaces en relief ([Rect2, hauteur]) lues par `hauteur_sol` (quai de Port-Neuf).
 - `Garage` et `Concession` : `progressif = true` avant l'ajout à la scène pour une construction étalée (signal `fini`).
 

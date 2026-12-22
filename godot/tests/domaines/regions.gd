@@ -8,13 +8,15 @@ func tests() -> Array:
 		["Réseau de la version web : autoroute, nationales, échangeurs", _test_reseau],
 		["Limitations et route sous la voiture", _test_limites],
 		["Les Pins construits à l'approche : garage, concessions, zones", _test_pins],
-		["Voies dégagées : autoroute, nationales, rues des régions", _test_voies],
+		["Voies dégagées sur toutes les routes des régions", _test_voies],
 		["Port-Neuf : quai, conteneurs, lieux, mer infranchissable", _test_port],
 		["Valcombe : village, garage, casse, occasions, champs", _test_valcombe],
 		["Péage de l'A1 et aire de repos de l'A2", _test_peage_aire],
+		["Corniche du Mistral : relief, routes à plat, garage, mer", _test_montagne],
 		["Voies de circulation des régions (police, trafic)", _test_voies_circulation],
 		["Ville → Les Pins à 130 km/h : pire image et mémoire", _test_passage],
 		["Autoroute A2 → Port-Neuf à 130 km/h : pire image et mémoire", _test_passage_port],
+		["Autoroute A4 → Corniche à 130 km/h : pire image et mémoire", _test_passage_montagne],
 	]
 
 
@@ -147,11 +149,11 @@ func _test_voies() -> Array:
 	var km := 0.0
 	# on avance par zones (la construction suit la caméra) : on prépare autour de chaque point, puis on sonde
 	for e in reg.reseau.troncons:
-		if not e.classe in ["autoroute", "nationale", "rue"]:
+		if e.classe == "bretelle":
 			continue
 		var c: Chemin = e.chemin
 		var voies: Array = Reseau.CLASSES[e.classe].voies
-		var marge := 10.0 if e.classe == "rue" else 45.0
+		var marge := 45.0 if e.classe in ["autoroute", "nationale"] else 10.0
 		var s0 := marge
 		var s1 := c.longueur - marge   # les bouts entrent dans les giratoires ou la ville (testés ailleurs)
 		var s := s0
@@ -185,6 +187,12 @@ func _test_passage() -> Array:
 
 func _test_passage_port() -> Array:
 	return await _passage(PackedVector2Array([Vector2(850.0, 434.35), Vector2(1450.0, 434.35), Vector2(1950.0, 431.8)]), "garage9")
+
+
+## Le relief est recalculé (fil d'arrière-plan) : c'est le premier passage d'un joueur qui est mesuré.
+func _test_passage_montagne() -> Array:
+	RegionMontagne._relief = {}
+	return await _passage(PackedVector2Array([Vector2(850.0, -350.0), Vector2(776.0, -900.0), Vector2(790.0, -1290.0)]), "garage11")
 
 
 func _passage(pts: PackedVector2Array, garage: String) -> Array:
@@ -436,3 +444,66 @@ func _test_peage_aire() -> Array:
 		s += 2.0
 	return [erreurs.is_empty(), "péage : %.2f € une fois, barrière levée à %.0f°, autres files fermées, passage sans argent accepté ; aire de repos : %.0f m d'entrée et de sortie dégagés%s" % [
 		paye, rad_to_deg(b[0]), trajet.longueur, "" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs)]]
+
+
+func _test_montagne() -> Array:
+	var reg := _regions()
+	RegionMontagne._relief = {}
+	var t0 := Time.get_ticks_msec()
+	await reg.preparer_autour(780.0, -1300.0, true)
+	await _images(4)
+	var duree := Time.get_ticks_msec() - t0
+	var erreurs: Array[String] = []
+	var g := Garage.de_zone("garage11")
+	if g == null or g.ponts.size() != 2:
+		erreurs.append("Garage du Col absent ou sans ses 2 ponts")
+	# les routes restent à plat, la montagne monte
+	var h_route := 0.0
+	for e in reg.reseau.troncons:
+		if not String(e.id).begins_with("MI_"):
+			continue
+		var ch: Chemin = e.chemin
+		for s in ch.stations(5.0):
+			for o: float in [-float(e.c.demi), 0.0, float(e.c.demi)]:
+				var p := ch.pos(s, o)
+				h_route = maxf(h_route, RegionMontagne.hauteur(p.x, p.y))
+	if h_route > 0.001:
+		erreurs.append("relief de %.2f m sur une route" % h_route)
+	var sommet := 0.0
+	for x in range(400, 1000, 10):
+		for z in range(-1700, -990, 10):
+			sommet = maxf(sommet, RegionMontagne.hauteur(x, z))
+	if sommet < 120.0 or sommet > 260.0:
+		erreurs.append("sommet à %.0f m" % sommet)
+	# partout où le sol dépasse 1,5 m, un obstacle ; la mer est fermée ; les portes sont dégagées
+	var espace := jeu.get_world_3d().direct_space_state
+	var point := PhysicsPointQueryParameters3D.new()
+	point.collision_mask = Outils3D.COUCHE_MURS
+	var creux := 0
+	var sondes := 0
+	for x in range(405, 1000, 30):
+		for z in range(-1695, -990, 30):
+			if minf(minf(RegionMontagne.hauteur(x - 5, z - 5), RegionMontagne.hauteur(x + 4.9, z - 5)), minf(RegionMontagne.hauteur(x - 5, z + 4.9), RegionMontagne.hauteur(x + 4.9, z + 4.9))) > 1.5:
+				sondes += 1
+				point.position = Vector3(x, 1.0, z)
+				if espace.intersect_point(point, 1).is_empty():
+					creux += 1
+	if creux > 0 or sondes < 50:
+		erreurs.append("%d cases hautes non solides sur %d" % [creux, sondes])
+	var fuites := 0
+	for z in range(-1735, -992, 9):
+		var q := PhysicsRayQueryParameters3D.create(Vector3(1002, 0.6, z), Vector3(1016, 0.6, z), Outils3D.COUCHE_MURS)
+		if espace.intersect_ray(q).is_empty():
+			fuites += 1
+	if fuites > 0:
+		erreurs.append("%d passages vers la mer" % fuites)
+	for id: String in ["garage11", "station_col", "loge9"]:
+		var zone := Monde.zone(id)
+		var p: Vector2 = zone.porte
+		var n: Vector2 = zone.n
+		var q := PhysicsRayQueryParameters3D.create(Vector3(p.x, 1.0, p.y), Vector3(p.x - n.x * 9.0, 1.0, p.y - n.y * 9.0), Outils3D.COUCHE_MURS)
+		var choc := espace.intersect_ray(q)
+		if not choc.is_empty():
+			erreurs.append("%s : porte gênée en (%.0f, %.0f)" % [id, choc.position.x, choc.position.z])
+	return [erreurs.is_empty(), "construit en %d ms, relief compris ; sommet à %.0f m, routes à %.2f m ; %d cases hautes sondées, toutes solides ; bord de mer fermé ; garage à 2 ponts%s" % [
+		duree, sommet, h_route, sondes, "" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs)]]
