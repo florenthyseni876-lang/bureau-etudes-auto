@@ -23,6 +23,8 @@ const PREMIER_CLIENT := 6.0          ## minutes avant le premier client d'une pa
 
 var jeu: Jeu
 var stock := StockAtelier.new()
+var occasion := OccasionPieces.new()   ## revente des pièces usagées (js/48)
+var _heure_marche := -1
 var inventaire := InventaireAtelier.new()
 var xp := {}                          ## compétence → points d'expérience (js/41 MW.S.xp)
 var reputation := 0.0                 ## 0 à 100 (js/41 MW.S.rep)
@@ -53,6 +55,11 @@ var reglages_patron: Callable
 ## vrai (sinon : commandes de pièces) ; `garage_a_soi.call(zone)` → bool.
 var bureau: Callable
 var garage_a_soi: Callable
+## Travail au noir dans la cour du studio (lot carrière, js/43) : `geste_noir.call(ordre, geste, piece, minutes)` à chaque
+## geste (bruit, temps en plus) ; `levage_noir.call(ordre)` → "" ou la raison qui empêche de lever (chandelles).
+var geste_noir: Callable
+var levage_noir: Callable
+var paie_noir: Callable   ## Callable(ordre, évaluation) → somme payée en liquide (js/43 payOf)
 
 var _gestes := {}                     ## ordre.id → Array de GestesTravail (une instance par famille)
 var _scene := {}                      ## ordre.id → {voiture, client, conducteur}
@@ -310,15 +317,19 @@ func ajouter_xp(comp: String, n: float) -> void:
 
 
 ## Le poste ET le niveau permettent-ils de poser cette pièce ? (js/42 MWC.canDo)
-func peut_faire(id: String) -> bool:
+func peut_faire(id: String, o: Dictionary = {}) -> bool:
 	var p := Catalogues.piece(id)
+	if o.has("noir"):   # noir : seul votre niveau compte, pas le poste
+		return niveau(str(p.comp)) >= int(p.niv)
 	return int(p.niv) <= int(employeur().get("niveauxAutorises", 3)) and niveau(str(p.comp)) >= int(p.niv)
 
 
 ## L'outil est-il disponible ? Les clés toujours ; l'atelier d'un grand garage prête les siens (js/41 outilOK).
-func outil_ok(k: String) -> bool:
+func outil_ok(k: String, o: Dictionary = {}) -> bool:
 	if inventaire.a_outil(k):
 		return true
+	if o.has("noir"):   # noir : vos propres outils
+		return false
 	var em := employeur()
 	return str(em.get("zone", "garage1")) != "garage1" and not em.get("net", false)
 
@@ -385,7 +396,7 @@ func pont_de(v: Voiture) -> PontElevateur:
 func leve(o: Dictionary) -> bool:
 	var v := voiture_de(o)
 	var p := pont_de(v)
-	return p != null and p.voiture == v and p.hauteur > PontElevateur.HAUT - 0.05
+	return p != null and p.voiture == v and p.hauteur > float(p.get_meta("haut", PontElevateur.HAUT)) - 0.05   # chandelles : moins haut
 
 
 func nom_voiture(o: Dictionary) -> String:
@@ -451,6 +462,49 @@ func faire_venir_client(instantane: bool = false, options: Dictionary = {}, zone
 	conducteur.demarrer(v, chemin.slice(1), cap)
 	conducteur.termine.connect(_client_descend.bind(ordre), CONNECT_ONE_SHOT)
 	Interface.notifier("%s arrive au %s avec sa %s : « %s »." % [ordre.client, g.nom, nom_voiture(ordre), demande(ordre)], "info")
+	return ordre
+
+
+# ═══════════ Clients au noir (js/41 makeCar avec o.noir, js/43 arrive) ═══════════
+
+## Un client au noir pose sa voiture sur un emplacement libre de la cour (sans comptoir : le travail commence tout de suite).
+## `noir` : {zone, mod: [marque, modèle, kind, id], color, client, taux, prix, req, service} ; `options` : {tpl} | {symp} | {travaux}.
+func client_noir(noir: Dictionary, options: Dictionary) -> Dictionary:
+	var zone := str(noir.get("zone", "cour"))
+	var g: GarageAtelier = garages.get(zone)
+	if g == null:
+		return {}
+	var libres := ponts_libres(zone).filter(func(i: int) -> bool: return i < int(noir.get("libres", g.ponts.size())))
+	if libres.is_empty():
+		return {}
+	var ctx := _contexte(zone)
+	ctx.employeur = {"id": "noir", "zone": zone, "niveauxAutorises": 10}
+	ctx.taux = float(noir.get("taux", Catalogues.taux_horaire("garage1")))
+	ctx.erase("pm")
+	ctx.erase("nm")
+	ctx.erase("accepte")
+	var o := options.duplicate()
+	o["rend"] = false
+	o["client"] = str(noir.get("client", "Un client"))
+	if noir.get("mod") is Array:
+		o["mdl"] = str(noir.mod[3])
+	var ordre := ReglesAtelier.creer_ordre(ctx, o, _rng)
+	if ordre.is_empty():
+		return {}
+	ordre["noir"] = noir.duplicate(true)
+	ordre["etat"] = "travail"
+	ordre["pont"] = int(libres[0])
+	if noir.has("color"):
+		ordre["couleur"] = int(noir.color)
+	ordres.append(ordre)
+	var p: PontElevateur = g.ponts[int(libres[0])]
+	var v := jeu.ajouter_voiture(Color.hex((int(ordre.couleur) << 8) | 0xff), p.global_position, p.global_rotation.y)
+	v.name = "VoitureNoir_" + str(ordre.id)
+	_modele(v, ordre)
+	_scene[ordre.id] = {"voiture": v, "client": null, "conducteur": null}
+	PointsAtelier.points_de_voiture(self, ordre, v)
+	_brancher_gestes(ordre)
+	Partie.emettre("atelier:client_arrive", {"ordre": ordre})
 	return ordre
 
 
@@ -775,22 +829,33 @@ func rendre(o: Dictionary = {}) -> Dictionary:
 		"facture": ev.facture, "pieces": ev.pieces, "mainOeuvre": ev.mainOeuvre, "main_oeuvre": ev.mainOeuvre, "note": ev.note,
 		"competences": ev.comp, "employeur": em.get("id"), "jour": Partie.jour, "zone": o.zone, "heure": Partie.heure_texte(),
 		"resolu": not ev.nonResolu, "lignes": ev.lignes, "remarques": ev.remarques, "taux": o.taux, "minutes": ev.minutes}
-	var paie_ := ReglesAtelier.paie(job, em)
-	var tip := ReglesAtelier.pourboire(int(ev.note), paie_)
+	var noir: Variant = o.get("noir")
+	if noir is Dictionary:   # noir : prix convenu en liquide, sans facture d'employeur ni remboursement de pièces (js/41 done)
+		job.noir = true
+		job.facture = float(noir.get("prix", 0.0))
+		job.mainOeuvre = 0.0
+		job.main_oeuvre = 0.0
+		job.pieces = 0.0
+		job.service = bool(noir.get("service", false))
+		job.employeur = "noir"
+	var paie_ := (float(paie_noir.call(o, ev)) if paie_noir.is_valid() else 0.0) if noir is Dictionary else ReglesAtelier.paie(job, em)
+	var tip := (maxf(2.0, ReglesAtelier.rond(paie_ * 0.1)) if int(ev.note) == 5 and paie_ > 0.0 else 0.0) if noir is Dictionary else ReglesAtelier.pourboire(int(ev.note), paie_)
 	var a_son_compte: bool = em.get("net", false)
-	var rembourse := 0.0 if a_son_compte else float(o.avance)
+	var rembourse := 0.0 if a_son_compte or noir is Dictionary else float(o.avance)
 	job["pay"] = ReglesAtelier.r2(paie_ + tip)
 	job["part"] = paie_
 	job["pourboire"] = tip
 	job["avance"] = rembourse
-	job["partPct"] = null if a_son_compte or float(em.get("part", 0.0)) <= 0.0 else int(ReglesAtelier.rond(float(em.part) * 100.0))
+	job["partPct"] = null if a_son_compte or noir is Dictionary or float(em.get("part", 0.0)) <= 0.0 else int(ReglesAtelier.rond(float(em.part) * 100.0))
 	var dr := ReglesAtelier.delta_reputation(int(ev.note))
 	reputation = clampf(ReglesAtelier.r2(reputation + dr), 0.0, 100.0)
 	job["rep"] = dr
 	for k: String in ev.comp:
 		ajouter_xp(k, float(ev.comp[k]))
 	var total := ReglesAtelier.r2(float(job.pay) + rembourse)
-	if total > 0.0:
+	if total > 0.0 and noir is Dictionary:
+		Partie.gagner(total, "Travail au noir (liquide) : %s" % nom_voiture(o))
+	elif total > 0.0:
 		mouvement(total, "Voiture rendue : %s" % nom_voiture(o))
 	stats.rendues = int(stats.rendues) + 1
 	stats.note = int(stats.note) + int(ev.note)
@@ -909,12 +974,17 @@ func _process(delta: float) -> void:
 
 ## Une minute de jeu (js/41 onMinute, js/59 tick) : livraisons, patience des clients, arrivées.
 func _minute() -> void:
+	var h := int(Partie.minute / 60.0)
+	if h != _heure_marche:
+		if _heure_marche >= 0:
+			occasion.heure_de_marche(reputation)   # js/48 : une heure de marché pour les annonces d'occasion
+		_heure_marche = h
 	for c: Dictionary in stock.livrer(t_abs()):
 		var t: Array = (c.items as Dictionary).keys().map(func(id: String) -> String: return "%d × %s" % [int(c.items[id]), str(Catalogues.piece(id).nom).to_lower()])
 		Interface.notifier("Livraison reçue à %s : %s." % [StockAtelier.nom_lieu(str(c.lieu)), ", ".join(t)], "bien")
 	var zone := zone_travail()
 	for o: Dictionary in ordres.duplicate():
-		if o.get("etat", "") == "depart" or o.get("etat", "") == "arrivee" or o.has("staff"):
+		if o.get("etat", "") == "depart" or o.get("etat", "") == "arrivee" or o.has("staff") or o.has("noir"):
 			continue
 		if t_ouvert() - float(o.ot0) > ReglesAtelier.ABANDON:
 			reputation = clampf(ReglesAtelier.r2(reputation - 2.0), 0.0, 100.0)
@@ -925,7 +995,7 @@ func _minute() -> void:
 	# (sans emploi, on peut encore finir les voitures présentes ; il n'en arrive plus de nouvelles)
 	var ze := zone_emploi()
 	for o: Dictionary in ordres.duplicate():
-		if ze != "" and o.get("etat", "") != "depart" and str(o.zone) != ze and not o.has("staff"):
+		if ze != "" and o.get("etat", "") != "depart" and str(o.zone) != ze and not o.has("staff") and not o.has("noir"):
 			_faire_partir(o)
 	if ze == "":
 		file.clear()
@@ -999,9 +1069,9 @@ func raison_geste(o: Dictionary, id: String) -> String:
 	if a != "":
 		return a
 	var p := Catalogues.piece(id)
-	if not peut_faire(id):
+	if not peut_faire(id, o):
 		return "Réservé aux mécaniciens plus expérimentés : %s niveau %d requis (vous : niveau %d)." % [ReglesAtelier.nom_competence(str(p.comp)).to_lower(), int(p.niv), niveau(str(p.comp))]
-	if not outil_ok(str(p.outil)):
+	if not outil_ok(str(p.outil), o):
 		return "Il vous faut : %s (en vente chez Pièces Auto Express)." % str(ReglesAtelier.outils_catalogue()[p.outil].nom).to_lower()
 	return ""
 
@@ -1015,7 +1085,14 @@ func basculer_capot(o: Dictionary) -> String:
 	else:
 		o.st.capot = 1
 	avancer_minutes(1)
+	_ng(o, "capot", "", 1)
 	return ""
+
+
+## Geste dans la cour du travail au noir : bruit pour la voisine, temps en plus (js/41 NG → js/43 geste).
+func _ng(o: Dictionary, k: String, id: String, m: float) -> void:
+	if o.has("noir") and geste_noir.is_valid():
+		geste_noir.call(o, k, id, m)
 
 
 func basculer_pont(o: Dictionary) -> String:
@@ -1031,12 +1108,18 @@ func basculer_pont(o: Dictionary) -> String:
 			return r
 		p.baisser()
 		avancer_minutes(2)
+		_ng(o, "baisser", "", 2)
 	else:
 		var r := p.raison_lever()
 		if r != "":
 			return r
+		if o.has("noir") and levage_noir.is_valid():
+			var rn := str(levage_noir.call(o))
+			if rn != "":
+				return rn
 		p.lever()
 		avancer_minutes(3)
+		_ng(o, "lever", "", 3)
 	return ""
 
 
@@ -1052,6 +1135,7 @@ func basculer_roues(o: Dictionary, ax: String) -> String:
 	else:
 		o.st[ax] = 1
 	avancer_minutes(8)
+	_ng(o, "roues", "", 8)
 	return ""
 
 
@@ -1060,6 +1144,7 @@ func inspecter(o: Dictionary, id: String) -> String:
 	if a != "":
 		return a
 	avancer_minutes(4)
+	_ng(o, "insp", id, 4)
 	if not o.insp.has(id):
 		o.insp[id] = 1
 		o.ni = int(o.ni) + 1
@@ -1076,7 +1161,9 @@ func demonter(o: Dictionary, id: String) -> String:
 		return r
 	if inventaire.plein():
 		return "Inventaire plein : jetez ou revendez des pièces usagées."
-	avancer_minutes(maxf(4.0, ReglesAtelier.rond(float(Catalogues.piece(id).mo) * 0.4)))
+	var m_dep := maxf(4.0, ReglesAtelier.rond(float(Catalogues.piece(id).mo) * 0.4))
+	avancer_minutes(m_dep)
+	_ng(o, "dep", id, m_dep)
 	deposer_usagee(o, id)
 	Interface.notifier("%s déposé(e) : rangé(e) dans l'inventaire%s." % [PiecesAuto.nom(str(o.mdl), id), " (le client veut la récupérer)" if o.get("rend", false) else ""], "info")
 	return ""
@@ -1092,7 +1179,9 @@ func monter(o: Dictionary, id: String) -> String:
 	if i < 0:
 		return "Il vous faut %s neuf(ve) : prenez-le à l'étagère ou achetez-le chez Pièces Auto Express." % PiecesAuto.nom(str(o.mdl), id).to_lower()
 	var it := inventaire.retirer(i)
-	avancer_minutes(maxf(4.0, ReglesAtelier.rond(float(Catalogues.piece(id).mo) * 0.6)))
+	var m_pose := maxf(4.0, ReglesAtelier.rond(float(Catalogues.piece(id).mo) * 0.6))
+	avancer_minutes(m_pose)
+	_ng(o, "pose", id, m_pose)
 	if str(it.get("src", "")) == "achat":
 		o.avance = ReglesAtelier.r2(float(o.avance) + float(it.get("paye", 0.0)))
 	var occasion: bool = it.k == "usagee"
@@ -1118,18 +1207,21 @@ func remettre_ancienne(o: Dictionary, id: String) -> String:
 	if i < 0:
 		return "L'ancienne pièce n'est plus dans votre inventaire."
 	inventaire.retirer(i)
-	avancer_minutes(maxf(3.0, ReglesAtelier.rond(float(Catalogues.piece(id).mo) * 0.3)))
+	var m_rem := maxf(3.0, ReglesAtelier.rond(float(Catalogues.piece(id).mo) * 0.3))
+	avancer_minutes(m_rem)
+	_ng(o, "rem", id, m_rem)
 	o.rem.erase(id)
 	return ""
 
 
 ## Valise de diagnostic (js/41 doValise, codesOf) : codes des pièces à capteur très usées et du coupable de la panne.
 func lire_valise(o: Dictionary) -> String:
-	if not outil_ok("valise"):
+	if not outil_ok("valise", o):
 		return "Il vous faut une valise de diagnostic (en vente chez Pièces Auto Express)."
 	if niveau("electricite") < 2:
 		return "Lire la valise demande de l'électronique : niveau 2 en électricité."
 	avancer_minutes(10)
+	_ng(o, "valise", "", 10)
 	var l := Diagnostic.codes(o)
 	o.codes = l if not l.is_empty() else ["Aucun défaut mémorisé."]
 	if not o.get("vu", false):
@@ -1395,7 +1487,7 @@ func ecrire() -> Dictionary:
 	var gestes := {}
 	for o: Dictionary in ordres:
 		var v := voiture_de(o)
-		if v == null or o.get("etat", "") == "depart" or o.has("staff"):
+		if v == null or o.get("etat", "") == "depart" or o.has("staff") or o.has("noir"):
 			continue
 		var p := pont_de(v)
 		scene[o.id] = {"x": v.physique.x, "z": v.physique.z, "ry": v.physique.ry, "pont": p.hauteur if p and p.voiture == v else -1.0}
@@ -1404,9 +1496,9 @@ func ecrire() -> Dictionary:
 			par_famille[(g.get_script() as GDScript).get_global_name()] = g.ecrire()
 		if not par_famille.is_empty():
 			gestes[o.id] = par_famille
-	return {"v": 2, "ordres": ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart" and not o.has("staff")).duplicate(true),
+	return {"v": 2, "ordres": ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart" and not o.has("staff") and not o.has("noir")).duplicate(true),
 		"file": file.duplicate(true), "seq": seq, "prochain": prochain.duplicate(), "stats": stats.duplicate(), "hist": hist.duplicate(true),
-		"xp": xp.duplicate(), "rep": reputation, "vidange_vue": vidange_vue, "inventaire": inventaire.ecrire(), "stock": stock.ecrire(),
+		"xp": xp.duplicate(), "rep": reputation, "vidange_vue": vidange_vue, "inventaire": inventaire.ecrire(), "stock": stock.ecrire(), "occ": occasion.ecrire(),
 		"scene": scene, "gestes": gestes}
 
 
@@ -1448,6 +1540,7 @@ func lire(d: Dictionary) -> void:
 	vidange_vue = bool(d.get("vidange_vue", false))
 	inventaire.lire(d.get("inventaire", {}))
 	stock.lire(d.get("stock", {}))
+	occasion.lire(d.get("occ"))
 	var scene: Dictionary = d.get("scene", {})
 	var gestes: Dictionary = d.get("gestes", {})
 	for o0: Dictionary in d.get("ordres", []):

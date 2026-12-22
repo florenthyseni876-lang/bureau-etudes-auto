@@ -113,6 +113,10 @@ arrondis que le web), pièces selon la voiture dans `PiecesAuto` (`nom`, `prix`,
 | `travail_auto(ordre, rendre)` | travail automatique (js/55) ; touches J (`travail_auto`) et H (`guide`) lues à pied par `modules/atelier.gd` |
 | `avancer_minutes(m)` | une action fait avancer l'horloge (js/40 `MW.addMin`) |
 
+Revente des pièces usagées (js/48, `OccasionPieces`, `atelier.occasion`, enregistrée avec l'atelier) : `ferraille(it)` selon la
+matière, `valeur_occasion(it)`, `mettre_en_vente`, `remettre_en_etat`, `heure_de_marche` (de 8 h à 20 h) ; onglet « Revendre » de
+l'établi ; événement `atelier:occasion_vendue {annonce, prix}`.
+
 Pannes (lot 4c, `scripts/atelier/pannes/`) : `Diagnostic.indices(ordre, situation)`, `codes(ordre)`, `inspection(ordre, piece)`,
 `moyens(ordre)` (inspection / valise / essai), `situations()` ; `jeu.atelier.essai` (`EssaiRoute` : l'essai commence quand
 le joueur conduit hors du garage une voiture confiée et remontée, et se termine quand il en descend).
@@ -146,6 +150,14 @@ Concessions (js/42d, `Concessions` statique, panneau `PanneauxConcession.ouvrir(
 Voiture du joueur (js/42 getCar/setCar) : `car.voiture_joueur()`, `changer_voiture(v)`, `acheter(offre, "cash"|"credit")`,
 `essayer(offre)` / `rendre_essai()`, `maj_parkings()` (occasions exposées sur `Concession.places_occasions`, sans
 physique) ; événement `carriere:voiture_achetee`. Tant qu'aucune voiture n'est achetée, la voiture du noyau reste telle quelle.
+Travail au noir (js/43, `scripts/carriere/noir/`, `car.noir`, classe `Noir`, état dans la section carrière) : jauge de la
+voisine (`gauge`, `mult`, `bruit`, `geste` branché sur `Atelier.geste_noir`), `demande(o)` / `accepter` / `refuser`,
+`minute()` (rendez-vous : `Atelier.client_noir` pose la voiture sur un emplacement de la cour), `paie` (`Atelier.paie_noir`,
+liquide), `rendue`, `denoncer` / `controle` / `mairie`, `heure_suivante`, `jour_suivant`, matériel, annonces, voisine,
+auto-entrepreneur. La cour (`CourNoir`) est déclarée à l'atelier comme garage « cour » sans comptoir, ses emplacements sont
+des `Chandelles` (sous-classe de `PontElevateur` : 45 cm, méta « haut » lue par `Atelier.leve`) ; `Atelier.levage_noir`
+exige le cric et les chandelles. Panneaux `PanneauxNoir` (touche N, porte de Pièces Auto Express : matériel du noir). Les
+voitures au noir ne sont pas enregistrées (comme celles de l'équipe).
 
 Panneaux : `PanneauxAtelier.comptoir / point / rendre / voiture_rendue / etagere / etabli / ordinateur / carnet / auto / auto_garage`,
 `GuideAtelier.ouvrir`. Points d'interaction : `atelier:<garage>:comptoir|etagere|etabli|ordinateur`,

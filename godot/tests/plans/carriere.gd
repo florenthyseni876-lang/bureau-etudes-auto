@@ -23,6 +23,9 @@ func plans() -> Dictionary:
 		"carriere_equipe": [10.0 * 60, _plan_equipe],
 		"carriere_concession": [15.0 * 60, _plan_concession],
 		"carriere_concession_parking": [15.0 * 60, _plan_concession_parking],
+		"carriere_noir_cour": [16.5 * 60, _plan_noir_cour],
+		"carriere_noir_panneau": [16.5 * 60, _plan_noir_panneau],
+		"carriere_noir_voisine": [16.5 * 60, _plan_noir_voisine],
 	}
 
 
@@ -258,3 +261,62 @@ func _plan_concession_parking() -> void:
 	jeu.pieton.placer(Vector3(p.x, 0, p.z), 0.0)
 	jeu.pieton.regarder(milieu + Vector3(0, 0.8, 0))
 	await _attendre(20)
+
+
+## La cour du studio : une voiture au noir sur chandelles, roues avant déposées, une flaque, la voisine agacée à sa fenêtre.
+func _noir_en_cours() -> Carriere:
+	Interface.fermer_tout()
+	var car := _car()
+	var no := car.noir
+	car.c.stats.paid = 2
+	no.debloque()
+	no.n.mat.chandelles = 1
+	no.n.mat.bache = 0
+	no.n.slots = 2
+	no.n.annonce = {"tier": 1, "fin": Partie.jour + 5}
+	no.n.flaques = [{"x": -46.2, "z": 41.6, "r": 0.6}]
+	jeu.atelier.xp = {"entretien": 450.0, "freinage": 220.0, "moteur": 160.0, "liaison": 160.0}
+	no.cour.maj()
+	return car
+
+
+func _plan_noir_cour() -> void:
+	var car := _noir_en_cours()
+	var no := car.noir
+	var a := jeu.atelier
+	Partie.temps_fige = true
+	var r := no.demande({"tpl": "plaq_av", "rdvIn": 0, "prix": 140, "mod": ["Renault", "Clio IV 1.5 dCi 90", "citadine", "clio4"]})
+	no.accepter(str(r.id))
+	no.minute()
+	var o := a.ordre_par_id(str(r.get("car", "")))
+	await _attendre(3)
+	if not o.is_empty():
+		a.basculer_pont(o)
+		for k in 200:
+			if a.leve(o):
+				break
+			await _attendre(1)
+		o.st.av = 1
+		o.st.capot = 1
+	no.fixer_gauge(72.0)
+	await _a_pied()
+	jeu.pieton.placer(Vector3(-50.5, 0, 46.5), 0.0)
+	jeu.pieton.regarder(Vector3(-36.0, 1.0, 38.5))
+	await _attendre(30)
+	Partie.temps_fige = false
+
+
+func _plan_noir_panneau() -> void:
+	var car := _noir_en_cours()
+	var no := car.noir
+	no.fixer_gauge(41.0)
+	for k in 2:
+		no.demande()
+	PanneauxNoir.ouvrir(car, 0)
+
+
+func _plan_noir_voisine() -> void:
+	var car := _noir_en_cours()
+	car.noir.fixer_gauge(66.0)
+	Partie.argent = 420.0
+	PanneauxNoir.voisine(car)

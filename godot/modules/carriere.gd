@@ -43,12 +43,28 @@ func brancher() -> void:
 		var cid := str(co.id)
 		AccesMonde.definir_porte(cid, func(_z: Dictionary) -> void: PanneauxConcession.ouvrir(car, cid))
 	car.maj_parkings.call_deferred(true)
+	# travail au noir (js/43) : la cour du studio, la voisine, le comptoir de Pièces Auto Express
+	var cour := CourNoir.new()
+	jeu.add_child(cour)
+	cour.construire(car.noir, jeu)
+	car.noir.cour = cour
+	a.geste_noir = car.noir.geste
+	a.levage_noir = car.noir.raison_levage
+	a.paie_noir = car.noir.paie
+	AccesMonde.definir_porte("pieces", func(_z: Dictionary) -> void: PanneauxNoir.magasin(car))
 
 
 ## La carrière de la partie (tests, autres domaines) : `jeu.get_meta("carriere")`.
+var _n_enfonce := false
+
+
 func _process(_delta: float) -> void:
 	if Interface.bloque_le_jeu() or jeu.mode != "pieton" or get_tree().paused:
 		return
 	# C à pied : « Ma carrière » (action « carriere », contexte à pied ; au volant, C change de vue)
 	if Input.is_action_just_pressed("carriere"):
 		PanneauxCarriere.carriere(jeu.get_meta("carriere"))
+	# N : travail au noir (js/43 ; action « noir » du noyau si elle existe, sinon la touche N)
+	if (InputMap.has_action("noir") and Input.is_action_just_pressed("noir")) or (not InputMap.has_action("noir") and Input.is_physical_key_pressed(KEY_N) and not _n_enfonce):
+		PanneauxNoir.ouvrir(jeu.get_meta("carriere"))
+	_n_enfonce = Input.is_physical_key_pressed(KEY_N)

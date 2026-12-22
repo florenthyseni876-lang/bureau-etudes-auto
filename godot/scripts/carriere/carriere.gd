@@ -17,12 +17,13 @@ var jeu: Jeu
 var c := {}            ## état enregistré (js/42 newC)
 var patron: Patron     ## réglages et vie du patron de ses garages (js/66), état dans c.pat
 var employes: Employes ## salariés de ses garages (js/60), état dans c.equipe
+var noir: Noir         ## travail au noir dans la cour du studio (js/43), état dans c.noir
 
 
 static func etat_neuf() -> Dictionary:
 	return {"emp": "aucun", "hired": 0, "payFrom": 0, "dipl": {}, "loans": [], "refus": {}, "form": null,
 		"stats": {"jobs": 0, "paid": 0, "vid": 0, "earn": 0.0}, "everMeca": false, "ownZone": null, "coin": false, "t": {}, "soc": {}, "pat": {"g": {}, "gest": {}}, "equipe": {"seq": 0, "g": {}},
-		"car": {}, "deal": {"sold": []}}
+		"car": {}, "deal": {"sold": []}, "noir": {}}
 
 
 func _init() -> void:
@@ -32,6 +33,8 @@ func _init() -> void:
 	employes = Employes.new(self)
 	employes.etat = c.equipe
 	patron.effectif = employes.effectif
+	noir = Noir.new(self)
+	c.noir = noir.n
 
 
 func _atelier() -> Atelier:
@@ -177,6 +180,7 @@ func sur_evenement(nom: String, d: Dictionary) -> void:
 	if nom == "atelier:voiture_rendue":
 		voiture_rendue(d)
 		patron.rendue(d)
+		noir.rendue(d)
 	elif nom == "atelier:voiture_equipe":
 		# voiture rendue par un salarié (js/41 doneStaff, js/66) : la facture entre au compte du garage
 		if float(d.get("facture", 0.0)) > 0.0:
@@ -190,6 +194,8 @@ func sur_evenement(nom: String, d: Dictionary) -> void:
 
 ## Une voiture rendue (événement de l'atelier) : statistiques, promotion (js/42 jobDone).
 func voiture_rendue(job: Dictionary) -> void:
+	if job.get("noir", false):
+		return   # js/42 : un travail au noir ne compte ni pour le tutoriel ni pour les promotions
 	c.stats.jobs = int(c.stats.jobs) + 1
 	if (job.get("travaux", []) as Array).has("huile"):
 		c.stats.vid = int(c.stats.vid) + 1
@@ -359,6 +365,7 @@ func nouveau_jour(d: int) -> void:
 			Interface.notifier("Votre examen est ouvert : passez au centre de formation.", "bien")
 	verifier_promotion()
 	maj_parkings()
+	noir.jour_suivant(d)
 	employes.jour_suivant(d)
 	patron.nouveau_jour(d)
 
@@ -428,6 +435,7 @@ var _minuterie := 0.0
 func _process(delta: float) -> void:
 	employes.avancer()
 	employes.animer()
+	noir.avancer()
 	if not essai.is_empty() and not get_tree().paused and not Interface.bloque_le_jeu():
 		essai.reste = float(essai.reste) - delta
 		if float(essai.reste) <= 0.0:
@@ -603,6 +611,10 @@ func lire(d: Dictionary) -> void:
 		c.car = {}
 	if not (c.get("deal") is Dictionary) or not (c.deal as Dictionary).has("sold"):
 		c.deal = {"sold": []}
+	noir.lire(c.get("noir"))
+	c.noir = noir.n
+	if noir.cour:
+		noir.cour.maj()
 	essai = {}
 	appliquer_voiture()
 	maj_parkings(true)

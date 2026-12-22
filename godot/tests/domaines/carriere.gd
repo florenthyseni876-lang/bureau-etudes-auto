@@ -8,6 +8,7 @@ const REFERENCES := "res://tests/domaines/carriere_references.json"
 const REFERENCES_PATRON := "res://tests/domaines/patron_references.json"
 const REFERENCES_EMPLOYES := "res://tests/domaines/employes_references.json"
 const REFERENCES_CONCESSIONS := "res://tests/domaines/concessions_references.json"
+const REFERENCES_NOIR := "res://tests/domaines/noir_references.json"
 
 var _refs := {}
 var _refs_patron := {}
@@ -29,6 +30,8 @@ func tests() -> Array:
 		["Employés en jeu : annonce, CV, entretien, embauche, voitures rendues par l'équipe, formation, licenciement", _test_employes_jeu],
 		["Concessions : prix neufs et d'occasion, fiches, catalogues, annonces du jour, parkings, reprises = web", _test_concessions_web],
 		["Concession en jeu : essai, achat comptant puis à crédit, voiture livrée, occasion vendue retirée du parking", _test_concession_jeu],
+		["Travail au noir : unité, prix, bruit des gestes, paiement, contrôle, mairie, jours = web", _test_noir_web],
+		["Travail au noir en jeu : annonce, demande, rendez-vous, voiture dans la cour, chandelles, payé en liquide, dénonciation", _test_noir_jeu],
 	]
 
 
@@ -755,3 +758,167 @@ func _a_pied_test() -> void:
 	if jeu.mode == "volant":
 		jeu.descendre()
 	await _images(2)
+
+
+func _remise_noir(no: Noir) -> void:
+	var n := no.n
+	n.gauge = 0.0
+	n.pal = {}
+	n.mat = {"chandelles": 0, "boulonneuse": 0, "bache": 0, "horaires": 0, "absorbant": 0}
+	n.mode = "main"
+	n.alliee = 0
+	n.horairesOn = false
+	n.bacheOn = false
+	n.warnNuit = 0
+	n.flaques = []
+	n.actJour = false
+
+
+func _test_noir_web() -> Array:
+	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(REFERENCES_NOIR))
+	var car := _car()
+	var no := car.noir
+	var a := jeu.atelier
+	var ecarts: Array[String] = []
+	Partie.temps_fige = true
+	if not _egal(Noir.unite(), float(ref.unite)):
+		ecarts.append("unité : %s au lieu de %s" % [Noir.unite(), ref.unite])
+	for k: String in ref.prix:
+		if not _egal(Noir.prix(float(k)), float(ref.prix[k])):
+			ecarts.append("prix ×%s : %s au lieu de %s" % [k, Noir.prix(float(k)), ref.prix[k]])
+	for r: Dictionary in ref.mult:
+		_remise_noir(no)
+		Partie.jour = int(r.day)
+		Partie.minute = float(r.min)
+		if int(r.horaires) == 1:
+			no.n.mat.horaires = 1
+			no.n.horairesOn = true
+		no.n.alliee = int(r.alliee)
+		var m := no.mult()
+		if not _egal(m, float(r.mult)) or not _pareil(no.pourquoi, r.why):
+			ecarts.append("bruit jour %d à %d min : ×%s %s au lieu de ×%s %s" % [int(r.day), int(r.min), m, no.pourquoi, r.mult, r.why])
+	for r: Dictionary in ref.gestes:
+		_remise_noir(no)
+		Partie.jour = int(r.day)
+		Partie.minute = float(r.min)
+		if int(r.pneu) == 1:
+			no.n.mat.boulonneuse = 1
+			no.n.mode = "pneu"
+		var avant := Partie.jour * 1440.0 + Partie.minute
+		no.geste({"noir": {"service": int(r.service) == 1}, "pont": 0}, str(r.k), str(r.id) if r.id != null else "", float(r.m))
+		var mins := Partie.jour * 1440.0 + Partie.minute - avant
+		if not _egal(no.gauge(), float(r.gauge)) or not _egal(mins, float(r.minutes)):
+			ecarts.append("geste %s %s : jauge %s, %s min au lieu de %s, %s min" % [r.k, r.id, no.gauge(), mins, r.gauge, r.minutes])
+	for r: Dictionary in ref.paie:
+		var v := no.paie({"noir": {"prix": float(r.prix), "service": int(r.service) == 1}}, {"note": int(r.note), "nonResolu": int(r.nr) == 1})
+		if not _egal(v, float(r.pay)):
+			ecarts.append("paie note %d : %s au lieu de %s" % [int(r.note), v, r.pay])
+	for r: Dictionary in ref.controles:
+		_remise_noir(no)
+		Partie.jour = 10
+		Partie.minute = 700.0
+		Partie.argent = float(r.argent)
+		a.reputation = 0.0
+		var gains := []
+		var i := 0
+		for x: Variant in r.gains:
+			gains.append({"j": 8 + (i % 2), "x": float(x), "client": "c", "voiture": "v"})
+			i += 1
+		no.n.gains = gains
+		no.n.lastCtl = 0
+		no.n.ban = int(r.ban)
+		no.n.offenses = int(r.offenses)
+		no.n.ae = false
+		no.n.ctlPending = null
+		car.c.coin = int(r.patron) == 1
+		car.embaucher("patron" if int(r.patron) == 1 else "meca")
+		var rep := no.controle("voisine")
+		var m := {"amende": rep.amende, "double": rep.double, "extra": rep.extra, "jours": rep.jours, "argentApres": Partie.argent, "gauge": no.gauge(), "banApres": no.n.ban}
+		for k: String in m:
+			if not _pareil(m[k], r[k]):
+				ecarts.append("contrôle (%s €, gains %s) · %s : %s au lieu de %s" % [r.argent, r.gains, k, m[k], r[k]])
+	_remise_noir(no)
+	no.n.ae = true
+	no.n.mairie = 0
+	no.n.mairieT = -9
+	Partie.jour = 12
+	Partie.argent = 1000.0
+	no.mairie()
+	var m1 := {"mairie": no.n.mairie, "gauge": no.gauge(), "argent": Partie.argent}
+	Partie.jour = 15
+	no.mairie()
+	var m2 := {"mairie": no.n.mairie, "gauge": no.gauge(), "argent": Partie.argent}
+	if not _pareil([m1, m2], ref.mairie):
+		ecarts.append("mairie : %s au lieu de %s" % [[m1, m2], ref.mairie])
+	for r: Dictionary in ref.jours:
+		_remise_noir(no)
+		no.n.gauge = float(r.g)
+		no.n.actJour = int(r.act) == 1
+		no.n.alliee = int(r.alliee)
+		no.jour_suivant(Partie.jour)
+		if not _egal(no.gauge(), float(r.gauge)) or int(no.n.alliee) != int(r.allieeApres):
+			ecarts.append("jour (%s, %s) : %s au lieu de %s" % [r.g, r.act, no.gauge(), r.gauge])
+	no.n.ae = false
+	Partie.temps_fige = false
+	return [ecarts.is_empty(), "unité %s, %d prix, %d multiplicateurs de bruit, %d gestes (jauge et minutes), %d paiements, %d contrôles, mairie, %d jours ; écarts : %s" % [
+		Partie.euros(Noir.unite()), (ref.prix as Dictionary).size(), (ref.mult as Array).size(), (ref.gestes as Array).size(), (ref.paie as Array).size(), (ref.controles as Array).size(), (ref.jours as Array).size(),
+		", ".join(ecarts.slice(0, 5)) if not ecarts.is_empty() else "aucun"]]
+
+
+func _test_noir_jeu() -> Array:
+	var car := _car()
+	var no := car.noir
+	var a := jeu.atelier
+	Partie.temps_fige = true
+	Partie.jour = 2
+	Partie.minute = 10.0 * 60.0
+	Partie.argent = 3000.0
+	a.reputation = 20.0
+	a.xp = {"entretien": 450.0, "freinage": 200.0, "moteur": 160.0, "liaison": 160.0}
+	car.c.stats.paid = 1
+	var debloque := no.debloque()
+	# matériel et annonce au comptoir de Pièces Auto Express
+	PanneauxNoir.magasin(car)
+	await _images(2)
+	var achat: bool = _panneau() != null and _panneau().appuyer("Acheter")   # chandelles et cric (première ligne)
+	Interface.fermer_tout()
+	var annonce := no.deposer_annonce(1) == "" and no.n.annonce is Dictionary
+	# une demande de plaquettes, acceptée, rendez-vous dans 30 minutes
+	var r := no.demande({"tpl": "plaq_av", "rdvIn": 30, "prix": 120, "mod": ["Peugeot", "208 I 1.2 VTi 82", "citadine", "p208"]})
+	var accepte := no.accepter(str(r.id))
+	Partie.minute += 31.0
+	no.minute()
+	var o: Dictionary = a.ordre_par_id(str(r.get("car", ""))) if r.get("car") != null else {}
+	var dans_la_cour: bool = not o.is_empty() and a.voiture_de(o) != null and o.zone == "cour" and o.etat == "travail"
+	await _images(2)
+	# sur chandelles, roues déposées, plaquettes changées : chaque geste fait du bruit
+	var g0 := no.gauge()
+	var leve := a.basculer_pont(o) == ""
+	for k in 300:
+		if a.leve(o):
+			break
+		await _images(1)
+	var roues := a.basculer_roues(o, "av") == ""
+
+	o.done["plaq_av"] = 1
+	o.st.av = 0
+	o.promis = 1e9
+	var bruyant := no.gauge() > g0
+	var g1 := no.gauge()
+	a.basculer_pont(o)
+	await _images(200)
+	var argent0 := Partie.argent
+	var job := a.rendre(o)
+	var paye: bool = not job.is_empty() and job.noir and _egal(Partie.argent - argent0, float(job.pay)) and float(job.pay) > 0.0 and int(no.n.stats.faits) == 1
+	# la voisine à bout : dénonciation, le contrôleur traverse la cour, contrôle
+	no.n.gauge = 95.0
+	var rep := no.denoncer("voisine", true)
+	var controle: bool = float(rep.get("amende", 0.0)) > 0.0 and int(no.n.ban) > Partie.jour and int(no.n.mat.chandelles) == 0
+	PanneauxNoir.ouvrir(car, 2)
+	await _images(2)
+	var panneau: bool = _panneau() != null
+	Interface.fermer_tout()
+	Partie.temps_fige = false
+	var ok: bool = debloque and achat and annonce and accepte and dans_la_cour and leve and roues and bruyant and paye and controle and panneau
+	return [ok, "débloqué : %s ; chandelles achetées : %s ; annonce : %s ; demande acceptée : %s ; voiture dans la cour : %s ; levée sur chandelles : %s, roues : %s, jauge de la voisine %s → %s ; payé en liquide (%s) : %s ; contrôle (amende %s, interdiction jusqu'au jour %d, chandelles saisies) : %s ; panneau : %s" % [
+		debloque, achat, annonce, accepte, dans_la_cour, leve, roues, snappedf(g0, 0.01), snappedf(g1, 0.01), Partie.euros(float(job.get("pay", 0.0))), paye, Partie.euros(float(rep.get("amende", 0.0))), int(no.n.ban), controle, panneau]]

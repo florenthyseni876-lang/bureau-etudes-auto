@@ -1,0 +1,436 @@
+{
+ "_source": "version web (js/43), calculé par godot/tests/domaines/noir_references.js",
+ "unite": 97.27,
+ "prix": {
+  "1": 97,
+  "2": 195,
+  "3": 292,
+  "0.12": 12,
+  "0.18": 18,
+  "0.3": 29,
+  "0.35": 34,
+  "0.6": 58,
+  "1.1": 107,
+  "1.5": 146,
+  "3.5": 340
+ },
+ "mult": [
+  {
+   "day": 1,
+   "min": 600,
+   "horaires": 0,
+   "alliee": 0,
+   "mult": 1,
+   "why": []
+  },
+  {
+   "day": 1,
+   "min": 1380,
+   "horaires": 0,
+   "alliee": 0,
+   "mult": 3,
+   "why": [
+    "nuit"
+   ]
+  },
+  {
+   "day": 1,
+   "min": 450,
+   "horaires": 0,
+   "alliee": 0,
+   "mult": 1.5,
+   "why": [
+    "tôt le matin"
+   ]
+  },
+  {
+   "day": 1,
+   "min": 1230,
+   "horaires": 0,
+   "alliee": 0,
+   "mult": 1.5,
+   "why": [
+    "tard le soir"
+   ]
+  },
+  {
+   "day": 7,
+   "min": 600,
+   "horaires": 0,
+   "alliee": 0,
+   "mult": 2,
+   "why": [
+    "dimanche"
+   ]
+  },
+  {
+   "day": 7,
+   "min": 1380,
+   "horaires": 0,
+   "alliee": 0,
+   "mult": 6,
+   "why": [
+    "nuit",
+    "dimanche"
+   ]
+  },
+  {
+   "day": 2,
+   "min": 600,
+   "horaires": 1,
+   "alliee": 0,
+   "mult": 0.75,
+   "why": [
+    "horaires respectés"
+   ]
+  },
+  {
+   "day": 2,
+   "min": 1260,
+   "horaires": 1,
+   "alliee": 0,
+   "mult": 1.875,
+   "why": [
+    "tard le soir",
+    "hors horaires affichés"
+   ]
+  },
+  {
+   "day": 3,
+   "min": 600,
+   "horaires": 0,
+   "alliee": 3,
+   "mult": 0.6,
+   "why": [
+    "voisine conciliante"
+   ]
+  },
+  {
+   "day": 14,
+   "min": 300,
+   "horaires": 1,
+   "alliee": 2,
+   "mult": 4.5,
+   "why": [
+    "nuit",
+    "dimanche",
+    "hors horaires affichés",
+    "voisine conciliante"
+   ]
+  }
+ ],
+ "gestes": [
+  {
+   "k": "capot",
+   "id": null,
+   "m": 1,
+   "pneu": 0,
+   "service": 0,
+   "min": 600,
+   "day": 1,
+   "gauge": 0.3,
+   "minutes": 0
+  },
+  {
+   "k": "lever",
+   "id": null,
+   "m": 3,
+   "pneu": 0,
+   "service": 0,
+   "min": 600,
+   "day": 1,
+   "gauge": 1.6,
+   "minutes": 1
+  },
+  {
+   "k": "baisser",
+   "id": null,
+   "m": 2,
+   "pneu": 0,
+   "service": 0,
+   "min": 1380,
+   "day": 1,
+   "gauge": 2.4,
+   "minutes": 1
+  },
+  {
+   "k": "roues",
+   "id": null,
+   "m": 8,
+   "pneu": 0,
+   "service": 0,
+   "min": 600,
+   "day": 1,
+   "gauge": 0.9,
+   "minutes": 8
+  },
+  {
+   "k": "roues",
+   "id": null,
+   "m": 8,
+   "pneu": 1,
+   "service": 0,
+   "min": 600,
+   "day": 1,
+   "gauge": 3.5,
+   "minutes": 3
+  },
+  {
+   "k": "dep",
+   "id": "plaq_av",
+   "m": 14,
+   "pneu": 0,
+   "service": 0,
+   "min": 600,
+   "day": 1,
+   "gauge": 0.65,
+   "minutes": 14
+  },
+  {
+   "k": "dep",
+   "id": "plaq_av",
+   "m": 14,
+   "pneu": 1,
+   "service": 0,
+   "min": 600,
+   "day": 7,
+   "gauge": 4.68,
+   "minutes": 6
+  },
+  {
+   "k": "pose",
+   "id": "bougies",
+   "m": 9,
+   "pneu": 0,
+   "service": 0,
+   "min": 600,
+   "day": 1,
+   "gauge": 0.5,
+   "minutes": 5
+  },
+  {
+   "k": "rem",
+   "id": "bougies",
+   "m": 5,
+   "pneu": 1,
+   "service": 0,
+   "min": 600,
+   "day": 1,
+   "gauge": 0.9,
+   "minutes": 0
+  },
+  {
+   "k": "insp",
+   "id": "batterie",
+   "m": 4,
+   "pneu": 0,
+   "service": 1,
+   "min": 600,
+   "day": 1,
+   "gauge": 0.08,
+   "minutes": 0
+  },
+  {
+   "k": "valise",
+   "id": null,
+   "m": 10,
+   "pneu": 0,
+   "service": 0,
+   "min": 1400,
+   "day": 7,
+   "gauge": 0.6,
+   "minutes": 0
+  },
+  {
+   "k": "dep",
+   "id": "pneus",
+   "m": 20,
+   "pneu": 0,
+   "service": 1,
+   "min": 470,
+   "day": 2,
+   "gauge": 0.49,
+   "minutes": 20
+  }
+ ],
+ "paie": [
+  {
+   "note": 5,
+   "nr": 0,
+   "prix": 180,
+   "service": 0,
+   "pay": 180
+  },
+  {
+   "note": 4,
+   "nr": 0,
+   "prix": 180,
+   "service": 0,
+   "pay": 180
+  },
+  {
+   "note": 3,
+   "nr": 0,
+   "prix": 180,
+   "service": 0,
+   "pay": 153
+  },
+  {
+   "note": 2,
+   "nr": 0,
+   "prix": 180,
+   "service": 0,
+   "pay": 108
+  },
+  {
+   "note": 1,
+   "nr": 0,
+   "prix": 180,
+   "service": 0,
+   "pay": 54
+  },
+  {
+   "note": 5,
+   "nr": 1,
+   "prix": 180,
+   "service": 0,
+   "pay": 0
+  },
+  {
+   "note": 5,
+   "nr": 0,
+   "prix": 0,
+   "service": 1,
+   "pay": 0
+  },
+  {
+   "note": 3,
+   "nr": 0,
+   "prix": 77,
+   "service": 0,
+   "pay": 65
+  }
+ ],
+ "controles": [
+  {
+   "argent": 2000,
+   "gains": [
+    150,
+    220
+   ],
+   "ban": 0,
+   "patron": 0,
+   "offenses": 0,
+   "amende": 356,
+   "double": false,
+   "extra": 0,
+   "jours": 5,
+   "argentApres": 1644,
+   "rep": 0,
+   "gauge": 40,
+   "banApres": 15
+  },
+  {
+   "argent": 300,
+   "gains": [
+    150,
+    220,
+    90
+   ],
+   "ban": 0,
+   "patron": 0,
+   "offenses": 0,
+   "amende": 225,
+   "double": false,
+   "extra": 0,
+   "jours": 5,
+   "argentApres": 75,
+   "rep": 0,
+   "gauge": 40,
+   "banApres": 15
+  },
+  {
+   "argent": 5000,
+   "gains": [
+    400
+   ],
+   "ban": 20,
+   "patron": 0,
+   "offenses": 1,
+   "amende": 754,
+   "double": true,
+   "extra": 0,
+   "jours": 8,
+   "argentApres": 4246,
+   "rep": 0,
+   "gauge": 40,
+   "banApres": 18
+  },
+  {
+   "argent": 5000,
+   "gains": [],
+   "ban": 0,
+   "patron": 1,
+   "offenses": 2,
+   "amende": 155,
+   "double": false,
+   "extra": 58,
+   "jours": 11,
+   "argentApres": 4845,
+   "rep": 0,
+   "gauge": 40,
+   "banApres": 21
+  },
+  {
+   "argent": 80,
+   "gains": [],
+   "ban": 0,
+   "patron": 0,
+   "offenses": 3,
+   "amende": 97,
+   "double": false,
+   "extra": 0,
+   "jours": 14,
+   "argentApres": -17,
+   "rep": 0,
+   "gauge": 40,
+   "banApres": 24
+  }
+ ],
+ "mairie": [
+  {
+   "mairie": 1,
+   "gauge": 70,
+   "argent": 1000
+  },
+  {
+   "mairie": 2,
+   "gauge": 65,
+   "argent": 942
+  }
+ ],
+ "heures": [],
+ "jours": [
+  {
+   "g": 50,
+   "act": 1,
+   "alliee": 0,
+   "gauge": 44,
+   "allieeApres": 0
+  },
+  {
+   "g": 50,
+   "act": 0,
+   "alliee": 2,
+   "gauge": 40,
+   "allieeApres": 1
+  },
+  {
+   "g": 3,
+   "act": 0,
+   "alliee": 0,
+   "gauge": 0,
+   "allieeApres": 0
+  }
+ ]
+}
