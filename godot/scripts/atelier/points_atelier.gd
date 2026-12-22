@@ -61,9 +61,10 @@ static func points_du_garage(a: Atelier, g: GarageAtelier, avec_comptoir: bool =
 		inter.ajouter(i_etabli)
 	# ── ordinateur du bureau : commandes Pièces Auto Express ──
 	if g.ordinateur:
-		var i_pc := Interactif.creer("atelier:%s:ordinateur" % z, g.ordinateur, "Ordinateur : commander des pièces (Pièces Auto Express)", func() -> void:
-			PanneauxAtelier.ordinateur(a, z))
-		i_pc.raison = func() -> String: return "" if a.payeur(z) != "" else "Cet ordinateur est réservé au personnel du garage."
+		var i_pc := Interactif.creer("atelier:%s:ordinateur" % z, g.ordinateur, "Ordinateur du bureau", func() -> void:
+			if not (a.bureau.is_valid() and bool(a.bureau.call(z))):   # garage à soi : menu du patron (lot carrière)
+				PanneauxAtelier.ordinateur(a, z))
+		i_pc.raison = func() -> String: return "" if a.payeur(z) != "" or (a.garage_a_soi.is_valid() and bool(a.garage_a_soi.call(z))) else "Cet ordinateur est réservé au personnel du garage."
 		i_pc.rayon = 0.3
 		inter.ajouter(i_pc)
 

@@ -88,6 +88,7 @@ Nom `"domaine:quoi"`, données dans un dictionnaire. Chaque domaine documente le
 | `carriere:diplome` | `id` | carriere/carriere.gd |
 | `carriere:paie` | `montant` | carriere/carriere.gd (paie à la semaine) |
 | `carriere:operation` | `zone`, `dx`, `motif`, `cat` | carriere/societe.gd (mouvement du compte d'un garage) |
+| `atelier:voiture_equipe` | job (comme `atelier:voiture_rendue`, plus `staff`, `emp`) | atelier/atelier.gd (voiture rendue par un salarié) |
 | `monde:entre_zone` / `monde:quitte_zone` | `zone` (id de Monde) | monde/acces_monde.gd |
 | `carte:repere` | `cible` (id de zone, Vector2/Vector3 ou null), `etiquette` | carte/carte.gd |
 
@@ -129,6 +130,15 @@ Patron (js/66, `car.patron`, classe `Patron`, état dans la section carrière) :
 `proposer / accepter / refuser / fin_contrat` (flotte), `bord(zone, periode)` et `recap` (js/65), `effectif` (crochet des
 employés). L'atelier lit `Atelier.reglages_patron(zone)` → `{taux, pm, nm, flux, accepte, famille}` pour les clients qui
 arrivent. Panneau : `PanneauxPatron.ouvrir(car, zone, onglet)` (« Mon garage », bouton du comptoir).
+Employés (js/60, `car.employes`, classe `Employes`, règles `ReglesEmployes`, état dans la section carrière) : `publier`,
+`arrivees(zone, force)` (CV du matin), `convoquer`, `embaucher(zone, cv, salaire)`, `licencier`, `former` (1 200 €, 2 jours,
++1), `augmenter`, `jour_suivant(d)` (salaires +45 % le 7e jour, humeur, démissions, maladies), `minute()` (salariés au
+travail, clients de l'équipe, rendez-vous), `animer()` (personnages en bleu de travail), `rnd` (hasard injectable : mêmes CV
+que le web avec la même suite). Entretien : `Entretien.ouvrir(eq, zone, rdv)`, `choisir(i)`, `conclure(dec)`. L'atelier
+offre `client_equipe(zone, options, equipe)`, `rendre_equipe(o, emp)` (événement `atelier:voiture_equipe`, encaissé par la
+carrière sur le compte du garage), `retirer_equipe`, `pont_equipe_lever`, `ponts_libres`, et les crochets `bureau(zone)` /
+`garage_a_soi(zone)` (ordinateur du bureau → `PanneauxEmployes.bureau`). Les voitures de l'équipe (`ordre.staff`) ne sont
+ni enregistrées ni montrées dans la fiche du joueur.
 
 Panneaux : `PanneauxAtelier.comptoir / point / rendre / voiture_rendue / etagere / etabli / ordinateur / carnet / auto / auto_garage`,
 `GuideAtelier.ouvrir`. Points d'interaction : `atelier:<garage>:comptoir|etagere|etabli|ordinateur`,
