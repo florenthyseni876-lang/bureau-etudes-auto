@@ -40,6 +40,9 @@ const STYLES := {
 	"garage10": {"mur": 0, "teinte": 0xdcd0b8, "acrotere": 0x6a3a2a, "sol": "beton", "teinte_sol": 0xa0a29c, "lambris": 0x6a4a3a, "haut": 0xe8dcc4, "lisere": 0xb03a2a,
 		"plafond": 0xd4d4cc, "pont": 0x8a3a2a, "servante": 0x7a1a14, "vitree": false, "desordre": true,
 		"enseigne": {"fond": 0xb03a2a, "encre": 0xffffff, "t1": "GARAGE DE VALCOMBE", "t2": "Mécanique · Agricole · Auto", "w": 9.5, "h": 1.8}},
+	"garage11": {"mur": 2, "teinte": 0xf0ece2, "acrotere": 0x2a3a4a, "sol": "epoxy", "teinte_sol": 0xd0ccc0, "lambris": 0xc8c8c0, "haut": 0xf0efe8, "lisere": 0x2a6a9a,
+		"plafond": 0xf0eee6, "pont": 0x2a6a9a, "servante": 0x2a4a70, "vitree": false, "desordre": true,
+		"enseigne": {"fond": 0x2a6a9a, "encre": 0xffffff, "t1": "GARAGE DU COL", "t2": "Montagne · 4x4 · Pneus neige", "w": 9.0, "h": 1.8}},
 }
 
 

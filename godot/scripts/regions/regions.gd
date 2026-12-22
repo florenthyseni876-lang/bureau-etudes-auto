@@ -39,11 +39,13 @@ func _ready() -> void:
 	RegionPins.enregistrer(self)
 	RegionPort.enregistrer(self)
 	RegionValcombe.enregistrer(self)
+	RegionMontagne.enregistrer(self)
 	EquipementsAutoroute.enregistrer(self)
 	_portes()
 
 
 func _exit_tree() -> void:
+	RegionMontagne.arreter()
 	if instance == self:
 		instance = null
 
@@ -214,6 +216,11 @@ func preparer_autour(x: float, z: float, sync: bool = false) -> void:
 	_budget_ms = budget
 
 
+## Construction d'un trait demandée (preparer_autour(…, true)) : ne pas rendre la main.
+func immediat() -> bool:
+	return _budget_ms == INF
+
+
 ## Rien n'est en préparation (près de la caméra).
 func pret() -> bool:
 	return _file.is_empty() and _en_cours.is_empty()
@@ -229,6 +236,10 @@ func stats() -> Dictionary:
 
 ## Hauteur du sol hors de la ville : trottoirs des rues des régions (0,13 m), sinon 0.
 func hauteur_sol(x: float, z: float) -> float:
+	if RegionMontagne.RELIEF.has_point(Vector2(x, z)):
+		var h := RegionMontagne.hauteur(x, z)
+		if h > 0.0:
+			return h
 	for s: Array in sols:
 		if (s[0] as Rect2).has_point(Vector2(x, z)):
 			return s[1]
@@ -243,7 +254,7 @@ func hauteur_sol(x: float, z: float) -> float:
 # ═══════════ Portes des lieux (js/45ra : stationDoor, mallDoor) ═══════════
 
 func _portes() -> void:
-	for id: String in ["station_port", "station_pins", "station_val", "station_aire"]:
+	for id: String in ["station_port", "station_pins", "station_val", "station_col", "station_aire"]:
 		AccesMonde.definir_porte(id, func(z: Dictionary) -> void: _achats(z,
 			"Pompes, lavage et petite boutique : de quoi faire une pause et soigner la voiture.",
 			[["Faire le plein", 45.0, "Plein fait.", 0.0], ["Lavage de la voiture", 12.0, "Voiture lavée : elle brille.", 0.0],
