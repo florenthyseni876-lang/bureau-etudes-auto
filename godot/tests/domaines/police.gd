@@ -1,6 +1,6 @@
 extends SuiteTests
 ## Tests du domaine « police » (lot 12). Étape a : graphe routier, présence comparée à la version web, patrouilles, regard.
-## Étape b : barème, limitations, infractions, dossier.
+## Étape b : barème, limitations, infractions, dossier. Étape c : contrôle, refus, police semée, réponses.
 
 
 func tests() -> Array:
@@ -15,6 +15,10 @@ func tests() -> Array:
 		["Infractions : excès et feu rouge, vus ou non", _test_infractions],
 		["Accrochage et piéton : témoin, appel, choc contre la police", _test_chocs],
 		["Dossier du conducteur : sauvegarde", _test_dossier],
+		["Contrôle : sommation, arrêt, policier, dialogue, amende, départ", _test_controle],
+		["Refus de s'arrêter, choc, fuite pendant le contrôle", _test_refus],
+		["Police semée : zone de recherche, avis dû par courrier", _test_semee],
+		["Réponses au policier : payer, contester, s'excuser", _test_reponses],
 	]
 
 
@@ -24,6 +28,12 @@ func _police() -> Police:
 	p.active = true
 	p.regler_graine(12)
 	return p
+
+
+## Étape b seule : les constats sont relevés, sans lancer d'affaire.
+func _sans_affaire(p: Police) -> void:
+	p.infractions.constatee = Callable()
+	p.infractions.occupee = Callable()
 
 
 func _test_routes() -> Array:
@@ -230,6 +240,192 @@ func _test_limitations() -> Array:
 	return [ok, "rue des Ateliers, Principale, Esplanade, hors rue : %s ; autoroute : %d ; %d panneaux, mal placés : %d" % [l, autoroute, n, mal]]
 
 
+# ═══════════ Étape c ═══════════
+
+## Partie de rue sans circulation, une voiture de police 25 m derrière le joueur qui roule vers l'est à `kmh`.
+func _derriere(p: Police, kmh: float, x := -130.0) -> UnitePolice:
+	p.reinitialiser()
+	p.dossier.lire({})
+	p.dossier.scenes = 1
+	p.infractions.scenes = false
+	p.nuit_imposee = 0
+	p.auto = true
+	jeu.voiture.placer(Vector3(x, 0, 3.2), PI * 0.5)
+	jeu.voiture.physique.u = kmh / 3.6
+	var u := p.nouvelle(Vector2(x - 25.0, 3.2), PI * 0.5, "patrouille")
+	var q := p.routes.proche(Vector2(x - 25.0, 3.2), PI * 0.5)
+	u.voie = q.voie
+	u.s = q.s
+	u.suivante = p.routes.tout_droit(u.voie)
+	u.v = kmh / 3.6
+	return u
+
+
+## Conduit tout droit à `kmh` (0 : freine) pendant au plus `duree` s, tant que `fin` n'est pas vraie. Renvoie le temps.
+func _piloter_a(kmh: float, duree: float, fin: Callable) -> float:
+	var v := jeu.voiture
+	var t := 0.0
+	while t < duree and not fin.call():
+		var ph := v.physique
+		var cap := wrapf(PI * 0.5 - ph.ry, -PI, PI) + clampf((ph.z - 3.2) * 0.05, -0.2, 0.2)
+		var gaz := clampf((kmh / 3.6 - ph.u) * 0.5, -1.0, 1.0)
+		v.commande_externe = {"gaz": gaz if kmh > 0.0 or ph.u > 0.5 else 0.0, "volant": clampf(-cap * 3.0, -1.0, 1.0), "frein": kmh <= 0.0 and ph.u < 0.5, "aides": true}
+		await _images(1)
+		t += 1.0 / 60.0
+	return t
+
+
+func _phase(p: Police, nom: String) -> Callable:
+	return func() -> bool: return p.affaire != null and p.affaire.phase == nom
+
+
+func _test_controle() -> Array:
+	var p := _police()
+	var r := {}
+	var u := _derriere(p, 70.0)
+	# 70 km/h dans une rue à 50 : vu par la patrouille qui suit
+	await _piloter_a(70.0, 4.0, func() -> bool: return p.affaire != null)
+	r.sommation = p.affaire != null and p.affaire.phase == "sommation" and u.lumieres and p.hud.titre_alerte() == "REPÉRÉ" and p.affaire.infractions[0].type == "vitesse"
+	if not r.sommation:
+		return [false, "pas de sommation : %s" % [p.affaire]]
+	await _piloter_a(70.0, 1.5, func() -> bool: return false)
+	r.gyrophares = p.effets.allumees == 1 and p.hud.liseret.visible and p.hud.ligne.visible
+	var t1 := await _piloter_a(0.0, 25.0, _phase(p, "marche"))
+	var ecart := Vector2(u.x, u.z).distance_to(p.joueur().p)
+	var recul := (Vector2(u.x, u.z) - (p.joueur().p as Vector2)).dot(Vector2(sin(jeu.voiture.physique.ry), cos(jeu.voiture.physique.ry)))
+	r.rangee = p.affaire != null and p.affaire.phase == "marche" and recul < -5.0 and ecart < 12.0 and jeu.voiture.choc_recent < 0.5
+	var t2 := await _piloter_a(0.0, 20.0, _phase(p, "dialogue"))
+	var a := p.affaire
+	r.portiere = a.agent != null and Vector2(a.agent.position.x, a.agent.position.z).distance_to(p.joueur().p) < 2.2
+	r.panneau = Interface.panneau_actif() == a.panneau and a.panneau != null
+	# le contrôle va à son terme : un panneau fermé sans réponse se rouvre
+	a.panneau.fermer()
+	await _images(4)
+	r.rouvre = Interface.panneau_actif() == a.panneau and a.resultat.is_empty()
+	var avant := Partie.argent
+	a.panneau.appuyer("Coopérer : « Vous avez raison, je paie. »")
+	await _images(2)
+	var du: Dictionary = BaremePolice.calculer(a.infractions[0])
+	r.amende = is_equal_approx(avant - Partie.argent, du.montant) and p.dossier.points == 12 - int(du.points) and p.dossier.avis.size() == 1 and p.dossier.avis[0].lieu == "Rue Principale"
+	r.avis = a.panneau.appuyer("Prendre l'avis")
+	var t3 := await _piloter_a(0.0, 20.0, func() -> bool: return p.affaire == null)
+	r.fin = p.affaire == null and not u.lumieres and not Interface.bloque_le_jeu() and jeu.voiture_conduite == jeu.voiture
+	var t4 := await _piloter_a(0.0, 30.0, func() -> bool: return u.etat == "patrouille" or not p.unites.has(u))
+	r.repart = p.unites.has(u) and u.etat == "patrouille" and u.phys == null
+	if OS.has_environment("DIAG_POLICE"):
+		print("DIAG ", [u.x, u.z, u.ry, u.v, u.etat, u.devant, u.depasse, u.recul, u.chemin.size(), p.joueur()])
+	jeu.voiture.commande_externe = {}
+	p.reinitialiser()
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; rangée à %.1f m en %.1f s, policier à la portière %.1f s, reparti %.1f s, patrouille reprise %.1f s ; amende %s" % [
+		r, ecart, t1, t2, t3, t4, Partie.euros(du.montant)]]
+
+
+func _test_refus() -> Array:
+	var p := _police()
+	var r := {}
+	var u := _derriere(p, 40.0)
+	p.lancer_affaire(u, {"type": "feu"}, "temoin")
+	var t := await _piloter_a(40.0, 16.0, _phase(p, "poursuite"))
+	var a := p.affaire
+	r.refus = a.niveau == 2 and a.infractions.size() == 2 and a.infractions[1].type == "fuite" and absf(t - 12.0) < 0.6
+	var ecart := Vector2(u.x, u.z).distance_to(p.joueur().p)
+	r.suit = ecart < 30.0 and u.phys.u > 6.0
+	# elle ne se gare pas dans le joueur : jamais de contact pendant la filature
+	r.sans_choc = not u.heurt and jeu.voiture.choc_recent < 0.5
+	# arrêt, puis fuite quand la police s'approche
+	await _piloter_a(0.0, 20.0, func() -> bool: return p.affaire.phase != "poursuite")
+	r.arret = a.phase == "arret" or a.phase == "marche"
+	jeu.voiture.placer(Vector3(u.x + 24.0, 0, 3.2), PI * 0.5)
+	jeu.voiture.physique.u = 9.0
+	await _piloter_a(40.0, 1.0, _phase(p, "poursuite"))
+	r.reparti = a.phase == "poursuite" and a.agent == null
+	# choc par la faute du joueur, hors affaire : poursuite immédiate
+	u = _derriere(p, 0.0, -25.0)
+	u.s = p.routes.proche(Vector2(-11.0, 3.2), PI * 0.5).s
+	u.voie = p.routes.proche(Vector2(-11.0, 3.2), PI * 0.5).voie
+	u.x = -11.0
+	u.v = 0.0
+	u.attente = 5.0
+	u.poser()
+	jeu.voiture.physique.u = 9.0
+	await _piloter_a(35.0, 3.0, func() -> bool: return p.affaire != null)
+	a = p.affaire
+	r.choc = a != null and a.niveau == 2 and a.infractions[0].type == "police" and a.origine == "choc"
+	jeu.voiture.commande_externe = {}
+	p.reinitialiser()
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; refus après %.1f s ; suivi à %.1f m" % [r, t, ecart]]
+
+
+func _test_semee() -> Array:
+	var p := _police()
+	var r := {}
+	var u := _derriere(p, 40.0, -130.0)
+	p.auto = false
+	p.lancer_affaire(u, {"type": "feu"}, "temoin")
+	p.etape(0.05)
+	# le joueur disparaît de l'autre côté de la ville
+	jeu.voiture.placer(Vector3(140, 0, 153.2), PI * 0.5)
+	var t := 0.0
+	var zone_max := 0.0
+	while p.affaire and t < 90.0:
+		await _images(1)
+		p.etape(1.0 / 60.0)
+		t += 1.0 / 60.0
+		if p.affaire and not p.affaire.zone.is_empty():
+			zone_max = maxf(zone_max, p.affaire.zone.r)
+	r.semee = p.affaire == null and t > 13.5 and t < 40.0
+	r.zone = zone_max > 80.0
+	r.dette = p.dossier.dettes.size() == 1 and p.dossier.dettes[0].montant == roundf(135 * 1.5) and p.dossier.dettes[0].points == 4
+	r.solde = p.dossier.points == 12 and p.dossier.avis.is_empty()
+	# répit : une minute sans nouvelle affaire
+	r.repit = p.infractions.occupee.call()
+	p.infractions.temps += 61.0
+	r.fin_repit = not p.infractions.occupee.call()
+	p.reinitialiser()
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; semée en %.1f s, zone jusqu'à %.0f m" % [r, t, zone_max]]
+
+
+func _test_reponses() -> Array:
+	var p := _police()
+	var r := {}
+	var repondre := func(infs: Array, niveau: int, choix: String, points: int) -> Dictionary:
+		var u := _derriere(p, 0.0)
+		p.auto = false
+		p.dossier.points = points
+		p.lancer_affaire(u, infs[0], "temoin", {"niveau": niveau})
+		var a := p.affaire
+		for i in range(1, infs.size()):
+			a.ajouter(infs[i])
+		a.phase = "dialogue"
+		a._ouvrir_dialogue()
+		a.repondre(choix)
+		var res := a.resultat
+		Interface.fermer_tout()
+		p.reinitialiser()
+		return res
+	Partie.argent = 100.0
+	var petit := {"type": "vitesse", "exces": 12.0, "limite": 50, "vitesse": 62.0}
+	var gros := {"type": "vitesse", "exces": 35.0, "limite": 50, "vitesse": 85.0}
+	var x: Dictionary = repondre.call([gros, {"type": "feu"}], 1, "excuser", 12)
+	r.excuse = x.montant == roundf(315 * 0.9) and x.points == 7
+	x = repondre.call([{"type": "feu"}], 1, "excuser", 12)
+	r.excuse_legere = x.montant == 108.0 and x.points == 3
+	x = repondre.call([gros], 2, "excuser", 12)
+	r.excuse_fuite = x.montant == 1680.0 and x.points == 9
+	r.dette_permise = Partie.argent < 0.0
+	x = repondre.call([petit], 1, "cooperer", 0)
+	r.sans_permis = x.montant == 568.0 and x.motifs.size() == 2
+	var gagnes := {"petit": 0, "gros": 0, "fuite": 0}
+	for i in 200:
+		gagnes.petit += 1 if repondre.call([petit], 1, "contester", 12).montant == 0.0 else 0
+		gagnes.gros += 1 if repondre.call([gros], 1, "contester", 12).montant == 0.0 else 0
+	for i in 40:
+		x = repondre.call([gros], 2, "contester", 12)
+		gagnes.fuite += 1 if x.montant == 0.0 else 0
+	r.contester = absi(gagnes.petit - 80) < 22 and absi(gagnes.gros - 30) < 16 and gagnes.fuite == 0 and x.montant == roundf(1680 * 1.3)
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; contestations acceptées sur 200 : léger %d (40 %%), sérieux %d (15 %%) ; après une fuite %d" % [r, gagnes.petit, gagnes.gros, gagnes.fuite]]
+
+
 ## Roule à `kmh` pendant `duree` depuis p : la voiture est déplacée à la main (sans physique). Renvoie le dernier constat.
 func _rouler(p: Police, de: Vector2, ry: float, kmh: float, duree: float) -> Dictionary:
 	var ph := jeu.voiture.physique
@@ -254,6 +450,7 @@ func _test_infractions() -> Array:
 	p.circulation.auto = false
 	p.nuit_imposee = 0
 	p.infractions.scenes = false
+	_sans_affaire(p)
 	var feux := p.circulation.feux
 	var r := {}
 	feux.horloge = 5.0
@@ -296,6 +493,7 @@ func _test_chocs() -> Array:
 	var c := p.circulation
 	c.auto = false
 	p.nuit_imposee = 0
+	_sans_affaire(p)
 	var ph := jeu.voiture.physique
 	var r := {}
 	# vrai choc à 30 km/h contre une voiture de la ville, sans police : un témoin appelle au bout de 4 à 7 s

@@ -73,6 +73,14 @@ func depenser(montant: float) -> bool:
 	return true
 
 
+## Retire un montant dû (amende…) même s'il manque de l'argent : le solde peut devenir négatif (js/40 : MW.money).
+func prelever(montant: float, raison: String = "") -> void:
+	argent -= montant
+	argent_change.emit(argent)
+	if raison != "":
+		Interface.notifier("%s : −%s" % [raison, euros(montant)], "attention")
+
+
 ## Montant en euros à la française : « 1 234,50 € ».
 static func euros(v: float) -> String:
 	var entier := int(floor(absf(v)))

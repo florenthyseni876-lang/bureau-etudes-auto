@@ -24,3 +24,17 @@ func lire(d: Dictionary) -> void:
 	derniere = int(d.get("derniere", Partie.jour))
 	seq = int(d.get("seq", 0))
 	scenes = int(d.get("scenes", 0))
+
+
+## Inscrit un avis de contravention numéroté et retire les points ; renvoie l'avis.
+func sanctionner(motifs: Array, montant: float, retrait: int, lieu: String, statut: String) -> Dictionary:
+	seq += 1
+	points = maxi(0, points - retrait)
+	if montant > 0.0 or retrait > 0:
+		derniere = Partie.jour
+	var a := {"no": "PV-%04d" % seq, "jour": Partie.jour, "heure": Partie.heure_texte(), "motifs": motifs, "montant": montant,
+		"points": retrait, "lieu": lieu, "statut": statut}
+	avis.push_front(a)
+	if avis.size() > 30:
+		avis.pop_back()
+	return a
