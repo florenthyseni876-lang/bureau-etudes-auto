@@ -18,6 +18,7 @@ var c := {}            ## état enregistré (js/42 newC)
 var patron: Patron     ## réglages et vie du patron de ses garages (js/66), état dans c.pat
 var employes: Employes ## salariés de ses garages (js/60), état dans c.equipe
 var arnaque: Arnaque   ## honnêteté (js/49), état dans c.arn
+var immo: Immobilier   ## logements, garages, usines, voitures garées (js/52), état dans c.immo
 var gestion: Gestion   ## registre, rentabilité, tableau de bord (js/65), état dans c.pat.gest
 var noir: Noir         ## travail au noir dans la cour du studio (js/43), état dans c.noir
 
@@ -25,7 +26,7 @@ var noir: Noir         ## travail au noir dans la cour du studio (js/43), état 
 static func etat_neuf() -> Dictionary:
 	return {"emp": "aucun", "hired": 0, "payFrom": 0, "dipl": {}, "loans": [], "refus": {}, "form": null,
 		"stats": {"jobs": 0, "paid": 0, "vid": 0, "earn": 0.0}, "everMeca": false, "ownZone": null, "coin": false, "t": {}, "soc": {}, "pat": {"g": {}, "gest": {}}, "equipe": {"seq": 0, "g": {}},
-		"car": {}, "deal": {"sold": []}, "noir": {}, "arn": {}}
+		"car": {}, "deal": {"sold": []}, "noir": {}, "arn": {}, "immo": {}}
 
 
 func _init() -> void:
@@ -40,6 +41,8 @@ func _init() -> void:
 	c.noir = noir.n
 	arnaque = Arnaque.new(self)
 	c.arn = arnaque.s
+	immo = Immobilier.new(self)
+	c.immo = immo.s
 
 
 func _atelier() -> Atelier:
@@ -105,19 +108,37 @@ func demissionner() -> void:
 	Partie.emettre("carriere:emploi", {"id": "aucun"})
 
 
-## Ce garage est-il à vous, quel que soit votre emploi ? (js/42 ownsZone ; garages achetés : lot entreprise)
+## Ce garage est-il à vous, quel que soit votre emploi ? (js/42 ownsZone ; garages achetés : js/52)
 func possede(zone: String) -> bool:
 	if zone == "garage1":
 		return bool(c.coin) or c.emp == "patron"
-	return c.emp == "proprio" and str(c.ownZone) == zone
+	return immo.a(zone)
 
 
 func garages_possedes() -> Array:
-	var l := []
-	for z: String in ["garage1", "garage2", "garage3", "garage4", "garage5", "garage6", "garage7"]:
-		if possede(z):
-			l.append(z)
+	var l := ["garage1"] if possede("garage1") else []
+	for p: Dictionary in Immobilier.catalogue():
+		if p.kind == "garage" and immo.a(p.id):
+			l.append(str(p.id))
 	return l
+
+
+## Travailler à son compte dans un garage acheté (js/42 workAt).
+func travailler_a(zone: String) -> bool:
+	if not possede(zone):
+		return false
+	c.ownZone = zone
+	return embaucher("proprio")
+
+
+## Conditions pour fonder sa marque (js/42 foundLines) avec cet apport personnel : [{ok, t, now}].
+func conditions_fondation(capital: float) -> Array:
+	var f: Dictionary = ReglesCarriere.donnees().get("fondation", {})
+	var net := Partie.argent - du()
+	var poste: bool = (c.emp == "ing" and int(c.get("grade", 0)) >= 1) or (not garages_possedes().is_empty() and niveau("moteur") >= int(f.niv.moteur))
+	return [{"ok": net >= capital, "t": "Apport personnel d'au moins %s (hors prêts à rembourser)" % Partie.euros(capital), "now": "vous : " + Partie.euros(net)},
+		{"ok": reputation() >= float(f.rep), "t": "Réputation : %d" % int(f.rep), "now": "vous : %d" % int(ReglesAtelier.rond(reputation()))},
+		{"ok": poste, "t": "Ingénieur confirmé, ou propriétaire de garage avec moteur niveau %d" % int(f.niv.moteur), "now": "vous : " + str(employeur().nom)}]
 
 
 ## Reprendre le fonds du Garage du Coin (js/42 counterCoin, buy) : mécanicien, conditions, prix + réserve en poche.
@@ -374,6 +395,7 @@ func nouveau_jour(d: int) -> void:
 		elif not (c.t as Dictionary).has("exam%s%d" % [f.id, int(f.fin)]):
 			c.t["exam%s%d" % [f.id, int(f.fin)]] = 1
 			Interface.notifier("Votre examen est ouvert : passez au centre de formation.", "bien")
+	immo.nouveau_jour(d)
 	verifier_promotion()
 	maj_parkings()
 	noir.jour_suivant(d)
@@ -525,11 +547,14 @@ func livrer(cid: String) -> bool:
 	return true
 
 
-## Achat d'une offre (js/42d buy) : comptant, ou à crédit (20 % d'apport, prêt auto de 540 jours hors plafond).
-func acheter(o: Dictionary, mode: String) -> Dictionary:
+## Achat d'une offre (js/42d buy) : comptant, ou à crédit (20 % d'apport, prêt auto de 540 jours hors plafond). `garder` :
+## l'ancienne voiture va dans un garage privé au lieu d'être reprise, on paie alors le prix entier.
+func acheter(o: Dictionary, mode: String, garder := false) -> Dictionary:
 	if not essai.is_empty():
 		rendre_essai()
-	var prix := maxf(0.0, float(o.prix) - Concessions.reprise(voiture_joueur()))
+	if garder and immo.places_libres() <= 0:
+		return {"ok": false, "raison": "Aucune place dans vos garages"}
+	var prix := float(o.prix) if garder else maxf(0.0, float(o.prix) - Concessions.reprise(voiture_joueur()))
 	if mode == "credit":
 		var apport := Concessions.rond(prix * 0.2)
 		if Partie.argent < apport:
@@ -540,6 +565,8 @@ func acheter(o: Dictionary, mode: String) -> Dictionary:
 		return {"ok": false, "raison": "Pas assez d'argent"}
 	Partie.argent -= prix
 	Partie.argent_change.emit(Partie.argent)
+	if garder:
+		immo.garer(voiture_joueur())
 	var car := Catalogues.voiture(str(o.model))
 	changer_voiture({"id": "achat:" + str(o.id), "nom": Concessions.nom_offre(o), "kind": car.get("kind", "berline"), "color": int(o.get("color", 0xd8d8d4)), "model": o.model})
 	if o.kind == "occ":
@@ -639,6 +666,11 @@ func lire(d: Dictionary) -> void:
 	c.noir = noir.n
 	arnaque.lire(c.get("arn"))
 	c.arn = arnaque.s
+	immo.lire(c.get("immo"))
+	c.immo = immo.s
+	if c.emp == "proprio" and not possede(str(c.ownZone)):
+		c.emp = "aucun"   # js/52 : un garage qui n'est plus à vous n'est plus votre lieu de travail
+	immo.maj_monde()
 	if noir.cour:
 		noir.cour.maj()
 	essai = {}

@@ -1,0 +1,284 @@
+class_name PanneauxImmo
+extends RefCounted
+## Fenêtres de l'immobilier (js/52) : fiche d'un bien à vendre ou à vous, coffre, garage privé, « Mes biens » (touche B),
+## porte du studio (dormir, coffre, sauvegarder).
+
+const VERT := Color(0.4, 0.85, 0.45)
+const ORANGE := Color(0.98, 0.72, 0.25)
+
+
+static func _e(v: float) -> String:
+	return Partie.euros(v)
+
+
+static func _dire(r: String) -> void:
+	if r != "":
+		Interface.notifier(r, "attention")
+
+
+## Avantages d'un bien (js/52 perks).
+static func _avantages(p: Dictionary, loue: bool) -> Array:
+	var l := []
+	match str(p.kind):
+		"logement":
+			l.append("%d m², %d pièces" % [int(p.surface), int(p.nb_pieces)])
+			l.append("Meilleur repos : réveil à %s au lieu de 7 h 30" % Immobilier.heure(int(p.reveil)))
+			if int(p.repos) > 0:
+				l.append("Révisions de nuit : +%d d'expérience par nuit (compétence la moins avancée)" % (int(p.repos) / 2 if loue else int(p.repos)))
+			l.append("Coffre personnel : %d places pour vos pièces" % (int(p.stock) / 2 if loue else int(p.stock)))
+			if int(p.parking) > 0 and not loue:
+				l.append("Garage privé : %d voiture%s (gardez vos anciennes voitures)" % [int(p.parking), "s" if int(p.parking) > 1 else ""])
+			if int(p.prestige) > 0 and not loue:
+				l.append("Prestige : +%d de réputation par semaine (jusqu'à 80)" % int(p.prestige))
+		"garage":
+			l.append("%d ponts élévateurs, un établi et une étagère de pièces" % int(p.ponts))
+			l.append("Taux horaire facturé : %s de l'heure" % _e(float(p.taux)))
+			l.append(str(p.clients))
+			l.append("Vous travaillez à votre compte : vous encaissez les factures et payez vos pièces")
+		"usine":
+			l.append("Niveau d'usine de départ : %d" % int(p.fac))
+			l.append("Apport personnel exigé pour fonder votre marque : %s, le bâtiment fait partie de votre capital" % _e(float(p.capital)))
+	return l
+
+
+## Porte d'un bien (js/52 fiche).
+static func fiche(car: Carriere, id: String) -> Panneau:
+	var im := car.immo
+	var p := Immobilier.bien(id)
+	var w := im.titre(id)
+	var loue: bool = w.get("mode", "") == "loc"
+	var pan := Panneau.creer(str(p.nom) + ("" if im.a(id) else " · À vendre"), "%s · vous avez %s" % [Immobilier.GENRE[p.kind], _e(Partie.argent)])
+	var rouvrir := func() -> void:
+		pan.fermer()
+		fiche(car, id)
+	var agir := func(r: String) -> void:
+		_dire(r)
+		rouvrir.call()
+	var o := pan.corps()
+	pan.texte(o, str(p.desc))
+	var lignes := []
+	if w.is_empty():
+		lignes = [["Prix", _e(float(p.prix))], ["Charges par semaine", _e(float(p.charges))]]
+		if p.has("loyer"):
+			lignes.append(["Ou louer : loyer par semaine", _e(float(p.loyer))])
+		lignes.append(["Revente", "− %d %%" % int(ReglesAtelier.rond(float(p.decote) * 100.0))])
+	else:
+		lignes = [["Statut", "Loué" if loue else "Propriétaire"], ["Caution versée", _e(Immobilier.caution(p))] if loue else ["Valeur de revente", _e(im.valeur(id))],
+			["Loyer par semaine" if loue else "Charges par semaine", _e(im.semaine(id))]]
+		if w.credit:
+			lignes.append(["Achat", "à crédit (%s)" % ("prêt du garage" if p.kind == "garage" else "voir la banque")])
+	pan.carte(o, "Le bien", "✓ " + "\n✓ ".join(_avantages(p, loue)), lignes, [], VERT if not w.is_empty() else ORANGE)
+	if w.is_empty():
+		var ok := im.conditions_ok(p)
+		pan.texte(o, "[b]Conditions[/b]\n" + PanneauxCarriere._conditions(car, p.get("req", {})))
+		var b := [["Acheter comptant (%s)" % _e(float(p.prix)), func() -> void: agir.call(im.acheter(id, "cash")), im.raison_achat(id, "cash") == ""],
+			["Acheter à crédit (apport %s)" % _e(Immobilier.apport(p)), func() -> void: agir.call(im.acheter(id, "credit")), im.raison_achat(id, "credit") == ""]]
+		if p.has("loyer"):
+			b.append(["Louer (caution %s)" % _e(Immobilier.caution(p)), func() -> void: agir.call(im.acheter(id, "rent")), im.raison_achat(id, "rent") == ""])
+		PanneauxPatron._carte_boutons(pan, o, "Acheter", ("" if ok else "Vous ne remplissez pas encore toutes les conditions : avancez dans votre carrière puis revenez. ") \
+			+ "Crédit : apport de 20 %% (%s), le reste (%s) est emprunté sur %d jours et remboursé chaque jour." % [_e(Immobilier.apport(p)), _e(float(p.prix) - Immobilier.apport(p)), int(p.credit)], [], b)
+	else:
+		_a_moi(car, pan, o, p, rouvrir, agir)
+	pan.bouton_pied("Mes biens", func() -> void:
+		pan.fermer()
+		mes_biens(car))
+	pan.bouton_pied("Fermer", pan.fermer, true)
+	Interface.ouvrir(pan)
+	return pan
+
+
+static func _a_moi(car: Carriere, pan: Panneau, o: Container, p: Dictionary, rouvrir: Callable, agir: Callable) -> void:
+	var im := car.immo
+	var id := str(p.id)
+	var loue: bool = im.titre(id).mode == "loc"
+	match str(p.kind):
+		"logement":
+			_chez_soi(car, pan, o, id)
+			if int(p.parking) > 0 and not loue:
+				pan.carte(o, "Garage privé", "Voitures garées, tous vos garages : %d/%d." % [(im.s.cars as Array).size(), im.places()], [], [["Mes voitures", func() -> void:
+					pan.fermer()
+					voitures(car, id)]])
+		"garage":
+			var ici: bool = car.c.emp == "proprio" and str(car.c.ownZone) == id
+			var e := car.employeur()
+			PanneauxPatron._carte_boutons(pan, o, "Votre garage", "Vous travaillez ici à votre compte : les clients arrivent de 8 h à 19 h, accueillez-les au comptoir." if ici else
+				"Sans vous, seuls vos salariés reçoivent des clients (embauche à l'ordinateur du bureau) : vous pouvez garder votre emploi." + (" Travailler ici à votre compte vous fera quitter votre poste actuel : %s." % e.nom if e.id != "aucun" else ""),
+				[["Compte du garage", _e(float(car.societe(id).compte))]],
+				[["Cesser de travailler ici", func() -> void:
+					car.demissionner()
+					rouvrir.call()] if ici else ["Travailler ici à mon compte", func() -> void:
+					car.travailler_a(id)
+					Interface.notifier("Vous travaillez à votre compte : %s." % p.nom, "bien")
+					rouvrir.call()],
+				["Compte du garage", func() -> void:
+					pan.fermer()
+					PanneauxCarriere.compte_garage(car, id)],
+				["Réglages du garage", func() -> void:
+					pan.fermer()
+					PanneauxPatron.ouvrir(car, id)]], VERT if ici else Color(0, 0, 0, 0))
+		"usine":
+			pan.texte(o, "[b]Fonder votre marque ici[/b]\n" + "\n".join(car.conditions_fondation(float(p.capital)).map(func(x: Dictionary) -> String:
+				return "[color=%s]%s %s[/color] [color=#9aa0a8](%s)[/color]" % ["#7fe08a" if x.ok else "#f07a6a", "✓" if x.ok else "✗", x.t, x.now])) \
+				+ "\n[color=#c8ccd2]L'usine sera le siège de votre marque quand le mode constructeur ouvrira.[/color]")
+	pan.carte(o, "Résilier le bail" if loue else "Revendre", "La caution vous est rendue." if loue else "La valeur de revente est inférieure au prix d'achat." + (" Le prêt du garage est soldé, le reste du compte vous revient." if p.kind == "garage" else ""), [],
+		[["Résilier (%s rendus)" % _e(Immobilier.caution(p)) if loue else "Revendre (%s)" % _e(im.valeur(id)), func() -> void: agir.call(im.vendre(id))]])
+
+
+## Dormir, coffre, sauvegarder : logement à soi ou studio.
+static func _chez_soi(car: Carriere, pan: Panneau, o: Container, id: String) -> void:
+	var im := car.immo
+	var nuit := Immobilier.fait_nuit()
+	pan.carte(o, "Chez vous", "Une bonne nuit, et la journée commence à %s." % Immobilier.heure(im.reveil(id)) if nuit else "Il est trop tôt pour dormir : revenez à partir de 19 h.",
+		[["Coffre", "%d/%d" % [im.coffre(id).size(), im.capacite_coffre(id)]]],
+		[["Dormir jusqu'à %s" % Immobilier.heure(im.reveil(id)), func() -> void:
+			pan.fermer()
+			nuit_noire(car, func() -> void: im.dormir(id)), nuit],
+		["Coffre", func() -> void:
+			pan.fermer()
+			coffre(car, id)],
+		["Sauvegarder", func() -> void:
+			Sauvegarde.sauvegarder()
+			Interface.notifier("Partie sauvegardée.", "bien")]], ORANGE if nuit else Color(0, 0, 0, 0))
+
+
+static func studio(car: Carriere) -> Panneau:
+	var pan := Panneau.creer("Votre studio", "Un petit studio, le temps de faire vos preuves. Il est %s." % Partie.heure_texte(), 760.0, 460.0)
+	_chez_soi(car, pan, pan.corps(), "appart")
+	pan.bouton_pied("Mes biens", func() -> void:
+		pan.fermer()
+		mes_biens(car))
+	pan.bouton_pied("Fermer", pan.fermer, true)
+	Interface.ouvrir(pan)
+	return pan
+
+
+## Fondu au noir pendant la nuit (js/40 sleep) : l'action se fait écran noir.
+static func nuit_noire(car: Carriere, action: Callable) -> void:
+	var couche := CanvasLayer.new()
+	couche.name = "Nuit"
+	couche.layer = 90
+	var noir := ColorRect.new()
+	noir.set_anchors_preset(Control.PRESET_FULL_RECT)
+	noir.color = Color(0.01, 0.01, 0.03, 0.0)
+	couche.add_child(noir)
+	car.add_child(couche)
+	Partie.arreter_horloge(couche)
+	couche.tree_exiting.connect(func() -> void: Partie.reprendre_horloge(couche))
+	var tw := couche.create_tween()
+	tw.tween_property(noir, "color:a", 1.0, 0.65)
+	tw.tween_callback(action)
+	tw.tween_interval(0.25)
+	tw.tween_property(noir, "color:a", 0.0, 0.8)
+	tw.tween_callback(couche.queue_free)
+
+
+## Coffre personnel : pièces de l'inventaire (js/52 stockPanel).
+static func coffre(car: Carriere, id: String, onglet := 0) -> Panneau:
+	var im := car.immo
+	var inv := car.jeu.atelier.inventaire
+	var st := im.coffre(id)
+	var cap := im.capacite_coffre(id)
+	var pan := Panneau.creer("Coffre", "%d/%d places dans le coffre · %d/%d sur vous" % [st.size(), cap, inv.objets.size(), ReglesAtelier.INV_MAX], 760.0, 600.0)
+	var rouvrir := func() -> void:
+		var i := pan.onglet_courant()
+		pan.fermer()
+		coffre(car, id, i)
+	var nom := func(it: Dictionary) -> String:
+		return "%s · %s" % [Catalogues.piece(str(it.get("id", ""))).get("nom", "Objet"), "neuve" if it.k == "neuve" else "usagée"]
+	var o := pan.onglet("Dans le coffre")
+	for i in st.size():
+		pan.carte(o, nom.call(st[i]), "", [], [["Reprendre", func() -> void:
+			im.reprendre(id, i)
+			rouvrir.call(), not inv.plein()]])
+	if st.is_empty():
+		pan.texte(o, "Vide.")
+	o = pan.onglet("Sur vous")
+	for i in inv.objets.size():
+		pan.carte(o, nom.call(inv.objets[i]), "", [], [["Ranger", func() -> void:
+			im.ranger(id, i)
+			rouvrir.call(), st.size() < cap]])
+	if inv.objets.is_empty():
+		pan.texte(o, "Rien dans vos poches.")
+	pan.choisir_onglet(onglet)
+	pan.bouton_pied("Retour", func() -> void:
+		pan.fermer()
+		_porte(car, id))
+	pan.bouton_pied("Fermer", pan.fermer, true)
+	Interface.ouvrir(pan)
+	return pan
+
+
+static func _porte(car: Carriere, id: String) -> void:
+	if id == "appart":
+		studio(car)
+	else:
+		fiche(car, id)
+
+
+## Garage privé : prendre une voiture garée, ou garer la sienne et reprendre la vieille Golf IV (js/52 carsPanel).
+static func voitures(car: Carriere, id: String) -> Panneau:
+	var im := car.immo
+	var vj := car.voiture_joueur()
+	var pan := Panneau.creer("Garage privé", "%d/%d places prises dans vos garages. En achetant une voiture dans une concession, vous pouvez garder l'ancienne ici." % [(im.s.cars as Array).size(), im.places()], 800.0, 600.0)
+	var o := pan.corps()
+	var rouvrir := func() -> void:
+		pan.fermer()
+		voitures(car, id)
+	pan.carte(o, "Votre voiture actuelle", str(vj.nom), [], [] if vj.id == "vieille" else [["La garer et reprendre la vieille Golf IV", func() -> void:
+		if im.garer_la_mienne():
+			Interface.notifier("%s est rangée dans votre garage." % vj.nom, "bien")
+		rouvrir.call(), im.places_libres() > 0 and car.essai.is_empty()]], ORANGE)
+	for i in (im.s.cars as Array).size():
+		var v: Dictionary = im.s.cars[i]
+		pan.carte(o, str(v.get("nom", "Voiture")), "Garée. Votre voiture actuelle prendra sa place.", [], [["Prendre au volant", func() -> void:
+			if im.prendre(i):
+				Interface.notifier("Vous prenez %s." % v.get("nom", "cette voiture"), "bien")
+			rouvrir.call(), car.essai.is_empty()]])
+	if (im.s.cars as Array).is_empty():
+		pan.texte(o, "Aucune voiture garée.")
+	pan.bouton_pied("Retour", func() -> void:
+		pan.fermer()
+		_porte(car, id))
+	pan.bouton_pied("Fermer", pan.fermer, true)
+	Interface.ouvrir(pan)
+	return pan
+
+
+## Mes biens (js/52 carnet, touche B).
+static func mes_biens(car: Carriere) -> Panneau:
+	var im := car.immo
+	var t := im.totaux()
+	var pan := Panneau.creer("Mes biens", "Patrimoine %s · charges et loyers %s par semaine · prêts à la banque %s" % [_e(t.valeur), _e(t.charges), _e(car.du())])
+	var reperer := func(id: String) -> void:
+		pan.fermer()
+		if Carte.instance:
+			Carte.instance.definir_repere(id)
+			Interface.notifier("Repère placé : %s (carte : %s)." % [Immobilier.bien(id).nom, Reglages.nom_touche("carte")], "info")
+	var o := pan.onglet("Vos biens")
+	for p: Dictionary in Immobilier.catalogue():
+		if not im.a(p.id):
+			continue
+		var id := str(p.id)
+		var loue: bool = im.titre(id).mode == "loc"
+		var b := [["Repérer", func() -> void: reperer.call(id)]]
+		if p.kind == "garage":
+			b.append(["Compte du garage", func() -> void:
+				pan.fermer()
+				PanneauxCarriere.compte_garage(car, id)])
+		pan.carte(o, str(p.nom), "%s%s · %s %s par semaine%s" % [Immobilier.GENRE[p.kind], " · loué" if loue else "", "loyer" if loue else "charges", _e(im.semaine(id)), "" if loue else " · valeur " + _e(im.valeur(id))], [], b, VERT)
+	if int(t.biens) == 0:
+		pan.texte(o, "Vous ne possédez aucun bien. Les bâtiments « À vendre » sont indiqués en vert sur la carte (%s) et par un panneau rouge sur leur façade." % Reglages.nom_touche("carte"))
+	if not (im.s.cars as Array).is_empty():
+		pan.texte(o, "[b]Voitures garées[/b]\n" + "\n".join((im.s.cars as Array).map(func(v: Dictionary) -> String: return str(v.get("nom", "Voiture")))))
+	for g: String in ["logement", "garage", "usine"]:
+		o = pan.onglet({"logement": "Logements", "garage": "Garages", "usine": "Usines"}[g])
+		for p: Dictionary in Immobilier.catalogue():
+			if p.kind != g or im.a(p.id):
+				continue
+			var id := str(p.id)
+			var ok := im.conditions_ok(p)
+			pan.carte(o, "%s · %s" % [p.nom, _e(float(p.prix))], "Charges %s par semaine%s%s" % [_e(float(p.charges)), " · %d m²" % int(p.surface) if g == "logement" else "", "" if ok else "\n" + PanneauxCarriere._conditions_simples(car, p.get("req", {}))], [],
+				[["Repérer", func() -> void: reperer.call(id)]], ORANGE if ok else Color(0, 0, 0, 0))
+	pan.bouton_pied("Fermer", pan.fermer, true)
+	Interface.ouvrir(pan)
+	return pan

@@ -1,0 +1,567 @@
+{
+ "_source": "version web (js/52, js/42d), calculé par godot/tests/domaines/immobilier_references.js",
+ "pas": [
+  {
+   "op": [
+    "acheter",
+    "loge1",
+    "cash"
+   ],
+   "ok": true,
+   "argent": 838000,
+   "du": 0,
+   "rep": 70,
+   "valeur": 52700,
+   "charges": 80,
+   "biens": 1,
+   "soc": {},
+   "libres": 1,
+   "voiture": "golf4",
+   "garees": [],
+   "emp": "aucun"
+  },
+  {
+   "op": [
+    "acheter",
+    "loge2",
+    "rent"
+   ],
+   "ok": true,
+   "argent": 837540,
+   "du": 0,
+   "rep": 70,
+   "valeur": 52700,
+   "charges": 310,
+   "biens": 2,
+   "soc": {},
+   "libres": 1,
+   "voiture": "golf4",
+   "garees": [],
+   "emp": "aucun"
+  },
+  {
+   "op": [
+    "acheter",
+    "loge4",
+    "credit"
+   ],
+   "ok": true,
+   "argent": 753540,
+   "du": 355332,
+   "rep": 70,
+   "valeur": 409700,
+   "charges": 830,
+   "biens": 3,
+   "soc": {},
+   "libres": 5,
+   "voiture": "golf4",
+   "garees": [],
+   "emp": "aucun"
+  },
+  {
+   "op": [
+    "acheter",
+    "garage5",
+    "credit"
+   ],
+   "ok": true,
+   "argent": 745940,
+   "du": 355332,
+   "rep": 70,
+   "valeur": 440100,
+   "charges": 1210,
+   "biens": 4,
+   "soc": {
+    "garage5": {
+     "compte": 0,
+     "prets": [
+      31799
+     ]
+    }
+   },
+   "libres": 5,
+   "voiture": "golf4",
+   "garees": [],
+   "emp": "aucun"
+  },
+  {
+   "op": [
+    "acheter",
+    "garage8",
+    "cash"
+   ],
+   "ok": true,
+   "argent": 701940,
+   "du": 355332,
+   "rep": 70,
+   "valeur": 475300,
+   "charges": 1630,
+   "biens": 5,
+   "soc": {
+    "garage5": {
+     "compte": 0,
+     "prets": [
+      31799
+     ]
+    },
+    "garage8": {
+     "compte": 0,
+     "prets": []
+    }
+   },
+   "libres": 5,
+   "voiture": "golf4",
+   "garees": [],
+   "emp": "aucun"
+  },
+  {
+   "op": [
+    "acheter",
+    "garage5",
+    "cash"
+   ],
+   "ok": false,
+   "argent": 701940,
+   "du": 355332,
+   "rep": 70,
+   "valeur": 475300,
+   "charges": 1630,
+   "biens": 5,
+   "soc": {
+    "garage5": {
+     "compte": 0,
+     "prets": [
+      31799
+     ]
+    },
+    "garage8": {
+     "compte": 0,
+     "prets": []
+    }
+   },
+   "libres": 5,
+   "voiture": "golf4",
+   "garees": [],
+   "emp": "aucun"
+  },
+  {
+   "op": [
+    "jours",
+    8
+   ],
+   "ok": true,
+   "argent": 691630,
+   "du": 345852,
+   "rep": 72,
+   "valeur": 475300,
+   "charges": 1630,
+   "biens": 5,
+   "soc": {
+    "garage5": {
+     "compte": -1444,
+     "prets": [
+      30735
+     ]
+    },
+    "garage8": {
+     "compte": -420,
+     "prets": []
+    }
+   },
+   "libres": 5,
+   "voiture": "golf4",
+   "garees": [],
+   "emp": "aucun"
+  },
+  {
+   "op": [
+    "voiture",
+    "concess",
+    "cash",
+    true,
+    "fiat500"
+   ],
+   "ok": true,
+   "argent": 677830,
+   "du": 345852,
+   "rep": 72,
+   "valeur": 475300,
+   "charges": 1630,
+   "biens": 5,
+   "soc": {
+    "garage5": {
+     "compte": -1444,
+     "prets": [
+      30735
+     ]
+    },
+    "garage8": {
+     "compte": -420,
+     "prets": []
+    }
+   },
+   "libres": 4,
+   "voiture": "fiat500",
+   "garees": [
+    "golf4"
+   ],
+   "emp": "aucun"
+  },
+  {
+   "op": [
+    "voiture",
+    "concess",
+    "credit",
+    true,
+    "c1"
+   ],
+   "ok": true,
+   "argent": 675050,
+   "du": 358124,
+   "rep": 72,
+   "valeur": 475300,
+   "charges": 1630,
+   "biens": 5,
+   "soc": {
+    "garage5": {
+     "compte": -1444,
+     "prets": [
+      30735
+     ]
+    },
+    "garage8": {
+     "compte": -420,
+     "prets": []
+    }
+   },
+   "libres": 3,
+   "voiture": "c1",
+   "garees": [
+    "golf4",
+    "fiat500"
+   ],
+   "emp": "aucun"
+  },
+  {
+   "op": [
+    "voiture",
+    "concess",
+    "cash",
+    false,
+    "c3"
+   ],
+   "ok": true,
+   "argent": 664800,
+   "du": 358124,
+   "rep": 72,
+   "valeur": 475300,
+   "charges": 1630,
+   "biens": 5,
+   "soc": {
+    "garage5": {
+     "compte": -1444,
+     "prets": [
+      30735
+     ]
+    },
+    "garage8": {
+     "compte": -420,
+     "prets": []
+    }
+   },
+   "libres": 3,
+   "voiture": "c3",
+   "garees": [
+    "golf4",
+    "fiat500"
+   ],
+   "emp": "aucun"
+  },
+  {
+   "op": [
+    "prendre",
+    0
+   ],
+   "ok": true,
+   "argent": 664800,
+   "du": 358124,
+   "rep": 72,
+   "valeur": 475300,
+   "charges": 1630,
+   "biens": 5,
+   "soc": {
+    "garage5": {
+     "compte": -1444,
+     "prets": [
+      30735
+     ]
+    },
+    "garage8": {
+     "compte": -420,
+     "prets": []
+    }
+   },
+   "libres": 3,
+   "voiture": "golf4",
+   "garees": [
+    "c3",
+    "fiat500"
+   ],
+   "emp": "aucun"
+  },
+  {
+   "op": [
+    "garer"
+   ],
+   "ok": false,
+   "argent": 664800,
+   "du": 358124,
+   "rep": 72,
+   "valeur": 475300,
+   "charges": 1630,
+   "biens": 5,
+   "soc": {
+    "garage5": {
+     "compte": -1444,
+     "prets": [
+      30735
+     ]
+    },
+    "garage8": {
+     "compte": -420,
+     "prets": []
+    }
+   },
+   "libres": 3,
+   "voiture": "golf4",
+   "garees": [
+    "c3",
+    "fiat500"
+   ],
+   "emp": "aucun"
+  },
+  {
+   "op": [
+    "travailler",
+    "garage5"
+   ],
+   "ok": true,
+   "argent": 664800,
+   "du": 358124,
+   "rep": 72,
+   "valeur": 475300,
+   "charges": 1630,
+   "biens": 5,
+   "soc": {
+    "garage5": {
+     "compte": -1444,
+     "prets": [
+      30735
+     ]
+    },
+    "garage8": {
+     "compte": -420,
+     "prets": []
+    }
+   },
+   "libres": 3,
+   "voiture": "golf4",
+   "garees": [
+    "c3",
+    "fiat500"
+   ],
+   "emp": "proprio"
+  },
+  {
+   "op": [
+    "jours",
+    22
+   ],
+   "ok": true,
+   "argent": 635734,
+   "du": 331548,
+   "rep": 78,
+   "valeur": 475300,
+   "charges": 1630,
+   "biens": 5,
+   "soc": {
+    "garage5": {
+     "compte": -5510,
+     "prets": [
+      27809
+     ]
+    },
+    "garage8": {
+     "compte": -1680,
+     "prets": []
+    }
+   },
+   "libres": 3,
+   "voiture": "golf4",
+   "garees": [
+    "c3",
+    "fiat500"
+   ],
+   "emp": "proprio"
+  },
+  {
+   "op": [
+    "vendre",
+    "loge4"
+   ],
+   "ok": false,
+   "argent": 635734,
+   "du": 331548,
+   "rep": 78,
+   "valeur": 475300,
+   "charges": 1630,
+   "biens": 5,
+   "soc": {
+    "garage5": {
+     "compte": -5510,
+     "prets": [
+      27809
+     ]
+    },
+    "garage8": {
+     "compte": -1680,
+     "prets": []
+    }
+   },
+   "libres": 3,
+   "voiture": "golf4",
+   "garees": [
+    "c3",
+    "fiat500"
+   ],
+   "emp": "proprio"
+  },
+  {
+   "op": [
+    "vendre",
+    "loge1"
+   ],
+   "ok": true,
+   "argent": 688434,
+   "du": 331548,
+   "rep": 78,
+   "valeur": 422600,
+   "charges": 1550,
+   "biens": 4,
+   "soc": {
+    "garage5": {
+     "compte": -5510,
+     "prets": [
+      27809
+     ]
+    },
+    "garage8": {
+     "compte": -1680,
+     "prets": []
+    }
+   },
+   "libres": 2,
+   "voiture": "golf4",
+   "garees": [
+    "c3",
+    "fiat500"
+   ],
+   "emp": "proprio"
+  },
+  {
+   "op": [
+    "vendre",
+    "garage5"
+   ],
+   "ok": true,
+   "argent": 688434,
+   "du": 331548,
+   "rep": 78,
+   "valeur": 392200,
+   "charges": 1170,
+   "biens": 3,
+   "soc": {
+    "garage8": {
+     "compte": -1680,
+     "prets": []
+    }
+   },
+   "libres": 2,
+   "voiture": "golf4",
+   "garees": [
+    "c3",
+    "fiat500"
+   ],
+   "emp": "aucun"
+  },
+  {
+   "op": [
+    "vendre",
+    "loge2"
+   ],
+   "ok": true,
+   "argent": 688894,
+   "du": 331548,
+   "rep": 78,
+   "valeur": 392200,
+   "charges": 940,
+   "biens": 2,
+   "soc": {
+    "garage8": {
+     "compte": -1680,
+     "prets": []
+    }
+   },
+   "libres": 2,
+   "voiture": "golf4",
+   "garees": [
+    "c3",
+    "fiat500"
+   ],
+   "emp": "aucun"
+  },
+  {
+   "op": [
+    "vendre",
+    "garage8"
+   ],
+   "ok": true,
+   "argent": 722414,
+   "du": 331548,
+   "rep": 78,
+   "valeur": 357000,
+   "charges": 520,
+   "biens": 1,
+   "soc": {},
+   "libres": 2,
+   "voiture": "golf4",
+   "garees": [
+    "c3",
+    "fiat500"
+   ],
+   "emp": "aucun"
+  },
+  {
+   "op": [
+    "jours",
+    7
+   ],
+   "ok": true,
+   "argent": 713438,
+   "du": 323092,
+   "rep": 80,
+   "valeur": 357000,
+   "charges": 520,
+   "biens": 1,
+   "soc": {},
+   "libres": 2,
+   "voiture": "golf4",
+   "garees": [
+    "c3",
+    "fiat500"
+   ],
+   "emp": "aucun"
+  }
+ ],
+ "voitures": []
+}
