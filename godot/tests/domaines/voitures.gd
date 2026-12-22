@@ -280,7 +280,8 @@ func _test_pieces_visibles() -> Array:
 		var ev := bool(m.car.get("ev", false))
 		var pts := {"battery": m.ancres.battery}
 		if not ev:
-			for k: String in ["airbox", "alternator", "starter", "timing", "inj", "belt", "tens"]:
+			for k: String in ["airbox", "alternator", "starter", "timing", "inj", "belt", "tens", "thermo", "ect", "wpump", "egr", "turbo", "valveCover",
+					"fuelFilter", "maf", "ckp", "cmp", "pulley", "radTop", "coolHose", "fan", "brakeFluid"]:
 				pts[k] = m.ancres[k]
 			for i in (m.ancres.coils as Array).size():
 				pts["coils%d" % i] = m.ancres.coils[i]

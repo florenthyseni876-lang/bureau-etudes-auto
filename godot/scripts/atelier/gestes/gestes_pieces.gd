@@ -16,7 +16,7 @@ extends GestesTravail
 ## Repère : celui de la carrosserie (+X à gauche, +Z vers l'avant), ancres du lot 1 (airbox, battery, alternator…) ;
 ## l'embrayage est sous le plancher de la baie (ancre « bellhousing ») : il se voit pont levé, par en dessous.
 
-const BAC_NOMS := {"vis": "vis", "clip": "clip(s)", "cosse": "cosse(s) de bougie"}
+const BAC_NOMS := {"vis": "vis", "clip": "clip(s)", "cosse": "cosse(s) de bougie", "bouchon": "bouchon(s)"}
 
 ## Pièces génériques : ancre, décalage, maillage (kind), fixations (décalages), libellés et durées de js/46 SPECS.
 const SPECS := {
@@ -38,7 +38,7 @@ const SPECS := {
 	"embrayage": {"kind": "clutch", "ancre": "bellhousing", "fix": [Vector3(0.0, -0.115, 0.12), Vector3(0.1, -0.115, 0.12), Vector3(0.0, -0.115, -0.12), Vector3(0.1, -0.115, -0.12), Vector3(-0.1, -0.115, 0.0)],
 		"fix_nom": "Câbles, support, cardan et vis de cloche de la boîte", "fix_lab": "Déposer ou dévisser", "cover": {"nom": "Boîte de vitesses", "taille": Vector3(0.3, 0.22, 0.34)},
 		"dep_lab": "Déposer l'embrayage", "pose_lab": "Poser l'embrayage neuf (centrage)", "rayon": 0.16},
-	"sonde_lambda": {"kind": "lambda", "ancre": "lambda", "fix": [Vector3(0.0, 0.09, 0.0)], "fix_outil": "pinces", "fix_nom": "Connecteur de la sonde",
+	"sonde_lambda": {"kind": "chassis", "ancre": "", "fix": [Vector3(0.0, 0.07, 0.0)], "fix_outil": "pinces", "fix_nom": "Connecteur de la sonde",
 		"fix_lab": "Débrancher le connecteur", "fix_re": "Rebrancher le connecteur", "dep_outil": "cliquet",
 		"dep_lab": "Dévisser la sonde lambda", "pose_lab": "Visser la sonde neuve", "rayon": 0.06},
 	"ampoules": {"kind": "bulb", "ancre": "headL", "dec": Vector3(0, 0, -0.1), "fix": [Vector3(0.05, 0.06, -0.03), Vector3(-0.05, 0.06, -0.03)], "fix_outil": "tournevis",
@@ -49,6 +49,37 @@ const SPECS := {
 	"filtre_hab": {"kind": "cab", "ancre": "cabin", "boite_a_gants": true, "fix": [Vector3(0.15, 0.0, -0.09), Vector3(-0.15, 0.0, -0.09)], "fix_outil": "main",
 		"fix_nom": "Butée de la trappe de la boîte à gants", "fix_lab": "Libérer la butée : la trappe s'abaisse", "fix_re": "Remettre la butée : la trappe se referme",
 		"dep_lab": "Sortir le filtre d'habitacle", "pose_lab": "Poser le filtre d'habitacle neuf", "rayon": 0.12},
+	# ── circuits ──
+	"liquide_frein": {"kind": "fluid", "ancre": "brakeFluid", "fix": [Vector3(0.0, 0.02, 0.0)], "fix_nom": "Bouchon du bocal", "dep_lab": "Aspirer l'ancien liquide", "pose_lab": "Remplir de liquide neuf et purger", "fix_outil": "main", "fix_lab": "Dévisser le bouchon du bocal", "fix_re": "Revisser le bouchon", "dep_outil": "seringue", "bac": "bouchon", "recipient": true, "pose_hold": 1.8, "rayon": 0.09},
+	"thermostat": {"kind": "thermo", "ancre": "thermo", "fix": [Vector3(0.045, 0.0, 0.0), Vector3(-0.03, 0.0, 0.035), Vector3(-0.03, 0.0, -0.035)], "fix_nom": "Vis du boîtier de thermostat", "dep_lab": "Déposer le boîtier et le thermostat", "pose_lab": "Monter le thermostat neuf et son joint"},
+	"pompe_eau": {"kind": "pump", "ancre": "wpump", "fix": [Vector3(0.06, 0.04, 0.04), Vector3(0.06, 0.04, -0.04), Vector3(0.06, -0.04, 0.04), Vector3(0.06, -0.04, -0.04)], "fix_nom": "Vis de la pompe à eau", "dep_lab": "Déposer la pompe à eau", "pose_lab": "Monter la pompe à eau neuve", "rayon": 0.12},
+	"radiateur": {"kind": "radiator", "ancre": "radTop", "fix": [Vector3(0.07, 0.07, 0.0), Vector3(-0.07, 0.07, 0.0)], "fix_nom": "Collier de durite du radiateur", "dep_lab": "Déposer le radiateur", "pose_lab": "Monter le radiateur neuf", "rayon": 0.2, "fix_outil": "pinces", "fix_lab": "Desserrer le collier", "fix_re": "Resserrer le collier", "dep_outil": "pinces"},
+	"durite": {"kind": "hose", "ancre": "coolHose", "fix": [Vector3(0.09, 0.02, 0.0), Vector3(-0.09, 0.02, 0.0)], "fix_nom": "Collier de durite", "dep_lab": "Retirer la durite fendue", "pose_lab": "Monter la durite neuve", "fix_outil": "pinces", "fix_lab": "Desserrer le collier", "fix_re": "Resserrer le collier", "dep_outil": "pinces"},
+	"ventilateur": {"kind": "fan", "ancre": "fan", "fix": [Vector3(0.15, 0.1, 0.0), Vector3(-0.15, 0.1, 0.0)], "fix_nom": "Vis du motoventilateur", "dep_lab": "Déposer le motoventilateur", "pose_lab": "Monter le motoventilateur neuf", "rayon": 0.18},
+	"sonde_temp": {"kind": "sensor", "ancre": "ect", "fix": [Vector3(0.0, 0.05, 0.0)], "fix_nom": "Connecteur de la sonde de température", "dep_lab": "Dévisser la sonde de température", "pose_lab": "Visser la sonde neuve", "rayon": 0.08, "fix_outil": "pinces", "fix_lab": "Débrancher le connecteur", "fix_re": "Rebrancher le connecteur", "dep_outil": "cliquet"},
+	# ── moteur ──
+	"bobines": {"kind": "coil", "ancre": "coils", "fix": [Vector3(0.03, 0.03, 0.0), Vector3(-0.03, 0.03, 0.0)], "fix_nom": "Vis de la bobine", "dep_lab": "Déposer les bobines usées", "pose_lab": "Monter les bobines neuves"},
+	"vanne_egr": {"kind": "egr", "ancre": "egr", "fix": [Vector3(0.045, 0.0, 0.02), Vector3(-0.045, 0.0, 0.02)], "fix_nom": "Vis de la vanne EGR", "dep_lab": "Déposer la vanne EGR encrassée", "pose_lab": "Monter la vanne EGR neuve"},
+	"turbo": {"kind": "turbo", "ancre": "turbo", "fix": [Vector3(0.06, 0.05, 0.0), Vector3(-0.05, 0.05, 0.04), Vector3(-0.05, 0.05, -0.04)], "fix_nom": "Écrou du turbo", "dep_lab": "Déposer le turbocompresseur", "pose_lab": "Monter le turbo neuf", "rayon": 0.13},
+	"filtre_gazole": {"kind": "fuelf", "ancre": "fuelFilter", "fix": [], "fix_nom": "Filtre à gazole", "dep_lab": "Dévisser le filtre à gazole usé", "pose_lab": "Visser le filtre à gazole neuf", "dep_outil": "cle_filtre"},
+	"joint_culasse": {"kind": "gasket", "ancre": "valveCover", "fix": [Vector3(0.13, 0.03, 0.06), Vector3(0.0, 0.03, 0.065), Vector3(-0.13, 0.03, 0.06), Vector3(0.13, 0.03, -0.06), Vector3(0.0, 0.03, -0.065), Vector3(-0.13, 0.03, -0.06)], "fix_nom": "Vis de culasse", "dep_lab": "Déposer la culasse et son joint percé", "pose_lab": "Poser la culasse avec un joint neuf", "fix_lab": "Desserrer la vis de culasse", "fix_re": "Resserrer la vis de culasse (au couple)", "cover": {"nom": "Couvre-culasse", "taille": Vector3(0.32, 0.05, 0.16)}, "dep_hold": 1.6, "pose_hold": 1.6, "rayon": 0.15},
+	"joint_cc": {"kind": "gasket", "ancre": "valveCover", "fix": [Vector3(0.13, 0.03, 0.05), Vector3(-0.13, 0.03, 0.05), Vector3(0.13, 0.03, -0.05), Vector3(-0.13, 0.03, -0.05)], "fix_nom": "Vis du cache-culbuteurs", "dep_lab": "Déposer le cache-culbuteurs et son joint", "pose_lab": "Poser le joint neuf et refermer", "cover": {"nom": "Couvre-culasse", "taille": Vector3(0.32, 0.05, 0.16)}, "rayon": 0.12},
+	"capteur_pmh": {"kind": "sensor", "ancre": "ckp", "fix": [Vector3(0.0, 0.05, 0.0)], "fix_nom": "Connecteur du capteur de vilebrequin", "dep_lab": "Dévisser le capteur de vilebrequin", "pose_lab": "Visser le capteur neuf", "rayon": 0.08, "fix_outil": "pinces", "fix_lab": "Débrancher le connecteur", "fix_re": "Rebrancher le connecteur", "dep_outil": "cliquet"},
+	"capteur_arbre": {"kind": "sensor", "ancre": "cmp", "fix": [Vector3(0.0, 0.05, 0.0)], "fix_nom": "Connecteur du capteur d'arbre à cames", "dep_lab": "Dévisser le capteur d'arbre à cames", "pose_lab": "Visser le capteur neuf", "rayon": 0.08, "fix_outil": "pinces", "fix_lab": "Débrancher le connecteur", "fix_re": "Rebrancher le connecteur", "dep_outil": "cliquet"},
+	"debitmetre": {"kind": "sensor", "ancre": "maf", "fix": [Vector3(0.03, 0.02, 0.0), Vector3(-0.03, 0.02, 0.0)], "fix_nom": "Vis du débitmètre", "dep_lab": "Sortir le débitmètre d'air", "pose_lab": "Monter le débitmètre neuf", "fix_outil": "tournevis", "fix_lab": "Dévisser les vis", "fix_re": "Revisser les vis", "rayon": 0.09},
+	"joint_spi": {"kind": "gasket_r", "ancre": "pulley", "fix": [Vector3(0.03, 0.04, 0.0), Vector3(0.03, -0.025, 0.035), Vector3(0.03, -0.025, -0.035)], "fix_nom": "Boulon de poulie", "dep_lab": "Extraire l'ancien joint spi", "pose_lab": "Monter le joint spi neuf", "dep_outil": "pinces"},
+	# ── échappement et réservoir (vraies pièces du châssis) ──
+	"catalyseur": {"kind": "chassis", "ancre": "", "fix": [Vector3(0.0, 0.045, 0.166), Vector3(-0.03915, -0.0225, 0.166), Vector3(0.03915, -0.0225, 0.166)], "fix_nom": "Bride d'échappement", "dep_lab": "Déposer le catalyseur", "pose_lab": "Monter le catalyseur neuf", "rayon": 0.09},
+	"fap": {"kind": "chassis", "ancre": "", "fix": [Vector3(0.0, 0.07, 0.206), Vector3(-0.0609, -0.035, 0.206), Vector3(0.0609, -0.035, 0.206)], "fix_nom": "Bride d'échappement", "dep_lab": "Déposer le filtre à particules", "pose_lab": "Monter le filtre à particules neuf"},
+	"pompe_carburant": {"kind": "chassis", "ancre": "", "fix": [Vector3(0.06, -0.02, 0.06), Vector3(-0.06, -0.02, 0.06), Vector3(0.06, -0.02, -0.06), Vector3(-0.06, -0.02, -0.06)], "fix_nom": "Vis de la bride de pompe", "dep_lab": "Déposer la pompe à carburant", "pose_lab": "Monter la pompe neuve", "rayon": 0.08},
+	# ── boîte de vitesses, par en dessous ──
+	"huile_boite": {"kind": "gboil", "ancre": "gbVidange", "fix": [Vector3(0.1, 0.03, 0.1), Vector3(0.0, -0.02, 0.0)], "fix_nom": "Bouchon de remplissage et de vidange de la boîte", "dep_lab": "Laisser couler l'huile usagée", "pose_lab": "Remplir d'huile neuve par l'orifice de remplissage, jusqu'au débord", "fix_lab": "Dévisser le bouchon", "fix_re": "Revisser le bouchon", "bac": "bouchon", "recipient": true, "pose_hold": 1.8, "rayon": 0.07},
+	"filtre_boite": {"kind": "gbfilt", "ancre": "gbVidange", "fix": [Vector3(-0.1, -0.03, 0.09), Vector3(-0.1, -0.03, -0.09), Vector3(0.0, -0.03, 0.09), Vector3(0.0, -0.03, -0.09), Vector3(0.1, -0.03, 0.09), Vector3(0.1, -0.03, -0.09)], "fix_nom": "Vis du carter-pan de la boîte", "dep_lab": "Sortir le filtre et son joint", "pose_lab": "Poser le filtre et le joint neufs", "cover": {"nom": "Carter-pan de la boîte", "taille": Vector3(0.26, 0.03, 0.22)}},
+	"support_boite": {"kind": "gbmount", "ancre": "gbSupport", "fix": [Vector3(0.05, -0.045, 0.03), Vector3(-0.05, -0.045, 0.03), Vector3(0.0, -0.045, -0.03)], "fix_nom": "Vis du support de boîte", "dep_lab": "Déposer le support de boîte", "pose_lab": "Monter le support neuf", "rayon": 0.09},
+	"cables_boite": {"kind": "gbcable", "ancre": "gbCables", "fix": [Vector3(0.06, -0.02, 0.0), Vector3(-0.06, -0.02, 0.0)], "fix_nom": "Rotule ou support de câble de boîte", "dep_lab": "Sortir les câbles de commande", "pose_lab": "Passer et clipser les câbles neufs", "fix_outil": "pinces", "fix_lab": "Déclipser", "fix_re": "Reclipser", "dep_outil": "main", "rayon": 0.08},
+	"joint_spi_boite": {"kind": "gasket_r", "ancre": "gbJoint", "fix": [Vector3(0.04, -0.04, 0.02), Vector3(-0.04, -0.04, 0.02)], "fix_nom": "Vis de bride du cardan", "dep_lab": "Extraire le joint spi usé", "pose_lab": "Monter le joint spi neuf", "dep_outil": "pinces", "rayon": 0.08},
+	"soufflet_cardan": {"kind": "gbboot", "ancre": "gbSortie", "fix": [Vector3(0.05, -0.04, 0.0), Vector3(-0.05, -0.04, 0.0)], "fix_nom": "Collier du soufflet", "dep_lab": "Déposer le soufflet fendu", "pose_lab": "Monter le soufflet neuf et le regraisser", "rayon": 0.09, "fix_outil": "pinces", "fix_lab": "Desserrer le collier", "fix_re": "Resserrer le collier", "dep_outil": "pinces"},
+	"volant_bimasse": {"kind": "clutch", "ancre": "bellhousing", "fix": [Vector3(0.0, -0.1, 0.12), Vector3(0.0, -0.1, -0.12), Vector3(0.05, -0.13, 0.05), Vector3(0.05, -0.13, -0.05)], "fix_nom": "Vis du volant moteur", "dep_lab": "Déposer le volant moteur bimasse", "pose_lab": "Monter le volant neuf", "dep_hold": 1.5, "pose_hold": 1.5, "rayon": 0.14},
 }
 
 ## Bougies d'allumage (js/46 PLUG_E) et de préchauffage (PLUG_D) : étapes par cylindre.
@@ -79,7 +110,7 @@ static func pieces_prises() -> Array:
 
 
 func _init() -> void:
-	e = {"phase": "aucun", "s": {}, "bp": {}, "cr": {}, "bac": {}}
+	e = {"phase": "aucun", "s": {}, "bp": {}, "cr": {}, "sk": {}, "bac": {}}
 
 
 # ═══════════ Ce que l'atelier appelle ═══════════
@@ -94,8 +125,9 @@ func commencer() -> void:
 		_construire_bougies()
 	if _concerne("courroie_acc"):
 		_construire_courroie()
-	if _v.has("embrayage") or _v.has("sonde_lambda"):
+	if _v.keys().any(func(id: String) -> bool: return str(Catalogues.piece(id).zone) == "dessous"):
 		_construire_baladeuse()
+		_construire_protection()
 	# la batterie et la boîte d'origine sont dans la baie : on les sépare, la pièce des gestes les remplace
 	var origine := {"batterie": "batterie", "embrayage": "boite"}
 	for id: String in origine:
@@ -112,6 +144,7 @@ func arreter() -> void:
 	atelier.jeu.interactions.retirer_par_nom("pieces:%s:" % ordre.id)
 	if voiture and is_instance_valid(voiture):
 		voiture.carrosserie.reunir_baie()
+		voiture.carrosserie.reunir_chassis()
 	for id: String in _v:
 		var v: Dictionary = _v[id]
 		for n: Variant in [v.base, v.usee, v.get("cover")]:
@@ -124,6 +157,8 @@ func arreter() -> void:
 			(u.usee as Node).queue_free()
 	if _baladeuse and is_instance_valid(_baladeuse):
 		_baladeuse.queue_free()
+	if _protection and is_instance_valid(_protection):
+		_protection.queue_free()
 	for k: String in ["courroie", "tendeur", "usee"]:
 		if _courroie.get(k) != null and is_instance_valid(_courroie[k]):
 			(_courroie[k] as Node).queue_free()
@@ -173,6 +208,8 @@ func blocage() -> Array:
 		var s: Dictionary = e.s[id]
 		if int(s.x) == 1 or (s.f as Array).has(0) or int(s.get("cv", 1)) == 0:
 			l.append("%s : pièce ou fixations à remonter" % _nom_piece(id).to_lower())
+	if not e.sk.is_empty() and (int(e.sk.on) == 0 or (e.sk.f as Array).has(0)):
+		l.append("remontez la protection sous le moteur et ses quatre vis")
 	if not e.bp.is_empty():
 		var fin := _pas_bougies().size()
 		if (e.bp.st as Array).any(func(x: int) -> bool: return x > 0 and x < fin):
@@ -183,6 +220,8 @@ func blocage() -> Array:
 
 
 func raison_baisser() -> String:
+	if not e.sk.is_empty() and (int(e.sk.on) == 0 or (e.sk.f as Array).has(0)):
+		return "Remontez la protection sous le moteur et ses quatre vis avant de baisser le pont."
 	if e.s.has("embrayage"):
 		var s: Dictionary = e.s.embrayage
 		if int(s.cv) == 0 or int(s.x) == 1:
@@ -247,6 +286,8 @@ func faire_tout() -> void:
 		e.bp.st = (e.bp.st as Array).map(func(_x: int) -> int: return _pas_bougies().size())
 	if not e.cr.is_empty():
 		e.cr.k = 7
+	if not e.sk.is_empty():
+		e.sk = {"on": 1, "f": [1, 1, 1, 1]}
 	e.bac = {}
 	_visuels()
 
@@ -282,6 +323,10 @@ func _concerne(id: String) -> bool:
 			return not bool(c.modele.car.get("ev", false)) and c.ancres.get("coils") is Array
 		"courroie_acc":
 			return not bool(c.modele.car.get("ev", false)) and c.ancres.has("belt")
+	if str(SPECS[id].kind) == "chassis":
+		return (c.modele.chassis.pieces as Array).any(func(pc: Dictionary) -> bool: return pc.id == id)
+	if id == "bobines":
+		return c.ancres.get("coils") is Array
 	return c.ancre(str(SPECS[id].ancre)) != Vector3.INF
 
 
@@ -410,10 +455,6 @@ func _maillage(kind: String, usee: bool) -> Node3D:
 			_cyl(g, 0.12, 0.02, Vector3.ZERO, Color(0.35, 0.29, 0.23) if usee else Color(0.54, 0.42, 0.23), "x", 24, 0.9)
 			_cyl(g, 0.14, 0.03, Vector3(0.03, 0, 0), Color(0.3, 0.31, 0.33), "x", 24, 0.5, 0.6)
 			_cyl(g, 0.03, 0.045, Vector3(0.0, 0, 0), acier, "x", 12, 0.3, 0.8)
-		"lambda":
-			_cyl(g, 0.008, 0.09, Vector3.ZERO, Color(0.3, 0.27, 0.24) if usee else acier, "y", 10, 0.4, 0.8)
-			_cyl(g, 0.014, 0.016, Vector3(0, 0.02, 0), Color(0.72, 0.74, 0.77), "y", 6, 0.3, 0.9)
-			_cyl(g, 0.004, 0.1, Vector3(0, 0.08, 0), Color(0.1, 0.1, 0.1))
 		"bulb":
 			var verre := MeshInstance3D.new()
 			var sp := SphereMesh.new()
@@ -428,6 +469,74 @@ func _maillage(kind: String, usee: bool) -> Node3D:
 			_boite(g, Vector3(0.5, 0.008, 0.008), Vector3(0, 0.012, 0), acier, 0.3, 0.8)
 			if usee:
 				_boite(g, Vector3(0.12, 0.014, 0.022), Vector3(0.1, 0, 0), Color(0.54, 0.48, 0.42))
+		"coil":
+			_cyl(g, 0.014, 0.09, Vector3(0, 0.03, 0), Color(0.29, 0.23, 0.16) if usee else Color(0.12, 0.13, 0.15))
+			_boite(g, Vector3(0.035, 0.024, 0.03), Vector3(0, 0.085, 0), Color(0.35, 0.28, 0.2) if usee else Color(0.48, 0.17, 0.13))
+		"egr":
+			_cyl(g, 0.032, 0.07, Vector3.ZERO, Color(0.16, 0.14, 0.12) if usee else acier, "x", 16, 0.4, 0.6)
+			_cyl(g, 0.018, 0.09, Vector3(0, 0.05, 0), Color(0.12, 0.12, 0.13) if not usee else Color(0.2, 0.17, 0.14))
+		"turbo":
+			_cyl(g, 0.065, 0.06, Vector3(-0.05, 0, 0), Color(0.42, 0.3, 0.2) if usee else Color(0.4, 0.4, 0.42), "x", 20, 0.7, 0.5)
+			_cyl(g, 0.03, 0.06, Vector3.ZERO, Color(0.35, 0.33, 0.31), "x", 14, 0.5, 0.6)
+			_cyl(g, 0.06, 0.05, Vector3(0.05, 0, 0), acier, "x", 20, 0.35, 0.8)
+		"thermo":
+			_cyl(g, 0.042, 0.03, Vector3.ZERO, acier if not usee else Color(0.55, 0.52, 0.47), "y", 18, 0.4, 0.7)
+			_cyl(g, 0.02, 0.08, Vector3(0.0, 0.03, 0.03), Color(0.45, 0.36, 0.28) if usee else acier, "z", 12, 0.5, 0.5)
+		"pump":
+			_cyl(g, 0.055, 0.05, Vector3.ZERO, Color(0.4, 0.37, 0.33) if usee else acier, "x", 20, 0.45, 0.6)
+			_cyl(g, 0.04, 0.025, Vector3(0.045, 0, 0), Color(0.3, 0.31, 0.33), "x", 18, 0.4, 0.7)
+		"radiator":
+			_boite(g, Vector3(0.46, 0.3, 0.035), Vector3(0.15, -0.14, 0.02), Color(0.32, 0.3, 0.26) if usee else Color(0.62, 0.64, 0.66), 0.7, 0.4)
+			for i in 9:
+				_boite(g, Vector3(0.46, 0.004, 0.04), Vector3(0.15, -0.27 + i * 0.032, 0.02), Color(0.2, 0.19, 0.17) if usee else Color(0.4, 0.42, 0.44), 0.7, 0.4)
+			_boite(g, Vector3(0.5, 0.035, 0.05), Vector3(0.15, 0.02, 0.02), Color(0.07, 0.07, 0.08))
+		"hose":
+			_cyl(g, 0.02, 0.22, Vector3.ZERO, Color(0.24, 0.21, 0.18) if usee else Color(0.05, 0.05, 0.06), "x", 14, 0.85)
+			if usee:   # fente et traces de liquide séché
+				_boite(g, Vector3(0.07, 0.003, 0.008), Vector3(0.02, 0.02, 0), Color(0.75, 0.55, 0.6))
+		"fan":
+			_cyl(g, 0.14, 0.012, Vector3.ZERO, Color(0.17, 0.16, 0.15) if usee else Color(0.08, 0.08, 0.09), "z", 28)
+			for i in 7:
+				_boite(g, Vector3(0.028, 0.11, 0.014), Vector3(sin(i * TAU / 7.0) * 0.075, cos(i * TAU / 7.0) * 0.075, -0.012), Color(0.3, 0.29, 0.27) if usee else Color(0.22, 0.22, 0.24)).rotation = Vector3(0, 0, -i * TAU / 7.0)
+			_cyl(g, 0.04, 0.04, Vector3(0, 0, -0.015), Color(0.25, 0.25, 0.27), "z", 16)
+		"sensor":
+			_cyl(g, 0.009, 0.06, Vector3.ZERO, Color(0.13, 0.13, 0.13))
+			_cyl(g, 0.014, 0.014, Vector3(0, -0.02, 0), acier, "y", 6, 0.3, 0.9)
+			_boite(g, Vector3(0.022, 0.02, 0.022), Vector3(0, 0.035, 0), Color(0.3, 0.25, 0.2) if usee else Color(0.1, 0.25, 0.5))
+		"fuelf":
+			_cyl(g, 0.04, 0.12, Vector3.ZERO, Color(0.23, 0.18, 0.15) if usee else Color(0.75, 0.77, 0.8), "y", 18, 0.4, 0.5)
+		"gasket":
+			for z: float in [-0.055, 0.055]:
+				_boite(g, Vector3(0.3, 0.008, 0.016), Vector3(0, 0, z), Color(0.23, 0.19, 0.16) if usee else Color(0.1, 0.32, 0.55))
+			for x: float in [-0.14, -0.047, 0.047, 0.14]:
+				_boite(g, Vector3(0.018, 0.008, 0.11), Vector3(x, 0, 0), Color(0.23, 0.19, 0.16) if usee else Color(0.1, 0.32, 0.55))
+		"gasket_r":
+			var tj := TorusMesh.new()
+			tj.inner_radius = 0.026
+			tj.outer_radius = 0.038
+			var mj := MeshInstance3D.new()
+			mj.mesh = tj
+			mj.material_override = _mat(Color(0.23, 0.19, 0.16) if usee else Color(0.55, 0.2, 0.12), 0.8)
+			mj.rotation.z = PI * 0.5
+			g.add_child(mj)
+		"fluid":
+			_cyl(g, 0.045, 0.14, Vector3(0, 0.03, 0), Color(0.3, 0.18, 0.08) if usee else Color(0.9, 0.8, 0.45), "y", 16, 0.3)
+			_cyl(g, 0.018, 0.03, Vector3(0, 0.115, 0), Color(0.08, 0.08, 0.09), "y", 12)
+		"gboil":
+			_boite(g, Vector3(0.3, 0.1, 0.24), Vector3(0, 0.0, 0), Color(0.12, 0.12, 0.14))
+			_boite(g, Vector3(0.27, 0.01, 0.21), Vector3(0, 0.047, 0), Color(0.23, 0.15, 0.06), 0.15)
+		"gbfilt":
+			_boite(g, Vector3(0.2, 0.02, 0.16), Vector3.ZERO, Color(0.23, 0.2, 0.17) if usee else Color(0.81, 0.79, 0.72), 0.9)
+		"gbmount":
+			_boite(g, Vector3(0.07, 0.06, 0.07), Vector3.ZERO, Color(0.23, 0.18, 0.15) if usee else Color(0.08, 0.08, 0.09), 0.9)
+			_boite(g, Vector3(0.14, 0.014, 0.08), Vector3(0, -0.035, 0), Color(0.45, 0.46, 0.48), 0.5, 0.6)
+		"gbcable":
+			for z: float in [-0.012, 0.012]:
+				_cyl(g, 0.007, 0.22, Vector3(0, 0, z), Color(0.35, 0.32, 0.29) if usee else Color(0.07, 0.07, 0.08), "x", 10)
+			_cyl(g, 0.013, 0.02, Vector3(0.11, 0, 0), acier, "y", 10, 0.3, 0.9)
+		"gbboot":
+			for i in 5:
+				_cyl(g, 0.045 - i * 0.005, 0.016, Vector3(-0.04 + i * 0.02, 0, 0), Color(0.35, 0.29, 0.22) if usee else Color(0.07, 0.07, 0.08), "x", 16, 0.8)
 		"plug":
 			_cyl(g, 0.007, 0.03, Vector3(0, -0.005, 0), Color(0.91, 0.9, 0.85) if usee else Color(0.98, 0.98, 0.98))
 			_cyl(g, 0.011, 0.012, Vector3(0, -0.025, 0), Color(0.42, 0.35, 0.29) if usee else Color(0.85, 0.87, 0.9), "y", 6, 0.3, 0.9)
@@ -451,6 +560,8 @@ func _repere(id: String) -> Vector3:
 	var sp: Dictionary = SPECS[id]
 	var c := voiture.carrosserie
 	var p := c.ancre(str(sp.ancre))
+	if id == "bobines":
+		p = c.ancres.coils[0]
 	if bool(sp.get("boite_a_gants", false)):
 		# derrière la boîte à gants, côté passager (l'ancre « cabin » est le siège conducteur)
 		p = Vector3(-p.x, p.y - 0.3, p.z + 0.62)
@@ -463,13 +574,26 @@ func _construire(id: String) -> void:
 	var s := _etat(id)
 	var base := Node3D.new()
 	base.name = "Piece_" + id
-	base.position = _repere(id)
 	c.add_child(base)
+	var vraie := {}
+	if str(sp.kind) == "chassis":
+		vraie = c.separer_chassis([id])["%s:0" % id]
+		base.position = (vraie.pivot as Node3D).position
+	else:
+		base.position = _repere(id)
 	var u := int(ordre.parts[id].get("u0", ordre.parts[id].get("u", 50)))
-	var usee := _maillage(str(sp.kind), u > 60 or _voulu(id))
-	var neuve := _maillage(str(sp.kind), false)
-	base.add_child(usee)
-	base.add_child(neuve)
+	var usee: Node3D
+	var neuve: Node3D
+	if vraie.is_empty():
+		usee = _maillage(str(sp.kind), u > 60 or _voulu(id))
+		neuve = _maillage(str(sp.kind), false)
+		base.add_child(usee)
+		base.add_child(neuve)
+	else:
+		usee = vraie.usee
+		neuve = vraie.neuve
+		usee.reparent(base)
+		neuve.reparent(base)
 	var fix := []
 	for p: Vector3 in sp.fix:
 		var m := _vis(base, p)
@@ -481,7 +605,7 @@ func _construire(id: String) -> void:
 		cover.name = "Couvercle_" + id
 		base.add_child(cover)
 		_boite(cover, sp.cover.taille, Vector3(0.0, 0.0, 0.0) if id == "embrayage" else Vector3(0.02, 0, 0), Color(0.46, 0.48, 0.5) if id == "embrayage" else Color(0.12, 0.12, 0.13), 0.5, 0.3)
-	_v[id] = {"base": base, "usee": usee, "neuve": neuve, "fix": fix, "cover": cover, "sol": false}
+	_v[id] = {"base": base, "usee": usee, "neuve": neuve, "fix": fix, "cover": cover, "sol": false, "recipient": bool(sp.get("recipient", false))}
 	_interactions_piece(id)
 
 
@@ -508,7 +632,7 @@ func _visuels() -> void:
 		var v: Dictionary = _v[id]
 		var s: Dictionary = e.s[id]
 		var zone := _zone_visible(id)
-		(v.base as Node3D).visible = zone or id in ["embrayage", "sonde_lambda", "demarreur"]
+		(v.base as Node3D).visible = zone or str(Catalogues.piece(id).zone) == "dessous"
 		var x := int(s.x)
 		var cv := int(s.cv) == 1
 		for i in (v.fix as Array).size():
@@ -524,6 +648,9 @@ func _visuels() -> void:
 		(v.neuve as Node3D).visible = x == 2 and not (v.cover != null and cv)
 		if x == 0 and v.cover != null:
 			(v.usee as Node3D).visible = not cv
+		if v.recipient:   # liquide : le bidon de liquide usagé n'apparaît qu'au sol, le neuf est dans le circuit
+			(v.usee as Node3D).visible = x >= 1
+			(v.neuve as Node3D).visible = false
 	for i in _bougies.size():
 		var u: Dictionary = _bougies[i]
 		var k := int(e.bp.st[i])
@@ -556,7 +683,7 @@ func _process(_delta: float) -> void:
 	if e.phase == "travail":
 		_visuels()
 		if _baladeuse:
-			var dessous := ["embrayage", "sonde_lambda"].any(func(id: String) -> bool: return _v.has(id) and (_voulu(id) or int(e.s[id].x) == 1 or int(e.s[id].get("cv", 1)) == 0))
+			var dessous := _v.keys().any(func(id: String) -> bool: return str(Catalogues.piece(id).zone) == "dessous" and (_voulu(id) or int(e.s[id].x) == 1 or int(e.s[id].get("cv", 1)) == 0))
 			_baladeuse.visible = atelier.leve(ordre) and dessous
 
 
@@ -694,6 +821,76 @@ func _interactions_piece(id: String) -> void:
 			it.visible = func() -> bool:
 				it.maintien = float(sp.get("pose_hold", 0.8)) if int(s.x) == 1 else float(sp.get("dep_hold", 0.7))
 				return bool(vis_avant.call())
+
+
+# ── protection sous moteur (js/46u, forme js/44u MWUD.plaque) : tôle boulonnée, facultative ──
+
+var _protection: Node3D
+
+
+## Emplacement (x0, x1, z0, z1) : devant ou derrière le moteur, à 12 cm au moins du bouchon de vidange et du filtre.
+func _place_protection() -> Rect2:
+	var m: Dictionary = voiture.carrosserie.modele
+	var bb: AABB = m.bloc_moteur
+	var dec := voiture.carrosserie.ancre("oilPlug") - Vector3(m.ancres.oilPlug)
+	var points := [voiture.carrosserie.ancre("oilPlug") - dec, voiture.carrosserie.ancre("oilFilter") - dec]
+	# les pièces à démonter par en dessous ne sont pas cachées non plus
+	for id: String in _v:
+		if str(Catalogues.piece(id).zone) == "dessous":
+			points.append((_v[id].base as Node3D).position - dec)
+	var cx := bb.get_center().x
+	var demi := minf(0.26, bb.size.x / 2.0 - 0.04)
+	for larg: float in [demi, minf(demi, 0.18)]:
+		for avant: bool in [true, false]:
+			for part: float in [0.34, 0.26, 0.2, 0.15]:
+				var prof := maxf(0.14, bb.size.z * part)
+				var r := Rect2(cx - larg, (bb.end.z - prof) if avant else bb.position.z, larg * 2.0, prof)
+				if points.all(func(p: Vector3) -> bool: return not r.grow(0.12).has_point(Vector2(p.x, p.z))):
+					return Rect2(r.position + Vector2(dec.x, dec.z), r.size)
+	return Rect2(bb.end.x - 0.2 + dec.x, bb.position.z + 0.02 + dec.z, 0.18, 0.16)
+
+
+func _construire_protection() -> void:
+	if bool(voiture.carrosserie.modele.car.get("ev", false)):
+		return
+	if e.sk.is_empty():
+		e.sk = {"on": 1, "f": [1, 1, 1, 1]}
+	var sk: Dictionary = e.sk
+	var r := _place_protection()
+	var base := Node3D.new()
+	base.name = "Protection"
+	voiture.carrosserie.add_child(base)
+	base.position = Vector3(r.get_center().x, float(voiture.carrosserie.modele.S.gc) + 0.04, r.get_center().y)
+	var tole := _boite(base, Vector3(r.size.x, 0.012, r.size.y), Vector3.ZERO, Color(0.23, 0.24, 0.27), 0.6, 0.4)
+	_protection = base
+	var vis := []
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			vis.append(_vis(base, Vector3(sx * (r.size.x / 2.0 - 0.03), -0.01, sz * (r.size.y / 2.0 - 0.03))))
+	var maj := func() -> void:
+		tole.visible = int(sk.on) == 1
+		for i in 4:
+			(vis[i] as Node3D).visible = int(sk.f[i]) == 1
+	maj.call()
+	var voir := func() -> bool: return atelier.leve(ordre)
+	_ajouter("protection", base,
+		func() -> String: return "%s la protection sous moteur" % ("Déposer" if int(sk.on) == 1 else "Reposer"),
+		func() -> void:
+			sk.on = 1 - int(sk.on)
+			maj.call(),
+		0.7, voir,
+		func() -> String: return "Dévissez d'abord les quatre vis de la protection." if int(sk.on) == 1 and (sk.f as Array).has(1) else "",
+		0.07, "vis")
+	for i in 4:
+		_ajouter("protection_vis:%d" % i, vis[i],
+			func() -> String: return "%s la vis de la protection" % ("Dévisser" if int(sk.f[i]) == 1 else "Revisser"),
+			func() -> void:
+				sk.f[i] = 1 - int(sk.f[i])
+				_bac("vis", 1 if int(sk.f[i]) == 0 else -1)
+				maj.call(),
+			0.8, voir,
+			func() -> String: return "Reposez d'abord la protection." if int(sk.on) == 0 else "",
+			0.025, "cliquet")
 
 
 # ── bougies : étapes par cylindre (js/46 buildPlugsBelt) ──

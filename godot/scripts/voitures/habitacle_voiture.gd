@@ -172,6 +172,29 @@ static func baie(S: FormeCaisse, ancres: Dictionary) -> Dictionary:
 		_boite(g, Color(0.13, 0.13, 0.14), 0.24, 0.1, 0.18, pa)
 		ancres.airbox = pa
 		ancres.inj = Vector3(0.05, y_haut - 0.02, zm + bd * 0.32 if trans else zm)
+		# circuits et périphériques du moteur (T : dessus du bloc, L / R : côté distribution / côté boîte)
+		var T := yb + h_bloc / 2.0
+		var L := 0.05 + bw / 2.0
+		var R := 0.05 - bw / 2.0
+		var sz := 1.0 if front else -1.0
+		ancres.thermo = Vector3(R + 0.08, T + 0.08, zm - bd * 0.3)
+		ancres.ect = Vector3(R + 0.17, T + 0.08, zm - bd * 0.3)
+		ancres.wpump = Vector3(L + 0.04, yb + 0.12, zm - 0.12)
+		ancres.egr = Vector3(0.0, T + 0.08, zm - bd * 0.42)
+		ancres.turbo = Vector3(0.12, T - 0.08, zm - (bd / 2.0 + 0.08) * sz)
+		ancres.valveCover = Vector3(0.05, T + 0.07, zm)
+		ancres.fuelFilter = Vector3(R - 0.03, T + 0.02, zm + (bd / 2.0 + 0.04) * sz)
+		ancres.maf = pa + (Vector3(-0.17, 0.03, 0) if trans else Vector3(0, 0.03, 0.14))
+		ancres.ckp = Vector3(R + 0.06, yb + 0.02, zm + (bd / 2.0 + 0.02) * sz)
+		ancres.cmp = Vector3(L - 0.06, T + 0.07, zm + 0.08)
+		ancres.pulley = Vector3(L + 0.03, yb - 0.08, zm + 0.03)
+		# boîte de vitesses vue du dessous (sous le plancher de la baie)
+		var gbb := Vector3((ancres.gearbox as Vector3).x, S.gc + 0.1, (ancres.gearbox as Vector3).z)
+		ancres.gbVidange = gbb
+		ancres.gbSupport = gbb + Vector3(-0.1, 0.04, 0.1)
+		ancres.gbCables = gbb + Vector3(0.05, 0.05, -0.14)
+		ancres.gbJoint = gbb + Vector3(0.06, 0.02, 0.12)
+		ancres.gbSortie = gbb + Vector3(0.12, 0.0, 0.14)
 		ancres.belt = Vector3(0.05 + bw / 2.0 + 0.02, yb - 0.02, zm + 0.02) if trans else Vector3(0.05, yb - 0.02, zm + (lg_bloc / 2.0 + 0.05) * (1.0 if front else -1.0))
 		ancres.tens = (ancres.belt as Vector3) + (Vector3(0, 0.1, -0.06) if trans else Vector3(-0.06, 0.1, 0))
 		ancres.lambda = Vector3(0.05 + bw * 0.25, S.gc + 0.12, zm - bd * 0.62 if front else zm + bd * 0.62)
@@ -189,11 +212,20 @@ static func baie(S: FormeCaisse, ancres: Dictionary) -> Dictionary:
 		var hr := clampf(S.top(hi) - S.gc - 0.3, 0.25, 0.55)
 		_boite(g, Color(0.14, 0.16, 0.18), largeur * 0.7, hr, 0.04, Vector3(0, S.gc + 0.25 + hr / 2.0, hi - 0.06))
 		ancres.radiator = Vector3(0, S.gc + 0.25 + hr / 2.0, hi - 0.06)
+	if not ev:
+		# refroidissement : radiateur à l'avant (moteur arrière : près du vase d'expansion)
+		var rad: Vector3 = ancres.radiator if front else (ancres.coolant as Vector3) + Vector3(-0.2, 0.1, 0.0)
+		var h_rad := clampf(S.top(hi) - S.gc - 0.3, 0.25, 0.55) / 2.0 if front else 0.0
+		ancres.radTop = Vector3(rad.x - 0.15, rad.y + h_rad, rad.z - 0.02)
+		ancres.coolHose = Vector3(0.3, rad.y + h_rad - 0.03, rad.z - 0.06)
+		ancres.fan = Vector3(rad.x + 0.05, rad.y + h_rad - 0.12, rad.z - 0.06)
 	# petites baies (moteur arrière) : les repères restent dans l'ouverture du capot, au-dessus du bloc au besoin
-	for k: String in ["airbox", "alternator", "starter", "timing", "inj", "belt", "tens"]:
+	for k: String in ["airbox", "alternator", "starter", "timing", "inj", "belt", "tens", "thermo", "ect", "wpump", "egr",
+			"turbo", "valveCover", "fuelFilter", "maf", "ckp", "cmp", "pulley", "radTop", "coolHose", "fan"]:
 		if not ev:
 			var q: Vector3 = ancres[k]
 			q.z = clampf(q.z, lo + 0.05, hi - 0.05)
+			q.y = minf(q.y, S.top(q.z) - 0.02)
 			if bloc.has_point(q):
 				q.y = bloc.end.y + 0.05
 			ancres[k] = q
