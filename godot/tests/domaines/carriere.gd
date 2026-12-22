@@ -629,7 +629,6 @@ func _test_employes_jeu() -> Array:
 	a.stock.ajouter(z, "plaq_av", 2)
 	var o := a.client_equipe(z, {"tpl": "plaq_av", "mdl": "p208"}, {"niveaux": func(_c: String) -> int: return 5, "niv_max": 5})
 	var sur_pont: bool = not o.is_empty() and a.voiture_de(o) != null
-	var compte1 := float(s.compte)
 	var minutes := 0
 	var rendu := false
 	while minutes < 400 and not rendu:
@@ -640,8 +639,9 @@ func _test_employes_jeu() -> Array:
 		if minutes % 20 == 0:
 			await _images(1)
 	var veq := int(car.patron.etat_objectifs(z).vEq)
-	var encaisse: bool = rendu and float(s.compte) > compte1 and int(e.stats.voitures) == 1 and veq == 1
-	var detail := "compte +%s, voitures %d, registre %d" % [Partie.euros(float(s.compte) - compte1), int(e.stats.voitures), veq]
+	var recette := (s.ops as Array).filter(func(x: Dictionary) -> bool: return str(x.motif).begins_with("Voiture rendue"))
+	var encaisse: bool = rendu and recette.size() == 1 and _egal(float(recette[0].dx), float(e.stats.ca)) and float(e.stats.ca) > 0.0 and int(e.stats.voitures) == 1 and veq == 1
+	var detail := "facture %s au compte, note %d, registre %d" % [Partie.euros(float(e.stats.ca)), int(e.stats.note), veq]
 	# formation (1 200 €), puis licenciement (un mois d'indemnité)
 	var c2 := float(s.compte)
 	var f := eq.former(z, str(e.id))
