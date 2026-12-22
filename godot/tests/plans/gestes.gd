@@ -39,9 +39,8 @@ func _client(tpl: String, mdl: String, pieces: Array) -> Dictionary:
 	await _attendre(2)
 	a.xp = {"freinage": 200.0, "moteur": 200.0, "entretien": 200.0, "electricite": 200.0, "liaison": 200.0, "transmission": 5000.0}
 	a.inventaire.outils["cle_dyn"] = 1
-	var m := Catalogues.emploi("meca")
-	a.fournisseur_employeur = func() -> Dictionary: return {"id": "meca", "nom": str(m.nom), "lieu": str(m.lieu), "zone": m.zone,
-		"part": float(m.part), "paie": str(m.paie), "niveauxAutorises": int(m.niv), "net": bool(m.get("net", false))}
+	if jeu.has_meta("carriere"):
+		(jeu.get_meta("carriere") as Carriere).embaucher("meca")
 	if tpl == "embr":
 		var em: Dictionary = a.fournisseur_employeur.call()
 		em.niveauxAutorises = 5
