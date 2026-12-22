@@ -10,7 +10,7 @@ static var _details := {}               ## id du modèle → ArrayMesh (bandes, 
 
 var police: Police
 var id := 0
-var etat := "patrouille"                ## patrouille | radar | poursuite | barrage | repart
+var etat := "patrouille"                ## patrouille | garee | radar | poursuite | barrage | repart
 var modele := ""
 var L := 4.4
 var W := 1.8
@@ -18,6 +18,7 @@ var H := 1.45
 var x := 0.0
 var z := 0.0
 var ry := 0.0
+var hauteur := 0.0
 var v := 0.0
 var voie: RoutesPolice.Voie
 var s := 0.0
@@ -131,7 +132,12 @@ static func _materiau_details() -> StandardMaterial3D:
 
 
 func poser() -> void:
-	global_transform = Transform3D(Basis(Vector3.UP, ry), Vector3(x, 0, z))
+	# dans le relief de la Montagne, la voiture suit la pente
+	var f := Vector2(sin(ry), cos(ry)) * L * 0.3
+	var av := RegionMontagne.hauteur(x + f.x, z + f.y)
+	var ar := RegionMontagne.hauteur(x - f.x, z - f.y)
+	hauteur = (av + ar) * 0.5
+	global_transform = Transform3D(Basis(Vector3.UP, ry) * Basis(Vector3.RIGHT, -atan2(av - ar, L * 0.6)), Vector3(x, hauteur, z))
 	obstacle.x = x
 	obstacle.z = z
 	obstacle.ry = ry

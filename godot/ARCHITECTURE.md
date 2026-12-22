@@ -60,7 +60,7 @@ godot/
 
 | Nom | Rôle | API principale |
 |---|---|---|
-| `Reglages` | commandes, affichage, qualité, volume | `ACTIONS`, `nom_touche(action)`, `modifier(cle, valeur)`, signal `change` |
+| `Reglages` | commandes, affichage, qualité, volume | `ACTIONS`, `nom_touche(action)`, `modifier(cle, valeur)`, signal `change`, `vues_retroviseur()` ; actions réattribuables, dont `vue_atelier`, `noir`, `biens` (à pied) |
 | `Interface` | thème, notifications, pile de panneaux | `notifier(texte, genre)`, `ouvrir(panneau)`, `fermer()`, `panneau_actif()`, `bloque_le_jeu()`, `theme_jeu`, `style_panneau()`, `descendre_notifications(hauteur)` |
 | `Partie` | argent, temps, nuit, statistiques, bus d'événements | `argent`, `jour`, `minute`, `nuit`, `gagner()`, `depenser()` (refuse si l'argent manque), `prelever()` (dû : le solde peut devenir négatif), `euros()`, `heure_texte()`, `emettre(nom, donnees)`, signaux `evenement`, `argent_change`, `nouveau_jour` |
 | `Sauvegarde` | fichier JSON versionné, sections par domaine, migrations | `enregistrer_section(nom, ecrire, lire)`, `sauvegarder()`, `charger()`, `existe()`, `effacer()`, `migrer(d)`, `VERSION`, `MIGRATIONS` |
@@ -172,6 +172,15 @@ Immobilier (js/52, `scripts/entreprise/immobilier.gd`, `car.immo`, classe `Immob
 `car.travailler_a(zone)` y travaille à son compte (emploi « proprio »). `car.acheter(offre, mode, garder)` : l'ancienne voiture
 est reprise, ou rangée au garage privé. Fenêtres `PanneauxImmo` (touche B : mes biens). `Atelier.accueil_garage` ouvre la fiche
 à l'accueil d'un garage où l'on ne travaille pas. Événement `carriere:immo {bien}`.
+Intérieurs des logements (js/52a, `scripts/entreprise/logements.gd`, `car.logis`, classe `Logements`, plans
+`donnees/logements.json`, meubles `Meubles`) : `entrer(id)` / `sortir()` / `dedans`. Bâti à l'entrée, retiré à la sortie, posé à
+y = −30 sous le bâtiment ; pendant la visite `pieton.sol` rend cette hauteur, la ville est cachée et `ciel.dedans` vaut 1.
+`StockAtelier.coffre_de` : une commande en ligne passée chez soi est livrée au coffre.
+Usines (js/52u, `scripts/entreprise/usines.gd`, `car.usines`, classe `Usines`) : `entrer(id)` (même avant l'achat), `sortir()`,
+`info(id)`, `lancer_banc()`. `Logements` et `Usines` héritent de `Interieur` (salle sous la ville, sol, lumière, brume, retour
+devant la porte).
+Mode administrateur (js/54, `scripts/entreprise/admin.gd`, classe `Admin`, état `c.admin`) : bouton du menu Échap ;
+`regler(car, oui)`, `appliquer(car)`, `faire_venir(car, options)`, `aller(car, zone)`.
 Honnêteté (js/49, `scripts/carriere/arnaque.gd`, `car.arnaque`, classe `Arnaque`, état `c.arn`) : facture arrondie
 (`ordre.fraud` = {neuf, mo, fant}, `ReglesAtelier.evaluer(…).fraude` = {kinds, gain, vol}), `risque(genres)`, `au_comptoir(ordre)`
 avant la facture, `apres(ordre, job, ev)`, `vol_de_stock`, `jour_suivant`. Crochets de l'atelier : `au_comptoir`, `apres_rendu`,
@@ -257,7 +266,7 @@ identiques à `donnees/performances_web.json`, vérifié par le test « Recette 
 | `gmp.manuel`, `gmp.demander(±1)` | boîte séquentielle (option `Reglages.boite_manuelle`, actions `rapport_plus` Maj/RB, `rapport_moins` Ctrl/LB) ; rétrogradage refusé au-delà de la zone rouge |
 | `PhysiqueVoiture.choc_deux_voitures(a, b, n, ra, rb)` | choc entre voitures : masses, inerties de lacet, quantité de mouvement conservée ; événement `conduite:choc` |
 | `modules/circulation.gd`, `scripts/circulation/` | lot 6 : voitures de la ville et piétons (`Circulation` : `stats()`, `imposer_densite`, `poser_voiture`, `poser_pieton`, `regler_graine`, `feux`) ; événement `circulation:choc` ; passants : un maillage (`MaillagePieton`) habillé et animé par `pieton.gdshader`, un appel de rendu |
-| `modules/police.gd`, `scripts/police/` | lot 12 : `RoutesPolice` (graphe des voies, A*, barrages ; `ajouter_voies` pour les régions), `Police` (`etape`, `unites`, `voit`, `temoin`, `voulues`, `nouvelle`, `region_en`), `UnitePolice` ; `envoyer` ; `Infractions` (excès, feu, accrochage, piéton : vus, mis en scène ou signalés par un témoin ; événement `police:infraction` : `unite`, `infraction`, `origine`), `Limitations.en(p)` (km/h) et panneaux, `BaremePolice.calculer(inf)`, `DossierPolice` (points, avis ; section « police ») ; `Police.lancer_affaire(unite, infraction, origine, options)`, `AffairePolice` (sommation, contrôle, dialogue, refus, police semée ; événement `police:avis`), `PoursuitePolice` (niveaux 1 à 5, renforts, rôles, barrages), `ConduitePolice` (conduite physique), `RetroPolice` (rétroviseur), `RadarsPolice` (radars fixes), `flasher(infraction)`, courrier du matin, `EffetsPolice`, `SirenePolice`, `HudPolice`, `AgentPolice` ; jamais de fourrière ni d'immobilisation ; événement `police:choc` (`vitesse`, `unite`, `faute`) ; `circulation:choc` donne aussi `allure` ; obstacles pour la circulation : `Circulation.supplement`. Référence web de la présence : `outils/mesurer_police_web.js` |
+| `modules/police.gd`, `scripts/police/` | lot 12 : `RoutesPolice` (graphe des voies, A*, barrages ; `ajouter_voies` pour les régions), `Police` (`etape`, `unites`, `voit`, `temoin`, `voulues`, `nouvelle`), `UnitePolice` ; `envoyer` ; `Infractions` (excès, feu, accrochage, piéton : vus, mis en scène ou signalés par un témoin ; événement `police:infraction` : `unite`, `infraction`, `origine`), `Limitations.en(p)` (km/h) et panneaux, `BaremePolice.calculer(inf)`, `DossierPolice` (points, avis ; section « police ») ; `Police.lancer_affaire(unite, infraction, origine, options)`, `AffairePolice` (sommation, contrôle, dialogue, refus, police semée ; événement `police:avis`), `PoursuitePolice` (niveaux 1 à 5, renforts, rôles, barrages), `ConduitePolice` (conduite physique), `RetroPolice` (rétroviseur), `RadarsPolice` (radars fixes), `Commissariat` (Porte Est ; voitures garées), routes des régions (`VoiesRegions.liste()`), `flasher(infraction)`, courrier du matin, `EffetsPolice`, `SirenePolice`, `HudPolice`, `AgentPolice` ; jamais de fourrière ni d'immobilisation ; événement `police:choc` (`vitesse`, `unite`, `faute`) ; `circulation:choc` donne aussi `allure` ; obstacles pour la circulation : `Circulation.supplement` ; `Circulation.supplement_regions` (même format, rempli par le trafic des régions) : obstacles pour la police. Référence web de la présence : `outils/mesurer_police_web.js` |
 | `modules/conduite.gd` | traces de pneus (`TracesPneus`, js/40s) et lignes de vitesse / vignettage (`LignesVitesse`, js/40v) |
 | `CameraJeu.VUES`, `vue_suivante()` | poursuite vivante (champ 64→84°, recul, glisse, tremblement, secousse de choc), capot, intérieur (C) |
 | `Habitacle` (`vehicule/habitacle.gd`) | habitacle détaillé, compteurs gradués selon la fiche, `regler_eclairage` (allumé par la caméra en vue intérieure) |

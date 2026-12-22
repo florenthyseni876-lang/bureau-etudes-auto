@@ -13,12 +13,16 @@ const RESOLUTIONS: Array[Vector2i] = [
 	Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440),
 ]
 const QUALITES := ["Basse", "Moyenne", "Haute", "Ultra"]
+## Rétroviseur de poursuite : vues par seconde ; « selon la qualité » suit RETRO_QUALITE.
+const RETROVISEURS := ["Selon la qualité", "Désactivé", "4 vues par seconde", "8 vues par seconde"]
+const RETRO_QUALITE := [0, 4, 8, 8]
 const DISPOSITIONS := ["Automatique (clavier détecté)", "AZERTY", "QWERTY"]
 ## Touches physiques (position QWERTY) dont la lettre diffère sur un clavier AZERTY.
 const AZERTY := {KEY_Q: "A", KEY_W: "Z", KEY_A: "Q", KEY_Z: "W", KEY_SEMICOLON: "M", KEY_M: ","}
 
 ## Actions du jeu : nom → [libellé, touches physiques par défaut, boutons manette, axes manette ([axe, sens]),
-## facultatif : touches logiques (la lettre, quelle que soit sa place sur le clavier : M sur AZERTY comme sur QWERTY)].
+## facultatif : touches logiques (la lettre, quelle que soit sa place sur le clavier : M sur AZERTY comme sur QWERTY),
+## facultatif : boutons de la souris (remplacés par la touche que le joueur choisit)].
 const ACTIONS := {
 	"avancer": ["Avancer / accélérer", [KEY_W, KEY_UP], [], [[JOY_AXIS_LEFT_Y, -1.0]]],
 	"reculer": ["Reculer / freiner", [KEY_S, KEY_DOWN], [], [[JOY_AXIS_LEFT_Y, 1.0]]],
@@ -41,6 +45,9 @@ const ACTIONS := {
 	"carnet": ["Carnet (argent, voitures, pièces)", [KEY_TAB], [JOY_BUTTON_BACK], []],
 	"carte": ["Carte de la ville", [], [], [], [KEY_M]],
 	"carriere": ["Ma carrière (à pied)", [KEY_C], [JOY_BUTTON_B], []],
+	"vue_atelier": ["Vue rapprochée d'une pièce (atelier)", [], [JOY_BUTTON_DPAD_UP], [], [], [MOUSE_BUTTON_RIGHT]],
+	"noir": ["Travail au noir (à pied)", [KEY_N], [], []],
+	"biens": ["Mes biens (à pied)", [KEY_B], [], []],
 	"onglet_suivant": ["Onglet suivant", [KEY_PAGEDOWN], [JOY_BUTTON_RIGHT_SHOULDER], []],
 	"onglet_precedent": ["Onglet précédent", [KEY_PAGEUP], [JOY_BUTTON_LEFT_SHOULDER], []],
 }
@@ -52,15 +59,16 @@ const CONTEXTES := {
 	"accelerer": "volant", "freiner": "volant", "frein_main": "volant", "vue": "volant", "klaxon": "volant",
 	"rapport_plus": "volant", "rapport_moins": "volant",
 	"courir": "pieton", "guide": "pieton", "travail_auto": "pieton",
-	"carte": "jeu", "carriere": "pieton",
+	"carte": "jeu", "carriere": "pieton", "vue_atelier": "pieton", "noir": "pieton", "biens": "pieton",
 	"onglet_suivant": "panneau", "onglet_precedent": "panneau",
 }
 ## Actions que le joueur peut réattribuer dans le menu (touche principale).
-const ACTIONS_MODIFIABLES := ["avancer", "reculer", "gauche", "droite", "frein_main", "interagir", "voiture", "vue", "courir", "klaxon", "rapport_plus", "rapport_moins", "travail_auto", "guide", "carnet", "carte", "carriere"]
+const ACTIONS_MODIFIABLES := ["avancer", "reculer", "gauche", "droite", "frein_main", "interagir", "voiture", "vue", "courir", "klaxon", "rapport_plus", "rapport_moins", "travail_auto", "guide", "carnet", "carte", "carriere", "vue_atelier", "noir", "biens"]
 
 var resolution := 0
 var plein_ecran := false
 var qualite := 2
+var retroviseur := 0          ## indice dans RETROVISEURS
 var volume := 0.7
 var sensibilite := 1.0
 var aides := true
@@ -85,6 +93,7 @@ func charger() -> void:
 	resolution = clampi(int(cfg.get_value("affichage", "resolution", resolution)), 0, RESOLUTIONS.size() - 1)
 	plein_ecran = bool(cfg.get_value("affichage", "plein_ecran", plein_ecran))
 	qualite = clampi(int(cfg.get_value("affichage", "qualite", qualite)), 0, QUALITES.size() - 1)
+	retroviseur = clampi(int(cfg.get_value("affichage", "retroviseur", retroviseur)), 0, RETROVISEURS.size() - 1)
 	afficher_performances = bool(cfg.get_value("affichage", "performances", afficher_performances))
 	volume = clampf(float(cfg.get_value("son", "volume", volume)), 0.0, 1.0)
 	ambiance = clampf(float(cfg.get_value("son", "ambiance", ambiance)), 0.0, 1.0)
@@ -101,6 +110,7 @@ func enregistrer() -> void:
 	cfg.set_value("affichage", "resolution", resolution)
 	cfg.set_value("affichage", "plein_ecran", plein_ecran)
 	cfg.set_value("affichage", "qualite", qualite)
+	cfg.set_value("affichage", "retroviseur", retroviseur)
 	cfg.set_value("affichage", "performances", afficher_performances)
 	cfg.set_value("son", "volume", volume)
 	cfg.set_value("son", "ambiance", ambiance)
@@ -121,8 +131,11 @@ func appliquer_touches() -> void:
 		else:
 			InputMap.add_action(action, 0.2)
 		var cles: Array = def[1].duplicate()
-		if touches.has(action) and cles.size() > 0:
-			cles[0] = int(touches[action])
+		if touches.has(action):
+			if cles.is_empty():
+				cles.append(int(touches[action]))       # action sans touche physique par défaut (carte, vue de l'atelier)
+			else:
+				cles[0] = int(touches[action])
 		for k: int in cles:
 			var ev := InputEventKey.new()
 			ev.physical_keycode = k
@@ -133,6 +146,11 @@ func appliquer_touches() -> void:
 				var evl := InputEventKey.new()
 				evl.keycode = kl
 				InputMap.action_add_event(action, evl)
+		if def.size() > 5 and not touches.has(action):
+			for bs: int in def[5]:
+				var evs := InputEventMouseButton.new()
+				evs.button_index = bs
+				InputMap.action_add_event(action, evs)
 		for bouton: int in def[2]:
 			var evb := InputEventJoypadButton.new()
 			evb.button_index = bouton
@@ -152,7 +170,7 @@ func nom_touche(action: String) -> String:
 	if def.size() > 4 and not touches.has(action) and not def[4].is_empty():
 		return OS.get_keycode_string(def[4][0])
 	if def[1].is_empty() and not touches.has(action):
-		return "?"
+		return "clic droit" if def.size() > 5 and MOUSE_BUTTON_RIGHT in def[5] else "?"
 	var k: int = int(touches.get(action, def[1][0]))
 	return nom_touche_physique(k)
 
@@ -167,6 +185,11 @@ func nom_touche_physique(k: int) -> String:
 	if nom == "":
 		nom = OS.get_keycode_string(k)
 	return {"Space": "Espace", "Shift": "Maj", "Escape": "Échap", "Tab": "Tab", "Up": "↑", "Down": "↓", "Left": "←", "Right": "→"}.get(nom, nom)
+
+
+## Vues par seconde du rétroviseur de poursuite (0 : pas de rétroviseur).
+func vues_retroviseur() -> int:
+	return RETRO_QUALITE[qualite] if retroviseur == 0 else [0, 4, 8][retroviseur - 1]
 
 
 func changer_touche(action: String, physical_keycode: int) -> void:

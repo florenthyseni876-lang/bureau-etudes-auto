@@ -217,10 +217,12 @@ func _autour(p: Vector2, r: float) -> Array[Voie]:
 	return res
 
 
-## Voie la plus proche ; si ry est donné, dans le sens de ry : {voie, s, d} ou {}.
-func proche(p: Vector2, ry := NAN, rayon := 20.0) -> Dictionary:
+## Voie la plus proche ; si ry est donné, dans le sens de ry ; `rues` : sans les virages des carrefours. {voie, s, d} ou {}.
+func proche(p: Vector2, ry := NAN, rayon := 20.0, rues := false) -> Dictionary:
 	var best := {}
 	for v in _autour(p, rayon):
+		if rues and v.genre != "rue":
+			continue
 		var q := projeter(v, p)
 		if q.d > rayon:
 			continue
@@ -330,11 +332,15 @@ func avancer(voie: Voie, s: float, d: float) -> Dictionary:
 		chemin.append(v)
 	while pos < 0.0 and garde < 80:
 		garde += 1
+		# la voie d'arrivée la plus dans l'axe (et non une rue latérale)
 		var avant: Voie = null
+		var score := -INF
+		var sens: Vector2 = at(v, 0.0)[1]
 		for id in v.precedentes:
-			if voies[id].genre != "demi":
+			var alignement := sens.dot(at(voies[id], 0.0)[1])
+			if voies[id].genre != "demi" and alignement > score:
+				score = alignement
 				avant = voies[id]
-				break
 		if avant == null:
 			pos = 0.0
 			break

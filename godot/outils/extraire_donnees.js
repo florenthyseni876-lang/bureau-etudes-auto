@@ -127,6 +127,7 @@ function ecrire(nom, source, donnees) {
       boites: MWCARS.list.map((c) => { const b = MWBOX.specOf(c); return { id: c.id, type: b.type, nom: b.nom, code: b.code || '', huile_l: b.huileL, huile: b.huile }; }),
       tuning: { emplacements: pur(MWTUNE.SLOTS), pieces: pur(MWTUNE.LIST), peintures: pur(MWTUNE.PAINTS), films: pur(MWTUNE.WRAPS),
         jantes: pur(MWTUNE.WHEELS), couleurs: pur(MWTUNE.COLORS), equipements: pur(MWTUNE.EQUIP), modeles: pur(MWTUNE.TPLS) },
+      logements: Object.fromEntries(Object.entries(MWL.lay).filter(([k]) => MWL.IDS.indexOf(k) < 5).map(([k, L]) => [k, pur(L)])),
       immobilier: { biens: MWI.CAT.map((p) => { const i = p.kind === 'logement' ? MWL.info(p.id) : null; return Object.assign(pur(p), i ? { surface: i.surface, nb_pieces: i.pieces } : {}); }) },
     };
   });
@@ -141,6 +142,7 @@ function ecrire(nom, source, donnees) {
   ecrire('pannes', 'js/51-meca-pannes.js et js/51b-meca-boites-donnees.js (MWP)', d.pannes);
   ecrire('tuning', 'js/58-meca-tuning.js (MWTUNE)', d.tuning);
   ecrire('immobilier', 'js/52-meca-immo.js (MWI.CAT, biens des régions de js/45r* compris ; surface et nombre de pièces : js/52a MWL.info)', d.immobilier);
+  ecrire('logements', 'js/52a-meca-logements.js (MWL.lay : plans des intérieurs, en mètres, porte en x = 0, z = 0)', d.logements);
   ecrire('performances_web', 'js/40p-meca-physique.js et js/40m (MWPHYS.performances(MWPHYS.specModele(id)) : recette de la conduite)', { performances: d.performances });
   ecrire('boites', 'js/07c-boites.js (MWBOX.specOf : famille, nom, code, huile)', { boites: d.boites });
   ecrire('emplois', 'js/42-meca-carriere.js (EMP, COMPS, DIPL, GRADES, PROMO, ING_REQ, OWN, FOUND, BANK, LOAN_STEPS)', {
