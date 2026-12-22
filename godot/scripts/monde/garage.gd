@@ -135,6 +135,12 @@ func _ready() -> void:
 	fini.emit()
 
 
+## Aucun nœud ne reste en variable statique après la partie.
+func _exit_tree() -> void:
+	if par_zone.get(zone_id) == self:
+		par_zone.erase(zone_id)
+
+
 # ═══════════ Repère ═══════════
 
 ## Position locale d'un point du repère web (u, v), à la hauteur y.

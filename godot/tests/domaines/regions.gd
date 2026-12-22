@@ -8,7 +8,7 @@ func tests() -> Array:
 		["Réseau de la version web : autoroute, nationales, échangeurs", _test_reseau],
 		["Limitations et route sous la voiture", _test_limites],
 		["Les Pins construits à l'approche : garage, concessions, zones", _test_pins],
-		["Voies dégagées sur l'autoroute et les nationales", _test_voies],
+		["Voies dégagées : autoroute, nationales, rues des Pins", _test_voies],
 		["Ville → Les Pins à 130 km/h : pire image et mémoire", _test_passage],
 	]
 
@@ -110,10 +110,22 @@ func _test_pins() -> Array:
 			zones += 1
 	if zones < 6:
 		erreurs.append("%d zones de la région" % zones)
+	# un vrai lotissement (≥ 80 pavillons), éclairé la nuit par la réserve de lumières de la ville
+	var maisons := 0
+	for u in reg.unites:
+		maisons += int(u.get("maisons", 0))
+	if maisons < 80:
+		erreurs.append("%d pavillons" % maisons)
+	var lampes := 0
+	for l in jeu.ville.mobilier.lampadaires:
+		if RegionPins.BOITE.has_point(Vector2(l.x, l.z)):
+			lampes += 1
+	if lampes < 60:
+		erreurs.append("%d lampadaires éclairants" % lampes)
 	var en := Monde.zone_en(0.0, 1440.0)
 	var s := reg.stats()
-	return [erreurs.is_empty(), "construit en %d ms (hors jeu, sans rendre la main) ; %d/%d unités prêtes ; garage8 : %s ; %d zones « banlieue » ; zone_en(0, 1440) : %s%s" % [
-		duree, s.construites, s.unites, "%d ponts" % g.ponts.size() if g else "absent", zones, en.get("id", "rue") if en else "rue",
+	return [erreurs.is_empty(), "construit en %d ms (hors jeu, sans rendre la main) ; %d/%d unités prêtes ; garage8 : %s ; %d zones « banlieue », %d pavillons, %d lampadaires ; zone_en(0, 1440) : %s%s" % [
+		duree, s.construites, s.unites, "%d ponts" % g.ponts.size() if g else "absent", zones, maisons, lampes, en.get("id", "rue") if en else "rue",
 		"" if erreurs.is_empty() else " ; " + "; ".join(erreurs)]]
 
 
@@ -130,12 +142,13 @@ func _test_voies() -> Array:
 	var km := 0.0
 	# on avance par zones (la construction suit la caméra) : on prépare autour de chaque point, puis on sonde
 	for e in reg.reseau.troncons:
-		if e.classe != "autoroute" and e.classe != "nationale":
+		if not e.classe in ["autoroute", "nationale", "rue"]:
 			continue
 		var c: Chemin = e.chemin
 		var voies: Array = Reseau.CLASSES[e.classe].voies
-		var s0 := 45.0
-		var s1 := c.longueur - 45.0   # les bouts entrent dans les giratoires ou la ville (testés ailleurs)
+		var marge := 10.0 if e.classe == "rue" else 45.0
+		var s0 := marge
+		var s1 := c.longueur - marge   # les bouts entrent dans les giratoires ou la ville (testés ailleurs)
 		var s := s0
 		var derniere := Vector2(INF, INF)
 		while s < s1:

@@ -10,10 +10,13 @@ var corps: StaticBody3D
 var fixe: Node3D                 ## petits objets fusionnés à la fin (Outils3D.fusionner)
 var _rng := RandomNumberGenerator.new()
 var _troncs: Array = []
-var _masses: Array = [[], [], []]
+var _masses: Array = []
 var _cones: Array = []
 var _tetes: Array = []           ## têtes lumineuses des lampadaires (MultiMesh émissif)
 var _mats: Array = []
+
+static var materiau_feuillage: StandardMaterial3D
+static var feuillages: Array[ArrayMesh] = []
 
 const VERTS: Array[Color] = [Color("3f7a2a"), Color("4a8a30"), Color("58963a"), Color("2f6a2c"), Color("68a040"), Color("7a9a32"), Color("3a7a40")]
 
@@ -39,52 +42,80 @@ func collision(p: Vector3, taille: Vector3, rot_y: float = 0.0) -> void:
 	corps.add_child(f)
 
 
+## Pose tout. Les objets répétés sont regroupés par carrés de CARRE mètres : seuls ceux du champ et à portée sont dessinés.
+## Coroutine : rend la main entre deux groupes quand la construction est progressive.
 func terminer() -> void:
-	batiments.terminer(racine)
-	var mf := StandardMaterial3D.new()
-	mf.vertex_color_use_as_albedo = true
-	mf.roughness = 0.95
+	var regions := Regions.instance
+	for st: Array in batiments.a_poser():
+		batiments.poser(racine, st)
+		await regions.tranche()
 	if not _troncs.is_empty():
 		var tronc := CylinderMesh.new()
 		tronc.top_radius = 0.15
 		tronc.bottom_radius = 0.24
 		tronc.height = 2.6
 		tronc.radial_segments = 7
-		Outils3D.multimesh(racine, tronc, _troncs, Outils3D.materiau(Color(0.33, 0.24, 0.16), 0.95), [], 260.0)
-		for k in 3:
-			if (_masses[k] as Array).is_empty():
-				continue
-			var t: Array = []
-			var c: Array = []
-			for m: Array in _masses[k]:
-				t.append(m[0])
-				c.append(m[1])
-			Outils3D.multimesh(racine, Mobilier.maillage_feuillage(31 + k * 17), t, mf, c, 320.0)
+		await _par_carres(tronc, _troncs, Outils3D.materiau(Color(0.33, 0.24, 0.16), 0.95), 240.0, true)
+		if not _masses.is_empty():
+			if materiau_feuillage == null:
+				materiau_feuillage = StandardMaterial3D.new()
+				materiau_feuillage.vertex_color_use_as_albedo = true
+				materiau_feuillage.roughness = 0.95
+				for k in 3:
+					feuillages.append(Mobilier.maillage_feuillage(31 + k * 17))
+			await _par_carres(null, _masses, materiau_feuillage, 300.0, true)
 		if not _cones.is_empty():
 			var cone := CylinderMesh.new()
 			cone.top_radius = 0.05
 			cone.bottom_radius = 1.0
 			cone.height = 2.3
 			cone.radial_segments = 8
-			Outils3D.multimesh(racine, cone, _cones, Outils3D.materiau(Color(0.17, 0.4, 0.2), 0.95), [], 320.0)
+			await _par_carres(cone, _cones, Outils3D.materiau(Color(0.17, 0.4, 0.2), 0.95), 300.0, true)
 	if not _mats.is_empty():
+		# la réserve de lumières du mobilier urbain suit aussi ces lampadaires (les plus proches de la caméra éclairent)
+		var mobilier: Mobilier = (regions.get_parent() as Jeu).ville.mobilier
+		for t: Transform3D in _tetes:
+			mobilier.lampadaires.append(t.origin - Vector3(0, 0.45, 0))
 		var mat := CylinderMesh.new()
 		mat.top_radius = 0.08
 		mat.bottom_radius = 0.12
 		mat.height = 1.0
 		mat.radial_segments = 6
-		Outils3D.multimesh(racine, mat, _mats, Outils3D.materiau(Color(0.21, 0.24, 0.26), 0.55, 0.6), [], 300.0)
+		await _par_carres(mat, _mats, Outils3D.materiau(Color(0.21, 0.24, 0.26), 0.55, 0.6), 260.0, false)
 		var tete := BoxMesh.new()
 		tete.size = Vector3(0.45, 0.1, 1.0)
-		var mt := Outils3D.multimesh(racine, tete, _tetes, Outils3D.materiau(Color(1.0, 0.94, 0.8), 0.4, 0.0, 1.5), [], 400.0)
-		mt.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		await _par_carres(tete, _tetes, mobilier.materiau_ampoule, 400.0, false)
 	Outils3D.fusionner(fixe)
 	for gi: Node in fixe.find_children("*", "GeometryInstance3D", true, false):
 		(gi as GeometryInstance3D).visibility_range_end = 300.0
+	await regions.tranche()
 	if corps.get_child_count() > 0:
 		racine.add_child(corps)
 	else:
 		corps.free()
+
+
+const CARRE := 160.0
+
+
+## Un MultiMesh par carré ; `objets` : Transform3D, ou [Transform3D, Color] pour les feuillages (maillage null : un des
+## trois feuillages, choisi par carré).
+func _par_carres(maillage: Mesh, objets: Array, mat: Material, portee: float, ombre: bool) -> void:
+	var carres := {}
+	for o: Variant in objets:
+		var t: Transform3D = o[0] if o is Array else o
+		var cle := Vector2i(floori(t.origin.x / CARRE), floori(t.origin.z / CARRE))
+		if not carres.has(cle):
+			carres[cle] = [[], []]
+		carres[cle][0].append(t)
+		if o is Array:
+			carres[cle][1].append(o[1])
+	for cle: Vector2i in carres:
+		var m := maillage if maillage else feuillages[posmod(cle.x + cle.y * 2, 3)]
+		var mmi := Outils3D.multimesh(racine, m, carres[cle][0], mat, carres[cle][1], portee)
+		if not ombre:
+			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		await Regions.instance.tranche()
 
 
 # ═══════════ Arbres (js/45rt : tree) ═══════════
@@ -107,7 +138,7 @@ func arbre(x: float, z: float, s: float = 1.0, conifere: bool = false, avec_coll
 		var r := (_rng.randf_range(1.2, 1.6) if i == 0 else _rng.randf_range(0.75, 1.2)) * s
 		var h := (3.5 + (0.0 if i == 0 else _rng.randf_range(-0.6, 1.0))) * s
 		var b := Basis().rotated(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(r, r * 0.85, r))
-		_masses[_rng.randi() % 3].append([Transform3D(b, p + Vector3(cos(a) * rd, h, sin(a) * rd)), vert.lerp(VERTS[_rng.randi() % VERTS.size()], 0.35) * _rng.randf_range(0.82, 1.08)])
+		_masses.append([Transform3D(b, p + Vector3(cos(a) * rd, h, sin(a) * rd)), vert.lerp(VERTS[_rng.randi() % VERTS.size()], 0.35) * _rng.randf_range(0.82, 1.08)])
 
 
 ## Arbres le long d'un tronçon, hors chaussée et hors de la ville (js/45ra).

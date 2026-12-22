@@ -39,6 +39,11 @@ func _ready() -> void:
 	Partie.evenement.connect(_sur_evenement)
 
 
+func _exit_tree() -> void:
+	if instance == self:
+		instance = null
+
+
 # ═══════════ API ═══════════
 
 ## Place (ou efface, avec null) le repère d'objectif : id de zone, Vector3 ou Vector2 (x, z).
@@ -277,6 +282,9 @@ func ouvrir_grande_carte() -> Panneau:
 	p.bouton_pied("Ville entière", func() -> void:
 		grande.centre = Vector2.ZERO
 		grande.echelle = vue_ville(grande.size))
+	p.bouton_pied("Monde entier", func() -> void:
+		grande.centre = Regions.MONDE.get_center()
+		grande.echelle = vue_monde(grande.size))
 	p.bouton_pied("Fermer", p.fermer, true)
 	p.ferme.connect(func() -> void: _fermee_a = Engine.get_process_frames())
 	Interface.ouvrir(p)
@@ -288,6 +296,11 @@ func ouvrir_grande_carte() -> Panneau:
 ## Échelle (px/m) qui montre toute la ville (zones comprises) dans un cadre de cette taille.
 static func vue_ville(taille: Vector2) -> float:
 	return minf(taille.x / 620.0, taille.y / 420.0)
+
+
+## Échelle (px/m) qui montre toutes les régions.
+static func vue_monde(taille: Vector2) -> float:
+	return minf(taille.x / (Regions.MONDE.size.x + 100.0), taille.y / (Regions.MONDE.size.y + 100.0))
 
 
 ## Nom de la touche de la carte (action « carte » du noyau si elle existe, sinon la lettre M ajoutée par le module).

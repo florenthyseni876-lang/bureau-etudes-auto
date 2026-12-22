@@ -156,6 +156,20 @@ Panneaux : `PanneauxAtelier.comptoir / point / rendre / voiture_rendue / etagere
   `Itineraire.longueur(pts)` ; `PlanCarte` (dessin réutilisable). Sauvegarde : section « carte ». Touche : action « carte »
   (M ; ajoutée par le module tant qu'elle n'est pas dans Reglages.ACTIONS).
 
+  Hors de la ville, `Itineraire.calculer` prend le trajet le plus rapide par le réseau des régions (moins de 1 ms) ;
+  mini-carte et grande carte dessinent `Reseau` et `Regions.regions` : une région enregistrée y apparaît d'elle-même.
+
+### Régions (`Regions.instance`, `scripts/regions/`) — lot 11
+- `Reseau.principal()` (données seules) : `noeuds`, `troncons` ({id, a, b, classe, chemin: Chemin, longueur, limite…}), `giratoires`,
+  `plus_proche(x, z, marge)`, `limite(x, z)` (km/h, −1 hors route) ; voies par classe : `Reseau.CLASSES[classe].voies`
+  ([[décalage à droite, sens]…]). `Chemin` : `pos(s, o)`, `tangente(s)`, `projeter(p)`.
+- `Regions` construit à l'approche (620 m) par tranches de quelques ms : `ajouter_region({id, nom, court, boite, limite, construire})`,
+  `ajouter_unite(id, boite, construire)` ; le constructeur est une coroutine qui appelle `await Regions.instance.tranche()` entre
+  deux petits travaux. `preparer_autour(x, z, true)` construit tout de suite (tests, téléportation), `pret()`, `stats()`, `hauteur_sol(x, z)`.
+- Une région = un fichier `region_<nom>.gd` : `ZONES` (lieux, ajoutés à `Monde`), `routes(reseau)`, `enregistrer(regions)`,
+  `construire(unite, regions)`. Décor commun : `DecorRegion` ; chaussées : `RouteMaillage`.
+- `Garage` et `Concession` : `progressif = true` avant l'ajout à la scène pour une construction étalée (signal `fini`).
+
 ### Ambiance sonore (`jeu.ambiance`, classe `Ambiance`, `scripts/son/`) — lot 8
 
 - `analyser(x, z, o)` → {poids (ville, pavillons, industrie, atelier, concession), int, nuit, trafic, travail, dominant,

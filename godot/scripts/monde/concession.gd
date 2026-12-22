@@ -114,7 +114,8 @@ func _hall(murs: Node3D) -> void:
 	# bandeau d'enseigne au nom des marques (sur toute la largeur), toit, auvent de l'entrée
 	var bande := Outils3D.boite(self, Vector3(x1 - x0 + 0.4, 1.4, 0.4), _l(cx, z0, hh - 0.6), M(Monde.couleur(c.bande), 0.5))
 	bande.name = "Bandeau"
-	var e := Enseigne.creer(self, String(c.marques), String(c.nom).get_slice(" · ", 0).to_upper(), Monde.couleur(c.fond), Monde.couleur(c.texte), minf(x1 - x0 - 2.0, 16.0), 1.15)
+	# le bandeau est bas : les marques seules (le nom de la maison est sur le totem)
+	var e := Enseigne.creer(self, String(c.marques), "", Monde.couleur(c.fond), Monde.couleur(c.texte), minf(x1 - x0 - 2.0, 16.0), 1.15)
 	e.position = _l(cx, z0 - 0.22, hh - 0.6)
 	e.rotation.y = PI
 	Outils3D.boite(self, Vector3(x1 - x0 + 0.6, 0.3, z1 - z0 + 0.6), _l(cx, cz, hh + 0.15), M(Color(0.23, 0.24, 0.26), 0.9))
@@ -198,6 +199,8 @@ func _rue(murs: Node3D) -> void:
 	for i in marques.size():
 		var p := Enseigne.creer(totem, marques[i], "", Monde.couleur(c.fond), Monde.couleur(c.texte), 1.4, 0.6, true, 120.0)
 		p.position = Vector3(0, 4.2 - i * 0.8, 0.27)
+	var nom := Enseigne.creer(totem, String(c.nom).get_slice(" · ", 0), "", Monde.couleur(c.bande), Color(0.92, 0.92, 0.9), 1.4, 0.5, true, 120.0)
+	nom.position = Vector3(0, 4.2 - marques.size() * 0.8, 0.27)
 	Outils3D.poteau(murs, 0.8, 5.0, totem.position + Vector3(0, 2.5, 0))
 	for i in 4:
 		var f := Node3D.new()
@@ -216,6 +219,8 @@ func _voiture(x: float, z: float, y: float, cap: float, couleur: Color, murs: No
 	car.construire(couleur)
 	for ph in car.phares:
 		ph.visible = false
-	for gi: Node in car.find_children("*", "GeometryInstance3D", true, false):
-		(gi as GeometryInstance3D).visibility_range_end = 110.0
+	# les versions proche et lointaine de la carrosserie gardent leurs distances ; rien au-delà de 110 m
+	for n: Node in car.find_children("*", "GeometryInstance3D", true, false):
+		var gi := n as GeometryInstance3D
+		gi.visibility_range_end = minf(gi.visibility_range_end, 110.0) if gi.visibility_range_end > 0.0 else 110.0
 	Outils3D.mur(murs, Vector3(1.9, 1.4, 4.4), car.position + Vector3(0, 0.7, 0)).rotation.y = cap

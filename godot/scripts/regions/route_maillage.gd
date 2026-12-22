@@ -245,9 +245,36 @@ func _deux_sens(e: Dictionary, ch: Chemin, s0: float, s1: float, w: float, accot
 
 
 func _rue(ch: Chemin, s0: float, s1: float) -> void:
-	ruban(ch, [[-3.5, 3.5, Y_ROUTE, ASPHALTE], [3.75, 6.1, 0.13, Color(0.66, 0.64, 0.61, 0.0)], [-6.1, -3.75, 0.13, Color(0.66, 0.64, 0.61, 0.0)],
+	ruban(ch, [[-3.5, 3.5, Y_ROUTE, ASPHALTE], [3.55, 6.1, 0.13, Color(0.66, 0.64, 0.61, 0.0)], [-6.1, -3.55, 0.13, Color(0.66, 0.64, 0.61, 0.0)],
 		[3.5, 3.75, 0.15, BETON], [-3.75, -3.5, 0.15, BETON]], s0, s1, 12.0)
+	# faces verticales : bordure côté chaussée, chant du trottoir côté jardins
+	for sd: float in [1.0, -1.0]:
+		_chant(ch, sd * 3.5, 0.15, -sd, s0, s1, BETON * 0.9)
+		_chant(ch, sd * 6.1, 0.13, sd, s0, s1, BETON * 0.8)
 	pointilles(ch, 0.0, 0.13, 3.0, 7.0, s0, s1)
+
+
+## Face verticale du sol à la hauteur h, au décalage o, tournée vers la droite (vers = 1) ou la gauche (−1) du chemin.
+func _chant(ch: Chemin, o: float, h: float, vers: float, s0: float, s1: float, col: Color) -> void:
+	col.a = 0.0
+	st_route.set_color(col)
+	var st := ch.stations(12.0, s0, s1)
+	for i in st.size() - 1:
+		var p := ch.pos(st[i], o)
+		var q := ch.pos(st[i + 1], o)
+		var n := Vector3(-(q.y - p.y), 0, q.x - p.x).normalized() * vers
+		if vers < 0.0:
+			var x := p
+			p = q
+			q = x
+		st_route.set_normal(n)
+		var a := Vector3(p.x, 0, p.y)
+		var b := Vector3(q.x, 0, q.y)
+		var c := Vector3(q.x, h, q.y)
+		var d := Vector3(p.x, h, p.y)
+		# sens horaire vu de face
+		for v: Vector3 in ([a, b, c, a, c, d] if (b - a).cross(c - a).dot(n) < 0.0 else [a, c, b, a, d, c]):
+			st_route.add_vertex(v)
 
 
 ## Raccord avec la ville (js/45rv) : la chaussée de 14 m de la ville se resserre sur la largeur de la nationale.

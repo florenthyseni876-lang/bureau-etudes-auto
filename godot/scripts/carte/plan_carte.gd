@@ -17,7 +17,10 @@ const CHAUSSEE := Color("4a4d52")
 const BORD_CARTE := Color("10233d")
 const JAUNE := Color("ffc820")
 const MIN_LARGEUR := 90.0       ## js/45rm : MWRM.MIN (largeur visible minimale, m)
-const MAX_LARGEUR := 900.0
+const MAX_LARGEUR := 4270.0     ## js/45rm : MWRM.MAX (le monde entier + 200 m)
+## js/45r : couleurs des routes sur la carte
+const COULEURS_ROUTES := {"autoroute": Color("e08a2a"), "nationale": Color("e6d27a"), "dep": Color("efeee6"), "rue": CHAUSSEE, "chemin": Color("c9b184"), "bretelle": Color("e08a2a")}
+const LARGEURS_ROUTES := {"autoroute": 24.0, "nationale": 8.8, "dep": 7.2, "rue": 7.0, "chemin": 4.2, "bretelle": 8.0}
 
 var centre := Vector2.ZERO
 var echelle := 0.7
@@ -79,8 +82,8 @@ func deplacer(dpx: Vector2) -> void:
 
 
 func _borner() -> void:
-	var b := Monde.DEMI_MONDE + 100.0
-	centre = centre.clamp(Vector2(-b, -b), Vector2(b, b))
+	var b := Regions.MONDE.grow(100.0)
+	centre = centre.clamp(b.position, b.end)
 
 
 func _gui_input(ev: InputEvent) -> void:
@@ -139,6 +142,7 @@ func _draw() -> void:
 	var h := size.y
 	var s := echelle
 	draw_rect(Rect2(Vector2.ZERO, size), VERT)
+	_regions_fond()
 	var ce := Itineraire.BORD_VILLE
 	# trottoirs, chaussées, axes en pointillés
 	for r in Monde.RZ:
@@ -180,6 +184,7 @@ func _draw() -> void:
 		if q.immo:
 			_rect_pointille(r.grow(1.5), Color("33e08a"), 2.5)
 	_etiquettes(boites)
+	_regions_noms()
 	# itinéraire (sous la voiture, le repère et le joueur)
 	if itineraire.size() >= 2:
 		var pts := PackedVector2Array()
@@ -223,19 +228,100 @@ func _draw() -> void:
 		draw_circle(n, 16.0, Color(0.04, 0.08, 0.14, 0.8))
 		draw_colored_polygon(PackedVector2Array([n + Vector2(0, -12), n + Vector2(-4, -2), n + Vector2(4, -2)]), Color("ff6a4a"))
 		_texte("N", n + Vector2(0, 5), 13, Color.WHITE, Color(0, 0, 0, 0))
-		var l := 100.0 * s
+		# barre d'échelle : 100 m de près, 500 m sur la carte du monde
+		var metres := 100 if s >= 0.35 else 500
+		var l := metres * s
 		var b := Vector2(14.0, h - 16.0)
 		draw_rect(Rect2(b.x - 6.0, b.y - 16.0, l + 12.0, 28.0), Color(0.04, 0.08, 0.14, 0.8))
 		draw_rect(Rect2(b.x, b.y + 2.0, l, 3.0), Color.WHITE)
 		draw_rect(Rect2(b.x, b.y - 2.0, 2.0, 9.0), Color.WHITE)
 		draw_rect(Rect2(b.x + l - 2.0, b.y - 2.0, 2.0, 9.0), Color.WHITE)
-		_texte("100 m", Vector2(b.x + l * 0.5, b.y - 8.0), 12, Color.WHITE, Color(0, 0, 0, 0))
+		_texte("%d m" % metres, Vector2(b.x + l * 0.5, b.y - 8.0), 12, Color.WHITE, Color(0, 0, 0, 0))
 
 
 func _rect_pointille(r: Rect2, c: Color, ep: float) -> void:
 	var coins := [r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y), r.position]
 	for i in 4:
 		draw_dashed_line(coins[i], coins[i + 1], c, ep, 5.0)
+
+
+# ═══════════ Régions (js/45r : mapUnder, mapOver) ═══════════
+
+## Fond des régions, routes et giratoires : seulement ce qui est dans le cadre (la mini-carte est redessinée à chaque image).
+func _regions_fond() -> void:
+	if Regions.instance == null:
+		return
+	var vue := Rect2(vers_monde(Vector2.ZERO), size / echelle)
+	for r in Regions.instance.regions:
+		if vue.intersects(r.boite):
+			draw_rect(Rect2(vers_ecran((r.boite as Rect2).position), (r.boite as Rect2).size * echelle), r.get("couleur", VERT.lightened(0.08)))
+	var reseau := Regions.instance.reseau
+	var visibles: Array[Dictionary] = []
+	for e in reseau.troncons:
+		if vue.intersects(e.boite):
+			visibles.append(e)
+	var ronds: Array[Dictionary] = []
+	for g in reseau.giratoires:
+		if vue.intersects(Rect2(g.cx, g.cz, 0, 0).grow(float(g.ro))):
+			ronds.append(g)
+	# tracé en mètres (la transformation met à l'échelle) ; une route garde au moins 1,5 à 3,5 pixels de large
+	draw_set_transform(vers_ecran(Vector2.ZERO), 0.0, Vector2(echelle, echelle))
+	for passe in 2:
+		for e in visibles:
+			var l: float = maxf(LARGEURS_ROUTES[e.classe], (3.5 if e.classe == "autoroute" else 2.0) / echelle)
+			var bord := 2.0 * maxf(2.6 if e.classe == "rue" else 1.0, 1.0 / echelle)
+			var couleur: Color = COULEURS_ROUTES[e.classe]
+			if passe == 0:
+				l += bord
+				couleur = TROTTOIR if e.classe == "rue" else BORD_CARTE.lerp(VERT, 0.35)
+			draw_polyline((e.chemin as Chemin).pts, couleur, l)
+		for g in ronds:
+			draw_arc(Vector2(g.cx, g.cz), g.rr, 0.0, TAU, 40, COULEURS_ROUTES.autoroute if passe == 1 else BORD_CARTE.lerp(VERT, 0.35),
+				maxf(float(g.ro) - float(g.ri), 2.5 / echelle) + (0.0 if passe == 1 else 2.0 * maxf(1.0, 1.0 / echelle)))
+	draw_set_transform(Vector2.ZERO)
+
+
+## Noms des régions, des routes et des échangeurs (grande carte).
+func _regions_noms() -> void:
+	if mini or Regions.instance == null:
+		return
+	var cadre := Rect2(Vector2.ZERO, size).grow(-20.0)
+	var monde := echelle < 0.6
+	var reseau := Regions.instance.reseau
+	for e in reseau.troncons:
+		var principale: bool = e.classe == "autoroute" or e.classe == "nationale"
+		if principale and float(e.longueur) < 250.0 or not principale and echelle < 0.9:
+			continue
+		var ch: Chemin = e.chemin
+		var p := vers_ecran(ch.point(ch.longueur * 0.5))
+		if not cadre.has_point(p):
+			continue
+		if principale:
+			_texte(e.nom, p, maxi(10, roundi(taille_police * (0.9 if monde else 1.1))), Color("ffb347") if e.classe == "autoroute" else Color("f2e08a"))
+			continue
+		var tf := maxi(9, roundi(taille_police * 0.8))
+		if float(e.longueur) * echelle < _police().get_string_size(e.nom, HORIZONTAL_ALIGNMENT_LEFT, -1, tf).x + 10.0:
+			continue
+		var a := ch.tangente(ch.longueur * 0.5).angle()
+		if a > PI * 0.5:
+			a -= PI
+		elif a <= -PI * 0.5:
+			a += PI
+		draw_set_transform(p, a)
+		_texte(e.nom, Vector2.ZERO, tf, Color("f4f1d8"))
+		draw_set_transform(Vector2.ZERO)
+	if echelle > 0.2:
+		for g in reseau.giratoires:
+			var p := vers_ecran(Vector2(g.cx, g.cz)) - Vector2(0, float(g.ro) * echelle + 9.0)
+			if cadre.has_point(p):
+				_texte(g.nom, p, maxi(9, roundi(taille_police * 0.85)), Color("cfe8ff"))
+	if monde:
+		var t := roundi(taille_police * 1.5)
+		for r in Regions.instance.regions:
+			var b: Rect2 = r.boite
+			var c := vers_ecran(Vector2(b.get_center().x, b.position.y)) - Vector2(0, t * 0.8)   # au-dessus : rien n'est caché
+			if cadre.has_point(c):
+				_texte(r.nom, c, t, Color.WHITE)
 
 
 ## Noms des lieux (js/40 : étiquettes écartées) : biens immobiliers en pastilles numérotées + légende ; autres lieux :
