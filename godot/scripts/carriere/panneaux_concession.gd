@@ -62,7 +62,7 @@ static func ouvrir(car: Carriere, cid: String, onglet := -1) -> Panneau:
 					var i := p.onglet_courant()
 					p.fermer()
 					confirmer(car, cid, of, "credit", i)]], ORANGE if of.kind == "occ" else Color(0, 0, 0, 0))
-		p.texte(o, "[color=#c8ccd2]Achat comptant, ou à crédit avec 20 % d'apport (le reste est emprunté à la banque, remboursé chaque jour de jeu). Les occasions changent chaque jour ; la voiture achetée vous attend sur la place de livraison. Votre voiture actuelle est reprise par la concession : vous ne la gardez pas.[/color]")
+		p.texte(o, "[color=#c8ccd2]Achat comptant, ou à crédit avec 20 % d'apport (le reste est emprunté à la banque, remboursé chaque jour de jeu). Les occasions changent chaque jour ; la voiture achetée vous attend sur la place de livraison. Votre voiture actuelle est reprise par la concession, ou rangée dans votre garage privé si vous avez un logement avec une place libre.[/color]")
 	if onglet >= 0:
 		p.choisir_onglet(mini(onglet, listes.size() - 1))
 	p.bouton_pied("Fermer", p.fermer, true)
@@ -79,19 +79,32 @@ static func confirmer(car: Carriere, cid: String, o: Dictionary, mode: String, o
 	var rep := Concessions.reprise(vj)
 	var net := maxf(0.0, float(o.prix) - rep)
 	var apport := Concessions.rond(net * 0.2)
-	var p := Panneau.creer("Confirmer l'achat", Concessions.nom_offre(o), 720.0, 460.0)
+	var p := Panneau.creer("Confirmer l'achat", Concessions.nom_offre(o), 720.0, 600.0)
 	var lignes := [["Prix", _e(float(o.prix))], ["Reprise de votre voiture", "− " + _e(rep)], ["Reste à payer", _e(net)]]
 	if mode == "credit":
 		lignes.append(["Apport (20 %)", _e(apport)])
 		lignes.append(["Emprunté à la banque", _e(net - apport)])
-	p.carte(p.onglet("Achat"), "Votre voiture actuelle est reprise", "Vous cédez : %s. Elle reste à la concession, vous ne pourrez pas la récupérer." % vj.nom, lignes,
-		[["Confirmer l'achat", func() -> void:
-			var r := car.acheter(o, mode)
-			Interface.notifier(("Belle voiture ! Elle vous attend sur la place de livraison, devant la concession." if r.livraison else "Belle voiture ! Félicitations.") if r.ok else str(r.raison), "bien" if r.ok else "alerte")
-			p.fermer()
-			ouvrir(car, cid, onglet), Partie.argent >= (apport if mode == "credit" else net)],
+	var valider := func(garder: bool) -> void:
+		var r := car.acheter(o, mode, garder)
+		Interface.notifier(("Belle voiture ! Elle vous attend sur la place de livraison, devant la concession." if r.livraison else "Belle voiture ! Félicitations.") + (" L'ancienne est dans votre garage." if garder else "") if r.ok else str(r.raison), "bien" if r.ok else "alerte")
+		p.fermer()
+		ouvrir(car, cid, onglet)
+	var corps := p.onglet("Achat")
+	p.carte(corps, "Votre voiture actuelle est reprise", "Vous cédez : %s. Elle reste à la concession, vous ne pourrez pas la récupérer." % vj.nom, lignes,
+		[["Confirmer l'achat", func() -> void: valider.call(false), Partie.argent >= (apport if mode == "credit" else net)],
 		["Annuler", func() -> void:
 			p.fermer()
 			ouvrir(car, cid, onglet)]], ORANGE)
+	# garder l'ancienne (js/42d buy, garder) : prix entier, une place libre dans un garage privé
+	var plein := float(o.prix)
+	var ap2 := Concessions.rond(plein * 0.2)
+	var place := car.immo.places_libres()
+	var l2 := [["À payer", _e(plein)]]
+	if mode == "credit":
+		l2.append(["Apport (20 %)", _e(ap2)])
+		l2.append(["Emprunté à la banque", _e(plein - ap2)])
+	p.carte(corps, "Ou garder votre voiture", "%s va dans votre garage privé (%d place%s libre%s)." % [vj.nom, place, "s" if place > 1 else "", "s" if place > 1 else ""] if place > 0
+		else "Il faut un logement à vous avec une place de garage libre (touche B : mes biens).", l2,
+		[["Acheter et garder l'ancienne", func() -> void: valider.call(true), place > 0 and Partie.argent >= (ap2 if mode == "credit" else plein)]], VERT if place > 0 else Color(0, 0, 0, 0))
 	Interface.ouvrir(p)
 	return p

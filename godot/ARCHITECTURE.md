@@ -165,6 +165,13 @@ voitures au noir sont enregistrées avec l'atelier.
 Magasins (js/41 shop) : `PanneauxMagasin.ouvrir(car, zone, onglet)`, porte « pieces » (et pieces2, pieces3, casse par
 `AccesMonde.MEME_PORTE`) : pièces, outils, ferraille, matériel du noir, petites annonces. Régions : l'atelier enregistre les garages
 sur `monde:garage_construit`, la carrière expose les occasions sur `monde:concession_construite` (une voiture par image).
+Immobilier (js/52, `scripts/entreprise/immobilier.gd`, `car.immo`, classe `Immobilier`, état `c.immo`, catalogue
+`donnees/immobilier.json`) : `a(id)`, `titre(id)`, `raison_achat` / `acheter(id, "cash" | "credit" | "rent")`, `vendre(id)`,
+`places_libres()`, `garer(voiture)`, `prendre(i)`, coffre (`ranger` / `reprendre`), `dormir(id)`, charges chaque semaine
+(`nouveau_jour`), panneaux « À VENDRE » et drapeau `immo` des zones de la carte (`maj_monde`). Un garage acheté a sa société ;
+`car.travailler_a(zone)` y travaille à son compte (emploi « proprio »). `car.acheter(offre, mode, garder)` : l'ancienne voiture
+est reprise, ou rangée au garage privé. Fenêtres `PanneauxImmo` (touche B : mes biens). `Atelier.accueil_garage` ouvre la fiche
+à l'accueil d'un garage où l'on ne travaille pas. Événement `carriere:immo {bien}`.
 Honnêteté (js/49, `scripts/carriere/arnaque.gd`, `car.arnaque`, classe `Arnaque`, état `c.arn`) : facture arrondie
 (`ordre.fraud` = {neuf, mo, fant}, `ReglesAtelier.evaluer(…).fraude` = {kinds, gain, vol}), `risque(genres)`, `au_comptoir(ordre)`
 avant la facture, `apres(ordre, job, ev)`, `vol_de_stock`, `jour_suivant`. Crochets de l'atelier : `au_comptoir`, `apres_rendu`,

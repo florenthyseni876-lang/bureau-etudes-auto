@@ -25,6 +25,13 @@ func plans() -> Dictionary:
 		"carriere_gestion_registre": [18.0 * 60, _plan_gestion.bind(1)],
 		"carriere_gestion_rentabilite": [18.0 * 60, _plan_gestion.bind(2)],
 		"carriere_concession_achat": [15.0 * 60, _plan_concession_achat],
+		"immo_fiche": [15.0 * 60, _plan_immo_fiche],
+		"immo_biens": [15.0 * 60, _plan_immo_biens],
+		"immo_garage_prive": [15.0 * 60, _plan_immo_voitures],
+		"immo_garder_voiture": [15.0 * 60, _plan_immo_garder],
+		"immo_a_vendre": [11.0 * 60, _plan_immo_facade.bind("loge3")],
+		"immo_a_vendre_garage": [11.0 * 60, _plan_immo_facade.bind("garage5")],
+		"carriere_magasin": [15.0 * 60, _plan_magasin],
 		"carriere_facture": [15.0 * 60, _plan_facture],
 		"carriere_revente": [15.0 * 60, _plan_revente],
 		"carriere_concession": [15.0 * 60, _plan_concession],
@@ -392,3 +399,52 @@ func _plan_facture() -> void:
 	Arnaque.basculer(o, "mo")
 	Arnaque.basculer(o, "fant:bougies")
 	PanneauxAtelier.rendre(a, o)
+
+
+func _riche() -> Carriere:
+	Interface.fermer_tout()
+	var car := _car()
+	Partie.argent = 230000.0
+	jeu.atelier.reputation = 42.0
+	jeu.atelier.xp = {"entretien": 900.0, "moteur": 900.0}
+	car.c.dipl = {"cap": 1}
+	car.embaucher("meca")
+	if not car.immo.a("loge3"):
+		car.immo.acheter("loge3", "credit")
+		car.immo.garer({"id": "achat:x", "nom": "Peugeot 208 I 1.2 VTi 82 · 2016 · 61 000 km", "kind": "citadine", "color": 0xb03030, "model": "p208"})
+	return car
+
+
+func _plan_immo_fiche() -> void:
+	PanneauxImmo.fiche(_riche(), "garage6")
+
+
+func _plan_immo_biens() -> void:
+	PanneauxImmo.mes_biens(_riche())
+
+
+func _plan_immo_voitures() -> void:
+	PanneauxImmo.voitures(_riche(), "loge3")
+
+
+func _plan_immo_garder() -> void:
+	PanneauxConcession.confirmer(_riche(), "concess_rd", Concessions.stock("concess_rd", Partie.jour, [])[1], "credit", 1)
+
+
+func _plan_magasin() -> void:
+	Interface.fermer_tout()
+	PanneauxMagasin.ouvrir(_car(), Monde.zone("pieces"))
+
+
+## Façade d'un bien à vendre, vue de la rue.
+func _plan_immo_facade(id: String) -> void:
+	Interface.fermer_tout()
+	await _a_pied()
+	_car().immo.lire({})
+	_car().immo.maj_monde()
+	var z := Monde.zone(id)
+	var n: Vector2 = z.n
+	var p: Vector2 = z.entree - n * 9.0
+	jeu.pieton.placer(Vector3(p.x, 0, p.y), 0.0)
+	jeu.pieton.regarder(Vector3(z.entree.x, 2.6, z.entree.y))
+	await _attendre(3)

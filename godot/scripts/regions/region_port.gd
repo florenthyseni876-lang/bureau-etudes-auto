@@ -55,9 +55,17 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	var dec := DecorRegion.new(racine, 7001)
 	dec.portee_fixe = 620.0
 	# sol industriel d'un seul tenant (enrobé usé), sous les rues
-	m.dalle(Rect2(1540, 84, 486, 712), 0.012, Color(0.165, 0.165, 0.16, 1.0))
-	for parc in PARCS:
-		m.dalle(parc.grow(2.5), 0.02, Color(0.27, 0.27, 0.26, 1.0))
+	var sol := MeshInstance3D.new()
+	sol.name = "SolPort"
+	var plan := PlaneMesh.new()
+	plan.size = Vector2(486, 712)
+	sol.mesh = plan
+	var mat_sol := ShaderMaterial.new()
+	mat_sol.shader = preload("res://scripts/regions/quai_sol.gdshader")
+	sol.material_override = mat_sol
+	sol.position = Vector3(1783, 0.012, 440)
+	sol.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	racine.add_child(sol)
 	for b: Array in ENTREPOTS:
 		var f := 1.0 if float(b[0]) < 1760.0 else -1.0
 		var x := float(b[0]) + f * float(b[2]) * 0.5
@@ -69,16 +77,19 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	for e in _rues:
 		m.surface(e)
 		await regions.tranche()
-		dec.lampadaires_troncon(e, 38.0)
+		dec.lampadaires_troncon(e, 28.0)
 	for id: String in ["pt_q1", "pt_q2", "pt_d3", "pt_k3"]:
 		m.placette(regions.reseau.noeuds[id])
 	await regions.tranche()
 	for b: Array in ENTREPOTS:
 		_entrepot(dec, b)
 		await regions.tranche()
+	_abords(m, dec, rng)
+	await regions.tranche()
+	_voie_ferree(dec, rng)
 	_usine_et_cuves(dec)
 	await regions.tranche()
-	var conteneurs: Array = []
+	var conteneurs: Array = _wagons.duplicate()
 	for k in PARCS.size():
 		await _parc(dec, rng, PARCS[k], 413.0 if k == 0 else 455.0, conteneurs, regions)
 	await _quai(dec, rng, racine, regions)
@@ -253,7 +264,7 @@ static func _cloture(dec: DecorRegion, a: Vector2, b: Vector2) -> void:
 
 
 ## Quai, chasse-roue, bollards, rails, enrochements, portiques de quai (STS) et mer.
-static func _quai(dec: DecorRegion, rng: RandomNumberGenerator, racine: Node3D, regions: Regions) -> void:
+static func _quai(dec: DecorRegion, rng: RandomNumberGenerator, _racine: Node3D, regions: Regions) -> void:
 	var bat := dec.batiments
 	_uni(bat, Vector3(2038, H_QUAI * 0.5, 440), Vector3(24, H_QUAI, 720), Color("b4b2aa"))
 	_uni(bat, Vector3(2049.4, 0.35, 440), Vector3(0.9, 0.7, 720), Color("d8d4c8"))
@@ -268,17 +279,6 @@ static func _quai(dec: DecorRegion, rng: RandomNumberGenerator, racine: Node3D, 
 		z += 18.0
 	dec.collision(Vector3(2049.5, 1, 440), Vector3(1.2, 2, 720))
 	await regions.tranche()
-	var mer := MeshInstance3D.new()
-	mer.name = "Mer"
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(330, 720)
-	mer.mesh = pm
-	var mm := ShaderMaterial.new()
-	mm.shader = preload("res://scripts/regions/mer.gdshader")
-	mer.material_override = mm
-	mer.position = Vector3(2215, 0.02, 440)
-	mer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	racine.add_child(mer)
 	var rochers: Array = []
 	for zb: float in [80.0, 800.0]:
 		var x := 2052.0
@@ -366,3 +366,62 @@ static func _camion(dec: DecorRegion, rng: RandomNumberGenerator, p: Vector2, co
 			var r := Outils3D.cylindre(dec.fixe, 0.5, 0.35, Vector3(p.x + lx, 0.5, p.y + s * 1.05), pneu, 14)
 			r.rotation.x = PI * 0.5
 	dec.collision(Vector3(p.x - 0.45, 1.5, p.y), Vector3(14.8, 3, 2.7))
+
+
+static var _wagons: Array = []
+
+
+## Abords des rues : parkings en épi droit et leurs voitures, palettes, fûts, plots, marquages de manœuvre.
+static func _abords(m: RouteMaillage, dec: DecorRegion, rng: RandomNumberGenerator) -> void:
+	var blanc := Color(0.8, 0.8, 0.76, 0.0)
+	# [x0, x1, z du centre des places, cap]
+	for p: Array in [[1562.0, 1628.0, 418.6, 0.0], [1672.0, 1746.0, 418.6, 0.0], [1562.0, 1618.0, 441.4, PI], [1682.0, 1746.0, 441.4, PI], [1800.0, 1860.0, 629.0, PI], [1800.0, 1980.0, 651.4, PI]]:
+		var x: float = p[0]
+		while x <= p[1]:
+			m.dalle(Rect2(x - 0.06, float(p[2]) - 2.5, 0.12, 5.0), 0.03, blanc)
+			if x + 2.6 <= p[1] and rng.randf() < 0.62:
+				dec.voiture_garee(x + 1.35, float(p[2]) + rng.randf_range(-0.25, 0.25), float(p[3]) + (PI if rng.randf() < 0.3 else 0.0) + rng.randf_range(-0.03, 0.03))
+			x += 2.7
+	var bois := Color("9a7a50")
+	for b: Array in ENTREPOTS:
+		var f := 1.0 if float(b[0]) < 1760.0 else -1.0
+		var x := float(b[0]) + f * (float(b[2]) * 0.5 + 2.2)
+		for k in 3:
+			var z := float(b[1]) - float(b[3]) * 0.5 + 2.0 + k * 1.5
+			var n := 2 + rng.randi() % 7
+			_uni(dec.batiments, Vector3(x, n * 0.075, z), Vector3(1.2, n * 0.15, 1.0), bois.darkened(rng.randf() * 0.25))
+			if rng.randf() < 0.5:
+				_uni(dec.batiments, Vector3(x, n * 0.15 + 0.5, z), Vector3(1.05, 1.0, 0.9), [Color("b8a888"), Color("4a6a8a"), Color("d8d4c8")][rng.randi() % 3])
+		dec.collision(Vector3(x, 0.8, float(b[1]) - float(b[3]) * 0.5 + 3.5), Vector3(1.4, 1.6, 4.4))
+		var fut := Outils3D.materiau([Color("2a5a9a"), Color("b83a2a"), Color("d8a020")][rng.randi() % 3], 0.5, 0.3)
+		for k in 6:
+			Outils3D.cylindre(dec.fixe, 0.3, 0.9, Vector3(x - f * 0.6 + (k % 2) * 0.65 * f, 0.46, float(b[1]) + float(b[3]) * 0.5 - 2.5 + (k / 2) * 0.66), fut, 12)
+		dec.collision(Vector3(x - f * 0.3, 0.5, float(b[1]) + float(b[3]) * 0.5 - 1.8), Vector3(1.5, 1, 2.2))
+	# zone hachurée devant les portiques et passage du quai
+	for z0: float in [182.0, 322.0, 567.0]:
+		for k in 8:
+			m.dalle(Rect2(2017.5, z0 + k * 2.0, 8.0, 0.5), 0.03, Color(0.75, 0.58, 0.08, 0.0))
+	# blocs de béton au bout du Quai Est et de l'Avenue des Docks
+	for c: Vector2 in [Vector2(2010, 132), Vector2(1760, 112), Vector2(2010, 778), Vector2(1760, 778)]:
+		for k: float in [-3.0, 0.0, 3.0]:
+			_uni(dec.batiments, Vector3(c.x + k, 0.45, c.y), Vector3(2.4, 0.9, 0.7), Color("c8c4b8"))
+			_uni(dec.batiments, Vector3(c.x + k, 0.6, c.y), Vector3(2.42, 0.25, 0.72), Color("c02a2a"))
+			dec.collision(Vector3(c.x + k, 0.6, c.y), Vector3(2.4, 1.2, 0.8))
+
+
+## Voie de desserte le long du Quai Est : rails, traverses noyées, wagons plats chargés de conteneurs.
+static func _voie_ferree(dec: DecorRegion, rng: RandomNumberGenerator) -> void:
+	var bat := dec.batiments
+	var x := 2021.5
+	for s: float in [-0.72, 0.72]:
+		_uni(bat, Vector3(x + s, 0.05, 440), Vector3(0.08, 0.08, 690), Color(0.5, 0.47, 0.44))
+		_uni(bat, Vector3(x + s * 1.18, 0.02, 440), Vector3(0.12, 0.03, 690), Color(0.12, 0.12, 0.12))
+	_wagons.clear()
+	for z: float in [246.0, 260.4, 274.8, 478.0, 492.4, 506.8, 521.2]:
+		_uni(bat, Vector3(x, 0.98, z), Vector3(2.5, 0.28, 13.4), Color(0.2, 0.21, 0.23))
+		for k: float in [-4.6, 4.6]:
+			_uni(bat, Vector3(x, 0.5, z + k), Vector3(1.7, 0.62, 2.6), Color(0.1, 0.1, 0.11))
+		_uni(bat, Vector3(x, 0.95, z + 7.0), Vector3(0.4, 0.3, 0.7), Color(0.1, 0.1, 0.11))
+		if rng.randf() < 0.8:
+			_wagons.append([Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(x, 2.4, z)), _teinte(rng)])
+		dec.collision(Vector3(x, 1.5, z), Vector3(2.6, 3, 14.4))

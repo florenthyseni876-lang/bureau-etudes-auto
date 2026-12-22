@@ -149,6 +149,7 @@ static func st_boite(st: SurfaceTool, centre: Vector3, taille: Vector3, couleur:
 ## qu'avec celles qui ont la même distance d'affichage et la même ombre portée. Renvoie le nombre de pièces fondues.
 static var _ids_cache := {}
 static var _materiaux_couleur := {}
+static var _nuit := 0.0
 
 
 static func fusionner(racine: Node3D, garder: Array = []) -> int:
@@ -177,6 +178,13 @@ static func fusionner_par_tranches(racine: Node3D, garder: Array = []) -> void:
 		_fusion_poser(racine, groupes[cle])
 		await Regions.instance.tranche()
 	_fusion_nettoyer(a_supprimer)
+
+
+## 0 = jour, 1 = nuit : les enseignes et les fonds lumineux fusionnés s'éclairent (appelé par Ville.regler_nuit).
+static func regler_nuit(n: float) -> void:
+	_nuit = n
+	for m: ShaderMaterial in _materiaux_couleur.values():
+		m.set_shader_parameter("nuit", n)
 
 
 static func _preparer_ids() -> void:
@@ -210,6 +218,7 @@ static func _fusion_ajouter(n: Node, inverse: Transform3D, garder: Array, groupe
 			var m := ShaderMaterial.new()
 			m.shader = preload("res://scripts/monde/couleur_sommets.gdshader")
 			m.set_shader_parameter("emission", em)
+			m.set_shader_parameter("nuit", _nuit)
 			_materiaux_couleur[cm] = m
 		mat = _materiaux_couleur[cm]
 	cle = "%d|%.1f|%d" % [mat.get_instance_id(), mi.visibility_range_end, mi.cast_shadow]

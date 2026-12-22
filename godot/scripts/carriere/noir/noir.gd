@@ -50,7 +50,8 @@ static func etat_neuf() -> Dictionary:
 func _init(car: Carriere = null) -> void:
 	carriere = car
 	rng.randomize()
-	rnd = func() -> float: return rng.randf()
+	var r := rng   # variable locale : une fonction anonyme qui lit un membre garderait l'objet en vie pour toujours
+	rnd = func() -> float: return r.randf()
 	n = etat_neuf()
 
 

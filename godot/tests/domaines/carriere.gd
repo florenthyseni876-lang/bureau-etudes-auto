@@ -37,6 +37,8 @@ func tests() -> Array:
 		["Arnaques et honnêteté : risques, factures gonflées, découvertes, retenue, licenciement, amende = web", _test_arnaque_web],
 		["Facture arrondie en jeu : écran de rendu, client qui relit la facture, avertissement, licenciement, carnet", _test_arnaque_jeu],
 		["Régions : magasin au comptoir (pièces, outils, ferraille), garage et occasions bâtis à l'approche", _test_regions],
+		["Immobilier : achats, crédits, location, charges, prestige, reventes, voitures gardées = web", _test_immo_web],
+		["Chez soi : logement acheté, ancienne voiture gardée puis reprise, nuit, coffre, garage à son compte, sauvegarde", _test_immo_jeu],
 	]
 
 
@@ -1296,3 +1298,127 @@ func _test_regions() -> Array:
 	var ok: bool = nom_ok and piece and outil and ferraille and sans and garage and presente and int(expos.concess_bm) == attendu and attendu > 0
 	return [ok, "« %s » : pièce %s, outil %s, ferraille %s (%s) ; garage8 absent au départ : %s, puis pris par l'atelier : %s, accueil : %s ; occasions exposées %s (attendu %d)" % [
 		Monde.zone("pieces3").nom, piece, outil, ferraille, Partie.euros(f), sans, garage, presente, expos, attendu]]
+
+
+func _test_immo_web() -> Array:
+	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/immobilier_references.json"))
+	var car := _car()
+	var im := car.immo
+	var a := jeu.atelier
+	Partie.temps_fige = true
+	Partie.argent = 900000.0
+	Partie.jour = 10
+	Partie.minute = 600.0
+	a.reputation = 70.0
+	car.c.dipl = {"cap": 1, "bts": 1, "ing": 1}
+	for k: Array in ReglesCarriere.competences():
+		a.xp[k[0]] = 5000.0
+	var ecarts: Array[String] = []
+	for x: Dictionary in ref.pas:
+		var op: Array = x.op
+		var ok := true
+		match str(op[0]):
+			"acheter":
+				ok = im.acheter(op[1], op[2]) == ""
+			"vendre":
+				ok = im.vendre(op[1]) == ""
+			"jours":
+				for i in int(op[1]):
+					Partie.jour += 1
+					car.nouveau_jour(Partie.jour)
+			"prendre":
+				ok = im.prendre(int(op[1]))
+			"garer":
+				ok = im.garer_la_mienne()
+			"travailler":
+				ok = car.travailler_a(op[1])
+			"voiture":
+				var o: Dictionary = Concessions.catalogue(op[1]).filter(func(q: Dictionary) -> bool: return q.id == op[4])[0]
+				ok = car.acheter(o, op[2], op[3]).ok
+		var t := im.totaux()
+		var moi := [Partie.argent, car.du(), a.reputation, t.valeur, t.charges, t.biens, im.places_libres()]
+		var web := [x.argent, x.du, x.rep, x.valeur, x.charges, x.biens, x.libres]
+		var pareil: bool = ok == bool(x.ok) and str(car.voiture_joueur().model) == str(x.voiture) and str(car.employeur().id) == str(x.emp) \
+			and (im.s.cars as Array).map(func(v: Dictionary) -> String: return str(v.model)) == x.garees and (car.c.soc as Dictionary).size() == (x.soc as Dictionary).size()
+		for i in moi.size():
+			pareil = pareil and _egal(float(moi[i]), float(web[i]))
+		for z: String in x.soc:
+			var so: Dictionary = car.c.soc.get(z, {})
+			pareil = pareil and not so.is_empty() and _egal(float(so.compte), float(x.soc[z].compte)) and _pareil((so.prets as Array).map(func(l: Dictionary) -> float: return float(l.rest)), x.soc[z].prets)
+		if not pareil:
+			ecarts.append("%s : %s %s %s / %s %s" % [op, ok, moi, car.voiture_joueur().model, web, x.voiture])
+	Partie.temps_fige = false
+	return [ecarts.is_empty(), "%d opérations, %d écart(s) %s" % [(ref.pas as Array).size(), ecarts.size(), " | ".join(ecarts.slice(0, 3))]]
+
+
+func _test_immo_jeu() -> Array:
+	var car := _car()
+	var im := car.immo
+	var a := jeu.atelier
+	Partie.temps_fige = true
+	Partie.jour = 5
+	Partie.minute = 22.0 * 60.0
+	Partie.argent = 400000.0
+	a.reputation = 50.0
+	car.c.dipl = {"cap": 1}
+	a.xp = {"entretien": 900.0, "moteur": 900.0}
+	await _a_pied_test()
+	var acces: AccesMonde = jeu.find_children("*", "AccesMonde", true, false)[0]
+	# le pavillon : panneau rouge sur la façade, fiche à la porte, achat ; le panneau s'en va, la carte aussi
+	var affiche: bool = (im._panneaux["loge3"] as Node3D).visible and Monde.zone("loge3").immo
+	acces.ouvrir(Monde.zone("loge3"))
+	await _images(1)
+	var achat: bool = _panneau().appuyer("Acheter comptant (%s)" % Partie.euros(158000.0)) and im.a("loge3") and not (im._panneaux["loge3"] as Node3D).visible and not Monde.zone("loge3").immo
+	Interface.fermer_tout()
+	# concession : acheter en gardant l'ancienne, prix entier
+	var o: Dictionary = Concessions.catalogue("concess")[0]
+	var argent0 := Partie.argent
+	PanneauxConcession.confirmer(car, "concess", o, "cash", 0)
+	await _images(1)
+	var garde: bool = _panneau().appuyer("Acheter et garder l'ancienne") and _egal(argent0 - Partie.argent, float(o.prix)) and jeu.voiture.modele_id == str(o.model) and (im.s.cars as Array).size() == 1
+	Interface.fermer_tout()
+	PanneauxImmo.voitures(car, "loge3")
+	await _images(1)
+	var reprise: bool = _panneau().appuyer("Prendre au volant") and jeu.voiture.modele_id == "golf4" and str(im.s.cars[0].model) == str(o.model)
+	Interface.fermer_tout()
+	# coffre et nuit : réveil à 6 h 45, révisions pour la compétence la moins avancée
+	a.inventaire.objets.clear()
+	a.inventaire.ajouter({"k": "neuve", "id": "bougies", "src": "achat", "paye": 30.0})
+	PanneauxImmo.coffre(car, "loge3", 1)
+	await _images(1)
+	var coffre: bool = _panneau().appuyer("Ranger") and im.coffre("loge3").size() == 1 and a.inventaire.objets.is_empty() and im.vendre("loge3") != ""
+	Interface.fermer_tout()
+	acces.ouvrir(Monde.zone("loge3"))
+	await _images(1)
+	var xp0: float = a.xp.values().reduce(func(s: float, v: float) -> float: return s + v, 0.0)
+	var dort: bool = _panneau().appuyer("Dormir jusqu'à 6 h 45")
+	await _images(130)
+	var xp1: float = a.xp.values().reduce(func(s: float, v: float) -> float: return s + v, 0.0)
+	var nuit: bool = dort and Partie.jour == 6 and _egal(Partie.minute, 405.0) and _egal(xp1 - xp0, 20.0) and car.find_child("Nuit", false, false) == null
+	# un garage à son compte : l'accueil devient le comptoir, un client au tarif du garage
+	acces.ouvrir(Monde.zone("garage5"))
+	await _images(1)
+	var vente: bool = _panneau().appuyer("Acheter comptant (%s)" % Partie.euros(38000.0))
+	await _images(1)
+	var travail: bool = vente and _panneau().appuyer("Travailler ici à mon compte") and a.zone_travail() == "garage5" and car.garages_possedes() == ["garage5"]
+	Interface.fermer_tout()
+	Partie.minute = 600.0
+	car.apporter("garage5", 1000.0)
+	var c := a.faire_venir_client(true, {"tpl": "vidange"}, "garage5")
+	var client: bool = c.zone == "garage5" and _egal(float(c.taux), 70.0)
+	acces.ouvrir(Monde.zone("garage5"))
+	await _images(1)
+	var comptoir: bool = _panneau() != null and _panneau().boutons().any(func(b: Button) -> bool: return b.text == "Gérer le garage")
+	Interface.fermer_tout()
+	# sauvegarde
+	var d: Dictionary = JSON.parse_string(JSON.stringify(car.ecrire()))
+	car.lire(d)
+	var sauve: bool = im.a("loge3") and im.a("garage5") and im.coffre("loge3").size() == 1 and (im.s.cars as Array).size() == 1 and car.employeur().zone == "garage5" and is_same(car.c.immo, im.s)
+	PanneauxImmo.mes_biens(car)
+	await _images(1)
+	var biens: bool = _panneau() != null and _panneau().nombre_onglets() == 4
+	Interface.fermer_tout()
+	Partie.temps_fige = false
+	return [affiche and achat and garde and reprise and coffre and nuit and travail and client and comptoir and sauve and biens,
+		"panneau « À vendre » : %s ; pavillon acheté : %s ; %s achetée en gardant la Golf IV : %s, Golf reprise au garage : %s ; coffre : %s ; nuit jusqu'à 6 h 45, +20 d'expérience : %s ; Rue Basse à son compte : %s, client à 70 €/h : %s, comptoir : %s ; sauvegarde : %s ; mes biens : %s" % [
+		affiche, achat, Concessions.nom_offre(o), garde, reprise, coffre, nuit, travail, client, comptoir, sauve, biens]]
