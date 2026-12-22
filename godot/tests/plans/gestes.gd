@@ -18,6 +18,9 @@ func plans() -> Dictionary:
 		"gestes_batterie": [15.5 * 60, _plan_batterie],
 		"gestes_bougies": [16.0 * 60, _plan_bougies],
 		"gestes_embrayage": [16.5 * 60, _plan_embrayage],
+		"gestes_amortisseur": [10.0 * 60, _plan_amortisseur],
+		"gestes_refroidissement": [11.0 * 60, _plan_refroidissement],
+		"gestes_protection": [14.0 * 60, _plan_protection],
 	}
 
 
@@ -41,7 +44,8 @@ func _client(tpl: String, mdl: String, pieces: Array) -> Dictionary:
 	a.inventaire.outils["cle_dyn"] = 1
 	if jeu.has_meta("carriere"):
 		(jeu.get_meta("carriere") as Carriere).embaucher("meca")
-	if tpl == "embr":
+	if tpl in ["embr", "amort", "pompe_eau", "cata"]:
+		a.xp = {"liaison": 5000.0, "moteur": 5000.0, "transmission": 5000.0}
 		var em: Dictionary = a.fournisseur_employeur.call()
 		em.niveauxAutorises = 5
 		a.fournisseur_employeur = func() -> Dictionary: return em
@@ -224,3 +228,37 @@ func _plan_embrayage() -> void:
 	await _attendre(30)   # pont tout en haut : la baladeuse est allumée
 	var gb := v.carrosserie.ancre("bellhousing")
 	await _cadrer(o, gb, Vector3(0.45, -0.75, -0.55), 64.0)
+
+
+## Amortisseur avant gauche déposé (couché au sol), le ressort manque dans le passage de roue.
+func _plan_amortisseur() -> void:
+	var o := await _client("amort", "golf7", ["amort"])
+	await _deposer_roues(o, [0, 1])
+	await _faire(o, ["amort:0"])
+	await _regarder_coin(o, 0, 1.9, 0.75, 1.5, 0.3)
+	# vise plus bas : l'amortisseur usé est couché au sol, devant la roue
+	var u := (_famille(o)._liaison["amort:0"].usee as Node3D).global_position
+	var v := jeu.atelier.voiture_de(o)
+	jeu.camera.global_position += v.global_transform.basis.z * 0.5
+	jeu.camera.look_at(u.lerp(v.carrosserie.to_global(v.carrosserie.ancre("hubFL")), 0.45))
+	await _attendre(4)
+
+
+## Pompe à eau : vis au bac, pompe usée au sol, pompe neuve posée.
+func _plan_refroidissement() -> void:
+	var o := await _client("pompe_eau", "p308", ["pompe_eau"])
+	jeu.atelier.basculer_capot(o)
+	await _attendre(30)
+	await _faire(o, ["p/fix:pompe_eau:0", "p/fix:pompe_eau:1", "p/fix:pompe_eau:2", "p/fix:pompe_eau:3", "p/piece:pompe_eau"])
+	await _cadrer(o, jeu.atelier.voiture_de(o).carrosserie.ancre("wpump"), Vector3(0.45, 0.6, 0.5), 60.0)
+
+
+## Dessous de la voiture : protection sous moteur (deux vis retirées), catalyseur déposé, baladeuse.
+func _plan_protection() -> void:
+	var o := await _client("cata", "p308", ["catalyseur"])
+	_pont().regler_hauteur(PontElevateur.HAUT, jeu.atelier.voiture_de(o))
+	await _attendre(4)
+	await _faire(o, ["p/protection_vis:0", "p/protection_vis:1", "p/fix:catalyseur:0", "p/fix:catalyseur:1", "p/fix:catalyseur:2"])
+	await _attendre(30)
+	var g := _pieces(o)
+	await _cadrer(o, g._protection.position, Vector3(-0.5, -0.85, -0.75), 66.0)

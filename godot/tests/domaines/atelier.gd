@@ -864,7 +864,9 @@ func _test_auto_pieces_rendues() -> Array:
 	a.stock.places_en_plus = func(_lieu: String) -> int: return 500
 	var defauts: Array[String] = []
 	var faits: Array[String] = []
-	for tpl: String in ["filtres", "vidange", "frein_av", "pneus", "bougies", "batterie", "embr", "distri", "amort"]:
+	for tpl: String in ["filtres", "vidange", "frein_av", "pneus", "bougies", "batterie", "embr", "distri", "amort", "rotules", "roulement",
+			"liquide", "thermo", "pompe_eau", "bobines", "egr", "gazole", "radiateur", "cata", "joint_cc", "durites", "vid_boite", "supp_boite", "cables_boite", "soufflets",
+			"spi_boite", "sonde", "alt", "dem", "cr_acc", "ampoule", "essuie"]:
 		var t := ReglesAtelier.modele_travaux(tpl)
 		if t.is_empty():
 			continue

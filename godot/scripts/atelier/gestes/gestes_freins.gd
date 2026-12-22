@@ -9,11 +9,19 @@ extends GestesTravail
 ## Pneus (×4) : chaque roue déposée passe à la machine à pneus (2,2 s) ; quand les quatre ont un pneu neuf, les pneus
 ## usés sont déposés et les neufs posés (js/46 tiresCheck). La bande de roulement se voit : lisse et claire si usée,
 ## sombre et rainurée si neuve.
+## Liaison au sol (amortisseurs, rotules, roulements, cardans avant) : les vraies pièces du châssis, une par côté.
 ## Une pièce d'essieu (plaq_av, disq_ar…) est déposée quand les deux côtés sont démontés, posée quand les deux côtés
 ## sont refaits (comme doDep / doPose de js/41, ici atelier.demonter / atelier.monter : temps, inventaire, facture).
 ## Note (js/46 MWG.malus) : une vis ou un écrou oublié dans le bac magnétique −1 (au plus −3).
 ## Repère : celui de la carrosserie (+X à gauche, +Z vers l'avant) ; coins 0 AvG, 1 AvD, 2 ArG, 3 ArD.
 
+## Liaison au sol (js/46 CHS) : une pièce par côté, roue avant déposée. [déposer, poser, maintien, rayon]
+const LIAISON := {
+	"amort": ["Déposer l'amortisseur et son ressort", "Monter l'amortisseur neuf", 1.4, 0.1, "l'amortisseur"],
+	"rotule": ["Déposer la rotule", "Monter la rotule neuve", 1.2, 0.045, "la rotule"],
+	"roulement": ["Déposer le moyeu et extraire le roulement", "Presser le roulement neuf et remonter", 1.4, 0.05, "le roulement"],
+	"cardan": ["Déposer le cardan", "Monter le cardan neuf", 1.3, 0.05, "le cardan"],
+}
 const COINS := ["AvG", "AvD", "ArG", "ArD"]
 const NOMS_COINS := ["avant gauche", "avant droite", "arrière gauche", "arrière droite"]
 const ANCRES := ["hubFL", "hubFR", "hubRL", "hubRR"]
@@ -22,10 +30,11 @@ const BAC_NOMS := {"ecrou": "écrou(s) de roue", "vis_et": "vis d'étrier", "vis
 var e := {}
 var _coins: Array = []           ## visuels par coin : {groupe, disque_u, disque_n, etrier, plaq_u, plaq_n, piston, vis_et, vis_br, ecrous, roue_sol}
 var _pedale: Node3D
+var _liaison := {}               ## pièces du châssis séparées de la voiture (Carrosserie.separer_chassis)
 
 
 static func pieces_prises() -> Array:
-	return ["plaq_av", "plaq_ar", "disq_av", "disq_ar", "pneus"]
+	return ["plaq_av", "plaq_ar", "disq_av", "disq_ar", "pneus"] + LIAISON.keys()
 
 
 static func etat_neuf(nb_ecrous: int = 5) -> Dictionary:
@@ -36,7 +45,7 @@ static func etat_neuf(nb_ecrous: int = 5) -> Dictionary:
 		for _k in nb_ecrous:
 			n.append(3)
 		w.append({"n": n, "o": 0, "t": 0})
-		b.append({"cb": [1, 1], "tl": 0, "pd": 0, "pi": 0, "br": [1, 1], "ds": 0, "dd": 0, "dsd": 0})
+		b.append({"cb": [1, 1], "tl": 0, "pd": 0, "pi": 0, "br": [1, 1], "ds": 0, "dd": 0, "dsd": 0, "amort": 0, "rotule": 0, "roulement": 0, "cardan": 0})
 	return {"phase": "aucun", "w": w, "b": b, "bac": {}, "pompe": false}
 
 
@@ -56,6 +65,13 @@ func commencer() -> void:
 	for i in 4:
 		_coins.append(_construire_coin(i))
 		_creer_roue_sol(i)
+	var ids := LIAISON.keys().filter(func(id: String) -> bool: return (ordre.ordre as Array).has(id))
+	if not ids.is_empty():
+		_liaison = c.separer_chassis(ids)
+		for id: String in ids:
+			for i in 2:
+				if _liaison.has("%s:%d" % [id, i]):
+					_interactions_liaison(id, i)
 	_interactions()
 	_visuels()
 
@@ -65,6 +81,7 @@ func arreter() -> void:
 	atelier.jeu.interactions.retirer_par_nom("freins:%s:" % ordre.id)
 	if voiture and is_instance_valid(voiture):
 		var c := voiture.carrosserie
+		c.reunir_chassis()
 		for i in 4:
 			if i < c.freins.size():
 				c.freins[i].visible = true
@@ -99,6 +116,9 @@ func manque() -> String:
 				return ("Remplacez les mâchoires de frein %s (tambour déposé)." if _tambour(i) else "Remplacez les plaquettes %s (vis de l'étrier, étrier basculé, piston repoussé).") % nom
 			if _voulu("disq_" + ax) and b.ds != 2:
 				return "Remplacez le %s %s." % ["tambour" if _tambour(i) else "disque", nom]
+			for id: String in LIAISON:
+				if i < 2 and _voulu(id) and int(e.b[i].get(id, 0)) != 2:
+					return "%s · %s." % [LIAISON[id][int(e.b[i].get(id, 0))], nom]
 			var r := _frein_pret(i)
 			if r != "":
 				return r
@@ -166,6 +186,14 @@ func etapes() -> Array:
 		if _voulu("disq_" + ax) or _fait("disq_" + ax):
 			l.append(["%s %s neufs" % ["Disques" if not _tambour(coins[0]) else "Tambours", nom], _fait("disq_" + ax)])
 		l.append(["Roues %s reposées, serrées au couple en étoile pont baissé" % nom, coins.all(func(i: int) -> bool: return (e.w[i].n as Array).all(func(x: int) -> bool: return x == 3) and e.w[i].o == 0) and (_fait("plaq_" + ax) or _fait("disq_" + ax))])
+	var liaison := LIAISON.keys().filter(func(id: String) -> bool: return _voulu(id) or _fait(id))
+	if not liaison.is_empty():
+		var av := [0, 1]
+		var fini := liaison.all(func(id: String) -> bool: return _fait(id))
+		l.append(["Roues avant déposées (écrous desserrés au sol, pont levé)", fini or av.all(func(i: int) -> bool: return e.w[i].o == 1)])
+		for id: String in liaison:
+			l.append(["%s (gauche et droite)" % LIAISON[id][1], _fait(id)])
+		l.append(["Roues avant reposées, serrées au couple en étoile pont baissé", fini and av.all(func(i: int) -> bool: return e.w[i].o == 0 and (e.w[i].n as Array).all(func(x: int) -> bool: return x == 3))])
 	if _voulu("pneus") or _fait("pneus"):
 		var tous := [0, 1, 2, 3]
 		l.append(["Roues déposées (écrous desserrés au sol, pont levé)", tous.all(func(i: int) -> bool: return e.w[i].o == 1 or int(e.w[i].get("t", 0)) == 1)])
@@ -187,6 +215,8 @@ func faire_tout() -> void:
 		e.w[i].o = 0
 		e.w[i].t = 1 if _voulu("pneus") or _fait("pneus") else int(e.w[i].get("t", 0))
 		e.b[i] = {"cb": [1, 1], "tl": 0, "pd": 2, "pi": 1, "br": [1, 1], "ds": 2, "dd": 1, "dsd": 1}
+		for id: String in LIAISON:
+			e.b[i][id] = 2 if (ordre.ordre as Array).has(id) else 0
 	e.bac = {}
 	e.pompe = false
 	_maj_essieux()
@@ -227,7 +257,8 @@ func _tambour(i: int) -> bool:
 ## La roue de ce coin doit être déposée pour une pièce encore à faire.
 func _a_faire(i: int) -> bool:
 	var ax := _ax(i)
-	return _voulu("plaq_" + ax) or _voulu("disq_" + ax) or (_voulu("pneus") and int(e.w[i].get("t", 0)) == 0)
+	return _voulu("plaq_" + ax) or _voulu("disq_" + ax) or (_voulu("pneus") and int(e.w[i].get("t", 0)) == 0) \
+		or (i < 2 and LIAISON.keys().any(func(id: String) -> bool: return _voulu(id)))
 
 
 ## Le coin participe au travail (pièce à faire ou déjà touchée).
@@ -235,7 +266,7 @@ func _concerne(i: int) -> bool:
 	var ax := _ax(i)
 	var w: Dictionary = e.w[i]
 	return _a_faire(i) or w.o == 1 or (w.n as Array).any(func(x: int) -> bool: return x != 3) or _fait("plaq_" + ax) or _fait("disq_" + ax) \
-		or (ordre.ordre as Array).has("pneus")
+		or (ordre.ordre as Array).has("pneus") or (i < 2 and LIAISON.keys().any(func(id: String) -> bool: return _fait(id)))
 
 
 func _ordre_etoile(n: int) -> Array:
@@ -246,6 +277,9 @@ func _ordre_etoile(n: int) -> Array:
 func _frein_pret(i: int) -> String:
 	var b: Dictionary = e.b[i]
 	var t := _tambour(i)
+	for id: String in LIAISON:
+		if int(b.get(id, 0)) == 1:
+			return "Remontez d'abord %s." % LIAISON[id][4]
 	if b.tl == 1:
 		return "L'étrier est démonté : remettez-le en place avant de reposer la roue."
 	if b.pd == 1:
@@ -469,6 +503,7 @@ func _ecrous(i: int) -> Array:
 func _visuels() -> void:
 	if voiture == null or not is_instance_valid(voiture):
 		return
+	_visuels_liaison()
 	var c := voiture.carrosserie
 	for i in 4:
 		var k: Dictionary = _coins[i]
@@ -744,6 +779,65 @@ func _interactions_roue(i: int) -> void:
 				return "Il vous faut des pneus neufs : prenez-les à l'étagère ou commandez-les."
 			return r,
 		0.35, "vis")
+
+
+## Amortisseur, rotule, roulement, cardan : déposer la pièce usée (posée au sol), monter la neuve ; la pièce compte
+## comme déposée puis posée quand les deux côtés sont faits (js/46 : units 2).
+func _interactions_liaison(id: String, i: int) -> void:
+	var t: Array = LIAISON[id]
+	var b: Dictionary = e.b[i]
+	var d: Dictionary = _liaison["%s:%d" % [id, i]]
+	_ajouter("%s:%d" % [id, i], d.pivot, Vector3.ZERO,
+		func() -> String: return "%s · %s" % [t[mini(int(b.get(id, 0)), 1)], NOMS_COINS[i]],
+		func() -> void:
+			var avant := int(b.get(id, 0))
+			b[id] = avant + 1
+			var tous := [0, 1].all(func(k: int) -> bool: return int(e.b[k].get(id, 0)) >= avant + 1)
+			var r := ""
+			if tous and avant == 0 and not ordre.rem.has(id):
+				r = atelier.demonter(ordre, id)
+			elif tous and avant == 1:
+				r = atelier.monter(ordre, id)
+			if r != "":
+				b[id] = avant
+				Interface.notifier(r, "attention"),
+		float(t[2]),
+		func() -> bool: return e.w[i].o == 1 and int(b.get(id, 0)) < 2 and (_voulu(id) or int(b.get(id, 0)) == 1),
+		func() -> String:
+			var r := atelier.raison_geste(ordre, id)
+			if r != "":
+				return r
+			if int(b.get(id, 0)) == 1:
+				if not ordre.rem.has(id):
+					return "Déposez d'abord la pièce de l'autre côté."
+				if not _neuve_dispo(id):
+					return "Il vous faut la pièce neuve : prenez-la à l'étagère ou commandez-la."
+			return "",
+		float(t[3]), "cliquet")
+
+
+## Pièce de liaison usée : au sol, devant la roue déposée, l'amortisseur couché.
+func _visuels_liaison() -> void:
+	for cle: String in _liaison:
+		var id := cle.get_slice(":", 0)
+		var i := int(cle.get_slice(":", 1))
+		if not LIAISON.has(id):
+			continue
+		var d: Dictionary = _liaison[cle]
+		var st := int(e.b[i].get(id, 0))
+		(d.neuve as Node3D).visible = st == 2
+		var u := d.usee as Node3D
+		if st >= 1 and u.get_parent() == d.pivot:
+			var hub := (_coins[i].groupe as Node3D).global_transform
+			var p := hub.origin + hub.basis.x.normalized() * _cote(i) * 1.05 + hub.basis.z.normalized() * (0.55 + 0.22 * LIAISON.keys().find(id))
+			p.y = float(atelier.jeu.ville.hauteur_sol(p.x, p.z)) + 0.07
+			u.get_parent().remove_child(u)
+			atelier.add_child(u)
+			u.global_transform = Transform3D(hub.basis.orthonormalized() * (Basis(Vector3.BACK, PI * 0.5) if id == "amort" else Basis.IDENTITY), p)
+		elif st == 0 and u.get_parent() != d.pivot:
+			u.get_parent().remove_child(u)
+			(d.pivot as Node3D).add_child(u)
+			u.transform = Transform3D.IDENTITY
 
 
 func _interactions_disque(i: int) -> void:
