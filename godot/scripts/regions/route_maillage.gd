@@ -205,12 +205,12 @@ func glissiere(ch: Chemin, o: float, s0: float, s1: float) -> void:
 
 
 ## Muret de béton (js/45rt : wall) centré sur o.
-func muret(ch: Chemin, o: float, h: float, larg: float, s0: float, s1: float) -> void:
+func muret(ch: Chemin, o: float, h: float, larg: float, s0: float, s1: float, col: Color = Color(0.79, 0.79, 0.77)) -> void:
 	var st := ch.stations(10.0, s0, s1)
 	for i in st.size() - 1:
 		var a := ch.pos(st[i], o)
 		var b := ch.pos(st[i + 1], o)
-		_poutre(st_beton, a, b, 0.0, h, larg, Color(0.79, 0.79, 0.77))
+		_poutre(st_beton, a, b, 0.0, h, larg, col)
 		_collision(a, b, h, larg)
 
 

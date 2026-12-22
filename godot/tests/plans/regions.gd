@@ -24,6 +24,11 @@ func plans() -> Dictionary:
 		"regions_peage": [11.0 * 60, func() -> void: await _vue(Vector3(-6, 2.6, 522), Vector3(-3, 3.0, 560))],
 		"regions_aire": [11.0 * 60, func() -> void: await _vue(Vector3(400, 9, 436), Vector3(480, 0, 500))],
 		"regions_sport": [16.0 * 60, func() -> void: await _vue(Vector3(-152, 2.4, 780), Vector3(-120, 3.0, 802))],
+		"regions_montagne_corniche": [10.5 * 60, func() -> void: await _vue(Vector3(783, 2.4, -1040), Vector3(740, 14.0, -1250))],
+		"regions_montagne_col": [15.0 * 60, func() -> void: await _vue(Vector3(660, 2.4, -1307), Vector3(560, 10.0, -1390))],
+		"regions_montagne_port": [17.0 * 60, func() -> void: await _vue(Vector3(960, 2.4, -1558), Vector3(1085, 8.0, -1620))],
+		"regions_montagne_haut": [11.0 * 60, func() -> void: await _vue(Vector3(960, 110, -1060), Vector3(640, 20, -1400))],
+		"regions_montagne_belvedere": [18.5 * 60, func() -> void: await _vue(Vector3(478, 2.6, -1562), Vector3(560, 12, -1440))],
 		"regions_pins_nuit": [21.5 * 60, func() -> void: await _vue(Vector3(5, 2.2, 1180), Vector3(-5, 2.0, 1300))],
 	}
 

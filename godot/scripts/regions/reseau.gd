@@ -45,6 +45,7 @@ static func principal() -> Reseau:
 		RegionPins.routes(_principal)
 		RegionPort.routes(_principal)
 		RegionValcombe.routes(_principal)
+		RegionMontagne.routes(_principal)
 		_principal._finir()
 	return _principal
 
