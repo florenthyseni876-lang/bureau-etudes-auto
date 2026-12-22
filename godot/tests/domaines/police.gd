@@ -817,21 +817,28 @@ func _test_infractions() -> Array:
 	r.orange = _rouler(p, Vector2(-20, 3.2), PI * 0.5, 40.0, 4.0).is_empty()
 	p.reinitialiser()
 	r.feu_non_vu = _rouler(p, Vector2(-3.2, -20), 0.0, 40.0, 4.0).is_empty()
-	# mise en scène : la première infraction à coup sûr (patrouille derrière, dans le même sens), les suivantes rarement
+	# mise en scène : 10 % × 0,6 = 6 %, y compris la toute première infraction d'une partie neuve (écart voulu : à coup sûr
+	# sur le web) ; la patrouille arrive derrière, dans le même sens
 	p.infractions.scenes = true
-	var scene := _rouler(p, Vector2(20, 3.2), PI * 0.5, 80.0, 4.0)
-	var venue: UnitePolice = scene.get("unite")
-	r.scene = venue != null and scene.origine == "scene" and venue.x < jeu.voiture.physique.x - 30.0 and p.unites.size() == 1
-	p.dossier.scenes = 1
 	var venues := 0
-	for i in 400:
+	var devant := 0
+	for i in 800:
 		p.reinitialiser()
-		if not _rouler(p, Vector2(20, 3.2), PI * 0.5, 80.0, 1.5).is_empty():
+		p.dossier.lire({})
+		var scene := _rouler(p, Vector2(20, 3.2), PI * 0.5, 80.0, 1.5)
+		if not scene.is_empty():
 			venues += 1
-	r.rares = venues >= 10 and venues <= 42       # 10 % × 0,6 = 6 % attendus : 24 ± 3 écarts types
+			if scene.origine != "scene" or scene.unite.x > jeu.voiture.physique.x - 30.0:
+				devant += 1
+	r.derriere = venues > 0 and devant == 0
+	# un seul tirage toutes les deux minutes, même si l'excès continue
+	p.reinitialiser()
+	_rouler(p, Vector2(-140, 3.2), PI * 0.5, 80.0, 1.5)
+	r.delai = absf(p.infractions._prochaine_scene - p.infractions.temps - 120.0) < 1.0
+	r.rares = venues >= 28 and venues <= 68       # 48 attendues ± 3 écarts types
 	p.dossier.scenes = 0
 	p.reinitialiser()
-	return [r.values().all(func(b: bool) -> bool: return b), "%s ; mises en scène suivantes : %.1f %% (6 %% attendus)" % [r, venues / 4.0]]
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; première infraction non vue : patrouille dans %.1f %% de 800 parties (6 %% attendus)" % [r, venues / 8.0]]
 
 
 func _test_chocs() -> Array:
