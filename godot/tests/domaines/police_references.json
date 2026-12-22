@@ -1,0 +1,66 @@
+{
+ "_source": "js/62i-meca-police-ia.js (MWPOLIA.tick), 10 minutes simulées par partie, joueur à pied immobile en ville",
+ "_extrait_par": "godot/outils/mesurer_police_web.js",
+ "mesures": [
+  {
+   "niveau": "moyenne",
+   "nuit": false,
+   "parties": 30,
+   "presence": 0.851638888888889,
+   "patrouilles": 0.851638888888889,
+   "voit_joueur": 0.0532777777777778,
+   "presence_mini": 0.5366666666666666,
+   "presence_maxi": 0.9991666666666666,
+   "joueur": [
+    -40,
+    8.5
+   ],
+   "lieu": 0.6
+  },
+  {
+   "niveau": "moyenne",
+   "nuit": true,
+   "parties": 30,
+   "presence": 0.6382222222222222,
+   "patrouilles": 0.6382222222222222,
+   "voit_joueur": 0.03005555555555555,
+   "presence_mini": 0.2225,
+   "presence_maxi": 0.9566666666666667,
+   "joueur": [
+    -40,
+    8.5
+   ],
+   "lieu": 0.6
+  },
+  {
+   "niveau": "haute",
+   "nuit": false,
+   "parties": 30,
+   "presence": 0.9909166666666669,
+   "patrouilles": 1.3303888888888893,
+   "voit_joueur": 0.07936111111111109,
+   "presence_mini": 0.9791666666666666,
+   "presence_maxi": 0.9991666666666666,
+   "joueur": [
+    -40,
+    8.5
+   ],
+   "lieu": 0.6
+  },
+  {
+   "niveau": "haute",
+   "nuit": true,
+   "parties": 30,
+   "presence": 0.905638888888889,
+   "patrouilles": 0.905638888888889,
+   "voit_joueur": 0.044333333333333336,
+   "presence_mini": 0.7683333333333333,
+   "presence_maxi": 0.9933333333333333,
+   "joueur": [
+    -40,
+    8.5
+   ],
+   "lieu": 0.6
+  }
+ ]
+}

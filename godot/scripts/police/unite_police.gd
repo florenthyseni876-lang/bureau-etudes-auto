@@ -1,0 +1,116 @@
+class_name UnitePolice
+extends AnimatableBody3D
+## Une voiture de police (portage de js/62i et js/62v) : carrosserie blanche d'un modèle du catalogue, bandes bleues,
+## rampe lumineuse. Solide pour la voiture du joueur ; un choc est rendu à Police.choc.
+
+const MODELES := ["focus4", "octavia4", "p308", "golf7"]
+const MASSE := 1550.0
+
+static var _details := {}               ## id du modèle → ArrayMesh (bandes, bandeau, roues, socle de la rampe)
+
+var police: Police
+var id := 0
+var etat := "patrouille"                ## patrouille | radar | poursuite | barrage | repart
+var modele := ""
+var L := 4.4
+var W := 1.8
+var H := 1.45
+var x := 0.0
+var z := 0.0
+var ry := 0.0
+var v := 0.0
+var voie: RoutesPolice.Voie
+var s := 0.0
+var suivante: RoutesPolice.Voie
+var au_bout := false
+var decalage := 0.0                     ## écart vers la gauche de la voie (contournement d'un obstacle arrêté)
+var contourne := false
+var bloquee := 0.0                      ## temps passé arrêtée derrière un obstacle (s)
+var attente := 0.0                      ## arrêtée un moment (après un choc)
+var lumieres := false                   ## gyrophares
+var obstacle := {}                      ## description pour la circulation : {x, z, ry, L, W, v}
+
+
+func _init() -> void:
+	sync_to_physics = false
+	collision_layer = Outils3D.COUCHE_VOITURES
+	collision_mask = 0
+
+
+func preparer(p_modele: String, materiau: ShaderMaterial) -> void:
+	modele = p_modele
+	var g := CarrosseriesVille.gabarit(Catalogues.voiture(modele))
+	L = g.L
+	W = g.W
+	H = g.H
+	var f := CollisionShape3D.new()
+	var boite := BoxShape3D.new()
+	boite.size = Vector3(W, 1.2, L)
+	f.shape = boite
+	f.position.y = 0.75
+	add_child(f)
+	# même maillage et même matériau que la circulation : la peinture vient de la donnée d'instance
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = CarrosseriesVille.maillage(g)
+	mm.instance_count = 1
+	mm.set_instance_transform(0, Transform3D.IDENTITY)
+	mm.set_instance_custom_data(0, Color(0.88, 0.89, 0.9, 0.0))
+	var caisse := MultiMeshInstance3D.new()
+	caisse.name = "Caisse"
+	caisse.multimesh = mm
+	caisse.material_override = materiau
+	caisse.visibility_range_end = 260.0
+	add_child(caisse)
+	var details := MeshInstance3D.new()
+	details.name = "Details"
+	details.mesh = _maillage_details(g)
+	details.visibility_range_end = 260.0
+	add_child(details)
+	obstacle = {"L": L, "W": W, "depasse": false}
+
+
+static func _maillage_details(g: Dictionary) -> ArrayMesh:
+	if _details.has(g.id):
+		return _details[g.id]
+	var bleu := Color("1d4fa8").srgb_to_linear()
+	var noir := Color("1a1c20").srgb_to_linear()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hw: float = g.W * 0.5
+	for c: float in [-1.0, 1.0]:
+		Outils3D.st_boite(st, Vector3(c * (hw + 0.005), 0.63, 0), Vector3(0.02, 0.22, g.L * 0.72), bleu)
+		Outils3D.st_boite(st, Vector3(c * (hw + 0.005), 0.8, 0), Vector3(0.02, 0.04, g.L * 0.6), bleu)
+	Outils3D.st_boite(st, Vector3(0, g.H + 0.02, 0), Vector3(1.0, 0.04, 0.32), noir)
+	Outils3D.st_boite(st, Vector3(-0.3, g.H + 0.09, 0), Vector3(0.36, 0.1, 0.24), Color(0.25, 0.01, 0.01))
+	Outils3D.st_boite(st, Vector3(0.3, g.H + 0.09, 0), Vector3(0.36, 0.1, 0.24), Color(0.01, 0.04, 0.3))
+	st.set_material(_materiau_details())
+	var r: float = g.rayon_roue
+	var roue := CarrosseriesVille.roue()
+	for sx: float in [-1.0, 1.0]:
+		for sz: float in [-1.0, 1.0]:
+			st.append_from(roue, 0, Transform3D(Basis().scaled(Vector3(r * 0.7, r, r)), Vector3(sx * (hw - 0.13), r, sz * g.WB * 0.5)))
+	_details[g.id] = st.commit()
+	return _details[g.id]
+
+
+static func _materiau_details() -> StandardMaterial3D:
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 0.6
+	return m
+
+
+func poser() -> void:
+	global_transform = Transform3D(Basis(Vector3.UP, ry), Vector3(x, 0, z))
+	obstacle.x = x
+	obstacle.z = z
+	obstacle.ry = ry
+	obstacle.v = v
+
+
+## Appelé par Voiture quand elle heurte cette voiture ; renvoie la vitesse du choc (m/s).
+func choc_voiture(p: PhysiqueVoiture, n: Vector3, contact: Vector3, centre: Vector3) -> float:
+	return police.choc(self, p, n, contact, centre)

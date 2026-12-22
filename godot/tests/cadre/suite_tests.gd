@@ -39,6 +39,10 @@ func _nouveau_jeu() -> void:
 	if circ:
 		circ.imposer_densite(0, 0)
 		circ.vider()
+	var police := jeu.get_node_or_null("Police") as Police
+	if police:
+		police.active = false
+		police.reinitialiser()
 	await _images(3)
 
 
