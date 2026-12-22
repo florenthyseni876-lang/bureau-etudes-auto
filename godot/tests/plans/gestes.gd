@@ -20,6 +20,8 @@ func plans() -> Dictionary:
 		"gestes_embrayage": [16.5 * 60, _plan_embrayage],
 		"gestes_amortisseur": [10.0 * 60, _plan_amortisseur],
 		"gestes_refroidissement": [11.0 * 60, _plan_refroidissement],
+		"gestes_vue_roue": [10.0 * 60, _plan_vue_roue],
+		"gestes_vue_moteur": [11.0 * 60, _plan_vue_moteur],
 		"gestes_protection": [14.0 * 60, _plan_protection],
 	}
 
@@ -262,3 +264,38 @@ func _plan_protection() -> void:
 	await _attendre(30)
 	var g := _pieces(o)
 	await _cadrer(o, g._protection.position, Vector3(-0.5, -0.85, -0.75), 66.0)
+
+
+func _point(o: Dictionary, nom: String) -> Interactif:
+	for it: Interactif in jeu.interactions.liste:
+		if it.nom == nom % o.id:
+			return it
+	return null
+
+
+## Vue rapprochée sur un frein : menu ouvert sur une vis de l'étrier.
+func _plan_vue_roue() -> void:
+	var o := await _client("plaq_av", "p208", ["plaq_av"])
+	await _deposer_roues(o, [0, 1])
+	await _a_pied()
+	jeu.pieton.placer(jeu.atelier.voiture_de(o).global_position + jeu.atelier.voiture_de(o).global_transform.basis.x * 2.6, 0.0)
+	var it := _point(o, "freins:%s:vis_et:0:0")
+	var vue := VueAtelier.entrer(jeu, it)
+	await _attendre(60)
+	vue._ouvrir_menu(it, vue._ecran(it) + Vector2(24, 0))
+	await _attendre(3)
+
+
+## Vue rapprochée sur le moteur : série de bougies en cours.
+func _plan_vue_moteur() -> void:
+	Interface.fermer_tout()
+	var o := await _client("bougies", "p308", ["bougies"])
+	jeu.atelier.basculer_capot(o)
+	await _attendre(30)
+	await _a_pied()
+	jeu.pieton.placer(jeu.atelier.voiture_de(o).global_position + jeu.atelier.voiture_de(o).global_transform.basis.z * 3.2, 0.0)
+	var it := _point(o, "pieces:%s:bougie:0")
+	var vue := VueAtelier.entrer(jeu, it)
+	await _attendre(60)
+	vue.lancer(it, true)
+	await _attendre(12)

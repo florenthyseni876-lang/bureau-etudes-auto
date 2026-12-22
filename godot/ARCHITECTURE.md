@@ -153,6 +153,10 @@ Panneaux : `PanneauxAtelier.comptoir / point / rendre / voiture_rendue / etagere
 Gestes du lot 4b (`scripts/atelier/gestes/`, module `gestes`) : `GestesFreins` (roues, freins, pneus : `freins:<ordre>:ecrou:<coin>:<n>|roue:<coin>|pneu:<coin>|vis_et|etrier|plaquettes|piston|vis_br|disque|tambour|machoires:<coin>…|pedale`)
 et `GestesPieces` (filtres, batterie, alternateur, démarreur, injecteurs, distribution, embrayage, sonde lambda, ampoules,
 essuie-glaces, bougies, courroie d'accessoires : `pieces:<ordre>:fix:<pièce>:<n>|cv:<pièce>|piece:<pièce>|bougie:<n>|courroie:courroie|courroie:tendeur`).
+Vue rapprochée (js/46z, 46m) : `VueAtelier.entrer(jeu, interactif)` (clic droit ou croix haut devant une pièce), panneau de
+l'Interface ; `zones()`, `aller(zone)`, `entrees(cible)`, `lancer(cible, en_serie)`, `occupe()`, `quitter()`. Les séries comparent
+le nom sans numéro final (`freins:<ordre>:ecrou:0:`) et le libellé sans chiffres : garder cette forme pour de nouveaux points.
+Pièces séparées sur la voiture en réparation : `Carrosserie.separer_baie()` / `reunir_baie()`, `separer_chassis(ids)` / `reunir_chassis()`.
 Ancres de la baie utilisées : `coils` (tableau, un par cylindre), `gearbox`, `bellhousing`, `starter`, `timing`, `inj`, `belt`, `tens`, `lambda`.
 
 ### Monde (`Monde`, `Ville`, `Garage`, `AccesMonde`) — lot 2
