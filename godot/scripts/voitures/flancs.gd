@@ -253,3 +253,13 @@ static func coquilles_de_roue(S: FormeCaisse, o: Dictionary) -> void:
 				return Vector3(sg * lerpf(S.hw * 0.52, x_ext, t), y, z)
 			var g := GeoVoiture.nappe(24, 2, fn, Vector3(0, -1, 0))
 			o.dark.append(g)
+			# paroi intérieure du passage de roue (pare-boue) : ferme le vide de la caisse derrière la roue, du haut de
+			# l'arche jusque sous le moyeu ; moyeu, freins et bras restent devant
+			var x_in := sg * S.hw * 0.52
+			var y_bas := maxf(S.gc + 0.04, rt - R * 0.45)
+			var paroi := func(s: float, t: float) -> Vector3:
+				var a := lerpf(-0.12, PI + 0.12, s)
+				var z := z0 + R * cos(a)
+				var y_haut := rt + R * sin(a) * 0.97
+				return Vector3(x_in, lerpf(minf(y_bas, y_haut), y_haut, t), z)
+			o.dark.append(GeoVoiture.nappe(24, 2, paroi, Vector3(sg, 0, 0)))
