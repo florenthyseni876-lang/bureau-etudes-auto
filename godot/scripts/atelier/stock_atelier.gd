@@ -20,6 +20,8 @@ const PRIX_WEB := 0.92          ## js/59 WEB : prix en ligne 8 % sous le comptoi
 var lieux := {}
 var cmd: Array = []
 var seq := 0
+## Places en plus d'une réserve (agrandissements du patron, js/66 capPlus) : Callable(lieu) → int.
+var places_en_plus: Callable
 
 
 static func _capacites() -> Dictionary:
@@ -52,7 +54,7 @@ static func prix_web(id: String) -> float:
 
 
 func capacite(lieu: String) -> int:
-	return int(_capacites().get(lieu, 40))
+	return int(_capacites().get(lieu, 40)) + (int(places_en_plus.call(lieu)) if places_en_plus.is_valid() else 0)
 
 
 ## Réserve d'un lieu, créée à la première visite avec un stock de départ raisonnable (js/59 init).

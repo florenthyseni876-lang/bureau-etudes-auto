@@ -1,0 +1,218 @@
+class_name Regions
+extends Node3D
+## Le monde autour de la ville (js/45r : registre, chargement progressif ; js/45ra : unités de l'autoroute) :
+## rien n'est construit au démarrage. Chaque UNITÉ (morceau de route de 260 m, échangeur, région) est construite quand
+## la caméra s'en approche (à moins de 620 m), par TRANCHES de quelques millisecondes réparties sur plusieurs images
+## (`await tranche()` dans le constructeur), puis affichée seulement dans la portée de vue (masquée au-delà de 700 m).
+##
+## API : Regions.instance, WORLD (limites du monde), regions (liste {id, nom, boite, ...}), region_en(x, z),
+## preparer_autour(x, z, sync) (sync : tout de suite, pour les tests), pret(), stats() {unites, construites, en_cours,
+## tranche_max_ms}, hauteur_sol(x, z) (trottoirs des rues des régions), reseau (Reseau.principal()).
+
+const MONDE := Rect2(-1790.0, -1740.0, 4070.0, 3570.0)   ## js/45r : WORLD {x0 −1790, x1 2280, z0 −1740, z1 1830}
+const CHARGE := 620.0          ## distance de préparation (m)
+const VUE := 700.0             ## au-delà, l'unité est masquée
+const TRANCHE_MS := 4.0        ## budget de construction par image (ms)
+const PAS_TRANCHE := 36.0      ## longueur de chaussée construite d'un trait (multiple de 4 et de 9 : poteaux, pointillés)
+const MORCEAU := 260.0         ## longueur des morceaux de route (js/45ra : TILE)
+
+static var instance: Regions
+
+var reseau: Reseau
+var unites: Array[Dictionary] = []
+var regions: Array[Dictionary] = []
+var tranche_max_ms := 0.0
+var _file: Array[Dictionary] = []
+var _en_cours: Dictionary = {}
+var _debut_tranche := 0
+var _budget_ms := TRANCHE_MS
+var _minuterie := 0.0
+
+
+func _ready() -> void:
+	instance = self
+	reseau = Reseau.principal()
+	regions.append({"id": "centre", "nom": "Centre-ville", "court": "Centre-ville", "boite": Rect2(-310, -310, 620, 620), "limite": 50})
+	_unites_routes()
+	RegionPins.enregistrer(self)
+
+
+## Ajoute une région (js/45r : addRegion) : d = {id, nom, court, boite (Rect2), limite, construire (Callable(unite))}.
+func ajouter_region(d: Dictionary) -> void:
+	regions.append(d)
+	if d.has("construire"):
+		ajouter_unite("reg-" + String(d.id), d.boite, d.construire, true)
+
+
+## Ajoute une unité de construction : construire = Callable(unite: Dictionary) (coroutine : `await Regions.instance.tranche()`).
+func ajouter_unite(id: String, boite: Rect2, construire: Callable, grande: bool = false) -> Dictionary:
+	var u := {"id": id, "boite": boite, "construire": construire, "etat": "attente", "racine": null, "grande": grande}
+	unites.append(u)
+	return u
+
+
+func region_en(x: float, z: float) -> Dictionary:
+	for r in regions:
+		if (r.boite as Rect2).has_point(Vector2(x, z)):
+			return r
+	return {"id": "route", "nom": "En route", "court": "En route", "limite": 80}
+
+
+# ═══════════ Unités de l'autoroute et des nationales (js/45ra) ═══════════
+
+func _unites_routes() -> void:
+	for e in reseau.troncons:
+		if not String(e.id).begins_with("A") and not String(e.id).begins_with("RN"):
+			continue
+		var n := maxi(1, ceili(float(e.longueur) / MORCEAU))
+		for k in n:
+			var s0: float = k * float(e.longueur) / n
+			var s1: float = (k + 1) * float(e.longueur) / n
+			var ch := (e.chemin as Chemin).sous_chemin(s0, s1)
+			var b := Rect2(ch.pts[0], Vector2.ZERO)
+			for p in ch.pts:
+				b = b.expand(p)
+			var troncon := e
+			ajouter_unite("route-%s-%d" % [e.id, k], b.grow(20.0), func(u: Dictionary) -> void: await _construire_morceau(u, troncon, s0, s1))
+	for g in reseau.giratoires:
+		var h := g
+		ajouter_unite("echangeur-" + String(g.id), Rect2(g.cx - 70.0, g.cz - 70.0, 140.0, 140.0), func(u: Dictionary) -> void: await _construire_echangeur(u, h))
+
+
+func _construire_morceau(u: Dictionary, e: Dictionary, s0: float, s1: float) -> void:
+	var r: Node3D = u.racine
+	var m := RouteMaillage.new()
+	var s := s0
+	while s < s1:
+		var fin := s + PAS_TRANCHE if s1 - s > PAS_TRANCHE * 1.5 else s1
+		m.surface(e, s, fin)
+		await tranche()
+		s = fin
+	if s0 == 0.0 and float(e.surface_a) > 0.0:
+		m.raccord_ville(e)
+	await tranche()
+	var dec := DecorRegion.new(r, hash(u.id))
+	if e.classe == "autoroute":
+		# portiques et panneaux 160 m avant chaque échangeur, dans les deux sens (js/45ra : signsOf)
+		if float(e.longueur) - 160.0 >= s0 and float(e.longueur) - 160.0 < s1:
+			dec.panneau_autoroute(e, float(e.longueur) - 160.0, false)
+		if 160.0 >= s0 and 160.0 < s1:
+			dec.panneau_autoroute(e, 160.0, true)
+		dec.candelabres_autoroute(e, s0, s1)
+	# arbres le long de la route, hors chaussée et hors ville
+	await tranche()
+	dec.arbres_bord(e, s0, s1, reseau)
+	await tranche()
+	m.terminer(r, VUE)
+	await tranche()
+	dec.terminer()
+
+
+func _construire_echangeur(u: Dictionary, h: Dictionary) -> void:
+	var r: Node3D = u.racine
+	var m := RouteMaillage.new()
+	m.giratoire(h)
+	await tranche()
+	var dec := DecorRegion.new(r, hash(u.id))
+	dec.ilot(h)
+	dec.lampadaires_giratoire(h)
+	await tranche()
+	m.terminer(r, VUE)
+	await tranche()
+	dec.terminer()
+
+
+# ═══════════ Chargement progressif ═══════════
+
+## À appeler dans les constructeurs entre deux morceaux de travail : rend la main à l'image suivante si le budget de la
+## tranche est dépassé.
+func tranche() -> void:
+	var ms := (Time.get_ticks_usec() - _debut_tranche) / 1000.0
+	if ms > _budget_ms:
+		tranche_max_ms = maxf(tranche_max_ms, ms)
+		await get_tree().process_frame
+		_debut_tranche = Time.get_ticks_usec()
+
+
+func _distance(u: Dictionary, p: Vector2) -> float:
+	var b: Rect2 = u.boite
+	var dx := maxf(maxf(b.position.x - p.x, 0.0), p.x - b.end.x)
+	var dz := maxf(maxf(b.position.y - p.y, 0.0), p.y - b.end.y)
+	return Vector2(dx, dz).length()
+
+
+func _process(delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return
+	var p := Vector2(cam.global_position.x, cam.global_position.z)
+	_minuterie -= delta
+	if _minuterie <= 0.0:
+		_minuterie = 0.25
+		_mettre_a_jour(p)
+	_debut_tranche = Time.get_ticks_usec()
+	if _en_cours.is_empty() and not _file.is_empty():
+		_lancer(_file.pop_front())
+
+
+func _mettre_a_jour(p: Vector2) -> void:
+	var a_preparer: Array = []
+	for u in unites:
+		var d := _distance(u, p)
+		if u.etat == "attente" and d < CHARGE and not _file.has(u):
+			a_preparer.append([d, u])
+		if u.racine:
+			(u.racine as Node3D).visible = d < VUE
+	a_preparer.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
+	for x: Array in a_preparer:
+		_file.append(x[1])
+
+
+func _lancer(u: Dictionary) -> void:
+	_en_cours = u
+	u.etat = "construction"
+	var r := Node3D.new()
+	r.name = String(u.id)
+	add_child(r)
+	u.racine = r
+	await (u.construire as Callable).call(u)
+	u.etat = "pret"
+	_en_cours = {}
+
+
+## Prépare tout ce qui est à moins de CHARGE mètres du point ; sync : sans rendre la main (tests, téléportations).
+func preparer_autour(x: float, z: float, sync: bool = false) -> void:
+	_mettre_a_jour(Vector2(x, z))
+	if not sync:
+		return
+	var budget := _budget_ms
+	_budget_ms = INF
+	while not _en_cours.is_empty():
+		await get_tree().process_frame
+	while not _file.is_empty():
+		var u: Dictionary = _file.pop_front()
+		_lancer(u)
+	_budget_ms = budget
+
+
+## Rien n'est en préparation (près de la caméra).
+func pret() -> bool:
+	return _file.is_empty() and _en_cours.is_empty()
+
+
+func stats() -> Dictionary:
+	var c := 0
+	for u in unites:
+		if u.etat == "pret":
+			c += 1
+	return {"unites": unites.size(), "construites": c, "en_cours": 0 if _en_cours.is_empty() else 1, "file": _file.size(), "tranche_max_ms": tranche_max_ms}
+
+
+## Hauteur du sol hors de la ville : trottoirs des rues des régions (0,13 m), sinon 0.
+func hauteur_sol(x: float, z: float) -> float:
+	var q := reseau.plus_proche(x, z)
+	if not q.is_empty() and q.classe == "rue":
+		var ao := absf(float(q.o))
+		if ao > 3.6 and ao < 6.1:
+			return 0.13
+	return 0.0

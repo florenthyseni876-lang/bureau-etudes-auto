@@ -10,6 +10,8 @@ func tests() -> Array:
 		["Catalogues de données (version web)", _test_catalogues],
 		["Panneaux : carnet, onglets, clavier, Échap", _test_panneaux],
 		["Touches par contexte : H guide à pied, klaxon au volant", _test_touches_contexte],
+		["Horloge arrêtée par un panneau (grande carte), moteur actif", _test_horloge_arretee],
+		["Recommencer la partie 5 fois : rien ne survit", _test_recommencer],
 	]
 
 
@@ -170,7 +172,8 @@ func _test_panneaux() -> Array:
 ## mais un vrai conflit (même contexte) est signalé.
 func _test_touches_contexte() -> Array:
 	var sans_conflit := Reglages.conflits("klaxon").is_empty() and Reglages.conflits("guide").is_empty() \
-		and Reglages.conflits("courir").is_empty() and Reglages.conflits("rapport_plus").is_empty()
+		and Reglages.conflits("courir").is_empty() and Reglages.conflits("rapport_plus").is_empty() \
+		and Reglages.conflits("carriere").is_empty() and Reglages.conflits("vue").is_empty()
 	var avant: Dictionary = Reglages.touches.duplicate()
 	Reglages.touches["vue"] = KEY_H
 	var conflit_vu := Reglages.conflits("klaxon").has("vue")
@@ -198,3 +201,69 @@ func _test_touches_contexte() -> Array:
 	var ok := sans_conflit and conflit_vu and au_volant and klaxonne and not panneau_volant and a_pied and guide_ouvert
 	return [ok, "conflits annoncés pour H / Maj partagés entre contextes : %s ; conflit réel (vue sur H) signalé : %s ; au volant H klaxonne : %s, ouvre un panneau : %s ; à pied H ouvre le guide : %s" % [
 		not sans_conflit, conflit_vu, klaxonne, panneau_volant, guide_ouvert]]
+
+
+## Panneau.arrete_horloge (grande carte, comme le web) : l'heure ne tourne plus, mais le moteur continue (les images
+## et la physique avancent, les tests aussi) ; elle repart à la fermeture. Action « carte » : M, sans conflit.
+func _test_horloge_arretee() -> Array:
+	Partie.temps_fige = false
+	var p := Panneau.creer("Essai", "")
+	p.arrete_horloge = true
+	Interface.ouvrir(p)
+	var m0 := Partie.minute
+	var f0 := Engine.get_physics_frames()
+	await _images(60)
+	var arretee := absf(Partie.minute - m0) < 0.001
+	var moteur := Engine.get_physics_frames() - f0 >= 50
+	Interface.fermer_tout()
+	await _images(30)
+	var repart := Partie.minute > m0
+	var lettre := Reglages.nom_touche("carte")
+	var sans_conflit := Reglages.conflits("carte").is_empty()
+	var ok := arretee and moteur and repart and lettre == "M" and sans_conflit
+	return [ok, "heure figée pendant le panneau : %s ; moteur actif (%d images physiques) : %s ; repart à la fermeture : %s ; carte : « %s », sans conflit : %s" % [
+		arretee, Engine.get_physics_frames() - f0, moteur, repart, lettre, sans_conflit]]
+
+
+## Cinq parties de suite (ville pleine, carnet et carte ouverts, à pied puis au volant) : après chacune, aucun nœud ni
+## Callable de la partie ne survit dans les variables statiques, et le nombre de nœuds ne grossit pas. L'arrêt propre du
+## moteur juste après est vérifié par outils/tests.sh (code de sortie du moteur).
+func _test_recommencer() -> Array:
+	var restes: Array[String] = []
+	var noeuds: Array[int] = []
+	var orphelins: Array[int] = []
+	# hors de l'arbre avant de commencer : les suites de tests que le lanceur n'a pas encore ajoutées
+	var depart := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+	for n in 5:
+		await _nouveau_jeu()
+		var c := jeu.get_node("Circulation") as Circulation
+		c.imposer_densite(80, 50)
+		for i in 400:
+			c.etape(0.05)
+		await _appuyer("voiture")
+		Carnet.ouvrir(jeu)
+		Carte.instance.ouvrir_grande_carte()
+		await _images(5)
+		Interface.fermer_tout()
+		jeu.queue_free()
+		jeu = null
+		for i in 3:
+			await get_tree().process_frame
+		if not Garage.par_zone.is_empty():
+			restes.append("Garage.par_zone")
+		if Carte.instance != null:
+			restes.append("Carte.instance")
+		if Qcm.courant != null:
+			restes.append("Qcm.courant")
+		if not AccesMonde._portes.is_empty():
+			restes.append("AccesMonde._portes")
+		for v: Variant in Habitacle._prototypes.values():
+			if not v is PackedScene:
+				restes.append("Habitacle._prototypes")
+		if Partie.horloge_arretee() and not Partie.temps_fige:
+			restes.append("horloge arrêtée")
+		noeuds.append(int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)))
+		orphelins.append(int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)))
+	var ok: bool = restes.is_empty() and noeuds[4] <= noeuds[0] and orphelins.max() <= depart
+	return [ok, "références restantes : %s ; nœuds après chaque partie : %s ; nœuds hors de l'arbre : %s (%d au départ)" % [
+		"aucune" if restes.is_empty() else ", ".join(restes), str(noeuds), str(orphelins), depart]]

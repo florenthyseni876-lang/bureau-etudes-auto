@@ -34,6 +34,15 @@ func _nouveau_jeu() -> void:
 	jeu.reprendre_sauvegarde = false
 	add_child(jeu)
 	jeu.atelier.prochain_client = INF   # pas de client automatique pendant les tests (sauf celui qu'on fait venir)
+	# rues vides pendant les tests (la circulation a ses propres tests, qui la remplissent)
+	var circ := jeu.get_node_or_null("Circulation") as Circulation
+	if circ:
+		circ.imposer_densite(0, 0)
+		circ.vider()
+	var police := jeu.get_node_or_null("Police") as Police
+	if police:
+		police.active = false
+		police.reinitialiser()
 	await _images(3)
 
 

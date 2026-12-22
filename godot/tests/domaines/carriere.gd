@@ -5,8 +5,11 @@ extends SuiteTests
 ## entretien d'embauche chez Ventoux, reprise du Garage du Coin et cumul avec un emploi ailleurs, diplôme, sauvegarde.
 
 const REFERENCES := "res://tests/domaines/carriere_references.json"
+const REFERENCES_PATRON := "res://tests/domaines/patron_references.json"
+const REFERENCES_EMPLOYES := "res://tests/domaines/employes_references.json"
 
 var _refs := {}
+var _refs_patron := {}
 
 
 func tests() -> Array:
@@ -19,6 +22,10 @@ func tests() -> Array:
 		["Entretien d'embauche chez Ventoux (QCM), clients du nouveau garage", _test_ventoux],
 		["Reprise du Garage du Coin, compte du garage, cumul avec un emploi ailleurs", _test_patron],
 		["Centre de formation : CAP par examen, stage ; sauvegarde de la carrière", _test_ecole],
+		["Réglages du patron : prix, affluence, exigence, travaux acceptés, réputation = web", _test_reglages_patron],
+		["Mon garage en jeu : clients aux prix du patron, réserve agrandie, réapprovisionnement, bilan, contrat", _test_mon_garage],
+		["Employés : CV tirés au même hasard, quinze matins (salaires, humeur, formation), plans de travail = web", _test_employes_web],
+		["Employés en jeu : annonce, CV, entretien, embauche, voitures rendues par l'équipe, formation, licenciement", _test_employes_jeu],
 	]
 
 
@@ -318,3 +325,336 @@ func _test_ecole() -> Array:
 	var ok := cap_ok and ouvert and rate and diplome and stage and relu
 	return [ok, "CAP : inscription 600 € (%s), examen ouvert après 2 jours (%s), raté → demain (%s), réussi → diplôme, réputation 10 → %s (%s) ; stage moteur +120 points (%s) ; carrière relue : %s" % [
 		cap_ok, ouvert, rate, String.num(rep_finale, 0), diplome, stage, relu]]
+
+
+## Famille de travaux d'un ordre (modèle de travaux aux mêmes pièces, sinon panne).
+static func _famille_ordre(o: Dictionary) -> String:
+	if o.type == "symptome":
+		return "pannes"
+	for t: Array in Catalogues.modeles_travaux():
+		if t[2] == o.ordre:
+			return Patron.famille(t)
+	return "?" + str(o.ordre)
+
+
+## Patron du Garage du Coin (sans passer par le comptoir), réglages remis à neuf.
+func _devenir_patron() -> Carriere:
+	var car := _car()
+	car.c.coin = true
+	car.embaucher("patron")
+	car.patron.lire({})
+	car.c.pat = car.patron.etat
+	return car
+
+
+## Mêmes manipulations que patron_references.js, mêmes valeurs mesurées (js/66 MWPAT).
+func _test_reglages_patron() -> Array:
+	if _refs_patron.is_empty():
+		_refs_patron = JSON.parse_string(FileAccess.get_file_as_string(REFERENCES_PATRON))
+	var pa := _devenir_patron().patron
+	var z := "garage1"
+	var ecarts: Array[String] = []
+	var cas: Array = _refs_patron.cas
+	var compteur := [0]   # les lambdas capturent les variables locales par valeur
+	var mesure := func(quoi: String) -> void:
+		var r: Dictionary = cas[compteur[0]]
+		var m := {"taux": pa.taux(z), "marge": pa.marge(z), "indice": pa.indice(z), "flux": pa.flux(z), "exigence": pa.exigence(z),
+			"part": pa.part(z), "rep": pa.reputation(z), "etoiles": pa.etoiles(z)}
+		for k: String in m:
+			if not _egal(float(m[k]), float(r[k])):
+				ecarts.append("%s · %s : %s au lieu de %s" % [quoi, k, m[k], r[k]])
+		compteur[0] += 1
+	mesure.call("prix habituels")
+	pa.fixer_prix(z, 80, 1.5)
+	mesure.call("taux 80")
+	pa.fixer_prix(z, 40, 1.1)
+	mesure.call("taux 40")
+	pa.fixer_prix(z, 500, 3)
+	mesure.call("bornes hautes")
+	pa.G(z).rep = 80.0
+	mesure.call("réputation 80")
+	pa.G(z).rep = 30.0
+	pa.fixer_prix(z, 61, 1.45)
+	mesure.call("taux 61")
+	pa.fixer_prix(z, pa.taux_base(z), 1.3)
+	for k: String in ["rapide", "vidanges", "meca", "tout"]:
+		pa.preset(z, k)
+		mesure.call("préréglage " + k)
+	pa.basculer(z, "pannes")
+	pa.basculer(z, "freins")
+	mesure.call("sans pannes ni freinage")
+	pa.preset(z, "tout")
+	pa.G(z).bonus = 0.1
+	pa.G(z).contrat = {"statut": "encours", "faits": 0, "obj": 28}
+	mesure.call("bonus et contrat")
+	pa.G(z).bonus = 0.0
+	pa.G(z).contrat = null
+	var fam: Dictionary = _refs_patron.familles
+	for t: Array in Catalogues.modeles_travaux():
+		if Patron.famille(t) != str(fam.get(str(t[0]), "?")):
+			ecarts.append("famille de %s : %s au lieu de %s" % [t[0], Patron.famille(t), fam.get(str(t[0]))])
+	for r: Dictionary in _refs_patron.etoiles:
+		pa.G(z).rep = float(r.rep)
+		if pa.etoiles(z) != int(r.etoiles):
+			ecarts.append("étoiles à %s : %d au lieu de %d" % [r.rep, pa.etoiles(z), int(r.etoiles)])
+	pa.G(z).rep = 30.0
+	for r: Dictionary in _refs_patron.rendues:
+		pa.rendue({"zone": z, "note": int(r.note), "garantie": int(r.garantie) == 1, "facture": 100.0})
+		if not _egal(pa.reputation(z), float(r.rep)):
+			ecarts.append("réputation après une note %d : %s au lieu de %s" % [int(r.note), pa.reputation(z), r.rep])
+	return [ecarts.is_empty() and compteur[0] == cas.size(), "%d cas de prix et de travaux, %d familles, %d étoiles, %d voitures rendues ; écarts : %s" % [
+		cas.size(), fam.size(), (_refs_patron.etoiles as Array).size(), (_refs_patron.rendues as Array).size(), ", ".join(ecarts) if not ecarts.is_empty() else "aucun"]]
+
+
+## En jeu : les clients du garage à soi arrivent aux prix du patron et ne demandent que les travaux acceptés ; la réserve
+## s'agrandit sur le compte du garage ; le réapprovisionnement commande ce qui manque ; le bilan relève recettes et charges ;
+## un contrat de flotte proposé s'accepte et se réussit ; le panneau « Mon garage » répond.
+func _test_mon_garage() -> Array:
+	var car := _devenir_patron()
+	var pa := car.patron
+	var a := jeu.atelier
+	var z := "garage1"
+	var s := car.societe(z)
+	Societe.op(s, 4000.0, "Apport en compte courant", "cap")
+	pa.fixer_prix(z, 80, 1.5)
+	pa.preset(z, "vidanges")
+	a.stats.rendues = 5
+	var familles := {}
+	var prix_ok := true
+	for k in 6:
+		var o := a.faire_venir_client(true, {}, z)
+		if o.is_empty():
+			continue
+		familles[_famille_ordre(o)] = true
+		prix_ok = prix_ok and _egal(float(o.taux), 80.0) and _egal(float(o.pm), 1.5) and _egal(float(o.nm), pa.exigence(z))
+		a.ordres.erase(o)
+		a._faire_partir(o)
+	var seulement_vidanges: bool = familles.keys() == ["vidange"]
+	# réserve : 900 € sur le compte, +40 places
+	var cap0 := a.stock.capacite(z)
+	var r := pa.agrandir(z)
+	var agrandi: bool = r.ok and a.stock.capacite(z) == cap0 + 40 and _egal(float(s.compte), 3100.0)
+	# réapprovisionnement : une pièce suivie vidée est commandée sur le compte du garage
+	for id: String in ["huile", "filtre_huile"]:
+		while a.stock.qte(z, id) > 0:
+			a.stock.prendre(z, id)
+	pa.G(z).auto.ids = {"huile": [1, 3], "filtre_huile": [2, 4]}
+	pa.G(z).auto.on = true
+	var compte1 := float(s.compte)
+	Partie.minute = 19.0 * 60.0 + 1.0
+	pa.surveiller_heure()
+	var reappro: bool = a.stock.en_commande(z, "huile") == 3 and a.stock.en_commande(z, "filtre_huile") == 4 and float(s.compte) < compte1
+	# bilan de la semaine : recettes et charges du compte
+	Societe.op(s, 300.0, "Voiture rendue : test", "ca")
+	var b := pa.bord(z, "sem")
+	var bilan: bool = _egal(float(b.ch.get("pieces", 0.0)), compte1 - (float(s.compte) - 300.0)) and _egal(float(b.ch.batiment if b.ch.has("batiment") else 0.0), 0.0) and float(b.ch.get("autres", 0.0)) >= 900.0 and _egal(float(b.ca), 300.0)
+	# contrat de flotte : une équipe d'un salarié, 35 de réputation
+	pa.effectif = func(_zid: String) -> int: return 1
+	pa.G(z).rep = 40.0
+	pa.proposer(z)
+	var c: Dictionary = pa.G(z).get("contrat", {})
+	var propose: bool = c.get("statut") == "propose" and int(c.obj) == 28 and _egal(float(c.prime), 700.0)
+	pa.accepter(z)
+	for k in 28:
+		pa.rendue({"zone": z, "note": 4, "facture": 90.0}, "e1")
+	var compte2 := float(s.compte)
+	Partie.jour += 7
+	pa.fin_contrat(z)
+	var reussi: bool = c.get("issue") == "reussi" and _egal(float(s.compte) - compte2, 700.0)
+	pa.verifier_objectifs(z)
+	var obj: Dictionary = pa.G(z).get("obj", {})
+	var objectifs: bool = obj.has("premier") and obj.has("reserve") and obj.has("v25")
+	pa.effectif = Callable()
+	# panneau : quatre onglets, un clic sur « Taux + 5 € »
+	PanneauxPatron.ouvrir(car, z, 2)
+	await _images(2)
+	var t0 := pa.taux(z)
+	var clic: bool = _panneau().appuyer("Taux − 5 €")
+	await _images(2)
+	var panneau: bool = clic and _egal(pa.taux(z), t0 - 5.0) and _panneau() != null and _panneau().onglet_courant() == 2
+	Interface.fermer_tout()
+	var ok: bool = prix_ok and seulement_vidanges and agrandi and reappro and bilan and propose and reussi and objectifs and panneau
+	return [ok, "clients aux prix du patron (80 €/h, marge 1,5, note −%s) : %s ; vidanges seulement : %s (%s) ; réserve +40 places pour 900 € : %s ; commande de 19 h : %s ; bilan (pièces, agrandissement, recette) : %s ; contrat proposé (28 voitures, 700 €) : %s, réussi : %s ; objectifs atteints : %s ; panneau : %s" % [
+		pa.exigence(z), prix_ok, seulement_vidanges, familles.keys(), agrandi, reappro, bilan, propose, reussi, obj.keys(), panneau]]
+
+
+## Suite pseudo-aléatoire de employes_references.js : x ← (x × 48271) mod 2147483647.
+static func _suite(graine: int, n: int) -> Array:
+	var l := []
+	var x := graine
+	for i in n:
+		x = (x * 48271) % 2147483647
+		l.append(float(x) / 2147483647.0)
+	return l
+
+
+static func _pareil(a: Variant, b: Variant) -> bool:
+	if (a is float or a is int) and (b is float or b is int):
+		return absf(float(a) - float(b)) < 1e-6
+	if a is Dictionary and b is Dictionary:
+		if (a as Dictionary).size() != (b as Dictionary).size():
+			return false
+		for k: Variant in a:
+			if not (b as Dictionary).has(k) or not _pareil(a[k], b[k]):
+				return false
+		return true
+	if a is Array and b is Array:
+		if (a as Array).size() != (b as Array).size():
+			return false
+		for i in (a as Array).size():
+			if not _pareil(a[i], b[i]):
+				return false
+		return true
+	return a == b
+
+
+func _test_employes_web() -> Array:
+	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(REFERENCES_EMPLOYES))
+	var car := _devenir_patron()
+	var eq := car.employes
+	var z := "garage1"
+	var ecarts: Array[String] = []
+	var file := []
+	var lus := [0]
+	var rnd := func() -> float:
+		lus[0] += 1
+		return float(file.pop_front()) if not file.is_empty() else 0.5
+	for r: Dictionary in ref.cvs:
+		file.assign(_suite(int(r.graine), 200))
+		lus[0] = 0
+		var c := ReglesEmployes.cv(rnd, z, str(r.po), float(r.q), "cv", 1)
+		if lus[0] != int(r.lus):
+			ecarts.append("%s q=%s : %d tirages au lieu de %d" % [r.po, r.q, lus[0], int(r.lus)])
+		for k: String in ["nom", "age", "ap", "vrai", "decl", "perso", "enj", "faux", "trou", "dipl", "exp", "qual", "def", "pret"]:
+			if not _pareil(c[k], r[k]):
+				ecarts.append("%s q=%s · %s : %s au lieu de %s" % [r.po, r.q, k, c[k], r[k]])
+	# quinze matins
+	Partie.jour = 3
+	var g := eq.G(z)
+	file.assign(_suite(21, 200))
+	var cv1 := ReglesEmployes.cv(rnd, z, "mecanicien", 0.6, "cv1", 3)
+	file.assign(_suite(22, 200))
+	var cv2 := ReglesEmployes.cv(rnd, z, "apprenti", 0.4, "cv2", 3)
+	file.clear()
+	(g.cv as Array).append_array([cv1, cv2])
+	var e1 := eq.embaucher(z, "cv1", 2300)
+	var e2 := eq.embaucher(z, "cv2", 1000)
+	var s := car.societe(z)
+	Societe.op(s, 5000.0 - float(s.compte), "Apport", "cap")
+	eq.cfg.maladie = 0.0
+	eq.rnd = func() -> float: return 0.5
+	for j: Dictionary in ref.jours:
+		Partie.jour = int(j.jour)
+		if Partie.jour == 9:
+			eq.former(z, str(e1.id))
+		eq.jour_suivant(Partie.jour)
+		var m := {"compte": float(s.compte), "e1": {"humeur": e1.humeur, "motiv": e1.motiv, "fatigue": e1.fatigue, "etat": e1.etat, "due": e1.due, "sk": e1.sk, "demande": e1.demande},
+			"e2": {"humeur": e2.humeur, "motiv": e2.motiv, "due": e2.due, "demande": e2.demande}}
+		for k: String in ["compte", "e1", "e2"]:
+			if not _pareil(m[k], j[k]):
+				ecarts.append("jour %d · %s : %s au lieu de %s" % [int(j.jour), k, m[k], j[k]])
+	# plans de travail
+	for r: Dictionary in ref.plans:
+		var e := {"poste": "mecanicien", "sk": {}, "motiv": float(r.motiv)}
+		for k: String in ReglesEmployes.WORKC:
+			e.sk[k] = float(r.sk)
+		var o := {"ordre": r.ordre, "pont": 0, "symp": null, "parts": {}, "done": {}}
+		var pl := ReglesEmployes.plan(e, o, r.ordre, ReglesEmployes.vitesse(e, false))
+		var etapes := pl.filter(func(x: Dictionary) -> bool: return x.k != "walk" and x.k != "take").map(func(x: Dictionary) -> Array: return [x.k, x.min, x.get("id")])
+		if not _pareil(etapes, r.etapes):
+			ecarts.append("plan %s : %s au lieu de %s" % [r.tpl, etapes, r.etapes])
+	return [ecarts.is_empty(), "%d CV (nom, âge, apparence, compétences vraies et déclarées, personnalité, diplômes, expériences, prétentions, nombre de tirages), %d matins (compte, humeur, motivation, fatigue, formation), %d plans ; écarts : %s" % [
+		(ref.cvs as Array).size(), (ref.jours as Array).size(), (ref.plans as Array).size(), ", ".join(ecarts.slice(0, 6)) if not ecarts.is_empty() else "aucun"]]
+
+
+func _test_employes_jeu() -> Array:
+	var car := _devenir_patron()
+	var eq := car.employes
+	var a := jeu.atelier
+	var z := "garage1"
+	var s := car.societe(z)
+	Societe.op(s, 8000.0, "Apport en compte courant", "cap")
+	eq.cfg = {"erreurs": 0, "ailleurs": 0.0, "maladie": 0.0}
+	a.arrivees_automatiques = false
+	Partie.temps_fige = true
+	Partie.minute = 9.0 * 60.0
+	# annonce (30 € sur le compte) et CV
+	var c0 := float(s.compte)
+	var pub := eq.publier(z, "mecanicien", 2400)
+	var n := eq.arrivees(z, 3)
+	var annonce: bool = pub.ok and _egal(c0 - float(s.compte), 30.0) and n == 3
+	# le meilleur CV est convoqué tout de suite ; il arrive
+	var g := eq.G(z)
+	var cvs: Array = g.cv
+	var best: Dictionary = cvs[0]
+	for c: Dictionary in cvs:
+		if float(c.vrai.entretien) + float(c.vrai.freinage) > float(best.vrai.entretien) + float(best.vrai.freinage):
+			best = c
+	best.perso.ponct = 0.9
+	for k: String in ReglesEmployes.WORKC:
+		best.vrai[k] = maxf(float(best.vrai[k]), 3.0)
+	eq.convoquer(z, str(best.id), a.t_abs())
+	eq.minute()
+	var r: Dictionary = (g.rdv as Array)[0] if not (g.rdv as Array).is_empty() else {}
+	var arrive: bool = r.get("etat") == "arrive"
+	# entretien : premier choix à chaque échange, embauche
+	PanneauxEmployes.bureau(car, z)
+	await _images(2)
+	var bureau_ok: bool = _panneau() != null and _panneau().appuyer("Commencer l'entretien")
+	await _images(2)
+	var echanges := 0
+	while _panneau() != null and echanges < 12 and not _panneau().appuyer("« D'accord pour %s. »" % Partie.euros(float(best.pret))):
+		var bs := _panneau().boutons().filter(func(b: Button) -> bool: return b.text.begins_with("«") and not b.text.begins_with("« Je vous") and not b.text.begins_with("« Merci, mais"))
+		if bs.is_empty():
+			break
+		bs[0].pressed.emit()
+		echanges += 1
+		await _images(1)
+	await _images(1)
+	var embauche: bool = false
+	for b: Button in _panneau().boutons() if _panneau() else []:
+		if b.text.begins_with("« Je vous embauche"):
+			b.pressed.emit()
+			embauche = true
+			break
+	await _images(2)
+	Interface.fermer_tout()
+	if eq.staff(z).is_empty():
+		return [false, "annonce : %s ; candidat arrivé : %s ; bureau : %s ; %d échanges ; personne n'a été embauché" % [annonce, arrive, bureau_ok, echanges]]
+	var e: Dictionary = eq.staff(z)[0]
+	embauche = embauche and str(e.nom) == str(best.nom)
+	# l'équipe prend un client et rend sa voiture : la facture entre au compte du garage
+	for k: String in ReglesEmployes.WORKC:
+		e.sk[k] = 5.0
+	a.stock.ajouter(z, "plaq_av", 2)
+	var o := a.client_equipe(z, {"tpl": "plaq_av", "mdl": "p208"}, {"niveaux": func(_c: String) -> int: return 5, "niv_max": 5})
+	var sur_pont: bool = not o.is_empty() and a.voiture_de(o) != null
+	var minutes := 0
+	var rendu := false
+	while minutes < 400 and not rendu:
+		Partie.minute += 1.0
+		eq.minute()
+		minutes += 1
+		rendu = o.get("etat") == "depart"
+		if minutes % 20 == 0:
+			await _images(1)
+	var veq := int(car.patron.etat_objectifs(z).vEq)
+	var recette := (s.ops as Array).filter(func(x: Dictionary) -> bool: return str(x.motif).begins_with("Voiture rendue"))
+	var encaisse: bool = rendu and recette.size() == 1 and _egal(float(recette[0].dx), float(e.stats.ca)) and float(e.stats.ca) > 0.0 and int(e.stats.voitures) == 1 and veq == 1
+	var detail := "facture %s au compte, note %d, registre %d" % [Partie.euros(float(e.stats.ca)), int(e.stats.note), veq]
+	# formation (1 200 €), puis licenciement (un mois d'indemnité)
+	var c2 := float(s.compte)
+	var f := eq.former(z, str(e.id))
+	var forme: bool = f.ok and _egal(c2 - float(s.compte), 1200.0) and e.etat == "absent"
+	PanneauxEmployes.equipe(car, z)
+	await _images(2)
+	var panneau_equipe: bool = _panneau() != null and _panneau().boutons().any(func(b: Button) -> bool: return b.text == "Licencier")
+	Interface.fermer_tout()
+	var c3 := float(s.compte)
+	var sal := float(e.salaire)
+	eq.licencier(z, str(e.id))
+	var licencie: bool = eq.staff(z).is_empty() and _egal(c3 - float(s.compte), sal)
+	Partie.temps_fige = false
+	var ok: bool = annonce and arrive and bureau_ok and embauche and sur_pont and encaisse and forme and panneau_equipe and licencie
+	return [ok, "annonce (30 €) et 3 CV : %s ; candidat arrivé : %s ; entretien depuis le bureau : %s (%d échanges), embauché(e) : %s ; voiture de l'équipe sur le pont : %s, rendue en %d min et encaissée : %s (%s) ; formation 1 200 € : %s ; panneau équipe : %s ; licenciement (indemnité %s) : %s" % [
+		annonce, arrive, bureau_ok, echanges, embauche, sur_pont, minutes, encaisse, detail, forme, panneau_equipe, Partie.euros(sal), licencie]]

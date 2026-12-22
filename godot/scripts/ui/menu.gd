@@ -144,6 +144,13 @@ func _construire_reglages() -> void:
 	vol.value = Reglages.volume
 	vol.value_changed.connect(func(x: float) -> void: Reglages.modifier("volume", x))
 	_ligne(v, "Volume", vol)
+	var amb := HSlider.new()
+	amb.min_value = 0.0
+	amb.max_value = 1.0
+	amb.step = 0.05
+	amb.value = Reglages.ambiance
+	amb.value_changed.connect(func(x: float) -> void: Reglages.modifier("ambiance", x))
+	_ligne(v, "Ambiance (ville, vent, oiseaux)", amb)
 	var sens := HSlider.new()
 	sens.min_value = 0.2
 	sens.max_value = 3.0

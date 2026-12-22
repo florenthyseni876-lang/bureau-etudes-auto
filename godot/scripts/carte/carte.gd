@@ -32,6 +32,11 @@ var _minuterie := 0.0
 var _fermee_a := -10
 
 
+func _exit_tree() -> void:
+	if instance == self:
+		instance = null
+
+
 func _ready() -> void:
 	instance = self
 	_interface()
@@ -258,6 +263,7 @@ func _sur_evenement(nom: String, d: Dictionary) -> void:
 func ouvrir_grande_carte() -> Panneau:
 	var p := Panneau.creer("Carte", "Molette ou + / − : zoom · glisser ou flèches : déplacer · %s ou Échap : fermer" % touche_carte())
 	p.touche_fermeture = "carte" if InputMap.has_action("carte") else ""
+	p.arrete_horloge = true      # comme la version web : l'heure s'arrête pendant qu'on lit la carte (le moteur tourne)
 	grande = PlanCarte.new()
 	grande.interactif = true
 	grande.taille_police = 13

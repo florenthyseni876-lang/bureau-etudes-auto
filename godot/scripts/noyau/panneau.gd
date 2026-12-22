@@ -20,6 +20,7 @@ const HAUTEUR_MAX := 640.0
 
 var titre := ""
 var pause_jeu := false          ## vrai : le jeu est en pause tant que le panneau est ouvert
+var arrete_horloge := false     ## vrai : l'heure de la partie s'arrête tant que le panneau est ouvert (moteur non suspendu)
 var fermeture_echap := true     ## Échap / B ferment le panneau
 var touche_fermeture := ""      ## action qui ferme aussi le panneau (ex. « carnet » : la touche qui l'a ouvert)
 var _fenetre: PanelContainer
@@ -276,6 +277,11 @@ func appuyer(p_texte: String) -> bool:
 	return false
 
 
+## L'horloge repart quand le panneau disparaît, de quelque façon qu'il soit fermé (Échap, fermer_tout, bouton).
+func _exit_tree() -> void:
+	Partie.reprendre_horloge(self)
+
+
 func fermer() -> void:
 	if pause_jeu:
 		get_tree().paused = _pause_avant
@@ -287,6 +293,8 @@ func fermer() -> void:
 
 ## Appelé par Interface à l'ouverture (et quand le panneau revient au premier plan).
 func _a_l_ouverture() -> void:
+	if arrete_horloge:
+		Partie.arreter_horloge(self)
 	if pause_jeu:
 		_pause_avant = get_tree().paused
 		get_tree().paused = true

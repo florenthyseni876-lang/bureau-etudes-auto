@@ -15,11 +15,12 @@ const DESCRIPTIONS := {
 	"occasion": "Voitures d'occasion.", "usine": "Une usine à vendre.", "logement": "Un logement.",
 }
 
-static var _portes := {}     ## id de zone → Callable(zone: Dictionary)
+static var _portes := {}     ## id de zone → Callable(zone: Dictionary), vidé à la fin de la partie
 
 var jeu: Jeu
 var zone_courante := ""
 var _minuterie := 0.0
+var _ponts_branches := {}       ## garages dont les ponts ont leur commande
 
 
 ## Remplace l'action de la porte d'un lieu (js/40 : MW.setDoor) ; une fonction vide rétablit le panneau par défaut.
@@ -33,6 +34,16 @@ static func definir_porte(id: String, fonction: Callable) -> void:
 func _ready() -> void:
 	_portes_des_lieux()
 	_commandes_des_ponts()
+	# garages construits plus tard (régions, chargement progressif)
+	Partie.evenement.connect(func(nom: String, d: Dictionary) -> void:
+		if nom == "monde:garage_construit":
+			_commandes_des_ponts())
+
+
+## Les portes appartiennent à la partie : gardées dans la variable statique jusqu'à l'arrêt du moteur, leurs fonctions
+## anonymes seraient libérées après leurs scripts (mémoire corrompue à la fermeture du jeu).
+func _exit_tree() -> void:
+	_portes.clear()
 
 
 func _portes_des_lieux() -> void:
@@ -73,8 +84,9 @@ func ouvrir(z: Dictionary) -> void:
 func _commandes_des_ponts() -> void:
 	for id: String in Garage.par_zone:
 		var g := Garage.de_zone(id)
-		if g == null:
+		if g == null or _ponts_branches.has(id):
 			continue
+		_ponts_branches[id] = true
 		for k in g.ponts.size():
 			var pont := g.ponts[k]
 			pont.voitures = func() -> Array[Voiture]: return jeu.voitures

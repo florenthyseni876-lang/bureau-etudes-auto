@@ -12,6 +12,15 @@ func plans() -> Dictionary:
 		"carriere_ecole": [14.0 * 60, _plan_ecole],
 		"carriere_banque": [15.0 * 60, _plan_banque],
 		"carriere_compte_garage": [16.0 * 60, _plan_compte],
+		"carriere_mon_garage": [17.0 * 60, _plan_mon_garage.bind(0)],
+		"carriere_mon_garage_stock": [17.0 * 60, _plan_mon_garage.bind(1)],
+		"carriere_mon_garage_prix": [17.0 * 60, _plan_mon_garage.bind(2)],
+		"carriere_mon_garage_travaux": [17.0 * 60, _plan_mon_garage.bind(3)],
+		"carriere_equipe_au_travail": [10.0 * 60, _plan_equipe_travail],
+		"carriere_bureau": [10.0 * 60, _plan_bureau],
+		"carriere_cv": [10.0 * 60, _plan_cv],
+		"carriere_entretien_embauche": [10.0 * 60, _plan_entretien_embauche],
+		"carriere_equipe": [10.0 * 60, _plan_equipe],
 	}
 
 
@@ -89,3 +98,137 @@ func _plan_compte() -> void:
 	Societe.op(s, -120.0, "Loyer du garage", "ch")
 	Societe.fixer_salaire(s, 1000.0)
 	PanneauxCarriere.compte_garage(car, "garage1")
+
+
+## Patron du Garage du Coin depuis trois semaines : « Mon garage » (réputation, contrat de flotte, objectifs ; stock ; prix ; travaux).
+func _plan_mon_garage(onglet: int) -> void:
+	Interface.fermer_tout()
+	var car := _car()
+	car.c.coin = true
+	car.embaucher("patron")
+	var pa := car.patron
+	var z := "garage1"
+	pa.lire({})
+	car.c.pat = pa.etat
+	(car.c.soc as Dictionary).erase(z)
+	var s := car.societe(z)
+	Societe.op(s, 6200.0, "Apport en compte courant", "cap")
+	pa.G(z).rep = 46.4
+	pa.G(z).niv = 1
+	pa.G(z).obj = {"reserve": Partie.jour}
+	pa.fixer_prix(z, 68, 1.4)
+	pa.preset(z, "meca")
+	pa.suivre_courantes(z, 1, 3)
+	pa.G(z).contrat = {"nom": "Taxis du Port", "obj": 28, "prime": 700, "faits": 0, "statut": "propose", "expire": Partie.jour + 2, "fin": 0}
+	for k in 9:
+		pa.rendue({"zone": z, "note": 4 if k % 3 else 5, "facture": 140.0 + 17.0 * k})
+		Societe.op(s, 140.0 + 17.0 * k, "Voiture rendue : client %d" % k, "ca")
+	Societe.op(s, -412.6, "Pièces Auto Express : commande en ligne", "ch")
+	Societe.op(s, -360.0, "Loyer du garage", "ch")
+	pa.G(z).recaps = [{"d": Partie.jour, "ca": 1810, "benef": 612, "n": 13, "suivant": "Une voiture rendue par un salarié"}]
+	PanneauxPatron.ouvrir(car, z, onglet)
+
+
+## Patron avec deux salariés et des CV (même hasard à chaque prise).
+func _patron_equipe() -> Carriere:
+	Interface.fermer_tout()
+	var car := _car()
+	car.c.coin = true
+	car.embaucher("patron")
+	var eq := car.employes
+	var z := "garage1"
+	eq.lire({})
+	car.c.equipe = eq.etat
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 2026
+	eq.rnd = func() -> float: return rng.randf()
+	eq.cfg = {"erreurs": 0, "ailleurs": 0.0, "maladie": 0.0}
+	(car.c.soc as Dictionary).erase(z)
+	Societe.op(car.societe(z), 9400.0, "Apport en compte courant", "cap")
+	var g := eq.G(z)
+	for x: Array in [["mecanicien", 0.75], ["chef", 0.7]]:
+		var c := ReglesEmployes.cv(eq.rnd, z, str(x[0]), float(x[1]), eq._sid("cv"), Partie.jour)
+		(g.cv as Array).append(c)
+		var e := eq.embaucher(z, str(c.id), float(c.pret))
+		e.stats = {"voitures": 23, "note": 97, "ca": 5120.0, "erreurs": 1}
+	(g.ann as Array).append({"id": "a1", "poste": "receptionniste", "salaire": 1900, "jour": Partie.jour, "fin": Partie.jour + 21})
+	for x: Array in [["receptionniste", 0.62], ["receptionniste", 0.35], ["mecanicien", 0.55], ["apprenti", 0.5]]:
+		(g.cv as Array).append(ReglesEmployes.cv(eq.rnd, z, str(x[0]), float(x[1]), eq._sid("cv"), Partie.jour))
+	return car
+
+
+## L'équipe au travail : un salarié penché sous le capot, l'autre accroupi à une roue, voitures sur les ponts.
+func _plan_equipe_travail() -> void:
+	var car := _patron_equipe()
+	var eq := car.employes
+	var a := jeu.atelier
+	var z := "garage1"
+	a.arrivees_automatiques = false
+	Partie.temps_fige = true
+	await _a_pied()
+	var staff := eq.staff(z)
+	for e: Dictionary in staff:
+		for k: String in ReglesEmployes.WORKC:
+			e.sk[k] = 6.0
+	for id: String in ["bougies", "plaq_av"]:
+		a.stock.ajouter(z, id, 4)
+	var o1 := a.client_equipe(z, {"tpl": "bougies", "mdl": "p208"}, {"niveaux": func(_c: String) -> int: return 6, "niv_max": 5})
+	var o2 := a.client_equipe(z, {"tpl": "plaq_av", "mdl": "clio5"}, {"niveaux": func(_c: String) -> int: return 6, "niv_max": 5})
+	# chacun sa voiture, jusqu'à l'étape voulue (capot ouvert, roues déposées)
+	for i in 120:
+		Partie.minute += 1.0
+		eq.minute()
+		var pret := true
+		for e: Dictionary in staff:
+			var pl: Variant = e.get("plan")
+			pret = pret and pl is Array and int(e.si) < (pl as Array).size() and str(pl[int(e.si)].k) == "part"
+		if pret:
+			break
+	for k in 40:
+		eq.animer()
+		await _attendre(6)
+	var g := jeu.garage
+	var fond := (g.W(0, 1) - g.W(0, 0)).normalized()
+	var cote := Vector3(fond.z, 0, -fond.x)
+	var ga: GarageAtelier = a.garages[z]
+	var milieu := (ga.ponts[0].global_position + ga.ponts[ga.ponts.size() - 1].global_position) * 0.5
+	var p := milieu + fond * 9.0 - cote * 0.4
+	jeu.pieton.placer(Vector3(p.x, 0, p.z), 0.0)
+	jeu.pieton.regarder(milieu + Vector3(0, 0.7, 0))
+	await _attendre(10)
+	Partie.temps_fige = false
+
+
+func _plan_bureau() -> void:
+	var car := _patron_equipe()
+	PanneauxEmployes.bureau(car, "garage1")
+
+
+func _plan_cv() -> void:
+	var car := _patron_equipe()
+	var g := car.employes.G("garage1")
+	PanneauxEmployes.fiche_cv(car, "garage1", str((g.cv as Array)[2].id))
+
+
+## Entretien d'un réceptionniste : quatrième échange (question technique).
+func _plan_entretien_embauche() -> void:
+	var car := _patron_equipe()
+	var eq := car.employes
+	var g := eq.G("garage1")
+	var c: Dictionary = (g.cv as Array)[2]
+	var r: Dictionary = eq.convoquer("garage1", str(c.id), 0.0).rdv
+	r.etat = "arrive"
+	r.arr = jeu.atelier.t_abs()
+	var iv := Entretien.ouvrir(eq, "garage1", r)
+	iv.choisir(0)
+	iv.choisir(2)
+	iv.choisir(0)
+	PanneauxEmployes.entretien(car, iv)
+
+
+func _plan_equipe() -> void:
+	var car := _patron_equipe()
+	var e: Dictionary = car.employes.staff("garage1")[0]
+	e.demande = {"salaire": ReglesEmployes.rond(float(e.salaire) * 1.1 / 10.0) * 10.0, "jour": Partie.jour}
+	e.humeur = 44.0
+	PanneauxEmployes.equipe(car, "garage1")

@@ -31,6 +31,9 @@ const STYLES := {
 	"garage7": {"mur": 0, "teinte": 0xeceff2, "acrotere": 0x1a6a9a, "sol": "epoxy", "teinte_sol": 0xe0e4ea, "lambris": 0xf0f4f8, "haut": 0xf6f8fa, "lisere": 0x1a6a9a,
 		"plafond": 0xf2f4f6, "pont": 0x1a6a9a, "servante": 0x2a4a70, "vitree": true,
 		"enseigne": {"fond": 0x1a6a9a, "encre": 0xffffff, "t1": "GRAND GARAGE", "t2": "DE L'ESPLANADE", "w": 12.0, "h": 2.1}},
+	"garage8": {"mur": 0, "teinte": 0xdcd8c8, "acrotere": 0x3a5a40, "sol": "beton", "teinte_sol": 0xa0a29c, "lambris": 0x3f6a4a, "haut": 0xe4e4d8, "lisere": 0x2f8a4a,
+		"plafond": 0xd4d4cc, "pont": 0x3a6a4a, "servante": 0x7a1a14, "vitree": false, "desordre": true,
+		"enseigne": {"fond": 0x2f8a4a, "encre": 0xffffff, "t1": "GARAGE DES PINS", "t2": "Entretien · Pneus · Vidange", "w": 9.0, "h": 1.7}},
 }
 
 

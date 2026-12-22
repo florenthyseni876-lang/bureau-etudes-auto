@@ -68,6 +68,8 @@ func _ready() -> void:
 
 ## Hauteur du sol (m) au point (x, z) : trottoirs et parvis surélevés, chaussée, pelouses et entrées des garages à 0.
 func hauteur_sol(x: float, z: float) -> float:
+	if (absf(x) > 312.0 or absf(z) > 312.0) and Regions.instance:
+		return Regions.instance.hauteur_sol(x, z)
 	var c := Vector2i(floori(x / CASE), floori(z / CASE))
 	var p := Vector2(x, z)
 	for r: Rect2 in _grille.get(c, []):
@@ -153,8 +155,11 @@ func _construire_sol() -> void:
 	var mi := MeshInstance3D.new()
 	mi.name = "Sol"
 	var pm := PlaneMesh.new()
-	pm.size = Vector2(1400.0, 1400.0)
+	# tout le monde des régions (js/45r : WORLD), centré sur sa boîte ; le shader dessine la ville au milieu
+	var monde := Regions.MONDE.grow(100.0)
+	pm.size = monde.size
 	mi.mesh = pm
+	mi.position = Vector3(monde.get_center().x, 0.0, monde.get_center().y)
 	materiau_sol = ShaderMaterial.new()
 	materiau_sol.shader = preload("res://scripts/monde/sol.gdshader")
 	materiau_sol.set_shader_parameter("rues_x", Vector3(Monde.RX[0], Monde.RX[1], Monde.RX[2]))
@@ -601,7 +606,7 @@ func _construire_garages() -> void:
 
 func _construire_concessions() -> void:
 	for q in Monde.zones():
-		if q.has("concession"):
+		if q.has("concession") and q.region == "centre":
 			var c := Concession.new()
 			c.zone_id = q.id
 			c.name = "Concession_" + String(q.id)
@@ -620,10 +625,20 @@ func _construire_limites() -> void:
 	var murs := Node3D.new()
 	murs.name = "Limites"
 	add_child(murs)
+	# bouts des rues de la ville, sauf les quatre sorties vers les nationales (RN1 au sud, RN2 à l'est, RN3 à l'ouest, RN5 au nord)
 	var e := Monde.ETENDUE_RUES + 0.5
 	for a in Monde.RX:
-		Outils3D.mur(murs, Vector3(20, 6, 1), Vector3(a, 3, e))
-		Outils3D.mur(murs, Vector3(20, 6, 1), Vector3(a, 3, -e))
+		if a != 0.0:
+			Outils3D.mur(murs, Vector3(20, 6, 1), Vector3(a, 3, e))
+			Outils3D.mur(murs, Vector3(20, 6, 1), Vector3(a, 3, -e))
 	for a in Monde.RZ:
-		Outils3D.mur(murs, Vector3(1, 6, 20), Vector3(e, 3, a))
-		Outils3D.mur(murs, Vector3(1, 6, 20), Vector3(-e, 3, a))
+		if a != 0.0:
+			Outils3D.mur(murs, Vector3(1, 6, 20), Vector3(e, 3, a))
+			Outils3D.mur(murs, Vector3(1, 6, 20), Vector3(-e, 3, a))
+	# limites du monde (js/45r : WORLD)
+	var m := Regions.MONDE
+	var c := m.get_center()
+	Outils3D.mur(murs, Vector3(m.size.x, 10, 1), Vector3(c.x, 5, m.position.y))
+	Outils3D.mur(murs, Vector3(m.size.x, 10, 1), Vector3(c.x, 5, m.end.y))
+	Outils3D.mur(murs, Vector3(1, 10, m.size.y), Vector3(m.position.x, 5, c.y))
+	Outils3D.mur(murs, Vector3(1, 10, m.size.y), Vector3(m.end.x, 5, c.y))
