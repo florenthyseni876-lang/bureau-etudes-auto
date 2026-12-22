@@ -166,6 +166,10 @@ func _rendre(o: Dictionary, journal: Array[String]) -> bool:
 	var c := cour.get_center()
 	vc.placer(Vector3(c.x, 0, c.y), PI * 0.5)
 	await _images(10)
+	var raison := a.pret_a_rendre(o)
+	if raison != "":
+		journal.append("voiture pas prête : %s" % raison)
+		return false
 	PanneauxAtelier.rendre(a, o)
 	await _images(1)
 	if _panneau() == null or not _panneau().appuyer("Rendre les clés"):
@@ -191,6 +195,7 @@ func _test_plaquettes() -> Array:
 	var vise := await _geste(it0.noeud, it0.nom, 0.6, j, vc.global_transform.basis.x, 0.9)
 	if not vise:
 		j.clear()   # la visée d'un écrou de 3 cm est difficile ; le geste est refait par action
+	var nb_ecrous := ((g[0] as GestesFreins).e.w[0].n as Array).size()
 	if not await _deposer_roues(o, [0, 1], j):
 		return [false, "roues : " + "; ".join(j)]
 	if int(o.st.av) != 1:
@@ -214,15 +219,23 @@ func _test_plaquettes() -> Array:
 	for r: Dictionary in _ref("paies"):
 		if r.tpl == "plaq_av":
 			ref = r
+	if a.hist.is_empty():
+		return [false, "voiture rendue mais rien dans l'historique"]
 	var h: Dictionary = a.hist[0]
 	var ok: bool = absf(float(h.facture) - float(ref.facture)) < 0.01 and int(h.note) == 5
 	return [ok, "Peugeot 208 : %s écrous desserrés au sol, roues déposées, vis d'étrier, étrier basculé, plaquettes, piston, plaquettes neuves, remontage, serrage en étoile pont baissé, pédale pompée ; facture %s (web %s), %d★, gain %s, horloge +%d min (visée réelle du 1er écrou : %s)" % [
-		(g[0] as GestesFreins).e.w[0].n.size() * 2, Partie.euros(float(h.facture)), Partie.euros(float(ref.get("facture", 0.0))), int(h.note),
+		nb_ecrous * 2, Partie.euros(float(h.facture)), Partie.euros(float(ref.get("facture", 0.0))), int(h.note),
 		Partie.euros(Partie.argent - argent0), int(Partie.minute - 600.0), "oui" if vise else "non"]]
 
 
 func _test_freinage_complet() -> Array:
 	var j: Array[String] = []
+	# des disques en stock à l'étagère (le stock de départ du lot 5 n'en a pas toujours)
+	var a := jeu.atelier
+	var zone := a.zone_travail()
+	for id: String in ["disq_av", "plaq_av"]:
+		if a.stock.qte(zone, id) <= 0:
+			a.stock.ajouter(zone, id, 1)
 	var o := await _preparer("frein_av", "golf7", j)
 	if o.is_empty():
 		return [false, "; ".join(j)]
@@ -284,6 +297,12 @@ func _test_bac() -> Array:
 ## étrier 0,6 s, plaquettes 0,5 s, piston 1,2 s, vis du support 1,1 s, disque 0,6 s, pédale 1,6 s.
 func _test_durees() -> Array:
 	var j: Array[String] = []
+	# des disques en stock à l'étagère (le stock de départ du lot 5 n'en a pas toujours)
+	var a := jeu.atelier
+	var zone := a.zone_travail()
+	for id: String in ["disq_av", "plaq_av"]:
+		if a.stock.qte(zone, id) <= 0:
+			a.stock.ajouter(zone, id, 1)
 	var o := await _preparer("frein_av", "golf7", j)
 	if o.is_empty():
 		return [false, "; ".join(j)]

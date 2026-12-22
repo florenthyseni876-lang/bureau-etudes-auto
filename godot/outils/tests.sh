@@ -10,8 +10,8 @@ timeout 120 outils/godot.sh --headless --path . --script res://tests/test_physiq
 echo "── Tests dans la scène du jeu ──"
 outils/godot.sh --headless --path . --fixed-fps 60 --audio-driver Dummy res://tests/lancer.tscn > "$JOURNAL" 2>&1 &
 PID=$!
-# attente du bilan (LIMITE_TESTS secondes, 10 min par défaut : les tests voitures construisent les 66 modèles) ; si le moteur tarde à s'arrêter après le bilan, on l'arrête au bout de 5 s
-for i in $(seq 1 "${LIMITE_TESTS:-600}"); do
+# attente du bilan (LIMITE_TESTS secondes, 15 min par défaut : les tests voitures construisent les 66 modèles, les gestes font des scénarios complets) ; si le moteur tarde à s'arrêter après le bilan, on l'arrête au bout de 5 s
+for i in $(seq 1 "${LIMITE_TESTS:-900}"); do
 	if ! kill -0 "$PID" 2>/dev/null; then break; fi
 	if grep -qE "^[0-9]+ test\(s\)" "$JOURNAL"; then
 		for j in 1 2 3 4 5; do kill -0 "$PID" 2>/dev/null || break; sleep 1; done
