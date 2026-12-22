@@ -57,6 +57,7 @@ var pietons: Array[Dictionary] = []
 var noeuds: Array[Dictionary] = []  ## graphe des piétons : {x, z, adj: [indices d'arêtes]}
 var aretes: Array[Dictionary] = []  ## {a, b, ux, uz, len, genre ("w" trottoir, "c" passage), o (rue traversée), bx, bz}
 var accidents := 0                  ## chevauchements entre voitures de la ville (contrôlés si controle_accidents)
+var supplement_regions: Array = []  ## voitures des régions (lot 11), même format : obstacles pour la police
 var supplement: Array = []          ## autres voitures à éviter (police) : [{x, z, ry, L, W, v, depasse: false}]
 var controle_accidents := false     ## tests : compte les chevauchements à chaque pas
 var bloquees_max := 0.0             ## plus long blocage d'une voiture hors feu (s)
@@ -343,7 +344,7 @@ func _construire_cercles() -> void:
 			var e := maxf(0.0, p.L * 0.5 - rayon)
 			for o: float in [-e, 0.0, e]:
 				_ajouter_cercle(v.global_position.x + ca * o, v.global_position.z + cb * o, rayon, vx, vz, 3 if v == _joueur_voiture else 0, null)
-	for q: Dictionary in supplement:
+	for q: Dictionary in supplement + supplement_regions:
 		var ca := sin(q.ry)
 		var cb := cos(q.ry)
 		var e := maxf(0.0, q.L * 0.5 - q.W * 0.5 - 0.1)

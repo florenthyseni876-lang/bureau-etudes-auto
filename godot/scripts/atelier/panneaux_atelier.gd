@@ -441,7 +441,7 @@ static func ordinateur(a: Atelier, zone: String, panier: Dictionary = {}, mode: 
 		sous_total += StockAtelier.prix_web(id) * int(panier[id])
 	var frais := 0.0 if payeur == "emp" else StockAtelier.frais(mode)
 	var p := Panneau.creer("Pièces Auto Express · " + StockAtelier.nom_lieu(zone),
-		"%s · stock %d/%d%s" % ["Payé par l'employeur (livraison du lendemain)" if payeur == "emp" else "Payé par le compte du garage", s.total(zone), s.capacite(zone),
+		"%s · stock %d/%d%s" % ["Payé par l'employeur (livraison du lendemain)" if payeur == "emp" else ("Payé de votre poche, livré au coffre" if payeur == "perso" else "Payé par le compte du garage"), s.total(zone), s.capacite(zone),
 		" (+ %d en commande)" % s.commandes(zone).reduce(func(t: int, c: Dictionary) -> int: return t + (c.items as Dictionary).values().reduce(func(u: int, x: Variant) -> int: return u + int(x), 0), 0) if not s.commandes(zone).is_empty() else ""])
 	var o_panier := p.onglet("Panier")
 	var lignes := []

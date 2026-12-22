@@ -24,6 +24,7 @@ func brancher() -> void:
 	a.reglages_patron = car.patron.reglages
 	a.stock.places_en_plus = car.patron.cap_plus
 	a.garage_a_soi = car.possede
+	a.stock.coffre_de = car.immo.reserve
 	a.bureau = func(z: String) -> bool:
 		if not car.possede(z):
 			return false
@@ -33,9 +34,17 @@ func brancher() -> void:
 	# Partie est un autoload : ses signaux survivent à la partie, on s'en détache quand la partie se ferme
 	Partie.nouveau_jour.connect(car.nouveau_jour)
 	Partie.evenement.connect(car.sur_evenement)
+	Partie.argent_change.connect(car.argent_change)
 	car.tree_exiting.connect(func() -> void:
+		Partie.argent_change.disconnect(car.argent_change)
 		Partie.nouveau_jour.disconnect(car.nouveau_jour)
 		Partie.evenement.disconnect(car.sur_evenement))
+	# mode administrateur (js/54) : bouton du menu Échap, avant « Quitter »
+	var bouton := jeu.menu._bouton(jeu.menu._principal, "Mode administrateur…", func() -> void:
+		jeu.menu.fermer()
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		Admin.ouvrir(car))
+	jeu.menu._principal.move_child(bouton, jeu.menu._principal.get_child_count() - 3)
 	AccesMonde.definir_porte("ecole", func(_z: Dictionary) -> void: PanneauxCarriere.ecole(car))
 	AccesMonde.definir_porte("banque", func(_z: Dictionary) -> void: PanneauxCarriere.banque(car))
 	# concessions (js/42d) : la porte de chacune ouvre son panneau ; les occasions du jour sur leur parking
@@ -75,8 +84,6 @@ func brancher() -> void:
 
 
 ## La carrière de la partie (tests, autres domaines) : `jeu.get_meta("carriere")`.
-var _n_enfonce := false
-var _b_enfonce := false
 
 
 ## Fin de partie : un questionnaire en cours (Qcm.courant garde un Callable de la partie) est oublié.
@@ -90,11 +97,8 @@ func _process(_delta: float) -> void:
 	# C à pied : « Ma carrière » (action « carriere », contexte à pied ; au volant, C change de vue)
 	if Input.is_action_just_pressed("carriere"):
 		PanneauxCarriere.carriere(jeu.get_meta("carriere"))
-	# N : travail au noir (js/43 ; action « noir » du noyau si elle existe, sinon la touche N)
-	if (InputMap.has_action("noir") and Input.is_action_just_pressed("noir")) or (not InputMap.has_action("noir") and Input.is_physical_key_pressed(KEY_N) and not _n_enfonce):
+	# travail au noir (js/43), mes biens (js/52)
+	if Input.is_action_just_pressed("noir"):
 		PanneauxNoir.ouvrir(jeu.get_meta("carriere"))
-	# B : mes biens (js/52), même règle que N
-	if (InputMap.has_action("biens") and Input.is_action_just_pressed("biens")) or (not InputMap.has_action("biens") and Input.is_physical_key_pressed(KEY_B) and not _b_enfonce):
+	if Input.is_action_just_pressed("biens"):
 		PanneauxImmo.mes_biens(jeu.get_meta("carriere"))
-	_b_enfonce = Input.is_physical_key_pressed(KEY_B)
-	_n_enfonce = Input.is_physical_key_pressed(KEY_N)

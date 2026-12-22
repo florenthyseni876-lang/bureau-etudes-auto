@@ -28,8 +28,8 @@ func _ready() -> void:
 	cadre.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	cadre.offset_left = -170
 	cadre.offset_right = 170
-	cadre.offset_top = -215
-	cadre.offset_bottom = 215
+	cadre.offset_top = -245
+	cadre.offset_bottom = 245
 	_fond.add_child(cadre)
 	_principal = VBoxContainer.new()
 	_principal.add_theme_constant_override("separation", 10)
@@ -130,6 +130,12 @@ func _construire_reglages() -> void:
 	note.add_theme_font_size_override("font_size", 13)
 	note.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
 	v.add_child(note)
+	var retro := OptionButton.new()
+	for r in Reglages.RETROVISEURS:
+		retro.add_item(r)
+	retro.selected = Reglages.retroviseur
+	retro.item_selected.connect(func(i: int) -> void: Reglages.modifier("retroviseur", i))
+	_ligne(v, "Rétroviseur (poursuites)", retro)
 	var perf := CheckButton.new()
 	perf.button_pressed = Reglages.afficher_performances
 	perf.toggled.connect(func(b: bool) -> void: Reglages.modifier("afficher_performances", b))

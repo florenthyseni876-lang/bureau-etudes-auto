@@ -1415,6 +1415,8 @@ func vendre_ferraille() -> float:
 
 ## Payeur des commandes à l'ordinateur de ce garage (js/59 payer) : l'employeur, le compte du garage, ou personne.
 func payeur(zone: String) -> String:
+	if stock.est_maison(zone):
+		return "perso"
 	var em := employeur()
 	if str(em.get("zone", "")) != zone or em.get("id", "aucun") == "aucun":
 		return ""
@@ -1422,8 +1424,13 @@ func payeur(zone: String) -> String:
 
 
 func commander(zone: String, panier: Dictionary, mode: String) -> Dictionary:
-	return stock.commander(zone, panier, mode, payeur(zone), t_abs(), disponible,
-		func(m: float, motif: String) -> void: mouvement(-m, motif))
+	return stock.commander(zone, panier, mode, payeur(zone), t_abs(),
+		(func() -> float: return Partie.argent) if payeur(zone) == "perso" else disponible,
+		func(m: float, motif: String) -> void:
+			if payeur(zone) == "perso":
+				Partie.depenser(m)
+			else:
+				mouvement(-m, motif))
 
 
 ## Nouveau jour : l'employeur réapprovisionne les pièces courantes (js/59 matin).

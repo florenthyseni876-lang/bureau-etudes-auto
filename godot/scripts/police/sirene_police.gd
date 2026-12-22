@@ -68,7 +68,7 @@ func suivre(unites: Array[UnitePolice], ecouteur: Vector3, dt: float) -> void:
 				v.stop()
 			continue
 		var u: UnitePolice = actives[i]
-		v.global_position = Vector3(u.x, 1.6, u.z)
+		v.global_position = Vector3(u.x, u.hauteur + 1.6, u.z)
 		var d := ici - Vector2(u.x, u.z)
 		var approche := Vector2(sin(u.ry), cos(u.ry)).dot(d.normalized()) * u.v
 		v.pitch_scale = clampf(343.0 / (343.0 - clampf(approche, -60.0, 60.0)), 0.85, 1.2)

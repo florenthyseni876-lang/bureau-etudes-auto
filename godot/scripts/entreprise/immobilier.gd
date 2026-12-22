@@ -260,6 +260,13 @@ func ranger(id: String, i: int) -> bool:
 	return true
 
 
+## Coffre d'un logement vu par la réserve de pièces (js/59 homeChest) : {} si ce lieu n'est pas un logement.
+func reserve(lieu: String) -> Dictionary:
+	if lieu != "appart" and bien(lieu).get("kind", "") != "logement":
+		return {}
+	return {"objets": coffre(lieu), "cap": capacite_coffre(lieu)}
+
+
 func reprendre(id: String, i: int) -> bool:
 	var inv := carriere.jeu.atelier.inventaire
 	if i < 0 or i >= coffre(id).size() or inv.plein():

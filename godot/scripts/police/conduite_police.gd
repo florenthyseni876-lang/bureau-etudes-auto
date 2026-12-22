@@ -168,9 +168,9 @@ func cible_joueur(j: Dictionary, avance: float) -> Dictionary:
 	var r := police.routes
 	var q := {}
 	if j.au_volant and absf(j.v) > 1.0:
-		q = r.proche(j.p, j.ry, 22.0)
+		q = r.proche(j.p, j.ry, 22.0, true)
 	if q.is_empty():
-		q = r.proche(j.p, NAN, 22.0)
+		q = r.proche(j.p, NAN, 22.0, true)
 	return {} if q.is_empty() else r.avancer(q.voie, q.s, avance)
 
 
