@@ -224,6 +224,7 @@ func etapes() -> Array:
 
 
 ## Travail automatique (js/55) : tout est fait proprement, d'un coup.
+## Travail automatique : gestes finis. Les pièces, elles, sont échangées par Atelier.travail_auto (inventaire, temps, avance).
 func faire_tout() -> void:
 	for id: String in e.s:
 		var s: Dictionary = e.s[id]
@@ -235,9 +236,6 @@ func faire_tout() -> void:
 	if not e.cr.is_empty():
 		e.cr.k = 7
 	e.bac = {}
-	for id: String in pieces_prises():
-		if _voulu(id):
-			poser(id)
 	_visuels()
 
 
