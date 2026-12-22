@@ -2,6 +2,7 @@ class_name AffairePolice
 extends RefCounted
 ## Affaire en cours entre la police et le joueur (js/62 : lancerAffaire, gererAffaire, interpeller, choisir, appliquer).
 ##
+## Le niveau de recherche, les renforts et les barrages sont dans PoursuitePolice.
 ## Phases : sommation (gyrophares : le joueur a 12 s pour s'arrêter) → arret (il s'est arrêté à moins de 18 m d'une voiture
 ## de police, elle se range derrière) → marche (le policier va à la portière) → dialogue (coopérer, contester, s'excuser,
 ## puis l'avis) → retour (le policier regagne sa voiture) → fin. S'il ne s'arrête pas : poursuite (niveau 2). Hors de vue
@@ -20,6 +21,7 @@ var origine := ""
 var motif := ""                         ## contrôle de conformité : ce qui est relevé
 var sommation := SOMMATION
 var engagees: Array[UnitePolice] = []
+var poursuite: PoursuitePolice
 var vu := true
 var perdu := 0.0                        ## temps hors de vue (s)
 var zone := {}                          ## zone de recherche : {p, r}
@@ -43,6 +45,7 @@ var _t_marche := 0.0
 
 func _init(p_police: Police, u: UnitePolice, inf: Dictionary, p_origine: String, o := {}) -> void:
 	police = p_police
+	poursuite = PoursuitePolice.new(self)
 	unite = u
 	origine = p_origine
 	infractions = [inf]
@@ -114,11 +117,7 @@ func etape(dt: float) -> void:
 
 func _poursuivre(dt: float, j: Dictionary) -> void:
 	_regarder(dt, j)
-	for u in engagees:
-		if vu:
-			police.conduite.suivre(u, dt, j, niveau)
-		else:
-			_chercher(u, dt)
+	poursuite.etape(dt, j)
 	var proche := _plus_proche(j.p)
 	var d := Vector2(proche.x, proche.z).distance_to(j.p) if proche else INF
 	if not j.au_volant and d < 40.0:
@@ -164,6 +163,14 @@ func _regarder(dt: float, j: Dictionary) -> void:
 	for u in engagees:
 		u.voit_joueur = police.voit(u, j.p)
 		vu = vu or u.voit_joueur
+	for b in poursuite.barrages:
+		vu = vu or b.voitures.any(func(u: UnitePolice) -> bool: return police.voit(u, j.p))
+	# une patrouille libre qui croise le joueur rejoint la poursuite
+	if niveau >= 2:
+		var libre := police.temoin(j.p)
+		if libre:
+			engager(libre)
+			vu = true
 	if vu:
 		derniere = {"p": j.p, "ry": j.ry, "v": j.v}
 		perdu = 0.0
@@ -179,16 +186,6 @@ func _regarder(dt: float, j: Dictionary) -> void:
 		zone = {"p": derniere.p + cap * glisse, "r": clampf(45.0 + 18.0 * niveau + 4.0 * perdu, 50.0, 280.0)}
 
 
-func _chercher(u: UnitePolice, dt: float) -> void:
-	var but: Vector2 = zone.get("p", derniere.p)
-	var q := police.routes.proche(but, NAN, 40.0)
-	if q.is_empty() or Vector2(u.x, u.z).distance_to(but) < 14.0:
-		police.conduite.piloter(u, dt, but, 8.0, {"arret": true})
-		return
-	q.p = police.routes.at(q.voie, q.s)[0]
-	police.conduite.aller_par(u, dt, q, 17.0, {"arret": true})
-
-
 ## Voitures de police percutées, piétons renversés pendant la poursuite.
 func _chocs(j: Dictionary) -> void:
 	for u in engagees:
@@ -196,23 +193,26 @@ func _chocs(j: Dictionary) -> void:
 			u.heurt = false
 			if ajouter({"type": "police"}) or t - _t_choc > 6.0:
 				_t_choc = t
-				_refus("Vous avez percuté une voiture de police.")
+				_refus("Vous avez percuté une voiture de police.", "vous avez percuté une voiture de police")
 	var touche: bool = j.au_volant and police.infractions.pieton_touche()
 	if touche and not _au_contact and t - _t_pieton > 5.0:
 		_t_pieton = t
 		ajouter({"type": "pieton"})
-		_refus("Un piéton a été renversé.")
+		_refus("Un piéton a été renversé.", "un piéton a été renversé")
 	_au_contact = touche
 
 
-func _refus(texte: String) -> void:
+## Le joueur n'obéit pas : poursuite de niveau 2, ou un niveau de plus s'il est déjà poursuivi.
+func _refus(texte: String, raison := "") -> void:
 	phase = "poursuite"
 	ajouter({"type": "fuite"})
 	if niveau > 1:
+		if raison != "":
+			poursuite.monter(raison)
 		return
 	niveau = 2
 	Interface.notifier(texte, "attention")
-	police.alerter("★★", "Refus d'obtempérer : arrêtez-vous")
+	police.alerter("★★", "Refus d'obtempérer : renforts demandés")
 
 
 func _plus_proche(p: Vector2) -> UnitePolice:
@@ -250,7 +250,7 @@ func _interpeller(dt: float, j: Dictionary) -> void:
 	_t_arret += dt
 	if (phase == "arret" or phase == "marche") and j.au_volant and absf(j.v) > 5.0 and d > 14.0:
 		_ranger_agent()
-		_refus("Vous êtes reparti pendant le contrôle.")
+		_refus("Vous êtes reparti pendant le contrôle.", "vous êtes reparti pendant le contrôle")
 		return
 	# elle se range 6,5 m derrière ; si elle l'a déjà dépassé, elle reste où elle est
 	var devant := (ici - p).dot(avant) > -2.5
@@ -403,6 +403,8 @@ func _echapper() -> void:
 ## Rend les voitures à la circulation et range le policier (appelé par Police.finir_affaire).
 func clore() -> void:
 	_ranger_agent()
+	poursuite.retirer_barrages(true)
+	poursuite = null                    # l'affaire et sa poursuite se tiennent l'une l'autre : on rompt le cycle
 	for u in engagees:
 		if police.unites.has(u):
 			police.conduite.liberer(u)
@@ -414,8 +416,9 @@ func texte_etat() -> String:
 	if phase == "sommation" and vu:
 		return "%srangez-vous et arrêtez-vous (%d s)" % ["contrôle (%s) : " % motif if motif != "" else "", maxi(0, ceili(sommation))]
 	if phase == "sommation" or phase == "poursuite":
+		var n := engagees.size() + poursuite.barrages.size() * 2
 		if vu:
-			return "%s · %d voiture%s" % [NOMS[niveau], engagees.size(), "s" if engagees.size() > 1 else ""]
+			return "%s · %d voiture%s" % [NOMS[niveau], n, "s" if n > 1 else ""]
 		if not zone.is_empty() and (police.joueur().p as Vector2).distance_to(zone.p) < zone.r:
 			return "hors de vue : quittez la zone de recherche"
 		return "hors de vue : restez caché (%d s)" % maxi(0, ceili(delai_fuite() - perdu))
