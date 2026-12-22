@@ -158,6 +158,11 @@ func _finir() -> void:
 ## ({giratoire, classe: "anneau"}). {} hors des routes.
 func plus_proche(x: float, z: float, marge: float = 0.0) -> Dictionary:
 	var p := Vector2(x, z)
+	# l'anneau d'abord : les branches s'arrêtent à son bord
+	for g in giratoires:
+		var r := p.distance_to(Vector2(g.cx, g.cz))
+		if r < float(g.ro) and r > float(g.ri) - 1.0:
+			return {"giratoire": g, "classe": "anneau", "demi": 6.0}
 	var meilleur := {}
 	var ao_min := INF
 	for e in troncons:

@@ -30,6 +30,11 @@ static func definir_porte(id: String, fonction: Callable) -> void:
 		_portes.erase(id)
 
 
+## Les portes gardent des fonctions de la partie en cours : on les oublie avec elle.
+func _exit_tree() -> void:
+	_portes.clear()
+
+
 var _ponts_branches := {}       ## garages dont les ponts ont leur commande
 
 

@@ -76,6 +76,7 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	for e in _rues:
 		m.surface(e)
 		dec.lampadaires_troncon(e, 40.0)
+		await regions.tranche()
 	for id: String in regions.reseau.noeuds:
 		var n: Dictionary = regions.reseau.noeuds[id]
 		if id.begins_with("bl_") and (n.troncons as Array).size() >= 3:
@@ -111,6 +112,7 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 				if _maison(dec, rng, regions, places, q.x, q.y, devant):
 					n_maisons += 1
 			s += 17.5
+			await regions.tranche()
 		await regions.tranche()
 	# lieux
 	for q in Monde.zones():
@@ -120,8 +122,11 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 			"garage":
 				var g := Garage.new()
 				g.zone_id = q.id
+				g.progressif = true
 				g.name = "Garage_" + String(q.id)
 				racine.add_child(g)
+				if not g.construit:
+					await g.fini
 			"station":
 				dec.station(q)
 			_:
@@ -132,8 +137,11 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 		if q.region == "banlieue" and q.has("concession"):
 			var c := Concession.new()
 			c.zone_id = q.id
+			c.progressif = true
 			c.name = "Concession_" + String(q.id)
 			racine.add_child(c)
+			if not c.construit:
+				await c.fini
 			await regions.tranche()
 	# enseigne géante du centre commercial sur mât
 	Outils3D.cylindre(dec.fixe, 0.45, 18.0, Vector3(150, 9, 1456), Outils3D.materiau(Color(0.48, 0.5, 0.53), 0.5, 0.6), 10)
@@ -142,7 +150,9 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 		en.position = Vector3(150, 17.0, 1456.0 + (-0.55 if k == 0 else 0.55))
 		en.rotation.y = PI if k == 0 else 0.0
 	dec.collision(Vector3(150, 9, 1456), Vector3(1, 18, 1))
+	await regions.tranche()
 	m.terminer(racine, Regions.VUE)
+	await regions.tranche()
 	dec.terminer()
 	u.maisons = n_maisons
 

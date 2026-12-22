@@ -53,8 +53,6 @@ var _sons := {}                  ## nom → AudioStreamWAV (événements : nom_0
 var _couches := {}               ## nom → {lecteur, cible, gain}
 var _lecteurs: Array[AudioStreamPlayer] = []
 var _sources: Array[AudioStreamPlayer3D] = []
-var _tache := -1
-var _resultat := {}
 var _minuterie := 0.0
 var _etat_lieu := {}
 var _rng := RandomNumberGenerator.new()
@@ -63,17 +61,31 @@ var _cout_cumule := 0.0
 var _images := 0
 
 
+## Calcul des sons : statique, car le fil ne doit toucher à aucun nœud (la partie peut se fermer pendant le calcul).
+## Une partie fermée l'interrompt entre deux sons ; la suivante le reprend où il en était.
 static var _cache := {}          ## sons déjà calculés (une nouvelle partie n'a pas à les recalculer)
+static var _synthe: SyntheAmbiance
+static var _complet := false
+static var _arret := false
+static var _tache := -1
 
 
 func _ready() -> void:
 	_rng.seed = 40
 	_creer_bus()
-	if not _cache.is_empty():
-		_resultat = _cache
+	if _complet:
 		_installer_sons.call_deferred()
-	else:
+	elif _tache < 0:
+		_arret = false
 		_tache = WorkerThreadPool.add_task(_calculer_sons, false, "Sons d'ambiance")
+
+
+## Le fil d'arrière-plan s'arrête avec la partie (au plus la durée d'un son).
+func _exit_tree() -> void:
+	if _tache >= 0:
+		_arret = true
+		WorkerThreadPool.wait_for_task_completion(_tache)
+		_tache = -1
 
 
 # ═══════════ Bus ═══════════
@@ -109,30 +121,26 @@ func _bus(nom: String, vers: String) -> int:
 
 # ═══════════ Calcul des sons (fil d'arrière-plan) ═══════════
 
-func _calculer_sons() -> void:
-	var s := SyntheAmbiance.new(1977)
-	var r := {}
-	r.rumeur_ville = SyntheAmbiance.wav(s.rumeur_ville(), true)
-	r.rumeur_nuit = SyntheAmbiance.wav(s.rumeur_nuit(), true)
-	r.grillons = SyntheAmbiance.wav(s.grillons(), true)
-	r.industrie = SyntheAmbiance.wav(s.industrie(), true)
-	r.atelier = SyntheAmbiance.wav(s.atelier(), true)
-	r.radio = SyntheAmbiance.wav(s.radio(), true)
-	r.hall = SyntheAmbiance.wav(s.hall(), true)
-	r.vent = SyntheAmbiance.wav(s.vent(), true)
-	var deja := {}
+static func _calculer_sons() -> void:
+	if _synthe == null:
+		_synthe = SyntheAmbiance.new(1977)
+	for nom: String in ["rumeur_ville", "rumeur_nuit", "grillons", "industrie", "atelier", "radio", "hall", "vent"]:
+		if not _cache.has(nom):
+			if _arret:
+				return
+			_cache[nom] = SyntheAmbiance.wav(_synthe.call(nom), true)
 	for e: Array in EVENEMENTS:
-		if deja.has(e[0]):
-			continue
-		deja[e[0]] = true
 		for k in VARIANTES:
-			r["%s_%d" % [e[0], k]] = SyntheAmbiance.wav(s.call(e[0]))
-	_resultat = r
+			var cle := "%s_%d" % [e[0], k]
+			if not _cache.has(cle):
+				if _arret:
+					return
+				_cache[cle] = SyntheAmbiance.wav(_synthe.call(e[0]))
+	_complet = true
 
 
 func _installer_sons() -> void:
-	_sons = _resultat
-	_cache = _resultat
+	_sons = _cache
 	for nom: String in COUCHES:
 		var l := AudioStreamPlayer.new()
 		l.name = "Couche_" + nom

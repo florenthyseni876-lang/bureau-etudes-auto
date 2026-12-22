@@ -13,6 +13,7 @@ const MONDE := Rect2(-1790.0, -1740.0, 4070.0, 3570.0)   ## js/45r : WORLD {x0 �
 const CHARGE := 620.0          ## distance de préparation (m)
 const VUE := 700.0             ## au-delà, l'unité est masquée
 const TRANCHE_MS := 4.0        ## budget de construction par image (ms)
+const PAS_TRANCHE := 36.0      ## longueur de chaussée construite d'un trait (multiple de 4 et de 9 : poteaux, pointillés)
 const MORCEAU := 260.0         ## longueur des morceaux de route (js/45ra : TILE)
 
 static var instance: Regions
@@ -81,7 +82,12 @@ func _unites_routes() -> void:
 func _construire_morceau(u: Dictionary, e: Dictionary, s0: float, s1: float) -> void:
 	var r: Node3D = u.racine
 	var m := RouteMaillage.new()
-	m.surface(e, s0, s1)
+	var s := s0
+	while s < s1:
+		var fin := s + PAS_TRANCHE if s1 - s > PAS_TRANCHE * 1.5 else s1
+		m.surface(e, s, fin)
+		await tranche()
+		s = fin
 	if s0 == 0.0 and float(e.surface_a) > 0.0:
 		m.raccord_ville(e)
 	await tranche()
@@ -94,9 +100,11 @@ func _construire_morceau(u: Dictionary, e: Dictionary, s0: float, s1: float) -> 
 			dec.panneau_autoroute(e, 160.0, true)
 		dec.candelabres_autoroute(e, s0, s1)
 	# arbres le long de la route, hors chaussée et hors ville
+	await tranche()
 	dec.arbres_bord(e, s0, s1, reseau)
 	await tranche()
 	m.terminer(r, VUE)
+	await tranche()
 	dec.terminer()
 
 
@@ -104,11 +112,13 @@ func _construire_echangeur(u: Dictionary, h: Dictionary) -> void:
 	var r: Node3D = u.racine
 	var m := RouteMaillage.new()
 	m.giratoire(h)
+	await tranche()
 	var dec := DecorRegion.new(r, hash(u.id))
 	dec.ilot(h)
 	dec.lampadaires_giratoire(h)
 	await tranche()
 	m.terminer(r, VUE)
+	await tranche()
 	dec.terminer()
 
 
