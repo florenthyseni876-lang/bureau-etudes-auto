@@ -128,9 +128,11 @@ static func _a_moi(car: Carriere, pan: Panneau, o: Container, p: Dictionary, rou
 static func _chez_soi(car: Carriere, pan: Panneau, o: Container, id: String) -> void:
 	var im := car.immo
 	var nuit := Immobilier.fait_nuit()
-	pan.carte(o, "Chez vous", "Une bonne nuit, et la journée commence à %s." % Immobilier.heure(im.reveil(id)) if nuit else "Il est trop tôt pour dormir : revenez à partir de 19 h.",
+	PanneauxPatron._carte_boutons(pan, o, "Chez vous", "Une bonne nuit, et la journée commence à %s." % Immobilier.heure(im.reveil(id)) if nuit else "Il est trop tôt pour dormir : revenez à partir de 19 h.",
 		[["Coffre", "%d/%d" % [im.coffre(id).size(), im.capacite_coffre(id)]]],
-		[["Dormir jusqu'à %s" % Immobilier.heure(im.reveil(id)), func() -> void:
+		([["Entrer chez moi", func() -> void:
+			pan.fermer()
+			entrer(car, id)]] if car.logis.dedans == "" else []) + [["Dormir jusqu'à %s" % Immobilier.heure(im.reveil(id)), func() -> void:
 			pan.fermer()
 			nuit_noire(car, func() -> void: im.dormir(id)), nuit],
 		["Coffre", func() -> void:
@@ -139,6 +141,45 @@ static func _chez_soi(car: Carriere, pan: Panneau, o: Container, id: String) -> 
 		["Sauvegarder", func() -> void:
 			Sauvegarde.sauvegarder()
 			Interface.notifier("Partie sauvegardée.", "bien")]], ORANGE if nuit else Color(0, 0, 0, 0))
+
+
+static func entrer(car: Carriere, id: String) -> void:
+	if car.jeu.mode != "pieton":
+		_dire("Descendez de la voiture (%s) pour entrer." % Reglages.nom_touche("voiture"))
+		return
+	nuit_noire(car, func() -> void:
+		var r := car.logis.entrer(id)
+		_dire(r)
+		if r == "" and id != "appart":
+			var p := Immobilier.bien(id)
+			Interface.notifier("%s · %d m² · %d pièces" % [p.nom, int(p.surface), int(p.nb_pieces)], "info"), 0.25)
+
+
+## Le lit (js/52a bedPanel).
+static func chambre(car: Carriere, id: String) -> Panneau:
+	var pan := Panneau.creer("Chambre", "Il est %s." % Partie.heure_texte(), 700.0, 380.0)
+	_chez_soi(car, pan, pan.corps(), id)
+	pan.bouton_pied("Fermer", pan.fermer, true)
+	Interface.ouvrir(pan)
+	return pan
+
+
+## Le bureau (js/52a deskPanel) : tout ce qui concerne le métier.
+static func bureau(car: Carriere, id: String) -> Panneau:
+	var pan := Panneau.creer("Bureau", "Tout ce qui concerne votre métier se règle ici.", 760.0, 600.0)
+	var o := pan.corps()
+	var vers := func(f: Callable) -> Callable:
+		return func() -> void:
+			pan.fermer()
+			f.call()
+	for x: Array in [["Ma carrière", "Poste, compétences, diplômes.", func() -> void: PanneauxCarriere.carriere(car)],
+			["Mes biens", "Logements, garages, usines.", func() -> void: mes_biens(car)],
+			["Carnet d'atelier", "Voitures rendues, notes, expérience.", func() -> void: PanneauxAtelier.carnet(car.jeu.atelier)],
+			["Commander des pièces", "Livrées chez vous, rangées au coffre (%d/%d)." % [car.immo.coffre(id).size(), car.immo.capacite_coffre(id)], func() -> void: PanneauxAtelier.ordinateur(car.jeu.atelier, id)]]:
+		pan.carte(o, x[0], x[1], [], [["Ouvrir", vers.call(x[2])]])
+	pan.bouton_pied("Fermer", pan.fermer, true)
+	Interface.ouvrir(pan)
+	return pan
 
 
 static func studio(car: Carriere) -> Panneau:
@@ -153,7 +194,7 @@ static func studio(car: Carriere) -> Panneau:
 
 
 ## Fondu au noir pendant la nuit (js/40 sleep) : l'action se fait écran noir.
-static func nuit_noire(car: Carriere, action: Callable) -> void:
+static func nuit_noire(car: Carriere, action: Callable, duree := 0.65) -> void:
 	var couche := CanvasLayer.new()
 	couche.name = "Nuit"
 	couche.layer = 90
@@ -165,10 +206,10 @@ static func nuit_noire(car: Carriere, action: Callable) -> void:
 	Partie.arreter_horloge(couche)
 	couche.tree_exiting.connect(func() -> void: Partie.reprendre_horloge(couche))
 	var tw := couche.create_tween()
-	tw.tween_property(noir, "color:a", 1.0, 0.65)
+	tw.tween_property(noir, "color:a", 1.0, duree)
 	tw.tween_callback(action)
-	tw.tween_interval(0.25)
-	tw.tween_property(noir, "color:a", 0.0, 0.8)
+	tw.tween_interval(0.4 * duree)
+	tw.tween_property(noir, "color:a", 0.0, duree * 1.2)
 	tw.tween_callback(couche.queue_free)
 
 
@@ -209,6 +250,8 @@ static func coffre(car: Carriere, id: String, onglet := 0) -> Panneau:
 
 
 static func _porte(car: Carriere, id: String) -> void:
+	if car.logis.dedans != "":
+		return   # on est déjà chez soi : rien à rouvrir
 	if id == "appart":
 		studio(car)
 	else:

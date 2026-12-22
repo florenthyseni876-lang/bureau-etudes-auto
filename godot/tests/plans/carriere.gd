@@ -25,6 +25,13 @@ func plans() -> Dictionary:
 		"carriere_gestion_registre": [18.0 * 60, _plan_gestion.bind(1)],
 		"carriere_gestion_rentabilite": [18.0 * 60, _plan_gestion.bind(2)],
 		"carriere_concession_achat": [15.0 * 60, _plan_concession_achat],
+		"logis_studio": [10.0 * 60, _plan_logis.bind("appart", Vector3(2.9, 0, 0.8), Vector3(-2.0, 0.9, 4.2))],
+		"logis_maison": [15.0 * 60, _plan_logis.bind("loge1", Vector3(1.2, 0, 3.6), Vector3(-1.6, 1.0, 0.8))],
+		"logis_appartement_nuit": [22.0 * 60, _plan_logis.bind("loge2", Vector3(0.5, 0, 4.4), Vector3(-2.6, 1.0, 1.4))],
+		"logis_pavillon": [11.0 * 60, _plan_logis.bind("loge3", Vector3(-0.5, 0, 5.0), Vector3(4.6, 0.9, 1.6))],
+		"logis_pavillon_garage": [11.0 * 60, _plan_logis.bind("loge3", Vector3(-1.4, 0, 5.6), Vector3(-4.6, 0.8, 2.2))],
+		"logis_villa": [16.0 * 60, _plan_logis.bind("loge4", Vector3(-3.8, 0, 3.0), Vector3(-9.0, 1.1, 4.6))],
+		"logis_villa_bureau": [16.0 * 60, _plan_logis.bind("loge4", Vector3(3.4, 0, 9.0), Vector3(3.4, 1.0, 14.0))],
 		"immo_fiche": [15.0 * 60, _plan_immo_fiche],
 		"immo_biens": [15.0 * 60, _plan_immo_biens],
 		"immo_garage_prive": [15.0 * 60, _plan_immo_voitures],
@@ -447,4 +454,25 @@ func _plan_immo_facade(id: String) -> void:
 	var p: Vector2 = z.entree - n * 9.0
 	jeu.pieton.placer(Vector3(p.x, 0, p.y), 0.0)
 	jeu.pieton.regarder(Vector3(z.entree.x, 2.6, z.entree.y))
+	await _attendre(3)
+
+
+## Intérieur d'un logement, vu d'un point de son plan.
+func _plan_logis(id: String, oeil: Vector3, cible: Vector3) -> void:
+	Interface.fermer_tout()
+	await _a_pied()
+	var car := _car()
+	Partie.argent = 2000000.0
+	jeu.atelier.reputation = 80.0
+	car.c.dipl = {"cap": 1, "bts": 1}
+	car.c.stats.jobs = 12
+	if id != "appart" and not car.immo.a(id):
+		car.immo.acheter(id, "cash")
+	if car.immo.places_libres() > 0 and (car.immo.s.cars as Array).size() < 6:
+		car.immo.garer({"id": "achat:x", "nom": "Peugeot 208", "kind": "citadine", "color": 0xb03030, "model": "p208"})
+		car.immo.garer({"id": "achat:y", "nom": "BMW", "kind": "berline", "color": 0x2f5da8, "model": "bmw320d"})
+	car.logis.entrer(id)
+	var r: Node3D = car.logis._racine
+	jeu.pieton.placer(r.to_global(oeil), 0.0)
+	jeu.pieton.regarder(r.to_global(cible))
 	await _attendre(3)

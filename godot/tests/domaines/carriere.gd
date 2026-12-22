@@ -38,6 +38,7 @@ func tests() -> Array:
 		["Facture arrondie en jeu : écran de rendu, client qui relit la facture, avertissement, licenciement, carnet", _test_arnaque_jeu],
 		["Régions : magasin au comptoir (pièces, outils, ferraille), garage et occasions bâtis à l'approche", _test_regions],
 		["Immobilier : achats, crédits, location, charges, prestige, reventes, voitures gardées = web", _test_immo_web],
+		["Intérieurs : visite des dix logements, lit, coffre, bureau, commande livrée, voitures du garage, grille si loué, sauvegarde dedans", _test_logements],
 		["Chez soi : logement acheté, ancienne voiture gardée puis reprise, nuit, coffre, garage à son compte, sauvegarde", _test_immo_jeu],
 	]
 
@@ -1422,3 +1423,91 @@ func _test_immo_jeu() -> Array:
 	return [affiche and achat and garde and reprise and coffre and nuit and travail and client and comptoir and sauve and biens,
 		"panneau « À vendre » : %s ; pavillon acheté : %s ; %s achetée en gardant la Golf IV : %s, Golf reprise au garage : %s ; coffre : %s ; nuit jusqu'à 6 h 45, +20 d'expérience : %s ; Rue Basse à son compte : %s, client à 70 €/h : %s, comptoir : %s ; sauvegarde : %s ; mes biens : %s" % [
 		affiche, achat, Concessions.nom_offre(o), garde, reprise, coffre, nuit, travail, client, comptoir, sauve, biens]]
+
+
+func _logis(nom: String) -> Interactif:
+	for i in jeu.interactions.liste:
+		if i.nom == "logis:" + nom:
+			return i
+	return null
+
+
+func _test_logements() -> Array:
+	var car := _car()
+	var im := car.immo
+	var lo := car.logis
+	Partie.temps_fige = true
+	Partie.jour = 4
+	Partie.minute = 600.0
+	Partie.argent = 3000000.0
+	jeu.atelier.reputation = 80.0
+	car.c.dipl = {"cap": 1, "bts": 1}
+	car.c.stats.jobs = 12
+	await _a_pied_test()
+	var err: Array[String] = []
+	if lo.entrer("loge1") == "":
+		err.append("entré sans titre de propriété")
+	for p: Dictionary in Immobilier.catalogue():
+		if p.kind == "logement":
+			im.acheter(p.id, "rent" if p.id == "loge2" else "cash")
+	im.garer({"id": "achat:a", "nom": "Clio", "kind": "citadine", "color": 0xb03030, "model": "clio4"})
+	im.garer({"id": "achat:b", "nom": "208", "kind": "citadine", "color": 0x2f5da8, "model": "p208"})
+	# chaque logement : on marche de la porte au fond, sans traverser les murs ; meubles utiles à portée
+	var pire := 0.0
+	var visites := 0
+	for id: String in ["appart", "loge1", "loge2", "loge3", "loge4", "loge5", "loge6", "loge7", "loge8", "loge9"]:
+		var r := lo.entrer(id)
+		if r != "":
+			err.append("%s : %s" % [id, r])
+			continue
+		visites += 1
+		var et := lo.etat()
+		pire = maxf(pire, et.ms)
+		if _logis("sortie") == null or _logis("lit") == null or _logis("coffre") == null or _logis("bureau") == null:
+			err.append("%s mal équipé" % id)
+		if int(et.diplomes) != 2 or int(et.trophees) < 3 or int(et.maquettes) < 1:
+			err.append("%s : décor %s" % [id, et])
+		if bool(et.grille) != (id == "loge2"):
+			err.append("%s : grille %s" % [id, et.grille])
+		var l := Logements.plan(id)
+		jeu.pieton.commande_externe = {"avant": 1.0, "courir": true}
+		await _images(150)
+		var q: Vector3 = lo._racine.to_local(jeu.pieton.global_position)
+		if absf(q.y) > 0.1 or absf(q.x) > float(l.iw) * 0.5 or q.z < 0.2 or q.z > float(l.id):
+			err.append("%s : joueur en %s" % [id, q])
+		jeu.pieton.commande_externe = {}
+	var garage: bool = int(lo.etat().voitures) == 0
+	lo.entrer("loge1")
+	var voit: bool = int(lo.etat().voitures) == 1 and _logis("place0") != null
+	_logis("place0").action.call()
+	await _images(2)
+	var prise: bool = str(car.voiture_joueur().model) == "clio4" and str(im.s.cars[0].model) == "golf4" and jeu.voiture.modele_id == "clio4"
+	# commande au bureau : payée de sa poche, livrée au coffre
+	var argent0 := Partie.argent
+	var a := jeu.atelier
+	var cmd := a.commander("loge1", {"bougies": 2}, "express")
+	Partie.minute += 100.0
+	a._minute()
+	var livre: bool = cmd.ok and im.coffre("loge1").size() == 2 and _egal(argent0 - Partie.argent, float(cmd.ord.cout)) and a.stock.qte("loge1", "bougies") == 2
+	_logis("bureau").action.call()
+	await _images(1)
+	var bureau: bool = _panneau() != null and _panneau().titre == "Bureau"
+	Interface.fermer_tout()
+	# partie enregistrée à l'intérieur : on s'y retrouve
+	var d: Dictionary = JSON.parse_string(JSON.stringify(car.ecrire()))
+	car.lire(d)
+	await _images(2)
+	var sauve := lo.dedans == "loge1"
+	lo.sortir()
+	await _images(5)
+	var porte: Vector2 = Monde.zone("loge1").porte
+	var dehors: bool = lo.dedans == "" and Vector2(jeu.pieton.global_position.x, jeu.pieton.global_position.z).distance_to(porte) < 0.5 and jeu.pieton.global_position.y > -0.5 and jeu.ville.visible and _logis("lit") == null
+	Partie.temps_fige = false
+	# la visite de la Corniche a lancé la construction de la région : la laisser finir (le moteur plante si on quitte au milieu)
+	for k in 3000:
+		if Regions.instance._en_cours.is_empty() and Regions.instance._file.is_empty():
+			break
+		await _images(1)
+	return [err.is_empty() and visites == 10 and garage and voit and prise and livre and bureau and sauve and dehors,
+		"%d logements visités, construction au pire %.0f ms ; voiture au garage : %s, prise au volant : %s ; commande livrée au coffre (%s) : %s ; bureau : %s ; sauvegarde dedans : %s ; sortie devant la porte : %s ; erreurs : %s" % [
+		visites, pire, voit, prise, Partie.euros(float(cmd.ord.cout)) if cmd.ok else cmd.why, livre, bureau, sauve, dehors, ", ".join(err.slice(0, 5)) if not err.is_empty() else "aucune"]]

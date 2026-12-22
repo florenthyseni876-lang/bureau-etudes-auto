@@ -19,6 +19,7 @@ var patron: Patron     ## réglages et vie du patron de ses garages (js/66), ét
 var employes: Employes ## salariés de ses garages (js/60), état dans c.equipe
 var arnaque: Arnaque   ## honnêteté (js/49), état dans c.arn
 var immo: Immobilier   ## logements, garages, usines, voitures garées (js/52), état dans c.immo
+var logis: Logements   ## intérieurs des logements (js/52a)
 var gestion: Gestion   ## registre, rentabilité, tableau de bord (js/65), état dans c.pat.gest
 var noir: Noir         ## travail au noir dans la cour du studio (js/43), état dans c.noir
 
@@ -42,6 +43,9 @@ func _init() -> void:
 	arnaque = Arnaque.new(self)
 	c.arn = arnaque.s
 	immo = Immobilier.new(self)
+	logis = Logements.new()
+	logis.carriere = self
+	add_child(logis)
 	c.immo = immo.s
 
 
@@ -642,6 +646,11 @@ func _exposer(parent: Node3D, place: Dictionary, a: Dictionary) -> void:
 
 # ═══════════ Sauvegarde ═══════════
 
+func _rentrer(id: String) -> void:
+	if jeu.mode == "pieton":
+		logis.entrer(id)
+
+
 func ecrire() -> Dictionary:
 	return c.duplicate(true)
 
@@ -666,7 +675,12 @@ func lire(d: Dictionary) -> void:
 	c.noir = noir.n
 	arnaque.lire(c.get("arn"))
 	c.arn = arnaque.s
+	logis._quitter()
 	immo.lire(c.get("immo"))
+	var chez := str(immo.s.get("dedans", ""))
+	immo.s.erase("dedans")
+	if chez != "":
+		_rentrer.call_deferred(chez)   # partie enregistrée à l'intérieur, une fois le joueur replacé
 	c.immo = immo.s
 	if c.emp == "proprio" and not possede(str(c.ownZone)):
 		c.emp = "aucun"   # js/52 : un garage qui n'est plus à vous n'est plus votre lieu de travail
