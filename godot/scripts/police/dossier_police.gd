@@ -26,6 +26,27 @@ func lire(d: Dictionary) -> void:
 	scenes = int(d.get("scenes", 0))
 
 
+
+## Courrier du matin (js/62 : courrier) : les avis dus arrivent et sont prélevés ; un point revient après sept jours sans
+## infraction. Renvoie {total, points, recupere}.
+func courrier(jour: int) -> Dictionary:
+	var total := 0.0
+	var retrait := 0
+	for d: Dictionary in dettes:
+		var a := sanctionner(d.motifs, d.montant, int(d.points), "avis reçu par courrier", "payée")
+		a.jour = jour
+		total += a.montant
+		retrait += int(d.points)
+	dettes.clear()
+	if total > 0.0:
+		derniere = jour
+	var recupere := jour - derniere >= 7 and points < BaremePolice.POINTS_MAX
+	if recupere:
+		points += 1
+		derniere = jour
+	return {"total": total, "points": retrait, "recupere": recupere}
+
+
 ## Inscrit un avis de contravention numéroté et retire les points ; renvoie l'avis.
 func sanctionner(motifs: Array, montant: float, retrait: int, lieu: String, statut: String) -> Dictionary:
 	seq += 1

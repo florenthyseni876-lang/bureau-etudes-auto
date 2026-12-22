@@ -67,6 +67,8 @@ var apres_rendu: Callable
 var facturation: Callable
 var vol_de_stock: Callable
 var textes_carnet: Array[Callable] = []
+## Accueil d'un garage où l'on ne travaille pas : renvoie vrai s'il a ouvert sa propre fenêtre (bien à vendre, js/52).
+var accueil_garage: Callable
 var paie_noir: Callable   ## Callable(ordre, évaluation) → somme payée en liquide (js/43 payOf)
 
 var _gestes := {}                     ## ordre.id → Array de GestesTravail (une instance par famille)
@@ -126,6 +128,7 @@ func _ready() -> void:
 	_rng.randomize()
 	enregistrer_garage(_garage_du_coin())
 	_garages_du_monde()
+	Partie.evenement.connect(_sur_evenement)
 	essai = EssaiRoute.new()
 	essai.name = "EssaiRoute"
 	essai.atelier = self
@@ -176,8 +179,9 @@ func garage_depuis_monde(gc: Node3D, id: String, nom: String) -> GarageAtelier:
 		if g.cour.has_point(Vector2(pk.x, pk.z)):
 			g.places.append([pk, cap0])
 	var a_api := gc.has_method("chemin_arrivee")
+	var places := g.places   # sans `g` dans la fonction : le garage se garderait lui-même en vie
 	g.chemin_arrivee = func(i: int) -> Array[Vector3]:
-		var pl: Vector3 = g.places[i][0]
+		var pl: Vector3 = places[i][0]
 		var chemin: Array[Vector3] = []
 		if a_api:
 			chemin.assign(gc.call("chemin_arrivee"))
@@ -209,10 +213,16 @@ func _garages_du_monde() -> void:
 		var nom := str(Monde.zone(id).get("nom", StockAtelier.nom_lieu(id)))
 		enregistrer_garage(garage_depuis_monde(gm, id, nom), false)
 		AccesMonde.definir_porte(id, func(_z: Dictionary) -> void:
-			if zone_travail() == id:
+			if zone_travail() == id and zone_emploi() == id:
 				PanneauxAtelier.comptoir(self, id)
-			else:
+			elif not (accueil_garage.is_valid() and bool(accueil_garage.call(id))):
 				PanneauxAtelier.presentation_garage(self, id))
+
+
+## Garage d'une région construit quand le joueur s'en approche : l'atelier le prend en charge à ce moment-là.
+func _sur_evenement(nom: String, _d: Dictionary) -> void:
+	if nom == "monde:garage_construit":
+		_garages_du_monde()
 
 
 ## Redescend d'un coup le pont et repose sa voiture sur ses roues (regler_hauteur seul laisse la voiture à la hauteur
@@ -1371,6 +1381,22 @@ func acheter_outil(k: String) -> String:
 		return "Pas assez d'argent."
 	mouvement(-float(o.prix), str(o.nom))
 	inventaire.outils[k] = 1
+	return ""
+
+
+## Vend une pièce usagée à la ferraille, ou la dépose au recyclage si elle ne vaut rien (js/41 shop, « sell »).
+func vendre_une_ferraille(i: int) -> String:
+	if i < 0 or i >= inventaire.objets.size():
+		return ""
+	var it: Dictionary = inventaire.objets[i]
+	if it.k != "usagee" or InventaireAtelier.bloquee(it, ordres):
+		return "Cette pièce est à rendre au client."
+	var v := InventaireAtelier.valeur_ferraille(it)
+	inventaire.retirer(i)
+	if v > 0.0:
+		mouvement(v, "Ferraille : %s" % Catalogues.piece(str(it.id)).nom)
+	else:
+		Interface.notifier("%s : au recyclage." % Catalogues.piece(str(it.id)).nom, "info")
 	return ""
 
 

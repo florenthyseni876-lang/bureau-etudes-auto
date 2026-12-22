@@ -6,6 +6,8 @@ extends Control
 var bandeau: PanelContainer
 var ligne: PanelContainer
 var liseret: ColorRect
+var _flash: ColorRect
+var flashs := 0                  ## éclairs de radar (tests)
 var _titre: Label
 var _texte: Label
 var _etat: RichTextLabel
@@ -34,6 +36,13 @@ void fragment() {
 	liseret.material = m
 	liseret.visible = false
 	add_child(liseret)
+	_flash = ColorRect.new()
+	_flash.color = Color.WHITE
+	_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flash.modulate.a = 0.0
+	_flash.visible = false
+	add_child(_flash)
 	bandeau = PanelContainer.new()
 	_fond = StyleBoxFlat.new()
 	_fond.set_corner_radius_all(6)
@@ -82,6 +91,16 @@ func alerter(titre: String, texte: String) -> void:
 	_reste = 3.0
 	bandeau.reset_size()
 	bandeau.visible = true
+
+
+## Éclair d'un radar.
+func flasher() -> void:
+	flashs += 1
+	_flash.visible = true
+	_flash.modulate.a = 0.85
+	var tw := create_tween()
+	tw.tween_property(_flash, "modulate:a", 0.0, 0.6)
+	tw.tween_callback(_flash.hide)
 
 
 func titre_alerte() -> String:

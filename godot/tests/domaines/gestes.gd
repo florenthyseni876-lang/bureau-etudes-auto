@@ -26,6 +26,8 @@ func tests() -> Array:
 		["Toutes les pièces à la suite : diesel (Clio IV)", _test_toutes.bind("clio4")],
 		["Toutes les pièces à la suite : moteur en long, propulsion (BMW 320d)", _test_toutes.bind("bmw320d")],
 		["Protection sous moteur : quatre vis, tôle, pont bloqué", _test_protection],
+		["Vue rapprochée : cadrage, menu, séries d'écrous, serrage en étoile, zones, retour", _test_vue],
+		["Vue rapprochée à la souris : clic droit, menu, geste, Échap", _test_vue_souris],
 		["Durées de maintien de la version web", _test_durees],
 	]
 
@@ -555,6 +557,119 @@ func _test_protection() -> Array:
 		if not await _faire(o, "p/protection_vis:%d" % i, j):
 			return [false, "; ".join(j)]
 	return [bloque != "" and malus == 3.0 and g.raison_baisser() == "" and g.malus() == 0.0, "4 vis, tôle déposée (« %s »), reposée et revissée" % bloque]
+
+
+## La vue rapprochée fait un travail entier : une série par action, jusqu'au serrage en étoile.
+func _test_vue() -> Array:
+	var j: Array[String] = []
+	var o := await _preparer("plaq_av", "p208", j)
+	if o.is_empty():
+		return [false, "; ".join(j)]
+	var comptoir: Interactif = jeu.interactions.liste.filter(func(i: Interactif) -> bool: return i.nom.contains(":comptoir"))[0]
+	if VueAtelier.entrer(jeu, comptoir) != null:
+		return [false, "la vue s'ouvre sur le comptoir"]
+	var vue := VueAtelier.entrer(jeu, _interactif(o, "ecrou:0:0"))
+	if vue == null:
+		return [false, "la vue ne s'ouvre pas sur un écrou"]
+	await _images(40)
+	var cadre := Rect2(Vector2.ZERO, vue.size)
+	var hors := vue.cibles("roue:0").filter(func(i: Interactif) -> bool: return not cadre.has_point(vue._ecran(i))).size()
+	var n := (jeu.atelier.familles_de(o)[0] as GestesFreins).e.w[0].n.size() as int
+	var l := vue.entrees(_interactif(o, "ecrou:0:0"))
+	if hors > 0 or l.size() != 2 or int(l[1].n) != n:
+		return [false, "cadrage : %d cible(s) hors de l'écran ; menu : %s" % [hors, l]]
+	# le geste seul prend sa durée (0,55 s), pas moins
+	vue.lancer(_interactif(o, "ecrou:0:0"))
+	await _images(20)
+	var trop_tot: bool = int((jeu.atelier.familles_de(o)[0] as GestesFreins).e.w[0].n[0]) != 3
+	var attendre := func(w: VueAtelier) -> void:
+		for _i in 1500:
+			if not w.occupe():
+				return
+			await get_tree().physics_frame
+	await attendre.call(vue)
+	for coin in 2:
+		vue.lancer(vue._suivante("freins:%s:ecrou:%d:" % [o.id, coin], VueAtelier._sans_numero(_interactif(o, "ecrou:%d:1" % coin).texte())), true)
+		await attendre.call(vue)
+	var g := jeu.atelier.familles_de(o)[0] as GestesFreins
+	var desserres: bool = (g.e.w[0].n as Array).all(func(x: int) -> bool: return x == 1) and (g.e.w[1].n as Array).all(func(x: int) -> bool: return x == 1)
+	vue.quitter()
+	await _images(2)
+	var pied := jeu.camera.mode == "pieton" and not Interface.bloque_le_jeu()
+	# serrage en étoile par la série : elle suit l'ordre imposé par les règles
+	for coin in 2:
+		for k in n:
+			g.e.w[coin].n[k] = 2
+	vue = VueAtelier.entrer(jeu, _interactif(o, "ecrou:0:0"))
+	await _images(30)
+	vue.lancer(_interactif(o, "ecrou:0:0"), true)
+	await attendre.call(vue)
+	var etoile: bool = (g.e.w[0].n as Array).all(func(x: int) -> bool: return x == 3)
+	var z := vue.zones()
+	vue.aller("roue:1")
+	await _images(40)
+	var change := vue.centre.distance_to(_interactif(o, "roue:1").position()) < 0.6
+	vue.quitter()
+	await _images(2)
+	var zones_ok := not z.has("roue:2") and not z.has("roue:3")
+	return [not trop_tot and desserres and pied and etoile and change and zones_ok, "2 × %d écrous desserrés en série (geste trop court : %s), retour à pied : %s, étoile serrée : %s, zones %s, roue voisine cadrée : %s" % [n, trop_tot, pied, etoile, z, change]]
+
+
+func _clic(pos: Vector2, bouton: MouseButton) -> void:
+	for appui: bool in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = bouton
+		ev.position = pos
+		ev.global_position = pos
+		ev.pressed = appui
+		get_viewport().push_input(ev, true)
+		await _images(1)
+
+
+## Vrais événements : le joueur vise un écrou, clic droit, clic sur l'écrou, clic sur la 1re ligne du menu, Échap.
+func _test_vue_souris() -> Array:
+	var j: Array[String] = []
+	var o := await _preparer("plaq_av", "p208", j)
+	if o.is_empty():
+		return [false, "; ".join(j)]
+	var it := _interactif(o, "ecrou:0:0")
+	var v := jeu.atelier.voiture_de(o)
+	if jeu.mode == "volant":
+		jeu.descendre()
+	var p := it.position() + v.global_transform.basis.x * 1.1
+	jeu.pieton.placer(Vector3(p.x, 0, p.z), 0.0)
+	await _images(3)
+	jeu.pieton.regarder(it.position())
+	await _images(3)
+	var visee := jeu.interactions.cible.nom if jeu.interactions.cible else "(rien)"
+	await _clic(Vector2(100, 100), MOUSE_BUTTON_RIGHT)
+	var vue := Interface.panneau_actif() as VueAtelier
+	if vue == null:
+		return [false, "le clic droit n'ouvre pas la vue (visé : %s)" % visee]
+	await _images(40)
+	it = vue.cibles("roue:0").filter(func(i: Interactif) -> bool: return i.nom.contains(":ecrou:0:"))[1]
+	vue.set_process(false)   # sans écran, le pointeur n'a pas de position : on impose la pièce survolée
+	vue._survol = vue._sous(vue._ecran(it))
+	var survol := vue._survol == it
+	await _clic(vue._ecran(it), MOUSE_BUTTON_LEFT)
+	if vue._menu == null:
+		return [false, "le clic n'ouvre pas le menu"]
+	await _images(2)
+	var bt := vue._menu.find_children("*", "Button", true, false)[0] as Button
+	await _clic(bt.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
+	vue.set_process(true)
+	var lance := vue.occupe()
+	await _images(60)
+	var g := jeu.atelier.familles_de(o)[0] as GestesFreins
+	var fait := (g.e.w[0].n as Array).count(1) == 1
+	var ev := InputEventKey.new()
+	ev.physical_keycode = KEY_ESCAPE
+	ev.keycode = KEY_ESCAPE
+	ev.pressed = true
+	get_viewport().push_input(ev, true)
+	await _images(3)
+	var ferme := not Interface.bloque_le_jeu() and jeu.camera.mode == "pieton" and not get_tree().paused
+	return [survol and lance and fait and ferme, "visé : %s ; clic droit : vue ouverte ; survol exact : %s ; menu cliqué : geste lancé %s, un écrou desserré : %s ; Échap : retour à pied sans ouvrir le menu du jeu : %s" % [visee, survol, lance, fait, ferme]]
 
 
 func _test_embrayage() -> Array:

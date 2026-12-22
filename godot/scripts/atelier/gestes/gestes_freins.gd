@@ -721,7 +721,7 @@ func _interactions_roue(i: int) -> void:
 			func() -> String: return _texte_ecrou(w, j, n, nom, etoile),
 			func() -> void: _geste_ecrou(w, j),
 			func() -> float: return 0.9 if int(w.n[j]) == 2 else (0.55 if int(w.n[j]) == 3 else 0.5),
-			func() -> bool: return (int(w.n[j]) > 0 and w.o == 0) or (int(w.n[j]) == 0 and w.o == 0 and _concerne(i)) and (_concerne(i)),
+			func() -> bool: return w.o == 0 and _concerne(i),
 			func() -> String:
 				var st := int(w.n[j])
 				if st == 3 and leve():

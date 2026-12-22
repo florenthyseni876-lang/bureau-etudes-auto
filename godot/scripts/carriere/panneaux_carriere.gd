@@ -52,7 +52,7 @@ static func carriere(car: Carriere) -> Panneau:
 	elif e.id == "aucun":
 		paie = "Pas de salaire : présentez-vous au comptoir du Garage du Coin."
 	elif e.net:
-		paie = "Vous encaissez les factures moins les pièces ; loyer %s par jour" % _e(float(e.loyer) if float(e.loyer) > 0.0 else 120.0)
+		paie = "Vous encaissez les factures moins les pièces ; " + ("charges %s par semaine" % _e(car.immo.semaine(str(e.zone))) if e.id == "proprio" else "loyer %s par jour" % _e(float(e.loyer) if float(e.loyer) > 0.0 else 120.0))
 	else:
 		paie = "%d %% de la main-d'œuvre de chaque voiture rendue" % int(float(e.part) * 100.0)
 	p.carte(o, str(e.nom), paie + ("\n" + _remuneration(str(e.id)) if _remuneration(str(e.id)) != "" else ""), [], [], ORANGE)
@@ -60,7 +60,7 @@ static func carriere(car: Carriere) -> Panneau:
 		var ici: bool = e.zone == z and (e.id == "patron" or e.id == "proprio")
 		var zz := z
 		p.carte(o, "Patron · %s" % StockAtelier.nom_lieu(z), "Vous y travaillez : toute la main-d'œuvre de vos voitures." if ici else "Vous travaillez ailleurs : vos salariés font tourner le garage.",
-			[["Loyer", "%s par jour" % _e(120.0)], ["Compte du garage", _e(float(car.societe(z).compte))]], [["Compte du garage", func() -> void:
+			[["Loyer", "%s par jour" % _e(120.0)] if z == "garage1" else ["Charges", "%s par semaine" % _e(car.immo.semaine(z))], ["Compte du garage", _e(float(car.societe(z).compte))]], [["Compte du garage", func() -> void:
 				p.fermer()
 				compte_garage(car, zz)]])
 	var t := car.tutoriel()
@@ -154,6 +154,10 @@ static func cartes_comptoir(car: Carriere, p: Panneau, conteneur: Container, zon
 		_comptoir_coin(car, p, conteneur, rouvrir)
 	elif ReglesCarriere.ZONE_EMPLOI.has(zone):
 		_comptoir_marque(car, p, conteneur, zone, rouvrir)
+	elif car.possede(zone):
+		p.carte(conteneur, "Votre garage", "Compte %s · charges %s par semaine." % [_e(float(car.societe(zone).compte)), _e(car.immo.semaine(zone))], [], [["Gérer le garage", func() -> void:
+			p.fermer()
+			PanneauxImmo.fiche(car, zone)]], ORANGE)
 
 
 static func _comptoir_coin(car: Carriere, p: Panneau, ct: Container, rouvrir: Callable) -> void:
