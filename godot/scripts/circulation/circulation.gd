@@ -57,6 +57,7 @@ var pietons: Array[Dictionary] = []
 var noeuds: Array[Dictionary] = []  ## graphe des piétons : {x, z, adj: [indices d'arêtes]}
 var aretes: Array[Dictionary] = []  ## {a, b, ux, uz, len, genre ("w" trottoir, "c" passage), o (rue traversée), bx, bz}
 var accidents := 0                  ## chevauchements entre voitures de la ville (contrôlés si controle_accidents)
+var supplement: Array = []          ## autres voitures à éviter (police) : [{x, z, ry, L, W, v, depasse: false}]
 var controle_accidents := false     ## tests : compte les chevauchements à chaque pas
 var bloquees_max := 0.0             ## plus long blocage d'une voiture hors feu (s)
 var klaxons := 0
@@ -342,6 +343,12 @@ func _construire_cercles() -> void:
 			var e := maxf(0.0, p.L * 0.5 - rayon)
 			for o: float in [-e, 0.0, e]:
 				_ajouter_cercle(v.global_position.x + ca * o, v.global_position.z + cb * o, rayon, vx, vz, 3 if v == _joueur_voiture else 0, null)
+	for q: Dictionary in supplement:
+		var ca := sin(q.ry)
+		var cb := cos(q.ry)
+		var e := maxf(0.0, q.L * 0.5 - q.W * 0.5 - 0.1)
+		for o: float in [-e, 0.0, e]:
+			_ajouter_cercle(q.x + ca * o, q.z + cb * o, q.W * 0.5 + 0.05, ca * q.v, cb * q.v, 0, q)
 	for p in pietons:
 		if p.on:
 			_ajouter_cercle(p.x, p.z, 0.38, sin(p.ry) * p.v, cos(p.ry) * p.v, 1, p)
@@ -436,6 +443,28 @@ func _obstacle(c: Dictionary, hx: float, hz: float, ignorer_voitures: bool) -> D
 			vs = vsur
 			qui = q
 	return {"vs": vs, "qui": qui}
+
+
+## Obstacle devant une voiture de `supplement` (police) : {vs: vitesse permise, garee: voiture du jeu à l'arrêt, sans
+## conducteur de la circulation (laissée là par le joueur, client…)}.
+func obstacle_devant(q: Dictionary) -> Dictionary:
+	var ob := _obstacle(q, sin(q.ry), cos(q.ry), false)
+	var c: Variant = ob.qui
+	return {"vs": ob.vs, "garee": c != null and c[6] == null and c[5] != 2 and Vector2(c[3], c[4]).length() < 0.3}
+
+
+## Aucun obstacle dans une bande (départ, direction unitaire, longueur, demi-largeur), sauf ceux de `sauf`.
+func bande_libre(p: Vector2, t: Vector2, longueur: float, demi: float, sauf: Dictionary) -> bool:
+	for k: int in _cercles_le_long(p.x, p.y, t.x, t.y, longueur, demi + 1.0):
+		var q: Array = _cercles[k]
+		var rel := Vector2(q[0], q[1]) - p
+		if not is_same(q[6], sauf) and rel.dot(t) > -q[2] and rel.dot(t) < longueur + q[2] and absf(rel.dot(t.orthogonal())) < demi + q[2]:
+			return false
+	return true
+
+
+func materiau_voitures() -> ShaderMaterial:
+	return _materiau_voitures
 
 
 # ═══════════ Voitures ═══════════
@@ -571,6 +600,8 @@ func _apparition_voiture(c: Dictionary, libre: bool) -> bool:
 					break
 		if not ok:
 			continue
+		if supplement.any(func(q: Dictionary) -> bool: return absf(q.x - x) < 14.0 and absf(q.z - z) < 14.0):
+			continue
 		_preparer_voiture(c)
 		c.o = o
 		c.ax = ax
@@ -625,6 +656,14 @@ func _retirer_voiture(c: Dictionary) -> void:
 ## arrêtée à sa ligne d'arrêt ne gêne pas ; deux voitures face à face qui tournent toutes deux à gauche passent l'une
 ## après l'autre (la plus petite d'indice d'abord) : pas d'interblocage.
 func _conflit_gauche(c: Dictionary, nx: Dictionary) -> bool:
+	var sens := _direction(c)
+	var centre := Vector2(RX[nx.k], RZ[c.ax]) if c.o == 0 else Vector2(RX[c.ax], RZ[nx.k])
+	for q: Dictionary in supplement:
+		var rel := Vector2(q.x, q.z) - centre
+		if Vector2(sin(q.ry), cos(q.ry)).dot(sens) < -0.5 and absf(rel.dot(sens.orthogonal())) < 7.0:
+			var d := rel.dot(sens)
+			if d > -CARREFOUR and (d < ARRET - 0.5 or (q.v > 1.5 and (d - CARREFOUR) / q.v < 5.0)):
+				return true
 	for o in _par_rue[c.o * 3 + c.ax]:
 		if not o.on or is_same(o, c) or o.o != c.o or o.ax != c.ax or o.dir != -c.dir:
 			continue
@@ -678,6 +717,10 @@ func _sortie_libre(c: Dictionary, nx: Dictionary) -> bool:
 func _carrefour_occupe(c: Dictionary, nx: Dictionary) -> bool:
 	var C := Vector2(RX[nx.k], RZ[c.ax]) if c.o == 0 else Vector2(RX[c.ax], RZ[nx.k])
 	var cle := Vector2i(nx.k, c.ax) if c.o == 0 else Vector2i(c.ax, nx.k)
+	var sens := _direction(c)
+	for q: Dictionary in supplement:                # police dans le carrefour, sauf si elle va dans le même axe que nous
+		if maxf(absf(q.x - C.x), absf(q.z - C.y)) < CARREFOUR + 1.5 and absf(Vector2(sin(q.ry), cos(q.ry)).dot(sens)) < 0.9:
+			return true
 	for o in _occupants.get(cle, []):
 		if is_same(o, c):
 			continue
