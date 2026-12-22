@@ -8,7 +8,7 @@
 # Résultats : console et godot/tests/resultats.txt.
 cd "$(dirname "$0")/.."
 DOSSIER="$(mktemp -d)"
-DOMAINES_MESURES="circulation"
+DOMAINES_MESURES="circulation regions"
 export DOSSIER LIMITE="${LIMITE_TESTS:-600}"
 
 tester_domaine() {
