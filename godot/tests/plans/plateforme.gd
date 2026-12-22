@@ -3,7 +3,8 @@ extends PlansCaptures
 
 
 func plans() -> Dictionary:
-	return {"menu_principal": [17.0 * 60, _plan_menu], "menu_succes": [15.0 * 60, _plan_succes], "menu_credits": [15.0 * 60, _plan_credits]}
+	return {"menu_principal": [17.0 * 60, _plan_menu], "menu_succes": [15.0 * 60, _plan_succes], "menu_credits": [15.0 * 60, _plan_credits],
+		"menu_pause": [15.0 * 60, _plan_pause]}
 
 
 func _plan_menu() -> void:
@@ -29,3 +30,9 @@ func _plan_succes() -> void:
 func _plan_credits() -> void:
 	Interface.ouvrir(PanneauxPlateforme.credits())
 	await _attendre(8)
+
+
+## Menu Échap : tous les boutons tiennent dans l'écran.
+func _plan_pause() -> void:
+	await _attendre(10)
+	jeu.menu.ouvrir()

@@ -105,6 +105,15 @@ func _test_succes() -> Array:
 	r.memoire = s2.acquis("PREMIERE_VIDANGE") and s2.valeur("KM_100") == 42 and b2.recus.size() == b.recus.size()
 	s2.free()
 	r.une_fois = b.recus.size() == b.recus.reduce(func(d: Dictionary, x: String) -> Dictionary: d[x] = true; return d, {}).size()
+	# mode administrateur, même coupé ensuite : plus de succès dans cette partie, et la sauvegarde s'en souvient
+	var n := b.recus.size()
+	var c := (jeu.get_meta("carriere") as Carriere).c
+	c.admin = true
+	Partie.emettre("carriere:diplome", {"id": "ing"})
+	c.admin = false
+	Partie.emettre("atelier:occasion_vendue", {})
+	var section: Dictionary = Sauvegarde.vers_dictionnaire().sections.plateforme
+	r.admin = b.recus.size() == n and section.essais == true
 	_nettoyer()
 	return [r.values().all(func(x: bool) -> bool: return x), "%s ; %d succès au catalogue, débloqués : %s" % [r, Succes.CATALOGUE.size(), ", ".join(b.recus)]]
 

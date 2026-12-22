@@ -8,6 +8,8 @@ static func succes(jeu: Jeu) -> Panneau:
 	var l := s.liste()
 	var faits := l.filter(func(x: Dictionary) -> bool: return x.acquis).size()
 	var p := Panneau.creer("Succès", "%d sur %d" % [faits, l.size()], 760.0)
+	if s.partie_d_essai():
+		p.texte(p.corps(), "[color=#fbb83f]Le mode administrateur a servi dans cette partie : elle ne donne plus de succès. Une nouvelle partie en donne.[/color]")
 	# les obtenus d'abord
 	for acquis: bool in [true, false]:
 		for x: Dictionary in l:

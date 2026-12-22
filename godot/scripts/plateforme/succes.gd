@@ -34,6 +34,7 @@ const CATALOGUE := {
 var plateforme := Plateforme.choisir()
 var jeu: Jeu
 var fichier := FICHIER              ## les tests le remplacent
+var essais := false                 ## mode administrateur utilisé dans cette partie : elle ne donne plus de succès
 var _etat := {}                     ## id → {"acquis": date ISO ou "", "valeur": int}
 var _regions := {}
 var _t := 0.0
@@ -44,6 +45,8 @@ func _ready() -> void:
 	lire()
 	Partie.evenement.connect(_evenement)
 	Partie.nouveau_jour.connect(_nouveau_jour)
+	Sauvegarde.enregistrer_section("plateforme", func() -> Dictionary: return {"essais": partie_d_essai()},
+		func(d: Dictionary) -> void: essais = bool(d.get("essais", false)))
 
 
 func acquis(id: String) -> bool:
@@ -62,8 +65,15 @@ func liste() -> Array[Dictionary]:
 	return l
 
 
+## Le mode administrateur donne argent, niveaux et diplômes, qui restent quand on le coupe : la partie reste une partie d'essai.
+func partie_d_essai() -> bool:
+	if not essais and jeu and jeu.has_meta("carriere") and Admin.actif(jeu.get_meta("carriere") as Carriere):
+		essais = true
+	return essais
+
+
 func debloquer(id: String) -> void:
-	if not CATALOGUE.has(id) or acquis(id):
+	if not CATALOGUE.has(id) or acquis(id) or partie_d_essai():
 		return
 	_etat[id] = {"acquis": Time.get_date_string_from_system(), "valeur": CATALOGUE[id][2]}
 	plateforme.debloquer(id)
@@ -73,7 +83,7 @@ func debloquer(id: String) -> void:
 
 ## Meilleure valeur atteinte pour un succès à palier ; débloqué quand l'objectif est atteint.
 func progresser(id: String, v: int) -> void:
-	if acquis(id) or v <= valeur(id):
+	if acquis(id) or v <= valeur(id) or partie_d_essai():
 		return
 	var objectif: int = CATALOGUE[id][2]
 	if v >= objectif:
