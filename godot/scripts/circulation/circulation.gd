@@ -453,6 +453,25 @@ func obstacle_devant(q: Dictionary) -> Dictionary:
 	return {"vs": ob.vs, "garee": c != null and c[6] == null and c[5] != 2 and Vector2(c[3], c[4]).length() < 0.3}
 
 
+## Premier obstacle dans le couloir devant une voiture de `supplement` : {d (m, pare-chocs à pare-chocs), v (vitesse dans
+## notre sens), genre (0 voiture, 1 piéton, 2 joueur à pied, 3 voiture du joueur)} ou {}.
+func obstacle_couloir(q: Dictionary, portee: float, demi: float, sans_joueur: bool) -> Dictionary:
+	var h := Vector2(sin(q.ry), cos(q.ry))
+	var best := {}
+	for k: int in _cercles_le_long(q.x, q.z, h.x, h.y, portee, demi + 1.0):
+		var o: Array = _cercles[k]
+		if is_same(o[6], q) or (sans_joueur and o[5] >= 2):
+			continue
+		var rel := Vector2(o[0] - q.x, o[1] - q.z)
+		var f := rel.dot(h)
+		if f < 0.0 or f > portee + o[2] or absf(rel.cross(h)) > demi + o[2]:
+			continue
+		var d: float = f - q.L * 0.5 - o[2]
+		if best.is_empty() or d < best.d:
+			best = {"d": d, "v": maxf(0.0, Vector2(o[3], o[4]).dot(h)), "genre": o[5]}
+	return best
+
+
 ## Aucun obstacle dans une bande (départ, direction unitaire, longueur, demi-largeur), sauf ceux de `sauf`.
 func bande_libre(p: Vector2, t: Vector2, longueur: float, demi: float, sauf: Dictionary) -> bool:
 	for k: int in _cercles_le_long(p.x, p.y, t.x, t.y, longueur, demi + 1.0):

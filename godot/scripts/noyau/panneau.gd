@@ -124,6 +124,8 @@ func _zone_defilante() -> ScrollContainer:
 
 
 func _dimensionner() -> void:
+	if not is_inside_tree():
+		return                  # refait à l'ouverture, quand la taille de l'écran est connue
 	var ecran := size if size.x > 0.0 else get_viewport_rect().size
 	var l := minf(float(_fenetre.get_meta("largeur", LARGEUR_MAX)), ecran.x * 0.92)
 	var h := minf(float(_fenetre.get_meta("hauteur", HAUTEUR_MAX)), ecran.y * 0.92)
