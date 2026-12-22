@@ -75,8 +75,6 @@ func brancher() -> void:
 
 
 ## La carrière de la partie (tests, autres domaines) : `jeu.get_meta("carriere")`.
-var _n_enfonce := false
-var _b_enfonce := false
 
 
 ## Fin de partie : un questionnaire en cours (Qcm.courant garde un Callable de la partie) est oublié.
@@ -90,11 +88,8 @@ func _process(_delta: float) -> void:
 	# C à pied : « Ma carrière » (action « carriere », contexte à pied ; au volant, C change de vue)
 	if Input.is_action_just_pressed("carriere"):
 		PanneauxCarriere.carriere(jeu.get_meta("carriere"))
-	# N : travail au noir (js/43 ; action « noir » du noyau si elle existe, sinon la touche N)
-	if (InputMap.has_action("noir") and Input.is_action_just_pressed("noir")) or (not InputMap.has_action("noir") and Input.is_physical_key_pressed(KEY_N) and not _n_enfonce):
+	# travail au noir (js/43), mes biens (js/52)
+	if Input.is_action_just_pressed("noir"):
 		PanneauxNoir.ouvrir(jeu.get_meta("carriere"))
-	# B : mes biens (js/52), même règle que N
-	if (InputMap.has_action("biens") and Input.is_action_just_pressed("biens")) or (not InputMap.has_action("biens") and Input.is_physical_key_pressed(KEY_B) and not _b_enfonce):
+	if Input.is_action_just_pressed("biens"):
 		PanneauxImmo.mes_biens(jeu.get_meta("carriere"))
-	_b_enfonce = Input.is_physical_key_pressed(KEY_B)
-	_n_enfonce = Input.is_physical_key_pressed(KEY_N)

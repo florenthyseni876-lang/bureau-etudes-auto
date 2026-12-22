@@ -628,6 +628,23 @@ func _test_fin_poursuite() -> Array:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	r.retro = p.retro.visible and p.retro.images > 0 and Interface._notifications.offset_top > 100.0
+	# réglage : rien en qualité Basse, 4 vues par seconde en Moyenne, 8 au-dessus, ou le choix du joueur
+	var qualite := Reglages.qualite
+	var choix := []
+	for q in 4:
+		Reglages.qualite = q
+		choix.append(Reglages.vues_retroviseur())
+	Reglages.qualite = 0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	r.retro_basse = not p.retro.visible and choix == [0, 4, 8, 8]
+	Reglages.retroviseur = 2
+	r.retro_choix = Reglages.vues_retroviseur() == 4
+	Reglages.retroviseur = 0
+	Reglages.qualite = 2
+	await get_tree().process_frame
+	r.retro_revient = p.retro.visible
+	Reglages.qualite = qualite
 	p.reinitialiser()
 	await get_tree().process_frame
 	await get_tree().process_frame
