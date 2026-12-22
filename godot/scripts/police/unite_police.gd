@@ -29,6 +29,23 @@ var bloquee := 0.0                      ## temps passé arrêtée derrière un o
 var deja_vu := false                    ## elle a vu le joueur : en patrouille, elle s'éloigne ensuite
 var attente := 0.0                      ## arrêtée un moment (après un choc)
 var lumieres := false                   ## gyrophares
+# conduite physique (ConduitePolice) : poursuite, contrôle, départ
+var phys: PhysiqueVoiture
+var role := ""                          ## suiveur | intercepteur | flanc | recherche
+var voit_joueur := false
+var chemin: Array = []                  ## voies de l'itinéraire
+var etape_chemin := 0
+var t_chemin := 0.0
+var voie_cible: RoutesPolice.Voie
+var devant := {}                        ## obstacle du couloir : {d, v, genre}
+var depasse := 0.0
+var bloque := 0.0
+var recul := 0.0
+var essais := 0
+var t_repart := 0.0
+var t_gene := 0.0                       ## marche arrière en cours pour contourner une voiture garée (s)
+var heurt := false                      ## percutée par la faute du joueur (consommé par l'affaire en cours)
+var sirene := true                      ## sirène en marche avec les gyrophares (coupée sur un barrage)
 var obstacle := {}                      ## description pour la circulation : {x, z, ry, L, W, v}
 
 
@@ -110,6 +127,28 @@ func poser() -> void:
 	obstacle.z = z
 	obstacle.ry = ry
 	obstacle.v = v
+
+
+## Avance selon la physique, contre les murs et les voitures ; un choc ne pousse que la voiture de police.
+func deplacer() -> void:
+	var p := phys
+	collision_mask = Outils3D.COUCHE_MURS | Outils3D.COUCHE_VOITURES
+	var c := move_and_collide(Vector3(p.x - x, 0, p.z - z))
+	if c:
+		var n := c.get_normal()
+		n.y = 0.0
+		if n.length() > 0.01:
+			n = n.normalized()
+			var rc := c.get_position() - global_position
+			p.impulsion(n.x, n.z, rc.x, rc.z, 0.1)
+			move_and_collide(c.get_remainder().slide(n))
+	collision_mask = 0
+	p.x = global_position.x
+	p.z = global_position.z
+	x = p.x
+	z = p.z
+	ry = p.ry
+	v = p.u
 
 
 ## Appelé par Voiture quand elle heurte cette voiture ; renvoie la vitesse du choc (m/s).

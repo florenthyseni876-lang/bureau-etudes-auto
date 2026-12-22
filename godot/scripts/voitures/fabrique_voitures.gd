@@ -137,12 +137,8 @@ static func _calculer_chrono(car: Dictionary) -> Dictionary:
 static func assembler(calc: Dictionary) -> Dictionary:
 	var t0 := Time.get_ticks_usec()
 	var m := calc.duplicate()
-	for k: String in ["caisse", "capot", "interieur", "dessous", "baie", "baie_sans", "lointain"]:
+	for k: String in ["caisse", "capot", "interieur", "dessous", "baie", "lointain"]:
 		m[k] = (calc[k] as MaillageDiffere).construire()
-	var bp := {}
-	for k: String in calc.baie_pieces:
-		bp[k] = (calc.baie_pieces[k] as MaillageDiffere).construire()
-	m.baie_pieces = bp
 	var roues := {}
 	for cote: String in calc.roues:
 		var r: Dictionary = (calc.roues[cote] as Dictionary).duplicate()
@@ -286,13 +282,6 @@ static func _construire(car: Dictionary) -> Dictionary:
 	dessous.ajouter((ch.complet as GeoVoiture), func() -> Material: return MateriauxVoiture.couleurs_sommets(), "dessous")
 	var baie_mesh := MaillageDiffere.new()
 	baie_mesh.ajouter((baie.geo as GeoVoiture), func() -> Material: return MateriauxVoiture.couleurs_sommets(), "baie")
-	var baie_sans := MaillageDiffere.new()
-	baie_sans.ajouter((baie.sans as GeoVoiture), func() -> Material: return MateriauxVoiture.couleurs_sommets(), "baie")
-	var baie_pieces := {}
-	for k: String in baie.pieces:
-		var pm := MaillageDiffere.new()
-		pm.ajouter((baie.pieces[k] as GeoVoiture), func() -> Material: return MateriauxVoiture.couleurs_sommets(), k)
-		baie_pieces[k] = pm
 
 	# ── roues et freins ──
 	var cat := str(car.get("cat", ""))
@@ -324,7 +313,7 @@ static func _construire(car: Dictionary) -> Dictionary:
 	return {
 		"id": str(car.id), "car": car, "S": S,
 		"caisse": caisse, "surfaces": index_surfaces, "capot": capot_mesh, "interieur": interieur, "dessous": dessous,
-		"baie": baie_mesh, "baie_sans": baie_sans, "baie_pieces": baie_pieces, "bloc_moteur": baie.bloc, "roues": roues, "lointain": _lointain(S, o.glass),
+		"baie": baie_mesh, "geo_baie_sans": baie.sans, "geo_baie_pieces": baie.pieces, "bloc_moteur": baie.bloc, "roues": roues, "lointain": _lointain(S, o.glass),
 		"triangles": triangles, "n_tranches": S.n_tranches,
 		"geo_coque": g_coque, "geo_habitacle": g_hab, "pieces_caisse": o,
 		"chassis": ch, "ancres": ancres, "habitacle": hab,

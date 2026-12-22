@@ -21,6 +21,11 @@ func tests() -> Array:
 		["Bougies de préchauffage, étape par étape (Clio IV diesel)", _test_bougies.bind("clio4")],
 		["Courroie d'accessoires : schéma, tendeur goupillé, courroie neuve", _test_courroie],
 		["Embrayage : pont levé, boîte de vitesses déposée, embrayage neuf", _test_embrayage],
+		["Liaison au sol : amortisseurs, rotules, roulements, cardans (Golf VII)", _test_liaison],
+		["Toutes les pièces à la suite : essence en travers (208)", _test_toutes.bind("p208")],
+		["Toutes les pièces à la suite : diesel (Clio IV)", _test_toutes.bind("clio4")],
+		["Toutes les pièces à la suite : moteur en long, propulsion (BMW 320d)", _test_toutes.bind("bmw320d")],
+		["Protection sous moteur : quatre vis, tôle, pont bloqué", _test_protection],
 		["Durées de maintien de la version web", _test_durees],
 	]
 
@@ -419,6 +424,137 @@ func _test_courroie() -> Array:
 	await _capot(o, false)
 	var ok: bool = o.done.has("courroie_acc") and _famille_pieces(o).blocage().is_empty()
 	return [ok, "Golf VII : passage repéré, tendeur détendu et goupillé, courroie usée au sol, galets contrôlés, courroie neuve, tendeur relâché, gorges vérifiées"]
+
+
+## Compétences au plus haut, outils en main, poste sans limite de niveau.
+func _expert(ids: Array) -> void:
+	var a := jeu.atelier
+	for k: String in Catalogues.donnees("travaux").get("noms_competences", {}):
+		a.xp[k] = 5000.0
+	a.inventaire.outils["cle_dyn"] = 1
+	var em: Dictionary = a.fournisseur_employeur.call()
+	em.niveauxAutorises = 5
+	a.fournisseur_employeur = func() -> Dictionary: return em
+	for id: String in ids:
+		if a.inventaire.trouver("neuve", id) < 0:
+			a.inventaire.ajouter({"k": "neuve", "id": id, "src": "etagere"})
+
+
+func _test_liaison() -> Array:
+	var j: Array[String] = []
+	var ids := GestesFreins.LIAISON.keys()
+	_stock(ids)
+	var o := await _preparer("amort", "golf7", j)
+	if o.is_empty():
+		return [false, "; ".join(j)]
+	# les quatre travaux sur la même voiture
+	var a := jeu.atelier
+	for f: GestesTravail in a.familles_de(o):
+		f.arreter()
+	a._gestes.erase(o.id)
+	o.ordre = ids.duplicate()
+	a._brancher_gestes(o)
+	_expert(ids)
+	await _images(3)
+	var t0 := Time.get_ticks_usec()
+	var c := a.voiture_de(o).carrosserie
+	c.reunir_chassis()
+	c.separer_chassis(ids)
+	var ms := (Time.get_ticks_usec() - t0) / 1000.0
+	var g: GestesFreins = a.familles_de(o).filter(func(f: GestesTravail) -> bool: return f is GestesFreins)[0]
+	g.arreter()
+	a._gestes.erase(o.id)
+	a._brancher_gestes(o)
+	await _images(3)
+	g = a.familles_de(o).filter(func(f: GestesTravail) -> bool: return f is GestesFreins)[0]
+	if not await _deposer_roues(o, [0, 1], j):
+		return [false, "roues : " + "; ".join(j)]
+	for id: String in ids:
+		if not await _faire(o, "%s:0" % id, j):
+			return [false, "; ".join(j)]
+		if _interactif(o, "%s:0" % id).pourquoi_pas() == "":
+			return [false, "%s : la neuve se monte avant d'avoir déposé l'autre côté" % id]
+		if not await _faire(o, "%s:1" % id, j):
+			return [false, "; ".join(j)]
+		var u := g._liaison["%s:0" % id].usee as Node3D
+		if u.get_parent() != a or not o.rem.has(id):
+			return [false, "%s : pièce usée pas au sol ou pas déposée" % id]
+	if _interactif(o, "roue:0").pourquoi_pas() == "":
+		return [false, "la roue se repose sans amortisseur"]
+	for id: String in ids:
+		for i in 2:
+			if not await _faire(o, "%s:%d" % [id, i], j):
+				return [false, "; ".join(j)]
+		if not o.done.has(id):
+			return [false, "%s : pas posé" % id]
+	if not await _reposer_roues(o, [0, 1], j):
+		return [false, "remontage : " + "; ".join(j)]
+	return [g.blocage().is_empty(), "Golf VII : 4 paires déposées (pièces usées au sol) puis remontées, roues serrées ; châssis séparé en %.1f ms" % ms]
+
+
+## Une voiture et toutes les pièces de GestesPieces qu'elle possède : chaque pièce se dépose et se remonte par ses gestes.
+func _test_toutes(mdl: String) -> Array:
+	var j: Array[String] = []
+	var o := await _preparer("batterie", mdl, j)
+	if o.is_empty():
+		return [false, "; ".join(j)]
+	var a := jeu.atelier
+	for f: GestesTravail in a.familles_de(o):
+		f.arreter()
+	a._gestes.erase(o.id)
+	var ids := GestesPieces.SPECS.keys().filter(func(id: String) -> bool: return o.parts.has(id) and not o.parts[id].has("na"))
+	o.ordre = ids.duplicate()
+	a._brancher_gestes(o)
+	await _images(3)
+	var g := _famille_pieces(o)
+	var sans := ids.filter(func(id: String) -> bool: return not g._v.has(id))
+	if not sans.is_empty():
+		return [false, "%s : pièces sans gestes ni bouton : %s" % [mdl, ", ".join(sans)]]
+	var dessous := ids.filter(func(id: String) -> bool: return Catalogues.piece(id).zone == "dessous")
+	await _capot(o, true)
+	for id: String in ids:
+		if dessous.has(id):
+			continue
+		_expert([id])
+		a.inventaire.objets = a.inventaire.objets.filter(func(it: Dictionary) -> bool: return it.k == "neuve")
+		if not await _piece_generique(o, id, j):
+			return [false, "%s %s : %s" % [mdl, id, "; ".join(j)]]
+	await _capot(o, false)
+	await _lever(o)
+	for id: String in dessous:
+		_expert([id])
+		a.inventaire.objets = a.inventaire.objets.filter(func(it: Dictionary) -> bool: return it.k == "neuve")
+		if not await _piece_generique(o, id, j):
+			return [false, "%s %s : %s" % [mdl, id, "; ".join(j)]]
+	var ok: bool = g.blocage().is_empty() and g.malus() == 0.0 and g.raison_baisser() == ""
+	return [ok, "%s : %d pièces sous le capot ou en cabine, %d par en dessous ; blocages %s, bac %s" % [mdl, ids.size() - dessous.size(), dessous.size(), g.blocage(), g.e.bac]]
+
+
+func _test_protection() -> Array:
+	var j: Array[String] = []
+	_stock(["sonde_lambda"])
+	var o := await _preparer("sonde", "p208", j)
+	if o.is_empty():
+		return [false, "; ".join(j)]
+	if _interactif(o, "p/protection").est_visible():
+		return [false, "la protection se propose pont baissé"]
+	await _lever(o)
+	if _interactif(o, "p/protection").pourquoi_pas() == "":
+		return [false, "la tôle se dépose avec ses vis"]
+	for i in 4:
+		if not await _faire(o, "p/protection_vis:%d" % i, j):
+			return [false, "; ".join(j)]
+	if not await _faire(o, "p/protection", j):
+		return [false, "; ".join(j)]
+	var g := _famille_pieces(o)
+	var bloque := g.raison_baisser()
+	var malus := g.malus()
+	if not await _faire(o, "p/protection", j):
+		return [false, "; ".join(j)]
+	for i in 4:
+		if not await _faire(o, "p/protection_vis:%d" % i, j):
+			return [false, "; ".join(j)]
+	return [bloque != "" and malus == 3.0 and g.raison_baisser() == "" and g.malus() == 0.0, "4 vis, tôle déposée (« %s »), reposée et revissée" % bloque]
 
 
 func _test_embrayage() -> Array:
