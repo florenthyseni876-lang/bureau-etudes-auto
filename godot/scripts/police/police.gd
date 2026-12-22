@@ -13,7 +13,8 @@ extends Node3D
 ## presence(p) ; envoyer(p, derriere) ; dossier ; infractions ; nouveau_tirage() ; reinitialiser() ; vue_degagee(a, b) ; regler_graine(n).
 
 const PORTEE_JOUR := 95.0
-const PORTEE_NUIT := 75.0
+const PORTEE_NUIT := 66.0             ## web : 75 ; réduite car nos patrouilles s'arrêtent aux feux et restent plus longtemps en vue
+const EN_TROP := 310.0                ## distance où s'en va une patrouille en trop (380 sinon)
 const PRESENCE := {"centre": 0.6, "route": 0.4, "port": 0.4, "banlieue": 0.4, "campagne": 0.1, "montagne": 0.1}
 
 var jeu: Jeu
@@ -133,12 +134,18 @@ func _max_unites() -> int:
 
 func _population() -> void:
 	var libres := unites.filter(func(u: UnitePolice) -> bool: return u.etat == "patrouille" or u.etat == "repart")
-	if libres.size() < voulues() and unites.size() < _max_unites():
+	var n := voulues()
+	if libres.size() < n and unites.size() < _max_unites():
 		_lancer_patrouille()
 	for u: UnitePolice in unites.duplicate():
 		var d := Vector2(u.x, u.z).distance_to(_joueur)
+		if not u.deja_vu and voit(u, _joueur):
+			u.deja_vu = true
+			if u.etat == "patrouille" and u.voie:
+				u.suivante = _choisir(u.voie, u)
 		var libre := u.etat == "patrouille" or u.etat == "radar" or u.etat == "repart"
-		if libre and (d > 520.0 or (d > 380.0 and not _dans_le_champ(u.x, u.z))):
+		# en trop (le tirage en veut moins) : elle quitte le quartier plus tôt, sans être remplacée
+		if libre and (d > 520.0 or (d > (EN_TROP if unites.size() > n else 380.0) and not _dans_le_champ(u.x, u.z))):
 			retirer(u)
 		elif u.etat == "patrouille" and u.voie == null:
 			retirer(u)
@@ -267,11 +274,21 @@ func reinitialiser() -> void:
 # ═══════════ Patrouille ═══════════
 
 ## À chaque carrefour : au hasard, rarement un demi-tour, plutôt la même classe de route ; null au bout.
-func _choisir(v: RoutesPolice.Voie) -> RoutesPolice.Voie:
+## Une patrouille qui a déjà vu le joueur s'éloigne de lui : elle passe, elle ne tourne pas autour (arrêtée aux feux, elle
+## le verrait sinon plus souvent que sur le web, où elle les ignore).
+func _choisir(v: RoutesPolice.Voie, u: UnitePolice = null) -> RoutesPolice.Voie:
 	var n: Array = v.suivantes.map(func(id: int) -> RoutesPolice.Voie: return routes.voies[id])
 	var droit := n.filter(func(w: RoutesPolice.Voie) -> bool: return w.genre != "demi")
 	if droit.is_empty():
 		return null if n.is_empty() else n[0]
+	if u and u.deja_vu:
+		var loin := func(w: RoutesPolice.Voie) -> float:
+			var bout := routes.voies[w.suivantes[0]] if w.genre == "raccord" and not w.suivantes.is_empty() else w
+			return bout.pts[bout.pts.size() - 1].distance_to(_joueur)
+		var ici := v.pts[v.pts.size() - 1].distance_to(_joueur)
+		var s_eloignent := droit.filter(func(w: RoutesPolice.Voie) -> bool: return loin.call(w) > ici)
+		if not s_eloignent.is_empty():
+			droit = s_eloignent
 	var memes := droit.filter(func(w: RoutesPolice.Voie) -> bool: return w.cls == v.cls and w.cls != "chemin")
 	var liste := memes if not memes.is_empty() and _rng.randf() < 0.6 else droit
 	return liste[_rng.randi() % liste.size()]
@@ -309,7 +326,7 @@ func _patrouiller(u: UnitePolice, dt: float) -> void:
 			return
 		u.s -= u.voie.longueur
 		u.voie = u.suivante
-		u.suivante = _choisir(u.voie)
+		u.suivante = _choisir(u.voie, u)
 	var q := routes.at(u.voie, u.s)
 	u.x = q[0].x + q[1].y * u.decalage
 	u.z = q[0].y - q[1].x * u.decalage
@@ -374,7 +391,7 @@ func _passage_libre(u: UnitePolice) -> bool:
 
 # ═══════════ Regard ═══════════
 
-## L'unité voit-elle ce point ? Moins de 95 m le jour, 75 m la nuit (× 1,4 en poursuite), sans bâtiment entre les deux.
+## L'unité voit-elle ce point ? Moins de 95 m le jour, 66 m la nuit (× 1,4 en poursuite), sans bâtiment entre les deux.
 func voit(u: UnitePolice, p: Vector2) -> bool:
 	var a := Vector2(u.x, u.z)
 	var d := a.distance_to(p)

@@ -95,7 +95,8 @@ func _test_presence() -> Array:
 		var a := float(presence) / n
 		var b := float(somme) / n
 		var v := float(vues) / n
-		ok = ok and absf(a - m.presence) < 0.1 and absf(b - m.patrouilles) < 0.2 and v < float(m.voit_joueur) * 2.0
+		# demande du joueur : jamais plus de police que sur le web (tirage fixe : la marge couvre la taille de l'échantillon)
+		ok = ok and a < m.presence + 0.03 and a > m.presence - 0.12 and b < m.patrouilles + 0.05 and v < float(m.voit_joueur) * 1.05
 		lignes.append("%s %s %d %% (web %d %%), voit le joueur %.1f %% (web %.1f %%)" % [m.niveau, "nuit" if m.nuit else "jour",
 			roundi(a * 100), roundi(m.presence * 100), v * 100, m.voit_joueur * 100])
 	p.reinitialiser()
