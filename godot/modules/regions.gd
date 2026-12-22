@@ -9,3 +9,6 @@ func brancher() -> void:
 	var r := Regions.new()
 	r.name = "Regions"
 	jeu.add_child(r)
+	var t := TraficRegions.new()
+	t.jeu = jeu
+	jeu.add_child(t)
