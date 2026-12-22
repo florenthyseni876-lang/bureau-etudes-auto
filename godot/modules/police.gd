@@ -14,3 +14,4 @@ func brancher() -> void:
 	police.jeu = jeu
 	police.circulation = jeu.get_node("Circulation") as Circulation
 	jeu.add_child(police)
+	Sauvegarde.enregistrer_section("police", police.dossier.ecrire, police.dossier.lire)
