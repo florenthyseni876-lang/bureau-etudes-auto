@@ -40,21 +40,26 @@ func _ready() -> void:
 	var murs := Node3D.new()
 	murs.name = "Collisions"
 	add_child(murs)
-	_sol()
-	_hall(murs)
-	await _souffler()
-	_atelier(murs)
-	await _souffler()
-	_parking(murs)
-	await _souffler()
-	_rue(murs)
-	await _souffler()
+	if c.get("style", "") == "campagne":
+		_campagne(murs)
+		await _souffler()
+	else:
+		_sol()
+		_hall(murs)
+		await _souffler()
+		_atelier(murs)
+		await _souffler()
+		_parking(murs)
+		await _souffler()
+		_rue(murs)
+		await _souffler()
 	if progressif:
 		await Outils3D.fusionner_par_tranches(self)
 	else:
 		Outils3D.fusionner(self)
 	construit = true
 	fini.emit()
+	Partie.emettre("monde:concession_construite", {"zone": zone_id})
 
 
 func _l(x: float, z: float, y: float = 0.0) -> Vector3:
@@ -70,8 +75,24 @@ func _sol() -> void:
 	var W: float = c.W
 	var Dp: float = c.Dp
 	Outils3D.boite(self, Vector3(W, 0.04, Dp - 1.0), _l(0, 0.5 + (Dp - 1.0) * 0.5, 0.02), M(Color(0.2, 0.2, 0.21), 0.9)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_entree(M(Color(0.2, 0.2, 0.21), 0.9))
 	for s: float in [-1.0, 1.0]:
 		Outils3D.boite(self, Vector3(0.25, 0.14, Dp), _l(s * W * 0.5, Dp * 0.5, 0.07), M(Color(0.78, 0.77, 0.74), 0.8))
+
+
+## Hors de la ville, le terrain est en retrait de la route : une entrée de 7 m la rejoint (js/45k).
+func _entree(mat: Material) -> void:
+	if c.get("region", "centre") == "centre":
+		return
+	var x: float = plan.livraison.x if c.get("style", "") != "campagne" else 4.0
+	var k := 0.0
+	while k < 24.0:
+		var q := Monde.local_concession(c, x, -k)
+		if not Regions.instance.reseau.plus_proche(q.x, q.z).is_empty():
+			break
+		k += 0.5
+	if k > 0.5 and k < 24.0:
+		Outils3D.boite(self, Vector3(7, 0.04, k + 0.4), _l(x, -k * 0.5 + 0.2, 0.018), mat).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _hall(murs: Node3D) -> void:
@@ -226,3 +247,48 @@ func _voiture(x: float, z: float, y: float, cap: float, couleur: Color, murs: No
 		if String(car.get_path_to(gi)).begins_with("Roue"):
 			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # celle de la caisse suffit
 	Outils3D.mur(murs, Vector3(1.9, 1.4, 4.4), car.position + Vector3(0, 0.7, 0)).rotation.y = cap
+
+
+## Garage d'occasions de campagne (js/45k) : maison de village, cour de gravier, ardoise des prix, fanions.
+func _campagne(murs: Node3D) -> void:
+	var W: float = c.W
+	var Dp: float = c.Dp
+	var gravier := M(Color(0.62, 0.58, 0.5), 0.98)
+	Outils3D.boite(self, Vector3(W, 0.05, Dp - 0.6), _l(0, Dp * 0.5, 0.02), gravier).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_entree(gravier)
+	var cx: float = (plan.bx0 + plan.bx1) * 0.5
+	var cz: float = (plan.zb0 + plan.zb1) * 0.5
+	var mur := M(Color("eadcc0"), 0.9)
+	var vert := M(Color("2f6a32"), 0.6)
+	var tuile := M(Color("a85a40"), 0.9)
+	Outils3D.boite(self, Vector3(12, 4.4, 9), _l(cx, cz, 2.2), mur)
+	Outils3D.boite(self, Vector3(12.1, 0.6, 9.1), _l(cx, cz, 0.3), M(Color(0.6, 0.56, 0.5), 0.95))
+	Outils3D.mur(murs, Vector3(12, 4.4, 9), _l(cx, cz, 2.2))
+	for s: float in [-1.0, 1.0]:
+		var pan := Outils3D.boite(self, Vector3(13.0, 0.18, 5.7), _l(cx, cz + s * 2.5, 5.35), tuile)
+		pan.rotation.x = s * 0.4
+	# pignons en gradins fins : le triangle sous le toit
+	for k in 8:
+		Outils3D.boite(self, Vector3(12, 0.26, 9.0 - k * 1.1), _l(cx, cz, 4.5 + k * 0.24), mur)
+	Outils3D.boite(self, Vector3(1.1, 2.2, 0.08), _l(cx, plan.zb0 - 0.03, 1.1), vert)
+	for x: float in [-3.8, 3.8]:
+		Outils3D.boite(self, Vector3(1.3, 1.3, 0.06), _l(cx + x, plan.zb0 - 0.03, 1.7), M(Color(0.15, 0.2, 0.26), 0.2))
+		for s: float in [-0.95, 0.95]:
+			Outils3D.boite(self, Vector3(0.5, 1.4, 0.07), _l(cx + x + s, plan.zb0 - 0.05, 1.7), vert)
+	var e := Enseigne.creer(self, "OCCASIONS DE VALCOMBE", "Garage Bonnet · achat · vente · reprise", Monde.couleur(c.fond), Monde.couleur(c.texte), 9.0, 1.3)
+	e.position = _l(cx, plan.zb0 - 0.12, 3.5)
+	e.rotation.y = PI
+	var bois := M(Color("5a4a3a"), 0.9)
+	Outils3D.boite(self, Vector3(0.08, 1.2, 0.08), _l(W * 0.5 - 2.6, 1.6, 0.6), bois)
+	var a := Enseigne.creer(self, "PRIX CHOC", "dès 1 500 €", Color(0.13, 0.17, 0.15), Color(0.95, 0.95, 0.9), 1.6, 1.0, false, 60.0)
+	a.position = _l(W * 0.5 - 2.6, 1.5, 1.6)
+	a.rotation.y = PI
+	for s: float in [-1.0, 1.0]:
+		Outils3D.cylindre(self, 0.05, 4.0, _l(s * (W * 0.5 - 0.6), 0.8, 2.0), bois, 8)
+	Outils3D.boite(self, Vector3(W - 1.2, 0.03, 0.03), _l(0, 0.8, 3.9), M(Color(0.2, 0.2, 0.2), 0.8))
+	var fanions: Array[Color] = [Color("c02a2a"), Color("f2c600"), Color("2a5db0"), Color.WHITE, Color("2a7a3a")]
+	for i in 18:
+		var f := Outils3D.boite(self, Vector3(0.36, 0.36, 0.02), _l(-W * 0.5 + 1.6 + i * (W - 3.2) / 17.0, 0.8, 3.66), M(fanions[i % 5], 0.9))
+		f.rotation.z = PI * 0.25
+	for i in 7:
+		places_occasions.append({"position": to_global(_l(-W * 0.5 + 3.0 + i * 3.0, 8.0)), "cap": rotation.y})
