@@ -19,6 +19,8 @@ var patron: Patron     ## réglages et vie du patron de ses garages (js/66), ét
 var employes: Employes ## salariés de ses garages (js/60), état dans c.equipe
 var arnaque: Arnaque   ## honnêteté (js/49), état dans c.arn
 var immo: Immobilier   ## logements, garages, usines, voitures garées (js/52), état dans c.immo
+var logis: Logements   ## intérieurs des logements (js/52a)
+var usines: Usines     ## intérieurs des usines (js/52u)
 var gestion: Gestion   ## registre, rentabilité, tableau de bord (js/65), état dans c.pat.gest
 var noir: Noir         ## travail au noir dans la cour du studio (js/43), état dans c.noir
 
@@ -42,6 +44,12 @@ func _init() -> void:
 	arnaque = Arnaque.new(self)
 	c.arn = arnaque.s
 	immo = Immobilier.new(self)
+	logis = Logements.new()
+	logis.carriere = self
+	add_child(logis)
+	usines = Usines.new()
+	usines.carriere = self
+	add_child(usines)
 	c.immo = immo.s
 
 
@@ -199,6 +207,12 @@ func verifier_promotion() -> bool:
 		Interface.notifier("Le patron vous nomme mécanicien : vous êtes payé davantage et on vous confie des travaux plus délicats.", "bien")
 		return true
 	return false
+
+
+## Mode administrateur (js/54) : l'argent remonte dès qu'il passe sous la moitié.
+func argent_change(x: float) -> void:
+	if Admin.actif(self) and x < Admin.ARGENT * 0.5:
+		Admin.appliquer.call_deferred(self)
 
 
 ## Bus d'événements de la partie.
@@ -403,6 +417,7 @@ func nouveau_jour(d: int) -> void:
 	employes.jour_suivant(d)
 	gestion.jour_suivant(d)
 	patron.nouveau_jour(d)
+	Admin.appliquer(self)
 
 
 # ═══════════ Objectifs (js/42 tutorial, longGoals) ═══════════
@@ -642,6 +657,11 @@ func _exposer(parent: Node3D, place: Dictionary, a: Dictionary) -> void:
 
 # ═══════════ Sauvegarde ═══════════
 
+func _rentrer(id: String) -> void:
+	if jeu.mode == "pieton":
+		logis.entrer(id)
+
+
 func ecrire() -> Dictionary:
 	return c.duplicate(true)
 
@@ -666,7 +686,13 @@ func lire(d: Dictionary) -> void:
 	c.noir = noir.n
 	arnaque.lire(c.get("arn"))
 	c.arn = arnaque.s
+	logis._quitter()
+	usines._quitter()
 	immo.lire(c.get("immo"))
+	var chez := str(immo.s.get("dedans", ""))
+	immo.s.erase("dedans")
+	if chez != "":
+		_rentrer.call_deferred(chez)   # partie enregistrée à l'intérieur, une fois le joueur replacé
 	c.immo = immo.s
 	if c.emp == "proprio" and not possede(str(c.ownZone)):
 		c.emp = "aucun"   # js/52 : un garage qui n'est plus à vous n'est plus votre lieu de travail

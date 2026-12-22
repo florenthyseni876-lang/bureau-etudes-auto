@@ -25,6 +25,20 @@ func plans() -> Dictionary:
 		"carriere_gestion_registre": [18.0 * 60, _plan_gestion.bind(1)],
 		"carriere_gestion_rentabilite": [18.0 * 60, _plan_gestion.bind(2)],
 		"carriere_concession_achat": [15.0 * 60, _plan_concession_achat],
+		"logis_studio": [10.0 * 60, _plan_logis.bind("appart", Vector3(2.9, 0, 0.8), Vector3(-2.0, 0.9, 4.2))],
+		"logis_maison": [15.0 * 60, _plan_logis.bind("loge1", Vector3(1.2, 0, 3.6), Vector3(-1.6, 1.0, 0.8))],
+		"logis_appartement_nuit": [22.0 * 60, _plan_logis.bind("loge2", Vector3(0.5, 0, 4.4), Vector3(-2.6, 1.0, 1.4))],
+		"logis_pavillon": [11.0 * 60, _plan_logis.bind("loge3", Vector3(-0.5, 0, 5.0), Vector3(4.6, 0.9, 1.6))],
+		"logis_pavillon_garage": [11.0 * 60, _plan_logis.bind("loge3", Vector3(-1.4, 0, 5.6), Vector3(-4.6, 0.8, 2.2))],
+		"logis_villa": [16.0 * 60, _plan_logis.bind("loge4", Vector3(-3.8, 0, 3.0), Vector3(-9.0, 1.1, 4.6))],
+		"logis_villa_bureau": [16.0 * 60, _plan_logis.bind("loge4", Vector3(3.4, 0, 9.0), Vector3(3.4, 1.0, 14.0))],
+		"usine_marchand": [10.0 * 60, _plan_usine.bind("usine1", Vector3(9.0, 0, 5.5), Vector3(-6.0, 1.4, -7.0))],
+		"usine_vallon": [10.0 * 60, _plan_usine.bind("usine2", Vector3(-24.0, 0, 6.0), Vector3(4.0, 1.6, -6.0))],
+		"usine_vallon_banc": [10.0 * 60, _plan_usine.bind("usine2", Vector3(-17.0, 0, -6.6), Vector3(-20.5, 1.2, -14.0))],
+		"usine_vallon_expedition": [10.0 * 60, _plan_usine.bind("usine2", Vector3(2.0, 0, 16.5), Vector3(22.0, 1.4, 8.0))],
+		"usine_vallon_etudes": [10.0 * 60, _plan_usine.bind("usine2", Vector3(25.0, 0, -8.8), Vector3(19.5, 1.0, -15.5))],
+		"admin": [10.0 * 60, _plan_admin],
+		"admin_menu": [10.0 * 60, _plan_admin_menu],
 		"immo_fiche": [15.0 * 60, _plan_immo_fiche],
 		"immo_biens": [15.0 * 60, _plan_immo_biens],
 		"immo_garage_prive": [15.0 * 60, _plan_immo_voitures],
@@ -448,3 +462,49 @@ func _plan_immo_facade(id: String) -> void:
 	jeu.pieton.placer(Vector3(p.x, 0, p.y), 0.0)
 	jeu.pieton.regarder(Vector3(z.entree.x, 2.6, z.entree.y))
 	await _attendre(3)
+
+
+## Intérieur d'un logement, vu d'un point de son plan.
+func _plan_logis(id: String, oeil: Vector3, cible: Vector3) -> void:
+	Interface.fermer_tout()
+	await _a_pied()
+	var car := _car()
+	Partie.argent = 2000000.0
+	jeu.atelier.reputation = 80.0
+	car.c.dipl = {"cap": 1, "bts": 1}
+	car.c.stats.jobs = 12
+	if id != "appart" and not car.immo.a(id):
+		car.immo.acheter(id, "cash")
+	if car.immo.places_libres() > 0 and (car.immo.s.cars as Array).size() < 6:
+		car.immo.garer({"id": "achat:x", "nom": "Peugeot 208", "kind": "citadine", "color": 0xb03030, "model": "p208"})
+		car.immo.garer({"id": "achat:y", "nom": "BMW", "kind": "berline", "color": 0x2f5da8, "model": "bmw320d"})
+	car.logis.entrer(id)
+	var r: Node3D = car.logis._racine
+	jeu.pieton.placer(r.to_global(oeil), 0.0)
+	jeu.pieton.regarder(r.to_global(cible))
+	await _attendre(3)
+
+
+func _plan_usine(id: String, oeil: Vector3, cible: Vector3) -> void:
+	Interface.fermer_tout()
+	await _a_pied()
+	var us := _car().usines
+	us.entrer(id)
+	us._t = 9.0
+	us.regime = 5200.0
+	us.essai_banc = 4.0
+	jeu.pieton.placer(us._racine.to_global(oeil), 0.0)
+	jeu.pieton.regarder(us._racine.to_global(cible))
+	await _attendre(3)
+
+
+func _plan_admin() -> void:
+	Interface.fermer_tout()
+	_car().embaucher("patron")
+	Admin.regler(_car(), true)
+	Admin.ouvrir(_car())
+
+
+func _plan_admin_menu() -> void:
+	Interface.fermer_tout()
+	jeu.menu.ouvrir()
