@@ -15,7 +15,7 @@ const DESCRIPTIONS := {
 	"occasion": "Voitures d'occasion.", "usine": "Une usine à vendre.", "logement": "Un logement.",
 }
 
-static var _portes := {}     ## id de zone → Callable(zone: Dictionary)
+static var _portes := {}     ## id de zone → Callable(zone: Dictionary), vidé à la fin de la partie
 
 var jeu: Jeu
 var zone_courante := ""
@@ -33,6 +33,12 @@ static func definir_porte(id: String, fonction: Callable) -> void:
 func _ready() -> void:
 	_portes_des_lieux()
 	_commandes_des_ponts()
+
+
+## Les portes appartiennent à la partie : gardées dans la variable statique jusqu'à l'arrêt du moteur, leurs fonctions
+## anonymes seraient libérées après leurs scripts (mémoire corrompue à la fermeture du jeu).
+func _exit_tree() -> void:
+	_portes.clear()
 
 
 func _portes_des_lieux() -> void:

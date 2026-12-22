@@ -10,6 +10,7 @@ func tests() -> Array:
 		["Les couches suivent le lieu et le dehors s'étouffe", _test_couches],
 		["Coût de l'ambiance par image", _test_cout],
 		["Enregistrements WAV des ambiances", _test_wav],
+		["Partie fermée pendant le calcul des sons", _test_fermeture_pendant_calcul],
 	]
 
 
@@ -90,3 +91,19 @@ func _test_wav() -> Array:
 		l.append("%s rms %.3f" % [lieu, r.rms])
 		ok = ok and r.rms > 0.01 and FileAccess.file_exists(dossier.path_join("son_ambiance_%s.wav" % lieu))
 	return [ok, "7 extraits de 12 s : " + ", ".join(l)]
+
+
+## Recommencer ou quitter dans les premières secondes : la tâche de fond ne doit pas survivre à la partie.
+func _test_fermeture_pendant_calcul() -> Array:
+	await _attendre_sons()
+	var sons := Ambiance._cache
+	Ambiance._cache = {}
+	var a := Ambiance.new()
+	add_child(a)
+	await get_tree().process_frame
+	var en_cours := a._tache >= 0 and not a.pret
+	a.free()
+	var garde := Ambiance._cache.size() == sons.size()
+	await _images(120)   # sans l'attente à la fermeture, la tâche écrit ici dans un objet détruit
+	Ambiance._cache = sons
+	return [en_cours and garde, "fermée pendant le calcul : %s, sons gardés pour la partie suivante : %s" % [en_cours, garde]]

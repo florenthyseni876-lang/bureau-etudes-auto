@@ -279,8 +279,10 @@ Une nouvelle **action de commande** (touche) s'ajoute dans `Reglages.ACTIONS` : 
   renvoie `[["Nom", _test_x]]`, chaque test renvoie `[ok, "message avec les valeurs mesurées"]`). Le lanceur le trouve seul.
   Outils : `jeu`, `_images(n)`, `_appuyer(action)`, `_maintenir(action, s)`, `_viser(noeud)`, `_geste(noeud, nom, maintien)`,
   `_conduire(voiture, points)`, `_evenement_action(action)`. Chaque test reçoit une partie neuve.
-- **Tout lancer** : `GODOT=/chemin/vers/godot godot/outils/tests.sh` (fiche physique + tous les domaines). Un domaine :
-  `… res://tests/lancer.tscn -- atelier` ; un test : `-- atelier:2`.
+- **Tout lancer** : `GODOT=/chemin/vers/godot godot/outils/tests.sh` (fiche physique + tous les domaines, trois moteurs
+  en parallèle). Quelques domaines : `tests.sh atelier carriere` ; un seul test : `… res://tests/lancer.tscn -- atelier:2`.
+  Un plantage du moteur, même à la fermeture, fait échouer le domaine.
+- **Variables statiques** : jamais de `Callable` ni de nœud gardés après la partie (les vider dans `_exit_tree`).
 - **Ajouter une capture** : `tests/plans/<domaine>.gd` (`extends PlansCaptures`, `plans()` → `{"nom": [minute, _plan_x]}`),
   puis `godot/outils/captures.sh nom` (Xvfb ; `RESOLUTION=3840x2160`, `RENDU=gl_compatibility`, `CLAVIER=qwerty` au besoin).
 - Le workflow GitHub `prototype-godot.yml` lance **tous** les tests avant d'exporter : un test rouge bloque les exports.

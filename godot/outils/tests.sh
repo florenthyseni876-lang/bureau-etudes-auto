@@ -1,29 +1,47 @@
 #!/usr/bin/env bash
-# Lance TOUS les tests automatiques du prototype (sans fenêtre). Code de sortie 0 si tout passe.
-# Usage : GODOT=/chemin/vers/Godot_v4.7.2-stable_linux.x86_64 godot/outils/tests.sh
+# Lance TOUS les tests automatiques (sans fenêtre). Code de sortie 0 si tout passe.
+# Usage : GODOT=/chemin/vers/Godot_v4.7.2-stable_linux.x86_64 godot/outils/tests.sh [domaine…]
+#   PARALLELE    : domaines testés en même temps (3 par défaut)
+#   LIMITE_TESTS : durée maximale d'un domaine, en secondes (600 par défaut)
+# Chaque domaine (tests/domaines/<domaine>.gd) tourne dans son propre moteur, avec ses propres données utilisateur.
+# Un domaine échoue si un test échoue, s'il n'y a pas de bilan (blocage) ou si le moteur plante, même à la fermeture.
 # Résultats : console et godot/tests/resultats.txt.
 cd "$(dirname "$0")/.."
-JOURNAL="$(mktemp)"
+DOSSIER="$(mktemp -d)"
+export DOSSIER LIMITE="${LIMITE_TESTS:-600}"
+
+tester_domaine() {
+	local journal="$DOSSIER/$1.txt" debut=$SECONDS code bilan
+	mkdir -p "$DOSSIER/donnees_$1"
+	XDG_DATA_HOME="$DOSSIER/donnees_$1" timeout "$LIMITE" outils/godot.sh --headless --path . --fixed-fps 60 \
+		--audio-driver Dummy res://tests/lancer.tscn -- "$1" > "$journal" 2>&1
+	code=$?
+	bilan="$(grep -aE '^[0-9]+ test\(s\)' "$journal")"
+	if [ "$code" = 0 ] && [[ "$bilan" =~ ^[1-9][0-9]*\ test\(s\),\ 0\ échec ]]; then
+		echo "$1 : $bilan, $((SECONDS - debut)) s"
+	elif [ "$code" = 124 ]; then
+		echo "ÉCHEC $1 : arrêté au bout de $LIMITE s (blocage ?) ${bilan}"
+	else
+		echo "ÉCHEC $1 : ${bilan:-aucun bilan}, code du moteur $code"
+	fi
+}
+export -f tester_domaine
+
 timeout 180 outils/godot.sh --headless --path . --import >/dev/null 2>&1 || true
 echo "── Physique seule (fiche technique) ──"
 timeout 120 outils/godot.sh --headless --path . --script res://tests/test_physique.gd 2>&1 | grep -v "^Godot Engine\|^$"
 echo "── Tests dans la scène du jeu ──"
-outils/godot.sh --headless --path . --fixed-fps 60 --audio-driver Dummy res://tests/lancer.tscn > "$JOURNAL" 2>&1 &
-PID=$!
-# attente du bilan (LIMITE_TESTS secondes, 10 min par défaut : les tests voitures construisent les 66 modèles) ; si le moteur tarde à s'arrêter après le bilan, on l'arrête au bout de 5 s
-for i in $(seq 1 "${LIMITE_TESTS:-600}"); do
-	if ! kill -0 "$PID" 2>/dev/null; then break; fi
-	if grep -qE "^[0-9]+ test\(s\)" "$JOURNAL"; then
-		for j in 1 2 3 4 5; do kill -0 "$PID" 2>/dev/null || break; sleep 1; done
-		kill "$PID" 2>/dev/null
-		break
-	fi
-	sleep 1
-done
-kill "$PID" 2>/dev/null
-wait "$PID" 2>/dev/null
-grep -E "^(OK|ÉCHEC|[0-9]+ test)|SCRIPT ERROR|Parse Error" "$JOURNAL"
-# verdict lu dans le bilan (plus sûr que le code de sortie si l'arrêt du moteur traîne)
-if grep -qE "^[0-9]+ test\(s\), 0 échec\(s\)" "$JOURNAL"; then rm -f "$JOURNAL"; exit 0; fi
-echo "Journal complet : $JOURNAL"
+if [ $# -gt 0 ]; then DOMAINES=("$@"); else DOMAINES=($(basename -s .gd tests/domaines/*.gd)); fi
+printf '%s\n' "${DOMAINES[@]}" | xargs -P "${PARALLELE:-3}" -I{} bash -c 'tester_domaine {}' > "$DOSSIER/bilans" 2>/dev/null
+
+for d in "${DOMAINES[@]}"; do grep -aE "^(OK|ÉCHEC)|SCRIPT ERROR|Parse Error" "$DOSSIER/$d.txt"; done | tee tests/resultats.txt
+echo "── Bilan par domaine ──"
+sort "$DOSSIER/bilans" | tee -a tests/resultats.txt
+TOTAL="$(grep -ahoE '^[0-9]+ test' "$DOSSIER"/*.txt | awk '{n += $1} END {print n + 0}')"
+if [ "$(wc -l < "$DOSSIER/bilans")" = "${#DOMAINES[@]}" ] && ! grep -q "^ÉCHEC" "$DOSSIER/bilans"; then
+	echo "$TOTAL test(s), 0 échec(s)" | tee -a tests/resultats.txt
+	rm -rf "$DOSSIER"
+	exit 0
+fi
+echo "$TOTAL test(s), des échecs : journaux complets dans $DOSSIER" | tee -a tests/resultats.txt
 exit 1

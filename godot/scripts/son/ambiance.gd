@@ -76,6 +76,15 @@ func _ready() -> void:
 		_tache = WorkerThreadPool.add_task(_calculer_sons, false, "Sons d'ambiance")
 
 
+## Partie fermée pendant le calcul : la tâche de fond écrit dans cet objet, on l'attend avant qu'il soit détruit
+## (sinon plantage) et on garde ses sons pour la partie suivante.
+func _exit_tree() -> void:
+	if _tache >= 0:
+		WorkerThreadPool.wait_for_task_completion(_tache)
+		_tache = -1
+		_cache = _resultat
+
+
 # ═══════════ Bus ═══════════
 
 func _creer_bus() -> void:
