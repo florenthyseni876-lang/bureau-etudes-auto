@@ -7,6 +7,7 @@ extends SuiteTests
 const REFERENCES := "res://tests/domaines/carriere_references.json"
 const REFERENCES_PATRON := "res://tests/domaines/patron_references.json"
 const REFERENCES_EMPLOYES := "res://tests/domaines/employes_references.json"
+const REFERENCES_CONCESSIONS := "res://tests/domaines/concessions_references.json"
 
 var _refs := {}
 var _refs_patron := {}
@@ -26,6 +27,8 @@ func tests() -> Array:
 		["Mon garage en jeu : clients aux prix du patron, réserve agrandie, réapprovisionnement, bilan, contrat", _test_mon_garage],
 		["Employés : CV tirés au même hasard, quinze matins (salaires, humeur, formation), plans de travail = web", _test_employes_web],
 		["Employés en jeu : annonce, CV, entretien, embauche, voitures rendues par l'équipe, formation, licenciement", _test_employes_jeu],
+		["Concessions : prix neufs et d'occasion, fiches, catalogues, annonces du jour, parkings, reprises = web", _test_concessions_web],
+		["Concession en jeu : essai, achat comptant puis à crédit, voiture livrée, occasion vendue retirée du parking", _test_concession_jeu],
 	]
 
 
@@ -658,3 +661,97 @@ func _test_employes_jeu() -> Array:
 	var ok: bool = annonce and arrive and bureau_ok and embauche and sur_pont and encaisse and forme and panneau_equipe and licencie
 	return [ok, "annonce (30 €) et 3 CV : %s ; candidat arrivé : %s ; entretien depuis le bureau : %s (%d échanges), embauché(e) : %s ; voiture de l'équipe sur le pont : %s, rendue en %d min et encaissée : %s (%s) ; formation 1 200 € : %s ; panneau équipe : %s ; licenciement (indemnité %s) : %s" % [
 		annonce, arrive, bureau_ok, echanges, embauche, sur_pont, minutes, encaisse, detail, forme, panneau_equipe, Partie.euros(sal), licencie]]
+
+
+func _test_concessions_web() -> Array:
+	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(REFERENCES_CONCESSIONS))
+	var ecarts: Array[String] = []
+	for id: String in ref.neuf:
+		if not _egal(Concessions.prix_neuf(id), float(ref.neuf[id])):
+			ecarts.append("neuf %s : %s au lieu de %s" % [id, Concessions.prix_neuf(id), ref.neuf[id]])
+		var f := Concessions.fiche(id)
+		for k: String in ref.fiches[id]:
+			if not _pareil(f[k], ref.fiches[id][k]):
+				ecarts.append("fiche %s · %s : %s au lieu de %s" % [id, k, f[k], ref.fiches[id][k]])
+		var libelle := str(Catalogues.voiture(id).get("libelle", ""))
+		if libelle != str(ref.noms[id]):
+			ecarts.append("nom %s : « %s » au lieu de « %s »" % [id, libelle, ref.noms[id]])
+	for r: Dictionary in ref.occasion:
+		var v := Concessions.prix_occasion(str(r.id), int(r.y), float(r.km))
+		if not _egal(v, float(r.prix)):
+			ecarts.append("occasion %s %d : %s au lieu de %s" % [r.id, int(r.y), v, r.prix])
+	for cid: String in ref.catalogues:
+		var l := Concessions.catalogue(cid).map(func(o: Dictionary) -> Array: return [o.id, o.prix])
+		if not _pareil(l, ref.catalogues[cid]):
+			ecarts.append("catalogue %s" % cid)
+	var n_annonces := 0
+	for r: Dictionary in ref.stocks:
+		var l := Concessions.stock(str(r.c), int(r.jour), r.sold).map(func(a: Dictionary) -> Dictionary: return {"id": a.id, "model": a.model, "year": a.year, "km": a.km, "color": a.color, "prix": a.prix, "slot": a.slot})
+		n_annonces += l.size()
+		if not _pareil(l, r.l):
+			ecarts.append("annonces %s jour %d : %s au lieu de %s" % [r.c, int(r.jour), l.slice(0, 1), (r.l as Array).slice(0, 1)])
+	for r: Dictionary in ref.parkings:
+		var sold: Array = ["occ9", "concess_rd-10"] if int(r.jour) == 5 else []
+		var l := Concessions.parking(str(r.c), int(r.jour), sold).map(func(a: Dictionary) -> Variant: return a.id if not a.is_empty() else null)
+		if not _pareil(l, r.l):
+			ecarts.append("parking %s jour %d : %s au lieu de %s" % [r.c, int(r.jour), l, r.l])
+	for r: Dictionary in ref.reprises:
+		var v := Concessions.reprise(r.car)
+		if not _egal(v, float(r.valeur)):
+			ecarts.append("reprise %s : %s au lieu de %s" % [r.car, v, r.valeur])
+	return [ecarts.is_empty(), "%d prix neufs et fiches, %d prix d'occasion, %d catalogues, %d annonces sur 4 jours, %d parkings, %d reprises ; écarts : %s" % [
+		(ref.neuf as Dictionary).size(), (ref.occasion as Array).size(), (ref.catalogues as Dictionary).size(), n_annonces, (ref.parkings as Array).size(),
+		(ref.reprises as Array).size(), ", ".join(ecarts.slice(0, 5)) if not ecarts.is_empty() else "aucun"]]
+
+
+func _test_concession_jeu() -> Array:
+	var car := _car()
+	var z := "concess_rd"
+	Partie.jour = 4
+	Partie.argent = 60000.0
+	await _a_pied_test()
+	car.maj_parkings(true)
+	await _images(2)
+	var cm := car._concession_monde(z)
+	var exposees: int = (car.parkings.get(z) as Node3D).get_child_count() if cm and car.parkings.has(z) else -1
+	# la porte ouvre le panneau du vendeur
+	PanneauxConcession.ouvrir(car, z)
+	await _images(2)
+	var panneau: bool = _panneau() != null and _panneau().boutons().any(func(b: Button) -> bool: return b.text == "Essai")
+	Interface.fermer_tout()
+	# essai : la voiture devient celle de l'offre, puis revient
+	var occs := Concessions.stock(z, Partie.jour, car.c.deal.sold)
+	var o: Dictionary = occs[0]
+	for a: Dictionary in occs:
+		if int(a.slot) >= 0:
+			o = a
+			break
+	car.essayer(o)
+	var en_essai: bool = jeu.voiture.modele_id == str(o.model)
+	car.essai.reste = 0.01
+	await _images(3)
+	var rendu: bool = car.essai.is_empty() and jeu.voiture.modele_id == "compacte"
+	# achat comptant : reprise de 600 €, voiture livrée, occasion retirée du parking
+	var argent0 := Partie.argent
+	var r := car.acheter(o, "cash")
+	await _images(2)
+	var comptant: bool = r.ok and _egal(argent0 - Partie.argent, float(o.prix) - 600.0) and jeu.voiture.modele_id == str(o.model) and (car.c.deal.sold as Array).has(o.id)
+	var livree: bool = cm != null and jeu.voiture.global_position.distance_to(cm.get("livraison")) < 1.5
+	var reste: int = (car.parkings.get(z) as Node3D).get_child_count() if car.parkings.has(z) and is_instance_valid(car.parkings.get(z)) else -1
+	# achat à crédit d'une neuve : 20 % d'apport, le reste en prêt de 540 jours
+	var neuve: Dictionary = Concessions.catalogue(z)[0]
+	var rep := Concessions.reprise(car.voiture_joueur())
+	var argent1 := Partie.argent
+	var prets0 := (car.c.loans as Array).size()
+	var r2 := car.acheter(neuve, "credit")
+	var net := float(neuve.prix) - rep
+	var credit: bool = r2.ok and (car.c.loans as Array).size() == prets0 + 1 and _egal(Partie.argent - argent1, (net - Concessions.rond(net * 0.2)) - net) and jeu.voiture.modele_id == str(neuve.model)
+	var ok: bool = exposees >= 3 and panneau and en_essai and rendu and comptant and livree and reste == exposees - 1 and credit
+	return [ok, "occasions exposées sur le parking : %d ; panneau du vendeur : %s ; essai (%s) : %s, rendu : %s ; achat comptant (%s, reprise 600 €) : %s, livrée : %s, retirée du parking : %d ; neuve à crédit (%s, apport %s) : %s" % [
+		exposees, panneau, Concessions.nom_offre(o), en_essai, rendu, Partie.euros(float(o.prix)), comptant, livree, reste, Concessions.nom_offre(neuve), Partie.euros(Concessions.rond(net * 0.2)), credit]]
+
+
+func _a_pied_test() -> void:
+	if jeu.mode == "volant":
+		jeu.descendre()
+	await _images(2)

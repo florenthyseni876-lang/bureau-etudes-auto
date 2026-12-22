@@ -21,6 +21,8 @@ func plans() -> Dictionary:
 		"carriere_cv": [10.0 * 60, _plan_cv],
 		"carriere_entretien_embauche": [10.0 * 60, _plan_entretien_embauche],
 		"carriere_equipe": [10.0 * 60, _plan_equipe],
+		"carriere_concession": [15.0 * 60, _plan_concession],
+		"carriere_concession_parking": [15.0 * 60, _plan_concession_parking],
 	}
 
 
@@ -232,3 +234,27 @@ func _plan_equipe() -> void:
 	e.demande = {"salaire": ReglesEmployes.rond(float(e.salaire) * 1.1 / 10.0) * 10.0, "jour": Partie.jour}
 	e.humeur = 44.0
 	PanneauxEmployes.equipe(car, "garage1")
+
+
+## Panneau de la concession Renault Dacia : occasions du jour (fiches, prix, essai, achat).
+func _plan_concession() -> void:
+	Interface.fermer_tout()
+	Partie.argent = 9800.0
+	PanneauxConcession.ouvrir(_car(), "concess_rd", 1)
+
+
+## Parking de la concession Peugeot Citroën : les occasions du jour exposées devant le hall.
+func _plan_concession_parking() -> void:
+	Interface.fermer_tout()
+	var car := _car()
+	car.maj_parkings(true)
+	await _a_pied()
+	var cm := car._concession_monde("concess_pc")
+	var places: Array = cm.get("places_occasions")
+	var milieu: Vector3 = (places[0].position + places[places.size() - 1].position) * 0.5
+	var dehors := (cm.get("livraison") as Vector3) - milieu
+	dehors.y = 0.0
+	var p := milieu + dehors.normalized() * 9.0 + Vector3(0, 0, 0)
+	jeu.pieton.placer(Vector3(p.x, 0, p.z), 0.0)
+	jeu.pieton.regarder(milieu + Vector3(0, 0.8, 0))
+	await _attendre(20)
