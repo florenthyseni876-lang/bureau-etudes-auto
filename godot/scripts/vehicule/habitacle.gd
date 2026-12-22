@@ -49,14 +49,59 @@ static var _chine: NoiseTexture2D
 static var _grain: NoiseTexture2D
 
 
+## Habitacles déjà construits, par gabarit et fiche : les suivants du même modèle en sont des copies (maillages et
+## matériaux partagés), ≈ 1 ms au lieu de ≈ 30 ms.
+static var _prototypes := {}
+
+
+static func _cle(gabarit: Dictionary, fiche: Dictionary) -> String:
+	var morceaux: Array[String] = [str(fiche.get("id", "")), str(fiche.get("kind", "")), str(fiche.get("gb", "")),
+		str(fiche.get("ev", false)), str(fiche.get("eng", {}).get("ch", 0)), str(fiche.get("eng", {}).get("rpm", 0))]
+	var cles := gabarit.keys()
+	cles.sort()
+	for k in cles:
+		var v: Variant = gabarit[k]
+		if v is Callable:
+			# profil du toit : échantillonné (deux modèles au même profil partagent leur habitacle)
+			var f := v as Callable
+			morceaux.append("%s=%.3f,%.3f,%.3f" % [k, float(f.call(0.5)), float(f.call(-0.5)), float(f.call(-1.2))])
+		else:
+			morceaux.append("%s=%s" % [k, str(v)])
+	return "|".join(morceaux)
+
+
 func construire(gabarit: Dictionary = {}, fiche: Dictionary = {}) -> void:
 	_g = GABARIT.duplicate()
 	_g.merge(gabarit, true)
 	name = "Habitacle"
-	_materiaux(str(fiche.get("kind", "berline")))
 	_graduations(fiche)
 	var sx: float = _g.siege_x
 	oeil_conducteur = Vector3(sx, float(_g.toit) - 0.315, -0.29)
+	var cle := _cle(gabarit, fiche)
+	if _prototypes.has(cle):
+		_copier(_prototypes[cle])
+		return
+	_construire_tout(fiche)
+	var proto := Node3D.new()
+	for enfant in get_children():
+		proto.add_child(enfant.duplicate())
+	_prototypes[cle] = proto
+
+
+## Reprend les nœuds d'un habitacle déjà construit (maillages partagés) et retrouve les pièces animées.
+func _copier(proto: Node3D) -> void:
+	for enfant in proto.get_children():
+		add_child(enfant.duplicate())
+	volant = find_child("Volant", false, false) as Node3D
+	aiguille_vitesse = find_child("AiguilleVitesse", false, false) as Node3D
+	aiguille_regime = find_child("AiguilleRegime", false, false) as Node3D
+	_lumiere = find_child("LumiereHabitacle", false, false) as OmniLight3D
+	regler_compteurs(0.0, 0.0)
+
+
+func _construire_tout(fiche: Dictionary) -> void:
+	var sx: float = _g.siege_x
+	_materiaux(str(fiche.get("kind", "berline")))
 	_planche()
 	_combine()
 	_volant()
@@ -604,18 +649,24 @@ func _portes_et_pavillon() -> void:
 		var a := Vector3(cote * (W * 0.5 - 0.035), cb, zb)
 		var b := Vector3(cote * dt, toit - 0.02, zh)
 		_montant(a, b, 0.065, 0.025, cote)
-		# montant milieu (B), plus large mais derrière le conducteur
-		_montant(Vector3(cote * (W * 0.5 - 0.06), cb, -0.6), Vector3(cote * (dt + 0.02), toit - 0.02, -0.6), 0.1, 0.03, cote)
-		# custode arrière
-		_montant(Vector3(cote * (W * 0.5 - 0.07), cb, zl + 0.3), Vector3(cote * (dt - 0.02), toit - 0.04, zl + 0.45), 0.22, 0.03, cote)
-	# pavillon : légèrement bombé, plus bas sur les bords
+		# montant milieu (B), plus large mais derrière le conducteur ; custode arrière. Le haut suit le pavillon réel du
+		# modèle (gabarit du lot Voitures : z_montant_b, z_custode, hauteur_toit(z), demi_toit_a(z)) ; sinon, valeurs
+		# génériques. Un peu sous le pavillon : rien ne traverse le toit d'une caisse dont le pavillon descend vers l'arrière.
+		var zb_m := float(_g.get("z_montant_b", -0.6))
+		_montant(Vector3(cote * (W * 0.5 - 0.06), cb, zb_m), Vector3(cote * (_demi_toit_en(zb_m) + 0.02), _toit_en(zb_m) - 0.04, zb_m), 0.1, 0.03, cote)
+		var zc0 := zl + 0.3
+		var zc1 := float(_g.get("z_custode", zl + 0.45))
+		_montant(Vector3(cote * (W * 0.5 - 0.07), minf(cb, _toit_en(zc0) - 0.1), zc0), Vector3(cote * (_demi_toit_en(zc1) - 0.02), _toit_en(zc1) - 0.06, zc1), 0.22, 0.03, cote)
+	# pavillon (ciel de toit) : légèrement bombé, plus bas sur les bords ; suit le profil réel du toit s'il est connu
 	var rangs_p := []
-	for k in 7:
-		var z := lerpf(zh - 0.02, zl + 0.15, k / 6.0)
+	for k in 9:
+		var z := lerpf(zh - 0.02, zl + 0.15, k / 8.0)
+		var hz := _toit_en(z)
+		var dz := _demi_toit_en(z)
 		var rang := PackedVector3Array()
 		for i in 11:
-			var x := lerpf(-dt, dt, i / 10.0)
-			rang.append(Vector3(x, toit - 0.03 - 0.035 * pow(absf(x) / dt, 3.0), z))
+			var x := lerpf(-dz, dz, i / 10.0)
+			rang.append(Vector3(x, hz - 0.03 - 0.035 * pow(absf(x) / dz, 3.0), z))
 		rangs_p.append(rang)
 	_loft(rangs_p, _ciel, "Pavillon")
 	# pare-soleils, plafonnier, rétroviseur intérieur
@@ -680,6 +731,22 @@ func _plaque_arrondie(largeur: float, hauteur: float, rayon: float, epaisseur: f
 		st.add_vertex(Vector3(p0.x, p0.y, e))
 	st.generate_normals()
 	return st.commit()
+
+
+## Hauteur intérieure du pavillon à z (gabarit du modèle : Callable hauteur_toit ; sinon toit constant).
+func _toit_en(z: float) -> float:
+	var f: Variant = _g.get("hauteur_toit")
+	if f is Callable and (f as Callable).is_valid():
+		return float((f as Callable).call(z))
+	return float(_g.toit)
+
+
+## Demi-largeur du pavillon à z (Callable demi_toit_a ; sinon demi_toit constant).
+func _demi_toit_en(z: float) -> float:
+	var f: Variant = _g.get("demi_toit_a")
+	if f is Callable and (f as Callable).is_valid():
+		return float((f as Callable).call(z))
+	return float(_g.demi_toit)
 
 
 ## Montant entre a et b : bande de largeur `large` tangente à la vitre, épaisseur `epais` vers l'intérieur.
