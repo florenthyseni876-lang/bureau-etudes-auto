@@ -28,6 +28,7 @@ func tests() -> Array:
 		["Protection sous moteur : quatre vis, tôle, pont bloqué", _test_protection],
 		["Vue rapprochée : cadrage, menu, séries d'écrous, serrage en étoile, zones, retour", _test_vue],
 		["Vue rapprochée à la souris : clic droit, menu, geste, Échap", _test_vue_souris],
+		["Outils et douilles de la vue rapprochée : mêmes tailles que le web", _test_outils],
 		["Durées de maintien de la version web", _test_durees],
 	]
 
@@ -784,3 +785,26 @@ func _test_durees() -> Array:
 		if absf(it.maintien - float(attendu[nom])) > 0.001:
 			ecarts.append("%s %.2f s (web %.2f s)" % [nom, it.maintien, attendu[nom]])
 	return [ecarts.is_empty(), "%d gestes vérifiés ; écarts : %s" % [attendu.size(), ", ".join(ecarts) if not ecarts.is_empty() else "aucun"]]
+
+
+## Tailles calculées par js/46 sockOf (exécuté avec node) pour quatre modèles.
+const DOUILLES_WEB := {"p208": {"bolt": 14, "brk": 19, "nut": 21, "bat": 13, "alt": 15, "plugs": 16, "glow": 8, "clip": 8, "top": 15, "inj": 10, "gear": 15, "arm": 13, "tens": 15, "sonde": 22}, "golf7": {"bolt": 13, "brk": 19, "nut": 17, "bat": 10, "alt": 13, "plugs": 14, "glow": 8, "clip": 10, "top": 13, "inj": 8, "gear": 17, "arm": 15, "tens": 17, "sonde": 22}, "clio4": {"bolt": 13, "brk": 19, "nut": 17, "bat": 10, "alt": 13, "plugs": 14, "glow": 8, "clip": 10, "top": 13, "inj": 8, "gear": 17, "arm": 15, "tens": 17, "sonde": 22}, "bmw320d": {"bolt": 10, "brk": 19, "nut": 19, "bat": 10, "alt": 13, "plugs": 14, "glow": 10, "clip": 10, "top": 13, "inj": 8, "gear": 17, "arm": 15, "tens": 17, "sonde": 22}}
+
+
+func _test_outils() -> Array:
+	var ecarts := []
+	for mdl: String in DOUILLES_WEB:
+		for k: String in DOUILLES_WEB[mdl]:
+			if OutilsGeste.douille(mdl, k) != int(DOUILLES_WEB[mdl][k]):
+				ecarts.append("%s %s : %d (web %d)" % [mdl, k, OutilsGeste.douille(mdl, k), DOUILLES_WEB[mdl][k]])
+	var j: Array[String] = []
+	var o := await _preparer("plaq_av", "p208", j)
+	if o.is_empty():
+		return [false, "; ".join(j)]
+	var g := jeu.atelier.familles_de(o)[0] as GestesFreins
+	var desserrer := OutilsGeste.pour(_interactif(o, "ecrou:0:0"), "p208")
+	g.e.w[0].n[0] = 2
+	var serrer := OutilsGeste.pour(_interactif(o, "ecrou:0:0"), "p208")
+	var piston := OutilsGeste.pour(_interactif(o, "piston:0"), "p208")
+	var ok := ecarts.is_empty() and desserrer.begins_with("boulonneuse") and serrer.begins_with("clé dynamométrique") and piston == "repousse-piston"
+	return [ok, "écarts avec le web : %s ; écrou : « %s » puis « %s » ; piston : « %s »" % ["aucun" if ecarts.is_empty() else ", ".join(ecarts), desserrer, serrer, piston]]
