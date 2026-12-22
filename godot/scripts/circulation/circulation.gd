@@ -142,8 +142,8 @@ func _process(_delta: float) -> void:
 
 func regler_qualite(q: int) -> void:
 	qualite = clampi(q, 0, DENSITES.size() - 1)
-	# ombre des piétons (un maillage de plus dans la passe d'ombre) à partir de la qualité Haute
-	_mm_pietons.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if qualite >= 2 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# ombre des piétons (≈ 700 000 primitives de plus à densité maximale) : en Ultra seulement
+	_mm_pietons.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if qualite >= 3 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_recon = 0.0
 
 
