@@ -75,7 +75,7 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	var dec := DecorRegion.new(racine, 7002)
 	for e in _rues:
 		m.surface(e)
-		dec.lampadaires_troncon(e, 40.0)
+		dec.lampadaires_troncon(e, 28.0)
 		await regions.tranche()
 	for id: String in regions.reseau.noeuds:
 		var n: Dictionary = regions.reseau.noeuds[id]
@@ -90,13 +90,13 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 		for z: float in [pk.position.y + 3.0, pk.end.y - 3.0]:
 			dec.batiments.uni(Vector3(x, 0.045, z), Vector3(0.12, 0.01, 4.8), Color(0.9, 0.9, 0.86))
 		x += 3.0
-	var teintes: Array[int] = [0xb03030, 0x2a4a8a, 0xe0e0e0, 0x202428, 0x3a7a4a]
-	for k in 14:
-		var cx := pk.position.x + 10.0 + rng.randf() * (pk.size.x - 20.0)
-		var cz := pk.position.y + 3.0 if rng.randf() < 0.5 else pk.end.y - 3.0
-		dec.batiments.uni(Vector3(cx, 0.55, cz), Vector3(1.7, 0.75, 4.0), Monde.couleur(teintes[k % 5]))
-		dec.batiments.uni(Vector3(cx, 1.15, cz - 0.2), Vector3(1.5, 0.5, 2.2), Color(0.12, 0.15, 0.18))
-		dec.collision(Vector3(cx, 0.75, cz), Vector3(1.9, 1.5, 4.2))
+	# voitures garées dans les places (deux rangs)
+	x = pk.position.x + 7.5
+	while x < pk.end.x - 6.0:
+		for z: float in [pk.position.y + 3.0, pk.end.y - 3.0]:
+			if rng.randf() < 0.45:
+				dec.voiture_garee(x, z, (0.0 if rng.randf() < 0.5 else PI) + rng.randf_range(-0.03, 0.03))
+		x += 3.0
 	await regions.tranche()
 	# pavillons le long des rues : deux files par rue, recul de 17 m (js/45r2 : house)
 	var places: Array[Rect2] = []
@@ -201,6 +201,9 @@ static func _jardin(dec: DecorRegion, rng: RandomNumberGenerator, x: float, z: f
 	var cote := 1.0 if rng.randf() < 0.5 else -1.0
 	var allee := cote * (large * 0.5 + 1.7)
 	dec.batiments.uni(c + g * allee + f * (rue * 0.5) + Vector3(0, 0.03, 0), t.call(2.8, rue, 0.04), Color(0.46, 0.45, 0.44))
+	if rng.randf() < 0.3:
+		var pv := c + g * allee + f * (prof * 0.5 + 0.6)
+		dec.voiture_garee(pv.x, pv.z, atan2(f.x, f.z) + (PI if rng.randf() < 0.5 else 0.0))
 	# clôture côté rue, ouverte devant l'allée et le portillon
 	var bord := f * (rue - 0.3)
 	var teinte := Color(0.2, 0.36, 0.16)

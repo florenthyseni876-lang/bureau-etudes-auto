@@ -392,6 +392,12 @@ func _conseils() -> Array:
 
 ## La police a perdu le joueur : la plaque a été relevée, avis par courrier majoré de 50 %.
 func _echapper() -> void:
+	# une voiture non conforme n'est sanctionnée que si la police arrête le joueur (demande du joueur) : rien par courrier
+	infractions = infractions.filter(func(i: Dictionary) -> bool: return i.type != "modifie")
+	if infractions.is_empty():
+		Interface.notifier("La police vous a perdu de vue.", "info")
+		police.finir_affaire()
+		return
 	var tot := total()
 	police.dossier.dettes.append({"montant": roundf(tot.montant * 1.5), "points": tot.points, "jour": Partie.jour,
 		"motifs": tot.lignes.map(func(l: Dictionary) -> String: return l.texte)})

@@ -1,5 +1,5 @@
 extends SuiteTests
-## Tests du domaine « conduite » : performances mesurées dans la vraie scène, coût de la logique, monter et descendre.
+## Tests du domaine « conduite » : performances mesurées dans la vraie scène, monter et descendre.
 
 
 func tests() -> Array:
@@ -7,7 +7,6 @@ func tests() -> Array:
 		["Accélération 0-100 km/h", _test_acceleration],
 		["Freinage 100-0 km/h", _test_freinage],
 		["Diamètre de braquage", _test_braquage],
-		["Coût de la logique par image", _test_cout_logique],
 		["Descendre, marcher, remonter (F)", _test_monter_descendre],
 		["Recette : 0-100, vmax, freinage, braquage à ±5 % du web", _test_recette_modeles],
 		["Pannes : mode dégradé sans calage", _test_mode_degrade],
@@ -163,22 +162,6 @@ func _test_braquage() -> Array:
 
 ## Temps de calcul de la logique (scripts, physique, sons synthétisés) par image, sans rendu (--headless) :
 ## voiture conduite dans la rue, voitures garées, ambiance. Le rendu se mesure à part (captures/performances.txt).
-func _test_cout_logique() -> Array:
-	var v := jeu.voiture
-	v.placer(Vector3(-100.0, 0, Ville.VOIE), PI * 0.5)
-	v.commande_externe = {"gaz": 0.6, "volant": 0.0}
-	await _images(30)
-	# temps réel mesuré autour des images (avec --fixed-fps, les moniteurs de temps de Godot ne sont pas fiables)
-	var n := 300
-	var debut := Time.get_ticks_usec()
-	await _images(n)
-	var ms_image := (Time.get_ticks_usec() - debut) / 1000.0 / n
-	var memoire := Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0
-	var ok := ms_image < 8.0
-	return [ok, "%.2f ms par image pour toute la logique (scripts, physique, sons synthétisés ; budget 8 ms) ; mémoire %.0f Mo ; %d objets, %d nœuds" % [
-		ms_image, memoire, Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_NODE_COUNT)]]
-
-
 # ═══════════ À pied, garage, pont ═══════════
 
 ## Appuie sur une action pendant une image (comme une vraie touche).

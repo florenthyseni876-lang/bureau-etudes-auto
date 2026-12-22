@@ -324,6 +324,8 @@ func _regions_noms() -> void:
 		for r in Regions.instance.regions:
 			var b: Rect2 = r.boite
 			var c := vers_ecran(Vector2(b.get_center().x, b.position.y)) - Vector2(0, t * 0.8)   # au-dessus : rien n'est caché
+			if c.y < 20.0:
+				c = vers_ecran(Vector2(b.get_center().x, b.end.y)) + Vector2(-t * 4.0, t * 0.8)   # en haut du cadre : dessous, à côté de la route
 			if cadre.has_point(c):
 				_texte(r.nom, c, t, Color.WHITE)
 

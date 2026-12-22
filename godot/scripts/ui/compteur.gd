@@ -6,6 +6,7 @@ var vitesse := 0.0
 var rpm := 0.0
 var rouge := 6500.0
 var rapport := "N"
+var limite := 0                 ## limitation de la route (km/h), rouge clair au-delà de 10 km/h de trop ; 0 : cachée
 const RPM_MAX := 7000.0
 
 
@@ -44,7 +45,14 @@ func _draw() -> void:
 		draw_string(police, c + d * (rayon - 32.0) + Vector2(-5, 6), str(k), HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(1, 1, 1, 0.6))
 	# vitesse et rapport
 	var txt := str(int(round(vitesse)))
-	draw_string(police, c + Vector2(-60, 14), txt, HORIZONTAL_ALIGNMENT_CENTER, 120, 46, Color.WHITE)
+	draw_string(police, c + Vector2(-60, 14), txt, HORIZONTAL_ALIGNMENT_CENTER, 120, 46,
+		Color("ff8a7a") if limite > 0 and vitesse > limite + 10.0 else Color.WHITE)
+	if limite > 0:
+		# petit panneau de limitation, sur le bord gauche du cadran
+		var l := c + Vector2(-rayon * 0.78, -rayon * 0.86)
+		draw_circle(l, 19.0, Color("c4161c"), true, -1.0, true)
+		draw_circle(l, 14.5, Color.WHITE, true, -1.0, true)
+		draw_string(police, l + Vector2(-20, 5.5), str(limite), HORIZONTAL_ALIGNMENT_CENTER, 40, 15 if limite < 100 else 12, Color(0.06, 0.06, 0.06))
 	draw_string(police, c + Vector2(-60, 38), "km/h", HORIZONTAL_ALIGNMENT_CENTER, 120, 15, Color(1, 1, 1, 0.65))
 	draw_string(police, c + Vector2(-60, rayon * 0.78), rapport, HORIZONTAL_ALIGNMENT_CENTER, 120, 26, Color(0.98, 0.72, 0.25))
 	draw_string(police, c + Vector2(-60, -rayon * 0.38), "× 1000 tr/min", HORIZONTAL_ALIGNMENT_CENTER, 120, 11, Color(1, 1, 1, 0.45))

@@ -18,6 +18,7 @@ var c := {}            ## état enregistré (js/42 newC)
 var patron: Patron     ## réglages et vie du patron de ses garages (js/66), état dans c.pat
 var employes: Employes ## salariés de ses garages (js/60), état dans c.equipe
 var arnaque: Arnaque   ## honnêteté (js/49), état dans c.arn
+var immo: Immobilier   ## logements, garages, usines, voitures garées (js/52), état dans c.immo
 var gestion: Gestion   ## registre, rentabilité, tableau de bord (js/65), état dans c.pat.gest
 var noir: Noir         ## travail au noir dans la cour du studio (js/43), état dans c.noir
 
@@ -25,7 +26,7 @@ var noir: Noir         ## travail au noir dans la cour du studio (js/43), état 
 static func etat_neuf() -> Dictionary:
 	return {"emp": "aucun", "hired": 0, "payFrom": 0, "dipl": {}, "loans": [], "refus": {}, "form": null,
 		"stats": {"jobs": 0, "paid": 0, "vid": 0, "earn": 0.0}, "everMeca": false, "ownZone": null, "coin": false, "t": {}, "soc": {}, "pat": {"g": {}, "gest": {}}, "equipe": {"seq": 0, "g": {}},
-		"car": {}, "deal": {"sold": []}, "noir": {}, "arn": {}}
+		"car": {}, "deal": {"sold": []}, "noir": {}, "arn": {}, "immo": {}}
 
 
 func _init() -> void:
@@ -40,6 +41,8 @@ func _init() -> void:
 	c.noir = noir.n
 	arnaque = Arnaque.new(self)
 	c.arn = arnaque.s
+	immo = Immobilier.new(self)
+	c.immo = immo.s
 
 
 func _atelier() -> Atelier:
@@ -105,19 +108,37 @@ func demissionner() -> void:
 	Partie.emettre("carriere:emploi", {"id": "aucun"})
 
 
-## Ce garage est-il à vous, quel que soit votre emploi ? (js/42 ownsZone ; garages achetés : lot entreprise)
+## Ce garage est-il à vous, quel que soit votre emploi ? (js/42 ownsZone ; garages achetés : js/52)
 func possede(zone: String) -> bool:
 	if zone == "garage1":
 		return bool(c.coin) or c.emp == "patron"
-	return c.emp == "proprio" and str(c.ownZone) == zone
+	return immo.a(zone)
 
 
 func garages_possedes() -> Array:
-	var l := []
-	for z: String in ["garage1", "garage2", "garage3", "garage4", "garage5", "garage6", "garage7"]:
-		if possede(z):
-			l.append(z)
+	var l := ["garage1"] if possede("garage1") else []
+	for p: Dictionary in Immobilier.catalogue():
+		if p.kind == "garage" and immo.a(p.id):
+			l.append(str(p.id))
 	return l
+
+
+## Travailler à son compte dans un garage acheté (js/42 workAt).
+func travailler_a(zone: String) -> bool:
+	if not possede(zone):
+		return false
+	c.ownZone = zone
+	return embaucher("proprio")
+
+
+## Conditions pour fonder sa marque (js/42 foundLines) avec cet apport personnel : [{ok, t, now}].
+func conditions_fondation(capital: float) -> Array:
+	var f: Dictionary = ReglesCarriere.donnees().get("fondation", {})
+	var net := Partie.argent - du()
+	var poste: bool = (c.emp == "ing" and int(c.get("grade", 0)) >= 1) or (not garages_possedes().is_empty() and niveau("moteur") >= int(f.niv.moteur))
+	return [{"ok": net >= capital, "t": "Apport personnel d'au moins %s (hors prêts à rembourser)" % Partie.euros(capital), "now": "vous : " + Partie.euros(net)},
+		{"ok": reputation() >= float(f.rep), "t": "Réputation : %d" % int(f.rep), "now": "vous : %d" % int(ReglesAtelier.rond(reputation()))},
+		{"ok": poste, "t": "Ingénieur confirmé, ou propriétaire de garage avec moteur niveau %d" % int(f.niv.moteur), "now": "vous : " + str(employeur().nom)}]
 
 
 ## Reprendre le fonds du Garage du Coin (js/42 counterCoin, buy) : mécanicien, conditions, prix + réserve en poche.
@@ -195,6 +216,12 @@ func sur_evenement(nom: String, d: Dictionary) -> void:
 		patron.operation(str(d.zone), float(d.dx), str(d.motif), str(d.cat))
 	elif nom == "atelier:client_arrive":
 		patron.arrivee(d.get("ordre", {}))
+	elif nom == "monde:concession_construite":
+		# concession d'une région, bâtie quand on s'en approche : ses occasions arrivent une par image
+		var cm := jeu.find_child("Concession_" + str(d.zone), true, false) as Node3D
+		if cm != null:
+			_concessions_regions[str(d.zone)] = cm
+			maj_parkings(false, true)
 
 
 ## Une voiture rendue (événement de l'atelier) : statistiques, promotion (js/42 jobDone).
@@ -368,6 +395,7 @@ func nouveau_jour(d: int) -> void:
 		elif not (c.t as Dictionary).has("exam%s%d" % [f.id, int(f.fin)]):
 			c.t["exam%s%d" % [f.id, int(f.fin)]] = 1
 			Interface.notifier("Votre examen est ouvert : passez au centre de formation.", "bien")
+	immo.nouveau_jour(d)
 	verifier_promotion()
 	maj_parkings()
 	noir.jour_suivant(d)
@@ -443,6 +471,10 @@ func _process(delta: float) -> void:
 	employes.avancer()
 	employes.animer()
 	noir.avancer()
+	if not _a_exposer.is_empty():
+		var f: Callable = _a_exposer.pop_front()
+		if is_instance_valid(f.get_bound_arguments()[0]):   # le parking a pu être refait entre-temps
+			f.call()
 	if not essai.is_empty() and not get_tree().paused and not Interface.bloque_le_jeu():
 		essai.reste = float(essai.reste) - delta
 		if float(essai.reste) <= 0.0:
@@ -471,6 +503,8 @@ func texte_fiche() -> String:
 # ═══════════ Voiture du joueur et concessions (js/42 getCar/setCar, js/42d buy, testDrive) ═══════════
 
 var essai := {}        ## essai en cours {avant, reste (s)} (non enregistré)
+var _concessions_regions := {}   ## id de zone → Concession bâtie par une région
+var _a_exposer: Array[Callable] = []   ## voitures à poser, une par image (concessions des régions)
 var parkings := {}     ## id de concession → Node3D des occasions exposées
 
 
@@ -498,6 +532,8 @@ func appliquer_voiture() -> void:
 func _concession_monde(cid: String) -> Node3D:
 	if jeu == null or jeu.get("ville") == null:
 		return null
+	if is_instance_valid(_concessions_regions.get(cid)):
+		return _concessions_regions[cid]
 	var cs: Dictionary = jeu.ville.get("concessions") if jeu.ville.get("concessions") is Dictionary else {}
 	return cs.get(cid)
 
@@ -511,11 +547,14 @@ func livrer(cid: String) -> bool:
 	return true
 
 
-## Achat d'une offre (js/42d buy) : comptant, ou à crédit (20 % d'apport, prêt auto de 540 jours hors plafond).
-func acheter(o: Dictionary, mode: String) -> Dictionary:
+## Achat d'une offre (js/42d buy) : comptant, ou à crédit (20 % d'apport, prêt auto de 540 jours hors plafond). `garder` :
+## l'ancienne voiture va dans un garage privé au lieu d'être reprise, on paie alors le prix entier.
+func acheter(o: Dictionary, mode: String, garder := false) -> Dictionary:
 	if not essai.is_empty():
 		rendre_essai()
-	var prix := maxf(0.0, float(o.prix) - Concessions.reprise(voiture_joueur()))
+	if garder and immo.places_libres() <= 0:
+		return {"ok": false, "raison": "Aucune place dans vos garages"}
+	var prix := float(o.prix) if garder else maxf(0.0, float(o.prix) - Concessions.reprise(voiture_joueur()))
 	if mode == "credit":
 		var apport := Concessions.rond(prix * 0.2)
 		if Partie.argent < apport:
@@ -526,6 +565,8 @@ func acheter(o: Dictionary, mode: String) -> Dictionary:
 		return {"ok": false, "raison": "Pas assez d'argent"}
 	Partie.argent -= prix
 	Partie.argent_change.emit(Partie.argent)
+	if garder:
+		immo.garer(voiture_joueur())
 	var car := Catalogues.voiture(str(o.model))
 	changer_voiture({"id": "achat:" + str(o.id), "nom": Concessions.nom_offre(o), "kind": car.get("kind", "berline"), "color": int(o.get("color", 0xd8d8d4)), "model": o.model})
 	if o.kind == "occ":
@@ -559,7 +600,7 @@ func rendre_essai() -> void:
 
 
 ## Les occasions du jour exposées sur le parking des concessions dessinées par le monde (js/45k), sans physique.
-func maj_parkings(forcer := false) -> void:
+func maj_parkings(forcer := false, une_par_image := false) -> void:
 	for co: Dictionary in Concessions.CONC:
 		var cm := _concession_monde(str(co.id))
 		if cm == null:
@@ -581,15 +622,22 @@ func maj_parkings(forcer := false) -> void:
 			var a: Dictionary = annonces[i]
 			if a.is_empty():
 				continue
-			var car := Carrosserie.new()
-			n.add_child(car)
-			car.global_position = places[i].position
-			car.global_rotation.y = float(places[i].cap) + PI
-			car.construire_modele(str(a.model), Color.hex((int(a.color) << 8) | 0xff))
-			for ph in car.phares:
-				ph.visible = false
-			for gi: Node in car.find_children("*", "GeometryInstance3D", true, false):
-				(gi as GeometryInstance3D).visibility_range_end = 110.0
+			if une_par_image:
+				_a_exposer.append(_exposer.bind(n, places[i], a))
+			else:
+				_exposer(n, places[i], a)
+
+
+func _exposer(parent: Node3D, place: Dictionary, a: Dictionary) -> void:
+	var car := Carrosserie.new()
+	parent.add_child(car)
+	car.global_position = place.position
+	car.global_rotation.y = float(place.cap) + PI
+	car.construire_modele(str(a.model), Color.hex((int(a.color) << 8) | 0xff))
+	for ph in car.phares:
+		ph.visible = false
+	for gi: Node in car.find_children("*", "GeometryInstance3D", true, false):
+		(gi as GeometryInstance3D).visibility_range_end = 110.0
 
 
 # ═══════════ Sauvegarde ═══════════
@@ -618,6 +666,11 @@ func lire(d: Dictionary) -> void:
 	c.noir = noir.n
 	arnaque.lire(c.get("arn"))
 	c.arn = arnaque.s
+	immo.lire(c.get("immo"))
+	c.immo = immo.s
+	if c.emp == "proprio" and not possede(str(c.ownZone)):
+		c.emp = "aucun"   # js/52 : un garage qui n'est plus à vous n'est plus votre lieu de travail
+	immo.maj_monde()
 	if noir.cour:
 		noir.cour.maj()
 	essai = {}

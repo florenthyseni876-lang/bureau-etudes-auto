@@ -1,6 +1,7 @@
 class_name Police
 extends Node3D
 ## Police de la ville (lot 12 ; portage de js/62i). Étape a : présence et patrouilles, regard (voit, temoin).
+## Étape e : radars fixes et contrôles radar, courrier, onglet « Amendes » du carnet, limitation au compteur.
 ## Étape d : niveaux, renforts, rôles, barrages (PoursuitePolice), rétroviseur, police sur la carte.
 ## Étape c : contrôle (AffairePolice), conduite physique (ConduitePolice), gyrophares, sirène, affichage.
 ## Étape b : infractions (Infractions), limitations et panneaux (Limitations), dossier du conducteur (DossierPolice).
@@ -31,6 +32,7 @@ var effets := EffetsPolice.new()
 var sirenes := SirenePolice.new()
 var hud: HudPolice
 var retro: RetroPolice
+var radars := RadarsPolice.new()
 var unites: Array[UnitePolice] = []
 var auto := true                        ## faux : la police n'avance que par etape() (tests)
 var active := true                      ## faux : aucune patrouille (tests des autres domaines)
@@ -40,6 +42,8 @@ var nuit_imposee := -1                  ## tests : 0 jour, 1 nuit
 var niveau_impose := -1                 ## tests : qualité graphique
 var region_en := Callable()             ## lot régions : Vector2 → identifiant de région (« port », « campagne »…)
 
+var _chrono_radar := 90.0               ## avant le prochain tirage d'un contrôle radar (s)
+var _t_limite := 0.0
 var _fin_affaire := -1e9                ## instant de la fin de la dernière affaire (Infractions.temps)
 var _rng := RandomNumberGenerator.new()
 var _id := 0
@@ -64,6 +68,11 @@ func _ready() -> void:
 	retro = RetroPolice.new()
 	jeu.hud.add_child(retro)
 	add_to_group("dessins_carte")
+	add_to_group("onglets_carnet")
+	radars.police = self
+	add_child(radars)
+	Partie.nouveau_jour.connect(_courrier)
+	Sauvegarde.apres_chargement.connect(reinitialiser)      # partie rechargée : ni affaire ni voitures de l'ancienne
 	add_child(Limitations.new())
 	Partie.evenement.connect(_evenement)
 
@@ -99,6 +108,12 @@ func etape(dt: float) -> void:
 		_chrono = 1.5
 		_tirage.t -= 1.5
 		_population()
+		_chrono_radar -= 1.5
+		if _chrono_radar <= 0.0 and affaire == null:
+			# contrôle radar : rare (15 % toutes les cinq minutes), jamais en campagne ni en montagne
+			_chrono_radar = 300.0
+			if hasard() < 0.15 and presence(_joueur) >= 0.4:
+				poser_controle_radar()
 	for u: UnitePolice in unites.duplicate():
 		if u.etat == "patrouille" and u.voie:
 			_patrouiller(u, dt)
@@ -111,6 +126,7 @@ func etape(dt: float) -> void:
 	circulation.supplement = unites.map(func(u: UnitePolice) -> Dictionary: return u.obstacle)
 	if verbalise:
 		infractions.etape(dt)
+		radars.etape(dt, joueur())
 
 
 func _lire_joueur() -> void:
@@ -328,6 +344,53 @@ func alerter(titre: String, texte: String) -> void:
 	hud.alerter(titre, texte)
 
 
+## Voiture arrêtée sur le bas-côté, à droite de la voie (js/62i : poserControleRadar) ; null si rien ne convient.
+func poser_controle_radar() -> UnitePolice:
+	if unites.size() >= _max_unites() or unites.any(func(u: UnitePolice) -> bool: return u.etat == "radar"):
+		return null
+	var e := _emplacement(140.0, 260.0)
+	if e.is_empty() or (e.voie as RoutesPolice.Voie).longueur < 60.0:
+		return null
+	var t: Vector2 = e.t
+	var p: Vector2 = e.p + Vector2(-t.y, t.x) * 2.5
+	for v in jeu.voitures:
+		if Vector2(v.global_position.x, v.global_position.z).distance_to(p) < 6.0:
+			return null
+	return nouvelle(p, atan2(t.x, t.y), "radar")
+
+
+## Un radar fixe a flashé (js/62 : flashRadar) : avis par courrier ; 30 km/h de trop et une patrouille recherche le joueur.
+func flasher(inf: Dictionary) -> void:
+	hud.flasher()
+	if affaire:
+		affaire.ajouter(inf)
+		return
+	var p := _joueur
+	if inf.exces >= 30.0 and not infractions.occupee.call():
+		var u := envoyer(p, false)
+		if u:
+			Interface.notifier("Flashé à %d km/h (limite %d) : le radar a prévenu une patrouille !" % [roundi(inf.vitesse), inf.limite], "attention")
+			lancer_affaire(u, inf, "radar", {"recherche": {"p": p, "r": 110.0}, "message": "Le radar a transmis votre plaque à une patrouille."})
+			return
+	var b := BaremePolice.calculer(inf)
+	dossier.dettes.append({"montant": b.montant, "points": b.points, "jour": Partie.jour, "motifs": [b.texte + " (radar automatique)"]})
+	Interface.notifier("Flashé par un radar : %d km/h (limite %d). Avis par courrier." % [roundi(inf.vitesse), inf.limite], "attention")
+
+
+func _courrier(jour: int) -> void:
+	var c := dossier.courrier(jour)
+	if c.total > 0.0:
+		Partie.prelever(c.total)
+		Interface.notifier("Courrier : amende de %s et %d point%s en moins." % [Partie.euros(c.total), c.points, "s" if c.points > 1 else ""], "attention")
+	if c.recupere:
+		Interface.notifier("Permis : un point récupéré (%d/%d)." % [dossier.points, BaremePolice.POINTS_MAX], "bien")
+
+
+## Appelé par Carnet (groupe « onglets_carnet »).
+func remplir_carnet(p: Panneau) -> void:
+	PanneauxPolice.amendes(p, dossier)
+
+
 func lieu(p: Vector2) -> String:
 	return Limitations.rue(p, 12.0).get("nom", "en ville" if maxf(absf(p.x), absf(p.y)) <= Monde.DEMI_MONDE else "sur la route")
 
@@ -352,6 +415,10 @@ func _process(delta: float) -> void:
 	if cam:
 		sirenes.suivre(unites, cam.global_position, delta)
 	hud.actualiser(affaire, delta)
+	_t_limite -= delta
+	if _t_limite <= 0.0 and jeu.mode == "volant":
+		_t_limite = 0.2
+		jeu.hud.compteur.limite = Limitations.en(joueur().p)
 	retro.actualiser(_suivi_de_pres(), jeu.voiture_conduite, delta)
 
 
@@ -377,6 +444,9 @@ func dessiner_carte(plan: PlanCarte) -> void:
 		var r: float = affaire.zone.r * plan.echelle
 		plan.draw_circle(c, r, Color(0.86, 0.16, 0.16, 0.22) if flash else Color(0.16, 0.35, 0.94, 0.22))
 		plan.draw_arc(c, r, 0.0, TAU, 48, Color(1, 0.27, 0.27, 0.9) if flash else Color(0.31, 0.55, 1, 0.9), 2.0, true)
+	if not plan.mini:
+		for r in radars.radars:
+			plan.draw_rect(Rect2(plan.vers_ecran(r.p) - Vector2(3, 3), Vector2(6, 6)), Color("f3d34a"))
 	for u in unites:
 		var p := plan.vers_ecran(Vector2(u.x, u.z))
 		var rayon := 3.6 if plan.mini else 4.5
@@ -448,6 +518,10 @@ func _patrouiller(u: UnitePolice, dt: float) -> void:
 		var stop := feu == FeuxVille.ROUGE or (feu == FeuxVille.ORANGE and u.v * u.v / 10.0 < ligne + 0.4)
 		if ligne > -1.2 and (stop or (ligne < 25.0 and not _passage_libre(u))):
 			vise = minf(vise, sqrt(8.0 * maxf(0.0, ligne - 0.3)))
+			if stop:
+				u.reserve = Vector2.INF
+		elif ligne < u.v * u.v / 8.0 + 2.0:
+			u.reserve = u.voie.carrefour
 	if u.suivante and u.suivante.limite < u.voie.limite:
 		var vn := RoutesPolice.vitesse(u.suivante) * 0.8
 		vise = minf(vise, sqrt(vn * vn + 6.0 * maxf(0.0, reste - 3.0)))
@@ -465,6 +539,8 @@ func _patrouiller(u: UnitePolice, dt: float) -> void:
 		u.s -= u.voie.longueur
 		u.voie = u.suivante
 		u.suivante = _choisir(u.voie, u)
+	if u.voie.genre == "rue" and u.voie.carrefour != u.reserve and u.s > u.L * 0.5 + 2.0:
+		u.reserve = Vector2.INF
 	var q := routes.at(u.voie, u.s)
 	u.x = q[0].x + q[1].y * u.decalage
 	u.z = q[0].y - q[1].x * u.decalage
@@ -510,6 +586,13 @@ func _passage_libre(u: UnitePolice) -> bool:
 	var sortie := routes.voies[u.suivante.suivantes[0]]
 	var q := routes.at(sortie, u.L * 0.5 + 1.0)
 	var a_gauche := sens.cross(q[1]) < -0.5
+	# les autres voitures de police : une seule à la fois (deux patrouilles face à face qui tournaient à gauche se
+	# bloquaient nez à nez) ; le carrefour est réservé par la première qui ne peut plus s'arrêter
+	for o in unites:
+		if o == u or o.etat == "radar" or o.etat == "barrage":
+			continue
+		if (o.etat == "patrouille" and o.reserve == c) or maxf(absf(o.x - c.x), absf(o.z - c.y)) < 9.0:
+			return false
 	for o in circulation.voitures:
 		if not o.on:
 			continue
