@@ -38,6 +38,7 @@ func tests() -> Array:
 		["Apparition d'un nouveau modèle en jeu : pire image", _test_apparition],
 		["Aucune forme d'emblème de marque", _test_emblemes],
 		["Pièces du moteur visibles capot ouvert (66 modèles)", _test_pieces_visibles],
+		["Habitacle détaillé : peu d'appels de rendu vu de l'extérieur", _test_appels_habitacle],
 	]
 
 
@@ -296,3 +297,28 @@ func _test_pieces_visibles() -> Array:
 			elif not ev and bloc.grow(-0.005).has_point(p):
 				defauts.append("%s %s dans le bloc" % [id, k])
 	return [defauts.is_empty(), "%d repères vérifiés ; défauts %d : %s" % [n, defauts.size(), " | ".join(defauts.slice(0, 25))]]
+
+
+## Sans écran on ne lit pas les appels de rendu : on compte ce qui en crée. (Mesure réelle : capture « voitures_appels ».)
+func _test_appels_habitacle() -> Array:
+	var c := jeu.voiture.carrosserie
+	var l := []
+	for essai in 2:   # le 1er habitacle est construit, le 2e copié depuis le cache : mêmes réglages
+		if essai == 1:
+			c = Carrosserie.new()
+			add_child(c)
+			c.construire_modele(jeu.voiture.modele_id, Color.RED)
+		c.detailler_habitacle()
+		await _images(2)
+		var h := c.interieur as Habitacle
+		var geo := h.find_children("*", "GeometryInstance3D", true, false)
+		h.regler_eclairage(false)
+		var ombres := geo.filter(func(g: GeometryInstance3D) -> bool: return g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF).size()
+		var loin := geo.filter(func(g: GeometryInstance3D) -> bool: return g.visibility_range_end == 0.0 or g.visibility_range_end > 5.0).size()
+		h.regler_eclairage(true)
+		var dedans := geo.filter(func(g: GeometryInstance3D) -> bool: return g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON).size()
+		h.regler_eclairage(false)
+		l.append([ombres, loin, dedans, geo.size(), h.volant != null and h.aiguille_vitesse != null and h.volant.get_child_count() > 0])
+	c.queue_free()
+	var ok := l.all(func(x: Array) -> bool: return x[0] == 0 and x[1] <= 12 and x[2] == x[3] and x[4])
+	return [ok, "[ombres dehors, objets au-delà de 5 m, ombres dedans, objets, pièces animées] : construit %s, copié %s" % [l[0], l[1]]]
