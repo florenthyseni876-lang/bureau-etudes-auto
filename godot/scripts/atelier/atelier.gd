@@ -67,6 +67,8 @@ var apres_rendu: Callable
 var facturation: Callable
 var vol_de_stock: Callable
 var textes_carnet: Array[Callable] = []
+## Accueil d'un garage où l'on ne travaille pas : renvoie vrai s'il a ouvert sa propre fenêtre (bien à vendre, js/52).
+var accueil_garage: Callable
 var paie_noir: Callable   ## Callable(ordre, évaluation) → somme payée en liquide (js/43 payOf)
 
 var _gestes := {}                     ## ordre.id → Array de GestesTravail (une instance par famille)
@@ -177,8 +179,9 @@ func garage_depuis_monde(gc: Node3D, id: String, nom: String) -> GarageAtelier:
 		if g.cour.has_point(Vector2(pk.x, pk.z)):
 			g.places.append([pk, cap0])
 	var a_api := gc.has_method("chemin_arrivee")
+	var places := g.places   # sans `g` dans la fonction : le garage se garderait lui-même en vie
 	g.chemin_arrivee = func(i: int) -> Array[Vector3]:
-		var pl: Vector3 = g.places[i][0]
+		var pl: Vector3 = places[i][0]
 		var chemin: Array[Vector3] = []
 		if a_api:
 			chemin.assign(gc.call("chemin_arrivee"))
@@ -210,9 +213,9 @@ func _garages_du_monde() -> void:
 		var nom := str(Monde.zone(id).get("nom", StockAtelier.nom_lieu(id)))
 		enregistrer_garage(garage_depuis_monde(gm, id, nom), false)
 		AccesMonde.definir_porte(id, func(_z: Dictionary) -> void:
-			if zone_travail() == id:
+			if zone_travail() == id and zone_emploi() == id:
 				PanneauxAtelier.comptoir(self, id)
-			else:
+			elif not (accueil_garage.is_valid() and bool(accueil_garage.call(id))):
 				PanneauxAtelier.presentation_garage(self, id))
 
 

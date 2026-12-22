@@ -43,6 +43,19 @@ func brancher() -> void:
 		var cid := str(co.id)
 		AccesMonde.definir_porte(cid, func(_z: Dictionary) -> void: PanneauxConcession.ouvrir(car, cid))
 	car.maj_parkings.call_deferred(true)
+	# immobilier (js/52) : fiche de chaque bien à sa porte, studio, panneaux « À VENDRE »
+	for p: Dictionary in Immobilier.catalogue():
+		var id := str(p.id)
+		if p.kind != "garage":
+			AccesMonde.definir_porte(id, func(_z: Dictionary) -> void: PanneauxImmo.fiche(car, id))
+	a.accueil_garage = func(z: String) -> bool:
+		if Immobilier.bien(z).is_empty():
+			return false
+		PanneauxImmo.fiche(car, z)
+		return true
+	AccesMonde.definir_porte("appart", func(_z: Dictionary) -> void: PanneauxImmo.studio(car))
+	car.immo.maj_monde()
+	car.tree_exiting.connect(car.immo.oublier)
 	car.appliquer_voiture()   # au départ : la vieille Golf IV (js/42 CARS)
 	# travail au noir (js/43) : la cour du studio, la voisine, le comptoir de Pièces Auto Express
 	var cour := CourNoir.new()
@@ -63,6 +76,7 @@ func brancher() -> void:
 
 ## La carrière de la partie (tests, autres domaines) : `jeu.get_meta("carriere")`.
 var _n_enfonce := false
+var _b_enfonce := false
 
 
 ## Fin de partie : un questionnaire en cours (Qcm.courant garde un Callable de la partie) est oublié.
@@ -79,4 +93,8 @@ func _process(_delta: float) -> void:
 	# N : travail au noir (js/43 ; action « noir » du noyau si elle existe, sinon la touche N)
 	if (InputMap.has_action("noir") and Input.is_action_just_pressed("noir")) or (not InputMap.has_action("noir") and Input.is_physical_key_pressed(KEY_N) and not _n_enfonce):
 		PanneauxNoir.ouvrir(jeu.get_meta("carriere"))
+	# B : mes biens (js/52), même règle que N
+	if (InputMap.has_action("biens") and Input.is_action_just_pressed("biens")) or (not InputMap.has_action("biens") and Input.is_physical_key_pressed(KEY_B) and not _b_enfonce):
+		PanneauxImmo.mes_biens(jeu.get_meta("carriere"))
+	_b_enfonce = Input.is_physical_key_pressed(KEY_B)
 	_n_enfonce = Input.is_physical_key_pressed(KEY_N)
