@@ -130,7 +130,7 @@ Panneaux : `PanneauxAtelier.comptoir / point / rendre / voiture_rendue / etagere
 Gestes du lot 4b (`scripts/atelier/gestes/`, module `gestes`) : `GestesFreins` (roues, freins, pneus : `freins:<ordre>:ecrou:<coin>:<n>|roue:<coin>|pneu:<coin>|vis_et|etrier|plaquettes|piston|vis_br|disque|tambour|machoires:<coin>…|pedale`)
 et `GestesPieces` (filtres, batterie, alternateur, démarreur, injecteurs, distribution, embrayage, sonde lambda, ampoules,
 essuie-glaces, bougies, courroie d'accessoires : `pieces:<ordre>:fix:<pièce>:<n>|cv:<pièce>|piece:<pièce>|bougie:<n>|courroie:courroie|courroie:tendeur`).
-Ancres de la baie utilisées : `coils` (tableau, un par cylindre), `gearbox`, `starter`, `timing`, `inj`, `belt`, `tens`, `lambda`.
+Ancres de la baie utilisées : `coils` (tableau, un par cylindre), `gearbox`, `bellhousing`, `starter`, `timing`, `inj`, `belt`, `tens`, `lambda`.
 
 ### Monde (`Monde`, `Ville`, `Garage`, `AccesMonde`) — lot 2
 

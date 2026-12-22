@@ -154,6 +154,9 @@ static func baie(S: FormeCaisse, ancres: Dictionary) -> Dictionary:
 			ancres.gearbox = Vector3(0.05, yb - 0.04, zm - 0.5 * (1.0 if front else -1.0))
 			ancres.starter = Vector3(0.05 - bw / 2.0 - 0.03, S.gc + 0.3, zm - lg_bloc * 0.45 * (1.0 if front else -1.0))
 			ancres.timing = Vector3(0.05, yb + 0.06, zm + (lg_bloc / 2.0 + 0.03) * (1.0 if front else -1.0))
+		# cloche d'embrayage, vue du dessous : sous le plancher de la baie (fond), entre le bloc et la boîte
+		var gb: Vector3 = ancres.gearbox
+		ancres.bellhousing = Vector3(gb.x + (0.12 if trans else 0.0), S.gc + 0.12, gb.z if trans else gb.z + 0.2 * (1.0 if front else -1.0))
 		ancres.inj = Vector3(0.05, y_haut - 0.02, zm + bd * 0.32 if trans else zm)
 		ancres.belt = Vector3(bw / 2.0 + 0.05, yb - 0.02, zm + 0.02) if trans else Vector3(0.05, yb - 0.02, zm + (lg_bloc / 2.0 + 0.05) * (1.0 if front else -1.0))
 		ancres.tens = (ancres.belt as Vector3) + Vector3(0, 0.1, -0.06)

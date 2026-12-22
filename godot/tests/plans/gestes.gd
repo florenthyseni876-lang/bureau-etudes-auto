@@ -224,5 +224,5 @@ func _plan_embrayage() -> void:
 	var v := jeu.atelier.voiture_de(o)
 	_pont().regler_hauteur(1.15, v)
 	await _attendre(30)
-	var gb := v.carrosserie.ancre("gearbox")
-	await _cadrer(o, gb, Vector3(0.5 * signf(gb.x) + 0.3, -0.75, 0.9), 62.0)
+	var gb := v.carrosserie.ancre("bellhousing")
+	await _cadrer(o, gb, Vector3(0.45, -0.75, -0.55), 64.0)

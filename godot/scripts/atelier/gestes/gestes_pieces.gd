@@ -13,7 +13,8 @@ extends GestesTravail
 ##   galets, passer la neuve, relâcher le tendeur, vérifier les gorges.
 ## Une pièce est déposée (atelier.demonter) quand tous ses exemplaires sont sortis, posée (atelier.monter) quand tous
 ## sont neufs. Note (js/46 MWG.malus) : une vis, un clip ou une cosse oubliés dans le bac −1 (au plus −3).
-## Repère : celui de la carrosserie (+X à gauche, +Z vers l'avant), ancres du lot 1 (airbox, battery, alternator…).
+## Repère : celui de la carrosserie (+X à gauche, +Z vers l'avant), ancres du lot 1 (airbox, battery, alternator…) ;
+## l'embrayage est sous le plancher de la baie (ancre « bellhousing ») : il se voit pont levé, par en dessous.
 
 const BAC_NOMS := {"vis": "vis", "clip": "clip(s)", "cosse": "cosse(s) de bougie"}
 
@@ -34,8 +35,8 @@ const SPECS := {
 	"courroie_dist": {"kind": "timing", "ancre": "timing", "fix": [Vector3(0.02, 0.09, 0.07), Vector3(0.02, 0.09, -0.07), Vector3(0.02, -0.09, 0.07), Vector3(0.02, -0.09, -0.07)],
 		"fix_nom": "Vis du carter de distribution", "cover": {"nom": "Carter de distribution", "taille": Vector3(0.03, 0.24, 0.2)},
 		"dep_lab": "Déposer la courroie, le galet et la pompe", "pose_lab": "Poser le kit de distribution neuf", "pose_hold": 0.8, "rayon": 0.12},
-	"embrayage": {"kind": "clutch", "ancre": "gearbox", "dec": Vector3(0, -0.02, 0), "fix": [Vector3(0.0, 0.15, 0.12), Vector3(0.0, -0.12, 0.12), Vector3(0.0, 0.15, -0.12), Vector3(0.0, -0.12, -0.12), Vector3(0.0, -0.17, 0.0)],
-		"fix_nom": "Câbles, support, cardan et vis de cloche de la boîte", "fix_lab": "Déposer ou dévisser", "cover": {"nom": "Boîte de vitesses", "taille": Vector3(0.3, 0.3, 0.34)},
+	"embrayage": {"kind": "clutch", "ancre": "bellhousing", "fix": [Vector3(0.0, -0.115, 0.12), Vector3(0.1, -0.115, 0.12), Vector3(0.0, -0.115, -0.12), Vector3(0.1, -0.115, -0.12), Vector3(-0.1, -0.115, 0.0)],
+		"fix_nom": "Câbles, support, cardan et vis de cloche de la boîte", "fix_lab": "Déposer ou dévisser", "cover": {"nom": "Boîte de vitesses", "taille": Vector3(0.3, 0.22, 0.34)},
 		"dep_lab": "Déposer l'embrayage", "pose_lab": "Poser l'embrayage neuf (centrage)", "rayon": 0.16},
 	"sonde_lambda": {"kind": "lambda", "ancre": "lambda", "fix": [Vector3(0.0, 0.09, 0.0)], "fix_outil": "pinces", "fix_nom": "Connecteur de la sonde",
 		"fix_lab": "Débrancher le connecteur", "fix_re": "Rebrancher le connecteur", "dep_outil": "cliquet",
@@ -216,7 +217,8 @@ func etapes() -> Array:
 		l.append(["Repérer le passage de la courroie", bool(e.cr.get("sch", false))])
 		l.append(["Détendre et bloquer le tendeur", int(e.cr.get("k", 0)) >= 2])
 		l.append(["Courroie neuve en place, tendeur relâché", _fait("courroie_acc")])
-	if not l.is_empty():
+	var sous_capot := pieces_prises().any(func(id: String) -> bool: return (_voulu(id) or _fait(id)) and str(Catalogues.piece(id).zone) == "capot")
+	if sous_capot:
 		l.append(["Refermer le capot", int(ordre.st.capot) == 0])
 	return l
 
