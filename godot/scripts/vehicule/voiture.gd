@@ -241,6 +241,9 @@ func _physics_process(delta: float) -> void:
 				if vitesse_choc > 1.5:
 					o.choc.emit(vitesse_choc)
 					Partie.emettre("conduite:choc", {"voiture": self, "autre": o, "vitesse": vitesse_choc})
+			elif autre is CorpsVoitureVille:
+				# voiture de la circulation : impulsion entre les deux masses, calculée par la circulation
+				vitesse_choc = (autre as CorpsVoitureVille).choc_voiture(p, n, collision.get_position(), global_position)
 			else:
 				vitesse_choc = p.impulsion(n.x, n.z, rc.x, rc.z, 0.2)
 			if vitesse_choc > 1.5:

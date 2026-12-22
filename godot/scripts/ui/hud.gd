@@ -3,6 +3,9 @@ extends CanvasLayer
 ## Interface en jeu : argent et heure (haut gauche), compteur (bas droite, au volant), action possible et maintien
 ## de la touche (bas centre), notifications (haut centre), fiche de travail (droite), aide des touches (bas gauche).
 
+## Haut de la fiche d'objectifs (à droite) : sous la mini-carte (Carte.TAILLE_MINI = 170 px, à 16 px du bord) et la
+## ligne de guidage qui la suit (52 px).
+const HAUT_FICHE := 16.0 + 170.0 + 52.0
 var lbl_heure: Label
 var lbl_argent: Label
 var compteur: Compteur
@@ -86,7 +89,7 @@ func _ready() -> void:
 	panneau_fiche.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	panneau_fiche.offset_left = -330
 	panneau_fiche.offset_right = -16
-	panneau_fiche.offset_top = 16
+	panneau_fiche.offset_top = HAUT_FICHE
 	add_child(panneau_fiche)
 	lbl_fiche = RichTextLabel.new()
 	lbl_fiche.bbcode_enabled = true

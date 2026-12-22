@@ -38,6 +38,7 @@ func tests() -> Array:
 		["Hauteur du sol : trottoirs, chaussée, entrées", _test_hauteur_sol],
 		["Entrer au Ventoux en voiture et lever un pont", _test_pont_ventoux],
 		["Entrée et sortie des zones (événements)", _test_evenements_zone],
+		["Fin de partie : les actions des portes sont oubliées", _test_portes_oubliees],
 	]
 
 
@@ -221,3 +222,12 @@ func _test_evenements_zone() -> Array:
 	Partie.evenement.disconnect(f)
 	var ok := recus.has("monde:entre_zone garage1") and recus.has("monde:quitte_zone garage1")
 	return [ok, "événements reçus : " + ", ".join(recus)]
+
+
+## Une fonction anonyme gardée en variable statique jusqu'à l'arrêt du moteur corrompt la mémoire à la fermeture.
+func _test_portes_oubliees() -> Array:
+	var avant := AccesMonde._portes.size()
+	jeu.queue_free()
+	jeu = null
+	await get_tree().process_frame
+	return [avant > 0 and AccesMonde._portes.is_empty(), "%d portes d'autres domaines pendant la partie, %d après" % [avant, AccesMonde._portes.size()]]

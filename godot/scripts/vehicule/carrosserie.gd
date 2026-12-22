@@ -225,6 +225,11 @@ func detailler_habitacle() -> void:
 		"W": W, "ceinture": S.top(S.zc), "toit": S.H - 0.03, "demi_toit": mi_toit.wt - 0.05,
 		"z_pare_brise_bas": S.zc + dz, "z_pare_brise_haut": S.zRf + dz, "z_lunette": S.zRr + dz,
 		"siege_x": 0.37 * W / 1.799,
+		# profil réel du modèle (pour que les montants de l'habitacle restent sous le pavillon)
+		"z_montant_b": (S.pilier_z[0] if S.pilier_z.size() > 0 else (S.zS + S.zE) * 0.5) + dz,
+		"z_custode": S.zE + dz,
+		"hauteur_toit": func(z: float) -> float: return S.roof_y(z - dz) - 0.03,
+		"demi_toit_a": func(z: float) -> float: return S.gz(z - dz).wt - 0.05,
 	}, fiche)
 	if _interieur_leger:
 		_interieur_leger.queue_free()

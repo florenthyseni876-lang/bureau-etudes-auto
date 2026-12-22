@@ -57,11 +57,6 @@ static func toit(S: FormeCaisse) -> GeoVoiture:
 		var g := S.gz(z)
 		# jusqu'au bord du toit : la partie extérieure suit l'arrondi d'arête (le toit contrasté se voit de côté)
 		var x := (g.wt + 0.004) * (2.0 * t - 1.0)
-		var xc := g.wt - g.cc
-		var ax := absf(x)
-		var y := S.toit_y(g, minf(ax, g.wt)) + 0.005
-		if ax > xc:
-			var a := clampf((ax - xc) / maxf(g.cc, 0.001), 0.0, 1.0)
-			y -= g.cc * (1.0 - sqrt(maxf(0.0, 1.0 - a * a)))
+		var y := S.dessus_y(g, x) + 0.005
 		return Vector3(x, y, z)
 	return GeoVoiture.nappe(24, 20, fn, Vector3.UP)

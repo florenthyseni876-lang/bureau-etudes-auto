@@ -20,6 +20,7 @@ func plans() -> Dictionary:
 		"voitures_face": [10.5 * 60, _plan_face],
 		"voitures_arriere": [10.5 * 60, _plan_arriere],
 		"voitures_dessus": [10.5 * 60, _plan_dessus],
+		"voitures_34_haut": [10.5 * 60, _plan_34_haut],
 		"voitures_rue": [10.5 * 60, _plan_rue],
 	}
 
@@ -174,6 +175,11 @@ func _plan_face() -> void:
 	_camera.fov = 32.0
 	_camera.global_position = STUDIO + Vector3(2.4, 1.05, 4.2)
 	_camera.look_at(STUDIO + Vector3(0.1, 0.55, 1.2))
+	var cam_env := OS.get_environment("FACE_CAM")   # « x,y,z,cx,cy,cz » : autre point de vue (mise au point)
+	if cam_env != "":
+		var v := Array(cam_env.split(",")).map(func(t: String) -> float: return t.to_float())
+		_camera.global_position = STUDIO + Vector3(v[0], v[1], v[2])
+		_camera.look_at(STUDIO + Vector3(v[3], v[4], v[5]))
 	await _attendre(2)
 	c.name = "Face"
 
@@ -203,6 +209,20 @@ func _plan_dessus() -> void:
 	_camera.fov = 40.0
 	_camera.global_position = STUDIO + Vector3(1.0, 6.5, 7.0)
 	_camera.look_at(STUDIO + Vector3(0.3, 0.5, -0.4))
+
+
+## 3/4 avant haut (montants et cadres de vitre par rapport à la ligne de toit) : Clio IV, Golf VII, Série 3, 3008.
+func _plan_34_haut() -> void:
+	_preparer_studio()
+	for c in _studio.get_children():
+		if c is Carrosserie:
+			c.queue_free()
+	var ids := ["clio4", "golf7", "bmw320d", "p3008"]
+	for k in ids.size():
+		_poser(ids[k], Vector3((k % 2) * 3.4 - 1.7, 0, -(k / 2) * 5.5), 0.0, Color(0.78, 0.79, 0.8))
+	_camera.fov = 42.0
+	_camera.global_position = STUDIO + Vector3(5.5, 3.6, 6.0)
+	_camera.look_at(STUDIO + Vector3(0.0, 0.8, -2.5))
 
 
 ## Dans la rue : plusieurs modèles garés devant le garage, caméra de rue.
