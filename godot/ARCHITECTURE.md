@@ -92,6 +92,9 @@ Ordre de chargement : Reglages, Interface, Partie, Sauvegarde, Catalogues.
   `Interactions.detour` transforment ses actions en demandes : **une nouvelle action d'`Atelier` appelée par un panneau doit commencer
   par `if mandataire.is_valid()`** ; une nouvelle famille de gestes n'a rien à faire (son préfixe de nom va dans `GESTES`).
   `Partie.invite` : ni horloge, ni dépense, ni sauvegarde chez l'invité ; sa partie est sur le disque et revient au départ.
+- `TuningADeux` : commandes de tuning chez l'invité (voitures, étapes, gestes « prepa: », accepter, faire, rendre). Les étapes ne voyagent
+  pas : `ClientsTuning.etapes_de` et `GestesTuning._ouvrir` doivent donner la même suite de points dans les deux jeux (rien au hasard).
+  Refuser, commander et le réglage fin au banc restent à l'hôte. Les clients de l'invité sont rangés avec sa partie, rendus au départ.
 - `PaiesADeux` : la paie d'une voiture va à qui l'a rendue ; dette notée dans la sauvegarde de l'hôte, reçu de l'invité, identifiant
   par paie : ni perdue ni doublée par une coupure (section « reseau » de la sauvegarde).
 - Garage acheté à deux : règles dans `Associes` (carriere/), échanges dans `AssociesADeux`. L'apport de l'invité est d'abord mis de côté

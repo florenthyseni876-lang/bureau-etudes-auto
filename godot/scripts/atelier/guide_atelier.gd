@@ -21,6 +21,9 @@ static func ouvrir(a: Atelier) -> Panneau:
 		"[b]Travail automatique[/b] : une compétence au niveau %d le débloque pour ses travaux (touche %s près de la voiture, ou habitacle → Travail automatique) ; on gagne deux fois moins d'expérience." % [Atelier.NIVEAU_AUTO, Reglages.nom_touche("travail_auto")],
 		"[b]Touches[/b] : %s ouvre ce guide (à pied), %s le travail automatique, %s le carnet (onglet Atelier)." % [Reglages.nom_touche("guide"), Reglages.nom_touche("travail_auto"), Reglages.nom_touche("carnet")],
 	]))
+	var outils := Outillage.de(a.jeu)
+	if outils:
+		_reglages(p, p.onglet("Réglages"), a, outils)
 	var choisi := 0
 	for niv in range(1, 6):
 		var o := p.onglet("Niveau %d" % niv)
@@ -45,7 +48,22 @@ static func ouvrir(a: Atelier) -> Panneau:
 				[], PanneauxAtelier.VERT if a.niveau(comp) >= niv else Color(0, 0, 0, 0))
 		if a.niveau_max() >= niv:
 			choisi = niv
-	p.choisir_onglet(choisi)
+	p.choisir_onglet(choisi + (1 if outils and choisi > 0 else 0))
 	p.bouton_pied("Fermer", p.fermer, true)
 	Interface.ouvrir(p)
 	return p
+
+
+## Façon de travailler, enregistrée avec la partie.
+static func _reglages(p: Panneau, z: Container, a: Atelier, outils: Outillage) -> void:
+	p.texte(z, "Ces choix valent tout de suite et sont enregistrés avec la partie.")
+	var choix := func(titre: String, aide: String, actuel: bool, changer: Callable) -> void:
+		p.carte(z, "%s : %s" % [titre, "oui" if actuel else "non"], aide, [], [["Passer à « non »" if actuel else "Passer à « oui »", func() -> void:
+			changer.call(not actuel)
+			p.fermer()
+			var q := ouvrir(a)
+			q.montrer_onglet("Réglages")]], PanneauxAtelier.VERT if actuel else Color(0, 0, 0, 0))
+	choix.call("Gestes détaillés", "Oui : on dévisse, on dépose et on pose chaque pièce sur la voiture. Non : tout se fait par les boutons des panneaux.",
+		a.gestes_detailles, func(v: bool) -> void: a.regler_gestes(v))
+	choix.call("Outils à la servante", "Oui : les outils se prennent au chariot rouge, près de la voiture ; une pression prend tous ceux du travail. Non : vous les avez toujours sur vous.",
+		outils.a_la_servante, func(v: bool) -> void: outils.a_la_servante = v)

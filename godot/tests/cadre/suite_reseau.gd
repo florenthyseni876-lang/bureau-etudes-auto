@@ -14,8 +14,8 @@ func _s() -> PartieADeux:
 
 ## Attend en temps réel (le réseau ne suit pas les images accélérées des tests).
 func _jusqua(condition: Callable, secondes := 20.0) -> bool:
-	var fin := Time.get_ticks_msec() + int(secondes * 1000.0)
-	while Time.get_ticks_msec() < fin:
+	var patience := Partenaire.patience(secondes)
+	while patience.call():
 		if condition.call():
 			return true
 		await get_tree().process_frame
@@ -88,8 +88,8 @@ func _pied(b: Partenaire, p: Vector3) -> void:
 
 
 func _vu(b: Partenaire, condition: Callable, secondes := 12.0) -> Dictionary:
-	var fin := Time.get_ticks_msec() + int(secondes * 1000.0)
-	while Time.get_ticks_msec() < fin:
+	var patience := Partenaire.patience(secondes)
+	while patience.call():
 		var d: Variant = await b.dire("atelier")
 		if d is Dictionary and condition.call(d):
 			return d
