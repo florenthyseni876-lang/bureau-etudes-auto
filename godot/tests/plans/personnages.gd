@@ -8,7 +8,7 @@ var _gens: Array[Personnage] = []
 
 func plans() -> Dictionary:
 	return {"personnages_5m": [11.0 * 60, _plan_groupe], "personnages_pres": [11.0 * 60, _plan_pres], "personnages_marche": [11.0 * 60, _plan_marche],
-		"personnages_travail": [11.0 * 60, _plan_travail]}
+		"personnages_travail": [11.0 * 60, _plan_travail], "personnages_police": [15.0 * 60, _plan_police], "personnages_voisine": [16.5 * 60, _plan_voisine]}
 
 
 func _creer(i: int, tenue: String) -> Personnage:
@@ -89,7 +89,7 @@ func _plan_marche() -> void:
 	_rangee(4, 1.5, RANG)
 	for i in _gens.size():
 		var p := _gens[i]
-		p.global_position += Vector3(-0.6, 0, (i % 2) * 0.9)
+		p.global_position += Vector3(-1.2, 0, (i % 2) * 0.9)
 		p.rotation.y = PI * 0.5
 		p.set_process(false)          # le rendu logiciel est trop lent pour les suivre : on avance leur marche à la main
 		var but: Array[Vector3] = [p.global_position + Vector3(12, 0, 0)]
@@ -109,3 +109,28 @@ func _plan_travail() -> void:
 		_gens[i].regard = _gens[i].global_position + Vector3(-3, 0, -3)
 	_cadrer(RANG + Vector3(0.0, 1.5, -5.4), RANG + Vector3(0, 0.85, 0), 52.0)
 	await _attendre(40)
+
+
+func _plan_police() -> void:
+	_rangee(0, 1.0, RANG)
+	for i in 3:
+		var a := AgentPolice.new()
+		jeu.add_child(a)
+		a.placer(Vector2(RANG.x + (i - 1) * 0.85, RANG.z), PI if i < 2 else -0.4, jeu.ville)
+		if i == 1:
+			a.parler(Vector2(a.position.x, a.position.z - 3.0))
+	_cadrer(RANG + Vector3(0.0, 1.6, -3.0), RANG + Vector3(0, 1.15, 0), 46.0)
+	await _attendre(30)
+
+
+func _plan_voisine() -> void:
+	_rangee(0, 1.0, RANG)
+	var cour := jeu.find_children("*", "CourNoir", true, false)[0] as CourNoir
+	cour._voisine.visible = true
+	cour._voisine.pose = "menace"
+	cour._voisine.humeur = -1.0
+	cour._vitre_allumee.visible = true
+	cour.set_process(false)
+	var v := cour._voisine.global_position
+	_cadrer(v + Vector3(-3.6, 0.6, -1.4), v + Vector3(0, 1.0, 0), 46.0)
+	await _attendre(30)

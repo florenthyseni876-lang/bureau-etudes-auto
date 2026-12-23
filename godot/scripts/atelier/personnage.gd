@@ -9,8 +9,10 @@ signal arrive
 
 const VITESSE := 1.3
 const LOIN := 12.0             ## au-delà : maillage simple, visage et doigts absents
-const CUISSE := 0.43
+const CUISSE := 0.4302           ## longueurs et inclinaisons au repos des deux os de la jambe (CorpsPersonnage.REPOS)
 const TIBIA := 0.4157
+const INCL_CUISSE := -0.0279
+const INCL_TIBIA := 0.0578
 const NB := 30
 ## réglages d'une posture (radians, mètres)
 enum { BAS, AVANT, COTE, PITCH, LACET, ROULIS, DOS, THORAX, TORSION, COU, TETE_Y, TETE_R, BRAS_G, OUVRE_G, VRILLE_G, COUDE_G, MAIN_G, DOIGTS_G, BRAS_D, OUVRE_D, VRILLE_D, COUDE_D, MAIN_D, DOIGTS_D,
@@ -40,6 +42,8 @@ var _saut := 0
 var _graine := 0.0
 var _rang := {}
 var _de_pres := true
+var _variante := {}
+var _tache := -1                ## corps en cours de fabrication
 
 static var _materiau: Shader
 
@@ -82,12 +86,18 @@ func habiller(ap: Dictionary, p_tenue := "ville") -> void:
 	mat.set_shader_parameter("couleurs", d.palette)
 	mat.set_shader_parameter("barbe", d.barbe)
 	mat.set_shader_parameter("crane", 0.55 if d.variante.coiffure == "rase" else 0.92)
-	_pres.mesh = CorpsPersonnage.maillage(d.variante, true)
-	_loin.mesh = CorpsPersonnage.maillage(d.variante, false)
+	corps_pret()
+	_variante = d.variante
+	if CorpsPersonnage.pret(_variante):
+		_poser_corps()
+	else:       # une quarantaine de millisecondes : bâti dans un autre fil, la personne paraît quelques images plus tard
+		_os.visible = false
+		_tache = WorkerThreadPool.add_task(_batir.bind(_variante), true, "Personnage")
 	_pres.material_override = mat
 	_loin.material_override = mat
 	_graine = float(int(ap.get("seed", 0)) % 1000) * 0.137
 	_t = _graine
+	_phase = fmod(_graine, 1.0)        # deux personnes ne marchent pas au même pas
 	# morphologie
 	var e := float(d.taille) / 1.75
 	_os.scale = Vector3.ONE * e
@@ -103,6 +113,30 @@ func habiller(ap: Dictionary, p_tenue := "ville") -> void:
 	_viser()
 	_p = _but.duplicate()
 	_articuler()
+
+
+static func _batir(v: Dictionary) -> void:
+	CorpsPersonnage.maillage(v, true)
+	CorpsPersonnage.maillage(v, false)
+
+
+func _poser_corps() -> void:
+	_pres.mesh = CorpsPersonnage.maillage(_variante, true)
+	_loin.mesh = CorpsPersonnage.maillage(_variante, false)
+	_os.visible = true
+
+
+## Attend la fin du corps s'il est en train d'être bâti.
+func corps_pret() -> void:
+	if _tache >= 0:
+		WorkerThreadPool.wait_for_task_completion(_tache)
+		_tache = -1
+		_poser_corps()
+
+
+func _notification(quoi: int) -> void:
+	if quoi == NOTIFICATION_PREDELETE and _tache >= 0:
+		WorkerThreadPool.wait_for_task_completion(_tache)
 
 
 func aller(points: Array[Vector3], vers: Vector3) -> void:
@@ -143,6 +177,10 @@ func _process(delta: float) -> void:
 		_v = VITESSE
 	if _os == null:
 		return
+	if _tache >= 0:
+		if not WorkerThreadPool.is_task_completed(_tache):
+			return
+		corps_pret()
 	_retard += delta
 	# au loin, une image sur trois suffit ; hors de vue, les jambes attendent
 	_saut += 1
@@ -337,9 +375,9 @@ func _articuler() -> void:
 		var a := acos(clampf((CUISSE * CUISSE + lon * lon - TIBIA * TIBIA) / (2.0 * CUISSE * lon), -1.0, 1.0))
 		var g := PI - acos(clampf((CUISSE * CUISSE + TIBIA * TIBIA - lon * lon) / (2.0 * CUISSE * TIBIA), -1.0, 1.0))
 		var ecart := asin(clampf(d.x / lon, -0.6, 0.6))
-		_os.set_bone_pose_rotation(_rang["hanche_" + cote], Quaternion(Vector3.BACK, ecart) * Quaternion(Vector3.RIGHT, dir - a))
-		_os.set_bone_pose_rotation(_rang["genou_" + cote], Quaternion(Vector3.RIGHT, g))
-		_os.set_bone_pose_rotation(_rang["pied_" + cote], Quaternion(Vector3.RIGHT, pied.z - (dir - a) - g - pitch) * Quaternion(Vector3.UP, signe * 0.12))
+		_os.set_bone_pose_rotation(_rang["hanche_" + cote], Quaternion(Vector3.BACK, ecart) * Quaternion(Vector3.RIGHT, dir - a - INCL_CUISSE))
+		_os.set_bone_pose_rotation(_rang["genou_" + cote], Quaternion(Vector3.RIGHT, g - INCL_TIBIA + INCL_CUISSE))
+		_os.set_bone_pose_rotation(_rang["pied_" + cote], Quaternion(Vector3.RIGHT, pied.z - (dir - a) - g + INCL_TIBIA - pitch) * Quaternion(Vector3.UP, signe * 0.12))
 
 
 ## Yeux, paupières, sourcils et bouche ; seulement de près.

@@ -61,17 +61,31 @@ static func peau(s: Skeleton3D) -> Skin:
 
 ## Maillage d'une variante : {fem, coiffure, tenue, coiffe, lunettes, manches} ; `fin` : version de près.
 static func maillage(q: Dictionary, fin: bool) -> ArrayMesh:
-	var cle := "%s|%s|%s|%s|%s|%s|%s" % [q.fem, q.coiffure, q.tenue, q.coiffe, q.lunettes, q.manches, fin]
+	var cle := _cle(q, fin)
 	_verrou.lock()
 	var m: ArrayMesh = _maillages.get(cle)
+	_verrou.unlock()
 	if m == null:
 		var s := CorpsPersonnage.new()
 		s._q = q
 		s._fin = fin
 		m = s._batir()
-		_maillages[cle] = m
-	_verrou.unlock()
+		_verrou.lock()
+		m = _maillages.get_or_add(cle, m)       # deux fils ont pu le bâtir en même temps
+		_verrou.unlock()
 	return m
+
+
+## Vrai si la variante est déjà bâtie, de près et de loin.
+static func pret(q: Dictionary) -> bool:
+	_verrou.lock()
+	var r := _maillages.has(_cle(q, true)) and _maillages.has(_cle(q, false))
+	_verrou.unlock()
+	return r
+
+
+static func _cle(q: Dictionary, fin: bool) -> String:
+	return "%s|%s|%s|%s|%s|%s|%s" % [q.fem, q.coiffure, q.tenue, q.coiffe, q.lunettes, q.manches, fin]
 
 
 var _q: Dictionary
