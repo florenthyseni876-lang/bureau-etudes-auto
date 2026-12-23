@@ -22,6 +22,9 @@ var fichier := FICHIER
 var trop_recente := false         ## la partie du disque vient d'une version plus récente : ne pas l'écraser
 var retenue := false              ## une sauvegarde demandée attend `relacher()` (état provisoire : geste fait pour l'autre joueur)
 var _attendue := false
+var figeant := false             ## l'état est recopié d'un bloc juste après, dans la même image : inutile de le dupliquer (`copie`)
+var _tache := -1                   ## écriture en cours dans un fil (enregistrement automatique)
+var _differee_par := {}           ## moments où l'on n'enregistre pas tout seul : id d'objet → vrai
 var _sections := {}               ## nom → [ecrire, lire]
 var _sections_inconnues := {}     ## sections lues mais sans domaine pour les relire (conservées)
 
@@ -44,6 +47,7 @@ func existe() -> bool:
 
 
 func effacer() -> void:
+	terminer_ecriture()
 	for chemin: String in [fichier, fichier + ".bak"]:
 		if FileAccess.file_exists(chemin):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(chemin))
@@ -51,6 +55,7 @@ func effacer() -> void:
 
 ## Nouvelle partie : l'ancienne n'est pas perdue, elle est rangée à côté (« …_precedente.json », une seule gardée).
 func mettre_de_cote() -> void:
+	terminer_ecriture()
 	if existe():
 		var a := ProjectSettings.globalize_path(fichier)
 		DirAccess.rename_absolute(a, a.get_basename() + "_precedente.json")
@@ -106,6 +111,64 @@ func vers_dictionnaire() -> Dictionary:
 	return {"version": VERSION, "date": Time.get_datetime_string_from_system(false, true), "partie": Partie.vers_dictionnaire(), "sections": sections}
 
 
+# ═══════════ Enregistrement automatique (js/40 : toutes les 30 s, voir modules/enregistrement.gd) ═══════════
+
+## Pas d'enregistrement automatique tant que `qui` existe (nuit qui passe, scène dont l'état change sur plusieurs images) ; il
+## reprend quand `qui` disparaît ou appelle `ne_plus_differer`.
+func differer(qui: Object) -> void:
+	_differee_par[qui.get_instance_id()] = true
+
+
+func ne_plus_differer(qui: Object) -> void:
+	_differee_par.erase(qui.get_instance_id())
+
+
+func differee() -> bool:
+	for id: int in _differee_par.keys():
+		if is_instance_id_valid(id):
+			return true
+		_differee_par.erase(id)
+	return false
+
+
+## Enregistre sans à-coup et sans message : l'état est figé d'un bloc, dans cette image (jamais à cheval sur deux instants), puis
+## mis en texte et écrit dans un fil. Faux si ce n'est pas le moment.
+func enregistrer_en_fond() -> bool:
+	if Partie.invite or retenue or trop_recente or differee():
+		return false
+	if _tache >= 0 and not WorkerThreadPool.is_task_completed(_tache):
+		return false                    # disque très lent : la précédente n'est pas finie
+	terminer_ecriture()
+	figeant = true
+	var etat := var_to_bytes(vers_dictionnaire())      # copie complète : le fil ne partage rien avec le jeu
+	figeant = false
+	_tache = WorkerThreadPool.add_task(_ecrire_en_fond.bind(etat, fichier), true, "Enregistrement automatique")
+	return true
+
+
+## Copie d'une liste ou d'un dictionnaire pour une section : profonde, sauf si l'état est justement en train d'être figé.
+func copie(x: Variant) -> Variant:
+	return x.duplicate(not figeant)
+
+
+func _ecrire_en_fond(etat: PackedByteArray, chemin: String) -> void:
+	if ecrire_fichier(chemin, JSON.stringify(bytes_to_var(etat), "\t")):
+		apres_sauvegarde.emit.call_deferred()
+	else:
+		push_warning("Enregistrement automatique impossible : disque plein ou dossier protégé.")
+
+
+## Attend la fin de l'écriture en cours : on ne lit ni n'écrit le fichier en même temps qu'elle.
+func terminer_ecriture() -> void:
+	if _tache >= 0:
+		WorkerThreadPool.wait_for_task_completion(_tache)
+		_tache = -1
+
+
+func _exit_tree() -> void:
+	terminer_ecriture()
+
+
 ## Fin d'un état provisoire : la sauvegarde demandée entre-temps est faite.
 func relacher() -> void:
 	retenue = false
@@ -125,6 +188,7 @@ func sauvegarder(chemin: String = "") -> bool:
 	if trop_recente:
 		Interface.notifier("Partie non enregistrée : elle vient d'une version plus récente du jeu. Mettez le jeu à jour.", "attention")
 		return false
+	terminer_ecriture()
 	if not ecrire_fichier(vise, JSON.stringify(vers_dictionnaire(), "\t")):
 		Interface.notifier("Sauvegarde impossible : disque plein ou dossier protégé.", "attention")
 		return false
@@ -137,6 +201,7 @@ func charger(chemin: String = "") -> bool:
 	if Partie.invite:
 		Interface.notifier("Quittez d'abord la partie à deux.", "attention")
 		return false
+	terminer_ecriture()
 	var vise := chemin if chemin != "" else fichier
 	if not FileAccess.file_exists(vise) and not FileAccess.file_exists(vise + ".bak"):
 		Interface.notifier("Aucune sauvegarde.", "attention")

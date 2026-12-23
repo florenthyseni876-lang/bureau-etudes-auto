@@ -17,6 +17,7 @@ func tests() -> Array:
 		["Voies de circulation des régions (police, trafic)", _test_voies_circulation],
 		["Trafic sur l'autoroute et dans les régions : files, distances, accidents", _test_trafic],
 		["Portes de la ville : aucune voiture n'apparaît ni ne disparaît à vue", _test_portes],
+		["Autoroute : camions, dépassements, jamais de déboîtement sur le joueur", _test_depassements],
 		["Trafic : arrêt derrière le joueur, choc, coût par image", _test_trafic_joueur, MESURE],
 		["Ville → Les Pins à 130 km/h : pire image et mémoire", _test_passage, MESURE],
 		["Autoroute A2 → Port-Neuf à 130 km/h : pire image et mémoire", _test_passage_port, MESURE],
@@ -724,6 +725,87 @@ func _test_portes() -> Array:
 		"" if erreurs.is_empty() else " ; %d ERREURS : " % erreurs.size() + "; ".join(erreurs.slice(0, 8))]]
 
 
+## Le joueur roule sur l'A1 et l'A4 au milieu du trafic, à droite, à gauche ou à cheval, à des allures différentes ; il
+## freine derrière plus lent que lui. Ni contact, ni voiture qui se rabat devant lui de trop près.
+func _test_depassements() -> Array:
+	var t: TraficRegions = jeu.get_node("TraficRegions")
+	t.set_process(false)
+	jeu.monter(jeu.voiture)
+	jeu.set_process(false)
+	jeu.voiture.set_physics_process(false)
+	jeu.voiture.set_process(false)
+	var ph := jeu.voiture.physique
+	var erreurs := {}
+	var doubles := 0
+	var camions := 0
+	var trajets := 0
+	# [tronçon, file de gauche ?, écart à la file, allure m/s]
+	for essai: Array in [["A1", false, 0.0, 30.0], ["A1", true, 0.0, 34.0], ["A4", false, 0.0, 22.0], ["A4", true, 0.0, 27.0], ["A4", false, -1.7, 25.0], ["A1", true, 0.0, 14.0],
+			["A3", false, 0.0, 25.0], ["A3", true, 0.0, 36.0]]:
+		var voie := -1
+		for i: int in (t._file_droite if essai[1] else t._file_gauche):
+			if String(t._voies[i].troncon).begins_with(essai[0]):
+				voie = i
+		trajets += 1
+		t.vider()
+		t.imposer(TraficRegions.PAR_QUALITE[3])
+		var s := 60.0
+		var v: float = essai[3]
+		var cam := _camera(Vector3.ZERO, Vector3(0, 0, 10))
+		var avant := t.depassements
+		var i := 0
+		while s < t._longueur(voie) - 60.0 and i < 60 * 80:
+			i += 1
+			var q := t._au(voie, s)
+			var tg: Vector2 = q[1]
+			var p: Vector2 = q[0] + Vector2(-tg.y, tg.x) * float(essai[2])
+			# le joueur ne percute pas ce qui est devant lui
+			var libre := INF
+			for c in t.voitures:
+				if c.on:
+					var d := Vector2(c.x, c.z) - p
+					if absf(d.dot(Vector2(-tg.y, tg.x))) < 2.4 and d.dot(tg) > 0.0:
+						libre = minf(libre, d.dot(tg) - float(c.L) * 0.5 - maxf(0.0, float(c.queue) - 3.0) - 2.2)
+			v = move_toward(v, clampf(sqrt(2.0 * 4.0 * maxf(0.0, libre - 6.0)), 0.0, essai[3]) if libre < 120.0 else float(essai[3]), 7.0 / 60.0)
+			s += v / 60.0
+			ph.ry = atan2(tg.x, tg.y)
+			ph.u = v
+			jeu.voiture.global_position = Vector3(p.x, 0, p.y)
+			cam.global_position = Vector3(p.x, 3, p.y) - Vector3(tg.x, 0, tg.y) * 6.0
+			cam.look_at(Vector3(p.x, 1, p.y) + Vector3(tg.x, 0, tg.y) * 20.0)
+			var files := {}
+			for c in t.voitures:
+				files[c.i] = c.change if c.on else -1.0
+			t.etape(1.0 / 60.0)
+			var moi := {"x": p.x, "z": p.y, "ry": ph.ry, "L": 4.3, "W": 1.8}
+			for c in t.voitures:
+				if not c.on:
+					continue
+				var d := Vector2(c.x, c.z) - p
+				if c.change != files[c.i] and c.change == t._temps and absf(d.dot(tg)) < 11.0 and absf(t._projeter(c.voie, p)[1]) < 3.2:
+					erreurs["%s : déboîte à %.1f m du joueur" % [essai[0], d.length()]] = true
+				if d.length() < 9.0 and Circulation._chevauchent(moi, c):
+					erreurs["%s, file %s : contact avec %s (décalage %.1f, %.0f m/s, joueur %.0f)" % [essai[0], "gauche" if essai[1] else "droite", c.modele.id, c.decal, c.v, v]] = true
+				if c.queue > 0.0 and Vector2(c.rx, c.rz).distance_to(p) < 12.0 and Circulation._chevauchent(moi, {"x": c.rx, "z": c.rz, "ry": c.rry, "L": PoidsLourds.L_REMORQUE, "W": 2.5}):
+					erreurs["%s : contact avec une remorque" % essai[0]] = true
+			if i % 10 == 0:
+				var l := t.voitures.filter(func(c: Dictionary) -> bool: return c.on)
+				camions = maxi(camions, l.filter(func(c: Dictionary) -> bool: return c.modele.body == "camion").size())
+				for a in l.size():
+					for k in range(a + 1, l.size()):
+						if Vector2(l[a].x - l[k].x, l[a].z - l[k].z).length() < 9.0 and Circulation._chevauchent(l[a], l[k]):
+							erreurs["%s : accrochage %s / %s (décalages %.1f, %.1f)" % [essai[0], l[a].modele.id, l[k].modele.id, l[a].decal, l[k].decal]] = true
+		doubles += t.depassements - avant
+		cam.queue_free()
+		await _images(1)
+	if doubles < 10:
+		erreurs["seulement %d dépassements" % doubles] = true
+	if camions < 2:
+		erreurs["seulement %d camion(s) à la fois" % camions] = true
+	return [erreurs.is_empty(), "%d trajets sur l'autoroute, %d dépassements autour du joueur, jusqu'à %d camions à la fois%s" % [trajets, doubles, camions,
+		"" if erreurs.is_empty() else " ; %d ERREURS : " % erreurs.size() + "; ".join(erreurs.keys().slice(0, 8))]]
+
+
 func _nombre(l: Array[Dictionary]) -> int:
 	return l.reduce(func(n: int, c: Dictionary) -> int: return n + (1 if c.on else 0), 0)
 
@@ -734,6 +816,9 @@ func _test_trafic_joueur() -> Array:
 	t.imposer(0)
 	t.vider()
 	var erreurs: Array[String] = []
+	# sans file voisine, on ne peut pas doubler : on s'arrête derrière (les dépassements ont leur propre test)
+	t._file_gauche.clear()
+	t._file_droite.clear()
 	# file de droite de l'A1 vers le sud ; la voiture du joueur y est arrêtée, une autre arrive à 120 km/h
 	var voie := -1
 	for i in t._voies.size():

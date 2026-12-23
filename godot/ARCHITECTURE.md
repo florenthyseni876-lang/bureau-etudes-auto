@@ -66,6 +66,12 @@ godot/
 | `Sauvegarde` | fichier JSON versionné, sections par domaine, migrations | `enregistrer_section(nom, ecrire, lire)`, `sauvegarder()`, `charger()`, `existe()`, `effacer()`, `migrer(d)`, `VERSION`, `MIGRATIONS` |
 | `Catalogues` | données converties de la version web | `voitures()`, `voiture(id)`, `fiche_physique(id)`, `performances_web(id)`, `boite(id)`, `carrosserie(id)`, `pieces()`, `piece(id)`, `modeles_travaux()`, `taux_horaire(lieu)`, `symptomes()`, `emplois()`, `tuning()`, `stock()` |
 
+**Enregistrement automatique** (`modules/enregistrement.gd`, toutes les 30 s de jeu) : l'état est figé d'un bloc dans une image
+(`Sauvegarde.enregistrer_en_fond`, 4 ms au plus, test), mis en texte et écrit dans un fil. Une section peut donc être demandée à tout
+moment : `ecrire()` doit rendre un état juste entre deux images. Une suite d'événements qui laisse l'état à moitié changé pendant
+plusieurs images appelle `Sauvegarde.differer(noeud)` (fini quand le nœud disparaît). Grosse section : `Sauvegarde.copie(x)` au lieu de
+`x.duplicate(true)`. Lire ou déplacer le fichier : `Sauvegarde.terminer_ecriture()` d'abord.
+
 Ordre de chargement : Reglages, Interface, Partie, Sauvegarde, Catalogues.
 
 ### Jouer à deux (`scripts/reseau/`, lot 15)
@@ -315,6 +321,8 @@ Clients, salariés, candidats, conducteurs, contrôleur, voisine, ingénieur, au
   `construire(unite, regions)`. Décor commun : `DecorRegion` ; chaussées : `RouteMaillage`.
 - `TraficRegions` (nœud `TraficRegions` du jeu) : voitures sur les files des régions quand la caméra sort de la ville ; `imposer(n)`,
   `poser(voie, s, v)`, `vider()`, `etape(dt)`, `stats()`. Un choc avec le joueur émet « circulation:choc », comme en ville.
+  Autoroute : camions (`PoidsLourds`, 88 km/h, file de droite, semi-remorque articulée) et dépassements ; `_file_libre` décide d'un
+  changement de file (marges plus grandes pour le joueur). Un camion ne quitte pas l'autoroute.
   Portes de la ville : `Circulation` et `TraficRegions` se passent les voitures (`vers_regions`, `accueillir`) ; aucune n'apparaît ni
   ne disparaît à vue à moins de `Circulation.A_VUE` (150 m). Les bouts de rue sans suite ne sont parcourus que vers la ville.
 - `VoiesRegions.liste()` : files de circulation des régions et leurs raccords, au format de `RoutesPolice.ajouter_voies()`.

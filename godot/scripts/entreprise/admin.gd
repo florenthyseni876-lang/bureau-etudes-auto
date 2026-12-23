@@ -89,6 +89,9 @@ static func aller(car: Carriere, zone: String) -> void:
 # ═══════════ Fenêtre ═══════════
 
 static func ouvrir(car: Carriere, onglet := 0) -> Panneau:
+	if Partie.invite:
+		Interface.notifier("Vous jouez chez l'autre joueur : le mode administrateur est réservé à l'hôte.", "attention")
+		return null
 	var oui := actif(car)
 	var p := Panneau.creer("Mode administrateur", "Argent illimité, compétences au niveau 10, réputation 100, outils et diplômes." if oui else "Pour essayer librement : argent illimité et tous les niveaux au maximum.")
 	var rouvrir := func() -> void:

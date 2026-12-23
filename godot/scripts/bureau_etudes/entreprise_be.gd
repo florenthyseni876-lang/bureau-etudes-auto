@@ -894,8 +894,8 @@ func agrandir_usine() -> String:
 func ecrire() -> Dictionary:
 	if G.is_empty():
 		return {}
-	var d := G.duplicate(true)
-	d.design = S.duplicate(true)
+	var d: Dictionary = Sauvegarde.copie(G)
+	d.design = Sauvegarde.copie(S)
 	return d
 
 

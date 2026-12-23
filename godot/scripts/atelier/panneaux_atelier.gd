@@ -57,12 +57,19 @@ static func _progres(a: Atelier, o: Dictionary) -> String:
 
 # ═══════════ Comptoir et devis ═══════════
 
+## Cartes des autres domaines (embauche, gestion, travaux sur sa voiture). Chez l'autre joueur, aucune : ce serait notre carrière.
+static func _cartes(a: Atelier, p: Panneau, c: Container, zone: String) -> void:
+	if Partie.invite:
+		return
+	for f: Callable in a.cartes_comptoir:
+		f.call(p, c, zone)
+
+
 static func comptoir(a: Atelier, zone: String) -> Panneau:
 	var g: GarageAtelier = a.garages.get(zone, a.garages["garage1"])
 	var p := Panneau.creer("Comptoir · " + g.nom, "%s · réputation %s / 100 · %d voiture(s) rendue(s)" % [Partie.heure_texte(), String.num(a.reputation, 1).replace(".", ","), int(a.stats.rendues)])
 	var c := p.corps()
-	for f: Callable in a.cartes_comptoir:
-		f.call(p, c, zone)
+	_cartes(a, p, c, zone)
 	var rien := true
 	for o: Dictionary in a.ordres_de(zone):
 		var etat := str(o.get("etat", ""))
@@ -113,8 +120,7 @@ static func presentation_garage(a: Atelier, zone: String) -> Panneau:
 	if not clientele.is_empty():
 		p.texte(c, "[b]Clientèle :[/b] " + ", ".join(clientele.slice(0, 8).map(func(m: Array) -> String: return "%s %s" % [m[0], m[1]])) + ("…" if clientele.size() > 8 else ""))
 	p.texte(c, "Vous ne travaillez pas ici : les clients de ce garage sont pris en charge par son personnel.")
-	for f: Callable in a.cartes_comptoir:
-		f.call(p, c, zone)
+	_cartes(a, p, c, zone)
 	p.bouton_pied("Fermer", p.fermer, true)
 	Interface.ouvrir(p)
 	return p
@@ -149,7 +155,8 @@ static func point(a: Atelier, o: Dictionary, kind: String) -> Panneau:
 			func() -> void: _agir(p, func() -> String: return a.mots(o, a.basculer_roues(o, kind)), rouvrir)])
 	if kind == "cabine":
 		commandes.append(["Valise de diagnostic", func() -> void: _agir(p, func() -> String: return a.lire_valise(o), rouvrir)])
-		commandes.append(["Travail automatique", func() -> void: _rafraichir(p, func() -> void: auto(a, o))])
+		if not Partie.invite:                # à deux, réservé à l'hôte
+			commandes.append(["Travail automatique", func() -> void: _rafraichir(p, func() -> void: auto(a, o))])
 		if Atelier.a_moi(o):
 			commandes.append(["Terminer", func() -> void: _agir(p, func() -> String: return a.fin_moi.call(o), func() -> void:
 				if a.ordres.has(o):
