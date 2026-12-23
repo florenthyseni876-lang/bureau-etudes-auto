@@ -9,11 +9,20 @@ uniform float rugosite : hint_range(0.0, 1.0) = 0.4;
 uniform float vernis : hint_range(0.0, 1.0) = 1.0;
 uniform float paillettes : hint_range(0.0, 1.0) = 0.0;
 uniform float nacre : hint_range(0.0, 1.0) = 0.0;
+// Personnalisation (scripts/tuning/rendu_tuning.gd) : film miroir, toit d'une autre teinte ou en carbone, bandes, carbone partout.
+uniform float miroir : hint_range(0.0, 1.0) = 0.0;
+uniform int toit_mode = 0;             // 0 : comme la caisse, 1 : toit_teinte, 2 : carbone
+uniform vec3 toit_teinte : source_color = vec3(0.02);
+uniform vec4 toit_zone = vec4(0.0);    // z avant, z arrière, hauteur de la ceinture à l'avant et à l'arrière (repère du modèle)
+uniform bool bandes = false;
+uniform vec3 bandes_teinte : source_color = vec3(0.02);
+uniform bool tout_carbone = false;
 global uniform float voitures_jour;
 global uniform float voitures_dedans;
 
 varying vec3 v_objet;
 varying vec3 v_monde;
+varying vec3 v_normale;
 
 float hasard(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -47,8 +56,19 @@ vec3 decor(vec3 r, vec3 p, float flou) {
 	return mix(dehors * mix(0.035, 1.0, voitures_jour), garage, voitures_dedans);
 }
 
+// Tissé de carbone sergé 2 × 2, mailles de 6 mm : clarté des mèches selon leur sens ; il se fond au loin.
+float carbone(vec3 p, vec3 n, float loin) {
+	vec2 q = (abs(n.y) > 0.6 ? p.xz : (abs(n.x) > 0.6 ? p.zy : p.xy)) * 165.0;
+	vec2 c = floor(q);
+	float sens = step(2.0, mod(c.x + c.y, 4.0));
+	vec2 f = fract(q) - 0.5;
+	float meche = sens > 0.5 ? 1.0 - 1.6 * f.x * f.x : 0.42 - 0.5 * f.y * f.y;
+	return mix(meche, 0.66, loin);
+}
+
 void vertex() {
 	v_objet = VERTEX;
+	v_normale = NORMAL;
 	v_monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
@@ -60,9 +80,26 @@ void fragment() {
 	float grain = hasard3(floor(v_objet * 500.0));
 	float eclat = paillettes * pres * smoothstep(0.86, 1.0, grain) * pow(nv, 2.0);
 	vec3 base = teinte * (1.0 + 0.9 * eclat);
-	base = mix(base, mix(base, vec3(0.95, 0.85, 1.0) * max(max(base.r, base.g), max(base.b, 0.25)), 0.75), nacre * pow(1.0 - nv, 1.5));
-	ALBEDO = base * (1.0 - 0.35 * vernis * pow(1.0 - nv, 4.6));   // ce que le vernis reflète n'atteint pas la base
-	METALLIC = metal;
+	float fibre = tout_carbone ? 1.0 : 0.0;
+	if (toit_mode > 0 && v_objet.z < toit_zone.x && v_objet.z > toit_zone.y
+			&& v_objet.y > mix(toit_zone.z, toit_zone.w, (toit_zone.x - v_objet.z) / max(0.1, toit_zone.x - toit_zone.y))) {
+		base = toit_teinte;
+		fibre = toit_mode == 2 ? 1.0 : 0.0;
+	}
+	if (bandes && v_normale.y > 0.3) {
+		float bx = abs(abs(v_objet.x) - 0.13);
+		float lisse = max(fwidth(v_objet.x), 0.0005);
+		base = mix(base, bandes_teinte, smoothstep(0.085 + lisse, 0.085 - lisse, bx));
+	}
+	float nacre_ici = nacre * (1.0 - fibre);
+	float metal_ici = metal;
+	if (fibre > 0.5) {
+		base = vec3(0.028, 0.029, 0.032) * (0.35 + carbone(v_objet, abs(v_normale), smoothstep(2.0, 7.0, length(VERTEX))) * 1.9);
+		metal_ici = 0.3;
+	}
+	base = mix(base, mix(base, vec3(0.95, 0.85, 1.0) * max(max(base.r, base.g), max(base.b, 0.25)), 0.75), nacre_ici * pow(1.0 - nv, 1.5));
+	ALBEDO = base * (1.0 - 0.85 * miroir) * (1.0 - 0.35 * vernis * pow(1.0 - nv, 4.6));   // ce que le vernis reflète n'atteint pas la base
+	METALLIC = metal_ici;
 	ROUGHNESS = rugosite;
 	CLEARCOAT = 0.0;
 	SPECULAR = 0.5;
@@ -71,7 +108,7 @@ void fragment() {
 	float f = mix(0.075, 0.8, pow(1.0 - nv, 4.6)) * vernis;
 	vec3 net = decor(r, v_monde, 0.0);
 	vec3 large = decor(r, v_monde, 0.6);
-	EMISSION = net * f + large * base * metal * 1.15 + large * (1.0 - vernis) * 0.05;
+	EMISSION = net * f + large * base * metal_ici * 1.15 * (1.0 - miroir) + net * base * miroir * 0.8 + large * (1.0 - vernis) * 0.05;
 	RADIANCE = vec4(0.0, 0.0, 0.0, 1.0);   // le décor remplace le ciel uni
 }
 
