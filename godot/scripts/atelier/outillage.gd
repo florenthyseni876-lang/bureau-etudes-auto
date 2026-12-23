@@ -116,7 +116,7 @@ func necessaires() -> Array[String]:
 	if _travail.has("ordre"):
 		var o: Dictionary = _travail.ordre
 		var gestes := jeu.atelier.pieces_par_gestes(o)
-		for id: String in o.ordre:
+		for id: String in Diagnostic.a_remplacer(o):       # demandées, ou en cause dans la panne trouvée
 			if gestes.has(id) and not o.done.has(id):
 				ajouter.call(OutilsGeste.pour_piece(id))
 	elif _travail.has("commande"):

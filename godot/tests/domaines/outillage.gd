@@ -6,19 +6,20 @@ func tests() -> Array:
 	return [
 		["Au clavier : le geste nomme l'outil, une pression à la servante, le geste se fait, l'outil est dans les mains", _test_clavier],
 		["Chaque travail : les outils proposés suffisent à tous ses gestes", _test_suffisants],
+		["Panne : pas d'outils tant que la cause est inconnue, puis ceux de la réparation", _test_panne],
 		["Réglages du guide : outils toujours sur soi, gestes coupés puis rallumés", _test_reglages],
 		["Mains : tous les outils, quatre appels de dessin au plus, cachées au volant et dans les panneaux", _test_mains],
 		["Sauvegarde : outils et réglages retrouvés ; servante jamais dans un mur", _test_sauvegarde],
 	]
 
 
-func _ordre(tpl: String, mdl := "golf7") -> Dictionary:
+func _ordre(tpl: String, mdl := "golf7", panne := false) -> Dictionary:
 	var a := jeu.atelier
 	a.arrivees_automatiques = false
 	Partie.minute = 600.0
 	if jeu.mode == "volant":
 		jeu.descendre()
-	var o := a.faire_venir_client(true, {"tpl": tpl, "mdl": mdl}, "garage1")
+	var o := a.faire_venir_client(true, {"symp" if panne else "tpl": tpl, "mdl": mdl}, "garage1")
 	a.accepter(o)
 	var p: PontElevateur = (a.garages["garage1"] as GarageAtelier).ponts[0]
 	var v := a.voiture_de(o)
@@ -99,6 +100,18 @@ func _test_suffisants() -> Array:
 		jeu.atelier._vider()
 		await _images(3)
 	return [fautes.is_empty() and n > 100, "%d gestes vérifiés%s" % [n, "" if fautes.is_empty() else " ; " + str(fautes.slice(0, 5))]]
+
+
+func _test_panne() -> Array:
+	var o := await _ordre("plaq_metal", "p208", true)
+	var out := _outils()
+	var avant := out.manquants()
+	o.insp[str(o.symp.c)] = 1
+	jeu.atelier._brancher_gestes(o)
+	await _images(30)
+	var ensuite := out.manquants()
+	var tous := OutilsGeste.pour_piece(str(o.symp.c)).all(func(id: String) -> bool: return ensuite.has(id))
+	return [avant.is_empty() and tous and ensuite.size() >= 4 and out.chariot.visible, "avant : %s ; cause %s trouvée : %s" % [avant, o.symp.c, ", ".join(ensuite)]]
 
 
 func _test_reglages() -> Array:
