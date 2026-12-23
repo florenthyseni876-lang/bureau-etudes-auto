@@ -277,7 +277,6 @@ func _batir() -> void:
 	_conducteur.construire(Color(0.23, 0.29, 0.39), Color(0.16, 0.16, 0.19))
 	add_child(_conducteur)
 	_conducteur.global_position = pos + droite * 2.4 + avant * (c.L * 0.12)
-	_conducteur.pose = "parle"
 	_conducteur.regard = pos - droite * 6.0
 	_point.global_position = _conducteur.global_position + Vector3(0, 1.25, 0)
 

@@ -55,6 +55,8 @@ var reglages_patron: Callable
 ## vrai (sinon : commandes de pièces) ; `garage_a_soi.call(zone)` → bool.
 var bureau: Callable
 var garage_a_soi: Callable
+var payeur_ici: Callable      ## Callable(zone) → "emp" pour un lieu de travail sans clients d'atelier (préparateur, js/58), ou ""
+var tuning_ici: Callable      ## Callable(zone) → bool : ce lieu travaille avec des pièces de personnalisation
 ## Travail au noir dans la cour du studio (lot carrière, js/43) : `geste_noir.call(ordre, geste, piece, minutes)` à chaque
 ## geste (bruit, temps en plus) ; `levage_noir.call(ordre)` → "" ou la raison qui empêche de lever (chandelles).
 var geste_noir: Callable
@@ -1573,7 +1575,7 @@ func payeur(zone: String) -> String:
 		return "perso"
 	var em := employeur()
 	if str(em.get("zone", "")) != zone or em.get("id", "aucun") == "aucun":
-		return ""
+		return str(payeur_ici.call(zone)) if payeur_ici.is_valid() else ""
 	return "biz" if em.get("net", false) else "emp"
 
 

@@ -343,6 +343,14 @@ static func etagere(a: Atelier, zone: String) -> Panneau:
 		var id: String = q.id
 		p.carte(o_tout, "%s · %d en stock" % [q.nom, n], sous, [], [["Prendre" if n > 0 else "En rupture", func() -> void:
 			_agir(p, func() -> String: return a.prendre_etagere(zone, id), rouvrir), n > 0]], VERT if n > 0 else ROUGE)
+	if a.tuning_ici.is_valid() and a.tuning_ici.call(zone):
+		var o_tune := p.onglet("Personnalisation")
+		p.texte(o_tune, "Ces pièces se prennent toutes seules : à l'étape de montage d'une commande, ou en modifiant votre voiture ici.")
+		for q: Dictionary in Catalogues.pieces_tuning():
+			var n := s.qte(zone, q.id)
+			var pe := s.en_commande(zone, q.id)
+			if n + pe > 0:
+				p.carte(o_tune, "%s · %d en stock" % [q.nom, n], "%d en commande" % pe if pe else "", [], [], VERT if n > 0 else ORANGE)
 	p.bouton_pied("Fermer", p.fermer, true)
 	Interface.ouvrir(p)
 	return p
@@ -473,9 +481,12 @@ static func ordinateur(a: Atelier, zone: String, panier: Dictionary = {}, mode: 
 	for c: Dictionary in s.commandes(zone):
 		p.texte(o_panier, "En cours de livraison : %s — %s." % [", ".join((c.items as Dictionary).keys().map(func(id: String) -> String: return "%d × %s" % [int(c.items[id]), str(Catalogues.piece(id).nom).to_lower()])),
 			StockAtelier.texte_echeance(int(c.due), a.t_abs())])
-	for onglet: Array in [["À réapprovisionner", func(q: Dictionary) -> bool: return s.qte(zone, q.id) + s.en_commande(zone, q.id) <= 0], ["Toutes les pièces", func(_q: Dictionary) -> bool: return true]]:
+	var onglets := [["À réapprovisionner", func(q: Dictionary) -> bool: return s.qte(zone, q.id) + s.en_commande(zone, q.id) <= 0], ["Toutes les pièces", func(_q: Dictionary) -> bool: return true]]
+	if a.tuning_ici.is_valid() and a.tuning_ici.call(zone):
+		onglets.append(["Personnalisation", func(_q: Dictionary) -> bool: return true])
+	for onglet: Array in onglets:
 		var o := p.onglet(onglet[0])
-		for q: Dictionary in Catalogues.pieces().filter(onglet[1]):
+		for q: Dictionary in (Catalogues.pieces_tuning() if onglet[0] == "Personnalisation" else Catalogues.pieces()).filter(onglet[1]):
 			var id: String = q.id
 			p.carte(o, str(q.nom), "%d en stock%s%s" % [s.qte(zone, id), " · %d en commande" % s.en_commande(zone, id) if s.en_commande(zone, id) else "", " · panier : %d" % int(panier[id]) if panier.has(id) else ""],
 				[["Prix en ligne", "fourni" if payeur == "emp" else _e(StockAtelier.prix_web(id))]], [
