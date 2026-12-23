@@ -25,6 +25,7 @@ func plans() -> Dictionary:
 		"monde_garage5_interieur": [11.0 * 60, func() -> void: _interieur("garage5")],
 		"monde_garage6_interieur": [11.0 * 60, func() -> void: _interieur("garage6")],
 		"monde_garage7_interieur": [11.0 * 60, func() -> void: _interieur("garage7")],
+		"monde_reserve": [10.0 * 60, _plan_reserve],
 		"monde_tune1_interieur": [11.0 * 60, func() -> void: _interieur("tune1")],
 		"monde_tune2_interieur": [11.0 * 60, func() -> void: _interieur("tune2")],
 	}
@@ -129,3 +130,11 @@ func _concession(id: String) -> void:
 	var c: Dictionary = Monde.zone(id).concession
 	var p := Monde.local_concession(c, 16.0, -14.0)
 	_camera(p + Vector3(0, 3.0, 0), Monde.local_concession(c, -4.0, 18.0) + Vector3(0, 2.0, 0), 68.0)
+
+
+## Réserve au dernier niveau, au fond du Garage du Coin.
+func _plan_reserve() -> void:
+	jeu.voiture.placer(Vector3(-40.0, 0, Ville.VOIE), PI * 0.5)
+	var g: Garage = jeu.garage
+	ReserveGarage.poser(g, 3).name = "ReserveCapture"
+	_camera(g.W(1.0, g.profondeur - 8.5, 1.7), g.W(3.0, g.profondeur, 1.1))

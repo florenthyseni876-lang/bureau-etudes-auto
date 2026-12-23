@@ -41,6 +41,7 @@ func tests() -> Array:
 		["Fin de partie : les actions des portes sont oubliées", _test_portes_oubliees],
 		["Lumière du jour : enrobé sombre, brume au loin seulement", _test_lumiere],
 		["Cour du studio : décor fusionné", _test_cour],
+		["Réserve agrandie : rayonnages visibles dans chaque garage", _test_reserve],
 	]
 
 
@@ -293,3 +294,30 @@ func _test_cour() -> Array:
 	# du trottoir de la cour jusqu'au toit de la maison voisine
 	var ok := fixes <= 8 and boite.size.y > 6.0 and boite.size.x > 35.0 and cour._barriere.get_child_count() == 1
 	return [ok, "%d maillages fixes ; décor de %.0f × %.0f m, %.1f m de haut" % [fixes, boite.size.x, boite.size.z, boite.size.y]]
+
+
+## Chaque garage de la ville : 0, 1, 2 puis 4 rayonnages, contre le mur du fond, sans toucher un meuble ; puis l'achat en jeu.
+func _test_reserve() -> Array:
+	var erreurs: Array[String] = []
+	var comptes: Array[String] = []
+	for zid: String in Garage.par_zone:
+		var g: Garage = Garage.par_zone[zid]
+		var r := ReserveGarage.poser(g, 3)
+		comptes.append("%s %d" % [zid, r.places.size()])
+		if r.places.size() < 2:
+			erreurs.append("%s : %d rayonnage(s) sur 4" % [zid, r.places.size()])
+		g.remove_child(r)
+		r.free()
+	var car := jeu.get_meta("carriere") as Carriere
+	var veille := jeu.find_child("ReservesGarages", true, false) as ReservesGarages
+	car.embaucher("patron")
+	var niveaux: Array[int] = []
+	for n in 4:
+		car.patron.G("garage1").niv = n
+		veille.verifier()
+		var r := Garage.de_zone("garage1").get_node_or_null("ReserveAgrandie") as ReserveGarage
+		niveaux.append(r.places.size() if r else 0)
+	if niveaux != [0, 1, 2, 4]:
+		erreurs.append("Garage du Coin : %s" % str(niveaux))
+	return [erreurs.is_empty(), "rayonnages au dernier niveau : %s ; niveaux 0 à 3 au Garage du Coin : %s%s" % [", ".join(comptes), str(niveaux),
+		"" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs)]]
