@@ -70,8 +70,8 @@ Ordre de chargement : Reglages, Interface, Partie, Sauvegarde, Catalogues.
 
 ### Jouer à deux (`scripts/reseau/`, lot 15)
 
-`PartieADeux` (nœud « PartieADeux » du jeu) tient la liaison ; `Transport` est l'interface neutre (aujourd'hui `TransportENet`,
-Steam plus tard) ; `MessagesReseau` est le SEUL endroit où l'on relit ce qui vient du réseau ; `PresenceAmi` montre l'autre joueur
+`PartieADeux` (nœud « PartieADeux » du jeu) tient la liaison ; `Transport` est l'interface neutre (`TransportENet` ;
+`TransportSteam` prêt, jamais essayé avec Steam, voir STEAM.md) ; `MessagesReseau` est le SEUL endroit où l'on relit ce qui vient du réseau ; `PresenceAmi` montre l'autre joueur
 (silhouette, `VoitureAmi`, carte, ligne du HUD) à partir de `SuiviAmi` (lissage). Ouvrir une partie : port UDP 24870.
 
 - **L'hôte fait autorité** (argent, clients, pièces, horloge) ; l'invité envoie des demandes, l'hôte les vérifie et répond.
@@ -86,6 +86,11 @@ Steam plus tard) ; `MessagesReseau` est le SEUL endroit où l'on relit ce qui vi
   `Interactions.detour` transforment ses actions en demandes : **une nouvelle action d'`Atelier` appelée par un panneau doit commencer
   par `if mandataire.is_valid()`** ; une nouvelle famille de gestes n'a rien à faire (son préfixe de nom va dans `GESTES`).
   `Partie.invite` : ni horloge, ni dépense, ni sauvegarde chez l'invité ; sa partie est sur le disque et revient au départ.
+- `PaiesADeux` : la paie d'une voiture va à qui l'a rendue ; dette notée dans la sauvegarde de l'hôte, reçu de l'invité, identifiant
+  par paie : ni perdue ni doublée par une coupure (section « reseau » de la sauvegarde).
+- `SommeilADeux` : passer une nuit = `PanneauxImmo.coucher(car, faire)`, jamais `Immobilier.dormir` directement depuis un panneau.
+- Voiture de l'hôte (`Atelier.a_moi`) : l'invité peut aider, avec les pièces et les outils de l'hôte ; chez lui l'ordre porte
+  `noir.ext = "ami"`. La rendre est refusé : aucun paiement possible. Essai sur route de l'invité : second `EssaiRoute` chez l'hôte.
 - Faire agir un point : `jeu.interactions.agir(i)` / `agir_continu` / `relacher`, jamais `i.action.call()` directement.
 - Messages courts : touche T (`message`) ou fenêtre « Jouer à deux » ; `PartieADeux.dire(texte)`.
 - Tests : `Partenaire` (tests/cadre) lance un vrai deuxième jeu et le pilote ; les ordres sont les méthodes de `second_joueur.gd`.
@@ -286,6 +291,8 @@ Ancres de la baie utilisées : `coils` (tableau, un par cylindre), `gearbox`, `b
   `construire(unite, regions)`. Décor commun : `DecorRegion` ; chaussées : `RouteMaillage`.
 - `TraficRegions` (nœud `TraficRegions` du jeu) : voitures sur les files des régions quand la caméra sort de la ville ; `imposer(n)`,
   `poser(voie, s, v)`, `vider()`, `etape(dt)`, `stats()`. Un choc avec le joueur émet « circulation:choc », comme en ville.
+  Portes de la ville : `Circulation` et `TraficRegions` se passent les voitures (`vers_regions`, `accueillir`) ; aucune n'apparaît ni
+  ne disparaît à vue à moins de `Circulation.A_VUE` (150 m). Les bouts de rue sans suite ne sont parcourus que vers la ville.
 - `VoiesRegions.liste()` : files de circulation des régions et leurs raccords, au format de `RoutesPolice.ajouter_voies()`.
 - Événements : « monde:garage_construit », « monde:concession_construite » ({zone}) quand un lieu d'une région vient d'être bâti ;
   « regions:peage » ({montant}).

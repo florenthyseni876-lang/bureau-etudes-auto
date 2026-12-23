@@ -241,11 +241,15 @@ func _test_lumiere() -> Array:
 	var erreurs: Array[String] = []
 	jeu.ciel.regler_heure(720.0)
 	var env := jeu.ciel.environnement
-	var brume_pres := 1.0 - exp(-env.fog_density * 15.0)
-	var brume_loin := 1.0 - exp(-env.fog_density * Regions.VUE_VILLE)
-	if brume_pres > 0.06:
-		erreurs.append("brume à 15 m")
-	if brume_loin < 0.8:
+	jeu.ciel.regler_brume(1.0)
+	if jeu.ciel.brume_a(Regions.VUE) < 0.99:
+		erreurs.append("les unités cachées à %.0f m se verraient partir" % Regions.VUE)
+	jeu.ciel.regler_brume(0.0)
+	var brume_pres := jeu.ciel.brume_a(15.0)
+	var brume_loin := jeu.ciel.brume_a(Regions.VUE_VILLE - 20.0)
+	if brume_pres > 0.01 or jeu.ciel.brume_a(150.0) > 0.15:
+		erreurs.append("voile au premier ou au deuxième plan (%.0f %% à 150 m)" % (jeu.ciel.brume_a(150.0) * 100.0))
+	if brume_loin < 0.99:
 		erreurs.append("la limite de vue se verrait")
 	var soleil := jeu.ciel.soleil
 	var recu := soleil.light_energy * soleil.global_basis.z.y + env.ambient_light_energy * 0.6
@@ -256,5 +260,5 @@ func _test_lumiere() -> Array:
 	var clair := 0.72 * recu
 	if clair > 1.3:
 		erreurs.append("façades claires brûlées")
-	return [erreurs.is_empty(), "brume %.0f %% à 15 m et %.0f %% à %.0f m ; enrobé vers %.0f sur 255%s" % [brume_pres * 100.0, brume_loin * 100.0,
-		Regions.VUE_VILLE, valeur, "" if erreurs.is_empty() else " ; ERREURS : " + ", ".join(erreurs)]]
+	return [erreurs.is_empty(), "brume %.0f %% à 15 m, %.0f %% à 150 m et %.0f %% à %.0f m ; enrobé vers %.0f sur 255%s" % [brume_pres * 100.0, jeu.ciel.brume_a(150.0) * 100.0, brume_loin * 100.0,
+		Regions.VUE_VILLE - 20.0, valeur, "" if erreurs.is_empty() else " ; ERREURS : " + ", ".join(erreurs)]]
