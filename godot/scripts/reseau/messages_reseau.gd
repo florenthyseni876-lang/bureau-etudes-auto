@@ -8,13 +8,13 @@ extends RefCounted
 ## Ajouter un message = une ligne dans TYPES : `de` = "hote", "invite" ou "deux" ; `champs` = nom → règle :
 ##   ["d", taille] dictionnaire (taille de son texte JSON) · ["l", nombre] liste · ["n", min, max] nombre fini · ["i", min, max] entier · ["t", longueur] texte sans caractère de contrôle · ["b"] oui / non
 
-const VERSION := 6                  ## à monter dès que les messages ou les règles à deux changent
+const VERSION := 7                  ## à monter dès que les messages ou les règles à deux changent
 const TAILLE_MAX := 64 * 1024
 const MONDE := 6000.0               ## m : bornes des positions (Regions.MONDE et ses abords)
 
 const TYPES := {
 	"bonjour": {"de": "invite", "champs": {"v": ["i", 0, 100000], "nom": ["t", 14], "code": ["t", 8], "moi": ["t", 32]}},
-	"bienvenue": {"de": "hote", "champs": {"v": ["i", 0, 100000], "nom": ["t", 14], "moi": ["t", 32]}},
+	"bienvenue": {"de": "hote", "champs": {"v": ["i", 0, 100000], "nom": ["t", 14], "moi": ["t", 32], "poste": ["t", 32]}},
 	"refus": {"de": "hote", "champs": {"raison": ["t", 12]}},
 	# où est le joueur : t = son horloge (ms), vo = au volant ; oc = ordre dont il conduit la voiture ("" : la sienne) ; piéton x, y, z, c (cap) ; voiture vx, vz, vc, vu (m/s),
 	# vb (braquage), vg (gaz), vr (tr/min), vh (hauteur imposée par un pont, −1 sinon), kl (klaxon)
@@ -29,7 +29,7 @@ const TYPES := {
 	"offre_non": {"de": "deux", "champs": {"garage": ["t", 24]}},
 	"accord": {"de": "hote", "champs": {"garage": ["t", 24], "hote": ["n", 1.0, 1e8], "invite": ["n", 1.0, 1e8]}},
 	"apport": {"de": "invite", "champs": {"id": ["t", 32], "x": ["n", 1.0, 1e8], "autre": ["n", 1.0, 1e8], "garage": ["t", 24], "renvoi": ["b"]}},
-	"apport_fait": {"de": "hote", "champs": {"id": ["t", 32], "r": ["t", 300]}},
+	"apport_fait": {"de": "hote", "champs": {"id": ["t", 32], "r": ["t", 300], "clos": ["b"]}},     # clos : acheté puis revendu
 	"societes": {"de": "hote", "champs": {"l": ["l", 20]}},
 	"associe": {"de": "invite", "champs": {"n": ["i", 1, 1 << 40], "zone": ["t", 24], "k": ["t", 4], "x": ["n", 0.0, 1e8], "pour": ["t", 1], "prop": ["i", 0, 1 << 40]}},
 	"dodo": {"de": "deux", "champs": {"oui": ["b"]}},          # veut dormir, ou n'attend plus

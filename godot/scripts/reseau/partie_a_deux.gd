@@ -40,6 +40,7 @@ var sommeil := SommeilADeux.new()
 var paies := PaiesADeux.new()       ## section « reseau » de la sauvegarde
 var associes := AssociesADeux.new()
 var joueur_ami := ""                ## identifiant de la partie de l'autre (paies dues, garages communs)
+var poste_ami := ""                 ## invité : identifiant du jeu de l'hôte, le même après une nouvelle partie
 var presence: PresenceAmi           ## l'autre joueur dans le monde
 var atelier: AtelierADeux           ## les clients et les gestes, à deux
 var prenom := ""
@@ -104,6 +105,9 @@ func heberger(p_prenom: String, steam := false) -> void:
 	_preparer(p_prenom, true, "ouverture", TransportSteam.PREFIXE if steam else "")
 	if paies.moi == "":
 		paies.moi = PaiesADeux.identifiant()
+	if Reglages.poste == "":
+		Reglages.poste = PaiesADeux.identifiant()
+		Reglages.enregistrer()
 	code = "" if transport.authentifie() else _nouveau_code()
 	transport.heberger()
 
@@ -256,6 +260,7 @@ func _recu(qui: int, octets: PackedByteArray) -> void:
 					_echec(REFUS.version)
 				else:
 					joueur_ami = m.moi
+					poste_ami = m.poste
 					_reunir(m.nom)
 		"refus":
 			if etat == "appel":
@@ -291,7 +296,7 @@ func _accueillir(qui: int, m: Dictionary) -> void:
 	_lien = qui
 	joueur_ami = m.moi
 	_codes_faux = 0
-	envoyer("bienvenue", {"v": MessagesReseau.VERSION, "nom": prenom, "moi": paies.moi})
+	envoyer("bienvenue", {"v": MessagesReseau.VERSION, "nom": prenom, "moi": paies.moi, "poste": Reglages.poste})
 	_reunir(m.nom)
 
 

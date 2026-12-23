@@ -11,6 +11,7 @@ func tests() -> Array:
 		["Achat à deux : l'hôte propose, l'invité répond ; puis salaire et dividendes acceptés par l'autre", _test_achat],
 		["Achat à deux : l'invité propose ; refus, argent insuffisant, garage déjà vendu : apport rendu", _test_refus],
 		["Coupure à chaque temps de l'achat : jamais perdu, jamais payé deux fois, jamais deux garages", _test_coupures],
+		["Hôte revenu avant l'achat, nouvelle partie, garage revendu : apport rendu une seule fois, ou pas du tout", _test_avant_achat],
 		["Demandes truquées : apport jamais convenu, associé d'un autre, somme changée", _test_triche],
 	]
 
@@ -126,7 +127,7 @@ func _test_achat() -> Array:
 	r.achete = await _jusqua(func() -> bool: return _car().immo.a(G), 10.0)
 	var s: Dictionary = _car().c.soc.get(G, {})
 	r.parts = not s.is_empty() and s.associe.pct == 40.0 and Partie.argent == 8000.0 and float(s.prets[0].x) == 18000.0
-	var d := await _lu(b, func(x: Dictionary) -> bool: return x.societes.has(G) and x.engages.is_empty())
+	var d := await _lu(b, func(x: Dictionary) -> bool: return x.societes.has(G) and _faits(x) == 1)
 	r.paye = not d.is_empty() and d.argent == 1000.0 and d.disque.partie.argent == 1000.0 and d.societes[G].pct == 40.0
 	r.pas_deux_fois = "pas à vendre" in _car().immo.acheter_a_deux(G, 5000.0, 5000.0, "x", "X")
 	# salaire de l'invité, proposé par lui, accepté par l'hôte dans sa fenêtre
@@ -247,13 +248,75 @@ func _test_coupures() -> Array:
 	Sauvegarde.charger()
 	r.garde = _car().immo.a(G) and _s().paies.traites.values().count("") == 1
 	r.revient2 = await _a_deux(b)
-	d = await _lu(b, func(x: Dictionary) -> bool: return x.engages.is_empty() and x.societes.has(G))
+	d = await _lu(b, func(x: Dictionary) -> bool: return x.societes.has(G) and _faits(x) == 1)
 	r.confirme = not d.is_empty() and d.argent == 1000.0 and Partie.argent == 8000.0 and _car().c.soc.size() == 1
 	# 3. l'invité plante, puis relance son jeu : même partie
 	b.tuer()
 	await _jusqua(func() -> bool: return not _s().a_deux(), 20.0)
 	d = Sauvegarde.lire_fichier("user://tests_second_joueur.json")
-	r.apres_plantage = d.partie.argent == 1000.0 and d.sections.reseau.engages.is_empty()
+	r.apres_plantage = d.partie.argent == 1000.0 and d.sections.reseau.engages.size() == 1 and d.sections.reseau.engages[0].fait
+	b.queue_free()
+	return _bilan(r)
+
+
+## Traces d'apports chez l'invité dont le garage est acheté.
+func _faits(d: Dictionary) -> int:
+	return d.engages.filter(func(e: Dictionary) -> bool: return e.fait).size()
+
+
+func _acheter_a_deux(b: Partenaire) -> bool:
+	_s().associes.proposer(G, 12000.0)
+	await _lu(b, func(d: Dictionary) -> bool: return d.offre.get("lui") == 12000.0)
+	await b.dire("associe", ["repondre", G, 8000.0])
+	var d := await _lu(b, func(x: Dictionary) -> bool: return _faits(x) == 1 and x.societes.has(G))
+	return not d.is_empty() and d.argent == 1000.0 and Partie.argent == 8000.0 and _car().immo.a(G)
+
+
+func _test_avant_achat() -> Array:
+	var r := {}
+	var b := Partenaire.new()
+	_pret(20000.0)
+	r.uni = await _invite(b, 9000.0)
+	var avant: Dictionary = JSON.parse_string(JSON.stringify(Sauvegarde.vers_dictionnaire()))
+	var rendu := func(x: Dictionary) -> bool: return x.engages.is_empty() and x.argent == 9000.0
+	var separer := func() -> void:
+		await b.dire("quitter_a_deux")
+		await _jusqua(func() -> bool: return not _s().a_deux())
+	# l'hôte recharge pendant qu'on joue : rendu tout de suite, et écrit
+	r.achat = await _acheter_a_deux(b)
+	Sauvegarde.appliquer(avant)
+	r.plus_de_garage = not _car().immo.a(G)
+	var d := await _lu(b, rendu)
+	r.rendu = not d.is_empty() and d.disque.partie.argent == 9000.0 and d.disque.sections.reseau.engages.is_empty()
+	r.disque_hote = not Sauvegarde.lire_fichier(Sauvegarde.fichier).sections.carriere.soc.has(G)
+	# l'hôte recharge alors qu'il est seul ; à la rencontre suivante l'invité est remboursé, une fois
+	r.achat2 = await _acheter_a_deux(b)
+	await separer.call()
+	Sauvegarde.appliquer(avant)
+	r.revient2 = await _a_deux(b)
+	r.rendu2 = not (await _lu(b, rendu)).is_empty()
+	await separer.call()
+	r.revient3 = await _a_deux(b)
+	await _images(60)
+	r.une_fois = (await b.dire("associe", ["lire"])).argent == 9000.0
+	# nouvelle partie chez l'hôte : autre identifiant de partie, même jeu
+	r.achat3 = await _acheter_a_deux(b)
+	await separer.call()
+	var ancien := _s().paies.moi
+	var neuve := avant.duplicate(true)
+	neuve.sections.erase("reseau")
+	Sauvegarde.appliquer(neuve)
+	r.revient4 = await _a_deux(b) and _s().paies.moi != ancien
+	r.rendu3 = not (await _lu(b, rendu)).is_empty()
+	# garage revendu : la trace s'efface, chacun a sa part ; recharger ensuite ne rembourse plus rien
+	avant = JSON.parse_string(JSON.stringify(Sauvegarde.vers_dictionnaire()))
+	r.achat4 = await _acheter_a_deux(b)
+	_car().immo.vendre(G)
+	d = await _lu(b, func(x: Dictionary) -> bool: return x.engages.is_empty() and x.argent > 1000.0)
+	r.revendu = not d.is_empty() and _s().paies.dues.is_empty()
+	Sauvegarde.appliquer(avant)
+	await _images(120)
+	r.pas_rembourse = not d.is_empty() and (await b.dire("associe", ["lire"])).argent == d.argent
 	b.queue_free()
 	return _bilan(r)
 

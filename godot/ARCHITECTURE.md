@@ -96,6 +96,8 @@ Ordre de chargement : Reglages, Interface, Partie, Sauvegarde, Catalogues.
   par paie : ni perdue ni doublée par une coupure (section « reseau » de la sauvegarde).
 - Garage acheté à deux : règles dans `Associes` (carriere/), échanges dans `AssociesADeux`. L'apport de l'invité est d'abord mis de côté
   dans SA partie (`engages`), l'hôte achète, note l'identifiant et enregistre (`traites`), puis répond ; redemander donne la même réponse.
+  Une fois le garage acheté, l'invité garde la trace de son apport (`fait`) et redemande à chaque rencontre : si l'hôte a repris une
+  partie d'avant l'achat ou recommencé (reconnu par `Reglages.poste`), l'apport est rendu, une fois ; revendu, la trace s'efface.
   Ce qui revient à l'associé passe par `PaiesADeux` (événement « carriere:associe_paye »), même en son absence.
 - Responsable d'une voiture : `ordre.resp`, `Atelier.prendre_en_charge / a_ami / mes_ordres / etiquette`.
 - `SommeilADeux` : passer une nuit = `PanneauxImmo.coucher(car, faire)`, jamais `Immobilier.dormir` directement depuis un panneau.

@@ -36,7 +36,7 @@ func _test_messages() -> Array:
 	r.borne = MessagesReseau.lire(MessagesReseau.ecrire("pos", _pos({"x": 1e9})), "invite").is_empty()
 	r.infini = MessagesReseau.lire(JSON.stringify(_pos({"m": "pos", "x": 12345.5})).replace("12345.5", "1e999").to_utf8_buffer(), "invite").is_empty()
 	r.entier = MessagesReseau.lire(MessagesReseau.ecrire("pos", _pos({"t": 1.5})), "invite").is_empty()
-	r.droit = _lire({"m": "bienvenue", "v": 1, "nom": "X", "moi": ""}).is_empty() and not _lire({"m": "bienvenue", "v": 1, "nom": "X", "moi": ""}, "hote").is_empty()
+	r.droit = _lire({"m": "bienvenue", "v": 1, "nom": "X", "moi": "", "poste": ""}).is_empty() and not _lire({"m": "bienvenue", "v": 1, "nom": "X", "moi": "", "poste": ""}, "hote").is_empty()
 	r.inconnu = _lire({"m": "argent", "n": 5}).is_empty() and _lire({"m": 3}).is_empty() and _lire([1]).is_empty() and _lire("a").is_empty()
 	r.long = _lire({"m": "bonjour", "v": 1, "nom": "x".repeat(15), "code": "", "moi": ""}).is_empty()
 	r.controle = _lire({"m": "bonjour", "v": 1, "nom": "a\u202eb", "code": "", "moi": ""}).is_empty() and _lire({"m": "bonjour", "v": 1, "nom": "a\nb", "code": "", "moi": ""}).is_empty()
