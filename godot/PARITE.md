@@ -42,7 +42,6 @@ Le Bureau d'études (`js/00` à `js/31`) a son propre audit, en fin de fichier.
 |---|---|---|---|
 | C1 | Se baisser (touche X) pour regarder sous la voiture | `47`, `34-meca-chassis` | joueur |
 | C6 | Agrandissements de la réserve visibles dans le garage | `66`, `55-meca-patron` | monde |
-| C7 | Portraits sur les CV | `60`, `60b` | carrière |
 | C8 | Ouvrir et refermer la portière passager pour le filtre d'habitacle | `44h`, `46`, `33-meca-habitacle` | gestes |
 | C9 | Entonnoir à poser et à retirer pour le remplissage | `46` | gestes |
 | C10 | Site de commande : vider le panier, +5, filtres « courantes » et « rares » | `59` | atelier |
@@ -61,6 +60,7 @@ Le Bureau d'études (`js/00` à `js/31`) a son propre audit, en fin de fichier.
 | A4 | Objectif du premier client qui suit l'avancement | `scripts/carriere/premier_client.gd` : attendre, accueillir, commander, prendre, monter sur le pont, réparer, refermer, rendre | carriere : premier client |
 | C4 | L'automobiliste en panne fait signe | posture « salue » | depannage : batterie à plat |
 | C5 | Recherche dans le suivi de gestion | client, plaque, modèle, travail ou personne ; la liste suit la frappe | carriere : suivi de gestion |
+| C7 | Portraits sur les CV, les rendez-vous et l'équipe | `scripts/carriere/portrait.gd` : la même personne que celle qui vient à l'entretien | carriere : employés en jeu |
 | C12 | Mode administrateur : « Outils » et gestes | bouton « Outils » (établi), « Gestes réels » ou « Tout par les boutons » ; « Finir le travail » prend les pièces et garde l'expérience entière | carriere : administrateur |
 
 ## Écarts voulus
@@ -165,7 +165,7 @@ Le Bureau d'études (`js/00` à `js/31`) a son propre audit, en fin de fichier.
 | Société, salaire, dividendes, impôt | `57` | fait | `carriere/societe.gd` | carriere : société = web |
 | Décisions de la société à deux | `57` | absent (B6) | — | — |
 | Annonces, CV, entretiens, équipe | `60` | fait | `carriere/employes.gd`, `entretien.gd` | carriere : employés |
-| Portraits sur les CV | `60` | absent (C7) | — | — |
+| Portraits sur les CV | `60` | fait | `carriere/portrait.gd` | carriere : employés en jeu |
 | Tableau de bord, registre, rentabilité | `65` | fait | `carriere/gestion.gd` | carriere : suivi = web |
 | Recherche dans le registre | `65` | fait | `carriere/panneaux_gestion.gd` | carriere : suivi de gestion |
 | Prix, affluence, travaux acceptés, contrat de flotte | `66` | fait | `carriere/patron.gd` | carriere : réglages = web |
