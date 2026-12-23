@@ -52,15 +52,20 @@ static func nettoyer(brute: Variant) -> Dictionary:
 	var t := Catalogues.tuning()
 	if b.get("paint") is Dictionary and t.peintures.has(b.paint.get("f", "")):
 		var c2: Variant = b.paint.get("c2")
-		c.paint = {"c": int(b.paint.get("c", 0)), "f": str(b.paint.f), "c2": null if c2 == null else int(c2)}
+		c.paint = {"c": int(_nombre(b.paint.get("c", 0))), "f": str(b.paint.f), "c2": null if c2 == null else int(_nombre(c2))}
 	if b.get("wrap") is Dictionary and t.films.has(b.wrap.get("t", "")):
-		c.wrap = {"t": str(b.wrap.t), "c": int(b.wrap.get("c", 0x101114))}
+		c.wrap = {"t": str(b.wrap.t), "c": int(_nombre(b.wrap.get("c", 0x101114)))}
 	if b.get("wheels") is Dictionary and t.jantes.has(b.wheels.get("m", "")):
-		c.wheels = {"m": str(b.wheels.m), "i": clampi(int(b.wheels.get("i", 16)), 12, 22), "c": int(b.wheels.get("c", 0xc4c8ce))}
-	c.h = clampf(float(b.get("h", 0.0)), -6.0, 1.0) if c.p.get("susp", "") == "sus2" else 0.0
-	c.stiff = clampf(float(b.get("stiff", 0.5)), 0.0, 1.0)
-	c.neon = int(b.get("neon", 0x30c0ff))
+		c.wheels = {"m": str(b.wheels.m), "i": clampi(int(_nombre(b.wheels.get("i", 16))), 12, 22), "c": int(_nombre(b.wheels.get("c", 0xc4c8ce)))}
+	c.h = clampf(_nombre(b.get("h", 0.0)), -6.0, 1.0) if c.p.get("susp", "") == "sus2" else 0.0
+	c.stiff = clampf(_nombre(b.get("stiff", 0.5)), 0.0, 1.0)
+	c.neon = int(_nombre(b.get("neon", 0x30c0ff)))
 	return c
+
+
+## Nombre lisible, même si une sauvegarde ou un message abîmé contient autre chose.
+static func _nombre(v: Variant) -> float:
+	return clampf(float(v), 0.0 - 16777215.0, 16777215.0) if (v is float or v is int) and is_finite(float(v)) else 0.0
 
 
 static func est_origine(cfg: Dictionary) -> bool:

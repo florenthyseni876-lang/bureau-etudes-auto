@@ -6,6 +6,7 @@ func tests() -> Array:
 	return [
 		["Capot, jauge d'huile et appoints par les fenêtres", _test_niveaux],
 		["Coffre et équipement : achats, un seul outil de chaque", _test_coffre],
+		["Coffre rempli depuis la réserve du garage où l'on travaille, pas ailleurs", _test_reserve],
 		["Usure : au kilomètre, en roulant, avertissements", _test_usure],
 		["Pannes : la voiture roule toujours, bridée, puis se répare sur place", _test_pannes],
 		["Jamais de dépannage subi : même en ruine, elle roule, freine et prévient de loin", _test_jamais_subi],
@@ -79,6 +80,32 @@ func _test_coffre() -> Array:
 	var pieces := ma.ranger("piece", "batterie", 10) and not ma.ranger("piece", "essuie")
 	var ok: bool = r[0] == "" and r[1] == "" and r[2] != "" and is_equal_approx(paye, 25.0 + 80.0 + 18.0) and pauvre != "" and triangle == 1 and pieces and ma.conso("huile") == 2
 	return [ok, "payé %s ; deuxième jeu de câbles : « %s » ; sans argent : « %s » ; triangle acheté à la boutique %s ; dix pièces au plus %s" % [Partie.euros(paye), r[2], pauvre, triangle == 1, pieces]]
+
+
+func _test_reserve() -> Array:
+	var ma := _ma()
+	if jeu.mode == "volant":
+		jeu.descendre()
+	ma.carriere.embaucher("ventoux")
+	var st := jeu.atelier.stock
+	jeu.pieton.placer(Garage.de_zone("garage1").comptoir.global_position * Vector3(1, 0, 1), 0.0)
+	var ailleurs := ma.lieu_stock()
+	var porte: Vector2 = Monde.zone("garage2").porte
+	jeu.pieton.placer(Vector3(porte.x, 0, porte.y), 0.0)
+	var ici := ma.lieu_stock()
+	var n := st.qte("garage2", "huile")
+	var argent := Partie.argent
+	PanneauxMaVoiture.coffre(ma)
+	await _images(2)
+	_panneau().montrer_onglet("Réserve du garage")
+	var clic := _panneau().appuyer("Mettre au coffre")
+	await _images(2)
+	Interface.fermer_tout()
+	var pris: bool = ma.nb_pieces() == 1 and st.qte("garage2", "huile") == n - 1 and Partie.argent == argent
+	var refus := not ma.prendre_au_stock("garage2", "embrayage")
+	ma.ranger("piece", "batterie", MaVoiture.PIECES_MAX - 1)
+	var plein := not ma.prendre_au_stock("garage2", "huile") and st.qte("garage2", "huile") == n - 1
+	return [ailleurs == "" and ici == "garage2" and clic and pris and refus and plein, "au Garage du Coin : rien ; chez Ventoux, où l'on travaille : huile prise %s ; pièce étrangère à l'entretien refusée %s ; coffre plein : rien ne se perd %s" % [pris, refus, plein]]
 
 
 func _test_usure() -> Array:

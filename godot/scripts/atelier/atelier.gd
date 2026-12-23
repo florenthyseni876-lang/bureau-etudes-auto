@@ -745,7 +745,7 @@ func _client_descend(o: Dictionary) -> void:
 	var v: Voiture = s.voiture
 	var cl := Personnage.new()
 	cl.name = "Client_" + str(o.id)
-	cl.construire(Color(0.2 + _rng.randf() * 0.5, 0.25 + _rng.randf() * 0.3, 0.35 + _rng.randf() * 0.4), Color(0.15, 0.17, 0.22))
+	cl.habiller(ApparencePersonnage.de_client(str(o.client), str(o.get("plaque", ""))))
 	add_child(cl)
 	s.client = cl
 	cl.global_position = v.global_position + v.global_transform.basis.x * 1.3
@@ -1728,8 +1728,8 @@ func ecrire() -> Dictionary:
 			par_famille[(g.get_script() as GDScript).get_global_name()] = g.ecrire()
 		if not par_famille.is_empty():
 			gestes[o.id] = par_famille
-	return {"v": 2, "ordres": ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart" and not sur_route(o)).duplicate(true),
-		"file": file.duplicate(true), "seq": seq, "prochain": prochain.duplicate(), "stats": stats.duplicate(), "hist": hist.duplicate(true),
+	return {"v": 2, "ordres": Sauvegarde.copie(ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart" and not sur_route(o))),
+		"file": Sauvegarde.copie(file), "seq": seq, "prochain": prochain.duplicate(), "stats": stats.duplicate(), "hist": Sauvegarde.copie(hist),
 		"xp": xp.duplicate(), "rep": reputation, "vidange_vue": vidange_vue, "inventaire": inventaire.ecrire(), "stock": stock.ecrire(), "occ": occasion.ecrire(),
 		"scene": scene, "gestes": gestes, "mains_ami": mains_ami.ecrire().objets if mains_ami else []}
 
@@ -1832,7 +1832,7 @@ func _restaurer(o: Dictionary, sc: Dictionary, gestes: Dictionary) -> void:
 		return   # au noir : pas de client dans la cour
 	var cl := Personnage.new()
 	cl.name = "Client_" + str(o.id)
-	cl.construire(Color(0.35, 0.4, 0.55), Color(0.15, 0.17, 0.22))
+	cl.habiller(ApparencePersonnage.de_client(str(o.client), str(o.get("plaque", ""))))      # le même qu'avant la sauvegarde
 	add_child(cl)
 	cl.global_position = g.place_client if o.etat == "accueil" else g.attente_client
 	cl.regard = g.comptoir.global_position

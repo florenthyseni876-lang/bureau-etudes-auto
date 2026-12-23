@@ -565,7 +565,7 @@ func _carriere() -> Array[Node]:
 	for m in jeu.modules:
 		if m.name == "ModuleCarriere":
 			l.append(m)
-	for nom in ["MaVoiture", "Depannage"]:      # usure de notre voiture, automobilistes en panne
+	for nom in ["MaVoiture", "Depannage", "Tuning", "Tuning/Clients"]:      # usure de notre voiture, automobilistes en panne, clients de tuning
 		l.append(jeu.get_node(nom))
 	return l
 

@@ -22,8 +22,10 @@ static func poste(c: ClientsTuning, o: Dictionary) -> Panneau:
 		p.bouton_pied("Accepter la commande", func() -> void:
 			p.fermer()
 			c.accepter(o)
-			Interface.notifier("La %s de %s est au poste de travail." % [o.nom, o.client], "bien")
-			poste(c, o), true)
+			if c.en_manoeuvre(o):
+				Interface.notifier("Un collègue rentre la %s de %s : rejoignez-la à son poste de travail." % [o.nom, o.client], "bien")
+			else:
+				poste(c, o), true)
 	else:
 		for i in (o.steps as Array).size():
 			var s: Dictionary = o.steps[i]

@@ -10,6 +10,7 @@ extends Control
 ## (Vector2 ou Vector2.INF), id_repere, itineraire. La grande carte se zoome à la molette, se déplace en glissant.
 
 signal vue_changee
+signal clique(point: Vector2)   ## clic sans glisser, en coordonnées du monde (x, z)
 
 const VERT := Color("6f9a4a")
 const TROTTOIR := Color("d7d7d2")
@@ -34,6 +35,7 @@ var id_repere := ""
 var itineraire := PackedVector2Array()
 var taille_police := 13
 var _glisse := false
+var _appui := Vector2.INF
 
 
 func _ready() -> void:
@@ -98,6 +100,10 @@ func _gui_input(ev: InputEvent) -> void:
 			zoomer(1.2, mb.position)
 			accept_event()
 		elif mb.button_index == MOUSE_BUTTON_LEFT:
+			if mb.pressed:
+				_appui = mb.position
+			elif _glisse and mb.position.distance_to(_appui) < 6.0:
+				clique.emit(vers_monde(mb.position))
 			_glisse = mb.pressed
 			accept_event()
 	elif ev is InputEventMouseMotion and _glisse:

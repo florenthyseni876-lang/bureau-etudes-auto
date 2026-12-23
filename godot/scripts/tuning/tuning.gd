@@ -131,6 +131,14 @@ func capacites(zone: String) -> Dictionary:
 	return c
 
 
+## Commande une pièce pour la réserve de l'atelier (js/58 « Commander ») : livrée le lendemain, posée ensuite sans la repayer.
+func commander(id: String, zone: String) -> String:
+	if not capacites(zone).diy or clients.payeur(zone) == "":
+		return "Commandez là où vous travaillez, ou dans votre garage."
+	var r := clients._commander(zone, {Catalogues.TUNE + id: 1}, "next")
+	return "%s commandé : livraison %s." % [ReglesTuning.piece(id).nom, StockAtelier.texte_echeance(int(r.ord.due), jeu.atelier.t_abs())] if r.ok else str(r.why)
+
+
 ## Se faire engager par le préparateur ou le carrossier (js/58 hire) : niveaux et réputation. Un garage à soi reste à soi.
 func embaucher(zone: String) -> String:
 	var id: Variant = EMPLOIS.find_key(zone)
@@ -300,8 +308,13 @@ func _risque() -> void:
 	if not _averti:
 		_averti = true
 		Interface.notifier("Votre moteur préparé fatigue (fiabilité %d %%) : une révision chez un préparateur évitera la panne." % roundi(r), "attention")
-	elif randf() < (85.0 - r) / 85.0 * 0.0045:
+	elif randf() < risque():
 		declarer_panne()
+
+
+## Probabilité d'une panne par minute de route (js/58 onMinute).
+func risque() -> float:
+	return maxf(0.0, (85.0 - fiabilite()) / 85.0 * 0.0045)
 
 
 func _pannes_possibles() -> Array:

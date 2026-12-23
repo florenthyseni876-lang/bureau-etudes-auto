@@ -16,7 +16,7 @@ var silhouette: Personnage
 var etiquette: Label3D
 var voiture: VoitureAmi
 var etat := {}                      ## dernier état montré
-var _voulue := []                   ## [modèle, couleur] demandés
+var _voulue := []                   ## [modèle, couleur, configuration de personnalisation] demandés
 var _t_voiture := 0.0
 var _avant := Vector3.INF
 var _t_texte := 0.0
@@ -26,7 +26,9 @@ func _ready() -> void:
 	name = "PresenceAmi"
 	add_to_group("dessins_carte")
 	silhouette = Personnage.new()
-	silhouette.construire(Color(0.85, 0.63, 0.19), Color(0.16, 0.23, 0.35), Color(0.85, 0.66, 0.52), Color(0.16, 0.16, 0.18), true)
+	var ap := ApparencePersonnage.de("ami|" + nom_ami)
+	ap.work = 0xb98a2c           # ocre : on le distingue des salariés
+	silhouette.habiller(ap, "travail")
 	silhouette.allure = 0.0
 	silhouette.visible = false
 	add_child(silhouette)
@@ -45,18 +47,18 @@ func _ready() -> void:
 
 
 ## Voiture que montre l'autre jeu. Un modèle inconnu de notre catalogue devient la compacte générique.
-func choisir_voiture(id: String, couleur: String) -> void:
+func choisir_voiture(id: String, couleur: String, tuning := {}) -> void:
 	if not Color.html_is_valid(couleur):
 		couleur = "808080"
 	if id != "compacte" and Catalogues.fiche_physique(id).is_empty():
 		id = "compacte"
-	_voulue = [id, couleur]
+	_voulue = [id, couleur, ReglesTuning.nettoyer(tuning)]      # ce qui est inconnu ou mal formé disparaît
 
 
 func _physics_process(delta: float) -> void:
 	_t_voiture -= delta
 	if not _voulue.is_empty() and _t_voiture <= 0.0 and not etat.is_empty():
-		_batir_voiture(_voulue[0], Color.html(_voulue[1]))
+		_batir_voiture(_voulue[0], Color.html(_voulue[1]), _voulue[2])
 		_voulue = []
 		_t_voiture = REPOS_VOITURE
 	etat = suivi.a(maintenant)
@@ -89,7 +91,7 @@ func _physics_process(delta: float) -> void:
 		jeu.hud.regler_ami("%s · %s" % [nom_ami, ou()])
 
 
-func _batir_voiture(id: String, couleur: Color) -> void:
+func _batir_voiture(id: String, couleur: Color, cfg: Dictionary) -> void:
 	if voiture:
 		if atelier:
 			atelier.fermer_aides()          # un travail en cours sur l'ancienne voiture n'a plus d'objet
@@ -104,6 +106,9 @@ func _batir_voiture(id: String, couleur: Color) -> void:
 	jeu.add_child(voiture)
 	voiture.placer(Vector3(etat.vx, jeu.ville.hauteur_sol(etat.vx, etat.vz), etat.vz), etat.vc)
 	voiture.nom_affiche = "voiture de " + nom_ami
+	if id != "compacte" and not ReglesTuning.est_origine(cfg):
+		RenduTuning.appliquer(voiture.carrosserie, cfg)
+		voiture.son.sport = clampf(ReglesTuning.effets(cfg).snd, 0.0, 1.0)
 	jeu.voitures.append(voiture)            # la circulation, la police et les ponts en tiennent compte
 
 
