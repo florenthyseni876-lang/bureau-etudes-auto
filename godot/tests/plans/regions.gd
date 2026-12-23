@@ -62,7 +62,7 @@ func _trafic(pos: Vector3, cible: Vector3) -> void:
 	await _vue(pos, cible)
 	var t: TraficRegions = jeu.get_node("TraficRegions")
 	t.vider()
-	t.imposer(TraficRegions.MAX)
+	t.imposer(TraficRegions.PAR_QUALITE[3])
 	for i in 60 * 40:
 		t.etape(1.0 / 60.0)
 	await _attendre(3)

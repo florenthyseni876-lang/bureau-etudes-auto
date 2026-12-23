@@ -1,7 +1,8 @@
 class_name TraficRegions
 extends Node3D
 ## Voitures sur l'autoroute, les nationales et les rues des régions (js/53 hors de la ville). Circulation garde le
-## centre-ville ; ce module n'agit que lorsque la caméra en sort.
+## centre-ville ; aux quatre portes, les deux modules se passent les voitures (Circulation.vers_regions, accueillir) :
+## même modèle, même couleur, même vitesse. Rien n'apparaît ni ne disparaît à vue à moins de A_VUE mètres.
 ##
 ## Chaque voiture suit les files de VoiesRegions et leurs raccords : elle ralentit avant un virage ou un giratoire, cède
 ## le passage aux voitures déjà engagées, garde ses distances derrière tout ce qui se trouve sur sa trajectoire (autre
@@ -20,7 +21,8 @@ class CorpsTrafic extends CorpsVoitureVille:
 		return trafic.choc_joueur(indice, p, n, contact, centre)
 
 
-const MAX := 28
+const MAX := 36                 ## 28 voulues au plus, et de la place pour celles qui sortent de la ville
+const A_VUE := Circulation.A_VUE
 const PAR_QUALITE: Array[int] = [7, 13, 20, 28]
 const PRES := 130.0             ## on n'apparaît pas plus près de la caméra
 const LOIN := 330.0             ## au-delà, la voiture est retirée
@@ -39,11 +41,15 @@ var _departs := {}              ## Vector2i (cases de 100 m) → [[voie, s, poin
 var _corps: Array[CorpsTrafic] = []
 var _modeles: Array[Dictionary] = []
 var _mm: Array[MultiMesh] = []
+var _noeuds_caisses: Array[Node] = []
+var _camera := Vector2.ZERO
+var _regard := Vector2.DOWN      ## direction horizontale de la caméra
 var _roues: MultiMesh
 var _materiau: ShaderMaterial
 var _klaxon: KlaxonVille
 var _rng := RandomNumberGenerator.new()
 var _publies: Array[Dictionary] = []
+var _portes := {}               ## indice de voie → {o, dir, sortie (la voie quitte la ville), point}
 var _impose := -1
 var _image := 0
 var _minuterie := 0.0
@@ -73,6 +79,7 @@ func _ready() -> void:
 					_departs[cle] = []
 				_departs[cle].append([i, s, p])
 				s += 25.0
+	_trouver_portes()
 	for f: Dictionary in Catalogues.voitures():
 		if str(f.id) in MODELES:
 			_modeles.append(CarrosseriesVille.gabarit(f))
@@ -93,13 +100,7 @@ func _ready() -> void:
 func _rendu() -> void:
 	_materiau = ShaderMaterial.new()
 	_materiau.shader = preload("res://scripts/circulation/voiture_ville.gdshader")
-	for g in _modeles:
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_custom_data = true
-		mm.mesh = CarrosseriesVille.maillage(g)
-		_mm.append(mm)
-		_instance(mm, _materiau, MAX)
+	_caisses()
 	_roues = MultiMesh.new()
 	_roues.transform_format = MultiMesh.TRANSFORM_3D
 	_roues.mesh = CarrosseriesVille.roue()
@@ -110,7 +111,22 @@ func _rendu() -> void:
 	_instance(_roues, mr, MAX * 4)
 
 
-func _instance(mm: MultiMesh, mat: Material, n: int) -> void:
+## Un MultiMesh par modèle.
+func _caisses() -> void:
+	for n in _noeuds_caisses:
+		n.queue_free()
+	_noeuds_caisses.clear()
+	_mm.clear()
+	for g in _modeles:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = CarrosseriesVille.maillage(g)
+		_mm.append(mm)
+		_noeuds_caisses.append(_instance(mm, _materiau, MAX))
+
+
+func _instance(mm: MultiMesh, mat: Material, n: int) -> MultiMeshInstance3D:
 	mm.instance_count = n
 	mm.visible_instance_count = 0
 	var mi := MultiMeshInstance3D.new()
@@ -119,6 +135,78 @@ func _instance(mm: MultiMesh, mat: Material, n: int) -> void:
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.custom_aabb = AABB(Vector3(-20000, -10, -20000), Vector3(40000, 40, 40000))
 	add_child(mi)
+	return mi
+
+
+# ═══════════ Portes de la ville ═══════════
+
+func _trouver_portes() -> void:
+	for i in _voies.size():
+		var pts: PackedVector2Array = _voies[i].pts
+		for bout: int in [0, pts.size() - 1]:
+			var p := pts[bout]
+			var o := 0 if absf(p.y) < 6.0 else 1
+			var le_long := p.x if o == 0 else p.y
+			if absf(absf(le_long) - Circulation.PORTE) < 3.0 and minf(absf(p.x), absf(p.y)) < 6.0 and _voies[i].genre == "rue":
+				var dehors := bout == 0
+				_portes[i] = {"o": o, "dir": int(signf(le_long)) * (1 if dehors else -1), "sortie": dehors, "point": p}
+
+
+## La ville roule avec sa propre flotte : on prend la même, pour que les voitures gardent leur modèle en passant la porte.
+func _brancher_ville(c: Circulation) -> void:
+	circulation = c
+	c.vers_regions = _recevoir
+	var libre := voitures.all(func(v: Dictionary) -> bool: return not v.on)
+	if libre and not c._flotte.is_empty():
+		_modeles.assign(c._flotte)
+		_caisses()
+
+
+## Une voiture de la ville arrive à une porte : elle continue sur la nationale.
+func _recevoir(v: Dictionary) -> bool:
+	for i: int in _portes:
+		var p: Dictionary = _portes[i]
+		if not p.sortie or p.o != v.o or p.dir != v.dir:
+			continue
+		var place := voitures.any(func(q: Dictionary) -> bool: return not q.on)
+		if not place:
+			# la plus lointaine laisse sa place, si on ne la voit pas partir
+			var loin := {}
+			for q in voitures:
+				if _hors_de_vue(q) and (loin.is_empty() or Vector2(q.x, q.z).distance_to(_camera) > Vector2(loin.x, loin.z).distance_to(_camera)):
+					loin = q
+			if loin.is_empty():
+				return false
+			_retirer(loin)
+		var gab := -1
+		for k in _modeles.size():
+			if _modeles[k].id == v.modele.id:
+				gab = k
+		if gab < 0:
+			return false
+		var c := poser(i, 0.0, v.v, gab)
+		var q0 := _au(i, 0.0)
+		c.couleur = v.couleur
+		c.roule = v.roule
+		c.decal = (Vector2(v.x, v.z) - (q0[0] as Vector2)).dot(Vector2(-q0[1].y, q0[1].x))
+		_placer(c)
+		return true
+	return false
+
+
+## Une voiture atteint une porte en venant des régions : la ville la reprend.
+func _entrer_en_ville(c: Dictionary) -> bool:
+	if circulation == null:
+		return false
+	var p: Dictionary = _portes[c.voie]
+	var q := _au(c.voie, c.s)
+	var axe: float = (q[0] as Vector2).x if p.o == 1 else (q[0] as Vector2).y
+	return circulation.accueillir(p.o, p.dir, {"modele": c.modele, "couleur": c.couleur, "v": c.v, "lo": absf(axe) + float(c.decal), "roule": c.roule})
+
+
+func _hors_de_vue(c: Dictionary) -> bool:
+	var d := Vector2(c.x, c.z) - _camera
+	return d.length() > A_VUE or d.normalized().dot(_regard) < 0.3
 
 
 # ═══════════ Voies ═══════════
@@ -136,22 +224,10 @@ func _au(voie: int, s: float) -> Array:
 	return [pts[k].lerp(pts[k + 1], clampf((s - cum[k]) / l, 0.0, 1.0)), (pts[k + 1] - pts[k]) / l]
 
 
-## Suite tirée au sort ; près de la caméra, on ne s'engage pas vers une porte de la ville (la voiture y disparaîtrait à vue).
-func _suivante(voie: int, cam: Vector2) -> int:
-	var choix: Array[int] = []
-	for r: int in _voies[voie].suivantes:
-		var apres: Array = _voies[r].suivantes
-		if apres.is_empty():
-			continue
-		var pts: PackedVector2Array = _voies[apres[0]].pts
-		var fin := pts[pts.size() - 1]
-		if (_voies[apres[0]].suivantes as Array).is_empty() and fin.distance_to(cam) < 200.0 and _longueur(apres[0]) < 260.0:
-			continue
-		choix.append(r)
-	if choix.is_empty():
-		var tous: Array = _voies[voie].suivantes
-		return tous[_rng.randi() % tous.size()] if not tous.is_empty() else -1
-	return choix[_rng.randi() % choix.size()]
+## Suite tirée au sort (−1 : porte de la ville).
+func _suivante(voie: int) -> int:
+	var tous: Array = _voies[voie].suivantes
+	return tous[_rng.randi() % tous.size()] if not tous.is_empty() else -1
 
 
 # ═══════════ Présence ═══════════
@@ -178,7 +254,8 @@ func stats() -> Dictionary:
 func _voulues(cam: Vector2) -> int:
 	if _impose >= 0:
 		return _impose
-	if maxf(absf(cam.x), absf(cam.y)) < 240.0:
+	var bord := maxf(absf(cam.x), absf(cam.y))
+	if bord < 120.0:
 		return 0
 	var h := Partie.minute / 60.0
 	var k := 1.0
@@ -188,7 +265,8 @@ func _voulues(cam: Vector2) -> int:
 			var b: Array = Circulation.CD[i]
 			k = lerpf(a[1], b[1], (h - a[0]) / (b[0] - a[0]))
 			break
-	return roundi(PAR_QUALITE[clampi(Reglages.qualite, 0, 3)] * k)
+	# près d'une porte, la nationale se peuple déjà : on la voit de la rue
+	return roundi(PAR_QUALITE[clampi(Reglages.qualite, 0, 3)] * k * smoothstep(120.0, 320.0, bord))
 
 
 func _retirer(c: Dictionary) -> void:
@@ -198,15 +276,15 @@ func _retirer(c: Dictionary) -> void:
 
 
 ## Place une voiture sur une file (tests ; `v` en m/s). Renvoie la voiture, ou {} s'il n'y a plus de place.
-func poser(voie: int, s: float, v: float = -1.0) -> Dictionary:
+func poser(voie: int, s: float, v: float = -1.0, gab: int = -1) -> Dictionary:
 	for c in voitures:
 		if c.on:
 			continue
-		var g: Dictionary = _modeles[_rng.randi() % _modeles.size()]
+		var g: Dictionary = _modeles[gab if gab >= 0 else _rng.randi() % _modeles.size()]
 		var q := _au(voie, s)
 		c.merge({"on": true, "voie": voie, "s": s, "modele": g, "gab": _modeles.find(g), "L": g.L, "W": g.W, "allure": _rng.randf_range(0.82, 0.98),
 			"couleur": Color(Circulation.COULEURS_VOITURES[_rng.randi() % Circulation.COULEURS_VOITURES.size()]).srgb_to_linear(), "x": q[0].x, "z": q[0].y,
-			"ry": atan2(q[1].x, q[1].y), "cible": 0.0, "roule": 0.0, "bloque": 0.0, "immobile": 0.0, "force": 0.0, "attente": 0.0, "frein": false, "suite": -1, "engage": false, "obstacle": INF}, true)
+			"ry": atan2(q[1].x, q[1].y), "cible": 0.0, "roule": 0.0, "bloque": 0.0, "immobile": 0.0, "force": 0.0, "attente": 0.0, "frein": false, "suite": -1, "engage": false, "obstacle": INF, "decal": 0.0}, true)
 		c.v = v if v >= 0.0 else float(_voies[voie].limite) / 3.6 * c.allure * 0.9
 		c.cible = c.v
 		var corps := _corps[c.i]
@@ -230,7 +308,7 @@ func _peupler(cam: Vector2, vers: Vector2) -> void:
 	if n > voulu:
 		# trop de voitures : on retire une lointaine
 		for c in voitures:
-			if c.on and Vector2(c.x, c.z).distance_to(cam) > PRES * 1.4:
+			if c.on and Vector2(c.x, c.z).distance_to(cam) > PRES * 1.4 and _hors_de_vue(c):
 				_retirer(c)
 				break
 		return
@@ -275,9 +353,11 @@ func etape(dt: float) -> void:
 	if circulation == null:
 		for n in jeu.get_children():
 			if n is Circulation:
-				circulation = n
+				_brancher_ville(n)
 	var cam := Vector2(camera.global_position.x, camera.global_position.z)
 	var vers3 := -camera.global_basis.z
+	_camera = cam
+	_regard = Vector2(vers3.x, vers3.z).normalized()
 	var a_pied := jeu.mode != "volant" or jeu.voiture_conduite == null
 	var pj: Vector3 = jeu.pieton.global_position if a_pied else jeu.voiture_conduite.global_position
 	_joueur = Vector2(pj.x, pj.z)
@@ -285,12 +365,12 @@ func etape(dt: float) -> void:
 	_minuterie -= dt
 	if _minuterie <= 0.0:
 		_minuterie = 0.2
-		_peupler(cam, Vector2(vers3.x, vers3.z).normalized())
+		_peupler(cam, _regard)
 	for c in voitures:
 		if c.on:
 			if (_image + int(c.i)) % 4 == 0:
-				_reflechir(c, cam)
-			_avancer(c, dt, cam)
+				_reflechir(c)
+			_avancer(c, dt)
 	_dessiner()
 	_publier()
 
@@ -310,10 +390,11 @@ func _publier() -> void:
 func _exit_tree() -> void:
 	if circulation and is_instance_valid(circulation):
 		circulation.supplement_regions = []
+		circulation.vers_regions = Callable()
 
 
 ## Vitesse permise ici et dans les virages à venir, distance libre devant.
-func _reflechir(c: Dictionary, cam: Vector2) -> void:
+func _reflechir(c: Dictionary) -> void:
 	var v: float = c.v
 	var voie: int = c.voie
 	var cible := float(_voies[voie].limite) / 3.6 * float(c.allure)
@@ -321,7 +402,9 @@ func _reflechir(c: Dictionary, cam: Vector2) -> void:
 	var portee := v * v / (2.0 * FREIN) + 14.0
 	if _voies[voie].genre == "rue":
 		if c.suite < 0 and reste < 160.0:
-			c.suite = _suivante(voie, cam)
+			c.suite = _suivante(voie)
+		if _portes.has(voie) and not _portes[voie].sortie:
+			cible = minf(cible, sqrt(12.0 * 12.0 + 2.0 * FREIN * 0.7 * maxf(0.0, reste)))   # 45 km/h à l'entrée de la ville
 		if c.suite >= 0 and reste < portee + 20.0:
 			var vr := float(_voies[c.suite].limite) / 3.6 * 0.9
 			if _voies[c.suite].cls == "bretelle":
@@ -353,16 +436,22 @@ func _engage(c: Dictionary) -> bool:
 	if c.engage and c.v > 0.3 and reste < float(c.v) * float(c.v) / 9.0 + 0.5:
 		return false
 	c.engage = false
+	# temps qu'il nous faut pour être sur l'anneau (on y entre à 5,5 m/s) : celle qui y roule ne doit pas nous rejoindre d'ici là
+	var d := maxf(reste, 0.0) + 8.0
+	var vf := 5.5 if c.v > 5.5 else minf(5.5, sqrt(float(c.v) * float(c.v) + 2.0 * ACCEL * d))
+	var arrivee := 2.0 * d / maxf(0.5, float(c.v) + vf)
 	for o in voitures:
 		if not o.on or o.i == c.i:
 			continue
 		var dedans: bool = _voies[o.voie].genre != "rue"
+		# l'impatience ne sert qu'à dénouer deux voitures arrêtées qui s'attendent : jamais devant une voiture lancée
+		var force: bool = c.force > 0.0 and o.v < 1.0 and o.cible < 0.5
 		var sien: int = o.voie if dedans else (int(o.suite) if o.engage else -1)
 		if sien < 0 or sien == mien:
 			continue
 		if _longueur(mien) < 30.0 and _longueur(sien) < 30.0:
 			if _se_coupent(mien, sien):
-				if c.force <= 0.0 or dedans:
+				if not force or dedans:
 					return true
 		elif (_voies[mien].pts[0] as Vector2).distance_to(_voies[sien].pts[0]) < 9.0 and o.voie != c.voie and not dedans:
 			return true   # la file voisine entre déjà
@@ -372,7 +461,7 @@ func _engage(c: Dictionary) -> bool:
 			if passage < 0.0:
 				continue
 			var chemin := passage - (float(o.s) if dedans else float(o.s) - _longueur(o.voie))
-			if chemin > -6.5 and chemin < (22.0 if c.force > 0.0 else 37.0):
+			if chemin > -6.5 and chemin < (9.0 if force else maxf(float(o.v), 7.5) * arrivee + 9.0):
 				return true
 	# on ne réserve qu'au moment où l'on ne pourrait plus s'arrêter : avant, on continue de surveiller
 	c.engage = reste < float(c.v) * float(c.v) / 6.5 + 0.1 * float(c.v) + 0.8
@@ -383,16 +472,20 @@ func _engage(c: Dictionary) -> bool:
 func _rencontre(autre: int, mien: int) -> float:
 	var cle := Vector2i(autre, mien)
 	if not _rencontres.has(cle):
-		var ici: Vector2 = _au(mien, 8.0)[0]
 		var s_min := -1.0
-		var d_min := 3.2
-		var s := 0.0
-		while s <= _longueur(autre):
-			var d := ici.distance_to(_au(autre, s)[0])
-			if d < d_min:
-				d_min = d
-				s_min = s
-			s += 1.0
+		# plus près de notre entrée si l'autre quitte l'anneau avant : elle passe quand même devant nous
+		for ici_s: float in [8.0, 5.0, 2.0]:
+			var ici: Vector2 = _au(mien, ici_s)[0]
+			var d_min := 3.2 if ici_s == 8.0 else 2.6
+			var s := 0.0
+			while s <= _longueur(autre):
+				var d := ici.distance_to(_au(autre, s)[0])
+				if d < d_min:
+					d_min = d
+					s_min = s
+				s += 1.0
+			if s_min >= 0.0:
+				break
 		_rencontres[cle] = s_min
 	return _rencontres[cle]
 
@@ -441,6 +534,13 @@ func _distance_libre(c: Dictionary, portee: float) -> float:
 				var f := Vector2(sin(o.ry), cos(o.ry)) * float(o.L) * 0.26
 				genes.append([Vector2(o.x, o.z) + f, 1.05])
 				genes.append([Vector2(o.x, o.z) - f, 1.05])
+	# voitures de la ville, juste derrière la porte
+	if circulation and maxf(absf(ici.x), absf(ici.y)) < Circulation.PORTE + portee:
+		for o: Dictionary in circulation.voitures:
+			if o.on and maxf(absf(o.x), absf(o.z)) > 240.0 and ici.distance_to(Vector2(o.x, o.z)) < portee + 6.0:
+				var f := Vector2(sin(o.ry), cos(o.ry)) * float(o.L) * 0.26
+				genes.append([Vector2(o.x, o.z) + f, 1.05])
+				genes.append([Vector2(o.x, o.z) - f, 1.05])
 	if genes.is_empty():
 		return INF
 	var d := float(c.L) * 0.5 + 0.5
@@ -464,7 +564,11 @@ func _devant(c: Dictionary, d: float) -> Array:
 		return _au(voie, s)
 	var r: int = c.suite if _voies[voie].genre == "rue" else (_voies[voie].suivantes as Array)[0]
 	if r < 0:
-		return []
+		if not _portes.has(voie):
+			return []
+		var bout := _au(voie, l)   # au-delà de la porte, la rue continue tout droit, un peu plus à droite
+		var t: Vector2 = bout[1]
+		return [bout[0] + t * (s - l) + Vector2(-t.y, t.x) * minf(1.5, (s - l) * 0.15), t]
 	s -= l
 	l = _longueur(r)
 	if s <= l:
@@ -474,7 +578,7 @@ func _devant(c: Dictionary, d: float) -> Array:
 	return _au(_voies[r].suivantes[0], minf(s - l, _longueur(_voies[r].suivantes[0])))
 
 
-func _avancer(c: Dictionary, dt: float, cam: Vector2) -> void:
+func _avancer(c: Dictionary, dt: float) -> void:
 	c.attente = maxf(0.0, c.attente - dt)
 	c.force = maxf(0.0, c.force - dt)
 	var v: float = c.v
@@ -492,7 +596,7 @@ func _avancer(c: Dictionary, dt: float, cam: Vector2) -> void:
 	if v < 0.2 and c.attente <= 0.0:
 		c.bloque += dt
 		c.immobile += dt
-		if c.immobile > 14.0 and Vector2(c.x, c.z).distance_to(cam) > 70.0:
+		if c.immobile > 14.0 and _hors_de_vue(c):
 			_retirer(c)   # nœud inextricable, loin des yeux
 			return
 		if c.bloque > 5.0:
@@ -511,20 +615,32 @@ func _avancer(c: Dictionary, dt: float, cam: Vector2) -> void:
 	while c.s > _longueur(c.voie):
 		var suite: int = c.suite if _voies[c.voie].genre == "rue" else (_voies[c.voie].suivantes as Array)[0]
 		if _voies[c.voie].genre == "rue" and suite < 0:
-			suite = _suivante(c.voie, cam)
+			suite = _suivante(c.voie)
 		if suite < 0:
-			_retirer(c)
-			return
+			if not _portes.has(c.voie) or _entrer_en_ville(c):
+				_retirer(c)
+				return
+			c.s = _longueur(c.voie)   # la ville est pleine : on attend à la porte
+			c.v = 0.0
+			break
 		c.s -= _longueur(c.voie)
 		c.voie = suite
 		c.suite = -1
 		c.engage = false
-	var q := _au(c.voie, c.s)
-	c.x = q[0].x
-	c.z = q[0].y
+	# la rue est plus large que la nationale : la voiture sortie de la ville se rabat sur sa file
+	c.decal = move_toward(c.decal, 0.0, 0.05 * v * dt)
+	var q := _placer(c)
 	c.ry = lerp_angle(c.ry, atan2(q[1].x, q[1].y), minf(1.0, dt * (2.0 + v * 0.7)))
 	if v > 0.0:
 		_corps[c.i].global_transform = Transform3D(Basis(Vector3.UP, c.ry), Vector3(c.x, 0, c.z))
+
+
+## Position d'après l'abscisse (et l'écart à la file) ; renvoie [point, tangente] de la file.
+func _placer(c: Dictionary) -> Array:
+	var q := _au(c.voie, c.s)
+	c.x = q[0].x - q[1].y * float(c.decal)
+	c.z = q[0].y + q[1].x * float(c.decal)
+	return q
 
 
 func _dessiner() -> void:
