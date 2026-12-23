@@ -899,6 +899,15 @@ func ecrire() -> Dictionary:
 	return d
 
 
+## Partie du menu principal, avec son propre fichier (ConstructeurBE, LibreBE) ; sinon la marque vit dans la partie du mécanicien.
+func a_part() -> bool:
+	return false
+
+
+func enregistrer() -> void:
+	pass
+
+
 ## Reprend une partie enregistrée (les nombres relus en JSON redeviennent des entiers là où il le faut).
 func lire(d: Dictionary) -> void:
 	G = {}

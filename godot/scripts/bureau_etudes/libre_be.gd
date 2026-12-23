@@ -31,6 +31,10 @@ static func hors_carriere() -> LibreBE:
 	return e
 
 
+func a_part() -> bool:
+	return hors_partie
+
+
 func enregistrer() -> void:
 	if hors_partie:
 		Sauvegarde.ecrire_fichier(FICHIER, JSON.stringify(_garde))

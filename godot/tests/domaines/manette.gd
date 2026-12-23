@@ -75,6 +75,9 @@ func _test_parcours() -> Array:
 	var s := jeu.get_node("PartieADeux") as PartieADeux
 	var image := {"zid": "garage5", "nom": "Garage", "hote": "Léa", "compte": 25000.0, "pct": 40.0, "sal_h": 1000.0, "sal_g": 0.0, "pret": 100000.0,
 		"dist": {"benefice": 10000.0, "is": 1500.0, "deja": 0.0, "dist": 8500.0, "payable": 8500.0}, "prop": {"n": 1.0, "par": "h", "txt": "un salaire"}, "ops": []}
+	ConstructeurBE.fichier = "user://test_manette_constructeur.json"
+	var marque := ConstructeurBE.fonder_a_part({"y": 1950, "diff": "nor", "co": "Essai"})
+	marque.G.spd = 0.0
 	var ecrans := {
 		"concession": func() -> Panneau: return PanneauxConcession.ouvrir(car, Vitrines.liste()[0].id),
 		"confirmer": func() -> Panneau: return PanneauxConcession.confirmer(car, Vitrines.liste()[0].id, Concessions.catalogue(Vitrines.liste()[0].id)[0], "credit", 0),
@@ -82,6 +85,12 @@ func _test_parcours() -> Array:
 		"choix d'une concession": func() -> Panneau: return Carte.instance.choisir_concession(),
 		"tuning": func() -> Panneau: return PanneauxTuning.menu(t, "tune1"),
 		"banc": func() -> Panneau: return PanneauxTuning.banc(t),
+		"constructeur, fondation": func() -> Panneau: return ConstructeurBE.fondation(car),
+		"constructeur, siège": func() -> Panneau: return EcranMarque.ouvrir(car, 0, marque),
+		"constructeur, conception": func() -> Panneau:
+			marque.concevoir()
+			marque.G.wiz.max = 6
+			return EcranConception.ouvrir(car, marque),
 		"proposer": func() -> Panneau: return PanneauxReseau.proposer_achat(s, "garage5"),
 		"répondre": func() -> Panneau: return PanneauxReseau.repondre_achat(s, "garage5", 20000.0),
 		"compte à deux": func() -> Panneau:
@@ -106,8 +115,10 @@ func _test_parcours() -> Array:
 		await _images(2)
 	fenetre.content_scale_factor = 1.0
 	fenetre.size = taille
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(ConstructeurBE.fichier))
+	ConstructeurBE.fichier = ConstructeurBE.FICHIER
 	Reglages.manette_active = false
-	return [fautes.is_empty() and vus >= 14, "%d écrans%s" % [vus, "" if fautes.is_empty() else " ; " + " | ".join(fautes.slice(0, 12))]]
+	return [fautes.is_empty() and vus >= 25, "%d écrans%s" % [vus, "" if fautes.is_empty() else " ; " + " | ".join(fautes.slice(0, 12))]]
 
 
 func _test_carte() -> Array:

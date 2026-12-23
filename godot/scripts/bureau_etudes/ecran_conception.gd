@@ -45,6 +45,7 @@ static func ouvrir(p_car: Carriere, projet: EntrepriseBE = null) -> EcranConcept
 	if p.e.vehicule == null:
 		p.e.calculer()
 	p._cote()
+	p.zone_aide()
 	p._verrouiller()
 	p._onglets.current_tab = 0 if p.e.libre else int(p.e.G.wiz.max)
 	Interface.ouvrir(p)
@@ -144,12 +145,6 @@ func _titre() -> void:
 	_lbl_titre.text = ("Mission : %s" % car.c.mission.titre) if _mission() else (("Bureau d'études libre : « %s »" if e.libre else "Conception de « %s »") % e.S.name)
 
 
-func _exit_tree() -> void:
-	super()
-	if e.libre:
-		(e as LibreBE).enregistrer()
-
-
 func _verrouiller() -> void:
 	for i in pages.size():
 		_onglets.set_tab_disabled(i, i > int(e.G.wiz.max))
@@ -188,6 +183,7 @@ func _valider() -> void:
 # ═══════════ Mises à jour ═══════════
 
 func _process(delta: float) -> void:
+	super(delta)
 	if _attente >= 0.0:
 		_attente -= delta
 		if _attente < 0.0:
