@@ -42,9 +42,19 @@ func dire(ordre: String, arguments: Array = []) -> Variant:
 	return JSON.parse_string(ligne)
 
 
+## Vrai tant qu'il faut attendre : `secondes` de temps réel ET de temps de jeu (60 images par seconde), car une machine chargée fait
+## tourner le jeu au ralenti ; quatre fois plus de temps réel au maximum.
+static func patience(secondes: float) -> Callable:
+	var debut := Time.get_ticks_msec()
+	var image := Engine.get_process_frames()
+	return func() -> bool:
+		var reel := (Time.get_ticks_msec() - debut) / 1000.0
+		return reel < secondes or (reel < secondes * 4.0 and Engine.get_process_frames() - image < secondes * 60.0)
+
+
 func attendre(condition: Callable, secondes := 20.0) -> Dictionary:
-	var fin := Time.get_ticks_msec() + int(secondes * 1000.0)
-	while Time.get_ticks_msec() < fin:
+	var encore := patience(secondes)
+	while encore.call():
 		var d: Variant = await dire("lire")
 		if d is Dictionary and condition.call(d):
 			return d

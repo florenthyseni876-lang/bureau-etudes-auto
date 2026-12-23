@@ -4,7 +4,7 @@ extends Node3D
 ## à la servante, le chariot rouge posé à côté de la voiture en cours. Le geste prend ensuite tout seul le bon outil et la bonne
 ## douille parmi ceux qu'on a sur soi, et on le voit dans ses mains.
 ## Jamais bloquant : le geste nomme l'outil qui manque, la servante est signalée, et une seule pression y prend tout ce qu'il faut
-## pour le travail. Réglages (guide du mécanicien, onglet « Réglages ») : `a_la_servante`, `Atelier.gestes_detailles`.
+## pour le travail. Hors d'un garage (sa voiture sur chandelles, dans la rue), pas de servante : les outils sont dans la voiture. Réglages (guide du mécanicien, onglet « Réglages ») : `a_la_servante`, `Atelier.gestes_detailles`.
 
 const NOMS := {"cliquet": "Cliquet et douilles", "cle_filtre": "Clé à filtre", "tournevis": "Tournevis", "boulonneuse": "Boulonneuse", "cle_dyn": "Clé dynamométrique",
 	"bidon": "Bidon d'atelier", "entonnoir": "Entonnoir", "pinces": "Pinces", "presse": "Repousse-piston", "seringue": "Seringue d'aspiration"}
@@ -42,10 +42,20 @@ static func garder(p_jeu: Jeu, it: Interactif, mdl: String) -> void:
 
 ## Pourquoi on ne peut pas faire un geste qui demande [outil, douille…] ("" si on a ce qu'il faut). À deux, l'invité a toujours ses outils :
 ## ses gestes, joués ici à sa place (`qui` = « g »), ne dépendent pas de ce que l'hôte a sur lui.
+## Sans servante à portée, rien ne bloque.
 func manque(demande: Array) -> String:
-	if not a_la_servante or Partie.invite or jeu.atelier.qui == "g" or demande.is_empty() or not NOMS.has(demande[0]) or pris.has(demande[0]):
+	if not a_la_servante or not _servante_ici() or Partie.invite or jeu.atelier.qui == "g" or demande.is_empty() or not NOMS.has(demande[0]) or pris.has(demande[0]):
 		return ""
 	return "Il vous faut : %s. À prendre à la servante, le chariot rouge près de la voiture." % OutilsGeste.dire(demande)
+
+
+## La voiture en cours est-elle dans un garage, où une servante l'attend ?
+func _servante_ici() -> bool:
+	if not is_instance_valid(voiture):
+		return false
+	return _travail.has("commande") or jeu.atelier.garages.keys().any(func(z: String) -> bool:
+		var g := Garage.de_zone(z)
+		return g != null and g.contient(voiture.global_position))
 
 
 func _ready() -> void:
@@ -90,7 +100,7 @@ static func _liste(l: Array) -> String:
 ## Outils du travail en cours qu'on n'a pas encore sur soi.
 func manquants() -> Array[String]:
 	var l: Array[String] = []
-	if a_la_servante:
+	if a_la_servante and _servante_ici():
 		for id in necessaires():
 			if not pris.has(id):
 				l.append(id)
@@ -216,7 +226,7 @@ func _chercher() -> void:
 	var bouge := meilleure != voiture or (meilleure != null and chariot.visible and (chariot.get_meta("voiture_en", Vector3.INF) as Vector3).distance_to(meilleure.global_position * Vector3(1, 0, 1)) > 0.3)
 	voiture = meilleure
 	_travail = travail
-	if meilleure == null or not a_la_servante:
+	if not a_la_servante or not _servante_ici():
 		chariot.visible = false
 	elif bouge or not chariot.visible:
 		_placer(meilleure)

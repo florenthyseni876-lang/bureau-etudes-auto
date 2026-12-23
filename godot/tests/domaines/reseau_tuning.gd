@@ -37,8 +37,8 @@ func _commande(tpl: String, items: Array) -> Dictionary:
 
 
 func _vu_tuning(b: Partenaire, condition: Callable, secondes := 12.0) -> Dictionary:
-	var fin := Time.get_ticks_msec() + int(secondes * 1000.0)
-	while Time.get_ticks_msec() < fin:
+	var patience := Partenaire.patience(secondes)
+	while patience.call():
 		var d: Variant = await b.dire("tuning")
 		if d is Dictionary and condition.call(d):
 			return d
