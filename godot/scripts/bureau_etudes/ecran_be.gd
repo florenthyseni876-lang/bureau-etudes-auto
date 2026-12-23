@@ -27,17 +27,24 @@ func _preparer(p_car: Carriere, p_titre: String, l_pages: Array) -> void:
 	_onglets.tab_changed.connect(func(i: int) -> void: remplir(i))
 
 
-## L'écran couvre la ville : heure, argent, plan et compteur sont cachés derrière lui.
+## L'écran couvre la ville : l'heure, l'argent et le compteur sont cachés. Les écrans s'empilent (siège, conception,
+## journal, course) : ils ne reviennent qu'à la fermeture du dernier, de quelque façon qu'il soit fermé.
 func _a_l_ouverture() -> void:
 	super()
-	if car:
-		car.jeu.hud.visible = false
+	add_to_group("ecran_be")
+	_ville(false)
 
 
 func _exit_tree() -> void:
 	super()
-	if car and is_instance_valid(car.jeu) and is_instance_valid(car.jeu.hud) and not Interface.panneau_actif() is EcranBE:
-		car.jeu.hud.visible = true
+	var autres := get_tree().get_nodes_in_group("ecran_be").filter(func(x: Node) -> bool: return x != self and not x.is_queued_for_deletion())
+	if autres.is_empty():
+		_ville(true)
+
+
+func _ville(visible_: bool) -> void:
+	if car and is_instance_valid(car.jeu) and is_instance_valid(car.jeu.hud):
+		car.jeu.hud.visible = visible_
 
 
 ## (Re)construit une page.

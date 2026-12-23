@@ -259,7 +259,7 @@ func _construire() -> Node3D:
 		for s: float in [-1.0, 1.0]:
 			_roue(Vector3(x, R, s * voie), R, tw, x == fx)
 	if _ancien:
-		var ma := noir if S.style == "hippo" else peinture
+		var ma: Material = noir if S.style == "hippo" else peinture
 		for x: float in [fx, rx]:
 			for s: float in [-1.0, 1.0]:
 				_aile(Vector3(x, R, s * voie), R + 75.0, tw + 90.0, ma)

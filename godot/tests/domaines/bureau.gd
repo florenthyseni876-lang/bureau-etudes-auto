@@ -268,7 +268,6 @@ func _test_marque() -> Array:
 		return [false, "bouton de fondation absent ou grisé : %s" % str(car.conditions_fondation(0.0))]
 	await _images(1)
 	var e := car.marque
-	e.graine = 42
 	if e.G.is_empty() or Partie.argent != 0.0 or absf(float(e.G.cash) - reste - inv) > 1.0 or car.c.emp != "fondateur" or car.immo.a("usine1") or e.G.co != "Automobiles Vallon":
 		err.append("fondation : caisse %s (attendu %s), argent %s, emploi %s" % [e.G.get("cash"), reste + inv, Partie.argent, car.c.emp])
 	_p().appuyer("Commencer")
@@ -313,9 +312,10 @@ func _test_marque() -> Array:
 		return [false, "retour au quartier général"]
 	# deux ans de temps qui passe : le journal, les décisions et les courses s'enchaînent en fenêtres
 	var vues := {}
-	# trois ans passés, et plus aucune fenêtre par-dessus le siège (elle met le temps en pause)
-	for i in 80:
-		if ((e.G.hist as Array).size() >= 3 and _p() is EcranMarque) or e.G.over:
+	e.graine = 42
+	for i in 60:
+		# trois ans passés, et plus aucune fenêtre par-dessus le siège (elle met le temps en pause)
+		if e.G.over or ((e.G.hist as Array).size() >= 3 and _p() is EcranMarque):
 			break
 		var a := _p()
 		if a is EcranMarque:
@@ -353,11 +353,13 @@ func _test_marque() -> Array:
 	var passe := float(e.G.qt) != qt
 	# sauvegarde en JSON puis relecture
 	var d: Dictionary = JSON.parse_string(JSON.stringify(car.ecrire(), "", false, true))
-	var cache := not jeu.hud.visible
+	var cache: bool = not jeu.hud.visible and jeu.get_tree().paused
+	if not _p().appuyer("Retour en ville"):   # après un passage par la conception, le journal et les courses
+		err.append("bouton Retour en ville")
+	await _images(3)
+	if not cache or not jeu.hud.visible or jeu.get_tree().paused or Interface.bloque_le_jeu():
+		err.append("ville : cachée %s, revenue %s, pause %s" % [cache, jeu.hud.visible, jeu.get_tree().paused])
 	Interface.fermer_tout()
-	await _images(2)
-	if not cache or not jeu.hud.visible:
-		err.append("affichage de la ville : caché %s, revenu %s" % [cache, jeu.hud.visible])
 	qt = float(e.G.qt)
 	await _images(20)
 	if not passe or float(e.G.qt) != qt:
@@ -439,4 +441,6 @@ func _test_vingt_ans() -> Array:
 		err.append("deux ans plus tard : %s" % d)
 	Interface.fermer_tout()
 	car.clore_marque()
+	if jeu.get_tree().paused:
+		err.append("ville encore en pause")
 	return [err.is_empty(), "20 ans, %d modèles, caisse %s, %d actualités ; fichier %d Ko, chargement %.0f ms ; erreurs : %s" % [(avant.models as Array).size(), EntrepriseBE.montant(avant.cash, 1970), (avant.news as Array).size(), octets / 1024, ms, " | ".join(err).left(600) if not err.is_empty() else "aucune"]]
