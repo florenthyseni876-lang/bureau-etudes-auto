@@ -43,7 +43,7 @@ var phares: Array[SpotLight3D] = []
 var interieur: Node3D
 var suspendu: Node3D
 var caisse: MeshInstance3D
-var mat_caisse: StandardMaterial3D
+var mat_caisse: ShaderMaterial
 var mat_phares: StandardMaterial3D
 var mat_feux: StandardMaterial3D
 var points := {}
@@ -319,6 +319,11 @@ func detailler_habitacle() -> void:
 		"demi_toit_a": func(z: float) -> float: return S.gz(z - dz).wt - 0.05,
 		# demi-largeur intérieure au bas des vitres (la caisse rentre au-dessus de la ceinture) : le pied des montants
 		# doit rester en deçà, sinon il ressort devant la tôle
+		# paroi intérieure par tranche : [z, ceinture, haut des vitres, demi-largeur en bas, demi-largeur en haut, dessous du toit, bombé, arrondi d'arête]
+		"paroi": range(49).map(func(k: int) -> PackedFloat32Array:
+			var z := lerpf(S.zrb, S.zc, k / 48.0)
+			var g := S.gz(z)
+			return PackedFloat32Array([z + dz, g.y0, g.yW, g.wg, g.wt, S.roof_y(z) - 0.012, g.sag, g.cc])),
 		"demi_ceinture": func(z: float) -> float: return S.gz(z - dz).wg - 0.035,
 	}, fiche)
 	h.regler_portee(DISTANCE_LOD)
@@ -458,6 +463,17 @@ func _points_atelier() -> void:
 	points["capot"] = Vector3(0, S.top(z_bord) + 0.02, z_bord) + _decalage
 	capot_longueur = float(modele.capot_longueur)
 	capot_bord = Vector3(0, S.top(S.lid_hi), S.lid_hi) + _decalage
+
+
+## Repeint la carrosserie (personnalisation) : couleur et finition (MateriauxVoiture.FINITIONS ; "" = finition d'usine).
+func peindre(couleur: Color, finition: String = "") -> void:
+	var ancien := mat_caisse
+	mat_caisse = MateriauxVoiture.peinture(couleur, finition)
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		for k in mi.get_surface_override_material_count():
+			if mi.get_surface_override_material(k) == ancien:
+				mi.set_surface_override_material(k, mat_caisse)
 
 
 ## Point d'ancrage (repère de la carrosserie) ou Vector3.INF s'il n'existe pas (équivalent de MWCARS.anchor).

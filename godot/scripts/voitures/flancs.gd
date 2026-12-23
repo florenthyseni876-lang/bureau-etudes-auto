@@ -6,49 +6,70 @@ extends RefCounted
 const A := preload("res://scripts/voitures/appliques.gd")
 
 
+## Jeu entre le bord d'une porte (ou le bas de caisse) et le passage de roue.
+const JEU_ARCHE := 0.07
+
+
+## Deux portes de chaque côté (4 ou 5 portes) : il faut un pied milieu ; sans lui, la voiture n'a qu'une porte par côté.
+static func a_portes_arriere(S: FormeCaisse) -> bool:
+	return int(S.car.get("doors", 5)) > 3 and not S.pilier_z.is_empty()
+
+
+## Porte arrière coulissante (utilitaires et ludospaces) : elle s'ouvre par l'avant, sa poignée est donc à l'avant.
+static func porte_coulissante(S: FormeCaisse) -> bool:
+	return str(S.car.get("body", "")) == "van"
+
+
+## Bord arrière de la porte arrière à la hauteur y : droit sous le montant, il contourne le passage de roue s'il le rencontre.
+static func bord_porte_arriere(S: FormeCaisse, y: float) -> float:
+	var R := S.arch_r(S.tR.rt) + JEU_ARCHE
+	var montant: float = S.pilier_z[1] if S.pilier_z.size() > 1 else S.zE - 0.06
+	var z := clampf(montant, S.arz + 0.15, S.arz + R)
+	var dy := maxf(0.0, y - float(S.tR.rt)) / 0.97
+	return maxf(z, S.arz + sqrt(maxf(0.0, R * R - dy * dy)))
+
+
 ## Repères des portes (bas, haut, coupes, poignées) : s'appuient sur la zone vitrée.
+## Écarts voulus avec js/44b, où la porte arrière n'était pas fermée et sa poignée était côté charnières.
 static func reperes_de_portes(S: FormeCaisse) -> void:
 	var r := S.reperes
-	var portes := int(S.car.get("doors", 5))
 	r.sill = S.gc + 0.26
 	r.door_top = S.hb - 0.02
-	r.dz0 = S.afz - S.arch_r(S.tF.rt) - 0.1
-	var bz := S.pilier_z
-	var d_rear: float
-	if portes > 3:
-		d_rear = bz[0] if bz.size() > 0 else S.zc - S.L * 0.34
+	# la porte avant commence au pied du pare-brise, jamais dans le passage de roue (longs capots)
+	r.dz0 = minf(S.afz - S.arch_r(S.tF.rt) - 0.1, S.zS + 0.3)
+	var y_poignee := S.hb - 0.09
+	if a_portes_arriere(S):
+		r.d_rear = S.pilier_z[0]
+		r.coupes = [r.dz0, r.d_rear, bord_porte_arriere(S, r.sill)]
+		var arriere := float(r.d_rear) - 0.13 if porte_coulissante(S) else bord_porte_arriere(S, y_poignee) + 0.13
+		r.poignees = [float(r.d_rear) + 0.13, arriere]
 	else:
-		d_rear = maxf(S.zrb + 0.3, float(r.dz0) - 1.15)
-	r.d_rear = d_rear
-	var coupes := [r.dz0, d_rear]
-	for b in bz:
-		coupes.append(b)
-	if portes > 3:
-		coupes.append(S.arz + S.arch_r(S.tR.rt) + 0.12)
-	r.coupes = coupes
-	var poignees := []
-	if portes <= 3 or bz.is_empty():
-		poignees.append(S.zc - 0.78)
-	else:
-		poignees.append_array([bz[0] + 0.2, bz[0] - 0.1])
-	r.poignees = poignees
+		r.d_rear = maxf(S.arz + S.arch_r(S.tR.rt) + JEU_ARCHE, float(r.dz0) - 1.2)
+		r.coupes = [r.dz0, r.d_rear]
+		r.poignees = [float(r.d_rear) + 0.13]
 
 
 static func joints_de_portes(S: FormeCaisse, o: Dictionary) -> void:
 	var r := S.reperes
 	var sill: float = r.sill
 	var haut: float = r.door_top
-	for z: float in r.coupes:
-		for sg: float in [-1.0, 1.0]:
+	var fin: float = r.coupes[-1]
+	for sg: float in [-1.0, 1.0]:
+		for z: float in [r.dz0, r.d_rear]:
 			var pts := PackedVector3Array()
 			for k in 7:
-				pts.append(A.surface_flanc(S, sg, z, sill + (haut - sill) * k / 6.0, 0.0065))
+				pts.append(A.surface_flanc(S, sg, z, lerpf(sill, haut, k / 6.0), 0.0065))
 			o.dark.append(GeoVoiture.tube(pts, 0.0028, 3))
-	for sg: float in [-1.0, 1.0]:
-		var pts := PackedVector3Array()
-		for k in 11:
-			pts.append(A.surface_flanc(S, sg, lerpf(r.dz0, r.d_rear, k / 10.0), sill, 0.0065))
-		o.dark.append(GeoVoiture.tube(pts, 0.0028, 3))
+		if a_portes_arriere(S):
+			var bord := PackedVector3Array()
+			for k in 25:
+				var y := lerpf(sill, haut, k / 24.0)
+				bord.append(A.surface_flanc(S, sg, bord_porte_arriere(S, y), y, 0.0065))
+			o.dark.append(GeoVoiture.tube(bord, 0.0028, 3))
+		var bas := PackedVector3Array()
+		for k in 17:
+			bas.append(A.surface_flanc(S, sg, lerpf(r.dz0, fin, k / 16.0), sill, 0.0065))
+		o.dark.append(GeoVoiture.tube(bas, 0.0028, 3))
 
 
 static func poignees(S: FormeCaisse, o: Dictionary) -> void:
@@ -119,8 +140,9 @@ static func ecopes(S: FormeCaisse, o: Dictionary) -> void:
 
 
 static func bas_de_caisse(S: FormeCaisse, o: Dictionary) -> void:
-	var za: float = float(S.reperes.dz0) + 0.05
-	var zb: float = float(S.reperes.d_rear) - 0.05
+	var za: float = S.afz - S.arch_r(S.tF.rt) - 0.03
+	var zb: float = S.arz + S.arch_r(S.tR.rt) + 0.03
+	S.reperes.bas_de_caisse = Vector2(za, zb)
 	var y0 := S.gc + 0.05
 	var y1 := S.gc + 0.115
 	for sg: float in [-1.0, 1.0]:
@@ -128,7 +150,7 @@ static func bas_de_caisse(S: FormeCaisse, o: Dictionary) -> void:
 			var z := lerpf(za, zb, s)
 			var y := lerpf(y0, y1, t)
 			return Vector3(sg * (S.x_flanc(z, y) + 0.004), y, z)
-		o.trim.append(GeoVoiture.nappe(14, 3, fn, Vector3(sg, 0, 0)))
+		o.trim.append(GeoVoiture.nappe(24, 3, fn, Vector3(sg, 0, 0)))
 
 
 ## Ourlet d'aile autour de chaque passage de roue : peint, ou noir sur les SUV et les utilitaires.
@@ -149,17 +171,21 @@ static func ourlets_de_roue(S: FormeCaisse, o: Dictionary) -> void:
 			cible.append(GeoVoiture.tube(pts, 0.014 if noir else 0.008, 6))
 
 
-## Baguette de protection le long des portes (citadines et généralistes).
+## Baguette de protection le long de chaque porte (citadines et généralistes).
 static func baguette_de_porte(S: FormeCaisse, o: Dictionary) -> void:
 	var cat := str(S.car.get("cat", ""))
 	if cat == "sport" or cat == "prem":
 		return
 	var y: float = float(S.reperes.sill) + 0.2
+	var portes := [[float(S.reperes.dz0), float(S.reperes.d_rear)]]
+	if a_portes_arriere(S):
+		portes.append([float(S.reperes.d_rear), bord_porte_arriere(S, y)])
 	for sg: float in [-1.0, 1.0]:
-		var pts := PackedVector3Array()
-		for k in 13:
-			pts.append(A.surface_flanc(S, sg, lerpf(float(S.reperes.dz0) - 0.05, float(S.reperes.d_rear) + 0.05, k / 12.0), y, 0.0035))
-		o.trim.append(GeoVoiture.tube(pts, 0.011, 5))
+		for p: Array in portes:
+			var pts := PackedVector3Array()
+			for k in 13:
+				pts.append(A.surface_flanc(S, sg, lerpf(p[0] - 0.05, p[1] + 0.05, k / 12.0), y, 0.0035))
+			o.trim.append(GeoVoiture.tube(pts, 0.011, 5))
 
 
 static func trappe_carburant(S: FormeCaisse, o: Dictionary) -> void:
