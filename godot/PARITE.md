@@ -22,7 +22,6 @@ Le Bureau d'études (`js/00` à `js/31`) a son propre audit, en fin de fichier.
 
 | # | Manque | Web | Aujourd'hui dans Godot | Domaine |
 |---|---|---|---|---|
-| A2 | Réparer une panne trouvée sans les gestes réels | `46`, `25-meca-pannes` | les gestes ne se branchent que sur les pièces écrites dans l'ordre ; une panne a un ordre vide, tout se fait par les boutons du panneau | atelier |
 | A3 | Une seule voiture à la fois par famille de gestes | `46` | avec deux voitures aux freins, la seconde n'a que les boutons (`Atelier._brancher_gestes`) | atelier |
 | A5 | Travail automatique continu | `55`, `39-meca-auto` | J traite d'un coup les voitures présentes, puis s'arrête ; le web enchaîne les clients qui arrivent, sous les yeux du joueur, jusqu'à un nouvel appui | atelier |
 
@@ -57,6 +56,7 @@ Le Bureau d'études (`js/00` à `js/31`) a son propre audit, en fin de fichier.
 | C2 | Du stock du garage au coffre | onglet « Réserve du garage », seulement là où l'on travaille ou chez soi | ma_voiture : réserve |
 | C3 | Tuning : commander, repérer, points à viser | menu, carnet, `poste:…` | tuning_clients : commander, viser |
 | A1 | Panne à diagnostiquer : aide | `scripts/atelier/pannes/fiche_panne.gd` : ce que dit le client, indices relevés, moyens de chercher par endroit ; « Rendre la voiture » seulement après la cause ; puis étapes, dégâts en chaîne compris | pannes : fiche de diagnostic |
+| A2 | Réparer une panne trouvée avec les gestes réels | la cause et ses dégâts en chaîne branchent leurs gestes dès l'inspection ; vidange de l'huile seule ou du filtre seul | gestes : les 59 pannes ; reseau_atelier : l'invité |
 | A4 | Objectif du premier client qui suit l'avancement | `scripts/carriere/premier_client.gd` : attendre, accueillir, commander, prendre, monter sur le pont, réparer, refermer, rendre | carriere : premier client |
 | C4 | L'automobiliste en panne fait signe | posture « salue » | depannage : batterie à plat |
 | C5 | Recherche dans le suivi de gestion | client, plaque, modèle, travail ou personne ; la liste suit la frappe | carriere : suivi de gestion |
@@ -113,7 +113,7 @@ Le Bureau d'études (`js/00` à `js/31`) a son propre audit, en fin de fichier.
 | Valise et codes défaut | `41`, `51` | fait | `atelier/pannes/diagnostic.gd` | pannes, atelier : scénario 12 |
 | Essai sur route | `41` | fait | `atelier/pannes/` | pannes : essai conduit |
 | 35 symptômes, fausses pistes, dégâts en chaîne | `51`, `51b` | fait | `donnees/`, `atelier/pannes/` | pannes : chaque symptôme |
-| Réparer une panne avec les gestes réels | `46` | absent (A2) | — | — |
+| Réparer une panne avec les gestes réels | `46` | fait | `atelier.gd` (`_brancher_gestes`), `gestes_travail.gd` | gestes : les 59 pannes |
 | Étapes affichées d'un travail | `61` | fait | `panneaux_atelier.gd` (`_fiche_ordres`), `pannes/fiche_panne.gd` | pannes : fiche de diagnostic |
 | Replier la liste des étapes (touche I) | `61` | absent (mineur) | — | — |
 | Gestes : vidange, roues, freins, tambours, pneus | `46` | fait | `gestes_vidange.gd`, `gestes/gestes_freins.gd` | gestes |
