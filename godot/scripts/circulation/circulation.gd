@@ -1206,13 +1206,18 @@ func _habiller(p: Dictionary) -> void:
 	p.jupe = p.coiffure == 1 and _rng.randf() < 0.38
 	p.sac = 1 if _rng.randf() < 0.3 else (2 if _rng.randf() < 0.25 else 0)
 	p.couleur_sac = _rng.randi() % SACS.size()
+	# le reste se déduit de ce qui précède (le tirage des trajets ne change pas)
+	var melange := absi(hash([p.i, p.peau, p.haut, p.bas, p.k]))
+	var fem: bool = p.coiffure == 1 or (p.coiffure == 2 and melange % 3 == 0)
+	var coupe: int = 2 + melange % 4 if fem else [0, 1, 0, 7][melange % 4]      # rangs dans MaillagePieton.COIFFURES, 7 : rasé
+	var veste: bool = p.k > 0.8 and not p.jupe and p.sac != 1 and (melange / 16) % 4 == 0
 	# indices de palette et options, décodés par pieton.gdshader
 	var o: int = p.i * PAS_TAMPON
 	_tampon_p[o + 12] = p.peau + 8 * p.cheveux
-	_tampon_p[o + 13] = p.haut + 16 * p.bas
+	_tampon_p[o + 13] = p.haut + 16 * p.bas + (256 if not fem and melange % 6 == 0 and p.k > 0.8 else 0)
 	_tampon_p[o + 14] = p.chaussures + 8 * p.couleur_sac + 64 * p.casquette
 	_tampon_p[o + 15] = p.carrure
-	_tampon_p[o + 19] = p.coiffure + 4 * p.sac + (16 if p.manches else 0) + (32 if p.jupe else 0)
+	_tampon_p[o + 19] = coupe + 8 * p.sac + (32 if p.manches or veste else 0) + (64 if p.jupe else 0) + (128 if fem else 0) + (256 if veste else 0) + (512 if p.coiffure == 2 else 0)
 
 
 func _apparition_pieton(p: Dictionary, libre: bool) -> bool:

@@ -270,6 +270,8 @@ Clients, salariés, candidats, conducteurs, contrôleur, voisine, ingénieur, au
 - `pose` : idle, capot, roue, dessous, clavier, assis, parle, discute, menace ; `humeur` (−1 … 1), `parle`, `bras_tendus`, `yeux()`.
 - `CorpsPersonnage` : un squelette, deux maillages d'une surface par variante (partagés) ; couleurs dans le matériau, morphologie dans
   l'échelle des os « v_… ». De près : visage, doigts, boutons (15 000 triangles) ; au-delà de `Personnage.LOIN` (12 m) : 2 200 au plus.
+- Passants (`MaillagePieton`, `pieton.gdshader`) : le même corps, version légère, toutes variantes dans un seul maillage (4 700 triangles) ;
+  la foule reste un `MultiMesh`, un appel de dessin. Si `CorpsPersonnage.REPOS` change, recopier les pivots dans le shader.
 - Coût par personne, ombres comprises : 3 appels de dessin à 5 m (30 avant), 1,8 à 25 m (24 avant) ; animation 15 à 30 µs, une image
   sur trois au loin. Les passants de la ville gardent `MaillagePieton` (MultiMesh).
 
