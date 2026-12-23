@@ -906,10 +906,7 @@ func _montrer(zid: String, cle: String, ap: Dictionary, travail: bool, pos: Vect
 	if p == null or not is_instance_valid(p):
 		p = Personnage.new()
 		p.name = ("Salarie_" if travail else "Candidat_") + cle
-		var haut := Color.hex((int(ap.get("work" if travail else "shirt", 0x1f4a8a)) << 8) | 0xff)
-		var bas := Color.hex((int(ap.get("work" if travail else "pants", 0x1f4a8a)) << 8) | 0xff)
-		p.construire(haut, bas, Color.hex((int(ap.get("skin", 0xe6b48a)) << 8) | 0xff), Color.hex((int(ap.get("hair", 0x3a2616)) << 8) | 0xff), travail)
-		p.scale = Vector3.ONE * float(ap.get("h", 1.75)) / 1.75
+		p.habiller(ap, "travail" if travail else "ville")
 		if not travail:      # la chaise du candidat, là où il s'assoit
 			var ch := Node3D.new()
 			ch.name = "Chaise"

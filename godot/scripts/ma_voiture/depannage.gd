@@ -268,7 +268,7 @@ func _batir() -> void:
 	if actif.get("triangle", false):
 		_montrer_triangle()
 	_conducteur = Personnage.new()
-	_conducteur.construire(Color(0.23, 0.29, 0.39), Color(0.16, 0.16, 0.19))
+	_conducteur.habiller(ApparencePersonnage.de("panne|%.0f|%.0f" % [pos.x, pos.z]))
 	add_child(_conducteur)
 	_conducteur.global_position = pos + droite * 2.4 + avant * (c.L * 0.12)
 	_conducteur.regard = pos - droite * 6.0
