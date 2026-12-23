@@ -128,8 +128,20 @@ static func fondation(car: Carriere) -> Panneau:
 	p.bouton_pied("Retour", p.fermer)
 	p.bouton_pied("Fonder l'entreprise", func() -> void:
 		var co := " ".join(nom.text.split(" ", false))
-		var e := fonder_a_part({"y": choix.y, "diff": choix.diff, "co": co if co != "" else "Automobiles Nouvelles"})
-		p.fermer()
-		ouvrir(car, e))
+		var faire := func() -> void:
+			var e := fonder_a_part({"y": choix.y, "diff": choix.diff, "co": co if co != "" else "Automobiles Nouvelles"})
+			p.fermer()
+			ouvrir(car, e)
+		if not existe():
+			faire.call()
+			return
+		var garde := reprendre()
+		var q := Panneau.creer("Remplacer votre carrière ?", "", 620.0, 300.0)
+		q.texte(q.corps(), "%s sera remplacée. Une copie est gardée à côté, jusqu'à la prochaine nouvelle carrière." % ("Votre carrière en cours (%s)" % garde.resume() if garde else "La carrière enregistrée, illisible,"))
+		q.bouton_pied("Annuler", q.fermer, true)
+		q.bouton_pied("Remplacer et fonder", func() -> void:
+			q.fermer()
+			faire.call())
+		Interface.ouvrir(q))
 	Interface.ouvrir(p)
 	return p
