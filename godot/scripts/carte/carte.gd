@@ -261,7 +261,10 @@ func _sur_evenement(nom: String, d: Dictionary) -> void:
 # ═══════════ Grande carte ═══════════
 
 func ouvrir_grande_carte() -> Panneau:
-	var p := Panneau.creer("Carte", "Molette ou + / − : zoom · glisser ou flèches : déplacer · %s ou Échap : fermer" % touche_carte())
+	var p := Panneau.creer("Carte", _aide_carte())
+	var aide := func() -> void: p._lbl_sous_titre.text = _aide_carte()
+	Reglages.commande_changee.connect(aide)
+	p.tree_exiting.connect(func() -> void: Reglages.commande_changee.disconnect(aide))
 	p.touche_fermeture = "carte" if InputMap.has_action("carte") else ""
 	p.arrete_horloge = true      # comme la version web : l'heure s'arrête pendant qu'on lit la carte (le moteur tourne)
 	grande = PlanCarte.new()
@@ -274,6 +277,8 @@ func ouvrir_grande_carte() -> Panneau:
 	grande.centre = pos
 	grande.echelle = 900.0 / 520.0 * 0.5
 	p.corps().add_child(grande)
+	grande.clique.connect(func(q: Vector2) -> void: guider_vers(lieu_proche(q, 16.0 / grande.echelle)))
+	p.bouton_pied("Concessions…", choisir_concession)
 	p.bouton_pied("Zoom +", func() -> void: grande.zoomer(1.0 / 1.3))
 	p.bouton_pied("Zoom −", func() -> void: grande.zoomer(1.3))
 	p.bouton_pied("Centrer", func() -> void:
@@ -290,6 +295,44 @@ func ouvrir_grande_carte() -> Panneau:
 	Interface.ouvrir(p)
 	_process(0.0)
 	grande.grab_focus.call_deferred()
+	return p
+
+
+static func _aide_carte() -> String:
+	if Reglages.manette_active:
+		return "Stick G : déplacer · RT / LT : zoom · A : itinéraire vers le lieu visé · croix : boutons · B : fermer"
+	return "Molette ou + / − : zoom · glisser ou flèches : déplacer · clic sur un lieu : itinéraire · %s ou Échap : fermer" % touche_carte()
+
+
+## Lieu dont la porte ou le milieu est à moins de `rayon` mètres de ce point, ou "".
+static func lieu_proche(q: Vector2, rayon: float) -> String:
+	var mieux := ""
+	var d0 := rayon
+	for z: Dictionary in Monde.zones():
+		var d := minf(q.distance_to(z.porte), q.distance_to(Vector2(float(z.x), float(z.z))))
+		if d < d0 and str(z.get("court", "")) != "":
+			d0 = d
+			mieux = str(z.id)
+	return mieux
+
+
+## Pose le repère sur ce lieu, comme un clic sur la carte.
+func guider_vers(id: String) -> void:
+	if id == "":
+		return
+	definir_repere(id)
+	Interface.notifier("Repère posé : %s. Suivez l’itinéraire jaune." % Monde.zone(id).nom, "info")
+
+
+## Liste des concessions (js/45k §6) : le choix pose le repère.
+func choisir_concession() -> Panneau:
+	var p := Panneau.creer("Concessions", "Choisissez : l’itinéraire jaune vous y mène.", 640.0)
+	for c: Dictionary in Vitrines.liste():
+		p.carte(p.corps(), c.nom, "", [], [["Y aller", func() -> void:
+			p.fermer()
+			guider_vers(c.id)]])
+	p.bouton_pied("Fermer", p.fermer, true)
+	Interface.ouvrir(p)
 	return p
 
 

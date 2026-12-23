@@ -192,10 +192,10 @@ func _lampadaires() -> void:
 	Outils3D.multimesh(self, cyl, mats, mat_poteau, [], 190.0).name = "Mats"
 	var socle := BoxMesh.new()
 	socle.size = Vector3(0.36, 0.5, 0.36)
-	Outils3D.multimesh(self, socle, socles, mat_poteau, [], 90.0).name = "Socles"
+	_sans_ombre(Outils3D.multimesh(self, socle, socles, mat_poteau, [], 90.0), "Socles")
 	var bm := BoxMesh.new()
 	bm.size = Vector3(0.08, 0.08, 1.8)
-	Outils3D.multimesh(self, bm, bras, mat_poteau, [], 140.0).name = "Bras"
+	_sans_ombre(Outils3D.multimesh(self, bm, bras, mat_poteau, [], 140.0), "Bras")
 	var tete := BoxMesh.new()
 	tete.size = Vector3(0.32, 0.12, 0.95)
 	Outils3D.multimesh(self, tete, tetes, Outils3D.materiau(Color(0.3, 0.33, 0.36), 0.5, 0.5), [], 160.0).name = "Lanternes"
@@ -248,7 +248,7 @@ func _feux() -> void:
 	Outils3D.multimesh(self, cyl, poteaux, Outils3D.materiau(Color(0.18, 0.2, 0.22), 0.5, 0.5), [], 160.0).name = "PoteauxFeux"
 	var bm := BoxMesh.new()
 	bm.size = Vector3(0.3, 0.98, 0.3)
-	Outils3D.multimesh(self, bm, boitiers, Outils3D.materiau(Color(0.09, 0.1, 0.11), 0.6), [], 160.0).name = "BoitiersFeux"
+	_sans_ombre(Outils3D.multimesh(self, bm, boitiers, Outils3D.materiau(Color(0.09, 0.1, 0.11), 0.6), [], 160.0), "BoitiersFeux")
 	var lm := CylinderMesh.new()
 	lm.top_radius = 0.1
 	lm.bottom_radius = 0.1
@@ -560,3 +560,9 @@ func _fleche(parent: Node3D, pos: Vector3, genre: String, mat: Material) -> void
 	for s: float in [-1.0, 1.0]:
 		var p := Outils3D.boite(f, Vector3(0.022, 0.07, 0.006), Vector3(s * 0.018, 0.035, 0), mat)
 		p.rotation.z = s * 0.75
+
+
+## Détail trop fin pour que son ombre se voie : une passe d'ombre de moins par découpe.
+static func _sans_ombre(m: MultiMeshInstance3D, nom: String) -> void:
+	m.name = nom
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

@@ -61,6 +61,7 @@ var tuning_ici: Callable      ## Callable(zone) → bool : ce lieu travaille ave
 ## geste (bruit, temps en plus) ; `levage_noir.call(ordre)` → "" ou la raison qui empêche de lever (chandelles).
 var geste_noir: Callable
 var levage_noir: Callable
+var aide_roues: Callable      ## Callable(ordre) → durée des gestes de roues (1 : normale ; moins avec le compresseur du joueur)
 ## Honnêteté (lot carrière, js/49) : relecture de la facture au comptoir `au_comptoir.call(ordre)`, suites
 ## `apres_rendu.call(ordre, job, évaluation)`, carte de l'écran de rendu `facturation.call(panneau, conteneur, ordre, évaluation,
 ## rouvrir)`, pièce neuve de l'employeur mise en vente `vol_de_stock.call(pièce, prix)`, textes du carnet.
@@ -75,6 +76,11 @@ var accueil_garage: Callable
 ## aucune action de ce fichier ne change alors quoi que ce soit ici. Chez l'hôte, `mains_ami` est ce que porte l'invité.
 var mandataire: Callable
 var joueurs := 1
+## À deux (js/41 claim, myCars) : chaque voiture a un responsable (`ordre.resp` : "h" hôte, "g" invité), le premier qui s'en occupe.
+## L'étagère et le travail automatique ne servent que SES voitures ; on peut aider sur celle de l'autre.
+var qui := ""                       ## "" seul ; "h" ou "g" à deux (l'hôte devient "g" le temps d'un geste de l'invité)
+var nom_ami := ""
+var ou_je_suis := Vector3.INF       ## position de celui qui agit, si ce n'est pas nous
 var payer_ami: Callable              ## pendant que l'hôte rend une voiture pour l'invité : payer_ami.call(job, employeur) → la part de l'invité
 var mains_ami: InventaireAtelier
 var paie_noir: Callable   ## Callable(ordre, évaluation) → somme payée en liquide (js/43 payOf)
@@ -768,6 +774,7 @@ func accepter(o: Dictionary = {}) -> void:
 	if mandataire.is_valid():
 		mandataire.call("accepter", o.id, "")
 		return
+	prendre_en_charge(o)
 	confier(o)
 	jeu.bruitages.jouer("fait")
 	Partie.emettre("atelier:travail_accepte", {"client": o.client, "travail": o.nom, "ordre": o})
@@ -842,6 +849,7 @@ func piece_posee(o: Dictionary, id: String) -> void:
 
 ## Début du travail du joueur sur cette voiture, en minutes d'ouverture (js/65 first : temps de travail du registre).
 func _premier_geste(o: Dictionary) -> void:
+	prendre_en_charge(o)
 	if not o.has("staff") and not o.has("t1"):
 		o.t1 = t_ouvert()
 
@@ -1240,6 +1248,7 @@ func basculer_capot(o: Dictionary) -> String:
 	if mandataire.is_valid():
 		mandataire.call("capot", o.id, "0" if int(o.st.capot) == 1 else "1")
 		return ""
+	prendre_en_charge(o)
 	if int(o.st.capot) == 1:
 		for id: String in o.rem:
 			if Catalogues.piece(id).zone == "capot":
@@ -1268,6 +1277,7 @@ func basculer_pont(o: Dictionary) -> String:
 		return ""
 	if p.en_mouvement():
 		return "Attendez la fin du mouvement du pont."
+	prendre_en_charge(o)
 	if p.hauteur > 0.01:
 		var r := p.raison_baisser()
 		if r != "":
@@ -1289,6 +1299,10 @@ func basculer_pont(o: Dictionary) -> String:
 	return ""
 
 
+func facteur_roues(o: Dictionary) -> float:
+	return float(aide_roues.call(o)) if aide_roues.is_valid() else 1.0
+
+
 func basculer_roues(o: Dictionary, ax: String) -> String:
 	if mandataire.is_valid():
 		mandataire.call("roues", o.id, ax + ("0" if int(o.st[ax]) == 1 else "1"))
@@ -1303,8 +1317,9 @@ func basculer_roues(o: Dictionary, ax: String) -> String:
 		o.st[ax] = 0
 	else:
 		o.st[ax] = 1
-	avancer_minutes(8)
-	_ng(o, "roues", "", 8)
+	var minutes := roundf(8.0 * facteur_roues(o))
+	avancer_minutes(minutes)
+	_ng(o, "roues", "", minutes)
 	return ""
 
 
@@ -1338,6 +1353,7 @@ func demonter(o: Dictionary, id: String) -> String:
 	if inventaire.plein():
 		return "Inventaire plein : jetez ou revendez des pièces usagées."
 	var m_dep := maxf(4.0, ReglesAtelier.rond(float(Catalogues.piece(id).mo) * 0.4))
+	prendre_en_charge(o)
 	avancer_minutes(m_dep)
 	_ng(o, "dep", id, m_dep)
 	deposer_usagee(o, id)
@@ -1437,8 +1453,50 @@ func prendre_etagere(zone: String, id: String) -> String:
 	return ""
 
 
+func a_ami(o: Dictionary) -> bool:
+	return qui != "" and str(o.get("resp", "")) != "" and o.resp != qui
+
+
+## Je m'occupe de cette voiture ; `reprendre` : même si l'autre l'avait prise (bouton « Je prends cette voiture »).
+func prendre_en_charge(o: Dictionary, reprendre := false) -> String:
+	if mandataire.is_valid():
+		if reprendre:
+			mandataire.call("reclamer", o.id, "")
+		return ""
+	if qui != "" and not o.has("noir") and not o.has("staff") and (reprendre or str(o.get("resp", "")) == ""):
+		o.resp = qui
+	return ""
+
+
+## « (Tom) » ou « (vous) » après le nom d'une voiture ; rien quand on joue seul.
+func etiquette(o: Dictionary) -> String:
+	if qui == "" or str(o.get("resp", "")) == "":
+		return ""
+	return " (%s)" % nom_ami if a_ami(o) else " (vous)"
+
+
+## Les voitures dont je m'occupe : à deux, celles à mon nom ; sinon la voiture libre la plus proche de moi (js/41 myCars).
+func mes_ordres(zone: String) -> Array:
+	var l := _en_cours(zone)
+	if qui == "":
+		return l
+	var m := l.filter(func(o: Dictionary) -> bool: return o.get("resp", "") == qui)
+	if not m.is_empty():
+		return m
+	var ici := ou_je_suis if ou_je_suis != Vector3.INF else jeu.pieton.global_position
+	var mieux := []
+	var dmin := INF
+	for o: Dictionary in l:
+		var v := voiture_de(o)
+		if str(o.get("resp", "")) == "" and v and v.global_position.distance_to(ici) < dmin:
+			dmin = v.global_position.distance_to(ici)
+			mieux = [o]
+	return mieux
+
+
 ## Pièces neuves qui manquent pour les ordres en cours de ce garage : [à prendre au stock], [à commander].
 func besoins(zone: String) -> Array:
+	var miens := mes_ordres(zone)
 	var reste := {}
 	var prendre := []
 	var commander := []
@@ -1452,6 +1510,8 @@ func besoins(zone: String) -> Array:
 			if fournies.has(id):
 				continue
 			if inventaire.trouver("neuve", id) >= 0:
+				continue
+			if not miens.has(o):
 				continue
 			if not reste.has(id):
 				reste[id] = stock.qte(zone, id)
@@ -1627,6 +1687,8 @@ func auto_manque(o: Dictionary) -> Array:
 func travail_auto(o: Dictionary, rendre_aussi: bool = false) -> String:
 	if mandataire.is_valid():
 		return "À deux, l'hôte s'en occupe."
+	if a_ami(o):
+		return "%s s'occupe de cette voiture." % nom_ami
 	var manque_ := auto_manque(o)
 	if not manque_.is_empty():
 		return "Travail automatique pas encore débloqué : il faut le niveau %d en %s." % [NIVEAU_AUTO,

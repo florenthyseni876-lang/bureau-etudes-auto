@@ -145,6 +145,32 @@ func acheter(id: String, comment: String) -> String:
 	return ""
 
 
+## Achat à deux, chez l'hôte (js/52 buyCo) : deux apports, le reste emprunté par la société commune. L'apport de l'associé est déjà
+## sorti de SA partie (AssociesADeux). Renvoie la raison du refus, ou "" (partie enregistrée).
+func acheter_a_deux(id: String, apport_hote: float, apport_associe: float, pid: String, nom: String) -> String:
+	var p := bien(id)
+	if p.is_empty() or p.kind != "garage" or a(id):
+		return "Ce garage n'est pas à vendre."
+	if not conditions_ok(p):
+		return "L'hôte ne remplit pas encore les conditions pour ce garage."
+	if apport_hote <= 0.0 or apport_associe <= 0.0:
+		return "Chacun doit apporter une somme."
+	if apport_hote + apport_associe > float(p.prix):
+		return "Les apports dépassent le prix du garage."
+	if apport_hote + apport_associe < apport(p):
+		return "Les apports réunis doivent atteindre 20 %% du prix (%s)." % Partie.euros(apport(p))
+	if not Partie.depenser(apport_hote):
+		return "L'hôte n'a pas assez d'argent pour son apport."
+	var pret := float(p.prix) - apport_hote - apport_associe
+	var soc := Societe.creer(id, str(p.nom), Partie.jour, {"x": pret, "n": int(p.credit)} if pret > 0.0 else {})
+	Associes.fonder(soc, pid, nom, apport_hote, apport_associe)
+	carriere.c.soc[id] = soc
+	s.owned[id] = {"mode": "achat", "since": Partie.jour, "paidTo": Partie.jour, "credit": pret > 0.0}
+	Interface.notifier("%s acheté à deux avec %s : vos parts suivent vos apports." % [p.nom, nom], "bien")
+	_change(id)
+	return ""
+
+
 func vendre(id: String) -> String:
 	var p := bien(id)
 	if p.is_empty() or not a(id):

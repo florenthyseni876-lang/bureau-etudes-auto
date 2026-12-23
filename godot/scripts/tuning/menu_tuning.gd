@@ -75,6 +75,9 @@ func ouvrir(p_t: Tuning, p_zone: String) -> Panneau:
 			rafraichir())
 	Interface.ouvrir(p)
 	rafraichir()
+	(func() -> void:
+		if is_instance_valid(p):
+			p.focus_contenu()).call_deferred()
 	return p
 
 
@@ -119,7 +122,7 @@ func rafraichir() -> void:
 	for o: String in ONGLETS:
 		var z: VBoxContainer = _zones[o]
 		var focus := p.get_viewport().gui_get_focus_owner() if p.is_inside_tree() else null
-		var texte := (focus as Button).text if focus is Button and z.is_ancestor_of(focus) else ""
+		var rang := z.find_children("*", "Button", true, false).find(focus) if focus is Button and z.is_ancestor_of(focus) else -1
 		for b in z.find_children("*", "Button", true, false):
 			p._boutons.erase(b)   # la liste du panneau ne doit pas garder de boutons libérés
 		for c in z.get_children():
@@ -136,18 +139,18 @@ func rafraichir() -> void:
 				_onglet_jantes(z)
 			"Bilan":
 				_onglet_bilan(z)
-		if texte != "":   # manette et clavier : le choix reste au même endroit après un achat ou un essai
-			_rendre_focus(z, texte)
+		if rang >= 0:   # manette et clavier : le choix reste au même endroit après un achat, un essai ou une couleur
+			_rendre_focus(z, rang)
 
 
-func _rendre_focus(z: Control, texte: String) -> void:
+## Le bouton de même rang (les textes se répètent : « Voir », pastilles sans texte), ou le plus proche encore actif.
+func _rendre_focus(z: Control, rang: int) -> void:
 	var tous := z.find_children("*", "Button", true, false)
-	for b: Button in tous:
-		if b.text == texte and not b.disabled:
-			b.grab_focus()
-			return
-	if not tous.is_empty():
-		(tous[0] as Button).grab_focus()
+	for ecart in tous.size() + 1:
+		for i: int in [rang - ecart, rang + ecart]:
+			if i >= 0 and i < tous.size() and not (tous[i] as Button).disabled:
+				(tous[i] as Button).grab_focus()
+				return
 
 
 # ═══════════ Statistiques ═══════════
@@ -221,7 +224,13 @@ func _detail(o: Dictionary) -> String:
 
 
 func _boutons_achat(it: Dictionary, o: Dictionary) -> Array:
-	return [["Masquer" if essai == it else "Voir", essayer.bind(it)], ["Acheter · " + Partie.euros(o.total), acheter.bind(it), o.ok and Partie.argent >= o.total]]
+	var commande := []
+	if it.k == "part" and t.capacites(zone).diy and t.clients.payeur(zone) != "" and not o.stock:
+		var n := t.jeu.atelier.stock.en_commande(zone, Catalogues.TUNE + str(it.id))
+		commande = [["En commande" if n > 0 else "Commander", func() -> void:
+			_message.text = t.commander(it.id, zone)
+			rafraichir(), n == 0 and o.ok]]
+	return commande + [["Masquer" if essai == it else "Voir", essayer.bind(it)], ["Acheter · " + Partie.euros(o.total), acheter.bind(it), o.ok and Partie.argent >= o.total]]
 
 
 func _onglet_pieces(z: Container, ordre: Array) -> void:

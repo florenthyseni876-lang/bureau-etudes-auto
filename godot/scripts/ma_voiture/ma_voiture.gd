@@ -15,20 +15,23 @@ extends Node
 
 const KM_PAR_METRE := 0.025
 const PIECES_MAX := 10
+const KM_GONFLES := 500.0      ## pneus gonflés au compresseur : usure moitié moindre pendant ces kilomètres
+const PNEU_REGONFLE := 10.0    ## un pneu crevé regonflé tient, mais reste à changer
+const AIDE_COMPRESSEUR := 0.6  ## durée des gestes de roues avec le compresseur
 const PRIX_CABLES := 20.0      ## un passant prête ses câbles (gratuit avec les vôtres)
 ## Usure en points de pourcentage par kilomètre.
 const USURE := {"huile": 1.0 / 120.0, "pneus": 1.0 / 450.0, "plaq": 1.0 / 350.0, "ampoules": 1.0 / 1200.0, "essuie": 1.0 / 260.0,
 	"batt": 1.0 / 1800.0, "refroid": 1.0 / 800.0, "lave": 1.0 / 500.0, "frein": 1.0 / 1500.0}
 const NEUVE := {"km": 0.0, "km_huile": 0.0, "huile": 90.0, "refroid": 100.0, "lave": 100.0, "frein": 100.0, "pneus": 100.0, "plaq": 100.0,
-	"ampoules": 100.0, "essuie": 100.0, "batt": 100.0}
+	"ampoules": 100.0, "essuie": 100.0, "batt": 100.0, "gonfle": 0.0}
 ## La vieille Golf IV du départ : 287 400 km, vidange proche, pneus et plaquettes à mi-vie, balais fatigués.
 const VIEILLE := {"km": 287400.0, "km_huile": 11800.0, "huile": 58.0, "refroid": 88.0, "lave": 35.0, "frein": 72.0, "pneus": 46.0, "plaq": 41.0,
-	"ampoules": 92.0, "essuie": 28.0, "batt": 61.0}
+	"ampoules": 92.0, "essuie": 28.0, "batt": 61.0, "gonfle": 0.0}
 const OUTILS := {
 	"cables": {"nom": "Câbles de démarrage", "prix": 25.0, "txt": "Faire repartir une voiture à la batterie à plat."},
 	"cric": {"nom": "Cric rouleur et chandelles", "prix": 80.0, "txt": "Lever la voiture hors garage : vidange, roues, dessous."},
-	"compresseur": {"nom": "Compresseur 12 V", "prix": 35.0, "txt": "Regonfler un pneu."},
-	"triangle": {"nom": "Triangle de signalisation", "prix": 12.0, "txt": "Signaler une voiture arrêtée (et la vôtre)."},
+	"compresseur": {"nom": "Compresseur 12 V", "prix": 35.0, "txt": "Gonfler vos pneus : ils s’usent deux fois moins vite pendant 500 km. Regonfler un pneu crevé, le temps de rentrer. Avec sa clé à choc, les roues vont plus vite (−40 %) dans votre garage et sur votre voiture. Jamais obligatoire."},
+	"triangle": {"nom": "Triangle de signalisation", "prix": 12.0, "txt": "À poser derrière la voiture d’un automobiliste que vous dépannez : rassuré, il laisse un pourboire (+10 %) et parle bien de vous. Vous le reprenez en partant. Jamais obligatoire."},
 	"roue": {"nom": "Roue de secours", "prix": 60.0, "txt": "Remplacer un pneu crevé."},
 	"sangle": {"nom": "Sangle de remorquage", "prix": 22.0, "txt": "Remorquer une voiture jusqu’à votre garage."},
 	"bidon": {"nom": "Bidon de carburant vide", "prix": 15.0, "txt": "Se remplit avec un bidon de carburant (5 L)."},
@@ -40,6 +43,7 @@ const CONSOS := {
 	"lave": {"nom": "Lave-glace (1 L)", "prix": 4.0, "txt": "Appoint du réservoir de lave-glace."},
 	"frein": {"nom": "Liquide de frein (0,5 L)", "prix": 10.0, "txt": "Appoint du réservoir de frein."},
 }
+const PIECES_ENTRETIEN := ["huile", "filtre_huile", "batterie", "ampoules", "essuie", "plaq_av", "pneus", "liquide_frein"]
 const APPOINTS := {"huile": [25.0, "huile"], "refroid": [30.0, "liquide de refroidissement"], "lave": [40.0, "lave-glace"], "frein": [30.0, "liquide de frein"]}
 ## Textes des pannes ; la conduite dégradée est Voiture.PANNES.
 const PANNES := {
@@ -188,6 +192,30 @@ func prendre(genre: String, id: String, n: int = 1) -> bool:
 	return true
 
 
+## Garage où l'on est chez soi ou au travail, dont la réserve peut remplir le coffre (js/63b lieuStock), ou "".
+func lieu_stock() -> String:
+	var p := jeu.pieton.global_position
+	for z: String in jeu.atelier.garages:
+		var q := Monde.zone(z)
+		if q.is_empty() or (jeu.atelier.payeur(z) == "" and not carriere.possede(z)):
+			continue
+		if (q.porte as Vector2).distance_to(Vector2(p.x, p.z)) < 14.0 or (jeu.atelier.garages[z] as GarageAtelier).dans_la_cour(p):
+			return z
+	return ""
+
+
+## Pièces d'entretien de sa propre voiture que cette réserve contient.
+func pieces_du_stock(zone: String) -> Array:
+	return PIECES_ENTRETIEN.filter(func(id: String) -> bool: return zone != "" and jeu.atelier.stock.qte(zone, id) > 0)
+
+
+## Passe une pièce de la réserve au coffre.
+func prendre_au_stock(zone: String, id: String) -> bool:
+	if not pieces_du_stock(zone).has(id) or nb_pieces() >= PIECES_MAX or not jeu.atelier.stock.prendre(zone, id):
+		return false
+	return ranger("piece", id)
+
+
 ## Achète au magasin ; renvoie la raison du refus, ou "".
 func acheter(genre: String, id: String) -> String:
 	var art: Dictionary = (OUTILS if genre == "outil" else CONSOS).get(id, {})
@@ -213,7 +241,12 @@ func ajouter_km(km: float) -> void:
 	for k: String in USURE:
 		if k == "huile" and electrique:
 			continue            # pas d'huile moteur dans une électrique
-		m[k] = clampf(float(m[k]) - km * float(USURE[k]), 0.0, 100.0)
+		var parcourus := km
+		if k == "pneus":        # pneus bien gonflés : la moitié de l'usure sur ces kilomètres-là
+			parcourus -= 0.5 * minf(km, float(m.get("gonfle", 0.0)))
+		m[k] = clampf(float(m[k]) - parcourus * float(USURE[k]), 0.0, 100.0)
+	if float(m.get("gonfle", 0.0)) > 0.0:
+		m.gonfle = maxf(0.0, float(m.gonfle) - km)
 	verifier()
 
 
@@ -277,6 +310,28 @@ func appoint(quoi: String) -> Dictionary:
 		jeu.atelier.avancer_minutes(30)     # le moteur refroidit
 		reparer("surchauffe")
 	return {"ok": true, "msg": "Appoint de %s : %d %% → %d %%." % [a[1], roundi(avant), roundi(apres)]}
+
+
+## Compresseur : pneus à la bonne pression (l'usure ralentit), ou pneu crevé qui tient de nouveau. Un plus, jamais un besoin.
+func gonfler() -> Dictionary:
+	var m := etat()
+	if outil("compresseur") < 1:
+		return {"ok": false, "msg": "Il n’y a pas de compresseur dans le coffre."}
+	var creve := str(m.panne) == "crevaison"
+	if not creve and float(m.get("gonfle", 0.0)) > KM_GONFLES * 0.9:
+		return {"ok": false, "msg": "Vos pneus sont déjà à la bonne pression."}
+	jeu.atelier.avancer_minutes(6)
+	m.gonfle = KM_GONFLES
+	if creve:
+		reparer("crevaison")
+		m.pneus = PNEU_REGONFLE        # après la réparation, qui compte une roue de secours
+		return {"ok": true, "msg": "Pneu regonflé : il tient, mais il reste très usé. Changez-le quand vous voudrez."}
+	return {"ok": true, "msg": "Pneus gonflés : ils s’useront deux fois moins vite pendant %d km." % int(KM_GONFLES)}
+
+
+## Gestes de roues plus rapides avec le compresseur : chez soi (garage à soi, cour) et sur sa voiture.
+func facteur_roues(o: Dictionary) -> float:
+	return AIDE_COMPRESSEUR if outil("compresseur") > 0 and (o.has("noir") or carriere.possede(str(o.get("zone", "")))) else 1.0
 
 
 func coup_de_cables() -> Dictionary:

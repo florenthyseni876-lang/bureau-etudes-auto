@@ -94,6 +94,7 @@ var disposition := 0   ## lettres affichées : 0 = celles du clavier détecté, 
 var manette_active := false   ## le joueur se sert de la manette : les aides à l'écran donnent ses boutons
 var prenom := ""              ## nom montré à l'autre joueur (jeu à deux)
 var derniere_adresse := ""    ## dernière partie rejointe
+var poste := ""               ## identifiant de ce jeu installé, tiré au hasard : l'autre joueur nous reconnaît même après une nouvelle partie
 var touches := {}   ## action → physical_keycode choisi par le joueur (remplace la 1re touche par défaut)
 
 
@@ -134,6 +135,7 @@ func charger() -> void:
 	disposition = clampi(int(cfg.get_value("commandes", "disposition", disposition)), 0, 2)
 	prenom = str(cfg.get_value("reseau", "prenom", prenom)).left(14)
 	derniere_adresse = str(cfg.get_value("reseau", "derniere_adresse", derniere_adresse)).left(60)
+	poste = str(cfg.get_value("reseau", "poste", poste)).left(32)
 	var t: Variant = cfg.get_value("commandes", "touches", {})
 	touches = t if t is Dictionary else {}
 
@@ -165,6 +167,7 @@ func enregistrer() -> void:
 	cfg.set_value("commandes", "touches", touches)
 	cfg.set_value("reseau", "prenom", prenom)
 	cfg.set_value("reseau", "derniere_adresse", derniere_adresse)
+	cfg.set_value("reseau", "poste", poste)
 	cfg.save(FICHIER)
 
 
@@ -200,12 +203,33 @@ func appliquer_touches() -> void:
 		for bouton: int in def[2]:
 			var evb := InputEventJoypadButton.new()
 			evb.button_index = bouton
+			evb.device = -1             # n'importe quelle manette (Steam Deck posé sur son socle, manette ajoutée)
 			InputMap.action_add_event(action, evb)
 		for axe: Array in def[3]:
 			var eva := InputEventJoypadMotion.new()
 			eva.axis = axe[0]
 			eva.axis_value = axe[1]
+			eva.device = -1
 			InputMap.action_add_event(action, eva)
+
+
+	# Godot ne relie pas ces deux boutons aux fenêtres : sans cela, A ne valide rien et B ne ferme rien
+	for paire: Array in [["ui_accept", JOY_BUTTON_A], ["ui_cancel", JOY_BUTTON_B]]:
+		var ui := InputEventJoypadButton.new()
+		ui.button_index = paire[1]
+		ui.device = -1
+		if not InputMap.action_has_event(paire[0], ui):
+			InputMap.action_add_event(paire[0], ui)
+
+
+## Axe d'une manette, quelle que soit celle dont on se sert (la plus poussée).
+static func axe(a: JoyAxis) -> float:
+	var v := Input.get_joy_axis(0, a)
+	for m in Input.get_connected_joypads():
+		var x := Input.get_joy_axis(m, a)
+		if absf(x) > absf(v):
+			v = x
+	return v
 
 
 ## Nom lisible de la commande d'une action pour les aides à l'écran : bouton de la manette si le joueur s'en sert, sinon touche.

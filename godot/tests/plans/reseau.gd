@@ -7,6 +7,7 @@ func plans() -> Dictionary:
 	return {"deux_menu": [15.0 * 60, _plan_menu], "deux_code": [15.0 * 60, _plan_code], "deux_ami": [15.0 * 60, _plan_ami],
 		"invite_garage": [15.0 * 60, _plan_invite], "invite_comptoir": [15.0 * 60, _plan_invite_comptoir], "invite_etagere": [15.0 * 60, _plan_invite_etagere],
 		"invite_voiture": [15.0 * 60, _plan_invite_voiture], "invite_uni": [15.0 * 60, _plan_invite_uni], "invite_perdu": [15.0 * 60, _plan_invite_perdu],
+		"deux_achat": [15.0 * 60, _plan_achat], "deux_compte": [15.0 * 60, _plan_compte],
 		"deux_message": [15.0 * 60, _plan_message], "deux_voiture": [15.0 * 60, _plan_voiture]}
 
 
@@ -126,3 +127,24 @@ func _plan_invite_perdu() -> void:
 	RenderingServer.render_loop_enabled = true
 	PanneauxReseau.ouvrir(_s())
 	await _attendre(5)
+
+
+func _plan_achat() -> void:
+	Partie.argent = 24000.0
+	_s().ami = "Léa"
+	PanneauxReseau.repondre_achat(_s(), "garage5", 12000.0)
+	await _attendre(8)
+
+
+func _plan_compte() -> void:
+	Partie.argent = 24000.0
+	_s().prenom = "Léa"
+	var s := Societe.creer("garage5", "Atelier de la Rue Basse", 1, {"x": 18000.0, "n": 240})
+	Associes.fonder(s, "tom", "Tom", 12000.0, 8000.0)
+	Societe.op(s, 9400.0, "Voiture rendue : Peugeot 308 II", "ca")
+	Societe.op(s, -640.0, "Pièces : plaquettes, filtres", "ch")
+	Societe.fixer_salaire(s, 1000.0)
+	Associes.demander(s, {"k": "div", "x": 2000.0}, "g", "Léa")
+	(jeu.get_meta("carriere") as Carriere).c.soc["garage5"] = s
+	PanneauxCarriere.compte_garage(jeu.get_meta("carriere"), "garage5")
+	await _attendre(8)

@@ -24,6 +24,7 @@ var _en_pause := false          ## pause demandée par un panneau ouvert (Pannea
 var _pause_avant := false
 var menu_ouvert := false        ## menu Échap : à deux, le monde continue dessous
 var detournees: Variant = null   ## liste : les notifications s'y ajoutent au lieu de s'afficher (geste fait pour l'autre joueur)
+var _fermee_a := -1              ## image où la dernière fenêtre s'est fermée
 var _souris_avant := Input.MOUSE_MODE_VISIBLE
 
 
@@ -129,8 +130,10 @@ func fermer(p: Control = null) -> void:
 		_pile[-1].visible = true
 		if _pile[-1].has_method("_a_l_ouverture"):
 			_pile[-1].call("_a_l_ouverture")
-	elif DisplayServer.get_name() != "headless":
-		Input.mouse_mode = _souris_avant
+	else:
+		avaler_touches()
+		if DisplayServer.get_name() != "headless":
+			Input.mouse_mode = _souris_avant
 	panneau_ferme.emit(cible)
 
 
@@ -158,6 +161,16 @@ func panneau_actif() -> Control:
 ## Vrai quand un panneau a la main : le jeu ignore alors ses commandes (déplacement, E, F…).
 func bloque_le_jeu() -> bool:
 	return menu_ouvert or not _pile.is_empty()
+
+
+## Vrai si une touche du jeu peut agir maintenant : rien d'ouvert, et rien qui vienne d'être fermé par cette même touche.
+func touches_libres() -> bool:
+	return not bloque_le_jeu() and Engine.get_process_frames() != _fermee_a
+
+
+## La touche qui ferme une fenêtre ne fait rien d'autre dans la même image (B : fermer, mais aussi « Ma carrière » ou changer de vue).
+func avaler_touches() -> void:
+	_fermee_a = Engine.get_process_frames()
 
 
 func fermer_tout() -> void:

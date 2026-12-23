@@ -60,12 +60,18 @@ static func menu(ma: MaVoiture, message: String = "") -> Panneau:
 			b.append(["Changer la roue", func() -> void:
 				p.fermer()
 				ProcedureGuidee.lancer(ma, "roue", func() -> void: ma.reparer("crevaison")), ma.outil("roue") > 0 and ma.outil("cric") > 0])
+			if ma.outil("compresseur") > 0:
+				b.append(["Regonfler le pneu", func() -> void: refaire.call(ma.gonfler().msg)])
 		elif panne == "batterie":
 			b.append(["Démarrer aux câbles avec un passant" if ma.outil("cables") > 0 else "Un passant vous dépanne (%s)" % Partie.euros(MaVoiture.PRIX_CABLES),
 				func() -> void: refaire.call(ma.coup_de_cables().msg)])
 		p.carte(c, MaVoiture.PANNES[panne].nom, MaVoiture.PANNES[panne].txt, [], b, Color("ff8a4a"))
 	for x: Array in [["Pneus", "pneus"], ["Plaquettes", "plaq"], ["Batterie", "batt"], ["Ampoules", "ampoules"], ["Essuie-glaces", "essuie"]]:
 		_barre(c, x[0], float(m[x[1]]))
+	if ma.outil("compresseur") > 0 and panne != "crevaison":
+		var reste := float(m.get("gonfle", 0.0))
+		p.carte(c, "Pression des pneus", "Bien gonflés : ils s’usent deux fois moins vite, encore %d km." % ceili(reste) if reste > 0.0 else "Un coup de compresseur, et ils s’usent deux fois moins vite.", [],
+			[["Gonfler les pneus", func() -> void: refaire.call(ma.gonfler().msg), reste <= MaVoiture.KM_GONFLES * 0.9]])
 	p.ligne(c, "Depuis la dernière vidange (à faire tous les 15 000 km)", _milliers(m.km_huile) + " km")
 	p.carte(c, "Capot et coffre", "", [], [
 		["Fermer le capot" if ma.capot else "Ouvrir le capot", func() -> void:
@@ -191,6 +197,14 @@ static func coffre(ma: MaVoiture, message: String = "") -> Panneau:
 				if ma.ranger("piece", it.id):
 					inv.retirer(i)
 					refaire.call("Pièce rangée dans le coffre."), ma.nb_pieces() < MaVoiture.PIECES_MAX]])
+	var lieu := ma.lieu_stock()
+	if lieu != "":
+		o = p.onglet("Réserve du garage")
+		p.texte(o, "%s : prenez de quoi entretenir votre voiture." % StockAtelier.nom_lieu(lieu))
+		for id: String in ma.pieces_du_stock(lieu):
+			p.carte(o, str(Catalogues.piece(id).nom), "%d en réserve" % ma.jeu.atelier.stock.qte(lieu, id), [], [["Mettre au coffre", func() -> void:
+				if ma.prendre_au_stock(lieu, id):
+					refaire.call("Pièce prise à la réserve et rangée dans le coffre."), ma.nb_pieces() < MaVoiture.PIECES_MAX]])
 	p.bouton_pied("Fermer", p.fermer, true)
 	Interface.ouvrir(p)
 	return p

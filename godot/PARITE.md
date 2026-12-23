@@ -1,0 +1,213 @@
+# Parité avec la version web — mode « Carrière de mécanicien »
+
+Audit du 23 décembre 2026. Référence : `js/40` à `js/66` et les scénarios `tests/scenarios/10` à `56` (branche `main`, c71bbb4).
+Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a ses propres comparaisons avec le web (`tests/domaines/bureau.gd`).
+
+## Méthode
+
+1. Tous les textes que le web montre au joueur (environ 4 000) sont extraits de `js/40-66` et cherchés dans le code et les données Godot.
+   Environ 550 n'ont pas d'équivalent proche : chacun a été lu, et classé « formulation différente », « écart voulu » ou « manque ».
+2. Même recherche pour les libellés courts : boutons, points à viser, touches, titres de fenêtres.
+3. Les vérifications des scénarios web ont été lues une à une et rapprochées des tests Godot.
+4. Les doutes ont été levés en lisant le code Godot ; le premier client, le diagnostic, l'établi et les concessions, en les jouant (sonde).
+
+**Limites.** « Fait » veut dire : le code existe et un test Godot (cité) le couvre, ou je l'ai lu dans le code quand la colonne Test dit
+« code lu ». Les rendus (carrosseries, décors) n'ont pas été recomparés image par image. Un manque sans texte ni test web a pu m'échapper.
+
+États : **fait** · **partiel** · **absent** · **écart voulu** (choix du portage, à confirmer par le coordinateur s'il est noté « ? »).
+
+## Manques, du plus gênant au moins gênant
+
+### A. Gênent vraiment le joueur
+
+| # | Manque | Web | Aujourd'hui dans Godot | Domaine |
+|---|---|---|---|---|
+| A1 | Panne à diagnostiquer : aucune aide | `61`, `46` | la fiche n'affiche qu'une étape : « ▶ Rendre la voiture ». Le web montre les indices déjà relevés, les moyens de chercher, puis les étapes une fois la pièce trouvée | atelier |
+| A2 | Réparer une panne trouvée sans les gestes réels | `46`, `25-meca-pannes` | les gestes ne se branchent que sur les pièces écrites dans l'ordre ; une panne a un ordre vide, tout se fait par les boutons du panneau | atelier |
+| A3 | Une seule voiture à la fois par famille de gestes | `46` | avec deux voitures aux freins, la seconde n'a que les boutons (`Atelier._brancher_gestes`) | atelier |
+| A5 | Travail automatique continu | `55`, `39-meca-auto` | J traite d'un coup les voitures présentes, puis s'arrête ; le web enchaîne les clients qui arrivent, sous les yeux du joueur, jusqu'à un nouvel appui | atelier |
+
+### B. Se remarquent
+
+| # | Manque | Web | Aujourd'hui dans Godot | Domaine |
+|---|---|---|---|---|
+| B4 | Mains et outil visibles à la première personne | `47`, `18-meca-finition` | rien dans la main | gestes |
+| B5 | Guide : pas à pas de chaque travail, diagnostic, astuces | `50`, `21-meca-guide` | bases et fiche des travaux par niveau ; il manque les pas à pas (vidange, freins, bougies, courroie, distribution…), la méthode de diagnostic, l'occasion | atelier |
+| B6 | À deux : acheter un garage ensemble, parts, salaires et dividendes acceptés par l'autre | `52`, `57`, `56` | absent ; une seule caisse, celle de l'hôte | réseau, entreprise |
+| B7 | Inspecter et observer en visant la pièce | `46` (inspections, `buildBayNames`) | l'inspection se fait dans le panneau ; les pièces du moteur n'ont ni nom ni explication quand on les vise | gestes |
+
+### C. Mineurs
+
+| # | Manque | Web | Domaine |
+|---|---|---|---|
+| C1 | Se baisser (touche X) pour regarder sous la voiture | `47`, `34-meca-chassis` | joueur |
+| C6 | Agrandissements de la réserve visibles dans le garage | `66`, `55-meca-patron` | monde |
+| C7 | Portraits sur les CV | `60`, `60b` | carrière |
+| C8 | Ouvrir et refermer la portière passager pour le filtre d'habitacle | `44h`, `46`, `33-meca-habitacle` | gestes |
+| C9 | Entonnoir à poser et à retirer pour le remplissage | `46` | gestes |
+| C10 | Site de commande : vider le panier, +5, filtres « courantes » et « rares » | `59` | atelier |
+| C11 | Choix « voir l'étape suivante » : premiers travaux, toujours, jamais ; choix du mode classique (menus) | `46`, `16-meca-gestes`, `46-meca-zoom-plaquettes` | atelier |
+
+### Corrigés depuis l'audit
+
+| # | Manque | Correction | Test |
+|---|---|---|---|
+| B1 | Concessions : vendeur, voitures à viser ; les neuves exposées étaient une carrosserie générique | `scripts/carriere/vitrines.gd` : vrais modèles du web avec leur prix, vendeur qui salue, neuves et occasions à viser | concessions |
+| B2 | Guidage vers une concession depuis la carte | clic sur n'importe quel lieu (le web : les concessions seulement) et bouton « Concessions… » | concessions : carte |
+| B3 | Voiture préparée visible par l'ami | message « voiture » du réseau | reseau : voir marcher et conduire |
+| B8 | Enregistrement automatique toutes les 30 s | intégré avec prototype-godot | enregistrement |
+| C2 | Du stock du garage au coffre | onglet « Réserve du garage », seulement là où l'on travaille ou chez soi | ma_voiture : réserve |
+| C3 | Tuning : commander, repérer, points à viser | menu, carnet, `poste:…` | tuning_clients : commander, viser |
+| A4 | Objectif du premier client qui suit l'avancement | `scripts/carriere/premier_client.gd` : attendre, accueillir, commander, prendre, monter sur le pont, réparer, refermer, rendre | carriere : premier client |
+| C4 | L'automobiliste en panne fait signe | posture « salue » | depannage : batterie à plat |
+| C5 | Recherche dans le suivi de gestion | client, plaque, modèle, travail ou personne ; la liste suit la frappe | carriere : suivi de gestion |
+| C12 | Mode administrateur : « Outils » et gestes | bouton « Outils » (établi), « Gestes réels » ou « Tout par les boutons » ; « Finir le travail » prend les pièces et garde l'expérience entière | carriere : administrateur |
+
+## Écarts voulus
+
+| Fonction du web | Choix dans Godot |
+|---|---|
+| Outils et douilles dans un inventaire de 12 cases, touches 1 à 0, R, V, X ; à prendre à la servante (`41`, `46`, `21-meca-guide`) | **À faire (atelier)** : outils à la servante et bonne douille, avec un réglage pour les couper. Aujourd'hui l'outil et la douille sont affichés, jamais à prendre |
+| Clients posés directement sur les ponts, une seule porte (`41`, `45c`) | Les clients arrivent par la rue, on conduit leur voiture sur le pont, chaque pont a sa porte |
+| Commandes tactiles, téléphone (`40`, `11`, `54-meca-gestion-telephone`, `52-meca-virage-tactile`) | Jeu Steam : clavier, souris et manette ; interface adaptée au Steam Deck |
+| Jeu à deux par PeerJS avec un code de 6 lettres (`56`) | Adresse et code, ou invitation Steam (préparée, jamais essayée avec le vrai Steam) |
+| La première infraction amène toujours une patrouille (`62`) | Non : trop de police dès le début |
+| Diamètre de braquage calculé (`40p`) | Valeur de la fiche de chaque modèle |
+| Panne ou manque de liquide (`63b`, `58`) | Même effet, mais jamais d'immobilisation ni de réparation imposée (règle du joueur) |
+| Rendre la voiture d'un automobiliste sans l'avoir réparée (`63`) | Refusé ; on peut renoncer sans pénalité |
+| Clients de tuning seulement là où l'on travaille (`58`) | Aussi dans son garage équipé quand on s'y trouve |
+| Peinture mate « à rendre brillante » (`58`) | « Polir et contrôler la teinte » |
+| Compresseur et triangle s'achètent sans servir (`63b`) | Utiles, jamais nécessaires : pneus gonflés (usure moitié moindre 500 km), pneu crevé regonflé, gestes de roues −40 % chez soi ; triangle posé au bord de la route : pourboire +10 % et +0,4 de réputation (tests ma_voiture et depannage) |
+
+## Tableau par fichier
+
+### Monde, conduite, commandes (`40` à `40x`)
+
+| Fonction du web | Fichier js | État | Fichier Godot | Test |
+|---|---|---|---|---|
+| Lieux, rues, portes des lieux | `40`, `45b` | fait | `monde/monde.gd`, `ville.gd`, `acces_monde.gd` | monde : zones, rues dégagées |
+| Marcher, courir, monter et descendre | `40` | fait | `joueur/pieton.gd`, `jeu.gd` | conduite : descendre, remonter |
+| Se baisser | `47` | absent (C1) | — | — |
+| Horloge, nuit, dormir, réveil | `40`, `52` | fait | `noyau/partie.gd`, `entreprise/immobilier.gd` | carriere : chez soi |
+| Menu, réglages, retour à l'accueil, nouvelle partie | `40` | fait | `ui/menu.gd`, `ui/menu_principal.gd` | noyau, plateforme |
+| Enregistrement automatique | `40` | fait | `noyau/sauvegarde.gd` | enregistrement |
+| Livre des mouvements d'argent | `40` | fait | `ui/carnet.gd` | noyau : panneaux |
+| Physique, freinage, chocs, aides à la conduite | `40p`, `40e` | fait | `vehicule/physique.gd` | conduite : recette à ±5 % |
+| Boîtes et moteurs, boîte manuelle | `40m` | fait | `vehicule/` | conduite : boîte manuelle |
+| Compteurs, vues, sensation de vitesse | `40v`, `40s` | fait | `ui/compteur.gd`, `joueur/camera_jeu.gd` | conduite : ressenti, vitesse |
+| Cockpit et rétroviseur | `40c` | fait | `vehicule/habitacle.gd` | voitures : habitacle |
+| Son du moteur | `40w` | fait | `son/` | son |
+| Ambiance selon le lieu et l'heure, volumes | `40x` | fait | `son/` | son : couches, analyse du lieu |
+| Clavier, manette, réattribution des touches | `40e` | fait | `noyau/reglages.gd` | noyau, plateforme |
+| Tactile | `40` | écart voulu | — | — |
+
+### Atelier (`41`, `46` à `51b`, `55`, `59`, `61`)
+
+| Fonction du web | Fichier js | État | Fichier Godot | Test |
+|---|---|---|---|---|
+| Clients, file d'attente, patience | `41` | fait | `atelier/atelier.gd` | atelier : file d'attente |
+| Devis, facture, note, paie, réputation, expérience | `41` | fait | `atelier/regles_atelier.gd` | atelier : identiques au web |
+| Inspecter, démonter, monter par le panneau | `41` | fait | `atelier/panneaux_atelier.gd` | atelier : plaquettes par les panneaux |
+| Inventaire des pièces | `41` | fait | `atelier/inventaire_atelier.gd` | atelier |
+| Outils en main, servante, douilles | `41`, `46` | à faire (atelier, avec un réglage) | `gestes/outils_geste.gd` (affichage) | gestes : outils et douilles |
+| Valise et codes défaut | `41`, `51` | fait | `atelier/pannes/diagnostic.gd` | pannes, atelier : scénario 12 |
+| Essai sur route | `41` | fait | `atelier/pannes/` | pannes : essai conduit |
+| 35 symptômes, fausses pistes, dégâts en chaîne | `51`, `51b` | fait | `donnees/`, `atelier/pannes/` | pannes : chaque symptôme |
+| Réparer une panne avec les gestes réels | `46` | absent (A2) | — | — |
+| Étapes affichées d'un travail | `61` | partiel (A1) | `panneaux_atelier.gd` (`_fiche_ordres`) | vu en jeu |
+| Replier la liste des étapes (touche I) | `61` | absent (mineur) | — | — |
+| Gestes : vidange, roues, freins, tambours, pneus | `46` | fait | `gestes_vidange.gd`, `gestes/gestes_freins.gd` | gestes |
+| Gestes : batterie, filtres, bougies, courroies, embrayage, liaison au sol | `46`, `46u` | fait | `gestes/gestes_pieces.gd` | gestes : pièces à la suite, trois architectures |
+| Protection sous moteur | `46u` | fait | `gestes_pieces.gd` | gestes : protection |
+| Plusieurs voitures avec gestes en même temps | `46` | partiel (A3) | `atelier.gd` | code lu |
+| Portière passager, entonnoir, inspection au geste, noms des pièces | `46`, `44h` | absent (B7, C8, C9) | — | — |
+| Vue rapprochée, menu d'actions, séries « tous » | `46z`, `46m` | fait | `gestes/vue_atelier.gd` | gestes : vue, souris, manette |
+| Mains et outils visibles | `47` | absent (B4) | — | — |
+| Baladeuse | `47` | fait | `gestes_pieces.gd` | code lu |
+| Guide du mécanicien (H) | `50` | partiel (B5) | `atelier/guide_atelier.gd` | atelier : touches H et J |
+| Travail automatique d'une voiture (J) | `55` | fait | `atelier.gd` (`travail_auto`) | atelier : travail automatique |
+| Mode automatique continu | `55` | partiel (A5) | `panneaux_atelier.gd` (`auto_garage`) | code lu |
+| Étagère, ordinateur, livraisons, payeurs | `59` | fait | `atelier/stock_atelier.gd` | atelier : stock, scénario 43 |
+| Confort du site de commande | `59` | partiel (C10) | `panneaux_atelier.gd` | code lu |
+| Ferraille, occasion, remise en état | `48` | fait | `atelier/occasion_pieces.gd` | atelier : revente = web |
+
+### Voitures et décor (`44` à `45v`, `53`, `60b`)
+
+| Fonction du web | Fichier js | État | Fichier Godot | Test |
+|---|---|---|---|---|
+| 66 modèles, carrosseries, châssis, habitacle, dessous | `44`, `44b`, `44c`, `44h`, `44u`, `44v` | fait | `scripts/voitures/` | voitures |
+| Garages de la ville, équipements | `45c`, `45g` | fait | `monde/garage.gd`, `garage_amenagement.gd` | monde : garages |
+| Concessions : bâtiments, halls, parkings | `45k` | fait | `monde/concession.gd` | carriere : concessions |
+| Vendeur, voitures neuves exposées, voitures à viser | `45k` | fait | `carriere/vitrines.gd` | concessions |
+| Qualité graphique | `45p` | fait | `noyau/reglages.gd` | noyau : réglages |
+| Régions, autoroutes, péage, aires, stations | `45r` à `45rv` | fait | `scripts/regions/` | regions |
+| Carte, mini-carte, repère, itinéraire | `45rm` | fait | `scripts/carte/` | carte |
+| Guidage depuis la carte vers une concession | `45k` | fait | `carte/carte.gd` | concessions : carte |
+| Circulation, piétons, feux | `53`, `53c` | fait | `scripts/circulation/` | circulation |
+| Personnages articulés | `60b` | fait | `atelier/personnage.gd` | code lu |
+
+### Carrière, noir, entreprise (`42`, `43`, `49`, `52`, `54`, `57`, `60`, `65`, `66`)
+
+| Fonction du web | Fichier js | État | Fichier Godot | Test |
+|---|---|---|---|---|
+| Emplois, promotion, paie, rémunération comparée | `42` | fait | `carriere/carriere.gd` | carriere : postes = web |
+| Entretien d'embauche, diplômes, stages | `42` | fait | `carriere/qcm.gd` | carriere |
+| Prêts | `42` | fait | `carriere.gd` | carriere : prêts = web |
+| Tutoriel et objectifs | `42` | fait | `carriere.gd` (`tutoriel`), `premier_client.gd` | carriere : premier client |
+| Ingénieur, missions, fondation de la marque | `42` | fait | `bureau_etudes/` | bureau : missions, fondation |
+| Cumuler un emploi et son garage | `42`, `56-meca-cumul` | fait | `carriere.gd` | carriere : trente jours chez Brivio |
+| Achat, crédit, reprise, essai d'une voiture | `42d` | fait | `carriere/concessions.gd` | carriere : concession en jeu |
+| Travail au noir, voisine, contrôles, auto-entrepreneur | `43` | fait | `carriere/noir/` | carriere : noir = web |
+| Arnaques et honnêteté | `49` | fait | `carriere/arnaque.gd` | carriere : arnaques = web |
+| Logements, garages, usines : achat, location, revente | `52` | fait | `entreprise/immobilier.gd` | carriere : immobilier = web |
+| Achat à deux | `52` | absent (B6) | — | — |
+| Intérieurs des logements et des usines | `52a`, `52u` | fait | `entreprise/logements.gd`, `usines.gd` | carriere : intérieurs, usines |
+| Société, salaire, dividendes, impôt | `57` | fait | `carriere/societe.gd` | carriere : société = web |
+| Décisions de la société à deux | `57` | absent (B6) | — | — |
+| Annonces, CV, entretiens, équipe | `60` | fait | `carriere/employes.gd`, `entretien.gd` | carriere : employés |
+| Portraits sur les CV | `60` | absent (C7) | — | — |
+| Tableau de bord, registre, rentabilité | `65` | fait | `carriere/gestion.gd` | carriere : suivi = web |
+| Recherche dans le registre | `65` | fait | `carriere/panneaux_gestion.gd` | carriere : suivi de gestion |
+| Prix, affluence, travaux acceptés, contrat de flotte | `66` | fait | `carriere/patron.gd` | carriere : réglages = web |
+| Réserve agrandie visible | `66` | partiel (C6) | `patron.gd` (places seulement) | code lu |
+| Mode administrateur | `54` | fait | `entreprise/admin.gd` | carriere : administrateur |
+
+### Ma voiture, dépannage, tuning, police, à deux (`56`, `58`, `62` à `64`)
+
+| Fonction du web | Fichier js | État | Fichier Godot | Test |
+|---|---|---|---|---|
+| Niveaux, usure, pannes, réparations dans la rue, coffre | `63b` | fait | `scripts/ma_voiture/` | ma_voiture |
+| Prendre au stock du garage vers le coffre | `63b` | fait | `ma_voiture/ma_voiture.gd` | ma_voiture : réserve |
+| Automobilistes en panne, remorquage, dépanneuse | `63` | fait | `ma_voiture/depannage.gd` | depannage |
+| Conducteur qui fait signe | `63` | fait | `ma_voiture/depannage.gd` | depannage |
+| Tuning : pièces, prix, conduite, aperçu, banc | `58` | fait | `scripts/tuning/` | tuning : identique au web |
+| Clients de tuning, emplois, pannes, révision | `58` | fait | `tuning/clients_tuning.gd` | tuning_clients : valeurs du web |
+| Commander, repérer, points à viser | `58` | fait | `tuning/menu_tuning.gd`, `clients_tuning.gd` | tuning_clients |
+| Conformité et contrôle technique | `58`, `62` | fait | `tuning/tuning.gd` | tuning, police |
+| Patrouilles, contrôles, poursuites, radars, amendes, permis | `62`, `62i`, `62n`, `62v` | fait | `scripts/police/` | police |
+| Rejoindre, se voir, messages, dormir à deux | `56` | fait | `scripts/reseau/` | reseau |
+| Travailler à deux sur les voitures, chacun sa paie | `56` | fait | `reseau/atelier_a_deux.gd` | reseau : atelier à deux |
+| Voiture préparée de l'ami | `56`, `58` | fait | `reseau/presence_ami.gd` | reseau |
+| Enchaînement des modules | `64` | sans objet | `modules/` | — |
+
+## Scénarios web et leur équivalent
+
+| Scénarios | Équivalent Godot |
+|---|---|
+| 10, 35, 36, 40-routes-libres, 50-regions, 52-monde | monde, regions, carte |
+| 12, 19, 39, 43-stock | atelier (le mode continu de 39 manque : A5) |
+| 13, 14, 20, 26, 30, 37, 38, 42, 45-employes, 50-concession, 54-gestion, 55, 56 | carriere, concessions |
+| 15, 28, 32, 33, 34-chassis, 35-baie, 43-formes, 44-textures, 46-lissage, 52-studio | voitures (se baisser : C1 ; portière passager : C8) |
+| 16, 22, 23, 24, 34-boites, 34-roue-deposee, 40-ecrous, 46-zoom* | gestes (mauvais outil : à faire, atelier) |
+| 18, 21 | mains et outils : B4 ; guide : B5 ; touches d'inventaire : à faire, atelier |
+| 25, 47-niveaux-plan | pannes (étapes et gestes après diagnostic : A1, A2) |
+| 27, 46-voitures-ville | circulation |
+| 40-blocages | atelier et gestes ; annonce de la valise à acheter à la première panne : non retrouvée |
+| 41 | reseau (achat à deux, société à deux : B6) |
+| 43-tuning, 44-tuning-atelier | tuning, tuning_clients, reseau |
+| 47-physique, 48, 50-aides, 52-chocs, 52-performances | conduite |
+| 50-depannage | depannage, ma_voiture |
+| 51 | police |
+| 54-ambiance | son |
+| 11, 54-gestion-telephone, 52-virage-tactile | écart voulu (tactile) |
+| 17, 28, 29, 52-rendu-moderne | rendu et performances : tests propres à Godot (monde, circulation, regions) |

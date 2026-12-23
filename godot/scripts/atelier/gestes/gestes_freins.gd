@@ -659,10 +659,12 @@ func _ajouter(nom: String, noeud: Node3D, decalage: Vector3, libelle: Callable, 
 	it.raison = raison
 	it.rayon = rayon
 	it.son = son
-	# durée de maintien propre à l'état (js/46 : hold), réglée à chaque visée
-	if maintien is Callable:
+	# durée de maintien propre à l'état (js/46 : hold), réglée à chaque visée ; écrous, roues et pneus vont plus vite au compresseur
+	var roue := nom.get_slice(":", 0) in ["ecrou", "roue", "pneu"]
+	if maintien is Callable or roue:
 		it.maintien = 0.6
-		var m: Callable = maintien
+		var m := func() -> float:
+			return (float(maintien.call()) if maintien is Callable else float(maintien)) * (atelier.facteur_roues(ordre) if roue else 1.0)
 		var vis_avant: Callable = it.visible
 		it.visible = func() -> bool:
 			it.maintien = float(m.call())

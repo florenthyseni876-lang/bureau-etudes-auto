@@ -14,6 +14,8 @@ const PART_CHEZ_PATRON := "meca"    ## hôte patron : l'invité est payé comme 
 var moi := ""                       ## identifiant de cette partie, tiré au hasard : l'hôte y rattache ce qu'il doit
 var dues := {}
 var recues: Array = []
+var engages: Array = []             ## invité : apports versés à un hôte (AssociesADeux) [{id, x, autre, garage, hote, poste, fait}] ; fait : garage acheté
+var traites := {}                   ## hôte : apports déjà jugés, identifiant → "" (acheté) ou raison du refus
 
 
 static func identifiant() -> String:
@@ -21,13 +23,15 @@ static func identifiant() -> String:
 
 
 func ecrire() -> Dictionary:
-	return {"moi": moi, "dues": dues.duplicate(true), "recues": recues.duplicate()}
+	return {"moi": moi, "dues": dues.duplicate(true), "recues": recues.duplicate(), "engages": engages.duplicate(true), "traites": traites.duplicate()}
 
 
 func lire(d: Dictionary) -> void:
 	moi = str(d.get("moi", ""))
 	dues = (d.get("dues", {}) as Dictionary).duplicate(true)
 	recues = (d.get("recues", []) as Array).duplicate()
+	engages = (d.get("engages", []) as Array).duplicate(true)
+	traites = (d.get("traites", {}) as Dictionary).duplicate()
 
 
 ## Hôte : ce qui revient à l'invité pour une voiture qu'il a rendue. Salarié : la paie du poste, comme pour l'hôte. Patron : la
@@ -43,7 +47,10 @@ func devoir(joueur: String, x: float, motif: String) -> void:
 		return
 	if not dues.has(joueur):
 		dues[joueur] = []
-	(dues[joueur] as Array).append({"id": identifiant(), "x": ReglesAtelier.r2(x), "motif": MessagesReseau.sans_controle(motif).left(120)})
+	while x >= 0.01:                    # une grosse somme part en plusieurs paies : chacune tient dans la borne du message
+		var y := ReglesAtelier.r2(minf(x, MAXIMUM))
+		(dues[joueur] as Array).append({"id": identifiant(), "x": y, "motif": MessagesReseau.sans_controle(motif).left(120)})
+		x = ReglesAtelier.r2(x - y)
 
 
 func a_verser(joueur: String) -> Array:

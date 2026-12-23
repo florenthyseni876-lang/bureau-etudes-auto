@@ -3,12 +3,15 @@ extends Node3D
 ## Une personne à pied : corps articulé (scripts/personnages), visage, vêtements. Elle marche le long d'une suite de points, les pieds
 ## posés au sol, puis attend en se tournant vers un point : elle respire, change d'appui, regarde autour d'elle, cligne des yeux.
 ## Postures : `pose` = "idle", "capot" (penché sous le capot), "roue" (genou à terre), "dessous" (bras levés sous la voiture),
-## "clavier" (mains sur le comptoir), "assis", "parle" (assis, avec les mains), "discute" (debout), "menace" (poing levé).
+## "clavier" (mains sur le comptoir), "assis", "parle" (assis, avec les mains), "discute" (debout), "menace" (poing levé),
+## "salue" (fait signe d'un bras).
 
 signal arrive
 
 const VITESSE := 1.3
 const LOIN := 12.0             ## au-delà : maillage simple, visage et doigts absents
+const PORTEES := [3.5, 7.0, LOIN, LOIN]     ## la même distance, selon la qualité graphique (Reglages.qualite)
+const RECOUVREMENT := 0.05      ## m
 const CUISSE := 0.4302           ## longueurs et inclinaisons au repos des deux os de la jambe (CorpsPersonnage.REPOS)
 const TIBIA := 0.4157
 const INCL_CUISSE := -0.0279
@@ -31,6 +34,8 @@ var tenue := ""
 var _os: Skeleton3D
 var _pres: MeshInstance3D
 var _loin: MeshInstance3D
+var _ombre: MeshInstance3D       ## de près, l'ombre est celle du maillage simple : le détail n'y compte que pour la carte graphique
+var _portee := 0.0
 var _t := 0.0
 var _phase := 0.0
 var _marche := 0.0              ## 0 à l'arrêt … 1 en marche
@@ -67,14 +72,14 @@ func habiller(ap: Dictionary, p_tenue := "ville") -> void:
 		add_child(_os)
 		_pres = MeshInstance3D.new()
 		_loin = MeshInstance3D.new()
-		for m: MeshInstance3D in [_pres, _loin]:
+		_ombre = MeshInstance3D.new()
+		_pres.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_ombre.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		for m: MeshInstance3D in [_pres, _loin, _ombre]:
 			_os.add_child(m)
 			m.skin = CorpsPersonnage.peau(_os)
 			m.skeleton = NodePath("..")
-		_pres.visibility_range_end = LOIN
-		_pres.visibility_range_end_margin = 0.6
-		_loin.visibility_range_begin = LOIN
-		_loin.visibility_range_begin_margin = 0.6
+		_regler_portee()
 		_p.resize(NB)
 		_but.resize(NB)
 		for k: String in CorpsPersonnage.REPOS:
@@ -95,6 +100,7 @@ func habiller(ap: Dictionary, p_tenue := "ville") -> void:
 		_tache = WorkerThreadPool.add_task(_batir.bind(_variante), true, "Personnage")
 	_pres.material_override = mat
 	_loin.material_override = mat
+	_ombre.material_override = mat
 	_graine = float(int(ap.get("seed", 0)) % 1000) * 0.137
 	_t = _graine
 	_phase = fmod(_graine, 1.0)        # deux personnes ne marchent pas au même pas
@@ -123,7 +129,20 @@ static func _batir(v: Dictionary) -> void:
 func _poser_corps() -> void:
 	_pres.mesh = CorpsPersonnage.maillage(_variante, true)
 	_loin.mesh = CorpsPersonnage.maillage(_variante, false)
+	_ombre.mesh = _loin.mesh
 	_os.visible = true
+
+
+## Distance du passage au maillage simple, selon la qualité graphique. Les deux portées se recouvrent un peu, sans marge : avec une
+## marge (hystérésis), une personne qui paraît juste à cette distance n'a encore aucun des deux corps et reste invisible.
+func _regler_portee() -> void:
+	var d: float = PORTEES[clampi(Reglages.qualite, 0, PORTEES.size() - 1)]
+	if d == _portee:
+		return
+	_portee = d
+	for m: MeshInstance3D in [_pres, _ombre]:
+		m.visibility_range_end = d + RECOUVREMENT
+	_loin.visibility_range_begin = d - RECOUVREMENT
 
 
 ## Attend la fin du corps s'il est en train d'être bâti.
@@ -160,7 +179,7 @@ func _process(delta: float) -> void:
 	elif chemin.is_empty():
 		var d := regard - global_position
 		if d.length() > 0.1:
-			rotation.y = lerp_angle(rotation.y, atan2(d.x, d.z), minf(1.0, delta * 4.0))
+			global_rotation.y = lerp_angle(global_rotation.y, atan2(d.x, d.z), minf(1.0, delta * 4.0))
 	else:
 		var cible := chemin[0]
 		var d := cible - global_position
@@ -173,7 +192,7 @@ func _process(delta: float) -> void:
 				arrive.emit()
 		else:
 			global_position += d.normalized() * pas_m
-			rotation.y = lerp_angle(rotation.y, atan2(d.x, d.z), minf(1.0, delta * 8.0))
+			global_rotation.y = lerp_angle(global_rotation.y, atan2(d.x, d.z), minf(1.0, delta * 8.0))
 		_v = VITESSE
 	if _os == null:
 		return
@@ -190,7 +209,8 @@ func _process(delta: float) -> void:
 		_retard = 0.0
 		return
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	_de_pres = cam == null or cam.global_position.distance_squared_to(global_position) < (LOIN + 1.0) * (LOIN + 1.0)
+	_regler_portee()
+	_de_pres = cam == null or cam.global_position.distance_squared_to(global_position) < (_portee + 1.0) * (_portee + 1.0)
 	_animer(_retard)
 	_retard = 0.0
 
@@ -250,6 +270,10 @@ func _viser() -> void:
 		"discute":
 			_attente()
 			_gestes_de_parole(false)
+		"salue":
+			_attente()
+			_bras_de(BRAS_G, 0.05, 0.035, 0.0, -0.18, 0.0, 0.25)
+			_bras_de(BRAS_D, -2.7, 0.2 + 0.3 * sin(_t * 7.0), 0.0, -0.35, 0.0, 0.05)
 		"menace":
 			_attente()
 			_poser([THORAX, 0.1])
@@ -286,6 +310,11 @@ func _palier(x: float) -> float:
 	var a := sin(i * 127.1 + 3.0)
 	var b := sin((i + 1.0) * 127.1 + 3.0)
 	return lerpf(a, b, smoothstep(0.75, 1.0, x - i)) * 0.9
+
+
+## Un bras levé, l'autre au repos : la personne fait vraiment signe.
+func fait_signe() -> bool:
+	return pose == "salue" and _p[BRAS_D] < -2.0 and _p[BRAS_G] > -0.5
 
 
 func _gestes_de_parole(assis: bool) -> void:

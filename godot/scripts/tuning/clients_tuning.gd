@@ -35,6 +35,8 @@ func _ready() -> void:
 	_rng.randomize()
 	Partie.evenement.connect(_sur_evenement)
 	jeu.atelier.textes_fiche.append(texte_fiche)
+	for z: String in Tuning.TAUX:
+		postes.call_deferred(z)
 
 
 func _exit_tree() -> void:
@@ -83,11 +85,39 @@ func postes(zone: String) -> Array:
 		if l.is_empty():
 			return []
 		_postes[k] = l
+		_viser_postes(zone, l)
 	return _postes[k]
 
 
 func oublier_postes() -> void:
 	_postes.clear()
+	for z: String in jeu.atelier.garages:
+		jeu.interactions.retirer_par_nom("poste:%s:" % z)
+	for n in find_children("Poste_*", "Node3D", false, false):
+		n.queue_free()
+
+
+## Sans voiture de client, le banc mesure votre voiture et les autres postes servent à la modifier (js/58 regSpots).
+func _viser_postes(zone: String, l: Array) -> void:
+	jeu.interactions.retirer_par_nom("poste:%s:" % zone)
+	for k in l.size():
+		var p: Dictionary = l[k]
+		var n := Node3D.new()
+		n.name = "Poste_%s_%d" % [zone, k]
+		add_child(n)
+		n.global_position = p.point
+		var banc: bool = p.genre == "banc"
+		var i := Interactif.creer("poste:%s:%d" % [zone, k], n, "Banc de puissance · mesurer ma voiture" if banc else "Poste de préparation · modifier ma voiture", func() -> void:
+			var non := t.absente(zone)
+			if non != "":
+				Interface.notifier(non, "attention")
+			elif banc:
+				PanneauxTuning.banc(t)
+			else:
+				PanneauxTuning.menu(t, zone))
+		i.visible = func() -> bool: return not de_zone(zone).any(func(o: Dictionary) -> bool: return int(o.slot) == k and o.status == "wip")
+		i.rayon = 0.5
+		jeu.interactions.ajouter(i)
 
 
 ## Qui paie les pièces ici : le compte de votre garage, l'employeur, ou personne.
@@ -457,7 +487,7 @@ func _garee(o: Dictionary) -> void:
 	var v: Voiture = s.voiture
 	var cote := v.global_transform.basis.x
 	var cl := Personnage.new()
-	cl.construire(Color.from_hsv(_rng.randf(), 0.45, 0.55), Color(0.15, 0.17, 0.22))
+	cl.habiller(ApparencePersonnage.de_client(str(o.client), str(o.id)))      # la même personne après une sauvegarde
 	add_child(cl)
 	cl.global_position = v.global_position + cote * 1.5
 	cl.global_position.y = 0.0

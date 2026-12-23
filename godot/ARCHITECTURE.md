@@ -94,6 +94,12 @@ Ordre de chargement : Reglages, Interface, Partie, Sauvegarde, Catalogues.
   `Partie.invite` : ni horloge, ni dépense, ni sauvegarde chez l'invité ; sa partie est sur le disque et revient au départ.
 - `PaiesADeux` : la paie d'une voiture va à qui l'a rendue ; dette notée dans la sauvegarde de l'hôte, reçu de l'invité, identifiant
   par paie : ni perdue ni doublée par une coupure (section « reseau » de la sauvegarde).
+- Garage acheté à deux : règles dans `Associes` (carriere/), échanges dans `AssociesADeux`. L'apport de l'invité est d'abord mis de côté
+  dans SA partie (`engages`), l'hôte achète, note l'identifiant et enregistre (`traites`), puis répond ; redemander donne la même réponse.
+  Une fois le garage acheté, l'invité garde la trace de son apport (`fait`) et redemande à chaque rencontre : si l'hôte a repris une
+  partie d'avant l'achat ou recommencé (reconnu par `Reglages.poste`), l'apport est rendu, une fois ; revendu, la trace s'efface.
+  Ce qui revient à l'associé passe par `PaiesADeux` (événement « carriere:associe_paye »), même en son absence.
+- Responsable d'une voiture : `ordre.resp`, `Atelier.prendre_en_charge / a_ami / mes_ordres / etiquette`.
 - `SommeilADeux` : passer une nuit = `PanneauxImmo.coucher(car, faire)`, jamais `Immobilier.dormir` directement depuis un panneau.
 - Voiture de l'hôte (`Atelier.a_moi`) : l'invité peut aider, avec les pièces et les outils de l'hôte ; chez lui l'ordre porte
   `noir.ext = "ami"`. La rendre est refusé : aucun paiement possible. Essai sur route de l'invité : second `EssaiRoute` chez l'hôte.
@@ -278,7 +284,8 @@ Clients, salariés, candidats, conducteurs, contrôleur, voisine, ingénieur, au
   (`corps_pret()` pour attendre).
 - `pose` : idle, capot, roue, dessous, clavier, assis, parle, discute, menace ; `humeur` (−1 … 1), `parle`, `bras_tendus`, `yeux()`.
 - `CorpsPersonnage` : un squelette, deux maillages d'une surface par variante (partagés) ; couleurs dans le matériau, morphologie dans
-  l'échelle des os « v_… ». De près : visage, doigts, boutons (15 000 triangles) ; au-delà de `Personnage.LOIN` (12 m) : 2 200 au plus.
+  l'échelle des os « v_… ». De près : visage, doigts, boutons (15 000 triangles) ; au-delà de `Personnage.PORTEES`
+  (3,5 m en qualité basse, 7 m en moyenne, 12 m sinon) : 2 200 au plus. L'ombre est toujours celle du maillage simple.
 - Coût par personne, ombres comprises : 3 appels de dessin à 5 m (30 avant), 1,8 à 25 m (24 avant) ; animation 15 à 30 µs, une image
   sur trois au loin. Les passants de la ville gardent `MaillagePieton` (MultiMesh).
 

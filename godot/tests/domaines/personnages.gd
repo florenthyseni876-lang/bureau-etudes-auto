@@ -7,7 +7,7 @@ func tests() -> Array:
 		["Apparence : la même personne revient identique, deux personnes diffèrent", _test_apparence],
 		["Corps : toutes les variantes, normales et poids corrects, budget de triangles", _test_corps],
 		["Marche : le pied posé ne glisse pas, l'arrivée est signalée, pieds au sol dans chaque posture", _test_marche],
-		["Un appel de dessin par personne, visage seulement de près", _test_finesse],
+		["Un appel de dessin par personne, visage seulement de près, jamais sans corps ; portée selon la qualité, ombre simple", _test_finesse],
 		["Client de l'atelier : même visage après une sauvegarde", _test_client],
 		["Temps : création et animation", _test_temps, MESURE],
 	]
@@ -119,7 +119,20 @@ func _test_finesse() -> Array:
 	var surfaces := 0
 	for m: MeshInstance3D in p.find_children("*", "MeshInstance3D", true, false):
 		surfaces += m.mesh.get_surface_count()
-	var bornes := is_equal_approx(p._pres.visibility_range_end, p._loin.visibility_range_begin) and p._pres.visibility_range_end <= 12.0
+	var qualite := Reglages.qualite
+	var portees := []
+	var bornes := true
+	for q in 4:
+		Reglages.qualite = q
+		p._process(0.016)
+		portees.append(p._portee)
+		# à toute distance, au moins un des deux corps est montré (le recouvrement dépasse l'écart entre leurs centres)
+		bornes = bornes and p._pres.visibility_range_end - p._loin.visibility_range_begin >= 0.05 and p._pres.visibility_range_end_margin == 0.0 and p._loin.visibility_range_begin_margin == 0.0
+	Reglages.qualite = qualite
+	p._process(0.016)
+	bornes = bornes and portees[0] < portees[1] and portees[1] < portees[2] and portees[2] <= 12.0
+	var ombre := p._pres.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF and p._ombre.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY and p._ombre.mesh == p._loin.mesh \
+		and p._ombre.visibility_range_end == p._pres.visibility_range_end
 	var cam := jeu.get_viewport().get_camera_3d()
 	p.global_position = cam.global_position + Vector3(30, 0, 0)
 	p._process(0.016)
@@ -129,7 +142,7 @@ func _test_finesse() -> Array:
 	var loin := p._de_pres
 	var avance := p._t - t0
 	p.queue_free()
-	return [surfaces == 2 and bornes and not loin and absf(avance - 0.144) < 0.02, "2 maillages d'une surface, jamais ensemble : passage à %.0f m ; au loin 1 image animée sur 3, %.3f s rattrapées sur 0,144" % [p._pres.visibility_range_end, avance]]
+	return [surfaces == 3 and bornes and ombre and not loin and absf(avance - 0.144) < 0.02, "un maillage de près, un au loin, qui sert aussi d'ombre ; passage à %s m selon la qualité ; au loin 1 image animée sur 3, %.3f s rattrapées sur 0,144" % [portees, avance]]
 
 
 func _test_client() -> Array:

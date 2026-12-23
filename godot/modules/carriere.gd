@@ -96,7 +96,7 @@ func _exit_tree() -> void:
 
 
 func _process(_delta: float) -> void:
-	if Interface.bloque_le_jeu() or jeu.mode != "pieton" or get_tree().paused:
+	if not Interface.touches_libres() or jeu.mode != "pieton" or get_tree().paused:
 		return
 	# C à pied : « Ma carrière » (action « carriere », contexte à pied ; au volant, C change de vue)
 	if Input.is_action_just_pressed("carriere"):
