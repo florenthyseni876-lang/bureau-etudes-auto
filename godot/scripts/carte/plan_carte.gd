@@ -284,6 +284,8 @@ func _draw() -> void:
 		draw_rect(Rect2(b.x, b.y - 2.0, 2.0, 9.0), Color.WHITE)
 		draw_rect(Rect2(b.x + l - 2.0, b.y - 2.0, 2.0, 9.0), Color.WHITE)
 		_texte("%d m" % metres, Vector2(b.x + l * 0.5, b.y - 8.0), 12, Color.WHITE, Color(0, 0, 0, 0))
+	if interactif and has_focus() and Reglages.manette_active:
+		_mire()
 
 
 func _rect_pointille(r: Rect2, c: Color, ep: float) -> void:

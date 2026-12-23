@@ -45,6 +45,7 @@ static func ouvrir(p_car: Carriere, projet: EntrepriseBE = null) -> EcranConcept
 	if p.e.vehicule == null:
 		p.e.calculer()
 	p._cote()
+	p.zone_aide()
 	p._verrouiller()
 	p._onglets.current_tab = 0 if p.e.libre else int(p.e.G.wiz.max)
 	Interface.ouvrir(p)
@@ -78,7 +79,7 @@ func _cote() -> void:
 	_vue3d = Vue3dBE.new()
 	_vue3d.custom_minimum_size = Vector2(380, 240)
 	d.add_child(_vue3d)
-	_vue_moteur = VueMoteurBE.new(150.0, false)
+	_vue_moteur = VueMoteurBE.new(100.0, false)      # au moins ; elle prend la place libre (1280 × 800 : tout juste)
 	_vue_moteur.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	d.add_child(_vue_moteur)
 	_courbes = GrapheBE.courbes([], "tr/min", 118.0)
@@ -144,12 +145,6 @@ func _titre() -> void:
 	_lbl_titre.text = ("Mission : %s" % car.c.mission.titre) if _mission() else (("Bureau d'études libre : « %s »" if e.libre else "Conception de « %s »") % e.S.name)
 
 
-func _exit_tree() -> void:
-	super()
-	if e.libre:
-		(e as LibreBE).enregistrer()
-
-
 func _verrouiller() -> void:
 	for i in pages.size():
 		_onglets.set_tab_disabled(i, i > int(e.G.wiz.max))
@@ -188,6 +183,7 @@ func _valider() -> void:
 # ═══════════ Mises à jour ═══════════
 
 func _process(delta: float) -> void:
+	super(delta)
 	if _attente >= 0.0:
 		_attente -= delta
 		if _attente < 0.0:

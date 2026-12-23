@@ -13,6 +13,7 @@ var car: Carriere
 var e: EntrepriseBE
 var pages: Array = []             ## [[nom, Callable(conteneur)]…]
 var _a_remplir := {}
+var _aide: Label                  ## zone fixe : explication de l'élément sélectionné ou survolé
 
 
 func _preparer(p_car: Carriere, p_titre: String, l_pages: Array, projet: EntrepriseBE = null) -> void:
@@ -25,6 +26,48 @@ func _preparer(p_car: Carriere, p_titre: String, l_pages: Array, projet: Entrepr
 	for x: Array in pages:
 		onglet(x[0])
 	_onglets.tab_changed.connect(func(i: int) -> void: remplir(i))
+	if e.a_part():                 # partie à part : enregistrée ici, le module « enregistrement » ne suit que celle du mécanicien
+		var m := Timer.new()
+		m.wait_time = 30.0
+		m.autostart = true
+		m.timeout.connect(e.enregistrer)
+		add_child(m)
+
+
+## Explications lisibles sans souris : le texte d'aide (`tooltip_text`) de l'élément sélectionné à la manette ou au clavier, ou survolé,
+## s'affiche au-dessus du pied. Un élément sans texte montre celui du réglage qui le contient. `lignes` : hauteur gardée.
+func zone_aide(lignes := 2) -> void:
+	_aide = Label.new()
+	_aide.name = "Aide"
+	_aide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_aide.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_aide.max_lines_visible = lignes
+	_aide.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_aide.add_theme_font_size_override("font_size", 15)
+	_aide.add_theme_color_override("font_color", Color(0.98, 0.86, 0.6))
+	_aide.custom_minimum_size.y = 21.0 * lignes
+	_pied.add_sibling(_aide)
+	_pied.get_parent().move_child(_aide, _pied.get_index())
+
+
+func _process(delta: float) -> void:
+	super(delta)
+	if _aide and is_visible_in_tree():
+		var c := get_viewport().gui_get_focus_owner()
+		if not Reglages.manette_active:
+			var s := get_viewport().gui_get_hovered_control()
+			if aide_de(s) != "":
+				c = s
+		_aide.text = aide_de(c)
+
+
+## Texte d'aide d'un élément, ou du premier parent qui en a un.
+func aide_de(c: Node) -> String:
+	while c and c != self and is_ancestor_of(c):
+		if c is Control and (c as Control).tooltip_text != "":
+			return (c as Control).tooltip_text
+		c = c.get_parent()
+	return ""
 
 
 ## L'écran couvre la ville : l'heure, l'argent et le compteur sont cachés. Les écrans s'empilent (siège, conception,
@@ -37,6 +80,8 @@ func _a_l_ouverture() -> void:
 
 func _exit_tree() -> void:
 	super()
+	if e and not e.G.is_empty():
+		e.enregistrer()
 	var autres := get_tree().get_nodes_in_group("ecran_be").filter(func(x: Node) -> bool: return x != self and not x.is_queued_for_deletion())
 	if autres.is_empty():
 		_ville(true)
