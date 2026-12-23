@@ -16,6 +16,7 @@ func tests() -> Array:
 		["Mode libre et Centre technique : embauche, mission, projet refusé puis validé, promotion, sauvegarde", _test_mode_libre],
 		["Quarante ans d'entreprise : aucune valeur infinie ou indéfinie (scénario web 06)", _test_quarante_ans],
 		["Quatre temps : pression, température, flamme et explications de 24 moteurs = web ; page du banc", _test_cycle],
+		["Montage du moteur : étapes de 14 moteurs = web ; montage complet par l'ingénieur, puis par le joueur (scénario web 07)", _test_montage],
 		["Vingt ans d'entreprise, retour en ville sans perte, sauvegarde et chargement par le fichier de partie", _test_vingt_ans],
 	]
 
@@ -922,3 +923,142 @@ func _test_cycle() -> Array:
 		Interface.fermer_tout()
 		await _images(2)
 	return [ecarts.is_empty(), "%d moteurs dont %d rotatifs, %d écart(s) %s" % [(ref.cas as Array).size(), rotatifs, ecarts.size(), "\n   ".join(ecarts.slice(0, 6))]]
+
+
+## Étapes regroupées par rang : pièces triées, consigne, outil, vis et couple.
+static func _par_rang(l: Array) -> Dictionary:
+	var r := {}
+	for e: Dictionary in l:
+		var k := "%.1f" % float(e.rang)
+		var x: Dictionary = r.get_or_add(k, {"pieces": [], "consigne": e.consigne, "outil": e.outil, "vis": 0.0, "couple": e.couple})
+		(x.pieces as Array).append_array(e.pieces)
+		(x.pieces as Array).sort()
+		x.vis += float(e.vis)
+	return r
+
+
+## Place le regard du joueur sur un point du hall.
+static func _regarder_vers(a: AtelierMontageBE, p: Vector3) -> void:
+	var d := p - a.pos
+	a.lacet = atan2(-d.x, -d.z)
+	a.tangage = atan2(d.y, Vector2(d.x, d.z).length())
+	a.avancer(0.0)
+
+
+func _test_montage() -> Array:
+	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/bureau_montage_references.json"))
+	var err: Array[String] = []
+	var etapes := 0
+	for i in (ref.cas as Array).size():
+		var c: Dictionary = ref.cas[i]
+		var a := AtelierMontageBE.new(MoteurBE.new(OutilsBE.conception(c.S)), "Essai")
+		var l := a.regles.etapes.map(func(e: Dictionary) -> Dictionary:
+			return {"rang": e.rang, "pieces": (e.pieces as Array).map(func(p: int) -> String: return a.regles.noms[p]), "consigne": e.consigne, "outil": e.outil, "vis": e.vis, "couple": e.couple})
+		etapes += l.size()
+		# dans un même rang, l'ordre des pièces est libre : on compare rang par rang
+		var ra := _par_rang(l)
+		var rb := _par_rang(c.etapes)
+		if str(c.S.config).begins_with("R"):      # deux capteurs de plus que le web, voulus (voir _test_moteur_3d)
+			ra["22.0"].pieces = (ra["22.0"].pieces as Array).filter(func(x: String) -> bool: return x != "Capteur de position papillon" and x != "Débitmètre d'air")
+		var x := _different(ra, rb) if ra.keys() == rb.keys() else "rangs %s / %s" % [ra.keys(), rb.keys()]
+		if x != "":
+			err.append("moteur %d %s" % [i, x])
+		a.free()
+	var car: Carriere = jeu.get_meta("carriere")
+	Interface.fermer_tout()
+	# l'ingénieur, du bloc nu au premier démarrage
+	var e := LibreBE.new({})
+	var p := EcranMontage.ouvrir(car, e, "Essai")
+	await _images(2)
+	p.atelier.vitesse = 4.0
+	var t := 0.0
+	while not p.atelier.regles.fini() and t < 400.0:
+		p.atelier.avancer(0.05)
+		t += 0.05
+	await _images(2)
+	if not p.atelier.regles.fini() or not p._titre.text.begins_with("Premier démarrage"):
+		err.append("ingénieur : arrêté à l'étape %d sur %d" % [p.atelier.regles.etape, p.atelier.regles.etapes.size()])
+	Interface.fermer_tout()
+	await _images(2)
+	# le joueur : par les mêmes gestes que lui (viser, agir), avec une pièce trop tôt et une vis dans le désordre
+	p = EcranMontage.ouvrir(car, e, "Essai")
+	await _images(3)
+	p.appuyer("Prendre la place de l'ingénieur")
+	var a := p.atelier
+	var r := a.regles
+	var garde := 0
+	var tot := false
+	var desordre := false
+	while not r.fini() and garde < 200:
+		garde += 1
+		var n := r.etape
+		var i: int = r.etapes[n].pieces[0]
+		if not r.inventaire.has(n):
+			if not tot and n == 1:
+				tot = true
+				a.pos = a.centre(r.etapes[3].pieces[0]) + Vector3(0, 0.5, 0.6)
+				_regarder_vers(a, a.centre(r.etapes[3].pieces[0]))
+				a.utiliser()
+				a.pos = Vector3(0, 1.65, 1.5)
+				_regarder_vers(a, Vector3(0, 1.08, 0))
+				a.utiliser()
+				if r.erreurs != 1.0 or not p._message.text.begins_with("Pas encore"):
+					err.append("pièce posée trop tôt acceptée : « %s »" % p._message.text)
+			var c := a.centre(i)
+			a.pos = c + Vector3(-signf(c.x) * 0.9 if absf(c.x) > 1.9 else 0.0, 0.75, 0.0 if absf(c.x) > 1.9 else 1.0)
+			_regarder_vers(a, c)
+			a.utiliser()
+			if not r.inventaire.has(n):
+				err.append("« %s » non saisie (visée : %s)" % [r.nom_etape(n), a.legende()])
+				break
+			a.choisir(r.inventaire.find(n))
+		a.pos = Vector3(0, 1.65, 1.6)
+		_regarder_vers(a, a._fantome.position)
+		a.utiliser()
+		for k in 12:
+			a.avancer(0.05)
+		while r.serrage:
+			var k := r.vis_posees
+			if not desordre and k == 0:
+				desordre = true
+				var avant := r.erreurs
+				_regarder_vers(a, a._vis[3].pos)
+				a.utiliser()
+				if r.erreurs != avant + 1.0 or r.vis_posees != 0:
+					err.append("vis dans le désordre acceptée")
+			_regarder_vers(a, a._vis[k].pos)
+			a.utiliser()
+			if r.serrage and r.vis_posees == k:
+				err.append("vis %d de « %s » non serrée" % [k + 1, r.nom_etape(n)])
+				break
+		if r.etape == n:
+			err.append("« %s » non montée : « %s »" % [r.nom_etape(n), p._message.text])
+			break
+	await _images(2)
+	# touches : E agit, Échap rend la main sans fermer l'atelier
+	var q := EcranMontage.ouvrir(car, e, "Touches")
+	await _images(2)
+	q.appuyer("Prendre la place de l'ingénieur")
+	var c0 := q.atelier.centre(q.atelier.regles.etapes[0].pieces[0])
+	q.atelier.pos = c0 + Vector3(-signf(c0.x) * 0.9, 0.75, 0)
+	_regarder_vers(q.atelier, c0)
+	for touche: Key in [KEY_E, KEY_R, KEY_ESCAPE]:
+		var ev := InputEventKey.new()
+		ev.keycode = touche
+		ev.physical_keycode = touche
+		ev.pressed = true
+		q._input(ev)
+		if touche == KEY_E and q.atelier.regles.inventaire != [0]:
+			err.append("touche E : inventaire %s" % str(q.atelier.regles.inventaire))
+		if touche == KEY_R and not q.atelier.regles.inventaire.is_empty():
+			err.append("touche R sans effet")
+	await _images(2)
+	if q.atelier.premiere or _p() != q:
+		err.append("Échap : première personne %s" % q.atelier.premiere)
+	q.fermer()
+	await _images(2)
+	if err.is_empty() and (not p._consigne.text.contains("Note de l'atelier") or r.erreurs != 2.0):
+		err.append("bilan : %s erreurs, « %s »" % [r.erreurs, p._consigne.text])
+	Interface.fermer_tout()
+	await _images(2)
+	return [err.is_empty(), "%d étapes comparées ; ingénieur en %.0f s à vitesse ×4, joueur : %d étapes, 2 erreurs voulues%s" % [etapes, t, r.etapes.size(), "" if err.is_empty() else " ; " + "\n   ".join(err.slice(0, 8))]]
