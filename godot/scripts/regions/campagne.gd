@@ -284,7 +284,7 @@ static func abords(e: Dictionary, s0: float, s1: float, m: RouteMaillage, dec: D
 			var b := minf(s1, v.y if v.x >= 0.0 else float(e.longueur) + v.y)
 			if b - a > 4.0:
 				for sd: float in [1.0, -1.0]:
-					_antibruit(m, e, a, b, sd)
+					_antibruit(m, dec, e, a, b, sd)
 					if not await regions.tranche():
 						return
 		return
@@ -404,16 +404,38 @@ static func _lieu_dit(e: Dictionary, s: float, nom: String, abri: bool, dec: Dec
 
 
 ## Mur antibruit : soubassement de béton, panneaux de bois, poteaux tous les 4 m.
-static func _antibruit(m: RouteMaillage, e: Dictionary, s0: float, s1: float, sd: float) -> void:
+## Par pans de 40 m, de hauteurs et de teintes différentes, séparés par des bosquets de 8 m ; lierre et buissons au pied.
+## Les pans suivent l'abscisse de la route : deux morceaux voisins se raccordent.
+static func _antibruit(m: RouteMaillage, dec: DecorRegion, e: Dictionary, s0: float, s1: float, sd: float) -> void:
 	var ch: Chemin = e.chemin
 	var n := maxi(1, ceili((s1 - s0) / 4.0))
 	for i in n:
-		var a := ch.pos(lerpf(s0, s1, float(i) / n), sd * 15.4)
+		var sa := lerpf(s0, s1, float(i) / n)
+		var k := floori((sa + (0.0 if sd > 0.0 else 24.0)) / 4.0)
+		var pan := floori(k / 12.0)
+		var rang := posmod(k, 12)
+		var a := ch.pos(sa, sd * 15.4)
 		var b := ch.pos(lerpf(s0, s1, float(i + 1) / n), sd * 15.4)
+		if rang >= 10:
+			var c := (a + b) * 0.5
+			dec.buisson(c.x, c.y, 1.7, 1.9)
+			var p := ch.pos(sa + 2.0, sd * 18.6)
+			if rang == 10:
+				dec.arbre(p.x, p.y, 1.1, posmod(pan, 3) == 0)
+			else:
+				dec.buisson(p.x, p.y, 1.5, 1.4)
+			if rang == 10:
+				m.poteau(a, 3.9, 0.38, Color("5a6068"))
+			continue
+		var haut: float = [3.8, 3.1, 3.5][posmod(pan, 3)]
+		var bois: Color = [Color("8a6a4a"), Color("6f8a5a"), Color("97917f")][posmod(pan, 3)]
 		m.poutre(a, b, 0.0, 1.0, 0.3, Color("bab6ac"))
-		m.poutre(a, b, 1.0, 3.8, 0.18, Color("8a6a4a") if i % 6 else Color("6f8a5a"))
-		m.poteau(a, 4.0, 0.38, Color("5a6068"))
+		m.poutre(a, b, 1.0, haut, 0.18, bois.darkened(0.06 * (rang % 2)))
+		m.poteau(a, haut + 0.2, 0.38, Color("5a6068"))
 		m._collision(a, b, 3.8, 0.4)
+		if posmod(k * 7 + pan * 3, 5) < 2:
+			var pied := ch.pos(sa + 2.0, sd * 14.6)
+			dec.buisson(pied.x, pied.y, 0.8, 1.1 if rang % 3 else 1.9)
 
 
 ## Pont de chemin agricole par-dessus l'autoroute : tablier à 6,8 m, piles, culées, remblais engazonnés solides.

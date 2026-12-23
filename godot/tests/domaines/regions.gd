@@ -86,6 +86,27 @@ func _test_limites() -> Array:
 	var hc := _regions().hauteur_sol(0.0 + 1.8, 1350.0)
 	l.append("Les Pins : trottoir %.2f m, chaussée %.2f m" % [ht, hc])
 	ok = ok and absf(ht - 0.13) < 0.01 and hc == 0.0
+	# toutes les files de toutes les routes, et le bas-côté : la limite vue par la police est celle de la route
+	var faux: Array[String] = []
+	var essais := 0
+	for e in r.troncons:
+		if e.classe == "bretelle":
+			continue
+		var ch: Chemin = e.chemin
+		var s := 50.0
+		while s < ch.longueur - 50.0:
+			for o: float in (Reseau.CLASSES[e.classe].voies as Array).map(func(v: Array) -> float: return v[0]) + [float(e.c.demi) + 5.0]:
+				var q := ch.pos(s, o)
+				# près d'une autre route ou d'un giratoire, une autre limite est normale
+				var ici := r.plus_proche(q.x, q.y, Reseau.ACCOTEMENT)
+				if not Limitations.rue(q, 9.0).is_empty() or ici.is_empty() or ici.classe == "anneau" or ici.troncon != e:
+					continue
+				essais += 1
+				if Limitations.en(q) != int(e.limite):
+					faux.append("%s à %.0f m, %.1f m de l'axe : %d au lieu de %d" % [e.id, s, o, Limitations.en(q), e.limite])
+			s += 10.0
+	l.append("%d points sur toutes les files et leurs bas-côtés, %d faux%s" % [essais, faux.size(), "" if faux.is_empty() else " : " + " | ".join(faux.slice(0, 6))])
+	ok = ok and faux.is_empty() and essais > 2000
 	return [ok, " ; ".join(l)]
 
 

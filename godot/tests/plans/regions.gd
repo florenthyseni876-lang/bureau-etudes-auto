@@ -45,7 +45,9 @@ func plans() -> Dictionary:
 func _vue(pos: Vector3, cible: Vector3) -> void:
 	Interface.fermer_tout()
 	if jeu.mode == "volant":
-		jeu.voiture.placer(Vector3(pos.x + 3.0, 0, pos.z + 10.0), 0.0)
+		# derrière la caméra, sur la même route : le compteur affiche la bonne limitation
+		var vers := (cible - pos) * Vector3(1, 0, 1)
+		jeu.voiture.placer(Vector3(pos.x, 0, pos.z) - vers.normalized() * 12.0, atan2(vers.x, vers.z))
 	jeu.camera.changer_mode("libre")
 	jeu.camera.projection = Camera3D.PROJECTION_PERSPECTIVE
 	jeu.camera.global_position = pos
