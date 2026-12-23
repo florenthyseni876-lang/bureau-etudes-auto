@@ -248,6 +248,9 @@ Ancres de la baie utilisées : `coils` (tableau, un par cylindre), `gearbox`, `b
 - `Regions` construit à l'approche (620 m) par tranches de quelques ms : `ajouter_region({id, nom, court, boite, limite, construire})`,
   `ajouter_unite(id, boite, construire)` ; le constructeur est une coroutine qui appelle `await Regions.instance.tranche()` entre
   deux petits travaux. `preparer_autour(x, z, true)` construit tout de suite (tests, téléportation), `pret()`, `stats()`, `hauteur_sol(x, z)`.
+  Règle des constructions : n'attendre que `tranche()`, `image_suivante()` ou une autre construction, et sortir si la partie
+  se ferme (`if not await regions.tranche(): return` ; `if Regions.ferme(): return` après un appel). À la fermeture, `Regions`
+  réveille une dernière fois la construction en cours : rien ne reste suspendu sur une scène libérée (`tests/domaines/fermeture.gd`).
 - Une région = un fichier `region_<nom>.gd` : `ZONES` (lieux, ajoutés à `Monde`), `routes(reseau)`, `enregistrer(regions)`,
   `construire(unite, regions)`. Décor commun : `DecorRegion` ; chaussées : `RouteMaillage`.
 - `TraficRegions` (nœud `TraficRegions` du jeu) : voitures sur les files des régions quand la caméra sort de la ville ; `imposer(n)`,
@@ -433,7 +436,7 @@ Le test noyau « Recommencer la partie 5 fois » le vérifie : y ajouter tout no
   en parallèle). Quelques domaines : `tests.sh atelier carriere` ; un seul test : `… res://tests/lancer.tscn -- atelier:2`.
   Un plantage du moteur, même à la fermeture, fait échouer le domaine.
   Un test qui limite un temps de calcul à quelques millisecondes se marque `MESURE` (`["Nom", _test_x, MESURE]`) : il passe
-  seul, après les autres, car en parallèle il serait faussé.
+  seul, après les autres, car en parallèle il serait faussé. Même marque pour un test qui lance lui-même plusieurs moteurs.
 - **Variables statiques** : jamais de `Callable` ni de nœud gardés après la partie (les vider dans `_exit_tree`).
 - **Sons calculés en direct** : toujours `FluxGenere.obtenir(freq, duree)`, jamais `AudioStreamGenerator.new()` (sinon le fil audio peut
   boucler sans fin et le jeu ne se ferme plus : défaut de Godot, expliqué dans `scripts/son/flux_genere.gd`).

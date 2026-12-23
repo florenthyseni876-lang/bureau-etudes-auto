@@ -712,7 +712,8 @@ func _exposer(parent: Node3D, place: Dictionary, a: Dictionary) -> void:
 	for ph in car.phares:
 		ph.visible = false
 	for gi: Node in car.find_children("*", "GeometryInstance3D", true, false):
-		(gi as GeometryInstance3D).visibility_range_end = 110.0
+		var g := gi as GeometryInstance3D   # garde les portées plus courtes de la voiture (habitacle, dessous)
+		g.visibility_range_end = minf(g.visibility_range_end, 110.0) if g.visibility_range_end > 0.0 else 110.0
 
 
 # ═══════════ Sauvegarde ═══════════

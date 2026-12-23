@@ -75,13 +75,15 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	var dec := DecorRegion.new(racine, 7002)
 	for e in _rues:
 		m.surface(e)
-		dec.lampadaires_troncon(e, 28.0)
-		await regions.tranche()
+		dec.lampadaires_troncon(e, 16.0)
+		if not await regions.tranche():
+			return
 	for id: String in regions.reseau.noeuds:
 		var n: Dictionary = regions.reseau.noeuds[id]
 		if id.begins_with("bl_") and (n.troncons as Array).size() >= 3:
 			m.placette(n)
-	await regions.tranche()
+	if not await regions.tranche():
+		return
 	# parking du centre commercial : dalle, places peintes, voitures garées (silhouettes)
 	var pk := PARKING
 	dec.batiments.uni(Vector3(pk.get_center().x, 0.02, pk.get_center().y), Vector3(pk.size.x, 0.04, pk.size.y), Color(0.38, 0.38, 0.37))
@@ -97,7 +99,8 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 			if rng.randf() < 0.45:
 				dec.voiture_garee(x, z, (0.0 if rng.randf() < 0.5 else PI) + rng.randf_range(-0.03, 0.03))
 		x += 3.0
-	await regions.tranche()
+	if not await regions.tranche():
+		return
 	# pavillons le long des rues : deux files par rue, recul de 17 m (js/45r2 : house)
 	var places: Array[Rect2] = []
 	var n_maisons := 0
@@ -112,9 +115,13 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 				if _maison(dec, rng, regions, places, q.x, q.y, devant):
 					n_maisons += 1
 			s += 17.5
-			await regions.tranche()
-		await regions.tranche()
+			if not await regions.tranche():
+				return
+		if not await regions.tranche():
+			return
 	await _verdure(dec, rng, regions, places)
+	if Regions.ferme():
+		return
 	# lieux
 	for q in Monde.zones():
 		if q.region != "banlieue" or q.has("concession"):
@@ -128,12 +135,15 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 				racine.add_child(g)
 				if not g.construit:
 					await g.fini
+					if Regions.ferme():
+						return
 			"station":
 				dec.station(q)
 			_:
 				dec.facade_lieu(q, {"boutique": q.type == "magasin" and q.id != "cc_pins", "toit": "pans" if q.type == "logement" else "plat",
 					"H": float(q.H)})
-		await regions.tranche()
+		if not await regions.tranche():
+			return
 	for q in Monde.zones():
 		if q.region == "banlieue" and q.has("concession"):
 			var c := Concession.new()
@@ -143,7 +153,10 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 			racine.add_child(c)
 			if not c.construit:
 				await c.fini
-			await regions.tranche()
+				if Regions.ferme():
+					return
+			if not await regions.tranche():
+				return
 	# enseigne géante du centre commercial sur mât
 	Outils3D.cylindre(dec.fixe, 0.45, 18.0, Vector3(150, 9, 1456), Outils3D.materiau(Color(0.48, 0.5, 0.53), 0.5, 0.6), 10)
 	for k in 2:
@@ -151,10 +164,14 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 		en.position = Vector3(150, 17.0, 1456.0 + (-0.55 if k == 0 else 0.55))
 		en.rotation.y = PI if k == 0 else 0.0
 	dec.collision(Vector3(150, 9, 1456), Vector3(1, 18, 1))
-	await regions.tranche()
+	if not await regions.tranche():
+		return
 	m.terminer(racine, Regions.VUE)
-	await regions.tranche()
+	if not await regions.tranche():
+		return
 	await dec.terminer()
+	if Regions.ferme():
+		return
 	u.maisons = n_maisons
 
 
@@ -178,6 +195,10 @@ static func _maison(dec: DecorRegion, rng: RandomNumberGenerator, regions: Regio
 		"teinte": Monde.couleur(teintes[rng.randi() % teintes.size()]), "toit": "pans", "teinte_toit": Monde.couleur([0xd07a5a, 0xb8705a, 0x8a8a90][rng.randi() % 3]),
 		"couleur_porte": Monde.couleur([0x6a4a34, 0x2a4a6a, 0x7a2a2a, 0x3a5a4a][rng.randi() % 4])})
 	dec.collision(Vector3(x, 3.0, z), Vector3(w, 6.0, d))
+	if rng.randf() < 0.6:
+		var fa := Batiments._normale(devant)
+		var pf := Vector3(x, 0, z) + fa * ((d if absf(fa.z) > 0.5 else w) * 0.5)
+		dec.applique(pf + Vector3(fa.z, 0, -fa.x) * 0.95, fa)
 	places.append(r)
 	var f := Batiments._normale(devant)
 	_jardin(dec, rng, x, z, w if absf(f.z) > 0.5 else d, d if absf(f.z) > 0.5 else w, f)
@@ -237,7 +258,8 @@ static func _verdure(dec: DecorRegion, rng: RandomNumberGenerator, regions: Regi
 				if not _dans_lieu(q.x, q.y) and not PARKING.grow(3.0).has_point(q) and regions.reseau.plus_proche(q.x, q.y, 0.8).is_empty() and rng.randf() < 0.85:
 					dec.arbre(q.x, q.y, 0.75 + rng.randf() * 0.25)
 			s += 17.5
-			await regions.tranche()
+			if not await regions.tranche():
+				return
 	for k in 170:
 		var p := Vector2(rng.randf_range(BOITE.position.x + 10.0, BOITE.end.x - 10.0), rng.randf_range(1130.0, BOITE.end.y - 10.0))
 		var gene := _dans_lieu(p.x, p.y) or PARKING.grow(6.0).has_point(p) or not regions.reseau.plus_proche(p.x, p.y, 27.0).is_empty()
@@ -246,4 +268,5 @@ static func _verdure(dec: DecorRegion, rng: RandomNumberGenerator, regions: Regi
 		if not gene:
 			dec.arbre(p.x, p.y, 0.9 + rng.randf() * 0.7, rng.randf() < 0.3)
 		if k % 8 == 7:
-			await regions.tranche()
+			if not await regions.tranche():
+				return

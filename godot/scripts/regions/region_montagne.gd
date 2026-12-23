@@ -30,6 +30,7 @@ const ZONES: Array[Dictionary] = [
 static var _routes: Array[Dictionary] = []
 static var _relief := {}         ## {H: PackedFloat32Array, maillages: [tableaux de surface]} (données seules)
 static var _tache := -1
+static var _calcul := {}         ## résultat du fil d'arrière-plan : lu seulement après la fin de la tâche
 static var _arret := false
 
 
@@ -65,6 +66,7 @@ static func arreter() -> void:
 		_arret = true
 		WorkerThreadPool.wait_for_task_completion(_tache)
 		_tache = -1
+		_calcul = {}
 
 
 # ═══════════ Relief ═══════════
@@ -147,7 +149,7 @@ static func _calculer(segments: Array) -> void:
 			var t := _carreau(H, ci, mini(ci + 15, NX), cj, mini(cj + 24, NZ))
 			if not t.is_empty():
 				maillages.append(t)
-	_relief = {"H": H, "maillages": maillages}
+	_calcul = {"H": H, "maillages": maillages}
 
 
 static func _h(H: PackedFloat32Array, i: int, j: int) -> float:
@@ -204,9 +206,12 @@ static func _poser_relief(racine: Node3D, dec: DecorRegion, regions: Regions) ->
 			_arret = false
 			_tache = WorkerThreadPool.add_task(_calculer.bind(_segments(regions.reseau)), false, "Relief de la Corniche")
 		while not regions.immediat() and not WorkerThreadPool.is_task_completed(_tache):
-			await regions.get_tree().process_frame
+			if not await regions.image_suivante():
+				return
 		WorkerThreadPool.wait_for_task_completion(_tache)
 		_tache = -1
+		_relief = _calcul
+		_calcul = {}
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://scripts/regions/relief.gdshader")
 	for t: Array in _relief.maillages:
@@ -217,7 +222,8 @@ static func _poser_relief(racine: Node3D, dec: DecorRegion, regions: Regions) ->
 		mi.mesh = am
 		mi.material_override = mat
 		racine.add_child(mi)
-		await regions.tranche()
+		if not await regions.tranche():
+			return
 	# cases solides, réunies en bandes est-ouest
 	var H: PackedFloat32Array = _relief.H
 	for j in NZ:
@@ -230,7 +236,8 @@ static func _poser_relief(racine: Node3D, dec: DecorRegion, regions: Regions) ->
 				var l := (i - debut) * PAS
 				dec.collision(Vector3(RELIEF.position.x + debut * PAS + l * 0.5, 3.0, RELIEF.position.y + (j + 0.5) * PAS), Vector3(l, 8.0, PAS))
 				debut = -1
-		await regions.tranche()
+		if not await regions.tranche():
+			return
 
 
 # ═══════════ Construction ═══════════
@@ -248,28 +255,42 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 		while s < float(e.longueur):
 			m.surface(e, s, minf(s + 72.0, e.longueur))
 			s += 72.0
-			await regions.tranche()
+			if not await regions.tranche():
+				return
 	m.placette(regions.reseau.noeuds["mi_c"])
 	# plage et belvédère
 	m.dalle(Rect2(994, -1700, 15.4, 134), 0.014, Color(0.72, 0.62, 0.38, 0.0))
 	m.dalle(Rect2(994, -1553, 15.4, 563), 0.014, Color(0.72, 0.62, 0.38, 0.0))
 	m.dalle(Rect2(457, -1575, 26, 18), 0.03, Color(0.15, 0.15, 0.155, 1.0))
 	await _cote(racine, m, dec, rng, regions)
+	if Regions.ferme():
+		return
 	await _poser_relief(racine, dec, regions)
+	if Regions.ferme():
+		return
 	await _sapins(dec, rng, regions)
+	if Regions.ferme():
+		return
 	_murets(m)
 	_paravalanche(m)
 	var pierre := Color("b8aa90")
 	m.poutre(Vector2(456, -1576), Vector2(484, -1576), 0.0, 1.0, 0.5, pierre)
 	m._collision(Vector2(456, -1576), Vector2(484, -1576), 1.0, 0.5)
-	await regions.tranche()
+	if not await regions.tranche():
+		return
 	for c in CHALETS:
 		_chalet(dec, c)
-		await regions.tranche()
+		if not await regions.tranche():
+			return
 	await _port_mistral(dec, rng, regions)
+	if Regions.ferme():
+		return
 	await dec.lieux("montagne", regions, {"style": Batiments.PIERRE, "toit": "pans"})
+	if Regions.ferme():
+		return
 	m.terminer(racine, Regions.VUE)
-	await regions.tranche()
+	if not await regions.tranche():
+		return
 	await dec.terminer()
 
 
@@ -291,13 +312,15 @@ static func _sapins(dec: DecorRegion, rng: RandomNumberGenerator, regions: Regio
 		dec.sapin(x, h - 0.4, z, 0.9 + rng.randf() * 0.8, false)
 		poses += 1
 		if i % 8 == 0:
-			await regions.tranche()
+			if not await regions.tranche():
+				return
 	for i in 160:
 		var x := 420.0 + rng.randf() * 560.0
 		var z := -1690.0 + rng.randf() * 690.0
 		var s := 0.9 + rng.randf() * 0.6
 		if i % 8 == 0:
-			await regions.tranche()
+			if not await regions.tranche():
+				return
 		if hauteur(x, z) > 0.01 or _route_proche(regions, x, z, 6.0) or Monde.lieu_de_region_proche("montagne", x, z, 10.0) or x > 975.0 \
 				or (x > 860.0 and z < -1535.0) or Vector2(x, z).distance_to(BELVEDERE) < 22.0 or Monde.gene_un_acces("montagne", Rect2(x - 2, z - 2, 4, 4)):
 			continue
@@ -377,7 +400,8 @@ static func _port_mistral(dec: DecorRegion, rng: RandomNumberGenerator, regions:
 		dec.batiments.batiment({"x": x, "z": z, "w": w, "d": d, "H": 6.6, "devant": "E", "style": Batiments.ENDUIT, "teinte": Monde.couleur(teintes[i % 6]),
 			"toit": "pans", "teinte_toit": Color(0.78, 0.42, 0.3), "couleur_porte": Color("2a5a9a")})
 		dec.collision(Vector3(x, 3, z), Vector3(w, 6, d))
-		await regions.tranche()
+		if not await regions.tranche():
+			return
 
 
 ## Mer, muret de la promenade, jetée, phare, bateaux, enrochements au sud.
@@ -403,7 +427,8 @@ static func _cote(_racine: Node3D, m: RouteMaillage, dec: DecorRegion, rng: Rand
 	Outils3D.cylindre(dec.fixe, 1.5, 3.0, Vector3(1085, 26.9, -1640), Outils3D.materiau(Color(1.0, 0.95, 0.75), 0.3, 0.0, 2.0), 16)
 	var toit := Outils3D.cylindre(dec.fixe, 2.2, 1.8, Vector3(1085, 29.3, -1640), rouge, 20)
 	(toit.mesh as CylinderMesh).top_radius = 0.1
-	await regions.tranche()
+	if not await regions.tranche():
+		return
 	for i in 6:
 		var x := 1090.0 + (i % 2) * 20.0
 		var z := -1598.0 + i * 12.0
