@@ -49,6 +49,7 @@ func brancher() -> void:
 		jeu.menu._principal.move_child(bouton, jeu.menu._principal.get_child_count() - 3)
 	AccesMonde.definir_porte("ecole", func(_z: Dictionary) -> void: PanneauxCarriere.ecole(car))
 	AccesMonde.definir_porte("banque", func(_z: Dictionary) -> void: PanneauxCarriere.banque(car))
+	AccesMonde.definir_porte("bureau", func(_z: Dictionary) -> void: MissionsBE.centre(car))      # js/42 bureau : ingénieur, missions, mode libre
 	AccesMonde.definir_porte("terrain", func(_z: Dictionary) -> void: PanneauxImmo.terrain(car))   # js/42 land : fonder sa marque
 	# concessions (js/42d) : la porte de chacune ouvre son panneau ; les occasions du jour sur leur parking
 	for co: Dictionary in Concessions.CONC:

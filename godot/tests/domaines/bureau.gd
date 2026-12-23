@@ -12,6 +12,9 @@ func tests() -> Array:
 		["Moteur en 3D : pièces, explications et encombrement = web, mouvement, écorché, chaleur", _test_moteur_3d],
 		["Essais : casse au départ arrêté, vitesse stabilisée, endurance et fiche technique de 40 voitures = web", _test_essais],
 		["Écran des essais : piste, décors, vues, endurance, casse et remise en état", _test_ecran_essais],
+		["Missions d'ingénieur : cahiers des charges et notes de 30 voitures = web", _test_missions],
+		["Mode libre et Centre technique : embauche, mission, projet refusé puis validé, promotion, sauvegarde", _test_mode_libre],
+		["Quarante ans d'entreprise : aucune valeur infinie ou indéfinie (scénario web 06)", _test_quarante_ans],
 		["Vingt ans d'entreprise, retour en ville sans perte, sauvegarde et chargement par le fichier de partie", _test_vingt_ans],
 	]
 
@@ -703,3 +706,135 @@ func _test_ecran_essais() -> Array:
 	car.marque = avant
 	await _images(2)
 	return [err.is_empty(), "cinq décors, quatre vues, 400 m, 60 km/h stabilisés, 300 000 km" if err.is_empty() else " ; ".join(err)]
+
+
+func _test_missions() -> Array:
+	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/bureau_missions_references.json"))
+	var ecarts: Array[String] = []
+	var err := _different(MissionsBE.LISTE, ref.missions)
+	if err != "":
+		ecarts.append("cahiers " + err)
+	for i in (ref.voitures as Array).size():
+		var v: Dictionary = ref.voitures[i]
+		var e := LibreBE.new({} if v.base != "" else {"S": v.S})
+		if v.base != "":
+			e.charger_base(v.base)
+		err = _different({"P": e.moteur.peakP, "cout": e.cout_fabrication()}, {"P": v.P, "cout": v.cout})
+		for k in MissionsBE.LISTE.size():
+			var r := MissionsBE.evaluer({"cahier": MissionsBE.LISTE[k][2]}, e)
+			err += _different({"note": r.note, "fit": r.loge, "ok": r.lignes.map(func(x: Dictionary) -> bool: return x.ok), "s": r.lignes.map(func(x: Dictionary) -> float: return x.s)}, v.notes[k], " mission %d" % k)
+		if err != "":
+			ecarts.append("voiture %d (%s) %s" % [i, v.base, err])
+	return [ecarts.is_empty(), "%d voitures × %d missions, %d écart(s) %s" % [(ref.voitures as Array).size(), MissionsBE.LISTE.size(), ecarts.size(), "\n   ".join(ecarts.slice(0, 6))]]
+
+
+func _test_mode_libre() -> Array:
+	var car: Carriere = jeu.get_meta("carriere")
+	var err: Array[String] = []
+	Interface.fermer_tout()
+	var avant := car.ecrire()
+	car.lire({"dipl": {"cap": 1, "bts": 1, "ing": 1}})
+	jeu.atelier.reputation = 60.0
+	jeu.atelier.xp.moteur = 5000.0
+	Partie.argent = 1000.0
+	# la porte du Centre technique : embauche puis mission
+	(AccesMonde._portes["bureau"] as Callable).call({})
+	await _images(1)
+	if not _p().appuyer("Postuler comme ingénieur") or car.c.emp != "ing" or car.employeur().sem != 4800.0 or not str(car.employeur().nom).begins_with("Ingénieur"):
+		err.append("embauche : %s" % str(car.employeur()))
+	await _images(2)
+	_p().appuyer("Demander une mission")
+	await _images(2)
+	if not car.c.mission is Dictionary:
+		return [false, "aucune mission donnée"]
+	car.c.mission = {"titre": "Essai", "grade": 0, "cahier": [{"k": "cyl", "n": 12}, {"k": "P", "lo": 2000, "hi": 2100}], "essais": 0}
+	_p().appuyer("Ouvrir le bureau d'études")
+	await _images(3)
+	var p := _p() as EcranConception
+	if p == null or p.pages.size() != 6 or not p._titre_visible().contains("Essai") or not p._lbl_sous_titre.text.contains("Note estimée"):
+		return [false, "écran libre : %s" % (p._titre_visible() if p else "absent")]
+	for i in 6:                          # toutes les étapes sont ouvertes, sans époque
+		p.choisir_onglet(i)
+		await _images(1)
+		if p.onglet_courant() != i:
+			err.append("étape %d verrouillée" % i)
+	for k: String in OutilsBE.table("PRESETS"):
+		(p.e as LibreBE).charger_base(k)
+		p._refaire()
+		if not is_finite(p.e.moteur.peakP) or not is_finite(p.e.vehicule.mass) or p._cles.text.contains("nan") or p._cles.text.contains("inf"):
+			err.append("voiture de base %s : %s" % [k, p._cles.text])
+	(p.e as LibreBE).charger_base("berline")
+	p._refaire()
+	p.appuyer("Soumettre au chef de projet")
+	await _images(2)
+	if not car.c.mission is Dictionary or int(car.c.mission.essais) != 1 or absf(car.reputation() - 59.0) > 0.01:
+		err.append("refus : mission %s, réputation %s" % [car.c.mission, car.reputation()])
+	# un cahier des charges facile : prime, points de promotion, puis promotion à la troisième
+	for i in 3:
+		car.c.mission = {"titre": "Facile", "grade": 0, "cahier": [{"k": "P", "lo": 1, "hi": 5000}], "essais": 0}
+		Interface.fermer_tout()
+		EcranConception.ouvrir_libre(car)
+		await _images(2)
+		_p().appuyer("Soumettre au chef de projet")
+		await _images(2)
+	if car.c.mission != null or int(car.c.grade) != 1 or int(car.c.missions) != 3 or absf(Partie.argent - 1720.0) > 0.01 or car.employeur().sem != 7600.0 or absf(car.reputation() - 68.0) > 0.01:
+		err.append("promotion : grade %s, %s missions, argent %s, paie %s, réputation %s" % [car.c.grade, car.c.missions, Partie.argent, car.employeur().sem, car.reputation()])
+	# le projet libre est dans la sauvegarde
+	Interface.fermer_tout()
+	EcranConception.ouvrir_libre(car)
+	await _images(1)
+	p = _p()
+	p._change("bore", 91.0)
+	p.appuyer("Enregistrer ce moteur")
+	await _images(1)
+	p.fermer()
+	await _images(1)
+	var d: Dictionary = JSON.parse_string(JSON.stringify(car.ecrire()))
+	car.lire(d)
+	var e := LibreBE.new(car.c.libre)
+	if float(e.S.bore) != 91.0 or MesMoteursBE.liste(e).size() != 1 or not car.marque.G.is_empty():
+		err.append("sauvegarde : alésage %s, %d moteur" % [e.S.bore, MesMoteursBE.liste(e).size()])
+	car.demissionner()
+	Interface.fermer_tout()
+	car.lire(avant)
+	await _images(2)
+	return [err.is_empty(), "six étapes ouvertes, six voitures de base, refus, trois missions, promotion, projet retrouvé" if err.is_empty() else " ; ".join(err)]
+
+
+## Chemin du premier nombre infini ou indéfini, ou "".
+static func _aberrant(x: Variant, chemin := "") -> String:
+	if x is float and not is_finite(x):
+		return chemin
+	if x is Dictionary:
+		for k: Variant in x:
+			var r := _aberrant(x[k], "%s.%s" % [chemin, k])
+			if r != "":
+				return r
+	if x is Array:
+		for i in (x as Array).size():
+			var r := _aberrant(x[i], "%s[%d]" % [chemin, i])
+			if r != "":
+				return r
+	return ""
+
+
+func _test_quarante_ans() -> Array:
+	var bilans: Array[String] = []
+	for y: int in [1950, 1985]:
+		var e := EntrepriseBE.new()
+		e.fonder({"co": "Longue route", "y": y, "cash": 9e10, "debt": 0.0, "fac": 2, "rep": 45.0})
+		e.graine = 91 + y
+		var n := 0
+		while n < 160 and not e.G.over:
+			_jouer(e, n)
+			e.trimestre()
+			(e.G.comp.show as Array).clear()
+			n += 1
+			if n % 8 == 0 or e.G.over:
+				var a := _aberrant(e.G)
+				if a != "":
+					return [false, "départ %d, après %d trimestres : %s" % [y, n, a]]
+		if not e.G.over and int(e.G.y) != y + 40:
+			return [false, "départ %d : %d après 160 trimestres" % [y, int(e.G.y)]]
+		bilans.append("%d → %d, %d modèles%s" % [y, int(e.G.y), (e.G.models as Array).size(), ", faillite" if e.G.over else ""])
+	return [true, " ; ".join(bilans)]

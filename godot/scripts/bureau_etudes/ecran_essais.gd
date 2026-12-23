@@ -3,7 +3,7 @@ extends EcranBE
 ## Essais de la voiture en conception (portage de js/11, 17, 25 et 26) : piste d'essai en 3D (400 m et 1 000 m départ arrêté, vitesse
 ## stabilisée), endurance de dizaines de milliers de kilomètres en accéléré, fiche technique. Ce qui casse ici est un prototype.
 ##
-##   EcranEssais.ouvrir(car)      (voiture de car.marque.S)
+##   EcranEssais.ouvrir(car)      (voiture de car.marque.S, ou du projet donné)
 
 const DUREE_ENDURANCE := 9.0
 
@@ -36,9 +36,9 @@ var _journal: Label
 var _lignes: PackedStringArray = []
 
 
-static func ouvrir(p_car: Carriere) -> EcranEssais:
+static func ouvrir(p_car: Carriere, projet: EntrepriseBE = null) -> EcranEssais:
 	var p := EcranEssais.new()
-	p._preparer(p_car, "Essais de « %s »" % p_car.marque.S.name, [["Piste d'essai", p._page_piste], ["Endurance", p._page_endurance], ["Fiche technique", p._page_fiche]])
+	p._preparer(p_car, "Essais de « %s »" % (projet if projet else p_car.marque).S.name, [["Piste d'essai", p._page_piste], ["Endurance", p._page_endurance], ["Fiche technique", p._page_fiche]], projet)
 	p.essai = EssaisBE.new(p.e.S.duplicate(true))
 	p._son = SonEssaiBE.new(p.essai.E)
 	p.add_child(p._son)
@@ -366,7 +366,7 @@ func _avancer_endurance(delta: float) -> void:
 
 
 func _argent(x: float) -> String:
-	return e.argent(x * EntrepriseBE.echelle(e.date()))
+	return e.argent_brut(x)
 
 
 # ═══════════ Fiche ═══════════

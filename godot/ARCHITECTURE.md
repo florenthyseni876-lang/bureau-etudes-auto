@@ -110,6 +110,7 @@ Nom `"domaine:quoi"`, données dans un dictionnaire. Chaque domaine documente le
 | `atelier:client_parti` | `ordre`, `raison` | atelier/atelier.gd |
 | `pannes:essai` | `ordre`, `indices`, `metres` | atelier/pannes/essai_route.gd (fin d'un essai sur route) |
 | `carriere:emploi` | `id` (poste) | carriere/carriere.gd (embauche, démission, promotion) |
+| `carriere:mission` | `titre`, `note` (sur 20) | bureau_etudes/missions_be.gd (mission d'ingénieur validée) |
 | `carriere:diplome` | `id` | carriere/carriere.gd |
 | `carriere:paie` | `montant` | carriere/carriere.gd (paie à la semaine) |
 | `carriere:operation` | `zone`, `dx`, `motif`, `cat` | carriere/societe.gd (mouvement du compte d'un garage) |
@@ -223,6 +224,7 @@ banc d'essai `EcranBanc.ouvrir(car)` sur le modèle `BancBE` (js/08, 12, 14 : te
 40 moteurs) ; moteurs enregistrés `MesMoteursBE` (js/27, dans `G.moteurs`). Un `EcranBE` met la ville en pause et la relance à la fermeture
 du dernier écran empilé : ne pas utiliser `pause_jeu` avec lui ; voiture conçue en 3D : `Voiture3dBE.creer(conception)` (js/24, 60 à 110 ms, à garder plutôt qu'à refaire), plateau tournant `Vue3dBE`,
 moteur en 3D : `Moteur3dBE.creer(moteur)` (js/07 et 07b, 55 ms en moyenne ; `pieces`, `poser(angle)`, `ecorcher`, `chauffer(T, thermique, casse)`, `designer(i)` ; pièces comparées au web sur 79 moteurs) et ses commandes `VueMoteurBE`,
+mode libre `EcranConception.ouvrir_libre(car)` (projet `LibreBE` : ni époque ni marque, gardé dans `c.libre`) ; missions d'ingénieur du Centre technique `MissionsBE` (js/42 : `centre(car)`, `evaluer`, `soumettre` ; état `c.mission`, `c.grade`),
 essais de la voiture `EcranEssais.ouvrir(car)` (js/11, 17, 25, 26) sur le modèle `EssaisBE` (départ arrêté, vitesse stabilisée, endurance, fiche technique ; identiques au web sur 40 voitures) et la piste en 3D `PisteBE` (cinq décors, quatre vues), son en direct `SonEssaiBE`,
 roues à part pour les faire tourner : `Voiture3dBE.creer(conception, true)`,
 modèles en vente exposés au quai de l'usine siège ; dessins `DessinVoitureBE` (profil 2D) et `GrapheBE` (courbes, barres). Accès : bureau d'études ou porte de l'usine siège, terrain industriel.

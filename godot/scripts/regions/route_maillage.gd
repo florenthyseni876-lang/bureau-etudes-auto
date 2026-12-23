@@ -5,10 +5,11 @@ extends RefCounted
 ## marquages, glissières et murets, bordures) puis en trois maillages ; les colliders (glissières, murets, îlots des
 ## giratoires) vont dans un StaticBody3D par lot de construction.
 
-const ASPHALTE := Color(0.13, 0.13, 0.14, 1.0)
-const ACCOTEMENT := Color(0.2, 0.2, 0.21, 1.0)   ## js/45rn : LIGHT (bande d'arrêt, accotement)
+## Couleurs linéaires (les sommets ne sont pas convertis) ; enrobé et herbe comme dans sol.gdshader.
+const ASPHALTE := Color(0.088, 0.088, 0.095, 1.0)
+const ACCOTEMENT := Color(0.14, 0.14, 0.147, 1.0)   ## js/45rn : LIGHT (bande d'arrêt, accotement)
 const BLANC := Color(0.86, 0.86, 0.82, 0.0)
-const HERBE := Color(0.42, 0.55, 0.3, 0.0)
+const HERBE := Color(0.16, 0.28, 0.065, 0.0)
 const BETON := Color(0.78, 0.77, 0.74, 0.0)
 const Y_ROUTE := 0.035
 const Y_MARQUE := 0.045
