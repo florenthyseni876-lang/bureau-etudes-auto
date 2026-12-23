@@ -87,9 +87,16 @@ function serveur() {
     let sauve = ''; try { JSON.stringify(G); sauve = 'ok'; } catch (e) { sauve = e.message.split('\n')[0]; }
     jouer('fondation', () => { MWC.startConstructor({ co: 'Automobiles Durand', y: 2026, cash: 184200000, debt: 15000, fac: 2, rep: 43 }); delete G.riv; }, 60, 77);
     const lim = {}; for (const y of [1900, 1937, 1965, 1999, 2022]) { ERA = { y, has: new Set() }; lim[y] = {}; for (const k of Object.keys(ERA_CAP)) lim[y][k] = capOf(k, y); }
+    // moteurs tout prêts et boîtes accessibles : au départ d'une partie (technologies d'il y a quatre ans) et avec toutes celles de l'année
+    const acces = [];
+    for (const y of [1900, 1930, 1950, 1965, 1980, 1995, 2010, 2024]) for (const recul of [4, 0]) {
+      ERA = { y, has: new Set(TECHS.filter((t) => t[3] <= y - recul).map((t) => t[0])) };
+      const l = []; ENGINES.forEach((g, gi) => g[1].forEach((e, ei) => { if (eraOK(Object.assign({}, ENG_BASE, e[1]))) l.push(gi * 100 + ei); }));
+      acces.push({ y, recul, moteurs: l, raisons: ['config|V8', 'fuelSys|di', 'gearbox|dct', 'abs|true', 'style|bio'].map((x) => { const [k, v] = x.split('|'); return eraDis(k, v === 'true' ? true : v) || ''; }) });
+    }
     const cal = {}; for (const y of [1900, 1912, 1916, 1955, 1987, 2024]) cal[y] = { ev: calOf(y).map((e) => [e.key, e.q, e.date, e.n, e.track]), pil: compPilots(y) };
     const mon = [[1234567, 1900], [-45600, 1958], [987, 1975], [6.4, 2020], [2.35e9, 2010], [1.5e8, 1990], [0.3, 1950]].map(([x, y]) => [x, y, moneyF(x, y), curName(y)]);
-    return { parties, lim, cal, mon, sauve };
+    return { parties, lim, acces, cal, mon, sauve };
   });
   console.log('Sauvegarde web avec des rivaux :', d.sauve);
   const sortie = path.join(__dirname, 'bureau_entreprise_references.json');
