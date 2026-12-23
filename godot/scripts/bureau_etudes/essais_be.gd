@@ -12,12 +12,18 @@ const ENTRETIENS := {"suivi": ["Entretien suivi", "Tout est fait à temps"], "ne
 var S: Dictionary
 var E: MoteurBE
 var C: VehiculeBE
-var dmg := {}                     ## fatigue de chaque organe, gardée d'un essai à l'autre
-var casse := {}                   ## {k, rpm, v} : organe cassé
+var usure: Dictionary             ## {dmg, casse} : partagée entre le banc et la piste (EntrepriseBE.usure)
+var dmg: Dictionary:              ## fatigue de chaque organe, 1 = casse
+	get: return usure.dmg
+	set(v): usure.dmg = v
+var casse: Dictionary:            ## {k, rpm, v} : organe cassé
+	get: return usure.casse
+	set(v): usure.casse = v
 var r := {}                       ## roulage en cours : {t, v (m/s), x, g, sh, mode, charge, rpm}
 
 
-func _init(conception: Dictionary) -> void:
+func _init(conception: Dictionary, p_usure := {"dmg": {}, "casse": {}}) -> void:
+	usure = p_usure
 	S = conception
 	E = MoteurBE.new(S)
 	C = VehiculeBE.new(S, E)
@@ -54,7 +60,11 @@ func casser(k: String, rpm: float, v: float) -> void:
 
 ## Prix de la remise en état : boîte seule, ou moteur entier.
 func prix_reparation() -> float:
-	return OutilsBE.rond(float(C.costs.Transmission) * 0.7 / 50.0) * 50.0 if casse.get("k", "") == "gearbox" else E.rebuild
+	return EssaisBE.prix_casse(str(casse.get("k", "")), E, C)
+
+
+static func prix_casse(k: String, moteur: MoteurBE, vehicule: VehiculeBE) -> float:
+	return OutilsBE.rond(float(vehicule.costs.Transmission) * 0.7 / 50.0) * 50.0 if k == "gearbox" else moteur.rebuild
 
 
 func reparer() -> void:

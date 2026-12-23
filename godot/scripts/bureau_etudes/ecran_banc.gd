@@ -30,7 +30,7 @@ var _tour := 0.0                  ## angle affiché du vilebrequin, ralenti pour
 static func ouvrir(p_car: Carriere, projet: EntrepriseBE = null) -> EcranBanc:
 	var p := EcranBanc.new()
 	p._preparer(p_car, "Banc d'essai", [["Banc", p._page_banc], ["Résistance", p._page_resistance], ["Durée de vie et entretien", p._page_vie]], projet)
-	p.banc = BancBE.new(p.e.S.duplicate(true))
+	p.banc = BancBE.new(p.e.S.duplicate(true), p.e.usure)
 	var E := p.banc.E
 	p._lbl_sous_titre.text = "%s · %s l · %s ch à %s tr/min · %s Nm à %s tr/min" % [E.c.full, p.n(E.L, 1), p.n(E.peakP), p.n(E.peakPrpm), p.n(E.peakT), p.n(E.peakTrpm)]
 	p._lbl_sous_titre.visible = true
@@ -102,7 +102,8 @@ func _casse() -> void:
 	var f := OutilsBE.t("FAILS", banc.casse.k)
 	if OutilsBE.vrai(f, "inner"):
 		_vue.ecorcher(true)
-	annoncer_casse(banc.casse.k, "au banc, à %s tr/min" % n(banc.casse.rpm, -1), banc.E.rebuild, banc.reconstruire)
+	annoncer_casse(banc.casse.k, ("pendant l'essai, à %s km/h et %s tr/min" % [n(banc.casse.v), n(banc.casse.rpm, -1)]) if banc.casse.has("v") else "au banc, à %s tr/min" % n(banc.casse.rpm, -1),
+		EssaisBE.prix_casse(banc.casse.k, banc.E, e.vehicule), banc.reconstruire)
 
 
 ## Ce qui a cassé, pourquoi, comment l'éviter ; `refaire` remet le prototype en état.

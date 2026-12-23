@@ -142,7 +142,7 @@ func _plan_banc(page: int, thermique := false) -> void:
 	if thermique:
 		p.banc.casse = {"k": "rods", "rpm": 8400.0}
 		p.banc.marche = false
-		p._vue.thermique = true
+		p._vue.regler_thermique(true)
 		p._vue.ecorcher(true)
 	await _attendre(20)
 
@@ -188,10 +188,8 @@ func _plan_piste(i: int, vue: String) -> void:
 		p._endu.t = EcranEssais.DUREE_ENDURANCE
 		await _attendre(4)
 		return
-	p.piste.choisir_decor(PisteBE.DECORS[i][0])
-	p.piste.choisir_vue(vue)
-	p._liste_decor.select(i)
-	p._liste_vue.select(PisteBE.VUES.find_custom(func(x: Array) -> bool: return x[0] == vue))
+	p.regler_decor(PisteBE.DECORS[i][0])
+	p.regler_vue(vue)
 	p.depart(1000)
 	p.course.t = 9.0
 	await _attendre(6)

@@ -663,12 +663,21 @@ func _test_ecran_essais() -> Array:
 	e.calculer()
 	var p := EcranEssais.ouvrir(car)
 	await _images(3)
-	for d: Array in PisteBE.DECORS:
-		p.piste.choisir_decor(d[0])
+	# les listes et la piste changent ensemble, dans les deux sens
+	for i in PisteBE.DECORS.size():
+		var d: String = PisteBE.DECORS[i][0]
+		p.regler_decor(d)
 		await _images(1)
-	for v: Array in PisteBE.VUES:
-		p.piste.choisir_vue(v[0])
+		var par_code := p._liste_decor.selected == i and p.piste.decor == d
+		p._liste_decor.select((i + 1) % PisteBE.DECORS.size())
+		p._liste_decor.item_selected.emit((i + 1) % PisteBE.DECORS.size())
+		if not par_code or p.piste.decor != PisteBE.DECORS[(i + 1) % PisteBE.DECORS.size()][0]:
+			err.append("décor %s : liste %d" % [d, p._liste_decor.selected])
+	for i in PisteBE.VUES.size():
+		p.regler_vue(PisteBE.VUES[i][0])
 		await _images(1)
+		if p._liste_vue.selected != i or p.piste.vue != PisteBE.VUES[i][0]:
+			err.append("vue %s : liste %d" % [PisteBE.VUES[i][0], p._liste_vue.selected])
 	if p.piste._bandes.size() != 3 or p.piste._roues.size() != 4:
 		err.append("piste : %d bandes, %d roues" % [p.piste._bandes.size(), p.piste._roues.size()])
 	p.appuyer("Lancer le 400 m")
@@ -702,6 +711,33 @@ func _test_ecran_essais() -> Array:
 		await _images(2)
 		if not p.essai.casse.is_empty() or _p() != p:
 			err.append("remise en état sans effet")
+	# fatigue et casse communes au banc et à la piste (js/02 ui.dmg, ui.broken) ; un réglage ne répare rien, un autre moteur si
+	p.essai.dmg = {"rods": 0.4}
+	p.fermer()
+	await _images(2)
+	var b := EcranBanc.ouvrir(car)
+	await _images(2)
+	if absf(float(b.banc.fatigue()[1]) - 0.4) > 0.05 or not b._tuiles.text.contains("Fatigue"):
+		err.append("fatigue de la piste absente au banc : %s" % str(b.banc.fatigue()))
+	b._vue.regler_thermique(true)
+	if not b._vue._camera.button_pressed or not b._vue.thermique:
+		err.append("caméra thermique : interrupteur et vue en désaccord")
+	b.banc.casse = {"k": "gearbox", "rpm": 5000.0}
+	b.fermer()
+	await _images(2)
+	p = EcranEssais.ouvrir(car)
+	p.appuyer("Lancer le 400 m")
+	await _images(2)
+	if not p.course.is_empty() or _p() == p or not _p()._lbl_titre.text.begins_with("Transmission cassée"):
+		err.append("casse au banc ignorée sur la piste")
+	Interface.fermer_tout()
+	await _images(1)
+	e.S.bore = float(e.S.bore) + 1.0
+	e.calculer()
+	var garde: bool = not e.usure.casse.is_empty()
+	MesMoteursBE.monter(e, MesMoteursBE.enregistrer(e, "Neuf"))
+	if not garde or not e.usure.casse.is_empty() or not e.usure.dmg.is_empty():
+		err.append("moteur changé : usure %s" % str(e.usure))
 	Interface.fermer_tout()
 	car.marque = avant
 	await _images(2)
@@ -791,6 +827,12 @@ func _test_mode_libre() -> Array:
 	await _images(1)
 	var d: Dictionary = JSON.parse_string(JSON.stringify(car.ecrire()))
 	car.lire(d)
+	# cumul : ingénieur ET propriétaire de garages, comme dans le web (hire ne touche pas à la propriété)
+	car.c.coin = true
+	var garages := car.garages_possedes()
+	car.embaucher("ing")
+	if garages.is_empty() or car.garages_possedes() != garages or not car.possede("garage1") or car.employeur().sem != 7600.0:
+		err.append("cumul : garages %s puis %s" % [garages, car.garages_possedes()])
 	var e := LibreBE.new(car.c.libre)
 	if float(e.S.bore) != 91.0 or MesMoteursBE.liste(e).size() != 1 or not car.marque.G.is_empty():
 		err.append("sauvegarde : alésage %s, %d moteur" % [e.S.bore, MesMoteursBE.liste(e).size()])

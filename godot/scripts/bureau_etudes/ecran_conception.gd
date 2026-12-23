@@ -473,6 +473,7 @@ func _moteurs(o: Container) -> void:
 		var m: Variant = ob.get_item_metadata(i)
 		if m is Array:
 			ConceptionBE.charger_moteur(e.S, m[0], m[1])
+			e.moteur_neuf()
 			_accepte = ""
 			_prix = 0.0
 			_recalculer())
