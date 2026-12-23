@@ -19,12 +19,13 @@ var jour := 1
 var minute := 8.0 * 60.0      ## minute du jour (0..1440)
 var nuit := 0.0               ## 0 = plein jour, 1 = nuit noire (réglé par le ciel, lu par tous)
 var temps_fige := false       ## tests et captures : l'heure ne bouge pas
+var a_deux := false           ## on joue à deux (PartieADeux) : ni menu ni panneau n'arrête l'horloge
 var _arrets := {}             ## qui arrête l'horloge (id d'objet → vrai) : grande carte, panneaux « hors du temps »
 var stats := {"vidanges": 0, "gains": 0.0, "km": 0.0}
 
 
 func _process(delta: float) -> void:
-	if temps_fige or get_tree().paused or not _arrets.is_empty():
+	if get_tree().paused or horloge_arretee():
 		return
 	minute += delta * MINUTES_PAR_SECONDE
 	if minute >= 1440.0:
@@ -44,7 +45,7 @@ func reprendre_horloge(qui: Object) -> void:
 
 
 func horloge_arretee() -> bool:
-	return temps_fige or not _arrets.is_empty()
+	return temps_fige or (not a_deux and not _arrets.is_empty())
 
 
 ## Émet un événement sur le bus commun.

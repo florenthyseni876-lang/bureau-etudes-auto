@@ -17,6 +17,7 @@ var lbl_fiche: RichTextLabel
 var lbl_aide: Label
 var panneau_perf: PanelContainer
 var lbl_perf: Label
+var lbl_ami: Label                 ## où est l'autre joueur (jeu à deux)
 var _carte := ""
 var panneau_jauge: PanelContainer
 var jauge: Control
@@ -138,6 +139,25 @@ func _ready() -> void:
 	_carte = RenderingServer.get_video_adapter_name()
 	if _carte == "":
 		_carte = "(sans carte graphique : mode sans fenêtre)"
+
+
+## Jeu à deux : où est l'autre joueur, sous l'heure ("" : on joue seul).
+func regler_ami(texte: String) -> void:
+	if lbl_ami == null:
+		if texte == "":
+			return
+		var p := PanelContainer.new()
+		p.name = "Ami"
+		p.add_theme_stylebox_override("panel", style_panneau())
+		p.position = Vector2(16, 64)
+		add_child(p)
+		lbl_ami = Label.new()
+		lbl_ami.add_theme_font_size_override("font_size", 16)
+		lbl_ami.add_theme_color_override("font_color", Color("8dffb0"))
+		p.add_child(lbl_ami)
+	lbl_ami.text = texte
+	(lbl_ami.get_parent() as Control).visible = texte != ""
+	panneau_perf.position.y = 64.0 if texte == "" else 110.0
 
 
 func _process(_delta: float) -> void:

@@ -140,6 +140,14 @@ func corps() -> VBoxContainer:
 	return _corps
 
 
+## Vide la zone de contenu, pour la remplir à nouveau.
+func vider() -> void:
+	_boutons = _boutons.filter(func(b: Button) -> bool: return not _corps.is_ancestor_of(b))
+	for n in _corps.get_children():
+		_corps.remove_child(n)
+		n.queue_free()
+
+
 ## Ajoute (ou retrouve) un onglet et renvoie sa zone de contenu défilante.
 func onglet(nom: String) -> VBoxContainer:
 	for i in _onglets.get_tab_count():

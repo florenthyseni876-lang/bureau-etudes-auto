@@ -19,6 +19,7 @@ const HAMEAUX: Array[Dictionary] = [
 ]
 ## [couleur, type du shader des champs (0 pré, 0,5 céréales, 1 labour), pré clôturé ?]
 const CULTURES: Array = [[0xd8c060, 0.5, false], [0x7ab050, 0.0, false], [0x8a6a46, 1.0, false], [0xe8d640, 0.5, false], [0x9cc070, 0.0, true], [0xa8c878, 0.0, true], [0xc8b050, 0.5, false]]
+const GRANDES_CULTURES: Array = [[0xd8c060, 0.5], [0x7ab050, 0.0], [0x8a6a46, 1.0], [0xe8d640, 0.5], [0xc8b050, 0.5]]
 const BOIS := Color("7a5a3a")
 
 static var _reserves: Array[Rect2] = []
@@ -141,6 +142,16 @@ static func _case(u: Dictionary, r: Rect2, regions: Regions) -> void:
 			if not await regions.tranche():
 				return
 			if not _libre(p, 7.0, proches, regions):
+				# parcelle coupée par une route ou une réserve (vide dans la version web) : ses quarts libres sont cultivés
+				for q in 4:
+					var quart := Rect2(p.position + Vector2(q % 2, floori(q / 2.0)) * (p.size * 0.5 + Vector2(1.5, 1.5)), p.size * 0.5 - Vector2(1.5, 1.5))
+					if not await regions.tranche():
+						return
+					if _libre(quart, 7.0, proches, regions):
+						_champ(champs, quart, GRANDES_CULTURES[rng.randi() % GRANDES_CULTURES.size()])
+						nb_champs += 1
+						if rng.randf() < 0.5:
+							_bordure(dec, quart, rng)
 				continue
 			if ferme:
 				ferme = false
@@ -155,21 +166,14 @@ static func _case(u: Dictionary, r: Rect2, regions: Regions) -> void:
 					dec.arbre(rng.randf_range(p.position.x + 6.0, p.end.x - 6.0), rng.randf_range(p.position.y + 6.0, p.end.y - 6.0), 0.9 + rng.randf() * 0.7, rng.randf() < 0.3)
 				continue
 			var culture: Array = CULTURES[rng.randi() % CULTURES.size()]
-			var col := Monde.couleur(culture[0]).srgb_to_linear()
-			col.a = culture[1]
-			champs.set_color(col)
-			for q: Vector2 in [p.position, Vector2(p.end.x, p.position.y), p.end, p.position, p.end, Vector2(p.position.x, p.end.y)]:
-				champs.add_vertex(Vector3(q.x, 0.012, q.y))
+			_champ(champs, p, culture)
 			nb_champs += 1
 			if culture[2]:
 				await _pre(m, dec, p.grow(-1.0), rng, regions)
 				if Regions.ferme():
 					return
 			elif rng.randf() < 0.8:
-				if rng.randf() < 0.5:
-					_haie(dec, p.position + Vector2(1, -1.5), Vector2(p.end.x - 1.0, p.position.y - 1.5), rng)
-				else:
-					_haie(dec, p.position + Vector2(-1.5, 1), Vector2(p.position.x - 1.5, p.end.y - 1.0), rng)
+				_bordure(dec, p, rng)
 	if nb_champs > 0:
 		var mi := MeshInstance3D.new()
 		mi.name = "Champs"
@@ -182,6 +186,22 @@ static func _case(u: Dictionary, r: Rect2, regions: Regions) -> void:
 	if not await regions.tranche():
 		return
 	await dec.terminer()
+
+
+static func _champ(st: SurfaceTool, p: Rect2, culture: Array) -> void:
+	var col := Monde.couleur(culture[0]).srgb_to_linear()
+	col.a = culture[1]
+	st.set_color(col)
+	for q: Vector2 in [p.position, Vector2(p.end.x, p.position.y), p.end, p.position, p.end, Vector2(p.position.x, p.end.y)]:
+		st.add_vertex(Vector3(q.x, 0.012, q.y))
+
+
+## Haie au nord ou à l'ouest du champ.
+static func _bordure(dec: DecorRegion, p: Rect2, rng: RandomNumberGenerator) -> void:
+	if rng.randf() < 0.5:
+		_haie(dec, p.position + Vector2(1, -1.5), Vector2(p.end.x - 1.0, p.position.y - 1.5), rng)
+	else:
+		_haie(dec, p.position + Vector2(-1.5, 1), Vector2(p.position.x - 1.5, p.end.y - 1.0), rng)
 
 
 static func _mat_champs() -> ShaderMaterial:
@@ -264,7 +284,7 @@ static func abords(e: Dictionary, s0: float, s1: float, m: RouteMaillage, dec: D
 			var b := minf(s1, v.y if v.x >= 0.0 else float(e.longueur) + v.y)
 			if b - a > 4.0:
 				for sd: float in [1.0, -1.0]:
-					_antibruit(m, e, a, b, sd)
+					_antibruit(m, dec, e, a, b, sd)
 					if not await regions.tranche():
 						return
 		return
@@ -384,16 +404,38 @@ static func _lieu_dit(e: Dictionary, s: float, nom: String, abri: bool, dec: Dec
 
 
 ## Mur antibruit : soubassement de béton, panneaux de bois, poteaux tous les 4 m.
-static func _antibruit(m: RouteMaillage, e: Dictionary, s0: float, s1: float, sd: float) -> void:
+## Par pans de 40 m, de hauteurs et de teintes différentes, séparés par des bosquets de 8 m ; lierre et buissons au pied.
+## Les pans suivent l'abscisse de la route : deux morceaux voisins se raccordent.
+static func _antibruit(m: RouteMaillage, dec: DecorRegion, e: Dictionary, s0: float, s1: float, sd: float) -> void:
 	var ch: Chemin = e.chemin
 	var n := maxi(1, ceili((s1 - s0) / 4.0))
 	for i in n:
-		var a := ch.pos(lerpf(s0, s1, float(i) / n), sd * 15.4)
+		var sa := lerpf(s0, s1, float(i) / n)
+		var k := floori((sa + (0.0 if sd > 0.0 else 24.0)) / 4.0)
+		var pan := floori(k / 12.0)
+		var rang := posmod(k, 12)
+		var a := ch.pos(sa, sd * 15.4)
 		var b := ch.pos(lerpf(s0, s1, float(i + 1) / n), sd * 15.4)
+		if rang >= 10:
+			var c := (a + b) * 0.5
+			dec.buisson(c.x, c.y, 1.7, 1.9)
+			var p := ch.pos(sa + 2.0, sd * 18.6)
+			if rang == 10:
+				dec.arbre(p.x, p.y, 1.1, posmod(pan, 3) == 0)
+			else:
+				dec.buisson(p.x, p.y, 1.5, 1.4)
+			if rang == 10:
+				m.poteau(a, 3.9, 0.38, Color("5a6068"))
+			continue
+		var haut: float = [3.8, 3.1, 3.5][posmod(pan, 3)]
+		var bois: Color = [Color("8a6a4a"), Color("6f8a5a"), Color("97917f")][posmod(pan, 3)]
 		m.poutre(a, b, 0.0, 1.0, 0.3, Color("bab6ac"))
-		m.poutre(a, b, 1.0, 3.8, 0.18, Color("8a6a4a") if i % 6 else Color("6f8a5a"))
-		m.poteau(a, 4.0, 0.38, Color("5a6068"))
+		m.poutre(a, b, 1.0, haut, 0.18, bois.darkened(0.06 * (rang % 2)))
+		m.poteau(a, haut + 0.2, 0.38, Color("5a6068"))
 		m._collision(a, b, 3.8, 0.4)
+		if posmod(k * 7 + pan * 3, 5) < 2:
+			var pied := ch.pos(sa + 2.0, sd * 14.6)
+			dec.buisson(pied.x, pied.y, 0.8, 1.1 if rang % 3 else 1.9)
 
 
 ## Pont de chemin agricole par-dessus l'autoroute : tablier à 6,8 m, piles, culées, remblais engazonnés solides.

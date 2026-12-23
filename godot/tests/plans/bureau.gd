@@ -3,7 +3,11 @@ extends PlansCaptures
 
 
 func plans() -> Dictionary:
-	var d := {"bureau_fonder": [10.0 * 60, _plan_fonder], "bureau_journal": [10.0 * 60, _plan_journal], "bureau_course": [10.0 * 60, _plan_course], "bureau_banc": [10.0 * 60, _plan_banc.bind(0)], "bureau_banc_resistance": [10.0 * 60, _plan_banc.bind(1)], "bureau_usine_siege": [10.0 * 60, _plan_usine_siege], "bureau_galerie_3d": [10.0 * 60, _plan_galerie], "bureau_ponton": [10.0 * 60, _plan_etape.bind(1, 1950)], "bureau_carrosserie_1925": [10.0 * 60, _plan_etape.bind(1, 1925)]}
+	var d := {"bureau_fonder": [10.0 * 60, _plan_fonder], "bureau_journal": [10.0 * 60, _plan_journal], "bureau_course": [10.0 * 60, _plan_course], "bureau_banc": [10.0 * 60, _plan_banc.bind(0)], "bureau_banc_resistance": [10.0 * 60, _plan_banc.bind(1)], "bureau_banc_thermique": [10.0 * 60, _plan_banc.bind(0, true)], "bureau_usine_siege": [10.0 * 60, _plan_usine_siege], "bureau_moteurs_3d": [10.0 * 60, _plan_moteurs.bind(false)], "bureau_moteurs_ecorches": [10.0 * 60, _plan_moteurs.bind(true)], "bureau_galerie_3d": [10.0 * 60, _plan_galerie], "bureau_ponton": [10.0 * 60, _plan_etape.bind(1, 1950)], "bureau_carrosserie_1925": [10.0 * 60, _plan_etape.bind(1, 1925)]}
+	for i in 5:
+		d["bureau_piste_" + str(PisteBE.DECORS[i][0])] = [10.0 * 60, _plan_piste.bind(i, ["poursuite", "poursuite", "cote", "cockpit", "poursuite"][i])]
+	d["bureau_piste_helico"] = [10.0 * 60, _plan_piste.bind(1, "helico")]
+	d["bureau_endurance"] = [10.0 * 60, _plan_piste.bind(0, "")]
 	for i in 7:
 		d["bureau_" + ["siege", "gamme", "recherche", "usine", "marche", "marketing", "competition"][i]] = [10.0 * 60, _plan_page.bind(i)]
 		d["bureau_etape_" + ["moteur", "carrosserie", "transmission", "trains", "habitacle", "essais", "vente"][i]] = [10.0 * 60, _plan_etape.bind(i, 1965)]
@@ -122,7 +126,7 @@ func _plan_usine_siege() -> void:
 	await _attendre(3)
 
 
-func _plan_banc(page: int) -> void:
+func _plan_banc(page: int, thermique := false) -> void:
 	var e := _marque(1995, 0)
 	e.concevoir()
 	ConceptionBE.charger_moteur(e.S, 3, 4)
@@ -133,4 +137,59 @@ func _plan_banc(page: int) -> void:
 		p.banc.avancer(0.05)
 	p.banc.provoquer("misfire", true)
 	p.choisir_onglet(page)
+	if thermique:
+		p.banc.casse = {"k": "rods", "rpm": 8400.0}
+		p.banc.marche = false
+		p._vue.thermique = true
+		p._vue.ecorcher(true)
+	await _attendre(20)
+
+
+## Six moteurs d'architectures différentes, habillés ou écorchés.
+func _plan_moteurs(ecorche: bool) -> void:
+	Interface.fermer_tout()
+	var p := Panneau.creer("Moteurs en 3D", "", 1250.0, 700.0)
+	var g := GridContainer.new()
+	g.columns = 3
+	p.corps().add_child(g)
+	for x: Array in [{"config": "I4", "fuelSys": "carb", "valvetrain": "ohv", "blockMat": "iron", "headMat": "iron", "manifold": "cast", "cat": "none", "gearbox": "man"}, {"config": "I6", "aspiration": "turbo", "boost": 0.9, "intercooler": "air", "valvetrain": "dohc4", "manifold": "tub"},
+			{"config": "V8", "valvetrain": "dohc4", "aspiration": "biturbo", "boost": 0.9, "intercooler": "water", "manifold": "race"}, {"config": "F6", "valvetrain": "dohc4", "manifold": "race"}, {"config": "I4", "fuel": "diesel", "fuelSys": "cr", "cr": 16.0, "aspiration": "turbo", "turboType": "vgt", "boost": 1.4, "intercooler": "air", "limiter": 4800.0},
+			{"config": "R2", "bore": 105.0, "stroke": 80.0, "aspiration": "turbo", "boost": 0.7}].map(func(d: Dictionary) -> Array: return [d]):
+		var s := OutilsBE.conception(x[0])
+		OutilsBE.corriger(s)
+		var v := Vue3dBE.new()
+		v.custom_minimum_size = Vector2(395, 270)
+		v._zoom = 1.75
+		v._angle = -0.85
+		v._haut = 0.32
+		g.add_child(v)
+		var t := Time.get_ticks_usec()
+		var m := v.montrer_moteur(MoteurBE.new(s))
+		m.ecorcher(ecorche)
+		m.poser(0.6)
+		print(s.config, " : ", (Time.get_ticks_usec() - t) / 1000, " ms, ", m.pieces.size(), " pièces")
+	Interface.ouvrir(p)
 	await _attendre(3)
+
+
+## Essais : 1 000 m départ arrêté vu dans un décor, ou bilan d'une endurance.
+func _plan_piste(i: int, vue: String) -> void:
+	var e := _marque(1998, 0)
+	e.concevoir()
+	e.S.name = "Vallon Sport"
+	e.S.body = "coupe"
+	e.calculer()
+	var p := EcranEssais.ouvrir(_car())
+	if vue == "":
+		p.choisir_onglet(1)
+		p.lancer_endurance()
+		p._endu.t = EcranEssais.DUREE_ENDURANCE
+		await _attendre(4)
+		return
+	p.piste.choisir_decor(PisteBE.DECORS[i][0])
+	p.piste.choisir_vue(vue)
+	p._liste_decor.select(i)
+	p._liste_vue.select(PisteBE.VUES.find_custom(func(x: Array) -> bool: return x[0] == vue))
+	p.depart(1000)
+	p.course.t = 9.0
+	await _attendre(6)

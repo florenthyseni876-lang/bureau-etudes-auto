@@ -7,7 +7,6 @@ extends EcranBE
 ##   EcranBanc.ouvrir(car)      (moteur de car.marque.S)
 
 const NIVEAUX := {"ok": ["Correct", VERT], "warn": ["À la limite", ORANGE], "crit": ["Usure rapide", Color(1.0, 0.55, 0.2)], "break": ["Casse à fond", ROUGE]}
-const DEBIT := 22050.0
 
 var banc: BancBE
 var _regime: HSlider
@@ -23,10 +22,9 @@ var _contact: Button
 var _fond: Button
 var _suivi := 0.0
 var _en_maj := false
-var _son: AudioStreamPlayer
-var _synthe: SonMoteur            ## fabrique le son sans être dans la scène
-var _lecture: AudioStreamGeneratorPlayback
-var _muet := false
+var _son: SonEssaiBE
+var _vue: VueMoteurBE
+var _tour := 0.0                  ## angle affiché du vilebrequin, ralenti pour rester lisible
 
 
 static func ouvrir(p_car: Carriere) -> EcranBanc:
@@ -38,9 +36,10 @@ static func ouvrir(p_car: Carriere) -> EcranBanc:
 	p._lbl_sous_titre.visible = true
 	p._contact = p.bouton_pied("Couper le moteur", p._demarrer)
 	p._fond = p.bouton_pied("Accélération à fond", p._accelerer, true)
-	p.bouton_pied("Couper le son", func() -> void: p._muet = not p._muet)
+	p.bouton_pied("Couper le son", func() -> void: p._son.muet = not p._son.muet)
 	p.bouton_pied("Fermer", p.fermer)
-	p._preparer_son()
+	p._son = SonEssaiBE.new(p.banc.E)
+	p.add_child(p._son)
 	Interface.ouvrir(p)
 	for i in 3:
 		p.remplir(i)
@@ -50,40 +49,8 @@ static func ouvrir(p_car: Carriere) -> EcranBanc:
 
 # ═══════════ Son ═══════════
 
-func _preparer_son() -> void:
-	_synthe = SonMoteur.new()
-	_synthe.actif = true
-	_synthe.carburant = "diesel" if banc.E.dz else "essence"
-	_synthe.cylindres = int(maxf(2.0, banc.E.rot * 2.0 if banc.E.rot > 0.0 else banc.E.n))
-	_synthe.sport = {"free": 1.0, "sport": 0.7, "valve": 0.6}.get(banc.S.muffler, 0.0)
-	_son = AudioStreamPlayer.new()
-	_son.stream = FluxGenere.obtenir(DEBIT, 0.12)
-	_son.volume_db = -8.0
-	add_child(_son)
-
-
-func _exit_tree() -> void:
-	super()
-	_lecture = null
-	if _synthe:
-		_synthe.free()
-		_synthe = null
-
-
 func _jouer() -> void:
-	if _lecture == null:
-		_son.play()
-		_lecture = _son.get_stream_playback()
-	if _lecture == null:
-		return
-	_synthe.actif = banc.marche and not _muet
-	_synthe.rpm = banc.rpm
-	_synthe.charge = banc.charge / 100.0
-	_synthe.limiteur = not banc.montee.is_empty() and bool(banc.montee.cut)
-	_synthe.panne = "batterie" if banc.en_panne("misfire") or banc.E.mism == "lean" else ""
-	var k := _lecture.get_frames_available()
-	if k > 0:
-		_lecture.push_buffer(_synthe.generer(k))
+	_son.regler(banc.marche, banc.rpm, banc.charge / 100.0, not banc.montee.is_empty() and bool(banc.montee.cut), banc.en_panne("misfire") or banc.E.mism == "lean")
 
 
 # ═══════════ Déroulement ═══════════
@@ -96,6 +63,12 @@ func _process(delta: float) -> void:
 	_jouer()
 	if avant and not banc.casse.is_empty():
 		_casse()
+	if _vue and _vue.is_visible_in_tree():
+		if banc.marche:
+			_tour += delta * TAU * (0.3 + banc.rpm / 2000.0)
+			_vue.modele.poser(_tour)
+		if not banc.T.is_empty():
+			_vue.modele.chauffer(banc.T, _vue.thermique, [] if banc.casse.is_empty() else OutilsBE.t("FAILS", banc.casse.k).part)
 	_suivi -= delta
 	if _compteur:
 		_compteur.queue_redraw()
@@ -127,12 +100,21 @@ func _accelerer() -> void:
 
 func _casse() -> void:
 	var f := OutilsBE.t("FAILS", banc.casse.k)
-	var p := Panneau.creer("Moteur cassé : %s" % str(f.n).to_lower(), "au banc, à %s tr/min" % n(banc.casse.rpm, -1), 760.0, 380.0)
-	p.texte(p.corps(), str(f.cons))
-	p.texte(p.corps(), "[b]Pour que ça ne recommence pas :[/b] %s" % f.fix)
-	p.texte(p.corps(), "[color=#9aa0a8]Chez un client, reconstruire ce moteur coûterait %s €. Ici, c'est un prototype.[/color]" % n(banc.E.rebuild))
-	p.bouton_pied("Reconstruire le moteur", func() -> void:
-		banc.reconstruire()
+	if OutilsBE.vrai(f, "inner"):
+		_vue.ecorcher(true)
+	annoncer_casse(banc.casse.k, "au banc, à %s tr/min" % n(banc.casse.rpm, -1), banc.E.rebuild, banc.reconstruire)
+
+
+## Ce qui a cassé, pourquoi, comment l'éviter ; `refaire` remet le prototype en état.
+static func annoncer_casse(k: String, ou: String, prix: float, refaire: Callable) -> void:
+	var x := OutilsBE.t("FAILS", k)
+	var boite := k == "gearbox"
+	var p := Panneau.creer("%s : %s" % ["Transmission cassée" if boite else "Moteur cassé", str(x.n).to_lower()], ou, 760.0, 380.0)
+	p.texte(p.corps(), str(x.cons))
+	p.texte(p.corps(), "[b]Pour que ça ne recommence pas :[/b] %s" % x.fix)
+	p.texte(p.corps(), "[color=#9aa0a8]Chez un client, la réparation coûterait %s €. Ici, c'est un prototype.[/color]" % OutilsBE.nombre(prix))
+	p.bouton_pied("Réparer la boîte" if boite else "Reconstruire le moteur", func() -> void:
+		refaire.call()
 		p.fermer(), true)
 	Interface.ouvrir(p)
 
@@ -181,6 +163,10 @@ func _page_banc(o: Container) -> void:
 	boutons_ligne(g, [["Ralenti", banc.point.bind("idle")], ["Couple maxi", banc.point.bind("tq")], ["Puissance maxi", banc.point.bind("pw")], ["Rupteur", banc.point.bind("lim")]])
 	_alerte = note(g, "", ORANGE)
 	_alerte.custom_minimum_size.y = 62.0
+	var c := _colonne(h, 1.35)
+	_vue = VueMoteurBE.new(300.0, true)
+	c.add_child(_vue)
+	_vue.montrer(banc.E)
 	var d := _colonne(h, 1.0)
 	_tuiles = Label.new()
 	_tuiles.add_theme_font_size_override("font_size", 16)

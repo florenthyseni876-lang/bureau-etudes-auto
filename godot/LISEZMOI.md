@@ -34,6 +34,8 @@ les prix et la paie viennent de ses fichiers (voir « Correspondance avec la ver
   rendu, qualité active et appels de rendu, pour savoir si le jeu est fluide sur un PC donné.
 - **Qualité Ultra** (PC puissants, rendu Forward+) : ombres plus fines (atlas 4096, filtre doux élevé) et portées à 140 m,
   SSAO et éclairage indirect SSIL, reflets d'écran (SSR), brouillard volumétrique léger, MSAA ×4 et TAA.
+- **Jouer à deux** (menu Échap ou menu principal) : l'un ouvre sa partie et donne son adresse et un code, l'autre la rejoint, sur
+  le même réseau local (UDP 24870). Pour l'instant on se voit marcher et conduire ; clients et argent communs viennent ensuite.
 - **Menu principal** au lancement (continuer, nouvelle partie, réglages, succès, crédits) ; `-- --sans-menu` pour aller droit au jeu.
 - **Sauvegarde** dans `user://sauvegarde.json` (fichier JSON lisible), y compris un travail en cours ; la partie est
   enregistrée à chaque voiture rendue et reprise au lancement.

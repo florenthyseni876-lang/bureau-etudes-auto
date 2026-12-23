@@ -36,7 +36,7 @@ func _ready() -> void:
 	_cadre = cadre
 	_fond.add_child(cadre)
 	_principal = VBoxContainer.new()
-	_principal.add_theme_constant_override("separation", 10)
+	_principal.add_theme_constant_override("separation", 6)
 	cadre.add_child(_principal)
 	var titre := Label.new()
 	titre.text = "Pause"
@@ -50,6 +50,7 @@ func _ready() -> void:
 		if Sauvegarde.charger():
 			fermer())
 	_bouton(_principal, "Nouvelle partie", func() -> void: MenuPrincipal.nouvelle_partie(get_parent() as Jeu))
+	_bouton(_principal, "Jouer à deux", func() -> void: PanneauxReseau.ouvrir(get_parent().get_node("PartieADeux") as PartieADeux))
 	_bouton(_principal, "Succès", func() -> void: Interface.ouvrir(PanneauxPlateforme.succes(get_parent() as Jeu)))
 	_bouton(_principal, "Crédits", func() -> void: Interface.ouvrir(PanneauxPlateforme.credits()))
 	_bouton(_principal, "Quitter le jeu", func() -> void:
@@ -80,7 +81,7 @@ func _dimensionner() -> void:
 func _bouton(parent: Control, texte: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = texte
-	b.custom_minimum_size = Vector2(0, 42)
+	b.custom_minimum_size = Vector2(0, 38 if parent == _principal else 42)   # dix boutons, même en très grande interface
 	b.add_theme_font_size_override("font_size", 18)
 	b.pressed.connect(action)
 	parent.add_child(b)
@@ -272,15 +273,22 @@ func _montrer_reglages(oui: bool) -> void:
 
 func ouvrir() -> void:
 	ouvert = true
+	Interface.menu_ouvert = true
 	visible = true
 	_montrer_reglages(false)
-	get_tree().paused = true
+	get_tree().paused = not Partie.a_deux
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	(_principal.get_child(1) as Button).grab_focus()
 
 
+## Nouvelle partie : la scène disparaît, menu ouvert.
+func _exit_tree() -> void:
+	Interface.menu_ouvert = false
+
+
 func fermer() -> void:
 	ouvert = false
+	Interface.menu_ouvert = false
 	visible = false
 	_attente_touche = ""
 	get_tree().paused = false
@@ -301,10 +309,8 @@ func _input(ev: InputEvent) -> void:
 	if ev.is_action_pressed("menu"):
 		if suspendu and not _retour.is_valid():
 			return
-		if Interface.bloque_le_jeu():
-			return   # un panneau est ouvert (succès, crédits, confirmation) : Échap le ferme
-		if not ouvert and Interface.bloque_le_jeu():
-			return   # un panneau est ouvert : Échap le ferme (voir Panneau)
+		if Interface.panneau_actif():
+			return   # un panneau est ouvert (atelier, succès, crédits, confirmation) : Échap le ferme (voir Panneau)
 		if not ouvert:
 			ouvrir()
 		elif _reglages.visible:
