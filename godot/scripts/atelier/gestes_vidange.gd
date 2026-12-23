@@ -134,6 +134,21 @@ func manque() -> String:
 	return ""
 
 
+func suivant() -> Array[String]:
+	if e.bouchon == "serre" and e.filtre == "neuf" and float(e.vidange) >= 1.0 and e.bac != "pose":
+		var l: Array[String] = ["@baisser"]
+		if not e.rempli or e.remplissage_ouvert:
+			l.append_array(["@ouvrir", "verser", "remplissage"])
+		elif not e.jauge or e.trop:
+			l.append_array(["@ouvrir", "jauge"])
+		return l
+	if e.bac == "range" and not e.bac_vide:
+		return ["bac_prendre"]
+	if e.bac == "pose" and float(e.vidange) < 1.0 and e.bouchon == "serre":
+		return ["@lever", "bouchon"]
+	return ["@lever", "filtre", "bouchon", "bac_poser"]
+
+
 func blocage() -> Array:
 	var l := []
 	if e.bouchon != "serre":
