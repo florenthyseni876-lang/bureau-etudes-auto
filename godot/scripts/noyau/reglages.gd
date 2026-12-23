@@ -91,6 +91,8 @@ var boite_manuelle := false   ## passages au choix du joueur (rapport_plus / rap
 var afficher_performances := false   ## compteur d'images par seconde (F3)
 var disposition := 0   ## lettres affichées : 0 = celles du clavier détecté, 1 = AZERTY, 2 = QWERTY
 var manette_active := false   ## le joueur se sert de la manette : les aides à l'écran donnent ses boutons
+var prenom := ""              ## nom montré à l'autre joueur (jeu à deux)
+var derniere_adresse := ""    ## dernière partie rejointe
 var touches := {}   ## action → physical_keycode choisi par le joueur (remplace la 1re touche par défaut)
 
 
@@ -129,6 +131,8 @@ func charger() -> void:
 	aides = bool(cfg.get_value("commandes", "aides", aides))
 	boite_manuelle = bool(cfg.get_value("commandes", "boite_manuelle", boite_manuelle))
 	disposition = clampi(int(cfg.get_value("commandes", "disposition", disposition)), 0, 2)
+	prenom = str(cfg.get_value("reseau", "prenom", prenom)).left(14)
+	derniere_adresse = str(cfg.get_value("reseau", "derniere_adresse", derniere_adresse)).left(60)
 	var t: Variant = cfg.get_value("commandes", "touches", {})
 	touches = t if t is Dictionary else {}
 
@@ -158,6 +162,8 @@ func enregistrer() -> void:
 	cfg.set_value("commandes", "boite_manuelle", boite_manuelle)
 	cfg.set_value("commandes", "disposition", disposition)
 	cfg.set_value("commandes", "touches", touches)
+	cfg.set_value("reseau", "prenom", prenom)
+	cfg.set_value("reseau", "derniere_adresse", derniere_adresse)
 	cfg.save(FICHIER)
 
 

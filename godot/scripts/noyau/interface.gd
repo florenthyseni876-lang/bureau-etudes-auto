@@ -20,6 +20,7 @@ var theme_jeu: Theme
 var _racine: Control
 var _notifications: VBoxContainer
 var _pile: Array[Control] = []
+var menu_ouvert := false        ## menu Échap : à deux, le monde continue dessous
 var _souris_avant := Input.MOUSE_MODE_VISIBLE
 
 
@@ -131,7 +132,7 @@ func panneau_actif() -> Control:
 
 ## Vrai quand un panneau a la main : le jeu ignore alors ses commandes (déplacement, E, F…).
 func bloque_le_jeu() -> bool:
-	return not _pile.is_empty()
+	return menu_ouvert or not _pile.is_empty()
 
 
 func fermer_tout() -> void:

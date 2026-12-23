@@ -10,6 +10,7 @@ signal arrive
 const VITESSE := 1.3
 
 var chemin: Array[Vector3] = []
+var allure := -1.0              ## ≥ 0 : déplacé de l'extérieur (autre joueur), jambes à cette vitesse (m/s)
 var regard := Vector3.ZERO      ## point vers lequel se tourner une fois arrivé
 var _jambes: Array[Node3D] = []
 var _bras: Array[Node3D] = []
@@ -67,7 +68,12 @@ func en_marche() -> bool:
 
 
 func _process(delta: float) -> void:
-	if chemin.is_empty():
+	var marche := not chemin.is_empty() or allure > 0.3
+	if allure > 0.3:
+		_phase += delta * minf(4.0 + allure * 1.6, 13.0)
+	elif allure >= 0.0:
+		_phase = move_toward(_phase, 0.0, delta * 4.0)
+	elif chemin.is_empty():
 		# attend : se tourne doucement vers le point regardé, bras le long du corps
 		var d := regard - global_position
 		if d.length() > 0.1:
@@ -87,9 +93,9 @@ func _process(delta: float) -> void:
 			global_position += d.normalized() * pas_m
 			rotation.y = lerp_angle(rotation.y, atan2(d.x, d.z), minf(1.0, delta * 8.0))
 		_phase += delta * 7.0
-	var a := sin(_phase) * (0.45 if not chemin.is_empty() else 0.0)
+	var a := sin(_phase) * (0.45 if marche else 0.0)
 	_t += delta
-	var p := pose if chemin.is_empty() else "idle"
+	var p := "idle" if marche else pose
 	# posture : buste (penché, abaissé), jambes et bras de repos
 	var penche := 0.0
 	var baisse := 0.0
@@ -122,5 +128,5 @@ func _process(delta: float) -> void:
 	_buste.position.y = lerpf(_buste.position.y, 0.9 - baisse, k)
 	for i in 2:
 		_jambes[i].position.y = _buste.position.y
-		_jambes[i].rotation.x = lerpf(_jambes[i].rotation.x, jambes, k) if chemin.is_empty() else a * (1.0 if i == 0 else -1.0)
-		_bras[i].rotation.x = -a * 0.8 * (1.0 if i == 0 else -1.0) if not chemin.is_empty() else lerpf(_bras[i].rotation.x, bras, k)
+		_jambes[i].rotation.x = lerpf(_jambes[i].rotation.x, jambes, k) if not marche else a * (1.0 if i == 0 else -1.0)
+		_bras[i].rotation.x = -a * 0.8 * (1.0 if i == 0 else -1.0) if marche else lerpf(_bras[i].rotation.x, bras, k)

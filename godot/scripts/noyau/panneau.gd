@@ -141,6 +141,14 @@ func corps() -> VBoxContainer:
 	return _corps
 
 
+## Vide la zone de contenu, pour la remplir à nouveau.
+func vider() -> void:
+	_boutons = _boutons.filter(func(b: Button) -> bool: return not _corps.is_ancestor_of(b))
+	for n in _corps.get_children():
+		_corps.remove_child(n)
+		n.queue_free()
+
+
 ## Ajoute (ou retrouve) un onglet et renvoie sa zone de contenu défilante.
 func onglet(nom: String) -> VBoxContainer:
 	for i in _onglets.get_tab_count():
@@ -309,7 +317,7 @@ func _exit_tree() -> void:
 
 func fermer() -> void:
 	if pause_jeu:
-		get_tree().paused = _pause_avant
+		get_tree().paused = _pause_avant and not Partie.a_deux
 	ferme.emit()
 	Interface.fermer(self)
 
@@ -322,7 +330,7 @@ func _a_l_ouverture() -> void:
 		Partie.arreter_horloge(self)
 	if pause_jeu:
 		_pause_avant = get_tree().paused
-		get_tree().paused = true
+		get_tree().paused = not Partie.a_deux
 	_dimensionner.call_deferred()
 	_focus_premier.call_deferred()
 

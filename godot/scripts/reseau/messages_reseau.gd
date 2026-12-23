@@ -1,0 +1,90 @@
+class_name MessagesReseau
+extends RefCounted
+## Messages échangés par deux jeux (lot 15) : du JSON, relu ici et nulle part ailleurs. Ce qui arrive du réseau n'est jamais
+## cru : `lire` vérifie la taille, le type du message, qui a le droit de l'envoyer, et chaque champ (genre, bornes, longueur),
+## puis rend un dictionnaire NEUF qui ne contient que les champs déclarés. Un message douteux est jeté en entier.
+## JSON ne connaît que nombres, textes, listes et dictionnaires : aucun objet, aucun script ne peut en sortir.
+##
+## Ajouter un message = une ligne dans TYPES : `de` = "hote", "invite" ou "deux" ; `champs` = nom → règle :
+##   ["n", min, max] nombre fini · ["i", min, max] entier · ["t", longueur] texte sans caractère de contrôle · ["b"] oui / non
+
+const VERSION := 1                  ## à monter dès que les messages ou les règles à deux changent
+const TAILLE_MAX := 64 * 1024
+const MONDE := 6000.0               ## m : bornes des positions (Regions.MONDE et ses abords)
+
+const TYPES := {
+	"bonjour": {"de": "invite", "champs": {"v": ["i", 0, 100000], "nom": ["t", 14], "code": ["t", 8]}},
+	"bienvenue": {"de": "hote", "champs": {"v": ["i", 0, 100000], "nom": ["t", 14]}},
+	"refus": {"de": "hote", "champs": {"raison": ["t", 12]}},
+	# où est le joueur : t = son horloge (ms), vo = au volant ; piéton x, y, z, c (cap) ; voiture vx, vz, vc, vu (m/s),
+	# vb (braquage), vg (gaz), vr (tr/min), vh (hauteur imposée par un pont, −1 sinon), kl (klaxon)
+	"pos": {"de": "deux", "champs": {"t": ["i", 0, 1 << 52], "vo": ["b"],
+		"x": ["n", -MONDE, MONDE], "y": ["n", -100.0, 400.0], "z": ["n", -MONDE, MONDE], "c": ["n", -7.0, 7.0],
+		"vx": ["n", -MONDE, MONDE], "vz": ["n", -MONDE, MONDE], "vc": ["n", -7.0, 7.0], "vu": ["n", -150.0, 150.0],
+		"vb": ["n", -2.0, 2.0], "vg": ["n", -1.0, 1.0], "vr": ["n", 0.0, 20000.0], "vh": ["n", -1.0, 5.0], "kl": ["b"]}},
+	"voiture": {"de": "deux", "champs": {"id": ["t", 40], "couleur": ["t", 6]}},
+}
+
+
+static func ecrire(type: String, champs: Dictionary = {}) -> PackedByteArray:
+	var d := champs.duplicate()
+	d["m"] = type
+	return JSON.stringify(d).to_utf8_buffer()
+
+
+## Message vérifié (champs + « m » : son type), ou {} s'il faut le jeter. `emetteur` : "hote" ou "invite".
+static func lire(octets: PackedByteArray, emetteur: String) -> Dictionary:
+	if octets.is_empty() or octets.size() > TAILLE_MAX:
+		return {}
+	var json := JSON.new()
+	if json.parse(octets.get_string_from_utf8()) != OK or not json.data is Dictionary:
+		return {}
+	var d: Dictionary = json.data
+	var type: Variant = d.get("m")
+	if not type is String or not TYPES.has(type):
+		return {}
+	var regle: Dictionary = TYPES[type]
+	if regle.de != "deux" and regle.de != emetteur:
+		return {}
+	var propre := {"m": type}
+	for nom: String in regle.champs:
+		var v: Variant = _verifier(d.get(nom), regle.champs[nom])
+		if v == null:
+			return {}
+		propre[nom] = v
+	return propre
+
+
+## Valeur vérifiée, ou null si elle ne respecte pas la règle.
+static func _verifier(v: Variant, regle: Array) -> Variant:
+	match regle[0]:
+		"b":
+			return v if v is bool else null
+		"n", "i":
+			if not (v is float or v is int) or not is_finite(v) or v < regle[1] or v > regle[2]:
+				return null
+			if regle[0] == "n":
+				return float(v)
+			return int(v) if float(v) == floorf(v) else null
+		"t":
+			return v if v is String and v.length() <= int(regle[1]) and not _controle(v) else null
+	return null
+
+
+static func _controle(s: String) -> bool:
+	for i in s.length():
+		var c := s.unicode_at(i)
+		if c < 32 or (c >= 127 and c < 160) or (c >= 0x200b and c <= 0x200f) or (c >= 0x202a and c <= 0x202e):
+			return true
+	return false
+
+
+## Prénom affichable (js/56 cleanName) : lettres, chiffres, espace, apostrophe, tiret ; 14 caractères ; « Mécano » sinon.
+static func nom_propre(s: String) -> String:
+	var r := ""
+	for i in mini(s.length(), 60):
+		var c := s.unicode_at(i)
+		if (c >= 48 and c <= 57) or (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or (c >= 0xc0 and c <= 0x17f) or c in [32, 39, 45]:
+			r += s[i]
+	r = r.strip_edges().left(14).strip_edges()
+	return r if r != "" else "Mécano"
