@@ -57,7 +57,7 @@ func _ready() -> void:
 		Sauvegarde.sauvegarder()
 		Fermeture.quitter(get_tree()))
 	var aide := Label.new()
-	aide.text = "La partie est aussi enregistrée à chaque voiture rendue."
+	aide.text = "La partie s'enregistre seule toutes les 30 secondes."
 	aide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	aide.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	aide.add_theme_font_size_override("font_size", 13)

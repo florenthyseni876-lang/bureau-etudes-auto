@@ -66,6 +66,12 @@ godot/
 | `Sauvegarde` | fichier JSON versionné, sections par domaine, migrations | `enregistrer_section(nom, ecrire, lire)`, `sauvegarder()`, `charger()`, `existe()`, `effacer()`, `migrer(d)`, `VERSION`, `MIGRATIONS` |
 | `Catalogues` | données converties de la version web | `voitures()`, `voiture(id)`, `fiche_physique(id)`, `performances_web(id)`, `boite(id)`, `carrosserie(id)`, `pieces()`, `piece(id)`, `modeles_travaux()`, `taux_horaire(lieu)`, `symptomes()`, `emplois()`, `tuning()`, `stock()` |
 
+**Enregistrement automatique** (`modules/enregistrement.gd`, toutes les 30 s de jeu) : l'état est figé d'un bloc dans une image
+(`Sauvegarde.enregistrer_en_fond`, 4 ms au plus, test), mis en texte et écrit dans un fil. Une section peut donc être demandée à tout
+moment : `ecrire()` doit rendre un état juste entre deux images. Une suite d'événements qui laisse l'état à moitié changé pendant
+plusieurs images appelle `Sauvegarde.differer(noeud)` (fini quand le nœud disparaît). Grosse section : `Sauvegarde.copie(x)` au lieu de
+`x.duplicate(true)`. Lire ou déplacer le fichier : `Sauvegarde.terminer_ecriture()` d'abord.
+
 Ordre de chargement : Reglages, Interface, Partie, Sauvegarde, Catalogues.
 
 ### Jouer à deux (`scripts/reseau/`, lot 15)

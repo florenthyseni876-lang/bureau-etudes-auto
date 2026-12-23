@@ -230,6 +230,21 @@ func boutons(fenetre: String, id: String) -> Array:
 	return l
 
 
+## Enregistrement automatique, comme dans le vrai jeu, à cet intervalle (s).
+func auto(intervalle: float) -> bool:
+	jeu.reprendre_sauvegarde = true
+	for m in jeu.modules:
+		if m.name == "ModuleEnregistrement":
+			m.set("intervalle", intervalle)
+			return true
+	return false
+
+
+func argent(x: float) -> bool:
+	Partie.argent = x
+	return true
+
+
 func ecrire_mot(texte: String) -> bool:
 	return _s().dire(texte)
 
