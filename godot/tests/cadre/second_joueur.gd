@@ -124,6 +124,9 @@ func agir(f: String, cible: String, arg: String) -> Variant:
 	match f:
 		"accepter": a.accepter(o)
 		"rendre": return a.rendre(o)
+		"reclamer": return a.prendre_en_charge(o, true)
+		"vues": return a.besoins(cible)
+		"etiquette": return a.etiquette(o)
 		"capot": return a.basculer_capot(o)
 		"pont": return a.basculer_pont(o)
 		"roues": return a.basculer_roues(o, arg)

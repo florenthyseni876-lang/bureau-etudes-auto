@@ -90,7 +90,7 @@ static func comptoir(a: Atelier, zone: String) -> Panneau:
 			rien = false
 			var raison := a.pret_a_rendre(o)
 			var reste := a.manque(o)
-			p.carte(c, "%s · %s (%s)" % [a.nom_voiture(o), o.nom if o.type == "travaux" else "diagnostic", _progres(a, o)], _ligne_voiture(o) + ("\n" + reste if reste != "" else ""),
+			p.carte(c, "%s%s · %s (%s)" % [a.nom_voiture(o), a.etiquette(o), o.nom if o.type == "travaux" else "diagnostic", _progres(a, o)], _ligne_voiture(o) + ("\n" + reste if reste != "" else ""),
 				[], [["Rendre la voiture", func() -> void: _rafraichir(p, func() -> void: rendre(a, o)), raison == ""]], VERT if raison == "" else Color(0, 0, 0, 0))
 		elif etat == "arrivee":
 			rien = false
@@ -154,6 +154,8 @@ static func point(a: Atelier, o: Dictionary, kind: String) -> Panneau:
 		commandes.append(["%s les roues %s" % ["Reposer" if int(o.st[kind]) else "Déposer", "avant" if kind == "av" else "arrière"],
 			func() -> void: _agir(p, func() -> String: return a.mots(o, a.basculer_roues(o, kind)), rouvrir)])
 	if kind == "cabine":
+		if a.qui != "" and not o.has("noir") and (a.a_ami(o) or str(o.get("resp", "")) == ""):
+			commandes.append(["Je prends cette voiture", func() -> void: _agir(p, func() -> String: return a.prendre_en_charge(o, true), rouvrir)])
 		commandes.append(["Valise de diagnostic", func() -> void: _agir(p, func() -> String: return a.lire_valise(o), rouvrir)])
 		if not Partie.invite:                # à deux, réservé à l'hôte
 			commandes.append(["Travail automatique", func() -> void: _rafraichir(p, func() -> void: auto(a, o))])
@@ -581,7 +583,7 @@ static func auto(a: Atelier, o: Dictionary) -> Panneau:
 ## un travail n'est pas débloqué, ou dont une pièce manque (commandée), restent au joueur.
 static func auto_garage(a: Atelier) -> Panneau:
 	var z := a.zone_travail()
-	var au_travail := a.ordres_de(z).filter(func(o: Dictionary) -> bool: return o.get("etat", "") == "travail" or o.get("etat", "") == "accueil")
+	var au_travail := a.ordres_de(z).filter(func(o: Dictionary) -> bool: return (o.get("etat", "") == "travail" or o.get("etat", "") == "accueil") and not a.a_ami(o))
 	var p := Panneau.creer("Travail automatique", "%d voiture(s) au garage" % au_travail.size(), 680.0, 520.0)
 	var c := p.corps()
 	p.texte(c, "Le mécanicien s'occupe de toutes les voitures du garage : pièces prises au stock, travail, voiture rendue, pièces usagées revendues à la ferraille. " +
@@ -626,7 +628,7 @@ static func _fiche_ordres(a: Atelier) -> String:
 	var lignes: Array[String] = []
 	var proche := _ordre_proche(a)
 	if not proche.is_empty() and proche.get("etat", "") == "travail":
-		lignes.append("[b]%s · %s[/b]" % [proche.nom if proche.type == "travaux" else "Diagnostic", a.nom_voiture(proche)])
+		lignes.append("[b]%s · %s%s[/b]" % [proche.nom if proche.type == "travaux" else "Diagnostic", a.nom_voiture(proche), a.etiquette(proche)])
 		var etapes: Array = []
 		for g: GestesTravail in a.familles_de(proche):
 			etapes.append_array(g.etapes())
@@ -662,7 +664,7 @@ static func _fiche_ordres(a: Atelier) -> String:
 			"accueil":
 				lignes.append("[color=#fbb83f]●[/color] %s attend au comptoir : %s." % [o.client, a.demande(o)])
 			_:
-				lignes.append("○ %s : %s (%s)" % [a.nom_voiture(o), o.nom if o.type == "travaux" else "diagnostic", _progres(a, o)])
+				lignes.append("○ %s%s : %s (%s)" % [a.nom_voiture(o), a.etiquette(o), o.nom if o.type == "travaux" else "diagnostic", _progres(a, o)])
 	if not a.file.is_empty():
 		lignes.append("%d client(s) en attente à l'accueil." % a.file.size())
 	return "\n".join(lignes)

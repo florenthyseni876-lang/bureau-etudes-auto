@@ -45,6 +45,15 @@ func _test_atelier_etat() -> Array:
 	for g: GestesTravail in a.familles_de(o):
 		g.faire_tout()
 	r.gestes_faits = not (await _vu(b, memes)).is_empty()
+	# deux voitures, une chacun : l'étagère ne donne à chacun que les pièces de la sienne ; en solo, tout revient au joueur
+	var o2 := a.faire_venir_client(true, {"tpl": "vidange", "rend": false})
+	a.accepter(o2)
+	o2.resp = "g"
+	o.done.clear()
+	await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(o2.id) and x.ordres[o2.id].etat == "travail" and x.ordres[o.id].done.is_empty())
+	await _images(30)
+	var siennes: Array = (await b.dire("agir", ["vues", "garage1", ""]))[0]
+	r.partage = siennes == ["huile", "filtre_huile"] and not a.besoins("garage1")[0].has("huile") and a.a_ami(o2) and not a.a_ami(o) and a.travail_auto(o2) == "Tom s'occupe de cette voiture."
 	a._faire_partir(o)
 	r.repart = not (await _vu(b, func(x: Dictionary) -> bool: return not x.ordres.has(o.id) or x.ordres[o.id].etat == "depart")).is_empty()
 	b.queue_free()
@@ -83,6 +92,7 @@ func _test_atelier_travail() -> Array:
 	a.travail_rendu.connect(func(j: Dictionary) -> void: rendues.append(j))
 	await b.dire("agir", ["rendre", o.id, ""])
 	r.rendue = await _jusqua(func() -> bool: return rendues.size() == 1)
+	r.annonce = Interface.notifications_visibles().any(func(t: String) -> bool: return t.begins_with("Tom a rendu la"))
 	var paye: float = rendues[0].pay if not rendues.is_empty() else 0.0
 	r.payee = not (await _vu(b, func(x: Dictionary) -> bool: return absf(x.argent - 777.0 - paye) < 0.01)).is_empty() and paye > 0.0
 	r.pas_a_l_hote = Partie.argent == argent
@@ -157,6 +167,10 @@ func _test_atelier_vidange() -> Array:
 	var id: String = o.id
 	await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(id) and x.ordres[id].etat == "travail")
 	await _pied(b, _a_cote(o))
+	# acceptée par l'hôte : l'invité la reprend à son compte, sinon l'étagère ne lui donnerait rien
+	r.a_l_hote = o.resp == "h" and str(await b.dire("agir", ["etiquette", id, ""])) == " (Léa)" and (await b.dire("agir", ["vues", "garage1", ""]))[0] == []
+	await b.dire("agir", ["reclamer", id, ""])
+	r.reprise = await _jusqua(func() -> bool: return o.resp == "g", 5.0) and a.etiquette(o) == " (Tom)"
 	# l'invité mène la voiture sur le pont : elle bouge chez l'hôte, qui ne peut pas y monter pendant ce temps
 	var v := a.voiture_de(o)
 	r.au_volant = await b.dire("mener", [id, p.global_position.x, p.global_position.z, p.global_rotation.y])
