@@ -7,6 +7,7 @@ func tests() -> Array:
 	return [
 		["Batterie à plat : dialogue, diagnostic, câbles dans le bon ordre, récompense", _test_cables],
 		["Roue crevée et panne sèche : matériel du coffre, bidon consommé", _test_roue_bidon],
+		["Triangle : client rassuré, pourboire ; sans lui, même récompense", _test_triangle],
 		["Batterie morte : vrais gestes sur place, payés à la remise", _test_travail],
 		["Durite fendue : la voiture de l'automobiliste levée sur mes chandelles", _test_durite],
 		["Remorquage : refusé sans sangle, puis l'automobiliste devient client du garage", _test_remorquage],
@@ -127,6 +128,40 @@ func _test_roue_bidon() -> Array:
 	Interface.fermer_tout()
 	var bidon := Partie.argent - 500.0 - roue
 	return [ok and plat and vide and d.ma.conso("carb") == 0 and roue >= 35.0 and bidon >= 25.0, "pneu à plat visible %s, roue changée : %s ; bidon vide refusé %s, 5 L versés : %s" % [plat, Partie.euros(roue), vide, Partie.euros(bidon)]]
+
+
+func _test_triangle() -> Array:
+	var d := _dep()
+	d.ma.ranger("outil", "bidon")
+	var gains := []
+	var reputations := []
+	var vus := []
+	var bouton := []
+	for pose: bool in [false, true]:
+		jeu.atelier.reputation = 10.0
+		d.ma.ranger("conso", "carb")
+		if pose:
+			d.ma.ranger("outil", "triangle")
+		await _creer(d, "seche")
+		PanneauxDepannage.dialogue(d)
+		bouton.append(_panneau().appuyer("Poser mon triangle"))
+		Interface.fermer_tout()
+		await _images(2)
+		vus.append(d._decor.has_node("Triangle"))
+		d.examiner("tour")
+		d._rng.seed = 7            # même récompense de base dans les deux cas
+		d.reparer()
+		var avant := Partie.argent
+		for i in 4:
+			d.procedure.geste(i)
+		Interface.fermer_tout()
+		gains.append(Partie.argent - avant)
+		reputations.append(jeu.atelier.reputation)
+	var plus: float = gains[1] - gains[0]
+	var ok: bool = bouton == [false, true] and vus == [false, true] and is_equal_approx(plus, maxf(2.0, roundf(float(gains[0]) * 0.1))) \
+		and is_equal_approx(reputations[0], 11.6) and is_equal_approx(reputations[1], 12.0) and d.ma.outil("triangle") == 1
+	return [ok, "sans triangle : %s, réputation 10 → %.1f ; posé (visible %s) : %s de pourboire en plus, réputation 10 → %.1f ; triangle repris dans le coffre" % [
+		Partie.euros(gains[0]), reputations[0], vus[1], Partie.euros(plus), reputations[1]]]
 
 
 func _test_travail() -> Array:

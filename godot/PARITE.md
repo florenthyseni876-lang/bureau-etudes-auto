@@ -77,7 +77,7 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 | Rendre la voiture d'un automobiliste sans l'avoir réparée (`63`) | Refusé ; on peut renoncer sans pénalité |
 | Clients de tuning seulement là où l'on travaille (`58`) | Aussi dans son garage équipé quand on s'y trouve |
 | Peinture mate « à rendre brillante » (`58`) | « Polir et contrôler la teinte » |
-| Compresseur et triangle s'achètent sans servir (`63b`) | Identique au web : à retirer ou à rendre utiles **?** |
+| Compresseur et triangle s'achètent sans servir (`63b`) | Utiles, jamais nécessaires : pneus gonflés (usure moitié moindre 500 km), pneu crevé regonflé, gestes de roues −40 % chez soi ; triangle posé au bord de la route : pourboire +10 % et +0,4 de réputation (tests ma_voiture et depannage) |
 
 ## Tableau par fichier
 
