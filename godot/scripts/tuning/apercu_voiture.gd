@@ -25,7 +25,7 @@ static func creer(modele: String, teinte: Color) -> ApercuVoiture:
 func _construire(modele: String, teinte: Color) -> void:
 	stretch = true
 	custom_minimum_size = Vector2(440, 245)
-	tooltip_text = "Glisser pour tourner · molette pour zoomer"
+	tooltip_text = "Glisser ou stick droit pour tourner · molette pour zoomer"
 	vue = SubViewport.new()
 	vue.own_world_3d = true
 	vue.msaa_3d = Viewport.MSAA_4X
@@ -82,6 +82,9 @@ func regarder(nom: String) -> void:
 
 
 func _process(delta: float) -> void:
+	var tour := Reglages.axe(JOY_AXIS_RIGHT_X)      # manette : le stick droit tourne autour de la voiture
+	if absf(tour) > 0.2 and is_visible_in_tree():
+		_but.x += tour * 2.2 * delta
 	var k := 1.0 - exp(-7.0 * delta)
 	_pos = _pos.lerp(_but, k)
 	_cible = _cible.lerp(_cible_but, k)

@@ -270,7 +270,7 @@ func _process(delta: float) -> void:
 	for v in voitures:
 		v.phares_allumes = ciel.nuit > 0.45 and (v.pilote or not v.commande_externe.is_empty())
 	# commandes générales (lues à chaque image : elles marchent aussi avec les actions simulées des tests)
-	if not get_tree().paused and not Interface.bloque_le_jeu():
+	if not get_tree().paused and Interface.touches_libres():
 		if Input.is_action_just_pressed("voiture"):
 			if mode == "volant":
 				descendre()

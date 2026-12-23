@@ -170,7 +170,7 @@ func _process(delta: float) -> void:
 	var marche := Vector2.ZERO
 	if atelier.premiere:
 		marche = Input.get_vector("gauche", "droite", "avancer", "reculer")
-		var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+		var j := Vector2(Reglages.axe(JOY_AXIS_RIGHT_X), Reglages.axe(JOY_AXIS_RIGHT_Y))
 		if j.length() > 0.2:
 			_regarder(j * dt * 2.1)
 	atelier.avancer(dt, marche)
