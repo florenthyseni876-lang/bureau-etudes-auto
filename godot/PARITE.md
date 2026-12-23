@@ -227,15 +227,6 @@ recomparés image par image.
 
 | # | Manque | Web | Aujourd'hui dans Godot | Gêne |
 |---|---|---|---|---|
-| E1 | Carrière de constructeur à part, fondée en 1900, 1920, 1950, 1980 ou 2000, avec trois difficultés, nom et partie propre | `21` (`START`), `22` (accueil) | la marque ne se fonde que depuis la carrière de mécanicien, à l'année en cours. Les règles des époques existent (`EntrepriseBE.nouvelle`) et sont testées, mais aucun menu n'y mène : tout le jeu de 1900 à 2020 (technologies, francs, normes, courses anciennes) est inaccessible | forte |
-| E4 | Explications des réglages lisibles sans souris | `18` | seulement en infobulle au survol : invisibles à la manette et sur Steam Deck | forte |
-| E5 | Lancement d'un modèle : scène de présentation, puis journal en double page avec articles complets | `22` (`showLaunch`, `showJournal`, `longReview`), `23` | journal en fenêtre avec notes, qualités et regrets ; ni scène, ni articles, ni sons | moyenne |
-| E7 | Vues de face, d'arrière et de dessus cotées ; repérer un élément sur la voiture en 3D | `24` | voiture en 3D qui tourne, et profil à l'étape Transmission ; pas de cotes ni de repère | moyenne |
-| E8 | Taper un prix exact | `22` | boutons de −10 % à +10 % et « Prix conseillé » | faible |
-| E9 | Mesures : 80 à 120 km/h, poids par cheval, CO₂, autonomie | `17` | CO₂ et autonomie seulement dans la fiche technique | faible |
-| E10 | Compétition : liste « Mes engagements » (voiture, pilote, préparation, payé), pilotes et talent hors inscription | `30` | « Inscrit » dans le calendrier ; pilotes visibles à l'inscription | faible |
-| E11 | Coupe 2D animée du moteur entier | `06` | moteur 3D écorché et cycle d'un cylindre | faible |
-| E12 | Enregistrer un moteur ouvre l'atelier de montage | `27` | deux boutons séparés | faible |
 
 ### Corrigés depuis l'audit
 
@@ -244,6 +235,15 @@ recomparés image par image.
 | E2 | Fiche chiffrée de chaque étape | bouton « Chiffres » : `fiches_etape_be.gd`, mêmes grandeurs et arrondis que le web | bureau : fiches (26 voitures, 1 922 valeurs) |
 | E3 | Étagement de la boîte | diagramme en dents de scie à l'étape Transmission, tableau des rapports dans « Chiffres » | bureau : fiches |
 | E6 | Lire une courbe point par point, tableau des valeurs | souris, ou flèches quand la courbe a le focus ; tableau du moteur dans « Chiffres » | bureau : fiches |
+| E1 | Carrière de constructeur à part, fondée en 1900, 1920, 1950, 1980 ou 2000, avec trois difficultés, nom et partie propre | menu principal « Carrière de constructeur » : `constructeur_be.gd` (Architecte) | constructeur |
+| E4 | Explications des réglages lisibles sans souris | `EcranBE.zone_aide` : l'aide du réglage choisi s'affiche en bas, sans souris (Architecte) | constructeur ; manette |
+| E5 | Lancement d'un modèle : scène de présentation, puis journal en double page avec articles complets | `lancement_be.gd` (pénombre, projecteur, sons), `journal_be.gd` (double page, articles complets) | bureau : marque jouée ; manette |
+| E7 | Vues de face, d'arrière et de dessus cotées ; repérer un élément sur la voiture en 3D | `Vue3dBE.choisir_vue` : vraie voiture en vue droite, cotes en millimètres ; « Repérer un élément » : onze éléments en jaune | bureau : vues cotées |
+| E8 | Taper un prix exact | `EcranBE.saisie_prix` dans la gamme et à la mise en vente | bureau : marque jouée |
+| E9 | Mesures : 80 à 120 km/h, poids par cheval, CO₂, autonomie | étape Essais : 80 à 120 km/h, kg/ch, CO₂, autonomie | captures |
+| E10 | Compétition : liste « Mes engagements » (voiture, pilote, préparation, payé), pilotes et talent hors inscription | page Compétition : « Mes engagements » et « Pilotes disponibles » | captures |
+| E11 | Coupe 2D animée du moteur entier | banc : « Dessin en coupe », `coupe_moteur_be.gd` ; pour un rotatif, le dessin reste celui de la page Quatre temps | bureau : moteur en coupe |
+| E12 | Enregistrer un moteur ouvre l'atelier de montage | enregistrer un moteur ouvre l'atelier de montage | bureau : marque jouée |
 
 ## Écarts voulus
 
@@ -258,8 +258,8 @@ recomparés image par image.
 | Fonction du web | Fichier js | État | Fichier Godot | Test |
 |---|---|---|---|---|
 | Calcul du moteur et du véhicule, contrôles | `01` à `04`, `07c`, `13` | fait | `moteur_be.gd`, `vehicule_be.gd` | bureau : 2 tests = web |
-| Dessin de la voiture | `05`, `24` | partiel (E7) | `dessin_voiture_be.gd`, `vue_3d_be.gd` | captures |
-| Moteur en 3D, écorché, pièces expliquées | `06`, `07`, `07b` | fait, sauf coupe 2D (E11) | `moteur_3d_be.gd`, `vue_moteur_be.gd` | bureau : moteur en 3D |
+| Dessin de la voiture | `05`, `24` | fait | `dessin_voiture_be.gd`, `vue_3d_be.gd` | captures |
+| Moteur en 3D, écorché, pièces expliquées | `06`, `07`, `07b` | fait | `moteur_3d_be.gd`, `vue_moteur_be.gd` | bureau : moteur en 3D |
 | Banc, températures, pannes, résistance, durée de vie, son | `08`, `09`, `12`, `14` | fait | `ecran_banc.gd`, `banc_be.gd` | bureau : banc = web |
 | Chambre de combustion, quatre temps, rotor | `10`, `13` | fait | `cycle_be.gd` | bureau : quatre temps |
 | Graphiques et planches chiffrées | `15`, `16` | fait | `graphe_be.gd`, `fiches_etape_be.gd` | bureau : fiches |

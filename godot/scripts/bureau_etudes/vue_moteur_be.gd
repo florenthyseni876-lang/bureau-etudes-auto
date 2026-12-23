@@ -6,6 +6,8 @@ extends VBoxContainer
 var vue: Vue3dBE
 var modele: Moteur3dBE
 var thermique := false
+var coupe: CoupeMoteurBE           ## au banc seulement : le moteur entier dessiné en coupe, à la place de la 3D
+var _bouton_coupe: CheckButton
 var _ecorche: CheckButton
 var _camera: CheckButton
 var _liste: OptionButton
@@ -18,12 +20,20 @@ func _init(hauteur: float, au_banc: bool) -> void:
 	vue.custom_minimum_size = Vector2(320, hauteur)
 	vue.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(vue)
-	var h := HBoxContainer.new()
+	var h: Container = HFlowContainer.new() if au_banc else HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
+	h.add_theme_constant_override("h_separation", 8)
+	if au_banc:
+		coupe = CoupeMoteurBE.new()
+		coupe.custom_minimum_size = vue.custom_minimum_size
+		coupe.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		coupe.visible = false
+		add_child(coupe)
 	add_child(h)
 	_ecorche = _bascule(h, "Écorché", ecorcher)
 	if au_banc:
 		_camera = _bascule(h, "Caméra thermique", regler_thermique)
+		_bouton_coupe = _bascule(h, "Dessin en coupe", montrer_coupe)
 	_liste = OptionButton.new()
 	_liste.fit_to_longest_item = false
 	_liste.custom_minimum_size.y = 34.0
@@ -51,6 +61,12 @@ func montrer(moteur: MoteurBE) -> void:
 	if m == modele:
 		return
 	modele = m
+	if coupe:
+		_bouton_coupe.visible = not moteur.rot          # le rotatif est dessiné à la page des quatre temps
+		if moteur.rot:
+			montrer_coupe(false)
+		else:
+			coupe.montrer(moteur)
 	m.ecorcher(_ecorche.button_pressed)
 	_remplir()
 
@@ -59,6 +75,23 @@ func regler_thermique(oui: bool) -> void:
 	thermique = oui
 	if _camera:
 		_camera.set_pressed_no_signal(oui)
+
+
+## Dessin en coupe, ou moteur en 3D avec ses pièces.
+func montrer_coupe(oui: bool) -> void:
+	_bouton_coupe.set_pressed_no_signal(oui)
+	coupe.visible = oui
+	vue.visible = not oui
+	for c: Control in [_ecorche, _camera, _liste, _texte]:
+		c.visible = not oui
+
+
+## Position du vilebrequin, dans la vue affichée.
+func tourner(angle: float) -> void:
+	if coupe and coupe.visible:
+		coupe.angle = angle
+	else:
+		modele.poser(angle)
 
 
 func ecorcher(oui: bool) -> void:

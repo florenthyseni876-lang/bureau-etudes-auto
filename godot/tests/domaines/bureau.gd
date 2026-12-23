@@ -11,6 +11,8 @@ func tests() -> Array:
 		["Banc d'essai : températures, huile, pannes, accélération à fond et casse de 40 moteurs = web", _test_banc],
 		["Marque jouée dans le jeu : fondation dans l'usine, conception en sept étapes, lancement, ventes, course, sauvegarde", _test_marque],
 		["Moteur en 3D : pièces, explications et encombrement = web, mouvement, écorché, chaleur", _test_moteur_3d],
+		["Voiture en 3D : vues droites cotées, éléments repérés, tout le dessin réparti entre les éléments", _test_vues_cotees],
+		["Moteur entier dessiné en coupe : ordre d'allumage, pistons, toutes les architectures ; interrupteur du banc", _test_coupe_moteur],
 		["Essais : casse au départ arrêté, vitesse stabilisée, endurance et fiche technique de 40 voitures = web", _test_essais],
 		["Écran des essais : piste, décors, vues, endurance, casse et remise en état", _test_ecran_essais],
 		["Missions d'ingénieur : cahiers des charges et notes de 30 voitures = web", _test_missions],
@@ -1249,3 +1251,111 @@ func _test_quitter_libre() -> Array:
 	var texte := str(sortie[0])
 	effacer.call()
 	return [code == 0 and avant.size() > 100 and avant == apres and bore == 94.0 and not texte.contains("SCRIPT ERROR"), "code %d, partie de %d octets %s, projet libre %s" % [code, avant.size(), "identique" if avant == apres else "MODIFIÉE", "gardé" if bore == 94.0 else "PERDU : " + texte.right(600)]]
+
+
+func _test_vues_cotees() -> Array:
+	var err := []
+	var v := Vue3dBE.new()
+	v.custom_minimum_size = Vector2(460, 240)
+	add_child(v)
+	v.size = Vector2(460, 240)
+	for x: Array in [["berline", "classique", "acet"], ["berline", "ponton", "rond"], ["supercar", "moderne", "led"], ["coupe", "ailerons", "halo"]]:
+		var s := OutilsBE.conception({"body": x[0], "style": x[1], "lights": x[2], "wing": "wing"})
+		v.montrer(s)
+		await _images(2)
+		var b := OutilsBE.t("BODY", s.body)
+		# mêmes triangles, avec ou sans les éléments à part
+		var entier := Voiture3dBE.creer(s)
+		var a := _triangles(entier)
+		var r := _triangles(v._modele)
+		entier.free()
+		if a != r or a == 0:
+			err.append("%s : %d triangles, %d par éléments" % [x[1], a, r])
+		if v.elements().has("ailes") != (x[1] == "classique") or not v.elements().has("phares"):
+			err.append("%s : éléments %s" % [x[1], v.elements().keys()])
+		for vue: String in ["profil", "face", "arriere", "dessus"]:
+			v.choisir_vue(vue)
+			await _images(2)
+			var textes := " ".join(v.cotes().map(func(q: Array) -> String: return q[0]))
+			var attendu: String = ("Longueur " + OutilsBE.nombre(float(b.L), 0)) if vue in ["profil", "dessus"] else ("Largeur " + OutilsBE.nombre(float(b.W), 0))
+			if not textes.contains(attendu):
+				err.append("%s %s : « %s » sans « %s »" % [x[1], vue, textes, attendu])
+			for q: Array in v.cotes():        # la voiture et ses cotes tiennent dans le cadre, la première extrémité à gauche ou en bas
+				var p0 := v._camera.unproject_position(q[1])
+				var p1 := v._camera.unproject_position(q[2])
+				var cadre := Rect2(Vector2(38, 4), v.size - Vector2(76, 8))
+				if not cadre.has_point(p0) or not cadre.has_point(p1) or p0.x > p1.x + 0.5 or p0.y < p1.y - 0.5:
+					err.append("%s %s : « %s » de %s à %s" % [x[1], vue, q[0], p0, p1])
+		v.choisir_vue("3d")
+	for k: String in v.elements():
+		if not v.reperer(k):
+			err.append("%s non repéré" % k)
+		for m: String in v.elements():
+			if ((v.elements()[m] as MeshInstance3D).material_override != null) != (m == k):
+				err.append("%s repéré : %s" % [k, m])
+	v.reperer("phares")
+	v.montrer(OutilsBE.conception({"body": "berline", "style": "bio"}))
+	if (v.elements().phares as MeshInstance3D).material_override == null:
+		err.append("repère perdu en changeant de style")
+	if v.reperer("ailes") or v.reperer(""):
+		err.append("élément absent annoncé présent")
+	v.queue_free()
+	await _images(1)
+	return [err.is_empty(), "4 voitures, 5 angles, 11 éléments ; erreurs : %s" % ("aucune" if err.is_empty() else " | ".join(err))]
+
+
+static func _triangles(n: Node) -> int:
+	var t := 0
+	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		t += m.mesh.get_faces().size() / 3
+	return t
+
+
+func _test_coupe_moteur() -> Array:
+	var err := []
+	var v := CoupeMoteurBE.new()
+	v.size = Vector2(420, 300)
+	add_child(v)
+	var vus := 0
+	var cfg: Dictionary = OutilsBE.table("CFG")
+	for k: String in cfg:
+		var s := OutilsBE.conception({"config": k, "aspiration": "turbo"})
+		var E := MoteurBE.new(s)
+		if E.rot:
+			continue
+		vus += 1
+		v.montrer(E)
+		v.angle = 1.0
+		await _images(1)
+		var feux := v.rangee()
+		var attendu := int(E.c.n) if E.c.lay == "I" else (int(E.c.n) >> 2 if E.c.get("w") else int(E.c.n) >> 1)
+		if feux.size() != attendu:
+			err.append("%s : rangée de %d" % [k, feux.size()])
+		# à son allumage, le piston est au point mort haut, calotte à 3 mm du plan de joint
+		for f: float in feux:
+			v.angle = deg_to_rad(f)
+			if absf(v.hauteur(v.angle - deg_to_rad(f)) + v._pc + 3.0 - v._joint) > 0.01 or minf(v.depuis_feu(f), 720.0 - v.depuis_feu(f)) > 0.01:
+				err.append("%s : allumage à %.0f°" % [k, f])
+	v.queue_free()
+	var car: Carriere = jeu.get_meta("carriere")
+	var avant := car.marque
+	var e := EntrepriseBE.new()
+	car.marque = e
+	e.fonder({"co": "Essais", "y": 1990, "cash": 9e7, "debt": 0.0, "fac": 2, "rep": 40.0})
+	e.concevoir()
+	e.calculer()
+	var b := EcranBanc.ouvrir(car)
+	await _images(2)
+	b._vue._bouton_coupe.button_pressed = true
+	b._demarrer()
+	var a0 := b._vue.coupe.angle
+	await _images(8)
+	if not b._vue.coupe.visible or b._vue.vue.visible or is_equal_approx(a0, b._vue.coupe.angle):
+		err.append("banc : coupe %s, angle %.2f → %.2f" % [b._vue.coupe.visible, a0, b._vue.coupe.angle])
+	b._vue._bouton_coupe.button_pressed = false
+	if b._vue.coupe.visible or not b._vue.vue.visible or not b._vue._liste.visible:
+		err.append("retour à la 3D")
+	Interface.fermer_tout()
+	car.marque = avant
+	await _images(2)
+	return [err.is_empty() and vus > 8, "%d architectures ; erreurs : %s" % [vus, "aucune" if err.is_empty() else " | ".join(err)]]

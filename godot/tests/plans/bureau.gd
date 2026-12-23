@@ -17,6 +17,10 @@ func plans() -> Dictionary:
 	d["bureau_endurance"] = [10.0 * 60, _plan_piste.bind(0, "")]
 	for x: Array in [["bureau_chiffres_moteur", 0], ["bureau_chiffres_transmission", 2], ["bureau_chiffres_trains", 3]]:
 		d[x[0]] = [10.0 * 60, _plan_chiffres.bind(x[1])]
+	d["bureau_coupe_moteur"] = [10.0 * 60, _plan_banc.bind(0, false, true)]
+	d["bureau_coupes"] = [10.0 * 60, _plan_coupes]
+	for v: String in ["profil", "face", "arriere", "dessus", "3d"]:
+		d["bureau_vue_" + v] = [10.0 * 60, _plan_vue.bind(v)]
 	for i in 7:
 		d["bureau_" + ["siege", "gamme", "recherche", "usine", "marche", "marketing", "competition"][i]] = [10.0 * 60, _plan_page.bind(i)]
 		d["bureau_etape_" + ["moteur", "carrosserie", "transmission", "trains", "habitacle", "essais", "vente"][i]] = [10.0 * 60, _plan_etape.bind(i, 1965)]
@@ -75,6 +79,18 @@ func _plan_etape(i: int, y: int) -> void:
 	e.G.wiz.max = i
 	EcranConception.ouvrir(_car())
 	await _attendre(3)
+
+
+func _plan_vue(v: String) -> void:
+	await _plan_etape(1, 1965)
+	for p: EcranConception in get_tree().root.find_children("*", "", true, false).filter(func(q: Node) -> bool: return q is EcranConception):
+		var i := Vue3dBE.ANGLES.keys().find(v)
+		(p._outils3d.get_child(0) as OptionButton).select(i)
+		(p._outils3d.get_child(0) as OptionButton).item_selected.emit(i)
+		if v == "3d":
+			p._reperes.select(3)
+			p._reperes.item_selected.emit(3)
+	await _attendre(6)
 
 
 func _plan_journal() -> void:
@@ -153,7 +169,27 @@ func _plan_usine_siege() -> void:
 	await _attendre(3)
 
 
-func _plan_banc(page: int, thermique := false) -> void:
+func _plan_coupes() -> void:
+	var c := CanvasLayer.new()
+	c.layer = 120
+	add_child(c)
+	var g := GridContainer.new()
+	g.columns = 2
+	var fond := ColorRect.new()
+	fond.color = Color(0.09, 0.1, 0.12)
+	fond.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	c.add_child(fond)
+	c.add_child(g)
+	for x: Array in [["I6", "atmo", "sohc"], ["V8", "atmo", "ohv"], ["F6", "turbo", "dohc4"], ["W16", "turbo", "dohc4"]]:
+		var v := CoupeMoteurBE.new()
+		v.custom_minimum_size = Vector2(634, 354)
+		g.add_child(v)
+		v.montrer(MoteurBE.new(OutilsBE.conception({"config": x[0], "aspiration": x[1], "valvetrain": x[2]})))
+		v.angle = 0.9
+	await _attendre(4)
+
+
+func _plan_banc(page: int, thermique := false, coupe := false) -> void:
 	var e := _marque(1995, 0)
 	e.concevoir()
 	ConceptionBE.charger_moteur(e.S, 3, 4)
@@ -164,6 +200,8 @@ func _plan_banc(page: int, thermique := false) -> void:
 		p.banc.avancer(0.05)
 	p.banc.provoquer("misfire", true)
 	p.choisir_onglet(page)
+	if coupe:
+		p._vue.montrer_coupe(true)
 	if thermique:
 		p.banc.casse = {"k": "rods", "rpm": 8400.0}
 		p.banc.marche = false

@@ -10,10 +10,15 @@ extends RefCounted
 const LARGEURS := {"hippo": 0.92, "classique": 0.86, "profile": 0.6, "ponton": 0.72, "ailerons": 0.7, "tendu": 0.76, "aero": 0.68, "bio": 0.6, "moderne": 0.64}
 const ARRONDI := {"hippo": 14.0, "classique": 30.0, "profile": 75.0, "ponton": 65.0, "ailerons": 35.0, "tendu": 16.0, "aero": 45.0, "bio": 80.0, "moderne": 38.0}
 
+## Éléments que le joueur peut repérer sur la voiture (js/24 C3PARTS), dans l'ordre de la liste.
+const ELEMENTS := {"caisse": "Caisse", "vitrage": "Vitrage", "phares": "Phares", "feux": "Feux arrière", "parechocs": "Pare-chocs", "retros": "Rétroviseurs", "calandre": "Calandre",
+	"roues": "Roues et freins", "ailes": "Ailes et marchepieds", "echap": "Échappement", "aero": "Aérodynamique"}
+
 var S: Dictionary
 var _surfaces := {}               ## matériau → SurfaceTool
 var _fixes := {}                  ## pièces simples de la caisse
 var _pieces := {}                 ## idem pour les pièces simples (boîtes, cylindres), qui ont des indices
+var _elements := {}               ## élément → [surfaces, pièces], si la voiture est à repérer ; vide sinon
 var _cx := 0.0
 var _L := 0.0
 var _H := 0.0
@@ -26,8 +31,13 @@ var _ancien := false
 
 
 ## `roues_mobiles` : quatre roues à part, dans la métadonnée « roues », à tourner autour de X.
-static func creer(conception: Dictionary, roues_mobiles := false) -> Node3D:
+## `a_reperer` : un maillage par élément, dans la métadonnée « elements » (clé d'ELEMENTS → MeshInstance3D).
+## Métadonnée « cotes », en mètres : L, W, H, gc (garde au sol), WB (empattement), FO (porte-à-faux avant), voie.
+static func creer(conception: Dictionary, roues_mobiles := false, a_reperer := false) -> Node3D:
 	var v := Voiture3dBE.new()
+	if a_reperer:
+		for k: String in ELEMENTS:
+			v._elements[k] = [{}, {}]
 	v.S = OutilsBE.conception(conception)
 	return v._construire(roues_mobiles)
 
@@ -75,6 +85,13 @@ func _z(x: float, y: float) -> float:
 
 func _n(x: float, y: float, k := 1.0) -> Vector3:   # normale du flanc
 	return Vector3((_z(x - 8.0, y) - _z(x + 8.0, y)) / 16.0, (_z(x, y - 8.0) - _z(x, y + 8.0)) / 16.0, k).normalized()
+
+
+## Ce qui est dessiné ensuite appartient à l'élément `k`.
+func _sur(k: String) -> void:
+	if not _elements.is_empty():
+		_surfaces = _elements[k][0]
+		_pieces = _elements[k][1]
 
 
 func _st(mat: Material) -> SurfaceTool:
@@ -243,6 +260,7 @@ func _construire(roues_mobiles: bool) -> Node3D:
 	var chrome := MateriauxVoiture.chrome()
 	var noir := MateriauxVoiture.uni(Color(0.035, 0.037, 0.043), 0.75)
 	var verre := MateriauxVoiture.uni(Color(0.03, 0.045, 0.06), 0.06, 0.25)
+	_sur("caisse")
 	# caisse, passages de roue découpés
 	var caisse: Array = (ol.caisse as Array).duplicate()
 	for wx: float in [rx, fx]:
@@ -256,7 +274,9 @@ func _construire(roues_mobiles: bool) -> Node3D:
 	for wx: float in [fx, rx]:
 		_cyl(aR + 6.0, 2.0 * minf(_z(wx, _bas + 200.0) * 0.95, voie - tw * 0.5 - 12.0), Vector3(wx, R, 0), noir, Vector3.BACK)
 	_boite(Vector3(_L - 500.0, 60.0, _demi * 1.1), Vector3(_cx, _bas + 20.0, 0), noir)
+	_sur("vitrage")
 	_vitrage(ol, b, verre, noir, chrome)
+	_sur("roues")
 	var roues := []
 	var caisse_s := _surfaces
 	var caisse_p := _pieces
@@ -272,6 +292,7 @@ func _construire(roues_mobiles: bool) -> Node3D:
 	_surfaces = caisse_s
 	_pieces = caisse_p
 	if _ancien:
+		_sur("ailes")
 		var ma: Material = noir if S.style == "hippo" else peinture
 		for x: float in [fx, rx]:
 			for s: float in [-1.0, 1.0]:
@@ -282,8 +303,16 @@ func _construire(roues_mobiles: bool) -> Node3D:
 	# assemblage
 	var racine := Node3D.new()
 	racine.name = "VoitureConcue"
-	var mi := _assembler()
-	racine.add_child(mi)
+	var elements := {}
+	if _elements.is_empty():
+		racine.add_child(_assembler())
+	for k: String in _elements:
+		_sur(k)
+		if not (_surfaces.is_empty() and _pieces.is_empty()):
+			elements[k] = _assembler()
+			racine.add_child(elements[k])
+	racine.set_meta("elements", elements)
+	racine.set_meta("cotes", {"L": _L * 0.001, "W": W * 0.001, "H": _H * 0.001, "gc": gc * 0.001, "WB": float(b.WB) * 0.001, "FO": fx * 0.001, "voie": voie * 0.002})
 	for r: Node3D in roues:
 		racine.add_child(r)
 	racine.set_meta("longueur", _L * 0.001)
@@ -495,6 +524,7 @@ func _details(ol: Dictionary, b: Dictionary, peinture: Material, chrome: Materia
 	var genre := str(b.kind)
 	var jonc := sty == "ailerons" or sty == "ponton"
 	var plast := MateriauxVoiture.uni(Color(0.06, 0.065, 0.075), 0.55)
+	_sur("caisse")
 	# portes et poignées
 	if not (ol.vitre as Array).is_empty() and not _ancien:
 		var g: Array = ol.vitre
@@ -509,6 +539,7 @@ func _details(ol: Dictionary, b: Dictionary, peinture: Material, chrome: Materia
 	if jonc:
 		var y := s0 + 0.55 * (nez - s0)
 		_flanc(PackedVector2Array([Vector2(fx + aR + 60, y - 9), Vector2(rx - aR - 40, y - 9), Vector2(rx - aR - 40, y + 9), Vector2(fx + aR + 60, y + 9)]), 8.0, chrome)
+	_sur("calandre")
 	# calandre
 	if _ancien:
 		var w := _z(0.0, nez - 100.0) * 1.7
@@ -524,6 +555,7 @@ func _details(ol: Dictionary, b: Dictionary, peinture: Material, chrome: Materia
 		_boite(Vector3(40, h, w), Vector3(av + 6.0, y, 0), noir)
 		for i in 5:
 			_boite(Vector3(46, 7, w * 0.97), Vector3(av + 4.0, y - h * 0.38 + i * h * 0.19, 0), chrome if jonc or sty == "tendu" else plast)
+	_sur("parechocs")
 	# pare-chocs, plaques
 	var by := s0 + 0.3 * (nez - s0)
 	var bt := s0 + 0.3 * (ar - s0)
@@ -536,16 +568,20 @@ func _details(ol: Dictionary, b: Dictionary, peinture: Material, chrome: Materia
 				if S.bumper == "massif":
 					for s: float in [-0.35, 0.35]:
 						_cyl(30.0, h * 2.0, Vector3(float(x[0]) + float(x[2]) * 45.0, float(x[1]) + 20.0, s * _demi), chrome, Vector3.UP, 22.0)
+	_sur("caisse")
 	var plaque := MateriauxVoiture.uni(Color(0.9, 0.91, 0.93), 0.6)
 	_boite(Vector3(8, 105, 500), Vector3(contour_x(ol, by) - 52.0, by - 10.0, 0), plaque)
 	_boite(Vector3(8, 105, 500), Vector3(contour_x(ol, bt + 130.0, true) + 10.0, bt + 130.0, 0), plaque)
+	_sur("echap")
 	# sortie d'échappement, sous la caisse : le dessous remonte vers l'arrière, elle le suit
 	var xe := contour_x(ol, bt, true) + 12.0
 	var ye := _dessous(ol, xe - 170.0) - 14.0
 	var ze := -minf(_demi * 0.55, _z(xe - 60.0, bt) * 0.52)     # la poupe se resserre vue de dessus
 	_cyl(32.0, 420.0, Vector3(xe - 210.0, ye, ze), chrome, Vector3.RIGHT)
 	_cyl(26.0, 6.0, Vector3(xe + 1.0, ye, ze), noir, Vector3.RIGHT)
+	_sur("phares")
 	_phares(ol, nez, chrome, noir, plast, peinture)
+	_sur("feux")
 	# feux arrière
 	var feu := MateriauxVoiture.feux(true)
 	for s: float in [-1.0, 1.0]:
@@ -553,6 +589,7 @@ func _details(ol: Dictionary, b: Dictionary, peinture: Material, chrome: Materia
 		var lz := 90.0 if _ancien else (360.0 if sty == "moderne" else 240.0)
 		var x := contour_x(ol, ar - 80.0, true)
 		_boite(Vector3(50, h, lz), Vector3(x - 14.0, ar - 80.0, s * maxf(90.0, _z(x - 60.0, ar - 80.0) - lz * 0.5 - 30.0)), feu)
+	_sur("retros")
 	# rétroviseurs
 	if S.mirrors != "none":
 		var g: Array = ol.vitre
@@ -568,6 +605,7 @@ func _details(ol: Dictionary, b: Dictionary, peinture: Material, chrome: Materia
 			else:
 				_boite(Vector3(40, 18, 110), Vector3(mx, my - 40.0, s * (z + 25.0)), noir)
 				_boite(Vector3(80, 40.0 if S.mirrors == "camera" else 95.0, 80.0 if S.mirrors == "camera" else 150.0), Vector3(mx, my, s * (z + 90.0)), mm)
+	_sur("aero")
 	# aérodynamique
 	if sty == "ailerons":
 		for s: float in [-1.0, 1.0]:
