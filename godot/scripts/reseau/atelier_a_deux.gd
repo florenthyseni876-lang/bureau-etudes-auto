@@ -459,6 +459,8 @@ func _dire_etat() -> void:
 		for id: String in _dits.keys():
 			if not id in ids:
 				_dits.erase(id)
+	if xp_ami.is_empty():
+		return                                  # il n'a pas encore dit son expérience : on lui en renverrait une vide
 	var zone := a.zone_travail()
 	var g := {"rep": a.reputation, "zone": zone, "emploi": a.employeur(), "mains": mains.objets, "outils": mains.outils,
 		"xp": xp_ami, "stock": a.stock._lieu(zone).p}

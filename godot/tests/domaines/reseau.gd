@@ -736,6 +736,7 @@ func _test_aide() -> Array:
 	jeu.descendre()
 	r.uni = await _debut(b)
 	var argent := Partie.argent
+	r.sa_voiture = await _jusqua(func() -> bool: return _s().presence.voiture != null, 8.0)      # elle compte aussi
 	var voitures := jeu.voitures.size()
 	r.travail = ma.travailler("vidange") == ""
 	var o := ma.travail()
@@ -756,7 +757,8 @@ func _test_aide() -> Array:
 	r.pas_rendue = o in a.ordres and Partie.argent == argent and int(a.stats.rendues) == 0
 	# l'hôte finit seul : le travail disparaît des deux côtés, la voiture reste
 	ma.arreter_travail()
-	r.finie = not (await _vu(b, func(x: Dictionary) -> bool: return x.ordres.is_empty())).is_empty() and jeu.voitures.size() == voitures
+	r.finie = not (await _vu(b, func(x: Dictionary) -> bool: return x.ordres.is_empty())).is_empty()
+	r.voiture_reste = jeu.voitures.size() == voitures
 	# une batterie, par les boutons : posée par l'invité, avec la pièce du coffre de l'hôte
 	a.gestes_detailles = false
 	ma.regler({"batt": 5.0})
