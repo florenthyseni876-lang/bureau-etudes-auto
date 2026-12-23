@@ -20,6 +20,9 @@ var theme_jeu: Theme
 var _racine: Control
 var _notifications: VBoxContainer
 var _pile: Array[Control] = []
+var _en_pause := false          ## pause demandée par un panneau ouvert (Panneau.pause_jeu)
+var _pause_avant := false
+var menu_ouvert := false        ## menu Échap : à deux, le monde continue dessous
 var _souris_avant := Input.MOUSE_MODE_VISIBLE
 
 
@@ -102,6 +105,7 @@ func ouvrir(p: Control) -> void:
 		_pile[-1].visible = false
 	_pile.append(p)
 	_racine.add_child(p)
+	_regler_pause()
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if p.has_method("_a_l_ouverture"):
@@ -116,6 +120,7 @@ func fermer(p: Control = null) -> void:
 	var cible: Control = p if p != null else _pile[-1]
 	_pile.erase(cible)
 	cible.queue_free()
+	_regler_pause()
 	if not _pile.is_empty():
 		_pile[-1].visible = true
 		if _pile[-1].has_method("_a_l_ouverture"):
@@ -125,13 +130,30 @@ func fermer(p: Control = null) -> void:
 	panneau_ferme.emit(cible)
 
 
+## Le jeu est en pause tant qu'un panneau de la pile le demande, quel que soit l'ordre des ouvertures et des fermetures ;
+## l'état d'avant (menu principal ouvert dessous…) revient ensuite. À deux, rien n'arrête le monde.
+func _regler_pause() -> void:
+	var voulue := _pile.any(func(p: Control) -> bool: return p is Panneau and (p as Panneau).pause_jeu)
+	if voulue == _en_pause:
+		return
+	_en_pause = voulue
+	if voulue:
+		_pause_avant = get_tree().paused or menu_ouvert
+	get_tree().paused = (voulue or _pause_avant) and not Partie.a_deux
+
+
+## Vrai si le menu ou un panneau arrête le jeu quand on joue seul.
+func pause_demandee() -> bool:
+	return menu_ouvert or _en_pause
+
+
 func panneau_actif() -> Control:
 	return null if _pile.is_empty() else _pile[-1]
 
 
 ## Vrai quand un panneau a la main : le jeu ignore alors ses commandes (déplacement, E, F…).
 func bloque_le_jeu() -> bool:
-	return not _pile.is_empty()
+	return menu_ouvert or not _pile.is_empty()
 
 
 func fermer_tout() -> void:

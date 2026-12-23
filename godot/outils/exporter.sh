@@ -3,11 +3,24 @@
 # puis vérifie que l'exécutable Linux démarre (sans fenêtre, quelques secondes).
 set -e
 cd "$(dirname "$0")/.."
-mkdir -p exports/linux exports/windows
+mkdir -p exports/linux exports/windows exports/boutique_linux exports/boutique_windows
 timeout 180 outils/godot.sh --headless --path . --import >/dev/null 2>&1 || true
 outils/godot.sh --headless --path . --export-release "Linux" exports/linux/BureauEtudesAuto.x86_64
 outils/godot.sh --headless --path . --export-release "Windows" exports/windows/BureauEtudesAuto.exe
-ls -la exports/linux exports/windows
-echo "── Démarrage de l'export Linux (sans fenêtre, 300 images) ──"
-timeout 120 exports/linux/BureauEtudesAuto.x86_64 --headless --quit-after 300 --audio-driver Dummy 2>&1 | grep -v "^\s*$" | head -20
-echo "code de sortie : ${PIPESTATUS[0]}"
+# version publique de la boutique (sans mode administrateur) : BOUTIQUE=1
+if [ "${BOUTIQUE:-0}" = 1 ]; then
+	outils/godot.sh --headless --path . --export-release "Linux boutique" exports/boutique_linux/BureauEtudesAuto.x86_64
+	outils/godot.sh --headless --path . --export-release "Windows boutique" exports/boutique_windows/BureauEtudesAuto.exe
+fi
+ls -la exports/*/
+EXECUTABLES=(exports/linux/BureauEtudesAuto.x86_64)
+if [ "${BOUTIQUE:-0}" = 1 ]; then EXECUTABLES+=(exports/boutique_linux/BureauEtudesAuto.x86_64); fi
+for e in "${EXECUTABLES[@]}"; do
+	echo "── Démarrage de $e (sans fenêtre, 300 images) ──"
+	code=0
+	timeout 120 "$e" --headless --quit-after 300 --audio-driver Dummy > exports/demarrage.txt 2>&1 || code=$?
+	grep -v "^\s*$" exports/demarrage.txt | head -20
+	echo "code de sortie : $code"
+	# le jeu doit s'être assemblé entièrement
+	grep -q "prêt (Godot" exports/demarrage.txt
+done

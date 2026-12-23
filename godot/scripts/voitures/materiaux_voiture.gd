@@ -4,6 +4,7 @@ extends RefCounted
 ## arrière) changent d'intensité voiture par voiture : `feux(…)` en rend un exemplaire propre à chaque voiture.
 
 static var _cache := {}
+static var _peintures := {}
 
 
 static func _mat(cle: String, fabrique: Callable) -> StandardMaterial3D:
@@ -12,19 +13,65 @@ static func _mat(cle: String, fabrique: Callable) -> StandardMaterial3D:
 	return _cache[cle]
 
 
-## Peinture métallisée vernie (couleur adoucie au-delà de 87 % comme softPaint de js/44 : pas de blanc brûlé).
-static func peinture(c: Color) -> StandardMaterial3D:
-	return _mat("p" + c.to_html(false), func() -> StandardMaterial3D:
-		var m := StandardMaterial3D.new()
-		var mx := maxf(c.r, maxf(c.g, c.b))
-		m.albedo_color = c * (0.87 / mx) if mx > 0.87 else c
-		m.albedo_color.a = 1.0
-		m.metallic = 0.35
-		m.roughness = 0.4
-		m.clearcoat_enabled = true
-		m.clearcoat = 0.55
-		m.clearcoat_roughness = 0.12
-		return m)
+## Finitions de peinture : unie, métallisée, nacrée (reflet teinté en bord de forme), mate et satinée (peu ou pas de vernis).
+const FINITIONS := ["brillant", "metal", "nacre", "mat", "satin"]   ## noms de donnees/tuning.json (peintures)
+
+
+## Finition d'usine d'après la teinte : blancs, noirs et couleurs vives sont unis ; gris, bleus et teintes sourdes sont
+## métallisés.
+static func finition_usine(c: Color) -> String:
+	if c.v < 0.12 or (c.s < 0.12 and c.v > 0.84) or (c.s > 0.72 and c.v > 0.6):
+		return "brillant"
+	return "metal"
+
+
+## Réglages du shader par finition : [métal, rugosité, vernis, paillettes, nacre].
+const REGLAGES_FINITION := {"brillant": [0.0, 0.5, 1.0, 0.0, 0.0], "metal": [0.7, 0.38, 1.0, 0.6, 0.0], "nacre": [0.45, 0.32, 1.0, 0.35, 0.8], "mat": [0.2, 0.8, 0.12, 0.0, 0.0], "satin": [0.35, 0.55, 0.4, 0.0, 0.0],
+	"chrome": [1.0, 0.08, 1.0, 0.0, 0.0]}   ## « chrome » : film miroir de la personnalisation (ce n'est pas une peinture)
+
+
+## Peinture vernie (couleur adoucie au-delà de 87 % comme softPaint de js/44 : pas de blanc brûlé). Le shader dessine le
+## décor reflété (peinture.gdshader) ; il suit le jour et l'intérieur des garages par `regler_decor`.
+static func peinture(c: Color, finition: String = "") -> ShaderMaterial:
+	var fin := finition if REGLAGES_FINITION.has(finition) else finition_usine(c)
+	var cle := "p" + c.to_html(false) + fin
+	if not _peintures.has(cle):
+		_declarer_decor()
+		var m := ShaderMaterial.new()
+		m.shader = load("res://scripts/voitures/peinture.gdshader")
+		m.set_shader_parameter("teinte", adoucir(c))
+		m.set_shader_parameter("miroir", 1.0 if fin == "chrome" else 0.0)
+		var r: Array = REGLAGES_FINITION[fin]
+		for k in 5:
+			m.set_shader_parameter(["metal", "rugosite", "vernis", "paillettes", "nacre"][k], r[k])
+		_peintures[cle] = m
+	return _peintures[cle]
+
+
+## Couleur ramenée à 87 % de clarté au plus : pas de blanc brûlé au soleil.
+static func adoucir(c: Color) -> Color:
+	var mx := maxf(c.r, maxf(c.g, c.b))
+	var t := c * (0.87 / mx) if mx > 0.87 else c
+	return Color(t.r, t.g, t.b)
+
+
+static var _decor_declare := false
+
+
+## Paramètres globaux du shader, ajoutés une fois (les relire est lent : réservé à l'éditeur).
+static func _declarer_decor() -> void:
+	if _decor_declare:
+		return
+	_decor_declare = true
+	RenderingServer.global_shader_parameter_add("voitures_jour", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
+	RenderingServer.global_shader_parameter_add("voitures_dedans", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
+
+
+## Décor des reflets : jour (0 nuit → 1 jour), dedans (1 : la caméra est dans un garage). Appelé par modules/voitures.gd.
+static func regler_decor(jour: float, dedans: float) -> void:
+	_declarer_decor()
+	RenderingServer.global_shader_parameter_set("voitures_jour", jour)
+	RenderingServer.global_shader_parameter_set("voitures_dedans", dedans)
 
 
 ## Plastiques sombres et garnitures (couleurs par sommet : noir mat des joints, gris anthracite des boucliers).
@@ -90,6 +137,14 @@ static func orange() -> StandardMaterial3D:
 ## Phares (blancs) ou feux arrière (rouges), propres à une voiture (leur intensité suit les phares et le freinage).
 static func feux(arriere: bool) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
+	regler_feux(m, arriere)
+	m.emission_enabled = true
+	m.roughness = 0.15
+	return m
+
+
+## Teintes d'origine des phares ou des feux (la personnalisation les change, puis les remet).
+static func regler_feux(m: StandardMaterial3D, arriere: bool) -> void:
 	if arriere:
 		m.albedo_color = Color(0.6, 0.05, 0.06)
 		m.emission = Color(1.0, 0.08, 0.05)
@@ -98,9 +153,6 @@ static func feux(arriere: bool) -> StandardMaterial3D:
 		m.albedo_color = Color(0.9, 0.92, 0.95)
 		m.emission = Color(1.0, 0.96, 0.85)
 		m.emission_energy_multiplier = 0.06
-	m.emission_enabled = true
-	m.roughness = 0.15
-	return m
 
 
 static func dessous_capot() -> StandardMaterial3D:

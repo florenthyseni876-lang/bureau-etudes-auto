@@ -5,7 +5,7 @@ extends PlansCaptures
 ## STUDIO=tous pour les 66).
 
 const SELECTION := ["clio5", "twingo2", "c3", "golf7", "p308", "bmw320d", "classe_s", "passat8sw", "p3008", "kangoo2", "a110", "mustang"]
-const STUDIO := Vector3(4000, 0, 4000)   ## le studio est loin de la ville (même ciel, même soleil)
+const STUDIO := Vector3(4000, 80, 4000)   ## loin de la ville et au-dessus de la mer (même ciel, même soleil)
 const ROUGE := Color(0.6, 0.07, 0.08)
 
 var _studio: Node3D
@@ -18,6 +18,9 @@ func plans() -> Dictionary:
 		"voitures_planche": [11.0 * 60, _plan_planche],
 		"voitures_planche_66": [11.0 * 60, _plan_planche_66],
 		"voitures_citadines": [11.0 * 60, _plan_citadines],
+		"voitures_profils": [11.0 * 60, _plan_profils],
+		"voitures_peinture": [15.0 * 60, _plan_peinture],
+		"voitures_habitacles": [11.0 * 60, _plan_habitacles],
 		"voitures_vitrine": [16.5 * 60, _plan_vitrine],
 		"voitures_face": [10.5 * 60, _plan_face],
 		"voitures_arriere": [10.5 * 60, _plan_arriere],
@@ -165,6 +168,7 @@ func _plan_vitrine() -> void:
 	_camera.fov = 38.0
 	_camera.global_position = STUDIO + Vector3(5.2, 2.2, 7.8)
 	_camera.look_at(STUDIO + Vector3(-0.8, 0.5, -2.2))
+	await _attendre(int(OS.get_environment("ATTENTE")) if OS.has_environment("ATTENTE") else 10)
 
 
 ## Face avant et flanc de près (Golf VII), pour juger optiques, calandre, jantes.
@@ -297,8 +301,16 @@ func _plan_appels() -> void:
 
 ## Petites voitures de profil, à la même longueur d'image : planche voitures_citadines_studio.png (ordre de CITADINES).
 func _plan_citadines() -> void:
+	await _planche_de_profils((load("res://tests/domaines/voitures.gd") as GDScript).get_script_constant_map().CITADINES, "voitures_citadines_studio")
+
+
+## Les 66 modèles de profil : portes, poignées, bas de caisse.
+func _plan_profils() -> void:
+	await _planche_de_profils(Catalogues.voitures().map(func(v: Dictionary) -> String: return str(v.id)), "voitures_profils_studio")
+
+
+func _planche_de_profils(ids: Array, fichier: String) -> void:
 	_preparer_studio()
-	var ids: Array = (load("res://tests/domaines/voitures.gd") as GDScript).get_script_constant_map().CITADINES
 	var lw := 424
 	var lh := 200
 	var planche := Image.create(lw * 3, lh * ceili(ids.size() / 3.0), false, Image.FORMAT_RGB8)
@@ -314,6 +326,51 @@ func _plan_citadines() -> void:
 		img.resize(lw, 239, Image.INTERPOLATE_LANCZOS)
 		planche.blit_rect(img, Rect2i(0, 20, lw, lh), Vector2i((n % 3) * lw, (n / 3) * lh))
 		c.queue_free()
-	planche.save_png(ProjectSettings.globalize_path("res://captures/voitures_citadines_studio.png"))
+	planche.save_png(ProjectSettings.globalize_path("res://captures/%s.png" % fichier))
 	_poser(ids[0], Vector3.ZERO, 0.0)
 	await _attendre(3)
+
+
+## Finitions de peinture dans la vraie rue (soleil, ciel) : unie, métallisée, nacrée, mate, noir uni, gris métallisé.
+func _plan_peinture() -> void:
+	Interface.fermer_tout()
+	var circ := jeu.get_node_or_null("Circulation") as Circulation
+	if circ:
+		circ.imposer_densite(0, 0)
+		circ.vider()
+	jeu.voiture.placer(Vector3(-60.0, 0, Ville.VOIE), PI * 0.5)
+	for c in jeu.find_children("*", "CanvasLayer", true, false):
+		(c as CanvasLayer).visible = false
+	var l := [["golf7", Color(0.72, 0.06, 0.05), "brillant"], ["p308", Color(0.1, 0.24, 0.5), "metal"], ["megane3", Color(0.95, 0.76, 0.06), "brillant"],
+		["bmw320d", Color(0.93, 0.93, 0.92), "brillant"], ["clio5", Color(0.02, 0.02, 0.025), "brillant"], ["p3008", Color(0.5, 0.52, 0.55), "metal"]]
+	var essais: Array[Node] = []
+	for i in l.size():
+		var c := Carrosserie.new()
+		jeu.add_child(c)
+		essais.append(c)
+		c.construire_modele(l[i][0], l[i][1])
+		if c.has_method("peindre"):
+			c.call("peindre", l[i][1], l[i][2])
+		c.position = Vector3(-23.5 + (i % 3) * 5.6 + (1.4 if i > 2 else 0.0), 0, -2.8 if i < 3 else 2.8)
+		c.rotation.y = -0.75
+	jeu.camera.changer_mode("libre")
+	jeu.camera.global_position = Vector3(-17.2, 4.6, 14.5)
+	jeu.camera.look_at(Vector3(-17.2, 0.2, -0.3))
+	jeu.camera.fov = 46.0
+	await _attendre(10)
+
+
+## Habitacles détaillés vus de près dans des voitures basses : rien ne doit percer le toit ni les montants.
+func _plan_habitacles() -> void:
+	_preparer_studio()
+	for c in _studio.get_children():
+		if c is Carrosserie:
+			c.queue_free()
+	var l := ["huracan", "gr86", "bmw320d", "mx5nd"]
+	for i in l.size():
+		var c := _poser(l[i], Vector3(-3.6 + 2.4 * i, 0, 0), 2.5, [Color(0.95, 0.6, 0.05), ROUGE, Color(0.15, 0.3, 0.6), Color(0.6, 0.62, 0.65)][i])
+		c.detailler_habitacle()
+	_camera.fov = 44.0
+	_camera.global_position = STUDIO + Vector3(0.6, 2.5, 8.2)
+	_camera.look_at(STUDIO + Vector3(0, 0.6, 0))
+	await _attendre(4)

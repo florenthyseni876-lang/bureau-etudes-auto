@@ -8,6 +8,7 @@ func tests() -> Array:
 		["Sauvegarde : fichier abîmé, coupure, version plus récente, nouvelle partie", _test_sauvegarde],
 		["Succès : déblocage par le jeu, paliers, mémoire hors de la partie, boutique", _test_succes],
 		["Menu principal : jeu en pause, continuer, réglages, crédits, Échap", _test_menu],
+		["Petit écran et Steam Deck : interface agrandie, premier lancement", _test_deck],
 		["Version publique : pas de mode administrateur", _test_publique],
 		["Manette : noms des boutons, retour au clavier", _test_manette],
 		["Manette : chaque panneau du menu se parcourt sans souris", _test_focus],
@@ -136,14 +137,14 @@ func _test_menu() -> Array:
 	var m := MenuPrincipal.ouvrir(jeu)
 	await get_tree().process_frame
 	r.pause = get_tree().paused and not jeu.hud.visible and get_viewport().get_camera_3d() != jeu.camera
-	r.sans_partie = _textes(m) == ["Nouvelle partie", "Réglages", "Succès", "Crédits", "Quitter"]
+	r.sans_partie = _textes(m) == ["Nouvelle partie", "Jouer à deux", "Réglages", "Succès", "Crédits", "Quitter"]
 	await _echap()
 	r.echap = not jeu.menu.ouvert and is_instance_valid(m)
-	(m._boutons.get_child(1) as Button).pressed.emit()
+	(m._boutons.get_child(2) as Button).pressed.emit()
 	r.reglages = jeu.menu.visible and jeu.menu._reglages.visible and not m._racine.visible
 	await _echap()
 	r.retour = not jeu.menu.visible and m._racine.visible and get_tree().paused
-	(m._boutons.get_child(3) as Button).pressed.emit()
+	(m._boutons.get_child(4) as Button).pressed.emit()
 	await get_tree().process_frame
 	var p := Interface.panneau_actif() as Panneau
 	r.credits = p != null and p.nombre_onglets() == 3
@@ -173,6 +174,59 @@ func _test_menu() -> Array:
 
 func _textes(m: MenuPrincipal) -> Array:
 	return m._boutons.get_children().filter(func(n: Node) -> bool: return n is Button).map(func(b: Button) -> String: return b.text)
+
+
+## À 1280 × 800 et 1280 × 720, à toutes les tailles d'interface, les menus et les panneaux restent dans l'écran.
+func _test_deck() -> Array:
+	var r := {}
+	var fenetre := get_window()
+	var taille := fenetre.size
+	var erreurs: Array[String] = []
+	var essais := 0
+	var zones := []
+	for ecran: Vector2i in [Vector2i(1280, 800), Vector2i(1280, 720)]:
+		fenetre.size = ecran
+		for i in Reglages.ECHELLES.size():
+			fenetre.content_scale_factor = Reglages.ECHELLES[i]
+			jeu.menu.ouvrir()
+			for k in 3:
+				await get_tree().process_frame
+			var zone := Rect2(Vector2.ZERO, jeu.menu._fond.size)
+			var vus := {"pause": jeu.menu._cadre.get_global_rect()}
+			var bas: Control = jeu.menu._principal.get_child(-1)
+			vus["bas du menu pause"] = bas.get_global_rect()
+			jeu.menu._montrer_reglages(true)
+			for k in 3:
+				await get_tree().process_frame
+			vus["réglages"] = jeu.menu._reglages.get_global_rect()
+			r.titre = jeu.menu._defil.scroll_vertical == 0
+			jeu.menu.fermer()
+			var p := Carnet.ouvrir(jeu)
+			for k in 3:
+				await get_tree().process_frame
+			vus["carnet"] = p._fenetre.get_global_rect()
+			p.fermer()
+			for nom: String in vus:
+				essais += 1
+				if not zone.grow(0.5).encloses(vus[nom]):
+					erreurs.append("%s à %s, taille %d : %s dans %s" % [nom, ecran, i, vus[nom], zone.size])
+			zones.append(zone.size)
+	fenetre.content_scale_factor = 1.0
+	fenetre.size = taille
+	# la dernière mesure (1280 × 720, interface agrandie de 20 %) est bien plus étroite : 1067 × 600
+	r.mesuree = (zones[-1] as Vector2).distance_to(Vector2(1066.7, 600.0)) < 2.0
+	r.dans_l_ecran = erreurs.is_empty()
+	# premier lancement sur Steam Deck : plein écran, qualité Moyenne, grande interface, boutons de la manette
+	var avant := [Reglages.plein_ecran, Reglages.qualite, Reglages.taille_interface, Reglages.manette_active]
+	Reglages._premier_lancement(false)
+	r.ordinateur = [Reglages.plein_ecran, Reglages.qualite, Reglages.taille_interface, Reglages.manette_active] == avant
+	Reglages._premier_lancement(true)
+	r.deck = Reglages.plein_ecran and Reglages.qualite == 1 and Reglages.taille_interface == 1 and Reglages.nom_touche("interagir") == "A"
+	Reglages.plein_ecran = avant[0]
+	Reglages.qualite = avant[1]
+	Reglages.taille_interface = avant[2]
+	Reglages.manette_active = avant[3]
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %d fenêtres vérifiées ; %s" % [r, essais, " | ".join(erreurs)]]
 
 
 func _test_publique() -> Array:

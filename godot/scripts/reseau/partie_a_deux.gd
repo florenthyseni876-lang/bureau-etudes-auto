@@ -1,0 +1,343 @@
+class_name PartieADeux
+extends Node
+## Jouer à deux (lot 15 ; portage de js/56). L'un ouvre sa partie, l'autre la rejoint avec une adresse et un code.
+## L'HÔTE fait autorité ; l'INVITÉ envoie des demandes. Ce fichier tient la liaison (accueil, code, version, coupure) et la
+## présence de l'autre ; le transport est neutre (Transport), les messages sont vérifiés par MessagesReseau.
+##
+## Seul, on ne paie rien : aucun port ouvert, aucun nœud en plus, `_process` arrêté.
+##
+## API : heberger(prenom) ; rejoindre(adresse, code, prenom) ; quitter() ; etat ("seul", "ouverture", "attente", "appel",
+## "a_deux") ; hote() ; ami (prénom de l'autre) ; code ; adresses() ; envoyer(type, champs, sur) ; signal `change`.
+## Partie.a_deux est vrai pendant qu'on joue à deux : le menu et les panneaux n'arrêtent alors plus le monde.
+
+signal change                       ## état, prénom ou message : le panneau se redessine
+
+const LETTRES := "BCDFGHJKLMNPQRSTVWXZ"     ## js/56 ALPHA : sans voyelle, pas de mot par hasard
+const LONGUEUR_CODE := 4
+const ENVOI := 0.05                 ## s entre deux positions (web : 0,1)
+const SILENCE := 12.0               ## s sans nouvelle : liaison perdue (js/56 TIMEOUT)
+const POLITESSE := 5.0              ## s pour se présenter après avoir frappé
+const APPEL := 15.0                 ## s pour obtenir une réponse
+const MESSAGES_PAR_S := 200.0       ## au-delà, l'autre jeu est fautif : on coupe
+const REFUS_MAX := 20               ## messages illisibles tolérés
+const CODES_FAUX := 5               ## essais avant une pause de PAUSE_CODES secondes
+const PAUSE_CODES := 30.0
+const REFUS := {
+	"code": "Ce n'est pas le bon code : demandez-le à l'autre joueur.",
+	"complet": "Cette partie a déjà deux joueurs.",
+	"version": "Les deux jeux ne sont pas à la même version : mettez-les à jour.",
+	"patience": "Trop d'essais avec un mauvais code : attendez une demi-minute.",
+}
+
+var jeu: Jeu
+var transport: Transport
+var etat := "seul"
+var code := ""
+var ami := ""                       ## prénom de l'autre joueur, quand on est à deux
+var message := ""                   ## dernière erreur ou nouvelle, pour le panneau
+var presence: PresenceAmi           ## l'autre joueur dans le monde
+var prenom := ""
+var _hote := false
+var _lien := 0                      ## correspondant accepté (hôte) ou hôte joint (invité)
+var _salle := {}                    ## hôte : ceux qui ont frappé sans s'être encore présentés → heure d'arrivée
+var _code_donne := ""
+var _debut := 0                     ## heure de l'ordinateur au début de la session (ms)
+var _t := 0.0                       ## horloge de la session (s) : temps réel, ni pause ni ralenti
+var _nouvelles := 0.0               ## dernière fois qu'on a reçu quelque chose de l'autre
+var _t_envoi := 0.0
+var _credit := MESSAGES_PAR_S
+var _illisibles := 0
+var _codes_faux := 0
+var _reprise_codes := 0.0
+var _voiture_dite := []
+
+
+func _init() -> void:
+	name = "PartieADeux"
+	process_mode = Node.PROCESS_MODE_ALWAYS     # le menu ne coupe pas la liaison
+
+
+func _ready() -> void:
+	set_process(false)
+
+
+func _exit_tree() -> void:
+	quitter()                           # nouvelle partie, fermeture du jeu (Fermeture.quitter libère la scène)
+
+
+func hote() -> bool:
+	return _hote
+
+
+func a_deux() -> bool:
+	return etat == "a_deux"
+
+
+func adresses() -> Array[String]:
+	return transport.adresses() if transport else ([] as Array[String])
+
+
+# ═══════════ Ouvrir, rejoindre, quitter ═══════════
+
+func heberger(p_prenom: String) -> void:
+	_preparer(p_prenom, true, "ouverture")
+	code = "" if transport.authentifie() else _nouveau_code()
+	transport.heberger()
+
+
+func rejoindre(adresse: String, p_code: String, p_prenom: String) -> void:
+	_preparer(p_prenom, false, "appel")
+	_code_donne = p_code.strip_edges().to_upper().left(8)
+	transport.rejoindre(adresse)
+
+
+func _preparer(p_prenom: String, p_hote: bool, p_etat: String) -> void:
+	quitter()
+	prenom = MessagesReseau.nom_propre(p_prenom)
+	_hote = p_hote
+	etat = p_etat
+	message = ""
+	_debut = Time.get_ticks_msec()
+	_t = 0.0
+	_nouvelles = 0.0
+	_codes_faux = 0
+	_reprise_codes = 0.0
+	transport = Transport.choisir()
+	transport.pret.connect(_pret)
+	transport.arrive.connect(_arrive)
+	transport.recu.connect(_recu)
+	transport.parti.connect(_parti)
+	transport.echec.connect(_echec)
+	set_process(true)
+	change.emit()
+
+
+## Quitte la partie à deux (ou ferme la partie ouverte) en prévenant l'autre ; sans effet si on joue seul.
+func quitter() -> void:
+	if transport == null:
+		return
+	_separer()
+	_couper()
+	message = ""
+	change.emit()
+
+
+func _couper() -> void:
+	for s: Signal in [transport.pret, transport.arrive, transport.recu, transport.parti, transport.echec]:
+		for c in s.get_connections():
+			s.disconnect(c.callable)
+	transport.fermer()
+	transport = null
+	_lien = 0
+	_salle.clear()
+	_hote = false
+	etat = "seul"
+	code = ""
+	set_process(false)
+
+
+static func _nouveau_code() -> String:
+	var s := ""
+	for i in LONGUEUR_CODE:
+		s += LETTRES[randi() % LETTRES.length()]
+	return s
+
+
+# ═══════════ Liaison ═══════════
+
+func _pret() -> void:
+	etat = "attente"
+	change.emit()
+
+
+func _echec(raison: String) -> void:
+	_couper()
+	message = raison
+	change.emit()
+
+
+func _arrive(qui: int) -> void:
+	if _hote:
+		_salle[qui] = _t
+	else:
+		_lien = qui
+		_nouvelles = _t
+		envoyer("bonjour", {"v": MessagesReseau.VERSION, "nom": prenom, "code": _code_donne})
+
+
+func _parti(qui: int, voulu: bool) -> void:
+	_salle.erase(qui)
+	if qui == _lien:
+		if not a_deux():
+			_perdu("L'autre jeu a coupé la connexion.")
+		else:
+			_perdu(("%s a quitté la partie." if voulu else "Connexion perdue avec %s.") % ami)
+
+
+## L'autre n'est plus là. L'hôte garde sa partie ouverte ; l'invité se retrouve seul.
+func _perdu(raison: String) -> void:
+	var a_prevenir := a_deux()
+	_separer()
+	if _hote:
+		if _lien > 0:
+			transport.renvoyer(_lien)
+		_lien = 0
+		etat = "attente"
+		raison += " Votre partie reste ouverte."
+	else:
+		_couper()
+	message = raison
+	if a_prevenir:
+		Interface.notifier(raison, "attention")
+	change.emit()
+
+
+func envoyer(type: String, champs: Dictionary = {}, sur := true) -> void:
+	if transport and _lien > 0:
+		transport.envoyer(_lien, MessagesReseau.ecrire(type, champs), sur)
+
+
+func _recu(qui: int, octets: PackedByteArray) -> void:
+	if _hote and _salle.has(qui):
+		_accueillir(qui, MessagesReseau.lire(octets, "invite"))
+		return
+	if qui != _lien:
+		return
+	_credit -= 1.0
+	var m := MessagesReseau.lire(octets, "invite" if _hote else "hote")
+	if m.is_empty():
+		_illisibles += 1
+	if _credit < 0.0 or _illisibles > REFUS_MAX:
+		transport.renvoyer(qui)
+		_perdu("L'autre jeu envoie des messages incompréhensibles : liaison coupée.")
+		return
+	if m.is_empty():
+		return
+	_nouvelles = _t
+	match m.m:
+		"bienvenue":
+			if etat == "appel":
+				if m.v != MessagesReseau.VERSION:
+					_echec(REFUS.version)
+				else:
+					_reunir(m.nom)
+		"refus":
+			if etat == "appel":
+				_echec(REFUS.get(m.raison, "L'autre joueur ne peut pas vous recevoir."))
+		_:
+			if a_deux():
+				_message(m)
+
+
+## Hôte : quelqu'un se présente. Tant qu'il n'est pas accepté, rien d'autre que « bonjour » n'est écouté.
+func _accueillir(qui: int, m: Dictionary) -> void:
+	_salle.erase(qui)
+	var refus := ""
+	if m.get("m", "") != "bonjour":
+		transport.renvoyer(qui)
+		return
+	if m.v != MessagesReseau.VERSION:
+		refus = "version"
+	elif _lien > 0:
+		refus = "complet"
+	elif _t < _reprise_codes:
+		refus = "patience"
+	elif code != "" and m.code != code:
+		refus = "code"
+		_codes_faux += 1
+		if _codes_faux >= CODES_FAUX:
+			_codes_faux = 0
+			_reprise_codes = _t + PAUSE_CODES
+	if refus != "":
+		transport.envoyer(qui, MessagesReseau.ecrire("refus", {"raison": refus}), true)
+		transport.renvoyer(qui)
+		return
+	_lien = qui
+	_codes_faux = 0
+	envoyer("bienvenue", {"v": MessagesReseau.VERSION, "nom": prenom})
+	_reunir(m.nom)
+
+
+# ═══════════ À deux ═══════════
+
+func _reunir(nom_ami: String) -> void:
+	ami = MessagesReseau.nom_propre(nom_ami)
+	if ami == prenom:
+		ami = ami.left(10) + " (2)"
+	etat = "a_deux"
+	message = ""
+	_nouvelles = _t
+	_credit = MESSAGES_PAR_S
+	_illisibles = 0
+	_voiture_dite = []
+	_t_envoi = 0.0
+	Partie.a_deux = true
+	get_tree().paused = false           # le menu n'arrête plus que nos commandes
+	presence = PresenceAmi.new()
+	presence.jeu = jeu
+	presence.nom_ami = ami
+	jeu.add_child(presence)
+	Interface.notifier(("%s a rejoint votre partie." if _hote else "Vous avez rejoint la partie de %s.") % ami, "bien")
+	change.emit()
+
+
+func _separer() -> void:
+	if not a_deux():
+		return
+	Partie.a_deux = false
+	if is_instance_valid(presence):
+		presence.partir()
+	presence = null
+	ami = ""
+	if jeu.is_inside_tree() and Interface.pause_demandee():
+		get_tree().paused = true
+
+
+func _message(m: Dictionary) -> void:
+	match m.m:
+		"pos":
+			presence.suivi.ajouter(m, _t)
+		"voiture":
+			presence.choisir_voiture(m.id, m.couleur)
+
+
+func _process(_delta: float) -> void:
+	var delta := (Time.get_ticks_msec() - _debut) / 1000.0 - _t
+	_t += delta
+	_credit = minf(_credit + MESSAGES_PAR_S * delta, MESSAGES_PAR_S)
+	transport.avancer()
+	if transport == null:
+		return                          # la liaison vient de se fermer
+	for qui: int in _salle.keys():
+		if _t - float(_salle[qui]) > POLITESSE:
+			_salle.erase(qui)
+			transport.renvoyer(qui)
+	if etat == "appel" and _t > APPEL:
+		_echec("Pas de réponse. L'adresse est-elle la bonne, et l'autre joueur a-t-il ouvert sa partie ?")
+	elif a_deux():
+		if _t - _nouvelles > SILENCE:
+			_perdu("Connexion perdue : %s ne répond plus." % ami)
+			return
+		presence.maintenant = _t
+		_t_envoi -= delta
+		if _t_envoi <= 0.0:
+			_t_envoi = ENVOI if _t_envoi < -ENVOI else _t_envoi + ENVOI
+			_dire_ou_je_suis()
+
+
+func _dire_ou_je_suis() -> void:
+	var vo := jeu.mode == "volant" and jeu.voiture_conduite != null
+	var v := jeu.voiture_conduite if vo else jeu.voiture
+	var dite := [v.modele_id, v.couleur.to_html(false)]
+	if dite != _voiture_dite:
+		_voiture_dite = dite
+		envoyer("voiture", {"id": dite[0], "couleur": dite[1]})
+	var p := v.physique
+	var pos := v.global_position if vo else jeu.pieton.global_position
+	envoyer("pos", {"t": int(_t * 1000.0), "vo": vo,
+		"x": snappedf(pos.x, 0.01), "y": snappedf(pos.y, 0.01), "z": snappedf(pos.z, 0.01),
+		"c": snappedf(wrapf(jeu.pieton.rotation.y - PI, -PI, PI), 0.01),
+		"vx": snappedf(v.global_position.x, 0.01), "vz": snappedf(v.global_position.z, 0.01), "vc": snappedf(wrapf(p.ry, -PI, PI), 0.001),
+		"vu": snappedf(p.u, 0.01), "vb": snappedf(clampf(p.steer, -2.0, 2.0), 0.01), "vg": snappedf(clampf(float(v._entree().get("gaz", 0.0)), -1.0, 1.0), 0.01) if vo else 0.0,
+		"vr": roundf(clampf(p.gmp.rpm, 0.0, 20000.0)) if vo else 0.0, "vh": -1.0 if is_nan(v.hauteur_imposee) else clampf(v.hauteur_imposee, 0.0, 5.0),
+		"kl": vo and v.son.klaxon}, false)

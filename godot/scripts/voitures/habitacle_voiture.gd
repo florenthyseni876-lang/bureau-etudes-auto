@@ -35,7 +35,8 @@ static func interieur(S: FormeCaisse) -> Dictionary:
 	var z_seat := zc - (0.86 if str(car.get("loc", "front")) == "front" else 0.55) - (0.35 if body == "mid" else 0.0)
 	var sx := 0.36
 	# sièges plus bas dans une voiture basse : l'appui-tête reste sous le toit (MX-5, 911…)
-	var sy := clampf(0.4 - maxf(0.0, 0.4 + 0.76 - (S.roof_y(z_seat - 0.31) - 0.07)), 0.22, 0.4)
+	# et plus hauts quand la ceinture de caisse est haute (SUV, utilitaires) : sinon on ne les voit pas du dehors
+	var sy := clampf(minf(maxf(0.4, hb - 0.5), S.roof_y(z_seat - 0.31) - 0.07 - 0.76), 0.22, 0.7)
 	for x: float in [sx, -sx]:
 		_boite(g, TISSU, 0.5, 0.13, 0.5, Vector3(x, sy, z_seat))
 		_boite(g, TISSU, 0.5, 0.55, 0.12, Vector3(x, sy + 0.33, z_seat - 0.27), Vector3(-0.18, 0, 0))

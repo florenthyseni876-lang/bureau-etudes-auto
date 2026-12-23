@@ -183,6 +183,9 @@ func _draw() -> void:
 		draw_rect(r, BORD_CARTE, false, 1.0)
 		if q.immo:
 			_rect_pointille(r.grow(1.5), Color("33e08a"), 2.5)
+	# dessins des autres domaines (police…) : méthode dessiner_carte(plan) des nœuds du groupe « dessins_carte »,
+	# sous les étiquettes et la légende
+	get_tree().call_group("dessins_carte", "dessiner_carte", self)
 	_etiquettes(boites)
 	_regions_noms()
 	# itinéraire (sous la voiture, le repère et le joueur)
@@ -220,8 +223,6 @@ func _draw() -> void:
 	draw_colored_polygon(fleche, Color.WHITE)
 	fleche.append(fleche[0])
 	draw_polyline(fleche, BORD_CARTE, 1.5, true)
-	# dessins des autres domaines (police…) : méthode dessiner_carte(plan) des nœuds du groupe « dessins_carte »
-	get_tree().call_group("dessins_carte", "dessiner_carte", self)
 	# nord et échelle
 	if mini:
 		_texte("N", Vector2(w * 0.5, 9.0), 11, Color(0.04, 0.08, 0.14, 0.8), Color(0, 0, 0, 0))
@@ -430,6 +431,6 @@ func _etiquettes(boites: Array[Rect2]) -> void:
 		_texte("Biens à vendre", cadre.position + Vector2(8, lh * 0.7 + 2), tf, Color("b8ffd8"), Color(0, 0, 0, 0), false)
 		for k in biens.size():
 			var y := cadre.position.y + lh * (k + 1.7) + 2.0
-			draw_circle(Vector2(cadre.position.x + 13.0, y), 5.5, Color("2fc27a"))
+			draw_circle(Vector2(cadre.position.x + 13.0, y), 7.0, Color("2fc27a"))
 			_texte(str(k + 1), Vector2(cadre.position.x + 13.0, y), tf - 2, BORD_CARTE, Color(0, 0, 0, 0))
 			_texte(String(zones[biens[k]].court), Vector2(cadre.position.x + 24.0, y), tf, Color("e8fff2"), Color(0, 0, 0, 0), false)

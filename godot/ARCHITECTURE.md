@@ -68,6 +68,21 @@ godot/
 
 Ordre de chargement : Reglages, Interface, Partie, Sauvegarde, Catalogues.
 
+### Jouer à deux (`scripts/reseau/`, lot 15)
+
+`PartieADeux` (nœud « PartieADeux » du jeu) tient la liaison ; `Transport` est l'interface neutre (aujourd'hui `TransportENet`,
+Steam plus tard) ; `MessagesReseau` est le SEUL endroit où l'on relit ce qui vient du réseau ; `PresenceAmi` montre l'autre joueur
+(silhouette, `VoitureAmi`, carte, ligne du HUD) à partir de `SuiviAmi` (lissage). Ouvrir une partie : port UDP 24870.
+
+- **L'hôte fait autorité** (argent, clients, pièces, horloge) ; l'invité envoie des demandes, l'hôte les vérifie et répond.
+- **Rien n'est cru** : un message = une ligne dans `MessagesReseau.TYPES` (qui a le droit de l'envoyer, champs, bornes, longueurs).
+  JSON seulement : jamais `bytes_to_var_with_objects`, `str_to_var`, RPC ni `Object` venus du réseau. Un message douteux est jeté.
+- **Seul, rien** : pas de port, `_process` arrêté, aucun nœud créé. Un domaine ne fait rien de plus tant que `Partie.a_deux` est faux.
+- À deux, le menu Échap et les panneaux ne suspendent plus le monde : `Partie.a_deux` neutralise la pause et `arreter_horloge` ;
+  `Interface.bloque_le_jeu()` reste vrai (menu compris) et coupe nos commandes. Ne jamais écrire `get_tree().paused = true` sans
+  regarder `Partie.a_deux`.
+- Tests : `Partenaire` (tests/cadre) lance un vrai deuxième jeu et le pilote ; les ordres sont les méthodes de `second_joueur.gd`.
+
 ### Événements (`Partie.evenement`)
 
 Nom `"domaine:quoi"`, données dans un dictionnaire. Chaque domaine documente les siens ici (à compléter par chaque lot) :
@@ -194,7 +209,13 @@ La marque du joueur : `car.marque` (`EntrepriseBE`, `G` vide tant qu'elle n'est 
 `car.peut_fonder(capital)`, `car.investisseurs()`, `car.siege(usine)`, `car.clore_marque()` ; événement `carriere:marque` {nom, usine}.
 Écrans : `EcranMarque.ouvrir(car, page)` (quartier général, sept pages ; le temps de la marque ne passe que là, ville en pause),
 `EcranConception.ouvrir(car)` (sept étapes, réglages de la table `UI`, règles dans `ConceptionBE`), `CourseBE`. Base commune `EcranBE` ;
-dessins `DessinVoitureBE` (profil 2D) et `GrapheBE` (courbes, barres). Accès : bureau d'études ou porte de l'usine siège, terrain industriel.
+banc d'essai `EcranBanc.ouvrir(car)` sur le modèle `BancBE` (js/08, 12, 14 : températures, pannes, fatigue, casse ; identique au web sur
+40 moteurs) ; moteurs enregistrés `MesMoteursBE` (js/27, dans `G.moteurs`). Un `EcranBE` met la ville en pause et la relance à la fermeture
+du dernier écran empilé : ne pas utiliser `pause_jeu` avec lui ; voiture conçue en 3D : `Voiture3dBE.creer(conception)` (js/24, 60 à 110 ms, à garder plutôt qu'à refaire), plateau tournant `Vue3dBE`,
+moteur en 3D : `Moteur3dBE.creer(moteur)` (js/07 et 07b, 55 ms en moyenne ; `pieces`, `poser(angle)`, `ecorcher`, `chauffer(T, thermique, casse)`, `designer(i)` ; pièces comparées au web sur 79 moteurs) et ses commandes `VueMoteurBE`,
+essais de la voiture `EcranEssais.ouvrir(car)` (js/11, 17, 25, 26) sur le modèle `EssaisBE` (départ arrêté, vitesse stabilisée, endurance, fiche technique ; identiques au web sur 40 voitures) et la piste en 3D `PisteBE` (cinq décors, quatre vues), son en direct `SonEssaiBE`,
+roues à part pour les faire tourner : `Voiture3dBE.creer(conception, true)`,
+modèles en vente exposés au quai de l'usine siège ; dessins `DessinVoitureBE` (profil 2D) et `GrapheBE` (courbes, barres). Accès : bureau d'études ou porte de l'usine siège, terrain industriel.
 Honnêteté (js/49, `scripts/carriere/arnaque.gd`, `car.arnaque`, classe `Arnaque`, état `c.arn`) : facture arrondie
 (`ordre.fraud` = {neuf, mo, fant}, `ReglesAtelier.evaluer(…).fraude` = {kinds, gain, vol}), `risque(genres)`, `au_comptoir(ordre)`
 avant la facture, `apres(ordre, job, ev)`, `vol_de_stock`, `jour_suivant`. Crochets de l'atelier : `au_comptoir`, `apres_rendu`,
@@ -210,6 +231,8 @@ essuie-glaces, bougies, courroie d'accessoires : `pieces:<ordre>:fix:<pièce>:<n
 Vue rapprochée (js/46z, 46m) : `VueAtelier.entrer(jeu, interactif)` (clic droit ou croix haut devant une pièce), panneau de
 l'Interface ; `zones()`, `aller(zone)`, `entrees(cible)`, `lancer(cible, en_serie)`, `occupe()`, `quitter()`. Les séries comparent
 le nom sans numéro final (`freins:<ordre>:ecrou:0:`) et le libellé sans chiffres : garder cette forme pour de nouveaux points.
+Peinture : `Carrosserie.peindre(couleur, finition)` (`MateriauxVoiture.FINITIONS`, noms de `donnees/tuning.json` ; "" = finition
+d'usine) ; le décor reflété est dessiné par `scripts/voitures/peinture.gdshader` et suit le jour (`regler_decor`).
 Pièces séparées sur la voiture en réparation : `Carrosserie.separer_baie()` / `reunir_baie()`, `separer_chassis(ids)` / `reunir_chassis()`.
 Ancres de la baie utilisées : `coils` (tableau, un par cylindre), `gearbox`, `bellhousing`, `starter`, `timing`, `inj`, `belt`, `tens`, `lambda`.
 
@@ -289,6 +312,18 @@ identiques à `donnees/performances_web.json`, vérifié par le test « Recette 
 | `Habitacle` (`vehicule/habitacle.gd`) | habitacle détaillé, compteurs gradués selon la fiche, `regler_eclairage` (allumé par la caméra en vue intérieure) |
 | `carrosserie.oeil_conducteur`, `carrosserie.rayon_roue` | interface avec le lot Voitures : vue intérieure et rotation des roues ; `construire_modele(id, couleur)` est appelé par `changer_modele` s'il existe |
 | `son.carburant` / `son.panne` | son synthétisé : essence, diesel (claquement, filtre fermé), électrique (onduleur) ; ratés, vapeur, pneu qui bat |
+
+### Personnalisation (lot 10, `scripts/tuning/`)
+
+- `Tuning.de(jeu)` : `cfg()`, `bilan()`, `capacites(zone)`, `offre(it, zone)`, `poser(it, zone)`, `deposer(emplacement)`,
+  `controle_technique()`, `conformite(voiture)` ; une configuration par voiture du joueur (clé : `voiture_joueur().id`).
+  Événement `tuning:change` ({cle}). Section de sauvegarde « tuning ». Un élément : `{k: "part", id}`, `{k: "paint", c, f, c2}`,
+  `{k: "wrap", t, c}` ou `{k: "wheels", m, i, c}`.
+- `ReglesTuning` (fonctions pures, js/58) : `bilan(modele, cfg)` → puissance, 0 à 100, fiabilité, bruit, infractions et `drv` pour
+  `Voiture.regler_reglages` ; identique au web (références : `node godot/outils/tuning_web.js`).
+- `RenduTuning.appliquer(carrosserie, cfg)` / `retirer(carrosserie)` : utilisable sur n'importe quelle `Carrosserie` (clients, occasions).
+- `Carrosserie.regler_peintures(caisse, capot)`, `regler_hauteur(dy)`.
+- `PanneauxTuning.accueil / menu / banc` ; `ApercuVoiture` : aperçu 3D d'une voiture dans un panneau.
 
 ### Conformité (lot 10 → police)
 
@@ -433,7 +468,7 @@ Le test noyau « Recommencer la partie 5 fois » le vérifie : y ajouter tout no
   en parallèle). Quelques domaines : `tests.sh atelier carriere` ; un seul test : `… res://tests/lancer.tscn -- atelier:2`.
   Un plantage du moteur, même à la fermeture, fait échouer le domaine.
   Un test qui limite un temps de calcul à quelques millisecondes se marque `MESURE` (`["Nom", _test_x, MESURE]`) : il passe
-  seul, après les autres, car en parallèle il serait faussé.
+  seul, après les autres, car en parallèle il serait faussé. Même marque pour un test qui lance lui-même plusieurs moteurs.
 - **Variables statiques** : jamais de `Callable` ni de nœud gardés après la partie (les vider dans `_exit_tree`).
 - **Sons calculés en direct** : toujours `FluxGenere.obtenir(freq, duree)`, jamais `AudioStreamGenerator.new()` (sinon le fil audio peut
   boucler sans fin et le jeu ne se ferme plus : défaut de Godot, expliqué dans `scripts/son/flux_genere.gd`).

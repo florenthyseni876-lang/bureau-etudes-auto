@@ -313,7 +313,9 @@ func anneau(z: float, ouvert: bool, epaule: bool = false) -> Dictionary:
 		pts.append(Vector2(-r[k].x, r[k].y))
 	pts.append_array(r)
 	var n := r.size()
-	var saut := [n - 1]
+	# le milieu du fond reste ouvert (le plancher le ferme), sauf aux deux bouts : la section s'y referme en pointe, et
+	# l'ouverture se verrait de face comme un triangle noir au-dessus de la plaque
+	var saut := [] if z > zf - 0.14 or z < zr + 0.14 else [n - 1]
 	if epaule:
 		# points 20 à 26 de la demi-section : clés 10 à 13 (haut de la tôle, au-dessus de la ceinture)
 		for j in range(0, n - 20):

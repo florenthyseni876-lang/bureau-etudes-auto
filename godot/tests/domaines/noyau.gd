@@ -9,6 +9,7 @@ func tests() -> Array:
 		["Migration d'une sauvegarde de la version 1", _test_migration],
 		["Catalogues de données (version web)", _test_catalogues],
 		["Panneaux : carnet, onglets, clavier, Échap", _test_panneaux],
+		["Pause par les panneaux : pile de fenêtres, fermeture dans tous les ordres", _test_pause_panneaux],
 		["Touches par contexte : H guide à pied, klaxon au volant", _test_touches_contexte],
 		["Horloge arrêtée par un panneau (grande carte), moteur actif", _test_horloge_arretee],
 		["Actions de l'atelier et du mécanicien à pied : défauts, contexte, réattribution", _test_actions_pied],
@@ -135,6 +136,45 @@ func _test_catalogues() -> Array:
 
 
 ## Panneau générique : le carnet s'ouvre (Tab), bloque les commandes du jeu, change d'onglet, se ferme (Échap).
+## Le jeu reste en pause tant qu'un panneau de la pile le demande, puis repart (un aller-retour laissait la ville figée).
+func _test_pause_panneaux() -> Array:
+	var ouvrir := func(pause: bool) -> Panneau:
+		var p := Panneau.creer("Essai", "", 400.0, 300.0)
+		p.pause_jeu = pause
+		Interface.ouvrir(p)
+		return p
+	var r := {}
+	var a: Panneau = ouvrir.call(true)
+	var b: Panneau = ouvrir.call(true)
+	b.fermer()
+	r.dessous = get_tree().paused
+	a.fermer()
+	r.repart = not get_tree().paused
+	a = ouvrir.call(true)
+	b = ouvrir.call(false)
+	a.fermer()                       # celui du dessous d'abord
+	r.dessous_d_abord = not get_tree().paused
+	b.fermer()
+	ouvrir.call(false)
+	ouvrir.call(true)
+	ouvrir.call(true)
+	r.trois = get_tree().paused
+	Interface.fermer_tout()
+	r.fermer_tout = not get_tree().paused
+	get_tree().paused = true         # déjà en pause (menu principal) : l'état d'avant revient
+	a = ouvrir.call(true)
+	a.fermer()
+	r.pause_d_avant = get_tree().paused
+	get_tree().paused = false
+	Partie.a_deux = true             # à deux, aucun panneau n'arrête le monde ; l'autre parti, la pause est due
+	a = ouvrir.call(true)
+	r.a_deux = not get_tree().paused and Interface.pause_demandee()
+	a.fermer()
+	r.a_deux_ferme = not get_tree().paused and not Interface.pause_demandee()
+	Partie.a_deux = false
+	return [r.values().all(func(x: bool) -> bool: return x), str(r)]
+
+
 func _test_panneaux() -> Array:
 	var v := jeu.voiture
 	v.placer(Vector3(-60.0, 0, Ville.VOIE), PI * 0.5)
@@ -165,7 +205,7 @@ func _test_panneaux() -> Array:
 	atelier_ouvert = atelier_ouvert and actif != null and actif != p2
 	Interface.fermer_tout()
 	await _images(2)
-	var ok: bool = onglets == 6 and cartes > 150 and immobile and onglet2 and focus and ferme and atelier_ouvert
+	var ok: bool = onglets == 7 and cartes > 150 and immobile and onglet2 and focus and ferme and atelier_ouvert
 	return [ok, "carnet ouvert : %d onglets, %d cartes ; voiture immobile sous le panneau : %s ; onglet suivant (PgSuiv / RB) : %s ; focus clavier-manette : %s ; Échap ferme : %s ; carnet d'atelier ouvert depuis l'onglet Atelier : %s" % [
 		onglets, cartes, immobile, onglet2, focus, ferme, atelier_ouvert]]
 
