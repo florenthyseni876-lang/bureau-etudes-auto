@@ -45,6 +45,8 @@ static func _avantages(p: Dictionary, loue: bool) -> Array:
 
 ## Porte d'un bien (js/52 fiche).
 static func fiche(car: Carriere, id: String) -> Panneau:
+	if car.siege(id):
+		return siege(car, id)
 	var im := car.immo
 	var p := Immobilier.bien(id)
 	var w := im.titre(id)
@@ -121,9 +123,7 @@ static func _a_moi(car: Carriere, pan: Panneau, o: Container, p: Dictionary, rou
 					pan.fermer()
 					PanneauxPatron.ouvrir(car, id)]], VERT if ici else Color(0, 0, 0, 0))
 		"usine":
-			pan.texte(o, "[b]Fonder votre marque ici[/b]\n" + "\n".join(car.conditions_fondation(float(p.capital)).map(func(x: Dictionary) -> String:
-				return "[color=%s]%s %s[/color] [color=#9aa0a8](%s)[/color]" % ["#7fe08a" if x.ok else "#f07a6a", "✓" if x.ok else "✗", x.t, x.now])) \
-				+ "\n[color=#c8ccd2]L'usine sera le siège de votre marque quand le mode constructeur ouvrira.[/color]")
+			_fonder(car, pan, o, float(p.capital), id, null, [])
 			_visiter(car, pan, o, id)
 	pan.carte(o, "Résilier le bail" if loue else "Revendre", "La caution vous est rendue." if loue else "La valeur de revente est inférieure au prix d'achat." + (" Le prêt du garage est soldé, le reste du compte vous revient." if p.kind == "garage" else ""), [],
 		[["Résilier (%s rendus)" % _e(Immobilier.caution(p)) if loue else "Revendre (%s)" % _e(im.valeur(id)), func() -> void: agir.call(im.vendre(id))]])
@@ -218,6 +218,8 @@ static func production(_car: Carriere, id: String) -> Panneau:
 
 ## Bureau d'études : nom de la future marque, conditions de fondation (js/52u bureau).
 static func bureau_etudes(car: Carriere, id: String) -> Panneau:
+	if car.siege(id):
+		return EcranMarque.ouvrir(car)
 	var im := car.immo
 	var i := Usines.info(id)
 	var pan := Panneau.creer("Bureau d'études", str(i.nom))
@@ -234,13 +236,78 @@ static func bureau_etudes(car: Carriere, id: String) -> Panneau:
 			im.s.brand = champ.text.strip_edges()
 			Interface.notifier("Nom de la marque enregistré : %s." % im.s.brand if im.s.brand != "" else "Aucun nom saisi : « Automobiles Nouvelles » sera utilisé.", "bien")
 		champ.text_submitted.connect(garder)
-		pan.carte(o, "Fonder la marque", "\n".join(car.conditions_fondation(float(i.capital)).map(func(x: Dictionary) -> String: return "%s %s (%s)" % ["✓" if x.ok else "✗", x.t, x.now])) \
-			+ "\nLa fondation se fera quand le mode constructeur ouvrira.", [], [["Enregistrer le nom", garder]])
+		_fonder(car, pan, o, float(i.capital), id, champ, [["Enregistrer le nom", garder]])
 	else:
 		pan.carte(o, "Cette usine est à vendre · %s" % _e(i.prix), "Vous visitez avec l'agent de l'agence. Une fois propriétaire, vous choisirez ici le nom de votre marque.", [], [["Voir la fiche d'achat", func() -> void:
 			pan.fermer()
 			fiche(car, id)]], ORANGE)
 	pan.bouton_pied("Fermer", pan.fermer, true)
+	Interface.ouvrir(pan)
+	return pan
+
+
+## Carte « Fonder la marque » : conditions, investisseurs, bouton. `champ` = saisie du nom, ou null.
+static func _fonder(car: Carriere, pan: Panneau, o: Container, capital: float, usine: String, champ: LineEdit, boutons: Array) -> void:
+	if not car.marque.G.is_empty():
+		pan.carte(o, "Votre marque existe déjà", "%s a son siège : %s." % [car.marque.G.co, str(car.c.foundedIn.usine)])
+		return
+	var ok := car.peut_fonder(capital)
+	PanneauxPatron._carte_boutons(pan, o, "Fonder la marque", "\n".join(car.conditions_fondation(capital).map(func(x: Dictionary) -> String: return "%s %s (%s)" % ["✓" if x.ok else "✗", x.t, x.now])) \
+		+ "\nToute votre épargne et vos dettes éventuelles passent à l'entreprise. Des investisseurs, séduits par votre parcours, complètent votre apport : %s aujourd'hui." % _e(car.investisseurs()),
+		[], boutons + [["Fonder ma marque ici" if usine != "" else "Acheter le terrain et fonder ma marque", func() -> void:
+			if car.fonder_marque(champ.text if champ else "", usine):
+				pan.fermer()
+				bienvenue(car)
+			else:
+				_dire("Vous ne remplissez pas encore toutes les conditions."), ok]], VERT if ok else ORANGE)
+
+
+## Terrain industriel à vendre (js/42 land) : fonder sa marque sans acheter d'usine.
+static func terrain(car: Carriere) -> Panneau:
+	if car.siege(""):
+		return EcranMarque.ouvrir(car)
+	var pan := Panneau.creer("Terrain industriel à vendre", "Vous avez %s" % _e(Partie.argent))
+	var o := pan.corps()
+	pan.texte(o, "Un grand terrain industriel est à vendre, avec une usine de taille moyenne déjà construite. Vous y installeriez votre propre marque d'automobiles.\n[color=#9aa0a8]Concevoir et lancer un premier modèle de nos jours coûte plusieurs dizaines de millions : la contribution des investisseurs dépend de votre réputation et de votre grade d'ingénieur, ou de votre expérience de patron de garage.[/color]")
+	pan.texte(o, "[b]Nom de votre marque[/b]")
+	var champ := LineEdit.new()
+	champ.max_length = 30
+	champ.text = str(car.immo.s.get("brand", ""))
+	champ.placeholder_text = "Automobiles…"
+	o.add_child(champ)
+	_fonder(car, pan, o, float((ReglesCarriere.donnees().fondation as Dictionary).capital), "", champ, [])
+	pan.bouton_pied("Fermer", pan.fermer, true)
+	Interface.ouvrir(pan)
+	return pan
+
+
+## Porte du siège de la marque.
+static func siege(car: Carriere, id: String) -> Panneau:
+	var G := car.marque.G
+	var pan := Panneau.creer("Siège de %s" % G.co, str(Immobilier.bien(id).nom), 760.0, 420.0)
+	var o := pan.corps()
+	pan.carte(o, "Quartier général", "%s %d · trésorerie %s · réputation %s sur 100." % [EntrepriseBE.TRIMESTRES[int(G.q)], int(G.y), car.marque.argent(G.cash), OutilsBE.nombre(float(G.rep))], [], [["Ouvrir le quartier général", func() -> void:
+		pan.fermer()
+		EcranMarque.ouvrir(car)]], VERT)
+	_visiter(car, pan, o, id)
+	pan.bouton_pied("Fermer", pan.fermer, true)
+	Interface.ouvrir(pan)
+	return pan
+
+
+## Message d'accueil de la marque (js/42 welcome).
+static func bienvenue(car: Carriere) -> Panneau:
+	var G := car.marque.G
+	var f: Dictionary = car.c.foundedIn
+	var i: Array = OutilsBE.table("FAC")[int(G.fac)]
+	var pan := Panneau.creer("Votre marque est fondée", str(G.co), 820.0, 480.0)
+	var o := pan.corps()
+	pan.texte(o, "[b]%s[/b] s'installe dans [b]%s[/b]. Vous passez de la carrière de mécanicien à celle de constructeur." % [G.co, f.usine])
+	pan.carte(o, "Votre départ", "", [["Usine", "%s, %s voitures par an" % [i[0], Concessions._milliers(int(i[1]))]], ["Votre épargne", _e(float(f.apport))], ["Investisseurs", _e(float(f.investisseurs))], ["Capital", _e(float(f.apport) + float(f.investisseurs))]], [], VERT)
+	pan.texte(o, "Vous gardez votre réputation, vos diplômes et vos compétences. Le quartier général se retrouve %s ; vous pouvez aussi retourner travailler dans un garage : le temps de la marque ne passe que lorsque vous êtes au quartier général." % ("au bureau d'études de l'usine, ou à sa porte" if str(f.id) != "" else "au terrain industriel"))
+	pan.bouton_pied("Commencer", func() -> void:
+		pan.fermer()
+		EcranMarque.ouvrir(car), true)
 	Interface.ouvrir(pan)
 	return pan
 

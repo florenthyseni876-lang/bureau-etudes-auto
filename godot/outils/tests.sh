@@ -8,14 +8,16 @@
 # Résultats : console et godot/tests/resultats.txt.
 cd "$(dirname "$0")/.."
 DOSSIER="$(mktemp -d)"
-DOMAINES_MESURES="circulation regions mesures"
+# les domaines les plus longs partent les premiers (l'ordre ne change que la durée totale)
+LONGS="police carriere regions atelier circulation voitures conduite gestes noyau"
 export DOSSIER LIMITE="${LIMITE_TESTS:-600}"
 
-# Lance un domaine ; code 200 si le moteur est toujours là 30 s après le bilan (arrêt bloqué) : sa pile est dans le journal.
+# Lance un domaine : lancer_domaine <nom> <arguments du lanceur…> ; code 200 si le moteur est toujours là 30 s après le bilan (arrêt bloqué) : sa pile est dans le journal.
 lancer_domaine() {
-	local journal="$DOSSIER/$1.txt" depuis_bilan=0 debut=$SECONDS pid
-	XDG_DATA_HOME="$DOSSIER/donnees_$1" outils/godot.sh --headless --path . --fixed-fps 60 \
-		--audio-driver Dummy res://tests/lancer.tscn -- "$1" > "$journal" 2>&1 &
+	local nom="$1" journal="$DOSSIER/$1.txt" depuis_bilan=0 debut=$SECONDS pid
+	shift
+	XDG_DATA_HOME="$DOSSIER/donnees_$nom" outils/godot.sh --headless --path . --fixed-fps 60 \
+		--audio-driver Dummy res://tests/lancer.tscn -- "$@" > "$journal" 2>&1 &
 	pid=$!
 	while kill -0 "$pid" 2>/dev/null; do
 		sleep 1
@@ -34,11 +36,11 @@ lancer_domaine() {
 tester_domaine() {
 	local journal="$DOSSIER/$1.txt" debut=$SECONDS code bilan
 	mkdir -p "$DOSSIER/donnees_$1"
-	lancer_domaine "$1"; code=$?
+	lancer_domaine "$@"; code=$?
 	if [ "$code" = 200 ]; then
 		cp "$journal" "tests/arret_bloque_$1.txt"
 		echo "AVERTISSEMENT $1 : le moteur ne s'est pas arrêté après le bilan (pile dans tests/arret_bloque_$1.txt), domaine refait"
-		lancer_domaine "$1"; code=$?
+		lancer_domaine "$@"; code=$?
 	fi
 	bilan="$(grep -aE '^[0-9]+ test\(s\)' "$journal")"
 	if [ "$code" = 0 ] && [[ "$bilan" =~ ^[1-9][0-9]*\ test\(s\),\ 0\ échec ]]; then
@@ -56,15 +58,18 @@ echo "── Physique seule (fiche technique) ──"
 timeout 120 outils/godot.sh --headless --path . --script res://tests/test_physique.gd 2>&1 | grep -v "^Godot Engine\|^$"
 echo "── Tests dans la scène du jeu ──"
 if [ $# -gt 0 ]; then DOMAINES=("$@"); else DOMAINES=($(basename -s .gd tests/domaines/*.gd)); fi
-# les domaines qui mesurent un temps par image passent seuls, après les autres : la mesure serait faussée
-ENSEMBLE=(); SEULS=()
-for d in "${DOMAINES[@]}"; do
-	if [[ " $DOMAINES_MESURES " == *" $d "* ]]; then SEULS+=("$d"); else ENSEMBLE+=("$d"); fi
+ORDRE=()
+for d in $LONGS "${DOMAINES[@]}"; do
+	if [[ " ${DOMAINES[*]} " == *" $d "* && " ${ORDRE[*]} " != *" $d "* ]]; then ORDRE+=("$d"); fi
 done
+# les tests qui mesurent un temps de calcul (MESURE dans leur suite) passent seuls, après les autres : des moteurs lancés
+# en parallèle fausseraient la mesure
+MESURES=(); for d in "${DOMAINES[@]}"; do grep -q ", MESURE\]" "tests/domaines/$d.gd" && MESURES+=("$d"); done
 {
-	[ ${#ENSEMBLE[@]} -gt 0 ] && printf '%s\n' "${ENSEMBLE[@]}" | xargs -P "${PARALLELE:-3}" -I{} bash -c 'tester_domaine {}'
-	for d in "${SEULS[@]}"; do tester_domaine "$d"; done
+	printf '%s\n' "${ORDRE[@]}" | xargs -P "${PARALLELE:-3}" -I{} bash -c 'tester_domaine {} {} --sans-mesures'
+	[ ${#MESURES[@]} -gt 0 ] && tester_domaine mesures "${MESURES[@]}" --mesures
 } > "$DOSSIER/bilans" 2>/dev/null
+[ ${#MESURES[@]} -gt 0 ] && DOMAINES+=(mesures)
 
 for d in "${DOMAINES[@]}"; do grep -aE "^(OK|ÉCHEC)|SCRIPT ERROR|Parse Error" "$DOSSIER/$d.txt"; done | tee tests/resultats.txt
 echo "── Bilan par domaine ──"
