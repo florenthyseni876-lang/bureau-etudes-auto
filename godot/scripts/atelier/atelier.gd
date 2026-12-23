@@ -826,6 +826,20 @@ func _brancher_gestes(o: Dictionary) -> GestesTravail:
 	return gestes_de(o)
 
 
+## Gestes détaillés ou boutons des panneaux (réglage du joueur). Une voiture déjà entamée à la main se termine à la main.
+func regler_gestes(oui: bool) -> void:
+	gestes_detailles = oui
+	for o: Dictionary in ordres:
+		if o.get("etat", "") != "travail":
+			continue
+		if oui:
+			_brancher_gestes(o)
+		elif familles_de(o).all(func(g: GestesTravail) -> bool: return g.intact()):
+			for g: GestesTravail in familles_de(o):
+				g.arreter()
+			_gestes.erase(o.id)
+
+
 ## Pièces de l'ordre faites par des gestes détaillés (les boutons du panneau ne les proposent pas).
 func pieces_par_gestes(o: Dictionary) -> Array:
 	var l := []
