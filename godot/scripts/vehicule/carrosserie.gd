@@ -44,6 +44,8 @@ var interieur: Node3D
 var suspendu: Node3D
 var caisse: MeshInstance3D
 var mat_caisse: ShaderMaterial
+var mat_capot: ShaderMaterial
+var hauteur_caisse := 0.0         ## décalage de la suspension (regler_hauteur)
 var mat_phares: StandardMaterial3D
 var mat_feux: StandardMaterial3D
 var points := {}
@@ -93,6 +95,7 @@ func construire_modele(p_modele_id: String, p_couleur: Color, p_fiche: Dictionar
 			ancres[k] = (a as Vector3) + _decalage
 	oeil_conducteur = (modele.habitacle.oeil as Vector3) + _decalage
 	mat_caisse = MateriauxVoiture.peinture(couleur)
+	mat_capot = mat_caisse
 	mat_phares = MateriauxVoiture.feux(false)
 	mat_feux = MateriauxVoiture.feux(true)
 
@@ -465,15 +468,30 @@ func _points_atelier() -> void:
 	capot_bord = Vector3(0, S.top(S.lid_hi), S.lid_hi) + _decalage
 
 
-## Repeint la carrosserie (personnalisation) : couleur et finition (MateriauxVoiture.FINITIONS ; "" = finition d'usine).
-func peindre(couleur: Color, finition: String = "") -> void:
-	var ancien := mat_caisse
-	mat_caisse = MateriauxVoiture.peinture(couleur, finition)
+## Repeint la carrosserie : couleur et finition (MateriauxVoiture.FINITIONS ; "" = finition d'usine).
+func peindre(teinte: Color, finition: String = "") -> void:
+	regler_peintures(MateriauxVoiture.peinture(teinte, finition), null)
+
+
+## Matières de la caisse et du capot (personnalisation : capot en carbone, bandes…) ; capot null = comme la caisse.
+func regler_peintures(m_caisse: ShaderMaterial, m_capot: ShaderMaterial) -> void:
+	var anciennes := [mat_caisse, mat_capot]
+	mat_caisse = m_caisse
+	mat_capot = m_capot if m_capot else m_caisse
 	for n in find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		for k in mi.get_surface_override_material_count():
-			if mi.get_surface_override_material(k) == ancien:
-				mi.set_surface_override_material(k, mat_caisse)
+			if mi.get_surface_override_material(k) in anciennes:
+				mi.set_surface_override_material(k, mat_capot if capot.is_ancestor_of(mi) else mat_caisse)
+
+
+## Hauteur de caisse par rapport à l'origine (m, suspension) : la caisse et ses points d'ancrage bougent, pas les roues.
+func regler_hauteur(dy: float) -> void:
+	var ecart := dy - hauteur_caisse
+	if absf(ecart) < 0.0001:
+		return
+	hauteur_caisse = dy
+	suspendu.position.y = dy
 
 
 ## Point d'ancrage (repère de la carrosserie) ou Vector3.INF s'il n'existe pas (équivalent de MWCARS.anchor).

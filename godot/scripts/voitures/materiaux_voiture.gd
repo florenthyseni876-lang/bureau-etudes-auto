@@ -26,26 +26,33 @@ static func finition_usine(c: Color) -> String:
 
 
 ## Réglages du shader par finition : [métal, rugosité, vernis, paillettes, nacre].
-const REGLAGES_FINITION := {"brillant": [0.0, 0.5, 1.0, 0.0, 0.0], "metal": [0.7, 0.38, 1.0, 0.6, 0.0], "nacre": [0.45, 0.32, 1.0, 0.35, 0.8], "mat": [0.2, 0.8, 0.12, 0.0, 0.0], "satin": [0.35, 0.55, 0.4, 0.0, 0.0]}
+const REGLAGES_FINITION := {"brillant": [0.0, 0.5, 1.0, 0.0, 0.0], "metal": [0.7, 0.38, 1.0, 0.6, 0.0], "nacre": [0.45, 0.32, 1.0, 0.35, 0.8], "mat": [0.2, 0.8, 0.12, 0.0, 0.0], "satin": [0.35, 0.55, 0.4, 0.0, 0.0],
+	"chrome": [1.0, 0.08, 1.0, 0.0, 0.0]}   ## « chrome » : film miroir de la personnalisation (ce n'est pas une peinture)
 
 
 ## Peinture vernie (couleur adoucie au-delà de 87 % comme softPaint de js/44 : pas de blanc brûlé). Le shader dessine le
 ## décor reflété (peinture.gdshader) ; il suit le jour et l'intérieur des garages par `regler_decor`.
 static func peinture(c: Color, finition: String = "") -> ShaderMaterial:
-	var fin := finition if finition in FINITIONS else finition_usine(c)
+	var fin := finition if REGLAGES_FINITION.has(finition) else finition_usine(c)
 	var cle := "p" + c.to_html(false) + fin
 	if not _peintures.has(cle):
 		_declarer_decor()
 		var m := ShaderMaterial.new()
 		m.shader = load("res://scripts/voitures/peinture.gdshader")
-		var mx := maxf(c.r, maxf(c.g, c.b))
-		var t := c * (0.87 / mx) if mx > 0.87 else c
-		m.set_shader_parameter("teinte", Color(t.r, t.g, t.b))
+		m.set_shader_parameter("teinte", adoucir(c))
+		m.set_shader_parameter("miroir", 1.0 if fin == "chrome" else 0.0)
 		var r: Array = REGLAGES_FINITION[fin]
 		for k in 5:
 			m.set_shader_parameter(["metal", "rugosite", "vernis", "paillettes", "nacre"][k], r[k])
 		_peintures[cle] = m
 	return _peintures[cle]
+
+
+## Couleur ramenée à 87 % de clarté au plus : pas de blanc brûlé au soleil.
+static func adoucir(c: Color) -> Color:
+	var mx := maxf(c.r, maxf(c.g, c.b))
+	var t := c * (0.87 / mx) if mx > 0.87 else c
+	return Color(t.r, t.g, t.b)
 
 
 static var _decor_declare := false
@@ -130,6 +137,14 @@ static func orange() -> StandardMaterial3D:
 ## Phares (blancs) ou feux arrière (rouges), propres à une voiture (leur intensité suit les phares et le freinage).
 static func feux(arriere: bool) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
+	regler_feux(m, arriere)
+	m.emission_enabled = true
+	m.roughness = 0.15
+	return m
+
+
+## Teintes d'origine des phares ou des feux (la personnalisation les change, puis les remet).
+static func regler_feux(m: StandardMaterial3D, arriere: bool) -> void:
 	if arriere:
 		m.albedo_color = Color(0.6, 0.05, 0.06)
 		m.emission = Color(1.0, 0.08, 0.05)
@@ -138,9 +153,6 @@ static func feux(arriere: bool) -> StandardMaterial3D:
 		m.albedo_color = Color(0.9, 0.92, 0.95)
 		m.emission = Color(1.0, 0.96, 0.85)
 		m.emission_energy_multiplier = 0.06
-	m.emission_enabled = true
-	m.roughness = 0.15
-	return m
 
 
 static func dessous_capot() -> StandardMaterial3D:

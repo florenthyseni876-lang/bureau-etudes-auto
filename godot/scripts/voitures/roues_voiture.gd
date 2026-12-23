@@ -12,6 +12,14 @@ const JANTES := {
 	"a10": {"n": 10, "w0": 0.022, "w1": 0.034, "ep": 0.022, "fin": true},
 	"tw5": {"n": 5, "w0": 0.02, "w1": 0.03, "ep": 0.024, "paire": 0.13},
 	"mesh": {"n": 18, "w0": 0.013, "w1": 0.016, "ep": 0.018, "anneau": true},
+	# jantes de la personnalisation (js/58, donnees/tuning.json) : « vrille » = décalage du rayon au bord (rad), « croise » =
+	# deux nappes de sens contraires, « creux » = enfoncement du moyeu (m)
+	"etoile5": {"n": 5, "w0": 0.045, "w1": 0.1, "ep": 0.03, "creux": 0.012},
+	"multi10": {"n": 10, "w0": 0.024, "w1": 0.03, "ep": 0.026, "fin": true},
+	"turbine": {"n": 14, "w0": 0.024, "w1": 0.045, "ep": 0.02, "vrille": 0.42, "creux": 0.01},
+	"grille": {"n": 14, "w0": 0.014, "w1": 0.014, "ep": 0.018, "vrille": 0.36, "croise": true, "anneau": true, "creux": 0.015},
+	"rally": {"n": 4, "w0": 0.1, "w1": 0.15, "ep": 0.032, "decale": 0.785},
+	"concave": {"n": 6, "w0": 0.05, "w1": 0.075, "ep": 0.03, "creux": 0.05},
 }
 
 static var _cache := {}
@@ -32,11 +40,11 @@ static func style_jante(car: Dictionary) -> String:
 
 
 ## Rayon de jante effilé (large côté bord, fin côté moyeu), légèrement bombé, de r0 à r1 (axe de la roue = Y).
-static func rayon_jante(r0: float, r1: float, w0: float, w1: float, ep: float, y0: float, y1: float, angle: float) -> GeoVoiture:
-	var d := Vector3(cos(angle), 0, sin(angle))
-	var t := Vector3(-sin(angle), 0, cos(angle))
+static func rayon_jante(r0: float, r1: float, w0: float, w1: float, ep: float, y0: float, y1: float, angle: float, vrille: float = 0.0) -> GeoVoiture:
 	var g := GeoVoiture.new()
-	for e: Array in [[r0, w0, y0], [r1, w1, y1]]:
+	for e: Array in [[r0, w0, y0, angle], [r1, w1, y1, angle + vrille]]:
+		var d := Vector3(cos(e[3]), 0, sin(e[3]))
+		var t := Vector3(-sin(e[3]), 0, cos(e[3]))
 		for sw: float in [-1.0, 1.0]:
 			for se: float in [-1.0, 1.0]:
 				g.p.append(d * float(e[0]) + t * (sw * float(e[1]) / 2.0) + Vector3(0, float(e[2]) + se * ep / 2.0, 0))
@@ -49,16 +57,20 @@ static func rayon_jante(r0: float, r1: float, w0: float, w1: float, ep: float, y
 static func rayons(parts: Array, style: String, R: float, hub_r: float, yo: float) -> void:
 	var J: Dictionary = JANTES.get(style, JANTES.a5)
 	var nb := int(J.n)
+	var creux := float(J.get("creux", 0.0))
+	var vrille := float(J.get("vrille", 0.0))
 	for k in nb:
-		var a := float(k) / nb * TAU
-		var angles := [a - float(J.paire), a + float(J.paire)] if J.has("paire") else [a]
+		var a := float(k) / nb * TAU + float(J.get("decale", 0.0))
+		var angles := [a - float(J.paire), a + float(J.paire)] if float(J.get("paire", 0.0)) > 0.0 else [a]
 		for an: float in angles:
-			parts.append(rayon_jante(hub_r, R * 0.96, J.w0, J.w1, J.ep, yo + 0.012, yo - 0.006, an))
+			parts.append(rayon_jante(hub_r, R * 0.96, J.w0, J.w1, J.ep, yo + 0.012 - creux, yo - 0.006 + creux * 0.3, an, vrille))
+			if J.get("croise", false):
+				parts.append(rayon_jante(hub_r, R * 0.96, J.w0, J.w1, J.ep * 0.9, yo + 0.01 - creux, yo - 0.009 + creux * 0.3, an, -vrille))
 		if J.get("fin", false):
 			parts.append(rayon_jante(hub_r + 0.01, R * 0.9, 0.012, 0.014, 0.012, yo + 0.006, yo - 0.012, a + TAU / (2.0 * nb)))
 	if J.get("anneau", false):
 		parts.append(GeoVoiture.cyg(R * 0.62, R * 0.62, 0.014, 32, Vector3(0, yo - 0.004, 0)))
-	if J.has("paire"):
+	if float(J.get("paire", 0.0)) > 0.0:
 		parts.append(GeoVoiture.cyg(hub_r + 0.03, hub_r + 0.03, 0.02, 24, Vector3(0, yo + 0.004, 0)))
 
 
@@ -109,6 +121,7 @@ static func roue(t: Dictionary, style: String, nn: int, seg: int = 32) -> Dictio
 		rayons(parts, "enjo", R * 0.93, 0.07, rw / 2.0 - 0.075)   # enjoliveur à fentes radiales
 	else:
 		rayons(parts, style, R, hub_r, yo)
+		yo -= float((JANTES.get(style, {}) as Dictionary).get("creux", 0.0))   # moyeu, écrous et cache suivent les rayons
 		parts.append(GeoVoiture.cyg(hub_r + 0.012, hub_r + 0.016, 0.042, 20, Vector3(0, yo + 0.004, 0)))
 		parts.append(GeoVoiture.cyg(0.012, 0.012, 0.036, 8, Vector3(0, yo + 0.01, 0)))
 	var nue := GeoVoiture.fusionner(parts.map(func(g: GeoVoiture) -> GeoVoiture: return g.copie()))
