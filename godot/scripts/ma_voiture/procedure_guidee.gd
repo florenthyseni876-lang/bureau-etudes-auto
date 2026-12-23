@@ -25,6 +25,9 @@ var id := ""
 var faits := 0
 var fautes := 0
 var fin: Callable
+var effet: Callable        ## Callable(i) : le geste i vient d'être fait (visuels)
+var refus: Callable        ## Callable() → raison qui empêche de commencer (voiture trop loin), ou ""
+var arret: Callable        ## Callable() : le joueur s'arrête avant la fin
 var ma: MaVoiture
 
 
@@ -38,7 +41,7 @@ static func lancer(p_ma: MaVoiture, p_id: String, p_fin: Callable) -> ProcedureG
 
 
 func manque() -> Array:
-	return (PROCS[id].besoin as Array).filter(func(o: String) -> bool: return ma.outil(o) < 1)
+	return (PROCS[id].besoin as Array).filter(func(o: String) -> bool: return ma.outil(o) < 1 or (o == "bidon" and faits < 2 and ma.conso("carb") < 1))
 
 
 ## Fait le geste numéro i ; {ok, msg, fini}.
@@ -48,11 +51,18 @@ func geste(i: int) -> Dictionary:
 		return {"ok": false, "msg": "Il manque du matériel dans le coffre.", "fini": false}
 	if i < faits:
 		return {"ok": false, "msg": "C’est déjà fait.", "fini": false}
+	if faits == 0 and refus.is_valid() and str(refus.call()) != "":
+		return {"ok": false, "msg": str(refus.call()), "fini": false}
 	if i != faits:
 		fautes += 1
+		ma.jeu.atelier.avancer_minutes(3)
 		return {"ok": false, "msg": pr.faux, "fini": false}
 	faits += 1
 	ma.jeu.atelier.avancer_minutes(int(pr.etapes[i][1]))
+	if id == "bidon" and i == 1:
+		ma.prendre("conso", "carb")
+	if effet.is_valid():
+		effet.call(i)
 	var fini := faits >= (pr.etapes as Array).size()
 	if fini:
 		fin.call()
@@ -67,7 +77,9 @@ func montrer(message: String = "") -> void:
 		p.texte(c, "[color=#ffd466]%s[/color]" % message)
 	var m := manque()
 	if not m.is_empty():
-		p.texte(c, "[color=#ff8a4a]Il vous manque dans le coffre : %s.[/color]" % ", ".join(m.map(func(o: String) -> String: return MaVoiture.OUTILS[o].nom)))
+		p.texte(c, "[color=#ff8a4a]Il vous manque dans le coffre : %s.[/color]" % ", ".join(m.map(func(o: String) -> String: return "un bidon plein" if o == "bidon" else str(MaVoiture.OUTILS[o].nom))))
+	elif faits == 0 and refus.is_valid() and str(refus.call()) != "":
+		p.texte(c, "[color=#ff8a4a]%s[/color]" % refus.call())
 	for i: int in pr.ordre:
 		var b := Button.new()
 		b.text = ("✓ " if i < faits else "") + str(pr.etapes[i][0])
@@ -81,5 +93,8 @@ func montrer(message: String = "") -> void:
 			if not r.fini:
 				montrer(r.msg))
 		c.add_child(b)
-	p.bouton_pied("Arrêter", p.fermer)
+	p.bouton_pied("Arrêter", func() -> void:
+		p.fermer()
+		if arret.is_valid():
+			arret.call())
 	Interface.ouvrir(p)

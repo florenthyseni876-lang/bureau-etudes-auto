@@ -12,6 +12,8 @@ var _en_continu := false
 var _repere: Sprite3D
 var _attente_relache := false   ## E était déjà tenu quand la cible a changé : il faut le relâcher avant d'agir
 var bruitages: Bruitages
+## Jeu à deux, chez l'invité : detour.call(interactif, "fait" | "tenir" | "lacher") → vrai s'il s'en charge (demande à l'hôte).
+var detour: Callable
 
 
 func _ready() -> void:
@@ -86,15 +88,14 @@ func mettre_a_jour(oeil: Vector3, regard: Vector3, delta: float, actif: bool) ->
 		if appuye:
 			if not _en_continu:
 				_en_continu = true
-			cible.action.call(delta)
+			agir_continu(cible, delta)
 			_bruit(cible.son, true)
 			if cible.progression.is_valid():
 				progression = cible.progression.call()
 		elif _en_continu:
 			_en_continu = false
 			_bruit("", false)
-			if cible.relache.is_valid():
-				cible.relache.call()
+			relacher(cible)
 		return {"texte": "%s maintenir · %s" % [touche, cible.texte()], "progression": progression}
 	if cible.maintien <= 0.0:
 		if Input.is_action_just_pressed("interagir") and not _attente_relache:
@@ -117,16 +118,33 @@ func mettre_a_jour(oeil: Vector3, regard: Vector3, delta: float, actif: bool) ->
 
 
 func _executer(i: Interactif) -> void:
-	i.action.call()
 	if bruitages:
 		bruitages.jouer("fait")
+	agir(i)
+
+
+## Fait l'action d'un point (ou la demande à l'hôte, chez l'invité).
+func agir(i: Interactif) -> void:
+	if detour.is_valid() and detour.call(i, "fait"):
+		return
+	i.action.call()
 	action_faite.emit(i)
+
+
+func agir_continu(i: Interactif, delta: float) -> void:
+	if not (detour.is_valid() and detour.call(i, "tenir")):
+		i.action.call(delta)
+
+
+func relacher(i: Interactif) -> void:
+	if i.relache.is_valid() and not (detour.is_valid() and detour.call(i, "lacher")):
+		i.relache.call()
 
 
 func _annuler() -> void:
 	_maintenu = 0.0
-	if _en_continu and cible and cible.relache.is_valid():
-		cible.relache.call()
+	if _en_continu and cible:
+		relacher(cible)
 	_en_continu = false
 	_bruit("", false)
 

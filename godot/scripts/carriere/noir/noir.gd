@@ -409,7 +409,7 @@ func refuser(id: String) -> bool:
 
 
 func voitures() -> Array:
-	return _a().ordres.filter(func(o: Dictionary) -> bool: return o.has("noir") and not Atelier.a_moi(o) and o.get("etat", "") != "depart") if _a() else []
+	return _a().ordres.filter(func(o: Dictionary) -> bool: return o.has("noir") and not Atelier.sur_route(o) and o.get("etat", "") != "depart") if _a() else []
 
 
 func _arrivee(r: Dictionary) -> bool:
@@ -472,8 +472,8 @@ func paie(o: Dictionary, ev: Dictionary) -> float:
 
 ## Une voiture au noir rendue (js/43 onJobDone) : gains, cotisations de l'auto-entrepreneur, bouche-à-oreille, clients fâchés.
 func rendue(job: Dictionary) -> void:
-	if not job.get("noir", false):
-		return
+	if not job.get("noir", false) or str(job.get("ext", "")) != "":
+		return   # dépannage sur la route : js/63
 	n.stats.faits = int(n.stats.faits) + 1
 	n.actJour = true
 	if job.get("service", false):
