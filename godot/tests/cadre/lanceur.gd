@@ -72,6 +72,8 @@ func _lancer() -> void:
 			await suite._nouveau_jeu()
 			var debut := Time.get_ticks_msec()
 			var res: Array = await (liste[i][1] as Callable).call()
+			if res.size() < 2:       # le test s'est arrêté sur une erreur de script : un échec, pas un blocage
+				res = [false, "erreur de script, voir le journal"]
 			var ok: bool = res[0]
 			var ligne := "%s [%s] %s : %s (%.1f s)" % ["OK   " if ok else "ÉCHEC", domaine, liste[i][0], res[1], (Time.get_ticks_msec() - debut) / 1000.0]
 			print(ligne)

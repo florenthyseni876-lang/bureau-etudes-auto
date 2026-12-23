@@ -10,17 +10,22 @@ static func poste(c: ClientsTuning, o: Dictionary) -> Panneau:
 		return null
 	var p := Panneau.creer("Commande de tuning", "%s · %s" % [o.client, o.nom], 820.0)
 	var z := p.corps()
+	var demander := c.jeu.atelier.mandataire      # chez un ami : l'hôte décide (AtelierADeux)
 	p.texte(z, str(o.label))
 	var lignes: Array = (o.items as Array).map(func(it: Dictionary) -> Array:
 		return [ReglesTuning.nom_element(it), Partie.euros(ReglesTuning.devis(o.mdl, ReglesTuning.config_vide(), it).price)])
 	lignes.append(["Devis (pièces et main-d’œuvre à %s/h)" % Partie.euros(o.taux), Partie.euros(o.devis)])
 	p.carte(z, "Demande", "", lignes, [], Color("ffb800"))
 	if o.status == "new":
-		p.bouton_pied("Refuser", func() -> void:
-			p.fermer()
-			c.refuser(o))
+		if not demander.is_valid():
+			p.bouton_pied("Refuser", func() -> void:
+				p.fermer()
+				c.refuser(o))
 		p.bouton_pied("Accepter la commande", func() -> void:
 			p.fermer()
+			if demander.is_valid():
+				demander.call("t_accepter", o.id, "")
+				return
 			c.accepter(o)
 			if c.en_manoeuvre(o):
 				Interface.notifier("Un collègue rentre la %s de %s : rejoignez-la à son poste de travail." % [o.nom, o.client], "bien")
@@ -35,11 +40,17 @@ static func poste(c: ClientsTuning, o: Dictionary) -> Panneau:
 		if c.finie(o):
 			p.bouton_pied("Rendre la voiture", func() -> void:
 				p.fermer()
-				rendue(c.rendre(o)), true)
+				if demander.is_valid():
+					demander.call("t_rendre", o.id, "")
+				else:
+					rendue(c.rendre(o)), true)
 		else:
 			var i := int(o.step)
 			p.bouton_pied("Faire : " + str(o.steps[i].txt), func() -> void:
 				p.fermer()
+				if demander.is_valid():
+					demander.call("t_etape", o.id, str(i))
+					return
 				var r := c.etape(o, i)
 				if not r.ok:
 					Interface.notifier(r.msg, "attention")
@@ -53,6 +64,8 @@ static func poste(c: ClientsTuning, o: Dictionary) -> Panneau:
 
 
 static func _piece(c: ClientsTuning, o: Dictionary, s: Dictionary) -> String:
+	if Partie.invite:
+		return ""           # seul l'hôte connaît le stock de chaque lieu ; il dira ce qui manque
 	var id: String = Catalogues.TUNE + str(s.piece)
 	var st := c.jeu.atelier.stock
 	if st.qte(o.zone, id) > 0:

@@ -92,6 +92,9 @@ Ordre de chargement : Reglages, Interface, Partie, Sauvegarde, Catalogues.
   `Interactions.detour` transforment ses actions en demandes : **une nouvelle action d'`Atelier` appelée par un panneau doit commencer
   par `if mandataire.is_valid()`** ; une nouvelle famille de gestes n'a rien à faire (son préfixe de nom va dans `GESTES`).
   `Partie.invite` : ni horloge, ni dépense, ni sauvegarde chez l'invité ; sa partie est sur le disque et revient au départ.
+- `TuningADeux` : commandes de tuning chez l'invité (voitures, étapes, gestes « prepa: », accepter, faire, rendre). Les étapes ne voyagent
+  pas : `ClientsTuning.etapes_de` et `GestesTuning._ouvrir` doivent donner la même suite de points dans les deux jeux (rien au hasard).
+  Refuser, commander et le réglage fin au banc restent à l'hôte. Les clients de l'invité sont rangés avec sa partie, rendus au départ.
 - `PaiesADeux` : la paie d'une voiture va à qui l'a rendue ; dette notée dans la sauvegarde de l'hôte, reçu de l'invité, identifiant
   par paie : ni perdue ni doublée par une coupure (section « reseau » de la sauvegarde).
 - Garage acheté à deux : règles dans `Associes` (carriere/), échanges dans `AssociesADeux`. L'apport de l'invité est d'abord mis de côté
@@ -288,8 +291,10 @@ Clients, salariés, candidats, conducteurs, contrôleur, voisine, ingénieur, au
 - `CorpsPersonnage` : un squelette, deux maillages d'une surface par variante (partagés) ; couleurs dans le matériau, morphologie dans
   l'échelle des os « v_… ». De près : visage, doigts, boutons (15 000 triangles) ; au-delà de `Personnage.PORTEES`
   (3,5 m en qualité basse, 7 m en moyenne, 12 m sinon) : 2 200 au plus. L'ombre est toujours celle du maillage simple.
+- Passants (`MaillagePieton`, `pieton.gdshader`) : le même corps, version légère, toutes variantes dans un seul maillage (4 700 triangles) ;
+  la foule reste un `MultiMesh`, un appel de dessin. Si `CorpsPersonnage.REPOS` change, recopier les pivots dans le shader.
 - Coût par personne, ombres comprises : 3 appels de dessin à 5 m (30 avant), 1,8 à 25 m (24 avant) ; animation 15 à 30 µs, une image
-  sur trois au loin. Les passants de la ville gardent `MaillagePieton` (MultiMesh).
+  sur trois au loin.
 
 ### Monde (`Monde`, `Ville`, `Garage`, `AccesMonde`) — lot 2
 

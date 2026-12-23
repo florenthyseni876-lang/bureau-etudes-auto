@@ -19,6 +19,7 @@ func plans() -> Dictionary:
 		"carriere_equipe_au_travail": [10.0 * 60, _plan_equipe_travail],
 		"carriere_bureau": [10.0 * 60, _plan_bureau],
 		"carriere_cv": [10.0 * 60, _plan_cv],
+		"carriere_cvs": [10.0 * 60, _plan_cvs],
 		"carriere_entretien_embauche": [10.0 * 60, _plan_entretien_embauche],
 		"carriere_equipe": [10.0 * 60, _plan_equipe],
 		"carriere_gestion_bord": [18.0 * 60, _plan_gestion.bind(0)],
@@ -234,6 +235,11 @@ func _plan_equipe_travail() -> void:
 func _plan_bureau() -> void:
 	var car := _patron_equipe()
 	PanneauxEmployes.bureau(car, "garage1")
+
+
+func _plan_cvs() -> void:
+	PanneauxEmployes.cvs(_patron_equipe(), "garage1")
+	await _attendre(30)
 
 
 func _plan_cv() -> void:
