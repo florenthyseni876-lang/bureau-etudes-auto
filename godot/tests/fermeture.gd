@@ -2,7 +2,7 @@ extends Node
 ## Partie interrompue pendant la construction d'une unité des régions (lancé par tests/domaines/fermeture.gd, un moteur
 ## par essai) : -- <unité> <images> <quitter|nouvelle>.
 ## Attend que l'unité soit en construction, laisse passer <images> images, puis quitte le jeu ou relance une partie
-## (rechargement de la scène, comme le menu). Écrit « FERMETURE <état> » avant d'agir.
+## (par le menu). Écrit « FERMETURE <état> » avant d'agir.
 
 var _unite := ""
 var _images := 0
@@ -15,6 +15,7 @@ func _ready() -> void:
 	_images = int(a[1])
 	_action = a[2]
 	Sauvegarde.fichier = "user://tests_fermeture.json"   # jamais la vraie sauvegarde du joueur
+	MenuPrincipal.passer = true   # le menu met le jeu en pause : rien ne se construirait dessous
 	_derouler.call_deferred()
 
 
@@ -27,18 +28,17 @@ func _derouler() -> void:
 	print("FERMETURE %s %s" % [_unite, u.etat])
 	match _action:
 		"quitter":
-			arbre.quit()
+			Fermeture.quitter(arbre)
 			return
 		"nouvelle":
 			Sauvegarde.effacer()
-			Partie.reinitialiser()
-			arbre.reload_current_scene()
+			MenuPrincipal.nouvelle_partie(arbre.current_scene as Jeu)
 			await arbre.scene_changed
 			u = await _approcher()
 			print("FERMETURE nouvelle partie %s" % u.etat)
 	for i in 30:
 		await arbre.process_frame
-	arbre.quit()
+	Fermeture.quitter(arbre)
 
 
 ## Place la caméra sur l'unité et attend _images images de sa construction.
@@ -54,8 +54,14 @@ func _approcher() -> Dictionary:
 	var c := (u.boite as Rect2).get_center()
 	jeu.camera.global_position = Vector3(c.x, 30.0, c.y)
 	regions._file.assign([u])
+	var attente := 0
 	while u.etat == "attente":
 		await get_tree().process_frame
+		attente += 1
+		if attente > 600:
+			push_error("%s : la construction ne démarre pas (jeu en pause : %s)" % [_unite, get_tree().paused])
+			get_tree().quit(1)
+			return u
 	for i in _images:
 		await get_tree().process_frame
 	return u

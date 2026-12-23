@@ -3,8 +3,10 @@ extends SuiteTests
 ## moteur à part (tests/fermeture.tscn), interrompu à un instant différent de la construction : il doit se fermer avec le
 ## code 0, sans erreur de script, et ne rien laisser derrière lui.
 
-const UNITES: Array[String] = ["reg-montagne", "reg-banlieue", "reg-port", "reg-campagne"]
-const INSTANTS := {"quitter": [0, 3, 12], "nouvelle": [6]}   ## images écoulées depuis le début de la construction
+## [unité, images écoulées depuis le début de la construction, action] ; à l'image 3, la Corniche attend le calcul du relief.
+## Balayage complet (quatre régions, tous les instants) : outils/balayer_fermeture.sh.
+const ESSAIS: Array[Array] = [["reg-montagne", "3", "quitter"], ["reg-banlieue", "0", "quitter"], ["reg-port", "8", "quitter"],
+	["reg-campagne", "12", "quitter"], ["reg-montagne", "3", "nouvelle"]]
 const PARALLELE := 4
 const LIMITE_MS := 90000
 ## Signes d'une coroutine restée en vie après la partie (les derniers : ses nœuds et ses ressources ont fui).
@@ -12,15 +14,11 @@ const ERREURS := ["handle_crash", "SCRIPT ERROR", "Resumed function", "\"data.tr
 
 
 func tests() -> Array:
-	return [["Quitter ou recommencer pendant la construction d'une région", _test_interruptions]]
+	return [["Quitter ou recommencer pendant la construction d'une région", _test_interruptions, MESURE]]
 
 
 func _test_interruptions() -> Array:
-	var a_faire: Array[Array] = []
-	for action: String in INSTANTS:
-		for n: int in INSTANTS[action]:
-			for u in UNITES:
-				a_faire.append([u, str(n), action])
+	var a_faire := ESSAIS.duplicate()
 	var total := a_faire.size()
 	var en_cours: Array[Dictionary] = []
 	var erreurs: Array[String] = []
