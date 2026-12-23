@@ -910,6 +910,17 @@ func _montrer(zid: String, cle: String, ap: Dictionary, travail: bool, pos: Vect
 		var bas := Color.hex((int(ap.get("work" if travail else "pants", 0x1f4a8a)) << 8) | 0xff)
 		p.construire(haut, bas, Color.hex((int(ap.get("skin", 0xe6b48a)) << 8) | 0xff), Color.hex((int(ap.get("hair", 0x3a2616)) << 8) | 0xff), travail)
 		p.scale = Vector3.ONE * float(ap.get("h", 1.75)) / 1.75
+		if not travail:      # la chaise du candidat, là où il s'assoit
+			var ch := Node3D.new()
+			ch.name = "Chaise"
+			p.add_child(ch)
+			var tissu := Outils3D.materiau(Color(0.17, 0.2, 0.26), 0.85)
+			var pied := Outils3D.materiau(Color(0.33, 0.35, 0.38), 0.4, 0.7)
+			Outils3D.boite(ch, Vector3(0.46, 0.06, 0.44), Vector3(0, 0.4, 0.02), tissu)
+			Outils3D.boite(ch, Vector3(0.44, 0.42, 0.05), Vector3(0, 0.72, -0.22), tissu)
+			for sx: float in [-0.2, 0.2]:
+				for sz: float in [-0.18, 0.2]:
+					Outils3D.boite(ch, Vector3(0.03, 0.4, 0.03), Vector3(sx, 0.2, sz), pied)
 		_a().add_child(p)
 		p.global_position = pos
 		_pers[cle] = p
@@ -920,6 +931,8 @@ func _montrer(zid: String, cle: String, ap: Dictionary, travail: bool, pos: Vect
 	else:
 		p.regard = regard
 	p.pose = pose
+	if p.has_node("Chaise"):
+		(p.get_node("Chaise") as Node3D).visible = not p.en_marche()
 	if not p.en_marche() and p.global_position.distance_to(pos) > 3.0:
 		p.global_position = pos   # revenu près du garage : on le place directement
 

@@ -10,12 +10,14 @@ const PANNES := ["misfire", "boost", "coolant", "oilpump", "lambda", "cat", "fue
 
 var S: Dictionary
 var E: MoteurBE
-var pannes := {}
+var pannes: Dictionary:
+	get: return usure.pannes
+	set(v): usure.pannes = v
 var rpm := 0.0
 var charge := 0.0                 ## 0 à 100
 var marche := true
 var T := {}                       ## températures lissées
-var usure: Dictionary             ## {dmg, casse} : partagée entre le banc et la piste (EntrepriseBE.usure)
+var usure: Dictionary             ## {dmg, casse, pannes} : partagée entre le banc et la piste (EntrepriseBE.usure)
 var dmg: Dictionary:              ## fatigue de chaque organe, 1 = casse
 	get: return usure.dmg
 	set(v): usure.dmg = v
@@ -26,7 +28,7 @@ var montee := {}                  ## accélération à fond en cours : {t, ph, b
 var etat := {}
 
 
-func _init(conception: Dictionary, p_usure := {"dmg": {}, "casse": {}}) -> void:
+func _init(conception: Dictionary, p_usure := {"dmg": {}, "casse": {}, "pannes": {}}) -> void:
 	usure = p_usure
 	S = conception
 	marche = casse.is_empty()

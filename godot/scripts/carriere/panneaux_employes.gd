@@ -250,13 +250,13 @@ static func entretiens(car: Carriere, zone: String) -> Panneau:
 ## L'entretien en cours : réplique du candidat, question, choix (js/60 ivRender).
 static func entretien(car: Carriere, iv: Entretien) -> Panneau:
 	var c := iv.cv
-	var p := Panneau.creer("Entretien · " + str(c.nom), "%s · %d ans · %s · échange %d / 8" % [ReglesEmployes.poste(str(c.poste)).nom, int(c.age), ReglesEmployes.accord(c, Entretien.humeur_texte(iv.humeur)), mini(iv.etape + 1, 8)], 760.0, 560.0)
+	var p := PanneauEntretien.creer_pour(iv, "Entretien · " + str(c.nom), "%s · %d ans · %s · échange %d / 8" % [ReglesEmployes.poste(str(c.poste)).nom, int(c.age), ReglesEmployes.accord(c, Entretien.humeur_texte(iv.humeur)), mini(iv.etape + 1, 8)])
 	p.ferme.connect(func() -> void:
 		if not p.has_meta("rouvre"):
 			iv.interrompre())
 	var o := p.onglet("Entretien")
 	if iv.derniere != "":
-		p.texte(o, "[i]%s[/i]" % iv.derniere)
+		p.texte(o, "[i]%s[/i]" % ReglesEmployes.accord(c, iv.derniere))
 	if iv.nom_etape() == "conclusion":
 		var imp := "\n".join(iv.notes.map(func(n: String) -> String: return "• " + n)) if not iv.notes.is_empty() else "Rien de marquant."
 		p.carte(o, "Impressions", imp, [], [], BLEU)

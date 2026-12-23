@@ -14,7 +14,7 @@ var G := {}                       ## la partie : co, y, q, cash, debt, rep, fac,
 var S := {}                       ## la conception en cours
 var moteur: MoteurBE              ## derniers calculs de `S` (voir calculer)
 var vehicule: VehiculeBE
-var usure := {"dmg": {}, "casse": {}}   ## fatigue et casse du prototype, communes au banc et à la piste (js/02 ui.dmg, ui.broken)
+var usure := {"dmg": {}, "casse": {}, "pannes": {}}   ## fatigue, casse et pannes provoquées du prototype, communes au banc et à la piste (js/02 ui)
 var libre := false                ## bureau d'études libre (LibreBE) : ni époque, ni marque
 var graine := -1                  ## tests : ≥ 0 = suite de hasard reproductible
 var _reglage := false             ## fin de trimestre en cours (js/31 MK_HOOK) : les effets comptent à partir du trimestre suivant
@@ -537,6 +537,7 @@ func nouvelle(o: Dictionary) -> void:
 
 func _conception_depart(nom: String) -> void:
 	moteur_neuf()
+	usure.pannes = {}
 	S.clear()
 	S.merge((table("DEF") as Dictionary).duplicate(true), true)
 	if int(G.y) >= 1950:
@@ -620,6 +621,7 @@ func moteur_neuf() -> void:
 ## Reprend une conception enregistrée : seules les clés connues, du bon type (js/22 loadDesign).
 func charger_conception(o: Dictionary) -> void:
 	moteur_neuf()
+	usure.pannes = {}
 	var def: Dictionary = table("DEF")
 	S = def.duplicate(true)
 	for k: String in def:
