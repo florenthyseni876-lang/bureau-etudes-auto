@@ -21,6 +21,7 @@ func tests() -> Array:
 		["Quinze jours : paie à la semaine, prêt, stage = web", _test_jours],
 		["Société du garage : salaire, dividendes, impôt = web", _test_societe],
 		["Parcours : apprenti au comptoir, clients, promotion", _test_apprenti],
+		["Premier client : l'objectif suit l'avancement, de l'attente au rendu", _test_premier_client],
 		["Entretien d'embauche chez Ventoux (QCM), clients du nouveau garage", _test_ventoux],
 		["Reprise du Garage du Coin, compte du garage, cumul avec un emploi ailleurs", _test_patron],
 		["Centre de formation : CAP par examen, stage ; sauvegarde de la carrière", _test_ecole],
@@ -214,6 +215,51 @@ func _test_apprenti() -> Array:
 	var ok: bool = aucun and tuto.begins_with("Présentez-vous") and embauche and arrive and niveau_ok and promu
 	return [ok, "sans emploi : pas de client (%s), objectif « %s » ; comptoir → apprenti : %s ; un client arrive (%s, %s) ; 6 voitures et entretien 4 → mécanicien : %s" % [
 		aucun, tuto, embauche, a.ordres[0].nom if arrive else "-", "niveau ≤ 2" if niveau_ok else "niveau trop élevé", promu]]
+
+
+## L'objectif du débutant change à chaque étape du premier travail (js/42 firstJobStep).
+func _test_premier_client() -> Array:
+	var car := _car()
+	var a := jeu.atelier
+	a.gestes_detailles = false
+	car.embaucher("apprenti")
+	var vus: Array[String] = []
+	var voir := func() -> void: vus.append(str(car.tutoriel().titre))
+	voir.call()                                                        # personne
+	var o := a.faire_venir_client(true, {"tpl": "plaq_av", "mdl": "p208", "rend": false})
+	voir.call()                                                        # au comptoir
+	a.accepter(o)
+	while a.stock.prendre("garage1", "plaq_av"):
+		pass
+	voir.call()                                                        # rupture
+	var aide_rupture := str(car.tutoriel().aide)
+	a.stock.commander("garage1", {"plaq_av": 1}, "next", "emp", a.t_abs())
+	var pont: PontElevateur = a.garages["garage1"].ponts[0]
+	voir.call()                                                        # commandée : on avance
+	a.stock.ajouter("garage1", "plaq_av", 1)
+	voir.call()                                                        # à l'étagère
+	a.prendre_besoins("garage1")
+	voir.call()                                                        # à monter sur le pont
+	var v := a.voiture_de(o)
+	var cour := v.global_position
+	var cap := v.physique.ry
+	v.placer(pont.global_position, pont.global_rotation.y)
+	await _images(3)
+	voir.call()                                                        # à réparer
+	o.done["plaq_av"] = 1
+	o.st.capot = 1
+	voir.call()                                                        # à refermer
+	o.st.capot = 0
+	v.placer(cour, cap)
+	await _images(3)
+	voir.call()                                                        # à rendre
+	a.rendre(o)
+	Interface.fermer_tout()
+	voir.call()                                                        # objectif suivant
+	var attendu: Array[String] = ["Attendez votre premier client", "Accueillez votre premier client", "Pièce en rupture : commandez-la", "Montez la voiture sur le pont",
+		"Prenez les pièces neuves à l'étagère", "Montez la voiture sur le pont", "Réparez la voiture", "Refermez tout et ramenez la voiture dans la cour",
+		"Rendez la voiture au client", "Faites votre première vidange"]
+	return [vus == attendu and "plaquettes" in aide_rupture, " → ".join(vus) + " ; rupture : « %s »" % aide_rupture]
 
 
 ## Chez Ventoux : candidature grisée tant que les conditions manquent ; avec elles, entretien de 5 questions ; raté →
