@@ -13,13 +13,17 @@ func tests() -> Array:
 		["À deux : invité malveillant, coupure brutale, fermeture du jeu, hôte qui s'en va", _test_coupures],
 		["Accueil : bavard sans bonjour, troisième joueur, essais de code en série", _test_accueil],
 		["Panneau « Jouer à deux » : ouvrir, code, annuler, saisies incomplètes", _test_panneau],
-		["Atelier à deux : horloge, caisse et clients de l'hôte chez l'invité", _test_atelier_etat],
+		["Atelier à deux : horloge et clients de l'hôte chez l'invité, chacun son argent", _test_atelier_etat],
 		["Atelier à deux : une voiture faite et rendue par l'invité, payée une fois, chacun son expérience", _test_atelier_travail],
 		["Atelier à deux : le même geste demandé deux fois n'est fait, payé et compté qu'une fois", _test_atelier_double],
 		["Atelier à deux : vidange par l'invité, voiture menée sur le pont, gestes tenus", _test_atelier_vidange],
 		["Atelier à deux : l'invité part ou est coupé, ses pièces reviennent, rien ne change chez l'hôte", _test_atelier_depart],
 		["Atelier à deux : la partie de l'invité n'est jamais remplacée par celle de l'hôte", _test_atelier_sauvegarde],
 		["Atelier à deux : demandes truquées, de trop loin, répétées", _test_atelier_triche],
+		["À deux : la paie de l'invité, jamais perdue ni doublée par une coupure", _test_paie],
+		["À deux : aider l'hôte sur sa propre voiture, sans jamais rien payer", _test_aide],
+		["À deux : la nuit ne passe que si les deux dorment", _test_sommeil],
+		["À deux : essai sur route par l'invité, suivi par l'hôte", _test_essai],
 	]
 
 
@@ -68,11 +72,12 @@ func _test_messages() -> Array:
 	r.entier = MessagesReseau.lire(MessagesReseau.ecrire("pos", _pos({"t": 1.5})), "invite").is_empty()
 	r.droit = _lire({"m": "bienvenue", "v": 1, "nom": "X"}).is_empty() and not _lire({"m": "bienvenue", "v": 1, "nom": "X"}, "hote").is_empty()
 	r.inconnu = _lire({"m": "argent", "n": 5}).is_empty() and _lire({"m": 3}).is_empty() and _lire([1]).is_empty() and _lire("a").is_empty()
-	r.long = _lire({"m": "bonjour", "v": 1, "nom": "x".repeat(15), "code": ""}).is_empty()
-	r.controle = _lire({"m": "bonjour", "v": 1, "nom": "a\u202eb", "code": ""}).is_empty() and _lire({"m": "bonjour", "v": 1, "nom": "a\nb", "code": ""}).is_empty()
+	r.long = _lire({"m": "bonjour", "v": 1, "nom": "x".repeat(15), "code": "", "moi": ""}).is_empty()
+	r.controle = _lire({"m": "bonjour", "v": 1, "nom": "a\u202eb", "code": "", "moi": ""}).is_empty() and _lire({"m": "bonjour", "v": 1, "nom": "a\nb", "code": "", "moi": ""}).is_empty()
 	# octets quelconques : objet Godot sérialisé, UTF-8 cassé, JSON profond, énorme, vide
 	var objet := var_to_bytes_with_objects(Gradient.new())
 	var au_hasard := PackedByteArray([0xff, 0xfe, 0x00, 0x7b, 0x22])
+	r.paie = not _lire({"m": "paie", "id": "a", "x": 12.5, "motif": "ok"}, "hote").is_empty() and [-5.0, 0.0, 1e9].all(func(x: float) -> bool: return _lire({"m": "paie", "id": "a", "x": x, "motif": ""}, "hote").is_empty())
 	r.octets = [objet, au_hasard, "[".repeat(60000).to_utf8_buffer(), " ".repeat(70000).to_utf8_buffer(), PackedByteArray()].all(
 		func(o: PackedByteArray) -> bool: return MessagesReseau.lire(o, "invite").is_empty())
 	r.nom = MessagesReseau.nom_propre("  [b]Zoé[/b] <3 ") == "bZoéb 3" and MessagesReseau.nom_propre("***") == "Mécano" and MessagesReseau.nom_propre("Jean-François de La Tour").length() <= 14
@@ -295,7 +300,7 @@ func _test_accueil() -> Array:
 	var s := _s()
 	s.heberger("Léa")
 	var port := (s.transport as TransportENet).port
-	var bon := {"v": MessagesReseau.VERSION, "nom": "Tom", "code": s.code}
+	var bon := {"v": MessagesReseau.VERSION, "nom": "Tom", "code": s.code, "moi": "tom"}
 	var refus := func(c: Client) -> String:
 		var ok := await _jusqua(func() -> bool: return c.fini(), 10.0)
 		var m := str(c.recus[0].get("raison", c.recus[0].get("m"))) if not c.recus.is_empty() else "rien"
@@ -399,15 +404,14 @@ func _test_atelier_etat() -> Array:
 	Partie.jour = 4
 	var o := a.faire_venir_client(true, {"travaux": ["batterie", "plaq_av"], "nom": "Essai"})
 	r.uni = await _debut(b)
-	var d := await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(o.id) and x.argent == 1234.5 and x.jour == 4)
+	var d := await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(o.id) and x.argent == 777.0 and x.jour == 4)
 	r.image = not d.is_empty() and d.ordres[o.id].etat == "accueil" and d.ordres[o.id].client and d.zone == a.zone_travail() and d.stock == JSON.parse_string(JSON.stringify(a.stock._lieu(d.zone).p))
 	var v := a.voiture_de(o)
 	r.place = not d.is_empty() and Vector2(d.ordres[o.id].x - v.position.x, d.ordres[o.id].z - v.position.z).length() < 0.1
 	r.deux_clients = a.joueurs == 2
 	Partie.minute = 700.0
-	Partie.argent = 99.0
-	r.suit = not (await _vu(b, func(x: Dictionary) -> bool: return x.minute == 700.0 and x.argent == 99.0)).is_empty()
-	r.pas_de_depense = await b.dire("agir", ["depenser", "", ""]) == false and Partie.argent == 99.0
+	r.suit = not (await _vu(b, func(x: Dictionary) -> bool: return x.minute == 700.0)).is_empty()
+	r.pas_de_depense = await b.dire("agir", ["depenser", "", ""]) == false and Partie.argent == 1234.5
 	# travail de l'hôte par les gestes détaillés (freins, batterie) : l'invité voit chaque étape, au même état
 	a.accepter(o)
 	var memes := func(x: Dictionary) -> bool:
@@ -454,12 +458,15 @@ func _test_atelier_travail() -> Array:
 	a.travail_rendu.connect(func(j: Dictionary) -> void: rendues.append(j))
 	await b.dire("agir", ["rendre", o.id, ""])
 	r.rendue = await _jusqua(func() -> bool: return rendues.size() == 1)
-	r.payee = rendues.size() == 1 and absf(Partie.argent - argent - float(rendues[0].pay) - float(rendues[0].avance)) < 0.01 and Partie.argent > argent
+	var paye: float = rendues[0].pay if not rendues.is_empty() else 0.0
+	r.payee = not (await _vu(b, func(x: Dictionary) -> bool: return absf(x.argent - 777.0 - paye) < 0.01)).is_empty() and paye > 0.0
+	r.pas_a_l_hote = Partie.argent == argent
+	r.recu = await _jusqua(func() -> bool: return _s().paies.dues.is_empty(), 5.0)
 	r.xp_hote = JSON.stringify(a.xp) == xp
 	var d := await _vu(b, func(x: Dictionary) -> bool: return float(x.xp.electricite) > 900.0 or float(x.xp.entretien) > 900.0)
-	r.xp_invite = not d.is_empty() and d.argent == Partie.argent
+	r.xp_invite = not d.is_empty()
 	b.queue_free()
-	return [r.values().all(func(x: bool) -> bool: return x), "%s · payé %s" % [r, Partie.euros(Partie.argent - argent)]]
+	return [r.values().all(func(x: bool) -> bool: return x), "%s · payé %s" % [r, Partie.euros(paye)]]
 
 
 func _test_atelier_double() -> Array:
@@ -504,10 +511,10 @@ func _test_atelier_double() -> Array:
 	a.travail_rendu.connect(func(j: Dictionary) -> void: rendues.append(j))
 	var argent := Partie.argent
 	dem.call("rendre", "")
-	var paye := Partie.argent - argent
+	var du: Array = _s().paies.a_verser(_s().joueur_ami).duplicate()
 	r.deuxieme = a.rendre(o).is_empty()
 	dem.call("rendre", "")
-	r.payee_une_fois = rendues.size() == 1 and paye > 0.0 and Partie.argent == argent + paye and int(a.stats.rendues) == 1
+	r.payee_une_fois = rendues.size() == 1 and du.size() == 1 and _s().paies.a_verser(_s().joueur_ami).size() <= 1 and Partie.argent == argent and int(a.stats.rendues) == 1
 	Partie.evenement.disconnect(note)
 	b.queue_free()
 	return _bilan(r)
@@ -627,7 +634,7 @@ func _test_atelier_sauvegarde() -> Array:
 	a.xp["moteur"] = 5000.0
 	await b.dire("agir", ["xp", "", "freinage"])
 	r.uni = await _a_deux(b)
-	var d := await _vu(b, func(x: Dictionary) -> bool: return x.argent == 50000.0 and x.jour == 30 and x.ordres.size() == 1)
+	var d := await _vu(b, func(x: Dictionary) -> bool: return x.argent == 777.0 and x.jour == 30 and x.ordres.size() == 1)
 	r.chez_l_hote = not d.is_empty() and d.disque.partie.argent == 777.0 and d.disque.partie.jour == 1 and d.disque.sections.atelier.ordres.is_empty()
 	r.usure_figee = not d.is_empty() and not d.usure_active and not d.depannage_actif
 	# il gagne un peu d'expérience pendant la partie, puis part
@@ -640,7 +647,7 @@ func _test_atelier_sauvegarde() -> Array:
 	r.usure_reprend = not d.is_empty() and d.usure_active and d.depannage_actif
 	# coupure nette au milieu : le disque a toujours sa partie
 	r.revient = await _a_deux(b)
-	await _vu(b, func(x: Dictionary) -> bool: return x.argent == 50000.0)
+	await _vu(b, func(x: Dictionary) -> bool: return x.jour == 30)
 	var fichier: Dictionary = (await b.dire("atelier")).disque
 	r.pendant = fichier.partie.argent == 777.0 and fichier.partie.jour == 1
 	# et fermeture du jeu par la croix
@@ -658,7 +665,7 @@ func _test_atelier_triche() -> Array:
 	var a := jeu.atelier
 	a.gestes_detailles = false
 	s.heberger("Léa")
-	var tom := Client.new((s.transport as TransportENet).port, {"v": MessagesReseau.VERSION, "nom": "Tom", "code": s.code})
+	var tom := Client.new((s.transport as TransportENet).port, {"v": MessagesReseau.VERSION, "nom": "Tom", "code": s.code, "moi": "tom"})
 	var tour := func(condition: Callable, secondes := 5.0) -> bool: return await _jusqua(func() -> bool:
 		tom.t.avancer()
 		return condition.call(), secondes)
@@ -679,7 +686,7 @@ func _test_atelier_triche() -> Array:
 	var argent := Partie.argent
 	var stock := JSON.stringify(a.stock.ecrire())
 	# des résultats au lieu de demandes : refusés d'office
-	for m: Array in [["garage", {"argent": 1e6, "rep": 100.0, "zone": "garage1", "emploi": {}, "mains": [], "outils": {}, "xp": {}, "stock": {"huile": 99}}], ["heure", {"j": 99, "mn": 5.0}],
+	for m: Array in [["paie", {"id": "x", "x": 5000.0, "motif": "à moi"}], ["garage", {"rep": 100.0, "zone": "garage1", "emploi": {}, "mains": [], "outils": {}, "xp": {}, "stock": {"huile": 99}}], ["heure", {"j": 99, "mn": 5.0}],
 			["ordre", {"o": {"id": o.id}, "g": {}, "s": {}}], ["note", {"txt": "piège", "genre": "bien"}]]:
 		tom.t.envoyer(1, MessagesReseau.ecrire(m[0], m[1]), true)
 	await ici.call(Vector3(200, 0, 200))
@@ -716,3 +723,195 @@ func _test_atelier_triche() -> Array:
 	await _jusqua(func() -> bool: return not s.a_deux())
 	r.tout_revenu = JSON.stringify(a.stock.ecrire()) == stock and Partie.argent == argent
 	return _bilan(r)
+
+
+func _test_aide() -> Array:
+	var r := {}
+	var b := Partenaire.new()
+	var a := jeu.atelier
+	var ma := MaVoiture.de(jeu)
+	ma.regler({"huile": 10.0})
+	ma.ranger("outil", "cric")
+	for p: String in ["huile", "filtre_huile", "batterie"]:
+		ma.ranger("piece", p)
+	jeu.voiture.placer(Vector3(-60, 0, 1.9), PI * 0.5)
+	jeu.descendre()
+	r.uni = await _debut(b)
+	var argent := Partie.argent
+	var voitures := jeu.voitures.size()
+	r.travail = ma.travailler("vidange") == ""
+	var o := ma.travail()
+	var id: String = o.id
+	r.vu = not (await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(id) and x.ordres[id].etat == "travail" and absf(x.ordres[id].x + 60.0) < 0.3)).is_empty()
+	await _pied(b, _a_cote(o) + Vector3(0, 0, 1.2))
+	# il lève sur les chandelles de l'hôte, prend le bac, dévisse : les pièces et les outils sont ceux de l'hôte
+	await b.dire("agir", ["pont", id, ""])
+	r.leve = await _jusqua(func() -> bool: return a.leve(o), 25.0) and not (await _vu(b, func(x: Dictionary) -> bool: return x.ordres[id].pont > 0.3, 25.0)).is_empty()
+	for etape: Array in [["bac_prendre", "bac", "main"], ["bac_poser", "bac", "pose"], ["bouchon", "bouchon", "retire"]]:
+		await b.dire("point", ["vidange:%s:%s" % [id, etape[0]], "fait"])
+		r[etape[0]] = await _jusqua(func() -> bool: return a.gestes_de(o).ecrire()[etape[1]] == etape[2], 8.0)
+		await _vu(b, func(x: Dictionary) -> bool: return x.ordres[id].gestes[0][etape[1]] == etape[2])
+	r.fournitures = a.gestes_de(o).ecrire().fournitures and _s().atelier.mains.objets.is_empty()
+	# il essaie de la « rendre » : refusé, rien n'est payé ni compté
+	await b.dire("agir", ["rendre", id, ""])
+	await _images(60)
+	r.pas_rendue = o in a.ordres and Partie.argent == argent and int(a.stats.rendues) == 0
+	# l'hôte finit seul : le travail disparaît des deux côtés, la voiture reste
+	ma.arreter_travail()
+	r.finie = not (await _vu(b, func(x: Dictionary) -> bool: return x.ordres.is_empty())).is_empty() and jeu.voitures.size() == voitures
+	# une batterie, par les boutons : posée par l'invité, avec la pièce du coffre de l'hôte
+	a.gestes_detailles = false
+	ma.regler({"batt": 5.0})
+	ma.travailler("batterie")
+	o = ma.travail()
+	id = o.id
+	await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(id))
+	await b.dire("agir", ["capot", id, ""])
+	await _jusqua(func() -> bool: return int(o.st.capot) == 1, 8.0)
+	await b.dire("agir", ["demonter", id, "batterie"])
+	await _jusqua(func() -> bool: return o.rem.has("batterie"), 8.0)
+	await b.dire("agir", ["monter", id, "batterie"])
+	r.batterie = await _jusqua(func() -> bool: return float(ma.etat().batt) == 100.0, 8.0) and a.inventaire.nombre("neuve", "batterie") == 0
+	r.gratuit = Partie.argent == argent and int(a.stats.rendues) == 0
+	# l'invité part au milieu : l'hôte continue
+	await b.dire("quitter_a_deux")
+	await _jusqua(func() -> bool: return not _s().a_deux())
+	r.continue = o in a.ordres and jeu.voiture in jeu.voitures
+	r.lui = not (await _vu(b, func(x: Dictionary) -> bool: return not x.invite and x.ordres.is_empty())).is_empty()
+	b.queue_free()
+	return _bilan(r)
+
+
+func _test_sommeil() -> Array:
+	var r := {}
+	var b := Partenaire.new()
+	r.uni = await _debut(b)
+	var car := jeu.get_meta("carriere") as Carriere
+	var s := _s()
+	Partie.minute = 15.0 * 60
+	await _vu(b, func(x: Dictionary) -> bool: return x.minute == 900.0)
+	r.trop_tot = await b.dire("dormir") == false
+	Partie.minute = 22.0 * 60
+	await _vu(b, func(x: Dictionary) -> bool: return x.minute == 1320.0)
+	# l'hôte seul au lit : la nuit ne passe pas ; il se relève s'il attend trop
+	var coucher := func() -> void: PanneauxImmo.coucher(car, func() -> void: car.immo.dormir("appart"))
+	coucher.call()
+	await _images(60)
+	r.seul = Partie.jour == 1 and s.sommeil.moi
+	s.sommeil.avancer(SommeilADeux.PATIENCE + 1.0)
+	r.releve = not s.sommeil.moi
+	# l'invité d'abord, l'hôte ensuite : le jour suivant, une seule fois, pour les deux
+	var jours := []
+	var note := func(j: int) -> void: jours.append(j)
+	Partie.nouveau_jour.connect(note)
+	r.il_dort = await b.dire("dormir") == true
+	await _jusqua(func() -> bool: return s.sommeil.ami, 8.0)
+	r.pas_encore = Partie.jour == 1
+	coucher.call()
+	r.matin = Partie.jour == 2 and Partie.minute < 720.0 and jours == [2]
+	Partie.nouveau_jour.disconnect(note)
+	r.chez_lui = not (await _vu(b, func(x: Dictionary) -> bool: return x.jour == 2 and x.minute == Partie.minute)).is_empty()
+	r.reveilles = not s.sommeil.moi and not s.sommeil.ami
+	# seul, on dort comme avant
+	await b.dire("quitter_a_deux")
+	await _jusqua(func() -> bool: return not s.a_deux())
+	Partie.minute = 22.0 * 60
+	coucher.call()
+	r.seul_apres = Partie.jour == 3
+	b.queue_free()
+	return _bilan(r)
+
+
+func _test_essai() -> Array:
+	var r := {}
+	var b := Partenaire.new()
+	var a := jeu.atelier
+	r.uni = await _debut(b)
+	var y: Dictionary = Catalogues.donnees("travaux").get("symptomes", [{}])[0]
+	var o := a.faire_venir_client(true, {"symp": "demar"} if y.is_empty() else {"symp": str(y.get("k", y.get("id", "")))})
+	if o.is_empty():
+		o = a.faire_venir_client(true, {"tpl": "vidange"})
+	a.accepter(o)
+	var km := float(o.km)
+	var bilans := []
+	var note := func(nom: String, d: Dictionary) -> void:
+		if nom == "pannes:essai":
+			bilans.append(d)
+	Partie.evenement.connect(note)
+	await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(o.id) and x.ordres[o.id].etat == "travail")
+	await _pied(b, _a_cote(o))
+	r.part = await b.dire("essayer", [o.id, -20.0, 1.9, PI * 0.5, 300.0])
+	r.en_cours = await _jusqua(func() -> bool: return not _s().atelier.essai.ess.is_empty(), 20.0)
+	r.fini = await _jusqua(func() -> bool: return bilans.size() == 1, 40.0)
+	Partie.evenement.disconnect(note)
+	var metres: float = bilans[0].metres if not bilans.is_empty() else 0.0
+	r.metres = metres > 200.0 and metres < 420.0
+	r.compte = int(o.get("essai", 0)) == 1 and float(o.comp.get("diagnostic", 0.0)) >= 5.0 and float(o.km) >= km
+	r.pas_de_fenetre = not Interface.bloque_le_jeu()
+	r.libre = await _jusqua(func() -> bool: return not a.voiture_de(o).verrouillee, 8.0)
+	b.queue_free()
+	return [r.values().all(func(x: bool) -> bool: return x), "%s · %d m, indices : %s" % [r, metres, bilans[0].indices if not bilans.is_empty() else []]]
+
+
+## Voiture prête à rendre, pour l'invité qui est au comptoir.
+func _prete(b: Partenaire) -> Dictionary:
+	var a := jeu.atelier
+	var o := a.faire_venir_client(true, {"travaux": ["batterie"], "nom": "Batterie", "rend": false})
+	a.accepter(o)
+	for id: String in o.ordre:
+		o.done[id] = 1
+		o.parts[id].u = 0
+	await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(o.id) and x.ordres[o.id].etat == "travail" and x.ordres[o.id].done == ["batterie"])
+	return o
+
+
+func _test_paie() -> Array:
+	var r := {}
+	var b := Partenaire.new()
+	var a := jeu.atelier
+	var s := _s()
+	r.uni = await _debut(b)
+	a.gestes_detailles = false
+	var comptoir: Vector3 = a.garages["garage1"].comptoir.global_position + Vector3(1.0, 0, 0)
+	await _pied(b, comptoir)
+	var payes := []
+	a.travail_rendu.connect(func(j: Dictionary) -> void: payes.append(float(j.pay)))
+	var argent := Partie.argent
+	# 1. rendue, et la liaison tombe avant que la paie parte : elle attend dans la partie de l'hôte, enregistrée
+	var o := await _prete(b)
+	s.atelier._faire("rendre", o.id, "")
+	s.transport.renvoyer(s._lien)
+	s._perdu("coupé par le test")
+	r.due = payes.size() == 1 and s.paies.dues.size() == 1 and Partie.argent == argent
+	var sauvee: Dictionary = JSON.parse_string(JSON.stringify(Sauvegarde.vers_dictionnaire()))
+	r.dans_la_sauvegarde = sauvee.sections.reseau.dues.size() == 1
+	var d := await _vu(b, func(x: Dictionary) -> bool: return not x.invite)
+	r.pas_encore = not d.is_empty() and d.argent == 777.0
+	# il revient : la paie arrive, une fois, écrite tout de suite dans sa partie
+	r.revient = await _a_deux(b)
+	d = await _vu(b, func(x: Dictionary) -> bool: return absf(x.argent - 777.0 - payes[0]) < 0.01)
+	r.touchee = not d.is_empty() and absf(d.disque.partie.argent - 777.0 - payes[0]) < 0.01
+	r.effacee = await _jusqua(func() -> bool: return s.paies.dues.is_empty(), 5.0)
+	# 2. son reçu s'est perdu : l'hôte renvoie la même paie ; il ne la touche pas deux fois
+	s.paies.lire(sauvee.sections.reseau)
+	s.atelier._verser()
+	r.recu_renvoye = await _jusqua(func() -> bool: return s.paies.dues.is_empty(), 5.0)
+	r.pas_doublee = absf((await b.dire("atelier")).argent - 777.0 - payes[0]) < 0.01
+	# 3. il rend une autre voiture et son jeu plante aussitôt : payée sur son disque, ou encore due ; jamais les deux ni aucune
+	await _pied(b, comptoir)
+	o = await _prete(b)
+	await b.dire("agir", ["rendre", o.id, ""])
+	await _jusqua(func() -> bool: return payes.size() == 2, 8.0)
+	b.tuer()
+	await _jusqua(func() -> bool: return not s.a_deux(), 20.0)
+	b.queue_free()
+	var disque: Dictionary = Sauvegarde.lire_fichier("user://tests_second_joueur.json")
+	var sur_disque: float = disque.partie.argent - 777.0 - payes[0]
+	var encore_due := not s.paies.dues.is_empty()
+	var ecrite := absf(sur_disque - payes[1]) < 0.01
+	r.plantage = payes.size() == 2 and (ecrite or (encore_due and absf(sur_disque) < 0.01)) and (not encore_due or not ecrite or disque.sections.reseau.recues.size() == 2)
+	r.hote = Partie.argent == argent
+	# 4. hôte patron : la facture entre au compte du garage, l'invité a la part d'un mécanicien
+	var part := PaiesADeux.part({"pay": 200.0, "mainOeuvre": 100.0}, {"net": true})
+	r.patron = is_equal_approx(part, 55.0) and PaiesADeux.part({"pay": 1e9, "mainOeuvre": 0.0}, {"net": false}) == PaiesADeux.MAXIMUM
+	return [r.values().all(func(x: bool) -> bool: return x), "%s · paies %s ; après le plantage : écrite %s, encore due %s" % [r, payes, ecrite, encore_due]]

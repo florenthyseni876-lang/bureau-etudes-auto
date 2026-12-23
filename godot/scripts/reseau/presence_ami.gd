@@ -91,6 +91,8 @@ func _physics_process(delta: float) -> void:
 
 func _batir_voiture(id: String, couleur: Color) -> void:
 	if voiture:
+		if atelier:
+			atelier.fermer_aides()          # un travail en cours sur l'ancienne voiture n'a plus d'objet
 		jeu.retirer_voiture(voiture)
 	voiture = VoitureAmi.new()
 	voiture.name = "VoitureAmi"
