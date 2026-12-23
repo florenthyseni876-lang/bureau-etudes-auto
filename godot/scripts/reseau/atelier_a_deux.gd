@@ -57,6 +57,7 @@ func commencer() -> void:
 	if session.hote():
 		a.joueurs = 2
 		a.mains_ami = mains
+		Sauvegarde.apres_chargement.connect(_partie_rechargee)
 	else:
 		_mettre_de_cote()
 		session.envoyer("capacites", {"xp": _solo.xp, "outils": _solo.outils})
@@ -65,6 +66,7 @@ func commencer() -> void:
 func finir() -> void:
 	fin_conduite_ami()
 	if session.hote():
+		Sauvegarde.apres_chargement.disconnect(_partie_rechargee)
 		_lacher()
 		a.joueurs = 1
 		a.mains_ami = null
@@ -73,6 +75,16 @@ func finir() -> void:
 	else:
 		_reprendre_solo()
 	queue_free()
+
+
+## L'hôte a rechargé sa partie : les pièces que l'invité portait alors sont déjà revenues à l'étagère (Atelier.lire) ; celles
+## qu'il a en main n'existent plus, sinon elles compteraient deux fois.
+func _partie_rechargee() -> void:
+	_tenu = null
+	_conduite = ""
+	mains.objets.clear()
+	_dits.clear()
+	_garage = ""
 
 
 ## Appelée à chaque image pendant la partie à deux.

@@ -587,11 +587,17 @@ func _test_atelier_depart() -> Array:
 		await b.dire("agir", ["prendre", "garage1", "batterie"])
 		await b.dire("agir", ["prendre", "garage1", "huile"])
 		await _jusqua(func() -> bool: return _s().atelier.mains.objets.size() == 2, 8.0)
+	var mains_vides := func() -> bool: return _s().atelier.mains.objets.is_empty()
 	await prendre.call()
 	r.en_main = JSON.stringify(a.stock.ecrire()) != stock and _s().atelier.mains.objets.size() == 2
 	# la partie de l'hôte enregistrée à ce moment garde ces pièces : elles reviennent au chargement
 	var sauvee: Dictionary = JSON.parse_string(JSON.stringify(a.ecrire()))
 	r.dans_la_sauvegarde = sauvee.mains_ami.size() == 2
+	Sauvegarde.appliquer(JSON.parse_string(JSON.stringify(Sauvegarde.vers_dictionnaire())))
+	r.rechargement = mains_vides.call() and JSON.stringify(a.stock.ecrire()) == stock and not (await _vu(b, func(x: Dictionary) -> bool: return x.mains.is_empty())).is_empty()
+	o = a.ordres[0]
+	argent = Partie.argent
+	await prendre.call()
 	var mains := _s().atelier.mains
 	await b.dire("quitter_a_deux")
 	r.parti = await _jusqua(func() -> bool: return _s().etat == "attente")
