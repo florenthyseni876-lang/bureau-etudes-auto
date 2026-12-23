@@ -49,8 +49,9 @@ func _sur_evenement(nom: String, _d: Dictionary) -> void:
 				_partir(o)
 
 
-func _alea(a: int, b: int) -> int:
-	return _rng.randi_range(a, b)
+## Minutes avant le client suivant (js/58 ordersMinute).
+func delai_suivant() -> int:
+	return _rng.randi_range(16, 34)
 
 
 # ═══════════ Lieux ═══════════
@@ -390,7 +391,7 @@ func _chaque_minute() -> void:
 	if l.is_empty():
 		return
 	creer({"zone": l[_rng.randi() % l.size()]})
-	prochain = a.t_abs() + _alea(16, 34)
+	prochain = a.t_abs() + delai_suivant()
 
 
 func texte_fiche() -> String:

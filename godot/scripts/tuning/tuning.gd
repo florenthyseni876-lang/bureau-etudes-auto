@@ -300,8 +300,13 @@ func _risque() -> void:
 	if not _averti:
 		_averti = true
 		Interface.notifier("Votre moteur préparé fatigue (fiabilité %d %%) : une révision chez un préparateur évitera la panne." % roundi(r), "attention")
-	elif randf() < (85.0 - r) / 85.0 * 0.0045:
+	elif randf() < risque():
 		declarer_panne()
+
+
+## Probabilité d'une panne par minute de route (js/58 onMinute).
+func risque() -> float:
+	return maxf(0.0, (85.0 - fiabilite()) / 85.0 * 0.0045)
 
 
 func _pannes_possibles() -> Array:

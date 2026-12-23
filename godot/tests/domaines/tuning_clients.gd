@@ -4,6 +4,7 @@ extends SuiteTests
 
 func tests() -> Array:
 	return [
+		["Valeurs du web : devis, étapes, factures, paie, notes, coût et risque des pannes", _test_web],
 		["Embauche : niveaux et réputation demandés ; on reste patron de son garage", _test_embauche],
 		["Commande à Prépa Vallon : arrivée par la rue, étapes, pièces livrées, cartographie, facture", _test_commande],
 		["Atelier Éclat : peinture en cabine, client oublié", _test_eclat],
@@ -31,6 +32,105 @@ func _tuning() -> Tuning:
 
 func _panneau() -> Panneau:
 	return Interface.panneau_actif() as Panneau
+
+
+## Références extraites du jeu web par outils/tuning_clients_web.js.
+func _test_web() -> Array:
+	var t := _tuning()
+	var c := t.clients
+	var a := jeu.atelier
+	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/tuning_clients_references.json"))
+	var ecarts: Array[String] = []
+	var egal := func(ou: String, nous: float, web: float) -> void:
+		if absf(nous - web) > 0.0051:
+			ecarts.append("%s %s ≠ %s" % [ou, nous, web])
+	for r: Dictionary in ref.commandes:
+		t.carriere.embaucher("prepa" if r.zone == "tune1" else "style")
+		var ou := "%s/%s" % [r.tpl, r.m]
+		var o := c.creer({"zone": r.zone, "tpl": r.tpl, "model": r.m, "instantane": true})
+		if o.is_empty():
+			ecarts.append(ou + " refusée")
+			continue
+		for k: String in ["devis", "parts", "labor"]:
+			egal.call(ou + " " + k, o[k], r[k])
+		if o.items.map(ReglesTuning.nom_element) != r.items:
+			ecarts.append("%s éléments %s ≠ %s" % [ou, o.items.map(ReglesTuning.nom_element), r.items])
+		var l := ClientsTuning.etapes_de(o)
+		if l.size() != r.etapes.size():
+			ecarts.append(ou + " nombre d'étapes")
+		else:
+			for i in l.size():
+				egal.call("%s étape %d" % [ou, i], l[i].mo, r.etapes[i][1])
+				# écart voulu : une peinture mate ne se « rend pas brillante »
+				if l[i].txt != r.etapes[i][0] and l[i].txt != "Polir et contrôler la teinte":
+					ecarts.append("%s « %s » ≠ « %s »" % [ou, l[i].txt, r.etapes[i][0]])
+		c.commandes.erase(o)
+		c._liberer(o)
+		await _images(1)
+	for r: Dictionary in ref.factures:
+		t.carriere.embaucher("prepa" if r.zone == "tune1" else "style")
+		var ou := "%s/%s q%s r%d" % [r.tpl, r.m, r.q, r.retard]
+		a.reputation = 50.0
+		a.xp = {"preparation": 800.0, "moteur": 0.0, "liaison": 0.0}
+		var o := c.creer({"zone": r.zone, "tpl": r.tpl, "model": r.m, "instantane": true})
+		if o.is_empty():
+			ecarts.append(ou + " refusée")
+			continue
+		o.steps = ClientsTuning.etapes_de(o)
+		o.step = o.steps.size()
+		o.status = "wip"
+		o.q = [float(r.q)]
+		o.ot0 = float(o.ot0) - float(r.retard)
+		var d := c.rendre(o)
+		for k: String in ["facture", "tip", "pay", "stars", "xp"]:
+			egal.call(ou + " " + k, d[k], r[k])
+		egal.call(ou + " réputation", a.reputation - 50.0, r.rep)
+		egal.call(ou + " xp moteur", a.xp.moteur, r.moteur)
+		egal.call(ou + " xp liaison", a.xp.liaison, r.liaison)
+		c._liberer(o)
+		await _images(1)
+	var noms := {"surchauffe_t": "surchauffe"}
+	for x: Array in ref.couts:
+		await _voiture(t, x[0], ref.cfg)
+		t.etat.panne.clear()
+		egal.call("panne %s %s" % [x[0], x[1]], t.declarer_panne("surchauffe_t" if x[1] == "surchauffe" else x[1]).cost, x[2])
+	t.etat.panne.clear()
+	for x: Array in ref.revisions:
+		await _voiture(t, x[0], ref.cfg)
+		t.etat.wear[t.cle()] = x[1]
+		egal.call("révision %s %d" % [x[0], x[1]], t.prix_revision("tune1"), x[2])
+		egal.call("fiabilité %s %d" % [x[0], x[1]], roundf(t.fiabilite()), x[3])
+	await _voiture(t, "golfgti", ref.cfg)
+	var risques: Array[String] = []
+	for x: Array in ref.risque:
+		t.etat.wear[t.cle()] = x[0]
+		risques.append("%.3f %%" % (t.risque() * 100.0))
+		if absf(t.risque() - float(x[1])) > 1e-6:
+			ecarts.append("risque à %d %% d'usure : %s ≠ %s" % [x[0], t.risque(), x[1]])
+	# fréquence de chaque panne : 6 000 tirages de chaque côté
+	var vus := {}
+	for i in 6000:
+		t.etat.panne.clear()
+		var id: String = t.declarer_panne().id
+		vus[noms.get(id, id)] = int(vus.get(noms.get(id, id), 0)) + 1
+	Interface.fermer_tout()
+	var pire := 0.0
+	for id: String in ref.pannes.keys() + vus.keys():
+		pire = maxf(pire, absf(float(vus.get(id, 0)) - float(ref.pannes.get(id, 0))) / 6000.0)
+	if pire > 0.04:
+		ecarts.append("fréquences %s ≠ %s" % [vus, ref.pannes])
+	var tirs := range(400).map(func(_i: int) -> int: return c.delai_suivant())
+	if tirs.min() != ref.rythme.min() or tirs.max() != ref.rythme.max():
+		ecarts.append("rythme %d-%d ≠ %d-%d" % [tirs.min(), tirs.max(), ref.rythme.min(), ref.rythme.max()])
+	return [ecarts.is_empty(), "%d commandes, %d factures, %d coûts de panne ; risque par minute %s ; fréquences à %.1f points près ; un client toutes les %d à %d min ; %d écart(s) : %s" % [
+		ref.commandes.size(), ref.factures.size(), ref.couts.size(), ", ".join(risques), pire * 100.0, tirs.min(), tirs.max(), ecarts.size(), "aucun" if ecarts.is_empty() else " | ".join(ecarts.slice(0, 15))]]
+
+
+func _voiture(t: Tuning, mdl: String, cfg: Dictionary) -> void:
+	if t.modele() != mdl or t.cfg().p.is_empty():
+		t.carriere.changer_voiture({"id": "ref_" + mdl, "nom": mdl, "kind": "sport", "color": 0x2244aa, "model": mdl})
+		await _images(2)
+		t._changer(ReglesTuning.nettoyer(cfg))
 
 
 func _test_embauche() -> Array:
