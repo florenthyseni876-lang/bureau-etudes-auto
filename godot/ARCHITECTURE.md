@@ -300,6 +300,8 @@ joueur est arrêté. L'événement `police:avis` donne l'avis (`montant`, `point
 
 - `Plateforme` : interface neutre vers la boutique (`debloquer`, `progresser`, `avancer`) ; sans boutique elle ne fait rien. La
   version Steam en héritera et sera choisie dans `Plateforme.choisir()`.
+- `Plateforme.version_publique()` : vrai dans un export dont le préréglage a `custom_features="boutique"` ; le mode administrateur
+  y est absent. Les exports actuels ne l'ont pas : le mode reste disponible.
 - `Succes` (nœud `Succes` de Jeu) : `CATALOGUE` (identifiants définitifs, repris chez Steam), `debloquer(id)`, `progresser(id, v)`,
   `acquis(id)`, `liste()`. Ajouter un succès : une ligne au catalogue et sa condition dans `_evenement` ou `mesurer`.
 - Fichiers à synchroniser en ligne : `user://sauvegarde.json` et `user://succes.json`. À ne pas synchroniser : `reglages.cfg`
@@ -308,6 +310,11 @@ joueur est arrêté. L'événement `police:avis` donne l'avis (`montant`, `point
   `Sauvegarde.lire_fichier(chemin)`.
 - `MenuPrincipal` : ouvert au lancement (pas dans les tests ; `-- --sans-menu` pour l'éviter), jeu en pause dessous.
 - Manette : `Reglages.nom_touche(action)` donne le bouton quand le joueur se sert de la manette ; `nom_clavier`, `nom_bouton`.
+
+### Quitter le jeu
+
+Toujours `Fermeture.quitter(get_tree())`, jamais `get_tree().quit()` (un test le vérifie) : Godot 4.7.2 peut ne plus se fermer si
+des tâches de fond attendent leur tour, les nôtres ou la compilation des matériaux par le moteur (voir `noyau/fermeture.gd`).
 
 ### Accroches par groupe (sans référence entre domaines)
 

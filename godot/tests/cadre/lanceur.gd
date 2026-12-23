@@ -94,4 +94,4 @@ func _lancer() -> void:
 		f.close()
 	for k in 5:
 		await get_tree().process_frame
-	get_tree().quit(1 if echecs > 0 else 0)
+	Fermeture.quitter(get_tree(), 1 if echecs > 0 else 0)
