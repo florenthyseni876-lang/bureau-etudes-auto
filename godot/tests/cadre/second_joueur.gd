@@ -114,7 +114,9 @@ func atelier() -> Dictionary:
 	return {"ordres": l, "mains": a.inventaire.objets.map(func(it: Dictionary) -> String: return it.k + ":" + it.id), "xp": a.xp, "rep": a.reputation,
 		"zone": a.zone_travail(), "stock": a.stock._lieu(a.zone_travail()).p, "argent": Partie.argent, "minute": Partie.minute, "jour": Partie.jour,
 		"disque": Sauvegarde.lire_fichier(Sauvegarde.fichier), "attente": Partie.attente_hote, "panneau": Interface.panneau_actif() != null, "invite": Partie.invite,
-		"usure_active": jeu.get_node("MaVoiture").is_processing(), "depannage_actif": jeu.get_node("Depannage").is_processing()}
+		"usure_active": jeu.get_node("MaVoiture").is_processing(), "depannage_actif": jeu.get_node("Depannage").is_processing(),
+		"tuning": {"actif": jeu.get_node("Tuning").is_processing() and jeu.get_node("Tuning/Clients").is_processing(), "usure": Tuning.de(jeu).usure(),
+			"commandes": Tuning.de(jeu).clients.commandes.map(func(o: Dictionary) -> Array: return [o.client, o.status])}}
 
 
 ## Une action de l'atelier, comme si l'invité pressait le bouton du panneau.
@@ -133,6 +135,16 @@ func agir(f: String, cible: String, arg: String) -> Variant:
 		"besoins": return a.prendre_besoins(cible)
 		"depenser": return Partie.depenser(1.0)
 		"xp": a.xp[arg] = 900.0
+		"tuning":       # préparateur, une commande qui attend, une voiture préparée déjà usée
+			var t := Tuning.de(jeu)
+			t.carriere.embaucher("prepa")
+			t.clients.prochain = 1e12
+			t.clients.creer({"zone": "tune1", "tpl": "frpn", "model": "golfgti", "instantane": true})
+			t._changer(ReglesTuning.nettoyer({"p": {"ecu": "ecu1"}}))
+			t.rouler(5.0)
+			return t.clients.commandes.size() == 1
+		"tuning_vite":  # l'heure du client suivant est passée
+			Tuning.de(jeu).clients.prochain = 0.0
 		"outil": a.inventaire.outils[arg] = 1
 	return true
 
