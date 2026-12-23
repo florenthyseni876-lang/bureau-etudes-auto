@@ -187,6 +187,9 @@ calcule tout le moteur ; les résultats gardent les noms courts du web (`peakP`,
 `VehiculeBE.new(conception, moteur)` (js/04) calcule la voiture (`temps.t100`, `vmax`, `costs`, `seg`, `controles`…) ;
 `OutilsBE.corriger(conception)` (js/02 sanitize) remplace les choix incompatibles. Compter 18 ms par voiture : ne pas recalculer à
 chaque image.
+`EntrepriseBE` (js/21) : la marque ; état JSON `G` (noms du web), conception en cours `S`, `fonder(o)`, `trimestre()`, `lancer_modele`,
+`rechercher`, `agrandir_usine`, `ecrire()` / `lire(d)`. Règles autour, en fonctions statiques : `EpoquesBE` (js/20, choix verrouillés),
+`RivauxBE` (js/29), `CompetitionBE` (js/30), `MarketingBE` (js/31). Test : 7 parties complètes identiques au web.
 Honnêteté (js/49, `scripts/carriere/arnaque.gd`, `car.arnaque`, classe `Arnaque`, état `c.arn`) : facture arrondie
 (`ordre.fraud` = {neuf, mo, fant}, `ReglesAtelier.evaluer(…).fraude` = {kinds, gain, vol}), `risque(genres)`, `au_comptoir(ordre)`
 avant la facture, `apres(ordre, job, ev)`, `vol_de_stock`, `jour_suivant`. Crochets de l'atelier : `au_comptoir`, `apres_rendu`,

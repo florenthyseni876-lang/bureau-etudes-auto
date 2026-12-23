@@ -1,5 +1,5 @@
 {
- "_source": "js/01-donnees.js, js/14-resistance.js, js/20-epoques.js, js/21-carriere.js, js/27-mes-moteurs.js (tables du bureau d'études, mêmes noms)",
+ "_source": "js/01-donnees.js, js/14-resistance.js, js/20-epoques.js, js/21-carriere.js, js/22-carriere-ui.js, js/27-mes-moteurs.js, js/29-concurrents.js, js/30-competition.js, js/31-marketing.js (tables du bureau d'études, mêmes noms)",
  "_extrait_par": "godot/outils/extraire_donnees.js (ne pas modifier à la main : relancer le script)",
  "CFG": {
   "I3": {
@@ -10315,5 +10315,1118 @@
   "arbF": 20,
   "arbR": 20,
   "paint": "#2f3b2c"
+ },
+ "RIV_POS": {
+  "pop": {
+   "n": "populaire",
+   "segs": [
+    "Citadine",
+    "Familiale"
+   ],
+   "pm": 0.97
+  },
+  "lux": {
+   "n": "luxe",
+   "segs": [
+    "Grand tourisme",
+    "Familiale"
+   ],
+   "pm": 1.1
+  },
+  "sport": {
+   "n": "sport",
+   "segs": [
+    "Sportive",
+    "Grand tourisme"
+   ],
+   "pm": 1.1
+  },
+  "util": {
+   "n": "utilitaire",
+   "segs": [
+    "Tout-terrain",
+    "Familiale"
+   ],
+   "pm": 1
+  }
+ },
+ "RIVALS": [
+  {
+   "n": "Maison Valmont",
+   "cn": "France",
+   "pr": "FR",
+   "y0": 1894,
+   "pos": "lux",
+   "agg": 0.25,
+   "q": 1.1
+  },
+  {
+   "n": "Sarrazin Frères",
+   "cn": "France",
+   "pr": "FR",
+   "y0": 1896,
+   "pos": "pop",
+   "agg": 0.5,
+   "q": 1
+  },
+  {
+   "n": "Kessler Werke",
+   "cn": "Allemagne",
+   "pr": "DE",
+   "y0": 1899,
+   "pos": "util",
+   "agg": 0.35,
+   "q": 1.05
+  },
+  {
+   "n": "Hartwell Motor Company",
+   "cn": "États-Unis",
+   "pr": "US",
+   "y0": 1900,
+   "pos": "pop",
+   "agg": 0.7,
+   "q": 0.98
+  },
+  {
+   "n": "Bellandi Automobili",
+   "cn": "Italie",
+   "pr": "IT",
+   "y0": 1904,
+   "pos": "sport",
+   "agg": 0.55,
+   "q": 1.04
+  },
+  {
+   "n": "Adlerhoff",
+   "cn": "Allemagne",
+   "pr": "DE",
+   "y0": 1910,
+   "pos": "lux",
+   "agg": 0.3,
+   "q": 1.08
+  },
+  {
+   "n": "Cardington",
+   "cn": "États-Unis",
+   "pr": "US",
+   "y0": 1912,
+   "pos": "lux",
+   "agg": 0.45,
+   "q": 1.02
+  },
+  {
+   "n": "Dunmore & Pryce",
+   "cn": "Royaume-Uni",
+   "pr": "UK",
+   "y0": 1920,
+   "pos": "sport",
+   "agg": 0.3,
+   "q": 1.06
+  },
+  {
+   "n": "Fornaro",
+   "cn": "Italie",
+   "pr": "IT",
+   "y0": 1922,
+   "pos": "pop",
+   "agg": 0.6,
+   "q": 0.96
+  },
+  {
+   "n": "Brannigan Motors",
+   "cn": "États-Unis",
+   "pr": "US",
+   "y0": 1925,
+   "pos": "util",
+   "agg": 0.6,
+   "q": 0.97
+  },
+  {
+   "n": "Nordvik",
+   "cn": "Suède",
+   "pr": "SE",
+   "y0": 1931,
+   "pos": "util",
+   "agg": 0.2,
+   "q": 1.1
+  },
+  {
+   "n": "Tessaro",
+   "cn": "Italie",
+   "pr": "IT",
+   "y0": 1948,
+   "pos": "lux",
+   "agg": 0.4,
+   "q": 1.05
+  },
+  {
+   "n": "Kazamiya Motors",
+   "cn": "Japon",
+   "pr": "JP",
+   "y0": 1953,
+   "pos": "pop",
+   "agg": 0.8,
+   "q": 0.95
+  },
+  {
+   "n": "Hirondelle Sport",
+   "cn": "France",
+   "pr": "FR",
+   "y0": 1958,
+   "pos": "sport",
+   "agg": 0.5,
+   "q": 1.03
+  },
+  {
+   "n": "Sorano",
+   "cn": "Japon",
+   "pr": "JP",
+   "y0": 1966,
+   "pos": "sport",
+   "agg": 0.65,
+   "q": 1.02
+  },
+  {
+   "n": "Haneul Motors",
+   "cn": "Corée du Sud",
+   "pr": "KR",
+   "y0": 1976,
+   "pos": "pop",
+   "agg": 0.85,
+   "q": 0.93
+  }
+ ],
+ "RIV_NOMS": {
+  "FR": [
+   "Orlane",
+   "Verdane",
+   "Pavane",
+   "Sarcelle",
+   "Lisandre",
+   "Maravel",
+   "Tourelle",
+   "Ondine",
+   "Brévane",
+   "Clairval"
+  ],
+  "IT": [
+   "Volpina",
+   "Terzano",
+   "Lunara",
+   "Zanetta",
+   "Portello",
+   "Sirenetta",
+   "Ardesia",
+   "Brivalda",
+   "Montecelo"
+  ],
+  "DE": [
+   "Falkner",
+   "Rheinwald",
+   "Holtzmann",
+   "Wendeln",
+   "Sturmer",
+   "Aldern",
+   "Brockhaus",
+   "Edelwald"
+  ],
+  "US": [
+   "Larkspur",
+   "Redwater",
+   "Pinecrest",
+   "Cascadia",
+   "Prairiestar",
+   "Wildoak",
+   "Mesaline",
+   "Silverlake"
+  ],
+  "JP": [
+   "Sakurai",
+   "Hayate",
+   "Kawase",
+   "Midori",
+   "Asagiri",
+   "Tsubame",
+   "Natsume",
+   "Hoshino"
+  ],
+  "SE": [
+   "Fjalar",
+   "Skarven",
+   "Nordkap",
+   "Isvind",
+   "Solvik",
+   "Ramsund"
+  ],
+  "UK": [
+   "Hartley",
+   "Wexmoor",
+   "Bramhall",
+   "Ashdene",
+   "Thornbury"
+  ],
+  "KR": [
+   "Haneul",
+   "Miraeju",
+   "Dalbit",
+   "Saebyeok",
+   "Namsan"
+  ]
+ },
+ "RIV_GEN": {
+  "FR": [
+   [
+    "Cour",
+    "Bel",
+    "Lor",
+    "Rou",
+    "Mar",
+    "Sain"
+   ],
+   [
+    "ville",
+    "mont",
+    "ière",
+    "ac",
+    "et",
+    "val"
+   ],
+   "France"
+  ],
+  "IT": [
+   [
+    "Vel",
+    "Mor",
+    "Cal",
+    "Ber",
+    "Fer",
+    "Sal"
+   ],
+   [
+    "ini",
+    "etti",
+    "ano",
+    "ari",
+    "one",
+    "ardi"
+   ],
+   "Italie"
+  ],
+  "DE": [
+   [
+    "Brand",
+    "Held",
+    "Rhein",
+    "Wolf",
+    "Stahl",
+    "Kron"
+   ],
+   [
+    "berg",
+    "mann",
+    "werk",
+    "stein",
+    "hof",
+    "feld"
+   ],
+   "Allemagne"
+  ],
+  "US": [
+   [
+    "Rock",
+    "Lone",
+    "Fair",
+    "Sun",
+    "Iron",
+    "Big"
+   ],
+   [
+    "field",
+    "ford",
+    "ton",
+    "wood",
+    "port",
+    "land"
+   ],
+   "États-Unis"
+  ],
+  "JP": [
+   [
+    "Aki",
+    "Ume",
+    "Fuji",
+    "Take",
+    "Sora",
+    "Kura"
+   ],
+   [
+    "moto",
+    "shima",
+    "kawa",
+    "mori",
+    "zawa",
+    "tani"
+   ],
+   "Japon"
+  ]
+ },
+ "ROMAN": [
+  "",
+  "",
+  "II",
+  "III",
+  "IV",
+  "V",
+  "VI",
+  "VII"
+ ],
+ "MK_CH": [
+  {
+   "k": "affiche",
+   "n": "Affiches et presse",
+   "from": 1900,
+   "c": 0.5,
+   "g": 1.6,
+   "eff": [
+    [
+     1900,
+     1
+    ],
+    [
+     1955,
+     0.75
+    ],
+    [
+     1997,
+     0.45
+    ],
+    [
+     2008,
+     0.3
+    ]
+   ],
+   "reach": [
+    0.5,
+    0.4,
+    0.3,
+    0.4,
+    0.3
+   ],
+   "d": "Affiches dans les rues, annonces dans les journaux et les revues."
+  },
+  {
+   "k": "radio",
+   "n": "Radio",
+   "from": 1925,
+   "c": 1.1,
+   "g": 2.4,
+   "eff": [
+    [
+     1925,
+     1
+    ],
+    [
+     1970,
+     0.85
+    ],
+    [
+     1997,
+     0.55
+    ],
+    [
+     2020,
+     0.4
+    ]
+   ],
+   "reach": [
+    0.6,
+    0.6,
+    0.2,
+    0.3,
+    0.4
+   ],
+   "d": "Messages publicitaires sur les ondes, en plein trajet ou à la maison."
+  },
+  {
+   "k": "tv",
+   "n": "Télévision",
+   "from": 1955,
+   "c": 2.2,
+   "g": 4,
+   "eff": [
+    [
+     1955,
+     1
+    ],
+    [
+     2008,
+     0.8
+    ],
+    [
+     2020,
+     0.55
+    ]
+   ],
+   "reach": [
+    0.8,
+    0.8,
+    0.5,
+    0.5,
+    0.5
+   ],
+   "d": "Spots à la télévision : le canal le plus puissant, et le plus cher."
+  },
+  {
+   "k": "web",
+   "n": "Internet",
+   "from": 1997,
+   "c": 1,
+   "g": 2.5,
+   "eff": [
+    [
+     1997,
+     0.7
+    ],
+    [
+     2008,
+     1
+    ],
+    [
+     2040,
+     1
+    ]
+   ],
+   "reach": [
+    0.5,
+    0.5,
+    0.7,
+    0.5,
+    0.6
+   ],
+   "d": "Site de la marque, bannières, essais en ligne et comparateurs."
+  },
+  {
+   "k": "social",
+   "n": "Réseaux sociaux",
+   "from": 2008,
+   "c": 1,
+   "g": 3,
+   "eff": [
+    [
+     2008,
+     0.8
+    ],
+    [
+     2015,
+     1
+    ],
+    [
+     2040,
+     1
+    ]
+   ],
+   "reach": [
+    0.7,
+    0.4,
+    0.8,
+    0.3,
+    0.4
+   ],
+   "d": "Vidéos, influenceurs et jeux concours auprès d'un public jeune."
+  }
+ ],
+ "MK_NET": [
+  1,
+  2,
+  3,
+  5,
+  8,
+  12,
+  20,
+  30,
+  50,
+  80,
+  120,
+  200,
+  300,
+  500,
+  800,
+  1200,
+  2000,
+  3000,
+  5000,
+  8000
+ ],
+ "MK_NETW": {
+  "Citadine": 1,
+  "Familiale": 0.8,
+  "Tout-terrain": 0.4,
+  "Sportive": 0.15,
+  "Grand tourisme": 0.1
+ },
+ "MK_SALONS": [
+  {
+   "id": "val",
+   "n": "Salon de l'Automobile de Valmont",
+   "q": 3,
+   "when": "octobre",
+   "from": 1900,
+   "k": 1,
+   "d": "Le grand rendez-vous annuel de la profession."
+  },
+  {
+   "id": "azu",
+   "n": "Concours d'élégance de Port-Azur",
+   "q": 1,
+   "when": "juin",
+   "from": 1920,
+   "k": 0.8,
+   "d": "Une vitrine pour les voitures de prestige."
+  },
+  {
+   "id": "rhe",
+   "n": "Foire internationale de Rhéno",
+   "q": 0,
+   "when": "mars",
+   "from": 1950,
+   "k": 1.2,
+   "d": "Une foire commerciale très fréquentée par les familles."
+  },
+  {
+   "id": "cyb",
+   "n": "Salon en ligne de Cybermont",
+   "q": 2,
+   "when": "septembre",
+   "from": 2020,
+   "k": 0.5,
+   "d": "Un salon entièrement virtuel : stand peu coûteux, public plus dispersé."
+  }
+ ],
+ "COMP_TYPES": {
+  "ville": {
+   "n": "Course de ville à ville",
+   "w": {
+    "v": 0.4,
+    "acc": 0.1,
+    "hand": 0.1,
+    "rel": 0.35,
+    "mix": 0.05
+   },
+   "dur": 1.5,
+   "L": 6,
+   "unit": "étape",
+   "vl": 4,
+   "pres": 0.7,
+   "prep": "Routes ouvertes, longues étapes : la mécanique doit tenir."
+  },
+  "gp": {
+   "n": "Grand Prix",
+   "w": {
+    "v": 0.35,
+    "acc": 0.25,
+    "hand": 0.3,
+    "rel": 0.1
+   },
+   "dur": 1,
+   "L": 10,
+   "unit": "tour",
+   "vl": 8,
+   "pres": 1,
+   "prep": "Circuit fermé : vitesse, reprises et tenue de route décident."
+  },
+  "endu": {
+   "n": "Épreuve de 24 heures",
+   "w": {
+    "v": 0.2,
+    "acc": 0.05,
+    "hand": 0.2,
+    "rel": 0.3,
+    "mix": 0.25
+   },
+   "dur": 1.8,
+   "L": 24,
+   "unit": "heure",
+   "vl": 6,
+   "pres": 1.1,
+   "prep": "Jour et nuit : fiabilité et consommation comptent autant que la vitesse."
+  },
+  "rallye": {
+   "n": "Rallye",
+   "w": {
+    "v": 0.05,
+    "acc": 0.15,
+    "hand": 0.3,
+    "rel": 0.2,
+    "off": 0.3
+   },
+   "dur": 1.3,
+   "L": 6,
+   "unit": "spéciale",
+   "vl": 4,
+   "pres": 0.8,
+   "prep": "Routes variées et chemins : tenue de route et franchissement."
+  },
+  "cote": {
+   "n": "Course de côte",
+   "w": {
+    "v": 0.05,
+    "acc": 0.45,
+    "hand": 0.4,
+    "rel": 0.05,
+    "off": 0.05
+   },
+   "dur": 0.4,
+   "L": 3,
+   "unit": "montée",
+   "vl": 3,
+   "pres": 0.45,
+   "prep": "Courte et sinueuse : accélération et tenue de route."
+  },
+  "tour": {
+   "n": "Championnat de tourisme",
+   "w": {
+    "v": 0.15,
+    "acc": 0.25,
+    "hand": 0.35,
+    "rel": 0.15,
+    "mix": 0.1
+   },
+   "dur": 1,
+   "L": 10,
+   "unit": "tour",
+   "vl": 7,
+   "pres": 0.6,
+   "prep": "Voitures proches de la série : tout se joue en piste."
+  }
+ },
+ "COMP_TPL": [
+  {
+   "t": "ville",
+   "from": 1900,
+   "to": 1912,
+   "m": 5,
+   "j": 14,
+   "fee": 0.25,
+   "pool": 2.5,
+   "names": [
+    "Course de la Plaine à la Mer",
+    "Course des Deux Capitales",
+    "Grande Course du Nord"
+   ]
+  },
+  {
+   "t": "ville",
+   "from": 1900,
+   "to": 1912,
+   "m": 9,
+   "j": 3,
+   "fee": 0.25,
+   "pool": 2.2,
+   "names": [
+    "Course des Trois Vallées",
+    "Course du Grand Fleuve",
+    "Course de l'Ouest"
+   ]
+  },
+  {
+   "t": "cote",
+   "from": 1900,
+   "to": 2100,
+   "m": 6,
+   "j": 22,
+   "fee": 0.12,
+   "pool": 1,
+   "names": [
+    "Course de côte du Mont-Verdon",
+    "Course de côte de la Roche-Haute",
+    "Course de côte du Col-Sauvage"
+   ]
+  },
+  {
+   "t": "gp",
+   "from": 1906,
+   "to": 2100,
+   "m": 7,
+   "j": 9,
+   "fee": 0.5,
+   "pool": 6,
+   "names": [
+    "Grand Prix de Montclair",
+    "Grand Prix de Sainte-Aurore",
+    "Grand Prix du Littoral",
+    "Grand Prix de Valcourt"
+   ]
+  },
+  {
+   "t": "gp",
+   "from": 1950,
+   "to": 2100,
+   "m": 10,
+   "j": 8,
+   "fee": 0.55,
+   "pool": 6.5,
+   "names": [
+    "Grand Prix des Nations Libres",
+    "Grand Prix d'Automne",
+    "Grand Prix de la Baie-Claire"
+   ]
+  },
+  {
+   "t": "endu",
+   "from": 1923,
+   "to": 2100,
+   "m": 6,
+   "j": 16,
+   "fee": 0.7,
+   "pool": 5,
+   "names": [
+    "Vingt-quatre Heures de Val-Sorel",
+    "Vingt-quatre Heures du Grand-Marais",
+    "Vingt-quatre Heures d'Hautecombe"
+   ]
+  },
+  {
+   "t": "rallye",
+   "from": 1950,
+   "to": 2100,
+   "m": 1,
+   "j": 20,
+   "fee": 0.4,
+   "pool": 3,
+   "names": [
+    "Rallye des Neiges du Nord",
+    "Rallye de la Montagne Blanche"
+   ]
+  },
+  {
+   "t": "rallye",
+   "from": 1970,
+   "to": 2100,
+   "m": 11,
+   "j": 5,
+   "fee": 0.45,
+   "pool": 3.4,
+   "names": [
+    "Rallye des Roches Rouges",
+    "Rallye des Mille Collines",
+    "Rallye du Désert Doré"
+   ]
+  },
+  {
+   "t": "tour",
+   "from": 1960,
+   "to": 2100,
+   "m": 4,
+   "j": 12,
+   "fee": 0.3,
+   "pool": 3,
+   "names": [
+    "Championnat de tourisme : manche de Brisac",
+    "Championnat de tourisme : manche de Lorcan"
+   ]
+  },
+  {
+   "t": "tour",
+   "from": 1960,
+   "to": 2100,
+   "m": 9,
+   "j": 27,
+   "fee": 0.3,
+   "pool": 3,
+   "names": [
+    "Championnat de tourisme : manche d'Aubenas-le-Haut",
+    "Championnat de tourisme : manche de Sorel-Marine"
+   ]
+  }
+ ],
+ "COMP_PREPS": [
+  [
+   "Sobre",
+   "Voiture de série, simplement contrôlée",
+   0,
+   0
+  ],
+  [
+   "Soignée",
+   "Réglages et pièces choisies",
+   0.6,
+   0.05
+  ],
+  [
+   "Usine",
+   "Mécanique reprise à l'atelier",
+   1.6,
+   0.1
+  ],
+  [
+   "Équipe officielle",
+   "Atelier de course complet",
+   3.2,
+   0.15
+  ]
+ ],
+ "COMP_MOIS": [
+  "janvier",
+  "février",
+  "mars",
+  "avril",
+  "mai",
+  "juin",
+  "juillet",
+  "août",
+  "septembre",
+  "octobre",
+  "novembre",
+  "décembre"
+ ],
+ "COMP_PAIX": [
+  [
+   1900,
+   40
+  ],
+  [
+   1930,
+   28
+  ],
+  [
+   1960,
+   16
+  ],
+  [
+   1990,
+   11
+  ],
+  [
+   2020,
+   9
+  ]
+ ],
+ "COMP_BRANDS": [
+  "Aubrac",
+  "Valmont",
+  "Carrel",
+  "Sorel",
+  "Delmas",
+  "Montclair",
+  "Gerval",
+  "Thorne",
+  "Brisac",
+  "Lorcan",
+  "Marchetti",
+  "Dorval",
+  "Kessler",
+  "Vauclair",
+  "Ravenne",
+  "Sandoval",
+  "Estrel",
+  "Hollis",
+  "Varenne",
+  "Corvane",
+  "Belmont-Roy",
+  "Fauvel",
+  "Orlane",
+  "Quintal"
+ ],
+ "COMP_NOMS": [
+  "Marchand",
+  "Delcourt",
+  "Vasseur",
+  "Hartmann",
+  "Lefèvre",
+  "Santoro",
+  "Berthier",
+  "Novak",
+  "Girard",
+  "Almeida",
+  "Roussel",
+  "Keller",
+  "Duval",
+  "Moretti",
+  "Lambert",
+  "Ferrand",
+  "Haas",
+  "Perrin",
+  "Castel",
+  "Ivanov",
+  "Bellamy",
+  "Okafor",
+  "Tanaka",
+  "Lindqvist",
+  "Garnier",
+  "Rossi"
+ ],
+ "COMP_PRENOMS": [
+  "A.",
+  "B.",
+  "C.",
+  "D.",
+  "É.",
+  "F.",
+  "G.",
+  "H.",
+  "J.",
+  "L.",
+  "M.",
+  "N.",
+  "P.",
+  "R.",
+  "S.",
+  "T.",
+  "V."
+ ],
+ "COMP_COLS": [
+  "#c0392b",
+  "#2e7d32",
+  "#1f5fa8",
+  "#e0a800",
+  "#6a3d9a",
+  "#00897b",
+  "#e67e22",
+  "#8d6e63",
+  "#d81b60",
+  "#455a64",
+  "#7cb342",
+  "#0097a7",
+  "#f06292",
+  "#5d4037"
+ ],
+ "COMP_SHARE": [
+  0.45,
+  0.25,
+  0.14,
+  0.08,
+  0.05,
+  0.03
+ ],
+ "COMP_WHY": [
+  "Casse mécanique",
+  "Surchauffe du moteur",
+  "Boîte de vitesses cassée",
+  "Sortie de route",
+  "Crevaisons à répétition",
+  "Embrayage grillé",
+  "Rupture de transmission",
+  "Panne d'allumage"
+ ],
+ "CTABS": [
+  [
+   "qg",
+   "Quartier général"
+  ],
+  [
+   "gamme",
+   "Ma gamme"
+  ],
+  [
+   "recherche",
+   "Recherche"
+  ],
+  [
+   "usine",
+   "Usine et banque"
+  ],
+  [
+   "marche",
+   "Marché"
+  ],
+  [
+   "marketing",
+   "Marketing"
+  ],
+  [
+   "competition",
+   "Compétition"
+  ],
+  [
+   "vente",
+   "Mise en vente"
+  ]
+ ],
+ "STEPS": [
+  [
+   "moteur",
+   "Moteur"
+  ],
+  [
+   "carrosserie",
+   "Carrosserie"
+  ],
+  [
+   "transmission",
+   "Transmission"
+  ],
+  [
+   "trains",
+   "Trains roulants"
+  ],
+  [
+   "habitacle",
+   "Habitacle"
+  ],
+  [
+   "essais",
+   "Essais"
+  ],
+  [
+   "vente",
+   "Mise en vente"
+  ]
+ ],
+ "STEP_CHK": {
+  "moteur": [
+   "Cliquetis",
+   "Auto-allumage",
+   "Vitesse de piston",
+   "Vitesse des segments d'arête",
+   "Tenue au couple",
+   "Lubrification",
+   "Affolement des soupapes",
+   "Résistance du moteur",
+   "Calculateur",
+   "Injecteurs",
+   "Ralenti"
+  ],
+  "carrosserie": [
+   "Implantation du moteur"
+  ],
+  "transmission": [
+   "Boîte et embrayage",
+   "Étagement",
+   "Motricité"
+  ],
+  "trains": [
+   "Freinage",
+   "Disques et jantes",
+   "Passages de roue",
+   "Garde au sol"
+  ],
+  "habitacle": [],
+  "essais": null
+ },
+ "STEP_BLOCK": [
+  "Implantation du moteur",
+  "Auto-allumage",
+  "Disques et jantes",
+  "Passages de roue"
+ ],
+ "STEP_HELP": {
+  "moteur": "Choisissez l'architecture, la cylindrée, l'alimentation et le réglage du moteur. Les pièces grisées ne sont pas encore inventées ou pas encore recherchées.",
+  "carrosserie": "Choisissez la silhouette, le style d'époque, les pare-chocs, les phares et les rétroviseurs, puis la structure et la peinture. La silhouette détermine les clientèles visées, le style suit la mode.",
+  "transmission": "Choisissez la boîte de vitesses et son étagement, puis concevez-la : acier et largeur des pignons, denture, synchroniseurs, embrayage. Elle doit encaisser le couple du moteur.",
+  "trains": "Réglez les suspensions, les roues, les pneus et les freins.",
+  "habitacle": "Choisissez le nombre de places, la finition, les équipements et la sécurité.",
+  "essais": "Faites rouler la voiture : accélération, vitesse maxi, consommation et liste des points à surveiller.",
+  "vente": "Donnez un nom à la voiture, fixez son prix et lancez son développement."
+ },
+ "ART": {
+  "citadine": "une citadine",
+  "compacte": "une compacte",
+  "berline": "une berline",
+  "break": "un break",
+  "coupe": "un coupé",
+  "roadster": "un roadster",
+  "suv": "un SUV",
+  "pickup": "un pick-up",
+  "supercar": "une supercar"
  }
 }
