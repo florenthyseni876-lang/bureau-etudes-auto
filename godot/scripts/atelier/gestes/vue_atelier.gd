@@ -296,8 +296,8 @@ func occupe() -> bool:
 
 
 func _couper_geste() -> void:
-	if _geste != null and _geste.continu and _geste.relache.is_valid():
-		_geste.relache.call()
+	if _geste != null and _geste.continu:
+		jeu.interactions.relacher(_geste)
 	_geste = null
 	_serie = {}
 	if jeu.interactions.bruitages:
@@ -313,7 +313,7 @@ func _avancer_geste(delta: float) -> void:
 	if jeu.interactions.bruitages:
 		jeu.interactions.bruitages.continu(_geste.son)
 	if _geste.continu:   # verser l'huile : tant que le bouton de la souris est tenu
-		_geste.action.call(delta)
+		jeu.interactions.agir_continu(_geste, delta)
 		return
 	_ecoule += delta
 	if _ecoule < _geste.maintien:
@@ -323,8 +323,7 @@ func _avancer_geste(delta: float) -> void:
 	if jeu.interactions.bruitages:
 		jeu.interactions.bruitages.continu("")
 		jeu.interactions.bruitages.jouer("fait")
-	fait.action.call()
-	jeu.interactions.action_faite.emit(fait)
+	jeu.interactions.agir(fait)
 	if not _serie.is_empty():
 		_serie.n += 1
 		_geste = _suivante(_serie.famille, _serie.lab) if int(_serie.n) < MAX_SERIE else null

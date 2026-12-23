@@ -23,6 +23,7 @@ var _pile: Array[Control] = []
 var _en_pause := false          ## pause demandée par un panneau ouvert (Panneau.pause_jeu)
 var _pause_avant := false
 var menu_ouvert := false        ## menu Échap : à deux, le monde continue dessous
+var detournees: Variant = null   ## liste : les notifications s'y ajoutent au lieu de s'afficher (geste fait pour l'autre joueur)
 var _souris_avant := Input.MOUSE_MODE_VISIBLE
 
 
@@ -60,6 +61,9 @@ func _notification(quoi: int) -> void:
 # ═══════════ Notifications ═══════════
 
 func notifier(texte: String, genre: String = "info") -> void:
+	if detournees is Array:
+		(detournees as Array).append([texte, genre])
+		return
 	var p := PanelContainer.new()
 	var sb := style_panneau(0.9)
 	sb.border_color = {"bien": Color(0.4, 0.85, 0.45), "attention": Color(0.95, 0.6, 0.2)}.get(genre, Color(0.5, 0.7, 0.95))

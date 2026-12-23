@@ -24,13 +24,16 @@ var _suivi := 0.0
 var _en_maj := false
 var _son: SonEssaiBE
 var _vue: VueMoteurBE
+var _cycle: CycleBE
+var _cycle_boutons: Array[Button] = []
+var _cycle_texte: Label
 var _tour := 0.0                  ## angle affiché du vilebrequin, ralenti pour rester lisible
 
 
 static func ouvrir(p_car: Carriere, projet: EntrepriseBE = null) -> EcranBanc:
 	var p := EcranBanc.new()
-	p._preparer(p_car, "Banc d'essai", [["Banc", p._page_banc], ["Résistance", p._page_resistance], ["Durée de vie et entretien", p._page_vie]], projet)
-	p.banc = BancBE.new(p.e.S.duplicate(true))
+	p._preparer(p_car, "Banc d'essai", [["Banc", p._page_banc], ["Quatre temps", p._page_cycle], ["Résistance", p._page_resistance], ["Durée de vie et entretien", p._page_vie]], projet)
+	p.banc = BancBE.new(p.e.S.duplicate(true), p.e.usure)
 	var E := p.banc.E
 	p._lbl_sous_titre.text = "%s · %s l · %s ch à %s tr/min · %s Nm à %s tr/min" % [E.c.full, p.n(E.L, 1), p.n(E.peakP), p.n(E.peakPrpm), p.n(E.peakT), p.n(E.peakTrpm)]
 	p._lbl_sous_titre.visible = true
@@ -41,7 +44,7 @@ static func ouvrir(p_car: Carriere, projet: EntrepriseBE = null) -> EcranBanc:
 	p._son = SonEssaiBE.new(p.banc.E)
 	p.add_child(p._son)
 	Interface.ouvrir(p)
-	for i in 3:
+	for i in 4:
 		p.remplir(i)
 	p._afficher()
 	return p
@@ -69,6 +72,8 @@ func _process(delta: float) -> void:
 			_vue.modele.poser(_tour)
 		if not banc.T.is_empty():
 			_vue.modele.chauffer(banc.T, _vue.thermique, [] if banc.casse.is_empty() else OutilsBE.t("FAILS", banc.casse.k).part)
+	if _cycle and _cycle.is_visible_in_tree():
+		_afficher_cycle()
 	_suivi -= delta
 	if _compteur:
 		_compteur.queue_redraw()
@@ -102,7 +107,8 @@ func _casse() -> void:
 	var f := OutilsBE.t("FAILS", banc.casse.k)
 	if OutilsBE.vrai(f, "inner"):
 		_vue.ecorcher(true)
-	annoncer_casse(banc.casse.k, "au banc, à %s tr/min" % n(banc.casse.rpm, -1), banc.E.rebuild, banc.reconstruire)
+	annoncer_casse(banc.casse.k, ("pendant l'essai, à %s km/h et %s tr/min" % [n(banc.casse.v), n(banc.casse.rpm, -1)]) if banc.casse.has("v") else "au banc, à %s tr/min" % n(banc.casse.rpm, -1),
+		EssaisBE.prix_casse(banc.casse.k, banc.E, e.vehicule), banc.reconstruire)
 
 
 ## Ce qui a cassé, pourquoi, comment l'éviter ; `refaire` remet le prototype en état.
@@ -279,6 +285,35 @@ func _dessiner() -> void:
 	_compteur.draw_line(c - v * 14.0, c + v * (r - 14.0), Color(1.0, 0.55, 0.2), 4.0, true)
 	_compteur.draw_circle(c, 9.0, Color(0.25, 0.26, 0.3))
 	_compteur.draw_string(police, c + Vector2(-60, r * 0.62), "%s tr/min" % n(x, -1), HORIZONTAL_ALIGNMENT_CENTER, 120, 17, Color.WHITE)
+
+
+## Un cylindre au ralenti, temps par temps, au régime et à la charge du banc.
+func _page_cycle(o: Container) -> void:
+	_cycle = CycleBE.new()
+	_cycle.banc = banc
+	_cycle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	o.add_child(_cycle)
+	_cycle_boutons.clear()
+	var h := boutons_ligne(o, [])
+	if banc.E.rot <= 0.0:
+		for i in 4:
+			var b := _bouton(CycleBE.TEMPS[i], _cycle.aller.bind(i))
+			b.toggle_mode = true
+			h.add_child(b)
+			_cycle_boutons.append(b)
+	var pause := _bouton("Pause", func() -> void: _cycle.lecture = not _cycle.lecture)
+	h.add_child(pause)
+	_cycle_boutons.append(pause)
+	_cycle_texte = note(o, "", Color.WHITE)
+	_cycle_texte.custom_minimum_size.y = 46.0
+
+
+func _afficher_cycle() -> void:
+	var ph := _cycle.temps()
+	for i in _cycle_boutons.size() - 1:
+		_cycle_boutons[i].set_pressed_no_signal(i == ph)
+	_cycle_boutons[-1].text = "Pause" if _cycle.lecture else "Lecture"
+	_cycle_texte.text = CycleBE.description(banc.E, ph)
 
 
 func _page_resistance(o: Container) -> void:

@@ -368,6 +368,8 @@ func _reputation(d: float) -> void:
 # ═══════════ Le temps qui passe ═══════════
 
 func _process(_delta: float) -> void:
+	if Partie.invite:
+		return          # chez un ami : c'est sa carrière qui vit
 	var m := int(jeu.atelier.t_abs())
 	if m != _minute:
 		_minute = m

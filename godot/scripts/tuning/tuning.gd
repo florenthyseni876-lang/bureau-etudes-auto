@@ -268,7 +268,7 @@ func panne() -> Dictionary:
 
 func _process(_delta: float) -> void:
 	var v := jeu.voiture
-	if jeu.mode != "volant" or jeu.voiture_conduite != v or not carriere.essai.is_empty():
+	if Partie.invite or jeu.mode != "volant" or jeu.voiture_conduite != v or not carriere.essai.is_empty():
 		_derniere = Vector3.INF
 		return
 	var p := v.global_position
