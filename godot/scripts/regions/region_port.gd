@@ -77,7 +77,7 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	for e in _rues:
 		m.surface(e)
 		await regions.tranche()
-		dec.lampadaires_troncon(e, 28.0)
+		dec.lampadaires_troncon(e, 18.0)
 	for id: String in ["pt_q1", "pt_q2", "pt_d3", "pt_k3"]:
 		m.placette(regions.reseau.noeuds[id])
 	await regions.tranche()

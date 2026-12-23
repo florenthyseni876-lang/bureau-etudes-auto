@@ -23,6 +23,7 @@ static var instance: Regions
 var reseau: Reseau
 var unites: Array[Dictionary] = []
 var regions: Array[Dictionary] = []
+var _horizon: MeshInstance3D
 var rotors: Array = []           ## pièces qui tournent sur leur axe z : [Node3D, rad/s] (éoliennes, moulin)
 var sols: Array = []             ## surfaces en relief des régions : [Rect2, hauteur (m)]
 var tranche_max_ms := 0.0
@@ -43,6 +44,9 @@ func _ready() -> void:
 	RegionValcombe.enregistrer(self)
 	RegionMontagne.enregistrer(self)
 	EquipementsAutoroute.enregistrer(self)
+	Campagne.enregistrer(self)
+	_horizon = Campagne.horizon()
+	add_child(_horizon)
 	_mer_lointaine()
 	_portes()
 
@@ -121,6 +125,8 @@ func _construire_morceau(u: Dictionary, e: Dictionary, s0: float, s1: float) -> 
 	await tranche()
 	dec.arbres_bord(e, s0, s1, reseau)
 	await tranche()
+	await Campagne.abords(e, s0, s1, m, dec, r, self)
+	await tranche()
 	m.terminer(r, VUE)
 	await tranche()
 	await dec.terminer()
@@ -136,7 +142,7 @@ func _construire_echangeur(u: Dictionary, h: Dictionary) -> void:
 	m.giratoire_ilot(h)
 	await tranche()
 	var dec := DecorRegion.new(r, hash(u.id))
-	dec.ilot(h)
+	Campagne.rond_point(h, dec)
 	dec.lampadaires_giratoire(h)
 	await tranche()
 	m.terminer(r, VUE)
@@ -175,6 +181,7 @@ func _process(delta: float) -> void:
 	# hors de la ville, on voit plus loin (montagnes, mer) : le brouillard cache la coupure
 	if cam is CameraJeu:
 		cam.far = VUE_VILLE if maxf(absf(p.x), absf(p.y)) < 330.0 else VUE_CAMPAGNE
+	_suivre_horizon(cam)
 	_regler_garages(cam.global_position)
 	for r: Array in rotors:
 		(r[0] as Node3D).rotation.z += float(r[1]) * delta
@@ -277,6 +284,18 @@ func _mer_lointaine() -> void:
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+
+
+## Les collines suivent la caméra, juste avant sa limite de vue, à la couleur du brouillard ; invisibles en ville.
+func _suivre_horizon(cam: Camera3D) -> void:
+	_horizon.visible = cam.far > 700.0
+	if not _horizon.visible:
+		return
+	var r := cam.far * 0.93
+	_horizon.global_position = Vector3(cam.global_position.x, minf(0.0, cam.global_position.y - 2.0), cam.global_position.z)
+	_horizon.scale = Vector3(r, r, r)
+	var env := (get_parent() as Jeu).ciel.environnement
+	(_horizon.material_override as ShaderMaterial).set_shader_parameter("teinte", env.fog_light_color.lerp(Color(0.435, 0.5, 0.565), 0.25 * (1.0 - Partie.nuit)) * lerpf(1.0, 0.35, Partie.nuit))
 
 
 ## Garages des régions : lumière du jour et ombres (ceux de la ville sont réglés par Ville).

@@ -110,9 +110,12 @@ func _hall(murs: Node3D) -> void:
 	verre.roughness = 0.04
 	verre.metallic = 0.4
 	# sol carrelé clair, fond et côtés pleins, façade entièrement vitrée avec meneaux
-	Outils3D.boite(self, Vector3(x1 - x0, 0.06, z1 - z0), _l(cx, cz, 0.03), M(Color(0.86, 0.86, 0.84), 0.25)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Outils3D.boite(self, Vector3(x1 - x0, 0.06, z1 - z0), _l(cx, cz, 0.03), M(Color(0.86, 0.86, 0.84), 0.25, 0.0, 0.1)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	Outils3D.boite(self, Vector3(x1 - x0, hh, 0.3), _l(cx, z1, hh * 0.5), blanc)
 	Outils3D.boite(self, Vector3(0.3, hh, z1 - z0), _l(x0, cz, hh * 0.5), blanc)
+	# fond du hall un peu lumineux : la vitrine reste éclairée la nuit, même vue de loin
+	Outils3D.boite(self, Vector3(x1 - x0 - 0.3, hh - 0.6, 0.02), _l(cx, z1 - 0.17, hh * 0.5), M(Color(1.0, 0.95, 0.86), 0.7, 0.0, 0.22))
+	Outils3D.boite(self, Vector3(0.02, hh - 0.6, z1 - z0 - 0.3), _l(x0 + 0.17, cz, hh * 0.5), M(Color(1.0, 0.95, 0.86), 0.7, 0.0, 0.22))
 	Outils3D.mur(murs, Vector3(x1 - x0, hh, 0.3), _l(cx, z1, hh * 0.5))
 	Outils3D.mur(murs, Vector3(0.3, hh, z1 - z0), _l(x0, cz, hh * 0.5))
 	var porte: Vector2 = plan.porte
@@ -154,8 +157,8 @@ func _hall(murs: Node3D) -> void:
 		_voiture(px, cz + 0.6, 0.12, 0.6 - 0.6 * i, Monde.couleur(couleurs[i]), murs)
 	var l := OmniLight3D.new()
 	l.position = _l(cx, cz, hh - 0.8)
-	l.omni_range = 14.0
-	l.light_energy = 1.4
+	l.omni_range = 19.0
+	l.light_energy = 3.2
 	l.distance_fade_enabled = true
 	l.distance_fade_begin = 120.0
 	l.distance_fade_length = 20.0

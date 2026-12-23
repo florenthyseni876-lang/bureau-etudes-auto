@@ -12,13 +12,19 @@ var _rng := RandomNumberGenerator.new()
 var _troncs: Array = []
 var _masses: Array = []
 var _cones: Array = []
+var _buttes: Array = []
 var _garees: Array = []
+var _seuils: Array = []
+var _appliques: Array = []       ## lampes de porche
 var _tetes: Array = []           ## têtes lumineuses des lampadaires (MultiMesh émissif)
 var _mats: Array = []
+var carre := CARRE              ## côté des carrés de regroupement, et leur origine
+var origine := Vector2.ZERO
 var portee_arbres := 300.0       ## distance de vue des feuillages et des sapins
 var portee_fixe := 300.0         ## distance de vue des petits objets fixes
 
 static var materiau_halo: ShaderMaterial
+static var materiau_seuil: ShaderMaterial
 static var materiau_garees: ShaderMaterial
 static var materiau_roues: StandardMaterial3D
 static var materiau_feuillage: StandardMaterial3D
@@ -65,6 +71,8 @@ func terminer() -> void:
 	for st: Array in batiments.a_poser():
 		batiments.poser(racine, st)
 		await regions.tranche()
+	if not _masses.is_empty():
+		await par_carres(null, _masses, mat_feuillage(), portee_arbres, true)
 	if not _troncs.is_empty():
 		var tronc := CylinderMesh.new()
 		tronc.top_radius = 0.15
@@ -72,8 +80,6 @@ func terminer() -> void:
 		tronc.height = 2.6
 		tronc.radial_segments = 7
 		await par_carres(tronc, _troncs, Outils3D.materiau(Color(0.33, 0.24, 0.16), 0.95), portee_arbres * 0.8, true)
-		if not _masses.is_empty():
-			await par_carres(null, _masses, mat_feuillage(), portee_arbres, true)
 		if not _cones.is_empty():
 			var cone := CylinderMesh.new()
 			cone.top_radius = 0.05
@@ -83,6 +89,23 @@ func terminer() -> void:
 			await par_carres(cone, _cones, Outils3D.materiau(Color(0.17, 0.4, 0.2), 0.95), portee_arbres, true)
 	if not _garees.is_empty():
 		await _poser_garees()
+	if not _buttes.is_empty():
+		var dome := SphereMesh.new()
+		dome.radius = 1.0
+		dome.height = 1.0
+		dome.is_hemisphere = true
+		dome.radial_segments = 24
+		dome.rings = 6
+		await par_carres(dome, _buttes, Outils3D.materiau(Color("86ab55"), 0.97), portee_arbres, true)
+	if not _appliques.is_empty():
+		var globe := BoxMesh.new()
+		globe.size = Vector3(0.45, 0.1, 1.0)
+		var ampoule: Material = (regions.get_parent() as Jeu).ville.mobilier.materiau_ampoule
+		await par_carres(globe, _appliques, ampoule, 200.0, false)
+		var disque := PlaneMesh.new()
+		disque.size = Vector2.ONE
+		_mat_halo()
+		await par_carres(disque, _seuils, materiau_seuil, 0.0, false)
 	if not _tetes.is_empty():
 		# la réserve de lumières du mobilier urbain suit aussi ces lampadaires (les plus proches de la caméra éclairent)
 		var mobilier: Mobilier = (regions.get_parent() as Jeu).ville.mobilier
@@ -108,7 +131,7 @@ func terminer() -> void:
 	var carres := {}
 	for n: Node in fixe.get_children():
 		var p := (n as Node3D).position
-		var cle := Vector2i(floori(p.x / CARRE), floori(p.z / CARRE))
+		var cle := Vector2i(floori((p.x - origine.x) / carre), floori((p.z - origine.y) / carre))
 		if not carres.has(cle):
 			carres[cle] = Node3D.new()
 			racine.add_child(carres[cle])
@@ -136,11 +159,21 @@ static func _mat_halo() -> ShaderMaterial:
 	if materiau_halo == null:
 		materiau_halo = ShaderMaterial.new()
 		materiau_halo.shader = preload("res://scripts/regions/halo.gdshader")
+		materiau_seuil = ShaderMaterial.new()
+		materiau_seuil.shader = materiau_halo.shader
+		materiau_seuil.set_shader_parameter("debut", -100.0)   # toujours là : aucune vraie lumière ne le remplace
 	return materiau_halo
 
 
 static func regler_nuit(n: float) -> void:
-	_mat_halo().set_shader_parameter("nuit", clampf((n - 0.15) / 0.6, 0.0, 1.0))
+	for m: ShaderMaterial in [_mat_halo(), materiau_seuil]:
+		m.set_shader_parameter("nuit", clampf((n - 0.15) / 0.6, 0.0, 1.0))
+
+
+## Lampe de porche à côté d'une porte : globe lumineux la nuit et rond de lumière sur le seuil (pas de vraie lumière).
+func applique(p: Vector3, vers: Vector3) -> void:
+	_appliques.append(Transform3D(Basis().scaled(Vector3(0.35, 2.2, 0.22)), p + vers * 0.12 + Vector3(0, 2.15, 0)))
+	_seuils.append(Transform3D(Basis().scaled(Vector3(9.0, 1, 9.0)), p + vers * 1.6 + Vector3(0, 0.07, 0)))
 
 
 ## Voiture garée (silhouette de la circulation : deux modèles par carré, une couleur par voiture), solide.
@@ -220,7 +253,7 @@ func par_carres(maillage: Mesh, objets: Array, mat: Material, portee: float, omb
 	var carres := {}
 	for o: Variant in objets:
 		var t: Transform3D = o[0] if o is Array else o
-		var cle := Vector2i(floori(t.origin.x / CARRE), floori(t.origin.z / CARRE))
+		var cle := Vector2i(floori((t.origin.x - origine.x) / carre), floori((t.origin.z - origine.y) / carre))
 		if not carres.has(cle):
 			carres[cle] = [[], []]
 		carres[cle][0].append(t)
@@ -257,6 +290,31 @@ func arbre(x: float, z: float, s: float = 1.0, conifere: bool = false, avec_coll
 		_masses.append([Transform3D(b, p + Vector3(cos(a) * rd, h, sin(a) * rd)), vert.lerp(VERTS[_rng.randi() % VERTS.size()], 0.35) * _rng.randf_range(0.82, 1.08)])
 
 
+## Buisson de haie : touffe basse dans le lot des feuillages.
+func buisson(x: float, z: float, r: float, h: float) -> void:
+	_masses.append([Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(r, h, r)), Vector3(x, h * 0.55, z)), VERTS[_rng.randi() % VERTS.size()] * _rng.randf_range(0.75, 1.0)])
+
+
+func fleur(p: Vector2, y: float, col: Color) -> void:
+	_masses.append([Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(0.6, 0.36, 0.6)), Vector3(p.x, y + 0.12, p.y)), col])
+
+
+func rocher(p: Vector3, taille: Vector3) -> void:
+	_masses.append([Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(taille), p), Color("8a8478")])
+
+
+## Butte herbeuse d'un pré : demi-ellipsoïde ; un cylindre bas arrête les voitures là où elle dépasse.
+func butte(p: Vector2, r: float, h: float) -> void:
+	_buttes.append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(r, h, r * _rng.randf_range(0.85, 1.05))), Vector3(p.x, 0, p.y)))
+	var f := CollisionShape3D.new()
+	var cy := CylinderShape3D.new()
+	cy.radius = r * 0.8 * sqrt(maxf(0.05, 1.0 - pow(0.8 / h, 2.0)))
+	cy.height = 2.4
+	f.shape = cy
+	f.position = Vector3(p.x, 1.2, p.y)
+	corps.add_child(f)
+
+
 ## Sapin posé à la hauteur y (flancs de montagne) ; solide seulement là où l'on peut rouler.
 func sapin(x: float, y: float, z: float, s: float, solide: bool) -> void:
 	_troncs.append(Transform3D(Basis().scaled(Vector3(s * 0.9, s, s * 0.9)), Vector3(x, y + 1.3 * s, z)))
@@ -279,7 +337,7 @@ func arbres_bord(e: Dictionary, s0: float, s1: float, reseau: Reseau) -> void:
 		if absf(q.x) < 340.0 and absf(q.y) < 340.0:
 			continue
 		var reserve := false
-		for r in EquipementsAutoroute.RESERVES:
+		for r in Campagne._reserves:
 			reserve = reserve or r.has_point(q)
 		if reserve:
 			continue

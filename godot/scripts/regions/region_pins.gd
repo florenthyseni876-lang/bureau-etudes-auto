@@ -75,7 +75,7 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	var dec := DecorRegion.new(racine, 7002)
 	for e in _rues:
 		m.surface(e)
-		dec.lampadaires_troncon(e, 28.0)
+		dec.lampadaires_troncon(e, 16.0)
 		await regions.tranche()
 	for id: String in regions.reseau.noeuds:
 		var n: Dictionary = regions.reseau.noeuds[id]
@@ -178,6 +178,10 @@ static func _maison(dec: DecorRegion, rng: RandomNumberGenerator, regions: Regio
 		"teinte": Monde.couleur(teintes[rng.randi() % teintes.size()]), "toit": "pans", "teinte_toit": Monde.couleur([0xd07a5a, 0xb8705a, 0x8a8a90][rng.randi() % 3]),
 		"couleur_porte": Monde.couleur([0x6a4a34, 0x2a4a6a, 0x7a2a2a, 0x3a5a4a][rng.randi() % 4])})
 	dec.collision(Vector3(x, 3.0, z), Vector3(w, 6.0, d))
+	if rng.randf() < 0.6:
+		var fa := Batiments._normale(devant)
+		var pf := Vector3(x, 0, z) + fa * ((d if absf(fa.z) > 0.5 else w) * 0.5)
+		dec.applique(pf + Vector3(fa.z, 0, -fa.x) * 0.95, fa)
 	places.append(r)
 	var f := Batiments._normale(devant)
 	_jardin(dec, rng, x, z, w if absf(f.z) > 0.5 else d, d if absf(f.z) > 0.5 else w, f)

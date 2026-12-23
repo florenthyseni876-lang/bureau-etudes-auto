@@ -56,7 +56,7 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	for e in _routes:
 		m.surface(e)
 		if e.classe != "chemin":
-			dec.lampadaires_troncon(e, 60.0)
+			dec.lampadaires_troncon(e, 18.0 if e.classe == "rue" else 50.0)
 		await regions.tranche()
 	for id: String in ["va_e", "va_c", "va_w", "va_t1", "va_t2"]:
 		m.placette(regions.reseau.noeuds[id])
@@ -341,13 +341,17 @@ static func _vaches(m: RouteMaillage, dec: DecorRegion, rng: RandomNumberGenerat
 			var robe := Color("f2f0ea") if rng.randf() < 0.5 else Color("8a5a3a")
 			if _route_proche(regions, p.x, p.y, 4.0) or _lieu_proche(p.x, p.y, 6.0):
 				continue
-			var f := Vector2(sin(a), cos(a))
-			var g := Vector2(f.y, -f.x)
-			m.poutre(p - f * 0.85, p + f * 0.85, 0.65, 1.38, 0.72, robe)
-			m.poutre(p - f * 0.25, p + f * 0.4, 0.8, 1.4, 0.76, Color("2a2a2a"))
-			m.poutre(p + f * 0.85, p + f * 1.2, 1.0, 1.5, 0.3, robe)
-			m.poutre(p + f * 1.15, p + f * 1.65, 1.1, 1.52, 0.38, robe.darkened(0.12))
-			for lx: float in [-0.26, 0.26]:
-				for lz: float in [-0.68, 0.68]:
-					m.poteau(p + f * lz + g * lx, 0.68, 0.15, robe.darkened(0.1))
-			dec.collision(Vector3(p.x, 0.7, p.y), Vector3(1.4, 1.4, 1.4))
+			vache(m, dec, p, a, robe)
+
+
+static func vache(m: RouteMaillage, dec: DecorRegion, p: Vector2, a: float, robe: Color) -> void:
+	var f := Vector2(sin(a), cos(a))
+	var g := Vector2(f.y, -f.x)
+	m.poutre(p - f * 0.85, p + f * 0.85, 0.65, 1.38, 0.72, robe)
+	m.poutre(p - f * 0.25, p + f * 0.4, 0.8, 1.4, 0.76, Color("2a2a2a"))
+	m.poutre(p + f * 0.85, p + f * 1.2, 1.0, 1.5, 0.3, robe)
+	m.poutre(p + f * 1.15, p + f * 1.65, 1.1, 1.52, 0.38, robe.darkened(0.12))
+	for lx: float in [-0.26, 0.26]:
+		for lz: float in [-0.68, 0.68]:
+			m.poteau(p + f * lz + g * lx, 0.68, 0.15, robe.darkened(0.1))
+	dec.collision(Vector3(p.x, 0.7, p.y), Vector3(1.4, 1.4, 1.4))

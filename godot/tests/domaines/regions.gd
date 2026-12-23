@@ -364,7 +364,7 @@ func _test_valcombe() -> Array:
 	var c := reg.find_child("Concession_concess_val", true, false) as Concession
 	if c == null or c.places_occasions.size() < 5:
 		erreurs.append("Occasions de Valcombe absentes")
-	var champs := reg.find_child("Champs", true, false) as MeshInstance3D
+	var champs := reg.get_node_or_null("reg-campagne/Champs") as MeshInstance3D
 	var surface: int = (champs.mesh as ArrayMesh).surface_get_array_len(0) / 6 if champs else 0
 	if surface < 8:
 		erreurs.append("%d champs" % surface)
