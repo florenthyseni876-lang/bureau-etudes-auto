@@ -139,10 +139,10 @@ static func point(a: Atelier, o: Dictionary, kind: String) -> Panneau:
 		commandes.append(["Fermer le capot" if int(o.st.capot) else "Ouvrir le capot", func() -> void: _agir(p, func() -> String: return a.basculer_capot(o), rouvrir)])
 	if kind == "av" or kind == "ar" or kind == "dessous":
 		var pt := a.pont_de(a.voiture_de(o))
-		commandes.append(["Baisser le pont" if pt and pt.hauteur > 0.01 else "Lever le pont", func() -> void: _agir(p, func() -> String: return a.basculer_pont(o), rouvrir)])
+		commandes.append([a.mots(o, "Baisser le pont" if pt and pt.hauteur > 0.01 else "Lever le pont"), func() -> void: _agir(p, func() -> String: return a.mots(o, a.basculer_pont(o)), rouvrir)])
 	if kind == "av" or kind == "ar":
 		commandes.append(["%s les roues %s" % ["Reposer" if int(o.st[kind]) else "Déposer", "avant" if kind == "av" else "arrière"],
-			func() -> void: _agir(p, func() -> String: return a.basculer_roues(o, kind), rouvrir)])
+			func() -> void: _agir(p, func() -> String: return a.mots(o, a.basculer_roues(o, kind)), rouvrir)])
 	if kind == "cabine":
 		commandes.append(["Valise de diagnostic", func() -> void: _agir(p, func() -> String: return a.lire_valise(o), rouvrir)])
 		commandes.append(["Travail automatique", func() -> void: _rafraichir(p, func() -> void: auto(a, o))])
@@ -152,7 +152,7 @@ static func point(a: Atelier, o: Dictionary, kind: String) -> Panneau:
 					rouvrir.call())])
 		else:
 			commandes.append(["Rendre la voiture", func() -> void: _rafraichir(p, func() -> void: rendre(a, o))])
-	p.carte(c, "État de la voiture", etat, [], commandes)
+	p.carte(c, "État de la voiture", a.mots(o, etat), [], commandes)
 	if kind == "cabine":
 		if o.get("symp") is Dictionary:
 			p.texte(c, "[color=#9aa0a8]Essai sur route : une fois la voiture entièrement remontée, prenez le volant (%s) et roulez : accélérez, freinez franchement, prenez un virage, roulez assez longtemps pour que le moteur chauffe.%s[/color]" % [
@@ -186,7 +186,7 @@ static func _carte_piece(a: Atelier, p: Panneau, c: Container, o: Dictionary, q:
 		tags.append("démonté")
 		var neuf := a.inventaire.trouver("neuve", id) >= 0
 		var dispo := a.inventaire.trouver_a_monter(o, id, a.ordres) >= 0
-		boutons.append(["Monter la pièce neuve" if neuf or not dispo else "Monter la pièce d'occasion", func() -> void: _agir(p, func() -> String: return a.monter(o, id), rouvrir), dispo])
+		boutons.append(["Monter la pièce neuve" if neuf or not dispo else "Monter la pièce d'occasion", func() -> void: _agir(p, func() -> String: return a.mots(o, a.monter(o, id)), rouvrir), dispo])
 		boutons.append(["Remettre l'ancienne", func() -> void: _agir(p, func() -> String: return a.remettre_ancienne(o, id), rouvrir)])
 		if not dispo:
 			info.append("Pièce neuve nécessaire (étagère ou magasin)%s." % (", ou une pièce d'occasion en bon état" if ReglesAtelier.REEMPLOI.has(id) else ""))
@@ -211,7 +211,7 @@ static func _carte_piece(a: Atelier, p: Panneau, c: Container, o: Dictionary, q:
 	if id == "huile" and mdl != "" and not o.done.has(id):
 		info.append("Capacité du moteur : %s l (%s)." % [PiecesAuto._fm(PiecesAuto.huile_l(mdl)), Catalogues.voiture(mdl).get("eng", {}).get("visc", "")])
 	var accent := VERT if o.done.has(id) else (ORANGE if (o.ordre as Array).has(id) else Color(0, 0, 0, 0))
-	p.carte(c, PiecesAuto.nom(mdl, id) + (" · " + ", ".join(tags) if not tags.is_empty() else ""), "\n".join(info), [], boutons, accent)
+	p.carte(c, PiecesAuto.nom(mdl, id) + (" · " + ", ".join(tags) if not tags.is_empty() else ""), a.mots(o, "\n".join(info)), [], boutons, accent)
 
 
 # ═══════════ Rendre la voiture (js/41 rendreUI) ═══════════
@@ -614,6 +614,7 @@ static func _fiche_ordres(a: Atelier) -> String:
 		etapes.append(["Terminer (habitacle)" if Atelier.a_moi(proche) else "Rendre la voiture (panneau de la voiture : liquide)" if proche.has("noir") else "Rendre la voiture (cour, comptoir)", false])
 		var courante := true
 		for et: Array in etapes:
+			et[0] = a.mots(proche, et[0])
 			if et[1]:
 				lignes.append("[color=#7fe08a]✓[/color] [color=#9aa0a8]%s[/color]" % et[0])
 			elif courante:
@@ -623,7 +624,7 @@ static func _fiche_ordres(a: Atelier) -> String:
 				lignes.append("[color=#c8ccd2]○ %s[/color]" % et[0])
 		var pt := a.pont_de(a.voiture_de(proche))
 		if pt and pt.en_mouvement():
-			lignes.append("[i]Pont en mouvement…[/i]")
+			lignes.append(a.mots(proche, "[i]Pont en mouvement…[/i]"))
 		var gv: GestesTravail = a.gestes_de(proche)
 		if gv is GestesVidange and (gv as GestesVidange).e.bac == "main":
 			lignes.append("[color=#8fb8ff]En main : bac de vidange[/color]")

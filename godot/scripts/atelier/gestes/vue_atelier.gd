@@ -262,7 +262,7 @@ func _suivante(fam: String, lab: String) -> Interactif:
 
 ## Lignes du menu : [{lab, possible, raison, serie, n}].
 func entrees(it: Interactif) -> Array:
-	var r := it.pourquoi_pas()
+	var r := jeu.interactions.raison_dite(it)
 	var l := [{"lab": it.texte(), "possible": r == "", "raison": r, "serie": false, "n": 1}]
 	var fam := famille(it.nom)
 	var lab := _sans_numero(it.texte())
@@ -500,7 +500,7 @@ func _maj_etiquette() -> void:
 	_etiquette.visible = it != null and _menu == null
 	if it == null:
 		return
-	var r := it.pourquoi_pas()
+	var r := jeu.interactions.raison_dite(it)
 	var outil := OutilsGeste.pour(it, voiture.modele_id)
 	_etiquette.text = "[b]%s[/b]" % it.texte() + ("\n[color=#fbb83f]%s[/color]" % outil if outil != "" else "") + ("\n[color=#a8acb4]%s[/color]" % r if r != "" else "")
 	_etiquette.reset_size()

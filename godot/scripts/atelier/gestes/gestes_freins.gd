@@ -776,7 +776,7 @@ func _interactions_roue(i: int) -> void:
 			if r.begins_with("Déposez"):
 				r = ""   # la machine prend les roues une à une
 			if r == "" and not _neuve_dispo("pneus"):
-				return ou_trouver("Il vous faut des pneus neufs : prenez-les à l'étagère ou commandez-les.")
+				return "Il vous faut des pneus neufs : prenez-les à l'étagère ou commandez-les."
 			return r,
 		0.35, "vis")
 
@@ -811,7 +811,7 @@ func _interactions_liaison(id: String, i: int) -> void:
 				if not ordre.rem.has(id):
 					return "Déposez d'abord la pièce de l'autre côté."
 				if not _neuve_dispo(id):
-					return ou_trouver("Il vous faut la pièce neuve : prenez-la à l'étagère ou commandez-la.")
+					return "Il vous faut la pièce neuve : prenez-la à l'étagère ou commandez-la."
 			return "",
 		float(t[3]), "cliquet")
 
@@ -913,7 +913,7 @@ func _interactions_disque(i: int) -> void:
 				if b.pi == 0:
 					return "Repoussez d'abord le piston (presse) : les plaquettes neuves sont plus épaisses."
 				if not _neuve_dispo(plaq):
-					return ou_trouver("Il vous faut des plaquettes neuves : prenez-les à l'étagère ou commandez-les.")
+					return "Il vous faut des plaquettes neuves : prenez-les à l'étagère ou commandez-les."
 			return "",
 		0.06, "vis")
 	_ajouter("piston:%d" % i, k.piston, Vector3.ZERO,
@@ -937,7 +937,7 @@ func _interactions_disque(i: int) -> void:
 		func() -> bool: return w.o == 1 and b.ds != 2 and (_voulu(disq) or b.ds == 1) and (b.br as Array).all(func(x: int) -> bool: return x == 0) or (w.o == 1 and b.ds == 1),
 		func() -> String:
 			if b.ds == 1 and not _neuve_dispo(disq):
-				return ou_trouver("Il vous faut un disque neuf : prenez-le à l'étagère ou commandez-le.")
+				return "Il vous faut un disque neuf : prenez-le à l'étagère ou commandez-le."
 			return "",
 		0.1, "vis")
 
@@ -976,7 +976,7 @@ func _interactions_tambour(i: int) -> void:
 			if b.pd == 1:
 				return "Posez d'abord les mâchoires."
 			if (_voulu(disq) or ordre.rem.has(disq)) and not _neuve_dispo(disq):
-				return ou_trouver("Il vous faut un tambour neuf : prenez-le à l'étagère ou commandez-le.")
+				return "Il vous faut un tambour neuf : prenez-le à l'étagère ou commandez-le."
 			return "",
 		0.13, "vis")
 	_ajouter("machoires:%d" % i, k.groupe, Vector3(-_cote(i) * 0.062, 0, 0),
@@ -1000,7 +1000,7 @@ func _interactions_tambour(i: int) -> void:
 			if b.pd == 0 and not _voulu(plaq):
 				return "Les mâchoires ne sont pas à changer."
 			if b.pd == 1 and (_voulu(plaq) or ordre.rem.has(plaq)) and not _neuve_dispo(plaq):
-				return ou_trouver("Il vous faut des mâchoires neuves : prenez-les à l'étagère ou commandez-les.")
+				return "Il vous faut des mâchoires neuves : prenez-les à l'étagère ou commandez-les."
 			return "",
 		0.11, "vis")
 
