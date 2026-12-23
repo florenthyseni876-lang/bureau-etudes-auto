@@ -7,6 +7,7 @@ func tests() -> Array:
 		["Valeurs du web : devis, étapes, factures, paie, notes, coût et risque des pannes", _test_web],
 		["Embauche : niveaux et réputation demandés ; on reste patron de son garage", _test_embauche],
 		["Commande à Prépa Vallon : arrivée par la rue, étapes, pièces livrées, cartographie, facture", _test_commande],
+		["Cour et postes : un trajet sans rien toucher dans tous les garages", _test_trajets],
 		["Atelier Éclat : peinture en cabine, client oublié", _test_eclat],
 		["Garage à soi équipé : banc et cabine en place, clients reçus même avec un emploi ailleurs", _test_garage],
 		["Toutes les commandes se montent, jamais au-dessus du niveau du joueur", _test_tirages],
@@ -148,7 +149,10 @@ func _test_embauche() -> Array:
 	var clic := _panneau().appuyer("Se faire embaucher")
 	await _images(2)
 	Interface.fermer_tout()
-	var ok: bool = c.c.emp == "prepa" and t.zone_travail() == "tune1" and c.possede("garage1") and jeu.atelier.payeur("tune1") == "emp" and t.capacites("tune1").diy
+	var but := c.tutoriel()
+	c.sur_evenement("tuning:rendue", {})
+	var objectif: bool = but.get("zone") == "tune1" and "préparée" in str(but.titre) and c.tutoriel().is_empty()
+	var ok: bool = objectif and c.c.emp == "prepa" and t.zone_travail() == "tune1" and c.possede("garage1") and jeu.atelier.payeur("tune1") == "emp" and t.capacites("tune1").diy
 	c.demissionner()
 	return [sans_rep != "" and sans_niveau != "" and clic and ok and c.possede("garage1"), "sans réputation : « %s » ; sans niveau : refus ; embauché en restant propriétaire du Garage du Coin %s" % [sans_rep, ok]]
 
@@ -173,9 +177,10 @@ func _test_commande() -> Array:
 	await _images(2)
 	if _panneau() == null or not _panneau().appuyer("Accepter la commande"):
 		return [false, "le client ne se laisse pas aborder (visé : %s, statut %s)" % [_nom_cible(), o.status]]
-	await _images(3)
 	Interface.fermer_tout()
-	var au_banc := Garage.de_zone("tune1").contient(v.global_position)
+	var en_route: bool = c.en_manoeuvre(o) and not c.etape(o, 0).ok
+	var bond := await _suivre(c, o, v)
+	var au_banc: bool = en_route and bond < 0.08 and Garage.de_zone("tune1").contient(v.global_position)
 	var n: int = o.steps.size()
 	var saute: bool = c.etape(o, 2).ok
 	var st := jeu.atelier.stock
@@ -209,11 +214,54 @@ func _test_commande() -> Array:
 	var argent := Partie.argent
 	var xp := float(jeu.atelier.xp.preparation)
 	var r := c.rendre(o)
-	await _images(5)
-	var dehors := not Garage.de_zone("tune1").contient(v.global_position)
+	bond = maxf(bond, await _suivre(c, o, v))
+	var dehors := bond < 0.08 and not Garage.de_zone("tune1").contient(v.global_position)
 	var fin: bool = r.facture > 200.0 and r.stars >= 1 and r.stars <= 5 and r.emp and is_equal_approx(Partie.argent - argent, r.pay) and r.pay > 0.0 and float(jeu.atelier.xp.preparation) - xp == r.xp and c.commandes.is_empty()
 	var bon: bool = garee and au_banc and n >= 6 and not saute and commandees and not attend.ok and attend.wait and livrees and ok and is_equal_approx(carto, 1.0) and vides and montee and fin and dehors
-	return [bon, "garée dans la cour %s, au poste %s ; %d étapes ; pièces commandées %s puis livrées %s ; « %s » ; cartographie parfaite %.0f %% ; facture %s, paie %s, %d étoiles, +%d xp ; repart %s" % [garee, au_banc, n, commandees, livrees, attend.msg, carto * 100.0, Partie.euros(r.facture), Partie.euros(r.pay), r.stars, r.xp, dehors]]
+	return [bon, "plus grand pas entre cour et poste %.0f cm ; " % (bond * 100.0) + "garée dans la cour %s, au poste %s ; %d étapes ; pièces commandées %s puis livrées %s ; « %s » ; cartographie parfaite %.0f %% ; facture %s, paie %s, %d étoiles, +%d xp ; repart %s" % [garee, au_banc, n, commandees, livrees, attend.msg, carto * 100.0, Partie.euros(r.facture), Partie.euros(r.pay), r.stars, r.xp, dehors]]
+
+
+## Attend la fin de la manœuvre ; renvoie le plus grand déplacement d'une image à l'autre (m).
+func _suivre(c: ClientsTuning, o: Dictionary, v: Voiture) -> float:
+	var pire := 0.0
+	var avant := v.global_position
+	for i in 6000:
+		if not c.en_manoeuvre(o):
+			break
+		await get_tree().physics_frame
+		pire = maxf(pire, Vector2(v.global_position.x - avant.x, v.global_position.z - avant.z).length())
+		avant = v.global_position
+	return pire
+
+
+## De chaque place de chaque garage à chaque poste, il existe un trajet où la voiture ne touche rien.
+func _test_trajets() -> Array:
+	var t := _tuning()
+	var sans: Array[String] = []
+	var n := 0
+	var pire := 0.0
+	var longueur := 0.0
+	jeu.voiture.placer(Vector3(400, 0, 400), 0.0)
+	for zone: String in ["tune1", "tune2", "garage1", "garage2", "garage3", "garage4", "garage5", "garage6", "garage7"]:
+		var g: GarageAtelier = jeu.atelier.garages[zone]
+		var postes := EquipementsTuning.postes(jeu, zone, {} if zone.begins_with("tune") else {"banc": 1, "cabine": 1})
+		for mdl: String in ["golfgti", "mustang"]:
+			var v := jeu.ajouter_voiture(Color.RED, Vector3(500, 0, 500), 0.0)
+			v.changer_modele(mdl)
+			await _images(2)
+			for pl: Array in g.places:
+				for p: Dictionary in postes:
+					n += 1
+					var t0 := Time.get_ticks_usec()
+					var l := ManoeuvreAuto.trajet(jeu, v, zone, pl[0], pl[1], p.pos, p.cap)
+					pire = maxf(pire, (Time.get_ticks_usec() - t0) / 1000.0)
+					longueur = maxf(longueur, l.size() * ManoeuvreAuto.PAS)
+					if l.is_empty():
+						sans.append("%s place %d → %s (%s)" % [zone, g.places.find(pl), p.genre, mdl])
+			jeu.retirer_voiture(v)
+	for z: String in jeu.atelier.garages:
+		EquipementsTuning.retirer(z)
+	return [sans.is_empty(), "%d trajets, le plus long %.0f m, calcul le plus lent %.0f ms ; sans passage : %s" % [n, longueur, pire, "aucun" if sans.is_empty() else ", ".join(sans)]]
 
 
 func _test_eclat() -> Array:

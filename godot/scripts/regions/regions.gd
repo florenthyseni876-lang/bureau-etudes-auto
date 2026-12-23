@@ -228,7 +228,9 @@ func _process(delta: float) -> void:
 		_mettre_a_jour(p)
 	# hors de la ville, on voit plus loin (montagnes, mer) : le brouillard cache la coupure
 	if cam is CameraJeu:
-		cam.far = VUE_VILLE if maxf(absf(p.x), absf(p.y)) < 330.0 else VUE_CAMPAGNE
+		var bord := maxf(absf(p.x), absf(p.y))
+		cam.far = VUE_VILLE if bord < 330.0 else VUE_CAMPAGNE
+		(get_parent() as Jeu).ciel.regler_brume(smoothstep(330.0, 450.0, bord))
 	_suivre_horizon(cam)
 	_regler_garages(cam.global_position)
 	for r: Array in rotors:

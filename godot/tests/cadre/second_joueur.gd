@@ -113,8 +113,10 @@ func atelier() -> Dictionary:
 			"gestes": a.familles_de(o).map(func(g: GestesTravail) -> Dictionary: return g.ecrire())}
 	return {"ordres": l, "mains": a.inventaire.objets.map(func(it: Dictionary) -> String: return it.k + ":" + it.id), "xp": a.xp, "rep": a.reputation,
 		"zone": a.zone_travail(), "stock": a.stock._lieu(a.zone_travail()).p, "argent": Partie.argent, "minute": Partie.minute, "jour": Partie.jour,
-		"disque": Sauvegarde.lire_fichier(Sauvegarde.fichier), "attente": Partie.attente_hote, "invite": Partie.invite,
-		"usure_active": jeu.get_node("MaVoiture").is_processing(), "depannage_actif": jeu.get_node("Depannage").is_processing()}
+		"disque": Sauvegarde.lire_fichier(Sauvegarde.fichier), "attente": Partie.attente_hote, "panneau": Interface.panneau_actif() != null, "invite": Partie.invite,
+		"usure_active": jeu.get_node("MaVoiture").is_processing(), "depannage_actif": jeu.get_node("Depannage").is_processing(),
+		"tuning": {"actif": jeu.get_node("Tuning").is_processing() and jeu.get_node("Tuning/Clients").is_processing(), "usure": Tuning.de(jeu).usure(),
+			"commandes": Tuning.de(jeu).clients.commandes.map(func(o: Dictionary) -> Array: return [o.client, o.status])}}
 
 
 ## Une action de l'atelier, comme si l'invité pressait le bouton du panneau.
@@ -133,6 +135,16 @@ func agir(f: String, cible: String, arg: String) -> Variant:
 		"besoins": return a.prendre_besoins(cible)
 		"depenser": return Partie.depenser(1.0)
 		"xp": a.xp[arg] = 900.0
+		"tuning":       # préparateur, une commande qui attend, une voiture préparée déjà usée
+			var t := Tuning.de(jeu)
+			t.carriere.embaucher("prepa")
+			t.clients.prochain = 1e12
+			t.clients.creer({"zone": "tune1", "tpl": "frpn", "model": "golfgti", "instantane": true})
+			t._changer(ReglesTuning.nettoyer({"p": {"ecu": "ecu1"}}))
+			t.rouler(5.0)
+			return t.clients.commandes.size() == 1
+		"tuning_vite":  # l'heure du client suivant est passée
+			Tuning.de(jeu).clients.prochain = 0.0
 		"outil": a.inventaire.outils[arg] = 1
 	return true
 
@@ -164,6 +176,41 @@ func mener(id: String, x: float, z: float, cap: float) -> bool:
 		v.placer(Vector3(q.x, 0.0, q.y), lerp_angle(ry, cap, k)), 0.0, 1.0, maxf(0.3, de.distance_to(Vector2(x, z)) / 8.0))
 	t.tween_interval(0.4)
 	t.tween_callback(func() -> void: jeu.descendre())
+	return true
+
+
+## Va au lit (studio), comme la touche E sur la porte.
+func dormir() -> bool:
+	_s().sommeil.vouloir()
+	return _s().sommeil.moi
+
+
+## Essai sur route : prend le volant de cette voiture et roule tout droit à 16 m/s puis freine, sans collision.
+func essayer(id: String, x: float, z: float, cap: float, metres: float) -> bool:
+	var v := jeu.atelier.voiture_de(jeu.atelier.ordre_par_id(id))
+	if v == null or v.verrouillee:
+		return false
+	jeu.monter(v)
+	var de := Vector2(v.position.x, v.position.z)
+	var a := Vector2(x, z)
+	var dir := Vector2(sin(cap), cos(cap))
+	var t := create_tween()
+	t.tween_interval(0.5)
+	var poser := func(q: Vector2, u: float, ry: float) -> void:
+		v.placer(Vector3(q.x, 0.0, q.y), ry)
+		v.physique.u = u
+	t.tween_method(func(k: float) -> void: poser.call(de.lerp(a, k), 5.0, cap), 0.0, 1.0, maxf(0.5, de.distance_to(a) / 12.0))
+	t.tween_method(func(d: float) -> void: poser.call(a + dir * d, 16.0, cap), 0.0, metres, metres / 16.0)
+	t.tween_method(func(k: float) -> void: poser.call(a + dir * (metres + 12.0 * k), 16.0 * (1.0 - k), cap), 0.0, 1.0, 1.5)
+	t.tween_callback(func() -> void:
+		poser.call(a + dir * (metres + 12.0), 0.0, cap)
+		jeu.descendre())
+	return true
+
+
+## Disque plein ou protégé : plus rien ne s'écrit (dossier absent) ; faux : tout remarche.
+func disque_plein(oui: bool) -> bool:
+	Sauvegarde.fichier = "user://dossier_absent/partie.json" if oui else "user://tests_second_joueur.json"
 	return true
 
 

@@ -154,7 +154,7 @@ static func point(a: Atelier, o: Dictionary, kind: String) -> Panneau:
 			commandes.append(["Terminer", func() -> void: _agir(p, func() -> String: return a.fin_moi.call(o), func() -> void:
 				if a.ordres.has(o):
 					rouvrir.call())])
-		else:
+		elif not (o.get("noir") is Dictionary and str(o.noir.get("ext", "")) == "ami"):   # voiture de l'autre joueur : à lui de terminer
 			commandes.append(["Rendre la voiture", func() -> void: _rafraichir(p, func() -> void: rendre(a, o))])
 	p.carte(c, "État de la voiture", a.mots(o, etat), [], commandes)
 	if kind == "cabine":

@@ -102,7 +102,7 @@ func _plan_cabine() -> void:
 	var o := await _commande(t, "tune2", "nacre", "mustang", 0x7a7f88)
 	await _faire(t, o, 4)
 	var g := Garage.de_zone("tune2")
-	await _regard(g.W(1.6, 24.4), t.clients.voiture_de(o).global_position + Vector3(0, 0.7, 0))
+	await _regard(g.W(2.4, 11.6), t.clients.voiture_de(o).global_position + Vector3(0, 0.7, 0))
 
 
 func _plan_garage() -> void:

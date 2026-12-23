@@ -75,6 +75,7 @@ var accueil_garage: Callable
 ## aucune action de ce fichier ne change alors quoi que ce soit ici. Chez l'hôte, `mains_ami` est ce que porte l'invité.
 var mandataire: Callable
 var joueurs := 1
+var payer_ami: Callable              ## pendant que l'hôte rend une voiture pour l'invité : payer_ami.call(job, employeur) → la part de l'invité
 var mains_ami: InventaireAtelier
 var paie_noir: Callable   ## Callable(ordre, évaluation) → somme payée en liquide (js/43 payOf)
 
@@ -526,7 +527,7 @@ func ouvrir_a_moi(zone: String, ids: Array, nom: String, mdl: String, km: float,
 
 
 ## Ferme cet ordre et rend la voiture entière : ce qui était démonté sans pièce neuve est remis en place.
-func fermer_a_moi(o: Dictionary) -> void:
+func fermer_a_moi(o: Dictionary, v: Voiture = jeu.voiture) -> void:
 	for g: GestesTravail in familles_de(o):
 		g.arreter()
 	_gestes.erase(o.id)
@@ -537,7 +538,6 @@ func fermer_a_moi(o: Dictionary) -> void:
 			inventaire.retirer(i)
 	_scene.erase(o.id)
 	ordres.erase(o)
-	var v := jeu.voiture
 	if v == null or not is_instance_valid(v):
 		return
 	var p := pont_de(v)
@@ -1002,6 +1002,15 @@ func rendre(o: Dictionary = {}) -> Dictionary:
 	var total := ReglesAtelier.r2(float(job.pay) + rembourse)
 	if total > 0.0 and noir is Dictionary:
 		Partie.gagner(total, ("Dépannage : %s" if sur_route(o) else "Travail au noir (liquide) : %s") % nom_voiture(o))
+	elif payer_ami.is_valid():
+		# rendue par l'autre joueur : la paie est à lui ; ici restent la facture d'un garage à soi et les pièces avancées
+		var a_lui := float(payer_ami.call(job, em))
+		total = ReglesAtelier.r2((float(job.pay) if a_son_compte else 0.0) + rembourse)
+		if total > 0.0:
+			mouvement(total, "Voiture rendue : %s" % nom_voiture(o))
+		if a_son_compte and a_lui > 0.0:
+			mouvement(-a_lui, "Paie de l'équipier : %s" % nom_voiture(o))
+			total = ReglesAtelier.r2(total - a_lui)
 	elif total > 0.0:
 		mouvement(total, "Voiture rendue : %s" % nom_voiture(o))
 	stats.rendues = int(stats.rendues) + 1

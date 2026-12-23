@@ -2,8 +2,8 @@ class_name Transport
 extends RefCounted
 ## Interface neutre entre deux jeux (lot 15), sur le modèle de Plateforme : la partie à deux ne connaît que cette classe.
 ## Un transport déplace des octets entre deux machines, rien de plus : il ne lit pas les messages et ne connaît aucune règle.
-## Aujourd'hui TransportENet (réseau local ou adresse directe) ; une version Steam (salons, invitations d'amis) en héritera
-## plus tard et sera choisie dans `choisir()`.
+## TransportENet : réseau local ou adresse directe. TransportSteam : invitation d'un ami, prêt mais jamais essayé avec Steam
+## (STEAM.md). Choix dans `choisir()`.
 ##
 ## Rien n'est ouvert tant que `heberger` ou `rejoindre` n'a pas été appelé. Un correspondant est désigné par un entier.
 
@@ -55,5 +55,18 @@ func fermer() -> void:
 	pass
 
 
-static func choisir() -> Transport:
+## Hôte : peut-il inviter un ami par la boutique ? (`inviter` ouvre la liste d'amis)
+func peut_inviter() -> bool:
+	return false
+
+
+func inviter() -> void:
+	pass
+
+
+## Transport pour cette adresse : une invitation Steam, sinon une adresse de réseau. "" : héberger sur le réseau local ;
+## TransportSteam.PREFIXE seul : héberger par Steam.
+static func choisir(adresse := "") -> Transport:
+	if adresse.begins_with(TransportSteam.PREFIXE) and TransportSteam.disponible():
+		return TransportSteam.new()
 	return TransportENet.new()

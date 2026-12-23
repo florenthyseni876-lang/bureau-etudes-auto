@@ -277,6 +277,8 @@ static func _niveau_de(o: Dictionary, i: int) -> int:
 
 ## Fait l'étape i, la suivante de la liste : {ok, wait, msg, q, mo, banc}.
 func etape(o: Dictionary, i: int) -> Dictionary:
+	if en_manoeuvre(o):
+		return {"ok": false, "msg": "La voiture n’est pas encore à son poste."}
 	if o.get("status", "") != "wip" or i != int(o.step) or i >= (o.steps as Array).size():
 		return {"ok": false, "msg": "Les étapes se font dans l’ordre."}
 	var s: Dictionary = o.steps[i]
@@ -427,10 +429,10 @@ func _amener(o: Dictionary, place: int, instantane: bool) -> void:
 	var point := Node3D.new()
 	point.name = "PointTuning_" + str(o.id)
 	add_child(point)
-	_scene[o.id] = {"voiture": v, "conducteur": null, "client": null, "point": point}
+	_scene[o.id] = {"voiture": v, "conducteur": null, "client": null, "point": point, "manoeuvre": null, "direct": instantane}
 	var i := Interactif.creer("tuning:%s" % o.id, point, func() -> String:
 		return ("Commande de tuning · %s (%s)" if o.status == "new" else "Poste de travail · %s de %s") % [o.nom, o.client], func() -> void: PanneauxClientsTuning.poste(self, o))
-	i.visible = func() -> bool: return o.status != "arrive" and o.status != "parti" and commandes.has(o)
+	i.visible = func() -> bool: return o.status != "arrive" and o.status != "parti" and commandes.has(o) and not en_manoeuvre(o)
 	i.rayon = 0.6
 	i.portee = 3.2
 	jeu.interactions.ajouter(i)
@@ -464,6 +466,30 @@ func _garee(o: Dictionary) -> void:
 	(s.point as Node3D).global_position = cl.global_position + Vector3(0, 1.25, 0)
 
 
+## La voiture roule entre la cour et son poste.
+func en_manoeuvre(o: Dictionary) -> bool:
+	return _scene.get(o.id, {}).get("manoeuvre") != null
+
+
+## Conduit la voiture au pas entre une place de la cour et un poste ; faux si aucun trajet ne passe (elle y est alors posée).
+func _manoeuvrer(o: Dictionary, place: Array, poste: Dictionary, sortie: bool, apres: Callable) -> bool:
+	var s: Dictionary = _scene[o.id]
+	var v: Voiture = s.voiture
+	var tr := ManoeuvreAuto.trajet(jeu, v, o.zone, place[0], place[1], poste.pos, poste.cap)
+	if tr.is_empty():
+		return false
+	var m := ManoeuvreAuto.new()
+	add_child(m)
+	s.manoeuvre = m
+	m.demarrer(jeu, v, tr, sortie)
+	m.termine.connect(func() -> void:
+		m.queue_free()
+		if _scene.get(o.id, {}) == s:
+			s.manoeuvre = null
+			apres.call(), CONNECT_ONE_SHOT)
+	return true
+
+
 ## La voiture passe au poste de travail et le client va patienter.
 func _au_poste(o: Dictionary) -> void:
 	var s: Dictionary = _scene.get(o.id, {})
@@ -471,7 +497,10 @@ func _au_poste(o: Dictionary) -> void:
 	if s.is_empty() or l.is_empty():
 		return
 	var p: Dictionary = l[mini(int(o.slot), l.size() - 1)]
-	(s.voiture as Voiture).placer(p.pos, p.cap)
+	var v: Voiture = s.voiture
+	var au_bout := func() -> void: v.placer(p.pos, p.cap)
+	if s.direct or not _manoeuvrer(o, [v.global_position, v.physique.ry], p, false, au_bout):
+		au_bout.call()
 	(s.point as Node3D).global_position = p.point
 	if s.client:
 		var g: GarageAtelier = jeu.atelier.garages[o.zone]
@@ -487,7 +516,7 @@ func _partir(o: Dictionary) -> void:
 	var s: Dictionary = _scene.get(o.id, {})
 	if s.is_empty():
 		return
-	for k: String in ["client", "point", "conducteur"]:
+	for k: String in ["client", "point", "conducteur", "manoeuvre"]:
 		if s[k]:
 			(s[k] as Node).queue_free()
 			s[k] = null
@@ -498,7 +527,19 @@ func _partir(o: Dictionary) -> void:
 		if i < 0:
 			_liberer(o)
 			return
+		var l := postes(o.zone)
+		var p: Dictionary = l[mini(int(o.slot), l.size() - 1)] if not l.is_empty() else {}
+		var au_poste: bool = not p.is_empty() and v.global_position.distance_to(p.pos) < 0.5
+		if not s.direct and au_poste and _manoeuvrer(o, g.places[i], p, true, _dans_la_rue.bind(o)):
+			return
 		v.placer(g.places[i][0], g.places[i][1])
+	_dans_la_rue(o)
+
+
+func _dans_la_rue(o: Dictionary) -> void:
+	var s: Dictionary = _scene[o.id]
+	var g: GarageAtelier = jeu.atelier.garages[o.zone]
+	var v: Voiture = s.voiture
 	var c := ConducteurAuto.new()
 	add_child(c)
 	s.conducteur = c
@@ -511,7 +552,7 @@ func _liberer(o: Dictionary) -> void:
 	var s: Dictionary = _scene.get(o.id, {})
 	if s.is_empty():
 		return
-	for k: String in ["client", "point", "conducteur"]:
+	for k: String in ["client", "point", "conducteur", "manoeuvre"]:
 		if s[k]:
 			(s[k] as Node).queue_free()
 	jeu.interactions.retirer_par_nom("tuning:%s" % o.id)

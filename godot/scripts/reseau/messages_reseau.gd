@@ -8,12 +8,12 @@ extends RefCounted
 ## Ajouter un message = une ligne dans TYPES : `de` = "hote", "invite" ou "deux" ; `champs` = nom → règle :
 ##   ["d", taille] dictionnaire (taille de son texte JSON) · ["l", nombre] liste · ["n", min, max] nombre fini · ["i", min, max] entier · ["t", longueur] texte sans caractère de contrôle · ["b"] oui / non
 
-const VERSION := 2                  ## à monter dès que les messages ou les règles à deux changent
+const VERSION := 4                  ## à monter dès que les messages ou les règles à deux changent
 const TAILLE_MAX := 64 * 1024
 const MONDE := 6000.0               ## m : bornes des positions (Regions.MONDE et ses abords)
 
 const TYPES := {
-	"bonjour": {"de": "invite", "champs": {"v": ["i", 0, 100000], "nom": ["t", 14], "code": ["t", 8]}},
+	"bonjour": {"de": "invite", "champs": {"v": ["i", 0, 100000], "nom": ["t", 14], "code": ["t", 8], "moi": ["t", 32]}},
 	"bienvenue": {"de": "hote", "champs": {"v": ["i", 0, 100000], "nom": ["t", 14]}},
 	"refus": {"de": "hote", "champs": {"raison": ["t", 12]}},
 	# où est le joueur : t = son horloge (ms), vo = au volant ; oc = ordre dont il conduit la voiture ("" : la sienne) ; piéton x, y, z, c (cap) ; voiture vx, vz, vc, vu (m/s),
@@ -22,6 +22,10 @@ const TYPES := {
 		"x": ["n", -MONDE, MONDE], "y": ["n", -100.0, 400.0], "z": ["n", -MONDE, MONDE], "c": ["n", -7.0, 7.0],
 		"vx": ["n", -MONDE, MONDE], "vz": ["n", -MONDE, MONDE], "vc": ["n", -7.0, 7.0], "vu": ["n", -150.0, 150.0],
 		"vb": ["n", -2.0, 2.0], "vg": ["n", -1.0, 1.0], "oc": ["t", 24], "vr": ["n", 0.0, 20000.0], "vh": ["n", -1.0, 5.0], "kl": ["b"]}},
+	"paie": {"de": "hote", "champs": {"id": ["t", 32], "x": ["n", 0.01, 100000.0], "motif": ["t", 120]}},   # PaiesADeux
+	"paie_recue": {"de": "invite", "champs": {"id": ["t", 32]}},
+	"dodo": {"de": "deux", "champs": {"oui": ["b"]}},          # veut dormir, ou n'attend plus
+	"nuit": {"de": "hote", "champs": {}},                      # les deux dorment : la nuit passe
 	"mot": {"de": "deux", "champs": {"txt": ["t", 80]}},
 	# atelier (AtelierADeux) : l'invité demande (n = numéro de la demande), l'hôte décide et montre le résultat
 	"capacites": {"de": "invite", "champs": {"xp": ["d", 1000], "outils": ["d", 500]}},
@@ -32,7 +36,7 @@ const TYPES := {
 	"reponse": {"de": "hote", "champs": {"n": ["i", 0, 1 << 40], "f": ["t", 80], "r": ["t", 300]}},
 	"note": {"de": "hote", "champs": {"txt": ["t", 400], "genre": ["t", 12]}},
 	"heure": {"de": "hote", "champs": {"j": ["i", 0, 1000000], "mn": ["n", 0.0, 1440.0]}},
-	"garage": {"de": "hote", "champs": {"argent": ["n", -1e12, 1e12], "rep": ["n", 0.0, 100.0], "zone": ["t", 24], "emploi": ["d", 2000],
+	"garage": {"de": "hote", "champs": {"rep": ["n", 0.0, 100.0], "zone": ["t", 24], "emploi": ["d", 2000],
 		"mains": ["l", 40], "outils": ["d", 500], "xp": ["d", 1000], "stock": ["d", 8000]}},
 	"ordre": {"de": "hote", "champs": {"o": ["d", 40000], "g": ["d", 40000], "s": ["d", 400]}},
 	"ordres": {"de": "hote", "champs": {"ids": ["l", 40]}},

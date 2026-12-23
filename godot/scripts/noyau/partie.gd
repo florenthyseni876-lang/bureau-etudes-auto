@@ -21,7 +21,7 @@ var minute := 8.0 * 60.0      ## minute du jour (0..1440)
 var nuit := 0.0               ## 0 = plein jour, 1 = nuit noire (réglé par le ciel, lu par tous)
 var temps_fige := false       ## tests et captures : l'heure ne bouge pas
 var a_deux := false           ## on joue à deux (PartieADeux) : ni menu ni panneau n'arrête l'horloge
-var invite := false           ## on joue chez l'autre : l'heure et l'argent viennent de l'hôte, rien ne se dépense ici
+var invite := false           ## on joue chez l'autre : l'heure vient de l'hôte, notre argent ne se dépense pas ici
 var attente_hote := false     ## invité : une demande attend sa réponse (les panneaux se redessinent après)
 var _arrets := {}             ## qui arrête l'horloge (id d'objet → vrai) : grande carte, panneaux « hors du temps »
 var stats := {"vidanges": 0, "gains": 0.0, "km": 0.0}
@@ -73,7 +73,7 @@ func gagner(montant: float, raison: String = "") -> void:
 
 func depenser(montant: float) -> bool:
 	if invite:
-		Interface.notifier("C'est l'hôte qui tient la caisse.", "attention")
+		Interface.notifier("Vous êtes chez l'autre joueur : gardez votre argent, vos achats se font dans votre propre partie.", "attention")
 		return false
 	if montant > argent:
 		return false

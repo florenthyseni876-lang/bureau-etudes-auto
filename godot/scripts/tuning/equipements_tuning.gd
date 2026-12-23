@@ -17,7 +17,7 @@ static func postes(jeu: Jeu, zone: String, eq: Dictionary) -> Array:
 	if zone == "tune1":
 		l.append(_poste(g, "banc", 0.0, d - 9.9, Vector2(2.6, d - 9.0)))
 	if zone == "tune2":
-		l.append(_poste(g, "cabine", 0.0, d - 7.0, Vector2(3.5, d - 9.4)))
+		l.append(_poste(g, "cabine", 0.0, d - 7.0, Vector2(-3.4, d - 6.1)))
 	if zone == "tune1" or zone == "tune2":
 		var u := g.portes_u[g.portes_u.size() - 1]
 		l.append(_poste(g, "pont", u, d * 0.42, Vector2(u - 2.2, d * 0.42 + 1.5)))

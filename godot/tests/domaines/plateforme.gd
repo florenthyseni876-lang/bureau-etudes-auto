@@ -137,14 +137,14 @@ func _test_menu() -> Array:
 	var m := MenuPrincipal.ouvrir(jeu)
 	await get_tree().process_frame
 	r.pause = get_tree().paused and not jeu.hud.visible and get_viewport().get_camera_3d() != jeu.camera
-	r.sans_partie = _textes(m) == ["Nouvelle partie", "Jouer à deux", "Réglages", "Succès", "Crédits", "Quitter"]
+	r.sans_partie = _textes(m) == ["Nouvelle partie", "Bureau d'études (mode libre)", "Jouer à deux", "Réglages", "Succès", "Crédits", "Quitter"]
 	await _echap()
 	r.echap = not jeu.menu.ouvert and is_instance_valid(m)
-	(m._boutons.get_child(2) as Button).pressed.emit()
+	(m._boutons.get_child(3) as Button).pressed.emit()
 	r.reglages = jeu.menu.visible and jeu.menu._reglages.visible and not m._racine.visible
 	await _echap()
 	r.retour = not jeu.menu.visible and m._racine.visible and get_tree().paused
-	(m._boutons.get_child(4) as Button).pressed.emit()
+	(m._boutons.get_child(5) as Button).pressed.emit()
 	await get_tree().process_frame
 	var p := Interface.panneau_actif() as Panneau
 	r.credits = p != null and p.nombre_onglets() == 3

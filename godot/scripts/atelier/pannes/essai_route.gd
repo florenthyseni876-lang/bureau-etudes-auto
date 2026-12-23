@@ -13,6 +13,10 @@ extends Node
 const DISTANCE_SORTIE := 25.0   ## m du pont principal : au-delà, la voiture est sur la route
 
 var atelier: Atelier
+## Jeu à deux : l'essai de l'autre joueur est suivi par l'hôte. `conducteur.call()` → la voiture qu'il conduit (ou null),
+## `vitesse_ami` sa vitesse (m/s) ; pas de panneau ici, le bilan lui est envoyé.
+var conducteur: Callable
+var vitesse_ami := 0.0
 ## Essai en cours : {o, v, t, seen, peak, pt, run, fast, m, lry, lines} ; vide sinon.
 var ess := {}
 var _refus := ""          ## id de l'ordre dont on a déjà signalé qu'il n'était pas remonté
@@ -20,7 +24,7 @@ var _refus := ""          ## id de l'ordre dont on a déjà signalé qu'il n'ét
 
 func _physics_process(dt: float) -> void:
 	var jeu := atelier.jeu
-	var v: Voiture = jeu.voiture_conduite if jeu.mode == "volant" else null
+	var v: Voiture = conducteur.call() if conducteur.is_valid() else (jeu.voiture_conduite if jeu.mode == "volant" else null)
 	if not ess.is_empty() and (v == null or v != ess.v or not is_instance_valid(ess.v)):
 		terminer()
 		return
@@ -80,7 +84,7 @@ func indice(situation: String) -> void:
 func _pas(dt: float) -> void:
 	var v: Voiture = ess.v
 	ess.t = float(ess.t) + dt
-	var s := absf(v.vitesse_kmh()) / 3.6
+	var s := absf(vitesse_ami) if conducteur.is_valid() else absf(v.vitesse_kmh()) / 3.6
 	ess.m = float(ess.m) + s * dt
 	var t := float(ess.t)
 	if s > 3.0 and t < 25.0:
@@ -132,7 +136,10 @@ func terminer() -> Dictionary:
 	for k: String in Diagnostic.situations():
 		if not e.seen.has(k):
 			restes.append(str(Diagnostic.situations()[k]).to_lower())
-	_panneau(o, e, restes)
+	if conducteur.is_valid():
+		Interface.notifier("Essai terminé : %d m parcourus, %d indice(s)." % [int(e.m), (e.lines as Array).size()], "bien")
+	else:
+		_panneau(o, e, restes)
 	return e
 
 

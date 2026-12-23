@@ -19,6 +19,11 @@ const COUCHER := 20.5 * 60.0   ## coucher du soleil
 const SOLEIL_MIDI := 1.25
 const PART_DU_CIEL := 0.4      ## part du ciel bleu dans l'ambiance ; le reste est neutre (sinon tout bleuit à l'ombre)
 const AMBIANCE_JOUR := 0.75
+## La brume laisse le premier et le deuxième plan nets, et se ferme juste avant la limite d'affichage (Regions : 600 m en
+## ville, 700 m en dehors). En densité constante, elle voilait déjà 30 % de l'image à 100 m.
+const BRUME_DEBUT := 40.0
+const BRUME_FIN := 575.0
+const BRUME_FIN_CAMPAGNE := 680.0
 
 
 func _ready() -> void:
@@ -39,7 +44,11 @@ func _ready() -> void:
 	environnement.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environnement.tonemap_white = 6.0
 	environnement.fog_enabled = true
-	environnement.fog_density = 0.0035
+	environnement.fog_mode = Environment.FOG_MODE_DEPTH
+	environnement.fog_density = 1.0
+	environnement.fog_depth_begin = BRUME_DEBUT
+	environnement.fog_depth_end = BRUME_FIN
+	environnement.fog_depth_curve = 1.0
 	environnement.fog_sky_affect = 0.15
 	environnement.fog_aerial_perspective = 0.6
 	environnement.glow_enabled = true
@@ -95,6 +104,16 @@ func regler_heure(minute: float) -> void:
 	environnement.fog_light_color = ciel_mat.sky_horizon_color
 	environnement.fog_light_energy = lerpf(0.3, 1.0, jour)
 	nuit_changee.emit(nuit)
+
+
+## `hors_ville` : 0 en ville, 1 en pleine campagne (réglé par Regions, qui change aussi la portée de la caméra).
+func regler_brume(hors_ville: float) -> void:
+	environnement.fog_depth_end = lerpf(BRUME_FIN, BRUME_FIN_CAMPAGNE, hors_ville)
+
+
+## Part de brume à d mètres de la caméra (0..1), comme le moteur la calcule.
+func brume_a(d: float) -> float:
+	return pow(smoothstep(environnement.fog_depth_begin, environnement.fog_depth_end, d), environnement.fog_depth_curve) * environnement.fog_density
 
 
 ## Qualité : 0 basse (ombres coupées, sans SSAO ni halo), 1 moyenne, 2 haute, 3 ultra (ombres fines et lointaines,

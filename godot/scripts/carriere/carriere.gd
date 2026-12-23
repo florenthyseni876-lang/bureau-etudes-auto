@@ -300,6 +300,8 @@ func sur_evenement(nom: String, d: Dictionary) -> void:
 		if float(d.get("facture", 0.0)) > 0.0:
 			Societe.op(societe(str(d.zone)), float(d.facture), "Voiture rendue : " + str(d.voiture), "ca")
 		patron.rendue(d, str(d.get("emp", "?")))
+	elif nom == "tuning:rendue":
+		c.stats.tune = int(c.stats.get("tune", 0)) + 1
 	elif nom == "carriere:operation":
 		patron.operation(str(d.zone), float(d.dx), str(d.motif), str(d.cat))
 	elif nom == "atelier:client_arrive":
@@ -499,11 +501,16 @@ func nouveau_jour(d: int) -> void:
 func tutoriel() -> Dictionary:
 	if c.emp == "aucun" and not c.everMeca and int(c.stats.jobs) == 0:
 		return {"titre": "Présentez-vous au comptoir du Garage du Coin", "aide": "Allez au comptoir d'accueil et appuyez sur %s : on vous prendra comme apprenti." % Reglages.nom_touche("interagir"), "zone": "garage1"}
-	if int(c.stats.jobs) < 1:
+	var tune := int(c.stats.get("tune", 0))      # voitures préparées rendues (js/58)
+	if Tuning.EMPLOIS.has(c.emp):
+		if tune > 0:
+			return {}
+		return {"titre": "Rendez votre première voiture préparée", "aide": "Un client se gare devant l'atelier : parlez-lui, puis suivez les étapes au poste de travail.", "zone": Tuning.EMPLOIS[c.emp]}
+	if int(c.stats.jobs) + tune < 1:
 		return {"titre": "Réparez votre premier client", "aide": "Accueillez-le au comptoir, prenez les pièces à l'étagère, montez la voiture sur le pont.", "zone": "garage1"}
 	if int(c.stats.vid) < 1:
 		return {"titre": "Faites votre première vidange", "aide": "Vidange : huile et filtre à huile, au pont du garage.", "zone": "garage1"}
-	if int(c.stats.paid) < 1:
+	if int(c.stats.paid) + tune < 1:
 		return {"titre": "Touchez votre première paie", "aide": "Rendez une voiture réparée : votre part de la main-d'œuvre vous est versée.", "zone": ""}
 	return {}
 
@@ -763,7 +770,7 @@ func lire(d: Dictionary) -> void:
 	c.erase("marque")
 	if c.coin == null:
 		c.coin = c.emp == "patron"
-	var st := {"jobs": 0, "paid": 0, "vid": 0, "earn": 0.0}
+	var st := {"jobs": 0, "paid": 0, "vid": 0, "earn": 0.0, "tune": 0}
 	st.merge(c.stats, true)
 	c.stats = st
 	patron.lire(c.get("pat"))

@@ -20,14 +20,16 @@ extends Node3D
 const RX := Monde.RX
 const RZ := Monde.RZ
 const FIN := 282.0           ## bout des rues pour les voitures
+const PORTE := 300.0         ## porte de la ville : la rue centrale (ax = 1) y devient une nationale
 const TROTTOIR := 8.5        ## axe des trottoirs
 const VOIE := 3.2            ## axe des voies (on roule à droite)
 const CARREFOUR := 7.0       ## demi-largeur du carrefour
 const ARRET := 11.2          ## ligne d'arrêt (distance au centre du carrefour)
 const R_PIETON := 85.0
-const R_VOITURE := 150.0
+const R_VOITURE := 175.0     ## au-delà, la voiture est retirée
+const A_VUE := 150.0         ## dans le champ de vision, rien n'apparaît ni ne disparaît plus près
 const MAX_P := 80
-const MAX_V := 50
+const MAX_V := 56            ## 50 voulues au plus, et de la place pour celles qui arrivent des régions
 const FLOTTE := 12
 const PAS_TAMPON := 20       ## flottants par piéton dans MultiMesh.buffer
 ## [piétons, voitures] voulus selon la qualité (Basse, Moyenne, Haute, Ultra) ; Ultra = densité maximale du PLAN.
@@ -59,6 +61,7 @@ var aretes: Array[Dictionary] = []  ## {a, b, ux, uz, len, genre ("w" trottoir, 
 var accidents := 0                  ## chevauchements entre voitures de la ville (contrôlés si controle_accidents)
 var supplement_regions: Array = []  ## voitures des régions (lot 11), même format : obstacles pour la police
 var supplement: Array = []          ## autres voitures à éviter (police) : [{x, z, ry, L, W, v, depasse: false}]
+var vers_regions: Callable           ## (voiture) → bool : la nationale reprend la voiture à la porte (TraficRegions)
 var controle_accidents := false     ## tests : compte les chevauchements à chaque pas
 var bloquees_max := 0.0             ## plus long blocage d'une voiture hors feu (s)
 var klaxons := 0
@@ -254,6 +257,11 @@ func _visible(x: float, z: float, marge: float) -> bool:
 	return (d.x * _cam_dir.x + d.y * _cam_dir.z) / l > marge
 
 
+## Peut-on y faire apparaître ou disparaître une voiture sans que le joueur le remarque ?
+func _hors_de_vue(x: float, z: float) -> bool:
+	return Vector2(x - _cam_pos.x, z - _cam_pos.z).length() > A_VUE or not _visible(x, z, 0.3)
+
+
 static func _interp(tab: Array, h: float) -> float:
 	for i in range(1, tab.size()):
 		if h <= tab[i][0]:
@@ -309,7 +317,7 @@ func _reconcilier() -> void:
 		for c in voitures:
 			if nv <= _voulu_v:
 				break
-			if c.on and not c.get("garder", false) and (not _visible(c.x, c.z, 0.45) or Vector2(c.x - _joueur.x, c.z - _joueur.z).length() > 60.0):
+			if c.on and not c.get("garder", false) and _hors_de_vue(c.x, c.z):
 				_retirer_voiture(c)
 				nv -= 1
 
@@ -606,7 +614,10 @@ func _apparition_voiture(c: Dictionary, libre: bool) -> bool:
 		var d := Vector2(x - _joueur.x, z - _joueur.z).length()
 		if d < (14.0 if libre else 45.0) or d > R_VOITURE - 12.0:
 			continue
-		if not libre and d < R_VOITURE * 0.75 and _visible(x, z, 0.35):
+		if not libre and not _hors_de_vue(x, z):
+			continue
+		# bout de rue sans suite : on n'y roule que vers la ville
+		if ax != 1 and dir * s > 150.0:
 			continue
 		var ok := true
 		for q in voitures:
@@ -754,6 +765,54 @@ func _carrefour_occupe(c: Dictionary, nx: Dictionary) -> bool:
 	return false
 
 
+## La manœuvre (t, d, g) au carrefour nx garde-t-elle la voiture en ville, ou sur une rue qui se prolonge par une nationale ?
+func _mene_quelque_part(c: Dictionary, nx: Dictionary, plan: String) -> bool:
+	var d := _direction(c)
+	var droite := Vector2(-d.y, d.x)
+	var d2 := d if plan == "t" else (droite if plan == "d" else -droite)
+	var rue: int = c.ax if plan == "t" else nx.k         # rue suivie après le carrefour
+	var long: int = nx.k if plan == "t" else c.ax        # rang du carrefour le long de cette rue
+	return rue == 1 or not (long == 2 if d2.x + d2.y > 0.0 else long == 0)
+
+
+## Une voiture arrive des régions par une porte : o, dir comme poser_voiture ; `d` = {modele, couleur, v, lo (écart à
+## l'axe), roule}. Faux s'il n'y a pas de place.
+func accueillir(o: int, dir: int, d: Dictionary) -> bool:
+	if not _mm_caisses.has(d.modele.id):
+		return false
+	var c := {}
+	for q in voitures:
+		if not q.on:
+			c = q
+			break
+	if c.is_empty():
+		for q in voitures:
+			if not q.get("garder", false) and _hors_de_vue(q.x, q.z):
+				_retirer_voiture(q)
+				c = q
+				break
+	if c.is_empty():
+		return false
+	_preparer_voiture(c)
+	_cacher_caisse(c)
+	c.modele = d.modele
+	c.L = d.modele.L
+	c.W = d.modele.W
+	c.rr = d.modele.rayon_roue
+	c.couleur = d.couleur
+	c.o = o
+	c.ax = 1
+	c.dir = dir
+	c.s = -dir * PORTE
+	c.lo = d.lo
+	c.roule = d.roule
+	_sur_route(c)
+	c.v = d.v
+	_allumer(c)
+	_ecrire_voiture(c)
+	return true
+
+
 func _gauche_libre(c: Dictionary) -> bool:
 	for o in _par_rue[c.o * 3 + c.ax]:
 		if o.on and not is_same(o, c) and o.o == c.o and o.ax == c.ax and o.dir == -c.dir:
@@ -807,8 +866,17 @@ func _commencer_virage(c: Dictionary, nx: Dictionary) -> void:
 
 func _maj_voiture(c: Dictionary, dt: float) -> void:
 	var dist := Vector2(c.x - _joueur.x, c.z - _joueur.z).length()
-	if not c.get("garder", false) and (dist > R_VOITURE or (c.etat == "route" and absf(c.s) > FIN + 3.0)):
+	if not c.get("garder", false) and dist > R_VOITURE and _hors_de_vue(c.x, c.z):
 		_retirer_voiture(c)
+		return
+	if not c.get("garder", false) and c.etat == "route" and c.dir * c.s > (PORTE if c.ax == 1 else FIN + 3.0):
+		if c.ax != 1 or not vers_regions.is_valid():
+			_retirer_voiture(c)
+			return
+		if vers_regions.call(c):
+			_retirer_voiture(c)
+			return
+		c.v = 0.0   # plus de place dehors : elle attend à la porte
 		return
 	if c.get("garder", false) and c.etat == "route" and absf(c.s) > FIN + 3.0:
 		# voiture posée par un test : demi-tour au bout de la rue
@@ -836,7 +904,13 @@ func _maj_voiture(c: Dictionary, dt: float) -> void:
 				var r := _rng.randf()
 				c.plan = "t" if r < 0.58 else ("d" if r < 0.8 else "g")
 				c.cede = 0.0
-				# pas de virage vers une rue qui n'existe pas au-delà des bords de la ville
+				# pas vers un bout de rue sans suite : seules les rues centrales mènent aux nationales
+				if not _mene_quelque_part(c, nx, c.plan):
+					var possibles: Array[String] = []
+					for p: String in ["t", "d", "g"]:
+						if _mene_quelque_part(c, nx, p):
+							possibles.append(p)
+					c.plan = possibles[_rng.randi() % possibles.size()]
 			var ligne: float = nx.dd - ARRET - c.L * 0.5
 			var st := feux.etat(c.o)
 			c.dans_carrefour = st == FeuxVille.VERT and nx.dd < CARREFOUR + c.L * 0.5 + 5.0
@@ -916,7 +990,7 @@ func _maj_voiture(c: Dictionary, dt: float) -> void:
 	c.pourquoi = pourquoi
 	if c.bloque > 25.0 and pourquoi == "pieton" and ob.qui and ob.qui[6] is Dictionary:
 		_retirer_pieton(ob.qui[6])
-	if c.bloque > 70.0 and pourquoi != "joueur-voiture" and pourquoi != "joueur" and not c.get("garder", false):
+	if c.bloque > 70.0 and _hors_de_vue(c.x, c.z) and pourquoi != "joueur-voiture" and pourquoi != "joueur" and not c.get("garder", false):
 		_retirer_voiture(c)
 		return
 	# avance
