@@ -758,8 +758,10 @@ func _rentrer(id: String) -> void:
 
 
 func ecrire() -> Dictionary:
-	var d := c.duplicate(true)
+	var d: Dictionary = Sauvegarde.copie(c)
 	d.marque = marque.ecrire()
+	if not essai.is_empty():
+		d.car = (essai.avant as Dictionary).duplicate(true)      # voiture prêtée par une concession : la nôtre reste la nôtre
 	return d
 
 

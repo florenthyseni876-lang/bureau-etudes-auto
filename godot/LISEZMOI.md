@@ -39,7 +39,7 @@ les prix et la paie viennent de ses fichiers (voir « Correspondance avec la ver
   sont ceux de l'hôte ; chacun touche la paie des voitures qu'il rend et garde son expérience, et la partie de l'invité l'attend intacte.
 - **Menu principal** au lancement (continuer, nouvelle partie, réglages, succès, crédits) ; `-- --sans-menu` pour aller droit au jeu.
 - **Sauvegarde** dans `user://sauvegarde.json` (fichier JSON lisible), y compris un travail en cours ; la partie est
-  enregistrée à chaque voiture rendue et reprise au lancement.
+  enregistrée à chaque voiture rendue, toutes les 30 secondes de jeu, et reprise au lancement.
 
 ## Essayer à deux, sur deux ordinateurs Windows
 

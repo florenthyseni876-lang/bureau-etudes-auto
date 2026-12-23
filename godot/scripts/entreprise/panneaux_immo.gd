@@ -352,6 +352,7 @@ static func nuit_noire(car: Carriere, action: Callable, duree := 0.65) -> void:
 	couche.add_child(noir)
 	car.add_child(couche)
 	Partie.arreter_horloge(couche)
+	Sauvegarde.differer(couche)         # la nuit s'enregistre d'un bloc, au réveil
 	couche.tree_exiting.connect(func() -> void: Partie.reprendre_horloge(couche))
 	var tw := couche.create_tween()
 	tw.tween_property(noir, "color:a", 1.0, duree)
