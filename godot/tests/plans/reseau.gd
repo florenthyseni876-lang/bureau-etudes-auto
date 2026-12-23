@@ -5,6 +5,8 @@ extends PlansCaptures
 
 func plans() -> Dictionary:
 	return {"deux_menu": [15.0 * 60, _plan_menu], "deux_code": [15.0 * 60, _plan_code], "deux_ami": [15.0 * 60, _plan_ami],
+		"invite_garage": [15.0 * 60, _plan_invite], "invite_comptoir": [15.0 * 60, _plan_invite_comptoir], "invite_etagere": [15.0 * 60, _plan_invite_etagere],
+		"invite_voiture": [15.0 * 60, _plan_invite_voiture], "invite_uni": [15.0 * 60, _plan_invite_uni], "invite_perdu": [15.0 * 60, _plan_invite_perdu],
 		"deux_message": [15.0 * 60, _plan_message], "deux_voiture": [15.0 * 60, _plan_voiture]}
 
 
@@ -57,3 +59,65 @@ func _plan_message() -> void:
 	PanneauxReseau.ecrire(_s())
 	Interface.notifier("Tom : J'arrive !", "bien")
 	await _attendre(8)
+
+
+# ═══════════ Vraie partie à deux : un deuxième moteur héberge, nous sommes l'invité ═══════════
+
+var _hote: Partenaire
+var _ordre := ""
+
+
+func _rejoindre() -> void:
+	RenderingServer.render_loop_enabled = false      # rien à dessiner pendant la mise en place (rendu logiciel : 1 s par image)
+	_hote = Partenaire.new()
+	add_child(_hote)
+	await _hote.lancer()
+	await _hote.dire("a_pied", [-66.0, 9.0, -PI * 0.5])
+	await _hote.dire("client", ["plaq_av", false])
+	_ordre = await _hote.dire("client", ["vidange", true])
+	var h: Dictionary = await _hote.dire("heberger", ["Léa"])
+	_s().rejoindre("127.0.0.1:%d" % h.port, h.code, "Tom")
+	var fin := Time.get_ticks_msec() + 20000
+	while Time.get_ticks_msec() < fin and jeu.atelier.ordres.size() < 2:
+		await _attendre(1)
+	await _attendre(60)
+	RenderingServer.render_loop_enabled = true
+	await _attendre(3)
+
+
+func _plan_invite() -> void:
+	await _rejoindre()
+
+
+func _plan_invite_comptoir() -> void:
+	await _rejoindre()
+	PanneauxAtelier.comptoir(jeu.atelier, "garage1")
+	await _attendre(5)
+
+
+func _plan_invite_etagere() -> void:
+	await _rejoindre()
+	PanneauxAtelier.etagere(jeu.atelier, "garage1")
+	await _attendre(5)
+
+
+func _plan_invite_voiture() -> void:
+	await _rejoindre()
+	PanneauxAtelier.point(jeu.atelier, jeu.atelier.ordre_par_id(_ordre), "cabine")
+	await _attendre(5)
+
+
+func _plan_invite_uni() -> void:
+	await _rejoindre()
+	PanneauxReseau.ouvrir(_s())
+	await _attendre(5)
+
+
+func _plan_invite_perdu() -> void:
+	await _rejoindre()
+	RenderingServer.render_loop_enabled = false
+	await _hote.dire("quitter_a_deux")
+	await _attendre(60)
+	RenderingServer.render_loop_enabled = true
+	PanneauxReseau.ouvrir(_s())
+	await _attendre(5)

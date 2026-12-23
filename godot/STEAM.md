@@ -22,10 +22,10 @@
 branche au même endroit que le réseau local, sans aucune règle de jeu en plus. Il s'active tout seul quand l'objet « Steam » de GodotSteam
 est là **et** qu'il a les fonctions attendues ; sinon le jeu garde le réseau local et écrit dans le journal ce qui diffère.
 
-**À contrôler en premier.** Les noms des fonctions et des signaux viennent de mémoire : la documentation de GodotSteam n'était pas
-joignable pendant l'écriture. `TransportSteam.manques(Engine.get_singleton("Steam"))` donne la liste exacte des écarts ; les corriger dans
-`FONCTIONS`, `SIGNAUX` et les constantes en tête du fichier (type de salon, envoi sûr ou non, états d'un membre), et le nom du champ
-de l'expéditeur dans `_expediteur`. Le contrôle vérifie les noms et le nombre d'arguments, pas leur ordre ni leur sens.
+**Pas encore essayé avec Steam.** Les noms des fonctions et des signaux, leur nombre d'arguments et les champs des messages
+(`identity`, `payload`) ont été comparés au code source de GodotSteam de juillet 2025 (proposition n° 873). Si la version choisie
+diffère, `TransportSteam.manques(Engine.get_singleton("Steam"))` donne la liste des écarts, à corriger en tête du fichier. Ce contrôle
+porte sur les noms et le nombre d'arguments, pas sur leur ordre ni leur sens.
 
 **Ne peut être essayé qu'avec l'identifiant d'application**, deux comptes Steam et deux ordinateurs :
 

@@ -601,6 +601,8 @@ func _process(delta: float) -> void:
 
 ## Ligne de la fiche à l'écran : l'objectif de carrière.
 func texte_fiche() -> String:
+	if Partie.invite:
+		return ""                   # nos objectifs nous attendent dans notre partie
 	var g := objectif_courant()
 	if g.is_empty():
 		return ""

@@ -217,6 +217,25 @@ func disque_plein(oui: bool) -> bool:
 	return true
 
 
+## Hôte piloté : un client confie sa voiture (`accepte`) ou attend au comptoir ; l'hôte est mécanicien, au garage.
+func client(tpl: String, accepte: bool) -> String:
+	(jeu.get_meta("carriere") as Carriere).embaucher("meca")
+	var o := jeu.atelier.faire_venir_client(true, {"tpl": tpl, "rend": false})
+	if accepte:
+		jeu.atelier.accepter(o)
+	return o.id
+
+
+## « Nouvelle partie », sans recharger la scène : ce qui reste sur le disque.
+func nouvelle_partie() -> Dictionary:
+	MenuPrincipal._ranger(jeu)
+	return {"existe": Sauvegarde.existe(), "precedente": Sauvegarde.lire_fichier("user://tests_second_joueur_precedente.json"), "argent": Partie.argent, "invite": Partie.invite}
+
+
+func recharger() -> bool:
+	return Sauvegarde.charger()
+
+
 func ecrire_mot(texte: String) -> bool:
 	return _s().dire(texte)
 

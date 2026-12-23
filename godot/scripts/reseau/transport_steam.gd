@@ -4,8 +4,8 @@ extends Transport
 ## adresse, ni code, ni port à ouvrir. Mêmes signaux que TransportENet : la partie à deux ne voit aucune différence.
 ##
 ## PAS ENCORE ESSAYÉ AVEC STEAM : il faut un identifiant d'application (STEAM.md). Tout passe par GodotSteam, appelé par son nom
-## (`_steam.call`) : sans l'extension, ce fichier se charge et ne fait rien. Les noms ci-dessous sont ceux que l'on attend de
-## GodotSteam 4 ; `manques()` les contrôle avant tout usage, et s'il en manque un le jeu garde le réseau local.
+## (`_steam.call`) : sans l'extension, ce fichier se charge et ne fait rien. Les noms ci-dessous ont été comparés au code
+## source de GodotSteam (juillet 2025) ; `manques()` les contrôle avant tout usage : si la version choisie diffère, le jeu garde le réseau local.
 
 const PREFIXE := "steam:"           ## adresse d'un salon : « steam:109775240000000000 »
 const JOUEURS := 2
@@ -206,10 +206,10 @@ func avancer() -> void:
 			recu.emit(qui, m.payload)
 
 
-## Expéditeur d'un message : le nom du champ a changé d'une version de GodotSteam à l'autre.
+## Expéditeur d'un message : « identity » (entier) en juillet 2025, d'autres noms acceptés par prudence.
 static func _expediteur(m: Variant) -> int:
 	if m is Dictionary:
-		for cle: String in ["remote_steam_id", "identity", "identity_steam_id"]:
+		for cle: String in ["identity", "remote_steam_id", "identity_steam_id"]:
 			var v: Variant = m.get(cle)
 			if v is int:
 				return v
