@@ -104,7 +104,7 @@ static func confirmer(car: Carriere, cid: String, o: Dictionary, mode: String, o
 		l2.append(["Apport (20 %)", _e(ap2)])
 		l2.append(["Emprunté à la banque", _e(plein - ap2)])
 	p.carte(corps, "Ou garder votre voiture", "%s va dans votre garage privé (%d place%s libre%s)." % [vj.nom, place, "s" if place > 1 else "", "s" if place > 1 else ""] if place > 0
-		else "Il faut un logement à vous avec une place de garage libre (touche B : mes biens).", l2,
+		else "Il faut un logement à vous avec une place de garage libre (%s : mes biens)." % Reglages.nom_touche("biens"), l2,
 		[["Acheter et garder l'ancienne", func() -> void: valider.call(true), place > 0 and Partie.argent >= (ap2 if mode == "credit" else plein)]], VERT if place > 0 else Color(0, 0, 0, 0))
 	Interface.ouvrir(p)
 	return p
