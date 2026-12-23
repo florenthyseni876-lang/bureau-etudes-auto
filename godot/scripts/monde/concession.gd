@@ -5,13 +5,14 @@ extends Node3D
 ## de livraison, drapeaux et totem au bord de la rue. Aucun logo : les noms des marques en lettres (js/42d).
 ##
 ## Repère local (Monde.local_concession) : origine au milieu du bord de rue, +z vers le fond, x le long de la rue.
-## API : zone_id, places_occasions (Array de {position, cap}, monde), livraison (Vector3), vendeur (Vector3), hall.
+## API : zone_id, places_occasions (Array de {position, cap}, monde), places_neuves, livraison (Vector3), vendeur (Vector3), hall.
 
 var zone_id := ""
 var zone: Dictionary
 var c: Dictionary
 var plan: Dictionary
 var places_occasions: Array[Dictionary] = []
+var places_neuves := {"hall": [], "expo": []}   ## {pos, cap} dans le repère de la concession
 var livraison := Vector3.ZERO
 var vendeur := Vector3.ZERO
 
@@ -165,7 +166,7 @@ func _hall(murs: Node3D) -> void:
 	for i in couleurs.size():
 		var px := x0 + (x1 - x0) * (i + 0.5) / couleurs.size()
 		Outils3D.cylindre(self, 2.3, 0.1, _l(px, cz + 0.6, 0.11), M(Color(0.82, 0.82, 0.86), 0.25, 0.3), 28)
-		_voiture(px, cz + 0.6, 0.12, 0.6 - 0.6 * i, Monde.couleur(couleurs[i]), murs)
+		_place_neuve("hall", px, cz + 0.6, 0.16, PI + 0.6 - 0.6 * i, murs)
 	var l := OmniLight3D.new()
 	l.position = _l(cx, cz, hh - 0.8)
 	l.omni_range = 19.0
@@ -206,7 +207,7 @@ func _parking(murs: Node3D) -> void:
 	# exposition : rangée face à la rue, 4 voitures
 	for i in couleurs.size():
 		var x := -W * 0.5 + 4.0 + i * 4.2
-		_voiture(x, 4.5, 0.0, PI, Monde.couleur(couleurs[i]), murs)
+		_place_neuve("expo", x, 4.5, 0.04, PI, murs)
 	# occasions : 8 places en épi le long du hall et de l'atelier
 	for i in 8:
 		var x := -W * 0.5 + 3.0 + i * 3.0
@@ -248,22 +249,10 @@ func _rue(murs: Node3D) -> void:
 		Outils3D.boite(f, Vector3(0.9, 1.6, 0.02), Vector3(0.48, 5.9, 0), M(Monde.couleur(c.fond) if i % 2 == 0 else Monde.couleur(c.bande), 0.6))
 
 
-## Voiture d'exposition : la carrosserie du prototype (les modèles du lot 1 la remplaceront), sans physique.
-func _voiture(x: float, z: float, y: float, cap: float, couleur: Color, murs: Node3D) -> void:
-	var car := Carrosserie.new()
-	car.position = _l(x, z, y)
-	car.rotation.y = cap
-	add_child(car)
-	car.construire(couleur)
-	for ph in car.phares:
-		ph.visible = false
-	# les versions proche et lointaine de la carrosserie gardent leurs distances ; rien au-delà de 110 m
-	for n: Node in car.find_children("*", "GeometryInstance3D", true, false):
-		var gi := n as GeometryInstance3D
-		gi.visibility_range_end = minf(gi.visibility_range_end, 110.0) if gi.visibility_range_end > 0.0 else 110.0
-		if String(car.get_path_to(gi)).begins_with("Roue"):
-			gi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # celle de la caisse suffit
-	Outils3D.mur(murs, Vector3(1.9, 1.4, 4.4), car.position + Vector3(0, 0.7, 0)).rotation.y = cap
+## Place d'une voiture neuve exposée (`ou` : hall ou expo) ; la voiture est posée par Vitrines (scripts/carriere/vitrines.gd).
+func _place_neuve(ou: String, x: float, z: float, y: float, cap: float, murs: Node3D) -> void:
+	places_neuves[ou].append({"pos": _l(x, z, y), "cap": cap})
+	Outils3D.mur(murs, Vector3(1.9, 1.4, 4.4), _l(x, z, y + 0.7)).rotation.y = cap
 
 
 ## Garage d'occasions de campagne (js/45k) : maison de village, cour de gravier, ardoise des prix, fanions.

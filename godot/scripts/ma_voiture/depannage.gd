@@ -274,7 +274,7 @@ func _batir() -> void:
 		var b := Outils3D.boite(tri, Vector3(0.5, 0.055, 0.02), Vector3(sin(k * TAU / 3.0) * 0.145, 0.2 - cos(k * TAU / 3.0) * 0.145, 0), rouge)
 		b.rotation.z = k * TAU / 3.0
 	_conducteur = Personnage.new()
-	_conducteur.construire(Color(0.23, 0.29, 0.39), Color(0.16, 0.16, 0.19))
+	_conducteur.habiller(ApparencePersonnage.de("panne|%.0f|%.0f" % [pos.x, pos.z]))
 	add_child(_conducteur)
 	_conducteur.global_position = pos + droite * 2.4 + avant * (c.L * 0.12)
 	_conducteur.regard = pos - droite * 6.0
@@ -677,8 +677,12 @@ func _process(delta: float) -> void:
 			if _ouverture != but:
 				_ouverture = move_toward(_ouverture, but, delta * 2.0)
 				voiture.carrosserie.regler_capot(_ouverture)
-	if is_instance_valid(_conducteur) and distance() < 12.0:
-		_conducteur.regard = _joueur()
+	if is_instance_valid(_conducteur):
+		var loin := distance()
+		if loin < 60.0:
+			_conducteur.regard = _joueur()
+		# il fait de grands signes quand on approche, tant que personne ne s'occupe de lui
+		_conducteur.pose = "salue" if loin < 60.0 and loin > 5.0 and actif.get("etat", "") == "attend" else "idle"
 
 
 func _chaque_minute() -> void:

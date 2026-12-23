@@ -5,7 +5,7 @@ extends RefCounted
 
 const STYLES := {
 	"garage1": {"mur": 0, "teinte": 0xa9b2ba, "acrotere": 0x6a727a, "sol": "beton", "teinte_sol": 0xa8a8a8, "lambris": 0x56697c, "haut": 0xdcd8ca, "lisere": 0xe86a1c,
-		"plafond": 0xcfcfc8, "pont": 0x4f5c68, "servante": 0x7a1a14, "vitree": false, "carrelage": true, "desordre": true,
+		"plafond": 0xcfcfc8, "pont": 0x4f5c68, "servante": 0x7a1a14, "vitree": false, "desordre": true,
 		"enseigne": {"fond": 0xe86a1c, "encre": 0xffffff, "t1": "GARAGE DU COIN", "t2": "Entretien · Réparation · Pneus", "w": 9.0, "h": 1.7}},
 	"garage2": {"mur": 0, "teinte": 0xf4f6f8, "acrotere": 0x2a5db0, "sol": "epoxy", "teinte_sol": 0xe4e8ee, "lambris": 0xf2f4f6, "haut": 0xf6f8fa, "lisere": 0x2a5db0,
 		"plafond": 0xf2f4f6, "pont": 0x2a5db0, "servante": 0x2a3f70, "vitree": true, "exposition": 2,

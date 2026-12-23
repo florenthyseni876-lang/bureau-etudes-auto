@@ -264,6 +264,21 @@ d'usine) ; le décor reflété est dessiné par `scripts/voitures/peinture.gdsha
 Pièces séparées sur la voiture en réparation : `Carrosserie.separer_baie()` / `reunir_baie()`, `separer_chassis(ids)` / `reunir_chassis()`.
 Ancres de la baie utilisées : `coils` (tableau, un par cylindre), `gearbox`, `bellhousing`, `starter`, `timing`, `inj`, `belt`, `tens`, `lambda`.
 
+### Personnages (`Personnage`, `scripts/personnages/`)
+
+Clients, salariés, candidats, conducteurs, contrôleur, voisine, ingénieur, autre joueur, policier (`AgentPolice`) : tous des `Personnage`.
+
+- `habiller(ap, tenue)` : `ap` est une apparence (`ReglesEmployes.apparence`, ou stable : `ApparencePersonnage.de(cle)`,
+  `.de_client(nom, plaque)`) ; `tenue` = « ville », « travail », « police ». Clés en plus : `habit` (tshirt, chemise, pull, veste),
+  `coiffe` (casquette, bonnet, police), `casque` (sa couleur). Même apparence → même personne, y compris après une sauvegarde.
+  `construire(couleurs…)` reste possible. Un modèle nouveau est bâti dans un autre fil : la personne paraît quelques images après
+  (`corps_pret()` pour attendre).
+- `pose` : idle, capot, roue, dessous, clavier, assis, parle, discute, menace ; `humeur` (−1 … 1), `parle`, `bras_tendus`, `yeux()`.
+- `CorpsPersonnage` : un squelette, deux maillages d'une surface par variante (partagés) ; couleurs dans le matériau, morphologie dans
+  l'échelle des os « v_… ». De près : visage, doigts, boutons (15 000 triangles) ; au-delà de `Personnage.LOIN` (12 m) : 2 200 au plus.
+- Coût par personne, ombres comprises : 3 appels de dessin à 5 m (30 avant), 1,8 à 25 m (24 avant) ; animation 15 à 30 µs, une image
+  sur trois au loin. Les passants de la ville gardent `MaillagePieton` (MultiMesh).
+
 ### Monde (`Monde`, `Ville`, `Garage`, `AccesMonde`) — lot 2
 
 - `Monde` (données pures, js/40 : ZD, makeZone) : `Monde.zone(id)`, `zones()`, `zones_du_type(type)`, `zone_en(x, z)`,
@@ -303,6 +318,8 @@ Ancres de la baie utilisées : `coils` (tableau, un par cylindre), `gearbox`, `b
   `construire(unite, regions)`. Décor commun : `DecorRegion` ; chaussées : `RouteMaillage`.
 - `TraficRegions` (nœud `TraficRegions` du jeu) : voitures sur les files des régions quand la caméra sort de la ville ; `imposer(n)`,
   `poser(voie, s, v)`, `vider()`, `etape(dt)`, `stats()`. Un choc avec le joueur émet « circulation:choc », comme en ville.
+  Autoroute : camions (`PoidsLourds`, 88 km/h, file de droite, semi-remorque articulée) et dépassements ; `_file_libre` décide d'un
+  changement de file (marges plus grandes pour le joueur). Un camion ne quitte pas l'autoroute.
   Portes de la ville : `Circulation` et `TraficRegions` se passent les voitures (`vers_regions`, `accueillir`) ; aucune n'apparaît ni
   ne disparaît à vue à moins de `Circulation.A_VUE` (150 m). Les bouts de rue sans suite ne sont parcourus que vers la ville.
 - `VoiesRegions.liste()` : files de circulation des régions et leurs raccords, au format de `RoutesPolice.ajouter_voies()`.

@@ -5,6 +5,7 @@ func plans() -> Dictionary:
 	return {
 		"tuning_client_cour": [11.0 * 60, _plan_cour],
 		"tuning_client_banc": [11.0 * 60, _plan_banc],
+		"tuning_client_manoeuvre": [11.0 * 60, _plan_manoeuvre],
 		"tuning_client_poste": [11.0 * 60, _plan_poste],
 		"tuning_client_cartographie": [11.0 * 60, _plan_carto],
 		"tuning_client_rendue": [11.0 * 60, _plan_rendue],
@@ -71,6 +72,23 @@ func _plan_banc() -> void:
 	await _regard(g.W(3.6, 12.6), t.clients.voiture_de(o).global_position + Vector3(0, 0.6, 0))
 
 
+## Un collègue rentre la voiture du client par la porte de l'atelier.
+func _plan_manoeuvre() -> void:
+	var t := await _preparer("prepa")
+	var o := await _commande(t, "tune1", "stage1x", "golfgti", 0xb03030)
+	var g := Garage.de_zone("tune1")
+	jeu.pieton.placer(g.W(1.0, 12.0), 0.0)
+	t.clients._scene[o.id].direct = false
+	t.clients.accepter(o)
+	var v := t.clients.voiture_de(o)
+	for i in 3000:
+		if g.to_local(v.global_position).z > 1.5 or not t.clients.en_manoeuvre(o):
+			break
+		await _attendre(1)
+	jeu.pieton.regarder(v.global_position + Vector3(0, 0.6, 0))
+	await _attendre(3)
+
+
 func _plan_poste() -> void:
 	var t := await _preparer("prepa")
 	var o := await _commande(t, "tune1", "stage1x", "golfgti", 0xb03030)
@@ -102,7 +120,7 @@ func _plan_cabine() -> void:
 	var o := await _commande(t, "tune2", "nacre", "mustang", 0x7a7f88)
 	await _faire(t, o, 4)
 	var g := Garage.de_zone("tune2")
-	await _regard(g.W(1.6, 24.4), t.clients.voiture_de(o).global_position + Vector3(0, 0.7, 0))
+	await _regard(g.W(2.4, 11.6), t.clients.voiture_de(o).global_position + Vector3(0, 0.7, 0))
 
 
 func _plan_garage() -> void:

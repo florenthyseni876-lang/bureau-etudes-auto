@@ -936,8 +936,8 @@ func _prepa_vallon() -> void:
 
 func _atelier_eclat() -> void:
 	var violet := H(0x8a2ad0)
-	# cabine de peinture vitrée au fond, entre les allées
-	var cab := g.poser(0.0, d - 7.0, "porte")
+	# cabine de peinture vitrée au fond, entre les allées ; ouverte vers les portes : les voitures y entrent en marche avant
+	var cab := g.poser(0.0, d - 7.0, "fond")
 	var cadre := M(H(0xdcdce4), 0.4, 0.5)
 	var verre := StandardMaterial3D.new()
 	verre.albedo_color = Color(0.85, 0.85, 0.95, 0.2)
@@ -953,9 +953,9 @@ func _atelier_eclat() -> void:
 	B(cab, Vector3(0.6, 2.2, 0.6), Vector3(3.3, 1.1, 1.8), M(H(0x6a6a74), 0.5, 0.4))
 	for x: float in [-2.8, 2.8]:
 		g.collision(x, d - 7.0, 0.2, 5.0, 3.0)
-	g.collision(0.0, d - 7.0 - 2.5, 5.7, 0.2, 3.0)
+	g.collision(0.0, d - 7.0 + 2.5, 5.7, 0.2, 3.0)
 	var en := Enseigne.creer(g, "CABINE DE PEINTURE", "Portes fermées pendant l'application", violet, Color.WHITE, 3.4, 0.7, true, 50.0)
-	en.position = g.L(0.0, d - 7.0 + 2.65, 3.6)
+	en.position = g.L(0.0, d - 7.0 - 2.65, 3.6)
 	en.rotation.y = PI
 	# mur de jantes (présentoir) et nuancier de teintes
 	var mj := g.poser(hx - 0.3, d * 0.45, "u-", 0.0)

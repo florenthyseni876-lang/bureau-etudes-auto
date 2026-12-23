@@ -49,7 +49,7 @@ const TYPES := {
 	"ordre": {"de": "hote", "champs": {"o": ["d", 40000], "g": ["d", 40000], "s": ["d", 400]}},
 	"ordres": {"de": "hote", "champs": {"ids": ["l", 40]}},
 	"voitures": {"de": "hote", "champs": {"l": ["l", 40]}},
-	"voiture": {"de": "deux", "champs": {"id": ["t", 40], "couleur": ["t", 6]}},
+	"voiture": {"de": "deux", "champs": {"id": ["t", 40], "couleur": ["t", 6], "tuning": ["d", 3000]}},
 }
 
 

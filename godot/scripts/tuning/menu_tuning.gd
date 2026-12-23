@@ -221,7 +221,13 @@ func _detail(o: Dictionary) -> String:
 
 
 func _boutons_achat(it: Dictionary, o: Dictionary) -> Array:
-	return [["Masquer" if essai == it else "Voir", essayer.bind(it)], ["Acheter · " + Partie.euros(o.total), acheter.bind(it), o.ok and Partie.argent >= o.total]]
+	var commande := []
+	if it.k == "part" and t.capacites(zone).diy and t.clients.payeur(zone) != "" and not o.stock:
+		var n := t.jeu.atelier.stock.en_commande(zone, Catalogues.TUNE + str(it.id))
+		commande = [["En commande" if n > 0 else "Commander", func() -> void:
+			_message.text = t.commander(it.id, zone)
+			rafraichir(), n == 0 and o.ok]]
+	return commande + [["Masquer" if essai == it else "Voir", essayer.bind(it)], ["Acheter · " + Partie.euros(o.total), acheter.bind(it), o.ok and Partie.argent >= o.total]]
 
 
 func _onglet_pieces(z: Container, ordre: Array) -> void:

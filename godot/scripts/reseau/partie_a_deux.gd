@@ -359,7 +359,7 @@ func _message(m: Dictionary) -> void:
 		"dodo", "nuit":
 			sommeil.message(m)
 		"voiture":
-			presence.choisir_voiture(m.id, m.couleur)
+			presence.choisir_voiture(m.id, m.couleur, m.tuning)
 		"mot":
 			if _t - _mot_recu > REPOS_MOT * 0.5 and str(m.txt).strip_edges() != "":
 				_mot_recu = _t
@@ -410,10 +410,10 @@ func _dire_ou_je_suis() -> void:
 	var vo := jeu.mode == "volant" and jeu.voiture_conduite != null
 	var v := jeu.voiture_conduite if vo else jeu.voiture
 	var oc := atelier.ordre_conduit() if vo and v != jeu.voiture else ""
-	var dite := [jeu.voiture.modele_id, jeu.voiture.couleur.to_html(false)]
+	var dite := [jeu.voiture.modele_id, jeu.voiture.couleur.to_html(false), Tuning.de(jeu).cfg()]
 	if dite != _voiture_dite:
 		_voiture_dite = dite
-		envoyer("voiture", {"id": dite[0], "couleur": dite[1]})
+		envoyer("voiture", {"id": dite[0], "couleur": dite[1], "tuning": dite[2]})
 	var p := v.physique
 	var pos := v.global_position if vo else jeu.pieton.global_position
 	envoyer("pos", {"t": int(_t * 1000.0), "vo": vo, "oc": oc,
