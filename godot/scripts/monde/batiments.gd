@@ -12,6 +12,9 @@ const PIERRE := 2
 const BUREAUX := 3
 const BETON := 4
 const UNI := 5
+## Types de fenêtres, dessinés par facade.gdshader (mêmes valeurs) : [demi-largeur relative au pas, bas, haut (parts d'un étage),
+## pas en mètres] — croisée, porte-fenêtre, baie moderne, fenêtre étroite.
+const FENETRES := [[0.24, 0.3, 0.8, 3.0], [0.19, 0.1, 0.8, 2.8], [0.34, 0.36, 0.8, 3.7], [0.2, 0.28, 0.82, 2.3]]
 
 ## js/45b : TINTS (teintes par matière).
 const TEINTES := {
@@ -21,6 +24,7 @@ const TEINTES := {
 }
 
 var _murs := {}      ## Vector2i (quartier) → SurfaceTool des façades
+var devantures := Devantures.new(self)
 var _toits := {}     ## Vector2i → SurfaceTool des toits à deux pans
 var materiau_facade: ShaderMaterial
 var materiau_tuiles: StandardMaterial3D
@@ -47,11 +51,11 @@ func _st(table: Dictionary, x: float, z: float) -> SurfaceTool:
 
 ## Une boîte de façade alignée sur les axes : chaque face verticale reçoit ses coordonnées de fenêtres.
 ## `hauteur_bat` = hauteur totale du bâtiment (pour les corniches), `style`, `boutique` (vitrines au rez-de-chaussée).
-func boite(centre: Vector3, taille: Vector3, teinte: Color, hauteur_bat: float, style: int, boutique: bool = false, pas: float = 3.0) -> void:
+func boite(centre: Vector3, taille: Vector3, teinte: Color, hauteur_bat: float, style: int, boutique: bool = false, pas: float = 3.0, fenetres: int = 0) -> void:
 	var st := _st(_murs, centre.x, centre.z)
 	var c := teinte
 	c.a = hauteur_bat / 100.0
-	var code := float(style * 10 + (1 if boutique else 0))
+	var code := float(style * 10 + (1 if boutique else 0) + fenetres * 100 + roundi(pas * 10.0) * 1000)
 	var h := taille * 0.5
 	# faces : normale, axe u (le long de la façade), axe v (vertical)
 	var faces := [
@@ -84,9 +88,9 @@ func boite(centre: Vector3, taille: Vector3, teinte: Color, hauteur_bat: float, 
 			st.add_vertex(p[i])
 
 
-## Détail en relief, couleur unie (corniche, socle, auvent, cadre de porte, bandeau).
-func uni(centre: Vector3, taille: Vector3, couleur: Color) -> void:
-	boite(centre, taille, couleur, 100.0, UNI)
+## Détail en relief, couleur unie (corniche, socle, auvent, cadre de porte, bandeau) ; `lumineux` : éclairé la nuit.
+func uni(centre: Vector3, taille: Vector3, couleur: Color, lumineux: bool = false) -> void:
+	boite(centre, taille, couleur, 100.0, UNI, lumineux)
 
 
 ## Toit à deux pans (js/45b : gable) : faîtage le long de x si `faitage_x`, pignons triangulaires.
@@ -140,7 +144,7 @@ func toit_deux_pans(cx: float, cz: float, w: float, d: float, hh: float, faitage
 
 
 ## Bâtiment complet (js/45b : building) : murs, socle, corniche, acrotère ou toit à deux pans, porte et auvent.
-## o : {x, z, w, d, H, devant ("N", "S", "E", "W"), style, teinte, boutique, toit ("plat" ou "pans"), teinte_toit, rh, pas}
+## o : {x, z, w, d, H, devant ("N", "S", "E", "W"), style, teinte, boutique, commerces (noms sur les devantures), fenetres, toit ("plat" ou "pans"), teinte_toit, rh, pas}
 ## Les couleurs de `o` sont en sRGB (celles du web) ; les sommets les portent en linéaire.
 func batiment(options: Dictionary) -> void:
 	var o := options.duplicate()
@@ -155,9 +159,13 @@ func batiment(options: Dictionary) -> void:
 	var style := int(o.get("style", ENDUIT))
 	var teinte: Color = o.get("teinte", Color(0.9, 0.86, 0.78))
 	var boutique := bool(o.get("boutique", false))
-	var pas := float(o.get("pas", 5.0 if style == BETON else 3.0))
-	boite(Vector3(cx, hh * 0.5, cz), Vector3(w, hh, d), teinte, hh, style, boutique, pas)
-	_reliefs(o, cx, cz, w, d, hh, style, boutique, pas, teinte)
+	# fenêtres : un type par immeuble, sauf si le lieu impose son pas
+	var fenetres := 0
+	if not o.has("pas") and style != BETON and style != BUREAUX:
+		fenetres = int(o.get("fenetres", posmod(roundi(cx * 0.37) + roundi(cz * 0.53) * 3 + roundi(w * 10.0), 4)))
+	var pas := float(o.get("pas", 5.0 if style == BETON else float(FENETRES[fenetres][3])))
+	boite(Vector3(cx, hh * 0.5, cz), Vector3(w, hh, d), teinte, hh, style, boutique, pas, fenetres)
+	_reliefs(o, cx, cz, w, d, hh, style, boutique, pas, teinte, fenetres)
 	# socle et corniche en relief
 	uni(Vector3(cx, 0.3, cz), Vector3(w + 0.14, 0.6, d + 0.14), o.get("socle", Color(0.55, 0.54, 0.52)))
 	var corniche: Color = o.get("corniche", Color(0.86, 0.84, 0.8))
@@ -181,18 +189,18 @@ func batiment(options: Dictionary) -> void:
 		uni(f + n * 0.5 + Vector3(0, 2.75, 0), t * 2.2 + Vector3(0, 0.1, 0) + n.abs() * 1.0, o.get("auvent", Color(0.3, 0.32, 0.34)))
 		uni(f + n * 0.3 + Vector3(0, 0.08, 0), t * 2.0 + Vector3(0, 0.16, 0) + n.abs() * 0.6, Color(0.7, 0.69, 0.66))
 	elif o.has("devant") and boutique:
-		# devanture : auvent de toile au-dessus des vitrines
+		# devantures : piliers, vitrines, bandeau, store et nom de chaque commerce
 		var n := _normale(o.devant)
 		var f := Vector3(cx, 0, cz) + n * (absf(n.x) * w * 0.5 + absf(n.z) * d * 0.5)
-		var t := Vector3(absf(n.z), 0, absf(n.x))
-		var l := (w if absf(n.z) > 0.5 else d) - 1.0
-		uni(f + n * 0.7 + Vector3(0, 3.0, 0), t * l + Vector3(0, 0.08, 0) + n.abs() * 1.4, o.get("auvent", Color(0.55, 0.16, 0.12)))
+		var rng := RandomNumberGenerator.new()
+		rng.seed = int(absf(cx * 31.0 + cz * 17.0))
+		devantures.poser(f, n, w if absf(n.z) > 0.5 else d, bool(o.get("commerces", false)), o.get("auvent", Color(0.55, 0.16, 0.12)), rng)
 
 
 ## Reliefs de façade (js/45b : winRow sill/lintel/shut, balcony, roofFlat clutter) : appuis et linteaux des fenêtres de la
 ## façade sur rue, bandeau au-dessus du rez-de-chaussée, balcons, édicules et climatiseurs sur les toits-terrasses.
 ## Les positions des fenêtres sont celles que dessine facade.gdshader (pas, rangées centrées, étages de 3,1 m).
-func _reliefs(o: Dictionary, cx: float, cz: float, w: float, d: float, hh: float, style: int, boutique: bool, pas: float, teinte: Color) -> void:
+func _reliefs(o: Dictionary, cx: float, cz: float, w: float, d: float, hh: float, style: int, boutique: bool, pas: float, teinte: Color, fenetres: int) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(absf(cx * 13.0 + cz * 7.0 + hh * 3.0))
 	var pierre := Color(0.87, 0.86, 0.82)
@@ -203,14 +211,20 @@ func _reliefs(o: Dictionary, cx: float, cz: float, w: float, d: float, hh: float
 		var f := Vector3(cx, 0, cz) + n * (absf(n.x) * w * 0.5 + absf(n.z) * d * 0.5)
 		var nb := maxi(1, floori((long - 1.4) / pas))
 		var y0 := 3.9 if boutique else 0.0
-		var lf := 0.48 * pas
+		var forme: Array = FENETRES[fenetres]
+		var lf := 2.0 * float(forme[0]) * pas
+		# chaînes d'angle claires et descente d'eau pluviale
+		if style != PIERRE and rng.randf() < 0.45:
+			for s: float in [-1.0, 1.0]:
+				uni(f + t * s * (long * 0.5 - 0.2) + n * 0.03 + Vector3(0, (hh + y0) * 0.5, 0), t * 0.44 + Vector3(0, hh - y0 - 0.4, 0) + n.abs() * 0.08, pierre * 0.95)
+		uni(f + t * (long * 0.5 - 0.55) * (1.0 if rng.randf() < 0.5 else -1.0) + n * 0.12 + Vector3(0, (hh + y0) * 0.5, 0), t * 0.09 + Vector3(0, hh - y0 - 0.3, 0) + n.abs() * 0.09, Color(0.42, 0.43, 0.44))
 		# bandeau entre le rez-de-chaussée et les étages
 		uni(f + n * 0.06 + Vector3(0, (3.9 if boutique else 3.1) + 0.06, 0), t * (long + 0.1) + Vector3(0, 0.14, 0) + n.abs() * 0.12, teinte * 0.86)
 		var balcons := hh > 6.5 and rng.randf() < 0.6
 		var etage := 0
 		while true:
-			var bas := y0 + etage * 3.1 + 0.3 * 3.1
-			var haut := y0 + etage * 3.1 + 0.8 * 3.1
+			var bas := y0 + etage * 3.1 + float(forme[1]) * 3.1
+			var haut := y0 + etage * 3.1 + float(forme[2]) * 3.1
 			if haut > hh - 0.7:
 				break
 			for k in nb:
@@ -223,6 +237,14 @@ func _reliefs(o: Dictionary, cx: float, cz: float, w: float, d: float, hh: float
 					uni(c + n * 0.05 + Vector3(0, haut + 0.07, 0), t * (lf + 0.2) + Vector3(0, 0.12, 0) + n.abs() * 0.1, pierre * 0.96)
 				else:
 					uni(c + n * 0.04 + Vector3(0, haut + 0.06, 0), t * (lf + 0.16) + Vector3(0, 0.12, 0) + n.abs() * 0.08, Color(0.55, 0.3, 0.24))
+				# garde-corps des portes-fenêtres
+				var balcon := balcons and etage >= 1 and k % 2 == 1
+				if fenetres == 1 and (etage > 0 or boutique) and not balcon:
+					var noir := Color(0.03, 0.03, 0.035)
+					uni(c + n * 0.12 + Vector3(0, bas + 0.95, 0), t * (lf + 0.1) + Vector3(0, 0.05, 0) + n.abs() * 0.05, noir)
+					uni(c + n * 0.12 + Vector3(0, bas + 0.12, 0), t * (lf + 0.1) + Vector3(0, 0.04, 0) + n.abs() * 0.04, noir)
+					for b in 5:
+						uni(c + n * 0.12 + t * (b - 2) * lf * 0.24 + Vector3(0, bas + 0.52, 0), t * 0.03 + Vector3(0, 0.84, 0) + n.abs() * 0.03, noir)
 				# balcons aux étages, une fenêtre sur deux
 				if balcons and etage >= 1 and k % 2 == 1:
 					uni(c + n * 0.5 + Vector3(0, bas - 0.12, 0), t * (lf + 0.5) + Vector3(0, 0.12, 0) + n.abs() * 0.95, pierre * 0.9)
