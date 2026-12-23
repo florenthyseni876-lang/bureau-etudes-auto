@@ -5,7 +5,7 @@ extends PlansCaptures
 
 func plans() -> Dictionary:
 	return {"deux_menu": [15.0 * 60, _plan_menu], "deux_code": [15.0 * 60, _plan_code], "deux_ami": [15.0 * 60, _plan_ami],
-		"deux_voiture": [15.0 * 60, _plan_voiture]}
+		"deux_message": [15.0 * 60, _plan_message], "deux_voiture": [15.0 * 60, _plan_voiture]}
 
 
 func _s() -> PartieADeux:
@@ -50,3 +50,10 @@ func _plan_ami() -> void:
 
 func _plan_voiture() -> void:
 	await _ami({"vo": true, "vx": -44.0, "vb": 0.4, "vr": 900.0})
+
+
+func _plan_message() -> void:
+	_s().ami = "Tom"
+	PanneauxReseau.ecrire(_s())
+	Interface.notifier("Tom : J'arrive !", "bien")
+	await _attendre(8)
