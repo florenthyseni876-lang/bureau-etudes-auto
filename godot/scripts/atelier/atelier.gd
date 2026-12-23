@@ -131,6 +131,7 @@ func _gestes_vidange() -> GestesVidange:
 # ═══════════ Mise en place ═══════════
 
 func _ready() -> void:
+	jeu.interactions.traduire = mots_du_point
 	_rng.randomize()
 	enregistrer_garage(_garage_du_coin())
 	_garages_du_monde()
@@ -888,12 +889,27 @@ func blocage(o: Dictionary) -> Array:
 	return l
 
 
+## Texte d'un geste, dit avec les mots du lieu : pont et étagère au garage, chandelles et coffre ailleurs.
+func mots(o: Dictionary, texte: String) -> String:
+	var g := garage_de(o) if not o.is_empty() else null
+	return MotsChandelles.dire(texte) if g != null and g.etagere == null else texte
+
+
+## Même chose pour un point visé (« vidange:j1:bouchon ») : son ordre est dans son nom.
+func mots_du_point(nom: String, texte: String) -> String:
+	var id := nom.get_slice(":", 1)
+	for o: Dictionary in ordres:
+		if str(o.id) == id:
+			return mots(o, texte)
+	return texte
+
+
 func pret_a_rendre(o: Dictionary) -> String:
 	if o.get("etat", "") != "travail":
 		return "Le travail n'a pas commencé."
 	var b := blocage(o)
 	if not b.is_empty():
-		return "Impossible de rendre la voiture : %s." % " ; ".join(b)
+		return mots(o, "Impossible de rendre la voiture : %s." % " ; ".join(b))
 	if sur_route(o) and not a_moi(o) and not (o.ordre as Array).all(func(id: String) -> bool: return o.done.has(id)):
 		return "La réparation n'est pas terminée."
 	var v := voiture_de(o)
@@ -912,7 +928,7 @@ func manque(o: Dictionary = {}) -> String:
 		return ""
 	for g: GestesTravail in familles_de(o):
 		if g.manque() != "":
-			return g.manque()
+			return mots(o, g.manque())
 	var restants: Array = (o.ordre as Array).filter(func(id: String) -> bool: return not o.done.has(id) and not o.parts[id].has("na"))
 	if not restants.is_empty():
 		return "Reste à remplacer : %s." % ", ".join(restants.map(func(id: String) -> String: return PiecesAuto.nom(str(o.mdl), id).to_lower()))

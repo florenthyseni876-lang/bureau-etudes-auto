@@ -14,6 +14,7 @@ var _attente_relache := false   ## E était déjà tenu quand la cible a changé
 var bruitages: Bruitages
 ## Jeu à deux, chez l'invité : detour.call(interactif, "fait" | "tenir" | "lacher") → vrai s'il s'en charge (demande à l'hôte).
 var detour: Callable
+var traduire: Callable          ## facultatif : Callable(nom du point, texte) → texte dit avec les mots du lieu
 
 
 func _ready() -> void:
@@ -27,6 +28,12 @@ func _ready() -> void:
 	_repere.render_priority = 10
 	_repere.visible = false
 	add_child(_repere)
+
+
+## Ce qui empêche l'action, comme on le montre au joueur.
+func raison_dite(i: Interactif) -> String:
+	var r := i.pourquoi_pas()
+	return str(traduire.call(i.nom, r)) if r != "" and traduire.is_valid() else r
 
 
 func ajouter(i: Interactif) -> Interactif:
@@ -76,7 +83,7 @@ func mettre_a_jour(oeil: Vector3, regard: Vector3, delta: float, actif: bool) ->
 	_repere.visible = true
 	_repere.global_position = cible.position()
 	var touche := "[b][color=#fbb83f]%s[/color][/b]" % Reglages.nom_touche("interagir")
-	var empeche := cible.pourquoi_pas()
+	var empeche := raison_dite(cible)
 	if empeche != "":
 		_repere.modulate = Color(0.75, 0.75, 0.78, 0.8)
 		_annuler()
