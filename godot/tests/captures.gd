@@ -85,7 +85,7 @@ func _ready() -> void:
 		for n: String in noms_tries:
 			f.store_string(lignes[n] + "\n")
 		f.close()
-	get_tree().quit(0)
+	Fermeture.quitter(get_tree())
 
 
 ## Compteurs de rendu de la dernière image : appels de rendu, primitives, objets, mémoire vidéo, temps CPU.

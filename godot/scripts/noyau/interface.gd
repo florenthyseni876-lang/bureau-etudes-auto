@@ -26,6 +26,7 @@ var _souris_avant := Input.MOUSE_MODE_VISIBLE
 func _ready() -> void:
 	layer = 30
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	get_tree().auto_accept_quit = false
 	theme_jeu = _creer_theme()
 	_racine = Control.new()
 	_racine.name = "Racine"
@@ -41,6 +42,16 @@ func _ready() -> void:
 	_notifications.offset_top = 16
 	_notifications.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_racine.add_child(_notifications)
+
+
+## Croix de la fenêtre, Alt+F4 : comme « Quitter le jeu » (partie enregistrée, fermeture sûre).
+func _notification(quoi: int) -> void:
+	if quoi != NOTIFICATION_WM_CLOSE_REQUEST or Fermeture.en_cours:
+		return
+	var jeu := get_tree().current_scene as Jeu
+	if jeu and jeu.reprendre_sauvegarde and not jeu.has_node("MenuPrincipal"):
+		Sauvegarde.sauvegarder()
+	Fermeture.quitter(get_tree())
 
 
 # ═══════════ Notifications ═══════════
