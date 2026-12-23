@@ -36,5 +36,6 @@ func brancher() -> void:
 		if Atelier.sur_route(o):
 			return d.raison_levage()
 		return str(levage.call(o)) if levage.is_valid() else ""
+	a.aide_roues = m.facteur_roues
 	a.cartes_comptoir.append(func(p: Panneau, conteneur: Container, zone: String) -> void: PanneauxMaVoiture.carte_garage(m, p, conteneur, zone))
 	Sauvegarde.enregistrer_section("ma_voiture", m.ecrire, m.lire)

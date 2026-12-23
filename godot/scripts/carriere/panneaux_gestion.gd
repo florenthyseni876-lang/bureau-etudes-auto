@@ -143,7 +143,33 @@ static func _registre(car: Carriere, p: Panneau, o: Container, zone: String, rou
 		b.append([("✓ " if f.get(x[0], false) else "") + str(x[1]), func() -> void:
 			f[x[0]] = not f.get(x[0], false)
 			rouvrir.call()])
-	var l := ge.registre(zone, f)
+	var saisie := LineEdit.new()
+	saisie.name = "Recherche"
+	saisie.placeholder_text = "Rechercher : client, plaque, modèle…"
+	saisie.text = str(f.get("q", ""))
+	saisie.clear_button_enabled = true
+	saisie.max_length = 40
+	PanneauxPatron._carte_boutons(p, o, "Filtres et tri", "Appuyez pour changer.", [], b, COULEURS.patron)
+	o.add_child(saisie)
+	var liste := VBoxContainer.new()
+	liste.name = "Resultats"
+	liste.add_theme_constant_override("separation", 8)
+	o.add_child(liste)
+	_resultats(car, p, liste, zone)
+	# seule la liste est redessinée : la saisie garde le curseur (js/65 wire)
+	saisie.text_changed.connect(func(t: String) -> void:
+		f.q = t
+		vue.lim = PAGE
+		_resultats(car, p, liste, zone))
+
+
+## Voitures du registre qui passent les filtres et la recherche.
+static func _resultats(car: Carriere, p: Panneau, o: Container, zone: String) -> void:
+	for x: Node in o.get_children():
+		o.remove_child(x)
+		x.queue_free()
+	var ge := car.gestion
+	var l := ge.registre(zone, vue.f)
 	var ca := 0.0
 	var marge := 0.0
 	var note := 0.0
@@ -151,8 +177,7 @@ static func _registre(car: Carriere, p: Panneau, o: Container, zone: String, rou
 		ca += float(x.encaisse)
 		marge += float(x.marge)
 		note += float(x.note)
-	PanneauxPatron._carte_boutons(p, o, "%s · encaissé %s · marge %s%s" % [_voit(l.size()), _eu(ca), _eu(marge, true), (" · note %s/5" % Gestion.nombre(note / l.size(), 0.1)) if not l.is_empty() else ""],
-		"Filtres et tri : appuyez pour changer.", [], b, COULEURS.patron)
+	p.carte(o, "%s · encaissé %s · marge %s%s" % [_voit(l.size()), _eu(ca), _eu(marge, true), (" · note %s/5" % Gestion.nombre(note / l.size(), 0.1)) if not l.is_empty() else ""])
 	if l.is_empty():
 		p.texte(o, "Aucune voiture ne correspond." if not (ge.G(zone).reg as Array).is_empty() else "Aucune voiture rendue depuis le début du suivi.")
 	for x: Dictionary in l.slice(0, vue.lim):
@@ -173,7 +198,7 @@ static func _registre(car: Carriere, p: Panneau, o: Container, zone: String, rou
 	if l.size() > int(vue.lim):
 		PanneauxPatron._carte_boutons(p, o, "%d voitures de plus" % (l.size() - int(vue.lim)), "", [], [["Afficher plus", func() -> void:
 			vue.lim = int(vue.lim) + PAGE
-			rouvrir.call()]])
+			_resultats(car, p, o, zone)]])
 
 
 ## Fiche d'une voiture rendue (js/65 ficheHTML).

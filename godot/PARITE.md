@@ -25,7 +25,6 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 | A1 | Panne à diagnostiquer : aucune aide | `61`, `46` | la fiche n'affiche qu'une étape : « ▶ Rendre la voiture ». Le web montre les indices déjà relevés, les moyens de chercher, puis les étapes une fois la pièce trouvée | atelier |
 | A2 | Réparer une panne trouvée sans les gestes réels | `46`, `25-meca-pannes` | les gestes ne se branchent que sur les pièces écrites dans l'ordre ; une panne a un ordre vide, tout se fait par les boutons du panneau | atelier |
 | A3 | Une seule voiture à la fois par famille de gestes | `46` | avec deux voitures aux freins, la seconde n'a que les boutons (`Atelier._brancher_gestes`) | atelier |
-| A4 | Objectif du premier client qui suit l'avancement | `42` (`firstJobStep`) | texte fixe. Le web dit : attendez, prenez les pièces, pièce en rupture : commandez-la, réparez, rendez | carrière |
 | A5 | Travail automatique continu | `55`, `39-meca-auto` | J traite d'un coup les voitures présentes, puis s'arrête ; le web enchaîne les clients qui arrivent, sous les yeux du joueur, jusqu'à un nouvel appui | atelier |
 
 ### B. Se remarquent
@@ -36,21 +35,18 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 | B5 | Guide : pas à pas de chaque travail, diagnostic, astuces | `50`, `21-meca-guide` | bases et fiche des travaux par niveau ; il manque les pas à pas (vidange, freins, bougies, courroie, distribution…), la méthode de diagnostic, l'occasion | atelier |
 | B6 | À deux : acheter un garage ensemble, parts, salaires et dividendes acceptés par l'autre | `52`, `57`, `56` | absent ; une seule caisse, celle de l'hôte | réseau, entreprise |
 | B7 | Inspecter et observer en visant la pièce | `46` (inspections, `buildBayNames`) | l'inspection se fait dans le panneau ; les pièces du moteur n'ont ni nom ni explication quand on les vise | gestes |
-| B8 | Enregistrement automatique toutes les 30 s | `40` | seulement à chaque voiture rendue, nuit, achat important et en quittant : un plantage peut coûter plusieurs minutes | noyau |
 
 ### C. Mineurs
 
 | # | Manque | Web | Domaine |
 |---|---|---|---|
 | C1 | Se baisser (touche X) pour regarder sous la voiture | `47`, `34-meca-chassis` | joueur |
-| C5 | Suivi de gestion : recherche par client, voiture ou plaque | `65`, `54-meca-gestion` | carrière |
 | C6 | Agrandissements de la réserve visibles dans le garage | `66`, `55-meca-patron` | monde |
 | C7 | Portraits sur les CV | `60`, `60b` | carrière |
 | C8 | Ouvrir et refermer la portière passager pour le filtre d'habitacle | `44h`, `46`, `33-meca-habitacle` | gestes |
 | C9 | Entonnoir à poser et à retirer pour le remplissage | `46` | gestes |
 | C10 | Site de commande : vider le panier, +5, filtres « courantes » et « rares » | `59` | atelier |
 | C11 | Choix « voir l'étape suivante » : premiers travaux, toujours, jamais ; choix du mode classique (menus) | `46`, `16-meca-gestes`, `46-meca-zoom-plaquettes` | atelier |
-| C12 | Mode administrateur : le bouton « Outils » et le réglage des gestes automatiques | `54` | entreprise |
 
 ### Corrigés depuis l'audit
 
@@ -59,15 +55,19 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 | B1 | Concessions : vendeur, voitures à viser ; les neuves exposées étaient une carrosserie générique | `scripts/carriere/vitrines.gd` : vrais modèles du web avec leur prix, vendeur qui salue, neuves et occasions à viser | concessions |
 | B2 | Guidage vers une concession depuis la carte | clic sur n'importe quel lieu (le web : les concessions seulement) et bouton « Concessions… » | concessions : carte |
 | B3 | Voiture préparée visible par l'ami | message « voiture » du réseau | reseau : voir marcher et conduire |
+| B8 | Enregistrement automatique toutes les 30 s | intégré avec prototype-godot | enregistrement |
 | C2 | Du stock du garage au coffre | onglet « Réserve du garage », seulement là où l'on travaille ou chez soi | ma_voiture : réserve |
 | C3 | Tuning : commander, repérer, points à viser | menu, carnet, `poste:…` | tuning_clients : commander, viser |
+| A4 | Objectif du premier client qui suit l'avancement | `scripts/carriere/premier_client.gd` : attendre, accueillir, commander, prendre, monter sur le pont, réparer, refermer, rendre | carriere : premier client |
 | C4 | L'automobiliste en panne fait signe | posture « salue » | depannage : batterie à plat |
+| C5 | Recherche dans le suivi de gestion | client, plaque, modèle, travail ou personne ; la liste suit la frappe | carriere : suivi de gestion |
+| C12 | Mode administrateur : « Outils » et gestes | bouton « Outils » (établi), « Gestes réels » ou « Tout par les boutons » ; « Finir le travail » prend les pièces et garde l'expérience entière | carriere : administrateur |
 
 ## Écarts voulus
 
 | Fonction du web | Choix dans Godot |
 |---|---|
-| Outils et douilles dans un inventaire de 12 cases, touches 1 à 0, R, V, X ; à prendre à la servante (`41`, `46`, `21-meca-guide`) | **?** L'atelier fournit les outils : l'outil et la douille sont affichés, jamais à prendre. Plus simple, mais une partie du jeu disparaît (mauvais outil, mauvaise douille) |
+| Outils et douilles dans un inventaire de 12 cases, touches 1 à 0, R, V, X ; à prendre à la servante (`41`, `46`, `21-meca-guide`) | **À faire (atelier)** : outils à la servante et bonne douille, avec un réglage pour les couper. Aujourd'hui l'outil et la douille sont affichés, jamais à prendre |
 | Clients posés directement sur les ponts, une seule porte (`41`, `45c`) | Les clients arrivent par la rue, on conduit leur voiture sur le pont, chaque pont a sa porte |
 | Commandes tactiles, téléphone (`40`, `11`, `54-meca-gestion-telephone`, `52-meca-virage-tactile`) | Jeu Steam : clavier, souris et manette ; interface adaptée au Steam Deck |
 | Jeu à deux par PeerJS avec un code de 6 lettres (`56`) | Adresse et code, ou invitation Steam (préparée, jamais essayée avec le vrai Steam) |
@@ -77,7 +77,7 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 | Rendre la voiture d'un automobiliste sans l'avoir réparée (`63`) | Refusé ; on peut renoncer sans pénalité |
 | Clients de tuning seulement là où l'on travaille (`58`) | Aussi dans son garage équipé quand on s'y trouve |
 | Peinture mate « à rendre brillante » (`58`) | « Polir et contrôler la teinte » |
-| Compresseur et triangle s'achètent sans servir (`63b`) | Identique au web : à retirer ou à rendre utiles **?** |
+| Compresseur et triangle s'achètent sans servir (`63b`) | Utiles, jamais nécessaires : pneus gonflés (usure moitié moindre 500 km), pneu crevé regonflé, gestes de roues −40 % chez soi ; triangle posé au bord de la route : pourboire +10 % et +0,4 de réputation (tests ma_voiture et depannage) |
 
 ## Tableau par fichier
 
@@ -90,7 +90,7 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 | Se baisser | `47` | absent (C1) | — | — |
 | Horloge, nuit, dormir, réveil | `40`, `52` | fait | `noyau/partie.gd`, `entreprise/immobilier.gd` | carriere : chez soi |
 | Menu, réglages, retour à l'accueil, nouvelle partie | `40` | fait | `ui/menu.gd`, `ui/menu_principal.gd` | noyau, plateforme |
-| Enregistrement automatique | `40` | partiel (B8) | `noyau/sauvegarde.gd` | noyau : sauvegarde |
+| Enregistrement automatique | `40` | fait | `noyau/sauvegarde.gd` | enregistrement |
 | Livre des mouvements d'argent | `40` | fait | `ui/carnet.gd` | noyau : panneaux |
 | Physique, freinage, chocs, aides à la conduite | `40p`, `40e` | fait | `vehicule/physique.gd` | conduite : recette à ±5 % |
 | Boîtes et moteurs, boîte manuelle | `40m` | fait | `vehicule/` | conduite : boîte manuelle |
@@ -109,7 +109,7 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 | Devis, facture, note, paie, réputation, expérience | `41` | fait | `atelier/regles_atelier.gd` | atelier : identiques au web |
 | Inspecter, démonter, monter par le panneau | `41` | fait | `atelier/panneaux_atelier.gd` | atelier : plaquettes par les panneaux |
 | Inventaire des pièces | `41` | fait | `atelier/inventaire_atelier.gd` | atelier |
-| Outils en main, servante, douilles | `41`, `46` | écart voulu ? | `gestes/outils_geste.gd` (affichage) | gestes : outils et douilles |
+| Outils en main, servante, douilles | `41`, `46` | à faire (atelier, avec un réglage) | `gestes/outils_geste.gd` (affichage) | gestes : outils et douilles |
 | Valise et codes défaut | `41`, `51` | fait | `atelier/pannes/diagnostic.gd` | pannes, atelier : scénario 12 |
 | Essai sur route | `41` | fait | `atelier/pannes/` | pannes : essai conduit |
 | 35 symptômes, fausses pistes, dégâts en chaîne | `51`, `51b` | fait | `donnees/`, `atelier/pannes/` | pannes : chaque symptôme |
@@ -153,7 +153,7 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 | Emplois, promotion, paie, rémunération comparée | `42` | fait | `carriere/carriere.gd` | carriere : postes = web |
 | Entretien d'embauche, diplômes, stages | `42` | fait | `carriere/qcm.gd` | carriere |
 | Prêts | `42` | fait | `carriere.gd` | carriere : prêts = web |
-| Tutoriel et objectifs | `42` | partiel (A4) | `carriere.gd` (`tutoriel`) | vu en jeu |
+| Tutoriel et objectifs | `42` | fait | `carriere.gd` (`tutoriel`), `premier_client.gd` | carriere : premier client |
 | Ingénieur, missions, fondation de la marque | `42` | fait | `bureau_etudes/` | bureau : missions, fondation |
 | Cumuler un emploi et son garage | `42`, `56-meca-cumul` | fait | `carriere.gd` | carriere : trente jours chez Brivio |
 | Achat, crédit, reprise, essai d'une voiture | `42d` | fait | `carriere/concessions.gd` | carriere : concession en jeu |
@@ -167,10 +167,10 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 | Annonces, CV, entretiens, équipe | `60` | fait | `carriere/employes.gd`, `entretien.gd` | carriere : employés |
 | Portraits sur les CV | `60` | absent (C7) | — | — |
 | Tableau de bord, registre, rentabilité | `65` | fait | `carriere/gestion.gd` | carriere : suivi = web |
-| Recherche dans le registre | `65` | absent (C5) | — | — |
+| Recherche dans le registre | `65` | fait | `carriere/panneaux_gestion.gd` | carriere : suivi de gestion |
 | Prix, affluence, travaux acceptés, contrat de flotte | `66` | fait | `carriere/patron.gd` | carriere : réglages = web |
 | Réserve agrandie visible | `66` | partiel (C6) | `patron.gd` (places seulement) | code lu |
-| Mode administrateur | `54` | partiel (C12) | `entreprise/admin.gd` | carriere : administrateur |
+| Mode administrateur | `54` | fait | `entreprise/admin.gd` | carriere : administrateur |
 
 ### Ma voiture, dépannage, tuning, police, à deux (`56`, `58`, `62` à `64`)
 
@@ -198,8 +198,8 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 | 12, 19, 39, 43-stock | atelier (le mode continu de 39 manque : A5) |
 | 13, 14, 20, 26, 30, 37, 38, 42, 45-employes, 50-concession, 54-gestion, 55, 56 | carriere, concessions |
 | 15, 28, 32, 33, 34-chassis, 35-baie, 43-formes, 44-textures, 46-lissage, 52-studio | voitures (se baisser : C1 ; portière passager : C8) |
-| 16, 22, 23, 24, 34-boites, 34-roue-deposee, 40-ecrous, 46-zoom* | gestes (mauvais outil : écart voulu ?) |
-| 18, 21 | mains et outils : B4 ; guide : B5 ; touches d'inventaire : écart voulu ? |
+| 16, 22, 23, 24, 34-boites, 34-roue-deposee, 40-ecrous, 46-zoom* | gestes (mauvais outil : à faire, atelier) |
+| 18, 21 | mains et outils : B4 ; guide : B5 ; touches d'inventaire : à faire, atelier |
 | 25, 47-niveaux-plan | pannes (étapes et gestes après diagnostic : A1, A2) |
 | 27, 46-voitures-ville | circulation |
 | 40-blocages | atelier et gestes ; annonce de la valise à acheter à la première panne : non retrouvée |

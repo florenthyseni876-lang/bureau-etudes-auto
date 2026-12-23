@@ -12,6 +12,11 @@ static func dialogue(d: Depannage, message: String = "") -> Panneau:
 		var t := Panneau.creer("Dépannage : " + str(d.actif.nom), "Travail en cours", 700.0, 380.0)
 		var raison := d.jeu.atelier.pret_a_rendre(d.ordre())
 		t.texte(t.corps(), "« Ça avance ? »\n\n%s" % ("Le travail est fini : « Rendre la voiture » à la portière." if raison == "" else raison))
+		if d.triangle_possible():
+			t.bouton_pied("Poser mon triangle", func() -> void:
+				d.poser_triangle()
+				t.fermer()
+				dialogue(d))
 		t.bouton_pied("Renoncer (sans pénalité)", func() -> void:
 			t.fermer()
 			d.abandonner())
@@ -54,6 +59,10 @@ static func dialogue(d: Depannage, message: String = "") -> Panneau:
 	var suite := [["Appeler une dépanneuse pour lui", func() -> void:
 		p.fermer()
 		d.depanneuse()]]
+	if d.triangle_possible():
+		suite.push_back(["Poser mon triangle", func() -> void:
+			d.poser_triangle()
+			refaire.call("« Ah, merci, je me sens plus en sécurité. »")])
 	if not (pn.garage as Array).is_empty():
 		suite.push_front(["Remorquer à mon garage", func() -> void:
 			var non := d.remorquer()

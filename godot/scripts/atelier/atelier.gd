@@ -61,6 +61,7 @@ var tuning_ici: Callable      ## Callable(zone) → bool : ce lieu travaille ave
 ## geste (bruit, temps en plus) ; `levage_noir.call(ordre)` → "" ou la raison qui empêche de lever (chandelles).
 var geste_noir: Callable
 var levage_noir: Callable
+var aide_roues: Callable      ## Callable(ordre) → durée des gestes de roues (1 : normale ; moins avec le compresseur du joueur)
 ## Honnêteté (lot carrière, js/49) : relecture de la facture au comptoir `au_comptoir.call(ordre)`, suites
 ## `apres_rendu.call(ordre, job, évaluation)`, carte de l'écran de rendu `facturation.call(panneau, conteneur, ordre, évaluation,
 ## rouvrir)`, pièce neuve de l'employeur mise en vente `vol_de_stock.call(pièce, prix)`, textes du carnet.
@@ -1298,6 +1299,10 @@ func basculer_pont(o: Dictionary) -> String:
 	return ""
 
 
+func facteur_roues(o: Dictionary) -> float:
+	return float(aide_roues.call(o)) if aide_roues.is_valid() else 1.0
+
+
 func basculer_roues(o: Dictionary, ax: String) -> String:
 	if mandataire.is_valid():
 		mandataire.call("roues", o.id, ax + ("0" if int(o.st[ax]) == 1 else "1"))
@@ -1312,8 +1317,9 @@ func basculer_roues(o: Dictionary, ax: String) -> String:
 		o.st[ax] = 0
 	else:
 		o.st[ax] = 1
-	avancer_minutes(8)
-	_ng(o, "roues", "", 8)
+	var minutes := roundf(8.0 * facteur_roues(o))
+	avancer_minutes(minutes)
+	_ng(o, "roues", "", minutes)
 	return ""
 
 

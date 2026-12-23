@@ -61,7 +61,7 @@ var procedure: ProcedureGuidee
 var voiture: Voiture
 var _rng := RandomNumberGenerator.new()
 var _conducteur: Personnage
-var _decor: Node3D             ## triangle, câbles
+var _decor: Node3D             ## triangle du joueur, câbles
 var _cables: MeshInstance3D
 var _feux: StandardMaterial3D
 var _point: Node3D
@@ -265,20 +265,52 @@ func _batir() -> void:
 	_decor = Node3D.new()
 	_decor.name = "DecorPanne"
 	add_child(_decor)
-	var tri := Node3D.new()
-	tri.position = pos - avant * (c.L * 0.5 + 14.0)
-	tri.rotation.y = cap
-	_decor.add_child(tri)
-	var rouge := Outils3D.materiau(Color(0.9, 0.1, 0.07), 0.4, 0.0, 0.5)
-	for k in 3:
-		var b := Outils3D.boite(tri, Vector3(0.5, 0.055, 0.02), Vector3(sin(k * TAU / 3.0) * 0.145, 0.2 - cos(k * TAU / 3.0) * 0.145, 0), rouge)
-		b.rotation.z = k * TAU / 3.0
+	if actif.get("triangle", false):
+		_montrer_triangle()
 	_conducteur = Personnage.new()
 	_conducteur.habiller(ApparencePersonnage.de("panne|%.0f|%.0f" % [pos.x, pos.z]))
 	add_child(_conducteur)
 	_conducteur.global_position = pos + droite * 2.4 + avant * (c.L * 0.12)
 	_conducteur.regard = pos - droite * 6.0
 	_point.global_position = _conducteur.global_position + Vector3(0, 1.25, 0)
+
+
+func _montrer_triangle() -> void:
+	var cap: float = actif.cap
+	var tri := Node3D.new()
+	tri.name = "Triangle"
+	tri.position = position() - Vector3(sin(cap), 0, cos(cap)) * (voiture.carrosserie.L * 0.5 + 14.0)
+	tri.rotation.y = cap
+	_decor.add_child(tri)
+	var rouge := Outils3D.materiau(Color(0.9, 0.1, 0.07), 0.4, 0.0, 0.5)
+	for k in 3:
+		var b := Outils3D.boite(tri, Vector3(0.5, 0.055, 0.02), Vector3(sin(k * TAU / 3.0) * 0.145, 0.2 - cos(k * TAU / 3.0) * 0.145, 0), rouge)
+		b.rotation.z = k * TAU / 3.0
+
+
+## Le triangle du joueur peut-il servir ici ? (jamais demandé : sans lui, rien ne change)
+func triangle_possible() -> bool:
+	return actif.get("etat", "") == "aide" and not actif.get("triangle", false) and ma.outil("triangle") > 0
+
+
+## Pose son triangle derrière la voiture en panne : l'automobiliste est rassuré (pourboire, réputation). On le reprend en partant.
+func poser_triangle() -> bool:
+	if not triangle_possible():
+		return false
+	actif.triangle = true
+	jeu.atelier.avancer_minutes(1)
+	_montrer_triangle()
+	return true
+
+
+## Pourboire de l'automobiliste rassuré par le triangle : 10 % de la récompense, 2 € au moins ; 0 sans triangle.
+func _pourboire(gain: float) -> float:
+	if not actif.get("triangle", false):
+		return 0.0
+	var plus := maxf(2.0, roundf(gain * 0.1))
+	Partie.gagner(plus, "Pourboire de " + str(actif.nom))
+	jeu.atelier.reputation = clampf(ReglesAtelier.r2(jeu.atelier.reputation + 0.4), 0.0, 100.0)
+	return plus
 
 
 ## Pneu avant droit à plat : la jante descend, le caoutchouc s'étale sur la route, la caisse penche de ce côté (_process).
@@ -473,13 +505,14 @@ func _fin_procedure() -> void:
 func _remercier(gain: float, fautes: int) -> void:
 	var a := jeu.atelier
 	stats.aidees = int(stats.aidees) + 1
-	stats.gains = float(stats.gains) + gain
+	var plus := _pourboire(gain)
+	stats.gains = float(stats.gains) + gain + plus
 	a.reputation = clampf(ReglesAtelier.r2(a.reputation + (0.8 if fautes > 0 else 1.6)), 0.0, 100.0)
 	var fidele := _rng.randf() < 0.3
 	if fidele:
 		fideles.append({"nom": actif.nom, "jour": Partie.jour})
 		stats.fideles = int(stats.fideles) + 1
-	Interface.notifier("%s repart, soulagé : « Merci infiniment ! »%s%s" % [actif.nom, " Quelques erreurs ont réduit votre récompense." if fautes > 0 else "", " Il passera sûrement au garage." if fidele else ""], "bien")
+	Interface.notifier("%s repart, soulagé : « Merci infiniment ! »%s%s%s" % [actif.nom, " Votre triangle l’a rassuré : %s de pourboire." % Partie.euros(plus) if plus > 0.0 else "", " Quelques erreurs ont réduit votre récompense." if fautes > 0 else "", " Il passera sûrement au garage." if fidele else ""], "bien")
 	Partie.emettre("depannage:fini", {"id": actif.id, "nom": actif.nom, "gain": gain})
 	_faire_repartir()
 
@@ -503,6 +536,8 @@ func remorquer() -> String:
 	var nom := str(actif.nom)
 	var mdl := str(actif.mdl)
 	var couleur := int(actif.couleur)
+	var gratif := float(_rng.randi_range(12, 25))
+	var plus := _pourboire(gratif)
 	_tout_retirer()
 	var o := a.faire_venir_client(true, {"travaux": (p.garage as Array).duplicate(), "client": nom, "mdl": mdl, "couleur": couleur}, z)
 	a.avancer_minutes(35)
@@ -512,10 +547,9 @@ func remorquer() -> String:
 	var place: Array = g.places[i] if i >= 0 else [Vector3(porte.x + 6.0, 0, porte.y), 0.0]
 	jeu.voiture.placer(place[0], place[1])
 	jeu.pieton.placer(g.attente_client + Vector3(0.8, 0, 0.8), 0.0)
-	var gratif := float(_rng.randi_range(12, 25))
 	Partie.gagner(gratif, "Remorquage de " + nom)
 	stats.remorques = int(stats.remorques) + 1
-	stats.gains = float(stats.gains) + gratif
+	stats.gains = float(stats.gains) + gratif + plus
 	a.reputation = clampf(ReglesAtelier.r2(a.reputation + 1.5), 0.0, 100.0)
 	Interface.notifier("%s est remorqué jusqu’à %s : sa voiture est maintenant une cliente du garage." % [nom, g.nom], "bien")
 	return "" if not o.is_empty() else "Le garage n’a pas pu prendre la voiture."
@@ -528,7 +562,7 @@ func depanneuse() -> void:
 	var gratif := float(_rng.randi_range(6, 14))
 	Partie.gagner(gratif, "Merci de " + str(actif.nom))
 	stats.dep = int(stats.dep) + 1
-	stats.gains = float(stats.gains) + gratif
+	stats.gains = float(stats.gains) + gratif + _pourboire(gratif)
 	jeu.atelier.reputation = clampf(ReglesAtelier.r2(jeu.atelier.reputation + 0.5), 0.0, 100.0)
 	jeu.atelier.ajouter_xp(panne().comp, 2.0)
 	Interface.notifier("Vous restez avec %s jusqu’à l’arrivée de la dépanneuse." % actif.nom, "bien")
