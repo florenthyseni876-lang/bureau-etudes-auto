@@ -96,7 +96,7 @@ func _ready() -> void:
 			reprendre_focus()))
 	_bouton("Succès", func() -> void: _panneau(PanneauxPlateforme.succes(jeu)))
 	_bouton("Crédits", func() -> void: _panneau(PanneauxPlateforme.credits()))
-	_bouton("Quitter", func() -> void: get_tree().quit())
+	_bouton("Quitter", func() -> void: Fermeture.quitter(get_tree()))
 	Interface.panneau_ferme.connect(_panneau_ferme)
 	reprendre_focus.call_deferred()
 

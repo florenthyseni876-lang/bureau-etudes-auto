@@ -12,6 +12,7 @@ func tests() -> Array:
 		["Touches par contexte : H guide à pied, klaxon au volant", _test_touches_contexte],
 		["Horloge arrêtée par un panneau (grande carte), moteur actif", _test_horloge_arretee],
 		["Actions de l'atelier et du mécanicien à pied : défauts, contexte, réattribution", _test_actions_pied],
+		["Quitter : le programme se ferme toujours, même avec des calculs en attente", _test_quitter],
 		["Recommencer la partie 5 fois : rien ne survit", _test_recommencer],
 	]
 
@@ -310,3 +311,35 @@ func _test_actions_pied() -> Array:
 	Reglages.touches = touches
 	Reglages.appliquer_touches()
 	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
+## Dix moteurs à part quittent avec des tâches de fond en attente (sans Fermeture, ils se bloquent tous) ; et personne n'appelle
+## SceneTree.quit() directement.
+func _test_quitter() -> Array:
+	var directs: Array[String] = []
+	var dossiers: Array[String] = ["res://scripts", "res://modules"]
+	while not dossiers.is_empty():
+		var d: String = dossiers.pop_back()
+		for sd in DirAccess.get_directories_at(d):
+			dossiers.append(d.path_join(sd))
+		for f in DirAccess.get_files_at(d):
+			if f.ends_with(".gd") and f != "fermeture.gd" and FileAccess.get_file_as_string(d.path_join(f)).contains(".quit("):
+				directs.append(f)
+	var pids: Array[int] = []
+	for i in 10:
+		pids.append(OS.create_process(OS.get_executable_path(), ["--headless", "--audio-driver", "Dummy", "--path", ProjectSettings.globalize_path("res://"),
+			"--script", "res://tests/cadre/fermeture_essai.gd"]))
+	var debut := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - debut < 25000 and pids.any(func(p: int) -> bool: return OS.is_process_running(p)):
+		OS.delay_msec(100)
+	var fermes := 0
+	var codes_justes := 0
+	for p in pids:
+		if OS.is_process_running(p):
+			OS.kill(p)          # moteur lancé par ce test
+		else:
+			fermes += 1
+			if OS.get_process_exit_code(p) == 7:
+				codes_justes += 1
+	return [directs.is_empty() and fermes == 10 and codes_justes == 10, "%d moteurs fermés sur 10 en %.1f s, code rendu juste : %d ; appels directs à quit() : %s" % [
+		fermes, (Time.get_ticks_msec() - debut) / 1000.0, codes_justes, directs]]
