@@ -980,7 +980,8 @@ func _test_noir_jeu() -> Array:
 			break
 		await _images(1)
 	var roues := a.basculer_roues(o, "av") == ""
-
+	for g: GestesTravail in a.familles_de(o):       # plaquettes changées, roues reposées et serrées
+		g.faire_tout()
 	o.done["plaq_av"] = 1
 	o.st.av = 0
 	o.promis = 1e9

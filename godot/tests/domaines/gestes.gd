@@ -25,6 +25,10 @@ func tests() -> Array:
 		["Toutes les pièces à la suite : essence en travers (208)", _test_toutes.bind("p208")],
 		["Toutes les pièces à la suite : diesel (Clio IV)", _test_toutes.bind("clio4")],
 		["Toutes les pièces à la suite : moteur en long, propulsion (BMW 320d)", _test_toutes.bind("bmw320d")],
+		["Panne trouvée, réparée aux gestes : plaquettes au métal et disques abîmés, roues déjà déposées pour chercher (208)", _test_panne_freins],
+		["Panne trouvée : vidange de l'huile seule, puis filtre seul abîmé par la panne", _test_panne_huile],
+		["Les 59 pannes : la cause et ses dégâts en chaîne ont tous leurs gestes, rien aux boutons", _test_pannes_toutes],
+		["Deux voitures à la fois : mêmes freins, mêmes vidanges, chacune ses gestes, ses pièces et son bac", _test_deux_voitures],
 		["Protection sous moteur : quatre vis, tôle, pont bloqué", _test_protection],
 		["Vue rapprochée : cadrage, menu, séries d'écrous, serrage en étoile, zones, retour", _test_vue],
 		["Vue rapprochée à la souris : clic droit, menu, geste, Échap", _test_vue_souris],
@@ -860,3 +864,218 @@ func _test_vue_manette() -> Array:
 	await _images(3)
 	var pied := not Interface.bloque_le_jeu() and jeu.camera.mode == "pieton"
 	return [fiche and survol and serie and tous and tourne and zone == "roue:1" and pied, "fiche des étapes visible : %s ; écrou atteint au stick : %s (%d images) ; croix puis A : série lancée %s, tous desserrés %s ; stick droit tourne : %s ; RB : %s ; B : à pied %s" % [fiche, survol, pas, serie, tous, tourne, zone, pied]]
+
+
+## Client en panne, sur le pont ; joueur capable de tout.
+func _en_panne(symp: String, mdl: String, usures: Dictionary) -> Dictionary:
+	var a := jeu.atelier
+	(jeu.get_meta("carriere") as Carriere).embaucher("meca")
+	a.stats.rendues = 5
+	a.reputation = 20.0
+	_expert([])
+	for k: String in ReglesAtelier.outils_catalogue():
+		a.inventaire.outils[k] = 1
+	var o := a.faire_venir_client(true, {"symp": symp, "mdl": mdl, "rend": false})
+	a.accepter(o)
+	o.promis = 1e9
+	for id: String in o.parts:
+		if not o.parts[id].has("na"):
+			o.parts[id].u = usures.get(id, 20)
+	var p := jeu.garage.pont
+	a.voiture_de(o).placer(Vector3(p.global_position.x, 0, p.global_position.z), p.global_rotation.y)
+	await _images(5)
+	return o
+
+
+func _test_panne_freins() -> Array:
+	var j: Array[String] = []
+	var a := jeu.atelier
+	var o := await _en_panne("plaq_metal", "p208", {"plaq_av": 95, "disq_av": 85})
+	await _lever(o)
+	var avant := a.familles_de(o).size()
+	j.append(a.basculer_roues(o, "av"))
+	j.append(a.inspecter(o, "plaq_av"))
+	var trouvee := a.familles_de(o).size() == 1 and a.pieces_par_gestes(o).has("plaq_av") and avant == 0
+	j.append(a.inspecter(o, "disq_av"))
+	j = j.filter(func(x: String) -> bool: return x != "")
+	# le bouton du panneau et les gestes voient les mêmes roues : reposées (à serrer au couple), puis de nouveau déposées
+	var gf := a.familles_de(o)[0] as GestesFreins
+	var panneau: bool = a.basculer_roues(o, "av") == "" and gf.e.w[0].o == 0 and int(gf.e.w[0].n[0]) == 2 and gf.malus() == 0.0 and not gf.blocage().is_empty()
+	panneau = panneau and a.basculer_roues(o, "av") == "" and gf.e.w[1].o == 1 and int(gf.e.bac.ecrou) == 2 * (gf.e.w[0].n as Array).size()
+	var arriere := a.basculer_roues(o, "ar") + a.inspecter(o, "plaq_ar") + a.basculer_roues(o, "ar")      # l'autre essieu reste au panneau
+	a.stock.ajouter("garage1", "plaq_av", 1)
+	a.stock.ajouter("garage1", "disq_av", 1)
+	a.prendre_besoins("garage1")
+	for i: int in [0, 1]:
+		if not await _frein_disque(o, i, true, j):
+			return [false, "frein %d : %s" % [i, "; ".join(j)]]
+	if not await _reposer_roues(o, [0, 1], j) or not await _faire(o, "pedale", j):
+		return [false, "remontage : " + "; ".join(j)]
+	if not await _rendre(o, j):
+		return [false, "; ".join(j)]
+	var h: Dictionary = a.hist[0]
+	return [trouvee and panneau and arriere == "" and int(h.note) == 5 and j.is_empty(), "aucun geste avant la cause ; plaquettes inspectées : gestes branchés %s, roues avant déjà au sol, reposées puis déposées au panneau %s, roues arrière au panneau « %s » ; plaquettes et disques changés à la main, rendue %d★, %s" % [
+		trouvee, panneau, arriere, int(h.note), Partie.euros(float(h.facture))]]
+
+
+func _point_vidange(o: Dictionary, nom: String, j: Array[String]) -> bool:
+	for it: Interactif in jeu.interactions.liste:
+		if it.nom == "vidange:%s:%s" % [o.id, nom]:
+			if it.est_visible() and it.pourquoi_pas() == "":
+				it.action.call()
+				await _images(1)
+				return true
+			j.append("%s : visible %s, « %s »" % [nom, it.est_visible(), it.pourquoi_pas()])
+			return false
+	j.append(nom + " introuvable")
+	return false
+
+
+func _test_panne_huile() -> Array:
+	var j: Array[String] = []
+	var a := jeu.atelier
+	# turbo : coupable, puis huile et filtre abîmés, vus l'un après l'autre
+	var o := await _en_panne("turbo", "clio4", {"turbo": 95, "huile": 85, "filtre_huile": 85})
+	o.st.capot = 1
+	await _lever(o)
+	for id: String in ["turbo", "huile"]:
+		var r := a.inspecter(o, id)
+		if r != "":
+			return [false, id + " : " + r]
+	var g: GestesVidange = null
+	for f: GestesTravail in a.familles_de(o):
+		if f is GestesVidange:
+			g = f
+	if g == null:
+		return [false, "pas de gestes pour l'huile"]
+	a.inventaire.ajouter({"k": "neuve", "id": "huile", "src": "etagere"})
+	await _images(2)
+	var seule: bool = g.e.fournitures and not g.etapes().any(func(x: Array) -> bool: return "filtre" in x[0])
+	for p: String in ["bac_prendre", "bac_poser", "bouchon"]:
+		if not await _point_vidange(o, p, j):
+			return [false, "; ".join(j)]
+	var n := 0
+	while g.e.coule and n < 900:
+		await _images(1)
+		n += 1
+	for p: String in ["bouchon", "bac_poser"]:
+		if not await _point_vidange(o, p, j):
+			return [false, "; ".join(j)]
+	await _baisser(o, j)
+	if not await _point_vidange(o, "remplissage", j):
+		return [false, "; ".join(j)]
+	g.verser(g.capacite / GestesVidange.DEBIT_REMPLISSAGE)
+	g._fin_versement()
+	if not await _point_vidange(o, "remplissage", j) or not await _point_vidange(o, "jauge", j):
+		return [false, "; ".join(j)]
+	var huile: bool = o.done.has("huile") and not o.done.has("filtre_huile") and g.manque() == ""
+	# le filtre, vu ensuite : le bac ressert
+	await _lever(o)
+	a.inspecter(o, "filtre_huile")
+	var manque := g.manque()
+	a.inventaire.ajouter({"k": "neuve", "id": "filtre_huile", "src": "etagere"})
+	await _images(2)
+	for p: String in ["bac_prendre", "bac_poser", "filtre", "filtre", "filtre", "bac_poser"]:
+		if not await _point_vidange(o, p, j):
+			return [false, "filtre : " + "; ".join(j)]
+	var ok: bool = seule and huile and "filtre" in manque and o.done.has("filtre_huile") and g.manque() == "" and g.blocage().is_empty() and g.malus() == 0.0
+	return [ok, "huile seule : étapes sans filtre %s, vidange finie %s ; filtre vu après : « %s », changé %s" % [seule, huile, manque, o.done.has("filtre_huile")]]
+
+
+func _test_pannes_toutes() -> Array:
+	var a := jeu.atelier
+	var refs: Array = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/pannes_references.json")).essais
+	var ecarts: Array[String] = []
+	var n := 0
+	for r: Dictionary in refs:
+		var o := await _en_panne(str(r.symp), str(r.mdl), {})
+		if o.is_empty():
+			ecarts.append("%s : pas de client" % r.symp)
+			continue
+		if not a.familles_de(o).is_empty():
+			ecarts.append("%s : des gestes avant la cause" % r.symp)
+		o.st.capot = 1
+		o.st.av = 1
+		o.st.ar = 1
+		await _lever(o)
+		for id: String in [str(o.symp.c)] + (Diagnostic.symptome_de(o).get("ch", []) as Array):
+			if o.parts[id].has("na"):
+				continue
+			var x := a.inspecter(o, id)
+			if x != "":
+				ecarts.append("%s/%s : %s" % [r.symp, id, x])
+			elif not a.pieces_par_gestes(o).has(id):
+				ecarts.append("%s/%s sur %s : sans gestes" % [r.symp, id, r.mdl])
+			n += 1
+		if "Rendre" in str(a.manque(o)) or a.manque(o) == "":
+			ecarts.append("%s : rien à faire ?" % r.symp)
+		for f: GestesTravail in a.familles_de(o):
+			f.arreter()
+		a._gestes.erase(o.id)
+		jeu.garage.pont.regler_hauteur(0.0, a.voiture_de(o))
+		a._fin_client(o)
+		await _images(2)
+	return [ecarts.is_empty() and n > 59, "%d pannes, %d pièces à changer, toutes aux gestes ; écarts : %s" % [refs.size(), n, "aucun" if ecarts.is_empty() else "; ".join(ecarts.slice(0, 6))]]
+
+
+func _test_deux_voitures() -> Array:
+	var j: Array[String] = []
+	var a := jeu.atelier
+	(jeu.get_meta("carriere") as Carriere).embaucher("meca")
+	a.stats.rendues = 5
+	_expert([])
+	var ga: GarageAtelier = a.garages["garage1"]
+	var l: Array[Dictionary] = []
+	for i in 2:
+		var o := a.faire_venir_client(true, {"travaux": ["huile", "filtre_huile", "plaq_av"], "nom": "Essai", "mdl": ["p208", "golf7"][i], "rend": false})
+		a.accepter(o)
+		o.promis = 1e9
+		var p := ga.ponts[i]
+		a.voiture_de(o).placer(Vector3(p.global_position.x, 0, p.global_position.z), p.global_rotation.y)
+		l.append(o)
+	await _images(5)
+	var familles: bool = l.all(func(o: Dictionary) -> bool: return a.familles_de(o).size() == 2)
+	for id: String in ["huile", "filtre_huile", "plaq_av"]:
+		while a.stock.qte("garage1", id) < 2:
+			a.stock.ajouter("garage1", id, 1)
+	var b: Array = a.besoins("garage1")[0]
+	var comptes: bool = b.count("huile") == 2 and b.count("filtre_huile") == 2 and b.count("plaq_av") == 2
+	var prises := a.prendre_besoins("garage1")
+	await _images(3)
+	var gv := l.map(func(o: Dictionary) -> GestesVidange: return a.familles_de(o).filter(func(g: GestesTravail) -> bool: return g is GestesVidange)[0])
+	var fournies: bool = gv[0].e.fournitures and gv[1].e.fournitures and a.inventaire.nombre("neuve", "plaq_av") == 2 and a.besoins("garage1") == [[], []]
+	# les roues de la première déposées : rien ne bouge sur la seconde
+	var gf := l.map(func(o: Dictionary) -> GestesFreins: return a.familles_de(o).filter(func(g: GestesTravail) -> bool: return g is GestesFreins)[0])
+	for i in 2:
+		ga.ponts[i].regler_hauteur(PontElevateur.HAUT, a.voiture_de(l[i]))
+	await _images(4)
+	a.basculer_roues(l[0], "av")
+	var separees: bool = gf[0].e.w[0].o == 1 and gf[1].e.w[0].o == 0 and int(l[1].st.av) == 0
+	# un seul bac proposé à la fois ; pris pour la première, posé, il laisse prendre celui de la seconde
+	var proposes := func() -> Array: return jeu.interactions.liste.filter(func(it: Interactif) -> bool: return it.nom.ends_with(":bac_prendre") and it.est_visible()).map(func(it: Interactif) -> String: return it.nom.get_slice(":", 1))
+	var bacs := [proposes.call()]
+	await _point_vidange(l[0], "bac_prendre", j)
+	bacs.append(proposes.call())
+	await _point_vidange(l[0], "bac_poser", j)
+	bacs.append(proposes.call())
+	await _point_vidange(l[1], "bac_prendre", j)
+	await _point_vidange(l[1], "bac_poser", j)
+	for o: Dictionary in l:
+		await _point_vidange(o, "bouchon", j)
+	await _images(60)
+	var coulent: bool = gv[0].e.vidange > 0.05 and gv[1].e.vidange > 0.05
+	var bac_ok: bool = bacs == [[l[0].id], [], [l[1].id]]
+	# les plaquettes des deux, l'une après l'autre
+	a.basculer_roues(l[1], "av")
+	for o: Dictionary in l:
+		for i in 2:
+			await _frein_disque(o, i, false, j)
+	var freins: bool = l.all(func(o: Dictionary) -> bool: return o.done.has("plaq_av"))
+	# enregistrées et relues
+	var d: Dictionary = JSON.parse_string(JSON.stringify(a.ecrire()))
+	a.lire(d)
+	await _images(3)
+	var relues: bool = a.ordres.size() == 2 and a.ordres.all(func(o: Dictionary) -> bool: return a.familles_de(o).size() == 2 and o.done.has("plaq_av") and (a.familles_de(o).filter(func(g: GestesTravail) -> bool: return g is GestesVidange)[0] as GestesVidange).e.bac == "pose")
+	var ok: bool = familles and comptes and prises == 6 and fournies and separees and bac_ok and coulent and freins and relues and j.is_empty()
+	return [ok, "deux familles de gestes chacune %s ; étagère : %s, %d pièces prises, servies aux deux %s ; roues indépendantes %s ; bacs proposés tour à tour %s ; les deux huiles coulent %s ; plaquettes des deux %s ; relues %s %s" % [
+		familles, comptes, prises, fournies, separees, bac_ok, coulent, freins, relues, "; ".join(j)]]

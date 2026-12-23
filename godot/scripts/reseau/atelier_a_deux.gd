@@ -818,6 +818,8 @@ func _lire_ordre(m: Dictionary) -> void:
 	if avant != "travail" and o.etat == "travail":
 		a.confier(ici)
 	ici.etat = o.etat
+	if o.etat == "travail" and o.get("symp") is Dictionary:
+		a._brancher_gestes(ici)             # la cause vient peut-être d'être trouvée
 	for g: GestesTravail in a.familles_de(ici):
 		var d: Variant = m.g.get((g.get_script() as GDScript).get_global_name())
 		if d is Dictionary:
