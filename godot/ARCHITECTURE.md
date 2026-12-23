@@ -301,6 +301,13 @@ identiques à `donnees/performances_web.json`, vérifié par le test « Recette 
 - `Carrosserie.regler_peintures(caisse, capot)`, `regler_hauteur(dy)`.
 - `PanneauxTuning.accueil / menu / banc` ; `ApercuVoiture` : aperçu 3D d'une voiture dans un panneau.
 
+### Ma voiture (lot 10, `scripts/ma_voiture/`)
+
+- `MaVoiture.de(jeu)` : `etat()` (usure en % de la voiture actuelle, une fiche par voiture), `regler(champs)`, `ajouter_km(km)`,
+  `appoint(quoi)`, `declarer(panne)` / `reparer(panne)`, coffre (`outil`, `conso`, `piece`, `ranger`, `prendre`, `acheter`).
+  Événements `ma_voiture:panne` et `ma_voiture:reparee` ({id}). Section de sauvegarde « ma_voiture ». Pannes : `Voiture.PANNES`.
+- `ProcedureGuidee.lancer(ma, id, fin)` : gestes à faire dans l'ordre (`cables`, `roue`, `bidon`).
+
 ### Conformité (lot 10 → police)
 
 `(jeu.get_node("Police") as Police).infractions.conformite = func(v: Voiture) -> Dictionary` renvoie
