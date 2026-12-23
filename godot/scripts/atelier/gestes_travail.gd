@@ -14,6 +14,7 @@ extends Node3D
 ##   func commencer() -> void                    points d'interaction sur la voiture, objets (bac…) : le travail commence
 ##   func arreter() -> void                      voiture rendue ou partie : tout retirer
 ##   func manque() -> String                     prochaine étape à faire (vide si les gestes sont finis)
+##   func suivant() -> Array[String]             prochains gestes utiles, pour l'aide « étape suivante »
 ##   func blocage() -> Array                     ce qui empêche de rendre la voiture (bouchon ouvert…) (js/46 MWG.blocage)
 ##   func raison_baisser() -> String             ce qui empêche de baisser le pont (bac sous la voiture…)
 ##   func malus() -> float                       points retirés à la note pour des gestes mal faits (js/46 MWG.malus)
@@ -44,6 +45,12 @@ func arreter() -> void:
 
 func manque() -> String:
 	return ""
+
+
+## Prochains gestes utiles, le premier d'abord : débuts de noms de points (« ecrou:0 », « piece:batterie »), ou « @lever », « @baisser »,
+## « @ouvrir », « @fermer » (capot), « @etagere ». L'aide montre le premier qui est visible et possible (EtapeSuivante).
+func suivant() -> Array[String]:
+	return []
 
 
 func blocage() -> Array:

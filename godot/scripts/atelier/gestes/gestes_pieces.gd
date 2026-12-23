@@ -200,6 +200,62 @@ func manque() -> String:
 	return ""
 
 
+func suivant() -> Array[String]:
+	for id: String in SPECS:
+		if not _concerne(id):
+			continue
+		var s: Dictionary = _etat(id)
+		var sp: Dictionary = SPECS[id]
+		var cache := sp.has("cover")
+		var a_faire := _voulu(id) and int(s.x) != 2
+		if not (a_faire or int(s.x) == 1 or (cache and int(s.cv) == 0) or (s.f as Array).has(0)):
+			continue
+		var l := _acces(id)
+		if a_faire and int(s.x) == 0:
+			for i in (s.f as Array).size():
+				if int(s.f[i]) == 1:
+					l.append("fix:%s:%d" % [id, i])
+			if cache and int(s.cv) == 1:
+				l.append("cv:" + id)
+			l.append("piece:" + id)
+		elif int(s.x) == 1:
+			l.append("piece:" + id)
+		else:
+			if cache and int(s.cv) == 0:
+				l.append("cv:" + id)
+			for i in (s.f as Array).size():
+				if int(s.f[i]) == 0:
+					l.append("fix:%s:%d" % [id, i])
+		return l
+	if _concerne("bougies"):
+		var fin := _pas_bougies().size()
+		# le cylindre le moins avancé d'abord : le jeu usé sort en entier avant la première bougie neuve
+		var cyl := range((e.bp.st as Array).size()).filter(func(i: int) -> bool: return int(e.bp.st[i]) < fin and (_voulu("bougies") or int(e.bp.st[i]) > 0))
+		cyl.sort_custom(func(a: int, b: int) -> bool: return int(e.bp.st[a]) * 100 + a < int(e.bp.st[b]) * 100 + b)
+		if not cyl.is_empty():
+			var l := _acces("bougies")
+			for i: int in cyl:
+				l.append("bougie:%d" % i)
+			return l
+	if _concerne("courroie_acc") and int(e.cr.k) < 7 and (_voulu("courroie_acc") or int(e.cr.k) > 0):
+		var l := _acces("courroie_acc")
+		l.append("courroie:")
+		return l
+	if not e.sk.is_empty() and (int(e.sk.on) == 0 or (e.sk.f as Array).has(0)):
+		return ["@lever", "protection_vis"] if int(e.sk.on) == 1 else ["@lever", "protection"]
+	return []
+
+
+## Capot ou pont à ouvrir d'abord pour atteindre cette pièce.
+func _acces(id: String) -> Array[String]:
+	match str(Catalogues.piece(id).zone):
+		"capot":
+			return ["@baisser", "@ouvrir"]
+		"cabine":
+			return []
+	return ["@lever"]
+
+
 func blocage() -> Array:
 	var l := []
 	for id: String in SPECS:
@@ -819,8 +875,12 @@ func _interactions_piece(id: String) -> void:
 	for it: Interactif in atelier.jeu.interactions.liste:
 		if it.nom == _nom("piece:%s" % id):
 			var vis_avant: Callable = it.visible
+			var faible: WeakRef = weakref(it)
 			it.visible = func() -> bool:
-				it.maintien = float(sp.get("pose_hold", 0.8)) if int(s.x) == 1 else float(sp.get("dep_hold", 0.7))
+				var moi: Interactif = faible.get_ref()
+				if moi == null:
+					return false
+				moi.maintien = float(sp.get("pose_hold", 0.8)) if int(s.x) == 1 else float(sp.get("dep_hold", 0.7))
 				return bool(vis_avant.call())
 
 
@@ -972,8 +1032,12 @@ func _interactions_bougie(i: int, n: int, diesel: bool) -> void:
 	for it: Interactif in atelier.jeu.interactions.liste:
 		if it.nom == _nom("bougie:%d" % i):
 			var vis_avant: Callable = it.visible
+			var faible: WeakRef = weakref(it)
 			it.visible = func() -> bool:
-				it.maintien = 0.6 if ecart_requis.call() else float((pas_courant.call() as Dictionary).hold)
+				var moi: Interactif = faible.get_ref()
+				if moi == null:
+					return false
+				moi.maintien = 0.6 if ecart_requis.call() else float((pas_courant.call() as Dictionary).hold)
 				return bool(vis_avant.call())
 
 
@@ -1063,7 +1127,11 @@ func _construire_courroie() -> void:
 		for it: Interactif in atelier.jeu.interactions.liste:
 			if it.nom == _nom(it_nom):
 				var vis_avant: Callable = it.visible
+				var faible: WeakRef = weakref(it)
 				it.visible = func() -> bool:
+					var moi: Interactif = faible.get_ref()
+					if moi == null:
+						return false
 					var k := int(e.cr.k)
-					it.maintien = 0.6 if k == 0 and not bool(e.cr.sch) else float(COURROIE[mini(k, 6)][2])
+					moi.maintien = 0.6 if k == 0 and not bool(e.cr.sch) else float(COURROIE[mini(k, 6)][2])
 					return bool(vis_avant.call())

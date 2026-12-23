@@ -132,6 +132,96 @@ func manque() -> String:
 	return ""
 
 
+func suivant() -> Array[String]:
+	var l: Array[String] = []
+	var coins := range(4).filter(_concerne)
+	var reste: bool = coins.any(func(i: int) -> bool: return e.w[i].o == 0 and _a_faire(i))
+	for i: int in coins:
+		if e.w[i].o == 0 and _a_faire(i) and (e.w[i].n as Array).has(3) and not leve():
+			l.append("ecrou:%d" % i)
+	if not l.is_empty():
+		return l
+	if reste or coins.any(func(i: int) -> bool: return e.w[i].o == 1 or (e.w[i].n as Array).has(0)):
+		l.append("@lever")
+	for i: int in coins:       # toutes les roues d'abord : un essieu se travaille des deux côtés
+		if e.w[i].o == 0 and _a_faire(i):
+			for j in (e.w[i].n as Array).size():
+				if int(e.w[i].n[j]) > 0:
+					l.append("ecrou:%d:%d" % [i, j])
+			l.append("roue:%d" % i)
+	if reste:
+		return l
+	for i: int in coins:
+		if e.w[i].o == 1:
+			l.append_array(_suivant_coin(i))
+	for i: int in coins:
+		if e.w[i].o == 0 and (e.w[i].n as Array).has(0):
+			for j in (e.w[i].n as Array).size():
+				if int(e.w[i].n[j]) == 0:
+					l.append("ecrou:%d:%d" % [i, j])
+	if l.size() > 1:
+		return l
+	if coins.any(func(i: int) -> bool: return (e.w[i].n as Array).has(2)) or e.pompe:
+		l.append("@baisser")
+	for i: int in coins:
+		if (e.w[i].n as Array).has(2):
+			l.append("ecrou:%d" % i)
+	if e.pompe:
+		l.append("pedale")
+	return l
+
+
+## Gestes d'un coin, roue déposée, dans l'ordre.
+func _suivant_coin(i: int) -> Array[String]:
+	var l: Array[String] = []
+	var b: Dictionary = e.b[i]
+	var ax := _ax(i)
+	var plaq: bool = _voulu("plaq_" + ax) and b.pd != 2
+	var disq: bool = _voulu("disq_" + ax) and b.ds != 2
+	var vis := func(cle: String, tab: String, etat: int) -> void:
+		for j in 2:
+			if int(b[tab][j]) == etat:
+				l.append("%s:%d:%d" % [cle, i, j])
+	if _tambour(i):
+		if b.ds == 0 and (plaq or disq):
+			l.append("tambour:%d" % i)
+		if b.ds == 1 and (plaq or b.pd == 1):
+			l.append("machoires:%d" % i)
+		if b.ds == 1:
+			l.append("tambour:%d" % i)
+	elif plaq or disq:
+		if b.tl == 0:
+			vis.call("vis_et", "cb", 1)
+			l.append("etrier:%d" % i)
+		if b.pd == 0:
+			l.append("plaquettes:%d" % i)
+		if disq:
+			if b.ds == 0:
+				vis.call("vis_br", "br", 1)
+			l.append("disque:%d" % i)
+		if b.ds == 1:
+			return l          # le disque neuf d'abord
+		if b.pi == 0:
+			l.append("piston:%d" % i)
+		l.append("plaquettes:%d" % i)
+	if not plaq and not disq and not _tambour(i):
+		vis.call("vis_br", "br", 0)
+		if b.pd == 1:
+			l.append_array(["piston:%d" % i, "plaquettes:%d" % i])
+		if b.tl == 1:
+			l.append("etrier:%d" % i)
+		vis.call("vis_et", "cb", 0)
+	if i < 2:
+		for id: String in LIAISON:
+			if _voulu(id) and int(b.get(id, 0)) != 2:
+				l.append("%s:%d" % [id, i])
+	if _voulu("pneus") and int(e.w[i].get("t", 0)) == 0:
+		l.append("pneu:%d" % i)
+	if not _a_faire(i) and _frein_pret(i) == "":
+		l.append("roue:%d" % i)
+	return l
+
+
 func blocage() -> Array:
 	var l := []
 	var serres := 0
