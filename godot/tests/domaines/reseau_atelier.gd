@@ -37,6 +37,10 @@ func _test_atelier_etat() -> Array:
 	a.accepter(o)
 	var memes := func(x: Dictionary) -> bool:
 		return x.ordres.has(o.id) and x.ordres[o.id].etat == "travail" and JSON.stringify(x.ordres[o.id].gestes) == JSON.stringify(JSON.parse_string(JSON.stringify(a.familles_de(o).map(func(g: GestesTravail) -> Dictionary: return g.ecrire()))))
+	# ses fenêtres ne proposent que ce qu'il peut faire ici : ni embauche, ni travail automatique
+	var comptoir: Array = await b.dire("boutons", ["comptoir", o.id])
+	var cabine: Array = await b.dire("boutons", ["cabine", o.id])
+	r.fenetres = "Accepter le travail" in comptoir and "Rendre la voiture" in cabine and not "Travail automatique" in cabine and not comptoir.any(func(t: String) -> bool: return "apprenti" in t or "mécanicien" in t.to_lower())
 	r.gestes_neufs = a.familles_de(o).size() == 2 and not (await _vu(b, memes)).is_empty()
 	for g: GestesTravail in a.familles_de(o):
 		g.faire_tout()

@@ -233,6 +233,15 @@ func recharger() -> bool:
 	return Sauvegarde.charger()
 
 
+## Boutons que propose une fenêtre de l'atelier à ce joueur.
+func boutons(fenetre: String, id: String) -> Array:
+	var a := jeu.atelier
+	var p := PanneauxAtelier.comptoir(a, "garage1") if fenetre == "comptoir" else PanneauxAtelier.point(a, a.ordre_par_id(id), "cabine")
+	var l := p.boutons().map(func(b: Button) -> String: return b.text)
+	p.fermer()
+	return l
+
+
 func ecrire_mot(texte: String) -> bool:
 	return _s().dire(texte)
 
