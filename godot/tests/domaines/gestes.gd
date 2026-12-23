@@ -28,6 +28,8 @@ func tests() -> Array:
 		["Protection sous moteur : quatre vis, tôle, pont bloqué", _test_protection],
 		["Vue rapprochée : cadrage, menu, séries d'écrous, serrage en étoile, zones, retour", _test_vue],
 		["Vue rapprochée à la souris : clic droit, menu, geste, Échap", _test_vue_souris],
+		["Vue rapprochée à la manette : curseur au stick, A, croix, zones, B", _test_vue_manette],
+		["Outils et douilles de la vue rapprochée : mêmes tailles que le web", _test_outils],
 		["Durées de maintien de la version web", _test_durees],
 	]
 
@@ -784,3 +786,76 @@ func _test_durees() -> Array:
 		if absf(it.maintien - float(attendu[nom])) > 0.001:
 			ecarts.append("%s %.2f s (web %.2f s)" % [nom, it.maintien, attendu[nom]])
 	return [ecarts.is_empty(), "%d gestes vérifiés ; écarts : %s" % [attendu.size(), ", ".join(ecarts) if not ecarts.is_empty() else "aucun"]]
+
+
+## Tailles calculées par js/46 sockOf (exécuté avec node) pour quatre modèles.
+const DOUILLES_WEB := {"p208": {"bolt": 14, "brk": 19, "nut": 21, "bat": 13, "alt": 15, "plugs": 16, "glow": 8, "clip": 8, "top": 15, "inj": 10, "gear": 15, "arm": 13, "tens": 15, "sonde": 22}, "golf7": {"bolt": 13, "brk": 19, "nut": 17, "bat": 10, "alt": 13, "plugs": 14, "glow": 8, "clip": 10, "top": 13, "inj": 8, "gear": 17, "arm": 15, "tens": 17, "sonde": 22}, "clio4": {"bolt": 13, "brk": 19, "nut": 17, "bat": 10, "alt": 13, "plugs": 14, "glow": 8, "clip": 10, "top": 13, "inj": 8, "gear": 17, "arm": 15, "tens": 17, "sonde": 22}, "bmw320d": {"bolt": 10, "brk": 19, "nut": 19, "bat": 10, "alt": 13, "plugs": 14, "glow": 10, "clip": 10, "top": 13, "inj": 8, "gear": 17, "arm": 15, "tens": 17, "sonde": 22}}
+
+
+func _test_outils() -> Array:
+	var ecarts := []
+	for mdl: String in DOUILLES_WEB:
+		for k: String in DOUILLES_WEB[mdl]:
+			if OutilsGeste.douille(mdl, k) != int(DOUILLES_WEB[mdl][k]):
+				ecarts.append("%s %s : %d (web %d)" % [mdl, k, OutilsGeste.douille(mdl, k), DOUILLES_WEB[mdl][k]])
+	var j: Array[String] = []
+	var o := await _preparer("plaq_av", "p208", j)
+	if o.is_empty():
+		return [false, "; ".join(j)]
+	var g := jeu.atelier.familles_de(o)[0] as GestesFreins
+	var desserrer := OutilsGeste.pour(_interactif(o, "ecrou:0:0"), "p208")
+	g.e.w[0].n[0] = 2
+	var serrer := OutilsGeste.pour(_interactif(o, "ecrou:0:0"), "p208")
+	var piston := OutilsGeste.pour(_interactif(o, "piston:0"), "p208")
+	var ok := ecarts.is_empty() and desserrer.begins_with("boulonneuse") and serrer.begins_with("clé dynamométrique") and piston == "repousse-piston"
+	return [ok, "écarts avec le web : %s ; écrou : « %s » puis « %s » ; piston : « %s »" % ["aucun" if ecarts.is_empty() else ", ".join(ecarts), desserrer, serrer, piston]]
+
+
+func _joy(b: JoyButton) -> void:
+	for appui: bool in [true, false]:
+		var ev := InputEventJoypadButton.new()
+		ev.button_index = b
+		ev.pressed = appui
+		get_viewport().push_input(ev, true)
+		await _images(1)
+
+
+## Le curseur est mené au stick jusqu'à un écrou, A ouvre le menu, la croix prend « tous », A lance la série.
+func _test_vue_manette() -> Array:
+	var j: Array[String] = []
+	var o := await _preparer("plaq_av", "p208", j)
+	if o.is_empty():
+		return [false, "; ".join(j)]
+	var vue := VueAtelier.entrer(jeu, _interactif(o, "ecrou:0:0"))
+	await _images(40)
+	var fiche := vue._fiche.visible and vue._texte_fiche.get_parsed_text().contains("Roues avant")
+	var but := _interactif(o, "ecrou:0:2")
+	var pas := 0
+	vue.piloter(Vector2(0.01, 0), Vector2.ZERO, 0.0, 0.0)
+	while pas < 400 and vue._curseur.distance_to(vue._ecran(but)) > 6.0:
+		pas += 1
+		vue.piloter((vue._ecran(but) - vue._curseur).normalized() * 0.8, Vector2.ZERO, 0.0, 1.0 / 60.0)
+		await _images(1)
+	var survol := vue._survol == but
+	var angle := vue.azimut
+	await _joy(JOY_BUTTON_A)
+	if vue._menu == null:
+		return [false, "A n'ouvre pas le menu (survol : %s, %d pas)" % [vue._survol.nom if vue._survol else "rien", pas]]
+	await _images(2)
+	await _joy(JOY_BUTTON_DPAD_DOWN)
+	await _joy(JOY_BUTTON_A)
+	var serie := vue.occupe() and not vue._serie.is_empty()
+	for _i in 600:
+		if not vue.occupe():
+			break
+		await _images(1)
+	var g := jeu.atelier.familles_de(o)[0] as GestesFreins
+	var tous: bool = (g.e.w[0].n as Array).all(func(x: int) -> bool: return x == 1)
+	vue.piloter(Vector2.ZERO, Vector2(1, 0), 0.5, 0.2)
+	var tourne := absf(vue.azimut - angle) > 0.2
+	await _joy(JOY_BUTTON_RIGHT_SHOULDER)
+	var zone := vue.zone
+	await _joy(JOY_BUTTON_B)
+	await _images(3)
+	var pied := not Interface.bloque_le_jeu() and jeu.camera.mode == "pieton"
+	return [fiche and survol and serie and tous and tourne and zone == "roue:1" and pied, "fiche des étapes visible : %s ; écrou atteint au stick : %s (%d images) ; croix puis A : série lancée %s, tous desserrés %s ; stick droit tourne : %s ; RB : %s ; B : à pied %s" % [fiche, survol, pas, serie, tous, tourne, zone, pied]]

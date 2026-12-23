@@ -29,6 +29,10 @@ func plans() -> Dictionary:
 		"regions_montagne_port": [17.0 * 60, func() -> void: await _vue(Vector3(960, 2.4, -1558), Vector3(1085, 8.0, -1620))],
 		"regions_montagne_haut": [11.0 * 60, func() -> void: await _vue(Vector3(960, 110, -1060), Vector3(640, 20, -1400))],
 		"regions_montagne_belvedere": [18.5 * 60, func() -> void: await _vue(Vector3(478, 2.6, -1562), Vector3(560, 12, -1440))],
+		"regions_trafic_a1": [17.5 * 60, func() -> void: await _trafic(Vector3(-6, 3.0, 640), Vector3(25, 1.0, 800))],
+		"regions_trafic_giratoire": [17.5 * 60, func() -> void: await _trafic(Vector3(-46, 9, 385), Vector3(5, 0, 435))],
+		"regions_trafic_nuit": [21.5 * 60, func() -> void: await _trafic(Vector3(-6, 3.0, 640), Vector3(25, 1.0, 800))],
+		"regions_phares_nuit": [22.5 * 60, _plan_phares],
 		"regions_pins_nuit": [21.5 * 60, func() -> void: await _vue(Vector3(5, 2.2, 1180), Vector3(-5, 2.0, 1300))],
 	}
 
@@ -44,3 +48,23 @@ func _vue(pos: Vector3, cible: Vector3) -> void:
 	jeu.camera.fov = 70.0
 	await Regions.instance.preparer_autour(pos.x, pos.z, true)
 	await _attendre(4)
+
+
+## Même vue après 40 s de circulation.
+func _trafic(pos: Vector3, cible: Vector3) -> void:
+	await _vue(pos, cible)
+	var t: TraficRegions = jeu.get_node("TraficRegions")
+	t.vider()
+	t.imposer(TraficRegions.MAX)
+	for i in 60 * 40:
+		t.etape(1.0 / 60.0)
+	await _attendre(3)
+
+
+## Nationale sans lampadaire, vue de conduite : la route doit se lire à la lumière des phares.
+func _plan_phares() -> void:
+	Interface.fermer_tout()
+	await Regions.instance.preparer_autour(-430.0, 2.0, true)
+	jeu.voiture.placer(Vector3(-430.0, 0, 2.0), -PI * 0.5)
+	jeu.camera.changer_mode("poursuite")
+	await _attendre(40)

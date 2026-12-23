@@ -21,6 +21,7 @@ func plans() -> Dictionary:
 		"gestes_amortisseur": [10.0 * 60, _plan_amortisseur],
 		"gestes_refroidissement": [11.0 * 60, _plan_refroidissement],
 		"gestes_vue_roue": [10.0 * 60, _plan_vue_roue],
+		"gestes_vue_manette": [10.5 * 60, _plan_vue_manette],
 		"gestes_vue_moteur": [11.0 * 60, _plan_vue_moteur],
 		"gestes_protection": [14.0 * 60, _plan_protection],
 	}
@@ -284,6 +285,16 @@ func _plan_vue_roue() -> void:
 	await _attendre(60)
 	vue._ouvrir_menu(it, vue._ecran(it) + Vector2(24, 0))
 	await _attendre(3)
+
+
+## La même vue à la manette : curseur au stick sur le disque, aide de la manette.
+func _plan_vue_manette() -> void:
+	await _plan_vue_roue()
+	var vue := Interface.panneau_actif() as VueAtelier
+	vue._fermer_menu()
+	vue._manette = true
+	vue._curseur = vue.size * Vector2(0.46, 0.44)
+	await _attendre(6)
 
 
 ## Vue rapprochée sur le moteur : série de bougies en cours.

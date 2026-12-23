@@ -8,6 +8,9 @@ extends Control
 ##   · cliquer : menu de l'action, seule ou « tous (N) » pour les pièces de la même famille (cinq écrous, quatre vis…) ;
 ##     le geste se fait tout seul, avec sa durée et son bruit ; l'ordre des séries suit les règles (serrage en étoile) ;
 ##   · boutons en bas : zones voisines (roues, moteur, dessous, habitacle) ;
+##   · à la manette : stick gauche = curseur (ralenti sur une pièce), A = menu puis choix, B = retour, stick droit = tourner,
+##     gâchettes = distance, LB / RB = zone précédente ou suivante ;
+##   · la fiche des étapes du travail reste affichée à droite ;
 ##   · Échap, E ou « Retour » : retour à pied. Pendant une série, Échap l'interrompt d'abord.
 ## C'est un panneau de l'Interface : le jeu ignore ses commandes tant qu'il est ouvert.
 ## Tests : entrer(), zones(), aller(zone), cibles(), entrees(cible), lancer(cible, serie), occupe(), quitter().
@@ -38,6 +41,11 @@ var _serie := {}                  ## {famille, libelle, n}
 var _glisse := false
 var _etiquette: RichTextLabel
 var _menu: PanelContainer
+var _fiche: PanelContainer
+var _texte_fiche: RichTextLabel
+var _t_fiche := 0.0
+var _manette := false             ## le curseur est mené au stick (sinon à la souris)
+var _curseur := Vector2.ZERO
 var _boutons: HBoxContainer
 var _lampe: OmniLight3D           ## frontale : la baie et les passages de roue sont sombres de près
 
@@ -94,6 +102,19 @@ func _ready() -> void:
 	_etiquette.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_etiquette.add_theme_stylebox_override("normal", Interface.style_panneau(0.85))
 	add_child(_etiquette)
+	_fiche = PanelContainer.new()
+	_fiche.add_theme_stylebox_override("panel", Interface.style_panneau(0.72))
+	_fiche.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_texte_fiche = RichTextLabel.new()
+	_texte_fiche.bbcode_enabled = true
+	_texte_fiche.fit_content = true
+	_texte_fiche.scroll_active = false
+	_texte_fiche.custom_minimum_size = Vector2(280, 0)
+	_texte_fiche.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_texte_fiche.add_theme_font_size_override("normal_font_size", 14)
+	_texte_fiche.add_theme_font_size_override("bold_font_size", 15)
+	_fiche.add_child(_texte_fiche)
+	add_child(_fiche)
 	_boutons = HBoxContainer.new()
 	_boutons.add_theme_constant_override("separation", 8)
 	add_child(_boutons)
@@ -319,6 +340,12 @@ func _ouvrir_menu(it: Interactif, pos: Vector2) -> void:
 	_menu.add_theme_stylebox_override("panel", Interface.style_panneau(0.95))
 	var v := VBoxContainer.new()
 	_menu.add_child(v)
+	var outil := OutilsGeste.pour(it, voiture.modele_id)
+	if outil != "":
+		var lb := Label.new()
+		lb.text = "Outil : " + outil
+		lb.add_theme_color_override("font_color", Color(0.98, 0.72, 0.25))
+		v.add_child(lb)
 	for l: Dictionary in entrees(it):
 		var bt := Button.new()
 		bt.text = str(l.lab) if l.possible else "%s\n%s" % [l.lab, l.raison]
@@ -327,6 +354,11 @@ func _ouvrir_menu(it: Interactif, pos: Vector2) -> void:
 		bt.pressed.connect(lancer.bind(it, l.serie))
 		v.add_child(bt)
 	add_child(_menu)
+	if _manette:   # la croix et le stick choisissent la ligne, A la lance
+		for bt: Button in v.find_children("*", "Button", true, false):
+			if not bt.disabled:
+				bt.grab_focus()
+				break
 	_menu.reset_size()
 	_menu.position = pos.clamp(Vector2(8, 8), (size - _menu.get_combined_minimum_size() - Vector2(8, 8)).max(Vector2(8, 8)))
 
@@ -348,7 +380,7 @@ func _maj_boutons() -> void:
 		bt.focus_mode = Control.FOCUS_NONE
 		bt.pressed.connect(f)
 		_boutons.add_child(bt)
-	ajouter.call("Retour (Échap)", quitter, false)
+	ajouter.call("Retour (%s)" % ("B" if _manette else Reglages.nom_touche("menu")), quitter, false)
 	for z in zones():
 		ajouter.call(nom_zone(z), aller.bind(z), z == zone)
 
@@ -365,11 +397,78 @@ func _process(delta: float) -> void:
 	jeu.camera.fov = lerpf(_fov_depart, 55.0, k)
 	_lampe.light_energy = 0.9 * k
 	_avancer_geste(delta)
+	_lire_manette(delta)
+	_maj_fiche(delta)
 	if _menu == null and not _glisse and _geste == null:
-		_survol = _sous(get_local_mouse_position())
+		_survol = _sous(pointeur())
 	_boutons.position = Vector2(16, size.y - _boutons.size.y - 44)
 	_maj_etiquette()
 	queue_redraw()
+
+
+func pointeur() -> Vector2:
+	return _curseur if _manette else get_local_mouse_position()
+
+
+## Fiche des étapes du travail (même texte que la fiche du jeu, sans l'objectif général), quatre fois par seconde.
+func _maj_fiche(delta: float) -> void:
+	_t_fiche -= delta
+	if _t_fiche > 0.0:
+		return
+	_t_fiche = 0.25
+	_texte_fiche.text = PanneauxAtelier._fiche_ordres(jeu.atelier)
+	_fiche.visible = _texte_fiche.text != ""
+	_fiche.reset_size()
+	_fiche.position = Vector2(size.x - _fiche.size.x - 16, 16)
+
+
+func _axe(a: JoyAxis) -> float:
+	var x := Input.get_joy_axis(0, a)
+	return 0.0 if absf(x) < 0.18 else x
+
+
+func _lire_manette(delta: float) -> void:
+	piloter(Vector2(_axe(JOY_AXIS_LEFT_X), _axe(JOY_AXIS_LEFT_Y)), Vector2(_axe(JOY_AXIS_RIGHT_X), _axe(JOY_AXIS_RIGHT_Y)),
+		_axe(JOY_AXIS_TRIGGER_RIGHT) - _axe(JOY_AXIS_TRIGGER_LEFT), delta)
+
+
+## Sticks et gâchettes : curseur, rotation, distance.
+func piloter(gauche: Vector2, droite: Vector2, zoom: float, delta: float) -> void:
+	if droite != Vector2.ZERO:
+		tourner(-droite.x * 2.2 * delta, droite.y * 1.6 * delta)
+	if zoom != 0.0:
+		distance = clampf(distance * (1.0 - zoom * delta), DISTANCE_MIN, DISTANCE_MAX)
+	if gauche == Vector2.ZERO or _menu != null:
+		return
+	if not _manette:
+		_manette = true
+		_curseur = size * 0.5
+		_maj_boutons()
+	# plus lent quand une pièce est sous le curseur : on s'y arrête sans la dépasser
+	var vitesse := size.y * (0.35 if _survol else 0.85)
+	_curseur = (_curseur + gauche * gauche.length() * vitesse * delta).clamp(Vector2.ZERO, size)
+
+
+## Zone voisine dans l'ordre des boutons (−1 ou +1).
+func zone_suivante(sens: int) -> void:
+	var z := zones()
+	if z.size() > 1:
+		aller(z[posmod(maxi(0, z.find(zone)) + sens, z.size())])
+		_maj_boutons()
+
+
+## Validation (clic gauche ou A) : ouvre le menu de la pièce, ou verse tant que c'est tenu.
+func _valider(presse: bool, pos: Vector2) -> void:
+	if not presse:
+		if _geste and _geste.continu:
+			_couper_geste()
+	elif _menu:
+		_fermer_menu()
+	elif _geste == null and _survol:
+		if _survol.continu:
+			lancer(_survol)
+		else:
+			_ouvrir_menu(_survol, pos + Vector2(14, 0))
 
 
 func _ecran(it: Interactif) -> Vector2:
@@ -402,7 +501,9 @@ func _maj_etiquette() -> void:
 	if it == null:
 		return
 	var r := it.pourquoi_pas()
-	_etiquette.text = "[b]%s[/b]" % it.texte() + ("\n[color=#a8acb4]%s[/color]" % r if r != "" else "")
+	var outil := OutilsGeste.pour(it, voiture.modele_id)
+	_etiquette.text = "[b]%s[/b]" % it.texte() + ("\n[color=#fbb83f]%s[/color]" % outil if outil != "" else "") + ("\n[color=#a8acb4]%s[/color]" % r if r != "" else "")
+	_etiquette.reset_size()
 	var e := _ecran(it)
 	if e != Vector2.INF:
 		_etiquette.position = (e + Vector2(-_etiquette.size.x * 0.5, 32)).clamp(Vector2(8, 8), (size - _etiquette.size - Vector2(8, 8)).max(Vector2(8, 8)))
@@ -411,8 +512,13 @@ func _maj_etiquette() -> void:
 func _draw() -> void:
 	# aide propre à la vue, à la place de celle de la marche à pied
 	draw_rect(Rect2(0, size.y - 38, size.x, 38), Color(0.06, 0.07, 0.09, 0.94))
-	draw_string(get_theme_default_font(), Vector2(16, size.y - 14), "Clic : choisir un geste · clic droit glissé : tourner · molette : distance · %s ou %s : retour" % [Reglages.nom_touche("interagir"), Reglages.nom_touche("menu")],
-		HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, 15, Color(0.88, 0.89, 0.91))
+	var aide := "A : choisir un geste · stick gauche : curseur · stick droit : tourner · gâchettes : distance · LB / RB : zone · B : retour" if _manette else \
+		"Clic : choisir un geste · clic droit glissé : tourner · molette : distance · %s ou %s : retour" % [Reglages.nom_touche("interagir"), Reglages.nom_touche("menu")]
+	draw_string(get_theme_default_font(), Vector2(16, size.y - 14), aide, HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, 15, Color(0.88, 0.89, 0.91))
+	if _manette and _menu == null:
+		draw_arc(_curseur, 9.0, 0.0, TAU, 28, Color(0, 0, 0, 0.6), 4.0, true)
+		draw_arc(_curseur, 9.0, 0.0, TAU, 28, Color.WHITE, 2.0, true)
+		draw_circle(_curseur, 2.0, Color.WHITE)
 	for it in cibles():
 		if it.position().distance_to(centre) > RAYON_VUE:
 			continue
@@ -442,17 +548,11 @@ func _gui_input(ev: InputEvent) -> void:
 			MOUSE_BUTTON_WHEEL_DOWN:
 				distance = minf(DISTANCE_MAX, distance * 1.1)
 			MOUSE_BUTTON_LEFT:
-				if not mb.pressed:
-					if _geste and _geste.continu:
-						_couper_geste()
-				elif _menu:
-					_fermer_menu()
-				elif _geste == null and _survol:
-					if _survol.continu:
-						lancer(_survol)
-					else:
-						_ouvrir_menu(_survol, mb.position + Vector2(14, 0))
+				_valider(mb.pressed, mb.position)
 		accept_event()
+	elif ev is InputEventMouseMotion and not _glisse:
+		if (ev as InputEventMouseMotion).relative.length() > 1.0:
+			_manette = false
 	elif ev is InputEventMouseMotion and _glisse:
 		var mm := ev as InputEventMouseMotion
 		tourner(-mm.relative.x * 0.006, mm.relative.y * 0.005)
@@ -465,12 +565,48 @@ func tourner(az: float, el: float) -> void:
 
 
 func _input(ev: InputEvent) -> void:
+	if ev is InputEventJoypadButton:
+		_bouton_manette(ev as InputEventJoypadButton)
+		return
 	if ev.is_echo() or not (ev.is_action_pressed("menu") or ev.is_action_pressed("interagir")):
 		return
 	get_viewport().set_input_as_handled()
+	_reculer()
+
+
+## Ferme le menu, sinon interrompt le geste ou la série, sinon revient à pied.
+func _reculer() -> void:
 	if _menu:
 		_fermer_menu()
 	elif _geste or not _serie.is_empty():
 		_couper_geste()
 	else:
 		quitter.call_deferred()
+
+
+## A : menu, puis ligne choisie ; B : retour ; LB / RB : zones. La croix reste à la navigation du menu.
+func _bouton_manette(b: InputEventJoypadButton) -> void:
+	var croix := b.button_index in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]
+	if croix and _menu:
+		return
+	get_viewport().set_input_as_handled()
+	match b.button_index:
+		JOY_BUTTON_A:
+			if b.pressed and _menu:
+				var choisi := get_viewport().gui_get_focus_owner() as Button
+				if choisi and _menu.is_ancestor_of(choisi):
+					choisi.pressed.emit()
+				else:
+					_fermer_menu()
+			else:
+				if b.pressed and not _manette:
+					_manette = true
+					_curseur = size * 0.5
+					_survol = _sous(_curseur)
+				_valider(b.pressed, _curseur)
+		JOY_BUTTON_B, JOY_BUTTON_START:
+			if b.pressed:
+				_reculer()
+		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
+			if b.pressed and _geste == null:
+				zone_suivante(1 if b.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1)

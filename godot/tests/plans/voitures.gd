@@ -14,6 +14,7 @@ var _camera: Camera3D
 
 func plans() -> Dictionary:
 	return {
+		"voitures_appels": [11.0 * 60, _plan_appels],
 		"voitures_planche": [11.0 * 60, _plan_planche],
 		"voitures_planche_66": [11.0 * 60, _plan_planche_66],
 		"voitures_vitrine": [16.5 * 60, _plan_vitrine],
@@ -248,3 +249,46 @@ func _plan_rue() -> void:
 	jeu.camera.global_position = Vector3(6.0, 2.3, Ville.STATIONNEMENT - 7.0)
 	jeu.camera.look_at(Vector3(-16.0, 0.8, Ville.STATIONNEMENT))
 	jeu.camera.fov = 60.0
+
+
+## Appels de rendu de la voiture du joueur dans la vraie rue (soleil, ombres) : image avec elle, puis sans elle.
+## Mesures écrites dans la console et dans captures/voitures_appels.txt.
+func _plan_appels() -> void:
+	Interface.fermer_tout()
+	var circ := jeu.get_node_or_null("Circulation") as Circulation
+	if circ:
+		circ.imposer_densite(0, 0)
+		circ.vider()
+	jeu.voiture.placer(Vector3(-20.0, 0, Ville.VOIE), PI * 0.5)
+	if jeu.mode != "volant":
+		jeu.monter(jeu.voiture)
+	var c := jeu.voiture.carrosserie
+	c.detailler_habitacle()
+	await _attendre(20)
+	var lignes: Array[String] = []
+	var appels := func() -> int:
+		await _attendre(5)
+		return int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	var b := jeu.voiture.global_transform
+	for vue: Array in [["intérieur", Vector3.ZERO], ["20 m", Vector3(8, 3, 18)], ["poursuite", Vector3(0, 2.0, -6.0)], ["3/4 à 5 m", Vector3(3.2, 1.5, 4.0)]]:
+		if vue[0] == "intérieur":
+			jeu.camera.changer_mode("interieur")
+			await _attendre(10)
+		else:
+			jeu.camera.changer_mode("libre")
+			jeu.camera.global_position = b * (vue[1] as Vector3)
+			jeu.camera.look_at(b * Vector3(0, 0.7, 0))
+			jeu.camera.fov = 60.0
+		var avec: int = await appels.call()
+		var hab := c.interieur
+		hab.visible = false
+		var sans_hab: int = await appels.call()
+		hab.visible = true
+		jeu.voiture.visible = false
+		var sans: int = await appels.call()
+		jeu.voiture.visible = true
+		lignes.append("%-10s voiture %3d appels, dont habitacle %3d (image entière %d)" % [vue[0], avec - sans, avec - sans_hab, avec])
+		print("APPELS ", lignes[-1])
+	var f := FileAccess.open("res://captures/voitures_appels.txt", FileAccess.WRITE)
+	f.store_string("\n".join(lignes) + "\n")
+	await _attendre(6)

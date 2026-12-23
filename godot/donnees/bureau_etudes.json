@@ -1,0 +1,10319 @@
+{
+ "_source": "js/01-donnees.js, js/14-resistance.js, js/20-epoques.js, js/21-carriere.js, js/27-mes-moteurs.js (tables du bureau d'études, mêmes noms)",
+ "_extrait_par": "godot/outils/extraire_donnees.js (ne pas modifier à la main : relancer le script)",
+ "CFG": {
+  "I3": {
+   "n": 3,
+   "lay": "I",
+   "lab": "L3",
+   "full": "3 cylindres en ligne",
+   "sm": 48,
+   "snd": 50
+  },
+  "I4": {
+   "n": 4,
+   "lay": "I",
+   "lab": "L4",
+   "full": "4 cylindres en ligne",
+   "sm": 62,
+   "snd": 55
+  },
+  "I5": {
+   "n": 5,
+   "lay": "I",
+   "lab": "L5",
+   "full": "5 cylindres en ligne",
+   "sm": 72,
+   "snd": 80
+  },
+  "I6": {
+   "n": 6,
+   "lay": "I",
+   "lab": "L6",
+   "full": "6 cylindres en ligne",
+   "sm": 96,
+   "snd": 86
+  },
+  "V6": {
+   "n": 6,
+   "lay": "V",
+   "ang": 60,
+   "lab": "V6",
+   "full": "V6 à 60°",
+   "sm": 80,
+   "snd": 70
+  },
+  "V8": {
+   "n": 8,
+   "lay": "V",
+   "ang": 90,
+   "lab": "V8",
+   "full": "V8 à 90°",
+   "sm": 90,
+   "snd": 92
+  },
+  "V10": {
+   "n": 10,
+   "lay": "V",
+   "ang": 72,
+   "lab": "V10",
+   "full": "V10 à 72°",
+   "sm": 84,
+   "snd": 96
+  },
+  "V12": {
+   "n": 12,
+   "lay": "V",
+   "ang": 60,
+   "lab": "V12",
+   "full": "V12 à 60°",
+   "sm": 100,
+   "snd": 100
+  },
+  "F4": {
+   "n": 4,
+   "lay": "F",
+   "lab": "B4",
+   "full": "4 cylindres à plat (boxer)",
+   "sm": 76,
+   "snd": 68
+  },
+  "F6": {
+   "n": 6,
+   "lay": "F",
+   "lab": "B6",
+   "full": "6 cylindres à plat (boxer)",
+   "sm": 95,
+   "snd": 88
+  },
+  "W8": {
+   "n": 8,
+   "lay": "V",
+   "ang": 72,
+   "w": 1,
+   "lab": "W8",
+   "full": "W8 (deux bancs en quinconce à 72°)",
+   "sm": 86,
+   "snd": 88
+  },
+  "W12": {
+   "n": 12,
+   "lay": "V",
+   "ang": 72,
+   "w": 1,
+   "lab": "W12",
+   "full": "W12 (deux bancs en quinconce à 72°)",
+   "sm": 98,
+   "snd": 97
+  },
+  "W16": {
+   "n": 16,
+   "lay": "V",
+   "ang": 90,
+   "w": 1,
+   "lab": "W16",
+   "full": "W16 (deux bancs en quinconce à 90°)",
+   "sm": 99,
+   "snd": 99
+  },
+  "R2": {
+   "n": 4,
+   "lay": "R",
+   "rot": 2,
+   "lab": "R2",
+   "full": "Birotor Wankel",
+   "sm": 92,
+   "snd": 90
+  },
+  "R3": {
+   "n": 6,
+   "lay": "R",
+   "rot": 3,
+   "lab": "R3",
+   "full": "Trirotor Wankel",
+   "sm": 97,
+   "snd": 97
+  },
+  "R4": {
+   "n": 8,
+   "lay": "R",
+   "rot": 4,
+   "lab": "R4",
+   "full": "Quadrirotor Wankel",
+   "sm": 99,
+   "snd": 100
+  }
+ },
+ "VTR": {
+  "n": "Lumières (sans soupapes)",
+  "ve": 0.9,
+  "rf": 1.05,
+  "ah": 0.7,
+  "flt": 14000,
+  "hm": 0.6,
+  "hc": 0.6,
+  "fr": 0.8
+ },
+ "BANKFIRE": {
+  "2": [
+   0,
+   540
+  ],
+  "3": [
+   0,
+   240,
+   480
+  ],
+  "4": [
+   0,
+   540,
+   180,
+   360
+  ],
+  "5": [
+   0,
+   144,
+   576,
+   288,
+   432
+  ],
+  "6": [
+   0,
+   480,
+   240,
+   600,
+   120,
+   360
+  ],
+  "8": [
+   0,
+   630,
+   270,
+   540,
+   90,
+   450,
+   180,
+   360
+  ]
+ },
+ "VT": {
+  "ohv": {
+   "n": "Culbuté, 2 soupapes",
+   "ve": 0.82,
+   "rf": 0.92,
+   "ah": 1.3,
+   "flt": 6800,
+   "hm": 0.8,
+   "hc": 0.7,
+   "fr": 0.95
+  },
+  "sohc": {
+   "n": "Simple ACT, 2 soupapes",
+   "ve": 0.86,
+   "rf": 0.96,
+   "ah": 1.1,
+   "flt": 7400,
+   "hm": 1,
+   "hc": 1,
+   "fr": 1
+  },
+  "dohc4": {
+   "n": "Double ACT, 4 soupapes",
+   "ve": 0.93,
+   "rf": 1,
+   "ah": 0.8,
+   "flt": 8800,
+   "hm": 1.25,
+   "hc": 1.55,
+   "fr": 1.03
+  },
+  "dohc5": {
+   "n": "Double ACT, 5 soupapes",
+   "ve": 0.95,
+   "rf": 1.04,
+   "ah": 0.72,
+   "flt": 9600,
+   "hm": 1.3,
+   "hc": 1.85,
+   "fr": 1.04
+  }
+ },
+ "FS": {
+  "carb": {
+   "n": "Carburateur",
+   "ve": -0.03,
+   "eff": 0.9,
+   "knock": -0.6,
+   "cost": 160
+  },
+  "mono": {
+   "n": "Injection monopoint",
+   "ve": -0.02,
+   "eff": 0.94,
+   "knock": -0.2,
+   "cost": 280
+  },
+  "mpi": {
+   "n": "Injection multipoint",
+   "ve": 0,
+   "eff": 1,
+   "knock": 0,
+   "cost": 520
+  },
+  "di": {
+   "n": "Injection directe",
+   "ve": 0.02,
+   "eff": 1.05,
+   "knock": 1.2,
+   "cost": 1050
+  },
+  "dual": {
+   "n": "Injection mixte directe + indirecte",
+   "ve": 0.025,
+   "eff": 1.055,
+   "knock": 1.1,
+   "cost": 1400
+  },
+  "idi": {
+   "n": "Diesel indirecte",
+   "ve": -0.01,
+   "eff": 0.9,
+   "knock": 0,
+   "cost": 450,
+   "d": 1
+  },
+  "pd": {
+   "n": "Diesel injecteur-pompe",
+   "ve": 0,
+   "eff": 1.03,
+   "knock": 0,
+   "cost": 1100,
+   "d": 1
+  },
+  "cr": {
+   "n": "Diesel rampe commune",
+   "ve": 0.01,
+   "eff": 1.06,
+   "knock": 0,
+   "cost": 1500,
+   "d": 1
+  }
+ },
+ "TIMING": {
+  "belt": {
+   "n": "Courroie crantée",
+   "m": 2.5,
+   "cost": 120,
+   "rel": -2,
+   "noise": -2,
+   "flt": 1,
+   "fr": 0.995,
+   "d": "Légère et silencieuse, à remplacer périodiquement"
+  },
+  "chain": {
+   "n": "Chaîne",
+   "m": 5,
+   "cost": 260,
+   "rel": 0,
+   "noise": 0,
+   "flt": 1,
+   "fr": 1,
+   "d": "Lubrifiée par l'huile moteur, prévue pour la vie du moteur"
+  },
+  "gear": {
+   "n": "Cascade de pignons",
+   "m": 9,
+   "cost": 900,
+   "rel": 3,
+   "noise": 7,
+   "flt": 1.04,
+   "fr": 1.01,
+   "d": "Calage rigoureux à très haut régime, mais lourde, chère et bruyante"
+  }
+ },
+ "BLOCK": {
+  "iron": {
+   "n": "Fonte grise",
+   "mf": 1,
+   "cf": 1,
+   "st": 1.15,
+   "rel": 3
+  },
+  "cgi": {
+   "n": "Fonte vermiculaire (CGI)",
+   "mf": 0.85,
+   "cf": 1.25,
+   "st": 1.3,
+   "rel": 3
+  },
+  "alu": {
+   "n": "Aluminium",
+   "mf": 0.55,
+   "cf": 1.5,
+   "st": 1,
+   "rel": 0
+  },
+  "mg": {
+   "n": "Magnésium-aluminium",
+   "mf": 0.46,
+   "cf": 2.3,
+   "st": 0.92,
+   "rel": -2
+  }
+ },
+ "LINER": {
+  "cast": {
+   "n": "Chemises fonte",
+   "fr": 1,
+   "m": 0.55,
+   "kn": 0,
+   "cost": 0,
+   "rel": 0
+  },
+  "alusil": {
+   "n": "Alusil",
+   "fr": 0.985,
+   "m": 0,
+   "kn": 0.1,
+   "cost": 60,
+   "rel": 0
+  },
+  "nikasil": {
+   "n": "Nikasil",
+   "fr": 0.975,
+   "m": 0,
+   "kn": 0.15,
+   "cost": 110,
+   "rel": 1
+  },
+  "plasma": {
+   "n": "Projection plasma",
+   "fr": 0.965,
+   "m": 0,
+   "kn": 0.2,
+   "cost": 160,
+   "rel": 1
+  }
+ },
+ "SUMP": {
+  "wet": {
+   "n": "Carter humide"
+  },
+  "dry": {
+   "n": "Carter sec"
+  }
+ },
+ "VALVE": {
+  "steel": {
+   "n": "Acier",
+   "flt": 1,
+   "kn": 0,
+   "cost": 0,
+   "rel": 0
+  },
+  "sodium": {
+   "n": "Refroidies au sodium",
+   "flt": 1,
+   "kn": 0.25,
+   "cost": 25,
+   "rel": 2
+  },
+  "ti": {
+   "n": "Titane",
+   "flt": 1.08,
+   "kn": 0,
+   "cost": 120,
+   "rel": 0
+  }
+ },
+ "SPRING": {
+  "coil": {
+   "n": "Ressorts hélicoïdaux",
+   "flt": 1,
+   "cost": 0,
+   "rel": 0
+  },
+  "pneu": {
+   "n": "Rappel pneumatique",
+   "flt": 1.28,
+   "cost": 6000,
+   "rel": -3
+  }
+ },
+ "INTAKE": {
+  "std": {
+   "n": "Collecteur simple",
+   "ve": 0,
+   "al": 1,
+   "ah": 1,
+   "cost": 0,
+   "resp": 0
+  },
+  "vario": {
+   "n": "Longueur variable",
+   "ve": 0.01,
+   "al": 0.85,
+   "ah": 0.92,
+   "cost": 300,
+   "resp": 0
+  },
+  "itb": {
+   "n": "Papillons individuels",
+   "ve": 0.025,
+   "al": 1.05,
+   "ah": 0.9,
+   "cost": 1400,
+   "resp": 4
+  }
+ },
+ "FNEED": {
+  "sp95": 1,
+  "sp98": 1,
+  "e85": 1.38,
+  "diesel": 0.8
+ },
+ "NT": {
+  "na": 0,
+  "turbo": 1,
+  "biturbo": 2,
+  "tri": 3,
+  "quad": 4,
+  "sc": 0
+ },
+ "STAGE": {
+  "par": {
+   "n": "En parallèle"
+  },
+  "seq": {
+   "n": "Séquentiel"
+  },
+  "comp": {
+   "n": "Étagé en série"
+  }
+ },
+ "TURBO": {
+  "wg": {
+   "n": "Géométrie fixe à wastegate",
+   "sp": 1,
+   "ch": 1,
+   "tau": 1,
+   "cost": 0,
+   "m": 0,
+   "rel": 0,
+   "resp": 0
+  },
+  "ts": {
+   "n": "Twin-scroll",
+   "sp": 0.85,
+   "ch": 1,
+   "tau": 0.8,
+   "cost": 350,
+   "m": 1,
+   "rel": 0,
+   "resp": 6
+  },
+  "vgt": {
+   "n": "Géométrie variable",
+   "sp": 0.68,
+   "ch": 1.1,
+   "tau": 0.6,
+   "cost": 700,
+   "m": 1.5,
+   "rel": -2,
+   "resp": 12
+  },
+  "et": {
+   "n": "Turbo électrique",
+   "sp": 0.4,
+   "ch": 1.05,
+   "tau": 0.25,
+   "cost": 2600,
+   "m": 6,
+   "rel": -2,
+   "resp": 24
+  }
+ },
+ "BEAR": {
+  "journal": {
+   "n": "Paliers lisses",
+   "sp": 1,
+   "tau": 1,
+   "cost": 0
+  },
+  "ball": {
+   "n": "Roulements à billes",
+   "sp": 0.9,
+   "tau": 0.8,
+   "cost": 500
+  }
+ },
+ "SCT": {
+  "roots": {
+   "n": "Roots",
+   "loss": 1.1,
+   "cost": 0
+  },
+  "screw": {
+   "n": "Double vis",
+   "loss": 0.85,
+   "cost": 600
+  },
+  "centri": {
+   "n": "Centrifuge",
+   "loss": 0.6,
+   "cost": 300
+  }
+ },
+ "GEARSETS": {
+  "zf8hp": {
+   "n": "ZF 8HP · 8 rapports (BMW, Audi, Jaguar…)",
+   "type": "auto",
+   "cap": 700,
+   "r": [
+    4.714,
+    3.143,
+    2.106,
+    1.667,
+    1.285,
+    1,
+    0.839,
+    0.667
+   ]
+  },
+  "zf6hp": {
+   "n": "ZF 6HP · 6 rapports",
+   "type": "auto",
+   "cap": 600,
+   "r": [
+    4.171,
+    2.34,
+    1.521,
+    1.143,
+    0.867,
+    0.691
+   ]
+  },
+  "aisin6": {
+   "n": "Aisin TF-80SC · 6 rapports (PSA, Volvo, Ford)",
+   "type": "auto",
+   "cap": 450,
+   "r": [
+    4.148,
+    2.37,
+    1.556,
+    1.155,
+    0.859,
+    0.686
+   ]
+  },
+  "mb7g": {
+   "n": "Mercedes 7G-Tronic · 7 rapports",
+   "type": "auto",
+   "cap": 735,
+   "r": [
+    4.377,
+    2.859,
+    1.921,
+    1.368,
+    1,
+    0.82,
+    0.728
+   ]
+  },
+  "mb9g": {
+   "n": "Mercedes 9G-Tronic · 9 rapports",
+   "type": "auto",
+   "cap": 1000,
+   "r": [
+    5.354,
+    3.243,
+    2.252,
+    1.636,
+    1.211,
+    1,
+    0.865,
+    0.717,
+    0.601
+   ]
+  },
+  "gm4l60": {
+   "n": "GM 4L60-E · 4 rapports",
+   "type": "auto",
+   "cap": 480,
+   "r": [
+    3.059,
+    1.625,
+    1,
+    0.696
+   ]
+  },
+  "ford10r": {
+   "n": "Ford-GM 10R80 · 10 rapports",
+   "type": "auto",
+   "cap": 950,
+   "r": [
+    4.696,
+    2.985,
+    2.146,
+    1.769,
+    1.52,
+    1.275,
+    1,
+    0.854,
+    0.689,
+    0.636
+   ]
+  },
+  "dq250": {
+   "n": "Volkswagen DSG DQ250 · 6 rapports (équivalents)",
+   "type": "dct",
+   "cap": 350,
+   "r": [
+    3.462,
+    2.05,
+    1.3,
+    0.902,
+    0.675,
+    0.559
+   ]
+  },
+  "pdk7": {
+   "n": "Porsche PDK · 7 rapports",
+   "type": "dct",
+   "cap": 700,
+   "r": [
+    3.91,
+    2.29,
+    1.65,
+    1.3,
+    1.08,
+    0.88,
+    0.62
+   ]
+  },
+  "getrag7": {
+   "n": "Getrag 7DCL750 · 7 rapports (Ferrari 458)",
+   "type": "dct",
+   "cap": 750,
+   "r": [
+    3.08,
+    2.19,
+    1.63,
+    1.29,
+    1.03,
+    0.84,
+    0.69
+   ]
+  },
+  "etg6": {
+   "n": "PSA ETG6 · robotisée 6 rapports",
+   "type": "amt",
+   "cap": 300,
+   "r": [
+    3.54,
+    1.92,
+    1.32,
+    0.98,
+    0.76,
+    0.6
+   ]
+  },
+  "smart5": {
+   "n": "Getrag robotisée 5 rapports (Smart)",
+   "type": "amt",
+   "cap": 200,
+   "r": [
+    3.31,
+    1.91,
+    1.26,
+    0.93,
+    0.72
+   ]
+  },
+  "jatco": {
+   "n": "Jatco CVT8 · variation continue",
+   "type": "cvt",
+   "cap": 250,
+   "r": null,
+   "first": 2.63,
+   "top": 0.38
+  }
+ },
+ "OIL": {
+  "0w20": {
+   "n": "0W-20",
+   "h": 8.5,
+   "c": 90
+  },
+  "5w30": {
+   "n": "5W-30",
+   "h": 11,
+   "c": 120
+  },
+  "5w40": {
+   "n": "5W-40",
+   "h": 14,
+   "c": 130
+  },
+  "10w40": {
+   "n": "10W-40",
+   "h": 14.5,
+   "c": 180
+  },
+  "20w50": {
+   "n": "20W-50",
+   "h": 18.5,
+   "c": 330
+  },
+  "10w60": {
+   "n": "10W-60",
+   "h": 24,
+   "c": 220
+  }
+ },
+ "FUEL": {
+  "sp95": {
+   "n": "SP95",
+   "oct": 10.6,
+   "pw": 1,
+   "lhv": 32,
+   "co2": 23.1
+  },
+  "sp98": {
+   "n": "SP98",
+   "oct": 11.4,
+   "pw": 1.005,
+   "lhv": 32,
+   "co2": 23.1
+  },
+  "e85": {
+   "n": "E85",
+   "oct": 13.2,
+   "pw": 1.04,
+   "lhv": 22.6,
+   "co2": 16.4
+  },
+  "diesel": {
+   "n": "Gazole",
+   "oct": 99,
+   "pw": 1,
+   "lhv": 35.9,
+   "co2": 26.5,
+   "diesel": 1
+  }
+ },
+ "EXH": {
+  "man": {
+   "cast": {
+    "n": "Fonte",
+    "f": 0.985,
+    "c": 120
+   },
+   "tub": {
+    "n": "Tubulaire",
+    "f": 1,
+    "c": 350
+   },
+   "race": {
+    "n": "Course",
+    "f": 1.02,
+    "c": 850
+   }
+  },
+  "cat": {
+   "none": {
+    "n": "Sans",
+    "f": 1.015,
+    "c": 0
+   },
+   "tri": {
+    "n": "3 voies",
+    "f": 1,
+    "c": 350
+   },
+   "gpf": {
+    "n": "3 voies + filtre à particules",
+    "f": 0.99,
+    "c": 650
+   },
+   "sport": {
+    "n": "Haut débit",
+    "f": 1.008,
+    "c": 750
+   }
+  },
+  "muf": {
+   "free": {
+    "n": "Libre",
+    "f": 1.03,
+    "c": 60,
+    "noise": 95,
+    "snd": 10
+   },
+   "sport": {
+    "n": "Sport",
+    "f": 1.015,
+    "c": 260,
+    "noise": 70,
+    "snd": 5
+   },
+   "std": {
+    "n": "Standard",
+    "f": 1,
+    "c": 180,
+    "noise": 52,
+    "snd": 0
+   },
+   "comf": {
+    "n": "Confort",
+    "f": 0.985,
+    "c": 330,
+    "noise": 38,
+    "snd": -8
+   },
+   "valve": {
+    "n": "Actif à clapets",
+    "f": 1.02,
+    "c": 900,
+    "noise": 55,
+    "snd": 8
+   }
+  }
+ },
+ "BODY": {
+  "citadine": {
+   "n": "Citadine",
+   "d": "3 portes",
+   "kind": "hatch",
+   "L": 3650,
+   "WB": 2400,
+   "FO": 720,
+   "W": 1650,
+   "H": 1470,
+   "gc0": 150,
+   "cd": 0.33,
+   "A": 2,
+   "m": 480,
+   "cargo": 240,
+   "tank": 40,
+   "tireMax": 630,
+   "seats": [
+    2,
+    4
+   ],
+   "bay": {
+    "FT": 620,
+    "RR": 480
+   },
+   "bw": 800,
+   "pill": [
+    0.56
+   ],
+   "p": {
+    "noseH": 720,
+    "cowlX": 1080,
+    "cowlH": 950,
+    "roofX1": 1650,
+    "roofX2": 3150,
+    "drop": 30,
+    "deckX": 3575,
+    "deckH": 980,
+    "tailH": 900
+   }
+  },
+  "compacte": {
+   "n": "Compacte",
+   "d": "5 portes",
+   "kind": "hatch",
+   "L": 4250,
+   "WB": 2620,
+   "FO": 850,
+   "W": 1780,
+   "H": 1450,
+   "gc0": 145,
+   "cd": 0.31,
+   "A": 2.15,
+   "m": 620,
+   "cargo": 380,
+   "tank": 50,
+   "tireMax": 680,
+   "seats": [
+    4,
+    5
+   ],
+   "bay": {
+    "FT": 740,
+    "FL": 640
+   },
+   "bw": 900,
+   "pill": [
+    0.43,
+    0.76
+   ],
+   "p": {
+    "noseH": 740,
+    "cowlX": 1250,
+    "cowlH": 980,
+    "roofX1": 1900,
+    "roofX2": 3600,
+    "drop": 40,
+    "deckX": 4150,
+    "deckH": 1010,
+    "tailH": 920
+   }
+  },
+  "berline": {
+   "n": "Berline",
+   "d": "4 portes",
+   "kind": "sedan",
+   "L": 4750,
+   "WB": 2820,
+   "FO": 880,
+   "W": 1840,
+   "H": 1440,
+   "gc0": 140,
+   "cd": 0.28,
+   "A": 2.2,
+   "m": 700,
+   "cargo": 480,
+   "tank": 60,
+   "tireMax": 700,
+   "seats": [
+    4,
+    5
+   ],
+   "bay": {
+    "FT": 800,
+    "FL": 760
+   },
+   "bw": 960,
+   "pill": [
+    0.42,
+    0.76
+   ],
+   "p": {
+    "noseH": 730,
+    "cowlX": 1380,
+    "cowlH": 970,
+    "roofX1": 2080,
+    "roofX2": 3500,
+    "drop": 30,
+    "deckX": 4150,
+    "deckH": 1010,
+    "tailH": 985
+   }
+  },
+  "break": {
+   "n": "Break",
+   "d": "5 portes",
+   "kind": "wagon",
+   "L": 4800,
+   "WB": 2820,
+   "FO": 880,
+   "W": 1840,
+   "H": 1470,
+   "gc0": 140,
+   "cd": 0.3,
+   "A": 2.25,
+   "m": 740,
+   "cargo": 600,
+   "tank": 60,
+   "tireMax": 700,
+   "seats": [
+    5,
+    7
+   ],
+   "bay": {
+    "FT": 800,
+    "FL": 760
+   },
+   "bw": 960,
+   "pill": [
+    0.36,
+    0.63,
+    0.86
+   ],
+   "p": {
+    "noseH": 730,
+    "cowlX": 1380,
+    "cowlH": 970,
+    "roofX1": 2080,
+    "roofX2": 4380,
+    "drop": 50,
+    "deckX": 4720,
+    "deckH": 1010,
+    "tailH": 930
+   }
+  },
+  "coupe": {
+   "n": "Coupé",
+   "d": "2+2",
+   "kind": "coupe",
+   "L": 4450,
+   "WB": 2650,
+   "FO": 850,
+   "W": 1830,
+   "H": 1330,
+   "gc0": 125,
+   "cd": 0.29,
+   "A": 2,
+   "m": 640,
+   "cargo": 300,
+   "tank": 60,
+   "tireMax": 700,
+   "seats": [
+    2,
+    4
+   ],
+   "bay": {
+    "FL": 900,
+    "FT": 780,
+    "RR": 700
+   },
+   "bw": 980,
+   "pill": [
+    0.52
+   ],
+   "gl": 0.8,
+   "p": {
+    "noseH": 680,
+    "cowlX": 1500,
+    "cowlH": 920,
+    "roofX1": 2150,
+    "roofX2": 3050,
+    "drop": 30,
+    "deckX": 4150,
+    "deckH": 960,
+    "tailH": 935
+   }
+  },
+  "roadster": {
+   "n": "Roadster",
+   "d": "2 places",
+   "kind": "roadster",
+   "L": 4000,
+   "WB": 2400,
+   "FO": 780,
+   "W": 1740,
+   "H": 1240,
+   "gc0": 120,
+   "cd": 0.36,
+   "A": 1.8,
+   "m": 540,
+   "cargo": 150,
+   "tank": 45,
+   "tireMax": 660,
+   "seats": [
+    2
+   ],
+   "bay": {
+    "FL": 940,
+    "MR": 640
+   },
+   "bw": 900,
+   "pill": [],
+   "p": {
+    "noseH": 640,
+    "cowlX": 1500,
+    "cowlH": 860,
+    "roofX1": 1900,
+    "roofX2": 2700,
+    "drop": 0,
+    "deckX": 3930,
+    "deckH": 850,
+    "tailH": 825
+   }
+  },
+  "suv": {
+   "n": "SUV",
+   "d": "5 portes",
+   "kind": "suv",
+   "L": 4650,
+   "WB": 2750,
+   "FO": 880,
+   "W": 1900,
+   "H": 1700,
+   "gc0": 200,
+   "cd": 0.36,
+   "A": 2.7,
+   "m": 820,
+   "cargo": 550,
+   "tank": 65,
+   "tireMax": 800,
+   "seats": [
+    5,
+    7
+   ],
+   "bay": {
+    "FL": 800,
+    "FT": 860
+   },
+   "bw": 1040,
+   "pill": [
+    0.38,
+    0.68,
+    0.88
+   ],
+   "p": {
+    "noseH": 980,
+    "cowlX": 1380,
+    "cowlH": 1200,
+    "roofX1": 1960,
+    "roofX2": 4150,
+    "drop": 50,
+    "deckX": 4570,
+    "deckH": 1230,
+    "tailH": 1110
+   }
+  },
+  "pickup": {
+   "n": "Pick-up",
+   "d": "double cabine",
+   "kind": "pickup",
+   "L": 5300,
+   "WB": 3200,
+   "FO": 900,
+   "W": 1900,
+   "H": 1800,
+   "gc0": 220,
+   "cd": 0.42,
+   "A": 2.9,
+   "m": 900,
+   "cargo": 1100,
+   "tank": 80,
+   "tireMax": 840,
+   "seats": [
+    2,
+    5
+   ],
+   "bay": {
+    "FL": 880
+   },
+   "bw": 1060,
+   "pill": [
+    0.5
+   ],
+   "p": {
+    "noseH": 1060,
+    "cowlX": 1450,
+    "cowlH": 1280,
+    "roofX1": 2000,
+    "roofX2": 3300,
+    "drop": 20,
+    "deckX": 3360,
+    "deckH": 1270,
+    "tailH": 1270
+   }
+  },
+  "supercar": {
+   "n": "Supercar",
+   "d": "moteur central",
+   "kind": "super",
+   "L": 4550,
+   "WB": 2680,
+   "FO": 1000,
+   "W": 1960,
+   "H": 1180,
+   "gc0": 110,
+   "cd": 0.34,
+   "A": 2,
+   "m": 600,
+   "cargo": 110,
+   "tank": 75,
+   "tireMax": 720,
+   "seats": [
+    2
+   ],
+   "bay": {
+    "MR": 1000
+   },
+   "bw": 1120,
+   "pill": [],
+   "gl": 0.5,
+   "p": {
+    "noseH": 540,
+    "cowlX": 1250,
+    "cowlH": 790,
+    "roofX1": 2050,
+    "roofX2": 2750,
+    "drop": 20,
+    "deckX": 4050,
+    "deckH": 900,
+    "tailH": 885
+   }
+  }
+ },
+ "POS": {
+  "FT": {
+   "n": "Avant transversal",
+   "fw": 61,
+   "drv": [
+    "fwd",
+    "awd"
+   ]
+  },
+  "FL": {
+   "n": "Avant longitudinal",
+   "fw": 53,
+   "drv": [
+    "rwd",
+    "awd"
+   ]
+  },
+  "MR": {
+   "n": "Central arrière",
+   "fw": 42,
+   "drv": [
+    "rwd",
+    "awd"
+   ]
+  },
+  "RR": {
+   "n": "Porte-à-faux arrière",
+   "fw": 38,
+   "drv": [
+    "rwd",
+    "awd"
+   ]
+  }
+ },
+ "DRV": {
+  "fwd": "Traction",
+  "rwd": "Propulsion",
+  "awd": "Intégrale"
+ },
+ "CHAS": {
+  "ladder": {
+   "n": "Châssis échelle",
+   "mf": 1.16,
+   "rig": 55,
+   "cost": 1900,
+   "saf": 34,
+   "comf": -4
+  },
+  "steel": {
+   "n": "Monocoque acier",
+   "mf": 1,
+   "rig": 76,
+   "cost": 2600,
+   "saf": 44,
+   "comf": 0
+  },
+  "alu": {
+   "n": "Monocoque alu",
+   "mf": 0.8,
+   "rig": 82,
+   "cost": 7000,
+   "saf": 46,
+   "comf": 0
+  },
+  "tube": {
+   "n": "Treillis tubulaire",
+   "mf": 0.74,
+   "rig": 72,
+   "cost": 9500,
+   "saf": 30,
+   "comf": -8
+  },
+  "carbon": {
+   "n": "Monocoque carbone",
+   "mf": 0.58,
+   "rig": 98,
+   "cost": 42000,
+   "saf": 54,
+   "comf": -2
+  }
+ },
+ "PANEL": {
+  "steel": {
+   "n": "Acier",
+   "mf": 1,
+   "cost": 1200
+  },
+  "alu": {
+   "n": "Aluminium",
+   "mf": 0.62,
+   "cost": 3200
+  },
+  "grp": {
+   "n": "Composite",
+   "mf": 0.55,
+   "cost": 2200
+  },
+  "carbon": {
+   "n": "Carbone",
+   "mf": 0.36,
+   "cost": 14000
+  }
+ },
+ "GMAT": {
+  "std": {
+   "n": "Acier standard",
+   "k": 1,
+   "c": 0,
+   "m": 0
+  },
+  "case": {
+   "n": "Acier cémenté",
+   "k": 1.35,
+   "c": 250,
+   "m": 0
+  },
+  "nitr": {
+   "n": "Acier nitruré",
+   "k": 1.6,
+   "c": 650,
+   "m": 0
+  },
+  "aero": {
+   "n": "Acier aéronautique",
+   "k": 2,
+   "c": 1900,
+   "m": -3
+  }
+ },
+ "GTEETH": {
+  "straight": {
+   "n": "Denture droite",
+   "k": 1.15,
+   "eta": 1.008,
+   "comf": -14,
+   "c": 0
+  },
+  "helical": {
+   "n": "Denture hélicoïdale",
+   "k": 1,
+   "eta": 1,
+   "comf": 0,
+   "c": 160
+  }
+ },
+ "GSYNC": {
+  "none": {
+   "n": "Sans synchros",
+   "shift": 1.9,
+   "comf": -22,
+   "c": -150
+  },
+  "brass": {
+   "n": "Synchros laiton",
+   "shift": 1,
+   "comf": 0,
+   "c": 0
+  },
+  "multi": {
+   "n": "Synchros multicônes",
+   "shift": 0.8,
+   "comf": 4,
+   "c": 320
+  },
+  "carbon": {
+   "n": "Synchros carbone",
+   "shift": 0.62,
+   "comf": 5,
+   "c": 950
+  }
+ },
+ "CLUTCH": {
+  "single": {
+   "n": "Monodisque organique",
+   "k": 1,
+   "comf": 0,
+   "c": 0,
+   "m": 0
+  },
+  "twin": {
+   "n": "Bidisque",
+   "k": 1.75,
+   "comf": -4,
+   "c": 550,
+   "m": 4
+  },
+  "ceram": {
+   "n": "Céramétallique",
+   "k": 1.45,
+   "comf": -12,
+   "c": 350,
+   "m": 0
+  },
+  "carbon": {
+   "n": "Multidisque carbone",
+   "k": 2.6,
+   "comf": -14,
+   "c": 4200,
+   "m": -4
+  }
+ },
+ "GTYPE_K": {
+  "man": 1,
+  "auto": 1.1,
+  "amt": 1,
+  "cvt": 0.75,
+  "dct": 1,
+  "seq": 1.1
+ },
+ "STYLE": {
+  "hippo": {
+   "n": "Voiture sans chevaux",
+   "y": 1900,
+   "cd": 2,
+   "m": 15,
+   "c": 0,
+   "pr": -4,
+   "d": "Caisse haute et droite héritée des calèches, ailes en cuir verni, marchepieds, lanternes."
+  },
+  "classique": {
+   "n": "Classique à ailes",
+   "y": 1915,
+   "cd": 1.7,
+   "m": 10,
+   "c": 200,
+   "pr": 0,
+   "d": "Long capot, calandre verticale chromée, ailes galbées et marchepieds."
+  },
+  "profile": {
+   "n": "Profilé",
+   "y": 1934,
+   "cd": 1.3,
+   "m": 5,
+   "c": 400,
+   "pr": 3,
+   "d": "Formes arrondies étudiées pour l'air, roues arrière carénées."
+  },
+  "ponton": {
+   "n": "Ponton",
+   "y": 1949,
+   "cd": 1.2,
+   "m": 0,
+   "c": 300,
+   "pr": 2,
+   "d": "Ailes intégrées à la caisse : flancs lisses et habitacle plus large."
+  },
+  "ailerons": {
+   "n": "Ailerons américains",
+   "y": 1955,
+   "cd": 1.22,
+   "m": 8,
+   "c": 700,
+   "pr": 6,
+   "d": "Chromes à profusion et ailerons arrière : le rêve américain."
+  },
+  "tendu": {
+   "n": "Lignes tendues",
+   "y": 1968,
+   "cd": 1.1,
+   "m": 0,
+   "c": 300,
+   "pr": 3,
+   "d": "Profil en coin, arêtes vives, capot plongeant."
+  },
+  "aero": {
+   "n": "Aérodynamique",
+   "y": 1983,
+   "cd": 0.95,
+   "m": 0,
+   "c": 500,
+   "pr": 3,
+   "d": "Surfaces affleurantes et vitres collées : traînée réduite."
+  },
+  "bio": {
+   "n": "Bio-design",
+   "y": 1993,
+   "cd": 0.97,
+   "m": 0,
+   "c": 400,
+   "pr": 2,
+   "d": "Courbes douces et formes arrondies."
+  },
+  "moderne": {
+   "n": "Moderne",
+   "y": 2005,
+   "cd": 1,
+   "m": 5,
+   "c": 600,
+   "pr": 5,
+   "d": "Nervures marquées, ligne de caisse haute, faces avant expressives."
+  }
+ },
+ "BUMPER": {
+  "none": {
+   "n": "Aucun",
+   "y": 1900,
+   "m": 0,
+   "c": 0,
+   "saf": -3,
+   "pr": 0,
+   "cd": 1
+  },
+  "chrome": {
+   "n": "Lame chromée",
+   "y": 1925,
+   "m": 18,
+   "c": 150,
+   "saf": 0,
+   "pr": 2,
+   "cd": 1.01
+  },
+  "massif": {
+   "n": "Chromé massif",
+   "y": 1950,
+   "m": 40,
+   "c": 450,
+   "saf": 1,
+   "pr": 5,
+   "cd": 1.03
+  },
+  "caout": {
+   "n": "À absorption",
+   "y": 1974,
+   "m": 35,
+   "c": 350,
+   "saf": 4,
+   "pr": -2,
+   "cd": 1.02
+  },
+  "bouclier": {
+   "n": "Boucliers intégrés",
+   "y": 1982,
+   "m": 14,
+   "c": 300,
+   "saf": 5,
+   "pr": 2,
+   "cd": 0.98
+  },
+  "carbone": {
+   "n": "Boucliers carbone",
+   "y": 1995,
+   "m": 6,
+   "c": 2500,
+   "saf": 3,
+   "pr": 4,
+   "cd": 0.97
+  }
+ },
+ "LIGHTS": {
+  "acet": {
+   "n": "Lanternes à acétylène",
+   "y": 1900,
+   "m": 6,
+   "c": 0,
+   "saf": -6,
+   "pr": 0,
+   "cd": 1.02
+  },
+  "elec": {
+   "n": "Phares électriques",
+   "y": 1912,
+   "m": 5,
+   "c": 80,
+   "saf": -2,
+   "pr": 1,
+   "cd": 1.01
+  },
+  "rond": {
+   "n": "Ronds intégrés",
+   "y": 1938,
+   "m": 3,
+   "c": 100,
+   "saf": 0,
+   "pr": 1,
+   "cd": 1
+  },
+  "escam": {
+   "n": "Escamotables",
+   "y": 1963,
+   "m": 9,
+   "c": 450,
+   "saf": 1,
+   "pr": 5,
+   "cd": 0.985
+  },
+  "halo": {
+   "n": "Halogènes",
+   "y": 1971,
+   "m": 3,
+   "c": 160,
+   "saf": 2,
+   "pr": 2,
+   "cd": 1
+  },
+  "xenon": {
+   "n": "Xénon",
+   "y": 1991,
+   "m": 3,
+   "c": 700,
+   "saf": 4,
+   "pr": 5,
+   "cd": 1
+  },
+  "led": {
+   "n": "LED",
+   "y": 2008,
+   "m": 2,
+   "c": 900,
+   "saf": 6,
+   "pr": 6,
+   "cd": 1
+  },
+  "laser": {
+   "n": "Laser matriciel",
+   "y": 2014,
+   "m": 2,
+   "c": 3000,
+   "saf": 8,
+   "pr": 9,
+   "cd": 1
+  }
+ },
+ "MIRROR": {
+  "none": {
+   "n": "Aucun",
+   "y": 1900,
+   "m": 0,
+   "c": 0,
+   "saf": -4,
+   "comf": 0,
+   "cd": 1
+  },
+  "aile": {
+   "n": "Sur les ailes",
+   "y": 1925,
+   "m": 1,
+   "c": 40,
+   "saf": -1,
+   "comf": 0,
+   "cd": 1.01
+  },
+  "porte": {
+   "n": "Sur les portières",
+   "y": 1960,
+   "m": 1.5,
+   "c": 60,
+   "saf": 1,
+   "comf": 1,
+   "cd": 1.015
+  },
+  "elec": {
+   "n": "Électriques dégivrants",
+   "y": 1985,
+   "m": 3,
+   "c": 220,
+   "saf": 2,
+   "comf": 3,
+   "cd": 1.015
+  },
+  "camera": {
+   "n": "Caméras",
+   "y": 2019,
+   "m": 1,
+   "c": 1200,
+   "saf": 3,
+   "comf": 2,
+   "cd": 0.99
+  }
+ },
+ "CAMF": {
+  "mech": {
+   "n": "Poussoirs mécaniques",
+   "flt": 1,
+   "noise": 2,
+   "eta": 1,
+   "c": 0
+  },
+  "hyd": {
+   "n": "Poussoirs hydrauliques",
+   "flt": 0.93,
+   "noise": -3,
+   "eta": 0.995,
+   "c": 60
+  },
+  "roller": {
+   "n": "Poussoirs à rouleaux",
+   "flt": 0.98,
+   "noise": -2,
+   "eta": 1.012,
+   "c": 180
+  },
+  "finger": {
+   "n": "Linguets à rouleaux",
+   "flt": 1.06,
+   "noise": -1,
+   "eta": 1.015,
+   "c": 260
+  }
+ },
+ "VANG_SM": {
+  "V6": {
+   "60": 0,
+   "90": -12
+  },
+  "V8": {
+   "60": -15,
+   "90": 0
+  },
+  "V10": {
+   "60": -6,
+   "90": -4
+  },
+  "V12": {
+   "60": 0,
+   "90": -8
+  }
+ },
+ "GBX": {
+  "man": {
+   "n": "Manuelle",
+   "eta": 0.935,
+   "shift": 0.28,
+   "cut": 0,
+   "m": 0,
+   "cost": 900,
+   "sport": 85,
+   "comf": 55
+  },
+  "auto": {
+   "n": "Automatique à convertisseur",
+   "eta": 0.885,
+   "shift": 0.35,
+   "cut": 0.55,
+   "m": 32,
+   "cost": 2300,
+   "sport": 45,
+   "comf": 95
+  },
+  "amt": {
+   "n": "Robotisée simple embrayage",
+   "eta": 0.93,
+   "shift": 0.5,
+   "cut": 0,
+   "m": 8,
+   "cost": 1400,
+   "sport": 55,
+   "comf": 50
+  },
+  "cvt": {
+   "n": "Variation continue (CVT)",
+   "eta": 0.87,
+   "shift": 0,
+   "cut": 1,
+   "m": 20,
+   "cost": 2100,
+   "sport": 25,
+   "comf": 92
+  },
+  "dct": {
+   "n": "Double embrayage",
+   "eta": 0.925,
+   "shift": 0.07,
+   "cut": 0.6,
+   "m": 22,
+   "cost": 3300,
+   "sport": 92,
+   "comf": 85
+  },
+  "seq": {
+   "n": "Séquentielle",
+   "eta": 0.945,
+   "shift": 0.08,
+   "cut": 0,
+   "m": -6,
+   "cost": 6800,
+   "sport": 100,
+   "comf": 20
+  }
+ },
+ "SUSP": {
+  "leaf": {
+   "n": "Lames de ressort",
+   "grip": 0.86,
+   "comf": 40,
+   "m": 84,
+   "cost": 220,
+   "off": 92
+  },
+  "dedion": {
+   "n": "Pont De Dion",
+   "grip": 0.95,
+   "comf": 60,
+   "m": 62,
+   "cost": 700,
+   "off": 70
+  },
+  "semi": {
+   "n": "Bras semi-tirés",
+   "grip": 0.95,
+   "comf": 70,
+   "m": 42,
+   "cost": 520,
+   "off": 45
+  },
+  "hydro": {
+   "n": "Hydropneumatique",
+   "grip": 1,
+   "comf": 97,
+   "m": 60,
+   "cost": 2300,
+   "off": 62
+  },
+  "air": {
+   "n": "Pneumatique pilotée",
+   "grip": 1,
+   "comf": 94,
+   "m": 56,
+   "cost": 2700,
+   "off": 72
+  },
+  "magneto": {
+   "n": "Amortisseurs magnétiques",
+   "grip": 1.04,
+   "comf": 88,
+   "m": 50,
+   "cost": 3600,
+   "off": 40
+  },
+  "torsion": {
+   "n": "Essieu de torsion",
+   "grip": 0.93,
+   "comf": 62,
+   "m": 34,
+   "cost": 300,
+   "off": 35
+  },
+  "mac": {
+   "n": "MacPherson",
+   "grip": 0.96,
+   "comf": 72,
+   "m": 38,
+   "cost": 450,
+   "off": 45
+  },
+  "dw": {
+   "n": "Double triangulation",
+   "grip": 1,
+   "comf": 74,
+   "m": 46,
+   "cost": 950,
+   "off": 55
+  },
+  "multi": {
+   "n": "Multibras",
+   "grip": 0.99,
+   "comf": 86,
+   "m": 52,
+   "cost": 1100,
+   "off": 50
+  },
+  "push": {
+   "n": "Poussoirs",
+   "grip": 1.03,
+   "comf": 45,
+   "m": 40,
+   "cost": 4200,
+   "off": 10
+  },
+  "rigid": {
+   "n": "Essieu rigide",
+   "grip": 0.9,
+   "comf": 48,
+   "m": 72,
+   "cost": 380,
+   "off": 95
+  }
+ },
+ "TYRE": {
+  "eco": {
+   "n": "Éco",
+   "mu": 0.9,
+   "crr": 0.0075,
+   "cost": 60,
+   "comf": 4,
+   "off": 20
+  },
+  "road": {
+   "n": "Route",
+   "mu": 0.97,
+   "crr": 0.0095,
+   "cost": 80,
+   "comf": 2,
+   "off": 25
+  },
+  "sport": {
+   "n": "Sport",
+   "mu": 1.05,
+   "crr": 0.011,
+   "cost": 140,
+   "comf": 0,
+   "off": 10
+  },
+  "semi": {
+   "n": "Semi-slick",
+   "mu": 1.2,
+   "crr": 0.014,
+   "cost": 260,
+   "comf": -6,
+   "off": 0
+  },
+  "at": {
+   "n": "Tout-terrain",
+   "mu": 0.82,
+   "crr": 0.015,
+   "cost": 130,
+   "comf": -3,
+   "off": 100
+  }
+ },
+ "BRK": {
+  "drum": {
+   "n": "Tambours",
+   "k": 0.55,
+   "th": 0.6,
+   "m": 1.2,
+   "cost": 120
+  },
+  "disc": {
+   "n": "Disques pleins",
+   "k": 0.85,
+   "th": 1,
+   "m": 1,
+   "cost": 220
+  },
+  "vent": {
+   "n": "Disques ventilés",
+   "k": 1,
+   "th": 1.5,
+   "m": 1.25,
+   "cost": 380
+  },
+  "ccm": {
+   "n": "Carbone-céramique",
+   "k": 1.12,
+   "th": 2.8,
+   "m": 0.5,
+   "cost": 4200
+  }
+ },
+ "TRIM": {
+  "race": {
+   "n": "Course",
+   "m": 22,
+   "cost": 600,
+   "comf": -30,
+   "pres": 10
+  },
+  "basic": {
+   "n": "Basique",
+   "m": 70,
+   "cost": 900,
+   "comf": -12,
+   "pres": 15
+  },
+  "std": {
+   "n": "Standard",
+   "m": 110,
+   "cost": 2000,
+   "comf": 0,
+   "pres": 35
+  },
+  "prem": {
+   "n": "Premium",
+   "m": 160,
+   "cost": 4500,
+   "comf": 9,
+   "pres": 65
+  },
+  "lux": {
+   "n": "Luxe",
+   "m": 235,
+   "cost": 11000,
+   "comf": 17,
+   "pres": 100
+  }
+ },
+ "MEDIA": {
+  "none": {
+   "n": "Aucun",
+   "m": 0,
+   "cost": 0,
+   "p": 0
+  },
+  "radio": {
+   "n": "Radio",
+   "m": 3,
+   "cost": 150,
+   "p": 5
+  },
+  "screen": {
+   "n": "Écran tactile",
+   "m": 8,
+   "cost": 700,
+   "p": 12
+  },
+  "hifi": {
+   "n": "Hi-fi",
+   "m": 24,
+   "cost": 2800,
+   "p": 22
+  }
+ },
+ "PASS": {
+  "min": {
+   "n": "Minimale",
+   "m": 15,
+   "cost": 200,
+   "s": 0
+  },
+  "std": {
+   "n": "Standard",
+   "m": 55,
+   "cost": 900,
+   "s": 20
+  },
+  "adv": {
+   "n": "Avancée",
+   "m": 115,
+   "cost": 2600,
+   "s": 32
+  }
+ },
+ "STEER": {
+  "mech": {
+   "n": "Mécanique",
+   "m": 0,
+   "cost": 0
+  },
+  "hyd": {
+   "n": "Hydraulique",
+   "m": 13,
+   "cost": 350
+  },
+  "elec": {
+   "n": "Électrique",
+   "m": 8,
+   "cost": 450
+  }
+ },
+ "PAINTS": [
+  [
+   "#1f5fa8",
+   "Bleu de France"
+  ],
+  [
+   "#b3261e",
+   "Rouge"
+  ],
+  [
+   "#f2b705",
+   "Jaune"
+  ],
+  [
+   "#1d4d3a",
+   "Vert anglais"
+  ],
+  [
+   "#1b1d22",
+   "Noir"
+  ],
+  [
+   "#b9bec5",
+   "Gris argent"
+  ],
+  [
+   "#f1f1ee",
+   "Blanc"
+  ],
+  [
+   "#e0621a",
+   "Orange"
+  ],
+  [
+   "#6a1b2a",
+   "Bordeaux"
+  ],
+  [
+   "#14213d",
+   "Bleu nuit"
+  ]
+ ],
+ "ENG_BASE": {
+  "liner": "alusil",
+  "sump": "wet",
+  "valveMat": "steel",
+  "springs": "coil",
+  "intake": "std",
+  "cda": false,
+  "turboStage": "par",
+  "turboSize2": 70,
+  "seqRpm": 3500,
+  "boostLow": 0.6,
+  "turboType": "wg",
+  "turboBearing": "journal",
+  "scType": "roots",
+  "timing": "chain",
+  "blockMat": "alu",
+  "headMat": "alu",
+  "internals": "forged",
+  "valvetrain": "dohc4",
+  "cam": 40,
+  "vvt": true,
+  "vvl": false,
+  "limiter": 6500,
+  "fuelSys": "mpi",
+  "fuel": "sp98",
+  "cr": 10.5,
+  "lambda": 0.9,
+  "aspiration": "na",
+  "boost": 0.8,
+  "turboSize": 40,
+  "intercooler": "air",
+  "manifold": "tub",
+  "cat": "tri",
+  "muffler": "std"
+ },
+ "ENGINES": [
+  [
+   "Petites cylindrées",
+   [
+    [
+     "Renault Cléon-Fonte 1.1 · culbuté à carburateur",
+     {
+      "config": "I4",
+      "bore": 70,
+      "stroke": 72,
+      "blockMat": "iron",
+      "internals": "cast",
+      "valvetrain": "ohv",
+      "cam": 25,
+      "vvt": false,
+      "limiter": 6000,
+      "fuelSys": "carb",
+      "fuel": "sp95",
+      "cr": 9.2,
+      "lambda": 0.9,
+      "manifold": "cast",
+      "cat": "none"
+     }
+    ],
+    [
+     "Peugeot TU3 1.4 · 8 soupapes",
+     {
+      "timing": "belt",
+      "config": "I4",
+      "bore": 75,
+      "stroke": 77,
+      "internals": "cast",
+      "valvetrain": "sohc",
+      "cam": 30,
+      "vvt": false,
+      "limiter": 6500,
+      "fuel": "sp95",
+      "cr": 10.2,
+      "lambda": 0.95,
+      "manifold": "cast"
+     }
+    ],
+    [
+     "Renault F4R 2.0 16v · Clio RS",
+     {
+      "timing": "belt",
+      "config": "I4",
+      "bore": 82.7,
+      "stroke": 93,
+      "cam": 60,
+      "limiter": 7100,
+      "cr": 11.5
+     }
+    ],
+    [
+     "Honda K20A 2.0 VTEC · Civic Type R",
+     {
+      "config": "I4",
+      "bore": 86,
+      "stroke": 86,
+      "internals": "ti",
+      "cam": 72,
+      "vvl": true,
+      "limiter": 8400,
+      "cr": 11.5,
+      "muffler": "sport"
+     }
+    ],
+    [
+     "Fiat FIRE 1.2 · 8 soupapes",
+     {
+      "timing": "belt",
+      "config": "I4",
+      "bore": 70.8,
+      "stroke": 78.9,
+      "blockMat": "iron",
+      "internals": "cast",
+      "valvetrain": "sohc",
+      "cam": 18,
+      "vvt": false,
+      "limiter": 6000,
+      "cr": 9.8,
+      "lambda": 0.95,
+      "manifold": "cast",
+      "fuel": "sp95"
+     }
+    ],
+    [
+     "Toyota 4A-GE 1.6 · 16 soupapes AE86",
+     {
+      "timing": "belt",
+      "config": "I4",
+      "bore": 81,
+      "stroke": 77,
+      "blockMat": "iron",
+      "internals": "forged",
+      "cam": 48,
+      "vvt": false,
+      "limiter": 7600,
+      "fuelSys": "mpi",
+      "cr": 10.3,
+      "intake": "std",
+      "muffler": "sport"
+     }
+    ],
+    [
+     "Ford EcoBoost 1.0 · 3 cylindres turbo",
+     {
+      "timing": "belt",
+      "config": "I3",
+      "bore": 71.9,
+      "stroke": 82,
+      "blockMat": "iron",
+      "internals": "forged",
+      "cam": 30,
+      "limiter": 6200,
+      "fuelSys": "di",
+      "cr": 9.6,
+      "aspiration": "turbo",
+      "boost": 0.8,
+      "turboSize": 15,
+      "turboBearing": "ball",
+      "manifold": "cast"
+     }
+    ],
+    [
+     "Honda F20C 2.0 · S2000",
+     {
+      "config": "I4",
+      "bore": 87,
+      "stroke": 84,
+      "internals": "ti",
+      "cam": 88,
+      "vvl": true,
+      "limiter": 9000,
+      "cr": 11.7,
+      "muffler": "sport"
+     }
+    ],
+    [
+     "Mazda Skyactiv-G 2.0 · MX-5 ND",
+     {
+      "config": "I4",
+      "bore": 83.5,
+      "stroke": 91.2,
+      "internals": "forged",
+      "cam": 55,
+      "limiter": 7000,
+      "fuelSys": "di",
+      "cr": 13,
+      "muffler": "sport"
+     }
+    ],
+    [
+     "Volkswagen Type 1 1.6 · 4 à plat refroidi par air",
+     {
+      "config": "F4",
+      "bore": 85.5,
+      "stroke": 69,
+      "blockMat": "mg",
+      "liner": "cast",
+      "headMat": "alu",
+      "internals": "cast",
+      "valvetrain": "ohv",
+      "timing": "gear",
+      "cam": 0,
+      "vvt": false,
+      "limiter": 4500,
+      "fuelSys": "carb",
+      "fuel": "sp95",
+      "cr": 7,
+      "lambda": 0.92,
+      "manifold": "cast",
+      "cat": "none",
+      "muffler": "std"
+     }
+    ],
+    [
+     "Mercedes M266 1.5 · 4 cylindres A150",
+     {
+      "config": "I4",
+      "bore": 83,
+      "stroke": 69.2,
+      "internals": "cast",
+      "valvetrain": "sohc",
+      "cam": 30,
+      "vvt": false,
+      "limiter": 6200,
+      "fuel": "sp95",
+      "cr": 10.6,
+      "lambda": 0.95,
+      "manifold": "cast"
+     }
+    ]
+   ]
+  ],
+  [
+   "Turbo essence",
+   [
+    [
+     "Volkswagen EA888 2.0 TSI · Golf GTI",
+     {
+      "config": "I4",
+      "bore": 82.5,
+      "stroke": 92.8,
+      "cam": 35,
+      "limiter": 6800,
+      "fuelSys": "di",
+      "cr": 9.6,
+      "aspiration": "turbo",
+      "boost": 0.9,
+      "turboSize": 35,
+      "manifold": "cast"
+     }
+    ],
+    [
+     "Audi 2.5 TFSI · 5 cylindres RS3",
+     {
+      "config": "I5",
+      "bore": 82.5,
+      "stroke": 92.8,
+      "internals": "ti",
+      "cam": 42,
+      "limiter": 7000,
+      "fuelSys": "di",
+      "cr": 9.3,
+      "lambda": 0.86,
+      "aspiration": "turbo",
+      "boost": 1.3,
+      "turboSize": 55,
+      "intercooler": "water",
+      "muffler": "sport"
+     }
+    ],
+    [
+     "Subaru EJ25 2.5 · boxer turbo",
+     {
+      "timing": "belt",
+      "config": "F4",
+      "bore": 99.5,
+      "stroke": 79,
+      "cam": 38,
+      "limiter": 6800,
+      "cr": 8.2,
+      "aspiration": "turbo",
+      "boost": 1,
+      "turboSize": 50
+     }
+    ],
+    [
+     "Nissan RB26DETT 2.6 · 6 en ligne biturbo",
+     {
+      "timing": "belt",
+      "config": "I6",
+      "bore": 86,
+      "stroke": 73.7,
+      "blockMat": "iron",
+      "cam": 50,
+      "vvt": false,
+      "limiter": 8000,
+      "cr": 8.5,
+      "aspiration": "biturbo",
+      "boost": 0.75,
+      "turboSize": 45,
+      "muffler": "sport"
+     }
+    ],
+    [
+     "Toyota 2JZ-GTE 3.0 · 6 en ligne biturbo",
+     {
+      "timing": "belt",
+      "config": "I6",
+      "bore": 86,
+      "stroke": 86,
+      "blockMat": "iron",
+      "cam": 40,
+      "limiter": 6800,
+      "cr": 8.5,
+      "aspiration": "biturbo",
+      "boost": 0.8,
+      "turboSize": 45
+     }
+    ],
+    [
+     "Volkswagen 1.8T 20v · AUQ Golf GTI",
+     {
+      "timing": "belt",
+      "config": "I4",
+      "bore": 81,
+      "stroke": 86.4,
+      "blockMat": "iron",
+      "internals": "forged",
+      "valvetrain": "dohc5",
+      "cam": 38,
+      "vvt": false,
+      "limiter": 6500,
+      "cr": 9.3,
+      "aspiration": "turbo",
+      "boost": 0.6,
+      "turboSize": 25,
+      "manifold": "cast"
+     }
+    ],
+    [
+     "Mercedes M139 2.0 · A45 AMG",
+     {
+      "config": "I4",
+      "bore": 83,
+      "stroke": 92,
+      "internals": "ti",
+      "cam": 52,
+      "limiter": 7200,
+      "fuelSys": "di",
+      "cr": 8.6,
+      "aspiration": "turbo",
+      "boost": 1.4,
+      "turboSize": 65,
+      "turboType": "ts",
+      "turboBearing": "ball",
+      "intercooler": "water",
+      "sump": "dry",
+      "muffler": "sport"
+     }
+    ],
+    [
+     "BMW N54 3.0 · 6 en ligne biturbo",
+     {
+      "config": "I6",
+      "bore": 84,
+      "stroke": 89.6,
+      "internals": "forged",
+      "cam": 30,
+      "vvl": true,
+      "limiter": 7000,
+      "fuelSys": "di",
+      "cr": 10.2,
+      "aspiration": "biturbo",
+      "boost": 0.5,
+      "turboSize": 30,
+      "intercooler": "air"
+     }
+    ],
+    [
+     "BMW B58 3.0 · 6 en ligne twin-scroll",
+     {
+      "config": "I6",
+      "bore": 82,
+      "stroke": 94.6,
+      "internals": "forged",
+      "cam": 40,
+      "vvl": true,
+      "limiter": 7000,
+      "fuelSys": "di",
+      "cr": 10.5,
+      "aspiration": "turbo",
+      "boost": 0.62,
+      "turboSize": 45,
+      "turboType": "ts",
+      "turboBearing": "ball",
+      "intercooler": "water"
+     }
+    ],
+    [
+     "Porsche Mezger 3.6 · 6 à plat 911 Turbo",
+     {
+      "config": "F6",
+      "bore": 100,
+      "stroke": 76.4,
+      "internals": "forged",
+      "cam": 42,
+      "limiter": 7300,
+      "sump": "dry",
+      "cr": 9.4,
+      "aspiration": "biturbo",
+      "boost": 0.55,
+      "turboSize": 35,
+      "intercooler": "air",
+      "muffler": "sport"
+     }
+    ],
+    [
+     "Toyota 3S-GTE 2.0 · Celica GT-Four",
+     {
+      "timing": "belt",
+      "config": "I4",
+      "bore": 86,
+      "stroke": 86,
+      "blockMat": "iron",
+      "internals": "forged",
+      "cam": 42,
+      "vvt": false,
+      "limiter": 7000,
+      "cr": 8.5,
+      "aspiration": "turbo",
+      "boost": 0.8,
+      "turboSize": 40,
+      "intercooler": "air"
+     }
+    ],
+    [
+     "Mitsubishi 4G63 2.0 · Lancer Evo",
+     {
+      "timing": "belt",
+      "config": "I4",
+      "bore": 85,
+      "stroke": 88,
+      "blockMat": "iron",
+      "internals": "forged",
+      "cam": 45,
+      "vvt": true,
+      "limiter": 7000,
+      "cr": 8.8,
+      "aspiration": "turbo",
+      "boost": 1,
+      "turboSize": 45,
+      "turboBearing": "ball",
+      "muffler": "sport"
+     }
+    ],
+    [
+     "Peugeot EP6 THP 1.6 · 208 GTi",
+     {
+      "timing": "chain",
+      "config": "I4",
+      "bore": 77,
+      "stroke": 85.8,
+      "blockMat": "alu",
+      "internals": "forged",
+      "cam": 38,
+      "limiter": 6500,
+      "fuelSys": "di",
+      "cr": 9.8,
+      "aspiration": "turbo",
+      "boost": 0.9,
+      "turboSize": 25,
+      "turboType": "ts",
+      "turboBearing": "ball"
+     }
+    ],
+    [
+     "Nissan VR38DETT 3.8 · V6 biturbo GT-R",
+     {
+      "config": "V6",
+      "bore": 95.5,
+      "stroke": 88.4,
+      "internals": "ti",
+      "cam": 50,
+      "limiter": 7100,
+      "fuelSys": "di",
+      "cr": 9,
+      "aspiration": "biturbo",
+      "boost": 1,
+      "turboSize": 50,
+      "turboBearing": "ball",
+      "intercooler": "water",
+      "muffler": "sport"
+     }
+    ]
+   ]
+  ],
+  [
+   "Diesel",
+   [
+    [
+     "Renault 1.5 dCi · K9K",
+     {
+      "timing": "belt",
+      "config": "I4",
+      "bore": 76,
+      "stroke": 80.5,
+      "blockMat": "iron",
+      "valvetrain": "sohc",
+      "cam": 8,
+      "vvt": false,
+      "limiter": 5000,
+      "fuelSys": "cr",
+      "fuel": "diesel",
+      "cr": 15.5,
+      "aspiration": "turbo",
+      "boost": 1.2,
+      "turboSize": 20,
+      "manifold": "cast"
+     }
+    ],
+    [
+     "Volkswagen 1.9 TDI",
+     {
+      "timing": "belt",
+      "config": "I4",
+      "bore": 79.5,
+      "stroke": 95.5,
+      "blockMat": "iron",
+      "valvetrain": "sohc",
+      "cam": 5,
+      "vvt": false,
+      "limiter": 4800,
+      "fuelSys": "cr",
+      "fuel": "diesel",
+      "cr": 19,
+      "aspiration": "turbo",
+      "boost": 1.1,
+      "turboSize": 25,
+      "manifold": "cast"
+     }
+    ],
+    [
+     "BMW N57S 3.0d · 6 en ligne triturbo M550d",
+     {
+      "config": "I6",
+      "bore": 84,
+      "stroke": 90,
+      "cam": 12,
+      "vvt": false,
+      "limiter": 5400,
+      "fuelSys": "cr",
+      "fuel": "diesel",
+      "cr": 16,
+      "aspiration": "tri",
+      "turboStage": "comp",
+      "boostLow": 1.2,
+      "seqRpm": 2600,
+      "turboSize": 15,
+      "turboSize2": 55,
+      "boost": 2.6,
+      "turboType": "vgt",
+      "intercooler": "water",
+      "manifold": "cast",
+      "cat": "gpf"
+     }
+    ],
+    [
+     "BMW M57 3.0d · 6 en ligne",
+     {
+      "config": "I6",
+      "bore": 84,
+      "stroke": 90,
+      "blockMat": "iron",
+      "cam": 12,
+      "vvt": false,
+      "limiter": 5000,
+      "fuelSys": "cr",
+      "fuel": "diesel",
+      "cr": 17,
+      "aspiration": "turbo",
+      "boost": 1.5,
+      "turboSize": 45,
+      "turboType": "vgt",
+      "manifold": "cast"
+     }
+    ],
+    [
+     "PSA DW10 2.0 HDi · 4 cylindres 16v",
+     {
+      "timing": "belt",
+      "config": "I4",
+      "bore": 85,
+      "stroke": 88,
+      "blockMat": "iron",
+      "cam": 8,
+      "vvt": false,
+      "limiter": 5000,
+      "fuelSys": "cr",
+      "fuel": "diesel",
+      "cr": 17.6,
+      "aspiration": "turbo",
+      "boost": 1,
+      "turboSize": 25,
+      "turboType": "vgt",
+      "manifold": "cast"
+     }
+    ],
+    [
+     "Mercedes OM642 3.0 CDI · V6",
+     {
+      "config": "V6",
+      "bore": 83,
+      "stroke": 92,
+      "blockMat": "cgi",
+      "liner": "cast",
+      "cam": 10,
+      "vvt": false,
+      "limiter": 5200,
+      "fuelSys": "cr",
+      "fuel": "diesel",
+      "cr": 17.7,
+      "aspiration": "turbo",
+      "boost": 1.2,
+      "turboSize": 35,
+      "turboType": "vgt",
+      "manifold": "cast"
+     }
+    ],
+    [
+     "Toyota 1KD-FTV 3.0 · 4 cylindres D-4D",
+     {
+      "config": "I4",
+      "bore": 96,
+      "stroke": 103,
+      "blockMat": "iron",
+      "cam": 8,
+      "vvt": false,
+      "limiter": 4600,
+      "fuelSys": "cr",
+      "fuel": "diesel",
+      "cr": 15.6,
+      "aspiration": "turbo",
+      "boost": 0.9,
+      "turboSize": 30,
+      "turboType": "vgt",
+      "manifold": "cast"
+     }
+    ],
+    [
+     "Toyota 1HD-FT 4.2 · 6 en ligne Land Cruiser",
+     {
+      "timing": "gear",
+      "config": "I6",
+      "bore": 94,
+      "stroke": 100,
+      "blockMat": "iron",
+      "internals": "cast",
+      "valvetrain": "sohc",
+      "cam": 5,
+      "vvt": false,
+      "limiter": 4300,
+      "fuelSys": "pd",
+      "fuel": "diesel",
+      "cr": 18.8,
+      "aspiration": "turbo",
+      "boost": 0.9,
+      "turboSize": 35,
+      "manifold": "cast"
+     }
+    ],
+    [
+     "Mercedes OM654 2.0d · 4 cylindres E220d 194 ch",
+     {
+      "config": "I4",
+      "bore": 82,
+      "stroke": 92.3,
+      "liner": "plasma",
+      "cam": 12,
+      "vvt": false,
+      "limiter": 5300,
+      "fuelSys": "cr",
+      "fuel": "diesel",
+      "cr": 15.5,
+      "aspiration": "turbo",
+      "boost": 1.9,
+      "turboSize": 35,
+      "turboType": "vgt",
+      "turboBearing": "ball",
+      "manifold": "cast",
+      "cat": "gpf"
+     }
+    ],
+    [
+     "Mercedes OM602 2.5 · 5 cylindres turbo IDI",
+     {
+      "timing": "chain",
+      "config": "I5",
+      "bore": 87,
+      "stroke": 84,
+      "blockMat": "iron",
+      "internals": "cast",
+      "valvetrain": "sohc",
+      "cam": 5,
+      "vvt": false,
+      "limiter": 5000,
+      "fuelSys": "idi",
+      "fuel": "diesel",
+      "cr": 22,
+      "aspiration": "turbo",
+      "boost": 0.6,
+      "turboSize": 25,
+      "manifold": "cast",
+      "cat": "none"
+     }
+    ]
+   ]
+  ],
+  [
+   "Grosses cylindrées",
+   [
+    [
+     "BMW S54 3.2 · 6 en ligne M3",
+     {
+      "config": "I6",
+      "bore": 87,
+      "stroke": 91,
+      "blockMat": "iron",
+      "internals": "ti",
+      "cam": 78,
+      "limiter": 8000,
+      "cr": 11.5,
+      "muffler": "sport"
+     }
+    ],
+    [
+     "Porsche 3.6 · 6 à plat 911",
+     {
+      "config": "F6",
+      "bore": 100,
+      "stroke": 76.4,
+      "cam": 60,
+      "limiter": 7300,
+      "cr": 11.3,
+      "muffler": "sport"
+     }
+    ],
+    [
+     "Chevrolet LS3 6.2 · V8 culbuté",
+     {
+      "config": "V8",
+      "bore": 103.25,
+      "stroke": 92,
+      "valvetrain": "ohv",
+      "cam": 62,
+      "vvt": false,
+      "limiter": 6600,
+      "cr": 10.7
+     }
+    ],
+    [
+     "Ford Coyote 5.0 · V8 4 ACT",
+     {
+      "config": "V8",
+      "bore": 92.2,
+      "stroke": 92.7,
+      "cam": 62,
+      "limiter": 7000,
+      "cr": 11
+     }
+    ],
+    [
+     "Ferrari F136 4.5 · V8 de 458 Italia",
+     {
+      "config": "V8",
+      "bore": 94,
+      "stroke": 81,
+      "internals": "ti",
+      "cam": 88,
+      "limiter": 9000,
+      "fuelSys": "di",
+      "cr": 12.5,
+      "lambda": 0.88,
+      "manifold": "race",
+      "cat": "sport",
+      "muffler": "sport"
+     }
+    ],
+    [
+     "Lexus 1LR-GUE 4.8 · V10 de LFA",
+     {
+      "config": "V10",
+      "bore": 88,
+      "stroke": 79,
+      "internals": "ti",
+      "cam": 88,
+      "vvl": true,
+      "limiter": 9000,
+      "cr": 11.7,
+      "lambda": 0.88,
+      "manifold": "race",
+      "cat": "sport",
+      "muffler": "sport"
+     }
+    ],
+    [
+     "Lamborghini 6.5 · V12 Aventador",
+     {
+      "config": "V12",
+      "bore": 95,
+      "stroke": 76.4,
+      "internals": "ti",
+      "cam": 80,
+      "limiter": 8500,
+      "cr": 11.5,
+      "lambda": 0.88,
+      "manifold": "race",
+      "cat": "sport",
+      "muffler": "sport"
+     }
+    ],
+    [
+     "Alfa Romeo Busso 3.2 · V6 24v GTA",
+     {
+      "timing": "belt",
+      "config": "V6",
+      "bore": 93,
+      "stroke": 78,
+      "internals": "forged",
+      "cam": 45,
+      "vvt": false,
+      "limiter": 6500,
+      "cr": 10.5,
+      "muffler": "sport"
+     }
+    ],
+    [
+     "Audi 4.2 FSI · V8 RS4 B7",
+     {
+      "config": "V8",
+      "bore": 84.5,
+      "stroke": 92.8,
+      "internals": "ti",
+      "cam": 70,
+      "limiter": 8200,
+      "fuelSys": "di",
+      "cr": 12.5,
+      "muffler": "sport"
+     }
+    ],
+    [
+     "BMW S85 5.0 · V10 M5",
+     {
+      "config": "V10",
+      "bore": 94.6,
+      "stroke": 75.2,
+      "internals": "ti",
+      "cam": 60,
+      "limiter": 8200,
+      "cr": 12,
+      "intake": "vario",
+      "manifold": "race",
+      "muffler": "sport"
+     }
+    ],
+    [
+     "Mercedes M156 6.2 · V8 AMG",
+     {
+      "config": "V8",
+      "bore": 102.2,
+      "stroke": 92,
+      "blockMat": "alu",
+      "internals": "forged",
+      "cam": 62,
+      "limiter": 7200,
+      "cr": 11.3,
+      "muffler": "sport"
+     }
+    ],
+    [
+     "Chevrolet LT1 5.7 · V8 Corvette C4",
+     {
+      "config": "V8",
+      "bore": 101.6,
+      "stroke": 88.4,
+      "blockMat": "iron",
+      "headMat": "alu",
+      "internals": "forged",
+      "valvetrain": "ohv",
+      "cam": 38,
+      "vvt": false,
+      "limiter": 6000,
+      "cr": 10.5,
+      "muffler": "std"
+     }
+    ]
+   ]
+  ],
+  [
+   "Compresseur",
+   [
+    [
+     "Mini Cooper S R53 1.6 · compresseur",
+     {
+      "timing": "chain",
+      "config": "I4",
+      "bore": 77,
+      "stroke": 85.8,
+      "blockMat": "iron",
+      "internals": "forged",
+      "valvetrain": "sohc",
+      "cam": 42,
+      "vvt": false,
+      "limiter": 6800,
+      "cr": 8.3,
+      "aspiration": "sc",
+      "scType": "roots",
+      "boost": 0.8,
+      "intercooler": "air",
+      "manifold": "cast"
+     }
+    ],
+    [
+     "Mercedes M113K 5.4 · V8 compresseur AMG",
+     {
+      "config": "V8",
+      "bore": 97,
+      "stroke": 92,
+      "blockMat": "alu",
+      "liner": "alusil",
+      "valvetrain": "sohc",
+      "cam": 30,
+      "vvt": false,
+      "limiter": 6200,
+      "cr": 9,
+      "aspiration": "sc",
+      "scType": "screw",
+      "boost": 0.8,
+      "intercooler": "air",
+      "manifold": "cast"
+     }
+    ],
+    [
+     "Jaguar AJ133 5.0 · V8 compresseur",
+     {
+      "config": "V8",
+      "bore": 92.5,
+      "stroke": 93,
+      "cam": 32,
+      "limiter": 6800,
+      "fuelSys": "di",
+      "cr": 9.5,
+      "aspiration": "sc",
+      "scType": "roots",
+      "boost": 0.6,
+      "intercooler": "water"
+     }
+    ],
+    [
+     "Dodge Hellcat 6.2 · V8 culbuté compresseur",
+     {
+      "config": "V8",
+      "bore": 103.25,
+      "stroke": 92.5,
+      "internals": "forged",
+      "valvetrain": "ohv",
+      "cam": 35,
+      "vvt": false,
+      "limiter": 6200,
+      "cr": 8.3,
+      "lambda": 0.84,
+      "aspiration": "sc",
+      "scType": "roots",
+      "boost": 1.5,
+      "intercooler": "water"
+     }
+    ]
+   ]
+  ],
+  [
+   "Rotatifs et moteurs en W",
+   [
+    [
+     "Mazda 13B-MSP Renesis 1.3 · birotor RX-8",
+     {
+      "config": "R2",
+      "bore": 105,
+      "stroke": 80,
+      "cam": 70,
+      "limiter": 9000,
+      "cr": 10,
+      "muffler": "sport"
+     }
+    ],
+    [
+     "Mazda 13B-REW 1.3 · birotor biturbo RX-7",
+     {
+      "config": "R2",
+      "bore": 105,
+      "stroke": 80,
+      "cam": 45,
+      "limiter": 8000,
+      "cr": 9,
+      "aspiration": "biturbo",
+      "turboStage": "seq",
+      "boostLow": 0.5,
+      "seqRpm": 4500,
+      "turboSize2": 45,
+      "boost": 0.52,
+      "turboSize": 40,
+      "muffler": "sport"
+     }
+    ],
+    [
+     "Mazda 20B-REW 2.0 · trirotor biturbo Cosmo",
+     {
+      "config": "R3",
+      "bore": 105,
+      "stroke": 80,
+      "cam": 35,
+      "limiter": 7500,
+      "cr": 9,
+      "aspiration": "biturbo",
+      "boost": 0.3,
+      "turboSize": 40
+     }
+    ],
+    [
+     "Mazda R26B 2.6 · quadrirotor 787B du Mans",
+     {
+      "config": "R4",
+      "bore": 105,
+      "stroke": 80,
+      "internals": "ti",
+      "cam": 100,
+      "limiter": 9500,
+      "cr": 10.5,
+      "fuel": "e85",
+      "lambda": 0.88,
+      "intake": "itb",
+      "sump": "dry",
+      "manifold": "race",
+      "cat": "none",
+      "muffler": "free"
+     }
+    ],
+    [
+     "Bugatti EB110 3.5 · V12 quadriturbo",
+     {
+      "config": "V12",
+      "bore": 81,
+      "stroke": 56.6,
+      "valvetrain": "dohc5",
+      "internals": "ti",
+      "cam": 62,
+      "vvt": false,
+      "limiter": 8200,
+      "cr": 8,
+      "aspiration": "quad",
+      "turboStage": "par",
+      "boost": 0.72,
+      "turboSize": 30,
+      "sump": "dry",
+      "muffler": "sport"
+     }
+    ],
+    [
+     "Volkswagen W8 4.0 · Passat W8",
+     {
+      "config": "W8",
+      "bore": 84,
+      "stroke": 90.2,
+      "cam": 40,
+      "limiter": 6500,
+      "cr": 10.8
+     }
+    ],
+    [
+     "Bentley W12 6.0 · biturbo Continental GT",
+     {
+      "config": "W12",
+      "bore": 84,
+      "stroke": 90.2,
+      "cam": 35,
+      "limiter": 6400,
+      "cr": 9,
+      "aspiration": "biturbo",
+      "boost": 0.48,
+      "turboSize": 40,
+      "intercooler": "water"
+     }
+    ],
+    [
+     "Bugatti W16 8.0 · Veyron",
+     {
+      "config": "W16",
+      "bore": 86,
+      "stroke": 86,
+      "internals": "ti",
+      "cam": 40,
+      "limiter": 6700,
+      "fuelSys": "mpi",
+      "cr": 9,
+      "aspiration": "quad",
+      "turboStage": "seq",
+      "boostLow": 0.7,
+      "seqRpm": 3700,
+      "turboSize2": 50,
+      "boost": 0.88,
+      "turboSize": 55,
+      "intercooler": "water",
+      "sump": "dry"
+     }
+    ]
+   ]
+  ],
+  [
+   "Classiques",
+   [
+    [
+     "Ferrari Colombo 3.0 · V12 250 GT",
+     {
+      "timing": "chain",
+      "config": "V12",
+      "bore": 73,
+      "stroke": 58.8,
+      "blockMat": "alu",
+      "liner": "cast",
+      "internals": "forged",
+      "valvetrain": "sohc",
+      "cam": 60,
+      "vvt": false,
+      "limiter": 7500,
+      "fuelSys": "carb",
+      "fuel": "sp98",
+      "cr": 9.2,
+      "lambda": 0.88,
+      "manifold": "cast",
+      "cat": "none",
+      "muffler": "free"
+     }
+    ],
+    [
+     "Jaguar XK 4.2 · 6 en ligne E-Type",
+     {
+      "timing": "chain",
+      "config": "I6",
+      "bore": 92.1,
+      "stroke": 106,
+      "blockMat": "iron",
+      "headMat": "alu",
+      "liner": "cast",
+      "internals": "forged",
+      "cam": 50,
+      "vvt": false,
+      "limiter": 5400,
+      "fuelSys": "carb",
+      "fuel": "sp98",
+      "cr": 9,
+      "lambda": 0.9,
+      "manifold": "cast",
+      "cat": "none",
+      "muffler": "std"
+     }
+    ]
+   ]
+  ]
+ ],
+ "DEF": {
+  "name": "Prototype 01",
+  "preset": "coupe",
+  "config": "I6",
+  "bore": 84,
+  "stroke": 89.6,
+  "blockMat": "alu",
+  "headMat": "alu",
+  "internals": "forged",
+  "valvetrain": "dohc4",
+  "timing": "chain",
+  "cam": 45,
+  "vvt": true,
+  "vvl": false,
+  "limiter": 7000,
+  "fuelSys": "mpi",
+  "fuel": "sp98",
+  "cr": 10.5,
+  "lambda": 0.9,
+  "aspiration": "na",
+  "boost": 0.8,
+  "turboSize": 40,
+  "intercooler": "air",
+  "manifold": "tub",
+  "cat": "tri",
+  "muffler": "sport",
+  "oilGrade": "5w40",
+  "oilFill": 100,
+  "liner": "alusil",
+  "sump": "wet",
+  "valveMat": "steel",
+  "springs": "coil",
+  "intake": "std",
+  "cda": false,
+  "oilInt": 0,
+  "kmYear": 15000,
+  "gbxCap": 450,
+  "vAngle": 0,
+  "camLift": 50,
+  "camOverlap": 40,
+  "camF": "finger",
+  "style": "moderne",
+  "bumper": "bouclier",
+  "lights": "led",
+  "mirrors": "elec",
+  "gMat": "case",
+  "gWidth": 55,
+  "gTeeth": "helical",
+  "gSync": "multi",
+  "clutch": "single",
+  "gCool": false,
+  "ecuFuel": "sp98",
+  "flex": false,
+  "ecuAdv": 0,
+  "ecuIdle": 0,
+  "injSize": 0,
+  "fuelPress": 3,
+  "launchCtl": false,
+  "pops": false,
+  "startStop": false,
+  "ecuVmax": false,
+  "turboStage": "par",
+  "turboSize2": 70,
+  "seqRpm": 3500,
+  "boostLow": 0.6,
+  "turboType": "wg",
+  "turboBearing": "journal",
+  "scType": "roots",
+  "gearSet": "",
+  "body": "coupe",
+  "enginePos": "FL",
+  "chassis": "steel",
+  "panels": "steel",
+  "paint": "#1f5fa8",
+  "wing": "lip",
+  "splitter": false,
+  "flatFloor": false,
+  "gearbox": "man",
+  "gears": 6,
+  "first": 3.6,
+  "top": 0.82,
+  "final": 3.45,
+  "drive": "rwd",
+  "diff": "lsd",
+  "suspF": "mac",
+  "suspR": "multi",
+  "stiff": 60,
+  "gc": 125,
+  "arbF": 55,
+  "arbR": 50,
+  "rim": 18,
+  "tireW": 235,
+  "profile": 40,
+  "stagger": 20,
+  "compound": "sport",
+  "rimType": "alloy",
+  "brakeF": "vent",
+  "brakeFd": 340,
+  "brakeR": "vent",
+  "brakeRd": 320,
+  "seats": 4,
+  "trim": "prem",
+  "media": "screen",
+  "passive": "std",
+  "abs": true,
+  "tc": true,
+  "esp": true,
+  "steering": "elec"
+ },
+ "PRESETS": {
+  "coupe": {
+   "label": "Coupé 6 cylindres en ligne",
+   "s": {}
+  },
+  "citadine": {
+   "label": "Citadine 3 cylindres",
+   "s": {
+    "name": "Prototype 02",
+    "config": "I3",
+    "bore": 72,
+    "stroke": 81.8,
+    "internals": "cast",
+    "cam": 30,
+    "limiter": 6400,
+    "fuel": "sp95",
+    "cr": 10.5,
+    "lambda": 0.98,
+    "manifold": "cast",
+    "muffler": "std",
+    "body": "citadine",
+    "enginePos": "FT",
+    "paint": "#f2b705",
+    "wing": "none",
+    "gears": 5,
+    "first": 3.7,
+    "top": 0.78,
+    "final": 4.2,
+    "drive": "fwd",
+    "diff": "open",
+    "suspR": "torsion",
+    "stiff": 40,
+    "gc": 150,
+    "arbF": 45,
+    "arbR": 35,
+    "rim": 15,
+    "tireW": 175,
+    "profile": 65,
+    "stagger": 0,
+    "compound": "eco",
+    "rimType": "steel",
+    "brakeF": "disc",
+    "brakeFd": 250,
+    "brakeR": "drum",
+    "brakeRd": 200,
+    "trim": "basic",
+    "media": "radio",
+    "tc": false
+   }
+  },
+  "berline": {
+   "label": "Berline 4 cylindres turbo",
+   "s": {
+    "name": "Prototype 03",
+    "config": "I4",
+    "bore": 82.5,
+    "stroke": 92.8,
+    "cam": 32,
+    "limiter": 6500,
+    "fuelSys": "di",
+    "cr": 9.6,
+    "aspiration": "turbo",
+    "boost": 0.9,
+    "turboSize": 30,
+    "manifold": "cast",
+    "muffler": "std",
+    "body": "berline",
+    "enginePos": "FT",
+    "paint": "#b9bec5",
+    "wing": "none",
+    "gearbox": "auto",
+    "gears": 8,
+    "first": 4.5,
+    "top": 0.66,
+    "final": 3.1,
+    "drive": "fwd",
+    "diff": "open",
+    "stiff": 35,
+    "gc": 140,
+    "arbF": 45,
+    "arbR": 40,
+    "rim": 17,
+    "tireW": 225,
+    "profile": 50,
+    "stagger": 0,
+    "compound": "road",
+    "brakeFd": 320,
+    "brakeR": "disc",
+    "brakeRd": 300,
+    "seats": 5,
+    "passive": "adv"
+   }
+  },
+  "supercar": {
+   "label": "Supercar V12 atmosphérique",
+   "s": {
+    "name": "Prototype 04",
+    "config": "V12",
+    "bore": 92,
+    "stroke": 76,
+    "internals": "ti",
+    "cam": 78,
+    "vvl": true,
+    "limiter": 8800,
+    "fuelSys": "di",
+    "cr": 12.5,
+    "lambda": 0.88,
+    "manifold": "race",
+    "cat": "sport",
+    "body": "supercar",
+    "enginePos": "MR",
+    "gbxCap": 750,
+    "gMat": "nitr",
+    "gWidth": 80,
+    "clutch": "twin",
+    "gCool": true,
+    "chassis": "carbon",
+    "panels": "carbon",
+    "paint": "#b3261e",
+    "splitter": true,
+    "flatFloor": true,
+    "gearbox": "dct",
+    "gears": 7,
+    "first": 3.4,
+    "top": 0.72,
+    "final": 3.6,
+    "diff": "active",
+    "suspF": "dw",
+    "suspR": "dw",
+    "stiff": 78,
+    "gc": 110,
+    "arbF": 65,
+    "arbR": 60,
+    "rim": 20,
+    "tireW": 255,
+    "profile": 30,
+    "stagger": 60,
+    "rimType": "forged",
+    "brakeF": "ccm",
+    "brakeFd": 400,
+    "brakeR": "ccm",
+    "brakeRd": 380,
+    "seats": 2,
+    "passive": "adv"
+   }
+  },
+  "pickup": {
+   "label": "Pick-up V8 tout-terrain",
+   "s": {
+    "name": "Prototype 05",
+    "config": "V8",
+    "bore": 94,
+    "stroke": 90,
+    "blockMat": "iron",
+    "internals": "cast",
+    "valvetrain": "ohv",
+    "cam": 35,
+    "vvt": false,
+    "limiter": 5800,
+    "fuel": "sp95",
+    "cr": 9.8,
+    "lambda": 0.92,
+    "manifold": "cast",
+    "muffler": "std",
+    "body": "pickup",
+    "chassis": "ladder",
+    "gbxCap": 650,
+    "gMat": "nitr",
+    "gWidth": 72,
+    "paint": "#1d4d3a",
+    "wing": "none",
+    "gearbox": "auto",
+    "first": 4.2,
+    "top": 0.7,
+    "final": 3.9,
+    "drive": "awd",
+    "suspF": "dw",
+    "suspR": "rigid",
+    "stiff": 45,
+    "gc": 240,
+    "arbF": 40,
+    "arbR": 30,
+    "rim": 17,
+    "tireW": 265,
+    "profile": 70,
+    "stagger": 0,
+    "compound": "at",
+    "brakeFd": 330,
+    "brakeR": "disc",
+    "brakeRd": 320,
+    "seats": 5,
+    "trim": "std",
+    "media": "radio",
+    "esp": false,
+    "steering": "hyd"
+   }
+  },
+  "roadster": {
+   "label": "Roadster léger 4 cylindres",
+   "s": {
+    "name": "Prototype 06",
+    "config": "I4",
+    "bore": 83,
+    "stroke": 85,
+    "cam": 55,
+    "limiter": 7600,
+    "cr": 11.2,
+    "body": "roadster",
+    "chassis": "alu",
+    "panels": "grp",
+    "paint": "#1d4d3a",
+    "wing": "none",
+    "first": 3.4,
+    "top": 0.84,
+    "final": 4.1,
+    "suspF": "dw",
+    "suspR": "dw",
+    "stiff": 62,
+    "gc": 120,
+    "arbF": 50,
+    "arbR": 45,
+    "rim": 16,
+    "tireW": 205,
+    "profile": 45,
+    "stagger": 0,
+    "brakeFd": 280,
+    "brakeR": "disc",
+    "brakeRd": 270,
+    "seats": 2,
+    "trim": "std",
+    "media": "radio",
+    "tc": false,
+    "esp": false,
+    "steering": "hyd"
+   }
+  }
+ },
+ "FAILS": {
+  "rods": {
+   "n": "Bielles et vilebrequin",
+   "part": [
+    "Bielles",
+    "Vilebrequin"
+   ],
+   "inner": 1,
+   "cons": "Une bielle se tord sous la pression de combustion, puis casse et traverse le bloc. Moteur détruit.",
+   "fix": "Équipage forgé ou en titane, moins de pression de suralimentation, moins de couple."
+  },
+  "speed": {
+   "n": "Vitesse des pistons",
+   "part": [
+    "Bielles",
+    "Pistons"
+   ],
+   "inner": 1,
+   "cons": "À trop haut régime, l'inertie des pistons arrache une tête de bielle.",
+   "fix": "Course plus courte, rupteur plus bas, équipage mobile plus léger."
+  },
+  "gasket": {
+   "n": "Joint de culasse",
+   "part": [
+    "Culasse",
+    "Culasses"
+   ],
+   "cons": "Le joint claque sous la pression : les gaz passent dans le circuit d'eau, le moteur surchauffe et perd sa compression.",
+   "fix": "Bloc en fonte ou en fonte vermiculaire, moins de pression de suralimentation."
+  },
+  "valves": {
+   "n": "Soupapes (affolement)",
+   "part": [
+    "Soupapes"
+   ],
+   "inner": 1,
+   "cons": "Les soupapes ne suivent plus les cames et heurtent les pistons : soupapes tordues, pistons marqués.",
+   "fix": "Rupteur plus bas, soupapes en titane, rappel pneumatique, cascade de pignons."
+  },
+  "knock": {
+   "n": "Cliquetis",
+   "part": [
+    "Pistons"
+   ],
+   "inner": 1,
+   "cons": "Les détonations répétées fissurent un piston ou cassent un segment.",
+   "fix": "Moins d'avance, compression plus basse, carburant à indice plus élevé, refroidisseur d'air."
+  },
+  "lspi": {
+   "n": "Pré-allumage à bas régime",
+   "part": [
+    "Pistons"
+   ],
+   "inner": 1,
+   "cons": "À bas régime et pleine charge, le mélange s'enflamme avant l'étincelle : segments et pistons cassés.",
+   "fix": "Moins de couple sous 2 500 tr/min, huile aux normes récentes."
+  },
+  "lean": {
+   "n": "Mélange trop pauvre",
+   "part": [
+    "Pistons"
+   ],
+   "inner": 1,
+   "cons": "Le mélange pauvre brûle trop chaud : le haut des pistons fond.",
+   "fix": "Recalibrer le calculateur, injecteurs plus gros, pression d'essence plus haute, richesse plus basse."
+  },
+  "egt": {
+   "n": "Température d'échappement",
+   "part": [
+    "Collecteur d'éch",
+    "Collecteurs d'éch",
+    "Turbocompresseur"
+   ],
+   "cons": "Les soupapes d'échappement et la turbine se fissurent ou fondent.",
+   "fix": "Mélange plus riche à pleine charge, soupapes refroidies au sodium, moins de retard à l'allumage."
+  },
+  "turbo": {
+   "n": "Survitesse du turbo",
+   "part": [
+    "Turbocompresseur"
+   ],
+   "cons": "La roue du compresseur dépasse sa vitesse maxi et éclate ; des débris partent dans l'admission.",
+   "fix": "Turbo plus gros, moins de pression, montage étagé."
+  },
+  "oil": {
+   "n": "Lubrification",
+   "part": [
+    "Vilebrequin",
+    "Bielles"
+   ],
+   "inner": 1,
+   "cons": "Le film d'huile se rompt : les coussinets grippent et une bielle se soude au vilebrequin.",
+   "fix": "Bon niveau d'huile, viscosité adaptée, pompe saine, carter sec en usage piste."
+  },
+  "cool": {
+   "n": "Refroidissement",
+   "part": [
+    "Culasse",
+    "Culasses",
+    "Bloc"
+   ],
+   "cons": "La chaleur à évacuer dépasse la capacité du circuit : culasse déformée, joint claqué.",
+   "fix": "Culasse en aluminium, refroidisseur air/eau, moins de puissance au litre."
+  },
+  "apex": {
+   "n": "Segments d'arête",
+   "part": [
+    "Rotors"
+   ],
+   "inner": 1,
+   "cons": "Un segment d'arête se brise : la chambre n'est plus étanche et la piste du carter est rayée.",
+   "fix": "Moins de régime et de pression, rotors et segments renforcés (équipage titane)."
+  },
+  "gearbox": {
+   "n": "Boîte et embrayage",
+   "part": [],
+   "cons": "L'embrayage patine, puis un pignon ou un arbre de boîte casse.",
+   "fix": "Boîte capable de plus de couple (onglet Transmission)."
+  }
+ },
+ "DMG": {
+  "rods": [
+   1.1,
+   3
+  ],
+  "speed": [
+   1.08,
+   4
+  ],
+  "gasket": [
+   1.1,
+   2
+  ],
+  "valves": [
+   1.05,
+   5
+  ],
+  "knock": [
+   1.06,
+   1.2
+  ],
+  "lspi": [
+   1.05,
+   2
+  ],
+  "lean": [
+   1.03,
+   1.2
+  ],
+  "egt": [
+   1.05,
+   0.6
+  ],
+  "turbo": [
+   1.1,
+   3
+  ],
+  "oil": [
+   1.15,
+   0.2
+  ],
+  "cool": [
+   1.12,
+   0.25
+  ],
+  "apex": [
+   1.08,
+   2.5
+  ],
+  "gearbox": [
+   1.25,
+   2
+  ]
+ },
+ "DOMS": [
+  [
+   "prod",
+   "Production"
+  ],
+  [
+   "mot",
+   "Moteur"
+  ],
+  [
+   "ali",
+   "Alimentation et échappement"
+  ],
+  [
+   "sur",
+   "Suralimentation"
+  ],
+  [
+   "car",
+   "Carrosserie et châssis"
+  ],
+  [
+   "tra",
+   "Transmission"
+  ],
+  [
+   "sec",
+   "Sécurité et confort"
+  ]
+ ],
+ "TECHS": [
+  [
+   "p_chaine",
+   "prod",
+   "Chaîne de montage",
+   1913,
+   [],
+   1.5,
+   "Le travail à la chaîne divise le temps d'assemblage : coût de fabrication −33 %."
+  ],
+  [
+   "p_presses",
+   "prod",
+   "Caisses embouties en série",
+   1922,
+   [],
+   1.2,
+   "Grandes presses et tôles d'acier embouties : coût de fabrication −15 %."
+  ],
+  [
+   "p_soufflerie",
+   "prod",
+   "Essais en soufflerie",
+   1935,
+   [],
+   0.8,
+   "Les formes sont mises au point en soufflerie : traînée −6 % sur les nouveaux modèles."
+  ],
+  [
+   "p_cao",
+   "prod",
+   "Conception assistée par ordinateur",
+   1982,
+   [],
+   1.2,
+   "Calcul et dessin sur ordinateur : développement d'un modèle −30 %."
+  ],
+  [
+   "p_robots",
+   "prod",
+   "Robots de soudure et de peinture",
+   1978,
+   [],
+   1.5,
+   "Usines robotisées : coût de fabrication −15 %, qualité plus régulière."
+  ],
+  [
+   "p_lean",
+   "prod",
+   "Production à flux tendu",
+   1988,
+   [],
+   1,
+   "Moins de stocks, moins de défauts : coût de fabrication −10 %."
+  ],
+  [
+   "p_plateforme",
+   "prod",
+   "Plateformes modulaires",
+   2000,
+   [],
+   1.5,
+   "Plusieurs modèles partagent la même base : coût −10 % et développement −20 %."
+  ],
+  [
+   "m_i6",
+   "mot",
+   "Six cylindres en ligne",
+   1903,
+   [
+    [
+     "config",
+     "I6"
+    ]
+   ],
+   1,
+   "Plus doux et plus puissant que le quatre cylindres."
+  ],
+  [
+   "m_v8",
+   "mot",
+   "Moteur en V8",
+   1910,
+   [
+    [
+     "config",
+     "V8"
+    ]
+   ],
+   1.2,
+   "Huit cylindres compacts : couple et rondeur."
+  ],
+  [
+   "m_v12",
+   "mot",
+   "Moteur en V12",
+   1915,
+   [
+    [
+     "config",
+     "V12"
+    ]
+   ],
+   1.5,
+   "Le moteur des voitures de prestige."
+  ],
+  [
+   "m_sohc",
+   "mot",
+   "Arbre à cames en tête",
+   1925,
+   [
+    [
+     "valvetrain",
+     "sohc"
+    ]
+   ],
+   1,
+   "Supprime tiges et culbuteurs : le moteur tourne plus vite."
+  ],
+  [
+   "m_culasse",
+   "mot",
+   "Culasse en aluminium",
+   1930,
+   [
+    [
+     "headMat",
+     "alu"
+    ]
+   ],
+   0.8,
+   "Évacue mieux la chaleur : compression plus haute possible."
+  ],
+  [
+   "m_forge",
+   "mot",
+   "Vilebrequin et bielles forgés",
+   1935,
+   [
+    [
+     "internals",
+     "forged"
+    ]
+   ],
+   1,
+   "Encaisse plus de couple et de régime."
+  ],
+  [
+   "m_sodium",
+   "mot",
+   "Soupapes refroidies au sodium",
+   1935,
+   [
+    [
+     "valveMat",
+     "sodium"
+    ]
+   ],
+   0.8,
+   "Venues de l'aviation, elles résistent aux hautes températures."
+  ],
+  [
+   "m_boxer",
+   "mot",
+   "Quatre cylindres à plat",
+   1936,
+   [
+    [
+     "config",
+     "F4"
+    ]
+   ],
+   1,
+   "Bas et compact, idéal en porte-à-faux arrière."
+  ],
+  [
+   "m_v6",
+   "mot",
+   "Moteur en V6",
+   1950,
+   [
+    [
+     "config",
+     "V6"
+    ]
+   ],
+   1,
+   "Six cylindres courts, faciles à loger."
+  ],
+  [
+   "m_cartersec",
+   "mot",
+   "Carter sec",
+   1955,
+   [
+    [
+     "sump",
+     "dry"
+    ]
+   ],
+   1,
+   "Réservoir d'huile séparé : moteur plus bas, pas de déjaugeage en virage."
+  ],
+  [
+   "m_itb",
+   "mot",
+   "Papillons individuels",
+   1960,
+   [
+    [
+     "intake",
+     "itb"
+    ]
+   ],
+   1,
+   "Un papillon par cylindre : réponse immédiate."
+  ],
+  [
+   "m_f6",
+   "mot",
+   "Six cylindres à plat",
+   1960,
+   [
+    [
+     "config",
+     "F6"
+    ]
+   ],
+   1.1,
+   "Le six cylindres boxer des sportives à moteur arrière."
+  ],
+  [
+   "m_blocalu",
+   "mot",
+   "Bloc-cylindres en aluminium",
+   1961,
+   [
+    [
+     "blockMat",
+     "alu"
+    ]
+   ],
+   1.2,
+   "Moteur nettement plus léger."
+  ],
+  [
+   "m_courroie",
+   "mot",
+   "Courroie de distribution",
+   1962,
+   [
+    [
+     "timing",
+     "belt"
+    ]
+   ],
+   0.8,
+   "Légère et silencieuse, mais à remplacer régulièrement."
+  ],
+  [
+   "m_dohc",
+   "mot",
+   "Double arbre, 4 soupapes par cylindre",
+   1965,
+   [
+    [
+     "valvetrain",
+     "dohc4"
+    ]
+   ],
+   1.4,
+   "Le moteur respire beaucoup mieux à haut régime."
+  ],
+  [
+   "m_wankel",
+   "mot",
+   "Moteur rotatif Wankel",
+   1967,
+   [
+    [
+     "config",
+     "R2"
+    ]
+   ],
+   1.6,
+   "Un rotor triangulaire à la place des pistons : compact et doux."
+  ],
+  [
+   "m_nikasil",
+   "mot",
+   "Cylindres Nikasil",
+   1970,
+   [
+    [
+     "liner",
+     "nikasil"
+    ]
+   ],
+   1,
+   "Revêtement dur sans chemise : moins de frottements."
+  ],
+  [
+   "m_alusil",
+   "mot",
+   "Cylindres Alusil",
+   1971,
+   [
+    [
+     "liner",
+     "alusil"
+    ]
+   ],
+   1,
+   "Alliage hypereutectique, cylindres usinés dans l'aluminium."
+  ],
+  [
+   "m_5cyl",
+   "mot",
+   "Cinq cylindres en ligne",
+   1974,
+   [
+    [
+     "config",
+     "I5"
+    ]
+   ],
+   1,
+   "Un compromis entre quatre et six cylindres."
+  ],
+  [
+   "m_3cyl",
+   "mot",
+   "Trois cylindres",
+   1977,
+   [
+    [
+     "config",
+     "I3"
+    ]
+   ],
+   0.8,
+   "Petit, léger et économique."
+  ],
+  [
+   "m_hyd",
+   "mot",
+   "Poussoirs hydrauliques",
+   1935,
+   [
+    [
+     "camF",
+     "hyd"
+    ]
+   ],
+   0.7,
+   "Rattrapent le jeu tout seuls : silencieux, sans réglage."
+  ],
+  [
+   "m_roller",
+   "mot",
+   "Poussoirs à rouleaux",
+   1987,
+   [
+    [
+     "camF",
+     "roller"
+    ]
+   ],
+   0.8,
+   "Moins de frottements sur les cames."
+  ],
+  [
+   "m_finger",
+   "mot",
+   "Linguets à rouleaux",
+   1996,
+   [
+    [
+     "camF",
+     "finger"
+    ]
+   ],
+   0.9,
+   "Légers et précis : le moteur prend plus de tours."
+  ],
+  [
+   "m_vvt",
+   "mot",
+   "Calage variable des arbres à cames",
+   1980,
+   [
+    [
+     "vvt",
+     true
+    ]
+   ],
+   1.2,
+   "Du couple en bas sans sacrifier le haut."
+  ],
+  [
+   "m_cda",
+   "mot",
+   "Désactivation de cylindres",
+   1981,
+   [
+    [
+     "cda",
+     true
+    ]
+   ],
+   1,
+   "Coupe des cylindres à faible charge."
+  ],
+  [
+   "m_vario",
+   "mot",
+   "Admission à longueur variable",
+   1985,
+   [
+    [
+     "intake",
+     "vario"
+    ]
+   ],
+   1,
+   "Deux longueurs de conduits selon le régime."
+  ],
+  [
+   "m_vvl",
+   "mot",
+   "Levée variable des soupapes",
+   1989,
+   [
+    [
+     "vvl",
+     true
+    ]
+   ],
+   1.3,
+   "Deux profils de cames : souple en bas, rageur en haut."
+  ],
+  [
+   "m_5s",
+   "mot",
+   "Cinq soupapes par cylindre",
+   1990,
+   [
+    [
+     "valvetrain",
+     "dohc5"
+    ]
+   ],
+   1,
+   "Encore plus de section de passage."
+  ],
+  [
+   "m_titane",
+   "mot",
+   "Titane pour soupapes et bielles",
+   1990,
+   [
+    [
+     "valveMat",
+     "ti"
+    ],
+    [
+     "internals",
+     "ti"
+    ]
+   ],
+   1.5,
+   "Pièces mobiles plus légères : le moteur prend plus de tours."
+  ],
+  [
+   "m_rotors",
+   "mot",
+   "Trirotor et quadrirotor",
+   1990,
+   [
+    [
+     "config",
+     "R3"
+    ],
+    [
+     "config",
+     "R4"
+    ]
+   ],
+   1.3,
+   "Wankel à trois et quatre rotors."
+  ],
+  [
+   "m_v10",
+   "mot",
+   "Moteur en V10",
+   1991,
+   [
+    [
+     "config",
+     "V10"
+    ]
+   ],
+   1.3,
+   "Le moteur des supercars et de la Formule 1."
+  ],
+  [
+   "m_pneu",
+   "mot",
+   "Rappel pneumatique des soupapes",
+   1992,
+   [
+    [
+     "springs",
+     "pneu"
+    ]
+   ],
+   2,
+   "Technologie de Formule 1 : plus d'affolement des soupapes."
+  ],
+  [
+   "m_cgi",
+   "mot",
+   "Fonte vermiculaire",
+   2000,
+   [
+    [
+     "blockMat",
+     "cgi"
+    ]
+   ],
+   1,
+   "Plus résistante que la fonte grise : pour les diesels modernes."
+  ],
+  [
+   "m_w",
+   "mot",
+   "Moteurs en W",
+   2001,
+   [
+    [
+     "config",
+     "W8"
+    ],
+    [
+     "config",
+     "W12"
+    ]
+   ],
+   1.4,
+   "Deux V étroits accolés : beaucoup de cylindres dans peu de place."
+  ],
+  [
+   "m_mg",
+   "mot",
+   "Bloc magnésium-aluminium",
+   2004,
+   [
+    [
+     "blockMat",
+     "mg"
+    ]
+   ],
+   1.3,
+   "Le bloc le plus léger."
+  ],
+  [
+   "m_w16",
+   "mot",
+   "W16",
+   2005,
+   [
+    [
+     "config",
+     "W16"
+    ]
+   ],
+   2,
+   "Seize cylindres pour l'hypercar."
+  ],
+  [
+   "m_plasma",
+   "mot",
+   "Cylindres projetés au plasma",
+   2007,
+   [
+    [
+     "liner",
+     "plasma"
+    ]
+   ],
+   1.2,
+   "Revêtement très fin et très dur."
+  ],
+  [
+   "a_comf",
+   "ali",
+   "Silencieux confort",
+   1950,
+   [
+    [
+     "muffler",
+     "comf"
+    ]
+   ],
+   0.6,
+   "Échappement feutré pour les voitures de luxe."
+  ],
+  [
+   "a_octane",
+   "ali",
+   "Essence à haut indice d'octane",
+   1950,
+   [
+    [
+     "fuel",
+     "sp98"
+    ],
+    [
+     "ecuFuel",
+     "sp98"
+    ]
+   ],
+   0.8,
+   "Supporte une compression plus forte."
+  ],
+  [
+   "a_multigrade",
+   "ali",
+   "Huiles multigrades",
+   1952,
+   [
+    [
+     "oilGrade",
+     "10w40"
+    ]
+   ],
+   0.6,
+   "Fluide à froid, épaisse à chaud."
+  ],
+  [
+   "a_tub",
+   "ali",
+   "Collecteur d'échappement tubulaire",
+   1955,
+   [
+    [
+     "manifold",
+     "tub"
+    ]
+   ],
+   0.7,
+   "Tubes accordés : le moteur se vide mieux."
+  ],
+  [
+   "a_mufsport",
+   "ali",
+   "Échappement sport",
+   1960,
+   [
+    [
+     "muffler",
+     "sport"
+    ]
+   ],
+   0.5,
+   "Moins de contre-pression, plus de son."
+  ],
+  [
+   "a_course",
+   "ali",
+   "Collecteur course",
+   1965,
+   [
+    [
+     "manifold",
+     "race"
+    ]
+   ],
+   0.8,
+   "Tubes longs et égaux, pour la compétition."
+  ],
+  [
+   "a_diesel",
+   "ali",
+   "Moteur Diesel automobile",
+   1936,
+   [
+    [
+     "fuel",
+     "diesel"
+    ],
+    [
+     "fuelSys",
+     "idi"
+    ]
+   ],
+   1.5,
+   "Allumage par compression : sobre et coupleux."
+  ],
+  [
+   "a_mpi",
+   "ali",
+   "Injection d'essence multipoint",
+   1967,
+   [
+    [
+     "fuelSys",
+     "mpi"
+    ]
+   ],
+   1.4,
+   "Un injecteur par cylindre : dosage précis, plus de puissance."
+  ],
+  [
+   "a_cat",
+   "ali",
+   "Pot catalytique 3 voies",
+   1975,
+   [
+    [
+     "cat",
+     "tri"
+    ]
+   ],
+   1,
+   "Indispensable pour les futures normes antipollution."
+  ],
+  [
+   "a_mono",
+   "ali",
+   "Injection monopoint",
+   1980,
+   [
+    [
+     "fuelSys",
+     "mono"
+    ]
+   ],
+   0.8,
+   "Un seul injecteur : une injection bon marché."
+  ],
+  [
+   "a_synth",
+   "ali",
+   "Huiles de synthèse",
+   1985,
+   [
+    [
+     "oilGrade",
+     "5w30"
+    ],
+    [
+     "oilGrade",
+     "5w40"
+    ],
+    [
+     "oilGrade",
+     "10w60"
+    ]
+   ],
+   0.8,
+   "Film d'huile plus résistant et vidanges espacées."
+  ],
+  [
+   "a_elec",
+   "ali",
+   "Calculateur électronique",
+   1987,
+   [
+    [
+     "ecuVmax",
+     true
+    ],
+    [
+     "pops",
+     true
+    ]
+   ],
+   1,
+   "Gestion du moteur programmable."
+  ],
+  [
+   "a_catsport",
+   "ali",
+   "Catalyseur haut débit",
+   1990,
+   [
+    [
+     "cat",
+     "sport"
+    ]
+   ],
+   0.6,
+   "Moins de contre-pression."
+  ],
+  [
+   "a_di",
+   "ali",
+   "Injection directe d'essence",
+   1996,
+   [
+    [
+     "fuelSys",
+     "di"
+    ]
+   ],
+   1.4,
+   "L'essence est injectée dans la chambre : rendement en hausse."
+  ],
+  [
+   "a_cr",
+   "ali",
+   "Diesel à rampe commune",
+   1997,
+   [
+    [
+     "fuelSys",
+     "cr"
+    ]
+   ],
+   1.4,
+   "Injection à très haute pression pilotée électroniquement."
+  ],
+  [
+   "a_pd",
+   "ali",
+   "Diesel injecteur-pompe",
+   1998,
+   [
+    [
+     "fuelSys",
+     "pd"
+    ]
+   ],
+   1,
+   "Une pompe par injecteur, pression énorme."
+  ],
+  [
+   "a_launch",
+   "ali",
+   "Départ automatisé",
+   2000,
+   [
+    [
+     "launchCtl",
+     true
+    ]
+   ],
+   0.6,
+   "Le calculateur gère le démarrage."
+  ],
+  [
+   "a_flex",
+   "ali",
+   "Flex-fuel E85",
+   2003,
+   [
+    [
+     "fuel",
+     "e85"
+    ],
+    [
+     "ecuFuel",
+     "e85"
+    ],
+    [
+     "flex",
+     true
+    ]
+   ],
+   0.8,
+   "Le moteur accepte l'éthanol."
+  ],
+  [
+   "a_dual",
+   "ali",
+   "Injection mixte directe + indirecte",
+   2005,
+   [
+    [
+     "fuelSys",
+     "dual"
+    ]
+   ],
+   1,
+   "Le meilleur des deux injections."
+  ],
+  [
+   "a_clapets",
+   "ali",
+   "Échappement actif à clapets",
+   2005,
+   [
+    [
+     "muffler",
+     "valve"
+    ]
+   ],
+   0.6,
+   "Discret en ville, sonore à fond."
+  ],
+  [
+   "a_0w20",
+   "ali",
+   "Huile 0W-20 basse friction",
+   2005,
+   [
+    [
+     "oilGrade",
+     "0w20"
+    ]
+   ],
+   0.5,
+   "Moins de frottements, moins de consommation."
+  ],
+  [
+   "a_ss",
+   "ali",
+   "Stop & start",
+   2006,
+   [
+    [
+     "startStop",
+     true
+    ]
+   ],
+   0.6,
+   "Coupe le moteur à l'arrêt."
+  ],
+  [
+   "a_gpf",
+   "ali",
+   "Filtre à particules",
+   2000,
+   [
+    [
+     "cat",
+     "gpf"
+    ]
+   ],
+   0.9,
+   "Piège les suies : indispensable aux diesels à partir de la norme Euro 5, puis aux injections directes essence."
+  ],
+  [
+   "s_roots",
+   "sur",
+   "Compresseur Roots",
+   1921,
+   [
+    [
+     "aspiration",
+     "sc"
+    ],
+    [
+     "scType",
+     "roots"
+    ]
+   ],
+   1.3,
+   "Entraîné par le moteur, il souffle dès le ralenti."
+  ],
+  [
+   "s_centri",
+   "sur",
+   "Compresseur centrifuge",
+   1929,
+   [
+    [
+     "scType",
+     "centri"
+    ]
+   ],
+   1,
+   "Sa pression monte avec le régime."
+  ],
+  [
+   "s_turbo",
+   "sur",
+   "Turbocompresseur",
+   1962,
+   [
+    [
+     "aspiration",
+     "turbo"
+    ]
+   ],
+   1.6,
+   "Récupère l'énergie des gaz d'échappement."
+  ],
+  [
+   "s_ic",
+   "sur",
+   "Refroidisseur d'air air/air",
+   1977,
+   [
+    [
+     "intercooler",
+     "air"
+    ]
+   ],
+   0.8,
+   "Refroidit l'air comprimé : plus de puissance, moins de cliquetis."
+  ],
+  [
+   "s_bi",
+   "sur",
+   "Biturbo",
+   1981,
+   [
+    [
+     "aspiration",
+     "biturbo"
+    ]
+   ],
+   1.2,
+   "Deux petits turbos qui répondent plus vite."
+  ],
+  [
+   "s_vis",
+   "sur",
+   "Compresseur à double vis",
+   1985,
+   [
+    [
+     "scType",
+     "screw"
+    ]
+   ],
+   1,
+   "Plus efficace que le Roots."
+  ],
+  [
+   "s_seq",
+   "sur",
+   "Turbos séquentiels",
+   1986,
+   [
+    [
+     "turboStage",
+     "seq"
+    ]
+   ],
+   1.2,
+   "Un petit turbo en bas, le gros le rejoint ensuite."
+  ],
+  [
+   "s_vgt",
+   "sur",
+   "Turbo à géométrie variable",
+   1989,
+   [
+    [
+     "turboType",
+     "vgt"
+    ]
+   ],
+   1.3,
+   "Des ailettes mobiles adaptent la turbine au régime."
+  ],
+  [
+   "s_icw",
+   "sur",
+   "Refroidisseur air/eau",
+   1990,
+   [
+    [
+     "intercooler",
+     "water"
+    ]
+   ],
+   0.8,
+   "Circuit d'eau dédié, plus compact."
+  ],
+  [
+   "s_ts",
+   "sur",
+   "Turbo twin-scroll",
+   1990,
+   [
+    [
+     "turboType",
+     "ts"
+    ]
+   ],
+   1,
+   "Sépare les bouffées des cylindres."
+  ],
+  [
+   "s_billes",
+   "sur",
+   "Turbo sur roulements à billes",
+   1990,
+   [
+    [
+     "turboBearing",
+     "ball"
+    ]
+   ],
+   0.8,
+   "Moins de frottements, réponse plus vive."
+  ],
+  [
+   "s_quad",
+   "sur",
+   "Quatre turbos",
+   1991,
+   [
+    [
+     "aspiration",
+     "quad"
+    ]
+   ],
+   1.5,
+   "Quatre petits turbos pour une supercar."
+  ],
+  [
+   "s_serie",
+   "sur",
+   "Turbos étagés en série",
+   2004,
+   [
+    [
+     "turboStage",
+     "comp"
+    ]
+   ],
+   1.2,
+   "Un petit turbo haute pression souffle dans un gros."
+  ],
+  [
+   "s_tri",
+   "sur",
+   "Trois turbos",
+   2012,
+   [
+    [
+     "aspiration",
+     "tri"
+    ]
+   ],
+   1.3,
+   "Pour les diesels les plus puissants."
+  ],
+  [
+   "s_elec",
+   "sur",
+   "Turbo électrique",
+   2016,
+   [
+    [
+     "turboType",
+     "et"
+    ]
+   ],
+   1.5,
+   "Un moteur électrique lance la turbine."
+  ],
+  [
+   "c_coupe",
+   "car",
+   "Carrosserie coupé",
+   1910,
+   [
+    [
+     "body",
+     "coupe"
+    ]
+   ],
+   0.7,
+   "Deux portes, toit fermé."
+  ],
+  [
+   "c_pickup",
+   "car",
+   "Pick-up",
+   1925,
+   [
+    [
+     "body",
+     "pickup"
+    ]
+   ],
+   0.7,
+   "Un plateau pour les artisans et les fermiers."
+  ],
+  [
+   "c_mono",
+   "car",
+   "Caisse autoporteuse",
+   1934,
+   [
+    [
+     "chassis",
+     "steel"
+    ]
+   ],
+   1.4,
+   "La carrosserie devient la structure : plus léger, plus rigide."
+  ],
+  [
+   "c_traction",
+   "car",
+   "Traction avant",
+   1934,
+   [
+    [
+     "drive",
+     "fwd"
+    ]
+   ],
+   1.2,
+   "Plancher plat et tenue de route sûre."
+  ],
+  [
+   "c_arriere",
+   "car",
+   "Moteur en porte-à-faux arrière",
+   1934,
+   [
+    [
+     "enginePos",
+     "RR"
+    ]
+   ],
+   1,
+   "Le moteur derrière les roues arrière."
+  ],
+  [
+   "c_ifs",
+   "car",
+   "Roues avant indépendantes",
+   1934,
+   [
+    [
+     "suspF",
+     "dw"
+    ],
+    [
+     "suspR",
+     "dw"
+    ]
+   ],
+   1.2,
+   "Double triangulation : confort et précision."
+  ],
+  [
+   "c_break",
+   "car",
+   "Break",
+   1935,
+   [
+    [
+     "body",
+     "break"
+    ]
+   ],
+   0.6,
+   "Un grand coffre pour les familles."
+  ],
+  [
+   "c_lsd",
+   "car",
+   "Différentiel autobloquant",
+   1935,
+   [
+    [
+     "diff",
+     "lsd"
+    ]
+   ],
+   0.8,
+   "Limite le patinage d'une roue."
+  ],
+  [
+   "c_4x4",
+   "car",
+   "Transmission intégrale",
+   1941,
+   [
+    [
+     "drive",
+     "awd"
+    ]
+   ],
+   1.2,
+   "Les quatre roues motrices."
+  ],
+  [
+   "c_atpneu",
+   "car",
+   "Pneus tout-terrain",
+   1945,
+   [
+    [
+     "compound",
+     "at"
+    ]
+   ],
+   0.5,
+   "Crampons pour les chemins."
+  ],
+  [
+   "c_alu",
+   "car",
+   "Panneaux en aluminium",
+   1950,
+   [
+    [
+     "panels",
+     "alu"
+    ]
+   ],
+   0.8,
+   "Carrosserie plus légère."
+  ],
+  [
+   "c_semi",
+   "car",
+   "Bras semi-tirés",
+   1951,
+   [
+    [
+     "suspR",
+     "semi"
+    ]
+   ],
+   0.7,
+   "Roues arrière indépendantes simples."
+  ],
+  [
+   "c_hydro",
+   "car",
+   "Suspension hydropneumatique",
+   1955,
+   [
+    [
+     "suspF",
+     "hydro"
+    ],
+    [
+     "suspR",
+     "hydro"
+    ]
+   ],
+   1.4,
+   "Sphères d'azote et liquide : confort exceptionnel et hauteur constante."
+  ],
+  [
+   "c_mac",
+   "car",
+   "Suspension MacPherson",
+   1951,
+   [
+    [
+     "suspF",
+     "mac"
+    ],
+    [
+     "suspR",
+     "mac"
+    ]
+   ],
+   0.9,
+   "Simple, compacte et bon marché."
+  ],
+  [
+   "c_tube",
+   "car",
+   "Châssis treillis tubulaire",
+   1952,
+   [
+    [
+     "chassis",
+     "tube"
+    ]
+   ],
+   1,
+   "Léger et rigide, pour les sportives."
+  ],
+  [
+   "c_composite",
+   "car",
+   "Carrosserie composite",
+   1953,
+   [
+    [
+     "panels",
+     "grp"
+    ]
+   ],
+   0.8,
+   "Fibre de verre et résine."
+  ],
+  [
+   "c_disque",
+   "car",
+   "Freins à disque",
+   1955,
+   [
+    [
+     "brakeF",
+     "disc"
+    ],
+    [
+     "brakeR",
+     "disc"
+    ]
+   ],
+   1.2,
+   "Ils résistent bien mieux à l'échauffement."
+  ],
+  [
+   "c_citadine",
+   "car",
+   "Citadine",
+   1957,
+   [
+    [
+     "body",
+     "citadine"
+    ]
+   ],
+   0.8,
+   "Une petite voiture pour la ville."
+  ],
+  [
+   "c_transversal",
+   "car",
+   "Moteur avant transversal",
+   1959,
+   [
+    [
+     "enginePos",
+     "FT"
+    ]
+   ],
+   1,
+   "Le moteur en travers libère de la place."
+  ],
+  [
+   "c_alliage",
+   "car",
+   "Jantes en alliage",
+   1960,
+   [
+    [
+     "rimType",
+     "alloy"
+    ]
+   ],
+   0.6,
+   "Moins de masse non suspendue."
+  ],
+  [
+   "c_pneusport",
+   "car",
+   "Pneus sport",
+   1965,
+   [
+    [
+     "compound",
+     "sport"
+    ]
+   ],
+   0.7,
+   "Plus d'adhérence."
+  ],
+  [
+   "c_ventile",
+   "car",
+   "Disques ventilés",
+   1966,
+   [
+    [
+     "brakeF",
+     "vent"
+    ],
+    [
+     "brakeR",
+     "vent"
+    ]
+   ],
+   0.8,
+   "Mieux refroidis : moins d'échauffement."
+  ],
+  [
+   "c_supercar",
+   "car",
+   "Supercar à moteur central",
+   1966,
+   [
+    [
+     "body",
+     "supercar"
+    ],
+    [
+     "enginePos",
+     "MR"
+    ]
+   ],
+   1.5,
+   "Le moteur entre les essieux."
+  ],
+  [
+   "c_becquet",
+   "car",
+   "Becquet",
+   1970,
+   [
+    [
+     "wing",
+     "lip"
+    ]
+   ],
+   0.5,
+   "Réduit la portance à haute vitesse."
+  ],
+  [
+   "c_aileron",
+   "car",
+   "Aileron et lame avant",
+   1972,
+   [
+    [
+     "wing",
+     "wing"
+    ],
+    [
+     "splitter",
+     true
+    ]
+   ],
+   0.8,
+   "Appui aérodynamique."
+  ],
+  [
+   "c_compacte",
+   "car",
+   "Compacte à hayon",
+   1974,
+   [
+    [
+     "body",
+     "compacte"
+    ]
+   ],
+   0.8,
+   "Polyvalente : la voiture à tout faire."
+  ],
+  [
+   "c_torsion",
+   "car",
+   "Essieu de torsion",
+   1974,
+   [
+    [
+     "suspR",
+     "torsion"
+    ]
+   ],
+   0.6,
+   "Train arrière simple pour les tractions."
+  ],
+  [
+   "c_multi",
+   "car",
+   "Suspension multibras",
+   1982,
+   [
+    [
+     "suspF",
+     "multi"
+    ],
+    [
+     "suspR",
+     "multi"
+    ]
+   ],
+   1.1,
+   "Guide précisément la roue."
+  ],
+  [
+   "c_suv",
+   "car",
+   "SUV",
+   1984,
+   [
+    [
+     "body",
+     "suv"
+    ]
+   ],
+   1,
+   "Garde au sol haute, allure de tout-terrain."
+  ],
+  [
+   "c_jforge",
+   "car",
+   "Jantes forgées",
+   1985,
+   [
+    [
+     "rimType",
+     "forged"
+    ]
+   ],
+   0.6,
+   "Les plus légères."
+  ],
+  [
+   "c_semi",
+   "car",
+   "Pneus semi-slicks",
+   1985,
+   [
+    [
+     "compound",
+     "semi"
+    ]
+   ],
+   0.6,
+   "Presque des pneus de course."
+  ],
+  [
+   "c_diffpil",
+   "car",
+   "Différentiel piloté",
+   1987,
+   [
+    [
+     "diff",
+     "active"
+    ]
+   ],
+   1,
+   "Répartit le couple entre les roues."
+  ],
+  [
+   "c_monoalu",
+   "car",
+   "Monocoque aluminium",
+   1990,
+   [
+    [
+     "chassis",
+     "alu"
+    ]
+   ],
+   1.4,
+   "Caisse bien plus légère."
+  ],
+  [
+   "c_air",
+   "car",
+   "Suspension pneumatique pilotée",
+   1990,
+   [
+    [
+     "suspF",
+     "air"
+    ],
+    [
+     "suspR",
+     "air"
+    ]
+   ],
+   1.2,
+   "Coussins d'air réglables : confort et hauteur variable."
+  ],
+  [
+   "c_poussoirs",
+   "car",
+   "Suspension à poussoirs",
+   1990,
+   [
+    [
+     "suspF",
+     "push"
+    ],
+    [
+     "suspR",
+     "push"
+    ]
+   ],
+   1,
+   "Combinés inboard, comme en course."
+  ],
+  [
+   "c_fondplat",
+   "car",
+   "Fond plat et diffuseur",
+   1990,
+   [
+    [
+     "flatFloor",
+     true
+    ]
+   ],
+   0.8,
+   "L'appui vient du dessous."
+  ],
+  [
+   "c_pneueco",
+   "car",
+   "Pneus basse résistance",
+   1992,
+   [
+    [
+     "compound",
+     "eco"
+    ]
+   ],
+   0.6,
+   "Consommation réduite."
+  ],
+  [
+   "c_carbone",
+   "car",
+   "Fibre de carbone",
+   1992,
+   [
+    [
+     "chassis",
+     "carbon"
+    ],
+    [
+     "panels",
+     "carbon"
+    ]
+   ],
+   2,
+   "Structure ultralégère."
+  ],
+  [
+   "c_magneto",
+   "car",
+   "Amortisseurs magnétiques",
+   2002,
+   [
+    [
+     "suspF",
+     "magneto"
+    ],
+    [
+     "suspR",
+     "magneto"
+    ]
+   ],
+   1.2,
+   "Un fluide chargé de particules de fer change de viscosité à la demande."
+  ],
+  [
+   "c_ccm",
+   "car",
+   "Freins carbone-céramique",
+   2001,
+   [
+    [
+     "brakeF",
+     "ccm"
+    ],
+    [
+     "brakeR",
+     "ccm"
+    ]
+   ],
+   1.2,
+   "Inusables et légers."
+  ],
+  [
+   "t_synchro",
+   "tra",
+   "Boîte synchronisée",
+   1929,
+   [
+    [
+     "gSync",
+     "brass"
+    ]
+   ],
+   1,
+   "Plus besoin de double débrayage : les passages deviennent faciles."
+  ],
+  [
+   "t_cemente",
+   "tra",
+   "Pignons cémentés",
+   1930,
+   [
+    [
+     "gMat",
+     "case"
+    ]
+   ],
+   0.8,
+   "Surface des dents durcie : la boîte tient beaucoup plus de couple."
+  ],
+  [
+   "t_helico",
+   "tra",
+   "Pignons hélicoïdaux",
+   1932,
+   [
+    [
+     "gTeeth",
+     "helical"
+    ]
+   ],
+   0.7,
+   "Des dents inclinées : la boîte ne siffle plus."
+  ],
+  [
+   "t_bidisque",
+   "tra",
+   "Embrayage bidisque",
+   1950,
+   [
+    [
+     "clutch",
+     "twin"
+    ]
+   ],
+   0.8,
+   "Deux disques : l'embrayage tient presque deux fois plus de couple."
+  ],
+  [
+   "t_nitrure",
+   "tra",
+   "Pignons nitrurés",
+   1960,
+   [
+    [
+     "gMat",
+     "nitr"
+    ]
+   ],
+   1,
+   "Traitement de surface encore plus dur."
+  ],
+  [
+   "t_gcool",
+   "tra",
+   "Radiateur d'huile de boîte",
+   1960,
+   [
+    [
+     "gCool",
+     true
+    ]
+   ],
+   0.6,
+   "Refroidit la boîte des voitures puissantes."
+  ],
+  [
+   "t_ceram",
+   "tra",
+   "Embrayage céramétallique",
+   1970,
+   [
+    [
+     "clutch",
+     "ceram"
+    ]
+   ],
+   0.8,
+   "Garnitures frittées qui encaissent la chaleur."
+  ],
+  [
+   "t_multicone",
+   "tra",
+   "Synchroniseurs multicônes",
+   1985,
+   [
+    [
+     "gSync",
+     "multi"
+    ]
+   ],
+   0.8,
+   "Passages plus rapides et plus doux."
+  ],
+  [
+   "t_aero",
+   "tra",
+   "Acier aéronautique pour pignons",
+   1985,
+   [
+    [
+     "gMat",
+     "aero"
+    ]
+   ],
+   1.3,
+   "Le matériau des boîtes de compétition."
+  ],
+  [
+   "t_embcarbone",
+   "tra",
+   "Embrayage multidisque carbone",
+   1990,
+   [
+    [
+     "clutch",
+     "carbon"
+    ]
+   ],
+   1.2,
+   "Venu de la Formule 1 : léger et indestructible."
+  ],
+  [
+   "t_synccarbone",
+   "tra",
+   "Synchroniseurs carbone",
+   2000,
+   [
+    [
+     "gSync",
+     "carbon"
+    ]
+   ],
+   0.8,
+   "Les passages manuels les plus rapides."
+  ],
+  [
+   "t_auto",
+   "tra",
+   "Boîte automatique",
+   1940,
+   [
+    [
+     "gearbox",
+     "auto"
+    ]
+   ],
+   1.3,
+   "Plus besoin d'embrayer."
+  ],
+  [
+   "t_cvt",
+   "tra",
+   "Variateur continu",
+   1958,
+   [
+    [
+     "gearbox",
+     "cvt"
+    ]
+   ],
+   1,
+   "Une courroie et deux poulies."
+  ],
+  [
+   "t_seq",
+   "tra",
+   "Boîte séquentielle",
+   1990,
+   [
+    [
+     "gearbox",
+     "seq"
+    ]
+   ],
+   1,
+   "Venue de la compétition."
+  ],
+  [
+   "t_amt",
+   "tra",
+   "Boîte robotisée",
+   1997,
+   [
+    [
+     "gearbox",
+     "amt"
+    ]
+   ],
+   1,
+   "Une boîte manuelle pilotée par des vérins."
+  ],
+  [
+   "t_dct",
+   "tra",
+   "Double embrayage",
+   2003,
+   [
+    [
+     "gearbox",
+     "dct"
+    ]
+   ],
+   1.4,
+   "Passages sans rupture de couple."
+  ],
+  [
+   "x_std",
+   "sec",
+   "Habitacle confortable",
+   1920,
+   [
+    [
+     "trim",
+     "std"
+    ]
+   ],
+   0.6,
+   "Sièges rembourrés, vitres et chauffage."
+  ],
+  [
+   "x_radio",
+   "sec",
+   "Autoradio",
+   1930,
+   [
+    [
+     "media",
+     "radio"
+    ]
+   ],
+   0.6,
+   "La musique à bord."
+  ],
+  [
+   "x_dirassist",
+   "sec",
+   "Direction assistée",
+   1951,
+   [
+    [
+     "steering",
+     "hyd"
+    ]
+   ],
+   0.8,
+   "Manœuvres sans effort."
+  ],
+  [
+   "x_prem",
+   "sec",
+   "Finition haut de gamme",
+   1955,
+   [
+    [
+     "trim",
+     "prem"
+    ]
+   ],
+   0.7,
+   "Matériaux nobles et équipements."
+  ],
+  [
+   "x_passive",
+   "sec",
+   "Ceintures et zones déformables",
+   1959,
+   [
+    [
+     "passive",
+     "std"
+    ]
+   ],
+   1,
+   "Habitacle rigide, avant et arrière qui absorbent le choc."
+  ],
+  [
+   "x_abs",
+   "sec",
+   "ABS",
+   1978,
+   [
+    [
+     "abs",
+     true
+    ]
+   ],
+   1.2,
+   "Les roues ne se bloquent plus au freinage."
+  ],
+  [
+   "x_hifi",
+   "sec",
+   "Hi-fi embarquée",
+   1985,
+   [
+    [
+     "media",
+     "hifi"
+    ]
+   ],
+   0.5,
+   "Un vrai système audio."
+  ],
+  [
+   "x_asr",
+   "sec",
+   "Antipatinage",
+   1987,
+   [
+    [
+     "tc",
+     true
+    ]
+   ],
+   0.8,
+   "Limite le patinage à l'accélération."
+  ],
+  [
+   "x_dirlec",
+   "sec",
+   "Direction assistée électrique",
+   1993,
+   [
+    [
+     "steering",
+     "elec"
+    ]
+   ],
+   0.8,
+   "Consomme moins que l'hydraulique."
+  ],
+  [
+   "x_airbag",
+   "sec",
+   "Airbags et crash-tests",
+   1995,
+   [
+    [
+     "passive",
+     "adv"
+    ]
+   ],
+   1.3,
+   "Coussins gonflables et structure optimisée."
+  ],
+  [
+   "x_esp",
+   "sec",
+   "Contrôle de stabilité (ESP)",
+   1995,
+   [
+    [
+     "esp",
+     true
+    ]
+   ],
+   1.2,
+   "Corrige les dérapages."
+  ],
+  [
+   "x_ecran",
+   "sec",
+   "Écran tactile",
+   2008,
+   [
+    [
+     "media",
+     "screen"
+    ]
+   ],
+   0.6,
+   "Navigation et multimédia."
+  ]
+ ],
+ "TECH": {
+  "p_chaine": {
+   "id": "p_chaine",
+   "dom": "prod",
+   "n": "Chaîne de montage",
+   "y": 1913,
+   "u": [],
+   "k": 1.5,
+   "d": "Le travail à la chaîne divise le temps d'assemblage : coût de fabrication −33 %."
+  },
+  "p_presses": {
+   "id": "p_presses",
+   "dom": "prod",
+   "n": "Caisses embouties en série",
+   "y": 1922,
+   "u": [],
+   "k": 1.2,
+   "d": "Grandes presses et tôles d'acier embouties : coût de fabrication −15 %."
+  },
+  "p_soufflerie": {
+   "id": "p_soufflerie",
+   "dom": "prod",
+   "n": "Essais en soufflerie",
+   "y": 1935,
+   "u": [],
+   "k": 0.8,
+   "d": "Les formes sont mises au point en soufflerie : traînée −6 % sur les nouveaux modèles."
+  },
+  "p_cao": {
+   "id": "p_cao",
+   "dom": "prod",
+   "n": "Conception assistée par ordinateur",
+   "y": 1982,
+   "u": [],
+   "k": 1.2,
+   "d": "Calcul et dessin sur ordinateur : développement d'un modèle −30 %."
+  },
+  "p_robots": {
+   "id": "p_robots",
+   "dom": "prod",
+   "n": "Robots de soudure et de peinture",
+   "y": 1978,
+   "u": [],
+   "k": 1.5,
+   "d": "Usines robotisées : coût de fabrication −15 %, qualité plus régulière."
+  },
+  "p_lean": {
+   "id": "p_lean",
+   "dom": "prod",
+   "n": "Production à flux tendu",
+   "y": 1988,
+   "u": [],
+   "k": 1,
+   "d": "Moins de stocks, moins de défauts : coût de fabrication −10 %."
+  },
+  "p_plateforme": {
+   "id": "p_plateforme",
+   "dom": "prod",
+   "n": "Plateformes modulaires",
+   "y": 2000,
+   "u": [],
+   "k": 1.5,
+   "d": "Plusieurs modèles partagent la même base : coût −10 % et développement −20 %."
+  },
+  "m_i6": {
+   "id": "m_i6",
+   "dom": "mot",
+   "n": "Six cylindres en ligne",
+   "y": 1903,
+   "u": [
+    [
+     "config",
+     "I6"
+    ]
+   ],
+   "k": 1,
+   "d": "Plus doux et plus puissant que le quatre cylindres."
+  },
+  "m_v8": {
+   "id": "m_v8",
+   "dom": "mot",
+   "n": "Moteur en V8",
+   "y": 1910,
+   "u": [
+    [
+     "config",
+     "V8"
+    ]
+   ],
+   "k": 1.2,
+   "d": "Huit cylindres compacts : couple et rondeur."
+  },
+  "m_v12": {
+   "id": "m_v12",
+   "dom": "mot",
+   "n": "Moteur en V12",
+   "y": 1915,
+   "u": [
+    [
+     "config",
+     "V12"
+    ]
+   ],
+   "k": 1.5,
+   "d": "Le moteur des voitures de prestige."
+  },
+  "m_sohc": {
+   "id": "m_sohc",
+   "dom": "mot",
+   "n": "Arbre à cames en tête",
+   "y": 1925,
+   "u": [
+    [
+     "valvetrain",
+     "sohc"
+    ]
+   ],
+   "k": 1,
+   "d": "Supprime tiges et culbuteurs : le moteur tourne plus vite."
+  },
+  "m_culasse": {
+   "id": "m_culasse",
+   "dom": "mot",
+   "n": "Culasse en aluminium",
+   "y": 1930,
+   "u": [
+    [
+     "headMat",
+     "alu"
+    ]
+   ],
+   "k": 0.8,
+   "d": "Évacue mieux la chaleur : compression plus haute possible."
+  },
+  "m_forge": {
+   "id": "m_forge",
+   "dom": "mot",
+   "n": "Vilebrequin et bielles forgés",
+   "y": 1935,
+   "u": [
+    [
+     "internals",
+     "forged"
+    ]
+   ],
+   "k": 1,
+   "d": "Encaisse plus de couple et de régime."
+  },
+  "m_sodium": {
+   "id": "m_sodium",
+   "dom": "mot",
+   "n": "Soupapes refroidies au sodium",
+   "y": 1935,
+   "u": [
+    [
+     "valveMat",
+     "sodium"
+    ]
+   ],
+   "k": 0.8,
+   "d": "Venues de l'aviation, elles résistent aux hautes températures."
+  },
+  "m_boxer": {
+   "id": "m_boxer",
+   "dom": "mot",
+   "n": "Quatre cylindres à plat",
+   "y": 1936,
+   "u": [
+    [
+     "config",
+     "F4"
+    ]
+   ],
+   "k": 1,
+   "d": "Bas et compact, idéal en porte-à-faux arrière."
+  },
+  "m_v6": {
+   "id": "m_v6",
+   "dom": "mot",
+   "n": "Moteur en V6",
+   "y": 1950,
+   "u": [
+    [
+     "config",
+     "V6"
+    ]
+   ],
+   "k": 1,
+   "d": "Six cylindres courts, faciles à loger."
+  },
+  "m_cartersec": {
+   "id": "m_cartersec",
+   "dom": "mot",
+   "n": "Carter sec",
+   "y": 1955,
+   "u": [
+    [
+     "sump",
+     "dry"
+    ]
+   ],
+   "k": 1,
+   "d": "Réservoir d'huile séparé : moteur plus bas, pas de déjaugeage en virage."
+  },
+  "m_itb": {
+   "id": "m_itb",
+   "dom": "mot",
+   "n": "Papillons individuels",
+   "y": 1960,
+   "u": [
+    [
+     "intake",
+     "itb"
+    ]
+   ],
+   "k": 1,
+   "d": "Un papillon par cylindre : réponse immédiate."
+  },
+  "m_f6": {
+   "id": "m_f6",
+   "dom": "mot",
+   "n": "Six cylindres à plat",
+   "y": 1960,
+   "u": [
+    [
+     "config",
+     "F6"
+    ]
+   ],
+   "k": 1.1,
+   "d": "Le six cylindres boxer des sportives à moteur arrière."
+  },
+  "m_blocalu": {
+   "id": "m_blocalu",
+   "dom": "mot",
+   "n": "Bloc-cylindres en aluminium",
+   "y": 1961,
+   "u": [
+    [
+     "blockMat",
+     "alu"
+    ]
+   ],
+   "k": 1.2,
+   "d": "Moteur nettement plus léger."
+  },
+  "m_courroie": {
+   "id": "m_courroie",
+   "dom": "mot",
+   "n": "Courroie de distribution",
+   "y": 1962,
+   "u": [
+    [
+     "timing",
+     "belt"
+    ]
+   ],
+   "k": 0.8,
+   "d": "Légère et silencieuse, mais à remplacer régulièrement."
+  },
+  "m_dohc": {
+   "id": "m_dohc",
+   "dom": "mot",
+   "n": "Double arbre, 4 soupapes par cylindre",
+   "y": 1965,
+   "u": [
+    [
+     "valvetrain",
+     "dohc4"
+    ]
+   ],
+   "k": 1.4,
+   "d": "Le moteur respire beaucoup mieux à haut régime."
+  },
+  "m_wankel": {
+   "id": "m_wankel",
+   "dom": "mot",
+   "n": "Moteur rotatif Wankel",
+   "y": 1967,
+   "u": [
+    [
+     "config",
+     "R2"
+    ]
+   ],
+   "k": 1.6,
+   "d": "Un rotor triangulaire à la place des pistons : compact et doux."
+  },
+  "m_nikasil": {
+   "id": "m_nikasil",
+   "dom": "mot",
+   "n": "Cylindres Nikasil",
+   "y": 1970,
+   "u": [
+    [
+     "liner",
+     "nikasil"
+    ]
+   ],
+   "k": 1,
+   "d": "Revêtement dur sans chemise : moins de frottements."
+  },
+  "m_alusil": {
+   "id": "m_alusil",
+   "dom": "mot",
+   "n": "Cylindres Alusil",
+   "y": 1971,
+   "u": [
+    [
+     "liner",
+     "alusil"
+    ]
+   ],
+   "k": 1,
+   "d": "Alliage hypereutectique, cylindres usinés dans l'aluminium."
+  },
+  "m_5cyl": {
+   "id": "m_5cyl",
+   "dom": "mot",
+   "n": "Cinq cylindres en ligne",
+   "y": 1974,
+   "u": [
+    [
+     "config",
+     "I5"
+    ]
+   ],
+   "k": 1,
+   "d": "Un compromis entre quatre et six cylindres."
+  },
+  "m_3cyl": {
+   "id": "m_3cyl",
+   "dom": "mot",
+   "n": "Trois cylindres",
+   "y": 1977,
+   "u": [
+    [
+     "config",
+     "I3"
+    ]
+   ],
+   "k": 0.8,
+   "d": "Petit, léger et économique."
+  },
+  "m_hyd": {
+   "id": "m_hyd",
+   "dom": "mot",
+   "n": "Poussoirs hydrauliques",
+   "y": 1935,
+   "u": [
+    [
+     "camF",
+     "hyd"
+    ]
+   ],
+   "k": 0.7,
+   "d": "Rattrapent le jeu tout seuls : silencieux, sans réglage."
+  },
+  "m_roller": {
+   "id": "m_roller",
+   "dom": "mot",
+   "n": "Poussoirs à rouleaux",
+   "y": 1987,
+   "u": [
+    [
+     "camF",
+     "roller"
+    ]
+   ],
+   "k": 0.8,
+   "d": "Moins de frottements sur les cames."
+  },
+  "m_finger": {
+   "id": "m_finger",
+   "dom": "mot",
+   "n": "Linguets à rouleaux",
+   "y": 1996,
+   "u": [
+    [
+     "camF",
+     "finger"
+    ]
+   ],
+   "k": 0.9,
+   "d": "Légers et précis : le moteur prend plus de tours."
+  },
+  "m_vvt": {
+   "id": "m_vvt",
+   "dom": "mot",
+   "n": "Calage variable des arbres à cames",
+   "y": 1980,
+   "u": [
+    [
+     "vvt",
+     true
+    ]
+   ],
+   "k": 1.2,
+   "d": "Du couple en bas sans sacrifier le haut."
+  },
+  "m_cda": {
+   "id": "m_cda",
+   "dom": "mot",
+   "n": "Désactivation de cylindres",
+   "y": 1981,
+   "u": [
+    [
+     "cda",
+     true
+    ]
+   ],
+   "k": 1,
+   "d": "Coupe des cylindres à faible charge."
+  },
+  "m_vario": {
+   "id": "m_vario",
+   "dom": "mot",
+   "n": "Admission à longueur variable",
+   "y": 1985,
+   "u": [
+    [
+     "intake",
+     "vario"
+    ]
+   ],
+   "k": 1,
+   "d": "Deux longueurs de conduits selon le régime."
+  },
+  "m_vvl": {
+   "id": "m_vvl",
+   "dom": "mot",
+   "n": "Levée variable des soupapes",
+   "y": 1989,
+   "u": [
+    [
+     "vvl",
+     true
+    ]
+   ],
+   "k": 1.3,
+   "d": "Deux profils de cames : souple en bas, rageur en haut."
+  },
+  "m_5s": {
+   "id": "m_5s",
+   "dom": "mot",
+   "n": "Cinq soupapes par cylindre",
+   "y": 1990,
+   "u": [
+    [
+     "valvetrain",
+     "dohc5"
+    ]
+   ],
+   "k": 1,
+   "d": "Encore plus de section de passage."
+  },
+  "m_titane": {
+   "id": "m_titane",
+   "dom": "mot",
+   "n": "Titane pour soupapes et bielles",
+   "y": 1990,
+   "u": [
+    [
+     "valveMat",
+     "ti"
+    ],
+    [
+     "internals",
+     "ti"
+    ]
+   ],
+   "k": 1.5,
+   "d": "Pièces mobiles plus légères : le moteur prend plus de tours."
+  },
+  "m_rotors": {
+   "id": "m_rotors",
+   "dom": "mot",
+   "n": "Trirotor et quadrirotor",
+   "y": 1990,
+   "u": [
+    [
+     "config",
+     "R3"
+    ],
+    [
+     "config",
+     "R4"
+    ]
+   ],
+   "k": 1.3,
+   "d": "Wankel à trois et quatre rotors."
+  },
+  "m_v10": {
+   "id": "m_v10",
+   "dom": "mot",
+   "n": "Moteur en V10",
+   "y": 1991,
+   "u": [
+    [
+     "config",
+     "V10"
+    ]
+   ],
+   "k": 1.3,
+   "d": "Le moteur des supercars et de la Formule 1."
+  },
+  "m_pneu": {
+   "id": "m_pneu",
+   "dom": "mot",
+   "n": "Rappel pneumatique des soupapes",
+   "y": 1992,
+   "u": [
+    [
+     "springs",
+     "pneu"
+    ]
+   ],
+   "k": 2,
+   "d": "Technologie de Formule 1 : plus d'affolement des soupapes."
+  },
+  "m_cgi": {
+   "id": "m_cgi",
+   "dom": "mot",
+   "n": "Fonte vermiculaire",
+   "y": 2000,
+   "u": [
+    [
+     "blockMat",
+     "cgi"
+    ]
+   ],
+   "k": 1,
+   "d": "Plus résistante que la fonte grise : pour les diesels modernes."
+  },
+  "m_w": {
+   "id": "m_w",
+   "dom": "mot",
+   "n": "Moteurs en W",
+   "y": 2001,
+   "u": [
+    [
+     "config",
+     "W8"
+    ],
+    [
+     "config",
+     "W12"
+    ]
+   ],
+   "k": 1.4,
+   "d": "Deux V étroits accolés : beaucoup de cylindres dans peu de place."
+  },
+  "m_mg": {
+   "id": "m_mg",
+   "dom": "mot",
+   "n": "Bloc magnésium-aluminium",
+   "y": 2004,
+   "u": [
+    [
+     "blockMat",
+     "mg"
+    ]
+   ],
+   "k": 1.3,
+   "d": "Le bloc le plus léger."
+  },
+  "m_w16": {
+   "id": "m_w16",
+   "dom": "mot",
+   "n": "W16",
+   "y": 2005,
+   "u": [
+    [
+     "config",
+     "W16"
+    ]
+   ],
+   "k": 2,
+   "d": "Seize cylindres pour l'hypercar."
+  },
+  "m_plasma": {
+   "id": "m_plasma",
+   "dom": "mot",
+   "n": "Cylindres projetés au plasma",
+   "y": 2007,
+   "u": [
+    [
+     "liner",
+     "plasma"
+    ]
+   ],
+   "k": 1.2,
+   "d": "Revêtement très fin et très dur."
+  },
+  "a_comf": {
+   "id": "a_comf",
+   "dom": "ali",
+   "n": "Silencieux confort",
+   "y": 1950,
+   "u": [
+    [
+     "muffler",
+     "comf"
+    ]
+   ],
+   "k": 0.6,
+   "d": "Échappement feutré pour les voitures de luxe."
+  },
+  "a_octane": {
+   "id": "a_octane",
+   "dom": "ali",
+   "n": "Essence à haut indice d'octane",
+   "y": 1950,
+   "u": [
+    [
+     "fuel",
+     "sp98"
+    ],
+    [
+     "ecuFuel",
+     "sp98"
+    ]
+   ],
+   "k": 0.8,
+   "d": "Supporte une compression plus forte."
+  },
+  "a_multigrade": {
+   "id": "a_multigrade",
+   "dom": "ali",
+   "n": "Huiles multigrades",
+   "y": 1952,
+   "u": [
+    [
+     "oilGrade",
+     "10w40"
+    ]
+   ],
+   "k": 0.6,
+   "d": "Fluide à froid, épaisse à chaud."
+  },
+  "a_tub": {
+   "id": "a_tub",
+   "dom": "ali",
+   "n": "Collecteur d'échappement tubulaire",
+   "y": 1955,
+   "u": [
+    [
+     "manifold",
+     "tub"
+    ]
+   ],
+   "k": 0.7,
+   "d": "Tubes accordés : le moteur se vide mieux."
+  },
+  "a_mufsport": {
+   "id": "a_mufsport",
+   "dom": "ali",
+   "n": "Échappement sport",
+   "y": 1960,
+   "u": [
+    [
+     "muffler",
+     "sport"
+    ]
+   ],
+   "k": 0.5,
+   "d": "Moins de contre-pression, plus de son."
+  },
+  "a_course": {
+   "id": "a_course",
+   "dom": "ali",
+   "n": "Collecteur course",
+   "y": 1965,
+   "u": [
+    [
+     "manifold",
+     "race"
+    ]
+   ],
+   "k": 0.8,
+   "d": "Tubes longs et égaux, pour la compétition."
+  },
+  "a_diesel": {
+   "id": "a_diesel",
+   "dom": "ali",
+   "n": "Moteur Diesel automobile",
+   "y": 1936,
+   "u": [
+    [
+     "fuel",
+     "diesel"
+    ],
+    [
+     "fuelSys",
+     "idi"
+    ]
+   ],
+   "k": 1.5,
+   "d": "Allumage par compression : sobre et coupleux."
+  },
+  "a_mpi": {
+   "id": "a_mpi",
+   "dom": "ali",
+   "n": "Injection d'essence multipoint",
+   "y": 1967,
+   "u": [
+    [
+     "fuelSys",
+     "mpi"
+    ]
+   ],
+   "k": 1.4,
+   "d": "Un injecteur par cylindre : dosage précis, plus de puissance."
+  },
+  "a_cat": {
+   "id": "a_cat",
+   "dom": "ali",
+   "n": "Pot catalytique 3 voies",
+   "y": 1975,
+   "u": [
+    [
+     "cat",
+     "tri"
+    ]
+   ],
+   "k": 1,
+   "d": "Indispensable pour les futures normes antipollution."
+  },
+  "a_mono": {
+   "id": "a_mono",
+   "dom": "ali",
+   "n": "Injection monopoint",
+   "y": 1980,
+   "u": [
+    [
+     "fuelSys",
+     "mono"
+    ]
+   ],
+   "k": 0.8,
+   "d": "Un seul injecteur : une injection bon marché."
+  },
+  "a_synth": {
+   "id": "a_synth",
+   "dom": "ali",
+   "n": "Huiles de synthèse",
+   "y": 1985,
+   "u": [
+    [
+     "oilGrade",
+     "5w30"
+    ],
+    [
+     "oilGrade",
+     "5w40"
+    ],
+    [
+     "oilGrade",
+     "10w60"
+    ]
+   ],
+   "k": 0.8,
+   "d": "Film d'huile plus résistant et vidanges espacées."
+  },
+  "a_elec": {
+   "id": "a_elec",
+   "dom": "ali",
+   "n": "Calculateur électronique",
+   "y": 1987,
+   "u": [
+    [
+     "ecuVmax",
+     true
+    ],
+    [
+     "pops",
+     true
+    ]
+   ],
+   "k": 1,
+   "d": "Gestion du moteur programmable."
+  },
+  "a_catsport": {
+   "id": "a_catsport",
+   "dom": "ali",
+   "n": "Catalyseur haut débit",
+   "y": 1990,
+   "u": [
+    [
+     "cat",
+     "sport"
+    ]
+   ],
+   "k": 0.6,
+   "d": "Moins de contre-pression."
+  },
+  "a_di": {
+   "id": "a_di",
+   "dom": "ali",
+   "n": "Injection directe d'essence",
+   "y": 1996,
+   "u": [
+    [
+     "fuelSys",
+     "di"
+    ]
+   ],
+   "k": 1.4,
+   "d": "L'essence est injectée dans la chambre : rendement en hausse."
+  },
+  "a_cr": {
+   "id": "a_cr",
+   "dom": "ali",
+   "n": "Diesel à rampe commune",
+   "y": 1997,
+   "u": [
+    [
+     "fuelSys",
+     "cr"
+    ]
+   ],
+   "k": 1.4,
+   "d": "Injection à très haute pression pilotée électroniquement."
+  },
+  "a_pd": {
+   "id": "a_pd",
+   "dom": "ali",
+   "n": "Diesel injecteur-pompe",
+   "y": 1998,
+   "u": [
+    [
+     "fuelSys",
+     "pd"
+    ]
+   ],
+   "k": 1,
+   "d": "Une pompe par injecteur, pression énorme."
+  },
+  "a_launch": {
+   "id": "a_launch",
+   "dom": "ali",
+   "n": "Départ automatisé",
+   "y": 2000,
+   "u": [
+    [
+     "launchCtl",
+     true
+    ]
+   ],
+   "k": 0.6,
+   "d": "Le calculateur gère le démarrage."
+  },
+  "a_flex": {
+   "id": "a_flex",
+   "dom": "ali",
+   "n": "Flex-fuel E85",
+   "y": 2003,
+   "u": [
+    [
+     "fuel",
+     "e85"
+    ],
+    [
+     "ecuFuel",
+     "e85"
+    ],
+    [
+     "flex",
+     true
+    ]
+   ],
+   "k": 0.8,
+   "d": "Le moteur accepte l'éthanol."
+  },
+  "a_dual": {
+   "id": "a_dual",
+   "dom": "ali",
+   "n": "Injection mixte directe + indirecte",
+   "y": 2005,
+   "u": [
+    [
+     "fuelSys",
+     "dual"
+    ]
+   ],
+   "k": 1,
+   "d": "Le meilleur des deux injections."
+  },
+  "a_clapets": {
+   "id": "a_clapets",
+   "dom": "ali",
+   "n": "Échappement actif à clapets",
+   "y": 2005,
+   "u": [
+    [
+     "muffler",
+     "valve"
+    ]
+   ],
+   "k": 0.6,
+   "d": "Discret en ville, sonore à fond."
+  },
+  "a_0w20": {
+   "id": "a_0w20",
+   "dom": "ali",
+   "n": "Huile 0W-20 basse friction",
+   "y": 2005,
+   "u": [
+    [
+     "oilGrade",
+     "0w20"
+    ]
+   ],
+   "k": 0.5,
+   "d": "Moins de frottements, moins de consommation."
+  },
+  "a_ss": {
+   "id": "a_ss",
+   "dom": "ali",
+   "n": "Stop & start",
+   "y": 2006,
+   "u": [
+    [
+     "startStop",
+     true
+    ]
+   ],
+   "k": 0.6,
+   "d": "Coupe le moteur à l'arrêt."
+  },
+  "a_gpf": {
+   "id": "a_gpf",
+   "dom": "ali",
+   "n": "Filtre à particules",
+   "y": 2000,
+   "u": [
+    [
+     "cat",
+     "gpf"
+    ]
+   ],
+   "k": 0.9,
+   "d": "Piège les suies : indispensable aux diesels à partir de la norme Euro 5, puis aux injections directes essence."
+  },
+  "s_roots": {
+   "id": "s_roots",
+   "dom": "sur",
+   "n": "Compresseur Roots",
+   "y": 1921,
+   "u": [
+    [
+     "aspiration",
+     "sc"
+    ],
+    [
+     "scType",
+     "roots"
+    ]
+   ],
+   "k": 1.3,
+   "d": "Entraîné par le moteur, il souffle dès le ralenti."
+  },
+  "s_centri": {
+   "id": "s_centri",
+   "dom": "sur",
+   "n": "Compresseur centrifuge",
+   "y": 1929,
+   "u": [
+    [
+     "scType",
+     "centri"
+    ]
+   ],
+   "k": 1,
+   "d": "Sa pression monte avec le régime."
+  },
+  "s_turbo": {
+   "id": "s_turbo",
+   "dom": "sur",
+   "n": "Turbocompresseur",
+   "y": 1962,
+   "u": [
+    [
+     "aspiration",
+     "turbo"
+    ]
+   ],
+   "k": 1.6,
+   "d": "Récupère l'énergie des gaz d'échappement."
+  },
+  "s_ic": {
+   "id": "s_ic",
+   "dom": "sur",
+   "n": "Refroidisseur d'air air/air",
+   "y": 1977,
+   "u": [
+    [
+     "intercooler",
+     "air"
+    ]
+   ],
+   "k": 0.8,
+   "d": "Refroidit l'air comprimé : plus de puissance, moins de cliquetis."
+  },
+  "s_bi": {
+   "id": "s_bi",
+   "dom": "sur",
+   "n": "Biturbo",
+   "y": 1981,
+   "u": [
+    [
+     "aspiration",
+     "biturbo"
+    ]
+   ],
+   "k": 1.2,
+   "d": "Deux petits turbos qui répondent plus vite."
+  },
+  "s_vis": {
+   "id": "s_vis",
+   "dom": "sur",
+   "n": "Compresseur à double vis",
+   "y": 1985,
+   "u": [
+    [
+     "scType",
+     "screw"
+    ]
+   ],
+   "k": 1,
+   "d": "Plus efficace que le Roots."
+  },
+  "s_seq": {
+   "id": "s_seq",
+   "dom": "sur",
+   "n": "Turbos séquentiels",
+   "y": 1986,
+   "u": [
+    [
+     "turboStage",
+     "seq"
+    ]
+   ],
+   "k": 1.2,
+   "d": "Un petit turbo en bas, le gros le rejoint ensuite."
+  },
+  "s_vgt": {
+   "id": "s_vgt",
+   "dom": "sur",
+   "n": "Turbo à géométrie variable",
+   "y": 1989,
+   "u": [
+    [
+     "turboType",
+     "vgt"
+    ]
+   ],
+   "k": 1.3,
+   "d": "Des ailettes mobiles adaptent la turbine au régime."
+  },
+  "s_icw": {
+   "id": "s_icw",
+   "dom": "sur",
+   "n": "Refroidisseur air/eau",
+   "y": 1990,
+   "u": [
+    [
+     "intercooler",
+     "water"
+    ]
+   ],
+   "k": 0.8,
+   "d": "Circuit d'eau dédié, plus compact."
+  },
+  "s_ts": {
+   "id": "s_ts",
+   "dom": "sur",
+   "n": "Turbo twin-scroll",
+   "y": 1990,
+   "u": [
+    [
+     "turboType",
+     "ts"
+    ]
+   ],
+   "k": 1,
+   "d": "Sépare les bouffées des cylindres."
+  },
+  "s_billes": {
+   "id": "s_billes",
+   "dom": "sur",
+   "n": "Turbo sur roulements à billes",
+   "y": 1990,
+   "u": [
+    [
+     "turboBearing",
+     "ball"
+    ]
+   ],
+   "k": 0.8,
+   "d": "Moins de frottements, réponse plus vive."
+  },
+  "s_quad": {
+   "id": "s_quad",
+   "dom": "sur",
+   "n": "Quatre turbos",
+   "y": 1991,
+   "u": [
+    [
+     "aspiration",
+     "quad"
+    ]
+   ],
+   "k": 1.5,
+   "d": "Quatre petits turbos pour une supercar."
+  },
+  "s_serie": {
+   "id": "s_serie",
+   "dom": "sur",
+   "n": "Turbos étagés en série",
+   "y": 2004,
+   "u": [
+    [
+     "turboStage",
+     "comp"
+    ]
+   ],
+   "k": 1.2,
+   "d": "Un petit turbo haute pression souffle dans un gros."
+  },
+  "s_tri": {
+   "id": "s_tri",
+   "dom": "sur",
+   "n": "Trois turbos",
+   "y": 2012,
+   "u": [
+    [
+     "aspiration",
+     "tri"
+    ]
+   ],
+   "k": 1.3,
+   "d": "Pour les diesels les plus puissants."
+  },
+  "s_elec": {
+   "id": "s_elec",
+   "dom": "sur",
+   "n": "Turbo électrique",
+   "y": 2016,
+   "u": [
+    [
+     "turboType",
+     "et"
+    ]
+   ],
+   "k": 1.5,
+   "d": "Un moteur électrique lance la turbine."
+  },
+  "c_coupe": {
+   "id": "c_coupe",
+   "dom": "car",
+   "n": "Carrosserie coupé",
+   "y": 1910,
+   "u": [
+    [
+     "body",
+     "coupe"
+    ]
+   ],
+   "k": 0.7,
+   "d": "Deux portes, toit fermé."
+  },
+  "c_pickup": {
+   "id": "c_pickup",
+   "dom": "car",
+   "n": "Pick-up",
+   "y": 1925,
+   "u": [
+    [
+     "body",
+     "pickup"
+    ]
+   ],
+   "k": 0.7,
+   "d": "Un plateau pour les artisans et les fermiers."
+  },
+  "c_mono": {
+   "id": "c_mono",
+   "dom": "car",
+   "n": "Caisse autoporteuse",
+   "y": 1934,
+   "u": [
+    [
+     "chassis",
+     "steel"
+    ]
+   ],
+   "k": 1.4,
+   "d": "La carrosserie devient la structure : plus léger, plus rigide."
+  },
+  "c_traction": {
+   "id": "c_traction",
+   "dom": "car",
+   "n": "Traction avant",
+   "y": 1934,
+   "u": [
+    [
+     "drive",
+     "fwd"
+    ]
+   ],
+   "k": 1.2,
+   "d": "Plancher plat et tenue de route sûre."
+  },
+  "c_arriere": {
+   "id": "c_arriere",
+   "dom": "car",
+   "n": "Moteur en porte-à-faux arrière",
+   "y": 1934,
+   "u": [
+    [
+     "enginePos",
+     "RR"
+    ]
+   ],
+   "k": 1,
+   "d": "Le moteur derrière les roues arrière."
+  },
+  "c_ifs": {
+   "id": "c_ifs",
+   "dom": "car",
+   "n": "Roues avant indépendantes",
+   "y": 1934,
+   "u": [
+    [
+     "suspF",
+     "dw"
+    ],
+    [
+     "suspR",
+     "dw"
+    ]
+   ],
+   "k": 1.2,
+   "d": "Double triangulation : confort et précision."
+  },
+  "c_break": {
+   "id": "c_break",
+   "dom": "car",
+   "n": "Break",
+   "y": 1935,
+   "u": [
+    [
+     "body",
+     "break"
+    ]
+   ],
+   "k": 0.6,
+   "d": "Un grand coffre pour les familles."
+  },
+  "c_lsd": {
+   "id": "c_lsd",
+   "dom": "car",
+   "n": "Différentiel autobloquant",
+   "y": 1935,
+   "u": [
+    [
+     "diff",
+     "lsd"
+    ]
+   ],
+   "k": 0.8,
+   "d": "Limite le patinage d'une roue."
+  },
+  "c_4x4": {
+   "id": "c_4x4",
+   "dom": "car",
+   "n": "Transmission intégrale",
+   "y": 1941,
+   "u": [
+    [
+     "drive",
+     "awd"
+    ]
+   ],
+   "k": 1.2,
+   "d": "Les quatre roues motrices."
+  },
+  "c_atpneu": {
+   "id": "c_atpneu",
+   "dom": "car",
+   "n": "Pneus tout-terrain",
+   "y": 1945,
+   "u": [
+    [
+     "compound",
+     "at"
+    ]
+   ],
+   "k": 0.5,
+   "d": "Crampons pour les chemins."
+  },
+  "c_alu": {
+   "id": "c_alu",
+   "dom": "car",
+   "n": "Panneaux en aluminium",
+   "y": 1950,
+   "u": [
+    [
+     "panels",
+     "alu"
+    ]
+   ],
+   "k": 0.8,
+   "d": "Carrosserie plus légère."
+  },
+  "c_semi": {
+   "id": "c_semi",
+   "dom": "car",
+   "n": "Pneus semi-slicks",
+   "y": 1985,
+   "u": [
+    [
+     "compound",
+     "semi"
+    ]
+   ],
+   "k": 0.6,
+   "d": "Presque des pneus de course."
+  },
+  "c_hydro": {
+   "id": "c_hydro",
+   "dom": "car",
+   "n": "Suspension hydropneumatique",
+   "y": 1955,
+   "u": [
+    [
+     "suspF",
+     "hydro"
+    ],
+    [
+     "suspR",
+     "hydro"
+    ]
+   ],
+   "k": 1.4,
+   "d": "Sphères d'azote et liquide : confort exceptionnel et hauteur constante."
+  },
+  "c_mac": {
+   "id": "c_mac",
+   "dom": "car",
+   "n": "Suspension MacPherson",
+   "y": 1951,
+   "u": [
+    [
+     "suspF",
+     "mac"
+    ],
+    [
+     "suspR",
+     "mac"
+    ]
+   ],
+   "k": 0.9,
+   "d": "Simple, compacte et bon marché."
+  },
+  "c_tube": {
+   "id": "c_tube",
+   "dom": "car",
+   "n": "Châssis treillis tubulaire",
+   "y": 1952,
+   "u": [
+    [
+     "chassis",
+     "tube"
+    ]
+   ],
+   "k": 1,
+   "d": "Léger et rigide, pour les sportives."
+  },
+  "c_composite": {
+   "id": "c_composite",
+   "dom": "car",
+   "n": "Carrosserie composite",
+   "y": 1953,
+   "u": [
+    [
+     "panels",
+     "grp"
+    ]
+   ],
+   "k": 0.8,
+   "d": "Fibre de verre et résine."
+  },
+  "c_disque": {
+   "id": "c_disque",
+   "dom": "car",
+   "n": "Freins à disque",
+   "y": 1955,
+   "u": [
+    [
+     "brakeF",
+     "disc"
+    ],
+    [
+     "brakeR",
+     "disc"
+    ]
+   ],
+   "k": 1.2,
+   "d": "Ils résistent bien mieux à l'échauffement."
+  },
+  "c_citadine": {
+   "id": "c_citadine",
+   "dom": "car",
+   "n": "Citadine",
+   "y": 1957,
+   "u": [
+    [
+     "body",
+     "citadine"
+    ]
+   ],
+   "k": 0.8,
+   "d": "Une petite voiture pour la ville."
+  },
+  "c_transversal": {
+   "id": "c_transversal",
+   "dom": "car",
+   "n": "Moteur avant transversal",
+   "y": 1959,
+   "u": [
+    [
+     "enginePos",
+     "FT"
+    ]
+   ],
+   "k": 1,
+   "d": "Le moteur en travers libère de la place."
+  },
+  "c_alliage": {
+   "id": "c_alliage",
+   "dom": "car",
+   "n": "Jantes en alliage",
+   "y": 1960,
+   "u": [
+    [
+     "rimType",
+     "alloy"
+    ]
+   ],
+   "k": 0.6,
+   "d": "Moins de masse non suspendue."
+  },
+  "c_pneusport": {
+   "id": "c_pneusport",
+   "dom": "car",
+   "n": "Pneus sport",
+   "y": 1965,
+   "u": [
+    [
+     "compound",
+     "sport"
+    ]
+   ],
+   "k": 0.7,
+   "d": "Plus d'adhérence."
+  },
+  "c_ventile": {
+   "id": "c_ventile",
+   "dom": "car",
+   "n": "Disques ventilés",
+   "y": 1966,
+   "u": [
+    [
+     "brakeF",
+     "vent"
+    ],
+    [
+     "brakeR",
+     "vent"
+    ]
+   ],
+   "k": 0.8,
+   "d": "Mieux refroidis : moins d'échauffement."
+  },
+  "c_supercar": {
+   "id": "c_supercar",
+   "dom": "car",
+   "n": "Supercar à moteur central",
+   "y": 1966,
+   "u": [
+    [
+     "body",
+     "supercar"
+    ],
+    [
+     "enginePos",
+     "MR"
+    ]
+   ],
+   "k": 1.5,
+   "d": "Le moteur entre les essieux."
+  },
+  "c_becquet": {
+   "id": "c_becquet",
+   "dom": "car",
+   "n": "Becquet",
+   "y": 1970,
+   "u": [
+    [
+     "wing",
+     "lip"
+    ]
+   ],
+   "k": 0.5,
+   "d": "Réduit la portance à haute vitesse."
+  },
+  "c_aileron": {
+   "id": "c_aileron",
+   "dom": "car",
+   "n": "Aileron et lame avant",
+   "y": 1972,
+   "u": [
+    [
+     "wing",
+     "wing"
+    ],
+    [
+     "splitter",
+     true
+    ]
+   ],
+   "k": 0.8,
+   "d": "Appui aérodynamique."
+  },
+  "c_compacte": {
+   "id": "c_compacte",
+   "dom": "car",
+   "n": "Compacte à hayon",
+   "y": 1974,
+   "u": [
+    [
+     "body",
+     "compacte"
+    ]
+   ],
+   "k": 0.8,
+   "d": "Polyvalente : la voiture à tout faire."
+  },
+  "c_torsion": {
+   "id": "c_torsion",
+   "dom": "car",
+   "n": "Essieu de torsion",
+   "y": 1974,
+   "u": [
+    [
+     "suspR",
+     "torsion"
+    ]
+   ],
+   "k": 0.6,
+   "d": "Train arrière simple pour les tractions."
+  },
+  "c_multi": {
+   "id": "c_multi",
+   "dom": "car",
+   "n": "Suspension multibras",
+   "y": 1982,
+   "u": [
+    [
+     "suspF",
+     "multi"
+    ],
+    [
+     "suspR",
+     "multi"
+    ]
+   ],
+   "k": 1.1,
+   "d": "Guide précisément la roue."
+  },
+  "c_suv": {
+   "id": "c_suv",
+   "dom": "car",
+   "n": "SUV",
+   "y": 1984,
+   "u": [
+    [
+     "body",
+     "suv"
+    ]
+   ],
+   "k": 1,
+   "d": "Garde au sol haute, allure de tout-terrain."
+  },
+  "c_jforge": {
+   "id": "c_jforge",
+   "dom": "car",
+   "n": "Jantes forgées",
+   "y": 1985,
+   "u": [
+    [
+     "rimType",
+     "forged"
+    ]
+   ],
+   "k": 0.6,
+   "d": "Les plus légères."
+  },
+  "c_diffpil": {
+   "id": "c_diffpil",
+   "dom": "car",
+   "n": "Différentiel piloté",
+   "y": 1987,
+   "u": [
+    [
+     "diff",
+     "active"
+    ]
+   ],
+   "k": 1,
+   "d": "Répartit le couple entre les roues."
+  },
+  "c_monoalu": {
+   "id": "c_monoalu",
+   "dom": "car",
+   "n": "Monocoque aluminium",
+   "y": 1990,
+   "u": [
+    [
+     "chassis",
+     "alu"
+    ]
+   ],
+   "k": 1.4,
+   "d": "Caisse bien plus légère."
+  },
+  "c_air": {
+   "id": "c_air",
+   "dom": "car",
+   "n": "Suspension pneumatique pilotée",
+   "y": 1990,
+   "u": [
+    [
+     "suspF",
+     "air"
+    ],
+    [
+     "suspR",
+     "air"
+    ]
+   ],
+   "k": 1.2,
+   "d": "Coussins d'air réglables : confort et hauteur variable."
+  },
+  "c_poussoirs": {
+   "id": "c_poussoirs",
+   "dom": "car",
+   "n": "Suspension à poussoirs",
+   "y": 1990,
+   "u": [
+    [
+     "suspF",
+     "push"
+    ],
+    [
+     "suspR",
+     "push"
+    ]
+   ],
+   "k": 1,
+   "d": "Combinés inboard, comme en course."
+  },
+  "c_fondplat": {
+   "id": "c_fondplat",
+   "dom": "car",
+   "n": "Fond plat et diffuseur",
+   "y": 1990,
+   "u": [
+    [
+     "flatFloor",
+     true
+    ]
+   ],
+   "k": 0.8,
+   "d": "L'appui vient du dessous."
+  },
+  "c_pneueco": {
+   "id": "c_pneueco",
+   "dom": "car",
+   "n": "Pneus basse résistance",
+   "y": 1992,
+   "u": [
+    [
+     "compound",
+     "eco"
+    ]
+   ],
+   "k": 0.6,
+   "d": "Consommation réduite."
+  },
+  "c_carbone": {
+   "id": "c_carbone",
+   "dom": "car",
+   "n": "Fibre de carbone",
+   "y": 1992,
+   "u": [
+    [
+     "chassis",
+     "carbon"
+    ],
+    [
+     "panels",
+     "carbon"
+    ]
+   ],
+   "k": 2,
+   "d": "Structure ultralégère."
+  },
+  "c_magneto": {
+   "id": "c_magneto",
+   "dom": "car",
+   "n": "Amortisseurs magnétiques",
+   "y": 2002,
+   "u": [
+    [
+     "suspF",
+     "magneto"
+    ],
+    [
+     "suspR",
+     "magneto"
+    ]
+   ],
+   "k": 1.2,
+   "d": "Un fluide chargé de particules de fer change de viscosité à la demande."
+  },
+  "c_ccm": {
+   "id": "c_ccm",
+   "dom": "car",
+   "n": "Freins carbone-céramique",
+   "y": 2001,
+   "u": [
+    [
+     "brakeF",
+     "ccm"
+    ],
+    [
+     "brakeR",
+     "ccm"
+    ]
+   ],
+   "k": 1.2,
+   "d": "Inusables et légers."
+  },
+  "t_synchro": {
+   "id": "t_synchro",
+   "dom": "tra",
+   "n": "Boîte synchronisée",
+   "y": 1929,
+   "u": [
+    [
+     "gSync",
+     "brass"
+    ]
+   ],
+   "k": 1,
+   "d": "Plus besoin de double débrayage : les passages deviennent faciles."
+  },
+  "t_cemente": {
+   "id": "t_cemente",
+   "dom": "tra",
+   "n": "Pignons cémentés",
+   "y": 1930,
+   "u": [
+    [
+     "gMat",
+     "case"
+    ]
+   ],
+   "k": 0.8,
+   "d": "Surface des dents durcie : la boîte tient beaucoup plus de couple."
+  },
+  "t_helico": {
+   "id": "t_helico",
+   "dom": "tra",
+   "n": "Pignons hélicoïdaux",
+   "y": 1932,
+   "u": [
+    [
+     "gTeeth",
+     "helical"
+    ]
+   ],
+   "k": 0.7,
+   "d": "Des dents inclinées : la boîte ne siffle plus."
+  },
+  "t_bidisque": {
+   "id": "t_bidisque",
+   "dom": "tra",
+   "n": "Embrayage bidisque",
+   "y": 1950,
+   "u": [
+    [
+     "clutch",
+     "twin"
+    ]
+   ],
+   "k": 0.8,
+   "d": "Deux disques : l'embrayage tient presque deux fois plus de couple."
+  },
+  "t_nitrure": {
+   "id": "t_nitrure",
+   "dom": "tra",
+   "n": "Pignons nitrurés",
+   "y": 1960,
+   "u": [
+    [
+     "gMat",
+     "nitr"
+    ]
+   ],
+   "k": 1,
+   "d": "Traitement de surface encore plus dur."
+  },
+  "t_gcool": {
+   "id": "t_gcool",
+   "dom": "tra",
+   "n": "Radiateur d'huile de boîte",
+   "y": 1960,
+   "u": [
+    [
+     "gCool",
+     true
+    ]
+   ],
+   "k": 0.6,
+   "d": "Refroidit la boîte des voitures puissantes."
+  },
+  "t_ceram": {
+   "id": "t_ceram",
+   "dom": "tra",
+   "n": "Embrayage céramétallique",
+   "y": 1970,
+   "u": [
+    [
+     "clutch",
+     "ceram"
+    ]
+   ],
+   "k": 0.8,
+   "d": "Garnitures frittées qui encaissent la chaleur."
+  },
+  "t_multicone": {
+   "id": "t_multicone",
+   "dom": "tra",
+   "n": "Synchroniseurs multicônes",
+   "y": 1985,
+   "u": [
+    [
+     "gSync",
+     "multi"
+    ]
+   ],
+   "k": 0.8,
+   "d": "Passages plus rapides et plus doux."
+  },
+  "t_aero": {
+   "id": "t_aero",
+   "dom": "tra",
+   "n": "Acier aéronautique pour pignons",
+   "y": 1985,
+   "u": [
+    [
+     "gMat",
+     "aero"
+    ]
+   ],
+   "k": 1.3,
+   "d": "Le matériau des boîtes de compétition."
+  },
+  "t_embcarbone": {
+   "id": "t_embcarbone",
+   "dom": "tra",
+   "n": "Embrayage multidisque carbone",
+   "y": 1990,
+   "u": [
+    [
+     "clutch",
+     "carbon"
+    ]
+   ],
+   "k": 1.2,
+   "d": "Venu de la Formule 1 : léger et indestructible."
+  },
+  "t_synccarbone": {
+   "id": "t_synccarbone",
+   "dom": "tra",
+   "n": "Synchroniseurs carbone",
+   "y": 2000,
+   "u": [
+    [
+     "gSync",
+     "carbon"
+    ]
+   ],
+   "k": 0.8,
+   "d": "Les passages manuels les plus rapides."
+  },
+  "t_auto": {
+   "id": "t_auto",
+   "dom": "tra",
+   "n": "Boîte automatique",
+   "y": 1940,
+   "u": [
+    [
+     "gearbox",
+     "auto"
+    ]
+   ],
+   "k": 1.3,
+   "d": "Plus besoin d'embrayer."
+  },
+  "t_cvt": {
+   "id": "t_cvt",
+   "dom": "tra",
+   "n": "Variateur continu",
+   "y": 1958,
+   "u": [
+    [
+     "gearbox",
+     "cvt"
+    ]
+   ],
+   "k": 1,
+   "d": "Une courroie et deux poulies."
+  },
+  "t_seq": {
+   "id": "t_seq",
+   "dom": "tra",
+   "n": "Boîte séquentielle",
+   "y": 1990,
+   "u": [
+    [
+     "gearbox",
+     "seq"
+    ]
+   ],
+   "k": 1,
+   "d": "Venue de la compétition."
+  },
+  "t_amt": {
+   "id": "t_amt",
+   "dom": "tra",
+   "n": "Boîte robotisée",
+   "y": 1997,
+   "u": [
+    [
+     "gearbox",
+     "amt"
+    ]
+   ],
+   "k": 1,
+   "d": "Une boîte manuelle pilotée par des vérins."
+  },
+  "t_dct": {
+   "id": "t_dct",
+   "dom": "tra",
+   "n": "Double embrayage",
+   "y": 2003,
+   "u": [
+    [
+     "gearbox",
+     "dct"
+    ]
+   ],
+   "k": 1.4,
+   "d": "Passages sans rupture de couple."
+  },
+  "x_std": {
+   "id": "x_std",
+   "dom": "sec",
+   "n": "Habitacle confortable",
+   "y": 1920,
+   "u": [
+    [
+     "trim",
+     "std"
+    ]
+   ],
+   "k": 0.6,
+   "d": "Sièges rembourrés, vitres et chauffage."
+  },
+  "x_radio": {
+   "id": "x_radio",
+   "dom": "sec",
+   "n": "Autoradio",
+   "y": 1930,
+   "u": [
+    [
+     "media",
+     "radio"
+    ]
+   ],
+   "k": 0.6,
+   "d": "La musique à bord."
+  },
+  "x_dirassist": {
+   "id": "x_dirassist",
+   "dom": "sec",
+   "n": "Direction assistée",
+   "y": 1951,
+   "u": [
+    [
+     "steering",
+     "hyd"
+    ]
+   ],
+   "k": 0.8,
+   "d": "Manœuvres sans effort."
+  },
+  "x_prem": {
+   "id": "x_prem",
+   "dom": "sec",
+   "n": "Finition haut de gamme",
+   "y": 1955,
+   "u": [
+    [
+     "trim",
+     "prem"
+    ]
+   ],
+   "k": 0.7,
+   "d": "Matériaux nobles et équipements."
+  },
+  "x_passive": {
+   "id": "x_passive",
+   "dom": "sec",
+   "n": "Ceintures et zones déformables",
+   "y": 1959,
+   "u": [
+    [
+     "passive",
+     "std"
+    ]
+   ],
+   "k": 1,
+   "d": "Habitacle rigide, avant et arrière qui absorbent le choc."
+  },
+  "x_abs": {
+   "id": "x_abs",
+   "dom": "sec",
+   "n": "ABS",
+   "y": 1978,
+   "u": [
+    [
+     "abs",
+     true
+    ]
+   ],
+   "k": 1.2,
+   "d": "Les roues ne se bloquent plus au freinage."
+  },
+  "x_hifi": {
+   "id": "x_hifi",
+   "dom": "sec",
+   "n": "Hi-fi embarquée",
+   "y": 1985,
+   "u": [
+    [
+     "media",
+     "hifi"
+    ]
+   ],
+   "k": 0.5,
+   "d": "Un vrai système audio."
+  },
+  "x_asr": {
+   "id": "x_asr",
+   "dom": "sec",
+   "n": "Antipatinage",
+   "y": 1987,
+   "u": [
+    [
+     "tc",
+     true
+    ]
+   ],
+   "k": 0.8,
+   "d": "Limite le patinage à l'accélération."
+  },
+  "x_dirlec": {
+   "id": "x_dirlec",
+   "dom": "sec",
+   "n": "Direction assistée électrique",
+   "y": 1993,
+   "u": [
+    [
+     "steering",
+     "elec"
+    ]
+   ],
+   "k": 0.8,
+   "d": "Consomme moins que l'hydraulique."
+  },
+  "x_airbag": {
+   "id": "x_airbag",
+   "dom": "sec",
+   "n": "Airbags et crash-tests",
+   "y": 1995,
+   "u": [
+    [
+     "passive",
+     "adv"
+    ]
+   ],
+   "k": 1.3,
+   "d": "Coussins gonflables et structure optimisée."
+  },
+  "x_esp": {
+   "id": "x_esp",
+   "dom": "sec",
+   "n": "Contrôle de stabilité (ESP)",
+   "y": 1995,
+   "u": [
+    [
+     "esp",
+     true
+    ]
+   ],
+   "k": 1.2,
+   "d": "Corrige les dérapages."
+  },
+  "x_ecran": {
+   "id": "x_ecran",
+   "dom": "sec",
+   "n": "Écran tactile",
+   "y": 2008,
+   "u": [
+    [
+     "media",
+     "screen"
+    ]
+   ],
+   "k": 0.6,
+   "d": "Navigation et multimédia."
+  }
+ },
+ "LOCK": {
+  "config|I6": "m_i6",
+  "config|V8": "m_v8",
+  "config|V12": "m_v12",
+  "valvetrain|sohc": "m_sohc",
+  "headMat|alu": "m_culasse",
+  "internals|forged": "m_forge",
+  "valveMat|sodium": "m_sodium",
+  "config|F4": "m_boxer",
+  "config|V6": "m_v6",
+  "sump|dry": "m_cartersec",
+  "intake|itb": "m_itb",
+  "config|F6": "m_f6",
+  "blockMat|alu": "m_blocalu",
+  "timing|belt": "m_courroie",
+  "valvetrain|dohc4": "m_dohc",
+  "config|R2": "m_wankel",
+  "liner|nikasil": "m_nikasil",
+  "liner|alusil": "m_alusil",
+  "config|I5": "m_5cyl",
+  "config|I3": "m_3cyl",
+  "camF|hyd": "m_hyd",
+  "camF|roller": "m_roller",
+  "camF|finger": "m_finger",
+  "vvt|true": "m_vvt",
+  "cda|true": "m_cda",
+  "intake|vario": "m_vario",
+  "vvl|true": "m_vvl",
+  "valvetrain|dohc5": "m_5s",
+  "valveMat|ti": "m_titane",
+  "internals|ti": "m_titane",
+  "config|R3": "m_rotors",
+  "config|R4": "m_rotors",
+  "config|V10": "m_v10",
+  "springs|pneu": "m_pneu",
+  "blockMat|cgi": "m_cgi",
+  "config|W8": "m_w",
+  "config|W12": "m_w",
+  "blockMat|mg": "m_mg",
+  "config|W16": "m_w16",
+  "liner|plasma": "m_plasma",
+  "muffler|comf": "a_comf",
+  "fuel|sp98": "a_octane",
+  "ecuFuel|sp98": "a_octane",
+  "oilGrade|10w40": "a_multigrade",
+  "manifold|tub": "a_tub",
+  "muffler|sport": "a_mufsport",
+  "manifold|race": "a_course",
+  "fuel|diesel": "a_diesel",
+  "fuelSys|idi": "a_diesel",
+  "fuelSys|mpi": "a_mpi",
+  "cat|tri": "a_cat",
+  "fuelSys|mono": "a_mono",
+  "oilGrade|5w30": "a_synth",
+  "oilGrade|5w40": "a_synth",
+  "oilGrade|10w60": "a_synth",
+  "ecuVmax|true": "a_elec",
+  "pops|true": "a_elec",
+  "cat|sport": "a_catsport",
+  "fuelSys|di": "a_di",
+  "fuelSys|cr": "a_cr",
+  "fuelSys|pd": "a_pd",
+  "launchCtl|true": "a_launch",
+  "fuel|e85": "a_flex",
+  "ecuFuel|e85": "a_flex",
+  "flex|true": "a_flex",
+  "fuelSys|dual": "a_dual",
+  "muffler|valve": "a_clapets",
+  "oilGrade|0w20": "a_0w20",
+  "startStop|true": "a_ss",
+  "cat|gpf": "a_gpf",
+  "aspiration|sc": "s_roots",
+  "scType|roots": "s_roots",
+  "scType|centri": "s_centri",
+  "aspiration|turbo": "s_turbo",
+  "intercooler|air": "s_ic",
+  "aspiration|biturbo": "s_bi",
+  "scType|screw": "s_vis",
+  "turboStage|seq": "s_seq",
+  "turboType|vgt": "s_vgt",
+  "intercooler|water": "s_icw",
+  "turboType|ts": "s_ts",
+  "turboBearing|ball": "s_billes",
+  "aspiration|quad": "s_quad",
+  "turboStage|comp": "s_serie",
+  "aspiration|tri": "s_tri",
+  "turboType|et": "s_elec",
+  "body|coupe": "c_coupe",
+  "body|pickup": "c_pickup",
+  "chassis|steel": "c_mono",
+  "drive|fwd": "c_traction",
+  "enginePos|RR": "c_arriere",
+  "suspF|dw": "c_ifs",
+  "suspR|dw": "c_ifs",
+  "body|break": "c_break",
+  "diff|lsd": "c_lsd",
+  "drive|awd": "c_4x4",
+  "compound|at": "c_atpneu",
+  "panels|alu": "c_alu",
+  "suspR|semi": "c_semi",
+  "suspF|hydro": "c_hydro",
+  "suspR|hydro": "c_hydro",
+  "suspF|mac": "c_mac",
+  "suspR|mac": "c_mac",
+  "chassis|tube": "c_tube",
+  "panels|grp": "c_composite",
+  "brakeF|disc": "c_disque",
+  "brakeR|disc": "c_disque",
+  "body|citadine": "c_citadine",
+  "enginePos|FT": "c_transversal",
+  "rimType|alloy": "c_alliage",
+  "compound|sport": "c_pneusport",
+  "brakeF|vent": "c_ventile",
+  "brakeR|vent": "c_ventile",
+  "body|supercar": "c_supercar",
+  "enginePos|MR": "c_supercar",
+  "wing|lip": "c_becquet",
+  "wing|wing": "c_aileron",
+  "splitter|true": "c_aileron",
+  "body|compacte": "c_compacte",
+  "suspR|torsion": "c_torsion",
+  "suspF|multi": "c_multi",
+  "suspR|multi": "c_multi",
+  "body|suv": "c_suv",
+  "rimType|forged": "c_jforge",
+  "compound|semi": "c_semi",
+  "diff|active": "c_diffpil",
+  "chassis|alu": "c_monoalu",
+  "suspF|air": "c_air",
+  "suspR|air": "c_air",
+  "suspF|push": "c_poussoirs",
+  "suspR|push": "c_poussoirs",
+  "flatFloor|true": "c_fondplat",
+  "compound|eco": "c_pneueco",
+  "chassis|carbon": "c_carbone",
+  "panels|carbon": "c_carbone",
+  "suspF|magneto": "c_magneto",
+  "suspR|magneto": "c_magneto",
+  "brakeF|ccm": "c_ccm",
+  "brakeR|ccm": "c_ccm",
+  "gSync|brass": "t_synchro",
+  "gMat|case": "t_cemente",
+  "gTeeth|helical": "t_helico",
+  "clutch|twin": "t_bidisque",
+  "gMat|nitr": "t_nitrure",
+  "gCool|true": "t_gcool",
+  "clutch|ceram": "t_ceram",
+  "gSync|multi": "t_multicone",
+  "gMat|aero": "t_aero",
+  "clutch|carbon": "t_embcarbone",
+  "gSync|carbon": "t_synccarbone",
+  "gearbox|auto": "t_auto",
+  "gearbox|cvt": "t_cvt",
+  "gearbox|seq": "t_seq",
+  "gearbox|amt": "t_amt",
+  "gearbox|dct": "t_dct",
+  "trim|std": "x_std",
+  "media|radio": "x_radio",
+  "steering|hyd": "x_dirassist",
+  "trim|prem": "x_prem",
+  "passive|std": "x_passive",
+  "abs|true": "x_abs",
+  "media|hifi": "x_hifi",
+  "tc|true": "x_asr",
+  "steering|elec": "x_dirlec",
+  "passive|adv": "x_airbag",
+  "esp|true": "x_esp",
+  "media|screen": "x_ecran"
+ },
+ "YEAR_LOCK": {
+  "style|classique": {
+   "n": "Classique à ailes",
+   "y": 1915,
+   "yl": 1
+  },
+  "style|profile": {
+   "n": "Profilé",
+   "y": 1934,
+   "yl": 1
+  },
+  "style|ponton": {
+   "n": "Ponton",
+   "y": 1949,
+   "yl": 1
+  },
+  "style|ailerons": {
+   "n": "Ailerons américains",
+   "y": 1955,
+   "yl": 1
+  },
+  "style|tendu": {
+   "n": "Lignes tendues",
+   "y": 1968,
+   "yl": 1
+  },
+  "style|aero": {
+   "n": "Aérodynamique",
+   "y": 1983,
+   "yl": 1
+  },
+  "style|bio": {
+   "n": "Bio-design",
+   "y": 1993,
+   "yl": 1
+  },
+  "style|moderne": {
+   "n": "Moderne",
+   "y": 2005,
+   "yl": 1
+  },
+  "bumper|chrome": {
+   "n": "Lame chromée",
+   "y": 1925,
+   "yl": 1
+  },
+  "bumper|massif": {
+   "n": "Chromé massif",
+   "y": 1950,
+   "yl": 1
+  },
+  "bumper|caout": {
+   "n": "À absorption",
+   "y": 1974,
+   "yl": 1
+  },
+  "bumper|bouclier": {
+   "n": "Boucliers intégrés",
+   "y": 1982,
+   "yl": 1
+  },
+  "bumper|carbone": {
+   "n": "Boucliers carbone",
+   "y": 1995,
+   "yl": 1
+  },
+  "lights|elec": {
+   "n": "Phares électriques",
+   "y": 1912,
+   "yl": 1
+  },
+  "lights|rond": {
+   "n": "Ronds intégrés",
+   "y": 1938,
+   "yl": 1
+  },
+  "lights|escam": {
+   "n": "Escamotables",
+   "y": 1963,
+   "yl": 1
+  },
+  "lights|halo": {
+   "n": "Halogènes",
+   "y": 1971,
+   "yl": 1
+  },
+  "lights|xenon": {
+   "n": "Xénon",
+   "y": 1991,
+   "yl": 1
+  },
+  "lights|led": {
+   "n": "LED",
+   "y": 2008,
+   "yl": 1
+  },
+  "lights|laser": {
+   "n": "Laser matriciel",
+   "y": 2014,
+   "yl": 1
+  },
+  "mirrors|aile": {
+   "n": "Sur les ailes",
+   "y": 1925,
+   "yl": 1
+  },
+  "mirrors|porte": {
+   "n": "Sur les portières",
+   "y": 1960,
+   "yl": 1
+  },
+  "mirrors|elec": {
+   "n": "Électriques dégivrants",
+   "y": 1985,
+   "yl": 1
+  },
+  "mirrors|camera": {
+   "n": "Caméras",
+   "y": 2019,
+   "yl": 1
+  }
+ },
+ "ERA_BASE": {
+  "camF": "mech",
+  "style": "hippo",
+  "bumper": "none",
+  "lights": "acet",
+  "mirrors": "none",
+  "gMat": "std",
+  "gTeeth": "straight",
+  "gSync": "none",
+  "clutch": "single",
+  "gCool": false,
+  "config": "I4",
+  "valvetrain": "ohv",
+  "timing": "chain",
+  "fuelSys": "carb",
+  "fuel": "sp95",
+  "ecuFuel": "sp95",
+  "blockMat": "iron",
+  "liner": "cast",
+  "sump": "wet",
+  "valveMat": "steel",
+  "springs": "coil",
+  "intake": "std",
+  "headMat": "iron",
+  "internals": "cast",
+  "aspiration": "na",
+  "turboStage": "par",
+  "turboType": "wg",
+  "turboBearing": "journal",
+  "scType": "roots",
+  "intercooler": "none",
+  "oilGrade": "20w50",
+  "manifold": "cast",
+  "cat": "none",
+  "muffler": "std",
+  "body": "roadster",
+  "enginePos": "FL",
+  "drive": "rwd",
+  "diff": "open",
+  "chassis": "ladder",
+  "panels": "steel",
+  "gearbox": "man",
+  "suspF": "leaf",
+  "suspR": "leaf",
+  "compound": "road",
+  "brakeF": "drum",
+  "brakeR": "drum",
+  "rimType": "steel",
+  "trim": "basic",
+  "media": "none",
+  "passive": "min",
+  "steering": "mech",
+  "wing": "none",
+  "vvt": false,
+  "vvl": false,
+  "cda": false,
+  "flex": false,
+  "launchCtl": false,
+  "pops": false,
+  "startStop": false,
+  "ecuVmax": false,
+  "splitter": false,
+  "flatFloor": false,
+  "abs": false,
+  "tc": false,
+  "esp": false
+ },
+ "ERA_FB": {
+  "camF": {
+   "finger": "roller",
+   "roller": "hyd",
+   "hyd": "mech"
+  },
+  "style": {
+   "moderne": "bio",
+   "bio": "aero",
+   "aero": "tendu",
+   "tendu": "ponton",
+   "ailerons": "ponton",
+   "ponton": "profile",
+   "profile": "classique",
+   "classique": "hippo"
+  },
+  "bumper": {
+   "carbone": "bouclier",
+   "bouclier": "caout",
+   "caout": "chrome",
+   "massif": "chrome",
+   "chrome": "none"
+  },
+  "lights": {
+   "laser": "led",
+   "led": "xenon",
+   "xenon": "halo",
+   "halo": "rond",
+   "escam": "rond",
+   "rond": "elec",
+   "elec": "acet"
+  },
+  "mirrors": {
+   "camera": "elec",
+   "elec": "porte",
+   "porte": "aile",
+   "aile": "none"
+  },
+  "gMat": {
+   "aero": "nitr",
+   "nitr": "case",
+   "case": "std"
+  },
+  "gSync": {
+   "carbon": "multi",
+   "multi": "brass",
+   "brass": "none"
+  },
+  "clutch": {
+   "carbon": "twin",
+   "ceram": "single",
+   "twin": "single"
+  },
+  "gTeeth": {
+   "helical": "straight"
+  },
+  "valvetrain": {
+   "dohc5": "dohc4",
+   "dohc4": "sohc",
+   "sohc": "ohv"
+  },
+  "fuelSys": {
+   "dual": "di",
+   "di": "mpi",
+   "mpi": "mono",
+   "mono": "carb",
+   "cr": "idi",
+   "pd": "idi"
+  },
+  "blockMat": {
+   "mg": "alu",
+   "alu": "iron",
+   "cgi": "iron"
+  },
+  "liner": {
+   "plasma": "alusil",
+   "alusil": "cast",
+   "nikasil": "cast"
+  },
+  "valveMat": {
+   "ti": "sodium",
+   "sodium": "steel"
+  },
+  "internals": {
+   "ti": "forged",
+   "forged": "cast"
+  },
+  "aspiration": {
+   "tri": "biturbo",
+   "quad": "biturbo",
+   "biturbo": "turbo",
+   "turbo": "na",
+   "sc": "na"
+  },
+  "turboStage": {
+   "comp": "seq",
+   "seq": "par"
+  },
+  "turboType": {
+   "et": "vgt",
+   "vgt": "wg",
+   "ts": "wg"
+  },
+  "intercooler": {
+   "water": "air",
+   "air": "none"
+  },
+  "oilGrade": {
+   "0w20": "5w30",
+   "5w30": "10w40",
+   "5w40": "10w40",
+   "10w60": "20w50",
+   "10w40": "20w50"
+  },
+  "manifold": {
+   "race": "tub",
+   "tub": "cast"
+  },
+  "cat": {
+   "gpf": "tri",
+   "sport": "tri",
+   "tri": "none"
+  },
+  "muffler": {
+   "valve": "sport",
+   "sport": "std",
+   "comf": "std"
+  },
+  "body": {
+   "suv": "break",
+   "break": "berline",
+   "compacte": "berline",
+   "citadine": "compacte",
+   "supercar": "coupe",
+   "coupe": "roadster",
+   "pickup": "berline"
+  },
+  "enginePos": {
+   "MR": "FL",
+   "RR": "FL",
+   "FT": "FL"
+  },
+  "drive": {
+   "awd": "rwd",
+   "fwd": "rwd"
+  },
+  "chassis": {
+   "carbon": "alu",
+   "alu": "steel",
+   "steel": "ladder",
+   "tube": "ladder"
+  },
+  "panels": {
+   "carbon": "alu",
+   "alu": "steel",
+   "grp": "steel"
+  },
+  "gearbox": {
+   "dct": "auto",
+   "amt": "man",
+   "cvt": "auto",
+   "auto": "man",
+   "seq": "man"
+  },
+  "suspF": {
+   "hydro": "dw",
+   "air": "dw",
+   "magneto": "multi",
+   "push": "dw",
+   "multi": "dw",
+   "mac": "dw",
+   "dw": "rigid"
+  },
+  "suspR": {
+   "semi": "mac",
+   "hydro": "dw",
+   "air": "multi",
+   "magneto": "multi",
+   "push": "dw",
+   "multi": "mac",
+   "mac": "dw",
+   "torsion": "mac",
+   "dw": "rigid"
+  },
+  "compound": {
+   "semi": "sport",
+   "sport": "road",
+   "eco": "road",
+   "at": "road"
+  },
+  "brakeF": {
+   "ccm": "vent",
+   "vent": "disc",
+   "disc": "drum"
+  },
+  "brakeR": {
+   "ccm": "vent",
+   "vent": "disc",
+   "disc": "drum"
+  },
+  "rimType": {
+   "forged": "alloy",
+   "alloy": "steel"
+  },
+  "trim": {
+   "prem": "std",
+   "std": "basic"
+  },
+  "media": {
+   "screen": "hifi",
+   "hifi": "radio",
+   "radio": "none"
+  },
+  "passive": {
+   "adv": "std",
+   "std": "min"
+  },
+  "steering": {
+   "elec": "hyd",
+   "hyd": "mech"
+  },
+  "wing": {
+   "wing": "lip",
+   "lip": "none"
+  },
+  "fuel": {
+   "e85": "sp98",
+   "sp98": "sp95",
+   "diesel": "sp95"
+  },
+  "ecuFuel": {
+   "e85": "sp98",
+   "sp98": "sp95"
+  },
+  "config": {
+   "W16": "W12",
+   "W12": "V12",
+   "W8": "V8",
+   "V10": "V8",
+   "R4": "R2",
+   "R3": "R2",
+   "R2": "I4",
+   "F6": "I6",
+   "I5": "I4",
+   "I3": "I4",
+   "V6": "I6",
+   "F4": "I4",
+   "V12": "V8",
+   "V8": "I6",
+   "I6": "I4"
+  },
+  "scType": {
+   "screw": "roots",
+   "centri": "roots"
+  },
+  "turboBearing": {
+   "ball": "journal"
+  },
+  "sump": {
+   "dry": "wet"
+  },
+  "springs": {
+   "pneu": "coil"
+  },
+  "intake": {
+   "vario": "std",
+   "itb": "std"
+  },
+  "timing": {
+   "belt": "chain"
+  },
+  "headMat": {
+   "alu": "iron"
+  },
+  "diff": {
+   "active": "lsd",
+   "lsd": "open"
+  }
+ },
+ "ERA_CAP": {
+  "limiter": {
+   "max": [
+    [
+     1900,
+     2000
+    ],
+    [
+     1910,
+     2800
+    ],
+    [
+     1920,
+     3500
+    ],
+    [
+     1930,
+     4200
+    ],
+    [
+     1945,
+     4800
+    ],
+    [
+     1955,
+     5500
+    ],
+    [
+     1965,
+     6500
+    ],
+    [
+     1975,
+     7000
+    ],
+    [
+     1990,
+     8000
+    ],
+    [
+     2000,
+     9000
+    ],
+    [
+     2010,
+     9500
+    ]
+   ],
+   "u": "tr/min"
+  },
+  "cr": {
+   "max": [
+    [
+     1900,
+     7.5
+    ],
+    [
+     1930,
+     7.5
+    ],
+    [
+     1950,
+     8.5
+    ],
+    [
+     1965,
+     9.5
+    ],
+    [
+     1980,
+     10
+    ],
+    [
+     1995,
+     11
+    ],
+    [
+     2005,
+     12
+    ],
+    [
+     2012,
+     13
+    ],
+    [
+     2018,
+     14
+    ]
+   ]
+  },
+  "boost": {
+   "max": [
+    [
+     1921,
+     0.6
+    ],
+    [
+     1960,
+     0.7
+    ],
+    [
+     1975,
+     1
+    ],
+    [
+     1985,
+     1.5
+    ],
+    [
+     1995,
+     1.8
+    ],
+    [
+     2005,
+     2.2
+    ],
+    [
+     2015,
+     2.8
+    ],
+    [
+     2020,
+     3.5
+    ]
+   ],
+   "u": "bar"
+  },
+  "boostLow": {
+   "max": [
+    [
+     1921,
+     0.5
+    ],
+    [
+     1985,
+     1
+    ],
+    [
+     2005,
+     1.5
+    ],
+    [
+     2015,
+     2
+    ]
+   ],
+   "u": "bar"
+  },
+  "gears": {
+   "max": [
+    [
+     1900,
+     4
+    ],
+    [
+     1964,
+     4
+    ],
+    [
+     1965,
+     5
+    ],
+    [
+     1987,
+     5
+    ],
+    [
+     1988,
+     6
+    ],
+    [
+     2002,
+     6
+    ],
+    [
+     2003,
+     7
+    ],
+    [
+     2008,
+     8
+    ],
+    [
+     2013,
+     9
+    ],
+    [
+     2017,
+     10
+    ]
+   ],
+   "step": 1
+  },
+  "tireW": {
+   "max": [
+    [
+     1900,
+     155
+    ],
+    [
+     1930,
+     165
+    ],
+    [
+     1950,
+     175
+    ],
+    [
+     1965,
+     195
+    ],
+    [
+     1975,
+     225
+    ],
+    [
+     1985,
+     255
+    ],
+    [
+     1995,
+     295
+    ],
+    [
+     2005,
+     345
+    ]
+   ],
+   "u": "mm",
+   "step": 10
+  },
+  "profile": {
+   "min": [
+    [
+     1900,
+     80
+    ],
+    [
+     1960,
+     70
+    ],
+    [
+     1970,
+     60
+    ],
+    [
+     1980,
+     50
+    ],
+    [
+     1990,
+     45
+    ],
+    [
+     2000,
+     35
+    ],
+    [
+     2010,
+     25
+    ]
+   ],
+   "step": 5
+  }
+ },
+ "GEAR_Y": {
+  "gm4l60": 1992,
+  "zf6hp": 2000,
+  "aisin6": 2003,
+  "mb7g": 2003,
+  "dq250": 2003,
+  "smart5": 1998,
+  "zf8hp": 2009,
+  "pdk7": 2008,
+  "getrag7": 2009,
+  "etg6": 2009,
+  "jatco": 2009,
+  "mb9g": 2013,
+  "ford10r": 2017
+ },
+ "ERA": null,
+ "MARKET": [
+  [
+   1900,
+   9000
+  ],
+  [
+   1905,
+   30000
+  ],
+  [
+   1910,
+   120000
+  ],
+  [
+   1920,
+   400000
+  ],
+  [
+   1930,
+   900000
+  ],
+  [
+   1938,
+   1100000
+  ],
+  [
+   1950,
+   1500000
+  ],
+  [
+   1960,
+   4000000
+  ],
+  [
+   1970,
+   8000000
+  ],
+  [
+   1980,
+   10000000
+  ],
+  [
+   1990,
+   13000000
+  ],
+  [
+   2000,
+   15000000
+  ],
+  [
+   2010,
+   15000000
+  ],
+  [
+   2020,
+   14000000
+  ],
+  [
+   2040,
+   14000000
+  ]
+ ],
+ "SHOCK": {
+  "1914": 0.3,
+  "1915": 0.25,
+  "1916": 0.25,
+  "1917": 0.25,
+  "1918": 0.3,
+  "1919": 0.7,
+  "1930": 0.7,
+  "1931": 0.6,
+  "1932": 0.55,
+  "1933": 0.75,
+  "1940": 0.15,
+  "1941": 0.1,
+  "1942": 0.08,
+  "1943": 0.08,
+  "1944": 0.08,
+  "1945": 0.2,
+  "1946": 0.5,
+  "1947": 0.75,
+  "1974": 0.85,
+  "1975": 0.9,
+  "1980": 0.92,
+  "1981": 0.9,
+  "1993": 0.92,
+  "2009": 0.85,
+  "2010": 0.92,
+  "2020": 0.78,
+  "2021": 0.88
+ },
+ "NCOMP": [
+  [
+   1900,
+   60
+  ],
+  [
+   1925,
+   80
+  ],
+  [
+   1950,
+   50
+  ],
+  [
+   1970,
+   35
+  ],
+  [
+   2000,
+   25
+  ],
+  [
+   2040,
+   25
+  ]
+ ],
+ "REF": {
+  "P": [
+   [
+    1900,
+    22
+   ],
+   [
+    1910,
+    28
+   ],
+   [
+    1920,
+    34
+   ],
+   [
+    1930,
+    42
+   ],
+   [
+    1950,
+    50
+   ],
+   [
+    1960,
+    62
+   ],
+   [
+    1970,
+    78
+   ],
+   [
+    1980,
+    88
+   ],
+   [
+    1990,
+    102
+   ],
+   [
+    2000,
+    118
+   ],
+   [
+    2010,
+    132
+   ],
+   [
+    2020,
+    150
+   ]
+  ],
+  "V": [
+   [
+    1900,
+    70
+   ],
+   [
+    1910,
+    82
+   ],
+   [
+    1920,
+    92
+   ],
+   [
+    1930,
+    105
+   ],
+   [
+    1950,
+    120
+   ],
+   [
+    1960,
+    138
+   ],
+   [
+    1970,
+    152
+   ],
+   [
+    1980,
+    165
+   ],
+   [
+    1990,
+    180
+   ],
+   [
+    2000,
+    192
+   ],
+   [
+    2010,
+    202
+   ],
+   [
+    2020,
+    208
+   ]
+  ],
+  "comf": [
+   [
+    1900,
+    32
+   ],
+   [
+    1950,
+    45
+   ],
+   [
+    1970,
+    55
+   ],
+   [
+    2000,
+    62
+   ],
+   [
+    2020,
+    66
+   ]
+  ],
+  "saf": [
+   [
+    1900,
+    24
+   ],
+   [
+    1960,
+    32
+   ],
+   [
+    1980,
+    48
+   ],
+   [
+    2000,
+    70
+   ],
+   [
+    2020,
+    82
+   ]
+  ],
+  "hand": [
+   [
+    1900,
+    45
+   ],
+   [
+    1960,
+    50
+   ],
+   [
+    2000,
+    62
+   ],
+   [
+    2020,
+    66
+   ]
+  ],
+  "cons": [
+   [
+    1900,
+    14
+   ],
+   [
+    1950,
+    11
+   ],
+   [
+    1975,
+    9.5
+   ],
+   [
+    2000,
+    7.5
+   ],
+   [
+    2020,
+    6
+   ]
+  ],
+  "prest": [
+   [
+    1900,
+    22
+   ],
+   [
+    2020,
+    50
+   ]
+  ]
+ },
+ "ECO_IMP": [
+  [
+   1900,
+   0.3
+  ],
+  [
+   1972,
+   0.5
+  ],
+  [
+   1974,
+   1.2
+  ],
+  [
+   1990,
+   1
+  ],
+  [
+   2008,
+   1.3
+  ],
+  [
+   2020,
+   1.5
+  ]
+ ],
+ "SAF_IMP": [
+  [
+   1900,
+   0.2
+  ],
+  [
+   1965,
+   0.3
+  ],
+  [
+   1975,
+   0.8
+  ],
+  [
+   1995,
+   1.2
+  ]
+ ],
+ "PROD_EXP": [
+  [
+   1900,
+   2.4
+  ],
+  [
+   1913,
+   2.4
+  ],
+  [
+   1916,
+   1.6
+  ],
+  [
+   1922,
+   1.6
+  ],
+  [
+   1926,
+   1.36
+  ],
+  [
+   1978,
+   1.36
+  ],
+  [
+   1982,
+   1.16
+  ],
+  [
+   1988,
+   1.16
+  ],
+  [
+   1992,
+   1.04
+  ],
+  [
+   2000,
+   1.04
+  ],
+  [
+   2004,
+   0.94
+  ]
+ ],
+ "DEVF": [
+  [
+   1900,
+   1
+  ],
+  [
+   1920,
+   2
+  ],
+  [
+   1950,
+   6
+  ],
+  [
+   1970,
+   20
+  ],
+  [
+   1990,
+   80
+  ],
+  [
+   2010,
+   300
+  ],
+  [
+   2020,
+   500
+  ]
+ ],
+ "BASECOST": [
+  [
+   1900,
+   14000
+  ],
+  [
+   1960,
+   15000
+  ],
+  [
+   1980,
+   16500
+  ],
+  [
+   2000,
+   19000
+  ],
+  [
+   2020,
+   22000
+  ]
+ ],
+ "SEGS": [
+  {
+   "k": "Citadine",
+   "n": "Populaire",
+   "pm": 1,
+   "el": 2,
+   "pmax": 2.5,
+   "sp": 0.8,
+   "sv": 0.9,
+   "share": [
+    [
+     1900,
+     0.2
+    ],
+    [
+     1920,
+     0.32
+    ],
+    [
+     1950,
+     0.35
+    ],
+    [
+     1980,
+     0.3
+    ],
+    [
+     2020,
+     0.22
+    ]
+   ],
+   "w": {
+    "P": 0.12,
+    "V": 0.05,
+    "comf": 0.1,
+    "rel": 0.2,
+    "eco": 0.2,
+    "saf": 0.1,
+    "pract": 0.1
+   }
+  },
+  {
+   "k": "Familiale",
+   "n": "Familiale",
+   "pm": 1.5,
+   "el": 1.6,
+   "pmax": 2,
+   "sp": 1,
+   "sv": 1,
+   "share": [
+    [
+     1900,
+     0.1
+    ],
+    [
+     1930,
+     0.22
+    ],
+    [
+     1960,
+     0.3
+    ],
+    [
+     1990,
+     0.32
+    ],
+    [
+     2020,
+     0.25
+    ]
+   ],
+   "w": {
+    "P": 0.15,
+    "V": 0.05,
+    "comf": 0.2,
+    "rel": 0.2,
+    "eco": 0.15,
+    "saf": 0.2,
+    "pract": 0.25
+   }
+  },
+  {
+   "k": "Sportive",
+   "n": "Sportive",
+   "pm": 2.2,
+   "el": 1,
+   "pmax": 1.4,
+   "sp": 1.8,
+   "sv": 1.2,
+   "share": [
+    [
+     1900,
+     0.2
+    ],
+    [
+     1930,
+     0.1
+    ],
+    [
+     1960,
+     0.1
+    ],
+    [
+     2020,
+     0.06
+    ]
+   ],
+   "w": {
+    "P": 0.45,
+    "V": 0.25,
+    "hand": 0.25,
+    "rel": 0.05,
+    "prest": 0.1
+   }
+  },
+  {
+   "k": "Grand tourisme",
+   "n": "Luxe",
+   "pm": 3,
+   "el": 0.6,
+   "pmax": 1.15,
+   "sp": 1.6,
+   "sv": 1.1,
+   "share": [
+    [
+     1900,
+     0.45
+    ],
+    [
+     1930,
+     0.26
+    ],
+    [
+     1960,
+     0.15
+    ],
+    [
+     2020,
+     0.12
+    ]
+   ],
+   "w": {
+    "P": 0.2,
+    "V": 0.1,
+    "comf": 0.3,
+    "prest": 0.8,
+    "rel": 0.1,
+    "saf": 0.1
+   }
+  },
+  {
+   "k": "Tout-terrain",
+   "n": "Utilitaire et tout-terrain",
+   "pm": 1.6,
+   "el": 1.2,
+   "pmax": 1.8,
+   "sp": 1.1,
+   "sv": 0.85,
+   "share": [
+    [
+     1900,
+     0.05
+    ],
+    [
+     1930,
+     0.1
+    ],
+    [
+     1960,
+     0.1
+    ],
+    [
+     1990,
+     0.12
+    ],
+    [
+     2020,
+     0.35
+    ]
+   ],
+   "w": {
+    "off": 0.4,
+    "P": 0.15,
+    "rel": 0.25,
+    "pract": 0.2
+   }
+  }
+ ],
+ "FIT": {
+  "Citadine": {
+   "citadine": 1,
+   "compacte": 0.8,
+   "berline": 0.45,
+   "break": 0.3,
+   "coupe": 0.2,
+   "roadster": 0.25,
+   "suv": 0.2,
+   "pickup": 0.05,
+   "supercar": 0
+  },
+  "Familiale": {
+   "citadine": 0.3,
+   "compacte": 0.75,
+   "berline": 1,
+   "break": 1,
+   "coupe": 0.15,
+   "roadster": 0.05,
+   "suv": 0.85,
+   "pickup": 0.25,
+   "supercar": 0
+  },
+  "Sportive": {
+   "citadine": 0.3,
+   "compacte": 0.55,
+   "berline": 0.3,
+   "break": 0.1,
+   "coupe": 1,
+   "roadster": 1,
+   "suv": 0.15,
+   "pickup": 0.05,
+   "supercar": 0.9
+  },
+  "Grand tourisme": {
+   "citadine": 0.05,
+   "compacte": 0.15,
+   "berline": 0.8,
+   "break": 0.5,
+   "coupe": 0.85,
+   "roadster": 0.6,
+   "suv": 0.7,
+   "pickup": 0.05,
+   "supercar": 0.8
+  },
+  "Tout-terrain": {
+   "citadine": 0.03,
+   "compacte": 0.05,
+   "berline": 0.1,
+   "break": 0.35,
+   "coupe": 0.02,
+   "roadster": 0.02,
+   "suv": 1,
+   "pickup": 1,
+   "supercar": 0
+  }
+ },
+ "FAC": [
+  [
+   "Atelier",
+   60
+  ],
+  [
+   "Fabrique",
+   600
+  ],
+  [
+   "Usine",
+   6000
+  ],
+  [
+   "Grande usine",
+   50000
+  ],
+  [
+   "Complexe industriel",
+   250000
+  ],
+  [
+   "Groupe mondial",
+   1000000
+  ]
+ ],
+ "REGS": [
+  {
+   "y": 1970,
+   "ya": 1971,
+   "n": "Ceintures de sécurité avant obligatoires",
+   "need": "sécurité passive « Standard » (ceintures, zones déformables)"
+  },
+  {
+   "y": 1992,
+   "ya": 1993,
+   "n": "Norme Euro 1 : pot catalytique et injection pour les moteurs à essence",
+   "need": "injection et catalyseur 3 voies"
+  },
+  {
+   "y": 1996,
+   "ya": 1997,
+   "n": "Norme Euro 2 : catalyseur d'oxydation pour les diesels",
+   "need": "un catalyseur"
+  },
+  {
+   "y": 2004,
+   "ya": 2004,
+   "n": "ABS sur toutes les voitures neuves (engagement des constructeurs européens)",
+   "need": "ABS"
+  },
+  {
+   "y": 2009,
+   "ya": 2011,
+   "n": "Norme Euro 5 : filtre à particules pour les diesels",
+   "need": "filtre à particules"
+  },
+  {
+   "y": 2011,
+   "ya": 2014,
+   "n": "Contrôle de stabilité (ESP) obligatoire",
+   "need": "ESP"
+  },
+  {
+   "y": 2017,
+   "ya": 2018,
+   "n": "Norme Euro 6c : filtre à particules pour l'injection directe essence",
+   "need": "filtre à particules"
+  }
+ ],
+ "FX": [
+  [
+   1900,
+   0.254
+  ],
+  [
+   1914,
+   0.28
+  ],
+  [
+   1919,
+   0.6
+  ],
+  [
+   1920,
+   0.85
+  ],
+  [
+   1926,
+   1.4
+  ],
+  [
+   1930,
+   1.5
+  ],
+  [
+   1936,
+   1.6
+  ],
+  [
+   1938,
+   2.3
+  ],
+  [
+   1941,
+   3.3
+  ],
+  [
+   1945,
+   9.5
+  ],
+  [
+   1946,
+   14
+  ],
+  [
+   1948,
+   27
+  ],
+  [
+   1950,
+   33
+  ],
+  [
+   1955,
+   40
+  ],
+  [
+   1959,
+   51
+  ]
+ ],
+ "FX2": [
+  [
+   1960,
+   0.535
+  ],
+  [
+   1965,
+   0.62
+  ],
+  [
+   1970,
+   0.75
+  ],
+  [
+   1974,
+   1
+  ],
+  [
+   1980,
+   1.82
+  ],
+  [
+   1985,
+   2.6
+  ],
+  [
+   1990,
+   3.2
+  ],
+  [
+   1995,
+   3.6
+  ],
+  [
+   2001,
+   4
+  ]
+ ],
+ "FX3": [
+  [
+   2002,
+   0.77
+  ],
+  [
+   2010,
+   0.9
+  ],
+  [
+   2020,
+   1
+  ],
+  [
+   2030,
+   1.2
+  ]
+ ],
+ "POP": [
+  [
+   1900,
+   30000
+  ],
+  [
+   1910,
+   26000
+  ],
+  [
+   1915,
+   22000
+  ],
+  [
+   1920,
+   16000
+  ],
+  [
+   1930,
+   14000
+  ],
+  [
+   1945,
+   13000
+  ],
+  [
+   1950,
+   11000
+  ],
+  [
+   1960,
+   11000
+  ],
+  [
+   1970,
+   13000
+  ],
+  [
+   1980,
+   17000
+  ],
+  [
+   1990,
+   17000
+  ],
+  [
+   2000,
+   15500
+  ],
+  [
+   2010,
+   16000
+  ],
+  [
+   2020,
+   17500
+  ]
+ ],
+ "MAGS": [
+  [
+   "La Gazette du Chauffeur",
+   1900,
+   1945,
+   "tech"
+  ],
+  [
+   "Mécanique & Locomotion",
+   1900,
+   1965,
+   "perf"
+  ],
+  [
+   "L'Écho des Routes",
+   1900,
+   1960,
+   "famille"
+  ],
+  [
+   "Le Volant Français",
+   1920,
+   2100,
+   "famille"
+  ],
+  [
+   "Route Libre",
+   1950,
+   2100,
+   "perf"
+  ],
+  [
+   "L'Essai Auto",
+   1960,
+   2100,
+   "tech"
+  ],
+  [
+   "Moteur Mag",
+   1975,
+   2100,
+   "perf"
+  ],
+  [
+   "Auto Critique",
+   1990,
+   2100,
+   "famille"
+  ],
+  [
+   "Chrono & Conso",
+   2005,
+   2100,
+   "tech"
+  ]
+ ],
+ "MAG_W": {
+  "perf": {
+   "P": 0.3,
+   "V": 0.2,
+   "hand": 0.2,
+   "rel": 0.1,
+   "prix": 0.2,
+   "style": 0.12
+  },
+  "famille": {
+   "comf": 0.2,
+   "pract": 0.15,
+   "eco": 0.15,
+   "saf": 0.15,
+   "rel": 0.15,
+   "prix": 0.2,
+   "style": 0.1
+  },
+  "tech": {
+   "rel": 0.2,
+   "P": 0.15,
+   "eco": 0.15,
+   "comf": 0.15,
+   "saf": 0.1,
+   "hand": 0.1,
+   "prix": 0.15,
+   "style": 0.08
+  }
+ },
+ "LAB": [
+  [
+   "Bureau des méthodes",
+   1
+  ],
+  [
+   "Laboratoire",
+   2
+  ],
+  [
+   "Centre de recherche",
+   3
+  ],
+  [
+   "Centre technique",
+   4
+  ]
+ ],
+ "HIST": [
+  [
+   1903,
+   "Les grandes courses",
+   "Paris-Madrid est arrêtée à Bordeaux après une série d'accidents. Les clients aisés veulent toujours plus de vitesse."
+  ],
+  [
+   1908,
+   "Une voiture pour tous",
+   "Aux États-Unis, un constructeur lance une voiture simple et robuste, bientôt fabriquée à la chaîne. Les prix vont chuter."
+  ],
+  [
+   1914,
+   "Guerre mondiale",
+   "Les usines sont réquisitionnées : le marché civil s'effondre jusqu'en 1918."
+  ],
+  [
+   1919,
+   "La paix revient",
+   "La demande repart : beaucoup de familles veulent leur première voiture."
+  ],
+  [
+   1929,
+   "Krach boursier",
+   "La crise économique frappe : ventes en forte baisse pendant plusieurs années."
+  ],
+  [
+   1934,
+   "Révolution technique",
+   "Traction avant et caisse autoporteuse arrivent dans les voitures de série."
+  ],
+  [
+   1939,
+   "Seconde Guerre mondiale",
+   "La production civile s'arrête presque totalement jusqu'en 1945."
+  ],
+  [
+   1946,
+   "Reconstruction",
+   "Le marché renaît : il faut des voitures simples, sobres et bon marché."
+  ],
+  [
+   1955,
+   "Les Trente Glorieuses",
+   "La voiture se démocratise : le marché grandit très vite."
+  ],
+  [
+   1973,
+   "Premier choc pétrolier",
+   "Le prix de l'essence s'envole : la consommation devient un critère décisif."
+  ],
+  [
+   1979,
+   "Second choc pétrolier",
+   "Nouvelle flambée du pétrole. Ceintures et structures déformables deviennent obligatoires."
+  ],
+  [
+   1990,
+   "L'électronique partout",
+   "Injection, ABS et calculateurs se généralisent. Une norme antipollution arrive en 1993."
+  ],
+  [
+   1993,
+   "Norme Euro 1",
+   "Toute voiture neuve doit avoir l'injection et un pot catalytique."
+  ],
+  [
+   2004,
+   "ABS obligatoire",
+   "Tous les modèles neufs doivent avoir l'ABS."
+  ],
+  [
+   2008,
+   "Crise financière",
+   "Les ventes reculent pendant deux ans ; la sobriété compte encore plus."
+  ],
+  [
+   2014,
+   "ESP obligatoire",
+   "Le contrôle de stabilité devient obligatoire sur les modèles neufs."
+  ],
+  [
+   2015,
+   "Scandale des moteurs diesel",
+   "Les tests truqués d'un grand groupe ternissent l'image du diesel."
+  ],
+  [
+   2020,
+   "Pandémie",
+   "Les usines s'arrêtent quelques semaines : marché en recul."
+  ]
+ ],
+ "DEFECTS": {
+  "Résistance du moteur": 1,
+  "Boîte et embrayage": 1,
+  "Lubrification": 0.7,
+  "Affolement des soupapes": 0.6,
+  "Cliquetis": 0.8,
+  "Vitesse de piston": 0.7,
+  "Vitesse des segments d'arête": 0.7,
+  "Tenue au couple": 0.8,
+  "Calculateur": 0.8,
+  "Injecteurs": 0.6,
+  "Auto-allumage": 1,
+  "Passages de roue": 0.4,
+  "Freinage": 0.5
+ },
+ "STY_ORDER": [
+  "hippo",
+  "classique",
+  "profile",
+  "ponton",
+  "ailerons",
+  "tendu",
+  "aero",
+  "bio",
+  "moderne"
+ ],
+ "STY_W": {
+  "Citadine": 0.8,
+  "Familiale": 0.8,
+  "Sportive": 1.1,
+  "Grand tourisme": 1.5,
+  "Tout-terrain": 0.5
+ },
+ "START": {
+  "1900": {
+   "cash": 600000,
+   "fac": 0,
+   "n": "Les pionniers",
+   "d": "Quelques artisans construisent des voitures pour une clientèle fortunée. Tout reste à inventer."
+  },
+  "1920": {
+   "cash": 2500000,
+   "fac": 1,
+   "n": "Les années folles",
+   "d": "La chaîne de montage existe, le marché s'ouvre aux classes moyennes."
+  },
+  "1950": {
+   "cash": 30000000,
+   "fac": 2,
+   "n": "L'après-guerre",
+   "d": "Reconstruction, puis les Trente Glorieuses : la voiture pour tous."
+  },
+  "1980": {
+   "cash": 300000000,
+   "fac": 3,
+   "n": "L'électronique",
+   "d": "Chocs pétroliers, injection, turbo et premières aides à la conduite."
+  },
+  "2000": {
+   "cash": 1200000000,
+   "fac": 3,
+   "n": "Le XXIe siècle",
+   "d": "Normes antipollution, sécurité, mondialisation."
+  }
+ },
+ "FIRST_CAR": {
+  "name": "Type A",
+  "config": "I4",
+  "bore": 80,
+  "stroke": 110,
+  "limiter": 1900,
+  "cr": 7,
+  "cam": 10,
+  "body": "roadster",
+  "seats": 2,
+  "gears": 4,
+  "first": 3.6,
+  "top": 1,
+  "final": 3.6,
+  "rim": 16,
+  "tireW": 145,
+  "profile": 80,
+  "stagger": 0,
+  "stiff": 30,
+  "gc": 200,
+  "brakeFd": 260,
+  "brakeRd": 260,
+  "trim": "basic",
+  "media": "none",
+  "wing": "none",
+  "gbxCap": 300,
+  "arbF": 20,
+  "arbR": 20,
+  "paint": "#2f3b2c"
+ }
+}

@@ -72,7 +72,7 @@ static func _construire(r: Reseau) -> void:
 					for d: Array in departs[v.noeud]:
 						# file de droite vers file de droite ; une route à une file accepte les deux files de l'autre
 						if a[1] == d[1] or (arrivees[u.noeud] as Array).size() != (departs[v.noeud] as Array).size():
-							_par_anneau(h, a[0], d[0], int(a[1]))
+							_par_anneau(h, a[0], d[0])
 
 
 static func _lier(a: int, raccord: int, b: int) -> void:
@@ -101,11 +101,12 @@ static func _virage(a: int, b: int, genre: String) -> void:
 
 
 ## Traversée d'un giratoire : entrée, arc dans le sens de la marche (angles décroissants), sortie.
-static func _par_anneau(h: Dictionary, a: int, b: int, rang: int) -> void:
+static func _par_anneau(h: Dictionary, a: int, b: int) -> void:
 	var c := Vector2(h.cx, h.cz)
 	var f := _bout(a)
 	var d := _debut(b)
-	var r: float = float(h.rr) + (-2.6 if rang == 0 else 2.6)
+	# une seule file sur l'anneau : sortir de la file intérieure couperait la route à celle de l'extérieur
+	var r: float = float(h.rr) + 1.0
 	var a0 := (f[0] as Vector2 - c).angle() - 0.22
 	var a1 := (d[0] as Vector2 - c).angle() + 0.22
 	var tour := fposmod(a0 - a1, TAU)
