@@ -99,6 +99,74 @@ func conduire(gaz: float) -> bool:
 	return true
 
 
+# ── atelier ──
+
+## Ordres vus ici, réserve, mains, expérience, et ce qui est écrit sur le disque.
+func atelier() -> Dictionary:
+	var a := jeu.atelier
+	var l := {}
+	for o: Dictionary in a.ordres:
+		var v := a.voiture_de(o)
+		var p := a.pont_de(v)
+		l[o.id] = {"etat": o.etat, "capot": o.st.capot, "av": o.st.av, "rem": o.rem.keys(), "done": o.done.keys(), "x": v.position.x if v else 0.0, "z": v.position.z if v else 0.0,
+			"client": a._scene[o.id].client != null, "pont": p.hauteur if p and p.voiture == v else 0.0, "verrou": v.verrouillee if v else false,
+			"gestes": a.familles_de(o).map(func(g: GestesTravail) -> Dictionary: return g.ecrire())}
+	return {"ordres": l, "mains": a.inventaire.objets.map(func(it: Dictionary) -> String: return it.k + ":" + it.id), "xp": a.xp, "rep": a.reputation,
+		"zone": a.zone_travail(), "stock": a.stock._lieu(a.zone_travail()).p, "argent": Partie.argent, "minute": Partie.minute, "jour": Partie.jour,
+		"disque": Sauvegarde.lire_fichier(Sauvegarde.fichier), "attente": Partie.attente_hote, "invite": Partie.invite,
+		"usure_active": jeu.get_node("MaVoiture").is_processing(), "depannage_actif": jeu.get_node("Depannage").is_processing()}
+
+
+## Une action de l'atelier, comme si l'invité pressait le bouton du panneau.
+func agir(f: String, cible: String, arg: String) -> Variant:
+	var a := jeu.atelier
+	var o := a.ordre_par_id(cible)
+	match f:
+		"accepter": a.accepter(o)
+		"rendre": return a.rendre(o)
+		"capot": return a.basculer_capot(o)
+		"pont": return a.basculer_pont(o)
+		"roues": return a.basculer_roues(o, arg)
+		"demonter": return a.demonter(o, arg)
+		"monter": return a.monter(o, arg)
+		"prendre": return a.prendre_etagere(cible, arg)
+		"besoins": return a.prendre_besoins(cible)
+		"depenser": return Partie.depenser(1.0)
+		"xp": a.xp[arg] = 900.0
+		"outil": a.inventaire.outils[arg] = 1
+	return true
+
+
+## Fait un point d'interaction (geste détaillé, commande de pont…) ; `phase` : fait, tenir, lacher.
+func point(nom: String, phase: String) -> bool:
+	for i: Interactif in jeu.interactions.liste:
+		if i.nom == nom:
+			match phase:
+				"fait": jeu.interactions.agir(i)
+				"tenir": jeu.interactions.agir_continu(i, 0.016)
+				"lacher": jeu.interactions.relacher(i)
+			return true
+	return false
+
+
+## Monte dans la voiture d'un client et la mène à 8 m/s jusqu'à cet endroit, puis en descend.
+func mener(id: String, x: float, z: float, cap: float) -> bool:
+	var v := jeu.atelier.voiture_de(jeu.atelier.ordre_par_id(id))
+	if v == null or v.verrouillee:
+		return false
+	jeu.monter(v)
+	var t := create_tween()
+	var de := Vector2(v.position.x, v.position.z)
+	var ry := v.physique.ry
+	t.tween_interval(0.5)
+	t.tween_method(func(k: float) -> void:
+		var q := de.lerp(Vector2(x, z), k)
+		v.placer(Vector3(q.x, 0.0, q.y), lerp_angle(ry, cap, k)), 0.0, 1.0, maxf(0.3, de.distance_to(Vector2(x, z)) / 8.0))
+	t.tween_interval(0.4)
+	t.tween_callback(func() -> void: jeu.descendre())
+	return true
+
+
 func ecrire_mot(texte: String) -> bool:
 	return _s().dire(texte)
 

@@ -33,7 +33,7 @@ func _ami(champs: Dictionary) -> void:
 	p.nom_ami = "Tom"
 	jeu.add_child(p)
 	p.choisir_voiture("clio4", "b02020")
-	var e := {"vo": false, "x": -55.0, "y": 0.12, "z": 8.2, "c": -1.2, "vx": -46.0, "vz": 1.9, "vc": PI * 0.5, "vu": 0.0, "vb": 0.0, "vg": 0.0, "vr": 0.0, "vh": -1.0, "kl": false}
+	var e := {"vo": false, "oc": "", "x": -55.0, "y": 0.12, "z": 8.2, "c": -1.2, "vx": -46.0, "vz": 1.9, "vc": PI * 0.5, "vu": 0.0, "vb": 0.0, "vg": 0.0, "vr": 0.0, "vh": -1.0, "kl": false}
 	e.merge(champs, true)
 	for i in 24:
 		e.t = i * 50
