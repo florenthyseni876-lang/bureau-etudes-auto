@@ -1465,7 +1465,7 @@ func prendre_en_charge(o: Dictionary, reprendre := false) -> String:
 		if reprendre:
 			mandataire.call("reclamer", o.id, "")
 		return ""
-	if qui != "" and not o.has("noir") and not o.has("staff") and (reprendre or str(o.get("resp", "")) == ""):
+	if qui != "" and not o.is_empty() and not o.has("noir") and not o.has("staff") and (reprendre or str(o.get("resp", "")) == ""):
 		o.resp = qui
 	return ""
 

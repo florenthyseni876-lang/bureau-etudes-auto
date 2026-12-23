@@ -155,6 +155,31 @@ func agir(f: String, cible: String, arg: String) -> Variant:
 	return true
 
 
+## Commandes de tuning vues ici, avec leurs gestes disponibles.
+func tuning() -> Dictionary:
+	var c := Tuning.de(jeu).clients
+	var l := {}
+	for o: Dictionary in c.commandes:
+		var v := c.voiture_de(o)
+		var points := jeu.interactions.liste.filter(func(i: Interactif) -> bool: return i.nom.begins_with(GestesTuning.PREFIXE + str(o.id) + ":") and i.est_visible())
+		l[o.id] = {"status": o.status, "step": o.step, "client": o.client, "mdl": v.modele_id, "x": v.position.x, "z": v.position.z, "cfg": o.cfg, "leve": not is_nan(v.hauteur_imposee),
+			"faits": GestesTuning.de(jeu).faits(o.id), "points": points.map(func(i: Interactif) -> String: return i.nom),
+			"prets": points.filter(func(i: Interactif) -> bool: return i.pourquoi_pas() == "").map(func(i: Interactif) -> String: return i.nom)}
+	return {"l": l, "argent": Partie.argent, "xp": jeu.atelier.xp, "equip": Tuning.de(jeu).etat.equip, "notes": Interface.notifications_visibles(), "attente": Partie.attente_hote}
+
+
+## Ouvre la fiche d'une commande de tuning et appuie sur ce bouton ; rend les boutons proposés.
+func poste_tuning(id: String, bouton: String) -> Array:
+	var c := Tuning.de(jeu).clients
+	var p := PanneauxClientsTuning.poste(c, c.par_id(id))
+	if p == null:
+		return []
+	var l := p.boutons().map(func(b: Button) -> String: return b.text)
+	if bouton == "" or not p.appuyer(bouton):
+		p.fermer()
+	return l
+
+
 ## Fait un point d'interaction (geste détaillé, commande de pont…) ; `phase` : fait, tenir, lacher.
 func point(nom: String, phase: String) -> bool:
 	for i: Interactif in jeu.interactions.liste:
