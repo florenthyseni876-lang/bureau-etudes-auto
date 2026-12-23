@@ -330,7 +330,10 @@ func _test_vue_rue() -> Array:
 	var o := ma.travail()
 	await _images(3)
 	var g := jeu.atelier.gestes_de(o) as GestesVidange
-	var manque := g.ou_trouver("Il vous faut un filtre neuf : prenez-le à l'étagère.")
+	var manque := MotsChandelles.dire("Il vous faut un filtre neuf : prenez-le à l'étagère.") + PanneauxAtelier.fiche(jeu.atelier)
+	for it: Interactif in jeu.interactions.liste:
+		if it.nom.begins_with("vidange:%s:" % o.id):
+			manque += " " + jeu.interactions.raison_dite(it)
 	await _lever_a_moi(o)
 	var j: Array[String] = []
 	var cote := Vector3(1, 0, 0)
@@ -360,7 +363,7 @@ func _test_vue_rue() -> Array:
 	vue.quitter()
 	await _images(3)
 	var sorti := not Interface.bloque_le_jeu() and jeu.camera.mode == "pieton"
-	return [pret and survol and coule and sorti and "coffre" in manque and not "étagère" in manque, "visé : %s ; survol exact %s ; l'huile coule %s ; retour à pied %s ; pièce manquante : « %s »" % [visee, survol, coule, sorti, manque]]
+	return [pret and survol and coule and sorti and "coffre" in manque and "Lever la voiture sur chandelles" in manque and not "étagère" in manque and not " pont" in manque, "visé : %s ; survol exact %s ; l'huile coule %s ; retour à pied %s ; pièce manquante : « %s »" % [visee, survol, coule, sorti, manque]]
 
 
 func _test_garage() -> Array:

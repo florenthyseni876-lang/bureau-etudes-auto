@@ -44,6 +44,7 @@ var _emploi := {}
 var _zone := "garage1"
 var _solo := {}                             ## notre propre partie, mise de côté
 var _ecrire_solo := false
+var _paie_a_ecrire := false                 ## une paie touchée n'est pas encore sur le disque
 var _avant := {}                            ## réglages de l'atelier à rétablir
 var _cibles := {}                           ## id → [x, z, cap] des voitures de clients qui bougent
 var _continu := ""
@@ -202,7 +203,7 @@ func _point(nom: String) -> Variant:
 				return "Trop tard : ce geste est déjà fait."
 			if not _pres_de(i.position(), i.portee + PORTEE):
 				return "Approchez-vous."
-			var r := i.pourquoi_pas()
+			var r := jeu.interactions.raison_dite(i)      # avec les mots du lieu : pont, ou chandelles dans la rue
 			return i if r == "" else r
 	return "Trop tard : ce geste est déjà fait."
 
@@ -255,7 +256,7 @@ func _action(m: Dictionary) -> String:
 		return ""
 	if not m.f in ACTIONS:
 		return "Demande inconnue."
-	var r := str(_a_sa_place(func() -> String: return _faire(m.f, m.o, m.a), a.ordre_par_id(m.o)))
+	var r := str(_a_sa_place(func() -> String: return a.mots(a.ordre_par_id(m.o), _faire(m.f, m.o, m.a)), a.ordre_par_id(m.o)))
 	if m.f == "rendre":
 		_verser()
 	return r
@@ -276,8 +277,12 @@ func _toucher(m: Dictionary) -> void:
 		Partie.argent += m.x
 		Partie.argent_change.emit(Partie.argent)
 		Interface.notifier("%s : +%s" % [m.motif, Partie.euros(m.x)], "bien")
+		_paie_a_ecrire = true
+	# pas de reçu tant que la partie n'est pas écrite (disque plein…) : l'hôte la renverra, et on réessaiera d'écrire
+	if _paie_a_ecrire:
 		if not _ecrire_notre_partie():
-			return                              # disque plein : pas de reçu, elle sera renvoyée à la prochaine rencontre
+			return
+		_paie_a_ecrire = false
 	session.envoyer("paie_recue", {"id": m.id})
 
 
@@ -295,7 +300,7 @@ func _notre_partie() -> Dictionary:
 
 
 func _ecrire_notre_partie() -> bool:
-	return not _ecrire_solo or Sauvegarde.ecrire_fichier(Sauvegarde.fichier, JSON.stringify(_notre_partie(), "\t"))
+	return _ecrire_solo and Sauvegarde.ecrire_fichier(Sauvegarde.fichier, JSON.stringify(_notre_partie(), "\t"))
 
 
 func _faire(f: String, cible: String, arg: String) -> String:
@@ -534,6 +539,7 @@ func fin_conduite_ami() -> void:
 
 func _mettre_de_cote() -> void:
 	_ecrire_solo = Sauvegarde.sauvegarder()
+	_paie_a_ecrire = not _ecrire_solo
 	_solo = {"partie": Sauvegarde.vers_dictionnaire(), "xp": a.xp.duplicate(), "outils": a.inventaire.outils.duplicate()}
 	if jeu.mode == "volant":
 		jeu.voiture_conduite.placer(jeu.voiture_conduite.position, jeu.voiture_conduite.physique.ry)

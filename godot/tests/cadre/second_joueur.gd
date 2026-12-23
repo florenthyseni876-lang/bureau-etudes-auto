@@ -196,6 +196,12 @@ func essayer(id: String, x: float, z: float, cap: float, metres: float) -> bool:
 	return true
 
 
+## Disque plein ou protégé : plus rien ne s'écrit (dossier absent) ; faux : tout remarche.
+func disque_plein(oui: bool) -> bool:
+	Sauvegarde.fichier = "user://dossier_absent/partie.json" if oui else "user://tests_second_joueur.json"
+	return true
+
+
 func ecrire_mot(texte: String) -> bool:
 	return _s().dire(texte)
 
