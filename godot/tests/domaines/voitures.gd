@@ -27,6 +27,10 @@ const REFERENCES_WEB := {
 }
 
 
+## Modèles sans champ `doors` au catalogue (5 par défaut) qui n'ont en vrai qu'une porte par côté.
+const SANS_PORTE_ARRIERE := ["p911", "twingo2"]
+
+
 func tests() -> Array:
 	return [
 		["Construction des 66 modèles", _test_construction],
@@ -42,6 +46,7 @@ func tests() -> Array:
 		["Nez et poupe fermés : aucun trou dans l'axe (66 modèles)", _test_bouts_fermes],
 		["Habitacle détaillé : rien ne perce les vitres ni la tôle (66 modèles)", _test_habitacle_dedans],
 		["Habitacle détaillé : peu d'appels de rendu vu de l'extérieur", _test_appels_habitacle],
+		["Portes : poignées, découpes et bas de caisse (66 modèles)", _test_portes],
 	]
 
 
@@ -451,3 +456,46 @@ func _test_habitacle_dedans() -> Array:
 	defauts.sort()
 	defauts.reverse()
 	return [defauts.is_empty(), "66 modèles ; perçants (> 4 mm) : %d ; %s" % [defauts.size(), ", ".join(defauts.slice(0, 12).map(func(d: Array) -> String: return d[1]))]]
+
+
+## Chaque porte est entière et chaque poignée est du bon côté : près du bord arrière, sauf la porte coulissante (à l'avant) ;
+## rien ne chevauche un passage de roue ; le bas de caisse va d'un passage de roue à l'autre.
+func _test_portes() -> Array:
+	var fautes: Array[String] = []
+	var deux := 0
+	for id: String in _modeles():
+		var S: FormeCaisse = FabriqueVoitures.modele(id).S
+		var r := S.reperes
+		var av := S.afz - S.arch_r(S.tF.rt)
+		var ar := S.arz + S.arch_r(S.tR.rt)
+		var y_poignee := S.hb - 0.09
+		var arriere := FlancsVoiture.a_portes_arriere(S)
+		if int(S.car.get("doors", 5)) == 5 and not arriere and not id in SANS_PORTE_ARRIERE:
+			fautes.append("%s : cinq portes sans porte arrière" % id)
+		if float(r.dz0) > av:
+			fautes.append("%s : porte avant dans l'aile" % id)
+		if float(r.d_rear) < ar and not arriere:
+			fautes.append("%s : porte dans le passage de roue arrière" % id)
+		if float(r.poignees[0]) - float(r.d_rear) > 0.2 or float(r.poignees[0]) <= float(r.d_rear):
+			fautes.append("%s : poignée avant" % id)
+		if arriere:
+			deux += 1
+			var fin := FlancsVoiture.bord_porte_arriere(S, y_poignee)
+			var milieu := (float(r.d_rear) + fin) / 2.0
+			var z: float = r.poignees[1]
+			if (z < milieu) == FlancsVoiture.porte_coulissante(S):
+				fautes.append("%s : poignée arrière du mauvais côté" % id)
+			if float(r.d_rear) - fin < 0.6:
+				fautes.append("%s : porte arrière de %.2f m" % [id, float(r.d_rear) - fin])
+			for k in 25:
+				var y := lerpf(r.sill, r.door_top, k / 24.0)
+				var bord := FlancsVoiture.bord_porte_arriere(S, y)
+				if Vector2(bord - S.arz, (y - float(S.tR.rt)) / 0.97).length() < S.arch_r(S.tR.rt) + 0.03:
+					fautes.append("%s : porte arrière dans le passage de roue" % id)
+					break
+			if Vector2(z - 0.1 - S.arz, y_poignee - float(S.tR.rt)).length() < S.arch_r(S.tR.rt) + 0.03:
+				fautes.append("%s : poignée arrière sur le passage de roue" % id)
+		var bas: Vector2 = r.bas_de_caisse
+		if absf(bas.x - av) > 0.05 or absf(bas.y - ar) > 0.05:
+			fautes.append("%s : bas de caisse incomplet" % id)
+	return [fautes.is_empty(), "%d modèles à portes arrière ; %s" % [deux, "aucune faute" if fautes.is_empty() else ", ".join(fautes)]]

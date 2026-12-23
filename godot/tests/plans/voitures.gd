@@ -18,6 +18,7 @@ func plans() -> Dictionary:
 		"voitures_planche": [11.0 * 60, _plan_planche],
 		"voitures_planche_66": [11.0 * 60, _plan_planche_66],
 		"voitures_citadines": [11.0 * 60, _plan_citadines],
+		"voitures_profils": [11.0 * 60, _plan_profils],
 		"voitures_peinture": [15.0 * 60, _plan_peinture],
 		"voitures_habitacles": [11.0 * 60, _plan_habitacles],
 		"voitures_vitrine": [16.5 * 60, _plan_vitrine],
@@ -299,8 +300,16 @@ func _plan_appels() -> void:
 
 ## Petites voitures de profil, à la même longueur d'image : planche voitures_citadines_studio.png (ordre de CITADINES).
 func _plan_citadines() -> void:
+	await _planche_de_profils((load("res://tests/domaines/voitures.gd") as GDScript).get_script_constant_map().CITADINES, "voitures_citadines_studio")
+
+
+## Les 66 modèles de profil : portes, poignées, bas de caisse.
+func _plan_profils() -> void:
+	await _planche_de_profils(Catalogues.voitures().map(func(v: Dictionary) -> String: return str(v.id)), "voitures_profils_studio")
+
+
+func _planche_de_profils(ids: Array, fichier: String) -> void:
 	_preparer_studio()
-	var ids: Array = (load("res://tests/domaines/voitures.gd") as GDScript).get_script_constant_map().CITADINES
 	var lw := 424
 	var lh := 200
 	var planche := Image.create(lw * 3, lh * ceili(ids.size() / 3.0), false, Image.FORMAT_RGB8)
@@ -316,7 +325,7 @@ func _plan_citadines() -> void:
 		img.resize(lw, 239, Image.INTERPOLATE_LANCZOS)
 		planche.blit_rect(img, Rect2i(0, 20, lw, lh), Vector2i((n % 3) * lw, (n / 3) * lh))
 		c.queue_free()
-	planche.save_png(ProjectSettings.globalize_path("res://captures/voitures_citadines_studio.png"))
+	planche.save_png(ProjectSettings.globalize_path("res://captures/%s.png" % fichier))
 	_poser(ids[0], Vector3.ZERO, 0.0)
 	await _attendre(3)
 
