@@ -6,7 +6,7 @@
 
 - **Nom du studio**, pour les crédits (`scripts/plateforme/panneaux_plateforme.gd`) et la page du magasin.
 - **Vraies marques** : le jeu cite des constructeurs et des modèles réels, et des enseignes de concessions portent leur nom. Pour
-  un jeu vendu, faire vérifier ce point, ou passer à des noms inventés.
+  un jeu vendu, faire vérifier ce point, ou passer à des noms inventés. Liste complète et façon de tout remplacer par un seul fichier : `MARQUES.md`.
 - **Usage d'IA** : Steam demande de le déclarer dans le questionnaire de contenu.
 
 ## Quand l'identifiant d'application existe
