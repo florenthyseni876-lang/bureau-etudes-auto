@@ -129,7 +129,8 @@ function ecrire(nom, source, donnees) {
         jantes: pur(MWTUNE.WHEELS), couleurs: pur(MWTUNE.COLORS), equipements: pur(MWTUNE.EQUIP), modeles: pur(MWTUNE.TPLS) },
       logements: Object.fromEntries(Object.entries(MWL.lay).filter(([k]) => MWL.IDS.indexOf(k) < 5).map(([k, L]) => [k, pur(L)])),
       bureau: Object.fromEntries(('CFG VTR BANKFIRE VT FS TIMING BLOCK LINER SUMP VALVE SPRING INTAKE FNEED NT STAGE TURBO BEAR SCT GEARSETS OIL FUEL EXH BODY POS DRV CHAS PANEL GMAT GTEETH GSYNC CLUTCH GTYPE_K STYLE BUMPER LIGHTS MIRROR CAMF VANG_SM GBX SUSP TYRE BRK TRIM MEDIA PASS STEER PAINTS ENG_BASE ENGINES DEF PRESETS FAILS DMG '
-        + 'DOMS TECHS TECH LOCK YEAR_LOCK ERA_BASE ERA_FB ERA_CAP GEAR_Y ERA MARKET SHOCK NCOMP REF ECO_IMP SAF_IMP PROD_EXP DEVF BASECOST SEGS FIT FAC REGS FX FX2 FX3 POP MAGS MAG_W LAB HIST DEFECTS STY_ORDER STY_W START FIRST_CAR ENG_KEYS').split(' ')
+        + 'DOMS TECHS TECH LOCK YEAR_LOCK ERA_BASE ERA_FB ERA_CAP GEAR_Y ERA MARKET SHOCK NCOMP REF ECO_IMP SAF_IMP PROD_EXP DEVF BASECOST SEGS FIT FAC REGS FX FX2 FX3 POP MAGS MAG_W LAB HIST DEFECTS STY_ORDER STY_W START FIRST_CAR ENG_KEYS '
+        + 'RIV_POS RIVALS RIV_NOMS RIV_GEN ROMAN MK_CH MK_NET MK_NETW MK_SALONS COMP_TYPES COMP_TPL COMP_PREPS COMP_MOIS COMP_PAIX COMP_BRANDS COMP_NOMS COMP_PRENOMS COMP_COLS COMP_SHARE COMP_WHY CTABS STEPS STEP_CHK STEP_BLOCK STEP_HELP ART UI STY_SHAPE').split(' ')
         .map((n) => [n, pur((0, eval)(n))])),
       immobilier: { biens: MWI.CAT.map((p) => { const i = p.kind === 'logement' ? MWL.info(p.id) : null; return Object.assign(pur(p), i ? { surface: i.surface, nb_pieces: i.pieces } : {}); }) },
     };
@@ -146,7 +147,7 @@ function ecrire(nom, source, donnees) {
   ecrire('tuning', 'js/58-meca-tuning.js (MWTUNE)', d.tuning);
   ecrire('immobilier', 'js/52-meca-immo.js (MWI.CAT, biens des régions de js/45r* compris ; surface et nombre de pièces : js/52a MWL.info)', d.immobilier);
   ecrire('logements', 'js/52a-meca-logements.js (MWL.lay : plans des intérieurs, en mètres, porte en x = 0, z = 0)', d.logements);
-  ecrire('bureau_etudes', 'js/01-donnees.js, js/14-resistance.js, js/20-epoques.js, js/21-carriere.js, js/27-mes-moteurs.js (tables du bureau d\'études, mêmes noms)', d.bureau);
+  ecrire('bureau_etudes', 'js/01-donnees.js, js/14-resistance.js, js/20-epoques.js, js/21-carriere.js, js/22-carriere-ui.js, js/27-mes-moteurs.js, js/29-concurrents.js, js/30-competition.js, js/31-marketing.js (tables du bureau d\'études, mêmes noms)', d.bureau);
   ecrire('performances_web', 'js/40p-meca-physique.js et js/40m (MWPHYS.performances(MWPHYS.specModele(id)) : recette de la conduite)', { performances: d.performances });
   ecrire('boites', 'js/07c-boites.js (MWBOX.specOf : famille, nom, code, huile)', { boites: d.boites });
   ecrire('emplois', 'js/42-meca-carriere.js (EMP, COMPS, DIPL, GRADES, PROMO, ING_REQ, OWN, FOUND, BANK, LOAN_STEPS)', {

@@ -22,6 +22,7 @@ var immo: Immobilier   ## logements, garages, usines, voitures garées (js/52), 
 var logis: Logements   ## intérieurs des logements (js/52a)
 var usines: Usines     ## intérieurs des usines (js/52u)
 var gestion: Gestion   ## registre, rentabilité, tableau de bord (js/65), état dans c.pat.gest
+var marque: EntrepriseBE   ## sa marque de voitures (js/21, lot 13), état dans c.marque ; vide tant qu'elle n'est pas fondée
 var noir: Noir         ## travail au noir dans la cour du studio (js/43), état dans c.noir
 
 
@@ -43,6 +44,7 @@ func _init() -> void:
 	c.noir = noir.n
 	arnaque = Arnaque.new(self)
 	c.arn = arnaque.s
+	marque = EntrepriseBE.new()
 	immo = Immobilier.new(self)
 	logis = Logements.new()
 	logis.carriere = self
@@ -147,6 +149,64 @@ func conditions_fondation(capital: float) -> Array:
 	return [{"ok": net >= capital, "t": "Apport personnel d'au moins %s (hors prêts à rembourser)" % Partie.euros(capital), "now": "vous : " + Partie.euros(net)},
 		{"ok": reputation() >= float(f.rep), "t": "Réputation : %d" % int(f.rep), "now": "vous : %d" % int(ReglesAtelier.rond(reputation()))},
 		{"ok": poste, "t": "Ingénieur confirmé, ou propriétaire de garage avec moteur niveau %d" % int(f.niv.moteur), "now": "vous : " + str(employeur().nom)}]
+
+
+## Apport des investisseurs, proportionnel à la réputation et au grade (js/42 investors).
+func investisseurs() -> float:
+	var k := 0.0
+	if c.emp == "ing":
+		k = [1.0, 1.0, 1.5, 2.2][clampi(int(c.get("grade", 0)), 0, 3)]
+	elif not garages_possedes().is_empty():
+		k = 0.8
+	var base := float((ReglesCarriere.donnees().fondation as Dictionary).investBase)
+	return ReglesAtelier.rond(base * clampf(reputation(), 0.0, 100.0) * k / 1e5) * 1e5
+
+
+func peut_fonder(capital: float) -> bool:
+	return marque.G.is_empty() and conditions_fondation(capital).all(func(x: Dictionary) -> bool: return x.ok)
+
+
+## Fonde la marque (js/42 foundBrand, js/52 found) dans l'usine achetée `usine`, ou sur le terrain industriel (""). L'épargne, les
+## investisseurs et les dettes passent à l'entreprise ; l'usine devient son siège. Renvoie faux si les conditions manquent.
+func fonder_marque(nom: String, usine := "") -> bool:
+	var f: Dictionary = ReglesCarriere.donnees().fondation
+	var i := Usines.info(usine) if usine != "" else {}
+	if (usine != "" and not immo.a(usine)) or not peut_fonder(float(i.capital if usine != "" else f.capital)):
+		return false
+	nom = nom.strip_edges().left(30)
+	if nom == "":
+		nom = str(immo.s.get("brand", "")) if str(immo.s.get("brand", "")) != "" else "Automobiles Nouvelles"
+	var perso := Partie.argent
+	var dettes := du()
+	var apport := investisseurs()
+	var fac := int(i.fac if usine != "" else f.fac)
+	if usine != "":
+		(immo.s.owned as Dictionary).erase(usine)
+		immo.s.brand = ""
+		immo.maj_monde()
+	Partie.prelever(perso, "Apport au capital de " + nom)
+	c.loans = []
+	c.emp = "fondateur"
+	c.founded = nom
+	c.foundedIn = {"id": usine, "usine": str(i.nom) if usine != "" else "le terrain industriel", "fac": fac, "apport": perso, "investisseurs": apport, "day": jour()}
+	marque.fonder({"co": nom, "y": mini(int(Time.get_date_dict_from_system().year), 2030), "cash": perso + apport, "debt": dettes, "fac": fac, "rep": ReglesAtelier.rond(30.0 + clampf(reputation(), 0.0, 100.0) * 0.2)})
+	Partie.emettre("carriere:emploi", {"id": "fondateur"})
+	Partie.emettre("carriere:marque", {"nom": nom, "usine": usine})
+	return true
+
+
+## Cette usine est-elle le siège de la marque ?
+func siege(id: String) -> bool:
+	return not marque.G.is_empty() and c.get("foundedIn") is Dictionary and str(c.foundedIn.get("id", "")) == id
+
+
+## Oublie une marque en faillite.
+func clore_marque() -> void:
+	marque = EntrepriseBE.new()
+	c.founded = null
+	c.foundedIn = null
+	if c.emp == "fondateur":
+		demissionner()
 
 
 ## Reprendre le fonds du Garage du Coin (js/42 counterCoin, buy) : mécanicien, conditions, prix + réserve en poche.
@@ -663,12 +723,18 @@ func _rentrer(id: String) -> void:
 
 
 func ecrire() -> Dictionary:
-	return c.duplicate(true)
+	var d := c.duplicate(true)
+	d.marque = marque.ecrire()
+	return d
 
 
 func lire(d: Dictionary) -> void:
 	c = etat_neuf()
 	c.merge(d.duplicate(true), true)
+	marque = EntrepriseBE.new()
+	if c.get("marque") is Dictionary:
+		marque.lire(c.marque)
+	c.erase("marque")
 	if c.coin == null:
 		c.coin = c.emp == "patron"
 	var st := {"jobs": 0, "paid": 0, "vid": 0, "earn": 0.0}
