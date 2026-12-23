@@ -7,6 +7,7 @@ func tests() -> Array:
 		["Au clavier : le geste nomme l'outil, une pression à la servante, le geste se fait, l'outil est dans les mains", _test_clavier],
 		["Chaque travail : les outils proposés suffisent à tous ses gestes", _test_suffisants],
 		["Panne : pas d'outils tant que la cause est inconnue, puis ceux de la réparation", _test_panne],
+		["Fiche de travail : toujours entière dans l'écran, un seul rappel des outils", _test_fiche],
 		["Réglages du guide : outils toujours sur soi, gestes coupés puis rallumés", _test_reglages],
 		["Mains : tous les outils, quatre appels de dessin au plus, cachées au volant et dans les panneaux", _test_mains],
 		["Sauvegarde : outils et réglages retrouvés ; servante jamais dans un mur", _test_sauvegarde],
@@ -119,6 +120,27 @@ func _test_panne() -> Array:
 	return [avant.is_empty() and tous and ensuite.size() >= 4 and out.chariot.visible, "avant : %s ; cause %s trouvée : %s" % [avant, o.symp.c, ", ".join(ensuite)]]
 
 
+func _test_fiche() -> Array:
+	var o := await _ordre("plaq_av")
+	await _images(30)
+	var fiche := PanneauxAtelier.fiche(jeu.atelier)
+	var une_fois := fiche.count("servante") == 1 and "Étape suivante" in fiche
+	var bas := []
+	var fenetre := get_window()
+	var taille := fenetre.size
+	fenetre.size = Vector2i(1280, 720)
+	await get_tree().process_frame
+	var longue := fiche + "\n[color=#7fe08a]✓[/color] [color=#9aa0a8]Étape déjà faite, plutôt longue à lire[/color]".repeat(12)
+	for texte: String in [fiche, longue, fiche]:
+		jeu.hud.regler_fiche(texte)
+		await get_tree().process_frame
+		var r := jeu.hud.panneau_fiche.get_global_rect()
+		bas.append(roundi(r.end.y))
+	var haut := roundi(jeu.hud.panneau_fiche.get_viewport_rect().size.y)
+	fenetre.size = taille
+	return [not o.is_empty() and une_fois and bas.max() <= haut and bas[2] == bas[0], "bas de la fiche %s pour un écran de %d ; outils rappelés une fois %s" % [bas, haut, une_fois]]
+
+
 func _test_reglages() -> Array:
 	var o := await _ordre("plaq_av")
 	var out := _outils()
@@ -194,15 +216,21 @@ func _test_sauvegarde() -> Array:
 func _test_etape_suivante() -> Array:
 	var dit: Array[String] = []
 	var ok := true
-	for tpl: String in ["plaq_av", "frein_av", "plaq_ar", "vidange", "filtres", "batterie", "bougies", "cr_acc", "pneus", "amort"]:
+	var achat := ""
+	var jete := false
+	for cas: String in ["plaq_av", "frein_av", "plaq_ar", "vidange", "vidange sans filtre_huile", "vidange sans huile", "filtres", "batterie", "bougies", "cr_acc", "pneus", "amort"]:
+		var tpl := cas.get_slice(" sans ", 0)
 		var o := await _ordre(tpl)
 		var a := jeu.atelier
+		if cas != tpl:                       # une panne peut ne demander que l'huile, ou que le filtre
+			(o.ordre as Array).erase(cas.get_slice(" sans ", 1))
 		for id: String in o.ordre:
 			a.stock.ajouter("garage1", id)
 		if tpl == "amort":
 			var em: Dictionary = a.fournisseur_employeur.call()      # poste sans limite de niveau
 			em.niveauxAutorises = 5
 			a.fournisseur_employeur = func() -> Dictionary: return em
+			a.inventaire.outils.erase("cle_dyn")
 		var e := jeu.get_node("EtapeSuivante") as EtapeSuivante
 		var n := 0
 		var bloque := ""
@@ -217,6 +245,10 @@ func _test_etape_suivante() -> Array:
 				if k > 1 and e.cible != null and e.cible.pourquoi_pas() == "" and not (a.pont_de(a.voiture_de(o)) and a.pont_de(a.voiture_de(o)).en_mouvement()):
 					break
 			e._chercher()
+			if e.cible == null and tpl == "amort" and achat == "":      # outil à acheter : la fiche le dit, puis on l'achète
+				achat = e.phrase
+				a.inventaire.outils["cle_dyn"] = 1
+				continue
 			if e.cible == null:
 				break
 			var i := e.cible
@@ -230,6 +262,9 @@ func _test_etape_suivante() -> Array:
 			else:
 				if i.nom.ends_with("etagere"):
 					a.prendre_besoins("garage1")
+				elif i.nom.ends_with("etabli"):       # inventaire plein : on jette les pièces usagées
+					jete = true
+					a.inventaire.objets = a.inventaire.objets.filter(func(it: Dictionary) -> bool: return it.k == "neuve")
 				else:
 					jeu.interactions.agir(i)
 			if Interface.panneau_actif():
@@ -239,10 +274,10 @@ func _test_etape_suivante() -> Array:
 		var reste := a.manque(o)
 		var fait: bool = (o.ordre as Array).all(func(id: String) -> bool: return o.done.has(id))
 		ok = ok and fait
-		dit.append("%s : %d gestes suivis, %s%s" % [tpl, n, "travail fini" if fait else "PAS fini (dernier : « %s »)" % bloque, "" if reste == "" else ", reste « %s »" % reste])
+		dit.append("%s : %d gestes suivis, %s%s" % [cas, n, "travail fini" if fait else "PAS fini (dernier : « %s »)" % bloque, "" if reste == "" else ", reste « %s »" % reste])
 		a._vider()
 		await _images(3)
-	return [ok, " ; ".join(dit)]
+	return [ok and jete and "clé dynamométrique (en vente" in achat, "%s ; outil à acheter : « %s » ; inventaire vidé en route : %s" % [" ; ".join(dit), achat, jete]]
 
 
 func _test_etape_reglage() -> Array:
