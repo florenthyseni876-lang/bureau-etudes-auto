@@ -18,11 +18,14 @@ const TRANCHE_MS := 4.0        ## budget de construction par image (ms)
 const PAS_TRANCHE := 36.0      ## longueur de chaussée construite d'un trait (multiple de 4 et de 9 : poteaux, pointillés)
 const MORCEAU := 260.0         ## longueur des morceaux de route (js/45ra : TILE)
 
+signal _reprise                 ## une fois par image, et une dernière fois à la fermeture
+
 static var instance: Regions
 
 var reseau: Reseau
 var unites: Array[Dictionary] = []
 var regions: Array[Dictionary] = []
+var _horizon: MeshInstance3D
 var rotors: Array = []           ## pièces qui tournent sur leur axe z : [Node3D, rad/s] (éoliennes, moulin)
 var sols: Array = []             ## surfaces en relief des régions : [Rect2, hauteur (m)]
 var tranche_max_ms := 0.0
@@ -31,10 +34,12 @@ var _en_cours: Dictionary = {}
 var _debut_tranche := 0
 var _budget_ms := TRANCHE_MS
 var _minuterie := 0.0
+var _ferme := false
 
 
 func _ready() -> void:
 	instance = self
+	get_tree().process_frame.connect(_reprendre)
 	reseau = Reseau.principal()
 	regions.append({"id": "centre", "nom": "Centre-ville", "court": "Centre-ville", "boite": Rect2(-310, -310, 620, 620), "limite": 50})
 	_unites_routes()
@@ -43,12 +48,21 @@ func _ready() -> void:
 	RegionValcombe.enregistrer(self)
 	RegionMontagne.enregistrer(self)
 	EquipementsAutoroute.enregistrer(self)
+	Campagne.enregistrer(self)
+	_horizon = Campagne.horizon()
+	add_child(_horizon)
 	_mer_lointaine()
 	_portes()
 
 
+## Quitter ou « nouvelle partie » pendant une construction : elle est réveillée une dernière fois, tant que ses nœuds
+## existent encore, et sort. Aucune coroutine ne reste suspendue après la partie.
 func _exit_tree() -> void:
+	_ferme = true
+	get_tree().process_frame.disconnect(_reprendre)
 	RegionMontagne.arreter()
+	_file.clear()
+	_reprise.emit()
 	if instance == self:
 		instance = null
 
@@ -102,11 +116,13 @@ func _construire_morceau(u: Dictionary, e: Dictionary, s0: float, s1: float) -> 
 	while s < s1:
 		var fin := s + PAS_TRANCHE if s1 - s > PAS_TRANCHE * 1.5 else s1
 		m.surface(e, s, fin)
-		await tranche()
+		if not await tranche():
+			return
 		s = fin
 	if s0 == 0.0 and float(e.surface_a) > 0.0:
 		m.raccord_ville(e)
-	await tranche()
+	if not await tranche():
+		return
 	var dec := DecorRegion.new(r, hash(u.id))
 	if e.classe == "autoroute":
 		# portiques et panneaux 160 m avant chaque échangeur, dans les deux sens (js/45ra : signsOf)
@@ -118,11 +134,19 @@ func _construire_morceau(u: Dictionary, e: Dictionary, s0: float, s1: float) -> 
 			dec.panneau_autoroute(e, 160.0, true)
 		dec.candelabres_autoroute(e, s0, s1)
 	# arbres le long de la route, hors chaussée et hors ville
-	await tranche()
+	if not await tranche():
+		return
 	dec.arbres_bord(e, s0, s1, reseau)
-	await tranche()
+	if not await tranche():
+		return
+	await Campagne.abords(e, s0, s1, m, dec, r, self)
+	if Regions.ferme():
+		return
+	if not await tranche():
+		return
 	m.terminer(r, VUE)
-	await tranche()
+	if not await tranche():
+		return
 	await dec.terminer()
 
 
@@ -130,30 +154,60 @@ func _construire_echangeur(u: Dictionary, h: Dictionary) -> void:
 	var r: Node3D = u.racine
 	var m := RouteMaillage.new()
 	m.giratoire(h)
-	await tranche()
+	if not await tranche():
+		return
 	m.giratoire_marques(h)
-	await tranche()
+	if not await tranche():
+		return
 	m.giratoire_ilot(h)
-	await tranche()
+	if not await tranche():
+		return
 	var dec := DecorRegion.new(r, hash(u.id))
-	dec.ilot(h)
+	Campagne.rond_point(h, dec)
 	dec.lampadaires_giratoire(h)
-	await tranche()
+	if not await tranche():
+		return
 	m.terminer(r, VUE)
-	await tranche()
+	if not await tranche():
+		return
 	await dec.terminer()
 
 
 # ═══════════ Chargement progressif ═══════════
 
-## À appeler dans les constructeurs entre deux morceaux de travail : rend la main à l'image suivante si le budget de la
-## tranche est dépassé.
-func tranche() -> void:
+## À appeler dans les constructeurs entre deux morceaux de travail : rend la main jusqu'à l'image suivante si le budget de
+## la tranche est dépassé. Faux si la partie se ferme : le constructeur doit alors sortir tout de suite.
+##
+## Règle : une construction n'attend jamais autre chose que `tranche()`, `image_suivante()` ou une autre construction, et
+## après chaque attente elle vérifie qu'elle peut continuer (`if not await regions.tranche(): return`, ou
+## `if Regions.ferme(): return` après un appel). Sinon elle reprendrait sur une scène libérée.
+func tranche() -> bool:
+	if _ferme:
+		return false
 	var ms := (Time.get_ticks_usec() - _debut_tranche) / 1000.0
 	if ms > _budget_ms:
 		tranche_max_ms = maxf(tranche_max_ms, ms)
-		await get_tree().process_frame
+		await _reprise
 		_debut_tranche = Time.get_ticks_usec()
+	return not _ferme
+
+
+## Attend l'image suivante, quel que soit le budget ; faux si la partie se ferme.
+func image_suivante() -> bool:
+	if _ferme:
+		return false
+	await _reprise
+	_debut_tranche = Time.get_ticks_usec()
+	return not _ferme
+
+
+## La partie se ferme (ou il n'y en a pas) : les constructions en cours abandonnent.
+static func ferme() -> bool:
+	return instance == null or instance._ferme
+
+
+func _reprendre() -> void:
+	_reprise.emit()
 
 
 func _distance(u: Dictionary, p: Vector2) -> float:
@@ -175,6 +229,7 @@ func _process(delta: float) -> void:
 	# hors de la ville, on voit plus loin (montagnes, mer) : le brouillard cache la coupure
 	if cam is CameraJeu:
 		cam.far = VUE_VILLE if maxf(absf(p.x), absf(p.y)) < 330.0 else VUE_CAMPAGNE
+	_suivre_horizon(cam)
 	_regler_garages(cam.global_position)
 	for r: Array in rotors:
 		(r[0] as Node3D).rotation.z += float(r[1]) * delta
@@ -204,6 +259,8 @@ func _lancer(u: Dictionary) -> void:
 	add_child(r)
 	u.racine = r
 	await (u.construire as Callable).call(u)
+	if _ferme:
+		return
 	u.etat = "pret"
 	_en_cours = {}
 
@@ -216,7 +273,8 @@ func preparer_autour(x: float, z: float, sync: bool = false) -> void:
 	var budget := _budget_ms
 	_budget_ms = INF
 	while not _en_cours.is_empty():
-		await get_tree().process_frame
+		if not await image_suivante():
+			return
 	while not _file.is_empty():
 		var u: Dictionary = _file.pop_front()
 		_lancer(u)
@@ -277,6 +335,18 @@ func _mer_lointaine() -> void:
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+
+
+## Les collines suivent la caméra, juste avant sa limite de vue, à la couleur du brouillard ; invisibles en ville.
+func _suivre_horizon(cam: Camera3D) -> void:
+	_horizon.visible = cam.far > 700.0
+	if not _horizon.visible:
+		return
+	var r := cam.far * 0.93
+	_horizon.global_position = Vector3(cam.global_position.x, minf(0.0, cam.global_position.y - 2.0), cam.global_position.z)
+	_horizon.scale = Vector3(r, r, r)
+	var env := (get_parent() as Jeu).ciel.environnement
+	(_horizon.material_override as ShaderMaterial).set_shader_parameter("teinte", env.fog_light_color.lerp(Color(0.435, 0.5, 0.565), 0.25 * (1.0 - Partie.nuit)) * lerpf(1.0, 0.35, Partie.nuit))
 
 
 ## Garages des régions : lumière du jour et ombres (ceux de la ville sont réglés par Ville).

@@ -11,6 +11,7 @@ var _en_maj := false
 var _attente := -1.0
 var _voiture: DessinVoitureBE
 var _courbes: GrapheBE
+var _vue3d: Vue3dBE
 var _cles: Label
 var _avis: Label
 var _precedent: Button
@@ -61,6 +62,9 @@ func _cote() -> void:
 	_voiture = DessinVoitureBE.new()
 	_voiture.custom_minimum_size = Vector2(380, 190)
 	d.add_child(_voiture)
+	_vue3d = Vue3dBE.new()
+	_vue3d.custom_minimum_size = Vector2(380, 240)
+	d.add_child(_vue3d)
 	_courbes = GrapheBE.courbes([], "tr/min", 210.0)
 	d.add_child(_courbes)
 	_cles = Label.new()
@@ -91,6 +95,7 @@ func choisir_onglet(i: int) -> void:
 func _valider() -> void:
 	var i := onglet_courant()
 	if i >= pages.size() - 1:
+		_lancer()
 		return
 	var p := ConceptionBE.problemes(e, _id())
 	if not (p.bloque as Array).is_empty():
@@ -150,8 +155,11 @@ func _etat() -> void:
 	_lbl_sous_titre.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl_sous_titre.visible = true
 	_courbes.visible = id == "moteur"
-	_voiture.visible = id != "moteur"
-	_voiture.moteur_visible = id == "carrosserie" or id == "transmission"
+	_voiture.visible = id == "transmission"      # profil avec le moteur et sa place ; ailleurs, la voiture en 3D
+	_voiture.moteur_visible = true
+	_vue3d.visible = id != "moteur" and id != "transmission"
+	if _vue3d.visible:
+		_vue3d.montrer(e.S)
 	_voiture.montrer(e.S, E, C)
 	if id == "moteur":
 		_courbes.montrer_courbes([{"nom": "Couple", "unite": "Nm", "couleur": Color(0.45, 0.78, 1.0), "points": E.courbe.map(func(x: Dictionary) -> Array: return [x.rpm, maxf(0.0, x.tq)])},
@@ -174,9 +182,18 @@ func _etat() -> void:
 	_avis.add_theme_color_override("font_color", ROUGE if not bl.is_empty() else (ORANGE if not at.is_empty() else VERT))
 	var i := onglet_courant()
 	_precedent.disabled = i == 0
-	_suivant.visible = i < pages.size() - 1
+	if id == "vente":
+		_suivant.text = "Lancer le développement"
+		_suivant.disabled = not _lancable()
+		return
 	_suivant.disabled = not bl.is_empty()
 	_suivant.text = "Valider quand même →" if not at.is_empty() and bl.is_empty() and _accepte != id else "Valider : %s →" % str(OutilsBE.table("STEPS")[i][1]).to_lower()
+
+
+## La voiture peut-elle être lancée : moteur logé, homologuée, étude payable ?
+func _lancable() -> bool:
+	var met := e.mesurer(e.moteur, e.vehicule)
+	return bool(met.fit) and EntrepriseBE.interdiction(met, float(e.G.y), true).is_empty() and e.peut_payer(e.cout_etude(met, e.date())) and not e.G.over
 
 
 # ═══════════ Réglages d'une étape ═══════════
@@ -184,13 +201,15 @@ func _etat() -> void:
 func _etape(o: Container, id: String) -> void:
 	_maj.clear()
 	for g: Dictionary in OutilsBE.table("UI")[id]:
-		titre_section(o, g.t if g.t != "Mes moteurs et moteurs tout prêts" else "Moteurs tout prêts")
+		titre_section(o, g.t)
 		var nom := str(g.t)
 		if ConceptionBE.note(nom, e) != "":
 			var l := note(o, "")
 			_maj.append(func() -> void: l.text = ConceptionBE.note(nom, e))
 		for it: Dictionary in g.items:
 			match str(it.type):
+				"myeng":
+					_mes_moteurs(o)
 				"range":
 					_curseur(o, it)
 				"seg":
@@ -371,6 +390,54 @@ func _moteurs(o: Container) -> void:
 			_recalculer())
 
 
+## Moteurs enregistrés (js/27) : garder celui-ci, en remonter ou en supprimer un, et l'essayer au banc.
+func _mes_moteurs(o: Container) -> void:
+	boutons_ligne(o, [["Essayer ce moteur au banc", func() -> void: EcranBanc.ouvrir(car)]])
+	var l := MesMoteursBE.liste(e)
+	var t := _tete(o, "Mes moteurs", "")
+	(t[2] as Label).text = "%d enregistré%s" % [l.size(), "s" if l.size() > 1 else ""] if not l.is_empty() else ""
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	t[0].add_child(h)
+	var nom := LineEdit.new()
+	nom.max_length = 40
+	nom.placeholder_text = "Nom du moteur"
+	nom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(nom)
+	h.add_child(_bouton("Enregistrer ce moteur", func() -> void:
+		var m := MesMoteursBE.enregistrer(e, nom.text if nom.text.strip_edges() != "" else str(e.S.name))
+		Interface.notifier("Moteur enregistré : %s." % m.name, "bien")
+		_refaire()))
+	if l.is_empty():
+		note(t[0], "Enregistrez ce moteur pour le réutiliser dans d'autres voitures.", GRIS)
+		return
+	var ob := OptionButton.new()
+	ob.fit_to_longest_item = false
+	ob.custom_minimum_size.y = 38.0
+	for m: Dictionary in l:
+		ob.add_item("%s · %s%s" % [m.name, m.sum, "" if MesMoteursBE.accessible(e, m) else " (trop moderne)"])
+		ob.set_item_disabled(ob.item_count - 1, not MesMoteursBE.accessible(e, m))
+	t[0].add_child(ob)
+	boutons_ligne(t[0], [["Monter ce moteur", func() -> void:
+		var m: Dictionary = l[ob.selected]
+		if ob.is_item_disabled(ob.selected):
+			return
+		MesMoteursBE.monter(e, m)
+		_accepte = ""
+		_prix = 0.0
+		Interface.notifier("%s est monté dans ce projet." % m.name, "bien")
+		_tout()], ["Supprimer ce moteur", func() -> void:
+		var m: Dictionary = l[ob.selected]
+		confirmer("Supprimer le moteur « %s » ?" % m.name, "Supprimer", func() -> void:
+			MesMoteursBE.supprimer(e, m.name)
+			_refaire())]])
+
+
+func _refaire() -> void:
+	rafraichir()
+	_tout()
+
+
 func _carrosseries(o: Container) -> void:
 	var fl := HFlowContainer.new()
 	fl.add_theme_constant_override("h_separation", 8)
@@ -504,7 +571,7 @@ func _vente(o: Container) -> void:
 		pb.append("Trésorerie insuffisante : l'étude et l'outillage coûtent %s." % e.argent(dc))
 	for x: String in pb:
 		note(o, "• " + x, ORANGE)
-	carte_boutons(o, "Lancer le développement", "Étude et outillage : %s · sortie dans %d trimestres." % [e.argent(dc), EntrepriseBE.duree_etude(y)], [], [["Lancer le développement", _lancer, bool(met.fit) and ban.is_empty() and e.peut_payer(dc) and not e.G.over]], VERT)
+	note(o, "Étude et outillage : %s · sortie dans %d trimestres." % [e.argent(dc), EntrepriseBE.duree_etude(y)], Color.WHITE)
 
 
 func _lancer() -> void:

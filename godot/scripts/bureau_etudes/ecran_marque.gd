@@ -641,6 +641,8 @@ func journal(m: Dictionary) -> void:
 	var pr: Dictionary = m.press
 	var mt: Dictionary = m.met
 	var p := EcranBE.new()
+	p.car = car
+	p.e = e
 	p._construire("%s %d · essai exclusif" % [EntrepriseBE.TRIMESTRES[int(pr.q)], int(pr.y)], 1100.0, 680.0)
 	var main: Dictionary = pr.list[0]
 	var note_ := float(main.note)

@@ -289,7 +289,7 @@ func _separer() -> void:
 		presence.partir()
 	presence = null
 	ami = ""
-	if jeu.is_inside_tree() and jeu.menu.ouvert:
+	if jeu.is_inside_tree() and (jeu.menu.ouvert or Interface.pause_demandee()):
 		get_tree().paused = true
 
 

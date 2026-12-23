@@ -41,9 +41,9 @@ const SILHOUETTES := {
 	# Fiat 500 : bulle ronde, capot court et haut, toit qui culmine tôt puis plonge en arrondi
 	"fiat500": {"hn": 0.59, "uc": 0.27, "hb": 0.68, "uf": 0.435, "vf": 0.955, "crete": 0.52, "ur": 0.79, "vr": 0.925, "ub": 0.985, "hd": 0.66, "rb": 0.6, "custode": 0.16},
 	# C1 : museau très court, pare-brise avancé, toit plat jusqu'au hayon vertical, vitre arrière remontante
-	"c1": {"hn": 0.52, "uc": 0.215, "hb": 0.65, "uf": 0.395, "vf": 0.965, "crete": 0.62, "ur": 0.89, "vr": 0.965, "ub": 0.975, "hd": 0.71, "rb": 0.5, "custode": 0.15, "ceinture_montante": 0.075},
+	"c1": {"hn": 0.52, "uc": 0.215, "hb": 0.65, "uf": 0.395, "vf": 0.965, "crete": 0.62, "ur": 0.89, "vr": 0.965, "ub": 0.975, "hd": 0.71, "rb": 0.5, "custode": 0.15, "ceinture_montante": 0.075, "pill": [0.51]},
 	# Spring : petit baroudeur, capot haut et plat, ceinture haute, toit droit
-	"spring": {"hn": 0.645, "uc": 0.27, "hb": 0.705, "uf": 0.43, "vf": 0.975, "crete": 0.58, "ur": 0.885, "vr": 0.965, "ub": 0.965, "hd": 0.72, "rb": 0.56, "custode": 0.21},
+	"spring": {"hn": 0.645, "uc": 0.27, "hb": 0.705, "uf": 0.43, "vf": 0.975, "crete": 0.58, "ur": 0.885, "vr": 0.965, "ub": 0.965, "hd": 0.72, "rb": 0.56, "custode": 0.21, "pill": [0.51]},
 	# Twingo II : monocorps, capot dans le prolongement du pare-brise
 	"twingo2": {"hn": 0.5, "uc": 0.2, "hb": 0.655, "uf": 0.41, "vf": 0.975, "crete": 0.6, "ur": 0.85, "vr": 0.95, "ub": 0.985, "hd": 0.66, "rb": 0.66, "custode": 0.12},
 	# Yaris III : cabine avancée, ceinture en coin, arrière court et haut

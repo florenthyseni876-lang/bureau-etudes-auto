@@ -183,9 +183,17 @@ func _test_presence() -> Array:
 	r.menu = not get_tree().paused and Interface.bloque_le_jeu()
 	jeu.menu.fermer()
 	r.menu_ferme = not Interface.bloque_le_jeu()
+	# une fenêtre qui met le jeu en pause (Bureau d'études) : pas à deux, mais dès que l'autre s'en va
+	var fenetre := Panneau.creer("Essai")
+	fenetre.pause_jeu = true
+	Interface.ouvrir(fenetre)
+	r.fenetre = not get_tree().paused
 	# l'invité s'en va proprement : chacun retrouve son jeu, l'hôte garde sa partie ouverte
 	await b.dire("quitter_a_deux")
 	r.parti = await _jusqua(func() -> bool: return s.etat == "attente") and "Tom a quitté" in s.message and not Partie.a_deux
+	r.pause_reprise = get_tree().paused
+	fenetre.fermer()
+	r.pause_finie = not get_tree().paused
 	await _images(3)
 	r.nettoye = s.presence == null and jeu.voitures.size() == n_voitures and not jeu.has_node("PresenceAmi")
 	r.seul = not (await b.attendre(func(d: Dictionary) -> bool: return d.etat == "seul" and not d.a_deux and not d.has("vu"))).is_empty()

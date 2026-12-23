@@ -32,7 +32,7 @@ const ECHANGEURS := {
 
 static var _principal: Reseau
 
-var noeuds := {}                 ## id → {id, x, z, genre ("carrefour", "bout", "branche"), degage, troncons: Array}
+var noeuds := {}                 ## id → {id, x, z, genre ("carrefour", "bout", "branche"), degage, troncons: [identifiants]}
 var troncons: Array[Dictionary] = []
 var giratoires: Array[Dictionary] = []
 var _par_id := {}
@@ -86,8 +86,9 @@ func troncon(id: String, a: String, b: String, o: Dictionary = {}) -> Dictionary
 		z1 = maxf(z1, q.y)
 	var m: float = float(c.demi) + 3.0
 	t.boite = Rect2(x0 - m, z0 - m, x1 - x0 + 2 * m, z1 - z0 + 2 * m)
-	(A.troncons as Array).append(t)
-	(B.troncons as Array).append(t)
+	# les nœuds ne gardent que les identifiants : nœud et tronçon ne se contiennent pas l'un l'autre
+	(A.troncons as Array).append(id)
+	(B.troncons as Array).append(id)
 	troncons.append(t)
 	_par_id[id] = t
 	return t
@@ -141,7 +142,7 @@ func _autoroute() -> void:
 func _finir() -> void:
 	for id: String in noeuds:
 		var n: Dictionary = noeuds[id]
-		var t: Array = n.troncons
+		var t: Array = (n.troncons as Array).map(func(i: String) -> Dictionary: return _par_id[i])
 		if n.genre == "carrefour" and t.size() == 2:
 			for e: Dictionary in t:
 				if e.a == n:

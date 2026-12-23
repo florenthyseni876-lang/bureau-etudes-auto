@@ -7,7 +7,9 @@ func tests() -> Array:
 		["Modèle moteur : moteurs connus et conceptions au hasard = web", _test_moteurs],
 		["Modèle véhicule : masses, aérodynamique, départ arrêté, vitesse, freins, tenue, consommation, coûts, contrôles = web", _test_vehicules],
 		["Entreprise : 7 parties complètes, trimestre par trimestre (marché, presse, rivaux, marketing, courses) = web", _test_entreprise],
+		["Banc d'essai : températures, huile, pannes, accélération à fond et casse de 40 moteurs = web", _test_banc],
 		["Marque jouée dans le jeu : fondation dans l'usine, conception en sept étapes, lancement, ventes, course, sauvegarde", _test_marque],
+		["Vingt ans d'entreprise, retour en ville sans perte, sauvegarde et chargement par le fichier de partie", _test_vingt_ans],
 	]
 
 
@@ -230,6 +232,25 @@ func _test_entreprise() -> Array:
 			var d := _different(EpoquesBE.bornes(k, float(y)), ref.lim[y][k], "bornes %s %s" % [y, k])
 			if d != "":
 				ecarts.append(d)
+	# moteurs tout prêts accessibles et raisons des verrous, par époque
+	var techs: Array = OutilsBE.table("TECHS")
+	for x: Dictionary in ref.acces:
+		var has := {}
+		for t: Array in techs:
+			if float(t[3]) <= float(x.y) - float(x.recul):
+				has[t[0]] = true
+		var ep := {"y": float(x.y), "has": has}
+		var l := []
+		for g in (OutilsBE.table("ENGINES") as Array).size():
+			for i in (OutilsBE.table("ENGINES")[g][1] as Array).size():
+				var s: Dictionary = (OutilsBE.table("ENG_BASE") as Dictionary).duplicate()
+				s.merge(OutilsBE.table("ENGINES")[g][1][i][1], true)
+				if EpoquesBE.accessible(s, ep):
+					l.append(g * 100 + i)
+		var raisons := [["config", "V8"], ["fuelSys", "di"], ["gearbox", "dct"], ["abs", true], ["style", "bio"]].map(func(q: Array) -> String: return EpoquesBE.raison(q[0], q[1], ep))
+		var d := _different([l, raisons], [x.moteurs, x.raisons], "accès %d" % int(x.y))
+		if d != "":
+			ecarts.append(d)
 	for y: String in ref.cal:
 		var cal := {"ev": CompetitionBE.calendrier(int(y)).map(func(x: Dictionary) -> Array: return [x.key, x.q, x.date, x.n, x.track]), "pil": CompetitionBE.pilotes(int(y))}
 		var d := _different(cal, ref.cal[y], "calendrier " + y)
@@ -285,6 +306,30 @@ func _test_marque() -> Array:
 	await _images(12)
 	if absf(float(e.S.bore) - 86.0) > 0.01 or e.moteur.peakP == p0:
 		err.append("alésage %s, puissance inchangée" % e.S.bore)
+	# banc d'essai et moteurs enregistrés, depuis l'étape Moteur
+	c.appuyer("Essayer ce moteur au banc")
+	await _images(3)
+	var bb := _p() as EcranBanc
+	if bb == null:
+		return [false, "banc d'essai absent"]
+	bb.appuyer("Accélération à fond")
+	await _images(90)
+	var monte: bool = bb.banc.rpm > bb.banc.E.idle * 1.5
+	bb.appuyer("Pompe à eau HS")
+	await _images(2)
+	if not monte or not bb.banc.en_panne("coolant") or not bb._pannes.text.contains("Pompe à eau"):
+		err.append("banc : %d tr/min, pannes %s" % [bb.banc.rpm, bb.banc.pannes])
+	bb.fermer()
+	await _images(2)
+	c.appuyer("Enregistrer ce moteur")
+	await _images(1)
+	var pe := e.moteur.peakP
+	c._change("bore", 70.0)
+	var change := e.moteur.peakP != pe
+	c.appuyer("Monter ce moteur")
+	await _images(1)
+	if not change or absf(e.moteur.peakP - pe) > 0.001 or MesMoteursBE.liste(e).size() != 1:
+		err.append("moteur remonté : %s ch au lieu de %s" % [e.moteur.peakP, pe])
 	c._change("fuelSys", "mpi")
 	c._change("cat", "gpf")
 	var etapes := 0
@@ -352,6 +397,12 @@ func _test_marque() -> Array:
 	var passe := float(e.G.qt) != qt
 	# sauvegarde en JSON puis relecture
 	var d: Dictionary = JSON.parse_string(JSON.stringify(car.ecrire(), "", false, true))
+	var cache: bool = not jeu.hud.visible and jeu.get_tree().paused
+	if not _p().appuyer("Retour en ville"):   # après un passage par la conception, le journal et les courses
+		err.append("bouton Retour en ville")
+	await _images(3)
+	if not cache or not jeu.hud.visible or jeu.get_tree().paused or Interface.bloque_le_jeu():
+		err.append("ville : cachée %s, revenue %s, pause %s" % [cache, jeu.hud.visible, jeu.get_tree().paused])
 	Interface.fermer_tout()
 	qt = float(e.G.qt)
 	await _images(20)
@@ -367,3 +418,107 @@ func _test_marque() -> Array:
 	Interface.fermer_tout()
 	Partie.temps_fige = false
 	return [err.is_empty() and relu and siege, "%s, %s ch, %s vendues en 3 ans, caisse %s ; fenêtres %s ; relue %s, siège %s ; erreurs : %s" % [m.name, OutilsBE.nombre(m.met.P), OutilsBE.nombre(m.sold), e.argent(e.G.cash), vues.keys(), relu, siege, " | ".join(err) if not err.is_empty() else "aucune"]]
+
+
+func _test_vingt_ans() -> Array:
+	var car: Carriere = jeu.get_meta("carriere")
+	var err: Array[String] = []
+	Interface.fermer_tout()
+	Partie.temps_fige = false
+	Partie.jour = 12
+	Partie.minute = 640.0
+	Partie.argent = 4321.0
+	car.clore_marque()
+	var e := car.marque
+	e.fonder({"co": "Marque du siècle", "y": 1950, "cash": 9e7, "debt": 0.0, "fac": 2, "rep": 45.0})
+	car.c.emp = "fondateur"
+	car.c.founded = "Marque du siècle"
+	car.c.foundedIn = {"id": "", "usine": "le terrain industriel", "fac": 2, "apport": 0.0, "investisseurs": 9e7}
+	e.graine = 33
+	# le siège s'ouvre, le temps de la ville s'arrête ; vingt ans passent, puis on rentre
+	var ecran := EcranMarque.ouvrir(car)
+	e.G.spd = 0.0
+	await _images(1)
+	var ville := [Partie.jour, Partie.minute, Partie.argent, jeu.mode]
+	var place: Vector3 = jeu.voiture.global_position
+	for i in 80:
+		_jouer(e, i)
+		e.trimestre()
+		(e.G.comp.show as Array).clear()
+		e.G.pendingNews = []
+		if e.G.over:
+			break
+	if e.G.over or int(e.G.y) != 1970 or (e.G.hist as Array).size() != 20:
+		err.append("année %s, faillite %s" % [e.G.y, e.G.over])
+	if not MarketingBE.decision(e).is_empty():
+		MarketingBE.decider(e, 0)
+	ecran.actualiser()
+	await _images(30)
+	if [Partie.jour, Partie.minute, Partie.argent, jeu.mode] != ville or not place.is_equal_approx(jeu.voiture.global_position):
+		err.append("la ville a bougé pendant ce temps : %s → %s" % [ville, [Partie.jour, Partie.minute, Partie.argent, jeu.mode]])
+	ecran.appuyer("Retour en ville")
+	await _images(3)
+	if Interface.bloque_le_jeu() or jeu.get_tree().paused or not jeu.hud.visible or Partie.argent != 4321.0:
+		err.append("retour en ville : panneau %s, pause %s" % [Interface.bloque_le_jeu(), jeu.get_tree().paused])
+	# vrai fichier de partie, puis une partie neuve, puis chargement
+	var fichier := "user://test_marque.json"
+	var avant: Dictionary = car.marque.ecrire()
+	var ecrit := Sauvegarde.sauvegarder(fichier)
+	var octets := FileAccess.get_file_as_bytes(fichier).size()
+	car.clore_marque()
+	var t0 := Time.get_ticks_usec()
+	var lu := Sauvegarde.charger(fichier)
+	var ms := (Time.get_ticks_usec() - t0) / 1000.0
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(fichier))
+	var d := _etat_different(car.marque.ecrire(), avant) if lu else "chargement refusé"
+	if not ecrit or d != "":
+		err.append("après chargement : %s" % d)
+	# la partie relue continue exactement comme l'autre
+	var g := car.marque
+	g.graine = 77
+	e.graine = 77
+	for i in 8:
+		g.trimestre()
+		e.trimestre()
+	d = _etat_different(g.ecrire(), e.ecrire())
+	if d != "":
+		err.append("deux ans plus tard : %s" % d)
+	Interface.fermer_tout()
+	car.clore_marque()
+	if jeu.get_tree().paused:
+		err.append("ville encore en pause")
+	return [err.is_empty(), "20 ans, %d modèles, caisse %s, %d actualités ; fichier %d Ko, chargement %.0f ms ; erreurs : %s" % [(avant.models as Array).size(), EntrepriseBE.montant(avant.cash, 1970), (avant.news as Array).size(), octets / 1024, ms, " | ".join(err).left(600) if not err.is_empty() else "aucune"]]
+
+
+func _test_banc() -> Array:
+	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/bureau_banc_references.json"))
+	var ecarts: Array[String] = []
+	var casses := 0
+	var t0 := Time.get_ticks_usec()
+	for i in (ref.cas as Array).size():
+		var c: Dictionary = ref.cas[i]
+		var b := BancBE.new(OutilsBE.conception(c.S))
+		var releves := []
+		var rouler := func(n: int, dt: float, tous: int) -> void:
+			for k in n:
+				b.avancer(dt)
+				if k % tous == 0:
+					var x := b.etat
+					releves.append({"rpm": b.rpm, "load": b.charge, "tq": x.tq, "pw": x.pw, "pr": x.pr, "lh": x.lh, "bsfc": x.bsfc, "pOil": x.pOil, "duty": x.duty, "T": b.T.duplicate(), "dmg": b.dmg.duplicate(), "casse": b.casse.get("k", "")})
+		b.regler(c.r, c.l)
+		rouler.call(200, 0.05, 50)
+		for f: String in c.f:
+			b.provoquer(f, true)
+		var noms := (c.f as Array).map(func(f: String) -> Array: return [BancBE.nom_panne(f, b.E), BancBE.texte_panne(f, b.E), b.en_panne(f)])
+		var d := _different([noms, b.E.peakP], [c.noms, c.peakP], "pannes")
+		rouler.call(200, 0.05, 50)
+		b.tout_reparer()
+		b.accelerer()
+		rouler.call(400, 0.03, 25)
+		casses += 1 if not b.casse.is_empty() else 0
+		if d == "":
+			d = _different(releves, c.etapes, "relevé")
+		if d != "":
+			ecarts.append("moteur %d · %s" % [i, d.left(260)])
+	var ms := (Time.get_ticks_usec() - t0) / 1000.0
+	return [ecarts.is_empty(), "%d moteurs, %d casses, %.0f ms en tout ; %d écart(s) : %s" % [(ref.cas as Array).size(), casses, ms, ecarts.size(), " | ".join(ecarts.slice(0, 5)) if not ecarts.is_empty() else "aucun"]]

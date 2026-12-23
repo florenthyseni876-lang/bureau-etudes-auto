@@ -13,3 +13,9 @@ func brancher() -> void:
 	prechauffage = PrechauffageVoitures.new()
 	prechauffage.name = "Prechauffage"
 	add_child(prechauffage)
+
+
+## Le décor reflété par les peintures suit le jour et les garages.
+func _process(_delta: float) -> void:
+	if jeu and jeu.ciel:
+		MateriauxVoiture.regler_decor(1.0 - jeu.ciel.nuit, jeu.ciel.dedans)
