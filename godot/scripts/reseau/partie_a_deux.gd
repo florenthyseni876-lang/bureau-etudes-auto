@@ -37,6 +37,7 @@ var code := ""
 var ami := ""                       ## prénom de l'autre joueur, quand on est à deux
 var message := ""                   ## dernière erreur ou nouvelle, pour le panneau
 var presence: PresenceAmi           ## l'autre joueur dans le monde
+var atelier: AtelierADeux           ## les clients et les gestes, à deux
 var prenom := ""
 var _hote := false
 var _lien := 0                      ## correspondant accepté (hôte) ou hôte joint (invité)
@@ -282,6 +283,12 @@ func _reunir(nom_ami: String) -> void:
 	presence.jeu = jeu
 	presence.nom_ami = ami
 	jeu.add_child(presence)
+	atelier = AtelierADeux.new()
+	atelier.session = self
+	atelier.jeu = jeu
+	presence.atelier = atelier
+	jeu.add_child(atelier)
+	atelier.commencer()
 	Interface.notifier(("%s a rejoint votre partie." if _hote else "Vous avez rejoint la partie de %s.") % ami + " %s : lui écrire." % Reglages.nom_clavier("message"), "bien")
 	change.emit()
 
@@ -289,6 +296,9 @@ func _reunir(nom_ami: String) -> void:
 func _separer() -> void:
 	if not a_deux():
 		return
+	if is_instance_valid(atelier):
+		atelier.finir()
+	atelier = null
 	Partie.a_deux = false
 	if is_instance_valid(presence):
 		presence.partir()
@@ -302,6 +312,8 @@ func _message(m: Dictionary) -> void:
 	match m.m:
 		"pos":
 			presence.suivi.ajouter(m, _t)
+		"capacites", "geste", "tenir", "lacher", "action", "reponse", "note", "heure", "garage", "ordre", "ordres", "voitures":
+			atelier.message(m)
 		"voiture":
 			presence.choisir_voiture(m.id, m.couleur)
 		"mot":
@@ -345,18 +357,20 @@ func _process(_delta: float) -> void:
 		if _t_envoi <= 0.0:
 			_t_envoi = ENVOI if _t_envoi < -ENVOI else _t_envoi + ENVOI
 			_dire_ou_je_suis()
+		atelier.avancer(delta)
 
 
 func _dire_ou_je_suis() -> void:
 	var vo := jeu.mode == "volant" and jeu.voiture_conduite != null
 	var v := jeu.voiture_conduite if vo else jeu.voiture
-	var dite := [v.modele_id, v.couleur.to_html(false)]
+	var oc := atelier.ordre_conduit() if vo and v != jeu.voiture else ""
+	var dite := [jeu.voiture.modele_id, jeu.voiture.couleur.to_html(false)]
 	if dite != _voiture_dite:
 		_voiture_dite = dite
 		envoyer("voiture", {"id": dite[0], "couleur": dite[1]})
 	var p := v.physique
 	var pos := v.global_position if vo else jeu.pieton.global_position
-	envoyer("pos", {"t": int(_t * 1000.0), "vo": vo,
+	envoyer("pos", {"t": int(_t * 1000.0), "vo": vo, "oc": oc,
 		"x": snappedf(pos.x, 0.01), "y": snappedf(pos.y, 0.01), "z": snappedf(pos.z, 0.01),
 		"c": snappedf(wrapf(jeu.pieton.rotation.y - PI, -PI, PI), 0.01),
 		"vx": snappedf(v.global_position.x, 0.01), "vz": snappedf(v.global_position.z, 0.01), "vc": snappedf(wrapf(p.ry, -PI, PI), 0.001),

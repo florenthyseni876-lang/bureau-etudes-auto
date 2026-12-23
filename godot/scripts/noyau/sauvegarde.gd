@@ -20,6 +20,8 @@ const VERSION := 2
 ## Fichier utilisé par défaut (les tests le remplacent pour ne jamais toucher à la vraie sauvegarde du joueur).
 var fichier := FICHIER
 var trop_recente := false         ## la partie du disque vient d'une version plus récente : ne pas l'écraser
+var retenue := false              ## une sauvegarde demandée attend `relacher()` (état provisoire : geste fait pour l'autre joueur)
+var _attendue := false
 var _sections := {}               ## nom → [ecrire, lire]
 var _sections_inconnues := {}     ## sections lues mais sans domaine pour les relire (conservées)
 
@@ -104,7 +106,21 @@ func vers_dictionnaire() -> Dictionary:
 	return {"version": VERSION, "date": Time.get_datetime_string_from_system(false, true), "partie": Partie.vers_dictionnaire(), "sections": sections}
 
 
+## Fin d'un état provisoire : la sauvegarde demandée entre-temps est faite.
+func relacher() -> void:
+	retenue = false
+	if _attendue:
+		_attendue = false
+		sauvegarder()
+
+
 func sauvegarder(chemin: String = "") -> bool:
+	if Partie.invite:
+		Interface.notifier("Vous jouez chez l'autre joueur : votre propre partie est à l'abri, telle que vous l'avez laissée.", "info")
+		return false
+	if retenue and chemin == "":
+		_attendue = true
+		return true
 	var vise := chemin if chemin != "" else fichier
 	if trop_recente:
 		Interface.notifier("Partie non enregistrée : elle vient d'une version plus récente du jeu. Mettez le jeu à jour.", "attention")
@@ -118,6 +134,9 @@ func sauvegarder(chemin: String = "") -> bool:
 
 
 func charger(chemin: String = "") -> bool:
+	if Partie.invite:
+		Interface.notifier("Quittez d'abord la partie à deux.", "attention")
+		return false
 	var vise := chemin if chemin != "" else fichier
 	if not FileAccess.file_exists(vise) and not FileAccess.file_exists(vise + ".bak"):
 		Interface.notifier("Aucune sauvegarde.", "attention")

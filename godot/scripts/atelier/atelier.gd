@@ -69,6 +69,11 @@ var vol_de_stock: Callable
 var textes_carnet: Array[Callable] = []
 ## Accueil d'un garage où l'on ne travaille pas : renvoie vrai s'il a ouvert sa propre fenêtre (bien à vendre, js/52).
 var accueil_garage: Callable
+## Jeu à deux (AtelierADeux). Chez l'invité, `mandataire.call(action, ordre, argument)` envoie la demande à l'hôte, qui décide :
+## aucune action de ce fichier ne change alors quoi que ce soit ici. Chez l'hôte, `mains_ami` est ce que porte l'invité.
+var mandataire: Callable
+var joueurs := 1
+var mains_ami: InventaireAtelier
 var paie_noir: Callable   ## Callable(ordre, évaluation) → somme payée en liquide (js/43 payOf)
 
 var _gestes := {}                     ## ordre.id → Array de GestesTravail (une instance par famille)
@@ -695,14 +700,22 @@ func accepter(o: Dictionary = {}) -> void:
 		o = ordre_courant()
 	if o.is_empty():
 		return
+	if mandataire.is_valid():
+		mandataire.call("accepter", o.id, "")
+		return
+	confier(o)
+	jeu.bruitages.jouer("fait")
+	Partie.emettre("atelier:travail_accepte", {"client": o.client, "travail": o.nom, "ordre": o})
+	Interface.notifier("%s vous confie sa %s : %s. Montez-la sur le pont." % [o.client, nom_voiture(o), demande(o)], "info")
+
+
+## Le client a donné ses clés : gestes, portières, et il va attendre dans la cour.
+func confier(o: Dictionary) -> void:
 	o.etat = "travail"
 	var v := voiture_de(o)
 	if v:
 		v.verrouillee = false
 	_brancher_gestes(o)
-	jeu.bruitages.jouer("fait")
-	Partie.emettre("atelier:travail_accepte", {"client": o.client, "travail": o.nom, "ordre": o})
-	Interface.notifier("%s vous confie sa %s : %s. Montez-la sur le pont." % [o.client, nom_voiture(o), demande(o)], "info")
 	var cl: Personnage = _scene[o.id].client if _scene.has(o.id) else null
 	if cl:
 		var g := garage_de(o)
@@ -864,6 +877,9 @@ func rendre(o: Dictionary = {}) -> Dictionary:
 				break
 	if o.is_empty() or o.get("etat", "") != "travail":
 		return {}
+	if mandataire.is_valid():
+		mandataire.call("rendre", o.id, "")
+		return {}
 	if not o.has("noir") and au_comptoir.is_valid():
 		au_comptoir.call(o)   # le client relit la facture
 	var em := employeur()
@@ -1021,6 +1037,8 @@ func _process(delta: float) -> void:
 
 ## Une minute de jeu (js/41 onMinute, js/59 tick) : livraisons, patience des clients, arrivées.
 func _minute() -> void:
+	if mandataire.is_valid():
+		return                  # clients et livraisons : chez l'hôte
 	var h := int(Partie.minute / 60.0)
 	if h != _heure_marche:
 		if _heure_marche >= 0:
@@ -1061,14 +1079,14 @@ func _minute() -> void:
 	if not ouvert():
 		return
 	var g: GarageAtelier = garages.get(zone, garages["garage1"])
-	var max_ := ReglesAtelier.voitures_max(g.capacite, niveau_max())
+	var max_ := ReglesAtelier.voitures_max(g.capacite, niveau_max(), joueurs)
 	if not file.is_empty() and _en_cours(zone).size() < max_ and g.place_libre(jeu.voitures) >= 0:
 		var w: Dictionary = file.pop_front()
 		faire_venir_client(false, {"client": w.client}, zone)
 		return
 	if t_abs() < float(prochain.get(zone, 0.0)):
 		return
-	prochain[zone] = t_abs() + ReglesAtelier.intervalle_client(zone, Partie.minute, _rng, 1, float(reglages(zone).get("flux", 1.0)))
+	prochain[zone] = t_abs() + ReglesAtelier.intervalle_client(zone, Partie.minute, _rng, joueurs, float(reglages(zone).get("flux", 1.0)))
 	if _en_cours(zone).size() >= max_ or g.place_libre(jeu.voitures) < 0:
 		if file.size() < ReglesAtelier.FILE_MAX:
 			var noms: Array = Catalogues.donnees("travaux").get("noms_clients", ["Dupuis"])
@@ -1124,6 +1142,9 @@ func raison_geste(o: Dictionary, id: String) -> String:
 
 
 func basculer_capot(o: Dictionary) -> String:
+	if mandataire.is_valid():
+		mandataire.call("capot", o.id, "0" if int(o.st.capot) == 1 else "1")
+		return ""
 	if int(o.st.capot) == 1:
 		for id: String in o.rem:
 			if Catalogues.piece(id).zone == "capot":
@@ -1147,6 +1168,9 @@ func basculer_pont(o: Dictionary) -> String:
 	var p := pont_de(v)
 	if p == null:
 		return "Amenez d'abord la voiture sur un pont élévateur."
+	if mandataire.is_valid():
+		mandataire.call("pont", o.id, "0" if p.cible > 0.01 else "1")
+		return ""
 	if p.en_mouvement():
 		return "Attendez la fin du mouvement du pont."
 	if p.hauteur > 0.01:
@@ -1171,6 +1195,9 @@ func basculer_pont(o: Dictionary) -> String:
 
 
 func basculer_roues(o: Dictionary, ax: String) -> String:
+	if mandataire.is_valid():
+		mandataire.call("roues", o.id, ax + ("0" if int(o.st[ax]) == 1 else "1"))
+		return ""
 	if not leve(o):
 		return "Levez d'abord le pont."
 	if int(o.st[ax]) == 1:
@@ -1187,6 +1214,9 @@ func basculer_roues(o: Dictionary, ax: String) -> String:
 
 
 func inspecter(o: Dictionary, id: String) -> String:
+	if mandataire.is_valid():
+		mandataire.call("inspecter", o.id, id)
+		return ""
 	var a := acces(o, id)
 	if a != "":
 		return a
@@ -1202,6 +1232,9 @@ func inspecter(o: Dictionary, id: String) -> String:
 
 
 func demonter(o: Dictionary, id: String) -> String:
+	if mandataire.is_valid():
+		mandataire.call("demonter", o.id, id)
+		return ""
 	if o.done.has(id) or o.rem.has(id):
 		return "Pièce déjà démontée."
 	var r := raison_geste(o, id)
@@ -1218,6 +1251,9 @@ func demonter(o: Dictionary, id: String) -> String:
 
 
 func monter(o: Dictionary, id: String) -> String:
+	if mandataire.is_valid():
+		mandataire.call("monter", o.id, id)
+		return ""
 	if not o.rem.has(id):
 		return "Démontez d'abord l'ancienne pièce."
 	var r := raison_geste(o, id)
@@ -1249,6 +1285,9 @@ func monter(o: Dictionary, id: String) -> String:
 
 
 func remettre_ancienne(o: Dictionary, id: String) -> String:
+	if mandataire.is_valid():
+		mandataire.call("remettre", o.id, id)
+		return ""
 	if not o.rem.has(id):
 		return ""
 	var i := inventaire.trouver("usagee", id, str(o.id))
@@ -1264,6 +1303,9 @@ func remettre_ancienne(o: Dictionary, id: String) -> String:
 
 ## Valise de diagnostic (js/41 doValise, codesOf) : codes des pièces à capteur très usées et du coupable de la panne.
 func lire_valise(o: Dictionary) -> String:
+	if mandataire.is_valid():
+		mandataire.call("valise", o.id, "")
+		return ""
 	if not outil_ok("valise", o):
 		return "Il vous faut une valise de diagnostic (en vente chez Pièces Auto Express)."
 	if niveau("electricite") < 2:
@@ -1288,6 +1330,9 @@ func texte_inspection(o: Dictionary, id: String) -> String:
 
 ## Prend une pièce neuve à l'étagère du garage (js/41 etagere, take).
 func prendre_etagere(zone: String, id: String) -> String:
+	if mandataire.is_valid():
+		mandataire.call("prendre", zone, id)
+		return ""
 	if stock.qte(zone, id) <= 0:
 		return "%s : en rupture, à commander." % Catalogues.piece(id).nom
 	if inventaire.plein():
@@ -1325,6 +1370,9 @@ func besoins(zone: String) -> Array:
 
 ## Rapporte au stock les pièces neuves prises à l'étagère (js/41 putall) ; renvoie le nombre rangé.
 func rapporter_neuves(zone: String) -> int:
+	if mandataire.is_valid():
+		mandataire.call("rapporter", zone, "")
+		return inventaire.objets.filter(func(it: Dictionary) -> bool: return it.k == "neuve").size()
 	var n := 0
 	for i in range(inventaire.objets.size() - 1, -1, -1):
 		var it: Dictionary = inventaire.objets[i]
@@ -1338,6 +1386,8 @@ func rapporter_neuves(zone: String) -> int:
 
 ## Range au stock les pièces achetées au magasin (js/41 rangeachat, garage à son compte) : le garage rembourse leur prix.
 func ranger_achats(zone: String) -> Array:
+	if mandataire.is_valid():
+		return [0, 0.0]
 	var n := 0
 	var rembourse := 0.0
 	for i in range(inventaire.objets.size() - 1, -1, -1):
@@ -1354,6 +1404,9 @@ func ranger_achats(zone: String) -> Array:
 
 
 func prendre_besoins(zone: String) -> int:
+	if mandataire.is_valid():
+		mandataire.call("besoins", zone, "")
+		return (besoins(zone)[0] as Array).size()
 	var n := 0
 	for id: String in besoins(zone)[0]:
 		if prendre_etagere(zone, id) == "":
@@ -1363,6 +1416,8 @@ func prendre_besoins(zone: String) -> int:
 
 ## Achat au comptoir de Pièces Auto Express (js/41 shop) : la pièce va dans l'inventaire ; remboursée à la facture.
 func acheter_piece(id: String) -> String:
+	if mandataire.is_valid():
+		return "À deux, l'hôte s'en occupe."
 	var prix := float(Catalogues.piece(id).prix)
 	if inventaire.plein():
 		return "Inventaire plein."
@@ -1374,6 +1429,8 @@ func acheter_piece(id: String) -> String:
 
 
 func acheter_outil(k: String) -> String:
+	if mandataire.is_valid():
+		return "À deux, l'hôte s'en occupe."
 	var o: Dictionary = ReglesAtelier.outils_catalogue().get(k, {})
 	if o.is_empty() or inventaire.a_outil(k):
 		return "Vous l'avez déjà."
@@ -1386,6 +1443,8 @@ func acheter_outil(k: String) -> String:
 
 ## Vend une pièce usagée à la ferraille, ou la dépose au recyclage si elle ne vaut rien (js/41 shop, « sell »).
 func vendre_une_ferraille(i: int) -> String:
+	if mandataire.is_valid():
+		return "À deux, l'hôte s'en occupe."
 	if i < 0 or i >= inventaire.objets.size():
 		return ""
 	var it: Dictionary = inventaire.objets[i]
@@ -1402,6 +1461,8 @@ func vendre_une_ferraille(i: int) -> String:
 
 ## Vend à la ferraille toutes les pièces usagées qui ne sont pas à rendre à un client ; renvoie la somme.
 func vendre_ferraille() -> float:
+	if mandataire.is_valid():
+		return 0.0
 	var t := 0.0
 	for i in range(inventaire.objets.size() - 1, -1, -1):
 		var it: Dictionary = inventaire.objets[i]
@@ -1469,6 +1530,8 @@ func auto_manque(o: Dictionary) -> Array:
 ## Le mécanicien fait tout le travail de cette voiture (pièces prises au stock, commandées s'il en manque) ;
 ## si `rendre_aussi`, il la rend. Renvoie "" ou la raison de l'arrêt. Expérience divisée par deux.
 func travail_auto(o: Dictionary, rendre_aussi: bool = false) -> String:
+	if mandataire.is_valid():
+		return "À deux, l'hôte s'en occupe."
 	var manque_ := auto_manque(o)
 	if not manque_.is_empty():
 		return "Travail automatique pas encore débloqué : il faut le niveau %d en %s." % [NIVEAU_AUTO,
@@ -1569,7 +1632,18 @@ func ecrire() -> Dictionary:
 	return {"v": 2, "ordres": ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart").duplicate(true),
 		"file": file.duplicate(true), "seq": seq, "prochain": prochain.duplicate(), "stats": stats.duplicate(), "hist": hist.duplicate(true),
 		"xp": xp.duplicate(), "rep": reputation, "vidange_vue": vidange_vue, "inventaire": inventaire.ecrire(), "stock": stock.ecrire(), "occ": occasion.ecrire(),
-		"scene": scene, "gestes": gestes}
+		"scene": scene, "gestes": gestes, "mains_ami": mains_ami.ecrire().objets if mains_ami else []}
+
+
+## Pièces que portait l'autre joueur (il part, est coupé, ou la partie s'est arrêtée avec elles) : les neuves reviennent à leur
+## étagère, le reste dans l'inventaire ; rien ne se perd, même si la réserve est pleine.
+func reprendre_mains(objets: Array) -> void:
+	for it: Dictionary in objets:
+		if it.get("k") == "neuve" and it.get("src", "") == "etagere" and stock.ajouter(str(it.get("lieu", "garage1")), str(it.id)) == 1:
+			continue
+		inventaire.objets.append(it)
+	if not objets.is_empty():
+		inventaire.change.emit()
 
 
 func _vider() -> void:
@@ -1611,6 +1685,7 @@ func lire(d: Dictionary) -> void:
 	inventaire.lire(d.get("inventaire", {}))
 	stock.lire(d.get("stock", {}))
 	occasion.lire(d.get("occ"))
+	reprendre_mains((d.get("mains_ami", []) as Array).duplicate(true))
 	var scene: Dictionary = d.get("scene", {})
 	var gestes: Dictionary = d.get("gestes", {})
 	for o0: Dictionary in d.get("ordres", []):

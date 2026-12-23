@@ -20,6 +20,10 @@ static func _etoiles(n: int) -> String:
 
 ## Ferme ce panneau et rouvre la même fenêtre à jour (après une action).
 static func _rafraichir(p: Panneau, rouvrir: Callable) -> void:
+	if Partie.attente_hote:             # à deux, chez l'invité : la fenêtre attend la décision de l'hôte
+		await Partie.reponse_hote
+		if not is_instance_valid(p) or not p.is_inside_tree() or p.is_queued_for_deletion():
+			return
 	p.fermer()
 	rouvrir.call()
 
