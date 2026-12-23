@@ -63,6 +63,36 @@ func completer() -> void:
 		e.fournitures = _fournies()
 
 
+## Le bac du garage à prendre pour cette voiture-ci : une seule à la fois le propose (d'abord celle qui est levée), et pas les mains pleines.
+func _mon_tour() -> bool:
+	if e.bac != "range" or e.bac_vide:
+		return false
+	var premiere: GestesVidange = null
+	for o: Dictionary in atelier.ordres:
+		if o.zone != ordre.zone or atelier.a_ami(o) != atelier.a_ami(ordre):
+			continue
+		for g: GestesTravail in atelier.familles_de(o):
+			if not g is GestesVidange:
+				continue
+			var v := g as GestesVidange
+			if v.e.bac == "main":
+				return false
+			if v.e.bac == "range" and not v.e.bac_vide and (premiere == null or v.leve() and not premiere.leve()):
+				premiere = v
+	return premiere == self
+
+
+## Place de cette vidange parmi celles du garage : leurs bacs rangés s'empilent.
+func _rang() -> int:
+	var n := 0
+	for o: Dictionary in atelier.ordres:
+		if o == ordre:
+			break
+		if o.zone == ordre.zone and atelier.familles_de(o).any(func(g: GestesTravail) -> bool: return g is GestesVidange):
+			n += 1
+	return n
+
+
 func _reste(id: String) -> bool:
 	return demande(id) and not ordre.done.has(id)
 
@@ -418,10 +448,11 @@ func _interactions_fixes() -> void:
 	var g := atelier.garage_de(ordre)
 	var inter := atelier.jeu.interactions
 	if g.rangement_bac:
-		var i_prendre := Interactif.creer(_nom("bac_prendre"), g.rangement_bac, "Prendre le bac de vidange", func() -> void:
+		var i_prendre := Interactif.creer(_nom("bac_prendre"), g.rangement_bac, func() -> String:
+			return "Prendre le bac de vidange" + (" (%s)" % atelier.nom_voiture(ordre) if atelier.ordres.size() > 1 else ""), func() -> void:
 			e.bac = "main")
 		i_prendre.decalage = Vector3(0, 0.15, 0)
-		i_prendre.visible = func() -> bool: return _en_travail() and e.bac == "range" and not e.bac_vide
+		i_prendre.visible = func() -> bool: return _en_travail() and _mon_tour()
 		i_prendre.rayon = 0.35
 		inter.ajouter(i_prendre)
 	_sous_carter = Node3D.new()
@@ -532,7 +563,7 @@ func _visuels() -> void:
 		bac.rotation.y = voiture.physique.ry
 	elif e.bac == "range" and g.rangement_bac:
 		bac.visible = true
-		bac.global_position = g.rangement_bac.global_position
+		bac.global_position = g.rangement_bac.global_position + Vector3(0, 0.03 * _rang(), 0)
 		bac.rotation.y = 0.0
 	else:
 		bac.visible = false

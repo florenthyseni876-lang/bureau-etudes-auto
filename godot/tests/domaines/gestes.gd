@@ -28,6 +28,7 @@ func tests() -> Array:
 		["Panne trouvée, réparée aux gestes : plaquettes au métal et disques abîmés, roues déjà déposées pour chercher (208)", _test_panne_freins],
 		["Panne trouvée : vidange de l'huile seule, puis filtre seul abîmé par la panne", _test_panne_huile],
 		["Les 59 pannes : la cause et ses dégâts en chaîne ont tous leurs gestes, rien aux boutons", _test_pannes_toutes],
+		["Deux voitures à la fois : mêmes freins, mêmes vidanges, chacune ses gestes, ses pièces et son bac", _test_deux_voitures],
 		["Protection sous moteur : quatre vis, tôle, pont bloqué", _test_protection],
 		["Vue rapprochée : cadrage, menu, séries d'écrous, serrage en étoile, zones, retour", _test_vue],
 		["Vue rapprochée à la souris : clic droit, menu, geste, Échap", _test_vue_souris],
@@ -1014,3 +1015,66 @@ func _test_pannes_toutes() -> Array:
 		a._fin_client(o)
 		await _images(2)
 	return [ecarts.is_empty() and n > 59, "%d pannes, %d pièces à changer, toutes aux gestes ; écarts : %s" % [refs.size(), n, "aucun" if ecarts.is_empty() else "; ".join(ecarts.slice(0, 6))]]
+
+
+func _test_deux_voitures() -> Array:
+	var j: Array[String] = []
+	var a := jeu.atelier
+	(jeu.get_meta("carriere") as Carriere).embaucher("meca")
+	a.stats.rendues = 5
+	_expert([])
+	var ga: GarageAtelier = a.garages["garage1"]
+	var l: Array[Dictionary] = []
+	for i in 2:
+		var o := a.faire_venir_client(true, {"travaux": ["huile", "filtre_huile", "plaq_av"], "nom": "Essai", "mdl": ["p208", "golf7"][i], "rend": false})
+		a.accepter(o)
+		o.promis = 1e9
+		var p := ga.ponts[i]
+		a.voiture_de(o).placer(Vector3(p.global_position.x, 0, p.global_position.z), p.global_rotation.y)
+		l.append(o)
+	await _images(5)
+	var familles: bool = l.all(func(o: Dictionary) -> bool: return a.familles_de(o).size() == 2)
+	for id: String in ["huile", "filtre_huile", "plaq_av"]:
+		while a.stock.qte("garage1", id) < 2:
+			a.stock.ajouter("garage1", id, 1)
+	var b: Array = a.besoins("garage1")[0]
+	var comptes: bool = b.count("huile") == 2 and b.count("filtre_huile") == 2 and b.count("plaq_av") == 2
+	var prises := a.prendre_besoins("garage1")
+	await _images(3)
+	var gv := l.map(func(o: Dictionary) -> GestesVidange: return a.familles_de(o).filter(func(g: GestesTravail) -> bool: return g is GestesVidange)[0])
+	var fournies: bool = gv[0].e.fournitures and gv[1].e.fournitures and a.inventaire.nombre("neuve", "plaq_av") == 2 and a.besoins("garage1") == [[], []]
+	# les roues de la première déposées : rien ne bouge sur la seconde
+	var gf := l.map(func(o: Dictionary) -> GestesFreins: return a.familles_de(o).filter(func(g: GestesTravail) -> bool: return g is GestesFreins)[0])
+	for i in 2:
+		ga.ponts[i].regler_hauteur(PontElevateur.HAUT, a.voiture_de(l[i]))
+	await _images(4)
+	a.basculer_roues(l[0], "av")
+	var separees: bool = gf[0].e.w[0].o == 1 and gf[1].e.w[0].o == 0 and int(l[1].st.av) == 0
+	# un seul bac proposé à la fois ; pris pour la première, posé, il laisse prendre celui de la seconde
+	var proposes := func() -> Array: return jeu.interactions.liste.filter(func(it: Interactif) -> bool: return it.nom.ends_with(":bac_prendre") and it.est_visible()).map(func(it: Interactif) -> String: return it.nom.get_slice(":", 1))
+	var bacs := [proposes.call()]
+	await _point_vidange(l[0], "bac_prendre", j)
+	bacs.append(proposes.call())
+	await _point_vidange(l[0], "bac_poser", j)
+	bacs.append(proposes.call())
+	await _point_vidange(l[1], "bac_prendre", j)
+	await _point_vidange(l[1], "bac_poser", j)
+	for o: Dictionary in l:
+		await _point_vidange(o, "bouchon", j)
+	await _images(60)
+	var coulent: bool = gv[0].e.vidange > 0.05 and gv[1].e.vidange > 0.05
+	var bac_ok: bool = bacs == [[l[0].id], [], [l[1].id]]
+	# les plaquettes des deux, l'une après l'autre
+	a.basculer_roues(l[1], "av")
+	for o: Dictionary in l:
+		for i in 2:
+			await _frein_disque(o, i, false, j)
+	var freins: bool = l.all(func(o: Dictionary) -> bool: return o.done.has("plaq_av"))
+	# enregistrées et relues
+	var d: Dictionary = JSON.parse_string(JSON.stringify(a.ecrire()))
+	a.lire(d)
+	await _images(3)
+	var relues: bool = a.ordres.size() == 2 and a.ordres.all(func(o: Dictionary) -> bool: return a.familles_de(o).size() == 2 and o.done.has("plaq_av") and (a.familles_de(o).filter(func(g: GestesTravail) -> bool: return g is GestesVidange)[0] as GestesVidange).e.bac == "pose")
+	var ok: bool = familles and comptes and prises == 6 and fournies and separees and bac_ok and coulent and freins and relues and j.is_empty()
+	return [ok, "deux familles de gestes chacune %s ; étagère : %s, %d pièces prises, servies aux deux %s ; roues indépendantes %s ; bacs proposés tour à tour %s ; les deux huiles coulent %s ; plaquettes des deux %s ; relues %s %s" % [
+		familles, comptes, prises, fournies, separees, bac_ok, coulent, freins, relues, "; ".join(j)]]

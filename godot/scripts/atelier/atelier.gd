@@ -795,7 +795,7 @@ func confier(o: Dictionary) -> void:
 
 
 ## Crée les gestes détaillés de l'ordre : une instance par famille qui prend en charge au moins une pièce de l'ordre
-## (une famille n'a qu'une instance à la fois dans l'atelier : un seul bac de vidange…). Renvoie la première.
+## (chaque voiture a les siennes : deux voitures aux freins se font en même temps). Renvoie la première.
 func _brancher_gestes(o: Dictionary) -> GestesTravail:
 	if not gestes_detailles or voiture_de(o) == null:
 		return gestes_de(o)
@@ -809,11 +809,7 @@ func _brancher_gestes(o: Dictionary) -> GestesTravail:
 		var prises: Array = f.call("pieces_prises")
 		if not prises.any(func(id: String) -> bool: return Diagnostic.a_changer(o, id) and not boutons.has(id) and not prises_ailleurs.has(id)):
 			continue
-		var deja := false
-		for l: Array in _gestes.values():
-			for g: GestesTravail in l:
-				deja = deja or g.get_script() == f
-		if deja:
+		if liste.any(func(g: GestesTravail) -> bool: return g.get_script() == f):
 			continue
 		var g: GestesTravail = f.new()
 		g.atelier = self
@@ -1513,10 +1509,15 @@ func mes_ordres(zone: String) -> Array:
 	return mieux
 
 
-## Pièces neuves qui manquent pour les ordres en cours de ce garage : [à prendre au stock], [à commander].
+## Pièces neuves qui manquent pour les ordres en cours de ce garage : [à prendre au stock], [à commander]. Une pièce y figure
+## autant de fois que des voitures l'attendent.
 func besoins(zone: String) -> Array:
 	var miens := mes_ordres(zone)
 	var reste := {}
+	var en_main := {}
+	for it: Dictionary in inventaire.objets:
+		if it.k == "neuve":
+			en_main[it.id] = int(en_main.get(it.id, 0)) + 1
 	var prendre := []
 	var commander := []
 	for o: Dictionary in _en_cours(zone):
@@ -1524,11 +1525,10 @@ func besoins(zone: String) -> Array:
 			continue
 		var fournies := pieces_fournies(o)
 		for id: String in Diagnostic.a_remplacer(o):
-			if o.done.has(id) or prendre.has(id) or commander.has(id):
+			if o.done.has(id) or fournies.has(id):
 				continue
-			if fournies.has(id):
-				continue
-			if inventaire.trouver("neuve", id) >= 0:
+			if int(en_main.get(id, 0)) > 0:
+				en_main[id] = int(en_main[id]) - 1
 				continue
 			if not miens.has(o):
 				continue

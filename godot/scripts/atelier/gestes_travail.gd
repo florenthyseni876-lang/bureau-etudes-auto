@@ -7,7 +7,7 @@ extends Node3D
 ## voiture ; les pièces concernées ne se font plus par les boutons « Démonter / Monter » du panneau, mais par les gestes.
 ## La vidange du prototype (GestesVidange) est la première famille. Plusieurs familles peuvent travailler sur la même
 ## voiture (révision complète : vidange par les gestes, filtres par une autre famille…) : l'atelier additionne leurs
-## malus, remarques, blocages et étapes. Une famille n'a qu'une instance à la fois dans l'atelier.
+## malus, remarques, blocages et étapes. Chaque voiture a ses propres instances.
 ##
 ## Ce que l'atelier appelle (à redéfinir) :
 ##   static func pieces_prises() -> Array        pièces que cette famille prend en charge (« huile », « filtre_huile »)

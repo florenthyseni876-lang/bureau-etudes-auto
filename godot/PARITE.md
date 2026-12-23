@@ -22,7 +22,6 @@ Le Bureau d'études (`js/00` à `js/31`) a son propre audit, en fin de fichier.
 
 | # | Manque | Web | Aujourd'hui dans Godot | Domaine |
 |---|---|---|---|---|
-| A3 | Une seule voiture à la fois par famille de gestes | `46` | avec deux voitures aux freins, la seconde n'a que les boutons (`Atelier._brancher_gestes`) | atelier |
 | A5 | Travail automatique continu | `55`, `39-meca-auto` | J traite d'un coup les voitures présentes, puis s'arrête ; le web enchaîne les clients qui arrivent, sous les yeux du joueur, jusqu'à un nouvel appui | atelier |
 
 ### B. Se remarquent
@@ -57,6 +56,7 @@ Le Bureau d'études (`js/00` à `js/31`) a son propre audit, en fin de fichier.
 | C3 | Tuning : commander, repérer, points à viser | menu, carnet, `poste:…` | tuning_clients : commander, viser |
 | A1 | Panne à diagnostiquer : aide | `scripts/atelier/pannes/fiche_panne.gd` : ce que dit le client, indices relevés, moyens de chercher par endroit ; « Rendre la voiture » seulement après la cause ; puis étapes, dégâts en chaîne compris | pannes : fiche de diagnostic |
 | A2 | Réparer une panne trouvée avec les gestes réels | la cause et ses dégâts en chaîne branchent leurs gestes dès l'inspection ; vidange de l'huile seule ou du filtre seul | gestes : les 59 pannes ; reseau_atelier : l'invité |
+| A3 | Plusieurs voitures à la fois dans la même famille de gestes | chaque voiture a les siens ; l'étagère compte les pièces par voiture, un bac de vidange chacune | gestes : deux voitures à la fois |
 | A4 | Objectif du premier client qui suit l'avancement | `scripts/carriere/premier_client.gd` : attendre, accueillir, commander, prendre, monter sur le pont, réparer, refermer, rendre | carriere : premier client |
 | C4 | L'automobiliste en panne fait signe | posture « salue » | depannage : batterie à plat |
 | C5 | Recherche dans le suivi de gestion | client, plaque, modèle, travail ou personne ; la liste suit la frappe | carriere : suivi de gestion |
@@ -119,7 +119,7 @@ Le Bureau d'études (`js/00` à `js/31`) a son propre audit, en fin de fichier.
 | Gestes : vidange, roues, freins, tambours, pneus | `46` | fait | `gestes_vidange.gd`, `gestes/gestes_freins.gd` | gestes |
 | Gestes : batterie, filtres, bougies, courroies, embrayage, liaison au sol | `46`, `46u` | fait | `gestes/gestes_pieces.gd` | gestes : pièces à la suite, trois architectures |
 | Protection sous moteur | `46u` | fait | `gestes_pieces.gd` | gestes : protection |
-| Plusieurs voitures avec gestes en même temps | `46` | partiel (A3) | `atelier.gd` | code lu |
+| Plusieurs voitures avec gestes en même temps | `46` | fait | `atelier.gd` | gestes : deux voitures à la fois |
 | Portière passager, entonnoir, inspection au geste, noms des pièces | `46`, `44h` | absent (B7, C8, C9) | — | — |
 | Vue rapprochée, menu d'actions, séries « tous » | `46z`, `46m` | fait | `gestes/vue_atelier.gd` | gestes : vue, souris, manette |
 | Mains et outils visibles | `47` | absent (B4) | — | — |
