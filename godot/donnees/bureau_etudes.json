@@ -11428,5 +11428,2062 @@
   "suv": "un SUV",
   "pickup": "un pick-up",
   "supercar": "une supercar"
+ },
+ "UI": {
+  "moteur": [
+   {
+    "t": "Mes moteurs et moteurs tout prêts",
+    "items": [
+     {
+      "k": "myEng",
+      "type": "myeng"
+     },
+     {
+      "k": "engSel",
+      "type": "engsel"
+     }
+    ]
+   },
+   {
+    "t": "Architecture",
+    "items": [
+     {
+      "k": "config",
+      "type": "seg",
+      "l": "Disposition des cylindres",
+      "wide": 1,
+      "opts": [
+       [
+        "I3",
+        "L3",
+        "3 cylindres en ligne"
+       ],
+       [
+        "I4",
+        "L4",
+        "4 cylindres en ligne"
+       ],
+       [
+        "I5",
+        "L5",
+        "5 cylindres en ligne"
+       ],
+       [
+        "I6",
+        "L6",
+        "6 cylindres en ligne"
+       ],
+       [
+        "V6",
+        "V6",
+        "V6 à 60°"
+       ],
+       [
+        "V8",
+        "V8",
+        "V8 à 90°"
+       ],
+       [
+        "V10",
+        "V10",
+        "V10 à 72°"
+       ],
+       [
+        "V12",
+        "V12",
+        "V12 à 60°"
+       ],
+       [
+        "F4",
+        "B4",
+        "4 cylindres à plat (boxer)"
+       ],
+       [
+        "F6",
+        "B6",
+        "6 cylindres à plat (boxer)"
+       ],
+       [
+        "W8",
+        "W8",
+        "W8 (deux bancs en quinconce à 72°)"
+       ],
+       [
+        "W12",
+        "W12",
+        "W12 (deux bancs en quinconce à 72°)"
+       ],
+       [
+        "W16",
+        "W16",
+        "W16 (deux bancs en quinconce à 90°)"
+       ],
+       [
+        "R2",
+        "R2",
+        "Birotor Wankel"
+       ],
+       [
+        "R3",
+        "R3",
+        "Trirotor Wankel"
+       ],
+       [
+        "R4",
+        "R4",
+        "Quadrirotor Wankel"
+       ]
+      ]
+     },
+     {
+      "k": "bore",
+      "type": "range",
+      "l": "Alésage",
+      "min": 60,
+      "max": 110,
+      "step": 0.5,
+      "d": 1,
+      "u": "mm",
+      "hint": "Un grand alésage loge de grosses soupapes : le moteur respire mieux à haut régime."
+     },
+     {
+      "k": "vAngle",
+      "type": "seg",
+      "l": "Angle du V",
+      "opts": [
+       [
+        0,
+        "D'origine"
+       ],
+       [
+        60,
+        "60°"
+       ],
+       [
+        90,
+        "90°"
+       ]
+      ],
+      "hint": "60° : moteur étroit et haut ; idéal pour V6 et V12. 90° : large et bas, parfait pour un V8 à vilebrequin croisé, mais un V6 à 90° vibre davantage."
+     },
+     {
+      "k": "stroke",
+      "type": "range",
+      "l": "Course",
+      "min": 50,
+      "max": 110,
+      "step": 0.2,
+      "d": 1,
+      "u": "mm",
+      "hint": "Une longue course donne du couple en bas mais limite le régime maxi."
+     }
+    ]
+   },
+   {
+    "t": "Bloc et équipage mobile",
+    "items": [
+     {
+      "k": "blockMat",
+      "type": "seg",
+      "l": "Bloc-cylindres",
+      "wide": 1,
+      "opts": [
+       [
+        "iron",
+        "Fonte grise"
+       ],
+       [
+        "cgi",
+        "Fonte vermiculaire (CGI)"
+       ],
+       [
+        "alu",
+        "Aluminium"
+       ],
+       [
+        "mg",
+        "Magnésium-aluminium"
+       ]
+      ],
+      "hint": "La fonte vermiculaire encaisse les pressions des diesels modernes ; le magnésium est le plus léger mais le moins rigide."
+     },
+     {
+      "k": "liner",
+      "type": "seg",
+      "l": "Surface des cylindres",
+      "wide": 1,
+      "opts": [
+       [
+        "cast",
+        "Chemises fonte"
+       ],
+       [
+        "alusil",
+        "Alusil"
+       ],
+       [
+        "nikasil",
+        "Nikasil"
+       ],
+       [
+        "plasma",
+        "Projection plasma"
+       ]
+      ],
+      "hint": "Les revêtements durs suppriment les chemises fonte : moins de poids, moins de frottements et une chaleur mieux évacuée."
+     },
+     {
+      "k": "sump",
+      "type": "seg",
+      "l": "Graissage",
+      "opts": [
+       [
+        "wet",
+        "Carter humide"
+       ],
+       [
+        "dry",
+        "Carter sec"
+       ]
+      ],
+      "hint": "Carter sec : réservoir séparé, moteur plus bas, pas de déjaugeage en virage."
+     },
+     {
+      "k": "headMat",
+      "type": "seg",
+      "l": "Culasse",
+      "opts": [
+       [
+        "iron",
+        "Fonte"
+       ],
+       [
+        "alu",
+        "Aluminium"
+       ]
+      ]
+     },
+     {
+      "k": "internals",
+      "type": "seg",
+      "l": "Vilebrequin, bielles, pistons",
+      "wide": 1,
+      "opts": [
+       [
+        "cast",
+        "Fonte moulée"
+       ],
+       [
+        "forged",
+        "Acier forgé"
+       ],
+       [
+        "ti",
+        "Bielles titane"
+       ]
+      ],
+      "hint": "Fixe le couple et la vitesse de piston que l'équipage mobile encaisse."
+     }
+    ]
+   },
+   {
+    "t": "Distribution",
+    "items": [
+     {
+      "k": "valvetrain",
+      "type": "seg",
+      "l": "Commande des soupapes",
+      "wide": 1,
+      "opts": [
+       [
+        "ohv",
+        "Culbuté, 2 soupapes"
+       ],
+       [
+        "sohc",
+        "Simple ACT, 2 soupapes"
+       ],
+       [
+        "dohc4",
+        "Double ACT, 4 soupapes"
+       ],
+       [
+        "dohc5",
+        "Double ACT, 5 soupapes"
+       ]
+      ]
+     },
+     {
+      "k": "timing",
+      "type": "seg",
+      "l": "Entraînement de la distribution",
+      "wide": 1,
+      "opts": [
+       [
+        "belt",
+        "Courroie crantée"
+       ],
+       [
+        "chain",
+        "Chaîne"
+       ],
+       [
+        "gear",
+        "Cascade de pignons"
+       ]
+      ],
+      "hint": "Courroie : légère et silencieuse. Chaîne : durable. Cascade de pignons : précise à haut régime, mais lourde et bruyante."
+     },
+     {
+      "k": "cam",
+      "type": "range",
+      "l": "Profil d'arbre à cames",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "hint": "Un profil pointu déplace le couple vers les hauts régimes et dégrade le ralenti."
+     },
+     {
+      "k": "camLift",
+      "type": "range",
+      "l": "Levée des cames",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "hint": "Plus de levée laisse entrer plus d'air en haut, mais fatigue les ressorts : les soupapes s'affolent plus tôt."
+     },
+     {
+      "k": "camOverlap",
+      "type": "range",
+      "l": "Croisement des soupapes",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "hint": "Beaucoup de croisement : le moteur respire mieux en haut avec un bon échappement, mais le ralenti devient irrégulier (le fameux « galop ») et il consomme plus."
+     },
+     {
+      "k": "camF",
+      "type": "seg",
+      "l": "Poussoirs",
+      "wide": 1,
+      "opts": [
+       [
+        "mech",
+        "Poussoirs mécaniques"
+       ],
+       [
+        "hyd",
+        "Poussoirs hydrauliques"
+       ],
+       [
+        "roller",
+        "Poussoirs à rouleaux"
+       ],
+       [
+        "finger",
+        "Linguets à rouleaux"
+       ]
+      ],
+      "hint": "Hydrauliques : silencieux et sans réglage, mais ils limitent le régime. Linguets à rouleaux : peu de frottements et des régimes élevés."
+     },
+     {
+      "k": "limiter",
+      "type": "range",
+      "l": "Rupteur",
+      "min": 1500,
+      "max": 11000,
+      "step": 100,
+      "u": "tr/min",
+      "hint": "Au-delà de ce que tiennent pistons et soupapes, la fiabilité chute."
+     },
+     {
+      "k": "valveMat",
+      "type": "seg",
+      "l": "Soupapes",
+      "wide": 1,
+      "opts": [
+       [
+        "steel",
+        "Acier"
+       ],
+       [
+        "sodium",
+        "Refroidies au sodium"
+       ],
+       [
+        "ti",
+        "Titane"
+       ]
+      ],
+      "hint": "Sodium : évacue la chaleur des soupapes d'échappement. Titane : plus légères, elles suivent les cames plus haut."
+     },
+     {
+      "k": "springs",
+      "type": "seg",
+      "l": "Rappel des soupapes",
+      "wide": 1,
+      "opts": [
+       [
+        "coil",
+        "Ressorts hélicoïdaux"
+       ],
+       [
+        "pneu",
+        "Rappel pneumatique"
+       ]
+      ],
+      "hint": "Le rappel pneumatique vient de la compétition : il repousse très loin l'affolement."
+     },
+     {
+      "k": "vvt",
+      "type": "toggle",
+      "l": "Calage variable",
+      "hint": "Remplit mieux à bas régime."
+     },
+     {
+      "k": "vvl",
+      "type": "toggle",
+      "l": "Levée variable",
+      "hint": "Élargit la plage utile en haut."
+     },
+     {
+      "k": "cda",
+      "type": "toggle",
+      "l": "Désactivation de cylindres",
+      "hint": "Coupe la moitié des cylindres à faible charge pour consommer moins."
+     }
+    ]
+   },
+   {
+    "t": "Alimentation",
+    "items": [
+     {
+      "k": "fuel",
+      "type": "seg",
+      "l": "Carburant",
+      "wide": 1,
+      "opts": [
+       [
+        "sp95",
+        "SP95"
+       ],
+       [
+        "sp98",
+        "SP98"
+       ],
+       [
+        "e85",
+        "E85"
+       ],
+       [
+        "diesel",
+        "Gazole"
+       ]
+      ],
+      "hint": "Le gazole s'enflamme par compression : pas de bougies, taux élevé, régime limité, mais beaucoup de couple et un meilleur rendement."
+     },
+     {
+      "k": "fuelSys",
+      "type": "seg",
+      "l": "Système",
+      "wide": 1,
+      "opts": [
+       [
+        "carb",
+        "Carburateur"
+       ],
+       [
+        "mono",
+        "Injection monopoint"
+       ],
+       [
+        "mpi",
+        "Injection multipoint"
+       ],
+       [
+        "di",
+        "Injection directe"
+       ],
+       [
+        "dual",
+        "Injection mixte directe + indirecte"
+       ],
+       [
+        "idi",
+        "Diesel indirecte"
+       ],
+       [
+        "pd",
+        "Diesel injecteur-pompe"
+       ],
+       [
+        "cr",
+        "Diesel rampe commune"
+       ]
+      ]
+     },
+     {
+      "k": "intake",
+      "type": "seg",
+      "l": "Admission",
+      "wide": 1,
+      "opts": [
+       [
+        "std",
+        "Collecteur simple"
+       ],
+       [
+        "vario",
+        "Longueur variable"
+       ],
+       [
+        "itb",
+        "Papillons individuels"
+       ]
+      ],
+      "hint": "Essence : un papillon dose l'air. Diesel : aucun papillon. Longueur variable : du couple en bas et de l'allonge en haut. Papillons individuels : réponse immédiate, réservés aux moteurs sportifs."
+     },
+     {
+      "k": "cr",
+      "type": "range",
+      "l": "Taux de compression",
+      "min": 7,
+      "max": 22,
+      "step": 0.1,
+      "d": 1,
+      "hint": "Essence : plus de rendement jusqu'au cliquetis (9 à 13). Gazole : 15 à 20."
+     },
+     {
+      "k": "lambda",
+      "type": "range",
+      "l": "Richesse à pleine charge (λ)",
+      "min": 0.8,
+      "max": 1.05,
+      "step": 0.01,
+      "d": 2,
+      "hint": "0,88 pour la puissance, 1,00 pour la consommation."
+     }
+    ]
+   },
+   {
+    "t": "Calculateur (ECU)",
+    "items": [
+     {
+      "k": "ecuFuel",
+      "type": "seg",
+      "l": "Carburant de la cartographie",
+      "opts": [
+       [
+        "sp95",
+        "SP95"
+       ],
+       [
+        "sp98",
+        "SP98"
+       ],
+       [
+        "e85",
+        "E85"
+       ]
+      ],
+      "hint": "Le calculateur dose l'essence pour un carburant précis. L'E85 en demande 38 % de plus : sans recalibrage, les corrections automatiques (±25 %) ne suffisent pas."
+     },
+     {
+      "k": "flex",
+      "type": "toggle",
+      "l": "Capteur d'éthanol (flex-fuel)",
+      "hint": "Mesure le taux d'éthanol et adapte la cartographie tout seul."
+     },
+     {
+      "k": "injSize",
+      "type": "range",
+      "l": "Débit des injecteurs",
+      "min": 60,
+      "max": 3000,
+      "step": 10,
+      "u": "cm³/min",
+      "hint": "Trop petits : le moteur manque de carburant en haut. Trop gros : dosage imprécis au ralenti."
+     },
+     {
+      "k": "fuelPress",
+      "type": "range",
+      "l": "Pression d'essence",
+      "min": 2.5,
+      "max": 6,
+      "step": 0.1,
+      "d": 1,
+      "u": "bar",
+      "hint": "Plus de pression fait débiter davantage les mêmes injecteurs, mais fatigue la pompe. (Valeur de rampe basse pression ; une injection directe la multiplie ensuite.)"
+     },
+     {
+      "k": "ecuAdv",
+      "type": "range",
+      "l": "Avance à l'allumage",
+      "min": -10,
+      "max": 10,
+      "step": 1,
+      "hint": "Quelques degrés de plus donnent du couple, jusqu'au cliquetis. En retirer protège le moteur mais échauffe l'échappement."
+     },
+     {
+      "k": "ecuIdle",
+      "type": "range",
+      "l": "Régime de ralenti",
+      "min": 500,
+      "max": 1800,
+      "step": 50,
+      "u": "tr/min",
+      "hint": "Un arbre à cames pointu réclame un ralenti plus haut."
+     },
+     {
+      "k": "launchCtl",
+      "type": "toggle",
+      "l": "Départ automatisé (launch control)",
+      "hint": "Tient le régime idéal au démarrage."
+     },
+     {
+      "k": "pops",
+      "type": "toggle",
+      "l": "Pétarades à la décélération",
+      "hint": "Injecte au lever de pied : du spectacle, mais le catalyseur chauffe et la consommation monte."
+     },
+     {
+      "k": "startStop",
+      "type": "toggle",
+      "l": "Arrêt automatique à l'arrêt (stop & start)",
+      "hint": "Coupe le moteur aux feux : moins de consommation en ville."
+     },
+     {
+      "k": "ecuVmax",
+      "type": "toggle",
+      "l": "Bridage à 250 km/h"
+     }
+    ]
+   },
+   {
+    "t": "Suralimentation",
+    "items": [
+     {
+      "k": "aspiration",
+      "type": "seg",
+      "l": "Type",
+      "wide": 1,
+      "opts": [
+       [
+        "na",
+        "Atmosphérique"
+       ],
+       [
+        "turbo",
+        "Turbo"
+       ],
+       [
+        "biturbo",
+        "Biturbo"
+       ],
+       [
+        "tri",
+        "Triturbo"
+       ],
+       [
+        "quad",
+        "Quadriturbo"
+       ],
+       [
+        "sc",
+        "Compresseur"
+       ]
+      ]
+     },
+     {
+      "k": "turboStage",
+      "type": "seg",
+      "l": "Montage des turbos",
+      "wide": 1,
+      "opts": [
+       [
+        "par",
+        "En parallèle"
+       ],
+       [
+        "seq",
+        "Séquentiel"
+       ],
+       [
+        "comp",
+        "Étagé en série"
+       ]
+      ],
+      "hint": "En parallèle : turbos identiques qui se partagent les cylindres. Séquentiel : un petit seul en bas, les autres le rejoignent au régime de bascule. Étagé en série : un petit turbo haute pression souffle dans l'air déjà comprimé par un gros, les pressions se multiplient."
+     },
+     {
+      "k": "turboType",
+      "type": "seg",
+      "l": "Technologie du turbo",
+      "wide": 1,
+      "opts": [
+       [
+        "wg",
+        "Géométrie fixe à wastegate"
+       ],
+       [
+        "ts",
+        "Twin-scroll"
+       ],
+       [
+        "vgt",
+        "Géométrie variable"
+       ],
+       [
+        "et",
+        "Turbo électrique"
+       ]
+      ],
+      "hint": "Twin-scroll : sépare les bouffées d'échappement. Géométrie variable : des ailettes mobiles adaptent la turbine au régime. Électrique : un moteur lance la turbine avant les gaz."
+     },
+     {
+      "k": "turboBearing",
+      "type": "seg",
+      "l": "Paliers du turbo",
+      "opts": [
+       [
+        "journal",
+        "Paliers lisses"
+       ],
+       [
+        "ball",
+        "Roulements à billes"
+       ]
+      ]
+     },
+     {
+      "k": "scType",
+      "type": "seg",
+      "l": "Type de compresseur",
+      "opts": [
+       [
+        "roots",
+        "Roots"
+       ],
+       [
+        "screw",
+        "Double vis"
+       ],
+       [
+        "centri",
+        "Centrifuge"
+       ]
+      ],
+      "hint": "Roots et double vis soufflent dès le ralenti ; le centrifuge monte avec le régime."
+     },
+     {
+      "k": "boost",
+      "type": "range",
+      "l": "Pression de suralimentation",
+      "min": 0.2,
+      "max": 3.5,
+      "step": 0.05,
+      "d": 2,
+      "u": "bar"
+     },
+     {
+      "k": "boostLow",
+      "type": "range",
+      "l": "Pression du premier étage",
+      "min": 0.2,
+      "max": 2,
+      "step": 0.05,
+      "d": 2,
+      "u": "bar",
+      "hint": "Ce que fournissent les petits turbos seuls, à bas régime."
+     },
+     {
+      "k": "seqRpm",
+      "type": "range",
+      "l": "Régime de bascule",
+      "min": 1500,
+      "max": 6500,
+      "step": 100,
+      "u": "tr/min",
+      "hint": "Régime où les gros turbos entrent en action. Trop tôt : ils ne sont pas encore lancés et le couple creuse. Trop tard : les petits s'essoufflent."
+     },
+     {
+      "k": "turboSize2",
+      "type": "range",
+      "l": "Taille des gros turbos",
+      "min": 0,
+      "max": 100,
+      "step": 1
+     },
+     {
+      "k": "turboSize",
+      "type": "range",
+      "l": "Taille du turbo",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "hint": "Petit : réponse immédiate, essoufflé en haut. Gros : puissance, mais temps de réponse."
+     },
+     {
+      "k": "intercooler",
+      "type": "seg",
+      "l": "Refroidisseur d'air",
+      "wide": 1,
+      "opts": [
+       [
+        "none",
+        "Aucun"
+       ],
+       [
+        "air",
+        "Air/air"
+       ],
+       [
+        "water",
+        "Air/eau"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "t": "Lubrification",
+    "items": [
+     {
+      "k": "oilGrade",
+      "type": "seg",
+      "l": "Viscosité de l'huile",
+      "wide": 1,
+      "opts": [
+       [
+        "0w20",
+        "0W-20"
+       ],
+       [
+        "5w30",
+        "5W-30"
+       ],
+       [
+        "5w40",
+        "5W-40"
+       ],
+       [
+        "10w40",
+        "10W-40"
+       ],
+       [
+        "20w50",
+        "20W-50"
+       ],
+       [
+        "10w60",
+        "10W-60"
+       ]
+      ],
+      "hint": "Premier chiffre : fluidité à froid (plus bas = protège plus vite au démarrage). Second : épaisseur à chaud (plus haut = film plus résistant, mais plus de frottements)."
+     },
+     {
+      "k": "oilFill",
+      "type": "range",
+      "l": "Quantité d'huile",
+      "min": 30,
+      "max": 160,
+      "step": 1,
+      "wide": 1,
+      "hint": "Trop peu : la pompe déjauge et l'huile surchauffe. Trop : le vilebrequin barbote et fait mousser l'huile."
+     }
+    ]
+   },
+   {
+    "t": "Entretien",
+    "items": [
+     {
+      "k": "oilInt",
+      "type": "range",
+      "l": "Intervalle entre deux vidanges",
+      "min": 2500,
+      "max": 40000,
+      "step": 500,
+      "u": "km",
+      "wide": 1,
+      "hint": "Espacer les vidanges économise un peu, mais l'huile usée encrasse le moteur : la durée de vie chute vite au-delà de l'intervalle conseillé. Les rapprocher la prolonge légèrement."
+     },
+     {
+      "k": "kmYear",
+      "type": "range",
+      "l": "Kilométrage annuel",
+      "min": 3000,
+      "max": 60000,
+      "step": 1000,
+      "u": "km",
+      "wide": 1,
+      "hint": "Sert à calculer le coût d'entretien par an et la durée de vie en années."
+     }
+    ]
+   },
+   {
+    "t": "Échappement",
+    "items": [
+     {
+      "k": "manifold",
+      "type": "seg",
+      "l": "Collecteur",
+      "opts": [
+       [
+        "cast",
+        "Fonte"
+       ],
+       [
+        "tub",
+        "Tubulaire"
+       ],
+       [
+        "race",
+        "Course"
+       ]
+      ]
+     },
+     {
+      "k": "cat",
+      "type": "seg",
+      "l": "Catalyseur",
+      "opts": [
+       [
+        "none",
+        "Sans"
+       ],
+       [
+        "tri",
+        "3 voies"
+       ],
+       [
+        "gpf",
+        "3 voies + filtre à particules"
+       ],
+       [
+        "sport",
+        "Haut débit"
+       ]
+      ]
+     },
+     {
+      "k": "muffler",
+      "type": "seg",
+      "l": "Silencieux",
+      "wide": 1,
+      "opts": [
+       [
+        "free",
+        "Libre"
+       ],
+       [
+        "sport",
+        "Sport"
+       ],
+       [
+        "std",
+        "Standard"
+       ],
+       [
+        "comf",
+        "Confort"
+       ],
+       [
+        "valve",
+        "Actif à clapets"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "carrosserie": [
+   {
+    "t": "Silhouette",
+    "items": [
+     {
+      "k": "body",
+      "type": "bodies"
+     }
+    ]
+   },
+   {
+    "t": "Style",
+    "items": [
+     {
+      "k": "style",
+      "type": "seg",
+      "l": "Style de carrosserie",
+      "wide": 1,
+      "opts": [
+       [
+        "hippo",
+        "Voiture sans chevaux"
+       ],
+       [
+        "classique",
+        "Classique à ailes"
+       ],
+       [
+        "profile",
+        "Profilé"
+       ],
+       [
+        "ponton",
+        "Ponton"
+       ],
+       [
+        "ailerons",
+        "Ailerons américains"
+       ],
+       [
+        "tendu",
+        "Lignes tendues"
+       ],
+       [
+        "aero",
+        "Aérodynamique"
+       ],
+       [
+        "bio",
+        "Bio-design"
+       ],
+       [
+        "moderne",
+        "Moderne"
+       ]
+      ],
+      "hint": "Chaque époque a sa mode. Un style démodé fait fuir les clients, surtout dans le luxe et le sport. Il change aussi la traînée."
+     }
+    ]
+   },
+   {
+    "t": "Équipements de carrosserie",
+    "items": [
+     {
+      "k": "bumper",
+      "type": "seg",
+      "l": "Pare-chocs",
+      "wide": 1,
+      "opts": [
+       [
+        "none",
+        "Aucun"
+       ],
+       [
+        "chrome",
+        "Lame chromée"
+       ],
+       [
+        "massif",
+        "Chromé massif"
+       ],
+       [
+        "caout",
+        "À absorption"
+       ],
+       [
+        "bouclier",
+        "Boucliers intégrés"
+       ],
+       [
+        "carbone",
+        "Boucliers carbone"
+       ]
+      ],
+      "hint": "Les pare-chocs à absorption puis les boucliers protègent mieux les occupants et les piétons. Le chrome massif pèse lourd mais impressionne."
+     },
+     {
+      "k": "lights",
+      "type": "seg",
+      "l": "Phares",
+      "wide": 1,
+      "opts": [
+       [
+        "acet",
+        "Lanternes à acétylène"
+       ],
+       [
+        "elec",
+        "Phares électriques"
+       ],
+       [
+        "rond",
+        "Ronds intégrés"
+       ],
+       [
+        "escam",
+        "Escamotables"
+       ],
+       [
+        "halo",
+        "Halogènes"
+       ],
+       [
+        "xenon",
+        "Xénon"
+       ],
+       [
+        "led",
+        "LED"
+       ],
+       [
+        "laser",
+        "Laser matriciel"
+       ]
+      ],
+      "hint": "Mieux on voit la nuit, plus la voiture est sûre. Les phares escamotables affinent le nez des sportives."
+     },
+     {
+      "k": "mirrors",
+      "type": "seg",
+      "l": "Rétroviseurs",
+      "wide": 1,
+      "opts": [
+       [
+        "none",
+        "Aucun"
+       ],
+       [
+        "aile",
+        "Sur les ailes"
+       ],
+       [
+        "porte",
+        "Sur les portières"
+       ],
+       [
+        "elec",
+        "Électriques dégivrants"
+       ],
+       [
+        "camera",
+        "Caméras"
+       ]
+      ],
+      "hint": "Sans rétroviseur extérieur, le conducteur ne voit pas ce qui arrive : la sécurité en pâtit."
+     }
+    ]
+   },
+   {
+    "t": "Implantation du moteur",
+    "items": [
+     {
+      "k": "enginePos",
+      "type": "seg",
+      "l": "Position",
+      "wide": 1,
+      "opts": [
+       [
+        "FT",
+        "Avant transversal"
+       ],
+       [
+        "FL",
+        "Avant longitudinal"
+       ],
+       [
+        "MR",
+        "Central arrière"
+       ],
+       [
+        "RR",
+        "Porte-à-faux arrière"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "t": "Structure",
+    "items": [
+     {
+      "k": "chassis",
+      "type": "seg",
+      "l": "Châssis",
+      "wide": 1,
+      "opts": [
+       [
+        "ladder",
+        "Châssis échelle"
+       ],
+       [
+        "steel",
+        "Monocoque acier"
+       ],
+       [
+        "alu",
+        "Monocoque alu"
+       ],
+       [
+        "tube",
+        "Treillis tubulaire"
+       ],
+       [
+        "carbon",
+        "Monocoque carbone"
+       ]
+      ]
+     },
+     {
+      "k": "panels",
+      "type": "seg",
+      "l": "Panneaux de carrosserie",
+      "wide": 1,
+      "opts": [
+       [
+        "steel",
+        "Acier"
+       ],
+       [
+        "alu",
+        "Aluminium"
+       ],
+       [
+        "grp",
+        "Composite"
+       ],
+       [
+        "carbon",
+        "Carbone"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "t": "Peinture",
+    "items": [
+     {
+      "k": "paint",
+      "type": "paint"
+     }
+    ]
+   },
+   {
+    "t": "Aérodynamique",
+    "items": [
+     {
+      "k": "wing",
+      "type": "seg",
+      "l": "Aileron arrière",
+      "wide": 1,
+      "opts": [
+       [
+        "none",
+        "Aucun"
+       ],
+       [
+        "lip",
+        "Becquet"
+       ],
+       [
+        "wing",
+        "Aileron"
+       ]
+      ],
+      "hint": "L'appui colle la voiture en courbe rapide, au prix de la traînée."
+     },
+     {
+      "k": "splitter",
+      "type": "toggle",
+      "l": "Lame avant"
+     },
+     {
+      "k": "flatFloor",
+      "type": "toggle",
+      "l": "Fond plat et diffuseur"
+     }
+    ]
+   }
+  ],
+  "transmission": [
+   {
+    "t": "Boîte de vitesses",
+    "items": [
+     {
+      "k": "gearSet",
+      "type": "gearsel"
+     },
+     {
+      "k": "gearbox",
+      "type": "seg",
+      "l": "Type",
+      "wide": 1,
+      "opts": [
+       [
+        "man",
+        "Manuelle"
+       ],
+       [
+        "auto",
+        "Automatique à convertisseur"
+       ],
+       [
+        "amt",
+        "Robotisée simple embrayage"
+       ],
+       [
+        "cvt",
+        "Variation continue (CVT)"
+       ],
+       [
+        "dct",
+        "Double embrayage"
+       ],
+       [
+        "seq",
+        "Séquentielle"
+       ]
+      ],
+      "hint": "Convertisseur : douceur. Robotisée : une manuelle pilotée, lente au passage. Double embrayage : passages sans rupture. CVT : pas de rapports, le moteur reste au régime idéal."
+     },
+     {
+      "k": "gears",
+      "type": "range",
+      "l": "Nombre de rapports",
+      "min": 4,
+      "max": 10,
+      "step": 1
+     },
+     {
+      "k": "final",
+      "type": "range",
+      "l": "Rapport de pont",
+      "min": 2.4,
+      "max": 5.6,
+      "step": 0.05,
+      "d": 2,
+      "hint": "Court : accélérations vives. Long : vitesse de pointe et régime de croisière bas."
+     },
+     {
+      "k": "first",
+      "type": "range",
+      "l": "Première",
+      "min": 2.4,
+      "max": 5.5,
+      "step": 0.01,
+      "d": 2
+     },
+     {
+      "k": "top",
+      "type": "range",
+      "l": "Dernier rapport",
+      "min": 0.35,
+      "max": 1.15,
+      "step": 0.01,
+      "d": 2
+     }
+    ]
+   },
+   {
+    "t": "Conception de la boîte",
+    "items": [
+     {
+      "k": "gMat",
+      "type": "seg",
+      "l": "Acier des pignons",
+      "wide": 1,
+      "opts": [
+       [
+        "std",
+        "Acier standard"
+       ],
+       [
+        "case",
+        "Acier cémenté"
+       ],
+       [
+        "nitr",
+        "Acier nitruré"
+       ],
+       [
+        "aero",
+        "Acier aéronautique"
+       ]
+      ],
+      "hint": "Cémenté : surface durcie, cœur souple. Nitruré : encore plus dur en surface. Acier aéronautique : le plus résistant, et très cher."
+     },
+     {
+      "k": "gWidth",
+      "type": "range",
+      "l": "Largeur de denture",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "wide": 1,
+      "hint": "Des dents plus larges encaissent plus de couple, mais la boîte devient plus lourde et plus chère."
+     },
+     {
+      "k": "gTeeth",
+      "type": "seg",
+      "l": "Taille des dents",
+      "opts": [
+       [
+        "straight",
+        "Denture droite"
+       ],
+       [
+        "helical",
+        "Denture hélicoïdale"
+       ]
+      ],
+      "hint": "Droite : plus solide et meilleur rendement, mais elle siffle. Hélicoïdale : silencieuse."
+     },
+     {
+      "k": "gSync",
+      "type": "seg",
+      "l": "Synchroniseurs",
+      "wide": 1,
+      "opts": [
+       [
+        "none",
+        "Sans synchros"
+       ],
+       [
+        "brass",
+        "Synchros laiton"
+       ],
+       [
+        "multi",
+        "Synchros multicônes"
+       ],
+       [
+        "carbon",
+        "Synchros carbone"
+       ]
+      ],
+      "hint": "Sans synchros, il faut faire un double débrayage : passages lents et pénibles. Les synchros multicônes ou en carbone accélèrent les passages."
+     },
+     {
+      "k": "clutch",
+      "type": "seg",
+      "l": "Embrayage",
+      "wide": 1,
+      "opts": [
+       [
+        "single",
+        "Monodisque organique"
+       ],
+       [
+        "twin",
+        "Bidisque"
+       ],
+       [
+        "ceram",
+        "Céramétallique"
+       ],
+       [
+        "carbon",
+        "Multidisque carbone"
+       ]
+      ],
+      "hint": "Bidisque : deux fois plus de surface. Céramétallique : tient le couple mais attaque brutalement. Carbone : léger et très solide, réservé à la course."
+     },
+     {
+      "k": "gCool",
+      "type": "toggle",
+      "l": "Radiateur d'huile de boîte",
+      "hint": "Garde l'huile de boîte au frais : +10 % de couple admissible."
+     }
+    ]
+   },
+   {
+    "t": "Transmission aux roues",
+    "items": [
+     {
+      "k": "drive",
+      "type": "seg",
+      "l": "Roues motrices",
+      "wide": 1,
+      "opts": [
+       [
+        "fwd",
+        "Traction"
+       ],
+       [
+        "rwd",
+        "Propulsion"
+       ],
+       [
+        "awd",
+        "Intégrale"
+       ]
+      ]
+     },
+     {
+      "k": "diff",
+      "type": "seg",
+      "l": "Différentiel",
+      "wide": 1,
+      "opts": [
+       [
+        "open",
+        "Ouvert"
+       ],
+       [
+        "lsd",
+        "Autobloquant"
+       ],
+       [
+        "active",
+        "Piloté"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "trains": [
+   {
+    "t": "Suspension",
+    "items": [
+     {
+      "k": "suspF",
+      "type": "seg",
+      "l": "Train avant",
+      "wide": 1,
+      "opts": [
+       [
+        "leaf",
+        "Lames de ressort"
+       ],
+       [
+        "rigid",
+        "Essieu rigide"
+       ],
+       [
+        "mac",
+        "MacPherson"
+       ],
+       [
+        "dw",
+        "Double triangulation"
+       ],
+       [
+        "multi",
+        "Multibras"
+       ],
+       [
+        "push",
+        "Poussoirs"
+       ],
+       [
+        "hydro",
+        "Hydropneumatique"
+       ],
+       [
+        "air",
+        "Pneumatique pilotée"
+       ],
+       [
+        "magneto",
+        "Amortisseurs magnétiques"
+       ]
+      ],
+      "hint": "Lames : simples et robustes, peu confortables. Hydropneumatique : un tapis volant. Magnétique : l'amortissement change en quelques millisecondes."
+     },
+     {
+      "k": "suspR",
+      "type": "seg",
+      "l": "Train arrière",
+      "wide": 1,
+      "opts": [
+       [
+        "leaf",
+        "Lames de ressort"
+       ],
+       [
+        "rigid",
+        "Essieu rigide"
+       ],
+       [
+        "dedion",
+        "Pont De Dion"
+       ],
+       [
+        "torsion",
+        "Essieu de torsion"
+       ],
+       [
+        "semi",
+        "Bras semi-tirés"
+       ],
+       [
+        "mac",
+        "MacPherson"
+       ],
+       [
+        "dw",
+        "Double triangulation"
+       ],
+       [
+        "multi",
+        "Multibras"
+       ],
+       [
+        "push",
+        "Poussoirs"
+       ],
+       [
+        "hydro",
+        "Hydropneumatique"
+       ],
+       [
+        "air",
+        "Pneumatique pilotée"
+       ],
+       [
+        "magneto",
+        "Amortisseurs magnétiques"
+       ]
+      ]
+     },
+     {
+      "k": "stiff",
+      "type": "range",
+      "l": "Tarage ressorts et amortisseurs",
+      "min": 0,
+      "max": 100,
+      "step": 1
+     },
+     {
+      "k": "gc",
+      "type": "range",
+      "l": "Garde au sol",
+      "min": 80,
+      "max": 300,
+      "step": 5,
+      "u": "mm"
+     },
+     {
+      "k": "arbF",
+      "type": "range",
+      "l": "Barre antiroulis avant",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "hint": "Plus raide à l'avant : plus sous-vireur."
+     },
+     {
+      "k": "arbR",
+      "type": "range",
+      "l": "Barre antiroulis arrière",
+      "min": 0,
+      "max": 100,
+      "step": 1,
+      "hint": "Plus raide à l'arrière : plus survireur."
+     }
+    ]
+   },
+   {
+    "t": "Roues et pneus",
+    "items": [
+     {
+      "k": "rim",
+      "type": "range",
+      "l": "Diamètre de jante",
+      "min": 13,
+      "max": 22,
+      "step": 1
+     },
+     {
+      "k": "tireW",
+      "type": "range",
+      "l": "Largeur des pneus",
+      "min": 145,
+      "max": 345,
+      "step": 10,
+      "u": "mm"
+     },
+     {
+      "k": "profile",
+      "type": "range",
+      "l": "Hauteur de flanc",
+      "min": 25,
+      "max": 80,
+      "step": 5,
+      "hint": "Flanc bas : précision. Flanc haut : confort."
+     },
+     {
+      "k": "stagger",
+      "type": "range",
+      "l": "Surlargeur à l'arrière",
+      "min": 0,
+      "max": 60,
+      "step": 10
+     },
+     {
+      "k": "compound",
+      "type": "seg",
+      "l": "Gomme",
+      "wide": 1,
+      "opts": [
+       [
+        "eco",
+        "Éco"
+       ],
+       [
+        "road",
+        "Route"
+       ],
+       [
+        "sport",
+        "Sport"
+       ],
+       [
+        "semi",
+        "Semi-slick"
+       ],
+       [
+        "at",
+        "Tout-terrain"
+       ]
+      ]
+     },
+     {
+      "k": "rimType",
+      "type": "seg",
+      "l": "Jantes",
+      "wide": 1,
+      "opts": [
+       [
+        "steel",
+        "Tôle"
+       ],
+       [
+        "alloy",
+        "Alliage"
+       ],
+       [
+        "forged",
+        "Forgées"
+       ]
+      ]
+     }
+    ]
+   },
+   {
+    "t": "Freins",
+    "items": [
+     {
+      "k": "brakeF",
+      "type": "seg",
+      "l": "Freins avant",
+      "wide": 1,
+      "opts": [
+       [
+        "drum",
+        "Tambours"
+       ],
+       [
+        "disc",
+        "Disques pleins"
+       ],
+       [
+        "vent",
+        "Disques ventilés"
+       ],
+       [
+        "ccm",
+        "Carbone-céramique"
+       ]
+      ]
+     },
+     {
+      "k": "brakeFd",
+      "type": "range",
+      "l": "Diamètre avant",
+      "min": 200,
+      "max": 420,
+      "step": 5,
+      "u": "mm"
+     },
+     {
+      "k": "brakeRd",
+      "type": "range",
+      "l": "Diamètre arrière",
+      "min": 180,
+      "max": 400,
+      "step": 5,
+      "u": "mm"
+     },
+     {
+      "k": "brakeR",
+      "type": "seg",
+      "l": "Freins arrière",
+      "wide": 1,
+      "opts": [
+       [
+        "drum",
+        "Tambours"
+       ],
+       [
+        "disc",
+        "Disques pleins"
+       ],
+       [
+        "vent",
+        "Disques ventilés"
+       ],
+       [
+        "ccm",
+        "Carbone-céramique"
+       ]
+      ]
+     }
+    ]
+   }
+  ],
+  "habitacle": [
+   {
+    "t": "Aménagement",
+    "items": [
+     {
+      "k": "seats",
+      "type": "seg",
+      "l": "Places",
+      "opts": [
+       [
+        2,
+        "2"
+       ],
+       [
+        4,
+        "4"
+       ],
+       [
+        5,
+        "5"
+       ],
+       [
+        7,
+        "7"
+       ]
+      ]
+     },
+     {
+      "k": "media",
+      "type": "seg",
+      "l": "Multimédia",
+      "opts": [
+       [
+        "none",
+        "Aucun"
+       ],
+       [
+        "radio",
+        "Radio"
+       ],
+       [
+        "screen",
+        "Écran tactile"
+       ],
+       [
+        "hifi",
+        "Hi-fi"
+       ]
+      ]
+     },
+     {
+      "k": "trim",
+      "type": "seg",
+      "l": "Finition",
+      "wide": 1,
+      "opts": [
+       [
+        "race",
+        "Course"
+       ],
+       [
+        "basic",
+        "Basique"
+       ],
+       [
+        "std",
+        "Standard"
+       ],
+       [
+        "prem",
+        "Premium"
+       ],
+       [
+        "lux",
+        "Luxe"
+       ]
+      ],
+      "hint": "Le luxe pèse lourd : jusqu'à 200 kg d'écart entre une finition course et une finition luxe."
+     }
+    ]
+   },
+   {
+    "t": "Sécurité",
+    "items": [
+     {
+      "k": "passive",
+      "type": "seg",
+      "l": "Sécurité passive",
+      "wide": 1,
+      "opts": [
+       [
+        "min",
+        "Minimale"
+       ],
+       [
+        "std",
+        "Standard"
+       ],
+       [
+        "adv",
+        "Avancée"
+       ]
+      ]
+     },
+     {
+      "k": "abs",
+      "type": "toggle",
+      "l": "Antiblocage (ABS)"
+     },
+     {
+      "k": "tc",
+      "type": "toggle",
+      "l": "Antipatinage"
+     },
+     {
+      "k": "esp",
+      "type": "toggle",
+      "l": "Contrôle de stabilité (ESP)"
+     }
+    ]
+   },
+   {
+    "t": "Direction",
+    "items": [
+     {
+      "k": "steering",
+      "type": "seg",
+      "l": "Assistance",
+      "wide": 1,
+      "opts": [
+       [
+        "mech",
+        "Mécanique"
+       ],
+       [
+        "hyd",
+        "Hydraulique"
+       ],
+       [
+        "elec",
+        "Électrique"
+       ]
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "STY_SHAPE": {
+  "hippo": {
+   "nose": 1.12,
+   "cowl": -160,
+   "ch": 1.1,
+   "ws": 0.12,
+   "rk": 0.9,
+   "dk": 1.22,
+   "tk": 1.2,
+   "H": 200,
+   "r": 0.35,
+   "sill": 170
+  },
+  "classique": {
+   "nose": 1.2,
+   "cowl": 170,
+   "ch": 1.08,
+   "ws": 0.28,
+   "rk": 0.55,
+   "dk": 1.04,
+   "tk": 0.95,
+   "H": 90,
+   "r": 0.7,
+   "sill": 110
+  },
+  "profile": {
+   "nose": 1,
+   "cowl": 0,
+   "ch": 1,
+   "ws": 0.9,
+   "rk": -0.55,
+   "dk": 0.78,
+   "tk": 0.58,
+   "H": 20,
+   "r": 1.9,
+   "sill": 30
+  },
+  "ponton": {
+   "nose": 1.04,
+   "cowl": 0,
+   "ch": 1,
+   "ws": 0.75,
+   "rk": 0.18,
+   "dk": 1,
+   "tk": 1,
+   "H": 0,
+   "r": 1.2
+  },
+  "ailerons": {
+   "nose": 0.98,
+   "cowl": 90,
+   "ch": 0.98,
+   "ws": 0.55,
+   "rk": 0,
+   "dk": 0.96,
+   "tk": 1.05,
+   "H": -35,
+   "r": 0.8
+  },
+  "tendu": {
+   "nose": 0.8,
+   "cowl": 0,
+   "ch": 0.96,
+   "ws": 1.15,
+   "rk": 0.12,
+   "dk": 1.06,
+   "tk": 1.1,
+   "H": -15,
+   "r": 0.35
+  },
+  "aero": {
+   "nose": 0.9,
+   "cowl": 0,
+   "ch": 1,
+   "ws": 1.3,
+   "rk": -0.15,
+   "dk": 1.02,
+   "tk": 1.02,
+   "H": 0,
+   "r": 1.4
+  },
+  "bio": {
+   "nose": 0.97,
+   "cowl": 0,
+   "ch": 1,
+   "ws": 1.2,
+   "rk": -0.22,
+   "dk": 0.98,
+   "tk": 0.9,
+   "H": 15,
+   "r": 2.2
+  },
+  "moderne": {
+   "nose": 1.06,
+   "cowl": 0,
+   "ch": 1.05,
+   "ws": 1.35,
+   "rk": -0.1,
+   "dk": 1.1,
+   "tk": 1.12,
+   "H": -10,
+   "r": 0.8
+  }
  }
 }

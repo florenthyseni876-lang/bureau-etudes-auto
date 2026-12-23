@@ -7,6 +7,7 @@ func tests() -> Array:
 		["Modèle moteur : moteurs connus et conceptions au hasard = web", _test_moteurs],
 		["Modèle véhicule : masses, aérodynamique, départ arrêté, vitesse, freins, tenue, consommation, coûts, contrôles = web", _test_vehicules],
 		["Entreprise : 7 parties complètes, trimestre par trimestre (marché, presse, rivaux, marketing, courses) = web", _test_entreprise],
+		["Marque jouée dans le jeu : fondation dans l'usine, conception en sept étapes, lancement, ventes, course, sauvegarde", _test_marque],
 	]
 
 
@@ -239,3 +240,129 @@ func _test_entreprise() -> Array:
 		if moi != [x[2], x[3]]:
 			ecarts.append("%s / %s" % [moi, x])
 	return [ecarts.is_empty(), "%d parties, %d trimestres identiques, %.1f ms par trimestre ; %d écart(s) : %s" % [(ref.parties as Array).size(), trimestres, calcul / 1000.0 / maxi(1, trimestres), ecarts.size(), " | ".join(ecarts.slice(0, 7)) if not ecarts.is_empty() else "aucun"]]
+
+
+func _p() -> Panneau:
+	return Interface.panneau_actif() as Panneau
+
+
+func _test_marque() -> Array:
+	var car: Carriere = jeu.get_meta("carriere")
+	var err: Array[String] = []
+	Partie.temps_fige = true
+	Partie.minute = 600.0
+	Partie.argent = 3000000.0
+	jeu.atelier.reputation = 85.0
+	jeu.atelier.xp.moteur = 5000.0
+	car.c.dipl = {"cap": 1, "bts": 1, "ing": 1}
+	car.c.emp = "ing"
+	car.c.grade = 3
+	car.immo.acheter("usine1", "cash")
+	var reste := Partie.argent
+	var inv := car.investisseurs()
+	PanneauxImmo.bureau_etudes(car, "usine1")
+	await _images(1)
+	(_p().find_children("*", "LineEdit", true, false)[0] as LineEdit).text = "Automobiles Vallon"
+	if not _p().appuyer("Fonder ma marque ici"):
+		return [false, "bouton de fondation absent ou grisé : %s" % str(car.conditions_fondation(0.0))]
+	await _images(1)
+	var e := car.marque
+	if e.G.is_empty() or Partie.argent != 0.0 or absf(float(e.G.cash) - reste - inv) > 1.0 or car.c.emp != "fondateur" or car.immo.a("usine1") or e.G.co != "Automobiles Vallon":
+		err.append("fondation : caisse %s (attendu %s), argent %s, emploi %s" % [e.G.get("cash"), reste + inv, Partie.argent, car.c.emp])
+	_p().appuyer("Commencer")
+	await _images(2)
+	if not _p() is EcranMarque or not _p().appuyer("Concevoir ma première voiture"):
+		return [false, "quartier général : conception introuvable"]
+	await _images(2)
+	var c := _p() as EcranConception
+	if c == null:
+		return [false, "écran de conception absent"]
+	# chaque réglage se pilote depuis l'écran ; un choix pas encore recherché reste grisé
+	var p0 := e.moteur.peakP
+	for h: HSlider in c.find_children("*", "HSlider", true, false):
+		if h.max_value == 110.0 and h.min_value == 60.0:
+			h.value = 86.0
+	await _images(12)
+	if absf(float(e.S.bore) - 86.0) > 0.01 or e.moteur.peakP == p0:
+		err.append("alésage %s, puissance inchangée" % e.S.bore)
+	c._change("fuelSys", "mpi")
+	c._change("cat", "gpf")
+	var etapes := 0
+	for i in 12:
+		if c.onglet_courant() == 6:
+			break
+		var avant := c.onglet_courant()
+		if c._suivant.disabled:
+			err.append("étape %d bloquée : %s" % [avant, c._avis.text])
+			break
+		if avant == 4:
+			for k: String in ["abs", "esp", "tc"]:
+				c._change(k, true)
+			c._change("passive", "std")
+		c._valider()
+		await _images(2)
+		if c.onglet_courant() != avant:
+			etapes += 1
+	if etapes != 6 or not c.appuyer("+2 %") or not c.appuyer("Lancer le développement"):
+		return [false, "%d étapes, lancement refusé : %s" % [etapes, c._avis.text]]
+	await _images(2)
+	var q := _p() as EcranMarque
+	if q == null or e.G.get("wiz") != null or (e.G.models as Array).size() != 1:
+		return [false, "retour au quartier général"]
+	# deux ans de temps qui passe : le journal, les décisions et les courses s'enchaînent en fenêtres
+	var vues := {}
+	e.graine = 42
+	for i in 60:
+		if (e.G.hist as Array).size() >= 3 or e.G.over:
+			break
+		var a := _p()
+		if a is EcranMarque:
+			if vues.has("journal") and not vues.has("engage") and not CompetitionBE.a_faire(e).is_empty():
+				var ev := CompetitionBE.a_faire(e)
+				var r := CompetitionBE.engager(e, ev.key, "m1", CompetitionBE.pilotes(int(ev.y))[4].n, 2)
+				vues.engage = r
+			a.appuyer("Trimestre suivant")
+		elif a is CourseBE:
+			vues.course = true
+			a.appuyer("Aller à l'arrivée")
+			await _images(3)
+			if (a as CourseBE)._fin.text == "":
+				err.append("course sans bilan")
+			a.fermer()
+		elif a.titre != "" and not MarketingBE.decision(e).is_empty():
+			vues.decision = true
+			a.appuyer("Choisir : " + str(MarketingBE.decision(e).opts[0].l))
+		else:
+			vues.journal = true
+			a.appuyer("Refermer le journal")
+		await _images(2)
+	var m: Dictionary = e.G.models[0]
+	if float(m.sold) <= 0.0 or not vues.has("journal") or not vues.has("course"):
+		err.append("vendues %s, fenêtres vues %s, faillite %s" % [m.sold, vues.keys(), e.G.over])
+	# toutes les pages se construisent, à la manette aussi (LB / RB)
+	for i in 7:
+		q.choisir_onglet(i)
+		await _images(1)
+		if q._onglets.get_tab_control(i).get_child(0).get_child_count() < 2:
+			err.append("page %d vide" % i)
+	# le temps passe tout seul à l'écran, pas ailleurs
+	var qt := float(e.G.qt)
+	await _images(30)
+	var passe := float(e.G.qt) != qt
+	# sauvegarde en JSON puis relecture
+	var d: Dictionary = JSON.parse_string(JSON.stringify(car.ecrire(), "", false, true))
+	Interface.fermer_tout()
+	qt = float(e.G.qt)
+	await _images(20)
+	if not passe or float(e.G.qt) != qt:
+		err.append("temps : passe au siège %s, arrêté en ville %s" % [passe, float(e.G.qt) == qt])
+	car.lire(d)
+	var relu: bool = car.marque.G.co == "Automobiles Vallon" and (car.marque.G.models as Array).size() == 1 and int(car.marque.G.y) == int(e.G.y) and absf(float(car.marque.G.cash) - float(e.G.cash)) < 1.0 and car.siege("usine1")
+	PanneauxImmo.fiche(car, "usine1")
+	await _images(1)
+	var siege: bool = _p().appuyer("Ouvrir le quartier général")
+	await _images(1)
+	siege = siege and _p() is EcranMarque
+	Interface.fermer_tout()
+	Partie.temps_fige = false
+	return [err.is_empty() and relu and siege, "%s, %s ch, %s vendues en 3 ans, caisse %s ; fenêtres %s ; relue %s, siège %s ; erreurs : %s" % [m.name, OutilsBE.nombre(m.met.P), OutilsBE.nombre(m.sold), e.argent(e.G.cash), vues.keys(), relu, siege, " | ".join(err) if not err.is_empty() else "aucune"]]
