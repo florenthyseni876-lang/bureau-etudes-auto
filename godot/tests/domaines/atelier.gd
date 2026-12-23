@@ -351,6 +351,7 @@ func _panneau() -> Panneau:
 
 
 func _test_vidange() -> Array:
+	Outillage.de(jeu).pris.assign(Outillage.NOMS.keys())      # la servante a ses propres tests (outillage)
 	var a := jeu.atelier
 	var g := jeu.garage
 	var j: Array[String] = []

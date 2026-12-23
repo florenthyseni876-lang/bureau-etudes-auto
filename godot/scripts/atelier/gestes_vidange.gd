@@ -34,7 +34,7 @@ static func pieces_prises() -> Array:
 static func etat_neuf() -> Dictionary:
 	return {
 		"phase": "aucun",
-		"fournitures": false, "bac": "range",      # range, main, pose
+		"fournitures": false, "pris": [], "bac": "range",      # range, main, pose
 		"bouchon": "serre", "vidange": 0.0, "coule": false,
 		"filtre": "ancien", "joint": false,         # ancien, depose, neuf
 		"bac_vide": false, "remplissage_ouvert": false,
@@ -56,6 +56,51 @@ func commencer() -> void:
 	_interactions_fixes()
 
 
+## Une panne peut demander l'huile, le filtre, ou l'un puis l'autre : le bac ressert.
+func completer() -> void:
+	if e.bac_vide and (_reste("huile") and float(e.vidange) < 1.0 or _reste("filtre_huile") and e.filtre == "ancien"):
+		e.bac_vide = false
+		e.fournitures = _fournies()
+
+
+## Le bac du garage à prendre pour cette voiture-ci : une seule à la fois le propose (d'abord celle qui est levée), et pas les mains pleines.
+func _mon_tour() -> bool:
+	if e.bac != "range" or e.bac_vide:
+		return false
+	var premiere: GestesVidange = null
+	for o: Dictionary in atelier.ordres:
+		if o.zone != ordre.zone or atelier.a_ami(o) != atelier.a_ami(ordre):
+			continue
+		for g: GestesTravail in atelier.familles_de(o):
+			if not g is GestesVidange:
+				continue
+			var v := g as GestesVidange
+			if v.e.bac == "main":
+				return false
+			if v.e.bac == "range" and not v.e.bac_vide and (premiere == null or v.leve() and not premiere.leve()):
+				premiere = v
+	return premiere == self
+
+
+## Place de cette vidange parmi celles du garage : leurs bacs rangés s'empilent.
+func _rang() -> int:
+	var n := 0
+	for o: Dictionary in atelier.ordres:
+		if o == ordre:
+			break
+		if o.zone == ordre.zone and atelier.familles_de(o).any(func(g: GestesTravail) -> bool: return g is GestesVidange):
+			n += 1
+	return n
+
+
+func _reste(id: String) -> bool:
+	return demande(id) and not ordre.done.has(id)
+
+
+func _fournies() -> bool:
+	return pieces_prises().all(func(id: String) -> bool: return not _reste(id) or (e.pris as Array).has(id))
+
+
 func arreter() -> void:
 	e.phase = "aucun"
 	atelier.jeu.interactions.retirer_par_nom("vidange:%s:" % ordre.id)
@@ -65,18 +110,22 @@ func arreter() -> void:
 # ═══════════ Ce que l'atelier demande ═══════════
 
 func manque() -> String:
-	if not ordre.done.has("huile") or not ordre.done.has("filtre_huile"):
+	if _reste("huile") or _reste("filtre_huile"):
 		if not e.fournitures:
+			if not _reste("filtre_huile"):
+				return "Il vous faut de l'huile neuve : prenez-la à l'étagère (pièces des ordres en cours)."
+			if not _reste("huile"):
+				return "Il vous faut un filtre à huile neuf : prenez-le à l'étagère (pièces des ordres en cours)."
 			return "Il vous faut de l'huile neuve et un filtre : prenez-les à l'étagère (pièces des ordres en cours)."
-		if float(e.vidange) < 1.0:
+		if _reste("huile") and float(e.vidange) < 1.0:
 			return "Vidangez l'ancienne huile (bouchon sous le carter, pont levé, bac dessous)."
-		if e.filtre != "neuf":
+		if _reste("filtre_huile"):
 			return "Remplacez le filtre à huile."
 		if e.bouchon != "serre":
 			return "Remontez le bouchon de vidange."
 		if e.bac == "pose":
 			return "Retirez le bac de vidange."
-		if not e.rempli:
+		if _reste("huile") and not e.rempli:
 			return "Remplissez le moteur d'huile neuve (capot ouvert, pont baissé)."
 	if e.remplissage_ouvert:
 		return "Refermez le bouchon de remplissage."
@@ -135,14 +184,22 @@ func remarques() -> Array:
 
 
 func etapes() -> Array:
-	return [
-		["Prendre filtre et huile à l'étagère", e.fournitures],
-		["Monter la voiture sur le pont et lever", leve() or float(e.vidange) > 0.0],
-		["Bac de vidange sous le carter", e.bac == "pose" or e.bac_vide],
-		["Dévisser le bouchon, vidanger (%d %%)" % int(float(e.vidange) * 100.0), float(e.vidange) >= 1.0],
-		["Remplacer le filtre à huile", e.filtre == "neuf"],
-		["Revisser le bouchon au couple", e.bouchon == "serre" and float(e.vidange) >= 1.0],
-		["Retirer et vider le bac", e.bac_vide],
+	var huile := demande("huile")
+	var filtre := demande("filtre_huile")
+	var l := [
+		["Prendre %s à l'étagère" % ("filtre et huile" if huile and filtre else ("l'huile" if huile else "le filtre à huile")), e.fournitures],
+		["Monter la voiture sur le pont et lever", leve() or float(e.vidange) > 0.0 or e.filtre != "ancien"],
+		["Bac de vidange sous le carter", e.bac == "pose" or e.bac_vide]]
+	if huile:
+		l.append(["Dévisser le bouchon, vidanger (%d %%)" % int(float(e.vidange) * 100.0), float(e.vidange) >= 1.0])
+	if filtre:
+		l.append(["Remplacer le filtre à huile", e.filtre == "neuf"])
+	if huile:
+		l.append(["Revisser le bouchon au couple", e.bouchon == "serre" and float(e.vidange) >= 1.0])
+	l.append(["Retirer et vider le bac", e.bac_vide])
+	if not huile:
+		return l
+	return l + [
 		["Baisser le pont, ouvrir le capot", int(ordre.st.capot) == 1 or e.rempli],
 		["Verser l'huile (%s / %s l)" % [_l(e.verse), _l(capacite)], e.rempli and not e.trop],
 		["Contrôler à la jauge", e.jauge],
@@ -154,10 +211,11 @@ func etapes() -> Array:
 ## Travail automatique : gestes finis. Les pièces, elles, sont échangées par Atelier.travail_auto (inventaire, temps, avance).
 func faire_tout() -> void:
 	e.fournitures = true
+	e.pris = pieces_prises()
 	e.vidange = 1.0
 	e.coule = false
 	e.bouchon = "serre"
-	e.filtre = "neuf"
+	e.filtre = "neuf" if demande("filtre_huile") else "ancien"
 	e.joint = true
 	e.bac = "range"
 	e.bac_vide = true
@@ -169,7 +227,7 @@ func faire_tout() -> void:
 
 
 func pieces_fournies() -> Array:
-	return ["huile", "filtre_huile"] if e.fournitures else []
+	return e.pris
 
 
 func ecrire() -> Dictionary:
@@ -178,6 +236,8 @@ func ecrire() -> Dictionary:
 
 func lire(d: Dictionary) -> void:
 	e.merge(d, true)
+	if e.fournitures and not d.has("pris"):        # sauvegarde d'avant : huile et filtre ensemble
+		e.pris = pieces_prises()
 	e.coule = e.bouchon == "retire" and float(e.vidange) < 1.0   # l'écoulement reprend s'il restait de l'huile
 
 
@@ -200,16 +260,17 @@ func _prendre_fournitures() -> void:
 	if e.fournitures or e.phase != "travail" or atelier.mandataire.is_valid() or atelier.a_ami(ordre):
 		return
 	var inv := atelier.inventaire
-	var ih := inv.trouver("neuve", "huile")
-	var i_f := inv.trouver("neuve", "filtre_huile")
-	if ih < 0 or i_f < 0:
+	var ids := pieces_prises().filter(func(id: String) -> bool: return _reste(id) and not (e.pris as Array).has(id))
+	if ids.is_empty() or ids.any(func(id: String) -> bool: return inv.trouver("neuve", id) < 0):
+		e.fournitures = ids.is_empty()
 		return
-	for i: int in [maxi(ih, i_f), mini(ih, i_f)]:
-		var it := inv.retirer(i)
+	for id: String in ids:
+		var it := inv.retirer(inv.trouver("neuve", id))
 		if str(it.get("src", "")) == "achat":
 			ordre.avance = ReglesAtelier.r2(float(ordre.avance) + float(it.get("paye", 0.0)))
+	e.pris = (e.pris as Array) + ids
 	e.fournitures = true
-	Interface.notifier("Huile neuve et filtre prêts pour la vidange de la %s." % atelier.nom_voiture(ordre), "info")
+	Interface.notifier("%s pour la vidange de la %s." % ["Huile neuve et filtre prêts" if ids.size() == 2 else ("Huile neuve prête" if ids[0] == "huile" else "Filtre à huile neuf prêt"), atelier.nom_voiture(ordre)], "info")
 
 
 ## Écoulement de l'huile : le débit baisse au fil de la vidange ; le niveau monte dans le bac.
@@ -296,7 +357,7 @@ func _points_voiture() -> void:
 		else:
 			e.bouchon = "serre"
 			atelier.jeu.bruitages.jouer("clic"), 2.0)
-	_i_bouchon.visible = func() -> bool: return _en_travail() and leve() and not (e.bouchon == "serre" and float(e.vidange) >= 1.0)
+	_i_bouchon.visible = func() -> bool: return _en_travail() and leve() and demande("huile") and not (e.bouchon == "serre" and float(e.vidange) >= 1.0)
 	_i_bouchon.raison = func() -> String:
 		if e.bouchon == "serre" and e.bac != "pose":
 			return "Placez d'abord le bac de vidange sous le carter."
@@ -305,6 +366,7 @@ func _points_voiture() -> void:
 		return ""
 	_i_bouchon.son = "cliquet"
 	_i_bouchon.rayon = 0.12
+	Outillage.garder(atelier.jeu, _i_bouchon, str(ordre.mdl))
 	inter.ajouter(_i_bouchon)
 	# ── filtre à huile : dévisser (1,8 s), huiler le joint (0,7 s), visser le neuf (1,3 s) ──
 	_i_filtre = Interactif.creer(_nom("filtre"), pf, func() -> String:
@@ -314,7 +376,7 @@ func _points_voiture() -> void:
 			"depose":
 				return "Huiler le joint du filtre neuf" if not e.joint else "Visser le filtre neuf (serrage à la main)"
 		return "", _geste_filtre, 1.8)
-	_i_filtre.visible = func() -> bool: return _en_travail() and leve() and e.filtre != "neuf"
+	_i_filtre.visible = func() -> bool: return _en_travail() and leve() and demande("filtre_huile") and e.filtre != "neuf"
 	_i_filtre.raison = func() -> String:
 		if e.filtre == "ancien" and e.bac != "pose":
 			return "Placez d'abord le bac de vidange sous le carter."
@@ -323,18 +385,19 @@ func _points_voiture() -> void:
 		return ""
 	_i_filtre.son = "cliquet"
 	_i_filtre.rayon = 0.14
+	Outillage.garder(atelier.jeu, _i_filtre, str(ordre.mdl))
 	inter.ajouter(_i_filtre)
 	# ── bouchon de remplissage : ouvrir, refermer (capot ouvert, pont baissé) ──
 	var capot_ouvert := func() -> bool: return int(ordre.st.capot) == 1
 	var i_remp := Interactif.creer(_nom("remplissage"), pr, func() -> String:
 		return "Refermer le bouchon de remplissage" if e.remplissage_ouvert else "Ouvrir le bouchon de remplissage d'huile", func() -> void:
 		e.remplissage_ouvert = not e.remplissage_ouvert)
-	i_remp.visible = func() -> bool: return _en_travail() and capot_ouvert.call() and pont_bas() and not _peut_verser()
+	i_remp.visible = func() -> bool: return _en_travail() and demande("huile") and capot_ouvert.call() and pont_bas() and not _peut_verser()
 	i_remp.raison = func() -> String:
 		if not e.remplissage_ouvert:
 			if e.bouchon != "serre":
 				return "Remontez et serrez d'abord le bouchon de vidange."
-			if e.filtre != "neuf":
+			if e.filtre == "depose" or _reste("filtre_huile"):
 				return "Remontez d'abord le filtre à huile."
 			if float(e.vidange) < 1.0:
 				return "Vidangez d'abord l'ancienne huile."
@@ -353,6 +416,7 @@ func _points_voiture() -> void:
 	i_verser.progression = func() -> float: return clampf(float(e.verse) / capacite, 0.0, 1.0)
 	i_verser.son = "verse"
 	i_verser.rayon = 0.1
+	Outillage.garder(atelier.jeu, i_verser, str(ordre.mdl))
 	inter.ajouter(i_verser)
 	# ── jauge ──
 	var i_jauge := Interactif.creer(_nom("jauge"), pj, func() -> String:
@@ -387,10 +451,11 @@ func _interactions_fixes() -> void:
 	var g := atelier.garage_de(ordre)
 	var inter := atelier.jeu.interactions
 	if g.rangement_bac:
-		var i_prendre := Interactif.creer(_nom("bac_prendre"), g.rangement_bac, "Prendre le bac de vidange", func() -> void:
+		var i_prendre := Interactif.creer(_nom("bac_prendre"), g.rangement_bac, func() -> String:
+			return "Prendre le bac de vidange" + (" (%s)" % atelier.nom_voiture(ordre) if atelier.ordres.size() > 1 else ""), func() -> void:
 			e.bac = "main")
 		i_prendre.decalage = Vector3(0, 0.15, 0)
-		i_prendre.visible = func() -> bool: return _en_travail() and e.bac == "range" and not e.bac_vide
+		i_prendre.visible = func() -> bool: return _en_travail() and _mon_tour()
 		i_prendre.rayon = 0.35
 		inter.ajouter(i_prendre)
 	_sous_carter = Node3D.new()
@@ -403,15 +468,18 @@ func _interactions_fixes() -> void:
 		else:
 			e.bac = "range"
 			e.bac_vide = true
-			Interface.notifier("%s l d'huile usagée versés dans le fût." % _l(capacite), "info"), 0.0)
+			if float(e.vidange) > 0.0:
+				Interface.notifier("%s l d'huile usagée versés dans le fût." % _l(capacite), "info"), 0.0)
 	i_bac.visible = func() -> bool: return _en_travail() and leve() and (e.bac == "main" or e.bac == "pose")
 	i_bac.raison = func() -> String:
 		if e.bac == "pose" and e.bouchon != "serre":
 			return "Le bouchon est ouvert : l'huile coulerait par terre."
 		if e.bac == "pose" and e.filtre == "depose":
 			return "Remontez d'abord le filtre (il goutte encore)."
-		if e.bac == "pose" and float(e.vidange) < 1.0:
+		if e.bac == "pose" and _reste("huile") and float(e.vidange) < 1.0:
 			return "Videz d'abord l'ancienne huile."
+		if e.bac == "pose" and _reste("filtre_huile"):
+			return "Changez d'abord le filtre à huile."
 		return ""
 	i_bac.rayon = 0.4
 	i_bac.portee = 3.2
@@ -498,7 +566,7 @@ func _visuels() -> void:
 		bac.rotation.y = voiture.physique.ry
 	elif e.bac == "range" and g.rangement_bac:
 		bac.visible = true
-		bac.global_position = g.rangement_bac.global_position
+		bac.global_position = g.rangement_bac.global_position + Vector3(0, 0.03 * _rang(), 0)
 		bac.rotation.y = 0.0
 	else:
 		bac.visible = false

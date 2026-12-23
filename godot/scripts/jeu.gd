@@ -340,8 +340,8 @@ func _mettre_a_jour_hud() -> void:
 	hud.regler_action(texte, _action_hud.progression)
 	if Reglages.manette_active:
 		hud.regler_aide(("Stick G : diriger · RT / LT : accélérer, freiner · %s : frein à main · %s : vue · %s : descendre · %s : klaxon · %s : carnet · Start : menu" if mode == "volant"
-			else "Stick G : marcher · stick D : regarder · %s : courir · %s : agir · %s : monter · %s : carrière · %s : carnet · Start : menu") % (
-			["frein_main", "vue", "voiture", "klaxon", "carnet"] if mode == "volant" else ["courir", "interagir", "voiture", "carriere", "carnet"]).map(Reglages.nom_bouton))
+			else "Stick G : marcher · stick D : regarder · %s : courir · %s : se baisser · %s : agir · %s : monter · %s : carrière · %s : carnet · Start : menu") % (
+			["frein_main", "vue", "voiture", "klaxon", "carnet"] if mode == "volant" else ["courir", "accroupir", "interagir", "voiture", "carriere", "carnet"]).map(Reglages.nom_bouton))
 	elif mode == "volant":
 		var rapports := ""
 		if Reglages.boite_manuelle:
@@ -351,6 +351,6 @@ func _mettre_a_jour_hud() -> void:
 			rapports, Reglages.nom_touche("frein_main"), Reglages.nom_touche("vue"), Reglages.nom_touche("voiture"), Reglages.nom_touche("klaxon"),
 			Reglages.nom_touche("carnet")])
 	else:
-		hud.regler_aide("%s %s %s %s : marcher · %s : courir · souris : regarder · %s : agir · %s : monter · %s : carnet · Échap : menu" % [
+		hud.regler_aide("%s %s %s %s : marcher · %s : courir · %s : se baisser · souris : regarder · %s : agir · %s : monter · %s : carnet · Échap : menu" % [
 			Reglages.nom_touche("avancer"), Reglages.nom_touche("gauche"), Reglages.nom_touche("reculer"), Reglages.nom_touche("droite"),
-			Reglages.nom_touche("courir"), Reglages.nom_touche("interagir"), Reglages.nom_touche("voiture"), Reglages.nom_touche("carnet")])
+			Reglages.nom_touche("courir"), Reglages.nom_touche("accroupir"), Reglages.nom_touche("interagir"), Reglages.nom_touche("voiture"), Reglages.nom_touche("carnet")])

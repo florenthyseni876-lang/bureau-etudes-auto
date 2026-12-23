@@ -795,23 +795,21 @@ func confier(o: Dictionary) -> void:
 
 
 ## Crée les gestes détaillés de l'ordre : une instance par famille qui prend en charge au moins une pièce de l'ordre
-## (une famille n'a qu'une instance à la fois dans l'atelier : un seul bac de vidange…). Renvoie la première.
+## (chaque voiture a les siennes : deux voitures aux freins se font en même temps). Renvoie la première.
 func _brancher_gestes(o: Dictionary) -> GestesTravail:
 	if not gestes_detailles or voiture_de(o) == null:
 		return gestes_de(o)
 	var liste: Array = _gestes.get(o.id, [])
 	var prises_ailleurs := []
+	var boutons: Dictionary = o.get("boutons", {})
 	for g: GestesTravail in liste:
+		g.completer()
 		prises_ailleurs.append_array((g.get_script() as GDScript).call("pieces_prises"))
 	for f: GDScript in familles_gestes:
 		var prises: Array = f.call("pieces_prises")
-		if not prises.any(func(id: String) -> bool: return (o.ordre as Array).has(id) and not prises_ailleurs.has(id)):
+		if not prises.any(func(id: String) -> bool: return Diagnostic.a_changer(o, id) and not boutons.has(id) and not prises_ailleurs.has(id)):
 			continue
-		var deja := false
-		for l: Array in _gestes.values():
-			for g: GestesTravail in l:
-				deja = deja or g.get_script() == f
-		if deja:
+		if liste.any(func(g: GestesTravail) -> bool: return g.get_script() == f):
 			continue
 		var g: GestesTravail = f.new()
 		g.atelier = self
@@ -826,11 +824,26 @@ func _brancher_gestes(o: Dictionary) -> GestesTravail:
 	return gestes_de(o)
 
 
+## Gestes détaillés ou boutons des panneaux (réglage du joueur). Une voiture déjà entamée à la main se termine à la main.
+func regler_gestes(oui: bool) -> void:
+	gestes_detailles = oui
+	for o: Dictionary in ordres:
+		if o.get("etat", "") != "travail":
+			continue
+		if oui:
+			_brancher_gestes(o)
+		elif familles_de(o).all(func(g: GestesTravail) -> bool: return g.intact()):
+			for g: GestesTravail in familles_de(o):
+				g.arreter()
+			_gestes.erase(o.id)
+
+
 ## Pièces de l'ordre faites par des gestes détaillés (les boutons du panneau ne les proposent pas).
 func pieces_par_gestes(o: Dictionary) -> Array:
 	var l := []
+	var boutons: Dictionary = o.get("boutons", {})
 	for g: GestesTravail in familles_de(o):
-		l.append_array((g.get_script() as GDScript).call("pieces_prises"))
+		l.append_array(((g.get_script() as GDScript).call("pieces_prises") as Array).filter(func(id: String) -> bool: return not boutons.has(id) and g.prend(id)))
 	return l
 
 
@@ -1316,9 +1329,13 @@ func basculer_roues(o: Dictionary, ax: String) -> String:
 			var p := Catalogues.piece(id)
 			if p.zone == "roue" and (p.ax == ax or p.ax == "*"):
 				return "Une pièce est démontée sur ces roues."
-		o.st[ax] = 0
-	else:
-		o.st[ax] = 1
+	var deposer := int(o.st[ax]) == 0
+	for g: GestesTravail in familles_de(o):
+		if g.tient_essieu(ax):
+			var r := g.regler_essieu(ax, deposer)
+			if r != "":
+				return r
+	o.st[ax] = 1 if deposer else 0
 	var minutes := roundf(8.0 * facteur_roues(o))
 	avancer_minutes(minutes)
 	_ng(o, "roues", "", minutes)
@@ -1336,7 +1353,12 @@ func inspecter(o: Dictionary, id: String) -> String:
 	avancer_minutes(4)
 	_ng(o, "insp", id, 4)
 	if not o.insp.has(id):
+		var savait := Diagnostic.trouvee(o)
 		o.insp[id] = 1
+		if o.get("symp") is Dictionary and Diagnostic.trouvee(o):
+			if not savait:
+				Interface.notifier("Cause trouvée : %s. Les étapes de la réparation sont affichées." % PiecesAuto.nom(str(o.mdl), id).to_lower(), "bien")
+			_brancher_gestes(o)
 		o.ni = int(o.ni) + 1
 		if int(o.ni) <= 8:
 			o.comp["diagnostic"] = float(o.comp.get("diagnostic", 0.0)) + 2.0
@@ -1356,6 +1378,8 @@ func demonter(o: Dictionary, id: String) -> String:
 		return "Inventaire plein : jetez ou revendez des pièces usagées."
 	var m_dep := maxf(4.0, ReglesAtelier.rond(float(Catalogues.piece(id).mo) * 0.4))
 	prendre_en_charge(o)
+	if not pieces_par_gestes(o).has(id):
+		o.get_or_add("boutons", {})[id] = 1      # commencée au panneau : elle s'y finit
 	avancer_minutes(m_dep)
 	_ng(o, "dep", id, m_dep)
 	deposer_usagee(o, id)
@@ -1411,6 +1435,9 @@ func remettre_ancienne(o: Dictionary, id: String) -> String:
 	avancer_minutes(m_rem)
 	_ng(o, "rem", id, m_rem)
 	o.rem.erase(id)
+	if o.has("boutons"):
+		(o.boutons as Dictionary).erase(id)
+	_brancher_gestes(o)
 	return ""
 
 
@@ -1496,10 +1523,15 @@ func mes_ordres(zone: String) -> Array:
 	return mieux
 
 
-## Pièces neuves qui manquent pour les ordres en cours de ce garage : [à prendre au stock], [à commander].
+## Pièces neuves qui manquent pour les ordres en cours de ce garage : [à prendre au stock], [à commander]. Une pièce y figure
+## autant de fois que des voitures l'attendent.
 func besoins(zone: String) -> Array:
 	var miens := mes_ordres(zone)
 	var reste := {}
+	var en_main := {}
+	for it: Dictionary in inventaire.objets:
+		if it.k == "neuve":
+			en_main[it.id] = int(en_main.get(it.id, 0)) + 1
 	var prendre := []
 	var commander := []
 	for o: Dictionary in _en_cours(zone):
@@ -1507,11 +1539,10 @@ func besoins(zone: String) -> Array:
 			continue
 		var fournies := pieces_fournies(o)
 		for id: String in Diagnostic.a_remplacer(o):
-			if o.done.has(id) or prendre.has(id) or commander.has(id):
+			if o.done.has(id) or fournies.has(id):
 				continue
-			if fournies.has(id):
-				continue
-			if inventaire.trouver("neuve", id) >= 0:
+			if int(en_main.get(id, 0)) > 0:
+				en_main[id] = int(en_main[id]) - 1
 				continue
 			if not miens.has(o):
 				continue

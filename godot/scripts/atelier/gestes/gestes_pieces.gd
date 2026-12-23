@@ -118,25 +118,34 @@ func _init() -> void:
 func commencer() -> void:
 	name = "GestesPieces_" + str(ordre.id)
 	e.phase = "travail"
+	completer()
+
+
+## Pièces à changer pas encore montrées : au début du travail, puis chaque fois que la panne en révèle une.
+func completer() -> void:
 	for id: String in SPECS:
-		if _concerne(id):
+		if _concerne(id) and not _v.has(id):
 			_construire(id)
-	if _concerne("bougies"):
+	if _concerne("bougies") and _bougies.is_empty():
 		_construire_bougies()
-	if _concerne("courroie_acc"):
+	if _concerne("courroie_acc") and _courroie.is_empty():
 		_construire_courroie()
-	if _v.keys().any(func(id: String) -> bool: return str(Catalogues.piece(id).zone) == "dessous"):
+	if _baladeuse == null and _v.keys().any(func(id: String) -> bool: return str(Catalogues.piece(id).zone) == "dessous"):
 		_construire_baladeuse()
 		_construire_protection()
 	# la batterie et la boîte d'origine sont dans la baie : on les sépare, la pièce des gestes les remplace
 	var origine := {"batterie": "batterie", "embrayage": "boite"}
 	for id: String in origine:
-		if _v.has(id):
+		if _v.has(id) and not _v[id].has("origine"):
 			var p: Dictionary = voiture.carrosserie.separer_baie()
 			if p.has(origine[id]):
 				_v[id].origine = p[origine[id]]
 				(p[origine[id]] as Node3D).visible = id != "batterie"   # la boîte reste jusqu'à sa dépose
 	_visuels()
+
+
+func prend(id: String) -> bool:
+	return not demande(id) or _concerne(id)
 
 
 func arreter() -> void:
@@ -304,16 +313,16 @@ func lire(d: Dictionary) -> void:
 # ═══════════ Règles ═══════════
 
 func _voulu(id: String) -> bool:
-	return (ordre.ordre as Array).has(id) and not ordre.done.has(id)
+	return demande(id) and not ordre.done.has(id)
 
 
 func _fait(id: String) -> bool:
-	return (ordre.ordre as Array).has(id) and ordre.done.has(id)
+	return demande(id) and ordre.done.has(id)
 
 
 ## La pièce est dans l'ordre, ou déjà touchée (js/46 relevant).
 func _concerne(id: String) -> bool:
-	if not (ordre.ordre as Array).has(id) and not e.s.has(id):
+	if not demande(id) and not e.s.has(id):
 		return false
 	if not ordre.parts.has(id) or ordre.parts[id].has("na"):
 		return false
@@ -735,6 +744,7 @@ func _ajouter(nom: String, noeud: Node3D, libelle: Callable, action: Callable, m
 	it.raison = raison
 	it.rayon = rayon
 	it.son = son
+	Outillage.garder(atelier.jeu, it, str(ordre.mdl))
 	atelier.jeu.interactions.ajouter(it)
 
 

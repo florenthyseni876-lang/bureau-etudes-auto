@@ -7,15 +7,19 @@ extends CharacterBody3D
 const MARCHE := 3.3
 const COURSE := 6.2
 const HAUTEUR_YEUX := 1.65
+const HAUTEUR_YEUX_BAISSE := 1.05   ## js/47 : 1,08 m pour des yeux à 1,70 m debout
+const MARCHE_BAISSE := 1.5
 
 var tete: Node3D
 var sol: Callable
 var actif := false                ## faux quand le joueur est au volant (le piéton est alors caché et inactif)
+var accroupi := false             ## baissé (touche X, bouton X) pour regarder sous une voiture
 var commande_externe := {}        ## tests : {avant, cote, courir} imposés
 var _tangage := 0.0
 var _vitesse := Vector3.ZERO
 var _y := 0.0
 var _balancement := 0.0
+var _yeux := HAUTEUR_YEUX
 
 
 func _ready() -> void:
@@ -44,6 +48,14 @@ func placer(pos: Vector3, cap: float) -> void:
 	_tangage = 0.0
 	tete.rotation = Vector3.ZERO
 	_vitesse = Vector3.ZERO
+	relever()
+
+
+## Se remet debout tout de suite (monter en voiture, changer de lieu).
+func relever() -> void:
+	accroupi = false
+	_yeux = HAUTEUR_YEUX
+	tete.position.y = _yeux
 
 
 ## Tourne le regard vers un point (tests, cinématiques).
@@ -72,8 +84,16 @@ func _tourner(lacet: float, tangage: float) -> void:
 	tete.rotation.x = _tangage
 
 
+## Lu à chaque image, comme les autres commandes du jeu.
+func _process(_delta: float) -> void:
+	if actif and not get_tree().paused and Interface.touches_libres() and Input.is_action_just_pressed("accroupir"):
+		accroupi = not accroupi
+
+
 func _physics_process(delta: float) -> void:
 	if not actif:
+		if accroupi:
+			relever()
 		return
 	var avant := 0.0
 	var cote := 0.0
@@ -95,7 +115,7 @@ func _physics_process(delta: float) -> void:
 	var b := global_transform.basis
 	var dir := (-b.z * entree.y + b.x * entree.x)
 	dir.y = 0.0
-	var vmax := COURSE if courir else MARCHE
+	var vmax := MARCHE_BAISSE if accroupi else (COURSE if courir else MARCHE)
 	var cible := dir * vmax
 	# accélération courte (0,12 s) et freinage encore plus court : réactif sans à-coups
 	var taux := 9.0 if cible.length() > _vitesse.length() else 14.0
@@ -110,4 +130,5 @@ func _physics_process(delta: float) -> void:
 	# léger balancement de la tête en marchant
 	var v := _vitesse.length()
 	_balancement += delta * v * 2.2
-	tete.position.y = HAUTEUR_YEUX + sin(_balancement * 2.0) * 0.018 * minf(1.0, v / MARCHE)
+	_yeux = lerpf(_yeux, HAUTEUR_YEUX_BAISSE if accroupi else HAUTEUR_YEUX, minf(1.0, delta * 8.0))
+	tete.position.y = _yeux + sin(_balancement * 2.0) * 0.018 * minf(1.0, v / MARCHE)

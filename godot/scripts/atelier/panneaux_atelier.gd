@@ -317,6 +317,16 @@ static func voiture_rendue(a: Atelier, r: Dictionary) -> Panneau:
 
 # ═══════════ Étagère : stock du garage (js/41 etagere, js/59) ═══════════
 
+## « Huile moteur × 2, Filtre à huile » : plusieurs voitures peuvent attendre la même pièce.
+static func _noms_comptes(ids: Array) -> String:
+	var l := []
+	for id: String in ids:
+		var t := str(Catalogues.piece(id).nom) + (" × %d" % ids.count(id) if ids.count(id) > 1 else "")
+		if not l.has(t):
+			l.append(t)
+	return ", ".join(l)
+
+
 static func etagere(a: Atelier, zone: String) -> Panneau:
 	var rouvrir := func() -> void: etagere(a, zone)
 	var s := a.stock
@@ -327,13 +337,13 @@ static func etagere(a: Atelier, zone: String) -> Panneau:
 	var prendre: Array = b[0]
 	var manque: Array = b[1]
 	if not prendre.is_empty():
-		p.carte(o_pieces, "Pièces des ordres en cours", ", ".join(prendre.map(func(id: String) -> String: return str(Catalogues.piece(id).nom))), [],
+		p.carte(o_pieces, "Pièces des ordres en cours", _noms_comptes(prendre), [],
 			[["Prendre les pièces des ordres en cours", func() -> void:
 				var n := a.prendre_besoins(zone)
 				Interface.notifier("%d pièce(s) prise(s) à l'étagère." % n, "bien")
 				_rafraichir(p, rouvrir)]], ORANGE)
 	if not manque.is_empty():
-		p.texte(o_pieces, "[color=#f0a050]À commander (ordinateur du bureau) : %s.[/color]" % ", ".join(manque.map(func(id: String) -> String: return str(Catalogues.piece(id).nom))))
+		p.texte(o_pieces, "[color=#f0a050]À commander (ordinateur du bureau) : %s.[/color]" % _noms_comptes(manque))
 	if prendre.is_empty() and manque.is_empty():
 		p.texte(o_pieces, "Rien à prendre pour les ordres en cours : vous avez déjà ce qu'il faut, ou aucun travail n'est accepté.")
 	var n_neuves := a.inventaire.objets.filter(func(it: Dictionary) -> bool: return it.k == "neuve" and it.get("src", "") == "etagere").size()

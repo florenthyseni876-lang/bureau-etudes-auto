@@ -211,6 +211,7 @@ func _point(w: Dictionary, rang: int, zone: String, cle: String, pos: Vector3, l
 	it.rayon = rayon
 	it.portee = 3.0
 	it.set_meta("outil", outil)
+	Outillage.garder(jeu, it, str(w.o.mdl))
 	jeu.interactions.ajouter(it)
 
 
