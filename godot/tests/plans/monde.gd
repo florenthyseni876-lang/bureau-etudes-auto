@@ -26,6 +26,7 @@ func plans() -> Dictionary:
 		"monde_garage6_interieur": [11.0 * 60, func() -> void: _interieur("garage6")],
 		"monde_garage7_interieur": [11.0 * 60, func() -> void: _interieur("garage7")],
 		"monde_reserve": [10.0 * 60, _plan_reserve],
+		"monde_se_baisser": [10.0 * 60, _plan_se_baisser],
 		"monde_tune1_interieur": [11.0 * 60, func() -> void: _interieur("tune1")],
 		"monde_tune2_interieur": [11.0 * 60, func() -> void: _interieur("tune2")],
 	}
@@ -138,3 +139,14 @@ func _plan_reserve() -> void:
 	var g: Garage = jeu.garage
 	ReserveGarage.poser(g, 3).name = "ReserveCapture"
 	_camera(g.W(1.0, g.profondeur - 8.5, 1.7), g.W(3.0, g.profondeur, 1.1))
+
+
+## Baissé près du pont, vue du joueur : le dessous de la voiture levée.
+func _plan_se_baisser() -> void:
+	var g: Garage = jeu.garage
+	var pont := g.pont
+	var v := jeu.voiture
+	v.placer(pont.global_position, pont.global_rotation.y)
+	jeu.descendre()
+	pont.regler_hauteur(PontElevateur.HAUT, v)
+	_camera(pont.to_global(Vector3(1.7, Pieton.HAUTEUR_YEUX_BAISSE, 2.9)), pont.to_global(Vector3(0, 1.95, 0.2)), 70.0)

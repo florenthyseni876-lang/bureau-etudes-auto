@@ -42,6 +42,7 @@ func tests() -> Array:
 		["Lumière du jour : enrobé sombre, brume au loin seulement", _test_lumiere],
 		["Cour du studio : décor fusionné", _test_cour],
 		["Réserve agrandie : rayonnages visibles dans chaque garage", _test_reserve],
+		["Se baisser pour regarder sous la voiture (touche X, bouton X)", _test_se_baisser],
 	]
 
 
@@ -321,3 +322,42 @@ func _test_reserve() -> Array:
 		erreurs.append("Garage du Coin : %s" % str(niveaux))
 	return [erreurs.is_empty(), "rayonnages au dernier niveau : %s ; niveaux 0 à 3 au Garage du Coin : %s%s" % [", ".join(comptes), str(niveaux),
 		"" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs)]]
+
+
+## js/47 : X baisse les yeux du joueur ; on marche plus lentement, on ne court pas, et l'on est debout en montant en voiture.
+func _test_se_baisser() -> Array:
+	var r := {}
+	jeu.descendre()
+	var p := jeu.pieton
+	p.placer(Vector3(-40, 0, 6.5), PI * 0.5)
+	await _images(5)
+	r.debout = _proche(p.tete.position.y, Pieton.HAUTEUR_YEUX, 0.02)
+	await _appuyer("accroupir")
+	await _images(60)
+	r.baisse = p.accroupi and _proche(p.tete.position.y, Pieton.HAUTEUR_YEUX_BAISSE, 0.02)
+	p.commande_externe = {"avant": 1.0, "courir": true}
+	await _images(40)
+	var v := Vector2(p.velocity.x, p.velocity.z).length()
+	r.lent = v > 1.0 and v <= Pieton.MARCHE_BAISSE + 0.05
+	p.commande_externe = {}
+	await _appuyer("accroupir")
+	await _images(60)
+	r.releve = not p.accroupi and _proche(p.tete.position.y, Pieton.HAUTEUR_YEUX, 0.02)
+	# un panneau ouvert garde la touche pour lui
+	(jeu.find_child("AccesMonde", true, false) as AccesMonde).ouvrir(Monde.zone("banque"))
+	await _images(3)
+	await _appuyer("accroupir")
+	r.panneau = not p.accroupi
+	Interface.fermer_tout()
+	await _images(3)
+	# monter en voiture relève
+	await _appuyer("accroupir")
+	await _images(5)
+	var avant := p.accroupi
+	jeu.monter(jeu.voiture)
+	await _images(3)
+	jeu.descendre()
+	await _images(3)
+	r.voiture = avant and not p.accroupi and _proche(p.tete.position.y, Pieton.HAUTEUR_YEUX, 0.02)
+	r.commande = Reglages.conflits("accroupir").is_empty() and "accroupir" in Reglages.ACTIONS_MODIFIABLES and Reglages.nom_bouton("accroupir") == "X"
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; marche baissée %.1f m/s" % [r, v]]
