@@ -269,6 +269,14 @@ d'usine) ; le décor reflété est dessiné par `scripts/voitures/peinture.gdsha
 Pièces séparées sur la voiture en réparation : `Carrosserie.separer_baie()` / `reunir_baie()`, `separer_chassis(ids)` / `reunir_chassis()`.
 Ancres de la baie utilisées : `coils` (tableau, un par cylindre), `gearbox`, `bellhousing`, `starter`, `timing`, `inj`, `belt`, `tens`, `lambda`.
 
+### Outillage (`Outillage`, `MainsOutil`, `EtapeSuivante`, `scripts/atelier/`, module `outillage`)
+
+Les outils se prennent à la servante, posée à côté de la voiture en cours. Un geste branché par `Outillage.garder(jeu, point, modele)` refuse
+en nommant l'outil (`OutilsGeste.demande` → [outil, douille, précision, nom]) tant qu'il n'est pas sur le joueur ; une pression à la servante
+prend tout. `MainsOutil` : gants et outil devant la caméra, sans deuxième passe de rendu. `EtapeSuivante` : anneau vert sur le prochain
+geste, donné par `GestesTravail.suivant()`. Réglages (`Reglages`, section « Atelier » du menu) : `outils_soi_meme`, `gestes_detailles`,
+`etape_suivante`. Un nouveau test qui fait des gestes sans passer à la servante remplit d'abord `Outillage.de(jeu).pris`.
+
 ### Gestes de tuning (`GestesTuning`, `scripts/atelier/gestes/gestes_tuning.gd`, module `gestes_tuning`)
 
 Les étapes de `ClientsTuning` faites à la main, sans rien changer à ce module : pour l'étape en cours de chaque commande au poste, des

@@ -184,11 +184,13 @@ func _test_etape_suivante() -> Array:
 	for tpl: String in ["plaq_av", "frein_av", "plaq_ar", "vidange", "filtres", "batterie", "bougies", "cr_acc", "pneus", "amort"]:
 		var o := await _ordre(tpl)
 		var a := jeu.atelier
+		a.inventaire.objets.clear()      # les pièces usagées des travaux précédents
 		for id: String in o.ordre:
 			a.stock.ajouter("garage1", id)
 		if tpl == "amort":
 			var em: Dictionary = a.fournisseur_employeur.call()      # poste sans limite de niveau
 			em.niveauxAutorises = 5
+			a.inventaire.outils["cle_dyn"] = 1
 			a.fournisseur_employeur = func() -> Dictionary: return em
 		var e := jeu.get_node("EtapeSuivante") as EtapeSuivante
 		var n := 0

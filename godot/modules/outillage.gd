@@ -18,4 +18,4 @@ func brancher() -> void:
 	e.jeu = jeu
 	e.outils = o
 	jeu.add_child(e)
-	jeu.atelier.textes_fiche.append(e.texte_fiche)
+	jeu.atelier.textes_fiche.insert(0, e.texte_fiche)

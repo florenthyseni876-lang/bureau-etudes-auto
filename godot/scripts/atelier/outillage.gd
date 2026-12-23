@@ -175,6 +175,9 @@ func ouvrir() -> Panneau:
 
 
 func texte_fiche() -> String:
+	var e := jeu.get_node_or_null("EtapeSuivante") as EtapeSuivante
+	if e and e.phrase != "":
+		return ""          # l'étape suivante le dit déjà
 	var l := manquants() if chariot.visible else ([] as Array[String])
 	return "" if l.is_empty() else "[color=#fbb83f]▶ Prendre les outils à la servante[/color] (%d, chariot rouge près de la voiture)" % l.size()
 
