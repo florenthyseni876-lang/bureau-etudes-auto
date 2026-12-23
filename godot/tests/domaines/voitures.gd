@@ -39,6 +39,8 @@ func tests() -> Array:
 		["Aucune forme d'emblème de marque", _test_emblemes],
 		["Pièces du moteur visibles capot ouvert (66 modèles)", _test_pieces_visibles],
 		["Petites voitures reconnaissables : profils différents à taille égale", _test_profils_citadines],
+		["Nez et poupe fermés : aucun trou dans l'axe (66 modèles)", _test_bouts_fermes],
+		["Habitacle détaillé : rien ne perce les vitres ni la tôle (66 modèles)", _test_habitacle_dedans],
 		["Habitacle détaillé : peu d'appels de rendu vu de l'extérieur", _test_appels_habitacle],
 	]
 
@@ -378,3 +380,74 @@ func _test_profils_citadines() -> Array:
 	var trop := paires.filter(func(p: Array) -> bool: return p[0] < ECART_MIN)
 	return [trop.is_empty() and bosses.is_empty(), "toits bossus : " + ("aucun" if bosses.is_empty() else ", ".join(bosses)) + " ; %d paires ; trop proches (< %.1f %%) : %d ; les plus proches : %s" % [paires.size(), ECART_MIN * 100.0, trop.size(),
 		", ".join(paires.slice(0, 14).map(func(p: Array) -> String: return "%s %.2f %%" % [p[1], p[0] * 100.0]))]]
+
+
+## Rayons lancés de face et de dos près de l'axe, du bas du bouclier au bord du capot : la tôle doit les arrêter.
+func _test_bouts_fermes() -> Array:
+	var trous: Array[String] = []
+	for id: String in _modeles():
+		var m := FabriqueVoitures.modele(id)
+		var S: FormeCaisse = m.S
+		var g: GeoVoiture = m.geo_coque
+		for av: bool in [true, false]:
+			var bout := S.zf if av else S.zr
+			# seulement les triangles proches du bout et de l'axe
+			var tris := PackedVector3Array()
+			var i := 0
+			while i < g.i.size():
+				var a := g.p[g.i[i]]
+				var b := g.p[g.i[i + 1]]
+				var c := g.p[g.i[i + 2]]
+				i += 3
+				if minf(absf(a.z - bout), minf(absf(b.z - bout), absf(c.z - bout))) < 0.2 and minf(a.x, minf(b.x, c.x)) <= 0.03 and maxf(a.x, maxf(b.x, c.x)) >= 0.004:
+					tris.append_array([a, b, c])
+			var bas := S.demi_section(bout + (-0.02 if av else 0.02))
+			var y0 := bas[0].y + 0.02
+			var y1 := bas[bas.size() - 1].y - 0.02
+			for k in 9:
+				var y := lerpf(y0, y1, k / 8.0)
+				# deux rayons voisins : un seul peut passer pile sur une arête commune sans toucher aucun triangle
+				var touche := false
+				for ecart: Vector2 in [Vector2(0.004, 0.0), Vector2(0.0057, 0.0021)]:
+					var t := 0
+					while t < tris.size() and not touche:
+						touche = Geometry3D.ray_intersects_triangle(Vector3(ecart.x, y + ecart.y, bout + (1.0 if av else -1.0)), Vector3(0, 0, -1.0 if av else 1.0), tris[t], tris[t + 1], tris[t + 2]) != null
+						t += 3
+				if not touche:
+					trous.append("%s %s y=%.2f" % [id, "avant" if av else "arrière", y])
+					break
+	return [trous.is_empty(), "66 modèles, 2 bouts, 9 hauteurs ; trous : %d %s" % [trous.size(), ", ".join(trous.slice(0, 8))]]
+
+
+## Au-dessus de la ceinture, chaque sommet de l'habitacle doit rester en deçà de la paroi (vitre ou tôle) et sous le toit.
+func _test_habitacle_dedans() -> Array:
+	var defauts := []
+	for id: String in _modeles():
+		var c := Carrosserie.new()
+		add_child(c)
+		c.construire_modele(id, Color.GRAY)
+		c.detailler_habitacle()
+		var S: FormeCaisse = c.modele.S
+		var pire := 0.0
+		var ou := Vector3.ZERO
+		for n in c.interieur.find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			var t := c.global_transform.affine_inverse() * mi.global_transform
+			for v: Vector3 in mi.mesh.get_faces():
+				var p := t * v - c._decalage
+				if p.z < S.zrb + 0.05 or p.z > S.zc - 0.05:
+					continue
+				var g := S.gz(p.z)
+				if p.y < g.y0 + 0.02:
+					continue
+				var y := S.dessus_y(g, minf(absf(p.x), g.wt))   # toit bombé, arrondi au bord : pas la hauteur dans l'axe
+				var d := maxf(absf(p.x) - S.x_habitacle(g, minf(p.y, y)), p.y - y)
+				if d > pire:
+					pire = d
+					ou = p
+		if pire > 0.004:
+			defauts.append([pire, "%s %.0f mm en (%.2f, %.2f, %.2f)" % [id, pire * 1000.0, ou.x, ou.y, ou.z]])
+		c.free()
+	defauts.sort()
+	defauts.reverse()
+	return [defauts.is_empty(), "66 modèles ; perçants (> 4 mm) : %d ; %s" % [defauts.size(), ", ".join(defauts.slice(0, 12).map(func(d: Array) -> String: return d[1]))]]

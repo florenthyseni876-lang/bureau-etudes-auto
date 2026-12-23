@@ -196,6 +196,8 @@ essuie-glaces, bougies, courroie d'accessoires : `pieces:<ordre>:fix:<pièce>:<n
 Vue rapprochée (js/46z, 46m) : `VueAtelier.entrer(jeu, interactif)` (clic droit ou croix haut devant une pièce), panneau de
 l'Interface ; `zones()`, `aller(zone)`, `entrees(cible)`, `lancer(cible, en_serie)`, `occupe()`, `quitter()`. Les séries comparent
 le nom sans numéro final (`freins:<ordre>:ecrou:0:`) et le libellé sans chiffres : garder cette forme pour de nouveaux points.
+Peinture : `Carrosserie.peindre(couleur, finition)` (`MateriauxVoiture.FINITIONS`, noms de `donnees/tuning.json` ; "" = finition
+d'usine) ; le décor reflété est dessiné par `scripts/voitures/peinture.gdshader` et suit le jour (`regler_decor`).
 Pièces séparées sur la voiture en réparation : `Carrosserie.separer_baie()` / `reunir_baie()`, `separer_chassis(ids)` / `reunir_chassis()`.
 Ancres de la baie utilisées : `coils` (tableau, un par cylindre), `gearbox`, `bellhousing`, `starter`, `timing`, `inj`, `belt`, `tens`, `lambda`.
 
