@@ -1,0 +1,249 @@
+extends SuiteTests
+## Tests du lot 14 (sans boutique) : sauvegarde sûre et compatible avec une synchronisation en ligne, succès, menu principal,
+## crédits, manette.
+
+
+func tests() -> Array:
+	return [
+		["Sauvegarde : fichier abîmé, coupure, version plus récente, nouvelle partie", _test_sauvegarde],
+		["Succès : déblocage par le jeu, paliers, mémoire hors de la partie, boutique", _test_succes],
+		["Menu principal : jeu en pause, continuer, réglages, crédits, Échap", _test_menu],
+		["Manette : noms des boutons, retour au clavier", _test_manette],
+		["Manette : chaque panneau du menu se parcourt sans souris", _test_focus],
+	]
+
+
+const F := "user://test_plateforme.json"
+
+
+func _nettoyer() -> void:
+	for n: String in [F, F + ".bak", F + ".tmp", F.get_basename() + "_precedente.json"]:
+		if FileAccess.file_exists(n):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(n))
+
+
+func _test_sauvegarde() -> Array:
+	var r := {}
+	var vrai := Sauvegarde.fichier
+	Sauvegarde.fichier = F
+	_nettoyer()
+	r.rien = not Sauvegarde.existe() and Sauvegarde.resume().is_empty() and not Sauvegarde.charger()
+	Partie.argent = 111.0
+	r.ecrite = Sauvegarde.sauvegarder() and not FileAccess.file_exists(F + ".tmp")
+	Partie.argent = 222.0
+	Sauvegarde.sauvegarder()
+	r.copie = JSON.parse_string(FileAccess.get_file_as_string(F + ".bak")).partie.argent == 111.0
+	# fichier coupé au milieu : la copie d'avant prend le relais
+	var f := FileAccess.open(F, FileAccess.WRITE)
+	f.store_string('{"version": 2, "partie": {"arg')
+	f.close()
+	Partie.argent = 0.0
+	r.abimee = Sauvegarde.charger() and Partie.argent == 111.0 and Sauvegarde.resume().argent == 111.0
+	# fichier disparu entre deux échanges : la copie suffit
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(F))
+	r.disparue = Sauvegarde.existe() and Sauvegarde.charger()
+	# partie d'une version plus récente (autre ordinateur) : ni chargée, ni écrasée
+	Sauvegarde.ecrire_fichier(F, JSON.stringify({"version": Sauvegarde.VERSION + 1, "partie": {"argent": 9999.0}}))
+	Partie.argent = 5.0
+	r.recente = not Sauvegarde.charger() and Partie.argent == 5.0 and not Sauvegarde.sauvegarder() and Sauvegarde.lire_fichier(F).partie.argent == 9999.0
+	Sauvegarde.trop_recente = false
+	# nouvelle partie : l'ancienne est rangée à côté
+	Sauvegarde.mettre_de_cote()
+	r.rangee = not Sauvegarde.existe() and Sauvegarde.lire_fichier(F.get_basename() + "_precedente.json").partie.argent == 9999.0
+	r.date = MenuPrincipal._date("2026-12-22 14:05:10") == "22/12/2026 à 14:05"
+	_nettoyer()
+	Sauvegarde.fichier = vrai
+	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
+class Boutique extends Plateforme:
+	var recus: Array[String] = []
+	func debloquer(id: String) -> void:
+		recus.append(id)
+
+
+func _test_succes() -> Array:
+	var r := {}
+	var s := jeu.get_node("Succes") as Succes
+	s.fichier = F
+	_nettoyer()
+	s._etat = {}
+	s._regions = {}
+	var b := Boutique.new()
+	s.plateforme = b
+	# identifiants acceptés par les boutiques : majuscules, chiffres, soulignés ; textes complets
+	var motif := RegEx.create_from_string("^[A-Z][A-Z0-9_]{2,40}$")
+	r.catalogue = Succes.CATALOGUE.size() >= 15 and Succes.CATALOGUE.keys().all(func(id: String) -> bool:
+		return motif.search(id) != null and Succes.CATALOGUE[id][0].length() in range(3, 40) and Succes.CATALOGUE[id][1].ends_with("."))
+	# une vraie vidange rendue par l'atelier passe par l'événement
+	Partie.emettre("atelier:voiture_rendue", {"travaux": ["huile", "filtre_huile"], "note": 5})
+	r.vidange = b.recus == ["PREMIERE_VOITURE", "PREMIERE_VIDANGE", "CINQ_ETOILES"]
+	for i in 24:
+		Partie.emettre("atelier:voiture_rendue", {"travaux": ["pneus"], "note": 3})
+	r.palier = s.acquis("VOITURES_25") and s.valeur("VOITURES_100") == 25 and b.recus.size() == 4
+	Partie.emettre("carriere:emploi", {"id": "apprenti"})
+	r.apprenti = not s.acquis("MECANICIEN") and not s.acquis("GRANDE_MAISON")
+	Partie.emettre("carriere:emploi", {"id": "ventoux"})
+	Partie.emettre("carriere:diplome", {"id": "cap"})
+	Partie.emettre("police:avis", {"coopere": false})
+	r.carriere = s.acquis("GRANDE_MAISON") and s.acquis("CAP") and not s.acquis("INGENIEUR") and not s.acquis("CONTROLE")
+	Partie.argent = 10000.0
+	jeu.voiture.kilometres = 42.0
+	s.mesurer()
+	r.mesures = s.acquis("EPARGNE") and s.valeur("KM_100") == 42 and not s.acquis("KM_100")
+	# garage possédé : lu dans la vraie carrière
+	(jeu.get_meta("carriere") as Carriere).c.coin = true
+	s._nouveau_jour(2)
+	r.garage = s.acquis("GARAGE") and s.valeur("GARAGES_3") == 1
+	# relus dans une autre partie, et redits à la boutique
+	s.ecrire()
+	var s2 := Succes.new()
+	s2.fichier = F
+	var b2 := Boutique.new()
+	s2.plateforme = b2
+	s2.lire()
+	r.memoire = s2.acquis("PREMIERE_VIDANGE") and s2.valeur("KM_100") == 42 and b2.recus.size() == b.recus.size()
+	s2.free()
+	r.une_fois = b.recus.size() == b.recus.reduce(func(d: Dictionary, x: String) -> Dictionary: d[x] = true; return d, {}).size()
+	# mode administrateur, même coupé ensuite : plus de succès dans cette partie, et la sauvegarde s'en souvient
+	var n := b.recus.size()
+	var c := (jeu.get_meta("carriere") as Carriere).c
+	c.admin = true
+	Partie.emettre("carriere:diplome", {"id": "ing"})
+	c.admin = false
+	Partie.emettre("atelier:occasion_vendue", {})
+	var section: Dictionary = Sauvegarde.vers_dictionnaire().sections.plateforme
+	r.admin = b.recus.size() == n and section.essais == true
+	_nettoyer()
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; %d succès au catalogue, débloqués : %s" % [r, Succes.CATALOGUE.size(), ", ".join(b.recus)]]
+
+
+func _echap() -> void:
+	var ev := InputEventAction.new()
+	ev.action = "menu"
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	for i in 3:
+		await get_tree().process_frame
+
+
+func _test_menu() -> Array:
+	var r := {}
+	var vrai := Sauvegarde.fichier
+	Sauvegarde.fichier = F
+	_nettoyer()
+	var m := MenuPrincipal.ouvrir(jeu)
+	await get_tree().process_frame
+	r.pause = get_tree().paused and not jeu.hud.visible and get_viewport().get_camera_3d() != jeu.camera
+	r.sans_partie = _textes(m) == ["Nouvelle partie", "Réglages", "Succès", "Crédits", "Quitter"]
+	await _echap()
+	r.echap = not jeu.menu.ouvert and is_instance_valid(m)
+	(m._boutons.get_child(1) as Button).pressed.emit()
+	r.reglages = jeu.menu.visible and jeu.menu._reglages.visible and not m._racine.visible
+	await _echap()
+	r.retour = not jeu.menu.visible and m._racine.visible and get_tree().paused
+	(m._boutons.get_child(3) as Button).pressed.emit()
+	await get_tree().process_frame
+	var p := Interface.panneau_actif() as Panneau
+	r.credits = p != null and p.nombre_onglets() == 3
+	p.fermer()
+	await get_tree().process_frame
+	m.fermer()
+	await get_tree().process_frame
+	r.ferme = not get_tree().paused and jeu.hud.visible and get_viewport().get_camera_3d() == jeu.camera and not jeu.menu.suspendu
+	# avec une partie : « Continuer » d'abord ; une nouvelle partie demande confirmation
+	Partie.argent = 1234.5
+	Sauvegarde.sauvegarder()
+	m = MenuPrincipal.ouvrir(jeu)
+	for i in 3:
+		await get_tree().process_frame
+	r.continuer = _textes(m)[0] == "Continuer" and (m._boutons.get_child(0) as Button).has_focus()
+	(m._boutons.get_child(2) as Button).pressed.emit()
+	p = Interface.panneau_actif() as Panneau
+	r.confirme = p != null and p.titre == "Nouvelle partie ?" and Sauvegarde.existe()
+	p.appuyer("Annuler")
+	r.annule = Sauvegarde.existe() and Sauvegarde.resume().argent == 1234.5
+	m.fermer()
+	await get_tree().process_frame
+	_nettoyer()
+	Sauvegarde.fichier = vrai
+	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
+func _textes(m: MenuPrincipal) -> Array:
+	return m._boutons.get_children().filter(func(n: Node) -> bool: return n is Button).map(func(b: Button) -> String: return b.text)
+
+
+func _test_manette() -> Array:
+	var r := {}
+	Reglages.manette_active = false
+	r.clavier = Reglages.nom_touche("interagir") == Reglages.nom_clavier("interagir")
+	var ev := InputEventJoypadButton.new()
+	ev.button_index = JOY_BUTTON_A
+	ev.pressed = true
+	Reglages._input(ev)
+	r.manette = Reglages.nom_touche("interagir") == "A" and Reglages.nom_touche("accelerer") == "RT" and Reglages.nom_touche("carnet") == "Select"
+	jeu._mettre_a_jour_hud()
+	r.aide = jeu.hud.lbl_aide.text.contains("Y : descendre") and jeu.hud.lbl_aide.text.contains("Start : menu")
+	# toute action du jeu a une commande à la manette, sauf celles réservées au clavier
+	var sans := Reglages.ACTIONS.keys().filter(func(a: String) -> bool: return Reglages.nom_bouton(a) == "")
+	r.completes = sans == ["performances"]
+	# deux actions sur le même bouton : seulement dans des contextes différents
+	var doubles: Array[String] = []
+	for a: String in Reglages.ACTIONS:
+		for b: String in Reglages.ACTIONS:
+			if a < b and Reglages.nom_bouton(a) == Reglages.nom_bouton(b) and Reglages.nom_bouton(a) != "" and Reglages._recouvrent(Reglages.contexte(a), Reglages.contexte(b)):
+				doubles.append("%s / %s (%s)" % [a, b, Reglages.nom_bouton(a)])
+	r.sans_double = doubles.is_empty()
+	var touche := InputEventKey.new()
+	touche.physical_keycode = KEY_E
+	touche.pressed = true
+	Reglages._input(touche)
+	r.retour = not Reglages.manette_active and Reglages.nom_touche("interagir") == Reglages.nom_clavier("interagir")
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; sans bouton : %s ; boutons en double : %s" % [r, ", ".join(sans), ", ".join(doubles)]]
+
+
+## Depuis le premier bouton, les flèches (croix de la manette) atteignent tous les boutons de chaque panneau.
+func _test_focus() -> Array:
+	var erreurs: Array[String] = []
+	var vus := 0
+	var panneaux := {"succès": func() -> Panneau: return PanneauxPlateforme.succes(jeu), "crédits": func() -> Panneau: return PanneauxPlateforme.credits()}
+	for nom: String in panneaux:
+		var p: Panneau = panneaux[nom].call()
+		Interface.ouvrir(p)
+		for i in 4:
+			await get_tree().process_frame
+		if get_viewport().gui_get_focus_owner() == null:
+			erreurs.append(nom + " : rien n'a le focus")
+		p.defiler(200.0)
+		await get_tree().process_frame
+		if nom == "succès" and (p.corps().get_parent() as ScrollContainer).scroll_vertical < 150:
+			erreurs.append(nom + " : ne défile pas au stick droit")
+		vus += 1
+		p.fermer()
+		await get_tree().process_frame
+	jeu.menu.ouvrir()
+	for i in 3:
+		await get_tree().process_frame
+	for etape: Array in [["pause", jeu.menu._principal, false], ["réglages", jeu.menu._reglages, true]]:
+		if etape[2]:
+			jeu.menu._montrer_reglages(true)
+			await get_tree().process_frame
+		var attendus: Array = (etape[1] as Control).find_children("*", "Control", true, false).filter(func(c: Control) -> bool:
+			return c.focus_mode == Control.FOCUS_ALL and c.is_visible_in_tree() and (c is BaseButton or c is Slider) and not (c is BaseButton and (c as BaseButton).disabled))
+		var atteints := {}
+		var pile: Array = [get_viewport().gui_get_focus_owner()]
+		while not pile.is_empty():
+			var c: Control = pile.pop_back()
+			if c == null or atteints.has(c):
+				continue
+			atteints[c] = true
+			for cote: Side in [SIDE_TOP, SIDE_BOTTOM, SIDE_LEFT, SIDE_RIGHT]:
+				pile.append(c.find_valid_focus_neighbor(cote))
+		var perdus := attendus.filter(func(c: Control) -> bool: return not atteints.has(c))
+		vus += attendus.size()
+		if not perdus.is_empty():
+			erreurs.append("%s : %d contrôle(s) hors d'atteinte" % [etape[0], perdus.size()])
+	jeu.menu._montrer_reglages(false)
+	jeu.menu.fermer()
+	return [erreurs.is_empty(), "%d contrôles et panneaux parcourus%s" % [vus, "" if erreurs.is_empty() else " ; " + " ; ".join(erreurs)]]

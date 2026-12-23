@@ -294,6 +294,19 @@ identiques à `donnees/performances_web.json`, vérifié par le test « Recette 
 contrôle technique valable). Une patrouille qui voit la voiture de près la contrôle rarement ; l'amende n'existe que si le
 joueur est arrêté. L'événement `police:avis` donne l'avis (`montant`, `points`, `motifs`…).
 
+### Plateforme (lot 14, `scripts/plateforme/`)
+
+- `Plateforme` : interface neutre vers la boutique (`debloquer`, `progresser`, `avancer`) ; sans boutique elle ne fait rien. La
+  version Steam en héritera et sera choisie dans `Plateforme.choisir()`.
+- `Succes` (nœud `Succes` de Jeu) : `CATALOGUE` (identifiants définitifs, repris chez Steam), `debloquer(id)`, `progresser(id, v)`,
+  `acquis(id)`, `liste()`. Ajouter un succès : une ligne au catalogue et sa condition dans `_evenement` ou `mesurer`.
+- Fichiers à synchroniser en ligne : `user://sauvegarde.json` et `user://succes.json`. À ne pas synchroniser : `reglages.cfg`
+  (propre à chaque ordinateur), `*.bak`, `*.tmp`, `*_precedente.json`.
+- Écrire un fichier du joueur : `Sauvegarde.ecrire_fichier(chemin, texte)` (provisoire, échange, copie `.bak`) ; le lire :
+  `Sauvegarde.lire_fichier(chemin)`.
+- `MenuPrincipal` : ouvert au lancement (pas dans les tests ; `-- --sans-menu` pour l'éviter), jeu en pause dessous.
+- Manette : `Reglages.nom_touche(action)` donne le bouton quand le joueur se sert de la manette ; `nom_clavier`, `nom_bouton`.
+
 ### Accroches par groupe (sans référence entre domaines)
 
 - `dessins_carte` : `dessiner_carte(plan: PlanCarte)` est appelée à la fin de chaque dessin de la carte.

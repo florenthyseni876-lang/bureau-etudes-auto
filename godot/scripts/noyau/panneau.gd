@@ -285,6 +285,23 @@ func appuyer(p_texte: String) -> bool:
 	return false
 
 
+## Stick droit : fait défiler le contenu (panneaux longs sans bouton dans la liste).
+func _process(delta: float) -> void:
+	if not is_visible_in_tree():
+		return
+	var y := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
+	if absf(y) > 0.2:
+		defiler(y * 900.0 * delta)
+
+
+func defiler(pixels: float) -> void:
+	var zone := _corps.get_parent() as ScrollContainer
+	if _onglets.visible:
+		zone = _onglets.get_current_tab_control() as ScrollContainer
+	if zone:
+		zone.scroll_vertical += roundi(pixels)
+
+
 ## L'horloge repart quand le panneau disparaît, de quelque façon qu'il soit fermé (Échap, fermer_tout, bouton).
 func _exit_tree() -> void:
 	Partie.reprendre_horloge(self)
