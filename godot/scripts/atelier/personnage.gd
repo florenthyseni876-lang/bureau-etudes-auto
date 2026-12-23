@@ -10,6 +10,8 @@ signal arrive
 
 const VITESSE := 1.3
 const LOIN := 12.0             ## au-delà : maillage simple, visage et doigts absents
+const PORTEES := [3.5, 7.0, LOIN, LOIN]     ## la même distance, selon la qualité graphique (Reglages.qualite)
+const RECOUVREMENT := 0.05      ## m
 const CUISSE := 0.4302           ## longueurs et inclinaisons au repos des deux os de la jambe (CorpsPersonnage.REPOS)
 const TIBIA := 0.4157
 const INCL_CUISSE := -0.0279
@@ -32,6 +34,8 @@ var tenue := ""
 var _os: Skeleton3D
 var _pres: MeshInstance3D
 var _loin: MeshInstance3D
+var _ombre: MeshInstance3D       ## de près, l'ombre est celle du maillage simple : le détail n'y compte que pour la carte graphique
+var _portee := 0.0
 var _t := 0.0
 var _phase := 0.0
 var _marche := 0.0              ## 0 à l'arrêt … 1 en marche
@@ -68,14 +72,14 @@ func habiller(ap: Dictionary, p_tenue := "ville") -> void:
 		add_child(_os)
 		_pres = MeshInstance3D.new()
 		_loin = MeshInstance3D.new()
-		for m: MeshInstance3D in [_pres, _loin]:
+		_ombre = MeshInstance3D.new()
+		_pres.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_ombre.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+		for m: MeshInstance3D in [_pres, _loin, _ombre]:
 			_os.add_child(m)
 			m.skin = CorpsPersonnage.peau(_os)
 			m.skeleton = NodePath("..")
-		_pres.visibility_range_end = LOIN
-		_pres.visibility_range_end_margin = 0.6
-		_loin.visibility_range_begin = LOIN
-		_loin.visibility_range_begin_margin = 0.6
+		_regler_portee()
 		_p.resize(NB)
 		_but.resize(NB)
 		for k: String in CorpsPersonnage.REPOS:
@@ -96,6 +100,7 @@ func habiller(ap: Dictionary, p_tenue := "ville") -> void:
 		_tache = WorkerThreadPool.add_task(_batir.bind(_variante), true, "Personnage")
 	_pres.material_override = mat
 	_loin.material_override = mat
+	_ombre.material_override = mat
 	_graine = float(int(ap.get("seed", 0)) % 1000) * 0.137
 	_t = _graine
 	_phase = fmod(_graine, 1.0)        # deux personnes ne marchent pas au même pas
@@ -124,7 +129,20 @@ static func _batir(v: Dictionary) -> void:
 func _poser_corps() -> void:
 	_pres.mesh = CorpsPersonnage.maillage(_variante, true)
 	_loin.mesh = CorpsPersonnage.maillage(_variante, false)
+	_ombre.mesh = _loin.mesh
 	_os.visible = true
+
+
+## Distance du passage au maillage simple, selon la qualité graphique. Les deux portées se recouvrent un peu, sans marge : avec une
+## marge (hystérésis), une personne qui paraît juste à cette distance n'a encore aucun des deux corps et reste invisible.
+func _regler_portee() -> void:
+	var d: float = PORTEES[clampi(Reglages.qualite, 0, PORTEES.size() - 1)]
+	if d == _portee:
+		return
+	_portee = d
+	for m: MeshInstance3D in [_pres, _ombre]:
+		m.visibility_range_end = d + RECOUVREMENT
+	_loin.visibility_range_begin = d - RECOUVREMENT
 
 
 ## Attend la fin du corps s'il est en train d'être bâti.
@@ -191,7 +209,8 @@ func _process(delta: float) -> void:
 		_retard = 0.0
 		return
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
-	_de_pres = cam == null or cam.global_position.distance_squared_to(global_position) < (LOIN + 1.0) * (LOIN + 1.0)
+	_regler_portee()
+	_de_pres = cam == null or cam.global_position.distance_squared_to(global_position) < (_portee + 1.0) * (_portee + 1.0)
 	_animer(_retard)
 	_retard = 0.0
 

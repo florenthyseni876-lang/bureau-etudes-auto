@@ -16,9 +16,10 @@ var _progres: ProgressBar
 var _horloge: Array[Button] = []
 
 
-static func ouvrir(p_car: Carriere, page := 0) -> EcranMarque:
+## `projet` : la carrière de constructeur à part (ConstructeurBE) ; sinon la marque de la partie.
+static func ouvrir(p_car: Carriere, page := 0, projet: EntrepriseBE = null) -> EcranMarque:
 	var p := EcranMarque.new()
-	p._preparer(p_car, str(p_car.marque.G.co), [["Quartier général", p._qg], ["Ma gamme", p._gamme], ["Recherche", p._recherche], ["Usine et banque", p._usine], ["Marché", p._marche], ["Marketing", p._marketing], ["Compétition", p._competition]])
+	p._preparer(p_car, str((projet if projet else p_car.marque).G.co), [["Quartier général", p._qg], ["Ma gamme", p._gamme], ["Recherche", p._recherche], ["Usine et banque", p._usine], ["Marché", p._marche], ["Marketing", p._marketing], ["Compétition", p._competition]], projet)
 	p._barre()
 	if page > 0:
 		p._onglets.current_tab = page
@@ -50,7 +51,8 @@ func _barre() -> void:
 	_pied.add_child(_progres)
 	bouton_pied("Trimestre suivant", func() -> void: avancer(1), true)
 	bouton_pied("Un an", func() -> void: avancer(4))
-	bouton_pied("Retour en ville", fermer)
+	bouton_pied("Menu principal" if e.a_part() else "Retour en ville", fermer)
+	zone_aide(1)
 
 
 func _maj_barre() -> void:
@@ -78,6 +80,7 @@ func _a_l_ouverture() -> void:
 
 ## Le temps passe en direct, sauf quand une autre fenêtre attend une réponse.
 func _process(delta: float) -> void:
+	super(delta)
 	if e == null or e.G.is_empty() or Interface.panneau_actif() != self or e.G.over or float(e.G.spd) <= 0.0:
 		return
 	e.G.qt = float(e.G.qt) + minf(delta, 0.25) * float(e.G.spd)
@@ -104,6 +107,7 @@ func avancer(k: int) -> void:
 			grave = grave or x.k == "crit"
 		if grave:
 			break
+	e.enregistrer()
 	actualiser()
 	_suite()
 
@@ -204,7 +208,7 @@ func nouvelle_voiture() -> void:
 
 
 func reprendre() -> void:
-	EcranConception.ouvrir(car)
+	EcranConception.ouvrir(car, e)
 
 
 func _dernier_trimestre(o: Container) -> void:
@@ -223,7 +227,11 @@ func _dernier_trimestre(o: Container) -> void:
 
 func _qg(o: Container) -> void:
 	var G := e.G
-	if G.over:
+	if G.over and e.a_part():
+		carte_boutons(o, "Faillite de %s" % G.co, "La trésorerie est restée négative deux trimestres de suite : la société est liquidée.", [], [["Fonder une nouvelle entreprise", func() -> void:
+			fermer()
+			ConstructeurBE.fondation(car)]], ROUGE)
+	elif G.over:
 		carte_boutons(o, "Faillite de %s" % G.co, "La trésorerie est restée négative deux trimestres de suite : la société est liquidée. Vous pourrez fonder une nouvelle marque quand vous remplirez de nouveau les conditions.", [], [["Tourner la page", func() -> void:
 			confirmer("Clore définitivement %s ? Son histoire ne sera plus consultable." % G.co, "Clore la société", func() -> void:
 				fermer()

@@ -19,7 +19,7 @@ func brancher() -> void:
 ## Touches de l'atelier (js/55 J, js/50 H) : à pied seulement (H est aussi le klaxon au volant).
 func _process(_delta: float) -> void:
 	var a := jeu.atelier
-	if a == null or get_tree().paused or Interface.bloque_le_jeu() or jeu.mode != "pieton":
+	if a == null or get_tree().paused or not Interface.touches_libres() or jeu.mode != "pieton":
 		return
 	if Input.is_action_just_pressed("guide"):
 		GuideAtelier.ouvrir(a)

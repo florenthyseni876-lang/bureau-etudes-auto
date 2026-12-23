@@ -7,7 +7,7 @@ func brancher() -> void:
 
 
 func _process(_delta: float) -> void:
-	if get_tree().paused or Interface.bloque_le_jeu():
+	if get_tree().paused or not Interface.touches_libres():
 		return
 	if Input.is_action_just_pressed("carnet"):
 		Carnet.ouvrir(jeu)

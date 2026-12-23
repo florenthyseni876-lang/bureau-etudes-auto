@@ -157,7 +157,7 @@ static func cvs(car: Carriere, zone: String) -> Panneau:
 		var etiquette: String = {"garde": " · ★ mis de côté", "convoque": " · convoqué(e)", "nouveau": " · nouveau"}.get(str(c.statut), "")
 		etiquette = ReglesEmployes.accord(c, etiquette)
 		var qual: Array = c.qual
-		p.carte(o, "%s · %d ans · %s%s" % [c.nom, int(c.age), ReglesEmployes.poste(str(c.poste)).nom, etiquette],
+		var fiche := p.carte(o, "%s · %d ans · %s%s" % [c.nom, int(c.age), ReglesEmployes.poste(str(c.poste)).nom, etiquette],
 			"Prétentions : %s/mois brut%s" % [_e(float(c.pret)), (" · " + ", ".join(qual.slice(0, 2))) if not qual.is_empty() else ""],
 			_competences(c.decl, 3),
 			[["Ouvrir le CV", func() -> void: _rouvrir(p, func() -> void: fiche_cv(car, zone, str(c.id)))],
@@ -167,6 +167,7 @@ static func cvs(car: Carriere, zone: String) -> Panneau:
 			["Rejeter", func() -> void:
 				c.statut = "rejete"
 				ref.call()]], VERT if c.statut == "garde" else Color(0, 0, 0, 0))
+		Portrait.sur_carte(fiche, c.ap, eq.photos)
 	p.bouton_pied("Retour au menu", func() -> void: _rouvrir(p, func() -> void: bureau(car, zone)))
 	p.bouton_pied("Fermer", p.fermer, true)
 	Interface.ouvrir(p)
@@ -183,7 +184,7 @@ static func fiche_cv(car: Carriere, zone: String, id: String) -> Panneau:
 		c.statut = "lu"
 	var p := Panneau.creer("CV · " + str(c.nom), "%d ans · %s · prétentions %s/mois brut" % [int(c.age), ReglesEmployes.poste(str(c.poste)).nom, _e(float(c.pret))])
 	var o := p.onglet("CV")
-	p.carte(o, "Compétences déclarées", "", _competences(c.decl, 9), [], BLEU)
+	Portrait.sur_carte(p.carte(o, "Compétences déclarées", "", _competences(c.decl, 9), [], BLEU), c.ap, eq.photos)
 	var exp: Array = c.exp
 	var lignes := []
 	for x: Dictionary in exp:
@@ -233,7 +234,7 @@ static func entretiens(car: Carriere, zone: String) -> Panneau:
 		if c.is_empty():
 			continue
 		var arrive: bool = r.etat == "arrive"
-		p.carte(o, "%s · %s" % [c.nom, ReglesEmployes.poste(str(c.poste)).nom],
+		var fiche := p.carte(o, "%s · %s" % [c.nom, ReglesEmployes.poste(str(c.poste)).nom],
 			ReglesEmployes.accord(c, "Est arrivé(e) : il/elle vous attend au bureau.") if arrive else ReglesEmployes.accord(c, "Attendu(e) %s.") % StockAtelier.texte_echeance(int(r.due), car.jeu.atelier.t_abs()), [],
 			[["Commencer l'entretien", func() -> void:
 				var iv := Entretien.ouvrir(eq, zone, r)
@@ -243,6 +244,7 @@ static func entretiens(car: Carriere, zone: String) -> Panneau:
 				c.statut = "lu"
 				eq.fin_rdv(zone, r)
 				_rouvrir(p, func() -> void: entretiens(car, zone))]], VERT if arrive else Color(0, 0, 0, 0))
+		Portrait.sur_carte(fiche, c.ap, eq.photos)
 	p.bouton_pied("Retour au menu", func() -> void: _rouvrir(p, func() -> void: bureau(car, zone)))
 	p.bouton_pied("Fermer", p.fermer, true)
 	Interface.ouvrir(p)
@@ -352,9 +354,10 @@ static func equipe(car: Carriere, zone: String) -> Panneau:
 				ref.call()])
 		boutons.append(["Licencier", func() -> void:
 			_rouvrir(p, func() -> void: _licencier(car, zone, e))])
-		PanneauxPatron._carte_boutons(p, o, "%s · %s · %s/mois" % [e.nom, P.nom, _e(float(e.salaire))],
+		var fiche := PanneauxPatron._carte_boutons(p, o, "%s · %s · %s/mois" % [e.nom, P.nom, _e(float(e.salaire))],
 			_etat(car, e) + (("\nDemande une augmentation : %s brut/mois." % _e(float(dem.salaire))) if dem is Dictionary else ""), lignes, boutons,
 			ORANGE if dem is Dictionary else (BLEU if e.etat == "absent" else VERT))
+		Portrait.sur_carte(fiche, e.ap, eq.photos, "travail")
 	p.bouton_pied("Retour au menu", func() -> void: _rouvrir(p, func() -> void: bureau(car, zone)))
 	p.bouton_pied("Fermer", p.fermer, true)
 	Interface.ouvrir(p)

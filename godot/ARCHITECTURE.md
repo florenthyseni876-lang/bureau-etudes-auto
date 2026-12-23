@@ -238,7 +238,9 @@ banc d'essai `EcranBanc.ouvrir(car)` sur le modèle `BancBE` (js/08, 12, 14 : te
 40 moteurs) ; moteurs enregistrés `MesMoteursBE` (js/27, dans `G.moteurs`). Un `EcranBE` met la ville en pause et la relance à la fermeture
 du dernier écran empilé : ne pas utiliser `pause_jeu` avec lui ; voiture conçue en 3D : `Voiture3dBE.creer(conception)` (js/24, 60 à 110 ms, à garder plutôt qu'à refaire), plateau tournant `Vue3dBE`,
 moteur en 3D : `Moteur3dBE.creer(moteur)` (js/07 et 07b, 55 ms en moyenne ; `pieces`, `poser(angle)`, `ecorcher`, `chauffer(T, thermique, casse)`, `designer(i)` ; pièces comparées au web sur 79 moteurs) et ses commandes `VueMoteurBE`,
-mode libre `EcranConception.ouvrir_libre(car)` (projet `LibreBE` : ni époque ni marque, gardé dans `c.libre` ; depuis le menu principal, `ouvrir_libre(car, true)`, gardé dans `user://bureau_libre.json` sans toucher à la partie) ; missions d'ingénieur du Centre technique `MissionsBE` (js/42 : `centre(car)`, `evaluer`, `soumettre` ; état `c.mission`, `c.grade`),
+mode libre `EcranConception.ouvrir_libre(car)` (projet `LibreBE` : ni époque ni marque, gardé dans `c.libre` ; depuis le menu principal, `ouvrir_libre(car, true)`, gardé dans `user://bureau_libre.json` sans toucher à la partie) ; carrière de constructeur à part, depuis le menu principal : `ConstructeurBE.menu(car)` (fondée de 1900 à 2000, `user://constructeur.json`, jamais la partie du mécanicien ;
+`e.a_part()` vrai, `e.enregistrer()` après chaque trimestre, à chaque écran fermé et toutes les 30 s ; un écran reçoit toujours `e`, jamais `car.marque`) ;
+aide lisible sans souris : `EcranBE.zone_aide(lignes)` dans l'écran, puis un simple `tooltip_text` sur l'élément ou sur le réglage qui le contient ; missions d'ingénieur du Centre technique `MissionsBE` (js/42 : `centre(car)`, `evaluer`, `soumettre` ; état `c.mission`, `c.grade`),
 essais de la voiture `EcranEssais.ouvrir(car)` (js/11, 17, 25, 26) sur le modèle `EssaisBE` (départ arrêté, vitesse stabilisée, endurance, fiche technique ; identiques au web sur 40 voitures) atelier de montage `EcranMontage.ouvrir(car, projet, nom)` (js/28 : règles `MontageBE`, hall 3D `AtelierMontageBE`, première personne au clavier, à la souris ou à la manette),
 et la piste en 3D `PisteBE` (cinq décors, quatre vues), son en direct `SonEssaiBE`,
 fatigue, casse et pannes provoquées communes au banc et à la piste : `EntrepriseBE.usure`,
@@ -264,6 +266,15 @@ d'usine) ; le décor reflété est dessiné par `scripts/voitures/peinture.gdsha
 Pièces séparées sur la voiture en réparation : `Carrosserie.separer_baie()` / `reunir_baie()`, `separer_chassis(ids)` / `reunir_chassis()`.
 Ancres de la baie utilisées : `coils` (tableau, un par cylindre), `gearbox`, `bellhousing`, `starter`, `timing`, `inj`, `belt`, `tens`, `lambda`.
 
+### Gestes de tuning (`GestesTuning`, `scripts/atelier/gestes/gestes_tuning.gd`, module `gestes_tuning`)
+
+Les étapes de `ClientsTuning` faites à la main, sans rien changer à ce module : pour l'étape en cours de chaque commande au poste, des
+points `prepa:<commande>:<zone>:<geste>` sur la voiture, par rangs ; le dernier appelle `ClientsTuning.etape`. Onze familles : roues,
+pneus, freins, suspension (sur chandelles), échappement (dessous), turbo, admission (capot ouvert), cartographie (valise, sangles),
+peinture (ponçage, apprêt, deux couches, cuisson, polissage), film, et fixations pour le reste. Même vue rapprochée que l'atelier.
+Le bouton « Faire : … » du panneau reste ; `atelier.gestes_detailles = false` retire les points. L'aspect de la voiture se déduit de
+l'étape : gestes et boutons se mélangent. Une étape entamée reprend à son début après un chargement.
+
 ### Personnages (`Personnage`, `scripts/personnages/`)
 
 Clients, salariés, candidats, conducteurs, contrôleur, voisine, ingénieur, autre joueur, policier (`AgentPolice`) : tous des `Personnage`.
@@ -275,11 +286,12 @@ Clients, salariés, candidats, conducteurs, contrôleur, voisine, ingénieur, au
   (`corps_pret()` pour attendre).
 - `pose` : idle, capot, roue, dessous, clavier, assis, parle, discute, menace ; `humeur` (−1 … 1), `parle`, `bras_tendus`, `yeux()`.
 - `CorpsPersonnage` : un squelette, deux maillages d'une surface par variante (partagés) ; couleurs dans le matériau, morphologie dans
-  l'échelle des os « v_… ». De près : visage, doigts, boutons (15 000 triangles) ; au-delà de `Personnage.LOIN` (12 m) : 2 200 au plus.
+  l'échelle des os « v_… ». De près : visage, doigts, boutons (15 000 triangles) ; au-delà de `Personnage.PORTEES`
+  (3,5 m en qualité basse, 7 m en moyenne, 12 m sinon) : 2 200 au plus. L'ombre est toujours celle du maillage simple.
 - Passants (`MaillagePieton`, `pieton.gdshader`) : le même corps, version légère, toutes variantes dans un seul maillage (4 700 triangles) ;
   la foule reste un `MultiMesh`, un appel de dessin. Si `CorpsPersonnage.REPOS` change, recopier les pivots dans le shader.
 - Coût par personne, ombres comprises : 3 appels de dessin à 5 m (30 avant), 1,8 à 25 m (24 avant) ; animation 15 à 30 µs, une image
-  sur trois au loin. Les passants de la ville gardent `MaillagePieton` (MultiMesh).
+  sur trois au loin.
 
 ### Monde (`Monde`, `Ville`, `Garage`, `AccesMonde`) — lot 2
 
@@ -398,12 +410,15 @@ joueur est arrêté. L'événement `police:avis` donne l'avis (`montant`, `point
   y est absent. Les exports actuels ne l'ont pas : le mode reste disponible.
 - `Succes` (nœud `Succes` de Jeu) : `CATALOGUE` (identifiants définitifs, repris chez Steam), `debloquer(id)`, `progresser(id, v)`,
   `acquis(id)`, `liste()`. Ajouter un succès : une ligne au catalogue et sa condition dans `_evenement` ou `mesurer`.
-- Fichiers à synchroniser en ligne : `user://sauvegarde.json` et `user://succes.json`. À ne pas synchroniser : `reglages.cfg`
+- Fichiers à synchroniser en ligne : `user://sauvegarde.json`, `succes.json`, `constructeur.json`, `bureau_libre.json`. À ne pas synchroniser : `reglages.cfg`
   (propre à chaque ordinateur), `*.bak`, `*.tmp`, `*_precedente.json`.
 - Écrire un fichier du joueur : `Sauvegarde.ecrire_fichier(chemin, texte)` (provisoire, échange, copie `.bak`) ; le lire :
   `Sauvegarde.lire_fichier(chemin)`.
 - `MenuPrincipal` : ouvert au lancement (pas dans les tests ; `-- --sans-menu` pour l'éviter), jeu en pause dessous.
 - Manette : `Reglages.nom_touche(action)` donne le bouton quand le joueur se sert de la manette ; `nom_clavier`, `nom_bouton`.
+  Axe : `Reglages.axe(JOY_AXIS_…)`, jamais la manette 0 seule. A et B sont reliés aux fenêtres dans `appliquer_touches` (Godot ne le fait pas).
+  Une touche du jeu qui ouvre une fenêtre teste `Interface.touches_libres()` : sinon B ferme et rouvre dans la même image.
+  La croix ne ferme jamais une fenêtre (`Panneau._input`). Nouvel écran : l'ajouter à `tests/domaines/manette.gd`, `_test_parcours`.
 
 ### Quitter le jeu
 

@@ -169,7 +169,7 @@ func onglet_courant() -> int:
 func choisir_onglet(i: int) -> void:
 	if _onglets.get_tab_count() > 0:
 		_onglets.current_tab = wrapi(i, 0, _onglets.get_tab_count())
-		_focus_premier()
+		focus_contenu()
 
 
 func montrer_onglet(nom: String) -> void:
@@ -296,7 +296,7 @@ func appuyer(p_texte: String) -> bool:
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
-	var y := Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y)
+	var y := Reglages.axe(JOY_AXIS_RIGHT_Y)
 	if absf(y) > 0.2:
 		defiler(y * 900.0 * delta)
 
@@ -326,7 +326,16 @@ func _a_l_ouverture() -> void:
 	if arrete_horloge:
 		Partie.arreter_horloge(self)
 	_dimensionner.call_deferred()
+	_lier_pied()
 	_focus_premier.call_deferred()
+
+
+## Les boutons du pied se suivent à gauche et à droite : sans cela, la croix peut partir vers un bouton caché plus bas dans la liste.
+func _lier_pied() -> void:
+	var l := _pied.get_children().filter(func(n: Node) -> bool: return n is Button and (n as Button).visible)
+	for i in range(1, l.size()):
+		(l[i - 1] as Button).focus_neighbor_right = l[i - 1].get_path_to(l[i])
+		(l[i] as Button).focus_neighbor_left = l[i].get_path_to(l[i - 1])
 
 
 func _focus_premier() -> void:
@@ -340,7 +349,21 @@ func _focus_premier() -> void:
 			return
 
 
+## Premier bouton du contenu (onglet montré ou corps), avant ceux du pied : « Fermer » ne doit pas être sous le pouce.
+func focus_contenu() -> void:
+	var zone: Node = _onglets.get_current_tab_control() if _onglets.visible else _corps
+	if zone and is_inside_tree():
+		for b: Button in zone.find_children("*", "Button", true, false):
+			if not b.disabled and b.focus_mode == Control.FOCUS_ALL and b.is_visible_in_tree():
+				b.grab_focus()
+				return
+	_focus_premier()
+
+
 func _input(ev: InputEvent) -> void:
+	# la croix de la manette sert d'abord à passer d'un bouton à l'autre, même si elle a ouvert le panneau (carte, travail au noir) : B ferme
+	if ev is InputEventJoypadButton and (ev as InputEventJoypadButton).button_index in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+		return
 	# avant l'interface (Tab sert aussi à passer d'un bouton à l'autre) : la touche d'ouverture referme le panneau
 	if visible and touche_fermeture != "" and ev.is_action_pressed(touche_fermeture):
 		fermer()
