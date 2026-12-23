@@ -126,6 +126,9 @@ func agir(f: String, cible: String, arg: String) -> Variant:
 	match f:
 		"accepter": a.accepter(o)
 		"rendre": return a.rendre(o)
+		"reclamer": return a.prendre_en_charge(o, true)
+		"vues": return a.besoins(cible)
+		"etiquette": return a.etiquette(o)
 		"capot": return a.basculer_capot(o)
 		"pont": return a.basculer_pont(o)
 		"roues": return a.basculer_roues(o, arg)
@@ -257,6 +260,23 @@ func auto(intervalle: float) -> bool:
 
 func argent(x: float) -> bool:
 	Partie.argent = x
+	return true
+
+
+## Garage à deux : ce que voit et fait l'invité.
+func associe(f: String, garage := "", x := 0.0, pour := "", prop := 0) -> Variant:
+	var c := _s().associes
+	match f:
+		"proposer": return c.proposer(garage, x)
+		"repondre": return c.repondre(garage, x)
+		"demander": c.demander(garage, "sal" if pour != "" else "div", x, pour)
+		"acc", "ref": c.demander(garage, f, 0.0, "", prop)
+	return {"societes": c.societes, "offre": c._offre, "engages": _s().paies.engages, "argent": Partie.argent, "panneau": Interface.panneau_actif() != null,
+		"disque": Sauvegarde.lire_fichier(Sauvegarde.fichier)}
+
+
+func fermer_fenetres() -> bool:
+	Interface.fermer_tout()
 	return true
 
 

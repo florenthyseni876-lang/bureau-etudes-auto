@@ -7,6 +7,7 @@ func tests() -> Array:
 		["Capot, jauge d'huile et appoints par les fenêtres", _test_niveaux],
 		["Coffre et équipement : achats, un seul outil de chaque", _test_coffre],
 		["Coffre rempli depuis la réserve du garage où l'on travaille, pas ailleurs", _test_reserve],
+		["Compresseur : pneus ménagés, crevaison regonflée, roues plus vite chez soi ; sans lui, rien ne change", _test_compresseur],
 		["Usure : au kilomètre, en roulant, avertissements", _test_usure],
 		["Pannes : la voiture roule toujours, bridée, puis se répare sur place", _test_pannes],
 		["Jamais de dépannage subi : même en ruine, elle roule, freine et prévient de loin", _test_jamais_subi],
@@ -106,6 +107,39 @@ func _test_reserve() -> Array:
 	ma.ranger("piece", "batterie", MaVoiture.PIECES_MAX - 1)
 	var plein := not ma.prendre_au_stock("garage2", "huile") and st.qte("garage2", "huile") == n - 1
 	return [ailleurs == "" and ici == "garage2" and clic and pris and refus and plein, "au Garage du Coin : rien ; chez Ventoux, où l'on travaille : huile prise %s ; pièce étrangère à l'entretien refusée %s ; coffre plein : rien ne se perd %s" % [pris, refus, plein]]
+
+
+func _test_compresseur() -> Array:
+	var ma := _ma()
+	var a := jeu.atelier
+	ma.regler({"pneus": 80.0})
+	ma.ajouter_km(450.0)
+	var sans := 80.0 - float(ma.etat().pneus)                 # usure du web : 1 % pour 450 km
+	var refuse: bool = not ma.gonfler().ok
+	var o := a.faire_venir_client(true, {"tpl": "pneus", "mdl": "p208", "rend": false})
+	a.accepter(o)
+	var normal := a.facteur_roues(o)
+	ma.ranger("outil", "compresseur")
+	PanneauxMaVoiture.menu(ma)
+	var bouton: bool = _panneau().appuyer("Gonfler les pneus")
+	Interface.fermer_tout()
+	var avant := float(ma.etat().pneus)
+	ma.ajouter_km(450.0)
+	var avec := avant - float(ma.etat().pneus)
+	ma.ajouter_km(500.0)                                      # 50 km encore gonflés, puis l'usure ordinaire
+	var ensuite := avant - avec - float(ma.etat().pneus)
+	var employe := a.facteur_roues(o)                         # chez un employeur : temps ordinaire
+	ma.carriere.embaucher("patron")
+	ma.carriere.c.coin = true
+	var chez_moi := a.facteur_roues(o)
+	var it: Interactif = jeu.interactions.liste.filter(func(x: Interactif) -> bool: return x.nom == "freins:%s:roue:0" % o.id)[0]
+	it.visible.call()
+	ma.declarer("crevaison")
+	var regonfle: bool = ma.gonfler().ok and str(ma.etat().panne) == "" and is_equal_approx(ma.etat().pneus, MaVoiture.PNEU_REGONFLE)
+	var ok: bool = is_equal_approx(sans, 1.0) and refuse and bouton and is_equal_approx(avec, 0.5) and absf(ensuite - (25.0 + 450.0) / 450.0) < 0.001 \
+		and normal == 1.0 and employe == 1.0 and is_equal_approx(chez_moi, 0.6) and is_equal_approx(it.maintien, 0.48) and regonfle
+	return [ok, "450 km : %.2f %% sans, %.2f %% gonflés, puis %.2f %% en 500 km ; roues : ×%.1f sans, ×%.1f chez l'employeur, ×%.1f chez soi (roue déposée en %.2f s) ; crevaison regonflée %s" % [
+		sans, avec, ensuite, normal, employe, chez_moi, it.maintien, regonfle]]
 
 
 func _test_usure() -> Array:

@@ -92,34 +92,48 @@ static func carriere(car: Carriere) -> Panneau:
 
 # ═══════════ Compte du garage (js/57 panel) ═══════════
 
+## Garage commun, vu par l'hôte : parts, proposition en attente, salaires et dividendes à proposer (js/57 html).
+static func _a_deux(car: Carriere, s: Dictionary, p: Panneau, o: Container, rouvrir: Callable) -> void:
+	var duo := car.jeu.get_node_or_null("PartieADeux") as PartieADeux
+	var hote: String = duo.prenom if duo and duo.prenom != "" else (Reglages.prenom if Reglages.prenom != "" else "L'hôte")
+	PanneauxReseau.decisions(p, o, Associes.image(s, hote), "h", func(k: String, x: float, pour: String, prop: int) -> void:
+		var r := Associes.demander(s, {"k": k, "x": x, "pour": pour, "prop": prop}, "h", hote)
+		if r != "":
+			Interface.notifier(r, "attention")
+		_rafraichir(p, rouvrir), str(s.associe.nom))
+
+
 static func compte_garage(car: Carriere, zone: String) -> Panneau:
 	var s := car.societe(zone)
 	var rouvrir := func() -> void: compte_garage(car, zone)
 	var d := Societe.distribuable(s)
 	var p := Panneau.creer("Compte du garage · " + str(s.nom), "Solde : %s · vous avez %s" % [_e(float(s.compte)), _e(Partie.argent)])
 	var o := p.onglet("Compte")
-	var brut := float(s.sal)
-	var tx: Dictionary = Societe.TAX
-	p.carte(o, "Votre salaire mensuel (versé tous les 30 jours)", "Brut %s · coût pour le garage %s · net pour vous %s" % [_e(brut), _e(Societe.r2(brut * (1.0 + float(tx.chPat)))), _e(Societe.r2(brut * (1.0 - float(tx.chSal))))] if brut > 0.0 else "Pas de salaire.", [],
-		[["0 €", func() -> void:
-			Societe.fixer_salaire(s, 0.0)
-			_rafraichir(p, rouvrir)],
-		["1 000 €", func() -> void:
-			Societe.fixer_salaire(s, 1000.0)
-			_rafraichir(p, rouvrir)],
-		["2 000 €", func() -> void:
-			Societe.fixer_salaire(s, 2000.0)
-			_rafraichir(p, rouvrir)],
-		["3 000 €", func() -> void:
-			Societe.fixer_salaire(s, 3000.0)
-			_rafraichir(p, rouvrir)]], ORANGE)
-	var payable := float(d.payable)
-	p.carte(o, "Dividendes", "Sur le bénéfice de l'exercice, après l'impôt sur les sociétés, moins 30 % de prélèvement forfaitaire.",
-		[["Bénéfice de l'exercice", _e(float(d.benefice))], ["Impôt sur les sociétés dû", _e(float(d.is))], ["Déjà versé (brut)", _e(float(d.deja))], ["Distribuable", _e(float(d.dist))]],
-		[["Verser %s (brut)" % _e(floorf(payable)), func() -> void:
-			var r := Societe.dividendes(s, floorf(payable))
-			Interface.notifier(r if r != "" else "Dividendes versés.", "attention" if r != "" else "bien")
-			_rafraichir(p, rouvrir), payable >= 1.0]])
+	if Associes.a_deux(s):
+		_a_deux(car, s, p, o, rouvrir)
+	else:
+		var brut := float(s.sal)
+		var tx: Dictionary = Societe.TAX
+		p.carte(o, "Votre salaire mensuel (versé tous les 30 jours)", "Brut %s · coût pour le garage %s · net pour vous %s" % [_e(brut), _e(Societe.r2(brut * (1.0 + float(tx.chPat)))), _e(Societe.r2(brut * (1.0 - float(tx.chSal))))] if brut > 0.0 else "Pas de salaire.", [],
+			[["0 €", func() -> void:
+				Societe.fixer_salaire(s, 0.0)
+				_rafraichir(p, rouvrir)],
+			["1 000 €", func() -> void:
+				Societe.fixer_salaire(s, 1000.0)
+				_rafraichir(p, rouvrir)],
+			["2 000 €", func() -> void:
+				Societe.fixer_salaire(s, 2000.0)
+				_rafraichir(p, rouvrir)],
+			["3 000 €", func() -> void:
+				Societe.fixer_salaire(s, 3000.0)
+				_rafraichir(p, rouvrir)]], ORANGE)
+		var payable := float(d.payable)
+		p.carte(o, "Dividendes", "Sur le bénéfice de l'exercice, après l'impôt sur les sociétés, moins 30 % de prélèvement forfaitaire.",
+			[["Bénéfice de l'exercice", _e(float(d.benefice))], ["Impôt sur les sociétés dû", _e(float(d.is))], ["Déjà versé (brut)", _e(float(d.deja))], ["Distribuable", _e(float(d.dist))]],
+			[["Verser %s (brut)" % _e(floorf(payable)), func() -> void:
+				var r := Societe.dividendes(s, floorf(payable))
+				Interface.notifier(r if r != "" else "Dividendes versés.", "attention" if r != "" else "bien")
+				_rafraichir(p, rouvrir), payable >= 1.0]])
 	p.carte(o, "Apporter de mon argent au compte", "Pour payer les premières pièces ou une grosse dépense : apport en compte courant, hors chiffre d'affaires.", [],
 		[["Apporter 500 €", func() -> void:
 			car.apporter(zone, 500.0)

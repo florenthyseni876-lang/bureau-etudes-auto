@@ -21,6 +21,7 @@ func tests() -> Array:
 		["Quinze jours : paie à la semaine, prêt, stage = web", _test_jours],
 		["Société du garage : salaire, dividendes, impôt = web", _test_societe],
 		["Parcours : apprenti au comptoir, clients, promotion", _test_apprenti],
+		["Premier client : l'objectif suit l'avancement, de l'attente au rendu", _test_premier_client],
 		["Entretien d'embauche chez Ventoux (QCM), clients du nouveau garage", _test_ventoux],
 		["Reprise du Garage du Coin, compte du garage, cumul avec un emploi ailleurs", _test_patron],
 		["Centre de formation : CAP par examen, stage ; sauvegarde de la carrière", _test_ecole],
@@ -214,6 +215,51 @@ func _test_apprenti() -> Array:
 	var ok: bool = aucun and tuto.begins_with("Présentez-vous") and embauche and arrive and niveau_ok and promu
 	return [ok, "sans emploi : pas de client (%s), objectif « %s » ; comptoir → apprenti : %s ; un client arrive (%s, %s) ; 6 voitures et entretien 4 → mécanicien : %s" % [
 		aucun, tuto, embauche, a.ordres[0].nom if arrive else "-", "niveau ≤ 2" if niveau_ok else "niveau trop élevé", promu]]
+
+
+## L'objectif du débutant change à chaque étape du premier travail (js/42 firstJobStep).
+func _test_premier_client() -> Array:
+	var car := _car()
+	var a := jeu.atelier
+	a.gestes_detailles = false
+	car.embaucher("apprenti")
+	var vus: Array[String] = []
+	var voir := func() -> void: vus.append(str(car.tutoriel().titre))
+	voir.call()                                                        # personne
+	var o := a.faire_venir_client(true, {"tpl": "plaq_av", "mdl": "p208", "rend": false})
+	voir.call()                                                        # au comptoir
+	a.accepter(o)
+	while a.stock.prendre("garage1", "plaq_av"):
+		pass
+	voir.call()                                                        # rupture
+	var aide_rupture := str(car.tutoriel().aide)
+	a.stock.commander("garage1", {"plaq_av": 1}, "next", "emp", a.t_abs())
+	var pont: PontElevateur = a.garages["garage1"].ponts[0]
+	voir.call()                                                        # commandée : on avance
+	a.stock.ajouter("garage1", "plaq_av", 1)
+	voir.call()                                                        # à l'étagère
+	a.prendre_besoins("garage1")
+	voir.call()                                                        # à monter sur le pont
+	var v := a.voiture_de(o)
+	var cour := v.global_position
+	var cap := v.physique.ry
+	v.placer(pont.global_position, pont.global_rotation.y)
+	await _images(3)
+	voir.call()                                                        # à réparer
+	o.done["plaq_av"] = 1
+	o.st.capot = 1
+	voir.call()                                                        # à refermer
+	o.st.capot = 0
+	v.placer(cour, cap)
+	await _images(3)
+	voir.call()                                                        # à rendre
+	a.rendre(o)
+	Interface.fermer_tout()
+	voir.call()                                                        # objectif suivant
+	var attendu: Array[String] = ["Attendez votre premier client", "Accueillez votre premier client", "Pièce en rupture : commandez-la", "Montez la voiture sur le pont",
+		"Prenez les pièces neuves à l'étagère", "Montez la voiture sur le pont", "Réparez la voiture", "Refermez tout et ramenez la voiture dans la cour",
+		"Rendez la voiture au client", "Faites votre première vidange"]
+	return [vus == attendu and "plaquettes" in aide_rupture, " → ".join(vus) + " ; rupture : « %s »" % aide_rupture]
 
 
 ## Chez Ventoux : candidature grisée tant que les conditions manquent ; avec elles, entretien de 5 questions ; raté →
@@ -945,6 +991,37 @@ func _test_noir_jeu() -> Array:
 		debloque, achat, annonce, accepte, dans_la_cour, leve, roues, snappedf(g0, 0.01), snappedf(g1, 0.01), Partie.euros(float(job.get("pay", 0.0))), paye, Partie.euros(float(rep.get("amende", 0.0))), int(no.n.ban), controle, panneau]]
 
 
+## Recherche du registre (js/65) : client, plaque, modèle ou personne, sans tenir compte des majuscules ; la saisie garde le curseur.
+func _recherche_registre(car: Carriere, z: String) -> String:
+	var ge := car.gestion
+	var tout := ge.registre(z)
+	var x: Dictionary = tout[3]
+	x.merge({"client": "Mme Zoé Lacaze", "plaque": "CD-482-EF", "voiture": "Peugeot 208"}, true)   # les voitures de référence se ressemblent toutes
+	for cle: String in ["client", "plaque", "voiture"]:
+		var q := str(x[cle]).to_upper()
+		var l := ge.registre(z, {"q": "  " + q})
+		if not l.has(x) or l.size() == tout.size() or not l.all(func(y: Dictionary) -> bool: return q in " ".join([y.client, y.plaque, y.voiture, y.lib]).to_upper()):
+			return "recherche par %s « %s » : %d sur %d" % [cle, q, l.size(), tout.size()]
+	if not ge.registre(z, {"q": "zzzz"}).is_empty():
+		return "recherche sans résultat"
+	var p := PanneauxGestion.ouvrir(car, z, 1)
+	await _images(2)
+	var champ := p.find_child("Recherche", true, false) as LineEdit
+	champ.grab_focus()
+	for c: String in str(x.plaque).to_lower():        # au clavier, lettre par lettre
+		var ev := InputEventKey.new()
+		ev.pressed = true
+		ev.unicode = c.unicode_at(0)
+		champ.get_viewport().push_input(ev)
+		await _images(1)
+	await _images(2)
+	var cartes := p.find_child("Resultats", true, false).get_child_count()
+	var garde: bool = champ.has_focus() and champ.caret_column == str(x.plaque).length()
+	PanneauxGestion.vue.f.erase("q")
+	Interface.fermer_tout()
+	return "" if cartes == 1 + ge.registre(z, {"q": x.plaque}).size() and garde else "fenêtre : %d cartes, saisie gardée %s" % [cartes, garde]
+
+
 func _test_gestion_web() -> Array:
 	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/gestion_references.json"))
 	Partie.jour = 1
@@ -1011,6 +1088,9 @@ func _test_gestion_web() -> Array:
 					ecarts.append("jour %d bord %s · %s : %s au lieu de %s" % [d, per, k, vb[k], m.bord[per][k]])
 		if not _pareil(ge.registre(z, {"tri": "marge"}).map(func(x: Dictionary) -> int: return x.n), m.registre) or not _pareil(ge.registre(z, {"err": true}).map(func(x: Dictionary) -> int: return x.n), m.erreurs):
 			ecarts.append("registre du jour %d" % d)
+	var rech := await _recherche_registre(car, z)
+	if rech != "":
+		ecarts.append(rech)
 	Partie.temps_fige = false
 	return [ecarts.is_empty(), "%d voitures inscrites en 32 jours, %d mesures (équipe, verdicts, bord, séries sur 3 périodes, registre trié et filtré) ; écarts : %s" % [
 		(ref.jobs as Array).size(), mesures.size(), " | ".join(ecarts.slice(0, 6)) if not ecarts.is_empty() else "aucun"]]
@@ -1611,14 +1691,27 @@ func _test_admin() -> Array:
 	var pieces: bool = _panneau().appuyer("Pièces neuves de l'ordre") and a.inventaire.nombre("neuve", "plaq_av") == 1
 	await _images(1)
 	var fini: bool = _panneau().appuyer("Finir le travail") and (o.done as Dictionary).has("plaq_av")
+	fini = fini and not o.has("auto")                          # comme le web : l'expérience entière
 	var panne: bool = Admin.faire_venir(car, {"symp": "feu"}) == ""
+	await _images(1)
+	var outils: bool = _panneau().appuyer("Outils") and _panneau().titre == "Établi"
+	Interface.fermer_tout()
+	a.gestes_detailles = true
+	Admin.ouvrir(car)
+	var gestes: bool = _panneau().appuyer("Tout par les boutons") and not a.gestes_detailles
+	await _images(1)
+	gestes = gestes and _panneau().appuyer("Gestes réels") and a.gestes_detailles
+	Admin.regler_gestes(car, false)
+	Admin.regler(car, false)
+	gestes = gestes and a.gestes_detailles                     # le réglage part avec le mode
+	Admin.regler(car, true)
 	Interface.fermer_tout()
 	Admin.aller(car, "banque")
 	await _images(5)
 	var porte: Vector2 = Monde.zone("banque").porte
 	var la: bool = jeu.mode == "pieton" and Vector2(jeu.pieton.global_position.x, jeu.pieton.global_position.z).distance_to(porte) < 2.0
 	Partie.temps_fige = false
-	return [bouton and actif and illimite and venue and pieces and fini and panne and la, "bouton du menu : %s ; activé : %s ; argent illimité : %s ; plaquettes : %s, pièces : %s, finies : %s ; panne : %s ; devant la banque : %s" % [bouton, actif, illimite, venue, pieces, fini, panne, la]]
+	return [bouton and actif and illimite and venue and pieces and fini and panne and la and outils and gestes, "outils : %s ; gestes réels ou boutons : %s ; bouton du menu : %s ; activé : %s ; argent illimité : %s ; plaquettes : %s, pièces : %s, finies : %s ; panne : %s ; devant la banque : %s" % [outils, gestes, bouton, actif, illimite, venue, pieces, fini, panne, la]]
 
 
 ## Fait passer des journées minute par minute (la nuit repose les salariés) ; les voitures rendues quittent la scène aussitôt.

@@ -507,7 +507,7 @@ func tutoriel() -> Dictionary:
 			return {}
 		return {"titre": "Rendez votre première voiture préparée", "aide": "Un client se gare devant l'atelier : parlez-lui, puis suivez les étapes au poste de travail.", "zone": Tuning.EMPLOIS[c.emp]}
 	if int(c.stats.jobs) + tune < 1:
-		return {"titre": "Réparez votre premier client", "aide": "Accueillez-le au comptoir, prenez les pièces à l'étagère, montez la voiture sur le pont.", "zone": "garage1"}
+		return PremierClient.etape(jeu.atelier)
 	if int(c.stats.vid) < 1:
 		return {"titre": "Faites votre première vidange", "aide": "Vidange : huile et filtre à huile, au pont du garage.", "zone": "garage1"}
 	if int(c.stats.paid) + tune < 1:
