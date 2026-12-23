@@ -1,7 +1,7 @@
 # Parité avec la version web — mode « Carrière de mécanicien »
 
 Audit du 23 décembre 2026. Référence : `js/40` à `js/66` et les scénarios `tests/scenarios/10` à `56` (branche `main`, c71bbb4).
-Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a ses propres comparaisons avec le web (`tests/domaines/bureau.gd`).
+Le Bureau d'études (`js/00` à `js/31`) a son propre audit, en fin de fichier.
 
 ## Méthode
 
@@ -211,3 +211,63 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 | 54-ambiance | son |
 | 11, 54-gestion-telephone, 52-virage-tactile | écart voulu (tactile) |
 | 17, 28, 29, 52-rendu-moderne | rendu et performances : tests propres à Godot (monde, circulation, regions) |
+
+---
+
+# Bureau d'études et constructeur (`js/00` à `js/31`, scénarios 01 à 09)
+
+Audit du 23 décembre 2026, même méthode : environ 1 400 textes du web cherchés dans Godot (73 sans équivalent proche, tous lus), libellés de
+boutons et de titres, puis lecture des écrans web page par page face aux écrans Godot. Les calculs (moteur, véhicule, banc, essais, marché,
+presse, rivaux, marketing, courses) sont comparés au web par `tests/domaines/bureau.gd` : aucun écart connu.
+
+**Limites.** Lu dans le code et sur les captures existantes, pas rejoué de bout en bout ; les dessins (piste, montage, moteurs) n'ont pas été
+recomparés image par image.
+
+## Manques, du plus gênant au moins gênant
+
+| # | Manque | Web | Aujourd'hui dans Godot | Gêne |
+|---|---|---|---|---|
+| E1 | Carrière de constructeur à part, fondée en 1900, 1920, 1950, 1980 ou 2000, avec trois difficultés, nom et partie propre | `21` (`START`), `22` (accueil) | la marque ne se fonde que depuis la carrière de mécanicien, à l'année en cours. Les règles des époques existent (`EntrepriseBE.nouvelle`) et sont testées, mais aucun menu n'y mène : tout le jeu de 1900 à 2020 (technologies, francs, normes, courses anciennes) est inaccessible | forte |
+| E2 | Fiche chiffrée de chaque étape | `16`, `15` | seules huit valeurs générales sont affichées. Manquent : moteur (cylindrée, ch/l, PME, rendement, masse, prix de revient ; notes de fiabilité, agrément, douceur, sonorité), carrosserie (dimensions, Cx, SCx, répartition, appui, centre de gravité, coffre), trains (adhérence, freinage, disque maxi, équilibre sous-vireur ou survireur), habitacle (places, coffre, masse, coût, silence) | forte |
+| E3 | Étagement de la boîte : diagramme en dents de scie, tableau des rapports | `16` (`gearData`) | absent : on règle les rapports sans voir leur effet | forte |
+| E4 | Explications des réglages lisibles sans souris | `18` | seulement en infobulle au survol : invisibles à la manette et sur Steam Deck | forte |
+| E5 | Lancement d'un modèle : scène de présentation, puis journal en double page avec articles complets | `22` (`showLaunch`, `showJournal`, `longReview`), `23` | journal en fenêtre avec notes, qualités et regrets ; ni scène, ni articles, ni sons | moyenne |
+| E6 | Lire une courbe point par point (souris, flèches) et tableau des valeurs | `15`, `16` | courbes fixes | moyenne |
+| E7 | Vues de face, d'arrière et de dessus cotées ; repérer un élément sur la voiture en 3D | `24` | voiture en 3D qui tourne, et profil à l'étape Transmission ; pas de cotes ni de repère | moyenne |
+| E8 | Taper un prix exact | `22` | boutons de −10 % à +10 % et « Prix conseillé » | faible |
+| E9 | Mesures : 80 à 120 km/h, poids par cheval, CO₂, autonomie | `17` | CO₂ et autonomie seulement dans la fiche technique | faible |
+| E10 | Compétition : liste « Mes engagements » (voiture, pilote, préparation, payé), pilotes et talent hors inscription | `30` | « Inscrit » dans le calendrier ; pilotes visibles à l'inscription | faible |
+| E11 | Coupe 2D animée du moteur entier | `06` | moteur 3D écorché et cycle d'un cylindre | faible |
+| E12 | Enregistrer un moteur ouvre l'atelier de montage | `27` | deux boutons séparés | faible |
+
+## Écarts voulus
+
+| Fonction du web | Choix dans Godot |
+|---|---|
+| Couper le son ou les animations dans chaque page | Réglages généraux du jeu |
+| Carrosserie et moteur en dessins ou en 3D au choix | 3D d'abord, dessin de profil là où il sert |
+| Installation sur téléphone, mise à jour, commandes tactiles | Sans objet sur Steam |
+
+## Tableau par page
+
+| Fonction du web | Fichier js | État | Fichier Godot | Test |
+|---|---|---|---|---|
+| Calcul du moteur et du véhicule, contrôles | `01` à `04`, `07c`, `13` | fait | `moteur_be.gd`, `vehicule_be.gd` | bureau : 2 tests = web |
+| Dessin de la voiture | `05`, `24` | partiel (E7) | `dessin_voiture_be.gd`, `vue_3d_be.gd` | captures |
+| Moteur en 3D, écorché, pièces expliquées | `06`, `07`, `07b` | fait, sauf coupe 2D (E11) | `moteur_3d_be.gd`, `vue_moteur_be.gd` | bureau : moteur en 3D |
+| Banc, températures, pannes, résistance, durée de vie, son | `08`, `09`, `12`, `14` | fait | `ecran_banc.gd`, `banc_be.gd` | bureau : banc = web |
+| Chambre de combustion, quatre temps, rotor | `10`, `13` | fait | `cycle_be.gd` | bureau : quatre temps |
+| Graphiques et planches chiffrées | `15`, `16` | partiel (E2, E3, E6) | `graphe_be.gd` | — |
+| Piste, 400 m, 1 000 m, vitesse stabilisée, décors et vues | `11`, `17`, `25` | fait, mesures partielles (E9) | `ecran_essais.gd`, `piste_be.gd` | bureau : écran des essais |
+| Endurance | `26` | fait | `ecran_essais.gd` | bureau : essais = web |
+| Réglages des sept étapes | `18`, `19` | fait, aides en infobulle (E4) | `ecran_conception.gd` | bureau : marque jouée |
+| Époques, technologies, normes, monnaies | `20` | règles faites, inaccessibles avant l'année en cours (E1) | `epoques_be.gd`, `entreprise_be.gd` | bureau : 7 parties = web |
+| Siège, gamme, recherche, usine, banque, marché, historique | `21`, `22` | fait (E8) | `ecran_marque.gd` | bureau : entreprise, vingt ans |
+| Lancement, journal, sons | `22`, `23` | partiel (E5) | `ecran_marque.gd` (`journal`) | bureau : marque jouée |
+| Mode libre, voitures de base | `19`, `22` | fait | `libre_be.gd` | bureau : mode libre |
+| Mes moteurs | `27` | fait (E12) | `mes_moteurs_be.gd` | bureau |
+| Montage du moteur, par l'ingénieur ou par le joueur | `28` | fait | `ecran_montage.gd`, `atelier_montage_be.gd` | bureau : montage |
+| Constructeurs rivaux | `29` | fait | `rivaux_be.gd` | bureau : entreprise = web |
+| Compétition et course vue du dessus | `30` | fait (E10) | `competition_be.gd`, `course_be.gd` | bureau : marque jouée |
+| Publicité, réseau, salons, décisions | `31` | fait | `marketing_be.gd` | bureau : entreprise = web |
+| Accueil : nouvelle carrière, continuer | `22` | absent (E1) | — | — |
