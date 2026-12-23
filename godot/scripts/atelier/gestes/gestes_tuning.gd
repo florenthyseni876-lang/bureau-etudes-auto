@@ -57,7 +57,7 @@ func _process(delta: float) -> void:
 		var w: Dictionary = travaux.get(o.id, {})
 		var bon: bool = not w.is_empty() and is_same(w.o, o) and int(w.i) == int(o.step) and w.voiture == v
 		if not bon:
-			if jeu.mode != "pieton" or jeu.pieton.global_position.distance_to(v.global_position) > PRES or _au_repos(c, o, v):
+			if jeu.mode != "pieton" or jeu.pieton.global_position.distance_to(v.global_position) > PRES or _en_route(c, o, v):
 				if not w.is_empty():
 					_fermer(o.id)
 				continue
@@ -73,10 +73,10 @@ func _process(delta: float) -> void:
 	_pistolet()
 
 
-## La voiture n'est pas encore à son poste (elle y est placée à l'image suivante, après un chargement).
-func _au_repos(c: ClientsTuning, o: Dictionary, v: Voiture) -> bool:
+## La voiture n'est pas encore à son poste : elle y roule, ou elle y sera posée à l'image suivante (chargement).
+func _en_route(c: ClientsTuning, o: Dictionary, v: Voiture) -> bool:
 	var l := c.postes(o.zone)
-	return l.is_empty() or v.global_position.distance_to(l[mini(int(o.slot), l.size() - 1)].pos) > 1.0
+	return l.is_empty() or c.en_manoeuvre(o) or v.global_position.distance_to(l[mini(int(o.slot), l.size() - 1)].pos) > 1.0
 
 
 func _exit_tree() -> void:

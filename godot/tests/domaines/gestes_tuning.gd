@@ -6,6 +6,7 @@ func tests() -> Array:
 	return [
 		["Chaque élément du catalogue se monte par gestes, voiture rendue intacte", _test_catalogue],
 		["Au clavier : viser, maintenir E ; suspension du début à la fin", _test_clavier],
+		["La voiture roule jusqu'au poste : les gestes attendent qu'elle soit garée", _test_en_route],
 		["Pièce pas livrée : les gestes attendent ; gestes et boutons se mélangent", _test_melange],
 		["Gestes détaillés coupés : aucun point, le bouton fait l'étape", _test_bouton],
 		["Vue rapprochée : zones, série « tous », outil affiché", _test_vue],
@@ -172,6 +173,26 @@ func _test_clavier() -> Array:
 	var basse := v.carrosserie.hauteur_caisse < -0.005
 	var facture := c.rendre(o)
 	return [vus.all(func(x: bool) -> bool: return x) and desserrees and basse and Partie.minute != t0 and float(facture.facture) > 0.0, "4 roues desserrées au clavier (visées %s), puis %d gestes ; caisse abaissée de %.0f mm ; facture %s" % [vus, n, -v.carrosserie.hauteur_caisse * 1000.0, Partie.euros(facture.facture)]]
+
+
+func _test_en_route() -> Array:
+	var c := _preparer()
+	var o := c.creer({"zone": "tune1", "tpl": "rabarb", "model": "golfgti", "instantane": true})
+	var v := c.voiture_de(o)
+	c._scene[o.id].direct = false
+	c.accepter(o)
+	var roule := c.en_manoeuvre(o)
+	var trop_tot := 0
+	var n := 0
+	while c.en_manoeuvre(o) and n < 3600:
+		jeu.pieton.placer(v.global_position + v.global_transform.basis.x * 3.0, 0.0)
+		await _images(1)
+		if c.en_manoeuvre(o) and not _gestes().travaux.is_empty():
+			trop_tot += 1
+		n += 1
+	await _pres(c, o)
+	var gare: bool = not _points().is_empty() and v.global_position.distance_to(c.postes("tune1")[int(o.slot)].pos) < 0.5
+	return [roule and trop_tot == 0 and gare, "%.0f s de manœuvre, %d image avec un geste avant l'arrivée, gestes prêts une fois garée %s" % [n / 60.0, trop_tot, gare]]
 
 
 func _test_melange() -> Array:
