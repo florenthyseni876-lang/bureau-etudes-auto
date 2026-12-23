@@ -37,6 +37,8 @@ var code := ""
 var ami := ""                       ## prénom de l'autre joueur, quand on est à deux
 var message := ""                   ## dernière erreur ou nouvelle, pour le panneau
 var sommeil := SommeilADeux.new()
+var paies := PaiesADeux.new()       ## section « reseau » de la sauvegarde
+var joueur_ami := ""                ## hôte : identifiant de la partie de l'invité (paies dues)
 var presence: PresenceAmi           ## l'autre joueur dans le monde
 var atelier: AtelierADeux           ## les clients et les gestes, à deux
 var prenom := ""
@@ -92,6 +94,8 @@ func heberger(p_prenom: String) -> void:
 
 func rejoindre(adresse: String, p_code: String, p_prenom: String) -> void:
 	_preparer(p_prenom, false, "appel")
+	if paies.moi == "":
+		paies.moi = PaiesADeux.identifiant()
 	_code_donne = p_code.strip_edges().to_upper().left(8)
 	transport.rejoindre(adresse)
 
@@ -169,7 +173,7 @@ func _arrive(qui: int) -> void:
 	else:
 		_lien = qui
 		_nouvelles = _t
-		envoyer("bonjour", {"v": MessagesReseau.VERSION, "nom": prenom, "code": _code_donne})
+		envoyer("bonjour", {"v": MessagesReseau.VERSION, "nom": prenom, "code": _code_donne, "moi": paies.moi})
 
 
 func _parti(qui: int, voulu: bool) -> void:
@@ -260,6 +264,7 @@ func _accueillir(qui: int, m: Dictionary) -> void:
 		transport.renvoyer(qui)
 		return
 	_lien = qui
+	joueur_ami = m.moi
 	_codes_faux = 0
 	envoyer("bienvenue", {"v": MessagesReseau.VERSION, "nom": prenom})
 	_reunir(m.nom)
@@ -315,7 +320,7 @@ func _message(m: Dictionary) -> void:
 	match m.m:
 		"pos":
 			presence.suivi.ajouter(m, _t)
-		"capacites", "geste", "tenir", "lacher", "action", "reponse", "note", "heure", "garage", "ordre", "ordres", "voitures":
+		"capacites", "paie", "paie_recue", "geste", "tenir", "lacher", "action", "reponse", "note", "heure", "garage", "ordre", "ordres", "voitures":
 			atelier.message(m)
 		"dodo", "nuit":
 			sommeil.message(m)

@@ -13,3 +13,4 @@ func brancher() -> void:
 	partie = PartieADeux.new()
 	partie.jeu = jeu
 	jeu.add_child(partie)
+	Sauvegarde.enregistrer_section("reseau", partie.paies.ecrire, partie.paies.lire)

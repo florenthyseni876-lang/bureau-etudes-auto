@@ -8,7 +8,8 @@ extends Node
 ## Chez l'invité, l'atelier n'est qu'une image de celui de l'hôte (Atelier.mandataire, Interactions.detour), et sa propre partie
 ## est mise de côté : écrite sur le disque à l'arrivée, rétablie au départ avec l'expérience gagnée en plus, rien d'autre.
 ##
-## Argent : une seule caisse, celle de l'hôte (la paie d'une voiture rendue par l'invité y va aussi). Expérience : à chacun la sienne.
+## Argent et expérience : à chacun les siens. La paie d'une voiture va à qui l'a rendue (PaiesADeux) ; le compte d'un garage reste à
+## l'hôte qui en est patron.
 
 const PORTEE := 2.5                 ## m tolérés en plus de la portée d'un point (il est montré avec un léger retard)
 const PORTEE_VOITURE := 6.0
@@ -59,6 +60,7 @@ func commencer() -> void:
 	if session.hote():
 		a.joueurs = 2
 		a.mains_ami = mains
+		_verser()                               # ce qu'une coupure avait laissé en attente
 		essai.atelier = a
 		essai.conducteur = func() -> Voiture:
 			var o := a.ordre_par_id(_conduite) if _conduite != "" else {}
@@ -115,6 +117,10 @@ func message(m: Dictionary) -> void:
 			_lacher()
 		"action":
 			_repondre(m, _action(m))
+		"paie":
+			_toucher(m)
+		"paie_recue":
+			session.paies.recu(session.joueur_ami, m.id)
 		"reponse":
 			_reponse(m)
 		"note":
@@ -249,7 +255,47 @@ func _action(m: Dictionary) -> String:
 		return ""
 	if not m.f in ACTIONS:
 		return "Demande inconnue."
-	return str(_a_sa_place(func() -> String: return _faire(m.f, m.o, m.a), a.ordre_par_id(m.o)))
+	var r := str(_a_sa_place(func() -> String: return _faire(m.f, m.o, m.a), a.ordre_par_id(m.o)))
+	if m.f == "rendre":
+		_verser()
+	return r
+
+
+## Hôte : envoie tout ce qui est dû à l'invité ; la dette reste notée jusqu'à son reçu.
+func _verser() -> void:
+	for p: Dictionary in session.paies.a_verser(session.joueur_ami):
+		session.envoyer("paie", {"id": p.id, "x": p.x, "motif": p.motif})
+
+
+## Invité : touche une paie. Elle est écrite dans notre partie avant le reçu.
+func _toucher(m: Dictionary) -> void:
+	if not m.id in session.paies.recues:
+		session.paies.recues.append(m.id)
+		while session.paies.recues.size() > PaiesADeux.MEMOIRE:
+			session.paies.recues.pop_front()
+		Partie.argent += m.x
+		Partie.argent_change.emit(Partie.argent)
+		Interface.notifier("%s : +%s" % [m.motif, Partie.euros(m.x)], "bien")
+		if not _ecrire_notre_partie():
+			return                              # disque plein : pas de reçu, elle sera renvoyée à la prochaine rencontre
+	session.envoyer("paie_recue", {"id": m.id})
+
+
+## Notre partie telle qu'à l'arrivée, avec l'argent et l'expérience gagnés ici.
+func _notre_partie() -> Dictionary:
+	var d: Dictionary = _solo.partie
+	d.partie.argent = Partie.argent
+	d.sections["reseau"] = session.paies.ecrire()
+	var xp: Dictionary = (_solo.xp as Dictionary).duplicate()
+	for k: String in a.xp:
+		xp[k] = maxf(float(xp.get(k, 0.0)), float(a.xp[k]))
+	if d.sections.get("atelier") is Dictionary:
+		d.sections.atelier.xp = xp
+	return d
+
+
+func _ecrire_notre_partie() -> bool:
+	return not _ecrire_solo or Sauvegarde.ecrire_fichier(Sauvegarde.fichier, JSON.stringify(_notre_partie(), "\t"))
 
 
 func _faire(f: String, cible: String, arg: String) -> String:
@@ -290,10 +336,16 @@ func _faire(f: String, cible: String, arg: String) -> String:
 		var r := a.pret_a_rendre(o)
 		if r != "":
 			return r
+		# la dette est notée avant l'enregistrement de la partie (Atelier.rendre), envoyée après : voir PaiesADeux
+		a.payer_ami = func(j: Dictionary, em: Dictionary) -> float:
+			var x := PaiesADeux.part(j, em)
+			session.paies.devoir(session.joueur_ami, x, "Voiture rendue : %s" % j.voiture)
+			return x
 		var job := a.rendre(o)
+		a.payer_ami = Callable()
 		if job.is_empty():
 			return "Impossible de rendre cette voiture."
-		Interface.notifier("Voiture rendue : %s %s, %s dans la caisse commune." % ["★".repeat(int(job.note)), job.client, Partie.euros(float(job.pay) + float(job.avance))], "bien")
+		Interface.notifier("Voiture rendue : %s %s." % ["★".repeat(int(job.note)), job.client], "bien")
 		return ""
 	if o.etat != "travail":
 		return "Le travail n'a pas commencé."
@@ -408,7 +460,7 @@ func _dire_etat() -> void:
 			if not id in ids:
 				_dits.erase(id)
 	var zone := a.zone_travail()
-	var g := {"argent": Partie.argent, "rep": a.reputation, "zone": zone, "emploi": a.employeur(), "mains": mains.objets, "outils": mains.outils,
+	var g := {"rep": a.reputation, "zone": zone, "emploi": a.employeur(), "mains": mains.objets, "outils": mains.outils,
 		"xp": xp_ami, "stock": a.stock._lieu(zone).p}
 	var texte := JSON.stringify(g)
 	if texte != _garage:
@@ -519,15 +571,8 @@ func _reprendre_solo() -> void:
 	a.arrivees_automatiques = _avant.arrivees
 	for n in _carriere():
 		n.set_process(true)
-	# notre partie, telle quelle, avec l'expérience gagnée chez l'autre
-	var d: Dictionary = _solo.partie
-	var xp: Dictionary = (_solo.xp as Dictionary).duplicate()
-	for k: String in a.xp:
-		xp[k] = maxf(float(xp.get(k, 0.0)), float(a.xp[k]))
-	if d.sections.get("atelier") is Dictionary:
-		d.sections.atelier.xp = xp
-	if _ecrire_solo:
-		Sauvegarde.ecrire_fichier(Sauvegarde.fichier, JSON.stringify(d, "\t"))      # d'abord sur le disque, même si le jeu se ferme
+	_ecrire_notre_partie()                      # d'abord sur le disque, même si le jeu se ferme
+	var d := _notre_partie()
 	if not Fermeture.en_cours and jeu.is_inside_tree() and not jeu.is_queued_for_deletion():
 		Sauvegarde.appliquer(JSON.parse_string(JSON.stringify(d)))
 
@@ -629,8 +674,6 @@ func _reponse(m: Dictionary) -> void:
 
 
 func _lire_garage(m: Dictionary) -> void:
-	Partie.argent = m.argent
-	Partie.argent_change.emit(m.argent)
 	a.reputation = m.rep
 	var nouvelle: bool = _emploi.is_empty()
 	_emploi = m.emploi

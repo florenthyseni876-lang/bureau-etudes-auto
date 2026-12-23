@@ -33,7 +33,7 @@ static func _remplir(p: Panneau, s: PartieADeux) -> void:
 			_attente(p, c, s)
 		"a_deux":
 			p.carte(c, "Vous jouez avec %s" % s.ami, "Dans votre partie." if s.hote() else "Dans sa partie.", [], [["Écrire un message", func() -> void: ecrire(s)], ["Quitter la partie à deux", s.quitter]], PresenceAmi.VERT)
-			p.texte(c, "Les clients, le stock et la caisse sont ceux du garage de l'hôte ; chacun garde son expérience. " + ("" if s.hote() else "Votre propre partie est à l'abri : vous la retrouverez en partant. ")
+			p.texte(c, "Les clients et le stock sont ceux du garage de l'hôte ; chacun touche la paie des voitures qu'il rend et garde son expérience. " + ("" if s.hote() else "Votre propre partie est à l'abri : vous la retrouverez en partant. ")
 				+ "Le menu et les fenêtres n'arrêtent plus le temps.")
 	(func() -> void:
 		for b in p.boutons():
