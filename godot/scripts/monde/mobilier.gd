@@ -21,6 +21,8 @@ var _lumieres: Array[OmniLight3D] = []
 var _nb_lumieres := 20
 var _nuit := 0.0
 var _minuterie := 0.0
+var places: Array[Dictionary] = []         ## où s'asseoir ou attendre : {pos (sol), ry, genre (Habitues.HEURES), assise (hauteur ; 0 : debout)}
+var terrasses := TerrassesVille.new()
 var _rng := RandomNumberGenerator.new()
 var _murs: Node3D
 var _fixe: Node3D                          ## détails fixes (fusionnés à la fin)
@@ -38,6 +40,7 @@ func _ready() -> void:
 	_feux()
 	_arbres()
 	_bancs_et_abribus()
+	terrasses.poser(self)
 	_bouches_incendie()
 	_panneaux_direction()
 	Outils3D.fusionner(_fixe)
@@ -137,6 +140,11 @@ func _libre(x: float, z: float, r: float) -> bool:
 		if c.intersects(b.grow(0.5)):
 			return false
 	return true
+
+
+## Note une place pour les gens de Circulation. `pos` : point au sol (sa hauteur est corrigée), ry : direction du regard.
+func ajouter_place(pos: Vector3, ry: float, genre: String, assise: float) -> void:
+	places.append({"pos": Vector3(pos.x, Ville.HAUTEUR_TROTTOIR, pos.z), "ry": ry, "genre": genre, "assise": assise})
 
 
 # ═══════════ Lampadaires (js/45b : lamp) ═══════════
@@ -425,7 +433,9 @@ static func maillage_feuillage(graine: int) -> ArrayMesh:
 
 func _bancs_et_abribus() -> void:
 	var bancs := [[-52, -8.3, 0.0], [-52, 8.4, PI], [40, -8.3, 0.0], [40, 8.4, PI], [100, 8.4, PI], [-8, -8.3, 0.0], [-120, -8.3, 0.0], [8, 8.4, PI],
-		[-100, 141.7, 0.0], [60, 158.3, PI], [-60, -141.7, 0.0], [100, -158.3, PI], [-141.7, -60, PI * 0.5], [141.7, 70, -PI * 0.5], [8.3, -80, -PI * 0.5], [-8.3, 90, PI * 0.5]]
+		[-100, 141.7, 0.0], [60, 158.3, PI], [-60, -141.7, 0.0], [100, -158.3, PI], [-141.7, -60, PI * 0.5], [141.7, 70, -PI * 0.5], [8.3, -80, -PI * 0.5], [-8.3, 90, PI * 0.5],
+		[-104, 8.4, PI], [-30, -8.3, 0.0], [62, 8.4, PI], [76, -8.3, 0.0], [130, -8.3, 0.0], [-60, 141.7, 0.0], [20, 141.7, 0.0], [110, 158.3, PI], [-110, -158.3, PI], [30, -141.7, 0.0],
+		[8.3, 45, -PI * 0.5], [-8.3, -45, PI * 0.5], [8.3, 105, -PI * 0.5], [-8.3, -110, PI * 0.5], [141.7, -50, -PI * 0.5], [-141.7, 60, PI * 0.5]]
 	var bois := Outils3D.materiau(Color(0.48, 0.31, 0.19), 0.7)
 	var fonte := Outils3D.materiau(Color(0.17, 0.19, 0.21), 0.5, 0.6)
 	var vert_fonce := Outils3D.materiau(Color(0.18, 0.35, 0.23), 0.6, 0.3)
@@ -444,6 +454,8 @@ func _bancs_et_abribus() -> void:
 		for s: float in [-1.0, 1.0]:
 			Outils3D.boite(n, Vector3(0.07, 0.46, 0.5), Vector3(s * 0.78, 0.23, 0), fonte)
 			Outils3D.boite(n, Vector3(0.07, 0.5, 0.05), Vector3(s * 0.78, 0.65, -0.22), fonte)
+		for s: float in [-0.42, 0.42]:
+			ajouter_place(n.transform * Vector3(s, 0, 0.0), n.rotation.y, "banc", 0.49)
 		# poubelle à côté, sur le trottoir
 		var cote := n.transform.basis.x * 2.2
 		var pb := p + cote
@@ -474,6 +486,10 @@ func _bancs_et_abribus() -> void:
 		Outils3D.boite(n, Vector3(1.0, 0.25, 0.035), Vector3(1.05, 1.9, -0.5), Outils3D.materiau(Color(0.75, 0.16, 0.1), 0.6, 0.0, 0.25))
 		var t := Enseigne.texte(n, "VENTE PRIVÉE\n−50 %", Color(0.15, 0.15, 0.15), 0.12, 0.9, 40.0)
 		t.position = Vector3(1.05, 1.35, -0.47)
+		for s: float in [-0.78, -0.12]:
+			ajouter_place(n.transform * Vector3(s, 0, -0.28), n.rotation.y, "abribus", 0.49)
+		for q: Array in [[0.75, 0.15, 0.4], [1.95, 0.35, -0.7], [-1.95, 0.3, 0.5]]:
+			ajouter_place(n.transform * Vector3(q[0], 0, q[1]), n.rotation.y + float(q[2]), "abribus", 0.0)
 		var mur := Outils3D.mur(_murs, Vector3(3.6, 2.6, 0.3), Vector3(0, 1.3, -0.5))
 		mur.reparent(n, false)
 

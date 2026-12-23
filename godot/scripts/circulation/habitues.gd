@@ -1,0 +1,142 @@
+class_name Habitues
+extends RefCounted
+## Gens assis aux terrasses et sur les bancs, voyageurs qui attendent aux abribus. Ils occupent les dernières places du
+## MultiMesh des passants : même maillage, même habillage, un seul appel de rendu pour toute la foule.
+## Une place est prise ou libre selon l'heure ; personne n'apparaît ni ne disparaît sous les yeux du joueur.
+
+const NOMBRE := 24
+const RAYON := 75.0
+const LOIN := 48.0              ## au-delà, une arrivée ou un départ ne se remarque pas
+## genre de lieu → [ouverture, fermeture, part des places prises]
+const HEURES := {"terrasse": [8.0, 22.5, 0.62], "banc": [8.5, 20.0, 0.5], "abribus": [6.0, 23.0, 0.7]}
+enum Pose { DEBOUT = 0, DISCUTE = 1, ASSIS = 2, ASSIS_PARLE = 3 }
+
+var circ: Circulation
+var gens: Array[Dictionary] = []
+var _rng := RandomNumberGenerator.new()
+var _pris := {}                 ## rang de la place → personne
+var _premier := true            ## début de partie ou joueur déplacé d'un coup : on peuple tout de suite, même en vue
+var _avant := Vector3.INF
+
+
+func _init(c: Circulation) -> void:
+	circ = c
+	for k in NOMBRE:
+		gens.append({"i": Circulation.MAX_P + k, "on": false, "place": -1, "x": 0.0, "z": 0.0, "ph": 0.0})
+
+
+func vider() -> void:
+	for p in gens:
+		_partir(p)
+	_premier = true
+
+
+func assis() -> int:
+	return _pris.size()
+
+
+## Appelé avec la réconciliation de la circulation (trois fois par seconde).
+func reconcilier(places: Array[Dictionary], heure: float) -> void:
+	var j := circ._joueur
+	if _avant.distance_to(j) > 40.0:
+		_premier = true
+	_avant = j
+	for p in gens:
+		if p.on:
+			var d := Vector2(p.x - j.x, p.z - j.z).length()
+			if d > RAYON + 8.0 or (not occupee(places, p.place, heure) and (_premier or _discret(p.x, p.z))):
+				_partir(p)
+	var proches: Array = []
+	for k in places.size():
+		if _pris.has(k):
+			continue
+		var q: Vector3 = places[k].pos
+		var d := Vector2(q.x - j.x, q.z - j.z).length()
+		if d < RAYON and occupee(places, k, heure) and (_premier or _discret(q.x, q.z)):
+			proches.append([d, k])
+	proches.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for e: Array in proches:
+		var libre := _place_pour(float(e[0]))
+		if libre.is_empty():
+			break
+		_installer(libre, places[e[1]], e[1])
+	_premier = false
+
+
+## Décidé par la place, le jour et l'heure (à deux heures près) : le même endroit retrouve les mêmes gens.
+func occupee(places: Array[Dictionary], k: int, heure: float) -> bool:
+	var h: Array = HEURES[places[k].genre]
+	if heure < h[0] or heure > h[1]:
+		return false
+	return float(absi(hash([k, Partie.jour, int(heure / 2.0)])) % 1000) / 1000.0 < float(h[2])
+
+
+func _discret(x: float, z: float) -> bool:
+	return not circ._visible(x, z, 0.42) or Vector2(x - circ._cam_pos.x, z - circ._cam_pos.z).length() > LOIN
+
+
+## Quelqu'un de libre, ou la personne la plus lointaine si elle est hors de vue et bien plus loin que la place demandée.
+func _place_pour(d: float) -> Dictionary:
+	var pire := {}
+	var dmax := d + 15.0
+	for p in gens:
+		if not p.on:
+			return p
+		var dp := Vector2(p.x - circ._joueur.x, p.z - circ._joueur.z).length()
+		if dp > dmax and _discret(p.x, p.z):
+			dmax = dp
+			pire = p
+	if not pire.is_empty():
+		_partir(pire)
+	return pire
+
+
+func _installer(p: Dictionary, place: Dictionary, k: int) -> void:
+	# les tirages de la circulation ne doivent rien aux habitués (trajets reproductibles dans les tests)
+	var rng := circ._rng
+	circ._rng = _rng
+	_rng.seed = hash([k, Partie.jour])
+	circ._habiller(p)
+	while p.k < 0.85:             # pas d'enfant seul
+		circ._habiller(p)
+	circ._rng = rng
+	p.place = k
+	p.on = true
+	p.x = place.pos.x
+	p.z = place.pos.z
+	p.ry = float(place.ry) + _rng.randf_range(-0.12, 0.12)
+	p.ph = _rng.randf() * TAU
+	var debout: bool = float(place.assise) <= 0.0
+	p.pose = Pose.DEBOUT if debout else (Pose.ASSIS_PARLE if place.genre == "terrasse" and _rng.randf() < 0.6 else Pose.ASSIS)
+	# assis : la hanche (0,93 m debout) descend un peu au-dessus de l'assise
+	p.y = float(place.pos.y) + (0.0 if debout else float(place.assise) + 0.1 - 0.93 * p.k)
+	_pris[k] = p
+
+
+func _partir(p: Dictionary) -> void:
+	if p.on:
+		_pris.erase(p.place)
+	p.on = false
+	for q in 12:
+		circ._tampon_p[p.i * Circulation.PAS_TAMPON + q] = 0.0
+
+
+func ecrire(dt: float) -> void:
+	for p in gens:
+		if not p.on:
+			continue
+		p.ph = fmod(p.ph + dt * 0.7, TAU)
+		var o: int = p.i * Circulation.PAS_TAMPON
+		var c: float = cos(p.ry) * p.k
+		var s: float = sin(p.ry) * p.k
+		circ._tampon_p[o] = c
+		circ._tampon_p[o + 2] = s
+		circ._tampon_p[o + 3] = p.x
+		circ._tampon_p[o + 5] = p.k
+		circ._tampon_p[o + 7] = p.y
+		circ._tampon_p[o + 8] = -s
+		circ._tampon_p[o + 10] = c
+		circ._tampon_p[o + 11] = p.z
+		circ._tampon_p[o + 16] = p.ph
+		circ._tampon_p[o + 17] = 0.0
+		circ._tampon_p[o + 18] = p.pose
