@@ -1,6 +1,6 @@
 class_name MenuPrincipal
 extends CanvasLayer
-## Menu principal, au lancement du jeu : continuer, nouvelle partie, réglages, succès, crédits, quitter. Le fond est la ville
+## Menu principal, au lancement du jeu : continuer, nouvelle partie, carrière de constructeur, réglages, succès, crédits, quitter. Le fond est la ville
 ## elle-même, filmée lentement devant le Garage du Coin ; le jeu est en pause dessous. Souris, clavier ou manette.
 
 const TITRE := "Bureau d'Études Auto"
@@ -74,7 +74,7 @@ func _ready() -> void:
 	vide.custom_minimum_size = Vector2(0, 26)
 	colonne.add_child(vide)
 	_boutons = VBoxContainer.new()
-	_boutons.add_theme_constant_override("separation", 10)
+	_boutons.add_theme_constant_override("separation", 8)
 	colonne.add_child(_boutons)
 	var r := Sauvegarde.resume()
 	if not r.is_empty():
@@ -89,6 +89,7 @@ func _ready() -> void:
 			nouvelle_partie(jeu)
 		else:
 			fermer())       # rien n'est enregistré : la partie chargée dessous est déjà neuve
+	_bouton("Carrière de constructeur", func() -> void: ConstructeurBE.menu(jeu.get_meta("carriere")))
 	_bouton("Bureau d'études (mode libre)", func() -> void: EcranConception.ouvrir_libre(jeu.get_meta("carriere"), true))
 	_bouton("Jouer à deux", func() -> void:
 		var s := jeu.get_node("PartieADeux") as PartieADeux
@@ -110,7 +111,7 @@ func _bouton(texte: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = texte
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size = Vector2(0, 46)
+	b.custom_minimum_size = Vector2(0, 40)
 	b.add_theme_font_size_override("font_size", 20)
 	b.pressed.connect(action)
 	_boutons.add_child(b)

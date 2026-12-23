@@ -326,7 +326,16 @@ func _a_l_ouverture() -> void:
 	if arrete_horloge:
 		Partie.arreter_horloge(self)
 	_dimensionner.call_deferred()
+	_lier_pied()
 	_focus_premier.call_deferred()
+
+
+## Les boutons du pied se suivent à gauche et à droite : sans cela, la croix peut partir vers un bouton caché plus bas dans la liste.
+func _lier_pied() -> void:
+	var l := _pied.get_children().filter(func(n: Node) -> bool: return n is Button and (n as Button).visible)
+	for i in range(1, l.size()):
+		(l[i - 1] as Button).focus_neighbor_right = l[i - 1].get_path_to(l[i])
+		(l[i] as Button).focus_neighbor_left = l[i].get_path_to(l[i - 1])
 
 
 func _focus_premier() -> void:

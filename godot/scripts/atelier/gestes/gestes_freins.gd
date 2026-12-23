@@ -713,11 +713,15 @@ func _ajouter(nom: String, noeud: Node3D, decalage: Vector3, libelle: Callable, 
 		var m := func() -> float:
 			return (float(maintien.call()) if maintien is Callable else float(maintien)) * (atelier.facteur_roues(ordre) if roue else 1.0)
 		var vis_avant: Callable = it.visible
+		var faible: WeakRef = weakref(it)
 		it.visible = func() -> bool:
-			it.maintien = float(m.call())
+			var i: Interactif = faible.get_ref()
+			if i:
+				i.maintien = float(m.call())
 			return bool(vis_avant.call())
 	else:
 		it.maintien = float(maintien)
+	Outillage.garder(atelier.jeu, it, str(ordre.mdl))
 	atelier.jeu.interactions.ajouter(it)
 
 

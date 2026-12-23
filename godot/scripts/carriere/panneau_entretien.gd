@@ -43,15 +43,17 @@ func _process(delta: float) -> void:
 		_camera = Camera3D.new()
 		_camera.near = 0.05
 		_camera.fov = 42.0
-		_camera.h_offset = 0.34           # le visage tombe à gauche du dialogue
 		_jeu().add_child(_camera)
 	var tete := c.yeux() * Vector3(0, 1, 0) + c.global_position * Vector3(1, 0, 1)
 	var vers := iv.eq._regard(iv.zid, "seat", 0) - c.global_position
 	vers.y = 0.0
 	vers = vers.normalized()
 	# à hauteur d'yeux, de l'autre côté du bureau ; une respiration à peine visible
-	_camera.global_position = tete + vers * 1.8 + Vector3(0, 0.1 + sin(_t * 1.1) * 0.004, 0)
+	_camera.global_position = tete + vers * 1.8 + Vector3(0, 0.2 + sin(_t * 1.1) * 0.004, 0)
 	_camera.look_at(tete - Vector3(0, 0.1, 0))
+	# le visage tombe au milieu de ce que le dialogue laisse libre, quelle que soit la taille de l'écran
+	var ecran := get_viewport_rect().size
+	_camera.h_offset = 1.8 * tan(deg_to_rad(_camera.fov * 0.5)) * ecran.x / ecran.y * (1.0 - clampf(_fenetre.position.x / ecran.x, 0.0, 1.0))
 	c.humeur = clampf((iv.humeur - 45.0) / 35.0, -1.0, 1.0)      # l'humeur se lit sur le visage
 	if not _camera.is_current():
 		_camera.make_current()

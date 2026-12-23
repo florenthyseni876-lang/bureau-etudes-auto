@@ -744,6 +744,7 @@ func _ajouter(nom: String, noeud: Node3D, libelle: Callable, action: Callable, m
 	it.raison = raison
 	it.rayon = rayon
 	it.son = son
+	Outillage.garder(atelier.jeu, it, str(ordre.mdl))
 	atelier.jeu.interactions.ajouter(it)
 
 

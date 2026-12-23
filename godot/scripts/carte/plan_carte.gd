@@ -75,7 +75,14 @@ func _mire() -> void:
 		draw_line(c + d * 8.0, c + d * 17.0, JAUNE, 2.5)
 	var id := lieu_vise()
 	if id != "":
-		_texte("%s : %s" % [Reglages.BOUTONS[JOY_BUTTON_A], Monde.zone(id).court], c + Vector2(0, 34), taille_police + 3, JAUNE)
+		# en bas, au milieu : ni la mire ni le plan ne passent dessous
+		var t := "%s : aller à %s" % [Reglages.BOUTONS[JOY_BUTTON_A], Monde.zone(id).nom]
+		var corps := taille_police + 4
+		var l := _police().get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, corps).x + 28.0
+		var r := Rect2(size.x * 0.5 - l * 0.5, size.y - 46.0, l, 34.0)
+		draw_rect(r, Color(0.04, 0.08, 0.14, 0.95))
+		draw_rect(r, JAUNE, false, 2.0)
+		_texte(t, r.get_center(), corps, Color.WHITE, Color(0, 0, 0, 0))
 
 
 func versX(x: float) -> float:
@@ -284,6 +291,8 @@ func _draw() -> void:
 		draw_rect(Rect2(b.x, b.y - 2.0, 2.0, 9.0), Color.WHITE)
 		draw_rect(Rect2(b.x + l - 2.0, b.y - 2.0, 2.0, 9.0), Color.WHITE)
 		_texte("%d m" % metres, Vector2(b.x + l * 0.5, b.y - 8.0), 12, Color.WHITE, Color(0, 0, 0, 0))
+	if interactif and has_focus() and Reglages.manette_active:
+		_mire()
 
 
 func _rect_pointille(r: Rect2, c: Color, ep: float) -> void:

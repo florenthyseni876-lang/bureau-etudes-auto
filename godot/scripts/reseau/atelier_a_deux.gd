@@ -17,13 +17,14 @@ const PORTEE_COMPTOIR := 7.0
 const TENIR_MAX := 30.0             ## s : au-delà, un geste continu s'arrête seul
 const XP_MAX := 100000.0
 const ACTIONS := ["accepter", "rendre", "capot", "pont", "roues", "inspecter", "demonter", "monter", "remettre", "valise", "prendre",
-	"besoins", "rapporter", "deposer", "reclamer"]
-const GESTES := ["vidange:", "freins:", "pieces:"]      ## points faits par l'hôte pour l'invité (familles de gestes détaillés)
+	"besoins", "rapporter", "deposer", "reclamer", "t_accepter", "t_etape", "t_rendre"]
+const GESTES := ["vidange:", "freins:", "pieces:", GestesTuning.PREFIXE]      ## points faits par l'hôte pour l'invité (familles de gestes détaillés)
 const ETATS := ["arrivee", "accueil", "travail"]
 
 var session: PartieADeux
 var jeu: Jeu
 var a: Atelier
+var tuning := TuningADeux.new()
 # ── hôte ──
 var mains := InventaireAtelier.new()        ## ce que porte l'invité
 var xp_ami := {}
@@ -62,6 +63,7 @@ func commencer() -> void:
 	a.qui = "h" if session.hote() else "g"
 	a.nom_ami = session.ami
 	if session.hote():
+		tuning.commencer(self)
 		a.joueurs = 2
 		a.mains_ami = mains
 		_verser()                               # ce qu'une coupure avait laissé en attente
@@ -74,11 +76,13 @@ func commencer() -> void:
 		jeu.interactions.action_faite.connect(_geste_hote)
 	else:
 		_mettre_de_cote()
+		tuning.commencer(self)
 		session.envoyer("capacites", {"xp": _solo.xp, "outils": _solo.outils})
 
 
 func finir() -> void:
 	fin_conduite_ami()
+	tuning.finir()
 	a.qui = ""
 	essai.conducteur = Callable()
 	essai.free()
@@ -106,6 +110,7 @@ func _partie_rechargee() -> void:
 	mains.objets.clear()
 	_dits.clear()
 	_garage = ""
+	tuning.oublier()
 
 
 ## Appelée à chaque image pendant la partie à deux.
@@ -145,10 +150,17 @@ func message(m: Dictionary) -> void:
 			_lire_ordre(m)
 		"ordres":
 			_lire_presents(m.ids)
+		"tuning":
+			tuning.lire_commande(m)
+		"tunings":
+			tuning.lire_presents(m.ids)
+		"tuning_lieux":
+			tuning.lire_lieux(m)
 		"voitures":
 			for l: Variant in m.l:
 				if l is Array and l.size() == 4 and l[0] is String and l.slice(1).all(func(x: Variant) -> bool: return x is float and absf(x) < MessagesReseau.MONDE):
-					_cibles[l[0]] = [l[1], l[2], l[3]]
+					if not tuning.position(l[0], [l[1], l[2], l[3]]):
+						_cibles[l[0]] = [l[1], l[2], l[3]]
 
 
 # ═══════════ Hôte : faire à la place de l'invité ═══════════
@@ -156,7 +168,7 @@ func message(m: Dictionary) -> void:
 func _capacites(m: Dictionary) -> void:
 	if not xp_ami.is_empty() or not mains.objets.is_empty():
 		return                                  # une seule fois, à l'arrivée
-	for k: String in ReglesAtelier.competences():
+	for k: String in ReglesAtelier.competences() + ["preparation"]:
 		var v: Variant = m.xp.get(k, 0.0)
 		xp_ami[k] = clampf(v, 0.0, XP_MAX) if v is float and is_finite(v) else 0.0
 	for k: String in ReglesAtelier.outils_catalogue():
@@ -219,6 +231,7 @@ func _geste_hote(i: Interactif) -> void:
 ## L'état d'abord, la réponse ensuite : quand elle arrive, l'invité voit déjà le résultat.
 func _repondre(m: Dictionary, raison: String) -> void:
 	_dire_etat()
+	tuning.dire()
 	session.envoyer("reponse", {"n": m.n, "f": str(m.get("f", m.get("nom", ""))).left(80), "r": MessagesReseau.sans_controle(raison).left(300)})
 
 
@@ -299,7 +312,7 @@ func _action(m: Dictionary) -> String:
 	if not m.f in ACTIONS:
 		return "Demande inconnue."
 	var r := str(_a_sa_place(func() -> String: return a.mots(a.ordre_par_id(m.o), _faire(m.f, m.o, m.a)), a.ordre_par_id(m.o)))
-	if m.f == "rendre":
+	if m.f in ["rendre", "t_rendre"]:
 		_verser()
 	return r
 
@@ -364,6 +377,8 @@ func _faire(f: String, cible: String, arg: String) -> String:
 			"deposer":
 				return _deposer_usagees()
 		return ""
+	if f.begins_with("t_"):
+		return tuning.faire(f, cible, arg)
 	# ── ordre de travail ──
 	var o := a.ordre_par_id(cible)
 	if o.is_empty() or o.has("staff") or (o.has("noir") and not Atelier.a_moi(o)) or not o.get("etat", "") in ETATS:
@@ -452,6 +467,7 @@ func _hote_inventaire() -> Array:
 
 func _avancer_hote(delta: float) -> void:
 	_inventaire_hote = a.inventaire
+	tuning.avancer_hote(delta)
 	if _tenu:
 		_tenu_depuis += delta
 		var i := _tenu
@@ -689,13 +705,14 @@ func _detour(i: Interactif, phase: String) -> bool:
 	if i.nom.begins_with("atelier:") and i.nom.ends_with(":etabli"):
 		_mander("deposer", i.nom.get_slice(":", 1), "")
 		return true
-	if i.nom.begins_with("atelier:") and not i.nom.ends_with(":ordinateur"):
+	if i.nom.begins_with("tuning:") or i.nom.begins_with("atelier:") and not i.nom.ends_with(":ordinateur"):
 		return false                            # panneaux du comptoir, de l'étagère, de la voiture : leurs boutons demandent à l'hôte
 	Interface.notifier("Vous jouez chez %s : ceci est réservé à l'hôte." % session.ami, "attention")
 	return true
 
 
 func _avancer_invite(delta: float) -> void:
+	tuning.avancer_invite(delta)
 	if Partie.attente_hote:
 		_t_reponse -= delta
 		if _t_reponse <= 0.0:

@@ -366,6 +366,7 @@ func _points_voiture() -> void:
 		return ""
 	_i_bouchon.son = "cliquet"
 	_i_bouchon.rayon = 0.12
+	Outillage.garder(atelier.jeu, _i_bouchon, str(ordre.mdl))
 	inter.ajouter(_i_bouchon)
 	# ── filtre à huile : dévisser (1,8 s), huiler le joint (0,7 s), visser le neuf (1,3 s) ──
 	_i_filtre = Interactif.creer(_nom("filtre"), pf, func() -> String:
@@ -384,6 +385,7 @@ func _points_voiture() -> void:
 		return ""
 	_i_filtre.son = "cliquet"
 	_i_filtre.rayon = 0.14
+	Outillage.garder(atelier.jeu, _i_filtre, str(ordre.mdl))
 	inter.ajouter(_i_filtre)
 	# ── bouchon de remplissage : ouvrir, refermer (capot ouvert, pont baissé) ──
 	var capot_ouvert := func() -> bool: return int(ordre.st.capot) == 1
@@ -414,6 +416,7 @@ func _points_voiture() -> void:
 	i_verser.progression = func() -> float: return clampf(float(e.verse) / capacite, 0.0, 1.0)
 	i_verser.son = "verse"
 	i_verser.rayon = 0.1
+	Outillage.garder(atelier.jeu, i_verser, str(ordre.mdl))
 	inter.ajouter(i_verser)
 	# ── jauge ──
 	var i_jauge := Interactif.creer(_nom("jauge"), pj, func() -> String:

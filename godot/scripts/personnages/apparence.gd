@@ -36,6 +36,17 @@ static func couleur(ap: Dictionary, cle: String, defaut: int) -> Color:
 	return Color.hex((int(ap.get(cle, defaut)) << 8) | 0xff)
 
 
+## Les cheveux tirés au hasard s'accordent à la peau : pas de blond ni de roux sur une peau foncée, sauf une teinture sur trente.
+static func cheveux_naturels(ap: Dictionary) -> int:
+	var h := int(ap.get("hair", 0x3a2616))
+	var clarte := couleur(ap, "skin", 0xe6b48a).get_luminance()
+	var possibles := [0x16120f, 0x3a2616, 0x8a8a8a] if clarte < 0.5 else ([0x16120f, 0x3a2616, 0x6b4524, 0x8a8a8a] if clarte < 0.65 else [])
+	var tirage := absi(hash([int(ap.get("seed", 0)), h]))
+	if possibles.is_empty() or possibles.has(h) or tirage % 30 == 0:
+		return h
+	return possibles[(tirage / 31) % 2]
+
+
 ## Variante de maillage, couleurs (linéaires) et morphologie d'une apparence dans une tenue ("travail", "ville", "police", ou un vêtement précis).
 static func detail(ap: Dictionary, tenue: String) -> Dictionary:
 	var fem := bool(ap.get("fem", false))
@@ -61,7 +72,7 @@ static func detail(ap: Dictionary, tenue: String) -> Dictionary:
 	if coiffe != "" and coiffure in ["volume", "court_f", "raie"]:
 		coiffure = "court"
 	var peau := couleur(ap, "skin", 0xe6b48a)
-	var cheveux := couleur(ap, "hair", 0x3a2616)
+	var cheveux := couleur({"c": cheveux_naturels(ap)}, "c", 0x3a2616)
 	var dessus := couleur(ap, "work" if tenue == "travail" else "shirt", 0x1f4a8a)
 	var bas := couleur(ap, "work" if tenue == "travail" else "pants", 0x20242c)
 	if haut == "veste":

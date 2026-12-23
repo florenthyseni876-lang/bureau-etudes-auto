@@ -22,6 +22,8 @@ const APPRET := Color(0.52, 0.53, 0.54)
 
 var jeu: Jeu
 var travaux := {}                   ## id de commande → travail en cours
+var autre_joueur: Callable          ## à deux, chez l'hôte : où est l'invité (Vector3.INF : pas à pied)
+var recus := {}                     ## à deux, chez l'invité : id → {i: étape, f: gestes faits, ouvert} (TuningADeux)
 var _jet: CPUParticles3D
 
 
@@ -45,7 +47,7 @@ func _clients() -> ClientsTuning:
 
 func _process(delta: float) -> void:
 	var c := _clients()
-	if c == null or jeu.atelier == null or Partie.invite:
+	if c == null or jeu.atelier == null:
 		return
 	var vus := {}
 	for o: Dictionary in c.commandes:
@@ -55,15 +57,20 @@ func _process(delta: float) -> void:
 		if v == null or not is_instance_valid(v):
 			continue
 		var w: Dictionary = travaux.get(o.id, {})
+		var recu: Dictionary = recus.get(o.id, {})
+		if Partie.invite and (not recu.get("ouvert", false) or int(recu.i) != int(o.step)):
+			continue                        # l'hôte ne l'a pas (encore) ouverte
 		var bon: bool = not w.is_empty() and is_same(w.o, o) and int(w.i) == int(o.step) and w.voiture == v
 		if not bon:
-			if jeu.mode != "pieton" or jeu.pieton.global_position.distance_to(v.global_position) > PRES or _en_route(c, o, v):
+			if not _quelqu_un_pres(v) or _en_route(c, o, v):
 				if not w.is_empty():
 					_fermer(o.id)
 				continue
 			if not w.is_empty():
 				_fermer(o.id)
 			_ouvrir(o, v)
+		if Partie.invite:
+			_accorder(o.id, recu.f)
 		vus[o.id] = true
 	for id: String in travaux.keys():
 		if not vus.has(id):
@@ -71,6 +78,34 @@ func _process(delta: float) -> void:
 	for w: Dictionary in travaux.values():
 		_animer(w, delta)
 	_pistolet()
+
+
+func _quelqu_un_pres(v: Voiture) -> bool:
+	if jeu.mode == "pieton" and jeu.pieton.global_position.distance_to(v.global_position) <= PRES:
+		return true
+	return autre_joueur.is_valid() and (autre_joueur.call() as Vector3).distance_to(v.global_position) <= PRES
+
+
+## Gestes faits de l'étape en cours, par numéro (à deux).
+func faits(id: String) -> Array:
+	var l: Array = travaux.get(id, {}).get("points", [])
+	return range(l.size()).filter(func(i: int) -> bool: return l[i].fait)
+
+
+## Invité : met l'étape dans l'état que montre l'hôte.
+func _accorder(id: String, f: Array) -> void:
+	var w: Dictionary = travaux[id]
+	if range(w.points.size()).any(func(i: int) -> bool: return w.points[i].fait and not i in f):
+		var o: Dictionary = w.o                 # l'hôte l'a reprise au début
+		var v: Voiture = w.voiture
+		_fermer(id)
+		_ouvrir(o, v)
+		w = travaux[id]
+	for i: int in f:
+		if i >= 0 and i < w.points.size() and not w.points[i].fait:
+			w.points[i].fait = true
+			if (w.points[i].effet as Callable).is_valid():
+				w.points[i].effet.call()
 
 
 ## La voiture n'est pas encore à son poste : elle y roule, ou elle y sera posée à l'image suivante (chargement).
@@ -122,9 +157,9 @@ func _fermer(id: String) -> void:
 	if w.is_empty():
 		return
 	jeu.interactions.retirer_par_nom(PREFIXE + id + ":")
-	for n: Node in [w.groupe, w.decor]:
-		if is_instance_valid(n):
-			n.queue_free()
+	for n: String in ["groupe", "decor"]:       # la partie vient peut-être d'être rechargée : ils peuvent avoir disparu avec la voiture
+		if is_instance_valid(w[n]):
+			(w[n] as Node).queue_free()
 	var v: Variant = w.voiture
 	if v == null or not is_instance_valid(v) or (v as Voiture).is_queued_for_deletion():
 		return
@@ -163,7 +198,7 @@ func _point(w: Dictionary, rang: int, zone: String, cle: String, pos: Vector3, l
 	var n := Node3D.new()
 	(w.groupe as Node3D).add_child(n)
 	n.position = pos
-	var p := {"rang": rang, "fait": false, "lab": lab}
+	var p := {"rang": rang, "fait": false, "lab": lab, "effet": effet}
 	(w.points as Array).append(p)
 	var it := Interactif.creer("%s%s:%s:%s" % [PREFIXE, w.o.id, zone, cle], n, lab, func() -> void:
 		p.fait = true
@@ -176,6 +211,7 @@ func _point(w: Dictionary, rang: int, zone: String, cle: String, pos: Vector3, l
 	it.rayon = rayon
 	it.portee = 3.0
 	it.set_meta("outil", outil)
+	Outillage.garder(jeu, it, str(w.o.mdl))
 	jeu.interactions.ajouter(it)
 
 
@@ -190,7 +226,7 @@ static func _rang(w: Dictionary) -> int:
 func _raison(w: Dictionary) -> String:
 	if absf(float(w.haut) - float(w.cible)) > 0.01:
 		return "Voiture en mouvement…"
-	if w.s.has("piece"):
+	if w.s.has("piece") and not Partie.invite:      # chez un ami, c'est lui qui connaît le stock du lieu
 		var id := Catalogues.TUNE + str(w.s.piece)
 		var st := jeu.atelier.stock
 		if st.qte(w.o.zone, id) < 1:
@@ -210,7 +246,7 @@ func _avancer(w: Dictionary) -> void:
 		_fermer(o.id)
 		return
 	w.apercu = false
-	if r.get("banc", false):
+	if r.get("banc", false) and jeu.atelier.qui != "g":      # fait par l'invité : pas de fenêtre chez l'hôte
 		var vue := Interface.panneau_actif()
 		if vue is VueAtelier:
 			(vue as VueAtelier).quitter()

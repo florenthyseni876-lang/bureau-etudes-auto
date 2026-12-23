@@ -8,7 +8,7 @@ extends RefCounted
 ## Ajouter un message = une ligne dans TYPES : `de` = "hote", "invite" ou "deux" ; `champs` = nom → règle :
 ##   ["d", taille] dictionnaire (taille de son texte JSON) · ["l", nombre] liste · ["n", min, max] nombre fini · ["i", min, max] entier · ["t", longueur] texte sans caractère de contrôle · ["b"] oui / non
 
-const VERSION := 7                  ## à monter dès que les messages ou les règles à deux changent
+const VERSION := 8                  ## à monter dès que les messages ou les règles à deux changent
 const TAILLE_MAX := 64 * 1024
 const MONDE := 6000.0               ## m : bornes des positions (Regions.MONDE et ses abords)
 
@@ -49,6 +49,10 @@ const TYPES := {
 	"ordre": {"de": "hote", "champs": {"o": ["d", 40000], "g": ["d", 40000], "s": ["d", 400]}},
 	"ordres": {"de": "hote", "champs": {"ids": ["l", 40]}},
 	"voitures": {"de": "hote", "champs": {"l": ["l", 40]}},
+	# commandes de tuning (TuningADeux) : commande, place de la voiture, gestes déjà faits de l'étape, étape ouverte à la main
+	"tuning": {"de": "hote", "champs": {"o": ["d", 8000], "place": ["l", 3], "f": ["l", 200], "ouvert": ["b"]}},
+	"tunings": {"de": "hote", "champs": {"ids": ["l", 20]}},
+	"tuning_lieux": {"de": "hote", "champs": {"equip": ["d", 2000]}},
 	"voiture": {"de": "deux", "champs": {"id": ["t", 40], "couleur": ["t", 6], "tuning": ["d", 3000]}},
 }
 

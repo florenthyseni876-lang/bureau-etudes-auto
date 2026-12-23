@@ -1104,7 +1104,7 @@ func _test_menu_libre() -> Array:
 	await _images(3)
 	var textes := m._boutons.get_children().filter(func(b: Node) -> bool: return b is Button).map(func(b: Button) -> String: return b.text)
 	var rang := textes.find("Bureau d'études (mode libre)")
-	if rang < 1 or textes[rang - 1] != "Nouvelle partie":
+	if rang < 1 or textes[rang - 1] != "Carrière de constructeur" or textes[rang - 2] != "Nouvelle partie":
 		return [false, "bouton mal placé : %s" % str(textes)]
 	var bouton := m._boutons.get_children().filter(func(b: Node) -> bool: return b is Button and (b as Button).text == "Bureau d'études (mode libre)")[0] as Button
 	# le menu tient en entier dans la fenêtre 1280 × 800
@@ -1141,7 +1141,7 @@ func _test_menu_libre() -> Array:
 	car.c.libre = projet
 	effacer.call()
 	Sauvegarde.fichier = vrai
-	return [err.is_empty(), "bouton sous « Nouvelle partie », menu de %.0f px sur 800, partie identique au caractère près, projet retrouvé" % haut if err.is_empty() else " ; ".join(err)]
+	return [err.is_empty(), "bouton sous « Carrière de constructeur », menu de %.0f px sur 800, partie identique au caractère près, projet retrouvé" % haut if err.is_empty() else " ; ".join(err)]
 
 
 func _test_quitter_libre() -> Array:

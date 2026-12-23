@@ -76,6 +76,7 @@ func _faire(o: Dictionary, nom: String, journal: Array[String]) -> bool:
 
 ## Client accepté au comptoir, pièces prises à l'étagère, voiture posée sur le pont (au sol).
 func _preparer(tpl: String, mdl: String, journal: Array[String]) -> Dictionary:
+	Outillage.de(jeu).pris.assign(Outillage.NOMS.keys())      # la servante a ses propres tests (outillage)
 	var a := jeu.atelier
 	var g := jeu.garage
 	a.stats.rendues = 5
