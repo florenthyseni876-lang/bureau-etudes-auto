@@ -14,7 +14,8 @@ extends Node3D
 ##   func commencer() -> void                    points d'interaction sur la voiture, objets (bac…) : le travail commence
 ##   func completer() -> void                    une pièce de plus à changer (cause d'une panne trouvée, dégât en chaîne vu)
 ##   func prend(id) -> bool                      cette pièce se fait-elle vraiment par les gestes sur ce modèle ?
-##   func tient_essieu(ax) -> bool               les roues « av » ou « ar » se déposent par les gestes, pas par le panneau
+##   func tient_essieu(ax) -> bool               cette famille suit les roues « av » ou « ar », écrou par écrou
+##   func regler_essieu(ax, deposer) -> String   le bouton du panneau dépose ou repose ces roues d'un coup ("" ou la raison)
 ##   func arreter() -> void                      voiture rendue ou partie : tout retirer
 ##   func manque() -> String                     prochaine étape à faire (vide si les gestes sont finis)
 ##   func blocage() -> Array                     ce qui empêche de rendre la voiture (bouchon ouvert…) (js/46 MWG.blocage)
@@ -51,6 +52,10 @@ func prend(_id: String) -> bool:
 
 func tient_essieu(_ax: String) -> bool:
 	return false
+
+
+func regler_essieu(_ax: String, _deposer: bool) -> String:
+	return ""
 
 
 func arreter() -> void:

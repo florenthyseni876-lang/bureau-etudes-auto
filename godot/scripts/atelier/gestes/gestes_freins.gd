@@ -83,10 +83,39 @@ func completer() -> void:
 	for i in 4:
 		var w: Dictionary = e.w[i]
 		if int(ordre.st[_ax(i)]) == 1 and w.o == 0 and _a_faire(i) and (w.n as Array).all(func(x: int) -> bool: return x == 3):
-			w.o = 1
-			w.n = (w.n as Array).map(func(_x: int) -> int: return 0)
-			_bac("ecrou", (w.n as Array).size())
+			_deposer_roue(i)
 	_visuels()
+
+
+## Roue déposée d'un coup : ses écrous vont tous dans le bac.
+func _deposer_roue(i: int) -> void:
+	var w: Dictionary = e.w[i]
+	_bac("ecrou", (w.n as Array).filter(func(x: int) -> bool: return x != 0).size())
+	w.n = (w.n as Array).map(func(_x: int) -> int: return 0)
+	w.o = 1
+
+
+## Reposer au panneau visse les écrous ; le serrage au couple reste à faire, pont baissé.
+func regler_essieu(ax: String, deposer: bool) -> String:
+	var coins := [0, 1] if ax == "av" else [2, 3]
+	if not deposer:
+		for i: int in coins:
+			var r := _frein_pret(i)
+			if r == "" and _voulu("pneus") and int(e.w[i].get("t", 0)) == 0:
+				r = "Montez d'abord le pneu neuf (machine à pneus)."
+			if r != "":
+				return r
+	for i: int in coins:
+		var w: Dictionary = e.w[i]
+		if deposer:
+			_deposer_roue(i)
+		elif w.o == 1:
+			_bac("ecrou", -(w.n as Array).count(0))
+			w.n = (w.n as Array).map(func(_x: int) -> int: return 2)
+			w.o = 0
+	_maj_essieux()
+	_visuels()
+	return ""
 
 
 func tient_essieu(ax: String) -> bool:

@@ -896,7 +896,10 @@ func _test_panne_freins() -> Array:
 	var trouvee := a.familles_de(o).size() == 1 and a.pieces_par_gestes(o).has("plaq_av") and avant == 0
 	j.append(a.inspecter(o, "disq_av"))
 	j = j.filter(func(x: String) -> bool: return x != "")
-	var refus := a.basculer_roues(o, "av")
+	# le bouton du panneau et les gestes voient les mêmes roues : reposées (à serrer au couple), puis de nouveau déposées
+	var gf := a.familles_de(o)[0] as GestesFreins
+	var panneau: bool = a.basculer_roues(o, "av") == "" and gf.e.w[0].o == 0 and int(gf.e.w[0].n[0]) == 2 and gf.malus() == 0.0 and not gf.blocage().is_empty()
+	panneau = panneau and a.basculer_roues(o, "av") == "" and gf.e.w[1].o == 1 and int(gf.e.bac.ecrou) == 2 * (gf.e.w[0].n as Array).size()
 	var arriere := a.basculer_roues(o, "ar") + a.inspecter(o, "plaq_ar") + a.basculer_roues(o, "ar")      # l'autre essieu reste au panneau
 	a.stock.ajouter("garage1", "plaq_av", 1)
 	a.stock.ajouter("garage1", "disq_av", 1)
@@ -909,8 +912,8 @@ func _test_panne_freins() -> Array:
 	if not await _rendre(o, j):
 		return [false, "; ".join(j)]
 	var h: Dictionary = a.hist[0]
-	return [trouvee and refus != "" and arriere == "" and int(h.note) == 5 and j.is_empty(), "aucun geste avant la cause ; plaquettes inspectées : gestes branchés %s, roues avant déjà au sol (« %s »), roues arrière au panneau « %s » ; plaquettes et disques changés à la main, rendue %d★, %s" % [
-		trouvee, refus, arriere, int(h.note), Partie.euros(float(h.facture))]]
+	return [trouvee and panneau and arriere == "" and int(h.note) == 5 and j.is_empty(), "aucun geste avant la cause ; plaquettes inspectées : gestes branchés %s, roues avant déjà au sol, reposées puis déposées au panneau %s, roues arrière au panneau « %s » ; plaquettes et disques changés à la main, rendue %d★, %s" % [
+		trouvee, panneau, arriere, int(h.note), Partie.euros(float(h.facture))]]
 
 
 func _point_vidange(o: Dictionary, nom: String, j: Array[String]) -> bool:

@@ -1314,16 +1314,18 @@ func basculer_roues(o: Dictionary, ax: String) -> String:
 		return ""
 	if not leve(o):
 		return "Levez d'abord le pont."
-	if familles_de(o).any(func(g: GestesTravail) -> bool: return g.tient_essieu(ax)):
-		return "Ces roues se déposent à la main : les écrous, puis la roue."
 	if int(o.st[ax]) == 1:
 		for id: String in o.rem:
 			var p := Catalogues.piece(id)
 			if p.zone == "roue" and (p.ax == ax or p.ax == "*"):
 				return "Une pièce est démontée sur ces roues."
-		o.st[ax] = 0
-	else:
-		o.st[ax] = 1
+	var deposer := int(o.st[ax]) == 0
+	for g: GestesTravail in familles_de(o):
+		if g.tient_essieu(ax):
+			var r := g.regler_essieu(ax, deposer)
+			if r != "":
+				return r
+	o.st[ax] = 1 if deposer else 0
 	var minutes := roundf(8.0 * facteur_roues(o))
 	avancer_minutes(minutes)
 	_ng(o, "roues", "", minutes)
