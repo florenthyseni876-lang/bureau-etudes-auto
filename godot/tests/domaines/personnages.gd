@@ -37,7 +37,15 @@ func _test_apparence() -> Array:
 		a.queue_free()
 		b.queue_free()
 	var genre: bool = ApparencePersonnage.de_client("Mme Morel").fem and not ApparencePersonnage.de_client("M. Morel").fem and ApparencePersonnage.de_client("Sarah Petit").fem
-	return [stables and vues.size() == 60 and genre, "60 clients : %d allures différentes, identiques d'une fois à l'autre : %s, civilité respectée : %s" % [vues.size(), stables, genre]]
+	var faux := 0
+	var teints := 0
+	for i in 600:
+		var ap := ApparencePersonnage.de("cheveux %d" % i)
+		if ApparencePersonnage.couleur(ap, "skin", 0).get_luminance() < 0.5 and ApparencePersonnage.cheveux_naturels(ap) in [0xa8793a, 0xc9b37a, 0x7a2a16]:
+			teints += 1
+	if teints > 12:
+		faux += 1
+	return [stables and vues.size() == 60 and genre and faux == 0, "60 clients : %d allures différentes, identiques d'une fois à l'autre : %s, civilité respectée : %s ; peaux foncées aux cheveux clairs : %d sur 600" % [vues.size(), stables, genre, teints]]
 
 
 func _test_corps() -> Array:
