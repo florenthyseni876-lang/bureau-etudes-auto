@@ -485,6 +485,63 @@ func faire_venir_client(instantane: bool = false, options: Dictionary = {}, zone
 
 # ═══════════ Clients au noir (js/41 makeCar avec o.noir, js/43 arrive) ═══════════
 
+## Travail du joueur sur sa propre voiture (js/63b, scripts/ma_voiture/) : ordre « noir » dont `ext` vaut « moi ».
+var fin_moi: Callable   ## Callable(ordre) → "" ou ce qui empêche de terminer
+
+
+static func a_moi(o: Dictionary) -> bool:
+	return o.get("noir") is Dictionary and str(o.noir.get("ext", "")) == "moi"
+
+
+## Ouvre un ordre sur la voiture du joueur elle-même, là où elle est (ni client, ni voiture ajoutée, ni paie).
+func ouvrir_a_moi(zone: String, ids: Array, nom: String, mdl: String, km: float) -> Dictionary:
+	var ctx := _contexte(zone)
+	ctx.employeur = {"id": "noir", "zone": zone, "niveauxAutorises": 10}
+	for k: String in ["pm", "nm", "accepte"]:
+		ctx.erase(k)
+	var o := ReglesAtelier.creer_ordre(ctx, {"travaux": ids, "mdl": mdl, "client": "Vous", "rend": false, "km": km}, _rng)
+	if o.is_empty():
+		return {}
+	o.noir = {"ext": "moi", "zone": zone, "prix": 0.0}
+	o.nom = nom
+	o.etat = "travail"
+	ordres.append(o)
+	_scene[o.id] = {"voiture": jeu.voiture, "client": null, "conducteur": null}
+	PointsAtelier.points_de_voiture(self, o, jeu.voiture)
+	_brancher_gestes(o)
+	return o
+
+
+## Ferme cet ordre et rend la voiture entière : ce qui était démonté sans pièce neuve est remis en place.
+func fermer_a_moi(o: Dictionary) -> void:
+	for g: GestesTravail in familles_de(o):
+		g.arreter()
+	_gestes.erase(o.id)
+	jeu.interactions.retirer_par_nom("atelier:%s:" % o.id)
+	for i in range(inventaire.objets.size() - 1, -1, -1):
+		var it: Dictionary = inventaire.objets[i]
+		if it.k == "usagee" and str(it.get("job", "")) == str(o.id) and (o.rem as Dictionary).has(it.id):
+			inventaire.retirer(i)
+	_scene.erase(o.id)
+	ordres.erase(o)
+	var v := jeu.voiture
+	if v == null or not is_instance_valid(v):
+		return
+	var p := pont_de(v)
+	if p and p.voiture == v:
+		poser_au_sol(p)
+		p.voiture = null
+	var c := v.carrosserie
+	for motif: String in ["PointAtelier_*", "Point_*"]:
+		for n in c.find_children(motif, "Node3D", true, false):
+			n.queue_free()
+	for r: Node3D in c.roues:
+		r.visible = true
+	c.bouchon_vidange.visible = not bool(c.modele.car.get("ev", false))
+	c.bouchon_remplissage.visible = c.bouchon_vidange.visible
+	c.filtre_ancien.visible = c.bouchon_vidange.visible and not c.filtre_neuf.visible
+
+
 ## Un client au noir pose sa voiture sur un emplacement libre de la cour (sans comptoir : le travail commence tout de suite).
 ## `noir` : {zone, mod: [marque, modèle, kind, id], color, client, taux, prix, req, service} ; `options` : {tpl} | {symp} | {travaux}.
 func client_noir(noir: Dictionary, options: Dictionary) -> Dictionary:
@@ -820,7 +877,7 @@ func pret_a_rendre(o: Dictionary) -> String:
 	if not b.is_empty():
 		return "Impossible de rendre la voiture : %s." % " ; ".join(b)
 	var v := voiture_de(o)
-	if v and not garage_de(o).dans_la_cour(v.global_position):
+	if v and not a_moi(o) and not garage_de(o).dans_la_cour(v.global_position):
 		return "Ramenez la voiture dans la cour du garage."
 	if v and v.pilote:
 		return "Descendez de la voiture du client."
@@ -863,6 +920,9 @@ func rendre(o: Dictionary = {}) -> Dictionary:
 				o = x
 				break
 	if o.is_empty() or o.get("etat", "") != "travail":
+		return {}
+	if a_moi(o):
+		fin_moi.call(o)
 		return {}
 	if not o.has("noir") and au_comptoir.is_valid():
 		au_comptoir.call(o)   # le client relit la facture
@@ -1486,8 +1546,10 @@ func travail_auto(o: Dictionary, rendre_aussi: bool = false) -> String:
 			continue
 		if inventaire.trouver_a_monter(o, id, ordres) >= 0:
 			continue
-		if prendre_etagere(str(o.zone), id) == "":
+		if (not a_moi(o) or garage_a_soi.call(str(o.zone))) and prendre_etagere(str(o.zone), id) == "":
 			continue
+		if a_moi(o):
+			return "Il vous faut : %s (Pièces Auto Express)." % str(Catalogues.piece(id).nom).to_lower()
 		var r := stock.commander_manquantes(str(o.zone), [id], payeur(str(o.zone)) if payeur(str(o.zone)) != "" else "emp", t_abs())
 		var due: int = int(r.ord.due) if r.get("ord") is Dictionary else -1
 		if due < 0:
@@ -1525,6 +1587,8 @@ func travail_auto(o: Dictionary, rendre_aussi: bool = false) -> String:
 	o.st.ar = 0
 	if not rendre_aussi:
 		return ""
+	if a_moi(o):
+		return str(fin_moi.call(o))
 	# le mécanicien ramène la voiture dans la cour, puis la rend
 	var v := voiture_de(o)
 	if v and not garage_de(o).dans_la_cour(v.global_position):
@@ -1557,7 +1621,7 @@ func ecrire() -> Dictionary:
 	var gestes := {}
 	for o: Dictionary in ordres:
 		var v := voiture_de(o)
-		if v == null or o.get("etat", "") == "depart":
+		if v == null or o.get("etat", "") == "depart" or a_moi(o):
 			continue
 		var p := pont_de(v)
 		scene[o.id] = {"x": v.physique.x, "z": v.physique.z, "ry": v.physique.ry, "pont": p.hauteur if p and p.voiture == v else -1.0}
@@ -1566,13 +1630,15 @@ func ecrire() -> Dictionary:
 			par_famille[(g.get_script() as GDScript).get_global_name()] = g.ecrire()
 		if not par_famille.is_empty():
 			gestes[o.id] = par_famille
-	return {"v": 2, "ordres": ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart").duplicate(true),
+	return {"v": 2, "ordres": ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart" and not a_moi(o)).duplicate(true),
 		"file": file.duplicate(true), "seq": seq, "prochain": prochain.duplicate(), "stats": stats.duplicate(), "hist": hist.duplicate(true),
 		"xp": xp.duplicate(), "rep": reputation, "vidange_vue": vidange_vue, "inventaire": inventaire.ecrire(), "stock": stock.ecrire(), "occ": occasion.ecrire(),
 		"scene": scene, "gestes": gestes}
 
 
 func _vider() -> void:
+	for o: Dictionary in ordres.filter(a_moi):
+		fermer_a_moi(o)      # c'est la voiture du joueur : elle reste
 	for id: String in _gestes:
 		for g: GestesTravail in _gestes[id]:
 			g.arreter()

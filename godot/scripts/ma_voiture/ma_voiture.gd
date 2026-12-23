@@ -56,6 +56,21 @@ const AVERTIR := [["huile", 25.0, "Le niveau d’huile est bas : pensez à contr
 	["pneus", 20.0, "Vos pneus sont très usés : une crevaison est possible."],
 	["batt", 20.0, "La batterie faiblit : pensez à la remplacer."]]
 const REMISE := {"huile": ["huile", 60.0], "surchauffe": ["refroid", 80.0], "crevaison": ["pneus", 70.0], "batterie": ["batt", 60.0]}
+## Travaux du joueur sur sa voiture, avec les vrais gestes (js/63b TRAVAUX ; « pneus » ajouté : le web ne les changeait pas).
+const TRAVAUX := {
+	"vidange": {"nom": "Vidange et filtre à huile", "ids": ["huile", "filtre_huile"], "cric": true, "jauge": "huile"},
+	"plaquettes": {"nom": "Plaquettes avant", "ids": ["plaq_av"], "cric": true, "jauge": "plaq"},
+	"pneus": {"nom": "Pneus", "ids": ["pneus"], "cric": true, "jauge": "pneus"},
+	"batterie": {"nom": "Remplacer la batterie", "ids": ["batterie"], "cric": false, "jauge": "batt"},
+	"freins": {"nom": "Liquide de frein (purge)", "ids": ["liquide_frein"], "cric": false, "jauge": "frein"},
+	"ampoules": {"nom": "Ampoules", "ids": ["ampoules"], "cric": false, "jauge": "ampoules"},
+	"essuie": {"nom": "Essuie-glaces", "ids": ["essuie"], "cric": false, "jauge": "essuie"},
+}
+## Pièce posée → jauge remise à neuf, et panne réparée par la même occasion.
+const NEUF := {"huile": ["huile", "huile"], "plaq_av": ["plaq", ""], "pneus": ["pneus", "crevaison"], "batterie": ["batt", "batterie"],
+	"liquide_frein": ["frein", ""], "ampoules": ["ampoules", ""], "essuie": ["essuie", ""]}
+const USE := 95.0              ## au-dessous, un garage remet à neuf
+const PORTEE_GARAGE := 45.0    ## distance aux murs d'un garage pour lui confier la voiture (m)
 const GENRES := {"outil": "outils", "conso": "conso", "piece": "pieces"}
 
 var jeu: Jeu
@@ -69,6 +84,9 @@ var _ouverture := 0.0
 var _degrade_cle := ""
 var _voyant: PanelContainer
 var _texte_voyant: Label
+var _route: GarageAtelier      ## « garage » du bord de route : le cric et les chandelles du coffre, là où est la voiture
+var _chandelles: Chandelles
+var _bac: Node3D
 var _point_capot: Node3D
 var _point_coffre: Node3D
 
@@ -83,6 +101,7 @@ static func de(p_jeu: Jeu) -> MaVoiture:
 
 func _ready() -> void:
 	_construire_voyant()
+	_construire_route()
 	_points()
 	Partie.evenement.connect(_sur_evenement)
 
@@ -92,6 +111,10 @@ func _exit_tree() -> void:
 
 
 func _sur_evenement(nom: String, d: Dictionary) -> void:
+	if nom == "atelier:piece_posee" and Atelier.a_moi(d.ordre):
+		remettre_a_neuf(str(d.piece))
+	elif nom == "joueur:monte" and d.get("voiture") == jeu.voiture:
+		arreter_travail()       # au volant, le travail est interrompu : la voiture est remontée telle quelle
 	if nom == "conduite:modele" and d.get("voiture") == jeu.voiture:
 		capot = false
 		_ouverture = 0.0
@@ -186,7 +209,10 @@ func ajouter_km(km: float) -> void:
 	var m := etat()
 	m.km = float(m.km) + km
 	m.km_huile = float(m.km_huile) + km
+	var electrique := not PiecesAuto.applique(str(carriere.voiture_joueur().get("model", "")), "huile")
 	for k: String in USURE:
+		if k == "huile" and electrique:
+			continue            # pas d'huile moteur dans une électrique
 		m[k] = clampf(float(m[k]) - km * float(USURE[k]), 0.0, 100.0)
 	verifier()
 
@@ -264,6 +290,220 @@ func coup_de_cables() -> Dictionary:
 	return {"ok": true, "msg": "Un passant vous dépanne avec ses câbles (%s)." % Partie.euros(prix) if prix > 0.0 else "Un passant prête sa batterie : vos câbles font le reste."}
 
 
+# ═══════════ Remettre à neuf : par soi-même (vrais gestes) ═══════════
+
+## Une pièce neuve vient d'être posée.
+func remettre_a_neuf(id: String) -> void:
+	if not NEUF.has(id):
+		return
+	var m := etat()
+	m[NEUF[id][0]] = 100.0
+	if id == "huile":
+		m.km_huile = 0.0
+	if NEUF[id][1] != "" and str(m.panne) == NEUF[id][1]:
+		reparer(NEUF[id][1])
+
+
+func _construire_route() -> void:
+	_chandelles = Chandelles.new()
+	_chandelles.name = "ChandellesRoute"
+	_chandelles.position = LOIN
+	_chandelles.voitures = func() -> Array: return [jeu.voiture]
+	add_child(_chandelles)
+	_bac = Node3D.new()
+	_bac.position = LOIN
+	add_child(_bac)
+	_route = GarageAtelier.new()
+	_route.id = "route"
+	_route.nom = "Ma voiture"
+	_route.ponts.assign([_chandelles])
+	_route.rangement_bac = _bac
+	_route.places = [[LOIN, 0.0]]
+	jeu.atelier.enregistrer_garage(_route, false)
+
+
+const LOIN := Vector3(9000, 0, 9000)
+
+
+func travail() -> Dictionary:
+	for o: Dictionary in jeu.atelier.ordres:
+		if Atelier.a_moi(o):
+			return o
+	return {}
+
+
+## Pièces neuves qu'il faudra pour ce travail et que l'on n'a ni sur soi ni dans le coffre.
+func pieces_a_acheter(quoi: String) -> Array:
+	return (TRAVAUX[quoi].ids as Array).filter(func(id: String) -> bool: return piece(id) < 1 and jeu.atelier.inventaire.trouver("neuve", id) < 0)
+
+
+## Ce travail existe-t-il sur ce modèle (pas de vidange sur une électrique) ?
+func concerne(quoi: String) -> bool:
+	return PiecesAuto.applique(str(carriere.voiture_joueur().get("model", "")), TRAVAUX[quoi].ids[0])
+
+
+## Garage ou rue où est la voiture : un garage à soi (son étagère, ses ponts), sinon le bord de route.
+func _zone_de_travail() -> String:
+	var p := jeu.atelier.pont_de(jeu.voiture)
+	for z: String in jeu.atelier.garages:
+		if z != "route" and p != null and (jeu.atelier.garages[z] as GarageAtelier).ponts.has(p) and carriere.possede(z):
+			return z
+	return "route"
+
+
+func raison_levage() -> String:
+	if jeu.atelier.pont_de(jeu.voiture) != _chandelles or outil("cric") > 0:
+		return ""
+	return "Pas de pont ici : il faut le cric et les chandelles dans le coffre (Pièces Auto Express, équipement de dépannage)."
+
+
+## Commence un travail sur sa voiture ; renvoie la raison du refus, ou "".
+func travailler(quoi: String) -> String:
+	var t: Dictionary = TRAVAUX.get(quoi, {})
+	var v := jeu.voiture
+	if t.is_empty() or not concerne(quoi):
+		return "Sans objet sur cette voiture."
+	if jeu.mode != "pieton":
+		return "Descendez de la voiture pour travailler dessus."
+	if not travail().is_empty():
+		return "Un travail est déjà en cours sur votre voiture."
+	if not carriere.essai.is_empty():
+		return "Cette voiture est à l’essai : elle n’est pas à vous."
+	var sur_pont := jeu.atelier.pont_de(v) != null
+	if t.cric and not sur_pont:
+		if outil("cric") < 1:
+			return "Ce travail passe sous la voiture : il faut un pont, ou le cric et les chandelles (Pièces Auto Express, équipement de dépannage)."
+		if absf(v.global_position.y) > 0.3:
+			return "Trouvez un endroit plat pour lever la voiture en sécurité."
+	if not sur_pont:
+		var cap := v.physique.ry
+		_chandelles.global_position = Vector3(v.global_position.x, 0.0, v.global_position.z)
+		_chandelles.rotation.y = cap
+		_chandelles.equipe = outil("cric") > 0
+		_chandelles.regler_hauteur(0.0, null)
+	_bac.global_position = v.global_position * Vector3(1, 0, 1) + v.global_transform.basis.x * (v.carrosserie.W * 0.5 + 0.9) - v.global_transform.basis.z * 0.6
+	var o := jeu.atelier.ouvrir_a_moi(_zone_de_travail(), (t.ids as Array).duplicate(), t.nom, str(carriere.voiture_joueur().model), maxf(500.0, float(etat().km)))
+	if o.is_empty():
+		_ranger_cric()
+		return "Travail impossible sur ce modèle."
+	o.st.capot = 1 if capot else 0
+	for id: String in t.ids:
+		if piece(id) > 0 and jeu.atelier.inventaire.trouver("neuve", id) < 0 and jeu.atelier.inventaire.ajouter({"k": "neuve", "id": id, "src": "coffre"}):
+			prendre("piece", id)
+	return ""
+
+
+## Fin demandée par le joueur : tout doit être remonté, la voiture au sol.
+func terminer(o: Dictionary) -> String:
+	var b := jeu.atelier.blocage(o)
+	if not b.is_empty():
+		return "Avant de terminer : %s." % " ; ".join(b)
+	arreter_travail()
+	Interface.notifier("Travail terminé : votre voiture est prête.", "bien")
+	return ""
+
+
+func arreter_travail() -> void:
+	var o := travail()
+	if o.is_empty():
+		return
+	capot = false
+	_ouverture = clampf(float(jeu.voiture.carrosserie.capot.rotation.x) / -deg_to_rad(Carrosserie.OUVERTURE_CAPOT), 0.0, 1.0)
+	jeu.atelier.fermer_a_moi(o)
+	_ranger_cric()
+
+
+func _ranger_cric() -> void:
+	_chandelles.regler_hauteur(0.0, null)
+	_chandelles.equipe = false
+	_chandelles.global_position = LOIN
+	_chandelles._appliquer()
+	_bac.global_position = LOIN
+
+
+# ═══════════ Remettre à neuf : payer un garage ═══════════
+
+## La voiture est-elle devant ce garage ?
+func a_portee(zone: String) -> bool:
+	var z := Monde.zone(zone)
+	if z.is_empty() or str(z.get("type", "")) != "garage":
+		return false
+	var p := jeu.voiture.global_position
+	return Vector2(p.x - float(z.x), p.z - float(z.z)).length() < float(z.w) / 2.0 + float(z.d) / 2.0 + PORTEE_GARAGE
+
+
+## Garage devant lequel est la voiture (le plus proche par sa porte : deux garages se font face), ou "".
+func garage_proche() -> String:
+	var p := jeu.voiture.global_position
+	var mieux := ""
+	var dmin := INF
+	for z: Dictionary in Monde.zones():
+		if a_portee(str(z.id)):
+			var porte: Vector2 = z.get("porte", Vector2(z.x, z.z))
+			var d := porte.distance_to(Vector2(p.x, p.z))
+			if d < dmin:
+				dmin = d
+				mieux = str(z.id)
+	return mieux
+
+
+## Devis pour tout remettre à neuf dans ce garage : {lignes: [[nom, prix]], pieces, main_oeuvre, minutes, total}. Prix de l'atelier
+## (pièce du modèle × 1,3, taux horaire du lieu) ; dans un garage à soi, les pièces au prix d'achat et vos mécaniciens.
+func devis_garage(zone: String) -> Dictionary:
+	var m := etat()
+	var car := carriere.voiture_joueur()
+	var a_soi: bool = carriere.possede(zone)
+	var marge := 1.0 if a_soi else 1.3 * ReglesAtelier.facteur_type(str(car.get("kind", "berline")))
+	var q := {"lignes": [], "pieces": 0.0, "minutes": 0, "main_oeuvre": 0.0, "total": 0.0}
+	for quoi: String in TRAVAUX:
+		var t: Dictionary = TRAVAUX[quoi]
+		var use: bool = float(m[t.jauge]) < USE or (quoi == "vidange" and float(m.km_huile) > 7500.0)
+		if not use or not concerne(quoi):
+			continue
+		var prix := 0.0
+		for id: String in t.ids:
+			prix += PiecesAuto.prix(str(car.model), id) * marge
+			q.minutes += int(Catalogues.piece(id).mo)
+		q.lignes.append([t.nom, ReglesAtelier.r2(prix)])
+	for k: String in ["refroid", "lave"]:
+		if float(m[k]) < USE:
+			var n := ceilf((100.0 - float(m[k])) / float(APPOINTS[k][0]))
+			q.lignes.append(["Niveau : " + str(APPOINTS[k][1]), ReglesAtelier.r2(n * float(CONSOS[k].prix) * marge)])
+			q.minutes += 5
+	for l: Array in q.lignes:
+		q.pieces += float(l[1])
+	q.pieces = ReglesAtelier.r2(q.pieces)
+	q.main_oeuvre = 0.0 if a_soi else ReglesAtelier.r2(q.minutes / 60.0 * Catalogues.taux_horaire(zone))
+	q.total = ReglesAtelier.r2(q.pieces + q.main_oeuvre)
+	return q
+
+
+## Paie le garage ; la voiture ressort comme neuve. Renvoie la raison du refus, ou "".
+func confier(zone: String) -> String:
+	if not a_portee(zone):
+		return "Amenez votre voiture devant le garage."
+	if not travail().is_empty():
+		return "Terminez d’abord votre propre travail sur la voiture."
+	if not carriere.essai.is_empty():
+		return "Cette voiture est à l’essai : elle n’est pas à vous."
+	var q := devis_garage(zone)
+	if (q.lignes as Array).is_empty():
+		return "Votre voiture n’a besoin de rien."
+	if not Partie.depenser(q.total):
+		return "Il vous faut %s." % Partie.euros(q.total)
+	jeu.atelier.avancer_minutes(q.minutes)
+	var m := etat()
+	var panne := str(m.panne)
+	for k: String in USURE:
+		m[k] = 100.0
+	m.km_huile = 0.0
+	if panne != "":
+		reparer(panne)
+	_avert.clear()
+	Interface.notifier("Votre voiture est remise à neuf : %s." % Partie.euros(q.total), "bien")
+	return ""
+
+
 # ═══════════ Chaque image ═══════════
 
 func ouvrir_capot(oui: bool) -> void:
@@ -283,7 +523,7 @@ func _process(delta: float) -> void:
 				ajouter_km(d * KM_PAR_METRE)
 	_derniere = p
 	var but := 1.0 if capot else 0.0
-	if _ouverture != but:
+	if _ouverture != but and travail().is_empty():      # pendant un travail, l'atelier commande le capot
 		_ouverture = move_toward(_ouverture, but, delta * 2.2)
 		v.carrosserie.regler_capot(_ouverture)
 	_appliquer_conduite(v)
@@ -338,8 +578,9 @@ func _points() -> void:
 	var libre := func() -> bool: return jeu.mode == "pieton" and is_nan(jeu.voiture.hauteur_imposee) and absf(jeu.voiture.physique.u) < 0.5
 	var i := Interactif.creer("ma_voiture:capot", _point_capot, "Ma voiture : capot et niveaux", func() -> void: PanneauxMaVoiture.menu(self))
 	var j := Interactif.creer("ma_voiture:coffre", _point_coffre, "Coffre de ma voiture", func() -> void: PanneauxMaVoiture.coffre(self))
+	i.visible = func() -> bool: return libre.call() and travail().is_empty()
+	j.visible = libre
 	for x: Interactif in [i, j]:
-		x.visible = libre
 		x.rayon = 0.45
 		jeu.interactions.ajouter(x)
 	var z := Monde.zone("pieces")
@@ -373,11 +614,15 @@ func ecrire() -> Dictionary:
 
 
 func lire(d: Dictionary) -> void:
+	arreter_travail()
 	voitures = {}
 	coffre = coffre_vide()
 	_avert.clear()
 	_derniere = Vector3.INF
 	_degrade_cle = "?"
+	if not d.has("v"):
+		# partie enregistrée avant l'usure : les voitures déjà possédées repartent presque neuves, jamais en panne
+		voitures.vieille = NEUVE.merged({"km": VIEILLE.km, "panne": ""}, true)
 	if d.get("voitures") is Dictionary:
 		for k: String in d.voitures:
 			var m := NEUVE.duplicate()

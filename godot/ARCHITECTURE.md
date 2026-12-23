@@ -312,6 +312,8 @@ identiques à `donnees/performances_web.json`, vérifié par le test « Recette 
 - `MaVoiture.de(jeu)` : `etat()` (usure en % de la voiture actuelle, une fiche par voiture), `regler(champs)`, `ajouter_km(km)`,
   `appoint(quoi)`, `declarer(panne)` / `reparer(panne)`, coffre (`outil`, `conso`, `piece`, `ranger`, `prendre`, `acheter`).
   Événements `ma_voiture:panne` et `ma_voiture:reparee` ({id}). Section de sauvegarde « ma_voiture ». Pannes : `Voiture.PANNES`.
+- Remise à neuf : `travailler(quoi)` (vrais gestes sur la voiture du joueur : `Atelier.ouvrir_a_moi`, ordre dont `noir.ext` vaut « moi »,
+  test `Atelier.a_moi(ordre)` ; jamais enregistré ni payé ; `terminer`, `arreter_travail`) ou `devis_garage(zone)` puis `confier(zone)`.
 - `ProcedureGuidee.lancer(ma, id, fin)` : gestes à faire dans l'ordre (`cables`, `roue`, `bidon`).
 
 ### Conformité (lot 10 → police)

@@ -78,9 +78,60 @@ static func menu(ma: MaVoiture, message: String = "") -> Panneau:
 		["Ouvrir le coffre", func() -> void:
 			p.fermer()
 			coffre(ma)]])
+	p.carte(c, "Réparer soi-même", "Avec les vrais gestes, là où est la voiture : dans la rue, chez vous ou sur un pont.", [], [["Choisir un travail", func() -> void:
+		p.fermer()
+		travaux(ma)]])
+	var g := ma.garage_proche()
+	if g != "":
+		carte_garage(ma, p, c, g)
+	else:
+		p.texte(c, "[color=#c8ccd2]Pour tout faire refaire par un garage, amenez la voiture devant l’un d’eux : le prix est donné avant d’accepter.[/color]")
 	p.bouton_pied("Fermer", p.fermer, true)
 	Interface.ouvrir(p)
 	return p
+
+
+static func travaux(ma: MaVoiture, message: String = "") -> Panneau:
+	var p := Panneau.creer("Réparer soi-même", "Mêmes gestes qu’à l’atelier (E, ou la vue rapprochée). Sans pont, il faut le cric et les chandelles du coffre.", 820.0)
+	var c := p.corps()
+	if message != "":
+		p.texte(c, "[color=#ff8a4a]%s[/color]" % message)
+	for k: String in MaVoiture.TRAVAUX:
+		if not ma.concerne(k):
+			continue
+		var t: Dictionary = MaVoiture.TRAVAUX[k]
+		var manque := ma.pieces_a_acheter(k)
+		p.carte(c, t.nom, "Pièces : " + ("prêtes" if manque.is_empty() else "à acheter chez Pièces Auto Express (%s)" % ", ".join(manque.map(func(id: String) -> String: return str(Catalogues.piece(id).nom).to_lower()))),
+			[["État actuel", "%d %%" % roundi(float(ma.etat()[t.jauge]))]], [["Commencer · " + str(t.nom).to_lower(), func() -> void:
+				var non := ma.travailler(k)
+				p.fermer()
+				if non != "":
+					travaux(ma, non)
+				else:
+					Interface.notifier("%s : les étapes sont affichées à droite. Pour finir : habitacle, « Terminer »." % t.nom, "info")]])
+	p.bouton_pied("Retour", func() -> void:
+		p.fermer()
+		menu(ma), true)
+	Interface.ouvrir(p)
+	return p
+
+
+## Carte « Tout faire refaire » d'un garage : le prix détaillé avant d'accepter.
+static func carte_garage(ma: MaVoiture, p: Panneau, dans: Container, zone: String) -> void:
+	if not ma.a_portee(zone):
+		return
+	var q := ma.devis_garage(zone)
+	var nom := str(Monde.zone(zone).get("nom", "Garage"))
+	if (q.lignes as Array).is_empty():
+		p.carte(dans, "Tout faire refaire · " + nom, "Votre voiture n’a besoin de rien.")
+		return
+	var lignes: Array = q.lignes.map(func(l: Array) -> Array: return [l[0], Partie.euros(l[1])])
+	lignes.append(["Main-d’œuvre (%d min)" % q.minutes, Partie.euros(q.main_oeuvre) if q.main_oeuvre > 0.0 else "vos mécaniciens"])
+	p.carte(dans, "Tout faire refaire · " + nom, "Votre voiture ressort comme neuve.", lignes, [["Accepter · " + Partie.euros(q.total), func() -> void:
+		var non := ma.confier(zone)
+		p.fermer()
+		if non != "":
+			Interface.notifier(non, "attention"), Partie.argent >= q.total]], Color("ffb800"))
 
 
 ## Niveaux : la jauge d'huile se tire, s'essuie, se remet et se lit ; appoints avec le contenu du coffre.
