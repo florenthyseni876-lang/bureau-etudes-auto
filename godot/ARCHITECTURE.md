@@ -197,6 +197,9 @@ La marque du joueur : `car.marque` (`EntrepriseBE`, `G` vide tant qu'elle n'est 
 banc d'essai `EcranBanc.ouvrir(car)` sur le modèle `BancBE` (js/08, 12, 14 : températures, pannes, fatigue, casse ; identique au web sur
 40 moteurs) ; moteurs enregistrés `MesMoteursBE` (js/27, dans `G.moteurs`). Un `EcranBE` met la ville en pause et la relance à la fermeture
 du dernier écran empilé : ne pas utiliser `pause_jeu` avec lui ; voiture conçue en 3D : `Voiture3dBE.creer(conception)` (js/24, 60 à 110 ms, à garder plutôt qu'à refaire), plateau tournant `Vue3dBE`,
+moteur en 3D : `Moteur3dBE.creer(moteur)` (js/07 et 07b, 55 ms en moyenne ; `pieces`, `poser(angle)`, `ecorcher`, `chauffer(T, thermique, casse)`, `designer(i)` ; pièces comparées au web sur 79 moteurs) et ses commandes `VueMoteurBE`,
+essais de la voiture `EcranEssais.ouvrir(car)` (js/11, 17, 25, 26) sur le modèle `EssaisBE` (départ arrêté, vitesse stabilisée, endurance, fiche technique ; identiques au web sur 40 voitures) et la piste en 3D `PisteBE` (cinq décors, quatre vues), son en direct `SonEssaiBE`,
+roues à part pour les faire tourner : `Voiture3dBE.creer(conception, true)`,
 modèles en vente exposés au quai de l'usine siège ; dessins `DessinVoitureBE` (profil 2D) et `GrapheBE` (courbes, barres). Accès : bureau d'études ou porte de l'usine siège, terrain industriel.
 Honnêteté (js/49, `scripts/carriere/arnaque.gd`, `car.arnaque`, classe `Arnaque`, état `c.arn`) : facture arrondie
 (`ordre.fraud` = {neuf, mo, fant}, `ReglesAtelier.evaluer(…).fraude` = {kinds, gain, vol}), `risque(genres)`, `au_comptoir(ordre)`

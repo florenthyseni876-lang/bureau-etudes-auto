@@ -12,6 +12,8 @@ var _attente := -1.0
 var _voiture: DessinVoitureBE
 var _courbes: GrapheBE
 var _vue3d: Vue3dBE
+var _vue_moteur: VueMoteurBE
+var _attente3d := -1.0             ## le moteur en 3D est refait quand les réglages se posent
 var _cles: Label
 var _avis: Label
 var _precedent: Button
@@ -65,13 +67,17 @@ func _cote() -> void:
 	_vue3d = Vue3dBE.new()
 	_vue3d.custom_minimum_size = Vector2(380, 240)
 	d.add_child(_vue3d)
-	_courbes = GrapheBE.courbes([], "tr/min", 210.0)
+	_vue_moteur = VueMoteurBE.new(150.0, false)
+	_vue_moteur.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	d.add_child(_vue_moteur)
+	_courbes = GrapheBE.courbes([], "tr/min", 118.0)
 	d.add_child(_courbes)
 	_cles = Label.new()
 	_cles.add_theme_font_size_override("font_size", 16)
 	d.add_child(_cles)
 	var s := ScrollContainer.new()
 	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	s.custom_minimum_size.y = 66.0
 	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	d.add_child(s)
 	_avis = note(s, "")
@@ -117,6 +123,10 @@ func _process(delta: float) -> void:
 		_attente -= delta
 		if _attente < 0.0:
 			_recalculer()
+	if _attente3d >= 0.0:
+		_attente3d -= delta
+		if _attente3d < 0.0:
+			_vue_moteur.montrer(e.moteur)
 
 
 ## Un réglage a changé.
@@ -155,6 +165,12 @@ func _etat() -> void:
 	_lbl_sous_titre.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl_sous_titre.visible = true
 	_courbes.visible = id == "moteur"
+	_vue_moteur.visible = id == "moteur"
+	if _vue_moteur.visible:
+		if _vue_moteur.modele:
+			_attente3d = 0.25
+		else:
+			_vue_moteur.montrer(E)
 	_voiture.visible = id == "transmission"      # profil avec le moteur et sa place ; ailleurs, la voiture en 3D
 	_voiture.moteur_visible = true
 	_vue3d.visible = id != "moteur" and id != "transmission"
@@ -506,6 +522,7 @@ func _essais(o: Container) -> void:
 	var C := e.vehicule
 	var t := C.temps
 	var s := func(k: String) -> String: return n(t[k], 1) + " s" if t.has(k) else "—"
+	boutons_ligne(o, [["Essayer la voiture sur piste", func() -> void: EcranEssais.ouvrir(car)], ["Essai d'endurance", func() -> void: EcranEssais.ouvrir(car).choisir_onglet(1)], ["Fiche technique", func() -> void: EcranEssais.ouvrir(car).choisir_onglet(2)]])
 	titre_section(o, "Performances mesurées")
 	tuiles(o, [["0 à 80 km/h", s.call("t80")], ["0 à 100 km/h", s.call("t100")], ["0 à 200 km/h", s.call("t200")], ["400 m départ arrêté", s.call("t400"), "à %s km/h" % n(t.v400) if t.has("v400") else ""], ["1 000 m départ arrêté", s.call("t1000"), "à %s km/h" % n(t.v1000) if t.has("v1000") else ""],
 		["Vitesse maximale", n(C.vmax) + " km/h", "en %de" % (C.vg + 1) if not C.cvt else ""], ["Freinage 100 à 0", n(C.brake100, 1) + " m"], ["Tenue en virage", n(C.gLat, 2) + " g"]])
