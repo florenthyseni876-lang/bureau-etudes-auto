@@ -812,7 +812,7 @@ func _interactions_piece(id: String) -> void:
 				return r
 			if int(s.x) == 0:
 				return "Retirez d'abord les fixations." if (s.f as Array).has(1) else ""
-			return "" if _neuve_dispo(id) else "Il vous faut la pièce neuve : prenez-la à l'étagère ou commandez-la.",
+			return "" if _neuve_dispo(id) else ou_trouver("Il vous faut la pièce neuve : prenez-la à l'étagère ou commandez-la."),
 		float(sp.get("rayon", 0.1)), "vis")
 	# durée de pose propre (js/46 poseHold 0,8 s) : réglée à la visée
 	for it: Interactif in atelier.jeu.interactions.liste:
@@ -962,7 +962,7 @@ func _interactions_bougie(i: int, n: int, diesel: bool) -> void:
 				return r
 			var q: Dictionary = pas_courant.call()
 			if bool(q.get("neuve", false)) and not _neuve_dispo("bougies") and not ordre.done.has("bougies"):
-				return "Il vous faut des bougies neuves : prenez-les à l'étagère ou commandez-les."
+				return ou_trouver("Il vous faut des bougies neuves : prenez-les à l'étagère ou commandez-les.")
 			if bool(q.get("neuve", false)) and not ordre.rem.has("bougies"):
 				return "Sortez d'abord toutes les bougies usées."
 			return "",
@@ -1038,7 +1038,7 @@ func _construire_courroie() -> void:
 		if cible == "tendeur" and k == 0 and not bool(e.cr.sch):
 			return "Repérez d'abord le passage de la courroie : sans schéma, impossible de la remonter."
 		if k == 4 and not _neuve_dispo("courroie_acc"):
-			return "Il vous faut une courroie neuve : prenez-la à l'étagère ou commandez-la."
+			return ou_trouver("Il vous faut une courroie neuve : prenez-la à l'étagère ou commandez-la.")
 		return ""
 	for cible: String in ["courroie", "tendeur"]:
 		var it_nom := "courroie:%s" % cible

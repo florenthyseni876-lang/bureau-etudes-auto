@@ -113,7 +113,8 @@ func atelier() -> Dictionary:
 			"gestes": a.familles_de(o).map(func(g: GestesTravail) -> Dictionary: return g.ecrire())}
 	return {"ordres": l, "mains": a.inventaire.objets.map(func(it: Dictionary) -> String: return it.k + ":" + it.id), "xp": a.xp, "rep": a.reputation,
 		"zone": a.zone_travail(), "stock": a.stock._lieu(a.zone_travail()).p, "argent": Partie.argent, "minute": Partie.minute, "jour": Partie.jour,
-		"disque": Sauvegarde.lire_fichier(Sauvegarde.fichier), "attente": Partie.attente_hote, "panneau": Interface.panneau_actif() != null, "invite": Partie.invite}
+		"disque": Sauvegarde.lire_fichier(Sauvegarde.fichier), "attente": Partie.attente_hote, "panneau": Interface.panneau_actif() != null, "invite": Partie.invite,
+		"usure_active": jeu.get_node("MaVoiture").is_processing(), "depannage_actif": jeu.get_node("Depannage").is_processing()}
 
 
 ## Une action de l'atelier, comme si l'invité pressait le bouton du panneau.

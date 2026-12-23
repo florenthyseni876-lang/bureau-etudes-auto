@@ -499,21 +499,26 @@ static func a_moi(o: Dictionary) -> bool:
 	return o.get("noir") is Dictionary and str(o.noir.get("ext", "")) == "moi"
 
 
-## Ouvre un ordre sur la voiture du joueur elle-même, là où elle est (ni client, ni voiture ajoutée, ni paie).
-func ouvrir_a_moi(zone: String, ids: Array, nom: String, mdl: String, km: float) -> Dictionary:
+## Ordre au bord de la route : voiture du joueur (« moi ») ou automobiliste dépanné (« dep », js/63) ; ni enregistré, ni dans la cour.
+static func sur_route(o: Dictionary) -> bool:
+	return o.get("noir") is Dictionary and str(o.noir.get("ext", "")) != ""
+
+
+## Ouvre un ordre sur une voiture déjà là, où elle est : celle du joueur (ni client, ni paie), ou `v` avec les termes `noir`.
+func ouvrir_a_moi(zone: String, ids: Array, nom: String, mdl: String, km: float, v: Voiture = null, noir := {"ext": "moi", "prix": 0.0}, client := "Vous") -> Dictionary:
 	var ctx := _contexte(zone)
 	ctx.employeur = {"id": "noir", "zone": zone, "niveauxAutorises": 10}
 	for k: String in ["pm", "nm", "accepte"]:
 		ctx.erase(k)
-	var o := ReglesAtelier.creer_ordre(ctx, {"travaux": ids, "mdl": mdl, "client": "Vous", "rend": false, "km": km}, _rng)
+	var o := ReglesAtelier.creer_ordre(ctx, {"travaux": ids, "mdl": mdl, "client": client, "rend": false, "km": km}, _rng)
 	if o.is_empty():
 		return {}
-	o.noir = {"ext": "moi", "zone": zone, "prix": 0.0}
+	o.noir = noir.merged({"zone": zone})
 	o.nom = nom
 	o.etat = "travail"
 	ordres.append(o)
-	_scene[o.id] = {"voiture": jeu.voiture, "client": null, "conducteur": null}
-	PointsAtelier.points_de_voiture(self, o, jeu.voiture)
+	_scene[o.id] = {"voiture": v if v else jeu.voiture, "client": null, "conducteur": null}
+	PointsAtelier.points_de_voiture(self, o, _scene[o.id].voiture)
 	_brancher_gestes(o)
 	return o
 
@@ -889,6 +894,8 @@ func pret_a_rendre(o: Dictionary) -> String:
 	var b := blocage(o)
 	if not b.is_empty():
 		return "Impossible de rendre la voiture : %s." % " ; ".join(b)
+	if sur_route(o) and not a_moi(o) and not (o.ordre as Array).all(func(id: String) -> bool: return o.done.has(id)):
+		return "La réparation n'est pas terminée."
 	var v := voiture_de(o)
 	if v and not a_moi(o) and not garage_de(o).dans_la_cour(v.global_position):
 		return "Ramenez la voiture dans la cour du garage."
@@ -934,11 +941,11 @@ func rendre(o: Dictionary = {}) -> Dictionary:
 				break
 	if o.is_empty() or o.get("etat", "") != "travail":
 		return {}
-	if mandataire.is_valid():
-		mandataire.call("rendre", o.id, "")
-		return {}
 	if a_moi(o):
 		fin_moi.call(o)
+		return {}
+	if mandataire.is_valid():
+		mandataire.call("rendre", o.id, "")
 		return {}
 	if not o.has("noir") and au_comptoir.is_valid():
 		au_comptoir.call(o)   # le client relit la facture
@@ -958,6 +965,7 @@ func rendre(o: Dictionary = {}) -> Dictionary:
 		job.main_oeuvre = 0.0
 		job.pieces = 0.0
 		job.service = bool(noir.get("service", false))
+		job.ext = str(noir.get("ext", ""))
 		job.employeur = "noir"
 	var paie_ := (float(paie_noir.call(o, ev)) if paie_noir.is_valid() else 0.0) if noir is Dictionary else ReglesAtelier.paie(job, em)
 	var tip := (maxf(2.0, ReglesAtelier.rond(paie_ * 0.1)) if int(ev.note) == 5 and paie_ > 0.0 else 0.0) if noir is Dictionary else ReglesAtelier.pourboire(int(ev.note), paie_)
@@ -975,7 +983,7 @@ func rendre(o: Dictionary = {}) -> Dictionary:
 		ajouter_xp(k, float(ev.comp[k]))
 	var total := ReglesAtelier.r2(float(job.pay) + rembourse)
 	if total > 0.0 and noir is Dictionary:
-		Partie.gagner(total, "Travail au noir (liquide) : %s" % nom_voiture(o))
+		Partie.gagner(total, ("Dépannage : %s" if sur_route(o) else "Travail au noir (liquide) : %s") % nom_voiture(o))
 	elif payer_ami.is_valid():
 		# rendue par l'autre joueur : la paie est à lui ; ici restent la facture d'un garage à soi et les pièces avancées
 		var a_lui := float(payer_ami.call(job, em))
@@ -1618,9 +1626,9 @@ func travail_auto(o: Dictionary, rendre_aussi: bool = false) -> String:
 			continue
 		if inventaire.trouver_a_monter(o, id, ordres) >= 0:
 			continue
-		if (not a_moi(o) or garage_a_soi.call(str(o.zone))) and prendre_etagere(str(o.zone), id) == "":
+		if (not sur_route(o) or garage_a_soi.call(str(o.zone))) and prendre_etagere(str(o.zone), id) == "":
 			continue
-		if a_moi(o):
+		if sur_route(o):
 			return "Il vous faut : %s (Pièces Auto Express)." % str(Catalogues.piece(id).nom).to_lower()
 		var r := stock.commander_manquantes(str(o.zone), [id], payeur(str(o.zone)) if payeur(str(o.zone)) != "" else "emp", t_abs())
 		var due: int = int(r.ord.due) if r.get("ord") is Dictionary else -1
@@ -1693,7 +1701,7 @@ func ecrire() -> Dictionary:
 	var gestes := {}
 	for o: Dictionary in ordres:
 		var v := voiture_de(o)
-		if v == null or o.get("etat", "") == "depart" or a_moi(o):
+		if v == null or o.get("etat", "") == "depart" or sur_route(o):
 			continue
 		var p := pont_de(v)
 		scene[o.id] = {"x": v.physique.x, "z": v.physique.z, "ry": v.physique.ry, "pont": p.hauteur if p and p.voiture == v else -1.0}
@@ -1702,7 +1710,7 @@ func ecrire() -> Dictionary:
 			par_famille[(g.get_script() as GDScript).get_global_name()] = g.ecrire()
 		if not par_famille.is_empty():
 			gestes[o.id] = par_famille
-	return {"v": 2, "ordres": ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart" and not a_moi(o)).duplicate(true),
+	return {"v": 2, "ordres": ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart" and not sur_route(o)).duplicate(true),
 		"file": file.duplicate(true), "seq": seq, "prochain": prochain.duplicate(), "stats": stats.duplicate(), "hist": hist.duplicate(true),
 		"xp": xp.duplicate(), "rep": reputation, "vidange_vue": vidange_vue, "inventaire": inventaire.ecrire(), "stock": stock.ecrire(), "occ": occasion.ecrire(),
 		"scene": scene, "gestes": gestes, "mains_ami": mains_ami.ecrire().objets if mains_ami else []}

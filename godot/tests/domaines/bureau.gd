@@ -15,6 +15,7 @@ func tests() -> Array:
 		["Missions d'ingénieur : cahiers des charges et notes de 30 voitures = web", _test_missions],
 		["Mode libre et Centre technique : embauche, mission, projet refusé puis validé, promotion, sauvegarde", _test_mode_libre],
 		["Quarante ans d'entreprise : aucune valeur infinie ou indéfinie (scénario web 06)", _test_quarante_ans],
+		["Quatre temps : pression, température, flamme et explications de 24 moteurs = web ; page du banc", _test_cycle],
 		["Vingt ans d'entreprise, retour en ville sans perte, sauvegarde et chargement par le fichier de partie", _test_vingt_ans],
 	]
 
@@ -663,12 +664,21 @@ func _test_ecran_essais() -> Array:
 	e.calculer()
 	var p := EcranEssais.ouvrir(car)
 	await _images(3)
-	for d: Array in PisteBE.DECORS:
-		p.piste.choisir_decor(d[0])
+	# les listes et la piste changent ensemble, dans les deux sens
+	for i in PisteBE.DECORS.size():
+		var d: String = PisteBE.DECORS[i][0]
+		p.regler_decor(d)
 		await _images(1)
-	for v: Array in PisteBE.VUES:
-		p.piste.choisir_vue(v[0])
+		var par_code := p._liste_decor.selected == i and p.piste.decor == d
+		p._liste_decor.select((i + 1) % PisteBE.DECORS.size())
+		p._liste_decor.item_selected.emit((i + 1) % PisteBE.DECORS.size())
+		if not par_code or p.piste.decor != PisteBE.DECORS[(i + 1) % PisteBE.DECORS.size()][0]:
+			err.append("décor %s : liste %d" % [d, p._liste_decor.selected])
+	for i in PisteBE.VUES.size():
+		p.regler_vue(PisteBE.VUES[i][0])
 		await _images(1)
+		if p._liste_vue.selected != i or p.piste.vue != PisteBE.VUES[i][0]:
+			err.append("vue %s : liste %d" % [PisteBE.VUES[i][0], p._liste_vue.selected])
 	if p.piste._bandes.size() != 3 or p.piste._roues.size() != 4:
 		err.append("piste : %d bandes, %d roues" % [p.piste._bandes.size(), p.piste._roues.size()])
 	p.appuyer("Lancer le 400 m")
@@ -702,6 +712,33 @@ func _test_ecran_essais() -> Array:
 		await _images(2)
 		if not p.essai.casse.is_empty() or _p() != p:
 			err.append("remise en état sans effet")
+	# fatigue et casse communes au banc et à la piste (js/02 ui.dmg, ui.broken) ; un réglage ne répare rien, un autre moteur si
+	p.essai.dmg = {"rods": 0.4}
+	p.fermer()
+	await _images(2)
+	var b := EcranBanc.ouvrir(car)
+	await _images(2)
+	if absf(float(b.banc.fatigue()[1]) - 0.4) > 0.05 or not b._tuiles.text.contains("Fatigue"):
+		err.append("fatigue de la piste absente au banc : %s" % str(b.banc.fatigue()))
+	b._vue.regler_thermique(true)
+	if not b._vue._camera.button_pressed or not b._vue.thermique:
+		err.append("caméra thermique : interrupteur et vue en désaccord")
+	b.banc.casse = {"k": "gearbox", "rpm": 5000.0}
+	b.fermer()
+	await _images(2)
+	p = EcranEssais.ouvrir(car)
+	p.appuyer("Lancer le 400 m")
+	await _images(2)
+	if not p.course.is_empty() or _p() == p or not _p()._lbl_titre.text.begins_with("Transmission cassée"):
+		err.append("casse au banc ignorée sur la piste")
+	Interface.fermer_tout()
+	await _images(1)
+	e.S.bore = float(e.S.bore) + 1.0
+	e.calculer()
+	var garde: bool = not e.usure.casse.is_empty()
+	MesMoteursBE.monter(e, MesMoteursBE.enregistrer(e, "Neuf"))
+	if not garde or not e.usure.casse.is_empty() or not e.usure.dmg.is_empty():
+		err.append("moteur changé : usure %s" % str(e.usure))
 	Interface.fermer_tout()
 	car.marque = avant
 	await _images(2)
@@ -791,6 +828,12 @@ func _test_mode_libre() -> Array:
 	await _images(1)
 	var d: Dictionary = JSON.parse_string(JSON.stringify(car.ecrire()))
 	car.lire(d)
+	# cumul : ingénieur ET propriétaire de garages, comme dans le web (hire ne touche pas à la propriété)
+	car.c.coin = true
+	var garages := car.garages_possedes()
+	car.embaucher("ing")
+	if garages.is_empty() or car.garages_possedes() != garages or not car.possede("garage1") or car.employeur().sem != 7600.0:
+		err.append("cumul : garages %s puis %s" % [garages, car.garages_possedes()])
 	var e := LibreBE.new(car.c.libre)
 	if float(e.S.bore) != 91.0 or MesMoteursBE.liste(e).size() != 1 or not car.marque.G.is_empty():
 		err.append("sauvegarde : alésage %s, %d moteur" % [e.S.bore, MesMoteursBE.liste(e).size()])
@@ -838,3 +881,44 @@ func _test_quarante_ans() -> Array:
 			return [false, "départ %d : %d après 160 trimestres" % [y, int(e.G.y)]]
 		bilans.append("%d → %d, %d modèles%s" % [y, int(e.G.y), (e.G.models as Array).size(), ", faillite" if e.G.over else ""])
 	return [true, " ; ".join(bilans)]
+
+
+func _test_cycle() -> Array:
+	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/bureau_cycle_references.json"))
+	var ecarts: Array[String] = []
+	var rotatifs := 0
+	for i in (ref.cas as Array).size():
+		var c: Dictionary = ref.cas[i]
+		var E := MoteurBE.new(OutilsBE.conception(c.S))
+		var pts := []
+		for a in range(0, 720, 17):
+			var q := CycleBE.physique(E, a * PI / 180.0, c.ld, c.pr, c.egt)
+			pts.append([q.ph, q.p, q.T, q.W])
+		var err := _different(pts, c.pts)
+		if c.textes == null:
+			rotatifs += 1
+		else:
+			err += _different(range(4).map(func(k: int) -> String: return CycleBE.description(E, k)), c.textes, " texte")
+		if err != "":
+			ecarts.append("moteur %d %s" % [i, err])
+	# la page du banc : piston puis rotatif, choix d'un temps, pause
+	var car: Carriere = jeu.get_meta("carriere")
+	Interface.fermer_tout()
+	var e := LibreBE.new({})
+	for config: String in ["I4", "R2"]:
+		e.S.config = config
+		e.calculer()
+		var b := EcranBanc.ouvrir(car, e)
+		b.choisir_onglet(1)
+		await _images(3)
+		if config == "I4":
+			b.appuyer("Pause")
+			b.appuyer("Combustion et détente")
+		await _images(3)
+		if config == "I4" and (b._cycle.temps() != 2 or b._cycle.lecture or not b._cycle_boutons[2].button_pressed or not b._cycle_texte.text.contains("seul temps moteur")):
+			ecarts.append("page : temps %d, « %s »" % [b._cycle.temps(), b._cycle_texte.text])
+		if config == "R2" and not b._cycle_texte.text.contains("rotor triangulaire"):
+			ecarts.append("page du rotatif : « %s »" % b._cycle_texte.text)
+		Interface.fermer_tout()
+		await _images(2)
+	return [ecarts.is_empty(), "%d moteurs dont %d rotatifs, %d écart(s) %s" % [(ref.cas as Array).size(), rotatifs, ecarts.size(), "\n   ".join(ecarts.slice(0, 6))]]

@@ -91,6 +91,14 @@ func poser(id: String) -> void:
 	atelier.piece_posee(ordre, id)
 
 
+## Où trouver une pièce neuve : « … : prenez-la à l'étagère ou commandez-la. » devient, là où il n'y a pas d'étagère (rue, cour),
+## « … : achetez chez Pièces Auto Express, ou prenez dans le coffre de votre voiture. ».
+func ou_trouver(texte: String) -> String:
+	if atelier.garage_de(ordre).etagere != null:
+		return texte
+	return texte.get_slice(" : ", 0).trim_suffix(".") + " : achetez chez Pièces Auto Express, ou prenez dans le coffre de votre voiture."
+
+
 ## Pont sur lequel est la voiture (ou null) et voiture levée en haut.
 func pont() -> PontElevateur:
 	return atelier.pont_de(voiture)

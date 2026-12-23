@@ -13,6 +13,8 @@ var vitesse_finale := 9.0
 var delai_max := 40.0           ## au-delà, on « téléporte » la voiture au dernier point (sécurité)
 var cap_final := NAN
 var precision := 0.8            ## distance (m) au dernier point à laquelle on freine pour s'arrêter
+var recul := 0.0                ## recule d'abord de tant de mètres (une voiture est garée juste devant)
+var _depart := Vector3.INF
 var _temps := 0.0
 var _fini := false
 var _bloque := 0.0              ## temps passé à pousser sans avancer (obstacle)
@@ -32,6 +34,16 @@ func _physics_process(delta: float) -> void:
 		return
 	_temps += delta
 	var pos := Vector3(voiture.physique.x, 0, voiture.physique.z)
+	if recul > 0.0:
+		if _depart == Vector3.INF:
+			_depart = pos
+		if pos.distance_to(_depart) < recul and _temps < 6.0:
+			voiture.commande_externe = {"gaz": -0.5 if voiture.vitesse_kmh() < 9.0 else 0.0, "volant": 0.0, "frein": false}
+			return
+		if voiture.vitesse_kmh() > 0.8 and _temps < 8.0:
+			voiture.commande_externe = {"gaz": 0.6, "volant": 0.0, "frein": false}
+			return
+		recul = 0.0
 	# on passe au point suivant quand on en est assez près (sauf le dernier)
 	while points.size() > 1 and Vector2(points[0].x - pos.x, points[0].z - pos.z).length() < 4.0:
 		points.remove_at(0)

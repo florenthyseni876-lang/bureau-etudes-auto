@@ -11,6 +11,7 @@ func tests() -> Array:
 		["Jamais de dépannage subi : même en ruine, elle roule, freine et prévient de loin", _test_jamais_subi],
 		["Remise à neuf par soi-même : sept travaux dans la rue, sur ses chandelles", _test_soi_meme],
 		["Vidange dans la rue avec les vrais gestes (E), puis interruption au volant", _test_vidange_rue],
+		["Vue rapprochée (clic droit) sous sa voiture sur chandelles, dans la rue", _test_vue_rue],
 		["Remise à neuf par un garage : prix annoncé, payé, tout à 100 %", _test_garage],
 		["Anciennes sauvegardes : voitures presque neuves, jamais en panne ; travail en cours au chargement", _test_anciennes],
 		["Chaque voiture a son état ; sauvegarde", _test_voitures],
@@ -306,6 +307,60 @@ func _test_vidange_rue() -> Array:
 	Input.action_release("avancer")
 	var roule := jeu.voiture.vitesse_kmh() > 5.0
 	return [ok and vide and entiere and roule, "bac, bouchon et écoulement sur chandelles %s%s ; vidangée %s ; au volant : voiture entière %s, elle roule %s" % [ok, "" if j.is_empty() else " (%s)" % ", ".join(j), vide, entiere, roule]]
+
+
+func _clic(pos: Vector2, bouton: MouseButton) -> void:
+	for appui: bool in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = bouton
+		ev.position = pos
+		ev.global_position = pos
+		ev.pressed = appui
+		get_viewport().push_input(ev, true)
+		await _images(1)
+
+
+## Vrais événements : le joueur vise le bouchon de vidange, clic droit, clic sur le bouchon, 1re ligne du menu, puis il sort.
+func _test_vue_rue() -> Array:
+	var ma := _ma()
+	_ruiner(ma, "huile")
+	ma.ranger("outil", "cric")
+	await _images(3)
+	ma.travailler("vidange")
+	var o := ma.travail()
+	await _images(3)
+	var g := jeu.atelier.gestes_de(o) as GestesVidange
+	var manque := g.ou_trouver("Il vous faut un filtre neuf : prenez-le à l'étagère.")
+	await _lever_a_moi(o)
+	var j: Array[String] = []
+	var cote := Vector3(1, 0, 0)
+	var pret := await _geste(ma._bac, "vidange:%s:bac_prendre" % o.id, 0.0, j, cote, 1.0) and await _geste(g.point("sous_carter"), "vidange:%s:bac_poser" % o.id, 0.0, j, cote, 1.5)
+	await _viser(g.point("vidange"), 1.5, cote)
+	var visee := _nom_cible()
+	await _clic(Vector2(100, 100), MOUSE_BUTTON_RIGHT)
+	var vue := Interface.panneau_actif() as VueAtelier
+	if vue == null:
+		return [false, "le clic droit n'ouvre pas la vue (visé : %s ; %s)" % [visee, ", ".join(j)]]
+	await _images(40)
+	var it: Interactif = null
+	for x: Interactif in jeu.interactions.liste:
+		if x.nom == "vidange:%s:bouchon" % o.id:
+			it = x
+	vue.set_process(false)
+	vue._survol = vue._sous(vue._ecran(it))
+	var survol := vue._survol == it
+	await _clic(vue._ecran(it), MOUSE_BUTTON_LEFT)
+	if vue._menu == null:
+		return [false, "le clic sur le bouchon n'ouvre pas le menu (survol : %s)" % (vue._survol.nom if vue._survol else "rien")]
+	await _images(2)
+	await _clic((vue._menu.find_children("*", "Button", true, false)[0] as Button).get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
+	vue.set_process(true)
+	await _images(400)
+	var coule := float(g.e.vidange) > 0.0
+	vue.quitter()
+	await _images(3)
+	var sorti := not Interface.bloque_le_jeu() and jeu.camera.mode == "pieton"
+	return [pret and survol and coule and sorti and "coffre" in manque and not "étagère" in manque, "visé : %s ; survol exact %s ; l'huile coule %s ; retour à pied %s ; pièce manquante : « %s »" % [visee, survol, coule, sorti, manque]]
 
 
 func _test_garage() -> Array:

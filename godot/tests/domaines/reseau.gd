@@ -636,6 +636,7 @@ func _test_atelier_sauvegarde() -> Array:
 	r.uni = await _a_deux(b)
 	var d := await _vu(b, func(x: Dictionary) -> bool: return x.argent == 777.0 and x.jour == 30 and x.ordres.size() == 1)
 	r.chez_l_hote = not d.is_empty() and d.disque.partie.argent == 777.0 and d.disque.partie.jour == 1 and d.disque.sections.atelier.ordres.is_empty()
+	r.usure_figee = not d.is_empty() and not d.usure_active and not d.depannage_actif
 	# il gagne un peu d'expérience pendant la partie, puis part
 	_s().atelier.xp_ami["freinage"] = 950.0
 	await _vu(b, func(x: Dictionary) -> bool: return x.xp.freinage == 950.0)
@@ -643,6 +644,7 @@ func _test_atelier_sauvegarde() -> Array:
 	d = await _vu(b, func(x: Dictionary) -> bool: return not x.invite)
 	r.retrouvee = not d.is_empty() and d.argent == 777.0 and d.jour == 1 and d.ordres.is_empty() and d.xp.freinage == 950.0 and float(d.xp.get("moteur", 0.0)) == 0.0
 	r.disque = not d.is_empty() and d.disque.partie.argent == 777.0 and d.disque.sections.atelier.xp.freinage == 950.0
+	r.usure_reprend = not d.is_empty() and d.usure_active and d.depannage_actif
 	# coupure nette au milieu : le disque a toujours sa partie
 	r.revient = await _a_deux(b)
 	await _vu(b, func(x: Dictionary) -> bool: return x.jour == 30)

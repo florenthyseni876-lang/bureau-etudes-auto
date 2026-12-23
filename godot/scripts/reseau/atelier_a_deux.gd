@@ -549,7 +549,7 @@ func _mettre_de_cote() -> void:
 	a.essai.set_physics_process(false)          # c'est l'hôte qui suit notre essai sur route
 	jeu.interactions.detour = _detour
 	for n in _carriere():
-		n.set_process(false)                    # salariés, noir, rendez-vous : c'est la carrière de l'hôte qui vit
+		n.set_process(false)                    # salariés, noir, rendez-vous, usure, dépannages : c'est la carrière de l'hôte qui vit
 
 
 func _carriere() -> Array[Node]:
@@ -559,6 +559,8 @@ func _carriere() -> Array[Node]:
 	for m in jeu.modules:
 		if m.name == "ModuleCarriere":
 			l.append(m)
+	for nom in ["MaVoiture", "Depannage"]:      # usure de notre voiture, automobilistes en panne
+		l.append(jeu.get_node(nom))
 	return l
 
 
