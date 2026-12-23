@@ -1,0 +1,67 @@
+class_name PremierClient
+extends RefCounted
+## Objectif du premier client (js/42 firstJobStep) : il suit l'avancement du travail, du comptoir au comptoir.
+## Les étapes sont celles du jeu en 3D : accueillir, prendre les pièces (ou les commander), monter la voiture sur le pont,
+## réparer, tout refermer et ramener la voiture dans la cour, rendre.
+
+
+## {titre, aide, zone} de l'étape en cours.
+static func etape(a: Atelier) -> Dictionary:
+	var o := _voiture(a)
+	var e := Reglages.nom_touche("interagir")
+	var zone := str(o.get("zone", a.zone_travail()))
+	if o.is_empty():
+		return _but("Attendez votre premier client", "Les clients arrivent au garage entre 8 h et 19 h. En attendant : %s pour la carte, %s pour le guide." % [
+			Reglages.nom_touche("carte"), Reglages.nom_touche("guide")], zone)
+	match str(o.etat):
+		"arrivee":
+			return _but("Votre premier client arrive", "%s se gare dans la cour : allez au comptoir d'accueil." % o.client, zone)
+		"accueil":
+			return _but("Accueillez votre premier client", "%s attend au comptoir : visez-le, appuyez sur %s, lisez la demande, puis acceptez le travail." % [o.client, e], zone)
+	if _travail_fait(a, o):
+		if a.pret_a_rendre(o) == "":
+			return _but("Rendez la voiture au client", "Visez le comptoir, appuyez sur %s, puis « Rendre la voiture »." % e, zone)
+		return _but("Refermez tout et ramenez la voiture dans la cour", a.manque(o), zone)
+	# pièces de cette voiture seulement : besoins() compte celles de tout le garage
+	var b := a.besoins(zone)
+	var utiles := func(id: String) -> bool: return (o.ordre as Array).has(id) and not o.done.has(id)
+	var rupture: Array = (b[1] as Array).filter(utiles)
+	var prendre: Array = (b[0] as Array).filter(utiles)
+	var a_commander := rupture.filter(func(id: String) -> bool: return a.stock.en_commande(zone, id) <= 0)
+	if not a_commander.is_empty():
+		return _but("Pièce en rupture : commandez-la", "Il manque : %s. Ordinateur du bureau, %s : livraison demain à 9 h. En attendant, avancez le démontage." % [_noms(o, a_commander), e], zone)
+	if not prendre.is_empty():
+		return _but("Prenez les pièces neuves à l'étagère", "Il vous faut : %s. Étagère de l'atelier, %s, puis « Prendre les pièces des ordres en cours »." % [_noms(o, prendre), e], zone)
+	var v := a.voiture_de(o)
+	if v and a.pont_de(v) == null:
+		return _but("Montez la voiture sur le pont", "%s pour prendre le volant de la voiture du client ; arrêtez-la sur le marquage jaune, puis descendez." % Reglages.nom_touche("voiture"), zone)
+	if (o.ordre as Array).is_empty():
+		return _but("Trouvez la panne", "Le client dit : « %s ». Inspectez les pièces de la voiture, puis changez celle qui est en cause." % a.demande(o), zone)
+	var attente := " En attente de livraison : %s." % _noms(o, rupture) if not rupture.is_empty() else ""
+	return _but("Réparez la voiture", "Suivez l'étape ▶ de la fiche de travail. %s : guide · %s : travail automatique.%s" % [
+		Reglages.nom_touche("guide"), Reglages.nom_touche("travail_auto"), attente], zone)
+
+
+static func _but(titre: String, aide: String, zone: String) -> Dictionary:
+	return {"titre": titre, "aide": aide, "zone": zone}
+
+
+## La voiture la plus avancée : celle qu'on répare avant celle qui attend au comptoir ou qui arrive.
+static func _voiture(a: Atelier) -> Dictionary:
+	for etat: String in ["travail", "accueil", "arrivee"]:
+		for o: Dictionary in a.ordres:
+			if o.get("etat", "") == etat and not o.has("noir") and not o.has("staff"):
+				return o
+	return {}
+
+
+static func _travail_fait(a: Atelier, o: Dictionary) -> bool:
+	if o.get("symp") is Dictionary and not o.done.has(o.symp.c):
+		return false
+	if not (o.ordre as Array).all(func(id: String) -> bool: return o.done.has(id) or o.parts[id].has("na")):
+		return false
+	return a.familles_de(o).all(func(g: GestesTravail) -> bool: return g.manque() == "")
+
+
+static func _noms(o: Dictionary, ids: Array) -> String:
+	return ", ".join(ids.map(func(id: String) -> String: return PiecesAuto.nom(str(o.mdl), id).to_lower()))

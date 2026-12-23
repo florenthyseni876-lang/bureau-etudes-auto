@@ -14,6 +14,8 @@ static func actif(car: Carriere) -> bool:
 
 
 static func regler(car: Carriere, oui: bool) -> void:
+	if not oui:
+		regler_gestes(car, true)
 	car.c.admin = oui
 	appliquer(car)
 	Interface.notifier("Mode administrateur activé : argent illimité et tous les niveaux au maximum." if oui else "Mode administrateur désactivé (l'argent et les niveaux acquis restent).", "bien" if oui else "info")
@@ -24,6 +26,8 @@ static func appliquer(car: Carriere) -> void:
 	if not actif(car):
 		return
 	var a := car.jeu.atelier
+	if car.c.get("admin_menus", false):
+		a.gestes_detailles = false
 	if Partie.argent < ARGENT * 0.5:
 		Partie.argent = ARGENT
 		Partie.argent_change.emit(Partie.argent)
@@ -71,6 +75,26 @@ static func pieces(car: Carriere) -> String:
 			n += 1
 	Interface.notifier("%d pièce(s) neuve(s) ajoutée(s)." % n if n > 0 else "Rien à ajouter.", "info")
 	return ""
+
+
+## Gestes réels, ou tout par les boutons du panneau de la voiture (réglage gardé avec la partie) ; vaut pour les voitures suivantes.
+static func regler_gestes(car: Carriere, reels: bool) -> void:
+	if car.c.get("admin_menus", false) != (not reels):
+		car.c.admin_menus = not reels
+		car.jeu.atelier.gestes_detailles = reels
+
+
+## Finit la voiture en cours, pièces comprises, sans la rendre ni diviser l'expérience (js/54 finish).
+static func finir(car: Carriere) -> String:
+	var o := voiture(car)
+	if o.is_empty():
+		return "Aucune voiture en cours."
+	var auto: bool = o.has("auto")
+	pieces(car)
+	var r := car.jeu.atelier.travail_auto(o)
+	if not auto:
+		o.erase("auto")
+	return r
 
 
 static func aller(car: Carriere, zone: String) -> void:
@@ -121,11 +145,22 @@ static func ouvrir(car: Carriere, onglet := 0) -> Panneau:
 		var v := voiture(car)
 		PanneauxPatron._carte_boutons(p, o, "Voiture en cours", "%s : %s" % [a.nom_voiture(v), a.demande(v)] if not v.is_empty() else "Aucune.", [], [
 			["Pièces neuves de l'ordre", func() -> void: faire.call(pieces(car)), not v.is_empty()],
-			["Finir le travail", func() -> void: faire.call(a.travail_auto(v)), not v.is_empty()],
+			["Finir le travail", func() -> void: faire.call(finir(car)), not v.is_empty()],
+			["Outils", func() -> void:
+				p.fermer()
+				PanneauxAtelier.etabli(a, a.zone_travail()).montrer_onglet("Outils")],
 			["Renvoyer les voitures", func() -> void:
 				for x: Dictionary in a.ordres.duplicate():
 					if x.get("etat", "") != "depart" and not x.has("staff"):
 						a._faire_partir(x)
+				faire.call("")]])
+		var menus: bool = car.c.get("admin_menus", false)
+		PanneauxPatron._carte_boutons(p, o, "Gestes", "Pour les prochaines voitures.", [], [
+			[("" if menus else "● ") + "Gestes réels", func() -> void:
+				regler_gestes(car, true)
+				faire.call("")],
+			[("● " if menus else "") + "Tout par les boutons", func() -> void:
+				regler_gestes(car, false)
 				faire.call("")]])
 		o = p.onglet("Travaux")
 		PanneauxPatron._carte_boutons(p, o, "Faire venir une voiture", "", [], Catalogues.modeles_travaux().map(func(t: Array) -> Array:
