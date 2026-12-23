@@ -352,11 +352,13 @@ func _test_marque() -> Array:
 	var passe := float(e.G.qt) != qt
 	# sauvegarde en JSON puis relecture
 	var d: Dictionary = JSON.parse_string(JSON.stringify(car.ecrire(), "", false, true))
-	var cache := not jeu.hud.visible
+	var cache: bool = not jeu.hud.visible and jeu.get_tree().paused
+	if not _p().appuyer("Retour en ville"):   # après un passage par la conception, le journal et les courses
+		err.append("bouton Retour en ville")
+	await _images(3)
+	if not cache or not jeu.hud.visible or jeu.get_tree().paused or Interface.bloque_le_jeu():
+		err.append("ville : cachée %s, revenue %s, pause %s" % [cache, jeu.hud.visible, jeu.get_tree().paused])
 	Interface.fermer_tout()
-	await _images(2)
-	if not cache or not jeu.hud.visible:
-		err.append("affichage de la ville : caché %s, revenu %s" % [cache, jeu.hud.visible])
 	qt = float(e.G.qt)
 	await _images(20)
 	if not passe or float(e.G.qt) != qt:
@@ -438,4 +440,6 @@ func _test_vingt_ans() -> Array:
 		err.append("deux ans plus tard : %s" % d)
 	Interface.fermer_tout()
 	car.clore_marque()
+	if jeu.get_tree().paused:
+		err.append("ville encore en pause")
 	return [err.is_empty(), "20 ans, %d modèles, caisse %s, %d actualités ; fichier %d Ko, chargement %.0f ms ; erreurs : %s" % [(avant.models as Array).size(), EntrepriseBE.montant(avant.cash, 1970), (avant.news as Array).size(), octets / 1024, ms, " | ".join(err).left(600) if not err.is_empty() else "aucune"]]
