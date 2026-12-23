@@ -403,6 +403,9 @@ joueur est arrêté. L'événement `police:avis` donne l'avis (`montant`, `point
   `Sauvegarde.lire_fichier(chemin)`.
 - `MenuPrincipal` : ouvert au lancement (pas dans les tests ; `-- --sans-menu` pour l'éviter), jeu en pause dessous.
 - Manette : `Reglages.nom_touche(action)` donne le bouton quand le joueur se sert de la manette ; `nom_clavier`, `nom_bouton`.
+  Axe : `Reglages.axe(JOY_AXIS_…)`, jamais la manette 0 seule. A et B sont reliés aux fenêtres dans `appliquer_touches` (Godot ne le fait pas).
+  Une touche du jeu qui ouvre une fenêtre teste `Interface.touches_libres()` : sinon B ferme et rouvre dans la même image.
+  La croix ne ferme jamais une fenêtre (`Panneau._input`). Nouvel écran : l'ajouter à `tests/domaines/manette.gd`, `_test_parcours`.
 
 ### Quitter le jeu
 

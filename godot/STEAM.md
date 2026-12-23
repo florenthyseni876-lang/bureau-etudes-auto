@@ -1,13 +1,47 @@
 # Préparer la sortie sur Steam
 
-État : tout ce qui se fait sans compte Steamworks est dans le jeu. Ce document dit ce qui reste et les valeurs à recopier.
+État : le code qui se fait sans compte Steamworks est dans le jeu. Ce document dit ce qui reste, qui doit le faire, et les valeurs à recopier.
 
-## À décider avant
+## Reste à faire : par le joueur
 
-- **Nom du studio**, pour les crédits (`scripts/plateforme/panneaux_plateforme.gd`) et la page du magasin.
-- **Vraies marques** : le jeu cite des constructeurs et des modèles réels, et des enseignes de concessions portent leur nom. Pour
-  un jeu vendu, faire vérifier ce point, ou passer à des noms inventés. Liste complète et façon de tout remplacer par un seul fichier : `MARQUES.md`.
-- **Usage d'IA** : Steam demande de le déclarer dans le questionnaire de contenu.
+Personne d'autre ne peut le faire : ces étapes demandent une identité, un paiement ou une décision.
+
+**À décider** (bloque le reste)
+
+- [ ] **Nom du studio**, pour les crédits (`scripts/plateforme/panneaux_plateforme.gd`) et la page du magasin.
+- [ ] **Nom du jeu** définitif : le projet s'appelle encore « Bureau d'Études Auto — Carrière de mécanicien (prototype) ».
+- [ ] **Vraies marques** : le jeu cite des constructeurs et des modèles réels, et des enseignes de concessions portent leur nom. Pour un
+      jeu vendu, faire vérifier ce point, ou passer à des noms inventés. Liste complète et façon de tout remplacer par un seul fichier : `MARQUES.md`.
+- [ ] **Prix**, langue (français seulement aujourd'hui), date ; sortie complète ou accès anticipé.
+
+**Compte Steamworks** (chiffres lus dans la documentation de Steam en décembre 2026, à revérifier au moment de s'inscrire)
+
+- [ ] S'inscrire comme éditeur : identité, banque, impôts. Steam annonce 15 à 30 jours pour les papiers et la vérification.
+- [ ] Payer les frais du jeu : 100 dollars, non remboursables, récupérables après 1 000 dollars de ventes. On reçoit l'identifiant d'application.
+- [ ] Prévoir les délais : au moins 21 jours entre ce paiement et la sortie (30 jours dans une version plus ancienne de la page), et une
+      page « bientôt disponible » publique au moins deux semaines avant. Steam contrôle aussi la page et le jeu avant de les accepter.
+- [ ] Remplir le questionnaire de contenu : âge conseillé (travail au noir, poursuites de police), **usage d'IA** à déclarer.
+
+**Essais que seuls de vrais appareils permettent**
+
+- [ ] Un ordinateur Windows ordinaire : fluidité, son, pare-feu au premier « Jouer à deux ».
+- [ ] Deux ordinateurs, puis deux connexions Internet, pour le jeu à deux.
+- [ ] Un vrai Steam Deck : lisibilité, fluidité, autonomie, clavier à l'écran (Steam + X) pour le prénom, les messages et l'adresse.
+
+## Reste à faire : par nous
+
+**Sans attendre le compte**
+
+- [ ] Icône du jeu et numéro de version : aucun des deux n'existe encore dans le projet ni dans les exports.
+- [ ] Appliquer les noms choisis (studio, jeu, marques) ; retirer « Prototype » du nom et de la description des exports.
+- [ ] Images du magasin : 920 × 430, 462 × 174, 1232 × 706, 748 × 896 ; bibliothèque : 600 × 900, 3840 × 1240, logo de 1280 de large, 920 × 430 ;
+      icônes 256 × 256 et 184 × 184. Le nom du jeu doit y être lisible.
+- [ ] Captures d'au moins 1920 × 1080 (celles du dossier `captures/` sont trop petites), bande-annonce, texte de la page.
+- [ ] Configuration minimale et conseillée : à mesurer sur de vraies machines, nos mesures viennent d'un rendu logiciel.
+- [ ] Images des succès (une débloquée, une verrouillée par succès).
+
+**Avec l'identifiant d'application** : les trois sections suivantes (GodotSteam, jeu à deux, sauvegardes en ligne), puis un envoi d'essai sur
+une branche privée, installé et lancé par Steam sur Windows et sur Steam Deck.
 
 ## Quand l'identifiant d'application existe
 
@@ -50,7 +84,11 @@ Une partie venue d'une version plus récente du jeu n'est ni chargée ni écras�
 ## Steam Deck
 
 Au premier lancement sur Steam Deck (variable `SteamDeck=1`) : plein écran, qualité Moyenne, interface agrandie de 10 %, boutons de
-la manette affichés. Menus et carnet vérifiés à 1280 × 800. Pas encore essayé sur un vrai Steam Deck.
+la manette affichés. Vérifiés à 1280 × 800, à la manette seule (tests « manette » et « plateforme ») : menus, carnet, concessions, carte,
+personnalisation, achat à deux. Pas encore essayé sur un vrai Steam Deck.
+
+Demandent un clavier (sur Steam Deck : Steam + X) : le prénom, un message libre (des phrases toutes prêtes existent), l'adresse et le code
+d'une partie en réseau local. L'invitation par Steam n'en demande pas.
 
 ## Succès
 
@@ -78,3 +116,11 @@ Les identifiants sont définitifs : les recopier tels quels dans Steamworks (« 
 | `QUATRE_COINS` | Aux quatre coins | Visiter Les Pins, Port-Neuf, Valcombe et la Montagne. | 4 |
 | `CONTROLE` | Vos papiers, s'il vous plaît | Se ranger et coopérer à un contrôle de police. | — |
 | `PERMIS_BLANC` | Conduite exemplaire | Tenir 30 jours avec les douze points du permis. | — |
+
+## Sources
+
+[Inscription](https://partner.steamgames.com/doc/gettingstarted/onboarding) ·
+[Frais](https://partner.steamgames.com/doc/gettingstarted/appfee) ·
+[Programme](https://partner.steamgames.com/steamdirect) ·
+[Images du magasin](https://partner.steamgames.com/doc/store/assets/standard) ·
+[Images de la bibliothèque](https://partner.steamgames.com/doc/store/assets/libraryassets)
