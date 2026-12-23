@@ -98,7 +98,7 @@ func pont() -> PontElevateur:
 
 func leve() -> bool:
 	var p := pont()
-	return p != null and p.voiture == voiture and p.hauteur > PontElevateur.HAUT - 0.05
+	return p != null and p.voiture == voiture and p.hauteur > float(p.get_meta("haut", PontElevateur.HAUT)) - 0.05   # chandelles : moins haut
 
 
 func pont_bas() -> bool:
