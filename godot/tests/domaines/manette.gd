@@ -105,7 +105,10 @@ func _test_parcours() -> Array:
 		var p: Panneau = ecrans[nom].call()
 		await _images(6)
 		for i in maxi(1, p.nombre_onglets()):
-			if i > 0:
+			if p is EcranConception:
+				p.choisir_onglet(i)           # LB / RB ne font pas le tour : seulement les étapes atteintes
+				await _images(3)
+			elif i > 0:
 				await _presser(JOY_BUTTON_RIGHT_SHOULDER)
 				await _images(3)
 			vus += 1
@@ -141,6 +144,8 @@ func _test_carte() -> Array:
 	# viser un lieu et y aller
 	c.grande.centre = Monde.zone("tune1").porte + Vector2(2, 1)
 	r.vise = c.grande.lieu_vise() == "tune1"
+	var plan := FileAccess.get_file_as_string("res://scripts/carte/plan_carte.gd")
+	r.mire = plan.get_slice("func _draw()", 1).get_slice("\nfunc ", 0).contains("_mire()")
 	await _presser(JOY_BUTTON_A)
 	r.repere = c.cible is String and c.cible == "tune1"
 	c.definir_repere(null)

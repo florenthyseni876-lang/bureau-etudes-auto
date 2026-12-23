@@ -108,11 +108,18 @@ static func fondation(car: Carriere) -> Panneau:
 			b.set_pressed_no_signal(choix[k] == x[0])
 			b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			c.add_child(b)
-	titre_.call("Nom de l'entreprise")
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 14)
+	c.add_child(h)
+	var nl := Label.new()
+	nl.text = "Nom de l'entreprise"
+	nl.add_theme_font_size_override("font_size", 19)
+	h.add_child(nl)
 	var nom := LineEdit.new()
 	nom.max_length = 32
 	nom.placeholder_text = "Automobiles Nouvelles"
-	c.add_child(nom)
+	nom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(nom)
 	titre_.call("Année de fondation")
 	var departs: Dictionary = table("START")
 	rangee.call("y", departs.keys().map(func(y: String) -> Array: return [int(y), "%s · %s. %s" % [y, departs[y].n, departs[y].d]]))

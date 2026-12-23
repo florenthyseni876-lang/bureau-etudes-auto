@@ -79,7 +79,7 @@ func _cote() -> void:
 	_vue3d = Vue3dBE.new()
 	_vue3d.custom_minimum_size = Vector2(380, 240)
 	d.add_child(_vue3d)
-	_vue_moteur = VueMoteurBE.new(150.0, false)
+	_vue_moteur = VueMoteurBE.new(100.0, false)      # au moins ; elle prend la place libre (1280 × 800 : tout juste)
 	_vue_moteur.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	d.add_child(_vue_moteur)
 	_courbes = GrapheBE.courbes([], "tr/min", 118.0)
