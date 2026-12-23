@@ -8,6 +8,7 @@ func tests() -> Array:
 		["Modèle véhicule : masses, aérodynamique, départ arrêté, vitesse, freins, tenue, consommation, coûts, contrôles = web", _test_vehicules],
 		["Entreprise : 7 parties complètes, trimestre par trimestre (marché, presse, rivaux, marketing, courses) = web", _test_entreprise],
 		["Marque jouée dans le jeu : fondation dans l'usine, conception en sept étapes, lancement, ventes, course, sauvegarde", _test_marque],
+		["Vingt ans d'entreprise, retour en ville sans perte, sauvegarde et chargement par le fichier de partie", _test_vingt_ans],
 	]
 
 
@@ -267,6 +268,7 @@ func _test_marque() -> Array:
 		return [false, "bouton de fondation absent ou grisé : %s" % str(car.conditions_fondation(0.0))]
 	await _images(1)
 	var e := car.marque
+	e.graine = 42
 	if e.G.is_empty() or Partie.argent != 0.0 or absf(float(e.G.cash) - reste - inv) > 1.0 or car.c.emp != "fondateur" or car.immo.a("usine1") or e.G.co != "Automobiles Vallon":
 		err.append("fondation : caisse %s (attendu %s), argent %s, emploi %s" % [e.G.get("cash"), reste + inv, Partie.argent, car.c.emp])
 	_p().appuyer("Commencer")
@@ -311,9 +313,8 @@ func _test_marque() -> Array:
 		return [false, "retour au quartier général"]
 	# deux ans de temps qui passe : le journal, les décisions et les courses s'enchaînent en fenêtres
 	var vues := {}
-	e.graine = 42
-	for i in 60:
-		if (e.G.hist as Array).size() >= 3 or e.G.over:
+	for i in 80:
+		if ((e.G.hist as Array).size() >= 3 and _p() is EcranMarque) or e.G.over:
 			break
 		var a := _p()
 		if a is EcranMarque:
@@ -351,7 +352,11 @@ func _test_marque() -> Array:
 	var passe := float(e.G.qt) != qt
 	# sauvegarde en JSON puis relecture
 	var d: Dictionary = JSON.parse_string(JSON.stringify(car.ecrire(), "", false, true))
+	var cache := not jeu.hud.visible
 	Interface.fermer_tout()
+	await _images(2)
+	if not cache or not jeu.hud.visible:
+		err.append("affichage de la ville : caché %s, revenu %s" % [cache, jeu.hud.visible])
 	qt = float(e.G.qt)
 	await _images(20)
 	if not passe or float(e.G.qt) != qt:
@@ -366,3 +371,71 @@ func _test_marque() -> Array:
 	Interface.fermer_tout()
 	Partie.temps_fige = false
 	return [err.is_empty() and relu and siege, "%s, %s ch, %s vendues en 3 ans, caisse %s ; fenêtres %s ; relue %s, siège %s ; erreurs : %s" % [m.name, OutilsBE.nombre(m.met.P), OutilsBE.nombre(m.sold), e.argent(e.G.cash), vues.keys(), relu, siege, " | ".join(err) if not err.is_empty() else "aucune"]]
+
+
+func _test_vingt_ans() -> Array:
+	var car: Carriere = jeu.get_meta("carriere")
+	var err: Array[String] = []
+	Interface.fermer_tout()
+	Partie.temps_fige = false
+	Partie.jour = 12
+	Partie.minute = 640.0
+	Partie.argent = 4321.0
+	car.clore_marque()
+	var e := car.marque
+	e.fonder({"co": "Marque du siècle", "y": 1950, "cash": 9e7, "debt": 0.0, "fac": 2, "rep": 45.0})
+	car.c.emp = "fondateur"
+	car.c.founded = "Marque du siècle"
+	car.c.foundedIn = {"id": "", "usine": "le terrain industriel", "fac": 2, "apport": 0.0, "investisseurs": 9e7}
+	e.graine = 33
+	# le siège s'ouvre, le temps de la ville s'arrête ; vingt ans passent, puis on rentre
+	var ecran := EcranMarque.ouvrir(car)
+	e.G.spd = 0.0
+	await _images(1)
+	var ville := [Partie.jour, Partie.minute, Partie.argent, jeu.mode]
+	var place: Vector3 = jeu.voiture.global_position
+	for i in 80:
+		_jouer(e, i)
+		e.trimestre()
+		(e.G.comp.show as Array).clear()
+		e.G.pendingNews = []
+		if e.G.over:
+			break
+	if e.G.over or int(e.G.y) != 1970 or (e.G.hist as Array).size() != 20:
+		err.append("année %s, faillite %s" % [e.G.y, e.G.over])
+	if not MarketingBE.decision(e).is_empty():
+		MarketingBE.decider(e, 0)
+	ecran.actualiser()
+	await _images(30)
+	if [Partie.jour, Partie.minute, Partie.argent, jeu.mode] != ville or not place.is_equal_approx(jeu.voiture.global_position):
+		err.append("la ville a bougé pendant ce temps : %s → %s" % [ville, [Partie.jour, Partie.minute, Partie.argent, jeu.mode]])
+	ecran.appuyer("Retour en ville")
+	await _images(3)
+	if Interface.bloque_le_jeu() or jeu.get_tree().paused or not jeu.hud.visible or Partie.argent != 4321.0:
+		err.append("retour en ville : panneau %s, pause %s" % [Interface.bloque_le_jeu(), jeu.get_tree().paused])
+	# vrai fichier de partie, puis une partie neuve, puis chargement
+	var fichier := "user://test_marque.json"
+	var avant: Dictionary = car.marque.ecrire()
+	var ecrit := Sauvegarde.sauvegarder(fichier)
+	var octets := FileAccess.get_file_as_bytes(fichier).size()
+	car.clore_marque()
+	var t0 := Time.get_ticks_usec()
+	var lu := Sauvegarde.charger(fichier)
+	var ms := (Time.get_ticks_usec() - t0) / 1000.0
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(fichier))
+	var d := _etat_different(car.marque.ecrire(), avant) if lu else "chargement refusé"
+	if not ecrit or d != "":
+		err.append("après chargement : %s" % d)
+	# la partie relue continue exactement comme l'autre
+	var g := car.marque
+	g.graine = 77
+	e.graine = 77
+	for i in 8:
+		g.trimestre()
+		e.trimestre()
+	d = _etat_different(g.ecrire(), e.ecrire())
+	if d != "":
+		err.append("deux ans plus tard : %s" % d)
+	Interface.fermer_tout()
+	car.clore_marque()
+	return [err.is_empty(), "20 ans, %d modèles, caisse %s, %d actualités ; fichier %d Ko, chargement %.0f ms ; erreurs : %s" % [(avant.models as Array).size(), EntrepriseBE.montant(avant.cash, 1970), (avant.news as Array).size(), octets / 1024, ms, " | ".join(err).left(600) if not err.is_empty() else "aucune"]]

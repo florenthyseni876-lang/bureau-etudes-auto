@@ -27,6 +27,19 @@ func _preparer(p_car: Carriere, p_titre: String, l_pages: Array) -> void:
 	_onglets.tab_changed.connect(func(i: int) -> void: remplir(i))
 
 
+## L'écran couvre la ville : heure, argent, plan et compteur sont cachés derrière lui.
+func _a_l_ouverture() -> void:
+	super()
+	if car:
+		car.jeu.hud.visible = false
+
+
+func _exit_tree() -> void:
+	super()
+	if car and is_instance_valid(car.jeu) and is_instance_valid(car.jeu.hud) and not Interface.panneau_actif() is EcranBE:
+		car.jeu.hud.visible = true
+
+
 ## (Re)construit une page.
 func remplir(i: int) -> void:
 	if i < 0 or i >= pages.size():

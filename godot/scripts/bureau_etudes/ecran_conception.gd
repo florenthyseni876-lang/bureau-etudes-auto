@@ -11,6 +11,7 @@ var _en_maj := false
 var _attente := -1.0
 var _voiture: DessinVoitureBE
 var _courbes: GrapheBE
+var _vue3d: Vue3dBE
 var _cles: Label
 var _avis: Label
 var _precedent: Button
@@ -61,6 +62,9 @@ func _cote() -> void:
 	_voiture = DessinVoitureBE.new()
 	_voiture.custom_minimum_size = Vector2(380, 190)
 	d.add_child(_voiture)
+	_vue3d = Vue3dBE.new()
+	_vue3d.custom_minimum_size = Vector2(380, 240)
+	d.add_child(_vue3d)
 	_courbes = GrapheBE.courbes([], "tr/min", 210.0)
 	d.add_child(_courbes)
 	_cles = Label.new()
@@ -91,6 +95,7 @@ func choisir_onglet(i: int) -> void:
 func _valider() -> void:
 	var i := onglet_courant()
 	if i >= pages.size() - 1:
+		_lancer()
 		return
 	var p := ConceptionBE.problemes(e, _id())
 	if not (p.bloque as Array).is_empty():
@@ -150,8 +155,11 @@ func _etat() -> void:
 	_lbl_sous_titre.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl_sous_titre.visible = true
 	_courbes.visible = id == "moteur"
-	_voiture.visible = id != "moteur"
-	_voiture.moteur_visible = id == "carrosserie" or id == "transmission"
+	_voiture.visible = id == "transmission"      # profil avec le moteur et sa place ; ailleurs, la voiture en 3D
+	_voiture.moteur_visible = true
+	_vue3d.visible = id != "moteur" and id != "transmission"
+	if _vue3d.visible:
+		_vue3d.montrer(e.S)
 	_voiture.montrer(e.S, E, C)
 	if id == "moteur":
 		_courbes.montrer_courbes([{"nom": "Couple", "unite": "Nm", "couleur": Color(0.45, 0.78, 1.0), "points": E.courbe.map(func(x: Dictionary) -> Array: return [x.rpm, maxf(0.0, x.tq)])},
@@ -174,9 +182,18 @@ func _etat() -> void:
 	_avis.add_theme_color_override("font_color", ROUGE if not bl.is_empty() else (ORANGE if not at.is_empty() else VERT))
 	var i := onglet_courant()
 	_precedent.disabled = i == 0
-	_suivant.visible = i < pages.size() - 1
+	if id == "vente":
+		_suivant.text = "Lancer le développement"
+		_suivant.disabled = not _lancable()
+		return
 	_suivant.disabled = not bl.is_empty()
 	_suivant.text = "Valider quand même →" if not at.is_empty() and bl.is_empty() and _accepte != id else "Valider : %s →" % str(OutilsBE.table("STEPS")[i][1]).to_lower()
+
+
+## La voiture peut-elle être lancée : moteur logé, homologuée, étude payable ?
+func _lancable() -> bool:
+	var met := e.mesurer(e.moteur, e.vehicule)
+	return bool(met.fit) and EntrepriseBE.interdiction(met, float(e.G.y), true).is_empty() and e.peut_payer(e.cout_etude(met, e.date())) and not e.G.over
 
 
 # ═══════════ Réglages d'une étape ═══════════
@@ -504,7 +521,7 @@ func _vente(o: Container) -> void:
 		pb.append("Trésorerie insuffisante : l'étude et l'outillage coûtent %s." % e.argent(dc))
 	for x: String in pb:
 		note(o, "• " + x, ORANGE)
-	carte_boutons(o, "Lancer le développement", "Étude et outillage : %s · sortie dans %d trimestres." % [e.argent(dc), EntrepriseBE.duree_etude(y)], [], [["Lancer le développement", _lancer, bool(met.fit) and ban.is_empty() and e.peut_payer(dc) and not e.G.over]], VERT)
+	note(o, "Étude et outillage : %s · sortie dans %d trimestres." % [e.argent(dc), EntrepriseBE.duree_etude(y)], Color.WHITE)
 
 
 func _lancer() -> void:

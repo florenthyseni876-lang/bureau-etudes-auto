@@ -272,8 +272,19 @@ func _palette(m: Meubles, x: float, z: float, h: float, couleur: int) -> void:
 	_choc(Vector3(x, 0.8, z), Vector3(1.3, 1.6, 1.3))
 
 
+func _libelle_bureau() -> String:
+	return "Quartier général de %s" % carriere.marque.G.co if carriere.siege(dedans) else "Bureau d'études : nom de la marque, capacité"
+
+
 func _finie(x: float, z: float, cap: float, i: int) -> void:
-	var c := _caisse(_racine, MODELES[i % MODELES.size()], COULEURS[(i + 2) % COULEURS.size()])
+	# siège de la marque : ses propres modèles en vente attendent au quai
+	var gamme := carriere.marque.en_vente() if carriere.siege(dedans) else []
+	var c: Node3D
+	if gamme.is_empty():
+		c = _caisse(_racine, MODELES[i % MODELES.size()], COULEURS[(i + 2) % COULEURS.size()])
+	else:
+		c = Voiture3dBE.creer((gamme[-1 - i % gamme.size()] as Dictionary).snap)
+		_racine.add_child(c)
 	c.position = Vector3(x, 0, z)
 	c.rotation.y = cap
 	c.visible = true
@@ -348,7 +359,7 @@ func _marchand(m: Meubles, hw: float, hd: float, h: float) -> void:
 	_table_plans(m, bx, bz)
 	_panonceau("BUREAU D'ÉTUDES", Vector3(bx, h - 2.2, -hd + 0.36), 4.2, 0x2a5db0)
 	var id := dedans
-	_ajouter("bureau", _point(bx, 1.0, bz), "Bureau d'études : nom de la marque, capacité", func() -> void: PanneauxImmo.bureau_etudes(carriere, id), 0.9)
+	_ajouter("bureau", _point(bx, 1.0, bz), _libelle_bureau(), func() -> void: PanneauxImmo.bureau_etudes(carriere, id), 0.9)
 	_ajouter("quai", _point(hw - 1.0, 1.4, 1.5), "Quai d'expédition", func() -> void: PanneauxImmo.expedition(id), 1.0)
 
 
@@ -439,7 +450,7 @@ func _vallon(m: Meubles, v: Meubles, hw: float, hd: float, h: float) -> void:
 	m.repere(0, 0, 0)
 	_table_plans(m, ex - 1.5, ez + 0.8)
 	_panonceau("BUREAU D'ÉTUDES", Vector3(ex, 3.6, ez + 4.55), 6.0, 0x2a5db0)
-	_ajouter("bureau", _point(ex - 1.5, 1.0, ez + 0.8), "Bureau d'études : nom de la marque, capacité", func() -> void: PanneauxImmo.bureau_etudes(carriere, id), 0.9)
+	_ajouter("bureau", _point(ex - 1.5, 1.0, ez + 0.8), _libelle_bureau(), func() -> void: PanneauxImmo.bureau_etudes(carriere, id), 0.9)
 	# quai d'expédition : portes, remorque, palettes, voitures finies, chariot
 	for k in 3:
 		_porte_quai(m, hw, 3.0 + k * 6.5, 4.2, 4.2)
