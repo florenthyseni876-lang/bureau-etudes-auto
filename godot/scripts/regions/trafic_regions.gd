@@ -33,6 +33,7 @@ const LOIN := 330.0             ## au-delà, la voiture est retirée
 const MODELES: Array[String] = ["clio4", "p308", "golf7", "p3008", "bmw320d", "passat8sw"]
 const FREIN := 3.2              ## freinage confortable (m/s²)
 const ACCEL := 2.2
+const PATIENCE := 12.0          ## attente à l'entrée d'un giratoire avant qu'on nous laisse passer (s)
 const PART_LOURDS := 0.22       ## des véhicules qui apparaissent sur l'autoroute
 const CADENCE_FILE := 0.05      ## changement de file : mètres de côté par mètre parcouru
 
@@ -432,7 +433,7 @@ func poser(voie: int, s: float, v: float = -1.0, gab: int = -1) -> Dictionary:
 		var q := _au(voie, s)
 		c.merge({"on": true, "voie": voie, "s": s, "modele": g, "gab": gab if gab >= 0 else _modeles.find(g), "queue": float(g.get("queue", 0.0)), "change": _temps - 2.0, "L": g.L, "W": g.W, "allure": _rng.randf_range(0.82, 0.98),
 			"couleur": Color(Circulation.COULEURS_VOITURES[_rng.randi() % Circulation.COULEURS_VOITURES.size()]).srgb_to_linear(), "x": q[0].x, "z": q[0].y,
-			"ry": atan2(q[1].x, q[1].y), "cible": 0.0, "roule": 0.0, "bloque": 0.0, "immobile": 0.0, "force": 0.0, "attente": 0.0, "frein": false, "suite": -1, "engage": false, "obstacle": INF, "decal": 0.0}, true)
+			"ry": atan2(q[1].x, q[1].y), "cible": 0.0, "roule": 0.0, "bloque": 0.0, "immobile": 0.0, "force": 0.0, "attente": 0.0, "frein": false, "suite": -1, "engage": false, "obstacle": INF, "decal": 0.0, "courtoisie": 0.0}, true)
 		# déjà en train de ralentir si elle apparaît près d'un giratoire ou d'un carrefour
 		c.v = v if v >= 0.0 else minf(float(_voies[voie].limite) / 3.6 * c.allure * 0.9, sqrt(25.0 + 2.0 * FREIN * maxf(0.0, _longueur(voie) - s - 12.0)))
 		if g.body == "camion":
@@ -596,9 +597,30 @@ func _reflechir(c: Dictionary) -> void:
 	_changer_de_file(c, souhait)
 	if libre < INF:
 		cible = minf(cible, sqrt(2.0 * FREIN * maxf(0.0, libre - 2.0)))
+	if _voies[voie].cls == "bretelle":
+		cible = minf(cible, _laisser_entrer(c))
 	if c.attente > 0.0:
 		cible = 0.0
 	c.cible = cible
+
+
+## Anneau chargé : on laisse entrer, une fois, celle qui attend depuis longtemps à la prochaine entrée. Sans cela, une file
+## continue sur l'anneau pouvait la bloquer plus d'une minute. Renvoie la vitesse permise.
+func _laisser_entrer(c: Dictionary) -> float:
+	if _temps < float(c.courtoisie):
+		return INF
+	for o in voitures:
+		if not o.on or o.i == c.i or o.immobile < PATIENCE or o.suite < 0 or _voies[o.suite].cls != "bretelle":
+			continue
+		var passage := _rencontre(c.voie, o.suite)
+		var reste := passage - float(c.s)
+		if passage < 0.0 or reste < 11.0 or reste > 45.0:
+			continue
+		if c.v < 0.5 and c.immobile > 5.0:
+			c.courtoisie = _temps + 15.0        # elle ne vient pas : on ne bouche pas l'anneau
+			return INF
+		return sqrt(2.0 * FREIN * maxf(0.0, reste - 16.0))
+	return INF
 
 
 ## Où s'arrête le centre du véhicule, avant le bout de sa file : l'avant ne dépasse pas la ligne (un camion est plus long).
@@ -625,7 +647,7 @@ func _engage(c: Dictionary) -> bool:
 			continue
 		var dedans: bool = _voies[o.voie].genre != "rue"
 		# l'impatience ne sert qu'à dénouer deux voitures arrêtées qui s'attendent : jamais devant une voiture lancée
-		var force: bool = c.force > 0.0 and o.v < 1.0 and o.cible < 0.5
+		var force: bool = (c.force > 0.0 or c.immobile > PATIENCE) and o.v < 1.0 and o.cible < 0.5
 		var sien: int = o.voie if dedans else (int(o.suite) if o.engage else -1)
 		if sien < 0 or sien == mien:
 			continue
