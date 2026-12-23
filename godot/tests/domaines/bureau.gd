@@ -17,6 +17,7 @@ func tests() -> Array:
 		["Quarante ans d'entreprise : aucune valeur infinie ou indéfinie (scénario web 06)", _test_quarante_ans],
 		["Quatre temps : pression, température, flamme et explications de 24 moteurs = web ; page du banc", _test_cycle],
 		["Montage du moteur : étapes de 14 moteurs = web ; montage complet par l'ingénieur, puis par le joueur (scénario web 07)", _test_montage],
+		["Bureau d'études depuis le menu principal : la partie enregistrée reste intacte, le projet est gardé à part", _test_menu_libre],
 		["Vingt ans d'entreprise, retour en ville sans perte, sauvegarde et chargement par le fichier de partie", _test_vingt_ans],
 	]
 
@@ -1062,3 +1063,72 @@ func _test_montage() -> Array:
 	Interface.fermer_tout()
 	await _images(2)
 	return [err.is_empty(), "%d étapes comparées ; ingénieur en %.0f s à vitesse ×4, joueur : %d étapes, 2 erreurs voulues%s" % [etapes, t, r.etapes.size(), "" if err.is_empty() else " ; " + "\n   ".join(err.slice(0, 8))]]
+
+
+func _test_menu_libre() -> Array:
+	var car: Carriere = jeu.get_meta("carriere")
+	var err: Array[String] = []
+	Interface.fermer_tout()
+	await _images(1)
+	var vrai := Sauvegarde.fichier
+	Sauvegarde.fichier = "user://test_menu_libre.json"
+	var effacer := func() -> void:
+		for f: String in [Sauvegarde.fichier, LibreBE.FICHIER]:
+			for x: String in ["", ".bak"]:
+				if FileAccess.file_exists(f + x):
+					DirAccess.remove_absolute(ProjectSettings.globalize_path(f + x))
+	effacer.call()
+	# une partie avec sa mission et son propre projet libre : rien de cela ne doit bouger
+	var mission: Variant = car.c.mission
+	var projet: Variant = car.c.get("libre")
+	car.c.mission = {"titre": "Mission de la partie", "grade": 0, "cahier": [{"k": "P", "lo": 1, "hi": 5000}], "essais": 0}
+	car.c.libre = {}
+	LibreBE.new(car.c.libre)
+	Sauvegarde.sauvegarder()
+	var fichier := FileAccess.get_file_as_string(Sauvegarde.fichier)
+	if not fichier.contains("Mission de la partie"):
+		err.append("partie de départ non enregistrée")
+	var etat := JSON.stringify(car.ecrire())
+	var argent := Partie.argent
+	var m := MenuPrincipal.ouvrir(jeu)
+	await _images(3)
+	var textes := m._boutons.get_children().filter(func(b: Node) -> bool: return b is Button).map(func(b: Button) -> String: return b.text)
+	var rang := textes.find("Bureau d'études (mode libre)")
+	if rang < 1 or textes[rang - 1] != "Nouvelle partie":
+		return [false, "bouton mal placé : %s" % str(textes)]
+	var bouton := m._boutons.get_children().filter(func(b: Node) -> bool: return b is Button and (b as Button).text == "Bureau d'études (mode libre)")[0] as Button
+	# le menu tient en entier dans la fenêtre 1280 × 800
+	var colonne := m._boutons.get_parent() as Control
+	var haut := colonne.get_combined_minimum_size().y
+	if haut > 800.0:
+		err.append("menu haut de %.0f px" % haut)
+	for tour in 2:
+		bouton.pressed.emit()
+		await _images(3)
+		var p := _p() as EcranConception
+		if p == null or p._mission() or p._titre_visible().contains("Mission"):
+			return [false, "écran libre absent, ou mission de la partie reprise"]
+		if tour == 0:
+			p._change("bore", 93.0)
+			p.appuyer("Enregistrer ce moteur")
+			p.appuyer("Essayer ce moteur au banc")
+			await _images(3)
+			_p().fermer()
+			await _images(2)
+		elif float(p.e.S.bore) != 93.0 or MesMoteursBE.liste(p.e).size() != 1:
+			err.append("projet du menu perdu : alésage %s, %d moteur" % [p.e.S.bore, MesMoteursBE.liste(p.e).size()])
+		p.fermer()
+		await _images(3)
+		if not is_instance_valid(m) or jeu.hud.visible or not jeu.get_tree().paused:
+			err.append("retour au menu : affichage %s, pause %s" % [jeu.hud.visible, jeu.get_tree().paused])
+	if FileAccess.get_file_as_string(Sauvegarde.fichier) != fichier or JSON.stringify(car.ecrire()) != etat or Partie.argent != argent:
+		err.append("la partie a changé")
+	(m._boutons.get_child(0) as Button).pressed.emit()      # « Continuer »
+	await _images(3)
+	if not jeu.hud.visible or jeu.get_tree().paused or JSON.stringify(car.ecrire()) != etat:
+		err.append("Continuer : affichage %s, pause %s" % [jeu.hud.visible, jeu.get_tree().paused])
+	car.c.mission = mission
+	car.c.libre = projet
+	effacer.call()
+	Sauvegarde.fichier = vrai
+	return [err.is_empty(), "bouton sous « Nouvelle partie », menu de %.0f px sur 800, partie identique au caractère près, projet retrouvé" % haut if err.is_empty() else " ; ".join(err)]

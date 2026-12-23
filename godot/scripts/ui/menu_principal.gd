@@ -89,6 +89,7 @@ func _ready() -> void:
 			nouvelle_partie(jeu)
 		else:
 			fermer())       # rien n'est enregistré : la partie chargée dessous est déjà neuve
+	_bouton("Bureau d'études (mode libre)", func() -> void: EcranConception.ouvrir_libre(jeu.get_meta("carriere"), true))
 	_bouton("Jouer à deux", func() -> void:
 		var s := jeu.get_node("PartieADeux") as PartieADeux
 		fermer()
