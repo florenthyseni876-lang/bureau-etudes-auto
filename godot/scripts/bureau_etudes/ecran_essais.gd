@@ -96,6 +96,8 @@ func _page_piste(o: Container) -> void:
 	d.add_child(_bouton_rouler)
 	_message = note(d, "Départ arrêté, pied au plancher, en temps réel.", Color.WHITE)
 	_message.custom_minimum_size.y = 84.0
+	if not essai.pannes().is_empty():
+		note(d, "▲ Panne en cours, provoquée au banc : %s. Réparez-la au banc." % ", ".join(essai.pannes()).to_lower(), ORANGE)
 	_courbe = GrapheBE.courbes([], "secondes", 170.0)
 	d.add_child(_courbe)
 	_afficher(0.0, 0.0, 0.0, 0, essai.E.idle)

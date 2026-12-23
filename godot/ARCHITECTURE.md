@@ -229,6 +229,7 @@ moteur en 3D : `Moteur3dBE.creer(moteur)` (js/07 et 07b, 55 ms en moyenne ; `pie
 mode libre `EcranConception.ouvrir_libre(car)` (projet `LibreBE` : ni époque ni marque, gardé dans `c.libre` ; depuis le menu principal, `ouvrir_libre(car, true)`, gardé dans `user://bureau_libre.json` sans toucher à la partie) ; missions d'ingénieur du Centre technique `MissionsBE` (js/42 : `centre(car)`, `evaluer`, `soumettre` ; état `c.mission`, `c.grade`),
 essais de la voiture `EcranEssais.ouvrir(car)` (js/11, 17, 25, 26) sur le modèle `EssaisBE` (départ arrêté, vitesse stabilisée, endurance, fiche technique ; identiques au web sur 40 voitures) atelier de montage `EcranMontage.ouvrir(car, projet, nom)` (js/28 : règles `MontageBE`, hall 3D `AtelierMontageBE`, première personne au clavier, à la souris ou à la manette),
 et la piste en 3D `PisteBE` (cinq décors, quatre vues), son en direct `SonEssaiBE`,
+fatigue, casse et pannes provoquées communes au banc et à la piste : `EntrepriseBE.usure`,
 roues à part pour les faire tourner : `Voiture3dBE.creer(conception, true)`,
 modèles en vente exposés au quai de l'usine siège ; dessins `DessinVoitureBE` (profil 2D) et `GrapheBE` (courbes, barres). Accès : bureau d'études ou porte de l'usine siège, terrain industriel.
 Honnêteté (js/49, `scripts/carriere/arnaque.gd`, `car.arnaque`, classe `Arnaque`, état `c.arn`) : facture arrondie
