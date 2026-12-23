@@ -313,7 +313,8 @@ func _test_marque() -> Array:
 	var vues := {}
 	e.graine = 42
 	for i in 60:
-		if (e.G.hist as Array).size() >= 3 or e.G.over:
+		# trois ans passés, et plus aucune fenêtre par-dessus le siège (elle met le temps en pause)
+		if e.G.over or ((e.G.hist as Array).size() >= 3 and _p() is EcranMarque):
 			break
 		var a := _p()
 		if a is EcranMarque:
