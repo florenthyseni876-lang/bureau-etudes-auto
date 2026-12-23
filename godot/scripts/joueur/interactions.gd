@@ -12,9 +12,9 @@ var _en_continu := false
 var _repere: Sprite3D
 var _attente_relache := false   ## E était déjà tenu quand la cible a changé : il faut le relâcher avant d'agir
 var bruitages: Bruitages
-var traduire: Callable          ## facultatif : Callable(nom du point, texte) → texte dit avec les mots du lieu
 ## Jeu à deux, chez l'invité : detour.call(interactif, "fait" | "tenir" | "lacher") → vrai s'il s'en charge (demande à l'hôte).
 var detour: Callable
+var traduire: Callable          ## facultatif : Callable(nom du point, texte) → texte dit avec les mots du lieu
 
 
 func _ready() -> void:

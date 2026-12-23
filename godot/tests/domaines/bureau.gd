@@ -18,6 +18,7 @@ func tests() -> Array:
 		["Quatre temps : pression, température, flamme et explications de 24 moteurs = web ; page du banc", _test_cycle],
 		["Montage du moteur : étapes de 14 moteurs = web ; montage complet par l'ingénieur, puis par le joueur (scénario web 07)", _test_montage],
 		["Bureau d'études depuis le menu principal : la partie enregistrée reste intacte, le projet est gardé à part", _test_menu_libre],
+		["Quitter le jeu depuis le mode libre du menu : partie identique octet pour octet, projet gardé", _test_quitter_libre],
 		["Vingt ans d'entreprise, retour en ville sans perte, sauvegarde et chargement par le fichier de partie", _test_vingt_ans],
 	]
 
@@ -616,9 +617,14 @@ func _test_essais() -> Array:
 	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/bureau_essais_references.json"))
 	var ecarts: Array[String] = []
 	var releves := 0
+	var en_panne := 0
 	for i in (ref.cas as Array).size():
 		var c: Dictionary = ref.cas[i]
-		var x := EssaisBE.new(OutilsBE.conception(c.S))
+		var usure := {"dmg": {}, "casse": {}, "pannes": {}}
+		for k: String in c.pannes:
+			usure.pannes[k] = true
+			en_panne += 1
+		var x := EssaisBE.new(OutilsBE.conception(c.S), usure)
 		if x.fiche() != str(c.fiche).replace("\u202f", " ").replace("\u00a0", " "):
 			var a := x.fiche().split("\n")
 			var b := str(c.fiche).split("\n")
@@ -651,7 +657,7 @@ func _test_essais() -> Array:
 			"graine": c.endu.graine, "km": c.endu.km, "conduite": c.endu.conduite, "entretien": c.endu.entretien}, c.endu, " endurance")
 		if err != "":
 			ecarts.append("n° %d %s" % [i, err])
-	return [ecarts.is_empty(), "%d voitures, %d relevés de roulage, %d écart(s) %s" % [(ref.cas as Array).size(), releves, ecarts.size(), "\n   ".join(ecarts.slice(0, 8))]]
+	return [ecarts.is_empty(), "%d voitures, %d pannes provoquées, %d relevés de roulage, %d écart(s) %s" % [(ref.cas as Array).size(), en_panne, releves, ecarts.size(), "\n   ".join(ecarts.slice(0, 8))]]
 
 
 func _test_ecran_essais() -> Array:
@@ -725,10 +731,14 @@ func _test_ecran_essais() -> Array:
 	b._vue.regler_thermique(true)
 	if not b._vue._camera.button_pressed or not b._vue.thermique:
 		err.append("caméra thermique : interrupteur et vue en désaccord")
+	b.banc.provoquer("fuelpump", true)
+	var pmax := b.banc.E.peakP
 	b.banc.casse = {"k": "gearbox", "rpm": 5000.0}
 	b.fermer()
 	await _images(2)
 	p = EcranEssais.ouvrir(car)
+	if p.essai.E.peakP != pmax or p.essai.pannes().size() != 1 or pmax >= e.moteur.peakP:
+		err.append("panne du banc absente de la piste : %.0f ch, banc %.0f" % [p.essai.E.peakP, pmax])
 	p.appuyer("Lancer le 400 m")
 	await _images(2)
 	if not p.course.is_empty() or _p() == p or not _p()._lbl_titre.text.begins_with("Transmission cassée"):
@@ -1132,3 +1142,22 @@ func _test_menu_libre() -> Array:
 	effacer.call()
 	Sauvegarde.fichier = vrai
 	return [err.is_empty(), "bouton sous « Nouvelle partie », menu de %.0f px sur 800, partie identique au caractère près, projet retrouvé" % haut if err.is_empty() else " ; ".join(err)]
+
+
+func _test_quitter_libre() -> Array:
+	var partie := "user://test_quitter_libre.json"
+	var tous := [partie, partie + ".bak", partie + ".temoin", LibreBE.FICHIER, LibreBE.FICHIER + ".bak"]
+	var effacer := func() -> void:
+		for f: String in tous:
+			if FileAccess.file_exists(f):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
+	effacer.call()
+	var sortie := []
+	var code := OS.execute(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--fixed-fps", "60", "--audio-driver", "Dummy", "res://tests/quitter_libre.tscn"], sortie, true)
+	var avant := FileAccess.get_file_as_bytes(partie + ".temoin")
+	var apres := FileAccess.get_file_as_bytes(partie)
+	var libre := Sauvegarde.lire_fichier(LibreBE.FICHIER)
+	var bore: float = libre.S.bore if libre.get("S") is Dictionary else 0.0
+	var texte := str(sortie[0])
+	effacer.call()
+	return [code == 0 and avant.size() > 100 and avant == apres and bore == 94.0 and not texte.contains("SCRIPT ERROR"), "code %d, partie de %d octets %s, projet libre %s" % [code, avant.size(), "identique" if avant == apres else "MODIFIÉE", "gardé" if bore == 94.0 else "PERDU : " + texte.right(600)]]
