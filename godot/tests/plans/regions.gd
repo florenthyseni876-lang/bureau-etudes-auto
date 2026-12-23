@@ -32,6 +32,7 @@ func plans() -> Dictionary:
 		"regions_trafic_a1": [17.5 * 60, func() -> void: await _trafic(Vector3(-6, 3.0, 640), Vector3(25, 1.0, 800))],
 		"regions_trafic_giratoire": [17.5 * 60, func() -> void: await _trafic(Vector3(-46, 9, 385), Vector3(5, 0, 435))],
 		"regions_trafic_nuit": [21.5 * 60, func() -> void: await _trafic(Vector3(-6, 3.0, 640), Vector3(25, 1.0, 800))],
+		"regions_camions": [15.0 * 60, func() -> void: await _camions()],
 		"regions_campagne_a2": [11.0 * 60, func() -> void: await _vue(Vector3(180, 3.0, 437), Vector3(330, 3.0, 432))],
 		"regions_campagne_rn3": [10.0 * 60, func() -> void: await _vue(Vector3(-700, 2.4, -2), Vector3(-800, 3.0, 0))],
 		"regions_campagne_hameau": [17.0 * 60, func() -> void: await _vue(Vector3(-151, 2.4, 655), Vector3(-148, 4.0, 760))],
@@ -65,6 +66,25 @@ func _trafic(pos: Vector3, cible: Vector3) -> void:
 	t.imposer(TraficRegions.PAR_QUALITE[3])
 	for i in 60 * 40:
 		t.etape(1.0 / 60.0)
+	await _attendre(3)
+
+
+## Autoroute : une semi-remorque et un porteur sur la file de droite, une voiture qui double.
+func _camions() -> void:
+	await _vue(Vector3(853, 2.6, -330), Vector3(850, 1.5, -400))
+	var t: TraficRegions = jeu.get_node("TraficRegions")
+	t.set_process(false)
+	t.imposer(0)
+	t.vider()
+	var ici := Vector2(853, -330)
+	for i: int in t._file_gauche:
+		var q := t._projeter(i, ici)
+		var sens: Vector2 = t._au(i, q[0])[1]
+		if absf(q[1]) < 12.0 and sens.dot(Vector2(0, -1)) > 0.5:
+			t.poser(i, float(q[0]) + 24.0, 20.0, t._legers + 1)
+			t.poser(i, float(q[0]) + 62.0, 20.0, t._legers)
+			t.poser(t._file_gauche[i], float(q[0]) + 34.0, 28.0)
+	t._dessiner()
 	await _attendre(3)
 
 
