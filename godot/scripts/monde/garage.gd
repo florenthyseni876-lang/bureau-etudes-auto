@@ -37,6 +37,7 @@ var hx := 13.0
 var su := 1.0                      ## repère web : u = su × x local
 
 var lumieres: Array[Light3D] = []
+var _lampe_ombre: Light3D
 var jour_portes: Array[SpotLight3D] = []
 var pont: PontElevateur
 var ponts: Array[PontElevateur] = []
@@ -145,7 +146,11 @@ func _construire() -> void:
 	Partie.emettre("monde:garage_construit", {"zone": zone_id})
 	for gi: Node in find_children("*", "GeometryInstance3D", true, false):
 		if (gi as GeometryInstance3D).visibility_range_end == DISTANCE_INTERIEUR:
-			_ombres_interieur.append(gi)
+			# un petit objet (outil, boîte) garde l'ombre de contact du SSAO, pas une ombre portée
+			if (gi as GeometryInstance3D).get_aabb().size.length() > 0.7:
+				_ombres_interieur.append(gi)
+			else:
+				(gi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_regler_ombres_interieur(false)
 	construit = true
 
@@ -491,12 +496,23 @@ func regler_jour(jour: float, qualite: int, camera: Vector3) -> void:
 	for jp in jour_portes:
 		jp.light_energy = 2.5 * jour
 		jp.visible = jour > 0.05 and not loin
-		jp.shadow_enabled = qualite >= 2 and proche and jp == jour_portes[0]
+		jp.shadow_enabled = qualite >= 3 and proche and jp == jour_portes[0]
+	if proche:
+		_choisir_lampe_ombre(camera)
 	for l in lumieres:
 		l.visible = not loin
-		l.shadow_enabled = bool(l.get_meta("ombre", false)) and qualite >= 2 and proche
+		l.shadow_enabled = bool(l.get_meta("ombre", false)) and proche and (qualite >= 3 or (qualite == 2 and l == _lampe_ombre))
 	mat_fenetre.emission_energy_multiplier = lerpf(0.05, 0.9, jour)
 	_regler_ombres_interieur(proche)
+
+
+## En qualité Haute, un seul projecteur porte des ombres : celui du pont le plus proche (chacun redessine ce qu'il éclaire).
+## On n'en change que si un autre est nettement plus près : les ombres ne clignotent pas entre deux ponts.
+func _choisir_lampe_ombre(camera: Vector3) -> void:
+	for l in lumieres:
+		if bool(l.get_meta("ombre", false)) and l != _lampe_ombre and (_lampe_ombre == null
+				or l.global_position.distance_to(camera) < _lampe_ombre.global_position.distance_to(camera) - 1.5):
+			_lampe_ombre = l
 
 
 ## L'intérieur ne projette d'ombres que si la caméra est dans le garage ou devant : sous le toit, le soleil ne l'atteint

@@ -289,6 +289,7 @@ func _exit_tree() -> void:
 func fermer() -> void:
 	ouvert = false
 	Interface.menu_ouvert = false
+	Interface.avaler_touches()
 	visible = false
 	_attente_touche = ""
 	get_tree().paused = false
@@ -306,7 +307,7 @@ func _input(ev: InputEvent) -> void:
 		_maj_touches()
 		get_viewport().set_input_as_handled()
 		return
-	if ev.is_action_pressed("menu"):
+	if ev.is_action_pressed("menu") or (ouvert and ev is InputEventJoypadButton and ev.is_action_pressed("ui_cancel")):      # B : retour
 		if suspendu and not _retour.is_valid():
 			return
 		if Interface.panneau_actif():

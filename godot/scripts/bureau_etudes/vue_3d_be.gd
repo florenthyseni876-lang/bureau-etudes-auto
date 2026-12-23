@@ -102,7 +102,7 @@ func montrer_moteur(moteur: MoteurBE) -> Moteur3dBE:
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
-	var j := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+	var j := Vector2(Reglages.axe(JOY_AXIS_RIGHT_X), Reglages.axe(JOY_AXIS_RIGHT_Y))
 	if j.length() > 0.2:
 		_angle -= j.x * delta * 2.2
 		_haut = clampf(_haut + j.y * delta * 1.2, 0.02, 1.2)

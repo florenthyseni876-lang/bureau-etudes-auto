@@ -10,6 +10,7 @@ var lune: DirectionalLight3D
 var environnement: Environment
 var ciel_mat: ProceduralSkyMaterial
 var nuit := 0.0
+var _qualite := 2
 var _sous_toit := 0.0          ## même chose, pour les garages autres que celui du joueur (vérifié ici)
 var dedans := 0.0   ## 0 dehors, 1 dans le garage : l'ambiance ne vient plus du ciel bleu mais des néons (neutre, plus basse)
 
@@ -103,7 +104,10 @@ func regler_heure(minute: float) -> void:
 	var rasant := 1.0 - smoothstep(3.0, 25.0, hauteur)   # lumière dorée au lever et au coucher
 	nuit = 1.0 - jour
 	var sous_toit := maxf(dedans, _sous_toit)
-	environnement.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if sous_toit > 0.5 else Environment.REFLECTION_SOURCE_SKY
+	var reflet := Environment.REFLECTION_SOURCE_DISABLED if sous_toit > 0.5 else Environment.REFLECTION_SOURCE_SKY
+	if environnement.reflected_light_source != reflet:
+		environnement.reflected_light_source = reflet
+		_regler_ombres()
 	soleil.visible = hauteur > -4.0
 	soleil.light_energy = SOLEIL_MIDI * smoothstep(-4.0, 10.0, hauteur)
 	soleil.light_color = Color(1.0, 0.97, 0.92).lerp(Color(1.0, 0.62, 0.35), rasant * 0.8)
@@ -131,14 +135,26 @@ func brume_a(d: float) -> float:
 	return pow(smoothstep(environnement.fog_depth_begin, environnement.fog_depth_end, d), environnement.fog_depth_curve) * environnement.fog_density
 
 
+## Chaque découpe d'ombre redessine toute la scène : quatre seulement en Ultra (deux, dont une de 16 m, suffisent en Haute), et
+## une seule sous un toit, où le soleil n'éclaire que le devant des portes.
+func _regler_ombres() -> void:
+	var abri := environnement.reflected_light_source == Environment.REFLECTION_SOURCE_DISABLED
+	if abri:
+		soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	else:
+		soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if _qualite >= 3 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	soleil.directional_shadow_max_distance = 45.0 if abri else float([55.0, 55.0, 75.0, 140.0][_qualite])
+	soleil.directional_shadow_split_1 = 0.1 if _qualite >= 3 else 0.18
+
+
 ## Qualité : 0 basse (ombres coupées, sans SSAO ni halo), 1 moyenne, 2 haute, 3 ultra (ombres fines et lointaines,
 ## SSAO et SSIL, reflets d'écran, brouillard volumétrique léger). Les effets propres au rendu Forward+ sont ignorés en
 ## mode Compatibility.
 func regler_qualite(q: int) -> void:
 	var forward := RenderingServer.get_current_rendering_method() == "forward_plus"
 	soleil.shadow_enabled = q >= 1
-	soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if q >= 2 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	soleil.directional_shadow_max_distance = [55.0, 55.0, 90.0, 140.0][q]
+	_qualite = q
+	_regler_ombres()
 	soleil.shadow_blur = 1.5 if q >= 3 else 1.0
 	RenderingServer.directional_shadow_atlas_set_size(4096 if q >= 3 else 2048, true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if q >= 3 else RenderingServer.SHADOW_QUALITY_SOFT_LOW)

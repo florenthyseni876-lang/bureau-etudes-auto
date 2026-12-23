@@ -79,7 +79,7 @@ func _physics_process(delta: float) -> void:
 	var cote := 0.0
 	var courir := false
 	if commande_externe.is_empty() and not Interface.bloque_le_jeu():
-		var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+		var stick := Vector2(Reglages.axe(JOY_AXIS_RIGHT_X), Reglages.axe(JOY_AXIS_RIGHT_Y))
 		if stick.length() > 0.15:
 			_tourner(-stick.x * delta * 2.6 * Reglages.sensibilite, -stick.y * delta * 1.9 * Reglages.sensibilite)
 		avant = Input.get_axis("reculer", "avancer")

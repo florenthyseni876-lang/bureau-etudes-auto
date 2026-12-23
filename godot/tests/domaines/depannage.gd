@@ -61,7 +61,7 @@ func _test_cables() -> Array:
 	await _creer(d, "batterie_plate", false)
 	jeu.pieton.placer(RUE + Vector3(0, 0, 20), 0.0)
 	await _images(60)
-	var signe: bool = d._conducteur.pose == "salue" and d._conducteur._bras[1].rotation.x < -2.0
+	var signe: bool = d._conducteur.fait_signe()
 	await _viser(d._point, 1.6, Vector3(-1, 0, 0))
 	await _appuyer("interagir")
 	await _images(2)

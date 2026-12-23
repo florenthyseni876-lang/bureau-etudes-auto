@@ -21,7 +21,7 @@ const DISTANCE_MAX := 1.9
 const RAYON_VUE := 1.5            ## m : cibles proposées autour du centre
 const PIXELS := 34.0              ## rayon de capture du pointeur
 const MAX_SERIE := 60
-const FAMILLES := ["freins:", "pieces:", "vidange:"]
+const FAMILLES := ["freins:", "pieces:", "vidange:", GestesTuning.PREFIXE]
 const COINS := {"0": "Roue avant gauche", "1": "Roue avant droite", "2": "Roue arrière gauche", "3": "Roue arrière droite"}
 
 var jeu: Jeu
@@ -82,6 +82,9 @@ static func _est_piece(it: Interactif) -> bool:
 
 
 static func _voiture_de(a: Atelier, it: Interactif) -> Voiture:
+	if it.nom.begins_with(GestesTuning.PREFIXE):
+		var gt := GestesTuning.de(a.jeu)
+		return gt.voiture_du_point(it.nom) if gt else null
 	var id := it.nom.get_slice(":", 1)
 	for o: Dictionary in a.ordres:
 		if str(o.id) == id:
@@ -140,6 +143,8 @@ func quitter() -> void:
 ## roue:0..3, moteur, dessous ou habitacle : d'après le nom du point (freins:<ordre>:ecrou:<coin>:…) ou la pièce.
 func _zone_de(it: Interactif) -> String:
 	var p := it.nom.split(":")
+	if p[0] + ":" == GestesTuning.PREFIXE:
+		return "roue:" + p[2].right(1) if p[2].begins_with("roue") else p[2]
 	if p[0] == "freins":
 		return "habitacle" if p[2] == "pedale" else "roue:" + (p[3] if p.size() > 3 else "0")
 	if p[0] == "vidange":
@@ -159,7 +164,7 @@ func _zone_de(it: Interactif) -> String:
 static func nom_zone(z: String) -> String:
 	if z.begins_with("roue:"):
 		return COINS[z.get_slice(":", 1)]
-	return {"moteur": "Moteur", "dessous": "Dessous", "habitacle": "Habitacle"}.get(z, z)
+	return {"moteur": "Moteur", "dessous": "Dessous", "habitacle": "Habitacle", "carrosserie": "Carrosserie"}.get(z, z)
 
 
 ## Points de cette voiture proposés maintenant (zone donnée, ou toutes).
@@ -195,6 +200,10 @@ func aller(z: String) -> void:
 ## Centre, distance et angles : la roue de face, le moteur par-dessus, le dessous par en dessous.
 func _cadrer(it: Interactif) -> void:
 	var pts: Array[Vector3] = []
+	if it == null and zone == "carrosserie":      # des panneaux tout autour de la voiture : on va au plus proche
+		for c in cibles(zone):
+			if it == null or c.position().distance_to(_depart.origin) < it.position().distance_to(_depart.origin):
+				it = c
 	for c in cibles(zone):
 		if it == null or c.position().distance_to(it.position()) < 0.45:
 			pts.append(c.position())
@@ -208,6 +217,8 @@ func _cadrer(it: Interactif) -> void:
 		r = maxf(r, p.distance_to(centre))
 	if zone.begins_with("roue:"):
 		r = maxf(r, 0.24)
+	elif it != null and it.nom.begins_with(GestesTuning.PREFIXE):      # une pièce entière à poser : on la voit dans son entourage
+		r = maxf(r, 0.34)
 	distance = clampf(minf(r, 0.6) * 1.3 / tan(deg_to_rad(27.5)) + 0.12, DISTANCE_MIN, DISTANCE_MAX)
 	var b := voiture.global_transform.basis
 	var d := centre - voiture.global_position
@@ -415,14 +426,16 @@ func _maj_fiche(delta: float) -> void:
 	if _t_fiche > 0.0:
 		return
 	_t_fiche = 0.25
-	_texte_fiche.text = PanneauxAtelier._fiche_ordres(jeu.atelier)
+	var gt := GestesTuning.de(jeu)
+	var tuning := gt.texte_fiche() if gt and gt.travaux.values().any(func(w: Dictionary) -> bool: return w.voiture == voiture) else ""
+	_texte_fiche.text = tuning if tuning != "" else PanneauxAtelier._fiche_ordres(jeu.atelier)
 	_fiche.visible = _texte_fiche.text != ""
 	_fiche.reset_size()
 	_fiche.position = Vector2(size.x - _fiche.size.x - 16, 16)
 
 
 func _axe(a: JoyAxis) -> float:
-	var x := Input.get_joy_axis(0, a)
+	var x := Reglages.axe(a)
 	return 0.0 if absf(x) < 0.18 else x
 
 

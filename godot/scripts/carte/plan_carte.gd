@@ -12,6 +12,9 @@ extends Control
 signal vue_changee
 signal clique(point: Vector2)   ## clic sans glisser, en coordonnées du monde (x, z)
 
+const RAYON_VISEE := 30.0       ## manette : pixels autour de la mire
+const PAS_STICK := 620.0        ## pixels par seconde, stick à fond
+
 const VERT := Color("6f9a4a")
 const TROTTOIR := Color("d7d7d2")
 const CHAUSSEE := Color("4a4d52")
@@ -44,8 +47,35 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP if interactif else Control.MOUSE_FILTER_IGNORE
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	queue_redraw()   # le repère pulse ; le joueur bouge
+	if interactif and has_focus():
+		_manette(delta)
+
+
+## Manette : stick gauche pour se déplacer, gâchettes pour le zoom ; la mire est au centre, A choisit le lieu visé.
+func _manette(delta: float) -> void:
+	var v := Vector2(Reglages.axe(JOY_AXIS_LEFT_X), Reglages.axe(JOY_AXIS_LEFT_Y))
+	if v.length() > 0.2:
+		deplacer(-v * v.length() * PAS_STICK * delta)
+	var z := Reglages.axe(JOY_AXIS_TRIGGER_RIGHT) - Reglages.axe(JOY_AXIS_TRIGGER_LEFT)
+	if absf(z) > 0.1:
+		zoomer(pow(3.0, -z * delta))
+
+
+## Lieu sous la mire (id), ou "".
+func lieu_vise() -> String:
+	return Carte.lieu_proche(centre, RAYON_VISEE / echelle)
+
+
+func _mire() -> void:
+	var c := size * 0.5
+	for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+		draw_line(c + d * 7.0, c + d * 18.0, BORD_CARTE, 5.0)
+		draw_line(c + d * 8.0, c + d * 17.0, JAUNE, 2.5)
+	var id := lieu_vise()
+	if id != "":
+		_texte("%s : %s" % [Reglages.BOUTONS[JOY_BUTTON_A], Monde.zone(id).court], c + Vector2(0, 34), taille_police + 3, JAUNE)
 
 
 func versX(x: float) -> float:
@@ -91,7 +121,15 @@ func _borner() -> void:
 func _gui_input(ev: InputEvent) -> void:
 	if not interactif:
 		return
-	if ev is InputEventMouseButton:
+	if ev is InputEventJoypadMotion:
+		if (ev as InputEventJoypadMotion).axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y]:
+			accept_event()              # il déplace la carte ; la croix passe aux boutons
+	elif ev.is_action_pressed("ui_accept") and not ev is InputEventMouse:
+		var id := lieu_vise()
+		if id != "":
+			clique.emit(Monde.zone(id).porte)
+		accept_event()
+	elif ev is InputEventMouseButton:
 		var mb := ev as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
 			zoomer(1.0 / 1.2, mb.position)

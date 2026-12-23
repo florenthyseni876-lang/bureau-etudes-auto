@@ -261,7 +261,10 @@ func _sur_evenement(nom: String, d: Dictionary) -> void:
 # ═══════════ Grande carte ═══════════
 
 func ouvrir_grande_carte() -> Panneau:
-	var p := Panneau.creer("Carte", "Molette ou + / − : zoom · glisser ou flèches : déplacer · clic sur un lieu : itinéraire · %s ou Échap : fermer" % touche_carte())
+	var p := Panneau.creer("Carte", _aide_carte())
+	var aide := func() -> void: p._lbl_sous_titre.text = _aide_carte()
+	Reglages.commande_changee.connect(aide)
+	p.tree_exiting.connect(func() -> void: Reglages.commande_changee.disconnect(aide))
 	p.touche_fermeture = "carte" if InputMap.has_action("carte") else ""
 	p.arrete_horloge = true      # comme la version web : l'heure s'arrête pendant qu'on lit la carte (le moteur tourne)
 	grande = PlanCarte.new()
@@ -293,6 +296,12 @@ func ouvrir_grande_carte() -> Panneau:
 	_process(0.0)
 	grande.grab_focus.call_deferred()
 	return p
+
+
+static func _aide_carte() -> String:
+	if Reglages.manette_active:
+		return "Stick G : déplacer · RT / LT : zoom · A : itinéraire vers le lieu visé · croix : boutons · B : fermer"
+	return "Molette ou + / − : zoom · glisser ou flèches : déplacer · clic sur un lieu : itinéraire · %s ou Échap : fermer" % touche_carte()
 
 
 ## Lieu dont la porte ou le milieu est à moins de `rayon` mètres de ce point, ou "".

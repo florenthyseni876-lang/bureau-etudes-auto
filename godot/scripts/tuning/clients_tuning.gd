@@ -487,7 +487,7 @@ func _garee(o: Dictionary) -> void:
 	var v: Voiture = s.voiture
 	var cote := v.global_transform.basis.x
 	var cl := Personnage.new()
-	cl.construire(Color.from_hsv(_rng.randf(), 0.45, 0.55), Color(0.15, 0.17, 0.22))
+	cl.habiller(ApparencePersonnage.de_client(str(o.client), str(o.id)))      # la même personne après une sauvegarde
 	add_child(cl)
 	cl.global_position = v.global_position + cote * 1.5
 	cl.global_position.y = 0.0
