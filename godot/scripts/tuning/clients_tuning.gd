@@ -25,6 +25,7 @@ var hasard := true
 var commandes: Array = []
 var seq := 0
 var prochain := 0.0
+var payer_ami: Callable         ## pendant que l'hôte rend une voiture pour l'invité : payer_ami.call(paie, main-d'œuvre, garage à soi) → la part de l'invité
 var _rng := RandomNumberGenerator.new()
 var _scene := {}               ## id → {voiture, conducteur, client, point}
 var _minute := -1
@@ -359,7 +360,16 @@ func rendre(o: Dictionary) -> Dictionary:
 		paie = facture + pourboire - float(o.spent)
 	else:
 		paie = ReglesTuning.rond(float(o.labor) * 0.5 * (0.7 + 0.3 * q)) + pourboire
-		Partie.gagner(paie, "Tuning : %s (%s)" % [o.client, o.nom])
+		if not payer_ami.is_valid():
+			Partie.gagner(paie, "Tuning : %s (%s)" % [o.client, o.nom])
+	if payer_ami.is_valid():
+		var sienne: float = payer_ami.call(paie, float(o.labor) * (0.7 + 0.3 * q), a_moi)
+		if not a_moi:
+			paie = 0.0                          # versée à l'invité
+		else:
+			paie -= sienne
+			if sienne > 0.0:                    # le compte du garage le paie, comme un salarié
+				Societe.op(t.carriere.societe(o.zone), -sienne, "Main-d'œuvre : " + jeu.atelier.nom_ami, "ch")
 	var xp := 0.0
 	var liaison := false
 	var moteur := false
@@ -447,9 +457,9 @@ func _dessiner(o: Dictionary) -> void:
 
 
 ## Met la voiture dans la scène ; sans `instantane`, elle arrive par la rue.
-func _amener(o: Dictionary, place: int, instantane: bool) -> void:
+func _amener(o: Dictionary, place: int, instantane: bool, ici := []) -> void:
 	var g: GarageAtelier = jeu.atelier.garages[o.zone]
-	var pl: Array = g.places[place]
+	var pl: Array = g.places[place] if ici.is_empty() else ici
 	var chemin: Array[Vector3] = g.chemin_arrivee.call(place)
 	var v := jeu.ajouter_voiture(RenduTuning.couleur(int(o.color)), pl[0] if instantane else chemin[0], float(pl[1]) if instantane else g.cap_arrivee)
 	v.name = "VoitureTuning_" + str(o.id)
@@ -467,7 +477,8 @@ func _amener(o: Dictionary, place: int, instantane: bool) -> void:
 	i.portee = 3.2
 	jeu.interactions.ajouter(i)
 	if instantane:
-		_garee(o)
+		if ici.is_empty() or o.status != "arrive":
+			_garee(o)
 		return
 	var c := ConducteurAuto.new()
 	add_child(c)
@@ -529,12 +540,40 @@ func _au_poste(o: Dictionary) -> void:
 	var p: Dictionary = l[mini(int(o.slot), l.size() - 1)]
 	var v: Voiture = s.voiture
 	var au_bout := func() -> void: v.placer(p.pos, p.cap)
-	if s.direct or not _manoeuvrer(o, [v.global_position, v.physique.ry], p, false, au_bout):
+	if Partie.invite:
+		pass                    # la voiture suit celle de l'hôte
+	elif s.direct or not _manoeuvrer(o, [v.global_position, v.physique.ry], p, false, au_bout):
 		au_bout.call()
 	(s.point as Node3D).global_position = p.point
 	if s.client:
 		var g: GarageAtelier = jeu.atelier.garages[o.zone]
 		(s.client as Personnage).aller([g.attente_client], g.place_client)
+
+
+## Chez un ami (TuningADeux) : montre la commande `o` de l'hôte, ou met à jour `avant`, celle qu'on montre déjà (même dictionnaire : les
+## points et les gestes le tiennent). `ou` : [x, z, cap] de la voiture.
+func montrer(avant: Dictionary, o: Dictionary, ou: Array) -> void:
+	var o2 := avant
+	var statut: String = avant.get("status", "")
+	var cfg := JSON.stringify(avant.get("cfg"))
+	if avant.is_empty():
+		o2 = o
+		commandes.append(o2)
+		statut = o.status
+		_amener(o2, 0, true, [Vector3(ou[0], jeu.ville.hauteur_sol(ou[0], ou[1]), ou[1]), ou[2]])
+		if statut == "wip":
+			_au_poste(o2)
+	else:
+		avant.clear()
+		avant.merge(o)
+		if statut == "arrive" and o.status != "arrive":
+			_garee(avant)
+		if statut != "wip" and o.status == "wip":
+			_au_poste(avant)
+		statut = o.status
+	o2.status = statut
+	if cfg != JSON.stringify(o2.cfg):
+		_dessiner(o2)
 
 
 ## La commande est close : la voiture ressort et s'en va par la rue.

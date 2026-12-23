@@ -278,14 +278,14 @@ func _test_atelier_sauvegarde() -> Array:
 	var d := await _vu(b, func(x: Dictionary) -> bool: return x.argent == 777.0 and x.jour == 30 and x.ordres.size() == 1)
 	r.chez_l_hote = not d.is_empty() and d.disque.partie.argent == 777.0 and d.disque.partie.jour == 1 and d.disque.sections.atelier.ordres.is_empty()
 	r.usure_figee = not d.is_empty() and not d.usure_active and not d.depannage_actif
-	# ses clients de tuning et l'usure de son moteur préparé ne bougent plus, même si l'heure de l'hôte avance de deux jours
+	# ses clients de tuning sont rangés avec sa partie (il voit ceux de l'hôte), l'usure de son moteur ne bouge plus, même si l'heure de l'hôte avance de deux jours
 	await b.dire("agir", ["tuning_vite", "", ""])
 	Partie.jour = 32
 	Partie.minute = 700.0
 	d = await _vu(b, func(x: Dictionary) -> bool: return x.jour == 32)
 	await _images(120)
 	var fige: Dictionary = (await b.dire("atelier")).tuning
-	r.tuning_fige = not fige.actif and fige.commandes == seul.commandes and fige.usure == seul.usure and seul.usure > 0.0 and seul.commandes.size() == 1
+	r.tuning_fige = not fige.actif and fige.commandes.is_empty() and fige.usure == seul.usure and seul.usure > 0.0 and seul.commandes.size() == 1
 	Partie.jour = 30
 	# il gagne un peu d'expérience pendant la partie, puis part
 	_s().atelier.xp_ami["freinage"] = 950.0
