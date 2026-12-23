@@ -32,6 +32,7 @@ Personne d'autre ne peut le faire : ces étapes demandent une identité, un paie
 
 **Sans attendre le compte**
 
+- [ ] Si le nom change : refaire l'image de démarrage (`outils/image_demarrage.py`).
 - [ ] Icône du jeu et numéro de version : aucun des deux n'existe encore dans le projet ni dans les exports.
 - [ ] Appliquer les noms choisis (studio, jeu, marques) ; retirer « Prototype » du nom et de la description des exports.
 - [ ] Images du magasin : 920 × 430, 462 × 174, 1232 × 706, 748 × 896 ; bibliothèque : 600 × 900, 3840 × 1240, logo de 1280 de large, 920 × 430 ;

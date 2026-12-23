@@ -30,6 +30,7 @@ var _action_hud := {"texte": "", "progression": -1.0}
 
 
 func _ready() -> void:
+	_preparer_ma_voiture()
 	ciel = Ciel.new()
 	ciel.name = "Ciel"
 	add_child(ciel)
@@ -85,11 +86,21 @@ func _ready() -> void:
 	if reprendre_sauvegarde and not MenuPrincipal.passer and not "--sans-menu" in OS.get_cmdline_user_args():
 		MenuPrincipal.ouvrir.call_deferred(self)
 	MenuPrincipal.passer = false
-	print("Bureau d'Études Auto — prêt (Godot %s, rendu %s, %d voitures en scène, %d points d'interaction, catalogue : %d modèles, %d pièces, %d module(s) de domaine)" % [
-		Engine.get_version_info().string, RenderingServer.get_current_rendering_method(), voitures.size(), interactions.liste.size(),
+	print("Bureau d'Études Auto — prêt en %.1f s (Godot %s, rendu %s, %d voitures en scène, %d points d'interaction, catalogue : %d modèles, %d pièces, %d module(s) de domaine)" % [
+		Time.get_ticks_msec() / 1000.0, Engine.get_version_info().string, RenderingServer.get_current_rendering_method(), voitures.size(), interactions.liste.size(),
 		Catalogues.voitures().size(), Catalogues.pieces().size(), modules.size()])
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## La voiture du joueur (0,4 s de calcul) se bâtit dans un autre fil pendant que la ville se construit : la vieille
+## Golf du départ, et celle de la partie à reprendre.
+func _preparer_ma_voiture() -> void:
+	FabriqueVoitures.preparer(str(Concessions.VIEILLE.model))
+	if reprendre_sauvegarde:
+		var sections: Variant = Sauvegarde.lire_fichier(Sauvegarde.fichier).get("sections")
+		if sections is Dictionary and sections.get("carriere") is Dictionary and sections.carriere.get("car") is Dictionary:
+			FabriqueVoitures.preparer(str(sections.carriere.car.get("model", "")))
 
 
 ## Découvre et branche les modules de domaine (fichiers modules/*.gd héritant de ModuleDomaine).
