@@ -252,6 +252,15 @@ d'usine) ; le décor reflété est dessiné par `scripts/voitures/peinture.gdsha
 Pièces séparées sur la voiture en réparation : `Carrosserie.separer_baie()` / `reunir_baie()`, `separer_chassis(ids)` / `reunir_chassis()`.
 Ancres de la baie utilisées : `coils` (tableau, un par cylindre), `gearbox`, `bellhousing`, `starter`, `timing`, `inj`, `belt`, `tens`, `lambda`.
 
+### Gestes de tuning (`GestesTuning`, `scripts/atelier/gestes/gestes_tuning.gd`, module `gestes_tuning`)
+
+Les étapes de `ClientsTuning` faites à la main, sans rien changer à ce module : pour l'étape en cours de chaque commande au poste, des
+points `prepa:<commande>:<zone>:<geste>` sur la voiture, par rangs ; le dernier appelle `ClientsTuning.etape`. Onze familles : roues,
+pneus, freins, suspension (sur chandelles), échappement (dessous), turbo, admission (capot ouvert), cartographie (valise, sangles),
+peinture (ponçage, apprêt, deux couches, cuisson, polissage), film, et fixations pour le reste. Même vue rapprochée que l'atelier.
+Le bouton « Faire : … » du panneau reste ; `atelier.gestes_detailles = false` retire les points. L'aspect de la voiture se déduit de
+l'étape : gestes et boutons se mélangent. Une étape entamée reprend à son début après un chargement.
+
 ### Personnages (`Personnage`, `scripts/personnages/`)
 
 Clients, salariés, candidats, conducteurs, contrôleur, voisine, ingénieur, autre joueur, policier (`AgentPolice`) : tous des `Personnage`.

@@ -40,6 +40,8 @@ static func _dire(outil: String, mdl: String, famille: String = "") -> String:
 static func pour(it: Interactif, mdl: String) -> String:
 	var p := it.nom.split(":")
 	var t := it.texte()
+	if p[0] + ":" == GestesTuning.PREFIXE:
+		return str(it.get_meta("outil", ""))
 	if p[0] == "freins":
 		match p[2]:
 			"ecrou":
