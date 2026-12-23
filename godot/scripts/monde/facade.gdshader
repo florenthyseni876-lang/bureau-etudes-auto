@@ -38,9 +38,9 @@ vec3 matiere(int style, vec3 teinte, float s, float h, inout float rugosite) {
 		vec2 b = vec2(s / 0.25 + 0.5 * mod(rang, 2.0), h / 0.075);
 		vec2 f = fract(b);
 		float id = hash(floor(b));
-		vec3 brique = vec3(0.62, 0.30, 0.22) * (0.82 + 0.3 * id) * teinte;
+		vec3 brique = vec3(0.45, 0.17, 0.11) * (0.82 + 0.3 * id) * teinte;
 		rugosite = 0.9;
-		return (f.x < 0.06 || f.y < 0.14) ? vec3(0.72, 0.69, 0.64) * teinte : brique * (0.9 + 0.1 * grain);
+		return (f.x < 0.06 || f.y < 0.14) ? vec3(0.52, 0.49, 0.44) * teinte : brique * (0.9 + 0.1 * grain);
 	} else if (style == 2) {
 		// pierre de taille : assises de 45 cm, blocs de 0,9 à 1,4 m
 		float rang = floor(h / 0.45);
@@ -49,7 +49,7 @@ vec3 matiere(int style, vec3 teinte, float s, float h, inout float rugosite) {
 		vec2 f = fract(b);
 		float id = hash(floor(b));
 		rugosite = 0.85;
-		vec3 pierre = vec3(0.86, 0.82, 0.74) * (0.9 + 0.12 * id) * teinte * (0.93 + 0.07 * grain);
+		vec3 pierre = vec3(0.72, 0.66, 0.55) * (0.9 + 0.12 * id) * teinte * (0.93 + 0.07 * grain);
 		return (f.x < 0.015 || f.y < 0.035) ? pierre * 0.78 : pierre;
 	} else if (style == 4) {
 		// béton banché : panneaux de 2,5 m et trous de banche

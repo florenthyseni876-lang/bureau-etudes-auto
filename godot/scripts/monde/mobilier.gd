@@ -357,6 +357,7 @@ func _arbres() -> void:
 	Outils3D.multimesh(self, tronc, troncs, Outils3D.materiau(Color(0.33, 0.24, 0.16), 0.95), [], 180.0).name = "Troncs"
 	var mf := StandardMaterial3D.new()
 	mf.vertex_color_use_as_albedo = true
+	mf.vertex_color_is_srgb = true
 	mf.roughness = 0.95
 	for k in masses.size():
 		var t: Array = []
