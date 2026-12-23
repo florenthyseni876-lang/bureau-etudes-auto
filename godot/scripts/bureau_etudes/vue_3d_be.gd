@@ -16,6 +16,9 @@ var _haut := 0.2
 var _zoom := 1.5
 var _attente := 0.0
 var _sol: MeshInstance3D
+var _ciel: Environment
+var _soleil: DirectionalLight3D
+var _projecteur: SpotLight3D
 var _recul := 13.0                ## distance de la caméra au zoom 1
 var _hauteur := 0.62              ## point visé
 
@@ -45,7 +48,9 @@ func _init() -> void:
 	var we := WorldEnvironment.new()
 	we.environment = env
 	_vue.add_child(we)
+	_ciel = env
 	var soleil := DirectionalLight3D.new()
+	_soleil = soleil
 	soleil.rotation = Vector3(-0.95, 0.6, 0)
 	soleil.light_energy = 1.3
 	soleil.shadow_enabled = true
@@ -69,6 +74,27 @@ func _init() -> void:
 	sol.material_override = MateriauxVoiture.uni(Color(0.24, 0.26, 0.3), 0.45, 0.1)
 	_plateau.add_child(sol)
 	_sol = sol
+
+
+## Présentation d'un modèle : pénombre et projecteur, réglés par `eclairer` (0 à 1).
+func scene_de_nuit() -> void:
+	_ciel.background_color = Color(0.015, 0.018, 0.026)
+	_projecteur = SpotLight3D.new()
+	_projecteur.position = Vector3(1.5, 6.5, 3.0)
+	_projecteur.spot_range = 14.0
+	_projecteur.spot_angle = 38.0
+	_projecteur.shadow_enabled = true
+	_vue.add_child(_projecteur)
+	_projecteur.look_at_from_position(_projecteur.position, Vector3.ZERO)
+	_haut = 0.12
+	_hauteur = 0.35
+	eclairer(0.0)
+
+
+func eclairer(k: float) -> void:
+	_ciel.ambient_light_energy = 0.55 * k
+	_soleil.light_energy = 0.35 * k
+	_projecteur.light_energy = 9.0 * k
 
 
 func montrer(s: Dictionary) -> void:

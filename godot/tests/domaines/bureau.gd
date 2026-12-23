@@ -440,6 +440,9 @@ func _test_marque() -> Array:
 				var r := CompetitionBE.engager(e, ev.key, "m1", CompetitionBE.pilotes(int(ev.y))[4].n, 2)
 				vues.engage = r
 			a.appuyer("Trimestre suivant")
+		elif a is LancementBE:
+			vues.lancement = true
+			a.appuyer("Passer")
 		elif a is CourseBE:
 			vues.course = true
 			a.appuyer("Aller à l'arrivée")
@@ -455,7 +458,7 @@ func _test_marque() -> Array:
 			a.appuyer("Refermer le journal")
 		await _images(2)
 	var m: Dictionary = e.G.models[0]
-	if float(m.sold) <= 0.0 or not vues.has("journal") or not vues.has("course"):
+	if float(m.sold) <= 0.0 or not vues.has("journal") or not vues.has("lancement") or not vues.has("course"):
 		err.append("vendues %s, fenêtres vues %s, faillite %s" % [m.sold, vues.keys(), e.G.over])
 	# toutes les pages se construisent, à la manette aussi (LB / RB)
 	for i in 7:

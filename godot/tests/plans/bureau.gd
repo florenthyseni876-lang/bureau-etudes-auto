@@ -3,7 +3,7 @@ extends PlansCaptures
 
 
 func plans() -> Dictionary:
-	var d := {"bureau_fonder": [10.0 * 60, _plan_fonder], "bureau_journal": [10.0 * 60, _plan_journal], "bureau_course": [10.0 * 60, _plan_course], "bureau_banc": [10.0 * 60, _plan_banc.bind(0)], "bureau_banc_resistance": [10.0 * 60, _plan_banc.bind(2)], "bureau_banc_thermique": [10.0 * 60, _plan_banc.bind(0, true)], "bureau_usine_siege": [10.0 * 60, _plan_usine_siege], "bureau_moteurs_3d": [10.0 * 60, _plan_moteurs.bind(false)], "bureau_moteurs_ecorches": [10.0 * 60, _plan_moteurs.bind(true)], "bureau_galerie_3d": [10.0 * 60, _plan_galerie], "bureau_ponton": [10.0 * 60, _plan_etape.bind(1, 1950)], "bureau_carrosserie_1925": [10.0 * 60, _plan_etape.bind(1, 1925)]}
+	var d := {"bureau_fonder": [10.0 * 60, _plan_fonder], "bureau_journal": [10.0 * 60, _plan_journal], "bureau_lancement": [10.0 * 60, _plan_lancement], "bureau_course": [10.0 * 60, _plan_course], "bureau_banc": [10.0 * 60, _plan_banc.bind(0)], "bureau_banc_resistance": [10.0 * 60, _plan_banc.bind(2)], "bureau_banc_thermique": [10.0 * 60, _plan_banc.bind(0, true)], "bureau_usine_siege": [10.0 * 60, _plan_usine_siege], "bureau_moteurs_3d": [10.0 * 60, _plan_moteurs.bind(false)], "bureau_moteurs_ecorches": [10.0 * 60, _plan_moteurs.bind(true)], "bureau_galerie_3d": [10.0 * 60, _plan_galerie], "bureau_ponton": [10.0 * 60, _plan_etape.bind(1, 1950)], "bureau_carrosserie_1925": [10.0 * 60, _plan_etape.bind(1, 1925)]}
 	for i in 5:
 		d["bureau_piste_" + str(PisteBE.DECORS[i][0])] = [10.0 * 60, _plan_piste.bind(i, ["poursuite", "poursuite", "cote", "cockpit", "poursuite"][i])]
 	d["bureau_piste_helico"] = [10.0 * 60, _plan_piste.bind(1, "helico")]
@@ -81,6 +81,16 @@ func _plan_journal() -> void:
 	var e := _marque(1960, 8)
 	EcranMarque.ouvrir(_car()).journal(e.G.models[0])
 	await _attendre(3)
+
+
+func _plan_lancement() -> void:
+	var e := _marque(1960, 8)
+	var l := LancementBE.ouvrir(EcranMarque.ouvrir(_car()), e.G.models[0])
+	while l._tache >= 0:
+		await _attendre(1)
+	l._t = 4.0
+	await _attendre(2)
+	l.set_process(false)
 
 
 func _plan_course() -> void:
