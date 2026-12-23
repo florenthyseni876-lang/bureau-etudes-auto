@@ -201,13 +201,15 @@ func _lancable() -> bool:
 func _etape(o: Container, id: String) -> void:
 	_maj.clear()
 	for g: Dictionary in OutilsBE.table("UI")[id]:
-		titre_section(o, g.t if g.t != "Mes moteurs et moteurs tout prêts" else "Moteurs tout prêts")
+		titre_section(o, g.t)
 		var nom := str(g.t)
 		if ConceptionBE.note(nom, e) != "":
 			var l := note(o, "")
 			_maj.append(func() -> void: l.text = ConceptionBE.note(nom, e))
 		for it: Dictionary in g.items:
 			match str(it.type):
+				"myeng":
+					_mes_moteurs(o)
 				"range":
 					_curseur(o, it)
 				"seg":
@@ -386,6 +388,54 @@ func _moteurs(o: Container) -> void:
 			_accepte = ""
 			_prix = 0.0
 			_recalculer())
+
+
+## Moteurs enregistrés (js/27) : garder celui-ci, en remonter ou en supprimer un, et l'essayer au banc.
+func _mes_moteurs(o: Container) -> void:
+	boutons_ligne(o, [["Essayer ce moteur au banc", func() -> void: EcranBanc.ouvrir(car)]])
+	var l := MesMoteursBE.liste(e)
+	var t := _tete(o, "Mes moteurs", "")
+	(t[2] as Label).text = "%d enregistré%s" % [l.size(), "s" if l.size() > 1 else ""] if not l.is_empty() else ""
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	t[0].add_child(h)
+	var nom := LineEdit.new()
+	nom.max_length = 40
+	nom.placeholder_text = "Nom du moteur"
+	nom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(nom)
+	h.add_child(_bouton("Enregistrer ce moteur", func() -> void:
+		var m := MesMoteursBE.enregistrer(e, nom.text if nom.text.strip_edges() != "" else str(e.S.name))
+		Interface.notifier("Moteur enregistré : %s." % m.name, "bien")
+		_refaire()))
+	if l.is_empty():
+		note(t[0], "Enregistrez ce moteur pour le réutiliser dans d'autres voitures.", GRIS)
+		return
+	var ob := OptionButton.new()
+	ob.fit_to_longest_item = false
+	ob.custom_minimum_size.y = 38.0
+	for m: Dictionary in l:
+		ob.add_item("%s · %s%s" % [m.name, m.sum, "" if MesMoteursBE.accessible(e, m) else " (trop moderne)"])
+		ob.set_item_disabled(ob.item_count - 1, not MesMoteursBE.accessible(e, m))
+	t[0].add_child(ob)
+	boutons_ligne(t[0], [["Monter ce moteur", func() -> void:
+		var m: Dictionary = l[ob.selected]
+		if ob.is_item_disabled(ob.selected):
+			return
+		MesMoteursBE.monter(e, m)
+		_accepte = ""
+		_prix = 0.0
+		Interface.notifier("%s est monté dans ce projet." % m.name, "bien")
+		_tout()], ["Supprimer ce moteur", func() -> void:
+		var m: Dictionary = l[ob.selected]
+		confirmer("Supprimer le moteur « %s » ?" % m.name, "Supprimer", func() -> void:
+			MesMoteursBE.supprimer(e, m.name)
+			_refaire())]])
+
+
+func _refaire() -> void:
+	rafraichir()
+	_tout()
 
 
 func _carrosseries(o: Container) -> void:

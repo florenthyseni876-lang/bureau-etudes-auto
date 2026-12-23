@@ -124,7 +124,6 @@ func avancer(dt: float) -> void:
 			marche = false
 			montee = {}
 			charge = 0.0
-			etat = _calculer()
 	_chauffer(dt)
 
 
