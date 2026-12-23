@@ -291,7 +291,16 @@ func _famille_pieces(o: Dictionary) -> GestesPieces:
 
 
 ## Toutes les étapes génériques d'une pièce : fixations, couvercle, dépose, pose, couvercle, fixations.
-func _piece_generique(o: Dictionary, id: String, journal: Array[String]) -> bool:
+## Filtre d'habitacle : la portière passager s'ouvre avant et se referme après.
+func _piece_generique(o: Dictionary, id: String, j: Array[String]) -> bool:
+	if id == "filtre_hab" and not await _faire(o, "p/portiere", j):
+		return false
+	if not await _piece_seule(o, id, j):
+		return false
+	return id != "filtre_hab" or await _faire(o, "p/portiere", j)
+
+
+func _piece_seule(o: Dictionary, id: String, journal: Array[String]) -> bool:
 	var sp: Dictionary = GestesPieces.SPECS[id]
 	var n := (sp.fix as Array).size()
 	var pas := []

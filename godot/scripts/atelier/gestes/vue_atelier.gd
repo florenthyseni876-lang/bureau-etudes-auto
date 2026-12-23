@@ -148,7 +148,9 @@ func _zone_de(it: Interactif) -> String:
 	if p[0] == "freins":
 		return "habitacle" if p[2] == "pedale" else "roue:" + (p[3] if p.size() > 3 else "0")
 	if p[0] == "vidange":
-		return "moteur" if p[2] in ["remplissage", "verser", "jauge"] else "dessous"
+		return "moteur" if p[2] in ["remplissage", "verser", "jauge", "entonnoir"] else "dessous"
+	if p[2] == "portiere":
+		return "habitacle"
 	if p[2].begins_with("protection"):
 		return "dessous"
 	if p[2] in ["bougie", "courroie"]:
