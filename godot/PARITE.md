@@ -1,7 +1,7 @@
 # Parité avec la version web — mode « Carrière de mécanicien »
 
 Audit du 23 décembre 2026. Référence : `js/40` à `js/66` et les scénarios `tests/scenarios/10` à `56` (branche `main`, c71bbb4).
-Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a ses propres comparaisons avec le web (`tests/domaines/bureau.gd`).
+Le Bureau d'études (`js/00` à `js/31`) a son propre audit, en fin de fichier.
 
 ## Méthode
 
@@ -22,7 +22,6 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 
 | # | Manque | Web | Aujourd'hui dans Godot | Domaine |
 |---|---|---|---|---|
-| A1 | Panne à diagnostiquer : aucune aide | `61`, `46` | la fiche n'affiche qu'une étape : « ▶ Rendre la voiture ». Le web montre les indices déjà relevés, les moyens de chercher, puis les étapes une fois la pièce trouvée | atelier |
 | A2 | Réparer une panne trouvée sans les gestes réels | `46`, `25-meca-pannes` | les gestes ne se branchent que sur les pièces écrites dans l'ordre ; une panne a un ordre vide, tout se fait par les boutons du panneau | atelier |
 | A3 | Une seule voiture à la fois par famille de gestes | `46` | avec deux voitures aux freins, la seconde n'a que les boutons (`Atelier._brancher_gestes`) | atelier |
 | A5 | Travail automatique continu | `55`, `39-meca-auto` | J traite d'un coup les voitures présentes, puis s'arrête ; le web enchaîne les clients qui arrivent, sous les yeux du joueur, jusqu'à un nouvel appui | atelier |
@@ -42,7 +41,6 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 |---|---|---|---|
 | C1 | Se baisser (touche X) pour regarder sous la voiture | `47`, `34-meca-chassis` | joueur |
 | C6 | Agrandissements de la réserve visibles dans le garage | `66`, `55-meca-patron` | monde |
-| C7 | Portraits sur les CV | `60`, `60b` | carrière |
 | C8 | Ouvrir et refermer la portière passager pour le filtre d'habitacle | `44h`, `46`, `33-meca-habitacle` | gestes |
 | C9 | Entonnoir à poser et à retirer pour le remplissage | `46` | gestes |
 | C10 | Site de commande : vider le panier, +5, filtres « courantes » et « rares » | `59` | atelier |
@@ -58,9 +56,11 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 | B8 | Enregistrement automatique toutes les 30 s | intégré avec prototype-godot | enregistrement |
 | C2 | Du stock du garage au coffre | onglet « Réserve du garage », seulement là où l'on travaille ou chez soi | ma_voiture : réserve |
 | C3 | Tuning : commander, repérer, points à viser | menu, carnet, `poste:…` | tuning_clients : commander, viser |
+| A1 | Panne à diagnostiquer : aide | `scripts/atelier/pannes/fiche_panne.gd` : ce que dit le client, indices relevés, moyens de chercher par endroit ; « Rendre la voiture » seulement après la cause ; puis étapes, dégâts en chaîne compris | pannes : fiche de diagnostic |
 | A4 | Objectif du premier client qui suit l'avancement | `scripts/carriere/premier_client.gd` : attendre, accueillir, commander, prendre, monter sur le pont, réparer, refermer, rendre | carriere : premier client |
 | C4 | L'automobiliste en panne fait signe | posture « salue » | depannage : batterie à plat |
 | C5 | Recherche dans le suivi de gestion | client, plaque, modèle, travail ou personne ; la liste suit la frappe | carriere : suivi de gestion |
+| C7 | Portraits sur les CV, les rendez-vous et l'équipe | `scripts/carriere/portrait.gd` : la même personne que celle qui vient à l'entretien | carriere : employés en jeu |
 | C12 | Mode administrateur : « Outils » et gestes | bouton « Outils » (établi), « Gestes réels » ou « Tout par les boutons » ; « Finir le travail » prend les pièces et garde l'expérience entière | carriere : administrateur |
 
 ## Écarts voulus
@@ -114,7 +114,7 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 | Essai sur route | `41` | fait | `atelier/pannes/` | pannes : essai conduit |
 | 35 symptômes, fausses pistes, dégâts en chaîne | `51`, `51b` | fait | `donnees/`, `atelier/pannes/` | pannes : chaque symptôme |
 | Réparer une panne avec les gestes réels | `46` | absent (A2) | — | — |
-| Étapes affichées d'un travail | `61` | partiel (A1) | `panneaux_atelier.gd` (`_fiche_ordres`) | vu en jeu |
+| Étapes affichées d'un travail | `61` | fait | `panneaux_atelier.gd` (`_fiche_ordres`), `pannes/fiche_panne.gd` | pannes : fiche de diagnostic |
 | Replier la liste des étapes (touche I) | `61` | absent (mineur) | — | — |
 | Gestes : vidange, roues, freins, tambours, pneus | `46` | fait | `gestes_vidange.gd`, `gestes/gestes_freins.gd` | gestes |
 | Gestes : batterie, filtres, bougies, courroies, embrayage, liaison au sol | `46`, `46u` | fait | `gestes/gestes_pieces.gd` | gestes : pièces à la suite, trois architectures |
@@ -165,7 +165,7 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 | Société, salaire, dividendes, impôt | `57` | fait | `carriere/societe.gd` | carriere : société = web |
 | Décisions de la société à deux | `57` | absent (B6) | — | — |
 | Annonces, CV, entretiens, équipe | `60` | fait | `carriere/employes.gd`, `entretien.gd` | carriere : employés |
-| Portraits sur les CV | `60` | absent (C7) | — | — |
+| Portraits sur les CV | `60` | fait | `carriere/portrait.gd` | carriere : employés en jeu |
 | Tableau de bord, registre, rentabilité | `65` | fait | `carriere/gestion.gd` | carriere : suivi = web |
 | Recherche dans le registre | `65` | fait | `carriere/panneaux_gestion.gd` | carriere : suivi de gestion |
 | Prix, affluence, travaux acceptés, contrat de flotte | `66` | fait | `carriere/patron.gd` | carriere : réglages = web |
@@ -211,3 +211,63 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 | 54-ambiance | son |
 | 11, 54-gestion-telephone, 52-virage-tactile | écart voulu (tactile) |
 | 17, 28, 29, 52-rendu-moderne | rendu et performances : tests propres à Godot (monde, circulation, regions) |
+
+---
+
+# Bureau d'études et constructeur (`js/00` à `js/31`, scénarios 01 à 09)
+
+Audit du 23 décembre 2026, même méthode : environ 1 400 textes du web cherchés dans Godot (74 sans équivalent proche, tous lus), libellés de
+boutons et de titres, puis lecture des écrans web page par page face aux écrans Godot. Les calculs (moteur, véhicule, banc, essais, marché,
+presse, rivaux, marketing, courses) sont comparés au web par `tests/domaines/bureau.gd` : aucun écart connu.
+
+**Limites.** Lu dans le code et sur les captures existantes, pas rejoué de bout en bout ; les dessins (piste, montage, moteurs) n'ont pas été
+recomparés image par image.
+
+## Manques, du plus gênant au moins gênant
+
+| # | Manque | Web | Aujourd'hui dans Godot | Gêne |
+|---|---|---|---|---|
+| E1 | Carrière de constructeur à part, fondée en 1900, 1920, 1950, 1980 ou 2000, avec trois difficultés, nom et partie propre | `21` (`START`), `22` (accueil) | la marque ne se fonde que depuis la carrière de mécanicien, à l'année en cours. Les règles des époques existent (`EntrepriseBE.nouvelle`) et sont testées, mais aucun menu n'y mène : tout le jeu de 1900 à 2020 (technologies, francs, normes, courses anciennes) est inaccessible | forte |
+| E2 | Fiche chiffrée de chaque étape | `16`, `15` | seules huit valeurs générales sont affichées. Manquent : moteur (cylindrée, ch/l, PME, rendement, masse, prix de revient ; notes de fiabilité, agrément, douceur, sonorité), carrosserie (dimensions, Cx, SCx, répartition, appui, centre de gravité, coffre), trains (adhérence, freinage, disque maxi, équilibre sous-vireur ou survireur), habitacle (places, coffre, masse, coût, silence) | forte |
+| E3 | Étagement de la boîte : diagramme en dents de scie, tableau des rapports | `16` (`gearData`) | absent : on règle les rapports sans voir leur effet | forte |
+| E4 | Explications des réglages lisibles sans souris | `18` | seulement en infobulle au survol : invisibles à la manette et sur Steam Deck | forte |
+| E5 | Lancement d'un modèle : scène de présentation, puis journal en double page avec articles complets | `22` (`showLaunch`, `showJournal`, `longReview`), `23` | journal en fenêtre avec notes, qualités et regrets ; ni scène, ni articles, ni sons | moyenne |
+| E6 | Lire une courbe point par point (souris, flèches) et tableau des valeurs | `15`, `16` | courbes fixes | moyenne |
+| E7 | Vues de face, d'arrière et de dessus cotées ; repérer un élément sur la voiture en 3D | `24` | voiture en 3D qui tourne, et profil à l'étape Transmission ; pas de cotes ni de repère | moyenne |
+| E8 | Taper un prix exact | `22` | boutons de −10 % à +10 % et « Prix conseillé » | faible |
+| E9 | Mesures : 80 à 120 km/h, poids par cheval, CO₂, autonomie | `17` | CO₂ et autonomie seulement dans la fiche technique | faible |
+| E10 | Compétition : liste « Mes engagements » (voiture, pilote, préparation, payé), pilotes et talent hors inscription | `30` | « Inscrit » dans le calendrier ; pilotes visibles à l'inscription | faible |
+| E11 | Coupe 2D animée du moteur entier | `06` | moteur 3D écorché et cycle d'un cylindre | faible |
+| E12 | Enregistrer un moteur ouvre l'atelier de montage | `27` | deux boutons séparés | faible |
+
+## Écarts voulus
+
+| Fonction du web | Choix dans Godot |
+|---|---|
+| Couper le son ou les animations dans chaque page | Réglages généraux du jeu |
+| Carrosserie et moteur en dessins ou en 3D au choix | 3D d'abord, dessin de profil là où il sert |
+| Installation sur téléphone, mise à jour, commandes tactiles | Sans objet sur Steam |
+
+## Tableau par page
+
+| Fonction du web | Fichier js | État | Fichier Godot | Test |
+|---|---|---|---|---|
+| Calcul du moteur et du véhicule, contrôles | `01` à `04`, `07c`, `13` | fait | `moteur_be.gd`, `vehicule_be.gd` | bureau : 2 tests = web |
+| Dessin de la voiture | `05`, `24` | partiel (E7) | `dessin_voiture_be.gd`, `vue_3d_be.gd` | captures |
+| Moteur en 3D, écorché, pièces expliquées | `06`, `07`, `07b` | fait, sauf coupe 2D (E11) | `moteur_3d_be.gd`, `vue_moteur_be.gd` | bureau : moteur en 3D |
+| Banc, températures, pannes, résistance, durée de vie, son | `08`, `09`, `12`, `14` | fait | `ecran_banc.gd`, `banc_be.gd` | bureau : banc = web |
+| Chambre de combustion, quatre temps, rotor | `10`, `13` | fait | `cycle_be.gd` | bureau : quatre temps |
+| Graphiques et planches chiffrées | `15`, `16` | partiel (E2, E3, E6) | `graphe_be.gd` | — |
+| Piste, 400 m, 1 000 m, vitesse stabilisée, décors et vues | `11`, `17`, `25` | fait, mesures partielles (E9) | `ecran_essais.gd`, `piste_be.gd` | bureau : écran des essais |
+| Endurance | `26` | fait | `ecran_essais.gd` | bureau : essais = web |
+| Réglages des sept étapes | `18`, `19` | fait, aides en infobulle (E4) | `ecran_conception.gd` | bureau : marque jouée |
+| Époques, technologies, normes, monnaies | `20` | règles faites, inaccessibles avant l'année en cours (E1) | `epoques_be.gd`, `entreprise_be.gd` | bureau : 7 parties = web |
+| Siège, gamme, recherche, usine, banque, marché, historique | `21`, `22` | fait (E8) | `ecran_marque.gd` | bureau : entreprise, vingt ans |
+| Lancement, journal, sons | `22`, `23` | partiel (E5) | `ecran_marque.gd` (`journal`) | bureau : marque jouée |
+| Mode libre, voitures de base | `19`, `22` | fait | `libre_be.gd` | bureau : mode libre |
+| Mes moteurs | `27` | fait (E12) | `mes_moteurs_be.gd` | bureau |
+| Montage du moteur, par l'ingénieur ou par le joueur | `28` | fait | `ecran_montage.gd`, `atelier_montage_be.gd` | bureau : montage |
+| Constructeurs rivaux | `29` | fait | `rivaux_be.gd` | bureau : entreprise = web |
+| Compétition et course vue du dessus | `30` | fait (E10) | `competition_be.gd`, `course_be.gd` | bureau : marque jouée |
+| Publicité, réseau, salons, décisions | `31` | fait | `marketing_be.gd` | bureau : entreprise = web |
+| Accueil : nouvelle carrière, continuer | `22` | absent (E1) | — | — |

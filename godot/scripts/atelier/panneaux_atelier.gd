@@ -52,7 +52,7 @@ static func Carnet_nombre(v: float) -> String:
 static func _progres(a: Atelier, o: Dictionary) -> String:
 	if not (o.ordre as Array).is_empty():
 		return "%d/%d" % [(o.ordre as Array).filter(func(id: String) -> bool: return o.done.has(id)).size(), (o.ordre as Array).size()]
-	return "réparé" if o.get("symp") is Dictionary and o.done.has(o.symp.c) else "à diagnostiquer"
+	return "réparé" if o.get("symp") is Dictionary and o.done.has(o.symp.c) else ("cause trouvée" if Diagnostic.trouvee(o) else "à diagnostiquer")
 
 
 # ═══════════ Comptoir et devis ═══════════
@@ -188,13 +188,20 @@ static func _carte_piece(a: Atelier, p: Panneau, c: Container, o: Dictionary, q:
 	var tags := []
 	if (o.ordre as Array).has(id):
 		tags.append("demandé")
+	elif not o.done.has(id) and Diagnostic.a_changer(o, id):
+		tags.append("en cause" if id == str(o.symp.c) else "abîmée par la panne")
+	elif not o.insp.has(id) and not Diagnostic.trouvee(o) and Diagnostic.suspects(o).has(id):
+		tags.append("à contrôler")
 	var boutons := []
 	var info := []
 	var acces := a.acces(o, id)
 	if o.done.has(id):
 		tags.append("remplacé")
 	elif par_gestes:
-		info.append("Travail fait par les gestes sur la voiture : " + a.manque(o))
+		if Diagnostic.a_changer(o, id):
+			info.append("Travail fait par les gestes sur la voiture : " + a.manque(o))
+		if not o.insp.has(id) and acces == "":
+			boutons.append(["Inspecter", func() -> void: _agir(p, func() -> String: return a.inspecter(o, id), rouvrir)])
 	elif o.rem.has(id):
 		tags.append("démonté")
 		var neuf := a.inventaire.trouver("neuve", id) >= 0
@@ -223,7 +230,7 @@ static func _carte_piece(a: Atelier, p: Panneau, c: Container, o: Dictionary, q:
 		info.append("Requis : %s." % ", ".join(besoins))
 	if id == "huile" and mdl != "" and not o.done.has(id):
 		info.append("Capacité du moteur : %s l (%s)." % [PiecesAuto._fm(PiecesAuto.huile_l(mdl)), Catalogues.voiture(mdl).get("eng", {}).get("visc", "")])
-	var accent := VERT if o.done.has(id) else (ORANGE if (o.ordre as Array).has(id) else Color(0, 0, 0, 0))
+	var accent := VERT if o.done.has(id) else (ORANGE if Diagnostic.a_changer(o, id) else Color(0, 0, 0, 0))
 	p.carte(c, PiecesAuto.nom(mdl, id) + (" · " + ", ".join(tags) if not tags.is_empty() else ""), a.mots(o, "\n".join(info)), [], boutons, accent)
 
 
@@ -628,13 +635,21 @@ static func _fiche_ordres(a: Atelier) -> String:
 	var lignes: Array[String] = []
 	var proche := _ordre_proche(a)
 	if not proche.is_empty() and proche.get("etat", "") == "travail":
-		lignes.append("[b]%s · %s%s[/b]" % [proche.nom if proche.type == "travaux" else "Diagnostic", a.nom_voiture(proche), a.etiquette(proche)])
+		if not Diagnostic.trouvee(proche):
+			lignes.append_array(FichePanne.recherche(a, proche))
+			return "\n".join(lignes)
+		var panne: bool = proche.get("symp") is Dictionary
+		lignes.append("[b]%s · %s%s[/b]" % [("Réparation, en cause : " + FichePanne._nom(proche, str(proche.symp.c)).to_lower()) if panne else proche.nom, a.nom_voiture(proche), a.etiquette(proche)])
 		var etapes: Array = []
 		for g: GestesTravail in a.familles_de(proche):
 			etapes.append_array(g.etapes())
-		for id: String in proche.ordre:
+		for id: String in Diagnostic.a_remplacer(proche):
 			if not a.pieces_par_gestes(proche).has(id):
-				etapes.append([PiecesAuto.nom(str(proche.mdl), id) + (" (démonté)" if proche.rem.has(id) else ""), proche.done.has(id)])
+				for et: Array in FichePanne.etapes_piece(a, proche, id):
+					if not etapes.any(func(x: Array) -> bool: return x[0] == et[0]):
+						etapes.append(et)
+		if panne:
+			etapes.append(["Tout remonter et refermer (roues, pont, capot)", a.blocage(proche).is_empty() and Diagnostic.a_remplacer(proche).all(func(id: String) -> bool: return proche.done.has(id))])
 		etapes.append(["Terminer (habitacle)" if Atelier.a_moi(proche) else "Rendre la voiture (panneau de la voiture : liquide)" if proche.has("noir") else "Rendre la voiture (cour, comptoir)", false])
 		var courante := true
 		for et: Array in etapes:
@@ -652,6 +667,8 @@ static func _fiche_ordres(a: Atelier) -> String:
 		var gv: GestesTravail = a.gestes_de(proche)
 		if gv is GestesVidange and (gv as GestesVidange).e.bac == "main":
 			lignes.append("[color=#8fb8ff]En main : bac de vidange[/color]")
+		if panne and not (Diagnostic.symptome_de(proche).get("ch", []) as Array).all(func(id: String) -> bool: return proche.insp.has(id) or proche.parts.get(id, {"na": 1}).has("na")):
+			lignes.append("[color=#8fb8ff]Contrôlez aussi les pièces voisines : la panne a pu en abîmer d'autres.[/color]")
 		return "\n".join(lignes)
 	var actifs := a.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart" and not o.has("staff"))
 	if actifs.is_empty() and a.file.is_empty():

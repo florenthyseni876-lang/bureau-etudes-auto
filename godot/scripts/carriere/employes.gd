@@ -19,6 +19,7 @@ var rng := RandomNumberGenerator.new()
 var rnd: Callable                      ## Callable() → [0, 1[ (tests : suite imposée, comme Math.random)
 var cfg := {"erreurs": 1, "ailleurs": 0.08, "maladie": 0.03}   ## hasards (tests : 0)
 var _derniere := -1.0
+var photos := {}                       ## portraits déjà pris (Portrait), non enregistrés
 var _pers := {}                        ## id d'employé ou de rendez-vous → Personnage
 var _cible := {}                       ## id → [position, regard, pose]
 
