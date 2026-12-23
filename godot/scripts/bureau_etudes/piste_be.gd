@@ -159,8 +159,7 @@ func choisir_decor(d: String) -> void:
 
 
 static func _uni(c: Color, rug := 0.9) -> StandardMaterial3D:
-	var m := Outils3D.materiau(c, rug)
-	return m
+	return Outils3D.materiau(c, rug)
 
 
 static func _teinte() -> StandardMaterial3D:
@@ -306,7 +305,7 @@ func _lampadaires(n: Node3D, poser: Callable, pas: float, allumes: bool) -> void
 		poser.call(Vector3(-4.2, 3.6, z), Vector3(0.13, 7.2, 0.13), Color(0.2, 0.21, 0.23))
 		poser.call(Vector3(-3.3, 7.2, z), Vector3(1.9, 0.09, 0.09), Color(0.2, 0.21, 0.23))
 		tetes.append(_tr(Vector3(-2.6, 7.12, z), Vector3(0.8, 0.12, 0.3)))
-	var m := _uni(Color(0.85, 0.85, 0.8), 0.4)
+	var m: StandardMaterial3D = _uni(Color(0.85, 0.85, 0.8), 0.4).duplicate()   # copie : l'original est partagé avec la ville
 	if allumes:
 		m.emission_enabled = true
 		m.emission = Color(1.0, 0.72, 0.36)

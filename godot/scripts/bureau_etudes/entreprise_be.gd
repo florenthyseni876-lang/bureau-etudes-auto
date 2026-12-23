@@ -14,6 +14,7 @@ var G := {}                       ## la partie : co, y, q, cash, debt, rep, fac,
 var S := {}                       ## la conception en cours
 var moteur: MoteurBE              ## derniers calculs de `S` (voir calculer)
 var vehicule: VehiculeBE
+var libre := false                ## bureau d'études libre (LibreBE) : ni époque, ni marque
 var graine := -1                  ## tests : ≥ 0 = suite de hasard reproductible
 var _reglage := false             ## fin de trimestre en cours (js/31 MK_HOOK) : les effets comptent à partir du trimestre suivant
 
@@ -143,6 +144,16 @@ static func montant(x: float, y: float) -> String:
 
 func argent(x: float) -> String:
 	return montant(x, float(G.y))
+
+
+## Montant calculé aux coûts d'aujourd'hui, ramené à l'époque.
+func argent_brut(x: float) -> String:
+	return argent(x * echelle(date()))
+
+
+## Coût de fabrication de la voiture en conception.
+func cout_fabrication() -> float:
+	return cout_unitaire(mesurer(moteur, vehicule), minf(capacite(int(G.fac)), 2000.0))
 
 
 ## Prix exact, sans abréviation : « 13 940 F ».

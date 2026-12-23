@@ -27,7 +27,7 @@ var noir: Noir         ## travail au noir dans la cour du studio (js/43), état 
 
 
 static func etat_neuf() -> Dictionary:
-	return {"emp": "aucun", "hired": 0, "payFrom": 0, "dipl": {}, "loans": [], "refus": {}, "form": null,
+	return {"emp": "aucun", "grade": 0, "qual": 0, "mission": null, "missions": 0, "notes": [], "hired": 0, "payFrom": 0, "dipl": {}, "loans": [], "refus": {}, "form": null,
 		"stats": {"jobs": 0, "paid": 0, "vid": 0, "earn": 0.0}, "everMeca": false, "ownZone": null, "coin": false, "t": {}, "soc": {}, "pat": {"g": {}, "gest": {}}, "equipe": {"seq": 0, "g": {}},
 		"car": {}, "deal": {"sold": []}, "noir": {}, "arn": {}, "immo": {}}
 
@@ -67,6 +67,11 @@ func reputation() -> float:
 	return _atelier().reputation if _atelier() else 0.0
 
 
+func changer_reputation(dr: float) -> void:
+	if _atelier():
+		_atelier().reputation = clampf(ReglesAtelier.r2(reputation() + dr), 0.0, 100.0)
+
+
 func niveau(comp: String) -> int:
 	return _atelier().niveau(comp) if _atelier() else 1
 
@@ -91,11 +96,17 @@ func employeur() -> Dictionary:
 		lieu = StockAtelier.nom_lieu(str(zone)) if zone != null else ""
 		nom = "Patron · " + lieu
 	var sem := float(e.get("sem", 0.0))
+	var rang := int(e.get("rang", 0))
+	if id == "ing":                       # js/42 employer : le grade fait la paie et le rang
+		var g := MissionsBE.grade(self)
+		nom = str(g.n) + " · Centre technique"
+		sem = float(g.sem)
+		rang = 3 + int(c.get("grade", 0))
 	var paie := str(e.get("paie", "tache"))
 	return {"id": id, "nom": nom, "lieu": lieu, "zone": zone, "salaire": sem if paie == "mois" else float(e.get("part", 0.0)), "paie": paie,
 		"part": float(e.get("part", 0.0)), "sem": sem, "mois": ReglesAtelier.rond(sem * 30.0 / ReglesCarriere.PAYDAYS),
 		"niveauxAutorises": int(e.get("niv", 0)), "loyer": float(e.get("loyer", 0.0)), "net": bool(e.get("net", false)),
-		"compte": bool(e.get("net", false)), "rang": int(e.get("rang", 0))}
+		"compte": bool(e.get("net", false)), "rang": rang}
 
 
 ## Embauche (js/42 hire) : change de poste, la paie à la semaine repart d'aujourd'hui.
@@ -105,6 +116,8 @@ func embaucher(id: String) -> bool:
 	c.emp = id
 	c.hired = jour()
 	c.payFrom = jour()
+	if id != "ing":
+		c.mission = null
 	if ReglesCarriere.POSTES_MECA.has(id):
 		c.everMeca = true
 	if id == "patron":
@@ -115,6 +128,7 @@ func embaucher(id: String) -> bool:
 
 func demissionner() -> void:
 	c.emp = "aucun"
+	c.mission = null
 	Partie.emettre("carriere:emploi", {"id": "aucun"})
 
 
@@ -496,6 +510,8 @@ func tutoriel() -> Dictionary:
 
 func objectifs() -> Array:
 	var g := []
+	if c.emp == "fondateur":
+		return g
 	var e := employeur()
 	var p := profil()
 	var pr := ReglesCarriere.promotion()
@@ -520,8 +536,17 @@ func objectifs() -> Array:
 		g.append({"titre": "Être embauché chez Maison Aurèle", "manque": ReglesCarriere.manquants(ReglesCarriere.emploi("aurele").get("req", {}), p), "zone": "garage3"})
 	if c.emp != "brivio":
 		g.append({"titre": "Être embauché chez Scuderia Brivio", "manque": ReglesCarriere.manquants(ReglesCarriere.emploi("brivio").get("req", {}), p), "zone": "garage4"})
+	if not (c.dipl as Dictionary).has("ing"):
+		g.append({"titre": "Obtenir le diplôme d'ingénieur", "manque": ReglesCarriere.manquants(ReglesCarriere.diplome("ing").get("req", {}), p), "zone": "ecole"})
+	elif c.emp != "ing":
+		g.append({"titre": "Rejoindre le centre technique comme ingénieur", "manque": ReglesCarriere.manquants(ReglesCarriere.donnees().ingenieur_requis, p), "zone": "bureau"})
+	if c.emp == "ing" and int(c.grade) < 3:
+		var reste := maxi(0, int(MissionsBE.grade(self).need) - int(c.qual))
+		g.append({"titre": "Devenir %s" % str(ReglesCarriere.donnees().grades_ingenieur[int(c.grade) + 1].n).to_lower(), "manque": ["Valider %d mission%s avec une note d'au moins %d/20" % [reste, "s" if reste > 1 else "", 12 + int(c.grade)]], "zone": "bureau"})
 	if c.emp == "meca" and not c.coin:
 		g.append({"titre": "Reprendre le Garage du Coin", "manque": ReglesCarriere.manquants(ReglesCarriere.reprise().get("req", {}), p), "zone": "garage1"})
+	var manque := conditions_fondation(float(ReglesCarriere.donnees().fondation.capital)).filter(func(x: Dictionary) -> bool: return not x.ok).map(func(x: Dictionary) -> String: return str(x.t))
+	g.append({"titre": "Fonder votre marque", "manque": manque, "zone": "terrain"})
 	return g
 
 

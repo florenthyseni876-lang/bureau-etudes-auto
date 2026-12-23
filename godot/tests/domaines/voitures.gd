@@ -39,7 +39,7 @@ func tests() -> Array:
 		["Cache : construction < 30 ms, ancres", _test_cache],
 		["Voiture d'un modèle : physique du catalogue", _test_voiture_modele],
 		["0-100 km/h et vitesse maxi comparés à la version web", _test_performances],
-		["Apparition d'un nouveau modèle en jeu : pire image", _test_apparition],
+		["Apparition d'un nouveau modèle en jeu : pire image", _test_apparition, MESURE],
 		["Aucune forme d'emblème de marque", _test_emblemes],
 		["Pièces du moteur visibles capot ouvert (66 modèles)", _test_pieces_visibles],
 		["Petites voitures reconnaissables : profils différents à taille égale", _test_profils_citadines],

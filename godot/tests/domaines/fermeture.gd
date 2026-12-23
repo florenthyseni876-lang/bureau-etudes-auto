@@ -14,7 +14,41 @@ const ERREURS := ["handle_crash", "SCRIPT ERROR", "Resumed function", "\"data.tr
 
 
 func tests() -> Array:
-	return [["Quitter ou recommencer pendant la construction d'une région", _test_interruptions, MESURE]]
+	return [
+		["Partie libérée pendant la construction : les coroutines abandonnent", _test_abandon],
+		["Quitter ou recommencer pendant la construction d'une région", _test_interruptions, MESURE],
+	]
+
+
+## Dans le même moteur : la scène est libérée en pleine construction ; aucun nœud ne doit rester hors de la scène.
+func _test_abandon() -> Array:
+	var erreurs: Array[String] = []
+	for essai: Array in ESSAIS.slice(0, 4):
+		await _nouveau_jeu()
+		var regions := Regions.instance
+		var avant := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
+		var unite: Dictionary = regions.unites.filter(func(u: Dictionary) -> bool: return u.id == essai[0])[0]
+		jeu.camera.set_process(false)
+		jeu.camera.set_physics_process(false)
+		var c := (unite.boite as Rect2).get_center()
+		jeu.camera.global_position = Vector3(c.x, 30.0, c.y)
+		regions._file.assign([unite])
+		for i in 600:
+			if unite.etat != "attente":
+				break
+			await get_tree().process_frame
+		for i in int(essai[1]):
+			await get_tree().process_frame
+		if unite.etat != "construction":
+			erreurs.append("%s : %s" % [essai[0], unite.etat])
+		jeu.free()
+		jeu = null
+		await get_tree().process_frame
+		var restes := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)) - avant
+		if restes > 0 or not Regions.ferme():
+			erreurs.append("%s : %d nœuds oubliés" % [essai[0], restes])
+	return [erreurs.is_empty(), "4 régions interrompues, aucun nœud oublié" if erreurs.is_empty() else " | ".join(erreurs)]
+
 
 
 func _test_interruptions() -> Array:
