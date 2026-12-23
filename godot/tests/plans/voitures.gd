@@ -14,8 +14,10 @@ var _camera: Camera3D
 
 func plans() -> Dictionary:
 	return {
+		"voitures_appels": [11.0 * 60, _plan_appels],
 		"voitures_planche": [11.0 * 60, _plan_planche],
 		"voitures_planche_66": [11.0 * 60, _plan_planche_66],
+		"voitures_citadines": [11.0 * 60, _plan_citadines],
 		"voitures_vitrine": [16.5 * 60, _plan_vitrine],
 		"voitures_face": [10.5 * 60, _plan_face],
 		"voitures_arriere": [10.5 * 60, _plan_arriere],
@@ -248,3 +250,70 @@ func _plan_rue() -> void:
 	jeu.camera.global_position = Vector3(6.0, 2.3, Ville.STATIONNEMENT - 7.0)
 	jeu.camera.look_at(Vector3(-16.0, 0.8, Ville.STATIONNEMENT))
 	jeu.camera.fov = 60.0
+
+
+## Appels de rendu de la voiture du joueur dans la vraie rue (soleil, ombres) : image avec elle, puis sans elle.
+## Mesures écrites dans la console et dans captures/voitures_appels.txt.
+func _plan_appels() -> void:
+	Interface.fermer_tout()
+	var circ := jeu.get_node_or_null("Circulation") as Circulation
+	if circ:
+		circ.imposer_densite(0, 0)
+		circ.vider()
+	jeu.voiture.placer(Vector3(-20.0, 0, Ville.VOIE), PI * 0.5)
+	if jeu.mode != "volant":
+		jeu.monter(jeu.voiture)
+	var c := jeu.voiture.carrosserie
+	c.detailler_habitacle()
+	await _attendre(20)
+	var lignes: Array[String] = []
+	var appels := func() -> int:
+		await _attendre(5)
+		return int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	var b := jeu.voiture.global_transform
+	for vue: Array in [["intérieur", Vector3.ZERO], ["20 m", Vector3(8, 3, 18)], ["poursuite", Vector3(0, 2.0, -6.0)], ["3/4 à 5 m", Vector3(3.2, 1.5, 4.0)]]:
+		if vue[0] == "intérieur":
+			jeu.camera.changer_mode("interieur")
+			await _attendre(10)
+		else:
+			jeu.camera.changer_mode("libre")
+			jeu.camera.global_position = b * (vue[1] as Vector3)
+			jeu.camera.look_at(b * Vector3(0, 0.7, 0))
+			jeu.camera.fov = 60.0
+		var avec: int = await appels.call()
+		var hab := c.interieur
+		hab.visible = false
+		var sans_hab: int = await appels.call()
+		hab.visible = true
+		jeu.voiture.visible = false
+		var sans: int = await appels.call()
+		jeu.voiture.visible = true
+		lignes.append("%-10s voiture %3d appels, dont habitacle %3d (image entière %d)" % [vue[0], avec - sans, avec - sans_hab, avec])
+		print("APPELS ", lignes[-1])
+	var f := FileAccess.open("res://captures/voitures_appels.txt", FileAccess.WRITE)
+	f.store_string("\n".join(lignes) + "\n")
+	await _attendre(6)
+
+
+## Petites voitures de profil, à la même longueur d'image : planche voitures_citadines_studio.png (ordre de CITADINES).
+func _plan_citadines() -> void:
+	_preparer_studio()
+	var ids: Array = (load("res://tests/domaines/voitures.gd") as GDScript).get_script_constant_map().CITADINES
+	var lw := 424
+	var lh := 200
+	var planche := Image.create(lw * 3, lh * ceili(ids.size() / 3.0), false, Image.FORMAT_RGB8)
+	for n in ids.size():
+		var c := _poser(ids[n], Vector3.ZERO, 0.0, Color(0.62, 0.66, 0.72))
+		var car: Dictionary = c.modele.car
+		_camera.fov = 20.0
+		_camera.global_position = c.global_position + Vector3(float(car.L) * 1.9, float(car.H) * 0.62, 0)
+		_camera.look_at(c.global_position + Vector3(0, float(car.H) * 0.47, 0))
+		await _attendre(4)
+		var img := jeu.get_viewport().get_texture().get_image()
+		img.convert(Image.FORMAT_RGB8)
+		img.resize(lw, 239, Image.INTERPOLATE_LANCZOS)
+		planche.blit_rect(img, Rect2i(0, 20, lw, lh), Vector2i((n % 3) * lw, (n / 3) * lh))
+		c.queue_free()
+	planche.save_png(ProjectSettings.globalize_path("res://captures/voitures_citadines_studio.png"))
+	_poser(ids[0], Vector3.ZERO, 0.0)
+	await _attendre(3)

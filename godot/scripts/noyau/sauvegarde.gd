@@ -19,6 +19,7 @@ const VERSION := 2
 
 ## Fichier utilisé par défaut (les tests le remplacent pour ne jamais toucher à la vraie sauvegarde du joueur).
 var fichier := FICHIER
+var trop_recente := false         ## la partie du disque vient d'une version plus récente : ne pas l'écraser
 var _sections := {}               ## nom → [ecrire, lire]
 var _sections_inconnues := {}     ## sections lues mais sans domaine pour les relire (conservées)
 
@@ -37,12 +38,60 @@ func retirer_section(nom: String) -> void:
 
 
 func existe() -> bool:
-	return FileAccess.file_exists(fichier)
+	return FileAccess.file_exists(fichier) or FileAccess.file_exists(fichier + ".bak")
 
 
 func effacer() -> void:
+	for chemin: String in [fichier, fichier + ".bak"]:
+		if FileAccess.file_exists(chemin):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(chemin))
+
+
+## Nouvelle partie : l'ancienne n'est pas perdue, elle est rangée à côté (« …_precedente.json », une seule gardée).
+func mettre_de_cote() -> void:
 	if existe():
-		DirAccess.remove_absolute(ProjectSettings.globalize_path(fichier))
+		var a := ProjectSettings.globalize_path(fichier)
+		DirAccess.rename_absolute(a, a.get_basename() + "_precedente.json")
+	effacer()
+
+
+## Écriture sûre : d'abord un fichier provisoire, puis l'échange ; la version d'avant devient « .bak ». Une coupure, un disque
+## plein ou une synchronisation en ligne au mauvais moment ne laissent jamais un fichier à moitié écrit.
+func ecrire_fichier(chemin: String, texte: String) -> bool:
+	var vrai := ProjectSettings.globalize_path(chemin)
+	var f := FileAccess.open(chemin + ".tmp", FileAccess.WRITE)
+	if f == null:
+		return false
+	var ok := f.store_string(texte)
+	f.close()
+	if not ok or FileAccess.get_file_as_bytes(chemin + ".tmp").size() != texte.to_utf8_buffer().size():
+		DirAccess.remove_absolute(vrai + ".tmp")
+		return false
+	if FileAccess.file_exists(chemin):
+		if FileAccess.file_exists(chemin + ".bak"):
+			DirAccess.remove_absolute(vrai + ".bak")
+		DirAccess.rename_absolute(vrai, vrai + ".bak")
+	return DirAccess.rename_absolute(vrai + ".tmp", vrai) == OK
+
+
+## Dictionnaire JSON d'un fichier ; s'il est absent ou abîmé, celui de sa copie « .bak » ; {} si les deux manquent.
+func lire_fichier(chemin: String) -> Dictionary:
+	for c: String in [chemin, chemin + ".bak"]:
+		if FileAccess.file_exists(c):
+			var json := JSON.new()
+			if json.parse(FileAccess.get_file_as_string(c)) == OK and json.data is Dictionary:
+				return json.data
+	return {}
+
+
+## Résumé de la partie enregistrée, pour le menu : {jour, argent, date} ou {}.
+func resume() -> Dictionary:
+	var d := lire_fichier(fichier)
+	if d.is_empty():
+		return {}
+	d = migrer(d)
+	var p: Dictionary = d.get("partie", {})
+	return {"jour": int(p.get("jour", 1)), "argent": float(p.get("argent", 0.0)), "date": str(d.get("date", ""))}
 
 
 ## Dictionnaire complet de la partie (ce qui est écrit sur le disque).
@@ -52,17 +101,17 @@ func vers_dictionnaire() -> Dictionary:
 		var ecrire: Callable = _sections[nom][0]
 		if ecrire.is_valid():
 			sections[nom] = ecrire.call()
-	return {"version": VERSION, "partie": Partie.vers_dictionnaire(), "sections": sections}
+	return {"version": VERSION, "date": Time.get_datetime_string_from_system(false, true), "partie": Partie.vers_dictionnaire(), "sections": sections}
 
 
 func sauvegarder(chemin: String = "") -> bool:
 	var vise := chemin if chemin != "" else fichier
-	var f := FileAccess.open(vise, FileAccess.WRITE)
-	if f == null:
-		Interface.notifier("Sauvegarde impossible.", "attention")
+	if trop_recente:
+		Interface.notifier("Partie non enregistrée : elle vient d'une version plus récente du jeu. Mettez le jeu à jour.", "attention")
 		return false
-	f.store_string(JSON.stringify(vers_dictionnaire(), "\t"))
-	f.close()
+	if not ecrire_fichier(vise, JSON.stringify(vers_dictionnaire(), "\t")):
+		Interface.notifier("Sauvegarde impossible : disque plein ou dossier protégé.", "attention")
+		return false
 	apres_sauvegarde.emit()
 	Interface.notifier("Partie enregistrée.", "info")
 	return true
@@ -70,12 +119,17 @@ func sauvegarder(chemin: String = "") -> bool:
 
 func charger(chemin: String = "") -> bool:
 	var vise := chemin if chemin != "" else fichier
-	if not FileAccess.file_exists(vise):
+	if not FileAccess.file_exists(vise) and not FileAccess.file_exists(vise + ".bak"):
 		Interface.notifier("Aucune sauvegarde.", "attention")
 		return false
-	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(vise))
-	if not d is Dictionary:
+	var d := lire_fichier(vise)
+	if d.is_empty():
 		Interface.notifier("Sauvegarde illisible.", "attention")
+		return false
+	# partie synchronisée depuis un autre ordinateur où le jeu est plus récent : on n'y touche pas
+	trop_recente = int(d.get("version", 1)) > VERSION
+	if trop_recente:
+		Interface.notifier("Cette partie vient d'une version plus récente du jeu : mettez le jeu à jour pour la reprendre.", "attention")
 		return false
 	appliquer(d)
 	Interface.notifier("Partie chargée.", "info")

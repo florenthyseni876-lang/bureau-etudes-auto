@@ -10,7 +10,7 @@ func tests() -> Array:
 		["10 minutes simulées à densité maximale : ni accident ni blocage", _test_dix_minutes],
 		["Piétons : trottoirs, passages au rouge des voitures", _test_pietons],
 		["Choc du joueur contre une voiture de la ville", _test_choc],
-		["Budget : logique et appels de rendu à densité maximale", _test_budget],
+		["Budget : logique et appels de rendu à densité maximale", _test_budget, MESURE],
 	]
 
 

@@ -14,11 +14,13 @@ extends Node
 ## faire un geste d'atelier, conduire une voiture par des points.
 
 const JEU := preload("res://scenes/jeu.tscn")
+## Troisième élément d'un test qui limite un temps de calcul : outils/tests.sh le lance seul, après les autres.
+const MESURE := "mesure"
 
 var jeu: Jeu
 
 
-## À redéfinir : [[nom, Callable → Array [ok: bool, message: String]], …]
+## À redéfinir : [[nom, Callable → Array [ok: bool, message: String]] ou [nom, Callable, MESURE], …]
 func tests() -> Array:
 	return []
 

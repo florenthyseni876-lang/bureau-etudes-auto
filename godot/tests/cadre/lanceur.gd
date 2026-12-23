@@ -5,6 +5,7 @@ extends Node
 ##   godot --headless --path godot --fixed-fps 60 --audio-driver Dummy res://tests/lancer.tscn            # tout
 ##   godot … res://tests/lancer.tscn -- atelier                # un domaine
 ##   godot … res://tests/lancer.tscn -- atelier:2 noyau        # le 2e test d'atelier et tout le noyau
+##   godot … -- regions --sans-mesures   |   godot … -- --mesures   # sans, ou seulement, les tests marqués MESURE
 ## (ou simplement godot/outils/tests.sh, qui lance aussi la fiche technique de la physique).
 ## Résultats : console et godot/tests/resultats.txt (ignoré par git). Ligne de bilan : « N test(s), M échec(s) ».
 
@@ -53,7 +54,8 @@ func _choisi(domaine: String, numero: int, filtres: Array) -> bool:
 
 
 func _lancer() -> void:
-	var filtres := Array(OS.get_cmdline_user_args()).filter(func(a: String) -> bool: return a != "")
+	var options := OS.get_cmdline_user_args()
+	var filtres := Array(options).filter(func(a: String) -> bool: return a != "" and not a.begins_with("--"))
 	var total := 0
 	for paire: Array in _suites():
 		var domaine: String = paire[0]
@@ -62,6 +64,9 @@ func _lancer() -> void:
 		var liste: Array = suite.tests()
 		for i in liste.size():
 			if not _choisi(domaine, i + 1, filtres):
+				continue
+			var mesure: bool = liste[i].size() > 2 and liste[i][2] == SuiteTests.MESURE
+			if options.has("--mesures" if not mesure else "--sans-mesures"):
 				continue
 			total += 1
 			await suite._nouveau_jeu()
@@ -89,4 +94,4 @@ func _lancer() -> void:
 		f.close()
 	for k in 5:
 		await get_tree().process_frame
-	get_tree().quit(1 if echecs > 0 else 0)
+	Fermeture.quitter(get_tree(), 1 if echecs > 0 else 0)

@@ -38,6 +38,8 @@ func tests() -> Array:
 		["Apparition d'un nouveau modèle en jeu : pire image", _test_apparition],
 		["Aucune forme d'emblème de marque", _test_emblemes],
 		["Pièces du moteur visibles capot ouvert (66 modèles)", _test_pieces_visibles],
+		["Petites voitures reconnaissables : profils différents à taille égale", _test_profils_citadines],
+		["Habitacle détaillé : peu d'appels de rendu vu de l'extérieur", _test_appels_habitacle],
 	]
 
 
@@ -296,3 +298,83 @@ func _test_pieces_visibles() -> Array:
 			elif not ev and bloc.grow(-0.005).has_point(p):
 				defauts.append("%s %s dans le bloc" % [id, k])
 	return [defauts.is_empty(), "%d repères vérifiés ; défauts %d : %s" % [n, defauts.size(), " | ".join(defauts.slice(0, 25))]]
+
+
+## Sans écran on ne lit pas les appels de rendu : on compte ce qui en crée. (Mesure réelle : capture « voitures_appels ».)
+func _test_appels_habitacle() -> Array:
+	var c := jeu.voiture.carrosserie
+	var l := []
+	for essai in 2:   # le 1er habitacle est construit, le 2e copié depuis le cache : mêmes réglages
+		if essai == 1:
+			c = Carrosserie.new()
+			add_child(c)
+			c.construire_modele(jeu.voiture.modele_id, Color.RED)
+		c.detailler_habitacle()
+		await _images(2)
+		var h := c.interieur as Habitacle
+		var geo := h.find_children("*", "GeometryInstance3D", true, false)
+		h.regler_eclairage(false)
+		var ombres := geo.filter(func(g: GeometryInstance3D) -> bool: return g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF).size()
+		var loin := geo.filter(func(g: GeometryInstance3D) -> bool: return g.visibility_range_end == 0.0 or g.visibility_range_end > 5.0).size()
+		h.regler_eclairage(true)
+		var dedans := geo.filter(func(g: GeometryInstance3D) -> bool: return g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON).size()
+		h.regler_eclairage(false)
+		l.append([ombres, loin, dedans, geo.size(), h.volant != null and h.aiguille_vitesse != null and h.volant.get_child_count() > 0])
+	c.queue_free()
+	var ok := l.all(func(x: Array) -> bool: return x[0] == 0 and x[1] <= 12 and x[2] == x[3] and x[4])
+	return [ok, "[ombres dehors, objets au-delà de 5 m, ombres dedans, objets, pièces animées] : construit %s, copié %s" % [l[0], l[1]]]
+
+
+const CITADINES := ["clio4", "clio5", "p208", "e208", "p206", "c3", "sandero", "yaris3", "gryaris", "fiesta7", "corsa6", "polo6", "fabia4", "golf4", "zoe",
+	"fiat500", "c1", "spring", "twingo2"]
+const ECART_MIN := 0.010
+
+
+## Profil ramené à une longueur et une hauteur de 1 : ligne du dessus, bas et haut des vitres latérales (120 abscisses).
+func _profil(S: FormeCaisse) -> PackedFloat32Array:
+	var p := PackedFloat32Array()
+	for k in 120:
+		var z := lerpf(S.zr + 0.02, S.zf - 0.02, k / 119.0)
+		var y := S.top(z)
+		if z > S.zrb and z < S.zc:
+			y = maxf(y, S.toit.y(z))
+		p.append(y / S.H)
+		var vitre := z > S.zE and z < S.zS
+		for b in S.pilier_z:
+			vitre = vitre and absf(z - b) > 0.055
+		p.append(S.ybw_z(z) / S.H if vitre else 0.7)
+		p.append(S.win_top(z) / S.H if vitre else 0.7)
+	return p
+
+
+## Le test des silhouettes compare à taille réelle : deux voitures de même dessin mais de longueurs différentes y passent.
+## Ici elles sont à la même échelle : c'est le dessin qui doit différer (écart moyen en part de la hauteur).
+func _test_profils_citadines() -> Array:
+	var profils := {}
+	var bosses: Array[String] = []
+	for id: String in CITADINES:
+		var S: FormeCaisse = FabriqueVoitures.modele(id).S
+		profils[id] = _profil(S)
+		# derrière son point haut, le toit descend toujours (pas de bosse au-dessus de la lunette)
+		var z := S.uz(float(S.sh.get("crete", 0.6)))
+		var bas := S.toit.y(z)
+		while z > S.zrb:
+			z -= 0.02
+			var y := S.toit.y(z)
+			if y > bas + 0.004:
+				bosses.append("%s (%.0f mm)" % [id, (y - bas) * 1000.0])
+				break
+			bas = minf(bas, y)
+	var paires := []
+	for a in CITADINES.size():
+		for b in range(a + 1, CITADINES.size()):
+			var pa: PackedFloat32Array = profils[CITADINES[a]]
+			var pb: PackedFloat32Array = profils[CITADINES[b]]
+			var e := 0.0
+			for k in pa.size():
+				e += absf(pa[k] - pb[k])
+			paires.append([e / pa.size(), "%s/%s" % [CITADINES[a], CITADINES[b]]])
+	paires.sort()
+	var trop := paires.filter(func(p: Array) -> bool: return p[0] < ECART_MIN)
+	return [trop.is_empty() and bosses.is_empty(), "toits bossus : " + ("aucun" if bosses.is_empty() else ", ".join(bosses)) + " ; %d paires ; trop proches (< %.1f %%) : %d ; les plus proches : %s" % [paires.size(), ECART_MIN * 100.0, trop.size(),
+		", ".join(paires.slice(0, 14).map(func(p: Array) -> String: return "%s %.2f %%" % [p[1], p[0] * 100.0]))]]

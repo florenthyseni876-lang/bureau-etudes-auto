@@ -15,10 +15,10 @@ func tests() -> Array:
 		["Corniche du Mistral : relief, routes à plat, garage, mer", _test_montagne],
 		["Voies de circulation des régions (police, trafic)", _test_voies_circulation],
 		["Trafic sur l'autoroute et dans les régions : files, distances, accidents", _test_trafic],
-		["Trafic : arrêt derrière le joueur, choc, coût par image", _test_trafic_joueur],
-		["Ville → Les Pins à 130 km/h : pire image et mémoire", _test_passage],
-		["Autoroute A2 → Port-Neuf à 130 km/h : pire image et mémoire", _test_passage_port],
-		["Autoroute A4 → Corniche à 130 km/h : pire image et mémoire", _test_passage_montagne],
+		["Trafic : arrêt derrière le joueur, choc, coût par image", _test_trafic_joueur, MESURE],
+		["Ville → Les Pins à 130 km/h : pire image et mémoire", _test_passage, MESURE],
+		["Autoroute A2 → Port-Neuf à 130 km/h : pire image et mémoire", _test_passage_port, MESURE],
+		["Autoroute A4 → Corniche à 130 km/h : pire image et mémoire", _test_passage_montagne, MESURE],
 	]
 
 

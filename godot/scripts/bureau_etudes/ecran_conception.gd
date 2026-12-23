@@ -1,0 +1,517 @@
+class_name EcranConception
+extends EcranBE
+## Conception guidée d'une voiture (portage de js/18-reglages.js, 19 et 22) : sept étapes validées l'une après l'autre. À gauche les
+## réglages, à droite le dessin de la voiture ou les courbes du moteur, les chiffres clés et ce qu'il faut corriger. Chaque changement
+## recalcule tout le modèle (environ 25 ms).
+##
+##   EcranConception.ouvrir(car)      (e.concevoir() ou e.concevoir(modele) avant)
+
+var _maj: Array[Callable] = []    ## mises à jour des réglages de l'étape affichée
+var _en_maj := false
+var _attente := -1.0
+var _voiture: DessinVoitureBE
+var _courbes: GrapheBE
+var _cles: Label
+var _avis: Label
+var _precedent: Button
+var _suivant: Button
+var _accepte := ""                ## étape validée malgré les points à surveiller
+var _prix := 0.0
+var _nom: LineEdit
+
+
+static func ouvrir(p_car: Carriere) -> EcranConception:
+	var p := EcranConception.new()
+	var etapes: Array = OutilsBE.table("STEPS")
+	var l := []
+	for i in etapes.size():
+		var id := str(etapes[i][0])
+		l.append([str(etapes[i][1]), (func(o: Container) -> void: p._etape(o, id)) if id != "essais" and id != "vente" else (p._essais if id == "essais" else p._vente)])
+	p._preparer(p_car, "Conception", l)
+	if p.e.vehicule == null:
+		p.e.calculer()
+	p._cote()
+	p._verrouiller()
+	p._onglets.current_tab = int(p.e.G.wiz.max)
+	Interface.ouvrir(p)
+	p.remplir(p.onglet_courant())
+	p._tout()
+	return p
+
+
+func _id() -> String:
+	return OutilsBE.table("STEPS")[onglet_courant()][0]
+
+
+func _cote() -> void:
+	var v := _onglets.get_parent()
+	var h := HBoxContainer.new()
+	h.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	h.add_theme_constant_override("separation", 16)
+	v.add_child(h)
+	v.move_child(h, _onglets.get_index())
+	_onglets.reparent(h, false)
+	_onglets.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_onglets.size_flags_stretch_ratio = 1.6
+	_onglets.add_theme_font_size_override("font_size", 14)   # les sept étapes tiennent sans défiler
+	var d := VBoxContainer.new()
+	d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	d.add_theme_constant_override("separation", 8)
+	h.add_child(d)
+	_voiture = DessinVoitureBE.new()
+	_voiture.custom_minimum_size = Vector2(380, 190)
+	d.add_child(_voiture)
+	_courbes = GrapheBE.courbes([], "tr/min", 210.0)
+	d.add_child(_courbes)
+	_cles = Label.new()
+	_cles.add_theme_font_size_override("font_size", 16)
+	d.add_child(_cles)
+	var s := ScrollContainer.new()
+	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	d.add_child(s)
+	_avis = note(s, "")
+	_precedent = bouton_pied("← Précédent", func() -> void: choisir_onglet(onglet_courant() - 1))
+	_suivant = bouton_pied("Valider", _valider, true)
+	bouton_pied("Quartier général", fermer)
+	_onglets.tab_changed.connect(func(_i: int) -> void: _tout())
+
+
+func _verrouiller() -> void:
+	for i in pages.size():
+		_onglets.set_tab_disabled(i, i > int(e.G.wiz.max))
+
+
+## Seules les étapes déjà atteintes s'ouvrent (boutons LB/RB compris).
+func choisir_onglet(i: int) -> void:
+	if i >= 0 and i <= int(e.G.wiz.max):
+		super(i)
+
+
+func _valider() -> void:
+	var i := onglet_courant()
+	if i >= pages.size() - 1:
+		return
+	var p := ConceptionBE.problemes(e, _id())
+	if not (p.bloque as Array).is_empty():
+		return
+	if not (p.attention as Array).is_empty() and _accepte != _id():
+		_accepte = _id()
+		_etat()
+		return
+	_accepte = ""
+	e.G.wiz.max = maxi(int(e.G.wiz.max), i + 1)
+	_verrouiller()
+	choisir_onglet(i + 1)
+
+
+# ═══════════ Mises à jour ═══════════
+
+func _process(delta: float) -> void:
+	if _attente >= 0.0:
+		_attente -= delta
+		if _attente < 0.0:
+			_recalculer()
+
+
+## Un réglage a changé.
+func _change(k: String, v: Variant, tout_de_suite := true) -> void:
+	if _en_maj:
+		return
+	ConceptionBE.choisir(k, v, e.S)
+	_accepte = ""
+	_prix = 0.0
+	if tout_de_suite:
+		_recalculer()
+	else:
+		_attente = 0.08       # curseur en mouvement : un calcul au plus toutes les 80 ms
+
+
+func _recalculer() -> void:
+	_attente = -1.0
+	e.calculer()
+	_tout()
+
+
+func _tout() -> void:
+	_en_maj = true
+	for f in _maj:
+		f.call()
+	_en_maj = false
+	_etat()
+
+
+func _etat() -> void:
+	var E := e.moteur
+	var C := e.vehicule
+	var id := _id()
+	_lbl_titre.text = "Conception de « %s »" % e.S.name
+	_lbl_sous_titre.text = str((OutilsBE.table("STEP_HELP") as Dictionary)[id])
+	_lbl_sous_titre.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_lbl_sous_titre.visible = true
+	_courbes.visible = id == "moteur"
+	_voiture.visible = id != "moteur"
+	_voiture.moteur_visible = id == "carrosserie" or id == "transmission"
+	_voiture.montrer(e.S, E, C)
+	if id == "moteur":
+		_courbes.montrer_courbes([{"nom": "Couple", "unite": "Nm", "couleur": Color(0.45, 0.78, 1.0), "points": E.courbe.map(func(x: Dictionary) -> Array: return [x.rpm, maxf(0.0, x.tq)])},
+			{"nom": "Puissance", "unite": "ch", "couleur": Color(1.0, 0.62, 0.25), "points": E.courbe.map(func(x: Dictionary) -> Array: return [x.rpm, maxf(0.0, x.pw)])}], "tr/min")
+	var t: Variant = C.temps.get("t100")
+	_cles.text = "%s ch à %s tr/min  ·  %s Nm à %s tr/min\nMasse %s kg  ·  %s  ·  %s km/h\n%s l/100 km  ·  coût de fabrication %s" % [n(E.peakP), n(E.peakPrpm), n(E.peakT), n(E.peakTrpm), n(C.mass), "0 à 100 km/h en %s s" % n(t, 1) if t else "n'atteint pas 100 km/h", n(C.vmax), n(C.conso.mix, 1), e.argent(ConceptionBE.cout(e))]
+	var p := ConceptionBE.problemes(e, id)
+	var bl: Array = p.bloque
+	var at: Array = p.attention
+	var txt := ""
+	if not bl.is_empty():
+		txt = "À corriger avant de continuer :\n"
+	elif not at.is_empty():
+		txt = "Validé malgré :\n" if _accepte == id else "À surveiller (vous pouvez corriger, ou valider quand même) :\n"
+	else:
+		txt = "Dernière étape : lancez le développement." if id == "vente" else "✓ Aucun problème détecté."
+	for k: Dictionary in bl + at:
+		txt += "• %s : %s\n" % [k.t, k.d]
+	_avis.text = txt
+	_avis.add_theme_color_override("font_color", ROUGE if not bl.is_empty() else (ORANGE if not at.is_empty() else VERT))
+	var i := onglet_courant()
+	_precedent.disabled = i == 0
+	_suivant.visible = i < pages.size() - 1
+	_suivant.disabled = not bl.is_empty()
+	_suivant.text = "Valider quand même →" if not at.is_empty() and bl.is_empty() and _accepte != id else "Valider : %s →" % str(OutilsBE.table("STEPS")[i][1]).to_lower()
+
+
+# ═══════════ Réglages d'une étape ═══════════
+
+func _etape(o: Container, id: String) -> void:
+	_maj.clear()
+	for g: Dictionary in OutilsBE.table("UI")[id]:
+		titre_section(o, g.t if g.t != "Mes moteurs et moteurs tout prêts" else "Moteurs tout prêts")
+		var nom := str(g.t)
+		if ConceptionBE.note(nom, e) != "":
+			var l := note(o, "")
+			_maj.append(func() -> void: l.text = ConceptionBE.note(nom, e))
+		for it: Dictionary in g.items:
+			match str(it.type):
+				"range":
+					_curseur(o, it)
+				"seg":
+					_choix(o, it, it.opts)
+				"toggle":
+					_bascule(o, it)
+				"gearsel":
+					_boites(o)
+				"engsel":
+					_moteurs(o)
+				"bodies":
+					_carrosseries(o)
+				"paint":
+					_peintures(o)
+
+
+func _tete(o: Container, titre_: String, aide: String) -> Array:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 3)
+	o.add_child(v)
+	var h := HBoxContainer.new()
+	v.add_child(h)
+	var a := Label.new()
+	a.text = titre_
+	a.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(a)
+	var b := Label.new()
+	b.add_theme_color_override("font_color", ORANGE)
+	h.add_child(b)
+	v.tooltip_text = aide
+	return [v, a, b]
+
+
+func _curseur(o: Container, it: Dictionary) -> void:
+	var k := str(it.k)
+	var t := _tete(o, str(it.get("l", "")), str(it.get("hint", "")))
+	var s := HSlider.new()
+	s.step = float(it.step)
+	s.min_value = float(it.min)
+	s.max_value = float(it.max)
+	s.focus_mode = Control.FOCUS_ALL
+	s.custom_minimum_size.y = 24.0
+	s.value_changed.connect(func(x: float) -> void: _change(k, x, false))
+	t[0].add_child(s)
+	var lim := note(t[0], "", ORANGE)
+	if str(it.get("hint", "")) != "":
+		note(t[0], it.hint, GRIS)
+	_maj.append(func() -> void:
+		var r := EpoquesBE.limites(k, e.S, e.epoque())
+		var bas := maxf(float(it.min), float(r.get("min", it.min)))
+		var haut := minf(float(it.max), float(r.get("max", it.max)))
+		s.min_value = bas
+		s.max_value = haut
+		s.set_value_no_signal(float(e.S[k]))
+		var l := []
+		if haut < float(it.max):
+			l.append("au plus " + ConceptionBE.valeur(it, haut, e.moteur))
+		if bas > float(it.min):
+			l.append("au moins " + ConceptionBE.valeur(it, bas, e.moteur))
+		var non := ConceptionBE.impossible(k, null, e.S)
+		lim.text = non if non != "" else ("Limite technique en %d : %s" % [int(e.G.y), " · ".join(l)] if not l.is_empty() else "")
+		lim.visible = lim.text != ""
+		s.editable = non == ""
+		s.focus_mode = Control.FOCUS_ALL if non == "" else Control.FOCUS_NONE
+		(t[0] as Control).modulate.a = 1.0 if non == "" else 0.5
+		t[1].text = ConceptionBE.libelle(it, e.S)
+		t[2].text = ConceptionBE.valeur(it, float(e.S[k]), e.moteur))
+
+
+## Une rangée de choix : le choix actif est enfoncé, les choix impossibles ou pas encore inventés sont grisés avec leur raison.
+func _choix(o: Container, it: Dictionary, opts: Array) -> void:
+	var k := str(it.k)
+	var t := _tete(o, str(it.l), str(it.get("hint", "")))
+	var fl := HFlowContainer.new()
+	fl.add_theme_constant_override("h_separation", 6)
+	fl.add_theme_constant_override("v_separation", 6)
+	t[0].add_child(fl)
+	var l := []
+	for op: Array in opts:
+		var v: Variant = op[0]
+		var b := _bouton(str(op[1]), func() -> void: _change(k, v))
+		b.toggle_mode = true
+		b.custom_minimum_size = Vector2(64, 36)
+		fl.add_child(b)
+		l.append([v, b, str(op[2]) if op.size() > 2 else ""])
+	if str(it.get("hint", "")) != "":
+		note(t[0], it.hint, GRIS)
+	var ep := e.epoque()
+	_maj.append(func() -> void:
+		for x: Array in l:
+			var b: Button = x[1]
+			var actif: bool = (float(e.S[k]) == float(x[0])) if x[0] is float or x[0] is int else e.S[k] == x[0]
+			var non := EpoquesBE.raison(k, x[0], ep)
+			if non == "":
+				non = ConceptionBE.impossible(k, x[0], e.S)
+			b.set_pressed_no_signal(actif)
+			b.disabled = non != ""
+			b.tooltip_text = non if non != "" else x[2])
+
+
+func _bascule(o: Container, it: Dictionary) -> void:
+	var k := str(it.k)
+	var b := CheckButton.new()
+	b.text = str(it.l)
+	b.toggled.connect(func(x: bool) -> void: _change(k, x))
+	o.add_child(b)
+	var r := note(o, "", GRIS)
+	var aide := str(it.get("hint", ""))
+	var ep := e.epoque()
+	_maj.append(func() -> void:
+		var non := EpoquesBE.raison(k, true, ep)
+		if non == "":
+			non = ConceptionBE.impossible(k, true, e.S)
+		b.set_pressed_no_signal(bool(e.S[k]))
+		b.disabled = non != ""
+		r.text = non if non != "" else aide
+		r.visible = r.text != "")
+
+
+func _liste(o: Container, titre_: String, aide: String) -> OptionButton:
+	var t := _tete(o, titre_, "")
+	var ob := OptionButton.new()
+	ob.fit_to_longest_item = false
+	ob.custom_minimum_size.y = 38.0
+	t[0].add_child(ob)
+	note(t[0], aide, GRIS)
+	return ob
+
+
+func _boites(o: Container) -> void:
+	var ob := _liste(o, "Boîtes automatiques réelles", "Rapports relevés sur les boîtes de série, valeurs approchées. Le rapport de pont reste à régler selon le moteur.")
+	ob.add_item("Étagement libre")
+	ob.set_item_metadata(0, "")
+	var ep := e.epoque()
+	var gs: Dictionary = OutilsBE.table("GEARSETS")
+	for x: Array in [["auto", "Automatiques à convertisseur"], ["dct", "Double embrayage"], ["amt", "Robotisées simple embrayage"], ["cvt", "Variation continue"]]:
+		ob.add_separator(x[1])
+		for k: String in gs:
+			if gs[k].type == x[0]:
+				ob.add_item(gs[k].n)
+				ob.set_item_metadata(ob.item_count - 1, k)
+				ob.set_item_disabled(ob.item_count - 1, float((OutilsBE.table("GEAR_Y") as Dictionary).get(k, 0)) > float(e.G.y) or EpoquesBE.raison("gearbox", x[0], ep) != "")
+	ob.item_selected.connect(func(i: int) -> void: _change("gearSet", ob.get_item_metadata(i)))
+	_maj.append(func() -> void:
+		for i in ob.item_count:
+			if ob.get_item_metadata(i) == e.S.gearSet:
+				ob.select(i))
+
+
+func _moteurs(o: Container) -> void:
+	var ob := _liste(o, "Charger un moteur connu", "Architectures et cotes inspirées de moteurs de série, valeurs approchées. Chaque réglage reste modifiable ensuite.")
+	ob.add_item("Choisir un moteur…")
+	var ep := e.epoque()
+	var base: Dictionary = OutilsBE.table("ENG_BASE")
+	var groupes: Array = OutilsBE.table("ENGINES")
+	for g in groupes.size():
+		var titre_mis := false
+		for r in (groupes[g][1] as Array).size():
+			var x: Array = groupes[g][1][r]
+			var s := base.duplicate()
+			s.merge(x[1], true)
+			if not EpoquesBE.accessible(s, ep):
+				continue
+			if not titre_mis:
+				ob.add_separator(groupes[g][0])
+				titre_mis = true
+			ob.add_item(x[0])
+			ob.set_item_metadata(ob.item_count - 1, [g, r])
+	if ob.item_count == 1:
+		ob.set_item_text(0, "Aucun moteur connu n'est accessible en %d" % int(e.G.y))
+		ob.disabled = true
+	ob.item_selected.connect(func(i: int) -> void:
+		var m: Variant = ob.get_item_metadata(i)
+		if m is Array:
+			ConceptionBE.charger_moteur(e.S, m[0], m[1])
+			_accepte = ""
+			_prix = 0.0
+			_recalculer())
+
+
+func _carrosseries(o: Container) -> void:
+	var fl := HFlowContainer.new()
+	fl.add_theme_constant_override("h_separation", 8)
+	fl.add_theme_constant_override("v_separation", 8)
+	o.add_child(fl)
+	var l := []
+	var corps_: Dictionary = OutilsBE.table("BODY")
+	var ep := e.epoque()
+	for k: String in corps_:
+		var b := _bouton("", func() -> void: _change("body", k))
+		b.toggle_mode = true
+		b.custom_minimum_size = Vector2(205, 118)
+		b.tooltip_text = corps_[k].d
+		fl.add_child(b)
+		var v := VBoxContainer.new()
+		v.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT, Control.PRESET_MODE_MINSIZE, 6)
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(v)
+		var d := DessinVoitureBE.new()
+		d.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		v.add_child(d)
+		var t := Label.new()
+		t.text = corps_[k].n
+		t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(t)
+		l.append([k, b, d])
+	_maj.append(func() -> void:
+		for x: Array in l:
+			var non := EpoquesBE.raison("body", x[0], ep)
+			x[1].set_pressed_no_signal(e.S.body == x[0])
+			x[1].disabled = non != ""
+			x[1].modulate.a = 1.0 if non == "" else 0.4
+			if non != "":
+				x[1].tooltip_text = non
+			x[2].montrer({"body": x[0], "style": e.S.style, "bumper": e.S.bumper, "lights": e.S.lights, "mirrors": e.S.mirrors, "paint": e.S.paint}))
+
+
+func _peintures(o: Container) -> void:
+	var fl := HFlowContainer.new()
+	fl.add_theme_constant_override("h_separation", 8)
+	o.add_child(fl)
+	var l := []
+	for c: Array in OutilsBE.table("PAINTS"):
+		var coul := str(c[0])
+		var b := _bouton("", func() -> void: _change("paint", coul))
+		b.custom_minimum_size = Vector2(54, 40)
+		b.tooltip_text = c[1]
+		fl.add_child(b)
+		l.append([coul, b])
+	_maj.append(func() -> void:
+		for x: Array in l:
+			for etat_: String in ["normal", "hover", "pressed", "focus"]:
+				var sb := StyleBoxFlat.new()
+				sb.bg_color = Color(x[0])
+				sb.set_corner_radius_all(6)
+				sb.set_border_width_all(3 if e.S.paint == x[0] or etat_ == "focus" else 1)
+				sb.border_color = Color.WHITE if e.S.paint == x[0] else (ORANGE if etat_ == "focus" else Color(1, 1, 1, 0.25))
+				x[1].add_theme_stylebox_override(etat_, sb))
+
+
+# ═══════════ Essais et mise en vente ═══════════
+
+func _essais(o: Container) -> void:
+	_maj.clear()
+	var E := e.moteur
+	var C := e.vehicule
+	var t := C.temps
+	var s := func(k: String) -> String: return n(t[k], 1) + " s" if t.has(k) else "—"
+	titre_section(o, "Performances mesurées")
+	tuiles(o, [["0 à 80 km/h", s.call("t80")], ["0 à 100 km/h", s.call("t100")], ["0 à 200 km/h", s.call("t200")], ["400 m départ arrêté", s.call("t400"), "à %s km/h" % n(t.v400) if t.has("v400") else ""], ["1 000 m départ arrêté", s.call("t1000"), "à %s km/h" % n(t.v1000) if t.has("v1000") else ""],
+		["Vitesse maximale", n(C.vmax) + " km/h", "en %de" % (C.vg + 1) if not C.cvt else ""], ["Freinage 100 à 0", n(C.brake100, 1) + " m"], ["Tenue en virage", n(C.gLat, 2) + " g"]])
+	titre_section(o, "Vitesse au départ arrêté")
+	o.add_child(GrapheBE.courbes([{"nom": "Vitesse", "unite": "km/h", "couleur": BLEU, "points": C.trace.filter(func(x: Dictionary) -> bool: return x.t <= 45.0).map(func(x: Dictionary) -> Array: return [x.t, x.v])}], "secondes", 190.0))
+	titre_section(o, "Notes de la voiture")
+	for x: Array in [["Tenue de route", C.handling], ["Confort", C.comfort], ["Sécurité", C.safety], ["Prestige", C.prest], ["Habitabilité", C.pract], ["Franchissement", C.off], ["Fiabilité du moteur", E.rel]]:
+		ligne(o, x[0], n(x[1]) + " / 100")
+		jauge(o, float(x[1]) / 100.0, VERT if float(x[1]) >= 60.0 else (ORANGE if float(x[1]) >= 35.0 else ROUGE))
+	titre_section(o, "Consommation et entretien")
+	ligne(o, "Ville · route · autoroute · mixte", "%s · %s · %s · %s l/100 km" % [n(C.conso.urb, 1), n(C.conso.road, 1), n(C.conso.hwy, 1), n(C.conso.mix, 1)])
+	ligne(o, "Durée de vie du moteur", n(E.life) + " km")
+	titre_section(o, "Contrôles")
+	for k: Dictionary in C.controles:
+		carte(o, k.t, k.d, [], [], VERT if k.lv == "ok" else (ORANGE if k.lv == "warn" else ROUGE))
+
+
+func _vente(o: Container) -> void:
+	_maj.clear()
+	var y := e.date()
+	var met := e.mesurer(e.moteur, e.vehicule)
+	var uc := ConceptionBE.cout(e)
+	var sug := ConceptionBE.prix_conseille(e)
+	if _prix <= 0.0:
+		_prix = sug
+	var ban := EntrepriseBE.interdiction(met, float(e.G.y), true)
+	var dc := e.cout_etude(met, y)
+	titre_section(o, "Nom commercial")
+	_nom = LineEdit.new()
+	_nom.max_length = 30
+	_nom.text = str(e.S.name)
+	_nom.text_changed.connect(func(t: String) -> void: e.S.name = t)
+	o.add_child(_nom)
+	titre_section(o, "Prix de vente : %s" % e.prix(_prix))
+	note(o, "Marge %s %%. Coût de fabrication estimé %s par voiture · prix conseillé %s. Prix moyen d'une voiture populaire en %d : %s." % [n((_prix - uc) / _prix * 100.0), e.prix(uc), e.prix(sug), int(e.G.y), e.argent(EntrepriseBE.prix_repere(y))])
+	var bt := []
+	for x: Array in [["−10 %", 0.9], ["−2 %", 0.98], ["+2 %", 1.02], ["+10 %", 1.1]]:
+		bt.append([x[0], func() -> void:
+			_prix = maxf(50.0, _prix * float(x[1]))
+			rafraichir()])
+	bt.append(["Prix conseillé", func() -> void:
+		_prix = sug
+		rafraichir()])
+	boutons_ligne(o, bt)
+	var d: Dictionary = e.demande([{"met": met, "price": _prix, "age": 1.1, "y": e.G.y}], y)[0]
+	titre_section(o, "Demande estimée à ce prix : %s voitures par an" % n(d.tot, -1))
+	var segs: Array = OutilsBE.table("SEGS")
+	o.add_child(GrapheBE.barres(segs.map(func(s: Dictionary) -> Array: return [str(s.n).get_slice(" et ", 0), float(d.seg[s.k])]), BLEU, 160.0))
+	note(o, "Estimation pour un modèle neuf face à la concurrence de %d, avec votre réputation actuelle. La capacité de l'usine (%s par an) limite ensuite les ventes." % [int(e.G.y), n(EntrepriseBE.capacite(int(e.G.fac)))])
+	var pb := []
+	if not met.fit:
+		pb.append("Le moteur ne rentre pas dans la caisse : impossible à produire.")
+	if not ban.is_empty():
+		pb.append("Non homologable : %s (il faut : %s)." % [ban.n, ban.need])
+	for r: Dictionary in OutilsBE.table("REGS"):
+		if EntrepriseBE.conforme(r, met):
+			continue
+		if float(r.y) > float(e.G.y) and float(r.y) <= float(e.G.y) + 6.0:
+			pb.append("%s : les nouveaux modèles devront l'avoir dès %d, et ce modèle sera retiré de la vente en %d. Il faudra : %s." % [r.n, int(r.y), int(r.ya), r.need])
+	if not (met.defects as Array).is_empty():
+		pb.append("Défauts techniques (%s) : frais de garantie et réputation en baisse." % ", ".join(met.defects))
+	if not e.peut_payer(dc):
+		pb.append("Trésorerie insuffisante : l'étude et l'outillage coûtent %s." % e.argent(dc))
+	for x: String in pb:
+		note(o, "• " + x, ORANGE)
+	carte_boutons(o, "Lancer le développement", "Étude et outillage : %s · sortie dans %d trimestres." % [e.argent(dc), EntrepriseBE.duree_etude(y)], [], [["Lancer le développement", _lancer, bool(met.fit) and ban.is_empty() and e.peut_payer(dc) and not e.G.over]], VERT)
+
+
+func _lancer() -> void:
+	var r := e.lancer_modele(str(e.S.name).strip_edges(), _prix)
+	if r != "":
+		Interface.notifier(r, "attention")
+		return
+	e.G.wiz = null
+	Interface.notifier("Développement lancé : %s." % (e.G.models as Array)[-1].name, "bien")
+	fermer()

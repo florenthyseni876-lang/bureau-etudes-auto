@@ -181,6 +181,20 @@ Usines (js/52u, `scripts/entreprise/usines.gd`, `car.usines`, classe `Usines`) :
 devant la porte).
 Mode administrateur (js/54, `scripts/entreprise/admin.gd`, classe `Admin`, état `c.admin`) : bouton du menu Échap ;
 `regler(car, oui)`, `appliquer(car)`, `faire_venir(car, options)`, `aller(car, zone)`.
+Bureau d'études (lot 13, `scripts/bureau_etudes/`) : tables `donnees/bureau_etudes.json` lues par `OutilsBE.t(table, clé)` ; une
+conception est un dictionnaire JSON (`OutilsBE.conception(o)`, mêmes clés que js/01 DEF). `MoteurBE.new(conception, pannes)` (js/03)
+calcule tout le moteur ; les résultats gardent les noms courts du web (`peakP`, `rel`, `fails`…).
+`VehiculeBE.new(conception, moteur)` (js/04) calcule la voiture (`temps.t100`, `vmax`, `costs`, `seg`, `controles`…) ;
+`OutilsBE.corriger(conception)` (js/02 sanitize) remplace les choix incompatibles. Compter 18 ms par voiture : ne pas recalculer à
+chaque image.
+`EntrepriseBE` (js/21) : la marque ; état JSON `G` (noms du web), conception en cours `S`, `fonder(o)`, `trimestre()`, `lancer_modele`,
+`rechercher`, `agrandir_usine`, `ecrire()` / `lire(d)`. Règles autour, en fonctions statiques : `EpoquesBE` (js/20, choix verrouillés),
+`RivauxBE` (js/29), `CompetitionBE` (js/30), `MarketingBE` (js/31). Test : 7 parties complètes identiques au web.
+La marque du joueur : `car.marque` (`EntrepriseBE`, `G` vide tant qu'elle n'est pas fondée), `car.fonder_marque(nom, usine)`,
+`car.peut_fonder(capital)`, `car.investisseurs()`, `car.siege(usine)`, `car.clore_marque()` ; événement `carriere:marque` {nom, usine}.
+Écrans : `EcranMarque.ouvrir(car, page)` (quartier général, sept pages ; le temps de la marque ne passe que là, ville en pause),
+`EcranConception.ouvrir(car)` (sept étapes, réglages de la table `UI`, règles dans `ConceptionBE`), `CourseBE`. Base commune `EcranBE` ;
+dessins `DessinVoitureBE` (profil 2D) et `GrapheBE` (courbes, barres). Accès : bureau d'études ou porte de l'usine siège, terrain industriel.
 Honnêteté (js/49, `scripts/carriere/arnaque.gd`, `car.arnaque`, classe `Arnaque`, état `c.arn`) : facture arrondie
 (`ordre.fraud` = {neuf, mo, fant}, `ReglesAtelier.evaluer(…).fraude` = {kinds, gain, vol}), `risque(genres)`, `au_comptoir(ordre)`
 avant la facture, `apres(ordre, job, ev)`, `vol_de_stock`, `jour_suivant`. Crochets de l'atelier : `au_comptoir`, `apres_rendu`,
@@ -282,6 +296,26 @@ identiques à `donnees/performances_web.json`, vérifié par le test « Recette 
 `{inf: [{txt, fix, g}], ct_jours}` (js/58 : MWTUNE.conformite ; `txt` constat, `fix` conseil, `g` gravité, `ct_jours` > 0 :
 contrôle technique valable). Une patrouille qui voit la voiture de près la contrôle rarement ; l'amende n'existe que si le
 joueur est arrêté. L'événement `police:avis` donne l'avis (`montant`, `points`, `motifs`…).
+
+### Plateforme (lot 14, `scripts/plateforme/`)
+
+- `Plateforme` : interface neutre vers la boutique (`debloquer`, `progresser`, `avancer`) ; sans boutique elle ne fait rien. La
+  version Steam en héritera et sera choisie dans `Plateforme.choisir()`.
+- `Plateforme.version_publique()` : vrai dans un export dont le préréglage a `custom_features="boutique"` ; le mode administrateur
+  y est absent. Les exports actuels ne l'ont pas : le mode reste disponible.
+- `Succes` (nœud `Succes` de Jeu) : `CATALOGUE` (identifiants définitifs, repris chez Steam), `debloquer(id)`, `progresser(id, v)`,
+  `acquis(id)`, `liste()`. Ajouter un succès : une ligne au catalogue et sa condition dans `_evenement` ou `mesurer`.
+- Fichiers à synchroniser en ligne : `user://sauvegarde.json` et `user://succes.json`. À ne pas synchroniser : `reglages.cfg`
+  (propre à chaque ordinateur), `*.bak`, `*.tmp`, `*_precedente.json`.
+- Écrire un fichier du joueur : `Sauvegarde.ecrire_fichier(chemin, texte)` (provisoire, échange, copie `.bak`) ; le lire :
+  `Sauvegarde.lire_fichier(chemin)`.
+- `MenuPrincipal` : ouvert au lancement (pas dans les tests ; `-- --sans-menu` pour l'éviter), jeu en pause dessous.
+- Manette : `Reglages.nom_touche(action)` donne le bouton quand le joueur se sert de la manette ; `nom_clavier`, `nom_bouton`.
+
+### Quitter le jeu
+
+Toujours `Fermeture.quitter(get_tree())`, jamais `get_tree().quit()` (un test le vérifie) : Godot 4.7.2 peut ne plus se fermer si
+des tâches de fond attendent leur tour, les nôtres ou la compilation des matériaux par le moteur (voir `noyau/fermeture.gd`).
 
 ### Accroches par groupe (sans référence entre domaines)
 
@@ -398,7 +432,8 @@ Le test noyau « Recommencer la partie 5 fois » le vérifie : y ajouter tout no
 - **Tout lancer** : `GODOT=/chemin/vers/godot godot/outils/tests.sh` (fiche physique + tous les domaines, trois moteurs
   en parallèle). Quelques domaines : `tests.sh atelier carriere` ; un seul test : `… res://tests/lancer.tscn -- atelier:2`.
   Un plantage du moteur, même à la fermeture, fait échouer le domaine.
-  Un test qui limite un temps de calcul à quelques millisecondes va dans `mesures.gd` (lancé seul) : en parallèle, il serait faussé.
+  Un test qui limite un temps de calcul à quelques millisecondes se marque `MESURE` (`["Nom", _test_x, MESURE]`) : il passe
+  seul, après les autres, car en parallèle il serait faussé.
 - **Variables statiques** : jamais de `Callable` ni de nœud gardés après la partie (les vider dans `_exit_tree`).
 - **Sons calculés en direct** : toujours `FluxGenere.obtenir(freq, duree)`, jamais `AudioStreamGenerator.new()` (sinon le fil audio peut
   boucler sans fin et le jeu ne se ferme plus : défaut de Godot, expliqué dans `scripts/son/flux_genere.gd`).

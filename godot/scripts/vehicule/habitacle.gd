@@ -144,12 +144,33 @@ func _construire_tout(fiche: Dictionary) -> void:
 	_lumiere.shadow_enabled = false
 	_lumiere.visible = false
 	add_child(_lumiere)
+	# un maillage par matériau (≈ 60 pièces → une quinzaine) ; le volant et les aiguilles bougent : à part
+	Outils3D.fusionner(self, [volant, aiguille_vitesse, aiguille_regime])
+	Outils3D.fusionner(volant)
+	_regler_ombres(false)
 
 
-## Lumière d'habitacle (vue intérieure seulement).
+## Lumière d'habitacle (vue intérieure seulement) ; les pièces ne projettent leurs ombres que dans cette vue : de
+## l'extérieur, la caisse projette déjà celle de la voiture, et chaque pièce coûterait un appel par cascade d'ombre.
 func regler_eclairage(allume: bool) -> void:
 	if _lumiere:
 		_lumiere.visible = allume
+	_regler_ombres(allume)
+
+
+func _regler_ombres(actives: bool) -> void:
+	for n in find_children("*", "GeometryInstance3D", true, false):
+		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if actives else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Au-delà de `distance`, l'habitacle ne se dessine plus (la carrosserie passe à son maillage lointain, vitres opaques).
+## Les petites pièces disparaissent quand elles ne font plus que quelques pixels : chiffres des cadrans (2 cm) à 3 m,
+## aiguilles, pédales, boutons (moins de 30 cm) à 4,5 m.
+func regler_portee(distance: float) -> void:
+	for n in find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		var taille := g.get_aabb().size.length()
+		g.visibility_range_end = 3.0 if g is Label3D else (4.5 if taille < 0.3 else distance)
 
 
 ## Aiguilles : vitesse sur 0..vitesse_cadran, régime sur 0..regime_cadran, 240° de course dans le sens horaire (vu du conducteur).
@@ -669,12 +690,12 @@ func _portes_et_pavillon() -> void:
 		# montant de pare-brise : fin et à plat dans le plan de la vitre
 		var a := Vector3(cote * _pied_montant(zb, 0.035), cb, zb)
 		var b := Vector3(cote * (_demi_toit_en(zh) - 0.01), toit - 0.02, zh)
-		_montant(a, b, 0.065, 0.025, cote)
+		_montant(a, b, 0.045, 0.025, cote)
 		# montant milieu (B), plus large mais derrière le conducteur ; custode arrière. Le haut suit le pavillon réel du
 		# modèle (gabarit du lot Voitures : z_montant_b, z_custode, hauteur_toit(z), demi_toit_a(z)) ; sinon, valeurs
 		# génériques. Un peu sous le pavillon : rien ne traverse le toit d'une caisse dont le pavillon descend vers l'arrière.
 		var zb_m := float(_g.get("z_montant_b", -0.6))
-		_montant(Vector3(cote * _pied_montant(zb_m, 0.06), cb, zb_m), Vector3(cote * (_demi_toit_en(zb_m) + 0.02), _toit_en(zb_m) - 0.04, zb_m), 0.1, 0.03, cote)
+		_montant(Vector3(cote * _pied_montant(zb_m, 0.06), cb, zb_m), Vector3(cote * (_demi_toit_en(zb_m) + 0.02), _toit_en(zb_m) - 0.04, zb_m), 0.08, 0.03, cote)
 		var zc0 := zl + 0.3
 		var zc1 := float(_g.get("z_custode", zl + 0.45))
 		_montant(Vector3(cote * _pied_montant(zc0, 0.07), minf(cb, _toit_en(zc0) - 0.1), zc0), Vector3(cote * (_demi_toit_en(zc1) - 0.03), _toit_en(zc1) - 0.06, zc1), 0.22, 0.03, cote)
@@ -790,7 +811,8 @@ func _montant(a: Vector3, b: Vector3, large: float, epais: float, cote: float) -
 		interieur = -interieur
 	var demi := dans_vitre * large * 0.5
 	var rangs := []
-	for p: Vector3 in [a, b]:
+	for bord: Vector3 in [a, b]:
+		var p := bord - demi   # le point donné est le bord extérieur : toute la largeur va vers l'intérieur (rien ne perce la tôle)
 		var rang := PackedVector3Array()
 		rang.append(p - demi)
 		rang.append(p - demi * 0.6 + interieur * epais)

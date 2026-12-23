@@ -5,10 +5,13 @@ extends CanvasLayer
 ## Se manie à la souris, au clavier ou à la manette (focus des boutons).
 
 var ouvert := false
+var suspendu := false              ## le menu principal est là : Échap n'ouvre pas la pause
+var _retour := Callable()          ## réglages ouverts depuis le menu principal : où revenir
 var _fond: ColorRect
 var _principal: VBoxContainer
 var _reglages: PanelContainer
 var _touches_liste: VBoxContainer
+var _premier_reglage: Control
 var _attente_touche := ""          ## action en cours de réattribution (on attend une touche)
 var _boutons_touches := {}
 var _case_perf: CheckButton
@@ -28,8 +31,8 @@ func _ready() -> void:
 	cadre.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	cadre.offset_left = -170
 	cadre.offset_right = 170
-	cadre.offset_top = -245
-	cadre.offset_bottom = 245
+	cadre.offset_top = -300
+	cadre.offset_bottom = 300
 	_fond.add_child(cadre)
 	_principal = VBoxContainer.new()
 	_principal.add_theme_constant_override("separation", 10)
@@ -45,14 +48,12 @@ func _ready() -> void:
 	_bouton(_principal, "Charger la partie", func() -> void:
 		if Sauvegarde.charger():
 			fermer())
-	_bouton(_principal, "Nouvelle partie", func() -> void:
-		Sauvegarde.effacer()
-		Partie.reinitialiser()
-		get_tree().paused = false
-		get_tree().reload_current_scene())
+	_bouton(_principal, "Nouvelle partie", func() -> void: MenuPrincipal.nouvelle_partie(get_parent() as Jeu))
+	_bouton(_principal, "Succès", func() -> void: Interface.ouvrir(PanneauxPlateforme.succes(get_parent() as Jeu)))
+	_bouton(_principal, "Crédits", func() -> void: Interface.ouvrir(PanneauxPlateforme.credits()))
 	_bouton(_principal, "Quitter le jeu", func() -> void:
 		Sauvegarde.sauvegarder()
-		get_tree().quit())
+		Fermeture.quitter(get_tree()))
 	var aide := Label.new()
 	aide.text = "La partie est aussi enregistrée à chaque voiture rendue."
 	aide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -97,6 +98,7 @@ func _construire_reglages() -> void:
 	_reglages.offset_bottom = 320
 	_fond.add_child(_reglages)
 	var defil := ScrollContainer.new()
+	defil.follow_focus = true         # à la manette, la liste suit le réglage choisi
 	defil.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_reglages.add_child(defil)
 	var v := VBoxContainer.new()
@@ -109,6 +111,7 @@ func _construire_reglages() -> void:
 	v.add_child(titre)
 	# affichage
 	var res := OptionButton.new()
+	_premier_reglage = res
 	for r in Reglages.RESOLUTIONS:
 		res.add_item("%d × %d" % [r.x, r.y])
 	res.selected = Reglages.resolution
@@ -196,7 +199,7 @@ func _construire_reglages() -> void:
 		_ligne(_touches_liste, Reglages.ACTIONS[action][0], b)
 	_maj_touches()
 	var manette := Label.new()
-	manette.text = "Manette : stick gauche = diriger / marcher, gâchettes = accélérer / freiner, A = agir, Y = monter / descendre, X = frein à main, B = vue, stick droit = regarder, Start = menu."
+	manette.text = "Manette : stick gauche = diriger / marcher, gâchettes = accélérer / freiner, A = agir, Y = monter / descendre, X = frein à main, B = vue, stick droit = regarder, Select = carnet, Start = menu. À pied : croix = carte (bas), vue d'une pièce (haut), travail au noir (gauche), mes biens (droite) ; LB = guide, RB = travail automatique."
 	manette.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	manette.add_theme_font_size_override("font_size", 13)
 	manette.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
@@ -219,15 +222,31 @@ func _sur_reglages() -> void:
 
 func _maj_touches() -> void:
 	for action: String in _boutons_touches:
-		var texte := Reglages.nom_touche(action)
+		var texte := Reglages.nom_clavier(action)
 		var conflits := Reglages.conflits(action)
 		if not conflits.is_empty():
 			texte += "  ⚠ aussi : " + ", ".join(conflits.map(func(a: String) -> String: return str(Reglages.ACTIONS[a][0])))
 		(_boutons_touches[action] as Button).text = texte
 
 
+## Réglages seuls, depuis le menu principal ; `retour` est appelé quand on les quitte.
+func ouvrir_reglages(retour: Callable) -> void:
+	_retour = retour
+	visible = true
+	_montrer_reglages(true)
+
+
 func _montrer_reglages(oui: bool) -> void:
+	if not oui and _retour.is_valid():
+		var r := _retour
+		_retour = Callable()
+		_reglages.visible = false
+		visible = false
+		r.call()
+		return
 	_reglages.visible = oui
+	if oui:
+		_premier_reglage.grab_focus()
 	_principal.get_parent().visible = not oui
 	if not oui:
 		(_principal.get_child(1) as Button).grab_focus()
@@ -262,6 +281,10 @@ func _input(ev: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if ev.is_action_pressed("menu"):
+		if suspendu and not _retour.is_valid():
+			return
+		if Interface.bloque_le_jeu():
+			return   # un panneau est ouvert (succès, crédits, confirmation) : Échap le ferme
 		if not ouvert and Interface.bloque_le_jeu():
 			return   # un panneau est ouvert : Échap le ferme (voir Panneau)
 		if not ouvert:
