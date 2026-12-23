@@ -3,10 +3,12 @@ extends PlansCaptures
 
 
 func plans() -> Dictionary:
-	var d := {"bureau_fonder": [10.0 * 60, _plan_fonder], "bureau_journal": [10.0 * 60, _plan_journal], "bureau_course": [10.0 * 60, _plan_course], "bureau_banc": [10.0 * 60, _plan_banc.bind(0)], "bureau_banc_resistance": [10.0 * 60, _plan_banc.bind(1)], "bureau_banc_thermique": [10.0 * 60, _plan_banc.bind(0, true)], "bureau_usine_siege": [10.0 * 60, _plan_usine_siege], "bureau_moteurs_3d": [10.0 * 60, _plan_moteurs.bind(false)], "bureau_moteurs_ecorches": [10.0 * 60, _plan_moteurs.bind(true)], "bureau_galerie_3d": [10.0 * 60, _plan_galerie], "bureau_ponton": [10.0 * 60, _plan_etape.bind(1, 1950)], "bureau_carrosserie_1925": [10.0 * 60, _plan_etape.bind(1, 1925)]}
+	var d := {"bureau_fonder": [10.0 * 60, _plan_fonder], "bureau_journal": [10.0 * 60, _plan_journal], "bureau_course": [10.0 * 60, _plan_course], "bureau_banc": [10.0 * 60, _plan_banc.bind(0)], "bureau_banc_resistance": [10.0 * 60, _plan_banc.bind(2)], "bureau_banc_thermique": [10.0 * 60, _plan_banc.bind(0, true)], "bureau_usine_siege": [10.0 * 60, _plan_usine_siege], "bureau_moteurs_3d": [10.0 * 60, _plan_moteurs.bind(false)], "bureau_moteurs_ecorches": [10.0 * 60, _plan_moteurs.bind(true)], "bureau_galerie_3d": [10.0 * 60, _plan_galerie], "bureau_ponton": [10.0 * 60, _plan_etape.bind(1, 1950)], "bureau_carrosserie_1925": [10.0 * 60, _plan_etape.bind(1, 1925)]}
 	for i in 5:
 		d["bureau_piste_" + str(PisteBE.DECORS[i][0])] = [10.0 * 60, _plan_piste.bind(i, ["poursuite", "poursuite", "cote", "cockpit", "poursuite"][i])]
 	d["bureau_piste_helico"] = [10.0 * 60, _plan_piste.bind(1, "helico")]
+	for x: Array in [["bureau_cycle_piston", "I4", 2.0 * PI + 0.35], ["bureau_cycle_admission", "I4", 1.6], ["bureau_cycle_rotatif", "R2", 1.0]]:
+		d[x[0]] = [10.0 * 60, _plan_cycle.bind(x[1], x[2])]
 	d["bureau_centre"] = [10.0 * 60, _plan_centre.bind(false)]
 	d["bureau_mission"] = [10.0 * 60, _plan_centre.bind(true)]
 	d["bureau_endurance"] = [10.0 * 60, _plan_piste.bind(0, "")]
@@ -210,4 +212,18 @@ func _plan_centre(projet: bool) -> void:
 		p._refaire()
 	else:
 		MissionsBE.centre(car)
+	await _attendre(6)
+
+
+## Quatre temps d'un cylindre, ou cycle du rotatif, à l'angle donné.
+func _plan_cycle(config: String, angle: float) -> void:
+	Interface.fermer_tout()
+	var e := LibreBE.new({})
+	e.S.config = config
+	e.calculer()
+	var b := EcranBanc.ouvrir(_car(), e)
+	b.banc.point("tq")
+	b.choisir_onglet(1)
+	b._cycle.lecture = false
+	b._cycle.angle = angle
 	await _attendre(6)

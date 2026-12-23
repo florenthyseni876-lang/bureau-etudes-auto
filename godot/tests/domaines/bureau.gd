@@ -15,6 +15,7 @@ func tests() -> Array:
 		["Missions d'ingénieur : cahiers des charges et notes de 30 voitures = web", _test_missions],
 		["Mode libre et Centre technique : embauche, mission, projet refusé puis validé, promotion, sauvegarde", _test_mode_libre],
 		["Quarante ans d'entreprise : aucune valeur infinie ou indéfinie (scénario web 06)", _test_quarante_ans],
+		["Quatre temps : pression, température, flamme et explications de 24 moteurs = web ; page du banc", _test_cycle],
 		["Vingt ans d'entreprise, retour en ville sans perte, sauvegarde et chargement par le fichier de partie", _test_vingt_ans],
 	]
 
@@ -880,3 +881,44 @@ func _test_quarante_ans() -> Array:
 			return [false, "départ %d : %d après 160 trimestres" % [y, int(e.G.y)]]
 		bilans.append("%d → %d, %d modèles%s" % [y, int(e.G.y), (e.G.models as Array).size(), ", faillite" if e.G.over else ""])
 	return [true, " ; ".join(bilans)]
+
+
+func _test_cycle() -> Array:
+	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/bureau_cycle_references.json"))
+	var ecarts: Array[String] = []
+	var rotatifs := 0
+	for i in (ref.cas as Array).size():
+		var c: Dictionary = ref.cas[i]
+		var E := MoteurBE.new(OutilsBE.conception(c.S))
+		var pts := []
+		for a in range(0, 720, 17):
+			var q := CycleBE.physique(E, a * PI / 180.0, c.ld, c.pr, c.egt)
+			pts.append([q.ph, q.p, q.T, q.W])
+		var err := _different(pts, c.pts)
+		if c.textes == null:
+			rotatifs += 1
+		else:
+			err += _different(range(4).map(func(k: int) -> String: return CycleBE.description(E, k)), c.textes, " texte")
+		if err != "":
+			ecarts.append("moteur %d %s" % [i, err])
+	# la page du banc : piston puis rotatif, choix d'un temps, pause
+	var car: Carriere = jeu.get_meta("carriere")
+	Interface.fermer_tout()
+	var e := LibreBE.new({})
+	for config: String in ["I4", "R2"]:
+		e.S.config = config
+		e.calculer()
+		var b := EcranBanc.ouvrir(car, e)
+		b.choisir_onglet(1)
+		await _images(3)
+		if config == "I4":
+			b.appuyer("Pause")
+			b.appuyer("Combustion et détente")
+		await _images(3)
+		if config == "I4" and (b._cycle.temps() != 2 or b._cycle.lecture or not b._cycle_boutons[2].button_pressed or not b._cycle_texte.text.contains("seul temps moteur")):
+			ecarts.append("page : temps %d, « %s »" % [b._cycle.temps(), b._cycle_texte.text])
+		if config == "R2" and not b._cycle_texte.text.contains("rotor triangulaire"):
+			ecarts.append("page du rotatif : « %s »" % b._cycle_texte.text)
+		Interface.fermer_tout()
+		await _images(2)
+	return [ecarts.is_empty(), "%d moteurs dont %d rotatifs, %d écart(s) %s" % [(ref.cas as Array).size(), rotatifs, ecarts.size(), "\n   ".join(ecarts.slice(0, 6))]]
