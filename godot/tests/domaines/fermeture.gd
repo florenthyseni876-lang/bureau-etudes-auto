@@ -50,6 +50,7 @@ func _lancer(essai: Array) -> Dictionary:
 	var args := PackedStringArray(["--headless", "--path", ProjectSettings.globalize_path("res://"), "--fixed-fps", "60",
 		"--audio-driver", "Dummy", "res://tests/fermeture.tscn", "--"])
 	args.append_array(PackedStringArray(essai))
+	args.append("--sans-menu")   # le menu principal met la partie en pause : rien ne se construirait
 	var p := OS.execute_with_pipe(OS.get_executable_path(), args, false)
 	return {"nom": "_".join(essai), "sorties": [p.stdio, p.stderr], "octets": PackedByteArray(), "pid": p.pid, "debut": Time.get_ticks_msec()}
 

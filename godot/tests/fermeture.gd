@@ -1,6 +1,6 @@
 extends Node
 ## Partie interrompue pendant la construction d'une unité des régions (lancé par tests/domaines/fermeture.gd, un moteur
-## par essai) : -- <unité> <images> <quitter|nouvelle>.
+## par essai) : -- <unité> <images> <quitter|nouvelle> --sans-menu.
 ## Attend que l'unité soit en construction, laisse passer <images> images, puis quitte le jeu ou relance une partie
 ## (rechargement de la scène, comme le menu). Écrit « FERMETURE <état> » avant d'agir.
 

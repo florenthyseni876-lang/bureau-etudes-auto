@@ -34,7 +34,8 @@ lancer_domaine() {
 }
 
 tester_domaine() {
-	local journal="$DOSSIER/$1.txt" debut=$SECONDS code bilan
+	local journal="$DOSSIER/$1.txt" debut=$SECONDS code bilan attendu="[1-9][0-9]*"
+	[[ " $* " == *" --sans-mesures "* ]] && attendu="[0-9]+"   # un domaine peut n'avoir que des mesures
 	mkdir -p "$DOSSIER/donnees_$1"
 	lancer_domaine "$@"; code=$?
 	if [ "$code" = 200 ]; then
@@ -43,7 +44,7 @@ tester_domaine() {
 		lancer_domaine "$@"; code=$?
 	fi
 	bilan="$(grep -aE '^[0-9]+ test\(s\)' "$journal")"
-	if [ "$code" = 0 ] && [[ "$bilan" =~ ^[1-9][0-9]*\ test\(s\),\ 0\ échec ]]; then
+	if [ "$code" = 0 ] && [[ "$bilan" =~ ^$attendu\ test\(s\),\ 0\ échec ]]; then
 		echo "$1 : $bilan, $((SECONDS - debut)) s"
 	elif [ "$code" = 124 ]; then
 		echo "ÉCHEC $1 : arrêté au bout de $LIMITE s (blocage ?) ${bilan}"
