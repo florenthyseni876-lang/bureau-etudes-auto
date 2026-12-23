@@ -307,6 +307,10 @@ func _gamme(o: Container) -> void:
 		d.montrer(m.snap)
 		v.add_child(d)
 		v.move_child(d, 1)
+		if m.st != "stop":
+			saisie_prix(v, float(m.price), func(x: float) -> void:
+				m.price = x
+				rafraichir())
 
 
 # ═══════════ Recherche ═══════════
@@ -579,6 +583,17 @@ func _competition(o: Container) -> void:
 				(_onglets.get_tab_control(6) as ScrollContainer).scroll_vertical = 0
 				rafraichir()])
 		carte_boutons(o, "%s · %s%s" % [ev.n, ev.date, " %d" % int(ev.y) if int(ev.y) != int(G.y) else ""], "%s · %s" % [ty.n, ty.prep], [["Engagement", EntrepriseBE.montant(CompetitionBE.droits(ev), ev.y)], ["Prime au vainqueur", EntrepriseBE.montant(CompetitionBE.dotation(ev) * 0.45, ev.y)]] + ([[etat_, ""]] if etat_ != "" else []), bt, VERT if inscrit else (GRIS if passe else Color(0, 0, 0, 0)))
+	if not (c.ent as Dictionary).is_empty():
+		titre_section(o, "Mes engagements")
+		for cle: String in c.ent:
+			var en: Dictionary = c.ent[cle]
+			var ev := CompetitionBE.epreuve(cle)
+			carte(o, str(ev.get("n", cle)), "%s · %s · pilote %s · préparation %s · payé %s" % ["%s %d" % [ev.date, int(ev.y)] if not ev.is_empty() else "", en.name, en.pil.n,
+				str(OutilsBE.table("COMP_PREPS")[int(en.prep)][0]).to_lower(), e.argent(en.paid)], [], [], VERT)
+	titre_section(o, "Pilotes disponibles")
+	tuiles(o, CompetitionBE.pilotes(int(G.y)).map(func(p: Dictionary) -> Array:
+		return [p.n, CompetitionBE.niveau_pilote(float(p.t)), "talent %s / 100 · environ %s par course" % [n(float(p.t) * 100.0), e.argent(CompetitionBE.salaire(p, {"y": G.y, "fee": 0.5}))]]))
+	note(o, "Un bon pilote coûte cher mais compte : le talent pèse sur le résultat, autant qu'un bon réglage.")
 	titre_section(o, "Palmarès")
 	if pal.is_empty():
 		note(o, "Aucune course disputée pour l'instant.")

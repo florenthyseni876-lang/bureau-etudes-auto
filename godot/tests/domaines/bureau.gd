@@ -165,6 +165,14 @@ func _test_fiches() -> Array:
 	return [ecarts.is_empty(), "%d voitures, %d valeurs affichées comme sur le web ; curseur : « %s » ; %d écart(s) : %s" % [(ref.cas as Array).size(), n, lu, ecarts.size(), " | ".join(ecarts.slice(0, 5)) if not ecarts.is_empty() else "aucun"]]
 
 
+## Enregistrer un moteur ouvre l'atelier de montage : on le referme.
+func _fermer_montage() -> void:
+	await _images(2)
+	if _p() is EcranMontage:
+		_p().fermer()
+		await _images(2)
+
+
 func _touche_ui(action: String) -> void:
 	for appui: bool in [true, false]:
 		var ev := InputEventAction.new()
@@ -394,6 +402,7 @@ func _test_marque() -> Array:
 	bb.fermer()
 	await _images(2)
 	c.appuyer("Enregistrer ce moteur")
+	await _fermer_montage()
 	await _images(1)
 	var pe := e.moteur.peakP
 	c._change("bore", 70.0)
@@ -460,6 +469,18 @@ func _test_marque() -> Array:
 	var m: Dictionary = e.G.models[0]
 	if float(m.sold) <= 0.0 or not vues.has("journal") or not vues.has("lancement") or not vues.has("course"):
 		err.append("vendues %s, fenêtres vues %s, faillite %s" % [m.sold, vues.keys(), e.G.over])
+	# un prix tapé dans la monnaie de l'année ; les articles du journal disent la même chose que le web (js/22 longReview)
+	q.choisir_onglet(1)
+	await _images(2)
+	var champ := q._onglets.get_tab_control(1).find_children("Prix", "LineEdit", true, false)[0] as LineEdit
+	champ.text = "12 345"
+	champ.text_submitted.emit(champ.text)
+	await _images(2)
+	if int(OutilsBE.rond(e.en_monnaie(float(m.price)))) != 12345:
+		err.append("prix tapé : %s" % e.prix(float(m.price)))
+	var art := " ".join(JournalBE.article(e, {"note": 11.0, "pros": ["un moteur souple", "un prix serré"], "cons": ["un coffre étroit"]}, {"name": "Essai", "price": 1.0, "met": {"body": "berline", "P": 60.0, "dw": 1.0, "defects": ["Freinage"]}}, false))
+	if art != "Nous avons pris le volant de la nouvelle Essai. Côté qualités, on retient un moteur souple, et un prix serré. Seul regret : un coffre étroit. Plus ennuyeux, notre voiture d'essai a connu des pannes (freinage). Notre verdict : correcte, sans plus.":
+		err.append("article : " + art)
 	# toutes les pages se construisent, à la manette aussi (LB / RB)
 	for i in 7:
 		q.choisir_onglet(i)
@@ -900,6 +921,7 @@ func _test_mode_libre() -> Array:
 	p = _p()
 	p._change("bore", 91.0)
 	p.appuyer("Enregistrer ce moteur")
+	await _fermer_montage()
 	await _images(1)
 	p.fermer()
 	await _images(1)
@@ -1186,6 +1208,7 @@ func _test_menu_libre() -> Array:
 		if tour == 0:
 			p._change("bore", 93.0)
 			p.appuyer("Enregistrer ce moteur")
+			await _fermer_montage()
 			p.appuyer("Essayer ce moteur au banc")
 			await _images(3)
 			_p().fermer()

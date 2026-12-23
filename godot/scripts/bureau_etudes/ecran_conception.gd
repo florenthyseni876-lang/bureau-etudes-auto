@@ -583,9 +583,10 @@ func _mes_moteurs(o: Container) -> void:
 	h.add_child(_bouton("Enregistrer ce moteur", func() -> void:
 		var m := MesMoteursBE.enregistrer(e, nom.text if nom.text.strip_edges() != "" else str(e.S.name))
 		Interface.notifier("Moteur enregistré : %s." % m.name, "bien")
-		_refaire()))
+		_refaire()
+		EcranMontage.ouvrir(car, e, str(m.name))))      # comme sur le web : on le voit se monter, ou l'on prend la place de l'ingénieur
 	if l.is_empty():
-		note(t[0], "Enregistrez ce moteur pour le réutiliser dans d'autres voitures.", GRIS)
+		note(t[0], "Enregistrez ce moteur pour le réutiliser dans d'autres voitures. Il est alors monté en atelier : regardez l'ingénieur, ou prenez sa place.", GRIS)
 		return
 	var ob := OptionButton.new()
 	ob.fit_to_longest_item = false
@@ -684,8 +685,8 @@ func _essais(o: Container) -> void:
 	var s := func(k: String) -> String: return n(t[k], 1) + " s" if t.has(k) else "—"
 	boutons_ligne(o, [["Essayer la voiture sur piste", func() -> void: EcranEssais.ouvrir(car, e)], ["Essai d'endurance", func() -> void: EcranEssais.ouvrir(car, e).choisir_onglet(1)], ["Fiche technique", func() -> void: EcranEssais.ouvrir(car, e).choisir_onglet(2)]])
 	titre_section(o, "Performances mesurées")
-	tuiles(o, [["0 à 80 km/h", s.call("t80")], ["0 à 100 km/h", s.call("t100")], ["0 à 200 km/h", s.call("t200")], ["400 m départ arrêté", s.call("t400"), "à %s km/h" % n(t.v400) if t.has("v400") else ""], ["1 000 m départ arrêté", s.call("t1000"), "à %s km/h" % n(t.v1000) if t.has("v1000") else ""],
-		["Vitesse maximale", n(C.vmax) + " km/h", "en %de" % (C.vg + 1) if not C.cvt else ""], ["Freinage 100 à 0", n(C.brake100, 1) + " m"], ["Tenue en virage", n(C.gLat, 2) + " g"]])
+	tuiles(o, [["0 à 80 km/h", s.call("t80")], ["0 à 100 km/h", s.call("t100")], ["0 à 200 km/h", s.call("t200")], ["80 à 120 km/h", n(float(t.t120) - float(t.t80), 1) + " s" if t.has("t80") and t.has("t120") else "—"], ["400 m départ arrêté", s.call("t400"), "à %s km/h" % n(t.v400) if t.has("v400") else ""], ["1 000 m départ arrêté", s.call("t1000"), "à %s km/h" % n(t.v1000) if t.has("v1000") else ""],
+		["Vitesse maximale", n(C.vmax) + " km/h", "en %de" % (C.vg + 1) if not C.cvt else ""], ["Freinage 100 à 0", n(C.brake100, 1) + " m"], ["Tenue en virage", n(C.gLat, 2) + " g"], ["Rapport poids/puissance", n(C.mass / E.peakP, 1) + " kg/ch"]])
 	titre_section(o, "Vitesse au départ arrêté")
 	o.add_child(GrapheBE.courbes([{"nom": "Vitesse", "unite": "km/h", "couleur": BLEU, "points": C.trace.filter(func(x: Dictionary) -> bool: return x.t <= 45.0).map(func(x: Dictionary) -> Array: return [x.t, x.v])}], "secondes", 190.0))
 	titre_section(o, "Notes de la voiture")
@@ -694,6 +695,7 @@ func _essais(o: Container) -> void:
 		jauge(o, float(x[1]) / 100.0, VERT if float(x[1]) >= 60.0 else (ORANGE if float(x[1]) >= 35.0 else ROUGE))
 	titre_section(o, "Consommation et entretien")
 	ligne(o, "Ville · route · autoroute · mixte", "%s · %s · %s · %s l/100 km" % [n(C.conso.urb, 1), n(C.conso.road, 1), n(C.conso.hwy, 1), n(C.conso.mix, 1)])
+	ligne(o, "CO₂ · autonomie", "%s g/km · %s km" % [n(C.co2), n(C.autonomie, -1)])
 	ligne(o, "Durée de vie du moteur", n(E.life) + " km")
 	titre_section(o, "Contrôles")
 	for k: Dictionary in C.controles:
@@ -727,6 +729,9 @@ func _vente(o: Container) -> void:
 		_prix = sug
 		rafraichir()])
 	boutons_ligne(o, bt)
+	saisie_prix(o, _prix, func(x: float) -> void:
+		_prix = x
+		rafraichir())
 	var d: Dictionary = e.demande([{"met": met, "price": _prix, "age": 1.1, "y": e.G.y}], y)[0]
 	titre_section(o, "Demande estimée à ce prix : %s voitures par an" % n(d.tot, -1))
 	var segs: Array = OutilsBE.table("SEGS")
