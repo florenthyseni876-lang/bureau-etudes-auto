@@ -27,6 +27,8 @@ var _son: AudioStreamPlayer
 var _synthe: SonMoteur            ## fabrique le son sans être dans la scène
 var _lecture: AudioStreamGeneratorPlayback
 var _muet := false
+var _vue: VueMoteurBE
+var _tour := 0.0                  ## angle affiché du vilebrequin, ralenti pour rester lisible
 
 
 static func ouvrir(p_car: Carriere) -> EcranBanc:
@@ -96,6 +98,12 @@ func _process(delta: float) -> void:
 	_jouer()
 	if avant and not banc.casse.is_empty():
 		_casse()
+	if _vue and _vue.is_visible_in_tree():
+		if banc.marche:
+			_tour += delta * TAU * (0.3 + banc.rpm / 2000.0)
+			_vue.modele.poser(_tour)
+		if not banc.T.is_empty():
+			_vue.modele.chauffer(banc.T, _vue.thermique, [] if banc.casse.is_empty() else OutilsBE.t("FAILS", banc.casse.k).part)
 	_suivi -= delta
 	if _compteur:
 		_compteur.queue_redraw()
@@ -127,6 +135,8 @@ func _accelerer() -> void:
 
 func _casse() -> void:
 	var f := OutilsBE.t("FAILS", banc.casse.k)
+	if OutilsBE.vrai(f, "inner"):
+		_vue.ecorcher(true)
 	var p := Panneau.creer("Moteur cassé : %s" % str(f.n).to_lower(), "au banc, à %s tr/min" % n(banc.casse.rpm, -1), 760.0, 380.0)
 	p.texte(p.corps(), str(f.cons))
 	p.texte(p.corps(), "[b]Pour que ça ne recommence pas :[/b] %s" % f.fix)
@@ -181,6 +191,10 @@ func _page_banc(o: Container) -> void:
 	boutons_ligne(g, [["Ralenti", banc.point.bind("idle")], ["Couple maxi", banc.point.bind("tq")], ["Puissance maxi", banc.point.bind("pw")], ["Rupteur", banc.point.bind("lim")]])
 	_alerte = note(g, "", ORANGE)
 	_alerte.custom_minimum_size.y = 62.0
+	var c := _colonne(h, 1.35)
+	_vue = VueMoteurBE.new(300.0, true)
+	c.add_child(_vue)
+	_vue.montrer(banc.E)
 	var d := _colonne(h, 1.0)
 	_tuiles = Label.new()
 	_tuiles.add_theme_font_size_override("font_size", 16)

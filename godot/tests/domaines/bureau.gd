@@ -9,6 +9,7 @@ func tests() -> Array:
 		["Entreprise : 7 parties complètes, trimestre par trimestre (marché, presse, rivaux, marketing, courses) = web", _test_entreprise],
 		["Banc d'essai : températures, huile, pannes, accélération à fond et casse de 40 moteurs = web", _test_banc],
 		["Marque jouée dans le jeu : fondation dans l'usine, conception en sept étapes, lancement, ventes, course, sauvegarde", _test_marque],
+		["Moteur en 3D : pièces, explications et encombrement = web, mouvement, écorché, chaleur", _test_moteur_3d],
 		["Vingt ans d'entreprise, retour en ville sans perte, sauvegarde et chargement par le fichier de partie", _test_vingt_ans],
 	]
 
@@ -522,3 +523,82 @@ func _test_banc() -> Array:
 			ecarts.append("moteur %d · %s" % [i, d.left(260)])
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0
 	return [ecarts.is_empty(), "%d moteurs, %d casses, %.0f ms en tout ; %d écart(s) : %s" % [(ref.cas as Array).size(), casses, ms, ecarts.size(), " | ".join(ecarts.slice(0, 5)) if not ecarts.is_empty() else "aucun"]]
+
+
+## Boîte englobante d'une pièce en millimètres, comme le web : dans le repère du moteur, à l'angle où il est posé.
+static func _boite_piece(p: Dictionary) -> AABB:
+	var bb := AABB()
+	var vide := true
+	for n: MeshInstance3D in p.noeuds:
+		for i in n.mesh.get_surface_count():
+			var v: PackedVector3Array = n.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+			var g := n.get_parent() as Node3D
+			var t := Transform3D.IDENTITY
+			while g is Node3D and not g.get_parent() is Moteur3dBE:
+				t = g.transform * t
+				g = g.get_parent() as Node3D
+			for q in t * v:
+				if vide:
+					bb = AABB(q, Vector3.ZERO)
+					vide = false
+				else:
+					bb = bb.expand(q)
+	return bb
+
+
+func _test_moteur_3d() -> Array:
+	const TOLERANCE := 15.0      # mm : facettes, contrepoids en éventail, courroie de distribution qui épouse ses poulies, extrémités de tubes
+	# le rotatif reprend l'admission détaillée des moteurs à pistons ; le web n'y met que des formes simples et ni l'un ni l'autre capteur
+	const ROTATIF := ["Boîtier papillon", "Boîte à air et filtre", "Carburateur"]
+	const EN_PLUS := ["Capteur de position papillon", "Débitmètre d'air"]
+	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/bureau_moteur3d_references.json"))
+	var ecarts: Array[String] = []
+	var pieces := 0
+	var pire := 0.0
+	var temps := 0.0
+	var long_ := 0.0
+	for c: Dictionary in ref.cas:
+		var S := OutilsBE.conception(c.S)
+		var E := MoteurBE.new(S)
+		var t0 := Time.get_ticks_usec()
+		var m := Moteur3dBE.creer(E)
+		var dt := (Time.get_ticks_usec() - t0) / 1000.0
+		temps += dt
+		m.poser(0.7)
+		long_ = maxf(long_, dt)
+		var qui := "%s %s" % [S.config, S.aspiration]
+		var web := {}
+		for x: Array in c.pieces:
+			web[x[0]] = web.get(x[0], []) + [x]
+		for p in m.pieces:
+			pieces += 1
+			var l: Array = web.get(p.name, [])
+			if l.is_empty() and E.rot > 0.0 and EN_PLUS.has(p.name):
+				continue
+			if l.is_empty():
+				ecarts.append("%s : « %s » n'existe pas dans le web" % [qui, p.name])
+				continue
+			var x: Array = l.pop_front()
+			if p.desc != x[1] or p.genre != x[2]:
+				ecarts.append("%s, %s : « %s » (%s), web « %s » (%s)" % [qui, p.name, p.desc, p.genre, x[1], x[2]])
+			if x[3] == null or (E.rot > 0.0 and ROTATIF.has(p.name)):
+				continue
+			var bb := _boite_piece(p)
+			var e := 0.0
+			for k in 3:
+				e = maxf(e, maxf(absf(bb.position[k] - float(x[3][0][k])), absf(bb.end[k] - float(x[3][1][k]))))
+			pire = maxf(pire, e)
+			if e > TOLERANCE:
+				ecarts.append("%s, %s : %.1f mm d'écart (%s → %s, web %s)" % [qui, p.name, e, bb.position.round(), bb.end.round(), x[3]])
+		for nom: String in web:
+			if not (web[nom] as Array).is_empty():
+				ecarts.append("%s : il manque « %s »" % [qui, nom])
+		for i in 12:
+			m.poser(i * 1.1)
+		m.ecorcher(true)
+		m.designer(m.visibles()[0])
+		m.chauffer({"man": 900.0, "head": 110.0}, false)
+		m.chauffer({"man": 900.0, "head": 110.0}, true, ["Bielles"])
+		m.free()
+	var ok := ecarts.is_empty()
+	return [ok, "%d moteurs, %d pièces, écart maximal %.1f mm, construction %.0f ms en moyenne, %.0f au plus%s" % [(ref.cas as Array).size(), pieces, pire, temps / (ref.cas as Array).size(), long_, "" if ok else " ; %d écarts : %s" % [ecarts.size(), "\n   ".join(ecarts.slice(0, 12))]]]

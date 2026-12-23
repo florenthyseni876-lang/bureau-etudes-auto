@@ -1,9 +1,10 @@
 class_name Vue3dBE
 extends SubViewportContainer
-## La voiture en conception sur un plateau, en 3D : elle tourne lentement ; souris ou stick droit pour la faire pivoter, molette pour
+## La voiture en conception sur un plateau, ou son moteur (`montrer_moteur`), en 3D : elle tourne lentement ; souris ou stick droit pour la faire pivoter, molette pour
 ## s'approcher. Le modèle n'est refait que si l'aspect a changé.
 
 const CLES := ["body", "style", "paint", "gc", "rim", "tireW", "profile", "bumper", "lights", "mirrors", "wing", "splitter", "rimType", "brakeF", "brakeR", "brakeFd", "brakeRd"]
+const CLES_MOTEUR := ["config", "vAngle", "bore", "stroke", "blockMat", "headMat", "valvetrain", "timing", "turboType", "sump", "liner", "intake", "scType", "fuelSys", "fuel", "aspiration", "turboStage", "turboBearing", "intercooler", "manifold", "cat", "internals", "vvt", "oilFill", "boost"]
 
 var _vue: SubViewport
 var _camera: Camera3D
@@ -14,6 +15,9 @@ var _angle := -0.75
 var _haut := 0.2
 var _zoom := 1.5
 var _attente := 0.0
+var _sol: MeshInstance3D
+var _recul := 13.0                ## distance de la caméra au zoom 1
+var _hauteur := 0.62              ## point visé
 
 
 func _init() -> void:
@@ -64,6 +68,7 @@ func _init() -> void:
 	sol.position.y = -0.03
 	sol.material_override = MateriauxVoiture.uni(Color(0.24, 0.26, 0.3), 0.45, 0.1)
 	_plateau.add_child(sol)
+	_sol = sol
 
 
 func montrer(s: Dictionary) -> void:
@@ -77,6 +82,23 @@ func montrer(s: Dictionary) -> void:
 	_plateau.add_child(_modele)
 
 
+## Montre le moteur ; refait seulement si une cote ou une pièce a changé.
+func montrer_moteur(moteur: MoteurBE) -> Moteur3dBE:
+	var sig := "moteur|" + "|".join(CLES_MOTEUR.map(func(k: String) -> String: return str(moteur.S.get(k))))
+	if sig != _signature:
+		_signature = sig
+		if _modele:
+			_modele.queue_free()
+		var m := Moteur3dBE.creer(moteur)
+		_modele = m
+		_plateau.add_child(m)
+		_sol.visible = false
+		_recul = m.rayon * 4.8
+		_hauteur = 0.0
+		_camera.near = 0.05
+	return _modele as Moteur3dBE
+
+
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
@@ -88,9 +110,11 @@ func _process(delta: float) -> void:
 	_attente -= delta
 	if _attente <= 0.0:
 		_angle += delta * 0.25
-	var d := 13.0 / _zoom
-	_camera.position = Vector3(sin(_angle) * cos(_haut), sin(_haut), cos(_angle) * cos(_haut)) * d + Vector3(0, 0.6, 0)
-	_camera.look_at(Vector3(0, 0.62, 0))
+	if _modele is Moteur3dBE:             # l'écorché est plus petit : la caméra s'approche en douceur
+		_recul = lerpf(_recul, (_modele as Moteur3dBE).rayon * 4.8, minf(1.0, delta * 6.0))
+	var d := _recul / _zoom
+	_camera.position = Vector3(sin(_angle) * cos(_haut), sin(_haut), cos(_angle) * cos(_haut)) * d + Vector3(0, _hauteur, 0)
+	_camera.look_at(Vector3(0, _hauteur, 0))
 
 
 func _gui_input(ev: InputEvent) -> void:
