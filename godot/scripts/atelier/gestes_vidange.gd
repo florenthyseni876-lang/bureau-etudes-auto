@@ -67,7 +67,7 @@ func arreter() -> void:
 func manque() -> String:
 	if not ordre.done.has("huile") or not ordre.done.has("filtre_huile"):
 		if not e.fournitures:
-			return "Prenez l'huile neuve et le filtre à l'étagère (pièces des ordres en cours)."
+			return ou_trouver("Il vous faut de l'huile neuve et un filtre : prenez-les à l'étagère (pièces des ordres en cours).")
 		if float(e.vidange) < 1.0:
 			return "Vidangez l'ancienne huile (bouchon sous le carter, pont levé, bac dessous)."
 		if e.filtre != "neuf":
@@ -136,7 +136,7 @@ func remarques() -> Array:
 
 func etapes() -> Array:
 	return [
-		["Avoir l'huile et le filtre neufs (Pièces Auto Express)" if Atelier.a_moi(ordre) and str(ordre.zone) == "route" else "Prendre filtre et huile à l'étagère", e.fournitures],
+		["Avoir l'huile et le filtre neufs (Pièces Auto Express)" if atelier.garage_de(ordre).etagere == null else "Prendre filtre et huile à l'étagère", e.fournitures],
 		["Monter la voiture sur le pont et lever", leve() or float(e.vidange) > 0.0],
 		["Bac de vidange sous le carter", e.bac == "pose" or e.bac_vide],
 		["Dévisser le bouchon, vidanger (%d %%)" % int(float(e.vidange) * 100.0), float(e.vidange) >= 1.0],
@@ -319,7 +319,7 @@ func _points_voiture() -> void:
 		if e.filtre == "ancien" and e.bac != "pose":
 			return "Placez d'abord le bac de vidange sous le carter."
 		if e.filtre == "depose" and not e.fournitures:
-			return "Prenez d'abord un filtre neuf à l'étagère."
+			return ou_trouver("Il vous faut un filtre neuf : prenez-le à l'étagère.")
 		return ""
 	_i_filtre.son = "cliquet"
 	_i_filtre.rayon = 0.14
@@ -348,7 +348,7 @@ func _points_voiture() -> void:
 		return "Verser l'huile neuve %s (%s l / %s l)" % [Catalogues.voiture(str(ordre.mdl)).get("eng", {}).get("visc", "5W-30"), _l(e.verse), _l(capacite)], verser)
 	i_verser.continu = true
 	i_verser.visible = func() -> bool: return _en_travail() and capot_ouvert.call() and pont_bas() and _peut_verser()
-	i_verser.raison = func() -> String: return "" if e.fournitures else "Prenez d'abord l'huile neuve à l'étagère."
+	i_verser.raison = func() -> String: return "" if e.fournitures else ou_trouver("Il vous faut de l'huile neuve : prenez-la à l'étagère.")
 	i_verser.relache = _fin_versement
 	i_verser.progression = func() -> float: return clampf(float(e.verse) / capacite, 0.0, 1.0)
 	i_verser.son = "verse"

@@ -369,6 +369,8 @@ func travailler(quoi: String) -> String:
 		return "Un travail est déjà en cours sur votre voiture."
 	if not carriere.essai.is_empty():
 		return "Cette voiture est à l’essai : elle n’est pas à vous."
+	if jeu.atelier.ordres.any(Atelier.sur_route):
+		return "Terminez d’abord le dépannage en cours."
 	var sur_pont := jeu.atelier.pont_de(v) != null
 	if t.cric and not sur_pont:
 		if outil("cric") < 1:
