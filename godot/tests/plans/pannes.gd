@@ -8,6 +8,8 @@ func plans() -> Dictionary:
 		"pannes_essai_route": [10.0 * 60, _plan_essai],
 		"pannes_essai_termine": [10.0 * 60, _plan_essai_termine],
 		"pannes_diagnostic": [11.0 * 60, _plan_diagnostic],
+		"pannes_fiche_recherche": [11.0 * 60, _plan_fiche.bind(false)],
+		"pannes_fiche_trouvee": [11.0 * 60, _plan_fiche.bind(true)],
 	}
 
 
@@ -65,3 +67,14 @@ func _plan_diagnostic() -> void:
 	jeu.pieton.regarder(v.global_position + Vector3(0, 1.0, 0))
 	await _attendre(3)
 	PanneauxAtelier.point(a, o, "cabine")
+
+
+## La fiche de travail à droite de l'écran, sans fenêtre : panne pas encore trouvée, puis alternateur en cause.
+func _plan_fiche(trouvee: bool) -> void:
+	await _plan_diagnostic()
+	Interface.fermer_tout()
+	var a := jeu.atelier
+	var o := a.ordre_courant()
+	if not trouvee:
+		o.insp.erase("alternateur")
+	await _attendre(20)

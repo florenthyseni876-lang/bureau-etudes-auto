@@ -24,7 +24,7 @@ static func etape(a: Atelier) -> Dictionary:
 		return _but("Refermez tout et ramenez la voiture dans la cour", a.manque(o), zone)
 	# pièces de cette voiture seulement : besoins() compte celles de tout le garage
 	var b := a.besoins(zone)
-	var utiles := func(id: String) -> bool: return (o.ordre as Array).has(id) and not o.done.has(id)
+	var utiles := func(id: String) -> bool: return Diagnostic.a_changer(o, id) and not o.done.has(id)
 	var rupture: Array = (b[1] as Array).filter(utiles)
 	var prendre: Array = (b[0] as Array).filter(utiles)
 	var a_commander := rupture.filter(func(id: String) -> bool: return a.stock.en_commande(zone, id) <= 0)
@@ -35,8 +35,8 @@ static func etape(a: Atelier) -> Dictionary:
 	var v := a.voiture_de(o)
 	if v and a.pont_de(v) == null:
 		return _but("Montez la voiture sur le pont", "%s pour prendre le volant de la voiture du client ; arrêtez-la sur le marquage jaune, puis descendez." % Reglages.nom_touche("voiture"), zone)
-	if (o.ordre as Array).is_empty():
-		return _but("Trouvez la panne", "Le client dit : « %s ». Inspectez les pièces de la voiture, puis changez celle qui est en cause." % a.demande(o), zone)
+	if not Diagnostic.trouvee(o):
+		return _but("Trouvez la panne", "Le client dit : %s. La fiche de travail montre où chercher ; changez ensuite la pièce en cause." % a.demande(o), zone)
 	var attente := " En attente de livraison : %s." % _noms(o, rupture) if not rupture.is_empty() else ""
 	return _but("Réparez la voiture", "Suivez l'étape ▶ de la fiche de travail. %s : guide · %s : travail automatique.%s" % [
 		Reglages.nom_touche("guide"), Reglages.nom_touche("travail_auto"), attente], zone)

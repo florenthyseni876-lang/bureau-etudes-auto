@@ -939,7 +939,9 @@ func manque(o: Dictionary = {}) -> String:
 	for g: GestesTravail in familles_de(o):
 		if g.manque() != "":
 			return mots(o, g.manque())
-	var restants: Array = (o.ordre as Array).filter(func(id: String) -> bool: return not o.done.has(id) and not o.parts[id].has("na"))
+	if not Diagnostic.trouvee(o):
+		return "Cherchez la cause de la panne : valise, inspections, essai sur route."
+	var restants := Diagnostic.a_remplacer(o).filter(func(id: String) -> bool: return not o.done.has(id))
 	if not restants.is_empty():
 		return "Reste à remplacer : %s." % ", ".join(restants.map(func(id: String) -> String: return PiecesAuto.nom(str(o.mdl), id).to_lower()))
 	return pret_a_rendre(o)
@@ -1504,8 +1506,8 @@ func besoins(zone: String) -> Array:
 		if o.get("etat", "") != "travail" and o.get("etat", "") != "accueil":
 			continue
 		var fournies := pieces_fournies(o)
-		for id: String in o.ordre:
-			if o.done.has(id) or o.parts[id].has("na") or prendre.has(id) or commander.has(id):
+		for id: String in Diagnostic.a_remplacer(o):
+			if o.done.has(id) or prendre.has(id) or commander.has(id):
 				continue
 			if fournies.has(id):
 				continue
