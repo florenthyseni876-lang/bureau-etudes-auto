@@ -5,6 +5,7 @@ extends RefCounted
 ##   · Résumé : argent, jour, heure, vidanges faites, gains, voiture ;
 ##   · Atelier : ordres, voitures rendues, réputation, et le carnet d'atelier complet (PanneauxAtelier.carnet) ;
 ##   · Amendes : permis à points et avis (rempli par le domaine police) ;
+##   · Ma voiture : performances, conformité et pièces montées (rempli par le domaine tuning) ;
 ##   · Voitures : les 66 modèles du jeu (catégorie, moteur, masse, boîte, huile) ;
 ##   · Pièces : prix, main-d'œuvre, niveau requis, outil ;
 ##   · Tarifs : les travaux proposés aux clients, chiffrés au taux du Garage du Coin.

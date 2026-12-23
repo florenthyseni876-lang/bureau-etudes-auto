@@ -199,7 +199,7 @@ func _test_panneaux() -> Array:
 	atelier_ouvert = atelier_ouvert and actif != null and actif != p2
 	Interface.fermer_tout()
 	await _images(2)
-	var ok: bool = onglets == 6 and cartes > 150 and immobile and onglet2 and focus and ferme and atelier_ouvert
+	var ok: bool = onglets == 7 and cartes > 150 and immobile and onglet2 and focus and ferme and atelier_ouvert
 	return [ok, "carnet ouvert : %d onglets, %d cartes ; voiture immobile sous le panneau : %s ; onglet suivant (PgSuiv / RB) : %s ; focus clavier-manette : %s ; Échap ferme : %s ; carnet d'atelier ouvert depuis l'onglet Atelier : %s" % [
 		onglets, cartes, immobile, onglet2, focus, ferme, atelier_ouvert]]
 

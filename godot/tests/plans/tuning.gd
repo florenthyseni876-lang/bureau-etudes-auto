@@ -22,6 +22,9 @@ func plans() -> Dictionary:
 	return {
 		"tuning_planche": [11.0 * 60, _plan_planche],
 		"tuning_details": [11.0 * 60, _plan_details],
+		"tuning_menu": [11.0 * 60, _plan_menu.bind("Style", {"k": "part", "id": "sp3"})],
+		"tuning_menu_peinture": [11.0 * 60, _plan_menu.bind("Peinture", {"k": "paint", "f": "nacre", "c": 0xe8701c, "c2": 0x101114})],
+		"tuning_banc": [11.0 * 60, _plan_banc],
 	}
 
 
@@ -98,3 +101,31 @@ func _plan_details() -> void:
 		c.queue_free()
 	planche.save_png(ProjectSettings.globalize_path("res://captures/tuning_details_studio.png"))
 	_poser(EXEMPLES[1])
+
+
+func _golf_preparee() -> Tuning:
+	var t := Tuning.de(jeu)
+	Partie.argent = 42000.0
+	t.carriere.changer_voiture({"id": "capture", "nom": "Volkswagen Golf GTI", "kind": "sport", "color": 0x2244aa, "model": "golfgti"})
+	var z := Monde.zone("tune2")
+	jeu.voiture.placer(Vector3(z.x, 0, float(z.z) + float(z.d)), 0.0)
+	await _attendre(3)
+	t.etat.cars["capture"] = ReglesTuning.nettoyer({"p": {"ecu": "ecu2", "adm": "adm2", "exh": "exh2", "front": "fr1", "susp": "sus2", "tint": "tn1"}, "wheels": {"m": "turbine", "i": 18, "c": 0x3a3d44}, "h": -3.0})
+	t.appliquer()
+	return t
+
+
+func _plan_menu(onglet: String, it: Dictionary) -> void:
+	var t := await _golf_preparee()
+	var p := PanneauxTuning.menu(t, "tune2")
+	p.montrer_onglet(onglet)
+	var m: MenuTuning = p.get_meta("menu")
+	if it.k == "paint":
+		m.peinture = it.duplicate()
+	m.essayer(it)
+	await _attendre(12)
+
+
+func _plan_banc() -> void:
+	PanneauxTuning.banc(await _golf_preparee())
+	await _attendre(130)
