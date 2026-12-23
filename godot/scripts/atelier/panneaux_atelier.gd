@@ -150,7 +150,12 @@ static func point(a: Atelier, o: Dictionary, kind: String) -> Panneau:
 	if kind == "cabine":
 		commandes.append(["Valise de diagnostic", func() -> void: _agir(p, func() -> String: return a.lire_valise(o), rouvrir)])
 		commandes.append(["Travail automatique", func() -> void: _rafraichir(p, func() -> void: auto(a, o))])
-		commandes.append(["Rendre la voiture", func() -> void: _rafraichir(p, func() -> void: rendre(a, o))])
+		if Atelier.a_moi(o):
+			commandes.append(["Terminer", func() -> void: _agir(p, func() -> String: return a.fin_moi.call(o), func() -> void:
+				if a.ordres.has(o):
+					rouvrir.call())])
+		elif not (o.get("noir") is Dictionary and str(o.noir.get("ext", "")) == "ami"):   # voiture de l'autre joueur : à lui de terminer
+			commandes.append(["Rendre la voiture", func() -> void: _rafraichir(p, func() -> void: rendre(a, o))])
 	p.carte(c, "État de la voiture", etat, [], commandes)
 	if kind == "cabine":
 		if o.get("symp") is Dictionary:
@@ -610,7 +615,7 @@ static func _fiche_ordres(a: Atelier) -> String:
 		for id: String in proche.ordre:
 			if not a.pieces_par_gestes(proche).has(id):
 				etapes.append([PiecesAuto.nom(str(proche.mdl), id) + (" (démonté)" if proche.rem.has(id) else ""), proche.done.has(id)])
-		etapes.append(["Rendre la voiture (panneau de la voiture : liquide)" if proche.has("noir") else "Rendre la voiture (cour, comptoir)", false])
+		etapes.append(["Terminer (habitacle)" if Atelier.a_moi(proche) else "Rendre la voiture (panneau de la voiture : liquide)" if proche.has("noir") else "Rendre la voiture (cour, comptoir)", false])
 		var courante := true
 		for et: Array in etapes:
 			if et[1]:

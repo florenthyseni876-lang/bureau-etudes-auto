@@ -26,6 +26,7 @@ var a: Atelier
 # ── hôte ──
 var mains := InventaireAtelier.new()        ## ce que porte l'invité
 var xp_ami := {}
+var essai := EssaiRoute.new()               ## essai sur route de l'invité
 var _derniere := 0                          ## numéro de la dernière demande traitée : une demande répétée est ignorée
 var _tenu: Interactif
 var _tenu_depuis := 0.0
@@ -45,6 +46,7 @@ var _ecrire_solo := false
 var _avant := {}                            ## réglages de l'atelier à rétablir
 var _cibles := {}                           ## id → [x, z, cap] des voitures de clients qui bougent
 var _continu := ""
+var _aide := {}                             ## travail sur la voiture de l'hôte, reçu avant sa voiture
 var _t_reponse := 0.0
 # ── les deux ──
 var _conduite := ""                         ## ordre dont l'autre joueur conduit la voiture
@@ -57,6 +59,10 @@ func commencer() -> void:
 	if session.hote():
 		a.joueurs = 2
 		a.mains_ami = mains
+		essai.atelier = a
+		essai.conducteur = func() -> Voiture:
+			var o := a.ordre_par_id(_conduite) if _conduite != "" else {}
+			return a.voiture_de(o) if not o.is_empty() else null
 		Sauvegarde.apres_chargement.connect(_partie_rechargee)
 	else:
 		_mettre_de_cote()
@@ -65,6 +71,8 @@ func commencer() -> void:
 
 func finir() -> void:
 	fin_conduite_ami()
+	essai.conducteur = Callable()
+	essai.free()
 	if session.hote():
 		Sauvegarde.apres_chargement.disconnect(_partie_rechargee)
 		_lacher()
@@ -141,11 +149,12 @@ func _capacites(m: Dictionary) -> void:
 
 ## Exécute `faire` avec les mains et l'expérience de l'invité ; ses notifications lui sont envoyées, et la partie n'est
 ## enregistrée qu'une fois nos propres mains retrouvées.
-func _a_sa_place(faire: Callable) -> Variant:
+func _a_sa_place(faire: Callable, o: Dictionary = {}) -> Variant:
 	var inv := a.inventaire
 	var xp := a.xp
 	var notes := []
-	a.inventaire = mains
+	if not Atelier.a_moi(o):                    # sur la voiture de l'hôte, on travaille avec les pièces et les outils de l'hôte
+		a.inventaire = mains
 	a.xp = xp_ami
 	Interface.detournees = notes
 	Sauvegarde.retenue = true
@@ -192,6 +201,11 @@ func _point(nom: String) -> Variant:
 	return "Trop tard : ce geste est déjà fait."
 
 
+## Ordre d'un geste détaillé (« famille:ordre:point »).
+func _ordre_du_point(nom: String) -> Dictionary:
+	return a.ordre_par_id(nom.get_slice(":", 1))
+
+
 func _geste(m: Dictionary) -> String:
 	if not _nouvelle(m):
 		return ""
@@ -203,7 +217,7 @@ func _geste(m: Dictionary) -> String:
 		if (i as Interactif).continu or MessagesReseau.sans_controle((i as Interactif).texte()).left(200) != m.vu:
 			return "Trop tard : ce geste est déjà fait."
 		(i as Interactif).action.call()
-		return "")
+		return "", _ordre_du_point(m.nom))
 
 
 func _tenir(m: Dictionary) -> String:
@@ -218,7 +232,7 @@ func _tenir(m: Dictionary) -> String:
 			return "Trop tard : ce geste est déjà fait."
 		_tenu = i
 		_tenu_depuis = 0.0
-		return "")
+		return "", _ordre_du_point(m.nom))
 
 
 func _lacher() -> void:
@@ -227,7 +241,7 @@ func _lacher() -> void:
 	var i := _tenu
 	_tenu = null
 	if i.relache.is_valid():
-		_a_sa_place(func() -> void: i.relache.call())
+		_a_sa_place(func() -> void: i.relache.call(), _ordre_du_point(i.nom))
 
 
 func _action(m: Dictionary) -> String:
@@ -235,7 +249,7 @@ func _action(m: Dictionary) -> String:
 		return ""
 	if not m.f in ACTIONS:
 		return "Demande inconnue."
-	return str(_a_sa_place(func() -> String: return _faire(m.f, m.o, m.a)))
+	return str(_a_sa_place(func() -> String: return _faire(m.f, m.o, m.a), a.ordre_par_id(m.o)))
 
 
 func _faire(f: String, cible: String, arg: String) -> String:
@@ -259,8 +273,10 @@ func _faire(f: String, cible: String, arg: String) -> String:
 		return ""
 	# ── ordre de travail ──
 	var o := a.ordre_par_id(cible)
-	if o.is_empty() or o.has("staff") or o.has("noir") or not o.get("etat", "") in ETATS:
+	if o.is_empty() or o.has("staff") or (o.has("noir") and not Atelier.a_moi(o)) or not o.get("etat", "") in ETATS:
 		return "Cette voiture n'est plus là."
+	if Atelier.a_moi(o) and f in ["accepter", "rendre"]:
+		return "C'est la voiture de %s : rien à rendre ni à payer." % session.prenom
 	var v := a.voiture_de(o)
 	var g := a.garage_de(o)
 	if f in ["accepter", "rendre"]:
@@ -337,13 +353,15 @@ func _avancer_hote(delta: float) -> void:
 		var i := _tenu
 		var possible := _tenu_depuis < TENIR_MAX and i.est_visible() and _pres_de(i.position(), i.portee + PORTEE) and i.pourquoi_pas() == ""
 		if possible:
-			_a_sa_place(func() -> void: i.action.call(minf(delta, 0.1)))
+			_a_sa_place(func() -> void: i.action.call(minf(delta, 0.1)), _ordre_du_point(i.nom))
 		else:
 			_lacher()
 	_t_heure -= delta
 	if _t_heure <= 0.0:
 		_t_heure = 0.5
 		session.envoyer("heure", {"j": Partie.jour, "mn": clampf(Partie.minute, 0.0, 1440.0)})
+	if _conduite != "" or not essai.ess.is_empty():
+		_a_sa_place(func() -> void: essai._physics_process(delta))
 	_t_positions -= delta
 	if _t_positions <= 0.0:
 		_t_positions = 0.1
@@ -356,7 +374,7 @@ func _avancer_hote(delta: float) -> void:
 			_a_sa_place(func() -> void:
 				for o: Dictionary in a.ordres:
 					for g: GestesTravail in a.familles_de(o):
-						if g is GestesVidange:
+						if g is GestesVidange and not Atelier.a_moi(o):
 							(g as GestesVidange)._prendre_fournitures())
 		_dire_etat()
 
@@ -364,7 +382,7 @@ func _avancer_hote(delta: float) -> void:
 # ═══════════ Hôte : montrer l'état ═══════════
 
 func _partages() -> Array:
-	return a.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") in ETATS and not o.has("staff") and not o.has("noir") and a.voiture_de(o) != null)
+	return a.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") in ETATS and not o.has("staff") and (not o.has("noir") or Atelier.a_moi(o)) and a.voiture_de(o) != null)
 
 
 func _dire_etat() -> void:
@@ -402,7 +420,7 @@ func _dire_etat() -> void:
 func _dire_positions() -> void:
 	var l := []
 	for o: Dictionary in _partages():
-		if o.id == _conduite:
+		if o.id == _conduite or Atelier.a_moi(o):
 			continue
 		var p := a.voiture_de(o).physique
 		var place := [o.id, snappedf(p.x, 0.01), snappedf(p.z, 0.01), snappedf(wrapf(p.ry, -PI, PI), 0.001)]
@@ -444,6 +462,7 @@ func conduite_ami(etat: Dictionary, delta: float) -> void:
 		return                                  # plus vite que toute voiture : on n'y croit pas
 	_derniere_place = place
 	_cibles.erase(_conduite)
+	essai.vitesse_ami = etat.vu
 	v.placer(Vector3(place.x, v.position.y, place.y), etat.vc)
 
 
@@ -473,6 +492,7 @@ func _mettre_de_cote() -> void:
 	a.arrivees_automatiques = false
 	a.fournisseur_employeur = func() -> Variant: return _emploi if not _emploi.is_empty() else null
 	a.mandataire = _mander
+	a.essai.set_physics_process(false)          # c'est l'hôte qui suit notre essai sur route
 	jeu.interactions.detour = _detour
 	for n in _carriere():
 		n.set_process(false)                    # salariés, noir, rendez-vous : c'est la carrière de l'hôte qui vit
@@ -492,6 +512,8 @@ func _reprendre_solo() -> void:
 	Partie.invite = false
 	_repondu()
 	a.mandataire = Callable()
+	a.essai.set_physics_process(true)
+	fermer_aides()
 	jeu.interactions.detour = Callable()
 	a.fournisseur_employeur = _avant.employeur
 	a.arrivees_automatiques = _avant.arrivees
@@ -556,6 +578,9 @@ func _detour(i: Interactif, phase: String) -> bool:
 				return true
 		Interface.notifier("Il faut la voiture d'un client sur ce pont.", "attention")
 		return true
+	if i.nom == "monde:porte:appart":
+		session.sommeil.vouloir()
+		return true
 	if i.nom.begins_with("atelier:") and i.nom.ends_with(":etabli"):
 		_mander("deposer", i.nom.get_slice(":", 1), "")
 		return true
@@ -570,6 +595,10 @@ func _avancer_invite(delta: float) -> void:
 		_t_reponse -= delta
 		if _t_reponse <= 0.0:
 			_repondu()
+	if not _aide.is_empty() and session.presence.voiture:
+		var m := _aide
+		_aide = {}
+		_lire_ordre(m)
 	for id: String in _cibles.keys():
 		var o := a.ordre_par_id(id)
 		var v := a.voiture_de(o) if not o.is_empty() else null
@@ -646,6 +675,11 @@ func _lire_ordre(m: Dictionary) -> void:
 	if not ordre_lisible(o) or not a.garages.has(o.zone) or not ["x", "z", "ry", "h"].all(func(k: String) -> bool: return m.s.get(k) is float):
 		return
 	var ici := a.ordre_par_id(o.id)
+	if o.get("noir") is Dictionary:
+		o.noir = {"ext": "ami", "zone": o.zone, "prix": 0.0}      # la voiture de l'autre : ni « à moi », ni payée
+		if ici.is_empty():
+			_ouvrir_aide(o, m)
+			return
 	if ici.is_empty():
 		m.s.pont = m.s.h if m.s.get("haut") == true else -1.0
 		a._restaurer(o, m.s, m.g)
@@ -673,7 +707,7 @@ func _lire_ordre(m: Dictionary) -> void:
 	if p and (p.cible > 0.01) != (m.s.get("haut") == true):
 		if m.s.get("haut") == true:
 			p.voiture = v
-			p.cible = PontElevateur.HAUT
+			p.cible = float(p.get_meta("haut", PontElevateur.HAUT))      # pont, ou chandelles
 		else:
 			p.cible = 0.0
 
@@ -685,4 +719,50 @@ func _lire_presents(ids: Array) -> void:
 			if a.voiture_de(o) == jeu.voiture_conduite:
 				jeu.voiture_conduite.placer(jeu.voiture_conduite.position, jeu.voiture_conduite.physique.ry)
 				jeu.descendre()
-			a._faire_partir(o)
+			if o.has("noir"):
+				_fermer_aide(o)
+			else:
+				a._faire_partir(o)
+
+
+## L'hôte travaille sur sa propre voiture (MaVoiture) : on peut l'aider. Sa voiture est celle que montre PresenceAmi.
+func _ouvrir_aide(o: Dictionary, m: Dictionary) -> void:
+	var v := session.presence.voiture
+	if v == null:
+		_aide = m
+		return
+	var mv := MaVoiture.de(jeu)
+	if o.zone == "route" and mv:                # ses chandelles et son bac, au bord de la route
+		mv._chandelles.global_position = Vector3(m.s.x, 0.0, m.s.z)
+		mv._chandelles.rotation.y = m.s.ry
+		mv._chandelles.equipe = true
+		mv._chandelles.voitures = func() -> Array: return [v] if is_instance_valid(v) else []
+		mv._chandelles.regler_hauteur(m.s.h, v if m.s.h > 0.01 else null)
+		var b := Basis(Vector3.UP, m.s.ry)
+		mv._bac.global_position = Vector3(m.s.x, 0, m.s.z) + b.x * (v.carrosserie.W * 0.5 + 0.9) - b.z * 0.6
+	a.ordres.append(o)
+	a._scene[o.id] = {"voiture": v, "client": null, "conducteur": null}
+	PointsAtelier.points_de_voiture(a, o, v)
+	a._brancher_gestes(o)
+	for g: GestesTravail in a.familles_de(o):
+		var d: Variant = m.g.get((g.get_script() as GDScript).get_global_name())
+		if d is Dictionary:
+			g.lire(d)
+	Interface.notifier("%s travaille sur sa voiture (%s) : vous pouvez l'aider." % [session.ami, o.nom], "info")
+
+
+## Invité : plus aucun travail sur la voiture de l'hôte.
+func fermer_aides() -> void:
+	if session.hote():
+		return
+	for o: Dictionary in a.ordres.duplicate():
+		if o.has("noir"):
+			_fermer_aide(o)
+
+
+func _fermer_aide(o: Dictionary) -> void:
+	a.fermer_a_moi(o, session.presence.voiture if session.presence else null)
+	var mv := MaVoiture.de(jeu)
+	if mv and mv.travail().is_empty():
+		mv._ranger_cric()
+		mv._chandelles.voitures = func() -> Array: return [jeu.voiture]

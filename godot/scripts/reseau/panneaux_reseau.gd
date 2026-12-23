@@ -2,7 +2,7 @@ class_name PanneauxReseau
 extends RefCounted
 ## Fenêtre « Jouer à deux » (js/56 : MWNET.menu) : ouvrir sa partie, rejoindre celle de l'autre, quitter ; messages courts.
 
-const PHRASES := ["J'arrive !", "Rejoins-moi au garage.", "Attends-moi.", "Merci !"]
+const PHRASES := ["J'arrive !", "Rejoins-moi au garage.", "Attends-moi.", "Merci !", "On va dormir ?"]
 
 
 static func ouvrir(s: PartieADeux) -> Panneau:

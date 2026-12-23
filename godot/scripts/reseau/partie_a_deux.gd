@@ -36,6 +36,7 @@ var etat := "seul"
 var code := ""
 var ami := ""                       ## prénom de l'autre joueur, quand on est à deux
 var message := ""                   ## dernière erreur ou nouvelle, pour le panneau
+var sommeil := SommeilADeux.new()
 var presence: PresenceAmi           ## l'autre joueur dans le monde
 var atelier: AtelierADeux           ## les clients et les gestes, à deux
 var prenom := ""
@@ -289,6 +290,7 @@ func _reunir(nom_ami: String) -> void:
 	presence.atelier = atelier
 	jeu.add_child(atelier)
 	atelier.commencer()
+	sommeil.commencer(self)
 	Interface.notifier(("%s a rejoint votre partie." if _hote else "Vous avez rejoint la partie de %s.") % ami + " %s : lui écrire." % Reglages.nom_clavier("message"), "bien")
 	change.emit()
 
@@ -299,6 +301,7 @@ func _separer() -> void:
 	if is_instance_valid(atelier):
 		atelier.finir()
 	atelier = null
+	sommeil.finir()
 	Partie.a_deux = false
 	if is_instance_valid(presence):
 		presence.partir()
@@ -314,6 +317,8 @@ func _message(m: Dictionary) -> void:
 			presence.suivi.ajouter(m, _t)
 		"capacites", "geste", "tenir", "lacher", "action", "reponse", "note", "heure", "garage", "ordre", "ordres", "voitures":
 			atelier.message(m)
+		"dodo", "nuit":
+			sommeil.message(m)
 		"voiture":
 			presence.choisir_voiture(m.id, m.couleur)
 		"mot":
@@ -358,6 +363,7 @@ func _process(_delta: float) -> void:
 			_t_envoi = ENVOI if _t_envoi < -ENVOI else _t_envoi + ENVOI
 			_dire_ou_je_suis()
 		atelier.avancer(delta)
+		sommeil.avancer(delta)
 
 
 func _dire_ou_je_suis() -> void:

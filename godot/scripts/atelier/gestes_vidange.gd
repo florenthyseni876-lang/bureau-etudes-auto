@@ -136,7 +136,7 @@ func remarques() -> Array:
 
 func etapes() -> Array:
 	return [
-		["Prendre filtre et huile à l'étagère", e.fournitures],
+		["Avoir l'huile et le filtre neufs (Pièces Auto Express)" if Atelier.a_moi(ordre) and str(ordre.zone) == "route" else "Prendre filtre et huile à l'étagère", e.fournitures],
 		["Monter la voiture sur le pont et lever", leve() or float(e.vidange) > 0.0],
 		["Bac de vidange sous le carter", e.bac == "pose" or e.bac_vide],
 		["Dévisser le bouchon, vidanger (%d %%)" % int(float(e.vidange) * 100.0), float(e.vidange) >= 1.0],

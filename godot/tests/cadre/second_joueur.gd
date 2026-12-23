@@ -113,7 +113,7 @@ func atelier() -> Dictionary:
 			"gestes": a.familles_de(o).map(func(g: GestesTravail) -> Dictionary: return g.ecrire())}
 	return {"ordres": l, "mains": a.inventaire.objets.map(func(it: Dictionary) -> String: return it.k + ":" + it.id), "xp": a.xp, "rep": a.reputation,
 		"zone": a.zone_travail(), "stock": a.stock._lieu(a.zone_travail()).p, "argent": Partie.argent, "minute": Partie.minute, "jour": Partie.jour,
-		"disque": Sauvegarde.lire_fichier(Sauvegarde.fichier), "attente": Partie.attente_hote, "invite": Partie.invite}
+		"disque": Sauvegarde.lire_fichier(Sauvegarde.fichier), "attente": Partie.attente_hote, "panneau": Interface.panneau_actif() != null, "invite": Partie.invite}
 
 
 ## Une action de l'atelier, comme si l'invité pressait le bouton du panneau.
@@ -163,6 +163,35 @@ func mener(id: String, x: float, z: float, cap: float) -> bool:
 		v.placer(Vector3(q.x, 0.0, q.y), lerp_angle(ry, cap, k)), 0.0, 1.0, maxf(0.3, de.distance_to(Vector2(x, z)) / 8.0))
 	t.tween_interval(0.4)
 	t.tween_callback(func() -> void: jeu.descendre())
+	return true
+
+
+## Va au lit (studio), comme la touche E sur la porte.
+func dormir() -> bool:
+	_s().sommeil.vouloir()
+	return _s().sommeil.moi
+
+
+## Essai sur route : prend le volant de cette voiture et roule tout droit à 16 m/s puis freine, sans collision.
+func essayer(id: String, x: float, z: float, cap: float, metres: float) -> bool:
+	var v := jeu.atelier.voiture_de(jeu.atelier.ordre_par_id(id))
+	if v == null or v.verrouillee:
+		return false
+	jeu.monter(v)
+	var de := Vector2(v.position.x, v.position.z)
+	var a := Vector2(x, z)
+	var dir := Vector2(sin(cap), cos(cap))
+	var t := create_tween()
+	t.tween_interval(0.5)
+	var poser := func(q: Vector2, u: float, ry: float) -> void:
+		v.placer(Vector3(q.x, 0.0, q.y), ry)
+		v.physique.u = u
+	t.tween_method(func(k: float) -> void: poser.call(de.lerp(a, k), 5.0, cap), 0.0, 1.0, maxf(0.5, de.distance_to(a) / 12.0))
+	t.tween_method(func(d: float) -> void: poser.call(a + dir * d, 16.0, cap), 0.0, metres, metres / 16.0)
+	t.tween_method(func(k: float) -> void: poser.call(a + dir * (metres + 12.0 * k), 16.0 * (1.0 - k), cap), 0.0, 1.0, 1.5)
+	t.tween_callback(func() -> void:
+		poser.call(a + dir * (metres + 12.0), 0.0, cap)
+		jeu.descendre())
 	return true
 
 

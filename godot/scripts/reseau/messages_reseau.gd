@@ -8,7 +8,7 @@ extends RefCounted
 ## Ajouter un message = une ligne dans TYPES : `de` = "hote", "invite" ou "deux" ; `champs` = nom → règle :
 ##   ["d", taille] dictionnaire (taille de son texte JSON) · ["l", nombre] liste · ["n", min, max] nombre fini · ["i", min, max] entier · ["t", longueur] texte sans caractère de contrôle · ["b"] oui / non
 
-const VERSION := 2                  ## à monter dès que les messages ou les règles à deux changent
+const VERSION := 3                  ## à monter dès que les messages ou les règles à deux changent
 const TAILLE_MAX := 64 * 1024
 const MONDE := 6000.0               ## m : bornes des positions (Regions.MONDE et ses abords)
 
@@ -22,6 +22,8 @@ const TYPES := {
 		"x": ["n", -MONDE, MONDE], "y": ["n", -100.0, 400.0], "z": ["n", -MONDE, MONDE], "c": ["n", -7.0, 7.0],
 		"vx": ["n", -MONDE, MONDE], "vz": ["n", -MONDE, MONDE], "vc": ["n", -7.0, 7.0], "vu": ["n", -150.0, 150.0],
 		"vb": ["n", -2.0, 2.0], "vg": ["n", -1.0, 1.0], "oc": ["t", 24], "vr": ["n", 0.0, 20000.0], "vh": ["n", -1.0, 5.0], "kl": ["b"]}},
+	"dodo": {"de": "deux", "champs": {"oui": ["b"]}},          # veut dormir, ou n'attend plus
+	"nuit": {"de": "hote", "champs": {}},                      # les deux dorment : la nuit passe
 	"mot": {"de": "deux", "champs": {"txt": ["t", 80]}},
 	# atelier (AtelierADeux) : l'invité demande (n = numéro de la demande), l'hôte décide et montre le résultat
 	"capacites": {"de": "invite", "champs": {"xp": ["d", 1000], "outils": ["d", 500]}},

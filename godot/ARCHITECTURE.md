@@ -86,6 +86,9 @@ Steam plus tard) ; `MessagesReseau` est le SEUL endroit où l'on relit ce qui vi
   `Interactions.detour` transforment ses actions en demandes : **une nouvelle action d'`Atelier` appelée par un panneau doit commencer
   par `if mandataire.is_valid()`** ; une nouvelle famille de gestes n'a rien à faire (son préfixe de nom va dans `GESTES`).
   `Partie.invite` : ni horloge, ni dépense, ni sauvegarde chez l'invité ; sa partie est sur le disque et revient au départ.
+- `SommeilADeux` : passer une nuit = `PanneauxImmo.coucher(car, faire)`, jamais `Immobilier.dormir` directement depuis un panneau.
+- Voiture de l'hôte (`Atelier.a_moi`) : l'invité peut aider, avec les pièces et les outils de l'hôte ; chez lui l'ordre porte
+  `noir.ext = "ami"`. La rendre est refusé : aucun paiement possible. Essai sur route de l'invité : second `EssaiRoute` chez l'hôte.
 - Faire agir un point : `jeu.interactions.agir(i)` / `agir_continu` / `relacher`, jamais `i.action.call()` directement.
 - Messages courts : touche T (`message`) ou fenêtre « Jouer à deux » ; `PartieADeux.dire(texte)`.
 - Tests : `Partenaire` (tests/cadre) lance un vrai deuxième jeu et le pilote ; les ordres sont les méthodes de `second_joueur.gd`.
@@ -331,6 +334,15 @@ identiques à `donnees/performances_web.json`, vérifié par le test « Recette 
 - `RenduTuning.appliquer(carrosserie, cfg)` / `retirer(carrosserie)` : utilisable sur n'importe quelle `Carrosserie` (clients, occasions).
 - `Carrosserie.regler_peintures(caisse, capot)`, `regler_hauteur(dy)`.
 - `PanneauxTuning.accueil / menu / banc` ; `ApercuVoiture` : aperçu 3D d'une voiture dans un panneau.
+
+### Ma voiture (lot 10, `scripts/ma_voiture/`)
+
+- `MaVoiture.de(jeu)` : `etat()` (usure en % de la voiture actuelle, une fiche par voiture), `regler(champs)`, `ajouter_km(km)`,
+  `appoint(quoi)`, `declarer(panne)` / `reparer(panne)`, coffre (`outil`, `conso`, `piece`, `ranger`, `prendre`, `acheter`).
+  Événements `ma_voiture:panne` et `ma_voiture:reparee` ({id}). Section de sauvegarde « ma_voiture ». Pannes : `Voiture.PANNES`.
+- Remise à neuf : `travailler(quoi)` (vrais gestes sur la voiture du joueur : `Atelier.ouvrir_a_moi`, ordre dont `noir.ext` vaut « moi »,
+  test `Atelier.a_moi(ordre)` ; jamais enregistré ni payé ; `terminer`, `arreter_travail`) ou `devis_garage(zone)` puis `confier(zone)`.
+- `ProcedureGuidee.lancer(ma, id, fin)` : gestes à faire dans l'ordre (`cables`, `roue`, `bidon`).
 
 ### Conformité (lot 10 → police)
 
