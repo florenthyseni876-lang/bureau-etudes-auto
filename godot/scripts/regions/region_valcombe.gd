@@ -56,26 +56,38 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	for e in _routes:
 		m.surface(e)
 		if e.classe != "chemin":
-			dec.lampadaires_troncon(e, 60.0)
-		await regions.tranche()
+			dec.lampadaires_troncon(e, 18.0 if e.classe == "rue" else 50.0)
+		if not await regions.tranche():
+			return
 	for id: String in ["va_e", "va_c", "va_w", "va_t1", "va_t2"]:
 		m.placette(regions.reseau.noeuds[id])
 	await _champs(racine, dec, rng, regions)
+	if Regions.ferme():
+		return
 	await _village(dec, rng, regions)
+	if Regions.ferme():
+		return
 	_eglise(dec, Vector2(-1452, 362))
-	await regions.tranche()
+	if not await regions.tranche():
+		return
 	for f: Vector2 in [Vector2(-1250, 180), Vector2(-1560, 650), Vector2(-1240, 610)]:
 		_ferme(dec, f)
-		await regions.tranche()
+		if not await regions.tranche():
+			return
 	_moulin(dec, racine, regions, Vector2(-1640, 270))
 	for p: Vector2 in [Vector2(-1180, 140), Vector2(-1180, 330), Vector2(-1250, 720)]:
 		_eolienne(dec, racine, regions, p, rng.randf() * TAU)
-	await regions.tranche()
+	if not await regions.tranche():
+		return
 	await _clotures(m, regions)
+	if Regions.ferme():
+		return
 	_ligne_electrique(m)
-	await regions.tranche()
+	if not await regions.tranche():
+		return
 	_vaches(m, dec, rng, regions)
-	await regions.tranche()
+	if not await regions.tranche():
+		return
 	# bosquets
 	var poses := 0
 	for k in 500:
@@ -84,12 +96,15 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 		var x := rng.randf_range(-1740.0, -1100.0)
 		var z := rng.randf_range(110.0, 750.0)
 		if k % 8 == 0:
-			await regions.tranche()
+			if not await regions.tranche():
+				return
 		if _route_proche(regions, x, z, 10.0) or _lieu_proche(x, z, 12.0) or (absf(x - VILLAGE.x) < 100.0 and absf(z - VILLAGE.y) < 70.0):
 			continue
 		dec.arbre(x, z, 0.9 + rng.randf() * 0.6, rng.randf() < 0.2)
 		poses += 1
 	await dec.lieux("campagne", regions, {"style": Batiments.PIERRE, "toit": "pans"})
+	if Regions.ferme():
+		return
 	# épaves devant la casse, sur deux rangs
 	for i in 6:
 		var p := Vector3(-1345.0 + (i % 3) * 3.4, 0.0, 506.0 + (i / 3) * 6.0)
@@ -100,7 +115,8 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 			dec.uni(p + Vector3(0.1, 1.85, 0.1), Vector3(1.7, 0.7, 3.8), Monde.couleur([0x3a5a7a, 0x8a8a84, 0x5a6a3a][i]))
 		dec.collision(p + Vector3(0, 1, 0), Vector3(1.9, 2, 4.2))
 	m.terminer(racine, Regions.VUE)
-	await regions.tranche()
+	if not await regions.tranche():
+		return
 	await dec.terminer()
 
 
@@ -123,7 +139,8 @@ static func _champs(racine: Node3D, dec: DecorRegion, rng: RandomNumberGenerator
 				for b: float in [-0.5, 0.0, 0.5]:
 					var p := c + taille * Vector2(a, b)
 					gene = gene or _route_proche(regions, p.x, p.y, 5.0) or _lieu_proche(p.x, p.y, 8.0)
-			await regions.tranche()
+			if not await regions.tranche():
+				return
 			if gene:
 				continue
 			var culture: Array = CULTURES[k % CULTURES.size()]
@@ -140,7 +157,8 @@ static func _champs(racine: Node3D, dec: DecorRegion, rng: RandomNumberGenerator
 				if rng.randf() < 0.8 and not _route_proche(regions, t, r.position.y - 1.5, 3.0):
 					dec.arbre(t, r.position.y - 1.5, 0.6 + rng.randf() * 0.3)
 				t += 9.0
-			await regions.tranche()
+			if not await regions.tranche():
+				return
 		x += 130.0
 	var mi := MeshInstance3D.new()
 	mi.name = "Champs"
@@ -185,7 +203,8 @@ static func _village(dec: DecorRegion, rng: RandomNumberGenerator, regions: Regi
 					var l := w * 0.5 - 1.2
 					dec.uni(Vector3(q.x + k * (1.2 + l * 0.5), 0.4, bord), Vector3(l, 0.8, 0.4), Color(0.72, 0.67, 0.58))
 			s += 17.0
-			await regions.tranche()
+			if not await regions.tranche():
+				return
 
 
 static func _eglise(dec: DecorRegion, p: Vector2) -> void:
@@ -310,7 +329,8 @@ static func _clotures(m: RouteMaillage, regions: Regions) -> void:
 						m.poutre(prec, q, y - 0.06, y + 0.06, 0.07, Color("8a6a48"))
 					m._collision(prec, q, 1.1, 0.2)
 				prec = q
-				await regions.tranche()
+				if not await regions.tranche():
+					return
 
 
 static func _ligne_electrique(m: RouteMaillage) -> void:
@@ -341,13 +361,17 @@ static func _vaches(m: RouteMaillage, dec: DecorRegion, rng: RandomNumberGenerat
 			var robe := Color("f2f0ea") if rng.randf() < 0.5 else Color("8a5a3a")
 			if _route_proche(regions, p.x, p.y, 4.0) or _lieu_proche(p.x, p.y, 6.0):
 				continue
-			var f := Vector2(sin(a), cos(a))
-			var g := Vector2(f.y, -f.x)
-			m.poutre(p - f * 0.85, p + f * 0.85, 0.65, 1.38, 0.72, robe)
-			m.poutre(p - f * 0.25, p + f * 0.4, 0.8, 1.4, 0.76, Color("2a2a2a"))
-			m.poutre(p + f * 0.85, p + f * 1.2, 1.0, 1.5, 0.3, robe)
-			m.poutre(p + f * 1.15, p + f * 1.65, 1.1, 1.52, 0.38, robe.darkened(0.12))
-			for lx: float in [-0.26, 0.26]:
-				for lz: float in [-0.68, 0.68]:
-					m.poteau(p + f * lz + g * lx, 0.68, 0.15, robe.darkened(0.1))
-			dec.collision(Vector3(p.x, 0.7, p.y), Vector3(1.4, 1.4, 1.4))
+			vache(m, dec, p, a, robe)
+
+
+static func vache(m: RouteMaillage, dec: DecorRegion, p: Vector2, a: float, robe: Color) -> void:
+	var f := Vector2(sin(a), cos(a))
+	var g := Vector2(f.y, -f.x)
+	m.poutre(p - f * 0.85, p + f * 0.85, 0.65, 1.38, 0.72, robe)
+	m.poutre(p - f * 0.25, p + f * 0.4, 0.8, 1.4, 0.76, Color("2a2a2a"))
+	m.poutre(p + f * 0.85, p + f * 1.2, 1.0, 1.5, 0.3, robe)
+	m.poutre(p + f * 1.15, p + f * 1.65, 1.1, 1.52, 0.38, robe.darkened(0.12))
+	for lx: float in [-0.26, 0.26]:
+		for lz: float in [-0.68, 0.68]:
+			m.poteau(p + f * lz + g * lx, 0.68, 0.15, robe.darkened(0.1))
+	dec.collision(Vector3(p.x, 0.7, p.y), Vector3(1.4, 1.4, 1.4))

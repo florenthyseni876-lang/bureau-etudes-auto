@@ -61,18 +61,22 @@ func Cz(p: Node3D, r: float, long: float, pos: Vector3, mat: Material, seg: int 
 func amenager() -> void:
 	# coroutine : un garage de région se construit en plusieurs images (Garage._souffler)
 	_ponts()
-	await g._souffler()
+	if not await g._souffler():
+		return
 	_etabli()
 	_etagere()
-	await g._souffler()
+	if not await g._souffler():
+		return
 	_comptoir()
 	_poste_commandes()
 	_panneaux_suspendus()
-	await g._souffler()
+	if not await g._souffler():
+		return
 	_compresseur()
 	_pneus_machines()
 	_servantes()
-	await g._souffler()
+	if not await g._souffler():
+		return
 	_petit_materiel()
 	_horloge()
 	_affiches()

@@ -69,15 +69,14 @@ var _rue := {}                     ## rue devant la porte : {axe, cote (+1/−1 
 
 
 ## Construction par tranches (régions, à l'approche) : à régler avant l'ajout à la scène ; `fini` est émis à la fin.
-signal fini
+signal fini   ## aussi émis en cas d'abandon : celui qui attend doit sortir lui aussi
 var progressif := false
 var construit := false
 
 
-## Entre deux étapes : rend la main si la construction est progressive.
-func _souffler() -> void:
-	if progressif:
-		await Regions.instance.tranche()
+## Entre deux étapes : rend la main si la construction est progressive ; faux si la partie se ferme (abandonner).
+func _souffler() -> bool:
+	return not progressif or await Regions.instance.tranche()
 
 
 ## Fin de partie : le registre des garages ne garde pas un garage libéré.
@@ -87,6 +86,11 @@ func _exit_tree() -> void:
 
 
 func _ready() -> void:
+	await _construire()
+	fini.emit()
+
+
+func _construire() -> void:
 	zone = Monde.zone(zone_id)
 	if zone.is_empty():
 		push_error("Garage : zone inconnue « %s »" % zone_id)
@@ -111,13 +115,16 @@ func _ready() -> void:
 	_dedans.name = "Interieur"
 	add_child(_dedans)
 	_batiment()
-	await _souffler()
+	if not await _souffler():
+		return
 	_facade()
 	_eclairage()
-	await _souffler()
+	if not await _souffler():
+		return
 	var amenagement := GarageAmenagement.new(self)
 	await amenagement.amenager()
-	await _souffler()
+	if not await _souffler():
+		return
 	_api_positions()
 	# tout ce qui est dedans n'est dessiné que de près ; puis un maillage par matériau (ponts et horloge à part)
 	for mi: Node in _dedans.find_children("*", "GeometryInstance3D", true, false):
@@ -131,6 +138,8 @@ func _ready() -> void:
 	garder.append_array(ponts)
 	if progressif:
 		await Outils3D.fusionner_par_tranches(self, garder)
+		if Regions.ferme():
+			return
 	else:
 		Outils3D.fusionner(self, garder)
 	Partie.emettre("monde:garage_construit", {"zone": zone_id})
@@ -139,7 +148,6 @@ func _ready() -> void:
 			_ombres_interieur.append(gi)
 	_regler_ombres_interieur(false)
 	construit = true
-	fini.emit()
 
 
 # ═══════════ Repère ═══════════

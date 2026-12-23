@@ -15,6 +15,8 @@ const RESOLUTIONS: Array[Vector2i] = [
 ]
 const QUALITES := ["Basse", "Moyenne", "Haute", "Ultra"]
 ## Rétroviseur de poursuite : vues par seconde ; « selon la qualité » suit RETRO_QUALITE.
+const TAILLES_INTERFACE := ["Normale", "Grande (+10 %)", "Très grande (+20 %)"]
+const ECHELLES := [1.0, 1.1, 1.2]
 const RETROVISEURS := ["Selon la qualité", "Désactivé", "4 vues par seconde", "8 vues par seconde"]
 const RETRO_QUALITE := [0, 4, 8, 8]
 const DISPOSITIONS := ["Automatique (clavier détecté)", "AZERTY", "QWERTY"]
@@ -79,6 +81,7 @@ const ACTIONS_MODIFIABLES := ["avancer", "reculer", "gauche", "droite", "frein_m
 var resolution := 0
 var plein_ecran := false
 var qualite := 2
+var taille_interface := 0     ## indice dans TAILLES_INTERFACE
 var retroviseur := 0          ## indice dans RETROVISEURS
 var volume := 0.7
 var sensibilite := 1.0
@@ -112,7 +115,9 @@ func _input(ev: InputEvent) -> void:
 func charger() -> void:
 	var cfg := ConfigFile.new()
 	if cfg.load(FICHIER) != OK:
+		_premier_lancement(OS.get_environment("SteamDeck") == "1")
 		return
+	taille_interface = clampi(int(cfg.get_value("affichage", "taille_interface", taille_interface)), 0, ECHELLES.size() - 1)
 	resolution = clampi(int(cfg.get_value("affichage", "resolution", resolution)), 0, RESOLUTIONS.size() - 1)
 	plein_ecran = bool(cfg.get_value("affichage", "plein_ecran", plein_ecran))
 	qualite = clampi(int(cfg.get_value("affichage", "qualite", qualite)), 0, QUALITES.size() - 1)
@@ -128,11 +133,22 @@ func charger() -> void:
 	touches = t if t is Dictionary else {}
 
 
+## Aucun réglage enregistré : valeurs adaptées à la machine. Steam annonce le Steam Deck par la variable SteamDeck=1 : petit
+## écran de 1280 × 800, manette intégrée, processeur graphique modeste.
+func _premier_lancement(steam_deck: bool) -> void:
+	if steam_deck:
+		plein_ecran = true
+		qualite = 1
+		taille_interface = 1
+		manette_active = true
+
+
 func enregistrer() -> void:
 	var cfg := ConfigFile.new()
 	cfg.set_value("affichage", "resolution", resolution)
 	cfg.set_value("affichage", "plein_ecran", plein_ecran)
 	cfg.set_value("affichage", "qualite", qualite)
+	cfg.set_value("affichage", "taille_interface", taille_interface)
 	cfg.set_value("affichage", "retroviseur", retroviseur)
 	cfg.set_value("affichage", "performances", afficher_performances)
 	cfg.set_value("son", "volume", volume)
@@ -297,6 +313,7 @@ func reinitialiser_touches() -> void:
 
 
 func appliquer_affichage() -> void:
+	get_window().content_scale_factor = ECHELLES[taille_interface]
 	if DisplayServer.get_name() == "headless":
 		return
 	if plein_ecran:
@@ -316,7 +333,7 @@ func appliquer_volume() -> void:
 func modifier(cle: String, valeur: Variant) -> void:
 	set(cle, valeur)
 	match cle:
-		"resolution", "plein_ecran":
+		"resolution", "plein_ecran", "taille_interface":
 			appliquer_affichage()
 		"volume":
 			appliquer_volume()

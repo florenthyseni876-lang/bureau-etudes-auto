@@ -62,7 +62,11 @@ static func _cle(gabarit: Dictionary, fiche: Dictionary) -> String:
 	cles.sort()
 	for k in cles:
 		var v: Variant = gabarit[k]
-		if v is Callable:
+		if k == "paroi":
+			var x: Array = v
+			for i: int in [0, 16, 32, 48]:
+				morceaux.append(str(x[i]))
+		elif v is Callable:
 			# profil du toit : échantillonné (deux modèles au même profil partagent leur habitacle)
 			var f := v as Callable
 			morceaux.append("%s=%.3f,%.3f,%.3f" % [k, float(f.call(0.5)), float(f.call(-0.5)), float(f.call(-1.2))])
@@ -128,9 +132,13 @@ func _construire_tout(fiche: Dictionary) -> void:
 	_volant()
 	_console(str(fiche.get("gb", "man")), bool(fiche.get("ev", false)) or fiche.get("gb", "") == "ev")
 	_pedalier(fiche.get("gb", "man") == "man")
+	var n0 := get_child_count()
 	for x: float in [sx, -sx]:
 		_siege(Vector3(x, 0.0, 0.0))
+	_a_la_taille("SiegesAvant", n0, 0.94)
+	n0 = get_child_count()
 	_banquette()
+	_a_la_taille("Banquette", n0, 0.7)
 	_portes_et_pavillon()
 	# plafonnier : lumière douce (sans ombre) pour lire le relief en vue intérieure ; allumée par la caméra
 	_lumiere = OmniLight3D.new()
@@ -144,10 +152,101 @@ func _construire_tout(fiche: Dictionary) -> void:
 	_lumiere.shadow_enabled = false
 	_lumiere.visible = false
 	add_child(_lumiere)
+	_retenir_dans_la_caisse()
 	# un maillage par matériau (≈ 60 pièces → une quinzaine) ; le volant et les aiguilles bougent : à part
 	Outils3D.fusionner(self, [volant, aiguille_vitesse, aiguille_regime])
 	Outils3D.fusionner(volant)
 	_regler_ombres(false)
+
+
+const PLANCHER := 0.3
+
+
+## Les sièges ont la taille d'une berline ; dans une voiture basse ou étroite, ils sont réduits pour tenir sous le toit et
+## entre les vitres (au plus jusqu'à `mini` en largeur). Concerne les enfants ajoutés depuis l'indice `depuis`.
+func _a_la_taille(nom: String, depuis: int, mini: float) -> void:
+	var enfants := get_children().slice(depuis)
+	if enfants.is_empty() or not _g.has("paroi"):
+		return
+	var boite := AABB()
+	for n: Node in enfants:
+		var g := n as GeometryInstance3D
+		if g:
+			var b := g.transform * g.get_aabb()
+			boite = b if boite.size == Vector3.ZERO else boite.merge(b)
+	var ky := 1.0
+	var kx := 1.0
+	for p: PackedFloat32Array in _g.paroi:
+		# le haut des dossiers et des appuis-tête est dans la moitié arrière du siège
+		if p[0] < boite.position.z - 0.05 or p[0] > boite.position.z + boite.size.z * 0.55:
+			continue
+		ky = minf(ky, (p[5] - 0.05 - PLANCHER) / maxf(0.1, boite.end.y - PLANCHER))
+		kx = minf(kx, (p[4] - 0.03) / maxf(0.1, maxf(boite.end.x, -boite.position.x)))
+	if ky >= 1.0 and kx >= 1.0:
+		return
+	ky = clampf(ky, 0.5, 1.0)
+	var groupe := Node3D.new()
+	groupe.name = nom
+	groupe.scale = Vector3(clampf(kx, mini, 1.0), ky, 1.0)
+	groupe.position.y = PLANCHER * (1.0 - ky)
+	add_child(groupe)
+	for n: Node in enfants:
+		remove_child(n)
+		groupe.add_child(n)
+
+
+## Dernière sécurité : un sommet qui dépasserait encore la vitre, la tôle ou le toit est ramené juste en deçà.
+func _retenir_dans_la_caisse() -> void:
+	if not _g.has("paroi"):
+		return
+	var paroi: Array = _g.paroi
+	var z0: float = paroi[0][0]
+	var pas: float = (float(paroi[-1][0]) - z0) / (paroi.size() - 1)
+	var inverse := global_transform.affine_inverse()
+	for n in find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		if mi.mesh == null or volant.is_ancestor_of(mi):
+			continue
+		var t := inverse * mi.global_transform
+		var b := t * mi.get_aabb()
+		if b.end.y < float(_g.ceinture) - 0.12:
+			continue
+		var ti := t.affine_inverse()
+		var am := ArrayMesh.new()
+		var change := false
+		for k in mi.mesh.get_surface_count():
+			var a := mi.mesh.surface_get_arrays(k)
+			var pts: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+			for i in pts.size():
+				var p := t * pts[i]
+				var c := clampi(roundi((p.z - z0) / pas), 0, paroi.size() - 1)
+				if p.z < z0 or absf(p.z - z0 - c * pas) > pas:
+					continue
+				var w: PackedFloat32Array = paroi[c]
+				if p.y < w[1]:
+					continue
+				var voisin: PackedFloat32Array = paroi[clampi(c + (1 if p.z > z0 + c * pas else -1), 0, paroi.size() - 1)]
+				var y := minf(p.y, minf(_plafond(w, p.x), _plafond(voisin, p.x)))
+				var lim := INF
+				for q: PackedFloat32Array in [w, voisin]:
+					lim = minf(lim, lerpf(q[3], q[4], clampf((y - q[1]) / maxf(0.001, q[2] - q[1]), 0.0, 1.0)) - 0.004)
+				if y < p.y or absf(p.x) > lim:
+					pts[i] = ti * Vector3(clampf(p.x, -lim, lim), y, p.z)
+					change = true
+			a[Mesh.ARRAY_VERTEX] = pts
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		if change:
+			mi.mesh = am
+
+
+## Dessous du toit à la distance x de l'axe : bombé en travers, puis arrondi d'arête (FormeCaisse.dessus_y).
+static func _plafond(w: PackedFloat32Array, x: float) -> float:
+	var ax := minf(absf(x), w[4])
+	var y := w[5] - w[6] * pow(ax / maxf(0.1, w[4]), 2)
+	var arete := ax - (w[4] - w[7])
+	if arete > 0.0 and w[7] > 0.0:
+		y -= w[7] * (1.0 - sqrt(maxf(0.0, 1.0 - pow(arete / w[7], 2))))
+	return y
 
 
 ## Lumière d'habitacle (vue intérieure seulement) ; les pièces ne projettent leurs ombres que dans cette vue : de

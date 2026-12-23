@@ -22,6 +22,11 @@ static func coque(S: FormeCaisse) -> GeoVoiture:
 	for j in K:
 		g.n[j] = Vector3(0, 0, -1)
 		g.n[(anneaux.size() - 1) * K + j] = Vector3(0, 0, 1)
+	# bouchon : la dernière section n'est pas toujours un point (fente de 2 cm sur 17 à l'arrière de plusieurs modèles) ;
+	# les deux sens de parcours, pour que la face visible soit la bonne quel que soit le bout
+	for debut: int in [0, (anneaux.size() - 1) * K]:
+		for j in range(1, K - 1):
+			g.i.append_array([debut, debut + j, debut + j + 1, debut, debut + j + 1, debut + j])
 	return g
 
 

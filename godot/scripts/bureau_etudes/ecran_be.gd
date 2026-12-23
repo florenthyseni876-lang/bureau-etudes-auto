@@ -19,6 +19,7 @@ func _preparer(p_car: Carriere, p_titre: String, l_pages: Array, projet: Entrepr
 	car = p_car
 	e = projet if projet else car.marque
 	titre = p_titre
+	pause_jeu = true
 	_construire("", 1250.0, 700.0)
 	pages = l_pages
 	for x: Array in pages:
@@ -26,12 +27,11 @@ func _preparer(p_car: Carriere, p_titre: String, l_pages: Array, projet: Entrepr
 	_onglets.tab_changed.connect(func(i: int) -> void: remplir(i))
 
 
-## L'écran couvre la ville : elle est en pause, et l'heure, l'argent et le compteur sont cachés. Les écrans s'empilent (siège, conception,
-## journal, course) : la ville ne repart qu'à la fermeture du dernier, de quelque façon qu'il soit fermé.
+## L'écran couvre la ville : l'heure, l'argent et le compteur sont cachés. Les écrans s'empilent (siège, conception,
+## journal, course) : ils ne reviennent qu'à la fermeture du dernier, de quelque façon qu'il soit fermé.
 func _a_l_ouverture() -> void:
 	super()
 	add_to_group("ecran_be")
-	get_tree().paused = true
 	_ville(false)
 
 
@@ -39,7 +39,6 @@ func _exit_tree() -> void:
 	super()
 	var autres := get_tree().get_nodes_in_group("ecran_be").filter(func(x: Node) -> bool: return x != self and not x.is_queued_for_deletion())
 	if autres.is_empty():
-		get_tree().paused = false
 		_ville(true)
 
 

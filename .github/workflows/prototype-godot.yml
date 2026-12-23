@@ -54,9 +54,10 @@ jobs:
       - name: Exports Windows et Linux (et démarrage de l'export Linux)
         run: |
           set -euo pipefail
-          godot/outils/exporter.sh
+          BOUTIQUE=1 godot/outils/exporter.sh
           # Linux : archive tar pour garder le droit d'exécution
           tar -C godot/exports/linux -czf godot/exports/BureauEtudesAuto-linux.tar.gz BureauEtudesAuto.x86_64
+          tar -C godot/exports/boutique_linux -czf godot/exports/BureauEtudesAuto-boutique-linux.tar.gz BureauEtudesAuto.x86_64
 
       - name: Artefact Windows
         uses: actions/upload-artifact@v4
@@ -72,6 +73,17 @@ jobs:
           name: BureauEtudesAuto-Linux
           path: godot/exports/BureauEtudesAuto-linux.tar.gz
           retention-days: 30
+          if-no-files-found: error
+
+      # version publique, sans mode administrateur (préréglages « … boutique »)
+      - name: Artefact version boutique (Windows et Linux)
+        uses: actions/upload-artifact@v4
+        with:
+          name: BureauEtudesAuto-Boutique
+          path: |
+            godot/exports/boutique_windows/BureauEtudesAuto.exe
+            godot/exports/BureauEtudesAuto-boutique-linux.tar.gz
+          retention-days: 14
           if-no-files-found: error
 
       - name: Résultats des tests
