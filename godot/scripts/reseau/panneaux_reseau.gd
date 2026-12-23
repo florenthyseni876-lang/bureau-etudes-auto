@@ -2,6 +2,7 @@ class_name PanneauxReseau
 extends RefCounted
 ## Fenêtre « Jouer à deux » (js/56 : MWNET.menu) : ouvrir sa partie, rejoindre celle de l'autre, quitter ; messages courts.
 
+const VERT_PROPOSITION := Color("3cd36a")
 const PHRASES := ["J'arrive !", "Rejoins-moi au garage.", "Attends-moi.", "Merci !", "On va dormir ?"]
 
 
@@ -33,6 +34,11 @@ static func _remplir(p: Panneau, s: PartieADeux) -> void:
 			_attente(p, c, s)
 		"a_deux":
 			p.carte(c, "Vous jouez avec %s" % s.ami, "Dans votre partie." if s.hote() else "Dans sa partie.", [], [["Écrire un message", func() -> void: ecrire(s)], ["Quitter la partie à deux", s.quitter]], PresenceAmi.VERT)
+			for z: String in s.associes.societes:
+				var g: Dictionary = s.associes.societes[z]
+				p.carte(c, g.nom, "Votre part : %s %% · solde du compte %s%s" % [_pct(g.pct), Partie.euros(g.compte), "\n[ Une proposition attend une réponse ]" if not g.prop.is_empty() else ""], [], [["Compte du garage", func() -> void: garage(s, z)]], Interface.COULEUR_ACCENT)
+			for e: Dictionary in s.paies.engages:
+				p.texte(c, "Apport de %s mis de côté : réponse attendue." % Partie.euros(e.x))
 			p.texte(c, "Les clients et le stock sont ceux du garage de l'hôte ; chacun touche la paie des voitures qu'il rend et garde son expérience. " + ("" if s.hote() else "Votre propre partie est à l'abri : vous la retrouverez en partant. ")
 				+ "Le menu et les fenêtres n'arrêtent plus le temps.")
 	(func() -> void:
@@ -87,6 +93,104 @@ static func _attente(p: Panneau, c: VBoxContainer, s: PartieADeux) -> void:
 		lignes.append(["Code", " ".join(s.code.split(""))])
 	p.carte(c, "Votre partie est ouverte", "Donnez ceci à l'autre joueur : menu, « Jouer à deux », « Rejoindre ».", lignes, [["Fermer la partie", s.quitter]], PresenceAmi.VERT)
 	p.texte(c, "Vous pouvez fermer cette fenêtre et jouer en attendant.\nCes adresses marchent sur le même réseau (même box). Si Windows demande une autorisation, acceptez-la pour les réseaux privés.")
+
+
+# ═══════════ Garage à deux ═══════════
+
+## Invité, à la porte d'un garage : le compte commun s'il est associé, sinon la proposition d'achat.
+static func garage(s: PartieADeux, zone: String) -> Panneau:
+	if not s.associes.societes.has(zone):
+		return proposer_achat(s, zone)
+	var i: Dictionary = s.associes.societes[zone]
+	var p := Panneau.creer("Compte du garage · " + str(i.nom), "Chez %s · vous avez %s" % [i.hote, Partie.euros(Partie.argent)])
+	decisions(p, p.corps(), i, "g", func(k: String, x: float, pour: String, prop: int) -> void:
+		s.associes.demander(zone, k, x, pour, prop)
+		p.fermer(), s.prenom)
+	p.bouton_pied("Fermer", p.fermer, true)
+	Interface.ouvrir(p)
+	return p
+
+
+## Cartes communes aux deux associés. `moi` : "h" ou "g" ; `demander.call(k, x, pour, prop)` ; `i` : Associes.image.
+static func decisions(p: Panneau, c: Container, i: Dictionary, moi: String, demander: Callable, associe: String) -> void:
+	var e := func(x: float) -> String: return Partie.euros(x)
+	var noms := {"h": str(i.hote), "g": associe}
+	p.carte(c, "Société à deux", "", [["Parts", "%s %s %% · %s %s %%" % [noms.h, _pct(100.0 - float(i.pct)), noms.g, _pct(float(i.pct))]],
+		["Solde du compte", e.call(float(i.compte))]] + ([["Prêt du garage restant", e.call(float(i.pret))]] if float(i.pret) > 0.0 else []))
+	var attente: bool = not i.prop.is_empty()
+	if attente:
+		var n := int(i.prop.n)
+		var a_moi: bool = i.prop.par == moi
+		p.carte(c, "Proposition en attente", "%s propose %s.%s" % [noms[i.prop.par], i.prop.txt, "\nEn attente de l'accord de votre associé." if a_moi else ""], [],
+			[["Retirer", func() -> void: demander.call("ref", 0.0, "", n)]] if a_moi else [["Accepter", func() -> void: demander.call("acc", 0.0, "", n)], ["Refuser", func() -> void: demander.call("ref", 0.0, "", n)]], VERT_PROPOSITION)
+	var tx: Dictionary = Societe.TAX
+	for q: String in ["h", "g"]:
+		var brut := float(i["sal_" + q])
+		var b := []
+		for x: float in [0.0, 1000.0, 2000.0, 3000.0]:
+			b.append([e.call(x).replace(",00", ""), func() -> void: demander.call("sal", x, q, 0), not attente and x != brut])
+		p.carte(c, "Salaire mensuel de %s" % noms[q], "Brut %s · coût pour le garage %s · net %s" % [e.call(brut), e.call(Societe.r2(brut * (1.0 + float(tx.chPat)))), e.call(Societe.r2(brut * (1.0 - float(tx.chSal))))] if brut > 0.0 else "Pas de salaire.", [], b)
+	var payable := floorf(float(i.dist.payable))
+	p.carte(c, "Dividendes", "Sur le bénéfice de l'exercice, après l'impôt, moins 30 % de prélèvement ; partagés selon les parts.",
+		[["Bénéfice de l'exercice", e.call(float(i.dist.benefice))], ["Impôt sur les sociétés dû", e.call(float(i.dist["is"]))], ["Distribuable", e.call(float(i.dist.dist))]],
+		[["Proposer la moitié (%s)" % e.call(floorf(payable / 2.0)), func() -> void: demander.call("div", floorf(payable / 2.0), "", 0), not attente and payable >= 2.0],
+		["Proposer tout (%s)" % e.call(payable), func() -> void: demander.call("div", payable, "", 0), not attente and payable >= 1.0]])
+	if not i.ops.is_empty():
+		var ops: Array = i.ops.duplicate()
+		ops.reverse()
+		p.carte(c, "Dernières opérations", "", ops.map(func(o: Dictionary) -> Array: return ["Jour %d · %s" % [int(o.jour), o.motif], ("+ " if float(o.dx) > 0.0 else "− ") + e.call(absf(float(o.dx)))]))
+
+
+## « 60 », « 66,67 ».
+static func _pct(x: float) -> String:
+	return String.num(Societe.r2(x), 2).replace(".", ",")
+
+
+static func proposer_achat(s: PartieADeux, id: String) -> Panneau:
+	var b := Immobilier.bien(id)
+	return _apport(s, id, "Acheter à deux · %s" % b.nom, "Vous proposez votre apport à %s, qui répond par le sien. Le garage est acheté par une société commune : les parts suivent les apports, le reste du prix est emprunté. Il est géré dans la partie de l'hôte." % s.ami,
+		"Proposer à %s" % s.ami, func(x: float) -> String: return s.associes.proposer(id, x), "Annuler", Callable(), float(b.prix))
+
+
+## L'autre joueur propose un achat : on répond par son apport, ou non.
+static func repondre_achat(s: PartieADeux, id: String, son_apport: float) -> Panneau:
+	var b := Immobilier.bien(id)
+	return _apport(s, id, "Proposition d'achat à deux", "%s propose d'acheter %s à deux, avec un apport de %s. Quel est le vôtre ? Le reste est emprunté, les parts suivent les apports." % [s.ami, b.nom, Partie.euros(son_apport)],
+		"Accepter", func(x: float) -> String: return s.associes.repondre(id, x), "Refuser", func() -> void: s.associes.repondre(id, 0.0), float(b.prix) - son_apport)
+
+
+static func _apport(s: PartieADeux, id: String, titre: String, texte: String, oui: String, faire: Callable, non: String, refuser: Callable, reste: float) -> Panneau:
+	var b := Immobilier.bien(id)
+	var p := Panneau.creer(titre, "Prix : %s · vous avez %s" % [Partie.euros(float(b.prix)), Partie.euros(Partie.argent)], 720.0, 460.0)
+	var c := p.corps()
+	p.texte(c, texte)
+	p.texte(c, "À vous deux, il faut apporter au moins %s (20 %% du prix)." % Partie.euros(Immobilier.apport(b)))
+	var somme := _saisie(p, c, "Votre apport (€)", str(int(clampf(minf(floorf(float(b.prix) / 2.0), reste), 1.0, maxf(1.0, floorf(Partie.argent))))), "", 9)
+	var g := HFlowContainer.new()
+	c.add_child(g)
+	for part: Array in [["10 % du prix", 0.1], ["20 %", 0.2], ["30 %", 0.3], ["50 %", 0.5]]:
+		var x := roundf(float(b.prix) * part[1])
+		var bt := p._bouton(part[0], func() -> void: somme.text = str(int(x)))
+		bt.disabled = x > Partie.argent or x > reste
+		g.add_child(bt)
+	var aller := func() -> void:
+		var r := "Écrivez une somme en euros." if not somme.text.strip_edges().is_valid_int() else str(faire.call(float(int(somme.text))))
+		if r != "":
+			Interface.notifier(r, "attention")
+			return
+		p.set_meta("repondu", true)
+		p.fermer()
+	p.bouton_pied(non, p.fermer)
+	p.bouton_pied(oui, aller)
+	p.ferme.connect(func() -> void:
+		if refuser.is_valid() and not p.has_meta("repondu") and s.a_deux():
+			refuser.call())
+	Interface.ouvrir(p)
+	# la fenêtre peut surgir en pleine partie : le curseur est dans la case, aucun appui involontaire n'engage d'argent
+	(func() -> void:
+		if is_instance_valid(somme):
+			somme.grab_focus()).call_deferred()
+	return p
 
 
 ## Message court (js/56 chatPanel) ; des phrases toutes prêtes pour la manette.

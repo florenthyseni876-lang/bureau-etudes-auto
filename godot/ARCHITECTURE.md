@@ -94,6 +94,10 @@ Ordre de chargement : Reglages, Interface, Partie, Sauvegarde, Catalogues.
   `Partie.invite` : ni horloge, ni dépense, ni sauvegarde chez l'invité ; sa partie est sur le disque et revient au départ.
 - `PaiesADeux` : la paie d'une voiture va à qui l'a rendue ; dette notée dans la sauvegarde de l'hôte, reçu de l'invité, identifiant
   par paie : ni perdue ni doublée par une coupure (section « reseau » de la sauvegarde).
+- Garage acheté à deux : règles dans `Associes` (carriere/), échanges dans `AssociesADeux`. L'apport de l'invité est d'abord mis de côté
+  dans SA partie (`engages`), l'hôte achète, note l'identifiant et enregistre (`traites`), puis répond ; redemander donne la même réponse.
+  Ce qui revient à l'associé passe par `PaiesADeux` (événement « carriere:associe_paye »), même en son absence.
+- Responsable d'une voiture : `ordre.resp`, `Atelier.prendre_en_charge / a_ami / mes_ordres / etiquette`.
 - `SommeilADeux` : passer une nuit = `PanneauxImmo.coucher(car, faire)`, jamais `Immobilier.dormir` directement depuis un panneau.
 - Voiture de l'hôte (`Atelier.a_moi`) : l'invité peut aider, avec les pièces et les outils de l'hôte ; chez lui l'ordre porte
   `noir.ext = "ami"`. La rendre est refusé : aucun paiement possible. Essai sur route de l'invité : second `EssaiRoute` chez l'hôte.

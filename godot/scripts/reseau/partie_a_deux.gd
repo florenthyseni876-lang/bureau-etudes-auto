@@ -38,7 +38,8 @@ var ami := ""                       ## prénom de l'autre joueur, quand on est �
 var message := ""                   ## dernière erreur ou nouvelle, pour le panneau
 var sommeil := SommeilADeux.new()
 var paies := PaiesADeux.new()       ## section « reseau » de la sauvegarde
-var joueur_ami := ""                ## hôte : identifiant de la partie de l'invité (paies dues)
+var associes := AssociesADeux.new()
+var joueur_ami := ""                ## identifiant de la partie de l'autre (paies dues, garages communs)
 var presence: PresenceAmi           ## l'autre joueur dans le monde
 var atelier: AtelierADeux           ## les clients et les gestes, à deux
 var prenom := ""
@@ -66,9 +67,21 @@ func _init() -> void:
 
 func _ready() -> void:
 	set_process(false)
+	Partie.evenement.connect(_sur_evenement)
+
+
+## Ce qui revient à un associé, présent ou non (Associes) : dû dans notre partie, envoyé s'il est là.
+func _sur_evenement(nom: String, d: Dictionary) -> void:
+	if nom == "carriere:associe_paye":
+		paies.devoir(d.joueur, d.x, d.motif)
+		if a_deux() and _hote and d.joueur == joueur_ami:
+			atelier._verser()
+	elif nom == "carriere:associe_dit" and a_deux() and _hote and d.joueur == joueur_ami:
+		envoyer("note", {"txt": MessagesReseau.sans_controle(d.txt).left(400), "genre": "info"})
 
 
 func _exit_tree() -> void:
+	Partie.evenement.disconnect(_sur_evenement)
 	quitter()                           # nouvelle partie, fermeture du jeu (Fermeture.quitter libère la scène)
 
 
@@ -89,6 +102,8 @@ func adresses() -> Array[String]:
 ## `steam` : ouvrir par Steam (invitation d'un ami), sinon sur le réseau local.
 func heberger(p_prenom: String, steam := false) -> void:
 	_preparer(p_prenom, true, "ouverture", TransportSteam.PREFIXE if steam else "")
+	if paies.moi == "":
+		paies.moi = PaiesADeux.identifiant()
 	code = "" if transport.authentifie() else _nouveau_code()
 	transport.heberger()
 
@@ -240,6 +255,7 @@ func _recu(qui: int, octets: PackedByteArray) -> void:
 				if m.v != MessagesReseau.VERSION:
 					_echec(REFUS.version)
 				else:
+					joueur_ami = m.moi
 					_reunir(m.nom)
 		"refus":
 			if etat == "appel":
@@ -275,7 +291,7 @@ func _accueillir(qui: int, m: Dictionary) -> void:
 	_lien = qui
 	joueur_ami = m.moi
 	_codes_faux = 0
-	envoyer("bienvenue", {"v": MessagesReseau.VERSION, "nom": prenom})
+	envoyer("bienvenue", {"v": MessagesReseau.VERSION, "nom": prenom, "moi": paies.moi})
 	_reunir(m.nom)
 
 
@@ -305,6 +321,7 @@ func _reunir(nom_ami: String) -> void:
 	jeu.add_child(atelier)
 	atelier.commencer()
 	sommeil.commencer(self)
+	associes.commencer(self)
 	Interface.notifier(("%s a rejoint votre partie." if _hote else "Vous avez rejoint la partie de %s.") % ami + " %s : lui écrire." % Reglages.nom_clavier("message"), "bien")
 	change.emit()
 
@@ -316,6 +333,7 @@ func _separer() -> void:
 		atelier.finir()
 	atelier = null
 	sommeil.finir()
+	associes.finir()
 	Partie.a_deux = false
 	if is_instance_valid(presence):
 		presence.partir()
@@ -331,6 +349,8 @@ func _message(m: Dictionary) -> void:
 			presence.suivi.ajouter(m, _t)
 		"capacites", "paie", "paie_recue", "geste", "tenir", "lacher", "action", "reponse", "note", "heure", "garage", "ordre", "ordres", "voitures":
 			atelier.message(m)
+		"offre", "offre_non", "accord", "apport", "apport_fait", "societes", "associe":
+			associes.message(m)
 		"dodo", "nuit":
 			sommeil.message(m)
 		"voiture":
@@ -378,6 +398,7 @@ func _process(_delta: float) -> void:
 			_dire_ou_je_suis()
 		atelier.avancer(delta)
 		sommeil.avancer(delta)
+		associes.avancer(delta)
 
 
 func _dire_ou_je_suis() -> void:

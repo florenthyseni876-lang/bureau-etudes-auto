@@ -83,6 +83,12 @@ static func fiche(car: Carriere, id: String) -> Panneau:
 			b.append(["Louer (caution %s)" % _e(Immobilier.caution(p)), func() -> void: agir.call(im.acheter(id, "rent")), im.raison_achat(id, "rent") == ""])
 		PanneauxPatron._carte_boutons(pan, o, "Acheter", ("" if ok else "Vous ne remplissez pas encore toutes les conditions : avancez dans votre carrière puis revenez. ") \
 			+ "Crédit : apport de 20 %% (%s), le reste (%s) est emprunté sur %d jours et remboursé chaque jour." % [_e(Immobilier.apport(p)), _e(float(p.prix) - Immobilier.apport(p)), int(p.credit)], [], b)
+		var duo := car.jeu.get_node_or_null("PartieADeux") as PartieADeux
+		if duo and duo.a_deux() and p.kind == "garage":
+			pan.carte(o, "Acheter à deux avec %s" % duo.ami, "Chacun apporte une somme (au moins %s à vous deux), le reste est emprunté. Vos parts suivent vos apports." % _e(Immobilier.apport(p)), [],
+				[["Proposer l'achat à deux", func() -> void:
+					pan.fermer()
+					PanneauxReseau.proposer_achat(duo, id), ok]], ORANGE)
 	else:
 		_a_moi(car, pan, o, p, rouvrir, agir)
 	pan.bouton_pied("Mes biens", func() -> void:

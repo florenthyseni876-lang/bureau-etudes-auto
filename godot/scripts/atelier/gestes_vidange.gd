@@ -197,7 +197,7 @@ func _process(delta: float) -> void:
 
 ## Les pièces neuves de la vidange sont dans l'inventaire : on les pose sur le chariot du travail.
 func _prendre_fournitures() -> void:
-	if e.fournitures or e.phase != "travail" or atelier.mandataire.is_valid():
+	if e.fournitures or e.phase != "travail" or atelier.mandataire.is_valid() or atelier.a_ami(ordre):
 		return
 	var inv := atelier.inventaire
 	var ih := inv.trouver("neuve", "huile")

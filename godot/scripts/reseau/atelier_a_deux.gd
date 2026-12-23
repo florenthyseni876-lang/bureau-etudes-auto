@@ -17,7 +17,7 @@ const PORTEE_COMPTOIR := 7.0
 const TENIR_MAX := 30.0             ## s : au-delà, un geste continu s'arrête seul
 const XP_MAX := 100000.0
 const ACTIONS := ["accepter", "rendre", "capot", "pont", "roues", "inspecter", "demonter", "monter", "remettre", "valise", "prendre",
-	"besoins", "rapporter", "deposer"]
+	"besoins", "rapporter", "deposer", "reclamer"]
 const GESTES := ["vidange:", "freins:", "pieces:"]      ## points faits par l'hôte pour l'invité (familles de gestes détaillés)
 const ETATS := ["arrivee", "accueil", "travail"]
 
@@ -29,6 +29,7 @@ var mains := InventaireAtelier.new()        ## ce que porte l'invité
 var xp_ami := {}
 var essai := EssaiRoute.new()               ## essai sur route de l'invité
 var _derniere := 0                          ## numéro de la dernière demande traitée : une demande répétée est ignorée
+var _a_annoncer: Array[String] = []        ## ce que l'invité vient de faire, dit à l'hôte après son geste
 var _tenu: Interactif
 var _tenu_depuis := 0.0
 var _dits := {}                             ## ce que l'invité sait déjà : id → texte JSON
@@ -58,6 +59,8 @@ var _derniere_place := Vector2.INF
 func commencer() -> void:
 	name = "AtelierADeux"
 	a = jeu.atelier
+	a.qui = "h" if session.hote() else "g"
+	a.nom_ami = session.ami
 	if session.hote():
 		a.joueurs = 2
 		a.mains_ami = mains
@@ -67,6 +70,8 @@ func commencer() -> void:
 			var o := a.ordre_par_id(_conduite) if _conduite != "" else {}
 			return a.voiture_de(o) if not o.is_empty() else null
 		Sauvegarde.apres_chargement.connect(_partie_rechargee)
+		Partie.evenement.connect(_annoncer)
+		jeu.interactions.action_faite.connect(_geste_hote)
 	else:
 		_mettre_de_cote()
 		session.envoyer("capacites", {"xp": _solo.xp, "outils": _solo.outils})
@@ -74,10 +79,15 @@ func commencer() -> void:
 
 func finir() -> void:
 	fin_conduite_ami()
+	a.qui = ""
 	essai.conducteur = Callable()
 	essai.free()
 	if session.hote():
 		Sauvegarde.apres_chargement.disconnect(_partie_rechargee)
+		Partie.evenement.disconnect(_annoncer)
+		jeu.interactions.action_faite.disconnect(_geste_hote)
+		for o: Dictionary in a.ordres:
+			o.erase("resp")
 		_lacher()
 		a.joueurs = 1
 		a.mains_ami = null
@@ -163,16 +173,47 @@ func _a_sa_place(faire: Callable, o: Dictionary = {}) -> Variant:
 	if not Atelier.a_moi(o):                    # sur la voiture de l'hôte, on travaille avec les pièces et les outils de l'hôte
 		a.inventaire = mains
 	a.xp = xp_ami
+	a.qui = "g"
+	a.nom_ami = session.prenom
+	var e: Dictionary = session.presence.etat if session.presence else {}
+	a.ou_je_suis = Vector3(e.x, e.y, e.z) if not e.is_empty() else Vector3.INF
 	Interface.detournees = notes
 	Sauvegarde.retenue = true
 	var r: Variant = faire.call()
 	a.inventaire = inv
 	a.xp = xp
+	a.qui = "h"
+	a.nom_ami = session.ami
+	a.ou_je_suis = Vector3.INF
 	Interface.detournees = null
 	Sauvegarde.relacher()
+	for t: String in _a_annoncer:
+		Interface.notifier(t, "info")
+	_a_annoncer.clear()
 	for n: Array in notes:
 		session.envoyer("note", {"txt": MessagesReseau.sans_controle(str(n[0])).left(400), "genre": str(n[1]).left(12)})
 	return r
+
+
+## Chacun apprend ce que l'autre prend en charge ou rend.
+func _annoncer(nom: String, d: Dictionary) -> void:
+	var t := ""
+	match nom:
+		"atelier:travail_accepte":
+			t = "%%s s'occupe de la %s de %s." % [a.nom_voiture(d.ordre), d.client]
+		"atelier:voiture_rendue":
+			t = "%%s a rendu la %s de %s : %s." % [d.voiture, d.client, "★".repeat(int(d.note))]
+	if t == "":
+		return
+	if a.qui == "g":
+		_a_annoncer.append(t % session.ami)
+	else:
+		session.envoyer("note", {"txt": MessagesReseau.sans_controle(t % session.prenom).left(400), "genre": "info"})
+
+
+func _geste_hote(i: Interactif) -> void:
+	if GESTES.any(func(g: String) -> bool: return i.nom.begins_with(g)):
+		a.prendre_en_charge(_ordre_du_point(i.nom))
 
 
 ## L'état d'abord, la réponse ensuite : quand elle arrive, l'invité voit déjà le résultat.
@@ -223,6 +264,7 @@ func _geste(m: Dictionary) -> String:
 		# le point a pu changer de sens entre-temps (dévisser → revisser) : on ne fait que ce que l'invité a vu
 		if (i as Interactif).continu or MessagesReseau.sans_controle((i as Interactif).texte()).left(200) != m.vu:
 			return "Trop tard : ce geste est déjà fait."
+		a.prendre_en_charge(_ordre_du_point(m.nom))
 		(i as Interactif).action.call()
 		return "", _ordre_du_point(m.nom))
 
@@ -343,6 +385,9 @@ func _faire(f: String, cible: String, arg: String) -> String:
 			return r
 		# la dette est notée avant l'enregistrement de la partie (Atelier.rendre), envoyée après : voir PaiesADeux
 		a.payer_ami = func(j: Dictionary, em: Dictionary) -> float:
+			var soc: Variant = (jeu.get_meta("carriere") as Carriere).c.soc.get(o.zone)
+			if em.get("net", false) and soc is Dictionary and Associes.a_deux(soc) and soc.associe.pid == session.joueur_ami:
+				return 0.0                      # chez lui aussi : la facture entre au compte commun, il touche salaire et dividendes
 			var x := PaiesADeux.part(j, em)
 			session.paies.devoir(session.joueur_ami, x, "Voiture rendue : %s" % j.voiture)
 			return x
@@ -370,6 +415,8 @@ func _faire(f: String, cible: String, arg: String) -> String:
 			return a.basculer_roues(o, ax) if str(int(o.st[ax])) != arg.substr(2) else ""
 		"valise":
 			return a.lire_valise(o)
+		"reclamer":
+			return a.prendre_en_charge(o, true)
 	if not o.parts.has(arg) or Catalogues.piece(arg).is_empty():
 		return "Pièce inconnue."
 	if f != "inspecter" and a.pieces_par_gestes(o).has(arg):
@@ -632,6 +679,9 @@ func _detour(i: Interactif, phase: String) -> bool:
 					Interface.notifier(r, "attention")
 				return true
 		Interface.notifier("Il faut la voiture d'un client sur ce pont.", "attention")
+		return true
+	if i.nom.begins_with("monde:porte:") and Immobilier.bien(i.nom.get_slice(":", 2)).get("kind", "") == "garage":
+		PanneauxReseau.garage(session, i.nom.get_slice(":", 2))
 		return true
 	if i.nom == "monde:porte:appart":
 		session.sommeil.vouloir()
