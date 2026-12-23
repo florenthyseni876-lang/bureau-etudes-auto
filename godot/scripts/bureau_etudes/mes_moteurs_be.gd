@@ -46,6 +46,7 @@ static func accessible(e: EntrepriseBE, m: Dictionary) -> bool:
 
 
 static func monter(e: EntrepriseBE, m: Dictionary) -> void:
+	e.moteur_neuf()
 	var def: Dictionary = OutilsBE.table("DEF")
 	for k: String in cles():
 		var v: Variant = (m.s as Dictionary).get(k)

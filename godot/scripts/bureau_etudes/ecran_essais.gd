@@ -39,7 +39,7 @@ var _lignes: PackedStringArray = []
 static func ouvrir(p_car: Carriere, projet: EntrepriseBE = null) -> EcranEssais:
 	var p := EcranEssais.new()
 	p._preparer(p_car, "Essais de « %s »" % (projet if projet else p_car.marque).S.name, [["Piste d'essai", p._page_piste], ["Endurance", p._page_endurance], ["Fiche technique", p._page_fiche]], projet)
-	p.essai = EssaisBE.new(p.e.S.duplicate(true))
+	p.essai = EssaisBE.new(p.e.S.duplicate(true), p.e.usure)
 	p._son = SonEssaiBE.new(p.essai.E)
 	p.add_child(p._son)
 	p.bouton_pied("Lancer le 400 m", p.depart.bind(400), true)
@@ -78,8 +78,8 @@ func _page_piste(o: Container) -> void:
 	d.custom_minimum_size.x = 400.0
 	d.add_theme_constant_override("separation", 7)
 	h.add_child(d)
-	_liste_decor = _options(d, "Décor", PisteBE.DECORS, piste.decor, func(k: String) -> void: piste.choisir_decor(k))
-	_liste_vue = _options(d, "Point de vue", PisteBE.VUES, piste.vue, func(k: String) -> void: piste.choisir_vue(k))
+	_liste_decor = _options(d, "Décor", PisteBE.DECORS, piste.decor, regler_decor)
+	_liste_vue = _options(d, "Point de vue", PisteBE.VUES, piste.vue, regler_vue)
 	_visee_titre = Label.new()
 	d.add_child(_visee_titre)
 	_visee = HSlider.new()
@@ -119,6 +119,23 @@ func _options(o: Container, nom: String, l: Array, actuel: String, action: Calla
 	ob.item_selected.connect(func(i: int) -> void: action.call(ob.get_item_metadata(i)))
 	h.add_child(ob)
 	return ob
+
+
+## Décor et point de vue : la piste et sa liste changent toujours ensemble.
+func regler_decor(k: String) -> void:
+	piste.choisir_decor(k)
+	_accorder(_liste_decor, k)
+
+
+func regler_vue(k: String) -> void:
+	piste.choisir_vue(k)
+	_accorder(_liste_vue, k)
+
+
+static func _accorder(ob: OptionButton, k: String) -> void:
+	for i in ob.item_count:
+		if ob.get_item_metadata(i) == k:
+			ob.select(i)
 
 
 func _titre_visee() -> void:
@@ -252,7 +269,7 @@ func _tracer(points: Array) -> void:
 
 func _annoncer() -> void:
 	var c := essai.casse
-	EcranBanc.annoncer_casse(str(c.k), "pendant l'essai, à %s km/h et %s tr/min" % [n(c.v), n(c.rpm, -1)], essai.prix_reparation(), func() -> void:
+	EcranBanc.annoncer_casse(str(c.k), ("pendant l'essai, à %s km/h et %s tr/min" % [n(c.v), n(c.rpm, -1)]) if c.has("v") else "au banc, à %s tr/min" % n(c.rpm, -1), essai.prix_reparation(), func() -> void:
 		essai.reparer()
 		_message.text = "Remise en état terminée : la voiture peut repartir.")
 

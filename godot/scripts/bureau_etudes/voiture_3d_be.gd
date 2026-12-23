@@ -539,7 +539,12 @@ func _details(ol: Dictionary, b: Dictionary, peinture: Material, chrome: Materia
 	var plaque := MateriauxVoiture.uni(Color(0.9, 0.91, 0.93), 0.6)
 	_boite(Vector3(8, 105, 500), Vector3(contour_x(ol, by) - 52.0, by - 10.0, 0), plaque)
 	_boite(Vector3(8, 105, 500), Vector3(contour_x(ol, bt + 130.0, true) + 10.0, bt + 130.0, 0), plaque)
-	_cyl(34.0, 150.0, Vector3(_L - 40.0, s0 + 5.0, -_demi * 0.55), chrome, Vector3.RIGHT)
+	# sortie d'échappement, sous la caisse : le dessous remonte vers l'arrière, elle le suit
+	var xe := contour_x(ol, bt, true) + 12.0
+	var ye := _dessous(ol, xe - 170.0) - 14.0
+	var ze := -minf(_demi * 0.55, _z(xe - 60.0, bt) * 0.52)     # la poupe se resserre vue de dessus
+	_cyl(32.0, 420.0, Vector3(xe - 210.0, ye, ze), chrome, Vector3.RIGHT)
+	_cyl(26.0, 6.0, Vector3(xe + 1.0, ye, ze), noir, Vector3.RIGHT)
 	_phares(ol, nez, chrome, noir, plast, peinture)
 	# feux arrière
 	var feu := MateriauxVoiture.feux(true)
@@ -585,6 +590,18 @@ func _details(ol: Dictionary, b: Dictionary, peinture: Material, chrome: Materia
 		_boite(Vector3(190, 22, _demi * (1.2 if toit else 1.5)), Vector3(xa + 60.0, ya + 16.0, 0), peinture, Basis(Vector3.BACK, 0.12))
 	if S.splitter:
 		_boite(Vector3(190, 14, _demi * 1.7), Vector3(60, s0 - 4.0, 0), noir)
+
+
+## Hauteur du dessous de caisse à l'abscisse x.
+func _dessous(ol: Dictionary, x: float) -> float:
+	var c := DessinVoitureBE.arrondir(ol.caisse)
+	var y := INF
+	for i in c.size():
+		var a := c[i]
+		var b := c[(i + 1) % c.size()]
+		if (a.x - x) * (b.x - x) <= 0.0 and absf(a.x - b.x) > 0.01:
+			y = minf(y, lerpf(a.y, b.y, (x - a.x) / (b.x - a.x)))
+	return y if is_finite(y) else _bas
 
 
 ## Abscisse du nez (ou de la poupe) à la hauteur y.

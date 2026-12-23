@@ -31,6 +31,7 @@ func calculer() -> void:
 
 ## Une des six voitures de base (js/19 applyPreset).
 func charger_base(k: String) -> void:
+	moteur_neuf()
 	S = (table("DEF") as Dictionary).duplicate(true)
 	S.merge(((table("PRESETS") as Dictionary)[k].s as Dictionary).duplicate(true), true)
 	S.merge({"preset": k, "injSize": 0.0, "ecuIdle": 0.0}, true)

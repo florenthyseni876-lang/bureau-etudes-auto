@@ -7,6 +7,7 @@ var vue: Vue3dBE
 var modele: Moteur3dBE
 var thermique := false
 var _ecorche: CheckButton
+var _camera: CheckButton
 var _liste: OptionButton
 var _texte: Label
 
@@ -22,7 +23,7 @@ func _init(hauteur: float, au_banc: bool) -> void:
 	add_child(h)
 	_ecorche = _bascule(h, "Écorché", ecorcher)
 	if au_banc:
-		_bascule(h, "Caméra thermique", func(oui: bool) -> void: thermique = oui)
+		_camera = _bascule(h, "Caméra thermique", regler_thermique)
 	_liste = OptionButton.new()
 	_liste.fit_to_longest_item = false
 	_liste.custom_minimum_size.y = 34.0
@@ -52,6 +53,12 @@ func montrer(moteur: MoteurBE) -> void:
 	modele = m
 	m.ecorcher(_ecorche.button_pressed)
 	_remplir()
+
+
+func regler_thermique(oui: bool) -> void:
+	thermique = oui
+	if _camera:
+		_camera.set_pressed_no_signal(oui)
 
 
 func ecorcher(oui: bool) -> void:

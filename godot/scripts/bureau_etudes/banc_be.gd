@@ -15,14 +15,21 @@ var rpm := 0.0
 var charge := 0.0                 ## 0 à 100
 var marche := true
 var T := {}                       ## températures lissées
-var dmg := {}                     ## fatigue de chaque organe, 1 = casse
-var casse := {}                   ## {k, rpm} : organe cassé
+var usure: Dictionary             ## {dmg, casse} : partagée entre le banc et la piste (EntrepriseBE.usure)
+var dmg: Dictionary:              ## fatigue de chaque organe, 1 = casse
+	get: return usure.dmg
+	set(v): usure.dmg = v
+var casse: Dictionary:            ## {k, rpm, v si c'est en roulant} : organe cassé
+	get: return usure.casse
+	set(v): usure.casse = v
 var montee := {}                  ## accélération à fond en cours : {t, ph, bf, cut, t1}
 var etat := {}
 
 
-func _init(conception: Dictionary) -> void:
+func _init(conception: Dictionary, p_usure := {"dmg": {}, "casse": {}}) -> void:
+	usure = p_usure
 	S = conception
+	marche = casse.is_empty()
 	E = MoteurBE.new(S, pannes)
 	rpm = E.idle
 	etat = _calculer()
