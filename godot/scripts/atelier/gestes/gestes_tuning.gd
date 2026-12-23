@@ -122,9 +122,9 @@ func _fermer(id: String) -> void:
 	if w.is_empty():
 		return
 	jeu.interactions.retirer_par_nom(PREFIXE + id + ":")
-	for n: Node in [w.groupe, w.decor]:
-		if is_instance_valid(n):
-			n.queue_free()
+	for n: String in ["groupe", "decor"]:       # la partie vient peut-être d'être rechargée : ils peuvent avoir disparu avec la voiture
+		if is_instance_valid(w[n]):
+			(w[n] as Node).queue_free()
 	var v: Variant = w.voiture
 	if v == null or not is_instance_valid(v) or (v as Voiture).is_queued_for_deletion():
 		return

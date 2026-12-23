@@ -7,6 +7,7 @@ func plans() -> Dictionary:
 		"circulation_carrefour": [11.0 * 60, _plan_carrefour],
 		"circulation_pietons": [11.0 * 60, _plan_pietons],
 		"circulation_silhouettes": [11.0 * 60, _plan_silhouettes],
+		"circulation_visages": [11.0 * 60, _plan_visages],
 	}
 
 
@@ -66,4 +67,24 @@ func _plan_silhouettes() -> void:
 		p.etat = q[4]
 		p.v = 1.3 if q[4] == "marche" else 0.0
 	jeu.pieton.regarder(Vector3(-34.0, 1.05, 8.7))
+	await _attendre(8)
+
+
+## Une rangée de passants immobiles, tous différents, vus de près.
+func _plan_visages() -> void:
+	await _a_pied()
+	var c := jeu.get_node("Circulation") as Circulation
+	c.imposer_densite(0, 0)
+	c.vider()
+	c.auto = false
+	c.regler_graine(8)
+	jeu.pieton.placer(Vector3(-30.0, Ville.HAUTEUR_TROTTOIR, 6.0), PI)
+	for i in 9:
+		var p := c.poser_pieton(-40.0, 8.5)
+		p.x = -32.2 + i * 0.55
+		p.z = 8.4 + (i % 2) * 0.7
+		p.ry = PI
+		p.etat = "attend"
+		p.v = 0.0
+	jeu.pieton.regarder(Vector3(-30.0, 1.25, 8.4))
 	await _attendre(8)

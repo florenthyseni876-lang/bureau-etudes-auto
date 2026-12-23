@@ -175,15 +175,17 @@ func _test_temps() -> Array:
 	var t := Time.get_ticks_usec()
 	var p := _personne("chrono")
 	var neuf := (Time.get_ticks_usec() - t) / 1000.0
-	t = Time.get_ticks_usec()
-	var q := _personne("chrono")
-	var connu := (Time.get_ticks_usec() - t) / 1000.0
+	var connu := INF                    # la meilleure de cinq : une pause du système ne compte pas
+	for i in 5:
+		t = Time.get_ticks_usec()
+		var q := _personne("chrono")
+		connu = minf(connu, (Time.get_ticks_usec() - t) / 1000.0)
+		q.queue_free()
 	t = Time.get_ticks_usec()
 	for i in 600:
 		p._animer(0.016)
 	var anim := (Time.get_ticks_usec() - t) / 600.0
 	p.queue_free()
-	q.queue_free()
 	CorpsPersonnage._maillages.clear()
 	var r := Personnage.new()
 	t = Time.get_ticks_usec()
