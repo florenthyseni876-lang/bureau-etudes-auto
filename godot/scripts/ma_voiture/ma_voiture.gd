@@ -7,6 +7,8 @@ extends Node
 ##   etat() → {km, km_huile, huile, refroid, lave, frein, pneus, plaq, ampoules, essuie, batt (%), panne} de la voiture actuelle
 ##   outil(id) / conso(id) / piece(id) → quantités du coffre · ranger(genre, id, n) · prendre(genre, id, n) · acheter(genre, id) → raison
 ##   ajouter_km(km) · regler(champs) · appoint(quoi) → {ok, msg} · reparer(id) · coup_de_cables() → {ok, msg} · ouvrir_capot(oui)
+## Règle du joueur : jamais de dépannage subi. Une panne bride la voiture mais elle roule toujours assez pour rentrer ; rien n'est
+## imposé (ni remorquage, ni immobilisation, ni réparation, ni changement de voiture). Test « Jamais de dépannage subi ».
 ## Événements : ma_voiture:panne {id}, ma_voiture:reparee {id}. Sauvegarde : section « ma_voiture ».
 ## Écart voulu avec le web : l'usure appartient à chaque voiture (sur le web, elle suivait le joueur d'une voiture à l'autre) ;
 ## le coffre et ses outils, eux, suivent le joueur.
@@ -51,7 +53,8 @@ const SEUILS := [["huile", "huile", 4.0], ["refroid", "surchauffe", 4.0], ["pneu
 const AVERTIR := [["huile", 25.0, "Le niveau d’huile est bas : pensez à contrôler la jauge (capot)."],
 	["refroid", 25.0, "Le liquide de refroidissement baisse : pensez à vérifier le vase d’expansion."],
 	["plaq", 15.0, "Les plaquettes de frein sont presque usées : le freinage s’en ressent."],
-	["pneus", 20.0, "Vos pneus sont très usés : une crevaison est possible."]]
+	["pneus", 20.0, "Vos pneus sont très usés : une crevaison est possible."],
+	["batt", 20.0, "La batterie faiblit : pensez à la remplacer."]]
 const REMISE := {"huile": ["huile", 60.0], "surchauffe": ["refroid", 80.0], "crevaison": ["pneus", 70.0], "batterie": ["batt", 60.0]}
 const GENRES := {"outil": "outils", "conso": "conso", "piece": "pieces"}
 

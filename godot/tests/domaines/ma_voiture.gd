@@ -8,6 +8,7 @@ func tests() -> Array:
 		["Coffre et équipement : achats, un seul outil de chaque", _test_coffre],
 		["Usure : au kilomètre, en roulant, avertissements", _test_usure],
 		["Pannes : la voiture roule toujours, bridée, puis se répare sur place", _test_pannes],
+		["Jamais de dépannage subi : même en ruine, elle roule, freine et prévient de loin", _test_jamais_subi],
 		["Chaque voiture a son état ; sauvegarde", _test_voitures],
 	]
 
@@ -136,6 +137,45 @@ func _test_pannes() -> Array:
 	await _images(2)
 	var brk: float = v.degrade.get("brk", 1.0)
 	return [ok and is_equal_approx(brk, 0.75) and ma.etat().panne == "", "%s ; plaquettes à 6 %% : freinage × %.2f" % [", ".join(lignes), brk]]
+
+
+## Règle du joueur : aucune panne n'immobilise la voiture, ne coûte d'argent, ne la déplace ni ne la change ; chaque panne est
+## annoncée longtemps avant (au moins 100 km roulés).
+func _test_jamais_subi() -> Array:
+	var ma := _ma()
+	var v := jeu.voiture
+	var modele := v.modele_id
+	var lignes: Array[String] = []
+	var ok := true
+	for panne: String in MaVoiture.PANNES:
+		# tout est usé à la fois, et la voiture est en panne
+		var ruine := {"panne": panne}
+		for k: String in MaVoiture.USURE:
+			ruine[k] = 0.0
+		ma.regler(ruine)
+		await _images(3)
+		var argent := Partie.argent
+		var p := v.physique
+		p.placer(0, 0, 0)
+		for i in 1500:
+			p.pas({"gaz": 1.0, "volant": 0.0}, 0.02)
+		var vit := p.vitesse_kmh()
+		var x0 := p.z
+		var t := 0.0
+		while p.u > 0.3 and t < 20.0:
+			p.pas({"gaz": -1.0, "volant": 0.0}, 0.02)
+			t += 0.02
+		var arret := absf(p.z - x0)
+		await _images(30)
+		var bon: bool = vit > 35.0 and t < 19.0 and Partie.argent == argent and v.modele_id == modele and ma.etat().panne == panne and jeu.mode in ["volant", "pieton"]
+		ok = ok and bon
+		lignes.append("%s %d km/h, arrêt en %d m" % [panne, roundi(vit), roundi(arret)])
+	# préavis : kilomètres roulés pour de vrai entre l'avertissement et la panne
+	var court := INF
+	for s: Array in MaVoiture.SEUILS:
+		var a := MaVoiture.AVERTIR.filter(func(x: Array) -> bool: return x[0] == s[0])
+		court = minf(court, (float(a[0][1]) - float(s[2])) / float(MaVoiture.USURE[s[0]]) / (MaVoiture.KM_PAR_METRE * 1000.0)) if a.size() == 1 else 0.0
+	return [ok and court >= 100.0, "%s ; préavis le plus court : %d km roulés" % [" ; ".join(lignes), roundi(court)]]
 
 
 func _test_voitures() -> Array:
