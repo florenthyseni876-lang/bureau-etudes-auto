@@ -30,6 +30,10 @@ func plans() -> Dictionary:
 
 func _preparer() -> void:
 	if _studio:
+		for c in _studio.get_children():
+			if c is Carrosserie:
+				c.free()
+		_camera.fov = 24.0
 		return
 	_studio = Node3D.new()
 	_studio.position = STUDIO

@@ -6,6 +6,7 @@ func tests() -> Array:
 	return [
 		["Règles : bilans, prix et banc identiques à la version web", _test_regles],
 		["Rendu : kits complets sur les 66 modèles, puis retour à l'origine", _test_rendu],
+		["Ailerons : les pieds touchent la tôle (66 modèles)", _test_pieds_aileron],
 		["Achat et pose : argent, temps, prérequis, conduite plus rapide", _test_achat],
 		["Voitures : chacune garde ses modifications (changement, sauvegarde)", _test_voitures],
 		["Conformité : infractions lues par la police, contrôle technique", _test_conformite],
@@ -99,6 +100,53 @@ func _test_rendu() -> Array:
 		c.free()
 		n += 1
 	return [fautes.is_empty() and n == 66, "%d modèles, pose la plus longue %.0f ms ; %s" % [n, pire, "aucune faute" if fautes.is_empty() else ", ".join(fautes.slice(0, 8))]]
+
+
+## Hauteur de la tôle sous (x, z), lue sur les triangles réellement dessinés (coque et habitacle).
+func _tole(geos: Array, x: float, z: float) -> float:
+	var haut := -INF
+	var p := Vector2(x, z)
+	for g: GeoVoiture in geos:
+		var k := 0
+		while k < g.i.size():
+			var a := g.p[g.i[k]]
+			var b := g.p[g.i[k + 1]]
+			var c := g.p[g.i[k + 2]]
+			k += 3
+			if maxf(a.x, maxf(b.x, c.x)) < x or minf(a.x, minf(b.x, c.x)) > x or maxf(a.z, maxf(b.z, c.z)) < z or minf(a.z, minf(b.z, c.z)) > z:
+				continue
+			var a2 := Vector2(a.x, a.z)
+			var b2 := Vector2(b.x, b.z)
+			var c2 := Vector2(c.x, c.z)
+			var aire := (b2 - a2).cross(c2 - a2)
+			if absf(aire) < 1e-9:
+				continue
+			var u := (b2 - p).cross(c2 - p) / aire
+			var v := (c2 - p).cross(a2 - p) / aire
+			if u >= -0.001 and v >= -0.001 and u + v <= 1.001:
+				haut = maxf(haut, a.y * u + b.y * v + c.y * (1.0 - u - v))
+	return haut
+
+
+func _test_pieds_aileron() -> Array:
+	var fautes: Array[String] = []
+	var pire := 0.0
+	var n := 0
+	for v: Dictionary in Catalogues.voitures():
+		var m := FabriqueVoitures.modele(v.id)
+		var S: FormeCaisse = m.S
+		var ap := PiecesTuning.appui(S)
+		var x := float(ap.demi) * 0.55
+		for dz: float in [0.055, -0.045]:
+			var z: float = float(ap.z) + dz
+			var tole := _tole([m.geo_coque, m.geo_habitacle], x, z)
+			var pied: float = minf((ap.y as Callable).call(x, ap.z), (ap.y as Callable).call(x, float(ap.z) - 0.05)) - 0.015 if dz < 0.0 else float((ap.y as Callable).call(x, ap.z)) - 0.01
+			var jour := pied - tole   # > 0 : le pied flotte
+			pire = maxf(pire, jour)
+			if jour > 0.004 or tole == -INF:
+				fautes.append("%s %.0f mm" % [v.id, jour * 1000.0])
+		n += 1
+	return [fautes.is_empty(), "%d modèles ; plus grand jour sous un pied : %.1f mm ; %s" % [n, pire * 1000.0, "aucune faute" if fautes.is_empty() else ", ".join(fautes)]]
 
 
 func _tuning(modele: String = "golfgti", zone: String = "tune1") -> Tuning:
