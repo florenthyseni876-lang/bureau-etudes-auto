@@ -23,6 +23,8 @@ func _creer(i: int, tenue: String) -> Personnage:
 	else:
 		p.construire(c.call("work" if t else "shirt"), c.call("work" if t else "pants"), c.call("skin"), c.call("hair"), t)
 		p.scale = Vector3.ONE * float(ap.h) / 1.75
+	if p.has_method("corps_pret"):
+		p.call("corps_pret")
 	jeu.add_child(p)
 	_gens.append(p)
 	return p
