@@ -16,6 +16,7 @@ const ERREURS := ["handle_crash", "SCRIPT ERROR", "Resumed function", "\"data.tr
 func tests() -> Array:
 	return [
 		["Partie libérée pendant la construction : les coroutines abandonnent", _test_abandon],
+		["Voitures reparties : points, gestes et réglages vraiment libérés", _test_liberes],
 		["Quitter ou recommencer pendant la construction d'une région", _test_interruptions, MESURE],
 	]
 
@@ -49,6 +50,37 @@ func _test_abandon() -> Array:
 			erreurs.append("%s : %d nœuds oubliés" % [essai[0], restes])
 	return [erreurs.is_empty(), "4 régions interrompues, aucun nœud oublié" if erreurs.is_empty() else " | ".join(erreurs)]
 
+
+
+## Un point d'interaction dont une fonction le nomme lui-même se retient pour toujours, avec les gestes et la voiture.
+func _test_liberes() -> Array:
+	var a := jeu.atelier
+	(jeu.get_meta("carriere") as Carriere).embaucher("meca")
+	for k: String in ReglesAtelier.competences() + ["preparation"]:
+		a.xp[k] = 5000.0
+	var suivis := {}
+	var toutes := Catalogues.pieces().map(func(p: Dictionary) -> String: return str(p.id))
+	for mdl: String in ["golf7", "p208", "golf4"]:
+		var l := toutes.filter(func(id: String) -> bool: return PiecesAuto.applique(mdl, id))
+		var o := a.faire_venir_client(true, {"travaux": l, "nom": "Tout", "mdl": mdl, "rend": false})
+		a.accepter(o)
+		a.voiture_de(o).placer((a.garage_de(o).ponts[0] as PontElevateur).global_position, 0.0)
+		jeu.pieton.placer(a.voiture_de(o).global_position + Vector3(1.8, 0, 0), 0.0)
+		await _images(6)
+		for i: Interactif in jeu.interactions.liste:
+			i.est_visible()
+			if not suivis.has(i.get_instance_id()):
+				suivis[i.get_instance_id()] = [i.nom, weakref(i)]
+		for g: GestesTravail in a.familles_de(o):
+			suivis[g.get_instance_id()] = [(g.get_script() as GDScript).get_global_name(), weakref(g)]
+		a._faire_partir(o)
+		await _images(3)
+	jeu.free()
+	jeu = null
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var restes: Array = suivis.values().filter(func(x: Array) -> bool: return (x[1] as WeakRef).get_ref() != null).map(func(x: Array) -> String: return x[0])
+	return [restes.is_empty() and suivis.size() > 200, "%d points et gestes suivis, %d encore là%s" % [suivis.size(), restes.size(), "" if restes.is_empty() else " : " + ", ".join(restes.slice(0, 8))]]
 
 
 func _test_interruptions() -> Array:
@@ -107,5 +139,13 @@ func _defaut(e: Dictionary) -> String:
 		return "la construction n'était pas en cours"
 	for m: String in ERREURS:
 		if texte.contains(m):
-			return m
+			# les lignes fautives, et ce que le moteur en dit juste après (type des ressources oubliées, pile du script)
+			var l := texte.split("\n")
+			var dit: Array[String] = []
+			for i in l.size():
+				if ERREURS.any(func(x: String) -> bool: return l[i].contains(x)) or l[i].begins_with("ERROR") or l[i].contains("Leaked"):
+					for k in range(i, mini(i + 3, l.size())):
+						dit.append(l[k].strip_edges().left(220))
+			print("FERMETURE FAUTIVE %s\n  %s" % [e.nom, "\n  ".join(dit.slice(0, 40))])
+			return "%s (%s)" % [m, dit[0] if not dit.is_empty() else ""]
 	return ""
