@@ -536,7 +536,9 @@ func _appliquer_conduite(v: Voiture) -> void:
 	var m := etat()
 	var panne := str(m.panne)
 	var brk := 0.55 + float(m.plaq) / 30.0 if float(m.plaq) < 12.0 else 1.0
-	var k := "%s|%.2f" % [panne, brk]
+	var t := Tuning.de(jeu)
+	var moteur := t != null and panne == "" and not t.panne().is_empty()     # panne d'un moteur préparé (js/58)
+	var k := "%s|%.2f|%s" % [panne, brk, moteur]
 	if k != _degrade_cle:
 		_degrade_cle = k
 		var d := {}
@@ -544,6 +546,8 @@ func _appliquer_conduite(v: Voiture) -> void:
 			d = (Voiture.PANNES.get(panne, {"eng": 1.0, "vm": 0.0, "grip": 1.0}) as Dictionary).duplicate()
 			d.brk = brk
 			d.cle = panne if panne != "" else "plaquettes"
+		if moteur:
+			d = Tuning.FATIGUE.merged({"brk": brk, "cle": "preparation"})
 		v.regler_degrade(d)
 	_voyant.visible = panne != "" and jeu.mode == "volant" and not Interface.bloque_le_jeu()
 	if _voyant.visible:

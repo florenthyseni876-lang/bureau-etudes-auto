@@ -86,8 +86,20 @@ func pieces() -> Array:
 	return donnees("pieces").get("pieces", [])
 
 
+const TUNE := "tune:"          ## préfixe des pièces de personnalisation dans les stocks (js/59 register)
+
+
+## Pièces de personnalisation, telles que les stocks les voient : absentes des réparations.
+func pieces_tuning() -> Array:
+	return tuning().pieces.map(func(p: Dictionary) -> Dictionary: return piece(TUNE + str(p.id)))
+
+
 func piece(id: String) -> Dictionary:
-	if _pieces_par_id.is_empty():
+	if id.begins_with(TUNE) and not _pieces_par_id.has(id):
+		for p: Dictionary in tuning().pieces:
+			_pieces_par_id[TUNE + str(p.id)] = {"id": TUNE + str(p.id), "nom": p.nom, "zone": "capot", "ax": "", "comp": "preparation", "niv": int(p.niv), "prix": p.prix,
+				"mo": 30, "outil": "cles", "hid": false, "vie": 0, "tune": true}
+	if not _pieces_par_id.has("huile"):
 		for p: Dictionary in pieces():
 			_pieces_par_id[p.id] = p
 	return _pieces_par_id.get(id, {})

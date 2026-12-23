@@ -49,7 +49,7 @@ static func points_du_garage(a: Atelier, g: GarageAtelier, avec_comptoir: bool =
 			var n: int = (b[0] as Array).size()
 			return "Étagère de pièces (%d/%d en stock)%s" % [a.stock.total(z), a.stock.capacite(z), " · %d pièce(s) à prendre pour vos ordres" % n if n > 0 else ""], func() -> void:
 			PanneauxAtelier.etagere(a, z))
-		i_etagere.visible = func() -> bool: return a.zone_travail() == z
+		i_etagere.visible = func() -> bool: return a.zone_travail() == z or a.payeur(z) != ""
 		i_etagere.rayon = 0.7
 		inter.ajouter(i_etagere)
 	# ── établi : inventaire, outils, carnet, ferraille ──
