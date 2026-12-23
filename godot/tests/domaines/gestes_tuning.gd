@@ -15,6 +15,7 @@ func tests() -> Array:
 
 
 func _preparer(emploi := "prepa") -> ClientsTuning:
+	Outillage.de(jeu).pris.assign(Outillage.NOMS.keys())      # la servante a ses propres tests (outillage)
 	var t := Tuning.de(jeu)
 	t.hasard = false
 	t.clients.hasard = false

@@ -74,6 +74,22 @@ func pieces_fournies() -> Array:
 	return []
 
 
+## Rien n'a été touché depuis le début (l'état est celui d'un travail neuf) : on peut repasser aux boutons.
+func intact() -> bool:
+	var neuf: GestesTravail = (get_script() as GDScript).new()
+	neuf.ordre = ordre
+	var a := _etat_compare(ecrire())
+	var b := _etat_compare(neuf.ecrire())
+	neuf.free()
+	return a == b
+
+
+static func _etat_compare(d: Dictionary) -> String:
+	var c := d.duplicate(true)
+	c.erase("phase")
+	return JSON.stringify(c)
+
+
 func ecrire() -> Dictionary:
 	return {}
 
