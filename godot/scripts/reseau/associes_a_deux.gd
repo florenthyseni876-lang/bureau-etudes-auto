@@ -5,9 +5,10 @@ extends RefCounted
 ## L'argent de l'apport est chez l'invité, le garage chez l'hôte : l'achat se fait en trois temps, sûrs à toute coupure.
 ##   1. L'invité met son apport de côté DANS SA PARTIE (`engages`, écrit sur le disque), puis l'annonce avec un identifiant.
 ##   2. L'hôte achète, note l'identifiant et enregistre sa partie d'un seul bloc (`traites`) ; alors seulement il répond.
-##   3. Accepté : l'invité oublie l'apport, dépensé. Refusé : il le reprend.
-## Coupure entre deux temps : à la prochaine rencontre, l'invité redemande ; l'hôte répond la même chose, sans racheter. S'il n'avait
-## jamais reçu l'annonce, il refuse et l'invité reprend son argent.
+##   3. Refusé : l'invité reprend son apport. Accepté : il est dépensé, mais l'invité en garde la trace (`fait`).
+## À chaque rencontre, l'invité redemande pour tous ses apports : l'hôte répond la même chose, sans racheter. S'il ne connaît pas
+## l'apport (annonce perdue, partie reprise d'avant l'achat, nouvelle partie), il refuse et l'invité reprend son argent, une seule fois.
+## La trace s'efface quand le garage est revendu (`clos`) : chacun a eu sa part.
 
 const APPORT_MAX := 1e8
 
@@ -18,6 +19,7 @@ var _dit := ""
 var _t := 0.0
 var _numero := 0
 var _dernier := 0
+var _reponses: Array[String] = []   ## hôte : apports jugés, à répondre dès que la partie est sur le disque
 
 
 func commencer(s: PartieADeux) -> void:
@@ -25,7 +27,7 @@ func commencer(s: PartieADeux) -> void:
 	session = s
 	if not s.hote():
 		for e: Dictionary in s.paies.engages:
-			if e.hote == s.joueur_ami:
+			if _chez_lui(e):
 				_annoncer(e, true)
 
 
@@ -36,6 +38,7 @@ func finir() -> void:
 	_dit = ""
 	_numero = 0
 	_dernier = 0
+	_reponses.clear()
 
 
 func _immo() -> Immobilier:
@@ -103,7 +106,7 @@ func message(m: Dictionary) -> void:
 # ═══════════ Invité : engager son apport ═══════════
 
 func _engager() -> void:
-	var e := {"id": PaiesADeux.identifiant(), "x": _offre.moi, "autre": _offre.lui, "garage": _offre.garage, "hote": session.joueur_ami}
+	var e := {"id": PaiesADeux.identifiant(), "x": _offre.moi, "autre": _offre.lui, "garage": _offre.garage, "hote": session.joueur_ami, "poste": session.poste_ami, "fait": false}
 	_offre = {}
 	if e.x > Partie.argent:
 		Interface.notifier("Vous n'avez plus cette somme.", "attention")
@@ -119,19 +122,30 @@ func _engager() -> void:
 	_annoncer(e, false)
 
 
+## Apport versé à l'hôte présent : même partie, ou même jeu après une nouvelle partie.
+func _chez_lui(e: Dictionary) -> bool:
+	return e.hote == session.joueur_ami or (session.poste_ami != "" and e.get("poste", "") == session.poste_ami)
+
+
 func _annoncer(e: Dictionary, renvoi: bool) -> void:
 	session.envoyer("apport", {"id": e.id, "x": e.x, "autre": e.autre, "garage": e.garage, "renvoi": renvoi})
 
 
 func _apport_fait(m: Dictionary) -> void:
 	for e: Dictionary in session.paies.engages.duplicate():
-		if e.id == m.id:
-			session.paies.engages.erase(e)
+		if e.id == m.id and _chez_lui(e):
+			var fait: bool = e.get("fait", false)
+			if m.r != "" or m.clos:
+				session.paies.engages.erase(e)
+			elif fait:
+				return                          # toujours associés : rien n'a changé
+			e.fait = true
 			if m.r != "":
 				Partie.argent += e.x
 				Partie.argent_change.emit(Partie.argent)
-				Interface.notifier("%s Votre apport de %s vous est rendu." % [m.r, Partie.euros(e.x)], "attention")
-			else:
+				var raison := "%s a repris sa partie avant l'achat de %s." % [session.ami, Immobilier.bien(e.garage).get("nom", "votre garage")] if fait else str(m.r)
+				Interface.notifier("%s Votre apport de %s vous est rendu." % [raison, Partie.euros(e.x)], "attention")
+			elif not fait:
 				Interface.notifier("%s est acheté à deux : %s d'apport. Voir « Jouer à deux »." % [Immobilier.bien(e.garage).get("nom", "Le garage"), Partie.euros(e.x)], "bien")
 			session.atelier._ecrire_notre_partie()
 
@@ -153,14 +167,28 @@ func _recevoir_apport(m: Dictionary) -> void:
 				return                          # séparés pendant l'achat : l'invité redemandera
 			_offre = {}
 		traites[m.id] = r
-		while traites.size() > PaiesADeux.MEMOIRE:
-			traites.erase(traites.keys()[0])
+		if traites.size() > PaiesADeux.MEMOIRE:      # on oublie d'abord un refus : un achat oublié serait remboursé à tort
+			var refus := traites.keys().filter(func(id: String) -> bool: return traites[id] != "")
+			traites.erase(refus[0] if not refus.is_empty() else traites.keys()[0])
 		if r != "" and not m.renvoi:
 			Interface.notifier(r, "attention")
-	# un « oui » n'est dit que si la partie qui contient le garage est sur le disque ; sinon l'invité redemandera
-	if traites[m.id] == "" and not Sauvegarde.sauvegarder():
+	_reponses.append(m.id + "|" + m.garage)
+
+
+## La réponse n'est dite qu'une fois la partie sur le disque : ni un garage ni un refus ne peuvent être défaits en relançant le jeu.
+## Sinon l'invité redemandera à la prochaine rencontre.
+func _repondre() -> void:
+	if _reponses.is_empty() or Sauvegarde.retenue:
 		return
-	session.envoyer("apport_fait", {"id": m.id, "r": str(traites[m.id]).left(300)})
+	var l := _reponses.duplicate()
+	_reponses.clear()
+	if not Sauvegarde.sauvegarder():
+		return
+	var communs := _communes().map(func(s: Dictionary) -> String: return s.zid)
+	for t: String in l:
+		var r: Variant = session.paies.traites.get(t.get_slice("|", 0))
+		if r != null:
+			session.envoyer("apport_fait", {"id": t.get_slice("|", 0), "r": str(r).left(300), "clos": r == "" and not t.get_slice("|", 1) in communs})
 
 
 # ═══════════ Décider à deux ═══════════
@@ -174,6 +202,7 @@ func _communes() -> Array:
 func avancer(delta: float) -> void:
 	if session == null or not session.hote():
 		return
+	_repondre()
 	_t -= delta
 	if _t > 0.0:
 		return
@@ -214,4 +243,7 @@ func _lire_societes(l: Array) -> void:
 	for s: Variant in l:
 		if lisible(s):
 			societes[s.zid] = s
+	for e: Dictionary in session.paies.engages:      # un garage commun a disparu (revendu, partie rechargée) : l'hôte dira pourquoi
+		if e.get("fait", false) and _chez_lui(e) and not societes.has(e.garage):
+			_annoncer(e, true)
 	session.change.emit()

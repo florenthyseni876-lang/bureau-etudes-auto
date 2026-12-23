@@ -38,7 +38,8 @@ static func _remplir(p: Panneau, s: PartieADeux) -> void:
 				var g: Dictionary = s.associes.societes[z]
 				p.carte(c, g.nom, "Votre part : %s %% · solde du compte %s%s" % [_pct(g.pct), Partie.euros(g.compte), "\n[ Une proposition attend une réponse ]" if not g.prop.is_empty() else ""], [], [["Compte du garage", func() -> void: garage(s, z)]], Interface.COULEUR_ACCENT)
 			for e: Dictionary in s.paies.engages:
-				p.texte(c, "Apport de %s mis de côté : réponse attendue." % Partie.euros(e.x))
+				if not e.get("fait", false):
+					p.texte(c, "Apport de %s mis de côté : réponse attendue." % Partie.euros(e.x))
 			p.texte(c, "Les clients et le stock sont ceux du garage de l'hôte ; chacun touche la paie des voitures qu'il rend et garde son expérience. " + ("" if s.hote() else "Votre propre partie est à l'abri : vous la retrouverez en partant. ")
 				+ "Le menu et les fenêtres n'arrêtent plus le temps.")
 	(func() -> void:

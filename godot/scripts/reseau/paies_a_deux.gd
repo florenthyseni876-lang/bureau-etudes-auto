@@ -14,7 +14,7 @@ const PART_CHEZ_PATRON := "meca"    ## hôte patron : l'invité est payé comme 
 var moi := ""                       ## identifiant de cette partie, tiré au hasard : l'hôte y rattache ce qu'il doit
 var dues := {}
 var recues: Array = []
-var engages: Array = []             ## invité : apports mis de côté en attendant l'hôte (AssociesADeux) [{id, x, autre, garage, hote}]
+var engages: Array = []             ## invité : apports versés à un hôte (AssociesADeux) [{id, x, autre, garage, hote, poste, fait}] ; fait : garage acheté
 var traites := {}                   ## hôte : apports déjà jugés, identifiant → "" (acheté) ou raison du refus
 
 
