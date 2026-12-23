@@ -68,6 +68,9 @@ var _ordre := ""
 
 
 func _rejoindre() -> void:
+	Interface.fermer_tout()
+	if _s().a_deux():
+		return                          # plusieurs vues à la suite : on y est déjà
 	RenderingServer.render_loop_enabled = false      # rien à dessiner pendant la mise en place (rendu logiciel : 1 s par image)
 	_hote = Partenaire.new()
 	add_child(_hote)
@@ -80,9 +83,10 @@ func _rejoindre() -> void:
 	var fin := Time.get_ticks_msec() + 20000
 	while Time.get_ticks_msec() < fin and jeu.atelier.ordres.size() < 2:
 		await _attendre(1)
-	await _attendre(60)
+	await _attendre(120)
+	_s().set_process(false)         # figé : une image logicielle peut durer plus que le délai de coupure
 	RenderingServer.render_loop_enabled = true
-	await _attendre(3)
+	await _attendre(2)
 
 
 func _plan_invite() -> void:
@@ -116,6 +120,7 @@ func _plan_invite_uni() -> void:
 func _plan_invite_perdu() -> void:
 	await _rejoindre()
 	RenderingServer.render_loop_enabled = false
+	_s().set_process(true)
 	await _hote.dire("quitter_a_deux")
 	await _attendre(60)
 	RenderingServer.render_loop_enabled = true
