@@ -763,9 +763,9 @@ func _lire_garage(m: Dictionary) -> void:
 		_rejoindre_le_garage()
 
 
-## Arrivée : dans la cour du garage de l'hôte, sauf si l'on y est déjà.
+## Arrivée : dans la cour du garage où l'hôte travaille, sauf si l'on y est déjà.
 func _rejoindre_le_garage() -> void:
-	var g: GarageAtelier = a.garages[_zone]
+	var g: GarageAtelier = a.garages[Tuning.EMPLOIS.get(str(_emploi.get("id", "")), _zone)]      # préparateur, carrossier : là où il travaille
 	var c := Vector3(g.cour.get_center().x, 0.0, g.cour.get_center().y)
 	if jeu.pieton.position.distance_to(c) > 40.0:
 		var d := g.comptoir.global_position - c
