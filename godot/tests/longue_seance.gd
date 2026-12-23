@@ -17,6 +17,7 @@ var compte := {"rendues": 0, "tuning": 0, "ecrans": 0, "km": 0.0}
 var action := ""                     ## ce que fait la séance, pour savoir d'où vient une image longue
 var pires := {}                     ## action → [pire image (ms), nombre d'images de plus de 50 ms]
 var _avant := 0
+var _evenements: Array[String] = []
 
 
 func _ready() -> void:
@@ -50,6 +51,9 @@ func _process(_delta: float) -> void:
 			var p: Array = pires.get_or_add(action, [0.0, 0])
 			p[0] = maxf(p[0], ms)
 			p[1] += 1
+			if ms > 100.0 and (action in ["au garage", "rouler en ville"] or "--details" in OS.get_cmdline_user_args()):
+				print("  image de %.0f ms · %s · jour %d %s · juste avant : %s" % [ms, action, Partie.jour, Partie.heure_texte(), ", ".join(_evenements)])
+	_evenements.clear()
 	_avant = t
 
 
@@ -67,6 +71,7 @@ func _derouler() -> void:
 	await _images(5)
 	jeu.reprendre_sauvegarde = true          # l'enregistrement automatique travaille comme dans le vrai jeu
 	car = jeu.get_meta("carriere")
+	Partie.evenement.connect(func(nom: String, _d: Dictionary) -> void: _evenements.append(nom))
 	for k: String in ReglesAtelier.competences() + ["preparation"]:
 		jeu.atelier.xp[k] = 2000.0
 	jeu.atelier.reputation = 60.0
@@ -234,7 +239,8 @@ func _comparer(a: Variant, b: Variant, chemin: String, l: Array[String]) -> void
 				_comparer(a[k], b[k], "%s/%s" % [chemin, k], l)
 		for k: Variant in b:
 			if not a.has(k):
-				l.append("%s/%s apparu (%s)" % [chemin, k, str(b[k]).left(60)])
+				if not (b[k] is float and b[k] == 0.0):       # compteur jamais servi, écrit à zéro
+					l.append("%s/%s apparu (%s)" % [chemin, k, str(b[k]).left(60)])
 	elif a is Array and b is Array:
 		if a.size() != b.size():
 			l.append("%s : %d éléments, puis %d" % [chemin, a.size(), b.size()])
@@ -279,8 +285,8 @@ func _relever(nom: String) -> void:
 		"points": jeu.interactions.liste.size(), "voitures": jeu.voitures.size(), "partie": FileAccess.get_file_as_bytes(F).size() / 1024.0}
 	temps.clear()
 	releves.append(r)
-	print("%-13s objets %6d · nœuds %5d (orphelins %d) · ressources %5d · %6.1f Mo · image %.2f ms, p99 %.1f, pire %.0f · points %d · voitures %d · partie %.0f Ko" % [
-		r.nom, r.objets, r.noeuds, r.orphelins, r.ressources, r.memoire, r.image, r.p99, r.pire, r.points, r.voitures, r.partie])
+	print("%-13s objets %6d · nœuds %5d (orphelins %d) · ressources %5d · %6.1f Mo · image %.2f ms, p99 %.1f, pire %.0f · points %d · voitures %d · partie %.0f Ko · corps gardés %d" % [
+		r.nom, r.objets, r.noeuds, r.orphelins, r.ressources, r.memoire, r.image, r.p99, r.pire, r.points, r.voitures, r.partie, CorpsPersonnage._maillages.size()])
 
 
 ## Croissance entre le premier tiers et le dernier (moyennes) : le jeu ne doit ni grossir ni ralentir.
