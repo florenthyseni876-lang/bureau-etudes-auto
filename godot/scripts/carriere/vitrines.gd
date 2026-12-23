@@ -126,12 +126,14 @@ func _poser_vendeur(cm: Concession, id: String) -> void:
 	var v: Dictionary = Concessions.conc(id).vendeur
 	var p := Personnage.new()
 	p.name = "Vendeur"
-	p.construire(Color(0.18, 0.22, 0.32) if not v.fem else Color(0.45, 0.16, 0.24), Color(0.12, 0.13, 0.17), Color(0.85, 0.66, 0.52), Color(0.35, 0.22, 0.12) if v.fem else Color(0.18, 0.13, 0.1))
+	var ap := ApparencePersonnage.de("vendeur|" + str(v.nom), v.fem)
+	ap.habit = "veste"
+	p.habiller(ap)
 	cm.add_child(p)
 	p.global_position = cm.vendeur
 	p.regard = cm.vendeur - cm.global_transform.basis.z * 8.0
-	for g: GeometryInstance3D in p.find_children("*", "GeometryInstance3D", true, false):
-		g.visibility_range_end = 70.0
+	for g: GeometryInstance3D in p.find_children("*", "GeometryInstance3D", true, false):      # le corps détaillé garde sa distance
+		g.visibility_range_end = minf(g.visibility_range_end, 70.0) if g.visibility_range_end > 0.0 else 70.0
 	_vendeurs[id] = {"perso": p, "vu": false}
 	var i := _interactif("concession:%s:vendeur" % id, _point(cm, cm.vendeur + Vector3(0, 1.3, 0)), func() -> String:
 		return "Parler à %s (%s)" % [v.nom, "vendeuse" if v.fem else "vendeur"], func() -> void: PanneauxConcession.ouvrir(carriere, id))

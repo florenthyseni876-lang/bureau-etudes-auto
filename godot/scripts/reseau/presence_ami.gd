@@ -26,7 +26,9 @@ func _ready() -> void:
 	name = "PresenceAmi"
 	add_to_group("dessins_carte")
 	silhouette = Personnage.new()
-	silhouette.construire(Color(0.85, 0.63, 0.19), Color(0.16, 0.23, 0.35), Color(0.85, 0.66, 0.52), Color(0.16, 0.16, 0.18), true)
+	var ap := ApparencePersonnage.de("ami|" + nom_ami)
+	ap.work = 0xb98a2c           # ocre : on le distingue des salariés
+	silhouette.habiller(ap, "travail")
 	silhouette.allure = 0.0
 	silhouette.visible = false
 	add_child(silhouette)

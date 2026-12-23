@@ -745,7 +745,7 @@ func _client_descend(o: Dictionary) -> void:
 	var v: Voiture = s.voiture
 	var cl := Personnage.new()
 	cl.name = "Client_" + str(o.id)
-	cl.construire(Color(0.2 + _rng.randf() * 0.5, 0.25 + _rng.randf() * 0.3, 0.35 + _rng.randf() * 0.4), Color(0.15, 0.17, 0.22))
+	cl.habiller(ApparencePersonnage.de_client(str(o.client), str(o.get("plaque", ""))))
 	add_child(cl)
 	s.client = cl
 	cl.global_position = v.global_position + v.global_transform.basis.x * 1.3
@@ -1832,7 +1832,7 @@ func _restaurer(o: Dictionary, sc: Dictionary, gestes: Dictionary) -> void:
 		return   # au noir : pas de client dans la cour
 	var cl := Personnage.new()
 	cl.name = "Client_" + str(o.id)
-	cl.construire(Color(0.35, 0.4, 0.55), Color(0.15, 0.17, 0.22))
+	cl.habiller(ApparencePersonnage.de_client(str(o.client), str(o.get("plaque", ""))))      # le même qu'avant la sauvegarde
 	add_child(cl)
 	cl.global_position = g.place_client if o.etat == "accueil" else g.attente_client
 	cl.regard = g.comptoir.global_position

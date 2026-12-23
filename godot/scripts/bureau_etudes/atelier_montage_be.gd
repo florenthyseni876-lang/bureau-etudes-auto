@@ -56,7 +56,9 @@ func _init(p_moteur: MoteurBE, nom_marque: String) -> void:
 	_moteur()
 	_ranger()
 	_ingenieur = Personnage.new()
-	_ingenieur.construire(Color(0.12, 0.31, 0.55), Color(0.09, 0.24, 0.43), Color(0.88, 0.69, 0.54), JAUNE, true)
+	var ap := ApparencePersonnage.de("ingenieur", false)
+	ap.merge({"work": 0x1f4f8c, "skin": 0xe0b08a, "coiffe": "casquette", "casque": JAUNE.to_rgba32() >> 8}, true)
+	_ingenieur.habiller(ap, "travail")
 	_ingenieur.position = Vector3(0, 0, 0.95)
 	_ingenieur.allure = 0.0
 	_vp.add_child(_ingenieur)
@@ -785,9 +787,7 @@ func _deplacer(dt: float) -> void:
 		vers = -_ingenieur.position
 	_ingenieur.rotation.y = lerp_angle(_ingenieur.rotation.y, atan2(vers.x, vers.z), minf(1.0, dt * 9.0))
 	_ingenieur.pose = "clavier" if _porte >= 0 or (_phase >= 3 and not regles.fini()) else "idle"
-	if _porte >= 0:
-		for b: Node3D in _ingenieur._bras:
-			b.rotation.x = -1.1
+	_ingenieur.bras_tendus = _porte >= 0
 
 
 func _joueur(dt: float, marche: Vector2) -> void:

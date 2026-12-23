@@ -70,7 +70,8 @@ func _test_vendeur() -> Array:
 	var devant := -cm.global_transform.basis.z
 	jeu.pieton.placer(cm.vendeur + devant * 12.0, 0.0)
 	await _images(60)
-	var salue: bool = x.perso.pose == "salue" and x.perso._bras[1].rotation.x < -2.0 and x.perso._bras[0].rotation.x > -0.5
+	var salue: bool = x.perso.fait_signe()
+	var face: bool = (x.perso as Node3D).global_transform.basis.z.normalized().dot(devant) > 0.95      # la concession est tournée : il nous regarde quand même
 	jeu.pieton.placer(cm.vendeur + devant * 5.0, 0.0)
 	await _images(40)
 	var accueil: bool = Interface.notifications_visibles().any(func(t: String) -> bool: return "bienvenue chez" in t)
@@ -80,7 +81,7 @@ func _test_vendeur() -> Array:
 	await _images(2)
 	var ouvert := _panneau() != null and _panneau().boutons().any(func(b: Button) -> bool: return b.text == "Essai")
 	Interface.fermer_tout()
-	return [salue and accueil and vise == "concession:concess_rd:vendeur" and ouvert, "salue de loin %s ; accueil %s ; visé : %s ; panneau ouvert %s" % [salue, accueil, vise, ouvert]]
+	return [salue and face and accueil and vise == "concession:concess_rd:vendeur" and ouvert, "salue de loin %s ; tourné vers nous %s ; accueil %s ; visé : %s ; panneau ouvert %s" % [salue, face, accueil, vise, ouvert]]
 
 
 func _test_viser() -> Array:

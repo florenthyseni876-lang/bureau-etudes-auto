@@ -274,7 +274,7 @@ func _batir() -> void:
 		var b := Outils3D.boite(tri, Vector3(0.5, 0.055, 0.02), Vector3(sin(k * TAU / 3.0) * 0.145, 0.2 - cos(k * TAU / 3.0) * 0.145, 0), rouge)
 		b.rotation.z = k * TAU / 3.0
 	_conducteur = Personnage.new()
-	_conducteur.construire(Color(0.23, 0.29, 0.39), Color(0.16, 0.16, 0.19))
+	_conducteur.habiller(ApparencePersonnage.de("panne|%.0f|%.0f" % [pos.x, pos.z]))
 	add_child(_conducteur)
 	_conducteur.global_position = pos + droite * 2.4 + avant * (c.L * 0.12)
 	_conducteur.regard = pos - droite * 6.0
