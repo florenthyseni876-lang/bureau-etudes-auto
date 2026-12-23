@@ -53,6 +53,14 @@ module.exports = async function nouveautes(page, env) {
   const fini = await page.evaluate(() => isFinite(G.cash) && isFinite(G.rep) && isFinite(G.mk ? G.mk.aw ?? 0 : 0));
   verifier(fini, 'trésorerie, réputation ou notoriété non finie');
   verifier(await page.evaluate(() => G.y >= 1959), 'le temps n\'avance plus');
+  // la partie enregistrée est bien la partie en cours, rivaux compris (une référence circulaire empêchait tout enregistrement)
+  const relue = await page.evaluate(() => {
+    saveGame();
+    const g = loadGame();
+    const etat = x => x && [x.y, x.q, x.cash, x.models.length, x.riv && x.riv.list.length, x.comp && x.comp.pal.length].join(' ');
+    return { attendu: etat(G), lu: etat(g) };
+  });
+  verifier(relue.lu === relue.attendu, `partie mal enregistrée : lu « ${relue.lu} », attendu « ${relue.attendu} »`);
   const r = await page.evaluate(() => ({ y: G.y, riv: G.riv ? Object.keys(G.riv).length : 0, pal: G.comp.pal.length }));
   return `course jouée, ${decisions} décision(s), ${r.pal} résultat(s) au palmarès, jusqu'en ${r.y}`;
 };

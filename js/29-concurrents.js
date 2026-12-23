@@ -102,11 +102,13 @@ function rivInit(){
   return R;
 }
 const rivAlive=()=>rivInit().list.filter(r=>r.alive);
+// lien modèle → marque, non énumérable : enregistré, il rendrait la partie circulaire et JSON.stringify échouerait
+const rivLien=(m,r)=>Object.defineProperty(m,'rv',{value:r,writable:true,configurable:true,enumerable:false});
 // modèles rivaux en vente, avec leur coefficient de réputation et d'âge (utilisés par demand)
 function rivList(y){
   if(!G) return [];
   const out=[];
-  for(const r of rivAlive()){const rf=.7+.6*r.rep/100;for(const m of r.models){m.mult=rf*ageF(m);m.rv=r;out.push(m);}}
+  for(const r of rivAlive()){const rf=.7+.6*r.rep/100;for(const m of r.models){m.mult=rf*ageF(m);rivLien(m,r);out.push(m);}}
   return out;
 }
 function rivFix(r,y){

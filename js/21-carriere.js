@@ -232,7 +232,7 @@ function newGame(o){
   news(`Fondation de ${G.co}`,`${st.n} · ${st.d} Première étape : concevez votre première voiture depuis le quartier général.`,'good');
   saveGame();
 }
-function saveGame(){if(!G) return;try{G.design=Object.assign({},S);localStorage.setItem('bea.career.v1',JSON.stringify(G));}catch(e){}}
+function saveGame(){if(!G) return;try{G.design=Object.assign({},S);localStorage.setItem('bea.career.v1',JSON.stringify(G));}catch(e){console.error('Partie non enregistrée :',e);}}
 function loadGame(){try{const raw=localStorage.getItem('bea.career.v1');if(!raw) return null;const g=JSON.parse(raw);if(!g||g.v!==1) return null;if(!g.resL){g.resL=g.res?[g.res]:[];}delete g.res;g.lab=g.lab||0;return g;}catch(e){return null;}}
 
 function launchModel(name,price){
