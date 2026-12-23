@@ -422,7 +422,7 @@ func _maj_fiche(delta: float) -> void:
 
 
 func _axe(a: JoyAxis) -> float:
-	var x := Input.get_joy_axis(0, a)
+	var x := Reglages.axe(a)
 	return 0.0 if absf(x) < 0.18 else x
 
 

@@ -70,7 +70,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 
 func _process(delta: float) -> void:
 	# stick droit de la manette : regarder autour
-	var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+	var stick := Vector2(Reglages.axe(JOY_AXIS_RIGHT_X), Reglages.axe(JOY_AXIS_RIGHT_Y))
 	if stick.length() > 0.2 and mode != "pieton":
 		_orbite.x -= stick.x * delta * 2.4
 		_orbite.y = clampf(_orbite.y - stick.y * delta * 1.6, -0.5, 0.6)

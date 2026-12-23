@@ -174,6 +174,9 @@ static func _apport(s: PartieADeux, id: String, titre: String, texte: String, ou
 		var bt := p._bouton(part[0], func() -> void: somme.text = str(int(x)))
 		bt.disabled = x > Partie.argent or x > reste
 		g.add_child(bt)
+	for pas: int in [-1000, 1000]:      # à la manette, sans clavier
+		g.add_child(p._bouton("%s 1 000 €" % ("−" if pas < 0 else "+"), func() -> void:
+			somme.text = str(int(clampf(float(int(somme.text) + pas), 1.0, maxf(1.0, minf(floorf(Partie.argent), reste)))))))
 	var aller := func() -> void:
 		var r := "Écrivez une somme en euros." if not somme.text.strip_edges().is_valid_int() else str(faire.call(float(int(somme.text))))
 		if r != "":
