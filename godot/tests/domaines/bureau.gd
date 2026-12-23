@@ -6,6 +6,7 @@ func tests() -> Array:
 	return [
 		["Modèle moteur : moteurs connus et conceptions au hasard = web", _test_moteurs],
 		["Modèle véhicule : masses, aérodynamique, départ arrêté, vitesse, freins, tenue, consommation, coûts, contrôles = web", _test_vehicules],
+		["Fiche chiffrée de chaque étape, étagement et tableaux = web ; lecture des courbes à la souris et aux flèches", _test_fiches],
 		["Entreprise : 7 parties complètes, trimestre par trimestre (marché, presse, rivaux, marketing, courses) = web", _test_entreprise],
 		["Banc d'essai : températures, huile, pannes, accélération à fond et casse de 40 moteurs = web", _test_banc],
 		["Marque jouée dans le jeu : fondation dans l'usine, conception en sept étapes, lancement, ventes, course, sauvegarde", _test_marque],
@@ -110,6 +111,67 @@ func _test_vehicules() -> Array:
 				ecarts.append("%s · %s" % [x.nom, e.left(260)])
 				break
 	return [ecarts.is_empty(), "%d voitures, %.0f ms par voiture ; %d écart(s) : %s" % [(ref.cas as Array).size(), calcul / 1000.0 / (ref.cas as Array).size(), ecarts.size(), " | ".join(ecarts.slice(0, 6)) if not ecarts.is_empty() else "aucun"]]
+
+
+func _test_fiches() -> Array:
+	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/bureau_fiches_references.json"))
+	var ecarts: Array[String] = []
+	var n := 0
+	var net := func(l: Array) -> Array: return l.map(func(x: Array) -> Array: return x.map(func(t: Variant) -> String: return str(t).replace("\u00a0", " ").replace("−", "-")))
+	for x: Dictionary in ref.cas:
+		var s := OutilsBE.conception(x.S)
+		var E := MoteurBE.new(s)
+		var C := VehiculeBE.new(s, E)
+		for id: String in x.etapes:
+			var w: Dictionary = x.etapes[id]
+			var l := {"faits": FichesEtapeBE.faits(id, E, C), "notes": FichesEtapeBE.notes(id, E, C).map(func(q: Array) -> Array: return [q[0], OutilsBE.nombre(q[1])]),
+				"table": FichesEtapeBE.valeurs_moteur(E) if id == "moteur" else (FichesEtapeBE.rapports(C) if id == "transmission" else [])}
+			for k: String in l:
+				var moi: Array = net.call(l[k])
+				var web: Array = net.call(w[k])
+				n += web.size()
+				if moi != web:
+					for i in maxi(moi.size(), web.size()):
+						if i >= moi.size() or i >= web.size() or moi[i] != web[i]:
+							ecarts.append("%s · %s : %s / %s" % [x.nom, id, moi[i] if i < moi.size() else "—", web[i] if i < web.size() else "—"])
+							break
+			if w.has("equilibre") and w.equilibre != FichesEtapeBE.equilibre(C):
+				ecarts.append("%s : équilibre" % x.nom)
+			if w.has("trace"):
+				var e := _different(FichesEtapeBE.dents(C), w.trace, "étagement")
+				if e != "":
+					ecarts.append("%s · %s" % [x.nom, e.left(160)])
+	# à l'écran : la fiche remplace le dessin et suit un réglage ; le curseur lit la courbe
+	var ec := EcranConception.ouvrir_libre(jeu.get_meta("carriere"), true)
+	await _images(3)
+	ec.choisir_onglet(2)
+	await _images(3)
+	var g := ec._etagement
+	g.grab_focus()
+	for i in 3:
+		await _touche_ui("ui_right")
+	var lu := g.texte_lu()
+	ec._chiffres.button_pressed = true
+	ec._chiffres.pressed.emit()
+	await _images(2)
+	var lire_ := func() -> String: return " | ".join(ec._fiche.find_children("*", "Label", true, false).map(func(t: Label) -> String: return t.text))
+	var avant: String = lire_.call()
+	ec._change("final", float(ec.e.S.final) + 0.8)
+	await _images(20)
+	var apres: String = lire_.call()
+	if not "Croisière à 130" in avant or avant == apres or g.is_visible_in_tree() or not "tr/min" in lu or not "km/h" in lu:
+		ecarts.append("écran : %s … lu « %s »" % [avant.left(80), lu])
+	Interface.fermer_tout()
+	return [ecarts.is_empty(), "%d voitures, %d valeurs affichées comme sur le web ; curseur : « %s » ; %d écart(s) : %s" % [(ref.cas as Array).size(), n, lu, ecarts.size(), " | ".join(ecarts.slice(0, 5)) if not ecarts.is_empty() else "aucun"]]
+
+
+func _touche_ui(action: String) -> void:
+	for appui: bool in [true, false]:
+		var ev := InputEventAction.new()
+		ev.action = action
+		ev.pressed = appui
+		get_viewport().push_input(ev, true)
+		await _images(1)
 
 
 func _lancer(e: EntrepriseBE, nom: String) -> String:

@@ -15,6 +15,10 @@ var _courbes: GrapheBE
 var _vue3d: Vue3dBE
 var _vue_moteur: VueMoteurBE
 var _attente3d := -1.0             ## le moteur en 3D est refait quand les réglages se posent
+var _etagement: GrapheBE
+var _dessins: VBoxContainer        ## à droite : le dessin de l'étape, ou sa fiche chiffrée
+var _fiche: ScrollContainer
+var _chiffres: Button
 var _cles: Label
 var _avis: Label
 var _precedent: Button
@@ -73,8 +77,15 @@ func _cote() -> void:
 	d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	d.add_theme_constant_override("separation", 8)
 	h.add_child(d)
+	var colonne := d
+	d = VBoxContainer.new()
+	d.add_theme_constant_override("separation", 8)
+	d.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	d.size_flags_stretch_ratio = 3.0
+	colonne.add_child(d)
+	_dessins = d
 	_voiture = DessinVoitureBE.new()
-	_voiture.custom_minimum_size = Vector2(380, 190)
+	_voiture.custom_minimum_size = Vector2(380, 130)
 	d.add_child(_voiture)
 	_vue3d = Vue3dBE.new()
 	_vue3d.custom_minimum_size = Vector2(380, 240)
@@ -84,6 +95,18 @@ func _cote() -> void:
 	d.add_child(_vue_moteur)
 	_courbes = GrapheBE.courbes([], "tr/min", 118.0)
 	d.add_child(_courbes)
+	_etagement = GrapheBE.courbes([], "km/h", 120.0)
+	_etagement.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_etagement.lecture = func(v: float) -> String: return FichesEtapeBE.lire_etagement(e.vehicule, v)
+	d.add_child(_etagement)
+	d = colonne
+	_fiche = ScrollContainer.new()
+	_fiche.name = "Fiche"
+	_fiche.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_fiche.size_flags_stretch_ratio = 6.0
+	_fiche.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_fiche.visible = false
+	d.add_child(_fiche)
 	_cles = Label.new()
 	_cles.add_theme_font_size_override("font_size", 16)
 	d.add_child(_cles)
@@ -93,6 +116,9 @@ func _cote() -> void:
 	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	d.add_child(s)
 	_avis = note(s, "")
+	_chiffres = bouton_pied("Chiffres", func() -> void: _etat())
+	_chiffres.toggle_mode = true
+	_chiffres.tooltip_text = "Fiche chiffrée de l'étape à la place du dessin : cotes, masses, notes, tableau des valeurs. À la manette, le stick droit la fait défiler tant que ce bouton est choisi."
 	_precedent = bouton_pied("← Précédent", func() -> void: choisir_onglet(onglet_courant() - 1))
 	_suivant = bouton_pied("Valider", _valider, true)
 	_precedent.visible = not e.libre
@@ -245,6 +271,15 @@ func _etat() -> void:
 	if _vue3d.visible:
 		_vue3d.montrer(e.S)
 	_voiture.montrer(e.S, E, C)
+	_etagement.visible = id == "transmission"
+	if _etagement.visible:
+		montrer_etagement(_etagement, C)
+	_chiffres.visible = not id in ["essais", "vente"]
+	_fiche.visible = _chiffres.visible and _chiffres.button_pressed
+	_dessins.visible = not _fiche.visible
+	_cles.visible = not _fiche.visible
+	if _fiche.visible:
+		_remplir_fiche(id, E, C)
 	if id == "moteur":
 		_courbes.montrer_courbes([{"nom": "Couple", "unite": "Nm", "couleur": Color(0.45, 0.78, 1.0), "points": E.courbe.map(func(x: Dictionary) -> Array: return [x.rpm, maxf(0.0, x.tq)])},
 			{"nom": "Puissance", "unite": "ch", "couleur": Color(1.0, 0.62, 0.25), "points": E.courbe.map(func(x: Dictionary) -> Array: return [x.rpm, maxf(0.0, x.pw)])}], "tr/min")
@@ -277,6 +312,54 @@ func _etat() -> void:
 		return
 	_suivant.disabled = not bl.is_empty()
 	_suivant.text = "Valider quand même →" if not at.is_empty() and bl.is_empty() and _accepte != id else "Valider : %s →" % str(OutilsBE.table("STEPS")[i][1]).to_lower()
+
+
+## Étagement (js/16 gearData) : chaque rapport en trait fin, l'accélération à fond en trait épais.
+static func montrer_etagement(g: GrapheBE, C: VehiculeBE) -> void:
+	var l := [{"nom": "Régime", "unite": "tr/min", "couleur": Color(0.45, 0.78, 1.0), "points": FichesEtapeBE.dents(C)}]
+	for k in C.gears.size():
+		l.append({"fond": true, "nom": "" if C.cvt else str(k + 1), "couleur": Color.WHITE, "points": [[0.0, 0.0], [C.vitesse(C.E.limiter, k), C.E.limiter]]})
+	g.montrer_courbes(l, "km/h")
+
+
+## Stick droit : la fiche quand « Chiffres » a le focus, sinon les réglages.
+func defiler(pixels: float) -> void:
+	if _fiche.visible and _chiffres.has_focus():
+		_fiche.scroll_vertical += roundi(pixels)
+	else:
+		super(pixels)
+
+
+func _remplir_fiche(id: String, E: MoteurBE, C: VehiculeBE) -> void:
+	var y := _fiche.scroll_vertical
+	for x: Node in _fiche.get_children():
+		_fiche.remove_child(x)
+		x.queue_free()
+	var o := VBoxContainer.new()
+	o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	o.add_theme_constant_override("separation", 4)
+	var m := MarginContainer.new()
+	m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	m.add_theme_constant_override("margin_right", 14)
+	m.add_child(o)
+	_fiche.add_child(m)
+	for x: Array in FichesEtapeBE.faits(id, E, C):
+		ligne(o, x[0], (str(x[1]) + " " + str(x[2])).strip_edges())
+	if id == "trains":
+		ligne(o, "Équilibre en virage", FichesEtapeBE.equilibre(C))
+	for x: Array in FichesEtapeBE.notes(id, E, C):
+		ligne(o, x[0], n(x[1]) + " / 100")
+		jauge(o, float(x[1]) / 100.0, VERT if float(x[1]) >= 60.0 else (ORANGE if float(x[1]) >= 35.0 else ROUGE))
+	if id == "transmission":
+		titre_section(o, "Rapports")
+		note(o, "Vitesses en km/h : à 1\u00a0000 tr/min, puis au rupteur.")
+		tableau(o, ["Rapport", "Démult.", "Pont", "À 1\u00a0000", "Rupteur"], FichesEtapeBE.rapports(C))
+	elif id == "moteur":
+		titre_section(o, "Tableau des valeurs")
+		tableau(o, ["Régime (tr/min)", "Couple (Nm)", "Puissance (ch)"], FichesEtapeBE.valeurs_moteur(E))
+	if not e.libre and id in ["moteur", "habitacle"]:
+		note(o, "Prix en euros d'aujourd'hui.")
+	_fiche.set_deferred("scroll_vertical", y)
 
 
 ## La voiture peut-elle être lancée : moteur logé, homologuée, étude payable ?

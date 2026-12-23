@@ -15,6 +15,8 @@ func plans() -> Dictionary:
 	d["bureau_centre"] = [10.0 * 60, _plan_centre.bind(false)]
 	d["bureau_mission"] = [10.0 * 60, _plan_centre.bind(true)]
 	d["bureau_endurance"] = [10.0 * 60, _plan_piste.bind(0, "")]
+	for x: Array in [["bureau_chiffres_moteur", 0], ["bureau_chiffres_transmission", 2], ["bureau_chiffres_trains", 3]]:
+		d[x[0]] = [10.0 * 60, _plan_chiffres.bind(x[1])]
 	for i in 7:
 		d["bureau_" + ["siege", "gamme", "recherche", "usine", "marche", "marketing", "competition"][i]] = [10.0 * 60, _plan_page.bind(i)]
 		d["bureau_etape_" + ["moteur", "carrosserie", "transmission", "trains", "habitacle", "essais", "vente"][i]] = [10.0 * 60, _plan_etape.bind(i, 1965)]
@@ -53,6 +55,14 @@ func _marque(y: int, trimestres: int) -> EntrepriseBE:
 func _plan_page(i: int) -> void:
 	_marque(1960, 22)
 	EcranMarque.ouvrir(_car(), i)
+	await _attendre(3)
+
+
+func _plan_chiffres(i: int) -> void:
+	await _plan_etape(i, 1965)
+	var ec := Interface.panneau_actif() as EcranConception
+	ec._chiffres.button_pressed = true
+	ec._chiffres.pressed.emit()
 	await _attendre(3)
 
 
