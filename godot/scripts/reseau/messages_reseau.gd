@@ -6,22 +6,41 @@ extends RefCounted
 ## JSON ne connaît que nombres, textes, listes et dictionnaires : aucun objet, aucun script ne peut en sortir.
 ##
 ## Ajouter un message = une ligne dans TYPES : `de` = "hote", "invite" ou "deux" ; `champs` = nom → règle :
-##   ["n", min, max] nombre fini · ["i", min, max] entier · ["t", longueur] texte sans caractère de contrôle · ["b"] oui / non
+##   ["d", taille] dictionnaire (taille de son texte JSON) · ["l", nombre] liste · ["n", min, max] nombre fini · ["i", min, max] entier · ["t", longueur] texte sans caractère de contrôle · ["b"] oui / non
 
-const VERSION := 1                  ## à monter dès que les messages ou les règles à deux changent
+const VERSION := 4                  ## à monter dès que les messages ou les règles à deux changent
 const TAILLE_MAX := 64 * 1024
 const MONDE := 6000.0               ## m : bornes des positions (Regions.MONDE et ses abords)
 
 const TYPES := {
-	"bonjour": {"de": "invite", "champs": {"v": ["i", 0, 100000], "nom": ["t", 14], "code": ["t", 8]}},
+	"bonjour": {"de": "invite", "champs": {"v": ["i", 0, 100000], "nom": ["t", 14], "code": ["t", 8], "moi": ["t", 32]}},
 	"bienvenue": {"de": "hote", "champs": {"v": ["i", 0, 100000], "nom": ["t", 14]}},
 	"refus": {"de": "hote", "champs": {"raison": ["t", 12]}},
-	# où est le joueur : t = son horloge (ms), vo = au volant ; piéton x, y, z, c (cap) ; voiture vx, vz, vc, vu (m/s),
+	# où est le joueur : t = son horloge (ms), vo = au volant ; oc = ordre dont il conduit la voiture ("" : la sienne) ; piéton x, y, z, c (cap) ; voiture vx, vz, vc, vu (m/s),
 	# vb (braquage), vg (gaz), vr (tr/min), vh (hauteur imposée par un pont, −1 sinon), kl (klaxon)
 	"pos": {"de": "deux", "champs": {"t": ["i", 0, 1 << 52], "vo": ["b"],
 		"x": ["n", -MONDE, MONDE], "y": ["n", -100.0, 400.0], "z": ["n", -MONDE, MONDE], "c": ["n", -7.0, 7.0],
 		"vx": ["n", -MONDE, MONDE], "vz": ["n", -MONDE, MONDE], "vc": ["n", -7.0, 7.0], "vu": ["n", -150.0, 150.0],
-		"vb": ["n", -2.0, 2.0], "vg": ["n", -1.0, 1.0], "vr": ["n", 0.0, 20000.0], "vh": ["n", -1.0, 5.0], "kl": ["b"]}},
+		"vb": ["n", -2.0, 2.0], "vg": ["n", -1.0, 1.0], "oc": ["t", 24], "vr": ["n", 0.0, 20000.0], "vh": ["n", -1.0, 5.0], "kl": ["b"]}},
+	"paie": {"de": "hote", "champs": {"id": ["t", 32], "x": ["n", 0.01, 100000.0], "motif": ["t", 120]}},   # PaiesADeux
+	"paie_recue": {"de": "invite", "champs": {"id": ["t", 32]}},
+	"dodo": {"de": "deux", "champs": {"oui": ["b"]}},          # veut dormir, ou n'attend plus
+	"nuit": {"de": "hote", "champs": {}},                      # les deux dorment : la nuit passe
+	"mot": {"de": "deux", "champs": {"txt": ["t", 80]}},
+	# atelier (AtelierADeux) : l'invité demande (n = numéro de la demande), l'hôte décide et montre le résultat
+	"capacites": {"de": "invite", "champs": {"xp": ["d", 1000], "outils": ["d", 500]}},
+	"geste": {"de": "invite", "champs": {"n": ["i", 1, 1 << 40], "nom": ["t", 80], "vu": ["t", 200]}},
+	"tenir": {"de": "invite", "champs": {"n": ["i", 1, 1 << 40], "nom": ["t", 80]}},
+	"lacher": {"de": "invite", "champs": {}},
+	"action": {"de": "invite", "champs": {"n": ["i", 1, 1 << 40], "f": ["t", 16], "o": ["t", 24], "a": ["t", 24]}},
+	"reponse": {"de": "hote", "champs": {"n": ["i", 0, 1 << 40], "f": ["t", 80], "r": ["t", 300]}},
+	"note": {"de": "hote", "champs": {"txt": ["t", 400], "genre": ["t", 12]}},
+	"heure": {"de": "hote", "champs": {"j": ["i", 0, 1000000], "mn": ["n", 0.0, 1440.0]}},
+	"garage": {"de": "hote", "champs": {"rep": ["n", 0.0, 100.0], "zone": ["t", 24], "emploi": ["d", 2000],
+		"mains": ["l", 40], "outils": ["d", 500], "xp": ["d", 1000], "stock": ["d", 8000]}},
+	"ordre": {"de": "hote", "champs": {"o": ["d", 40000], "g": ["d", 40000], "s": ["d", 400]}},
+	"ordres": {"de": "hote", "champs": {"ids": ["l", 40]}},
+	"voitures": {"de": "hote", "champs": {"l": ["l", 40]}},
 	"voiture": {"de": "deux", "champs": {"id": ["t", 40], "couleur": ["t", 6]}},
 }
 
@@ -66,6 +85,10 @@ static func _verifier(v: Variant, regle: Array) -> Variant:
 			if regle[0] == "n":
 				return float(v)
 			return int(v) if float(v) == floorf(v) else null
+		"d":
+			return v if v is Dictionary and JSON.stringify(v).length() <= int(regle[1]) else null
+		"l":
+			return v if v is Array and v.size() <= int(regle[1]) else null
 		"t":
 			return v if v is String and v.length() <= int(regle[1]) and not _controle(v) else null
 	return null
@@ -77,6 +100,16 @@ static func _controle(s: String) -> bool:
 		if c < 32 or (c >= 127 and c < 160) or (c >= 0x200b and c <= 0x200f) or (c >= 0x202a and c <= 0x202e):
 			return true
 	return false
+
+
+## Texte sans caractère de contrôle (retours à la ligne compris), prêt à être envoyé.
+static func sans_controle(s: String) -> String:
+	if not _controle(s):
+		return s
+	var r := ""
+	for i in s.length():
+		r += " " if _controle(s[i]) else s[i]
+	return r
 
 
 ## Prénom affichable (js/56 cleanName) : lettres, chiffres, espace, apostrophe, tiret ; 14 caractères ; « Mécano » sinon.

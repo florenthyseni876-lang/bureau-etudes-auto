@@ -20,6 +20,10 @@ static func _etoiles(n: int) -> String:
 
 ## Ferme ce panneau et rouvre la même fenêtre à jour (après une action).
 static func _rafraichir(p: Panneau, rouvrir: Callable) -> void:
+	if Partie.attente_hote:             # à deux, chez l'invité : la fenêtre attend la décision de l'hôte
+		await Partie.reponse_hote
+		if not is_instance_valid(p) or not p.is_inside_tree() or p.is_queued_for_deletion():
+			return
 	p.fermer()
 	rouvrir.call()
 
@@ -139,15 +143,20 @@ static func point(a: Atelier, o: Dictionary, kind: String) -> Panneau:
 		commandes.append(["Fermer le capot" if int(o.st.capot) else "Ouvrir le capot", func() -> void: _agir(p, func() -> String: return a.basculer_capot(o), rouvrir)])
 	if kind == "av" or kind == "ar" or kind == "dessous":
 		var pt := a.pont_de(a.voiture_de(o))
-		commandes.append(["Baisser le pont" if pt and pt.hauteur > 0.01 else "Lever le pont", func() -> void: _agir(p, func() -> String: return a.basculer_pont(o), rouvrir)])
+		commandes.append([a.mots(o, "Baisser le pont" if pt and pt.hauteur > 0.01 else "Lever le pont"), func() -> void: _agir(p, func() -> String: return a.mots(o, a.basculer_pont(o)), rouvrir)])
 	if kind == "av" or kind == "ar":
 		commandes.append(["%s les roues %s" % ["Reposer" if int(o.st[kind]) else "Déposer", "avant" if kind == "av" else "arrière"],
-			func() -> void: _agir(p, func() -> String: return a.basculer_roues(o, kind), rouvrir)])
+			func() -> void: _agir(p, func() -> String: return a.mots(o, a.basculer_roues(o, kind)), rouvrir)])
 	if kind == "cabine":
 		commandes.append(["Valise de diagnostic", func() -> void: _agir(p, func() -> String: return a.lire_valise(o), rouvrir)])
 		commandes.append(["Travail automatique", func() -> void: _rafraichir(p, func() -> void: auto(a, o))])
-		commandes.append(["Rendre la voiture", func() -> void: _rafraichir(p, func() -> void: rendre(a, o))])
-	p.carte(c, "État de la voiture", etat, [], commandes)
+		if Atelier.a_moi(o):
+			commandes.append(["Terminer", func() -> void: _agir(p, func() -> String: return a.fin_moi.call(o), func() -> void:
+				if a.ordres.has(o):
+					rouvrir.call())])
+		elif not (o.get("noir") is Dictionary and str(o.noir.get("ext", "")) == "ami"):   # voiture de l'autre joueur : à lui de terminer
+			commandes.append(["Rendre la voiture", func() -> void: _rafraichir(p, func() -> void: rendre(a, o))])
+	p.carte(c, "État de la voiture", a.mots(o, etat), [], commandes)
 	if kind == "cabine":
 		if o.get("symp") is Dictionary:
 			p.texte(c, "[color=#9aa0a8]Essai sur route : une fois la voiture entièrement remontée, prenez le volant (%s) et roulez : accélérez, freinez franchement, prenez un virage, roulez assez longtemps pour que le moteur chauffe.%s[/color]" % [
@@ -181,7 +190,7 @@ static func _carte_piece(a: Atelier, p: Panneau, c: Container, o: Dictionary, q:
 		tags.append("démonté")
 		var neuf := a.inventaire.trouver("neuve", id) >= 0
 		var dispo := a.inventaire.trouver_a_monter(o, id, a.ordres) >= 0
-		boutons.append(["Monter la pièce neuve" if neuf or not dispo else "Monter la pièce d'occasion", func() -> void: _agir(p, func() -> String: return a.monter(o, id), rouvrir), dispo])
+		boutons.append(["Monter la pièce neuve" if neuf or not dispo else "Monter la pièce d'occasion", func() -> void: _agir(p, func() -> String: return a.mots(o, a.monter(o, id)), rouvrir), dispo])
 		boutons.append(["Remettre l'ancienne", func() -> void: _agir(p, func() -> String: return a.remettre_ancienne(o, id), rouvrir)])
 		if not dispo:
 			info.append("Pièce neuve nécessaire (étagère ou magasin)%s." % (", ou une pièce d'occasion en bon état" if ReglesAtelier.REEMPLOI.has(id) else ""))
@@ -206,7 +215,7 @@ static func _carte_piece(a: Atelier, p: Panneau, c: Container, o: Dictionary, q:
 	if id == "huile" and mdl != "" and not o.done.has(id):
 		info.append("Capacité du moteur : %s l (%s)." % [PiecesAuto._fm(PiecesAuto.huile_l(mdl)), Catalogues.voiture(mdl).get("eng", {}).get("visc", "")])
 	var accent := VERT if o.done.has(id) else (ORANGE if (o.ordre as Array).has(id) else Color(0, 0, 0, 0))
-	p.carte(c, PiecesAuto.nom(mdl, id) + (" · " + ", ".join(tags) if not tags.is_empty() else ""), "\n".join(info), [], boutons, accent)
+	p.carte(c, PiecesAuto.nom(mdl, id) + (" · " + ", ".join(tags) if not tags.is_empty() else ""), a.mots(o, "\n".join(info)), [], boutons, accent)
 
 
 # ═══════════ Rendre la voiture (js/41 rendreUI) ═══════════
@@ -334,6 +343,14 @@ static func etagere(a: Atelier, zone: String) -> Panneau:
 		var id: String = q.id
 		p.carte(o_tout, "%s · %d en stock" % [q.nom, n], sous, [], [["Prendre" if n > 0 else "En rupture", func() -> void:
 			_agir(p, func() -> String: return a.prendre_etagere(zone, id), rouvrir), n > 0]], VERT if n > 0 else ROUGE)
+	if a.tuning_ici.is_valid() and a.tuning_ici.call(zone):
+		var o_tune := p.onglet("Personnalisation")
+		p.texte(o_tune, "Ces pièces se prennent toutes seules : à l'étape de montage d'une commande, ou en modifiant votre voiture ici.")
+		for q: Dictionary in Catalogues.pieces_tuning():
+			var n := s.qte(zone, q.id)
+			var pe := s.en_commande(zone, q.id)
+			if n + pe > 0:
+				p.carte(o_tune, "%s · %d en stock" % [q.nom, n], "%d en commande" % pe if pe else "", [], [], VERT if n > 0 else ORANGE)
 	p.bouton_pied("Fermer", p.fermer, true)
 	Interface.ouvrir(p)
 	return p
@@ -464,9 +481,12 @@ static func ordinateur(a: Atelier, zone: String, panier: Dictionary = {}, mode: 
 	for c: Dictionary in s.commandes(zone):
 		p.texte(o_panier, "En cours de livraison : %s — %s." % [", ".join((c.items as Dictionary).keys().map(func(id: String) -> String: return "%d × %s" % [int(c.items[id]), str(Catalogues.piece(id).nom).to_lower()])),
 			StockAtelier.texte_echeance(int(c.due), a.t_abs())])
-	for onglet: Array in [["À réapprovisionner", func(q: Dictionary) -> bool: return s.qte(zone, q.id) + s.en_commande(zone, q.id) <= 0], ["Toutes les pièces", func(_q: Dictionary) -> bool: return true]]:
+	var onglets := [["À réapprovisionner", func(q: Dictionary) -> bool: return s.qte(zone, q.id) + s.en_commande(zone, q.id) <= 0], ["Toutes les pièces", func(_q: Dictionary) -> bool: return true]]
+	if a.tuning_ici.is_valid() and a.tuning_ici.call(zone):
+		onglets.append(["Personnalisation", func(_q: Dictionary) -> bool: return true])
+	for onglet: Array in onglets:
 		var o := p.onglet(onglet[0])
-		for q: Dictionary in Catalogues.pieces().filter(onglet[1]):
+		for q: Dictionary in (Catalogues.pieces_tuning() if onglet[0] == "Personnalisation" else Catalogues.pieces()).filter(onglet[1]):
 			var id: String = q.id
 			p.carte(o, str(q.nom), "%d en stock%s%s" % [s.qte(zone, id), " · %d en commande" % s.en_commande(zone, id) if s.en_commande(zone, id) else "", " · panier : %d" % int(panier[id]) if panier.has(id) else ""],
 				[["Prix en ligne", "fourni" if payeur == "emp" else _e(StockAtelier.prix_web(id))]], [
@@ -606,9 +626,10 @@ static func _fiche_ordres(a: Atelier) -> String:
 		for id: String in proche.ordre:
 			if not a.pieces_par_gestes(proche).has(id):
 				etapes.append([PiecesAuto.nom(str(proche.mdl), id) + (" (démonté)" if proche.rem.has(id) else ""), proche.done.has(id)])
-		etapes.append(["Rendre la voiture (panneau de la voiture : liquide)" if proche.has("noir") else "Rendre la voiture (cour, comptoir)", false])
+		etapes.append(["Terminer (habitacle)" if Atelier.a_moi(proche) else "Rendre la voiture (panneau de la voiture : liquide)" if proche.has("noir") else "Rendre la voiture (cour, comptoir)", false])
 		var courante := true
 		for et: Array in etapes:
+			et[0] = a.mots(proche, et[0])
 			if et[1]:
 				lignes.append("[color=#7fe08a]✓[/color] [color=#9aa0a8]%s[/color]" % et[0])
 			elif courante:
@@ -618,7 +639,7 @@ static func _fiche_ordres(a: Atelier) -> String:
 				lignes.append("[color=#c8ccd2]○ %s[/color]" % et[0])
 		var pt := a.pont_de(a.voiture_de(proche))
 		if pt and pt.en_mouvement():
-			lignes.append("[i]Pont en mouvement…[/i]")
+			lignes.append(a.mots(proche, "[i]Pont en mouvement…[/i]"))
 		var gv: GestesTravail = a.gestes_de(proche)
 		if gv is GestesVidange and (gv as GestesVidange).e.bac == "main":
 			lignes.append("[color=#8fb8ff]En main : bac de vidange[/color]")

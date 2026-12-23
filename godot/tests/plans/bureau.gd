@@ -3,10 +3,17 @@ extends PlansCaptures
 
 
 func plans() -> Dictionary:
-	var d := {"bureau_fonder": [10.0 * 60, _plan_fonder], "bureau_journal": [10.0 * 60, _plan_journal], "bureau_course": [10.0 * 60, _plan_course], "bureau_banc": [10.0 * 60, _plan_banc.bind(0)], "bureau_banc_resistance": [10.0 * 60, _plan_banc.bind(1)], "bureau_banc_thermique": [10.0 * 60, _plan_banc.bind(0, true)], "bureau_usine_siege": [10.0 * 60, _plan_usine_siege], "bureau_moteurs_3d": [10.0 * 60, _plan_moteurs.bind(false)], "bureau_moteurs_ecorches": [10.0 * 60, _plan_moteurs.bind(true)], "bureau_galerie_3d": [10.0 * 60, _plan_galerie], "bureau_ponton": [10.0 * 60, _plan_etape.bind(1, 1950)], "bureau_carrosserie_1925": [10.0 * 60, _plan_etape.bind(1, 1925)]}
+	var d := {"bureau_fonder": [10.0 * 60, _plan_fonder], "bureau_journal": [10.0 * 60, _plan_journal], "bureau_course": [10.0 * 60, _plan_course], "bureau_banc": [10.0 * 60, _plan_banc.bind(0)], "bureau_banc_resistance": [10.0 * 60, _plan_banc.bind(2)], "bureau_banc_thermique": [10.0 * 60, _plan_banc.bind(0, true)], "bureau_usine_siege": [10.0 * 60, _plan_usine_siege], "bureau_moteurs_3d": [10.0 * 60, _plan_moteurs.bind(false)], "bureau_moteurs_ecorches": [10.0 * 60, _plan_moteurs.bind(true)], "bureau_galerie_3d": [10.0 * 60, _plan_galerie], "bureau_ponton": [10.0 * 60, _plan_etape.bind(1, 1950)], "bureau_carrosserie_1925": [10.0 * 60, _plan_etape.bind(1, 1925)]}
 	for i in 5:
 		d["bureau_piste_" + str(PisteBE.DECORS[i][0])] = [10.0 * 60, _plan_piste.bind(i, ["poursuite", "poursuite", "cote", "cockpit", "poursuite"][i])]
 	d["bureau_piste_helico"] = [10.0 * 60, _plan_piste.bind(1, "helico")]
+	for x: Array in [["bureau_cycle_piston", "I4", 2.0 * PI + 0.35], ["bureau_cycle_admission", "I4", 1.6], ["bureau_cycle_rotatif", "R2", 1.0]]:
+		d[x[0]] = [10.0 * 60, _plan_cycle.bind(x[1], x[2])]
+	d["bureau_montage"] = [10.0 * 60, _plan_montage.bind(9, false)]
+	d["bureau_montage_joueur"] = [10.0 * 60, _plan_montage.bind(3, true)]
+	d["bureau_montage_fini"] = [10.0 * 60, _plan_montage.bind(99, false)]
+	d["bureau_centre"] = [10.0 * 60, _plan_centre.bind(false)]
+	d["bureau_mission"] = [10.0 * 60, _plan_centre.bind(true)]
 	d["bureau_endurance"] = [10.0 * 60, _plan_piste.bind(0, "")]
 	for i in 7:
 		d["bureau_" + ["siege", "gamme", "recherche", "usine", "marche", "marketing", "competition"][i]] = [10.0 * 60, _plan_page.bind(i)]
@@ -140,7 +147,7 @@ func _plan_banc(page: int, thermique := false) -> void:
 	if thermique:
 		p.banc.casse = {"k": "rods", "rpm": 8400.0}
 		p.banc.marche = false
-		p._vue.thermique = true
+		p._vue.regler_thermique(true)
 		p._vue.ecorcher(true)
 	await _attendre(20)
 
@@ -186,10 +193,67 @@ func _plan_piste(i: int, vue: String) -> void:
 		p._endu.t = EcranEssais.DUREE_ENDURANCE
 		await _attendre(4)
 		return
-	p.piste.choisir_decor(PisteBE.DECORS[i][0])
-	p.piste.choisir_vue(vue)
-	p._liste_decor.select(i)
-	p._liste_vue.select(PisteBE.VUES.find_custom(func(x: Array) -> bool: return x[0] == vue))
+	p.regler_decor(PisteBE.DECORS[i][0])
+	p.regler_vue(vue)
 	p.depart(1000)
 	p.course.t = 9.0
+	await _attendre(6)
+
+
+## Centre technique : la mission en cours, ou son projet dans le bureau d'études libre.
+func _plan_centre(projet: bool) -> void:
+	Interface.fermer_tout()
+	var car := _car()
+	car.c.emp = "ing"
+	car.c.grade = 1
+	car.c.missions = 4
+	car.c.qual = 1
+	car.c.mission = {"titre": MissionsBE.LISTE[3][1], "grade": 1, "cahier": MissionsBE.LISTE[3][2], "essais": 1}
+	if projet:
+		var p := EcranConception.ouvrir_libre(car)
+		(p.e as LibreBE).charger_base("roadster")
+		p._refaire()
+	else:
+		MissionsBE.centre(car)
+	await _attendre(6)
+
+
+## Quatre temps d'un cylindre, ou cycle du rotatif, à l'angle donné.
+func _plan_cycle(config: String, angle: float) -> void:
+	Interface.fermer_tout()
+	var e := LibreBE.new({})
+	e.S.config = config
+	e.calculer()
+	var b := EcranBanc.ouvrir(_car(), e)
+	b.banc.point("tq")
+	b.choisir_onglet(1)
+	b._cycle.lecture = false
+	b._cycle.angle = angle
+	await _attendre(6)
+
+
+## Atelier de montage après `n` étapes : l'ingénieur au travail, ou le joueur à sa place.
+func _plan_montage(n: int, joueur: bool) -> void:
+	Interface.fermer_tout()
+	var e := LibreBE.new({})
+	var p := EcranMontage.ouvrir(_car(), e, "Prototype")
+	p.atelier.vitesse = 4.0
+	for i in 4000:
+		if p.atelier.regles.etape < n and not p.atelier.regles.fini():
+			p.atelier.avancer(0.05)
+	p.atelier.vitesse = 1.0
+	if joueur:
+		p._changer_de_place()
+		var r := p.atelier.regles
+		for q: int in [r.etape, r.etape + 3, r.etape + 6]:
+			r.saisir(q)
+		r.choisir(0)
+		p.atelier._montrer_en_main()
+		p.atelier.change.emit("« Pistons » en main : visez la zone jaune du moteur.")
+		p.atelier.pos = Vector3(-0.35, 1.65, 1.35)
+		p.atelier.lacet = -0.2
+		p.atelier.tangage = -0.38
+	elif n < 99:
+		for i in 25:
+			p.atelier.avancer(0.05)
 	await _attendre(6)

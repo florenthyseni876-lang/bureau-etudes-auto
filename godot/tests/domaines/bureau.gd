@@ -12,6 +12,13 @@ func tests() -> Array:
 		["Moteur en 3D : pièces, explications et encombrement = web, mouvement, écorché, chaleur", _test_moteur_3d],
 		["Essais : casse au départ arrêté, vitesse stabilisée, endurance et fiche technique de 40 voitures = web", _test_essais],
 		["Écran des essais : piste, décors, vues, endurance, casse et remise en état", _test_ecran_essais],
+		["Missions d'ingénieur : cahiers des charges et notes de 30 voitures = web", _test_missions],
+		["Mode libre et Centre technique : embauche, mission, projet refusé puis validé, promotion, sauvegarde", _test_mode_libre],
+		["Quarante ans d'entreprise : aucune valeur infinie ou indéfinie (scénario web 06)", _test_quarante_ans],
+		["Quatre temps : pression, température, flamme et explications de 24 moteurs = web ; page du banc", _test_cycle],
+		["Montage du moteur : étapes de 14 moteurs = web ; montage complet par l'ingénieur, puis par le joueur (scénario web 07)", _test_montage],
+		["Bureau d'études depuis le menu principal : la partie enregistrée reste intacte, le projet est gardé à part", _test_menu_libre],
+		["Quitter le jeu depuis le mode libre du menu : partie identique octet pour octet, projet gardé", _test_quitter_libre],
 		["Vingt ans d'entreprise, retour en ville sans perte, sauvegarde et chargement par le fichier de partie", _test_vingt_ans],
 	]
 
@@ -610,9 +617,14 @@ func _test_essais() -> Array:
 	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/bureau_essais_references.json"))
 	var ecarts: Array[String] = []
 	var releves := 0
+	var en_panne := 0
 	for i in (ref.cas as Array).size():
 		var c: Dictionary = ref.cas[i]
-		var x := EssaisBE.new(OutilsBE.conception(c.S))
+		var usure := {"dmg": {}, "casse": {}, "pannes": {}}
+		for k: String in c.pannes:
+			usure.pannes[k] = true
+			en_panne += 1
+		var x := EssaisBE.new(OutilsBE.conception(c.S), usure)
 		if x.fiche() != str(c.fiche).replace("\u202f", " ").replace("\u00a0", " "):
 			var a := x.fiche().split("\n")
 			var b := str(c.fiche).split("\n")
@@ -645,7 +657,7 @@ func _test_essais() -> Array:
 			"graine": c.endu.graine, "km": c.endu.km, "conduite": c.endu.conduite, "entretien": c.endu.entretien}, c.endu, " endurance")
 		if err != "":
 			ecarts.append("n° %d %s" % [i, err])
-	return [ecarts.is_empty(), "%d voitures, %d relevés de roulage, %d écart(s) %s" % [(ref.cas as Array).size(), releves, ecarts.size(), "\n   ".join(ecarts.slice(0, 8))]]
+	return [ecarts.is_empty(), "%d voitures, %d pannes provoquées, %d relevés de roulage, %d écart(s) %s" % [(ref.cas as Array).size(), en_panne, releves, ecarts.size(), "\n   ".join(ecarts.slice(0, 8))]]
 
 
 func _test_ecran_essais() -> Array:
@@ -660,12 +672,21 @@ func _test_ecran_essais() -> Array:
 	e.calculer()
 	var p := EcranEssais.ouvrir(car)
 	await _images(3)
-	for d: Array in PisteBE.DECORS:
-		p.piste.choisir_decor(d[0])
+	# les listes et la piste changent ensemble, dans les deux sens
+	for i in PisteBE.DECORS.size():
+		var d: String = PisteBE.DECORS[i][0]
+		p.regler_decor(d)
 		await _images(1)
-	for v: Array in PisteBE.VUES:
-		p.piste.choisir_vue(v[0])
+		var par_code := p._liste_decor.selected == i and p.piste.decor == d
+		p._liste_decor.select((i + 1) % PisteBE.DECORS.size())
+		p._liste_decor.item_selected.emit((i + 1) % PisteBE.DECORS.size())
+		if not par_code or p.piste.decor != PisteBE.DECORS[(i + 1) % PisteBE.DECORS.size()][0]:
+			err.append("décor %s : liste %d" % [d, p._liste_decor.selected])
+	for i in PisteBE.VUES.size():
+		p.regler_vue(PisteBE.VUES[i][0])
 		await _images(1)
+		if p._liste_vue.selected != i or p.piste.vue != PisteBE.VUES[i][0]:
+			err.append("vue %s : liste %d" % [PisteBE.VUES[i][0], p._liste_vue.selected])
 	if p.piste._bandes.size() != 3 or p.piste._roues.size() != 4:
 		err.append("piste : %d bandes, %d roues" % [p.piste._bandes.size(), p.piste._roues.size()])
 	p.appuyer("Lancer le 400 m")
@@ -699,7 +720,444 @@ func _test_ecran_essais() -> Array:
 		await _images(2)
 		if not p.essai.casse.is_empty() or _p() != p:
 			err.append("remise en état sans effet")
+	# fatigue et casse communes au banc et à la piste (js/02 ui.dmg, ui.broken) ; un réglage ne répare rien, un autre moteur si
+	p.essai.dmg = {"rods": 0.4}
+	p.fermer()
+	await _images(2)
+	var b := EcranBanc.ouvrir(car)
+	await _images(2)
+	if absf(float(b.banc.fatigue()[1]) - 0.4) > 0.05 or not b._tuiles.text.contains("Fatigue"):
+		err.append("fatigue de la piste absente au banc : %s" % str(b.banc.fatigue()))
+	b._vue.regler_thermique(true)
+	if not b._vue._camera.button_pressed or not b._vue.thermique:
+		err.append("caméra thermique : interrupteur et vue en désaccord")
+	b.banc.provoquer("fuelpump", true)
+	var pmax := b.banc.E.peakP
+	b.banc.casse = {"k": "gearbox", "rpm": 5000.0}
+	b.fermer()
+	await _images(2)
+	p = EcranEssais.ouvrir(car)
+	if p.essai.E.peakP != pmax or p.essai.pannes().size() != 1 or pmax >= e.moteur.peakP:
+		err.append("panne du banc absente de la piste : %.0f ch, banc %.0f" % [p.essai.E.peakP, pmax])
+	p.appuyer("Lancer le 400 m")
+	await _images(2)
+	if not p.course.is_empty() or _p() == p or not _p()._lbl_titre.text.begins_with("Transmission cassée"):
+		err.append("casse au banc ignorée sur la piste")
+	Interface.fermer_tout()
+	await _images(1)
+	e.S.bore = float(e.S.bore) + 1.0
+	e.calculer()
+	var garde: bool = not e.usure.casse.is_empty()
+	MesMoteursBE.monter(e, MesMoteursBE.enregistrer(e, "Neuf"))
+	if not garde or not e.usure.casse.is_empty() or not e.usure.dmg.is_empty():
+		err.append("moteur changé : usure %s" % str(e.usure))
 	Interface.fermer_tout()
 	car.marque = avant
 	await _images(2)
 	return [err.is_empty(), "cinq décors, quatre vues, 400 m, 60 km/h stabilisés, 300 000 km" if err.is_empty() else " ; ".join(err)]
+
+
+func _test_missions() -> Array:
+	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/bureau_missions_references.json"))
+	var ecarts: Array[String] = []
+	var err := _different(MissionsBE.LISTE, ref.missions)
+	if err != "":
+		ecarts.append("cahiers " + err)
+	for i in (ref.voitures as Array).size():
+		var v: Dictionary = ref.voitures[i]
+		var e := LibreBE.new({} if v.base != "" else {"S": v.S})
+		if v.base != "":
+			e.charger_base(v.base)
+		err = _different({"P": e.moteur.peakP, "cout": e.cout_fabrication()}, {"P": v.P, "cout": v.cout})
+		for k in MissionsBE.LISTE.size():
+			var r := MissionsBE.evaluer({"cahier": MissionsBE.LISTE[k][2]}, e)
+			err += _different({"note": r.note, "fit": r.loge, "ok": r.lignes.map(func(x: Dictionary) -> bool: return x.ok), "s": r.lignes.map(func(x: Dictionary) -> float: return x.s)}, v.notes[k], " mission %d" % k)
+		if err != "":
+			ecarts.append("voiture %d (%s) %s" % [i, v.base, err])
+	return [ecarts.is_empty(), "%d voitures × %d missions, %d écart(s) %s" % [(ref.voitures as Array).size(), MissionsBE.LISTE.size(), ecarts.size(), "\n   ".join(ecarts.slice(0, 6))]]
+
+
+func _test_mode_libre() -> Array:
+	var car: Carriere = jeu.get_meta("carriere")
+	var err: Array[String] = []
+	Interface.fermer_tout()
+	var avant := car.ecrire()
+	car.lire({"dipl": {"cap": 1, "bts": 1, "ing": 1}})
+	jeu.atelier.reputation = 60.0
+	jeu.atelier.xp.moteur = 5000.0
+	Partie.argent = 1000.0
+	# la porte du Centre technique : embauche puis mission
+	(AccesMonde._portes["bureau"] as Callable).call({})
+	await _images(1)
+	if not _p().appuyer("Postuler comme ingénieur") or car.c.emp != "ing" or car.employeur().sem != 4800.0 or not str(car.employeur().nom).begins_with("Ingénieur"):
+		err.append("embauche : %s" % str(car.employeur()))
+	await _images(2)
+	_p().appuyer("Demander une mission")
+	await _images(2)
+	if not car.c.mission is Dictionary:
+		return [false, "aucune mission donnée"]
+	car.c.mission = {"titre": "Essai", "grade": 0, "cahier": [{"k": "cyl", "n": 12}, {"k": "P", "lo": 2000, "hi": 2100}], "essais": 0}
+	_p().appuyer("Ouvrir le bureau d'études")
+	await _images(3)
+	var p := _p() as EcranConception
+	if p == null or p.pages.size() != 6 or not p._titre_visible().contains("Essai") or not p._lbl_sous_titre.text.contains("Note estimée"):
+		return [false, "écran libre : %s" % (p._titre_visible() if p else "absent")]
+	for i in 6:                          # toutes les étapes sont ouvertes, sans époque
+		p.choisir_onglet(i)
+		await _images(1)
+		if p.onglet_courant() != i:
+			err.append("étape %d verrouillée" % i)
+	for k: String in OutilsBE.table("PRESETS"):
+		(p.e as LibreBE).charger_base(k)
+		p._refaire()
+		if not is_finite(p.e.moteur.peakP) or not is_finite(p.e.vehicule.mass) or p._cles.text.contains("nan") or p._cles.text.contains("inf"):
+			err.append("voiture de base %s : %s" % [k, p._cles.text])
+	(p.e as LibreBE).charger_base("berline")
+	p._refaire()
+	p.appuyer("Soumettre au chef de projet")
+	await _images(2)
+	if not car.c.mission is Dictionary or int(car.c.mission.essais) != 1 or absf(car.reputation() - 59.0) > 0.01:
+		err.append("refus : mission %s, réputation %s" % [car.c.mission, car.reputation()])
+	# un cahier des charges facile : prime, points de promotion, puis promotion à la troisième
+	for i in 3:
+		car.c.mission = {"titre": "Facile", "grade": 0, "cahier": [{"k": "P", "lo": 1, "hi": 5000}], "essais": 0}
+		Interface.fermer_tout()
+		EcranConception.ouvrir_libre(car)
+		await _images(2)
+		_p().appuyer("Soumettre au chef de projet")
+		await _images(2)
+	if car.c.mission != null or int(car.c.grade) != 1 or int(car.c.missions) != 3 or absf(Partie.argent - 1720.0) > 0.01 or car.employeur().sem != 7600.0 or absf(car.reputation() - 68.0) > 0.01:
+		err.append("promotion : grade %s, %s missions, argent %s, paie %s, réputation %s" % [car.c.grade, car.c.missions, Partie.argent, car.employeur().sem, car.reputation()])
+	# le projet libre est dans la sauvegarde
+	Interface.fermer_tout()
+	EcranConception.ouvrir_libre(car)
+	await _images(1)
+	p = _p()
+	p._change("bore", 91.0)
+	p.appuyer("Enregistrer ce moteur")
+	await _images(1)
+	p.fermer()
+	await _images(1)
+	var d: Dictionary = JSON.parse_string(JSON.stringify(car.ecrire()))
+	car.lire(d)
+	# cumul : ingénieur ET propriétaire de garages, comme dans le web (hire ne touche pas à la propriété)
+	car.c.coin = true
+	var garages := car.garages_possedes()
+	car.embaucher("ing")
+	if garages.is_empty() or car.garages_possedes() != garages or not car.possede("garage1") or car.employeur().sem != 7600.0:
+		err.append("cumul : garages %s puis %s" % [garages, car.garages_possedes()])
+	var e := LibreBE.new(car.c.libre)
+	if float(e.S.bore) != 91.0 or MesMoteursBE.liste(e).size() != 1 or not car.marque.G.is_empty():
+		err.append("sauvegarde : alésage %s, %d moteur" % [e.S.bore, MesMoteursBE.liste(e).size()])
+	car.demissionner()
+	Interface.fermer_tout()
+	car.lire(avant)
+	await _images(2)
+	return [err.is_empty(), "six étapes ouvertes, six voitures de base, refus, trois missions, promotion, projet retrouvé" if err.is_empty() else " ; ".join(err)]
+
+
+## Chemin du premier nombre infini ou indéfini, ou "".
+static func _aberrant(x: Variant, chemin := "") -> String:
+	if x is float and not is_finite(x):
+		return chemin
+	if x is Dictionary:
+		for k: Variant in x:
+			var r := _aberrant(x[k], "%s.%s" % [chemin, k])
+			if r != "":
+				return r
+	if x is Array:
+		for i in (x as Array).size():
+			var r := _aberrant(x[i], "%s[%d]" % [chemin, i])
+			if r != "":
+				return r
+	return ""
+
+
+func _test_quarante_ans() -> Array:
+	var bilans: Array[String] = []
+	for y: int in [1950, 1985]:
+		var e := EntrepriseBE.new()
+		e.fonder({"co": "Longue route", "y": y, "cash": 9e10, "debt": 0.0, "fac": 2, "rep": 45.0})
+		e.graine = 91 + y
+		var n := 0
+		while n < 160 and not e.G.over:
+			_jouer(e, n)
+			e.trimestre()
+			(e.G.comp.show as Array).clear()
+			n += 1
+			if n % 8 == 0 or e.G.over:
+				var a := _aberrant(e.G)
+				if a != "":
+					return [false, "départ %d, après %d trimestres : %s" % [y, n, a]]
+		if not e.G.over and int(e.G.y) != y + 40:
+			return [false, "départ %d : %d après 160 trimestres" % [y, int(e.G.y)]]
+		bilans.append("%d → %d, %d modèles%s" % [y, int(e.G.y), (e.G.models as Array).size(), ", faillite" if e.G.over else ""])
+	return [true, " ; ".join(bilans)]
+
+
+func _test_cycle() -> Array:
+	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/bureau_cycle_references.json"))
+	var ecarts: Array[String] = []
+	var rotatifs := 0
+	for i in (ref.cas as Array).size():
+		var c: Dictionary = ref.cas[i]
+		var E := MoteurBE.new(OutilsBE.conception(c.S))
+		var pts := []
+		for a in range(0, 720, 17):
+			var q := CycleBE.physique(E, a * PI / 180.0, c.ld, c.pr, c.egt)
+			pts.append([q.ph, q.p, q.T, q.W])
+		var err := _different(pts, c.pts)
+		if c.textes == null:
+			rotatifs += 1
+		else:
+			err += _different(range(4).map(func(k: int) -> String: return CycleBE.description(E, k)), c.textes, " texte")
+		if err != "":
+			ecarts.append("moteur %d %s" % [i, err])
+	# la page du banc : piston puis rotatif, choix d'un temps, pause
+	var car: Carriere = jeu.get_meta("carriere")
+	Interface.fermer_tout()
+	var e := LibreBE.new({})
+	for config: String in ["I4", "R2"]:
+		e.S.config = config
+		e.calculer()
+		var b := EcranBanc.ouvrir(car, e)
+		b.choisir_onglet(1)
+		await _images(3)
+		if config == "I4":
+			b.appuyer("Pause")
+			b.appuyer("Combustion et détente")
+		await _images(3)
+		if config == "I4" and (b._cycle.temps() != 2 or b._cycle.lecture or not b._cycle_boutons[2].button_pressed or not b._cycle_texte.text.contains("seul temps moteur")):
+			ecarts.append("page : temps %d, « %s »" % [b._cycle.temps(), b._cycle_texte.text])
+		if config == "R2" and not b._cycle_texte.text.contains("rotor triangulaire"):
+			ecarts.append("page du rotatif : « %s »" % b._cycle_texte.text)
+		Interface.fermer_tout()
+		await _images(2)
+	return [ecarts.is_empty(), "%d moteurs dont %d rotatifs, %d écart(s) %s" % [(ref.cas as Array).size(), rotatifs, ecarts.size(), "\n   ".join(ecarts.slice(0, 6))]]
+
+
+## Étapes regroupées par rang : pièces triées, consigne, outil, vis et couple.
+static func _par_rang(l: Array) -> Dictionary:
+	var r := {}
+	for e: Dictionary in l:
+		var k := "%.1f" % float(e.rang)
+		var x: Dictionary = r.get_or_add(k, {"pieces": [], "consigne": e.consigne, "outil": e.outil, "vis": 0.0, "couple": e.couple})
+		(x.pieces as Array).append_array(e.pieces)
+		(x.pieces as Array).sort()
+		x.vis += float(e.vis)
+	return r
+
+
+## Place le regard du joueur sur un point du hall.
+static func _regarder_vers(a: AtelierMontageBE, p: Vector3) -> void:
+	var d := p - a.pos
+	a.lacet = atan2(-d.x, -d.z)
+	a.tangage = atan2(d.y, Vector2(d.x, d.z).length())
+	a.avancer(0.0)
+
+
+func _test_montage() -> Array:
+	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/bureau_montage_references.json"))
+	var err: Array[String] = []
+	var etapes := 0
+	for i in (ref.cas as Array).size():
+		var c: Dictionary = ref.cas[i]
+		var a := AtelierMontageBE.new(MoteurBE.new(OutilsBE.conception(c.S)), "Essai")
+		var l := a.regles.etapes.map(func(e: Dictionary) -> Dictionary:
+			return {"rang": e.rang, "pieces": (e.pieces as Array).map(func(p: int) -> String: return a.regles.noms[p]), "consigne": e.consigne, "outil": e.outil, "vis": e.vis, "couple": e.couple})
+		etapes += l.size()
+		# dans un même rang, l'ordre des pièces est libre : on compare rang par rang
+		var ra := _par_rang(l)
+		var rb := _par_rang(c.etapes)
+		if str(c.S.config).begins_with("R"):      # deux capteurs de plus que le web, voulus (voir _test_moteur_3d)
+			ra["22.0"].pieces = (ra["22.0"].pieces as Array).filter(func(x: String) -> bool: return x != "Capteur de position papillon" and x != "Débitmètre d'air")
+		var x := _different(ra, rb) if ra.keys() == rb.keys() else "rangs %s / %s" % [ra.keys(), rb.keys()]
+		if x != "":
+			err.append("moteur %d %s" % [i, x])
+		a.free()
+	var car: Carriere = jeu.get_meta("carriere")
+	Interface.fermer_tout()
+	# l'ingénieur, du bloc nu au premier démarrage
+	var e := LibreBE.new({})
+	var p := EcranMontage.ouvrir(car, e, "Essai")
+	await _images(2)
+	p.atelier.vitesse = 4.0
+	var t := 0.0
+	while not p.atelier.regles.fini() and t < 400.0:
+		p.atelier.avancer(0.05)
+		t += 0.05
+	await _images(2)
+	if not p.atelier.regles.fini() or not p._titre.text.begins_with("Premier démarrage"):
+		err.append("ingénieur : arrêté à l'étape %d sur %d" % [p.atelier.regles.etape, p.atelier.regles.etapes.size()])
+	Interface.fermer_tout()
+	await _images(2)
+	# le joueur : par les mêmes gestes que lui (viser, agir), avec une pièce trop tôt et une vis dans le désordre
+	p = EcranMontage.ouvrir(car, e, "Essai")
+	await _images(3)
+	p.appuyer("Prendre la place de l'ingénieur")
+	var a := p.atelier
+	var r := a.regles
+	var garde := 0
+	var tot := false
+	var desordre := false
+	while not r.fini() and garde < 200:
+		garde += 1
+		var n := r.etape
+		var i: int = r.etapes[n].pieces[0]
+		if not r.inventaire.has(n):
+			if not tot and n == 1:
+				tot = true
+				a.pos = a.centre(r.etapes[3].pieces[0]) + Vector3(0, 0.5, 0.6)
+				_regarder_vers(a, a.centre(r.etapes[3].pieces[0]))
+				a.utiliser()
+				a.pos = Vector3(0, 1.65, 1.5)
+				_regarder_vers(a, Vector3(0, 1.08, 0))
+				a.utiliser()
+				if r.erreurs != 1.0 or not p._message.text.begins_with("Pas encore"):
+					err.append("pièce posée trop tôt acceptée : « %s »" % p._message.text)
+			var c := a.centre(i)
+			a.pos = c + Vector3(-signf(c.x) * 0.9 if absf(c.x) > 1.9 else 0.0, 0.75, 0.0 if absf(c.x) > 1.9 else 1.0)
+			_regarder_vers(a, c)
+			a.utiliser()
+			if not r.inventaire.has(n):
+				err.append("« %s » non saisie (visée : %s)" % [r.nom_etape(n), a.legende()])
+				break
+			a.choisir(r.inventaire.find(n))
+		a.pos = Vector3(0, 1.65, 1.6)
+		_regarder_vers(a, a._fantome.position)
+		a.utiliser()
+		for k in 12:
+			a.avancer(0.05)
+		while r.serrage:
+			var k := r.vis_posees
+			if not desordre and k == 0:
+				desordre = true
+				var avant := r.erreurs
+				_regarder_vers(a, a._vis[3].pos)
+				a.utiliser()
+				if r.erreurs != avant + 1.0 or r.vis_posees != 0:
+					err.append("vis dans le désordre acceptée")
+			_regarder_vers(a, a._vis[k].pos)
+			a.utiliser()
+			if r.serrage and r.vis_posees == k:
+				err.append("vis %d de « %s » non serrée" % [k + 1, r.nom_etape(n)])
+				break
+		if r.etape == n:
+			err.append("« %s » non montée : « %s »" % [r.nom_etape(n), p._message.text])
+			break
+	await _images(2)
+	# touches : E agit, Échap rend la main sans fermer l'atelier
+	var q := EcranMontage.ouvrir(car, e, "Touches")
+	await _images(2)
+	q.appuyer("Prendre la place de l'ingénieur")
+	var c0 := q.atelier.centre(q.atelier.regles.etapes[0].pieces[0])
+	q.atelier.pos = c0 + Vector3(-signf(c0.x) * 0.9, 0.75, 0)
+	_regarder_vers(q.atelier, c0)
+	for touche: Key in [KEY_E, KEY_R, KEY_ESCAPE]:
+		var ev := InputEventKey.new()
+		ev.keycode = touche
+		ev.physical_keycode = touche
+		ev.pressed = true
+		q._input(ev)
+		if touche == KEY_E and q.atelier.regles.inventaire != [0]:
+			err.append("touche E : inventaire %s" % str(q.atelier.regles.inventaire))
+		if touche == KEY_R and not q.atelier.regles.inventaire.is_empty():
+			err.append("touche R sans effet")
+	await _images(2)
+	if q.atelier.premiere or _p() != q:
+		err.append("Échap : première personne %s" % q.atelier.premiere)
+	q.fermer()
+	await _images(2)
+	if err.is_empty() and (not p._consigne.text.contains("Note de l'atelier") or r.erreurs != 2.0):
+		err.append("bilan : %s erreurs, « %s »" % [r.erreurs, p._consigne.text])
+	Interface.fermer_tout()
+	await _images(2)
+	return [err.is_empty(), "%d étapes comparées ; ingénieur en %.0f s à vitesse ×4, joueur : %d étapes, 2 erreurs voulues%s" % [etapes, t, r.etapes.size(), "" if err.is_empty() else " ; " + "\n   ".join(err.slice(0, 8))]]
+
+
+func _test_menu_libre() -> Array:
+	var car: Carriere = jeu.get_meta("carriere")
+	var err: Array[String] = []
+	Interface.fermer_tout()
+	await _images(1)
+	var vrai := Sauvegarde.fichier
+	Sauvegarde.fichier = "user://test_menu_libre.json"
+	var effacer := func() -> void:
+		for f: String in [Sauvegarde.fichier, LibreBE.FICHIER]:
+			for x: String in ["", ".bak"]:
+				if FileAccess.file_exists(f + x):
+					DirAccess.remove_absolute(ProjectSettings.globalize_path(f + x))
+	effacer.call()
+	# une partie avec sa mission et son propre projet libre : rien de cela ne doit bouger
+	var mission: Variant = car.c.mission
+	var projet: Variant = car.c.get("libre")
+	car.c.mission = {"titre": "Mission de la partie", "grade": 0, "cahier": [{"k": "P", "lo": 1, "hi": 5000}], "essais": 0}
+	car.c.libre = {}
+	LibreBE.new(car.c.libre)
+	Sauvegarde.sauvegarder()
+	var fichier := FileAccess.get_file_as_string(Sauvegarde.fichier)
+	if not fichier.contains("Mission de la partie"):
+		err.append("partie de départ non enregistrée")
+	var etat := JSON.stringify(car.ecrire())
+	var argent := Partie.argent
+	var m := MenuPrincipal.ouvrir(jeu)
+	await _images(3)
+	var textes := m._boutons.get_children().filter(func(b: Node) -> bool: return b is Button).map(func(b: Button) -> String: return b.text)
+	var rang := textes.find("Bureau d'études (mode libre)")
+	if rang < 1 or textes[rang - 1] != "Nouvelle partie":
+		return [false, "bouton mal placé : %s" % str(textes)]
+	var bouton := m._boutons.get_children().filter(func(b: Node) -> bool: return b is Button and (b as Button).text == "Bureau d'études (mode libre)")[0] as Button
+	# le menu tient en entier dans la fenêtre 1280 × 800
+	var colonne := m._boutons.get_parent() as Control
+	var haut := colonne.get_combined_minimum_size().y
+	if haut > 800.0:
+		err.append("menu haut de %.0f px" % haut)
+	for tour in 2:
+		bouton.pressed.emit()
+		await _images(3)
+		var p := _p() as EcranConception
+		if p == null or p._mission() or p._titre_visible().contains("Mission"):
+			return [false, "écran libre absent, ou mission de la partie reprise"]
+		if tour == 0:
+			p._change("bore", 93.0)
+			p.appuyer("Enregistrer ce moteur")
+			p.appuyer("Essayer ce moteur au banc")
+			await _images(3)
+			_p().fermer()
+			await _images(2)
+		elif float(p.e.S.bore) != 93.0 or MesMoteursBE.liste(p.e).size() != 1:
+			err.append("projet du menu perdu : alésage %s, %d moteur" % [p.e.S.bore, MesMoteursBE.liste(p.e).size()])
+		p.fermer()
+		await _images(3)
+		if not is_instance_valid(m) or jeu.hud.visible or not jeu.get_tree().paused:
+			err.append("retour au menu : affichage %s, pause %s" % [jeu.hud.visible, jeu.get_tree().paused])
+	if FileAccess.get_file_as_string(Sauvegarde.fichier) != fichier or JSON.stringify(car.ecrire()) != etat or Partie.argent != argent:
+		err.append("la partie a changé")
+	(m._boutons.get_child(0) as Button).pressed.emit()      # « Continuer »
+	await _images(3)
+	if not jeu.hud.visible or jeu.get_tree().paused or JSON.stringify(car.ecrire()) != etat:
+		err.append("Continuer : affichage %s, pause %s" % [jeu.hud.visible, jeu.get_tree().paused])
+	car.c.mission = mission
+	car.c.libre = projet
+	effacer.call()
+	Sauvegarde.fichier = vrai
+	return [err.is_empty(), "bouton sous « Nouvelle partie », menu de %.0f px sur 800, partie identique au caractère près, projet retrouvé" % haut if err.is_empty() else " ; ".join(err)]
+
+
+func _test_quitter_libre() -> Array:
+	var partie := "user://test_quitter_libre.json"
+	var tous := [partie, partie + ".bak", partie + ".temoin", LibreBE.FICHIER, LibreBE.FICHIER + ".bak"]
+	var effacer := func() -> void:
+		for f: String in tous:
+			if FileAccess.file_exists(f):
+				DirAccess.remove_absolute(ProjectSettings.globalize_path(f))
+	effacer.call()
+	var sortie := []
+	var code := OS.execute(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--fixed-fps", "60", "--audio-driver", "Dummy", "res://tests/quitter_libre.tscn"], sortie, true)
+	var avant := FileAccess.get_file_as_bytes(partie + ".temoin")
+	var apres := FileAccess.get_file_as_bytes(partie)
+	var libre := Sauvegarde.lire_fichier(LibreBE.FICHIER)
+	var bore: float = libre.S.bore if libre.get("S") is Dictionary else 0.0
+	var texte := str(sortie[0])
+	effacer.call()
+	return [code == 0 and avant.size() > 100 and avant == apres and bore == 94.0 and not texte.contains("SCRIPT ERROR"), "code %d, partie de %d octets %s, projet libre %s" % [code, avant.size(), "identique" if avant == apres else "MODIFIÉE", "gardé" if bore == 94.0 else "PERDU : " + texte.right(600)]]

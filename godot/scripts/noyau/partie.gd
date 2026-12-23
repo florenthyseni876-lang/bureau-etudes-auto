@@ -8,6 +8,7 @@ extends Node
 
 signal argent_change(montant: float)
 signal nouveau_jour(jour: int)
+signal reponse_hote                                   ## invité : l'hôte a répondu à la dernière demande
 signal evenement(nom: String, donnees: Dictionary)   ## bus commun (voir ARCHITECTURE.md, « Événements »)
 
 ## Vitesse du temps : 1 seconde réelle = 1 minute de jeu (une journée dure 24 minutes).
@@ -20,12 +21,14 @@ var minute := 8.0 * 60.0      ## minute du jour (0..1440)
 var nuit := 0.0               ## 0 = plein jour, 1 = nuit noire (réglé par le ciel, lu par tous)
 var temps_fige := false       ## tests et captures : l'heure ne bouge pas
 var a_deux := false           ## on joue à deux (PartieADeux) : ni menu ni panneau n'arrête l'horloge
+var invite := false           ## on joue chez l'autre : l'heure vient de l'hôte, notre argent ne se dépense pas ici
+var attente_hote := false     ## invité : une demande attend sa réponse (les panneaux se redessinent après)
 var _arrets := {}             ## qui arrête l'horloge (id d'objet → vrai) : grande carte, panneaux « hors du temps »
 var stats := {"vidanges": 0, "gains": 0.0, "km": 0.0}
 
 
 func _process(delta: float) -> void:
-	if get_tree().paused or horloge_arretee():
+	if invite or get_tree().paused or horloge_arretee():
 		return
 	minute += delta * MINUTES_PAR_SECONDE
 	if minute >= 1440.0:
@@ -59,6 +62,8 @@ func heure_texte() -> String:
 
 
 func gagner(montant: float, raison: String = "") -> void:
+	if invite:
+		return
 	argent += montant
 	stats.gains = float(stats.gains) + montant
 	argent_change.emit(argent)
@@ -67,6 +72,9 @@ func gagner(montant: float, raison: String = "") -> void:
 
 
 func depenser(montant: float) -> bool:
+	if invite:
+		Interface.notifier("Vous êtes chez l'autre joueur : gardez votre argent, vos achats se font dans votre propre partie.", "attention")
+		return false
 	if montant > argent:
 		return false
 	argent -= montant
@@ -76,6 +84,8 @@ func depenser(montant: float) -> bool:
 
 ## Retire un montant dû (amende…) même s'il manque de l'argent : le solde peut devenir négatif (js/40 : MW.money).
 func prelever(montant: float, raison: String = "") -> void:
+	if invite:
+		return
 	argent -= montant
 	argent_change.emit(argent)
 	if raison != "":

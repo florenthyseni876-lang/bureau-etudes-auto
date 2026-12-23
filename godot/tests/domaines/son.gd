@@ -12,7 +12,27 @@ func tests() -> Array:
 		["Enregistrements WAV des ambiances", _test_wav],
 		["Partie fermée pendant le calcul des sons", _test_fermeture_pendant_calcul],
 		["Sons générés : le générateur survit à son lecteur", _test_flux_generes],
+		["Garde du son : active à chaque image, même en pause, et presque gratuite", _test_garde_audio, MESURE],
 	]
+
+
+## GardeAudio (défaut de Godot : le fil du son lisait des réglages déjà libérés). Coût mesuré au rythme réel, ambiance en marche.
+func _test_garde_audio() -> Array:
+	var garde := get_tree().root.get_node_or_null("GardeAudio")
+	var active := garde != null and garde.is_processing() and garde.process_mode == Node.PROCESS_MODE_ALWAYS
+	await _attendre_sons()
+	var total := 0.0
+	var pire := 0.0
+	for i in 400:
+		await get_tree().process_frame
+		OS.delay_msec(8)
+		var debut := Time.get_ticks_usec()
+		AudioServer.lock()
+		AudioServer.unlock()
+		var ms := (Time.get_ticks_usec() - debut) / 1000.0
+		total += ms
+		pire = maxf(pire, ms)
+	return [active and total / 400.0 < 0.1, "active : %s ; attente %.4f ms par image en moyenne, %.2f ms au pire sur 400 images" % [active, total / 400.0, pire]]
 
 
 func _amb() -> Ambiance:

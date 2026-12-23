@@ -1,6 +1,8 @@
 class_name PanneauxReseau
 extends RefCounted
-## Fenêtre « Jouer à deux » (js/56 : MWNET.menu) : ouvrir sa partie, rejoindre celle de l'autre, quitter.
+## Fenêtre « Jouer à deux » (js/56 : MWNET.menu) : ouvrir sa partie, rejoindre celle de l'autre, quitter ; messages courts.
+
+const PHRASES := ["J'arrive !", "Rejoins-moi au garage.", "Attends-moi.", "Merci !", "On va dormir ?"]
 
 
 static func ouvrir(s: PartieADeux) -> Panneau:
@@ -30,8 +32,9 @@ static func _remplir(p: Panneau, s: PartieADeux) -> void:
 		"attente":
 			_attente(p, c, s)
 		"a_deux":
-			p.carte(c, "Vous jouez avec %s" % s.ami, "Dans votre partie." if s.hote() else "Dans sa partie.", [], [["Quitter la partie à deux", s.quitter]], PresenceAmi.VERT)
-			p.texte(c, "Le menu et les fenêtres n'arrêtent plus le temps : le monde continue pour l'autre joueur.")
+			p.carte(c, "Vous jouez avec %s" % s.ami, "Dans votre partie." if s.hote() else "Dans sa partie.", [], [["Écrire un message", func() -> void: ecrire(s)], ["Quitter la partie à deux", s.quitter]], PresenceAmi.VERT)
+			p.texte(c, "Les clients et le stock sont ceux du garage de l'hôte ; chacun touche la paie des voitures qu'il rend et garde son expérience. " + ("" if s.hote() else "Votre propre partie est à l'abri : vous la retrouverez en partant. ")
+				+ "Le menu et les fenêtres n'arrêtent plus le temps.")
 	(func() -> void:
 		for b in p.boutons():
 			if is_instance_valid(p) and c.is_ancestor_of(b):
@@ -42,6 +45,10 @@ static func _remplir(p: Panneau, s: PartieADeux) -> void:
 static func _choix(p: Panneau, c: VBoxContainer, s: PartieADeux) -> void:
 	var prenom := _saisie(p, c, "Votre prénom", Reglages.prenom, "Prénom", 14)
 	var retenir := func() -> void: Reglages.modifier("prenom", MessagesReseau.nom_propre(prenom.text) if prenom.text.strip_edges() != "" else "")
+	if TransportSteam.disponible():
+		p.carte(c, "Inviter un ami Steam", "Il accepte l'invitation, rien à saisir.", [], [["Inviter un ami", func() -> void:
+			retenir.call()
+			s.heberger(prenom.text, true)]])
 	p.carte(c, "Ouvrir ma partie", "L'autre joueur vous rejoint. Vous recevez une adresse et un code à lui donner.", [], [["Ouvrir ma partie", func() -> void:
 		retenir.call()
 		s.heberger(prenom.text)]])
@@ -66,6 +73,10 @@ static func _choix(p: Panneau, c: VBoxContainer, s: PartieADeux) -> void:
 
 
 static func _attente(p: Panneau, c: VBoxContainer, s: PartieADeux) -> void:
+	if s.transport.peut_inviter():
+		p.carte(c, "Votre partie est ouverte", "Choisissez un ami dans la liste de Steam : il entre dès qu'il accepte.", [], [["Inviter un ami", s.transport.inviter], ["Fermer la partie", s.quitter]], PresenceAmi.VERT)
+		p.texte(c, "Vous pouvez fermer cette fenêtre et jouer en attendant.")
+		return
 	var lignes := []
 	var l := s.adresses()
 	for i in mini(l.size(), 4):
@@ -76,6 +87,28 @@ static func _attente(p: Panneau, c: VBoxContainer, s: PartieADeux) -> void:
 		lignes.append(["Code", " ".join(s.code.split(""))])
 	p.carte(c, "Votre partie est ouverte", "Donnez ceci à l'autre joueur : menu, « Jouer à deux », « Rejoindre ».", lignes, [["Fermer la partie", s.quitter]], PresenceAmi.VERT)
 	p.texte(c, "Vous pouvez fermer cette fenêtre et jouer en attendant.\nCes adresses marchent sur le même réseau (même box). Si Windows demande une autorisation, acceptez-la pour les réseaux privés.")
+
+
+## Message court (js/56 chatPanel) ; des phrases toutes prêtes pour la manette.
+static func ecrire(s: PartieADeux) -> Panneau:
+	var p := Panneau.creer("Message à %s" % s.ami, "80 lettres au plus, affiché en haut de son écran", 620.0, 330.0)
+	var envoyer := func(t: String) -> void:
+		if s.dire(t):
+			p.fermer()
+	var e := _saisie(p, p.corps(), "Votre message", "", "", 80)
+	e.text_submitted.connect(envoyer)
+	var g := HFlowContainer.new()
+	p.corps().add_child(g)
+	for t: String in PHRASES:
+		g.add_child(p._bouton(t, envoyer.bind(t)))
+	p.bouton_pied("Fermer", p.fermer)
+	p.bouton_pied("Envoyer", func() -> void: envoyer.call(e.text))
+	Interface.ouvrir(p)
+	if not Reglages.manette_active:
+		(func() -> void:
+			if is_instance_valid(e):
+				e.grab_focus()).call_deferred()
+	return p
 
 
 static func _saisie(_p: Panneau, c: VBoxContainer, libelle: String, valeur: String, exemple: String, longueur: int) -> LineEdit:

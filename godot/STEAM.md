@@ -16,6 +16,28 @@
    `Plateforme.choisir()` seulement si Steam répond. Sans Steam, le jeu doit toujours démarrer.
 3. Exporter avec les préréglages « Linux boutique » et « Windows boutique » (`custom_features="boutique"` : pas de mode administrateur).
 
+## Jouer à deux par Steam
+
+Écrit et testé avec un **faux Steam** : `scripts/reseau/transport_steam.gd` (salon réservé aux amis, invitation, messages). Il se
+branche au même endroit que le réseau local, sans aucune règle de jeu en plus. Il s'active tout seul quand l'objet « Steam » de GodotSteam
+est là **et** qu'il a les fonctions attendues ; sinon le jeu garde le réseau local et écrit dans le journal ce qui diffère.
+
+**À contrôler en premier.** Les noms des fonctions et des signaux viennent de mémoire : la documentation de GodotSteam n'était pas
+joignable pendant l'écriture. `TransportSteam.manques(Engine.get_singleton("Steam"))` donne la liste exacte des écarts ; les corriger dans
+`FONCTIONS`, `SIGNAUX` et les constantes en tête du fichier (type de salon, envoi sûr ou non, états d'un membre), et le nom du champ
+de l'expéditeur dans `_expediteur`. Le contrôle vérifie les noms et le nombre d'arguments, pas leur ordre ni leur sens.
+
+**Ne peut être essayé qu'avec l'identifiant d'application**, deux comptes Steam et deux ordinateurs :
+
+- démarrage de Steam (à faire dans `plateforme_steam.gd`, avant que le module « reseau » se branche : priorité 95, puis 96) ;
+- ouverture du salon, fenêtre d'invitation, ami qui accepte en jeu (`join_requested`) ;
+- ami qui accepte jeu fermé (`+connect_lobby` sur la ligne de commande ; à autoriser dans Steamworks) ;
+- messages à travers deux connexions Internet : délai, pertes, positions fluides ;
+- départ, coupure du réseau, mise en veille, fermeture de Steam pendant la partie ;
+- fenêtre de Steam par-dessus le jeu, et sur Steam Deck.
+
+En dehors d'une partie à deux, c'est `Plateforme.avancer()` qui doit appeler `run_callbacks` : sans cela, les invitations n'arrivent pas.
+
 ## Sauvegardes en ligne (Auto-Cloud)
 
 Dossier du jeu : `BureauEtudesAuto` (Windows : `%APPDATA%` ; Linux : `~/.local/share`).

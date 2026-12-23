@@ -137,14 +137,14 @@ func _test_menu() -> Array:
 	var m := MenuPrincipal.ouvrir(jeu)
 	await get_tree().process_frame
 	r.pause = get_tree().paused and not jeu.hud.visible and get_viewport().get_camera_3d() != jeu.camera
-	r.sans_partie = _textes(m) == ["Nouvelle partie", "Jouer à deux", "Réglages", "Succès", "Crédits", "Quitter"]
+	r.sans_partie = _textes(m) == ["Nouvelle partie", "Bureau d'études (mode libre)", "Jouer à deux", "Réglages", "Succès", "Crédits", "Quitter"]
 	await _echap()
 	r.echap = not jeu.menu.ouvert and is_instance_valid(m)
-	(m._boutons.get_child(2) as Button).pressed.emit()
+	(m._boutons.get_child(3) as Button).pressed.emit()
 	r.reglages = jeu.menu.visible and jeu.menu._reglages.visible and not m._racine.visible
 	await _echap()
 	r.retour = not jeu.menu.visible and m._racine.visible and get_tree().paused
-	(m._boutons.get_child(4) as Button).pressed.emit()
+	(m._boutons.get_child(5) as Button).pressed.emit()
 	await get_tree().process_frame
 	var p := Interface.panneau_actif() as Panneau
 	r.credits = p != null and p.nombre_onglets() == 3
@@ -253,7 +253,7 @@ func _test_manette() -> Array:
 	r.aide = jeu.hud.lbl_aide.text.contains("Y : descendre") and jeu.hud.lbl_aide.text.contains("Start : menu")
 	# toute action du jeu a une commande à la manette, sauf celles réservées au clavier
 	var sans := Reglages.ACTIONS.keys().filter(func(a: String) -> bool: return Reglages.nom_bouton(a) == "")
-	r.completes = sans == ["performances"]
+	r.completes = sans == ["performances", "message"]      # message : par le menu, « Jouer à deux »
 	# deux actions sur le même bouton : seulement dans des contextes différents
 	var doubles: Array[String] = []
 	for a: String in Reglages.ACTIONS:

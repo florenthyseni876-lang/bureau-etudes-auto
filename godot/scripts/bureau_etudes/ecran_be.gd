@@ -15,9 +15,9 @@ var pages: Array = []             ## [[nom, Callable(conteneur)]…]
 var _a_remplir := {}
 
 
-func _preparer(p_car: Carriere, p_titre: String, l_pages: Array) -> void:
+func _preparer(p_car: Carriere, p_titre: String, l_pages: Array, projet: EntrepriseBE = null) -> void:
 	car = p_car
-	e = car.marque
+	e = projet if projet else car.marque
 	titre = p_titre
 	pause_jeu = true
 	_construire("", 1250.0, 700.0)
@@ -43,8 +43,15 @@ func _exit_tree() -> void:
 
 
 func _ville(visible_: bool) -> void:
-	if car and is_instance_valid(car.jeu) and is_instance_valid(car.jeu.hud):
-		car.jeu.hud.visible = visible_
+	if car == null or not is_instance_valid(car.jeu) or not is_instance_valid(car.jeu.hud):
+		return
+	var hud: CanvasLayer = car.jeu.hud
+	if not visible_ and hud.visible:
+		hud.visible = false
+		hud.set_meta("cache_be", true)
+	elif visible_ and hud.has_meta("cache_be"):      # au menu principal, il était déjà caché : il le reste
+		hud.remove_meta("cache_be")
+		hud.visible = true
 
 
 ## (Re)construit une page.

@@ -22,6 +22,7 @@ const MESSAGES_PAR_S := 200.0       ## au-delà, l'autre jeu est fautif : on cou
 const REFUS_MAX := 20               ## messages illisibles tolérés
 const CODES_FAUX := 5               ## essais avant une pause de PAUSE_CODES secondes
 const PAUSE_CODES := 30.0
+const REPOS_MOT := 0.8              ## s entre deux messages écrits (js/56)
 const REFUS := {
 	"code": "Ce n'est pas le bon code : demandez-le à l'autre joueur.",
 	"complet": "Cette partie a déjà deux joueurs.",
@@ -35,7 +36,11 @@ var etat := "seul"
 var code := ""
 var ami := ""                       ## prénom de l'autre joueur, quand on est à deux
 var message := ""                   ## dernière erreur ou nouvelle, pour le panneau
+var sommeil := SommeilADeux.new()
+var paies := PaiesADeux.new()       ## section « reseau » de la sauvegarde
+var joueur_ami := ""                ## hôte : identifiant de la partie de l'invité (paies dues)
 var presence: PresenceAmi           ## l'autre joueur dans le monde
+var atelier: AtelierADeux           ## les clients et les gestes, à deux
 var prenom := ""
 var _hote := false
 var _lien := 0                      ## correspondant accepté (hôte) ou hôte joint (invité)
@@ -50,6 +55,8 @@ var _illisibles := 0
 var _codes_faux := 0
 var _reprise_codes := 0.0
 var _voiture_dite := []
+var _mot_dit := -10.0
+var _mot_recu := -10.0
 
 
 func _init() -> void:
@@ -79,19 +86,22 @@ func adresses() -> Array[String]:
 
 # ═══════════ Ouvrir, rejoindre, quitter ═══════════
 
-func heberger(p_prenom: String) -> void:
-	_preparer(p_prenom, true, "ouverture")
+## `steam` : ouvrir par Steam (invitation d'un ami), sinon sur le réseau local.
+func heberger(p_prenom: String, steam := false) -> void:
+	_preparer(p_prenom, true, "ouverture", TransportSteam.PREFIXE if steam else "")
 	code = "" if transport.authentifie() else _nouveau_code()
 	transport.heberger()
 
 
 func rejoindre(adresse: String, p_code: String, p_prenom: String) -> void:
-	_preparer(p_prenom, false, "appel")
+	_preparer(p_prenom, false, "appel", adresse)
+	if paies.moi == "":
+		paies.moi = PaiesADeux.identifiant()
 	_code_donne = p_code.strip_edges().to_upper().left(8)
 	transport.rejoindre(adresse)
 
 
-func _preparer(p_prenom: String, p_hote: bool, p_etat: String) -> void:
+func _preparer(p_prenom: String, p_hote: bool, p_etat: String, adresse: String) -> void:
 	quitter()
 	prenom = MessagesReseau.nom_propre(p_prenom)
 	_hote = p_hote
@@ -102,7 +112,9 @@ func _preparer(p_prenom: String, p_hote: bool, p_etat: String) -> void:
 	_nouvelles = 0.0
 	_codes_faux = 0
 	_reprise_codes = 0.0
-	transport = Transport.choisir()
+	_mot_dit = -10.0
+	_mot_recu = -10.0
+	transport = Transport.choisir(adresse)
 	transport.pret.connect(_pret)
 	transport.arrive.connect(_arrive)
 	transport.recu.connect(_recu)
@@ -143,6 +155,14 @@ static func _nouveau_code() -> String:
 	return s
 
 
+## Invitation Steam acceptée, en jeu ou au lancement.
+func suivre_invitation(adresse: String) -> void:
+	if adresse == "" or a_deux():
+		return
+	rejoindre(adresse, "", Reglages.prenom)
+	PanneauxReseau.ouvrir(self)
+
+
 # ═══════════ Liaison ═══════════
 
 func _pret() -> void:
@@ -162,7 +182,7 @@ func _arrive(qui: int) -> void:
 	else:
 		_lien = qui
 		_nouvelles = _t
-		envoyer("bonjour", {"v": MessagesReseau.VERSION, "nom": prenom, "code": _code_donne})
+		envoyer("bonjour", {"v": MessagesReseau.VERSION, "nom": prenom, "code": _code_donne, "moi": paies.moi})
 
 
 func _parti(qui: int, voulu: bool) -> void:
@@ -253,6 +273,7 @@ func _accueillir(qui: int, m: Dictionary) -> void:
 		transport.renvoyer(qui)
 		return
 	_lien = qui
+	joueur_ami = m.moi
 	_codes_faux = 0
 	envoyer("bienvenue", {"v": MessagesReseau.VERSION, "nom": prenom})
 	_reunir(m.nom)
@@ -277,13 +298,24 @@ func _reunir(nom_ami: String) -> void:
 	presence.jeu = jeu
 	presence.nom_ami = ami
 	jeu.add_child(presence)
-	Interface.notifier(("%s a rejoint votre partie." if _hote else "Vous avez rejoint la partie de %s.") % ami, "bien")
+	atelier = AtelierADeux.new()
+	atelier.session = self
+	atelier.jeu = jeu
+	presence.atelier = atelier
+	jeu.add_child(atelier)
+	atelier.commencer()
+	sommeil.commencer(self)
+	Interface.notifier(("%s a rejoint votre partie." if _hote else "Vous avez rejoint la partie de %s.") % ami + " %s : lui écrire." % Reglages.nom_clavier("message"), "bien")
 	change.emit()
 
 
 func _separer() -> void:
 	if not a_deux():
 		return
+	if is_instance_valid(atelier):
+		atelier.finir()
+	atelier = null
+	sommeil.finir()
 	Partie.a_deux = false
 	if is_instance_valid(presence):
 		presence.partir()
@@ -297,8 +329,27 @@ func _message(m: Dictionary) -> void:
 	match m.m:
 		"pos":
 			presence.suivi.ajouter(m, _t)
+		"capacites", "paie", "paie_recue", "geste", "tenir", "lacher", "action", "reponse", "note", "heure", "garage", "ordre", "ordres", "voitures":
+			atelier.message(m)
+		"dodo", "nuit":
+			sommeil.message(m)
 		"voiture":
 			presence.choisir_voiture(m.id, m.couleur)
+		"mot":
+			if _t - _mot_recu > REPOS_MOT * 0.5 and str(m.txt).strip_edges() != "":
+				_mot_recu = _t
+				Interface.notifier("%s : %s" % [ami, m.txt], "bien")
+
+
+## Message court à l'autre joueur (js/56 sendChat) ; faux s'il est vide, trop rapproché ou si l'on joue seul.
+func dire(texte: String) -> bool:
+	texte = " ".join(texte.split(" ", false)).left(80)
+	if not a_deux() or texte == "" or _t - _mot_dit < REPOS_MOT:
+		return false
+	_mot_dit = _t
+	envoyer("mot", {"txt": texte})
+	Interface.notifier("Vous : " + texte, "info")
+	return true
 
 
 func _process(_delta: float) -> void:
@@ -319,22 +370,27 @@ func _process(_delta: float) -> void:
 			_perdu("Connexion perdue : %s ne répond plus." % ami)
 			return
 		presence.maintenant = _t
+		if Input.is_action_just_pressed("message") and not Interface.bloque_le_jeu():
+			PanneauxReseau.ecrire(self)
 		_t_envoi -= delta
 		if _t_envoi <= 0.0:
 			_t_envoi = ENVOI if _t_envoi < -ENVOI else _t_envoi + ENVOI
 			_dire_ou_je_suis()
+		atelier.avancer(delta)
+		sommeil.avancer(delta)
 
 
 func _dire_ou_je_suis() -> void:
 	var vo := jeu.mode == "volant" and jeu.voiture_conduite != null
 	var v := jeu.voiture_conduite if vo else jeu.voiture
-	var dite := [v.modele_id, v.couleur.to_html(false)]
+	var oc := atelier.ordre_conduit() if vo and v != jeu.voiture else ""
+	var dite := [jeu.voiture.modele_id, jeu.voiture.couleur.to_html(false)]
 	if dite != _voiture_dite:
 		_voiture_dite = dite
 		envoyer("voiture", {"id": dite[0], "couleur": dite[1]})
 	var p := v.physique
 	var pos := v.global_position if vo else jeu.pieton.global_position
-	envoyer("pos", {"t": int(_t * 1000.0), "vo": vo,
+	envoyer("pos", {"t": int(_t * 1000.0), "vo": vo, "oc": oc,
 		"x": snappedf(pos.x, 0.01), "y": snappedf(pos.y, 0.01), "z": snappedf(pos.z, 0.01),
 		"c": snappedf(wrapf(jeu.pieton.rotation.y - PI, -PI, PI), 0.01),
 		"vx": snappedf(v.global_position.x, 0.01), "vz": snappedf(v.global_position.z, 0.01), "vc": snappedf(wrapf(p.ry, -PI, PI), 0.001),

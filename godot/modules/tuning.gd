@@ -17,6 +17,8 @@ func brancher() -> void:
 	Sauvegarde.enregistrer_section("tuning", t.ecrire, t.lire)
 	(jeu.get_node("Police") as Police).infractions.conformite = t.conformite
 	var a := jeu.atelier
+	a.payeur_ici = func(zone: String) -> String: return "emp" if Tuning.EMPLOIS.get(str(t.carriere.c.emp), "") == zone else ""
+	a.tuning_ici = func(zone: String) -> bool: return t.capacites(zone).any
 	var accueil := a.accueil_garage
 	a.accueil_garage = func(zone: String) -> bool:
 		if zone in Tuning.TAUX:

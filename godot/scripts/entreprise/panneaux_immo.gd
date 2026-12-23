@@ -139,7 +139,7 @@ static func _chez_soi(car: Carriere, pan: Panneau, o: Container, id: String) -> 
 			pan.fermer()
 			entrer(car, id)]] if car.logis.dedans == "" else []) + [["Dormir jusqu'à %s" % Immobilier.heure(im.reveil(id)), func() -> void:
 			pan.fermer()
-			nuit_noire(car, func() -> void: im.dormir(id)), nuit],
+			coucher(car, func() -> void: nuit_noire(car, func() -> void: im.dormir(id))), nuit],
 		["Coffre", func() -> void:
 			pan.fermer()
 			coffre(car, id)],
@@ -330,6 +330,15 @@ static func studio(car: Carriere) -> Panneau:
 	pan.bouton_pied("Fermer", pan.fermer, true)
 	Interface.ouvrir(pan)
 	return pan
+
+
+## Passe la nuit ; à deux, elle ne passe que si les deux joueurs dorment (SommeilADeux).
+static func coucher(car: Carriere, faire: Callable) -> void:
+	var s := car.jeu.get_node_or_null("PartieADeux") as PartieADeux
+	if s and s.a_deux():
+		s.sommeil.vouloir(faire)
+	else:
+		faire.call()
 
 
 ## Fondu au noir pendant la nuit (js/40 sleep) : l'action se fait écran noir.

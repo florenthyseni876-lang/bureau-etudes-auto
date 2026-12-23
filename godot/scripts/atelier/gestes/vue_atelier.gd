@@ -262,7 +262,7 @@ func _suivante(fam: String, lab: String) -> Interactif:
 
 ## Lignes du menu : [{lab, possible, raison, serie, n}].
 func entrees(it: Interactif) -> Array:
-	var r := it.pourquoi_pas()
+	var r := jeu.interactions.raison_dite(it)
 	var l := [{"lab": it.texte(), "possible": r == "", "raison": r, "serie": false, "n": 1}]
 	var fam := famille(it.nom)
 	var lab := _sans_numero(it.texte())
@@ -296,8 +296,8 @@ func occupe() -> bool:
 
 
 func _couper_geste() -> void:
-	if _geste != null and _geste.continu and _geste.relache.is_valid():
-		_geste.relache.call()
+	if _geste != null and _geste.continu:
+		jeu.interactions.relacher(_geste)
 	_geste = null
 	_serie = {}
 	if jeu.interactions.bruitages:
@@ -313,7 +313,7 @@ func _avancer_geste(delta: float) -> void:
 	if jeu.interactions.bruitages:
 		jeu.interactions.bruitages.continu(_geste.son)
 	if _geste.continu:   # verser l'huile : tant que le bouton de la souris est tenu
-		_geste.action.call(delta)
+		jeu.interactions.agir_continu(_geste, delta)
 		return
 	_ecoule += delta
 	if _ecoule < _geste.maintien:
@@ -323,8 +323,7 @@ func _avancer_geste(delta: float) -> void:
 	if jeu.interactions.bruitages:
 		jeu.interactions.bruitages.continu("")
 		jeu.interactions.bruitages.jouer("fait")
-	fait.action.call()
-	jeu.interactions.action_faite.emit(fait)
+	jeu.interactions.agir(fait)
 	if not _serie.is_empty():
 		_serie.n += 1
 		_geste = _suivante(_serie.famille, _serie.lab) if int(_serie.n) < MAX_SERIE else null
@@ -500,7 +499,7 @@ func _maj_etiquette() -> void:
 	_etiquette.visible = it != null and _menu == null
 	if it == null:
 		return
-	var r := it.pourquoi_pas()
+	var r := jeu.interactions.raison_dite(it)
 	var outil := OutilsGeste.pour(it, voiture.modele_id)
 	_etiquette.text = "[b]%s[/b]" % it.texte() + ("\n[color=#fbb83f]%s[/color]" % outil if outil != "" else "") + ("\n[color=#a8acb4]%s[/color]" % r if r != "" else "")
 	_etiquette.reset_size()

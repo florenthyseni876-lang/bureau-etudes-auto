@@ -8,6 +8,7 @@ const VERT := Color("3cd36a")
 const REPOS_VOITURE := 1.0          ## s au moins entre deux changements de voiture : construire une carrosserie coûte
 
 var jeu: Jeu
+var atelier: AtelierADeux
 var nom_ami := ""
 var suivi := SuiviAmi.new()
 var maintenant := 0.0               ## horloge de la session, tenue par PartieADeux
@@ -61,8 +62,14 @@ func _physics_process(delta: float) -> void:
 	etat = suivi.a(maintenant)
 	if etat.is_empty():
 		return
-	if voiture:
-		voiture.cible = etat
+	if etat.oc != "":
+		if atelier:
+			atelier.conduite_ami(etat, delta)       # il conduit la voiture d'un client ; la sienne reste où il l'a laissée
+	else:
+		if atelier:
+			atelier.fin_conduite_ami()
+		if voiture:
+			voiture.cible = etat
 	silhouette.visible = not etat.vo
 	etiquette.visible = true
 	if etat.vo:
@@ -84,6 +91,8 @@ func _physics_process(delta: float) -> void:
 
 func _batir_voiture(id: String, couleur: Color) -> void:
 	if voiture:
+		if atelier:
+			atelier.fermer_aides()          # un travail en cours sur l'ancienne voiture n'a plus d'objet
 		jeu.retirer_voiture(voiture)
 	voiture = VoitureAmi.new()
 	voiture.name = "VoitureAmi"

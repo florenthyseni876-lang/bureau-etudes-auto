@@ -12,15 +12,26 @@ const ENTRETIENS := {"suivi": ["Entretien suivi", "Tout est fait à temps"], "ne
 var S: Dictionary
 var E: MoteurBE
 var C: VehiculeBE
-var dmg := {}                     ## fatigue de chaque organe, gardée d'un essai à l'autre
-var casse := {}                   ## {k, rpm, v} : organe cassé
+var usure: Dictionary             ## {dmg, casse, pannes} : partagée entre le banc et la piste (EntrepriseBE.usure)
+var dmg: Dictionary:              ## fatigue de chaque organe, 1 = casse
+	get: return usure.dmg
+	set(v): usure.dmg = v
+var casse: Dictionary:            ## {k, rpm, v} : organe cassé
+	get: return usure.casse
+	set(v): usure.casse = v
 var r := {}                       ## roulage en cours : {t, v (m/s), x, g, sh, mode, charge, rpm}
 
 
-func _init(conception: Dictionary) -> void:
+func _init(conception: Dictionary, p_usure := {"dmg": {}, "casse": {}, "pannes": {}}) -> void:
+	usure = p_usure
 	S = conception
-	E = MoteurBE.new(S)
+	E = MoteurBE.new(S, usure.pannes)
 	C = VehiculeBE.new(S, E)
+
+
+## Pannes provoquées au banc et qui jouent sur ce moteur : leurs noms.
+func pannes() -> Array:
+	return BancBE.PANNES.filter(func(k: String) -> bool: return OutilsBE.vrai(usure.pannes, k) and BancBE.panne_possible(k, E)).map(func(k: String) -> String: return BancBE.nom_panne(k, E))
 
 
 ## Contraintes de tous les organes, boîte comprise (js/14 stressCar).
@@ -54,7 +65,11 @@ func casser(k: String, rpm: float, v: float) -> void:
 
 ## Prix de la remise en état : boîte seule, ou moteur entier.
 func prix_reparation() -> float:
-	return OutilsBE.rond(float(C.costs.Transmission) * 0.7 / 50.0) * 50.0 if casse.get("k", "") == "gearbox" else E.rebuild
+	return EssaisBE.prix_casse(str(casse.get("k", "")), E, C)
+
+
+static func prix_casse(k: String, moteur: MoteurBE, vehicule: VehiculeBE) -> float:
+	return OutilsBE.rond(float(vehicule.costs.Transmission) * 0.7 / 50.0) * 50.0 if k == "gearbox" else moteur.rebuild
 
 
 func reparer() -> void:
@@ -144,7 +159,7 @@ func endurance(cible: int, conduite: String, entretien: String, hasard: Callable
 	if neg:
 		var s2 := S.duplicate(true)
 		s2.oilInt = minf(60000.0, (float(S.oilInt) if OutilsBE.vrai(S, "oilInt") else E.oilRec) * 2.5)
-		vie *= minf(1.0, MoteurBE.new(s2).life / E.life) * 0.85
+		vie *= minf(1.0, MoteurBE.new(s2, usure.pannes).life / E.life) * 0.85
 	var rmax := 0.3
 	for k: String in E.fails:
 		rmax = maxf(rmax, float(E.fails[k].r))

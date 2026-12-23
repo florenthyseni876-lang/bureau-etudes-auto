@@ -70,8 +70,8 @@ Ordre de chargement : Reglages, Interface, Partie, Sauvegarde, Catalogues.
 
 ### Jouer à deux (`scripts/reseau/`, lot 15)
 
-`PartieADeux` (nœud « PartieADeux » du jeu) tient la liaison ; `Transport` est l'interface neutre (aujourd'hui `TransportENet`,
-Steam plus tard) ; `MessagesReseau` est le SEUL endroit où l'on relit ce qui vient du réseau ; `PresenceAmi` montre l'autre joueur
+`PartieADeux` (nœud « PartieADeux » du jeu) tient la liaison ; `Transport` est l'interface neutre (`TransportENet` ;
+`TransportSteam` prêt, jamais essayé avec Steam, voir STEAM.md) ; `MessagesReseau` est le SEUL endroit où l'on relit ce qui vient du réseau ; `PresenceAmi` montre l'autre joueur
 (silhouette, `VoitureAmi`, carte, ligne du HUD) à partir de `SuiviAmi` (lissage). Ouvrir une partie : port UDP 24870.
 
 - **L'hôte fait autorité** (argent, clients, pièces, horloge) ; l'invité envoie des demandes, l'hôte les vérifie et répond.
@@ -81,6 +81,18 @@ Steam plus tard) ; `MessagesReseau` est le SEUL endroit où l'on relit ce qui vi
 - À deux, le menu Échap et les panneaux ne suspendent plus le monde : `Partie.a_deux` neutralise la pause et `arreter_horloge` ;
   `Interface.bloque_le_jeu()` reste vrai (menu compris) et coupe nos commandes. Ne jamais écrire `get_tree().paused = true` sans
   regarder `Partie.a_deux`.
+- `AtelierADeux` : l'invité envoie des demandes (`geste` = nom d'un `Interactif`, `action` = fonction d'`Atelier`), l'hôte les rejoue
+  avec les mains (`mains`), les outils et l'expérience de l'invité, puis renvoie l'état. Chez l'invité, `Atelier.mandataire` et
+  `Interactions.detour` transforment ses actions en demandes : **une nouvelle action d'`Atelier` appelée par un panneau doit commencer
+  par `if mandataire.is_valid()`** ; une nouvelle famille de gestes n'a rien à faire (son préfixe de nom va dans `GESTES`).
+  `Partie.invite` : ni horloge, ni dépense, ni sauvegarde chez l'invité ; sa partie est sur le disque et revient au départ.
+- `PaiesADeux` : la paie d'une voiture va à qui l'a rendue ; dette notée dans la sauvegarde de l'hôte, reçu de l'invité, identifiant
+  par paie : ni perdue ni doublée par une coupure (section « reseau » de la sauvegarde).
+- `SommeilADeux` : passer une nuit = `PanneauxImmo.coucher(car, faire)`, jamais `Immobilier.dormir` directement depuis un panneau.
+- Voiture de l'hôte (`Atelier.a_moi`) : l'invité peut aider, avec les pièces et les outils de l'hôte ; chez lui l'ordre porte
+  `noir.ext = "ami"`. La rendre est refusé : aucun paiement possible. Essai sur route de l'invité : second `EssaiRoute` chez l'hôte.
+- Faire agir un point : `jeu.interactions.agir(i)` / `agir_continu` / `relacher`, jamais `i.action.call()` directement.
+- Messages courts : touche T (`message`) ou fenêtre « Jouer à deux » ; `PartieADeux.dire(texte)`.
 - Tests : `Partenaire` (tests/cadre) lance un vrai deuxième jeu et le pilote ; les ordres sont les méthodes de `second_joueur.gd`.
 
 ### Événements (`Partie.evenement`)
@@ -100,6 +112,7 @@ Nom `"domaine:quoi"`, données dans un dictionnaire. Chaque domaine documente le
 | `atelier:client_parti` | `ordre`, `raison` | atelier/atelier.gd |
 | `pannes:essai` | `ordre`, `indices`, `metres` | atelier/pannes/essai_route.gd (fin d'un essai sur route) |
 | `carriere:emploi` | `id` (poste) | carriere/carriere.gd (embauche, démission, promotion) |
+| `carriere:mission` | `titre`, `note` (sur 20) | bureau_etudes/missions_be.gd (mission d'ingénieur validée) |
 | `carriere:diplome` | `id` | carriere/carriere.gd |
 | `carriere:paie` | `montant` | carriere/carriere.gd (paie à la semaine) |
 | `carriere:operation` | `zone`, `dx`, `motif`, `cat` | carriere/societe.gd (mouvement du compte d'un garage) |
@@ -209,11 +222,14 @@ La marque du joueur : `car.marque` (`EntrepriseBE`, `G` vide tant qu'elle n'est 
 `car.peut_fonder(capital)`, `car.investisseurs()`, `car.siege(usine)`, `car.clore_marque()` ; événement `carriere:marque` {nom, usine}.
 Écrans : `EcranMarque.ouvrir(car, page)` (quartier général, sept pages ; le temps de la marque ne passe que là, ville en pause),
 `EcranConception.ouvrir(car)` (sept étapes, réglages de la table `UI`, règles dans `ConceptionBE`), `CourseBE`. Base commune `EcranBE` ;
-banc d'essai `EcranBanc.ouvrir(car)` sur le modèle `BancBE` (js/08, 12, 14 : températures, pannes, fatigue, casse ; identique au web sur
+banc d'essai `EcranBanc.ouvrir(car)` sur le modèle `BancBE` (js/08, 12, 14 : températures, pannes, fatigue, casse, vue des quatre temps `CycleBE` (js/10, 13) ; identique au web sur
 40 moteurs) ; moteurs enregistrés `MesMoteursBE` (js/27, dans `G.moteurs`). Un `EcranBE` met la ville en pause et la relance à la fermeture
 du dernier écran empilé : ne pas utiliser `pause_jeu` avec lui ; voiture conçue en 3D : `Voiture3dBE.creer(conception)` (js/24, 60 à 110 ms, à garder plutôt qu'à refaire), plateau tournant `Vue3dBE`,
 moteur en 3D : `Moteur3dBE.creer(moteur)` (js/07 et 07b, 55 ms en moyenne ; `pieces`, `poser(angle)`, `ecorcher`, `chauffer(T, thermique, casse)`, `designer(i)` ; pièces comparées au web sur 79 moteurs) et ses commandes `VueMoteurBE`,
-essais de la voiture `EcranEssais.ouvrir(car)` (js/11, 17, 25, 26) sur le modèle `EssaisBE` (départ arrêté, vitesse stabilisée, endurance, fiche technique ; identiques au web sur 40 voitures) et la piste en 3D `PisteBE` (cinq décors, quatre vues), son en direct `SonEssaiBE`,
+mode libre `EcranConception.ouvrir_libre(car)` (projet `LibreBE` : ni époque ni marque, gardé dans `c.libre` ; depuis le menu principal, `ouvrir_libre(car, true)`, gardé dans `user://bureau_libre.json` sans toucher à la partie) ; missions d'ingénieur du Centre technique `MissionsBE` (js/42 : `centre(car)`, `evaluer`, `soumettre` ; état `c.mission`, `c.grade`),
+essais de la voiture `EcranEssais.ouvrir(car)` (js/11, 17, 25, 26) sur le modèle `EssaisBE` (départ arrêté, vitesse stabilisée, endurance, fiche technique ; identiques au web sur 40 voitures) atelier de montage `EcranMontage.ouvrir(car, projet, nom)` (js/28 : règles `MontageBE`, hall 3D `AtelierMontageBE`, première personne au clavier, à la souris ou à la manette),
+et la piste en 3D `PisteBE` (cinq décors, quatre vues), son en direct `SonEssaiBE`,
+fatigue, casse et pannes provoquées communes au banc et à la piste : `EntrepriseBE.usure`,
 roues à part pour les faire tourner : `Voiture3dBE.creer(conception, true)`,
 modèles en vente exposés au quai de l'usine siège ; dessins `DessinVoitureBE` (profil 2D) et `GrapheBE` (courbes, barres). Accès : bureau d'études ou porte de l'usine siège, terrain industriel.
 Honnêteté (js/49, `scripts/carriere/arnaque.gd`, `car.arnaque`, classe `Arnaque`, état `c.arn`) : facture arrondie
@@ -328,6 +344,15 @@ identiques à `donnees/performances_web.json`, vérifié par le test « Recette 
 - `RenduTuning.appliquer(carrosserie, cfg)` / `retirer(carrosserie)` : utilisable sur n'importe quelle `Carrosserie` (clients, occasions).
 - `Carrosserie.regler_peintures(caisse, capot)`, `regler_hauteur(dy)`.
 - `PanneauxTuning.accueil / menu / banc` ; `ApercuVoiture` : aperçu 3D d'une voiture dans un panneau.
+
+### Ma voiture (lot 10, `scripts/ma_voiture/`)
+
+- `MaVoiture.de(jeu)` : `etat()` (usure en % de la voiture actuelle, une fiche par voiture), `regler(champs)`, `ajouter_km(km)`,
+  `appoint(quoi)`, `declarer(panne)` / `reparer(panne)`, coffre (`outil`, `conso`, `piece`, `ranger`, `prendre`, `acheter`).
+  Événements `ma_voiture:panne` et `ma_voiture:reparee` ({id}). Section de sauvegarde « ma_voiture ». Pannes : `Voiture.PANNES`.
+- Remise à neuf : `travailler(quoi)` (vrais gestes sur la voiture du joueur : `Atelier.ouvrir_a_moi`, ordre dont `noir.ext` vaut « moi »,
+  test `Atelier.a_moi(ordre)` ; jamais enregistré ni payé ; `terminer`, `arreter_travail`) ou `devis_garage(zone)` puis `confier(zone)`.
+- `ProcedureGuidee.lancer(ma, id, fin)` : gestes à faire dans l'ordre (`cables`, `roue`, `bidon`).
 
 ### Conformité (lot 10 → police)
 
@@ -476,6 +501,8 @@ Le test noyau « Recommencer la partie 5 fois » le vérifie : y ajouter tout no
 - **Variables statiques** : jamais de `Callable` ni de nœud gardés après la partie (les vider dans `_exit_tree`).
 - **Sons calculés en direct** : toujours `FluxGenere.obtenir(freq, duree)`, jamais `AudioStreamGenerator.new()` (sinon le fil audio peut
   boucler sans fin et le jeu ne se ferme plus : défaut de Godot, expliqué dans `scripts/son/flux_genere.gd`).
+- **`GardeAudio`** (autoload) : prend et rend le verrou du son à chaque image. Ne pas le retirer : sans lui, Godot 4.7.2 peut libérer
+  les réglages d'une lecture pendant que le fil du son les lit (plantage « signal 11 », prouvé le 23 décembre 2026).
 - **Ajouter une capture** : `tests/plans/<domaine>.gd` (`extends PlansCaptures`, `plans()` → `{"nom": [minute, _plan_x]}`),
   puis `godot/outils/captures.sh nom` (Xvfb ; `RESOLUTION=3840x2160`, `RENDU=gl_compatibility`, `CLAVIER=qwerty` au besoin).
 - Le workflow GitHub `prototype-godot.yml` lance **tous** les tests avant d'exporter : un test rouge bloque les exports.
