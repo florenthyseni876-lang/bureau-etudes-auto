@@ -957,11 +957,11 @@ func rendre(o: Dictionary = {}) -> Dictionary:
 				break
 	if o.is_empty() or o.get("etat", "") != "travail":
 		return {}
-	if mandataire.is_valid():
-		mandataire.call("rendre", o.id, "")
-		return {}
 	if a_moi(o):
 		fin_moi.call(o)
+		return {}
+	if mandataire.is_valid():
+		mandataire.call("rendre", o.id, "")
 		return {}
 	if not o.has("noir") and au_comptoir.is_valid():
 		au_comptoir.call(o)   # le client relit la facture

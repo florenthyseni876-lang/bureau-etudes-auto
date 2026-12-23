@@ -70,8 +70,8 @@ Ordre de chargement : Reglages, Interface, Partie, Sauvegarde, Catalogues.
 
 ### Jouer à deux (`scripts/reseau/`, lot 15)
 
-`PartieADeux` (nœud « PartieADeux » du jeu) tient la liaison ; `Transport` est l'interface neutre (aujourd'hui `TransportENet`,
-Steam plus tard) ; `MessagesReseau` est le SEUL endroit où l'on relit ce qui vient du réseau ; `PresenceAmi` montre l'autre joueur
+`PartieADeux` (nœud « PartieADeux » du jeu) tient la liaison ; `Transport` est l'interface neutre (`TransportENet` ;
+`TransportSteam` prêt, jamais essayé avec Steam, voir STEAM.md) ; `MessagesReseau` est le SEUL endroit où l'on relit ce qui vient du réseau ; `PresenceAmi` montre l'autre joueur
 (silhouette, `VoitureAmi`, carte, ligne du HUD) à partir de `SuiviAmi` (lissage). Ouvrir une partie : port UDP 24870.
 
 - **L'hôte fait autorité** (argent, clients, pièces, horloge) ; l'invité envoie des demandes, l'hôte les vérifie et répond.

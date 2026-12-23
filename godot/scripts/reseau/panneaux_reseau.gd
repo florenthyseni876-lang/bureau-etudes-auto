@@ -45,6 +45,10 @@ static func _remplir(p: Panneau, s: PartieADeux) -> void:
 static func _choix(p: Panneau, c: VBoxContainer, s: PartieADeux) -> void:
 	var prenom := _saisie(p, c, "Votre prénom", Reglages.prenom, "Prénom", 14)
 	var retenir := func() -> void: Reglages.modifier("prenom", MessagesReseau.nom_propre(prenom.text) if prenom.text.strip_edges() != "" else "")
+	if TransportSteam.disponible():
+		p.carte(c, "Inviter un ami Steam", "Il accepte l'invitation, rien à saisir.", [], [["Inviter un ami", func() -> void:
+			retenir.call()
+			s.heberger(prenom.text, true)]])
 	p.carte(c, "Ouvrir ma partie", "L'autre joueur vous rejoint. Vous recevez une adresse et un code à lui donner.", [], [["Ouvrir ma partie", func() -> void:
 		retenir.call()
 		s.heberger(prenom.text)]])
@@ -69,6 +73,10 @@ static func _choix(p: Panneau, c: VBoxContainer, s: PartieADeux) -> void:
 
 
 static func _attente(p: Panneau, c: VBoxContainer, s: PartieADeux) -> void:
+	if s.transport.peut_inviter():
+		p.carte(c, "Votre partie est ouverte", "Choisissez un ami dans la liste de Steam : il entre dès qu'il accepte.", [], [["Inviter un ami", s.transport.inviter], ["Fermer la partie", s.quitter]], PresenceAmi.VERT)
+		p.texte(c, "Vous pouvez fermer cette fenêtre et jouer en attendant.")
+		return
 	var lignes := []
 	var l := s.adresses()
 	for i in mini(l.size(), 4):

@@ -24,6 +24,7 @@ func tests() -> Array:
 		["À deux : aider l'hôte sur sa propre voiture, sans jamais rien payer", _test_aide],
 		["À deux : la nuit ne passe que si les deux dorment", _test_sommeil],
 		["À deux : essai sur route par l'invité, suivi par l'hôte", _test_essai],
+		["Steam (imité) : inviter, rejoindre, refuser, se quitter ; version inattendue de Steam", _test_steam],
 	]
 
 
@@ -738,6 +739,7 @@ func _test_aide() -> Array:
 	jeu.descendre()
 	r.uni = await _debut(b)
 	var argent := Partie.argent
+	r.sa_voiture = await _jusqua(func() -> bool: return _s().presence.voiture != null, 8.0)      # elle compte aussi
 	var voitures := jeu.voitures.size()
 	r.travail = ma.travailler("vidange") == ""
 	var o := ma.travail()
@@ -751,6 +753,13 @@ func _test_aide() -> Array:
 		await b.dire("point", ["vidange:%s:%s" % [id, etape[0]], "fait"])
 		r[etape[0]] = await _jusqua(func() -> bool: return a.gestes_de(o).ecrire()[etape[1]] == etape[2], 8.0)
 		await _vu(b, func(x: Dictionary) -> bool: return x.ordres[id].gestes[0][etape[1]] == etape[2])
+	# un refus parle des chandelles, comme pour l'hôte, pas d'un pont qui n'est pas là
+	var essai := Interactif.creer("vidange:%s:essai" % id, jeu.voiture, "Essai", func() -> void: pass)
+	essai.raison = func() -> String: return "Levez d'abord le pont."
+	jeu.interactions.ajouter(essai)
+	var dit := str(_s().atelier._point(essai.nom))
+	r.mots_de_la_rue = dit == jeu.interactions.raison_dite(essai) and not "pont" in dit and "chandelles" in dit
+	jeu.interactions.retirer_par_nom(essai.nom)
 	r.fournitures = a.gestes_de(o).ecrire().fournitures and _s().atelier.mains.objets.is_empty()
 	# il essaie de la « rendre » : refusé, rien n'est payé ni compté
 	await b.dire("agir", ["rendre", id, ""])
@@ -758,7 +767,8 @@ func _test_aide() -> Array:
 	r.pas_rendue = o in a.ordres and Partie.argent == argent and int(a.stats.rendues) == 0
 	# l'hôte finit seul : le travail disparaît des deux côtés, la voiture reste
 	ma.arreter_travail()
-	r.finie = not (await _vu(b, func(x: Dictionary) -> bool: return x.ordres.is_empty())).is_empty() and jeu.voitures.size() == voitures
+	r.finie = not (await _vu(b, func(x: Dictionary) -> bool: return x.ordres.is_empty())).is_empty()
+	r.voiture_reste = jeu.voitures.size() == voitures
 	# une batterie, par les boutons : posée par l'invité, avec la pièce du coffre de l'hôte
 	a.gestes_detailles = false
 	ma.regler({"batt": 5.0})
@@ -897,6 +907,20 @@ func _test_paie() -> Array:
 	s.atelier._verser()
 	r.recu_renvoye = await _jusqua(func() -> bool: return s.paies.dues.is_empty(), 5.0)
 	r.pas_doublee = absf((await b.dire("atelier")).argent - 777.0 - payes[0]) < 0.01
+	# 2 bis. son disque est plein : il a l'argent à l'écran, mais aucun reçu ne part tant que ce n'est pas écrit
+	await b.dire("disque_plein", [true])
+	s.paies.devoir(s.joueur_ami, 7.0, "essai")
+	payes[0] = float(payes[0]) + 7.0
+	s.atelier._verser()
+	await _vu(b, func(x: Dictionary) -> bool: return absf(x.argent - 777.0 - payes[0]) < 0.01)
+	s.atelier._verser()
+	await _images(90)
+	r.pas_de_recu = s.paies.dues.size() == 1
+	await b.dire("disque_plein", [false])
+	s.atelier._verser()
+	r.recu_ecrit = await _jusqua(func() -> bool: return s.paies.dues.is_empty(), 5.0)
+	d = await b.dire("atelier")
+	r.une_fois_ecrite = absf(d.argent - 777.0 - payes[0]) < 0.01 and absf(d.disque.partie.argent - 777.0 - payes[0]) < 0.01
 	# 3. il rend une autre voiture et son jeu plante aussitôt : payée sur son disque, ou encore due ; jamais les deux ni aucune
 	await _pied(b, comptoir)
 	o = await _prete(b)
@@ -909,9 +933,188 @@ func _test_paie() -> Array:
 	var sur_disque: float = disque.partie.argent - 777.0 - payes[0]
 	var encore_due := not s.paies.dues.is_empty()
 	var ecrite := absf(sur_disque - payes[1]) < 0.01
-	r.plantage = payes.size() == 2 and (ecrite or (encore_due and absf(sur_disque) < 0.01)) and (not encore_due or not ecrite or disque.sections.reseau.recues.size() == 2)
+	r.plantage = payes.size() == 2 and (ecrite or (encore_due and absf(sur_disque) < 0.01)) and (not encore_due or not ecrite or disque.sections.reseau.recues.size() == 3)
 	r.hote = Partie.argent == argent
 	# 4. hôte patron : la facture entre au compte du garage, l'invité a la part d'un mécanicien
 	var part := PaiesADeux.part({"pay": 200.0, "mainOeuvre": 100.0}, {"net": true})
 	r.patron = is_equal_approx(part, 55.0) and PaiesADeux.part({"pay": 1e9, "mainOeuvre": 0.0}, {"net": false}) == PaiesADeux.MAXIMUM
 	return [r.values().all(func(x: bool) -> bool: return x), "%s · paies %s ; après le plantage : écrite %s, encore due %s" % [r, payes, ecrite, encore_due]]
+
+
+# ═══════════ Steam imité ═══════════
+
+## Ce que l'on attend de GodotSteam, sans réseau : `Relais` relie les faux Steam de deux joueurs. Les rappels n'arrivent que
+## pendant run_callbacks, comme avec le vrai.
+class Relais extends RefCounted:
+	var steams := {}
+	var membres: Array[int] = []
+	var salon := 0
+
+	func dire_a_tous(signal_: String, arguments: Array, sauf := 0) -> void:
+		for id in membres:
+			if id != sauf:
+				steams[id].rappels.append([signal_] + arguments)
+
+
+class FauxSteam extends RefCounted:
+	signal lobby_created(connect_: int, lobby_id: int)
+	signal lobby_joined(lobby_id: int, permissions: int, locked: bool, response: int)
+	signal lobby_chat_update(lobby_id: int, changed_id: int, making_change_id: int, chat_state: int)
+	signal join_requested(lobby_id: int, steam_id: int)
+	signal network_messages_session_request(remote_steam_id: int)
+	signal network_messages_session_failed(reason: int, remote_steam_id: int, connection_state: int, debug_message: String)
+	var moi := 0
+	var relais: WeakRef
+	var rappels: Array = []
+	var boite: Array = []
+	var sessions := {}
+	var invitations := 0
+	var connecte := true
+
+	func _init(id: int, r: Relais) -> void:
+		moi = id
+		relais = weakref(r)
+		r.steams[id] = self
+
+	func createLobby(_type: int, _max: int) -> void:
+		var r: Relais = relais.get_ref()
+		if not connecte:
+			rappels.append(["lobby_created", 3, 0])
+			return
+		r.salon = 109775240000000001
+		r.membres = [moi]
+		rappels.append(["lobby_created", 1, r.salon])
+		rappels.append(["lobby_joined", r.salon, 0, false, 1])      # le vrai prévient aussi celui qui a créé le salon
+
+	func joinLobby(salon: int) -> void:
+		var r: Relais = relais.get_ref()
+		if salon != r.salon or r.membres.size() >= 2 or r.membres.is_empty():
+			rappels.append(["lobby_joined", salon, 0, false, 4])
+			return
+		r.membres.append(moi)
+		rappels.append(["lobby_joined", salon, 0, false, 1])
+		r.dire_a_tous("lobby_chat_update", [salon, moi, moi, 1], moi)
+
+	func leaveLobby(salon: int, etat := 2) -> void:
+		var r: Relais = relais.get_ref()
+		r.membres.erase(moi)
+		r.dire_a_tous("lobby_chat_update", [salon, moi, moi, etat])
+
+	func getLobbyOwner(_salon: int) -> int:
+		return relais.get_ref().membres[0]
+
+	func activateGameOverlayInviteDialog(_salon: int) -> void:
+		invitations += 1
+
+	func sendMessageToUser(qui: int, octets: PackedByteArray, _drapeaux: int, _canal: int) -> int:
+		sessions[qui] = true
+		var autre: FauxSteam = relais.get_ref().steams[qui]
+		if not autre.sessions.has(moi):
+			autre.rappels.append(["network_messages_session_request", moi])
+		autre.boite.append({"payload": octets, "remote_steam_id": moi})
+		return 1
+
+	func receiveMessagesOnChannel(_canal: int, maximum: int) -> Array:
+		var l := boite.filter(func(m: Dictionary) -> bool: return sessions.has(m.remote_steam_id)).slice(0, maximum)
+		boite = boite.filter(func(m: Dictionary) -> bool: return not m in l)
+		return l
+
+	func acceptSessionWithUser(qui: int) -> bool:
+		sessions[qui] = true
+		return true
+
+	func closeSessionWithUser(qui: int) -> bool:
+		return sessions.erase(qui)
+
+	func run_callbacks() -> void:
+		var l := rappels
+		rappels = []
+		for x: Array in l:
+			callv("emit_signal", x)
+
+
+class VieuxSteam extends RefCounted:
+	signal lobby_created(lobby_id: int)
+	func createLobby(_type: int) -> void:
+		pass
+
+
+func _test_steam() -> Array:
+	var r := {}
+	var s := _s()
+	r.sans_steam = not TransportSteam.disponible() and Transport.choisir(TransportSteam.PREFIXE) is TransportENet
+	# une version de GodotSteam aux fonctions différentes : signalée, jamais utilisée
+	TransportSteam.impose = VieuxSteam.new()
+	var ecarts := TransportSteam.manques(TransportSteam.impose)
+	r.version_inattendue = not TransportSteam.disponible() and "createLobby : 1 argument(s) attendus, 2 donnés" in ecarts and "fonction joinLobby absente" in ecarts and "signal lobby_created : 1 argument(s), 2 attendus" in ecarts
+	r.lancement = TransportSteam.invitation_au_lancement(["jeu", "+connect_lobby", "42"]) == "steam:42" and TransportSteam.invitation_au_lancement(["jeu", "+connect_lobby"]) == "" and TransportSteam.invitation_au_lancement(["+connect_lobby", "a;b"]) == ""
+	var relais := Relais.new()
+	var lea := FauxSteam.new(76561190000000001, relais)
+	var tom := FauxSteam.new(76561190000000002, relais)
+	var intrus := FauxSteam.new(76561190000000003, relais)
+	TransportSteam.impose = lea
+	r.disponible = TransportSteam.disponible()
+	# Steam déconnecté : une raison, et rien ne reste ouvert
+	lea.connecte = false
+	s.heberger("Léa", true)
+	r.deconnecte = await _jusqua(func() -> bool: return s.etat == "seul", 5.0) and "connecté" in s.message
+	lea.connecte = true
+	# l'hôte ouvre et invite, par la vraie fenêtre
+	var p := PanneauxReseau.ouvrir(s)
+	await _images(2)
+	r.bouton = p.appuyer("Inviter un ami")
+	r.ouverte = await _jusqua(func() -> bool: return s.etat == "attente", 5.0) and s.transport is TransportSteam and s.code == ""
+	await _images(2)
+	r.invite = p.appuyer("Inviter un ami") and lea.invitations == 1
+	p.fermer()
+	# l'ami rejoint : bonjour sans code, bienvenue, positions
+	var t := TransportSteam.new(tom)
+	var recus: Array[Dictionary] = []
+	var fil := {"hote": 0, "parti": 0, "echec": ""}
+	t.arrive.connect(func(qui: int) -> void:
+		fil.hote = qui
+		t.envoyer(qui, MessagesReseau.ecrire("bonjour", {"v": MessagesReseau.VERSION, "nom": "Tom", "code": "", "moi": "tom"}), true))
+	t.recu.connect(func(_qui: int, o: PackedByteArray) -> void: recus.append(MessagesReseau.lire(o, "hote")))
+	t.parti.connect(func(_qui: int, voulu: bool) -> void: fil.parti = 1 if voulu else 2)
+	var tour := func(condition: Callable) -> bool: return await _jusqua(func() -> bool:
+		t.avancer()
+		return condition.call(), 5.0)
+	t.rejoindre("steam:%d" % relais.salon)
+	r.unis = await tour.call(func() -> bool: return s.a_deux() and not recus.is_empty()) and s.ami == "Tom" and recus[0].m == "bienvenue" and fil.hote == lea.moi
+	t.envoyer(lea.moi, MessagesReseau.ecrire("pos", _pos({"x": 12.0})), false)
+	r.positions = await tour.call(func() -> bool: return not s.presence.etat.is_empty() and s.presence.etat.x == 12.0 and recus.any(func(m: Dictionary) -> bool: return m.get("m") == "pos"))
+	# quelqu'un hors du salon écrit : jamais écouté ; un troisième ne peut pas entrer
+	intrus.sendMessageToUser(lea.moi, MessagesReseau.ecrire("bonjour", {"v": MessagesReseau.VERSION, "nom": "X", "code": "", "moi": ""}), 8, 0)
+	await _images(20)
+	r.intrus = s.a_deux() and not lea.sessions.has(intrus.moi)
+	var t3 := TransportSteam.new(intrus)
+	t3.echec.connect(func(raison: String) -> void: fil.echec = raison)
+	t3.rejoindre("steam:%d" % relais.salon)
+	t3.avancer()
+	r.complet = "deux joueurs" in fil.echec
+	t3.rejoindre("steam:abc")
+	r.illisible = fil.echec == "Invitation illisible."
+	# départ voulu, puis retour et coupure
+	t.fermer()
+	r.parti = await _jusqua(func() -> bool: return s.etat == "attente", 5.0) and "a quitté" in s.message
+	t.rejoindre("steam:%d" % relais.salon)
+	r.revenu = await tour.call(func() -> bool: return s.a_deux())
+	tom.leaveLobby(relais.salon, 4)
+	r.coupe = await _jusqua(func() -> bool: return s.etat == "attente", 5.0) and "Connexion perdue" in s.message
+	t.fermer()
+	# l'hôte s'en va : l'autre l'apprend, plus rien n'est branché
+	t.rejoindre("steam:%d" % relais.salon)
+	await tour.call(func() -> bool: return s.a_deux())
+	s.quitter()
+	r.hote_parti = await tour.call(func() -> bool: return fil.parti == 1)
+	t.fermer()
+	r.debranche = lea.lobby_created.get_connections().is_empty() and tom.lobby_joined.get_connections().is_empty() and s.transport == null and lea.sessions.is_empty()
+	# invitation illisible depuis Steam : une phrase, pas de blocage
+	s.rejoindre("steam:42", "", "Léa")
+	r.fermee = await _jusqua(func() -> bool: return s.etat == "seul", 5.0) and "plus ouverte" in s.message
+	for x: Transport in [t, t3]:
+		for sig: Signal in [x.arrive, x.recu, x.parti, x.echec]:
+			for c in sig.get_connections():
+				sig.disconnect(c.callable)
+	TransportSteam.impose = null
+	return [r.values().all(func(x: bool) -> bool: return x), "%s · écarts vus : %s" % [r, ecarts.size()]]

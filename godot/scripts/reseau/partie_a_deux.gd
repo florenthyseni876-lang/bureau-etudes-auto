@@ -86,21 +86,22 @@ func adresses() -> Array[String]:
 
 # ═══════════ Ouvrir, rejoindre, quitter ═══════════
 
-func heberger(p_prenom: String) -> void:
-	_preparer(p_prenom, true, "ouverture")
+## `steam` : ouvrir par Steam (invitation d'un ami), sinon sur le réseau local.
+func heberger(p_prenom: String, steam := false) -> void:
+	_preparer(p_prenom, true, "ouverture", TransportSteam.PREFIXE if steam else "")
 	code = "" if transport.authentifie() else _nouveau_code()
 	transport.heberger()
 
 
 func rejoindre(adresse: String, p_code: String, p_prenom: String) -> void:
-	_preparer(p_prenom, false, "appel")
+	_preparer(p_prenom, false, "appel", adresse)
 	if paies.moi == "":
 		paies.moi = PaiesADeux.identifiant()
 	_code_donne = p_code.strip_edges().to_upper().left(8)
 	transport.rejoindre(adresse)
 
 
-func _preparer(p_prenom: String, p_hote: bool, p_etat: String) -> void:
+func _preparer(p_prenom: String, p_hote: bool, p_etat: String, adresse: String) -> void:
 	quitter()
 	prenom = MessagesReseau.nom_propre(p_prenom)
 	_hote = p_hote
@@ -113,7 +114,7 @@ func _preparer(p_prenom: String, p_hote: bool, p_etat: String) -> void:
 	_reprise_codes = 0.0
 	_mot_dit = -10.0
 	_mot_recu = -10.0
-	transport = Transport.choisir()
+	transport = Transport.choisir(adresse)
 	transport.pret.connect(_pret)
 	transport.arrive.connect(_arrive)
 	transport.recu.connect(_recu)
@@ -152,6 +153,14 @@ static func _nouveau_code() -> String:
 	for i in LONGUEUR_CODE:
 		s += LETTRES[randi() % LETTRES.length()]
 	return s
+
+
+## Invitation Steam acceptée, en jeu ou au lancement.
+func suivre_invitation(adresse: String) -> void:
+	if adresse == "" or a_deux():
+		return
+	rejoindre(adresse, "", Reglages.prenom)
+	PanneauxReseau.ouvrir(self)
 
 
 # ═══════════ Liaison ═══════════
