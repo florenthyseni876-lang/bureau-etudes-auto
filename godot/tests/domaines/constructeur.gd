@@ -161,6 +161,11 @@ func _test_epoques() -> Array:
 				b.pressed.emit()
 		p.appuyer("Fonder l'entreprise")
 		await _images(2)
+		if i > 1:                    # une carrière existe : sélection sur « Annuler », puis on confirme
+			var s := get_viewport().gui_get_focus_owner() as Button
+			if s == null or s.text != "Annuler" or str(int(ConstructeurBE.reprendre().G.y)) == y or not _p().appuyer("Remplacer et fonder"):
+				err.append("%s : remplacée sans confirmation" % y)
+			await _images(2)
 		var q := _p() as EcranMarque
 		if q == null or str(int(q.e.G.y)) != y or q.e.G.diff != diff:
 			err.append("%s : non fondée" % y)
