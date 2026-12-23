@@ -152,7 +152,8 @@ func _draw() -> void:
 	_ech = minf(size.x / large, size.y / (maxf(H, 1700.0) + 420.0))
 	_org = Vector2(size.x * 0.5 - L * 0.5 * _ech, size.y - 130.0 * _ech)
 	var peinture := Color(str(S.get("paint", "#1f5fa8")))
-	var od := C.od if C else float(b.tireMax) * 0.93
+	var monte := S.has("rim")
+	var od := C.od if C else (float(S.rim) * 25.4 + 2.0 * float(S.tireW) * float(S.profile) / 100.0 if monte else float(b.tireMax) * 0.93)
 	var R := minf(od, float(b.tireMax)) * 0.5
 	var aR := R + OutilsBE.borne(48.0 + dz * 0.5, 30.0, 130.0) + ({"hippo": 110.0, "classique": 80.0}.get(S.get("style"), 0.0) as float)
 	var fx := float(b.FO)
@@ -187,7 +188,7 @@ func _draw() -> void:
 		_poly([[x2 - 90, ry + 4], [x2 + ext, ry - 14], [x2 + ext - 12, ry - 44], [x2 - 40, ry - 34]], NOIR)
 	if S.get("wing") == "lip" and not toit:
 		_poly([[L - 250, ar + 2], [L - 18, ar + 64], [L - 6, ar + 44], [L - 40, ar - 6]], NOIR)
-	if C:
+	if monte:
 		_roue(fx, R, str(S.brakeF), float(S.brakeFd))
 		_roue(rx, R, str(S.brakeR), float(S.brakeRd))
 	else:

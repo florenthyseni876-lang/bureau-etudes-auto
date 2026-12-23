@@ -263,14 +263,14 @@ func _gamme(o: Container) -> void:
 	for m: Dictionary in l:
 		var mt: Dictionary = m.met
 		var etat_ := "Développement · %d trim." % int(m.devLeft) if m.st == "dev" else ("En production" if m.st == "prod" else "Arrêté")
-		var li := [["Prix de vente", e.argent(m.price)], ["Vendues depuis %d" % int(m.y), n(m.sold)]]
+		var li := [["Prix de vente", e.prix(m.price)], ["Vendues depuis %d" % int(m.y), n(m.sold)]]
 		if m.last != null:
 			var q: Dictionary = m.last
 			li.append(["Demande", "%s par an" % n(float(q.dem) * 4.0, -1)])
 			li.append(["Vendues ce trimestre", n(q.u) + (" (usine pleine)" if q.lim else "")])
 			if float(q.u) > 0.0:
 				var cu := float(q.uc) + float(q.war)
-				li.append(["Coût unitaire · marge", "%s · %s %%" % [e.argent(cu), n((float(m.price) - cu) / float(m.price) * 100.0)]])
+				li.append(["Coût unitaire · marge", "%s · %s %%" % [e.prix(cu), n((float(m.price) - cu) / float(m.price) * 100.0)]])
 		if m.get("press") != null:
 			li.append(["Presse", "%s/20" % n(m.press.avg, 1)])
 		var bt := []

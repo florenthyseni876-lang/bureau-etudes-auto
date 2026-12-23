@@ -26,7 +26,7 @@ static func ouvrir(p_car: Carriere) -> EcranConception:
 	var l := []
 	for i in etapes.size():
 		var id := str(etapes[i][0])
-		l.append(["%d. %s" % [i + 1, etapes[i][1]], (func(o: Container) -> void: p._etape(o, id)) if id != "essais" and id != "vente" else (p._essais if id == "essais" else p._vente)])
+		l.append([str(etapes[i][1]), (func(o: Container) -> void: p._etape(o, id)) if id != "essais" and id != "vente" else (p._essais if id == "essais" else p._vente)])
 	p._preparer(p_car, "Conception", l)
 	if p.e.vehicule == null:
 		p.e.calculer()
@@ -52,7 +52,8 @@ func _cote() -> void:
 	v.move_child(h, _onglets.get_index())
 	_onglets.reparent(h, false)
 	_onglets.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_onglets.size_flags_stretch_ratio = 1.55
+	_onglets.size_flags_stretch_ratio = 1.6
+	_onglets.add_theme_font_size_override("font_size", 14)   # les sept étapes tiennent sans défiler
 	var d := VBoxContainer.new()
 	d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	d.add_theme_constant_override("separation", 8)
@@ -156,7 +157,7 @@ func _etat() -> void:
 		_courbes.montrer_courbes([{"nom": "Couple", "unite": "Nm", "couleur": Color(0.45, 0.78, 1.0), "points": E.courbe.map(func(x: Dictionary) -> Array: return [x.rpm, maxf(0.0, x.tq)])},
 			{"nom": "Puissance", "unite": "ch", "couleur": Color(1.0, 0.62, 0.25), "points": E.courbe.map(func(x: Dictionary) -> Array: return [x.rpm, maxf(0.0, x.pw)])}], "tr/min")
 	var t: Variant = C.temps.get("t100")
-	_cles.text = "%s ch à %s tr/min  ·  %s Nm à %s tr/min\nMasse %s kg  ·  0 à 100 km/h en %s  ·  %s km/h\n%s l/100 km  ·  coût de fabrication %s" % [n(E.peakP), n(E.peakPrpm), n(E.peakT), n(E.peakTrpm), n(C.mass), n(t, 1) + " s" if t else "—", n(C.vmax), n(C.conso.mix, 1), e.argent(ConceptionBE.cout(e))]
+	_cles.text = "%s ch à %s tr/min  ·  %s Nm à %s tr/min\nMasse %s kg  ·  %s  ·  %s km/h\n%s l/100 km  ·  coût de fabrication %s" % [n(E.peakP), n(E.peakPrpm), n(E.peakT), n(E.peakTrpm), n(C.mass), "0 à 100 km/h en %s s" % n(t, 1) if t else "n'atteint pas 100 km/h", n(C.vmax), n(C.conso.mix, 1), e.argent(ConceptionBE.cout(e))]
 	var p := ConceptionBE.problemes(e, id)
 	var bl: Array = p.bloque
 	var at: Array = p.attention
@@ -471,8 +472,8 @@ func _vente(o: Container) -> void:
 	_nom.text = str(e.S.name)
 	_nom.text_changed.connect(func(t: String) -> void: e.S.name = t)
 	o.add_child(_nom)
-	titre_section(o, "Prix de vente : %s" % e.argent(_prix))
-	note(o, "Marge %s %%. Coût de fabrication estimé %s par voiture · prix conseillé %s. Prix moyen d'une voiture populaire en %d : %s." % [n((_prix - uc) / _prix * 100.0), e.argent(uc), e.argent(sug), int(e.G.y), e.argent(EntrepriseBE.prix_repere(y))])
+	titre_section(o, "Prix de vente : %s" % e.prix(_prix))
+	note(o, "Marge %s %%. Coût de fabrication estimé %s par voiture · prix conseillé %s. Prix moyen d'une voiture populaire en %d : %s." % [n((_prix - uc) / _prix * 100.0), e.prix(uc), e.prix(sug), int(e.G.y), e.argent(EntrepriseBE.prix_repere(y))])
 	var bt := []
 	for x: Array in [["−10 %", 0.9], ["−2 %", 0.98], ["+2 %", 1.02], ["+10 %", 1.1]]:
 		bt.append([x[0], func() -> void:

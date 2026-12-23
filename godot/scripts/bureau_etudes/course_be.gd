@@ -46,6 +46,7 @@ func _monter() -> void:
 	_vue = Control.new()
 	_vue.custom_minimum_size = Vector2(700, 440)
 	_vue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_vue.clip_contents = true
 	_vue.draw.connect(_dessiner)
 	h.add_child(_vue)
 	_classement = Label.new()
@@ -98,17 +99,21 @@ func _bilan() -> String:
 
 
 func _dessiner() -> void:
-	var c := _vue.size * 0.5
-	var k := minf(_vue.size.x / 220.0, _vue.size.y / 190.0)
-	_vue.draw_rect(Rect2(Vector2.ZERO, _vue.size), Color(0.13, 0.2, 0.13))
+	var cadre := Rect2(_trace.get_point_position(0), Vector2.ZERO)
+	for p in _trace.get_baked_points():
+		cadre = cadre.expand(p)
+	var k := minf((_vue.size.x - 70.0) / cadre.size.x, (_vue.size.y - 70.0) / cadre.size.y)
+	var c := _vue.size * 0.5 - cadre.get_center() * k
+	_vue.draw_rect(Rect2(Vector2.ZERO, _vue.size), Color(0.2, 0.3, 0.17))
+	_paysage(c, k)
 	var pts := PackedVector2Array()
 	for p in _trace.get_baked_points():
 		pts.append(c + p * k)
-	_vue.draw_polyline(pts, Color(0.85, 0.85, 0.85), 26.0, true)
-	_vue.draw_polyline(pts, Color(0.2, 0.21, 0.23), 21.0, true)
+	_vue.draw_polyline(pts, Color(0.85, 0.85, 0.85), 38.0, true)
+	_vue.draw_polyline(pts, Color(0.24, 0.25, 0.27), 32.0, true)
 	var L := _trace.get_baked_length()
 	var d0 := c + _trace.sample_baked(0.0) * k
-	var dn := (_trace.sample_baked(1.0) - _trace.sample_baked(0.0)).normalized().orthogonal() * 11.0
+	var dn := (_trace.sample_baked(1.0) - _trace.sample_baked(0.0)).normalized().orthogonal() * 16.0
 	_vue.draw_line(d0 - dn, d0 + dn, Color.WHITE, 4.0)
 	var l: Array = (res.cars as Array).duplicate()
 	l.reverse()
@@ -117,13 +122,27 @@ func _dessiner() -> void:
 		var p := fposmod(a - (0.0 if x.me else 0.004), 1.0) * L
 		var q := _trace.sample_baked(p)
 		var dir := (_trace.sample_baked(fposmod(p + 1.0, L)) - q).normalized()
-		var lat := dir.orthogonal() * ((int(x.rank) % 3) - 1) * 1.6
+		var lat := dir.orthogonal() * ((int(x.rank) % 3) - 1) * 2.2
 		var casse: bool = x.dnf != null and _t / DUREE >= float(x.dnf)
 		_vue.draw_set_transform(c + (q + lat) * k, dir.angle())
-		var t := Vector2(17, 8) * (1.35 if x.me else 1.0)
+		var t := Vector2(22, 10) * (1.35 if x.me else 1.0)
 		_vue.draw_rect(Rect2(-t * 0.5, t), Color(str(x.c)).darkened(0.5 if casse else 0.0))
 		_vue.draw_rect(Rect2(-t * 0.5, t), Color.WHITE if x.me else Color(0, 0, 0, 0.6), false, 2.0 if x.me else 1.0)
 		_vue.draw_rect(Rect2(Vector2(-t.x * 0.1, -t.y * 0.36), Vector2(t.x * 0.3, t.y * 0.72)), Color(0.08, 0.1, 0.13))
 		_vue.draw_set_transform(Vector2.ZERO)
 		if casse:
 			_vue.draw_circle(c + (q + lat) * k + Vector2(0, -9 - fmod(_t * 8.0, 8.0)), 6.0, Color(0.75, 0.75, 0.78, 0.45))
+
+
+## Prairies et arbres autour du tracé, toujours les mêmes pour une épreuve.
+func _paysage(c: Vector2, k: float) -> void:
+	var r := OutilsBE.Suite.new(int(res.ev.track) * 131 + 9)
+	for i in 14:
+		_vue.draw_circle(Vector2(r.suivant() * _vue.size.x, r.suivant() * _vue.size.y), 40.0 + r.suivant() * 60.0, Color(0.27, 0.36, 0.19, 0.35))
+	for i in 150:
+		var p := Vector2(r.suivant() * _vue.size.x, r.suivant() * _vue.size.y)
+		var t := 5.0 + r.suivant() * 7.0
+		if p.x < 14.0 or p.y < 14.0 or p.x > _vue.size.x - 14.0 or p.y > _vue.size.y - 14.0 or _trace.get_closest_point((p - c) / k).distance_to((p - c) / k) * k < 34.0:
+			continue
+		_vue.draw_circle(p + Vector2(3, 4), t, Color(0, 0, 0, 0.25))
+		_vue.draw_circle(p, t, Color(0.12 + r.suivant() * 0.06, 0.26 + r.suivant() * 0.08, 0.12))

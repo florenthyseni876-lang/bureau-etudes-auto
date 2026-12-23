@@ -190,6 +190,11 @@ chaque image.
 `EntrepriseBE` (js/21) : la marque ; état JSON `G` (noms du web), conception en cours `S`, `fonder(o)`, `trimestre()`, `lancer_modele`,
 `rechercher`, `agrandir_usine`, `ecrire()` / `lire(d)`. Règles autour, en fonctions statiques : `EpoquesBE` (js/20, choix verrouillés),
 `RivauxBE` (js/29), `CompetitionBE` (js/30), `MarketingBE` (js/31). Test : 7 parties complètes identiques au web.
+La marque du joueur : `car.marque` (`EntrepriseBE`, `G` vide tant qu'elle n'est pas fondée), `car.fonder_marque(nom, usine)`,
+`car.peut_fonder(capital)`, `car.investisseurs()`, `car.siege(usine)`, `car.clore_marque()` ; événement `carriere:marque` {nom, usine}.
+Écrans : `EcranMarque.ouvrir(car, page)` (quartier général, sept pages ; le temps de la marque ne passe que là, ville en pause),
+`EcranConception.ouvrir(car)` (sept étapes, réglages de la table `UI`, règles dans `ConceptionBE`), `CourseBE`. Base commune `EcranBE` ;
+dessins `DessinVoitureBE` (profil 2D) et `GrapheBE` (courbes, barres). Accès : bureau d'études ou porte de l'usine siège, terrain industriel.
 Honnêteté (js/49, `scripts/carriere/arnaque.gd`, `car.arnaque`, classe `Arnaque`, état `c.arn`) : facture arrondie
 (`ordre.fraud` = {neuf, mo, fant}, `ReglesAtelier.evaluer(…).fraude` = {kinds, gain, vol}), `risque(genres)`, `au_comptoir(ordre)`
 avant la facture, `apres(ordre, job, ev)`, `vol_de_stock`, `jour_suivant`. Crochets de l'atelier : `au_comptoir`, `apres_rendu`,

@@ -145,6 +145,11 @@ func argent(x: float) -> String:
 	return montant(x, float(G.y))
 
 
+## Prix exact, sans abréviation : « 13 940 F ».
+func prix(x: float) -> String:
+	return "%s %s" % [OutilsBE.nombre(en_monnaie(x)), monnaie(float(G.y)).u]
+
+
 func en_monnaie(x: float) -> float:
 	return x * float(monnaie(float(G.y)).k)
 
