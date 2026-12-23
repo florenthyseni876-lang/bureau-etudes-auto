@@ -35,21 +35,18 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 | B5 | Guide : pas à pas de chaque travail, diagnostic, astuces | `50`, `21-meca-guide` | bases et fiche des travaux par niveau ; il manque les pas à pas (vidange, freins, bougies, courroie, distribution…), la méthode de diagnostic, l'occasion | atelier |
 | B6 | À deux : acheter un garage ensemble, parts, salaires et dividendes acceptés par l'autre | `52`, `57`, `56` | absent ; une seule caisse, celle de l'hôte | réseau, entreprise |
 | B7 | Inspecter et observer en visant la pièce | `46` (inspections, `buildBayNames`) | l'inspection se fait dans le panneau ; les pièces du moteur n'ont ni nom ni explication quand on les vise | gestes |
-| B8 | Enregistrement automatique toutes les 30 s | `40` | seulement à chaque voiture rendue, nuit, achat important et en quittant : un plantage peut coûter plusieurs minutes | noyau |
 
 ### C. Mineurs
 
 | # | Manque | Web | Domaine |
 |---|---|---|---|
 | C1 | Se baisser (touche X) pour regarder sous la voiture | `47`, `34-meca-chassis` | joueur |
-| C5 | Suivi de gestion : recherche par client, voiture ou plaque | `65`, `54-meca-gestion` | carrière |
 | C6 | Agrandissements de la réserve visibles dans le garage | `66`, `55-meca-patron` | monde |
 | C7 | Portraits sur les CV | `60`, `60b` | carrière |
 | C8 | Ouvrir et refermer la portière passager pour le filtre d'habitacle | `44h`, `46`, `33-meca-habitacle` | gestes |
 | C9 | Entonnoir à poser et à retirer pour le remplissage | `46` | gestes |
 | C10 | Site de commande : vider le panier, +5, filtres « courantes » et « rares » | `59` | atelier |
 | C11 | Choix « voir l'étape suivante » : premiers travaux, toujours, jamais ; choix du mode classique (menus) | `46`, `16-meca-gestes`, `46-meca-zoom-plaquettes` | atelier |
-| C12 | Mode administrateur : le bouton « Outils » et le réglage des gestes automatiques | `54` | entreprise |
 
 ### Corrigés depuis l'audit
 
@@ -58,10 +55,13 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 | B1 | Concessions : vendeur, voitures à viser ; les neuves exposées étaient une carrosserie générique | `scripts/carriere/vitrines.gd` : vrais modèles du web avec leur prix, vendeur qui salue, neuves et occasions à viser | concessions |
 | B2 | Guidage vers une concession depuis la carte | clic sur n'importe quel lieu (le web : les concessions seulement) et bouton « Concessions… » | concessions : carte |
 | B3 | Voiture préparée visible par l'ami | message « voiture » du réseau | reseau : voir marcher et conduire |
+| B8 | Enregistrement automatique toutes les 30 s | intégré avec prototype-godot | enregistrement |
 | C2 | Du stock du garage au coffre | onglet « Réserve du garage », seulement là où l'on travaille ou chez soi | ma_voiture : réserve |
 | C3 | Tuning : commander, repérer, points à viser | menu, carnet, `poste:…` | tuning_clients : commander, viser |
 | A4 | Objectif du premier client qui suit l'avancement | `scripts/carriere/premier_client.gd` : attendre, accueillir, commander, prendre, monter sur le pont, réparer, refermer, rendre | carriere : premier client |
 | C4 | L'automobiliste en panne fait signe | posture « salue » | depannage : batterie à plat |
+| C5 | Recherche dans le suivi de gestion | client, plaque, modèle, travail ou personne ; la liste suit la frappe | carriere : suivi de gestion |
+| C12 | Mode administrateur : « Outils » et gestes | bouton « Outils » (établi), « Gestes réels » ou « Tout par les boutons » ; « Finir le travail » prend les pièces et garde l'expérience entière | carriere : administrateur |
 
 ## Écarts voulus
 
@@ -90,7 +90,7 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 | Se baisser | `47` | absent (C1) | — | — |
 | Horloge, nuit, dormir, réveil | `40`, `52` | fait | `noyau/partie.gd`, `entreprise/immobilier.gd` | carriere : chez soi |
 | Menu, réglages, retour à l'accueil, nouvelle partie | `40` | fait | `ui/menu.gd`, `ui/menu_principal.gd` | noyau, plateforme |
-| Enregistrement automatique | `40` | partiel (B8) | `noyau/sauvegarde.gd` | noyau : sauvegarde |
+| Enregistrement automatique | `40` | fait | `noyau/sauvegarde.gd` | enregistrement |
 | Livre des mouvements d'argent | `40` | fait | `ui/carnet.gd` | noyau : panneaux |
 | Physique, freinage, chocs, aides à la conduite | `40p`, `40e` | fait | `vehicule/physique.gd` | conduite : recette à ±5 % |
 | Boîtes et moteurs, boîte manuelle | `40m` | fait | `vehicule/` | conduite : boîte manuelle |
@@ -167,10 +167,10 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 | Annonces, CV, entretiens, équipe | `60` | fait | `carriere/employes.gd`, `entretien.gd` | carriere : employés |
 | Portraits sur les CV | `60` | absent (C7) | — | — |
 | Tableau de bord, registre, rentabilité | `65` | fait | `carriere/gestion.gd` | carriere : suivi = web |
-| Recherche dans le registre | `65` | absent (C5) | — | — |
+| Recherche dans le registre | `65` | fait | `carriere/panneaux_gestion.gd` | carriere : suivi de gestion |
 | Prix, affluence, travaux acceptés, contrat de flotte | `66` | fait | `carriere/patron.gd` | carriere : réglages = web |
 | Réserve agrandie visible | `66` | partiel (C6) | `patron.gd` (places seulement) | code lu |
-| Mode administrateur | `54` | partiel (C12) | `entreprise/admin.gd` | carriere : administrateur |
+| Mode administrateur | `54` | fait | `entreprise/admin.gd` | carriere : administrateur |
 
 ### Ma voiture, dépannage, tuning, police, à deux (`56`, `58`, `62` à `64`)
 

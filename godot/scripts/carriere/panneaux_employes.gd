@@ -53,7 +53,9 @@ static func bureau(car: Carriere, zone: String) -> Panneau:
 		["CV reçus" + (" (%d)" % ncv if ncv > 0 else ""), func() -> void: _rouvrir(p, func() -> void: cvs(car, zone))],
 		["Entretiens" + (" (%d)" % (g.rdv as Array).size() if not (g.rdv as Array).is_empty() else ""), func() -> void: _rouvrir(p, func() -> void: entretiens(car, zone))],
 		["Équipe" + (" (%d)" % eq.staff(zone).size() if not eq.staff(zone).is_empty() else ""), func() -> void: _rouvrir(p, func() -> void: equipe(car, zone))],
-		["Suivi de gestion", func() -> void: _rouvrir(p, func() -> void: PanneauxGestion.ouvrir(car, zone))],
+		["Suivi de gestion", func() -> void:
+			PanneauxGestion.vue.f.erase("q")        # la recherche d'une autre visite ne cache rien
+			_rouvrir(p, func() -> void: PanneauxGestion.ouvrir(car, zone))],
 		["Mon garage (réglages)", func() -> void: _rouvrir(p, func() -> void: PanneauxPatron.ouvrir(car, zone))],
 		["Compte du garage", func() -> void: _rouvrir(p, func() -> void: PanneauxCarriere.compte_garage(car, zone))],
 		["Commander des pièces", func() -> void: _rouvrir(p, func() -> void: PanneauxAtelier.ordinateur(a, zone)), a.payeur(zone) != ""]], ORANGE)

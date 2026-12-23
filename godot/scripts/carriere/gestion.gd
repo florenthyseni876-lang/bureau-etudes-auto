@@ -587,6 +587,7 @@ static func erreurs(x: Dictionary) -> Array:
 ## Voitures du registre (js/65 records). f = {per, qui, cat, note: bas|moyen|bon, err, retard, tri}.
 func registre(zid: String, f := {}) -> Array:
 	var per := periode(zid, str(f.get("per", "tout")))
+	var cherche := str(f.get("q", "")).strip_edges().to_lower()      # client, plaque, modèle, travail ou personne
 	var l := (G(zid).reg as Array).filter(func(x: Dictionary) -> bool:
 		if int(x.d) < int(per.de) or int(x.d) > int(per.a):
 			return false
@@ -602,6 +603,8 @@ func registre(zid: String, f := {}) -> Array:
 			"bon":
 				if int(x.note) < 4:
 					return false
+		if cherche != "" and not " ".join([str(x.client), str(x.plaque), str(x.voiture), str(x.lib), nom_de(zid, str(x.qui))]).to_lower().contains(cherche):
+			return false
 		return not (f.get("err", false) and erreurs(x).is_empty()) and not (f.get("retard", false) and float(x.retard) <= 0.0))
 	var cles := {"marge": func(x: Dictionary) -> float: return -float(x.marge), "margeAsc": func(x: Dictionary) -> float: return float(x.marge),
 		"facture": func(x: Dictionary) -> float: return -float(x.facture), "note": func(x: Dictionary) -> float: return float(x.note) * 1e6 - float(x.n),
