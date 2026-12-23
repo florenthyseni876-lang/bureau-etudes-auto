@@ -202,9 +202,9 @@ func dedans() -> Node3D:
 func _materiaux() -> void:
 	mat_mur = ShaderMaterial.new()
 	mat_mur.shader = preload("res://scripts/monde/mur_atelier.gdshader")
-	mat_mur.set_shader_parameter("couleur_lambris", GarageStyles.c(style, "lambris"))
-	mat_mur.set_shader_parameter("couleur_haut", GarageStyles.c(style, "haut"))
-	mat_mur.set_shader_parameter("couleur_lisere", GarageStyles.c(style, "lisere"))
+	mat_mur.set_shader_parameter("couleur_lambris", GarageStyles.c(style, "lambris").srgb_to_linear())
+	mat_mur.set_shader_parameter("couleur_haut", GarageStyles.c(style, "haut").srgb_to_linear())
+	mat_mur.set_shader_parameter("couleur_lisere", GarageStyles.c(style, "lisere").srgb_to_linear())
 	mat_mur.set_shader_parameter("carrelage", bool(style.get("carrelage", false)))
 	mat_mur.set_shader_parameter("salete", 1.0 if style.get("desordre", false) else 0.35)
 	mat_sol = ShaderMaterial.new()
@@ -217,8 +217,8 @@ func _materiaux() -> void:
 	mat_sol.set_shader_parameter("ponts", liste)
 	mat_sol.set_shader_parameter("nb_ponts", zone.ponts.size())
 	mat_sol.set_shader_parameter("etabli", Vector2(su * (-hx + 3.6), profondeur - 1.2))
-	var ts := GarageStyles.c(style, "teinte_sol")
-	mat_sol.set_shader_parameter("teinte", Vector3(ts.r, ts.g, ts.b))
+	var ts := GarageStyles.c(style, "teinte_sol").srgb_to_linear()
+	mat_sol.set_shader_parameter("teinte", Vector3(ts.r, ts.g, ts.b))   # linéaire
 	mat_sol.set_shader_parameter("matiere", {"beton": 0, "epoxy": 1, "carrelage": 2}.get(style.sol, 0))
 	mat_sol.set_shader_parameter("salete", 1.0 if style.get("desordre", false) else 0.3)
 	mat_fenetre = StandardMaterial3D.new()
@@ -440,7 +440,7 @@ func _eclairage() -> void:
 			var om := OmniLight3D.new()
 			om.omni_range = maxf(9.0, largeur / nu * 1.1)
 			om.omni_attenuation = 1.1
-			om.light_energy = 1.2
+			om.light_energy = 3.6
 			om.light_color = Color(0.96, 0.98, 1.0) if not luxe else Color(1.0, 0.94, 0.85)
 			om.shadow_enabled = false
 			om.set_meta("ombre", false)
@@ -452,7 +452,7 @@ func _eclairage() -> void:
 		sp.spot_range = h + 3.0
 		sp.spot_angle = 62.0
 		sp.spot_attenuation = 0.6
-		sp.light_energy = 1.6
+		sp.light_energy = 2.2
 		sp.light_color = Color(0.96, 0.98, 1.0)
 		sp.rotation_degrees = Vector3(-90, 0, 0)
 		sp.position = L(float(p.u), profondeur * 0.42, h - 0.4)
