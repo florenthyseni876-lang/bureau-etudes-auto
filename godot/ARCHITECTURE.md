@@ -289,6 +289,18 @@ identiques à `donnees/performances_web.json`, vérifié par le test « Recette 
 | `carrosserie.oeil_conducteur`, `carrosserie.rayon_roue` | interface avec le lot Voitures : vue intérieure et rotation des roues ; `construire_modele(id, couleur)` est appelé par `changer_modele` s'il existe |
 | `son.carburant` / `son.panne` | son synthétisé : essence, diesel (claquement, filtre fermé), électrique (onduleur) ; ratés, vapeur, pneu qui bat |
 
+### Personnalisation (lot 10, `scripts/tuning/`)
+
+- `Tuning.de(jeu)` : `cfg()`, `bilan()`, `capacites(zone)`, `offre(it, zone)`, `poser(it, zone)`, `deposer(emplacement)`,
+  `controle_technique()`, `conformite(voiture)` ; une configuration par voiture du joueur (clé : `voiture_joueur().id`).
+  Événement `tuning:change` ({cle}). Section de sauvegarde « tuning ». Un élément : `{k: "part", id}`, `{k: "paint", c, f, c2}`,
+  `{k: "wrap", t, c}` ou `{k: "wheels", m, i, c}`.
+- `ReglesTuning` (fonctions pures, js/58) : `bilan(modele, cfg)` → puissance, 0 à 100, fiabilité, bruit, infractions et `drv` pour
+  `Voiture.regler_reglages` ; identique au web (références : `node godot/outils/tuning_web.js`).
+- `RenduTuning.appliquer(carrosserie, cfg)` / `retirer(carrosserie)` : utilisable sur n'importe quelle `Carrosserie` (clients, occasions).
+- `Carrosserie.regler_peintures(caisse, capot)`, `regler_hauteur(dy)`.
+- `PanneauxTuning.accueil / menu / banc` ; `ApercuVoiture` : aperçu 3D d'une voiture dans un panneau.
+
 ### Conformité (lot 10 → police)
 
 `(jeu.get_node("Police") as Police).infractions.conformite = func(v: Voiture) -> Dictionary` renvoie
