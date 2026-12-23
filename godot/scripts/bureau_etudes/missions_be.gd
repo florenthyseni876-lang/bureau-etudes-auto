@@ -1,0 +1,215 @@
+class_name MissionsBE
+extends RefCounted
+## Missions d'ingénieur du Centre technique (portage de js/42, MIS, CRIT, missionEval, submitMission) : un cahier des charges chiffré selon
+## le grade, une note sur 20, une prime, des promotions. État dans `car.c` : mission, grade, qual, missions, notes.
+
+const LISTE := [
+	[0, "Moteur compact 4 cylindres", [{"k": "cyl", "n": 4}, {"k": "P", "lo": 150, "hi": 180}, {"k": "mix", "max": 7.5}, {"k": "cost", "max": 38000}]],
+	[0, "Moteur de berline 6 cylindres", [{"k": "cyl", "n": 6}, {"k": "P", "lo": 210, "hi": 260}, {"k": "mix", "max": 10.5}, {"k": "cost", "max": 40000}]],
+	[0, "Moteur urbain 3 cylindres", [{"k": "cyl", "n": 3}, {"k": "P", "lo": 70, "hi": 100}, {"k": "mix", "max": 6}, {"k": "cost", "max": 24000}]],
+	[1, "Compacte sportive", [{"k": "cyl", "n": 4}, {"k": "P", "lo": 180, "hi": 230}, {"k": "t100", "max": 7.5}, {"k": "mass", "max": 1350}, {"k": "cost", "max": 45000}]],
+	[1, "Berline familiale", [{"k": "P", "lo": 130, "hi": 170}, {"k": "mix", "max": 7}, {"k": "mass", "max": 1500}, {"k": "comf", "min": 60}, {"k": "cost", "max": 30000}]],
+	[2, "Grand tourisme", [{"k": "cyl", "n": 6}, {"k": "P", "lo": 280, "hi": 340}, {"k": "v", "min": 250}, {"k": "t100", "max": 5.8}, {"k": "rel", "min": 80}, {"k": "cost", "max": 60000}]],
+	[2, "Routière économique", [{"k": "P", "lo": 110, "hi": 140}, {"k": "mix", "max": 6}, {"k": "rel", "min": 85}, {"k": "comf", "min": 65}, {"k": "saf", "min": 85}, {"k": "cost", "max": 24000}]],
+	[3, "Sportive haut de gamme", [{"k": "P", "lo": 450, "hi": 600}, {"k": "v", "min": 300}, {"k": "t100", "max": 4.2}, {"k": "hand", "min": 70}, {"k": "saf", "min": 85}, {"k": "rel", "min": 80}, {"k": "cost", "max": 150000}]],
+	[3, "Berline de prestige", [{"k": "P", "lo": 250, "hi": 320}, {"k": "comf", "min": 80}, {"k": "mix", "max": 10}, {"k": "saf", "min": 90}, {"k": "rel", "min": 88}, {"k": "cost", "max": 60000}]]]
+
+
+static func grade(car: Carriere) -> Dictionary:
+	return (ReglesCarriere.donnees().grades_ingenieur as Array)[clampi(int(car.c.get("grade", 0)), 0, 3)]
+
+
+## Embauche au Centre technique (js/42 bureau « apply »).
+static func postuler(car: Carriere) -> bool:
+	if not ReglesCarriere.tout_ok(ReglesCarriere.donnees().ingenieur_requis, car.profil()):
+		return false
+	car.c.grade = 0
+	car.c.qual = 0
+	return car.embaucher("ing")
+
+
+static func nouvelle(car: Carriere) -> Dictionary:
+	var l := LISTE.filter(func(x: Array) -> bool: return x[0] == int(car.c.get("grade", 0)))
+	var t: Array = l[randi() % l.size()]
+	car.c.mission = {"titre": t[1], "grade": t[0], "cahier": (t[2] as Array).duplicate(true), "essais": 0}
+	return car.c.mission
+
+
+static func texte(x: Dictionary) -> String:
+	var nb := func(v: Variant, d := 0) -> String: return OutilsBE.nombre(float(v), d)
+	match str(x.k):
+		"cyl":
+			return "%d cylindres" % int(x.n)
+		"P":
+			return "puissance de %d à %d ch" % [int(x.lo), int(x.hi)]
+		"mix":
+			return "consommation mixte sous %s l/100 km" % nb.call(x.max, 1)
+		"cost":
+			return "coût de revient sous %s €" % nb.call(x.max)
+		"mass":
+			return "masse sous %s kg" % nb.call(x.max)
+		"t100":
+			return "0 à 100 km/h en moins de %s s" % nb.call(x.max, 1)
+		"v":
+			return "vitesse maximale d'au moins %s km/h" % nb.call(x.min)
+	return "%s d'au moins %d" % [{"rel": "fiabilité", "comf": "confort", "saf": "sécurité", "hand": "tenue de route"}[x.k], int(x.min)]
+
+
+## Une exigence face au projet (js/42 critEval) : {v, s (0 à 1), ok, texte, valeur}.
+static func _critere(x: Dictionary, met: Dictionary, E: MoteurBE) -> Dictionary:
+	var brut: Variant = float(E.c.n) if x.k == "cyl" else met.get(x.k)
+	if brut == null or not is_finite(float(brut)):
+		return {"k": x.k, "v": null, "s": 0.0, "ok": false, "texte": texte(x), "valeur": "non atteint"}
+	var v := float(brut)
+	var ok := false
+	var s := 0.0
+	if x.k == "cyl":
+		ok = int(v) == int(x.n)
+		s = 1.0 if ok else 0.0
+	elif x.has("lo"):
+		var dev := maxf(0.0, maxf(float(x.lo) - v, v - float(x.hi)))
+		ok = dev == 0.0
+		s = clampf(1.0 - dev / (0.2 * (float(x.lo) + float(x.hi)) / 2.0), 0.0, 1.0)
+	elif x.has("max"):
+		ok = v <= float(x.max)
+		s = 1.0 if ok else clampf(1.0 - (v / float(x.max) - 1.0) / 0.2, 0.0, 1.0)
+	else:
+		ok = v >= float(x.min)
+		s = 1.0 if ok else clampf(1.0 - (1.0 - v / float(x.min)) / 0.2, 0.0, 1.0)
+	return {"k": x.k, "v": v, "s": s, "ok": ok, "texte": texte(x), "valeur": OutilsBE.nombre(v, 1 if x.k == "mix" or x.k == "t100" else 0) + str({"P": " ch", "mix": " l/100", "cost": " €", "mass": " kg", "t100": " s", "v": " km/h"}.get(x.k, ""))}
+
+
+## Note du projet `e` pour cette mission (js/42 missionEval) : {lignes, note sur 20 au demi-point, loge}.
+static func evaluer(mission: Dictionary, e: EntrepriseBE) -> Dictionary:
+	var met := e.mesurer(e.moteur, e.vehicule)
+	var l := (mission.cahier as Array).map(func(x: Dictionary) -> Dictionary: return _critere(x, met, e.moteur))
+	var total := 0.0
+	for x: Dictionary in l:
+		total += float(x.s)
+	var note := 20.0 * total / l.size()
+	if not met.fit:
+		note = minf(note, 4.0)          # le moteur ne rentre pas dans la voiture
+	return {"lignes": l, "note": OutilsBE.rond(note * 2.0) / 2.0, "loge": met.fit}
+
+
+## Remet le projet au chef de projet (js/42 submitMission) : {note, lignes, valide, prime, promotion}.
+static func soumettre(car: Carriere, e: EntrepriseBE) -> Dictionary:
+	var c := car.c
+	var m: Dictionary = c.mission
+	var r := evaluer(m, e)
+	var g := grade(car)
+	var rang := int(c.get("grade", 0))
+	m.essais = int(m.get("essais", 0)) + 1
+	r.valide = float(r.note) >= 10.0
+	r.prime = 0.0
+	r.promotion = false
+	if not r.valide:
+		car.changer_reputation(-1.0)
+		return r
+	r.prime = OutilsBE.rond(float(g.sem) * 0.05 * (float(r.note) - 10.0) / 10.0 / 10.0) * 10.0
+	c.missions = int(c.get("missions", 0)) + 1
+	c.notes = ((c.get("notes", []) as Array) + [r.note]).slice(-20)
+	if float(r.note) >= 12.0 + rang and rang < 3:
+		c.qual = int(c.get("qual", 0)) + 1
+	if float(r.prime) > 0.0:
+		Partie.gagner(r.prime, "Prime de mission")
+	car.changer_reputation(3.0 if float(r.note) >= 15.0 else (2.0 if float(r.note) >= 12.0 else 1.0))
+	c.mission = null
+	if rang < 3 and int(c.get("qual", 0)) >= int(g.need):
+		c.grade = rang + 1
+		c.qual = 0
+		r.promotion = true
+		Partie.emettre("carriere:emploi", {"id": "ing"})
+	Partie.emettre("carriere:mission", {"titre": m.titre, "note": r.note})
+	return r
+
+
+# ═══════════ Fenêtres ═══════════
+
+static func _cahier(mission: Dictionary) -> String:
+	return "\n".join((mission.cahier as Array).map(func(x: Dictionary) -> String: return "• " + texte(x)))
+
+
+static func _lignes(r: Dictionary) -> String:
+	return "\n".join((r.lignes as Array).map(func(x: Dictionary) -> String:
+		return "[color=%s]%s %s[/color] [color=#9aa0a8](votre projet : %s)[/color]" % ["#7fe08a" if x.ok else "#f07a6a", "✓" if x.ok else "✗", x.texte, x.valeur]))
+
+
+## La porte du Centre technique (js/42 bureau).
+static func centre(car: Carriere) -> Panneau:
+	var c := car.c
+	var p := Panneau.creer("Centre technique", "", 900.0, 620.0)
+	var o := p.corps()
+	var refaire := func() -> void:
+		p.fermer()
+		centre(car)
+	if c.emp == "fondateur":
+		p.texte(o, "Vous avez fondé votre propre marque : ce centre technique n'a plus besoin de vous.")
+	elif c.emp != "ing":
+		var req: Dictionary = ReglesCarriere.donnees().ingenieur_requis
+		p.texte(o, "Le centre technique conçoit les moteurs et les voitures de la marque. On y recrute des ingénieurs diplômés, qui reçoivent des missions chiffrées et une paie à la semaine (%s pour débuter)." % Partie.euros(float(ReglesCarriere.donnees().grades_ingenieur[0].sem)))
+		p.texte(o, PanneauxCarriere._conditions(car, req))
+		var b := p.bouton_pied("Postuler comme ingénieur", func() -> void:
+			if postuler(car):
+				Interface.notifier("Bienvenue au centre technique, ingénieur !", "bien")
+				refaire.call(), true)
+		b.disabled = not ReglesCarriere.tout_ok(req, car.profil())
+	else:
+		var g := grade(car)
+		var rang := int(c.get("grade", 0))
+		var reste := maxi(0, int(g.need) - int(c.get("qual", 0)))
+		p.texte(o, "[b]%s[/b] · %s de paie à la semaine (versée tous les %d jours de jeu). Missions réussies : %d." % [g.n, Partie.euros(float(g.sem)), ReglesCarriere.PAYDAYS, int(c.get("missions", 0))])
+		if rang < 3:
+			p.texte(o, "[color=#9aa0a8]Prochaine promotion (%s) : valider %d mission%s avec au moins %d/20.[/color]" % [str(ReglesCarriere.donnees().grades_ingenieur[rang + 1].n).to_lower(), reste, "s" if reste > 1 else "", 12 + rang])
+		if c.get("mission") is Dictionary:
+			var m: Dictionary = c.mission
+			var n := int(m.essais)
+			p.carte(o, "Mission en cours : %s" % m.titre, "Le chef de projet attend un projet qui respecte ce cahier des charges :\n%s\nNote minimale : 10/20%s." % [_cahier(m), " · %d soumission%s déjà faite%s" % [n, "s" if n > 1 else "", "s" if n > 1 else ""] if n > 0 else ""], [], [], PanneauxCarriere.ORANGE)
+			p.bouton_pied("Ouvrir le bureau d'études", func() -> void:
+				p.fermer()
+				EcranConception.ouvrir_libre(car), true)
+			p.bouton_pied("Abandonner la mission", func() -> void:
+				c.mission = null
+				car.changer_reputation(-1.0)
+				refaire.call())
+		else:
+			p.texte(o, "Aucune mission en cours.")
+			p.bouton_pied("Demander une mission", func() -> void:
+				nouvelle(car)
+				refaire.call(), true)
+		p.bouton_pied("Démissionner", func() -> void:
+			car.demissionner()
+			Interface.notifier("Vous avez quitté le centre technique.", "alerte")
+			p.fermer())
+	if not c.get("mission") is Dictionary:
+		p.texte(o, "[color=#9aa0a8]Le bureau d'études est aussi ouvert à tous : concevez la voiture de votre choix, sans limite d'époque ni de budget, essayez-la, et gardez-la.[/color]")
+		p.bouton_pied("Bureau d'études libre", func() -> void:
+			p.fermer()
+			EcranConception.ouvrir_libre(car))
+	p.bouton_pied("Fermer", p.fermer)
+	Interface.ouvrir(p)
+	return p
+
+
+## Réponse du chef de projet.
+static func reponse(car: Carriere, r: Dictionary) -> Panneau:
+	var p := Panneau.creer("Mission validée" if r.valide else "Projet refusé", "", 820.0, 520.0)
+	var o := p.corps()
+	var note := OutilsBE.nombre(float(r.note), 1)
+	if r.valide:
+		p.texte(o, "Le chef de projet valide votre projet : [b]%s / 20[/b].%s" % [note, " Prime : %s." % Partie.euros(float(r.prime)) if float(r.prime) > 0.0 else ""])
+	else:
+		p.texte(o, "Le chef de projet renvoie votre dossier : [b]%s / 20[/b], il en faut au moins 10. La mission reste ouverte." % note)
+	p.texte(o, _lignes(r))
+	if not r.loge:
+		p.texte(o, "[color=#f07a6a]Le moteur ne rentre pas dans la voiture : la note est limitée à 4.[/color]")
+	if r.promotion:
+		var g := grade(car)
+		p.texte(o, "[color=#f9bb4a]Promotion : vous êtes maintenant [b]%s[/b] (%s de paie à la semaine).[/color]" % [str(g.n).to_lower(), Partie.euros(float(g.sem))])
+	if not r.valide:
+		p.bouton_pied("Retourner au bureau d'études", func() -> void:
+			p.fermer()
+			EcranConception.ouvrir_libre(car), true)
+	p.bouton_pied("Fermer", p.fermer)
+	Interface.ouvrir(p)
+	return p

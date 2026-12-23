@@ -4,7 +4,7 @@ extends EcranBE
 ## provoquées, son du moteur en direct ; résistance de chaque organe, durée de vie et entretien. Rien de ce qui casse ici ne coûte à la
 ## marque : c'est un prototype.
 ##
-##   EcranBanc.ouvrir(car)      (moteur de car.marque.S)
+##   EcranBanc.ouvrir(car)      (moteur de car.marque.S, ou du projet donné)
 
 const NIVEAUX := {"ok": ["Correct", VERT], "warn": ["À la limite", ORANGE], "crit": ["Usure rapide", Color(1.0, 0.55, 0.2)], "break": ["Casse à fond", ROUGE]}
 
@@ -27,9 +27,9 @@ var _vue: VueMoteurBE
 var _tour := 0.0                  ## angle affiché du vilebrequin, ralenti pour rester lisible
 
 
-static func ouvrir(p_car: Carriere) -> EcranBanc:
+static func ouvrir(p_car: Carriere, projet: EntrepriseBE = null) -> EcranBanc:
 	var p := EcranBanc.new()
-	p._preparer(p_car, "Banc d'essai", [["Banc", p._page_banc], ["Résistance", p._page_resistance], ["Durée de vie et entretien", p._page_vie]])
+	p._preparer(p_car, "Banc d'essai", [["Banc", p._page_banc], ["Résistance", p._page_resistance], ["Durée de vie et entretien", p._page_vie]], projet)
 	p.banc = BancBE.new(p.e.S.duplicate(true))
 	var E := p.banc.E
 	p._lbl_sous_titre.text = "%s · %s l · %s ch à %s tr/min · %s Nm à %s tr/min" % [E.c.full, p.n(E.L, 1), p.n(E.peakP), p.n(E.peakPrpm), p.n(E.peakT), p.n(E.peakTrpm)]

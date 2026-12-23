@@ -209,6 +209,8 @@ static func note(groupe: String, e: EntrepriseBE) -> String:
 			return "Vidange conseillée tous les %s km pour ce moteur et cette huile · durée de vie estimée %s km." % [nb.call(E.oilRec), nb.call(E.life)]
 		"Style":
 			var st := OutilsBE.t("STYLE", S.style)
+			if e.libre:
+				return "%s (apparu en %d) : %s" % [st.n, int(st.y), st.d]
 			var f := EntrepriseBE.f_style(S.style, float(e.G.y))
 			return "%s (apparu en %d) : %s En %d, %s" % [st.n, int(st.y), st.d, int(e.G.y), "c'est la dernière mode : les clients adorent." if f >= 1.08 else ("ce style reste dans l'air du temps." if f >= 1.0 else "ce style fait vieillot : les ventes en souffrent.")]
 		"Implantation du moteur":
@@ -250,7 +252,7 @@ static func problemes(e: EntrepriseBE, etape: String) -> Dictionary:
 
 ## Prix conseillé et coût de fabrication d'une voiture (js/22 newModelHTML).
 static func cout(e: EntrepriseBE) -> float:
-	return e.cout_unitaire(e.mesurer(e.moteur, e.vehicule), minf(EntrepriseBE.capacite(int(e.G.fac)), 2000.0))
+	return e.cout_fabrication()
 
 
 static func prix_conseille(e: EntrepriseBE) -> float:
