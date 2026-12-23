@@ -290,6 +290,8 @@ joueur est arrêté. L'événement `police:avis` donne l'avis (`montant`, `point
 
 - `Plateforme` : interface neutre vers la boutique (`debloquer`, `progresser`, `avancer`) ; sans boutique elle ne fait rien. La
   version Steam en héritera et sera choisie dans `Plateforme.choisir()`.
+- `Plateforme.version_publique()` : vrai dans un export dont le préréglage a `custom_features="boutique"` ; le mode administrateur
+  y est absent. Les exports actuels ne l'ont pas : le mode reste disponible.
 - `Succes` (nœud `Succes` de Jeu) : `CATALOGUE` (identifiants définitifs, repris chez Steam), `debloquer(id)`, `progresser(id, v)`,
   `acquis(id)`, `liste()`. Ajouter un succès : une ligne au catalogue et sa condition dans `_evenement` ou `mesurer`.
 - Fichiers à synchroniser en ligne : `user://sauvegarde.json` et `user://succes.json`. À ne pas synchroniser : `reglages.cfg`

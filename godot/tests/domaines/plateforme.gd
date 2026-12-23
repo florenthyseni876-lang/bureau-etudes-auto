@@ -8,6 +8,7 @@ func tests() -> Array:
 		["Sauvegarde : fichier abîmé, coupure, version plus récente, nouvelle partie", _test_sauvegarde],
 		["Succès : déblocage par le jeu, paliers, mémoire hors de la partie, boutique", _test_succes],
 		["Menu principal : jeu en pause, continuer, réglages, crédits, Échap", _test_menu],
+		["Version publique : pas de mode administrateur", _test_publique],
 		["Manette : noms des boutons, retour au clavier", _test_manette],
 		["Manette : chaque panneau du menu se parcourt sans souris", _test_focus],
 	]
@@ -172,6 +173,17 @@ func _test_menu() -> Array:
 
 func _textes(m: MenuPrincipal) -> Array:
 	return m._boutons.get_children().filter(func(n: Node) -> bool: return n is Button).map(func(b: Button) -> String: return b.text)
+
+
+func _test_publique() -> Array:
+	var presence := func() -> bool:
+		return jeu.menu._principal.get_children().any(func(n: Node) -> bool: return n is Button and (n as Button).text.begins_with("Mode administrateur"))
+	var essai: bool = presence.call()
+	Plateforme.publique_imposee = 1
+	await _nouveau_jeu()
+	var publique: bool = presence.call()
+	Plateforme.publique_imposee = -1
+	return [essai and not publique, "version d'essai : %s ; version publique : %s" % [essai, publique]]
 
 
 func _test_manette() -> Array:

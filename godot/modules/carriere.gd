@@ -40,11 +40,13 @@ func brancher() -> void:
 		Partie.nouveau_jour.disconnect(car.nouveau_jour)
 		Partie.evenement.disconnect(car.sur_evenement))
 	# mode administrateur (js/54) : bouton du menu Échap, avant « Quitter »
-	var bouton := jeu.menu._bouton(jeu.menu._principal, "Mode administrateur…", func() -> void:
-		jeu.menu.fermer()
-		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-		Admin.ouvrir(car))
-	jeu.menu._principal.move_child(bouton, jeu.menu._principal.get_child_count() - 3)
+	# (absent de la version publique de la boutique)
+	if not Plateforme.version_publique():
+		var bouton := jeu.menu._bouton(jeu.menu._principal, "Mode administrateur…", func() -> void:
+			jeu.menu.fermer()
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+			Admin.ouvrir(car))
+		jeu.menu._principal.move_child(bouton, jeu.menu._principal.get_child_count() - 3)
 	AccesMonde.definir_porte("ecole", func(_z: Dictionary) -> void: PanneauxCarriere.ecole(car))
 	AccesMonde.definir_porte("banque", func(_z: Dictionary) -> void: PanneauxCarriere.banque(car))
 	# concessions (js/42d) : la porte de chacune ouvre son panneau ; les occasions du jour sur leur parking
