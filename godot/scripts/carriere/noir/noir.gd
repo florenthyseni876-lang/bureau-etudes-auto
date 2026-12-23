@@ -379,7 +379,7 @@ func demande(o: Dictionary = {}) -> Dictionary:
 	(n.dem as Array).append(r)
 	while (n.dem as Array).size() > 6:
 		(n.dem as Array).pop_front()
-	Interface.notifier("Nouvelle demande au noir : %s, %s %s. « %s » — %s en liquide, rendez-vous %s. Voir le carnet (N)." % [r.client, mod[0], mod[1], r.nom, Partie.euros(p), texte_rdv(rdv)], "info")
+	Interface.notifier("Nouvelle demande au noir : %s, %s %s. « %s » — %s en liquide, rendez-vous %s. Voir le carnet (%s)." % [r.client, mod[0], mod[1], r.nom, Partie.euros(p), texte_rdv(rdv), Reglages.nom_touche("noir")], "info")
 	noter("demande de " + str(r.client))
 	return r
 

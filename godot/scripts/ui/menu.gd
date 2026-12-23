@@ -9,6 +9,8 @@ var suspendu := false              ## le menu principal est là : Échap n'ouvre
 var _retour := Callable()          ## réglages ouverts depuis le menu principal : où revenir
 var _fond: ColorRect
 var _principal: VBoxContainer
+var _cadre: PanelContainer
+var _defil: ScrollContainer
 var _reglages: PanelContainer
 var _touches_liste: VBoxContainer
 var _premier_reglage: Control
@@ -31,8 +33,7 @@ func _ready() -> void:
 	cadre.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	cadre.offset_left = -170
 	cadre.offset_right = 170
-	cadre.offset_top = -300
-	cadre.offset_bottom = 300
+	_cadre = cadre
 	_fond.add_child(cadre)
 	_principal = VBoxContainer.new()
 	_principal.add_theme_constant_override("separation", 10)
@@ -62,7 +63,18 @@ func _ready() -> void:
 	aide.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
 	_principal.add_child(aide)
 	_construire_reglages()
+	_fond.resized.connect(_dimensionner)
+	_dimensionner()
 	visible = false
+
+
+## Hauteur des deux fenêtres, sans dépasser l'écran (petit écran, grande interface).
+func _dimensionner() -> void:
+	var h := _fond.size.y if _fond.size.y > 0.0 else 720.0
+	for f: Array in [[_cadre, 600.0], [_reglages, 640.0]]:
+		var demi := minf(f[1], h - 12.0) * 0.5
+		(f[0] as Control).offset_top = -demi
+		(f[0] as Control).offset_bottom = demi
 
 
 func _bouton(parent: Control, texte: String, action: Callable) -> Button:
@@ -94,13 +106,12 @@ func _construire_reglages() -> void:
 	_reglages.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	_reglages.offset_left = -330
 	_reglages.offset_right = 330
-	_reglages.offset_top = -320
-	_reglages.offset_bottom = 320
 	_fond.add_child(_reglages)
 	var defil := ScrollContainer.new()
 	defil.follow_focus = true         # à la manette, la liste suit le réglage choisi
 	defil.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	_reglages.add_child(defil)
+	_defil = defil
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_theme_constant_override("separation", 10)
@@ -121,6 +132,12 @@ func _construire_reglages() -> void:
 	plein.button_pressed = Reglages.plein_ecran
 	plein.toggled.connect(func(b: bool) -> void: Reglages.modifier("plein_ecran", b))
 	_ligne(v, "Plein écran", plein)
+	var taille := OptionButton.new()
+	for t_i in Reglages.TAILLES_INTERFACE:
+		taille.add_item(t_i)
+	taille.selected = Reglages.taille_interface
+	taille.item_selected.connect(func(i: int) -> void: Reglages.modifier("taille_interface", i))
+	_ligne(v, "Taille de l'interface", taille)
 	var qual := OptionButton.new()
 	for q in Reglages.QUALITES:
 		qual.add_item(q)
@@ -247,6 +264,7 @@ func _montrer_reglages(oui: bool) -> void:
 	_reglages.visible = oui
 	if oui:
 		_premier_reglage.grab_focus()
+		_defil.set_deferred("scroll_vertical", 0)       # le titre reste visible
 	_principal.get_parent().visible = not oui
 	if not oui:
 		(_principal.get_child(1) as Button).grab_focus()
