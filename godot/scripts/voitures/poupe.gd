@@ -91,9 +91,10 @@ static func feux_arriere(S: FormeCaisse, o: Dictionary) -> void:
 			fentes_de_feu(S, o, c)
 		if q != "rond" and q != "verticale":
 			feu_sur_aile(S, o, sg, ty + 0.045, ty - 0.075, 0.2 if q == "enveloppe" else 0.15, 0.95)
-		# feu de recul (blanc) et clignotant (orange) dans le bouclier
+		# feu de recul (éteint : réflecteur clair, surtout pas la matière des phares, qui s'allume la nuit) et clignotant
+		# (orange) dans le bouclier
 		var yr := S.gc + 0.3
-		o.head.append(A.applique(S, false, A.quad([_q(sg * hw * 0.55, yr + 0.03), _q(sg * hw * 0.7, yr + 0.03), _q(sg * hw * 0.7, yr), _q(sg * hw * 0.55, yr)]), 3, 2, A.BORD))
+		o.chrome.append(A.applique(S, false, A.quad([_q(sg * hw * 0.55, yr + 0.03), _q(sg * hw * 0.7, yr + 0.03), _q(sg * hw * 0.7, yr), _q(sg * hw * 0.55, yr)]), 3, 2, A.BORD))
 		o.amber.append(A.applique(S, false, A.quad([_q(sg * hw * 0.85, yr + 0.04), _q(sg * hw * 0.95, yr + 0.04), _q(sg * hw * 0.95, yr + 0.005), _q(sg * hw * 0.85, yr + 0.005)]), 3, 2, A.BORD))
 	# pas de garniture sur un hayon d'utilitaire : le bas du feu est dans le chambranle
 	if str(S.car.get("cat", "")) != "pop" and str(S.car.get("body", "")) != "van":

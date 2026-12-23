@@ -40,6 +40,7 @@ func tests() -> Array:
 		["Immobilier : achats, crédits, location, charges, prestige, reventes, voitures gardées = web", _test_immo_web],
 		["Intérieurs : visite des dix logements, lit, coffre, bureau, commande livrée, voitures du garage, grille si loué, sauvegarde dedans", _test_logements],
 		["Usines : visite avant l'achat, chaîne en marche, banc d'essai, nom de la marque, sortie", _test_usines],
+		["Trente jours chez Brivio pendant que l'équipe du Garage du Coin travaille : paie, compte du garage, rentabilité ; contrat de flotte ; démission, revente", _test_cumul],
 		["Mode administrateur : niveaux, argent, faire venir un travail et une panne, pièces, travail fini, téléportation", _test_admin],
 		["Chez soi : logement acheté, ancienne voiture gardée puis reprise, nuit, coffre, garage à son compte, sauvegarde", _test_immo_jeu],
 	]
@@ -1609,3 +1610,95 @@ func _test_admin() -> Array:
 	var la: bool = jeu.mode == "pieton" and Vector2(jeu.pieton.global_position.x, jeu.pieton.global_position.z).distance_to(porte) < 2.0
 	Partie.temps_fige = false
 	return [bouton and actif and illimite and venue and pieces and fini and panne and la, "bouton du menu : %s ; activé : %s ; argent illimité : %s ; plaquettes : %s, pièces : %s, finies : %s ; panne : %s ; devant la banque : %s" % [bouton, actif, illimite, venue, pieces, fini, panne, la]]
+
+
+## Fait passer des journées minute par minute (la nuit repose les salariés) ; les voitures rendues quittent la scène aussitôt.
+func _passer_jours(car: Carriere, n: int) -> void:
+	var a := jeu.atelier
+	for d in n:
+		Partie.minute = 300.0
+		for i in 710:
+			car.employes.minute()
+		Partie.jour += 1
+		Partie.minute = 470.0
+		Partie.nouveau_jour.emit(Partie.jour)
+		car.employes._derniere = -1.0
+		while Partie.minute < 1200.0:
+			Partie.minute += 1.0
+			car.employes.minute()
+			car.patron.surveiller_heure()
+			a.stock.livrer(a.t_abs())
+			for o: Dictionary in a.ordres.duplicate():
+				if o.get("etat", "") == "depart":
+					a._fin_client(o)
+			if int(Partie.minute) % 60 == 0:
+				car.employes._derniere = -1.0   # sinon Employes.avancer rejouerait les minutes déjà jouées ici
+				await _images(1)
+
+
+## Scénario web 56 (cumul) : un mécanicien fait tourner le garage sans le joueur, qui touche sa paie ailleurs.
+func _test_cumul() -> Array:
+	var car := _devenir_patron()
+	var pa := car.patron
+	var eq := car.employes
+	var z := "garage1"
+	Partie.temps_fige = true
+	Partie.jour = 1
+	Partie.minute = 470.0
+	jeu.atelier.arrivees_automatiques = false
+	jeu.atelier.reputation = 40.0
+	eq.cfg = {"erreurs": 1, "ailleurs": 0.0, "maladie": 0.0}
+	car.gestion.garantie_active = false   # comme le scénario web
+	eq.rng.seed = 55
+	pa.rng.seed = 55
+	jeu.atelier._rng.seed = 55
+	var rg := RandomNumberGenerator.new()
+	rg.seed = 55
+	car.gestion.rnd = func() -> float: return rg.randf()
+	Societe.op(car.societe(z), 20000.0, "test", "cap")
+	pa.suivre_courantes(z, 1, 3)
+	pa.G(z).auto.budget = 800
+	var cv := ReglesEmployes.cv(eq.rnd, z, "mecanicien", 0.5, "cv1", Partie.jour)
+	eq.G(z).cv.append(cv)
+	var e := eq.embaucher(z, "cv1", 2100.0)
+	for k: String in e.sk:
+		if k != "accueil":
+			e.sk[k] = 3.5
+	car.embaucher("brivio")
+	Partie.argent = 1000.0
+	var debut: bool = car.possede(z) and car.employeur().id == "brivio" and car.societe_active() == ""
+	var t0 := Time.get_ticks_msec()
+	await _passer_jours(car, 30)
+	var ms := Time.get_ticks_msec() - t0
+	var b := car.gestion.bord(z, "mois")
+	var r := car.gestion.rentabilite(z, str(e.id), "mois")
+	var paie := Partie.argent - 1000.0
+	var sem := float(car.employeur().sem)
+	var mois: bool = car.employeur().id == "brivio" and car.possede(z) and int(r.n) >= 60 and int(b.joueur.n) == 0 and paie >= 3.0 * sem and float(b.benefice) > 0.0 and _egal(float(b.sansVous), float(b.benefice), 1.0) \
+		and pa.reputation(z) > 30.0 and (pa.G(z).get("recaps", []) as Array).size() >= 4
+	# web, même cas, 4 tirages : 141 à 163 voitures, bénéfice 4 752 à 9 427 €
+	# contrat de flotte : plus de clients pendant 7 jours, prime à la fin
+	var g := pa.G(z)
+	g.contrat = null
+	g.rep = maxf(float(g.get("rep", 0.0)), 40.0)
+	pa.proposer(z)
+	var flux0 := pa.flux(z)
+	pa.accepter(z)
+	var plus := pa.flux(z) > flux0
+	var c: Dictionary = g.contrat
+	c.obj = 3
+	await _passer_jours(car, 8)
+	var flotte: bool = plus and str(c.get("issue", "")) == "reussi"
+	# démission : le garage reste ; y revenir ; revente : le poste reste ; garage acheté avec un emploi ailleurs
+	car.demissionner()
+	var dem: bool = car.possede(z) and car.travailler_au_coin() and car.employeur().id == "patron"
+	car.embaucher("brivio")
+	car.revendre_garage()
+	var vente: bool = car.employeur().id == "brivio" and not car.possede(z)
+	Partie.argent = 200000.0
+	jeu.atelier.reputation = 70.0
+	jeu.atelier.xp["entretien"] = 900.0
+	var achat: bool = car.immo.acheter("garage5", "cash") == "" and car.employeur().id == "brivio" and car.possede("garage5") and pa.mine("garage5")
+	Partie.temps_fige = false
+	return [debut and mois and flotte and dem and vente and achat, "%d voitures rendues par le salarié en 30 jours (%.1f s de calcul) ; bénéfice du garage %s, sans le joueur %s ; paie de Brivio %s (%s par semaine) ; réputation du garage %d ; contrat de flotte : %s ; démission : %s ; revente : %s ; garage acheté : %s" % [
+		int(r.n), ms / 1000.0, Partie.euros(float(b.benefice)), Partie.euros(float(b.sansVous)), Partie.euros(paie), Partie.euros(sem), int(pa.reputation(z)), c.get("issue", c.get("statut")), dem, vente, achat]]

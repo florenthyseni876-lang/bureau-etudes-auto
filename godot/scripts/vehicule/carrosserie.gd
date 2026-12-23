@@ -146,10 +146,13 @@ func _caisse(corps: Node3D) -> void:
 	for sg: float in [1.0, -1.0]:
 		var sp := SpotLight3D.new()
 		sp.position = Vector3(sg * absf(p.x), p.y, p.z + 0.05)
-		sp.rotation_degrees = Vector3(-4, 180, 0)   # le projecteur éclaire vers son −Z : on le retourne vers l'avant
-		sp.spot_range = 38.0
-		sp.spot_angle = 26.0
-		sp.light_energy = 3.0
+		sp.rotation_degrees = Vector3(-3.0, 180, 0)   # le projecteur éclaire vers son −Z : on le retourne vers l'avant
+		# feu de croisement : la route est lisible jusqu'à 60 m environ, le bord s'éteint en douceur
+		sp.spot_range = 80.0
+		sp.spot_attenuation = 0.75
+		sp.spot_angle = 30.0
+		sp.spot_angle_attenuation = 0.7
+		sp.light_energy = 22.0
 		sp.light_color = Color(1.0, 0.96, 0.86)
 		sp.shadow_enabled = false
 		sp.visible = false
