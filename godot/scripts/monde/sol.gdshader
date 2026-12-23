@@ -82,7 +82,7 @@ void fragment() {
 	float specul = 0.5;
 	if (rue_ns || rue_eo) {
 		// enrobé : gris anthracite, grain fin, taches d'usure au milieu des voies, rapiéçages
-		couleur = vec3(0.115, 0.115, 0.125) + 0.035 * grain;
+		couleur = vec3(0.074, 0.074, 0.08) + 0.026 * grain;
 		couleur *= 0.9 + 0.14 * bruit(p * 0.15);
 		float usure = rue_eo ? abs(abs(dz) - 2.0) : abs(abs(dx) - 2.0);
 		couleur *= 1.0 + 0.06 * smoothstep(1.2, 0.0, usure);
@@ -128,9 +128,9 @@ void fragment() {
 			// pelouse : deux verts mêlés, touffes plus sombres, terre par endroits
 			float b1 = bruit(p * 0.35);
 			float b2 = bruit(p * 2.3);
-			couleur = mix(vec3(0.19, 0.30, 0.10), vec3(0.27, 0.38, 0.14), b1);
+			couleur = mix(vec3(0.13, 0.25, 0.05), vec3(0.20, 0.33, 0.08), b1);
 			couleur *= 0.85 + 0.25 * b2;
-			couleur = mix(couleur, vec3(0.32, 0.27, 0.18), smoothstep(0.78, 0.92, bruit(p * 0.6 + 17.0)) * 0.5);
+			couleur = mix(couleur, vec3(0.25, 0.21, 0.12), smoothstep(0.78, 0.92, bruit(p * 0.6 + 17.0)) * 0.5);
 			couleur *= 0.9 + 0.1 * grain;
 			if (!dans_ville) {
 				couleur *= 0.92;

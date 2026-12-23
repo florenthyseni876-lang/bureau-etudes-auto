@@ -14,6 +14,11 @@ var dedans := 0.0   ## 0 dehors, 1 dans le garage : l'ambiance ne vient plus du 
 
 const LEVER := 6.5 * 60.0      ## lever du soleil (minutes)
 const COUCHER := 20.5 * 60.0   ## coucher du soleil
+## Réglés par la mesure : à 2,0 le soleil faisait presque tout l'éclairement et l'enrobé sortait gris clair (149 sur 255,
+## 85 dans la version web) ; la brume et la courbe de tons n'y changeaient rien.
+const SOLEIL_MIDI := 1.25
+const PART_DU_CIEL := 0.4      ## part du ciel bleu dans l'ambiance ; le reste est neutre (sinon tout bleuit à l'ombre)
+const AMBIANCE_JOUR := 0.75
 
 
 func _ready() -> void:
@@ -29,7 +34,7 @@ func _ready() -> void:
 	environnement.background_mode = Environment.BG_SKY
 	environnement.sky = ciel
 	environnement.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environnement.ambient_light_sky_contribution = 0.55   # le reste : lumière ambiante neutre (sinon tout bleuit à l'ombre)
+	environnement.ambient_light_sky_contribution = PART_DU_CIEL
 	environnement.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	environnement.tonemap_mode = Environment.TONE_MAPPER_FILMIC
 	environnement.tonemap_white = 6.0
@@ -76,7 +81,7 @@ func regler_heure(minute: float) -> void:
 	var rasant := 1.0 - smoothstep(3.0, 25.0, hauteur)   # lumière dorée au lever et au coucher
 	nuit = 1.0 - jour
 	soleil.visible = hauteur > -4.0
-	soleil.light_energy = 2.0 * smoothstep(-4.0, 10.0, hauteur)
+	soleil.light_energy = SOLEIL_MIDI * smoothstep(-4.0, 10.0, hauteur)
 	soleil.light_color = Color(1.0, 0.97, 0.92).lerp(Color(1.0, 0.62, 0.35), rasant * 0.8)
 	lune.visible = nuit > 0.3
 	ciel_mat.sky_top_color = Color(0.03, 0.05, 0.12).lerp(Color(0.32, 0.52, 0.8), jour)
@@ -84,9 +89,9 @@ func regler_heure(minute: float) -> void:
 	ciel_mat.ground_horizon_color = ciel_mat.sky_horizon_color
 	ciel_mat.ground_bottom_color = ciel_mat.sky_horizon_color.lerp(Color(0.04, 0.04, 0.05).lerp(Color(0.3, 0.3, 0.3), jour), 0.35)   # pas de bande sombre sous l'horizon
 	ciel_mat.sun_angle_max = 20.0
-	environnement.ambient_light_sky_contribution = 0.55 * (1.0 - dedans)
+	environnement.ambient_light_sky_contribution = PART_DU_CIEL * (1.0 - dedans)
 	environnement.ambient_light_color = Color(0.2, 0.22, 0.3).lerp(Color(0.72, 0.7, 0.66), jour).lerp(Color(0.62, 0.6, 0.56), dedans)
-	environnement.ambient_light_energy = lerpf(lerpf(0.35, 0.9, jour), 0.42, dedans)
+	environnement.ambient_light_energy = lerpf(lerpf(0.35, AMBIANCE_JOUR, jour), 0.42, dedans)
 	environnement.fog_light_color = ciel_mat.sky_horizon_color
 	environnement.fog_light_energy = lerpf(0.3, 1.0, jour)
 	nuit_changee.emit(nuit)

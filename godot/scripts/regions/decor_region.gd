@@ -261,6 +261,7 @@ func mat_feuillage() -> StandardMaterial3D:
 	if materiau_feuillage == null:
 		materiau_feuillage = StandardMaterial3D.new()
 		materiau_feuillage.vertex_color_use_as_albedo = true
+		materiau_feuillage.vertex_color_is_srgb = true
 		materiau_feuillage.roughness = 0.95
 		for k in 3:
 			feuillages.append(Mobilier.maillage_feuillage(31 + k * 17))

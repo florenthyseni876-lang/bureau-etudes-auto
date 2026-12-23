@@ -39,6 +39,7 @@ func tests() -> Array:
 		["Entrer au Ventoux en voiture et lever un pont", _test_pont_ventoux],
 		["Entrée et sortie des zones (événements)", _test_evenements_zone],
 		["Fin de partie : les actions des portes sont oubliées", _test_portes_oubliees],
+		["Lumière du jour : enrobé sombre, brume au loin seulement", _test_lumiere],
 	]
 
 
@@ -233,3 +234,27 @@ func _test_portes_oubliees() -> Array:
 	jeu = null
 	await get_tree().process_frame
 	return [avant > 0 and AccesMonde._portes.is_empty(), "%d portes d'autres domaines pendant la partie, %d après" % [avant, AccesMonde._portes.size()]]
+
+
+## Mesuré à l'image : enrobé vers 110 sur 255 à midi (il sortait à 149, délavé). Estimation sans rendu : éclairement × teinte.
+func _test_lumiere() -> Array:
+	var erreurs: Array[String] = []
+	jeu.ciel.regler_heure(720.0)
+	var env := jeu.ciel.environnement
+	var brume_pres := 1.0 - exp(-env.fog_density * 15.0)
+	var brume_loin := 1.0 - exp(-env.fog_density * Regions.VUE_VILLE)
+	if brume_pres > 0.06:
+		erreurs.append("brume à 15 m")
+	if brume_loin < 0.8:
+		erreurs.append("la limite de vue se verrait")
+	var soleil := jeu.ciel.soleil
+	var recu := soleil.light_energy * soleil.global_basis.z.y + env.ambient_light_energy * 0.6
+	var enrobe := (RouteMaillage.ASPHALTE.get_luminance() * recu)
+	var valeur := Color(enrobe, enrobe, enrobe).linear_to_srgb().r * 255.0
+	if valeur < 70.0 or valeur > 125.0:
+		erreurs.append("enrobé trop clair ou trop sombre")
+	var clair := 0.72 * recu
+	if clair > 1.3:
+		erreurs.append("façades claires brûlées")
+	return [erreurs.is_empty(), "brume %.0f %% à 15 m et %.0f %% à %.0f m ; enrobé vers %.0f sur 255%s" % [brume_pres * 100.0, brume_loin * 100.0,
+		Regions.VUE_VILLE, valeur, "" if erreurs.is_empty() else " ; ERREURS : " + ", ".join(erreurs)]]

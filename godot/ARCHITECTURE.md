@@ -81,6 +81,7 @@ Steam plus tard) ; `MessagesReseau` est le SEUL endroit où l'on relit ce qui vi
 - À deux, le menu Échap et les panneaux ne suspendent plus le monde : `Partie.a_deux` neutralise la pause et `arreter_horloge` ;
   `Interface.bloque_le_jeu()` reste vrai (menu compris) et coupe nos commandes. Ne jamais écrire `get_tree().paused = true` sans
   regarder `Partie.a_deux`.
+- Messages courts : touche T (`message`) ou fenêtre « Jouer à deux » ; `PartieADeux.dire(texte)`.
 - Tests : `Partenaire` (tests/cadre) lance un vrai deuxième jeu et le pilote ; les ordres sont les méthodes de `second_joueur.gd`.
 
 ### Événements (`Partie.evenement`)
@@ -327,6 +328,15 @@ identiques à `donnees/performances_web.json`, vérifié par le test « Recette 
 - `RenduTuning.appliquer(carrosserie, cfg)` / `retirer(carrosserie)` : utilisable sur n'importe quelle `Carrosserie` (clients, occasions).
 - `Carrosserie.regler_peintures(caisse, capot)`, `regler_hauteur(dy)`.
 - `PanneauxTuning.accueil / menu / banc` ; `ApercuVoiture` : aperçu 3D d'une voiture dans un panneau.
+
+### Ma voiture (lot 10, `scripts/ma_voiture/`)
+
+- `MaVoiture.de(jeu)` : `etat()` (usure en % de la voiture actuelle, une fiche par voiture), `regler(champs)`, `ajouter_km(km)`,
+  `appoint(quoi)`, `declarer(panne)` / `reparer(panne)`, coffre (`outil`, `conso`, `piece`, `ranger`, `prendre`, `acheter`).
+  Événements `ma_voiture:panne` et `ma_voiture:reparee` ({id}). Section de sauvegarde « ma_voiture ». Pannes : `Voiture.PANNES`.
+- Remise à neuf : `travailler(quoi)` (vrais gestes sur la voiture du joueur : `Atelier.ouvrir_a_moi`, ordre dont `noir.ext` vaut « moi »,
+  test `Atelier.a_moi(ordre)` ; jamais enregistré ni payé ; `terminer`, `arreter_travail`) ou `devis_garage(zone)` puis `confier(zone)`.
+- `ProcedureGuidee.lancer(ma, id, fin)` : gestes à faire dans l'ordre (`cables`, `roue`, `bidon`).
 
 ### Conformité (lot 10 → police)
 

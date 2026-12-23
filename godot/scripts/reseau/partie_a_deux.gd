@@ -22,6 +22,7 @@ const MESSAGES_PAR_S := 200.0       ## au-delà, l'autre jeu est fautif : on cou
 const REFUS_MAX := 20               ## messages illisibles tolérés
 const CODES_FAUX := 5               ## essais avant une pause de PAUSE_CODES secondes
 const PAUSE_CODES := 30.0
+const REPOS_MOT := 0.8              ## s entre deux messages écrits (js/56)
 const REFUS := {
 	"code": "Ce n'est pas le bon code : demandez-le à l'autre joueur.",
 	"complet": "Cette partie a déjà deux joueurs.",
@@ -50,6 +51,8 @@ var _illisibles := 0
 var _codes_faux := 0
 var _reprise_codes := 0.0
 var _voiture_dite := []
+var _mot_dit := -10.0
+var _mot_recu := -10.0
 
 
 func _init() -> void:
@@ -102,6 +105,8 @@ func _preparer(p_prenom: String, p_hote: bool, p_etat: String) -> void:
 	_nouvelles = 0.0
 	_codes_faux = 0
 	_reprise_codes = 0.0
+	_mot_dit = -10.0
+	_mot_recu = -10.0
 	transport = Transport.choisir()
 	transport.pret.connect(_pret)
 	transport.arrive.connect(_arrive)
@@ -277,7 +282,7 @@ func _reunir(nom_ami: String) -> void:
 	presence.jeu = jeu
 	presence.nom_ami = ami
 	jeu.add_child(presence)
-	Interface.notifier(("%s a rejoint votre partie." if _hote else "Vous avez rejoint la partie de %s.") % ami, "bien")
+	Interface.notifier(("%s a rejoint votre partie." if _hote else "Vous avez rejoint la partie de %s.") % ami + " %s : lui écrire." % Reglages.nom_clavier("message"), "bien")
 	change.emit()
 
 
@@ -299,6 +304,21 @@ func _message(m: Dictionary) -> void:
 			presence.suivi.ajouter(m, _t)
 		"voiture":
 			presence.choisir_voiture(m.id, m.couleur)
+		"mot":
+			if _t - _mot_recu > REPOS_MOT * 0.5 and str(m.txt).strip_edges() != "":
+				_mot_recu = _t
+				Interface.notifier("%s : %s" % [ami, m.txt], "bien")
+
+
+## Message court à l'autre joueur (js/56 sendChat) ; faux s'il est vide, trop rapproché ou si l'on joue seul.
+func dire(texte: String) -> bool:
+	texte = " ".join(texte.split(" ", false)).left(80)
+	if not a_deux() or texte == "" or _t - _mot_dit < REPOS_MOT:
+		return false
+	_mot_dit = _t
+	envoyer("mot", {"txt": texte})
+	Interface.notifier("Vous : " + texte, "info")
+	return true
 
 
 func _process(_delta: float) -> void:
@@ -319,6 +339,8 @@ func _process(_delta: float) -> void:
 			_perdu("Connexion perdue : %s ne répond plus." % ami)
 			return
 		presence.maintenant = _t
+		if Input.is_action_just_pressed("message") and not Interface.bloque_le_jeu():
+			PanneauxReseau.ecrire(self)
 		_t_envoi -= delta
 		if _t_envoi <= 0.0:
 			_t_envoi = ENVOI if _t_envoi < -ENVOI else _t_envoi + ENVOI

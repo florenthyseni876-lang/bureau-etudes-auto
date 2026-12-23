@@ -409,7 +409,7 @@ func refuser(id: String) -> bool:
 
 
 func voitures() -> Array:
-	return _a().ordres.filter(func(o: Dictionary) -> bool: return o.has("noir") and o.get("etat", "") != "depart") if _a() else []
+	return _a().ordres.filter(func(o: Dictionary) -> bool: return o.has("noir") and not Atelier.a_moi(o) and o.get("etat", "") != "depart") if _a() else []
 
 
 func _arrivee(r: Dictionary) -> bool:

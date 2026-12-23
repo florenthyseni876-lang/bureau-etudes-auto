@@ -253,7 +253,7 @@ func _test_manette() -> Array:
 	r.aide = jeu.hud.lbl_aide.text.contains("Y : descendre") and jeu.hud.lbl_aide.text.contains("Start : menu")
 	# toute action du jeu a une commande à la manette, sauf celles réservées au clavier
 	var sans := Reglages.ACTIONS.keys().filter(func(a: String) -> bool: return Reglages.nom_bouton(a) == "")
-	r.completes = sans == ["performances"]
+	r.completes = sans == ["performances", "message"]      # message : par le menu, « Jouer à deux »
 	# deux actions sur le même bouton : seulement dans des contextes différents
 	var doubles: Array[String] = []
 	for a: String in Reglages.ACTIONS:

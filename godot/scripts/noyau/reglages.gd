@@ -51,6 +51,7 @@ const ACTIONS := {
 	"vue_atelier": ["Vue rapprochée d'une pièce (atelier)", [], [JOY_BUTTON_DPAD_UP], [], [], [MOUSE_BUTTON_RIGHT]],
 	"noir": ["Travail au noir (à pied)", [KEY_N], [JOY_BUTTON_DPAD_LEFT], []],
 	"biens": ["Mes biens (à pied)", [KEY_B], [JOY_BUTTON_DPAD_RIGHT], []],
+	"message": ["Message à l'autre joueur (jeu à deux)", [KEY_T], [], []],
 	"onglet_suivant": ["Onglet suivant", [KEY_PAGEDOWN], [JOY_BUTTON_RIGHT_SHOULDER], []],
 	"onglet_precedent": ["Onglet précédent", [KEY_PAGEUP], [JOY_BUTTON_LEFT_SHOULDER], []],
 }
@@ -72,11 +73,11 @@ const CONTEXTES := {
 	"accelerer": "volant", "freiner": "volant", "frein_main": "volant", "vue": "volant", "klaxon": "volant",
 	"rapport_plus": "volant", "rapport_moins": "volant",
 	"courir": "pieton", "guide": "pieton", "travail_auto": "pieton",
-	"carte": "jeu", "carriere": "pieton", "vue_atelier": "pieton", "noir": "pieton", "biens": "pieton",
+	"carte": "jeu", "carriere": "pieton", "vue_atelier": "pieton", "noir": "pieton", "biens": "pieton", "message": "jeu",
 	"onglet_suivant": "panneau", "onglet_precedent": "panneau",
 }
 ## Actions que le joueur peut réattribuer dans le menu (touche principale).
-const ACTIONS_MODIFIABLES := ["avancer", "reculer", "gauche", "droite", "frein_main", "interagir", "voiture", "vue", "courir", "klaxon", "rapport_plus", "rapport_moins", "travail_auto", "guide", "carnet", "carte", "carriere", "vue_atelier", "noir", "biens"]
+const ACTIONS_MODIFIABLES := ["avancer", "reculer", "gauche", "droite", "frein_main", "interagir", "voiture", "vue", "courir", "klaxon", "rapport_plus", "rapport_moins", "travail_auto", "guide", "carnet", "carte", "carriere", "vue_atelier", "noir", "biens", "message"]
 
 var resolution := 0
 var plein_ecran := false

@@ -141,7 +141,12 @@ func toit_deux_pans(cx: float, cz: float, w: float, d: float, hh: float, faitage
 
 ## Bâtiment complet (js/45b : building) : murs, socle, corniche, acrotère ou toit à deux pans, porte et auvent.
 ## o : {x, z, w, d, H, devant ("N", "S", "E", "W"), style, teinte, boutique, toit ("plat" ou "pans"), teinte_toit, rh, pas}
-func batiment(o: Dictionary) -> void:
+## Les couleurs de `o` sont en sRGB (celles du web) ; les sommets les portent en linéaire.
+func batiment(options: Dictionary) -> void:
+	var o := options.duplicate()
+	for cle: String in o:
+		if o[cle] is Color:
+			o[cle] = (o[cle] as Color).srgb_to_linear()
 	var cx := float(o.x)
 	var cz := float(o.z)
 	var w := float(o.w)
@@ -158,7 +163,7 @@ func batiment(o: Dictionary) -> void:
 	var corniche: Color = o.get("corniche", Color(0.86, 0.84, 0.8))
 	if o.get("toit", "plat") == "pans":
 		uni(Vector3(cx, hh - 0.11, cz), Vector3(w + 0.3, 0.22, d + 0.3), corniche)
-		toit_deux_pans(cx, cz, w, d, hh, bool(o.get("faitage_x", w >= d)), o.get("teinte_toit", Color(0.72, 0.36, 0.28)), teinte, float(o.get("rh", -1.0)))
+		toit_deux_pans(cx, cz, w, d, hh, bool(o.get("faitage_x", w >= d)), o.get("teinte_toit", Color(0.47, 0.11, 0.06)), teinte, float(o.get("rh", -1.0)))
 	else:
 		var ac: Color = o.get("acrotere", teinte * 0.9)
 		for s: float in [-1.0, 1.0]:
