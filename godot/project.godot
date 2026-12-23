@@ -19,6 +19,7 @@ Interface="*res://scripts/noyau/interface.gd"
 Partie="*res://scripts/noyau/partie.gd"
 Sauvegarde="*res://scripts/noyau/sauvegarde.gd"
 Catalogues="*res://scripts/noyau/catalogues.gd"
+GardeAudio="*res://scripts/noyau/garde_audio.gd"
 
 [display]
 
