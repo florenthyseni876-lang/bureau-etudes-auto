@@ -16,7 +16,7 @@ const STYLES := {
 	"garage4": {"mur": 1, "teinte": 0xb87870, "acrotere": 0x2a2a2a, "sol": "epoxy", "teinte_sol": 0x5e5e66, "lambris": 0x232326, "haut": 0x4a4a50, "lisere": 0xc01818,
 		"plafond": 0x6a6a70, "pont": 0xc01818, "servante": 0xc01818, "vitree": false, "exposition": 1, "course": true,
 		"enseigne": {"fond": 0xc01818, "encre": 0xffffff, "t1": "SCUDERIA BRIVIO", "t2": "CORSE · COMPETIZIONE", "w": 10.0, "h": 2.0}},
-	"tune1": {"mur": 1, "teinte": 0x8a8c94, "acrotere": 0x1a1c20, "sol": "epoxy", "teinte_sol": 0x4a4c52, "lambris": 0x202226, "haut": 0x3a3d44, "lisere": 0xe8a020,
+	"tune1": {"mur": 1, "teinte": 0x8a8c94, "acrotere": 0x1a1c20, "sol": "epoxy", "teinte_sol": 0x4a4c52, "lambris": 0x4c505a, "haut": 0x9a9eaa, "lisere": 0xe8a020,
 		"plafond": 0x5a5c62, "pont": 0xe8a020, "servante": 0x2a2c30, "vitree": false, "desordre": true,
 		"enseigne": {"fond": 0x15161a, "encre": 0xe8a020, "t1": "PRÉPA VALLON", "t2": "Sport · Rallye · Banc de puissance", "w": 10.0, "h": 2.0}},
 	"tune2": {"mur": 0, "teinte": 0xf2eef8, "acrotere": 0x4a2a70, "sol": "epoxy", "teinte_sol": 0xe6e4ee, "lambris": 0xf4f2f8, "haut": 0xf8f6fc, "lisere": 0x8a2ad0,

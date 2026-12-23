@@ -23,7 +23,7 @@ static func ouvrir(a: Atelier) -> Panneau:
 	]))
 	var outils := Outillage.de(a.jeu)
 	if outils:
-		_reglages(p, p.onglet("Réglages"), a, outils)
+		_reglages(p, p.onglet("Réglages"), a)
 	var choisi := 0
 	for niv in range(1, 6):
 		var o := p.onglet("Niveau %d" % niv)
@@ -54,9 +54,9 @@ static func ouvrir(a: Atelier) -> Panneau:
 	return p
 
 
-## Façon de travailler, enregistrée avec la partie.
-static func _reglages(p: Panneau, z: Container, a: Atelier, outils: Outillage) -> void:
-	p.texte(z, "Ces choix valent tout de suite et sont enregistrés avec la partie.")
+## Façon de travailler (Reglages, section « Atelier » du menu).
+static func _reglages(p: Panneau, z: Container, a: Atelier) -> void:
+	p.texte(z, "Ces choix valent tout de suite. On les retrouve dans le menu, section « Atelier ».")
 	var choix := func(titre: String, aide: String, actuel: bool, changer: Callable) -> void:
 		p.carte(z, "%s : %s" % [titre, "oui" if actuel else "non"], aide, [], [["Passer à « non »" if actuel else "Passer à « oui »", func() -> void:
 			changer.call(not actuel)
@@ -64,6 +64,11 @@ static func _reglages(p: Panneau, z: Container, a: Atelier, outils: Outillage) -
 			var q := ouvrir(a)
 			q.montrer_onglet("Réglages")]], PanneauxAtelier.VERT if actuel else Color(0, 0, 0, 0))
 	choix.call("Gestes détaillés", "Oui : on dévisse, on dépose et on pose chaque pièce sur la voiture. Non : tout se fait par les boutons des panneaux.",
-		a.gestes_detailles, func(v: bool) -> void: a.regler_gestes(v))
-	choix.call("Outils à la servante", "Oui : les outils se prennent au chariot rouge, près de la voiture ; une pression prend tous ceux du travail. Non : vous les avez toujours sur vous.",
-		outils.a_la_servante, func(v: bool) -> void: outils.a_la_servante = v)
+		Reglages.gestes_detailles, func(v: bool) -> void: Reglages.modifier("gestes_detailles", v))
+	p.carte(z, "Montrer l'étape suivante : %s" % Reglages.ETAPES_SUIVANTES[Reglages.etape_suivante].to_lower(),
+		"Un anneau vert sur la voiture montre quoi faire maintenant. « Premiers travaux » : jusqu'à la %de voiture rendue." % EtapeSuivante.PREMIERS, [], [["Changer", func() -> void:
+			Reglages.modifier("etape_suivante", (Reglages.etape_suivante + 1) % Reglages.ETAPES_SUIVANTES.size())
+			p.fermer()
+			ouvrir(a).montrer_onglet("Réglages")]], PanneauxAtelier.VERT if Reglages.etape_suivante < 2 else Color(0, 0, 0, 0))
+	choix.call("Prendre les outils soi-même", "Oui : les outils se prennent au chariot rouge, près de la voiture ; une pression prend tous ceux du travail. Non : vous les avez toujours sur vous.",
+		Reglages.outils_soi_meme, func(v: bool) -> void: Reglages.modifier("outils_soi_meme", v))

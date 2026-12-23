@@ -19,6 +19,7 @@ const TAILLES_INTERFACE := ["Normale", "Grande (+10 %)", "Très grande (+20 %)"]
 const ECHELLES := [1.0, 1.1, 1.2]
 const RETROVISEURS := ["Selon la qualité", "Désactivé", "4 vues par seconde", "8 vues par seconde"]
 const RETRO_QUALITE := [0, 4, 8, 8]
+const ETAPES_SUIVANTES := ["Pour les premiers travaux", "Toujours", "Jamais"]   ## js/46 : aide « auto », « on », « off »
 const DISPOSITIONS := ["Automatique (clavier détecté)", "AZERTY", "QWERTY"]
 ## Touches physiques (position QWERTY) dont la lettre diffère sur un clavier AZERTY.
 const AZERTY := {KEY_Q: "A", KEY_W: "Z", KEY_A: "Q", KEY_Z: "W", KEY_SEMICOLON: "M", KEY_M: ","}
@@ -38,6 +39,7 @@ const ACTIONS := {
 	"voiture": ["Monter / descendre", [KEY_F], [JOY_BUTTON_Y], []],
 	"vue": ["Changer de vue", [KEY_C], [JOY_BUTTON_B], []],
 	"courir": ["Courir", [KEY_SHIFT], [JOY_BUTTON_LEFT_STICK], []],
+	"accroupir": ["Se baisser / se relever (à pied)", [KEY_X], [JOY_BUTTON_X], []],
 	"klaxon": ["Klaxon", [KEY_H], [JOY_BUTTON_RIGHT_STICK], []],
 	"travail_auto": ["Faire le travail automatiquement (atelier)", [KEY_J], [JOY_BUTTON_RIGHT_SHOULDER], []],
 	"guide": ["Guide de l'atelier", [KEY_H], [JOY_BUTTON_LEFT_SHOULDER], []],
@@ -72,12 +74,12 @@ const AXES := {
 const CONTEXTES := {
 	"accelerer": "volant", "freiner": "volant", "frein_main": "volant", "vue": "volant", "klaxon": "volant",
 	"rapport_plus": "volant", "rapport_moins": "volant",
-	"courir": "pieton", "guide": "pieton", "travail_auto": "pieton",
+	"courir": "pieton", "accroupir": "pieton", "guide": "pieton", "travail_auto": "pieton",
 	"carte": "jeu", "carriere": "pieton", "vue_atelier": "pieton", "noir": "pieton", "biens": "pieton", "message": "jeu",
 	"onglet_suivant": "panneau", "onglet_precedent": "panneau",
 }
 ## Actions que le joueur peut réattribuer dans le menu (touche principale).
-const ACTIONS_MODIFIABLES := ["avancer", "reculer", "gauche", "droite", "frein_main", "interagir", "voiture", "vue", "courir", "klaxon", "rapport_plus", "rapport_moins", "travail_auto", "guide", "carnet", "carte", "carriere", "vue_atelier", "noir", "biens", "message"]
+const ACTIONS_MODIFIABLES := ["avancer", "reculer", "gauche", "droite", "frein_main", "interagir", "voiture", "vue", "courir", "accroupir", "klaxon", "rapport_plus", "rapport_moins", "travail_auto", "guide", "carnet", "carte", "carriere", "vue_atelier", "noir", "biens", "message"]
 
 var resolution := 0
 var plein_ecran := false
@@ -90,6 +92,9 @@ var aides := true
 var ambiance := 0.8           ## volume de l'ambiance de la ville (js/40x : bea.meca.ambiance), lu par jeu.ambiance
 var boite_manuelle := false   ## passages au choix du joueur (rapport_plus / rapport_moins) ; sinon boîte automatique comme le web
 var afficher_performances := false   ## compteur d'images par seconde (F3)
+var outils_soi_meme := true        ## atelier : les outils se prennent à la servante ; sinon on les a toujours sur soi
+var gestes_detailles := true       ## atelier et tuning : chaque pièce se fait à la main ; sinon les boutons des panneaux suffisent
+var etape_suivante := 0            ## indice dans ETAPES_SUIVANTES
 var disposition := 0   ## lettres affichées : 0 = celles du clavier détecté, 1 = AZERTY, 2 = QWERTY
 var manette_active := false   ## le joueur se sert de la manette : les aides à l'écran donnent ses boutons
 var prenom := ""              ## nom montré à l'autre joueur (jeu à deux)
@@ -133,6 +138,9 @@ func charger() -> void:
 	aides = bool(cfg.get_value("commandes", "aides", aides))
 	boite_manuelle = bool(cfg.get_value("commandes", "boite_manuelle", boite_manuelle))
 	disposition = clampi(int(cfg.get_value("commandes", "disposition", disposition)), 0, 2)
+	outils_soi_meme = bool(cfg.get_value("atelier", "outils_soi_meme", outils_soi_meme))
+	gestes_detailles = bool(cfg.get_value("atelier", "gestes_detailles", gestes_detailles))
+	etape_suivante = clampi(int(cfg.get_value("atelier", "etape_suivante", etape_suivante)), 0, ETAPES_SUIVANTES.size() - 1)
 	prenom = str(cfg.get_value("reseau", "prenom", prenom)).left(14)
 	derniere_adresse = str(cfg.get_value("reseau", "derniere_adresse", derniere_adresse)).left(60)
 	poste = str(cfg.get_value("reseau", "poste", poste)).left(32)
@@ -165,6 +173,9 @@ func enregistrer() -> void:
 	cfg.set_value("commandes", "boite_manuelle", boite_manuelle)
 	cfg.set_value("commandes", "disposition", disposition)
 	cfg.set_value("commandes", "touches", touches)
+	cfg.set_value("atelier", "outils_soi_meme", outils_soi_meme)
+	cfg.set_value("atelier", "gestes_detailles", gestes_detailles)
+	cfg.set_value("atelier", "etape_suivante", etape_suivante)
 	cfg.set_value("reseau", "prenom", prenom)
 	cfg.set_value("reseau", "derniere_adresse", derniere_adresse)
 	cfg.set_value("reseau", "poste", poste)

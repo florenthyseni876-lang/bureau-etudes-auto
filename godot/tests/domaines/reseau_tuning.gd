@@ -37,8 +37,8 @@ func _commande(tpl: String, items: Array) -> Dictionary:
 
 
 func _vu_tuning(b: Partenaire, condition: Callable, secondes := 12.0) -> Dictionary:
-	var fin := Time.get_ticks_msec() + int(secondes * 1000.0)
-	while Time.get_ticks_msec() < fin:
+	var patience := Partenaire.patience(secondes)
+	while patience.call():
 		var d: Variant = await b.dire("tuning")
 		if d is Dictionary and condition.call(d):
 			return d
@@ -61,6 +61,8 @@ func _test_travail() -> Array:
 	await b.dire("agir", ["tuning", "", ""])                  # l'invité a son propre client, chez lui
 	await b.dire("agir", ["xp", "", "preparation"])
 	r.uni = await _a_deux(b)
+	r.arrive = not (await _vu(b, func(x: Dictionary) -> bool: return x.rep == 80.0)).is_empty() \
+		and Vector2(Monde.zone("tune1").x, Monde.zone("tune1").z).distance_to(Vector2((await b.dire("lire")).x, (await b.dire("lire")).z)) < 40.0
 	var d := await _vu_tuning(b, func(x: Dictionary) -> bool: return x.l.has(o.id) and x.l[o.id].client == o.client)
 	r.vue = not d.is_empty() and d.l.size() == 1 and d.l[o.id].status == "new" and d.l[o.id].mdl == "golfgti"
 	await _pres(b, o)
@@ -116,6 +118,7 @@ func _test_melange() -> Array:
 	c.accepter(o)
 	add_child(b)
 	r.uni = await b.lancer() and await _a_deux(b)
+	await _vu(b, func(x: Dictionary) -> bool: return x.rep == 80.0)      # arrivé (il est d'abord mené au garage de l'hôte)
 	await _jusqua(func() -> bool: return not c.en_manoeuvre(o), 30.0)       # la voiture se gare d'abord à son poste
 	await _pres(b, o)
 	var pret := func() -> Dictionary:
@@ -123,8 +126,9 @@ func _test_melange() -> Array:
 		return d.l[o.id] if not d.is_empty() else {}
 	var d: Dictionary = await pret.call()
 	if d.is_empty():
+		var vu: Variant = await b.dire("tuning")
 		b.queue_free()
-		return [false, "aucun geste proposé à l'invité ; %s" % r]
+		return [false, "aucun geste chez l'invité : %s, chez l'hôte : %s, il est en %s" % [vu, GestesTuning.de(jeu).travaux.keys(), _s().presence.etat]]
 	await b.dire("point", [d.prets[0], "fait"])
 	r.le_sien = await _jusqua(func() -> bool: return GestesTuning.de(jeu).faits(o.id) == [0], 6.0)
 	# un geste de l'hôte se voit chez l'invité

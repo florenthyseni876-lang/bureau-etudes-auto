@@ -12,7 +12,8 @@ static var _cache_materiaux := {}
 
 ## Matériau standard partagé (couleur, rugosité, métal, émission).
 static func materiau(couleur: Color, rugosite: float = 0.8, metal: float = 0.0, emission: float = 0.0) -> StandardMaterial3D:
-	var cle := "%s|%.2f|%.2f|%.2f" % [couleur.to_html(), rugosite, metal, emission]
+	# couleur sur 32 bits, rugosité et métal au centième, émission au centième : un entier, bien plus rapide qu'un texte (des milliers d'appels au démarrage)
+	var cle := (couleur.to_rgba32() << 30) | (clampi(roundi(rugosite * 100.0), 0, 100) << 23) | (clampi(roundi(metal * 100.0), 0, 100) << 16) | clampi(roundi(emission * 100.0), 0, 65535)
 	if _cache_materiaux.has(cle):
 		return _cache_materiaux[cle]
 	var m := StandardMaterial3D.new()
@@ -230,6 +231,7 @@ static func _fusion_ajouter(n: Node, inverse: Transform3D, garder: Array, groupe
 	var gr: Dictionary = groupes[cle]
 	var t := inverse * mi.global_transform
 	var tn := t.basis.inverse().transposed()
+	var deforme := not tn.is_conformal() or absf(tn.x.length_squared() - 1.0) > 1e-4
 	for s in mi.mesh.get_surface_count():
 		var a := mi.mesh.surface_get_arrays(s)
 		var sv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
@@ -237,19 +239,44 @@ static func _fusion_ajouter(n: Node, inverse: Transform3D, garder: Array, groupe
 		var suv = a[Mesh.ARRAY_TEX_UV]
 		var sc = a[Mesh.ARRAY_COLOR]
 		var si = a[Mesh.ARRAY_INDEX]
+		# tableaux entiers, sans boucle : la ville compte des centaines de milliers de sommets à fondre au démarrage
 		var base: int = (gr.v as PackedVector3Array).size()
-		for k in sv.size():
-			gr.v.append(t * sv[k])
-			gr.n.append((tn * (snr[k] as Vector3)).normalized() if snr != null and (snr as PackedVector3Array).size() > k else Vector3.UP)
-			gr.uv.append(suv[k] if suv != null and (suv as PackedVector2Array).size() > k else Vector2.ZERO)
-			gr.uv2.append(rugo_metal)
-			gr.c.append(couleur * ((sc[k] as Color) if sc != null and (sc as PackedColorArray).size() > k else Color.WHITE))
-		if si != null and (si as PackedInt32Array).size() > 0:
-			for k: int in si:
-				gr.i.append(base + k)
+		var nb := sv.size()
+		gr.v.append_array(t * sv)
+		var normales := PackedVector3Array()
+		if snr != null and (snr as PackedVector3Array).size() == nb:
+			normales = Transform3D(tn, Vector3.ZERO) * (snr as PackedVector3Array)
+			if deforme:
+				for k in nb:
+					normales[k] = normales[k].normalized()
 		else:
-			for k in sv.size():
-				gr.i.append(base + k)
+			normales.resize(nb)
+			normales.fill(Vector3.UP)
+		gr.n.append_array(normales)
+		var uv := PackedVector2Array()
+		if suv != null and (suv as PackedVector2Array).size() == nb:
+			uv = suv
+		else:
+			uv.resize(nb)
+		gr.uv.append_array(uv)
+		var uv2 := PackedVector2Array()
+		uv2.resize(nb)
+		uv2.fill(rugo_metal)
+		gr.uv2.append_array(uv2)
+		var teintes := PackedColorArray()
+		teintes.resize(nb)
+		teintes.fill(couleur)
+		if sc != null and (sc as PackedColorArray).size() == nb:
+			for k in nb:
+				teintes[k] = couleur * (sc[k] as Color)
+		gr.c.append_array(teintes)
+		var indices := PackedInt32Array(si if si != null else [])
+		if indices.is_empty():
+			indices = PackedInt32Array(range(nb))
+		if base > 0:
+			for k in indices.size():
+				indices[k] += base
+		gr.i.append_array(indices)
 	a_supprimer.append(mi)
 
 

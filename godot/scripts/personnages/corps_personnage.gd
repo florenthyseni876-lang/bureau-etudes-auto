@@ -21,6 +21,7 @@ const REPOS := {
 	"sourcil_g": ["tete", Vector3(-0.032, 1.659, 0.08)], "sourcil_d": ["tete", Vector3(0.032, 1.659, 0.08)], "coin_g": ["tete", Vector3(-0.024, 1.578, 0.078)], "coin_d": ["tete", Vector3(0.024, 1.578, 0.078)],
 	"levre": ["tete", Vector3(0, 1.5735, 0.03)], "nez": ["tete", Vector3(0, 1.612, 0.08)],
 }
+const GARDES := 80                    ## maillages gardés : au-delà, ceux que personne ne porte sont rendus (40 ms à refaire, dans un fil)
 const RAYON_OEIL := 0.0122
 const COIFFURES_H := ["court", "volume", "raie", "rase", "degarni"]
 const COIFFURES_F := ["carre", "long", "chignon", "court_f"]
@@ -72,6 +73,16 @@ static func maillage(q: Dictionary, fin: bool) -> ArrayMesh:
 		m = s._batir()
 		_verrou.lock()
 		m = _maillages.get_or_add(cle, m)       # deux fils ont pu le bâtir en même temps
+		if _maillages.size() > GARDES:
+			for k: String in _maillages.keys():     # du plus ancien au plus récent
+				if _maillages.size() <= GARDES:
+					break
+				if k != cle:
+					var suivi: WeakRef = weakref(_maillages[k])      # oublié, il ne survit que si quelqu'un le porte : on le reprend alors
+					_maillages.erase(k)
+					var porte: Variant = suivi.get_ref()
+					if porte:
+						_maillages[k] = porte
 		_verrou.unlock()
 	return m
 

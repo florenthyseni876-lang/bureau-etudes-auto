@@ -209,6 +209,62 @@ func manque() -> String:
 	return ""
 
 
+func suivant() -> Array[String]:
+	for id: String in SPECS:
+		if not _concerne(id):
+			continue
+		var s: Dictionary = _etat(id)
+		var sp: Dictionary = SPECS[id]
+		var cache := sp.has("cover")
+		var a_faire := _voulu(id) and int(s.x) != 2
+		if not (a_faire or int(s.x) == 1 or (cache and int(s.cv) == 0) or (s.f as Array).has(0)):
+			continue
+		var l := _acces(id)
+		if a_faire and int(s.x) == 0:
+			for i in (s.f as Array).size():
+				if int(s.f[i]) == 1:
+					l.append("fix:%s:%d" % [id, i])
+			if cache and int(s.cv) == 1:
+				l.append("cv:" + id)
+			l.append("piece:" + id)
+		elif int(s.x) == 1:
+			l.append("piece:" + id)
+		else:
+			if cache and int(s.cv) == 0:
+				l.append("cv:" + id)
+			for i in (s.f as Array).size():
+				if int(s.f[i]) == 0:
+					l.append("fix:%s:%d" % [id, i])
+		return l
+	if _concerne("bougies"):
+		var fin := _pas_bougies().size()
+		# le cylindre le moins avancé d'abord : le jeu usé sort en entier avant la première bougie neuve
+		var cyl := range((e.bp.st as Array).size()).filter(func(i: int) -> bool: return int(e.bp.st[i]) < fin and (_voulu("bougies") or int(e.bp.st[i]) > 0))
+		cyl.sort_custom(func(a: int, b: int) -> bool: return int(e.bp.st[a]) * 100 + a < int(e.bp.st[b]) * 100 + b)
+		if not cyl.is_empty():
+			var l := _acces("bougies")
+			for i: int in cyl:
+				l.append("bougie:%d" % i)
+			return l
+	if _concerne("courroie_acc") and int(e.cr.k) < 7 and (_voulu("courroie_acc") or int(e.cr.k) > 0):
+		var l := _acces("courroie_acc")
+		l.append("courroie:")
+		return l
+	if not e.sk.is_empty() and (int(e.sk.on) == 0 or (e.sk.f as Array).has(0)):
+		return ["@lever", "protection_vis"] if int(e.sk.on) == 1 else ["@lever", "protection"]
+	return []
+
+
+## Capot ou pont à ouvrir d'abord pour atteindre cette pièce.
+func _acces(id: String) -> Array[String]:
+	match str(Catalogues.piece(id).zone):
+		"capot":
+			return ["@baisser", "@ouvrir"]
+		"cabine":
+			return []
+	return ["@lever"]
+
+
 func blocage() -> Array:
 	var l := []
 	for id: String in SPECS:
@@ -748,6 +804,20 @@ func _ajouter(nom: String, noeud: Node3D, libelle: Callable, action: Callable, m
 	atelier.jeu.interactions.ajouter(it)
 
 
+## Durée de maintien réglée à la visée, selon l'étape. Le point est suivi de loin (WeakRef) : une fonction du point qui le nommerait le
+## retiendrait pour toujours, avec les gestes et la voiture.
+func _maintien_selon(nom: String, duree: Callable) -> void:
+	for it: Interactif in atelier.jeu.interactions.liste:
+		if it.nom == _nom(nom):
+			var vis_avant: Callable = it.visible
+			var faible: WeakRef = weakref(it)
+			it.visible = func() -> bool:
+				var i: Interactif = faible.get_ref()
+				if i:
+					i.maintien = duree.call()
+				return bool(vis_avant.call())
+
+
 func _interactions_piece(id: String) -> void:
 	var sp: Dictionary = SPECS[id]
 	var s: Dictionary = e.s[id]
@@ -825,12 +895,7 @@ func _interactions_piece(id: String) -> void:
 			return "" if _neuve_dispo(id) else "Il vous faut la pièce neuve : prenez-la à l'étagère ou commandez-la.",
 		float(sp.get("rayon", 0.1)), "vis")
 	# durée de pose propre (js/46 poseHold 0,8 s) : réglée à la visée
-	for it: Interactif in atelier.jeu.interactions.liste:
-		if it.nom == _nom("piece:%s" % id):
-			var vis_avant: Callable = it.visible
-			it.visible = func() -> bool:
-				it.maintien = float(sp.get("pose_hold", 0.8)) if int(s.x) == 1 else float(sp.get("dep_hold", 0.7))
-				return bool(vis_avant.call())
+	_maintien_selon("piece:%s" % id, func() -> float: return float(sp.get("pose_hold", 0.8)) if int(s.x) == 1 else float(sp.get("dep_hold", 0.7)))
 
 
 # ── protection sous moteur (js/46u, forme js/44u MWUD.plaque) : tôle boulonnée, facultative ──
@@ -978,12 +1043,7 @@ func _interactions_bougie(i: int, n: int, diesel: bool) -> void:
 			return "",
 		0.045, "cliquet")
 	# durée de maintien de l'étape (js/46 hold)
-	for it: Interactif in atelier.jeu.interactions.liste:
-		if it.nom == _nom("bougie:%d" % i):
-			var vis_avant: Callable = it.visible
-			it.visible = func() -> bool:
-				it.maintien = 0.6 if ecart_requis.call() else float((pas_courant.call() as Dictionary).hold)
-				return bool(vis_avant.call())
+	_maintien_selon("bougie:%d" % i, func() -> float: return 0.6 if ecart_requis.call() else float((pas_courant.call() as Dictionary).hold))
 
 
 # ── courroie d'accessoires (js/46 buildPlugsBelt, F.cr) ──
@@ -1069,10 +1129,6 @@ func _construire_courroie() -> void:
 				return str(COURROIE[k][0]) == cible,
 			func() -> String: return raison.call(cible),
 			0.14 if cible == "courroie" else 0.05, "cliquet" if cible == "tendeur" else "vis")
-		for it: Interactif in atelier.jeu.interactions.liste:
-			if it.nom == _nom(it_nom):
-				var vis_avant: Callable = it.visible
-				it.visible = func() -> bool:
-					var k := int(e.cr.k)
-					it.maintien = 0.6 if k == 0 and not bool(e.cr.sch) else float(COURROIE[mini(k, 6)][2])
-					return bool(vis_avant.call())
+		_maintien_selon(it_nom, func() -> float:
+			var k := int(e.cr.k)
+			return 0.6 if k == 0 and not bool(e.cr.sch) else float(COURROIE[mini(k, 6)][2]))

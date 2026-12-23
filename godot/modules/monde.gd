@@ -10,3 +10,7 @@ func brancher() -> void:
 	a.name = "AccesMonde"
 	a.jeu = jeu
 	add_child(a)
+	var r := ReservesGarages.new()
+	r.name = "ReservesGarages"
+	r.jeu = jeu
+	add_child(r)

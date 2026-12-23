@@ -6,19 +6,26 @@ func tests() -> Array:
 	return [
 		["Au clavier : le geste nomme l'outil, une pression à la servante, le geste se fait, l'outil est dans les mains", _test_clavier],
 		["Chaque travail : les outils proposés suffisent à tous ses gestes", _test_suffisants],
+		["Panne : pas d'outils tant que la cause est inconnue, puis ceux de la réparation", _test_panne],
+		["Fiche de travail : toujours entière dans l'écran, un seul rappel des outils", _test_fiche],
 		["Réglages du guide : outils toujours sur soi, gestes coupés puis rallumés", _test_reglages],
 		["Mains : tous les outils, quatre appels de dessin au plus, cachées au volant et dans les panneaux", _test_mains],
 		["Sauvegarde : outils et réglages retrouvés ; servante jamais dans un mur", _test_sauvegarde],
+		["Étape suivante : l'anneau mène de l'arrivée de la voiture au dernier geste, sur dix travaux", _test_etape_suivante],
+		["Étape suivante : réglage et quatre premières voitures", _test_etape_reglage],
 	]
 
 
-func _ordre(tpl: String, mdl := "golf7") -> Dictionary:
+func _ordre(tpl: String, mdl := "golf7", panne := false) -> Dictionary:
 	var a := jeu.atelier
 	a.arrivees_automatiques = false
+	a.stats.rendues = 1
+	a.xp = {"freinage": 900.0, "moteur": 900.0, "entretien": 900.0, "electricite": 900.0, "liaison": 5000.0, "transmission": 900.0}
+	(jeu.get_meta("carriere") as Carriere).embaucher("meca")
 	Partie.minute = 600.0
 	if jeu.mode == "volant":
 		jeu.descendre()
-	var o := a.faire_venir_client(true, {"tpl": tpl, "mdl": mdl}, "garage1")
+	var o := a.faire_venir_client(true, {"symp" if panne else "tpl": tpl, "mdl": mdl}, "garage1")
 	a.accepter(o)
 	var p: PontElevateur = (a.garages["garage1"] as GarageAtelier).ponts[0]
 	var v := a.voiture_de(o)
@@ -101,6 +108,39 @@ func _test_suffisants() -> Array:
 	return [fautes.is_empty() and n > 100, "%d gestes vérifiés%s" % [n, "" if fautes.is_empty() else " ; " + str(fautes.slice(0, 5))]]
 
 
+func _test_panne() -> Array:
+	var o := await _ordre("plaq_metal", "p208", true)
+	var out := _outils()
+	var avant := out.manquants()
+	o.insp[str(o.symp.c)] = 1
+	jeu.atelier._brancher_gestes(o)
+	await _images(30)
+	var ensuite := out.manquants()
+	var tous := OutilsGeste.pour_piece(str(o.symp.c)).all(func(id: String) -> bool: return ensuite.has(id))
+	return [avant.is_empty() and tous and ensuite.size() >= 4 and out.chariot.visible, "avant : %s ; cause %s trouvée : %s" % [avant, o.symp.c, ", ".join(ensuite)]]
+
+
+func _test_fiche() -> Array:
+	var o := await _ordre("plaq_av")
+	await _images(30)
+	var fiche := PanneauxAtelier.fiche(jeu.atelier)
+	var une_fois := fiche.count("servante") == 1 and "Étape suivante" in fiche
+	var bas := []
+	var fenetre := get_window()
+	var taille := fenetre.size
+	fenetre.size = Vector2i(1280, 720)
+	await get_tree().process_frame
+	var longue := fiche + "\n[color=#7fe08a]✓[/color] [color=#9aa0a8]Étape déjà faite, plutôt longue à lire[/color]".repeat(12)
+	for texte: String in [fiche, longue, fiche]:
+		jeu.hud.regler_fiche(texte)
+		await get_tree().process_frame
+		var r := jeu.hud.panneau_fiche.get_global_rect()
+		bas.append(roundi(r.end.y))
+	var haut := roundi(jeu.hud.panneau_fiche.get_viewport_rect().size.y)
+	fenetre.size = taille
+	return [not o.is_empty() and une_fois and bas.max() <= haut and bas[2] == bas[0], "bas de la fiche %s pour un écran de %d ; outils rappelés une fois %s" % [bas, haut, une_fois]]
+
+
 func _test_reglages() -> Array:
 	var o := await _ordre("plaq_av")
 	var out := _outils()
@@ -113,19 +153,20 @@ func _test_reglages() -> Array:
 	await _images(2)
 	var p := Interface.panneau_actif() as Panneau
 	p.montrer_onglet("Réglages")
-	out.a_la_servante = false
+	Reglages.modifier("outils_soi_meme", false)
 	Interface.fermer_tout()
 	await _images(30)
 	var libre := ecrou.pourquoi_pas() == "" and not out.chariot.visible
-	jeu.atelier.regler_gestes(false)
+	Reglages.modifier("gestes_detailles", false)
 	var boutons := jeu.atelier.pieces_par_gestes(o).is_empty() and _point(o, "ecrou:0:0") == null
-	jeu.atelier.regler_gestes(true)
+	Reglages.modifier("gestes_detailles", true)
 	var revenus := _point(o, "ecrou:0:0") != null
 	# une roue touchée : le travail se termine à la main
 	jeu.interactions.agir(_point(o, "ecrou:0:0"))
 	jeu.atelier.regler_gestes(false)
 	var garde := _point(o, "ecrou:0:0") != null
 	jeu.atelier.regler_gestes(true)
+	Reglages.modifier("outils_soi_meme", true)
 	return [avant and ami and libre and boutons and revenus and garde, "outils sur soi : plus de refus ni de servante %s ; invité jamais bloqué %s ; gestes coupés %s, rallumés %s ; travail entamé gardé à la main %s" % [libre, ami, boutons, revenus, garde]]
 
 
@@ -168,4 +209,85 @@ func _test_sauvegarde() -> Array:
 	q.collision_mask = Outils3D.COUCHE_MURS
 	q.transform = Transform3D(Basis(Vector3.UP, out.chariot.global_rotation.y), c + Vector3(0, 0.8, 0))
 	var libre := jeu.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
-	return [out.pris == avant and avant.size() >= 4 and libre and out.a_la_servante and not o.is_empty(), "%s retrouvés ; servante à une place libre %s" % [", ".join(avant), libre]]
+	return [out.pris == avant and avant.size() >= 4 and libre and not o.is_empty(), "%s retrouvés ; servante à une place libre %s" % [", ".join(avant), libre]]
+
+
+## Suit l'anneau aveuglément : à chaque fois, on fait ce qu'il montre. Le travail doit se finir tout seul.
+func _test_etape_suivante() -> Array:
+	var dit: Array[String] = []
+	var ok := true
+	var achat := ""
+	var jete := false
+	for cas: String in ["plaq_av", "frein_av", "plaq_ar", "vidange", "vidange sans filtre_huile", "vidange sans huile", "filtres", "batterie", "bougies", "cr_acc", "pneus", "amort"]:
+		var tpl := cas.get_slice(" sans ", 0)
+		var o := await _ordre(tpl)
+		var a := jeu.atelier
+		if cas != tpl:                       # une panne peut ne demander que l'huile, ou que le filtre
+			(o.ordre as Array).erase(cas.get_slice(" sans ", 1))
+		for id: String in o.ordre:
+			a.stock.ajouter("garage1", id)
+		if tpl == "amort":
+			var em: Dictionary = a.fournisseur_employeur.call()      # poste sans limite de niveau
+			em.niveauxAutorises = 5
+			a.fournisseur_employeur = func() -> Dictionary: return em
+			a.inventaire.outils.erase("cle_dyn")
+		var e := jeu.get_node("EtapeSuivante") as EtapeSuivante
+		var n := 0
+		var bloque := ""
+		while n < 160:
+			for k in 2400:
+				await _images(1)
+				e._chercher()
+				var pt := a.pont_de(a.voiture_de(o))
+				var coule: bool = a.familles_de(o).any(func(f: GestesTravail) -> bool: return f is GestesVidange and bool((f as GestesVidange).e.coule))
+				if k > 20 and e.cible == null and not coule and not (pt and pt.en_mouvement()):
+					break
+				if k > 1 and e.cible != null and e.cible.pourquoi_pas() == "" and not (a.pont_de(a.voiture_de(o)) and a.pont_de(a.voiture_de(o)).en_mouvement()):
+					break
+			e._chercher()
+			if e.cible == null and tpl == "amort" and achat == "":      # outil à acheter : la fiche le dit, puis on l'achète
+				achat = e.phrase
+				a.inventaire.outils["cle_dyn"] = 1
+				continue
+			if e.cible == null:
+				break
+			var i := e.cible
+			var avant := i.texte()
+			if i.continu:
+				for k in 900:
+					if not i.est_visible() or float((a.familles_de(o)[0] as GestesVidange).e.verse) >= (a.familles_de(o)[0] as GestesVidange).capacite * 0.98:
+						break
+					jeu.interactions.agir_continu(i, 1.0 / 60.0)
+				jeu.interactions.relacher(i)
+			else:
+				if i.nom.ends_with("etagere"):
+					a.prendre_besoins("garage1")
+				elif i.nom.ends_with("etabli"):       # inventaire plein : on jette les pièces usagées
+					jete = true
+					a.inventaire.objets = a.inventaire.objets.filter(func(it: Dictionary) -> bool: return it.k == "neuve")
+				else:
+					jeu.interactions.agir(i)
+			if Interface.panneau_actif():
+				Interface.fermer_tout()
+			n += 1
+			bloque = avant
+		var reste := a.manque(o)
+		var fait: bool = (o.ordre as Array).all(func(id: String) -> bool: return o.done.has(id))
+		ok = ok and fait
+		dit.append("%s : %d gestes suivis, %s%s" % [cas, n, "travail fini" if fait else "PAS fini (dernier : « %s »)" % bloque, "" if reste == "" else ", reste « %s »" % reste])
+		a._vider()
+		await _images(3)
+	return [ok and jete and "clé dynamométrique (en vente" in achat, "%s ; outil à acheter : « %s » ; inventaire vidé en route : %s" % [" ; ".join(dit), achat, jete]]
+
+
+func _test_etape_reglage() -> Array:
+	var o := await _ordre("plaq_av")
+	var e := jeu.get_node("EtapeSuivante") as EtapeSuivante
+	var l := []
+	for r: Array in [[0, 0], [0, 4], [1, 9], [2, 0]]:
+		Reglages.etape_suivante = r[0]
+		jeu.atelier.stats.rendues = r[1]
+		e._chercher()
+		l.append(e.cible != null and e.texte_fiche() != "")
+	Reglages.etape_suivante = 0
+	return [l == [true, false, true, false] and not o.is_empty(), "débutant %s, après 4 voitures %s, toujours %s, jamais %s" % l]

@@ -22,6 +22,7 @@ static var _portes := {}     ## id de zone → Callable(zone: Dictionary), vidé
 var jeu: Jeu
 var zone_courante := ""
 var _minuterie := 0.0
+var _astuce_dite := false        ## « se baisser » : dite une fois, à la première voiture levée (js/47)
 var _ponts_branches := {}       ## garages dont les ponts ont leur commande
 
 
@@ -94,6 +95,7 @@ func _commandes_des_ponts() -> void:
 		for k in g.ponts.size():
 			var pont := g.ponts[k]
 			pont.voitures = func() -> Array[Voiture]: return jeu.voitures
+			pont.mouvement_fini.connect(_astuce_dessous)
 			if pont == jeu.garage.pont:
 				continue
 			if pont.son == null:
@@ -112,6 +114,13 @@ func _commandes_des_ponts() -> void:
 				return pont.raison_baisser() if pont.hauteur > 0.01 else pont.raison_lever()
 			cmd.rayon = 0.3
 			jeu.interactions.ajouter(cmd)
+
+
+func _astuce_dessous(hauteur: float) -> void:
+	if _astuce_dite or hauteur < 0.5 or jeu.mode != "pieton":
+		return
+	_astuce_dite = true
+	Interface.notifier("Astuce : %s pour vous baisser et regarder le dessous de la voiture." % Reglages.nom_touche("accroupir"), "info")
 
 
 func _process(delta: float) -> void:

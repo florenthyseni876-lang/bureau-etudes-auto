@@ -1,0 +1,172 @@
+class_name Devantures
+extends RefCounted
+## Devantures des commerces au pied des immeubles : boiserie peinte (piliers, bandeau, corniche), vitrine et porte dont
+## l'intérieur est dessiné par facade.gdshader (style 6), store de toile rayé, nom en lettres et enseigne en drapeau.
+## Tout va dans le maillage des façades du quartier : aucun appel de rendu de plus. Noms génériques, aucune marque.
+
+const VITRINE := 6
+const HAUT_VITRINE := 2.95
+const LARGEUR_VOULUE := 7.0
+
+## [nom, peinture de la boiserie, lettres, store (−1 : sans)]
+const COMMERCES := [
+	["BOULANGERIE", 0x7a3f1d, 0xf6e3b4, 0xc9762b], ["CAFÉ DES SPORTS", 0x7c1c1c, 0xf7ecd2, 0x9c2424],
+	["PHARMACIE", 0xe9efe9, 0x17803c, -1], ["FLEURISTE", 0x3f6b4a, 0xf4f1e2, 0x5f9a66],
+	["LIBRAIRIE", 0x1f3c5c, 0xf0dfae, -1], ["COIFFURE", 0x2a2c31, 0xf2f2f2, -1],
+	["ÉPICERIE", 0x2f6a3a, 0xffe9a8, 0x2f7a44], ["FROMAGERIE", 0xd8b04a, 0x4a2f14, 0xe0c05a],
+	["BOUCHERIE", 0x9c1f1f, 0xffffff, 0xb02a2a], ["OPTIQUE", 0xdfe3e6, 0x1e4c7a, -1],
+	["PRESSING", 0x2d7f9c, 0xffffff, -1], ["TABAC · PRESSE", 0xa8231b, 0xffffff, 0x8c1c16],
+	["PIZZERIA", 0x2e5a3c, 0xf6ead0, 0xb02c26], ["QUINCAILLERIE", 0x5b4a36, 0xf5dfa6, -1],
+	["CHAUSSURES", 0x4a3350, 0xf2e6d8, -1], ["IMMOBILIER", 0x22445c, 0xf3c14a, -1],
+	["CORDONNERIE", 0x6a4326, 0xf1dcae, -1], ["PRIMEUR", 0x55792c, 0xfff2c4, 0x7aa23c],
+	["ASSURANCES", 0x3a4c86, 0xffffff, -1], ["LE PETIT BISTROT", 0x1c4a44, 0xf0d692, 0x1f5a52],
+	["JOUETS", 0xc9562a, 0xfff3d2, 0xe08a3a], ["TRAITEUR", 0x33302c, 0xe6c98a, 0x6b2f3a],
+	["SALON DE THÉ", 0x8aa8a0, 0x33302c, 0xe6ddc8], ["PAPETERIE", 0x2c4f86, 0xffe07a, -1],
+]
+## Commerces qui sortent des tables sur le trottoir (terrasses : TerrassesVille).
+const CAFES := ["CAFÉ DES SPORTS", "LE PETIT BISTROT", "PIZZERIA", "SALON DE THÉ"]
+
+var bat: Batiments
+var poses: Array[Dictionary] = []      ## commerces nommés : {nom, pos (pied de la vitrine), n (vers la rue), l (largeur), porte (abscisse vers la droite)}
+var _lettres := {}                     ## nom → [maillage des lettres, largeur pour 1 m de haut]
+
+
+func _init(b: Batiments) -> void:
+	bat = b
+
+
+## Partage la façade sur rue en commerces de 5 à 10 m. `noms` faux : vitrines sans nom (lieux du jeu, qui ont leur enseigne).
+## f : pied du milieu de la façade ; n : normale vers la rue ; long : longueur de la façade.
+func poser(f: Vector3, n: Vector3, long: float, noms: bool, peinture: Color, rng: RandomNumberGenerator) -> void:
+	var nb := clampi(roundi((long - 0.6) / LARGEUR_VOULUE), 1, 4)
+	var l := (long - 0.6) / nb
+	var droite := Vector3.UP.cross(n)
+	for i in nb:
+		var pied := f + droite * ((i + 0.5) * l - long * 0.5 + 0.3)
+		var k := rng.randi() % COMMERCES.size()
+		while noms and _deja_pres(COMMERCES[k][0], pied):
+			k = (k + 7) % COMMERCES.size()
+		_commerce(pied, n, droite, l, k if noms else -1, peinture, rng)
+
+
+## Un commerce du même nom à moins de 30 m ? (7 est premier avec le nombre de commerces : la recherche les essaie tous)
+func _deja_pres(nom: String, p: Vector3) -> bool:
+	for c in poses:
+		if c.nom == nom and (c.pos as Vector3).distance_squared_to(p) < 900.0:
+			return true
+	return false
+
+
+func _commerce(p: Vector3, n: Vector3, droite: Vector3, l: float, k: int, peinture: Color, rng: RandomNumberGenerator) -> void:
+	var bois := peinture
+	if k >= 0:
+		bois = Monde.couleur(COMMERCES[k][1]).srgb_to_linear()
+	var t := droite.abs()
+	var graine := rng.randi_range(0, 9)
+	var lv := l - 0.5
+	# vitrine et porte
+	var a := p - droite * lv * 0.5 + n * 0.09
+	var b := p + droite * lv * 0.5 + n * 0.09
+	var haut := Vector3(0, HAUT_VITRINE, 0)
+	var st := bat._st(bat._murs, p.x, p.z)
+	var code := Vector2(VITRINE * 10 + maxi(k, 0) * 100 + graine * 10000, lv)
+	var coins := [[a, Vector2(0, 0)], [b, Vector2(lv, 0)], [b + haut, Vector2(lv, HAUT_VITRINE)], [a + haut, Vector2(0, HAUT_VITRINE)]]
+	for i: int in [0, 2, 1, 0, 3, 2]:
+		st.set_color(bois)
+		st.set_normal(n)
+		st.set_uv(coins[i][1])
+		st.set_uv2(code)
+		st.add_vertex(coins[i][0])
+	# piliers, bandeau, corniche
+	for s: float in [-1.0, 1.0]:
+		var c := p + droite * s * (l * 0.5 - 0.14)
+		bat.uni(c + n * 0.09 + Vector3(0, 1.5, 0), t * 0.26 + Vector3(0, 3.0, 0) + n.abs() * 0.18, bois)
+		bat.uni(c + n * 0.11 + Vector3(0, 0.3, 0), t * 0.32 + Vector3(0, 0.6, 0) + n.abs() * 0.22, bois * 0.7)
+	bat.uni(p + n * 0.1 + Vector3(0, 3.3, 0), t * (l - 0.04) + Vector3(0, 0.66, 0) + n.abs() * 0.2, bois)
+	bat.uni(p + n * 0.17 + Vector3(0, 3.67, 0), t * l + Vector3(0, 0.09, 0) + n.abs() * 0.34, bois * 0.8)
+	if k < 0:
+		return
+	var info: Array = COMMERCES[k]
+	var encre := Monde.couleur(info[2]).srgb_to_linear()
+	_nom(String(info[0]), p + n * 0.21 + Vector3(0, 3.3, 0), n, droite, l * 0.86, encre)
+	if int(info[3]) >= 0 and rng.randf() < 0.85:
+		_store(p, n, droite, lv, Monde.couleur(info[3]).srgb_to_linear())
+	# enseigne en drapeau (croix verte allumée pour la pharmacie)
+	var d := p + droite * (l * 0.5 - 0.14) * (1.0 if graine % 2 == 0 else -1.0) + n * 0.62 + Vector3(0, 4.25, 0)
+	if String(info[0]) == "PHARMACIE":
+		var vert := Color(0.02, 0.62, 0.16)
+		bat.uni(d, t * 0.1 + Vector3(0, 0.8, 0) + n.abs() * 0.26, vert, true)
+		bat.uni(d, t * 0.1 + Vector3(0, 0.26, 0) + n.abs() * 0.8, vert, true)
+	elif graine % 3 != 0:
+		bat.uni(d, t * 0.07 + Vector3(0, 0.62, 0) + n.abs() * 0.62, bois)
+		bat.uni(d, t * 0.09 + Vector3(0, 0.36, 0) + n.abs() * 0.36, encre, true)
+		bat.uni(d + Vector3(0, 0.36, 0) - n * 0.14, t * 0.04 + Vector3(0, 0.05, 0) + n.abs() * 0.9, Color(0.02, 0.02, 0.025))
+	poses.append({"nom": info[0], "pos": p, "n": n, "l": l, "porte": [0.75 - lv * 0.5, lv * 0.5 - 0.75, 0.0][graine % 3]})
+
+
+## Store de toile : pente rayée et lambrequin, visible dessus et dessous.
+func _store(p: Vector3, n: Vector3, droite: Vector3, l: float, teinte: Color) -> void:
+	var nb := maxi(4, roundi(l / 0.45))
+	var pas := l / nb
+	var clair := Color(0.78, 0.75, 0.68)
+	for i in nb:
+		var g := p + droite * (i * pas - l * 0.5)
+		var d := g + droite * pas
+		var c := teinte if i % 2 == 0 else clair
+		var haut := n * 0.2 + Vector3(0, 2.98, 0)
+		var bord := n * 1.25 + Vector3(0, 2.5, 0)
+		var bas := n * 1.25 + Vector3(0, 2.3, 0)
+		_quad(g + bord, d + bord, d + haut, g + haut, c)
+		_quad(d + bord, g + bord, g + haut, d + haut, c * 0.7)
+		_quad(g + bas, d + bas, d + bord, g + bord, c)
+		_quad(d + bas, g + bas, g + bord, d + bord, c * 0.7)
+
+
+## Quadrilatère uni, vu du côté où a, b, c, d tournent dans le sens inverse des aiguilles d'une montre.
+func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, teinte: Color) -> void:
+	var st := bat._st(bat._murs, a.x, a.z)
+	var n := (b - a).cross(d - a).normalized()
+	var coul := teinte
+	coul.a = 1.0
+	for q: Vector3 in [a, c, b, a, d, c]:
+		st.set_color(coul)
+		st.set_normal(n)
+		st.set_uv(Vector2.ZERO)
+		st.set_uv2(Vector2(Batiments.UNI * 10, 1.0))
+		st.add_vertex(q)
+
+
+## Nom du commerce, en lettres de 34 cm au plus, réduit pour tenir dans `large`.
+func _nom(nom: String, centre: Vector3, n: Vector3, droite: Vector3, large: float, encre: Color) -> void:
+	if not _lettres.has(nom):
+		_lettres[nom] = _maillage_nom(nom, encre)
+	var m: Array = _lettres[nom]
+	var e := minf(0.34, large / float(m[1]))
+	var st := bat._st(bat._murs, centre.x, centre.z)
+	st.append_from(m[0], 0, Transform3D(Basis(droite, Vector3.UP, n).scaled_local(Vector3.ONE * e), centre))
+
+
+static func _maillage_nom(nom: String, encre: Color) -> Array:
+	var tm := TextMesh.new()
+	tm.text = nom
+	tm.font_size = 32
+	tm.depth = 0.0
+	tm.curve_step = 3.0
+	tm.pixel_size = 1.0 / 23.0            # capitales de 1 m
+	var src := tm.get_mesh_arrays()
+	var v: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
+	var idx := PackedInt32Array()
+	if src[Mesh.ARRAY_INDEX] != null:
+		idx = src[Mesh.ARRAY_INDEX]
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var coul := encre
+	coul.a = 1.0
+	for i in (idx.size() if idx.size() > 0 else v.size()):
+		st.set_color(coul)
+		st.set_normal(Vector3(0, 0, 1))
+		st.set_uv(Vector2.ZERO)
+		st.set_uv2(Vector2(Batiments.UNI * 10 + 1, 1.0))
+		st.add_vertex(v[idx[i]] if idx.size() > 0 else v[i])
+	var maillage := st.commit()
+	return [maillage, maxf(0.1, maillage.get_aabb().size.x)]
