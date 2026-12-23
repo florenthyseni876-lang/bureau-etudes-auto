@@ -7,7 +7,7 @@ extends RefCounted
 enum Matiere { PEAU, CHEVEUX, HAUT, BAS, CHAUSSURE, SEMELLE, BANDE, CHEMISE, OEIL, IRIS, NOIR, LEVRES, CUIR, METAL, COIFFE }
 
 ## nom : [parent, position au repos]. Les os « v_… » ne portent que du volume (échelle de la morphologie), jamais d'autres os.
-const OS := {
+const REPOS := {
 	"bassin": ["", Vector3(0, 0.95, 0)], "dos": ["bassin", Vector3(0, 1.06, -0.01)], "thorax": ["dos", Vector3(0, 1.26, -0.015)],
 	"cou": ["thorax", Vector3(0, 1.475, -0.02)], "tete": ["cou", Vector3(0, 1.545, -0.005)],
 	"epaule_g": ["thorax", Vector3(-0.178, 1.412, -0.015)], "coude_g": ["epaule_g", Vector3(-0.221, 1.135, -0.015)], "main_g": ["coude_g", Vector3(-0.236, 0.885, 0.0)], "doigts_g": ["main_g", Vector3(-0.238, 0.805, 0.004)],
@@ -34,7 +34,7 @@ static var _verrou := Mutex.new()
 static func os(nom: String) -> int:
 	if _rang.is_empty():
 		var r := {}
-		for k: String in OS:
+		for k: String in REPOS:
 			r[k] = r.size()
 		_rang = r
 	return _rang[nom]
@@ -42,13 +42,13 @@ static func os(nom: String) -> int:
 
 static func squelette() -> Skeleton3D:
 	var s := Skeleton3D.new()
-	for k: String in OS:
+	for k: String in REPOS:
 		s.add_bone(k)
-	for k: String in OS:
-		var p: String = OS[k][0]
+	for k: String in REPOS:
+		var p: String = REPOS[k][0]
 		if p != "":
 			s.set_bone_parent(os(k), os(p))
-		s.set_bone_rest(os(k), Transform3D(Basis.IDENTITY, (OS[k][1] as Vector3) - (OS[p][1] if p != "" else Vector3.ZERO)))
+		s.set_bone_rest(os(k), Transform3D(Basis.IDENTITY, (REPOS[k][1] as Vector3) - (REPOS[p][1] if p != "" else Vector3.ZERO)))
 	s.reset_bone_poses()
 	return s
 
@@ -182,7 +182,7 @@ func _masque(p: Vector3) -> Color:
 		joues = _g(ax - 0.046, p.y - 1.605, 0.02, 0.016) * 0.7 + _g(p.x, p.y - 1.604, 0.012, 0.008) * 0.5
 	if p.z > -0.03:
 		var haut := lerpf(1.592, 1.625, smoothstep(0.03, 0.07, ax))
-		barbe = (1.0 - smoothstep(haut - 0.008, haut + 0.004, p.y)) * (1.0 - levres) * smoothstep(1.505, 1.53, p.y)
+		barbe = (1.0 - smoothstep(haut - 0.02, haut + 0.006, p.y)) * (1.0 - levres) * smoothstep(1.505, 1.53, p.y)
 		barbe *= 1.0 - _g(ax - 0.031, p.y - 1.588, 0.012, 0.01) * 0.5
 	var l := _ligne(atan2(p.x, p.z + 0.006))
 	return Color(levres, joues, barbe, smoothstep(l - 0.004, l + 0.012, p.y))
@@ -241,7 +241,7 @@ func _yeux() -> void:
 	for c in 2:
 		var s := -1.0 if c == 0 else 1.0
 		var cote: String = ["g", "d"][c]
-		var o: Vector3 = OS["oeil_" + cote][1]
+		var o: Vector3 = REPOS["oeil_" + cote][1]
 		var calotte := func(a0: float, a1: float, r: float, m: int, n: int, ombre: Variant) -> void:
 			var rangs := []
 			for j in n + 1:
@@ -252,9 +252,9 @@ func _yeux() -> void:
 					rang.append(o + Vector3(sin(t) * sin(a), cos(t) * sin(a), cos(a)) * r)
 				rangs.append(rang)
 			T.nappe(rangs, m, [os("oeil_" + cote), 1.0], ombre, true, Callable(), -1.0)
-		calotte.call(0.42, 1.7, RAYON_OEIL, Matiere.OEIL, 4, func(_j: int, _i: int, p: Vector3) -> float: return 1.0 - 0.45 * smoothstep(0.0, 0.009, p.y - o.y))
-		calotte.call(0.17, 0.46, RAYON_OEIL + 0.0002, Matiere.IRIS, 2, func(j: int, _i: int, p: Vector3) -> float: return ([0.75, 1.15, 0.45] as Array)[j] * (1.0 - 0.4 * smoothstep(0.0, 0.006, p.y - o.y)))
-		calotte.call(0.0, 0.18, RAYON_OEIL + 0.0003, Matiere.NOIR, 1, 0.4)
+		calotte.call(0.46, 1.7, RAYON_OEIL, Matiere.OEIL, 4, func(_j: int, _i: int, p: Vector3) -> float: return 1.0 - 0.45 * smoothstep(0.0, 0.009, p.y - o.y))
+		calotte.call(0.19, 0.5, RAYON_OEIL + 0.0002, Matiere.IRIS, 2, func(j: int, _i: int, p: Vector3) -> float: return ([0.75, 1.15, 0.45] as Array)[j] * (1.0 - 0.4 * smoothstep(0.0, 0.006, p.y - o.y)))
+		calotte.call(0.0, 0.2, RAYON_OEIL + 0.0003, Matiere.NOIR, 1, 0.4)
 		# reflet
 		var refl := []
 		for r: float in [0.0, 0.0011]:
@@ -286,9 +286,9 @@ func _yeux() -> void:
 			for i in 9:
 				var u := i / 8.0
 				var x := lerpf(0.0125, 0.05, u)
-				var y := 1.6565 + sin(u * PI * 0.72) * (0.0075 if _q.fem else 0.005) - (0.003 * u if not _q.fem else 0.0)
+				var y := 1.6548 + sin((0.24 + 0.56 * u) * PI) * (0.0085 if _q.fem else 0.0062)
 				var h := ep * (1.0 - 0.75 * pow(u, 2.2)) * (0.7 + 0.3 * smoothstep(0.0, 0.2, u))
-				var yy := y + h * lerpf(1.0, -1.0, j / 4.0)
+				var yy: float = y + h * lerpf(1.0, -1.0, j / 4.0)
 				var p := _face(asin(clampf(pow(x / float(_lire(CRANE, yy)[1]), 1.0 / 0.93), 0.0, 1.0)), yy)
 				rang.append(Vector3(s * p.x, p.y, p.z + (0.0024 if j > 0 and j < 4 else 0.0002)))
 			ruban.append(rang)
@@ -331,9 +331,9 @@ func _cheveux() -> void:
 			var bord := smoothstep(1.0, 0.72, u) if tombe < 0.5 else 1.0
 			var meche := 1.0 + (0.2 * sin(t * 11.0 + y * 40.0) + 0.14 * sin(t * 23.0 - y * 25.0)) * smoothstep(0.0, 0.25, u)
 			if st == "raie":
-				ep *= 1.0 + 0.5 * smoothstep(-0.03, 0.035, p.x) * smoothstep(1.66, 1.72, y) - 0.75 * _g(p.x + 0.027, 0.0, 0.0045, 1.0) * smoothstep(1.7, 1.73, y) * smoothstep(-0.05, 0.0, p.z)
+				ep *= 1.0 + 0.5 * smoothstep(-0.03, 0.035, p.x) * smoothstep(1.66, 1.72, y) - 0.75 * _g(p.x + 0.027, 0.0, 0.0045, 1.0) * smoothstep(1.7, 1.73, y) * smoothstep(-0.05, 0.0, p.z) * float(j > 0)
 			elif st == "volume" or st == "court_f":
-				ep *= 1.0 + 0.45 * smoothstep(0.9, 0.0, a) * smoothstep(1.69, 1.74, y)
+				ep *= 1.0 + 0.4 * smoothstep(0.9, 0.0, a) * smoothstep(1.69, 1.73, y) * smoothstep(0.0, 0.3, u)
 			p += d * ep * bord * meche + Vector3(0, 0.0, 0)
 			if tombe > 0.5 and y < 1.6:         # les longueurs suivent la nuque puis le dos
 				var w := smoothstep(1.6, 1.42, y)
@@ -418,13 +418,17 @@ func _lunettes() -> void:
 
 # ═══════════ Vêtements ═══════════
 
-const TORSE_H := [[1.478, 0.06, 0.05, 0.05], [1.462, 0.082, 0.056, 0.06], [1.445, 0.112, 0.064, 0.072], [1.425, 0.145, 0.077, 0.084], [1.4, 0.171, 0.093, 0.093], [1.365, 0.181, 0.109, 0.1], [1.31, 0.181, 0.12, 0.102], [1.25, 0.174, 0.119, 0.097], [1.18, 0.163, 0.112, 0.088], [1.11, 0.156, 0.107, 0.082], [1.05, 0.155, 0.106, 0.084], [0.99, 0.161, 0.106, 0.094], [0.935, 0.168, 0.105, 0.104], [0.88, 0.17, 0.103, 0.106]]
-const TORSE_F := [[1.478, 0.054, 0.046, 0.046], [1.462, 0.074, 0.051, 0.055], [1.445, 0.1, 0.059, 0.066], [1.425, 0.13, 0.07, 0.077], [1.4, 0.152, 0.084, 0.085], [1.365, 0.16, 0.1, 0.091], [1.31, 0.158, 0.114, 0.092], [1.25, 0.15, 0.112, 0.086], [1.18, 0.137, 0.098, 0.076], [1.11, 0.132, 0.092, 0.071], [1.05, 0.142, 0.095, 0.079], [0.99, 0.158, 0.101, 0.096], [0.935, 0.169, 0.103, 0.11], [0.88, 0.172, 0.102, 0.112]]
+const TORSE_H := [[1.478, 0.06, 0.05, 0.05], [1.462, 0.082, 0.056, 0.06], [1.445, 0.118, 0.064, 0.072], [1.425, 0.152, 0.077, 0.084], [1.4, 0.171, 0.093, 0.093], [1.365, 0.181, 0.109, 0.1], [1.31, 0.181, 0.12, 0.102], [1.25, 0.174, 0.119, 0.097], [1.18, 0.163, 0.112, 0.088], [1.11, 0.156, 0.107, 0.082], [1.05, 0.155, 0.106, 0.084], [0.99, 0.161, 0.106, 0.094], [0.935, 0.168, 0.105, 0.104], [0.88, 0.17, 0.103, 0.106]]
+const TORSE_F := [[1.478, 0.054, 0.046, 0.046], [1.462, 0.074, 0.051, 0.055], [1.445, 0.105, 0.059, 0.066], [1.425, 0.136, 0.07, 0.077], [1.4, 0.152, 0.084, 0.085], [1.365, 0.16, 0.1, 0.091], [1.31, 0.158, 0.114, 0.092], [1.25, 0.15, 0.112, 0.086], [1.18, 0.137, 0.098, 0.076], [1.11, 0.132, 0.092, 0.071], [1.05, 0.142, 0.095, 0.079], [0.99, 0.158, 0.101, 0.096], [0.935, 0.169, 0.103, 0.11], [0.88, 0.172, 0.102, 0.112]]
 const CARRE := 2.35
 
 
 func _anneau_torse(y: float) -> Array:
-	return _lire(TORSE_F if _q.fem else TORSE_H, y)
+	var a := _lire(TORSE_F if _q.fem else TORSE_H, y).duplicate()
+	var ample := lerpf(1.0, float({"pull": 1.05, "veste": 1.075, "tshirt": 1.02}.get(_q.tenue, 1.0)), smoothstep(1.44, 1.3, y))
+	for k in range(1, 4):
+		a[k] = float(a[k]) * ample
+	return a
 
 
 ## Avant du torse au point (x, y), pour y poser col, poches, boutons ; `e` : épaisseur au-dessus du tissu.
@@ -467,19 +471,17 @@ func _torse() -> void:
 		ys.append(y)
 		y -= pas if y < 1.4 else pas * 0.6
 	ys.append(bas)
-	var ampleur: float = {"pull": 1.05, "veste": 1.075, "tshirt": 1.02}.get(ten, 1.0)
 	var rangs := []
 	var liens := []
 	for yy: float in ys:
 		var a := _anneau_torse(yy)
 		var rang := PackedVector3Array()
-		var large := lerpf(1.0, ampleur, smoothstep(1.44, 1.3, yy))
 		for i in k:
 			var t := TAU * i / k
 			var s := sin(t)
 			var c := cos(t)
-			var x := signf(s) * pow(absf(s), 2.0 / CARRE) * float(a[1]) * large
-			var z := signf(c) * pow(absf(c), 2.0 / CARRE) * float(a[2] if c > 0.0 else a[3]) * large
+			var x := signf(s) * pow(absf(s), 2.0 / CARRE) * float(a[1])
+			var z := signf(c) * pow(absf(c), 2.0 / CARRE) * float(a[2] if c > 0.0 else a[3])
 			# plis : en biais à la taille, sous les bras, au-dessus de l'ourlet
 			var pli := 0.0
 			if _fin:
@@ -503,17 +505,17 @@ func _torse() -> void:
 			_bande(yb, 0.022 if _fin else 0.045, Matiere.BANDE)
 	if not _fin:
 		if ten == "veste":
-			_plaque(1.44, 1.2, func(q: float) -> float: return lerpf(0.045, 0.012, q), 0.004, Matiere.CHEMISE, 4)
+			_plaque(1.44, 1.2, func(q: float) -> float: return lerpf(0.045, 0.012, q), 0.012, Matiere.CHEMISE, 4)
 		return
 	# ouverture, col, boutons, poches
 	match ten:
 		"travail", "police", "chemise":
 			_col(0.017)
-			_plaque(1.44, 0.96, func(_q2: float) -> float: return 0.011, 0.0022, Matiere.HAUT, 16, 0.86)
+			_plaque(1.44, 0.96, func(_q2: float) -> float: return 0.011, 0.005, Matiere.HAUT, 16, 0.86)
 			if ten != "travail":
 				for i in 6:
 					_bouton(0.0, 1.41 - i * 0.078)
-			_plaque(1.452, 1.4, func(q: float) -> float: return lerpf(0.03, 0.002, q), 0.003, Matiere.CHEMISE if ten == "travail" else Matiere.PEAU, 4)
+			_plaque(1.452, 1.4, func(q: float) -> float: return lerpf(0.03, 0.002, q), 0.0065, Matiere.CHEMISE if ten == "travail" else Matiere.PEAU, 4)
 			for s: float in ([-1.0, 1.0] if ten != "chemise" else [1.0]):
 				_poche(s * (0.078 if not _q.fem else 0.07), 1.335, 0.031, 0.075)
 			if ten == "police":
@@ -523,7 +525,7 @@ func _torse() -> void:
 			if ten == "pull":
 				_bande(0.918, 0.024, Matiere.HAUT, 0.86, 0.001)
 		"veste":
-			_plaque(1.452, 1.13, func(q: float) -> float: return lerpf(0.05, 0.016, q), 0.003, Matiere.CHEMISE, 12)
+			_plaque(1.452, 1.13, func(q: float) -> float: return lerpf(0.05, 0.016, q), 0.0085, Matiere.CHEMISE, 12)
 			_plaque(1.13, 0.87, func(_q2: float) -> float: return 0.0022, 0.0085, Matiere.NOIR, 8)
 			_col(0.024)
 			for s: float in [-1.0, 1.0]:                       # revers
@@ -559,7 +561,7 @@ func _bande(y: float, h: float, m: int, ombre := 1.0, e := 0.0025) -> void:
 	var k := 36 if _fin else 14
 	var rangs := []
 	for j in 4:
-		var yy := y + h * ([0.5, 0.45, -0.45, -0.5] as Array)[j]
+		var yy: float = y + h * ([0.5, 0.45, -0.45, -0.5] as Array)[j]
 		var a := _anneau_torse(yy)
 		var ee := e if j == 1 or j == 2 else 0.0
 		var rang := PackedVector3Array()
@@ -603,7 +605,7 @@ func _col(h: float) -> void:
 
 
 func _bouton(x: float, y: float) -> void:
-	var o := _devant(x, y, 0.0035)
+	var o := _devant(x, y, 0.0062)
 	var rangs := []
 	for r: float in [0.0, 0.0045, 0.005]:
 		var rang := PackedVector3Array()
@@ -614,13 +616,13 @@ func _bouton(x: float, y: float) -> void:
 
 
 func _poche(x: float, y: float, l: float, h: float) -> void:
-	for z: Array in [[y, y - h, 0.004, 0.93], [y + 0.004, y - 0.022, 0.0065, 1.03]]:       # poche puis rabat
+	for z: Array in [[y, y - h, 0.006, 0.93], [y + 0.004, y - 0.022, 0.009, 1.03]]:       # poche puis rabat
 		var rangs := []
 		for j in 5:
-			var yy := lerpf(z[0], z[1], [0.0, 0.03, 0.5, 0.97, 1.0][j])
+			var yy: float = lerpf(z[0], z[1], [0.0, 0.03, 0.5, 0.97, 1.0][j])
 			var rang := PackedVector3Array()
 			for i in 5:
-				var xx := x + l * ([-1.0, -0.94, 0.0, 0.94, 1.0] as Array)[i]
+				var xx: float = x + l * ([-1.0, -0.94, 0.0, 0.94, 1.0] as Array)[i]
 				rang.append(_devant(xx, yy, float(z[2]) if j > 0 and j < 4 and i > 0 and i < 4 else 0.0))
 			rangs.append(rang)
 		T.nappe(rangs, Matiere.HAUT, [os("v_thorax"), 1.0], z[3], false)
@@ -656,7 +658,7 @@ func _bras() -> void:
 		var ma := os("main_" + n)
 		var sx := s * (0.158 if fem else 0.178)
 		# épaule arrondie (deltoïde) puis manche ; le premier anneau rentre dans le torse
-		var haut := [[1.452, sx - s * 0.052, 0.0, 0.0], [1.449, sx - s * 0.036, 0.03, 0.04], [1.435, sx - s * 0.016, 0.046, 0.053], [1.41, sx - s * 0.002, 0.0555, 0.0605], [1.37, sx + s * 0.007, 0.057, 0.063], [1.32, sx + s * 0.015, 0.053, 0.059], [1.26, sx + s * 0.024, 0.0485, 0.0545], [1.2, sx + s * 0.032, 0.0455, 0.051]]
+		var haut := [[1.434, sx - s * 0.05, 0.0, 0.0], [1.431, sx - s * 0.036, 0.024, 0.034], [1.419, sx - s * 0.021, 0.039, 0.046], [1.395, sx - s * 0.008, 0.0485, 0.055], [1.36, sx + s * 0.002, 0.052, 0.0595], [1.315, sx + s * 0.012, 0.0505, 0.0575], [1.26, sx + s * 0.024, 0.0485, 0.0545], [1.2, sx + s * 0.032, 0.0455, 0.051]]
 		var coude := [[1.165, sx + s * 0.037, 0.044, 0.049], [1.135, sx + s * 0.043, 0.043, 0.0475], [1.1, sx + s * 0.046, 0.0425, 0.0465]]
 		var avant := [[1.05, sx + s * 0.05, 0.041, 0.044], [0.99, sx + s * 0.053, 0.037, 0.039], [0.93, sx + s * 0.056, 0.0325, 0.0345], [0.895, sx + s * 0.058, 0.031, 0.034]]
 		var lh := [[th, 0.7, ep, 0.3], [th, 0.5, ep, 0.5], [th, 0.3, ep, 0.7], [ep, 0.7, th, 0.15, vb, 0.15], [ep, 0.3, vb, 0.7], [vb, 1.0], [vb, 1.0], [vb, 0.9, ep, 0.1]]
@@ -713,7 +715,7 @@ func _jambes() -> void:
 	var lb := []
 	for y: float in [1.0, 0.96, 0.92, 0.88, 0.845, 0.815, 0.795] if _fin else [1.0, 0.92, 0.85, 0.795]:
 		var a := _lire(h, maxf(y, 0.88))
-		var f := 0.955 if y > 0.83 else 0.8 - (0.83 - y) * 9.0
+		var f := 0.86 if y > 0.95 else 0.94 if y > 0.9 else 0.985 if y > 0.85 else (0.95 if y > 0.83 else 0.84 - (0.83 - y) * 7.0)
 		bas.append([y, 0, -0.012, float(a[1]) * f, float(a[2]) * f, float(a[3]) * f])
 		lb.append([os("v_bassin"), 1.0] if y > 0.87 else [os("v_bassin"), 0.5, os("hanche_g"), 0.25, os("hanche_d"), 0.25])
 	T.tube(bas, 28 if _fin else 12, Matiere.BAS, lb, 0.92, CARRE)
@@ -729,7 +731,7 @@ func _jambes() -> void:
 		var am := 1.0 if ten != "travail" else 1.07
 		var c1 := 1.03 if fem else 1.0
 		var c2 := 0.9 if fem else 1.0
-		var an := [[0.935, s * 0.088, 0.0, 0.06 * c1, 0.075], [0.9, s * 0.09, -0.003, 0.082 * c1, 0.095], [0.85, s * 0.093, -0.004, 0.0865 * c1, 0.0985], [0.78, s * 0.094, -0.002, 0.081 * c1, 0.092], [0.7, s * 0.095, 0.002, 0.0745 * c1, 0.0845], [0.62, s * 0.096, 0.006, 0.0685 * c2, 0.077], [0.555, s * 0.097, 0.009, 0.0645 * c2, 0.071], [0.5, s * 0.098, 0.011, 0.0625 * c2, 0.0695], [0.445, s * 0.098, 0.007, 0.061 * c2, 0.067], [0.37, s * 0.099, -0.002, 0.0605 * c2, 0.0675], [0.28, s * 0.099, -0.007, 0.0575 * c2, 0.0635], [0.19, s * 0.1, -0.007, 0.0545 * c2, 0.0595], [0.13, s * 0.1, -0.006, 0.0545 * c2, 0.0595], [0.09, s * 0.1, -0.002, 0.056 * c2, 0.0635], [0.062, s * 0.1, 0.002, 0.0565 * c2, 0.0665], [0.066, s * 0.1, 0.002, 0.045, 0.055]]
+		var an := [[0.935, s * 0.086, 0.0, 0.05 * c1, 0.065], [0.9, s * 0.088, -0.006, 0.07 * c1, 0.085], [0.85, s * 0.091, -0.006, 0.0805 * c1, 0.0945], [0.78, s * 0.094, -0.002, 0.081 * c1, 0.092], [0.7, s * 0.095, 0.002, 0.0745 * c1, 0.0845], [0.62, s * 0.096, 0.006, 0.0685 * c2, 0.077], [0.555, s * 0.097, 0.009, 0.0645 * c2, 0.071], [0.5, s * 0.098, 0.011, 0.0625 * c2, 0.0695], [0.445, s * 0.098, 0.007, 0.061 * c2, 0.067], [0.37, s * 0.099, -0.002, 0.0605 * c2, 0.0675], [0.28, s * 0.099, -0.007, 0.0575 * c2, 0.0635], [0.19, s * 0.1, -0.007, 0.0545 * c2, 0.0595], [0.13, s * 0.1, -0.006, 0.0545 * c2, 0.0595], [0.09, s * 0.1, -0.002, 0.056 * c2, 0.0635], [0.062, s * 0.1, 0.002, 0.0565 * c2, 0.0665], [0.066, s * 0.1, 0.002, 0.045, 0.055]]
 		var li := [[vh, 0.8, ha, 0.2], [vh, 0.5, ha, 0.2, vc, 0.3], [vh, 0.2, vc, 0.8], [vc, 1.0], [vc, 1.0], [vc, 1.0], [vc, 0.75, ge, 0.25], [ha, 0.5, ge, 0.5], [vm, 0.75, ha, 0.25], [vm, 1.0], [vm, 1.0], [vm, 0.8, ge, 0.2], [ge, 1.0], [ge, 0.85, pi, 0.15], [ge, 0.7, pi, 0.3], [ge, 0.7, pi, 0.3]]
 		if not _fin:
 			var garde := [0, 1, 3, 5, 7, 9, 11, 14]

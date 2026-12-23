@@ -20,8 +20,7 @@ var _barriere: Node3D
 var _bache: Node3D
 var _vitre_allumee: Node3D
 var _vitre_sombre: Node3D
-var _voisine: Node3D
-var _bras: Node3D
+var _voisine: Personnage
 var _flaques: Node3D
 var _controleur: Personnage
 var _ctl_phase := ""
@@ -83,12 +82,19 @@ func construire(p_noir: Noir, p_jeu: Jeu) -> void:
 	lum.emission = C(0xffd070)
 	lum.emission_energy_multiplier = 1.4
 	_vitre_allumee = Outils3D.boite(self, Vector3(0.12, 1.3, 1.5), Vector3(x0 - 0.11, 2.65, 39.0), lum)
-	_voisine = Node3D.new()
-	_voisine.position = Vector3(x0 - 0.45, 2.5, 39.0)
+	_voisine = Personnage.new()
+	var ap := ApparencePersonnage.de("voisine", true)
+	ap.merge({"hair": 0x8a8a8a, "hs": 2, "shirt": 0x5a3550, "habit": "pull", "glasses": true, "h": 1.62}, true)
+	_voisine.habiller(ap)
 	add_child(_voisine)
-	Outils3D.boite(_voisine, Vector3(0.3, 0.9, 0.5), Vector3.ZERO, M(C(0x23232b)))
-	Outils3D.boite(_voisine, Vector3(0.3, 0.3, 0.3), Vector3(0, 0.68, 0), M(C(0xd8b090)))
-	_bras = Outils3D.boite(_voisine, Vector3(0.14, 0.6, 0.14), Vector3(0, 0.1, 0.38), M(C(0x23232b)))
+	_voisine.position = Vector3(x0 - 0.24, 1.68, 39.0)
+	_voisine.regard = _voisine.global_position + Vector3(-8, 0, 0)
+	_voisine.rotation.y = -PI * 0.5
+	# balconnet : elle s'y penche pour surveiller la cour
+	Outils3D.boite(self, Vector3(0.62, 0.08, 1.8), Vector3(x0 - 0.31, 1.62, 39.0), M(C(0xd0d0c0)))
+	Outils3D.boite(self, Vector3(0.06, 0.62, 1.8), Vector3(x0 - 0.6, 1.95, 39.0), M(C(0x6a4a30)))
+	for sz: float in [-0.87, 0.87]:
+		Outils3D.boite(self, Vector3(0.6, 0.62, 0.06), Vector3(x0 - 0.3, 1.95, 39.0 + sz), M(C(0x6a4a30)))
 	# panneau de petites annonces devant Pièces Auto Express
 	var panneau := Node3D.new()
 	var pz := _porte("pieces", Vector2(22.0, 12.0))
@@ -218,7 +224,8 @@ func maj_fenetre() -> void:
 	_voisine.visible = agacee
 	_vitre_allumee.visible = allume
 	_vitre_sombre.visible = not allume
-	_bras.visible = g >= float(Noir.K.seuilMenace)
+	_voisine.pose = "menace" if g >= float(Noir.K.seuilMenace) else "idle"
+	_voisine.humeur = -1.0
 
 
 ## Le contrôleur arrive dans la cour (js/43 startScene) ; le contrôle s'applique quand il y est.
@@ -227,7 +234,9 @@ func controleur_arrive() -> void:
 		return
 	_controleur = Personnage.new()
 	_controleur.name = "Controleur"
-	_controleur.construire(C(0x1f3a5a), C(0x14243a), C(0xe0b890), C(0x14243a))
+	var ap := ApparencePersonnage.de("controleur", false)
+	ap.merge({"shirt": 0x1f3a5a, "pants": 0x14243a, "habit": "veste"}, true)
+	_controleur.habiller(ap)
 	add_child(_controleur)
 	_controleur.global_position = DEPART_CONTROLEUR
 	var chemin: Array[Vector3] = [ARRET_CONTROLEUR]
@@ -236,8 +245,6 @@ func controleur_arrive() -> void:
 
 
 func _process(_delta: float) -> void:
-	if _bras and _bras.visible:
-		_bras.rotation.x = -0.3 - absf(sin(Time.get_ticks_msec() / 260.0)) * 1.2
 	if _controleur == null:
 		if noir and noir.n.ctlPending != null and _ctl_phase == "":
 			controleur_arrive()

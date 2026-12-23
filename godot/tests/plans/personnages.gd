@@ -13,7 +13,7 @@ func plans() -> Dictionary:
 
 func _creer(i: int, tenue: String) -> Personnage:
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 40 + i
+	rng.seed = 46 + i
 	var ap := ReglesEmployes.apparence(func() -> float: return rng.randf(), i % 2 == 1)
 	var p := Personnage.new()
 	var c := func(k: String) -> Color: return Color.hex((int(ap[k]) << 8) | 0xff)
@@ -37,7 +37,7 @@ func _rangee(n: int, pas: float, regard: Vector3) -> void:
 	jeu.hud.visible = false
 	for i in n:
 		var p := _creer(i, "travail" if i % 3 == 2 else "ville")
-		p.global_position = RANG + Vector3((i - (n - 1) * 0.5) * pas, 0.1, 0)
+		p.global_position = RANG + Vector3((i - (n - 1) * 0.5) * pas, 0.0, 0)
 		p.regard = regard
 		p.rotation.y = PI
 
@@ -81,7 +81,7 @@ func _plan_groupe() -> void:
 
 func _plan_pres() -> void:
 	_rangee(3, 0.62, RANG + Vector3(0, 1.5, -1.6))
-	_cadrer(RANG + Vector3(0.0, 1.6, -1.75), RANG + Vector3(0, 1.42, 0), 46.0)
+	_cadrer(RANG + Vector3(0.1, 1.62, -1.35), RANG + Vector3(0, 1.47, 0), 46.0)
 	await _attendre(12)
 
 
@@ -91,10 +91,14 @@ func _plan_marche() -> void:
 		var p := _gens[i]
 		p.global_position += Vector3(-0.6, 0, (i % 2) * 0.9)
 		p.rotation.y = PI * 0.5
+		p.set_process(false)          # le rendu logiciel est trop lent pour les suivre : on avance leur marche à la main
 		var but: Array[Vector3] = [p.global_position + Vector3(12, 0, 0)]
 		p.aller(but, but[0])
 	_cadrer(RANG + Vector3(0.4, 1.4, -4.6), RANG + Vector3(0.4, 0.9, 0), 50.0)
-	await _attendre(20)
+	for k in 48:
+		for i in _gens.size():
+			_gens[i]._process(1.0 / 60.0 + i * 0.0006)
+	await _attendre(12)
 
 
 func _plan_travail() -> void:

@@ -23,7 +23,7 @@ func nappe(rangs: Array, matiere: int, liens: Variant, ombre: Variant = 1.0, fer
 		var haut: PackedVector3Array = rangs[maxi(0, j - 1)]
 		var bas: PackedVector3Array = rangs[mini(m - 1, j + 1)]
 		var ici: PackedVector3Array = rangs[j]
-		var lien: Array = [] if liens is Callable else (liens[j] if liens[0] is Array else liens)
+		var lien: Array = [] if liens is Callable else (liens[mini(j, liens.size() - 1)] if liens[0] is Array else liens)
 		for i in k:
 			var p := ici[i]
 			var a := (i + k - 1) % k if ferme else maxi(0, i - 1)
