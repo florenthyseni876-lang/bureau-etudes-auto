@@ -19,6 +19,7 @@ const HAMEAUX: Array[Dictionary] = [
 ]
 ## [couleur, type du shader des champs (0 pré, 0,5 céréales, 1 labour), pré clôturé ?]
 const CULTURES: Array = [[0xd8c060, 0.5, false], [0x7ab050, 0.0, false], [0x8a6a46, 1.0, false], [0xe8d640, 0.5, false], [0x9cc070, 0.0, true], [0xa8c878, 0.0, true], [0xc8b050, 0.5, false]]
+const GRANDES_CULTURES: Array = [[0xd8c060, 0.5], [0x7ab050, 0.0], [0x8a6a46, 1.0], [0xe8d640, 0.5], [0xc8b050, 0.5]]
 const BOIS := Color("7a5a3a")
 
 static var _reserves: Array[Rect2] = []
@@ -141,6 +142,16 @@ static func _case(u: Dictionary, r: Rect2, regions: Regions) -> void:
 			if not await regions.tranche():
 				return
 			if not _libre(p, 7.0, proches, regions):
+				# parcelle coupée par une route ou une réserve (vide dans la version web) : ses quarts libres sont cultivés
+				for q in 4:
+					var quart := Rect2(p.position + Vector2(q % 2, floori(q / 2.0)) * (p.size * 0.5 + Vector2(1.5, 1.5)), p.size * 0.5 - Vector2(1.5, 1.5))
+					if not await regions.tranche():
+						return
+					if _libre(quart, 7.0, proches, regions):
+						_champ(champs, quart, GRANDES_CULTURES[rng.randi() % GRANDES_CULTURES.size()])
+						nb_champs += 1
+						if rng.randf() < 0.5:
+							_bordure(dec, quart, rng)
 				continue
 			if ferme:
 				ferme = false
@@ -155,21 +166,14 @@ static func _case(u: Dictionary, r: Rect2, regions: Regions) -> void:
 					dec.arbre(rng.randf_range(p.position.x + 6.0, p.end.x - 6.0), rng.randf_range(p.position.y + 6.0, p.end.y - 6.0), 0.9 + rng.randf() * 0.7, rng.randf() < 0.3)
 				continue
 			var culture: Array = CULTURES[rng.randi() % CULTURES.size()]
-			var col := Monde.couleur(culture[0]).srgb_to_linear()
-			col.a = culture[1]
-			champs.set_color(col)
-			for q: Vector2 in [p.position, Vector2(p.end.x, p.position.y), p.end, p.position, p.end, Vector2(p.position.x, p.end.y)]:
-				champs.add_vertex(Vector3(q.x, 0.012, q.y))
+			_champ(champs, p, culture)
 			nb_champs += 1
 			if culture[2]:
 				await _pre(m, dec, p.grow(-1.0), rng, regions)
 				if Regions.ferme():
 					return
 			elif rng.randf() < 0.8:
-				if rng.randf() < 0.5:
-					_haie(dec, p.position + Vector2(1, -1.5), Vector2(p.end.x - 1.0, p.position.y - 1.5), rng)
-				else:
-					_haie(dec, p.position + Vector2(-1.5, 1), Vector2(p.position.x - 1.5, p.end.y - 1.0), rng)
+				_bordure(dec, p, rng)
 	if nb_champs > 0:
 		var mi := MeshInstance3D.new()
 		mi.name = "Champs"
@@ -182,6 +186,22 @@ static func _case(u: Dictionary, r: Rect2, regions: Regions) -> void:
 	if not await regions.tranche():
 		return
 	await dec.terminer()
+
+
+static func _champ(st: SurfaceTool, p: Rect2, culture: Array) -> void:
+	var col := Monde.couleur(culture[0]).srgb_to_linear()
+	col.a = culture[1]
+	st.set_color(col)
+	for q: Vector2 in [p.position, Vector2(p.end.x, p.position.y), p.end, p.position, p.end, Vector2(p.position.x, p.end.y)]:
+		st.add_vertex(Vector3(q.x, 0.012, q.y))
+
+
+## Haie au nord ou à l'ouest du champ.
+static func _bordure(dec: DecorRegion, p: Rect2, rng: RandomNumberGenerator) -> void:
+	if rng.randf() < 0.5:
+		_haie(dec, p.position + Vector2(1, -1.5), Vector2(p.end.x - 1.0, p.position.y - 1.5), rng)
+	else:
+		_haie(dec, p.position + Vector2(-1.5, 1), Vector2(p.position.x - 1.5, p.end.y - 1.0), rng)
 
 
 static func _mat_champs() -> ShaderMaterial:

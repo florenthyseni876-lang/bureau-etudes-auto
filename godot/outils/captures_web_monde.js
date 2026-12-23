@@ -1,7 +1,8 @@
 'use strict';
 // Captures de la VERSION WEB (référence) aux mêmes cadrages que tests/plans/monde.gd (lot 2 : la ville), pour les
 // comparaisons web / Godot. Usage (depuis la racine du dépôt) : node godot/outils/captures_web_monde.js
-// Enregistre godot/captures/monde_web_*.png et carte_web_*.png (1280 × 720) ; planches : python3 godot/outils/comparaisons_monde.py
+// Avec l'argument « regions » : seulement les vues des régions (lot 11, cadrages de tests/plans/regions.gd).
+// Enregistre godot/captures/monde_web_*.png, regions_web_*.png et carte_web_*.png (1280 × 720) ; planches : python3 godot/outils/comparaisons_monde.py
 const path = require('path');
 const http = require('http');
 const fs = require('fs');
@@ -54,7 +55,18 @@ const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
     ['monde_web_ville_haut', 720, [0, 40], [null, null, -30, 25, 60, 20, 2, 0]],
     ['monde_web_ville_rue', 720, [0, 60], [null, null, 3, 2.2, 90, 0, 1.5, 20]],
   ];
-  for (const [nom, minute, ou, cam] of vues) {
+  const regions = [
+    ['autoroute', 11.5, -6, 3.0, 560, 30, 1.0, 760], ['echangeur', 12, -70, 35, 370, 0, 0, 430],
+    ['pins_avenue', 16, 5, 2.2, 1180, -5, 2.0, 1300], ['pins_nuit', 21.5, 5, 2.2, 1180, -5, 2.0, 1300],
+    ['port_entree', 10.5, 1700, 2.4, 434, 1850, 4.0, 428], ['port_haut', 15, 1700, 95, 720, 1960, 0, 400],
+    ['valcombe_village', 17, -1370, 2.4, 432, -1455, 7.0, 400], ['peage', 11, -6, 2.6, 522, -3, 3.0, 560],
+    ['aire', 11, 400, 9, 436, 480, 0, 500], ['sport', 16, -152, 2.4, 780, -120, 3.0, 802],
+    ['montagne_corniche', 10.5, 783, 2.4, -1040, 740, 14, -1250], ['montagne_port', 17, 960, 2.4, -1558, 1085, 8, -1620],
+    ['campagne_a2', 11, 180, 3.0, 437, 330, 3.0, 432], ['campagne_rn3', 10, -700, 2.4, -2, -800, 3.0, 0],
+    ['campagne_hameau', 17, -151, 2.4, 655, -148, 4.0, 760], ['campagne_haut', 15, 420, 90, 760, 180, 0, 480],
+  ].map(([nom, h, ...c]) => ['regions_web_' + nom, h * 60, [c[0] + 3, c[2] + 10], [null, null, ...c]]);
+  const seulementRegions = process.argv[2] === 'regions';
+  for (const [nom, minute, ou, cam] of seulementRegions ? regions : vues) {
     await page.evaluate(([m, ou, cam]) => {
       const [id, mode, x, y, z, cx, cy, cz] = cam;
       let c;
@@ -67,6 +79,7 @@ const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
       const t = Array.isArray(ou) ? ou : (() => { const q = __mw.zone({ g1: 'garage1', g2: 'garage2', g3: 'garage3' }[ou]); return [q.porte.x, q.porte.z - 20 * q.n.z]; })();
       __mw.teleport(t[0], t[1], 0);
       __mw.S.min = m;
+      if (!id && typeof MWR !== 'undefined') MWR.ensure(x, z, true);
       __monde.camera(c);
     }, [minute, ou, cam]);
     await attendre(2600);
@@ -74,7 +87,7 @@ const attendre = (ms) => new Promise((r) => setTimeout(r, ms));
     console.log('Capture web :', nom);
   }
   // lot 7 : grande carte (M) et mini-carte, joueur sur la Rue Principale, repère sur Maison Aurèle
-  if (!process.env.SANS_CARTE) {
+  if (!process.env.SANS_CARTE && !seulementRegions) {
     await page.evaluate(() => { __monde.camera(null); __mw.teleport(-40, 1.9, Math.PI / 2); __mw.S.min = 600; __mw.setMarker('garage3'); });
     await attendre(2500);
     await page.screenshot({ path: path.join(SORTIE, 'carte_web_minicarte.png') });
