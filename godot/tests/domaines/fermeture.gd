@@ -3,8 +3,10 @@ extends SuiteTests
 ## moteur à part (tests/fermeture.tscn), interrompu à un instant différent de la construction : il doit se fermer avec le
 ## code 0, sans erreur de script, et ne rien laisser derrière lui.
 
-const UNITES: Array[String] = ["reg-montagne", "reg-banlieue", "reg-port", "reg-campagne"]
-const INSTANTS := {"quitter": [0, 3, 12], "nouvelle": [6]}   ## images écoulées depuis le début de la construction
+## [unité, images écoulées depuis le début de la construction, action] ; à l'image 3, la Corniche attend le calcul du relief.
+## Balayage complet (quatre régions, tous les instants) : outils/balayer_fermeture.sh.
+const ESSAIS: Array[Array] = [["reg-montagne", "3", "quitter"], ["reg-banlieue", "0", "quitter"], ["reg-port", "8", "quitter"],
+	["reg-campagne", "12", "quitter"], ["reg-montagne", "3", "nouvelle"]]
 const PARALLELE := 4
 const LIMITE_MS := 90000
 ## Signes d'une coroutine restée en vie après la partie (les derniers : ses nœuds et ses ressources ont fui).
@@ -12,16 +14,11 @@ const ERREURS := ["handle_crash", "SCRIPT ERROR", "Resumed function", "\"data.tr
 
 
 func tests() -> Array:
-	# MESURE : passe seul, car il lance déjà quatre moteurs à la fois
 	return [["Quitter ou recommencer pendant la construction d'une région", _test_interruptions, MESURE]]
 
 
 func _test_interruptions() -> Array:
-	var a_faire: Array[Array] = []
-	for action: String in INSTANTS:
-		for n: int in INSTANTS[action]:
-			for u in UNITES:
-				a_faire.append([u, str(n), action])
+	var a_faire := ESSAIS.duplicate()
 	var total := a_faire.size()
 	var en_cours: Array[Dictionary] = []
 	var erreurs: Array[String] = []
@@ -50,7 +47,6 @@ func _lancer(essai: Array) -> Dictionary:
 	var args := PackedStringArray(["--headless", "--path", ProjectSettings.globalize_path("res://"), "--fixed-fps", "60",
 		"--audio-driver", "Dummy", "res://tests/fermeture.tscn", "--"])
 	args.append_array(PackedStringArray(essai))
-	args.append("--sans-menu")   # le menu principal met la partie en pause : rien ne se construirait
 	var p := OS.execute_with_pipe(OS.get_executable_path(), args, false)
 	return {"nom": "_".join(essai), "sorties": [p.stdio, p.stderr], "octets": PackedByteArray(), "pid": p.pid, "debut": Time.get_ticks_msec()}
 

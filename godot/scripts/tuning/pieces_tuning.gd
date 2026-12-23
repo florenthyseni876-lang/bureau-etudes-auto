@@ -40,7 +40,7 @@ static func appui(S: FormeCaisse) -> Dictionary:
 			if q.y > dessus(S, 0.0, z) - 0.1:
 				bord = maxf(bord, q.x)
 		return {"z": z, "demi": minf(S.hw * 0.86, bord), "y": func(x: float, zz: float) -> float: return dessus(S, x, zz)}
-	var zt := S.zRr + 0.05
+	var zt := S.zRr + 0.09   # sur la tôle du toit, en avant de la découpe de la lunette
 	var g := S.gz(zt)
 	return {"z": zt, "demi": g.wt * 0.94, "y": func(x: float, zz: float) -> float:
 		var gg := S.gz(maxf(zz, S.zRr + 0.01))
@@ -371,7 +371,7 @@ static func diodes_avant(S: FormeCaisse, phare: Vector3, o: Dictionary) -> void:
 
 
 static func diodes_arriere(S: FormeCaisse, o: Dictionary) -> void:
-	var f: Vector3 = S.reperes.feu_arriere
-	var demi := S.hw * 0.9
-	o.noir.append(A.applique(S, false, A.quad([Vector2(-demi, f.y + 0.02), Vector2(demi, f.y + 0.02), Vector2(demi, f.y - 0.02), Vector2(-demi, f.y - 0.02)]), 30, 2, A.SAILLIE))
-	o.rouge.append(A.applique(S, false, A.quad([Vector2(-demi * 0.985, f.y + 0.007), Vector2(demi * 0.985, f.y + 0.007), Vector2(demi * 0.985, f.y - 0.007), Vector2(-demi * 0.985, f.y - 0.007)]), 30, 1, A.SAILLIE + 0.008))
+	var y: float = float(S.reperes.y_feu) - 0.015
+	var demi: float = S.reperes.feu_xi
+	o.noir.append(A.applique(S, false, A.quad([Vector2(-demi, y + 0.02), Vector2(demi, y + 0.02), Vector2(demi, y - 0.02), Vector2(-demi, y - 0.02)]), 30, 2, A.FOND + 0.002))
+	o.rouge.append(A.applique(S, false, A.quad([Vector2(-demi, y + 0.007), Vector2(demi, y + 0.007), Vector2(demi, y - 0.007), Vector2(-demi, y - 0.007)]), 30, 1, A.BORD + 0.002))

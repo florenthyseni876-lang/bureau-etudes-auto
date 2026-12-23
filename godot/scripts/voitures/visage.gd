@@ -144,6 +144,7 @@ static func calandre(S: FormeCaisse, o: Dictionary, v: Dictionary, yh: float) ->
 	var yt := yh - 0.01
 	var yb := yt - float(g.h)
 	var w := minf(hw * float(g.w), hw * float(v.lampe.xi) - 0.035)
+	S.reperes.bas_calandre = yb
 	var wb := w * float(g.get("evase", 0.94))   # evase > 1 : calandre trapézoïdale, plus large en bas (308)
 	o.dark.append(A.applique(S, true, A.quad([_q(-w, yt), _q(w, yt), _q(wb, yb), _q(-wb, yb)]), 12, 3, A.FOND))
 	var barres := int(g.barres)
@@ -218,6 +219,7 @@ static func cadre_chrome(S: FormeCaisse, o: Dictionary, c: Array, e: float) -> v
 static func calandre_verticale(S: FormeCaisse, o: Dictionary, yt: float) -> void:
 	var w := S.hw * 0.4
 	var yb := yt - 0.11
+	S.reperes.bas_calandre = yb
 	var c := [_q(-w, yt), _q(w, yt), _q(w * 0.94, yb), _q(-w * 0.94, yb)]
 	o.dark.append(A.applique(S, true, A.quad(c), 14, 4, A.FOND))
 	cadre_chrome(S, o, c, 0.006)
@@ -230,6 +232,7 @@ static func calandre_verticale(S: FormeCaisse, o: Dictionary, yt: float) -> void
 static func calandre_lames(S: FormeCaisse, o: Dictionary, yt: float) -> void:
 	var w := S.hw * 0.5
 	var yb := yt - 0.115
+	S.reperes.bas_calandre = yb
 	var c := [_q(-w, yt), _q(w, yt), _q(w * 0.93, yb), _q(-w * 0.93, yb)]
 	o.dark.append(A.applique(S, true, A.quad(c), 16, 4, A.FOND))
 	cadre_chrome(S, o, c, 0.008)
@@ -238,12 +241,14 @@ static func calandre_lames(S: FormeCaisse, o: Dictionary, yt: float) -> void:
 		o.chrome.append(A.applique(S, true, A.quad([_q(-w * 0.95, y + 0.004), _q(w * 0.95, y + 0.004), _q(w * 0.95, y - 0.004), _q(-w * 0.95, y - 0.004)]), 16, 1, A.BORD))
 
 
-## Griffes : trois traits lumineux obliques sous chaque optique.
+## Griffes : trois traits lumineux obliques DANS l'optique, côté aile (js/44b les laisse pendre dessous : on dirait des coulures).
 static func griffes(S: FormeCaisse, o: Dictionary, c: Array, sg: float) -> void:
-	var yb: float = c[3].y
 	for k in 3:
-		var x := lerpf(c[3].x, c[2].x, 0.5 + k * 0.15)
-		o.head.append(A.applique(S, true, A.quad([_q(x, yb + 0.004), _q(x + sg * 0.014, yb + 0.004), _q(x + sg * 0.02, yb - 0.075), _q(x + sg * 0.006, yb - 0.075)]), 1, 4, A.SAILLIE))
+		var t := 0.5 + k * 0.13
+		var yh := lerpf(c[0].y, c[1].y, t) - 0.012
+		var yb := lerpf(c[3].y, c[2].y, t) + 0.012
+		var x := lerpf(c[3].x, c[2].x, t)
+		o.head.append(A.applique(S, true, A.quad([_q(x, yh), _q(x + sg * 0.013, yh), _q(x + sg * 0.021, yb), _q(x + sg * 0.008, yb)]), 1, 4, A.SAILLIE))
 
 
 ## C lumineux le long du bord intérieur de l'optique (et branche qui descend dans le bouclier : Clio V).
@@ -263,13 +268,15 @@ static func c_lumineux(S: FormeCaisse, o: Dictionary, c: Array, sg: float) -> vo
 		o.head.append(A.applique(S, true, A.quad([_q(xo - sg * 0.016, e.y - 0.004), _q(xo, e.y - 0.004), _q(xo - sg * 0.01, e.y - c_bas), _q(xo - sg * 0.026, e.y - c_bas)]), 1, 6, A.SAILLIE))
 
 
-## 308 : « crocs » de feux de jour, deux traits verticaux qui tombent de l'optique dans le bouclier.
+## 308 et 3008 : « croc » de feu de jour, une barre verticale sous l'angle de l'optique, dans son logement noir.
 static func crocs(S: FormeCaisse, o: Dictionary, c: Array, sg: float) -> void:
-	var yb: float = c[3].y
+	var yb: float = lerpf(c[3].y, c[2].y, 0.8)
 	var h := float(S.sh.crocs)
-	for k in 2:
-		var x := lerpf(c[3].x, c[2].x, 0.22 + k * 0.16)
-		o.head.append(A.applique(S, true, A.quad([_q(x, yb - 0.006), _q(x + sg * 0.016, yb - 0.006), _q(x + sg * 0.012, yb - h), _q(x - sg * 0.004, yb - h)]), 1, 5, A.SAILLIE))
+	var x := lerpf(c[3].x, c[2].x, 0.8)
+	var forme := func(m: float) -> Callable:
+		return A.quad([_q(x - sg * m, yb + 0.004), _q(x + sg * (0.022 + m), yb + 0.004), _q(x + sg * (0.008 + m), yb - h - m), _q(x - sg * (0.004 + m), yb - h - m)])
+	o.dark.append(A.applique(S, true, forme.call(0.011), 2, 6, A.BORD))
+	o.head.append(A.applique(S, true, forme.call(0.0), 1, 6, A.SAILLIE))
 
 
 ## Support d'emblème NEUTRE, identique pour toutes les marques : petite plaque rectangulaire lisse, sans aucun motif.

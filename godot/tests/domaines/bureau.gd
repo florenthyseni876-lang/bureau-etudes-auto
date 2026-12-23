@@ -9,6 +9,9 @@ func tests() -> Array:
 		["Entreprise : 7 parties complètes, trimestre par trimestre (marché, presse, rivaux, marketing, courses) = web", _test_entreprise],
 		["Banc d'essai : températures, huile, pannes, accélération à fond et casse de 40 moteurs = web", _test_banc],
 		["Marque jouée dans le jeu : fondation dans l'usine, conception en sept étapes, lancement, ventes, course, sauvegarde", _test_marque],
+		["Moteur en 3D : pièces, explications et encombrement = web, mouvement, écorché, chaleur", _test_moteur_3d],
+		["Essais : casse au départ arrêté, vitesse stabilisée, endurance et fiche technique de 40 voitures = web", _test_essais],
+		["Écran des essais : piste, décors, vues, endurance, casse et remise en état", _test_ecran_essais],
 		["Vingt ans d'entreprise, retour en ville sans perte, sauvegarde et chargement par le fichier de partie", _test_vingt_ans],
 	]
 
@@ -522,3 +525,181 @@ func _test_banc() -> Array:
 			ecarts.append("moteur %d · %s" % [i, d.left(260)])
 	var ms := (Time.get_ticks_usec() - t0) / 1000.0
 	return [ecarts.is_empty(), "%d moteurs, %d casses, %.0f ms en tout ; %d écart(s) : %s" % [(ref.cas as Array).size(), casses, ms, ecarts.size(), " | ".join(ecarts.slice(0, 5)) if not ecarts.is_empty() else "aucun"]]
+
+
+## Boîte englobante d'une pièce en millimètres, comme le web : dans le repère du moteur, à l'angle où il est posé.
+static func _boite_piece(p: Dictionary) -> AABB:
+	var bb := AABB()
+	var vide := true
+	for n: MeshInstance3D in p.noeuds:
+		for i in n.mesh.get_surface_count():
+			var v: PackedVector3Array = n.mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+			var g := n.get_parent() as Node3D
+			var t := Transform3D.IDENTITY
+			while g is Node3D and not g.get_parent() is Moteur3dBE:
+				t = g.transform * t
+				g = g.get_parent() as Node3D
+			for q in t * v:
+				if vide:
+					bb = AABB(q, Vector3.ZERO)
+					vide = false
+				else:
+					bb = bb.expand(q)
+	return bb
+
+
+func _test_moteur_3d() -> Array:
+	const TOLERANCE := 15.0      # mm : facettes, contrepoids en éventail, courroie de distribution qui épouse ses poulies, extrémités de tubes
+	# le rotatif reprend l'admission détaillée des moteurs à pistons ; le web n'y met que des formes simples et ni l'un ni l'autre capteur
+	const ROTATIF := ["Boîtier papillon", "Boîte à air et filtre", "Carburateur"]
+	const EN_PLUS := ["Capteur de position papillon", "Débitmètre d'air"]
+	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/bureau_moteur3d_references.json"))
+	var ecarts: Array[String] = []
+	var pieces := 0
+	var pire := 0.0
+	var temps := 0.0
+	var long_ := 0.0
+	for c: Dictionary in ref.cas:
+		var S := OutilsBE.conception(c.S)
+		var E := MoteurBE.new(S)
+		var t0 := Time.get_ticks_usec()
+		var m := Moteur3dBE.creer(E)
+		var dt := (Time.get_ticks_usec() - t0) / 1000.0
+		temps += dt
+		m.poser(0.7)
+		long_ = maxf(long_, dt)
+		var qui := "%s %s" % [S.config, S.aspiration]
+		var web := {}
+		for x: Array in c.pieces:
+			web[x[0]] = web.get(x[0], []) + [x]
+		for p in m.pieces:
+			pieces += 1
+			var l: Array = web.get(p.name, [])
+			if l.is_empty() and E.rot > 0.0 and EN_PLUS.has(p.name):
+				continue
+			if l.is_empty():
+				ecarts.append("%s : « %s » n'existe pas dans le web" % [qui, p.name])
+				continue
+			var x: Array = l.pop_front()
+			if p.desc != x[1] or p.genre != x[2]:
+				ecarts.append("%s, %s : « %s » (%s), web « %s » (%s)" % [qui, p.name, p.desc, p.genre, x[1], x[2]])
+			if x[3] == null or (E.rot > 0.0 and ROTATIF.has(p.name)):
+				continue
+			var bb := _boite_piece(p)
+			var e := 0.0
+			for k in 3:
+				e = maxf(e, maxf(absf(bb.position[k] - float(x[3][0][k])), absf(bb.end[k] - float(x[3][1][k]))))
+			pire = maxf(pire, e)
+			if e > TOLERANCE:
+				ecarts.append("%s, %s : %.1f mm d'écart (%s → %s, web %s)" % [qui, p.name, e, bb.position.round(), bb.end.round(), x[3]])
+		for nom: String in web:
+			if not (web[nom] as Array).is_empty():
+				ecarts.append("%s : il manque « %s »" % [qui, nom])
+		for i in 12:
+			m.poser(i * 1.1)
+		m.ecorcher(true)
+		m.designer(m.visibles()[0])
+		m.chauffer({"man": 900.0, "head": 110.0}, false)
+		m.chauffer({"man": 900.0, "head": 110.0}, true, ["Bielles"])
+		m.free()
+	var ok := ecarts.is_empty()
+	return [ok, "%d moteurs, %d pièces, écart maximal %.1f mm, construction %.0f ms en moyenne, %.0f au plus%s" % [(ref.cas as Array).size(), pieces, pire, temps / (ref.cas as Array).size(), long_, "" if ok else " ; %d écarts : %s" % [ecarts.size(), "\n   ".join(ecarts.slice(0, 12))]]]
+
+
+func _test_essais() -> Array:
+	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/bureau_essais_references.json"))
+	var ecarts: Array[String] = []
+	var releves := 0
+	for i in (ref.cas as Array).size():
+		var c: Dictionary = ref.cas[i]
+		var x := EssaisBE.new(OutilsBE.conception(c.S))
+		if x.fiche() != str(c.fiche).replace("\u202f", " ").replace("\u00a0", " "):
+			var a := x.fiche().split("\n")
+			var b := str(c.fiche).split("\n")
+			for k in a.size():
+				if k >= b.size() or a[k] != b[k]:
+					ecarts.append("n° %d, fiche : %s / %s" % [i, a[k], b[k] if k < b.size() else "—"])
+					break
+		var dep := [x.depart_arrete(400.0), x.depart_arrete(1000.0)]
+		var err := _different(dep, c.departs)
+		x.rouler()
+		for k in 900:
+			x.avancer(0.05, float(c.vise) if k < 500 else 50.0)
+			var fini := not x.casse.is_empty()
+			if k % 60 == 0 or fini:
+				var w: Dictionary = c.route[mini(k / 60 if not fini else (c.route as Array).size() - 1, (c.route as Array).size() - 1)]
+				releves += 1
+				if fini:
+					if x.casse.k != w.casse:
+						err += " casse %s / %s" % [x.casse.k, w.casse]
+				else:
+					err += _different({"v": x.r.v, "x": x.r.x, "g": x.r.g, "mode": x.r.mode, "charge": x.r.charge, "conso": x.consommation() if float(x.r.v) > 1.0 else 0.0, "casse": ""}, w, " roulage %d" % k)
+			if fini or err != "":
+				break
+		x.casse = {}
+		var g := [int(c.endu.graine)]
+		var p := x.endurance(int(c.endu.km), c.endu.conduite, c.endu.entretien, func() -> float:
+			g[0] = g[0] * 48271 % 2147483647
+			return g[0] / 2147483647.0)
+		err += _different({"organes": p.organes.map(func(o: Dictionary) -> Array: return [o.k, o.life]), "ev": p.ev.size(), "noms": p.ev.filter(func(v: Dictionary) -> bool: return v.t != "maint").slice(0, 6).map(func(v: Dictionary) -> Array: return [v.km, v.n, v.c]), "maintC": p.entretien, "repC": p.reparations, "moteurs": p.moteurs, "premiere": p.premiere, "vie": p.vie,
+			"graine": c.endu.graine, "km": c.endu.km, "conduite": c.endu.conduite, "entretien": c.endu.entretien}, c.endu, " endurance")
+		if err != "":
+			ecarts.append("n° %d %s" % [i, err])
+	return [ecarts.is_empty(), "%d voitures, %d relevés de roulage, %d écart(s) %s" % [(ref.cas as Array).size(), releves, ecarts.size(), "\n   ".join(ecarts.slice(0, 8))]]
+
+
+func _test_ecran_essais() -> Array:
+	var car: Carriere = jeu.get_meta("carriere")
+	var err: Array[String] = []
+	Interface.fermer_tout()
+	var avant := car.marque
+	var e := EntrepriseBE.new()
+	car.marque = e
+	e.fonder({"co": "Essais", "y": 2000, "cash": 9e7, "debt": 0.0, "fac": 2, "rep": 40.0})
+	e.concevoir()
+	e.calculer()
+	var p := EcranEssais.ouvrir(car)
+	await _images(3)
+	for d: Array in PisteBE.DECORS:
+		p.piste.choisir_decor(d[0])
+		await _images(1)
+	for v: Array in PisteBE.VUES:
+		p.piste.choisir_vue(v[0])
+		await _images(1)
+	if p.piste._bandes.size() != 3 or p.piste._roues.size() != 4:
+		err.append("piste : %d bandes, %d roues" % [p.piste._bandes.size(), p.piste._roues.size()])
+	p.appuyer("Lancer le 400 m")
+	await _images(60)
+	if p.course.is_empty() or p.piste._x <= 0.5 or absf((p.piste._roues[0] as Node3D).rotation.x) < 0.01:
+		err.append("départ : %.1f m après une seconde" % p.piste._x)
+	await _images(int(ceilf(float(p.essai.C.temps.t400) * 60.0)))
+	if not p.course.is_empty() or not p._message.text.begins_with("400 m en"):
+		err.append("arrivée du 400 m : « %s »" % p._message.text)
+	p.appuyer("Rouler à vitesse stabilisée")
+	p._visee.value = 60.0
+	await _images(900)
+	if not p._message.text.begins_with("Stabilisé à 60 km/h"):
+		err.append("roulage : « %s »" % p._message.text)
+	p.appuyer("Arrêter le roulage")
+	p.choisir_onglet(1)
+	await _images(2)
+	p.appuyer("Lancer l'endurance")
+	await _images(int(EcranEssais.DUREE_ENDURANCE * 60.0) + 10)
+	if not p._endu.is_empty() or not p._compteur.text.contains("300"):
+		err.append("endurance : %s" % p._compteur.text)
+	# un organe casse : l'essai est refusé jusqu'à la remise en état
+	p.essai.casser("rods", 7000.0, 150.0)
+	p.appuyer("Lancer le 400 m")
+	await _images(2)
+	var c := _p()
+	if c == p or not p.course.is_empty():
+		err.append("casse non annoncée")
+	else:
+		c.appuyer("Reconstruire le moteur")
+		await _images(2)
+		if not p.essai.casse.is_empty() or _p() != p:
+			err.append("remise en état sans effet")
+	Interface.fermer_tout()
+	car.marque = avant
+	await _images(2)
+	return [err.is_empty(), "cinq décors, quatre vues, 400 m, 60 km/h stabilisés, 300 000 km" if err.is_empty() else " ; ".join(err)]
