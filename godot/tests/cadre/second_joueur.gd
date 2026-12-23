@@ -143,6 +143,9 @@ func agir(f: String, cible: String, arg: String) -> Variant:
 			t._changer(ReglesTuning.nettoyer({"p": {"ecu": "ecu1"}}))
 			t.rouler(5.0)
 			return t.clients.commandes.size() == 1
+		"style":        # aileron, jantes et peinture : visibles de l'autre joueur
+			var s := Tuning.de(jeu)
+			s._changer(ReglesTuning.nettoyer({"p": {"spoiler": "sp3"}, "paint": {"c": 0xe8701c, "f": "mat", "c2": null}, "wheels": {"m": "grille", "i": 17, "c": 0x16171a}} if arg == "" else {}))
 		"tuning_vite":  # l'heure du client suivant est passée
 			Tuning.de(jeu).clients.prochain = 0.0
 		"outil": a.inventaire.outils[arg] = 1

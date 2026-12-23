@@ -142,6 +142,17 @@ func _test_presence() -> Array:
 	r.cachee = not s.presence.silhouette.visible
 	var v := s.presence.voiture
 	r.sienne = v.modele_id == jeu.voiture.modele_id and v in jeu.voitures and jeu.voitures.size() == n_voitures + 1 and v.verrouillee and not v.commande_externe.is_empty()
+	# sa voiture préparée se voit chez nous, puis redevient d'origine
+	var prepare := func() -> bool: return s.presence.voiture != null and s.presence.voiture.carrosserie.find_child("Personnalisation", true, false) != null
+	r.origine = not prepare.call()
+	await b.dire("agir", ["style", "", ""])
+	r.preparee = await _jusqua(prepare)
+	await b.dire("agir", ["style", "", "origine"])
+	r.origine_encore = await _jusqua(func() -> bool: return not prepare.call())
+	# réglages piégés : rien ne casse, rien d'inconnu ne passe
+	var piege := ReglesTuning.nettoyer({"p": {"ecu": [1], "spoiler": "sp3", "x": "ecu1"}, "paint": {"f": "mat", "c": [], "c2": "rouge"}, "wheels": {"m": "grille", "i": {}, "c": INF}, "neon": "a", "h": [], "stiff": null})
+	r.piege = piege.p == {"spoiler": "sp3"} and piege.paint.c == 0 and piege.wheels.i == 12
+	v = s.presence.voiture
 	await b.dire("conduire", [-1.0])
 	r.arretee = await _jusqua(func() -> bool: return v.vitesse_kmh() < 12.0)
 	await b.dire("conduire", [0.0])

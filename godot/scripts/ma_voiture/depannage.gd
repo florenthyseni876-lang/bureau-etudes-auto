@@ -677,8 +677,12 @@ func _process(delta: float) -> void:
 			if _ouverture != but:
 				_ouverture = move_toward(_ouverture, but, delta * 2.0)
 				voiture.carrosserie.regler_capot(_ouverture)
-	if is_instance_valid(_conducteur) and distance() < 12.0:
-		_conducteur.regard = _joueur()
+	if is_instance_valid(_conducteur):
+		var loin := distance()
+		if loin < 60.0:
+			_conducteur.regard = _joueur()
+		# il fait de grands signes quand on approche, tant que personne ne s'occupe de lui
+		_conducteur.pose = "salue" if loin < 60.0 and loin > 5.0 and actif.get("etat", "") == "attend" else "idle"
 
 
 func _chaque_minute() -> void:

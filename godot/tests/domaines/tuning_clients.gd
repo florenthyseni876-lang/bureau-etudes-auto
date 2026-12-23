@@ -12,6 +12,7 @@ func tests() -> Array:
 		["Garage à soi équipé : banc et cabine en place, clients reçus même avec un emploi ailleurs", _test_garage],
 		["Toutes les commandes se montent, jamais au-dessus du niveau du joueur", _test_tirages],
 		["Pièces en stock : au bureau, à l'étagère et sur sa propre voiture", _test_stock],
+		["Commander depuis le menu, viser le banc et le poste, repérer les ateliers", _test_points],
 		["Moteur préparé : usure, avertissement, panne qui laisse rouler, réparation, révision", _test_moteur],
 		["Sauvegarde : commande en cours, usure et panne retrouvées", _test_sauvegarde],
 	]
@@ -391,6 +392,41 @@ func _test_stock() -> Array:
 	var maison: int = a.stock.ajouter("appart", "tune:tp2") if a.stock.est_maison("appart") else 0
 	var repare: bool = Catalogues.pieces().any(func(q: Dictionary) -> bool: return str(q.id).begins_with("tune:"))
 	return [r.ok and au_bureau and not ailleurs and livree and o.stock and pose.ok and argent == Partie.argent and a.stock.qte("tune2", "tune:tp2") == 0 and maison == 0 and not repare, "rubrique au bureau %s (absente du Garage du Coin %s) ; livrée le lendemain %s ; posée depuis le stock sans la repayer %s" % [au_bureau, not ailleurs, livree, argent == Partie.argent]]
+
+
+func _test_points() -> Array:
+	var t := _tuning()
+	t.carriere.embaucher("prepa")
+	await _images(3)
+	var z := Monde.zone("tune1")
+	jeu.voiture.placer(Vector3((z.porte as Vector2).x, 0, (z.porte as Vector2).y), 0.0)
+	var m := PanneauxTuning.menu(t, "tune1")
+	await _images(3)
+	var clic := m.appuyer("Commander")
+	await _images(2)
+	Interface.fermer_tout()
+	var commande: bool = jeu.atelier.stock.commandes("tune1").size() == 1 and str(jeu.atelier.stock.commandes("tune1")[0].items.keys()[0]).begins_with("tune:")
+	var ailleurs := t.commander("exh1", "tune2")
+	var ouverts := []
+	for k in 2:
+		var n: Node3D = null
+		for i: Interactif in jeu.interactions.liste:
+			if i.nom == "poste:tune1:%d" % k:
+				n = i.noeud
+		await _viser(n, 1.5, Garage.de_zone("tune1").global_transform.basis * Vector3(-1, 0, -0.4))
+		await _appuyer("interagir")
+		await _images(3)
+		ouverts.append(_panneau().titre if _panneau() else "rien (%s)" % _nom_cible())
+		Interface.fermer_tout()
+		await _images(2)
+	var p := Panneau.creer("essai")
+	PanneauxTuning.fiche(t, p, p.corps())
+	Interface.ouvrir(p)
+	await _images(2)
+	p.appuyer("Aller à Atelier Éclat")
+	var repere: bool = Carte.instance.cible is String and Carte.instance.cible == "tune2"
+	Interface.fermer_tout()
+	return [clic and commande and "là où vous travaillez" in ailleurs and ouverts[0] == "Banc de puissance" and not "rien" in ouverts[1] and repere, "commandée depuis le menu %s ; ailleurs : « %s » ; visés : %s ; repère sur l'Atelier Éclat %s" % [commande, ailleurs, ouverts, repere]]
 
 
 func _test_moteur() -> Array:

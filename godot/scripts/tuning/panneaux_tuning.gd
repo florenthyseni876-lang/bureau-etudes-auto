@@ -151,6 +151,10 @@ static func fiche(t: Tuning, p: Panneau, dans: Container) -> void:
 		p.texte(dans, "[color=%s]%s[/color]\n%s" % [ORANGE, x.txt, x.fix])
 	var l := lignes_montees(t.cfg())
 	p.carte(dans, "Pièces montées", "" if not l.is_empty() else "Votre voiture est d’origine.", l.map(func(x: Array) -> Array: return [nom_emplacement(x[0]), x[1]]))
+	p.carte(dans, "Ateliers de personnalisation", "Prépa Vallon pour le sport, l’Atelier Éclat pour le style, Rue des Ateliers.", [], Tuning.TAUX.keys().map(func(z: String) -> Array:
+		return ["Aller à " + str(Monde.zone(z).court), func() -> void:
+			p.fermer()
+			Carte.instance.guider_vers(z)]))
 
 
 static func nom_emplacement(sl: String) -> String:

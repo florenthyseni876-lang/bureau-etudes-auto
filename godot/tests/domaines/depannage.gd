@@ -58,6 +58,9 @@ func _panneau() -> Panneau:
 func _test_cables() -> Array:
 	var d := _dep()
 	await _creer(d, "batterie_plate", false)
+	jeu.pieton.placer(RUE + Vector3(0, 0, 20), 0.0)
+	await _images(60)
+	var signe: bool = d._conducteur.pose == "salue" and d._conducteur._bras[1].rotation.x < -2.0
 	await _viser(d._point, 1.6, Vector3(-1, 0, 0))
 	await _appuyer("interagir")
 	await _images(2)
@@ -95,7 +98,7 @@ func _test_cables() -> Array:
 	var mienne := jeu.voiture.global_position
 	var part := await _repart(v, x0)
 	part = part and jeu.voiture.global_position.distance_to(mienne) < 0.05    # sans toucher la mienne, garée juste devant
-	var bon: bool = ok and trop_tot != "" and trouve and sans != "" and "trop loin" in loin and cables and gain >= 10.0 and d.actif.is_empty() and part and jeu.atelier.reputation > rep
+	var bon: bool = signe and ok and trop_tot != "" and trouve and sans != "" and "trop loin" in loin and cables and gain >= 10.0 and d.actif.is_empty() and part and jeu.atelier.reputation > rep
 	return [bon, "sans diagnostic : « %s » ; sans câbles : « %s » ; à 40 m : « %s » ; câbles visibles, capot ouvert %s ; une erreur : %s gagnés ; il repart %s" % [trop_tot, sans, loin, cables, Partie.euros(gain), part]]
 
 
