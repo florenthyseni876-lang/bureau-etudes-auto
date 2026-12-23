@@ -178,6 +178,7 @@ func _test_commande() -> Array:
 	if _panneau() == null or not _panneau().appuyer("Accepter la commande"):
 		return [false, "le client ne se laisse pas aborder (visé : %s, statut %s)" % [_nom_cible(), o.status]]
 	Interface.fermer_tout()
+	jeu.pieton.placer(Garage.de_zone("tune1").W(11.0, 20.0), 0.0)      # hors du passage
 	var en_route: bool = c.en_manoeuvre(o) and not c.etape(o, 0).ok
 	var bond := await _suivre(c, o, v)
 	var au_banc: bool = en_route and bond < 0.08 and Garage.de_zone("tune1").contient(v.global_position)
@@ -255,7 +256,7 @@ func _test_trajets() -> Array:
 					var t0 := Time.get_ticks_usec()
 					var l := ManoeuvreAuto.trajet(jeu, v, zone, pl[0], pl[1], p.pos, p.cap)
 					pire = maxf(pire, (Time.get_ticks_usec() - t0) / 1000.0)
-					longueur = maxf(longueur, l.size() * ManoeuvreAuto.PAS)
+					longueur = maxf(longueur, ManoeuvreAuto.longueur(l))
 					if l.is_empty():
 						sans.append("%s place %d → %s (%s)" % [zone, g.places.find(pl), p.genre, mdl])
 			jeu.retirer_voiture(v)

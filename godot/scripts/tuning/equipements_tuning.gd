@@ -4,7 +4,7 @@ extends RefCounted
 ## de personnalisation : où se place la voiture du client, où se tient le joueur.
 ## Prépa Vallon et l'Atelier Éclat sont déjà meublés (GarageAmenagement) ; ailleurs, l'équipement prend une place libre au fond.
 
-const TAILLES := {"banc": Vector2(3.4, 5.8), "cabine": Vector2(4.6, 5.8)}   ## place au sol (façade, profondeur)
+const TAILLES := {"banc": Vector2(3.4, 5.7), "cabine": Vector2(4.6, 5.3)}   ## place au sol (façade, profondeur)
 
 
 ## Postes d'un atelier : [{genre: "banc" | "cabine" | "pont", pos, cap, point}] (js/58 slotsOf). `eq` : équipements achetés ici.
@@ -71,21 +71,24 @@ static func retirer(zone: String) -> void:
 				n.queue_free()
 
 
-## Milieu (u, v) d'une place libre au fond, derrière les ponts : on part de la place de la version web et on s'en écarte.
+## Milieu (u, v) d'une place libre au fond, au plus près de celle de la version web, mais dans l'axe d'une porte et de son pont, ou entre
+## deux ponts : la voiture doit pouvoir y rouler (ManoeuvreAuto).
 static func _place(jeu: Jeu, g: Garage, genre: String, eq: Dictionary) -> Vector2:
 	var t: Vector2 = TAILLES[genre]
 	var voulu := Vector2((-0.24 if genre == "banc" else 0.24) * g.largeur, g.profondeur * 0.76)
+	var axes: Array[float] = g.portes_u.duplicate()
+	axes.sort()
+	for i in g.portes_u.size() - 1:
+		axes.append((axes[i] + axes[i + 1]) * 0.5)
 	var meilleur := Vector2.INF
-	var v0 := g.profondeur * 0.42 + 2.6 + t.y * 0.5
+	var v0 := g.profondeur * 0.42 + 2.45 + t.y * 0.5
 	for v: float in [v0, v0 + 0.6, v0 + 1.2, v0 + 1.8, v0 + 2.4]:
 		if v + t.y * 0.5 > g.profondeur - 1.4:
 			continue
-		var u := -g.hx + t.x * 0.5 + 0.6
-		while u < g.hx - t.x * 0.5 - 0.6:
+		for u in axes:
 			var c := Vector2(u, v)
 			if (meilleur == Vector2.INF or c.distance_to(voulu) < meilleur.distance_to(voulu)) and _libre(jeu, g, c, t, genre, eq):
 				meilleur = c
-			u += 0.4
 	return meilleur
 
 
@@ -148,18 +151,18 @@ static func _cabine(n: Node3D) -> void:
 	verre.albedo_color = Color(0.87, 0.91, 0.95, 0.16)
 	verre.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	verre.roughness = 0.05
-	Outils3D.boite(n, Vector3(4.2, 0.02, 5.4), Vector3(0, 0.012, 0), _uni(0x8a8e98, 0.5, 0.3))
+	Outils3D.boite(n, Vector3(4.2, 0.02, 5.0), Vector3(0, 0.012, 0), _uni(0x8a8e98, 0.5, 0.3))
 	for x: float in [-2.1, 2.1]:
-		for z: float in [-2.7, 0.0, 2.7]:
+		for z: float in [-2.45, 0.0, 2.45]:
 			Outils3D.boite(n, Vector3(0.1, 3.1, 0.1), Vector3(x, 1.55, z), cadre)
-		Outils3D.boite(n, Vector3(0.03, 3.0, 5.3), Vector3(x, 1.55, 0), verre).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		Outils3D.boite(n, Vector3(0.06, 0.4, 5.3), Vector3(x, 0.2, 0), cadre)
-		Outils3D.mur(n, Vector3(0.12, 3.0, 5.4), Vector3(x, 1.5, 0))
-	Outils3D.boite(n, Vector3(4.2, 3.0, 0.05), Vector3(0, 1.55, 2.7), verre).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	Outils3D.boite(n, Vector3(4.3, 0.14, 5.5), Vector3(0, 3.16, 0), cadre)
-	Outils3D.boite(n, Vector3(3.4, 0.03, 4.8), Vector3(0, 3.07, 0), _uni(0xfffbe8, 0.4, 0.0, 1.8))
+		Outils3D.boite(n, Vector3(0.03, 3.0, 4.9), Vector3(x, 1.55, 0), verre).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		Outils3D.boite(n, Vector3(0.06, 0.4, 4.9), Vector3(x, 0.2, 0), cadre)
+		Outils3D.mur(n, Vector3(0.12, 3.0, 5.0), Vector3(x, 1.5, 0))
+	Outils3D.boite(n, Vector3(4.2, 3.0, 0.05), Vector3(0, 1.55, 2.45), verre).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	Outils3D.boite(n, Vector3(4.3, 0.14, 5.1), Vector3(0, 3.16, 0), cadre)
+	Outils3D.boite(n, Vector3(3.4, 0.03, 4.4), Vector3(0, 3.07, 0), _uni(0xfffbe8, 0.4, 0.0, 1.8))
 	# pots de peinture et pistolet au coin
 	for i in 4:
-		Outils3D.cylindre(n, 0.12, 0.24, Vector3(-1.85, 0.14, 1.4 + i * 0.32), _uni([0xc02a2a, 0x2a5ab0, 0x20a050, 0xe8c020][i], 0.4))
+		Outils3D.cylindre(n, 0.12, 0.24, Vector3(-1.85, 0.14, 1.15 + i * 0.32), _uni([0xc02a2a, 0x2a5ab0, 0x20a050, 0xe8c020][i], 0.4))
 	Outils3D.boite(n, Vector3(0.05, 0.22, 0.05), Vector3(2.0, 1.3, -2.2), _uni(0xc02a2a, 0.4))
 	Outils3D.boite(n, Vector3(0.05, 0.05, 0.26), Vector3(2.0, 1.42, -2.28), _uni(0x9aa0a6, 0.3, 0.9))

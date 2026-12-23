@@ -4,8 +4,8 @@ extends Node
 ## ConducteurAuto poursuit des points avec la vraie physique : il ne tient pas dans un garage étroit. Ici l'essieu arrière suit
 ## exactement un trajet fait d'arcs et de droites (chemins de Dubins, rayon de braquage d'une vraie voiture), choisi pour ne rien toucher.
 ##
-##   var tr := ManoeuvreAuto.trajet(jeu, v, zone, pos_cour, cap_cour, pos_poste, cap_poste) → poses [x, z, cap], [] si rien ne passe
-##   m.demarrer(jeu, v, tr, en_arriere)  ; signal termine
+##   var tr := ManoeuvreAuto.trajet(jeu, v, zone, pos_cour, cap_cour, pos_poste, cap_poste) → morceaux, [] si rien ne passe
+##   m.demarrer(jeu, v, tr, sortie) (sortie : le même trajet à l'envers) ; signal termine
 
 signal termine
 
@@ -18,6 +18,7 @@ var jeu: Jeu
 var voiture: Voiture
 var poses: Array = []
 var arriere := false
+var _morceaux: Array = []
 var _s := 0.0
 var _u := 0.0
 var _attend := 0.0
@@ -28,14 +29,25 @@ func _init() -> void:
 	process_physics_priority = 20      # après la voiture, qui se croit garée
 
 
-func demarrer(p_jeu: Jeu, v: Voiture, trajet_: Array, en_arriere := false) -> void:
+func demarrer(p_jeu: Jeu, v: Voiture, morceaux: Array, sortie := false) -> void:
 	jeu = p_jeu
 	voiture = v
-	arriere = en_arriere
-	poses = trajet_.duplicate()
-	if arriere:
-		poses.reverse()
 	_essieu = v.physique.WB * 0.5
+	_morceaux = morceaux.map(func(m: Array) -> Array: return [(m[0] as Array).duplicate(), int(m[1])])
+	if sortie:
+		_morceaux.reverse()
+		for m: Array in _morceaux:
+			(m[0] as Array).reverse()
+			m[1] = -int(m[1])
+	_suivant()
+
+
+func _suivant() -> void:
+	var m: Array = _morceaux.pop_front()
+	poses = m[0]
+	arriere = m[1] < 0
+	_s = 0.0
+	_u = 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -49,6 +61,7 @@ func _physics_process(delta: float) -> void:
 	_attend = 0.0 if libre else _attend + delta
 	if _attend > ATTENTE:
 		_s = fin
+		_attend = ATTENTE
 	var v_max := VITESSE * (0.8 if arriere else 1.0)
 	var but := minf(v_max, sqrt(maxf(0.0, 1.6 * (fin - _s))) + 0.05) if libre else 0.0
 	_u = move_toward(_u, but, delta * (1.2 if libre else 5.0))
@@ -68,7 +81,9 @@ func _physics_process(delta: float) -> void:
 	voiture.son.rpm = 950.0 + _u * 350.0
 	voiture.son.charge = 0.15
 	voiture.son.vitesse = _u
-	if _s >= fin:
+	if _s >= fin and not _morceaux.is_empty():
+		_suivant()
+	elif _s >= fin:
 		voiture.son.actif = false
 		voiture.carrosserie.animer(0.0, voiture._angle_roues, 0.0, false, voiture.phares_allumes)
 		poses = []
@@ -96,8 +111,8 @@ func _quelqu_un_devant() -> bool:
 
 # ═══════════ Trajets ═══════════
 
-## Poses de l'essieu arrière de la cour au poste. On entre par une des portes ; entre la porte et le poste on se remet parfois droit
-## plus tôt, pour passer entre les ponts. Le plus court qui ne touche rien.
+## Morceaux [poses de l'essieu arrière, sens (1 ou −1)] de la cour au poste. Garée au ras de la façade, la voiture recule parfois d'abord,
+## puis s'écarte pour prendre une porte bien droite ; dedans, elle se remet droite plus ou moins tôt pour passer entre les ponts.
 static func trajet(p_jeu: Jeu, v: Voiture, zone: String, pos_cour: Vector3, cap_cour: float, pos: Vector3, cap: float) -> Array:
 	var g := Garage.de_zone(zone)
 	if g == null:
@@ -105,38 +120,63 @@ static func trajet(p_jeu: Jeu, v: Voiture, zone: String, pos_cour: Vector3, cap_
 	var e := v.physique.WB * 0.5
 	var depart := [pos_cour.x - sin(cap_cour) * e, pos_cour.z - cos(cap_cour) * e, cap_cour]
 	var arrivee := [pos.x - sin(cap) * e, pos.z - cos(cap) * e, cap]
-	var dedans := g.cap_pont()
 	var but := g.to_local(pos)
 	var but_u := but.x * g.su
-	var candidats: Array = []
+	var portes: Array = []
 	for u: float in g.portes_u:
-		for v_porte: float in [-1.6, 0.2]:
+		for v_porte: float in [-3.6, -2.6, -1.6]:
 			var q := g.W(u, v_porte)
-			var porte := [q.x, q.z, dedans]
+			portes.append([absf(but_u - u) + absf(q.x - pos_cour.x) * 0.5 + absf(v_porte + 2.6), [q.x, q.z, g.cap_pont()], u])
+	portes.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	for porte: Array in portes:
+		var dedans: Array = []
+		for r: float in RAYONS:
+			for dv: float in [0.0, 1.5, 3.0, 4.5, 6.0]:
+				var milieu: Array = arrivee
+				if dv > 0.0:
+					var m := g.W(but_u, but.z - e - dv)
+					milieu = [m.x, m.z, cap]
+				var ch := dubins(porte[1], milieu, r)
+				if not ch.is_empty() and ch[1] + dv < but.z + absf(but_u - float(porte[2])) + 9.0:
+					dedans.append([ch[1] + dv, ch, r, dv, milieu])
+		dedans.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		var fin: Array = []
+		for c: Array in dedans:
+			var l := _echantillons(porte[1], c[1], c[2])
+			if c[3] > 0.0:
+				l.append_array(_echantillons(c[4], [["S"], c[3], [c[3]]], c[2]))
+			l.append(arrivee)
+			if _passe(p_jeu, v, l, e, 1.0):
+				fin = l
+				break
+		if fin.is_empty():
+			continue
+		var dehors: Array = []
+		for recul: float in [0.0, 3.0, 6.0, 9.0, 12.0, 15.0, 18.0, 21.0]:
+			var d := [float(depart[0]) - sin(cap_cour) * recul, float(depart[1]) - cos(cap_cour) * recul, cap_cour]
 			for r: float in RAYONS:
-				var debut := dubins(depart, porte, r)
-				if debut.is_empty() or debut[1] > 26.0:
-					continue
-				for dv: float in [0.0, 1.5, 3.0, 4.5, 6.0]:
-					var milieu: Array = arrivee
-					if dv > 0.0:
-						var m := g.W(but_u, but.z - e - dv)
-						milieu = [m.x, m.z, cap]
-					var suite := dubins(porte, milieu, r)
-					if suite.is_empty() or suite[1] + dv > absf(but.z) + absf(but_u - u) + 6.0:
-						continue
-					candidats.append([debut[1] + suite[1] + dv, depart, debut, porte, suite, milieu, dv, r])
-	candidats.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	for c: Array in candidats.slice(0, 60):
-		var poses_ := _echantillons(c[1], c[2], c[7])
-		poses_.append_array(_echantillons(c[3], c[4], c[7]))
-		if float(c[6]) > 0.0:
-			poses_.append_array(_echantillons(c[5], [["S"], float(c[6]), [float(c[6])]], c[7]))
-		poses_.append(arrivee)
-		poses_ = _regulier(poses_)
-		if _passe(p_jeu, v, poses_, e):
-			return poses_
+				var ch := dubins(d, porte[1], r)
+				if not ch.is_empty() and ch[1] < 34.0:
+					dehors.append([ch[1] + recul * 1.5, ch, r, recul, d])
+		dehors.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+		for c: Array in dehors:
+			var l := _echantillons(c[4], c[1], c[2])
+			var arriere_: Array = []
+			if c[3] > 0.0:
+				arriere_ = _echantillons(c[4], [["S"], c[3], [c[3]]], c[2])
+				arriere_.append(depart)
+				arriere_.reverse()
+			if (arriere_.is_empty() or _passe(p_jeu, v, arriere_, e, 0.0)) and _passe(p_jeu, v, l, e, 0.0):
+				l.append_array(fin)
+				var morceaux := [[_regulier(l), 1]]
+				if not arriere_.is_empty():
+					morceaux.push_front([_regulier(arriere_), -1])
+				return morceaux
 	return []
+
+
+static func longueur(morceaux: Array) -> float:
+	return morceaux.reduce(func(t: float, m: Array) -> float: return t + ((m[0] as Array).size() - 1) * PAS, 0.0)
 
 
 ## Chemin de Dubins : [types, longueur, longueurs de chaque morceau], ou []. Cap : 0 vers +z, π/2 vers +x ; « G » tourne vers les caps
@@ -226,11 +266,12 @@ static func _regulier(l: Array) -> Array:
 	return sortie
 
 
-## La voiture suit ces poses sans toucher un mur, une colonne ni une autre voiture.
-static func _passe(p_jeu: Jeu, v: Voiture, l: Array, e: float) -> bool:
+## La voiture suit ces poses sans toucher un mur, une colonne ni une autre voiture ; à moins de `fin` mètres du bout, le ventilateur
+## du banc et les parois de la cabine peuvent la frôler.
+static func _passe(p_jeu: Jeu, v: Voiture, l: Array, e: float, fin: float) -> bool:
 	var q := PhysicsShapeQueryParameters3D.new()
 	var b := BoxShape3D.new()
-	b.size = Vector3(v.carrosserie.W + 0.16, 1.1, v.carrosserie.L + 0.1)
+	b.size = Vector3(v.carrosserie.W + 0.1, 1.1, v.carrosserie.L + 0.05)
 	q.shape = b
 	q.exclude = [v.get_rid(), p_jeu.pieton.get_rid()]
 	var espace := p_jeu.get_world_3d().direct_space_state
@@ -238,7 +279,6 @@ static func _passe(p_jeu: Jeu, v: Voiture, l: Array, e: float) -> bool:
 		var c: float = l[i][2]
 		q.transform = Transform3D(Basis(Vector3.UP, c), Vector3(l[i][0] + sin(c) * e, 0.95, l[i][1] + cos(c) * e))
 		for x: Dictionary in espace.intersect_shape(q, 4):
-			# le ventilateur du banc et les murs de la cabine frôlent la voiture à son poste : seule l'approche compte
-			if (l.size() - i) * PAS > 1.0 or x.collider is Voiture:
+			if x.collider is Voiture or (x.collider is StaticBody3D and (l.size() - i) * PAS > fin):
 				return false
 	return true
