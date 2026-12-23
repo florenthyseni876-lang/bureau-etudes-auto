@@ -5,6 +5,7 @@ extends EcranBE
 ## recalcule tout le modèle (environ 25 ms).
 ##
 ##   EcranConception.ouvrir(car)      (e.concevoir() ou e.concevoir(modele) avant)
+##   EcranConception.ouvrir_libre(car)      (sans époque ni marque : voiture au choix, ou mission du Centre technique)
 
 var _maj: Array[Callable] = []    ## mises à jour des réglages de l'étape affichée
 var _en_maj := false
@@ -23,19 +24,27 @@ var _prix := 0.0
 var _nom: LineEdit
 
 
-static func ouvrir(p_car: Carriere) -> EcranConception:
+static func ouvrir_libre(p_car: Carriere) -> EcranConception:
+	if not p_car.c.get("libre") is Dictionary:
+		p_car.c.libre = {}
+	return ouvrir(p_car, LibreBE.new(p_car.c.libre))
+
+
+static func ouvrir(p_car: Carriere, projet: EntrepriseBE = null) -> EcranConception:
 	var p := EcranConception.new()
 	var etapes: Array = OutilsBE.table("STEPS")
+	if projet and projet.libre:
+		etapes = etapes.slice(0, -1)      # pas de mise en vente
 	var l := []
 	for i in etapes.size():
 		var id := str(etapes[i][0])
 		l.append([str(etapes[i][1]), (func(o: Container) -> void: p._etape(o, id)) if id != "essais" and id != "vente" else (p._essais if id == "essais" else p._vente)])
-	p._preparer(p_car, "Conception", l)
+	p._preparer(p_car, "Conception", l, projet)
 	if p.e.vehicule == null:
 		p.e.calculer()
 	p._cote()
 	p._verrouiller()
-	p._onglets.current_tab = int(p.e.G.wiz.max)
+	p._onglets.current_tab = 0 if p.e.libre else int(p.e.G.wiz.max)
 	Interface.ouvrir(p)
 	p.remplir(p.onglet_courant())
 	p._tout()
@@ -83,8 +92,54 @@ func _cote() -> void:
 	_avis = note(s, "")
 	_precedent = bouton_pied("← Précédent", func() -> void: choisir_onglet(onglet_courant() - 1))
 	_suivant = bouton_pied("Valider", _valider, true)
-	bouton_pied("Quartier général", fermer)
+	_precedent.visible = not e.libre
+	_suivant.visible = not e.libre or _mission()
+	bouton_pied("Fermer" if e.libre else "Quartier général", fermer)
 	_onglets.tab_changed.connect(func(_i: int) -> void: _tout())
+
+
+## Mission du Centre technique en cours sur ce projet ?
+func _mission() -> bool:
+	return e.libre and car.c.get("mission") is Dictionary
+
+
+## Voitures de base du mode libre, et nom du projet.
+func _bases(o: Container) -> void:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	o.add_child(h)
+	var nom := LineEdit.new()
+	nom.max_length = 30
+	nom.text = str(e.S.name)
+	nom.placeholder_text = "Nom du projet"
+	nom.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nom.text_changed.connect(func(t: String) -> void:
+		e.S.name = t.strip_edges()
+		_titre())
+	h.add_child(nom)
+	var ob := OptionButton.new()
+	ob.fit_to_longest_item = false
+	ob.clip_text = true
+	ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	ob.add_item("Repartir d'une voiture de base…")
+	var l: Dictionary = OutilsBE.table("PRESETS")
+	for k: String in l:
+		ob.add_item(l[k].label)
+	ob.item_selected.connect(func(i: int) -> void:
+		if i == 0:
+			return
+		(e as LibreBE).charger_base(l.keys()[i - 1])
+		_accepte = ""
+		_refaire.call_deferred())
+	h.add_child(ob)
+
+
+func _titre_visible() -> String:
+	return _lbl_titre.text
+
+
+func _titre() -> void:
+	_lbl_titre.text = ("Mission : %s" % car.c.mission.titre) if _mission() else (("Bureau d'études libre : « %s »" if e.libre else "Conception de « %s »") % e.S.name)
 
 
 func _verrouiller() -> void:
@@ -99,6 +154,12 @@ func choisir_onglet(i: int) -> void:
 
 
 func _valider() -> void:
+	if e.libre:
+		if _mission():
+			var r := MissionsBE.soumettre(car, e)
+			fermer()
+			MissionsBE.reponse(car, r)
+		return
 	var i := onglet_courant()
 	if i >= pages.size() - 1:
 		_lancer()
@@ -160,8 +221,11 @@ func _etat() -> void:
 	var E := e.moteur
 	var C := e.vehicule
 	var id := _id()
-	_lbl_titre.text = "Conception de « %s »" % e.S.name
+	_titre()
 	_lbl_sous_titre.text = str((OutilsBE.table("STEP_HELP") as Dictionary)[id])
+	if _mission():
+		var ev := MissionsBE.evaluer(car.c.mission, e)
+		_lbl_sous_titre.text = "Note estimée : %s / 20   ·   %s" % [n(ev.note, 1), "   ".join((ev.lignes as Array).map(func(x: Dictionary) -> String: return "%s %s (%s)" % ["✓" if x.ok else "✗", x.texte, x.valeur]))]
 	_lbl_sous_titre.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl_sous_titre.visible = true
 	_courbes.visible = id == "moteur"
@@ -187,9 +251,11 @@ func _etat() -> void:
 	var at: Array = p.attention
 	var txt := ""
 	if not bl.is_empty():
-		txt = "À corriger avant de continuer :\n"
+		txt = "À corriger :\n" if e.libre else "À corriger avant de continuer :\n"
 	elif not at.is_empty():
-		txt = "Validé malgré :\n" if _accepte == id else "À surveiller (vous pouvez corriger, ou valider quand même) :\n"
+		txt = "Validé malgré :\n" if _accepte == id else "À surveiller :\n" if e.libre else "À surveiller (vous pouvez corriger, ou valider quand même) :\n"
+	elif e.libre:
+		txt = "✓ Aucun problème détecté."
 	else:
 		txt = "Dernière étape : lancez le développement." if id == "vente" else "✓ Aucun problème détecté."
 	for k: Dictionary in bl + at:
@@ -198,6 +264,9 @@ func _etat() -> void:
 	_avis.add_theme_color_override("font_color", ROUGE if not bl.is_empty() else (ORANGE if not at.is_empty() else VERT))
 	var i := onglet_courant()
 	_precedent.disabled = i == 0
+	if e.libre:
+		_suivant.text = "Soumettre au chef de projet"
+		return
 	if id == "vente":
 		_suivant.text = "Lancer le développement"
 		_suivant.disabled = not _lancable()
@@ -216,6 +285,9 @@ func _lancable() -> bool:
 
 func _etape(o: Container, id: String) -> void:
 	_maj.clear()
+	if e.libre and id == "moteur":
+		titre_section(o, "Projet")
+		_bases(o)
 	for g: Dictionary in OutilsBE.table("UI")[id]:
 		titre_section(o, g.t)
 		var nom := str(g.t)
@@ -408,7 +480,7 @@ func _moteurs(o: Container) -> void:
 
 ## Moteurs enregistrés (js/27) : garder celui-ci, en remonter ou en supprimer un, et l'essayer au banc.
 func _mes_moteurs(o: Container) -> void:
-	boutons_ligne(o, [["Essayer ce moteur au banc", func() -> void: EcranBanc.ouvrir(car)]])
+	boutons_ligne(o, [["Essayer ce moteur au banc", func() -> void: EcranBanc.ouvrir(car, e)]])
 	var l := MesMoteursBE.liste(e)
 	var t := _tete(o, "Mes moteurs", "")
 	(t[2] as Label).text = "%d enregistré%s" % [l.size(), "s" if l.size() > 1 else ""] if not l.is_empty() else ""
@@ -522,7 +594,7 @@ func _essais(o: Container) -> void:
 	var C := e.vehicule
 	var t := C.temps
 	var s := func(k: String) -> String: return n(t[k], 1) + " s" if t.has(k) else "—"
-	boutons_ligne(o, [["Essayer la voiture sur piste", func() -> void: EcranEssais.ouvrir(car)], ["Essai d'endurance", func() -> void: EcranEssais.ouvrir(car).choisir_onglet(1)], ["Fiche technique", func() -> void: EcranEssais.ouvrir(car).choisir_onglet(2)]])
+	boutons_ligne(o, [["Essayer la voiture sur piste", func() -> void: EcranEssais.ouvrir(car, e)], ["Essai d'endurance", func() -> void: EcranEssais.ouvrir(car, e).choisir_onglet(1)], ["Fiche technique", func() -> void: EcranEssais.ouvrir(car, e).choisir_onglet(2)]])
 	titre_section(o, "Performances mesurées")
 	tuiles(o, [["0 à 80 km/h", s.call("t80")], ["0 à 100 km/h", s.call("t100")], ["0 à 200 km/h", s.call("t200")], ["400 m départ arrêté", s.call("t400"), "à %s km/h" % n(t.v400) if t.has("v400") else ""], ["1 000 m départ arrêté", s.call("t1000"), "à %s km/h" % n(t.v1000) if t.has("v1000") else ""],
 		["Vitesse maximale", n(C.vmax) + " km/h", "en %de" % (C.vg + 1) if not C.cvt else ""], ["Freinage 100 à 0", n(C.brake100, 1) + " m"], ["Tenue en virage", n(C.gLat, 2) + " g"]])

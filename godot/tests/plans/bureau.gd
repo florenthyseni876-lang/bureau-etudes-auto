@@ -7,6 +7,8 @@ func plans() -> Dictionary:
 	for i in 5:
 		d["bureau_piste_" + str(PisteBE.DECORS[i][0])] = [10.0 * 60, _plan_piste.bind(i, ["poursuite", "poursuite", "cote", "cockpit", "poursuite"][i])]
 	d["bureau_piste_helico"] = [10.0 * 60, _plan_piste.bind(1, "helico")]
+	d["bureau_centre"] = [10.0 * 60, _plan_centre.bind(false)]
+	d["bureau_mission"] = [10.0 * 60, _plan_centre.bind(true)]
 	d["bureau_endurance"] = [10.0 * 60, _plan_piste.bind(0, "")]
 	for i in 7:
 		d["bureau_" + ["siege", "gamme", "recherche", "usine", "marche", "marketing", "competition"][i]] = [10.0 * 60, _plan_page.bind(i)]
@@ -192,4 +194,22 @@ func _plan_piste(i: int, vue: String) -> void:
 	p._liste_vue.select(PisteBE.VUES.find_custom(func(x: Array) -> bool: return x[0] == vue))
 	p.depart(1000)
 	p.course.t = 9.0
+	await _attendre(6)
+
+
+## Centre technique : la mission en cours, ou son projet dans le bureau d'études libre.
+func _plan_centre(projet: bool) -> void:
+	Interface.fermer_tout()
+	var car := _car()
+	car.c.emp = "ing"
+	car.c.grade = 1
+	car.c.missions = 4
+	car.c.qual = 1
+	car.c.mission = {"titre": MissionsBE.LISTE[3][1], "grade": 1, "cahier": MissionsBE.LISTE[3][2], "essais": 1}
+	if projet:
+		var p := EcranConception.ouvrir_libre(car)
+		(p.e as LibreBE).charger_base("roadster")
+		p._refaire()
+	else:
+		MissionsBE.centre(car)
 	await _attendre(6)

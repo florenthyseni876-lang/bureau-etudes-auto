@@ -15,9 +15,9 @@ var pages: Array = []             ## [[nom, Callable(conteneur)]…]
 var _a_remplir := {}
 
 
-func _preparer(p_car: Carriere, p_titre: String, l_pages: Array) -> void:
+func _preparer(p_car: Carriere, p_titre: String, l_pages: Array, projet: EntrepriseBE = null) -> void:
 	car = p_car
-	e = car.marque
+	e = projet if projet else car.marque
 	titre = p_titre
 	_construire("", 1250.0, 700.0)
 	pages = l_pages
