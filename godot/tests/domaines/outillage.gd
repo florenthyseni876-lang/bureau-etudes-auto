@@ -106,6 +106,9 @@ func _test_reglages() -> Array:
 	var out := _outils()
 	var ecrou := _point(o, "ecrou:0:0")
 	var avant := ecrou.pourquoi_pas() != ""
+	jeu.atelier.qui = "g"                   # à deux : le geste de l'invité, joué chez l'hôte qui n'a rien pris
+	var ami := ecrou.pourquoi_pas() == ""
+	jeu.atelier.qui = "h"
 	GuideAtelier.ouvrir(jeu.atelier)
 	await _images(2)
 	var p := Interface.panneau_actif() as Panneau
@@ -123,7 +126,7 @@ func _test_reglages() -> Array:
 	jeu.atelier.regler_gestes(false)
 	var garde := _point(o, "ecrou:0:0") != null
 	jeu.atelier.regler_gestes(true)
-	return [avant and libre and boutons and revenus and garde, "outils sur soi : plus de refus ni de servante %s ; gestes coupés %s, rallumés %s ; travail entamé gardé à la main %s" % [libre, boutons, revenus, garde]]
+	return [avant and ami and libre and boutons and revenus and garde, "outils sur soi : plus de refus ni de servante %s ; invité jamais bloqué %s ; gestes coupés %s, rallumés %s ; travail entamé gardé à la main %s" % [libre, ami, boutons, revenus, garde]]
 
 
 func _test_mains() -> Array:

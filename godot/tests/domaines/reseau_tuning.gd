@@ -23,6 +23,7 @@ func _preparer() -> void:
 	if jeu.mode == "volant":
 		jeu.descendre()
 	t.carriere.embaucher("prepa")
+	Outillage.de(jeu).pris.assign(Outillage.NOMS.keys())      # la servante a ses propres tests (outillage)
 	jeu.pieton.placer(Vector3(0, 0, 120), 0.0)            # l'hôte est loin : les gestes s'ouvrent pour l'invité seul
 
 
@@ -115,11 +116,15 @@ func _test_melange() -> Array:
 	c.accepter(o)
 	add_child(b)
 	r.uni = await b.lancer() and await _a_deux(b)
+	await _jusqua(func() -> bool: return not c.en_manoeuvre(o), 30.0)       # la voiture se gare d'abord à son poste
 	await _pres(b, o)
 	var pret := func() -> Dictionary:
-		var d := await _vu_tuning(b, func(x: Dictionary) -> bool: return x.l.has(o.id) and not x.l[o.id].prets.is_empty() and not x.attente)
+		var d := await _vu_tuning(b, func(x: Dictionary) -> bool: return x.l.has(o.id) and not x.l[o.id].prets.is_empty() and not x.attente, 30.0)
 		return d.l[o.id] if not d.is_empty() else {}
 	var d: Dictionary = await pret.call()
+	if d.is_empty():
+		b.queue_free()
+		return [false, "aucun geste proposé à l'invité ; %s" % r]
 	await b.dire("point", [d.prets[0], "fait"])
 	r.le_sien = await _jusqua(func() -> bool: return GestesTuning.de(jeu).faits(o.id) == [0], 6.0)
 	# un geste de l'hôte se voit chez l'invité

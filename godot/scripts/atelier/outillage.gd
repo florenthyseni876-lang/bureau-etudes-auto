@@ -40,9 +40,10 @@ static func garder(p_jeu: Jeu, it: Interactif, mdl: String) -> void:
 		return o.manque(OutilsGeste.demande(i, mdl)) if o and i else ""
 
 
-## Pourquoi on ne peut pas faire un geste qui demande [outil, douille…] ("" si on a ce qu'il faut).
+## Pourquoi on ne peut pas faire un geste qui demande [outil, douille…] ("" si on a ce qu'il faut). À deux, l'invité a toujours ses outils :
+## ses gestes, joués ici à sa place (`qui` = « g »), ne dépendent pas de ce que l'hôte a sur lui.
 func manque(demande: Array) -> String:
-	if not a_la_servante or Partie.invite or demande.is_empty() or not NOMS.has(demande[0]) or pris.has(demande[0]):
+	if not a_la_servante or Partie.invite or jeu.atelier.qui == "g" or demande.is_empty() or not NOMS.has(demande[0]) or pris.has(demande[0]):
 		return ""
 	return "Il vous faut : %s. À prendre à la servante, le chariot rouge près de la voiture." % OutilsGeste.dire(demande)
 
