@@ -522,6 +522,7 @@ func _essais(o: Container) -> void:
 	var C := e.vehicule
 	var t := C.temps
 	var s := func(k: String) -> String: return n(t[k], 1) + " s" if t.has(k) else "—"
+	boutons_ligne(o, [["Essayer la voiture sur piste", func() -> void: EcranEssais.ouvrir(car)], ["Essai d'endurance", func() -> void: EcranEssais.ouvrir(car).choisir_onglet(1)], ["Fiche technique", func() -> void: EcranEssais.ouvrir(car).choisir_onglet(2)]])
 	titre_section(o, "Performances mesurées")
 	tuiles(o, [["0 à 80 km/h", s.call("t80")], ["0 à 100 km/h", s.call("t100")], ["0 à 200 km/h", s.call("t200")], ["400 m départ arrêté", s.call("t400"), "à %s km/h" % n(t.v400) if t.has("v400") else ""], ["1 000 m départ arrêté", s.call("t1000"), "à %s km/h" % n(t.v1000) if t.has("v1000") else ""],
 		["Vitesse maximale", n(C.vmax) + " km/h", "en %de" % (C.vg + 1) if not C.cvt else ""], ["Freinage 100 à 0", n(C.brake100, 1) + " m"], ["Tenue en virage", n(C.gLat, 2) + " g"]])

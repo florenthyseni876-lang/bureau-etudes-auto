@@ -12,6 +12,7 @@ const ARRONDI := {"hippo": 14.0, "classique": 30.0, "profile": 75.0, "ponton": 6
 
 var S: Dictionary
 var _surfaces := {}               ## matériau → SurfaceTool
+var _fixes := {}                  ## pièces simples de la caisse
 var _pieces := {}                 ## idem pour les pièces simples (boîtes, cylindres), qui ont des indices
 var _cx := 0.0
 var _L := 0.0
@@ -24,10 +25,11 @@ var _toit := 0.7                  ## largeur du pavillon, en part de la caisse
 var _ancien := false
 
 
-static func creer(conception: Dictionary) -> Node3D:
+## `roues_mobiles` : quatre roues à part, dans la métadonnée « roues », à tourner autour de X.
+static func creer(conception: Dictionary, roues_mobiles := false) -> Node3D:
 	var v := Voiture3dBE.new()
 	v.S = OutilsBE.conception(conception)
-	return v._construire()
+	return v._construire(roues_mobiles)
 
 
 # ═══════════ Forme ═══════════
@@ -215,7 +217,7 @@ func _tore(r: float, ep: float, pos: Vector3, mat: Material, axe: Vector3) -> vo
 
 # ═══════════ Construction ═══════════
 
-func _construire() -> Node3D:
+func _construire(roues_mobiles: bool) -> Node3D:
 	var b := OutilsBE.t("BODY", S.body)
 	var gc := float(S.gc)
 	var ol := DessinVoitureBE.silhouette(b, gc - float(b.gc0), gc, str(S.style))
@@ -255,9 +257,20 @@ func _construire() -> Node3D:
 		_cyl(aR + 6.0, 2.0 * minf(_z(wx, _bas + 200.0) * 0.95, voie - tw * 0.5 - 12.0), Vector3(wx, R, 0), noir, Vector3.BACK)
 	_boite(Vector3(_L - 500.0, 60.0, _demi * 1.1), Vector3(_cx, _bas + 20.0, 0), noir)
 	_vitrage(ol, b, verre, noir, chrome)
+	var roues := []
+	var caisse_s := _surfaces
+	var caisse_p := _pieces
+	_fixes = caisse_p
 	for x: float in [fx, rx]:
 		for s: float in [-1.0, 1.0]:
+			if roues_mobiles:
+				_surfaces = {}
+				_pieces = {}
 			_roue(Vector3(x, R, s * voie), R, tw, x == fx)
+			if roues_mobiles:
+				roues.append(_pivot(_assembler(), _p(Vector3(x, R, s * voie))))
+	_surfaces = caisse_s
+	_pieces = caisse_p
 	if _ancien:
 		var ma := noir if S.style == "hippo" else peinture
 		for x: float in [fx, rx]:
@@ -269,6 +282,17 @@ func _construire() -> Node3D:
 	# assemblage
 	var racine := Node3D.new()
 	racine.name = "VoitureConcue"
+	var mi := _assembler()
+	racine.add_child(mi)
+	for r: Node3D in roues:
+		racine.add_child(r)
+	racine.set_meta("longueur", _L * 0.001)
+	racine.set_meta("roues", roues)
+	return racine
+
+
+## Maillage de ce qui a été dessiné, une surface par matériau.
+func _assembler() -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
 	var m := ArrayMesh.new()
 	for groupe: Dictionary in [_surfaces, _pieces]:
@@ -277,9 +301,16 @@ func _construire() -> Node3D:
 			m.surface_set_material(m.get_surface_count() - 1, mat)
 	mi.mesh = m
 	mi.rotation.y = PI * 0.5        # l'avant du dessin (−X) devient +Z
-	racine.add_child(mi)
-	racine.set_meta("longueur", _L * 0.001)
-	return racine
+	return mi
+
+
+## Roue qui tourne autour de son moyeu, au point `c` du dessin.
+static func _pivot(mi: MeshInstance3D, c: Vector3) -> Node3D:
+	var n := Node3D.new()
+	n.position = mi.basis * c
+	mi.position = -n.position
+	n.add_child(mi)
+	return n
 
 
 ## Vitres latérales, pare-brise et lunette posés sur le contour, montants.
@@ -402,7 +433,10 @@ func _roue(c: Vector3, R: float, tw: float, avant: bool) -> void:
 		_cyl(dr, 70.0, c - ext * 10.0, MateriauxVoiture.uni(Color(0.25, 0.26, 0.28), 0.6, 0.6), ext)
 	else:
 		_cyl(dr, 24.0, c, MateriauxVoiture.uni(Color(0.25, 0.25, 0.26) if frein == "ccm" else Color(0.5, 0.52, 0.54), 0.4, 0.8), ext)
+		var tourne := _pieces
+		_pieces = _fixes          # l'étrier ne tourne pas avec la roue
 		_boite(Vector3(72, dr * 0.75, 66), c + Vector3(-dr * 0.68, dr * 0.35, 0), MateriauxVoiture.uni(Color(0.94, 0.76, 0.1) if frein == "ccm" else Color(0.6, 0.12, 0.1), 0.4), Basis(Vector3.BACK, 0.5))
+		_pieces = tourne
 	if acier:
 		_cyl(rr * 0.96, 10.0, f, tole, ext)
 		_cyl(rr * 0.42, 26.0, f + ext * 8.0, chrome, ext, rr * 0.3)

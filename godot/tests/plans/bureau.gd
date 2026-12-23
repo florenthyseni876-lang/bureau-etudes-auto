@@ -4,6 +4,10 @@ extends PlansCaptures
 
 func plans() -> Dictionary:
 	var d := {"bureau_fonder": [10.0 * 60, _plan_fonder], "bureau_journal": [10.0 * 60, _plan_journal], "bureau_course": [10.0 * 60, _plan_course], "bureau_banc": [10.0 * 60, _plan_banc.bind(0)], "bureau_banc_resistance": [10.0 * 60, _plan_banc.bind(1)], "bureau_banc_thermique": [10.0 * 60, _plan_banc.bind(0, true)], "bureau_usine_siege": [10.0 * 60, _plan_usine_siege], "bureau_moteurs_3d": [10.0 * 60, _plan_moteurs.bind(false)], "bureau_moteurs_ecorches": [10.0 * 60, _plan_moteurs.bind(true)], "bureau_galerie_3d": [10.0 * 60, _plan_galerie], "bureau_ponton": [10.0 * 60, _plan_etape.bind(1, 1950)], "bureau_carrosserie_1925": [10.0 * 60, _plan_etape.bind(1, 1925)]}
+	for i in 5:
+		d["bureau_piste_" + str(PisteBE.DECORS[i][0])] = [10.0 * 60, _plan_piste.bind(i, ["poursuite", "poursuite", "cote", "cockpit", "poursuite"][i])]
+	d["bureau_piste_helico"] = [10.0 * 60, _plan_piste.bind(1, "helico")]
+	d["bureau_endurance"] = [10.0 * 60, _plan_piste.bind(0, "")]
 	for i in 7:
 		d["bureau_" + ["siege", "gamme", "recherche", "usine", "marche", "marketing", "competition"][i]] = [10.0 * 60, _plan_page.bind(i)]
 		d["bureau_etape_" + ["moteur", "carrosserie", "transmission", "trains", "habitacle", "essais", "vente"][i]] = [10.0 * 60, _plan_etape.bind(i, 1965)]
@@ -166,3 +170,26 @@ func _plan_moteurs(ecorche: bool) -> void:
 		print(s.config, " : ", (Time.get_ticks_usec() - t) / 1000, " ms, ", m.pieces.size(), " pièces")
 	Interface.ouvrir(p)
 	await _attendre(3)
+
+
+## Essais : 1 000 m départ arrêté vu dans un décor, ou bilan d'une endurance.
+func _plan_piste(i: int, vue: String) -> void:
+	var e := _marque(1998, 0)
+	e.concevoir()
+	e.S.name = "Vallon Sport"
+	e.S.body = "coupe"
+	e.calculer()
+	var p := EcranEssais.ouvrir(_car())
+	if vue == "":
+		p.choisir_onglet(1)
+		p.lancer_endurance()
+		p._endu.t = EcranEssais.DUREE_ENDURANCE
+		await _attendre(4)
+		return
+	p.piste.choisir_decor(PisteBE.DECORS[i][0])
+	p.piste.choisir_vue(vue)
+	p._liste_decor.select(i)
+	p._liste_vue.select(PisteBE.VUES.find_custom(func(x: Array) -> bool: return x[0] == vue))
+	p.depart(1000)
+	p.course.t = 9.0
+	await _attendre(6)
