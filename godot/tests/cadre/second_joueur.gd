@@ -69,7 +69,7 @@ func quitter_a_deux() -> bool:
 func lire() -> Dictionary:
 	var s := _s()
 	var d := {"etat": s.etat, "ami": s.ami, "hote": s.hote(), "message": s.message, "argent": Partie.argent, "jour": Partie.jour,
-		"minute": Partie.minute, "a_deux": Partie.a_deux, "pause": get_tree().paused, "mode": jeu.mode, "voitures": jeu.voitures.size(),
+		"minute": Partie.minute, "a_deux": Partie.a_deux, "pause": get_tree().paused, "mode": jeu.mode, "voitures": jeu.voitures.size(), "notes": Interface.notifications_visibles(),
 		"x": jeu.pieton.position.x, "z": jeu.pieton.position.z, "vx": jeu.voiture.position.x, "vz": jeu.voiture.position.z}
 	if s.presence and not s.presence.etat.is_empty():
 		var p := s.presence
@@ -97,6 +97,10 @@ func conduire(gaz: float) -> bool:
 		jeu.monter(jeu.voiture)
 	jeu.voiture.commande_externe = {"gaz": gaz, "volant": 0.0, "frein": false} if gaz != 0.0 else {}
 	return true
+
+
+func ecrire_mot(texte: String) -> bool:
+	return _s().dire(texte)
 
 
 func menu(ouvrir: bool) -> bool:

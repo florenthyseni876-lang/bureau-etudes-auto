@@ -22,6 +22,7 @@ const TYPES := {
 		"x": ["n", -MONDE, MONDE], "y": ["n", -100.0, 400.0], "z": ["n", -MONDE, MONDE], "c": ["n", -7.0, 7.0],
 		"vx": ["n", -MONDE, MONDE], "vz": ["n", -MONDE, MONDE], "vc": ["n", -7.0, 7.0], "vu": ["n", -150.0, 150.0],
 		"vb": ["n", -2.0, 2.0], "vg": ["n", -1.0, 1.0], "vr": ["n", 0.0, 20000.0], "vh": ["n", -1.0, 5.0], "kl": ["b"]}},
+	"mot": {"de": "deux", "champs": {"txt": ["t", 80]}},
 	"voiture": {"de": "deux", "champs": {"id": ["t", 40], "couleur": ["t", 6]}},
 }
 

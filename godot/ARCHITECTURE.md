@@ -81,6 +81,7 @@ Steam plus tard) ; `MessagesReseau` est le SEUL endroit où l'on relit ce qui vi
 - À deux, le menu Échap et les panneaux ne suspendent plus le monde : `Partie.a_deux` neutralise la pause et `arreter_horloge` ;
   `Interface.bloque_le_jeu()` reste vrai (menu compris) et coupe nos commandes. Ne jamais écrire `get_tree().paused = true` sans
   regarder `Partie.a_deux`.
+- Messages courts : touche T (`message`) ou fenêtre « Jouer à deux » ; `PartieADeux.dire(texte)`.
 - Tests : `Partenaire` (tests/cadre) lance un vrai deuxième jeu et le pilote ; les ordres sont les méthodes de `second_joueur.gd`.
 
 ### Événements (`Partie.evenement`)

@@ -178,6 +178,13 @@ func _test_presence() -> Array:
 	await b.dire("conduire", [-1.0])
 	r.arretee = await _jusqua(func() -> bool: return v.vitesse_kmh() < 12.0)
 	await b.dire("conduire", [0.0])
+	# messages courts, dans les deux sens ; pas deux coup sur coup
+	r.mot = await b.dire("ecrire_mot", ["  Salut   Léa ! "]) and not await b.dire("ecrire_mot", ["encore"])
+	r.mot_recu = await _jusqua(func() -> bool: return "Tom : Salut Léa !" in Interface.notifications_visibles())
+	var ecran := PanneauxReseau.ecrire(s)
+	await _images(2)
+	r.phrase = ecran.appuyer("Merci !") and not s.dire("vite")
+	r.phrase_recue = not (await b.attendre(func(d: Dictionary) -> bool: return "Léa : Merci !" in d.notes)).is_empty()
 	# le menu n'arrête que ses propres commandes : le monde et la liaison continuent
 	jeu.menu.ouvrir()
 	r.menu = not get_tree().paused and Interface.bloque_le_jeu()
