@@ -29,6 +29,7 @@ const BAC_NOMS := {"ecrou": "écrou(s) de roue", "vis_et": "vis d'étrier", "vis
 
 var e := {}
 var _coins: Array = []           ## visuels par coin : {groupe, disque_u, disque_n, etrier, plaq_u, plaq_n, piston, vis_et, vis_br, ecrous, roue_sol}
+var _liaison_faite := []          ## pièces de liaison au sol déjà séparées du châssis
 var _pedale: Node3D
 var _liaison := {}               ## pièces du châssis séparées de la voiture (Carrosserie.separer_chassis)
 
@@ -65,15 +66,31 @@ func commencer() -> void:
 	for i in 4:
 		_coins.append(_construire_coin(i))
 		_creer_roue_sol(i)
-	var ids := LIAISON.keys().filter(func(id: String) -> bool: return (ordre.ordre as Array).has(id))
+	_interactions()
+	completer()
+
+
+func completer() -> void:
+	var ids := LIAISON.keys().filter(func(id: String) -> bool: return demande(id) and not _liaison_faite.has(id))
 	if not ids.is_empty():
-		_liaison = c.separer_chassis(ids)
+		_liaison = voiture.carrosserie.separer_chassis(ids)
+		_liaison_faite.append_array(ids)
 		for id: String in ids:
 			for i in 2:
 				if _liaison.has("%s:%d" % [id, i]):
 					_interactions_liaison(id, i)
-	_interactions()
+	# roues déjà déposées au panneau pendant la recherche de la panne : elles sont au sol, leurs écrous dans le bac
+	for i in 4:
+		var w: Dictionary = e.w[i]
+		if int(ordre.st[_ax(i)]) == 1 and w.o == 0 and _a_faire(i) and (w.n as Array).all(func(x: int) -> bool: return x == 3):
+			w.o = 1
+			w.n = (w.n as Array).map(func(_x: int) -> int: return 0)
+			_bac("ecrou", (w.n as Array).size())
 	_visuels()
+
+
+func tient_essieu(ax: String) -> bool:
+	return [0, 1].any(func(k: int) -> bool: return _concerne(k + (0 if ax == "av" else 2)))
 
 
 func arreter() -> void:
@@ -216,7 +233,7 @@ func faire_tout() -> void:
 		e.w[i].t = 1 if _voulu("pneus") or _fait("pneus") else int(e.w[i].get("t", 0))
 		e.b[i] = {"cb": [1, 1], "tl": 0, "pd": 2, "pi": 1, "br": [1, 1], "ds": 2, "dd": 1, "dsd": 1}
 		for id: String in LIAISON:
-			e.b[i][id] = 2 if (ordre.ordre as Array).has(id) else 0
+			e.b[i][id] = 2 if demande(id) else 0
 	e.bac = {}
 	e.pompe = false
 	_maj_essieux()
@@ -243,11 +260,11 @@ func _cote(i: int) -> float:
 
 
 func _voulu(id: String) -> bool:
-	return (ordre.ordre as Array).has(id) and not ordre.done.has(id)
+	return demande(id) and not ordre.done.has(id)
 
 
 func _fait(id: String) -> bool:
-	return (ordre.ordre as Array).has(id) and ordre.done.has(id)
+	return demande(id) and ordre.done.has(id)
 
 
 func _tambour(i: int) -> bool:
@@ -266,7 +283,7 @@ func _concerne(i: int) -> bool:
 	var ax := _ax(i)
 	var w: Dictionary = e.w[i]
 	return _a_faire(i) or w.o == 1 or (w.n as Array).any(func(x: int) -> bool: return x != 3) or _fait("plaq_" + ax) or _fait("disq_" + ax) \
-		or (ordre.ordre as Array).has("pneus") or (i < 2 and LIAISON.keys().any(func(id: String) -> bool: return _fait(id)))
+		or demande("pneus") or (i < 2 and LIAISON.keys().any(func(id: String) -> bool: return _fait(id)))
 
 
 func _ordre_etoile(n: int) -> Array:
@@ -299,8 +316,9 @@ func _bac(k: String, n: int) -> void:
 
 ## Roues déposées : l'essieu passe « roues déposées » pour l'atelier quand ses deux roues sont au sol (js/46 wheelsLogic).
 func _maj_essieux() -> void:
-	ordre.st.av = 1 if e.w[0].o == 1 and e.w[1].o == 1 else 0
-	ordre.st.ar = 1 if e.w[2].o == 1 and e.w[3].o == 1 else 0
+	for x: Array in [["av", 0], ["ar", 2]]:
+		if tient_essieu(x[0]):
+			ordre.st[x[0]] = 1 if e.w[x[1]].o == 1 and e.w[x[1] + 1].o == 1 else 0
 
 
 func _neuve_dispo(id: String) -> bool:
@@ -524,7 +542,7 @@ func _visuels() -> void:
 				m.scale = Vector3.ONE * (1.0 if st != 1 else 1.05)
 			c.jantes[i].visible = w.o == 0
 			_roue_au_sol(i, w.o == 1)
-			var pneus := (ordre.ordre as Array).has("pneus")
+			var pneus := demande("pneus")
 			var neuf := int(w.get("t", 0)) == 1 or _fait("pneus")
 			if pneus and k.get("bande") == null and c.jantes[i].get_child_count() > 0:
 				k.bande = _bande(c.jantes[i].get_child(0) as Node3D, c.modele.roues.av if i < 2 else c.modele.roues.ar, false)
