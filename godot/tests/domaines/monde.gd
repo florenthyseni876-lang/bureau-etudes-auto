@@ -40,6 +40,7 @@ func tests() -> Array:
 		["Entrée et sortie des zones (événements)", _test_evenements_zone],
 		["Fin de partie : les actions des portes sont oubliées", _test_portes_oubliees],
 		["Lumière du jour : enrobé sombre, brume au loin seulement", _test_lumiere],
+		["Cour du studio : décor fusionné", _test_cour],
 	]
 
 
@@ -273,3 +274,22 @@ func _test_lumiere() -> Array:
 		erreurs.append("façades claires brûlées")
 	return [erreurs.is_empty(), "brume %.0f %% à 15 m, %.0f %% à 150 m et %.0f %% à %.0f m ; enrobé vers %.0f sur 255%s" % [brume_pres * 100.0, jeu.ciel.brume_a(150.0) * 100.0, brume_loin * 100.0,
 		Regions.VUE_VILLE - 20.0, valeur, "" if erreurs.is_empty() else " ; ERREURS : " + ", ".join(erreurs)]]
+
+
+func _test_cour() -> Array:
+	var cour := jeu.find_child("CourNoir", true, false) as CourNoir
+	if cour == null:
+		return [false, "cour absente"]
+	var fixes := 0
+	for n: Node in cour.find_children("*", "MeshInstance3D", true, false):
+		var libre := false
+		for m: Node in cour.chandelles + [cour._voisine]:
+			libre = libre or m.is_ancestor_of(n)
+		fixes += 0 if libre else 1
+	var decor := cour.get_node("Decor") as Node3D
+	var boite := AABB()
+	for n: Node in decor.find_children("*", "MeshInstance3D", true, false):
+		boite = boite.merge((n as MeshInstance3D).global_transform * (n as MeshInstance3D).get_aabb()) if boite.has_volume() else (n as MeshInstance3D).global_transform * (n as MeshInstance3D).get_aabb()
+	# du trottoir de la cour jusqu'au toit de la maison voisine
+	var ok := fixes <= 8 and boite.size.y > 6.0 and boite.size.x > 35.0 and cour._barriere.get_child_count() == 1
+	return [ok, "%d maillages fixes ; décor de %.0f × %.0f m, %.1f m de haut" % [fixes, boite.size.x, boite.size.z, boite.size.y]]
