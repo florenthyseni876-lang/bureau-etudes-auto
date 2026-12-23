@@ -3,7 +3,7 @@ extends PlansCaptures
 
 
 func plans() -> Dictionary:
-	var d := {"bureau_fonder": [10.0 * 60, _plan_fonder], "bureau_journal": [10.0 * 60, _plan_journal], "bureau_course": [10.0 * 60, _plan_course], "bureau_usine_siege": [10.0 * 60, _plan_usine_siege], "bureau_galerie_3d": [10.0 * 60, _plan_galerie], "bureau_ponton": [10.0 * 60, _plan_etape.bind(1, 1950)], "bureau_carrosserie_1925": [10.0 * 60, _plan_etape.bind(1, 1925)]}
+	var d := {"bureau_fonder": [10.0 * 60, _plan_fonder], "bureau_journal": [10.0 * 60, _plan_journal], "bureau_course": [10.0 * 60, _plan_course], "bureau_banc": [10.0 * 60, _plan_banc.bind(0)], "bureau_banc_resistance": [10.0 * 60, _plan_banc.bind(1)], "bureau_usine_siege": [10.0 * 60, _plan_usine_siege], "bureau_galerie_3d": [10.0 * 60, _plan_galerie], "bureau_ponton": [10.0 * 60, _plan_etape.bind(1, 1950)], "bureau_carrosserie_1925": [10.0 * 60, _plan_etape.bind(1, 1925)]}
 	for i in 7:
 		d["bureau_" + ["siege", "gamme", "recherche", "usine", "marche", "marketing", "competition"][i]] = [10.0 * 60, _plan_page.bind(i)]
 		d["bureau_etape_" + ["moteur", "carrosserie", "transmission", "trains", "habitacle", "essais", "vente"][i]] = [10.0 * 60, _plan_etape.bind(i, 1965)]
@@ -99,7 +99,7 @@ func _plan_galerie() -> void:
 		var s := OutilsBE.conception({"style": x[1], "bumper": x[2], "lights": x[3], "mirrors": x[4], "paint": x[5], "rimType": x[6], "brakeF": x[7], "brakeR": x[7], "wing": "wing" if x[0] == "supercar" else "none"})
 		ConceptionBE.choisir("body", x[0], s)
 		var v := Vue3dBE.new()
-		v.custom_minimum_size = Vector2(395, 195)
+		v.custom_minimum_size = Vector2(395, 178)
 		v._zoom = 2.0
 		v._angle = [-1.15, 1.0, -2.3][g.get_child_count() % 3]
 		g.add_child(v)
@@ -119,4 +119,18 @@ func _plan_usine_siege() -> void:
 	us.entrer("usine2")
 	jeu.pieton.placer(us._racine.to_global(Vector3(9.0, 0, 5.5)), 0.0)
 	jeu.pieton.regarder(us._racine.to_global(Vector3(16.5, 0.6, 10.5)))
+	await _attendre(3)
+
+
+func _plan_banc(page: int) -> void:
+	var e := _marque(1995, 0)
+	e.concevoir()
+	ConceptionBE.charger_moteur(e.S, 3, 4)
+	e.calculer()
+	var p := EcranBanc.ouvrir(_car())
+	p.banc.point("pw")
+	for i in 300:
+		p.banc.avancer(0.05)
+	p.banc.provoquer("misfire", true)
+	p.choisir_onglet(page)
 	await _attendre(3)
