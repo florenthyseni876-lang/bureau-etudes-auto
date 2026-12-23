@@ -187,6 +187,14 @@ calcule tout le moteur ; les résultats gardent les noms courts du web (`peakP`,
 `VehiculeBE.new(conception, moteur)` (js/04) calcule la voiture (`temps.t100`, `vmax`, `costs`, `seg`, `controles`…) ;
 `OutilsBE.corriger(conception)` (js/02 sanitize) remplace les choix incompatibles. Compter 18 ms par voiture : ne pas recalculer à
 chaque image.
+`EntrepriseBE` (js/21) : la marque ; état JSON `G` (noms du web), conception en cours `S`, `fonder(o)`, `trimestre()`, `lancer_modele`,
+`rechercher`, `agrandir_usine`, `ecrire()` / `lire(d)`. Règles autour, en fonctions statiques : `EpoquesBE` (js/20, choix verrouillés),
+`RivauxBE` (js/29), `CompetitionBE` (js/30), `MarketingBE` (js/31). Test : 7 parties complètes identiques au web.
+La marque du joueur : `car.marque` (`EntrepriseBE`, `G` vide tant qu'elle n'est pas fondée), `car.fonder_marque(nom, usine)`,
+`car.peut_fonder(capital)`, `car.investisseurs()`, `car.siege(usine)`, `car.clore_marque()` ; événement `carriere:marque` {nom, usine}.
+Écrans : `EcranMarque.ouvrir(car, page)` (quartier général, sept pages ; le temps de la marque ne passe que là, ville en pause),
+`EcranConception.ouvrir(car)` (sept étapes, réglages de la table `UI`, règles dans `ConceptionBE`), `CourseBE`. Base commune `EcranBE` ;
+dessins `DessinVoitureBE` (profil 2D) et `GrapheBE` (courbes, barres). Accès : bureau d'études ou porte de l'usine siège, terrain industriel.
 Honnêteté (js/49, `scripts/carriere/arnaque.gd`, `car.arnaque`, classe `Arnaque`, état `c.arn`) : facture arrondie
 (`ordre.fraud` = {neuf, mo, fant}, `ReglesAtelier.evaluer(…).fraude` = {kinds, gain, vol}), `risque(genres)`, `au_comptoir(ordre)`
 avant la facture, `apres(ordre, job, ev)`, `vol_de_stock`, `jour_suivant`. Crochets de l'atelier : `au_comptoir`, `apres_rendu`,
@@ -421,7 +429,8 @@ Le test noyau « Recommencer la partie 5 fois » le vérifie : y ajouter tout no
 - **Tout lancer** : `GODOT=/chemin/vers/godot godot/outils/tests.sh` (fiche physique + tous les domaines, trois moteurs
   en parallèle). Quelques domaines : `tests.sh atelier carriere` ; un seul test : `… res://tests/lancer.tscn -- atelier:2`.
   Un plantage du moteur, même à la fermeture, fait échouer le domaine.
-  Un test qui limite un temps de calcul à quelques millisecondes va dans `mesures.gd` (lancé seul) : en parallèle, il serait faussé.
+  Un test qui limite un temps de calcul à quelques millisecondes se marque `MESURE` (`["Nom", _test_x, MESURE]`) : il passe
+  seul, après les autres, car en parallèle il serait faussé.
 - **Variables statiques** : jamais de `Callable` ni de nœud gardés après la partie (les vider dans `_exit_tree`).
 - **Sons calculés en direct** : toujours `FluxGenere.obtenir(freq, duree)`, jamais `AudioStreamGenerator.new()` (sinon le fil audio peut
   boucler sans fin et le jeu ne se ferme plus : défaut de Godot, expliqué dans `scripts/son/flux_genere.gd`).

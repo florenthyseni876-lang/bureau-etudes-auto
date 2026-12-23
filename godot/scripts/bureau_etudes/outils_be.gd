@@ -41,6 +41,12 @@ static func interp(l: Array, x: float) -> float:
 
 ## Nombre à la française : espace insécable des milliers, virgule (js/00 nf).
 static func nombre(x: float, d: int = 0) -> String:
+	if not is_finite(x):
+		return "—"
+	if d < 0:
+		var pas_neg := pow(10.0, -d)
+		x = floor(x / pas_neg + 0.5) * pas_neg
+		d = 0
 	var pas := pow(10.0, d)
 	var s := String.num(floor(absf(x) * pas + 0.5) / pas, d)   # les demis s'arrondissent vers le haut, comme sur le web
 	if d > 0 and not s.contains("."):
@@ -165,3 +171,54 @@ static func corriger(s: Dictionary) -> void:
 		s.gears = 7.0
 	if diesel and s.intake == "itb":
 		s.intake = "std"
+
+
+# ═══════════ Listes et hasard identiques à la version web ═══════════
+
+## Tri par insertion dichotomique, stable (sort_custom ne l'est pas) : `comparer.call(a, b)` renvoie un nombre négatif si a passe
+## avant b. Les listes du bureau d'études sont courtes.
+static func trier(l: Array, comparer: Callable) -> Array:
+	for i in range(1, l.size()):
+		var x: Variant = l[i]
+		var a := 0
+		var b := i
+		while a < b:
+			var m := a + ((b - a) >> 1)
+			if comparer.call(x, l[m]) < 0.0:
+				b = m
+			else:
+				a = m + 1
+		l.remove_at(i)
+		l.insert(a, x)
+	return l
+
+
+## Suite pseudo-aléatoire à graine (js/30 compRng) : le calendrier et les pilotes d'une année sont toujours les mêmes.
+class Suite extends RefCounted:
+	const MASQUE := 0xFFFFFFFF
+	var a := 0
+
+	func _init(graine: int) -> void:
+		a = (graine + 0x6d2b79f5) & MASQUE
+
+	func suivant() -> float:
+		a = (a + 0x6d2b79f5) & MASQUE
+		var x := ((a ^ (a >> 15)) * (1 | a)) & MASQUE
+		x = ((x + (((x ^ (x >> 7)) * (61 | x)) & MASQUE)) & MASQUE) ^ x
+		return float(x ^ (x >> 14)) / 4294967296.0
+
+
+## Première lettre en capitale, le reste inchangé.
+static func majuscule(s: String) -> String:
+	return s.left(1).to_upper() + s.substr(1)
+
+
+## Arrondi à trois chiffres significatifs (js/22 roundNice).
+static func arrondi_net(v: float) -> float:
+	var pas := pow(10.0, maxf(0.0, floor(log(maxf(v, 1.0)) / log(10.0) + 1e-12) - 2.0))
+	return rond(v / pas) * pas
+
+
+## Valeur de `d` à la clé `cle`, vraie au sens du web (ni absente, ni nulle, ni zéro, ni vide).
+static func vrai(d: Dictionary, cle: Variant) -> bool:
+	return true if d.get(cle) else false

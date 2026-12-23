@@ -17,6 +17,7 @@ func plans() -> Dictionary:
 		"voitures_appels": [11.0 * 60, _plan_appels],
 		"voitures_planche": [11.0 * 60, _plan_planche],
 		"voitures_planche_66": [11.0 * 60, _plan_planche_66],
+		"voitures_citadines": [11.0 * 60, _plan_citadines],
 		"voitures_vitrine": [16.5 * 60, _plan_vitrine],
 		"voitures_face": [10.5 * 60, _plan_face],
 		"voitures_arriere": [10.5 * 60, _plan_arriere],
@@ -292,3 +293,27 @@ func _plan_appels() -> void:
 	var f := FileAccess.open("res://captures/voitures_appels.txt", FileAccess.WRITE)
 	f.store_string("\n".join(lignes) + "\n")
 	await _attendre(6)
+
+
+## Petites voitures de profil, à la même longueur d'image : planche voitures_citadines_studio.png (ordre de CITADINES).
+func _plan_citadines() -> void:
+	_preparer_studio()
+	var ids: Array = (load("res://tests/domaines/voitures.gd") as GDScript).get_script_constant_map().CITADINES
+	var lw := 424
+	var lh := 200
+	var planche := Image.create(lw * 3, lh * ceili(ids.size() / 3.0), false, Image.FORMAT_RGB8)
+	for n in ids.size():
+		var c := _poser(ids[n], Vector3.ZERO, 0.0, Color(0.62, 0.66, 0.72))
+		var car: Dictionary = c.modele.car
+		_camera.fov = 20.0
+		_camera.global_position = c.global_position + Vector3(float(car.L) * 1.9, float(car.H) * 0.62, 0)
+		_camera.look_at(c.global_position + Vector3(0, float(car.H) * 0.47, 0))
+		await _attendre(4)
+		var img := jeu.get_viewport().get_texture().get_image()
+		img.convert(Image.FORMAT_RGB8)
+		img.resize(lw, 239, Image.INTERPOLATE_LANCZOS)
+		planche.blit_rect(img, Rect2i(0, 20, lw, lh), Vector2i((n % 3) * lw, (n / 3) * lh))
+		c.queue_free()
+	planche.save_png(ProjectSettings.globalize_path("res://captures/voitures_citadines_studio.png"))
+	_poser(ids[0], Vector3.ZERO, 0.0)
+	await _attendre(3)
