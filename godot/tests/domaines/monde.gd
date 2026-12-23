@@ -257,6 +257,17 @@ func _test_lumiere() -> Array:
 	var valeur := Color(enrobe, enrobe, enrobe).linear_to_srgb().r * 255.0
 	if valeur < 70.0 or valeur > 125.0:
 		erreurs.append("enrobé trop clair ou trop sombre")
+	# sous le toit d'un garage (n'importe lequel) : pas de reflet du ciel, ambiance faible
+	jeu.camera.changer_mode("libre")
+	for id: String in ["garage4", "garage1"]:
+		jeu.camera.global_position = Garage.de_zone(id).W(0.0, 6.0, 1.7)
+		await _images(50)
+		if env.reflected_light_source != Environment.REFLECTION_SOURCE_DISABLED or env.ambient_light_energy > 0.35:
+			erreurs.append("%s : lumière du dehors sous le toit" % id)
+	jeu.camera.global_position = Vector3(0, 2, 60)
+	await _images(50)
+	if env.reflected_light_source != Environment.REFLECTION_SOURCE_SKY:
+		erreurs.append("plus de reflet du ciel dehors")
 	var clair := 0.72 * recu
 	if clair > 1.3:
 		erreurs.append("façades claires brûlées")

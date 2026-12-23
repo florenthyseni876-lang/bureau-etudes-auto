@@ -10,6 +10,7 @@ var lune: DirectionalLight3D
 var environnement: Environment
 var ciel_mat: ProceduralSkyMaterial
 var nuit := 0.0
+var _sous_toit := 0.0          ## même chose, pour les garages autres que celui du joueur (vérifié ici)
 var dedans := 0.0   ## 0 dehors, 1 dans le garage : l'ambiance ne vient plus du ciel bleu mais des néons (neutre, plus basse)
 
 const LEVER := 6.5 * 60.0      ## lever du soleil (minutes)
@@ -21,6 +22,9 @@ const PART_DU_CIEL := 0.4      ## part du ciel bleu dans l'ambiance ; le reste e
 const AMBIANCE_JOUR := 0.75
 ## La brume laisse le premier et le deuxième plan nets, et se ferme juste avant la limite d'affichage (Regions : 600 m en
 ## ville, 700 m en dehors). En densité constante, elle voilait déjà 30 % de l'image à 100 m.
+## Dans un garage : une faible lumière neutre, et pas de reflet du ciel (il traversait le toit : les noirs sortaient à 55
+## sur 255 au lieu de 25). Pas de ReflectionProbe : Godot 4.7.2 plante quand on passe d'un garage à l'autre.
+const AMBIANCE_INTERIEUR := 0.3
 const BRUME_DEBUT := 40.0
 const BRUME_FIN := 575.0
 const BRUME_FIN_CAMPAGNE := 680.0
@@ -79,6 +83,15 @@ func _ready() -> void:
 	add_child(lune)
 
 
+func _process(delta: float) -> void:
+	var camera := get_viewport().get_camera_3d()
+	var abrite := false
+	if camera:
+		for g: Garage in Garage.par_zone.values():
+			abrite = abrite or (is_instance_valid(g) and g.contient(camera.global_position))
+	_sous_toit = move_toward(_sous_toit, 1.0 if abrite else 0.0, delta * 2.0)
+
+
 ## Place le soleil et règle les couleurs pour cette minute du jour (0..1440).
 func regler_heure(minute: float) -> void:
 	# hauteur du soleil : 0 au lever et au coucher, maxi vers 13 h 30
@@ -89,6 +102,8 @@ func regler_heure(minute: float) -> void:
 	var jour := smoothstep(-6.0, 8.0, hauteur)
 	var rasant := 1.0 - smoothstep(3.0, 25.0, hauteur)   # lumière dorée au lever et au coucher
 	nuit = 1.0 - jour
+	var sous_toit := maxf(dedans, _sous_toit)
+	environnement.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED if sous_toit > 0.5 else Environment.REFLECTION_SOURCE_SKY
 	soleil.visible = hauteur > -4.0
 	soleil.light_energy = SOLEIL_MIDI * smoothstep(-4.0, 10.0, hauteur)
 	soleil.light_color = Color(1.0, 0.97, 0.92).lerp(Color(1.0, 0.62, 0.35), rasant * 0.8)
@@ -98,9 +113,9 @@ func regler_heure(minute: float) -> void:
 	ciel_mat.ground_horizon_color = ciel_mat.sky_horizon_color
 	ciel_mat.ground_bottom_color = ciel_mat.sky_horizon_color.lerp(Color(0.04, 0.04, 0.05).lerp(Color(0.3, 0.3, 0.3), jour), 0.35)   # pas de bande sombre sous l'horizon
 	ciel_mat.sun_angle_max = 20.0
-	environnement.ambient_light_sky_contribution = PART_DU_CIEL * (1.0 - dedans)
-	environnement.ambient_light_color = Color(0.2, 0.22, 0.3).lerp(Color(0.72, 0.7, 0.66), jour).lerp(Color(0.62, 0.6, 0.56), dedans)
-	environnement.ambient_light_energy = lerpf(lerpf(0.35, AMBIANCE_JOUR, jour), 0.42, dedans)
+	environnement.ambient_light_sky_contribution = PART_DU_CIEL * (1.0 - sous_toit)
+	environnement.ambient_light_color = Color(0.2, 0.22, 0.3).lerp(Color(0.72, 0.7, 0.66), jour).lerp(Color(0.86, 0.84, 0.8), sous_toit)
+	environnement.ambient_light_energy = lerpf(lerpf(0.35, AMBIANCE_JOUR, jour), AMBIANCE_INTERIEUR, sous_toit)
 	environnement.fog_light_color = ciel_mat.sky_horizon_color
 	environnement.fog_light_energy = lerpf(0.3, 1.0, jour)
 	nuit_changee.emit(nuit)

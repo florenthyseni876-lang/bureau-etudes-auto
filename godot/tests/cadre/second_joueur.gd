@@ -236,6 +236,30 @@ func recharger() -> bool:
 	return Sauvegarde.charger()
 
 
+## Boutons que propose une fenêtre de l'atelier à ce joueur.
+func boutons(fenetre: String, id: String) -> Array:
+	var a := jeu.atelier
+	var p := PanneauxAtelier.comptoir(a, "garage1") if fenetre == "comptoir" else PanneauxAtelier.point(a, a.ordre_par_id(id), "cabine")
+	var l := p.boutons().map(func(b: Button) -> String: return b.text)
+	p.fermer()
+	return l
+
+
+## Enregistrement automatique, comme dans le vrai jeu, à cet intervalle (s).
+func auto(intervalle: float) -> bool:
+	jeu.reprendre_sauvegarde = true
+	for m in jeu.modules:
+		if m.name == "ModuleEnregistrement":
+			m.set("intervalle", intervalle)
+			return true
+	return false
+
+
+func argent(x: float) -> bool:
+	Partie.argent = x
+	return true
+
+
 func ecrire_mot(texte: String) -> bool:
 	return _s().dire(texte)
 

@@ -1734,8 +1734,8 @@ func ecrire() -> Dictionary:
 			par_famille[(g.get_script() as GDScript).get_global_name()] = g.ecrire()
 		if not par_famille.is_empty():
 			gestes[o.id] = par_famille
-	return {"v": 2, "ordres": ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart" and not sur_route(o)).duplicate(true),
-		"file": file.duplicate(true), "seq": seq, "prochain": prochain.duplicate(), "stats": stats.duplicate(), "hist": hist.duplicate(true),
+	return {"v": 2, "ordres": Sauvegarde.copie(ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart" and not sur_route(o))),
+		"file": Sauvegarde.copie(file), "seq": seq, "prochain": prochain.duplicate(), "stats": stats.duplicate(), "hist": Sauvegarde.copie(hist),
 		"xp": xp.duplicate(), "rep": reputation, "vidange_vue": vidange_vue, "inventaire": inventaire.ecrire(), "stock": stock.ecrire(), "occ": occasion.ecrire(),
 		"scene": scene, "gestes": gestes, "mains_ami": mains_ami.ecrire().objets if mains_ami else []}
 
