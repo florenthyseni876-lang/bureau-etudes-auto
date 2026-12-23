@@ -319,6 +319,12 @@ func _ouvrir_menu(it: Interactif, pos: Vector2) -> void:
 	_menu.add_theme_stylebox_override("panel", Interface.style_panneau(0.95))
 	var v := VBoxContainer.new()
 	_menu.add_child(v)
+	var outil := OutilsGeste.pour(it, voiture.modele_id)
+	if outil != "":
+		var lb := Label.new()
+		lb.text = "Outil : " + outil
+		lb.add_theme_color_override("font_color", Color(0.98, 0.72, 0.25))
+		v.add_child(lb)
 	for l: Dictionary in entrees(it):
 		var bt := Button.new()
 		bt.text = str(l.lab) if l.possible else "%s\n%s" % [l.lab, l.raison]
@@ -402,7 +408,8 @@ func _maj_etiquette() -> void:
 	if it == null:
 		return
 	var r := it.pourquoi_pas()
-	_etiquette.text = "[b]%s[/b]" % it.texte() + ("\n[color=#a8acb4]%s[/color]" % r if r != "" else "")
+	var outil := OutilsGeste.pour(it, voiture.modele_id)
+	_etiquette.text = "[b]%s[/b]" % it.texte() + ("\n[color=#fbb83f]%s[/color]" % outil if outil != "" else "") + ("\n[color=#a8acb4]%s[/color]" % r if r != "" else "")
 	var e := _ecran(it)
 	if e != Vector2.INF:
 		_etiquette.position = (e + Vector2(-_etiquette.size.x * 0.5, 32)).clamp(Vector2(8, 8), (size - _etiquette.size - Vector2(8, 8)).max(Vector2(8, 8)))

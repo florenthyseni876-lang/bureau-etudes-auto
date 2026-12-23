@@ -1,9 +1,9 @@
 class_name RetroPolice
 extends Panel
 ## Rétroviseur (js/62v : retroviseur) : quand une voiture de police, gyrophares allumés, suit le joueur de près, une vue
-## arrière s'affiche en haut de l'écran. Rendue 8 fois par seconde seulement, à courte portée.
+## arrière s'affiche en haut de l'écran. Rendue 4 ou 8 fois par seconde, à courte portée ; réglable, coupée en qualité
+## Basse (Reglages.vues_retroviseur).
 
-const PERIODE := 0.125
 const TAILLE := Vector2(384, 128)
 
 var images := 0                  ## vues rendues (tests)
@@ -43,7 +43,9 @@ func _ready() -> void:
 	visible = false
 
 
-func actualiser(actif: bool, v: Voiture, dt: float) -> void:
+func actualiser(suivi: bool, v: Voiture, dt: float) -> void:
+	var vues := Reglages.vues_retroviseur()
+	var actif := suivi and vues > 0
 	if actif != visible:
 		visible = actif
 		_t = 0.0
@@ -53,7 +55,7 @@ func actualiser(actif: bool, v: Voiture, dt: float) -> void:
 	_t -= dt
 	if _t > 0.0:
 		return
-	_t = PERIODE
+	_t = 1.0 / vues
 	images += 1
 	_vue.world_3d = v.get_world_3d()
 	var arriere := -v.global_basis.z

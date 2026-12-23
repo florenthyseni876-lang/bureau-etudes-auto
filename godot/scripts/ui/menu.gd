@@ -130,6 +130,12 @@ func _construire_reglages() -> void:
 	note.add_theme_font_size_override("font_size", 13)
 	note.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
 	v.add_child(note)
+	var retro := OptionButton.new()
+	for r in Reglages.RETROVISEURS:
+		retro.add_item(r)
+	retro.selected = Reglages.retroviseur
+	retro.item_selected.connect(func(i: int) -> void: Reglages.modifier("retroviseur", i))
+	_ligne(v, "Rétroviseur (poursuites)", retro)
 	var perf := CheckButton.new()
 	perf.button_pressed = Reglages.afficher_performances
 	perf.toggled.connect(func(b: bool) -> void: Reglages.modifier("afficher_performances", b))

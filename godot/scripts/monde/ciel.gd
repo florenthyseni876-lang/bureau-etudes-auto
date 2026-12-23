@@ -82,7 +82,7 @@ func regler_heure(minute: float) -> void:
 	ciel_mat.sky_top_color = Color(0.03, 0.05, 0.12).lerp(Color(0.32, 0.52, 0.8), jour)
 	ciel_mat.sky_horizon_color = Color(0.08, 0.1, 0.18).lerp(Color(0.66, 0.76, 0.88), jour).lerp(Color(0.95, 0.62, 0.42), rasant * jour * 0.7)
 	ciel_mat.ground_horizon_color = ciel_mat.sky_horizon_color
-	ciel_mat.ground_bottom_color = Color(0.04, 0.04, 0.05).lerp(Color(0.3, 0.3, 0.3), jour)
+	ciel_mat.ground_bottom_color = ciel_mat.sky_horizon_color.lerp(Color(0.04, 0.04, 0.05).lerp(Color(0.3, 0.3, 0.3), jour), 0.35)   # pas de bande sombre sous l'horizon
 	ciel_mat.sun_angle_max = 20.0
 	environnement.ambient_light_sky_contribution = 0.55 * (1.0 - dedans)
 	environnement.ambient_light_color = Color(0.2, 0.22, 0.3).lerp(Color(0.72, 0.7, 0.66), jour).lerp(Color(0.62, 0.6, 0.56), dedans)

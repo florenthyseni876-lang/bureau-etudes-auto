@@ -24,6 +24,8 @@ func tests() -> Array:
 		["Interception : la police rejoint et arrête un joueur qui se laisse prendre", _test_poursuite_reelle],
 		["Fin de poursuite : amende avec frais, jamais de voiture prise, rétroviseur", _test_fin_poursuite],
 		["Radars : fixes (courrier, patrouille), contrôle au bord de la route", _test_radars],
+		["Régions : patrouilles hors de la ville, présence, relief", _test_regions],
+		["Commissariat de la Porte Est : voitures garées, renfort, porte", _test_commissariat],
 		["Conformité : seulement vue de près et arrêtée, rare, jamais par courrier", _test_conformite],
 		["Courrier, points récupérés, onglet « Amendes », limitation au compteur", _test_courrier],
 	]
@@ -153,10 +155,10 @@ func _test_patrouille() -> Array:
 			if u.voie == null:
 				continue
 			# franchissement : passage d'une rue à un raccord
-			var cle: Array = voies.get(u.id, [u.voie.genre, u.voie.o])
-			if cle[0] == "rue" and u.voie.genre == "raccord" and c.feux.etat(cle[1]) == FeuxVille.ROUGE:
+			var cle: Array = voies.get(u.id, [u.voie.genre, u.voie.o, u.voie.carrefour])
+			if cle[0] == "rue" and cle[2] != Vector2.INF and u.voie.genre == "raccord" and c.feux.etat(cle[1]) == FeuxVille.ROUGE:
 				au_rouge += 1
-			voies[u.id] = [u.voie.genre, u.voie.o]
+			voies[u.id] = [u.voie.genre, u.voie.o, u.voie.carrefour]
 			immobile[u.id] = immobile.get(u.id, 0.0) + 0.05 if u.v < 0.3 and c.feux.etat(u.voie.o) == FeuxVille.VERT else 0.0
 			blocage = maxf(blocage, immobile[u.id])
 			for o in c.voitures:
@@ -626,6 +628,23 @@ func _test_fin_poursuite() -> Array:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	r.retro = p.retro.visible and p.retro.images > 0 and Interface._notifications.offset_top > 100.0
+	# réglage : rien en qualité Basse, 4 vues par seconde en Moyenne, 8 au-dessus, ou le choix du joueur
+	var qualite := Reglages.qualite
+	var choix := []
+	for q in 4:
+		Reglages.qualite = q
+		choix.append(Reglages.vues_retroviseur())
+	Reglages.qualite = 0
+	await get_tree().process_frame
+	await get_tree().process_frame
+	r.retro_basse = not p.retro.visible and choix == [0, 4, 8, 8]
+	Reglages.retroviseur = 2
+	r.retro_choix = Reglages.vues_retroviseur() == 4
+	Reglages.retroviseur = 0
+	Reglages.qualite = 2
+	await get_tree().process_frame
+	r.retro_revient = p.retro.visible
+	Reglages.qualite = qualite
 	p.reinitialiser()
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -690,6 +709,107 @@ func _test_radars() -> Array:
 		r.constat = not constat.is_empty() and constat.unite == c and p.hud.flashs == avant + 1
 	p.reinitialiser()
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %d radars fixes, le premier sur une route à %d km/h" % [r, liste.size(), limite]]
+
+
+func _test_regions() -> Array:
+	var p := _police()
+	var c := p.circulation
+	var r := {}
+	c.auto = false
+	p.verbalise = false
+	p.nuit_imposee = 0
+	p.niveau_impose = 1
+	# une patrouille sort de la ville par l'est et continue sur la nationale
+	p.joueur_fixe = Vector2(330, 60)
+	var q := p.routes.proche(Vector2(250, 3.2), PI * 0.5)
+	var u := p.nouvelle(Vector2(250, 3.2), PI * 0.5, "patrouille")
+	u.voie = q.voie
+	u.s = q.s
+	u.suivante = p._choisir(u.voie, u)
+	var suites := [u.voie.suivantes.size(), u.voie.longueur]
+	var saut := 0.0
+	var avant := Vector2(u.x, u.z)
+	for i in 1200:
+		p.etape(0.05)
+		if not p.unites.has(u):
+			break
+		saut = maxf(saut, avant.distance_to(Vector2(u.x, u.z)))
+		avant = Vector2(u.x, u.z)
+	r.sort = avant.x > 400.0 and saut < 2.5
+	# patrouilles voulues : moins sur les routes qu'en ville, presque jamais en campagne ni en montagne
+	var part := {}
+	for lieu: Array in [["ville", Vector2(-40, 8)], ["route", Vector2(400, 60)], ["campagne", Vector2(-1300, 450)], ["montagne", Vector2(700, -1300)]]:
+		p.joueur_fixe = lieu[1]
+		p._lire_joueur()
+		var n := 0
+		for i in 1000:
+			p.nouveau_tirage()
+			n += p.voulues()
+		part[lieu[0]] = n / 10.0
+	r.presence = absf(part.ville - 60.0) < 6.0 and absf(part.route - 40.0) < 6.0 and part.campagne < 14.0 and part.montagne < 14.0
+	# elles apparaissent et roulent partout, sur la route, dans le relief compris
+	var vues := {}
+	var hors_route := 0
+	var pire := 0
+	for lieu: Array in [["port", Vector2(1900, 500)], ["pins", Vector2(0, 1250)], ["autoroute", Vector2(400, 440)], ["montagne", Vector2(700, -1300)]]:
+		p.reinitialiser()
+		p.joueur_fixe = lieu[1]
+		p._lire_joueur()
+		for essai in 10:
+			if p.unites.size() < 2:
+				p._lancer_patrouille()
+		vues[lieu[0]] = p.unites.size()
+		for i in 600:
+			var debut := Time.get_ticks_usec()
+			p.etape(0.05)
+			pire = maxi(pire, Time.get_ticks_usec() - debut)
+			for w in p.unites:
+				if w.etat == "patrouille" and p.routes.proche(Vector2(w.x, w.z), NAN, 6.0).is_empty():
+					hors_route += 1
+	r.partout = vues.values().all(func(n: int) -> bool: return n >= 1) and hors_route == 0
+	# regard hors de la ville : le bâtiment du commissariat cache la vue
+	await _images(2)
+	r.regard = not p.vue_degagee(Vector2(345, 10), Vector2(345, 40)) and p.vue_degagee(Vector2(320, 0), Vector2(400, 0))
+	p.reinitialiser()
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %d voies ; patrouilles voulues pour 100 : %s ; posées : %s ; pas le plus long %.1f ms" % [
+		r, p.routes.voies.size(), part, vues, pire / 1000.0] + (" ; sortie : %s en %s" % [suites, avant] if not r.sort else "")]
+
+
+func _test_commissariat() -> Array:
+	var p := _police()
+	var r := {}
+	p.verbalise = false
+	p.niveau_impose = 1
+	p.joueur_fixe = Vector2(100, 3)      # à 246 m : assez loin pour ne pas les voir arriver
+	p.etape(0.05)
+	var garees := p.unites.filter(func(u: UnitePolice) -> bool: return u.etat == "garee")
+	r.garees = garees.size() == 2
+	# renfort : une voiture garée part (elle n'en ajoute pas)
+	var n := p.unites.size()
+	var u := p.envoyer(Vector2(200, 3), false, true)
+	r.renfort = garees.has(u) and p.unites.size() == n
+	p.lancer_affaire(u, {"type": "accident"}, "appel", {"recherche": {"p": Vector2(200, 3), "r": 90.0}})
+	var de := Vector2(u.x, u.z)
+	for i in 600:
+		await _images(1)
+		p.etape(1.0 / 60.0)
+	r.roule = Vector2(u.x, u.z).distance_to(de) > 60.0
+	p.finir_affaire()
+	p.reinitialiser()
+	# loin : plus de voitures garées
+	p.etape(0.05)
+	p._chrono = 0.0
+	p.joueur_fixe = Vector2(-280, 0)
+	p.etape(0.05)
+	r.loin = not p.unites.any(func(v: UnitePolice) -> bool: return v.etat == "garee")
+	# porte : le carnet s'ouvre sur les amendes
+	var porte: Array = jeu.interactions.liste.filter(func(i: Interactif) -> bool: return i.nom == "police:commissariat")
+	porte[0].action.call()
+	var c := Interface.panneau_actif() as Panneau
+	r.porte = c != null and c._onglets.get_tab_title(c.onglet_courant()) == "Amendes"
+	c.fermer()
+	p.reinitialiser()
+	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
 
 
 func _test_conformite() -> Array:

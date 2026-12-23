@@ -11,6 +11,7 @@ func tests() -> Array:
 		["Panneaux : carnet, onglets, clavier, Échap", _test_panneaux],
 		["Touches par contexte : H guide à pied, klaxon au volant", _test_touches_contexte],
 		["Horloge arrêtée par un panneau (grande carte), moteur actif", _test_horloge_arretee],
+		["Actions de l'atelier et du mécanicien à pied : défauts, contexte, réattribution", _test_actions_pied],
 		["Recommencer la partie 5 fois : rien ne survit", _test_recommencer],
 	]
 
@@ -267,3 +268,45 @@ func _test_recommencer() -> Array:
 	var ok: bool = restes.is_empty() and noeuds[4] <= noeuds[0] and orphelins.max() <= depart
 	return [ok, "références restantes : %s ; nœuds après chaque partie : %s ; nœuds hors de l'arbre : %s (%d au départ)" % [
 		"aucune" if restes.is_empty() else ", ".join(restes), str(noeuds), str(orphelins), depart]]
+
+
+## « vue_atelier » (clic droit, croix haut), « noir » (N), « biens » (B) : touches par défaut, sans conflit, réattribuables ;
+## une action sans touche par défaut (carte, vue de l'atelier) accepte aussi une touche choisie.
+func _test_actions_pied() -> Array:
+	var r := {}
+	var touches := Reglages.touches.duplicate()
+	Reglages.touches = {}
+	Reglages.appliquer_touches()
+	var clic := InputEventMouseButton.new()
+	clic.button_index = MOUSE_BUTTON_RIGHT
+	clic.pressed = true
+	var croix := InputEventJoypadButton.new()
+	croix.button_index = JOY_BUTTON_DPAD_UP
+	croix.pressed = true
+	r.vue = clic.is_action_pressed("vue_atelier") and croix.is_action_pressed("vue_atelier") and Reglages.nom_touche("vue_atelier") == "clic droit"
+	r.conflits = ["vue_atelier", "noir", "biens"].all(func(a: String) -> bool:
+		return Reglages.conflits(a).is_empty() and Reglages.contexte(a) == "pieton" and a in Reglages.ACTIONS_MODIFIABLES)
+	jeu.descendre()
+	await _images(5)
+	await _appuyer("noir")
+	await _images(3)
+	r.noir = Interface.bloque_le_jeu()
+	Interface.fermer_tout()
+	await _images(3)
+	await _appuyer("biens")
+	await _images(3)
+	r.biens = Interface.bloque_le_jeu()
+	Interface.fermer_tout()
+	# réattribution, sans écrire le fichier de réglages
+	Reglages.touches = {"vue_atelier": KEY_V, "carte": KEY_L, "noir": KEY_O}
+	Reglages.appliquer_touches()
+	var touche := func(k: int, action: String) -> bool:
+		var ev := InputEventKey.new()
+		ev.physical_keycode = k
+		ev.pressed = true
+		return ev.is_action_pressed(action)
+	r.reattribuees = touche.call(KEY_V, "vue_atelier") and touche.call(KEY_L, "carte") and touche.call(KEY_O, "noir") and not touche.call(KEY_N, "noir") \
+		and not clic.is_action_pressed("vue_atelier") and croix.is_action_pressed("vue_atelier")
+	Reglages.touches = touches
+	Reglages.appliquer_touches()
+	return [r.values().all(func(b: bool) -> bool: return b), str(r)]

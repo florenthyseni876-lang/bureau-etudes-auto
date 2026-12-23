@@ -8,7 +8,7 @@
 # Résultats : console et godot/tests/resultats.txt.
 cd "$(dirname "$0")/.."
 DOSSIER="$(mktemp -d)"
-DOMAINES_MESURES="circulation regions"
+DOMAINES_MESURES="circulation regions mesures"
 export DOSSIER LIMITE="${LIMITE_TESTS:-600}"
 
 # Lance un domaine ; code 200 si le moteur est toujours là 30 s après le bilan (arrêt bloqué) : sa pile est dans le journal.

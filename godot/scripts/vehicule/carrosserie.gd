@@ -15,6 +15,7 @@ extends Node3D
 const RAYON_ROUE := 0.31          ## ancienne constante (compacte) ; utiliser `rayon_roue`
 const OUVERTURE_CAPOT := 78.0     ## angle du capot ouvert (degrés)
 const MODELE_PAR_DEFAUT := "golf7"
+const PORTEE_FERMEE := 0.05        ## portée d'affichage d'une pièce cachée par le capot fermé (« visible » reste à l'atelier)
 const DISTANCE_LOD := 38.0        ## au-delà : niveau de détail lointain
 const DISTANCE_HABITACLE := 7.0   ## caméra plus proche : habitacle détaillé
 
@@ -50,6 +51,7 @@ var ancres := {}
 var _baie: MeshInstance3D           ## compartiment moteur (un seul maillage, sauf voiture en réparation)
 var _dessous: MeshInstance3D        ## châssis (un seul maillage, sauf voiture en réparation)
 var _pieces_chassis := {}           ## pièces du châssis séparées : {"amort:0": {pivot, usee, neuve}} (separer_chassis)
+var _sous_capot: Array = []         ## petites pièces dessinées seulement capot ouvert
 var _pieces_baie := {}              ## pièces démontables séparées de la baie (separer_baie)
 var bouchon_vidange: Node3D
 var filtre_ancien: Node3D
@@ -316,6 +318,7 @@ func detailler_habitacle() -> void:
 		# doit rester en deçà, sinon il ressort devant la tôle
 		"demi_ceinture": func(z: float) -> float: return S.gz(z - dz).wg - 0.035,
 	}, fiche)
+	h.regler_portee(DISTANCE_LOD)
 	if _interieur_leger:
 		_interieur_leger.queue_free()
 		_interieur_leger = null
@@ -363,8 +366,9 @@ func _mecanique(corps: Node3D) -> void:
 	bouchon_remplissage.name = "BouchonRemplissage"
 	var jauge := Outils3D.cylindre(corps, 0.022, 0.1, a.dipstick, jaune, 10)
 	jauge.name = "Jauge"
+	_sous_capot = [bouchon_remplissage, jauge]
 	for n: Node3D in [bouchon_vidange, filtre_ancien, filtre_neuf, bouchon_remplissage, jauge]:
-		(n as GeometryInstance3D).visibility_range_end = 14.0
+		(n as GeometryInstance3D).visibility_range_end = PORTEE_FERMEE if n in _sous_capot else 8.0
 		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if bool(modele.car.get("ev", false)):
 		for n: Node3D in [bouchon_vidange, filtre_ancien, bouchon_remplissage, jauge]:
@@ -471,6 +475,9 @@ func regler_compteurs(kmh: float, rpm: float) -> void:
 ## Ouvre (1) ou ferme (0) le capot (ou le capot arrière des moteurs arrière et central).
 func regler_capot(ouverture: float) -> void:
 	capot.rotation.x = -deg_to_rad(OUVERTURE_CAPOT) * ouverture
+	for n: Node3D in _sous_capot:
+		if is_instance_valid(n):
+			(n as GeometryInstance3D).visibility_range_end = 14.0 if ouverture > 0.01 else PORTEE_FERMEE
 
 
 ## Met à jour roues, volant et feux d'après l'état de la physique.

@@ -60,7 +60,7 @@ godot/
 
 | Nom | Rôle | API principale |
 |---|---|---|
-| `Reglages` | commandes, affichage, qualité, volume | `ACTIONS`, `nom_touche(action)`, `modifier(cle, valeur)`, signal `change` |
+| `Reglages` | commandes, affichage, qualité, volume | `ACTIONS`, `nom_touche(action)`, `modifier(cle, valeur)`, signal `change`, `vues_retroviseur()` ; actions réattribuables, dont `vue_atelier`, `noir`, `biens` (à pied) |
 | `Interface` | thème, notifications, pile de panneaux | `notifier(texte, genre)`, `ouvrir(panneau)`, `fermer()`, `panneau_actif()`, `bloque_le_jeu()`, `theme_jeu`, `style_panneau()`, `descendre_notifications(hauteur)` |
 | `Partie` | argent, temps, nuit, statistiques, bus d'événements | `argent`, `jour`, `minute`, `nuit`, `gagner()`, `depenser()` (refuse si l'argent manque), `prelever()` (dû : le solde peut devenir négatif), `euros()`, `heure_texte()`, `emettre(nom, donnees)`, signaux `evenement`, `argent_change`, `nouveau_jour` |
 | `Sauvegarde` | fichier JSON versionné, sections par domaine, migrations | `enregistrer_section(nom, ecrire, lire)`, `sauvegarder()`, `charger()`, `existe()`, `effacer()`, `migrer(d)`, `VERSION`, `MIGRATIONS` |
@@ -242,6 +242,8 @@ Ancres de la baie utilisées : `coils` (tableau, un par cylindre), `gearbox`, `b
   deux petits travaux. `preparer_autour(x, z, true)` construit tout de suite (tests, téléportation), `pret()`, `stats()`, `hauteur_sol(x, z)`.
 - Une région = un fichier `region_<nom>.gd` : `ZONES` (lieux, ajoutés à `Monde`), `routes(reseau)`, `enregistrer(regions)`,
   `construire(unite, regions)`. Décor commun : `DecorRegion` ; chaussées : `RouteMaillage`.
+- `TraficRegions` (nœud `TraficRegions` du jeu) : voitures sur les files des régions quand la caméra sort de la ville ; `imposer(n)`,
+  `poser(voie, s, v)`, `vider()`, `etape(dt)`, `stats()`. Un choc avec le joueur émet « circulation:choc », comme en ville.
 - `VoiesRegions.liste()` : files de circulation des régions et leurs raccords, au format de `RoutesPolice.ajouter_voies()`.
 - Événements : « monde:garage_construit », « monde:concession_construite » ({zone}) quand un lieu d'une région vient d'être bâti ;
   « regions:peage » ({montant}).
@@ -273,7 +275,7 @@ identiques à `donnees/performances_web.json`, vérifié par le test « Recette 
 | `gmp.manuel`, `gmp.demander(±1)` | boîte séquentielle (option `Reglages.boite_manuelle`, actions `rapport_plus` Maj/RB, `rapport_moins` Ctrl/LB) ; rétrogradage refusé au-delà de la zone rouge |
 | `PhysiqueVoiture.choc_deux_voitures(a, b, n, ra, rb)` | choc entre voitures : masses, inerties de lacet, quantité de mouvement conservée ; événement `conduite:choc` |
 | `modules/circulation.gd`, `scripts/circulation/` | lot 6 : voitures de la ville et piétons (`Circulation` : `stats()`, `imposer_densite`, `poser_voiture`, `poser_pieton`, `regler_graine`, `feux`) ; événement `circulation:choc` ; passants : un maillage (`MaillagePieton`) habillé et animé par `pieton.gdshader`, un appel de rendu |
-| `modules/police.gd`, `scripts/police/` | lot 12 : `RoutesPolice` (graphe des voies, A*, barrages ; `ajouter_voies` pour les régions), `Police` (`etape`, `unites`, `voit`, `temoin`, `voulues`, `nouvelle`, `region_en`), `UnitePolice` ; `envoyer` ; `Infractions` (excès, feu, accrochage, piéton : vus, mis en scène ou signalés par un témoin ; événement `police:infraction` : `unite`, `infraction`, `origine`), `Limitations.en(p)` (km/h) et panneaux, `BaremePolice.calculer(inf)`, `DossierPolice` (points, avis ; section « police ») ; `Police.lancer_affaire(unite, infraction, origine, options)`, `AffairePolice` (sommation, contrôle, dialogue, refus, police semée ; événement `police:avis`), `PoursuitePolice` (niveaux 1 à 5, renforts, rôles, barrages), `ConduitePolice` (conduite physique), `RetroPolice` (rétroviseur), `RadarsPolice` (radars fixes), `flasher(infraction)`, courrier du matin, `EffetsPolice`, `SirenePolice`, `HudPolice`, `AgentPolice` ; jamais de fourrière ni d'immobilisation ; événement `police:choc` (`vitesse`, `unite`, `faute`) ; `circulation:choc` donne aussi `allure` ; obstacles pour la circulation : `Circulation.supplement`. Référence web de la présence : `outils/mesurer_police_web.js` |
+| `modules/police.gd`, `scripts/police/` | lot 12 : `RoutesPolice` (graphe des voies, A*, barrages ; `ajouter_voies` pour les régions), `Police` (`etape`, `unites`, `voit`, `temoin`, `voulues`, `nouvelle`), `UnitePolice` ; `envoyer` ; `Infractions` (excès, feu, accrochage, piéton : vus, mis en scène ou signalés par un témoin ; événement `police:infraction` : `unite`, `infraction`, `origine`), `Limitations.en(p)` (km/h) et panneaux, `BaremePolice.calculer(inf)`, `DossierPolice` (points, avis ; section « police ») ; `Police.lancer_affaire(unite, infraction, origine, options)`, `AffairePolice` (sommation, contrôle, dialogue, refus, police semée ; événement `police:avis`), `PoursuitePolice` (niveaux 1 à 5, renforts, rôles, barrages), `ConduitePolice` (conduite physique), `RetroPolice` (rétroviseur), `RadarsPolice` (radars fixes), `Commissariat` (Porte Est ; voitures garées), routes des régions (`VoiesRegions.liste()`), `flasher(infraction)`, courrier du matin, `EffetsPolice`, `SirenePolice`, `HudPolice`, `AgentPolice` ; jamais de fourrière ni d'immobilisation ; événement `police:choc` (`vitesse`, `unite`, `faute`) ; `circulation:choc` donne aussi `allure` ; obstacles pour la circulation : `Circulation.supplement` ; `Circulation.supplement_regions` (même format, rempli par le trafic des régions) : obstacles pour la police. Référence web de la présence : `outils/mesurer_police_web.js` |
 | `modules/conduite.gd` | traces de pneus (`TracesPneus`, js/40s) et lignes de vitesse / vignettage (`LignesVitesse`, js/40v) |
 | `CameraJeu.VUES`, `vue_suivante()` | poursuite vivante (champ 64→84°, recul, glisse, tremblement, secousse de choc), capot, intérieur (C) |
 | `Habitacle` (`vehicule/habitacle.gd`) | habitacle détaillé, compteurs gradués selon la fiche, `regler_eclairage` (allumé par la caméra en vue intérieure) |
@@ -402,6 +404,7 @@ Le test noyau « Recommencer la partie 5 fois » le vérifie : y ajouter tout no
 - **Tout lancer** : `GODOT=/chemin/vers/godot godot/outils/tests.sh` (fiche physique + tous les domaines, trois moteurs
   en parallèle). Quelques domaines : `tests.sh atelier carriere` ; un seul test : `… res://tests/lancer.tscn -- atelier:2`.
   Un plantage du moteur, même à la fermeture, fait échouer le domaine.
+  Un test qui limite un temps de calcul à quelques millisecondes va dans `mesures.gd` (lancé seul) : en parallèle, il serait faussé.
 - **Variables statiques** : jamais de `Callable` ni de nœud gardés après la partie (les vider dans `_exit_tree`).
 - **Sons calculés en direct** : toujours `FluxGenere.obtenir(freq, duree)`, jamais `AudioStreamGenerator.new()` (sinon le fil audio peut
   boucler sans fin et le jeu ne se ferme plus : défaut de Godot, expliqué dans `scripts/son/flux_genere.gd`).
