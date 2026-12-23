@@ -1,0 +1,308 @@
+extends SuiteTests
+## Lot 10 — clients de la personnalisation, emplois de préparateur et de carrossier, stock et moteurs préparés
+## (scripts/tuning/, js/58 §4, §7 et §8) : scénario web 44-meca-tuning-atelier.js, parties 7 à 9.
+
+func tests() -> Array:
+	return [
+		["Embauche : niveaux et réputation demandés ; on reste patron de son garage", _test_embauche],
+		["Commande à Prépa Vallon : arrivée par la rue, étapes, pièces livrées, cartographie, facture", _test_commande],
+		["Atelier Éclat : peinture en cabine, client oublié", _test_eclat],
+		["Garage à soi équipé : banc et cabine en place, clients reçus même avec un emploi ailleurs", _test_garage],
+		["Toutes les commandes se montent, jamais au-dessus du niveau du joueur", _test_tirages],
+		["Pièces en stock : au bureau, à l'étagère et sur sa propre voiture", _test_stock],
+		["Moteur préparé : usure, avertissement, panne qui laisse rouler, réparation, révision", _test_moteur],
+		["Sauvegarde : commande en cours, usure et panne retrouvées", _test_sauvegarde],
+	]
+
+
+func _tuning() -> Tuning:
+	var t := Tuning.de(jeu)
+	t.hasard = false
+	t.clients.hasard = false
+	Partie.argent = 400000.0
+	Partie.minute = 600.0
+	jeu.atelier.arrivees_automatiques = false
+	jeu.atelier.reputation = 80.0
+	jeu.atelier.xp = {"preparation": 900.0, "moteur": 900.0, "liaison": 900.0, "entretien": 900.0}
+	if jeu.mode == "volant":
+		jeu.descendre()
+	return t
+
+
+func _panneau() -> Panneau:
+	return Interface.panneau_actif() as Panneau
+
+
+func _test_embauche() -> Array:
+	var t := _tuning()
+	var c := t.carriere
+	c.embaucher("patron")
+	jeu.atelier.reputation = 5.0
+	var sans_rep := t.embaucher("tune1")
+	jeu.atelier.reputation = 80.0
+	jeu.atelier.xp.moteur = 0.0
+	var sans_niveau := t.embaucher("tune1")
+	jeu.atelier.xp.moteur = 900.0
+	PanneauxTuning.accueil(t, "tune1")
+	await _images(2)
+	var clic := _panneau().appuyer("Se faire embaucher")
+	await _images(2)
+	Interface.fermer_tout()
+	var ok: bool = c.c.emp == "prepa" and t.zone_travail() == "tune1" and c.possede("garage1") and jeu.atelier.payeur("tune1") == "emp" and t.capacites("tune1").diy
+	c.demissionner()
+	return [sans_rep != "" and sans_niveau != "" and clic and ok and c.possede("garage1"), "sans réputation : « %s » ; sans niveau : refus ; embauché en restant propriétaire du Garage du Coin %s" % [sans_rep, ok]]
+
+
+func _test_commande() -> Array:
+	var t := _tuning()
+	var c := t.clients
+	t.carriere.embaucher("prepa")
+	jeu.pieton.placer(Garage.de_zone("tune1").W(5.0, 8.0), 0.0)
+	var o := c.creer({"zone": "tune1", "tpl": "stage1x", "model": "golfgti"})
+	if o.is_empty():
+		return [false, "aucun client"]
+	for i in 2400:
+		if o.status == "new":
+			break
+		await _images(1)
+	var v := c.voiture_de(o)
+	var g: GarageAtelier = jeu.atelier.garages["tune1"]
+	var garee: bool = o.status == "new" and g.dans_la_cour(v.global_position)
+	await _viser(c._scene[o.id].point, 1.6, Vector3(0, 0, 1))
+	await _appuyer("interagir")
+	await _images(2)
+	if _panneau() == null or not _panneau().appuyer("Accepter la commande"):
+		return [false, "le client ne se laisse pas aborder (visé : %s, statut %s)" % [_nom_cible(), o.status]]
+	await _images(3)
+	Interface.fermer_tout()
+	var au_banc := Garage.de_zone("tune1").contient(v.global_position)
+	var n: int = o.steps.size()
+	var saute: bool = c.etape(o, 2).ok
+	var st := jeu.atelier.stock
+	var ids := ["tune:exh1", "tune:ecu1"]
+	var commandees: bool = ids.all(func(id: String) -> bool: return st.qte("tune1", id) == 0 and st.en_commande("tune1", id) == 1)
+	c.etape(o, 0)
+	var attend := c.etape(o, 1)
+	Partie.jour += 1
+	st.livrer(jeu.atelier.t_abs())
+	var livrees: bool = ids.all(func(id: String) -> bool: return st.qte("tune1", id) == 1)
+	# l'horloge a sauté d'un jour : le client n'attend pas plus pour autant
+	o.ot0 = jeu.atelier.t_ouvert()
+	var ok := true
+	var carto := 0.0
+	for i in range(1, n):
+		var r := c.etape(o, i)
+		ok = ok and r.ok
+		if r.get("banc", false):
+			var p := PanneauxClientsTuning.cartographie(c, o)
+			await _images(2)
+			var but := PanneauxClientsTuning.objectif(o)
+			for k in 3:
+				(p.find_child("Reglage%d" % k, true, false) as HSlider).value = but[k]
+			p.appuyer("Lancer un essai au banc")
+			p.appuyer("Valider la cartographie")
+			await _images(2)
+			Interface.fermer_tout()
+			carto = o.q[o.q.size() - 1]
+	var vides: bool = ids.all(func(id: String) -> bool: return st.qte("tune1", id) == 0)
+	var montee: bool = o.cfg.p.get("ecu") == "ecu1" and o.cfg.p.get("exh") == "exh1"
+	var argent := Partie.argent
+	var xp := float(jeu.atelier.xp.preparation)
+	var r := c.rendre(o)
+	await _images(5)
+	var dehors := not Garage.de_zone("tune1").contient(v.global_position)
+	var fin: bool = r.facture > 200.0 and r.stars >= 1 and r.stars <= 5 and r.emp and is_equal_approx(Partie.argent - argent, r.pay) and r.pay > 0.0 and float(jeu.atelier.xp.preparation) - xp == r.xp and c.commandes.is_empty()
+	var bon: bool = garee and au_banc and n >= 6 and not saute and commandees and not attend.ok and attend.wait and livrees and ok and is_equal_approx(carto, 1.0) and vides and montee and fin and dehors
+	return [bon, "garée dans la cour %s, au poste %s ; %d étapes ; pièces commandées %s puis livrées %s ; « %s » ; cartographie parfaite %.0f %% ; facture %s, paie %s, %d étoiles, +%d xp ; repart %s" % [garee, au_banc, n, commandees, livrees, attend.msg, carto * 100.0, Partie.euros(r.facture), Partie.euros(r.pay), r.stars, r.xp, dehors]]
+
+
+func _test_eclat() -> Array:
+	var t := _tuning()
+	var c := t.clients
+	var refus := t.embaucher("tune2")
+	var o := c.creer({"zone": "tune2", "tpl": "mat", "model": "clio4", "instantane": true})
+	c.accepter(o)
+	await _images(3)
+	var cabine: int = o.steps.filter(func(s: Dictionary) -> bool: return s.get("booth", false)).size()
+	var ok := true
+	for i in o.steps.size():
+		ok = ok and c.etape(o, i).ok
+	var mate: bool = o.cfg.paint != null and o.cfg.paint.f == "mat"
+	var r := c.rendre(o)
+	# oublié : il repart et cela coûte de la réputation, comme sur le web
+	var rep := jeu.atelier.reputation
+	var b := c.creer({"zone": "tune2", "tpl": "bandes", "model": "clio4", "instantane": true})
+	b.ot0 = -1e6
+	c._chaque_minute()
+	var parti := c.commandes.is_empty() and is_equal_approx(rep - jeu.atelier.reputation, 1.5)
+	# démission : les clients de l'atelier ne vous en veulent pas
+	c.creer({"zone": "tune2", "tpl": "bandes", "model": "clio4", "instantane": true})
+	rep = jeu.atelier.reputation
+	t.carriere.demissionner()
+	var libre := c.commandes.is_empty() and jeu.atelier.reputation == rep
+	return [refus == "" and cabine >= 2 and ok and mate and r.get("pay", 0.0) > 0.0 and parti and libre, "peinture : %d étapes en cabine, payée %s ; client oublié : −1,5 de réputation %s ; démission sans perte %s" % [cabine, Partie.euros(r.get("pay", 0.0)), parti, libre]]
+
+
+func _test_garage() -> Array:
+	var t := _tuning()
+	var c := t.clients
+	var car := t.carriere
+	var lignes: Array[String] = []
+	var ok := true
+	for id: String in ["garage1", "garage2", "garage3", "garage4", "garage5", "garage6", "garage7"]:
+		var g := Garage.de_zone(id)
+		var genres := EquipementsTuning.postes(jeu, id, {"banc": 1, "cabine": 1}).map(func(p: Dictionary) -> String: return p.genre)
+		ok = ok and genres == ["banc", "cabine"]
+		lignes.append("%s %s" % [id.trim_prefix("garage"), "+".join(genres)])
+		EquipementsTuning.retirer(id)
+		await _images(1)
+		ok = ok and g.get_node_or_null("Equipement_banc") == null
+	# patron du Garage du Coin, équipé, mais employé chez Ventoux
+	car.embaucher("patron")
+	var sans := c.creer({"zone": "garage1"})
+	var prix := Partie.argent
+	ok = ok and t.equiper("garage1", "banc") == "" and prix - Partie.argent == 18000.0
+	car.embaucher("ventoux")
+	jeu.pieton.placer(Vector3(300, 0, 300), 0.0)
+	var loin := c.lieux()
+	jeu.pieton.placer(Garage.de_zone("garage1").W(0.0, 6.0), 0.0)
+	await _images(2)
+	var dedans := c.lieux()
+	var o := c.creer({"zone": "garage1", "tpl": "admexh", "model": "golfgti", "instantane": true})
+	if o.is_empty():
+		return [false, "aucun client au garage équipé ; " + ", ".join(lignes)]
+	var s := car.societe("garage1")
+	s.compte = 5000.0
+	c.accepter(o)
+	for id: String in ["tune:adm1", "tune:exh1"]:
+		jeu.atelier.stock.ajouter("garage1", id)
+	for i in o.steps.size():
+		ok = ok and c.etape(o, i).ok
+	var avant := float(s.compte)
+	var argent := Partie.argent
+	var r := c.rendre(o)
+	var paye: bool = is_equal_approx(float(s.compte) - avant, r.facture + r.tip) and Partie.argent == argent and avant < 5000.0
+	# un client pas pris là où l'on ne travaille pas ne coûte rien
+	var b := c.creer({"zone": "garage1", "tpl": "admexh", "model": "golfgti", "instantane": true})
+	var rep := jeu.atelier.reputation
+	b.ot0 = -1e6
+	c._chaque_minute()
+	var gratuit := jeu.atelier.reputation == rep and c.commandes.is_empty()
+	return [ok and sans.is_empty() and loin.is_empty() and dedans == (["garage1"] as Array[String]) and paye and gratuit and car.c.emp == "ventoux", "équipements : %s ; employé chez Ventoux et patron : clients quand on est sur place %s, facture au compte du garage %s, client pas pris sans perte %s" % [", ".join(lignes), dedans, paye, gratuit]]
+
+
+func _test_tirages() -> Array:
+	var t := _tuning()
+	var c := t.clients
+	jeu.atelier.xp = {}
+	t.carriere.embaucher("prepa")
+	var trop := 0
+	var n := 0
+	for i in 60:
+		var o := c.creer({"zone": "tune1", "instantane": true})
+		if o.is_empty():
+			continue
+		n += 1
+		for k in o.items.size():
+			trop += int(ClientsTuning._niveau_de(o, k) > 1)
+		c.commandes.erase(o)
+		c._liberer(o)
+	var impossibles: Array[String] = []
+	for m: Array in Catalogues.tuning().modeles:
+		var pool := ClientsTuning.voitures_pour("sport" if m[2] == "sport" else "style")
+		var bons := pool.filter(func(v: Dictionary) -> bool: return not ClientsTuning.adapter(v.id, m[3]).is_empty()).size()
+		if bons < pool.size() / 3:
+			impossibles.append("%s %d/%d" % [m[0], bons, pool.size()])
+	return [trop == 0 and impossibles.is_empty(), "débutant : %d clients sur 60 tirages, %d travaux trop difficiles ; %d modèles de commande, trop rares : %s" % [n, trop, Catalogues.tuning().modeles.size(), "aucun" if impossibles.is_empty() else ", ".join(impossibles)]]
+
+
+func _test_stock() -> Array:
+	var t := _tuning()
+	t.carriere.embaucher("style")
+	var a := jeu.atelier
+	var r := a.commander("tune2", {"tune:tp2": 1}, "next")
+	var p := PanneauxAtelier.ordinateur(a, "tune2")
+	await _images(2)
+	p.montrer_onglet("Personnalisation")
+	var titres: Array = p.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text)
+	var au_bureau: bool = titres.any(func(x: String) -> bool: return x == str(ReglesTuning.piece("tp2").nom))
+	Interface.fermer_tout()
+	PanneauxAtelier.ordinateur(a, "garage1")
+	await _images(2)
+	var ailleurs: bool = _panneau().find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text == str(ReglesTuning.piece("tp2").nom))
+	Interface.fermer_tout()
+	Partie.jour += 1
+	a.stock.livrer(a.t_abs())
+	var livree := a.stock.qte("tune2", "tune:tp2") == 1
+	var z := Monde.zone("tune2")
+	jeu.voiture.placer(Vector3((z.porte as Vector2).x, 0, (z.porte as Vector2).y), 0.0)
+	var o := t.offre({"k": "part", "id": "tp2"}, "tune2")
+	var argent := Partie.argent
+	var pose := t.poser({"k": "part", "id": "tp2"}, "tune2")
+	var maison: int = a.stock.ajouter("appart", "tune:tp2") if a.stock.est_maison("appart") else 0
+	var repare: bool = Catalogues.pieces().any(func(q: Dictionary) -> bool: return str(q.id).begins_with("tune:"))
+	return [r.ok and au_bureau and not ailleurs and livree and o.stock and pose.ok and argent == Partie.argent and a.stock.qte("tune2", "tune:tp2") == 0 and maison == 0 and not repare, "rubrique au bureau %s (absente du Garage du Coin %s) ; livrée le lendemain %s ; posée depuis le stock sans la repayer %s" % [au_bureau, not ailleurs, livree, argent == Partie.argent]]
+
+
+func _test_moteur() -> Array:
+	var t := _tuning()
+	t.carriere.changer_voiture({"id": "sport", "nom": "Golf GTI", "kind": "sport", "color": 0x2244aa, "model": "golfgti"})
+	await _images(3)
+	t.rouler(10.0)
+	var origine := t.usure() == 0.0
+	t._changer(ReglesTuning.nettoyer({"p": {"ecu": "ecu3", "adm": "adm2", "exh": "exh3", "boost": "trbh", "clutch": "clt1", "inter": "inter"}}))
+	var rel0 := float(t.bilan().rel0)
+	t.rouler(10.0)
+	var u := t.usure()
+	var taux := is_equal_approx(u, 10.0 * (0.4 + rel0 * 0.11))
+	var baisse := t.fiabilite() < float(t.bilan().rel)
+	t._risque()
+	var averti := t._averti and t.panne().is_empty()
+	var v := jeu.voiture
+	var p := t.declarer_panne("turbo")
+	await _images(3)
+	var ph := v.physique
+	ph.placer(0, 0, 0)
+	for i in 1500:
+		ph.pas({"gaz": 1.0, "volant": 0.0}, 0.02)
+	var vit := ph.vitesse_kmh()
+	var bridee: bool = v.degrade.get("eng", 1.0) == 0.42
+	var argent := Partie.argent
+	var loin := t.reparer("tune1")
+	var z := Monde.zone("tune1")
+	v.placer(Vector3((z.porte as Vector2).x, 0, (z.porte as Vector2).y), 0.0)
+	var r := t.reparer("tune1")
+	await _images(3)
+	var saine: bool = v.degrade.is_empty() and t.panne().is_empty() and is_equal_approx(argent - Partie.argent, float(p.cost)) and is_equal_approx(t.usure(), u * 0.4)
+	var rev := t.reviser("tune1")
+	return [origine and taux and baisse and averti and bridee and vit > 60.0 and loin != "" and r == "" and saine and rev == "" and t.usure() == 0.0, "voiture d'origine : pas d'usure %s ; 10 km préparée : %.1f %% ; avertie avant la panne %s ; turbo fatigué : roule encore à %d km/h ; réparée %s, révisée %s" % [origine, u, averti, roundi(vit), Partie.euros(p.cost), rev == ""]]
+
+
+func _test_sauvegarde() -> Array:
+	var t := _tuning()
+	var c := t.clients
+	t.carriere.embaucher("prepa")
+	var o := c.creer({"zone": "tune1", "tpl": "frpn", "model": "golfgti", "instantane": true})
+	c.accepter(o)
+	for id: String in ["tune:brk1", "tune:tyr1"]:
+		jeu.atelier.stock.ajouter("tune1", id)
+	c.etape(o, 0)
+	c.etape(o, 1)
+	t._changer(ReglesTuning.nettoyer({"p": {"ecu": "ecu1"}}))
+	t.rouler(5.0)
+	t.declarer_panne("patine")
+	var u := t.usure()
+	var n := jeu.voitures.size()
+	var json: Dictionary = JSON.parse_string(JSON.stringify(t.ecrire()))
+	t.lire({})
+	await _images(3)
+	var vide: bool = c.commandes.is_empty() and jeu.voitures.size() == n - 1 and t.panne().is_empty() and t.usure() == 0.0
+	t.lire(json)
+	await _images(3)
+	if c.commandes.is_empty():
+		return [false, "commande perdue"]
+	var b: Dictionary = c.commandes[0]
+	var retrouvee: bool = b.status == "wip" and int(b.step) == 2 and b.cfg.p.get("brk", b.cfg.p.get("brakes", "")) == "brk1" and Garage.de_zone("tune1").contient(c.voiture_de(b).global_position)
+	var suite: bool = c.etape(b, 2).ok
+	t.lire({"v": 1, "cars": {}, "ct": {}, "equip": {}})      # sauvegarde d'avant les clients
+	return [vide and retrouvee and suite and is_equal_approx(u, float(json.wear[t.cle()])) and c.commandes.is_empty(), "partie neuve vide %s ; commande retrouvée à son étape, voiture au poste %s, travail repris %s ; ancienne sauvegarde acceptée" % [vide, retrouvee, suite]]

@@ -55,7 +55,7 @@ static func nom_lieu(lieu: String) -> String:
 ## Pièce « courante » : réapprovisionnée chaque matin pour un salarié (js/59 common).
 static func courante(id: String) -> bool:
 	var p := Catalogues.piece(id)
-	if p.is_empty():
+	if p.is_empty() or p.has("tune"):
 		return false
 	return ReglesAtelier.STOCK_COURANT.has(id) or (int(p.niv) <= 2 and float(p.prix) <= 80.0)
 
@@ -136,7 +136,7 @@ func commandes(lieu: String = "") -> Array:
 
 ## Range n pièces (dans la limite de la place) ; renvoie le nombre rangé.
 func ajouter(lieu: String, id: String, n: int = 1) -> int:
-	if Catalogues.piece(id).is_empty():
+	if Catalogues.piece(id).is_empty() or (est_maison(lieu) and Catalogues.piece(id).has("tune")):
 		return 0
 	var m := mini(n, libre(lieu))
 	if m <= 0:

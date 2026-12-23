@@ -7,6 +7,8 @@ extends Node
 ##   cfg() → configuration de la voiture du joueur (format ReglesTuning) · bilan() · cle() · modele()
 ##   capacites(zone) → {any, sport, style, booth, bench, owner, diy, taux} · offre(it, zone) → devis complet
 ##   poser(it, zone) → {ok, msg} · deposer(emplacement) → [ids déposés] · regler_chassis(h, dureté) · regler_neon(couleur)
+##   embaucher(zone) → raison du refus ou "" · clients (ClientsTuning : commandes des clients, js/58 §8)
+##   usure() · fiabilite() · panne() · declarer_panne(id) · reparer(zone) · reviser(zone) → raison ou "" (moteur préparé)
 ##   equiper(zone, "banc" | "cabine") → raison du refus ou "" · controle_technique() → {ok, legal} · conformite(voiture)
 ## Événement : tuning:change {cle}. Sauvegarde : section « tuning ».
 
@@ -14,16 +16,30 @@ const TAUX := {"tune1": 110.0, "tune2": 98.0}
 const EMPLOIS := {"prepa": "tune1", "style": "tune2"}   ## emploi → atelier (js/58 workZone)
 const PRIX_CT := 78.0
 const JOURS_CT := 30
+## Pannes propres aux voitures préparées (js/58 PANNES) : {poids, nom, coût relatif, ce que l'on ressent}.
+const PANNES := {
+	"turbo": {"w": 3, "nom": "Turbo fatigué", "cost": 1.6, "txt": "La voiture n’a plus de puissance, siffle fort et fume bleu-gris."},
+	"patine": {"w": 3, "nom": "Embrayage qui patine", "cost": 1.2, "txt": "Ça patine en côte et ça sent le brûlé."},
+	"surchauffe_t": {"w": 2, "nom": "Surchauffe moteur", "cost": 0.9, "txt": "Le moteur chauffe vite : la durite du haut est brûlante et celle du bas reste froide."},
+	"bimasse": {"w": 2, "nom": "Volant moteur fatigué", "cost": 1.1, "txt": "Des claquements et des vibrations au ralenti, et une secousse à chaque arrêt du moteur."},
+	"culasse": {"w": 1, "nom": "Joint de culasse", "cost": 2.2, "txt": "Fumée blanche épaisse, le niveau de liquide baisse sans fuite visible et le moteur chauffe."},
+	"cata": {"w": 1, "nom": "Catalyseur détruit", "cost": 0.8, "txt": "Elle s’essouffle en côte, ça sent l’œuf pourri et ça cliquette sous le plancher."}}
+const FATIGUE := {"eng": 0.42, "vm": 0.0, "grip": 1.0}   ## voiture préparée en panne : 42 % du moteur, elle roule toujours
 const PORTEE := 45.0        ## la voiture doit être devant l'atelier (m, au-delà de ses murs)
 
 var jeu: Jeu
 var carriere: Carriere
 var etat := etat_neuf()
+var clients: ClientsTuning
+var hasard := true          ## faux : pas de panne au hasard (tests)
+var _derniere := Vector3.INF
+var _minute := -1
+var _averti := false
 var _applique := ""         ## configuration dessinée sur la voiture du joueur (modèle + JSON)
 
 
 static func etat_neuf() -> Dictionary:
-	return {"v": 1, "cars": {}, "ct": {}, "equip": {}}
+	return {"v": 1, "cars": {}, "ct": {}, "equip": {}, "wear": {}, "panne": {}, "stats": {"done": 0, "earn": 0.0, "stars": 0, "km": 0.0}}
 
 
 static func de(p_jeu: Jeu) -> Tuning:
@@ -32,6 +48,11 @@ static func de(p_jeu: Jeu) -> Tuning:
 
 func _ready() -> void:
 	add_to_group("onglets_carnet")
+	clients = ClientsTuning.new()
+	clients.name = "Clients"
+	clients.t = self
+	clients.jeu = jeu
+	add_child(clients)
 	Partie.evenement.connect(_sur_evenement)
 
 
@@ -110,6 +131,17 @@ func capacites(zone: String) -> Dictionary:
 	return c
 
 
+## Se faire engager par le préparateur ou le carrossier (js/58 hire) : niveaux et réputation. Un garage à soi reste à soi.
+func embaucher(zone: String) -> String:
+	var id: Variant = EMPLOIS.find_key(zone)
+	if id == null:
+		return "Personne n’embauche ici."
+	if not ReglesCarriere.tout_ok(ReglesCarriere.emploi(id).get("req", {}), carriere.profil()):
+		return "Remplissez d’abord les conditions."
+	carriere.embaucher(id)
+	return ""
+
+
 ## Raison pour laquelle la voiture du joueur ne peut pas être travaillée ici, ou "".
 func absente(zone: String) -> String:
 	if not capacites(zone).any:
@@ -141,7 +173,8 @@ func offre(it: Dictionary, zone: String) -> Dictionary:
 	q.diy = diy
 	q.part = ReglesTuning.rond(q.price * 0.75) if cp.owner else q.price
 	q.labor = 0.0 if diy else ReglesTuning.rond(q.mo / 60.0 * cp.taux / 5.0) * 5.0
-	q.total = q.part + q.labor
+	q.stock = it.k == "part" and cp.diy and jeu.atelier.stock.qte(zone, Catalogues.TUNE + str(it.id)) > 0
+	q.total = (0.0 if q.stock else q.part) + q.labor
 	q.time = maxi(15, int(ReglesTuning.rond(q.mo * maxf(0.55, 1.0 - 0.07 * (niveau - int(q.niv)))))) if diy else int(q.mo)
 	return q
 
@@ -156,6 +189,8 @@ func poser(it: Dictionary, zone: String) -> Dictionary:
 		return {"ok": false, "msg": "Impossible : %s." % o.why[0] if not o.why.is_empty() else "Impossible."}
 	if not Partie.depenser(o.total):
 		return {"ok": false, "msg": "Il vous faut %s." % Partie.euros(o.total)}
+	if o.stock:
+		jeu.atelier.stock.prendre(zone, Catalogues.TUNE + str(it.id))
 	var reprise := 0.0
 	if it.k == "part":
 		var ancienne := str(cfg().p.get(ReglesTuning.piece(it.id).slot, ""))
@@ -212,6 +247,122 @@ func equiper(zone: String, quoi: String) -> String:
 	if not etat.equip.has(zone):
 		etat.equip[zone] = {}
 	etat.equip[zone][quoi] = 1
+	clients.oublier_postes()
+	clients.postes(zone)       # le banc ou la cabine se met en place
+	return ""
+
+
+# ═══════════ Moteur préparé : usure, pannes, révision (js/58 kmTick, breakdown, repair, service) ═══════════
+
+func usure() -> float:
+	return float(etat.wear.get(cle(), 0.0))
+
+
+func fiabilite() -> float:
+	return clampf(float(bilan().rel) - usure() * 0.6, 0.0, 100.0)
+
+
+func panne() -> Dictionary:
+	return etat.panne.get(cle(), {})
+
+
+func _process(_delta: float) -> void:
+	var v := jeu.voiture
+	if jeu.mode != "volant" or jeu.voiture_conduite != v or not carriere.essai.is_empty():
+		_derniere = Vector3.INF
+		return
+	var p := v.global_position
+	var d := p.distance_to(_derniere) if _derniere != Vector3.INF else 0.0
+	_derniere = p
+	if d > 0.001 and d < 5.0 and v.vitesse_kmh() > 1.0:
+		rouler(d / 1000.0)
+	var m := int(jeu.atelier.t_abs())
+	if m != _minute:
+		_minute = m
+		if hasard and v.vitesse_kmh() > 10.0:
+			_risque()
+
+
+## Use le moteur préparé, d'autant plus vite que ses pièces sont poussées ; une voiture d'origine ne s'use pas ici.
+func rouler(km: float) -> void:
+	etat.stats.km = float(etat.stats.km) + km
+	if (cfg().p as Dictionary).is_empty():
+		return
+	etat.wear[cle()] = minf(100.0, usure() + km * (0.4 + maxf(0.0, float(bilan().rel0)) * 0.11))
+
+
+## Une chance de panne par minute au volant quand la fiabilité baisse, annoncée d'abord par un avertissement.
+func _risque() -> void:
+	var r := fiabilite()
+	if (cfg().p as Dictionary).is_empty() or not panne().is_empty() or r >= 85.0:
+		_averti = false if r >= 85.0 else _averti
+		return
+	if not _averti:
+		_averti = true
+		Interface.notifier("Votre moteur préparé fatigue (fiabilité %d %%) : une révision chez un préparateur évitera la panne." % roundi(r), "attention")
+	elif randf() < (85.0 - r) / 85.0 * 0.0045:
+		declarer_panne()
+
+
+func _pannes_possibles() -> Array:
+	var c := cfg()
+	var st := bilan()
+	var si := {"turbo": c.p.has("boost"), "patine": st.over > 0 or c.p.has("ecu"), "surchauffe_t": c.p.has("ecu"), "bimasse": c.p.get("fly", "") == "fly",
+		"culasse": st.rel < 40, "cata": c.p.get("exh", "") in ["exh2", "exh3"]}
+	return PANNES.keys().filter(func(k: String) -> bool: return si[k])
+
+
+## La voiture perd de la puissance mais roule toujours : rien n'est imposé au joueur.
+func declarer_panne(id := "") -> Dictionary:
+	var l := _pannes_possibles() if id == "" else [id]
+	if l.is_empty() or not panne().is_empty():
+		return panne()
+	var total := 0.0
+	for k: String in l:
+		total += float(PANNES[k].w)
+	var r := randf() * total
+	var choix: String = l[0]
+	for k: String in l:
+		r -= float(PANNES[k].w)
+		if r <= 0.0:
+			choix = k
+			break
+	var p: Dictionary = PANNES[choix]
+	etat.panne[cle()] = {"id": choix, "cost": ReglesTuning.rond((300.0 + float(bilan().ch) * 1.4) * float(p.cost) / 10.0) * 10.0, "j": Partie.jour}
+	Interface.notifier("%s. %s Elle roule encore, avec moins de puissance ; réparation estimée %s." % [p.nom, p.txt, Partie.euros(panne().cost)], "alerte")
+	Partie.emettre("tuning:panne", {"cle": cle(), "id": choix})
+	return panne()
+
+
+func prix_reparation(zone: String) -> float:
+	return ReglesTuning.rond(float(panne().get("cost", 0.0)) * (0.7 if capacites(zone).owner else 1.0))
+
+
+func prix_revision(zone: String) -> float:
+	return ReglesTuning.rond((60.0 + usure() * 4.0) * (0.7 if capacites(zone).owner else 1.0))
+
+
+func reparer(zone: String) -> String:
+	var non := absente(zone)
+	if non != "" or panne().is_empty():
+		return non if non != "" else "Rien à réparer."
+	if not Partie.depenser(prix_reparation(zone)):
+		return "Réparation : il vous faut %s." % Partie.euros(prix_reparation(zone))
+	jeu.atelier.avancer_minutes(120)
+	etat.panne.erase(cle())
+	etat.wear[cle()] = usure() * 0.4
+	return ""
+
+
+func reviser(zone: String) -> String:
+	var non := absente(zone)
+	if non != "":
+		return non
+	if not Partie.depenser(prix_revision(zone)):
+		return "Révision : il vous faut %s." % Partie.euros(prix_revision(zone))
+	jeu.atelier.avancer_minutes(90)
+	etat.wear.erase(cle())
+	_averti = false
 	return ""
 
 
@@ -252,12 +403,15 @@ func remplir_carnet(p: Panneau) -> void:
 
 
 func ecrire() -> Dictionary:
-	return etat.duplicate(true)
+	return etat.duplicate(true).merged({"clients": clients.ecrire()})
 
 
 func lire(d: Dictionary) -> void:
 	etat = etat_neuf()
-	for k: String in ["ct", "equip"]:
+	for z: String in jeu.atelier.garages:
+		EquipementsTuning.retirer(z)
+	clients.oublier_postes()
+	for k: String in ["ct", "equip", "wear", "panne"]:
 		if d.get(k) is Dictionary:
 			etat[k] = (d[k] as Dictionary).duplicate(true)
 	if d.get("cars") is Dictionary:
@@ -265,3 +419,11 @@ func lire(d: Dictionary) -> void:
 			etat.cars[k] = ReglesTuning.nettoyer(d.cars[k])
 	_applique = ""
 	appliquer.call_deferred()
+	if d.get("stats") is Dictionary:
+		(etat.stats as Dictionary).merge(d.stats, true)
+	for k: String in (etat.panne as Dictionary).keys():
+		if not etat.panne[k] is Dictionary or not PANNES.has(etat.panne[k].get("id", "")):
+			etat.panne.erase(k)
+	for z: String in etat.equip:
+		clients.postes(z)
+	clients.lire(d.get("clients", {}))

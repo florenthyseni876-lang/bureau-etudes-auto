@@ -16,6 +16,28 @@ static func accueil(t: Tuning, zone: String) -> void:
 	var c := p.corps()
 	p.texte(c, "Le préparateur sport et rallye : reprogrammation, échappements, turbo, freins, suspension. Le banc de puissance est au fond de l’atelier." if zone == "tune1"
 		else "L’atelier de style et de carrosserie : cabine de peinture, films, jantes, kits et ailerons.")
+	var id: String = Tuning.EMPLOIS.find_key(zone)
+	var rouvrir := func() -> void:
+		p.fermer()
+		accueil(t, zone)
+	if t.zone_travail() == zone:
+		p.carte(c, "Vous travaillez ici", "Les clients arrivent de 8 h à 19 h et se garent dans la cour : allez leur parler, puis suivez les étapes au poste de travail.", [], [["Démissionner", func() -> void:
+			t.carriere.demissionner()
+			rouvrir.call()]], Color("4aa86a"))
+	elif not cp.owner:
+		var req: Dictionary = ReglesCarriere.emploi(id).get("req", {})
+		var ok := ReglesCarriere.tout_ok(req, t.carriere.profil())
+		var garde := " Vous gardez votre garage : on peut être patron et travailler ici." if not t.carriere.garages_possedes().is_empty() else ""
+		p.carte(c, "Se faire embaucher : " + str(ReglesCarriere.emploi(id).nom).to_lower(), "La moitié de la main-d’œuvre et les pourboires sont pour vous. Cet emploi remplace votre emploi actuel.%s\n%s" % [garde, PanneauxCarriere._conditions_simples(t.carriere, req)], [],
+			[["Se faire embaucher", func() -> void:
+				t.embaucher(zone)
+				Interface.notifier("Vous êtes embauché : %s. Les clients vont arriver." % ReglesCarriere.emploi(id).lieu, "bien")
+				rouvrir.call(), ok]])
+	for o: Dictionary in t.clients.de_zone(zone):
+		if o.status != "arrive":
+			p.carte(c, "%s · %s" % [o.client, o.nom], str(o.label), [], [["Voir la commande", func() -> void:
+				p.fermer()
+				PanneauxClientsTuning.poste(t.clients, o)]], Color("ffb800"))
 	carte_atelier(t, p, c, zone)
 	if not Immobilier.bien(zone).is_empty():
 		p.carte(c, "Le bâtiment", "", [], [["Mon bâtiment" if cp.owner else "Acheter l’atelier", func() -> void:
@@ -39,6 +61,18 @@ static func carte_atelier(t: Tuning, p: Panneau, dans: Container, zone: String) 
 				return
 			p.fermer()
 			menu(t, zone)])
+	if cp.any and not t.panne().is_empty():
+		boutons.append(["Réparer : %s (%s)" % [str(Tuning.PANNES[t.panne().id].nom).to_lower(), Partie.euros(t.prix_reparation(zone))], func() -> void:
+			var non := t.reparer(zone)
+			Interface.notifier(non if non != "" else "Votre voiture est réparée.", "attention" if non != "" else "bien")
+			if non == "":
+				p.fermer()])
+	if cp.any and t.usure() >= 1.0:
+		boutons.append(["Révision du moteur préparé (%s)" % Partie.euros(t.prix_revision(zone)), func() -> void:
+			var non := t.reviser(zone)
+			Interface.notifier(non if non != "" else "Révision faite : usure remise à zéro.", "attention" if non != "" else "bien")
+			if non == "":
+				p.fermer()])
 	if cp.bench:
 		boutons.append(["Banc de puissance", func() -> void: banc(t)])
 	if cp.owner:
@@ -111,7 +145,7 @@ static func fiche(t: Tuning, p: Panneau, dans: Container) -> void:
 	p.carte(dans, str(t.carriere.voiture_joueur().get("nom", t.jeu.voiture.nom_affiche)), "", [
 		["Puissance et couple", "%d ch · %d N·m" % [st.ch, st.nm]], ["Poids", "%d kg" % st.mass],
 		["0 à 100 km/h", "%s s" % virgule(st.t100, 1)], ["Vitesse maxi", "%d km/h" % st.vmax],
-		["Fiabilité", "%d %%" % st.rel], ["Contrôle technique", "valable encore %d jours" % t.jours_ct() if t.jours_ct() > 0 else "non passé"],
+		["Fiabilité", "%d %%%s" % [roundi(t.fiabilite()), " · en panne : " + str(Tuning.PANNES[t.panne().id].nom).to_lower() if not t.panne().is_empty() else ""]], ["Contrôle technique", "valable encore %d jours" % t.jours_ct() if t.jours_ct() > 0 else "non passé"],
 		["Conformité", "en règle" if st.legal.is_empty() else "%d point%s à corriger" % [st.legal.size(), "s" if st.legal.size() > 1 else ""]]])
 	for x: Dictionary in st.legal:
 		p.texte(dans, "[color=%s]%s[/color]\n%s" % [ORANGE, x.txt, x.fix])
