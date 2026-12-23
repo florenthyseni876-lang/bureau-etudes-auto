@@ -9,6 +9,9 @@ extends Node3D
 ## voiture, voiture du joueur, joueur à pied) et repart. Un choc avec le joueur passe par CorpsVoitureVille : impulsion
 ## entre les deux masses, comme en ville.
 ##
+## Autoroute : camions (PoidsLourds) sur la file de droite, à 88 km/h ; les voitures les doublent par la gauche puis se
+## rabattent. Un changement de file demande de la place devant et derrière, et davantage encore si c'est le joueur.
+##
 ## Coût : rien n'est simulé à plus de LOIN mètres ; chaque voiture réfléchit une fois toutes les 4 images ; tout est
 ## dessiné en MultiMesh (un par modèle et un pour les roues).
 ##
@@ -16,9 +19,10 @@ extends Node3D
 
 class CorpsTrafic extends CorpsVoitureVille:
 	var trafic: TraficRegions
+	var remorque := false
 
 	func choc_voiture(p: PhysiqueVoiture, n: Vector3, contact: Vector3, centre: Vector3) -> float:
-		return trafic.choc_joueur(indice, p, n, contact, centre)
+		return trafic.choc_joueur(indice, p, n, contact, centre, remorque)
 
 
 const MAX := 36                 ## 28 voulues au plus, et de la place pour celles qui sortent de la ville
@@ -29,6 +33,8 @@ const LOIN := 330.0             ## au-delà, la voiture est retirée
 const MODELES: Array[String] = ["clio4", "p308", "golf7", "p3008", "bmw320d", "passat8sw"]
 const FREIN := 3.2              ## freinage confortable (m/s²)
 const ACCEL := 2.2
+const PART_LOURDS := 0.22       ## des véhicules qui apparaissent sur l'autoroute
+const CADENCE_FILE := 0.05      ## changement de file : mètres de côté par mètre parcouru
 
 var jeu: Jeu
 var circulation: Circulation     ## échange avec la police : supplement (lu), supplement_regions (rempli)
@@ -49,6 +55,11 @@ var _materiau: ShaderMaterial
 var _klaxon: KlaxonVille
 var _rng := RandomNumberGenerator.new()
 var _publies: Array[Dictionary] = []
+var _legers := 0                ## _modeles : les voitures d'abord, puis les poids lourds
+var _file_gauche := {}          ## voie d'autoroute de droite → sa voisine de gauche, et l'inverse
+var _file_droite := {}
+var _mm_remorques: MultiMesh
+var _corps_remorques := {}      ## indice de la voiture → corps (créé au besoin)
 var _portes := {}               ## indice de voie → {o, dir, sortie (la voie quitte la ville), point}
 var _impose := -1
 var _image := 0
@@ -57,6 +68,7 @@ var _temps := 0.0
 var _dernier_choc := -9.0
 var _joueur := Vector2.INF      ## voiture ou piéton du joueur
 var _joueur_v := 0.0
+var depassements := 0           ## depuis le début de la partie
 var cout_ms := 0.0              ## moyenne glissante du temps de calcul par image
 
 
@@ -80,9 +92,11 @@ func _ready() -> void:
 				_departs[cle].append([i, s, p])
 				s += 25.0
 	_trouver_portes()
+	_trouver_files()
 	for f: Dictionary in Catalogues.voitures():
 		if str(f.id) in MODELES:
 			_modeles.append(CarrosseriesVille.gabarit(f))
+	_ajouter_lourds()
 	_rendu()
 	for i in MAX:
 		voitures.append({"i": i, "on": false})
@@ -108,7 +122,12 @@ func _rendu() -> void:
 	mr.vertex_color_use_as_albedo = true
 	mr.roughness = 0.7
 	mr.cull_mode = BaseMaterial3D.CULL_DISABLED
-	_instance(_roues, mr, MAX * 4)
+	_instance(_roues, mr, MAX * 8)
+	_mm_remorques = MultiMesh.new()
+	_mm_remorques.transform_format = MultiMesh.TRANSFORM_3D
+	_mm_remorques.use_custom_data = true
+	_mm_remorques.mesh = PoidsLourds.maillage("remorque")
+	_instance(_mm_remorques, _materiau, MAX)
 
 
 ## Un MultiMesh par modèle.
@@ -121,7 +140,7 @@ func _caisses() -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
-		mm.mesh = CarrosseriesVille.maillage(g)
+		mm.mesh = PoidsLourds.maillage(g.id) if g.body == "camion" else CarrosseriesVille.maillage(g)
 		_mm.append(mm)
 		_noeuds_caisses.append(_instance(mm, _materiau, MAX))
 
@@ -136,6 +155,128 @@ func _instance(mm: MultiMesh, mat: Material, n: int) -> MultiMeshInstance3D:
 	mi.custom_aabb = AABB(Vector3(-20000, -10, -20000), Vector3(40000, 40, 40000))
 	add_child(mi)
 	return mi
+
+
+func _ajouter_lourds() -> void:
+	_legers = _modeles.size()
+	_modeles.append_array(PoidsLourds.gabarits())
+
+
+# ═══════════ Files de l'autoroute ═══════════
+
+func _trouver_files() -> void:
+	for i in _voies.size():
+		if _voies[i].cls != "autoroute" or _voies[i].genre != "rue":
+			continue
+		for k in _voies.size():
+			if k == i or _voies[k].troncon != _voies[i].troncon or _voies[k].genre != "rue":
+				continue
+			var q := _au(i, 0.0)
+			var d := (_voies[k].pts[0] as Vector2) - (q[0] as Vector2)
+			if d.length() < 5.0:   # même sens : les deux files partent côte à côte
+				if d.dot(Vector2(-q[1].y, q[1].x)) > 0.0:
+					_file_droite[i] = k
+				else:
+					_file_gauche[i] = k
+
+
+## Abscisse du même endroit sur la file voisine (mêmes stations).
+func _en_face(voie: int, s: float, autre: int) -> float:
+	var a := _cum[voie]
+	var b := _cum[autre]
+	var k := clampi(a.bsearch(s) - 1, 0, a.size() - 2)
+	return lerpf(b[k], b[k + 1], clampf((s - a[k]) / maxf(a[k + 1] - a[k], 1e-4), 0.0, 1.0))
+
+
+## Abscisse du point p sur la voie, et écart à son axe (+ à droite) : [s, écart].
+func _projeter(voie: int, p: Vector2) -> Array:
+	var pts: PackedVector2Array = _voies[voie].pts
+	var d_min := INF
+	var r := [0.0, INF]
+	for k in pts.size() - 1:
+		var q := Geometry2D.get_closest_point_to_segment(p, pts[k], pts[k + 1])
+		var d := q.distance_squared_to(p)
+		if d < d_min:
+			d_min = d
+			var t := (pts[k + 1] - pts[k]).normalized()
+			r = [_cum[voie][k] + q.distance_to(pts[k]), (p - q).dot(Vector2(-t.y, t.x))]
+	return r
+
+
+## La file `vers` est-elle libre à notre hauteur ? `souhait` : vitesse que l'on veut y tenir.
+func _file_libre(c: Dictionary, vers: int, souhait: float) -> bool:
+	var s := _en_face(c.voie, c.s, vers)
+	var v: float = c.v
+	for o in voitures:
+		if not o.on or o.i == c.i or (o.voie != vers and (absf(o.decal) < 1.0 or o.voie != c.voie)):
+			continue
+		var ds := float(o.s) - s
+		# derrière : la vitesse qu'elle va atteindre, si elle accélère
+		if not _place(ds, maxf(o.v, o.cible) if ds < 0.0 else float(o.v), c, float(o.L) * 0.5, float(o.queue), v, souhait, false):
+			return false
+	var autres: Array = []
+	for w in jeu.voitures:
+		var ph := w.physique
+		autres.append([Vector2(w.global_position.x, w.global_position.z), Vector2(sin(ph.ry), cos(ph.ry)) * ph.u, w == jeu.voiture_conduite])
+	if circulation:
+		for o: Dictionary in circulation.supplement:
+			autres.append([Vector2(o.x, o.z), Vector2(sin(o.ry), cos(o.ry)) * float(o.v), false])
+	if jeu.mode != "volant":
+		autres.append([_joueur, Vector2.ZERO, true])
+	for a: Array in autres:
+		if (a[0] as Vector2).distance_to(Vector2(c.x, c.z)) > 260.0:
+			continue
+		var q := _projeter(vers, a[0])
+		# le joueur compte même s'il est à cheval sur deux files
+		if absf(q[1]) > (3.2 if a[2] else 2.4):
+			continue
+		var t: Vector2 = _au(vers, q[0])[1]
+		if not _place(float(q[0]) - s, (a[1] as Vector2).dot(t), c, 2.4, 0.0, v, souhait, a[2]):
+			return false
+	return true
+
+
+func _place(ds: float, vo: float, c: Dictionary, demi: float, queue: float, v: float, souhait: float, joueur: bool) -> bool:
+	if ds >= 0.0:
+		# devant : on ne se rabat pas derrière plus lent que soi
+		return ds - demi - queue - float(c.L) * 0.5 > 9.0 + maxf(0.0, souhait - vo) * (6.0 if souhait - vo > 1.5 else 2.0)
+	var ecart := -ds - demi - maxf(float(c.L) * 0.5, float(c.queue))
+	return ecart > (18.0 + maxf(0.0, vo - v) * 7.0 if joueur else 11.0 + maxf(0.0, vo - v) * 5.0)
+
+
+## Doubler un véhicule plus lent, ou se rabattre : `cible` est la vitesse souhaitée.
+func _changer_de_file(c: Dictionary, cible: float) -> void:
+	if c.modele.body == "camion" or _temps - float(c.change) < 4.0 or absf(c.decal) > 0.3 or c.v < 14.0:
+		return
+	var voie: int = c.voie
+	# ni à la sortie d'un giratoire, ni à l'approche du suivant
+	if float(c.s) < 40.0 or _longueur(voie) - float(c.s) < 200.0:
+		return
+	var vers := -1
+	if _file_gauche.has(voie):
+		if _longueur(voie) - float(c.s) > 300.0 and c.obstacle < 25.0 + float(c.v) * 2.6 and c.obstacle > 7.0:
+			vers = _file_gauche[voie]
+	elif _file_droite.has(voie):
+		vers = _file_droite[voie]
+	if vers < 0 or not _file_libre(c, vers, cible):
+		return
+	var ici := Vector2(c.x, c.z)
+	c.s = _en_face(voie, c.s, vers)
+	c.voie = vers
+	c.suite = -1
+	c.engage = false
+	c.change = _temps
+	var q := _au(vers, c.s)
+	c.decal = (ici - (q[0] as Vector2)).dot(Vector2(-q[1].y, q[1].x))
+	depassements += 1 if _file_droite.has(vers) else 0
+
+
+## Pendant un changement de file : le joueur est-il là où l'on va ?
+func _joueur_a_cote(c: Dictionary) -> bool:
+	var t := Vector2(sin(c.ry), cos(c.ry))
+	var d := _joueur - Vector2(c.x, c.z)
+	var lat := d.dot(Vector2(-t.y, t.x))
+	return absf(d.dot(t)) < float(c.L) * 0.5 + 5.0 and absf(lat) < 3.9 and signf(lat) != signf(c.decal)
 
 
 # ═══════════ Portes de la ville ═══════════
@@ -159,6 +300,7 @@ func _brancher_ville(c: Circulation) -> void:
 	var libre := voitures.all(func(v: Dictionary) -> bool: return not v.on)
 	if libre and not c._flotte.is_empty():
 		_modeles.assign(c._flotte)
+		_ajouter_lourds()
 		_caisses()
 
 
@@ -225,8 +367,12 @@ func _au(voie: int, s: float) -> Array:
 
 
 ## Suite tirée au sort (−1 : porte de la ville).
-func _suivante(voie: int) -> int:
+## Un camion reste sur l'autoroute, quitte à faire le tour du giratoire.
+func _suivante(voie: int, lourd: bool = false) -> int:
 	var tous: Array = _voies[voie].suivantes
+	if lourd:
+		tous = tous.filter(func(r: int) -> bool:
+			return not (_voies[r].suivantes as Array).is_empty() and _voies[_voies[r].suivantes[0]].cls == "autoroute")
 	return tous[_rng.randi() % tous.size()] if not tous.is_empty() else -1
 
 
@@ -273,6 +419,8 @@ func _retirer(c: Dictionary) -> void:
 	if c.on:
 		c.on = false
 		_corps[c.i].collision_layer = 0
+		if _corps_remorques.has(c.i):
+			(_corps_remorques[c.i] as CorpsTrafic).collision_layer = 0
 
 
 ## Place une voiture sur une file (tests ; `v` en m/s). Renvoie la voiture, ou {} s'il n'y a plus de place.
@@ -280,13 +428,22 @@ func poser(voie: int, s: float, v: float = -1.0, gab: int = -1) -> Dictionary:
 	for c in voitures:
 		if c.on:
 			continue
-		var g: Dictionary = _modeles[gab if gab >= 0 else _rng.randi() % _modeles.size()]
+		var g: Dictionary = _modeles[gab if gab >= 0 else _rng.randi() % _legers]
 		var q := _au(voie, s)
-		c.merge({"on": true, "voie": voie, "s": s, "modele": g, "gab": _modeles.find(g), "L": g.L, "W": g.W, "allure": _rng.randf_range(0.82, 0.98),
+		c.merge({"on": true, "voie": voie, "s": s, "modele": g, "gab": gab if gab >= 0 else _modeles.find(g), "queue": float(g.get("queue", 0.0)), "change": _temps - 2.0, "L": g.L, "W": g.W, "allure": _rng.randf_range(0.82, 0.98),
 			"couleur": Color(Circulation.COULEURS_VOITURES[_rng.randi() % Circulation.COULEURS_VOITURES.size()]).srgb_to_linear(), "x": q[0].x, "z": q[0].y,
 			"ry": atan2(q[1].x, q[1].y), "cible": 0.0, "roule": 0.0, "bloque": 0.0, "immobile": 0.0, "force": 0.0, "attente": 0.0, "frein": false, "suite": -1, "engage": false, "obstacle": INF, "decal": 0.0}, true)
-		c.v = v if v >= 0.0 else float(_voies[voie].limite) / 3.6 * c.allure * 0.9
+		# déjà en train de ralentir si elle apparaît près d'un giratoire ou d'un carrefour
+		c.v = v if v >= 0.0 else minf(float(_voies[voie].limite) / 3.6 * c.allure * 0.9, sqrt(25.0 + 2.0 * FREIN * maxf(0.0, _longueur(voie) - s - 12.0)))
+		if g.body == "camion":
+			c.allure = 1.0
+			c.v = minf(c.v, PoidsLourds.VMAX)
+			c.couleur = Color(["e8e8e4", "e8e8e4", "c9ccd0", "2a4a8a", "b03030", "2f6a45"][_rng.randi() % 6]).srgb_to_linear()
 		c.cible = c.v
+		if c.queue > 0.0:
+			var att := (q[0] as Vector2) - (q[1] as Vector2) * PoidsLourds.ATTELAGE
+			c.essieu = att - (q[1] as Vector2) * PoidsLourds.EMPATTEMENT
+			_poser_remorque(c)
 		var corps := _corps[c.i]
 		(corps.get_child(0) as CollisionShape3D).position = Vector3(0, float(g.H) * 0.5, 0)
 		((corps.get_child(0) as CollisionShape3D).shape as BoxShape3D).size = Vector3(g.W, g.H, g.L)
@@ -329,7 +486,17 @@ func _peupler(cam: Vector2, vers: Vector2) -> void:
 			continue
 		var libre := p.distance_to(_joueur) > 60.0
 		for c in voitures:
-			libre = libre and not (c.on and Vector2(c.x, c.z).distance_to(p) < 28.0)
+			libre = libre and not (c.on and Vector2(c.x, c.z).distance_to(p) < (50.0 if _voies[q[0]].cls == "autoroute" else 28.0))
+		if libre and _voies[q[0]].cls == "autoroute" and _rng.randf() < PART_LOURDS:
+			# camion : file de droite, et de la place pour la remorque
+			var file: int = _file_droite.get(q[0], q[0])
+			var place := _longueur(file) - float(q[1]) > 60.0 and float(q[1]) > 40.0
+			for c in voitures:
+				place = place and not (c.on and Vector2(c.x, c.z).distance_to(p) < 45.0)
+			if place:
+				poser(file, _en_face(q[0], q[1], file) if file != q[0] else float(q[1]), -1.0, _legers + _rng.randi() % (_modeles.size() - _legers))
+				n += 1
+			continue
 		if libre:
 			poser(q[0], q[1])
 			n += 1
@@ -385,6 +552,8 @@ func _publier() -> void:
 			var o: Dictionary = _publies[c.i]
 			o.merge({"x": c.x, "z": c.z, "ry": c.ry, "L": c.L, "W": c.W, "v": c.v}, true)
 			circulation.supplement_regions.append(o)
+			if c.queue > 0.0:
+				circulation.supplement_regions.append({"x": c.rx, "z": c.rz, "ry": c.rry, "L": PoidsLourds.L_REMORQUE, "W": c.W, "v": c.v})
 
 
 func _exit_tree() -> void:
@@ -398,11 +567,15 @@ func _reflechir(c: Dictionary) -> void:
 	var v: float = c.v
 	var voie: int = c.voie
 	var cible := float(_voies[voie].limite) / 3.6 * float(c.allure)
+	var lourd: bool = c.modele.body == "camion"
+	if lourd:
+		cible = minf(cible, PoidsLourds.VMAX)
+	var souhait := cible
 	var reste := _longueur(voie) - float(c.s)
 	var portee := v * v / (2.0 * FREIN) + 14.0
 	if _voies[voie].genre == "rue":
 		if c.suite < 0 and reste < 160.0:
-			c.suite = _suivante(voie)
+			c.suite = _suivante(voie, lourd)
 		if _portes.has(voie) and not _portes[voie].sortie:
 			cible = minf(cible, sqrt(12.0 * 12.0 + 2.0 * FREIN * 0.7 * maxf(0.0, reste)))   # 45 km/h à l'entrée de la ville
 		if c.suite >= 0 and reste < portee + 20.0:
@@ -415,11 +588,12 @@ func _reflechir(c: Dictionary) -> void:
 			cible = minf(cible, sqrt(vr * vr + 2.0 * FREIN * maxf(0.0, reste - 2.0)))
 			if reste < portee and _longueur(c.suite) >= 2.0 and _engage(c):
 				# au giratoire, la file se termine 3 m dans l'anneau : on s'arrête l'avant dehors
-				var recul := 7.0 if _voies[c.suite].cls == "bretelle" else 2.5
+				var recul := _recul(c)
 				cible = minf(cible, sqrt(2.0 * FREIN * maxf(0.0, reste - recul)))
 	# distance libre le long de la trajectoire (pas croissant avec la distance)
 	var libre := _distance_libre(c, minf(portee + 10.0, 200.0))
 	c.obstacle = libre
+	_changer_de_file(c, souhait)
 	if libre < INF:
 		cible = minf(cible, sqrt(2.0 * FREIN * maxf(0.0, libre - 2.0)))
 	if c.attente > 0.0:
@@ -427,18 +601,24 @@ func _reflechir(c: Dictionary) -> void:
 	c.cible = cible
 
 
+## Où s'arrête le centre du véhicule, avant le bout de sa file : l'avant ne dépasse pas la ligne (un camion est plus long).
+func _recul(c: Dictionary) -> float:
+	return (7.0 if _voies[c.suite].cls == "bretelle" else 2.5) + maxf(0.0, float(c.L) * 0.5 - 2.4)
+
+
 ## Faut-il attendre avant le raccord que l'on va prendre ? Au carrefour : une voiture a réservé un raccord qui coupe le
 ## nôtre (le premier qui réserve passe). Au giratoire : une voiture de l'anneau arrive sur notre entrée.
 func _engage(c: Dictionary) -> bool:
 	var mien: int = c.suite
-	var reste := _longueur(c.voie) - float(c.s) - (7.0 if _voies[mien].cls == "bretelle" else 2.5)
+	var reste := _longueur(c.voie) - float(c.s) - _recul(c)
 	# une réservation reste révocable tant qu'on est arrêté ou qu'on peut encore s'arrêter
 	if c.engage and c.v > 0.3 and reste < float(c.v) * float(c.v) / 9.0 + 0.5:
 		return false
 	c.engage = false
 	# temps qu'il nous faut pour être sur l'anneau (on y entre à 5,5 m/s) : celle qui y roule ne doit pas nous rejoindre d'ici là
-	var d := maxf(reste, 0.0) + 8.0
-	var vf := 5.5 if c.v > 5.5 else minf(5.5, sqrt(float(c.v) * float(c.v) + 2.0 * ACCEL * d))
+	var accel := _acceleration(c)
+	var d := maxf(reste, 0.0) + _recul(c) + 3.0
+	var vf := 5.5 if c.v > 5.5 else minf(5.5, sqrt(float(c.v) * float(c.v) + 2.0 * accel * d))
 	var arrivee := 2.0 * d / maxf(0.5, float(c.v) + vf)
 	for o in voitures:
 		if not o.on or o.i == c.i:
@@ -461,7 +641,7 @@ func _engage(c: Dictionary) -> bool:
 			if passage < 0.0:
 				continue
 			var chemin := passage - (float(o.s) if dedans else float(o.s) - _longueur(o.voie))
-			if chemin > -6.5 and chemin < (9.0 if force else maxf(float(o.v), 7.5) * arrivee + 9.0):
+			if chemin > -6.5 - float(o.queue) and chemin < (9.0 if force else maxf(float(o.v), 7.5) * arrivee + 12.0):
 				return true
 	# on ne réserve qu'au moment où l'on ne pourrait plus s'arrêter : avant, on continue de surveiller
 	c.engage = reste < float(c.v) * float(c.v) / 6.5 + 0.1 * float(c.v) + 0.8
@@ -515,6 +695,12 @@ func _distance_libre(c: Dictionary, portee: float) -> float:
 			var f := Vector2(sin(o.ry), cos(o.ry)) * float(o.L) * 0.26
 			genes.append([Vector2(o.x, o.z) + f, rayon])
 			genes.append([Vector2(o.x, o.z) - f, rayon])
+			if o.L > 8.0:
+				genes.append([Vector2(o.x, o.z), rayon])
+		if o.on and o.i != c.i and o.queue > 0.0 and ici.distance_to(Vector2(o.rx, o.rz)) < portee + 9.0:
+			var t := Vector2(sin(o.rry), cos(o.rry))
+			for k: float in [-5.0, -2.5, 0.0, 2.5, 5.0]:
+				genes.append([Vector2(o.rx, o.rz) + t * k, 1.15])
 	if ici.distance_to(_joueur) < portee + 6.0:
 		if jeu.mode == "volant" and jeu.voiture_conduite:
 			var ry: float = jeu.voiture_conduite.physique.ry
@@ -578,6 +764,10 @@ func _devant(c: Dictionary, d: float) -> Array:
 	return _au(_voies[r].suivantes[0], minf(s - l, _longueur(_voies[r].suivantes[0])))
 
 
+func _acceleration(c: Dictionary) -> float:
+	return 1.1 if c.modele.body == "camion" else ACCEL
+
+
 func _avancer(c: Dictionary, dt: float) -> void:
 	c.attente = maxf(0.0, c.attente - dt)
 	c.force = maxf(0.0, c.force - dt)
@@ -588,7 +778,7 @@ func _avancer(c: Dictionary, dt: float) -> void:
 	var decel := FREIN * 1.25
 	if c.obstacle < INF:
 		decel = clampf(1.3 * v * v / (2.0 * maxf(0.3, float(c.obstacle) - 1.5)), decel, 8.5)
-	v = maxf(0.0, v + clampf(ecart, -decel * dt, ACCEL * dt))
+	v = maxf(0.0, v + clampf(ecart, -decel * dt, _acceleration(c) * dt))
 	if c.cible < 0.15 and v < 0.4:
 		v = 0.0
 	c.v = v
@@ -615,7 +805,7 @@ func _avancer(c: Dictionary, dt: float) -> void:
 	while c.s > _longueur(c.voie):
 		var suite: int = c.suite if _voies[c.voie].genre == "rue" else (_voies[c.voie].suivantes as Array)[0]
 		if _voies[c.voie].genre == "rue" and suite < 0:
-			suite = _suivante(c.voie)
+			suite = _suivante(c.voie, c.modele.body == "camion")
 		if suite < 0:
 			if not _portes.has(c.voie) or _entrer_en_ville(c):
 				_retirer(c)
@@ -628,11 +818,40 @@ func _avancer(c: Dictionary, dt: float) -> void:
 		c.suite = -1
 		c.engage = false
 	# la rue est plus large que la nationale : la voiture sortie de la ville se rabat sur sa file
-	c.decal = move_toward(c.decal, 0.0, 0.05 * v * dt)
+	var braque := 0.0
+	if absf(c.decal) > 0.02 and not (absf(c.decal) > 0.6 and _joueur_a_cote(c)):
+		braque = minf(CADENCE_FILE, absf(c.decal) * 0.1) * signf(c.decal)
+		c.decal = move_toward(c.decal, 0.0, maxf(absf(braque), 0.004) * v * dt)
 	var q := _placer(c)
-	c.ry = lerp_angle(c.ry, atan2(q[1].x, q[1].y), minf(1.0, dt * (2.0 + v * 0.7)))
+	c.ry = lerp_angle(c.ry, atan2(q[1].x, q[1].y) + braque, minf(1.0, dt * (2.0 + v * 0.7)))
 	if v > 0.0:
 		_corps[c.i].global_transform = Transform3D(Basis(Vector3.UP, c.ry), Vector3(c.x, 0, c.z))
+		if c.queue > 0.0:
+			_poser_remorque(c)
+
+
+## La remorque suit l'attelage : ses essieux ne glissent pas de côté.
+func _poser_remorque(c: Dictionary) -> void:
+	var att := Vector2(c.x, c.z) - Vector2(sin(c.ry), cos(c.ry)) * PoidsLourds.ATTELAGE
+	var t := (att - (c.essieu as Vector2)).normalized()
+	c.essieu = att - t * PoidsLourds.EMPATTEMENT
+	var centre := att - t * (PoidsLourds.L_REMORQUE * 0.5 - PoidsLourds.AVANCEE)
+	c.rx = centre.x
+	c.rz = centre.y
+	c.rry = atan2(t.x, t.y)
+	if not _corps_remorques.has(c.i):
+		var r := CorpsTrafic.new()
+		r.name = "Remorque%d" % c.i
+		r.trafic = self
+		r.indice = c.i
+		r.remorque = true
+		add_child(r)
+		(r.get_child(0) as CollisionShape3D).position = Vector3(0, 2.0, 0)
+		((r.get_child(0) as CollisionShape3D).shape as BoxShape3D).size = Vector3(2.5, 4.0, PoidsLourds.L_REMORQUE)
+		_corps_remorques[c.i] = r
+	var corps: CorpsTrafic = _corps_remorques[c.i]
+	corps.collision_layer = Outils3D.COUCHE_VOITURES
+	corps.global_transform = Transform3D(Basis(Vector3.UP, c.rry), Vector3(c.rx, 0, c.rz))
 
 
 ## Position d'après l'abscisse (et l'écart à la file) ; renvoie [point, tangente] de la file.
@@ -648,6 +867,7 @@ func _dessiner() -> void:
 	n.resize(_mm.size())
 	n.fill(0)
 	var r := 0
+	var nr := 0
 	for c in voitures:
 		if not c.on:
 			continue
@@ -664,6 +884,18 @@ func _dessiner() -> void:
 				_roues.set_instance_transform(r, Transform3D(b * Basis(Vector3.RIGHT, fmod(c.roule, TAU)) * Basis().scaled(Vector3(rr * 0.7, rr, rr)),
 					o + b * Vector3(sx * (float(c.W) * 0.5 - 0.13), rr, sz * float(c.modele.WB) * 0.5)))
 				r += 1
+		if c.queue > 0.0:
+			var br := Basis(Vector3.UP, c.rry)
+			_mm_remorques.set_instance_transform(nr, Transform3D(br, Vector3(c.rx, 0.035, c.rz)))
+			_mm_remorques.set_instance_custom_data(nr, Color(0.72, 0.72, 0.7, 1.0 if c.frein else 0.0))
+			nr += 1
+			var recul := PoidsLourds.L_REMORQUE * 0.5 - PoidsLourds.AVANCEE - PoidsLourds.EMPATTEMENT
+			for sx: float in [-1.0, 1.0]:
+				for sz: float in [recul - 0.65, recul + 0.65]:
+					_roues.set_instance_transform(r, Transform3D(br * Basis(Vector3.RIGHT, fmod(c.roule, TAU)) * Basis().scaled(Vector3(rr * 0.7, rr, rr)),
+						Vector3(c.rx, 0.035, c.rz) + br * Vector3(sx * 1.1, rr, sz)))
+					r += 1
+	_mm_remorques.visible_instance_count = nr
 	for g in _mm.size():
 		_mm[g].visible_instance_count = n[g]
 	_roues.visible_instance_count = r
@@ -671,17 +903,18 @@ func _dessiner() -> void:
 
 # ═══════════ Chocs avec le joueur ═══════════
 
-func choc_joueur(i: int, p: PhysiqueVoiture, n: Vector3, contact: Vector3, centre: Vector3) -> float:
+func choc_joueur(i: int, p: PhysiqueVoiture, n: Vector3, contact: Vector3, centre: Vector3, remorque: bool = false) -> float:
 	var c := voitures[i]
 	if not c.on:
 		return 0.0
+	var pos := Vector2(c.rx, c.rz) if remorque else Vector2(c.x, c.z)
 	var autre := PhysiqueVoiture.new()
 	autre.m = float(c.modele.masse)
 	autre.Iz = autre.m * (float(c.L) * float(c.L) + float(c.W) * float(c.W)) / 12.0 * 1.15
-	autre.ry = c.ry
+	autre.ry = c.rry if remorque else c.ry
 	autre.u = c.v
 	var allure := p.u
-	var vitesse := PhysiqueVoiture.choc_deux_voitures(p, autre, n.x, n.z, Vector2(contact.x - centre.x, contact.z - centre.z), Vector2(contact.x - float(c.x), contact.z - float(c.z)))
+	var vitesse := PhysiqueVoiture.choc_deux_voitures(p, autre, n.x, n.z, Vector2(contact.x - centre.x, contact.z - centre.z), Vector2(contact.x, contact.z) - pos)
 	# repoussée le long de sa file (≈ 0,12 s de variation de vitesse), puis arrêtée un moment
 	c.s = clampf(float(c.s) + clampf((autre.u - float(c.v)) * 0.12, -1.0, 1.0), 0.0, _longueur(c.voie))
 	c.attente = maxf(c.attente, 2.5)

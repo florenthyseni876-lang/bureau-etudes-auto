@@ -100,7 +100,7 @@ void fragment() {
 	float pres_etabli = 1.0 - smoothstep(0.5, 2.5, length(p - etabli));
 	float densite = (0.03 + 0.5 * max(pres, pres_etabli * 0.8)) * salete;
 	float huile = taches(p, 0.9, densite) * (0.55 + 0.45 * fbm(p * 3.0));
-	couleur = mix(couleur, vec3(0.16, 0.14, 0.12), huile * 0.75);
+	couleur = mix(couleur, vec3(0.03, 0.027, 0.024), huile * 0.8);
 	rugosite = mix(rugosite, 0.18, huile);
 	// traces de pneus sombres dans l'axe des ponts, rayures fines
 	couleur *= 1.0 - 0.16 * salete * roue * (0.4 + 0.6 * fbm(p * vec2(1.0, 0.2)));
@@ -109,11 +109,11 @@ void fragment() {
 	if (cadre_n > 0.5) {
 		float usure = fbm(p * 9.0);
 		if (usure < 0.8 + 0.2 * (1.0 - salete)) {
-			couleur = cadre_n > 1.5 ? vec3(0.06, 0.06, 0.06) : mix(vec3(0.9, 0.7, 0.08), vec3(0.75, 0.58, 0.1), g);
+			couleur = cadre_n > 1.5 ? vec3(0.015) : mix(vec3(0.75, 0.5, 0.02), vec3(0.6, 0.4, 0.03), g);
 			rugosite = 0.5;
 		}
 	}
 	ALBEDO = couleur;
 	ROUGHNESS = rugosite;
-	SPECULAR = 0.45;
+	SPECULAR = 0.3;
 }
