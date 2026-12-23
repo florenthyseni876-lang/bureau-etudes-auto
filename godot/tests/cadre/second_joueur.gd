@@ -248,6 +248,23 @@ func argent(x: float) -> bool:
 	return true
 
 
+## Garage à deux : ce que voit et fait l'invité.
+func associe(f: String, garage := "", x := 0.0, pour := "", prop := 0) -> Variant:
+	var c := _s().associes
+	match f:
+		"proposer": return c.proposer(garage, x)
+		"repondre": return c.repondre(garage, x)
+		"demander": c.demander(garage, "sal" if pour != "" else "div", x, pour)
+		"acc", "ref": c.demander(garage, f, 0.0, "", prop)
+	return {"societes": c.societes, "offre": c._offre, "engages": _s().paies.engages, "argent": Partie.argent, "panneau": Interface.panneau_actif() != null,
+		"disque": Sauvegarde.lire_fichier(Sauvegarde.fichier)}
+
+
+func fermer_fenetres() -> bool:
+	Interface.fermer_tout()
+	return true
+
+
 func ecrire_mot(texte: String) -> bool:
 	return _s().dire(texte)
 

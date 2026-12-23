@@ -385,6 +385,9 @@ func _faire(f: String, cible: String, arg: String) -> String:
 			return r
 		# la dette est notée avant l'enregistrement de la partie (Atelier.rendre), envoyée après : voir PaiesADeux
 		a.payer_ami = func(j: Dictionary, em: Dictionary) -> float:
+			var soc: Variant = (jeu.get_meta("carriere") as Carriere).c.soc.get(o.zone)
+			if em.get("net", false) and soc is Dictionary and Associes.a_deux(soc) and soc.associe.pid == session.joueur_ami:
+				return 0.0                      # chez lui aussi : la facture entre au compte commun, il touche salaire et dividendes
 			var x := PaiesADeux.part(j, em)
 			session.paies.devoir(session.joueur_ami, x, "Voiture rendue : %s" % j.voiture)
 			return x
@@ -676,6 +679,9 @@ func _detour(i: Interactif, phase: String) -> bool:
 					Interface.notifier(r, "attention")
 				return true
 		Interface.notifier("Il faut la voiture d'un client sur ce pont.", "attention")
+		return true
+	if i.nom.begins_with("monde:porte:") and Immobilier.bien(i.nom.get_slice(":", 2)).get("kind", "") == "garage":
+		PanneauxReseau.garage(session, i.nom.get_slice(":", 2))
 		return true
 	if i.nom == "monde:porte:appart":
 		session.sommeil.vouloir()

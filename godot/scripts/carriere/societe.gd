@@ -1,6 +1,6 @@
 class_name Societe
 extends RefCounted
-## Société d'un garage possédé (portage de js/57-meca-societe.js, MWS, en solo ; la partie à deux viendra avec le lot 15) :
+## Société d'un garage possédé (portage de js/57-meca-societe.js, MWS, en solo ; garage acheté à deux : Associes) :
 ## un compte bancaire du garage, séparé de votre argent. Il reçoit les factures des clients et paie les pièces, le loyer,
 ## le prêt du garage et les salaires. Pour toucher de l'argent personnel : un SALAIRE mensuel (le compte paie le brut +
 ## 45 % de charges patronales, vous recevez le brut − 22 %) ou des DIVIDENDES sur le bénéfice de l'exercice, après
@@ -53,9 +53,12 @@ static func distribuable(s: Dictionary) -> Dictionary:
 	return {"benefice": b, "is": i, "deja": float(s.ex.div), "dist": d, "payable": maxf(0.0, minf(d, floor(float(s.compte) * 100.0) / 100.0))}
 
 
-## Fixe le salaire brut mensuel du patron (js/57 applySal).
-static func fixer_salaire(s: Dictionary, brut: float) -> void:
-	s.sal = maxf(0.0, ReglesAtelier.rond(brut))
+## Fixe le salaire brut mensuel du patron, ou de son associé (`pour` = "g") (js/57 applySal).
+static func fixer_salaire(s: Dictionary, brut: float, pour := "h") -> void:
+	if pour == "g":
+		s.associe.sal = maxf(0.0, ReglesAtelier.rond(brut))
+	else:
+		s.sal = maxf(0.0, ReglesAtelier.rond(brut))
 
 
 ## Verse des dividendes (js/57 applyDiv) ; renvoie "" ou la raison du refus. Le net arrive dans votre argent.
@@ -70,9 +73,13 @@ static func dividendes(s: Dictionary, montant: float) -> String:
 		return "Le compte du garage ne contient que %s." % Partie.euros(float(s.compte))
 	op(s, -m, "Dividendes versés (brut)", "div")
 	s.ex.div = r2(float(s.ex.div) + m)
-	var pfu := r2(m * TAX.pfu)
-	s.ex.pfu = r2(float(s.ex.pfu) + pfu)
-	Partie.gagner(r2(m - pfu))
+	var parts := Associes.partage(s, m)
+	var pfu := r2(parts[0] * TAX.pfu)
+	var pfu_associe := r2(parts[1] * TAX.pfu)
+	s.ex.pfu = r2(float(s.ex.pfu) + pfu + pfu_associe)
+	Partie.gagner(r2(parts[0] - pfu))
+	if Associes.a_deux(s):
+		Associes.verser(s, r2(parts[1] - pfu_associe), "Dividendes de %s (brut %s)" % [s.nom, Partie.euros(parts[1])])
 	return ""
 
 
@@ -86,18 +93,21 @@ static func jour_suivant(s: Dictionary, d: int) -> void:
 			(s.prets as Array).erase(l)
 	while d >= int(s.next):
 		var brut := float(s.sal)
-		if brut > 0.0:
-			var cout := r2(brut * (1.0 + TAX.chPat))
+		var brut_associe := float(s.associe.sal) if Associes.a_deux(s) else 0.0
+		if brut + brut_associe > 0.0:
+			var cout := r2(brut * (1.0 + TAX.chPat) + brut_associe * (1.0 + TAX.chPat))
 			if float(s.compte) < cout:
 				if not s.get("warnSal", false):
 					s.warnSal = true
 					Interface.notifier("%s : solde insuffisant pour votre salaire (%s). Il sera versé dès que le compte le permet." % [s.nom, Partie.euros(cout)], "alerte")
 				break
 			s.warnSal = false
-			var pat := r2(brut * TAX.chPat)
-			op(s, -r2(brut + pat), "Salaire : brut %s + charges patronales %s" % [Partie.euros(brut), Partie.euros(pat)], "ch")
-			s.ex.sal = r2(float(s.ex.sal) + brut)
-			Partie.gagner(r2(brut * (1.0 - TAX.chSal)))
+			if brut > 0.0:
+				_payer(s, brut, "Salaire")
+				Partie.gagner(r2(brut * (1.0 - TAX.chSal)))
+			if brut_associe > 0.0:
+				_payer(s, brut_associe, "Salaire de %s" % s.associe.nom)
+				Associes.verser(s, r2(brut_associe * (1.0 - TAX.chSal)), "Salaire de %s (brut %s)" % [s.nom, Partie.euros(brut_associe)])
 		s.next = int(s.next) + int(TAX.mois)
 	if d - int(s.ex.debut) >= int(TAX.exo):
 		var b := r2(float(s.ex.ca) - float(s.ex.ch))
@@ -111,6 +121,12 @@ static func jour_suivant(s: Dictionary, d: int) -> void:
 		Interface.notifier("Exercice clos : bénéfice %s, impôt sur les sociétés %s." % [Partie.euros(b), Partie.euros(i)], "info")
 
 
+static func _payer(s: Dictionary, brut: float, motif: String) -> void:
+	var pat := r2(brut * TAX.chPat)
+	op(s, -r2(brut + pat), "%s : brut %s + charges patronales %s" % [motif, Partie.euros(brut), Partie.euros(pat)], "ch")
+	s.ex.sal = r2(float(s.ex.sal) + brut)
+
+
 ## Vente du garage (js/57 dissoudre) : produit versé, prêt soldé, le reste du compte vous revient (capital, non taxé).
 static func dissoudre(s: Dictionary, produit: float) -> float:
 	if produit > 0.0:
@@ -118,6 +134,9 @@ static func dissoudre(s: Dictionary, produit: float) -> float:
 	for l: Dictionary in s.prets:
 		op(s, -minf(float(l.rest), maxf(0.0, float(s.compte))), "Prêt soldé à la revente", "cap")
 	var reste := maxf(0.0, float(s.compte))
-	if reste > 0.0:
-		Partie.gagner(reste)
-	return reste
+	var parts := Associes.partage(s, r2(reste))
+	if parts[0] > 0.0:
+		Partie.gagner(parts[0])
+	if Associes.a_deux(s):
+		Associes.verser(s, parts[1], "Part de la revente du garage (%s %%)" % str(s.associe.pct).replace(".", ","))
+	return parts[0]
