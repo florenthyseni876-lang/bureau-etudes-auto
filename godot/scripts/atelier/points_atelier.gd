@@ -15,7 +15,7 @@ static func points_du_garage(a: Atelier, g: GarageAtelier, avec_comptoir: bool =
 		return {}
 	var a_rendre := func() -> Dictionary:
 		for o: Dictionary in a.ordres_de(z):
-			if o.get("etat", "") == "travail" and a.pret_a_rendre(o) == "":
+			if o.get("etat", "") == "travail" and Diagnostic.trouvee(o) and a.pret_a_rendre(o) == "":
 				return o
 		return {}
 	# ── comptoir : accueillir, rendre, voir les ordres et la file d'attente ──

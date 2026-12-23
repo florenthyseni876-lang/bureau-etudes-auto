@@ -19,6 +19,7 @@ func _nouveau_jeu() -> void:
 func tests() -> Array:
 	return [
 		["Chaque symptôme a une cause trouvable (indices, valise, inspection = web)", _test_symptomes],
+		["Fiche de diagnostic : symptôme, indices, moyens de chercher ; « Rendre » seulement après la cause", _test_fiche],
 		["Scénarios types : note, facture, paie identiques au web", _test_scenarios],
 		["Essai sur route conduit : indices, kilomètres, expérience", _test_essai],
 		["Pannes des clients : niveau, carburant, boîte de vitesses", _test_choix],
@@ -81,6 +82,78 @@ func _test_symptomes() -> Array:
 	return [ok, "%d symptômes : indices par situation, codes de la valise et texte d'inspection comparés au web, écarts : %d%s ; cause trouvable par l'inspection %d, la valise %d, l'essai %d ; sans moyen : %s" % [
 		n, ecarts.size(), " — " + "; ".join(ecarts.slice(0, 3)) if not ecarts.is_empty() else "", par_moyen.inspection, par_moyen.valise, par_moyen.essai,
 		"aucun" if sans_moyen.is_empty() else ", ".join(sans_moyen)]]
+
+
+## La fiche de chaque symptôme : tant que la cause est inconnue, ni « Rendre la voiture » ni la pièce coupable montrée du doigt ; une fois
+## inspectée, les étapes de sa réparation, dégâts en chaîne compris (js/61).
+func _test_fiche() -> Array:
+	var a := jeu.atelier
+	a.gestes_detailles = false
+	var ecarts: Array[String] = []
+	for r: Dictionary in _ref("essais"):
+		var o := _ordre(str(r.symp), str(r.mdl))
+		o.merge({"marque": "Marque", "modele": "Modèle", "nom": "", "client": "M. Test", "st": {"capot": 0, "av": 0, "ar": 0}})
+		var t := "\n".join(FichePanne.recherche(a, o))
+		var c := str(o.symp.c)
+		if "Rendre" in t or FichePanne._nom(o, c).to_lower() in t.to_lower().replace(str(o.symp.txt).to_lower(), "") or not str(o.symp.txt) in t or Diagnostic.trouvee(o) or not Diagnostic.a_remplacer(o).is_empty():
+			ecarts.append("%s : fiche de recherche" % r.symp)
+		if not Diagnostic.suspects(o).has(c) or not "Inspecter" in t:
+			ecarts.append("%s : la cause n'est pas parmi les endroits à inspecter" % r.symp)
+		o.insp[c] = 1
+		var chaine: Array = Diagnostic.symptome_de(o).get("ch", []).filter(func(id: String) -> bool: return not o.parts[id].has("na"))
+		if Diagnostic.a_remplacer(o) != [c]:
+			ecarts.append("%s : à changer %s" % [r.symp, Diagnostic.a_remplacer(o)])
+		for id: String in chaine:
+			o.insp[id] = 1
+		if Diagnostic.a_remplacer(o) != [c] + chaine:
+			ecarts.append("%s : dégâts en chaîne %s" % [r.symp, Diagnostic.a_remplacer(o)])
+	# en jeu : du premier indice à la voiture rendue
+	a.stats.rendues = 5
+	a.xp["electricite"] = 260.0
+	a.inventaire.outils["valise"] = 1
+	var o := a.faire_venir_client(true, {"symp": "voyant", "mdl": "clio4", "rend": false})
+	a.accepter(o)
+	var v := a.voiture_de(o)
+	jeu.pieton.placer(v.global_position + v.global_transform.basis.x * 2.0, 0.0)
+	await _images(2)
+	var f0 := PanneauxAtelier._fiche_ordres(a)
+	var comptoir: String = a.jeu.interactions.liste.filter(func(i: Interactif) -> bool: return i.nom == "atelier:garage1:comptoir")[0].texte()
+	o.st.capot = 1
+	a.lire_valise(o)
+	a.inspecter(o, "batterie")
+	var f1 := PanneauxAtelier._fiche_ordres(a)
+	PanneauxAtelier.point(a, o, "capot")
+	var bouton: bool = _bouton_de("Alternateur", "Inspecter")
+	Interface.fermer_tout()
+	var f2 := PanneauxAtelier._fiche_ordres(a)
+	var etagere: bool = "alternateur" in a.besoins("garage1")[0] + a.besoins("garage1")[1]
+	a.inventaire.ajouter({"k": "neuve", "id": "alternateur", "src": "achat", "paye": 0.0})
+	a.demonter(o, "alternateur")
+	a.monter(o, "alternateur")
+	o.st.capot = 0
+	var f3 := PanneauxAtelier._fiche_ordres(a)
+	if "Rendre" in f0 or "Rendre" in f1 or comptoir.begins_with("Rendre") or not "Rien de relevé" in f0:
+		ecarts.append("en jeu, au départ : %s | comptoir : %s" % [f0, comptoir])
+	if not "Valise :" in f1 or not "Batterie (" in f1 or not "✓[/color] [color=#9aa0a8]Lire la valise" in f1:
+		ecarts.append("en jeu, indices : " + f1)
+	if not bouton or not etagere or not "en cause : alternateur" in f2 or not "▶ Déposer : Alternateur" in f2 or not "Rendre la voiture" in f2:
+		ecarts.append("en jeu, cause trouvée (bouton %s, étagère %s) : %s" % [bouton, etagere, f2])
+	if not "▶ Rendre la voiture" in f3:
+		ecarts.append("en jeu, réparée : " + f3)
+	return [ecarts.is_empty(), "%d symptômes : aucune fiche ne propose de rendre la voiture ni ne nomme la coupable avant l'inspection ; en jeu : valise, batterie vue, alternateur trouvé, déposé, changé, puis « Rendre la voiture » ; écarts : %s" % [
+		_ref("essais").size(), "aucun" if ecarts.is_empty() else " ; ".join(ecarts.slice(0, 4))]]
+
+
+## Appuie sur le bouton `texte` de la carte dont le titre commence par `titre`.
+func _bouton_de(titre: String, texte: String) -> bool:
+	for c: Node in Interface.panneau_actif().find_children("*", "PanelContainer", true, false):
+		var labels := c.find_children("*", "Label", true, false)
+		if not labels.is_empty() and (labels[0] as Label).text.begins_with(titre):
+			for b: Button in c.find_children("*", "Button", true, false):
+				if b.text == texte:
+					b.pressed.emit()
+					return true
+	return false
 
 
 ## Six scénarios types rendus par l'atelier (bonne réparation, mauvaise pièce, dégâts en chaîne laissés ou réparés,

@@ -647,6 +647,20 @@ func _test_employes_jeu() -> Array:
 	var pub := eq.publier(z, "mecanicien", 2400)
 	var n := eq.arrivees(z, 3)
 	var annonce: bool = pub.ok and _egal(c0 - float(s.compte), 30.0) and n == 3
+	# chaque CV a sa photo : la même personne qu'à l'entretien, de face et cadrée sur le visage
+	PanneauxEmployes.cvs(car, z)
+	var portraits: Array = _panneau().find_children("*", "Portrait", true, false)
+	var photos := portraits.size() == n and n > 0
+	for t in 60:
+		await _images(1)
+		if portraits.all(func(x: Portrait) -> bool: return not x.is_processing()):
+			break
+	for i in portraits.size():
+		var x: Portrait = portraits[i]
+		var q := x._camera.unproject_position(x.personne.yeux())
+		photos = photos and (eq.G(z).cv as Array).any(func(c: Dictionary) -> bool: return c.ap == x.personne.apparence) and not x.is_processing() \
+			and absf(q.x - Portrait.COTE) < 20.0 and q.y > 40.0 and q.y < 110.0 and x.personne.global_basis.z.z > 0.9
+	Interface.fermer_tout()
 	# le meilleur CV est convoqué tout de suite ; il arrive
 	var g := eq.G(z)
 	var cvs: Array = g.cv
@@ -728,9 +742,9 @@ func _test_employes_jeu() -> Array:
 	eq.licencier(z, str(e.id))
 	var licencie: bool = eq.staff(z).is_empty() and _egal(c3 - float(s.compte), sal)
 	Partie.temps_fige = false
-	var ok: bool = annonce and arrive and bureau_ok and embauche and sur_pont and encaisse and forme and panneau_equipe and licencie
-	return [ok, "annonce (30 €) et 3 CV : %s ; candidat arrivé : %s ; entretien depuis le bureau : %s (%d échanges), embauché(e) : %s ; voiture de l'équipe sur le pont : %s, rendue en %d min et encaissée : %s (%s) ; formation 1 200 € : %s ; panneau équipe : %s ; licenciement (indemnité %s) : %s" % [
-		annonce, arrive, bureau_ok, echanges, embauche, sur_pont, minutes, encaisse, detail, forme, panneau_equipe, Partie.euros(sal), licencie]]
+	var ok: bool = photos and annonce and arrive and bureau_ok and embauche and sur_pont and encaisse and forme and panneau_equipe and licencie
+	return [ok, "annonce (30 €) et 3 CV : %s ; portraits cadrés : %s ; candidat arrivé : %s ; entretien depuis le bureau : %s (%d échanges), embauché(e) : %s ; voiture de l'équipe sur le pont : %s, rendue en %d min et encaissée : %s (%s) ; formation 1 200 € : %s ; panneau équipe : %s ; licenciement (indemnité %s) : %s" % [
+		annonce, photos, arrive, bureau_ok, echanges, embauche, sur_pont, minutes, encaisse, detail, forme, panneau_equipe, Partie.euros(sal), licencie]]
 
 
 func _test_concessions_web() -> Array:

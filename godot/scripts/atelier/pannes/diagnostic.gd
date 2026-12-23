@@ -15,6 +15,47 @@ static func symptome_de(o: Dictionary) -> Dictionary:
 	return ReglesAtelier.symptome(str(o.symp.id)) if o.get("symp") is Dictionary else {}
 
 
+## La cause est-elle connue du joueur ? Pièce coupable inspectée, déposée ou changée, ou diagnostic du travail automatique (js/61 diagnosed).
+static func trouvee(o: Dictionary) -> bool:
+	if not o.get("symp") is Dictionary:
+		return true
+	var c := str(o.symp.c)
+	return bool(o.get("autoDiag", false)) or o.insp.has(c) or o.rem.has(c) or o.done.has(c)
+
+
+## Pièce abîmée par la panne d'origine, une fois inspectée (js/46 chainWanted).
+static func en_chaine(o: Dictionary, id: String) -> bool:
+	return o.get("symp") is Dictionary and o.insp.has(id) and (symptome_de(o).get("ch", []) as Array).has(id)
+
+
+## Cette pièce est-elle à changer, d'après ce que le joueur sait : demandée, coupable trouvé, dégât en chaîne vu (js/46 wanted).
+static func a_changer(o: Dictionary, id: String) -> bool:
+	if not o.parts.has(id) or o.parts[id].has("na"):
+		return false
+	if (o.ordre as Array).has(id):
+		return true
+	return o.get("symp") is Dictionary and trouvee(o) and (id == str(o.symp.c) or en_chaine(o, id))
+
+
+## Toutes les pièces à changer, dans l'ordre (js/61 piecesARemplacer).
+static func a_remplacer(o: Dictionary) -> Array:
+	var l: Array = (o.ordre as Array).duplicate()
+	if o.get("symp") is Dictionary:
+		for id: String in [str(o.symp.c)] + (symptome_de(o).get("ch", []) as Array):
+			if not l.has(id):
+				l.append(id)
+	return l.filter(func(id: String) -> bool: return a_changer(o, id))
+
+
+## Pièces que ce symptôme peut mettre en cause, dans l'ordre du catalogue : rien n'y désigne la coupable (js/46 relevant).
+static func suspects(o: Dictionary) -> Array:
+	var y := symptome_de(o)
+	if y.is_empty():
+		return []
+	var l: Array = [str(y.c)] + (y.get("red", []) as Array) + (y.get("ch", []) as Array) + (y.get("ins", {}) as Dictionary).keys()
+	return Catalogues.pieces().map(func(p: Dictionary) -> String: return p.id).filter(func(id: String) -> bool: return l.has(id) and o.parts.has(id) and not o.parts[id].has("na"))
+
+
 ## Libellés des situations de l'essai (js/51 MWP.ESS).
 static func situations() -> Dictionary:
 	return Catalogues.pannes().get("essais", {})
