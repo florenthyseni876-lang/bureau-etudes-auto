@@ -20,7 +20,6 @@ static func ouvrir(ecran: EcranBE, p_res: Dictionary) -> CourseBE:
 	p.e = ecran.e
 	p.res = p_res
 	p.titre = str(p_res.ev.n)
-	p.pause_jeu = true
 	p._construire("%s · %s %d · %d engagés" % [p_res.ev.tn, p_res.ev.date, int(p_res.y), int(p_res.nTot)], 1150.0, 690.0)
 	p._monter()
 	Interface.ouvrir(p)

@@ -33,6 +33,11 @@ func plans() -> Dictionary:
 		"regions_trafic_giratoire": [17.5 * 60, func() -> void: await _trafic(Vector3(-46, 9, 385), Vector3(5, 0, 435))],
 		"regions_trafic_nuit": [21.5 * 60, func() -> void: await _trafic(Vector3(-6, 3.0, 640), Vector3(25, 1.0, 800))],
 		"regions_phares_nuit": [22.5 * 60, _plan_phares],
+		"regions_campagne_a2": [11.0 * 60, func() -> void: await _vue(Vector3(180, 3.0, 437), Vector3(330, 3.0, 432))],
+		"regions_campagne_rn3": [10.0 * 60, func() -> void: await _vue(Vector3(-700, 2.4, -2), Vector3(-800, 3.0, 0))],
+		"regions_campagne_hameau": [17.0 * 60, func() -> void: await _vue(Vector3(-151, 2.4, 655), Vector3(-148, 4.0, 760))],
+		"regions_campagne_haut": [15.0 * 60, func() -> void: await _vue(Vector3(420, 90, 760), Vector3(180, 0, 480))],
+		"regions_campagne_a4": [18.5 * 60, func() -> void: await _vue(Vector3(846, 3.0, -240), Vector3(853, 4.0, -400))],
 		"regions_pins_nuit": [21.5 * 60, func() -> void: await _vue(Vector3(5, 2.2, 1180), Vector3(-5, 2.0, 1300))],
 	}
 

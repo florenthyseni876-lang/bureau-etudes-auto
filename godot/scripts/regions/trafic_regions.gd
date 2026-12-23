@@ -29,6 +29,7 @@ const FREIN := 3.2              ## freinage confortable (m/s²)
 const ACCEL := 2.2
 
 var jeu: Jeu
+var circulation: Circulation     ## échange avec la police : supplement (lu), supplement_regions (rempli)
 var voitures: Array[Dictionary] = []
 var _voies: Array = []          ## VoiesRegions.liste() ; longueurs cumulées dans _cum
 var _cum: Array[PackedFloat32Array] = []
@@ -42,6 +43,7 @@ var _roues: MultiMesh
 var _materiau: ShaderMaterial
 var _klaxon: KlaxonVille
 var _rng := RandomNumberGenerator.new()
+var _publies: Array[Dictionary] = []
 var _impose := -1
 var _image := 0
 var _minuterie := 0.0
@@ -77,6 +79,7 @@ func _ready() -> void:
 	_rendu()
 	for i in MAX:
 		voitures.append({"i": i, "on": false})
+		_publies.append({})
 		var c := CorpsTrafic.new()
 		c.name = "Trafic%d" % i
 		c.trafic = self
@@ -269,6 +272,10 @@ func etape(dt: float) -> void:
 		return
 	_temps += dt
 	_image += 1
+	if circulation == null:
+		for n in jeu.get_children():
+			if n is Circulation:
+				circulation = n
 	var cam := Vector2(camera.global_position.x, camera.global_position.z)
 	var vers3 := -camera.global_basis.z
 	var a_pied := jeu.mode != "volant" or jeu.voiture_conduite == null
@@ -285,6 +292,24 @@ func etape(dt: float) -> void:
 				_reflechir(c, cam)
 			_avancer(c, dt, cam)
 	_dessiner()
+	_publier()
+
+
+## Voitures proches du joueur, pour la police : un dictionnaire stable par voiture.
+func _publier() -> void:
+	if circulation == null:
+		return
+	circulation.supplement_regions.clear()
+	for c in voitures:
+		if c.on and Vector2(c.x, c.z).distance_to(_joueur) < 220.0:
+			var o: Dictionary = _publies[c.i]
+			o.merge({"x": c.x, "z": c.z, "ry": c.ry, "L": c.L, "W": c.W, "v": c.v}, true)
+			circulation.supplement_regions.append(o)
+
+
+func _exit_tree() -> void:
+	if circulation and is_instance_valid(circulation):
+		circulation.supplement_regions = []
 
 
 ## Vitesse permise ici et dans les virages à venir, distance libre devant.
@@ -409,6 +434,13 @@ func _distance_libre(c: Dictionary, portee: float) -> float:
 		var p := Vector2(v.global_position.x, v.global_position.z)
 		if v != jeu.voiture_conduite and ici.distance_to(p) < portee + 6.0:
 			genes.append([p, 1.6])
+	# police (patrouilles, poursuites, barrages) : Circulation.supplement
+	if circulation:
+		for o: Dictionary in circulation.supplement:
+			if ici.distance_to(Vector2(o.x, o.z)) < portee + 6.0:
+				var f := Vector2(sin(o.ry), cos(o.ry)) * float(o.L) * 0.26
+				genes.append([Vector2(o.x, o.z) + f, 1.05])
+				genes.append([Vector2(o.x, o.z) - f, 1.05])
 	if genes.is_empty():
 		return INF
 	var d := float(c.L) * 0.5 + 0.5

@@ -173,10 +173,12 @@ static func fusionner_par_tranches(racine: Node3D, garder: Array = []) -> void:
 	_preparer_ids()
 	for n in racine.find_children("*", "MeshInstance3D", true, false):
 		_fusion_ajouter(n, inverse, garder, groupes, a_supprimer)
-		await Regions.instance.tranche()
+		if not await Regions.instance.tranche():
+			return
 	for cle: String in groupes:
 		_fusion_poser(racine, groupes[cle])
-		await Regions.instance.tranche()
+		if not await Regions.instance.tranche():
+			return
 	_fusion_nettoyer(a_supprimer)
 
 

@@ -19,7 +19,7 @@ const LARGEUR_MAX := 980.0
 const HAUTEUR_MAX := 640.0
 
 var titre := ""
-var pause_jeu := false          ## vrai : le jeu est en pause tant que le panneau est ouvert
+var pause_jeu := false          ## vrai : le jeu est en pause tant que le panneau est ouvert (Interface s'en charge)
 var arrete_horloge := false     ## vrai : l'heure de la partie s'arrête tant que le panneau est ouvert (moteur non suspendu)
 var fermeture_echap := true     ## Échap / B ferment le panneau
 var touche_fermeture := ""      ## action qui ferme aussi le panneau (ex. « carnet » : la touche qui l'a ouvert)
@@ -30,7 +30,6 @@ var _pied: HBoxContainer
 var _lbl_titre: Label
 var _lbl_sous_titre: Label
 var _boutons: Array[Button] = []
-var _pause_avant := false
 
 
 static func creer(p_titre: String, sous_titre: String = "", largeur: float = LARGEUR_MAX, hauteur: float = HAUTEUR_MAX) -> Panneau:
@@ -308,8 +307,6 @@ func _exit_tree() -> void:
 
 
 func fermer() -> void:
-	if pause_jeu:
-		get_tree().paused = _pause_avant
 	ferme.emit()
 	Interface.fermer(self)
 
@@ -320,9 +317,6 @@ func fermer() -> void:
 func _a_l_ouverture() -> void:
 	if arrete_horloge:
 		Partie.arreter_horloge(self)
-	if pause_jeu:
-		_pause_avant = get_tree().paused
-		get_tree().paused = true
 	_dimensionner.call_deferred()
 	_focus_premier.call_deferred()
 

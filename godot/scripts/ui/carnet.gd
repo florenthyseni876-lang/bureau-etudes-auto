@@ -65,7 +65,7 @@ static func _atelier(p: Panneau, jeu: Jeu) -> void:
 static func _voitures(p: Panneau) -> void:
 	var o := p.onglet("Voitures")
 	var liste := Catalogues.voitures()
-	p.texte(o, "[b]%d modèles[/b] (catalogue de la version web, js/44)." % liste.size())
+	p.texte(o, "[b]%d modèles[/b]" % liste.size())
 	for v: Dictionary in liste:
 		var e: Dictionary = v.get("eng", {})
 		p.carte(o, "%s %s" % [v.get("mk", ""), v.get("nom_complet", v.get("mo", ""))],
@@ -80,7 +80,7 @@ static func _voitures(p: Panneau) -> void:
 static func _pieces(p: Panneau) -> void:
 	var o := p.onglet("Pièces")
 	var liste := Catalogues.pieces()
-	p.texte(o, "[b]%d pièces[/b] (js/41, js/51, js/51b). Prix de base, avant adaptation au modèle." % liste.size())
+	p.texte(o, "[b]%d pièces[/b]. Prix de base, avant adaptation au modèle." % liste.size())
 	for z: String in ZONES:
 		p.texte(o, "\n[b][color=#fbb83f]%s[/color][/b]" % ZONES[z])
 		for pc: Dictionary in liste:

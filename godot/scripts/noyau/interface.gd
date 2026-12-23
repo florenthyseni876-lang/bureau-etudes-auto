@@ -20,6 +20,8 @@ var theme_jeu: Theme
 var _racine: Control
 var _notifications: VBoxContainer
 var _pile: Array[Control] = []
+var _en_pause := false          ## pause demandée par un panneau ouvert (Panneau.pause_jeu)
+var _pause_avant := false
 var _souris_avant := Input.MOUSE_MODE_VISIBLE
 
 
@@ -102,6 +104,7 @@ func ouvrir(p: Control) -> void:
 		_pile[-1].visible = false
 	_pile.append(p)
 	_racine.add_child(p)
+	_regler_pause()
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if p.has_method("_a_l_ouverture"):
@@ -116,6 +119,7 @@ func fermer(p: Control = null) -> void:
 	var cible: Control = p if p != null else _pile[-1]
 	_pile.erase(cible)
 	cible.queue_free()
+	_regler_pause()
 	if not _pile.is_empty():
 		_pile[-1].visible = true
 		if _pile[-1].has_method("_a_l_ouverture"):
@@ -123,6 +127,18 @@ func fermer(p: Control = null) -> void:
 	elif DisplayServer.get_name() != "headless":
 		Input.mouse_mode = _souris_avant
 	panneau_ferme.emit(cible)
+
+
+## Le jeu est en pause tant qu'un panneau de la pile le demande, quel que soit l'ordre des ouvertures et des fermetures ;
+## l'état d'avant (menu principal ouvert dessous…) revient ensuite.
+func _regler_pause() -> void:
+	var voulue := _pile.any(func(p: Control) -> bool: return p is Panneau and (p as Panneau).pause_jeu)
+	if voulue == _en_pause:
+		return
+	_en_pause = voulue
+	if voulue:
+		_pause_avant = get_tree().paused
+	get_tree().paused = voulue or _pause_avant
 
 
 func panneau_actif() -> Control:
