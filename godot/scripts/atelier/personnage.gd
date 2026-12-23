@@ -3,7 +3,7 @@ extends Node3D
 ## Un client à pied : silhouette simple (jambes, torse, bras, tête), marche le long d'une suite de points
 ## avec un balancement des jambes et des bras, puis attend en se tournant vers un point.
 ## Postures (salariés au travail, candidats) : `pose` = "idle", "capot" (penché sous le capot), "roue" (accroupi),
-## "dessous" (bras levés sous la voiture), "clavier" (mains sur le comptoir), "assis", "parle".
+## "dessous" (bras levés sous la voiture), "clavier" (mains sur le comptoir), "assis", "parle" (assis), "salue" (fait signe d'un bras).
 
 signal arrive
 
@@ -124,9 +124,11 @@ func _process(delta: float) -> void:
 			jambes = -1.5
 			bras = -0.6 + sin(_t * 2.5) * 0.25
 	var k := minf(1.0, delta * 6.0)
+	var signe := -2.75 if p == "salue" else bras        # un seul bras fait signe
+	_bras[1].rotation.z = lerpf(_bras[1].rotation.z, sin(_t * 7.0) * 0.35 if p == "salue" else 0.0, k)
 	_buste.rotation.x = lerpf(_buste.rotation.x, penche, k)
 	_buste.position.y = lerpf(_buste.position.y, 0.9 - baisse, k)
 	for i in 2:
 		_jambes[i].position.y = _buste.position.y
 		_jambes[i].rotation.x = lerpf(_jambes[i].rotation.x, jambes, k) if not marche else a * (1.0 if i == 0 else -1.0)
-		_bras[i].rotation.x = -a * 0.8 * (1.0 if i == 0 else -1.0) if marche else lerpf(_bras[i].rotation.x, bras, k)
+		_bras[i].rotation.x = -a * 0.8 * (1.0 if i == 0 else -1.0) if marche else lerpf(_bras[i].rotation.x, bras if i == 0 else signe, k)

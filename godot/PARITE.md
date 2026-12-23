@@ -32,9 +32,6 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 
 | # | Manque | Web | Aujourd'hui dans Godot | Domaine |
 |---|---|---|---|---|
-| B1 | Concessions : vendeur en personne, voitures à viser | `45k`, `42d` | on n'agit qu'à la porte ; pas de vendeur, ni d'accueil, ni de « Voiture neuve · … » ou d'occasion à viser | concessions |
-| B2 | Guidage vers une concession depuis la carte | `45k` §6 | pas de liste ni de clic sur la carte | concessions, carte |
-| B3 | Voiture préparée visible par l'ami | `56`, `58`, `44-meca-tuning-atelier` §10 | l'ami voit le modèle et la couleur, pas les modifications | tuning, réseau |
 | B4 | Mains et outil visibles à la première personne | `47`, `18-meca-finition` | rien dans la main | gestes |
 | B5 | Guide : pas à pas de chaque travail, diagnostic, astuces | `50`, `21-meca-guide` | bases et fiche des travaux par niveau ; il manque les pas à pas (vidange, freins, bougies, courroie, distribution…), la méthode de diagnostic, l'occasion | atelier |
 | B6 | À deux : acheter un garage ensemble, parts, salaires et dividendes acceptés par l'autre | `52`, `57`, `56` | absent ; une seule caisse, celle de l'hôte | réseau, entreprise |
@@ -46,9 +43,6 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 | # | Manque | Web | Domaine |
 |---|---|---|---|
 | C1 | Se baisser (touche X) pour regarder sous la voiture | `47`, `34-meca-chassis` | joueur |
-| C2 | Coffre de ma voiture : prendre une pièce au stock du garage où l'on travaille | `63b` | ma voiture |
-| C3 | Tuning : commander une pièce depuis le menu, repérer les deux ateliers depuis le carnet, viser le banc de puissance ou le poste de préparation | `58` | tuning |
-| C4 | L'automobiliste en panne fait signe | `63` | dépannage |
 | C5 | Suivi de gestion : recherche par client, voiture ou plaque | `65`, `54-meca-gestion` | carrière |
 | C6 | Agrandissements de la réserve visibles dans le garage | `66`, `55-meca-patron` | monde |
 | C7 | Portraits sur les CV | `60`, `60b` | carrière |
@@ -57,6 +51,17 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 | C10 | Site de commande : vider le panier, +5, filtres « courantes » et « rares » | `59` | atelier |
 | C11 | Choix « voir l'étape suivante » : premiers travaux, toujours, jamais ; choix du mode classique (menus) | `46`, `16-meca-gestes`, `46-meca-zoom-plaquettes` | atelier |
 | C12 | Mode administrateur : le bouton « Outils » et le réglage des gestes automatiques | `54` | entreprise |
+
+### Corrigés depuis l'audit
+
+| # | Manque | Correction | Test |
+|---|---|---|---|
+| B1 | Concessions : vendeur, voitures à viser ; les neuves exposées étaient une carrosserie générique | `scripts/carriere/vitrines.gd` : vrais modèles du web avec leur prix, vendeur qui salue, neuves et occasions à viser | concessions |
+| B2 | Guidage vers une concession depuis la carte | clic sur n'importe quel lieu (le web : les concessions seulement) et bouton « Concessions… » | concessions : carte |
+| B3 | Voiture préparée visible par l'ami | message « voiture » du réseau | reseau : voir marcher et conduire |
+| C2 | Du stock du garage au coffre | onglet « Réserve du garage », seulement là où l'on travaille ou chez soi | ma_voiture : réserve |
+| C3 | Tuning : commander, repérer, points à viser | menu, carnet, `poste:…` | tuning_clients : commander, viser |
+| C4 | L'automobiliste en panne fait signe | posture « salue » | depannage : batterie à plat |
 
 ## Écarts voulus
 
@@ -133,11 +138,11 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 | 66 modèles, carrosseries, châssis, habitacle, dessous | `44`, `44b`, `44c`, `44h`, `44u`, `44v` | fait | `scripts/voitures/` | voitures |
 | Garages de la ville, équipements | `45c`, `45g` | fait | `monde/garage.gd`, `garage_amenagement.gd` | monde : garages |
 | Concessions : bâtiments, halls, parkings | `45k` | fait | `monde/concession.gd` | carriere : concessions |
-| Vendeur et voitures à viser | `45k` | absent (B1) | — | vu en jeu |
+| Vendeur, voitures neuves exposées, voitures à viser | `45k` | fait | `carriere/vitrines.gd` | concessions |
 | Qualité graphique | `45p` | fait | `noyau/reglages.gd` | noyau : réglages |
 | Régions, autoroutes, péage, aires, stations | `45r` à `45rv` | fait | `scripts/regions/` | regions |
 | Carte, mini-carte, repère, itinéraire | `45rm` | fait | `scripts/carte/` | carte |
-| Guidage depuis la carte vers une concession | `45k` | absent (B2) | — | — |
+| Guidage depuis la carte vers une concession | `45k` | fait | `carte/carte.gd` | concessions : carte |
 | Circulation, piétons, feux | `53`, `53c` | fait | `scripts/circulation/` | circulation |
 | Personnages articulés | `60b` | fait | `atelier/personnage.gd` | code lu |
 
@@ -172,17 +177,17 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 | Fonction du web | Fichier js | État | Fichier Godot | Test |
 |---|---|---|---|---|
 | Niveaux, usure, pannes, réparations dans la rue, coffre | `63b` | fait | `scripts/ma_voiture/` | ma_voiture |
-| Prendre au stock du garage vers le coffre | `63b` | absent (C2) | — | — |
+| Prendre au stock du garage vers le coffre | `63b` | fait | `ma_voiture/ma_voiture.gd` | ma_voiture : réserve |
 | Automobilistes en panne, remorquage, dépanneuse | `63` | fait | `ma_voiture/depannage.gd` | depannage |
-| Conducteur qui fait signe | `63` | absent (C4) | — | — |
+| Conducteur qui fait signe | `63` | fait | `ma_voiture/depannage.gd` | depannage |
 | Tuning : pièces, prix, conduite, aperçu, banc | `58` | fait | `scripts/tuning/` | tuning : identique au web |
 | Clients de tuning, emplois, pannes, révision | `58` | fait | `tuning/clients_tuning.gd` | tuning_clients : valeurs du web |
-| Commander, repérer, points à viser | `58` | partiel (C3) | `tuning/menu_tuning.gd` | code lu |
+| Commander, repérer, points à viser | `58` | fait | `tuning/menu_tuning.gd`, `clients_tuning.gd` | tuning_clients |
 | Conformité et contrôle technique | `58`, `62` | fait | `tuning/tuning.gd` | tuning, police |
 | Patrouilles, contrôles, poursuites, radars, amendes, permis | `62`, `62i`, `62n`, `62v` | fait | `scripts/police/` | police |
 | Rejoindre, se voir, messages, dormir à deux | `56` | fait | `scripts/reseau/` | reseau |
 | Travailler à deux sur les voitures, chacun sa paie | `56` | fait | `reseau/atelier_a_deux.gd` | reseau : atelier à deux |
-| Voiture préparée de l'ami | `56`, `58` | absent (B3) | — | — |
+| Voiture préparée de l'ami | `56`, `58` | fait | `reseau/presence_ami.gd` | reseau |
 | Enchaînement des modules | `64` | sans objet | `modules/` | — |
 
 ## Scénarios web et leur équivalent
@@ -191,7 +196,7 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 |---|---|
 | 10, 35, 36, 40-routes-libres, 50-regions, 52-monde | monde, regions, carte |
 | 12, 19, 39, 43-stock | atelier (le mode continu de 39 manque : A5) |
-| 13, 14, 20, 26, 30, 37, 38, 42, 45-employes, 50-concession, 54-gestion, 55, 56 | carriere (l'achat face au vendeur manque : B1) |
+| 13, 14, 20, 26, 30, 37, 38, 42, 45-employes, 50-concession, 54-gestion, 55, 56 | carriere, concessions |
 | 15, 28, 32, 33, 34-chassis, 35-baie, 43-formes, 44-textures, 46-lissage, 52-studio | voitures (se baisser : C1 ; portière passager : C8) |
 | 16, 22, 23, 24, 34-boites, 34-roue-deposee, 40-ecrous, 46-zoom* | gestes (mauvais outil : écart voulu ?) |
 | 18, 21 | mains et outils : B4 ; guide : B5 ; touches d'inventaire : écart voulu ? |
@@ -199,7 +204,7 @@ Le Bureau d'études (`js/00` à `js/31`, lot 13) n'est pas dans cet audit : il a
 | 27, 46-voitures-ville | circulation |
 | 40-blocages | atelier et gestes ; annonce de la valise à acheter à la première panne : non retrouvée |
 | 41 | reseau (achat à deux, société à deux : B6) |
-| 43-tuning, 44-tuning-atelier | tuning, tuning_clients (voiture de l'ami : B3) |
+| 43-tuning, 44-tuning-atelier | tuning, tuning_clients, reseau |
 | 47-physique, 48, 50-aides, 52-chocs, 52-performances | conduite |
 | 50-depannage | depannage, ma_voiture |
 | 51 | police |

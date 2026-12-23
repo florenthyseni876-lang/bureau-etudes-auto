@@ -40,6 +40,7 @@ const CONSOS := {
 	"lave": {"nom": "Lave-glace (1 L)", "prix": 4.0, "txt": "Appoint du réservoir de lave-glace."},
 	"frein": {"nom": "Liquide de frein (0,5 L)", "prix": 10.0, "txt": "Appoint du réservoir de frein."},
 }
+const PIECES_ENTRETIEN := ["huile", "filtre_huile", "batterie", "ampoules", "essuie", "plaq_av", "pneus", "liquide_frein"]
 const APPOINTS := {"huile": [25.0, "huile"], "refroid": [30.0, "liquide de refroidissement"], "lave": [40.0, "lave-glace"], "frein": [30.0, "liquide de frein"]}
 ## Textes des pannes ; la conduite dégradée est Voiture.PANNES.
 const PANNES := {
@@ -186,6 +187,30 @@ func prendre(genre: String, id: String, n: int = 1) -> bool:
 	else:
 		coffre[GENRES[genre]][id] = q - n
 	return true
+
+
+## Garage où l'on est chez soi ou au travail, dont la réserve peut remplir le coffre (js/63b lieuStock), ou "".
+func lieu_stock() -> String:
+	var p := jeu.pieton.global_position
+	for z: String in jeu.atelier.garages:
+		var q := Monde.zone(z)
+		if q.is_empty() or (jeu.atelier.payeur(z) == "" and not carriere.possede(z)):
+			continue
+		if (q.porte as Vector2).distance_to(Vector2(p.x, p.z)) < 14.0 or (jeu.atelier.garages[z] as GarageAtelier).dans_la_cour(p):
+			return z
+	return ""
+
+
+## Pièces d'entretien de sa propre voiture que cette réserve contient.
+func pieces_du_stock(zone: String) -> Array:
+	return PIECES_ENTRETIEN.filter(func(id: String) -> bool: return zone != "" and jeu.atelier.stock.qte(zone, id) > 0)
+
+
+## Passe une pièce de la réserve au coffre.
+func prendre_au_stock(zone: String, id: String) -> bool:
+	if not pieces_du_stock(zone).has(id) or nb_pieces() >= PIECES_MAX or not jeu.atelier.stock.prendre(zone, id):
+		return false
+	return ranger("piece", id)
 
 
 ## Achète au magasin ; renvoie la raison du refus, ou "".
