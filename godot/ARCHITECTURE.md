@@ -299,6 +299,8 @@ joueur est arrêté. L'événement `police:avis` donne l'avis (`montant`, `point
 
 - `Plateforme` : interface neutre vers la boutique (`debloquer`, `progresser`, `avancer`) ; sans boutique elle ne fait rien. La
   version Steam en héritera et sera choisie dans `Plateforme.choisir()`.
+- `Plateforme.version_publique()` : vrai dans un export dont le préréglage a `custom_features="boutique"` ; le mode administrateur
+  y est absent. Les exports actuels ne l'ont pas : le mode reste disponible.
 - `Succes` (nœud `Succes` de Jeu) : `CATALOGUE` (identifiants définitifs, repris chez Steam), `debloquer(id)`, `progresser(id, v)`,
   `acquis(id)`, `liste()`. Ajouter un succès : une ligne au catalogue et sa condition dans `_evenement` ou `mesurer`.
 - Fichiers à synchroniser en ligne : `user://sauvegarde.json` et `user://succes.json`. À ne pas synchroniser : `reglages.cfg`
@@ -307,6 +309,11 @@ joueur est arrêté. L'événement `police:avis` donne l'avis (`montant`, `point
   `Sauvegarde.lire_fichier(chemin)`.
 - `MenuPrincipal` : ouvert au lancement (pas dans les tests ; `-- --sans-menu` pour l'éviter), jeu en pause dessous.
 - Manette : `Reglages.nom_touche(action)` donne le bouton quand le joueur se sert de la manette ; `nom_clavier`, `nom_bouton`.
+
+### Quitter le jeu
+
+Toujours `Fermeture.quitter(get_tree())`, jamais `get_tree().quit()` (un test le vérifie) : Godot 4.7.2 peut ne plus se fermer si
+des tâches de fond attendent leur tour, les nôtres ou la compilation des matériaux par le moteur (voir `noyau/fermeture.gd`).
 
 ### Accroches par groupe (sans référence entre domaines)
 
@@ -423,7 +430,8 @@ Le test noyau « Recommencer la partie 5 fois » le vérifie : y ajouter tout no
 - **Tout lancer** : `GODOT=/chemin/vers/godot godot/outils/tests.sh` (fiche physique + tous les domaines, trois moteurs
   en parallèle). Quelques domaines : `tests.sh atelier carriere` ; un seul test : `… res://tests/lancer.tscn -- atelier:2`.
   Un plantage du moteur, même à la fermeture, fait échouer le domaine.
-  Un test qui limite un temps de calcul à quelques millisecondes va dans `mesures.gd` (lancé seul) : en parallèle, il serait faussé.
+  Un test qui limite un temps de calcul à quelques millisecondes se marque `MESURE` (`["Nom", _test_x, MESURE]`) : il passe
+  seul, après les autres, car en parallèle il serait faussé.
 - **Variables statiques** : jamais de `Callable` ni de nœud gardés après la partie (les vider dans `_exit_tree`).
 - **Sons calculés en direct** : toujours `FluxGenere.obtenir(freq, duree)`, jamais `AudioStreamGenerator.new()` (sinon le fil audio peut
   boucler sans fin et le jeu ne se ferme plus : défaut de Godot, expliqué dans `scripts/son/flux_genere.gd`).

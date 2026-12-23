@@ -455,6 +455,12 @@ func _ligne_de_toit() -> void:
 		Vector2(lerpf(zRf, zc, 0.55), lerpf(H - 0.012, top(zc), 0.4 + float(sh.fb) * 0.2)),
 		Vector2(zc, top(zc)),
 	])
+	if bool(sh.get("toit_en_arc", false)):
+		# point d'appui à mi-chemin entre l'arrière du toit et son point haut (parabole) : sans lui, un toit plat qui
+		# finit en hayon vertical ondule de quelques millimètres
+		var ar: Vector2 = pts[2]
+		var haut: Vector2 = pts[3]
+		pts.insert(3, Vector2((ar.x + haut.x) * 0.5, ar.y + (haut.y - ar.y) * 0.75))
 	toit = CourbeLisse.fonction(pts)
 
 

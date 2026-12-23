@@ -268,7 +268,6 @@ func _test_marque() -> Array:
 		return [false, "bouton de fondation absent ou grisé : %s" % str(car.conditions_fondation(0.0))]
 	await _images(1)
 	var e := car.marque
-	e.graine = 42
 	if e.G.is_empty() or Partie.argent != 0.0 or absf(float(e.G.cash) - reste - inv) > 1.0 or car.c.emp != "fondateur" or car.immo.a("usine1") or e.G.co != "Automobiles Vallon":
 		err.append("fondation : caisse %s (attendu %s), argent %s, emploi %s" % [e.G.get("cash"), reste + inv, Partie.argent, car.c.emp])
 	_p().appuyer("Commencer")
@@ -313,8 +312,10 @@ func _test_marque() -> Array:
 		return [false, "retour au quartier général"]
 	# deux ans de temps qui passe : le journal, les décisions et les courses s'enchaînent en fenêtres
 	var vues := {}
-	for i in 80:
-		if ((e.G.hist as Array).size() >= 3 and _p() is EcranMarque) or e.G.over:
+	e.graine = 42
+	for i in 60:
+		# trois ans passés, et plus aucune fenêtre par-dessus le siège (elle met le temps en pause)
+		if e.G.over or ((e.G.hist as Array).size() >= 3 and _p() is EcranMarque):
 			break
 		var a := _p()
 		if a is EcranMarque:

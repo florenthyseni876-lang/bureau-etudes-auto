@@ -53,7 +53,7 @@ func _ready() -> void:
 	_bouton(_principal, "Crédits", func() -> void: Interface.ouvrir(PanneauxPlateforme.credits()))
 	_bouton(_principal, "Quitter le jeu", func() -> void:
 		Sauvegarde.sauvegarder()
-		get_tree().quit())
+		Fermeture.quitter(get_tree()))
 	var aide := Label.new()
 	aide.text = "La partie est aussi enregistrée à chaque voiture rendue."
 	aide.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
