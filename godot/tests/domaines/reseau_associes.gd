@@ -180,6 +180,8 @@ func _test_refus() -> Array:
 	# l'invité propose, l'hôte refuse
 	await b.dire("associe", ["proposer", G, 4000.0])
 	r.recue = await _jusqua(func() -> bool: return c._offre.get("lui") == 4000.0 and Interface.panneau_actif() != null, 5.0)
+	await _images(3)
+	r.sans_risque = jeu.get_viewport().gui_get_focus_owner() is LineEdit      # un appui involontaire n'accepte rien
 	(Interface.panneau_actif() as Panneau).appuyer("Refuser")
 	r.refusee = not (await _lu(b, func(d: Dictionary) -> bool: return d.offre.is_empty() and d.argent == 9000.0)).is_empty() and not _car().immo.a(G)
 	# l'hôte accepte, mais n'a plus l'argent quand l'apport arrive : l'invité retrouve le sien

@@ -138,5 +138,5 @@ static func dissoudre(s: Dictionary, produit: float) -> float:
 	if parts[0] > 0.0:
 		Partie.gagner(parts[0])
 	if Associes.a_deux(s):
-		Associes.verser(s, parts[1], "Part de la revente du garage (%s %%)" % str(s.associe.pct).replace(".", ","))
+		Associes.verser(s, parts[1], "Part de la revente du garage (%s %%)" % String.num(float(s.associe.pct), 2).replace(".", ","))
 	return parts[0]
