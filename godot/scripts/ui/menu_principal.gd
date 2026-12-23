@@ -155,10 +155,16 @@ static func nouvelle_partie(p_jeu: Jeu) -> void:
 	Interface.ouvrir(p)
 
 
-static func _recommencer(p_jeu: Jeu) -> void:
+## Range la partie en cours à côté et repart de zéro.
+static func _ranger(p_jeu: Jeu) -> void:
+	(p_jeu.get_node("PartieADeux") as PartieADeux).quitter()      # chez l'autre : notre propre partie revient avant d'être rangée
 	Sauvegarde.mettre_de_cote()
 	Sauvegarde.trop_recente = false
 	Partie.reinitialiser()
+
+
+static func _recommencer(p_jeu: Jeu) -> void:
+	_ranger(p_jeu)
 	passer = true
 	var arbre := p_jeu.get_tree()
 	arbre.paused = false

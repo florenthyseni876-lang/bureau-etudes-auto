@@ -41,6 +41,30 @@ les prix et la paie viennent de ses fichiers (voir « Correspondance avec la ver
 - **Sauvegarde** dans `user://sauvegarde.json` (fichier JSON lisible), y compris un travail en cours ; la partie est
   enregistrée à chaque voiture rendue et reprise au lancement.
 
+## Essayer à deux, sur deux ordinateurs Windows
+
+Il faut la **même version du jeu** sur les deux ordinateurs, branchés à la **même box** (câble ou Wi-Fi, pas le Wi-Fi « invité »).
+
+1. Sur les deux : copier le dossier du jeu, lancer le jeu, commencer ou continuer une partie.
+2. Ordinateur A : Échap → **Jouer à deux** → prénom → **Ouvrir ma partie**.
+   Windows demande une autorisation la première fois : cocher **Réseaux privés**, puis **Autoriser l'accès**. (La fenêtre peut être cachée
+   derrière le jeu : Alt+Tab.)
+3. Ordinateur B : Échap → **Jouer à deux** → prénom, **adresse** et **code** affichés sur l'écran de A → **Rejoindre**.
+4. À essayer : se voir marcher et conduire ; T pour écrire ; accueillir un client et finir sa voiture à deux ; rendre la voiture depuis B
+   (la paie arrive chez B) ; à partir de 19 h, dormir tous les deux (E à la porte du studio).
+5. Coupures : couper le Wi-Fi de B (A est prévenu en 10 à 15 s et continue), puis rejoindre de nouveau ; enfin quitter B. En relançant B
+   seul, on retrouve sa propre partie, avec la paie et l'expérience gagnées.
+
+**Si B n'arrive pas à rejoindre** (« Pas de réponse ») :
+
+- sur A, plusieurs adresses sont affichées : essayer la suivante ;
+- sur A : Paramètres → Réseau et Internet → propriétés de la connexion → **Réseau privé** ;
+- sur A, si l'autorisation a été refusée : menu Démarrer → « Autoriser une application via le pare-feu Windows » → Modifier les paramètres →
+  cocher le jeu dans la colonne **Privé** ;
+- un antivirus avec son propre pare-feu doit aussi laisser passer le jeu (port **UDP 24870**).
+
+Par Internet, il faut ouvrir le port UDP 24870 sur la box de A et donner son adresse publique : l'invitation par Steam évitera cela.
+
 ## Ouvrir le projet dans l'éditeur Godot
 
 1. Télécharger **Godot 4.7.2 stable** (ou plus récent), version standard (pas « .NET ») :

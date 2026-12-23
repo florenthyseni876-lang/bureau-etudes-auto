@@ -92,6 +92,9 @@ func adresses() -> Array[String]:
 		var o := a.split(".")
 		if o.size() == 4 and (a.begins_with("192.168.") or a.begins_with("10.") or (o[0] == "172" and int(o[1]) in range(16, 32))):
 			l.append(a if port == PORT else "%s:%d" % [a, port])
+	# la plus probable d'abord : celle de la box, puis les réseaux d'entreprise et les cartes virtuelles (WSL, VirtualBox…)
+	var rang := func(a: String) -> int: return 2 if a.begins_with("172.") or a.begins_with("192.168.56.") else (0 if a.begins_with("192.168.") else 1)
+	l.sort_custom(func(a: String, b: String) -> bool: return rang.call(a) < rang.call(b) if rang.call(a) != rang.call(b) else a < b)
 	return l
 
 
