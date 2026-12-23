@@ -13,6 +13,7 @@ func tests() -> Array:
 		["Valcombe : village, garage, casse, occasions, champs", _test_valcombe],
 		["Péage de l'A1 et aire de repos de l'A2", _test_peage_aire],
 		["Corniche du Mistral : relief, routes à plat, garage, mer", _test_montagne],
+		["Campagne entre les régions : champs, hameaux, limitations, horizon", _test_campagne],
 		["Voies de circulation des régions (police, trafic)", _test_voies_circulation],
 		["Trafic sur l'autoroute et dans les régions : files, distances, accidents", _test_trafic],
 		["Trafic : arrêt derrière le joueur, choc, coût par image", _test_trafic_joueur, MESURE],
@@ -85,6 +86,27 @@ func _test_limites() -> Array:
 	var hc := _regions().hauteur_sol(0.0 + 1.8, 1350.0)
 	l.append("Les Pins : trottoir %.2f m, chaussée %.2f m" % [ht, hc])
 	ok = ok and absf(ht - 0.13) < 0.01 and hc == 0.0
+	# toutes les files de toutes les routes, et le bas-côté : la limite vue par la police est celle de la route
+	var faux: Array[String] = []
+	var essais := 0
+	for e in r.troncons:
+		if e.classe == "bretelle":
+			continue
+		var ch: Chemin = e.chemin
+		var s := 50.0
+		while s < ch.longueur - 50.0:
+			for o: float in (Reseau.CLASSES[e.classe].voies as Array).map(func(v: Array) -> float: return v[0]) + [float(e.c.demi) + 5.0]:
+				var q := ch.pos(s, o)
+				# près d'une autre route ou d'un giratoire, une autre limite est normale
+				var ici := r.plus_proche(q.x, q.y, Reseau.ACCOTEMENT)
+				if not Limitations.rue(q, 9.0).is_empty() or ici.is_empty() or ici.classe == "anneau" or ici.troncon != e:
+					continue
+				essais += 1
+				if Limitations.en(q) != int(e.limite):
+					faux.append("%s à %.0f m, %.1f m de l'axe : %d au lieu de %d" % [e.id, s, o, Limitations.en(q), e.limite])
+			s += 10.0
+	l.append("%d points sur toutes les files et leurs bas-côtés, %d faux%s" % [essais, faux.size(), "" if faux.is_empty() else " : " + " | ".join(faux.slice(0, 6))])
+	ok = ok and faux.is_empty() and essais > 2000
 	return [ok, " ; ".join(l)]
 
 
@@ -446,6 +468,63 @@ func _test_peage_aire() -> Array:
 		s += 2.0
 	return [erreurs.is_empty(), "péage : %.2f € une fois, barrière levée à %.0f°, autres files fermées, passage sans argent accepté ; aire de repos : %.0f m d'entrée et de sortie dégagés%s" % [
 		paye, rad_to_deg(b[0]), trajet.longueur, "" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs)]]
+
+
+func _test_campagne() -> Array:
+	var reg := _regions()
+	var erreurs: Array[String] = []
+	for p: Vector2 in [Vector2(-150, 700), Vector2(-720, 0), Vector2(700, 700), Vector2(850, -400), Vector2(-700, -900)]:
+		await reg.preparer_autour(p.x, p.y, true)
+	await _images(2)
+	var cases := 0
+	var champs := 0
+	var hameaux := 0
+	var sur_route: Array[String] = []
+	for u in reg.unites:
+		if u.racine == null:
+			continue
+		if String(u.id).begins_with("hameau-"):
+			hameaux += 1
+			if (u.racine as Node3D).find_children("*", "MeshInstance3D", true, false).is_empty():
+				erreurs.append("%s vide" % u.id)
+		if not String(u.id).begins_with("campagne-"):
+			continue
+		cases += 1
+		champs += int(u.champs)
+		var mi := (u.racine as Node3D).get_node_or_null("Champs") as MeshInstance3D
+		if mi == null:
+			continue
+		var pts: PackedVector3Array = mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		# un champ = 6 sommets (coins 0, 1, 2 et 5) : ses bords restent à plus de 5 m de toute chaussée
+		for k in range(0, pts.size(), 6):
+			for t in 9:
+				for bord: Array in [[0, 1], [1, 2], [2, 5], [5, 0]]:
+					var q := pts[k + int(bord[0])].lerp(pts[k + int(bord[1])], t / 8.0)
+					if not reg.reseau.plus_proche(q.x, q.z, 5.0).is_empty():
+						sur_route.append("(%.0f, %.0f)" % [q.x, q.z])
+	if hameaux < 2:
+		erreurs.append("%d hameau(x) construit(s)" % hameaux)
+	if cases < 20 or champs < cases * 5:
+		erreurs.append("%d champs dans %d cases" % [champs, cases])
+	if not sur_route.is_empty():
+		erreurs.append("champs sur la route : " + ", ".join(sur_route.slice(0, 5)))
+	# limitations sur les voies photographiées, et collines visibles hors de la ville seulement
+	var limites: Array[int] = []
+	for v: Vector2 in [Vector2(180, 437), Vector2(-700, -2), Vector2(846, -240)]:
+		limites.append(reg.reseau.limite(v.x, v.y))
+	if limites != [130, 80, 130]:
+		erreurs.append("limitations %s" % str(limites))
+	var horizon: Array[bool] = []
+	jeu.camera.set_process(false)
+	jeu.camera.set_physics_process(false)
+	for p: Vector3 in [Vector3(-700, 3, -2), Vector3(0, 3, 0)]:
+		jeu.camera.global_position = p
+		await _images(4)
+		horizon.append(reg._horizon.visible)
+	if horizon != [true, false]:
+		erreurs.append("horizon %s" % str(horizon))
+	return [erreurs.is_empty(), "%d champs dans %d cases, %d hameaux, limitations %s, horizon hors de la ville seulement%s" % [champs, cases, hameaux, str(limites),
+		"" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs)]]
 
 
 func _test_montagne() -> Array:

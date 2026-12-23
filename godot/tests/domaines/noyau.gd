@@ -166,6 +166,12 @@ func _test_pause_panneaux() -> Array:
 	a.fermer()
 	r.pause_d_avant = get_tree().paused
 	get_tree().paused = false
+	Partie.a_deux = true             # à deux, aucun panneau n'arrête le monde ; l'autre parti, la pause est due
+	a = ouvrir.call(true)
+	r.a_deux = not get_tree().paused and Interface.pause_demandee()
+	a.fermer()
+	r.a_deux_ferme = not get_tree().paused and not Interface.pause_demandee()
+	Partie.a_deux = false
 	return [r.values().all(func(x: bool) -> bool: return x), str(r)]
 
 

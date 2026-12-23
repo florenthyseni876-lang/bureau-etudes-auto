@@ -89,6 +89,10 @@ func _ready() -> void:
 			nouvelle_partie(jeu)
 		else:
 			fermer())       # rien n'est enregistré : la partie chargée dessous est déjà neuve
+	_bouton("Jouer à deux", func() -> void:
+		var s := jeu.get_node("PartieADeux") as PartieADeux
+		fermer()
+		PanneauxReseau.ouvrir(s))
 	_bouton("Réglages", func() -> void:
 		_racine.visible = false
 		jeu.menu.ouvrir_reglages(func() -> void:
@@ -122,7 +126,7 @@ func _panneau(p: Panneau) -> void:
 
 
 func _panneau_ferme(_p: Control) -> void:
-	if not Interface.bloque_le_jeu():
+	if Interface.panneau_actif() == null:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 		reprendre_focus.call_deferred()
 

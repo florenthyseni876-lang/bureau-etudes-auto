@@ -47,8 +47,8 @@ vec3 decor(vec3 r, vec3 p, float flou) {
 	ciel = mix(ciel, vec3(1.6), nuage * 0.65 * smoothstep(0.05, 0.3, r.y));
 	float haut = 0.07 + 0.2 * hasard(vec2(floor(az * 5.0), 3.0)) + 0.05 * hasard(vec2(floor(az * 13.0), 7.0));
 	vec3 facade = mix(vec3(0.045, 0.047, 0.055), vec3(0.15, 0.148, 0.15), bruit(vec2(az * 5.0, 11.0)));
-	vec3 sol = mix(vec3(0.13, 0.133, 0.14), vec3(0.05, 0.05, 0.053), smoothstep(0.0, 0.7, -r.y));
-	float bord = 0.012 + flou * 0.35;
+	vec3 sol = mix(vec3(0.24, 0.243, 0.25), vec3(0.1, 0.1, 0.105), smoothstep(0.0, 0.8, -r.y));
+	float bord = 0.03 + flou * 0.6;
 	vec3 dehors = mix(mix(facade, ciel, smoothstep(haut - bord, haut + bord, r.y)), sol, smoothstep(bord, -bord, r.y));
 	// garage : murs clairs, plafond sombre et rampes de néons
 	float neon = smoothstep(0.045 + flou * 0.2, 0.015, abs(abs(r.x / max(0.2, r.y)) - 0.55)) * smoothstep(0.3, 0.5, r.y);
@@ -99,7 +99,7 @@ void fragment() {
 	}
 	base = mix(base, mix(base, vec3(0.95, 0.85, 1.0) * max(max(base.r, base.g), max(base.b, 0.25)), 0.75), nacre_ici * pow(1.0 - nv, 1.5));
 	ALBEDO = base * (1.0 - 0.85 * miroir) * (1.0 - 0.35 * vernis * pow(1.0 - nv, 4.6));   // ce que le vernis reflète n'atteint pas la base
-	METALLIC = metal_ici;
+	METALLIC = metal_ici * 0.45;   // le reste du métal est l'éclat large ci-dessous : la teinte reste la même au soleil et à l'ombre
 	ROUGHNESS = rugosite;
 	CLEARCOAT = 0.0;
 	SPECULAR = 0.5;
@@ -107,8 +107,11 @@ void fragment() {
 	// (deux fois plus fort que la physique, 4 % de face : la scène n'a pas l'écart de lumière d'un vrai ciel)
 	float f = mix(0.075, 0.8, pow(1.0 - nv, 4.6)) * vernis;
 	vec3 net = decor(r, v_monde, 0.0);
-	vec3 large = decor(r, v_monde, 0.6);
-	EMISSION = net * f + large * base * metal_ici * 1.15 * (1.0 - miroir) + net * base * miroir * 0.8 + large * (1.0 - vernis) * 0.05;
+	// éclat de la base (métal, film) : lumière de tout l'horizon, du sol éclairé au ciel, sans coupure à la ceinture de caisse
+	vec3 doux = mix(vec3(0.5, 0.5, 0.51), vec3(0.8, 0.86, 0.95), smoothstep(-0.9, 0.9, r.y));
+	doux = mix(doux * mix(0.035, 1.0, voitures_jour), vec3(0.36, 0.355, 0.35), voitures_dedans);
+	vec3 large = mix(doux, decor(r, v_monde, 0.6), 0.22);
+	EMISSION = net * f + large * base * metal_ici * 0.5 * (1.0 - miroir) + mix(doux, decor(r, v_monde, 0.12), 0.6) * base * miroir * 0.8 + large * (1.0 - vernis) * 0.05;
 	RADIANCE = vec4(0.0, 0.0, 0.0, 1.0);   // le décor remplace le ciel uni
 }
 

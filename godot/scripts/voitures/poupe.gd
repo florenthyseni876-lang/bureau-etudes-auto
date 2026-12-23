@@ -46,6 +46,8 @@ static func feux_arriere(S: FormeCaisse, o: Dictionary) -> void:
 	var q := str(S.sh.get("queue", "barre"))
 	var ty := minf(S.top(S.zr + 0.01) - 0.07, S.hd - 0.07)
 	S.reperes["y_feu"] = ty
+	# bord intérieur des feux (la barre à diodes de la personnalisation s'y raccorde)
+	S.reperes["feu_xi"] = hw * float({"verticale": 0.84, "c": 0.52, "y": 0.55, "rond": 0.64, "trois": 0.5, "griffes": 0.48}.get(q, S.sh.get("feuXi", 0.5)))
 	for sg: float in [-1.0, 1.0]:
 		if q == "verticale":
 			var c := [_q(sg * hw * 0.84, ty + 0.06), _q(sg * hw * 0.97, ty + 0.06), _q(sg * hw * 0.97, ty - 0.38), _q(sg * hw * 0.84, ty - 0.38)]
@@ -122,7 +124,8 @@ static func echappement(S: FormeCaisse, o: Dictionary) -> void:
 
 ## Emplacements des plaques (sur la face, avec leur cadre sombre) : repères plaque_av / plaque_ar = [position, inclinaison].
 static func plaques(S: FormeCaisse, o: Dictionary) -> void:
-	var py_f := S.gc + 0.33
+	# sous la calandre, qui la cacherait à moitié sur les nez bas (Mustang)
+	var py_f := maxf(S.gc + 0.2, minf(S.gc + 0.33, float(S.reperes.get("bas_calandre", 9.0)) - 0.085))
 	var py_r := (S.top(S.zr + 0.12) + S.yb(S.zr + 0.12)) / 2.0 + 0.03
 	var pente := func(front: bool, y: float) -> float:
 		return atan((S.z_bout(front, 0.1, y + 0.05) - S.z_bout(front, 0.1, y - 0.05)) / 0.1)
@@ -135,7 +138,9 @@ static func plaques(S: FormeCaisse, o: Dictionary) -> void:
 				z = maxf(z, S.z_bout(true, x, y + dy)) if front else minf(z, S.z_bout(false, x, y + dy))
 			x += 0.045
 		return z
-	S.reperes["plaque_av"] = [Vector3(0, py_f, float(devant.call(true, py_f)) + A.FOND), float(pente.call(true, py_f))]
+	# plaque descendue devant la prise d'air : elle passe devant ses lames (relief BORD)
+	var relief := A.BORD + 0.005 if py_f < S.gc + 0.329 else 0.0
+	S.reperes["plaque_av"] = [Vector3(0, py_f, float(devant.call(true, py_f)) + A.FOND + relief), float(pente.call(true, py_f))]
 	S.reperes["plaque_ar"] = [Vector3(0, py_r, float(devant.call(false, py_r)) - A.FOND), float(pente.call(false, py_r))]
-	o.dark.append(A.applique(S, true, A.quad([_q(-0.29, py_f + 0.07), _q(0.29, py_f + 0.07), _q(0.29, py_f - 0.07), _q(-0.29, py_f - 0.07)]), 4, 2, A.FOND / 2.0))
+	o.dark.append(A.applique(S, true, A.quad([_q(-0.29, py_f + 0.07), _q(0.29, py_f + 0.07), _q(0.29, py_f - 0.07), _q(-0.29, py_f - 0.07)]), 4, 2, A.FOND / 2.0 + relief))
 	o.dark.append(A.applique(S, false, A.quad([_q(-0.29, py_r + 0.07), _q(0.29, py_r + 0.07), _q(0.29, py_r - 0.07), _q(-0.29, py_r - 0.07)]), 4, 2, A.FOND / 2.0))
