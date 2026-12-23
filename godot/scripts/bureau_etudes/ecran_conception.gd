@@ -481,7 +481,7 @@ func _moteurs(o: Container) -> void:
 
 ## Moteurs enregistrés (js/27) : garder celui-ci, en remonter ou en supprimer un, et l'essayer au banc.
 func _mes_moteurs(o: Container) -> void:
-	boutons_ligne(o, [["Essayer ce moteur au banc", func() -> void: EcranBanc.ouvrir(car, e)]])
+	boutons_ligne(o, [["Essayer ce moteur au banc", func() -> void: EcranBanc.ouvrir(car, e)], ["Le monter à l'atelier", func() -> void: EcranMontage.ouvrir(car, e, str(e.S.name))]])
 	var l := MesMoteursBE.liste(e)
 	var t := _tete(o, "Mes moteurs", "")
 	(t[2] as Label).text = "%d enregistré%s" % [l.size(), "s" if l.size() > 1 else ""] if not l.is_empty() else ""

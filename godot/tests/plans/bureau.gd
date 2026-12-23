@@ -9,6 +9,9 @@ func plans() -> Dictionary:
 	d["bureau_piste_helico"] = [10.0 * 60, _plan_piste.bind(1, "helico")]
 	for x: Array in [["bureau_cycle_piston", "I4", 2.0 * PI + 0.35], ["bureau_cycle_admission", "I4", 1.6], ["bureau_cycle_rotatif", "R2", 1.0]]:
 		d[x[0]] = [10.0 * 60, _plan_cycle.bind(x[1], x[2])]
+	d["bureau_montage"] = [10.0 * 60, _plan_montage.bind(9, false)]
+	d["bureau_montage_joueur"] = [10.0 * 60, _plan_montage.bind(3, true)]
+	d["bureau_montage_fini"] = [10.0 * 60, _plan_montage.bind(99, false)]
 	d["bureau_centre"] = [10.0 * 60, _plan_centre.bind(false)]
 	d["bureau_mission"] = [10.0 * 60, _plan_centre.bind(true)]
 	d["bureau_endurance"] = [10.0 * 60, _plan_piste.bind(0, "")]
@@ -226,4 +229,31 @@ func _plan_cycle(config: String, angle: float) -> void:
 	b.choisir_onglet(1)
 	b._cycle.lecture = false
 	b._cycle.angle = angle
+	await _attendre(6)
+
+
+## Atelier de montage après `n` étapes : l'ingénieur au travail, ou le joueur à sa place.
+func _plan_montage(n: int, joueur: bool) -> void:
+	Interface.fermer_tout()
+	var e := LibreBE.new({})
+	var p := EcranMontage.ouvrir(_car(), e, "Prototype")
+	p.atelier.vitesse = 4.0
+	for i in 4000:
+		if p.atelier.regles.etape < n and not p.atelier.regles.fini():
+			p.atelier.avancer(0.05)
+	p.atelier.vitesse = 1.0
+	if joueur:
+		p._changer_de_place()
+		var r := p.atelier.regles
+		for q: int in [r.etape, r.etape + 3, r.etape + 6]:
+			r.saisir(q)
+		r.choisir(0)
+		p.atelier._montrer_en_main()
+		p.atelier.change.emit("« Pistons » en main : visez la zone jaune du moteur.")
+		p.atelier.pos = Vector3(-0.35, 1.65, 1.35)
+		p.atelier.lacet = -0.2
+		p.atelier.tangage = -0.38
+	elif n < 99:
+		for i in 25:
+			p.atelier.avancer(0.05)
 	await _attendre(6)
