@@ -231,6 +231,9 @@ Ancres de la baie utilisées : `coils` (tableau, un par cylindre), `gearbox`, `b
 - `Regions` construit à l'approche (620 m) par tranches de quelques ms : `ajouter_region({id, nom, court, boite, limite, construire})`,
   `ajouter_unite(id, boite, construire)` ; le constructeur est une coroutine qui appelle `await Regions.instance.tranche()` entre
   deux petits travaux. `preparer_autour(x, z, true)` construit tout de suite (tests, téléportation), `pret()`, `stats()`, `hauteur_sol(x, z)`.
+  Règle des constructions : n'attendre que `tranche()`, `image_suivante()` ou une autre construction, et sortir si la partie
+  se ferme (`if not await regions.tranche(): return` ; `if Regions.ferme(): return` après un appel). À la fermeture, `Regions`
+  réveille une dernière fois la construction en cours : rien ne reste suspendu sur une scène libérée (`tests/domaines/fermeture.gd`).
 - Une région = un fichier `region_<nom>.gd` : `ZONES` (lieux, ajoutés à `Monde`), `routes(reseau)`, `enregistrer(regions)`,
   `construire(unite, regions)`. Décor commun : `DecorRegion` ; chaussées : `RouteMaillage`.
 - `TraficRegions` (nœud `TraficRegions` du jeu) : voitures sur les files des régions quand la caméra sort de la ville ; `imposer(n)`,

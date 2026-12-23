@@ -17,18 +17,24 @@ var vendeur := Vector3.ZERO
 
 
 ## Construction par tranches (régions, à l'approche) : à régler avant l'ajout à la scène ; `fini` est émis à la fin.
-signal fini
+signal fini   ## aussi émis en cas d'abandon : celui qui attend doit sortir lui aussi
 var progressif := false
 var construit := false
 
 
-## Entre deux étapes : rend la main si la construction est progressive.
-func _souffler() -> void:
-	if progressif:
-		await Regions.instance.tranche()
+## Entre deux étapes : rend la main si la construction est progressive ; faux si la partie se ferme (abandonner).
+func _souffler() -> bool:
+	return not progressif or await Regions.instance.tranche()
 
 
 func _ready() -> void:
+	await _construire()
+	fini.emit()
+	if construit:
+		Partie.emettre("monde:concession_construite", {"zone": zone_id})
+
+
+func _construire() -> void:
 	zone = Monde.zone(zone_id)
 	c = zone.concession
 	plan = Monde.plan_concession(c)
@@ -42,24 +48,29 @@ func _ready() -> void:
 	add_child(murs)
 	if c.get("style", "") == "campagne":
 		_campagne(murs)
-		await _souffler()
+		if not await _souffler():
+			return
 	else:
 		_sol()
 		_hall(murs)
-		await _souffler()
+		if not await _souffler():
+			return
 		_atelier(murs)
-		await _souffler()
+		if not await _souffler():
+			return
 		_parking(murs)
-		await _souffler()
+		if not await _souffler():
+			return
 		_rue(murs)
-		await _souffler()
+		if not await _souffler():
+			return
 	if progressif:
 		await Outils3D.fusionner_par_tranches(self)
+		if Regions.ferme():
+			return
 	else:
 		Outils3D.fusionner(self)
 	construit = true
-	fini.emit()
-	Partie.emettre("monde:concession_construite", {"zone": zone_id})
 
 
 func _l(x: float, z: float, y: float = 0.0) -> Vector3:

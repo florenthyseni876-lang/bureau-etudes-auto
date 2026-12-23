@@ -76,33 +76,46 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 				m.dalle(Rect2(minf(x + f * 1.0, x + f * 13.0), z + s, 12.0, 0.12), 0.03, Color(0.75, 0.6, 0.1, 0.0))
 	for e in _rues:
 		m.surface(e)
-		await regions.tranche()
+		if not await regions.tranche():
+			return
 		dec.lampadaires_troncon(e, 18.0)
 	for id: String in ["pt_q1", "pt_q2", "pt_d3", "pt_k3"]:
 		m.placette(regions.reseau.noeuds[id])
-	await regions.tranche()
+	if not await regions.tranche():
+		return
 	for b: Array in ENTREPOTS:
 		_entrepot(dec, b)
-		await regions.tranche()
+		if not await regions.tranche():
+			return
 	_abords(m, dec, rng)
-	await regions.tranche()
+	if not await regions.tranche():
+		return
 	_voie_ferree(dec, rng)
 	_usine_et_cuves(dec)
-	await regions.tranche()
+	if not await regions.tranche():
+		return
 	var conteneurs: Array = _wagons.duplicate()
 	for k in PARCS.size():
 		await _parc(dec, rng, PARCS[k], 413.0 if k == 0 else 455.0, conteneurs, regions)
+		if Regions.ferme():
+			return
 	await _quai(dec, rng, racine, regions)
+	if Regions.ferme():
+		return
 	_cargo(dec, rng, conteneurs)
-	await regions.tranche()
+	if not await regions.tranche():
+		return
 	for p: Vector2 in [Vector2(1735, 150), Vector2(1735, 215), Vector2(1735, 290), Vector2(1735, 560), Vector2(1735, 645)]:
 		_camion(dec, rng, p, conteneurs)
-		await regions.tranche()
+		if not await regions.tranche():
+			return
 	var boite := BoxMesh.new()
 	boite.size = Vector3(12.1, 2.55, 2.42)
 	var mat := ShaderMaterial.new()
 	mat.shader = preload("res://scripts/regions/conteneur.gdshader")
 	await dec.par_carres(boite, conteneurs, mat, 620.0, true)
+	if Regions.ferme():
+		return
 	# lieux
 	for q in Monde.zones():
 		if q.region != "port":
@@ -116,13 +129,17 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 				racine.add_child(g)
 				if not g.construit:
 					await g.fini
+					if Regions.ferme():
+						return
 			"station":
 				dec.station(q)
 			_:
 				dec.facade_lieu(q, {"boutique": q.type == "magasin", "toit": "pans" if q.type == "logement" else "plat", "H": float(q.H)})
-		await regions.tranche()
+		if not await regions.tranche():
+			return
 	m.terminer(racine, Regions.VUE)
-	await regions.tranche()
+	if not await regions.tranche():
+		return
 	await dec.terminer()
 
 
@@ -220,7 +237,8 @@ static func _parc(dec: DecorRegion, rng: RandomNumberGenerator, r: Rect2, portai
 				for dx: float in [-3.0, 3.0]:
 					_uni(bat, Vector3(gx + dx, 17.7, z0 + ny * 1.25), Vector3(1.2, 1.2, ny * 2.5 + 4.2), JAUNE)
 				_uni(bat, Vector3(gx, 16, z0 + ny * 1.25), Vector3(3, 2.2, 3), Color(0.23, 0.25, 0.27))
-			await regions.tranche()
+			if not await regions.tranche():
+				return
 	var x0 := r.position.x - 3.0
 	var x1 := r.end.x + 3.0
 	var zr := r.end.y + 3.0 if portail > r.end.y else r.position.y - 3.0
@@ -228,7 +246,8 @@ static func _parc(dec: DecorRegion, rng: RandomNumberGenerator, r: Rect2, portai
 	for c: Array in [[Vector2(x0, zr), Vector2(1866, zr)], [Vector2(1896, zr), Vector2(x1, zr)], [Vector2(x0, zf), Vector2(x1, zf)],
 			[Vector2(x0, minf(zr, zf)), Vector2(x0, maxf(zr, zf))], [Vector2(x1, minf(zr, zf)), Vector2(x1, maxf(zr, zf))]]:
 		_cloture(dec, c[0], c[1])
-		await regions.tranche()
+		if not await regions.tranche():
+			return
 	var x := r.position.x + 20.0
 	while x < r.end.x:
 		for z: float in [r.position.y + 4.0, r.end.y - 4.0]:
@@ -278,7 +297,8 @@ static func _quai(dec: DecorRegion, rng: RandomNumberGenerator, _racine: Node3D,
 		_uni(bat, Vector3(2047.4, H_QUAI + 0.006, z + 9.0), Vector3(0.3, 0.01, 9.0), Color(0.9, 0.75, 0.15))
 		z += 18.0
 	dec.collision(Vector3(2049.5, 1, 440), Vector3(1.2, 2, 720))
-	await regions.tranche()
+	if not await regions.tranche():
+		return
 	var rochers: Array = []
 	for zb: float in [80.0, 800.0]:
 		var x := 2052.0
@@ -289,9 +309,12 @@ static func _quai(dec: DecorRegion, rng: RandomNumberGenerator, _racine: Node3D,
 			x += 2.4
 		dec.collision(Vector3(2215, 1, zb), Vector3(330, 2, 2.4))
 	await dec.par_carres(null, rochers, dec.mat_feuillage(), 500.0, false)
+	if Regions.ferme():
+		return
 	for pz: float in [190.0, 330.0, 575.0]:
 		_portique(dec, pz)
-		await regions.tranche()
+		if not await regions.tranche():
+			return
 
 
 ## Portique de quai (js/45r1 : STS) : quatre pieds, entretoises, salle des machines, flèche au-dessus de l'eau.

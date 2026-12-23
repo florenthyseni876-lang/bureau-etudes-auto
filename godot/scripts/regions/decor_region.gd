@@ -70,9 +70,12 @@ func terminer() -> void:
 	var regions := Regions.instance
 	for st: Array in batiments.a_poser():
 		batiments.poser(racine, st)
-		await regions.tranche()
+		if not await regions.tranche():
+			return
 	if not _masses.is_empty():
 		await par_carres(null, _masses, mat_feuillage(), portee_arbres, true)
+		if Regions.ferme():
+			return
 	if not _troncs.is_empty():
 		var tronc := CylinderMesh.new()
 		tronc.top_radius = 0.15
@@ -80,6 +83,8 @@ func terminer() -> void:
 		tronc.height = 2.6
 		tronc.radial_segments = 7
 		await par_carres(tronc, _troncs, Outils3D.materiau(Color(0.33, 0.24, 0.16), 0.95), portee_arbres * 0.8, true)
+		if Regions.ferme():
+			return
 		if not _cones.is_empty():
 			var cone := CylinderMesh.new()
 			cone.top_radius = 0.05
@@ -87,8 +92,12 @@ func terminer() -> void:
 			cone.height = 2.3
 			cone.radial_segments = 8
 			await par_carres(cone, _cones, Outils3D.materiau(Color(0.17, 0.4, 0.2), 0.95), portee_arbres, true)
+			if Regions.ferme():
+				return
 	if not _garees.is_empty():
 		await _poser_garees()
+		if Regions.ferme():
+			return
 	if not _buttes.is_empty():
 		var dome := SphereMesh.new()
 		dome.radius = 1.0
@@ -97,15 +106,21 @@ func terminer() -> void:
 		dome.radial_segments = 24
 		dome.rings = 6
 		await par_carres(dome, _buttes, Outils3D.materiau(Color("86ab55"), 0.97), portee_arbres, true)
+		if Regions.ferme():
+			return
 	if not _appliques.is_empty():
 		var globe := BoxMesh.new()
 		globe.size = Vector3(0.45, 0.1, 1.0)
 		var ampoule: Material = (regions.get_parent() as Jeu).ville.mobilier.materiau_ampoule
 		await par_carres(globe, _appliques, ampoule, 200.0, false)
+		if Regions.ferme():
+			return
 		var disque := PlaneMesh.new()
 		disque.size = Vector2.ONE
 		_mat_halo()
 		await par_carres(disque, _seuils, materiau_seuil, 0.0, false)
+		if Regions.ferme():
+			return
 	if not _tetes.is_empty():
 		# la réserve de lumières du mobilier urbain suit aussi ces lampadaires (les plus proches de la caméra éclairent)
 		var mobilier: Mobilier = (regions.get_parent() as Jeu).ville.mobilier
@@ -118,15 +133,21 @@ func terminer() -> void:
 		var disque := PlaneMesh.new()
 		disque.size = Vector2.ONE
 		await par_carres(disque, halos, _mat_halo(), 0.0, false)
+		if Regions.ferme():
+			return
 		var mat := CylinderMesh.new()
 		mat.top_radius = 0.08
 		mat.bottom_radius = 0.12
 		mat.height = 1.0
 		mat.radial_segments = 6
 		await par_carres(mat, _mats, Outils3D.materiau(Color(0.21, 0.24, 0.26), 0.55, 0.6), 260.0, false)
+		if Regions.ferme():
+			return
 		var tete := BoxMesh.new()
 		tete.size = Vector3(0.45, 0.1, 1.0)
 		await par_carres(tete, _tetes, mobilier.materiau_ampoule, 400.0, false)
+		if Regions.ferme():
+			return
 	# petits objets : fusionnés par carré, sinon leur distance de vue se mesurerait depuis le centre de la région
 	var carres := {}
 	for n: Node in fixe.get_children():
@@ -142,10 +163,13 @@ func terminer() -> void:
 			Outils3D.fusionner(c)
 		else:
 			await Outils3D.fusionner_par_tranches(c)
+			if Regions.ferme():
+				return
 		for n: Node in c.find_children("*", "GeometryInstance3D", true, false):
 			var gi := n as GeometryInstance3D
 			gi.visibility_range_end = minf(gi.visibility_range_end, portee_fixe) if gi.visibility_range_end > 0.0 else portee_fixe
-		await regions.tranche()
+		if not await regions.tranche():
+			return
 	if corps.get_child_count() > 0:
 		racine.add_child(corps)
 	else:
@@ -228,7 +252,8 @@ func _poser_garees() -> void:
 		mi.visibility_range_end = 260.0
 		racine.add_child(mi)
 		Outils3D.multimesh(racine, CarrosseriesVille.roue(), roues, materiau_roues, [], 110.0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		await Regions.instance.tranche()
+		if not await Regions.instance.tranche():
+			return
 
 
 ## Matière des feuillages (et des rochers) : couleur par instance ; maillages irréguliers partagés.
@@ -264,7 +289,8 @@ func par_carres(maillage: Mesh, objets: Array, mat: Material, portee: float, omb
 		var mmi := Outils3D.multimesh(racine, m, carres[cle][0], mat, carres[cle][1], portee)
 		if not ombre:
 			mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		await Regions.instance.tranche()
+		if not await Regions.instance.tranche():
+			return
 
 
 # ═══════════ Arbres (js/45rt : tree) ═══════════
@@ -501,6 +527,8 @@ func lieux(region: String, regions: Regions, o: Dictionary = {}) -> void:
 			continue
 		if q.has("concession"):
 			await EquipementsAutoroute._concession({"racine": racine}, q.id)
+			if Regions.ferme():
+				return
 		elif q.type == "garage":
 			var g := Garage.new()
 			g.zone_id = q.id
@@ -509,11 +537,14 @@ func lieux(region: String, regions: Regions, o: Dictionary = {}) -> void:
 			racine.add_child(g)
 			if not g.construit:
 				await g.fini
+				if Regions.ferme():
+					return
 		elif q.type == "station":
 			station(q)
 		else:
 			facade_lieu(q, o.merged({"H": float(q.H)}))
-		await regions.tranche()
+		if not await regions.tranche():
+			return
 
 
 ## Haie basse (js/45b : hedge) de longueur `long`, orientée selon x (horizontale) ou z.

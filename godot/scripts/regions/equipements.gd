@@ -25,6 +25,8 @@ static func _concession(u: Dictionary, id: String) -> void:
 	(u.racine as Node3D).add_child(c)
 	if not c.construit:
 		await c.fini
+		if Regions.ferme():
+			return
 
 
 static func _peage(u: Dictionary) -> void:
@@ -52,7 +54,8 @@ static func _aire(u: Dictionary, regions: Regions) -> void:
 		while x < r.end.x - 3.0:
 			m.dalle(Rect2(x - 0.06, r.position.y + (12.0 if r.size.y > 30.0 else 0.7), 0.12, 5.0), 0.035, RouteMaillage.BLANC)
 			x += 3.2
-	await regions.tranche()
+	if not await regions.tranche():
+		return
 	for i in 4:
 		var p := Vector3(462.0 + i * 12.0, 0, 380.4)
 		dec.uni(p + Vector3(0, 0.76, 0), Vector3(2.2, 0.08, 0.8), Color("8a6a44"))
@@ -85,8 +88,10 @@ static func _aire(u: Dictionary, regions: Regions) -> void:
 	while x < 560.0:
 		dec.lampadaire(Vector2(x, 508), Vector2(0, -1))
 		x += 28.0
-	await regions.tranche()
+	if not await regions.tranche():
+		return
 	dec.station(Monde.zone("station_aire"))
-	await regions.tranche()
+	if not await regions.tranche():
+		return
 	m.terminer(racine, Regions.VUE)
 	await dec.terminer()

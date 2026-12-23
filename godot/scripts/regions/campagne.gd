@@ -138,14 +138,16 @@ static func _case(u: Dictionary, r: Rect2, regions: Regions) -> void:
 	for i in n:
 		for j in k:
 			var p := Rect2(r.position + Vector2(i * CASE / n + 4.0, j * CASE / k + 4.0), Vector2(CASE / n - 8.0, CASE / k - 8.0))
-			await regions.tranche()
+			if not await regions.tranche():
+				return
 			if not _libre(p, 7.0, proches, regions):
 				continue
 			if ferme:
 				ferme = false
 				RegionValcombe._ferme(dec, p.get_center() - Vector2(6, 10))
 				_tracteur(m, dec, p.get_center() + Vector2(-14, 22))
-				await regions.tranche()
+				if not await regions.tranche():
+					return
 				continue
 			if bosquet:
 				bosquet = false
@@ -161,6 +163,8 @@ static func _case(u: Dictionary, r: Rect2, regions: Regions) -> void:
 			nb_champs += 1
 			if culture[2]:
 				await _pre(m, dec, p.grow(-1.0), rng, regions)
+				if Regions.ferme():
+					return
 			elif rng.randf() < 0.8:
 				if rng.randf() < 0.5:
 					_haie(dec, p.position + Vector2(1, -1.5), Vector2(p.end.x - 1.0, p.position.y - 1.5), rng)
@@ -175,7 +179,8 @@ static func _case(u: Dictionary, r: Rect2, regions: Regions) -> void:
 		racine.add_child(mi)
 	u.champs = nb_champs
 	m.terminer(racine, 620.0)
-	await regions.tranche()
+	if not await regions.tranche():
+		return
 	await dec.terminer()
 
 
@@ -217,13 +222,15 @@ static func _pre(m: RouteMaillage, dec: DecorRegion, r: Rect2, rng: RandomNumber
 		for y: float in [0.45, 0.8, 1.1]:
 			m.cable(a, y, b, y)
 		m._collision(a, b, 1.2, 0.3)
-		await regions.tranche()
+		if not await regions.tranche():
+			return
 	if minf(r.size.x, r.size.y) > 60.0:
 		var rayon := rng.randf_range(16.0, 24.0)
 		var h := rng.randf_range(2.5, 5.0)
 		var p := Vector2(rng.randf_range(r.position.x + rayon + 5.0, r.end.x - rayon - 5.0), rng.randf_range(r.position.y + rayon + 5.0, r.end.y - rayon - 5.0))
 		dec.butte(p, rayon, h)
-		await regions.tranche()
+		if not await regions.tranche():
+			return
 		for i in 3 + rng.randi() % 4:
 			var v := Vector2(rng.randf_range(r.position.x + 6.0, r.end.x - 6.0), rng.randf_range(r.position.y + 6.0, r.end.y - 6.0))
 			if v.distance_to(p) > rayon + 3.0:
@@ -250,20 +257,24 @@ static func abords(e: Dictionary, s0: float, s1: float, m: RouteMaillage, dec: D
 		var pont: float = PONTS.get(e.id, -1.0)
 		if pont >= s0 and pont < s1:
 			_pont(m, e, pont)
-			await regions.tranche()
+			if not await regions.tranche():
+				return
 		for v: Vector2 in ANTIBRUIT.get(e.id, []):
 			var a := maxf(s0, v.x if v.x >= 0.0 else float(e.longueur) + v.x)
 			var b := minf(s1, v.y if v.x >= 0.0 else float(e.longueur) + v.y)
 			if b - a > 4.0:
 				for sd: float in [1.0, -1.0]:
 					_antibruit(m, e, a, b, sd)
-					await regions.tranche()
+					if not await regions.tranche():
+						return
 		return
 	if e.classe != "nationale":
 		return
 	var ch: Chemin = e.chemin
 	var demi := float(e.c.demi)
 	await _ligne_electrique(m, e, s0, s1, regions)
+	if Regions.ferme():
+		return
 	if String(e.id) in PLATANES:
 		var s := ceilf(maxf(s0, 70.0) / 13.0) * 13.0
 		while s < minf(s1, float(e.longueur) - 60.0):
@@ -272,7 +283,8 @@ static func abords(e: Dictionary, s0: float, s1: float, m: RouteMaillage, dec: D
 				if _abord_libre(q, regions, e, 1.5, 0.0):
 					dec.arbre(q.x, q.y, 1.55 + fmod(s * 7.0 + sd * 3.0, 5.0) * 0.05)
 			s += 13.0
-			await regions.tranche()
+			if not await regions.tranche():
+				return
 		s = ceilf(maxf(s0, 90.0) / 60.0) * 60.0
 		while s < minf(s1, float(e.longueur) - 80.0):
 			for sd: float in [1.0, -1.0]:
@@ -286,11 +298,13 @@ static func abords(e: Dictionary, s0: float, s1: float, m: RouteMaillage, dec: D
 					for k in 3:
 						m._collision(ch.pos(s + k * 11.3, o), ch.pos(s + (k + 1) * 11.3, o), 1.5, 1.2)
 			s += 60.0
-			await regions.tranche()
+			if not await regions.tranche():
+				return
 	for l: Array in LIEUX:
 		if l[0] == e.id and l[1] >= s0 and l[1] < s1:
 			_lieu_dit(e, l[1], l[2], l[3], dec, racine)
-			await regions.tranche()
+			if not await regions.tranche():
+				return
 	var s := ceilf(s0 / 200.0) * 200.0 + 100.0
 	while s < s1:
 		var q := ch.pos(s, -(demi + 0.6))
@@ -337,7 +351,8 @@ static func _ligne_electrique(m: RouteMaillage, e: Dictionary, s0: float, s1: fl
 					m.cable(a + na * k, 8.7, c, 8.0)
 					m.cable(c, 8.0, b + nb * k, 8.7)
 		s += 45.0
-		await regions.tranche()
+		if not await regions.tranche():
+			return
 
 
 static func _lieu_dit(e: Dictionary, s: float, nom: String, abri: bool, dec: DecorRegion, racine: Node3D) -> void:
@@ -466,7 +481,8 @@ static func _hameau(u: Dictionary, h: Dictionary, regions: Regions) -> void:
 					en.position = pf + f * 0.14 + Vector3(0, 3.1, 0)
 					en.rotation.y = atan2(f.x, f.z)
 				n += 1
-				await regions.tranche()
+				if not await regions.tranche():
+					return
 			s += pas
 	# place pavée : fontaine, tilleuls ; chapelle en face
 	var pq := ch.pos(h.place, demi + 12.0)
@@ -496,10 +512,12 @@ static func _hameau(u: Dictionary, h: Dictionary, regions: Regions) -> void:
 			var q := ch.pos(s + (14.0 if sd < 0.0 else 0.0), sd * (demi + 1.5))
 			dec.lampadaire(q, ch.pos(s + (14.0 if sd < 0.0 else 0.0), 0.0) - q, 6.0)
 		s += 28.0
-	await regions.tranche()
+	if not await regions.tranche():
+		return
 	u.maisons_hameau = n
 	m.terminer(racine, Regions.VUE)
-	await regions.tranche()
+	if not await regions.tranche():
+		return
 	await dec.terminer()
 
 
