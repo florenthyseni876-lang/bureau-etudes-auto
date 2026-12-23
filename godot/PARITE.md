@@ -216,7 +216,7 @@ Le Bureau d'études (`js/00` à `js/31`) a son propre audit, en fin de fichier.
 
 # Bureau d'études et constructeur (`js/00` à `js/31`, scénarios 01 à 09)
 
-Audit du 23 décembre 2026, même méthode : environ 1 400 textes du web cherchés dans Godot (73 sans équivalent proche, tous lus), libellés de
+Audit du 23 décembre 2026, même méthode : environ 1 400 textes du web cherchés dans Godot (74 sans équivalent proche, tous lus), libellés de
 boutons et de titres, puis lecture des écrans web page par page face aux écrans Godot. Les calculs (moteur, véhicule, banc, essais, marché,
 presse, rivaux, marketing, courses) sont comparés au web par `tests/domaines/bureau.gd` : aucun écart connu.
 
