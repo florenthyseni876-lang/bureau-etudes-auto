@@ -24,7 +24,9 @@ var _prix := 0.0
 var _nom: LineEdit
 
 
-static func ouvrir_libre(p_car: Carriere) -> EcranConception:
+static func ouvrir_libre(p_car: Carriere, hors_partie := false) -> EcranConception:
+	if hors_partie:
+		return ouvrir(p_car, LibreBE.hors_carriere())
 	if not p_car.c.get("libre") is Dictionary:
 		p_car.c.libre = {}
 	return ouvrir(p_car, LibreBE.new(p_car.c.libre))
@@ -100,7 +102,7 @@ func _cote() -> void:
 
 ## Mission du Centre technique en cours sur ce projet ?
 func _mission() -> bool:
-	return e.libre and car.c.get("mission") is Dictionary
+	return e.libre and not (e as LibreBE).hors_partie and car.c.get("mission") is Dictionary
 
 
 ## Voitures de base du mode libre, et nom du projet.
@@ -140,6 +142,12 @@ func _titre_visible() -> String:
 
 func _titre() -> void:
 	_lbl_titre.text = ("Mission : %s" % car.c.mission.titre) if _mission() else (("Bureau d'études libre : « %s »" if e.libre else "Conception de « %s »") % e.S.name)
+
+
+func _exit_tree() -> void:
+	super()
+	if e.libre:
+		(e as LibreBE).enregistrer()
 
 
 func _verrouiller() -> void:
@@ -481,7 +489,7 @@ func _moteurs(o: Container) -> void:
 
 ## Moteurs enregistrés (js/27) : garder celui-ci, en remonter ou en supprimer un, et l'essayer au banc.
 func _mes_moteurs(o: Container) -> void:
-	boutons_ligne(o, [["Essayer ce moteur au banc", func() -> void: EcranBanc.ouvrir(car, e)]])
+	boutons_ligne(o, [["Essayer ce moteur au banc", func() -> void: EcranBanc.ouvrir(car, e)], ["Le monter à l'atelier", func() -> void: EcranMontage.ouvrir(car, e, str(e.S.name))]])
 	var l := MesMoteursBE.liste(e)
 	var t := _tete(o, "Mes moteurs", "")
 	(t[2] as Label).text = "%d enregistré%s" % [l.size(), "s" if l.size() > 1 else ""] if not l.is_empty() else ""

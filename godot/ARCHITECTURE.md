@@ -226,8 +226,10 @@ banc d'essai `EcranBanc.ouvrir(car)` sur le modèle `BancBE` (js/08, 12, 14 : te
 40 moteurs) ; moteurs enregistrés `MesMoteursBE` (js/27, dans `G.moteurs`). Un `EcranBE` met la ville en pause et la relance à la fermeture
 du dernier écran empilé : ne pas utiliser `pause_jeu` avec lui ; voiture conçue en 3D : `Voiture3dBE.creer(conception)` (js/24, 60 à 110 ms, à garder plutôt qu'à refaire), plateau tournant `Vue3dBE`,
 moteur en 3D : `Moteur3dBE.creer(moteur)` (js/07 et 07b, 55 ms en moyenne ; `pieces`, `poser(angle)`, `ecorcher`, `chauffer(T, thermique, casse)`, `designer(i)` ; pièces comparées au web sur 79 moteurs) et ses commandes `VueMoteurBE`,
-mode libre `EcranConception.ouvrir_libre(car)` (projet `LibreBE` : ni époque ni marque, gardé dans `c.libre`) ; missions d'ingénieur du Centre technique `MissionsBE` (js/42 : `centre(car)`, `evaluer`, `soumettre` ; état `c.mission`, `c.grade`),
-essais de la voiture `EcranEssais.ouvrir(car)` (js/11, 17, 25, 26) sur le modèle `EssaisBE` (départ arrêté, vitesse stabilisée, endurance, fiche technique ; identiques au web sur 40 voitures) et la piste en 3D `PisteBE` (cinq décors, quatre vues), son en direct `SonEssaiBE`,
+mode libre `EcranConception.ouvrir_libre(car)` (projet `LibreBE` : ni époque ni marque, gardé dans `c.libre` ; depuis le menu principal, `ouvrir_libre(car, true)`, gardé dans `user://bureau_libre.json` sans toucher à la partie) ; missions d'ingénieur du Centre technique `MissionsBE` (js/42 : `centre(car)`, `evaluer`, `soumettre` ; état `c.mission`, `c.grade`),
+essais de la voiture `EcranEssais.ouvrir(car)` (js/11, 17, 25, 26) sur le modèle `EssaisBE` (départ arrêté, vitesse stabilisée, endurance, fiche technique ; identiques au web sur 40 voitures) atelier de montage `EcranMontage.ouvrir(car, projet, nom)` (js/28 : règles `MontageBE`, hall 3D `AtelierMontageBE`, première personne au clavier, à la souris ou à la manette),
+et la piste en 3D `PisteBE` (cinq décors, quatre vues), son en direct `SonEssaiBE`,
+fatigue, casse et pannes provoquées communes au banc et à la piste : `EntrepriseBE.usure`,
 roues à part pour les faire tourner : `Voiture3dBE.creer(conception, true)`,
 modèles en vente exposés au quai de l'usine siège ; dessins `DessinVoitureBE` (profil 2D) et `GrapheBE` (courbes, barres). Accès : bureau d'études ou porte de l'usine siège, terrain industriel.
 Honnêteté (js/49, `scripts/carriere/arnaque.gd`, `car.arnaque`, classe `Arnaque`, état `c.arn`) : facture arrondie
@@ -289,6 +291,8 @@ Ancres de la baie utilisées : `coils` (tableau, un par cylindre), `gearbox`, `b
   `construire(unite, regions)`. Décor commun : `DecorRegion` ; chaussées : `RouteMaillage`.
 - `TraficRegions` (nœud `TraficRegions` du jeu) : voitures sur les files des régions quand la caméra sort de la ville ; `imposer(n)`,
   `poser(voie, s, v)`, `vider()`, `etape(dt)`, `stats()`. Un choc avec le joueur émet « circulation:choc », comme en ville.
+  Portes de la ville : `Circulation` et `TraficRegions` se passent les voitures (`vers_regions`, `accueillir`) ; aucune n'apparaît ni
+  ne disparaît à vue à moins de `Circulation.A_VUE` (150 m). Les bouts de rue sans suite ne sont parcourus que vers la ville.
 - `VoiesRegions.liste()` : files de circulation des régions et leurs raccords, au format de `RoutesPolice.ajouter_voies()`.
 - Événements : « monde:garage_construit », « monde:concession_construite » ({zone}) quand un lieu d'une région vient d'être bâti ;
   « regions:peage » ({montant}).

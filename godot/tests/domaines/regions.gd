@@ -16,6 +16,7 @@ func tests() -> Array:
 		["Campagne entre les régions : champs, hameaux, limitations, horizon", _test_campagne],
 		["Voies de circulation des régions (police, trafic)", _test_voies_circulation],
 		["Trafic sur l'autoroute et dans les régions : files, distances, accidents", _test_trafic],
+		["Portes de la ville : aucune voiture n'apparaît ni ne disparaît à vue", _test_portes],
 		["Trafic : arrêt derrière le joueur, choc, coût par image", _test_trafic_joueur, MESURE],
 		["Ville → Les Pins à 130 km/h : pire image et mémoire", _test_passage, MESURE],
 		["Autoroute A2 → Port-Neuf à 130 km/h : pire image et mémoire", _test_passage_port, MESURE],
@@ -609,7 +610,7 @@ func _test_trafic() -> Array:
 	for lieu: Array in [["échangeur Centre", Vector3(0, 3, 470)], ["Les Pins", Vector3(0, 3, 1430)], ["Port-Neuf", Vector3(1760, 3, 440)]]:
 		var cam := _camera(lieu[1], lieu[1] + Vector3(10, 0, 30))
 		t.vider()
-		t.imposer(TraficRegions.MAX)
+		t.imposer(TraficRegions.PAR_QUALITE[3])
 		var chocs := {}
 		var km := 0.0
 		var depasse := 0
@@ -651,6 +652,82 @@ func _test_trafic() -> Array:
 	return [erreurs.is_empty(), "; ".join(details) + ("" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs))]
 
 
+## À chaque pas, toute voiture vue à moins de 145 m existait au pas précédent au même endroit (à 2 m près), et
+## inversement : elle peut changer de module à la porte, pas apparaître ni disparaître.
+func _test_portes() -> Array:
+	var t: TraficRegions = jeu.get_node("TraficRegions")
+	var ville := jeu.get_node("Circulation") as Circulation
+	t.set_process(false)
+	ville.auto = false
+	Partie.minute = 8.0 * 60.0
+	jeu.camera.set_process(false)
+	jeu.camera.set_physics_process(false)
+	jeu.descendre()
+	var erreurs: Array[String] = []
+	var details: Array[String] = []
+	var accrochages := {}
+	# [position, regard] : aux quatre portes, dehors vers la ville, dedans vers la nationale, au coin des rues sans suite
+	for vue: Array in [[Vector3(9, 2, 345), Vector3(0, 0, -1)], [Vector3(9, 2, 230), Vector3(0, 0, 1)], [Vector3(340, 2, 9), Vector3(-1, 0, 0)],
+			[Vector3(-250, 2, 9), Vector3(-1, 0, 0)], [Vector3(9, 2, -335), Vector3(0.3, 0, 1)], [Vector3(141, 2, 200), Vector3(0, 0, 1)]]:
+		var p: Vector3 = vue[0]
+		var regard := (vue[1] as Vector3).normalized()
+		jeu.camera.global_position = p
+		jeu.camera.look_at(p + regard)
+		jeu.pieton.global_position = Vector3(p.x, 0, p.z)
+		ville.vider()
+		t.vider()
+		ville.imposer_densite(0, 30)
+		t.imposer(20)
+		var passages := 0
+		var avant: Array[Vector2] = []
+		var vus := 0
+		for i in 30 * 90:
+			var hors := _nombre(t.voitures)
+			ville.etape(1.0 / 30.0)
+			passages += maxi(0, _nombre(t.voitures) - hors)
+			hors = _nombre(ville.voitures)
+			t.etape(1.0 / 30.0)
+			passages += maxi(0, _nombre(ville.voitures) - hors)
+			var ici: Array[Vector2] = []
+			var aux_portes: Array[Dictionary] = []
+			for c: Dictionary in ville.voitures + t.voitures:
+				if c.on:
+					ici.append(Vector2(c.x, c.z))
+					if absf(maxf(absf(c.x), absf(c.z)) - Circulation.PORTE) < 45.0:
+						aux_portes.append(c)
+			for a in aux_portes.size():
+				for b in range(a + 1, aux_portes.size()):
+					var ca := aux_portes[a]
+					var cb := aux_portes[b]
+					if Vector2(ca.x - cb.x, ca.z - cb.z).length() < 6.0 and Circulation._chevauchent(ca, cb):
+						var qui := "%d%s-%d%s" % [ca.i, "r" if ca.has("gab") else "v", cb.i, "r" if cb.has("gab") else "v"]
+						if not accrochages.has(qui):
+							accrochages[qui] = "accrochage %s en (%.0f, %.0f)" % [qui, ca.x, ca.z]
+			if i > 30:
+				var o := Vector2(p.x, p.z)
+				for sens: Array in [[ici, avant, "apparaît"], [avant, ici, "disparaît"]]:
+					for q: Vector2 in sens[0]:
+						var d := q - o
+						if d.length() > 145.0 or d.normalized().dot(Vector2(regard.x, regard.z)) < 0.45:
+							continue
+						vus += 1
+						if not (sens[1] as Array).any(func(r: Vector2) -> bool: return r.distance_to(q) < 2.0):
+							erreurs.append("%s en (%.0f, %.0f), à %.0f m" % [sens[2], q.x, q.y, d.length()])
+			avant = ici
+		details.append("%d" % passages)
+		if vus < 1000 and p.x != 141.0:   # la rue sans suite est calme
+			erreurs.append("presque personne à voir en (%.0f, %.0f)" % [p.x, p.z])
+	erreurs.append_array(accrochages.values())
+	if details.all(func(n: String) -> bool: return n == "0"):
+		erreurs.append("aucune voiture n'a passé une porte")
+	return [erreurs.is_empty(), "6 points de vue, 90 s chacun ; voitures passées d'un côté à l'autre : %s%s" % [", ".join(details),
+		"" if erreurs.is_empty() else " ; %d ERREURS : " % erreurs.size() + "; ".join(erreurs.slice(0, 8))]]
+
+
+func _nombre(l: Array[Dictionary]) -> int:
+	return l.reduce(func(n: int, c: Dictionary) -> int: return n + (1 if c.on else 0), 0)
+
+
 func _test_trafic_joueur() -> Array:
 	var t: TraficRegions = jeu.get_node("TraficRegions")
 	t.set_process(false)
@@ -687,7 +764,7 @@ func _test_trafic_joueur() -> Array:
 	if c.on and c.v < 5.0:
 		erreurs.append("ne repart pas (%.1f m/s)" % c.v)
 	# coût avec le maximum de voitures
-	t.imposer(TraficRegions.MAX)
+	t.imposer(TraficRegions.PAR_QUALITE[3])
 	for i in 600:
 		t.etape(1.0 / 60.0)
 	var t0 := Time.get_ticks_usec()

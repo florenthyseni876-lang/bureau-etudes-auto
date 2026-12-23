@@ -619,7 +619,14 @@ func _test_employes_jeu() -> Array:
 	PanneauxEmployes.bureau(car, z)
 	await _images(2)
 	var bureau_ok: bool = _panneau() != null and _panneau().appuyer("Commencer l'entretien")
-	await _images(2)
+	await _images(3)
+	# face au candidat : son visage est à l'écran, à gauche du dialogue ; la vue du joueur revient à la fin
+	var face := _panneau() as PanneauEntretien
+	var cam := jeu.get_viewport().get_camera_3d()
+	var face_ok := false
+	if face and face.candidat() and cam != jeu.camera:
+		var q := cam.unproject_position(face.candidat().to_global(Vector3(0, 1.22, 0)))
+		face_ok = not cam.is_position_behind(face.candidat().global_position) and q.x > 60.0 and q.x < face._fenetre.position.x - 60.0 and q.y > 60.0 and q.y < face.size.y - 60.0
 	var echanges := 0
 	while _panneau() != null and echanges < 12 and not _panneau().appuyer("« D'accord pour %s. »" % Partie.euros(float(best.pret))):
 		var bs := _panneau().boutons().filter(func(b: Button) -> bool: return b.text.begins_with("«") and not b.text.begins_with("« Je vous") and not b.text.begins_with("« Merci, mais"))
@@ -637,6 +644,8 @@ func _test_employes_jeu() -> Array:
 			break
 	await _images(2)
 	Interface.fermer_tout()
+	await _images(2)
+	bureau_ok = bureau_ok and face_ok and jeu.get_viewport().get_camera_3d() == jeu.camera
 	if eq.staff(z).is_empty():
 		return [false, "annonce : %s ; candidat arrivé : %s ; bureau : %s ; %d échanges ; personne n'a été embauché" % [annonce, arrive, bureau_ok, echanges]]
 	var e: Dictionary = eq.staff(z)[0]

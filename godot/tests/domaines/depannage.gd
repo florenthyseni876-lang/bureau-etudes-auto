@@ -11,6 +11,7 @@ func tests() -> Array:
 		["Durite fendue : la voiture de l'automobiliste levée sur mes chandelles", _test_durite],
 		["Remorquage : refusé sans sangle, puis l'automobiliste devient client du garage", _test_remorquage],
 		["Rien n'est imposé : ignorer, refuser, renoncer ou rater ne coûte rien", _test_libre],
+		["L'automobiliste fidèle repasse au garage, un jour plus tard", _test_fidele],
 		["Pannes au niveau du joueur, places libres au bord des rues", _test_tirages],
 		["Sauvegarde : la panne en cours est retrouvée, le travail commencé ne bloque pas", _test_sauvegarde],
 	]
@@ -235,6 +236,24 @@ func _test_libre() -> Array:
 	d.depanneuse()
 	var gratif := Partie.argent - 500.0
 	return [not ouvert and ignoree and commence and fini and intact and pire == 10.0 and gratif >= 6.0, "aucun panneau imposé %s ; ignorée, refusée, abandonnée en plein travail : argent, réputation et voiture intacts %s ; dix erreurs : encore %s ; dépanneuse : +%s" % [not ouvert, intact and fini, Partie.euros(pire), Partie.euros(gratif)]]
+
+
+func _test_fidele() -> Array:
+	var d := _dep()
+	var a := jeu.atelier
+	(jeu.get_meta("carriere") as Carriere).embaucher("meca")
+	a.arrivees_automatiques = false
+	Partie.minute = 600.0
+	d.fideles = [{"nom": "Mme Roux", "jour": Partie.jour}]
+	d._fidele()
+	var jour_meme := a.ordres.size()
+	var jours := 0
+	while a.ordres.is_empty() and jours < 40:
+		jours += 1
+		d.fideles[0].jour = Partie.jour - 1      # un matin de plus : une chance sur deux
+		d._fidele()
+	var bon: bool = jour_meme == 0 and a.ordres.size() == 1 and str(a.ordres[0].client) == "Mme Roux" and not a.ordres[0].has("noir") and d.fideles.is_empty()
+	return [bon, "pas le jour même ; au garage après %d matin(s) : %s, client ordinaire, une seule fois" % [jours, a.ordres[0].client if not a.ordres.is_empty() else "personne"]]
 
 
 func _test_tirages() -> Array:

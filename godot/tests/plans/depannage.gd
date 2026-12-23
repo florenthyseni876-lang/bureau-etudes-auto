@@ -17,6 +17,7 @@ func _preparer(id: String) -> Depannage:
 	var d := Depannage.de(jeu)
 	d.hasard = false
 	d._tout_retirer()
+	Tuning.de(jeu).lire({})        # restes d'un autre plan
 	Partie.argent = 640.0
 	d.ma.coffre = {"outils": {"cric": 1, "cables": 1, "roue": 1, "sangle": 1}, "conso": {}, "pieces": {}}
 	if jeu.mode == "volant":

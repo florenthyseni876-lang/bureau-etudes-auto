@@ -42,8 +42,9 @@ function serveur() {
     const KM = END_KM.map((x) => x[0]), STY = Object.keys(END_STYLE), CARE = Object.keys(END_CARE);
     for (let i = 0; i < 40; i++) {
       Object.assign(S, DEF, ENG_BASE, MO[(i * 7) % MO.length][1], { body: corps[i % corps.length], drive: ['fwd', 'rwd', 'awd'][i % 3], name: 'Essai ' + i, gearbox: ['man', 'auto', 'dct'][i % 3] }, i % 4 === 3 ? { boost: 2.2, limiter: 8500, oilFill: 60 } : {}); sanitize();
+      ui.faults = {}; if (i % 4 === 1) { const F = Object.keys(FAULTS); ui.faults[F[i % 9]] = true; ui.faults[F[(i * 2 + 3) % 9]] = true; }
       M.E = computeEngine(S); M.C = computeCar(S, M.E); ui.dmg = {}; ui.broken = null;
-      const tr = M.C.trace, c = { S: JSON.parse(JSON.stringify(S)), fiche: fiche() };
+      const tr = M.C.trace, c = { S: JSON.parse(JSON.stringify(S)), fiche: fiche(), pannes: Object.keys(FAULTS).filter(faultOn) };
       c.departs = [400, 1000].map((dist) => { let end = tr.findIndex((p) => p.x >= dist); if (end < 0) end = tr.length - 1; const rb = runBreak(end); return { i: rb.k ? rb.i : end, k: rb.k || '', d: rb.d }; });
       // js/11 stepCruise, sans dessin
       const D = M.C.dyn, E = M.E, C = M.C, n = D.gears.length, r = { t: 0, v: 0, x: 0, g: 0, sh: 0 }, vise = [130, 90, 250][i % 3]; c.vise = vise; c.route = [];
@@ -75,7 +76,7 @@ function serveur() {
       cas.push(c);
     }
     Math.random = vrai; for (const k in S) if (!(k in garde)) delete S[k];
-    Object.assign(S, garde); Object.assign(ui, gui); M.E = computeEngine(S); M.C = computeCar(S, M.E);
+    Object.assign(S, garde); Object.assign(ui, gui); ui.faults = {}; M.E = computeEngine(S); M.C = computeCar(S, M.E);
     return cas;
   });
   const sortie = path.join(__dirname, 'bureau_essais_references.json');

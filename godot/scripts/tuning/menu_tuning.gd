@@ -214,6 +214,8 @@ func _titre(z: Container, texte: String) -> void:
 
 
 func _detail(o: Dictionary) -> String:
+	if o.stock:
+		return "pièce dans le stock de l’atelier · %d min · niveau %d%s" % [o.time, o.niv, "\n" + str(o.why[0]) if not o.ok and not o.why.is_empty() else ""]
 	return "%s %s%s · %d min · niveau %d%s" % ["pièce" if o.lieu != "style" or not (o.booth or str(o.nom).begins_with("Covering")) else "fournitures", Partie.euros(o.part), " + pose " + Partie.euros(o.labor) if o.labor > 0.0 else " · pose par vos soins", o.time, o.niv,
 		"\n" + str(o.why[0]) if not o.ok and not o.why.is_empty() else ""]
 
