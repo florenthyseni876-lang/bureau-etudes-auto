@@ -187,11 +187,15 @@ func plus_proche(x: float, z: float, marge: float = 0.0) -> Dictionary:
 	return meilleur
 
 
-## Limitation de vitesse (km/h) de la route sous le point ; −1 hors des routes des régions.
+const ACCOTEMENT := 12.0   ## m : mordre sur l'herbe le long de l'autoroute ne fait pas passer à 50 km/h
+
+## Limitation de vitesse (km/h) de la route sous le point, ou de celle que l'on longe ; −1 hors des routes des régions.
 func limite(x: float, z: float) -> int:
 	var q := plus_proche(x, z)
 	if q.is_empty():
-		return -1
+		q = plus_proche(x, z, ACCOTEMENT)
+		if q.is_empty() or q.classe == "anneau":
+			return -1
 	if q.classe == "anneau":
 		return 30
 	return int(q.troncon.limite)
