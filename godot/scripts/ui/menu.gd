@@ -99,6 +99,8 @@ func _ligne(parent: Control, libelle: String, controle: Control) -> void:
 	l.add_theme_font_size_override("font_size", 16)
 	h.add_child(l)
 	controle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if controle is HSlider:
+		controle.size_flags_vertical = Control.SIZE_SHRINK_CENTER      # en face de son libellé
 	h.add_child(controle)
 	parent.add_child(h)
 

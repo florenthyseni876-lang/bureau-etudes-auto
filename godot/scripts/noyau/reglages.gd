@@ -21,8 +21,8 @@ const RETROVISEURS := ["Selon la qualité", "Désactivé", "4 vues par seconde",
 ## Ce que chaque niveau change à l'écran, dit simplement.
 const EFFETS_QUALITE := ["Pas d'ombres, image 3D un peu moins nette. Pour les ordinateurs portables simples.",
 	"Ombres au sol et contours adoucis. Pour le Steam Deck et les cartes d'entrée de gamme.",
-	"Ombres plus fines, creux assombris (sous les voitures, dans les angles), contours nets.",
-	"Ombres précises jusqu'au bout de la rue, lumière qui rebondit, reflets sur le sol et la peinture, légère brume. Pour les cartes puissantes."]
+	"Ombres plus loin dans la rue, creux assombris (sous les voitures, dans les angles), contours nets.",
+	"Ombres douces jusqu'au bout de la rue, lumière qui rebondit d'un mur à l'autre, reflets, légère brume. Pour les cartes puissantes."]
 const RETRO_QUALITE := [0, 4, 8, 8]
 const ETAPES_SUIVANTES := ["Pour les premiers travaux", "Toujours", "Jamais"]   ## js/46 : aide « auto », « on », « off »
 const DISPOSITIONS := ["Automatique (clavier détecté)", "AZERTY", "QWERTY"]

@@ -266,7 +266,7 @@ func appliquer_qualite() -> void:
 	ville.regler_qualite(q)
 	var vp := get_viewport()
 	vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][q]
-	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
+	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q <= 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 	# Ultra : antialiasing temporel en plus du MSAA ×4 (Forward+ seulement)
 	vp.use_taa = q >= 3 and RenderingServer.get_current_rendering_method() == "forward_plus"
 	vp.scaling_3d_scale = CarteGraphique.echelle(q, float(get_window().size.y))
