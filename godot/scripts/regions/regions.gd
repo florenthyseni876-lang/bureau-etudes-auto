@@ -152,6 +152,9 @@ func _construire_morceau(u: Dictionary, e: Dictionary, s0: float, s1: float) -> 
 	await Campagne.abords(e, s0, s1, m, dec, r, self)
 	if Regions.ferme():
 		return
+	await AbordsRoute.border(e, s0, s1, m, dec, r, self)
+	if Regions.ferme():
+		return
 	if not await tranche():
 		return
 	m.terminer(r, VUE)

@@ -15,6 +15,7 @@ func tests() -> Array:
 		["Corniche du Mistral : relief, routes à plat, garage, mer", _test_montagne],
 		["Campagne entre les régions : champs, hameaux, limitations, horizon", _test_campagne],
 		["Commerces, terrasses, bancs et abribus de chaque lieu, occupés à son approche", _test_commerces],
+		["Abords des routes : herbes, talus et panneaux jamais sur une chaussée", _test_abords],
 		["Voies de circulation des régions (police, trafic)", _test_voies_circulation],
 		["Trafic sur l'autoroute et dans les régions : files, distances, accidents", _test_trafic],
 		["Portes de la ville : aucune voiture n'apparaît ni ne disparaît à vue", _test_portes],
@@ -908,3 +909,49 @@ func _test_commerces() -> Array:
 	c.vider()
 	c.auto = true
 	return [erreurs.is_empty(), "%s%s" % [" ; ".join(bilan), "" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs)]]
+
+
+## Herbes, talus et panneaux restent hors de toutes les chaussées et accotements ; les talus retombent à zéro aux échangeurs et
+## aux ouvertures des glissières ; ils n'ajoutent aucun bloc solide.
+func _test_abords() -> Array:
+	var reg := _regions()
+	var erreurs: Array[String] = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var touffes := 0
+	var talus_m := 0.0
+	var haut := 0.0
+	for e in reg.reseau.troncons:
+		if not e.classe in ["autoroute", "nationale", "dep"]:
+			continue
+		var mal := 0
+		var s := 0.0
+		while s < float(e.longueur):
+			for t: Transform3D in AbordsRoute.touffes_de(e, s, minf(s + 45.0, e.longueur), rng, reg)[0]:
+				touffes += 1
+				if not reg.reseau.plus_proche(t.origin.x, t.origin.z).is_empty():
+					mal += 1
+			s += 45.0
+		if mal > 0:
+			erreurs.append("%s : %d touffes sur une route" % [e.id, mal])
+		if e.classe != "autoroute":
+			continue
+		for sd: float in [-1.0, 1.0]:
+			s = 0.0
+			while s <= float(e.longueur):
+				var h := AbordsRoute.hauteur_talus(e, s, sd, reg)
+				haut = maxf(haut, h)
+				if h > 0.0:
+					talus_m += 10.0
+					var bouts := minf(s, float(e.longueur) - s)
+					if bouts < 50.0:
+						erreurs.append("%s : talus à %.0f m d'un échangeur" % [e.id, bouts])
+					for o: float in [14.0, 16.6, 19.3]:
+						var p: Vector2 = (e.chemin as Chemin).pos(s, sd * o)
+						if not reg.reseau.plus_proche(p.x, p.y).is_empty():
+							erreurs.append("%s : talus sur une route à %.0f m" % [e.id, s])
+				s += 10.0
+	if touffes < 4000 or talus_m < 2000.0 or haut > 3.01:
+		erreurs.append("%d touffes, %.0f m de talus, %.1f m de haut" % [touffes, talus_m, haut])
+	return [erreurs.is_empty(), "%d touffes d'herbe ; %.1f km de talus, %.1f m au plus haut%s" % [touffes, talus_m / 1000.0, haut,
+		"" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs.slice(0, 8))]]
