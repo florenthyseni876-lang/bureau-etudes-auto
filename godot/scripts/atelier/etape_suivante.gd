@@ -31,6 +31,8 @@ func _ready() -> void:
 
 
 func active() -> bool:
+	if Partie.invite:
+		return false
 	if imposee:
 		return true
 	match Reglages.etape_suivante:
