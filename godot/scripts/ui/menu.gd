@@ -253,6 +253,11 @@ func _construire_reglages() -> void:
 		Reglages.reinitialiser_touches()
 		_maj_touches()).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_bouton(bas, "Retour", func() -> void: _montrer_reglages(false)).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var version := Label.new()
+	version.text = "%s, version %s" % [VersionJeu.nom(), VersionJeu.texte()]
+	version.add_theme_font_size_override("font_size", 13)
+	version.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+	v.add_child(version)
 	_reglages.visible = false
 
 

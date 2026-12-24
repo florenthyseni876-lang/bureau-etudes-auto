@@ -3,7 +3,7 @@ extends CanvasLayer
 ## Menu principal, au lancement du jeu : continuer, nouvelle partie, carrière de constructeur, réglages, succès, crédits, quitter. Le fond est la ville
 ## elle-même, filmée lentement devant le Garage du Coin ; le jeu est en pause dessous. Souris, clavier ou manette.
 
-const TITRE := "Bureau d'Études Auto"
+static var TITRE := VersionJeu.nom()
 const SOUS_TITRE := "Carrière de mécanicien"
 
 static var passer := false            ## vrai : la scène se recharge pour une nouvelle partie, on ne remontre pas le menu
@@ -103,6 +103,13 @@ func _ready() -> void:
 	_bouton("Succès", func() -> void: _panneau(PanneauxPlateforme.succes(jeu)))
 	_bouton("Crédits", func() -> void: _panneau(PanneauxPlateforme.credits()))
 	_bouton("Quitter", func() -> void: Fermeture.quitter(get_tree()))
+	var version := Label.new()
+	version.text = "Version " + VersionJeu.texte()
+	version.add_theme_font_size_override("font_size", 13)
+	version.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
+	version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 14)
+	version.offset_left = 72
+	_racine.add_child(version)
 	Interface.panneau_ferme.connect(_panneau_ferme)
 	reprendre_focus.call_deferred()
 

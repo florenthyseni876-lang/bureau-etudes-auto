@@ -9,6 +9,7 @@ func tests() -> Array:
 		["Succès : déblocage par le jeu, paliers, mémoire hors de la partie, boutique", _test_succes],
 		["Menu principal : jeu en pause, continuer, réglages, crédits, Échap", _test_menu],
 		["Conversion d'une ancienne partie : l'originale est gardée, une fois, et part avec la partie", _test_copie_conversion],
+		["Nom et version : un seul endroit, dits au menu et dans les réglages ; le dossier du joueur ne dépend pas du nom", _test_nom_version],
 		["Petit écran et Steam Deck : interface agrandie, premier lancement", _test_deck],
 		["Version publique : pas de mode administrateur", _test_publique],
 		["Manette : noms des boutons, retour au clavier", _test_manette],
@@ -370,3 +371,41 @@ func _test_carte_graphique() -> Array:
 			faux.append("%s : %s au lieu de %s" % [x[0], vu, [x[2], x[3]]])
 	var nettes: bool = CarteGraphique.echelle(0, 800.0) == 0.75 and CarteGraphique.echelle(1, 800.0) == 1.0 and is_equal_approx(CarteGraphique.echelle(1, 2160.0), 1200.0 / 2160.0) and CarteGraphique.echelle(2, 2160.0) == 1.0
 	return [faux.is_empty() and nettes, "21 cartes ; écarts : %s ; définition 3D en 4K réduite aux deux premiers niveaux %s" % [faux, nettes]]
+
+
+func _test_nom_version() -> Array:
+	var r := {}
+	r.nom = VersionJeu.nom() == "Bureau d'Études Auto" and MenuPrincipal.TITRE == VersionJeu.nom() and not "prototype" in FileAccess.get_file_as_string("res://project.godot").to_lower()
+	r.numero = RegEx.create_from_string("^\\d+\\.\\d+\\.\\d+$").search(VersionJeu.numero()) != null
+	# les exports Windows portent le même nom, le même numéro et l'icône
+	var presets := ConfigFile.new()
+	r.lus = presets.load("res://export_presets.cfg") == OK
+	var windows := 0
+	for i in 4:
+		if presets.get_value("preset.%d" % i, "platform", "") == "Windows Desktop":
+			var o := "preset.%d.options" % i
+			windows += int(presets.get_value(o, "application/product_name") == VersionJeu.nom() and presets.get_value(o, "application/file_version") == VersionJeu.numero() + ".0"
+				and presets.get_value(o, "application/product_version") == VersionJeu.numero() + ".0" and FileAccess.file_exists(presets.get_value(o, "application/icon")))
+	r.windows = windows == 2
+	# changer le nom du jeu ne déplace pas les parties : le dossier a son propre nom, à ne jamais changer
+	r.dossier = bool(ProjectSettings.get_setting("application/config/use_custom_user_dir")) and ProjectSettings.get_setting("application/config/custom_user_dir_name") == "BureauEtudesAuto" \
+		and OS.get_user_data_dir().replace("\\", "/").ends_with("/BureauEtudesAuto")
+	var ici := FileAccess.open(OS.get_user_data_dir().path_join("test_plateforme.json"), FileAccess.WRITE)      # écrite par une ancienne version, au même endroit
+	ici.store_string('{"version": 2, "partie": {"argent": 77.0, "jour": 9}, "sections": {}}')
+	ici.close()
+	var vrai := Sauvegarde.fichier
+	Sauvegarde.fichier = F
+	var titre: Variant = ProjectSettings.get_setting("application/config/name")
+	ProjectSettings.set_setting("application/config/name", "Un tout autre nom")
+	r.partie = Sauvegarde.existe() and Sauvegarde.resume().argent == 77.0
+	ProjectSettings.set_setting("application/config/name", titre)
+	_nettoyer()
+	Sauvegarde.fichier = vrai
+	var m := MenuPrincipal.ouvrir(jeu)
+	await _images(2)
+	var dit := func(n: Node) -> bool: return n.find_children("*", "Label", true, false).any(func(l: Node) -> bool: return VersionJeu.texte() in (l as Label).text)
+	r.menu = dit.call(m)
+	r.reglages = dit.call(jeu.menu)
+	m.fermer()
+	await _images(2)
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; version %s ; dossier %s" % [r, VersionJeu.texte(), OS.get_user_data_dir()]]

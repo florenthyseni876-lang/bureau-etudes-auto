@@ -269,7 +269,7 @@ func _test_accueil() -> Array:
 	var vieux := bon.duplicate()
 	vieux.v = 0
 	r.version = await refus.call(Client.new(port, vieux)) == "version"
-	r.version_dite = Interface.notifications_visibles().any(func(t: String) -> bool: return "Tom n'a pas pu vous rejoindre : sa version du jeu est plus ancienne" in t)
+	r.version_dite = Interface.notifications_visibles().any(func(t: String) -> bool: return "Tom n'a pas pu vous rejoindre : sa version du jeu est plus ancienne" in t and VersionJeu.numero() in t and "trop ancienne pour le dire" in t)
 	var tom := Client.new(port, bon)
 	r.accepte = await _jusqua(func() -> bool:
 		tom.t.avancer()

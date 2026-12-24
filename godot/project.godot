@@ -1,12 +1,15 @@
-; Fichier de projet Godot 4 — prototype « Carrière de mécanicien » de Bureau d'Études Auto.
+; Fichier de projet Godot 4 de Bureau d'Études Auto.
 ; Ouvrir ce dossier (godot/) dans l'éditeur Godot 4.7 ou plus récent.
 
 config_version=5
 
 [application]
 
-config/name="Bureau d'Études Auto — Carrière de mécanicien (prototype)"
-config/description="Prototype Godot de la carrière de mécanicien : conduite, Garage du Coin, vidange."
+config/name="Bureau d'Études Auto"
+config/description="Apprenti mécanicien, puis patron, puis constructeur : réparez, conduisez et concevez des voitures."
+config/version="0.9.0"
+config/icon="res://icone.png"
+config/windows_native_icon="res://icone.ico"
 run/main_scene="res://scenes/jeu.tscn"
 boot_splash/bg_color=Color(0.039, 0.047, 0.067, 1)
 boot_splash/image="res://demarrage.png"
