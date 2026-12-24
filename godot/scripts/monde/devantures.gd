@@ -26,13 +26,16 @@ const COMMERCES := [
 ## Commerces qui sortent des tables sur le trottoir (terrasses : TerrassesVille).
 const CAFES := ["CAFÉ DES SPORTS", "LE PETIT BISTROT", "PIZZERIA", "SALON DE THÉ"]
 
-var bat: Batiments
+var bat: Batiments:                    ## tenu faiblement : c'est lui qui nous garde, sinon aucun des deux ne serait jamais libéré
+	get:
+		return _bat.get_ref()
+var _bat: WeakRef
 var poses: Array[Dictionary] = []      ## commerces nommés : {nom, pos (pied de la vitrine), n (vers la rue), l (largeur), porte (abscisse vers la droite)}
 var _lettres := {}                     ## nom → [maillage des lettres, largeur pour 1 m de haut]
 
 
 func _init(b: Batiments) -> void:
-	bat = b
+	_bat = weakref(b)
 
 
 ## Partage la façade sur rue en commerces de 5 à 10 m. `noms` faux : vitrines sans nom (lieux du jeu, qui ont leur enseigne).
