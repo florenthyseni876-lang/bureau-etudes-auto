@@ -40,6 +40,13 @@ static func maillage(essence: int) -> ArrayMesh:
 	return _maillages[essence]
 
 
+## Dessine toutes les essences au chargement : la première de chaque sorte coûterait sinon une dizaine de millisecondes en roulant.
+static func preparer() -> void:
+	for e: int in TEINTES:
+		maillage(e)
+	maillage(HERBE)
+
+
 static func materiau() -> ShaderMaterial:
 	if _materiau == null:
 		_materiau = ShaderMaterial.new()
