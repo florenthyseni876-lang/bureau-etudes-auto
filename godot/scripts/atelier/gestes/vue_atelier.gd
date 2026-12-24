@@ -358,7 +358,10 @@ func _degager(pts: Array[Vector3]) -> void:
 		if piece:
 			_voilee = piece.find_children("*", "MeshInstance3D", true, false).filter(func(n: Node) -> bool: return not str(n.get_parent().name).begins_with("Fixation") and not str(n.name).begins_with("Fixation"))
 			for n: MeshInstance3D in _voilee:
-				n.transparency = 0.7
+				if n.has_meta("geo"):                  # vraie pièce du compartiment : percée comme le reste
+					n.material_override = MateriauxVoiture.percee()
+				else:
+					n.transparency = 0.7
 	azimut = float(r.azimut) + lacet
 	elevation = r.elevation
 	distance = r.distance
@@ -374,6 +377,8 @@ func _refermer_percee() -> void:
 	for n: Variant in _voilee:
 		if is_instance_valid(n):
 			(n as MeshInstance3D).transparency = 0.0
+			if (n as MeshInstance3D).has_meta("geo"):
+				(n as MeshInstance3D).material_override = null
 	_voilee = []
 
 

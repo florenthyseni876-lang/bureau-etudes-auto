@@ -27,7 +27,7 @@ func plans() -> Dictionary:
 		"voitures_dessus": [10.5 * 60, _plan_dessus],
 		"voitures_34_haut": [10.5 * 60, _plan_34_haut],
 		"voitures_moteurs": [11.0 * 60, _plan_moteurs.bind("")],
-		"voitures_moteurs_dessous": [11.0 * 60, _plan_moteurs.bind("_dessous")],
+		"voitures_dessous": [11.0 * 60, _plan_sous_les_voitures],
 		"voitures_rue": [10.5 * 60, _plan_rue],
 	}
 
@@ -378,7 +378,7 @@ func _plan_habitacles() -> void:
 	await _attendre(4)
 
 
-## Compartiments moteur, capot ouvert, vus d'où se tient le mécanicien (ou voiture levée, vue du dessous). MOTEURS=golf7,p208 : d'autres.
+## Compartiments moteur, capot ouvert, vus d'où se tient le mécanicien . MOTEURS=golf7,p208 : d'autres.
 func _plan_moteurs(suffixe: String, pres := false) -> void:
 	_preparer_studio()
 	for c in _studio.get_children():
@@ -400,12 +400,6 @@ func _plan_moteurs(suffixe: String, pres := false) -> void:
 			_camera.fov = 34.0 if pres else 40.0
 			_camera.global_position = STUDIO + Vector3(0.35, 1.95, z + sens * 1.5)
 			_camera.look_at(STUDIO + Vector3(0, S.top(z) - 0.22, z + sens * 0.05))
-		else:
-			c.position.y = 1.7
-			_camera.fov = 58.0
-			_camera.global_position = STUDIO + Vector3(0.7, 0.55, 2.6)
-			_camera.look_at(STUDIO + Vector3(0, 1.85, 0.2))
-		c.regler_levee(suffixe != "")
 		for k in 200:
 			await _attendre(1)
 			if c._baie_detaillee == null or c._baie_detaillee.prete():
@@ -422,3 +416,48 @@ func _plan_moteurs(suffixe: String, pres := false) -> void:
 		await _attendre(1)
 	_camera.fov = fov
 	planche.save_png("res://captures/voitures_moteurs_planche%s%s.png" % [suffixe, OS.get_environment("SUFFIXE")])
+
+
+## Sous la voiture levée, comme le mécanicien qui lève la tête : l'avant puis l'arrière de trois voitures. SIMPLE=1 : le châssis des
+## voitures au sol, pour comparer.
+func _plan_sous_les_voitures() -> void:
+	_preparer_studio()
+	for c in _studio.get_children():
+		if c is Carrosserie:
+			c.queue_free()
+	var e := OS.get_environment("MOTEURS")
+	var l := Array(e.split(",")) if e != "" else ["golf7", "bmw320d", "zoe"]
+	var fin := OS.get_environment("SIMPLE") == ""
+	var planche := Image.create(1920, 720, false, Image.FORMAT_RGB8)
+	var fov := _camera.fov
+	var baladeuse := OmniLight3D.new()
+	baladeuse.omni_range = 7.0
+	baladeuse.light_energy = 2.2
+	baladeuse.light_color = Color(1.0, 0.95, 0.88)
+	_studio.add_child(baladeuse)
+	_camera.fov = 78.0
+	for i in l.size():
+		var c := _poser(l[i], Vector3(0, 1.75, 0), 0.0, Color(0.5, 0.12, 0.1))
+		c.regler_levee(fin)
+		for k in 200:
+			await _attendre(1)
+			if not fin or c._baie_detaillee.prete():
+				break
+		for j in 2:
+			var z := 0.25 if j == 0 else -0.25
+			var s := 1.0 if j == 0 else -1.0
+			_camera.global_position = STUDIO + Vector3(0.35, 0.75, z)
+			_camera.look_at(STUDIO + Vector3(0.0, 1.9, z + s * 1.0))
+			baladeuse.position = Vector3(-0.5, 0.5, z + s * 0.4)
+			await _attendre(5)
+			await RenderingServer.frame_post_draw
+			var im := get_viewport().get_texture().get_image()
+			im.convert(Image.FORMAT_RGB8)
+			im.resize(640, 360, Image.INTERPOLATE_LANCZOS)
+			planche.blit_rect(im, Rect2i(0, 0, 640, 360), Vector2i(i * 640, j * 360))
+		if i < l.size() - 1:
+			c.queue_free()
+	_camera.fov = fov
+	planche.save_png("res://captures/voitures_dessous_planche%s.png" % ("" if fin else "_avant"))
+	await _attendre(2)
+	baladeuse.queue_free()

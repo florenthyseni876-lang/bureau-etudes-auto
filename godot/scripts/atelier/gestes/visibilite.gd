@@ -10,23 +10,17 @@ const TOUR := [0.0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4, 1.75, -1.75,
 const RAPPROCHER := [1.0, 0.75, 0.55, 0.4]
 
 
-## Triangles d'une voiture ouverte ou levée : [mécanique (compartiment et dessous, qu'on peut percer), tôle, roues et capot]. `baie` : compartiment assemblé ; `separees` : pièces du châssis démontées à part.
-static func obstacles(m: Dictionary, baie: GeoVoiture, separees: Array) -> Array:
-	var mettre := func(f: PackedVector3Array, g: GeoVoiture, d := Vector3.ZERO) -> PackedVector3Array:
+## Triangles d'une voiture ouverte ou levée : [mécanique (compartiment et dessous, qu'on peut percer), tôle, roues et capot].
+## `baie` : compartiment assemblé ; `dessous` : châssis assemblé, tel qu'on le voit.
+static func obstacles(m: Dictionary, baie: GeoVoiture, dessous: GeoVoiture) -> Array:
+	var mettre := func(f: PackedVector3Array, g: GeoVoiture) -> PackedVector3Array:
 		var n := f.size()
 		f.resize(n + g.i.size())
 		for k in g.i.size():
-			f[n + k] = g.p[g.i[k]] + d
+			f[n + k] = g.p[g.i[k]]
 		return f
-	var meca: PackedVector3Array = mettre.call(PackedVector3Array(), baie)
-	var tole: PackedVector3Array = mettre.call(PackedVector3Array(), m.geo_coque)
-	tole = mettre.call(tole, m.geo_habitacle)
-	var ch: Dictionary = m.get("chassis", {})
-	if ch.has("base"):
-		meca = mettre.call(meca, ch.base)
-		for pc: Dictionary in ch.get("pieces", []):
-			if not separees.has("%s:%d" % [pc.id, int(pc.i)]):
-				meca = mettre.call(meca, pc.geo_neuve, Vector3(pc.piv))
+	var meca: PackedVector3Array = mettre.call(mettre.call(PackedVector3Array(), baie), dessous)
+	var tole: PackedVector3Array = mettre.call(mettre.call(PackedVector3Array(), m.geo_coque), m.geo_habitacle)
 	for i in 4:
 		var a: Vector3 = m.ancres[["hubFL", "hubFR", "hubRL", "hubRR"][i]]
 		var r: Dictionary = m.roues.av if i < 2 else m.roues.ar
@@ -43,7 +37,7 @@ static func obstacles(m: Dictionary, baie: GeoVoiture, separees: Array) -> Array
 		return tm if tm.create_from_faces(f) else null).filter(func(tm: TriangleMesh) -> bool: return tm != null)
 
 
-## La pièce que montrent les gestes (boîtes et cylindres), sans ses fixations : elle peut cacher ses propres vis. `vers` : repère du parent
+## La pièce que montrent les gestes (vraie géométrie du compartiment, ou boîtes et cylindres), sans ses fixations : elle peut cacher ses propres vis. `vers` : repère du parent
 ## de `n` → repère du modèle.
 static func de_la_piece(n: Node3D, vers := Transform3D.IDENTITY) -> TriangleMesh:
 	var f := PackedVector3Array()
@@ -53,12 +47,14 @@ static func de_la_piece(n: Node3D, vers := Transform3D.IDENTITY) -> TriangleMesh
 
 
 static func _ramasser(n: Node3D, t: Transform3D, f: PackedVector3Array) -> void:
-	if not n.visible or str(n.name).begins_with("Fixation"):
+	if not n.visible or n.is_queued_for_deletion() or str(n.name).begins_with("Fixation"):
 		return
 	if n is MeshInstance3D:
 		var m := (n as MeshInstance3D).mesh
 		var g: GeoVoiture = null
-		if m is BoxMesh:
+		if n.has_meta("geo"):
+			g = n.get_meta("geo")
+		elif m is BoxMesh:
 			g = GeoVoiture.boite((m as BoxMesh).size.x, (m as BoxMesh).size.y, (m as BoxMesh).size.z)
 		elif m is CylinderMesh:
 			g = GeoVoiture.cylindre((m as CylinderMesh).top_radius, (m as CylinderMesh).bottom_radius, (m as CylinderMesh).height, 12)

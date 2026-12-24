@@ -66,18 +66,25 @@ func _test_points(moitie: int) -> Array:
 	for mdl: String in MODELES.slice(moitie * 5, moitie * 5 + 5):
 		var m := FabriqueVoitures.modele(mdl)
 		var d := CompartimentMoteur.construire(m.baie_params)
+		var ch := ChassisVoiture.construire(m.car, m.chassis_params, true)
 		var travaux := _travaux(mdl, m)
 		for id: String in travaux:
 			var x: Array = travaux[id]
 			var absentes := {}
 			for q: String in x[2]:
 				absentes[q] = true
-			var voiture := Visibilite.obstacles(m, CompartimentMoteur.assembler(d, absentes), x[3])
+			var voiture := Visibilite.obstacles(m, CompartimentMoteur.assembler(d, absentes), ChassisVoiture.assembler(ch, x[3], []))
 			# et la pièce que dessinent les gestes : elle peut cacher ses propres vis
 			var piece: Array = []
 			var genre := str(GestesPieces.SPECS.get(id, {}).get("kind", ""))
 			if genre != "" and genre != "chassis":
-				var dessin := gestes._maillage(genre, false)
+				var dessin: Node3D
+				if id in GestesPieces.VRAIES and (d.pieces as Dictionary).has(id):      # dessinée avec la vraie géométrie
+					var mi := MeshInstance3D.new()
+					mi.set_meta("geo", CompartimentMoteur.piece(d, id, x[1][0], false))
+					dessin = mi
+				else:
+					dessin = gestes._maillage(genre, false)
 				dessin.position = x[1][0]
 				var tm := Visibilite.de_la_piece(dessin)
 				if tm:

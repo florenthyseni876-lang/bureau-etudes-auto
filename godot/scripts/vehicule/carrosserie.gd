@@ -53,7 +53,8 @@ var ancres := {}
 var _baie: MeshInstance3D           ## compartiment moteur (un seul maillage, sauf voiture en réparation)
 var _dessous: MeshInstance3D        ## châssis (un seul maillage, sauf voiture en réparation)
 var _pieces_chassis := {}           ## pièces du châssis séparées : {"amort:0": {pivot, usee, neuve}} (separer_chassis)
-var _retires_chassis: Array[Dictionary] = []   ## morceaux du châssis fixe déposés (retirer_du_chassis)
+var _retires_chassis: Array[String] = []   ## morceaux du châssis fixe déposés (retirer_du_chassis)
+var _dessous_simple: ArrayMesh       ## châssis simple d'une voiture en réparation, sans ses pièces séparées
 var _sans_sortie: MeshInstance3D    ## chromes et garnitures sans les sorties d'échappement (montrer_sortie)
 var _sous_capot: Array = []         ## petites pièces dessinées seulement capot ouvert
 var _baie_detaillee: BaieDetaillee
@@ -289,6 +290,23 @@ func regler_levee(oui: bool) -> void:
 		_detail_baie().levee = oui
 
 
+## Maillage de la pièce `id` du compartiment détaillé, centré sur `o` (repère de la carrosserie) ; null tant qu'il n'est pas calculé.
+func piece_baie(id: String, o: Vector3, usee: bool) -> ArrayMesh:
+	var g := geo_piece_baie(id, o, usee)
+	return _maillage_chassis(g) if g else null
+
+
+func geo_piece_baie(id: String, o: Vector3, usee := false) -> GeoVoiture:
+	if _baie_detaillee == null or not (_baie_detaillee.moteur.get("pieces", {}) as Dictionary).has(id):
+		return null
+	return CompartimentMoteur.piece(_baie_detaillee.moteur, id, o - (suspendu.get_node("Modele") as Node3D).position, usee)
+
+
+## La voiture arrive sur un pont : son moteur et son dessous détaillés se calculent sans attendre qu'on l'ouvre ou qu'on la lève.
+func preparer_mecanique() -> void:
+	_detail_baie().attendue = true
+
+
 ## Maillage du compartiment : le détail, ou null pour le maillage simple d'une voiture fermée.
 func poser_baie(mesh: ArrayMesh) -> void:
 	if is_instance_valid(_baie):
@@ -299,13 +317,12 @@ func poser_baie(mesh: ArrayMesh) -> void:
 ## pompe_carburant) sortent du maillage « Dessous » et deviennent des nœuds à part, dessinés usés et neufs (ChassisVoiture),
 ## que les gestes montrent ou masquent. Renvoie {"id:i": {pivot: Node3D, usee, neuve}} ; i = 0 à gauche, 1 à droite.
 func separer_chassis(ids: Array) -> Dictionary:
-	var ch: Dictionary = modele.get("chassis", {})
+	var ch := _chassis()
 	if _dessous == null or not ch.has("pieces"):
 		return {}
 	var nouvelles := (ch.pieces as Array).filter(func(pc: Dictionary) -> bool: return ids.has(pc.id) and not _pieces_chassis.has("%s:%d" % [pc.id, int(pc.i)]))
 	if nouvelles.is_empty():
 		return _pieces_chassis
-	var matiere := func() -> Material: return MateriauxVoiture.couleurs_sommets()
 	for pc: Dictionary in nouvelles:
 		var pivot := Node3D.new()
 		pivot.name = "Chassis_%s_%d" % [pc.id, int(pc.i)]
@@ -313,47 +330,61 @@ func separer_chassis(ids: Array) -> Dictionary:
 		pivot.position = _dessous.position + Vector3(pc.piv)
 		var d := {"pivot": pivot}
 		for etat: String in ["usee", "neuve"]:
-			var md := MaillageDiffere.new()
-			md.ajouter(pc["geo_" + etat], matiere, etat)
-			d[etat] = _instance(pivot, md.construire(), etat, 14.0)
+			d[etat] = _instance(pivot, _maillage_chassis(pc["geo_" + etat]), etat, 14.0)
 		(d.neuve as Node3D).visible = false
 		_pieces_chassis["%s:%d" % [pc.id, int(pc.i)]] = d
 	_refaire_dessous()
-	if _baie_detaillee:
-		_baie_detaillee.rafraichir()
 	return _pieces_chassis
 
 
-## Enlève du châssis fixe une pièce : le silencieux, un amortisseur arrière… Elle revient avec `reunir_chassis`. Si le châssis
-## étiquette ses pièces (`modele.chassis.etiquettes` : nom → [premier indice, dernier indice exclu] dans `base.i`), son nom suffit ;
-## sinon, ce sont les triangles de ces couleurs (0xrrggbb) compris dans la boîte (repère de la carrosserie).
-func retirer_du_chassis(nom: String, couleurs: Array, boite: AABB) -> void:
-	if _dessous == null or not (modele.get("chassis", {}) as Dictionary).has("base"):
+## Enlève du châssis fixe une pièce étiquetée (ChassisVoiture : « silencieux », « suspension_ar:2 »…). Elle revient avec `reunir_chassis`.
+func retirer_du_chassis(nom: String) -> void:
+	if _dessous == null or not (_chassis().get("etiquettes", {}) as Dictionary).has(nom) or _retires_chassis.has(nom):
 		return
-	var teintes := couleurs.map(func(k: int) -> Color: return ChassisVoiture.coul(k))
-	_retires_chassis.append({"nom": nom, "teintes": teintes, "boite": AABB(boite.position - _dessous.position - _decalage, boite.size)})
+	_retires_chassis.append(nom)
 	_refaire_dessous()
 
 
-## Le maillage du châssis, sans les pièces séparées ni les morceaux déposés.
+## Le châssis affiché : version fine d'une voiture levée, dès qu'elle est calculée, sinon celle du modèle.
+func _chassis() -> Dictionary:
+	if _baie_detaillee and not _baie_detaillee.chassis.is_empty():
+		return _baie_detaillee.chassis
+	return modele.get("chassis", {})
+
+
+func _maillage_chassis(g: GeoVoiture) -> ArrayMesh:
+	var md := MaillageDiffere.new()
+	md.ajouter(g, MateriauxVoiture.baie, "chassis")
+	return md.construire()
+
+
+## Pièces séparées et morceaux déposés, pour le calcul de la version fine.
+func etat_chassis() -> Dictionary:
+	return {"separees": _pieces_chassis.keys(), "retirees": _retires_chassis.duplicate()}
+
+
+## Le maillage du châssis, sans les pièces séparées ni les morceaux déposés : le simple tout de suite, le fin dès qu'il est calculé.
 func _refaire_dessous() -> void:
-	var ch: Dictionary = modele.chassis
-	var reste: GeoVoiture = (ch.base as GeoVoiture).copie()
-	var etiquettes: Dictionary = ch.get("etiquettes", {})
-	for r in _retires_chassis:
-		if not etiquettes.has(r.nom):
-			reste.retirer(r.teintes, r.boite)
-	var bornes := _retires_chassis.filter(func(r: Dictionary) -> bool: return etiquettes.has(r.nom)).map(func(r: Dictionary) -> Array: return etiquettes[r.nom])
-	if not bornes.is_empty():
-		bornes.sort_custom(func(x: Array, y: Array) -> bool: return int(x[0]) > int(y[0]))       # de la fin au début : les bornes restent justes
-		for b: Array in bornes:
-			reste.i = reste.i.slice(0, int(b[0])) + reste.i.slice(int(b[1]))
+	if _baie_detaillee:
+		_baie_detaillee.dessous_change()
+	if _baie_detaillee == null or _baie_detaillee.dessous.mesh == null:
+		_dessous_simple = _maillage_chassis(ChassisVoiture.assembler(modele.chassis, _pieces_chassis.keys(), _retires_chassis))
+		_dessous.mesh = _dessous_simple
+
+
+## Dessous d'une voiture levée : le maillage fin, ou null pour le simple.
+func poser_dessous(mesh: ArrayMesh) -> void:
+	if is_instance_valid(_dessous):
+		_dessous.mesh = mesh if mesh else (_dessous_simple if _dessous_simple else modele.dessous)
+
+
+## La version fine est prête : les pièces déjà séparées la prennent aussi.
+func affiner_pieces_chassis(ch: Dictionary) -> void:
 	for pc: Dictionary in ch.pieces:
-		if not _pieces_chassis.has("%s:%d" % [pc.id, int(pc.i)]):
-			reste.ajouter((pc.geo_neuve as GeoVoiture).copie().tf(Vector3(pc.piv)))
-	var m := MaillageDiffere.new()
-	m.ajouter(reste, func() -> Material: return MateriauxVoiture.couleurs_sommets(), "dessous")
-	_dessous.mesh = m.construire()
+		var d: Dictionary = _pieces_chassis.get("%s:%d" % [pc.id, int(pc.i)], {})
+		for etat: String in ["usee", "neuve"]:
+			if d.has(etat) and is_instance_valid(d[etat]):
+				(d[etat] as MeshInstance3D).mesh = _maillage_chassis(pc["geo_" + etat])
 
 
 ## Sorties d'échappement : celles d'origine (dans la caisse) ou les embouts du tuning. Cachées quand la ligne ou l'embout est déposé.
@@ -391,10 +422,15 @@ func reunir_chassis() -> void:
 		for k: String in ["pivot", "usee", "neuve"]:
 			if is_instance_valid(d[k]):
 				(d[k] as Node).queue_free()
-	if not (_pieces_chassis.is_empty() and _retires_chassis.is_empty()) and is_instance_valid(_dessous):
-		_dessous.mesh = modele.dessous
+	var change := not (_pieces_chassis.is_empty() and _retires_chassis.is_empty())
 	_pieces_chassis.clear()
 	_retires_chassis.clear()
+	_dessous_simple = null
+	if change and is_instance_valid(_dessous):
+		if _baie_detaillee:
+			_baie_detaillee.dessous_change()
+		if _baie_detaillee == null or not _baie_detaillee.levee:
+			_dessous.mesh = modele.dessous
 
 
 ## Construit l'habitacle détaillé (une fois) et masque l'intérieur léger.
