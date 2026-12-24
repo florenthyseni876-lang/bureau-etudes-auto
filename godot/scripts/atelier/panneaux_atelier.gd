@@ -91,7 +91,7 @@ static func comptoir(a: Atelier, zone: String) -> Panneau:
 			var raison := a.pret_a_rendre(o)
 			var reste := a.manque(o)
 			p.carte(c, "%s%s · %s (%s)" % [a.nom_voiture(o), a.etiquette(o), o.nom if o.type == "travaux" else "diagnostic", _progres(a, o)], _ligne_voiture(o) + ("\n" + reste if reste != "" else ""),
-				[], [["Rendre la voiture", func() -> void: _rafraichir(p, func() -> void: rendre(a, o)), raison == "", reste == ""]], VERT if raison == "" else Color(0, 0, 0, 0))
+				[], [["Rendre la voiture" if reste == "" else "Rendre sans finir…", func() -> void: _rafraichir(p, func() -> void: rendre(a, o)), raison == "", reste == ""]], VERT if raison == "" else Color(0, 0, 0, 0))
 		elif etat == "arrivee":
 			rien = false
 			p.carte(c, "%s arrive" % o.client, "%s · %s" % [a.nom_voiture(o), a.demande(o)])
@@ -257,7 +257,7 @@ static func rendre(a: Atelier, o: Dictionary) -> Panneau:
 	if ev.nonResolu:
 		w.append("La panne signalée n'est pas réparée : le client ne paiera rien et sera très mécontent.")
 	if not (ev.manque as Array).is_empty():
-		w.append("Travaux demandés non faits : %s." % ", ".join((ev.manque as Array).map(func(id: String) -> String: return PiecesAuto.nom(str(o.mdl), id).to_lower())))
+		w.append("Travaux demandés non faits, non facturés, et la note du client baisse : %s." % ", ".join((ev.manque as Array).map(func(id: String) -> String: return PiecesAuto.nom(str(o.mdl), id).to_lower())))
 	if not (ev.inut as Array).is_empty():
 		w.append("Pièces remplacées pour rien (non facturées) : %s." % ", ".join((ev.inut as Array).map(func(id: String) -> String: return PiecesAuto.nom(str(o.mdl), id).to_lower())))
 	if not (ev.chain as Array).is_empty():
