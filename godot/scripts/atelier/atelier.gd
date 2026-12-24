@@ -460,10 +460,7 @@ func faire_venir_client(instantane: bool = false, options: Dictionary = {}, zone
 	if zone == "":
 		zone = zone_travail()
 	var g: GarageAtelier = garages.get(zone, garages["garage1"])
-	var o := options.duplicate()
-	if o.is_empty() and int(stats.rendues) == 0 and not vidange_vue and _en_cours(zone).is_empty():
-		o["tpl"] = "vidange"
-	var ordre := ReglesAtelier.creer_ordre(_contexte(zone), o, _rng)
+	var ordre := ReglesAtelier.creer_ordre(_contexte(zone), _options_client(options, zone), _rng)
 	if ordre.is_empty():
 		return {}
 	ordre["etat"] = "arrivee"
@@ -476,7 +473,7 @@ func faire_venir_client(instantane: bool = false, options: Dictionary = {}, zone
 	var p: Vector3 = g.places[place][0]
 	var cap: float = g.places[place][1]
 	var chemin: Array[Vector3] = g.chemin_arrivee.call(place)
-	var v := jeu.ajouter_voiture(Color.hex((int(ordre.couleur) << 8) | 0xff), chemin[0] if not instantane else p, g.cap_arrivee if not instantane else cap)
+	var v := jeu.ajouter_voiture(Color.hex((int(ordre.couleur) << 8) | 0xff), chemin[0] if not instantane else p, g.cap_arrivee if not instantane else cap, str(ordre.get("mdl", "")))
 	v.name = "VoitureClient_" + str(ordre.id)
 	v.nom_affiche = "%s de %s" % [nom_voiture(ordre), ordre.client]
 	v.verrouillee = true
@@ -592,7 +589,7 @@ func client_noir(noir: Dictionary, options: Dictionary) -> Dictionary:
 		ordre["couleur"] = int(noir.color)
 	ordres.append(ordre)
 	var p: PontElevateur = g.ponts[int(libres[0])]
-	var v := jeu.ajouter_voiture(Color.hex((int(ordre.couleur) << 8) | 0xff), p.global_position, p.global_rotation.y)
+	var v := jeu.ajouter_voiture(Color.hex((int(ordre.couleur) << 8) | 0xff), p.global_position, p.global_rotation.y, str(ordre.get("mdl", "")))
 	v.name = "VoitureNoir_" + str(ordre.id)
 	_modele(v, ordre)
 	_scene[ordre.id] = {"voiture": v, "client": null, "conducteur": null}
@@ -646,7 +643,7 @@ func client_equipe(zone: String, options: Dictionary, equipe: Dictionary) -> Dic
 	ordre["pont"] = int(libres[0])
 	ordres.append(ordre)
 	var p: PontElevateur = g.ponts[int(libres[0])]
-	var v := jeu.ajouter_voiture(Color.hex((int(ordre.couleur) << 8) | 0xff), p.global_position, p.global_rotation.y)
+	var v := jeu.ajouter_voiture(Color.hex((int(ordre.couleur) << 8) | 0xff), p.global_position, p.global_rotation.y, str(ordre.get("mdl", "")))
 	v.name = "VoitureEquipe_" + str(ordre.id)
 	v.verrouillee = true
 	_modele(v, ordre)
@@ -732,7 +729,7 @@ func _bord_de_cour(g: GarageAtelier, p: Vector3) -> Vector3:
 
 ## La voiture du client prend le modèle du catalogue (physique et dimensions, lot conduite) avant qu'on y pose les points.
 func _modele(v: Voiture, o: Dictionary) -> void:
-	if str(o.get("mdl", "")) != "" and v.has_method("changer_modele"):
+	if not str(o.get("mdl", "")) in ["", v.modele_id]:
 		v.changer_modele(str(o.mdl))
 	v.nom_affiche = "%s de %s" % [nom_voiture(o), o.client]
 
@@ -1201,8 +1198,14 @@ func _minute() -> void:
 	var g: GarageAtelier = garages.get(zone, garages["garage1"])
 	var max_ := ReglesAtelier.voitures_max(g.capacite, niveau_max(), joueurs)
 	if not file.is_empty() and _en_cours(zone).size() < max_ and g.place_libre(jeu.voitures) >= 0:
-		var w: Dictionary = file.pop_front()
-		faire_venir_client(false, {"client": w.client}, zone)
+		if _voiture_prete({"client": file[0].client}, zone):
+			var w: Dictionary = file.pop_front()
+			faire_venir_client(false, {"client": w.client}, zone)
+		return
+	if _en_chemin == zone:
+		if _voiture_prete({}, zone):
+			_en_chemin = ""
+			faire_venir_client(false, {}, zone)
 		return
 	if t_abs() < float(prochain.get(zone, 0.0)):
 		return
@@ -1214,7 +1217,38 @@ func _minute() -> void:
 			file.append(w)
 			Interface.notifier("%s attend à l'accueil (%d en attente)." % [w.client, file.size()], "info")
 		return
-	faire_venir_client(false, {}, zone)
+	if _voiture_prete({}, zone):
+		faire_venir_client(false, {}, zone)
+	else:
+		_en_chemin = zone
+
+
+var _en_chemin := ""             ## garage dont le prochain client attend que sa voiture soit calculée
+
+
+## Le modèle de la voiture qui va arriver est-il déjà calculé ? Sinon il passe devant les autres et le client arrive un instant
+## plus tard : au début d'une partie, avant la fin du préchauffage, sa voiture figeait l'image un tiers de seconde.
+func _voiture_prete(options: Dictionary, zone: String) -> bool:
+	var prechauffage := jeu.get_node_or_null("ModuleVoitures/Prechauffage") as PrechauffageVoitures
+	if prechauffage == null or prechauffage.fini:
+		return true
+	var hasard := _rng.state
+	var numero := seq
+	var ordre := ReglesAtelier.creer_ordre(_contexte(zone), _options_client(options, zone), _rng)
+	_rng.state = hasard              # le même tirage servira pour de bon
+	seq = numero
+	if ordre.is_empty() or FabriqueVoitures.est_en_cache(str(ordre.mdl)):
+		return true
+	prechauffage.prioriser(str(ordre.mdl))
+	return false
+
+
+## La toute première voiture d'une partie vient pour une vidange.
+func _options_client(options: Dictionary, zone: String) -> Dictionary:
+	var o := options.duplicate()
+	if o.is_empty() and int(stats.rendues) == 0 and not vidange_vue and _en_cours(zone).is_empty():
+		o["tpl"] = "vidange"
+	return o
 
 
 func _visuels(o: Dictionary, delta: float) -> void:
@@ -1867,6 +1901,7 @@ func reprendre_mains(objets: Array) -> void:
 
 
 func _vider() -> void:
+	_en_chemin = ""
 	for o: Dictionary in ordres.filter(a_moi):
 		fermer_a_moi(o)      # c'est la voiture du joueur : elle reste
 	for id: String in _gestes:
@@ -1924,7 +1959,7 @@ func _restaurer(o: Dictionary, sc: Dictionary, gestes: Dictionary) -> void:
 	ordres.append(o)
 	var g := garage_de(o)
 	var pos := Vector3(float(sc.get("x", g.places[0][0].x)), 0, float(sc.get("z", g.places[0][0].z)))
-	var v := jeu.ajouter_voiture(Color.hex((int(o.couleur) << 8) | 0xff), pos, float(sc.get("ry", PI)))
+	var v := jeu.ajouter_voiture(Color.hex((int(o.couleur) << 8) | 0xff), pos, float(sc.get("ry", PI)), str(o.get("mdl", "")))
 	v.name = "VoitureClient_" + str(o.id)
 	v.nom_affiche = "%s de %s" % [nom_voiture(o), o.client]
 	v.verrouillee = o.etat != "travail"

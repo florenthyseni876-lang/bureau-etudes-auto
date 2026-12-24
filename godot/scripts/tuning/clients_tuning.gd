@@ -427,7 +427,7 @@ func _chaque_minute() -> void:
 				_reputation(-1.5)
 				Interface.notifier("%s est reparti avec sa %s : trop d’attente." % [o.client, o.nom], "attention")
 			_partir(o)
-	if not hasard or not a.ouvert() or a.t_abs() < prochain:
+	if not hasard or not a.ouvert() or a.t_abs() < prochain or not PrechauffageVoitures.pret(jeu):
 		return
 	var l := lieux()
 	if l.is_empty():
@@ -461,9 +461,8 @@ func _amener(o: Dictionary, place: int, instantane: bool, ici := []) -> void:
 	var g: GarageAtelier = jeu.atelier.garages[o.zone]
 	var pl: Array = g.places[place] if ici.is_empty() else ici
 	var chemin: Array[Vector3] = g.chemin_arrivee.call(place)
-	var v := jeu.ajouter_voiture(RenduTuning.couleur(int(o.color)), pl[0] if instantane else chemin[0], float(pl[1]) if instantane else g.cap_arrivee)
+	var v := jeu.ajouter_voiture(RenduTuning.couleur(int(o.color)), pl[0] if instantane else chemin[0], float(pl[1]) if instantane else g.cap_arrivee, str(o.mdl))
 	v.name = "VoitureTuning_" + str(o.id)
-	v.changer_modele(o.mdl)
 	v.nom_affiche = "%s de %s" % [o.nom, o.client]
 	v.verrouillee = true
 	var point := Node3D.new()

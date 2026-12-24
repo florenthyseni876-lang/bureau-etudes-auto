@@ -785,7 +785,7 @@ func maj_parkings(forcer := false, une_par_image := false) -> void:
 			var a: Dictionary = annonces[i]
 			if a.is_empty():
 				continue
-			if une_par_image:
+			if une_par_image or not FabriqueVoitures.est_en_cache(str(a.model)):          # jamais calculée dans l'image
 				_a_exposer.append(_exposer.bind(n, places[i], a))
 			else:
 				_exposer(n, places[i], a)

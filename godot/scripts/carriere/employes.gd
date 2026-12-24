@@ -616,7 +616,7 @@ func _clients(zid: String) -> void:
 	var g := G(zid)
 	var l := staff(zid)
 	var w := l.filter(func(e: Dictionary) -> bool: return ReglesEmployes.travaille(str(e.poste)) and e.etat != "absent")
-	if w.is_empty() or not _ouvert() or _t() < float(g.next):
+	if w.is_empty() or not _ouvert() or _t() < float(g.next) or not PrechauffageVoitures.pret(carriere.jeu):
 		return
 	var garage: GarageAtelier = _a().garages.get(zid)
 	if garage == null:

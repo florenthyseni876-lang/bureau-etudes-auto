@@ -8,6 +8,8 @@ extends Node
 signal modele_pret(id: String)
 signal termine
 
+static var attendre := true      ## les tests ne l'attendent pas : ils font arriver des voitures tout de suite
+
 var _file: Array[String] = []
 var _paralleles := 2
 var fini := false
@@ -20,6 +22,13 @@ func _ready() -> void:
 	for id: String in liste:
 		if not FabriqueVoitures.est_en_cache(id):
 			_file.append(id)
+
+
+## Tous les modèles sont-ils calculés ? Avant cela (la première demi-minute, plus sur un petit processeur), l'équipe, les
+## clients au noir, le tuning et les pannes sur la route patientent : leur voiture figerait l'image.
+static func pret(jeu: Node) -> bool:
+	var p := jeu.get_node_or_null("ModuleVoitures/Prechauffage") as PrechauffageVoitures
+	return not attendre or p == null or p.fini
 
 
 ## En quittant la partie : on attend les calculs en cours (ils ne doivent pas survivre à la scène).
