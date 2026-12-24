@@ -26,11 +26,11 @@ Plus rien (A1 à A5 corrigés).
 
 | # | Manque | Web | Aujourd'hui dans Godot | Domaine |
 |---|---|---|---|---|
+Plus rien.
 
 ### C. Mineurs
 
-| # | Manque | Web | Domaine |
-|---|---|---|---|
+Plus rien.
 
 ### Corrigés depuis l'audit
 

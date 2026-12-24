@@ -33,7 +33,11 @@ static func etapes(ids: Array) -> Array[String]:
 	l.append("Prenez à l'étagère : %s. Puis les outils à la servante, le chariot rouge près de la voiture : une pression prend tous ceux du travail." % ", ".join(ids.map(func(id: String) -> String: return str(Catalogues.piece(id).nom).to_lower())))
 	l.append("Conduisez la voiture sur le pont, centrée sur le marquage, et descendez.")
 	for id: String in reste:
+		if id == "filtre_hab":
+			l.append("Le filtre d'habitacle est derrière la boîte à gants : %s." % _g("Ouvrir la portière passager"))
 		l.append_array(_piece(id))
+		if id == "filtre_hab":
+			l.append("%s." % _g("Refermer la portière passager"))
 	if not capot.is_empty():
 		l.append("À l'avant de la voiture, pont baissé : %s." % _g("Ouvrir le capot"))
 		for id: String in capot:
@@ -100,9 +104,9 @@ static func _vidange(ids: Array) -> Array[String]:
 		l.append("Quand plus rien ne coule : %s." % _g("Revisser le bouchon (joint neuf) et le serrer au couple", "cliquet"))
 	l.append("%s, puis %s." % [_g("Retirer le bac et le vider dans le fût d'huile usagée", "main"), _g("Baisser le pont élévateur")])
 	if huile:
-		l.append("%s, puis sur le moteur %s." % [_g("Ouvrir le capot"), _g("Ouvrir le bouchon de remplissage d'huile", "main")])
+		l.append("%s, puis sur le moteur %s." % [_g("Ouvrir le capot"), ", puis ".join(_gestes([["Ouvrir le bouchon de remplissage d'huile", "main"], ["Placer l'entonnoir dans l'orifice de remplissage", "main"]]))])
 		l.append("Maintenez %s : %s. L'écran donne la quantité du moteur : relâchez quand vous l'atteignez, sans la dépasser." % [Reglages.nom_touche("interagir"), _g("Verser l'huile neuve", "bidon")])
-		l.append("%s, puis %s : le niveau doit être entre MINI et MAXI. Trop haut ? La jauge propose d'aspirer l'excédent." % [_g("Refermer le bouchon de remplissage", "main"), _g("Retirer et lire la jauge à huile", "main")])
+		l.append("%s, %s, puis %s : le niveau doit être entre MINI et MAXI. Trop haut ? La jauge propose d'aspirer l'excédent." % [_g("Retirer l'entonnoir", "main"), _g("Refermer le bouchon de remplissage", "main"), _g("Retirer et lire la jauge à huile", "main")])
 	return l
 
 
