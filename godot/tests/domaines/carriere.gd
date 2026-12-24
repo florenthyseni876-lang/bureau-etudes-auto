@@ -1924,8 +1924,11 @@ func _test_buts() -> Array:
 	r.parti = car.c.emp == "aucun" and car.c.coin
 	# réponse à un bouton : devant la fenêtre, et elle suit la fenêtre qui la remplace
 	Interface.notifier("Essai de message.", "bien")
+	Interface.fermer_tout()
+	PanneauxAtelier.comptoir(a, "garage1")            # la fenêtre s'ouvre après le message
 	var devant := Interface.get_node("Racine/NotificationsDevant") as Control
 	r.devant = devant.get_child_count() > 0 and devant.get_index() > _panneau().get_index()
+	r.opaque = devant.get_children().all(func(n: Node) -> bool: return ((n as PanelContainer).get_theme_stylebox("panel") as StyleBoxFlat).bg_color.a == 1.0)
 	Interface.fermer_tout()
 	r.rendu = devant.get_child_count() == 0 and "Essai de message." in Interface.notifications_visibles()
 	return [r.values().all(func(v: bool) -> bool: return v), str(r)]

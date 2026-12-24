@@ -1149,4 +1149,5 @@ func _test_cout_garage_plein() -> Array:
 	var fiche: float = chrono.call(func() -> void:
 		n[0] += 1
 		jeu.hud.regler_fiche(PanneauxAtelier.fiche(a) + "\n%d" % n[0]))
+	# visée : 0,44 ms seul, 0,85 machine chargée, 4,3 avant la correction (tous les points évalués à chaque image)
 	return [atelier_ < 1.0 and viser < 1.5 and fiche < 5.0, "%d ordres, %d points : atelier %.2f ms, visée %.2f ms par image ; fiche qui change %.1f ms" % [a.ordres.size(), jeu.interactions.liste.size(), atelier_, viser, fiche]]

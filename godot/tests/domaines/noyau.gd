@@ -465,8 +465,8 @@ func _test_noms_inspires() -> Array:
 		if v.nom_complet != t.modeles[v.id] or not (t.marques as Dictionary).values().has(v.mk):
 			ecarts.append(v.id)
 	var doublons := []
+	var vus := {}                       # tous les groupes sont dans la même liste déroulante
 	for g: Array in OutilsBE.table("ENGINES"):
-		var vus := {}
 		for x: Array in g[1]:
 			if vus.has(x[0]):
 				doublons.append(x[0])
