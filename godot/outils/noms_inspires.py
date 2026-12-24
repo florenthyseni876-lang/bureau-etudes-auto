@@ -85,7 +85,7 @@ def convertir(x):
             return [n["mk"], n["nom_complet"] + " " + n["eng"]["nom"], x[2], x[3]]
         return [convertir(v) for v in x]
     if isinstance(x, str):
-        y = textes.get(x, x)
+        y = x if x.isdigit() else textes.get(x, x)          # « 206 » seul : une vitesse ou une masse, pas une voiture
         for p, q in T["phrases"].items():
             y = y.replace(p, q)
         return y

@@ -36,7 +36,9 @@ static func _valeur(x: Variant, cle: String) -> Variant:
 		for i in x.size():
 			x[i] = _valeur(x[i], cle)
 		return x
-	return _texte(x) if x is String else x
+	if x is String and (not x.is_valid_int() or cle == "modele"):          # un nombre seul n'est un nom de voiture que là
+		return _texte(x)
+	return x
 
 
 static func _empreinte(t: String) -> String:

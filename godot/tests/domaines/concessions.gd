@@ -123,7 +123,7 @@ func _test_viser() -> Array:
 	for k in 8:
 		var q := _point("concession:concess_rd:occ%d" % k)
 		vides += int(q != null and q.est_visible() == v._annonce("concess_rd", k).is_empty())
-	return [neuf and occ and vides == 0 and "Duster" in j[0], "%s ; onglet neuf %s, onglet occasions %s, %d place(s) fausse(s)" % [" ; ".join(j), neuf, occ, vides]]
+	return [neuf and occ and vides == 0 and "Baroud" in j[0], "%s ; onglet neuf %s, onglet occasions %s, %d place(s) fausse(s)" % [" ; ".join(j), neuf, occ, vides]]
 
 
 func _test_guidage() -> Array:

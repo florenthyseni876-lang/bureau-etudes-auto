@@ -194,7 +194,11 @@
 	},
 	"phrases": {
 		"de la Formule 1": "des monoplaces de course",
-		"Technologie de Formule 1": "Technologie de monoplace de course"
+		"Technologie de Formule 1": "Technologie de monoplace de course",
+		"Cylindres Alusil": "Cylindres en aluminium-silicium",
+		"Cylindres Nikasil": "Cylindres au nickel-silicium",
+		"cylindres : alusil": "cylindres : aluminium-silicium",
+		"cylindres : nikasil": "cylindres : nickel-silicium"
 	},
 	"anciens_lieux": {
 		"concess_rd": {
