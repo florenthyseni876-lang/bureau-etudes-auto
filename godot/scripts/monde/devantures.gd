@@ -26,21 +26,15 @@ const COMMERCES := [
 ## Commerces qui sortent des tables sur le trottoir (terrasses : TerrassesVille).
 const CAFES := ["CAFÉ DES SPORTS", "LE PETIT BISTROT", "PIZZERIA", "SALON DE THÉ"]
 
-var bat: Batiments:                    ## tenu faiblement : c'est lui qui nous garde, sinon aucun des deux ne serait jamais libéré
-	get:
-		return _bat.get_ref()
-var _bat: WeakRef
+var bat: Batiments                     ## seulement pendant poser() : Batiments nous garde, l'inverse ferait une boucle jamais libérée
 var poses: Array[Dictionary] = []      ## commerces nommés : {nom, pos (pied de la vitrine), n (vers la rue), l (largeur), porte (abscisse vers la droite)}
 var _lettres := {}                     ## nom → [maillage des lettres, largeur pour 1 m de haut]
 
 
-func _init(b: Batiments) -> void:
-	_bat = weakref(b)
-
-
 ## Partage la façade sur rue en commerces de 5 à 10 m. `noms` faux : vitrines sans nom (lieux du jeu, qui ont leur enseigne).
 ## f : pied du milieu de la façade ; n : normale vers la rue ; long : longueur de la façade.
-func poser(f: Vector3, n: Vector3, long: float, noms: bool, peinture: Color, rng: RandomNumberGenerator) -> void:
+func poser(b: Batiments, f: Vector3, n: Vector3, long: float, noms: bool, peinture: Color, rng: RandomNumberGenerator) -> void:
+	bat = b
 	var nb := clampi(roundi((long - 0.6) / LARGEUR_VOULUE), 1, 4)
 	var l := (long - 0.6) / nb
 	var droite := Vector3.UP.cross(n)
@@ -50,6 +44,7 @@ func poser(f: Vector3, n: Vector3, long: float, noms: bool, peinture: Color, rng
 		while noms and _deja_pres(COMMERCES[k][0], pied):
 			k = (k + 7) % COMMERCES.size()
 		_commerce(pied, n, droite, l, k if noms else -1, peinture, rng)
+	bat = null
 
 
 ## Un commerce du même nom à moins de 30 m ? (7 est premier avec le nombre de commerces : la recherche les essaie tous)
