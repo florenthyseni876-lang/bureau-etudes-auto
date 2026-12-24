@@ -68,7 +68,7 @@ func _plan_carnet_voitures() -> void:
 	Reglages.afficher_performances = false
 	jeu.appliquer_qualite()
 	var p := Carnet.ouvrir(jeu)
-	p.choisir_onglet(1)
+	p.montrer_onglet("Voitures")
 
 
 func _plan_carnet_tarifs() -> void:
