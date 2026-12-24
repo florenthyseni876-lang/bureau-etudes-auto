@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Le premier quart d'heure d'un nouveau joueur, joué de bout en bout, avec une image par étape dans captures/quart/ (non suivies par git).
-# Usage : GODOT=/chemin/vers/Godot godot/outils/premier_quart.sh [clavier|manette] [promotion|voiture|patron|panne]      (RESOLUTION=1280x800 par défaut)
+# Usage : GODOT=/chemin/vers/Godot godot/outils/premier_quart.sh [clavier|manette] [promotion|voiture|patron|panne|soiree]      (RESOLUTION=1280x800 par défaut)
 cd "$(dirname "$0")/.."
 DONNEES="$(mktemp -d)"
 R="${RESOLUTION:-1280x800}"

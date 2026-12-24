@@ -179,6 +179,8 @@ func _hall(murs: Node3D) -> void:
 	conseiller = to_global(bv.transform * Vector3(0, 0, -0.68))
 	vers_clients = global_basis * (bv.basis * Vector3(0, 0, 2.0))
 	Outils3D.mur(murs, Vector3(0.9, 1.1, 1.7), _l(porte.x + 4.3, z0 + 1.5, 0.6))
+	if not await _souffler():
+		return
 	await SalonConcession.meubler(self, plan, c, murs, Vitrines.neuves(zone_id, "hall"), _souffler)
 	var l := OmniLight3D.new()
 	l.position = _l(cx, cz, hh - 0.8)

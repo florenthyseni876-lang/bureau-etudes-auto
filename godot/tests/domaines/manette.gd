@@ -6,6 +6,7 @@ extends SuiteTests
 func tests() -> Array:
 	return [
 		["Tous les boutons s'atteignent à la croix et tiennent dans la fenêtre : concessions, carte, tuning, achat à deux", _test_parcours],
+		["Stick gauche : mêmes pas que la croix, répétés si on le tient, sans rien valider", _test_stick],
 		["Grande carte : stick, gâchettes, mire ; la croix passe aux boutons sans fermer ; B ferme", _test_carte],
 		["Tuning : la sélection reste en place après un essai ou une couleur ; LB / RB arrivent dans l'onglet", _test_tuning],
 		["Écrans bâtis au fil des images : même contenu que bâtis d'un coup, un bouton choisi dès l'ouverture, sélection gardée", _test_au_fil],
@@ -50,8 +51,10 @@ func _defauts(p: Panneau) -> Array[String]:
 		if c == null or atteints.has(c):
 			continue
 		atteints[c] = true
-		for cote: Side in [SIDE_TOP, SIDE_BOTTOM, SIDE_LEFT, SIDE_RIGHT]:
-			pile.append(c.find_valid_focus_neighbor(cote))
+		for x: Array in [[SIDE_TOP, Vector2i(0, -1)], [SIDE_BOTTOM, Vector2i(0, 1)], [SIDE_LEFT, Vector2i(-1, 0)], [SIDE_RIGHT, Vector2i(1, 0)]]:
+			c.grab_focus()
+			await get_tree().process_frame
+			pile.append(_focus() if p._naviguer(x[1]) else c.find_valid_focus_neighbor(x[0]))
 	var fenetre := p._fenetre.get_global_rect().grow(1.0)
 	var ecran := p.get_viewport_rect()
 	if not ecran.encloses(p._fenetre.get_global_rect()):
@@ -81,6 +84,11 @@ func _test_parcours() -> Array:
 	ConstructeurBE.fichier = "user://test_manette_constructeur.json"
 	var marque := ConstructeurBE.fonder_a_part({"y": 1950, "diff": "nor", "co": "Essai"})
 	marque.G.spd = 0.0
+	car.c.coin = true
+	car.embaucher("patron")
+	for i in 3:
+		(car.employes.G("garage1").cv as Array).append(ReglesEmployes.cv(car.employes.rnd, "garage1", "mecanicien", 0.5, "cvm%d" % i, Partie.jour))
+	car.employes.embaucher("garage1", "cvm2", 2100.0)
 	var ecrans := {
 		"concession": func() -> Panneau: return PanneauxConcession.ouvrir(car, Vitrines.liste()[0].id),
 		"confirmer": func() -> Panneau: return PanneauxConcession.confirmer(car, Vitrines.liste()[0].id, Concessions.catalogue(Vitrines.liste()[0].id)[0], "credit", 0),
@@ -101,6 +109,23 @@ func _test_parcours() -> Array:
 			return ec,
 		"constructeur, journal": func() -> Panneau: return JournalBE.ouvrir(EcranMarque.ouvrir(car, 0, marque), {"id": "m1", "name": "Essai", "price": 9000.0, "snap": marque.S.duplicate(true), "met": marque.mesurer(marque.moteur, marque.vehicule),
 			"press": {"q": 1, "y": 1950, "avg": 13.0, "seg": "Familiale", "list": [{"mag": "L'Essai Auto", "note": 14.0, "txt": "", "pros": ["un moteur souple", "un prix serré"], "cons": ["un coffre étroit"]}, {"mag": "Route Libre", "note": 12.0, "txt": "", "pros": [], "cons": ["une finition légère", "des freins faibles"]}]}}),
+		"comptoir du patron": func() -> Panneau: return PanneauxAtelier.comptoir(jeu.atelier, "garage1"),
+		"comptoir du patron employé ailleurs": func() -> Panneau:
+			car.embaucher("ventoux")
+			jeu.atelier.deposer("garage1")
+			var p := PanneauxAtelier.comptoir(jeu.atelier, "garage1")
+			car.embaucher("patron")
+			return p,
+		"carnet": func() -> Panneau: return PanneauxAtelier.carnet(jeu.atelier),
+		"jouer à deux": func() -> Panneau: return PanneauxReseau.ouvrir(s),
+		"bureau du patron": func() -> Panneau: return PanneauxEmployes.bureau(car, "garage1"),
+		"recruter": func() -> Panneau: return PanneauxEmployes.recruter(car, "garage1"),
+		"CV reçus": func() -> Panneau: return PanneauxEmployes.cvs(car, "garage1"),
+		"fiche d'un CV": func() -> Panneau: return PanneauxEmployes.fiche_cv(car, "garage1", str(car.employes.G("garage1").cv[0].id)),
+		"équipe": func() -> Panneau: return PanneauxEmployes.equipe(car, "garage1"),
+		"mon garage": func() -> Panneau: return PanneauxPatron.ouvrir(car, "garage1"),
+		"compte du garage": func() -> Panneau: return PanneauxCarriere.compte_garage(car, "garage1"),
+		"suivi de gestion": func() -> Panneau: return PanneauxGestion.ouvrir(car, "garage1"),
 		"proposer": func() -> Panneau: return PanneauxReseau.proposer_achat(s, "garage5"),
 		"répondre": func() -> Panneau: return PanneauxReseau.repondre_achat(s, "garage5", 20000.0),
 		"compte à deux": func() -> Panneau:
@@ -122,7 +147,7 @@ func _test_parcours() -> Array:
 				await _presser(JOY_BUTTON_RIGHT_SHOULDER)
 				await _images(3)
 			vus += 1
-			for d in _defauts(p):
+			for d in await _defauts(p):
 				fautes.append("%s%s : %s" % [nom, " (onglet %d)" % (i + 1) if p.nombre_onglets() > 1 else "", d])
 		Interface.fermer_tout()
 		await _images(2)
@@ -132,6 +157,50 @@ func _test_parcours() -> Array:
 	ConstructeurBE.fichier = ConstructeurBE.FICHIER
 	Reglages.manette_active = false
 	return [fautes.is_empty() and vus >= 25, "%d écrans%s" % [vus, "" if fautes.is_empty() else " ; " + " | ".join(fautes.slice(0, 12))]]
+
+
+func _test_stick() -> Array:
+	var car := jeu.get_meta("carriere") as Carriere
+	car.c.coin = true
+	car.embaucher("patron")
+	Reglages.manette_active = true
+	var r := {}
+	var chemins := []
+	for stick: bool in [false, true]:
+		var p := PanneauxEmployes.bureau(car, "garage1")
+		await _images(6)
+		var chemin := []
+		for pas: Array in [[JOY_BUTTON_DPAD_UP, JOY_AXIS_LEFT_Y, -1.0], [JOY_BUTTON_DPAD_UP, JOY_AXIS_LEFT_Y, -1.0], [JOY_BUTTON_DPAD_LEFT, JOY_AXIS_LEFT_X, -1.0], [JOY_BUTTON_DPAD_LEFT, JOY_AXIS_LEFT_X, -1.0],
+				[JOY_BUTTON_DPAD_RIGHT, JOY_AXIS_LEFT_X, 1.0], [JOY_BUTTON_DPAD_DOWN, JOY_AXIS_LEFT_Y, 1.0], [JOY_BUTTON_DPAD_DOWN, JOY_AXIS_LEFT_Y, 1.0]]:
+			if stick:
+				for x: float in [0.3, 0.6, 1.0, 0.7]:      # il avance par degrés : un seul pas
+					_axe(pas[1], pas[2] * x)
+					await _images(2)
+				_axe(pas[1], 0.0)
+				await _images(2)
+			else:
+				await _presser(pas[0])
+			chemin.append((_focus() as Button).text if _focus() is Button else str(_focus()))
+		chemins.append(chemin)
+		r["ouverte_%s" % stick] = Interface.panneau_actif() == p
+		Interface.fermer_tout()
+		await _images(2)
+	r.pareil = chemins[0] == chemins[1]
+	# tenu : la liste défile
+	var liste := Carte.instance.choisir_concession()
+	await _images(6)
+	var premier := _focus()
+	_axe(JOY_AXIS_LEFT_Y, 1.0)
+	await get_tree().create_timer(1.0).timeout
+	_axe(JOY_AXIS_LEFT_Y, 0.0)
+	await _images(2)
+	r.tenu = _focus() != premier and _focus().global_position.y != premier.global_position.y and liste.is_ancestor_of(_focus())
+	var ici := _focus()
+	await get_tree().create_timer(0.5).timeout
+	r.lache = _focus() == ici
+	Interface.fermer_tout()
+	Reglages.manette_active = false
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; croix %s ; stick %s" % [r, chemins[0], chemins[1]]]
 
 
 func _test_carte() -> Array:

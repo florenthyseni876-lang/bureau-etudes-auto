@@ -8,7 +8,7 @@ extends RefCounted
 ## Ajouter un message = une ligne dans TYPES : `de` = "hote", "invite" ou "deux" ; `champs` = nom → règle :
 ##   ["d", taille] dictionnaire (taille de son texte JSON) · ["l", nombre] liste · ["n", min, max] nombre fini · ["i", min, max] entier · ["t", longueur] texte sans caractère de contrôle · ["b"] oui / non
 
-const VERSION := 10                 ## à monter dès que les messages ou les règles à deux changent
+const VERSION := 11                 ## à monter dès que les messages ou les règles à deux changent
 const TAILLE_MAX := 64 * 1024
 const MONDE := 6000.0               ## m : bornes des positions (Regions.MONDE et ses abords)
 
@@ -45,7 +45,8 @@ const TYPES := {
 	"note": {"de": "hote", "champs": {"txt": ["t", 400], "genre": ["t", 12]}},
 	"heure": {"de": "hote", "champs": {"j": ["i", 0, 1000000], "mn": ["n", 0.0, 1440.0]}},
 	"garage": {"de": "hote", "champs": {"rep": ["n", 0.0, 100.0], "zone": ["t", 24], "emploi": ["d", 2000],
-		"mains": ["l", 40], "outils": ["d", 500], "xp": ["d", 1000], "stock": ["d", 8000]}},
+		"mains": ["l", 40], "outils": ["d", 500], "xp": ["d", 1000], "stock": ["d", 8000],
+		"depots": ["d", 30000]}},      # réserves des garages de l'hôte où des voitures déposées attendent : {garage: {pièce: nombre}}
 	"ordre": {"de": "hote", "champs": {"o": ["d", 40000], "g": ["d", 40000], "s": ["d", 400]}},
 	"ordres": {"de": "hote", "champs": {"ids": ["l", 40]}},
 	"voitures": {"de": "hote", "champs": {"l": ["l", 40]}},

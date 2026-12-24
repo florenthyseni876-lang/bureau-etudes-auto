@@ -13,6 +13,7 @@ func tests() -> Array:
 		["Atelier à deux : la partie de l'invité n'est jamais remplacée par celle de l'hôte", _test_atelier_sauvegarde],
 		["Atelier à deux : demandes truquées, de trop loin, répétées", _test_atelier_triche],
 		["À deux : la paie de l'invité, jamais perdue ni doublée par une coupure", _test_paie],
+		["À deux : une voiture déposée au garage de l'hôte, employé ailleurs : l'invité prend la clé, la répare, la rend ; facture au garage, sa part à lui", _test_depot],
 		["À deux : aider l'hôte sur sa propre voiture, sans jamais rien payer", _test_aide],
 		["À deux : essai sur route par l'invité, suivi par l'hôte", _test_essai],
 	]
@@ -104,6 +105,57 @@ func _test_atelier_travail() -> Array:
 	var refus := await _refus(b, r)
 	b.queue_free()
 	return [r.values().all(func(x: bool) -> bool: return x), "%s · payé %s%s" % [r, Partie.euros(paye), refus]]
+
+
+## L'hôte travaille chez Ventoux et reçoit une voiture à son garage : son ami s'en occupe seul, du comptoir au comptoir.
+func _test_depot() -> Array:
+	var r := {}
+	var b := Partenaire.new()
+	var a := jeu.atelier
+	var car := jeu.get_meta("carriere") as Carriere
+	r.uni = await _debut(b)
+	car.c.coin = true
+	car.embaucher("ventoux")
+	var s := car.societe("garage1")
+	s.compte = 1000.0
+	a.gestes_detailles = false
+	jeu.descendre()
+	jeu.pieton.placer(Vector3(300, 0, 300), 0.0)
+	var o := a.deposer("garage1", {"travaux": ["batterie"], "nom": "Batterie", "mdl": "p208"})
+	a.stock.ajouter("garage1", "batterie", 1)
+	var d := await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(o.id) and x.zone == "garage2")
+	r.vue = not d.is_empty() and d.ordres[o.id].etat == "depot"
+	await _pied(b, a.garages["garage1"].comptoir.global_position + Vector3(1.0, 0, 0))
+	r.cle = "Prendre la clé" in (await b.dire("boutons", ["comptoir", o.id]))
+	await b.dire("agir", ["accepter", o.id, ""])
+	r.acceptee = await _jusqua(func() -> bool: return o.etat == "travail")
+	var stock := a.stock.qte("garage1", "batterie")
+	await _pied(b, a.garages["garage1"].etagere.global_position + Vector3(0.8, 0, 0))
+	await b.dire("agir", ["prendre", "garage1", "batterie"])
+	r.prise = await _jusqua(func() -> bool: return a.stock.qte("garage1", "batterie") == stock - 1)
+	await _pied(b, _a_cote(o))
+	await b.dire("agir", ["capot", o.id, ""])
+	await _jusqua(func() -> bool: return int(o.st.capot) == 1)
+	await b.dire("agir", ["demonter", o.id, "batterie"])
+	await _jusqua(func() -> bool: return o.rem.has("batterie"))
+	await b.dire("agir", ["monter", o.id, "batterie"])
+	r.montee = await _jusqua(func() -> bool: return o.done.has("batterie"))
+	await b.dire("agir", ["capot", o.id, ""])
+	await _jusqua(func() -> bool: return int(o.st.capot) == 0)
+	var argent := Partie.argent
+	var compte := float(s.compte)
+	var rendues := []
+	a.travail_rendu.connect(func(j: Dictionary) -> void: rendues.append(j))
+	await b.dire("agir", ["rendre", o.id, ""])
+	r.rendue = await _jusqua(func() -> bool: return rendues.size() == 1)
+	var facture: float = rendues[0].pay if not rendues.is_empty() else 0.0
+	var part := PaiesADeux.part(rendues[0], car.patron_de("garage1")) if not rendues.is_empty() else 0.0
+	r.payee = part > 0.0 and not (await _vu(b, func(x: Dictionary) -> bool: return absf(x.argent - 777.0 - part) < 0.01)).is_empty()
+	r.compte = facture > 0.0 and absf(float(s.compte) - compte - facture + part) < 0.01
+	r.hote = Partie.argent == argent and car.c.emp == "ventoux"
+	var refus := await _refus(b, r)
+	b.queue_free()
+	return [r.values().all(func(x: bool) -> bool: return x), "%s · facture %s, part de l'invité %s%s" % [r, Partie.euros(facture), Partie.euros(part), refus]]
 
 
 func _test_panne() -> Array:
