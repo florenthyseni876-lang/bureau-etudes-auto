@@ -43,6 +43,7 @@ func tests() -> Array:
 		["Cour du studio : décor fusionné", _test_cour],
 		["Réserve agrandie : rayonnages visibles dans chaque garage", _test_reserve],
 		["Commerces : devantures nommées, variées, sans maillage de plus", _test_commerces],
+		["Arbres : une essence par rue, un maillage léger par essence, feuilles découpées", _test_arbres],
 		["Se baisser pour regarder sous la voiture (touche X, bouton X)", _test_se_baisser],
 	]
 
@@ -397,3 +398,37 @@ func _test_commerces() -> Array:
 		erreurs.append("%d maillages de façades" % maillages.size())
 	return [erreurs.is_empty(), "%d commerces, %d noms, %d types de fenêtres, %d maillages de façades%s" % [poses.size(), noms.size(), types.size(),
 		maillages.size(), "" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs)]]
+
+
+## Neuf essences ; un arbre entier (tronc et feuillage) tient dans un maillage de moins de 520 triangles et une seule matière ;
+## les arbres d'une même rue sont de la même essence ; les tronçons de rue restent dégagés sous les couronnes (1,9 m).
+func _test_arbres() -> Array:
+	var erreurs: Array[String] = []
+	var tailles: Array[int] = []
+	for e: int in Arbres.TEINTES:
+		var m := Arbres.maillage(e)
+		var pts: PackedVector3Array = m.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+		tailles.append(floori(pts.size() / 3.0))
+		if pts.size() > 520 * 3 or m.get_surface_count() != 1:
+			erreurs.append("essence %d : %d triangles" % [e, pts.size() / 3])
+		if e in [Arbres.Essence.PLATANE, Arbres.Essence.TILLEUL, Arbres.Essence.BOULEAU]:
+			for p in pts:
+				if p.y < 1.9 and Vector2(p.x, p.z).length() > 0.6:
+					erreurs.append("essence %d : feuillage à %.1f m du sol" % [e, p.y])
+					break
+	var mob := jeu.ville.mobilier
+	var par_rue := {}
+	var total := 0
+	for mmi in mob.find_children("Arbres*", "MultiMeshInstance3D", false, false):
+		var mm := (mmi as MultiMeshInstance3D).multimesh
+		total += mm.instance_count
+		if (mmi as MultiMeshInstance3D).material_override != Arbres.materiau():
+			erreurs.append("%s : autre matière" % mmi.name)
+	for a: Array in mob.arbres:
+		if a[1].y > 0.01 and absf(a[1].z - Monde.RZ[1]) < 9.0 and absf(a[1].x) < 60.0:
+			par_rue[a[0]] = true
+	if par_rue.size() != 1:
+		erreurs.append("%d essences au centre de la Rue Principale" % par_rue.size())
+	if total < 120:
+		erreurs.append("%d arbres" % total)
+	return [erreurs.is_empty(), "%d arbres en ville ; triangles par essence %s%s" % [total, tailles, "" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs)]]

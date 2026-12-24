@@ -116,10 +116,13 @@ static func echappement(S: FormeCaisse, o: Dictionary) -> void:
 	var xs := [-ex, ex] if cat == "sport" or cat == "prem" else [ex]
 	if bool(S.car.get("ev", false)):
 		return   # électrique : pas de sortie d'échappement
+	var sorties := []      # retrouvées par Carrosserie.montrer_sortie quand la ligne est déposée
 	for x: float in xs:
 		var y := S.yfl(S.zr + 0.04) - 0.05
 		o.chrome.append(GeoVoiture.cyz(0.04, 0.07, 14, Vector3(x, y, S.zr + 0.005)))
 		o.dark.append(GeoVoiture.cyz(0.03, 0.08, 12, Vector3(x, y, S.zr + 0.006)))
+		sorties.append_array([o.chrome[-1], o.dark[-1]])
+	S.reperes["sorties"] = sorties
 
 
 ## Emplacements des plaques (sur la face, avec leur cadre sombre) : repères plaque_av / plaque_ar = [position, inclinaison].

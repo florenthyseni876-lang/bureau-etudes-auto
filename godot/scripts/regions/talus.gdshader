@@ -1,0 +1,29 @@
+// Talus herbeux des autoroutes : même herbe que le sol (sol.gdshader), plus sèche vers la crête.
+shader_type spatial;
+
+varying vec3 pm;
+
+float hasard(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+
+float bruit(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hasard(i), hasard(i + vec2(1, 0)), f.x), mix(hasard(i + vec2(0, 1)), hasard(i + vec2(1, 1)), f.x), f.y);
+}
+
+void vertex() {
+	pm = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	vec2 p = pm.xz + vec2(pm.y * 1.3, 0.0);
+	vec3 c = mix(vec3(0.12, 0.23, 0.045), vec3(0.21, 0.31, 0.08), bruit(p * 0.35));
+	c = mix(c, vec3(0.31, 0.29, 0.12), smoothstep(0.5, 2.2, pm.y) * (0.3 + 0.5 * bruit(p * 0.12)));
+	c *= 0.78 + 0.3 * bruit(p * 2.3) + 0.12 * bruit(p * 9.0);
+	ALBEDO = c;
+	ROUGHNESS = 0.96;
+	SPECULAR = 0.15;
+}
