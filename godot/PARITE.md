@@ -120,7 +120,7 @@ Plus rien (A1 à A5 corrigés).
 | Protection sous moteur | `46u` | fait | `gestes_pieces.gd` | gestes : protection |
 | Plusieurs voitures avec gestes en même temps | `46` | fait | `atelier.gd` | gestes : deux voitures à la fois |
 | Portière passager, entonnoir, inspection au geste, noms des pièces | `46`, `44h` | fait | `gestes/noms_pieces.gd`, `portiere_passager.gd`, `gestes_vidange.gd` | outillage, atelier |
-| Vue rapprochée, menu d'actions, séries « tous » | `46z`, `46m` | fait | `gestes/vue_atelier.gd` | gestes : vue, souris, manette |
+| Vue rapprochée, menu d'actions, séries « tous » | `46z`, `46m` | fait | `gestes/vue_atelier.gd` | gestes : vue, souris, manette ; manette : vues rapprochées (atelier, tuning) |
 | Mains et outils visibles | `47` | fait | `gestes/mains_outil.gd` | outillage : mains |
 | Baladeuse | `47` | fait | `gestes_pieces.gd` | code lu |
 | Guide du mécanicien (H) | `50` | partiel (B5) | `atelier/guide_atelier.gd` | atelier : touches H et J |
@@ -181,6 +181,7 @@ Plus rien (A1 à A5 corrigés).
 | Conducteur qui fait signe | `63` | fait | `ma_voiture/depannage.gd` | depannage |
 | Tuning : pièces, prix, conduite, aperçu, banc | `58` | fait | `scripts/tuning/` | tuning : identique au web |
 | Clients de tuning, emplois, pannes, révision | `58` | fait | `tuning/clients_tuning.gd` | tuning_clients : valeurs du web |
+| Commandes de tuning faites à la main, reprise après chargement, peinture par panneau | (nouveau) | fait | `gestes/gestes_tuning.gd`, `gestes/panneaux_peinture.gd` | gestes_tuning, reseau_tuning |
 | Commander, repérer, points à viser | `58` | fait | `tuning/menu_tuning.gd`, `clients_tuning.gd` | tuning_clients |
 | Conformité et contrôle technique | `58`, `62` | fait | `tuning/tuning.gd` | tuning, police |
 | Patrouilles, contrôles, poursuites, radars, amendes, permis | `62`, `62i`, `62n`, `62v` | fait | `scripts/police/` | police |

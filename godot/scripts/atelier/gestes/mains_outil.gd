@@ -115,7 +115,7 @@ func _process(dt: float) -> void:
 		# le bidon se couche en restant bas et à droite : le goulot arrive sous le point visé, qui reste visible
 		r.x = -0.2 - 1.0 * _verse
 		r.z = 0.35 * _verse
-		p += Vector3(0.17, -0.2, -0.2) * _verse
+		p += Vector3(0.17, -0.15, -0.2) * _verse
 	p.z -= _coup * 0.055
 	p.y -= _change * 0.22
 	r.x += _change * 0.4
