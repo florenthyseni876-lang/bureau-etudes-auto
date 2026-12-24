@@ -166,6 +166,9 @@ static func fusionner(racine: Node3D, garder: Array = []) -> int:
 	return a_supprimer.size()
 
 
+const NETTOYAGE := 60            ## maillages d'origine retirés entre deux pauses
+
+
 ## Même fusion, étalée sur plusieurs images (constructions des régions).
 static func fusionner_par_tranches(racine: Node3D, garder: Array = []) -> void:
 	var groupes := {}
@@ -180,7 +183,12 @@ static func fusionner_par_tranches(racine: Node3D, garder: Array = []) -> void:
 		_fusion_poser(racine, groupes[cle])
 		if not await Regions.instance.tranche():
 			return
-	_fusion_nettoyer(a_supprimer)
+	# en partant de la fin : retirer le premier d'une longue liste d'enfants oblige à renuméroter tous les autres
+	while not a_supprimer.is_empty():
+		_fusion_nettoyer(a_supprimer.slice(-NETTOYAGE))
+		a_supprimer.resize(maxi(0, a_supprimer.size() - NETTOYAGE))
+		if not await Regions.instance.tranche():
+			return
 
 
 ## 0 = jour, 1 = nuit : les enseignes et les fonds lumineux fusionnés s'éclairent (appelé par Ville.regler_nuit).
@@ -301,6 +309,7 @@ static func _fusion_poser(racine: Node3D, g: Dictionary) -> void:
 
 
 static func _fusion_nettoyer(a_supprimer: Array[Node]) -> void:
-	for n in a_supprimer:
+	for i in range(a_supprimer.size() - 1, -1, -1):
+		var n := a_supprimer[i]
 		n.get_parent().remove_child(n)
 		n.free()

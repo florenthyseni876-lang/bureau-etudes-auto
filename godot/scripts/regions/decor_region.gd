@@ -556,7 +556,7 @@ func rangee(e: Dictionary, s0: float, s1: float, sd: float, region: String, lieu
 
 # ═══════════ Bâtiments ═══════════
 
-## Bâtiment simple d'un lieu (js/45ra : shell) : volume, fenêtres, porte, toit, enseigne lumineuse au-dessus de la porte.
+## Bâtiment simple d'un lieu (js/45ra : shell) : volume, fenêtres, porte, toit, enseigne lumineuse au-dessus de la porte. À attendre.
 func facade_lieu(q: Dictionary, o: Dictionary = {}) -> void:
 	var n: Vector2 = q.n
 	var devant := "N" if n.y > 0.5 else ("S" if n.y < -0.5 else ("E" if n.x < -0.5 else "W"))      # n va vers l'intérieur (Ville._devant)
@@ -573,6 +573,8 @@ func facade_lieu(q: Dictionary, o: Dictionary = {}) -> void:
 		haut_enseigne = HallVitre.HAUT + 0.1 + largeur / 8.0
 	batiments.batiment(d)
 	collision(Vector3(q.x, float(d.H) * 0.5, q.z), Vector3(q.w, d.H, q.d))
+	if not await Regions.instance.tranche():
+		return
 	var e := Enseigne.creer(racine, String(q.nom).to_upper(), "", Monde.couleur(q.enseigne), Monde.couleur(q.texte), largeur, largeur / 4.0, true, 200.0)
 	e.name = "Enseigne_" + String(q.id)
 	var en: Vector2 = q.entree
@@ -593,6 +595,7 @@ func _hall(q: Dictionary) -> void:
 	h.name = "Hall_" + String(q.id)
 	h.position = Vector3(q.entree.x, 0, q.entree.y)
 	h.rotation.y = atan2(-q.n.x, -q.n.y)
+	h.visible = false      # montré une fois fondu : d'ici là, des centaines d'objets à dessiner un par un
 	racine.add_child(h)
 	# parvis dallé devant la vitrine
 	HallVitre.bloc(h, Vector3(HallVitre.largeur(q) + 1.4, 0.05, 3.4), Vector3(0, 0.03, 1.7), Color(0.62, 0.6, 0.56), 0.0, 0.9)
@@ -601,11 +604,15 @@ func _hall(q: Dictionary) -> void:
 		return
 	(Regions.instance.get_parent() as Jeu).ville.guichets[q.id] = HallVitre.guichet_monde(h, g)
 	await Outils3D.fusionner_par_tranches(h)
+	if not Regions.ferme():
+		h.visible = true
 
 
 ## Station-service (js/45ra : station) : boutique, auvent sur quatre poteaux, deux îlots de pompes.
 func station(q: Dictionary) -> void:
-	facade_lieu(q, {"H": 4.2})
+	await facade_lieu(q, {"H": 4.2})
+	if Regions.ferme():
+		return
 	var n: Vector2 = q.n
 	var out := -n
 	var c := Vector2(q.x, q.z) + out * (float(q.d) * 0.5 + 9.0) if absf(out.y) > 0.5 else Vector2(q.x, q.z) + out * (float(q.w) * 0.5 + 9.0)
@@ -659,9 +666,9 @@ func lieux(region: String, regions: Regions, o: Dictionary = {}) -> void:
 				if Regions.ferme():
 					return
 		elif q.type == "station":
-			station(q)
+			await station(q)
 		else:
-			facade_lieu(q, o.merged({"H": float(q.H)}))
+			await facade_lieu(q, o.merged({"H": float(q.H)}))
 		if not await regions.tranche():
 			return
 

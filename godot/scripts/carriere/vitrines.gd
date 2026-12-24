@@ -18,6 +18,7 @@ const VISIBLE := 110.0
 var jeu: Jeu
 var carriere: Carriere
 var _a_poser: Array = []       ## [concession, place, modèle, couleur] : une voiture par image, quand son modèle est prêt
+var _etiquettes: Array = []    ## arguments de _etiquette : une étiquette de prix par image, elles aussi
 var _vendeurs := {}            ## id → {perso, salue}
 var _faites := {}              ## id → Concession déjà garnie
 var _t := 0.0
@@ -65,7 +66,7 @@ func _garnir(id: String) -> void:
 		var l := neuves(id, ou)
 		for i in mini(places.size(), l.size()):
 			_a_poser.append([cm, places[i], l[i][0], l[i][1]])
-			_etiquette(cm, places[i], l[i][0], 2.3 if ou == "expo" else 2.55, 1.35 if ou == "expo" else 0.75)
+			_etiquettes.append([cm, places[i], l[i][0], 2.3 if ou == "expo" else 2.55, 1.35 if ou == "expo" else 0.75])
 			if ou == "expo":
 				_viser_neuve(cm, id, places[i], l[i][0], i)
 	var prechauffage := jeu.get_node_or_null("ModuleVoitures/Prechauffage") as PrechauffageVoitures
@@ -149,7 +150,11 @@ func _poser_vendeur(cm: Concession, id: String) -> void:
 
 
 func _process(delta: float) -> void:
-	if not _a_poser.is_empty():
+	if not _etiquettes.is_empty():
+		var x: Array = _etiquettes.pop_front()
+		if is_instance_valid(x[0]):
+			_etiquette(x[0], x[1], x[2], x[3], x[4])
+	elif not _a_poser.is_empty():
 		_poser_une()
 	_t -= delta
 	if _t > 0.0:
@@ -205,4 +210,4 @@ func _poser_une() -> void:
 
 
 func tout_pose() -> bool:
-	return _a_poser.is_empty()
+	return _a_poser.is_empty() and _etiquettes.is_empty()
