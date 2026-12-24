@@ -40,7 +40,7 @@ func _test_comptoir() -> Array:
 		Interface.fermer_tout()
 		a._vider()
 		await _images(3)
-	var ok: bool = "filtre à huile" in l[0][0] and "demain" in l[0][0] and "retard" in l[0][0] and l[0][1] and l[1] == ["", false] and l[2] == ["", false]
+	var ok: bool = "huile moteur 5W-30" in l[0][0] and "filtre à huile" in l[0][0] and "demain" in l[0][0] and "retard" in l[0][0] and l[0][1] and l[1] == ["", false] and l[2] == ["", false]
 	return [ok, "rupture : « %s » ; en stock : rien %s ; panne : rien %s" % [l[0][0], l[1][0] == "", l[2][0] == ""]]
 
 
