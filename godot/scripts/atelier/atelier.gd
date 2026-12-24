@@ -1838,7 +1838,7 @@ func ecrire() -> Dictionary:
 		if v == null or o.get("etat", "") == "depart" or sur_route(o):
 			continue
 		var p := pont_de(v)
-		scene[o.id] = {"x": v.physique.x, "z": v.physique.z, "ry": v.physique.ry, "pont": p.hauteur if p and p.voiture == v else -1.0}
+		scene[o.id] = {"x": v.physique.x, "z": v.physique.z, "ry": v.physique.ry, "pont": p.cible if p and p.voiture == v else -1.0}
 		var par_famille := {}
 		for g: GestesTravail in familles_de(o):
 			par_famille[(g.get_script() as GDScript).get_global_name()] = g.ecrire()

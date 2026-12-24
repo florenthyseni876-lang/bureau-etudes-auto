@@ -64,6 +64,7 @@ func _images(n: int) -> void:
 
 func _derouler() -> void:
 	seed(12)
+	Panneau.immediat = false                 # les écrans se bâtissent au fil des images, comme pour le joueur
 	Partie.depuis_dictionnaire({"argent": 3000.0, "jour": 1, "minute": 480.0})
 	jeu = (load("res://scenes/jeu.tscn") as PackedScene).instantiate()
 	jeu.reprendre_sauvegarde = false
