@@ -625,8 +625,13 @@ func _process(delta: float) -> void:
 	noir.avancer()
 	if not _a_exposer.is_empty():
 		var f: Callable = _a_exposer.pop_front()
-		if is_instance_valid(f.get_bound_arguments()[0]):   # le parking a pu être refait entre-temps
-			f.call()
+		var x: Array = f.get_bound_arguments()                   # [parking, place, annonce]
+		if is_instance_valid(x[0]):                              # le parking a pu être refait entre-temps
+			if FabriqueVoitures.est_en_cache(str(x[2].model)):
+				f.call()
+			else:                                                # calculé ici, le modèle bloquerait l'image une demi-seconde
+				FabriqueVoitures.preparer(str(x[2].model))
+				_a_exposer.append(f)
 	if not essai.is_empty() and not get_tree().paused and not Interface.bloque_le_jeu():
 		essai.reste = float(essai.reste) - delta
 		if float(essai.reste) <= 0.0:

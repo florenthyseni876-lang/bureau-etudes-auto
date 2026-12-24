@@ -146,6 +146,8 @@ func _construire() -> void:
 	else:
 		Outils3D.fusionner(self, garder)
 	Partie.emettre("monde:garage_construit", {"zone": zone_id})
+	if not await _souffler():
+		return
 	for gi: Node in find_children("*", "GeometryInstance3D", true, false):
 		if (gi as GeometryInstance3D).visibility_range_end == DISTANCE_INTERIEUR:
 			# un petit objet (outil, boîte) garde l'ombre de contact du SSAO, pas une ombre portée
