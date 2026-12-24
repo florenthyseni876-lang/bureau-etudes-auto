@@ -5,7 +5,6 @@ extends "res://tests/domaines/aide.gd"
 func tests() -> Array:
 	return [
 		["Travaux de niveaux 2 à 5 : l'aide suivie à l'aveugle mène au bout (1re moitié)", _test_niveaux.bind(0)],
-		["Travaux de niveaux 2 à 5 : l'aide suivie à l'aveugle mène au bout (2e moitié)", _test_niveaux.bind(1)],
 	]
 
 

@@ -87,6 +87,16 @@ func _test_suivi() -> Array:
 	# messages dans le désordre
 	s.ajouter(_pos({"t": 20, "x": 3.0}), 0.06)
 	r.desordre = s._etats.size() == 2
+	# déplacé d'un coup de quelques mètres (il descend de voiture, le jeu le replace), et le message suivant tarde : il reste où il est
+	s = SuiviAmi.new()
+	s.ajouter(_pos({"t": 0, "x": 0.0}), 0.0)
+	s.ajouter(_pos({"t": 50, "x": 10.0}), 0.05)
+	r.replace = s.a(0.145).x == 10.0 and s.a(0.4).x == 10.0
+	# en voiture à 180 km/h, on prolonge bien sa route
+	s = SuiviAmi.new()
+	s.ajouter(_pos({"t": 0, "vo": true, "x": 0.0, "vx": 0.0}), 0.0)
+	s.ajouter(_pos({"t": 50, "vo": true, "x": 2.5, "vx": 2.5}), 0.05)
+	r.voiture = absf(s.a(0.27).x - 7.5) < 0.01 and absf(s.a(0.27).vx - 7.5) < 0.01
 	return [r.values().all(func(b: bool) -> bool: return b), "%s · écart maximal d'une image à l'autre %.3f m" % [r, maxi]]
 
 
