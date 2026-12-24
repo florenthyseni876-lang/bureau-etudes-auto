@@ -71,6 +71,8 @@ func _suivre(tpl: String, opt := {}) -> Array:
 	if not y.is_empty():
 		for k: String in ReglesAtelier.outils_catalogue():
 			a.inventaire.outils[k] = 1
+		if opt.get("sans_valise", false):
+			a.inventaire.outils.erase("valise")
 	for id: String in o.ordre + ([str(y.c)] + (y.get("ch", []) if y.get("ch") is Array else []) if not y.is_empty() else []):
 		if o.parts[id].has("na"):
 			continue

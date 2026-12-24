@@ -9,6 +9,7 @@ func tests() -> Array:
 	return [
 		["Pannes : l'aide guide la recherche sans donner la réponse, et mène au rendu avec 5 étoiles (1re moitié)", _test_pannes.bind(0)],
 		["Pannes : l'aide guide la recherche sans donner la réponse, et mène au rendu avec 5 étoiles (2e moitié)", _test_pannes.bind(1)],
+		["Pannes sans valise de diagnostic : les inspections suffisent, l'aide ne se tait pas", _test_sans_valise],
 		["Comptoir : une pièce qui manque et sa livraison sont dites avant d'accepter ; la cause d'une panne ne l'est pas", _test_comptoir],
 	]
 
@@ -41,3 +42,7 @@ func _test_comptoir() -> Array:
 		await _images(3)
 	var ok: bool = "filtre à huile" in l[0][0] and "demain" in l[0][0] and "retard" in l[0][0] and l[0][1] and l[1] == ["", false] and l[2] == ["", false]
 	return [ok, "rupture : « %s » ; en stock : rien %s ; panne : rien %s" % [l[0][0], l[1][0] == "", l[2][0] == ""]]
+
+
+func _test_sans_valise() -> Array:
+	return await _essais(["demarre", "clic", "froid"].map(func(y: String) -> Array: return [y, {"symp": true, "expert": true, "mdl": "clio4", "sans_valise": true}]))
