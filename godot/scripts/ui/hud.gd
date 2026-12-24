@@ -190,6 +190,7 @@ func regler_compteur(voiture: Voiture) -> void:
 
 ## Affiche l'action possible (texte BBCode) et la progression d'un maintien (−1 : pas de barre).
 func regler_action(texte: String, progression: float = -1.0) -> void:
+	texte = Interface.accorder(texte)
 	panneau_action.visible = texte != ""
 	lbl_action.text = "[center]%s[/center]" % texte
 	barre_maintien.visible = progression >= 0.0
@@ -198,6 +199,7 @@ func regler_action(texte: String, progression: float = -1.0) -> void:
 
 ## La fiche tient toujours dans l'écran : trop longue, elle s'écrit plus petit, puis sans les étapes déjà faites.
 func regler_fiche(texte: String) -> void:
+	texte = Interface.accorder(texte)
 	panneau_fiche.visible = texte != ""
 	var place: float = (compteur.global_position.y if compteur.visible else compteur.get_viewport_rect().size.y) - HAUT_FICHE - 24.0
 	if texte == _fiche_dite and is_equal_approx(place, _fiche_place):

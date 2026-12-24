@@ -1312,9 +1312,46 @@ func _retirer_pieton(p: Dictionary) -> void:
 		_tampon_p[p.i * PAS_TAMPON + q] = 0.0       # échelle nulle : invisible
 
 
+## La voiture du joueur arrive (devant une porte de garage, une cour, un passage) : 0 rien, 1 il la laisse passer, ±2 il est sur son
+## chemin et s'écarte, vers la gauche (+) ou la droite (−) de la voiture. Au-delà de 14 m il ne l'a pas vue venir : à vive allure en ville,
+## on peut encore renverser quelqu'un.
+func _devant_la_voiture(p: Dictionary) -> int:
+	if _joueur_voiture == null:
+		return 0
+	var ph := _joueur_voiture.physique
+	var allure := absf(ph.u)
+	if allure < 0.3:
+		return 0
+	var rel := Vector2(p.x - ph.x, p.z - ph.z)
+	var avant := Vector2(sin(ph.ry), cos(ph.ry)) * signf(ph.u)
+	var long := rel.dot(avant) - ph.L * 0.5
+	if long < -ph.L or long > minf(14.0, 2.0 + allure * 1.6):
+		return 0
+	var lat := rel.dot(Vector2(cos(ph.ry), -sin(ph.ry)))
+	var ecart := absf(lat) - ph.W * 0.5
+	if ecart < 0.65 and long > -ph.L * 0.5:
+		return 2 if lat >= 0.0 else -2
+	if ecart < 1.8:
+		var marche := Vector2(sin(p.ry), cos(p.ry)).dot(Vector2(cos(ph.ry), -sin(ph.ry)))
+		return 1 if marche * lat < 0.0 else 0         # il allait couper la route
+	return 0
+
+
 func _maj_pieton(p: Dictionary, dt: float) -> void:
 	if Vector2(p.x - _joueur.x, p.z - _joueur.z).length() > R_PIETON:
 		_retirer_pieton(p)
+		return
+	var passage := _devant_la_voiture(p)
+	if passage != 0:
+		p.v = 0.0
+		if absi(passage) == 2:            # sur le chemin : il s'écarte d'un pas vif, du côté où il est déjà
+			var h := _joueur_voiture.physique.ry
+			var pas := Vector2(cos(h), -sin(h)) * signf(passage) * 2.6
+			p.x += pas.x * dt
+			p.z += pas.y * dt
+			p.v = 2.6
+			p.ry += clampf(wrapf(atan2(pas.x, pas.y) - p.ry, -PI, PI), -9.0 * dt, 9.0 * dt)
+			p.ph += p.v * dt * 4.2 * p.foulee
 		return
 	if p.etat == "marche":
 		p.vitrine -= dt
@@ -1503,8 +1540,11 @@ func _construire_rendu() -> void:
 	mm.instance_count = MAX_P
 	_mm_pietons = _mmi(mm, mat_p, "Pietons")
 	_tampon_p.resize(MAX_P * PAS_TAMPON)
-	var mh := mm.duplicate() as MultiMesh
-	mh.instance_count = 0
+	var mh := MultiMesh.new()          # pas de copie : Godot se plaint d'un tampon d'une autre taille
+	mh.transform_format = MultiMesh.TRANSFORM_3D
+	mh.use_colors = true
+	mh.use_custom_data = true
+	mh.mesh = mm.mesh
 	mh.instance_count = Habitues.NOMBRE
 	habitues.rendu = _mmi(mh, mat_p, "Habitues")
 

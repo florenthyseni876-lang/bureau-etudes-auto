@@ -778,7 +778,7 @@ func accepter(o: Dictionary = {}) -> void:
 	confier(o)
 	jeu.bruitages.jouer("fait")
 	Partie.emettre("atelier:travail_accepte", {"client": o.client, "travail": o.nom, "ordre": o})
-	Interface.notifier("%s vous confie sa %s : %s. Montez-la sur le pont." % [o.client, nom_voiture(o), demande(o)], "info")
+	Interface.notifier("%s vous confie sa %s : %s." % [o.client, nom_voiture(o), demande(o)], "info")
 
 
 ## Le client a donné ses clés : gestes, portières, et il va attendre dans la cour.
@@ -1206,7 +1206,7 @@ func _minute() -> void:
 		return
 	prochain[zone] = t_abs() + ReglesAtelier.intervalle_client(zone, Partie.minute, _rng, joueurs, float(reglages(zone).get("flux", 1.0)))
 	if _en_cours(zone).size() >= max_ or g.place_libre(jeu.voitures) < 0:
-		if file.size() < ReglesAtelier.FILE_MAX:
+		if file.size() < ReglesAtelier.FILE_MAX and int(stats.rendues) > 0:      # la toute première voiture se fait sans que d'autres s'impatientent
 			var noms: Array = Catalogues.donnees("travaux").get("noms_clients", ["Dupuis"])
 			var w := {"client": "%s %s" % [ReglesAtelier.CIVILITES[_rng.randi() % 5], noms[_rng.randi() % noms.size()]], "ot": t_ouvert(), "zone": zone}
 			file.append(w)

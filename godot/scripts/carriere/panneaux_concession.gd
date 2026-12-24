@@ -26,7 +26,7 @@ static func ouvrir(car: Carriere, cid: String, onglet := -1) -> Panneau:
 	var rep := Concessions.reprise(vj)
 	var neufs := Concessions.catalogue(cid)
 	var occs := Concessions.stock(cid, Partie.jour, car.c.deal.sold)
-	var p := Panneau.creer(str(c.nom), "Votre voiture : %s · reprise estimée : %s · vous avez %s" % [vj.nom, _e(rep), _e(Partie.argent)])
+	var p := Panneau.creer(str(c.nom), "Votre voiture : %s · reprise estimée : %s · vous avez %s" % [str(vj.nom).get_slice(" (", 0), _e(rep), _e(Partie.argent)])
 	var rouvrir := func() -> void:
 		var i := p.onglet_courant()
 		p.fermer()
@@ -50,7 +50,7 @@ static func ouvrir(car: Carriere, cid: String, onglet := -1) -> Panneau:
 			var net := maxf(0.0, float(of.prix) - rep)
 			p.carte(o, Concessions.nom_offre(of), "%d ch · %d Nm · %d kg · %s · %s · %s %s · 0 à 100 km/h en %s s%s" % [f.ch, f.nm, f.mass, f.drive, f.trans, f.cons, f.consUnit, f.zeroCent,
 				(" · %d km/h" % int(f.vmax)) if f.vmax != null else ""],
-				[["Prix", _e(float(of.prix)) + (" · reprise déduite : %s" % _e(net) if rep > 0.0 else "")]],
+				[["Prix", _e(float(of.prix)) + (" · reprise déduite : %s" % _e(net) if rep > 0.0 else "") + ("" if Partie.argent >= net else " · il vous manque %s" % _e(net - Partie.argent))]],
 				[["Essai", func() -> void:
 					if car.essayer(of):
 						p.fermer()],

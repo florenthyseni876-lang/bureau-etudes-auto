@@ -32,6 +32,15 @@ func plans() -> Dictionary:
 		"monde_terrasse_soir": [20.5 * 60, _plan_terrasse],
 		"monde_abribus": [17.0 * 60, _plan_abribus],
 		"monde_vitrine": [10.5 * 60, _plan_vitrine],
+		"accueil_garage1": [8.5 * 60, func() -> void: await _plan_accueil("garage1", true)],
+		"accueil_garage1_patron": [8.5 * 60, func() -> void: await _plan_accueil("garage1", false)],
+		"accueil_garage2": [10.0 * 60, func() -> void: await _plan_accueil("garage2", true)],
+		"accueil_garage3": [10.0 * 60, func() -> void: await _plan_accueil("garage3", true)],
+		"accueil_garage4": [10.0 * 60, func() -> void: await _plan_accueil("garage4", true)],
+		"accueil_garage5": [10.0 * 60, func() -> void: await _plan_accueil("garage5", true)],
+		"accueil_tune1": [10.0 * 60, func() -> void: await _plan_accueil("tune1", true)],
+		"accueil_concession": [10.0 * 60, _plan_bureau_vente],
+		"accueil_garage8": [10.0 * 60, func() -> void: await _plan_accueil("garage8", true)],
 		"monde_se_baisser": [10.0 * 60, _plan_se_baisser],
 		"monde_tune1_interieur": [11.0 * 60, func() -> void: _interieur("tune1")],
 		"monde_tune2_interieur": [11.0 * 60, func() -> void: _interieur("tune2")],
@@ -214,3 +223,29 @@ func _plan_place(genre: String, recul: float, cote: float) -> void:
 	var long := Vector3(1, 0, 0) if sur_x else Vector3(0, 0, 1)
 	jeu.voiture.placer(p + vers * (dmin - Ville.STATIONNEMENT) + long * 12.0, PI * 0.5 if sur_x else 0.0)
 	_camera(p + vers * recul - long * cote + Vector3(0, 1.6, 0), p + long * 1.2 + Vector3(0, 0.95, 0), 62.0)
+
+
+## Au comptoir d'un garage, à hauteur des yeux : côté client (là où l'on parle au patron) ou côté patron.
+func _plan_accueil(zone: String, cote_client: bool) -> void:
+	var q := Monde.zone(zone)
+	if q.region != "centre":
+		await Regions.instance.preparer_autour(q.x, q.z, true)
+	var g := Garage.de_zone(zone)
+	jeu.descendre()
+	var c := g.comptoir.global_position
+	var vers := (g.place_client - c) * Vector3(1, 0, 1)
+	jeu.pieton.placer(Vector3(c.x, 0, c.z) + vers.normalized() * (1.25 if cote_client else -1.25), 0.0)
+	jeu.pieton.regarder(c + Vector3(0, 0.05, 0))
+	jeu.camera.changer_mode("pieton")
+	await get_tree().process_frame
+
+
+## Bureau de vente d'une concession, vu de l'entrée du hall.
+func _plan_bureau_vente() -> void:
+	var cm: Concession = jeu.ville.find_children("*", "Concession", true, false)[0]
+	jeu.descendre()
+	var p: Vector2 = cm.plan.porte
+	jeu.pieton.placer(cm.to_global(Vector3(p.x + 0.9, 0, p.y + 1.6)), 0.0)
+	jeu.pieton.regarder(cm.to_global(Vector3(p.x + 4.3, 0.9, p.y + 1.5)))
+	jeu.camera.changer_mode("pieton")
+	await get_tree().process_frame

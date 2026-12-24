@@ -1016,6 +1016,39 @@ func _test_chocs() -> Array:
 	q.z = 5.2
 	r.pieton_a_cote = not p.infractions.pieton_touche()
 	c.vider()
+	# au garage : au pas devant la porte, un passant frôlé n'amène pas la police ; à pied dedans, jamais d'étoile
+	var cap := jeu.garage.portes_u[0]
+	var devant := jeu.garage.W(cap, -2.0)
+	p.infractions.reinitialiser()
+	jeu.voiture.placer(devant, 0.0)
+	ph.u = 4.0
+	q = c.poser_pieton(devant.x, devant.z)
+	q.x = devant.x
+	q.z = devant.z
+	p.infractions.etape(0.02)
+	p.infractions.choc_ville({"allure": 4.0})
+	p.infractions.etape(0.02)
+	p.infractions.choc_police(p.nouvelle(Vector2(devant.x, 1.9), PI * 0.5, "patrouille"))
+	r.garage = p.infractions._appel.is_empty() and p.infractions.derniere.is_empty()
+	p.infractions._appel = {"infraction": {"type": "pieton"}, "t": 0.01, "p": Vector2(devant.x, devant.z)}
+	ph.u = 0.0
+	jeu.descendre()
+	jeu.pieton.placer(jeu.garage.W(cap, 4.0), 0.0)
+	for i in 600:                          # dix secondes de travail à pied, une patrouille devant la porte
+		p.infractions.etape(0.02)
+	r.a_pied_au_garage = p.infractions.derniere.is_empty() and p.infractions._appel.is_empty()
+	jeu.monter(jeu.voiture)
+	# il laisse passer, ou s'écarte
+	jeu.voiture.placer(Vector3(20, 0, 3.2), PI * 0.5)
+	ph.u = 4.0
+	q.on = true
+	q.x = 26.0
+	q.z = 3.6
+	c._lire_joueur()
+	for i in 40:
+		c._maj_pieton(q, 1.0 / 60.0)
+	r.s_ecarte = absf(q.z - 3.2) > ph.W * 0.5 + 0.5
+	c.vider()
 	# choc contre une voiture de police : par la faute du joueur (il roule), puis non (elle roule, il est arrêté)
 	p.reinitialiser()
 	u = p.nouvelle(Vector2(60, 3.2), PI * 0.5, "patrouille")

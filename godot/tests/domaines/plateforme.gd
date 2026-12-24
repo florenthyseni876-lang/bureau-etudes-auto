@@ -12,6 +12,7 @@ func tests() -> Array:
 		["Version publique : pas de mode administrateur", _test_publique],
 		["Manette : noms des boutons, retour au clavier", _test_manette],
 		["Manette : chaque panneau du menu se parcourt sans souris", _test_focus],
+		["Premier lancement : qualité conseillée selon la carte graphique, un cran de moins en 4K", _test_carte_graphique],
 	]
 
 
@@ -320,3 +321,19 @@ func _test_focus() -> Array:
 	jeu.menu._montrer_reglages(false)
 	jeu.menu.fermer()
 	return [erreurs.is_empty(), "%d contrôles et panneaux parcourus%s" % [vus, "" if erreurs.is_empty() else " ; " + " ; ".join(erreurs)]]
+
+
+func _test_carte_graphique() -> Array:
+	var i := RenderingDevice.DEVICE_TYPE_INTEGRATED_GPU
+	var d := RenderingDevice.DEVICE_TYPE_DISCRETE_GPU
+	var faux := []
+	for x: Array in [["NVIDIA GeForce RTX 4070", d, 3, 3], ["NVIDIA GeForce RTX 3060 Laptop GPU", d, 2, 1], ["NVIDIA GeForce RTX 5060 Ti", d, 3, 2], ["NVIDIA GeForce RTX 3050", d, 1, 0],
+			["NVIDIA GeForce GTX 1060 6GB", d, 1, 0], ["NVIDIA GeForce GTX 1080 Ti", d, 2, 1], ["NVIDIA GeForce GTX 1660 SUPER", d, 2, 1], ["NVIDIA GeForce MX150", d, 0, 0],
+			["AMD Radeon RX 580 Series", d, 1, 0], ["AMD Radeon RX 6600 XT", d, 2, 1], ["AMD Radeon RX 6500 XT", d, 1, 0], ["AMD Radeon RX 7800 XT", d, 3, 3], ["AMD Radeon RX 9070", d, 3, 2],
+			["AMD Custom GPU 0405 (RADV VANGOGH)", i, 1, 0], ["AMD Radeon 780M Graphics", i, 1, 0], ["Intel(R) UHD Graphics 620", i, 0, 0], ["Intel(R) Iris(R) Xe Graphics", i, 1, 0],
+			["Intel(R) Arc(TM) A770 Graphics", d, 2, 1], ["llvmpipe (LLVM 17)", RenderingDevice.DEVICE_TYPE_CPU, 0, 0], ["Carte inconnue", d, 2, 1], ["", RenderingDevice.DEVICE_TYPE_OTHER, 1, 0]]:
+		var vu := [CarteGraphique.qualite(x[0], x[1], 1080), CarteGraphique.qualite(x[0], x[1], 2160)]
+		if vu != [x[2], x[3]]:
+			faux.append("%s : %s au lieu de %s" % [x[0], vu, [x[2], x[3]]])
+	var nettes: bool = CarteGraphique.echelle(0, 800.0) == 0.75 and CarteGraphique.echelle(1, 800.0) == 1.0 and is_equal_approx(CarteGraphique.echelle(1, 2160.0), 1200.0 / 2160.0) and CarteGraphique.echelle(2, 2160.0) == 1.0
+	return [faux.is_empty() and nettes, "21 cartes ; écarts : %s ; définition 3D en 4K réduite aux deux premiers niveaux %s" % [faux, nettes]]

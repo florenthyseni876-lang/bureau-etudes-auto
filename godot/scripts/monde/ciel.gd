@@ -143,7 +143,7 @@ func _regler_ombres() -> void:
 		soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	else:
 		soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if _qualite >= 3 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
-	soleil.directional_shadow_max_distance = 45.0 if abri else float([55.0, 55.0, 65.0, 140.0][_qualite])
+	soleil.directional_shadow_max_distance = 45.0 if abri else float([45.0, 45.0, 75.0, 140.0][_qualite])
 	soleil.directional_shadow_split_1 = 0.1 if _qualite >= 3 else 0.18
 
 
@@ -165,6 +165,6 @@ func regler_qualite(q: int) -> void:
 	environnement.ssr_enabled = forward and q >= 3
 	environnement.ssr_max_steps = 48
 	environnement.volumetric_fog_enabled = forward and q >= 3
-	environnement.volumetric_fog_density = 0.004
+	environnement.volumetric_fog_density = 0.0018
 	environnement.volumetric_fog_length = 80.0
 	environnement.volumetric_fog_ambient_inject = 0.0

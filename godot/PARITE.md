@@ -67,6 +67,7 @@ Plus rien.
 | Fonction du web | Choix dans Godot |
 |---|---|
 | Outils et douilles dans un inventaire de 12 cases, touches 1 à 0, R, V, X ; à prendre à la servante (`41`, `46`, `21-meca-guide`) | Outils à prendre à la servante, d'une seule pression pour tout le travail ; le geste choisit ensuite l'outil et la douille, montrés dans les mains. Un réglage les garde toujours sur soi |
+| Clients en file dès la première voiture (`41`) ; facture à arrondir dès la première (`49`) | Tant que la toute première voiture n'est pas rendue, personne n'attend à l'accueil et la facture reste simple |
 | Clients posés directement sur les ponts, une seule porte (`41`, `45c`) | Les clients arrivent par la rue, on conduit leur voiture sur le pont, chaque pont a sa porte |
 | Commandes tactiles, téléphone (`40`, `11`, `54-meca-gestion-telephone`, `52-meca-virage-tactile`) | Jeu Steam : clavier, souris et manette ; interface adaptée au Steam Deck |
 | Jeu à deux par PeerJS avec un code de 6 lettres (`56`) | Adresse et code, ou invitation Steam (préparée, jamais essayée avec le vrai Steam) |

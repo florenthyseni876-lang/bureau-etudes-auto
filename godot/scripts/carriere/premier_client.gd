@@ -30,6 +30,8 @@ static func etape(a: Atelier) -> Dictionary:
 		"prendre":
 			return _but("Prenez les pièces neuves à l'étagère", "Il vous faut : %s. Étagère de l'atelier, %s, puis « Prendre les pièces des ordres en cours »." % [_noms(o, l.prendre), e], zone)
 		"monter":
+			if a.jeu.mode == "volant" and a.jeu.voiture_conduite == a.voiture_de(o):
+				return _but("Montez la voiture sur le pont", "Entrez dans le garage et arrêtez-la sur le marquage jaune, entre les deux bras du pont, puis %s pour descendre." % Reglages.nom_touche("voiture"), zone)
 			return _but("Montez la voiture sur le pont", "%s pour prendre le volant de la voiture du client ; arrêtez-la sur le marquage jaune, puis descendez." % Reglages.nom_touche("voiture"), zone)
 	if not Diagnostic.trouvee(o):
 		return _but("Trouvez la panne", "Le client dit : %s. La fiche de travail montre où chercher ; changez ensuite la pièce en cause." % a.demande(o), zone)
@@ -90,4 +92,6 @@ static func travail_fait(a: Atelier, o: Dictionary) -> bool:
 
 
 static func _noms(o: Dictionary, ids: Array) -> String:
-	return ", ".join(ids.map(func(id: String) -> String: return PiecesAuto.nom(str(o.mdl), id).to_lower()))
+	return ", ".join(ids.map(func(id: String) -> String:
+		var n := PiecesAuto.nom(str(o.mdl), id)
+		return n.left(1).to_lower() + n.substr(1)))
