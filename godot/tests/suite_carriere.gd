@@ -1,6 +1,6 @@
 extends "res://tests/premier_quart.gd"
 ## La suite de la carrière, un passage à la fois, joué comme le premier quart d'heure :
-##   outils/premier_quart.sh clavier|manette promotion|voiture|patron|panne
+##   outils/premier_quart.sh clavier|manette promotion|voiture|patron|panne|soiree
 ## Chaque passage part d'une situation préparée (argent, expérience, voitures déjà rendues), dite en tête du journal ; la suite est jouée.
 
 func _partie() -> bool:
@@ -13,7 +13,7 @@ func _partie() -> bool:
 	await _images(5)
 	jeu.descendre()
 	var args := OS.get_cmdline_user_args()
-	for nom: String in ["promotion", "voiture", "patron", "panne"]:
+	for nom: String in ["promotion", "voiture", "patron", "panne", "soiree"]:
 		if nom in args:
 			prefixe = nom
 			return await call("_" + nom)
@@ -547,3 +547,58 @@ func _finir_panne(o: Dictionary) -> bool:
 	await _images(30)
 	await _vu("apres_la_facture")
 	return true
+
+
+# ═══════════ Une soirée dans son garage, à la main ═══════════
+
+## Employé chez Ventoux, patron du Garage du Coin : à 19 h, une vidange et des plaquettes attendent. Tout se fait aux outils, sans travail
+## automatique, en suivant l'aide « étape suivante » (réglée sur « toujours »).
+func _soiree() -> bool:
+	var car := _car()
+	var a := jeu.atelier
+	car.c.coin = true
+	car.c.stats.merge({"jobs": 20, "vid": 3, "paid": 10}, true)
+	a.stats.rendues = 20
+	a.reputation = 45.0
+	for k: String in ReglesAtelier.competences():
+		a.xp[k] = 850.0
+	for id: String in ReglesAtelier.outils_catalogue():
+		a.inventaire.outils[id] = 1
+	car.embaucher("ventoux")
+	a.prochain["garage2"] = INF
+	var s := car.societe("garage1")
+	Societe.op(s, 500.0, "Apport", "cap")
+	Reglages.etape_suivante = 1
+	Partie.minute = 1140.0
+	jeu.pieton.placer(Vector3(300, 0, 300), 0.0)
+	var voitures := [a.deposer("garage1", {"tpl": "vidange", "mdl": "clio4"}), a.deposer("garage1", {"tpl": "plaq_av", "mdl": "p208"})]
+	jeu.pieton.placer((a.garages["garage1"] as GarageAtelier).place_client, 0.0)
+	dire("   PRÉPARÉ : employé chez Ventoux, 2 voitures déposées, compte du garage %s, argent %s" % [Partie.euros(float(s.compte)), Partie.euros(Partie.argent)])
+	var argent := Partie.argent
+	await _vu("19_heures")
+	for o: Dictionary in voitures:
+		var debut := a.t_abs()
+		var compte := float(s.compte)
+		await _comptoir()
+		await _vu("cles_au_comptoir")
+		if not await _presser("Prendre la clé") or o.etat != "travail":
+			return false
+		await _images(20)
+		if not await _reparer(o):
+			return false
+		await _comptoir()
+		await _images(20)
+		if not await _presser("Rendre la voiture"):
+			return false
+		await _images(20)
+		if _trouver("Rendre les clés"):
+			await _presser("Rendre les clés")
+		await _vu("facture")
+		Interface.fermer_tout()
+		await _images(400)          # il s'en va : sa place et le pont se libèrent
+		dire("   %s : %d min, compte du garage %s → %s ; travail automatique : %s" % [o.nom, int(a.t_abs() - debut), Partie.euros(compte), Partie.euros(float(s.compte)), "oui" if o.has("auto") else "non"])
+		if float(s.compte) <= compte or o.has("auto"):
+			return false
+	await _vu("fin_de_soiree")
+	dire("   poste %s ; argent %s → %s" % [car.employeur().nom, Partie.euros(argent), Partie.euros(Partie.argent)])
+	return car.c.emp == "ventoux" and Partie.argent == argent

@@ -336,7 +336,7 @@ static func voiture_rendue(a: Atelier, r: Dictionary) -> Panneau:
 	if r.partPct != null:
 		paie.append(["Votre part (%d %% de la main-d'œuvre)" % int(r.partPct), _e(r.part)])
 	else:
-		paie.append(["Votre paie", _e(r.part)])
+		paie.append(["Versé au compte du garage" if r.get("depot", false) else "Votre paie", _e(r.part)])
 	if float(r.pourboire) > 0.0:
 		paie.append(["Pourboire", _e(r.pourboire)])
 	if float(r.avance) > 0.0:

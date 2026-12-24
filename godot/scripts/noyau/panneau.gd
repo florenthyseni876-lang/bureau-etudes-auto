@@ -395,11 +395,46 @@ func appuyer(p_texte: String) -> bool:
 	return false
 
 
+## Stick gauche : les pas de la croix. Un pas quand on le pousse, puis il se répète tant qu'on le tient.
+var _stick := Vector2i.ZERO
+var _stick_dans := 0.0
+const STICK_POUSSE := 0.55
+const STICK_LACHE := 0.35
+
+
+func _pousser_stick(ev: InputEventJoypadMotion) -> bool:
+	var f := get_viewport().gui_get_focus_owner()
+	if not (f is BaseButton or f is Range or f is LineEdit or f == _onglets.get_tab_bar()):
+		return false                         # la grande carte se déplace au stick
+	var v := Vector2(Input.get_joy_axis(ev.device, JOY_AXIS_LEFT_X), Input.get_joy_axis(ev.device, JOY_AXIS_LEFT_Y))
+	v[0 if ev.axis == JOY_AXIS_LEFT_X else 1] = ev.axis_value
+	if maxf(absf(v.x), absf(v.y)) < STICK_LACHE:
+		var tenait := _stick != Vector2i.ZERO
+		_stick = Vector2i.ZERO
+		return tenait
+	if maxf(absf(v.x), absf(v.y)) < STICK_POUSSE:
+		return _stick != Vector2i.ZERO
+	var sens := Vector2i(int(signf(v.x)), 0) if absf(v.x) > absf(v.y) else Vector2i(0, int(signf(v.y)))
+	if sens == _stick:
+		return true
+	if not _naviguer(sens):
+		_stick = Vector2i.ZERO
+		return false
+	_stick = sens
+	_stick_dans = 0.4
+	return true
+
+
 ## Stick droit : fait défiler le contenu (panneaux longs sans bouton dans la liste).
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
 	_batir_suite(BUDGET)
+	if _stick != Vector2i.ZERO:
+		_stick_dans -= delta
+		if _stick_dans <= 0.0:
+			_stick_dans = 0.13
+			_naviguer(_stick)
 	var y := Reglages.axe(JOY_AXIS_RIGHT_Y)
 	if absf(y) > 0.2:
 		defiler(y * 900.0 * delta)
@@ -427,6 +462,7 @@ func fermer() -> void:
 
 ## Appelé par Interface à l'ouverture (et quand le panneau revient au premier plan).
 func _a_l_ouverture() -> void:
+	_stick = Vector2i.ZERO
 	if arrete_horloge:
 		Partie.arreter_horloge(self)
 	_dimensionner.call_deferred()
@@ -559,6 +595,9 @@ func _input(ev: InputEvent) -> void:
 			if ev.is_action_pressed(k[0], true) and _naviguer(k[1]):
 				get_viewport().set_input_as_handled()
 				return
+	if visible and ev is InputEventJoypadMotion and (ev as InputEventJoypadMotion).axis in [JOY_AXIS_LEFT_X, JOY_AXIS_LEFT_Y] and _pousser_stick(ev):
+		get_viewport().set_input_as_handled()
+		return
 	# la croix de la manette sert d'abord à passer d'un bouton à l'autre, même si elle a ouvert le panneau (carte, travail au noir) : B ferme
 	if ev is InputEventJoypadButton and (ev as InputEventJoypadButton).button_index in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
 		return

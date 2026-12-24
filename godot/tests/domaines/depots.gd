@@ -16,7 +16,7 @@ func tests() -> Array:
 		["Changement d'emploi, retour au garage, revente avec des voitures en attente", _test_emploi],
 		["Plusieurs garages : chacun ses dépôts et son compte", _test_plusieurs],
 		["Avec un salarié : seulement les clients que l'équipe ne peut pas prendre", _test_equipe],
-		["À deux : les dépôts restent chez l'hôte ; aucun chez les autres", _test_a_deux],
+		["À deux : l'invité ne reçoit pas de dépôts à lui (il aide l'hôte : suite reseau_atelier)", _test_a_deux],
 		["Comptoir, carnet et bureau : clé, nombre en attente, interrupteur", _test_ecrans],
 	]
 
@@ -337,12 +337,12 @@ func _test_a_deux() -> Array:
 	duo.a = a
 	var partages: Array = duo._partages()
 	duo.free()
-	var cache := partages.has(normal) and not partages.has(o)
+	var cache := partages.has(normal) and partages.has(o)
 	Partie.invite = true
 	Partie.jour += 1
 	var chez_lui := _journee(car)
 	Partie.invite = false
-	return [cache and chez_lui == 0, "voiture déposée non envoyée à l'autre joueur : %s ; invité, aucun dépôt : %d" % [cache, chez_lui]]
+	return [cache and chez_lui == 0, "voiture déposée montrée à l'autre joueur : %s ; invité, aucun dépôt : %d" % [cache, chez_lui]]
 
 
 func _test_ecrans() -> Array:

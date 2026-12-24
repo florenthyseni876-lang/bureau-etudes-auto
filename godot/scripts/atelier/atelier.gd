@@ -1782,7 +1782,7 @@ func payeur(zone: String) -> String:
 		return "perso"
 	var em := employeur()
 	if str(em.get("zone", "")) != zone or em.get("id", "aucun") == "aucun":
-		if garage_a_soi.is_valid() and bool(garage_a_soi.call(zone)):
+		if not Partie.invite and garage_a_soi.is_valid() and bool(garage_a_soi.call(zone)):
 			return "biz"                     # patron qui travaille ailleurs : le compte de son garage paie ses pièces
 		return str(payeur_ici.call(zone)) if payeur_ici.is_valid() else ""
 	return "biz" if em.get("net", false) else "emp"

@@ -6,6 +6,7 @@ extends SuiteTests
 func tests() -> Array:
 	return [
 		["Tous les boutons s'atteignent à la croix et tiennent dans la fenêtre : concessions, carte, tuning, achat à deux", _test_parcours],
+		["Stick gauche : mêmes pas que la croix, répétés si on le tient, sans rien valider", _test_stick],
 		["Grande carte : stick, gâchettes, mire ; la croix passe aux boutons sans fermer ; B ferme", _test_carte],
 		["Tuning : la sélection reste en place après un essai ou une couleur ; LB / RB arrivent dans l'onglet", _test_tuning],
 		["Écrans bâtis au fil des images : même contenu que bâtis d'un coup, un bouton choisi dès l'ouverture, sélection gardée", _test_au_fil],
@@ -156,6 +157,50 @@ func _test_parcours() -> Array:
 	ConstructeurBE.fichier = ConstructeurBE.FICHIER
 	Reglages.manette_active = false
 	return [fautes.is_empty() and vus >= 25, "%d écrans%s" % [vus, "" if fautes.is_empty() else " ; " + " | ".join(fautes.slice(0, 12))]]
+
+
+func _test_stick() -> Array:
+	var car := jeu.get_meta("carriere") as Carriere
+	car.c.coin = true
+	car.embaucher("patron")
+	Reglages.manette_active = true
+	var r := {}
+	var chemins := []
+	for stick: bool in [false, true]:
+		var p := PanneauxEmployes.bureau(car, "garage1")
+		await _images(6)
+		var chemin := []
+		for pas: Array in [[JOY_BUTTON_DPAD_UP, JOY_AXIS_LEFT_Y, -1.0], [JOY_BUTTON_DPAD_UP, JOY_AXIS_LEFT_Y, -1.0], [JOY_BUTTON_DPAD_LEFT, JOY_AXIS_LEFT_X, -1.0], [JOY_BUTTON_DPAD_LEFT, JOY_AXIS_LEFT_X, -1.0],
+				[JOY_BUTTON_DPAD_RIGHT, JOY_AXIS_LEFT_X, 1.0], [JOY_BUTTON_DPAD_DOWN, JOY_AXIS_LEFT_Y, 1.0], [JOY_BUTTON_DPAD_DOWN, JOY_AXIS_LEFT_Y, 1.0]]:
+			if stick:
+				for x: float in [0.3, 0.6, 1.0, 0.7]:      # il avance par degrés : un seul pas
+					_axe(pas[1], pas[2] * x)
+					await _images(2)
+				_axe(pas[1], 0.0)
+				await _images(2)
+			else:
+				await _presser(pas[0])
+			chemin.append((_focus() as Button).text if _focus() is Button else str(_focus()))
+		chemins.append(chemin)
+		r["ouverte_%s" % stick] = Interface.panneau_actif() == p
+		Interface.fermer_tout()
+		await _images(2)
+	r.pareil = chemins[0] == chemins[1]
+	# tenu : la liste défile
+	var liste := Carte.instance.choisir_concession()
+	await _images(6)
+	var premier := _focus()
+	_axe(JOY_AXIS_LEFT_Y, 1.0)
+	await get_tree().create_timer(1.0).timeout
+	_axe(JOY_AXIS_LEFT_Y, 0.0)
+	await _images(2)
+	r.tenu = _focus() != premier and _focus().global_position.y != premier.global_position.y and liste.is_ancestor_of(_focus())
+	var ici := _focus()
+	await get_tree().create_timer(0.5).timeout
+	r.lache = _focus() == ici
+	Interface.fermer_tout()
+	Reglages.manette_active = false
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; croix %s ; stick %s" % [r, chemins[0], chemins[1]]]
 
 
 func _test_carte() -> Array:
