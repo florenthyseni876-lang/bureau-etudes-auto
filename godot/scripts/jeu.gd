@@ -122,8 +122,9 @@ func _brancher_modules() -> void:
 
 
 ## Ajoute une voiture au monde (clients) ; `retirer_voiture` l'enlève.
-func ajouter_voiture(c: Color, pos: Vector3, cap: float) -> Voiture:
-	return _nouvelle_voiture(c, pos, cap)
+## `modele` connu d'avance : la voiture est bâtie une seule fois (sinon le modèle par défaut, puis `changer_modele`).
+func ajouter_voiture(c: Color, pos: Vector3, cap: float, modele := "") -> Voiture:
+	return _nouvelle_voiture(c, pos, cap, modele)
 
 
 func retirer_voiture(v: Voiture) -> void:
@@ -133,8 +134,10 @@ func retirer_voiture(v: Voiture) -> void:
 	v.queue_free()
 
 
-func _nouvelle_voiture(c: Color, pos: Vector3, cap: float) -> Voiture:
+func _nouvelle_voiture(c: Color, pos: Vector3, cap: float, modele := "") -> Voiture:
 	var v := Voiture.new()
+	if not Catalogues.voiture(modele).is_empty():
+		v.modele_id = modele
 	v.couleur = c
 	v.sol = ville.hauteur_sol
 	add_child(v)

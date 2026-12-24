@@ -65,7 +65,9 @@ static func menu(ma: MaVoiture, message: String = "") -> Panneau:
 		elif panne == "batterie":
 			b.append(["Démarrer aux câbles avec un passant" if ma.outil("cables") > 0 else "Un passant vous dépanne (%s)" % Partie.euros(MaVoiture.PRIX_CABLES),
 				func() -> void: refaire.call(ma.coup_de_cables().msg)])
-		p.carte(c, MaVoiture.PANNES[panne].nom, MaVoiture.PANNES[panne].txt, [], b, Color("ff8a4a"))
+		var absents: Array = ["roue", "cric"].filter(func(id: String) -> bool: return panne == "crevaison" and ma.outil(id) < 1).map(func(id: String) -> String: return str(MaVoiture.OUTILS[id].nom).to_lower())
+		var manque := "" if absents.is_empty() else "\nIl manque dans le coffre : %s (Pièces Auto Express, équipement de dépannage). Sinon, un garage change les pneus." % ", ".join(absents)
+		p.carte(c, MaVoiture.PANNES[panne].nom, str(MaVoiture.PANNES[panne].txt).get_slice(" Descendez", 0) + manque, [], b, Color("ff8a4a"))
 	for x: Array in [["Pneus", "pneus"], ["Plaquettes", "plaq"], ["Batterie", "batt"], ["Ampoules", "ampoules"], ["Essuie-glaces", "essuie"]]:
 		_barre(c, x[0], float(m[x[1]]))
 	if ma.outil("compresseur") > 0 and panne != "crevaison":
@@ -73,7 +75,7 @@ static func menu(ma: MaVoiture, message: String = "") -> Panneau:
 		p.carte(c, "Pression des pneus", "Bien gonflés : ils s’usent deux fois moins vite, encore %d km." % ceili(reste) if reste > 0.0 else "Un coup de compresseur, et ils s’usent deux fois moins vite.", [],
 			[["Gonfler les pneus", func() -> void: refaire.call(ma.gonfler().msg), reste <= MaVoiture.KM_GONFLES * 0.9]])
 	p.ligne(c, "Depuis la dernière vidange (à faire tous les 15 000 km)", _milliers(m.km_huile) + " km")
-	p.carte(c, "Capot et coffre", "", [], [
+	p.carte(c, "Capot et coffre", "" if ma.capot else "Huile, refroidissement, lave-glace, liquide de frein : ouvrez le capot pour contrôler les niveaux.", [], [
 		["Fermer le capot" if ma.capot else "Ouvrir le capot", func() -> void:
 			ma.ouvrir_capot(not ma.capot)
 			ma.jeu.atelier.avancer_minutes(1)

@@ -447,7 +447,7 @@ func minute() -> void:
 				fixer_gauge(gauge() + 8.0)
 				Interface.notifier("%s est venu récupérer sa voiture, trop longtemps immobilisée : il n'est pas content et le voisinage a vu la voiture traîner." % r.client, "alerte")
 			continue
-		if now >= float(r.rdv):
+		if now >= float(r.rdv) and PrechauffageVoitures.pret(_a().jeu):
 			if not _arrivee(r) and now > float(r.rdv) + 90.0:
 				(n.rdv as Array).erase(r)
 				_a().reputation = clampf(r2(_a().reputation - 1.5), 0.0, 100.0)

@@ -168,7 +168,7 @@ func toit_deux_pans(cx: float, cz: float, w: float, d: float, hh: float, faitage
 ## Bâtiment complet (js/45b : building) : murs, socle, corniche, acrotère ou toit à deux pans, porte et auvent.
 ## o : {x, z, w, d, H, devant ("N", "S", "E", "W"), style, teinte, boutique, commerces ("ville", ou une clé de Devantures.LIEUX : noms sur les devantures), fenetres, toit ("plat" ou "pans"), teinte_toit, rh, pas}
 ## Les couleurs de `o` sont en sRGB (celles du web) ; les sommets les portent en linéaire.
-func batiment(options: Dictionary) -> void:
+func batiment(options: Dictionary, souffler := Callable()) -> void:
 	var o := options.duplicate()
 	for cle: String in o:
 		if o[cle] is Color:
@@ -190,7 +190,9 @@ func batiment(options: Dictionary) -> void:
 		_boite_ouverte(o, teinte, hh, style, pas, fenetres)
 	else:
 		boite(Vector3(cx, hh * 0.5, cz), Vector3(w, hh, d), teinte, hh, style, boutique, pas, fenetres)
-	_reliefs(o, cx, cz, w, d, hh, style, boutique, pas, teinte, fenetres)
+	await _reliefs(o, cx, cz, w, d, hh, style, boutique, pas, teinte, fenetres, souffler)
+	if souffler.is_valid() and not await souffler.call():
+		return
 	# socle et corniche en relief
 	if not o.has("hall"):
 		uni(Vector3(cx, 0.3, cz), Vector3(w + 0.14, 0.6, d + 0.14), o.get("socle", Color(0.55, 0.54, 0.52)))
@@ -226,7 +228,7 @@ func batiment(options: Dictionary) -> void:
 ## Reliefs de façade (js/45b : winRow sill/lintel/shut, balcony, roofFlat clutter) : appuis et linteaux des fenêtres de la
 ## façade sur rue, bandeau au-dessus du rez-de-chaussée, balcons, édicules et climatiseurs sur les toits-terrasses.
 ## Les positions des fenêtres sont celles que dessine facade.gdshader (pas, rangées centrées, étages de 3,1 m).
-func _reliefs(o: Dictionary, cx: float, cz: float, w: float, d: float, hh: float, style: int, boutique: bool, pas: float, teinte: Color, fenetres: int) -> void:
+func _reliefs(o: Dictionary, cx: float, cz: float, w: float, d: float, hh: float, style: int, boutique: bool, pas: float, teinte: Color, fenetres: int, souffler: Callable) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(absf(cx * 13.0 + cz * 7.0 + hh * 3.0))
 	var pierre := Color(0.87, 0.86, 0.82)
@@ -254,6 +256,8 @@ func _reliefs(o: Dictionary, cx: float, cz: float, w: float, d: float, hh: float
 			if haut > hh - 0.7:
 				break
 			for k in nb:
+				if souffler.is_valid() and not await souffler.call():
+					return
 				var u := -nb * pas * 0.5 + (k + 0.5) * pas
 				if o.has("hall") and bas < HallVitre.HAUT + 0.6 and absf(u) < float(o.hall) * 0.5 + lf:
 					continue   # façade vitrée du hall

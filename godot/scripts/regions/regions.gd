@@ -41,6 +41,7 @@ var _ferme := false
 func _ready() -> void:
 	instance = self
 	get_tree().process_frame.connect(_reprendre)
+	Arbres.preparer()
 	reseau = Reseau.principal()
 	regions.append({"id": "centre", "nom": "Centre-ville", "court": "Centre-ville", "boite": Rect2(-310, -310, 620, 620), "limite": 50})
 	_unites_routes()

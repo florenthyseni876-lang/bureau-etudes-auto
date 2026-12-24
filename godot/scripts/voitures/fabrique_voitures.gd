@@ -22,6 +22,10 @@ static var _verrou := Mutex.new()
 static var dernier_temps_ms := 0.0     ## durée du dernier calcul complet (sans cache)
 
 
+## Modèles qu'une image a dû attendre, faute d'être déjà calculés : aucun ne doit s'y ajouter une fois la partie chargée.
+static var attendus: Array[String] = []
+
+
 static func est_en_cache(id: String) -> bool:
 	return _cache.has(id)
 
@@ -37,6 +41,9 @@ static func vider_cache() -> void:
 static func modele(id: String) -> Dictionary:
 	if _cache.has(id):
 		return _cache[id]
+	attendus.append(id)
+	if OS.has_environment("VOITURES_ATTENDUES"):
+		print("ATTENDUE ", id, " ", get_stack().slice(1, 7).map(func(f: Dictionary) -> String: return "%s:%s" % [str(f.source).get_file(), f.function]))
 	if _taches.has(id):
 		WorkerThreadPool.wait_for_task_completion(_taches[id])
 		_taches.erase(id)

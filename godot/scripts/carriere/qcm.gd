@@ -54,7 +54,7 @@ static func lancer(p_titre: String, n: int, p_min: int, p_intro: String, p_fin: 
 
 func _montrer() -> void:
 	var it: Dictionary = items[i]
-	var p := Panneau.creer("%s · question %d sur %d" % [titre, i + 1, items.size()], "", 820.0, 560.0)
+	var p := Panneau.creer(titre, "Question %d sur %d · il faut %d bonnes réponses" % [i + 1, items.size(), minimum], 820.0, 560.0)
 	var c := p.corps()
 	if i == 0 and intro != "":
 		p.texte(c, "[color=#9aa0a8]%s[/color]" % intro)

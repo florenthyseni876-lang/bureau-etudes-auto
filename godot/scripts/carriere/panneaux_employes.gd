@@ -272,6 +272,10 @@ static func entretien(car: Carriere, iv: Entretien) -> Panneau:
 			[["« Je vous embauche%s. »" % ((" à %s brut/mois" % _e(iv.offre)) if iv.offre > 0.0 else ""), fin.bind("hire")],
 			["« Je vous rappelle. » (mettre de côté)", fin.bind("keep")],
 			["« Merci, mais non. »", fin.bind("no")]], ORANGE)
+		p.terminer()
+		for b in p.boutons():            # à la manette, un appui de trop ne décide ni n'interrompt
+			if b.text.begins_with("« Je vous rappelle"):
+				b.set_meta("principal", true)
 	else:
 		var choix := []
 		var n: Dictionary = iv.noeud
@@ -288,6 +292,8 @@ static func entretien(car: Carriere, iv: Entretien) -> Panneau:
 			bt.alignment = HORIZONTAL_ALIGNMENT_LEFT
 			bt.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			vb.add_child(bt)
+			if b == choix[0]:
+				bt.set_meta("principal", true)
 	p.bouton_pied("Interrompre", p.fermer)
 	Interface.ouvrir(p)
 	return p
