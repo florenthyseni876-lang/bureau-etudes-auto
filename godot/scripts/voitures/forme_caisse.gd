@@ -712,21 +712,40 @@ func table_bout(front: bool) -> Array:
 	return tab
 
 
+const PAS_LARGEUR := 0.003
+
+## Demi-largeur d'une section tous les PAS_LARGEUR m de hauteur (calculée au premier besoin) : la recherche d'un point sur les faces avant
+## et arrière la relit des milliers de fois.
+static func _demi_largeurs(row: Array) -> PackedFloat32Array:
+	var r: PackedVector2Array = row[1]
+	var bas: float = row[2]
+	var n := maxi(2, ceili((float(row[3]) - bas) / PAS_LARGEUR) + 1)
+	var l := PackedFloat32Array()
+	l.resize(n)
+	var k := 0
+	for i in n:
+		var y := minf(bas + i * PAS_LARGEUR, row[3])
+		while k < r.size() - 2 and r[k + 1].y < y:
+			k += 1
+		var a := r[k]
+		var b := r[k + 1]
+		var dy := b.y - a.y
+		l[i] = lerpf(a.x, b.x, clampf((y - a.y) / dy, 0.0, 1.0)) if dy > 1e-6 else a.x
+	return l
+
+
 ## Marge (m) du point (xa, y) à l'intérieur de la section : positive = dans la tôle.
 static func marge_section(row: Array, xa: float, y: float) -> float:
 	var bas: float = row[2]
 	var haut: float = row[3]
 	if y < bas or y > haut:
 		return minf(y - bas, haut - y)
-	var r: PackedVector2Array = row[1]
-	var x := 0.0
-	for k in r.size() - 1:
-		var a := r[k]
-		var b := r[k + 1]
-		if (y >= a.y and y <= b.y) or (y <= a.y and y >= b.y):
-			var dy := b.y - a.y
-			x = a.x + (b.x - a.x) * (y - a.y) / (dy if dy != 0.0 else 1.0)
-			break
+	if row.size() < 5:
+		row.append(_demi_largeurs(row))
+	var l: PackedFloat32Array = row[4]
+	var q := (y - bas) / PAS_LARGEUR
+	var k := mini(int(q), l.size() - 2)
+	var x := lerpf(l[k], l[k + 1], minf(1.0, q - k))
 	return minf(x - xa, minf(y - bas, haut - y))
 
 
