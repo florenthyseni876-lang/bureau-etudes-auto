@@ -799,6 +799,8 @@ func _test_concession_jeu() -> Array:
 	Partie.argent = 60000.0
 	await _a_pied_test()
 	car.maj_parkings(true)
+	while not car._a_exposer.is_empty():          # posées une fois leur modèle calculé
+		await _images(1)
 	await _images(2)
 	var cm := car._concession_monde(z)
 	var exposees: int = (car.parkings.get(z) as Node3D).get_child_count() if cm and car.parkings.has(z) else -1

@@ -720,6 +720,8 @@ func _test_client_prechauffage() -> Array:
 	FabriqueVoitures.vider_cache()          # une partie qui vient de s'ouvrir : rien n'est calculé
 	pre._file.assign(Catalogues.voitures().map(func(v: Dictionary) -> String: return str(v.id)))
 	pre.fini = false
+	FabriqueVoitures.attendus.clear()
+	(jeu.get_meta("carriere") as Carriere).maj_parkings(true)          # les occasions exposées attendent aussi leur modèle
 	var hasard := a._rng.state
 	var r := {"attend": false, "prete": false}
 	var arrive := func(nom: String, d: Dictionary) -> void:
@@ -742,10 +744,12 @@ func _test_client_prechauffage() -> Array:
 		minutes += 1
 		pire = maxi(pire, Time.get_ticks_msec() - t)
 		r.prete = not a.ordres.is_empty() and FabriqueVoitures._cache.size() == pretes          # rien n'a été calculé dans l'image
+	await _images(60)
 	Partie.evenement.disconnect(arrive)
 	var ms := Time.get_ticks_msec() - debut
 	var tot: bool = not pre.fini and ms < 8000
 	a.arrivees_automatiques = false
-	return [r.attend and r.prete and r.has("mdl") and tot and hasard != a._rng.state,
-		"client annoncé, voiture pas calculée : il attend %s ; arrivé après %d ms en « %s », modèle déjà prêt : %s, préchauffage encore en cours : %s ; image de l'arrivée %d ms" % [
-			r.attend, ms, r.get("mdl", "—"), r.prete, not pre.fini, pire]]
+	r.aucune = FabriqueVoitures.attendus.is_empty()
+	return [r.attend and r.prete and r.aucune and r.has("mdl") and tot and hasard != a._rng.state,
+		"client annoncé, voiture pas calculée : il attend %s ; arrivé après %d ms en « %s », modèle déjà prêt : %s, préchauffage encore en cours : %s ; image de l'arrivée %d ms ; modèles calculés dans une image : %s" % [
+			r.attend, ms, r.get("mdl", "—"), r.prete, not pre.fini, pire, FabriqueVoitures.attendus]]

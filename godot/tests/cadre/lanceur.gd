@@ -17,6 +17,7 @@ var echecs := 0
 
 func _ready() -> void:
 	Partie.temps_fige = true
+	PrechauffageVoitures.attendre = false
 	Sauvegarde.fichier = "user://tests_sauvegarde.json"   # jamais la vraie sauvegarde du joueur
 	_lancer.call_deferred()
 

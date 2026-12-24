@@ -98,6 +98,8 @@ func _test_viser() -> Array:
 	var v := _vitrines()
 	Partie.jour = 4
 	v.carriere.maj_parkings(true)
+	while not v.carriere._a_exposer.is_empty():          # posées une fois leur modèle calculé
+		await _images(1)
 	var j: Array[String] = []
 	var i := _point("concession:concess_rd:neuf0")
 	var avant := -_concession("concess_rd").global_transform.basis.z

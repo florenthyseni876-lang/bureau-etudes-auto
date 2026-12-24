@@ -427,7 +427,7 @@ func _chaque_minute() -> void:
 				_reputation(-1.5)
 				Interface.notifier("%s est reparti avec sa %s : trop d’attente." % [o.client, o.nom], "attention")
 			_partir(o)
-	if not hasard or not a.ouvert() or a.t_abs() < prochain:
+	if not hasard or not a.ouvert() or a.t_abs() < prochain or not PrechauffageVoitures.pret(jeu):
 		return
 	var l := lieux()
 	if l.is_empty():

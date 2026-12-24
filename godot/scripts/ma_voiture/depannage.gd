@@ -729,6 +729,8 @@ func _chaque_minute() -> void:
 		var age := t - float(actif.depuis)
 		if actif.etat == "attend" and ordre().is_empty() and procedure == null and (age > 300.0 or (age > 90.0 and distance() > 260.0)):
 			retirer()        # quelqu'un d'autre s'est arrêté
+	elif not PrechauffageVoitures.pret(jeu):
+		return
 	elif hasard and t >= prochain and jeu.ciel.dedans < 0.5 and creer().is_empty():
 		prochain = t + 20.0
 	_fidele()
