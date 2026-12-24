@@ -79,7 +79,9 @@ func _chercher() -> void:
 		return
 	if outils.voiture == null or not is_instance_valid(outils.voiture):
 		var v := jeu.atelier.voiture_de(suivi) if not suivi.is_empty() else null
-		if v:                                # à l'autre bout du garage
+		if v and v.global_position.distance_to(jeu.pieton.global_position) <= Outillage.PRES:
+			_reparer(suivi)                  # panne pas encore trouvée, pièce sans gestes détaillés : pas d'outils à prendre
+		elif v:                              # à l'autre bout du garage
 			repere = v.global_position + Vector3(0, 1.0, 0)
 			phrase = "retournez à la voiture pour continuer."
 		return
@@ -90,9 +92,100 @@ func _chercher() -> void:
 	if outils._travail.has("commande"):
 		_tuning(outils._travail.commande)
 	elif outils._travail.has("ordre"):
-		_atelier(outils._travail.ordre)
-		if cible == null and not outils._travail.ordre.has("noir") and not phrase.begins_with("Attendez"):
-			_livraison(outils._travail.ordre)
+		_reparer(outils._travail.ordre)
+
+
+func _reparer(o: Dictionary) -> void:
+	if _diagnostic(o):
+		return
+	_atelier(o)
+	var coule := jeu.atelier.familles_de(o).any(func(f: GestesTravail) -> bool: return f is GestesVidange and bool((f as GestesVidange).e.coule))
+	if cible == null and not o.has("noir") and not coule:
+		_livraison(o)
+
+
+## Panne : où chercher, jamais quoi trouver (les moyens de la fiche, FichePanne.moyens). La valise d'abord si on sait la lire, puis les
+## endroits à inspecter, en bougeant le moins possible la voiture ; la cause connue, les pièces voisines qu'elle a pu abîmer.
+func _diagnostic(o: Dictionary) -> bool:
+	var a := jeu.atelier
+	var cherche := not Diagnostic.trouvee(o)
+	if cherche and not o.get("codes") is Array and a.outil_ok("valise", o) and a.niveau("electricite") >= 2:
+		cible = _nomme("atelier:%s:habitacle" % o.id)
+		phrase = "lisez la valise de diagnostic, dans l'habitacle."
+		return true
+	var ids: Array = Diagnostic.suspects(o).filter(func(id: String) -> bool: return not o.insp.has(id)) if cherche else Diagnostic.a_controler(o)
+	if ids.is_empty():
+		return false
+	var par_lieu := {}
+	for id: String in ids:
+		var p := Catalogues.piece(id)
+		var k := str(p.ax if p.zone == "roue" else p.zone)
+		par_lieu[k] = int(par_lieu.get(k, 0)) + 1
+	var pont := a.pont_de(a.voiture_de(o))
+	var haut: bool = pont != null and pont.hauteur > 0.0
+	for lieu: String in (["dessous", "av", "ar", "*", "cabine", "capot"] if haut else ["capot", "cabine", "av", "ar", "*", "dessous"]):
+		if not par_lieu.has(lieu):
+			continue
+		var but := "%s : %d pièce%s à %s" % [{"capot": "sous le capot", "cabine": "dans l'habitacle", "av": "aux roues avant", "ar": "aux roues arrière", "*": "aux quatre roues", "dessous": "sous la voiture"}[lieu],
+			par_lieu[lieu], "s" if int(par_lieu[lieu]) > 1 else "", "inspecter" if cherche else "contrôler, la panne a pu l'abîmer" if int(par_lieu[lieu]) == 1 else "contrôler, la panne a pu les abîmer"]
+		if lieu != "cabine":
+			var acces := _commande(o, "@baisser" if lieu == "capot" else "@lever")
+			if acces == null and lieu == "capot":
+				acces = _commande(o, "@ouvrir")
+			if acces:
+				_montrer(acces)
+				if acces.pourquoi_pas() != "" and not _roues_a_reposer(o):
+					phrase = acces.pourquoi_pas()
+				return true
+		if lieu in ["av", "ar", "*"]:
+			for ax: String in ["av", "ar"]:
+				if lieu in [ax, "*"] and int(o.st[ax]) == 0:
+					cible = _nomme("atelier:%s:roue_%s" % [o.id, ax])
+					phrase = "déposez les roues %s (E sur une roue), pour voir ce qu'il y a derrière." % ("avant" if ax == "av" else "arrière")
+					return true
+		cible = _nomme("atelier:%s:%s" % [o.id, {"cabine": "habitacle", "av": "roue_av", "ar": "roue_ar", "*": "roue_av"}.get(lieu, lieu)])
+		phrase = but + "."
+		return true
+	return false
+
+
+## Des roues déposées empêchent de baisser le pont ou de rendre la voiture : les reposer d'abord.
+func _roues_a_reposer(o: Dictionary) -> bool:
+	for ax: String in ["av", "ar"]:
+		if int(o.st[ax]) == 1:
+			var it := _commande(o, "@lever")
+			if it:
+				_montrer(it)
+				return true
+			cible = _nomme("atelier:%s:roue_%s" % [o.id, ax])
+			phrase = "reposez les roues %s (E sur une roue)." % ("avant" if ax == "av" else "arrière")
+			return cible != null
+	return false
+
+
+## Pièce sans gestes détaillés : la fenêtre de son endroit la démonte et la remonte.
+func _aux_boutons(o: Dictionary) -> void:
+	var a := jeu.atelier
+	var gestes := a.pieces_par_gestes(o)
+	for id: String in Diagnostic.a_remplacer(o):
+		if o.done.has(id) or gestes.has(id):
+			continue
+		var p := Catalogues.piece(id)
+		var it: Interactif = null
+		if p.zone != "cabine":
+			it = _commande(o, "@baisser" if p.zone == "capot" else "@lever")
+			if it == null and p.zone == "capot":
+				it = _commande(o, "@ouvrir")
+		if it:
+			_montrer(it)
+			return
+		var ax := "ar" if str(p.ax) == "ar" or (str(p.ax) == "*" and int(o.st.av) == 1) else "av"
+		cible = _nomme("atelier:%s:%s" % [o.id, {"cabine": "habitacle", "roue": "roue_" + ax}.get(str(p.zone), str(p.zone))])
+		if p.zone == "roue" and int(o.st[ax]) == 0:
+			phrase = "déposez les roues %s (E sur une roue)." % ("avant" if ax == "av" else "arrière")
+		else:
+			phrase = "%s : %s (E, puis « %s »)." % [FichePanne._nom(o, id).to_lower(), "montez la pièce neuve" if o.rem.has(id) else "démontez l'ancienne pièce", "Monter la pièce neuve" if o.rem.has(id) else "Démonter"]
+		return
 
 
 ## Plus rien à faire sans une pièce commandée : laquelle, et quand elle arrive.
@@ -191,6 +284,8 @@ func _hors_reparation(o: Dictionary) -> bool:
 
 ## Travail fini : pont à baisser, capot à refermer ; le reste se lit dans ce qui empêche de rendre la voiture.
 func _refermer(o: Dictionary) -> void:
+	if _roues_a_reposer(o):
+		return
 	for n: String in ["@baisser", "@fermer"]:
 		var it := _commande(o, n)
 		if it:
@@ -232,6 +327,9 @@ func _atelier(o: Dictionary) -> void:
 						phrase = it.pourquoi_pas()
 						return
 			return          # rien à faire pour l'instant (l'huile coule, la pièce manque) : la phrase le dit
+	_aux_boutons(o)
+	if cible:
+		return
 	if o.has("noir") and Diagnostic.trouvee(o) and Diagnostic.a_remplacer(o).all(func(id: String) -> bool: return o.done.has(id)) and not jeu.atelier.blocage(o).is_empty():
 		_refermer(o)
 
@@ -259,7 +357,7 @@ func _commande(o: Dictionary, n: String) -> Interactif:
 
 func _montrer(it: Interactif) -> void:
 	cible = it
-	var outil := OutilsGeste.dire(OutilsGeste.demande(it, outils.voiture.carrosserie.modele_id))
+	var outil := OutilsGeste.dire(OutilsGeste.demande(it, outils.voiture.carrosserie.modele_id) if outils.voiture else [])
 	phrase = jeu.atelier.mots_du_point(it.nom, it.texte()) + (" · " + outil if outil != "" else "") + "."
 
 
