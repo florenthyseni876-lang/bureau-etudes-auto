@@ -101,8 +101,9 @@ func _test_atelier_travail() -> Array:
 	r.xp_hote = JSON.stringify(a.xp) == xp
 	var d := await _vu(b, func(x: Dictionary) -> bool: return float(x.xp.electricite) > 900.0 or float(x.xp.entretien) > 900.0)
 	r.xp_invite = not d.is_empty()
+	var refus := await _refus(b, r)
 	b.queue_free()
-	return [r.values().all(func(x: bool) -> bool: return x), "%s · payé %s" % [r, Partie.euros(paye)]]
+	return [r.values().all(func(x: bool) -> bool: return x), "%s · payé %s%s" % [r, Partie.euros(paye), refus]]
 
 
 func _test_panne() -> Array:
@@ -172,8 +173,9 @@ func _test_panne() -> Array:
 	await _images(120)
 	r.une_fois = rendues.size() == 1 and not (await _vu(b, func(x: Dictionary) -> bool: return absf(x.argent - 777.0 - paye) < 0.01)).is_empty()
 	r.pas_a_l_hote = Partie.argent == argent
+	var refus := await _refus(b, r)
 	b.queue_free()
-	return [r.values().all(func(x: bool) -> bool: return x), "%s · payé %s" % [r, Partie.euros(paye)]]
+	return [r.values().all(func(x: bool) -> bool: return x), "%s · payé %s%s" % [r, Partie.euros(paye), refus]]
 
 
 func _test_atelier_double() -> Array:

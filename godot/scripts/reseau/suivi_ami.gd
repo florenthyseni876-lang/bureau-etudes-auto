@@ -7,6 +7,8 @@ extends RefCounted
 const RETARD := 0.12                ## s, un peu plus de deux envois
 const PROLONGE := 0.25              ## s
 const SAUT := 30.0                  ## m : au-delà, il s'est téléporté, on ne le fait pas glisser (js/56)
+const VITE_A_PIED := 15.0           ## m/s : plus vite que ça, il a été replacé d'un coup ; on n'en déduit pas une vitesse
+const VITE_AU_VOLANT := 130.0
 const ANGLES := ["c", "vc"]
 const PIETON := ["x", "y", "z"]
 const VOITURE := ["vx", "vz"]
@@ -58,7 +60,8 @@ static func _entre(p: Dictionary, s: Dictionary, k: float) -> Dictionary:
 		var d := 0.0
 		for c: String in groupe:
 			d = maxf(d, absf(float(s[c]) - float(p[c])))
-		if d < SAUT:
+		var vite := VITE_AU_VOLANT if s.vo and p.vo else VITE_A_PIED
+		if d < SAUT and d <= vite * (float(s.ts) - float(p.ts)):
 			for c: String in groupe:
 				e[c] = lerpf(p[c], s[c], k)
 	for c: String in ANGLES:

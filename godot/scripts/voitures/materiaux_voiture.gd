@@ -251,16 +251,20 @@ void fragment() {
 		return m)
 
 
+const OUVERTURE := 0.085           ## m : rayon du trou à hauteur du geste (percee)
+
+
 ## Même matière, percée d'un trou net entre l'œil et le point `but` (Carrosserie.percer) : un cône, de la taille du geste à son bout.
 static func percee() -> ShaderMaterial:
 	return _mat("percee", func() -> ShaderMaterial:
 		var m := ShaderMaterial.new()
 		m.shader = Shader.new()
 		m.shader.code = baie().shader.code.replace("void fragment() {", """uniform vec3 but;
+uniform float rayon = 0.085;
 void fragment() {
 	vec3 b = (VIEW_MATRIX * vec4(but, 1.0)).xyz;
 	float part = dot(VERTEX, b) / dot(b, b);
-	float bord = length(VERTEX - b * part) / max(0.0001, 0.085 * part);
+	float bord = length(VERTEX - b * part) / max(0.0001, rayon * part);
 	if (part < 0.965 && bord < 1.0) {
 		discard;
 	}""").replace("	SPECULAR =", """	if (part < 0.965 && bord < 1.06) {

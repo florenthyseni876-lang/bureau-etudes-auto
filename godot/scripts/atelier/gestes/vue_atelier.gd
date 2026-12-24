@@ -698,7 +698,13 @@ func _maj_etiquette() -> void:
 	_etiquette.reset_size()
 	var e := _ecran(it)
 	if e != Vector2.INF:
-		_etiquette.position = (e + Vector2(-_etiquette.size.x * 0.5, 32)).clamp(Vector2(8, 8), (size - _etiquette.size - Vector2(8, 8)).max(Vector2(8, 8)))
+		var bas := 32.0
+		if _percee:                      # sous l'ouverture, pour ne pas la recouvrir
+			var c := _ecran(_but)
+			var trou := MateriauxVoiture.OUVERTURE * 1.06 * size.y * 0.5 / tan(deg_to_rad(jeu.camera.fov * 0.5)) / maxf(0.1, jeu.camera.global_position.distance_to(_but.position()))
+			if c != Vector2.INF and absf(e.x - c.x) < trou + _etiquette.size.x * 0.5 and e.y + bas < c.y + trou:
+				bas = c.y + trou + 10.0 - e.y
+		_etiquette.position = (e + Vector2(-_etiquette.size.x * 0.5, bas)).clamp(Vector2(8, 8), (size - _etiquette.size - Vector2(8, 8)).max(Vector2(8, 8)))
 
 
 func _draw() -> void:
