@@ -269,6 +269,14 @@ d'usine) ; le décor reflété est dessiné par `scripts/voitures/peinture.gdsha
 Pièces séparées sur la voiture en réparation : `Carrosserie.separer_baie()` / `reunir_baie()`, `separer_chassis(ids)` / `reunir_chassis()`.
 Ancres de la baie utilisées : `coils` (tableau, un par cylindre), `gearbox`, `bellhousing`, `starter`, `timing`, `inj`, `belt`, `tens`, `lambda`.
 
+### Outillage (`Outillage`, `MainsOutil`, `EtapeSuivante`, `scripts/atelier/`, module `outillage`)
+
+Les outils se prennent à la servante, posée à côté de la voiture en cours. Un geste branché par `Outillage.garder(jeu, point, modele)` refuse
+en nommant l'outil (`OutilsGeste.demande` → [outil, douille, précision, nom]) tant qu'il n'est pas sur le joueur ; une pression à la servante
+prend tout. `MainsOutil` : gants et outil devant la caméra, sans deuxième passe de rendu. `EtapeSuivante` : anneau vert sur le prochain
+geste, donné par `GestesTravail.suivant()`. Réglages (`Reglages`, section « Atelier » du menu) : `outils_soi_meme`, `gestes_detailles`,
+`etape_suivante`. Un nouveau test qui fait des gestes sans passer à la servante remplit d'abord `Outillage.de(jeu).pris`.
+
 ### Gestes de tuning (`GestesTuning`, `scripts/atelier/gestes/gestes_tuning.gd`, module `gestes_tuning`)
 
 Les étapes de `ClientsTuning` faites à la main, sans rien changer à ce module : pour l'étape en cours de chaque commande au poste, des
@@ -439,6 +447,10 @@ objets, nœuds, mémoire, temps par image, compare la partie avant et après rec
 Toujours `Fermeture.quitter(get_tree())`, jamais `get_tree().quit()` (un test le vérifie) : Godot 4.7.2 peut ne plus se fermer si
 des tâches de fond attendent leur tour, les nôtres ou la compilation des matériaux par le moteur (voir `noyau/fermeture.gd`).
 
+Sans affichage (`--headless`, donc les tests), ne jamais créer de maillage, de matériau ni d'autre ressource de `RenderingServer` hors du
+fil principal : le faux rendu de Godot 4.7.2 n'est pas protégé, deux créations en même temps perdent une ressource (« RID allocations …
+leaked at exit »), prouvé par un projet minimal. En fond : les points et les calculs ; sur le fil principal : la ressource (`CorpsPersonnage`).
+
 ### Accroches par groupe (sans référence entre domaines)
 
 - `dessins_carte` : `dessiner_carte(plan: PlanCarte)` est appelée à la fin de chaque dessin de la carte.
@@ -471,6 +483,14 @@ Interface.ouvrir(p)
 
 Pendant qu'un panneau est ouvert, `Interface.bloque_le_jeu()` est vrai : la conduite, la marche et les interactions
 s'arrêtent (la partie continue de tourner, sauf `p.pause_jeu = true`).
+
+Moins de 30 ms par image, sinon le joueur sent un à-coup. Le contenu des cartes se bâtit au fil des images et celui d'un onglet caché
+attend qu'on le montre :
+- `carte(…, complement)` : ce qu'on ajoute soi-même dans la carte va dans `complement` ; `carte_prete` la remplit tout de suite (à éviter).
+- `plus_tard(onglet, remplir)` : onglet long à calculer, rempli quand on le montre.
+- `terminer(zone)` ou `boutons()` avant de chercher un bouton dans le contenu.
+- `Panneau.immediat` (vrai sans affichage) : tout d'un coup, pour les tests ; `manette` compare les deux façons de bâtir.
+- Mesure de chaque écran : `godot --headless --path . --audio-driver Dummy res://tests/ecrans.tscn` (`-- --dun-coup` : comme avant).
 
 ### Interactions à pied
 

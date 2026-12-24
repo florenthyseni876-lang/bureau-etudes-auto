@@ -24,21 +24,19 @@ Plus rien (A1 à A5 corrigés).
 
 ### B. Se remarquent
 
-| # | Manque | Web | Aujourd'hui dans Godot | Domaine |
-|---|---|---|---|---|
-| B7 | Inspecter et observer en visant la pièce | `46` (inspections, `buildBayNames`) | l'inspection se fait dans le panneau ; les pièces du moteur n'ont ni nom ni explication quand on les vise | gestes |
+Plus rien.
 
 ### C. Mineurs
 
-| # | Manque | Web | Domaine |
-|---|---|---|---|
-| C8 | Ouvrir et refermer la portière passager pour le filtre d'habitacle | `44h`, `46`, `33-meca-habitacle` | gestes |
-| C9 | Entonnoir à poser et à retirer pour le remplissage | `46` | gestes |
+Plus rien.
 
 ### Corrigés depuis l'audit
 
 | # | Manque | Correction | Test |
 |---|---|---|---|
+| B7 | Inspecter et observer en visant la pièce | `noms_pieces.gd` : pièces du moteur, du dessous et des roues nommées, expliquées, inspectées en les visant (atelier) | outillage : nommées, expliquées, inspectées |
+| C8 | Portière passager pour le filtre d'habitacle | `portiere_passager.gd` (atelier) | outillage : portière passager |
+| C9 | Entonnoir à poser et à retirer | geste de la vidange (atelier) | atelier : vidange par les gestes |
 | B1 | Concessions : vendeur, voitures à viser ; les neuves exposées étaient une carrosserie générique | `scripts/carriere/vitrines.gd` : vrais modèles du web avec leur prix, vendeur qui salue, neuves et occasions à viser | concessions |
 | B2 | Guidage vers une concession depuis la carte | clic sur n'importe quel lieu (le web : les concessions seulement) et bouton « Concessions… » | concessions : carte |
 | B3 | Voiture préparée visible par l'ami | message « voiture » du réseau | reseau : voir marcher et conduire |
@@ -66,7 +64,7 @@ Plus rien (A1 à A5 corrigés).
 
 | Fonction du web | Choix dans Godot |
 |---|---|
-| Outils et douilles dans un inventaire de 12 cases, touches 1 à 0, R, V, X ; à prendre à la servante (`41`, `46`, `21-meca-guide`) | **À faire (atelier)** : outils à la servante et bonne douille, avec un réglage pour les couper. Aujourd'hui l'outil et la douille sont affichés, jamais à prendre |
+| Outils et douilles dans un inventaire de 12 cases, touches 1 à 0, R, V, X ; à prendre à la servante (`41`, `46`, `21-meca-guide`) | Outils à prendre à la servante, d'une seule pression pour tout le travail ; le geste choisit ensuite l'outil et la douille, montrés dans les mains. Un réglage les garde toujours sur soi |
 | Clients posés directement sur les ponts, une seule porte (`41`, `45c`) | Les clients arrivent par la rue, on conduit leur voiture sur le pont, chaque pont a sa porte |
 | Commandes tactiles, téléphone (`40`, `11`, `54-meca-gestion-telephone`, `52-meca-virage-tactile`) | Jeu Steam : clavier, souris et manette ; interface adaptée au Steam Deck |
 | Jeu à deux par PeerJS avec un code de 6 lettres (`56`) | Adresse et code, ou invitation Steam (préparée, jamais essayée avec le vrai Steam) |
@@ -86,7 +84,7 @@ Plus rien (A1 à A5 corrigés).
 |---|---|---|---|---|
 | Lieux, rues, portes des lieux | `40`, `45b` | fait | `monde/monde.gd`, `ville.gd`, `acces_monde.gd` | monde : zones, rues dégagées |
 | Marcher, courir, monter et descendre | `40` | fait | `joueur/pieton.gd`, `jeu.gd` | conduite : descendre, remonter |
-| Se baisser | `47` | absent (C1) | — | — |
+| Se baisser | `47` | fait | `joueur/pieton.gd` | monde : se baisser |
 | Horloge, nuit, dormir, réveil | `40`, `52` | fait | `noyau/partie.gd`, `entreprise/immobilier.gd` | carriere : chez soi |
 | Menu, réglages, retour à l'accueil, nouvelle partie | `40` | fait | `ui/menu.gd`, `ui/menu_principal.gd` | noyau, plateforme |
 | Enregistrement automatique | `40` | fait | `noyau/sauvegarde.gd` | enregistrement |
@@ -108,7 +106,7 @@ Plus rien (A1 à A5 corrigés).
 | Devis, facture, note, paie, réputation, expérience | `41` | fait | `atelier/regles_atelier.gd` | atelier : identiques au web |
 | Inspecter, démonter, monter par le panneau | `41` | fait | `atelier/panneaux_atelier.gd` | atelier : plaquettes par les panneaux |
 | Inventaire des pièces | `41` | fait | `atelier/inventaire_atelier.gd` | atelier |
-| Outils en main, servante, douilles | `41`, `46` | à faire (atelier, avec un réglage) | `gestes/outils_geste.gd` (affichage) | gestes : outils et douilles |
+| Outils en main, servante, douilles | `41`, `46` | fait, sans les 12 cases (écart voulu) | `atelier/outillage.gd`, `gestes/outils_geste.gd` | outillage |
 | Valise et codes défaut | `41`, `51` | fait | `atelier/pannes/diagnostic.gd` | pannes, atelier : scénario 12 |
 | Essai sur route | `41` | fait | `atelier/pannes/` | pannes : essai conduit |
 | 35 symptômes, fausses pistes, dégâts en chaîne | `51`, `51b` | fait | `donnees/`, `atelier/pannes/` | pannes : chaque symptôme |
@@ -119,9 +117,9 @@ Plus rien (A1 à A5 corrigés).
 | Gestes : batterie, filtres, bougies, courroies, embrayage, liaison au sol | `46`, `46u` | fait | `gestes/gestes_pieces.gd` | gestes : pièces à la suite, trois architectures |
 | Protection sous moteur | `46u` | fait | `gestes_pieces.gd` | gestes : protection |
 | Plusieurs voitures avec gestes en même temps | `46` | fait | `atelier.gd` | gestes : deux voitures à la fois |
-| Portière passager, entonnoir, inspection au geste, noms des pièces | `46`, `44h` | absent (B7, C8, C9) | — | — |
+| Portière passager, entonnoir, inspection au geste, noms des pièces | `46`, `44h` | fait | `gestes/noms_pieces.gd`, `portiere_passager.gd`, `gestes_vidange.gd` | outillage, atelier |
 | Vue rapprochée, menu d'actions, séries « tous » | `46z`, `46m` | fait | `gestes/vue_atelier.gd` | gestes : vue, souris, manette |
-| Mains et outils visibles | `47` | absent (B4) | — | — |
+| Mains et outils visibles | `47` | fait | `gestes/mains_outil.gd` | outillage : mains |
 | Baladeuse | `47` | fait | `gestes_pieces.gd` | code lu |
 | Guide du mécanicien (H) | `50` | partiel (B5) | `atelier/guide_atelier.gd` | atelier : touches H et J |
 | Travail automatique d'une voiture (J) | `55` | fait | `atelier.gd` (`travail_auto`) | atelier : travail automatique |
@@ -159,16 +157,16 @@ Plus rien (A1 à A5 corrigés).
 | Travail au noir, voisine, contrôles, auto-entrepreneur | `43` | fait | `carriere/noir/` | carriere : noir = web |
 | Arnaques et honnêteté | `49` | fait | `carriere/arnaque.gd` | carriere : arnaques = web |
 | Logements, garages, usines : achat, location, revente | `52` | fait | `entreprise/immobilier.gd` | carriere : immobilier = web |
-| Achat à deux | `52` | absent (B6) | — | — |
+| Achat à deux | `52` | fait | `reseau/associes_a_deux.gd` | reseau_associes |
 | Intérieurs des logements et des usines | `52a`, `52u` | fait | `entreprise/logements.gd`, `usines.gd` | carriere : intérieurs, usines |
 | Société, salaire, dividendes, impôt | `57` | fait | `carriere/societe.gd` | carriere : société = web |
-| Décisions de la société à deux | `57` | absent (B6) | — | — |
+| Décisions de la société à deux | `57` | fait | `reseau/associes_a_deux.gd` | reseau_associes |
 | Annonces, CV, entretiens, équipe | `60` | fait | `carriere/employes.gd`, `entretien.gd` | carriere : employés |
 | Portraits sur les CV | `60` | fait | `carriere/portrait.gd` | carriere : employés en jeu |
 | Tableau de bord, registre, rentabilité | `65` | fait | `carriere/gestion.gd` | carriere : suivi = web |
 | Recherche dans le registre | `65` | fait | `carriere/panneaux_gestion.gd` | carriere : suivi de gestion |
 | Prix, affluence, travaux acceptés, contrat de flotte | `66` | fait | `carriere/patron.gd` | carriere : réglages = web |
-| Réserve agrandie visible | `66` | partiel (C6) | `patron.gd` (places seulement) | code lu |
+| Réserve agrandie visible | `66` | fait | `reserves_garages.gd` | monde : réserve agrandie |
 | Mode administrateur | `54` | fait | `entreprise/admin.gd` | carriere : administrateur |
 
 ### Ma voiture, dépannage, tuning, police, à deux (`56`, `58`, `62` à `64`)
@@ -196,13 +194,13 @@ Plus rien (A1 à A5 corrigés).
 | 10, 35, 36, 40-routes-libres, 50-regions, 52-monde | monde, regions, carte |
 | 12, 19, 39, 43-stock | atelier (le mode continu de 39 manque : A5) |
 | 13, 14, 20, 26, 30, 37, 38, 42, 45-employes, 50-concession, 54-gestion, 55, 56 | carriere, concessions |
-| 15, 28, 32, 33, 34-chassis, 35-baie, 43-formes, 44-textures, 46-lissage, 52-studio | voitures (se baisser : C1 ; portière passager : C8) |
-| 16, 22, 23, 24, 34-boites, 34-roue-deposee, 40-ecrous, 46-zoom* | gestes (mauvais outil : à faire, atelier) |
-| 18, 21 | mains et outils : B4 ; guide : B5 ; touches d'inventaire : à faire, atelier |
-| 25, 47-niveaux-plan | pannes (étapes et gestes après diagnostic : A1, A2) |
+| 15, 28, 32, 33, 34-chassis, 35-baie, 43-formes, 44-textures, 46-lissage, 52-studio | voitures, monde (se baisser), outillage (portière passager) |
+| 16, 22, 23, 24, 34-boites, 34-roue-deposee, 40-ecrous, 46-zoom* | gestes, outillage |
+| 18, 21 | outillage ; guide : pas à pas manquants (B5) ; touches d'inventaire : écart voulu |
+| 25, 47-niveaux-plan | pannes, gestes (les 59 pannes) |
 | 27, 46-voitures-ville | circulation |
-| 40-blocages | atelier et gestes ; annonce de la valise à acheter à la première panne : non retrouvée |
-| 41 | reseau (achat à deux, société à deux : B6) |
+| 40-blocages | atelier et gestes ; la fiche de diagnostic dit où acheter la valise |
+| 41 | reseau, reseau_atelier, reseau_associes |
 | 43-tuning, 44-tuning-atelier | tuning, tuning_clients, reseau |
 | 47-physique, 48, 50-aides, 52-chocs, 52-performances | conduite |
 | 50-depannage | depannage, ma_voiture |

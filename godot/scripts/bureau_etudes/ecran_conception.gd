@@ -55,7 +55,8 @@ static func ouvrir(p_car: Carriere, projet: EntrepriseBE = null) -> EcranConcept
 	p._verrouiller()
 	p._onglets.current_tab = 0 if p.e.libre else int(p.e.G.wiz.max)
 	Interface.ouvrir(p)
-	p.remplir(p.onglet_courant())
+	if p._onglets.get_current_tab_control().get_child(0).get_child_count() == 0:      # l'ouverture l'a en général déjà remplie
+		p.remplir(p.onglet_courant())
 	p._tout()
 	return p
 

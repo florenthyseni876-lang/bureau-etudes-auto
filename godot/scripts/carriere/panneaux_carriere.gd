@@ -252,7 +252,7 @@ static func _comptoir_marque(car: Carriere, p: Panneau, ct: Container, zone: Str
 	if attente > 0:
 		texte += "\n[color=#f0a050]Votre dernière candidature a été refusée : revenez dans %d jour%s.[/color]" % [attente, "s" if attente > 1 else ""]
 	texte += "\nL'entretien d'embauche est un questionnaire de %d questions de mécanique : il faut au moins %d bonnes réponses." % [int(ReglesCarriere.ENTRETIEN.n), int(ReglesCarriere.ENTRETIEN.min)]
-	var carte := p.carte(ct, "Candidature", "", [], [], ORANGE)
+	var carte := p.carte_prete(ct, "Candidature", "", [], [], ORANGE)
 	p.texte(carte.get_child(0) as Container, texte)
 	p.carte(ct, "Entretien d'embauche", "" if peut and attente <= 0 else "Remplissez d'abord les conditions ci-dessus.", [], [["Passer l'entretien d'embauche", func() -> void:
 		p.fermer()

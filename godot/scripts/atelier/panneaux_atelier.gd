@@ -449,7 +449,7 @@ static func _revente(a: Atelier, p: Panneau, rouvrir: Callable) -> void:
 			var rr: Dictionary = OccasionPieces.regle(it).r
 			boutons.append(["Remettre en état (%d min, kit %s)" % [int(rr.min), _e(OccasionPieces.cout_kit(it))], func() -> void:
 				_agir(p, func() -> String: return oc.remettre_en_etat(a, idx), rouvrir), a.niveau(str(q.comp)) >= int(q.niv) and Partie.argent >= OccasionPieces.cout_kit(it)])
-		var c := p.carte(o, "%s · %s" % [q.nom, etiquette], OccasionPieces.texte_valeur(it) + (" " + OccasionPieces.texte_ferraille(it) if it.k == "usagee" else ""), [], [], ORANGE if bl or OccasionPieces.volee(it) else Color(0, 0, 0, 0))
+		var c := p.carte_prete(o, "%s · %s" % [q.nom, etiquette], OccasionPieces.texte_valeur(it) + (" " + OccasionPieces.texte_ferraille(it) if it.k == "usagee" else ""), [], [], ORANGE if bl or OccasionPieces.volee(it) else Color(0, 0, 0, 0))
 		if not boutons.is_empty():
 			var fl := HFlowContainer.new()
 			fl.add_theme_constant_override("h_separation", 8)
@@ -544,6 +544,8 @@ static func _au_panier(p: Panneau, a: Atelier, zone: String, panier: Dictionary,
 	if not is_instance_valid(q) or not q.is_inside_tree() or q.is_queued_for_deletion():
 		return
 	var s := q._onglets.get_tab_control(i) as ScrollContainer
+	if rang >= 0:
+		q.terminer_boutons(s, rang + 1)      # les cartes se bâtissent au fil des images
 	var l := s.find_children("*", "Button", true, false)
 	if rang >= 0 and rang < l.size():
 		var b := l[rang] as Button

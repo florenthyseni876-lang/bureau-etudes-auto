@@ -67,7 +67,7 @@ func mettre_a_jour(oeil: Vector3, regard: Vector3, delta: float, actif: bool) ->
 		var tolerance := atan2(i.rayon, dist) + 0.07
 		if angle > tolerance * 2.2:
 			continue
-		var score := angle / tolerance + dist * 0.05
+		var score := angle / tolerance + dist * 0.05 + (2.5 if i.secondaire else 0.0)
 		if score < meilleur_score:
 			meilleur_score = score
 			meilleure = i

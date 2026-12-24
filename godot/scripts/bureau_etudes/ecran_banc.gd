@@ -327,7 +327,7 @@ func _page_resistance(o: Container) -> void:
 		if x.lv != "ok":
 			txt = ("%s Nm pour une boîte prévue pour %s Nm. " % [n(e.moteur.peakT), n(e.vehicule.gbxCap)] if x.k == "gearbox" else ("À pleine charge. " if x.k == "lean" else "Pire cas vers %s tr/min. " % n(x.rpm, -2))) \
 				+ ("Cassera lors d'un essai à fond. " if x.lv == "break" else "") + "%s Remède : %s" % [f.cons, f.fix]
-		var c := carte(o, "%s · %s %% · %s" % [f.n, n(float(x.r) * 100.0), nv[0]], txt, [], [], nv[1])
+		var c := carte_prete(o, "%s · %s %% · %s" % [f.n, n(float(x.r) * 100.0), nv[0]], txt, [], [], nv[1])
 		jauge(c.get_child(0) as Container, minf(1.0, float(x.r) / 1.5), nv[1])
 	if not e.moteur.notes.is_empty():
 		titre_section(o, "Points d'attention")

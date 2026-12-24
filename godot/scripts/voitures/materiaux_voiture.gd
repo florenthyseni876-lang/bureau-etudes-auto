@@ -7,10 +7,15 @@ static var _cache := {}
 static var _peintures := {}
 
 
+static var _verrou := Mutex.new()      ## une voiture conçue se bâtit dans un autre fil (Vue3dBE)
+
 static func _mat(cle: String, fabrique: Callable) -> StandardMaterial3D:
+	_verrou.lock()
 	if not _cache.has(cle):
 		_cache[cle] = fabrique.call()
-	return _cache[cle]
+	var m: StandardMaterial3D = _cache[cle]
+	_verrou.unlock()
+	return m
 
 
 ## Finitions de peinture : unie, métallisée, nacrée (reflet teinté en bord de forme), mate et satinée (peu ou pas de vernis).

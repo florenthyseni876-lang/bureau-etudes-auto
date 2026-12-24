@@ -365,7 +365,7 @@ func ecrire() -> Dictionary:
 
 func lire(d: Dictionary) -> void:
 	if d.has("w"):
-		e.merge(d, true)
+		reprendre(e, d)
 
 
 # ═══════════ Règles ═══════════

@@ -16,6 +16,7 @@ var jantes := {"k": "wheels", "m": "etoile5", "i": 16, "c": 0xc4c8ce}
 var _stats: VBoxContainer
 var _message: Label
 var _zones := {}
+var _demande := {}              ## configuration dont le bilan se calcule
 
 
 func ouvrir(p_t: Tuning, p_zone: String) -> Panneau:
@@ -128,23 +129,28 @@ func rafraichir() -> void:
 		for c in z.get_children():
 			z.remove_child(c)
 			c.queue_free()
-		match o:
-			"Performances":
-				_onglet_pieces(z, ReglesTuning.ORDRE_PERF)
-			"Style":
-				_onglet_pieces(z, ReglesTuning.ORDRE_STYLE)
-			"Peinture":
-				_onglet_peinture(z)
-			"Jantes":
-				_onglet_jantes(z)
-			"Bilan":
-				_onglet_bilan(z)
+		p.plus_tard(z, _remplir_onglet.bind(o, z))
 		if rang >= 0:   # manette et clavier : le choix reste au même endroit après un achat, un essai ou une couleur
 			_rendre_focus(z, rang)
 
 
+func _remplir_onglet(o: String, z: VBoxContainer) -> void:
+	match o:
+		"Performances":
+			_onglet_pieces(z, ReglesTuning.ORDRE_PERF)
+		"Style":
+			_onglet_pieces(z, ReglesTuning.ORDRE_STYLE)
+		"Peinture":
+			_onglet_peinture(z)
+		"Jantes":
+			_onglet_jantes(z)
+		"Bilan":
+			_onglet_bilan(z)
+
+
 ## Le bouton de même rang (les textes se répètent : « Voir », pastilles sans texte), ou le plus proche encore actif.
 func _rendre_focus(z: Control, rang: int) -> void:
+	p.terminer_boutons(z, rang + 1)
 	var tous := z.find_children("*", "Button", true, false)
 	for ecart in tous.size() + 1:
 		for i: int in [rang - ecart, rang + ecart]:
@@ -155,7 +161,14 @@ func _rendre_focus(z: Control, rang: int) -> void:
 
 # ═══════════ Statistiques ═══════════
 
+## Les chiffres d'une pièce essayée se calculent dans un autre fil : les précédents restent affichés en attendant.
 func _remplir_stats() -> void:
+	if not Panneau.immediat and not ReglesTuning.connu(t.modele(), config_apercu()) and _demande != config_apercu():
+		_demande = config_apercu().duplicate(true)
+		ReglesTuning.prevoir(t.modele(), _demande, func() -> void:
+			if is_instance_valid(p) and p.is_inside_tree():
+				_remplir_stats())
+		return
 	for c in _stats.get_children():
 		c.queue_free()
 	var a := t.bilan()
