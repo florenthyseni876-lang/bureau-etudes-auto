@@ -63,7 +63,14 @@ func _points() -> Array[Interactif]:
 
 
 ## Fait tous les gestes de l'étape en cours ; renvoie leur nombre, ou −1 si l'étape se bloque.
+var _temoins: Array[WeakRef] = []        ## un par étape ouverte : il doit disparaître avec elle
+
+
 func _etape_a_la_main(o: Dictionary) -> int:
+	if _gestes().travaux.has(o.id):
+		var temoin := RefCounted.new()
+		_gestes().travaux[o.id].temoin = temoin
+		_temoins.append(weakref(temoin))
 	var i := int(o.step)
 	var n := 0
 	for k in 60:
@@ -141,6 +148,11 @@ func _test_catalogue() -> Array:
 			fautes.append("%s : %s" % [e.get("id", e.k), r])
 		if fautes.size() > 3:
 			break
+	_gestes()._fermer(o.id)
+	await _images(3)
+	var retenues := _temoins.filter(func(w: WeakRef) -> bool: return w.get_ref() != null).size()
+	if retenues > 0 or _temoins.is_empty():
+		fautes.append("%d étapes finies sur %d restent en mémoire" % [retenues, _temoins.size()])
 	return [fautes.is_empty() and familles.size() == 11, "%d éléments, %d étapes, %d gestes, %d familles%s" % [elements.size(), etapes, gestes, familles.size(), "" if fautes.is_empty() else " ; " + str(fautes)]]
 
 

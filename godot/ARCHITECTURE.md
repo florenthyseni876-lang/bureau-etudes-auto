@@ -264,6 +264,8 @@ essuie-glaces, bougies, courroie d'accessoires : `pieces:<ordre>:fix:<pièce>:<n
 Vue rapprochée (js/46z, 46m) : `VueAtelier.entrer(jeu, interactif)` (clic droit ou croix haut devant une pièce), panneau de
 l'Interface ; `zones()`, `aller(zone)`, `entrees(cible)`, `lancer(cible, en_serie)`, `occupe()`, `quitter()`. Les séries comparent
 le nom sans numéro final (`freins:<ordre>:ecrou:0:`) et le libellé sans chiffres : garder cette forme pour de nouveaux points.
+Moteur et dessous : `Visibilite` cherche un angle d'où le geste se voit (rayons contre `Carrosserie.obstacles()`, calculé dans le fil de
+`BaieDetaillee`) ; s'il est enfermé, `Carrosserie.percer(point)` ouvre un trou net dans la mécanique. Test : domaine `visibilite`.
 Peinture : `Carrosserie.peindre(couleur, finition)` (`MateriauxVoiture.FINITIONS`, noms de `donnees/tuning.json` ; "" = finition
 d'usine) ; le décor reflété est dessiné par `scripts/voitures/peinture.gdshader` et suit le jour (`regler_decor`).
 Pièces séparées sur la voiture en réparation : `Carrosserie.separer_baie()` / `reunir_baie()`, `separer_chassis(ids)` / `reunir_chassis()`.
@@ -276,7 +278,8 @@ en nommant l'outil (`OutilsGeste.demande` → [outil, douille, précision, nom])
 prend tout. `MainsOutil` : gants et outil devant la caméra, sans deuxième passe de rendu. `EtapeSuivante` : anneau vert sur le prochain
 geste, donné par `GestesTravail.suivant()`. L'avancement du travail (comptoir, pièces, pont, réparation, refermer, cour, rendre) vient de `PremierClient.phase`,
 commun à l'objectif et à l'aide : ils disent la même chose. Panne : l'aide dit où
-chercher (valise, endroits à inspecter, pièces voisines), jamais la cause. Tests : domaines `aide`, `aide_niveaux`, `aide_pannes`
+chercher (valise, endroits à inspecter, pièces voisines), jamais la cause. Tests : domaines `aide`, `aide_niveaux`, `aide_niveaux_2`, `aide_pannes`
+(plusieurs voitures : `aide_journee`, `EtapeSuivante.suivie` ne change que si la voiture est finie, bloquée, ou si le joueur passe à une autre)
 (l'aide suivie à l'aveugle donne 5 étoiles ; `PANNES=toutes` pour les 59 pannes). Réglages (`Reglages`, section « Atelier » du menu) : `outils_soi_meme`, `gestes_detailles`,
 `etape_suivante`. Un nouveau test qui fait des gestes sans passer à la servante remplit d'abord `Outillage.de(jeu).pris`.
 

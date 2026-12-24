@@ -225,11 +225,16 @@ func _chercher() -> void:
 	var meilleure: Voiture = null
 	var travail := {}
 	var d := PRES
+	var e := jeu.get_node_or_null("EtapeSuivante") as EtapeSuivante
 	if jeu.mode == "pieton" and a.gestes_detailles:
 		for o: Dictionary in a.ordres:
 			var v := a.voiture_de(o)
-			if v and o.get("etat", "") == "travail" and not a.familles_de(o).is_empty() and v.global_position.distance_to(ici) < d and (a.pont_de(v) != null or v.global_position.distance_to(ici) < 3.0):
-				d = v.global_position.distance_to(ici)
+			# celle que suit l'aide d'abord ; sinon on ne change de voiture que si l'autre est nettement plus près
+			var faveur := 100.0 if e and e.active() and str(o.id) == e.suivie else (1.0 if v == voiture else 0.0)
+			if v and v.global_position.distance_to(ici) >= PRES:
+				continue
+			if v and o.get("etat", "") == "travail" and not a.familles_de(o).is_empty() and v.global_position.distance_to(ici) - faveur < d and (a.pont_de(v) != null or v.global_position.distance_to(ici) < 3.0):
+				d = v.global_position.distance_to(ici) - faveur
 				meilleure = v
 				travail = {"ordre": o}
 		var gt := GestesTuning.de(jeu)

@@ -45,6 +45,8 @@ var baie := Canal.new()
 var dessous := Canal.new()
 var moteur := {}                   ## détail du compartiment (fixe et pièces), une fois calculé
 var chassis := {}                  ## version fine du châssis, une fois calculée
+var obstacles: Array = []          ## ce qui peut cacher un point de travail (Visibilite), repère du modèle ; vide tant qu'il se calcule
+var _obstacles_faits: Array = []
 var _absentes := {}                ## pièces du moteur déposées : les gestes montrent les leurs
 
 
@@ -64,9 +66,10 @@ func tout_remettre() -> void:
 		baie.version += 1
 
 
-## Le châssis a perdu ou retrouvé une pièce.
+## Le châssis a perdu ou retrouvé une pièce : ce qu'elle cachait est aussi à refaire (obstacles, calculés avec la baie).
 func dessous_change() -> void:
 	dessous.version += 1
+	baie.version += 1
 
 
 func prete() -> bool:
@@ -75,13 +78,15 @@ func prete() -> bool:
 
 func _process(_delta: float) -> void:
 	var id: String = carrosserie.modele.id
-	if baie.recevoir() and moteur.is_empty():
-		_verrou.lock()
-		moteur = _faits.get("baie:" + id, {})
-		_verrou.unlock()
+	if baie.recevoir():
+		obstacles = _obstacles_faits
+		if moteur.is_empty():
+			_verrou.lock()
+			moteur = _faits.get("baie:" + id, {})
+			_verrou.unlock()
 	if (ouverte or levee or attendue) and baie.tache < 0 and baie.posee != baie.version:
 		baie.posee = baie.version
-		baie.tache = WorkerThreadPool.add_task(_calculer_baie.bind(id, carrosserie.modele.baie_params, _absentes.duplicate()), false, "compartiment moteur")
+		baie.tache = WorkerThreadPool.add_task(_calculer_baie.bind(id, carrosserie.modele, _absentes.duplicate(), carrosserie.etat_chassis()), false, "compartiment moteur")
 	carrosserie.poser_baie(baie.mesh if (ouverte or levee) else null)
 	if dessous.recevoir() and chassis.is_empty():
 		_verrou.lock()
@@ -108,9 +113,11 @@ static func _garder(cle: String, construire: Callable) -> Dictionary:
 	return d
 
 
-func _calculer_baie(id: String, params: Dictionary, absentes: Dictionary) -> void:
-	var d := _garder("baie:" + id, CompartimentMoteur.construire.bind(params))
-	baie.resultat = CompartimentMoteur.assembler(d, absentes).vers_tableaux()
+func _calculer_baie(id: String, modele: Dictionary, absentes: Dictionary, etat: Dictionary) -> void:
+	var g := CompartimentMoteur.assembler(_garder("baie:" + id, CompartimentMoteur.construire.bind(modele.baie_params)), absentes)
+	baie.resultat = g.vers_tableaux()
+	var ch := _garder("dessous:" + id, ChassisVoiture.construire.bind(modele.car, modele.chassis_params, true))
+	_obstacles_faits = Visibilite.obstacles(modele, g, ChassisVoiture.assembler(ch, etat.separees, etat.retirees))
 
 
 func _calculer_dessous(id: String, car: Dictionary, params: Dictionary, etat: Dictionary) -> void:

@@ -53,6 +53,10 @@ func suivre() -> void:
 	for cm: Concession in get_tree().get_nodes_in_group("concessions"):
 		if cm.construit and cm.conseiller != Vector3.INF and cm.conseiller.distance_to(q) < VU:
 			voulus["conseil|" + cm.zone_id] = {"zone": cm.zone_id, "role": "conseil", "ici": cm.conseiller, "vers": cm.conseiller + cm.vers_clients, "ecart": cm.conseiller}
+	for id: String in jeu.ville.guichets:
+		var w: Dictionary = jeu.ville.guichets[id]
+		if (w.ici as Vector3).distance_to(q) < VU:
+			voulus["guichet|" + id] = {"zone": id, "role": "accueil", "ici": w.ici, "vers": w.vers, "ecart": w.ici, "portee": 11.0}
 	for cle: String in gens.keys():
 		var x: Dictionary = gens[cle]
 		# à la fermeture, on ne disparaît pas sous les yeux du joueur
@@ -139,7 +143,8 @@ func _vivre(x: Dictionary, q: Vector3) -> void:
 	match str(x.role):
 		"accueil":
 			# de l'autre côté du comptoir, tout près : on regarde le client ; il entre : on lui fait signe
-			if a_pied and d < SALUT:
+			var portee: float = x.get("portee", SALUT)      # derrière une vitrine, on voit venir de plus loin
+			if a_pied and d < portee:
 				if not x.vu:
 					x.vu = true
 					x.salut = t
@@ -147,7 +152,7 @@ func _vivre(x: Dictionary, q: Vector3) -> void:
 				p.pose = "salue" if t - float(x.get("salut", -9.0)) < 2.2 and d > 2.6 else ("discute" if d < 2.6 and fmod(t, 9.0) < 3.0 else "idle")
 				p.humeur = 0.6
 				return
-			if d > SALUT + 5.0:
+			if d > portee + 5.0:
 				x.vu = false
 			p.humeur = 0.0
 			p.regard = x.vers

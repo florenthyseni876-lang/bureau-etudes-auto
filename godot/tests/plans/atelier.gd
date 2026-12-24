@@ -292,6 +292,21 @@ func _plan_pas_a_pas(tpl: String) -> void:
 	await _attendre(4)
 
 
+## Comptoir : la pièce manque au stock, dit avant d'accepter.
+func _plan_devis_rupture() -> void:
+	var a := jeu.atelier
+	Interface.fermer_tout()
+	for id: String in ["huile", "filtre_huile"]:
+		while a.stock.qte("garage1", id) > 0:
+			a.stock.prendre("garage1", id)
+	var o := a.faire_venir_client(true, {"tpl": "vidange", "mdl": "clio5"})
+	await _attendre(2)
+	o.etat = "accueil"
+	await _a_pied()
+	PanneauxAtelier.comptoir(a, "garage1")
+	await _attendre(4)
+
+
 ## La pièce des gestes dans le compartiment détaillé : en place (0), déposée (1), neuve posée (2).
 func _plan_piece_deposee(tpl: String, id: String, etat: int) -> void:
 	Interface.fermer_tout()

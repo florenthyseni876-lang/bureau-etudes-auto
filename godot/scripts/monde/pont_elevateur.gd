@@ -78,6 +78,8 @@ func voiture_en_place() -> Voiture:
 	if not voitures.is_valid():
 		return null
 	for v: Voiture in voitures.call():
+		if absf(v.global_position.x - global_position.x) + absf(v.global_position.z - global_position.z) > 2.0:
+			continue                  # tous les ponts de la ville posent la question à chaque image
 		var local := global_transform.affine_inverse() * v.global_position
 		var axe := absf(wrapf(v.physique.ry - global_rotation.y, -PI * 0.5, PI * 0.5))
 		if absf(local.x) < 0.45 and absf(local.z) < 0.7 and axe < 0.3:

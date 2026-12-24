@@ -262,6 +262,23 @@ func montrer_piece_baie(id: String, oui: bool) -> void:
 		_detail_baie().montrer_piece(id, oui)
 
 
+## Ce qui peut cacher un point de travail (Visibilite), dans le repère du modèle : [mécanique, tôle] ; vide si la voiture est fermée et au sol, ou le calcul en cours.
+func obstacles() -> Array:
+	return _baie_detaillee.obstacles if _baie_detaillee else []
+
+
+## Perce le compartiment et le dessous entre l'œil et ce point du monde, pour voir un geste enfermé entre des pièces (null : tout redevient plein).
+func percer(point: Variant) -> void:
+	var m: ShaderMaterial = null
+	if point is Vector3:
+		m = MateriauxVoiture.percee()
+		m.set_shader_parameter("but", point)
+		m.set_shader_parameter("rayon", MateriauxVoiture.OUVERTURE)
+	for mi: MeshInstance3D in [_baie, _dessous]:
+		if is_instance_valid(mi):
+			mi.material_override = m
+
+
 ## Fin de réparation : toutes les pièces sont là.
 func reunir_baie() -> void:
 	if _baie_detaillee:
@@ -276,9 +293,14 @@ func regler_levee(oui: bool) -> void:
 
 ## Maillage de la pièce `id` du compartiment détaillé, centré sur `o` (repère de la carrosserie) ; null tant qu'il n'est pas calculé.
 func piece_baie(id: String, o: Vector3, usee: bool) -> ArrayMesh:
+	var g := geo_piece_baie(id, o, usee)
+	return _maillage_chassis(g) if g else null
+
+
+func geo_piece_baie(id: String, o: Vector3, usee := false) -> GeoVoiture:
 	if _baie_detaillee == null or not (_baie_detaillee.moteur.get("pieces", {}) as Dictionary).has(id):
 		return null
-	return _maillage_chassis(CompartimentMoteur.piece(_baie_detaillee.moteur, id, o - (suspendu.get_node("Modele") as Node3D).position, usee))
+	return CompartimentMoteur.piece(_baie_detaillee.moteur, id, o - (suspendu.get_node("Modele") as Node3D).position, usee)
 
 
 ## La voiture arrive sur un pont : son moteur et son dessous détaillés se calculent sans attendre qu'on l'ouvre ou qu'on la lève.
@@ -489,6 +511,7 @@ func _mecanique(corps: Node3D) -> void:
 	var jauge := Outils3D.cylindre(corps, 0.022, 0.1, a.dipstick, jaune, 10)
 	jauge.name = "Jauge"
 	_sous_capot = [bouchon_remplissage, jauge]
+	_portee_capot = []
 	for n: Node3D in [bouchon_vidange, filtre_ancien, filtre_neuf, bouchon_remplissage, jauge]:
 		(n as GeometryInstance3D).visibility_range_end = PORTEE_FERMEE if n in _sous_capot else 8.0
 		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -621,13 +644,19 @@ func regler_compteurs(kmh: float, rpm: float) -> void:
 
 
 ## Ouvre (1) ou ferme (0) le capot (ou le capot arrière des moteurs arrière et central).
+var _portee_capot := []
+
 func regler_capot(ouverture: float) -> void:
 	capot.rotation.x = -deg_to_rad(OUVERTURE_CAPOT) * ouverture
 	if ouverture > 0.0 or _baie_detaillee:
 		_detail_baie().ouverte = ouverture > 0.0
+	var portee := 14.0 if ouverture > 0.01 else PORTEE_FERMEE
+	if _portee_capot == [portee, _sous_capot.size()]:
+		return                            # réglé à chaque image : rien n'a changé
+	_portee_capot = [portee, _sous_capot.size()]
 	for n: Node3D in _sous_capot:
 		if is_instance_valid(n):
-			(n as GeometryInstance3D).visibility_range_end = 14.0 if ouverture > 0.01 else PORTEE_FERMEE
+			(n as GeometryInstance3D).visibility_range_end = portee
 
 
 ## Met à jour roues, volant et feux d'après l'état de la physique.
