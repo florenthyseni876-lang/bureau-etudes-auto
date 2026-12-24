@@ -1570,6 +1570,9 @@ func _test_logements() -> Array:
 		visites += 1
 		var et := lo.etat()
 		pire = maxf(pire, et.ms)
+		# chaque fenêtre donne sur la rue ou la campagne, à l'heure qu'il est
+		if lo._vues.size() != (Logements.plan(id).win as Array).size() or lo._vues.any(func(m: ShaderMaterial) -> bool: return absf(float(m.get_shader_parameter("jour")) - 1.0) > 0.01):
+			err.append("%s : fenêtres sans vue" % id)
 		if _logis("sortie") == null or _logis("lit") == null or _logis("coffre") == null or _logis("bureau") == null:
 			err.append("%s mal équipé" % id)
 		if int(et.diplomes) != 2 or int(et.trophees) < 3 or int(et.maquettes) < 1:
