@@ -16,6 +16,7 @@ var feuillus: Array = [Arbres.Essence.CHENE, Arbres.Essence.TILLEUL, Arbres.Esse
 var conifere: int = Arbres.Essence.SAPIN
 var _masses: Array = []          ## rochers et fleurs
 var _buttes: Array = []
+var _halls: Array[Dictionary] = []   ## lieux à façade vitrée, bâtis par tranches dans terminer()
 var _garees: Array = []
 var _seuils: Array = []
 var _appliques: Array = []       ## lampes de porche
@@ -78,6 +79,10 @@ func terminer() -> void:
 				return
 	if not places.is_empty():
 		regions.ajouter_places(places)
+	for q in _halls:
+		await _hall(q)
+		if Regions.ferme():
+			return
 	for st: Array in batiments.a_poser():
 		batiments.poser(racine, st)
 		if not await regions.tranche():
@@ -562,7 +567,7 @@ func facade_lieu(q: Dictionary, o: Dictionary = {}) -> void:
 	var haut_enseigne := float(d.H) - 1.0
 	if HallVitre.a_un_hall(q):
 		d.merge({"hall": HallVitre.largeur(q), "boutique": false, "porte": false}, true)
-		_hall(q)
+		_halls.append(q)
 		# l'enseigne tient au-dessus du vitrage
 		largeur = minf(largeur, 4.0 * (float(d.H) + 0.3 - HallVitre.HAUT - 0.1))
 		haut_enseigne = HallVitre.HAUT + 0.1 + largeur / 8.0
@@ -583,8 +588,11 @@ func _hall(q: Dictionary) -> void:
 	racine.add_child(h)
 	# parvis dallé devant la vitrine
 	HallVitre.bloc(h, Vector3(HallVitre.largeur(q) + 1.4, 0.05, 3.4), Vector3(0, 0.03, 1.7), Color(0.62, 0.6, 0.56), 0.0, 0.9)
-	(Regions.instance.get_parent() as Jeu).ville.guichets[q.id] = HallVitre.guichet_monde(h, HallVitre.construire(h, q))
-	Outils3D.fusionner(h)
+	var g := await HallVitre.construire(h, q, Regions.instance.tranche)
+	if g.is_empty():
+		return
+	(Regions.instance.get_parent() as Jeu).ville.guichets[q.id] = HallVitre.guichet_monde(h, g)
+	await Outils3D.fusionner_par_tranches(h)
 
 
 ## Station-service (js/45ra : station) : boutique, auvent sur quatre poteaux, deux îlots de pompes.

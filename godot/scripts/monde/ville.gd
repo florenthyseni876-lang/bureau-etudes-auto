@@ -406,7 +406,7 @@ func _hall(q: Dictionary) -> void:
 	h.name = "Hall_" + String(q.id)
 	add_child(h)
 	_poser_sur_facade(h, q, 0.0, 0.0)
-	guichets[q.id] = HallVitre.guichet_monde(h, HallVitre.construire(h, q))
+	guichets[q.id] = HallVitre.guichet_monde(h, await HallVitre.construire(h, q))
 	Outils3D.fusionner(h)
 
 
