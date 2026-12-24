@@ -126,7 +126,7 @@ static func livraison_a_prevoir(a: Atelier, o: Dictionary) -> String:
 				arrive = mini(arrive, int(cmd.due))
 		due = maxi(due, arrive)
 	var ouvert := floorf(due / 1440.0) * 660.0 + clampf(fmod(due, 1440.0) - ReglesAtelier.OUVERTURE, 0.0, 660.0)
-	return "Pas en stock : %s. Livraison %s%s" % [", ".join(manque.map(func(id: String) -> String: return PiecesAuto.nom(str(o.mdl), id).to_lower())), StockAtelier.texte_echeance(due, a.t_abs()),
+	return "Pas en stock : %s. Livraison %s%s" % [PremierClient._noms(o, manque), StockAtelier.texte_echeance(due, a.t_abs()),
 		" : la voiture sera rendue en retard, et le client le notera." if ouvert > float(o.promis) else "."]
 
 
