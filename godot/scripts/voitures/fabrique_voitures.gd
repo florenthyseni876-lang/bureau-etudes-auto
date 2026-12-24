@@ -10,7 +10,7 @@ extends RefCounted
 ## La carrosserie (vehicule/carrosserie.gd) décale tout de `-centre_essieux` pour mettre l'origine entre les essieux.
 
 ## Version du générateur : à monter quand la géométrie change (invalide les caches).
-const VERSION := 1
+const VERSION := 2
 
 ## Surfaces de la caisse, dans cet ordre.
 const SURFACES := ["peinture", "garniture", "chrome", "verre", "optique", "phares", "feux", "orange", "miroir", "toit"]
@@ -128,6 +128,7 @@ static func attendre_tout() -> void:
 static func _calculer_chrono(car: Dictionary) -> Dictionary:
 	var t0 := Time.get_ticks_usec()
 	var calc := _construire(car)
+	(calc.S as FormeCaisse).oublier_mesures()
 	calc.temps_ms = (Time.get_ticks_usec() - t0) / 1000.0
 	dernier_temps_ms = calc.temps_ms
 	return calc
@@ -200,7 +201,7 @@ static func _construire(car: Dictionary) -> Dictionary:
 		toit.append(CaractereVoitures.toit(S))
 	var couleur_toit := Color.html(str(S.sh.get("toit_contraste", "#141518")))
 	var listes := [o.paint, [garn], o.chrome, o.glass, o.lens, o.head, o.tail, o.amber, o.mirror, toit]
-	var mats := [func() -> Material: return MateriauxVoiture.peinture(Color.GRAY), MateriauxVoiture.garniture, MateriauxVoiture.chrome,
+	var mats := [func() -> Material: return MateriauxVoiture.peinture(Color.GRAY), MateriauxVoiture.garniture, MateriauxVoiture.brillant,
 		MateriauxVoiture.verre, MateriauxVoiture.verre_optique, func() -> Material: return MateriauxVoiture.feux(false),
 		func() -> Material: return MateriauxVoiture.feux(true), MateriauxVoiture.orange, MateriauxVoiture.miroir,
 		func() -> Material: return MateriauxVoiture.peinture(couleur_toit)]

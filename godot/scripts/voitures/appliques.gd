@@ -7,6 +7,7 @@ extends RefCounted
 ## 8 mm (sinon leurs faces seraient quasi confondues : scintillement). js/44b, NIV.
 const FOND := 0.008
 const BORD := 0.018
+const INTERNE := 0.024   ## feux de jour, sous la glace bombée des optiques (OptiquesVoiture.GLACE)
 const VERRE := 0.028
 const SAILLIE := 0.038
 
@@ -20,20 +21,23 @@ static func applique(S: FormeCaisse, front: bool, fn: Callable, nu: int, nv: int
 	# une maille tous les 3 cm au plus, pour épouser la courbure de la tôle sans la traverser
 	nu = mini(40, maxi(nu, ceili(a.distance_to(b) / 0.03)))
 	nv = mini(40, maxi(nv, ceili(a.distance_to(c) / 0.03)))
-	var pose := func(s: float, t: float) -> Vector3:
-		var q: Vector2 = fn.call(s, t)
-		var sg := -1.0 if q.x < 0.0 else 1.0
-		var d := S.dans_la_tole(front, absf(q.x), q.y)
-		var xa := d.x
-		var y := d.y
-		var z := S.z_bout(front, xa, y)
-		var e := 0.02
-		var xl := maxf(0.0, xa - e)
-		var zx := sg * (S.z_bout(front, xa + e, y) - S.z_bout(front, xl, y)) / (xa + e - xl)
-		var zy := (S.z_bout(front, xa, y + e) - S.z_bout(front, xa, y - e)) / (2.0 * e)
-		var nn := Vector3(-zx if front else zx, -zy if front else zy, dir).normalized()
-		return Vector3(sg * xa, y, z) + nn * relief
-	return GeoVoiture.nappe(nu, nv, pose, Vector3(0, 0, dir))
+	return GeoVoiture.nappe(nu, nv, func(s: float, t: float) -> Vector3: return point(S, front, fn.call(s, t), relief), Vector3(0, 0, dir))
+
+
+## Point à `relief` m au-dessus de la tôle de la face avant ou arrière, en q = (x, y).
+static func point(S: FormeCaisse, front: bool, q: Vector2, relief: float) -> Vector3:
+	var sg := -1.0 if q.x < 0.0 else 1.0
+	var d := S.dans_la_tole(front, absf(q.x), q.y)
+	return Vector3(sg * d.x, d.y, S.z_bout(front, d.x, d.y)) + normale(S, front, sg, d) * relief
+
+
+## Normale de la tôle en d = (|x|, y), du côté sg.
+static func normale(S: FormeCaisse, front: bool, sg: float, d: Vector2) -> Vector3:
+	var e := 0.02
+	var xl := maxf(0.0, d.x - e)
+	var zx := sg * (S.z_bout(front, d.x + e, d.y) - S.z_bout(front, xl, d.y)) / (d.x + e - xl)
+	var zy := (S.z_bout(front, d.x, d.y + e) - S.z_bout(front, d.x, d.y - e)) / (2.0 * e)
+	return Vector3(-zx if front else zx, -zy if front else zy, 1.0 if front else -1.0).normalized()
 
 
 ## Pièce posée sur le flanc (côté sg) : fn(s, t) → Vector2(z, y) ; relief vers l'extérieur.
@@ -76,18 +80,6 @@ static func trait_sur_face(S: FormeCaisse, liste: Array, front: bool, p: Vector2
 		l = 1.0
 	var nrm := Vector2(-d.y, d.x) / l * e / 2.0
 	liste.append(applique(S, front, quad([p + nrm, q + nrm, q - nrm, p - nrm]), maxi(2, roundi(l / 0.03)), 1, niv))
-
-
-## Y couché dans un bloc optique (Dacia) : la tige part du bord intérieur, deux bras vers les coins extérieurs.
-static func y_lumineux(S: FormeCaisse, liste: Array, front: bool, c: Array, niv: float) -> void:
-	var c0: Vector2 = c[0]
-	var c1: Vector2 = c[1]
-	var c2: Vector2 = c[2]
-	var c3: Vector2 = c[3]
-	var m := Vector2(lerpf(c0.x, c1.x, 0.45), lerpf((c0.y + c3.y) / 2.0, (c1.y + c2.y) / 2.0, 0.45))
-	trait_sur_face(S, liste, front, Vector2(lerpf(c0.x, c1.x, 0.1), (c0.y + c3.y) / 2.0), m, 0.014, niv)
-	trait_sur_face(S, liste, front, m, Vector2(lerpf(c0.x, c1.x, 0.92), lerpf(c1.y, c2.y, 0.18)), 0.014, niv)
-	trait_sur_face(S, liste, front, m, Vector2(lerpf(c0.x, c1.x, 0.92), lerpf(c1.y, c2.y, 0.82)), 0.014, niv)
 
 
 ## Point de la tôle du côté sg à (z, y), décalé de dx vers l'extérieur.

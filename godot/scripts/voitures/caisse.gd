@@ -127,18 +127,26 @@ static func cadre_axial(S: FormeCaisse, za: float, zb: float, ecart: float, marg
 		var pente := (S.roof_y(z + 0.01) - S.roof_y(z - 0.01)) / 0.02
 		var k := sqrt(1.0 + pente * pente)
 		return Vector3(x, S.dessus_y(g, x) + (ecart + 0.0045) * k, z)
+	# marge vers l'intérieur mesurée le long du verre : sur une lunette presque droite, 3 cm de z feraient 15 cm de haut
+	var raide := func(z: float) -> float:
+		if marge > 0.0:
+			return 1.0
+		var pente := (S.roof_y(z + 0.01) - S.roof_y(z - 0.01)) / 0.02
+		return 1.0 / sqrt(1.0 + pente * pente)
+	var ka: float = raide.call(za)
+	var kb: float = raide.call(zb)
 	var cote := func(k: int, u: float, t: float) -> Vector3:
 		var m := marge * t
 		if k == 0:
-			var z := za + dir * m
+			var z := za + dir * m * ka
 			return pt.call((float(ar.call(za)) + m) * (2.0 * u - 1.0), z)
 		if k == 1:
-			var z := lerpf(za + dir * m, zb - dir * m, u)
+			var z := lerpf(za + dir * m * ka, zb - dir * m * kb, u)
 			return pt.call(float(ar.call(clampf(z, zmin, zmax))) + m, z)
 		if k == 2:
-			var z := zb - dir * m
+			var z := zb - dir * m * kb
 			return pt.call((float(ar.call(zb)) + m) * (1.0 - 2.0 * u), z)
-		var z := lerpf(zb - dir * m, za + dir * m, u)
+		var z := lerpf(zb - dir * m * kb, za + dir * m * ka, u)
 		return pt.call(-(float(ar.call(clampf(z, zmin, zmax))) + m), z)
 	return anneau_de_cadre(cote, Vector3.UP, 8)
 
@@ -167,9 +175,12 @@ static func cadre_lateral(S: FormeCaisse, za: float, zb: float, sg: float, ecart
 
 static func vitres(S: FormeCaisse, o: Dictionary) -> void:
 	o.glass.append(verre_axial(S, S.zc - 0.03, S.zRf + 0.025, 0.0105, 0.0))
-	o.glass.append(verre_axial(S, S.zRr - 0.025, S.zrb + 0.03, 0.0105, 0.0))
+	o.glass.append(verre_axial(S, S.zRr - 0.025, S.zrb + 0.014, 0.0105, 0.0))
 	o.dark.append(cadre_axial(S, S.zc - 0.012, S.zRf + 0.04, 0.0035, 0.025))
 	o.dark.append(cadre_axial(S, S.zRr - 0.04, S.zrb + 0.012, 0.0035, 0.025))
+	# bord émaillé noir sous le verre (pare-brise et lunette)
+	o.dark.append(cadre_axial(S, S.zc - 0.03, S.zRf + 0.025, 0.0065, -0.04))
+	o.dark.append(cadre_axial(S, S.zRr - 0.025, S.zrb + 0.014, 0.0065, -0.035))
 	var pw := 0.11
 	var segs := []
 	var cur := S.zS
