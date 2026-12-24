@@ -19,6 +19,7 @@ const PLAN := [0xa89a8a, 0xb8a890, 0x2a2c30, 0xd8d4cc, 0xe8e4dc]
 const BOISERIE := [0x9a7048, 0x8a5a34, 0xc89a62, 0x6a3e22, 0x3a2418]
 const LIT := [0x7a8ab0, 0x9ab08a, 0xe0e0e0, 0xa8403a, 0x1e2a4a]
 const ACCENT := [0xc86a3a, 0x3a7aa8, 0xd8b030, 0x2e7a5a, 0xb8902a]
+const RIDEAUX := [0x5f7d90, 0xc2ab7e, 0x6d8a7c, 0xa4674c, 0xb8a58c]
 const OR := 0xd8b030
 const ARGENT := 0xc4c8d0
 const BRONZE := 0xa86a38
@@ -34,6 +35,9 @@ var idx := PackedInt32Array()
 var ox := 0.0
 var oz := 0.0
 var q := 0
+## Inclinaison dans le plan de la façade du meuble (livres penchés), autour de `pivot`.
+var penche := 0.0
+var pivot := Vector3.ZERO
 
 const COS := [1.0, 0.0, -1.0, 0.0]
 const SIN := [0.0, 1.0, 0.0, -1.0]
@@ -63,10 +67,14 @@ func repere(x: float, z: float, quart: int) -> void:
 
 
 func _p(p: Vector3) -> Vector3:
+	if penche != 0.0:
+		p = pivot + (p - pivot).rotated(Vector3.BACK, penche)
 	return Vector3(ox + p.x * COS[q] + p.z * SIN[q], p.y, oz - p.x * SIN[q] + p.z * COS[q])
 
 
 func _d(p: Vector3) -> Vector3:
+	if penche != 0.0:
+		p = p.rotated(Vector3.BACK, penche)
 	return Vector3(p.x * COS[q] + p.z * SIN[q], p.y, -p.x * SIN[q] + p.z * COS[q])
 
 
@@ -129,6 +137,210 @@ func cyl(r: float, h: float, x: float, y: float, z: float, couleur: int, genre :
 
 func lum(l: float, h: float, p: float, x: float, y: float, z: float, couleur: int) -> void:
 	b(l, h, p, x, y, z, couleur, LUMIERE)
+
+
+## Feuille courbée : part de `a` vers `dir`, retombe de `chute` au bout, repliée le long de sa nervure ; visible des deux côtés.
+func feuille(a: Vector3, dir: Vector3, long: float, large: float, chute: float, couleur: int) -> void:
+	var cote := dir.cross(Vector3.UP)
+	cote = Vector3.RIGHT if cote.length() < 0.05 else cote.normalized()
+	const SEG := 5
+	const PROFIL := [0.12, 0.72, 1.0, 0.86, 0.5, 0.02]
+	var axe: Array[Vector3] = []
+	for i in SEG + 1:
+		var t := float(i) / SEG
+		axe.append(a + dir * long * t + Vector3.DOWN * chute * long * t * t)
+	for face: float in [1.0, -1.0]:
+		for s: float in [-1.0, 1.0]:
+			var k := v.size()
+			for i in SEG + 1:
+				var tg := (axe[mini(i + 1, SEG)] - axe[maxi(i - 1, 0)]).normalized()
+				var haut := cote.cross(tg).normalized()
+				var bord := axe[i] + (cote * s + haut * 0.28) * large * 0.5 * float(PROFIL[i])
+				var no := (haut - cote * s * 0.28).normalized() * face
+				var f := 0.82 + 0.26 * float(i) / SEG
+				for p: Array in [[axe[i], 1.12], [bord, 0.94]]:
+					v.append(_p(p[0]))
+					n.append(_d(no))
+					var e: float = f * float(p[1]) * (1.0 if face > 0.0 else 0.8)
+					c.append(Color(minf(1.0, (couleur >> 16 & 255) / 255.0 * e), minf(1.0, (couleur >> 8 & 255) / 255.0 * e), minf(1.0, (couleur & 255) / 255.0 * e), TISSU * 0.1))
+			for i in SEG:
+				var o := k + i * 2
+				if s * face > 0.0:
+					idx.append_array([o, o + 2, o + 1, o + 1, o + 2, o + 3])
+				else:
+					idx.append_array([o, o + 1, o + 2, o + 1, o + 3, o + 2])
+
+
+## Tige droite de a à b (prisme à quatre faces, de côté `e`).
+func tige(a: Vector3, b2: Vector3, e: float, couleur: int) -> void:
+	var d := (b2 - a).normalized()
+	var x := d.cross(Vector3.FORWARD if absf(d.y) > 0.9 else Vector3.UP).normalized() * e * 0.5
+	var z := d.cross(x)
+	var col := Color((couleur >> 16 & 255) / 255.0, (couleur >> 8 & 255) / 255.0, (couleur & 255) / 255.0, PEINT)
+	var coins := [x + z, x - z, -x - z, -x + z]
+	for i in 4:
+		var k := v.size()
+		var no: Vector3 = ((coins[i] as Vector3) + coins[(i + 1) % 4]).normalized()
+		for p: Vector3 in [a + coins[i], a + coins[(i + 1) % 4], b2 + coins[(i + 1) % 4], b2 + coins[i]]:
+			v.append(_p(p))
+			n.append(_d(no))
+			c.append(col)
+		if ((coins[(i + 1) % 4] as Vector3) - coins[i]).cross(d).dot(no) > 0.0:
+			idx.append_array([k, k + 2, k + 1, k, k + 3, k + 2])
+		else:
+			idx.append_array([k, k + 1, k + 2, k, k + 2, k + 3])
+
+
+## Plante verte en pot, trois espèces selon sa place : ficus, bananier d'intérieur, langue de belle-mère.
+func _plante(t: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash("plante%.1f|%.1f" % [ox, oz])
+	var pot: int = [0x8a5a3a, 0xa8683a, 0xe0e0dc, 0x3a3a40, 0xd8d4cc][t]
+	cyl(0.15, 0.33, 0, 0, 0, pot, PEINT, 0.2)
+	cyl(0.215, 0.035, 0, 0.32, 0, clair(pot), PEINT)
+	cyl(0.19, 0.004, 0, 0.354, 0, 0x2e2018)
+	var espece := rng.randi() % 3
+	if espece == 0:         # ficus : tronc fourchu, branches, petites feuilles retombantes
+		tige(Vector3(0, 0.33, 0), Vector3(0.02, 0.78, 0.01), 0.04, 0x6b4f36)
+		for i in 9:
+			var a := TAU * i * 0.382 + 0.4
+			var pied := Vector3(0.02, 0.66 + 0.03 * i, 0.01)
+			var bout := pied + Vector3(cos(a) * (0.33 - 0.022 * i), 0.3 + 0.045 * i, sin(a) * (0.33 - 0.022 * i))
+			tige(pied, bout, 0.014, 0x7a5c40)
+			for k in 7:
+				var b2 := a + rng.randf_range(-1.7, 1.7)
+				var p := pied.lerp(bout, 0.42 + 0.58 * k / 6.0)
+				feuille(p, Vector3(cos(b2), rng.randf_range(0.05, 0.6), sin(b2)).normalized(), rng.randf_range(0.13, 0.19), 0.062, 0.7, [0x3f7a34, 0x4d8a3c, 0x356b2e][rng.randi() % 3])
+	elif espece == 1:       # bananier d'intérieur : grandes palmes arquées
+		for i in 9:
+			var a := TAU * i * 0.382 + rng.randf() * 0.4
+			var h := 0.5 + 0.09 * i
+			var pied := Vector3(cos(a) * 0.05, 0.34, sin(a) * 0.05)
+			var col := pied + Vector3(cos(a) * (0.17 - 0.012 * i), h, sin(a) * (0.17 - 0.012 * i))
+			tige(pied, col, 0.02, 0x6f9a48)
+			feuille(col, Vector3(cos(a), 1.3 + 0.1 * i, sin(a)).normalized(), 0.48, 0.2, 0.55, [0x3d8038, 0x4f9444, 0x5aa04a][i % 3])
+	else:                   # langue de belle-mère : lames dressées, liseré clair
+		for i in 13:
+			var a := TAU * i * 0.382
+			var r := 0.13 * sqrt((i + 0.5) / 13.0)
+			var h := rng.randf_range(0.5, 0.92) * (1.12 - r * 2.0)
+			var d := Vector3(cos(a) * r * 1.3, 1.0, sin(a) * r * 1.3).normalized()
+			feuille(Vector3(cos(a) * r, 0.33, sin(a) * r), d, h, 0.085, 0.0, 0xa9b45c)
+			feuille(Vector3(cos(a) * r, 0.332, sin(a) * r) + d.cross(Vector3.UP).normalized() * 0.001, d, h * 0.985, 0.06, 0.0, [0x3e6b3c, 0x47794a, 0x355f38][i % 3])
+
+
+## Bureau d'un ordinateur : barre, fenêtre avec sa liste, graphique. Centre (x, y), face vers +z en z.
+func _bureau_ecran(l: float, h: float, x: float, y: float, z: float, seconde: bool) -> void:
+	lum(l, h, 0.004, x, y - h * 0.5, z, 0x274a6e if not seconde else 0x2c3440)
+	lum(l, h * 0.06, 0.004, x, y - h * 0.5, z + 0.001, 0x141c28)
+	for i in 5:
+		lum(h * 0.04, h * 0.04, 0.004, x - l * 0.46 + i * h * 0.07, y - h * 0.49, z + 0.002, [0x4aa0e0, 0xe8a030, 0x50b060, 0xd05040, 0xb0b8c0][i])
+	var fx := x - l * 0.06
+	lum(l * 0.72, h * 0.74, 0.004, fx, y - h * 0.34, z + 0.001, 0xdfe5ea)
+	lum(l * 0.72, h * 0.08, 0.004, fx, y + h * 0.32, z + 0.002, 0xc8641e if not seconde else 0x2a7a5a)
+	lum(l * 0.16, h * 0.64, 0.004, fx - l * 0.27, y - h * 0.33, z + 0.002, 0xb9c4cf)
+	for i in 6:
+		lum(l * 0.11, h * 0.025, 0.004, fx - l * 0.27, y + h * (0.23 - i * 0.09), z + 0.003, 0x5b6a7a)
+	if seconde:
+		for i in 7:
+			var hh: float = h * [0.12, 0.2, 0.16, 0.28, 0.24, 0.36, 0.42][i]
+			lum(l * 0.045, hh, 0.004, fx - l * 0.13 + i * l * 0.07, y - h * 0.28, z + 0.002, 0x3a86c8 if i < 6 else 0xe08a28)
+	else:
+		for i in 6:
+			lum(l * [0.42, 0.34, 0.46, 0.3, 0.4, 0.26][i], h * 0.028, 0.004, fx + l * 0.07 - l * (0.23 - [0.21, 0.17, 0.23, 0.15, 0.2, 0.13][i]), y + h * (0.23 - i * 0.075), z + 0.002, 0x6a7682)
+		lum(l * 0.2, h * 0.16, 0.004, fx + l * 0.2, y - h * 0.3, z + 0.002, 0x8fb4d2)
+
+
+## Course automobile à la télévision : tribunes, piste en virage, deux voitures, bandeau du classement.
+func _image_tele(l: float, h: float, y: float, z: float) -> void:
+	var u := l / 100.0
+	var w := h / 56.0
+	var p := func(lx: float, hy: float, x: float, bas: float, plan: int, coul: int) -> void:
+		lum(lx * u, hy * w, 0.002, (x - 50.0) * u, y + bas * w, z + plan * 0.0012, coul)
+	for i in 5:
+		p.call(100.0, 5.0, 50.0, 31.0 + i * 5.0, 0, [0xb8d4e4, 0xa4c8e0, 0x8ebcdc, 0x7ab0d6, 0x68a4d0][i])
+	p.call(100.0, 34.0, 50.0, 0.0, 0, 0x4a8a3c)
+	for i in 12:
+		p.call(9.0, [6.0, 8.0, 7.0, 9.0][i % 4], 4.0 + i * 8.6, 33.0, 1, [0x2f6a34, 0x3a7a3c, 0x28602e][i % 3])
+	p.call(34.0, 9.0, 74.0, 33.0, 2, 0x8a929a)
+	p.call(36.0, 1.4, 74.0, 42.0, 3, 0xe4e8ea)
+	for i in 30:
+		p.call(1.6, 1.4, 59.0 + (i % 10) * 3.2, 34.5 + (i / 10) * 2.4, 3, [0xd04030, 0xe8c040, 0xe8e8e4, 0x3a70b8][(i * 7) % 4])
+	for i in 9:       # la piste s'élargit vers nous
+		p.call(46.0 + i * 7.0, 3.2, 46.0 + i * 1.6, 27.0 - i * 3.1, 2, 0x5a5e64 if i % 2 else 0x565a60)
+		p.call(3.0, 1.6, 46.0 + i * 1.6 - (46.0 + i * 7.0) * 0.5, 27.8 - i * 3.1, 3, 0xd03a30 if i % 2 else 0xf0f0ec)
+	for v2: Array in [[36.0, 9.0, 1.0, 0xd42a22], [66.0, 19.0, 0.62, 0xe8b020]]:
+		var e: float = v2[2]
+		p.call(25.0 * e, 5.0 * e, v2[0], v2[1], 4, v2[3])
+		p.call(14.0 * e, 4.4 * e, v2[0], float(v2[1]) + 5.0 * e, 4, v2[3])
+		p.call(11.5 * e, 3.2 * e, v2[0], float(v2[1]) + 5.2 * e, 5, 0x20303c)
+		p.call(29.0 * e, 1.2 * e, v2[0], float(v2[1]) - 0.4 * e, 5, 0x1c1e22)
+		for s: float in [-1.0, 1.0]:
+			p.call(4.4 * e, 5.0 * e, float(v2[0]) + s * 10.6 * e, float(v2[1]) - 2.4 * e, 5, 0x15161a)
+			p.call(4.0 * e, 1.3 * e, float(v2[0]) + s * 8.6 * e, float(v2[1]) + 2.4 * e, 5, 0xfff4d0)
+	p.call(25.0, 24.0, 15.0, 27.0, 6, 0x18222e)
+	p.call(25.0, 4.0, 15.0, 47.0, 7, 0xc02a22)
+	for i in 5:
+		p.call(2.4, 2.4, 5.5, 43.0 - i * 3.8, 7, 0xe8ecee)
+		p.call([13.0, 10.0, 14.0, 9.0, 12.0][i], 1.5, 8.5 + [13.0, 10.0, 14.0, 9.0, 12.0][i] * 0.5, 43.4 - i * 3.8, 7, 0xa8b4c0)
+
+
+func _rayon_de_livres(w: float, y: float, rng: RandomNumberGenerator) -> void:
+	const TEINTES := [0x6e2f2a, 0x2f4258, 0x8a7348, 0x38513f, 0xcfc6b0, 0x4b3a4e, 0x7c5a3c, 0x2b2d33, 0x9a8f7c, 0x54686f, 0x86473a, 0xb9a98a]
+	var x := -w / 2 + 0.05
+	var fin := w / 2 - 0.05
+	while x < fin - 0.05:
+		var tirage := rng.randf()
+		if tirage < 0.06 and x < fin - 0.3:          # pile couchée
+			var hy := y
+			for i in rng.randi_range(2, 4):
+				var e := rng.randf_range(0.022, 0.04)
+				var lg := rng.randf_range(0.19, 0.24)
+				b(lg, e, 0.17, x + 0.13, hy, -0.02 + rng.randf_range(-0.01, 0.01), TEINTES[rng.randi() % 12])
+				hy += e
+			x += 0.28
+		elif tirage < 0.10 and x < fin - 0.22:       # objet : vase, boîte ou cadre
+			match rng.randi() % 3:
+				0:
+					cyl(0.045, 0.14, x + 0.09, y, 0, 0x6f8f96, PEINT, 0.06)
+					cyl(0.028, 0.05, x + 0.09, y + 0.14, 0, 0x6f8f96, PEINT, 0.036)
+				1:
+					b(0.16, 0.11, 0.2, x + 0.1, y, 0, 0x9a7a52)
+					b(0.05, 0.03, 0.004, x + 0.1, y + 0.05, 0.102, 0xe4dcc8)
+				_:
+					b(0.14, 0.18, 0.02, x + 0.09, y, 0.02, 0x3a2a1a)
+					b(0.11, 0.15, 0.004, x + 0.09, y + 0.015, 0.031, 0xd8d0ba)
+					b(0.07, 0.06, 0.004, x + 0.09, y + 0.05, 0.033, 0x6a8a94)
+			x += 0.2
+		elif tirage < 0.16:
+			x += rng.randf_range(0.05, 0.14)
+		else:                                        # une série : même éditeur, même hauteur, ou des livres dépareillés
+			var serie := rng.randf() < 0.3
+			var nb := rng.randi_range(3, 6) if serie else rng.randi_range(2, 7)
+			var h0 := rng.randf_range(0.19, 0.29)
+			var c0: int = TEINTES[rng.randi() % 12]
+			var e0 := rng.randf_range(0.026, 0.042)
+			for i in nb:
+				var e := e0 if serie else rng.randf_range(0.016, 0.052)
+				if x + e > fin:
+					break
+				var h := h0 if serie else rng.randf_range(0.17, 0.3)
+				var coul: int = c0 if serie else TEINTES[rng.randi() % 12]
+				var p := 0.19 if serie else rng.randf_range(0.14, 0.21)
+				var zc := 0.075 - p * 0.5 + (0.0 if serie else rng.randf_range(-0.02, 0.012))
+				if not serie and i == nb - 1 and rng.randf() < 0.55 and x + e + 0.07 < fin:      # le dernier s'appuie sur les autres
+					penche = 0.2
+					pivot = Vector3(x + e, y, 0)
+					x += 0.07
+				b(e, h, p, x + e * 0.5, y, zc, coul, TISSU if coul == 0x7c5a3c else PEINT)
+				b(e - 0.004, h - 0.012, 0.002, x + e * 0.5, y + 0.006, zc - p * 0.5 - 0.001, 0xe8e0cc)
+				if e > 0.024:        # filets et titre au dos
+					var or_ := 0xc9b06a if (coul & 255) < 0x90 else 0x5a4a38
+					b(e * 0.86, 0.006, 0.002, x + e * 0.5, y + h * 0.84, zc + p * 0.5 + 0.0008, or_)
+					b(e * 0.86, 0.006, 0.002, x + e * 0.5, y + h * 0.14, zc + p * 0.5 + 0.0008, or_)
+					b(e * 0.3, h * 0.36, 0.002, x + e * 0.5, y + h * 0.36, zc + p * 0.5 + 0.0008, or_)
+				penche = 0.0
+				x += e + 0.0015
 
 
 func maillage() -> ArrayMesh:
@@ -237,7 +449,7 @@ func meuble(type: String, o: Dictionary, t: int) -> void:
 			else:
 				_pieds(0.05, 0.72, 0.05, w / 2 - 0.05, 0.28, bo)
 			b(0.5, 0.34, 0.04, -w * 0.18, 0.98, -0.1, 0x1a1c20)
-			lum(0.46, 0.3, 0.01, -w * 0.18, 1.0, -0.08, 0x3a7ab8)
+			_bureau_ecran(0.46, 0.3, -w * 0.18, 1.15, -0.078, false)
 			b(0.08, 0.26, 0.08, -w * 0.18, 0.77, -0.12, SOMBRE)
 			b(0.4, 0.02, 0.14, -w * 0.18, 0.77, 0.14, 0x3a3c40)
 			b(0.3, 0.015, 0.22, w * 0.2, 0.77, 0.05, 0xf6f4ea)
@@ -245,7 +457,7 @@ func meuble(type: String, o: Dictionary, t: int) -> void:
 			cyl(0.13, 0.12, w / 2 - 0.15, 1.12, -0.2, 0x2e7a5a, PEINT, 0.08)
 			if o.get("big", 0):
 				b(0.34, 0.22, 0.04, w * 0.18, 0.98, -0.16, 0x1a1c20)
-				lum(0.3, 0.18, 0.01, w * 0.18, 1.0, -0.14, 0x3a7ab8)
+				_bureau_ecran(0.3, 0.18, w * 0.18, 1.09, -0.138, true)
 			b(0.46, 0.08, 0.46, 0, 0.45, 0.9, [0x3a3a40, 0x3a5a7a, 0x2a2a2e, 0x6a3a2a, 0x1a1a1e][t], TISSU)
 			b(0.44, 0.52, 0.07, 0, 0.55, 1.1, [0x3a3a40, 0x3a5a7a, 0x2a2a2e, 0x6a3a2a, 0x1a1a1e][t], TISSU)
 			cyl(0.03, 0.4, 0, 0.05, 0.9, METAL)
@@ -317,9 +529,9 @@ func meuble(type: String, o: Dictionary, t: int) -> void:
 			for i in nb:
 				var x := -(w - 0.4) / 2 + (i + 0.5) * (w - 0.4) / nb
 				b((w - 0.4) / nb - 0.02, 0.14, 0.62, x, 0.4, 0.1, clair(col), TISSU)
-				b((w - 0.4) / nb - 0.04, 0.36, 0.12, x, 0.54, -0.2, clair(col), TISSU)
-			b(0.36, 0.3, 0.1, -w / 2 + 0.45, 0.54, -0.08, ACCENT[t], TISSU)
-			b(0.36, 0.3, 0.1, w / 2 - 0.45, 0.54, -0.08, ACCENT[(t + 2) % 5], TISSU)
+				b((w - 0.4) / nb - 0.04, 0.4, 0.12, x, 0.545, -0.145, clair(col), TISSU)      # posé devant le dossier, un peu plus haut
+			b(0.36, 0.3, 0.1, -w / 2 + 0.42, 0.545, -0.03, ACCENT[t], TISSU)
+			b(0.36, 0.3, 0.1, w / 2 - 0.42, 0.545, -0.03, ACCENT[(t + 2) % 5], TISSU)
 		"armchair":
 			var col: int = CANAPE[(t + 1) % 5]
 			b(0.8, 0.3, 0.82, 0, 0.08, 0, col, TISSU)
@@ -334,7 +546,7 @@ func meuble(type: String, o: Dictionary, t: int) -> void:
 			for k in range(1, roundi(w / 0.6)):
 				b(0.012, 0.36, 0.01, -w / 2 + k * 0.6, 0.1, 0.225, 0x2a1a10)
 			b(tw, tw * 0.56, 0.05, 0, 0.62, 0, 0x101216)
-			lum(tw - 0.04, tw * 0.56 - 0.04, 0.01, 0, 0.64, 0.025, 0x1a2c44)
+			_image_tele(tw - 0.04, tw * 0.56 - 0.04, 0.64, 0.026)
 			b(0.3, 0.12, 0.18, 0, 0.5, 0, SOMBRE)
 			if t >= 3:
 				for s: float in [-1.0, 1.0]:
@@ -360,12 +572,8 @@ func meuble(type: String, o: Dictionary, t: int) -> void:
 				b(0.04, 2.1, 0.34, s * (w / 2 - 0.02), 0, 0, bo)
 			for l in 6:
 				b(w, 0.03, 0.34, 0, 0.05 + l * 0.4, 0, bo)
-				var x := -w / 2 + 0.1
-				while l < 5 and x < w / 2 - 0.12:
-					var h := rng.randf_range(0.18, 0.33)
-					if rng.randf() > 0.12:
-						b(0.045, h, 0.22, x, 0.08 + l * 0.4, 0, [0xa83a3a, 0x3a6aa8, 0xd8b858, 0x3a8a5a, 0xe8e4d8, 0x7a4a8a][rng.randi() % 6])
-					x += rng.randf_range(0.055, 0.1)
+				if l < 5:
+					_rayon_de_livres(w - 0.08, 0.08 + l * 0.4, rng)
 		"bain":
 			w = w if w > 0.0 else 1.6
 			b(w, 0.55, 0.72, 0, 0, 0, BLANC)
@@ -401,14 +609,7 @@ func meuble(type: String, o: Dictionary, t: int) -> void:
 			b(w - 0.5, 0.018, float(o.d) - 0.5, 0, 0.012, 0, clair(int(o.c)), TISSU)
 			b(w - 0.62, 0.02, float(o.d) - 0.62, 0, 0.012, 0, int(o.c), TISSU)
 		"plant":
-			cyl(0.15, 0.35, 0, 0, 0, [0x8a5a3a, 0xa8683a, 0xe0e0dc, 0x3a3a40, 0xd8d4cc][t], PEINT, 0.2)
-			cyl(0.17, 0.01, 0, 0.345, 0, 0x2e2018)
-			cyl(0.025, 0.5, 0, 0.35, 0, 0x5a3a20)
-			for i in 11:   # touffe de feuilles : cônes inclinés en couronne, plus clairs vers le haut
-				var a := TAU * i * 0.382
-				var h := 0.55 + 0.085 * i
-				var r := 0.2 * (1.0 - 0.055 * i)
-				cyl(0.17 - 0.007 * i, 0.32, cos(a) * r, h, sin(a) * r, [0x2e6a30, 0x357a36, 0x43903f][i % 3], TISSU, 0.0)
+			_plante(t)
 		"lamp":
 			cyl(0.14, 0.03, 0, 0, 0, SOMBRE)
 			cyl(0.015, 1.5, 0, 0.03, 0, SOMBRE)

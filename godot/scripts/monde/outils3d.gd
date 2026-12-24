@@ -180,8 +180,10 @@ static func fusionner_par_tranches(racine: Node3D, garder: Array = []) -> void:
 		_fusion_poser(racine, groupes[cle])
 		if not await Regions.instance.tranche():
 			return
-	for n in a_supprimer:                 # des centaines de nœuds à libérer : cela aussi prend plusieurs images
-		_fusion_nettoyer([n])
+	# des centaines de nœuds à libérer prennent plusieurs images ; en partant de la fin : retirer le premier d'une longue liste
+	# d'enfants oblige à renuméroter tous les autres
+	while not a_supprimer.is_empty():
+		_fusion_nettoyer([a_supprimer.pop_back()])
 		if not await Regions.instance.tranche():
 			return
 
@@ -304,6 +306,7 @@ static func _fusion_poser(racine: Node3D, g: Dictionary) -> void:
 
 
 static func _fusion_nettoyer(a_supprimer: Array[Node]) -> void:
-	for n in a_supprimer:
+	for i in range(a_supprimer.size() - 1, -1, -1):
+		var n := a_supprimer[i]
 		n.get_parent().remove_child(n)
 		n.free()

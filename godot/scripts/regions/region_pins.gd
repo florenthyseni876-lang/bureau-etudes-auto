@@ -147,9 +147,9 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 					if Regions.ferme():
 						return
 			"station":
-				dec.station(q)
+				await dec.station(q)
 			_:
-				dec.facade_lieu(q, {"boutique": q.type == "magasin" and q.id != "cc_pins", "toit": "pans" if q.type == "logement" else "plat",
+				await dec.facade_lieu(q, {"boutique": q.type == "magasin" and q.id != "cc_pins", "toit": "pans" if q.type == "logement" else "plat",
 					"H": float(q.H)})
 		if not await regions.tranche():
 			return
