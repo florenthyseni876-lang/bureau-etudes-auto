@@ -34,6 +34,8 @@ static func credits() -> Panneau:
 	# la licence MIT de Godot demande que son texte accompagne le jeu
 	var m := p.onglet("Licence de Godot")
 	p.texte(m, Engine.get_license_text().replace("[", "[lb]"))
+	var f := p.onglet("Police des symboles")
+	p.texte(f, FileAccess.get_file_as_string("res://ressources/noyau/symboles_licence.txt").replace("[", "[lb]"))
 	var t := p.onglet("Composants libres")
 	p.texte(t, "Godot utilise les composants libres suivants :")
 	for c: Dictionary in Engine.get_copyright_info():
