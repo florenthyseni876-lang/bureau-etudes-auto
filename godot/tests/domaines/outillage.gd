@@ -292,7 +292,7 @@ func _test_portiere() -> Array:
 		var aire := _aire(avant)
 		p.ouvrir(true)
 		var coupee := _aire(c.caisse.mesh)
-		var battant := _aire(p._vue.mesh)
+		var battant := _aire(p._parts[0].battant)
 		var ecart := absf(coupee + battant - aire) / aire
 		pire = maxf(pire, ecart)
 		if ecart > 0.002 or battant < 0.4 or c.caisse.mesh == avant or c.caisse.mesh.get_surface_count() != avant.get_surface_count():
@@ -303,6 +303,8 @@ func _test_portiere() -> Array:
 		if (v.global_transform.affine_inverse() * dehors).x > -1.2:
 			fautes.append("%s : la portière ne s'écarte pas" % mdl)
 		p.liberer()
+		if p._parts.size() < 2 or _aire(p._parts[1].battant) < 0.2:
+			fautes.append("%s : garniture restée en place" % mdl)
 		if c.caisse.mesh != avant:
 			fautes.append("%s : caisse pas rendue" % mdl)
 		jeu.retirer_voiture(v)
