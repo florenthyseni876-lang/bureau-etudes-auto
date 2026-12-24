@@ -10,6 +10,8 @@ func tests() -> Array:
 		["Tuning : la sélection reste en place après un essai ou une couleur ; LB / RB arrivent dans l'onglet", _test_tuning],
 		["B ferme une fenêtre ou le menu sans rouvrir « Ma carrière » ni changer de vue ; A valide ; toute manette compte", _test_boutons],
 		["Achats : le premier bouton sous le pouce n'engage pas d'argent ; apport réglé sans clavier", _test_achats],
+		["Vues rapprochées, tuning : roues, dessous, moteur, habitacle, carrosserie : tout se fait à la manette, sans souris", _test_vues_tuning],
+		["Vues rapprochées, atelier : croix haut, gestes tenus (verser l'huile), LB / RB, B", _test_vues_atelier],
 	]
 
 
@@ -280,3 +282,189 @@ func _test_boutons() -> Array:
 	r.vue = jeu.camera.mode == vue and Interface.panneau_actif() == null
 	Reglages.manette_active = false
 	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
+# ═══════════ Vues rapprochées ═══════════
+
+func _vue() -> VueAtelier:
+	return Interface.panneau_actif() as VueAtelier
+
+
+## Le joueur à pied vise ce point, puis appuie sur la croix, vers le haut.
+func _ouvrir_vue(it: Interactif, d_ou: Vector3) -> VueAtelier:
+	jeu.pieton.placer(Vector3(d_ou.x, jeu.pieton.global_position.y, d_ou.z), 0.0)
+	await _images(3)
+	jeu.pieton.regarder(it.position())
+	await _images(3)
+	await _presser(JOY_BUTTON_DPAD_UP)
+	await _images(36)
+	return _vue()
+
+
+func _fini(vue: VueAtelier) -> void:
+	for k in 900:
+		if not is_instance_valid(vue) or not vue.occupe():
+			return
+		await _images(1)
+
+
+## Fait l'étape de tuning en cours à la manette seule : croix (pièce), A, A ; LB / RB quand la zone est finie. Renvoie [gestes, zones], ou ce qui bloque.
+func _etape_a_la_manette(o: Dictionary) -> Array:
+	var i := int(o.step)
+	var n := 0
+	var zones := {}
+	var rien := 0
+	while int(o.step) == i:
+		var vue := _vue()
+		if vue == null:
+			return [-1, "vue fermée"]
+		if vue.cibles(vue.zone).is_empty():
+			await _presser(JOY_BUTTON_RIGHT_SHOULDER)
+			await _images(30)
+		if vue._survol == null or vue._survol.pourquoi_pas() != "":
+			await _presser(JOY_BUTTON_DPAD_RIGHT)
+			await _images(30)
+		if vue._survol == null or vue._survol.pourquoi_pas() != "":
+			rien += 1
+			if rien > 14:
+				return [-1, "zone « %s », %d cibles, survol : %s" % [vue.zone, vue.cibles(vue.zone).size(), vue._survol.nom if vue._survol else "rien"]]
+			continue
+		rien = 0
+		zones[vue.zone.get_slice(":", 0)] = true
+		await _presser(JOY_BUTTON_A)
+		await _presser(JOY_BUTTON_A)
+		if not vue.occupe():
+			return [-1, "A deux fois ne lance pas le geste"]
+		await _fini(vue)
+		await _images(2)
+		n += 1
+	return [n, zones.keys()]
+
+
+func _test_vues_tuning() -> Array:
+	Outillage.de(jeu).pris.assign(Outillage.NOMS.keys())
+	var t := Tuning.de(jeu)
+	t.hasard = false
+	var c := t.clients
+	c.hasard = false
+	jeu.atelier.arrivees_automatiques = false
+	jeu.atelier.reputation = 80.0
+	jeu.atelier.xp = {"preparation": 900.0, "moteur": 900.0, "liaison": 900.0, "entretien": 900.0}
+	Partie.argent = 400000.0
+	if jeu.mode == "volant":
+		jeu.descendre()
+	var vues := {}
+	var textes: Array[String] = []
+	var bon := true
+	# [emploi, garage, élément, étapes déjà faites, côté d'où on vise]
+	for cas: Array in [["prepa", "tune1", {"k": "part", "id": "sus2"}, 0, Vector3(1.9, 0, 1.3)], ["prepa", "tune1", {"k": "part", "id": "trbh"}, 1, Vector3(0.4, 0, 2.9)],
+			["prepa", "tune1", {"k": "part", "id": "exh2"}, 1, Vector3(0.4, 0, -3.1)], ["prepa", "tune1", {"k": "part", "id": "ecu1"}, 0, Vector3(1.6, 0, 0.4)],
+			["style", "tune2", {"k": "paint", "f": "nacre", "c": 2046602, "c2": null}, 0, Vector3(1.7, 0, 0.2)]]:
+		t.carriere.embaucher(cas[0])
+		var o := c.creer({"zone": cas[1], "tpl": "frpn", "model": "golfgti", "instantane": true})
+		o.items = [cas[2]]
+		c.accepter(o)
+		for s: Dictionary in o.steps:
+			if s.has("piece"):
+				jeu.atelier.stock.ajouter(cas[1], Catalogues.TUNE + str(s.piece))
+		for k in int(cas[3]):
+			c.etape(o, k)
+		var v := c.voiture_de(o)
+		jeu.pieton.placer(v.to_global(cas[4]), 0.0)
+		await _images(80)
+		var visible: Array = jeu.interactions.liste.filter(func(i: Interactif) -> bool: return i.nom.begins_with(GestesTuning.PREFIXE) and i.est_visible())
+		visible.sort_custom(func(a: Interactif, b: Interactif) -> bool: return a.position().distance_to(jeu.camera.global_position) < b.position().distance_to(jeu.camera.global_position))
+		var vue := await _ouvrir_vue(visible[0], v.to_global(cas[4]))
+		if vue == null:
+			bon = false
+			textes.append("%s : la croix n'ouvre pas la vue (visé : %s)" % [cas[2], jeu.interactions.cible.nom if jeu.interactions.cible else "rien"])
+			c._partir(o)
+			await _images(3)
+			continue
+		var pret: bool = vue._manette and vue._survol != null       # curseur déjà sur une pièce, aide de la manette
+		var r := await _etape_a_la_manette(o)
+		bon = bon and pret and int(r[0]) > 0
+		if int(r[0]) > 0:
+			for z: String in r[1]:
+				vues[z] = true
+		textes.append("%s : %s" % [cas[2].get("id", "peinture"), r if int(r[0]) < 0 else "%d gestes" % r[0]])
+		if _vue():
+			await _presser(JOY_BUTTON_B)
+			await _images(3)
+		bon = bon and not Interface.bloque_le_jeu() and jeu.camera.mode == "pieton"
+		Interface.fermer_tout()
+		c._partir(o)
+		await _images(3)
+	return [bon and vues.size() == 5, "%s ; zones %s ; B ramène à pied : %s" % [" ; ".join(textes), ", ".join(vues.keys()), not Interface.bloque_le_jeu()]]
+
+
+func _test_vues_atelier() -> Array:
+	var a := jeu.atelier
+	Outillage.de(jeu).pris.assign(Outillage.NOMS.keys())
+	a.arrivees_automatiques = false
+	(jeu.get_meta("carriere") as Carriere).embaucher("meca")
+	a.xp = {"freinage": 200.0, "moteur": 200.0, "entretien": 200.0}
+	if jeu.mode == "volant":
+		jeu.descendre()
+	var o := a.faire_venir_client(true, {"tpl": "vidange", "mdl": "clio4"})
+	await _images(2)
+	a.accepter(o)
+	var v := a.voiture_de(o)
+	v.placer(jeu.garage.pont.global_position, jeu.garage.pont.global_rotation.y)
+	await _images(3)
+	o.st.capot = 1
+	a.e.merge({"fournitures": true, "bac": "range", "bac_vide": true, "bouchon": "serre", "coule": false, "vidange": 1.0, "filtre": "neuf", "remplissage_ouvert": true, "entonnoir": true, "verse": 1.0}, true)
+	await _images(12)
+	var g := a.gestes_de(o) as GestesVidange
+	var goulot := g.point("remplissage").global_position
+	var b := v.global_transform.basis
+	var points := jeu.interactions.liste.filter(func(i: Interactif) -> bool: return i.nom.ends_with(":verser") and i.est_visible())
+	if points.is_empty():
+		return [false, "pas de geste « verser »"]
+	var vue := await _ouvrir_vue(points[0], goulot + b.z * 1.5 + b.x * 0.4)
+	if vue == null:
+		return [false, "la croix n'ouvre pas la vue (visé : %s)" % (jeu.interactions.cible.nom if jeu.interactions.cible else "rien")]
+	# croix droite : fait le tour des pièces ; toutes finissent sous le curseur
+	var vues := {}
+	for k in vue.cibles(vue.zone).size():
+		await _presser(JOY_BUTTON_DPAD_RIGHT)
+		await _images(30)
+		if vue._survol:
+			vues[vue._survol.nom] = true
+	var toutes: bool = vues.size() == vue.cibles(vue.zone).size()
+	for k in 8:
+		if vue._survol and vue._survol.nom.ends_with(":verser"):
+			break
+		await _presser(JOY_BUTTON_DPAD_RIGHT)
+		await _images(30)
+	# A tenu : l'huile coule ; relâché : elle s'arrête
+	var avant := float(a.e.verse)
+	var ev := InputEventJoypadButton.new()
+	ev.button_index = JOY_BUTTON_A
+	ev.pressed = true
+	Input.parse_input_event(ev)
+	await _images(60)
+	var pendant := float(a.e.verse)
+	ev = ev.duplicate()
+	ev.pressed = false
+	Input.parse_input_event(ev)
+	await _images(4)
+	var apres := float(a.e.verse)
+	await _images(20)
+	var verse: bool = pendant > avant + 0.05 and is_equal_approx(float(a.e.verse), apres) and not vue.occupe()
+	# sticks et gâchettes, en vrais événements
+	var az := vue.azimut
+	var dist := vue.distance
+	var cur := vue._curseur
+	_axe(JOY_AXIS_RIGHT_X, 1.0)
+	_axe(JOY_AXIS_TRIGGER_RIGHT, 1.0)
+	_axe(JOY_AXIS_LEFT_X, -1.0)
+	await _images(12)
+	for x: JoyAxis in [JOY_AXIS_RIGHT_X, JOY_AXIS_TRIGGER_RIGHT, JOY_AXIS_LEFT_X]:
+		_axe(x, 0.0)
+	await _images(2)
+	var sticks: bool = absf(vue.azimut - az) > 0.2 and vue.distance < dist and vue._curseur.x < cur.x
+	await _presser(JOY_BUTTON_B)
+	await _images(3)
+	var pied: bool = not Interface.bloque_le_jeu() and jeu.camera.mode == "pieton"
+	return [toutes and verse and sticks and pied, "%d pièces à la croix (%s) ; A tenu : %.2f → %.2f L, arrêt au relâcher %s ; sticks et gâchettes %s ; B : à pied %s" % [vues.size(), toutes, avant, pendant, verse, sticks, pied]]

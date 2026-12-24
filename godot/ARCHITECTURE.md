@@ -284,7 +284,10 @@ points `prepa:<commande>:<zone>:<geste>` sur la voiture, par rangs ; le dernier 
 pneus, freins, suspension (sur chandelles), échappement (dessous), turbo, admission (capot ouvert), cartographie (valise, sangles),
 peinture (ponçage, apprêt, deux couches, cuisson, polissage), film, et fixations pour le reste. Même vue rapprochée que l'atelier.
 Le bouton « Faire : … » du panneau reste ; `atelier.gestes_detailles = false` retire les points. L'aspect de la voiture se déduit de
-l'étape : gestes et boutons se mélangent. Une étape entamée reprend à son début après un chargement.
+l'étape : gestes et boutons se mélangent. Les gestes faits d'une étape entamée restent dans la commande (`faits` : étape,
+numéros des points) : elle reprend où elle en était après un chargement. Les pièces d'origine déposées quittent le châssis
+(`Carrosserie.retirer_du_chassis`, annulé par `reunir_chassis`). Peinture et film : `PanneauxPeinture`, panneau par panneau
+(`par_panneau` de `peinture.gdshader`).
 
 ### Personnages (`Personnage`, `scripts/personnages/`)
 
