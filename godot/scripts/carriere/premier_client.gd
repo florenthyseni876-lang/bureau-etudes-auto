@@ -71,9 +71,15 @@ static func _but(titre: String, aide: String, zone: String) -> Dictionary:
 	return {"titre": titre, "aide": aide, "zone": zone}
 
 
-## La voiture devant soi (celle des outils et de l'aide), sinon la plus avancée : celle qu'on répare avant celle qui attend au
-## comptoir ou qui arrive.
+## La voiture que suit l'aide « étape suivante », sinon `premiere`.
 static func _voiture(a: Atelier) -> Dictionary:
+	var e := a.jeu.get_node_or_null("EtapeSuivante") as EtapeSuivante
+	var o := a.ordre_par_id(e.suivie) if e and e.suivie != "" and e.active() else {}
+	return o if o.get("etat", "") in ["travail", "accueil", "arrivee"] else premiere(a)
+
+
+## La voiture devant soi (celle des outils), sinon la plus avancée : celle qu'on répare avant celle qui attend au comptoir ou qui arrive.
+static func premiere(a: Atelier) -> Dictionary:
 	var s := Outillage.de(a.jeu)
 	var ici: Dictionary = s._travail.get("ordre", {}) if s else {}
 	if ici.get("etat", "") == "travail" and not ici.has("noir") and not ici.has("staff"):

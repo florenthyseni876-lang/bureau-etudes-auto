@@ -42,26 +42,59 @@ static func obstacles(m: Dictionary, baie: GeoVoiture, separees: Array) -> Trian
 	return tm if not f.is_empty() and tm.create_from_faces(f) else null
 
 
-## Rien entre l'œil et le point (repère du modèle).
-static func vu(o: TriangleMesh, oeil: Vector3, p: Vector3) -> bool:
+## La pièce que montrent les gestes (boîtes et cylindres), sans ses fixations : elle peut cacher ses propres vis. `vers` : repère du parent
+## de `n` → repère du modèle.
+static func de_la_piece(n: Node3D, vers := Transform3D.IDENTITY) -> TriangleMesh:
+	var f := PackedVector3Array()
+	_ramasser(n, vers * n.transform, f)
+	var tm := TriangleMesh.new()
+	return tm if not f.is_empty() and tm.create_from_faces(f) else null
+
+
+static func _ramasser(n: Node3D, t: Transform3D, f: PackedVector3Array) -> void:
+	if not n.visible or str(n.name).begins_with("Fixation"):
+		return
+	if n is MeshInstance3D:
+		var m := (n as MeshInstance3D).mesh
+		var g: GeoVoiture = null
+		if m is BoxMesh:
+			g = GeoVoiture.boite((m as BoxMesh).size.x, (m as BoxMesh).size.y, (m as BoxMesh).size.z)
+		elif m is CylinderMesh:
+			g = GeoVoiture.cylindre((m as CylinderMesh).top_radius, (m as CylinderMesh).bottom_radius, (m as CylinderMesh).height, 12)
+		if g:
+			for k in g.i:
+				f.append(t * g.p[k])
+	for x in n.get_children():
+		if x is Node3D:
+			_ramasser(x, t * (x as Node3D).transform, f)
+
+
+## Distance du premier obstacle dans cette direction (INF : aucun).
+static func rayon(o: Array, oeil: Vector3, dir: Vector3) -> float:
+	var l := INF
+	for tm: TriangleMesh in o:
+		var h := tm.intersect_ray(oeil, dir)
+		if not h.is_empty():
+			l = minf(l, (h.position as Vector3).distance_to(oeil))
+	return l
+
+
+## Rien entre l'œil et le point (repère du modèle ; `o` : des TriangleMesh).
+static func vu(o: Array, oeil: Vector3, p: Vector3) -> bool:
 	var d := p - oeil
 	var l := d.length()
 	if l < TOLERANCE:
 		return true
-	var h := o.intersect_ray(oeil, d / l)
-	return h.is_empty() or (h.position as Vector3).distance_to(oeil) >= l - TOLERANCE
+	return rayon(o, oeil, d / l) >= l - TOLERANCE
 
 
 ## Vue en coupe : distance à partir de laquelle il faut dessiner pour voir un point enfermé entre d'autres pièces (0 : rien à couper).
-static func coupe(o: TriangleMesh, oeil: Vector3, p: Vector3) -> float:
+static func coupe(o: Array, oeil: Vector3, p: Vector3) -> float:
 	var l := oeil.distance_to(p)
 	var d := (p - oeil) / maxf(l, 0.001)
 	var s := 0.0
 	for k in 64:
-		var h := o.intersect_ray(oeil + d * s, d)
-		if h.is_empty():
-			break
-		var x := (h.position as Vector3).distance_to(oeil)
+		var x := s + rayon(o, oeil + d * s, d)
 		if x >= l - TOLERANCE:
 			break
 		s = maxf(x, s) + 0.004
@@ -74,7 +107,7 @@ static func direction(azimut: float, elevation: float) -> Vector3:
 
 ## Le meilleur angle pour regarder `centre` : d'abord voir `but`, puis le plus de points possible, au plus près de l'angle demandé.
 ## Tout est dans le repère du modèle ; `sol` : hauteur la plus basse de la caméra. Renvoie {azimut, elevation, distance, centre, but_vu, vus}.
-static func cadrer(o: TriangleMesh, but: Vector3, points: Array, centre: Vector3, azimut: float, elevation: float, distance: float, sol: float, distance_min: float) -> Dictionary:
+static func cadrer(o: Array, but: Vector3, points: Array, centre: Vector3, azimut: float, elevation: float, distance: float, sol: float, distance_min: float) -> Dictionary:
 	var mieux := {"azimut": azimut, "elevation": elevation, "distance": distance, "centre": centre, "but_vu": false, "vus": 0}
 	var score := -INF
 	var hauteurs: Array = [elevation, 0.95, 0.6, 1.25, 0.3, 1.45] if elevation >= 0.0 else [elevation, -0.5, -1.1, -0.2, -1.4]
@@ -87,8 +120,7 @@ static func cadrer(o: TriangleMesh, but: Vector3, points: Array, centre: Vector3
 					var oeil := c + dir * d
 					if oeil.y < sol:
 						continue
-					var h := o.intersect_ray(oeil, dir)
-					if not h.is_empty() and (h.position as Vector3).distance_to(oeil) < DEGAGE:
+					if rayon(o, oeil, dir) < DEGAGE:
 						continue
 					var but_vu := vu(o, oeil, but)
 					var n := points.filter(func(p: Vector3) -> bool: return vu(o, oeil, p)).size()
