@@ -88,6 +88,8 @@ func _test_postes() -> Array:
 		for k: String in ["nom", "paie", "part", "sem", "mois", "niveauxAutorises", "loyer", "net", "rang"]:
 			var w: Variant = r.employeur[k]
 			var g: Variant = e[k]
+			if k == "nom" and str(e.lieu) != "":      # écart voulu : le lieu n'est pas répété quand le titre le dit déjà
+				w = str(w).replace("%s · %s" % [e.lieu, e.lieu], str(e.lieu))
 			if (w is float or w is int) and not _egal(float(g), float(w)) or (w is String or w is bool) and g != w:
 				ecarts.append("%s %s : %s ≠ %s" % [r.id, k, g, w])
 		if str(e.zone) != str(r.employeur.zone) and not (e.zone == null and r.employeur.zone == null):
@@ -1399,6 +1401,9 @@ func _test_regions() -> Array:
 	await _images(1)
 	var presente: bool = _panneau() != null
 	Interface.fermer_tout()
+	var t0 := Time.get_ticks_msec()              # une occasion attend que son modèle soit calculé en arrière-plan
+	while not car._a_exposer.is_empty() and Time.get_ticks_msec() - t0 < 60000:
+		await _images(1)
 	var expos := {}
 	for cid: String in ["concess_bm", "concess2"]:
 		var n: Node3D = car.parkings.get(cid)
