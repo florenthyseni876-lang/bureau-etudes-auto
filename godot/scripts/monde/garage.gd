@@ -43,6 +43,7 @@ var jour_portes: Array[SpotLight3D] = []
 var pont: PontElevateur
 var ponts: Array[PontElevateur] = []
 var comptoir: Node3D               ## point d'interaction du comptoir (dessus du comptoir)
+var milieu_comptoir: Vector3       ## milieu du comptoir, au sol
 var place_client: Vector3          ## où le client se tient devant le comptoir
 var etagere: Node3D                ## étagère des pièces (point d'interaction)
 var etabli: Node3D                 ## établi (point d'interaction)

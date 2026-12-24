@@ -81,7 +81,16 @@ func _test_vendeur() -> Array:
 	await _images(2)
 	var ouvert := _panneau() != null and _panneau().boutons().any(func(b: Button) -> bool: return b.text == "Essai")
 	Interface.fermer_tout()
-	return [salue and face and accueil and vise == "concession:concess_rd:vendeur" and ouvert, "salue de loin %s ; tourné vers nous %s ; accueil %s ; visé : %s ; panneau ouvert %s" % [salue, face, accueil, vise, ouvert]]
+	# après 19 h, il rentre : pas sous nos yeux, mais dès qu'on s'est éloigné ; on ne peut plus lui parler
+	Interface.fermer_tout()
+	Partie.minute = 19.5 * 60.0
+	jeu.pieton.placer(cm.vendeur + devant * 9.0, 0.0)
+	await _images(40)
+	var reste: bool = x.perso.visible
+	jeu.pieton.placer(cm.vendeur + devant * 24.0, 0.0)
+	await _images(40)
+	var parti: bool = not x.perso.visible and not _point("concession:concess_rd:vendeur").visible.call()
+	return [reste and parti and salue and face and accueil and vise == "concession:concess_rd:vendeur" and ouvert, "rentre après 19 h, hors de vue %s ; " % (reste and parti) + "salue de loin %s ; tourné vers nous %s ; accueil %s ; visé : %s ; panneau ouvert %s" % [salue, face, accueil, vise, ouvert]]
 
 
 func _test_viser() -> Array:

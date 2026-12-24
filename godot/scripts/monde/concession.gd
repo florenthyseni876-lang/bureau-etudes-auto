@@ -15,6 +15,8 @@ var places_occasions: Array[Dictionary] = []
 var places_neuves := {"hall": [], "expo": []}   ## {pos, cap} dans le repère de la concession
 var livraison := Vector3.ZERO
 var vendeur := Vector3.ZERO
+var conseiller := Vector3.INF     ## siège du conseiller au bureau de vente (INF : pas de bureau)
+var vers_clients := Vector3.ZERO  ## du conseiller vers les sièges des clients
 
 
 ## Construction par tranches (régions, à l'approche) : à régler avant l'ajout à la scène ; `fini` est émis à la fin.
@@ -36,6 +38,7 @@ func _ready() -> void:
 
 
 func _construire() -> void:
+	add_to_group("concessions")
 	zone = Monde.zone(zone_id)
 	c = zone.concession
 	plan = Monde.plan_concession(c)
@@ -173,6 +176,8 @@ func _hall(murs: Node3D) -> void:
 	bv.rotation.y = -PI * 0.5
 	add_child(bv)
 	PosteAccueil.bureau_de_vente(bv, Monde.couleur(c.fond))
+	conseiller = to_global(bv.transform * Vector3(0, 0, -0.68))
+	vers_clients = global_basis * (bv.basis * Vector3(0, 0, 2.0))
 	Outils3D.mur(murs, Vector3(0.9, 1.1, 1.7), _l(porte.x + 4.3, z0 + 1.5, 0.6))
 	var l := OmniLight3D.new()
 	l.position = _l(cx, cz, hh - 0.8)
