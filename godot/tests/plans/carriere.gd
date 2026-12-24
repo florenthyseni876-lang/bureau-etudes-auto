@@ -293,6 +293,7 @@ func _plan_concession_parking() -> void:
 	var p := milieu + dehors.normalized() * 9.0 + Vector3(0, 0, 0)
 	jeu.pieton.placer(Vector3(p.x, 0, p.z), 0.0)
 	jeu.pieton.regarder(milieu + Vector3(0, 0.8, 0))
+	jeu.camera.changer_mode("pieton")
 	await _attendre(20)
 
 

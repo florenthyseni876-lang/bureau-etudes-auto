@@ -6,7 +6,7 @@ extends Node
 ## Une ligne « MESURE » par lieu et par réglage, champs séparés par « ; ».
 
 const JEU := preload("res://scenes/jeu.tscn")
-const VUES := 5            ## images comptées par mesure : la circulation bouge, on garde la médiane
+const VUES := 3            ## images comptées par mesure : la circulation bouge, on garde la médiane
 
 var jeu: Jeu
 var _triangles := {}       ## maillage → triangles
@@ -47,16 +47,21 @@ func _ready() -> void:
 		await (plans[nom][1] as Callable).call()
 		for q: int in qualites:
 			Reglages.modifier("qualite", q)
-			await _attendre(24)
+			# l'image est calculée en petit : le rendu logiciel va plus vite et les comptes ne changent pas (la simplification des
+			# maillages au loin dépend de la taille de la fenêtre, pas de l'échelle du rendu)
+			get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+			get_viewport().scaling_3d_scale = 0.25
+			await _attendre(7)
 			var releves: Array = []
 			for i in VUES:
-				await _attendre(3)
-				releves.append(_relever())
+				await _attendre(1)
+				releves.append(_compteurs())
 			var ligne: Array[String] = [nom, str(q)]
 			for k in (releves[0] as Array).size():
 				var l: Array = releves.map(func(r: Array) -> float: return r[k])
 				l.sort()
 				ligne.append(str(snappedf(l[VUES / 2], 0.1)))
+			ligne.append_array(_lumieres_et_vitres().map(func(x: float) -> String: return str(snappedf(x, 0.1))))
 			print("MESURE ", ";".join(ligne))
 			if detail:
 				_detailler(nom, q)
@@ -68,12 +73,16 @@ func _attendre(images: int) -> void:
 		await get_tree().process_frame
 
 
-func _relever() -> Array:
+func _compteurs() -> Array:
 	var vp := get_viewport().get_viewport_rid()
 	var r: Array = []
 	for t in [RenderingServer.VIEWPORT_RENDER_INFO_TYPE_VISIBLE, RenderingServer.VIEWPORT_RENDER_INFO_TYPE_SHADOW]:
 		for i in [RenderingServer.VIEWPORT_RENDER_INFO_OBJECTS_IN_FRAME, RenderingServer.VIEWPORT_RENDER_INFO_DRAW_CALLS_IN_FRAME, RenderingServer.VIEWPORT_RENDER_INFO_PRIMITIVES_IN_FRAME]:
 			r.append(float(RenderingServer.viewport_get_render_info(vp, t, i)))
+	return r
+
+
+func _lumieres_et_vitres() -> Array:
 	var cam := get_viewport().get_camera_3d()
 	var plans := cam.get_frustum()
 	var lumieres := 0
@@ -100,7 +109,7 @@ func _relever() -> Array:
 		if part > 0:
 			transparents += part
 			couverture += _part_de_l_ecran(cam, g) * 100.0
-	return r + [float(lumieres), float(a_ombre), float(transparents), couverture]
+	return [float(lumieres), float(a_ombre), float(transparents), couverture]
 
 
 ## Objets dessinés d'après la caméra seule (rien n'est caché par un mur : le moteur non plus ne le sait pas).
