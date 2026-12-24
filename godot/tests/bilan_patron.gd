@@ -105,6 +105,8 @@ func _semaine(cas: String, graine: int, niveau: int) -> void:
 			Partie.minute += 1.0
 			_arrivees()
 			var t := a.t_abs()
+			if "place" in OS.get_cmdline_user_args():
+				_garer_celles_qui_attendent()
 			if emploi_z != "" and t >= libre_a and a.ouvert():
 				var duree := _travailler(false)
 				if duree > 0.0:
@@ -179,6 +181,15 @@ func _travailler(depots: bool) -> float:
 				continue
 			if float(o.get("attendLivraison", 0.0)) > a.t_abs():
 				continue
+			if "express" in OS.get_cmdline_user_args() and not depots and a.payeur(str(o.zone)) == "biz":      # piste : livraison express avant 17 h
+				if o.etat == "accueil":
+					a.accepter(o)
+				var manque := {}
+				for id: String in a._auto_reste(o):
+					if a.stock.qte(str(o.zone), id) < 1 and a.stock.en_commande(str(o.zone), id) < 1:
+						manque[id] = 1
+				if not manque.is_empty():
+					a.commander(str(o.zone), manque, "express")
 			var m0 := Partie.minute
 			var r := a.travail_auto(o, false)
 			if "Commande impossible" in r and str(o.zone) == "garage1" and Partie.argent >= 1000.0:      # un joueur renfloue son garage : cela ne change pas le total
@@ -196,6 +207,23 @@ func _travailler(depots: bool) -> float:
 			if r == "" or duree > 0.0:
 				return duree + MANOEUVRES
 	return 0.0
+
+
+## Piste : une voiture qui attend sa pièce ne compte plus dans le nombre de voitures acceptées ; elle revient quand la pièce est là.
+var _dehors := []
+
+
+func _garer_celles_qui_attendent() -> void:
+	var a := jeu.atelier
+	for o: Dictionary in a.ordres.duplicate():
+		if o.get("etat", "") == "travail" and not o.has("staff") and not o.has("depot") and float(o.get("attendLivraison", 0.0)) > a.t_abs() and _dehors.size() < 3:
+			a.voiture_de(o).placer(Vector3(400.0 + 6.0 * _dehors.size(), 0, 400), 0.0)
+			a.ordres.erase(o)
+			_dehors.append(o)
+	for o: Dictionary in _dehors.duplicate():
+		if float(o.attendLivraison) <= a.t_abs():
+			_dehors.erase(o)
+			a.ordres.push_front(o)
 
 
 func _compter(messages: Array) -> void:
