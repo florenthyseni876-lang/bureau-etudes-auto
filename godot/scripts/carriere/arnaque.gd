@@ -122,6 +122,8 @@ func surplus(o: Dictionary, k: String) -> float:
 func carte_facture(p: Panneau, c: Container, o: Dictionary, ev: Dictionary, rouvrir: Callable) -> void:
 	if o.has("noir") or ev.nonResolu or o.get("garantie") is Dictionary:
 		return
+	if int(carriere.jeu.atelier.stats.rendues) == 0 and carriere.c.emp == "apprenti":
+		return                                # la toute première facture : on apprend d'abord à la lire
 	var f := fraude(o)
 	var fr: Dictionary = ev.fraude
 	var genres: Array = fr.kinds

@@ -85,7 +85,7 @@ func _construire(sous_titre: String, largeur: float, hauteur: float) -> void:
 	_lbl_titre.add_theme_font_size_override("font_size", 26)
 	textes.add_child(_lbl_titre)
 	_lbl_sous_titre = Label.new()
-	_lbl_sous_titre.text = sous_titre
+	_lbl_sous_titre.text = Interface.accorder(sous_titre)
 	_lbl_sous_titre.visible = sous_titre != ""
 	_lbl_sous_titre.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
 	_lbl_sous_titre.add_theme_font_size_override("font_size", 15)
@@ -191,7 +191,7 @@ func nombre_onglets() -> int:
 	return _onglets.get_tab_count()
 
 
-## Carte : titre, sous-titre, lignes [[libellé, valeur]], boutons [[texte, Callable, actif (facultatif)]] ;
+## Carte : titre, sous-titre, lignes [[libellé, valeur]], boutons [[texte, Callable, actif, premier (facultatifs)]], « premier » : choisi à l'ouverture ;
 ## `complement` (VBoxContainer de la carte) ajoute la suite une fois la carte remplie.
 func carte(dans: Container, p_titre: String, sous_titre: String = "", lignes: Array = [], boutons: Array = [], accent := Color(0, 0, 0, 0), complement := Callable()) -> PanelContainer:
 	var c := PanelContainer.new()
@@ -238,14 +238,14 @@ func _remplir_carte(v: VBoxContainer, p_titre: String, sous_titre: String, ligne
 	var h := HBoxContainer.new()
 	v.add_child(h)
 	var t := Label.new()
-	t.text = p_titre
+	t.text = Interface.accorder(p_titre)
 	t.add_theme_font_size_override("font_size", 19)
 	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	h.add_child(t)
 	if sous_titre != "":
 		var st := Label.new()
-		st.text = sous_titre
+		st.text = Interface.accorder(sous_titre)
 		st.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
 		st.add_theme_font_size_override("font_size", 15)
 		st.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -260,6 +260,8 @@ func _remplir_carte(v: VBoxContainer, p_titre: String, sous_titre: String, ligne
 		for b: Array in boutons:
 			var bt := _bouton(str(b[0]), b[1])
 			bt.disabled = b.size() > 2 and not bool(b[2])
+			if b.size() > 3 and bool(b[3]):
+				bt.set_meta("premier", true)
 			hb.add_child(bt)
 	if complement.is_valid():
 		complement.call(v)
@@ -349,7 +351,7 @@ func texte(dans: Container, bbcode: String) -> RichTextLabel:
 	r.bbcode_enabled = true
 	r.fit_content = true
 	r.scroll_active = false
-	r.text = bbcode
+	r.text = Interface.accorder(bbcode)
 	r.add_theme_font_size_override("normal_font_size", 16)
 	r.add_theme_font_size_override("bold_font_size", 17)
 	dans.add_child(r)
@@ -431,6 +433,21 @@ func _a_l_ouverture() -> void:
 	_lier_pied()
 	_batir_suite(BUDGET_OUVERTURE)
 	_focus_premier.call_deferred()
+	get_tree().process_frame.connect(_choix_a_l_ecran, CONNECT_ONE_SHOT)
+
+
+## La première sélection a eu lieu avant la mise en page : la liste a pu défiler n'importe où. On la remet sur le bouton choisi.
+func _choix_a_l_ecran() -> void:
+	await get_tree().process_frame
+	if not is_inside_tree():
+		return
+	var zone := (_onglets.get_current_tab_control() if _onglets.visible else _corps.get_parent()) as ScrollContainer
+	var f := get_viewport().gui_get_focus_owner()
+	if zone == null:
+		return
+	zone.scroll_vertical = 0
+	if f and zone.is_ancestor_of(f):
+		zone.ensure_control_visible(f)
 
 
 ## Les boutons du pied se suivent à gauche et à droite : sans cela, la croix peut partir vers un bouton caché plus bas dans la liste.
@@ -442,6 +459,10 @@ func _lier_pied() -> void:
 
 
 func _focus_premier() -> void:
+	for b in _boutons_montres():
+		if b.get_meta("premier", false) and not b.disabled:
+			b.grab_focus()
+			return
 	for b in _boutons_montres():
 		if b.get_meta("principal", false) and not b.disabled:
 			b.grab_focus()

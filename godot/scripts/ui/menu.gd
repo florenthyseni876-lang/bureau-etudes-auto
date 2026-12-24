@@ -142,13 +142,16 @@ func _construire_reglages() -> void:
 	taille.item_selected.connect(func(i: int) -> void: Reglages.modifier("taille_interface", i))
 	_ligne(v, "Taille de l'interface", taille)
 	var qual := OptionButton.new()
-	for q in Reglages.QUALITES:
-		qual.add_item(q)
+	var conseil := CarteGraphique.conseillee()
+	for q in Reglages.QUALITES.size():
+		qual.add_item(Reglages.QUALITES[q] + (" (conseillée)" if q == conseil else ""))
 	qual.selected = Reglages.qualite
-	qual.item_selected.connect(func(i: int) -> void: Reglages.modifier("qualite", i))
-	_ligne(v, "Qualité graphique", qual)
 	var note := Label.new()
-	note.text = "Basse : sans ombres ni occlusion, rendu à 75 %. Moyenne : ombres, FXAA. Haute : ombres fines, occlusion ambiante, MSAA ×2. Ultra (pour les PC puissants) : ombres très fines et lointaines, éclairage indirect (SSIL), reflets d'écran, brouillard volumétrique, MSAA ×4 et TAA."
+	note.text = Reglages.EFFETS_QUALITE[Reglages.qualite]
+	qual.item_selected.connect(func(i: int) -> void:
+		note.text = Reglages.EFFETS_QUALITE[i]
+		Reglages.modifier("qualite", i))
+	_ligne(v, "Qualité graphique", qual)
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	note.add_theme_font_size_override("font_size", 13)
 	note.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))

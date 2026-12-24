@@ -36,6 +36,8 @@ static func _remuneration(id: String) -> String:
 	var t := "Garage facturant %s de l'heure · votre part : %d %% de la main-d'œuvre, soit %s par heure facturée" % [_e(float(i.taux)), int(ReglesAtelier.rond(float(i.part) * 100.0)), _e(snappedf(float(i.partParHeure), 0.1))]
 	if float(i.sem) > 0.0:
 		t += " + %s par semaine (≈ %s par heure sur %d h)" % [_e(float(i.sem)), _e(snappedf(float(i.salaireParHeure), 0.1)), ReglesCarriere.HEURES_SEMAINE]
+	if is_equal_approx(snappedf(float(i.totalParHeure), 0.1), snappedf(float(i.partParHeure), 0.1)):
+		return t + ", ≈ %s par voiture type (1 h 30)." % _e(ReglesAtelier.rond(float(i.parVoiture)))
 	return t + " → ≈ %s par heure de travail, ≈ %s par voiture type (1 h 30)." % [_e(snappedf(float(i.totalParHeure), 0.1)), _e(ReglesAtelier.rond(float(i.parVoiture)))]
 
 
@@ -67,7 +69,7 @@ static func carriere(car: Carriere) -> Panneau:
 	if not t.is_empty():
 		p.carte(o, "Objectif : " + str(t.titre), str(t.aide), [], [], VERT)
 	for g: Dictionary in car.objectifs().slice(0, 4):
-		p.carte(o, str(g.titre), "\n".join((g.manque as Array).map(func(x: String) -> String: return "✗ " + x)) if not (g.manque as Array).is_empty() else "Conditions remplies.")
+		p.carte(o, str(g.titre), "\n".join((g.manque as Array).map(func(x: String) -> String: return "○ " + x)) if not (g.manque as Array).is_empty() else "Conditions remplies.")
 	var oc := p.onglet("Compétences")
 	for k: Array in ReglesCarriere.competences():
 		var l := car.niveau(str(k[0]))
@@ -201,8 +203,9 @@ static func _comptoir_coin(car: Carriere, p: Panneau, ct: Container, rouvrir: Ca
 			else "Vous toucherez %d %% de la main-d'œuvre sur chaque voiture rendue, et vous apprendrez l'entretien de base." % int(float(ReglesCarriere.emploi("apprenti").part) * 100.0)), [],
 			[["Reprendre mon poste de mécanicien" if retour else "Devenir apprenti", func() -> void:
 				car.embaucher("meca" if retour else "apprenti")
-				Interface.notifier("Bon retour au Garage du Coin." if retour else "Vous voilà apprenti au Garage du Coin. Un client ne devrait pas tarder.", "bien")
-				rouvrir.call()]], ORANGE)
+				p.fermer()          # au travail : la fenêtre rouverte proposait « Démissionner » à la même place
+				Interface.effacer_notifications()
+				Interface.notifier("Bon retour au Garage du Coin." if retour else "Vous voilà apprenti au Garage du Coin. Un client ne devrait pas tarder.", "bien"), true, true]], ORANGE)
 		return
 	var texte := "Vous travaillez ici : %s." % car.employeur().nom
 	var boutons := []

@@ -69,8 +69,7 @@ static func comptoir(a: Atelier, zone: String) -> Panneau:
 	var g: GarageAtelier = a.garages.get(zone, a.garages["garage1"])
 	var p := Panneau.creer("Comptoir · " + g.nom, "%s · réputation %s / 100 · %d voiture(s) rendue(s)" % [Partie.heure_texte(), String.num(a.reputation, 1).replace(".", ","), int(a.stats.rendues)])
 	var c := p.corps()
-	_cartes(a, p, c, zone)
-	var rien := true
+	var rien := true                 # les clients d'abord : ce qu'on vient faire au comptoir ne doit pas être sous l'écran
 	for o: Dictionary in a.ordres_de(zone):
 		var etat := str(o.get("etat", ""))
 		if etat == "accueil":
@@ -81,17 +80,18 @@ static func comptoir(a: Atelier, zone: String) -> Panneau:
 				lignes.append([l.nom, _e(l.prix)])
 			lignes.append(["Main-d'œuvre (%d min à %s/h)" % [int(d.mo), _e(o.taux)], _e(d.mainOeuvre)])
 			lignes.append(["Total du devis" if o.type == "travaux" else "Diagnostic (avant pièces)", _e(d.facture)])
-			lignes.append(["Promis dans", "%d min de travail" % int(maxf(0.0, float(o.promis) - a.t_ouvert()))])
+			var promis := int(maxf(0.0, float(o.promis) - a.t_ouvert()))
+			lignes.append(["À rendre dans", ("%d h %02d" % [promis / 60, promis % 60] if promis >= 60 else "%d min" % promis) + " d'ouverture"])
 			var sous := _ligne_voiture(o) + ("\nIl veut récupérer ses anciennes pièces." if o.get("rend", false) else "")
 			p.carte(c, "%s · %s" % [a.nom_voiture(o), a.demande(o)], sous, lignes, [["Accepter le travail", func() -> void:
 				a.accepter(o)
-				p.fermer()]], ORANGE)
+				p.fermer(), true, true]], ORANGE)
 		elif etat == "travail":
 			rien = false
 			var raison := a.pret_a_rendre(o)
 			var reste := a.manque(o)
 			p.carte(c, "%s%s · %s (%s)" % [a.nom_voiture(o), a.etiquette(o), o.nom if o.type == "travaux" else "diagnostic", _progres(a, o)], _ligne_voiture(o) + ("\n" + reste if reste != "" else ""),
-				[], [["Rendre la voiture", func() -> void: _rafraichir(p, func() -> void: rendre(a, o)), raison == ""]], VERT if raison == "" else Color(0, 0, 0, 0))
+				[], [["Rendre la voiture", func() -> void: _rafraichir(p, func() -> void: rendre(a, o)), raison == "", reste == ""]], VERT if raison == "" else Color(0, 0, 0, 0))
 		elif etat == "arrivee":
 			rien = false
 			p.carte(c, "%s arrive" % o.client, "%s · %s" % [a.nom_voiture(o), a.demande(o)])
@@ -99,6 +99,7 @@ static func comptoir(a: Atelier, zone: String) -> Panneau:
 		rien = false
 		var reste := maxf(0.0, ReglesAtelier.PATIENCE - (a.t_ouvert() - float(w.ot)))
 		p.carte(c, "%s attend à l'accueil" % w.client, "Patience : encore %d h %02d · un pont doit se libérer" % [int(reste) / 60, int(reste) % 60])
+	_cartes(a, p, c, zone)
 	if rien:
 		p.texte(c, "Aucun client pour le moment. Les voitures arrivent de 8 h à 19 h." if a.ouvert() else "Le garage est fermé : les clients arrivent de 8 h à 19 h.")
 	p.bouton_pied("Carnet d'atelier", func() -> void: _rafraichir(p, func() -> void: carnet(a)))
@@ -279,10 +280,17 @@ static func rendre(a: Atelier, o: Dictionary) -> Panneau:
 	return p
 
 
+static func _poste(em: Dictionary) -> String:
+	var nom := str(em.get("nom", ""))
+	var lieu := str(em.get("lieu", ""))
+	return nom if lieu == "" or nom.contains(lieu) else nom + " · " + lieu
+
+
 static func voiture_rendue(a: Atelier, r: Dictionary) -> Panneau:
 	if r.is_empty():
 		return null
-	var humeur := "est ravi(e) !" if int(r.note) >= 4 else ("repart satisfait(e)." if int(r.note) == 3 else "n'est pas content(e).")
+	var fem := "" if str(r.client).begins_with("M. ") else "e"
+	var humeur := "est ravi%s !" % fem if int(r.note) >= 4 else ("repart satisfait%s." % fem if int(r.note) == 3 else "n'est pas content%s." % fem)
 	var p := Panneau.creer("Voiture rendue", "%s %s %s" % [_etoiles(int(r.note)), r.client, humeur], 640.0, 560.0)
 	var c := p.corps()
 	var lignes := []
@@ -307,7 +315,7 @@ static func voiture_rendue(a: Atelier, r: Dictionary) -> Panneau:
 			xp.append("%s +%d" % [ReglesAtelier.nom_competence(k), int(r.competences[k])])
 	if not xp.is_empty():
 		paie.append(["Expérience", ", ".join(xp)])
-	p.carte(c, "Votre paie", str(a.employeur().get("nom", "")) + " · " + str(a.employeur().get("lieu", "")), paie, [], VERT)
+	p.carte(c, "Votre paie", _poste(a.employeur()), paie, [], VERT)
 	if not (r.remarques as Array).is_empty():
 		p.texte(c, "[color=#f0a050]Remarques du client : %s[/color]" % ", ".join(r.remarques))
 	p.bouton_pied("Continuer", p.fermer, true)
@@ -341,7 +349,7 @@ static func etagere(a: Atelier, zone: String) -> Panneau:
 			[["Prendre les pièces des ordres en cours", func() -> void:
 				var n := a.prendre_besoins(zone)
 				Interface.notifier("%d pièce(s) prise(s) à l'étagère." % n, "bien")
-				_rafraichir(p, rouvrir)]], ORANGE)
+				_rafraichir(p, rouvrir), true, true]], ORANGE)
 	if not manque.is_empty():
 		p.texte(o_pieces, "[color=#f0a050]À commander (ordinateur du bureau) : %s.[/color]" % _noms_comptes(manque))
 	if prendre.is_empty() and manque.is_empty():

@@ -5,3 +5,4 @@ exports/
 tests/resultats.txt
 captures/performances.txt
 tests/arret_bloque_*.txt
+captures/quart/

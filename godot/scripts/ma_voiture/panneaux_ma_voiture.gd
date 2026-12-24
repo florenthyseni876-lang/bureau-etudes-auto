@@ -124,8 +124,8 @@ static func travaux(ma: MaVoiture, message: String = "") -> Panneau:
 
 ## Carte « Tout faire refaire » d'un garage : le prix détaillé avant d'accepter.
 static func carte_garage(ma: MaVoiture, p: Panneau, dans: Container, zone: String) -> void:
-	if not ma.a_portee(zone):
-		return
+	if not ma.a_portee(zone) or (ma.jeu.has_meta("carriere") and (ma.jeu.get_meta("carriere") as Carriere).c.emp == "aucun" and Partie.argent < 300.0):
+		return                       # premier jour, sans emploi : on vient se faire embaucher, pas dépenser 900 €
 	var q := ma.devis_garage(zone)
 	var nom := str(Monde.zone(zone).get("nom", "Garage"))
 	if (q.lignes as Array).is_empty():

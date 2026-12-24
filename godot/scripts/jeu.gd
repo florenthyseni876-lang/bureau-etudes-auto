@@ -78,11 +78,14 @@ func _ready() -> void:
 	add_child(menu)
 	monter(voiture)
 	Reglages.change.connect(appliquer_qualite)
+	get_window().size_changed.connect(appliquer_qualite)
 	appliquer_qualite()
 	Sauvegarde.enregistrer_section("joueur", _sauver, _charger)
 	_brancher_modules()
 	if reprendre_sauvegarde and Sauvegarde.existe():
 		Sauvegarde.charger.call_deferred()
+	elif reprendre_sauvegarde:                # partie neuve : dans la rue du Garage du Coin, qu'on voit devant soi
+		voiture.placer(Vector3(-16.0, 0.0, -Ville.VOIE), -PI * 0.5)
 	if reprendre_sauvegarde and not MenuPrincipal.passer and not "--sans-menu" in OS.get_cmdline_user_args():
 		MenuPrincipal.ouvrir.call_deferred(self)
 	MenuPrincipal.passer = false
@@ -266,7 +269,9 @@ func appliquer_qualite() -> void:
 	vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if q == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 	# Ultra : antialiasing temporel en plus du MSAA ×4 (Forward+ seulement)
 	vp.use_taa = q >= 3 and RenderingServer.get_current_rendering_method() == "forward_plus"
-	vp.scaling_3d_scale = 0.75 if q == 0 else 1.0
+	vp.scaling_3d_scale = CarteGraphique.echelle(q, float(get_window().size.y))
+	if RenderingServer.get_current_rendering_method() == "forward_plus":      # agrandissement net (FSR 1) plutôt que flou
+		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if vp.scaling_3d_scale < 1.0 else Viewport.SCALING_3D_MODE_BILINEAR
 	vp.mesh_lod_threshold = 4.0 if q == 0 else 1.0
 
 
@@ -335,22 +340,24 @@ func _mettre_a_jour_hud() -> void:
 		var v := voiture_proche()
 		if v:
 			texte = "[b][color=#fbb83f]%s[/color][/b] Monter dans la voiture (%s)" % [Reglages.nom_touche("voiture"), v.nom_affiche]
+	elif mode == "pieton" and interactions.cible and interactions.cible.nom.ends_with(":habitacle"):
+		texte += "\n[b][color=#fbb83f]%s[/color][/b] Prendre le volant" % Reglages.nom_touche("voiture")
 	if mode == "volant" and texte == "":
 		texte = _guide_pont()
 	hud.regler_action(texte, _action_hud.progression)
 	if Reglages.manette_active:
-		hud.regler_aide(("Stick G : diriger · RT / LT : accélérer, freiner · %s : frein à main · %s : vue · %s : descendre · %s : klaxon · %s : carnet · Start : menu" if mode == "volant"
-			else "Stick G : marcher · stick D : regarder · %s : courir · %s : se baisser · %s : agir · %s : monter · %s : carrière · %s : carnet · Start : menu") % (
-			["frein_main", "vue", "voiture", "klaxon", "carnet"] if mode == "volant" else ["courir", "accroupir", "interagir", "voiture", "carriere", "carnet"]).map(Reglages.nom_bouton))
+		hud.regler_aide(("Stick G : diriger · RT / LT : accélérer, freiner · %s : frein à main · %s : vue · %s : descendre · %s : klaxon · %s : carte · %s : carnet · Start : menu" if mode == "volant"
+			else "Stick G : marcher · stick D : regarder · %s : courir · %s : se baisser · %s : agir · %s : monter · %s : carrière · %s : carte · %s : carnet · Start : menu") % (
+			["frein_main", "vue", "voiture", "klaxon", "carte", "carnet"] if mode == "volant" else ["courir", "accroupir", "interagir", "voiture", "carriere", "carte", "carnet"]).map(Reglages.nom_bouton))
 	elif mode == "volant":
 		var rapports := ""
 		if Reglages.boite_manuelle:
 			rapports = "%s / %s : rapports · " % [Reglages.nom_touche("rapport_plus"), Reglages.nom_touche("rapport_moins")]
-		hud.regler_aide("%s %s %s %s : conduire · %s%s : frein à main · %s : vue · %s : descendre · %s : klaxon · %s : carnet · Échap : menu" % [
+		hud.regler_aide("%s %s %s %s : conduire · %s%s : frein à main · %s : vue · %s : descendre · %s : klaxon · %s : carte · %s : carnet · Échap : menu" % [
 			Reglages.nom_touche("avancer"), Reglages.nom_touche("gauche"), Reglages.nom_touche("reculer"), Reglages.nom_touche("droite"),
 			rapports, Reglages.nom_touche("frein_main"), Reglages.nom_touche("vue"), Reglages.nom_touche("voiture"), Reglages.nom_touche("klaxon"),
-			Reglages.nom_touche("carnet")])
+			Reglages.nom_touche("carte"), Reglages.nom_touche("carnet")])
 	else:
-		hud.regler_aide("%s %s %s %s : marcher · %s : courir · %s : se baisser · souris : regarder · %s : agir · %s : monter · %s : carnet · Échap : menu" % [
+		hud.regler_aide("%s %s %s %s : marcher · %s : courir · %s : se baisser · souris : regarder · %s : agir · %s : monter · %s : carte · %s : carnet · Échap : menu" % [
 			Reglages.nom_touche("avancer"), Reglages.nom_touche("gauche"), Reglages.nom_touche("reculer"), Reglages.nom_touche("droite"),
-			Reglages.nom_touche("courir"), Reglages.nom_touche("accroupir"), Reglages.nom_touche("interagir"), Reglages.nom_touche("voiture"), Reglages.nom_touche("carnet")])
+			Reglages.nom_touche("courir"), Reglages.nom_touche("accroupir"), Reglages.nom_touche("interagir"), Reglages.nom_touche("voiture"), Reglages.nom_touche("carte"), Reglages.nom_touche("carnet")])
