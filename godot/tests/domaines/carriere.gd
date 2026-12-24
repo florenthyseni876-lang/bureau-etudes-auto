@@ -24,6 +24,9 @@ func tests() -> Array:
 		["Premier client : l'objectif suit l'avancement, de l'attente au rendu", _test_premier_client],
 		["Entretien d'embauche chez Ventoux (QCM), clients du nouveau garage", _test_ventoux],
 		["Reprise du Garage du Coin, compte du garage, cumul avec un emploi ailleurs", _test_patron],
+		["Premiers pas du patron : annonce, CV, entretien, pièces de l'équipe, compte à découvert ; revente confirmée", _test_premiers_pas_patron],
+		["Patron, travail automatique : la pièce manquante est vraiment commandée et payée par le compte ; sans argent, le refus le dit", _test_auto_patron],
+		["Essai et achat : la voiture à rejoindre est au repère, le temps restant et le crédit sont dits", _test_voiture_a_rejoindre],
 		["Buts : celui qui est prêt passe devant et dit quoi faire ; démission et revente confirmées ; message devant la fenêtre", _test_buts],
 		["Centre de formation : CAP par examen, stage ; sauvegarde de la carrière", _test_ecole],
 		["Réglages du patron : prix, affluence, exigence, travaux acceptés, réputation = web", _test_reglages_patron],
@@ -333,7 +336,8 @@ func _test_patron() -> Array:
 	car.embaucher("ventoux")
 	var cumul := car.possede("garage1") and car.garages_possedes() == ["garage1"] and car.societe_active() == ""
 	PanneauxAtelier.comptoir(a, "garage1")
-	var retour: bool = _panneau().appuyer("Travailler dans mon garage") and car.c.emp == "patron"
+	var retour: bool = _panneau().appuyer("Travailler dans mon garage") and car.c.emp == "ventoux"      # on dit d'abord ce que l'on quitte
+	retour = _panneau().appuyer("Travailler dans mon garage") and retour and car.c.emp == "patron"
 	Interface.fermer_tout()
 	var argent1 := Partie.argent
 	var reste := float(s.compte)
@@ -342,6 +346,130 @@ func _test_patron() -> Array:
 	var ok: bool = patron and encaisse and loyer and cumul and retour and revendu
 	return [ok, "reprise : %s (compte 500 €, il vous reste %s) ; plaquettes rendues : %s encaissés par le compte (%s) ; loyer 120 € payé par le compte : %s ; chez Ventoux et propriétaire : %s ; retour au garage : %s ; revente : +%s (compte + 780 €), redevenu mécanicien : %s" % [
 		patron, Partie.euros(200.0), Partie.euros(float(job.get("pay", 0))), encaisse, loyer, cumul, retour, Partie.euros(reste + 780.0), revendu]]
+
+
+## L'objectif du patron suit le recrutement, jusqu'à la commande du soir ; revendre le fonds se confirme.
+func _test_premiers_pas_patron() -> Array:
+	var car := _car()
+	car.employes.lire({})
+	car.c.equipe = car.employes.etat
+	car = _devenir_patron()
+	var eq := car.employes
+	var z := "garage1"
+	var s := car.societe(z)
+	s.compte = 500.0
+	s.ex.debut = Partie.jour
+	jeu.atelier.stats.rendues = 20
+	car.c.stats.merge({"jobs": 20, "vid": 3, "paid": 10}, true)
+	var t := func() -> String: return str(car.objectif_courant().get("titre", ""))
+	var vus := [t.call()]
+	eq.publier(z, "mecanicien", 2100.0)
+	vus.append(t.call())
+	eq.arrivees(z, 2)
+	vus.append(t.call())
+	var cv: Dictionary = eq.G(z).cv[0]
+	var r: Dictionary = eq.convoquer(z, str(cv.id), jeu.atelier.t_abs() + 60.0).rdv
+	vus.append(t.call())
+	r.etat = "arrive"
+	vus.append(t.call())
+	eq.embaucher(z, str(cv.id), 2100.0)
+	var seul: String = t.call()                         # il y travaille : il commande lui-même
+	car.embaucher("ventoux")
+	vus.append(t.call())
+	car.patron.suivre_courantes(z, 1, 3)
+	var apres: String = t.call()
+	s.compte = -50.0
+	vus.append(t.call())
+	s.compte = 500.0
+	var attendus := ["Recrutez", "Attendez les premiers CV", "Convoquez", "Entretien avec", str(cv.nom), "Faites livrer", "Renflouez"]
+	var suite := vus.size() == attendus.size()
+	for i in mini(vus.size(), attendus.size()):
+		suite = suite and str(vus[i]).begins_with(attendus[i])
+	var lignes := str(PremiersPasPatron.en_ce_moment(car, z))
+	var dit := "Ventoux" in lignes and str(cv.nom) in lignes and "19 h" in lignes
+	PanneauxAtelier.comptoir(jeu.atelier, z)
+	for b: Button in _panneau().boutons():
+		if b.text.begins_with("Revendre le fonds"):
+			b.pressed.emit()
+			break
+	var demande: bool = car.c.coin and _panneau().titre.begins_with("Revendre")
+	_panneau().appuyer("Annuler")
+	var garde: bool = car.c.coin
+	Interface.fermer_tout()
+	return [suite and not seul.begins_with("Faites livrer") and not apres.begins_with("Faites livrer") and dit and demande and garde,
+		"étapes : %s ; patron au garage : « %s » ; ensuite : « %s » ; qui fait quoi : %s ; revente confirmée : %s, gardée : %s" % [vus, seul, apres, dit, demande, garde]]
+
+
+func _test_auto_patron() -> Array:
+	var car := _devenir_patron()
+	var a := jeu.atelier
+	var z := "garage1"
+	var s := car.societe(z)
+	for k: String in ReglesAtelier.competences():
+		a.xp[k] = 900.0
+	a.stock.cmd.clear()
+	var essai := func(compte: float) -> Array:
+		s.compte = compte
+		var o := a.faire_venir_client(true, {"travaux": ["alternateur", "demarreur"], "mdl": "clio4", "rend": false})
+		for id: String in ["alternateur", "demarreur"]:
+			(a.stock.lieux.get(z, {}) as Dictionary).erase(id)
+		var r := a.travail_auto(o, false)
+		var l := [r, a.stock.en_commande(z, "alternateur"), float(s.compte), o]
+		return l
+	var pauvre: Array = essai.call(5.0)
+	a._fin_client(pauvre[3])
+	var riche: Array = essai.call(2000.0)
+	var o: Dictionary = riche[3]
+	a.stock.livrer(float(o.attendLivraison) + 1.0)
+	Partie.jour += 1
+	var fini: String = a.travail_auto(o, false)
+	var ok: bool = "impossible" in str(pauvre[0]) and int(pauvre[1]) == 0 and _egal(float(pauvre[2]), 5.0) \
+		and "Commandées" in str(riche[0]) and int(riche[1]) == 1 and a.stock.cmd.is_empty() and float(riche[2]) < 2000.0 and fini == "" and o.done.has("alternateur")
+	# commande du soir : elle part même si l'horloge saute 19 h (long travail, nuit), et une seule fois
+	a.stock.cmd.clear()
+	while a.stock.qte(z, "huile") > 0:
+		a.stock.prendre(z, "huile")
+	s.compte = 2000.0
+	car.patron.G(z).auto = {"on": true, "ids": {"huile": [1, 3]}, "budget": 400}
+	Partie.minute = 1100.0
+	car.patron.surveiller_heure()
+	var avant: int = a.stock.en_commande(z, "huile")
+	Partie.jour += 1
+	Partie.minute = 1.0
+	car.patron.nouveau_jour(Partie.jour)
+	car.patron.nouveau_jour(Partie.jour)
+	var soir: bool = avant == 0 and a.stock.en_commande(z, "huile") == 3 and int(a.stock.commandes(z)[0].due) == Partie.jour * 1440 + 540
+	ok = ok and soir
+	return [ok, "commande du soir gardée malgré le saut d'horloge : " + str(soir) + " ; 5 € au compte : « %s » ; 2 000 € : « %s », compte %s ; après la livraison : %s" % [pauvre[0], riche[0], Partie.euros(float(riche[2])), "réparée" if fini == "" else fini]]
+
+
+func _test_voiture_a_rejoindre() -> Array:
+	var car := _car()
+	var z := "concess_rd"
+	Partie.jour = 4
+	Partie.argent = 2000.0
+	await _a_pied_test()
+	var o: Dictionary = Concessions.stock(z, Partie.jour, car.c.deal.sold)[0]
+	car.essayer(o)
+	await get_tree().create_timer(0.7).timeout
+	var g := car.objectif_courant()
+	var carte := Carte.instance
+	var essai: bool = str(g.titre).begins_with("Essai : encore ") and carte.repere_position().distance_to(Vector2(jeu.voiture.global_position.x, jeu.voiture.global_position.z)) < 1.0
+	car.rendre_essai()
+	# trop cher : l'écran dit combien il manque, et le bouton est grisé
+	PanneauxConcession.confirmer(car, z, {"id": "essai", "conc": z, "kind": "neuf", "model": o.model, "prix": 40000.0, "color": 0}, "credit", 0)
+	await _images(3)
+	var manque: bool = _panneau().find_children("*", "Label", true, false).any(func(l: Label) -> bool: return l.text.begins_with("Il vous manque"))
+	Interface.fermer_tout()
+	Partie.argent = 60000.0
+	car.acheter(o, "cash")
+	var a_pied := str(car.objectif_courant().titre)
+	jeu.monter(jeu.voiture)
+	await get_tree().create_timer(0.7).timeout
+	var au_volant := str(car.objectif_courant().get("titre", ""))
+	jeu.descendre()
+	return [essai and manque and a_pied.begins_with("Prenez le volant") and not au_volant.begins_with("Prenez le volant"),
+		"« %s », essai au repère : %s ; crédit refusé expliqué : %s ; achetée : « %s », au volant : « %s »" % [g.titre, essai, manque, a_pied, au_volant]]
 
 
 ## CAP : inscription (600 €), 2 jours, examen ouvert ; raté → demain ; réussi → diplôme et +2 de réputation. Stage de

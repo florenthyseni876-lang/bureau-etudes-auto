@@ -74,6 +74,14 @@ func nom_repere() -> String:
 	return "Repère"
 
 
+## Le joueur est déjà dans le lieu du repère : plus de chemin à montrer.
+func _sur_place(p: Vector2) -> bool:
+	if not (cible is String) or cible == "":
+		return false
+	var z := Monde.zone(cible)
+	return not z.is_empty() and absf(p.x - float(z.x)) < float(z.w) * 0.5 and absf(p.y - float(z.z)) < float(z.d) * 0.5
+
+
 ## Position et cap du joueur (au volant : la voiture ; à pied : le piéton).
 func position_joueur() -> Vector2:
 	var p: Vector3 = jeu.voiture_conduite.global_position if jeu.mode == "volant" and jeu.voiture_conduite else jeu.pieton.global_position
@@ -206,6 +214,12 @@ func _process(delta: float) -> void:
 	var cle := "%d,%d>%d,%d" % [roundi(p.x / 15.0), roundi(p.y / 15.0), roundi(r.x if r.x != INF else 0.0), roundi(r.y if r.x != INF else 0.0)]
 	if r.x == INF:
 		_itineraire = PackedVector2Array()
+	elif _sur_place(p):
+		_itineraire = PackedVector2Array()
+		_cle_itineraire = ""
+	elif jeu.mode == "pieton" and cible is Vector3 and p.distance_to(r) < 60.0:   # une voiture toute proche : à pied, droit dessus
+		_itineraire = PackedVector2Array()
+		_cle_itineraire = ""
 	elif cle != _cle_itineraire or _minuterie <= 0.0:
 		_cle_itineraire = cle
 		_minuterie = 4.0
@@ -235,8 +249,9 @@ func _process(delta: float) -> void:
 		var dir := vers - p
 		fleche_guide.set_meta("angle", -wrapf(atan2(dir.x, dir.y) - cap, -PI, PI))   # 0 : tout droit (flèche vers le haut)
 		fleche_guide.queue_redraw()
+		fleche_guide.visible = not _sur_place(p)
 		var d := Itineraire.longueur(_itineraire) if _itineraire.size() > 1 else p.distance_to(r)
-		lbl_guide.text = "%s · %s" % [nom_repere(), ("%d m" % (roundi(d / 5.0) * 5)) if d < 1000.0 else ("%s km" % String.num(d / 1000.0, 1).replace(".", ","))]
+		lbl_guide.text = "%s · vous y êtes" % nom_repere() if _sur_place(p) else "%s · %s" % [nom_repere(), ("%d m" % (roundi(d / 5.0) * 5)) if d < 1000.0 else ("%s km" % String.num(d / 1000.0, 1).replace(".", ","))]
 	# faisceau 3D au repère (caché tout près)
 	if faisceau.is_inside_tree():
 		faisceau.visible = r.x != INF and p.distance_to(r) > 12.0
@@ -326,13 +341,19 @@ func guider_vers(id: String) -> void:
 
 ## Liste des concessions (js/45k §6) : le choix pose le repère.
 func choisir_concession() -> Panneau:
-	var p := Panneau.creer("Concessions", "Choisissez : l’itinéraire jaune vous y mène.", 640.0)
-	for c: Dictionary in Vitrines.liste():
-		p.carte(p.corps(), c.nom, "", [], [["Y aller", func() -> void:
+	var p := Panneau.creer("Concessions", "De la plus proche à la plus lointaine · vous avez %s. L’itinéraire jaune vous y mène." % Partie.euros(Partie.argent), 640.0)
+	var ici := position_joueur()
+	var l := Vitrines.liste()
+	l.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return ici.distance_to(Monde.zone(a.id).porte) < ici.distance_to(Monde.zone(b.id).porte))
+	for c: Dictionary in l:
+		var d := ici.distance_to(Monde.zone(c.id).porte)
+		var loin: String = ("%d m" % (roundi(d / 10.0) * 10)) if d < 1000.0 else ("%s km" % String.num(d / 1000.0, 1).replace(".", ","))
+		p.carte(p.corps(), c.nom, "%s à vol d’oiseau · %s" % [loin, Vitrines.prix_mini(c.id, jeu.get_meta("carriere") as Carriere)], [], [["Y aller", func() -> void:
 			p.fermer()
 			guider_vers(c.id)]])
-	p.bouton_pied("Fermer", p.fermer, true)
+	p.bouton_pied("Fermer", p.fermer)
 	Interface.ouvrir(p)
+	p.focus_contenu.call_deferred()
 	return p
 
 

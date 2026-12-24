@@ -8,6 +8,7 @@ extends Node3D
 ## si le pont ou le capot doit bouger, sa commande. Quand il faut rouler, l'anneau est sur la voiture, puis sur le pont ou la cour (`repere`).
 
 const PREMIERS := 4
+const PANNES := 2                  ## premières pannes à chercher : l'aide revient, même après les premiers travaux
 const AU_GARAGE := 45.0            ## m : plus loin du comptoir, l'aide se tait
 
 var jeu: Jeu
@@ -52,9 +53,9 @@ func active() -> bool:
 	return int(jeu.atelier.stats.rendues) < PREMIERS or _premiere_panne()
 
 
-## La première panne à diagnostiquer est un travail nouveau : l'aide des débuts revient le temps de celle-là.
+## Les premières pannes à diagnostiquer sont un travail nouveau : l'aide des débuts revient le temps de celles-là.
 func _premiere_panne() -> bool:
-	return int(jeu.atelier.stats.get("pannes", 0)) == 0 and jeu.atelier.ordres.any(func(o: Dictionary) -> bool:
+	return int(jeu.atelier.stats.get("pannes", 0)) < PANNES and jeu.atelier.ordres.any(func(o: Dictionary) -> bool:
 		return o.get("symp") is Dictionary and o.get("etat", "") == "travail" and not o.has("noir") and not o.has("staff") and _a_moi(o))
 
 
@@ -80,7 +81,7 @@ func texte_fiche() -> String:
 		return ""
 	var a := jeu.atelier      # plusieurs voitures en travail : on dit laquelle
 	var laquelle := ""
-	if suivie != "" and a.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") == "travail" and _a_moi(o)).size() > 1:
+	if suivie != "" and a.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") == "travail" and _a_moi(o) and not a.depot_loin(o)).size() > 1:
 		laquelle = a.nom_voiture(a.ordre_par_id(suivie)) + " · "
 	return "[color=#7fe08a]➜ Étape suivante :[/color] %s%s" % [laquelle, phrase]
 
@@ -320,12 +321,21 @@ func _suivi() -> Dictionary:
 	if not forcee.is_empty():
 		return forcee
 	var o := a.ordre_par_id(suivie) if suivie != "" else {}
-	if o.is_empty() or not o.get("etat", "") in ["travail", "accueil", "arrivee"] or not _a_moi(o) or (o.etat != "travail" and a.ordres.any(func(x: Dictionary) -> bool: return x.get("etat", "") == "travail" and x.zone == o.zone and _a_moi(x))):
+	if o.is_empty() or not o.get("etat", "") in ["travail", "accueil", "arrivee"] or not _a_moi(o) or a.depot_loin(o) or _autre_garage(o) or (o.etat != "travail" and a.ordres.any(func(x: Dictionary) -> bool: return x.get("etat", "") == "travail" and x.zone == o.zone and _a_moi(x))):
 		o = PremierClient.premiere(a)
-	if o.is_empty() or a.a_ami(o):
+	if o.is_empty() or a.a_ami(o) or a.depot_loin(o):
 		return {}
 	var g := a.garage_de(o)
 	return o if g and g.comptoir and g.comptoir.global_position.distance_to(jeu.pieton.global_position) < AU_GARAGE else {}
+
+
+## Patron employé ailleurs, arrivé à l'autre garage : une voiture l'y attend en travail, on suit celle-là.
+func _autre_garage(o: Dictionary) -> bool:
+	var a := jeu.atelier
+	if not a.ordres.any(func(x: Dictionary) -> bool: return x.has("depot") and x.etat == "travail"):
+		return false
+	var ici := a.garage_ici()
+	return ici != "" and str(o.zone) != ici and a.ordres.any(func(x: Dictionary) -> bool: return x.get("etat", "") == "travail" and str(x.zone) == ici and _a_moi(x))
 
 
 ## Tout ce qui n'est pas la réparation elle-même. Vrai si c'est ce qu'il faut faire maintenant.

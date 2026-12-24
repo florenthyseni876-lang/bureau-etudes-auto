@@ -132,7 +132,7 @@ static func _reglages(p: Panneau, z: Container, a: Atelier) -> void:
 	choix.call("Gestes détaillés", "Oui : on dévisse, on dépose et on pose chaque pièce sur la voiture. Non : tout se fait par les boutons des panneaux.",
 		Reglages.gestes_detailles, func(v: bool) -> void: Reglages.modifier("gestes_detailles", v))
 	p.carte(z, "Montrer l'étape suivante : %s" % Reglages.ETAPES_SUIVANTES[Reglages.etape_suivante].to_lower(),
-		"Un anneau vert sur la voiture montre quoi faire maintenant. « Premiers travaux » : jusqu'à la %de voiture rendue." % EtapeSuivante.PREMIERS, [], [["Changer", func() -> void:
+		"Un anneau vert sur la voiture montre quoi faire maintenant. « Premiers travaux » : jusqu'à la %de voiture rendue, puis pour vos %d premières pannes à chercher." % [EtapeSuivante.PREMIERS, EtapeSuivante.PANNES], [], [["Changer", func() -> void:
 			Reglages.modifier("etape_suivante", (Reglages.etape_suivante + 1) % Reglages.ETAPES_SUIVANTES.size())
 			p.fermer()
 			ouvrir(a).montrer_onglet("Réglages")]], PanneauxAtelier.VERT if Reglages.etape_suivante < 2 else Color(0, 0, 0, 0))
