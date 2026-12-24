@@ -208,10 +208,9 @@ func _test_apprenti() -> Array:
 	Interface.fermer_tout()
 	a.prochain["garage1"] = 0.0
 	Partie.temps_fige = false
-	var t := 0
-	while a.ordres.is_empty() and t < 300:
+	var t0 := Time.get_ticks_msec()               # il arrive dès que sa voiture est calculée
+	while a.ordres.is_empty() and Time.get_ticks_msec() - t0 < 60000:
 		await _images(1)
-		t += 1
 	Partie.temps_fige = true
 	var arrive := not a.ordres.is_empty()
 	var niveau_ok := arrive and (a.ordres[0].ordre as Array).all(func(id: String) -> bool: return int(Catalogues.piece(id).niv) <= 2)
