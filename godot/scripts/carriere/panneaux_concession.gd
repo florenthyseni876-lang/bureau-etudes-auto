@@ -70,6 +70,17 @@ static func ouvrir(car: Carriere, cid: String, onglet := -1) -> Panneau:
 	return p
 
 
+static func _par_jour(x: float) -> Array:
+	var l := ReglesCarriere.pret(x, Concessions.CREDIT_JOURS)
+	return ["À rembourser", "%s par jour pendant %d jours de jeu" % [_e(float(l.per)), int(l.n)]]
+
+
+## Le bouton grisé dit pourquoi.
+static func _il_manque(lignes: Array, somme: float) -> void:
+	if Partie.argent < somme:
+		lignes.append(["Il vous manque", _e(somme - Partie.argent)])
+
+
 ## Avant de valider : ce que l'on paie, et l'ancienne voiture que l'on cède.
 static func confirmer(car: Carriere, cid: String, o: Dictionary, mode: String, onglet: int) -> Panneau:
 	var vj := car.voiture_joueur()
@@ -84,6 +95,8 @@ static func confirmer(car: Carriere, cid: String, o: Dictionary, mode: String, o
 	if mode == "credit":
 		lignes.append(["Apport (20 %)", _e(apport)])
 		lignes.append(["Emprunté à la banque", _e(net - apport)])
+		lignes.append(_par_jour(net - apport))
+	_il_manque(lignes, apport if mode == "credit" else net)
 	var valider := func(garder: bool) -> void:
 		var r := car.acheter(o, mode, garder)
 		Interface.notifier(("Belle voiture ! Elle vous attend sur la place de livraison, devant la concession." if r.livraison else "Belle voiture ! Félicitations.") + (" L'ancienne est dans votre garage." if garder else "") if r.ok else str(r.raison), "bien" if r.ok else "alerte")
@@ -103,6 +116,8 @@ static func confirmer(car: Carriere, cid: String, o: Dictionary, mode: String, o
 	if mode == "credit":
 		l2.append(["Apport (20 %)", _e(ap2)])
 		l2.append(["Emprunté à la banque", _e(plein - ap2)])
+		l2.append(_par_jour(plein - ap2))
+	_il_manque(l2, ap2 if mode == "credit" else plein)
 	p.carte(corps, "Ou garder votre voiture", "%s va dans votre garage privé (%d place%s libre%s)." % [vj.nom, place, "s" if place > 1 else "", "s" if place > 1 else ""] if place > 0
 		else "Il faut un logement à vous avec une place de garage libre (%s : mes biens)." % Reglages.nom_touche("biens"), l2,
 		[["Acheter et garder l'ancienne", func() -> void: valider.call(true), place > 0 and Partie.argent >= (ap2 if mode == "credit" else plein)]], VERT if place > 0 else Color(0, 0, 0, 0))

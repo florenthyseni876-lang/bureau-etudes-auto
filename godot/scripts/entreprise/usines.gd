@@ -304,9 +304,7 @@ func _ligne(m: Meubles, g: bool) -> void:
 func _caisse(parent: Node3D, modele: String, couleur: int) -> Carrosserie:
 	var c := Carrosserie.new()
 	parent.add_child(c)
-	c.construire_modele(modele, Color.hex((couleur << 8) | 0xff))
-	for ph in c.phares:
-		ph.visible = false
+	VoitureDifferee.habiller(c, modele, Color.hex((couleur << 8) | 0xff))
 	c.visible = false
 	return c
 

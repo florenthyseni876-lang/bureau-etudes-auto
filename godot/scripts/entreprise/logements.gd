@@ -414,9 +414,7 @@ func _voiture(v: Dictionary, p: Vector3, cap: float) -> Carrosserie:
 	_dyn.add_child(c)
 	c.position = p
 	c.rotation.y = cap
-	c.construire_modele(str(v.model), Color.hex((int(v.get("color", 0xd8d8d4)) << 8) | 0xff))
-	for ph in c.phares:
-		ph.visible = false
+	VoitureDifferee.habiller(c, str(v.model), Color.hex((int(v.get("color", 0xd8d8d4)) << 8) | 0xff))
 	return c
 
 

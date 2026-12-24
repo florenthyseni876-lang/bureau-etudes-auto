@@ -226,13 +226,15 @@ func _test_passage_montagne() -> Array:
 
 func _passage(pts: PackedVector2Array, garage: String) -> Array:
 	var r: Array = []
+	var rates := ""
 	for essai in 3:
 		if essai > 0:
 			await _nouveau_jeu()
 		r = await _mesurer_passage(pts, garage)
 		if r[0]:
-			r[1] = "essai %d : %s" % [essai + 1, r[1]]
+			r[1] = "essai %d : %s%s" % [essai + 1, r[1], rates]
 			break
+		rates += " ; essai %d raté : %s" % [essai + 1, r[1]]
 	return r
 
 

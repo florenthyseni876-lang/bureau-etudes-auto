@@ -166,9 +166,6 @@ static func fusionner(racine: Node3D, garder: Array = []) -> int:
 	return a_supprimer.size()
 
 
-const NETTOYAGE := 60            ## maillages d'origine retirés entre deux pauses
-
-
 ## Même fusion, étalée sur plusieurs images (constructions des régions).
 static func fusionner_par_tranches(racine: Node3D, garder: Array = []) -> void:
 	var groupes := {}
@@ -183,10 +180,10 @@ static func fusionner_par_tranches(racine: Node3D, garder: Array = []) -> void:
 		_fusion_poser(racine, groupes[cle])
 		if not await Regions.instance.tranche():
 			return
-	# en partant de la fin : retirer le premier d'une longue liste d'enfants oblige à renuméroter tous les autres
+	# des centaines de nœuds à libérer prennent plusieurs images ; en partant de la fin : retirer le premier d'une longue liste
+	# d'enfants oblige à renuméroter tous les autres
 	while not a_supprimer.is_empty():
-		_fusion_nettoyer(a_supprimer.slice(-NETTOYAGE))
-		a_supprimer.resize(maxi(0, a_supprimer.size() - NETTOYAGE))
+		_fusion_nettoyer([a_supprimer.pop_back()])
 		if not await Regions.instance.tranche():
 			return
 

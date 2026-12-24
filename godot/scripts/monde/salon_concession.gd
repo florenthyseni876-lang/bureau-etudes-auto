@@ -46,7 +46,7 @@ static func meubler(n: Node3D, plan: Dictionary, c: Dictionary, murs: Node3D, mo
 		a.position = Vector3(x0 + (x1 - x0) * (i + 0.5) / modeles.size(), 4.35, z1 - 0.24)
 		a.rotation.y = PI
 		n.add_child(a)
-		_affiche_modele(a, str(modeles[i][0]), Monde.couleur(int(modeles[i][1])), accent, i)
+		await _affiche_modele(a, str(modeles[i][0]), Monde.couleur(int(modeles[i][1])), accent, i, souffler)
 		if not await souffler.call():
 			return
 	_plafond(n, x0, x1, z0, z1, hh)
@@ -78,7 +78,7 @@ static func _fond(n: Node3D, x0: float, x1: float, z1: float) -> void:
 
 
 ## Affiche de 5,4 × 2,5 m, face vers +z : ciel en dégradé, collines ou ville, route, profil de la voiture, nom et accroche.
-static func _affiche_modele(n: Node3D, modele: String, couleur: Color, accent: Color, k: int) -> void:
+static func _affiche_modele(n: Node3D, modele: String, couleur: Color, accent: Color, k: int, souffler: Callable) -> void:
 	var l := 5.4
 	var h := 2.5
 	HallVitre.bloc(n, Vector3(l + 0.14, h + 0.14, 0.06), Vector3.ZERO, Color("23262c"))
@@ -106,6 +106,8 @@ static func _affiche_modele(n: Node3D, modele: String, couleur: Color, accent: C
 	HallVitre.bloc(n, Vector3(l, 0.63, 0.02), Vector3(0, -0.935, 0.05), Color("4c5057"), 0.3)
 	for i in 6:
 		HallVitre.bloc(n, Vector3(0.5, 0.03, 0.01), Vector3(-l * 0.5 + 0.5 + i * 0.9, -1.12, 0.062), Color("f0ece0"), 0.4)
+	if not await souffler.call():
+		return
 	# le vrai profil du modèle, aplati contre l'affiche
 	var fiche := Catalogues.voiture(modele)
 	if not fiche.is_empty():
@@ -126,6 +128,8 @@ static func _affiche_modele(n: Node3D, modele: String, couleur: Color, accent: C
 				var r := Outils3D.cylindre(n, float(q[0]) * e, 0.012, prof.position + Vector3(s * float(g.WB) * e, float(g.rayon_roue) * e, 0.045 + float(q[2])), _m(q[1], 0.5, 0.0, 0.2), 18)
 				r.rotation.x = PI * 0.5
 				r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not await souffler.call():
+		return
 	var nom := str(fiche.get("libelle", ""))
 	HallVitre.bloc(n, Vector3(1.75, h, 0.02), Vector3(l * 0.5 - 0.875, 0, 0.066), accent, 0.35)
 	var encre := Color("1c1c1c") if accent.get_luminance() > 0.45 else Color.WHITE

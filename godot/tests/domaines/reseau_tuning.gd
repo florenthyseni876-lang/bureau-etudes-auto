@@ -182,7 +182,7 @@ func _test_melange() -> Array:
 		v = await _vu_tuning(b, func(x: Dictionary) -> bool: return absf(x.argent - 777.0 - part) < 0.01)
 		r.part = not v.is_empty() and _tun().carriere.societe("garage1").compte - compte >= facture - part - 0.01 and Partie.argent == argent
 	# message abîmé chez l'invité
-	var bon := {"id": "t1", "zone": "tune1", "client": "X", "mdl": "golfgti", "nom": "Golf", "label": "y", "status": "wip", "slot": 0.0, "color": 1.0, "step": 0.0, "devis": 1.0, "taux": 1.0, "items": [{"k": "part", "id": "exh1"}]}
+	var bon := {"id": "t1", "zone": "tune1", "client": "X", "mdl": "golfgti", "nom": "golfgti", "label": "y", "status": "wip", "slot": 0.0, "color": 1.0, "step": 0.0, "devis": 1.0, "taux": 1.0, "items": [{"k": "part", "id": "exh1"}]}
 	var faux := bon.duplicate(true)
 	faux.items = [{"k": "wheels", "m": "etoile5", "i": 900.0, "c": 0.0}]
 	r.lisible = TuningADeux.lisible(bon) and not TuningADeux.lisible(faux) and not TuningADeux.lisible({"id": 3})

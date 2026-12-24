@@ -6,6 +6,7 @@ extends "res://tests/domaines/aide.gd"
 func tests() -> Array:
 	return [
 		["Trois voitures, deux ponts, une pièce en rupture : l'aide finit chacune sans sauter de l'une à l'autre", _test_trois],
+		["Deux voitures sans pièces, une troisième prête, deux ponts : celles qui attendent ne prennent pas les ponts", _test_ponts],
 		["Le joueur passe devant une autre voiture : rien ne change ; il s'y arrête ou y travaille : l'aide le suit", _test_voisine],
 		["Inventaire plein : l'établi s'il y a de quoi jeter, sinon l'aide dit quoi faire", _test_plein],
 	]
@@ -176,3 +177,46 @@ func _test_plein() -> Array:
 	var plein: bool = e.attente and "inventaire est plein" in dit
 	Reglages.etape_suivante = 0
 	return [jeter and plein, "pièces usagées : établi %s ; que du neuf : « %s »" % [jeter, dit]]
+
+
+## Les deux premières attendent leur livraison dans la cour ; la troisième passe tout de suite, puis l'aide revient aux deux autres.
+func _test_ponts() -> Array:
+	await _debut()
+	var a := jeu.atelier
+	var e := _aide()
+	var l := [_arriver("vidange", "golf7", false), _arriver("batterie", "p208", false), _arriver("filtres", "clio5")]
+	await _images(3)
+	for o: Dictionary in l:
+		if o.is_empty():
+			return [false, "le garage ne prend pas trois voitures"]
+		a.accepter(o)
+	var faux: Array[String] = []
+	var n := 0
+	var montees := 0
+	while n < 60 and a.ordres.has(l[2]) and l[2].etat != "depart":
+		await _images(2)
+		Outillage.de(jeu)._chercher()
+		e._chercher()
+		var o := a.ordre_par_id(e.suivie)
+		var v := a.voiture_de(o)
+		var pt := a.pont_de(v)
+		if pt and pt.en_mouvement():
+			pt.regler_hauteur(pt.cible, v)
+			continue
+		n += 1
+		if e.phrase == "" or e.attente:
+			faux.append("rien à faire : « %s »" % e.phrase)
+			break
+		if e.cible == null and not e.repere.is_finite() or (e.cible and e.cible.pourquoi_pas() != ""):
+			continue
+		await _pas(o, v, false, faux)
+		for i in 2:
+			if a.pont_de(a.voiture_de(l[i])) != null:
+				montees += 1
+	var finie: bool = l[2].etat == "depart" or not a.ordres.has(l[2])
+	# seules, elles peuvent ensuite avancer : l'aide en reprend une et ne se tait pas
+	await _images(10)
+	e._chercher()
+	var suite: bool = e.phrase != "" and e.suivie in [l[0].id, l[1].id]
+	Reglages.etape_suivante = 0
+	return [finie and montees == 0 and suite and faux.is_empty(), "troisième rendue %s en %d gestes ; voitures en attente sur un pont : %d ; ensuite : « %s » ; écarts : %s" % [finie, n, montees, e.phrase, "aucun" if faux.is_empty() else " | ".join(faux)]]

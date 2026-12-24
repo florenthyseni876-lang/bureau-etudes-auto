@@ -1,7 +1,7 @@
 class_name EtapeSuivante
 extends Node3D
 ## « Que faire maintenant ? » (js/46 hintUpdate et putRing) : un anneau vert sur le prochain geste utile de la voiture devant soi, et sa
-## phrase dans la fiche de travail. Réglage `Reglages.etape_suivante` : pour les premiers travaux (moins de quatre voitures rendues,
+## phrase dans la fiche de travail. Réglage `Reglages.etape_suivante` : pour les premiers travaux (moins de quatre voitures rendues, et la première panne,
 ## comme sur le web), toujours, jamais.
 ## L'avancement est celui de l'objectif (`PremierClient.phase`) : comptoir, pièces, voiture sur le pont, réparation, tout refermer, cour,
 ## comptoir. Pendant la réparation, la famille de gestes dit la suite (`GestesTravail.suivant()`) ; si l'outil manque, c'est la servante ;
@@ -49,7 +49,13 @@ func active() -> bool:
 			return true
 		2:
 			return false
-	return int(jeu.atelier.stats.rendues) < PREMIERS
+	return int(jeu.atelier.stats.rendues) < PREMIERS or _premiere_panne()
+
+
+## La première panne à diagnostiquer est un travail nouveau : l'aide des débuts revient le temps de celle-là.
+func _premiere_panne() -> bool:
+	return int(jeu.atelier.stats.get("pannes", 0)) == 0 and jeu.atelier.ordres.any(func(o: Dictionary) -> bool:
+		return o.get("symp") is Dictionary and o.get("etat", "") == "travail" and not o.has("noir") and not o.has("staff") and _a_moi(o))
 
 
 func _process(delta: float) -> void:
@@ -146,6 +152,16 @@ func _avancer_une_autre(o: Dictionary) -> void:
 	repere = garde[1]
 	phrase = garde[2]
 	attente = true
+
+
+## Aucune pièce de cette voiture n'est là, et une autre peut être finie tout de suite : on lui laisse le pont.
+func _pont_pour_une_autre(o: Dictionary) -> bool:
+	var a := jeu.atelier
+	var reste := Diagnostic.a_remplacer(o).filter(func(id: String) -> bool: return not o.done.has(id))
+	var rupture: Array = PremierClient.pieces(a, o).rupture
+	if reste.is_empty() or not reste.all(func(id: String) -> bool: return rupture.has(id)):
+		return false
+	return a.ordres.any(func(x: Dictionary) -> bool: return x != o and x.get("etat", "") in ["travail", "accueil"] and str(x.zone) == str(o.zone) and _a_moi(x) and (PremierClient.pieces(a, x).rupture as Array).is_empty())
 
 
 func _a_moi(o: Dictionary) -> bool:
@@ -346,6 +362,10 @@ func _hors_reparation(o: Dictionary) -> bool:
 			cible = _nomme("atelier:%s:etagere" % o.zone)
 			phrase = "prenez les pièces neuves à l'étagère."
 		"monter":
+			if not conduit and _pont_pour_une_autre(o):
+				_livraison(o)
+				if attente:
+					return true
 			var libres := a.ponts_libres(str(o.zone))
 			if g.ponts.is_empty() or (libres.is_empty() and not conduit):
 				return false                       # rien où la monter : les gestes possibles au sol

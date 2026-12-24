@@ -14,6 +14,7 @@ const DRIVE := {"fwd": "Traction", "rwd": "Propulsion", "awd": "4x4 (transmissio
 const BOITE := {"man": "Manuelle", "auto": "Automatique", "dct": "Double embrayage", "ev": "Réducteur unique (électrique)"}
 const COULEURS := [0xc02a2a, 0x2a4a8a, 0xe0e0e0, 0x202428, 0x3a7a4a, 0xd8a020, 0x8a8f98, 0x6a2a5a, 0xd4d4d0, 0x7a7f88]
 const ESSAI_S := 180.0
+const CREDIT_JOURS := 540        ## durée du prêt auto, hors plafond (js/42d)
 ## La vieille voiture de départ (js/42 CARS[0]).
 const VIEILLE := {"id": "vieille", "nom": "Volkswagen Golf IV 1.9 TDI 110 (2001, votre vieille voiture)", "model": "golf4", "kind": "berline", "color": 0x2b3a5c}
 const CONC := [

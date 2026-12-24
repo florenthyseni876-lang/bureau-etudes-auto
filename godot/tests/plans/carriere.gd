@@ -471,6 +471,12 @@ func _plan_immo_facade(id: String) -> void:
 
 
 ## Intérieur d'un logement, vu d'un point de son plan.
+## Les voitures de décor se bâtissent une par image, quand leur modèle est prêt (VoitureDifferee).
+func _voitures_posees() -> void:
+	while not jeu.get_tree().get_nodes_in_group("voitures_differees").is_empty():
+		await _attendre(1)
+
+
 func _plan_logis(id: String, oeil: Vector3, cible: Vector3) -> void:
 	Interface.fermer_tout()
 	await _a_pied()
@@ -488,6 +494,7 @@ func _plan_logis(id: String, oeil: Vector3, cible: Vector3) -> void:
 	var r: Node3D = car.logis._racine
 	jeu.pieton.placer(r.to_global(oeil), 0.0)
 	jeu.pieton.regarder(r.to_global(cible))
+	await _voitures_posees()
 	await _attendre(3)
 
 
@@ -502,6 +509,7 @@ func _plan_usine(id: String, oeil: Vector3, cible: Vector3) -> void:
 	var equipe := us._racine.get_node("Equipe") as EquipeUsine      # tout le monde à son poste
 	while not equipe.complet():
 		await _attendre(1)
+	await _voitures_posees()
 	await _attendre(12)
 	us.regime = 5200.0
 	jeu.pieton.placer(us._racine.to_global(oeil), 0.0)
