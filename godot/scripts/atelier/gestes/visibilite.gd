@@ -10,23 +10,18 @@ const TOUR := [0.0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4, 1.75, -1.75,
 const RAPPROCHER := [1.0, 0.75, 0.55, 0.4]
 
 
-## Triangles d'une voiture ouverte ou levée. `baie` : compartiment assemblé ; `separees` : pièces du châssis démontées à part.
-static func obstacles(m: Dictionary, baie: GeoVoiture, separees: Array) -> TriangleMesh:
+## Triangles d'une voiture ouverte ou levée. `baie` : compartiment assemblé ; `dessous` : châssis assemblé, tel qu'on le voit.
+static func obstacles(m: Dictionary, baie: GeoVoiture, dessous: GeoVoiture) -> TriangleMesh:
 	var f := PackedVector3Array()
-	var mettre := func(g: GeoVoiture, d := Vector3.ZERO) -> void:
+	var mettre := func(g: GeoVoiture) -> void:
 		var n := f.size()
 		f.resize(n + g.i.size())
 		for k in g.i.size():
-			f[n + k] = g.p[g.i[k]] + d
+			f[n + k] = g.p[g.i[k]]
 	mettre.call(baie)
 	mettre.call(m.geo_coque)
 	mettre.call(m.geo_habitacle)
-	var ch: Dictionary = m.get("chassis", {})
-	if ch.has("base"):
-		mettre.call(ch.base)
-		for pc: Dictionary in ch.get("pieces", []):
-			if not separees.has("%s:%d" % [pc.id, int(pc.i)]):
-				mettre.call(pc.geo_neuve, Vector3(pc.piv))
+	mettre.call(dessous)
 	for i in 4:
 		var a: Vector3 = m.ancres[["hubFL", "hubFR", "hubRL", "hubRR"][i]]
 		var r: Dictionary = m.roues.av if i < 2 else m.roues.ar

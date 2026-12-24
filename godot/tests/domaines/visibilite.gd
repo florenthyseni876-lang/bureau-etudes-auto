@@ -65,13 +65,14 @@ func _test_points(moitie: int) -> Array:
 	for mdl: String in MODELES.slice(moitie * 5, moitie * 5 + 5):
 		var m := FabriqueVoitures.modele(mdl)
 		var d := CompartimentMoteur.construire(m.baie_params)
+		var ch := ChassisVoiture.construire(m.car, m.chassis_params, true)
 		var travaux := _travaux(mdl, m)
 		for id: String in travaux:
 			var x: Array = travaux[id]
 			var absentes := {}
 			for q: String in x[2]:
 				absentes[q] = true
-			var o := Visibilite.obstacles(m, CompartimentMoteur.assembler(d, absentes), x[3])
+			var o := Visibilite.obstacles(m, CompartimentMoteur.assembler(d, absentes), ChassisVoiture.assembler(ch, x[3], []))
 			var sol := 0.2 if x[0] == "moteur" else 0.2 - PontElevateur.HAUT
 			for p: Vector3 in x[1]:
 				n += 1

@@ -83,7 +83,9 @@ const SPECS := {
 }
 
 ## Pièces du compartiment moteur (CompartimentMoteur) que celles des gestes remplacent, quand elles n'ont pas le même nom.
-const ORIGINE := {"bobines": ["bougies"], "joint_culasse": ["joint_cc", "bougies", "injecteurs"], "joint_spi": [], "volant_bimasse": [], "liquide_frein": []}
+const ORIGINE := {"bobines": ["bougies"], "joint_culasse": ["joint_cc", "bougies", "injecteurs"], "joint_spi": [], "volant_bimasse": [], "liquide_frein": [], "batterie": ["batterie", "batterie_cables"]}
+## Pièces que les gestes montrent telles qu'elles sont dans le compartiment détaillé, dès qu'il est calculé.
+const VRAIES := ["batterie", "alternateur", "demarreur", "turbo", "vanne_egr", "thermostat", "pompe_eau", "filtre_gazole", "debitmetre"]
 
 ## Bougies d'allumage (js/46 PLUG_E) et de préchauffage (PLUG_D) : étapes par cylindre.
 const BOUGIES_E := [
@@ -694,6 +696,21 @@ func _construire(id: String) -> void:
 	_interactions_piece(id)
 
 
+## Remplace la silhouette provisoire par la pièce du compartiment détaillé. Faux tant qu'il n'est pas prêt.
+func _prendre_la_vraie(id: String, v: Dictionary) -> bool:
+	var u := int(ordre.parts[id].get("u0", ordre.parts[id].get("u", 50)))
+	for k: String in ["usee", "neuve"]:
+		var m := voiture.carrosserie.piece_baie(id, _repere(id), k == "usee" and (u > 60 or _voulu(id)))
+		if m == null:
+			return false
+		for n: Node in (v[k] as Node).get_children():
+			n.queue_free()
+		var mi := MeshInstance3D.new()
+		mi.mesh = m
+		(v[k] as Node).add_child(mi)
+	return true
+
+
 ## Pièce usée posée au sol, à côté de la voiture (repère du monde : le pont peut être levé) — js/46 floorSpot.
 func _poser_au_sol(n: Node3D) -> void:
 	var c := voiture.carrosserie
@@ -717,6 +734,8 @@ func _visuels() -> void:
 		return
 	for id: String in _v:
 		var v: Dictionary = _v[id]
+		if VRAIES.has(id) and not v.get("vraie", false):
+			v.vraie = _prendre_la_vraie(id, v)
 		var s: Dictionary = e.s[id]
 		var zone := _zone_visible(id)
 		(v.base as Node3D).visible = zone or str(Catalogues.piece(id).zone) == "dessous"
