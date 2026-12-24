@@ -27,6 +27,7 @@ func plans() -> Dictionary:
 		"compartiment_alternateur": [11.0 * 60, _plan_piece_deposee.bind("alt", "alternateur", 0)],
 		"compartiment_alternateur_depose": [11.0 * 60, _plan_piece_deposee.bind("alt", "alternateur", 1)],
 		"compartiment_alternateur_neuf": [11.0 * 60, _plan_piece_deposee.bind("alt", "alternateur", 2)],
+		"compartiment_pieces": [11.0 * 60, _plan_pieces_vraies],
 		"compartiment_batterie": [11.0 * 60, _plan_piece_deposee.bind("batterie", "batterie", 0)],
 		"compartiment_batterie_deposee": [11.0 * 60, _plan_piece_deposee.bind("batterie", "batterie", 1)],
 		"compartiment_batterie_neuve": [11.0 * 60, _plan_piece_deposee.bind("batterie", "batterie", 2)],
@@ -342,16 +343,55 @@ func _plan_piece_deposee(tpl: String, id: String, etat: int) -> void:
 	await _attendre(20)
 
 
-## Comptoir : la pièce manque au stock, dit avant d'accepter.
-func _plan_devis_rupture() -> void:
-	var a := jeu.atelier
+## Les sept autres pièces des gestes prises dans le compartiment détaillé : une ligne par pièce ; en place, déposée, neuve posée.
+func _plan_pieces_vraies() -> void:
+	const PIECES := {"demarreur": "starter", "turbo": "turbo", "vanne_egr": "egr", "thermostat": "thermo", "pompe_eau": "wpump", "filtre_gazole": "fuelFilter", "debitmetre": "maf"}
 	Interface.fermer_tout()
-	for id: String in ["huile", "filtre_huile"]:
-		while a.stock.qte("garage1", id) > 0:
-			a.stock.prendre("garage1", id)
-	var o := a.faire_venir_client(true, {"tpl": "vidange", "mdl": "clio5"})
+	var a := jeu.atelier
+	a._vider()
+	a.arrivees_automatiques = false
+	(jeu.get_meta("carriere") as Carriere).embaucher("meca")
+	if jeu.mode == "volant":
+		jeu.descendre()
 	await _attendre(2)
-	o.etat = "accueil"
-	await _a_pied()
-	PanneauxAtelier.comptoir(a, "garage1")
-	await _attendre(4)
+	var o := a.faire_venir_client(true, {"tpl": "egr", "mdl": "golf7"}, "garage1")
+	o.ordre = PIECES.keys()
+	a.accepter(o)
+	var pt: PontElevateur = (a.garages["garage1"] as GarageAtelier).ponts[0]
+	var v := a.voiture_de(o)
+	v.placer(pt.global_position, pt.global_rotation.y)
+	o.st.capot = 1
+	var c := v.carrosserie
+	for k in 160:
+		await _attendre(1)
+		if c._baie_detaillee and c._baie_detaillee.prete():
+			break
+	var cam := Camera3D.new()
+	cam.fov = 38.0
+	cam.near = 0.02
+	jeu.add_child(cam)
+	cam.make_current()
+	for n: CanvasLayer in get_tree().root.find_children("*", "CanvasLayer", true, false):
+		n.visible = false
+	var planche := Image.create(1440, 270 * PIECES.size(), false, Image.FORMAT_RGB8)
+	var b := v.global_transform.basis
+	var ligne := 0
+	for id: String in PIECES:
+		var p := c.suspendu.to_global(c.ancre(PIECES[id]))
+		for etat in 3:
+			for f: GestesTravail in a.familles_de(o):
+				if f is GestesPieces and (f as GestesPieces).e.s.has(id):
+					var s: Dictionary = (f as GestesPieces).e.s[id]
+					s.x = etat
+					for k in (s.f as Array).size():
+						s.f[k] = 1 if etat != 1 else 0
+			cam.global_position = p + b.y * 0.62 + b.z * 0.34 + b.x * 0.12
+			cam.look_at(p)
+			await _attendre(12)
+			await RenderingServer.frame_post_draw
+			var im := jeu.get_viewport().get_texture().get_image()
+			im.convert(Image.FORMAT_RGB8)
+			im.resize(480, 270, Image.INTERPOLATE_LANCZOS)
+			planche.blit_rect(im, Rect2i(0, 0, 480, 270), Vector2i(etat * 480, ligne * 270))
+		ligne += 1
+	planche.save_png("res://captures/compartiment_pieces_planche.png")

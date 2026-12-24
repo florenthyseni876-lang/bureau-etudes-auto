@@ -82,18 +82,6 @@ static func trait_sur_face(S: FormeCaisse, liste: Array, front: bool, p: Vector2
 	liste.append(applique(S, front, quad([p + nrm, q + nrm, q - nrm, p - nrm]), maxi(2, roundi(l / 0.03)), 1, niv))
 
 
-## Y couché dans un bloc optique (Dacia) : la tige part du bord intérieur, deux bras vers les coins extérieurs.
-static func y_lumineux(S: FormeCaisse, liste: Array, front: bool, c: Array, niv: float) -> void:
-	var c0: Vector2 = c[0]
-	var c1: Vector2 = c[1]
-	var c2: Vector2 = c[2]
-	var c3: Vector2 = c[3]
-	var m := Vector2(lerpf(c0.x, c1.x, 0.45), lerpf((c0.y + c3.y) / 2.0, (c1.y + c2.y) / 2.0, 0.45))
-	trait_sur_face(S, liste, front, Vector2(lerpf(c0.x, c1.x, 0.1), (c0.y + c3.y) / 2.0), m, 0.014, niv)
-	trait_sur_face(S, liste, front, m, Vector2(lerpf(c0.x, c1.x, 0.92), lerpf(c1.y, c2.y, 0.18)), 0.014, niv)
-	trait_sur_face(S, liste, front, m, Vector2(lerpf(c0.x, c1.x, 0.92), lerpf(c1.y, c2.y, 0.82)), 0.014, niv)
-
-
 ## Point de la tôle du côté sg à (z, y), décalé de dx vers l'extérieur.
 static func surface_flanc(S: FormeCaisse, sg: float, z: float, y: float, dx: float = 0.0) -> Vector3:
 	return Vector3(sg * (S.x_flanc(z, y) + dx), y, z)

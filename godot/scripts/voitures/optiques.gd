@@ -135,21 +135,65 @@ static func cerclage(S: FormeCaisse, front: bool, c: Array, e: float, rayon: flo
 		return A.point(S, front, pts[j] + nrm[j] * e * t, 0.004 + 0.016 * sin(PI * lerpf(0.12, 0.95, t))), Vector3(0, 0, 1.0 if front else -1.0))
 
 
-## Ouverture noire garnie de lames : fond arrondi à `fond` m de la tôle, lames inclinées tous les `pas` m, et mailles verticales si `nid`.
-static func ouverture(S: FormeCaisse, o: Dictionary, front: bool, c: Array, pas: float, nid: bool = false, rayon: float = 0.03, fond: float = 0.003) -> void:
+## Ouverture noire : fond arrondi à `fond` m de la tôle et garniture (SignaturesVoiture) : lames, montants, piliers, obliques, nid ou lisse.
+static func ouverture(S: FormeCaisse, o: Dictionary, front: bool, c: Array, pas: float, garniture: String = "lames", rayon: float = 0.03, fond: float = 0.003) -> void:
 	o.dark.append(peau(S, front, c, 0.0, fond, fond + 0.003, 0.0, [], rayon))
 	var h: float = c[0].y - c[3].y
-	var n := maxi(1, roundi(h / pas) - 1)
-	for k in range(1, n + 1):
-		var t := float(k) / (n + 1)
-		var g: Vector2 = (c[0] as Vector2).lerp(c[3], t)
-		var d: Vector2 = (c[1] as Vector2).lerp(c[2], t)
-		var retrait := 0.008 + maxf(0.0, rayon - minf(t, 1.0 - t) * h) * 0.6
-		var u := (d - g).normalized() * retrait
-		o.trim.append(lame(S, front, g + u, d - u, pas * 0.5, fond + 0.005, fond + 0.014))
-	if nid:
-		var m := maxi(2, roundi((c[1] as Vector2).distance_to(c[0]) / 0.04))
-		for k in range(1, m):
-			var a: Vector2 = (c[0] as Vector2).lerp(c[1], float(k) / m)
-			var b: Vector2 = (c[3] as Vector2).lerp(c[2], float(k) / m)
-			o.trim.append(A.applique(S, front, A.quad([_q(a.x - 0.003, a.y - 0.006), _q(a.x + 0.003, a.y - 0.006), _q(b.x + 0.003, b.y + 0.006), _q(b.x - 0.003, b.y + 0.006)]), 1, 2, fond + 0.01))
+	if garniture == "lames" or garniture == "nid":
+		var n := maxi(1, roundi(h / pas) - 1)
+		for k in range(1, n + 1):
+			var t := float(k) / (n + 1)
+			var g: Vector2 = (c[0] as Vector2).lerp(c[3], t)
+			var d: Vector2 = (c[1] as Vector2).lerp(c[2], t)
+			var retrait := 0.008 + maxf(0.0, rayon - minf(t, 1.0 - t) * h) * 0.6
+			var u := (d - g).normalized() * retrait
+			o.trim.append(lame(S, front, g + u, d - u, pas * 0.5, fond + 0.005, fond + 0.014))
+	if garniture == "lames" or garniture == "lisse":
+		return
+	var large := (c[1] as Vector2).distance_to(c[0])
+	var m := 6 if garniture == "piliers" else maxi(2, roundi(large / (0.03 if garniture == "montants" else 0.04)))
+	var e := 0.009 if garniture == "piliers" else (0.0045 if garniture != "nid" else 0.003)
+	for k in range(1, m):
+		var t := float(k) / m
+		# obliques : le pied s'écarte du milieu
+		var pied := clampf(t + (t - 0.5) * 0.22, 0.03, 0.97) if garniture == "obliques" else t
+		var a: Vector2 = (c[0] as Vector2).lerp(c[1], t)
+		var b: Vector2 = (c[3] as Vector2).lerp(c[2], pied)
+		var liste: Array = o.trim if garniture == "nid" else o.chrome
+		liste.append(A.applique(S, front, A.quad([_q(a.x - e, a.y - 0.007), _q(a.x + e, a.y - 0.007), _q(b.x + e, b.y + 0.007), _q(b.x - e, b.y + 0.007)]), 2, 2, fond + 0.01))
+
+
+## Traits lumineux d'une signature dans l'optique c ; `debout` : optique plus haute que large, u suit la hauteur. `tour` > 0 : un
+## trait horizontal qui touche l'aile y continue.
+static func traits(S: FormeCaisse, front: bool, liste: Array, c: Array, dessin: Array, e: float, relief: float, tour: float = 0.0, effile: Array = [0.55, 0.8], debout: bool = false) -> void:
+	var pos := func(u: float, v: float) -> Vector2:
+		var s := 1.0 - v if debout else u
+		var t := u if debout else v
+		return ((c[0] as Vector2).lerp(c[1], s)).lerp((c[3] as Vector2).lerp(c[2], s), t)
+	var sg := signf(c[1].x)
+	for d: Array in dessin:
+		var ep: float = d[4] if d.size() > 4 else e
+		var p: Vector2 = pos.call(d[0], d[1])
+		var q: Vector2 = pos.call(d[2], d[3])
+		if debout:
+			ep = minf(ep, 0.03)
+		A.trait_sur_face(S, liste, front, p, q, ep, relief)
+		if tour <= 0.0 or absf(float(d[1]) - float(d[3])) > 0.05 or maxf(d[0], d[2]) < 0.93:
+			continue
+		var yT: float = c[1].y
+		var yB: float = c[2].y
+		var dir := -1.0 if front else 1.0
+		var z0 := S.z_bout(front, absf(c[1].x) * 0.92, (yT + yB) / 2.0) + dir * 0.03
+		var v: float = d[1]
+		liste.append(A.applique_flanc(S, sg, func(s: float, t: float) -> Vector2:
+			var m := s * 0.62 + 0.06
+			var haut := lerpf(yT, lerpf(yT, yB, effile[0]), pow(m, 1.4))
+			var bas := lerpf(yB, lerpf(yT, yB, effile[1]), pow(m, 1.6))
+			return _q(z0 + dir * s * tour * 0.62, lerpf(haut, bas, v) + ep * lerpf(1.0, 0.5, s) * (0.5 - t)), 8, 1, 0.018))
+
+
+## Anneau lumineux plat entre les rayons r0 et r1.
+static func anneau(S: FormeCaisse, front: bool, cx: float, cy: float, r0: float, r1: float, relief: float) -> GeoVoiture:
+	return GeoVoiture.nappe(28, 1, func(s: float, t: float) -> Vector3:
+		var r := lerpf(r0, r1, t)
+		return A.point(S, front, _q(cx + r * cos(s * TAU), cy + r * sin(s * TAU)), relief), Vector3(0, 0, 1.0 if front else -1.0))

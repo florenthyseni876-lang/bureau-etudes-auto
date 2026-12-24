@@ -27,6 +27,7 @@ func plans() -> Dictionary:
 		"voitures_dessus": [10.5 * 60, _plan_dessus],
 		"voitures_34_haut": [10.5 * 60, _plan_34_haut],
 		"voitures_moteurs": [11.0 * 60, _plan_moteurs.bind("")],
+		"voitures_marques": [15.0 * 60, _plan_marques],
 		"voitures_exterieurs": [15.0 * 60, _plan_exterieurs],
 		"voitures_dessous": [11.0 * 60, _plan_sous_les_voitures],
 		"voitures_rue": [10.5 * 60, _plan_rue],
@@ -473,8 +474,22 @@ func _plan_exterieurs() -> void:
 			c.queue_free()
 	var e := OS.get_environment("MOTEURS")
 	var l := Array(e.split(",")) if e != "" else ["clio4", "p208", "p308", "c3", "sandero", "megane3", "golf7", "yaris3", "fiesta7", "corsa6", "kangoo2", "partner2", "fiat500", "p206", "golf4"]
+	(await _planche_exterieurs(l)).save_png("res://captures/voitures_exterieurs%s%s.png" % ["_" + str(l[0]) if l.size() == 1 else "_planche", OS.get_environment("SUFFIXE")])
+
+
+## Une planche par marque inventée : toute sa gamme, de face et de dos.
+func _plan_marques() -> void:
+	_preparer_studio()
+	for c in _studio.get_children():
+		if c is Carrosserie:
+			c.queue_free()
+	for nom: String in SignaturesVoiture.MARQUES:
+		(await _planche_exterieurs(SignaturesVoiture.MARQUES[nom].modeles, true)).save_png("res://captures/voitures_marque_%s.png" % nom.to_lower().replace("é", "e"))
+
+
+func _planche_exterieurs(l: Array, serree := false) -> Image:
 	var teintes := [Color("8a1c1c"), Color("20406b"), Color("8d9298"), Color("e6e7e4"), Color("2a2c30")]
-	var un := l.size() == 1
+	var un := l.size() == 1 and not serree
 	var planche := Image.create(1280, 720, false, Image.FORMAT_RGB8) if un else Image.create(1920, 1080 * 2, false, Image.FORMAT_RGB8)
 	var fov := _camera.fov
 	for i in l.size():
@@ -497,11 +512,9 @@ func _plan_exterieurs() -> void:
 			else:
 				im.resize(384, 216, Image.INTERPOLATE_LANCZOS)
 				planche.blit_rect(im, Rect2i(0, 0, 384, 216), Vector2i((i % 5) * 384, (i / 5) * 432 + j * 216))
-		if i < l.size() - 1:
-			c.queue_free()
-			await _attendre(1)
+		c.queue_free()
+		await _attendre(1)
 	_camera.fov = fov
 	if not un:
-		planche.crop(1920, 432 * ceili(l.size() / 5.0))
-	planche.save_png("res://captures/voitures_exterieurs%s%s.png" % ["_" + str(l[0]) if un else "_planche", OS.get_environment("SUFFIXE")])
-	await _attendre(2)
+		planche.crop(384 * mini(5, l.size()), 432 * ceili(l.size() / 5.0))
+	return planche

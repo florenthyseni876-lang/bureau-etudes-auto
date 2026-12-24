@@ -307,10 +307,21 @@ func _test_emblemes() -> Array:
 		var S: FormeCaisse = FabriqueVoitures.modele(id).S
 		if S.reperes.get("embleme", "") != "neutre":
 			autres.append(id)
-	for style: String in VisageVoiture.MARQUES.values():
-		for nom: String in VisageVoiture.EMBLEMES_INTERDITS:
-			if style == nom:
-				autres.append("style " + style)
+	# chaque modèle a la signature d'une marque inventée, et aucune n'a la même calandre ni les mêmes feux qu'une autre
+	var vues := {}
+	for id: String in _modeles():
+		if SignaturesVoiture.marque(id) == "":
+			autres.append(id + " sans signature")
+	for nom: String in SignaturesVoiture.MARQUES:
+		var sig: Dictionary = SignaturesVoiture.MARQUES[nom]
+		for cle: String in ["jour", "queue"]:
+			var d := cle + str(sig[cle])
+			if vues.has(d):
+				autres.append("%s : %s de %s" % [nom, cle, vues[d]])
+			vues[d] = nom
+		for id: String in sig.modeles:
+			if not _modeles().has(id):
+				autres.append("%s : modèle inconnu %s" % [nom, id])
 	var ok := fonctions.is_empty() and autres.is_empty()
 	return [ok, "%d modèles avec le support neutre ; fonctions d'emblème : %s ; écarts : %s" % [_modeles().size() - autres.size(), ", ".join(fonctions) if not fonctions.is_empty() else "aucune", ", ".join(autres) if not autres.is_empty() else "aucun"]]
 
