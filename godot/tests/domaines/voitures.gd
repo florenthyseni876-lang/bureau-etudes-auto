@@ -45,6 +45,7 @@ func tests() -> Array:
 		["0-100 km/h et vitesse maxi comparés à la version web", _test_performances],
 		["Apparition d'un nouveau modèle en jeu : pire image", _test_apparition, MESURE],
 		["Aucune forme d'emblème de marque", _test_emblemes],
+		["Extérieur : optiques vitrées, posées sur la tôle, aucun appel de dessin de plus (66 modèles)", _test_exterieur],
 		["Pièces du moteur visibles capot ouvert (66 modèles)", _test_pieces_visibles],
 		["Petites voitures reconnaissables : profils différents à taille égale", _test_profils_citadines],
 		["Nez et poupe fermés : aucun trou dans l'axe (66 modèles)", _test_bouts_fermes],
@@ -262,6 +263,39 @@ func _test_apparition() -> Array:
 
 ## Règle « aucun logo » (version commerciale) : aucun modèle ne construit de forme d'emblème de marque ; tous ont le même
 ## support neutre, et le générateur ne contient plus de fonction qui en dessine.
+func _test_exterieur() -> Array:
+	var defauts: Array[String] = []
+	var tri := [1 << 30, 0]
+	var jantes := 0
+	for id: String in _modeles():
+		var m := FabriqueVoitures.modele(id)
+		var S: FormeCaisse = m.S
+		var o: Dictionary = m.pieces_caisse
+		tri = [mini(tri[0], m.triangles), maxi(tri[1], m.triangles)]
+		# une surface par matière, comme avant : rien de plus à dessiner
+		if m.caisse.get_surface_count() > FabriqueVoitures.SURFACES.size():
+			defauts.append("%s : %d surfaces" % [id, m.caisse.get_surface_count()])
+		for av: bool in [true, false]:
+			var cotes := {}
+			for g: GeoVoiture in o.lens:
+				var b := g.boite_englobante()
+				if (b.get_center().z > 0.0) == av and b.size.y > 0.05:
+					cotes[signf(b.get_center().x)] = true
+			if cotes.size() != 2:
+				defauts.append("%s : glace %s sur %d côté(s)" % [id, "avant" if av else "arrière", cotes.size()])
+		for g: GeoVoiture in o.lens + o.head + o.tail:
+			for k in g.p.size():
+				var v := g.p[k]
+				if not (v.is_finite() and g.n[k].is_finite()) or v.z > S.zf + 0.06 or v.z < S.zr - 0.06 or absf(v.x) > S.hw + 0.06:
+					defauts.append("%s : optique hors de la voiture en %s" % [id, v])
+					break
+		# plaque avant droite et devant la tôle, même sur les nez courts (500, Yaris, Spring)
+		if absf(float(m.plaque_av[1])) > 0.5 or (m.plaque_av[0] as Vector3).z < S.zf - 0.12:
+			defauts.append("%s : plaque avant couchée ou enfoncée" % id)
+		jantes = maxi(jantes, (m.roues.av.roue as ArrayMesh).surface_get_array_index_len(1) / 3)
+	return [defauts.is_empty() and tri[1] < 45000 and jantes < 5000, "%d à %d triangles de caisse, jante %d au plus ; défauts : %s" % [tri[0], tri[1], jantes, "aucun" if defauts.is_empty() else " | ".join(defauts.slice(0, 15))]]
+
+
 func _test_emblemes() -> Array:
 	var source := FileAccess.get_file_as_string("res://scripts/voitures/visage.gd")
 	var fonctions: Array[String] = []
@@ -273,10 +307,21 @@ func _test_emblemes() -> Array:
 		var S: FormeCaisse = FabriqueVoitures.modele(id).S
 		if S.reperes.get("embleme", "") != "neutre":
 			autres.append(id)
-	for style: String in VisageVoiture.MARQUES.values():
-		for nom: String in VisageVoiture.EMBLEMES_INTERDITS:
-			if style == nom:
-				autres.append("style " + style)
+	# chaque modèle a la signature d'une marque inventée, et aucune n'a la même calandre ni les mêmes feux qu'une autre
+	var vues := {}
+	for id: String in _modeles():
+		if SignaturesVoiture.marque(id) == "":
+			autres.append(id + " sans signature")
+	for nom: String in SignaturesVoiture.MARQUES:
+		var sig: Dictionary = SignaturesVoiture.MARQUES[nom]
+		for cle: String in ["jour", "queue"]:
+			var d := cle + str(sig[cle])
+			if vues.has(d):
+				autres.append("%s : %s de %s" % [nom, cle, vues[d]])
+			vues[d] = nom
+		for id: String in sig.modeles:
+			if not _modeles().has(id):
+				autres.append("%s : modèle inconnu %s" % [nom, id])
 	var ok := fonctions.is_empty() and autres.is_empty()
 	return [ok, "%d modèles avec le support neutre ; fonctions d'emblème : %s ; écarts : %s" % [_modeles().size() - autres.size(), ", ".join(fonctions) if not fonctions.is_empty() else "aucune", ", ".join(autres) if not autres.is_empty() else "aucun"]]
 

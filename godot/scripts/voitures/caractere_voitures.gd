@@ -7,7 +7,7 @@ extends RefCounted
 ##
 ## Clés propres à Godot :
 ##   toit_contraste : couleur du toit (« #rrggbb ») — C3, Captur, 2008
-##   lampe.etage    : optiques sur deux étages, le feu de jour fin en haut, le phare `etage` m plus bas (C3)
+##   lampe.clair    : optique à fond chromé et paraboles, sans feu de jour (avant 2010) ; sinon fond noir et lentilles
 ##   jonc_vitrage   : "bas" (jonc chromé sous les vitres) ou "tour" (tout autour), même sur les populaires
 ##   ceinture_montante : le bas des vitres remonte vers l'arrière (m, au bout de la vitre)
 
@@ -18,8 +18,8 @@ const RETOUCHES := {
 	"golf7": {"lampe": {"xi": 0.33, "h": 0.085, "mont": 0.0, "tour": 0.12}},
 	# 308 II : optiques très fines et étirées sur l'aile, jonc chromé tout autour des vitres
 	"p308": {"lampe": {"xi": 0.40, "xo": 0.985, "h": 0.058, "mont": 0.07, "tour": 0.27}, "jonc_vitrage": "tour"},
-	# C3 II : feu de jour fin sous le capot, phares un étage plus bas, toit blanc, feux arrière dans les ailes
-	"c3": {"lampe": {"etage": 0.09, "xi": 0.42, "xo": 0.95, "h": 0.07, "mont": 0.0, "tour": 0.08}, "toit_contraste": "#ececea", "queue": "enveloppe", "feuXi": 0.6, "ceinture_montante": 0.03},
+	# C3 II : optiques arrondies, toit blanc, feux arrière dans les ailes
+	"c3": {"visage": "std", "airbump": false, "lampe": {"xi": 0.4, "xo": 0.95, "h": 0.105, "mont": 0.02, "tour": 0.12}, "toit_contraste": "#ececea", "queue": "enveloppe", "feuXi": 0.6, "ceinture_montante": 0.03},
 	"captur2": {"toit_contraste": "#141518"},
 	"p2008": {"toit_contraste": "#141518"},
 	# 208 I : grandes optiques en amande qui remontent sur l'aile
@@ -31,6 +31,12 @@ const RETOUCHES := {
 	# Mégane III : optiques en boomerang très remontées
 	"megane3": {"lampe": {"h": 0.09, "mont": 0.06, "tour": 0.3}},
 	"corsa6": {"lampe": {"h": 0.07, "mont": 0.05, "tour": 0.22}},
+	# optiques à fond clair et paraboles : modèles des années 1990 et 2000 (et utilitaires)
+	"p206": {"lampe": {"clair": true, "h": 0.11, "tour": 0.24}},
+	"golf4": {"lampe": {"clair": true}},
+	"kangoo2": {"lampe": {"clair": true}},
+	"partner2": {"lampe": {"clair": true}},
+	"twingo2": {"sourire": 0.0, "lampe": {"clair": true}},
 }
 
 ## Silhouettes des petites voitures (ajout Godot) : à taille égale, beaucoup de citadines du web ont le même profil.
@@ -68,7 +74,7 @@ const SILHOUETTES := {
 	"e208": {"hn": 0.615, "uc": 0.335, "hb": 0.69, "uf": 0.5, "vf": 0.975, "crete": 0.6, "ur": 0.835, "vr": 0.905, "ub": 0.968, "hd": 0.71, "rb": 0.46, "custode": 0.21, "ceinture_montante": 0.045},
 	# 208 I : nez court, pavillon arqué, vitre arrière qui remonte
 	"p208": {"hn": 0.54, "uc": 0.25, "uf": 0.45, "vf": 0.965, "crete": 0.56, "ur": 0.855, "vr": 0.935, "ub": 0.972, "hd": 0.68, "rb": 0.56, "custode": 0.24, "ceinture_montante": 0.05},
-	# C3 II : pare-brise remontant loin dans le toit, dos rond
+	# C3 II : optiques arrondies, toit blanc, feux arrière dans les ailes
 	"c3": {"hn": 0.585, "uc": 0.27, "hb": 0.655, "uf": 0.52, "vf": 0.985, "crete": 0.65, "ur": 0.875, "vr": 0.955, "ub": 0.985, "hd": 0.67, "rb": 0.68, "custode": 0.12},
 	# Sandero II : haute et droite, grandes vitres, toit horizontal
 	"sandero": {"hn": 0.58, "uc": 0.28, "hb": 0.645, "uf": 0.445, "vf": 0.98, "crete": 0.6, "ur": 0.885, "vr": 0.97, "ub": 0.968, "hd": 0.66, "rb": 0.6, "custode": 0.15},

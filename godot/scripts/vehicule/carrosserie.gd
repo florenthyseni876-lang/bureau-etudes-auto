@@ -407,7 +407,7 @@ func montrer_sortie(oui: bool) -> void:
 	var m := MaillageDiffere.new()
 	var o: Dictionary = modele.pieces_caisse
 	var hors := func(l: Array) -> GeoVoiture: return GeoVoiture.fusionner(l.filter(func(g: GeoVoiture) -> bool: return not sorties.has(g)))
-	m.ajouter(hors.call(o.chrome), MateriauxVoiture.chrome, "chrome")
+	m.ajouter(hors.call(o.chrome), MateriauxVoiture.brillant, "chrome")
 	m.ajouter(hors.call(o.dark + o.trim + o.wiper + o.blade_d), MateriauxVoiture.garniture, "garniture")
 	_sans_sortie = _instance(caisse.get_parent(), m.construire(), "SansSortie", DISTANCE_LOD)
 	var invisible := StandardMaterial3D.new()

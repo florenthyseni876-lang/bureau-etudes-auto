@@ -6,7 +6,7 @@ extends RefCounted
 
 ## Dessins de jante : nombre de rayons, largeurs au moyeu et au bord, épaisseur, rayons fins intercalés, jumelage, anneau.
 const JANTES := {
-	"enjo": {"n": 14, "w0": 0.02, "w1": 0.034, "ep": 0.012},
+	"enjo": {"n": 9, "w0": 0.045, "w1": 0.085, "ep": 0.012},
 	"a5": {"n": 5, "w0": 0.05, "w1": 0.085, "ep": 0.026},
 	"a7": {"n": 7, "w0": 0.036, "w1": 0.058, "ep": 0.024},
 	"a10": {"n": 10, "w0": 0.022, "w1": 0.034, "ep": 0.022, "fin": true},
@@ -39,19 +39,18 @@ static func style_jante(car: Dictionary) -> String:
 	return rim
 
 
-## Rayon de jante effilé (large côté bord, fin côté moyeu), légèrement bombé, de r0 à r1 (axe de la roue = Y).
+## Rayon de jante de r0 à r1 (axe de la roue = Y) : arêtes chanfreinées, pied évasé au moyeu et à la jante, légèrement galbé.
 static func rayon_jante(r0: float, r1: float, w0: float, w1: float, ep: float, y0: float, y1: float, angle: float, vrille: float = 0.0) -> GeoVoiture:
-	var g := GeoVoiture.new()
-	for e: Array in [[r0, w0, y0, angle], [r1, w1, y1, angle + vrille]]:
-		var d := Vector3(cos(e[3]), 0, sin(e[3]))
-		var t := Vector3(-sin(e[3]), 0, cos(e[3]))
-		for sw: float in [-1.0, 1.0]:
-			for se: float in [-1.0, 1.0]:
-				g.p.append(d * float(e[0]) + t * (sw * float(e[1]) / 2.0) + Vector3(0, float(e[2]) + se * ep / 2.0, 0))
-	g.i = PackedInt32Array([0, 1, 3, 0, 3, 2, 4, 6, 7, 4, 7, 5, 0, 4, 5, 0, 5, 1, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3])
-	GeoVoiture._corriger_sens(g)
-	g.calculer_normales()
-	return g
+	var ch := minf(ep * 0.35, minf(w0, w1) * 0.3)
+	return GeoVoiture.nappe(5, 6, func(s: float, t: float) -> Vector3:
+		var evase := 1.0 + 0.3 * pow(1.0 - s, 6.0) + 0.45 * pow(s, 8.0)
+		var w := lerpf(w0, w1, s) * evase * 0.5
+		var a := angle + vrille * s
+		var d := Vector3(cos(a), 0, sin(a))
+		var c := Vector3(-sin(a), 0, cos(a))
+		var profil := [Vector2(-w, -ep * 0.5), Vector2(-w, ep * 0.5 - ch), Vector2(-w + ch, ep * 0.5), Vector2(0.0, ep * 0.5 + ch * 0.25), Vector2(w - ch, ep * 0.5), Vector2(w, ep * 0.5 - ch), Vector2(w, -ep * 0.5)]
+		var q: Vector2 = profil[roundi(t * 6.0)]
+		return d * lerpf(r0, r1, s) + c * q.x + Vector3(0, lerpf(y0, y1, s) + 0.006 * sin(PI * s) + q.y, 0), Vector3.UP)
 
 
 static func rayons(parts: Array, style: String, R: float, hub_r: float, yo: float) -> void:
@@ -111,19 +110,27 @@ static func roue(t: Dictionary, style: String, nn: int, seg: int = 32) -> Dictio
 	var parts := []
 	parts.append(GeoVoiture.tour(PackedVector2Array([Vector2(R * 0.78, -rw / 2.0), Vector2(R * 0.96, -rw / 2.0 + 0.012), Vector2(R, -rw / 2.0 + 0.03),
 		Vector2(R, rw / 2.0 - 0.02), Vector2(R * 0.995, rw / 2.0 - 0.006), Vector2(R * 0.97, rw / 2.0)]), maxi(14, seg - 4)))
+	# fond du tonneau dans l'ombre, rebord clair et arrondi
+	var tonneau: GeoVoiture = parts[0].colorer(Color(0.42, 0.42, 0.44))
+	for k in tonneau.p.size():
+		if tonneau.p[k].y > rw / 2.0 - 0.03:
+			tonneau.c[k] = Color.WHITE
+	parts.append(GeoVoiture.tour(PackedVector2Array([Vector2(R * 0.93, rw / 2.0 - 0.014), Vector2(R * 0.95, rw / 2.0 - 0.001), Vector2(R * 0.975, rw / 2.0 + 0.003),
+		Vector2(R + 0.001, rw / 2.0), Vector2(R + 0.003, rw / 2.0 - 0.01)]), seg))
 	if style == "steel":
-		parts.append(GeoVoiture.cyg(R * 0.93, R * 0.93, 0.012, 28, Vector3(0, rw / 2.0 - 0.09, 0)))
-		parts.append(GeoVoiture.cyg(R * 0.55, R * 0.55, 0.01, 24, Vector3(0, rw / 2.0 - 0.083, 0)))
+		parts.append(GeoVoiture.cyg(R * 0.93, R * 0.93, 0.012, 28, Vector3(0, rw / 2.0 - 0.05, 0)).colorer(Color(0.3, 0.3, 0.32)))
+		parts.append(GeoVoiture.cyg(R * 0.55, R * 0.55, 0.01, 24, Vector3(0, rw / 2.0 - 0.043, 0)).colorer(Color(0.4, 0.4, 0.42)))
 		for k in 6:
 			var a := k / 6.0 * TAU
-			parts.append(GeoVoiture.cyg(0.012, 0.012, 0.014, 8, Vector3(cos(a) * R * 0.74, rw / 2.0 - 0.083, sin(a) * R * 0.74)))
-		parts.append(GeoVoiture.cyg(0.062, 0.07, 0.03, 20, Vector3(0, rw / 2.0 - 0.07, 0)))
-		rayons(parts, "enjo", R * 0.93, 0.07, rw / 2.0 - 0.075)   # enjoliveur à fentes radiales
+			parts.append(GeoVoiture.cyg(0.012, 0.012, 0.014, 8, Vector3(cos(a) * R * 0.74, rw / 2.0 - 0.043, sin(a) * R * 0.74)))
+		parts.append(GeoVoiture.tour(PackedVector2Array([Vector2(0.001, 0.016), Vector2(0.045, 0.012), Vector2(0.066, 0.002), Vector2(0.074, -0.016)]), 24).tf(Vector3(0, rw / 2.0 - 0.024, 0)))
+		rayons(parts, "enjo", R, 0.06, rw / 2.0 - 0.028)   # enjoliveur à fentes radiales
 	else:
 		rayons(parts, style, R, hub_r, yo)
 		yo -= float((JANTES.get(style, {}) as Dictionary).get("creux", 0.0))   # moyeu, écrous et cache suivent les rayons
 		parts.append(GeoVoiture.cyg(hub_r + 0.012, hub_r + 0.016, 0.042, 20, Vector3(0, yo + 0.004, 0)))
-		parts.append(GeoVoiture.cyg(0.012, 0.012, 0.036, 8, Vector3(0, yo + 0.01, 0)))
+		# cache-moyeu lisse, sans emblème
+		parts.append(GeoVoiture.tour(PackedVector2Array([Vector2(0.001, 0.036), Vector2(0.018, 0.034), Vector2(0.027, 0.029), Vector2(0.029, 0.02)]), 20).tf(Vector3(0, yo, 0)))
 	var nue := GeoVoiture.fusionner(parts.map(func(g: GeoVoiture) -> GeoVoiture: return g.copie()))
 	# écrous (au même endroit que ceux du geste de dépose de la version web) et valve
 	for k in nn:
