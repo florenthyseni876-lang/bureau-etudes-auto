@@ -1,7 +1,7 @@
 class_name EtapeSuivante
 extends Node3D
 ## « Que faire maintenant ? » (js/46 hintUpdate et putRing) : un anneau vert sur le prochain geste utile de la voiture devant soi, et sa
-## phrase dans la fiche de travail. Réglage `Reglages.etape_suivante` : pour les premiers travaux (moins de quatre voitures rendues,
+## phrase dans la fiche de travail. Réglage `Reglages.etape_suivante` : pour les premiers travaux (moins de quatre voitures rendues, et la première panne,
 ## comme sur le web), toujours, jamais.
 ## L'avancement est celui de l'objectif (`PremierClient.phase`) : comptoir, pièces, voiture sur le pont, réparation, tout refermer, cour,
 ## comptoir. Pendant la réparation, la famille de gestes dit la suite (`GestesTravail.suivant()`) ; si l'outil manque, c'est la servante ;
@@ -50,10 +50,13 @@ func active() -> bool:
 			return true
 		2:
 			return false
-	if int(jeu.atelier.stats.rendues) < PREMIERS:
-		return true
+	return int(jeu.atelier.stats.rendues) < PREMIERS or _premiere_panne()
+
+
+## Les premières pannes à diagnostiquer sont un travail nouveau : l'aide des débuts revient le temps de celles-là.
+func _premiere_panne() -> bool:
 	return int(jeu.atelier.stats.get("pannes", 0)) < PANNES and jeu.atelier.ordres.any(func(o: Dictionary) -> bool:
-		return o.get("etat", "") == "travail" and o.get("symp") is Dictionary and _a_moi(o))
+		return o.get("symp") is Dictionary and o.get("etat", "") == "travail" and not o.has("noir") and not o.has("staff") and _a_moi(o))
 
 
 func _process(delta: float) -> void:

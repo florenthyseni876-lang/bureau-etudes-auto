@@ -180,7 +180,10 @@ static func fusionner_par_tranches(racine: Node3D, garder: Array = []) -> void:
 		_fusion_poser(racine, groupes[cle])
 		if not await Regions.instance.tranche():
 			return
-	_fusion_nettoyer(a_supprimer)
+	for n in a_supprimer:                 # des centaines de nœuds à libérer : cela aussi prend plusieurs images
+		_fusion_nettoyer([n])
+		if not await Regions.instance.tranche():
+			return
 
 
 ## 0 = jour, 1 = nuit : les enseignes et les fonds lumineux fusionnés s'éclairent (appelé par Ville.regler_nuit).

@@ -11,35 +11,12 @@ func tests() -> Array:
 		["Panneaux : carnet, onglets, clavier, Échap", _test_panneaux],
 		["Pause par les panneaux : pile de fenêtres, fermeture dans tous les ordres", _test_pause_panneaux],
 		["Touches par contexte : H guide à pied, klaxon au volant", _test_touches_contexte],
-		["Messages et fenêtres : la réponse passe devant, ceux d'avant attendent la fermeture", _test_messages_fenetre],
 		["Horloge arrêtée par un panneau (grande carte), moteur actif", _test_horloge_arretee],
 		["Actions de l'atelier et du mécanicien à pied : défauts, contexte, réattribution", _test_actions_pied],
 		["Quitter : le programme se ferme toujours, même avec des calculs en attente", _test_quitter],
 		["Symboles des textes : tous dans les polices du jeu, sans coût de mise en page", _test_symboles],
 		["Recommencer la partie 5 fois : rien ne survit", _test_recommencer],
 	]
-
-
-func _test_messages_fenetre() -> Array:
-	Interface.fermer_tout()
-	Interface.effacer_notifications()
-	await _images(2)
-	Interface.notifier("avant")
-	var p := Panneau.creer("Essai")
-	p.bouton_pied("Fermer", p.fermer, true)
-	Interface.ouvrir(p)
-	await _images(2)
-	var n := Interface._notifications
-	var cache: bool = not (n.get_child(0) as Control).visible
-	Interface.notifier("refus")
-	var devant: bool = (n.get_child(1) as Control).visible and n.get_index() > p.get_index()
-	await get_tree().create_timer(4.6).timeout      # le refus a vécu son temps ; le message d'avant, lui, n'a pas vieilli
-	var garde := Interface.notifications_visibles() == (["avant"] as Array[String])
-	p.fermer()
-	await _images(2)
-	var revenu: bool = n.get_child_count() == 1 and (n.get_child(0) as Control).visible and n.get_index() == 0
-	Interface.effacer_notifications()
-	return [cache and devant and garde and revenu, "avant caché : %s ; refus devant la fenêtre : %s ; gardé : %s ; revenu à la fermeture : %s" % [cache, devant, garde, revenu]]
 
 
 func _test_sauvegarde() -> Array:

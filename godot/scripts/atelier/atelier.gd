@@ -1745,6 +1745,7 @@ func auto_preparer(o: Dictionary) -> String:
 		accepter(o)
 	o.erase("attendLivraison")
 	var fournies := pieces_fournies(o)
+	var absentes: Array[String] = []
 	for id: String in _auto_reste(o):
 		if fournies.has(id):
 			continue
@@ -1758,15 +1759,30 @@ func auto_preparer(o: Dictionary) -> String:
 			continue
 		if sur_route(o):
 			return "Il vous faut : %s (Pièces Auto Express)." % str(Catalogues.piece(id).nom).to_lower()
-		var r := stock.commander_manquantes(str(o.zone), [id], payeur(str(o.zone)) if payeur(str(o.zone)) != "" else "emp", t_abs())
-		var due: int = int(r.ord.due) if r.get("ord") is Dictionary else -1
-		if due < 0:
-			for c: Dictionary in stock.commandes(str(o.zone)):
+		absentes.append(id)
+	if not absentes.is_empty():            # toutes d'un coup : une par une (js/55), la voiture attendait un jour par pièce
+		var zone := str(o.zone)
+		var noms := ", ".join(absentes.map(func(id: String) -> String: return str(Catalogues.piece(id).nom).to_lower()))
+		var titre := "Pièce manquante" if absentes.size() == 1 else "Pièces manquantes"
+		var besoin := {}
+		for id: String in absentes:
+			if stock.en_commande(zone, id) < 1:
+				besoin[id] = 1
+		if not besoin.is_empty():
+			var a_mes_frais := payeur(zone) in ["biz", "perso"]      # garage à soi : le compte paie, comme à l'ordinateur
+			var r := commander(zone, besoin, "next") if a_mes_frais else stock.commander_manquantes(zone, besoin.keys(), "emp", t_abs())
+			if not r.ok:
+				return "%s : %s. Commande impossible : %s" % [titre, noms, r.why]
+		var due := 0
+		for id: String in absentes:
+			var arrive := INF
+			for c: Dictionary in stock.commandes(zone):
 				if c.items.has(id):
-					due = int(c.due)
+					arrive = minf(arrive, float(c.due))
+			if is_finite(arrive):
+				due = maxi(due, int(arrive))
 		o.attendLivraison = due
-		return "Pièce manquante : %s commandée, livraison %s. La voiture attend sa livraison." % [str(Catalogues.piece(id).nom).to_lower(),
-			StockAtelier.texte_echeance(due, t_abs()) if due >= 0 else "à commander"]
+		return "%s : %s. %s, livraison %s. La voiture attend sa livraison." % [titre, noms, "Commandée" if absentes.size() == 1 else "Commandées", StockAtelier.texte_echeance(due, t_abs())]
 	o.auto = 1
 	if o.get("symp") is Dictionary and not o.get("autoDiag", false):
 		o.autoDiag = 1

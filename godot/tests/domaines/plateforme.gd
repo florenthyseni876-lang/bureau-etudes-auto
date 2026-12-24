@@ -148,7 +148,7 @@ func _test_menu() -> Array:
 	_menu(m, "Crédits")
 	await get_tree().process_frame
 	var p := Interface.panneau_actif() as Panneau
-	r.credits = p != null and p.nombre_onglets() == 3
+	r.credits = p != null and p.nombre_onglets() == 4          # le jeu, licence de Godot, police des symboles, composants
 	p.fermer()
 	await get_tree().process_frame
 	m.fermer()

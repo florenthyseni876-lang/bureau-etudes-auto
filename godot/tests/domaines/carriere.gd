@@ -25,7 +25,9 @@ func tests() -> Array:
 		["Entretien d'embauche chez Ventoux (QCM), clients du nouveau garage", _test_ventoux],
 		["Reprise du Garage du Coin, compte du garage, cumul avec un emploi ailleurs", _test_patron],
 		["Premiers pas du patron : annonce, CV, entretien, pièces de l'équipe, compte à découvert ; revente confirmée", _test_premiers_pas_patron],
+		["Patron, travail automatique : la pièce manquante est vraiment commandée et payée par le compte ; sans argent, le refus le dit", _test_auto_patron],
 		["Essai et achat : la voiture à rejoindre est au repère, le temps restant et le crédit sont dits", _test_voiture_a_rejoindre],
+		["Buts : celui qui est prêt passe devant et dit quoi faire ; démission et revente confirmées ; message devant la fenêtre", _test_buts],
 		["Centre de formation : CAP par examen, stage ; sauvegarde de la carrière", _test_ecole],
 		["Réglages du patron : prix, affluence, exigence, travaux acceptés, réputation = web", _test_reglages_patron],
 		["Mon garage en jeu : clients aux prix du patron, réserve agrandie, réapprovisionnement, bilan, contrat", _test_mon_garage],
@@ -88,6 +90,8 @@ func _test_postes() -> Array:
 		var e := car.employeur()
 		for k: String in ["nom", "paie", "part", "sem", "mois", "niveauxAutorises", "loyer", "net", "rang"]:
 			var w: Variant = r.employeur[k]
+			if k == "nom":
+				w = str(w).replace("Garage du Coin · Garage du Coin", "Garage du Coin")      # écart voulu : le web répète le lieu
 			var g: Variant = e[k]
 			if (w is float or w is int) and not _egal(float(g), float(w)) or (w is String or w is bool) and g != w:
 				ecarts.append("%s %s : %s ≠ %s" % [r.id, k, g, w])
@@ -331,7 +335,8 @@ func _test_patron() -> Array:
 	car.embaucher("ventoux")
 	var cumul := car.possede("garage1") and car.garages_possedes() == ["garage1"] and car.societe_active() == ""
 	PanneauxAtelier.comptoir(a, "garage1")
-	var retour: bool = _panneau().appuyer("Travailler dans mon garage") and car.c.emp == "patron"
+	var retour: bool = _panneau().appuyer("Travailler dans mon garage") and car.c.emp == "ventoux"      # on dit d'abord ce que l'on quitte
+	retour = _panneau().appuyer("Travailler dans mon garage") and retour and car.c.emp == "patron"
 	Interface.fermer_tout()
 	var argent1 := Partie.argent
 	var reste := float(s.compte)
@@ -387,11 +392,54 @@ func _test_premiers_pas_patron() -> Array:
 			b.pressed.emit()
 			break
 	var demande: bool = car.c.coin and _panneau().titre.begins_with("Revendre")
-	_panneau().appuyer("Garder le garage")
+	_panneau().appuyer("Annuler")
 	var garde: bool = car.c.coin
 	Interface.fermer_tout()
 	return [suite and not seul.begins_with("Faites livrer") and not apres.begins_with("Faites livrer") and dit and demande and garde,
 		"étapes : %s ; patron au garage : « %s » ; ensuite : « %s » ; qui fait quoi : %s ; revente confirmée : %s, gardée : %s" % [vus, seul, apres, dit, demande, garde]]
+
+
+func _test_auto_patron() -> Array:
+	var car := _devenir_patron()
+	var a := jeu.atelier
+	var z := "garage1"
+	var s := car.societe(z)
+	for k: String in ReglesAtelier.competences():
+		a.xp[k] = 900.0
+	a.stock.cmd.clear()
+	var essai := func(compte: float) -> Array:
+		s.compte = compte
+		var o := a.faire_venir_client(true, {"travaux": ["alternateur", "demarreur"], "mdl": "clio4", "rend": false})
+		for id: String in ["alternateur", "demarreur"]:
+			(a.stock.lieux.get(z, {}) as Dictionary).erase(id)
+		var r := a.travail_auto(o, false)
+		var l := [r, a.stock.en_commande(z, "alternateur"), float(s.compte), o]
+		return l
+	var pauvre: Array = essai.call(5.0)
+	a._fin_client(pauvre[3])
+	var riche: Array = essai.call(2000.0)
+	var o: Dictionary = riche[3]
+	a.stock.livrer(float(o.attendLivraison) + 1.0)
+	Partie.jour += 1
+	var fini: String = a.travail_auto(o, false)
+	var ok: bool = "impossible" in str(pauvre[0]) and int(pauvre[1]) == 0 and _egal(float(pauvre[2]), 5.0) \
+		and "Commandées" in str(riche[0]) and int(riche[1]) == 1 and a.stock.cmd.is_empty() and float(riche[2]) < 2000.0 and fini == "" and o.done.has("alternateur")
+	# commande du soir : elle part même si l'horloge saute 19 h (long travail, nuit), et une seule fois
+	a.stock.cmd.clear()
+	while a.stock.qte(z, "huile") > 0:
+		a.stock.prendre(z, "huile")
+	s.compte = 2000.0
+	car.patron.G(z).auto = {"on": true, "ids": {"huile": [1, 3]}, "budget": 400}
+	Partie.minute = 1100.0
+	car.patron.surveiller_heure()
+	var avant: int = a.stock.en_commande(z, "huile")
+	Partie.jour += 1
+	Partie.minute = 1.0
+	car.patron.nouveau_jour(Partie.jour)
+	car.patron.nouveau_jour(Partie.jour)
+	var soir: bool = avant == 0 and a.stock.en_commande(z, "huile") == 3 and int(a.stock.commandes(z)[0].due) == Partie.jour * 1440 + 540
+	ok = ok and soir
+	return [ok, "commande du soir gardée malgré le saut d'horloge : " + str(soir) + " ; 5 € au compte : « %s » ; 2 000 € : « %s », compte %s ; après la livraison : %s" % [pauvre[0], riche[0], Partie.euros(float(riche[2])), "réparée" if fini == "" else fini]]
 
 
 func _test_voiture_a_rejoindre() -> Array:
@@ -1481,6 +1529,9 @@ func _test_regions() -> Array:
 	await _images(1)
 	var presente: bool = _panneau() != null
 	Interface.fermer_tout()
+	var limite := Time.get_ticks_msec() + 30000       # une voiture par image, quand son modèle est calculé
+	while not car._a_exposer.is_empty() and Time.get_ticks_msec() < limite:
+		await _images(1)
 	var expos := {}
 	for cid: String in ["concess_bm", "concess2"]:
 		var n: Node3D = car.parkings.get(cid)
@@ -1902,3 +1953,51 @@ func _test_cumul() -> Array:
 	Partie.temps_fige = false
 	return [debut and mois and flotte and dem and vente and achat, "%d voitures rendues par le salarié en 30 jours (%.1f s de calcul) ; bénéfice du garage %s, sans le joueur %s ; paie de Brivio %s (%s par semaine) ; réputation du garage %d ; contrat de flotte : %s ; démission : %s ; revente : %s ; garage acheté : %s" % [
 		int(r.n), ms / 1000.0, Partie.euros(float(b.benefice)), Partie.euros(float(b.sansVous)), Partie.euros(paie), Partie.euros(sem), int(pa.reputation(z)), c.get("issue", c.get("statut")), dem, vente, achat]]
+
+
+func _bouton_panneau(debut: String) -> Button:
+	for b in _panneau().boutons() if _panneau() else []:
+		if b.text.begins_with(debut):
+			return b
+	return null
+
+
+func _test_buts() -> Array:
+	var car := _car()
+	var a := jeu.atelier
+	car.embaucher("meca")
+	car.c.stats.merge({"jobs": 9, "vid": 2, "paid": 5}, true)
+	a.stats.rendues = 9
+	var r := {}
+	Partie.gagner(100.0 - Partie.argent)
+	var o := car.objectif_courant()
+	r.cap_cher = "CAP" in str(o.titre) and "600" in str(o.aide)
+	# la reprise est prête, le CAP trop cher : c'est elle que l'on montre
+	for k: String in ReglesAtelier.competences():
+		a.xp[k] = 900.0
+	a.reputation = 30.0
+	car.c.dipl["cap"] = 1
+	Partie.gagner(1900.0 - Partie.argent)
+	o = car.objectif_courant()
+	r.reprise = str(o.titre) == "Reprendre le Garage du Coin" and "1 800" in str(o.aide).replace("\u202f", " ").replace("\u00a0", " ")
+	r.toujours_une_aide = car.objectifs().all(func(g: Dictionary) -> bool: return not (g.manque as Array).is_empty() or str(g.get("pret", "")) != "")
+	r.repris = car.reprendre_garage() == ""
+	r.patron = "Recrutez" in str(car.objectif_courant().aide)
+	# un appui sur « Revendre » ou « Ne plus travailler ici » ne fait que demander
+	for x: Array in [["Revendre le fonds", "Annuler"], ["Ne plus travailler ici", "Annuler"], ["Ne plus travailler ici", "Ne plus travailler ici"]]:
+		Interface.fermer_tout()
+		PanneauxAtelier.comptoir(a, "garage1")
+		await _images(12)
+		_bouton_panneau(x[0]).pressed.emit()
+		await _images(12)
+		r["demande_" + str(x[0]) + str(x[1])] = car.c.emp == "patron" and car.c.coin and _bouton_panneau("Annuler") != null
+		_bouton_panneau(x[1]).pressed.emit()
+		await _images(12)
+	r.parti = car.c.emp == "aucun" and car.c.coin
+	# réponse à un bouton : devant la fenêtre, et elle suit la fenêtre qui la remplace
+	Interface.notifier("Essai de message.", "bien")
+	var devant := Interface.get_node("Racine/NotificationsDevant") as Control
+	r.devant = devant.get_child_count() > 0 and devant.get_index() > _panneau().get_index()
+	Interface.fermer_tout()
+	r.rendu = devant.get_child_count() == 0 and "Essai de message." in Interface.notifications_visibles()
+	return [r.values().all(func(v: bool) -> bool: return v), str(r)]

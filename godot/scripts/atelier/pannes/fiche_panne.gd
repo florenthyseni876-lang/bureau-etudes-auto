@@ -70,6 +70,28 @@ static func moyens(a: Atelier, o: Dictionary) -> Array:
 	return l
 
 
+## Pièces neuves de la réparation, dès la cause trouvée : à commander, attendues, ou à prendre à l'étagère. Sans cela, on
+## démontait tout avant d'apprendre que la pièce n'était pas en stock.
+static func etapes_pieces_neuves(a: Atelier, o: Dictionary) -> Array:
+	if o.has("noir") or a.sur_route(o):
+		return []
+	var noms := func(ids: Array) -> String: return ", ".join(ids.map(func(id: String) -> String: return _nom(o, id).to_lower()))
+	var b := PremierClient.pieces(a, o)
+	var l := []
+	if not (b.commander as Array).is_empty():
+		l.append(["Commander à l'ordinateur du bureau (pas en stock) : " + noms.call(b.commander), false])
+	var attendues := (b.rupture as Array).filter(func(id: String) -> bool: return not (b.commander as Array).has(id))
+	if not attendues.is_empty():
+		var due := -1
+		for c: Dictionary in a.stock.commandes(str(o.zone)):
+			if attendues.any(func(id: String) -> bool: return c.items.has(id)):
+				due = maxi(due, int(c.due))
+		l.append(["%s : livraison %s" % [str(noms.call(attendues)).left(1).to_upper() + str(noms.call(attendues)).substr(1), StockAtelier.texte_echeance(due, a.t_abs())], true])
+	if not (b.prendre as Array).is_empty():
+		l.append(["Prendre à l'étagère : " + noms.call(b.prendre), false])
+	return l
+
+
 ## Étapes d'une pièce sans gestes détaillés : accès, dépose, pose (js/61 etapesAcces, steps).
 static func etapes_piece(a: Atelier, o: Dictionary, id: String) -> Array:
 	var p := Catalogues.piece(id)

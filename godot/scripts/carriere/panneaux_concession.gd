@@ -52,7 +52,7 @@ static func ouvrir(car: Carriere, cid: String, onglet := -1) -> Panneau:
 			p.carte(o, Concessions.nom_offre(of), "%d ch · %d Nm · %d kg · %s · %s · %s %s · 0 à 100 km/h en %s s%s" % [f.ch, f.nm, f.mass, f.drive, f.trans, f.cons, f.consUnit, f.zeroCent,
 				(" · %d km/h" % int(f.vmax)) if f.vmax != null else ""],
 				[["Prix", _e(float(of.prix)) + (" · reprise déduite : %s" % _e(net) if rep > 0.0 else "") + ("" if Partie.argent >= net else " · il vous manque %s" % _e(net - Partie.argent))],
-				["À crédit", "%s maintenant, puis %s par jour%s" % [_e(apport), _e(_par_jour(net - apport)), "" if Partie.argent >= apport else " · il vous manque %s" % _e(apport - Partie.argent)]]],
+				["À crédit", "%s maintenant, puis %s par jour%s" % [_e(apport), _e(float(ReglesCarriere.pret(net - apport, Concessions.CREDIT_JOURS).per)), "" if Partie.argent >= apport else " · il vous manque %s" % _e(apport - Partie.argent)]]],
 				[["Essai", func() -> void:
 					if car.essayer(of):
 						p.fermer()],
@@ -72,9 +72,15 @@ static func ouvrir(car: Carriere, cid: String, onglet := -1) -> Panneau:
 	return p
 
 
-## Remboursement quotidien du prêt auto pour cette somme.
-static func _par_jour(x: float) -> float:
-	return float(ReglesCarriere.pret(x, 540).per) if x > 0.0 else 0.0
+static func _par_jour(x: float) -> Array:
+	var l := ReglesCarriere.pret(x, Concessions.CREDIT_JOURS)
+	return ["À rembourser", "%s par jour pendant %d jours de jeu" % [_e(float(l.per)), int(l.n)]]
+
+
+## Le bouton grisé dit pourquoi.
+static func _il_manque(lignes: Array, somme: float) -> void:
+	if Partie.argent < somme:
+		lignes.append(["Il vous manque", _e(somme - Partie.argent)])
 
 
 ## Avant de valider : ce que l'on paie, et l'ancienne voiture que l'on cède.
@@ -91,10 +97,8 @@ static func confirmer(car: Carriere, cid: String, o: Dictionary, mode: String, o
 	if mode == "credit":
 		lignes.append(["Apport (20 %)", _e(apport)])
 		lignes.append(["Emprunté à la banque", _e(net - apport)])
-		lignes.append(["Remboursement", "%s par jour pendant 540 jours de jeu" % _e(_par_jour(net - apport))])
-	var a_payer := apport if mode == "credit" else net
-	if Partie.argent < a_payer:
-		lignes.append(["Il vous manque", _e(a_payer - Partie.argent)])
+		lignes.append(_par_jour(net - apport))
+	_il_manque(lignes, apport if mode == "credit" else net)
 	var valider := func(garder: bool) -> void:
 		var r := car.acheter(o, mode, garder)
 		Interface.notifier(("Belle voiture ! Elle vous attend sur la place de livraison, devant la concession." if r.livraison else "Belle voiture ! Félicitations.") + (" L'ancienne est dans votre garage." if garder else "") if r.ok else str(r.raison), "bien" if r.ok else "alerte")
@@ -114,9 +118,8 @@ static func confirmer(car: Carriere, cid: String, o: Dictionary, mode: String, o
 	if mode == "credit":
 		l2.append(["Apport (20 %)", _e(ap2)])
 		l2.append(["Emprunté à la banque", _e(plein - ap2)])
-	var a_payer2 := ap2 if mode == "credit" else plein
-	if Partie.argent < a_payer2:
-		l2.append(["Il vous manque", _e(a_payer2 - Partie.argent)])
+		l2.append(_par_jour(plein - ap2))
+	_il_manque(l2, ap2 if mode == "credit" else plein)
 	p.carte(corps, "Ou garder votre voiture", "%s va dans votre garage privé (%d place%s libre%s)." % [vj.nom, place, "s" if place > 1 else "", "s" if place > 1 else ""] if place > 0
 		else "Il faut un logement à vous avec une place de garage libre (%s : mes biens)." % Reglages.nom_touche("biens"), l2,
 		[["Acheter et garder l'ancienne", func() -> void: valider.call(true), place > 0 and Partie.argent >= (ap2 if mode == "credit" else plein)]], VERT if place > 0 else Color(0, 0, 0, 0))

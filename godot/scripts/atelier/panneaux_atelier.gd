@@ -315,6 +315,8 @@ static func voiture_rendue(a: Atelier, r: Dictionary) -> Panneau:
 	var humeur := "est ravi%s !" % fem if int(r.note) >= 4 else ("repart satisfait%s." % fem if int(r.note) == 3 else "n'est pas content%s." % fem)
 	var p := Panneau.creer("Voiture rendue", "%s %s %s" % [_etoiles(int(r.note)), r.client, humeur], 640.0, 560.0)
 	var c := p.corps()
+	if r.has("promotion"):
+		p.carte(c, "Promotion !", str(r.promotion), [], [], ORANGE)
 	var lignes := []
 	for l: Dictionary in r.lignes:
 		lignes.append([l.nom, _e(l.prix)])
@@ -695,7 +697,7 @@ static func _fiche_ordres(a: Atelier) -> String:
 			return "\n".join(lignes)
 		var panne: bool = proche.get("symp") is Dictionary
 		lignes.append("[b]%s · %s%s[/b]" % [("Réparation, en cause : " + FichePanne._nom(proche, str(proche.symp.c)).to_lower()) if panne else proche.nom, a.nom_voiture(proche), a.etiquette(proche)])
-		var etapes: Array = []
+		var etapes: Array = FichePanne.etapes_pieces_neuves(a, proche) if panne and not Atelier.a_moi(proche) else []
 		for g: GestesTravail in a.familles_de(proche):
 			etapes.append_array(g.etapes())
 		for id: String in Diagnostic.a_remplacer(proche):

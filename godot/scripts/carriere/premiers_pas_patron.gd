@@ -38,7 +38,7 @@ static func _du_garage(car: Carriere, z: String) -> Array:
 		if not (g.ann as Array).is_empty():
 			return ["Attendez les premiers CV", "Ils arrivent chaque matin. Un salaire proposé plus haut en attire davantage."]
 		if Partie.jour - int(s.ex.debut) < JOURS or not car.employeur().zone == z:
-			return ["Recrutez votre premier salarié", "%s, « Recruter (annonces) ». Il répare ses propres voitures, même quand vous travaillez ailleurs." % pc]
+			return ["Recrutez votre premier salarié", "Recrutez au comptoir ou à l'ordinateur du bureau (%s) : une annonce, un entretien. Il répare ses propres voitures, même quand vous travaillez ailleurs." % nom]
 		return []
 	if not bool(car.patron.G(z).auto.on) and not eq._chef(z) and car.employeur().zone != z:
 		return ["Faites livrer les pièces de votre équipe", "%s, « Mon garage (réglages) », onglet Stock : « Activer » la commande du soir." % pc]

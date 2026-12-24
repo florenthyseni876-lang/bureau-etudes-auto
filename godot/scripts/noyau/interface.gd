@@ -21,6 +21,7 @@ const SYMBOLES := "res://ressources/noyau/symboles.ttf"
 var theme_jeu: Theme
 var _racine: Control
 var _notifications: VBoxContainer
+var _devant: VBoxContainer         ## messages montrés par-dessus la fenêtre ouverte
 var _pile: Array[Control] = []
 var _en_pause := false          ## pause demandée par un panneau ouvert (Panneau.pause_jeu)
 var _pause_avant := false
@@ -42,14 +43,20 @@ func _ready() -> void:
 	_racine.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_racine.theme = theme_jeu
 	add_child(_racine)
-	_notifications = VBoxContainer.new()
-	_notifications.name = "Notifications"
-	_notifications.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
-	_notifications.offset_left = -320
-	_notifications.offset_right = 320
-	_notifications.offset_top = 16
-	_notifications.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_racine.add_child(_notifications)
+	_notifications = _colonne_messages("Notifications")
+	_devant = _colonne_messages("NotificationsDevant")
+
+
+func _colonne_messages(nom: String) -> VBoxContainer:
+	var v := VBoxContainer.new()
+	v.name = nom
+	v.set_anchors_and_offsets_preset(Control.PRESET_CENTER_TOP)
+	v.offset_left = -320
+	v.offset_right = 320
+	v.offset_top = 16
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_racine.add_child(v)
+	return v
 
 
 ## Croix de la fenêtre, Alt+F4 : comme « Quitter le jeu » (partie enregistrée, fermeture sûre).
@@ -66,17 +73,18 @@ func _notification(quoi: int) -> void:
 
 ## Retire les messages affichés (une consigne qui vient d'être suivie).
 func effacer_notifications() -> void:
-	for n in _notifications.get_children():
+	for n in _notifications.get_children() + _devant.get_children():
 		n.queue_free()
 
 
+## Réponse à un bouton : elle se montre devant la fenêtre ouverte (derrière, le bouton semblait ne rien faire).
 func notifier(texte: String, genre: String = "info") -> void:
 	texte = accorder(texte)
 	if detournees is Array:
 		(detournees as Array).append([texte, genre])
 		return
 	var p := PanelContainer.new()
-	var sb := style_panneau(0.9)
+	var sb := style_panneau(0.9 if _pile.is_empty() else 1.0)
 	sb.border_color = {"bien": Color(0.4, 0.85, 0.45), "attention": Color(0.95, 0.6, 0.2)}.get(genre, Color(0.5, 0.7, 0.95))
 	sb.border_width_left = 4
 	p.add_theme_stylebox_override("panel", sb)
@@ -87,49 +95,34 @@ func notifier(texte: String, genre: String = "info") -> void:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	l.add_theme_font_size_override("font_size", 17)
 	p.add_child(l)
-	_notifications.add_child(p)
-	p.set_meta("devant", not _pile.is_empty())
-	while _notifications.get_child_count() > 4:
-		var ancien := _notifications.get_child(0)
-		_notifications.remove_child(ancien)
+	p.set_meta("genre", genre)
+	p.set_meta("a", Time.get_ticks_msec())
+	var colonne := _notifications if _pile.is_empty() else _devant
+	colonne.add_child(p)
+	while colonne.get_child_count() > (4 if colonne == _notifications else 2):          # devant une fenêtre : son titre reste lisible
+		var ancien := colonne.get_child(0)
+		for n in colonne.get_children().slice(0, -1):          # une nouvelle importante reste plus longtemps qu'une information
+			if n.get_meta("genre") == "info":
+				ancien = n
+				break
+		colonne.remove_child(ancien)
 		ancien.queue_free()
 	var tw := p.create_tween()
 	tw.tween_interval(3.6)
 	tw.tween_property(p, "modulate:a", 0.0, 0.6)
 	tw.tween_callback(p.queue_free)
-	p.set_meta("duree", tw)
-	_place_notifications()
-
-
-## Fenêtre ouverte : ce qu'elle répond (un refus, une confirmation) passe devant elle, le dernier message seulement ; les messages d'avant
-## attendent qu'on la ferme, sans vieillir.
-func _place_notifications() -> void:
-	var devant := not _pile.is_empty()
-	_racine.move_child(_notifications, -1 if devant else 0)
-	var l := _notifications.get_children()
-	var dernier: Node = null
-	for p: Node in l:
-		if p.get_meta("devant", false):
-			dernier = p
-	for p: Control in l:
-		p.visible = not devant or p == dernier
-		var tw: Variant = p.get_meta("duree", null)
-		if tw is Tween and (tw as Tween).is_valid():
-			if p.visible:
-				(tw as Tween).play()
-			else:
-				(tw as Tween).pause()
 
 
 ## Laisse libres les `hauteur` premiers pixels de l'écran (rétroviseur de la poursuite…) ; 0 : place normale.
 func descendre_notifications(hauteur: float) -> void:
 	_notifications.offset_top = 16.0 + hauteur
+	_devant.offset_top = _notifications.offset_top
 
 
 ## Textes des notifications visibles (tests).
 func notifications_visibles() -> Array[String]:
 	var t: Array[String] = []
-	for p in _notifications.get_children():
+	for p in _notifications.get_children() + _devant.get_children():
 		t.append((p.get_child(0) as Label).text)
 	return t
 
@@ -143,7 +136,10 @@ func ouvrir(p: Control) -> void:
 		_pile[-1].visible = false
 	_pile.append(p)
 	_racine.add_child(p)
-	_place_notifications()
+	for n in _notifications.get_children().slice(-2):          # message qui vient de partir : la fenêtre ne le cache pas
+		if Time.get_ticks_msec() - int(n.get_meta("a", 0)) < 700:
+			n.reparent(_devant)
+	_racine.move_child(_devant, -1)
 	_regler_pause()
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -159,13 +155,14 @@ func fermer(p: Control = null) -> void:
 	var cible: Control = p if p != null else _pile[-1]
 	_pile.erase(cible)
 	cible.queue_free()
-	_place_notifications()
 	_regler_pause()
 	if not _pile.is_empty():
 		_pile[-1].visible = true
 		if _pile[-1].has_method("_a_l_ouverture"):
 			_pile[-1].call("_a_l_ouverture")
 	else:
+		for n in _devant.get_children():
+			n.reparent(_notifications)
 		avaler_touches()
 		if DisplayServer.get_name() != "headless":
 			Input.mouse_mode = _souris_avant
