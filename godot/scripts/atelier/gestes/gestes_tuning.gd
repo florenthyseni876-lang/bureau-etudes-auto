@@ -7,8 +7,8 @@ extends Node3D
 ##   roues, pneus, freins, suspension : écrous, chandelles, roues, pièces, couple · échappement : colliers et ligne, dessous ·
 ##   turbo, admission : baie moteur, capot ouvert · cartographie : valise, sangles du banc · peinture : ponçage, apprêt, deux couches
 ##   au pistolet, cuisson, polissage, panneau par panneau · le reste : fixations, dépose, pose.
-## L'aspect de la voiture se déduit de l'étape : on peut mélanger gestes et boutons. Une étape entamée se reprend au début après un
-## chargement.
+## L'aspect de la voiture se déduit de l'étape : on peut mélanger gestes et boutons. Les gestes faits d'une étape entamée
+## sont gardés avec la commande (`faits`) : après un chargement, elle reprend où elle en était.
 
 const PREFIXE := "prepa:"
 const PRES := 15.0
@@ -18,6 +18,12 @@ const MOYEUX := ["hubFL", "hubFR", "hubRL", "hubRR"]
 const FAMILLES := {"susp": "susp", "brakes": "freins", "tyres": "pneus", "exh": "echap", "tips": "echap", "boost": "turbo", "adm": "admission", "inter": "admission", "ecu": "ecu"}
 const SUR_CHANDELLES := ["roues", "susp", "freins", "pneus", "echap"]
 const DESSOUS := ["clutch", "fly", "gear", "lsd", "arb", "neon"]
+const RESSORTS := [0xd02a20, 0xb4bcc6, 0x838b95]     ## couleurs du châssis (scripts/voitures/chassis.gd) : ressorts arrière…
+const AMORTISSEURS := [0x4a5664, 0xd2d6da]            ## … corps et tige des amortisseurs
+const SILENCIEUX := [0x9b9a92]
+const SORTIE := [0xdfe2e5]
+const PARTOUT := AABB(Vector3(-5, -5, -5), Vector3(10, 10, 10))
+const TERNE := 0.3                   ## brillant de la peinture sèche avant le polissage
 const APPRET := Color(0.52, 0.53, 0.54)
 
 var jeu: Jeu
@@ -146,9 +152,23 @@ func _ouvrir(o: Dictionary, v: Voiture) -> void:
 			_etape_peinture(w)
 		_:
 			_etape_fixations(w)
+	_reprendre(w)
 	w.haut = w.cible
 	w.capot = w.capot_cible
 	_appliquer(w)
+
+
+## Refait d'un coup les gestes déjà faits de cette étape (partie rechargée, joueur parti puis revenu). Chez l'invité, l'hôte les dit.
+func _reprendre(w: Dictionary) -> void:
+	var d: Dictionary = (w.o as Dictionary).get("faits", {})
+	if Partie.invite or d.is_empty() or int(d.i) != int(w.i) or (d.f as Array).size() >= (w.points as Array).size():
+		return
+	for x: Variant in d.f:
+		var k := int(x)
+		if k < (w.points as Array).size() and not w.points[k].fait:
+			w.points[k].fait = true
+			if (w.points[k].effet as Callable).is_valid():
+				w.points[k].effet.call()
 
 
 func _fermer(id: String) -> void:
@@ -200,10 +220,12 @@ func _point(w: Dictionary, rang: int, zone: String, cle: String, pos: Vector3, l
 	n.position = pos
 	var p := {"rang": rang, "fait": false, "lab": lab, "effet": effet}
 	(w.points as Array).append(p)
+	var numero := (w.points as Array).size() - 1
 	var it := Interactif.creer("%s%s:%s:%s" % [PREFIXE, w.o.id, zone, cle], n, lab, func() -> void:
 		p.fait = true
 		if effet.is_valid():
 			effet.call()
+		_noter(w, numero)
 		_avancer(w), duree)
 	it.visible = func() -> bool: return not p.fait and rang == _rang(w)
 	it.raison = _raison.bind(w)
@@ -235,17 +257,25 @@ func _raison(w: Dictionary) -> String:
 	return ""
 
 
+func _noter(w: Dictionary, numero: int) -> void:
+	var o: Dictionary = w.o
+	if int((o.get("faits", {}) as Dictionary).get("i", -1)) != int(w.i):
+		o["faits"] = {"i": int(w.i), "f": []}
+	(o.faits.f as Array).append(numero)
+
+
 func _avancer(w: Dictionary) -> void:
 	if (w.points as Array).any(func(p: Dictionary) -> bool: return not p.fait):
 		return
 	var c := _clients()
 	var o: Dictionary = w.o
+	o.erase("faits")
 	var r := c.etape(o, int(w.i))
 	if not r.ok:       # ne devrait pas arriver : la pièce est vérifiée avant le premier geste
 		Interface.notifier(str(r.msg), "attention")
 		_fermer(o.id)
 		return
-	w.apercu = false
+	w.apercu = w.fam in ["peinture", "film"] and w.s.kind != "prep"      # l'apprêt reste ; sinon la vraie peinture revient à la fermeture
 	if r.get("banc", false) and jeu.atelier.qui != "g":      # fait par l'invité : pas de fenêtre chez l'hôte
 		var vue := Interface.panneau_actif()
 		if vue is VueAtelier:
@@ -355,8 +385,7 @@ func _etape_roues(w: Dictionary) -> void:
 	if fam == "susp":
 		w.pieces["chassis"] = c.separer_chassis(["amort"])
 		for i in 4:
-			w.pieces["vieux%d" % i] = _combine(w, i, false)
-			w.pieces["neuf%d" % i] = _combine(w, i, true)
+			w.pieces["neuf%d" % i] = _combine(w, i)
 	match kind:
 		"dep":
 			_etat_corner(w, "vieux")
@@ -415,7 +444,10 @@ func _corner(w: Dictionary, i: int, etat: String) -> void:
 		c.freins[i].visible = etat != ""
 	if w.fam != "susp":
 		return
-	(w.pieces["vieux%d" % i] as Node3D).visible = etat == "vieux" and i >= 2
+	if i >= 2 and etat != "vieux" and not w.pieces.has("sans%d" % i):       # à l'arrière, ressort et amortisseur font partie du châssis
+		w.pieces["sans%d" % i] = true
+		var m := _moyeu(w, i, 0.0)
+		c.retirer_du_chassis(RESSORTS + AMORTISSEURS, AABB(Vector3(m.x - _cote(i) * 0.13 - 0.17, m.y - 0.12, m.z - 0.22), Vector3(0.34, 0.6, 0.45)))
 	(w.pieces["neuf%d" % i] as Node3D).visible = etat == "neuf"
 	var d: Dictionary = (w.pieces.chassis as Dictionary).get("amort:%d" % i, {})
 	if not d.is_empty():
@@ -423,15 +455,14 @@ func _corner(w: Dictionary, i: int, etat: String) -> void:
 		(d.neuve as Node3D).visible = false
 
 
-## Ressort hélicoïdal et amortisseur d'un coin.
-func _combine(w: Dictionary, i: int, neuf: bool) -> Node3D:
+## Ressort hélicoïdal et amortisseur neufs d'un coin.
+func _combine(w: Dictionary, i: int) -> Node3D:
 	var n := Node3D.new()
 	(w.groupe as Node3D).add_child(n)
 	n.position = _moyeu(w, i, -0.13) + Vector3(0, 0.05, 0)
 	n.rotation.z = _cote(i) * 0.13
 	n.visible = false
-	var teinte := Color(0.75, 0.09, 0.07) if neuf else Color(0.16, 0.15, 0.14)
-	var corps := Outils3D.materiau(Color(0.85, 0.65, 0.1) if neuf else Color(0.24, 0.22, 0.2), 0.4, 0.5)
+	var corps := Outils3D.materiau(Color(0.85, 0.65, 0.1), 0.4, 0.5)
 	var tige := Outils3D.materiau(Color(0.85, 0.86, 0.88), 0.2, 0.9)
 	Outils3D.cylindre(n, 0.027, 0.24, Vector3(0, 0.1, 0), corps, 14)
 	Outils3D.cylindre(n, 0.012, 0.2, Vector3(0, 0.3, 0), tige, 10)
@@ -439,7 +470,7 @@ func _combine(w: Dictionary, i: int, neuf: bool) -> Node3D:
 		Outils3D.cylindre(n, 0.066, 0.012, Vector3(0, y, 0), corps, 18)
 	var m := MeshInstance3D.new()
 	m.mesh = _helice(0.055, 0.0075, 0.26, 6.0)
-	m.material_override = Outils3D.materiau(teinte, 0.4, 0.3)
+	m.material_override = Outils3D.materiau(Color(0.75, 0.09, 0.07), 0.4, 0.3)
 	m.position.y = 0.108
 	n.add_child(m)
 	return n
@@ -481,12 +512,15 @@ func _etape_echappement(w: Dictionary) -> void:
 		fix = [ex + Vector3(0.05, 0.02, 0.12), ex + Vector3(-0.05, 0.02, 0.12)]
 	else:
 		w.pieces["ligne"] = _ligne(w, ex, fix)
+	var deposer := func() -> void: c.retirer_du_chassis(SORTIE if embouts else SILENCIEUX + SORTIE, PARTOUT)
+	if w.s.kind != "dep":
+		deposer.call()
 	match str(w.s.kind):
 		"dep":
 			_lever(w, 0)
 			for j in fix.size():
 				_point(w, 1, "dessous", "collier:%d" % j, fix[j], "Dévisser le collier d'échappement (%d/%d)" % [j + 1, fix.size()], 0.8, "cliquet", "cliquet et dégrippant")
-			_point(w, 2, "dessous", "ligne", ex + Vector3(0, 0.05, 0.4), "Déposer l'ancien %s" % ("embout" if embouts else "silencieux"), 1.2, "vis", "à la main", Callable(), 0.2)
+			_point(w, 2, "dessous", "ligne", ex + Vector3(0, 0.05, 0.4), "Déposer l'ancien %s" % ("embout" if embouts else "silencieux"), 1.2, "vis", "à la main", deposer, 0.2)
 		"pose":
 			w.cible = LEVEE
 			_point(w, 0, "dessous", "ligne", ex + Vector3(0, 0.05, 0.4), "Présenter %s neu%s" % [nom, "f" if embouts else "ve"], 1.3, "vis", "à la main", func() -> void:
@@ -648,42 +682,50 @@ func _panneaux(c: Carrosserie) -> Array:
 func _etape_peinture(w: Dictionary) -> void:
 	var c := (w.voiture as Voiture).carrosserie
 	var pan := _panneaux(c)
-	var it: Dictionary = w.o.items[int(w.s.i)]
 	var film: bool = w.fam == "film"
+	var avant: Color = c.mat_caisse.get_shader_parameter("teinte")
 	var n := pan.size()
 	var serie := func(rang: int, cle: String, verbe: String, duree: float, son: String, outil: String, effet: Callable) -> void:
 		for j in n:
 			_point(w, rang, "carrosserie", "%s:%d" % [cle, j], pan[j][1], "%s %s" % [verbe, pan[j][0]], duree, son, outil, effet.bind(j) if effet.is_valid() else Callable(), 0.3)
-	var teinter := func(a: Color, b: Color, total: float) -> Callable:
-		return func(_j: int) -> void:
-			w["couche"] = float(w.get("couche", 0.0)) + 1.0
-			w.apercu = true
-			c.regler_peintures(MateriauxVoiture.peinture(a.lerp(b, minf(1.0, float(w.couche) / total)), "mat"), MateriauxVoiture.peinture(a.lerp(b, minf(1.0, float(w.couche) / total)), "mat"))
+	var peinte := PanneauxPeinture.new(c)
+	var apres := func(l: Array[ShaderMaterial]) -> void:       # la voiture prend sa nouvelle peinture, cachée sous ce qu'il reste de l'ancienne
+		w.apercu = true
+		peinte.commencer(l)
+	var finale := func() -> void:
+		_apercu(w)
+		apres.call([c.mat_caisse, c.mat_capot] as Array[ShaderMaterial])
+	var passer := func(j: int, teinte: Color, part: float, vernis: float) -> void: peinte.passer(j, teinte, part, vernis)
 	match str(w.s.kind):
 		"prep":
 			if film:
 				serie.call(0, "degraisser", "Dégraisser", 0.8, "vis", "chiffon et dégraissant", Callable())
 			else:
-				serie.call(0, "poncer", "Poncer", 1.1, "vis", "ponceuse orbitale", Callable())
-				serie.call(1, "appret", "Passer l'apprêt sur", 0.9, "verse", "pistolet", teinter.call(c.couleur, APPRET, float(n)))
+				apres.call([MateriauxVoiture.peinture(APPRET, "mat"), MateriauxVoiture.peinture(APPRET, "mat")] as Array[ShaderMaterial])
+				peinte.tout(avant, 0.0, 1.0)
+				serie.call(0, "poncer", "Poncer", 1.1, "vis", "ponceuse orbitale", func(j: int) -> void: passer.call(j, avant.lerp(Color(0.6, 0.6, 0.6), 0.25), 0.0, 0.04))
+				serie.call(1, "appret", "Passer l'apprêt sur", 0.9, "verse", "pistolet", func(j: int) -> void: passer.call(j, APPRET, 1.0, 1.0))
 		"paint":
 			if film:
-				serie.call(0, "film", "Poser et maroufler le film sur", 1.3, "vis", "raclette et décapeur thermique", func(j: int) -> void:
-					if j == 0:
-						_apercu(w))
+				finale.call()
+				peinte.tout(avant, 0.0, 1.0)
+				serie.call(0, "film", "Poser et maroufler le film sur", 1.3, "vis", "raclette et décapeur thermique", func(j: int) -> void: passer.call(j, avant, 1.0, 1.0))
 			else:
-				var teinte := RenduTuning.couleur(int(it.c))
-				teinter.call(APPRET, APPRET, 1.0).call(0)
-				w["couche"] = 0.0
-				serie.call(0, "couche1", "Première couche sur", 1.0, "verse", "pistolet", teinter.call(APPRET, teinte, n * 1.4))
-				serie.call(1, "couche2", "Seconde couche sur", 1.0, "verse", "pistolet", teinter.call(APPRET, teinte, n * 1.4))
+				finale.call()
+				peinte.tout(APPRET, 0.0, 0.12)
+				serie.call(0, "couche1", "Première couche sur", 1.0, "verse", "pistolet", func(j: int) -> void: passer.call(j, APPRET, 0.6, 0.2))
+				serie.call(1, "couche2", "Seconde couche sur", 1.0, "verse", "pistolet", func(j: int) -> void: passer.call(j, APPRET, 1.0, TERNE))
 		"dry":
+			finale.call()
+			peinte.tout(APPRET, 1.0, TERNE)
 			var mur := Vector3(c.W * 0.5 + 0.7, 1.2, -c.L * 0.3)
 			_point(w, 0, "carrosserie", "lampes", mur, "Allumer les lampes de cuisson", 0.8, "vis", "commande de la cabine", func() -> void: _lampes(w), 0.2)
 			_point(w, 1, "carrosserie", "cuire", mur, "Cuire la peinture à 60 °C", 2.6, "", "commande de la cabine", Callable(), 0.2)
 			_point(w, 2, "carrosserie", "doigt", Vector3(c.W * 0.49, 0.72, 0.1), "Vérifier que la peinture est sèche", 0.8, "", "au toucher", Callable(), 0.3)
 		"reg":
-			serie.call(0, "polir", "Polir", 1.0, "vis", "polisseuse", Callable())
+			finale.call()
+			peinte.tout(APPRET, 1.0, TERNE)
+			serie.call(0, "polir", "Polir", 1.0, "vis", "polisseuse", func(j: int) -> void: passer.call(j, APPRET, 1.0, 1.0))
 
 
 func _lampes(w: Dictionary) -> void:

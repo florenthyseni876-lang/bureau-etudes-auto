@@ -8,6 +8,8 @@ func plans() -> Dictionary:
 		"gestes_tuning_echappement": [11.0 * 60, _plan_echappement],
 		"gestes_tuning_turbo": [11.0 * 60, _plan_turbo],
 		"gestes_tuning_peinture": [11.0 * 60, _plan_peinture],
+		"gestes_tuning_peinture2": [11.0 * 60, _plan_peinture2],
+		"gestes_tuning_dessous": [11.0 * 60, _plan_dessous],
 		"gestes_tuning_jantes": [11.0 * 60, _plan_jantes],
 	}
 
@@ -85,3 +87,15 @@ func _plan_peinture() -> void:
 
 func _plan_jantes() -> void:
 	await _poser("prepa", "tune1", [{"k": "wheels", "m": "multi10", "i": 18, "c": 12896462}], 1, 4, false, 2.6, Vector3(1, 0, 1.0))
+
+
+## Première couche : trois panneaux peints, les autres encore à l'apprêt.
+func _plan_peinture2() -> void:
+	await _poser("style", "tune2", [{"k": "paint", "f": "nacre", "c": 2046602, "c2": null}], 1, 2, false, 2.6, Vector3(0.7, 0, 0.95))
+	jeu.pieton.regarder(Tuning.de(jeu).clients.voiture_de(Tuning.de(jeu).clients.commandes[0]).to_global(Vector3(0.35, 0.75, 0.9)))
+	await _attendre(10)
+
+
+## Suspension et silencieux d'origine déposés : le châssis nu.
+func _plan_dessous() -> void:
+	await _poser("prepa", "tune1", [{"k": "part", "id": "exh2"}], 1, 0, true, 3.0, Vector3(0.2, 0, -1))
