@@ -186,7 +186,7 @@ static func bureau_de_vente(n: Node3D, accent: Color) -> void:
 	telephone(t, Vector3(0.62, 0, -0.18), deg_to_rad(170))
 	presentoir(t, Vector3(0.62, 0, 0.2), deg_to_rad(-12), accent)
 	bloc_notes(t, Vector3(0.1, 0, 0.1), 0.1)
-	for q: Array in [[-0.45, 0.95, PI], [0.45, 0.95, PI]]:
+	for q: Array in [[-0.45, 0.95, PI], [0.45, 0.95, PI], [0.0, -0.7, 0.0]]:
 		var c := _groupe(n, Vector3(q[0], 0, q[1]), q[2])
 		var tissu := _m(Color("4a5160"), 0.8)
 		Outils3D.boite(c, Vector3(0.46, 0.07, 0.46), Vector3(0, 0.45, 0), tissu)

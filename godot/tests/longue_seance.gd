@@ -13,6 +13,7 @@ var car: Carriere
 var fautes: Array[String] = []
 var releves: Array[Dictionary] = []
 var temps: Array[float] = []
+var calme := 0.0                  ## ms par image à l'allure normale
 var compte := {"continu": 0, "rendues": 0, "tuning": 0, "ecrans": 0, "km": 0.0}
 var action := ""                     ## ce que fait la séance, pour savoir d'où vient une image longue
 var pires := {}                     ## action → [pire image (ms), nombre d'images de plus de 50 ms]
@@ -64,6 +65,7 @@ func _images(n: int) -> void:
 
 func _derouler() -> void:
 	seed(12)
+	Panneau.immediat = false                 # les écrans se bâtissent au fil des images, comme pour le joueur
 	Partie.depuis_dictionnaire({"argent": 3000.0, "jour": 1, "minute": 480.0})
 	jeu = (load("res://scenes/jeu.tscn") as PackedScene).instantiate()
 	jeu.reprendre_sauvegarde = false
@@ -79,12 +81,13 @@ func _derouler() -> void:
 	var debut := Time.get_ticks_msec()
 	for j in _option("jours", 30):
 		await _une_journee(j)
+		await _au_calme()
 		if (j + 1) % 5 == 0:
 			await _recharger()
 		_relever("jour %d" % (j + 1))
 	_plus_gros()
 	print("CARRIÈRE : %s en %.0f s" % [compte, (Time.get_ticks_msec() - debut) / 1000.0])
-	_juger("carrière", 6)
+	_juger("carrière", 13)                    # à partir du jour où l'équipe est là : la même vie jusqu'au bout
 	releves.clear()
 	await _constructeur(_option("trimestres", 40))
 	_juger("constructeur", 4)
@@ -148,6 +151,19 @@ func _travail_continu() -> void:
 	compte.continu += int(jeu.atelier.stats.rendues) - n
 	tc.arreter()
 	await _images(5)
+
+
+## Le temps d'une image à l'allure normale du jeu : pendant la journée, l'horloge va des centaines de fois trop vite, et l'équipe avec.
+func _au_calme() -> void:
+	action = "au calme"
+	await _images(20)
+	var l := []
+	for i in 120:
+		var t := Time.get_ticks_usec()
+		await get_tree().process_frame
+		l.append((Time.get_ticks_usec() - t) / 1000.0)
+	l.sort()
+	calme = l[60]
 
 
 func _jour_attendu(j: int) -> int:
@@ -298,12 +314,12 @@ func _relever(nom: String) -> void:
 	var n := temps.size()
 	var r := {"nom": nom, "objets": int(Performance.get_monitor(Performance.OBJECT_COUNT)), "noeuds": int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
 		"orphelins": int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)), "ressources": int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)),
-		"memoire": OS.get_static_memory_usage() / 1048576.0, "image": temps[n / 2] if n > 0 else 0.0, "p99": temps[int(n * 0.99)] if n > 0 else 0.0, "pire": temps[-1] if n > 0 else 0.0,
+		"memoire": OS.get_static_memory_usage() / 1048576.0, "image": temps[n / 2] if n > 0 else 0.0, "calme": calme, "p99": temps[int(n * 0.99)] if n > 0 else 0.0, "pire": temps[-1] if n > 0 else 0.0,
 		"points": jeu.interactions.liste.size(), "voitures": jeu.voitures.size(), "partie": FileAccess.get_file_as_bytes(F).size() / 1024.0}
 	temps.clear()
 	releves.append(r)
-	print("%-13s objets %6d · nœuds %5d (orphelins %d) · ressources %5d · %6.1f Mo · image %.2f ms, p99 %.1f, pire %.0f · points %d · voitures %d · partie %.0f Ko · corps gardés %d" % [
-		r.nom, r.objets, r.noeuds, r.orphelins, r.ressources, r.memoire, r.image, r.p99, r.pire, r.points, r.voitures, r.partie, CorpsPersonnage._maillages.size()])
+	print("%-13s objets %6d · nœuds %5d (orphelins %d) · ressources %5d · %6.1f Mo · image %.2f ms (au calme %.2f), p99 %.1f, pire %.0f · points %d · voitures %d · partie %.0f Ko · corps gardés %d" % [
+		r.nom, r.objets, r.noeuds, r.orphelins, r.ressources, r.memoire, r.image, r.calme, r.p99, r.pire, r.points, r.voitures, r.partie, CorpsPersonnage._maillages.size()])
 
 
 ## Croissance entre le premier tiers et le dernier (moyennes) : le jeu ne doit ni grossir ni ralentir.
@@ -313,7 +329,7 @@ func _juger(quoi: String, saut: int) -> void:
 		return
 	var k := l.size() / 3
 	var moyenne := func(t: Array, c: String) -> float: return t.reduce(func(s: float, r: Dictionary) -> float: return s + float(r[c]), 0.0) / t.size()
-	for x: Array in [["objets", 1.1], ["noeuds", 1.1], ["ressources", 1.15], ["memoire", 1.1], ["image", 1.25], ["points", 1.15], ["voitures", 1.3]]:
+	for x: Array in [["objets", 1.1], ["noeuds", 1.1], ["ressources", 1.15], ["memoire", 1.1], ["calme", 1.25], ["points", 1.15], ["voitures", 1.3]]:
 		var a: float = moyenne.call(l.slice(0, k), x[0])
 		var b: float = moyenne.call(l.slice(-k), x[0])
 		if b > a * float(x[1]):
@@ -384,6 +400,7 @@ func _constructeur(n: int) -> void:
 			EcranMarque.ouvrir(car, 0, lu)
 			await _images(3)
 		if i % 2 == 1:
+			await _au_calme()
 			_relever("trimestre %d" % (i + 1))
 	for x: Dictionary in e.G.models:
 		vendues += float(x.sold)

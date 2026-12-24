@@ -9,7 +9,7 @@
 cd "$(dirname "$0")/.."
 DOSSIER="$(mktemp -d)"
 # les domaines les plus longs partent les premiers (l'ordre ne change que la durée totale)
-LONGS="reseau_tuning aide_niveaux police reseau_atelier reseau_associes reseau carriere regions atelier circulation voitures conduite gestes aide noyau"
+LONGS="reseau_tuning aide_niveaux aide_pannes police reseau_atelier reseau_associes reseau carriere regions atelier circulation voitures conduite gestes aide noyau"
 export DOSSIER LIMITE="${LIMITE_TESTS:-600}"
 
 # Lance un domaine : lancer_domaine <nom> <arguments du lanceur…> ; code 200 si le moteur est toujours là 30 s après le bilan (arrêt bloqué) : sa pile est dans le journal.

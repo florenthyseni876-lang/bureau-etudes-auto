@@ -9,6 +9,7 @@ func plans() -> Dictionary:
 		"pont_leve": [10.0 * 60, _plan_pont_leve],
 		"atelier_client_comptoir": [9.0 * 60, _plan_client_comptoir],
 		"atelier_devis": [9.0 * 60, _plan_devis],
+		"atelier_devis_rupture": [9.0 * 60, _plan_devis_rupture],
 		"atelier_vidange_pont": [10.5 * 60, _plan_vidange],
 		"atelier_remplissage": [11.0 * 60, _plan_remplissage],
 		"atelier_panneau_roues": [11.0 * 60, _plan_panneau_roues],
@@ -324,3 +325,18 @@ func _plan_piece_deposee(tpl: String, id: String, etat: int) -> void:
 			break
 	jeu.pieton.regarder(p)
 	await _attendre(20)
+
+
+## Comptoir : la pièce manque au stock, dit avant d'accepter.
+func _plan_devis_rupture() -> void:
+	var a := jeu.atelier
+	Interface.fermer_tout()
+	for id: String in ["huile", "filtre_huile"]:
+		while a.stock.qte("garage1", id) > 0:
+			a.stock.prendre("garage1", id)
+	var o := a.faire_venir_client(true, {"tpl": "vidange", "mdl": "clio5"})
+	await _attendre(2)
+	o.etat = "accueil"
+	await _a_pied()
+	PanneauxAtelier.comptoir(a, "garage1")
+	await _attendre(4)

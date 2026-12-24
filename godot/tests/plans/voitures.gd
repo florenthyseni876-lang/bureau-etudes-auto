@@ -27,6 +27,7 @@ func plans() -> Dictionary:
 		"voitures_dessus": [10.5 * 60, _plan_dessus],
 		"voitures_34_haut": [10.5 * 60, _plan_34_haut],
 		"voitures_moteurs": [11.0 * 60, _plan_moteurs.bind("")],
+		"voitures_exterieurs": [15.0 * 60, _plan_exterieurs],
 		"voitures_dessous": [11.0 * 60, _plan_sous_les_voitures],
 		"voitures_rue": [10.5 * 60, _plan_rue],
 	}
@@ -461,3 +462,46 @@ func _plan_sous_les_voitures() -> void:
 	planche.save_png("res://captures/voitures_dessous_planche%s.png" % ("" if fin else "_avant"))
 	await _attendre(2)
 	baladeuse.queue_free()
+
+
+## Les quinze modèles les plus croisés : trois quarts avant et arrière, de près. SUFFIXE=_avant pour comparer, MOTEURS=clio4,… : d'autres
+## (un seul : quatre vues rapprochées).
+func _plan_exterieurs() -> void:
+	_preparer_studio()
+	for c in _studio.get_children():
+		if c is Carrosserie:
+			c.queue_free()
+	var e := OS.get_environment("MOTEURS")
+	var l := Array(e.split(",")) if e != "" else ["clio4", "p208", "p308", "c3", "sandero", "megane3", "golf7", "yaris3", "fiesta7", "corsa6", "kangoo2", "partner2", "fiat500", "p206", "golf4"]
+	var teintes := [Color("8a1c1c"), Color("20406b"), Color("8d9298"), Color("e6e7e4"), Color("2a2c30")]
+	var un := l.size() == 1
+	var planche := Image.create(1280, 720, false, Image.FORMAT_RGB8) if un else Image.create(1920, 1080 * 2, false, Image.FORMAT_RGB8)
+	var fov := _camera.fov
+	for i in l.size():
+		var c := _poser(l[i], Vector3.ZERO, 0.0, teintes[i % 5])
+		var L := float(c.modele.car.L)
+		var vues := [[Vector3(1.7, 1.15, L * 0.5 + 2.3), Vector3(0.12, 0.62, L * 0.3)], [Vector3(-1.9, 1.25, -L * 0.5 - 2.3), Vector3(-0.12, 0.7, -L * 0.3)]]
+		if un:
+			vues = [[Vector3(0.7, 0.85, L * 0.5 + 1.5), Vector3(0.35, 0.6, L * 0.5 - 0.3)], [Vector3(1.9, 0.75, L * 0.5 + 0.2), Vector3(0.7, 0.45, L * 0.28)], [Vector3(-1.2, 0.95, -L * 0.5 - 1.4), Vector3(-0.4, 0.7, -L * 0.5 + 0.3)], [Vector3(3.2, 1.2, 0.2), Vector3(0.6, 0.75, 0.0)]]
+		_camera.fov = 30.0 if not un else 42.0
+		for j in vues.size():
+			_camera.global_position = STUDIO + (vues[j][0] as Vector3)
+			_camera.look_at(STUDIO + (vues[j][1] as Vector3))
+			await _attendre(4)
+			await RenderingServer.frame_post_draw
+			var im := get_viewport().get_texture().get_image()
+			im.convert(Image.FORMAT_RGB8)
+			if un:
+				im.resize(640, 360, Image.INTERPOLATE_LANCZOS)
+				planche.blit_rect(im, Rect2i(0, 0, 640, 360), Vector2i((j % 2) * 640, (j / 2) * 360))
+			else:
+				im.resize(384, 216, Image.INTERPOLATE_LANCZOS)
+				planche.blit_rect(im, Rect2i(0, 0, 384, 216), Vector2i((i % 5) * 384, (i / 5) * 432 + j * 216))
+		if i < l.size() - 1:
+			c.queue_free()
+			await _attendre(1)
+	_camera.fov = fov
+	if not un:
+		planche.crop(1920, 432 * ceili(l.size() / 5.0))
+	planche.save_png("res://captures/voitures_exterieurs%s%s.png" % ["_" + str(l[0]) if un else "_planche", OS.get_environment("SUFFIXE")])
+	await _attendre(2)

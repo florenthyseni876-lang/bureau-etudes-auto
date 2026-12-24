@@ -138,6 +138,7 @@ func _poser_vendeur(cm: Concession, id: String) -> void:
 	var i := _interactif("concession:%s:vendeur" % id, _point(cm, cm.vendeur + Vector3(0, 1.3, 0)), func() -> String:
 		return "Parler à %s (%s)" % [v.nom, "vendeuse" if v.fem else "vendeur"], func() -> void: PanneauxConcession.ouvrir(carriere, id))
 	i.rayon = 0.4
+	i.visible = func() -> bool: return p.visible
 
 
 func _process(delta: float) -> void:
@@ -156,6 +157,12 @@ func _process(delta: float) -> void:
 		var p: Personnage = x.perso
 		var d := p.global_position.distance_to(q)
 		p.set_process(d < 80.0)
+		# fermé : le vendeur rentre chez lui, sans disparaître sous les yeux du joueur (l'annonce et les voitures restent à lire)
+		if p.visible != PersonnelLieux.ouvert() and (d > 16.0 or not p.visible and d > 6.0):
+			p.visible = PersonnelLieux.ouvert()
+		if not p.visible:
+			x.vu = false
+			continue
 		if d > 30.0:
 			x.vu = false
 		p.pose = "salue" if d < 16.0 and d > 3.5 else "idle"
