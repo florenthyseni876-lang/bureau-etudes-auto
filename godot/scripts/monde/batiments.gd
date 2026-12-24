@@ -24,7 +24,7 @@ const TEINTES := {
 }
 
 var _murs := {}      ## Vector2i (quartier) → SurfaceTool des façades
-var devantures := Devantures.new(self)
+var devantures := Devantures.new()
 var _toits := {}     ## Vector2i → SurfaceTool des toits à deux pans
 var materiau_facade: ShaderMaterial
 var materiau_tuiles: StandardMaterial3D
@@ -194,7 +194,7 @@ func batiment(options: Dictionary) -> void:
 		var f := Vector3(cx, 0, cz) + n * (absf(n.x) * w * 0.5 + absf(n.z) * d * 0.5)
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(absf(cx * 31.0 + cz * 17.0))
-		devantures.poser(f, n, w if absf(n.z) > 0.5 else d, bool(o.get("commerces", false)), o.get("auvent", Color(0.55, 0.16, 0.12)), rng)
+		devantures.poser(self, f, n, w if absf(n.z) > 0.5 else d, bool(o.get("commerces", false)), o.get("auvent", Color(0.55, 0.16, 0.12)), rng)
 
 
 ## Reliefs de façade (js/45b : winRow sill/lintel/shut, balcony, roofFlat clutter) : appuis et linteaux des fenêtres de la
