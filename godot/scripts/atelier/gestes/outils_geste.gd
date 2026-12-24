@@ -128,6 +128,8 @@ static func demande(it: Interactif, mdl: String) -> Array:
 				return _dire("cliquet", mdl, "plug")
 			"filtre":
 				return _dire("cle_filtre", mdl) if not t.begins_with("Visser") and not t.begins_with("Poser") and not t.begins_with("Monter") else _dire("main", mdl)
+			"entonnoir":
+				return _dire("entonnoir" if t.begins_with("Placer") else "main", mdl)
 			"verser":
 				return _dire("bidon", mdl)
 		return _dire("main", mdl)

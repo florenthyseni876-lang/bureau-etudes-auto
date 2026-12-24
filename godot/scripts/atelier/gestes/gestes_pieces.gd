@@ -102,6 +102,7 @@ var e := {}
 var _v := {}            ## visuels par pièce : {base, usee, neuve, fix: [], cover}
 var _bougies: Array = []
 var _courroie := {}
+var _portiere: PortierePassager   ## travail dans l'habitacle : filtre derrière la boîte à gants
 var _au_sol := 0        ## nombre de pièces usées posées au sol (rangée près de la voiture)
 
 
@@ -110,7 +111,7 @@ static func pieces_prises() -> Array:
 
 
 func _init() -> void:
-	e = {"phase": "aucun", "s": {}, "bp": {}, "cr": {}, "sk": {}, "bac": {}}
+	e = {"phase": "aucun", "s": {}, "bp": {}, "cr": {}, "sk": {}, "bac": {}, "pdoor": false}
 
 
 # ═══════════ Ce que l'atelier appelle ═══════════
@@ -126,6 +127,8 @@ func completer() -> void:
 	for id: String in SPECS:
 		if _concerne(id) and not _v.has(id):
 			_construire(id)
+	if _v.has("filtre_hab") and _portiere == null:
+		_construire_portiere()
 	if _concerne("bougies") and _bougies.is_empty():
 		_construire_bougies()
 	if _concerne("courroie_acc") and _courroie.is_empty():
@@ -152,6 +155,8 @@ func arreter() -> void:
 	e.phase = "aucun"
 	atelier.jeu.interactions.retirer_par_nom("pieces:%s:" % ordre.id)
 	if voiture and is_instance_valid(voiture):
+		if is_instance_valid(_portiere):
+			_portiere.liberer()
 		voiture.carrosserie.reunir_baie()
 		voiture.carrosserie.reunir_chassis()
 	for id: String in _v:
@@ -206,6 +211,8 @@ func manque() -> String:
 		var k := int(e.cr.k)
 		if k < 7 and (_voulu("courroie_acc") or k > 0):
 			return "Courroie d'accessoires : %s." % _texte_courroie(k).to_lower()
+	if e.pdoor:
+		return "Refermez la portière passager."
 	return ""
 
 
@@ -250,6 +257,8 @@ func suivant() -> Array[String]:
 		var l := _acces("courroie_acc")
 		l.append("courroie:")
 		return l
+	if e.pdoor:
+		return ["portiere"]
 	if not e.sk.is_empty() and (int(e.sk.on) == 0 or (e.sk.f as Array).has(0)):
 		return ["@lever", "protection_vis"] if int(e.sk.on) == 1 else ["@lever", "protection"]
 	return []
@@ -261,12 +270,16 @@ func _acces(id: String) -> Array[String]:
 		"capot":
 			return ["@baisser", "@ouvrir"]
 		"cabine":
+			if id == "filtre_hab" and not e.pdoor:
+				return ["portiere"]
 			return []
 	return ["@lever"]
 
 
 func blocage() -> Array:
 	var l := []
+	if e.pdoor:
+		l.append("la portière passager est ouverte")
 	for id: String in SPECS:
 		if not e.s.has(id):
 			continue
@@ -354,6 +367,7 @@ func faire_tout() -> void:
 	if not e.sk.is_empty():
 		e.sk = {"on": 1, "f": [1, 1, 1, 1]}
 	e.bac = {}
+	e.pdoor = false
 	_visuels()
 
 
@@ -427,7 +441,7 @@ func _zone_visible(id: String) -> bool:
 		"capot":
 			return id in ["ampoules", "essuie"] or int(ordre.st.capot) == 1
 		"cabine":
-			return true
+			return id != "filtre_hab" or bool(e.pdoor)      # portière passager ouverte
 	return atelier.leve(ordre)
 
 
@@ -691,6 +705,8 @@ func _poser_au_sol(n: Node3D) -> void:
 
 
 func _visuels() -> void:
+	if is_instance_valid(_portiere) and _portiere.ouverte != bool(e.pdoor):
+		_portiere.ouvrir(bool(e.pdoor))
 	if voiture == null or not is_instance_valid(voiture):
 		return
 	for id: String in _v:
@@ -896,6 +912,24 @@ func _interactions_piece(id: String) -> void:
 		float(sp.get("rayon", 0.1)), "vis")
 	# durée de pose propre (js/46 poseHold 0,8 s) : réglée à la visée
 	_maintien_selon("piece:%s" % id, func() -> float: return float(sp.get("pose_hold", 0.8)) if int(s.x) == 1 else float(sp.get("dep_hold", 0.7)))
+
+
+# ── portière passager (js/44h) : à ouvrir pour le filtre d'habitacle, à refermer ensuite ──
+
+func _construire_portiere() -> void:
+	_portiere = PortierePassager.creer(voiture)
+	_ajouter("portiere", _portiere.poignee,
+		func() -> String: return "Refermer la portière passager" if e.pdoor else "Ouvrir la portière passager (travail dans l'habitacle)",
+		func() -> void:
+			e.pdoor = not e.pdoor
+			atelier.jeu.bruitages.jouer("portiere"),
+		0.4,
+		func() -> bool: return e.pdoor or _voulu("filtre_hab") or int(e.s.filtre_hab.x) == 1,
+		func() -> String:
+			if e.pdoor and (int(e.s.filtre_hab.x) == 1 or (e.s.filtre_hab.f as Array).has(0)):
+				return "Remettez d'abord le filtre d'habitacle et la trappe."
+			return "Baissez d'abord le pont." if not pont_bas() else "",
+		0.2, "vis")
 
 
 # ── protection sous moteur (js/46u, forme js/44u MWUD.plaque) : tôle boulonnée, facultative ──

@@ -439,6 +439,8 @@ func _test_vidange() -> Array:
 	var pr := gv.point("remplissage")
 	if not await _geste(pr, pref + "remplissage", 0.5, j, dirc + Vector3(0.3, 0, 0), 0.9):
 		return [false, "bouchon de remplissage : " + "; ".join(j)]
+	if not await _geste(pr, pref + "entonnoir", 0.4, j, dirc + Vector3(0.3, 0, 0), 0.9):
+		return [false, "entonnoir : " + "; ".join(j)]
 	await _viser(pr, 0.9, dirc + Vector3(0.3, 0, 0))
 	if _nom_cible() != pref + "verser":
 		return [false, "on ne peut pas verser (cible %s)" % _nom_cible()]
@@ -452,6 +454,8 @@ func _test_vidange() -> Array:
 	var verse := float(a.e.verse)
 	if not await _geste(gv.point("jauge"), pref + "jauge", 0.0, j, dirc + Vector3(-0.3, 0, 0), 0.9):
 		return [false, "jauge : " + "; ".join(j)]
+	if not await _geste(pr, pref + "entonnoir", 0.4, j, dirc + Vector3(0.3, 0, 0), 0.9):
+		return [false, "retirer l'entonnoir : " + "; ".join(j)]
 	if not await _geste(pr, pref + "remplissage", 0.5, j, dirc + Vector3(0.3, 0, 0), 0.9):
 		return [false, "refermer le remplissage : " + "; ".join(j)]
 	# fermer le capot par le panneau du capot
