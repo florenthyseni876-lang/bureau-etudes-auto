@@ -139,6 +139,7 @@ func ouvrir(p: Control) -> void:
 	for n in _notifications.get_children().slice(-2):          # message qui vient de partir : la fenêtre ne le cache pas
 		if Time.get_ticks_msec() - int(n.get_meta("a", 0)) < 700:
 			n.reparent(_devant)
+			((n as PanelContainer).get_theme_stylebox("panel") as StyleBoxFlat).bg_color.a = 1.0      # le titre de la fenêtre ne se lit pas à travers
 	_racine.move_child(_devant, -1)
 	_regler_pause()
 	if DisplayServer.get_name() != "headless":

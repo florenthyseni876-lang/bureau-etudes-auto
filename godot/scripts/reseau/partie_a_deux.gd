@@ -26,7 +26,7 @@ const REPOS_MOT := 0.8              ## s entre deux messages écrits (js/56)
 const REFUS := {
 	"code": "Ce n'est pas le bon code : demandez-le à l'autre joueur.",
 	"complet": "Cette partie a déjà deux joueurs.",
-	"version": "Les deux jeux ne sont pas à la même version : mettez-les à jour.",
+	"version": "Vous et l'autre joueur n'avez pas la même version du jeu. Installez tous les deux la dernière version, puis réessayez.",
 	"patience": "Trop d'essais avec un mauvais code : attendez une demi-minute.",
 }
 
@@ -56,6 +56,7 @@ var _credit := MESSAGES_PAR_S
 var _illisibles := 0
 var _codes_faux := 0
 var _reprise_codes := 0.0
+var _version_dite := 0.0            ## pas deux fois le même avertissement de version en 30 s
 var _voiture_dite := []
 var _mot_dit := -10.0
 var _mot_recu := -10.0
@@ -279,6 +280,10 @@ func _accueillir(qui: int, m: Dictionary) -> void:
 		return
 	if m.v != MessagesReseau.VERSION:
 		refus = "version"
+		if _t >= _version_dite:                # l'hôte aussi doit savoir : c'est peut-être son jeu qui est à mettre à jour
+			_version_dite = _t + 30.0
+			Interface.notifier("%s n'a pas pu vous rejoindre : %s Installez tous les deux la dernière version." % [MessagesReseau.nom_propre(str(m.nom)),
+				"votre version du jeu est plus ancienne que la sienne." if int(m.v) > MessagesReseau.VERSION else "sa version du jeu est plus ancienne que la vôtre."], "attention")
 	elif _lien > 0:
 		refus = "complet"
 	elif _t < _reprise_codes:

@@ -380,1338 +380,1338 @@
  "modeles_clients": {
   "garage1": [
    [
-    "Renault",
-    "Clio IV 1.5 dCi 90",
+    "Rivancel",
+    "Thalie IV 1.5 diesel 90",
     "citadine",
     "clio4"
    ],
    [
-    "Peugeot",
-    "208 I 1.2 VTi 82",
+    "Montbel",
+    "28 1.2 essence 82",
     "citadine",
     "p208"
    ],
    [
-    "Peugeot",
-    "308 II 1.2 PureTech 110",
+    "Montbel",
+    "38 II 1.2 turbo 110",
     "berline",
     "p308"
    ],
    [
-    "Citroën",
-    "C3 II 1.2 PureTech 82",
+    "Javelle",
+    "Galet II 1.2 essence 82",
     "citadine",
     "c3"
    ],
    [
-    "Dacia",
-    "Sandero II 0.9 TCe 90",
+    "Carpata",
+    "Dunara II 0.9 turbo 90",
     "citadine",
     "sandero"
    ],
    [
-    "Renault",
-    "Mégane III 1.5 dCi 110",
+    "Rivancel",
+    "Morgane III 1.5 diesel 110",
     "berline",
     "megane3"
    ],
    [
-    "Volkswagen",
-    "Golf VII 1.6 TDI 105",
+    "Wolfen",
+    "Noroît VII 1.6 diesel 105",
     "berline",
     "golf7"
    ],
    [
-    "Toyota",
-    "Yaris III 1.33 VVT-i 100",
+    "Koroma",
+    "Hana III 1.33 essence 100",
     "citadine",
     "yaris3"
    ],
    [
-    "Ford",
-    "Fiesta VII 1.0 EcoBoost 100",
+    "Dearwood",
+    "Feria VII 1.0 turbo 100",
     "citadine",
     "fiesta7"
    ],
    [
-    "Opel",
-    "Corsa F 1.2 Turbo 100",
+    "Hessler",
+    "Sprinta VI 1.2 turbo 100",
     "citadine",
     "corsa6"
    ],
    [
-    "Renault",
-    "Kangoo II 1.5 dCi 90",
+    "Rivancel",
+    "Wallaby II 1.5 diesel 90",
     "utilitaire",
     "kangoo2"
    ],
    [
-    "Peugeot",
-    "Partner II 1.6 HDi 92",
+    "Montbel",
+    "Compagnon II 1.6 diesel 92",
     "utilitaire",
     "partner2"
    ],
    [
-    "Fiat",
-    "500 II 1.2 8V 69",
+    "Lingotta",
+    "Piccola II 1.2 essence 69",
     "citadine",
     "fiat500"
    ],
    [
-    "Peugeot",
-    "206 1.4 HDi 70",
+    "Montbel",
+    "26 1.4 diesel 70",
     "citadine",
     "p206"
    ],
    [
-    "Citroën",
-    "C1 II 1.0 VVT-i 72",
+    "Javelle",
+    "Puce II 1.0 essence 72",
     "citadine",
     "c1"
    ],
    [
-    "Dacia",
-    "Spring Moteur électrique 33 kW",
+    "Carpata",
+    "Avril électrique 33 kW",
     "citadine",
     "spring"
    ],
    [
-    "Škoda",
-    "Fabia IV 1.0 TSI 95",
+    "Bohéma",
+    "Claudia IV 1.0 turbo 95",
     "citadine",
     "fabia4"
    ],
    [
-    "Dacia",
-    "Jogger 1.0 TSI 95",
+    "Carpata",
+    "Marcheur 1.0 turbo 95",
     "berline",
     "jogger"
    ],
    [
-    "Volkswagen",
-    "Golf IV 1.9 TDI 110",
+    "Wolfen",
+    "Noroît IV 1.9 diesel 110",
     "berline",
     "golf4"
    ],
    [
-    "Renault",
-    "Twingo II 1.2 16V 75",
+    "Rivancel",
+    "Rumba II 1.2 essence 75",
     "citadine",
     "twingo2"
    ],
    [
-    "Peugeot",
-    "301 1.2 PureTech 82",
+    "Montbel",
+    "31 1.2 essence 82",
     "berline",
     "p301"
    ],
    [
-    "Dacia",
-    "Logan III 0.9 TCe 90",
+    "Carpata",
+    "Vasil III 0.9 turbo 90",
     "berline",
     "logan3"
    ]
   ],
   "garage2": [
    [
-    "Renault",
-    "Clio V 1.0 TCe 100",
+    "Rivancel",
+    "Thalie V 1.0 turbo 100",
     "citadine",
     "clio5"
    ],
    [
-    "Renault",
-    "Captur II 1.3 TCe 140",
+    "Rivancel",
+    "Escale II 1.3 turbo 140",
     "suv",
     "captur2"
    ],
    [
-    "Peugeot",
-    "3008 II 1.5 BlueHDi 130",
+    "Montbel",
+    "38 Cross II 1.5 diesel 130",
     "suv",
     "p3008"
    ],
    [
-    "Ford",
-    "Focus IV 1.0 EcoBoost 125",
+    "Dearwood",
+    "Iris IV 1.0 turbo 125",
     "berline",
     "focus4"
    ],
    [
-    "Volkswagen",
-    "Tiguan II 2.0 TDI 150",
+    "Wolfen",
+    "Varan II 2.0 diesel 150",
     "suv",
     "tiguan2"
    ],
    [
-    "Škoda",
-    "Octavia Combi IV 1.5 TSI 150",
+    "Bohéma",
+    "Livia Break IV 1.5 turbo 150",
     "berline",
     "octavia4"
    ],
    [
-    "Dacia",
-    "Duster II 1.5 Blue dCi 115",
+    "Carpata",
+    "Baroud II 1.5 diesel 115",
     "suv",
     "duster2"
    ],
    [
-    "Renault",
-    "Zoe II R135 électrique 100 kW",
+    "Rivancel",
+    "Éva II électrique 100 kW",
     "citadine",
     "zoe"
    ],
    [
-    "Citroën",
-    "Berlingo III 1.5 BlueHDi 130",
+    "Javelle",
+    "Nougat III 1.5 diesel 130",
     "utilitaire",
     "berlingo3"
    ],
    [
-    "Volkswagen",
-    "Polo VI 1.0 TSI 95",
+    "Wolfen",
+    "Brise VI 1.0 turbo 95",
     "citadine",
     "polo6"
    ],
    [
-    "Peugeot",
-    "2008 II 1.2 PureTech 110",
+    "Montbel",
+    "28 Cross II 1.2 turbo 110",
     "suv",
     "p2008"
    ],
    [
-    "Nissan",
-    "Qashqai III 1.3 TCe 140",
+    "Kanawa",
+    "Nomade III 1.3 turbo 140",
     "suv",
     "qashqai3"
    ],
    [
-    "Peugeot",
-    "e-208 Moteur électrique 100 kW",
+    "Montbel",
+    "28 Électrique 100 kW",
     "citadine",
     "e208"
    ],
    [
-    "Peugeot",
-    "508 II 1.5 BlueHDi 130",
+    "Montbel",
+    "58 II 1.5 diesel 130",
     "berline",
     "p508"
    ],
    [
-    "Renault",
-    "Trafic III 2.0 dCi 145",
+    "Rivancel",
+    "Convoi III 2.0 diesel 145",
     "utilitaire",
     "trafic3"
    ],
    [
-    "Volkswagen",
-    "Passat B8 2.0 TDI 150",
+    "Wolfen",
+    "Alizé VIII 2.0 diesel 150",
     "berline",
     "passat8"
    ],
    [
-    "Volkswagen",
-    "Passat Variant B8 2.0 TDI 150",
+    "Wolfen",
+    "Alizé Break VIII 2.0 diesel 150",
     "berline",
     "passat8sw"
    ]
   ],
   "garage3": [
    [
-    "BMW",
-    "Série 3 G20 2.0 d 190 (B47)",
+    "Isarwerk",
+    "Ligne 3 VII 2.0 diesel 190",
     "berline",
     "bmw320d"
    ],
    [
-    "Mercedes-Benz",
-    "Classe C W205 2.1 220 d (OM651)",
+    "Sternau",
+    "Clara IV 2.1 diesel 170",
     "berline",
     "c220d"
    ],
    [
-    "Audi",
-    "A4 B9 2.0 TFSI 190",
+    "Ringel",
+    "N4 V 2.0 turbo 190",
     "berline",
     "a4b9"
    ],
    [
-    "Volvo",
-    "XC60 II 2.0 D4 190",
+    "Skarvik",
+    "Fjord II 2.0 diesel 190",
     "suv",
     "xc60"
    ],
    [
-    "Audi",
-    "A6 C8 3.0 V6 TDI 231",
+    "Ringel",
+    "N6 V 3.0 V6 diesel 231",
     "berline",
     "a6c8"
    ],
    [
-    "Mercedes-Benz",
-    "Classe A W177 1.3 turbo 163",
+    "Sternau",
+    "Anna IV 1.3 turbo 163",
     "berline",
     "classea"
    ],
    [
-    "Audi",
-    "A3 Sportback 8Y 1.5 TSI 150",
+    "Ringel",
+    "N3 IV 1.5 turbo 150",
     "berline",
     "a3_8y"
    ],
    [
-    "Tesla",
-    "Model 3 Propulsion électrique 208 kW",
+    "Voltane",
+    "Trio électrique 208 kW",
     "berline",
     "model3"
    ],
    [
-    "BMW",
-    "Série 5 G30 2.0 d 190 (B47)",
+    "Isarwerk",
+    "Ligne 5 VII 2.0 diesel 190",
     "berline",
     "bmw520d"
    ],
    [
-    "BMW",
-    "Série 5 Touring G31 2.0 d 190 (B47)",
+    "Isarwerk",
+    "Ligne 5 Break VII 2.0 diesel 190",
     "berline",
     "bmw520dt"
    ],
    [
-    "Mercedes-Benz",
-    "Classe E W213 2.1 220 d (OM651)",
+    "Sternau",
+    "Elsa V 2.1 diesel 170",
     "berline",
     "classe_e"
    ],
    [
-    "Mercedes-Benz",
-    "Classe E Break S213 2.1 220 d (OM651)",
+    "Sternau",
+    "Elsa Break V 2.1 diesel 170",
     "berline",
     "classe_e_break"
    ],
    [
-    "BMW",
-    "Série 7 G11 3.0 V6 TDI 231",
+    "Isarwerk",
+    "Ligne 7 VI 3.0 V6 diesel 231",
     "berline",
     "serie7"
    ],
    [
-    "Mercedes-Benz",
-    "Classe S W222 3.0 V6 TDI 231",
+    "Sternau",
+    "Sophia VI 3.0 V6 diesel 231",
     "berline",
     "classe_s"
    ],
    [
-    "Audi",
-    "A8 D5 3.0 V6 TDI 231",
+    "Ringel",
+    "N8 IV 3.0 V6 diesel 231",
     "berline",
     "a8d5"
    ]
   ],
   "garage4": [
    [
-    "Porsche",
-    "911 Carrera 992 3.0 flat-6 biturbo 385",
+    "Zuffen",
+    "Sechs VIII 3.0 à plat biturbo 385",
     "sport",
     "p911"
    ],
    [
-    "Alpine",
-    "A110 1.8 turbo 252",
+    "Izoard",
+    "Lacet 1.8 turbo 252",
     "sport",
     "a110"
    ],
    [
-    "Audi",
-    "RS3 Sportback 8Y 2.5 TFSI 400",
+    "Ringel",
+    "N3 Foudre IV 2.5 turbo 400",
     "sport",
     "rs3"
    ],
    [
-    "BMW",
-    "M3 G80 3.0 biturbo 480 (S58)",
+    "Isarwerk",
+    "Ligne 3 R VI 3.0 biturbo 480",
     "sport",
     "m3g80"
    ],
    [
-    "Renault",
-    "Mégane RS III 2.0 turbo 265",
+    "Rivancel",
+    "Morgane Sport III 2.0 turbo 265",
     "sport",
     "meganers"
    ],
    [
-    "Volkswagen",
-    "Golf GTI Performance VII 2.0 TSI 245",
+    "Wolfen",
+    "Noroît GT VII 2.0 turbo 245",
     "sport",
     "golfgti"
    ],
    [
-    "Ford",
-    "Mustang GT S550 5.0 V8 450",
+    "Dearwood",
+    "Appaloosa GT VI 5.0 V8 450",
     "sport",
     "mustang"
    ],
    [
-    "Porsche",
-    "718 Cayman 982 2.0 flat-4 turbo 300",
+    "Zuffen",
+    "Alligator IV 2.0 à plat turbo 300",
     "sport",
     "cayman"
    ],
    [
-    "Toyota",
-    "GR Yaris 1.6 turbo 261",
+    "Koroma",
+    "Hana Rallye 1.6 turbo 261",
     "sport",
     "gryaris"
    ],
    [
-    "Lamborghini",
-    "Huracán LP610-4 5.2 V10 610",
+    "Toraldi",
+    "Ciclone 5.2 V10 610",
     "sport",
     "huracan"
    ],
    [
-    "Mazda",
-    "MX-5 ND 2.0 atmo 184",
+    "Hirosei",
+    "Natsu IV 2.0 essence 184",
     "sport",
     "mx5nd"
    ],
    [
-    "Toyota",
-    "GR86 2.4 flat-4 235",
+    "Koroma",
+    "Kitsune II 2.4 à plat 235",
     "sport",
     "gr86"
    ]
   ],
   "garage5": [
    [
-    "Renault",
-    "Clio IV 1.5 dCi 90",
+    "Rivancel",
+    "Thalie IV 1.5 diesel 90",
     "citadine",
     "clio4"
    ],
    [
-    "Peugeot",
-    "208 I 1.2 VTi 82",
+    "Montbel",
+    "28 1.2 essence 82",
     "citadine",
     "p208"
    ],
    [
-    "Peugeot",
-    "308 II 1.2 PureTech 110",
+    "Montbel",
+    "38 II 1.2 turbo 110",
     "berline",
     "p308"
    ],
    [
-    "Citroën",
-    "C3 II 1.2 PureTech 82",
+    "Javelle",
+    "Galet II 1.2 essence 82",
     "citadine",
     "c3"
    ],
    [
-    "Dacia",
-    "Sandero II 0.9 TCe 90",
+    "Carpata",
+    "Dunara II 0.9 turbo 90",
     "citadine",
     "sandero"
    ],
    [
-    "Renault",
-    "Mégane III 1.5 dCi 110",
+    "Rivancel",
+    "Morgane III 1.5 diesel 110",
     "berline",
     "megane3"
    ],
    [
-    "Volkswagen",
-    "Golf VII 1.6 TDI 105",
+    "Wolfen",
+    "Noroît VII 1.6 diesel 105",
     "berline",
     "golf7"
    ],
    [
-    "Toyota",
-    "Yaris III 1.33 VVT-i 100",
+    "Koroma",
+    "Hana III 1.33 essence 100",
     "citadine",
     "yaris3"
    ],
    [
-    "Ford",
-    "Fiesta VII 1.0 EcoBoost 100",
+    "Dearwood",
+    "Feria VII 1.0 turbo 100",
     "citadine",
     "fiesta7"
    ],
    [
-    "Opel",
-    "Corsa F 1.2 Turbo 100",
+    "Hessler",
+    "Sprinta VI 1.2 turbo 100",
     "citadine",
     "corsa6"
    ],
    [
-    "Renault",
-    "Kangoo II 1.5 dCi 90",
+    "Rivancel",
+    "Wallaby II 1.5 diesel 90",
     "utilitaire",
     "kangoo2"
    ],
    [
-    "Peugeot",
-    "Partner II 1.6 HDi 92",
+    "Montbel",
+    "Compagnon II 1.6 diesel 92",
     "utilitaire",
     "partner2"
    ],
    [
-    "Fiat",
-    "500 II 1.2 8V 69",
+    "Lingotta",
+    "Piccola II 1.2 essence 69",
     "citadine",
     "fiat500"
    ],
    [
-    "Peugeot",
-    "206 1.4 HDi 70",
+    "Montbel",
+    "26 1.4 diesel 70",
     "citadine",
     "p206"
    ],
    [
-    "Citroën",
-    "C1 II 1.0 VVT-i 72",
+    "Javelle",
+    "Puce II 1.0 essence 72",
     "citadine",
     "c1"
    ],
    [
-    "Dacia",
-    "Spring Moteur électrique 33 kW",
+    "Carpata",
+    "Avril électrique 33 kW",
     "citadine",
     "spring"
    ],
    [
-    "Škoda",
-    "Fabia IV 1.0 TSI 95",
+    "Bohéma",
+    "Claudia IV 1.0 turbo 95",
     "citadine",
     "fabia4"
    ],
    [
-    "Dacia",
-    "Jogger 1.0 TSI 95",
+    "Carpata",
+    "Marcheur 1.0 turbo 95",
     "berline",
     "jogger"
    ],
    [
-    "Volkswagen",
-    "Golf IV 1.9 TDI 110",
+    "Wolfen",
+    "Noroît IV 1.9 diesel 110",
     "berline",
     "golf4"
    ],
    [
-    "Renault",
-    "Twingo II 1.2 16V 75",
+    "Rivancel",
+    "Rumba II 1.2 essence 75",
     "citadine",
     "twingo2"
    ],
    [
-    "Peugeot",
-    "301 1.2 PureTech 82",
+    "Montbel",
+    "31 1.2 essence 82",
     "berline",
     "p301"
    ],
    [
-    "Dacia",
-    "Logan III 0.9 TCe 90",
+    "Carpata",
+    "Vasil III 0.9 turbo 90",
     "berline",
     "logan3"
    ]
   ],
   "garage6": [
    [
-    "Renault",
-    "Clio V 1.0 TCe 100",
+    "Rivancel",
+    "Thalie V 1.0 turbo 100",
     "citadine",
     "clio5"
    ],
    [
-    "Renault",
-    "Captur II 1.3 TCe 140",
+    "Rivancel",
+    "Escale II 1.3 turbo 140",
     "suv",
     "captur2"
    ],
    [
-    "Peugeot",
-    "3008 II 1.5 BlueHDi 130",
+    "Montbel",
+    "38 Cross II 1.5 diesel 130",
     "suv",
     "p3008"
    ],
    [
-    "Ford",
-    "Focus IV 1.0 EcoBoost 125",
+    "Dearwood",
+    "Iris IV 1.0 turbo 125",
     "berline",
     "focus4"
    ],
    [
-    "Volkswagen",
-    "Tiguan II 2.0 TDI 150",
+    "Wolfen",
+    "Varan II 2.0 diesel 150",
     "suv",
     "tiguan2"
    ],
    [
-    "Škoda",
-    "Octavia Combi IV 1.5 TSI 150",
+    "Bohéma",
+    "Livia Break IV 1.5 turbo 150",
     "berline",
     "octavia4"
    ],
    [
-    "Dacia",
-    "Duster II 1.5 Blue dCi 115",
+    "Carpata",
+    "Baroud II 1.5 diesel 115",
     "suv",
     "duster2"
    ],
    [
-    "Renault",
-    "Zoe II R135 électrique 100 kW",
+    "Rivancel",
+    "Éva II électrique 100 kW",
     "citadine",
     "zoe"
    ],
    [
-    "Citroën",
-    "Berlingo III 1.5 BlueHDi 130",
+    "Javelle",
+    "Nougat III 1.5 diesel 130",
     "utilitaire",
     "berlingo3"
    ],
    [
-    "Volkswagen",
-    "Polo VI 1.0 TSI 95",
+    "Wolfen",
+    "Brise VI 1.0 turbo 95",
     "citadine",
     "polo6"
    ],
    [
-    "Peugeot",
-    "2008 II 1.2 PureTech 110",
+    "Montbel",
+    "28 Cross II 1.2 turbo 110",
     "suv",
     "p2008"
    ],
    [
-    "Nissan",
-    "Qashqai III 1.3 TCe 140",
+    "Kanawa",
+    "Nomade III 1.3 turbo 140",
     "suv",
     "qashqai3"
    ],
    [
-    "Peugeot",
-    "e-208 Moteur électrique 100 kW",
+    "Montbel",
+    "28 Électrique 100 kW",
     "citadine",
     "e208"
    ],
    [
-    "Peugeot",
-    "508 II 1.5 BlueHDi 130",
+    "Montbel",
+    "58 II 1.5 diesel 130",
     "berline",
     "p508"
    ],
    [
-    "Renault",
-    "Trafic III 2.0 dCi 145",
+    "Rivancel",
+    "Convoi III 2.0 diesel 145",
     "utilitaire",
     "trafic3"
    ],
    [
-    "Volkswagen",
-    "Passat B8 2.0 TDI 150",
+    "Wolfen",
+    "Alizé VIII 2.0 diesel 150",
     "berline",
     "passat8"
    ],
    [
-    "Volkswagen",
-    "Passat Variant B8 2.0 TDI 150",
+    "Wolfen",
+    "Alizé Break VIII 2.0 diesel 150",
     "berline",
     "passat8sw"
    ],
    [
-    "Renault",
-    "Clio IV 1.5 dCi 90",
+    "Rivancel",
+    "Thalie IV 1.5 diesel 90",
     "citadine",
     "clio4"
    ],
    [
-    "Peugeot",
-    "208 I 1.2 VTi 82",
+    "Montbel",
+    "28 1.2 essence 82",
     "citadine",
     "p208"
    ],
    [
-    "Peugeot",
-    "308 II 1.2 PureTech 110",
+    "Montbel",
+    "38 II 1.2 turbo 110",
     "berline",
     "p308"
    ],
    [
-    "Citroën",
-    "C3 II 1.2 PureTech 82",
+    "Javelle",
+    "Galet II 1.2 essence 82",
     "citadine",
     "c3"
    ],
    [
-    "Dacia",
-    "Sandero II 0.9 TCe 90",
+    "Carpata",
+    "Dunara II 0.9 turbo 90",
     "citadine",
     "sandero"
    ],
    [
-    "Renault",
-    "Mégane III 1.5 dCi 110",
+    "Rivancel",
+    "Morgane III 1.5 diesel 110",
     "berline",
     "megane3"
    ],
    [
-    "Volkswagen",
-    "Golf VII 1.6 TDI 105",
+    "Wolfen",
+    "Noroît VII 1.6 diesel 105",
     "berline",
     "golf7"
    ],
    [
-    "Toyota",
-    "Yaris III 1.33 VVT-i 100",
+    "Koroma",
+    "Hana III 1.33 essence 100",
     "citadine",
     "yaris3"
    ],
    [
-    "Ford",
-    "Fiesta VII 1.0 EcoBoost 100",
+    "Dearwood",
+    "Feria VII 1.0 turbo 100",
     "citadine",
     "fiesta7"
    ],
    [
-    "Opel",
-    "Corsa F 1.2 Turbo 100",
+    "Hessler",
+    "Sprinta VI 1.2 turbo 100",
     "citadine",
     "corsa6"
    ],
    [
-    "Renault",
-    "Kangoo II 1.5 dCi 90",
+    "Rivancel",
+    "Wallaby II 1.5 diesel 90",
     "utilitaire",
     "kangoo2"
    ],
    [
-    "Peugeot",
-    "Partner II 1.6 HDi 92",
+    "Montbel",
+    "Compagnon II 1.6 diesel 92",
     "utilitaire",
     "partner2"
    ],
    [
-    "Fiat",
-    "500 II 1.2 8V 69",
+    "Lingotta",
+    "Piccola II 1.2 essence 69",
     "citadine",
     "fiat500"
    ],
    [
-    "Peugeot",
-    "206 1.4 HDi 70",
+    "Montbel",
+    "26 1.4 diesel 70",
     "citadine",
     "p206"
    ],
    [
-    "Citroën",
-    "C1 II 1.0 VVT-i 72",
+    "Javelle",
+    "Puce II 1.0 essence 72",
     "citadine",
     "c1"
    ],
    [
-    "Dacia",
-    "Spring Moteur électrique 33 kW",
+    "Carpata",
+    "Avril électrique 33 kW",
     "citadine",
     "spring"
    ],
    [
-    "Škoda",
-    "Fabia IV 1.0 TSI 95",
+    "Bohéma",
+    "Claudia IV 1.0 turbo 95",
     "citadine",
     "fabia4"
    ],
    [
-    "Dacia",
-    "Jogger 1.0 TSI 95",
+    "Carpata",
+    "Marcheur 1.0 turbo 95",
     "berline",
     "jogger"
    ],
    [
-    "Volkswagen",
-    "Golf IV 1.9 TDI 110",
+    "Wolfen",
+    "Noroît IV 1.9 diesel 110",
     "berline",
     "golf4"
    ],
    [
-    "Renault",
-    "Twingo II 1.2 16V 75",
+    "Rivancel",
+    "Rumba II 1.2 essence 75",
     "citadine",
     "twingo2"
    ],
    [
-    "Peugeot",
-    "301 1.2 PureTech 82",
+    "Montbel",
+    "31 1.2 essence 82",
     "berline",
     "p301"
    ],
    [
-    "Dacia",
-    "Logan III 0.9 TCe 90",
+    "Carpata",
+    "Vasil III 0.9 turbo 90",
     "berline",
     "logan3"
    ]
   ],
   "garage7": [
    [
-    "BMW",
-    "Série 3 G20 2.0 d 190 (B47)",
+    "Isarwerk",
+    "Ligne 3 VII 2.0 diesel 190",
     "berline",
     "bmw320d"
    ],
    [
-    "Mercedes-Benz",
-    "Classe C W205 2.1 220 d (OM651)",
+    "Sternau",
+    "Clara IV 2.1 diesel 170",
     "berline",
     "c220d"
    ],
    [
-    "Audi",
-    "A4 B9 2.0 TFSI 190",
+    "Ringel",
+    "N4 V 2.0 turbo 190",
     "berline",
     "a4b9"
    ],
    [
-    "Volvo",
-    "XC60 II 2.0 D4 190",
+    "Skarvik",
+    "Fjord II 2.0 diesel 190",
     "suv",
     "xc60"
    ],
    [
-    "Audi",
-    "A6 C8 3.0 V6 TDI 231",
+    "Ringel",
+    "N6 V 3.0 V6 diesel 231",
     "berline",
     "a6c8"
    ],
    [
-    "Mercedes-Benz",
-    "Classe A W177 1.3 turbo 163",
+    "Sternau",
+    "Anna IV 1.3 turbo 163",
     "berline",
     "classea"
    ],
    [
-    "Audi",
-    "A3 Sportback 8Y 1.5 TSI 150",
+    "Ringel",
+    "N3 IV 1.5 turbo 150",
     "berline",
     "a3_8y"
    ],
    [
-    "Tesla",
-    "Model 3 Propulsion électrique 208 kW",
+    "Voltane",
+    "Trio électrique 208 kW",
     "berline",
     "model3"
    ],
    [
-    "BMW",
-    "Série 5 G30 2.0 d 190 (B47)",
+    "Isarwerk",
+    "Ligne 5 VII 2.0 diesel 190",
     "berline",
     "bmw520d"
    ],
    [
-    "BMW",
-    "Série 5 Touring G31 2.0 d 190 (B47)",
+    "Isarwerk",
+    "Ligne 5 Break VII 2.0 diesel 190",
     "berline",
     "bmw520dt"
    ],
    [
-    "Mercedes-Benz",
-    "Classe E W213 2.1 220 d (OM651)",
+    "Sternau",
+    "Elsa V 2.1 diesel 170",
     "berline",
     "classe_e"
    ],
    [
-    "Mercedes-Benz",
-    "Classe E Break S213 2.1 220 d (OM651)",
+    "Sternau",
+    "Elsa Break V 2.1 diesel 170",
     "berline",
     "classe_e_break"
    ],
    [
-    "BMW",
-    "Série 7 G11 3.0 V6 TDI 231",
+    "Isarwerk",
+    "Ligne 7 VI 3.0 V6 diesel 231",
     "berline",
     "serie7"
    ],
    [
-    "Mercedes-Benz",
-    "Classe S W222 3.0 V6 TDI 231",
+    "Sternau",
+    "Sophia VI 3.0 V6 diesel 231",
     "berline",
     "classe_s"
    ],
    [
-    "Audi",
-    "A8 D5 3.0 V6 TDI 231",
+    "Ringel",
+    "N8 IV 3.0 V6 diesel 231",
     "berline",
     "a8d5"
    ],
    [
-    "Renault",
-    "Clio V 1.0 TCe 100",
+    "Rivancel",
+    "Thalie V 1.0 turbo 100",
     "citadine",
     "clio5"
    ],
    [
-    "Renault",
-    "Captur II 1.3 TCe 140",
+    "Rivancel",
+    "Escale II 1.3 turbo 140",
     "suv",
     "captur2"
    ],
    [
-    "Peugeot",
-    "3008 II 1.5 BlueHDi 130",
+    "Montbel",
+    "38 Cross II 1.5 diesel 130",
     "suv",
     "p3008"
    ],
    [
-    "Ford",
-    "Focus IV 1.0 EcoBoost 125",
+    "Dearwood",
+    "Iris IV 1.0 turbo 125",
     "berline",
     "focus4"
    ],
    [
-    "Volkswagen",
-    "Tiguan II 2.0 TDI 150",
+    "Wolfen",
+    "Varan II 2.0 diesel 150",
     "suv",
     "tiguan2"
    ],
    [
-    "Škoda",
-    "Octavia Combi IV 1.5 TSI 150",
+    "Bohéma",
+    "Livia Break IV 1.5 turbo 150",
     "berline",
     "octavia4"
    ],
    [
-    "Dacia",
-    "Duster II 1.5 Blue dCi 115",
+    "Carpata",
+    "Baroud II 1.5 diesel 115",
     "suv",
     "duster2"
    ],
    [
-    "Renault",
-    "Zoe II R135 électrique 100 kW",
+    "Rivancel",
+    "Éva II électrique 100 kW",
     "citadine",
     "zoe"
    ],
    [
-    "Citroën",
-    "Berlingo III 1.5 BlueHDi 130",
+    "Javelle",
+    "Nougat III 1.5 diesel 130",
     "utilitaire",
     "berlingo3"
    ],
    [
-    "Volkswagen",
-    "Polo VI 1.0 TSI 95",
+    "Wolfen",
+    "Brise VI 1.0 turbo 95",
     "citadine",
     "polo6"
    ],
    [
-    "Peugeot",
-    "2008 II 1.2 PureTech 110",
+    "Montbel",
+    "28 Cross II 1.2 turbo 110",
     "suv",
     "p2008"
    ],
    [
-    "Nissan",
-    "Qashqai III 1.3 TCe 140",
+    "Kanawa",
+    "Nomade III 1.3 turbo 140",
     "suv",
     "qashqai3"
    ],
    [
-    "Peugeot",
-    "e-208 Moteur électrique 100 kW",
+    "Montbel",
+    "28 Électrique 100 kW",
     "citadine",
     "e208"
    ],
    [
-    "Peugeot",
-    "508 II 1.5 BlueHDi 130",
+    "Montbel",
+    "58 II 1.5 diesel 130",
     "berline",
     "p508"
    ],
    [
-    "Renault",
-    "Trafic III 2.0 dCi 145",
+    "Rivancel",
+    "Convoi III 2.0 diesel 145",
     "utilitaire",
     "trafic3"
    ],
    [
-    "Volkswagen",
-    "Passat B8 2.0 TDI 150",
+    "Wolfen",
+    "Alizé VIII 2.0 diesel 150",
     "berline",
     "passat8"
    ],
    [
-    "Volkswagen",
-    "Passat Variant B8 2.0 TDI 150",
+    "Wolfen",
+    "Alizé Break VIII 2.0 diesel 150",
     "berline",
     "passat8sw"
    ]
   ],
   "tune1": [
    [
-    "Porsche",
-    "911 Carrera 992 3.0 flat-6 biturbo 385",
+    "Zuffen",
+    "Sechs VIII 3.0 à plat biturbo 385",
     "sport",
     "p911"
    ],
    [
-    "Alpine",
-    "A110 1.8 turbo 252",
+    "Izoard",
+    "Lacet 1.8 turbo 252",
     "sport",
     "a110"
    ],
    [
-    "Audi",
-    "RS3 Sportback 8Y 2.5 TFSI 400",
+    "Ringel",
+    "N3 Foudre IV 2.5 turbo 400",
     "sport",
     "rs3"
    ],
    [
-    "BMW",
-    "M3 G80 3.0 biturbo 480 (S58)",
+    "Isarwerk",
+    "Ligne 3 R VI 3.0 biturbo 480",
     "sport",
     "m3g80"
    ],
    [
-    "Renault",
-    "Mégane RS III 2.0 turbo 265",
+    "Rivancel",
+    "Morgane Sport III 2.0 turbo 265",
     "sport",
     "meganers"
    ],
    [
-    "Volkswagen",
-    "Golf GTI Performance VII 2.0 TSI 245",
+    "Wolfen",
+    "Noroît GT VII 2.0 turbo 245",
     "sport",
     "golfgti"
    ],
    [
-    "Ford",
-    "Mustang GT S550 5.0 V8 450",
+    "Dearwood",
+    "Appaloosa GT VI 5.0 V8 450",
     "sport",
     "mustang"
    ],
    [
-    "Porsche",
-    "718 Cayman 982 2.0 flat-4 turbo 300",
+    "Zuffen",
+    "Alligator IV 2.0 à plat turbo 300",
     "sport",
     "cayman"
    ],
    [
-    "Toyota",
-    "GR Yaris 1.6 turbo 261",
+    "Koroma",
+    "Hana Rallye 1.6 turbo 261",
     "sport",
     "gryaris"
    ],
    [
-    "Lamborghini",
-    "Huracán LP610-4 5.2 V10 610",
+    "Toraldi",
+    "Ciclone 5.2 V10 610",
     "sport",
     "huracan"
    ],
    [
-    "Mazda",
-    "MX-5 ND 2.0 atmo 184",
+    "Hirosei",
+    "Natsu IV 2.0 essence 184",
     "sport",
     "mx5nd"
    ],
    [
-    "Toyota",
-    "GR86 2.4 flat-4 235",
+    "Koroma",
+    "Kitsune II 2.4 à plat 235",
     "sport",
     "gr86"
    ],
    [
-    "Renault",
-    "Clio V 1.0 TCe 100",
+    "Rivancel",
+    "Thalie V 1.0 turbo 100",
     "citadine",
     "clio5"
    ],
    [
-    "Renault",
-    "Captur II 1.3 TCe 140",
+    "Rivancel",
+    "Escale II 1.3 turbo 140",
     "suv",
     "captur2"
    ],
    [
-    "Peugeot",
-    "3008 II 1.5 BlueHDi 130",
+    "Montbel",
+    "38 Cross II 1.5 diesel 130",
     "suv",
     "p3008"
    ],
    [
-    "Ford",
-    "Focus IV 1.0 EcoBoost 125",
+    "Dearwood",
+    "Iris IV 1.0 turbo 125",
     "berline",
     "focus4"
    ],
    [
-    "Volkswagen",
-    "Tiguan II 2.0 TDI 150",
+    "Wolfen",
+    "Varan II 2.0 diesel 150",
     "suv",
     "tiguan2"
    ],
    [
-    "Škoda",
-    "Octavia Combi IV 1.5 TSI 150",
+    "Bohéma",
+    "Livia Break IV 1.5 turbo 150",
     "berline",
     "octavia4"
    ],
    [
-    "Dacia",
-    "Duster II 1.5 Blue dCi 115",
+    "Carpata",
+    "Baroud II 1.5 diesel 115",
     "suv",
     "duster2"
    ],
    [
-    "Renault",
-    "Zoe II R135 électrique 100 kW",
+    "Rivancel",
+    "Éva II électrique 100 kW",
     "citadine",
     "zoe"
    ],
    [
-    "Citroën",
-    "Berlingo III 1.5 BlueHDi 130",
+    "Javelle",
+    "Nougat III 1.5 diesel 130",
     "utilitaire",
     "berlingo3"
    ],
    [
-    "Volkswagen",
-    "Polo VI 1.0 TSI 95",
+    "Wolfen",
+    "Brise VI 1.0 turbo 95",
     "citadine",
     "polo6"
    ],
    [
-    "Peugeot",
-    "2008 II 1.2 PureTech 110",
+    "Montbel",
+    "28 Cross II 1.2 turbo 110",
     "suv",
     "p2008"
    ],
    [
-    "Nissan",
-    "Qashqai III 1.3 TCe 140",
+    "Kanawa",
+    "Nomade III 1.3 turbo 140",
     "suv",
     "qashqai3"
    ],
    [
-    "Peugeot",
-    "e-208 Moteur électrique 100 kW",
+    "Montbel",
+    "28 Électrique 100 kW",
     "citadine",
     "e208"
    ],
    [
-    "Peugeot",
-    "508 II 1.5 BlueHDi 130",
+    "Montbel",
+    "58 II 1.5 diesel 130",
     "berline",
     "p508"
    ],
    [
-    "Renault",
-    "Trafic III 2.0 dCi 145",
+    "Rivancel",
+    "Convoi III 2.0 diesel 145",
     "utilitaire",
     "trafic3"
    ],
    [
-    "Volkswagen",
-    "Passat B8 2.0 TDI 150",
+    "Wolfen",
+    "Alizé VIII 2.0 diesel 150",
     "berline",
     "passat8"
    ],
    [
-    "Volkswagen",
-    "Passat Variant B8 2.0 TDI 150",
+    "Wolfen",
+    "Alizé Break VIII 2.0 diesel 150",
     "berline",
     "passat8sw"
    ]
   ],
   "tune2": [
    [
-    "BMW",
-    "Série 3 G20 2.0 d 190 (B47)",
+    "Isarwerk",
+    "Ligne 3 VII 2.0 diesel 190",
     "berline",
     "bmw320d"
    ],
    [
-    "Mercedes-Benz",
-    "Classe C W205 2.1 220 d (OM651)",
+    "Sternau",
+    "Clara IV 2.1 diesel 170",
     "berline",
     "c220d"
    ],
    [
-    "Audi",
-    "A4 B9 2.0 TFSI 190",
+    "Ringel",
+    "N4 V 2.0 turbo 190",
     "berline",
     "a4b9"
    ],
    [
-    "Volvo",
-    "XC60 II 2.0 D4 190",
+    "Skarvik",
+    "Fjord II 2.0 diesel 190",
     "suv",
     "xc60"
    ],
    [
-    "Audi",
-    "A6 C8 3.0 V6 TDI 231",
+    "Ringel",
+    "N6 V 3.0 V6 diesel 231",
     "berline",
     "a6c8"
    ],
    [
-    "Mercedes-Benz",
-    "Classe A W177 1.3 turbo 163",
+    "Sternau",
+    "Anna IV 1.3 turbo 163",
     "berline",
     "classea"
    ],
    [
-    "Audi",
-    "A3 Sportback 8Y 1.5 TSI 150",
+    "Ringel",
+    "N3 IV 1.5 turbo 150",
     "berline",
     "a3_8y"
    ],
    [
-    "Tesla",
-    "Model 3 Propulsion électrique 208 kW",
+    "Voltane",
+    "Trio électrique 208 kW",
     "berline",
     "model3"
    ],
    [
-    "BMW",
-    "Série 5 G30 2.0 d 190 (B47)",
+    "Isarwerk",
+    "Ligne 5 VII 2.0 diesel 190",
     "berline",
     "bmw520d"
    ],
    [
-    "BMW",
-    "Série 5 Touring G31 2.0 d 190 (B47)",
+    "Isarwerk",
+    "Ligne 5 Break VII 2.0 diesel 190",
     "berline",
     "bmw520dt"
    ],
    [
-    "Mercedes-Benz",
-    "Classe E W213 2.1 220 d (OM651)",
+    "Sternau",
+    "Elsa V 2.1 diesel 170",
     "berline",
     "classe_e"
    ],
    [
-    "Mercedes-Benz",
-    "Classe E Break S213 2.1 220 d (OM651)",
+    "Sternau",
+    "Elsa Break V 2.1 diesel 170",
     "berline",
     "classe_e_break"
    ],
    [
-    "BMW",
-    "Série 7 G11 3.0 V6 TDI 231",
+    "Isarwerk",
+    "Ligne 7 VI 3.0 V6 diesel 231",
     "berline",
     "serie7"
    ],
    [
-    "Mercedes-Benz",
-    "Classe S W222 3.0 V6 TDI 231",
+    "Sternau",
+    "Sophia VI 3.0 V6 diesel 231",
     "berline",
     "classe_s"
    ],
    [
-    "Audi",
-    "A8 D5 3.0 V6 TDI 231",
+    "Ringel",
+    "N8 IV 3.0 V6 diesel 231",
     "berline",
     "a8d5"
    ],
    [
-    "Renault",
-    "Clio V 1.0 TCe 100",
+    "Rivancel",
+    "Thalie V 1.0 turbo 100",
     "citadine",
     "clio5"
    ],
    [
-    "Renault",
-    "Captur II 1.3 TCe 140",
+    "Rivancel",
+    "Escale II 1.3 turbo 140",
     "suv",
     "captur2"
    ],
    [
-    "Peugeot",
-    "3008 II 1.5 BlueHDi 130",
+    "Montbel",
+    "38 Cross II 1.5 diesel 130",
     "suv",
     "p3008"
    ],
    [
-    "Ford",
-    "Focus IV 1.0 EcoBoost 125",
+    "Dearwood",
+    "Iris IV 1.0 turbo 125",
     "berline",
     "focus4"
    ],
    [
-    "Volkswagen",
-    "Tiguan II 2.0 TDI 150",
+    "Wolfen",
+    "Varan II 2.0 diesel 150",
     "suv",
     "tiguan2"
    ],
    [
-    "Škoda",
-    "Octavia Combi IV 1.5 TSI 150",
+    "Bohéma",
+    "Livia Break IV 1.5 turbo 150",
     "berline",
     "octavia4"
    ],
    [
-    "Dacia",
-    "Duster II 1.5 Blue dCi 115",
+    "Carpata",
+    "Baroud II 1.5 diesel 115",
     "suv",
     "duster2"
    ],
    [
-    "Renault",
-    "Zoe II R135 électrique 100 kW",
+    "Rivancel",
+    "Éva II électrique 100 kW",
     "citadine",
     "zoe"
    ],
    [
-    "Citroën",
-    "Berlingo III 1.5 BlueHDi 130",
+    "Javelle",
+    "Nougat III 1.5 diesel 130",
     "utilitaire",
     "berlingo3"
    ],
    [
-    "Volkswagen",
-    "Polo VI 1.0 TSI 95",
+    "Wolfen",
+    "Brise VI 1.0 turbo 95",
     "citadine",
     "polo6"
    ],
    [
-    "Peugeot",
-    "2008 II 1.2 PureTech 110",
+    "Montbel",
+    "28 Cross II 1.2 turbo 110",
     "suv",
     "p2008"
    ],
    [
-    "Nissan",
-    "Qashqai III 1.3 TCe 140",
+    "Kanawa",
+    "Nomade III 1.3 turbo 140",
     "suv",
     "qashqai3"
    ],
    [
-    "Peugeot",
-    "e-208 Moteur électrique 100 kW",
+    "Montbel",
+    "28 Électrique 100 kW",
     "citadine",
     "e208"
    ],
    [
-    "Peugeot",
-    "508 II 1.5 BlueHDi 130",
+    "Montbel",
+    "58 II 1.5 diesel 130",
     "berline",
     "p508"
    ],
    [
-    "Renault",
-    "Trafic III 2.0 dCi 145",
+    "Rivancel",
+    "Convoi III 2.0 diesel 145",
     "utilitaire",
     "trafic3"
    ],
    [
-    "Volkswagen",
-    "Passat B8 2.0 TDI 150",
+    "Wolfen",
+    "Alizé VIII 2.0 diesel 150",
     "berline",
     "passat8"
    ],
    [
-    "Volkswagen",
-    "Passat Variant B8 2.0 TDI 150",
+    "Wolfen",
+    "Alizé Break VIII 2.0 diesel 150",
     "berline",
     "passat8sw"
    ]

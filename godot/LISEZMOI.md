@@ -14,7 +14,7 @@ les prix et la paie viennent de ses fichiers (voir « Correspondance avec la ver
 - **Un morceau de ville** autour du Garage du Coin : rue principale (deux voies et stationnement), carrefour avec passages
   piétons et feux, rue transversale, trottoirs, immeubles, arbres, lampadaires, voitures garées. Jour et nuit (fenêtres et
   lampadaires allumés la nuit), ambiance sonore de rue (rumeur de la circulation, oiseaux le jour, grillons la nuit).
-- **La voiture du joueur** : une compacte générique type Golf, sans logo (1.4 turbo 125 ch, 1 250 kg, boîte 6). Physique et
+- **La voiture du joueur** : une compacte générique, sans logo (1.4 turbo 125 ch, 1 250 kg, boîte 6). Physique et
   boîte portées de la version web : 0-100 km/h en 9,3 s, freinage 100-0 en 43,7 m, braquage de 11,1 m entre trottoirs.
   La caisse plonge au freinage et prend du roulis. Son moteur synthétisé (régime, charge, limiteur, vent, roulement, klaxon).
   Caméra poursuite douce et vue intérieure (habitacle complet : tableau de bord et aiguilles qui bougent, montants fins,

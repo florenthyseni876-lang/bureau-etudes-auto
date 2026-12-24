@@ -133,7 +133,7 @@ func _test_freinage() -> Array:
 ## et diamètre « entre trottoirs » (roue avant extérieure), comme sur les fiches techniques.
 func _test_braquage() -> Array:
 	var v := jeu.voiture
-	v.changer_modele("compacte")   # la valeur attendue est celle de la compacte, pas de la voiture de départ (Golf IV)
+	v.changer_modele("compacte")   # la valeur attendue est celle de la compacte, pas de la voiture de départ (Noroît IV)
 	v.placer(Vector3(0.0, 0, 5.0), PI * 0.5)
 	v.physique.u = 10.0 / 3.6
 	v.commande_externe = {"gaz": 0.0, "volant": -1.0}
@@ -254,7 +254,7 @@ func _test_boite_manuelle() -> Array:
 		reste_en_1, texte, Reglages.nom_touche("rapport_plus"), en_2, Reglages.nom_touche("rapport_moins"), int(regime_2), refuse, auto_revenu, ev_refuse]]
 
 
-## Une compacte lancée à 30 km/h percute l'arrière d'une Fiat 500 arrêtée, décalée de 0,8 m : la quantité de mouvement
+## Une compacte lancée à 30 km/h percute l'arrière d'une Piccola arrêtée, décalée de 0,8 m : la quantité de mouvement
 ## est conservée au choc, la petite voiture est poussée, et le choc décentré fait tourner les deux.
 func _test_choc_voitures() -> Array:
 	var v := jeu.voiture
@@ -290,7 +290,7 @@ func _test_choc_voitures() -> Array:
 		var ecart := absf(p_apres - p1) / p1
 		ok = ecart < 0.08 and float(mesure.u2) > float(mesure.u1) and pousse > 0.5 and absf(float(mesure.r1)) > 0.02 \
 			and absf(float(mesure.r2)) > 0.02
-		detail = "choc à %.1f km/h ; quantité de mouvement conservée à %.1f %% ; après : compacte %.1f km/h, Fiat 500 %.1f km/h ; lacet %.2f / %.2f rad/s ; Fiat 500 poussée de %.1f m" % [
+		detail = "choc à %.1f km/h ; quantité de mouvement conservée à %.1f %% ; après : compacte %.1f km/h, Piccola %.1f km/h ; lacet %.2f / %.2f rad/s ; Piccola poussée de %.1f m" % [
 			float(mesure.vitesse) * 3.6, ecart * 100.0, float(mesure.u1) * 3.6, float(mesure.u2) * 3.6, float(mesure.r1), float(mesure.r2), pousse]
 	jeu.retirer_voiture(cible)
 	v.placer(Vector3(-150.0, 0, Ville.VOIE), PI * 0.5)

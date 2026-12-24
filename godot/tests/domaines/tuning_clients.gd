@@ -431,7 +431,7 @@ func _test_points() -> Array:
 
 func _test_moteur() -> Array:
 	var t := _tuning()
-	t.carriere.changer_voiture({"id": "sport", "nom": "Golf GTI", "kind": "sport", "color": 0x2244aa, "model": "golfgti"})
+	t.carriere.changer_voiture({"id": "sport", "nom": "Noroît GT", "kind": "sport", "color": 0x2244aa, "model": "golfgti"})
 	await _images(3)
 	t.rouler(10.0)
 	var origine := t.usure() == 0.0

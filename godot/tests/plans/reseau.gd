@@ -141,7 +141,7 @@ func _plan_compte() -> void:
 	_s().prenom = "Léa"
 	var s := Societe.creer("garage5", "Atelier de la Rue Basse", 1, {"x": 18000.0, "n": 240})
 	Associes.fonder(s, "tom", "Tom", 12000.0, 8000.0)
-	Societe.op(s, 9400.0, "Voiture rendue : Peugeot 308 II", "ca")
+	Societe.op(s, 9400.0, "Voiture rendue : Montbel 38 II", "ca")
 	Societe.op(s, -640.0, "Pièces : plaquettes, filtres", "ch")
 	Societe.fixer_salaire(s, 1000.0)
 	Associes.demander(s, {"k": "div", "x": 2000.0}, "g", "Léa")

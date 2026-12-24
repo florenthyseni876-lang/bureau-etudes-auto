@@ -121,7 +121,7 @@ static func calandre(S: FormeCaisse, o: Dictionary, v: Dictionary, yh: float, si
 				o.chrome.append(O.lame(S, true, _q(sg * W * (d[2] + 0.04), ym), _q(sg * W * 1.04, ym + 0.012), 0.012, 0.012, 0.016))
 
 
-## Bas du bouclier : grande entrée d'air à lames, écopes d'angle et antibrouillards (ou le « sourire » de la Twingo II).
+## Bas du bouclier : grande entrée d'air à lames, écopes d'angle et antibrouillards (ou le « sourire » de la Rumba II).
 static func prise_d_air(S: FormeCaisse, o: Dictionary, v: Dictionary) -> void:
 	var p: Dictionary = v.prise
 	var hw := S.hw

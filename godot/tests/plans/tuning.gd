@@ -110,7 +110,7 @@ func _plan_details() -> void:
 func _golf_preparee() -> Tuning:
 	var t := Tuning.de(jeu)
 	Partie.argent = 42000.0
-	t.carriere.changer_voiture({"id": "capture", "nom": "Volkswagen Golf GTI", "kind": "sport", "color": 0x2244aa, "model": "golfgti"})
+	t.carriere.changer_voiture({"id": "capture", "nom": "Wolfen Noroît GT", "kind": "sport", "color": 0x2244aa, "model": "golfgti"})
 	var z := Monde.zone("tune2")
 	jeu.voiture.placer(Vector3(z.x, 0, float(z.z) + float(z.d)), 0.0)
 	await _attendre(3)
