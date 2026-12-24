@@ -14,3 +14,7 @@ func brancher() -> void:
 	r.name = "ReservesGarages"
 	r.jeu = jeu
 	add_child(r)
+	var p := PersonnelLieux.new()
+	p.name = "PersonnelLieux"
+	p.jeu = jeu
+	add_child(p)

@@ -229,6 +229,7 @@ func _comptoir() -> void:
 	g.comptoir.position = g.L(au - 0.3, av, 1.15)
 	g.add_child(g.comptoir)
 	g.place_client = g.to_global(g.L(au - 0.3, av - 1.1))
+	g.milieu_comptoir = g.to_global(g.L(au, av))
 
 
 ## Couleur de la maison : celle de l'enseigne, sauf si elle est presque noire.

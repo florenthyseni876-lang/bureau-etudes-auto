@@ -3,7 +3,7 @@ extends Node3D
 ## Une personne à pied : corps articulé (scripts/personnages), visage, vêtements. Elle marche le long d'une suite de points, les pieds
 ## posés au sol, puis attend en se tournant vers un point : elle respire, change d'appui, regarde autour d'elle, cligne des yeux.
 ## Postures : `pose` = "idle", "capot" (penché sous le capot), "roue" (genou à terre), "dessous" (bras levés sous la voiture),
-## "clavier" (mains sur le comptoir), "assis", "parle" (assis, avec les mains), "discute" (debout), "menace" (poing levé),
+## "clavier" (mains sur le comptoir), "telephone", "assis", "parle" (assis, avec les mains), "discute" (debout), "menace" (poing levé),
 ## "salue" (fait signe d'un bras).
 
 signal arrive
@@ -261,6 +261,10 @@ func _viser() -> void:
 			_poser([PITCH, 0.03, DOS, 0.08, THORAX, 0.06, COU, 0.24])
 			_bras_de(BRAS_G, -0.42, 0.1, 0.25, -1.05 + 0.02 * sin(_t * 9.0), 0.1 + 0.06 * sin(_t * 13.0), 0.35 + 0.15 * sin(_t * 17.0))
 			_bras_de(BRAS_D, -0.42, 0.1, 0.25, -1.05 + 0.02 * sin(_t * 8.0), 0.1 + 0.06 * sin(_t * 11.0), 0.35 + 0.15 * sin(_t * 15.0))
+		"telephone":  # le combiné à l'oreille, l'autre main sur le comptoir
+			_poser([PITCH, 0.0, TETE_R, 0.1, TETE_Y, 0.12 * s2, COU, 0.05])
+			_bras_de(BRAS_D, -0.85, 0.3, 0.45, -2.35, 0.15, 0.95)
+			_bras_de(BRAS_G, -0.42, 0.1, 0.25, -1.0, 0.1, 0.3)
 		"assis", "parle":
 			_poser([BAS, -0.415, AVANT, -0.02, PITCH, -0.06, DOS, 0.05, THORAX, 0.05, PIED_Z_G, 0.4, PIED_Z_D, 0.36])
 			_bras_de(BRAS_G, -0.42, 0.06, 0.28, -0.82, 0.12, 0.3)

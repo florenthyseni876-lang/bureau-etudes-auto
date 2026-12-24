@@ -45,6 +45,7 @@ func tests() -> Array:
 		["Commerces : devantures nommées, variées, sans maillage de plus", _test_commerces],
 		["Arbres : une essence par rue, un maillage léger par essence, feuilles découpées", _test_arbres],
 		["Accueil des garages : poste garni, vue dégagée devant la personne à qui l'on parle", _test_accueil],
+		["Personnel : à l'accueil et au fond des grands garages aux heures d'ouverture, personne chez le joueur patron", _test_personnel],
 		["Se baisser pour regarder sous la voiture (touche X, bouton X)", _test_se_baisser],
 	]
 
@@ -469,3 +470,66 @@ func _test_accueil() -> Array:
 			erreurs.append("%s : client trop loin du comptoir" % zid)
 	return [erreurs.is_empty(), "%d pièces, %.2f m de haut, %d écrans allumés ; %d garages%s" % [pieces, haut, lumineux, garages,
 		"" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs.slice(0, 6))]]
+
+
+## Garage du Coin tenu par un autre : une personne à l'accueil, qui regarde le joueur puis s'écarte s'il passe derrière le comptoir.
+## Ventoux : trois personnes, hors des allées des ponts. La nuit : personne. Joueur patron : personne de plus que son équipe.
+func _test_personnel() -> Array:
+	var r := {}
+	var notes: Array[String] = []
+	var pl := jeu.find_child("PersonnelLieux", true, false) as PersonnelLieux
+	pl.set_process(false)
+	jeu.descendre()
+	Partie.minute = 10.0 * 60.0
+	var g1: Garage = jeu.garage
+	var client := g1.place_client * Vector3(1, 0, 1)
+	jeu.pieton.placer(client, 0.0)
+	pl.suivre()
+	var x: Dictionary = pl.gens.get("accueil|garage1", {})
+	r.accueil = not x.is_empty()
+	if x.is_empty():
+		return [false, "personne à l'accueil : %s" % [pl.gens.keys()]]
+	var p: Personnage = x.perso
+	r.derriere = ((p.global_position - g1.comptoir.global_position) * Vector3(1, 0, 1)).dot(client - g1.comptoir.global_position * Vector3(1, 0, 1)) < 0.0
+	r.regarde = p.regard.distance_to(jeu.pieton.global_position) < 0.1
+	r.sans_corps = p.find_children("*", "CollisionObject3D", true, false).is_empty()
+	var ici: Vector3 = x.ici
+	jeu.pieton.placer(ici + Vector3(0.3, 0, 0), 0.0)
+	pl.suivre()
+	r.cede = x.a_l_ecart and p.en_marche()
+	await _images(120)
+	r.ecarte = p.global_position.distance_to(ici) > 0.6
+	jeu.pieton.placer(client, 0.0)
+	pl.suivre()
+	await _images(120)
+	r.revient = p.global_position.distance_to(ici) < 0.1
+	# Ventoux : personne dans l'allée d'un pont
+	var g2 := Garage.de_zone("garage2")
+	jeu.pieton.placer(g2.place_client * Vector3(1, 0, 1), 0.0)
+	pl.suivre()
+	var equipe := pl.gens.keys().filter(func(k: String) -> bool: return k.ends_with("|garage2"))
+	r.ventoux = equipe.size() == 3
+	r.allees = true
+	for k: String in equipe:
+		for pt in g2.ponts:
+			var l: Vector3 = pt.global_transform.affine_inverse() * (pl.gens[k].ici as Vector3)
+			if absf(l.x) < 1.6 and absf(l.z) < 3.2:
+				r.allees = false
+				notes.append("%s sur un pont" % k)
+	# garage à vendre : vide
+	r.a_vendre = not pl.tenu("garage5")
+	# fermé : on ne disparaît pas sous les yeux du joueur, mais dès qu'il est à plus de 16 m
+	Partie.minute = 22.0 * 60.0
+	pl.suivre()
+	r.reste = pl.gens.has("accueil|garage2")
+	jeu.pieton.placer(Vector3(60.0, 0, 5.0), 0.0)
+	pl.suivre()
+	r.nuit = pl.gens.is_empty()
+	# patron : ses salariés seulement
+	Partie.minute = 10.0 * 60.0
+	(jeu.get_meta("carriere") as Carriere).embaucher("patron")
+	jeu.pieton.placer(client, 0.0)
+	pl.suivre()
+	r.patron = not pl.gens.has("accueil|garage1")
+	pl.set_process(true)
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; Ventoux : %s%s" % [r, equipe, " ; " + "; ".join(notes) if notes else ""]]
