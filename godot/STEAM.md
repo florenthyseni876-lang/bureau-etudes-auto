@@ -78,7 +78,7 @@ En dehors d'une partie à deux, c'est `Plateforme.avancer()` qui doit appeler `r
 Dossier du jeu : `BureauEtudesAuto` (Windows : `%APPDATA%` ; Linux : `~/.local/share`).
 
 - À synchroniser : `sauvegarde.json`, `succes.json`, `constructeur.json` (carrière de constructeur), `bureau_libre.json` (mode libre).
-- À ne pas synchroniser : `reglages.cfg` (propre à chaque machine), `*.bak`, `*.tmp`, `*_precedente.json`.
+- À ne pas synchroniser : `reglages.cfg` (propre à chaque machine), `*.bak`, `*.tmp`, `*.v2` (partie d'avant une conversion), `*_precedente.json`.
 
 Une partie venue d'une version plus récente du jeu n'est ni chargée ni écrasée.
 
