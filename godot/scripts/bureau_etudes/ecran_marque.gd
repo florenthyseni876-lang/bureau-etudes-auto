@@ -120,7 +120,7 @@ func _suite() -> void:
 	while not (G.get("pendingNews", []) as Array).is_empty():
 		var m := e.modele((G.pendingNews as Array).pop_front())
 		if m.get("press") != null:
-			journal(m)
+			LancementBE.ouvrir(self, m)      # la présentation, puis le journal
 			return
 	var show: Array = CompetitionBE.etat(e).show
 	if not show.is_empty():
@@ -307,6 +307,10 @@ func _gamme(o: Container) -> void:
 		d.montrer(m.snap)
 		v.add_child(d)
 		v.move_child(d, 1)
+		if m.st != "stop":
+			saisie_prix(v, float(m.price), func(x: float) -> void:
+				m.price = x
+				rafraichir())
 
 
 # ═══════════ Recherche ═══════════
@@ -579,6 +583,17 @@ func _competition(o: Container) -> void:
 				(_onglets.get_tab_control(6) as ScrollContainer).scroll_vertical = 0
 				rafraichir()])
 		carte_boutons(o, "%s · %s%s" % [ev.n, ev.date, " %d" % int(ev.y) if int(ev.y) != int(G.y) else ""], "%s · %s" % [ty.n, ty.prep], [["Engagement", EntrepriseBE.montant(CompetitionBE.droits(ev), ev.y)], ["Prime au vainqueur", EntrepriseBE.montant(CompetitionBE.dotation(ev) * 0.45, ev.y)]] + ([[etat_, ""]] if etat_ != "" else []), bt, VERT if inscrit else (GRIS if passe else Color(0, 0, 0, 0)))
+	if not (c.ent as Dictionary).is_empty():
+		titre_section(o, "Mes engagements")
+		for cle: String in c.ent:
+			var en: Dictionary = c.ent[cle]
+			var ev := CompetitionBE.epreuve(cle)
+			carte(o, str(ev.get("n", cle)), "%s · %s · pilote %s · préparation %s · payé %s" % ["%s %d" % [ev.date, int(ev.y)] if not ev.is_empty() else "", en.name, en.pil.n,
+				str(OutilsBE.table("COMP_PREPS")[int(en.prep)][0]).to_lower(), e.argent(en.paid)], [], [], VERT)
+	titre_section(o, "Pilotes disponibles")
+	tuiles(o, CompetitionBE.pilotes(int(G.y)).map(func(p: Dictionary) -> Array:
+		return [p.n, CompetitionBE.niveau_pilote(float(p.t)), "talent %s / 100 · environ %s par course" % [n(float(p.t) * 100.0), e.argent(CompetitionBE.salaire(p, {"y": G.y, "fee": 0.5}))]]))
+	note(o, "Un bon pilote coûte cher mais compte : le talent pèse sur le résultat, autant qu'un bon réglage.")
 	titre_section(o, "Palmarès")
 	if pal.is_empty():
 		note(o, "Aucune course disputée pour l'instant.")
@@ -644,38 +659,9 @@ func _formulaire(o: Container) -> void:
 
 # ═══════════ Fenêtres : journal d'un lancement, résultat d'une course ═══════════
 
-## Essais de la presse au lancement d'un modèle (js/22 showJournal).
+## Essais de la presse au lancement d'un modèle.
 func journal(m: Dictionary) -> void:
-	var pr: Dictionary = m.press
-	var mt: Dictionary = m.met
-	var p := EcranBE.new()
-	p.car = car
-	p.e = e
-	p._construire("%s %d · essai exclusif" % [EntrepriseBE.TRIMESTRES[int(pr.q)], int(pr.y)], 1100.0, 680.0)
-	var main: Dictionary = pr.list[0]
-	var note_ := float(main.note)
-	p._lbl_titre.text = "%s : %s" % [m.name, "la nouvelle référence" if note_ >= 16.0 else ("une belle réussite" if note_ >= 13.0 else ("peut mieux faire" if note_ >= 10.0 else "la déception"))]
-	var o := p.corps()
-	var d := DessinVoitureBE.new()
-	d.custom_minimum_size = Vector2(0, 230)
-	d.montrer(m.snap)
-	o.add_child(d)
-	p.note(o, "%s lance la %s : %s de %s ch, au prix de %s." % [e.G.co, m.name, OutilsBE.table("ART")[mt.body], n(mt.P), e.argent(m.price)], Color.WHITE)
-	p.tuiles(o, [["Moteur", "%s %s l" % [mt.cfg, n(mt.L, 1)]], ["Vitesse maxi", n(mt.v) + " km/h"], ["0 à 100 km/h", n(mt.t100, 1) + " s" if mt.get("t100") else "—"], ["Consommation", n(mt.mix, 1) + " l/100"], ["Masse", n(mt.mass) + " kg"]])
-	for r: Dictionary in pr.list:
-		var x := float(r.note)
-		var li := []
-		if not (r.pros as Array).is_empty():
-			li.append(["Qualités : " + ", ".join(r.pros), ""])
-		if not (r.cons as Array).is_empty():
-			li.append(["Regrets : " + ", ".join(r.cons), ""])
-		var c := p.carte(o, "%s   %s/20" % [r.mag, n(x, 1)], "« %s »" % r.txt, [], [], VERT if x >= 14.0 else (ORANGE if x >= 10.0 else ROUGE))
-		for l: Array in li:
-			p.note(c.get_child(0) as Container, l[0])
-	var eff := int(OutilsBE.rond(clampf((float(pr.avg) - 12.0) / 8.0, -1.0, 1.0) * 25.0))
-	p.note(o, "Moyenne : %s/20, jugée comme une voiture %s. %s" % [n(pr.avg, 1), str(pr.seg).to_lower(), "Cette presse va attirer des clients : environ +%d %% d'intérêt pendant les premières années." % eff if eff >= 0 else "Ces critiques vont freiner les ventes : environ %d %% d'intérêt pendant les premières années." % eff], Color.WHITE)
-	p.bouton_pied("Refermer le journal", p.fermer, true)
-	Interface.ouvrir(p)
+	JournalBE.ouvrir(self, m)
 
 
 func course(res: Dictionary) -> void:

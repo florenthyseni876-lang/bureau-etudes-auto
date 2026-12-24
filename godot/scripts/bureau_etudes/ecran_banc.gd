@@ -69,7 +69,7 @@ func _process(delta: float) -> void:
 	if _vue and _vue.is_visible_in_tree():
 		if banc.marche:
 			_tour += delta * TAU * (0.3 + banc.rpm / 2000.0)
-			_vue.modele.poser(_tour)
+			_vue.tourner(_tour)
 		if not banc.T.is_empty():
 			_vue.modele.chauffer(banc.T, _vue.thermique, [] if banc.casse.is_empty() else OutilsBE.t("FAILS", banc.casse.k).part)
 	if _cycle and _cycle.is_visible_in_tree():
@@ -105,6 +105,8 @@ func _accelerer() -> void:
 
 func _casse() -> void:
 	var f := OutilsBE.t("FAILS", banc.casse.k)
+	if _vue.coupe.visible:           # la pièce cassée se voit en 3D
+		_vue.montrer_coupe(false)
 	if OutilsBE.vrai(f, "inner"):
 		_vue.ecorcher(true)
 	annoncer_casse(banc.casse.k, ("pendant l'essai, à %s km/h et %s tr/min" % [n(banc.casse.v), n(banc.casse.rpm, -1)]) if banc.casse.has("v") else "au banc, à %s tr/min" % n(banc.casse.rpm, -1),

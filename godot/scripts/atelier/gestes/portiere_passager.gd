@@ -12,6 +12,10 @@ var ouverte := false
 var poignee := Node3D.new()
 var _angle := 0.0
 var _tache := -1
+var _carrosserie: Carrosserie
+var _zf := 0.0
+var _zr := 0.0
+var _hw := 0.0
 ## Maillages à partager : {mi, origine, boite, arrays, resultat, reste, battant, vue}
 var _parts: Array[Dictionary] = []
 
@@ -19,39 +23,57 @@ var _parts: Array[Dictionary] = []
 static func creer(v: Voiture) -> PortierePassager:
 	var p := PortierePassager.new()
 	p.name = "PortierePassager"
-	var c := v.carrosserie
-	var S: FormeCaisse = c.modele.S
-	var zf := float(S.reperes.dz0)
-	var zr := float(S.reperes.d_rear)
-	var bas := float(S.reperes.sill)
-	var haut := INF
-	for k in 9:
-		haut = minf(haut, S.roof_y(lerpf(zr, zf, k / 8.0)) - 0.06)
-	var hw := S.half_w((zf + zr) * 0.5)
-	var corps := c.caisse.get_parent() as Node3D
-	corps.add_child(p)
-	p.position = Vector3(-(hw - 0.03), 0, zf)
+	p._carrosserie = v.carrosserie
+	var S: FormeCaisse = p._carrosserie.modele.S
+	p._zf = float(S.reperes.dz0)
+	p._zr = float(S.reperes.d_rear)
+	p._hw = S.half_w((p._zf + p._zr) * 0.5)
+	p._carrosserie.caisse.get_parent().add_child(p)
+	p.position = Vector3(-(p._hw - 0.03), 0, p._zf)
 	p.add_child(p.poignee)
-	p.poignee.position = Vector3(-hw - 0.02, float(S.hb) - 0.09, float(S.reperes.poignees[0])) - p.position
-	p._ajouter(corps, c.caisse, AABB(Vector3(-hw - 0.5, bas, zr), Vector3(0.5 + hw * 0.45, haut - bas, zf - zr)))
-	# la garniture de l'habitacle part avec la tôle
-	for m: MeshInstance3D in c.interieur.find_children("*", "MeshInstance3D", true, false):
-		if m.mesh and m.get_aabb().size.x > hw:
-			p._ajouter(corps, m, AABB(Vector3(-hw - 0.1, bas, zr), Vector3(0.1 + GARNITURE, haut - bas, zf - zr)))
-	p._tache = WorkerThreadPool.add_task(p._decouper, true, "Portière")
+	p.poignee.position = Vector3(-p._hw - 0.02, float(S.hb) - 0.09, float(S.reperes.poignees[0])) - p.position
 	return p
 
 
+## Lit les maillages à partager et lance la découpe. L'habitacle détaillé n'apparaît que lorsqu'on approche de la voiture : on l'attend,
+## sauf si la portière doit s'ouvrir tout de suite. Faux si la lecture d'un maillage échoue (on recommence à l'image suivante).
+func _preparer() -> bool:
+	var c := _carrosserie
+	var S: FormeCaisse = c.modele.S
+	var bas := float(S.reperes.sill)
+	var haut := INF
+	for k in 9:
+		haut = minf(haut, S.roof_y(lerpf(_zr, _zf, k / 8.0)) - 0.06)
+	var corps := c.caisse.get_parent() as Node3D
+	var ok := _ajouter(corps, c.caisse, AABB(Vector3(-_hw - 0.5, bas, _zr), Vector3(0.5 + _hw * 0.45, haut - bas, _zf - _zr)))
+	# la garniture de l'habitacle part avec la tôle
+	var garniture := AABB(Vector3(-_hw - 0.1, bas, _zr), Vector3(0.1 + GARNITURE, haut - bas, _zf - _zr))
+	for m: MeshInstance3D in c.interieur.find_children("*", "MeshInstance3D", true, false):
+		if ok and m.mesh and ((corps.global_transform.affine_inverse() * m.global_transform) * m.get_aabb()).intersects(garniture):
+			ok = _ajouter(corps, m, garniture)
+	if not ok:
+		for d in _parts:
+			(d.vue as Node).queue_free()
+		_parts.clear()
+		return false
+	_tache = WorkerThreadPool.add_task(_decouper, true, "Portière")
+	return true
+
+
 ## Lit le maillage (fil principal) et prépare le nœud qui pivotera.
-func _ajouter(corps: Node3D, mi: MeshInstance3D, boite: AABB) -> void:
+func _ajouter(corps: Node3D, mi: MeshInstance3D, boite: AABB) -> bool:
 	var rep := corps.global_transform.affine_inverse() * mi.global_transform
 	var vue := MeshInstance3D.new()
 	add_child(vue)
 	vue.transform = Transform3D(rep.basis, rep.origin - position)
 	var d := {"mi": mi, "origine": mi.mesh, "boite": rep.affine_inverse() * boite, "arrays": [], "resultat": [], "vue": vue}
-	for i in mi.mesh.get_surface_count():
-		(d.arrays as Array).append(mi.mesh.surface_get_arrays(i))
 	_parts.append(d)
+	for i in mi.mesh.get_surface_count():
+		var a := mi.mesh.surface_get_arrays(i)
+		if a.size() != Mesh.ARRAY_MAX or not a[Mesh.ARRAY_VERTEX] is PackedVector3Array:
+			return false
+		(d.arrays as Array).append(a)
+	return true
 
 
 func pret() -> bool:
@@ -83,7 +105,10 @@ func _finir() -> void:
 
 func ouvrir(oui: bool) -> void:
 	ouverte = oui
-	if oui and _tache >= 0:
+	if oui and _parts.is_empty():
+		_carrosserie.detailler_habitacle()
+		_preparer()
+	if oui:
 		_finir()
 	if oui:
 		_montrer(true)
@@ -108,6 +133,8 @@ func _montrer(coupee: bool) -> void:
 
 
 func _process(dt: float) -> void:
+	if _parts.is_empty() and is_instance_valid(_carrosserie) and _carrosserie.interieur is Habitacle:
+		_preparer()
 	pret()
 	var cible := ANGLE if ouverte else 0.0
 	if absf(_angle - cible) > 0.001:

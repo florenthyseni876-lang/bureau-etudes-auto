@@ -30,6 +30,8 @@ func _ready() -> void:
 
 
 func active() -> bool:
+	if Partie.invite:
+		return false
 	match Reglages.etape_suivante:
 		1:
 			return true
@@ -69,6 +71,10 @@ func _chercher() -> void:
 		_tuning(outils._travail.commande)
 	elif outils._travail.has("ordre"):
 		var o: Dictionary = outils._travail.ordre
+		if _encombre() and not o.has("noir"):
+			cible = _nomme("atelier:%s:etabli" % o.zone)
+			phrase = "votre inventaire est plein : à l'établi, jetez les pièces usagées."
+			return
 		var b := jeu.atelier.besoins(str(o.zone))
 		if not (b[0] as Array).is_empty() and not o.has("noir"):
 			cible = _nomme("atelier:%s:etagere" % o.zone)
@@ -79,6 +85,12 @@ func _chercher() -> void:
 		if cible == null and (o.ordre as Array).any(func(id: String) -> bool: return (b[1] as Array).has(id)):
 			cible = _nomme("atelier:%s:ordinateur" % o.zone)
 			phrase = "une pièce manque au stock : commandez-la à l'ordinateur du bureau."
+
+
+## Plus une place pour une pièce, alors que des pièces usagées peuvent partir.
+func _encombre() -> bool:
+	var inv := jeu.atelier.inventaire
+	return inv.plein() and inv.objets.any(func(it: Dictionary) -> bool: return it.k == "usagee" and not InventaireAtelier.bloquee(it, jeu.atelier.ordres))
 
 
 func _tuning(o: Dictionary) -> void:

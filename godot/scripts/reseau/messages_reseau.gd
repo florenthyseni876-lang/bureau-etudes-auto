@@ -8,7 +8,7 @@ extends RefCounted
 ## Ajouter un message = une ligne dans TYPES : `de` = "hote", "invite" ou "deux" ; `champs` = nom → règle :
 ##   ["d", taille] dictionnaire (taille de son texte JSON) · ["l", nombre] liste · ["n", min, max] nombre fini · ["i", min, max] entier · ["t", longueur] texte sans caractère de contrôle · ["b"] oui / non
 
-const VERSION := 8                  ## à monter dès que les messages ou les règles à deux changent
+const VERSION := 9                  ## à monter dès que les messages ou les règles à deux changent
 const TAILLE_MAX := 64 * 1024
 const MONDE := 6000.0               ## m : bornes des positions (Regions.MONDE et ses abords)
 

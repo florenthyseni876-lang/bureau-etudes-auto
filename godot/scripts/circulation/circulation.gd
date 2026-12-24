@@ -73,6 +73,7 @@ var _flotte: Array[Dictionary] = []
 var _mm_caisses := {}               ## id du modèle → MultiMeshInstance3D
 var _mm_roues: MultiMeshInstance3D
 var _mm_pietons: MultiMeshInstance3D
+var habitues: Habitues              ## gens assis (terrasses, bancs) et voyageurs des abribus
 var _tampon_p := PackedFloat32Array()   ## MultiMesh.buffer des piétons : 12 transformation, 4 couleurs, 4 animation
 var _materiau_voitures: ShaderMaterial
 var _corps: Array[AnimatableBody3D] = []
@@ -107,6 +108,7 @@ func _ready() -> void:
 	_graphe_pietons()
 	_flotte = _choisir_flotte()
 	_construire_rendu()
+	habitues = Habitues.new(self)
 	for i in MAX_P:
 		pietons.append({"i": i, "on": false, "x": 0.0, "z": 0.0, "ry": 0.0, "etat": "marche", "ph": 0.0, "v": 1.3, "t": 0.0})
 	for i in MAX_V:
@@ -129,6 +131,7 @@ func _exit_tree() -> void:
 		c.clear()
 	pietons.clear()
 	voitures.clear()
+	habitues = null
 	_cercles.clear()
 	_grille.clear()
 	_occupants.clear()
@@ -141,7 +144,8 @@ func _physics_process(delta: float) -> void:
 		etape(minf(delta, 0.05))
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	habitues.ecrire(delta)
 	_ecrire_instances()
 
 
@@ -191,6 +195,7 @@ func stats() -> Dictionary:
 func vider() -> void:
 	for p in pietons:
 		_retirer_pieton(p)
+	habitues.vider()
 	for c in voitures:
 		_retirer_voiture(c)
 
@@ -206,6 +211,8 @@ func etape(dt: float) -> void:
 		_recon = 0.35
 		_cibles()
 		_reconcilier()
+		if _voulu_p > 0 and jeu and jeu.ville and jeu.ville.mobilier:
+			habitues.reconcilier(jeu.ville.mobilier.places, fmod(Partie.minute / 60.0, 24.0))
 	_construire_cercles()
 	# les piétons à plus de 20 m sont simulés une étape sur deux (pas doublé) : moitié moins de calcul, invisible de loin
 	_pair = not _pair
@@ -1486,9 +1493,9 @@ func _construire_rendu() -> void:
 	mm.use_colors = true
 	mm.use_custom_data = true
 	mm.mesh = MaillagePieton.maillage()
-	mm.instance_count = MAX_P
+	mm.instance_count = MAX_P + Habitues.NOMBRE
 	_mm_pietons = _mmi(mm, mat_p, "Pietons")
-	_tampon_p.resize(MAX_P * PAS_TAMPON)
+	_tampon_p.resize((MAX_P + Habitues.NOMBRE) * PAS_TAMPON)
 
 
 func _mmi(mm: MultiMesh, mat: Material, nom: String) -> MultiMeshInstance3D:

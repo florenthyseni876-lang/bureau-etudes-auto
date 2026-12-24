@@ -37,6 +37,7 @@ var hx := 13.0
 var su := 1.0                      ## repère web : u = su × x local
 
 var lumieres: Array[Light3D] = []
+var emprises: Array[Rect2] = []         ## meubles posés au sol, en (u, v)
 var _lampe_ombre: Light3D
 var jour_portes: Array[SpotLight3D] = []
 var pont: PontElevateur
@@ -190,6 +191,7 @@ func poser(u: float, v: float, face: String, y: float = 0.0) -> Node3D:
 
 ## Boîte de collision (taille dans le repère u, v) posée dans le garage.
 func collision(u: float, v: float, tu: float, tv: float, h: float = 1.2) -> void:
+	emprises.append(Rect2(u - tu * 0.5, v - tv * 0.5, tu, tv))
 	var murs := get_node_or_null("Collisions")
 	if murs == null:
 		murs = Node3D.new()

@@ -3,7 +3,7 @@ extends PlansCaptures
 
 
 func plans() -> Dictionary:
-	var d := {"bureau_fonder": [10.0 * 60, _plan_fonder], "bureau_journal": [10.0 * 60, _plan_journal], "bureau_course": [10.0 * 60, _plan_course], "bureau_banc": [10.0 * 60, _plan_banc.bind(0)], "bureau_banc_resistance": [10.0 * 60, _plan_banc.bind(2)], "bureau_banc_thermique": [10.0 * 60, _plan_banc.bind(0, true)], "bureau_usine_siege": [10.0 * 60, _plan_usine_siege], "bureau_moteurs_3d": [10.0 * 60, _plan_moteurs.bind(false)], "bureau_moteurs_ecorches": [10.0 * 60, _plan_moteurs.bind(true)], "bureau_galerie_3d": [10.0 * 60, _plan_galerie], "bureau_ponton": [10.0 * 60, _plan_etape.bind(1, 1950)], "bureau_carrosserie_1925": [10.0 * 60, _plan_etape.bind(1, 1925)]}
+	var d := {"bureau_fonder": [10.0 * 60, _plan_fonder], "bureau_journal": [10.0 * 60, _plan_journal], "bureau_lancement": [10.0 * 60, _plan_lancement], "bureau_course": [10.0 * 60, _plan_course], "bureau_banc": [10.0 * 60, _plan_banc.bind(0)], "bureau_banc_resistance": [10.0 * 60, _plan_banc.bind(2)], "bureau_banc_thermique": [10.0 * 60, _plan_banc.bind(0, true)], "bureau_usine_siege": [10.0 * 60, _plan_usine_siege], "bureau_moteurs_3d": [10.0 * 60, _plan_moteurs.bind(false)], "bureau_moteurs_ecorches": [10.0 * 60, _plan_moteurs.bind(true)], "bureau_galerie_3d": [10.0 * 60, _plan_galerie], "bureau_ponton": [10.0 * 60, _plan_etape.bind(1, 1950)], "bureau_carrosserie_1925": [10.0 * 60, _plan_etape.bind(1, 1925)]}
 	for i in 5:
 		d["bureau_piste_" + str(PisteBE.DECORS[i][0])] = [10.0 * 60, _plan_piste.bind(i, ["poursuite", "poursuite", "cote", "cockpit", "poursuite"][i])]
 	d["bureau_piste_helico"] = [10.0 * 60, _plan_piste.bind(1, "helico")]
@@ -15,6 +15,12 @@ func plans() -> Dictionary:
 	d["bureau_centre"] = [10.0 * 60, _plan_centre.bind(false)]
 	d["bureau_mission"] = [10.0 * 60, _plan_centre.bind(true)]
 	d["bureau_endurance"] = [10.0 * 60, _plan_piste.bind(0, "")]
+	for x: Array in [["bureau_chiffres_moteur", 0], ["bureau_chiffres_transmission", 2], ["bureau_chiffres_trains", 3]]:
+		d[x[0]] = [10.0 * 60, _plan_chiffres.bind(x[1])]
+	d["bureau_coupe_moteur"] = [10.0 * 60, _plan_banc.bind(0, false, true)]
+	d["bureau_coupes"] = [10.0 * 60, _plan_coupes]
+	for v: String in ["profil", "face", "arriere", "dessus", "3d"]:
+		d["bureau_vue_" + v] = [10.0 * 60, _plan_vue.bind(v)]
 	for i in 7:
 		d["bureau_" + ["siege", "gamme", "recherche", "usine", "marche", "marketing", "competition"][i]] = [10.0 * 60, _plan_page.bind(i)]
 		d["bureau_etape_" + ["moteur", "carrosserie", "transmission", "trains", "habitacle", "essais", "vente"][i]] = [10.0 * 60, _plan_etape.bind(i, 1965)]
@@ -56,6 +62,14 @@ func _plan_page(i: int) -> void:
 	await _attendre(3)
 
 
+func _plan_chiffres(i: int) -> void:
+	await _plan_etape(i, 1965)
+	var ec := Interface.panneau_actif() as EcranConception
+	ec._chiffres.button_pressed = true
+	ec._chiffres.pressed.emit()
+	await _attendre(3)
+
+
 func _plan_etape(i: int, y: int) -> void:
 	var e := _marque(y, 0)
 	e.concevoir()
@@ -67,10 +81,32 @@ func _plan_etape(i: int, y: int) -> void:
 	await _attendre(3)
 
 
+func _plan_vue(v: String) -> void:
+	await _plan_etape(1, 1965)
+	for p: EcranConception in get_tree().root.find_children("*", "", true, false).filter(func(q: Node) -> bool: return q is EcranConception):
+		var i := Vue3dBE.ANGLES.keys().find(v)
+		(p._outils3d.get_child(0) as OptionButton).select(i)
+		(p._outils3d.get_child(0) as OptionButton).item_selected.emit(i)
+		if v == "3d":
+			p._reperes.select(3)
+			p._reperes.item_selected.emit(3)
+	await _attendre(6)
+
+
 func _plan_journal() -> void:
 	var e := _marque(1960, 8)
 	EcranMarque.ouvrir(_car()).journal(e.G.models[0])
 	await _attendre(3)
+
+
+func _plan_lancement() -> void:
+	var e := _marque(1960, 8)
+	var l := LancementBE.ouvrir(EcranMarque.ouvrir(_car()), e.G.models[0])
+	while l._tache >= 0:
+		await _attendre(1)
+	l._t = 4.0
+	await _attendre(2)
+	l.set_process(false)
 
 
 func _plan_course() -> void:
@@ -133,7 +169,27 @@ func _plan_usine_siege() -> void:
 	await _attendre(3)
 
 
-func _plan_banc(page: int, thermique := false) -> void:
+func _plan_coupes() -> void:
+	var c := CanvasLayer.new()
+	c.layer = 120
+	add_child(c)
+	var g := GridContainer.new()
+	g.columns = 2
+	var fond := ColorRect.new()
+	fond.color = Color(0.09, 0.1, 0.12)
+	fond.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	c.add_child(fond)
+	c.add_child(g)
+	for x: Array in [["I6", "atmo", "sohc"], ["V8", "atmo", "ohv"], ["F6", "turbo", "dohc4"], ["W16", "turbo", "dohc4"]]:
+		var v := CoupeMoteurBE.new()
+		v.custom_minimum_size = Vector2(634, 354)
+		g.add_child(v)
+		v.montrer(MoteurBE.new(OutilsBE.conception({"config": x[0], "aspiration": x[1], "valvetrain": x[2]})))
+		v.angle = 0.9
+	await _attendre(4)
+
+
+func _plan_banc(page: int, thermique := false, coupe := false) -> void:
 	var e := _marque(1995, 0)
 	e.concevoir()
 	ConceptionBE.charger_moteur(e.S, 3, 4)
@@ -144,6 +200,8 @@ func _plan_banc(page: int, thermique := false) -> void:
 		p.banc.avancer(0.05)
 	p.banc.provoquer("misfire", true)
 	p.choisir_onglet(page)
+	if coupe:
+		p._vue.montrer_coupe(true)
 	if thermique:
 		p.banc.casse = {"k": "rods", "rpm": 8400.0}
 		p.banc.marche = false

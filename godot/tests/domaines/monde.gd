@@ -40,6 +40,10 @@ func tests() -> Array:
 		["Entrée et sortie des zones (événements)", _test_evenements_zone],
 		["Fin de partie : les actions des portes sont oubliées", _test_portes_oubliees],
 		["Lumière du jour : enrobé sombre, brume au loin seulement", _test_lumiere],
+		["Cour du studio : décor fusionné", _test_cour],
+		["Réserve agrandie : rayonnages visibles dans chaque garage", _test_reserve],
+		["Commerces : devantures nommées, variées, sans maillage de plus", _test_commerces],
+		["Se baisser pour regarder sous la voiture (touche X, bouton X)", _test_se_baisser],
 	]
 
 
@@ -273,3 +277,123 @@ func _test_lumiere() -> Array:
 		erreurs.append("façades claires brûlées")
 	return [erreurs.is_empty(), "brume %.0f %% à 15 m, %.0f %% à 150 m et %.0f %% à %.0f m ; enrobé vers %.0f sur 255%s" % [brume_pres * 100.0, jeu.ciel.brume_a(150.0) * 100.0, brume_loin * 100.0,
 		Regions.VUE_VILLE - 20.0, valeur, "" if erreurs.is_empty() else " ; ERREURS : " + ", ".join(erreurs)]]
+
+
+func _test_cour() -> Array:
+	var cour := jeu.find_child("CourNoir", true, false) as CourNoir
+	if cour == null:
+		return [false, "cour absente"]
+	var fixes := 0
+	for n: Node in cour.find_children("*", "MeshInstance3D", true, false):
+		var libre := false
+		for m: Node in cour.chandelles + [cour._voisine]:
+			libre = libre or m.is_ancestor_of(n)
+		fixes += 0 if libre else 1
+	var decor := cour.get_node("Decor") as Node3D
+	var boite := AABB()
+	for n: Node in decor.find_children("*", "MeshInstance3D", true, false):
+		boite = boite.merge((n as MeshInstance3D).global_transform * (n as MeshInstance3D).get_aabb()) if boite.has_volume() else (n as MeshInstance3D).global_transform * (n as MeshInstance3D).get_aabb()
+	# du trottoir de la cour jusqu'au toit de la maison voisine
+	var ok := fixes <= 8 and boite.size.y > 6.0 and boite.size.x > 35.0 and cour._barriere.get_child_count() == 1
+	return [ok, "%d maillages fixes ; décor de %.0f × %.0f m, %.1f m de haut" % [fixes, boite.size.x, boite.size.z, boite.size.y]]
+
+
+## Chaque garage de la ville : 0, 1, 2 puis 4 rayonnages, contre le mur du fond, sans toucher un meuble ; puis l'achat en jeu.
+func _test_reserve() -> Array:
+	var erreurs: Array[String] = []
+	var comptes: Array[String] = []
+	for zid: String in Garage.par_zone:
+		var g: Garage = Garage.par_zone[zid]
+		var r := ReserveGarage.poser(g, 3)
+		comptes.append("%s %d" % [zid, r.places.size()])
+		if r.places.size() < 2:
+			erreurs.append("%s : %d rayonnage(s) sur 4" % [zid, r.places.size()])
+		g.remove_child(r)
+		r.free()
+	var car := jeu.get_meta("carriere") as Carriere
+	var veille := jeu.find_child("ReservesGarages", true, false) as ReservesGarages
+	car.embaucher("patron")
+	var niveaux: Array[int] = []
+	for n in 4:
+		car.patron.G("garage1").niv = n
+		veille.verifier()
+		var r := Garage.de_zone("garage1").get_node_or_null("ReserveAgrandie") as ReserveGarage
+		niveaux.append(r.places.size() if r else 0)
+	if niveaux != [0, 1, 2, 4]:
+		erreurs.append("Garage du Coin : %s" % str(niveaux))
+	return [erreurs.is_empty(), "rayonnages au dernier niveau : %s ; niveaux 0 à 3 au Garage du Coin : %s%s" % [", ".join(comptes), str(niveaux),
+		"" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs)]]
+
+
+## js/47 : X baisse les yeux du joueur ; on marche plus lentement, on ne court pas, et l'on est debout en montant en voiture.
+func _test_se_baisser() -> Array:
+	var r := {}
+	jeu.descendre()
+	var p := jeu.pieton
+	p.placer(Vector3(-40, 0, 6.5), PI * 0.5)
+	await _images(5)
+	r.debout = _proche(p.tete.position.y, Pieton.HAUTEUR_YEUX, 0.02)
+	await _appuyer("accroupir")
+	await _images(60)
+	r.baisse = p.accroupi and _proche(p.tete.position.y, Pieton.HAUTEUR_YEUX_BAISSE, 0.02)
+	p.commande_externe = {"avant": 1.0, "courir": true}
+	await _images(40)
+	var v := Vector2(p.velocity.x, p.velocity.z).length()
+	r.lent = v > 1.0 and v <= Pieton.MARCHE_BAISSE + 0.05
+	p.commande_externe = {}
+	await _appuyer("accroupir")
+	await _images(60)
+	r.releve = not p.accroupi and _proche(p.tete.position.y, Pieton.HAUTEUR_YEUX, 0.02)
+	# un panneau ouvert garde la touche pour lui
+	(jeu.find_child("AccesMonde", true, false) as AccesMonde).ouvrir(Monde.zone("banque"))
+	await _images(3)
+	await _appuyer("accroupir")
+	r.panneau = not p.accroupi
+	Interface.fermer_tout()
+	await _images(3)
+	# monter en voiture relève
+	await _appuyer("accroupir")
+	await _images(5)
+	var avant := p.accroupi
+	jeu.monter(jeu.voiture)
+	await _images(3)
+	jeu.descendre()
+	await _images(3)
+	r.voiture = avant and not p.accroupi and _proche(p.tete.position.y, Pieton.HAUTEUR_YEUX, 0.02)
+	r.commande = Reglages.conflits("accroupir").is_empty() and "accroupir" in Reglages.ACTIONS_MODIFIABLES and Reglages.nom_bouton("accroupir") == "X"
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; marche baissée %.1f m/s" % [r, v]]
+
+
+## Rues commerçantes : assez de commerces, deux voisins jamais pareils, tous les noms servis, fenêtres de plusieurs types ;
+## les devantures restent dans les maillages de façades (31 pour toute la ville), sous le premier étage.
+func _test_commerces() -> Array:
+	var erreurs: Array[String] = []
+	var bat := jeu.ville.batiments
+	var poses := bat.devantures.poses
+	var noms := {}
+	for i in poses.size():
+		var c := poses[i]
+		noms[c.nom] = true
+		if float(c.l) < 4.5 or float(c.l) > 10.5:
+			erreurs.append("%s : %.1f m de large" % [c.nom, c.l])
+		if absf(c.porte) > float(c.l) * 0.5 - 0.7:
+			erreurs.append("%s : porte hors de la vitrine" % c.nom)
+		if i > 0 and c.nom == poses[i - 1].nom and (c.pos as Vector3).distance_to(poses[i - 1].pos) < 30.0:
+			erreurs.append("deux %s côte à côte" % c.nom)
+	if poses.size() < 80:
+		erreurs.append("%d commerces" % poses.size())
+	if noms.size() < Devantures.COMMERCES.size() - 2:
+		erreurs.append("%d noms différents" % noms.size())
+	var maillages := jeu.ville.find_children("Facades_*", "MeshInstance3D", false, false)
+	var types := {}
+	for mi: MeshInstance3D in maillages:
+		for uv in (mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2] as PackedVector2Array):
+			var code := roundi(uv.x)
+			if code % 100 / 10 < 3:
+				types[code / 100 % 10] = true
+	if types.size() < Batiments.FENETRES.size():
+		erreurs.append("%d types de fenêtres" % types.size())
+	if maillages.size() > 24:
+		erreurs.append("%d maillages de façades" % maillages.size())
+	return [erreurs.is_empty(), "%d commerces, %d noms, %d types de fenêtres, %d maillages de façades%s" % [poses.size(), noms.size(), types.size(),
+		maillages.size(), "" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs)]]

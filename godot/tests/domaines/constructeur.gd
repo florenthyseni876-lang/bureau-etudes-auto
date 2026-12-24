@@ -56,6 +56,9 @@ func _passer(e: EntrepriseBE, fini: Callable, vues: Dictionary) -> void:
 			return
 		if a is EcranMarque:
 			a.appuyer("Trimestre suivant")
+		elif a is LancementBE:
+			vues.lancement = true
+			a.appuyer("Passer")
 		elif a is CourseBE:
 			vues.course = true
 			a.fermer()

@@ -646,7 +646,7 @@ func _test_trafic() -> Array:
 		if depasse > 20:
 			erreurs.append("%s : %d excès de vitesse" % [lieu[0], depasse])
 		# densité maximale : une file se forme à l'entrée des giratoires, elle doit s'écouler
-		if arret_max > 60.0:
+		if arret_max > 30.0:
 			erreurs.append("%s : arrêt de %.0f s" % [lieu[0], arret_max])
 		cam.queue_free()
 		await _images(1)

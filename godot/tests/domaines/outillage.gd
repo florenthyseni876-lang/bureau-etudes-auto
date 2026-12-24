@@ -6,6 +6,8 @@ func tests() -> Array:
 	return [
 		["Au clavier : le geste nomme l'outil, une pression à la servante, le geste se fait, l'outil est dans les mains", _test_clavier],
 		["Chaque travail : les outils proposés suffisent à tous ses gestes", _test_suffisants],
+		["Panne : pas d'outils tant que la cause est inconnue, puis ceux de la réparation", _test_panne],
+		["Fiche de travail : toujours entière dans l'écran, un seul rappel des outils", _test_fiche],
 		["Réglages du guide : outils toujours sur soi, gestes coupés puis rallumés", _test_reglages],
 		["Mains : tous les outils, quatre appels de dessin au plus, cachées au volant et dans les panneaux", _test_mains],
 		["Sauvegarde : outils et réglages retrouvés ; servante jamais dans un mur", _test_sauvegarde],
@@ -13,10 +15,11 @@ func tests() -> Array:
 		["Étape suivante : réglage et quatre premières voitures", _test_etape_reglage],
 		["Pièces du moteur, du dessous et des roues : nommées, expliquées, inspectées ; jamais devant un geste", _test_noms],
 		["Portière passager : la tôle se découpe sans trou ni perte et la voiture revient intacte, sur neuf modèles", _test_portiere],
+		["Mains : le centre de l'écran reste dégagé pendant chaque geste, pour chaque outil", _test_centre],
 	]
 
 
-func _ordre(tpl: String, mdl := "golf7") -> Dictionary:
+func _ordre(tpl: String, mdl := "golf7", panne := false) -> Dictionary:
 	var a := jeu.atelier
 	a.arrivees_automatiques = false
 	a.stats.rendues = 1
@@ -25,7 +28,7 @@ func _ordre(tpl: String, mdl := "golf7") -> Dictionary:
 	Partie.minute = 600.0
 	if jeu.mode == "volant":
 		jeu.descendre()
-	var o := a.faire_venir_client(true, {"tpl": tpl, "mdl": mdl}, "garage1")
+	var o := a.faire_venir_client(true, {"symp" if panne else "tpl": tpl, "mdl": mdl}, "garage1")
 	a.accepter(o)
 	var p: PontElevateur = (a.garages["garage1"] as GarageAtelier).ponts[0]
 	var v := a.voiture_de(o)
@@ -108,6 +111,39 @@ func _test_suffisants() -> Array:
 	return [fautes.is_empty() and n > 100, "%d gestes vérifiés%s" % [n, "" if fautes.is_empty() else " ; " + str(fautes.slice(0, 5))]]
 
 
+func _test_panne() -> Array:
+	var o := await _ordre("plaq_metal", "p208", true)
+	var out := _outils()
+	var avant := out.manquants()
+	o.insp[str(o.symp.c)] = 1
+	jeu.atelier._brancher_gestes(o)
+	await _images(30)
+	var ensuite := out.manquants()
+	var tous := OutilsGeste.pour_piece(str(o.symp.c)).all(func(id: String) -> bool: return ensuite.has(id))
+	return [avant.is_empty() and tous and ensuite.size() >= 4 and out.chariot.visible, "avant : %s ; cause %s trouvée : %s" % [avant, o.symp.c, ", ".join(ensuite)]]
+
+
+func _test_fiche() -> Array:
+	var o := await _ordre("plaq_av")
+	await _images(30)
+	var fiche := PanneauxAtelier.fiche(jeu.atelier)
+	var une_fois := fiche.count("servante") == 1 and "Étape suivante" in fiche
+	var bas := []
+	var fenetre := get_window()
+	var taille := fenetre.size
+	fenetre.size = Vector2i(1280, 720)
+	await get_tree().process_frame
+	var longue := fiche + "\n[color=#7fe08a]✓[/color] [color=#9aa0a8]Étape déjà faite, plutôt longue à lire[/color]".repeat(12)
+	for texte: String in [fiche, longue, fiche]:
+		jeu.hud.regler_fiche(texte)
+		await get_tree().process_frame
+		var r := jeu.hud.panneau_fiche.get_global_rect()
+		bas.append(roundi(r.end.y))
+	var haut := roundi(jeu.hud.panneau_fiche.get_viewport_rect().size.y)
+	fenetre.size = taille
+	return [not o.is_empty() and une_fois and bas.max() <= haut and bas[2] == bas[0], "bas de la fiche %s pour un écran de %d ; outils rappelés une fois %s" % [bas, haut, une_fois]]
+
+
 func _test_reglages() -> Array:
 	var o := await _ordre("plaq_av")
 	var out := _outils()
@@ -153,10 +189,15 @@ func _test_mains() -> Array:
 	await _images(3)
 	var panneau := not out.mains.visible
 	Interface.fermer_tout()
+	Partie.invite = true
+	await _images(30)
+	var ami := out.mains.visible and not out.chariot.visible and out.manquants().is_empty()
+	Partie.invite = false
+	await _images(30)
 	jeu.pieton.placer(jeu.atelier.voiture_de(o).global_position + Vector3(0, 0, 40), 0.0)
 	await _images(40)
 	var loin := not out.mains.visible and not out.chariot.visible
-	return [a_pied and pire <= 4 and panneau and loin, "%d outils, %d surfaces au plus ; visibles près de la voiture %s, cachées derrière un panneau %s et loin du travail %s" % [MainsOutil.PLACE.size(), pire, a_pied, panneau, loin]]
+	return [a_pied and pire <= 4 and panneau and loin and ami, "%d outils, %d surfaces au plus ; visibles près de la voiture %s, cachées derrière un panneau %s et loin du travail %s ; chez l'invité, les mains sans servante %s" % [MainsOutil.PLACE.size(), pire, a_pied, panneau, loin, ami]]
 
 
 func _test_sauvegarde() -> Array:
@@ -183,17 +224,21 @@ func _test_sauvegarde() -> Array:
 func _test_etape_suivante() -> Array:
 	var dit: Array[String] = []
 	var ok := true
-	for tpl: String in ["plaq_av", "frein_av", "plaq_ar", "vidange", "filtres", "batterie", "bougies", "cr_acc", "pneus", "amort"]:
+	var achat := ""
+	var jete := false
+	for cas: String in ["plaq_av", "frein_av", "plaq_ar", "vidange", "vidange sans filtre_huile", "vidange sans huile", "filtres", "batterie", "bougies", "cr_acc", "pneus", "amort"]:
+		var tpl := cas.get_slice(" sans ", 0)
 		var o := await _ordre(tpl)
 		var a := jeu.atelier
-		a.inventaire.objets.clear()      # les pièces usagées des travaux précédents
+		if cas != tpl:                       # une panne peut ne demander que l'huile, ou que le filtre
+			(o.ordre as Array).erase(cas.get_slice(" sans ", 1))
 		for id: String in o.ordre:
 			a.stock.ajouter("garage1", id)
 		if tpl == "amort":
 			var em: Dictionary = a.fournisseur_employeur.call()      # poste sans limite de niveau
 			em.niveauxAutorises = 5
-			a.inventaire.outils["cle_dyn"] = 1
 			a.fournisseur_employeur = func() -> Dictionary: return em
+			a.inventaire.outils.erase("cle_dyn")
 		var e := jeu.get_node("EtapeSuivante") as EtapeSuivante
 		var n := 0
 		var bloque := ""
@@ -208,6 +253,10 @@ func _test_etape_suivante() -> Array:
 				if k > 1 and e.cible != null and e.cible.pourquoi_pas() == "" and not (a.pont_de(a.voiture_de(o)) and a.pont_de(a.voiture_de(o)).en_mouvement()):
 					break
 			e._chercher()
+			if e.cible == null and tpl == "amort" and achat == "":      # outil à acheter : la fiche le dit, puis on l'achète
+				achat = e.phrase
+				a.inventaire.outils["cle_dyn"] = 1
+				continue
 			if e.cible == null:
 				break
 			var i := e.cible
@@ -221,6 +270,9 @@ func _test_etape_suivante() -> Array:
 			else:
 				if i.nom.ends_with("etagere"):
 					a.prendre_besoins("garage1")
+				elif i.nom.ends_with("etabli"):       # inventaire plein : on jette les pièces usagées
+					jete = true
+					a.inventaire.objets = a.inventaire.objets.filter(func(it: Dictionary) -> bool: return it.k == "neuve")
 				else:
 					jeu.interactions.agir(i)
 			if Interface.panneau_actif():
@@ -230,10 +282,10 @@ func _test_etape_suivante() -> Array:
 		var reste := a.manque(o)
 		var fait: bool = (o.ordre as Array).all(func(id: String) -> bool: return o.done.has(id))
 		ok = ok and fait
-		dit.append("%s : %d gestes suivis, %s%s" % [tpl, n, "travail fini" if fait else "PAS fini (dernier : « %s »)" % bloque, "" if reste == "" else ", reste « %s »" % reste])
+		dit.append("%s : %d gestes suivis, %s%s" % [cas, n, "travail fini" if fait else "PAS fini (dernier : « %s »)" % bloque, "" if reste == "" else ", reste « %s »" % reste])
 		a._vider()
 		await _images(3)
-	return [ok, " ; ".join(dit)]
+	return [ok and jete and "clé dynamométrique (en vente" in achat, "%s ; outil à acheter : « %s » ; inventaire vidé en route : %s" % [" ; ".join(dit), achat, jete]]
 
 
 func _test_etape_reglage() -> Array:
@@ -321,3 +373,32 @@ func _aire(m: Mesh) -> float:
 		for k in range(0, ix.size(), 3):
 			s += (v[ix[k + 1]] - v[ix[k]]).cross(v[ix[k + 2]] - v[ix[k]]).length() * 0.5
 	return s
+
+
+## Pendant deux secondes de geste, haut des manches et des gants dans l'image (0 = centre, −1 = bas) près du milieu.
+func _test_centre() -> Array:
+	var m := MainsOutil.new()
+	jeu.camera.add_child(m)
+	m.montrer(true)
+	m.set_process(false)
+	var t := tan(deg_to_rad(31.0))
+	var l := {}
+	for id: String in MainsOutil.PLACE:
+		m.prendre(id)
+		m.travail = true
+		var pire := -9.0
+		for k in 120:
+			m._process(1.0 / 60.0)
+			if k < 20:
+				continue             # l'outil se met en place
+			for a in m._avant:
+				for q in 13:
+					var p := a.transform * Vector3(0, 0, -0.5 + q / 12.0)
+					if p.z < -0.08 and absf(p.x / (-p.z * t)) < 0.6:
+						pire = maxf(pire, (p.y + 0.036) / (-p.z * t))
+			var maille := m._pointe.transform * m._dedans.transform * m._maille.mesh.get_aabb()
+			if maille.end.z < -0.08 and id == "bidon":
+				pire = maxf(pire, maille.end.y / (-maille.position.z * t) - 0.05)
+		l[id] = snappedf(pire, 0.01)
+	m.queue_free()
+	return [l.values().all(func(x: float) -> bool: return x < -0.1), str(l)]

@@ -128,6 +128,7 @@ func _plan_remplissage() -> void:
 	jeu.atelier.poser_au_sol(_pont())
 	o.st.capot = 1
 	a.e.merge({"fournitures": true, "bac": "range", "bac_vide": true, "bouchon": "serre", "coule": false, "vidange": 1.0, "filtre": "neuf", "remplissage_ouvert": true, "entonnoir": true, "verse": 2.6}, true)
+	Outillage.de(jeu).pris.assign(Outillage.NOMS.keys())
 	await _a_pied()
 	await _attendre(12)
 	var pr: Node3D = (a.gestes_de(o) as GestesVidange).point("remplissage")

@@ -30,6 +30,7 @@ var _action_hud := {"texte": "", "progression": -1.0}
 
 
 func _ready() -> void:
+	_preparer_ma_voiture()
 	ciel = Ciel.new()
 	ciel.name = "Ciel"
 	add_child(ciel)
@@ -85,11 +86,21 @@ func _ready() -> void:
 	if reprendre_sauvegarde and not MenuPrincipal.passer and not "--sans-menu" in OS.get_cmdline_user_args():
 		MenuPrincipal.ouvrir.call_deferred(self)
 	MenuPrincipal.passer = false
-	print("Bureau d'Études Auto — prêt (Godot %s, rendu %s, %d voitures en scène, %d points d'interaction, catalogue : %d modèles, %d pièces, %d module(s) de domaine)" % [
-		Engine.get_version_info().string, RenderingServer.get_current_rendering_method(), voitures.size(), interactions.liste.size(),
+	print("Bureau d'Études Auto — prêt en %.1f s (Godot %s, rendu %s, %d voitures en scène, %d points d'interaction, catalogue : %d modèles, %d pièces, %d module(s) de domaine)" % [
+		Time.get_ticks_msec() / 1000.0, Engine.get_version_info().string, RenderingServer.get_current_rendering_method(), voitures.size(), interactions.liste.size(),
 		Catalogues.voitures().size(), Catalogues.pieces().size(), modules.size()])
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+
+## La voiture du joueur (0,4 s de calcul) se bâtit dans un autre fil pendant que la ville se construit : la vieille
+## Golf du départ, et celle de la partie à reprendre.
+func _preparer_ma_voiture() -> void:
+	FabriqueVoitures.preparer(str(Concessions.VIEILLE.model))
+	if reprendre_sauvegarde:
+		var sections: Variant = Sauvegarde.lire_fichier(Sauvegarde.fichier).get("sections")
+		if sections is Dictionary and sections.get("carriere") is Dictionary and sections.carriere.get("car") is Dictionary:
+			FabriqueVoitures.preparer(str(sections.carriere.car.get("model", "")))
 
 
 ## Découvre et branche les modules de domaine (fichiers modules/*.gd héritant de ModuleDomaine).
@@ -329,8 +340,8 @@ func _mettre_a_jour_hud() -> void:
 	hud.regler_action(texte, _action_hud.progression)
 	if Reglages.manette_active:
 		hud.regler_aide(("Stick G : diriger · RT / LT : accélérer, freiner · %s : frein à main · %s : vue · %s : descendre · %s : klaxon · %s : carnet · Start : menu" if mode == "volant"
-			else "Stick G : marcher · stick D : regarder · %s : courir · %s : agir · %s : monter · %s : carrière · %s : carnet · Start : menu") % (
-			["frein_main", "vue", "voiture", "klaxon", "carnet"] if mode == "volant" else ["courir", "interagir", "voiture", "carriere", "carnet"]).map(Reglages.nom_bouton))
+			else "Stick G : marcher · stick D : regarder · %s : courir · %s : se baisser · %s : agir · %s : monter · %s : carrière · %s : carnet · Start : menu") % (
+			["frein_main", "vue", "voiture", "klaxon", "carnet"] if mode == "volant" else ["courir", "accroupir", "interagir", "voiture", "carriere", "carnet"]).map(Reglages.nom_bouton))
 	elif mode == "volant":
 		var rapports := ""
 		if Reglages.boite_manuelle:
@@ -340,6 +351,6 @@ func _mettre_a_jour_hud() -> void:
 			rapports, Reglages.nom_touche("frein_main"), Reglages.nom_touche("vue"), Reglages.nom_touche("voiture"), Reglages.nom_touche("klaxon"),
 			Reglages.nom_touche("carnet")])
 	else:
-		hud.regler_aide("%s %s %s %s : marcher · %s : courir · souris : regarder · %s : agir · %s : monter · %s : carnet · Échap : menu" % [
+		hud.regler_aide("%s %s %s %s : marcher · %s : courir · %s : se baisser · souris : regarder · %s : agir · %s : monter · %s : carnet · Échap : menu" % [
 			Reglages.nom_touche("avancer"), Reglages.nom_touche("gauche"), Reglages.nom_touche("reculer"), Reglages.nom_touche("droite"),
-			Reglages.nom_touche("courir"), Reglages.nom_touche("interagir"), Reglages.nom_touche("voiture"), Reglages.nom_touche("carnet")])
+			Reglages.nom_touche("courir"), Reglages.nom_touche("accroupir"), Reglages.nom_touche("interagir"), Reglages.nom_touche("voiture"), Reglages.nom_touche("carnet")])

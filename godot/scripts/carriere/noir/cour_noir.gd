@@ -42,17 +42,21 @@ func construire(p_noir: Noir, p_jeu: Jeu) -> void:
 	var murs := Node3D.new()
 	murs.name = "MursCour"
 	add_child(murs)
-	Outils3D.boite(self, Vector3(28.0, 0.08, 17.0), Vector3(-40.0, 0.04, 40.5), M(C(0x4b4e53), 0.95))
+	# tout ce qui ne bouge pas : un seul maillage à la fin (63 sinon)
+	var decor := Node3D.new()
+	decor.name = "Decor"
+	add_child(decor)
+	Outils3D.boite(decor, Vector3(28.0, 0.08, 17.0), Vector3(-40.0, 0.04, 40.5), M(C(0x4b4e53), 0.95))
 	for q: Vector3 in EMPLACEMENTS:
 		for s: float in [-1.35, 1.35]:
-			Outils3D.boite(self, Vector3(0.1, 0.02, 5.4), Vector3(q.x + s, 0.1, q.z), M(C(0xf2c200), 0.6))
-		Outils3D.boite(self, Vector3(2.8, 0.02, 0.1), Vector3(q.x, 0.1, q.z - 2.7), M(C(0xf2c200), 0.6))
-	Outils3D.boite(self, Vector3(28.4, 0.18, 0.3), Vector3(-40.0, 0.09, 49.1), M(C(0x9a9a94)))
-	Outils3D.boite(self, Vector3(0.3, 0.18, 17.0), Vector3(-54.1, 0.09, 40.5), M(C(0x9a9a94)))
+			Outils3D.boite(decor, Vector3(0.1, 0.02, 5.4), Vector3(q.x + s, 0.1, q.z), M(C(0xf2c200), 0.6))
+		Outils3D.boite(decor, Vector3(2.8, 0.02, 0.1), Vector3(q.x, 0.1, q.z - 2.7), M(C(0xf2c200), 0.6))
+	Outils3D.boite(decor, Vector3(28.4, 0.18, 0.3), Vector3(-40.0, 0.09, 49.1), M(C(0x9a9a94)))
+	Outils3D.boite(decor, Vector3(0.3, 0.18, 17.0), Vector3(-54.1, 0.09, 40.5), M(C(0x9a9a94)))
 	# coffre à outils
 	var coffre := Node3D.new()
 	coffre.position = Vector3(-52.5, 0, 36.0)
-	add_child(coffre)
+	decor.add_child(coffre)
 	Outils3D.boite(coffre, Vector3(1.6, 0.8, 0.7), Vector3(0, 0.4, 0), M(C(0xb22a1c), 0.5))
 	Outils3D.boite(coffre, Vector3(1.7, 0.1, 0.8), Vector3(0, 0.85, 0), M(C(0x7a1a10), 0.5))
 	# barrière du 2e emplacement
@@ -67,14 +71,14 @@ func construire(p_noir: Noir, p_jeu: Jeu) -> void:
 	# maison de Mme Ricard
 	var hx := MAISON.position.x + MAISON.size.x * 0.5
 	var hz := MAISON.position.y + MAISON.size.y * 0.5
-	Outils3D.boite(self, Vector3(MAISON.size.x, 6.0, MAISON.size.y), Vector3(hx, 3.0, hz), M(C(0xd8c7a8)))
-	Outils3D.boite(self, Vector3(MAISON.size.x + 0.8, 0.5, MAISON.size.y + 0.8), Vector3(hx, 6.25, hz), M(C(0x8a4a3a)))
+	Outils3D.boite(decor, Vector3(MAISON.size.x, 6.0, MAISON.size.y), Vector3(hx, 3.0, hz), M(C(0xd8c7a8)))
+	Outils3D.boite(decor, Vector3(MAISON.size.x + 0.8, 0.5, MAISON.size.y + 0.8), Vector3(hx, 6.25, hz), M(C(0x8a4a3a)))
 	Outils3D.mur(murs, Vector3(MAISON.size.x, 6.0, MAISON.size.y), Vector3(hx, 3.0, hz))
 	var x0 := MAISON.position.x
-	Outils3D.boite(self, Vector3(0.14, 2.3, 1.1), Vector3(x0 - 0.06, 1.15, 43.0), M(C(0x5a3a2a)))
-	Outils3D.boite(self, Vector3(0.9, 0.12, 1.9), Vector3(x0 - 0.5, 2.5, 43.0), M(C(0x8a4a3a)))
-	Outils3D.boite(self, Vector3(0.6, 0.1, 0.6), Vector3(x0 - 0.35, 0.06, 43.0), M(C(0xd0d0c0)))
-	Outils3D.boite(self, Vector3(0.12, 1.5, 1.7), Vector3(x0 - 0.05, 2.65, 39.0), M(C(0x6a4a30)))
+	Outils3D.boite(decor, Vector3(0.14, 2.3, 1.1), Vector3(x0 - 0.06, 1.15, 43.0), M(C(0x5a3a2a)))
+	Outils3D.boite(decor, Vector3(0.9, 0.12, 1.9), Vector3(x0 - 0.5, 2.5, 43.0), M(C(0x8a4a3a)))
+	Outils3D.boite(decor, Vector3(0.6, 0.1, 0.6), Vector3(x0 - 0.35, 0.06, 43.0), M(C(0xd0d0c0)))
+	Outils3D.boite(decor, Vector3(0.12, 1.5, 1.7), Vector3(x0 - 0.05, 2.65, 39.0), M(C(0x6a4a30)))
 	_vitre_sombre = Outils3D.boite(self, Vector3(0.12, 1.3, 1.5), Vector3(x0 - 0.1, 2.65, 39.0), M(C(0x39465a), 0.2))
 	var lum := StandardMaterial3D.new()
 	lum.albedo_color = C(0xffe8a0)
@@ -91,10 +95,10 @@ func construire(p_noir: Noir, p_jeu: Jeu) -> void:
 	_voisine.regard = _voisine.global_position + Vector3(-8, 0, 0)
 	_voisine.rotation.y = -PI * 0.5
 	# balconnet : elle s'y penche pour surveiller la cour
-	Outils3D.boite(self, Vector3(0.62, 0.08, 1.8), Vector3(x0 - 0.31, 1.62, 39.0), M(C(0xd0d0c0)))
-	Outils3D.boite(self, Vector3(0.06, 0.62, 1.8), Vector3(x0 - 0.6, 1.95, 39.0), M(C(0x6a4a30)))
+	Outils3D.boite(decor, Vector3(0.62, 0.08, 1.8), Vector3(x0 - 0.31, 1.62, 39.0), M(C(0xd0d0c0)))
+	Outils3D.boite(decor, Vector3(0.06, 0.62, 1.8), Vector3(x0 - 0.6, 1.95, 39.0), M(C(0x6a4a30)))
 	for sz: float in [-0.87, 0.87]:
-		Outils3D.boite(self, Vector3(0.6, 0.62, 0.06), Vector3(x0 - 0.3, 1.95, 39.0 + sz), M(C(0x6a4a30)))
+		Outils3D.boite(decor, Vector3(0.6, 0.62, 0.06), Vector3(x0 - 0.3, 1.95, 39.0 + sz), M(C(0x6a4a30)))
 	# panneau de petites annonces devant Pièces Auto Express
 	var panneau := Node3D.new()
 	var pz := _porte("pieces", Vector2(22.0, 12.0))
@@ -105,6 +109,8 @@ func construire(p_noir: Noir, p_jeu: Jeu) -> void:
 	Outils3D.boite(panneau, Vector3(1.8, 1.2, 0.08), Vector3(0, 1.7, 0), M(C(0xb48a4a)))
 	for f: Array in [[-0.5, 0.3, 0xffffff], [0.1, 0.35, 0xffe9a0], [0.5, 0.1, 0xffffff], [-0.2, -0.2, 0xc8e0ff]]:
 		Outils3D.boite(panneau, Vector3(0.4, 0.3, 0.02), Vector3(f[0], 1.7 + float(f[1]), -0.06), M(C(int(f[2]))))
+	for n: Node3D in [decor, _barriere, panneau]:
+		Outils3D.fusionner(n)
 	_flaques = Node3D.new()
 	add_child(_flaques)
 	# emplacements : chandelles commandées comme des ponts

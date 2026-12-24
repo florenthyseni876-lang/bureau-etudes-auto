@@ -7,6 +7,7 @@ func tests() -> Array:
 		["Atelier à deux : horloge et clients de l'hôte chez l'invité, chacun son argent", _test_atelier_etat],
 		["Atelier à deux : une voiture faite et rendue par l'invité, payée une fois, chacun son expérience", _test_atelier_travail],
 		["Atelier à deux : le même geste demandé deux fois n'est fait, payé et compté qu'une fois", _test_atelier_double],
+		["Atelier à deux : l'invité cherche la panne, la trouve et la répare avec les gestes", _test_panne],
 		["Atelier à deux : vidange par l'invité, voiture menée sur le pont, gestes tenus", _test_atelier_vidange],
 		["Atelier à deux : l'invité part ou est coupé, ses pièces reviennent, rien ne change chez l'hôte", _test_atelier_depart],
 		["Atelier à deux : la partie de l'invité n'est jamais remplacée par celle de l'hôte", _test_atelier_sauvegarde],
@@ -102,6 +103,40 @@ func _test_atelier_travail() -> Array:
 	r.xp_invite = not d.is_empty()
 	b.queue_free()
 	return [r.values().all(func(x: bool) -> bool: return x), "%s · payé %s" % [r, Partie.euros(paye)]]
+
+
+func _test_panne() -> Array:
+	var r := {}
+	var b := Partenaire.new()
+	var a := jeu.atelier
+	r.uni = await _debut(b)
+	a.stats.rendues = 5
+	var o := a.faire_venir_client(true, {"symp": "voyant", "mdl": "clio4", "rend": false})
+	a.accepter(o)
+	for id: String in o.parts:
+		if not o.parts[id].has("na"):
+			o.parts[id].u = 95 if id == "alternateur" else 20
+	await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(o.id) and x.ordres[o.id].etat == "travail")
+	await _pied(b, _a_cote(o))
+	await b.dire("agir", ["reclamer", o.id, ""])
+	var fiche := func() -> String: return str(await b.dire("agir", ["fiche", "", ""]))
+	var avant: String = await fiche.call()
+	r.cherche = "Diagnostic en cours" in avant and not "Rendre" in avant
+	await b.dire("agir", ["capot", o.id, ""])
+	await _vu(b, func(x: Dictionary) -> bool: return x.ordres[o.id].capot == 1.0)
+	await b.dire("agir", ["inspecter", o.id, "batterie"])
+	await _jusqua(func() -> bool: return o.insp.has("batterie"))
+	await _images(40)
+	r.indice = "Batterie (" in await fiche.call() and a.familles_de(o).is_empty()
+	await b.dire("agir", ["inspecter", o.id, "alternateur"])
+	r.trouvee = await _jusqua(func() -> bool: return a.familles_de(o).size() == 1)
+	r.gestes_invite = not (await _vu(b, func(x: Dictionary) -> bool: return x.ordres[o.id].gestes.size() == 1)).is_empty()
+	r.etapes = "en cause : alternateur" in await fiche.call()
+	# le premier geste, fait par l'invité, se voit des deux côtés
+	await b.dire("point", ["pieces:%s:fix:alternateur:0" % o.id, "fait"])
+	r.geste = await _jusqua(func() -> bool: return int((a.familles_de(o)[0] as GestesPieces).e.s.alternateur.f[0]) == 0, 8.0)
+	b.queue_free()
+	return _bilan(r)
 
 
 func _test_atelier_double() -> Array:

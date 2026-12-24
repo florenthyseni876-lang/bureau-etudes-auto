@@ -13,8 +13,14 @@ var _attente := -1.0
 var _voiture: DessinVoitureBE
 var _courbes: GrapheBE
 var _vue3d: Vue3dBE
+var _outils3d: HBoxContainer       ## angle de vue et élément à repérer
+var _reperes: OptionButton
 var _vue_moteur: VueMoteurBE
 var _attente3d := -1.0             ## le moteur en 3D est refait quand les réglages se posent
+var _etagement: GrapheBE
+var _dessins: VBoxContainer        ## à droite : le dessin de l'étape, ou sa fiche chiffrée
+var _fiche: ScrollContainer
+var _chiffres: Button
 var _cles: Label
 var _avis: Label
 var _precedent: Button
@@ -73,17 +79,38 @@ func _cote() -> void:
 	d.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	d.add_theme_constant_override("separation", 8)
 	h.add_child(d)
+	var colonne := d
+	d = VBoxContainer.new()
+	d.add_theme_constant_override("separation", 8)
+	d.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	d.size_flags_stretch_ratio = 3.0
+	colonne.add_child(d)
+	_dessins = d
 	_voiture = DessinVoitureBE.new()
-	_voiture.custom_minimum_size = Vector2(380, 190)
+	_voiture.custom_minimum_size = Vector2(380, 130)
 	d.add_child(_voiture)
 	_vue3d = Vue3dBE.new()
-	_vue3d.custom_minimum_size = Vector2(380, 240)
+	_vue3d.custom_minimum_size = Vector2(380, 200)
+	_vue3d.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_barre_3d(d)
 	d.add_child(_vue3d)
 	_vue_moteur = VueMoteurBE.new(100.0, false)      # au moins ; elle prend la place libre (1280 × 800 : tout juste)
 	_vue_moteur.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	d.add_child(_vue_moteur)
 	_courbes = GrapheBE.courbes([], "tr/min", 118.0)
 	d.add_child(_courbes)
+	_etagement = GrapheBE.courbes([], "km/h", 120.0)
+	_etagement.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_etagement.lecture = func(v: float) -> String: return FichesEtapeBE.lire_etagement(e.vehicule, v)
+	d.add_child(_etagement)
+	d = colonne
+	_fiche = ScrollContainer.new()
+	_fiche.name = "Fiche"
+	_fiche.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_fiche.size_flags_stretch_ratio = 6.0
+	_fiche.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_fiche.visible = false
+	d.add_child(_fiche)
 	_cles = Label.new()
 	_cles.add_theme_font_size_override("font_size", 16)
 	d.add_child(_cles)
@@ -93,12 +120,38 @@ func _cote() -> void:
 	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	d.add_child(s)
 	_avis = note(s, "")
+	_chiffres = bouton_pied("Chiffres", func() -> void: _etat())
+	_chiffres.toggle_mode = true
+	_chiffres.tooltip_text = "Fiche chiffrée de l'étape à la place du dessin : cotes, masses, notes, tableau des valeurs. À la manette, le stick droit la fait défiler tant que ce bouton est choisi."
 	_precedent = bouton_pied("← Précédent", func() -> void: choisir_onglet(onglet_courant() - 1))
 	_suivant = bouton_pied("Valider", _valider, true)
 	_precedent.visible = not e.libre
 	_suivant.visible = not e.libre or _mission()
 	bouton_pied("Fermer" if e.libre else "Quartier général", fermer)
 	_onglets.tab_changed.connect(func(_i: int) -> void: _tout())
+
+
+## Au-dessus de la voiture : angle de vue (avec les cotes en vue droite) et élément à mettre en jaune.
+func _barre_3d(d: Container) -> void:
+	_outils3d = HBoxContainer.new()
+	_outils3d.add_theme_constant_override("separation", 8)
+	d.add_child(_outils3d)
+	var angles := OptionButton.new()
+	angles.tooltip_text = "Angle de vue. De profil, de face, d'arrière et de dessus, les cotes sont données en millimètres."
+	for k: String in Vue3dBE.ANGLES:
+		angles.add_item("Vue : %s" % str(Vue3dBE.ANGLES[k]))
+	angles.item_selected.connect(func(i: int) -> void: _vue3d.choisir_vue(Vue3dBE.ANGLES.keys()[i]))
+	_reperes = OptionButton.new()
+	_reperes.tooltip_text = "Repérer un élément : il passe en jaune sur la voiture."
+	_reperes.add_item("Repérer un élément")
+	for k: String in Voiture3dBE.ELEMENTS:
+		_reperes.add_item(Voiture3dBE.ELEMENTS[k])
+	_reperes.item_selected.connect(func(i: int) -> void: _vue3d.reperer("" if i == 0 else str(Voiture3dBE.ELEMENTS.keys()[i - 1])))
+	for ob: OptionButton in [angles, _reperes]:
+		ob.fit_to_longest_item = false
+		ob.clip_text = true
+		ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_outils3d.add_child(ob)
 
 
 ## Mission du Centre technique en cours sur ce projet ?
@@ -242,9 +295,22 @@ func _etat() -> void:
 	_voiture.visible = id == "transmission"      # profil avec le moteur et sa place ; ailleurs, la voiture en 3D
 	_voiture.moteur_visible = true
 	_vue3d.visible = id != "moteur" and id != "transmission"
+	_outils3d.visible = _vue3d.visible
 	if _vue3d.visible:
 		_vue3d.montrer(e.S)
+		var l := _vue3d.elements()
+		for i in Voiture3dBE.ELEMENTS.size():        # une voiture moderne n'a pas d'ailes séparées, etc.
+			_reperes.set_item_disabled(i + 1, not l.has(Voiture3dBE.ELEMENTS.keys()[i]))
 	_voiture.montrer(e.S, E, C)
+	_etagement.visible = id == "transmission"
+	if _etagement.visible:
+		montrer_etagement(_etagement, C)
+	_chiffres.visible = not id in ["essais", "vente"]
+	_fiche.visible = _chiffres.visible and _chiffres.button_pressed
+	_dessins.visible = not _fiche.visible
+	_cles.visible = not _fiche.visible
+	if _fiche.visible:
+		_remplir_fiche(id, E, C)
 	if id == "moteur":
 		_courbes.montrer_courbes([{"nom": "Couple", "unite": "Nm", "couleur": Color(0.45, 0.78, 1.0), "points": E.courbe.map(func(x: Dictionary) -> Array: return [x.rpm, maxf(0.0, x.tq)])},
 			{"nom": "Puissance", "unite": "ch", "couleur": Color(1.0, 0.62, 0.25), "points": E.courbe.map(func(x: Dictionary) -> Array: return [x.rpm, maxf(0.0, x.pw)])}], "tr/min")
@@ -277,6 +343,54 @@ func _etat() -> void:
 		return
 	_suivant.disabled = not bl.is_empty()
 	_suivant.text = "Valider quand même →" if not at.is_empty() and bl.is_empty() and _accepte != id else "Valider : %s →" % str(OutilsBE.table("STEPS")[i][1]).to_lower()
+
+
+## Étagement (js/16 gearData) : chaque rapport en trait fin, l'accélération à fond en trait épais.
+static func montrer_etagement(g: GrapheBE, C: VehiculeBE) -> void:
+	var l := [{"nom": "Régime", "unite": "tr/min", "couleur": Color(0.45, 0.78, 1.0), "points": FichesEtapeBE.dents(C)}]
+	for k in C.gears.size():
+		l.append({"fond": true, "nom": "" if C.cvt else str(k + 1), "couleur": Color.WHITE, "points": [[0.0, 0.0], [C.vitesse(C.E.limiter, k), C.E.limiter]]})
+	g.montrer_courbes(l, "km/h")
+
+
+## Stick droit : la fiche quand « Chiffres » a le focus, sinon les réglages.
+func defiler(pixels: float) -> void:
+	if _fiche.visible and _chiffres.has_focus():
+		_fiche.scroll_vertical += roundi(pixels)
+	else:
+		super(pixels)
+
+
+func _remplir_fiche(id: String, E: MoteurBE, C: VehiculeBE) -> void:
+	var y := _fiche.scroll_vertical
+	for x: Node in _fiche.get_children():
+		_fiche.remove_child(x)
+		x.queue_free()
+	var o := VBoxContainer.new()
+	o.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	o.add_theme_constant_override("separation", 4)
+	var m := MarginContainer.new()
+	m.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	m.add_theme_constant_override("margin_right", 14)
+	m.add_child(o)
+	_fiche.add_child(m)
+	for x: Array in FichesEtapeBE.faits(id, E, C):
+		ligne(o, x[0], (str(x[1]) + " " + str(x[2])).strip_edges())
+	if id == "trains":
+		ligne(o, "Équilibre en virage", FichesEtapeBE.equilibre(C))
+	for x: Array in FichesEtapeBE.notes(id, E, C):
+		ligne(o, x[0], n(x[1]) + " / 100")
+		jauge(o, float(x[1]) / 100.0, VERT if float(x[1]) >= 60.0 else (ORANGE if float(x[1]) >= 35.0 else ROUGE))
+	if id == "transmission":
+		titre_section(o, "Rapports")
+		note(o, "Vitesses en km/h : à 1\u00a0000 tr/min, puis au rupteur.")
+		tableau(o, ["Rapport", "Démult.", "Pont", "À 1\u00a0000", "Rupteur"], FichesEtapeBE.rapports(C))
+	elif id == "moteur":
+		titre_section(o, "Tableau des valeurs")
+		tableau(o, ["Régime (tr/min)", "Couple (Nm)", "Puissance (ch)"], FichesEtapeBE.valeurs_moteur(E))
+	if not e.libre and id in ["moteur", "habitacle"]:
+		note(o, "Prix en euros d'aujourd'hui.")
+	_fiche.set_deferred("scroll_vertical", y)
 
 
 ## La voiture peut-elle être lancée : moteur logé, homologuée, étude payable ?
@@ -500,9 +614,10 @@ func _mes_moteurs(o: Container) -> void:
 	h.add_child(_bouton("Enregistrer ce moteur", func() -> void:
 		var m := MesMoteursBE.enregistrer(e, nom.text if nom.text.strip_edges() != "" else str(e.S.name))
 		Interface.notifier("Moteur enregistré : %s." % m.name, "bien")
-		_refaire()))
+		_refaire()
+		EcranMontage.ouvrir(car, e, str(m.name))))      # comme sur le web : on le voit se monter, ou l'on prend la place de l'ingénieur
 	if l.is_empty():
-		note(t[0], "Enregistrez ce moteur pour le réutiliser dans d'autres voitures.", GRIS)
+		note(t[0], "Enregistrez ce moteur pour le réutiliser dans d'autres voitures. Il est alors monté en atelier : regardez l'ingénieur, ou prenez sa place.", GRIS)
 		return
 	var ob := OptionButton.new()
 	ob.fit_to_longest_item = false
@@ -601,8 +716,8 @@ func _essais(o: Container) -> void:
 	var s := func(k: String) -> String: return n(t[k], 1) + " s" if t.has(k) else "—"
 	boutons_ligne(o, [["Essayer la voiture sur piste", func() -> void: EcranEssais.ouvrir(car, e)], ["Essai d'endurance", func() -> void: EcranEssais.ouvrir(car, e).choisir_onglet(1)], ["Fiche technique", func() -> void: EcranEssais.ouvrir(car, e).choisir_onglet(2)]])
 	titre_section(o, "Performances mesurées")
-	tuiles(o, [["0 à 80 km/h", s.call("t80")], ["0 à 100 km/h", s.call("t100")], ["0 à 200 km/h", s.call("t200")], ["400 m départ arrêté", s.call("t400"), "à %s km/h" % n(t.v400) if t.has("v400") else ""], ["1 000 m départ arrêté", s.call("t1000"), "à %s km/h" % n(t.v1000) if t.has("v1000") else ""],
-		["Vitesse maximale", n(C.vmax) + " km/h", "en %de" % (C.vg + 1) if not C.cvt else ""], ["Freinage 100 à 0", n(C.brake100, 1) + " m"], ["Tenue en virage", n(C.gLat, 2) + " g"]])
+	tuiles(o, [["0 à 80 km/h", s.call("t80")], ["0 à 100 km/h", s.call("t100")], ["0 à 200 km/h", s.call("t200")], ["80 à 120 km/h", n(float(t.t120) - float(t.t80), 1) + " s" if t.has("t80") and t.has("t120") else "—"], ["400 m départ arrêté", s.call("t400"), "à %s km/h" % n(t.v400) if t.has("v400") else ""], ["1 000 m départ arrêté", s.call("t1000"), "à %s km/h" % n(t.v1000) if t.has("v1000") else ""],
+		["Vitesse maximale", n(C.vmax) + " km/h", "en %de" % (C.vg + 1) if not C.cvt else ""], ["Freinage 100 à 0", n(C.brake100, 1) + " m"], ["Tenue en virage", n(C.gLat, 2) + " g"], ["Rapport poids/puissance", n(C.mass / E.peakP, 1) + " kg/ch"]])
 	titre_section(o, "Vitesse au départ arrêté")
 	o.add_child(GrapheBE.courbes([{"nom": "Vitesse", "unite": "km/h", "couleur": BLEU, "points": C.trace.filter(func(x: Dictionary) -> bool: return x.t <= 45.0).map(func(x: Dictionary) -> Array: return [x.t, x.v])}], "secondes", 190.0))
 	titre_section(o, "Notes de la voiture")
@@ -611,6 +726,7 @@ func _essais(o: Container) -> void:
 		jauge(o, float(x[1]) / 100.0, VERT if float(x[1]) >= 60.0 else (ORANGE if float(x[1]) >= 35.0 else ROUGE))
 	titre_section(o, "Consommation et entretien")
 	ligne(o, "Ville · route · autoroute · mixte", "%s · %s · %s · %s l/100 km" % [n(C.conso.urb, 1), n(C.conso.road, 1), n(C.conso.hwy, 1), n(C.conso.mix, 1)])
+	ligne(o, "CO₂ · autonomie", "%s g/km · %s km" % [n(C.co2), n(C.autonomie, -1)])
 	ligne(o, "Durée de vie du moteur", n(E.life) + " km")
 	titre_section(o, "Contrôles")
 	for k: Dictionary in C.controles:
@@ -644,6 +760,9 @@ func _vente(o: Container) -> void:
 		_prix = sug
 		rafraichir()])
 	boutons_ligne(o, bt)
+	saisie_prix(o, _prix, func(x: float) -> void:
+		_prix = x
+		rafraichir())
 	var d: Dictionary = e.demande([{"met": met, "price": _prix, "age": 1.1, "y": e.G.y}], y)[0]
 	titre_section(o, "Demande estimée à ce prix : %s voitures par an" % n(d.tot, -1))
 	var segs: Array = OutilsBE.table("SEGS")

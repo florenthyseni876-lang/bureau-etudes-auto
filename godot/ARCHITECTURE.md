@@ -431,6 +431,17 @@ joueur est arrêté. L'événement `police:avis` donne l'avis (`montant`, `point
   Une touche du jeu qui ouvre une fenêtre teste `Interface.touches_libres()` : sinon B ferme et rouvre dans la même image.
   La croix ne ferme jamais une fenêtre (`Panneau._input`). Nouvel écran : l'ajouter à `tests/domaines/manette.gd`, `_test_parcours`.
 
+### Démarrage
+
+Environ 3 s jusqu'au menu dans la version exportée (4 s avant), écrit dans le journal : « prêt en … s ». L'image `demarrage.png` couvre
+l'attente. La voiture du joueur se bâtit dans un autre fil pendant la ville (`Jeu._preparer_ma_voiture`). `Outils3D.fusionner` travaille par
+tableaux entiers : ne pas y remettre de boucle par sommet. Les deux tiers du temps restant sont la lecture des scripts et la ville.
+
+### Longue séance
+
+`outils/longue_seance.sh` (7 min) : 30 jours de carrière et 40 trimestres de constructeur dans une seule ouverture du jeu ; relève chaque jour
+objets, nœuds, mémoire, temps par image, compare la partie avant et après rechargement. À lancer avant une version publiée.
+
 ### Quitter le jeu
 
 Toujours `Fermeture.quitter(get_tree())`, jamais `get_tree().quit()` (un test le vérifie) : Godot 4.7.2 peut ne plus se fermer si

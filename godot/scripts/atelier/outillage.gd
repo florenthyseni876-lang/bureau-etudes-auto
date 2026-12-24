@@ -4,7 +4,8 @@ extends Node3D
 ## à la servante, le chariot rouge posé à côté de la voiture en cours. Le geste prend ensuite tout seul le bon outil et la bonne
 ## douille parmi ceux qu'on a sur soi, et on le voit dans ses mains.
 ## Jamais bloquant : le geste nomme l'outil qui manque, la servante est signalée, et une seule pression y prend tout ce qu'il faut
-## pour le travail. Réglages (menu, section « Atelier », ou guide du mécanicien) : `Reglages.outils_soi_meme`, `.gestes_detailles`.
+## pour le travail. Hors d'un garage (sa voiture sur chandelles, dans la rue), pas de servante : les outils sont dans la voiture.
+## Réglages (menu, section « Atelier », ou guide du mécanicien) : `Reglages.outils_soi_meme`, `.gestes_detailles`.
 
 const NOMS := {"cliquet": "Cliquet et douilles", "cle_filtre": "Clé à filtre", "tournevis": "Tournevis", "boulonneuse": "Boulonneuse", "cle_dyn": "Clé dynamométrique",
 	"bidon": "Bidon d'atelier", "entonnoir": "Entonnoir", "pinces": "Pinces", "presse": "Repousse-piston", "seringue": "Seringue d'aspiration"}
@@ -46,10 +47,20 @@ static func garder(p_jeu: Jeu, it: Interactif, mdl: String) -> void:
 
 ## Pourquoi on ne peut pas faire un geste qui demande [outil, douille…] ("" si on a ce qu'il faut). À deux, l'invité a toujours ses outils :
 ## ses gestes, joués ici à sa place (`qui` = « g »), ne dépendent pas de ce que l'hôte a sur lui.
+## Sans servante à portée, rien ne bloque.
 func manque(demande: Array) -> String:
-	if not a_la_servante or Partie.invite or jeu.atelier.qui == "g" or demande.is_empty() or not NOMS.has(demande[0]) or pris.has(demande[0]):
+	if not a_la_servante or not _servante_ici() or Partie.invite or jeu.atelier.qui == "g" or demande.is_empty() or not NOMS.has(demande[0]) or pris.has(demande[0]):
 		return ""
 	return "Il vous faut : %s. À prendre à la servante, le chariot rouge près de la voiture." % OutilsGeste.dire(demande)
+
+
+## La voiture en cours est-elle dans un garage, où une servante l'attend ? L'invité, lui, a toujours ses outils sur lui.
+func _servante_ici() -> bool:
+	if Partie.invite or not is_instance_valid(voiture):
+		return false
+	return _travail.has("commande") or jeu.atelier.garages.keys().any(func(z: String) -> bool:
+		var g := Garage.de_zone(z)
+		return g != null and g.contient(voiture.global_position))
 
 
 func _ready() -> void:
@@ -102,7 +113,7 @@ static func _liste(l: Array) -> String:
 ## Outils du travail en cours qu'on n'a pas encore sur soi.
 func manquants() -> Array[String]:
 	var l: Array[String] = []
-	if a_la_servante:
+	if a_la_servante and _servante_ici():
 		for id in necessaires():
 			if not pris.has(id):
 				l.append(id)
@@ -118,7 +129,7 @@ func necessaires() -> Array[String]:
 	if _travail.has("ordre"):
 		var o: Dictionary = _travail.ordre
 		var gestes := jeu.atelier.pieces_par_gestes(o)
-		for id: String in o.ordre:
+		for id: String in Diagnostic.a_remplacer(o):       # demandées, ou en cause dans la panne trouvée
 			if gestes.has(id) and not o.done.has(id):
 				ajouter.call(OutilsGeste.pour_piece(id))
 	elif _travail.has("commande"):
@@ -174,6 +185,7 @@ func ouvrir() -> Panneau:
 	return p
 
 
+## Rappel dans la fiche de travail, sauf quand l'étape suivante le dit déjà.
 func texte_fiche() -> String:
 	var e := jeu.get_node_or_null("EtapeSuivante") as EtapeSuivante
 	if e and e.phrase != "":
@@ -196,7 +208,7 @@ func _process(delta: float) -> void:
 	if a_pied:
 		var it := jeu.interactions.cible
 		var d := OutilsGeste.demande(it, voiture.carrosserie.modele_id) if it else []
-		if not d.is_empty() and (not NOMS.has(d[0]) or not a_la_servante or pris.has(d[0])):
+		if not d.is_empty() and (not NOMS.has(d[0]) or not a_la_servante or Partie.invite or pris.has(d[0])):
 			mains.prendre(d[0])
 		mains.travail = it != null and (jeu.interactions._maintenu > 0.0 or jeu.interactions._en_continu)
 	if chariot.visible:
@@ -213,7 +225,7 @@ func _chercher() -> void:
 	var meilleure: Voiture = null
 	var travail := {}
 	var d := PRES
-	if jeu.mode == "pieton" and a.gestes_detailles and not Partie.invite:
+	if jeu.mode == "pieton" and a.gestes_detailles:
 		for o: Dictionary in a.ordres:
 			var v := a.voiture_de(o)
 			if v and o.get("etat", "") == "travail" and not a.familles_de(o).is_empty() and v.global_position.distance_to(ici) < d and (a.pont_de(v) != null or v.global_position.distance_to(ici) < 3.0):
@@ -231,7 +243,7 @@ func _chercher() -> void:
 	var bouge := meilleure != voiture or (meilleure != null and chariot.visible and (chariot.get_meta("voiture_en", Vector3.INF) as Vector3).distance_to(meilleure.global_position * Vector3(1, 0, 1)) > 0.3)
 	voiture = meilleure
 	_travail = travail
-	if meilleure == null or not a_la_servante:
+	if not a_la_servante or not _servante_ici():
 		chariot.visible = false
 	elif bouge or not chariot.visible:
 		_placer(meilleure)

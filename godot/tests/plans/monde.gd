@@ -25,6 +25,14 @@ func plans() -> Dictionary:
 		"monde_garage5_interieur": [11.0 * 60, func() -> void: _interieur("garage5")],
 		"monde_garage6_interieur": [11.0 * 60, func() -> void: _interieur("garage6")],
 		"monde_garage7_interieur": [11.0 * 60, func() -> void: _interieur("garage7")],
+		"monde_reserve": [10.0 * 60, _plan_reserve],
+		"monde_commerces": [10.5 * 60, _plan_commerces],
+		"monde_commerces_nuit": [21.5 * 60, _plan_commerces],
+		"monde_terrasse": [11.0 * 60, _plan_terrasse],
+		"monde_terrasse_soir": [20.5 * 60, _plan_terrasse],
+		"monde_abribus": [17.0 * 60, _plan_abribus],
+		"monde_vitrine": [10.5 * 60, _plan_vitrine],
+		"monde_se_baisser": [10.0 * 60, _plan_se_baisser],
 		"monde_tune1_interieur": [11.0 * 60, func() -> void: _interieur("tune1")],
 		"monde_tune2_interieur": [11.0 * 60, func() -> void: _interieur("tune2")],
 	}
@@ -129,3 +137,80 @@ func _concession(id: String) -> void:
 	var c: Dictionary = Monde.zone(id).concession
 	var p := Monde.local_concession(c, 16.0, -14.0)
 	_camera(p + Vector3(0, 3.0, 0), Monde.local_concession(c, -4.0, 18.0) + Vector3(0, 2.0, 0), 68.0)
+
+
+## Réserve au dernier niveau, au fond du Garage du Coin.
+func _plan_reserve() -> void:
+	jeu.voiture.placer(Vector3(-40.0, 0, Ville.VOIE), PI * 0.5)
+	var g: Garage = jeu.garage
+	ReserveGarage.poser(g, 3).name = "ReserveCapture"
+	_camera(g.W(1.0, g.profondeur - 8.5, 1.7), g.W(3.0, g.profondeur, 1.1))
+
+
+## Baissé près du pont, vue du joueur : le dessous de la voiture levée.
+func _plan_se_baisser() -> void:
+	var g: Garage = jeu.garage
+	var pont := g.pont
+	var v := jeu.voiture
+	v.placer(pont.global_position, pont.global_rotation.y)
+	jeu.descendre()
+	pont.regler_hauteur(PontElevateur.HAUT, v)
+	_camera(pont.to_global(Vector3(1.7, Pieton.HAUTEUR_YEUX_BAISSE, 2.9)), pont.to_global(Vector3(0, 1.95, 0.2)), 70.0)
+
+
+## Un trottoir commerçant du centre : devantures, stores, enseignes, étages différents d'un immeuble à l'autre.
+func _plan_commerces() -> void:
+	var c := _commerce_du_centre()
+	var n: Vector3 = c.n
+	var long := Vector3.UP.cross(n)
+	_camera(c.pos + n * 7.5 - long * 13.0 + Vector3(0, 1.9, 0), c.pos + long * 4.0 + Vector3(0, 3.4, 0), 68.0)
+
+
+## Une vitrine de près, vue du trottoir : l'intérieur du commerce est visible à travers la vitre.
+func _plan_vitrine() -> void:
+	var c := _commerce_du_centre()
+	_camera(c.pos + c.n * 4.6 + Vector3.UP.cross(c.n) * 1.2 + Vector3(0, 1.65, 0), c.pos + Vector3(0, 1.9, 0), 70.0)
+
+
+## Le premier café à moins de 130 m du centre qui donne sur la Rue Principale ou l'Avenue Centrale.
+func _commerce_du_centre() -> Dictionary:
+	jeu.voiture.placer(Vector3(-84.0, 0, Ville.STATIONNEMENT), PI * 0.5)
+	var poses: Array[Dictionary] = jeu.ville.batiments.devantures.poses
+	for c in poses:
+		if String(c.nom) in Devantures.CAFES and (c.pos as Vector3).length() < 130.0:
+			return c
+	return poses[0]
+
+
+## Terrasse occupée d'un café du centre, vue du trottoir.
+func _plan_terrasse() -> void:
+	_plan_place("terrasse", 4.2, 3.0)
+
+
+func _plan_abribus() -> void:
+	_plan_place("abribus", 5.5, 2.5)
+
+
+## La place de ce genre la plus proche du centre ; la voiture du joueur est garée dans la rue, à côté.
+func _plan_place(genre: String, recul: float, cote: float) -> void:
+	var meilleure := {}
+	for q in jeu.ville.mobilier.places:
+		if q.genre == genre and (meilleure.is_empty() or (q.pos as Vector3).length() < (meilleure.pos as Vector3).length()):
+			meilleure = q
+	var p: Vector3 = meilleure.pos
+	var sur_x := false                # la rue la plus proche est-elle parallèle à x ?
+	var vers := Vector3.ZERO
+	var dmin := INF
+	for r: float in Monde.RZ:
+		if absf(p.z - r) < dmin:
+			dmin = absf(p.z - r)
+			vers = Vector3(0, 0, signf(r - p.z))
+			sur_x = true
+	for r: float in Monde.RX:
+		if absf(p.x - r) < dmin:
+			dmin = absf(p.x - r)
+			vers = Vector3(signf(r - p.x), 0, 0)
+			sur_x = false
+	var long := Vector3(1, 0, 0) if sur_x else Vector3(0, 0, 1)
+	jeu.voiture.placer(p + vers * (dmin - Ville.STATIONNEMENT) + long * 12.0, PI * 0.5 if sur_x else 0.0)
+	_camera(p + vers * recul - long * cote + Vector3(0, 1.6, 0), p + long * 1.2 + Vector3(0, 0.95, 0), 62.0)

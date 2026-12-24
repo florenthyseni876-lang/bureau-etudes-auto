@@ -584,7 +584,7 @@ func _immeuble_au_hasard(r: Rect2, devant: String, boutique_permise: bool) -> vo
 	var hh := 3.9 + (etages - 1) * 3.1 if boutique else etages * 3.1 + 0.6
 	var teintes: Array = Batiments.TEINTES[style]
 	var o := {
-		"x": r.get_center().x, "z": r.get_center().y, "w": r.size.x, "d": r.size.y, "H": hh, "devant": devant,
+		"x": r.get_center().x, "z": r.get_center().y, "w": r.size.x, "d": r.size.y, "H": hh, "devant": devant, "commerces": true,
 		"style": style, "teinte": Monde.couleur(teintes[_rng.randi() % teintes.size()]), "boutique": boutique,
 		"toit": "plat" if (hh > 11.0 or _rng.randf() < 0.62) else "pans",
 		"teinte_toit": Monde.couleur([0xd07a5a, 0xb8705a, 0x8a8a90][_rng.randi() % 3]),

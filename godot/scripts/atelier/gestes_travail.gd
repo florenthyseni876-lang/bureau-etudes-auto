@@ -7,11 +7,15 @@ extends Node3D
 ## voiture ; les pièces concernées ne se font plus par les boutons « Démonter / Monter » du panneau, mais par les gestes.
 ## La vidange du prototype (GestesVidange) est la première famille. Plusieurs familles peuvent travailler sur la même
 ## voiture (révision complète : vidange par les gestes, filtres par une autre famille…) : l'atelier additionne leurs
-## malus, remarques, blocages et étapes. Une famille n'a qu'une instance à la fois dans l'atelier.
+## malus, remarques, blocages et étapes. Chaque voiture a ses propres instances.
 ##
 ## Ce que l'atelier appelle (à redéfinir) :
 ##   static func pieces_prises() -> Array        pièces que cette famille prend en charge (« huile », « filtre_huile »)
 ##   func commencer() -> void                    points d'interaction sur la voiture, objets (bac…) : le travail commence
+##   func completer() -> void                    une pièce de plus à changer (cause d'une panne trouvée, dégât en chaîne vu)
+##   func prend(id) -> bool                      cette pièce se fait-elle vraiment par les gestes sur ce modèle ?
+##   func tient_essieu(ax) -> bool               cette famille suit les roues « av » ou « ar », écrou par écrou
+##   func regler_essieu(ax, deposer) -> String   le bouton du panneau dépose ou repose ces roues d'un coup ("" ou la raison)
 ##   func arreter() -> void                      voiture rendue ou partie : tout retirer
 ##   func manque() -> String                     prochaine étape à faire (vide si les gestes sont finis)
 ##   func suivant() -> Array[String]             prochains gestes utiles, pour l'aide « étape suivante »
@@ -39,8 +43,30 @@ func commencer() -> void:
 	pass
 
 
+func completer() -> void:
+	pass
+
+
+func prend(_id: String) -> bool:
+	return true
+
+
+func tient_essieu(_ax: String) -> bool:
+	return false
+
+
+func regler_essieu(_ax: String, _deposer: bool) -> String:
+	return ""
+
+
 func arreter() -> void:
 	queue_free()
+
+
+## Cette pièce est-elle à changer par les gestes : demandée, ou en cause dans la panne une fois celle-ci trouvée ? (une pièce que
+## le joueur a commencé à démonter au panneau, avant d'avoir trouvé, se finit au panneau : `ordre.boutons`)
+func demande(id: String) -> bool:
+	return Diagnostic.a_changer(ordre, id) and not (ordre.get("boutons", {}) as Dictionary).has(id)
 
 
 func manque() -> String:
