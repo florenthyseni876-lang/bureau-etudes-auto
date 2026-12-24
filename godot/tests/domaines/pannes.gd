@@ -128,6 +128,7 @@ func _test_fiche() -> Array:
 	var f2 := PanneauxAtelier._fiche_ordres(a)
 	var etagere: bool = "alternateur" in a.besoins("garage1")[0] + a.besoins("garage1")[1]
 	a.inventaire.ajouter({"k": "neuve", "id": "alternateur", "src": "achat", "paye": 0.0})
+	var en_main := PanneauxAtelier._fiche_ordres(a)
 	a.demonter(o, "alternateur")
 	a.monter(o, "alternateur")
 	o.st.capot = 0
@@ -136,8 +137,10 @@ func _test_fiche() -> Array:
 		ecarts.append("en jeu, au départ : %s | comptoir : %s" % [f0, comptoir])
 	if not "Valise :" in f1 or not "Batterie (" in f1 or not "✓[/color] [color=#9aa0a8]Lire la valise" in f1:
 		ecarts.append("en jeu, indices : " + f1)
-	if not bouton or not etagere or not "en cause : alternateur" in f2 or not "▶ Déposer : Alternateur" in f2 or not "Rendre la voiture" in f2:
+	if not bouton or not etagere or not "en cause : alternateur" in f2 or not "▶ Commander à l'ordinateur du bureau (pas en stock) : alternateur" in f2 or not "○ Déposer : Alternateur" in f2 or not "Rendre la voiture" in f2:
 		ecarts.append("en jeu, cause trouvée (bouton %s, étagère %s) : %s" % [bouton, etagere, f2])
+	if not "▶ Déposer : Alternateur" in en_main or "Commander" in en_main:
+		ecarts.append("en jeu, pièce en main : " + en_main)
 	if not "▶ Rendre la voiture" in f3:
 		ecarts.append("en jeu, réparée : " + f3)
 	return [ecarts.is_empty(), "%d symptômes : aucune fiche ne propose de rendre la voiture ni ne nomme la coupable avant l'inspection ; en jeu : valise, batterie vue, alternateur trouvé, déposé, changé, puis « Rendre la voiture » ; écarts : %s" % [
@@ -197,7 +200,7 @@ func _test_scenarios() -> Array:
 	return [ecarts.is_empty() and bilan.size() == 6, "%s ; écarts : %s" % [" · ".join(bilan), "aucun" if ecarts.is_empty() else "; ".join(ecarts)]]
 
 
-## Frottement au freinage d'une Peugeot 208 : le joueur sort la voiture du garage, accélère puis freine franchement ;
+## Frottement au freinage d'une Montbel 28 : le joueur sort la voiture du garage, accélère puis freine franchement ;
 ## l'indice « Au freinage » est relevé, l'essai se termine quand il descend (kilomètres, diagnostic +5).
 func _test_essai() -> Array:
 	var a := jeu.atelier

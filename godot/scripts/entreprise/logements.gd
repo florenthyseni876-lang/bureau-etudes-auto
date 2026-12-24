@@ -18,7 +18,7 @@ var _dyn: Node3D                ## décor qui dépend de la partie, refait quand
 var _grille: CollisionShape3D
 var _lampes: Array[OmniLight3D] = []
 var _jours: Array[SpotLight3D] = []
-var _ciel: StandardMaterial3D
+var _vues: Array[ShaderMaterial] = []     ## ce que montrent les fenêtres, une matière par fenêtre
 
 
 static func plan(id: String) -> Dictionary:
@@ -75,6 +75,7 @@ func _quitter() -> void:
 	_dyn = null
 	_lampes.clear()
 	_jours.clear()
+	_vues.clear()
 
 
 # ═══════════ Construction ═══════════
@@ -183,20 +184,13 @@ func _sols(l: Dictionary) -> void:
 		_dalle(Vector2(r.x0, r.z0), Vector2(r.x1, r.z1), 0.002 + i * 0.0015, GENRE_SOL.get(str(r.f), 0))
 
 
-## Fenêtres : ciel peint derrière les croisées, et une lumière du jour qui entre (js/52a : win).
+## Fenêtres : la rue, les maisons ou la campagne derrière les croisées (vue_fenetre.gdshader), et une lumière du jour qui entre (js/52a : win).
 func _fenetres(m: Meubles, l: Dictionary) -> void:
-	_ciel = StandardMaterial3D.new()
-	_ciel.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	var g := Gradient.new()
-	g.set_color(0, Color("7fb4ec"))
-	g.set_color(1, Color("e9f2e0"))
-	g.add_point(0.6, Color("c8e2f8"))
-	var tx := GradientTexture2D.new()
-	tx.gradient = g
-	tx.width = 4
-	tx.height = 64
-	tx.fill_to = Vector2(0, 1)
-	_ciel.albedo_texture = tx
+	var vue: Shader = load("res://scripts/entreprise/vue_fenetre.gdshader")
+	var region := str(Monde.zone(dedans).get("region", ""))
+	var lieu: int = {"": 0, "centre": 0, "banlieue": 1, "campagne": 2, "port": 3, "montagne": 4, "route": 2}.get(region, 1)
+	if dedans in ["loge3", "loge4"]:
+		lieu = 1       # pavillon et villa : un quartier de maisons
 	var k := float(l.iw) * 0.5
 	for w: Array in l.win:
 		var c := float(w[1])
@@ -210,7 +204,14 @@ func _fenetres(m: Meubles, l: Dictionary) -> void:
 		var qm := QuadMesh.new()
 		qm.size = Vector2(lw, y1 - y0)
 		vitre.mesh = qm
-		vitre.material_override = _ciel
+		var mv := ShaderMaterial.new()
+		mv.shader = vue
+		mv.set_shader_parameter("lieu", lieu)
+		mv.set_shader_parameter("graine", float(absi(hash(dedans + str(w[0]))) % 97) * 0.13)      # même façade, même vue
+		mv.set_shader_parameter("decale", c)
+		mv.set_shader_parameter("haut", (y0 + y1) * 0.5 + (6.0 if dedans in ["appart", "loge2"] else 0.4))
+		_vues.append(mv)
+		vitre.material_override = mv
 		vitre.position = Vector3(p.x + f.x * 0.01, (y0 + y1) * 0.5, p.y + f.y * 0.01)
 		vitre.rotation.y = TOURS[q]
 		vitre.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -223,7 +224,7 @@ func _fenetres(m: Meubles, l: Dictionary) -> void:
 			m.b(0.07, y1 - y0, 0.07, s * (lw * 0.5 + 0.035), y0, 0, ch)
 			# rideaux de part et d'autre
 			for i in 4:
-				m.b(0.07, y1 - y0 + 0.35, 0.05 + 0.03 * (i % 2), s * (lw * 0.5 + 0.12 + i * 0.065), y0 - 0.2, 0.07, Meubles.clair(Meubles.ACCENT[(int(l.t) + 1) % 5]) if i % 2 else Meubles.ACCENT[(int(l.t) + 1) % 5], Meubles.TISSU)
+				m.b(0.07, y1 - y0 + 0.35, 0.05 + 0.03 * (i % 2), s * (lw * 0.5 + 0.12 + i * 0.065), y0 - 0.2, 0.07, Meubles.clair(Meubles.RIDEAUX[int(l.t)]) if i % 2 else Meubles.RIDEAUX[int(l.t)], Meubles.TISSU)
 		for i in range(1, maxi(2, roundi(lw / 0.8))):
 			m.b(0.04, y1 - y0, 0.05, -lw * 0.5 + i * lw / maxi(2, roundi(lw / 0.8)), y0, 0, ch)
 		m.b(lw + 0.2, 0.04, 0.18, 0, y0 - 0.1, 0.05, ch)
@@ -242,7 +243,10 @@ func _fenetres(m: Meubles, l: Dictionary) -> void:
 func _eclairer() -> void:
 	var h := Partie.minute / 60.0
 	var k := 1.0 if h >= 7.5 and h < 17.5 else (1.0 - (h - 17.5) / 2.5 * 0.96 if h >= 17.5 and h < 20.0 else (0.04 + (h - 5.5) / 2.0 * 0.96 if h >= 5.5 and h < 7.5 else 0.04))
-	_ciel.albedo_color = Color(k, k, minf(1.0, k * 1.1 + 0.01))
+	var bas_soleil := clampf(1.0 - absf(h - 18.6) / 1.3, 0.0, 1.0) + clampf(1.0 - absf(h - 6.9) / 0.9, 0.0, 1.0)
+	for v in _vues:
+		v.set_shader_parameter("jour", (k - 0.04) / 0.96)
+		v.set_shader_parameter("couchant", bas_soleil)
 	for s in _jours:
 		s.light_energy = 2.6 * k
 	for li in _lampes:
@@ -373,7 +377,7 @@ func _decorer() -> void:
 			if v.is_empty():
 				_ajouter("place%d" % k, pt, func() -> String:
 					var vj := carriere.voiture_joueur()
-					return "Place libre : garer %s (vous reprenez la vieille Golf IV)" % vj.nom if vj.id != "vieille" else "Place libre : pour l'ancienne voiture, quand vous en achetez une autre", func() -> void:
+					return "Place libre : garer %s (vous reprenez la vieille Noroît IV)" % vj.nom if vj.id != "vieille" else "Place libre : pour l'ancienne voiture, quand vous en achetez une autre", func() -> void:
 					Interface.notifier("Voiture garée dans votre garage privé." if im.garer_la_mienne() else "Rien à garer : achetez une voiture dans une concession et gardez l'ancienne.", "info"), 1.4)
 			else:
 				nv += 1
@@ -410,9 +414,7 @@ func _voiture(v: Dictionary, p: Vector3, cap: float) -> Carrosserie:
 	_dyn.add_child(c)
 	c.position = p
 	c.rotation.y = cap
-	c.construire_modele(str(v.model), Color.hex((int(v.get("color", 0xd8d8d4)) << 8) | 0xff))
-	for ph in c.phares:
-		ph.visible = false
+	VoitureDifferee.habiller(c, str(v.model), Color.hex((int(v.get("color", 0xd8d8d4)) << 8) | 0xff))
 	return c
 
 

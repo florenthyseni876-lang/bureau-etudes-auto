@@ -80,7 +80,7 @@ func _batir(s: Dictionary) -> void:
 	var v := Meubles.new()      # vitrages
 	m.repere(0, 0, 0)
 	v.repere(0, 0, 0)
-	_dalle(Vector2(-hw, -hd), Vector2(hw, hd), 0.0, 3)
+	AmenagementUsine.sol(_racine, w, d, AmenagementUsine.zones(g))
 	# ── coque ──
 	for s2: float in [-1.0, 1.0]:
 		m.b(w + 1.0, h, 0.5, 0, 0, s2 * (hd + 0.25), 0xc9ccc4, Meubles.ENDUIT)
@@ -136,17 +136,13 @@ func _batir(s: Dictionary) -> void:
 	m.b(1.0, 2.1, 0.2, -4.4, 0, hd - 0.12, 0x2f6a3a)
 	m.lum(0.7, 0.2, 0.06, -4.4, 2.25, hd - 0.12, 0x40d070)
 	_panonceau("GRANDE USINE DU VALLON" if g else "ATELIER MARCHAND", Vector3(0, h - 2.0, hd - 0.36), 9.0 if g else 7.0, 0x1a4a8a, PI)
-	# allées piétonnes
-	for s2: float in [-3.5, 3.5]:
-		if not g:
-			m.b(0.12, 0.012, 9.0, s2, 0, hd - 7.0, 0xe8c020)
-	m.b(7.15, 0.012, 0.12, 0, 0, hd - 3.4, 0xe8c020)
 	_ligne(m, g)
 	_stock(m, g, hw)
 	if g:
 		_vallon(m, v, hw, hd, h)
 	else:
 		_marchand(m, hw, hd, h)
+	_amenager(g, hw, hd, h)
 	_poser(m, _racine, "Usine")
 	if not v.v.is_empty():
 		var vm := _poser(v, _racine, "Vitrages")
@@ -160,6 +156,90 @@ func _batir(s: Dictionary) -> void:
 	_ajouter("sortie", _point(-4.4, 1.2, hd - 0.4), "Sortir de l'usine", func() -> void: PanneauxImmo.nuit_noire(carriere, sortir, 0.2), 0.7)
 	_ajouter("sortie_porte", _point(0, 1.4, hd - 0.4), "Sortir de l'usine", func() -> void: PanneauxImmo.nuit_noire(carriere, sortir, 0.2), 1.2)
 	_process(0.0)
+
+
+## Pupitres, postes de montage, chariots, coin pause, bureau d'études et équipe au travail (AmenagementUsine, EquipeUsine).
+func _amenager(g: bool, hw: float, hd: float, h: float) -> void:
+	var n := Node3D.new()
+	n.name = "Amenagement"
+	_racine.add_child(n)
+	var orange := Color("c86a1a")
+	var equipe := EquipeUsine.new()
+	equipe.name = "Equipe"
+	equipe.jeu = carriere.jeu
+	var z: float = _chaine.z
+	var bu := -22.0 if g else -12.0
+	AmenagementUsine.pupitre(n, bu, z + 4.0, 1.8, orange)
+	AmenagementUsine.courbe(n, bu, z + 4.066, 1.5)
+	var chariots: Array
+	if g:
+		AmenagementUsine.pupitre(n, -hw + 10.0, -hd + 10.1, 2.2, Color("c01818"))
+		for k in 3:
+			AmenagementUsine.poste(n, 11.5 + k * 4.6, z + 2.35, -1.0, "POSTE %d" % (12 + k), Color("1a4a8a"), 3.3)
+			_choc(Vector3(11.5 + k * 4.6 - 1.75, 0.8, z + 2.7), Vector3(0.8, 1.6, 0.6))
+		AmenagementUsine.pause(n, -19.5, 14.0, 0.0)
+		chariots = [[-10.0, 11.4, 0.1, "portes"], [-7.0, 11.6, -0.1, "portes"], [-10.0, 14.2, 0.0, "roues"], [-7.0, 14.4, 0.15, "roues"], [-8.4, 16.8, 0.0, "caisses"],
+			[6.2, 11.4, 0.0, "moteurs"], [9.4, 11.6, 0.1, "moteurs"], [6.2, 14.4, -0.1, "caisses"], [9.4, 14.6, 0.0, "portes"], [7.8, 16.9, 0.0, "roues"]]
+		AmenagementUsine.mot(n, "MONTAGE", -8.1, 9.1)
+		AmenagementUsine.mot(n, "MÉCANIQUE", 7.9, 9.1)
+		AmenagementUsine.mot(n, "ALLÉE PIÉTONNE", -14.0, 6.7)
+		AmenagementUsine.mot(n, "EXPÉDITION", 16.0, 17.9)
+		_choc(Vector3(-20.0, 1.0, 11.7), Vector3(6.0, 2.0, 0.7))
+		for s: float in [-1.0, 1.0]:
+			_choc(Vector3(-19.5 + s * 1.9, 0.5, 14.4), Vector3(1.6, 1.0, 1.6))
+		# bureau d'études
+		var ex := hw - 8.0
+		var ez := -hd + 5.0
+		AmenagementUsine.mur_etudes(n, ex - 1.8, -hd + 0.05)
+		AmenagementUsine.maquette(n, ex - 5.2, ez + 2.2, 0.35, 0.5)
+		AmenagementUsine.poste_dessin(n, ex + 5.4, ez - 2.6, -PI * 0.5, ["AÉRODYNAMIQUE", "TRAIN AVANT"])
+		AmenagementUsine.suspensions(n, ex - 1.5, ez + 0.8, 2.35, h - 1.1, 3.2)
+		HallVitre.plante(n, Vector3(ex - 6.3, 0.03, ez - 4.2), 1.4)
+		_choc(Vector3(ex - 5.2, 0.8, ez + 2.2), Vector3(1.7, 1.6, 2.4))
+		_choc(Vector3(ex + 5.4, 0.7, ez - 2.6), Vector3(1.0, 1.4, 2.0))
+		equipe.employer("usine2", [
+			[11.3, z + 1.85, 11.3, z, ["capot", "capot", "clavier"], "travail"], [15.9, z + 1.85, 15.9, z, ["roue", "capot"], "travail"], [20.3, z + 1.85, 20.3, z, ["capot", "idle"], "travail"],
+			[13.5, z - 1.9, 13.5, z, ["capot", "roue"], "travail"], [18.5, z - 1.9, 18.5, z, ["clavier", "capot"], "travail"],
+			[bu + 1.35, z + 5.1, bu, z + 4.0, ["clavier", "idle"], "travail"], [-hw + 8.4, -hd + 11.1, -hw + 10.0, -hd + 9.0, ["clavier", "idle", "clavier"], "travail"],
+			[ex - 3.0, ez - 2.2, ex - 3.0, ez - 6.0, ["assis"], "ville"], [ex + 4.5, ez - 2.65, ex + 9.0, ez - 2.65, ["assis"], "ville"], [ex - 1.0, ez - 0.35, ex - 1.4, ez + 0.8, ["clavier", "discute", "idle"], "ville"],
+			[ex - 3.9, ez + 2.2, ex - 5.2, ez + 2.2, ["clavier", "idle", "discute"], "ville"], [hw - 7.6, 3.4, hw - 3.0, 2.5, ["clavier", "idle"], "travail"],
+			[-17.0, 14.2, -17.6, 14.4, ["discute", "idle"], "travail"], [-18.3, 14.9, -17.0, 14.2, ["idle", "discute"], "travail"],
+			[0.0, -0.3, 0.0, 5.0, ["assis"], "travail", 0.52, _racine.get_node("Chariot")]])
+	else:
+		for k in 3:
+			AmenagementUsine.poste(n, -7.6 + k * 7.0, z + 2.35, -1.0, "POSTE %d" % (k + 1), orange, 3.0)
+			_choc(Vector3(-7.6 + k * 7.0 - 1.75, 0.8, z + 2.7), Vector3(0.8, 1.6, 0.6))
+		AmenagementUsine.pause(n, -13.2, 11.4, 0.0)
+		_choc(Vector3(-13.6, 1.0, 9.1), Vector3(6.0, 2.0, 0.7))
+		for s: float in [-1.0, 1.0]:
+			_choc(Vector3(-13.2 + s * 1.9, 0.5, 11.8), Vector3(1.6, 1.0, 1.6))
+		chariots = [[-5.1, 7.4, 0.05, "portes"], [-5.1, 9.5, -0.05, "roues"], [-5.1, 11.6, 0.0, "moteurs"], [13.4, 3.6, 0.2, "caisses"]]
+		AmenagementUsine.mot(n, "MONTAGE", 11.0, 1.5)
+		AmenagementUsine.mot(n, "ALLÉE PIÉTONNE", -6.0, 3.8)
+		# bureau d'études : plancher de bois, cloison basse, maquette, poste de dessin
+		var bx := hw - 5.0
+		var bz := -hd + 5.0
+		_dalle(Vector2(bx - 4.6, -hd), Vector2(hw, bz + 2.6), 0.012, 1)
+		AmenagementUsine.mur_etudes(n, bx - 0.3, -hd + 0.05)
+		AmenagementUsine.maquette(n, bx + 3.4, bz + 0.6, 0.1, 0.45)
+		AmenagementUsine.poste_dessin(n, bx - 2.6, bz - 3.2, 0.0, ["CHÂSSIS", "MOTEUR"])
+		AmenagementUsine.suspensions(n, bx, bz, 2.4, h - 1.1, 3.0)
+		for q: Array in [[Vector3(0.08, 1.05, 5.2), Vector3(bx - 4.6, 0.525, bz - 2.3)], [Vector3(3.2, 1.05, 0.08), Vector3(bx - 3.0, 0.525, bz + 2.6)]]:
+			HallVitre.bloc(n, q[0], q[1], Color("5d7a94"))
+			HallVitre.bloc(n, (q[0] as Vector3) * Vector3(1, 0, 1) + Vector3(0.05, 0.05, 0.05), (q[1] as Vector3) * Vector3(1, 2, 1), Color("d9cfbd"))
+			_choc(q[1], q[0])
+		HallVitre.plante(n, Vector3(bx - 4.0, 0.02, bz + 2.0), 1.3)
+		_choc(Vector3(bx + 3.4, 0.8, bz + 0.6), Vector3(1.2, 1.6, 2.4))
+		_choc(Vector3(bx - 2.6, 0.7, bz - 3.2), Vector3(2.0, 1.4, 0.9))
+		equipe.employer("usine1", [
+			[-7.8, z + 1.95, -7.8, z, ["capot", "clavier", "capot"], "travail"], [-0.8, z + 1.95, -0.8, z, ["roue", "capot"], "travail"], [6.2, z + 1.95, 6.2, z, ["capot", "idle"], "travail"],
+			[2.6, z - 1.95, 2.6, z, ["capot", "roue"], "travail"], [-6.0, -hd + 5.6, -6.0, -hd + 4.0, ["clavier", "capot"], "travail"], [3.0, -hd + 1.75, 3.0, -hd, ["capot", "clavier"], "travail"],
+			[bu + 1.35, z + 5.1, bu, z + 4.0, ["clavier", "idle"], "travail"], [bx - 2.65, bz - 2.3, bx - 2.65, bz - 6.0, ["assis"], "ville"], [bx + 0.6, bz - 1.1, bx, bz, ["clavier", "discute", "idle"], "ville"]])
+	for q: Array in chariots:
+		AmenagementUsine.chariot(n, q[0], q[1], q[2], q[3])
+		_choc(Vector3(q[0], 0.8, q[1]), Vector3(1.6, 1.6, 1.0))
+	Outils3D.fusionner(n)
+	_racine.add_child(equipe)
 
 
 ## Chaîne d'assemblage : tapis, voitures à cinq stades, tableau de production.
@@ -212,11 +292,10 @@ func _ligne(m: Meubles, g: bool) -> void:
 	# pupitre et tableau de production
 	var bu := -22.0 if g else -12.0
 	var bz := z + 4.0
-	m.b(1.8, 1.0, 0.5, bu, 0, bz, 0x4a4f55)
 	m.b(1.7, 0.95, 0.08, bu, 1.1, bz, 0x1a1c20)
 	m.lum(1.6, 0.85, 0.02, bu, 1.15, bz + 0.05, 0x0b3a1c)
 	var t := Enseigne.texte(_racine, "PRODUCTION\n%s" % ("EN MARCHE" if g else "EN SERVICE"), Color("7affa0"), 0.17, 1.4, 25.0)
-	t.position = Vector3(bu, 1.58, bz + 0.075)
+	t.position = Vector3(bu, 1.7, bz + 0.075)
 	_choc(Vector3(bu, 1, bz), Vector3(1.8, 2, 0.6))
 	var id := dedans
 	_ajouter("tableau", _point(bu, 1.5, bz + 0.1), "Tableau de production : capacité de l'usine", func() -> void: PanneauxImmo.production(carriere, id), 0.8)
@@ -225,9 +304,7 @@ func _ligne(m: Meubles, g: bool) -> void:
 func _caisse(parent: Node3D, modele: String, couleur: int) -> Carrosserie:
 	var c := Carrosserie.new()
 	parent.add_child(c)
-	c.construire_modele(modele, Color.hex((couleur << 8) | 0xff))
-	for ph in c.phares:
-		ph.visible = false
+	VoitureDifferee.habiller(c, modele, Color.hex((couleur << 8) | 0xff))
 	c.visible = false
 	return c
 
@@ -415,7 +492,6 @@ func _vallon(m: Meubles, v: Meubles, hw: float, hd: float, h: float) -> void:
 		c.b(0.2, 0.8, 0.8, 0, -0.4, 0, 0x9aa0a8, Meubles.METAL_)
 		c.b(0.22, 0.1, 1.0, 0, -0.05, 0, 0xc02020), Vector3(bx + 0.75, 1.05, bz))
 	_choc(Vector3(bx, 0.9, bz), Vector3(2.8, 1.8, 1.6))
-	m.b(2.2, 1.0, 0.6, bx, 0, bz + 3.6, 0x4a4f55)
 	m.b(2.0, 0.9, 0.08, bx, 1.05, bz + 3.4, 0x101418)
 	m.lum(1.9, 0.8, 0.02, bx, 1.1, bz + 3.45, 0x0a2030)
 	_choc(Vector3(bx, 1.0, bz + 3.6), Vector3(2.4, 2, 0.8))
@@ -446,7 +522,6 @@ func _vallon(m: Meubles, v: Meubles, hw: float, hd: float, h: float) -> void:
 		_choc(Vector3(ex + dx, 0.7, ez - 3.0), Vector3(2.3, 1.4, 1.2))
 	m.repere(ex + 6.6, ez, 3)
 	m.meuble("shelf", {"w": 3.0}, 2)
-	m.meuble("plant", {}, 2)
 	m.repere(0, 0, 0)
 	_table_plans(m, ex - 1.5, ez + 0.8)
 	_panonceau("BUREAU D'ÉTUDES", Vector3(ex, 3.6, ez + 4.55), 6.0, 0x2a5db0)
@@ -478,6 +553,7 @@ func _vallon(m: Meubles, v: Meubles, hw: float, hd: float, h: float) -> void:
 				c.b(0.16, 0.4, 0.4, s * 1.05, 0, e, 0x1a1a1c)
 		c.b(1.1, 0.06, 1.4, 0, 2.1, -0.4, 0x2a2c30)
 		c.b(0.95, 0.75, 0.95, 0, 0.21, 0.98, 0xc09a60))
+	chariot.name = "Chariot"
 	_anim.append(func(t: float, _d: float) -> void:
 		chariot.position = Vector3(hw - 10.2, 0, 4.0 + (sin(t * 0.35) + 1.0) * 6.0)
 		chariot.rotation.y = 0.0 if cos(t * 0.35) > 0.0 else PI)

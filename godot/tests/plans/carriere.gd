@@ -272,14 +272,14 @@ func _plan_equipe() -> void:
 	PanneauxEmployes.equipe(car, "garage1")
 
 
-## Panneau de la concession Renault Dacia : occasions du jour (fiches, prix, essai, achat).
+## Panneau de la concession Rivancel Carpata : occasions du jour (fiches, prix, essai, achat).
 func _plan_concession() -> void:
 	Interface.fermer_tout()
 	Partie.argent = 9800.0
 	PanneauxConcession.ouvrir(_car(), "concess_rd", 1)
 
 
-## Parking de la concession Peugeot Citroën : les occasions du jour exposées devant le hall.
+## Parking de la concession Montbel Javelle : les occasions du jour exposées devant le hall.
 func _plan_concession_parking() -> void:
 	Interface.fermer_tout()
 	var car := _car()
@@ -318,7 +318,7 @@ func _plan_noir_cour() -> void:
 	var no := car.noir
 	var a := jeu.atelier
 	Partie.temps_fige = true
-	var r := no.demande({"tpl": "plaq_av", "rdvIn": 0, "prix": 140, "mod": ["Renault", "Clio IV 1.5 dCi 90", "citadine", "clio4"]})
+	var r := no.demande({"tpl": "plaq_av", "rdvIn": 0, "prix": 140, "mod": ["Rivancel", "Thalie IV 1.5 diesel 90", "citadine", "clio4"]})
 	no.accepter(str(r.id))
 	no.minute()
 	var o := a.ordre_par_id(str(r.get("car", "")))
@@ -400,7 +400,7 @@ func _plan_revente() -> void:
 	a.inventaire.objets.clear()
 	a.xp["electricite"] = 900.0
 	for x: Array in [["alternateur", 82], ["disq_av", 48], ["filtre_huile", 100], ["pneus", 40]]:
-		a.inventaire.ajouter({"k": "usagee", "id": x[0], "u": x[1], "job": "x", "car": "Renault Clio IV"})
+		a.inventaire.ajouter({"k": "usagee", "id": x[0], "u": x[1], "job": "x", "car": "Rivancel Thalie IV"})
 	PanneauxAtelier.etabli(a, "garage1").choisir_onglet(1)
 
 
@@ -431,7 +431,7 @@ func _riche() -> Carriere:
 	car.embaucher("meca")
 	if not car.immo.a("loge3"):
 		car.immo.acheter("loge3", "credit")
-		car.immo.garer({"id": "achat:x", "nom": "Peugeot 208 I 1.2 VTi 82 · 2016 · 61 000 km", "kind": "citadine", "color": 0xb03030, "model": "p208"})
+		car.immo.garer({"id": "achat:x", "nom": "Montbel 28 1.2 essence 82 · 2016 · 61 000 km", "kind": "citadine", "color": 0xb03030, "model": "p208"})
 	return car
 
 
@@ -471,6 +471,12 @@ func _plan_immo_facade(id: String) -> void:
 
 
 ## Intérieur d'un logement, vu d'un point de son plan.
+## Les voitures de décor se bâtissent une par image, quand leur modèle est prêt (VoitureDifferee).
+func _voitures_posees() -> void:
+	while not jeu.get_tree().get_nodes_in_group("voitures_differees").is_empty():
+		await _attendre(1)
+
+
 func _plan_logis(id: String, oeil: Vector3, cible: Vector3) -> void:
 	Interface.fermer_tout()
 	await _a_pied()
@@ -482,12 +488,13 @@ func _plan_logis(id: String, oeil: Vector3, cible: Vector3) -> void:
 	if id != "appart" and not car.immo.a(id):
 		car.immo.acheter(id, "cash")
 	if car.immo.places_libres() > 0 and (car.immo.s.cars as Array).size() < 6:
-		car.immo.garer({"id": "achat:x", "nom": "Peugeot 208", "kind": "citadine", "color": 0xb03030, "model": "p208"})
-		car.immo.garer({"id": "achat:y", "nom": "BMW", "kind": "berline", "color": 0x2f5da8, "model": "bmw320d"})
+		car.immo.garer({"id": "achat:x", "nom": "Montbel 28", "kind": "citadine", "color": 0xb03030, "model": "p208"})
+		car.immo.garer({"id": "achat:y", "nom": "Isarwerk", "kind": "berline", "color": 0x2f5da8, "model": "bmw320d"})
 	car.logis.entrer(id)
 	var r: Node3D = car.logis._racine
 	jeu.pieton.placer(r.to_global(oeil), 0.0)
 	jeu.pieton.regarder(r.to_global(cible))
+	await _voitures_posees()
 	await _attendre(3)
 
 
@@ -499,6 +506,12 @@ func _plan_usine(id: String, oeil: Vector3, cible: Vector3) -> void:
 	us._t = 9.0
 	us.regime = 5200.0
 	us.essai_banc = 4.0
+	var equipe := us._racine.get_node("Equipe") as EquipeUsine      # tout le monde à son poste
+	while not equipe.complet():
+		await _attendre(1)
+	await _voitures_posees()
+	await _attendre(12)
+	us.regime = 5200.0
 	jeu.pieton.placer(us._racine.to_global(oeil), 0.0)
 	jeu.pieton.regarder(us._racine.to_global(cible))
 	await _attendre(3)

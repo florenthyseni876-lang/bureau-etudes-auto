@@ -90,7 +90,7 @@ static func _aire(u: Dictionary, regions: Regions) -> void:
 		x += 28.0
 	if not await regions.tranche():
 		return
-	dec.station(Monde.zone("station_aire"))
+	await dec.station(Monde.zone("station_aire"))
 	if not await regions.tranche():
 		return
 	m.terminer(racine, Regions.VUE)

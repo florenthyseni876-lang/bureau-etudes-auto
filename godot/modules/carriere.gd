@@ -69,7 +69,7 @@ func brancher() -> void:
 	AccesMonde.definir_porte("appart", func(_z: Dictionary) -> void: PanneauxImmo.studio(car))
 	car.immo.maj_monde()
 	car.tree_exiting.connect(car.immo.oublier)
-	car.appliquer_voiture()   # au départ : la vieille Golf IV (js/42 CARS)
+	car.appliquer_voiture()   # au départ : la vieille Noroît IV (js/42 CARS)
 	# travail au noir (js/43) : la cour du studio, la voisine, le comptoir de Pièces Auto Express
 	var cour := CourNoir.new()
 	jeu.add_child(cour)

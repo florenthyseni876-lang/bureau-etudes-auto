@@ -121,7 +121,7 @@ static func hauteur_plaque(S: FormeCaisse) -> float:
 
 ## Emplacements des plaques (sur la face, avec leur cadre sombre) : repères plaque_av / plaque_ar = [position, inclinaison].
 static func plaques(S: FormeCaisse, o: Dictionary) -> void:
-	# sous la calandre, qui la cacherait à moitié sur les nez bas (Mustang)
+	# sous la calandre, qui la cacherait à moitié sur les nez bas (Appaloosa)
 	var py_f := hauteur_plaque(S)
 	var py_r := (S.top(S.zr + 0.12) + S.yb(S.zr + 0.12)) / 2.0 + 0.03
 	if S.sh.get("plaque_basse", false):

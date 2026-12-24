@@ -6,6 +6,7 @@ func plans() -> Dictionary:
 		"concession_exposition": [11.0 * 60, _plan_expo],
 		"concession_vendeur": [11.0 * 60, _plan_vendeur],
 		"concession_hall": [19.5 * 60, _plan_hall],
+		"concession_hall_jour": [11.0 * 60, _plan_hall_dedans],
 		"concession_carte": [11.0 * 60, _plan_carte],
 	}
 
@@ -45,6 +46,13 @@ func _plan_hall() -> void:
 	var cm := await _preparer()
 	var p: Vector3 = cm.places_neuves.hall[1].pos
 	await _regard(cm.to_global(p + Vector3(3.0, 0, -11.0)), cm.to_global(p + Vector3(0, 1.0, 0)))
+
+
+## Dans le hall, depuis l'entrée, vers le fond et le salon.
+func _plan_hall_dedans() -> void:
+	var cm := await _preparer()
+	var p: Vector2 = cm.plan.porte
+	await _regard(cm.to_global(Vector3(p.x + 1.4, 0, p.y + 1.2)), cm.to_global(Vector3(p.x - 4.0, 1.7, p.y + 11.0)))
 
 
 func _plan_carte() -> void:

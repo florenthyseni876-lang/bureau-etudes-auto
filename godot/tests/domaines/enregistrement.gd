@@ -127,7 +127,7 @@ func _test_moments() -> Array:
 
 func _test_essai() -> Array:
 	var car := jeu.get_meta("carriere") as Carriere
-	car.changer_voiture({"id": "a1", "nom": "Peugeot 208", "kind": "citadine", "color": 0x2b3a5c, "model": "p208"})
+	car.changer_voiture({"id": "a1", "nom": "Montbel 28", "kind": "citadine", "color": 0x2b3a5c, "model": "p208"})
 	var avant := JSON.stringify(car.ecrire().car)
 	var parti := car.essayer({"kind": "neuf", "id": "golf4", "model": "golf4", "prix": 1000.0, "conc": str(Concessions.CONC[0].id), "color": 0xff0000})
 	var pendant := JSON.stringify(car.ecrire().car)
@@ -150,11 +150,11 @@ func _grosse_carriere() -> int:
 		eq.embaucher(z, "cv%d" % i, 2300.0)
 	for i in 160:
 		Partie.jour = 100 + i / 2
-		car.gestion.inscrire({"zone": z, "id": "j%d" % i, "client": "M. Lefèvre", "voiture": "Peugeot 308 II 1.2 PureTech 110", "plaque": "AB-123-CD", "km": 120000,
+		car.gestion.inscrire({"zone": z, "id": "j%d" % i, "client": "M. Lefèvre", "voiture": "Montbel 38 II 1.2 turbo 110", "plaque": "AB-123-CD", "km": 120000,
 			"travaux": ["huile", "filtre_huile", "plaq_av", "disq_av"], "facture": 320.0, "pieces": 120.0, "mainOeuvre": 200.0, "note": 5, "staff": true, "resolu": true,
 			"suivi": {"type": "travaux", "nom": "Révision", "ot0": 0.0, "fin": 60.0, "besoin": [], "manque": [], "inut": []}}, "e%d" % (i % 10))
 	for i in 400:
-		Societe.op(car.societe(z), 10.0, "Voiture rendue : Peugeot 308 II", "ca")
+		Societe.op(car.societe(z), 10.0, "Voiture rendue : Montbel 38 II", "ca")
 	for q: Dictionary in Catalogues.pieces():
 		a.stock.ajouter(z, q.id, 3)
 	for t: String in ["vidange", "plaq_av", "batterie"]:

@@ -547,7 +547,7 @@ func _liste(o: Container, titre_: String, aide: String) -> OptionButton:
 
 
 func _boites(o: Container) -> void:
-	var ob := _liste(o, "Boîtes automatiques réelles", "Rapports relevés sur les boîtes de série, valeurs approchées. Le rapport de pont reste à régler selon le moteur.")
+	var ob := _liste(o, "Boîtes de série", "Rapports relevés sur les boîtes de série, valeurs approchées. Le rapport de pont reste à régler selon le moteur.")
 	ob.add_item("Étagement libre")
 	ob.set_item_metadata(0, "")
 	var ep := e.epoque()

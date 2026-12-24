@@ -29,7 +29,7 @@ static func credits() -> Panneau:
 	var p := Panneau.creer("Crédits", MenuPrincipal.TITRE + " · " + MenuPrincipal.SOUS_TITRE, 820.0)
 	var o := p.onglet("Le jeu")
 	p.texte(o, "[b]%s[/b]\nVille, voitures, personnages, sons et textes créés pour le jeu : tout est généré par le jeu lui-même, sans image ni enregistrement extérieur." % MenuPrincipal.TITRE)
-	p.texte(o, "[b]Voitures[/b]\nLes noms de modèles réels servent seulement à les désigner. Le jeu n'est affilié à aucun constructeur ; les marques citées appartiennent à leurs propriétaires. Garages, concessions et personnages sont fictifs.")
+	p.texte(o, "[b]Voitures[/b]\nMarques, modèles, garages, concessions et personnages sont fictifs. Le jeu n'est affilié à aucun constructeur.")
 	p.texte(o, "[b]Moteur[/b]\nGodot Engine %s, logiciel libre sous licence MIT." % Engine.get_version_info().string)
 	# la licence MIT de Godot demande que son texte accompagne le jeu
 	var m := p.onglet("Licence de Godot")

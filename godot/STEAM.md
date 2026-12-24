@@ -10,8 +10,8 @@ Personne d'autre ne peut le faire : ces étapes demandent une identité, un paie
 
 - [ ] **Nom du studio**, pour les crédits (`scripts/plateforme/panneaux_plateforme.gd`) et la page du magasin.
 - [ ] **Nom du jeu** définitif : le projet s'appelle encore « Bureau d'Études Auto — Carrière de mécanicien (prototype) ».
-- [ ] **Vraies marques** : le jeu cite des constructeurs et des modèles réels, et des enseignes de concessions portent leur nom. Pour un
-      jeu vendu, faire vérifier ce point, ou passer à des noms inventés. Liste complète et façon de tout remplacer par un seul fichier : `MARQUES.md`.
+- [x] **Marques** : décidé le 24 décembre 2026, noms inspirés à la place des vrais. Reste à faire vérifier par un juriste les formes des
+      carrosseries, les couleurs des concessions et les noms choisis : `MARQUES.md`.
 - [ ] **Prix**, langue (français seulement aujourd'hui), date ; sortie complète ou accès anticipé.
 
 **Compte Steamworks** (chiffres lus dans la documentation de Steam en décembre 2026, à revérifier au moment de s'inscrire)
@@ -34,7 +34,7 @@ Personne d'autre ne peut le faire : ces étapes demandent une identité, un paie
 
 - [ ] Si le nom change : refaire l'image de démarrage (`outils/image_demarrage.py`).
 - [ ] Icône du jeu et numéro de version : aucun des deux n'existe encore dans le projet ni dans les exports.
-- [ ] Appliquer les noms choisis (studio, jeu, marques) ; retirer « Prototype » du nom et de la description des exports.
+- [ ] Appliquer les noms choisis (studio, jeu) ; retirer « Prototype » du nom et de la description des exports.
 - [ ] Images du magasin : 920 × 430, 462 × 174, 1232 × 706, 748 × 896 ; bibliothèque : 600 × 900, 3840 × 1240, logo de 1280 de large, 920 × 430 ;
       icônes 256 × 256 et 184 × 184. Le nom du jeu doit y être lisible.
 - [ ] Captures d'au moins 1920 × 1080 (celles du dossier `captures/` sont trop petites), bande-annonce, texte de la page.
@@ -90,6 +90,13 @@ personnalisation, achat à deux. Pas encore essayé sur un vrai Steam Deck.
 
 Demandent un clavier (sur Steam Deck : Steam + X) : le prénom, un message libre (des phrases toutes prêtes existent), l'adresse et le code
 d'une partie en réseau local. L'invitation par Steam n'en demande pas.
+
+## Licences à fournir avec le jeu
+
+Affichées dans le menu, « Crédits » :
+
+- Godot Engine (MIT) et ses composants libres : textes donnés par le moteur lui-même.
+- DejaVu Sans, police des symboles : `ressources/noyau/symboles_licence.txt`. Vente permise avec le jeu, pas de la police seule.
 
 ## Succès
 

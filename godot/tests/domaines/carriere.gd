@@ -41,6 +41,7 @@ func tests() -> Array:
 		["Régions : magasin au comptoir (pièces, outils, ferraille), garage et occasions bâtis à l'approche", _test_regions],
 		["Immobilier : achats, crédits, location, charges, prestige, reventes, voitures gardées = web", _test_immo_web],
 		["Intérieurs : visite des dix logements, lit, coffre, bureau, commande livrée, voitures du garage, grille si loué, sauvegarde dedans", _test_logements],
+		["Canapés et fauteuils : aucune face de couleurs différentes au même endroit (elles scintilleraient)", _test_assises],
 		["Usines : visite avant l'achat, chaîne en marche, banc d'essai, nom de la marque, sortie", _test_usines],
 		["Trente jours chez Brivio pendant que l'équipe du Garage du Coin travaille : paie, compte du garage, rentabilité ; contrat de flotte ; démission, revente", _test_cumul],
 		["Mode administrateur : niveaux, argent, faire venir un travail et une panne, pièces, travail fini, téléportation", _test_admin],
@@ -88,6 +89,8 @@ func _test_postes() -> Array:
 		for k: String in ["nom", "paie", "part", "sem", "mois", "niveauxAutorises", "loyer", "net", "rang"]:
 			var w: Variant = r.employeur[k]
 			var g: Variant = e[k]
+			if k == "nom" and str(e.lieu) != "":      # écart voulu : le lieu n'est pas répété quand le titre le dit déjà
+				w = str(w).replace("%s · %s" % [e.lieu, e.lieu], str(e.lieu))
 			if (w is float or w is int) and not _egal(float(g), float(w)) or (w is String or w is bool) and g != w:
 				ecarts.append("%s %s : %s ≠ %s" % [r.id, k, g, w])
 		if str(e.zone) != str(r.employeur.zone) and not (e.zone == null and r.employeur.zone == null):
@@ -520,7 +523,7 @@ func _test_mon_garage() -> Array:
 	var propose: bool = c.get("statut") == "propose" and int(c.obj) == 28 and _egal(float(c.prime), 700.0)
 	pa.accepter(z)
 	for k in 28:
-		pa.rendue({"id": "x%d" % k, "zone": z, "client": "M. Test", "voiture": "Clio", "plaque": "AA-1-BB", "km": 90000, "travaux": ["huile"], "note": 4, "facture": 90.0, "staff": true,
+		pa.rendue({"id": "x%d" % k, "zone": z, "client": "M. Test", "voiture": "Thalie", "plaque": "AA-1-BB", "km": 90000, "travaux": ["huile"], "note": 4, "facture": 90.0, "staff": true,
 			"suivi": {"type": "travaux", "nom": "Vidange", "ot0": 0.0, "fin": 60.0}}, "e1")
 	var compte2 := float(s.compte)
 	Partie.jour += 7
@@ -966,7 +969,7 @@ func _test_noir_jeu() -> Array:
 	Interface.fermer_tout()
 	var annonce := no.deposer_annonce(1) == "" and no.n.annonce is Dictionary
 	# une demande de plaquettes, acceptée, rendez-vous dans 30 minutes
-	var r := no.demande({"tpl": "plaq_av", "rdvIn": 30, "prix": 120, "mod": ["Peugeot", "208 I 1.2 VTi 82", "citadine", "p208"]})
+	var r := no.demande({"tpl": "plaq_av", "rdvIn": 30, "prix": 120, "mod": ["Montbel", "28 1.2 essence 82", "citadine", "p208"]})
 	var accepte := no.accepter(str(r.id))
 	Partie.minute += 31.0
 	no.minute()
@@ -1012,7 +1015,7 @@ func _recherche_registre(car: Carriere, z: String) -> String:
 	var ge := car.gestion
 	var tout := ge.registre(z)
 	var x: Dictionary = tout[3]
-	x.merge({"client": "Mme Zoé Lacaze", "plaque": "CD-482-EF", "voiture": "Peugeot 208"}, true)   # les voitures de référence se ressemblent toutes
+	x.merge({"client": "Mme Zoé Lacaze", "plaque": "CD-482-EF", "voiture": "Montbel 28"}, true)   # les voitures de référence se ressemblent toutes
 	for cle: String in ["client", "plaque", "voiture"]:
 		var q := str(x[cle]).to_upper()
 		var l := ge.registre(z, {"q": "  " + q})
@@ -1274,7 +1277,7 @@ func _test_arnaque_web() -> Array:
 			if y.kinds[0] == "stock":
 				ar.vol_de_stock({"id": "pneus"}, 210.0)
 			else:
-				ar.apres({}, {"client": "M. Test", "voiture": "Clio"}, {"fraude": {"kinds": y.kinds, "gain": 84.4}})
+				ar.apres({}, {"client": "M. Test", "voiture": "Thalie"}, {"fraude": {"kinds": y.kinds, "gain": 84.4}})
 			var due := int(ar.s.pend[-1].due)
 			ar.jour_suivant(x.force)
 			n += 1
@@ -1399,6 +1402,9 @@ func _test_regions() -> Array:
 	await _images(1)
 	var presente: bool = _panneau() != null
 	Interface.fermer_tout()
+	var t0 := Time.get_ticks_msec()              # une occasion attend que son modèle soit calculé en arrière-plan
+	while not car._a_exposer.is_empty() and Time.get_ticks_msec() - t0 < 60000:
+		await _images(1)
 	var expos := {}
 	for cid: String in ["concess_bm", "concess2"]:
 		var n: Node3D = car.parkings.get(cid)
@@ -1529,7 +1535,7 @@ func _test_immo_jeu() -> Array:
 	Interface.fermer_tout()
 	Partie.temps_fige = false
 	return [affiche and achat and garde and reprise and coffre and nuit and travail and client and comptoir and sauve and biens,
-		"panneau « À vendre » : %s ; pavillon acheté : %s ; %s achetée en gardant la Golf IV : %s, Golf reprise au garage : %s ; coffre : %s ; nuit jusqu'à 6 h 45, +20 d'expérience : %s ; Rue Basse à son compte : %s, client à 70 €/h : %s, comptoir : %s ; sauvegarde : %s ; mes biens : %s" % [
+		"panneau « À vendre » : %s ; pavillon acheté : %s ; %s achetée en gardant la Noroît IV : %s, Noroît reprise au garage : %s ; coffre : %s ; nuit jusqu'à 6 h 45, +20 d'expérience : %s ; Rue Basse à son compte : %s, client à 70 €/h : %s, comptoir : %s ; sauvegarde : %s ; mes biens : %s" % [
 		affiche, achat, Concessions.nom_offre(o), garde, reprise, coffre, nuit, travail, client, comptoir, sauve, biens]]
 
 
@@ -1558,7 +1564,7 @@ func _test_logements() -> Array:
 	for p: Dictionary in Immobilier.catalogue():
 		if p.kind == "logement":
 			im.acheter(p.id, "rent" if p.id == "loge2" else "cash")
-	im.garer({"id": "achat:a", "nom": "Clio", "kind": "citadine", "color": 0xb03030, "model": "clio4"})
+	im.garer({"id": "achat:a", "nom": "Thalie", "kind": "citadine", "color": 0xb03030, "model": "clio4"})
 	im.garer({"id": "achat:b", "nom": "208", "kind": "citadine", "color": 0x2f5da8, "model": "p208"})
 	# chaque logement : on marche de la porte au fond, sans traverser les murs ; meubles utiles à portée
 	var pire := 0.0
@@ -1571,6 +1577,12 @@ func _test_logements() -> Array:
 		visites += 1
 		var et := lo.etat()
 		pire = maxf(pire, et.ms)
+		# chaque fenêtre donne sur la rue ou la campagne, à l'heure qu'il est
+		if lo._vues.size() != (Logements.plan(id).win as Array).size() or lo._vues.any(func(m: ShaderMaterial) -> bool: return absf(float(m.get_shader_parameter("jour")) - 1.0) > 0.01):
+			err.append("%s : fenêtres sans vue" % id)
+		var lieu: int = {"appart": 0, "loge1": 0, "loge2": 0, "loge7": 3, "loge8": 2, "loge9": 4}.get(id, 1)      # immeubles, mer, campagne, montagne, pavillons
+		if lo._vues.any(func(m: ShaderMaterial) -> bool: return int(m.get_shader_parameter("lieu")) != lieu):
+			err.append("%s : la fenêtre ne montre pas le bon paysage" % id)
 		if _logis("sortie") == null or _logis("lit") == null or _logis("coffre") == null or _logis("bureau") == null:
 			err.append("%s mal équipé" % id)
 		if int(et.diplomes) != 2 or int(et.trophees) < 3 or int(et.maquettes) < 1:
@@ -1642,6 +1654,25 @@ func _test_usines() -> Array:
 			err.append("%s : on n'entre pas" % id)
 			continue
 		ms.append(int(us.duree_ms))
+		# l'équipe est à son poste, sans gêner : personne sur la chaîne ni dans l'entrée
+		var equipe := us._racine.get_node_or_null("Equipe") as EquipeUsine
+		for i in 200:      # une personne posée toutes les trois images
+			if equipe == null or equipe.complet():
+				break
+			await _images(1)
+		for i in 900:      # les voitures aussi, quand leur modèle est calculé
+			if jeu.get_tree().get_nodes_in_group("voitures_differees").is_empty():
+				break
+			await _images(1)
+		if us._unites.any(func(u: Dictionary) -> bool: return (u.finie as Carrosserie).modele.is_empty() or (u.brute as Carrosserie).modele.is_empty()):
+			err.append("%s : voitures jamais bâties" % id)
+		if equipe == null or not equipe.complet() or equipe.gens.size() < (12 if id == "usine2" else 8):
+			err.append("%s : équipe incomplète" % id)
+		else:
+			for x: Dictionary in equipe.gens:
+				var o: Vector3 = x.ici
+				if x.porteur == null and (absf(o.z - float(us._chaine.z)) < 1.5 and absf(o.x) < float(us._chaine.long) * 0.5 or absf(o.x) < 1.6 and o.z > float(Usines.SALLES[id].d) * 0.5 - 6.0):
+					err.append("%s : quelqu'un sur la chaîne ou dans l'entrée en %s" % [id, o])
 		# la chaîne avance et les voitures passent de la plateforme à la voiture peinte
 		var x0: float = (us._unites[1].r as Node3D).position.x
 		await _images(60)
@@ -1822,6 +1853,36 @@ func _test_cumul() -> Array:
 		int(r.n), ms / 1000.0, Partie.euros(float(b.benefice)), Partie.euros(float(b.sansVous)), Partie.euros(paie), Partie.euros(sem), int(pa.reputation(z)), c.get("issue", c.get("statut")), dem, vente, achat]]
 
 
+## Deux faces de couleurs différentes, dans le même plan et l'une sur l'autre, se disputent l'image : on les cherche au sommet près.
+func _test_assises() -> Array:
+	var erreurs: Array[String] = []
+	var vus := 0
+	for t in 5:
+		for d: Array in [["sofa", {"w": 1.6}], ["sofa", {"w": 2.2}], ["sofa", {"w": 3.0}], ["armchair", {}]]:
+			var m := Meubles.new()
+			m.repere(0, 0, 0)
+			m.meuble(d[0], d[1], t)
+			var faces: Array = []       # [axe et sens, cote, rectangle, couleur], quatre sommets par face
+			for k in range(0, m.v.size(), 4):
+				var n := m.n[k]
+				var axe := n.abs().max_axis_index()
+				if m.n[k + 2] != n or n.abs()[axe] < 0.999 or absf(m.v[k][axe] - m.v[k + 2][axe]) > 0.0001:
+					continue
+				var a := m.v[k]
+				var b := m.v[k + 2]
+				var u := (axe + 1) % 3
+				var w := (axe + 2) % 3
+				faces.append([axe * 2 + int(n[axe] > 0.0), a[axe], Rect2(a[u], a[w], b[u] - a[u], b[w] - a[w]).abs(), m.c[k]])
+			vus += 1
+			for i in faces.size():
+				for k in i:
+					var f: Array = faces[i]
+					var g: Array = faces[k]
+					if f[0] == g[0] and absf(f[1] - g[1]) < 0.002 and f[3] != g[3] and f[0] != 2 and (f[2] as Rect2).intersection(g[2]).get_area() > 0.0005:
+						erreurs.append("%s %s confort %d : plan %.3f" % [d[0], d[1], t, f[1]])
+	return [erreurs.is_empty(), "%d meubles ; erreurs : %s" % [vus, ", ".join(erreurs) if erreurs else "aucune"]]
+
+
 func _bouton_panneau(debut: String) -> Button:
 	for b in _panneau().boutons() if _panneau() else []:
 		if b.text.begins_with(debut):
@@ -1863,8 +1924,11 @@ func _test_buts() -> Array:
 	r.parti = car.c.emp == "aucun" and car.c.coin
 	# réponse à un bouton : devant la fenêtre, et elle suit la fenêtre qui la remplace
 	Interface.notifier("Essai de message.", "bien")
+	Interface.fermer_tout()
+	PanneauxAtelier.comptoir(a, "garage1")            # la fenêtre s'ouvre après le message
 	var devant := Interface.get_node("Racine/NotificationsDevant") as Control
 	r.devant = devant.get_child_count() > 0 and devant.get_index() > _panneau().get_index()
+	r.opaque = devant.get_children().all(func(n: Node) -> bool: return ((n as PanelContainer).get_theme_stylebox("panel") as StyleBoxFlat).bg_color.a == 1.0)
 	Interface.fermer_tout()
 	r.rendu = devant.get_child_count() == 0 and "Essai de message." in Interface.notifications_visibles()
 	return [r.values().all(func(v: bool) -> bool: return v), str(r)]

@@ -18,6 +18,7 @@ func plans() -> Dictionary:
 	for x: Array in [["bureau_chiffres_moteur", 0], ["bureau_chiffres_transmission", 2], ["bureau_chiffres_trains", 3]]:
 		d[x[0]] = [10.0 * 60, _plan_chiffres.bind(x[1])]
 	d["bureau_coupe_moteur"] = [10.0 * 60, _plan_banc.bind(0, false, true)]
+	d["bureau_moteurs_connus"] = [10.0 * 60, _plan_moteurs_connus]
 	d["bureau_coupes"] = [10.0 * 60, _plan_coupes]
 	for v: String in ["profil", "face", "arriere", "dessus", "3d"]:
 		d["bureau_vue_" + v] = [10.0 * 60, _plan_vue.bind(v)]
@@ -79,6 +80,15 @@ func _plan_etape(i: int, y: int) -> void:
 	e.G.wiz.max = i
 	EcranConception.ouvrir(_car())
 	await _attendre(3)
+
+
+## La liste déroulante des moteurs connus, ouverte.
+func _plan_moteurs_connus() -> void:
+	await _plan_etape(0, 2015)
+	for ob: OptionButton in get_tree().root.find_children("*", "OptionButton", true, false):
+		if ob.item_count > 0 and ob.get_item_text(0).begins_with("Choisir un moteur"):
+			ob.show_popup()
+	await _attendre(6)
 
 
 func _plan_vue(v: String) -> void:
@@ -166,6 +176,8 @@ func _plan_usine_siege() -> void:
 	us.entrer("usine2")
 	jeu.pieton.placer(us._racine.to_global(Vector3(9.0, 0, 5.5)), 0.0)
 	jeu.pieton.regarder(us._racine.to_global(Vector3(16.5, 0.6, 10.5)))
+	while not get_tree().get_nodes_in_group("voitures_differees").is_empty():
+		await _attendre(1)
 	await _attendre(3)
 
 

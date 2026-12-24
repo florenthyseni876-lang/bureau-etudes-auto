@@ -6,7 +6,6 @@
    "id": "clio4",
    "type": "man",
    "nom": "Boîte manuelle 5 rapports",
-   "code": "JR5",
    "huile_l": 2,
    "huile": "75W-80"
   },
@@ -14,7 +13,6 @@
    "id": "p208",
    "type": "man",
    "nom": "Boîte manuelle 5 rapports",
-   "code": "BE4",
    "huile_l": 2,
    "huile": "75W-80"
   },
@@ -22,7 +20,6 @@
    "id": "p308",
    "type": "man",
    "nom": "Boîte manuelle 6 rapports",
-   "code": "",
    "huile_l": 2.2,
    "huile": "75W-80"
   },
@@ -30,7 +27,6 @@
    "id": "c3",
    "type": "man",
    "nom": "Boîte manuelle 5 rapports",
-   "code": "BE4",
    "huile_l": 2,
    "huile": "75W-80"
   },
@@ -38,7 +34,6 @@
    "id": "sandero",
    "type": "man",
    "nom": "Boîte manuelle 5 rapports",
-   "code": "JH3",
    "huile_l": 2,
    "huile": "75W-80"
   },
@@ -46,7 +41,6 @@
    "id": "megane3",
    "type": "man",
    "nom": "Boîte manuelle 6 rapports",
-   "code": "",
    "huile_l": 2.2,
    "huile": "75W-80"
   },
@@ -54,7 +48,6 @@
    "id": "golf7",
    "type": "man",
    "nom": "Boîte manuelle 5 rapports",
-   "code": "MQ200",
    "huile_l": 2,
    "huile": "75W-80"
   },
@@ -62,7 +55,6 @@
    "id": "yaris3",
    "type": "man",
    "nom": "Boîte manuelle 5 rapports",
-   "code": "C50",
    "huile_l": 2,
    "huile": "75W-80"
   },
@@ -70,7 +62,6 @@
    "id": "fiesta7",
    "type": "man",
    "nom": "Boîte manuelle 6 rapports",
-   "code": "",
    "huile_l": 2.2,
    "huile": "75W-80"
   },
@@ -78,7 +69,6 @@
    "id": "corsa6",
    "type": "man",
    "nom": "Boîte manuelle 6 rapports",
-   "code": "",
    "huile_l": 2.2,
    "huile": "75W-80"
   },
@@ -86,7 +76,6 @@
    "id": "kangoo2",
    "type": "man",
    "nom": "Boîte manuelle 5 rapports",
-   "code": "JH3",
    "huile_l": 2,
    "huile": "75W-80"
   },
@@ -94,7 +83,6 @@
    "id": "partner2",
    "type": "man",
    "nom": "Boîte manuelle 5 rapports",
-   "code": "MA5",
    "huile_l": 2,
    "huile": "75W-80"
   },
@@ -102,7 +90,6 @@
    "id": "fiat500",
    "type": "man",
    "nom": "Boîte manuelle 5 rapports",
-   "code": "C510",
    "huile_l": 2,
    "huile": "75W-80"
   },
@@ -110,7 +97,6 @@
    "id": "p206",
    "type": "man",
    "nom": "Boîte manuelle 5 rapports",
-   "code": "BE4",
    "huile_l": 2,
    "huile": "75W-80"
   },
@@ -118,7 +104,6 @@
    "id": "clio5",
    "type": "man",
    "nom": "Boîte manuelle 6 rapports",
-   "code": "",
    "huile_l": 2.2,
    "huile": "75W-80"
   },
@@ -126,7 +111,6 @@
    "id": "captur2",
    "type": "man",
    "nom": "Boîte manuelle 6 rapports",
-   "code": "",
    "huile_l": 2.2,
    "huile": "75W-80"
   },
@@ -134,7 +118,6 @@
    "id": "p3008",
    "type": "auto",
    "nom": "Boîte automatique à convertisseur",
-   "code": "AWF8",
    "huile_l": 8,
    "huile": "ATF"
   },
@@ -142,7 +125,6 @@
    "id": "focus4",
    "type": "man",
    "nom": "Boîte manuelle 6 rapports",
-   "code": "",
    "huile_l": 2.2,
    "huile": "75W-80"
   },
@@ -150,7 +132,6 @@
    "id": "tiguan2",
    "type": "dct",
    "nom": "Boîte à double embrayage à bain d'huile",
-   "code": "DQ500",
    "huile_l": 6.8,
    "huile": "DCTF"
   },
@@ -158,7 +139,6 @@
    "id": "octavia4",
    "type": "dct",
    "nom": "Boîte à double embrayage à sec",
-   "code": "DQ200",
    "huile_l": 1.7,
    "huile": "G 052 529"
   },
@@ -166,7 +146,6 @@
    "id": "duster2",
    "type": "man",
    "nom": "Boîte manuelle 6 rapports",
-   "code": "",
    "huile_l": 2.2,
    "huile": "75W-80"
   },
@@ -174,7 +153,6 @@
    "id": "zoe",
    "type": "ev",
    "nom": "Réducteur à un rapport",
-   "code": "Réducteur",
    "huile_l": 1.1,
    "huile": "ATF EV"
   },
@@ -182,7 +160,6 @@
    "id": "berlingo3",
    "type": "man",
    "nom": "Boîte manuelle 6 rapports",
-   "code": "",
    "huile_l": 2.2,
    "huile": "75W-80"
   },
@@ -190,7 +167,6 @@
    "id": "bmw320d",
    "type": "auto",
    "nom": "Boîte automatique à convertisseur",
-   "code": "8HP",
    "huile_l": 8,
    "huile": "ATF"
   },
@@ -198,7 +174,6 @@
    "id": "c220d",
    "type": "auto",
    "nom": "Boîte automatique à convertisseur",
-   "code": "9G-Tronic",
    "huile_l": 8,
    "huile": "ATF"
   },
@@ -206,7 +181,6 @@
    "id": "a4b9",
    "type": "dct",
    "nom": "Boîte à double embrayage à bain d'huile",
-   "code": "DL382",
    "huile_l": 6.8,
    "huile": "DCTF"
   },
@@ -214,7 +188,6 @@
    "id": "xc60",
    "type": "auto",
    "nom": "Boîte automatique à convertisseur",
-   "code": "TG-81",
    "huile_l": 9.2,
    "huile": "ATF"
   },
@@ -222,7 +195,6 @@
    "id": "a6c8",
    "type": "auto",
    "nom": "Boîte automatique à convertisseur",
-   "code": "8HL",
    "huile_l": 9.2,
    "huile": "ATF"
   },
@@ -230,7 +202,6 @@
    "id": "p911",
    "type": "dct",
    "nom": "Boîte à double embrayage à bain d'huile",
-   "code": "PDK 8",
    "huile_l": 6.8,
    "huile": "DCTF"
   },
@@ -238,7 +209,6 @@
    "id": "a110",
    "type": "dct",
    "nom": "Boîte à double embrayage à bain d'huile",
-   "code": "7DCT",
    "huile_l": 6.8,
    "huile": "DCTF"
   },
@@ -246,7 +216,6 @@
    "id": "rs3",
    "type": "dct",
    "nom": "Boîte à double embrayage à bain d'huile",
-   "code": "DQ380",
    "huile_l": 6.8,
    "huile": "DCTF"
   },
@@ -254,7 +223,6 @@
    "id": "m3g80",
    "type": "man",
    "nom": "Boîte manuelle 6 rapports",
-   "code": "Getrag 6MT",
    "huile_l": 2.5,
    "huile": "75W-80"
   },
@@ -262,7 +230,6 @@
    "id": "meganers",
    "type": "man",
    "nom": "Boîte manuelle 6 rapports",
-   "code": "TL8",
    "huile_l": 2.2,
    "huile": "75W-80"
   },
@@ -270,7 +237,6 @@
    "id": "golfgti",
    "type": "man",
    "nom": "Boîte manuelle 6 rapports",
-   "code": "MQ350",
    "huile_l": 2.2,
    "huile": "75W-80"
   },
@@ -278,7 +244,6 @@
    "id": "mustang",
    "type": "man",
    "nom": "Boîte manuelle 6 rapports",
-   "code": "Tremec TR-3160",
    "huile_l": 2.5,
    "huile": "75W-80"
   },
@@ -286,7 +251,6 @@
    "id": "cayman",
    "type": "man",
    "nom": "Boîte manuelle 6 rapports",
-   "code": "Getrag 6MT",
    "huile_l": 2.2,
    "huile": "75W-80"
   },
@@ -294,7 +258,6 @@
    "id": "gryaris",
    "type": "man",
    "nom": "Boîte manuelle 6 rapports",
-   "code": "iMT",
    "huile_l": 2.2,
    "huile": "75W-80"
   },
@@ -302,7 +265,6 @@
    "id": "huracan",
    "type": "dct",
    "nom": "Boîte à double embrayage à bain d'huile",
-   "code": "LDF",
    "huile_l": 6.8,
    "huile": "DCTF"
   },
@@ -310,7 +272,6 @@
    "id": "c1",
    "type": "man",
    "nom": "Boîte manuelle 6 rapports",
-   "code": "",
    "huile_l": 2.2,
    "huile": "75W-80"
   },
@@ -318,7 +279,6 @@
    "id": "spring",
    "type": "ev",
    "nom": "Réducteur à un rapport",
-   "code": "",
    "huile_l": 1.1,
    "huile": "ATF EV"
   },
@@ -326,7 +286,6 @@
    "id": "fabia4",
    "type": "man",
    "nom": "Boîte manuelle 6 rapports",
-   "code": "",
    "huile_l": 2.2,
    "huile": "75W-80"
   },
@@ -334,7 +293,6 @@
    "id": "jogger",
    "type": "man",
    "nom": "Boîte manuelle 6 rapports",
-   "code": "",
    "huile_l": 2.2,
    "huile": "75W-80"
   },
@@ -342,7 +300,6 @@
    "id": "polo6",
    "type": "man",
    "nom": "Boîte manuelle 6 rapports",
-   "code": "",
    "huile_l": 2.2,
    "huile": "75W-80"
   },
@@ -350,7 +307,6 @@
    "id": "p2008",
    "type": "man",
    "nom": "Boîte manuelle 6 rapports",
-   "code": "",
    "huile_l": 2.2,
    "huile": "75W-80"
   },
@@ -358,7 +314,6 @@
    "id": "qashqai3",
    "type": "man",
    "nom": "Boîte manuelle 6 rapports",
-   "code": "",
    "huile_l": 2.2,
    "huile": "75W-80"
   },
@@ -366,7 +321,6 @@
    "id": "e208",
    "type": "ev",
    "nom": "Réducteur à un rapport",
-   "code": "",
    "huile_l": 1.1,
    "huile": "ATF EV"
   },
@@ -374,7 +328,6 @@
    "id": "p508",
    "type": "auto",
    "nom": "Boîte automatique à convertisseur",
-   "code": "",
    "huile_l": 8,
    "huile": "ATF"
   },
@@ -382,7 +335,6 @@
    "id": "trafic3",
    "type": "man",
    "nom": "Boîte manuelle 6 rapports",
-   "code": "",
    "huile_l": 2.5,
    "huile": "75W-80"
   },
@@ -390,7 +342,6 @@
    "id": "classea",
    "type": "dct",
    "nom": "Boîte à double embrayage à sec",
-   "code": "",
    "huile_l": 1.7,
    "huile": "G 052 529"
   },
@@ -398,7 +349,6 @@
    "id": "a3_8y",
    "type": "dct",
    "nom": "Boîte à double embrayage à sec",
-   "code": "",
    "huile_l": 1.7,
    "huile": "G 052 529"
   },
@@ -406,7 +356,6 @@
    "id": "model3",
    "type": "ev",
    "nom": "Réducteur à un rapport",
-   "code": "",
    "huile_l": 1.1,
    "huile": "ATF EV"
   },
@@ -414,7 +363,6 @@
    "id": "mx5nd",
    "type": "man",
    "nom": "Boîte manuelle 6 rapports",
-   "code": "",
    "huile_l": 2.2,
    "huile": "75W-80"
   },
@@ -422,7 +370,6 @@
    "id": "gr86",
    "type": "man",
    "nom": "Boîte manuelle 6 rapports",
-   "code": "",
    "huile_l": 2.2,
    "huile": "75W-80"
   },
@@ -430,7 +377,6 @@
    "id": "golf4",
    "type": "man",
    "nom": "Boîte manuelle 5 rapports",
-   "code": "02J",
    "huile_l": 2,
    "huile": "75W-80"
   },
@@ -438,7 +384,6 @@
    "id": "twingo2",
    "type": "man",
    "nom": "Boîte manuelle 6 rapports",
-   "code": "",
    "huile_l": 2.2,
    "huile": "75W-80"
   },
@@ -446,7 +391,6 @@
    "id": "p301",
    "type": "man",
    "nom": "Boîte manuelle 5 rapports",
-   "code": "",
    "huile_l": 2,
    "huile": "75W-80"
   },
@@ -454,7 +398,6 @@
    "id": "logan3",
    "type": "man",
    "nom": "Boîte manuelle 6 rapports",
-   "code": "",
    "huile_l": 2.2,
    "huile": "75W-80"
   },
@@ -462,7 +405,6 @@
    "id": "passat8",
    "type": "dct",
    "nom": "Boîte à double embrayage à bain d'huile",
-   "code": "",
    "huile_l": 6.8,
    "huile": "DCTF"
   },
@@ -470,7 +412,6 @@
    "id": "passat8sw",
    "type": "dct",
    "nom": "Boîte à double embrayage à bain d'huile",
-   "code": "",
    "huile_l": 6.8,
    "huile": "DCTF"
   },
@@ -478,7 +419,6 @@
    "id": "bmw520d",
    "type": "auto",
    "nom": "Boîte automatique à convertisseur",
-   "code": "",
    "huile_l": 8,
    "huile": "ATF"
   },
@@ -486,7 +426,6 @@
    "id": "bmw520dt",
    "type": "auto",
    "nom": "Boîte automatique à convertisseur",
-   "code": "",
    "huile_l": 9.2,
    "huile": "ATF"
   },
@@ -494,7 +433,6 @@
    "id": "classe_e",
    "type": "auto",
    "nom": "Boîte automatique à convertisseur",
-   "code": "",
    "huile_l": 9.2,
    "huile": "ATF"
   },
@@ -502,7 +440,6 @@
    "id": "classe_e_break",
    "type": "auto",
    "nom": "Boîte automatique à convertisseur",
-   "code": "",
    "huile_l": 9.2,
    "huile": "ATF"
   },
@@ -510,7 +447,6 @@
    "id": "serie7",
    "type": "auto",
    "nom": "Boîte automatique à convertisseur",
-   "code": "",
    "huile_l": 9.2,
    "huile": "ATF"
   },
@@ -518,7 +454,6 @@
    "id": "classe_s",
    "type": "auto",
    "nom": "Boîte automatique à convertisseur",
-   "code": "",
    "huile_l": 9.2,
    "huile": "ATF"
   },
@@ -526,7 +461,6 @@
    "id": "a8d5",
    "type": "auto",
    "nom": "Boîte automatique à convertisseur",
-   "code": "",
    "huile_l": 9.2,
    "huile": "ATF"
   }

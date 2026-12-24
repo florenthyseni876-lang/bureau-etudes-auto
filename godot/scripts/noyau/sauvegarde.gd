@@ -1,8 +1,8 @@
 extends Node
 ## Sauvegarde versionnée (autochargée sous le nom « Sauvegarde ») : un fichier JSON lisible, user://sauvegarde.json.
 ##
-## Format (version 2) :
-##   {"version": 2, "partie": {argent, jour, minute, stats}, "sections": {"joueur": {…}, "atelier": {…}, …}}
+## Format (version 3 ; la 2 portait les anciens noms de voitures, voir NomsAnciens) :
+##   {"version": 3, "partie": {argent, jour, minute, stats}, "sections": {"joueur": {…}, "atelier": {…}, …}}
 ## Chaque domaine possède SA section : il l'enregistre avec `enregistrer_section(nom, ecrire, lire)`.
 ##   · ecrire : Callable sans argument → Dictionary (appelé à chaque sauvegarde) ;
 ##   · lire   : Callable(Dictionary) (appelé au chargement, avec {} si la section n'existe pas encore).
@@ -15,7 +15,7 @@ signal apres_chargement      ## toutes les sections ont été relues
 signal apres_sauvegarde
 
 const FICHIER := "user://sauvegarde.json"
-const VERSION := 2
+const VERSION := 3
 
 ## Fichier utilisé par défaut (les tests le remplacent pour ne jamais toucher à la vraie sauvegarde du joueur).
 var fichier := FICHIER
@@ -31,6 +31,7 @@ var _sections_inconnues := {}     ## sections lues mais sans domaine pour les re
 ## version de départ → Callable(Dictionary) -> Dictionary (version + 1)
 var MIGRATIONS := {
 	1: _migrer_1_vers_2,
+	2: _migrer_2_vers_3,
 }
 
 
@@ -257,3 +258,10 @@ static func _migrer_1_vers_2(d: Dictionary) -> Dictionary:
 		"partie": {"argent": d.get("argent", 150.0), "jour": d.get("jour", 1), "minute": d.get("minute", 480.0), "stats": d.get("stats", {})},
 		"sections": extra if extra is Dictionary else {},
 	}
+
+
+## Version 2 : mêmes sections, avec les noms de voitures d'avant (js/44).
+static func _migrer_2_vers_3(d: Dictionary) -> Dictionary:
+	var n: Dictionary = NomsAnciens.convertir(d.duplicate(true))
+	n.version = 3
+	return n
