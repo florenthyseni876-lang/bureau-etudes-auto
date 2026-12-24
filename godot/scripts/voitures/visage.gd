@@ -325,6 +325,8 @@ static func visage(S: FormeCaisse, o: Dictionary) -> Vector3:
 		var sg := 1.0 if k == 0 else -1.0
 		if float(S.sh.get("crocs", 0.0)) > 0.0:
 			crocs(S, o, cotes[k], sg)
+		elif bool(lampe.get("clair", false)):
+			pass   # pas de signature à diodes sur une optique d'avant 2010
 		elif marque == "griffe":
 			griffes(S, o, cotes[k], sg)
 		elif marque == "c":

@@ -81,14 +81,14 @@ static func projecteur(S: FormeCaisse, o: Dictionary, cx: float, cy: float, r: f
 	o.chrome.append(cuvette(S, true, cx, cy, r, 0.016, 1.3))
 	o.dark.append(cuvette(S, true, cx, cy, r * 0.72, 0.019, 0.6))
 	o.mirror.append(cuvette(S, true, cx, cy, r * 0.6, 0.0205, -1.1, 20, 0.004))
-	o.head.append(cuvette(S, true, cx, cy, r * 0.24, 0.0255, -0.8, 12, 0.003))
+	o.head.append(cuvette(S, true, cx, cy, r * 0.38, 0.0255, -0.8, 12, 0.003))
 
 
 ## Parabole d'un phare classique : grande cuvette chromée et ampoule sous son cache.
 static func parabole(S: FormeCaisse, o: Dictionary, cx: float, cy: float, r: float) -> void:
 	o.dark.append(cuvette(S, true, cx, cy, r * 1.07, 0.0145, 0.0))
 	o.chrome.append(cuvette(S, true, cx, cy, r, 0.0175, 1.6, 24))
-	o.head.append(cuvette(S, true, cx, cy, r * 0.22, 0.02, -0.9, 12, 0.008))
+	o.head.append(cuvette(S, true, cx, cy, r * 0.4, 0.02, -0.9, 12, 0.008))
 
 
 ## Lame inclinée de p à q : son bord haut est à r0 de la tôle, son bord bas à r1 (elle accroche la lumière).
