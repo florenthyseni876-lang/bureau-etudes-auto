@@ -10,6 +10,7 @@ uniform float vent = 1.0;
 varying vec3 v_teinte;
 varying vec2 v_donnees;     // x : écorce (−1 : feuillage), y : ombre propre
 varying vec3 v_local;
+varying float v_fleur;      // 1 : les têtes de la touffe d'herbe sont des fleurs de la teinte de l'instance
 
 vec3 lineaire(vec3 c) {
 	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), c));
@@ -29,6 +30,7 @@ void vertex() {
 	p.xz += pousse;
 	VERTEX = p;
 	v_teinte = lineaire(COLOR.rgb);
+	v_fleur = 1.0 - COLOR.a;
 	v_donnees = vec2(bois ? UV.x : -1.0, UV2.y);
 	v_local = p - pied;
 }
@@ -48,15 +50,19 @@ void fragment() {
 	} else {
 		vec4 f = texture(feuilles, UV);
 		// les réductions du dessin diluent les feuilles : on rend au loin l'opacité perdue
-		vec2 dx = dFdx(UV) * vec2(256.0, 128.0);
-		vec2 dy = dFdy(UV) * vec2(256.0, 128.0);
+		vec2 dx = dFdx(UV) * vec2(384.0, 128.0);
+		vec2 dy = dFdy(UV) * vec2(384.0, 128.0);
 		float reduction = max(0.0, 0.5 * log2(max(dot(dx, dx), dot(dy, dy))));
 		ALPHA = clamp(f.a * (1.0 + reduction * 0.3), 0.0, 1.0);
-		ALBEDO = v_teinte * f.rgb * v_donnees.y;
+		// herbes : têtes (bleu nul dans le dessin) à la couleur de la fleur, tiges vertes ; sans fleur, épis paille
+		float tete = UV.x > 0.667 ? clamp((f.r - f.b) * 1.6, 0.0, 1.0) : 0.0;
+		vec3 vert = mix(v_teinte, vec3(0.12, 0.2, 0.04), v_fleur);
+		vec3 ton = mix(vert, mix(v_teinte * 1.35, v_teinte, v_fleur), tete);
+		ALBEDO = ton * f.r * v_donnees.y;
 		if (OUTPUT_IS_SRGB) {
 			ALBEDO *= 1.5;         // rendu Compatibilité : ombres plus dures, le feuillage virait au noir
 		}
-		BACKLIGHT = v_teinte * vec3(0.5, 0.55, 0.2) * v_donnees.y;
+		BACKLIGHT = (UV.x > 0.667 ? 0.35 : 1.0) * ton * vec3(0.5, 0.55, 0.2) * v_donnees.y;
 		ROUGHNESS = 0.85;
 		SPECULAR = 0.25;
 	}

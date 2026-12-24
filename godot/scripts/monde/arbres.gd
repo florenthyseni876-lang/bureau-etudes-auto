@@ -20,7 +20,8 @@ const TEINTES := {
 	Essence.BUISSON: [Color("587f38"), Color("4c7434"), Color("66893e")],
 	Essence.CYPRES: [Color("3f6338"), Color("385a34"), Color("476c3e")],
 }
-const COTE := 128                ## pixels d'un dessin : à gauche un bouquet de feuilles, à droite un rameau d'aiguilles
+const HERBE := 20                ## touffe d'herbes hautes (AbordsRoute) ; couleur d'instance : alpha 0 = fleurs de cette couleur
+const COTE := 128                ## pixels d'un dessin : bouquet de feuilles, rameau d'aiguilles, herbes à épis
 
 static var _maillages := {}      ## essence → ArrayMesh
 static var _materiau: ShaderMaterial
@@ -78,6 +79,8 @@ func _batir(essence: int) -> ArrayMesh:
 			_pin()
 		Essence.SAPIN:
 			_sapin()
+		HERBE:
+			_herbe()
 		_:
 			_touffes([[Vector3(0, 0.05, 0), 0.8], [Vector3(0.45, 0.0, 0.2), 0.55], [Vector3(-0.4, 0.05, -0.25), 0.6]], 34, 0.62, Vector3(0, -0.6, 0), 0.35, false)
 	var t := []
@@ -173,8 +176,8 @@ func _carte(p: Vector3, face: Vector3, roulis: float, large: float, haut: float,
 
 
 func _quad(p: Array, coeur: Vector3, ombre: float, aiguilles: bool) -> void:
-	var x0 := 0.5 if aiguilles else 0.0
-	var uv := [Vector2(x0, 1), Vector2(x0 + 0.5, 1), Vector2(x0 + 0.5, 0), Vector2(x0, 0)]
+	var x0 := 1.0 / 3.0 if aiguilles else 0.0
+	var uv := [Vector2(x0, 1), Vector2(x0 + 1.0 / 3.0, 1), Vector2(x0 + 1.0 / 3.0, 0), Vector2(x0, 0)]
 	for k: int in [0, 1, 2, 0, 2, 3]:
 		var q: Vector3 = p[k]
 		_v.append(q)
@@ -224,11 +227,27 @@ func _sapin() -> void:
 		_quad([Vector3(0, 6.1, 0) - c, Vector3(0, 6.1, 0) + c, Vector3(0, 7.3, 0) + c, Vector3(0, 7.3, 0) - c], Vector3(0, 5.4, 0), 1.05, true)
 
 
+## Trois cartes croisées ; normales vers le ciel : l'herbe s'éclaire comme le sol qui la porte.
+func _herbe() -> void:
+	for i in 3:
+		var a := PI * i / 3.0
+		var d := Vector3(cos(a), 0, sin(a)) * 0.42
+		var haut := Vector3(_rng.randf_range(-0.08, 0.08), 0.62, _rng.randf_range(-0.08, 0.08))
+		var p := [-d, d, d * 1.15 + haut, -d * 1.15 + haut]
+		var uv := [Vector2(2.0 / 3.0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(2.0 / 3.0, 0)]
+		for k: int in [0, 1, 2, 0, 2, 3]:
+			_v.append(p[k])
+			_n.append(Vector3(0, 1, 0))
+			_c.append(Color.WHITE)
+			_uv.append(uv[k])
+			_uv2.append(Vector2(0.09 if k >= 2 and k != 3 else 0.0, 0.62 if uv[k].y > 0.5 else 1.0))
+
+
 # ═══════════ Dessin des feuilles ═══════════
 
-## Deux dessins côte à côte (gris : la teinte vient de l'instance) : bouquet de feuilles et rameau d'aiguilles.
+## Trois dessins côte à côte (gris : la teinte vient de l'instance) ; dans le troisième, les épis et les fleurs ont un bleu nul.
 static func _dessin() -> ImageTexture:
-	var img := Image.create(COTE * 2, COTE, false, Image.FORMAT_RGBA8)
+	var img := Image.create(COTE * 3, COTE, false, Image.FORMAT_RGBA8)
 	img.fill(Color(0.8, 0.8, 0.8, 0.0))      # le gris sous les trous évite un liseré sombre dans les réductions
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 77
@@ -243,12 +262,19 @@ static func _dessin() -> ImageTexture:
 		var l := lerpf(16.0, 50.0, clampf(v / 90.0, 0.0, 1.0)) * rng.randf_range(0.8, 1.05)
 		for s: float in [-1.0, 1.0]:
 			_feuille(img, Vector2(COTE + c + s * l * 0.5, v - l * 0.12), PI * 0.5 - s * (PI * 0.5 + 0.35), l * 0.56, 2.6, rng.randf_range(0.62, 1.0), COTE)
+	for k in 34:
+		var x := COTE * 2 + rng.randf_range(10.0, COTE - 10.0)
+		var h := rng.randf_range(40.0, 104.0)
+		var a := -PI * 0.5 + rng.randf_range(-0.28, 0.28)
+		_feuille(img, Vector2(x + cos(a) * h * 0.5, COTE - h * 0.5), a, h * 0.54, rng.randf_range(1.6, 2.8), rng.randf_range(0.6, 1.0), COTE * 2)
+		if h > 74.0:
+			_feuille(img, Vector2(x + cos(a) * h, COTE - h), a, rng.randf_range(6.0, 8.0), rng.randf_range(4.0, 5.4), 1.0, COTE * 2, true)
 	img.generate_mipmaps()
 	return ImageTexture.create_from_image(img)
 
 
 ## Feuille en amande : centre, direction, demi-longueur, demi-largeur (pixels), clarté.
-static func _feuille(img: Image, p: Vector2, a: float, l: float, w: float, clair: float, x_min: int = 0) -> void:
+static func _feuille(img: Image, p: Vector2, a: float, l: float, w: float, clair: float, x_min: int = 0, epi: bool = false) -> void:
 	var d := Vector2(cos(a), sin(a))
 	var m := ceili(l)
 	for y in range(maxi(0, int(p.y) - m), mini(COTE, int(p.y) + m + 1)):
@@ -259,4 +285,4 @@ static func _feuille(img: Image, p: Vector2, a: float, l: float, w: float, clair
 			var t := absf(q.dot(Vector2(-d.y, d.x)))
 			if absf(u) < 1.0 and t < bord:
 				var g := clair * (1.12 if t < 0.8 else 1.0 - 0.12 * t / w)
-				img.set_pixel(x, y, Color(g, g, g, 1.0))
+				img.set_pixel(x, y, Color(g, g, 0.0 if epi else g, 1.0))

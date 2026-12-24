@@ -24,6 +24,35 @@ float bruit(vec2 p) {
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 
+// Campagne : le sol est un damier irrégulier de prés, de chaumes et de friches (teinte multipliée à celle de l'herbe).
+vec3 parcelle(vec2 p) {
+	vec2 q = vec2(p.x * 0.985 - p.y * 0.174, p.x * 0.174 + p.y * 0.985) + 6.0 * vec2(bruit(p * 0.02), bruit(p * 0.02 + 31.0));
+	float rang = floor(q.y / 92.0);
+	float large = 96.0 + 58.0 * hash(vec2(rang, 4.0));
+	float col = floor(q.x / large + hash(vec2(rang, 9.0)));
+	vec2 d = vec2(fract(q.x / large + hash(vec2(rang, 9.0))) * large, fract(q.y / 92.0) * 92.0);
+	float genre = hash(vec2(col, rang));
+	float teinte = hash(vec2(rang, col + 7.0));
+	vec3 c = mix(vec3(0.88, 0.94, 0.9), vec3(1.25, 1.12, 1.0), teinte);                       // pré
+	if (genre > 0.8) {
+		c = vec3(1.9, 1.3, 1.5) * (0.9 + 0.2 * teinte);                                          // chaume
+	} else if (genre > 0.58) {
+		// foin coupé : andains clairs, d'un sens ou de l'autre
+		float u = (teinte > 0.5 ? d.x : d.y) / 5.5;
+		c = vec3(1.32, 1.16, 1.1) * mix(1.0 + 0.17 * sin(u * 6.2832), 1.0, smoothstep(0.25, 0.6, fwidth(u)));
+	} else if (genre > 0.42) {
+		c = mix(vec3(0.72, 0.82, 0.8), vec3(1.5, 1.15, 0.9), smoothstep(0.35, 0.7, bruit(p * 0.09)));   // friche tachetée
+	}
+	// lisière plus haute et plus sombre entre deux parcelles
+	float bord = min(min(d.x, large - d.x), min(d.y, 92.0 - d.y));
+	return c * mix(0.62, 1.0, smoothstep(0.4, 1.9, bord));
+}
+
+// Les Pins (pelouses des pavillons) gardent leur gazon.
+float hors_jardins(vec2 p) {
+	return p.y > 1085.0 && p.y < 1795.0 && abs(p.x) < 355.0 ? 0.0 : 1.0;
+}
+
 void vertex() {
 	pos_monde = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
@@ -134,6 +163,7 @@ void fragment() {
 			couleur *= 0.9 + 0.1 * grain;
 			if (!dans_ville) {
 				couleur *= 0.92;
+				couleur = mix(couleur, couleur * parcelle(p), smoothstep(325.0, 380.0, max(abs(p.x), abs(p.y))) * hors_jardins(p));
 			}
 			specul = 0.2;
 		}

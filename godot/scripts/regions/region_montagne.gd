@@ -308,6 +308,14 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	await dec.lieux("montagne", regions, {"style": Batiments.PIERRE, "toit": "pans"})
 	if Regions.ferme():
 		return
+	for e in _routes:
+		if e.classe == "dep":
+			var s := 0.0
+			while s < float(e.longueur):
+				await AbordsRoute.border(e, s, minf(s + 260.0, e.longueur), m, dec, racine, regions)
+				if Regions.ferme():
+					return
+				s += 260.0
 	m.terminer(racine, Regions.VUE)
 	if not await regions.tranche():
 		return
