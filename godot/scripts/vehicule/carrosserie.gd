@@ -53,6 +53,7 @@ var ancres := {}
 var _baie: MeshInstance3D           ## compartiment moteur (un seul maillage, sauf voiture en réparation)
 var _dessous: MeshInstance3D        ## châssis (un seul maillage, sauf voiture en réparation)
 var _pieces_chassis := {}           ## pièces du châssis séparées : {"amort:0": {pivot, usee, neuve}} (separer_chassis)
+var _retires_chassis: Array[Dictionary] = []   ## morceaux du châssis fixe déposés (retirer_du_chassis)
 var _sous_capot: Array = []         ## petites pièces dessinées seulement capot ouvert
 var _pieces_baie := {}              ## pièces démontables séparées de la baie (separer_baie)
 var bouchon_vidange: Node3D
@@ -280,15 +281,32 @@ func separer_chassis(ids: Array) -> Dictionary:
 			d[etat] = _instance(pivot, md.construire(), etat, 14.0)
 		(d.neuve as Node3D).visible = false
 		_pieces_chassis["%s:%d" % [pc.id, int(pc.i)]] = d
-	# le reste du châssis, sans les pièces séparées
+	_refaire_dessous()
+	return _pieces_chassis
+
+
+## Enlève du châssis fixe les triangles d'une couleur (0xrrggbb) compris dans une boîte (repère de la carrosserie) : le
+## silencieux, un amortisseur arrière… Ils reviennent avec `reunir_chassis`.
+func retirer_du_chassis(couleurs: Array, boite: AABB) -> void:
+	if _dessous == null or not (modele.get("chassis", {}) as Dictionary).has("base"):
+		return
+	var teintes := couleurs.map(func(k: int) -> Color: return ChassisVoiture.coul(k))
+	_retires_chassis.append({"teintes": teintes, "boite": AABB(boite.position - _dessous.position - _decalage, boite.size)})
+	_refaire_dessous()
+
+
+## Le maillage du châssis, sans les pièces séparées ni les morceaux déposés.
+func _refaire_dessous() -> void:
+	var ch: Dictionary = modele.chassis
 	var reste: GeoVoiture = (ch.base as GeoVoiture).copie()
+	for r in _retires_chassis:
+		reste.retirer(r.teintes, r.boite)
 	for pc: Dictionary in ch.pieces:
 		if not _pieces_chassis.has("%s:%d" % [pc.id, int(pc.i)]):
 			reste.ajouter((pc.geo_neuve as GeoVoiture).copie().tf(Vector3(pc.piv)))
 	var m := MaillageDiffere.new()
-	m.ajouter(reste, matiere, "dessous")
+	m.ajouter(reste, func() -> Material: return MateriauxVoiture.couleurs_sommets(), "dessous")
 	_dessous.mesh = m.construire()
-	return _pieces_chassis
 
 
 func reunir_chassis() -> void:
@@ -296,9 +314,10 @@ func reunir_chassis() -> void:
 		for k: String in ["pivot", "usee", "neuve"]:
 			if is_instance_valid(d[k]):
 				(d[k] as Node).queue_free()
-	if not _pieces_chassis.is_empty() and is_instance_valid(_dessous):
+	if not (_pieces_chassis.is_empty() and _retires_chassis.is_empty()) and is_instance_valid(_dessous):
 		_dessous.mesh = modele.dessous
 	_pieces_chassis.clear()
+	_retires_chassis.clear()
 
 
 ## Construit l'habitacle détaillé (une fois) et masque l'intérieur léger.
