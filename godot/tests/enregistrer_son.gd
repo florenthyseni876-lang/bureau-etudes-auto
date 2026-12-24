@@ -1,8 +1,8 @@
 extends SceneTree
 ## Enregistre les sons synthétisés dans godot/captures/, sans carte son, pour les écouter :
 ##   son_moteur.wav        compacte essence : ralenti, coup d'accélérateur, pied au plancher sur les rapports, klaxon ;
-##   son_diesel.wav        même scénario, Golf VII 1.6 TDI du catalogue (claquement, filtre fermé) ;
-##   son_electrique.wav    Zoé (sifflement de l'onduleur qui suit la vitesse) ;
+##   son_diesel.wav        même scénario, Noroît VII 1.6 diesel du catalogue (claquement, filtre fermé) ;
+##   son_electrique.wav    Éva (sifflement de l'onduleur qui suit la vitesse) ;
 ##   son_pannes.wav        compacte en mode dégradé : huile (ratés), surchauffe (vapeur), crevaison (pneu qui bat).
 ##   godot --headless --path godot --script res://tests/enregistrer_son.gd
 

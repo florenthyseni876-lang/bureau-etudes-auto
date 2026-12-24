@@ -197,7 +197,7 @@ func _test_scenarios() -> Array:
 	return [ecarts.is_empty() and bilan.size() == 6, "%s ; écarts : %s" % [" · ".join(bilan), "aucun" if ecarts.is_empty() else "; ".join(ecarts)]]
 
 
-## Frottement au freinage d'une Peugeot 208 : le joueur sort la voiture du garage, accélère puis freine franchement ;
+## Frottement au freinage d'une Montbel 28 : le joueur sort la voiture du garage, accélère puis freine franchement ;
 ## l'indice « Au freinage » est relevé, l'essai se termine quand il descend (kilomètres, diagnostic +5).
 func _test_essai() -> Array:
 	var a := jeu.atelier

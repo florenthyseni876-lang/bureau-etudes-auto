@@ -168,4 +168,6 @@ function ecrire(nom, source, donnees) {
     lieux: litteral('59-meca-stock.js', 'NOM'),
     frais_livraison: litteral('59-meca-stock.js', 'FRAIS'),
   });
+  // Les vrais noms du jeu web ne sont jamais livrés : la table des noms inspirés est appliquée aussitôt (MARQUES.md).
+  require('child_process').execFileSync('python3', [path.join(__dirname, 'noms_inspires.py')], { stdio: 'inherit' });
 })().catch((e) => { console.error(e); process.exit(1); });

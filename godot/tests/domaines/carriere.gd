@@ -520,7 +520,7 @@ func _test_mon_garage() -> Array:
 	var propose: bool = c.get("statut") == "propose" and int(c.obj) == 28 and _egal(float(c.prime), 700.0)
 	pa.accepter(z)
 	for k in 28:
-		pa.rendue({"id": "x%d" % k, "zone": z, "client": "M. Test", "voiture": "Clio", "plaque": "AA-1-BB", "km": 90000, "travaux": ["huile"], "note": 4, "facture": 90.0, "staff": true,
+		pa.rendue({"id": "x%d" % k, "zone": z, "client": "M. Test", "voiture": "Thalie", "plaque": "AA-1-BB", "km": 90000, "travaux": ["huile"], "note": 4, "facture": 90.0, "staff": true,
 			"suivi": {"type": "travaux", "nom": "Vidange", "ot0": 0.0, "fin": 60.0}}, "e1")
 	var compte2 := float(s.compte)
 	Partie.jour += 7
@@ -966,7 +966,7 @@ func _test_noir_jeu() -> Array:
 	Interface.fermer_tout()
 	var annonce := no.deposer_annonce(1) == "" and no.n.annonce is Dictionary
 	# une demande de plaquettes, acceptée, rendez-vous dans 30 minutes
-	var r := no.demande({"tpl": "plaq_av", "rdvIn": 30, "prix": 120, "mod": ["Peugeot", "208 I 1.2 VTi 82", "citadine", "p208"]})
+	var r := no.demande({"tpl": "plaq_av", "rdvIn": 30, "prix": 120, "mod": ["Montbel", "28 1.2 essence 82", "citadine", "p208"]})
 	var accepte := no.accepter(str(r.id))
 	Partie.minute += 31.0
 	no.minute()
@@ -1012,7 +1012,7 @@ func _recherche_registre(car: Carriere, z: String) -> String:
 	var ge := car.gestion
 	var tout := ge.registre(z)
 	var x: Dictionary = tout[3]
-	x.merge({"client": "Mme Zoé Lacaze", "plaque": "CD-482-EF", "voiture": "Peugeot 208"}, true)   # les voitures de référence se ressemblent toutes
+	x.merge({"client": "Mme Zoé Lacaze", "plaque": "CD-482-EF", "voiture": "Montbel 28"}, true)   # les voitures de référence se ressemblent toutes
 	for cle: String in ["client", "plaque", "voiture"]:
 		var q := str(x[cle]).to_upper()
 		var l := ge.registre(z, {"q": "  " + q})
@@ -1274,7 +1274,7 @@ func _test_arnaque_web() -> Array:
 			if y.kinds[0] == "stock":
 				ar.vol_de_stock({"id": "pneus"}, 210.0)
 			else:
-				ar.apres({}, {"client": "M. Test", "voiture": "Clio"}, {"fraude": {"kinds": y.kinds, "gain": 84.4}})
+				ar.apres({}, {"client": "M. Test", "voiture": "Thalie"}, {"fraude": {"kinds": y.kinds, "gain": 84.4}})
 			var due := int(ar.s.pend[-1].due)
 			ar.jour_suivant(x.force)
 			n += 1
@@ -1529,7 +1529,7 @@ func _test_immo_jeu() -> Array:
 	Interface.fermer_tout()
 	Partie.temps_fige = false
 	return [affiche and achat and garde and reprise and coffre and nuit and travail and client and comptoir and sauve and biens,
-		"panneau « À vendre » : %s ; pavillon acheté : %s ; %s achetée en gardant la Golf IV : %s, Golf reprise au garage : %s ; coffre : %s ; nuit jusqu'à 6 h 45, +20 d'expérience : %s ; Rue Basse à son compte : %s, client à 70 €/h : %s, comptoir : %s ; sauvegarde : %s ; mes biens : %s" % [
+		"panneau « À vendre » : %s ; pavillon acheté : %s ; %s achetée en gardant la Noroît IV : %s, Noroît reprise au garage : %s ; coffre : %s ; nuit jusqu'à 6 h 45, +20 d'expérience : %s ; Rue Basse à son compte : %s, client à 70 €/h : %s, comptoir : %s ; sauvegarde : %s ; mes biens : %s" % [
 		affiche, achat, Concessions.nom_offre(o), garde, reprise, coffre, nuit, travail, client, comptoir, sauve, biens]]
 
 
@@ -1558,7 +1558,7 @@ func _test_logements() -> Array:
 	for p: Dictionary in Immobilier.catalogue():
 		if p.kind == "logement":
 			im.acheter(p.id, "rent" if p.id == "loge2" else "cash")
-	im.garer({"id": "achat:a", "nom": "Clio", "kind": "citadine", "color": 0xb03030, "model": "clio4"})
+	im.garer({"id": "achat:a", "nom": "Thalie", "kind": "citadine", "color": 0xb03030, "model": "clio4"})
 	im.garer({"id": "achat:b", "nom": "208", "kind": "citadine", "color": 0x2f5da8, "model": "p208"})
 	# chaque logement : on marche de la porte au fond, sans traverser les murs ; meubles utiles à portée
 	var pire := 0.0

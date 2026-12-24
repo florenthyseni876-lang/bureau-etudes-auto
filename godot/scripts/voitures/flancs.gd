@@ -1,7 +1,7 @@
 class_name FlancsVoiture
 extends RefCounted
 ## Flancs et dessus (js/44b §12) : joints de portes, poignées, rétroviseurs, bas de caisse, ourlets d'aile, baguettes,
-## « Airbump » (C3), écopes (moteur central), trappe à carburant, joncs chromés, barres de toit, essuie-glaces.
+## bourrelets (Galet), écopes (moteur central), trappe à carburant, joncs chromés, barres de toit, essuie-glaces.
 
 const A := preload("res://scripts/voitures/appliques.gd")
 
@@ -100,7 +100,7 @@ static func retroviseurs(S: FormeCaisse, o: Dictionary) -> void:
 		o.amber.append(GeoVoiture.ellipsoide(0.05, 0.007, 0.014, Vector3(sg * (xc + 0.03), my - 0.05, mz + 0.012), 0.0, 8))
 
 
-## C3 II : « Airbump » sur le bas des portes, panneau souple sombre à bulles carrées.
+## Galet II : bourrelets sur le bas des portes, panneau souple sombre à bulles carrées.
 static func airbumps(S: FormeCaisse, o: Dictionary) -> void:
 	if not S.sh.get("airbump", false):
 		return
@@ -125,7 +125,7 @@ static func airbumps(S: FormeCaisse, o: Dictionary) -> void:
 				o.dark.append(A.applique_flanc(S, sg, bulle, 1, 1, 0.014))
 
 
-## Moteur central (A110, Cayman, Huracán) : écope d'air sombre devant la roue arrière.
+## Moteur central (Lacet, Alligator, Ciclone) : écope d'air sombre devant la roue arrière.
 static func ecopes(S: FormeCaisse, o: Dictionary) -> void:
 	if str(S.car.get("body", "")) != "mid":
 		return

@@ -173,7 +173,7 @@ func _plan_vitrine() -> void:
 	await _attendre(int(OS.get_environment("ATTENTE")) if OS.has_environment("ATTENTE") else 10)
 
 
-## Face avant et flanc de près (Golf VII), pour juger optiques, calandre, jantes.
+## Face avant et flanc de près (Noroît VII), pour juger optiques, calandre, jantes.
 func _plan_face() -> void:
 	_preparer_studio()
 	for c in _studio.get_children():
@@ -192,7 +192,7 @@ func _plan_face() -> void:
 	c.name = "Face"
 
 
-## Arrière de près (Série 3 et Golf VII) : feux, plaque, bouclier, lunette.
+## Arrière de près (Ligne 3 et Noroît VII) : feux, plaque, bouclier, lunette.
 func _plan_arriere() -> void:
 	_preparer_studio()
 	for c in _studio.get_children():
@@ -205,7 +205,7 @@ func _plan_arriere() -> void:
 	_camera.look_at(STUDIO + Vector3(0.2, 0.6, 0.5))
 
 
-## Vue plongeante (toits, capots, vitres) : 3008, Golf, Kangoo.
+## Vue plongeante (toits, capots, vitres) : 38 Cross, Noroît, Wallaby.
 func _plan_dessus() -> void:
 	_preparer_studio()
 	for c in _studio.get_children():
@@ -219,7 +219,7 @@ func _plan_dessus() -> void:
 	_camera.look_at(STUDIO + Vector3(0.3, 0.5, -0.4))
 
 
-## 3/4 avant haut (montants et cadres de vitre par rapport à la ligne de toit) : Clio IV, Golf VII, Série 3, 3008.
+## 3/4 avant haut (montants et cadres de vitre par rapport à la ligne de toit) : Thalie IV, Noroît VII, Ligne 3, 38 Cross.
 func _plan_34_haut() -> void:
 	_preparer_studio()
 	for c in _studio.get_children():

@@ -413,7 +413,7 @@ static func _porte(car: Carriere, id: String) -> void:
 		fiche(car, id)
 
 
-## Garage privé : prendre une voiture garée, ou garer la sienne et reprendre la vieille Golf IV (js/52 carsPanel).
+## Garage privé : prendre une voiture garée, ou garer la sienne et reprendre la vieille Noroît IV (js/52 carsPanel).
 static func voitures(car: Carriere, id: String) -> Panneau:
 	var im := car.immo
 	var vj := car.voiture_joueur()
@@ -422,7 +422,7 @@ static func voitures(car: Carriere, id: String) -> Panneau:
 	var rouvrir := func() -> void:
 		pan.fermer()
 		voitures(car, id)
-	pan.carte(o, "Votre voiture actuelle", str(vj.nom), [], [] if vj.id == "vieille" else [["La garer et reprendre la vieille Golf IV", func() -> void:
+	pan.carte(o, "Votre voiture actuelle", str(vj.nom), [], [] if vj.id == "vieille" else [["La garer et reprendre la vieille Noroît IV", func() -> void:
 		if im.garer_la_mienne():
 			Interface.notifier("%s est rangée dans votre garage." % vj.nom, "bien")
 		rouvrir.call(), im.places_libres() > 0 and car.essai.is_empty()]], ORANGE)

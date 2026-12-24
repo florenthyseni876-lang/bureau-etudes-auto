@@ -371,7 +371,7 @@
    "rel": 0
   },
   "alusil": {
-   "n": "Alusil",
+   "n": "Aluminium-silicium",
    "fr": 0.985,
    "m": 0,
    "kn": 0.1,
@@ -379,7 +379,7 @@
    "rel": 0
   },
   "nikasil": {
-   "n": "Nikasil",
+   "n": "Nickel-silicium",
    "fr": 0.975,
    "m": 0,
    "kn": 0.15,
@@ -566,7 +566,7 @@
  },
  "GEARSETS": {
   "zf8hp": {
-   "n": "ZF 8HP · 8 rapports (BMW, Audi, Jaguar…)",
+   "n": "Convertisseur · 8 rapports",
    "type": "auto",
    "cap": 700,
    "r": [
@@ -581,7 +581,7 @@
    ]
   },
   "zf6hp": {
-   "n": "ZF 6HP · 6 rapports",
+   "n": "Convertisseur · 6 rapports, propulsion",
    "type": "auto",
    "cap": 600,
    "r": [
@@ -594,7 +594,7 @@
    ]
   },
   "aisin6": {
-   "n": "Aisin TF-80SC · 6 rapports (PSA, Volvo, Ford)",
+   "n": "Convertisseur · 6 rapports, traction",
    "type": "auto",
    "cap": 450,
    "r": [
@@ -607,7 +607,7 @@
    ]
   },
   "mb7g": {
-   "n": "Mercedes 7G-Tronic · 7 rapports",
+   "n": "Convertisseur · 7 rapports",
    "type": "auto",
    "cap": 735,
    "r": [
@@ -621,7 +621,7 @@
    ]
   },
   "mb9g": {
-   "n": "Mercedes 9G-Tronic · 9 rapports",
+   "n": "Convertisseur · 9 rapports",
    "type": "auto",
    "cap": 1000,
    "r": [
@@ -637,7 +637,7 @@
    ]
   },
   "gm4l60": {
-   "n": "GM 4L60-E · 4 rapports",
+   "n": "Convertisseur · 4 rapports",
    "type": "auto",
    "cap": 480,
    "r": [
@@ -648,7 +648,7 @@
    ]
   },
   "ford10r": {
-   "n": "Ford-GM 10R80 · 10 rapports",
+   "n": "Convertisseur · 10 rapports",
    "type": "auto",
    "cap": 950,
    "r": [
@@ -665,7 +665,7 @@
    ]
   },
   "dq250": {
-   "n": "Volkswagen DSG DQ250 · 6 rapports (équivalents)",
+   "n": "Double embrayage · 6 rapports",
    "type": "dct",
    "cap": 350,
    "r": [
@@ -678,7 +678,7 @@
    ]
   },
   "pdk7": {
-   "n": "Porsche PDK · 7 rapports",
+   "n": "Double embrayage · 7 rapports, sport",
    "type": "dct",
    "cap": 700,
    "r": [
@@ -692,7 +692,7 @@
    ]
   },
   "getrag7": {
-   "n": "Getrag 7DCL750 · 7 rapports (Ferrari 458)",
+   "n": "Double embrayage · 7 rapports, supercar",
    "type": "dct",
    "cap": 750,
    "r": [
@@ -706,7 +706,7 @@
    ]
   },
   "etg6": {
-   "n": "PSA ETG6 · robotisée 6 rapports",
+   "n": "Robotisée · 6 rapports",
    "type": "amt",
    "cap": 300,
    "r": [
@@ -719,7 +719,7 @@
    ]
   },
   "smart5": {
-   "n": "Getrag robotisée 5 rapports (Smart)",
+   "n": "Robotisée · 5 rapports",
    "type": "amt",
    "cap": 200,
    "r": [
@@ -731,7 +731,7 @@
    ]
   },
   "jatco": {
-   "n": "Jatco CVT8 · variation continue",
+   "n": "Variation continue à courroie",
    "type": "cvt",
    "cap": 250,
    "r": null,
@@ -2174,7 +2174,7 @@
    "Petites cylindrées",
    [
     [
-     "Renault Cléon-Fonte 1.1 · culbuté à carburateur",
+     "1.1 · 4 cylindres culbuté à carburateur",
      {
       "config": "I4",
       "bore": 70,
@@ -2194,7 +2194,7 @@
      }
     ],
     [
-     "Peugeot TU3 1.4 · 8 soupapes",
+     "1.4 · 4 cylindres 8 soupapes",
      {
       "timing": "belt",
       "config": "I4",
@@ -2212,7 +2212,7 @@
      }
     ],
     [
-     "Renault F4R 2.0 16v · Clio RS",
+     "2.0 · 4 cylindres 16 soupapes sport",
      {
       "timing": "belt",
       "config": "I4",
@@ -2224,7 +2224,7 @@
      }
     ],
     [
-     "Honda K20A 2.0 VTEC · Civic Type R",
+     "2.0 · 4 cylindres à calage variable, haut régime",
      {
       "config": "I4",
       "bore": 86,
@@ -2238,7 +2238,7 @@
      }
     ],
     [
-     "Fiat FIRE 1.2 · 8 soupapes",
+     "1.2 · 4 cylindres 8 soupapes",
      {
       "timing": "belt",
       "config": "I4",
@@ -2257,7 +2257,7 @@
      }
     ],
     [
-     "Toyota 4A-GE 1.6 · 16 soupapes AE86",
+     "1.6 · 4 cylindres 16 soupapes",
      {
       "timing": "belt",
       "config": "I4",
@@ -2275,7 +2275,7 @@
      }
     ],
     [
-     "Ford EcoBoost 1.0 · 3 cylindres turbo",
+     "1.0 · 3 cylindres turbo",
      {
       "timing": "belt",
       "config": "I3",
@@ -2295,7 +2295,7 @@
      }
     ],
     [
-     "Honda F20C 2.0 · S2000",
+     "2.0 · 4 cylindres à très haut régime",
      {
       "config": "I4",
       "bore": 87,
@@ -2309,7 +2309,7 @@
      }
     ],
     [
-     "Mazda Skyactiv-G 2.0 · MX-5 ND",
+     "2.0 · 4 cylindres à fort taux de compression",
      {
       "config": "I4",
       "bore": 83.5,
@@ -2323,7 +2323,7 @@
      }
     ],
     [
-     "Volkswagen Type 1 1.6 · 4 à plat refroidi par air",
+     "1.6 · 4 à plat refroidi par air",
      {
       "config": "F4",
       "bore": 85.5,
@@ -2347,7 +2347,7 @@
      }
     ],
     [
-     "Mercedes M266 1.5 · 4 cylindres A150",
+     "1.5 · 4 cylindres de citadine",
      {
       "config": "I4",
       "bore": 83,
@@ -2369,7 +2369,7 @@
    "Turbo essence",
    [
     [
-     "Volkswagen EA888 2.0 TSI · Golf GTI",
+     "2.0 · 4 cylindres turbo de compacte sportive",
      {
       "config": "I4",
       "bore": 82.5,
@@ -2385,7 +2385,7 @@
      }
     ],
     [
-     "Audi 2.5 TFSI · 5 cylindres RS3",
+     "2.5 · 5 cylindres turbo",
      {
       "config": "I5",
       "bore": 82.5,
@@ -2404,7 +2404,7 @@
      }
     ],
     [
-     "Subaru EJ25 2.5 · boxer turbo",
+     "2.5 · 4 à plat turbo",
      {
       "timing": "belt",
       "config": "F4",
@@ -2419,7 +2419,7 @@
      }
     ],
     [
-     "Nissan RB26DETT 2.6 · 6 en ligne biturbo",
+     "2.6 · 6 en ligne biturbo",
      {
       "timing": "belt",
       "config": "I6",
@@ -2437,7 +2437,7 @@
      }
     ],
     [
-     "Toyota 2JZ-GTE 3.0 · 6 en ligne biturbo",
+     "3.0 · 6 en ligne biturbo à bloc fonte",
      {
       "timing": "belt",
       "config": "I6",
@@ -2453,7 +2453,7 @@
      }
     ],
     [
-     "Volkswagen 1.8T 20v · AUQ Golf GTI",
+     "1.8 · 4 cylindres turbo 20 soupapes",
      {
       "timing": "belt",
       "config": "I4",
@@ -2473,7 +2473,7 @@
      }
     ],
     [
-     "Mercedes M139 2.0 · A45 AMG",
+     "2.0 · 4 cylindres turbo très poussé",
      {
       "config": "I4",
       "bore": 83,
@@ -2494,7 +2494,7 @@
      }
     ],
     [
-     "BMW N54 3.0 · 6 en ligne biturbo",
+     "3.0 · 6 en ligne biturbo",
      {
       "config": "I6",
       "bore": 84,
@@ -2512,7 +2512,7 @@
      }
     ],
     [
-     "BMW B58 3.0 · 6 en ligne twin-scroll",
+     "3.0 · 6 en ligne turbo à double entrée",
      {
       "config": "I6",
       "bore": 82,
@@ -2532,7 +2532,7 @@
      }
     ],
     [
-     "Porsche Mezger 3.6 · 6 à plat 911 Turbo",
+     "3.6 · 6 à plat biturbo",
      {
       "config": "F6",
       "bore": 100,
@@ -2550,7 +2550,7 @@
      }
     ],
     [
-     "Toyota 3S-GTE 2.0 · Celica GT-Four",
+     "2.0 · 4 cylindres turbo de rallye",
      {
       "timing": "belt",
       "config": "I4",
@@ -2569,7 +2569,7 @@
      }
     ],
     [
-     "Mitsubishi 4G63 2.0 · Lancer Evo",
+     "2.0 · 4 cylindres turbo à bloc fonte",
      {
       "timing": "belt",
       "config": "I4",
@@ -2589,7 +2589,7 @@
      }
     ],
     [
-     "Peugeot EP6 THP 1.6 · 208 GTi",
+     "1.6 · 4 cylindres turbo",
      {
       "timing": "chain",
       "config": "I4",
@@ -2609,7 +2609,7 @@
      }
     ],
     [
-     "Nissan VR38DETT 3.8 · V6 biturbo GT-R",
+     "3.8 · V6 biturbo",
      {
       "config": "V6",
       "bore": 95.5,
@@ -2633,7 +2633,7 @@
    "Diesel",
    [
     [
-     "Renault 1.5 dCi · K9K",
+     "1.5 · 4 cylindres diesel",
      {
       "timing": "belt",
       "config": "I4",
@@ -2654,7 +2654,7 @@
      }
     ],
     [
-     "Volkswagen 1.9 TDI",
+     "1.9 · 4 cylindres diesel",
      {
       "timing": "belt",
       "config": "I4",
@@ -2675,7 +2675,7 @@
      }
     ],
     [
-     "BMW N57S 3.0d · 6 en ligne triturbo M550d",
+     "3.0 · 6 en ligne diesel triturbo",
      {
       "config": "I6",
       "bore": 84,
@@ -2700,7 +2700,7 @@
      }
     ],
     [
-     "BMW M57 3.0d · 6 en ligne",
+     "3.0 · 6 en ligne diesel",
      {
       "config": "I6",
       "bore": 84,
@@ -2720,7 +2720,7 @@
      }
     ],
     [
-     "PSA DW10 2.0 HDi · 4 cylindres 16v",
+     "2.0 · 4 cylindres diesel 16 soupapes",
      {
       "timing": "belt",
       "config": "I4",
@@ -2741,7 +2741,7 @@
      }
     ],
     [
-     "Mercedes OM642 3.0 CDI · V6",
+     "3.0 · V6 diesel",
      {
       "config": "V6",
       "bore": 83,
@@ -2762,7 +2762,7 @@
      }
     ],
     [
-     "Toyota 1KD-FTV 3.0 · 4 cylindres D-4D",
+     "3.0 · 4 cylindres diesel de tout-terrain",
      {
       "config": "I4",
       "bore": 96,
@@ -2782,7 +2782,7 @@
      }
     ],
     [
-     "Toyota 1HD-FT 4.2 · 6 en ligne Land Cruiser",
+     "4.2 · 6 en ligne diesel de tout-terrain",
      {
       "timing": "gear",
       "config": "I6",
@@ -2804,7 +2804,7 @@
      }
     ],
     [
-     "Mercedes OM654 2.0d · 4 cylindres E220d 194 ch",
+     "2.0 · 4 cylindres diesel 194 ch",
      {
       "config": "I4",
       "bore": 82,
@@ -2826,7 +2826,7 @@
      }
     ],
     [
-     "Mercedes OM602 2.5 · 5 cylindres turbo IDI",
+     "2.5 · 5 cylindres diesel turbo à préchambre",
      {
       "timing": "chain",
       "config": "I5",
@@ -2854,7 +2854,7 @@
    "Grosses cylindrées",
    [
     [
-     "BMW S54 3.2 · 6 en ligne M3",
+     "3.2 · 6 en ligne sport",
      {
       "config": "I6",
       "bore": 87,
@@ -2868,7 +2868,7 @@
      }
     ],
     [
-     "Porsche 3.6 · 6 à plat 911",
+     "3.6 · 6 à plat",
      {
       "config": "F6",
       "bore": 100,
@@ -2880,7 +2880,7 @@
      }
     ],
     [
-     "Chevrolet LS3 6.2 · V8 culbuté",
+     "6.2 · V8 culbuté",
      {
       "config": "V8",
       "bore": 103.25,
@@ -2893,7 +2893,7 @@
      }
     ],
     [
-     "Ford Coyote 5.0 · V8 4 ACT",
+     "5.0 · V8 à 4 arbres à cames",
      {
       "config": "V8",
       "bore": 92.2,
@@ -2904,7 +2904,7 @@
      }
     ],
     [
-     "Ferrari F136 4.5 · V8 de 458 Italia",
+     "4.5 · V8 de supercar",
      {
       "config": "V8",
       "bore": 94,
@@ -2921,7 +2921,7 @@
      }
     ],
     [
-     "Lexus 1LR-GUE 4.8 · V10 de LFA",
+     "4.8 · V10",
      {
       "config": "V10",
       "bore": 88,
@@ -2938,7 +2938,7 @@
      }
     ],
     [
-     "Lamborghini 6.5 · V12 Aventador",
+     "6.5 · V12",
      {
       "config": "V12",
       "bore": 95,
@@ -2954,7 +2954,7 @@
      }
     ],
     [
-     "Alfa Romeo Busso 3.2 · V6 24v GTA",
+     "3.2 · V6 24 soupapes",
      {
       "timing": "belt",
       "config": "V6",
@@ -2969,7 +2969,7 @@
      }
     ],
     [
-     "Audi 4.2 FSI · V8 RS4 B7",
+     "4.2 · V8 à injection directe",
      {
       "config": "V8",
       "bore": 84.5,
@@ -2983,7 +2983,7 @@
      }
     ],
     [
-     "BMW S85 5.0 · V10 M5",
+     "5.0 · V10",
      {
       "config": "V10",
       "bore": 94.6,
@@ -2998,7 +2998,7 @@
      }
     ],
     [
-     "Mercedes M156 6.2 · V8 AMG",
+     "6.2 · V8 à 4 arbres à cames",
      {
       "config": "V8",
       "bore": 102.2,
@@ -3012,7 +3012,7 @@
      }
     ],
     [
-     "Chevrolet LT1 5.7 · V8 Corvette C4",
+     "5.7 · V8 culbuté",
      {
       "config": "V8",
       "bore": 101.6,
@@ -3034,7 +3034,7 @@
    "Compresseur",
    [
     [
-     "Mini Cooper S R53 1.6 · compresseur",
+     "1.6 · 4 cylindres à compresseur",
      {
       "timing": "chain",
       "config": "I4",
@@ -3055,7 +3055,7 @@
      }
     ],
     [
-     "Mercedes M113K 5.4 · V8 compresseur AMG",
+     "5.4 · V8 à compresseur",
      {
       "config": "V8",
       "bore": 97,
@@ -3075,7 +3075,7 @@
      }
     ],
     [
-     "Jaguar AJ133 5.0 · V8 compresseur",
+     "5.0 · V8 à compresseur",
      {
       "config": "V8",
       "bore": 92.5,
@@ -3091,7 +3091,7 @@
      }
     ],
     [
-     "Dodge Hellcat 6.2 · V8 culbuté compresseur",
+     "6.2 · V8 culbuté à compresseur",
      {
       "config": "V8",
       "bore": 103.25,
@@ -3115,7 +3115,7 @@
    "Rotatifs et moteurs en W",
    [
     [
-     "Mazda 13B-MSP Renesis 1.3 · birotor RX-8",
+     "1.3 · birotor atmosphérique",
      {
       "config": "R2",
       "bore": 105,
@@ -3127,7 +3127,7 @@
      }
     ],
     [
-     "Mazda 13B-REW 1.3 · birotor biturbo RX-7",
+     "1.3 · birotor biturbo",
      {
       "config": "R2",
       "bore": 105,
@@ -3146,7 +3146,7 @@
      }
     ],
     [
-     "Mazda 20B-REW 2.0 · trirotor biturbo Cosmo",
+     "2.0 · trirotor biturbo",
      {
       "config": "R3",
       "bore": 105,
@@ -3160,7 +3160,7 @@
      }
     ],
     [
-     "Mazda R26B 2.6 · quadrirotor 787B du Mans",
+     "2.6 · quadrirotor d'endurance",
      {
       "config": "R4",
       "bore": 105,
@@ -3179,7 +3179,7 @@
      }
     ],
     [
-     "Bugatti EB110 3.5 · V12 quadriturbo",
+     "3.5 · V12 quadriturbo",
      {
       "config": "V12",
       "bore": 81,
@@ -3199,7 +3199,7 @@
      }
     ],
     [
-     "Volkswagen W8 4.0 · Passat W8",
+     "4.0 · W8",
      {
       "config": "W8",
       "bore": 84,
@@ -3210,7 +3210,7 @@
      }
     ],
     [
-     "Bentley W12 6.0 · biturbo Continental GT",
+     "6.0 · W12 biturbo",
      {
       "config": "W12",
       "bore": 84,
@@ -3225,7 +3225,7 @@
      }
     ],
     [
-     "Bugatti W16 8.0 · Veyron",
+     "8.0 · W16 quadriturbo",
      {
       "config": "W16",
       "bore": 86,
@@ -3252,7 +3252,7 @@
    "Classiques",
    [
     [
-     "Ferrari Colombo 3.0 · V12 250 GT",
+     "3.0 · V12 classique",
      {
       "timing": "chain",
       "config": "V12",
@@ -3275,7 +3275,7 @@
      }
     ],
     [
-     "Jaguar XK 4.2 · 6 en ligne E-Type",
+     "4.2 · 6 en ligne classique",
      {
       "timing": "chain",
       "config": "I6",
@@ -4141,7 +4141,7 @@
   [
    "m_nikasil",
    "mot",
-   "Cylindres Nikasil",
+   "Cylindres au nickel-silicium",
    1970,
    [
     [
@@ -4155,7 +4155,7 @@
   [
    "m_alusil",
    "mot",
-   "Cylindres Alusil",
+   "Cylindres en aluminium-silicium",
    1971,
    [
     [
@@ -4354,7 +4354,7 @@
     ]
    ],
    1.3,
-   "Le moteur des supercars et de la Formule 1."
+   "Le moteur des supercars et des monoplaces de course."
   ],
   [
    "m_pneu",
@@ -4368,7 +4368,7 @@
     ]
    ],
    2,
-   "Technologie de Formule 1 : plus d'affolement des soupapes."
+   "Technologie de monoplace de course : plus d'affolement des soupapes."
   ],
   [
    "m_cgi",
@@ -5758,7 +5758,7 @@
     ]
    ],
    1.2,
-   "Venu de la Formule 1 : léger et indestructible."
+   "Venu des monoplaces de course : léger et indestructible."
   ],
   [
    "t_synccarbone",
@@ -6304,7 +6304,7 @@
   "m_nikasil": {
    "id": "m_nikasil",
    "dom": "mot",
-   "n": "Cylindres Nikasil",
+   "n": "Cylindres au nickel-silicium",
    "y": 1970,
    "u": [
     [
@@ -6318,7 +6318,7 @@
   "m_alusil": {
    "id": "m_alusil",
    "dom": "mot",
-   "n": "Cylindres Alusil",
+   "n": "Cylindres en aluminium-silicium",
    "y": 1971,
    "u": [
     [
@@ -6517,7 +6517,7 @@
     ]
    ],
    "k": 1.3,
-   "d": "Le moteur des supercars et de la Formule 1."
+   "d": "Le moteur des supercars et des monoplaces de course."
   },
   "m_pneu": {
    "id": "m_pneu",
@@ -6531,7 +6531,7 @@
     ]
    ],
    "k": 2,
-   "d": "Technologie de Formule 1 : plus d'affolement des soupapes."
+   "d": "Technologie de monoplace de course : plus d'affolement des soupapes."
   },
   "m_cgi": {
    "id": "m_cgi",
@@ -7907,7 +7907,7 @@
     ]
    ],
    "k": 1.2,
-   "d": "Venu de la Formule 1 : léger et indestructible."
+   "d": "Venu des monoplaces de course : léger et indestructible."
   },
   "t_synccarbone": {
    "id": "t_synccarbone",
@@ -11619,11 +11619,11 @@
        ],
        [
         "alusil",
-        "Alusil"
+        "Aluminium-silicium"
        ],
        [
         "nikasil",
-        "Nikasil"
+        "Nickel-silicium"
        ],
        [
         "plasma",

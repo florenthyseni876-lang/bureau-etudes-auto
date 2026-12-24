@@ -16,21 +16,21 @@ const COULEURS := [0xc02a2a, 0x2a4a8a, 0xe0e0e0, 0x202428, 0x3a7a4a, 0xd8a020, 0
 const ESSAI_S := 180.0
 const CREDIT_JOURS := 540        ## durée du prêt auto, hors plafond (js/42d)
 ## La vieille voiture de départ (js/42 CARS[0]).
-const VIEILLE := {"id": "vieille", "nom": "Volkswagen Golf IV 1.9 TDI 110 (2001, votre vieille voiture)", "model": "golf4", "kind": "berline", "color": 0x2b3a5c}
+const VIEILLE := {"id": "vieille", "nom": "Wolfen Noroît IV 1.9 diesel 110 (2001, votre vieille voiture)", "model": "golf4", "kind": "berline", "color": 0x2b3a5c}
 const CONC := [
 	{"id": "concess", "nom": "Occasions du Marché", "court": "Occasions du Marché", "marques": null, "neuf": true, "graine": 9000,
 		"occ": {"n": 8, "P": 4, "mode": "libre"}, "vendeur": {"nom": "Patrick Roux", "fem": false}},
-	{"id": "concess_rd", "nom": "Vallon Automobiles · Renault Dacia", "court": "Renault Dacia", "marques": ["Renault", "Dacia"], "neuf": true, "graine": 11003,
+	{"id": "concess_rd", "nom": "Vallon Automobiles · Rivancel Carpata", "court": "Rivancel Carpata", "marques": ["Rivancel", "Carpata"], "neuf": true, "graine": 11003,
 		"occ": {"n": 8, "P": 5, "mode": "recent", "age": [1, 7]}, "vendeur": {"nom": "Sophie Marchand", "fem": true}},
-	{"id": "concess_pc", "nom": "Grand Garage Central · Peugeot Citroën", "court": "Peugeot Citroën", "marques": ["Peugeot", "Citroën"], "neuf": true, "graine": 12007,
+	{"id": "concess_pc", "nom": "Grand Garage Central · Montbel Javelle", "court": "Montbel Javelle", "marques": ["Montbel", "Javelle"], "neuf": true, "graine": 12007,
 		"occ": {"n": 8, "P": 5, "mode": "recent", "age": [1, 7]}, "vendeur": {"nom": "Karim Benali", "fem": false}},
-	{"id": "concess2", "nom": "Auto Plus · Volkswagen Audi", "court": "Volkswagen Audi", "marques": ["Volkswagen", "Audi"], "neuf": true, "graine": 13001,
+	{"id": "concess2", "nom": "Auto Plus · Wolfen Ringel", "court": "Wolfen Ringel", "marques": ["Wolfen", "Ringel"], "neuf": true, "graine": 13001,
 		"occ": {"n": 8, "P": 5, "mode": "recent", "age": [1, 7]}, "vendeur": {"nom": "Julie Lefèvre", "fem": true}},
-	{"id": "concess_bm", "nom": "Prestige des Pins · BMW Mercedes-Benz", "court": "BMW Mercedes", "marques": ["BMW", "Mercedes-Benz"], "neuf": true, "graine": 14009,
+	{"id": "concess_bm", "nom": "Prestige des Pins · Isarwerk Sternau", "court": "Isarwerk Sternau", "marques": ["Isarwerk", "Sternau"], "neuf": true, "graine": 14009,
 		"occ": {"n": 8, "P": 5, "mode": "recent", "age": [1, 6]}, "vendeur": {"nom": "Antoine de Vries", "fem": false}},
 	{"id": "concess_val", "nom": "Occasions de Valcombe", "court": "Occasions Valcombe", "marques": null, "neuf": false, "graine": 15013,
 		"occ": {"n": 9, "P": 7, "mode": "recent", "age": [9, 22], "prixMax": 7000, "km": 1.35}, "vendeur": {"nom": "Marcel Bonnet", "fem": false}},
-	{"id": "concess_sp", "nom": "Sport Autos du Vallon · Alpine Porsche", "court": "Alpine Porsche", "marques": ["Alpine", "Porsche"], "neuf": true, "graine": 16001,
+	{"id": "concess_sp", "nom": "Sport Autos du Vallon · Izoard Zuffen", "court": "Izoard Zuffen", "marques": ["Izoard", "Zuffen"], "neuf": true, "graine": 16001,
 		"occ": {"n": 6, "P": 4, "mode": "recent", "age": [1, 8]}, "vendeur": {"nom": "Léa Castelli", "fem": true}},
 ]
 

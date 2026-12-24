@@ -97,7 +97,7 @@ func _ready() -> void:
 
 
 ## La voiture du joueur (0,4 s de calcul) se bâtit dans un autre fil pendant que la ville se construit : la vieille
-## Golf du départ, et celle de la partie à reprendre.
+## Noroît du départ, et celle de la partie à reprendre.
 func _preparer_ma_voiture() -> void:
 	FabriqueVoitures.preparer(str(Concessions.VIEILLE.model))
 	if reprendre_sauvegarde:

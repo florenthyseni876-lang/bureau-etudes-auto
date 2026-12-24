@@ -21,8 +21,8 @@ const VISAGES := {
 ## Style de face par marque : calandre et signature lumineuse SEULEMENT. Écart volontaire avec js/44b (MARQUES) : aucune
 ## forme d'emblème ni de calandre déposée (losange, double chevron, « V », double haricot…) n'est dessinée — règle
 ## « aucun logo » de la version commerciale. Toutes les marques ont le même support d'emblème neutre (plaque lisse).
-const MARQUES := {"BMW": "verticale", "Mercedes-Benz": "lames", "Audi": "cadre", "Peugeot": "griffe", "Renault": "c",
-	"Dacia": "y", "Volkswagen": "horiz", "Škoda": "horiz", "Opel": "horiz", "Citroën": "double_trait", "Nissan": "cadre", "Ford": "cadre"}
+const MARQUES := {"Isarwerk": "verticale", "Sternau": "lames", "Ringel": "cadre", "Montbel": "griffe", "Rivancel": "c",
+	"Carpata": "y", "Wolfen": "horiz", "Bohéma": "horiz", "Hessler": "horiz", "Javelle": "double_trait", "Kanawa": "cadre", "Dearwood": "cadre"}
 
 ## Formes d'emblème de marque : aucune ne doit être construite (vérifié par tests/domaines/voitures.gd).
 const EMBLEMES_INTERDITS := ["losange", "chevron", "haricot", "etoile", "hexa", "ford", "renault"]
@@ -41,7 +41,7 @@ static func lampe_avant(S: FormeCaisse, o: Dictionary, v: Dictionary, yh: float,
 	var mont := float(L.mont)
 	var etage := float(L.get("etage", 0.0))
 	if etage > 0.0:
-		# optiques sur deux étages (ajout Godot, C3) : feu de jour fin à la hauteur du capot, phare plus bas
+		# optiques sur deux étages (ajout Godot, Galet) : feu de jour fin à la hauteur du capot, phare plus bas
 		var dj := [_q(xi, yh), _q(xo, yh + mont), _q(xo, yh + mont - 0.02), _q(xi, yh - 0.02)]
 		o.dark.append(A.applique(S, true, A.quad(A.elargi(dj, 0.006)), 8, 2, A.FOND))
 		o.head.append(A.applique(S, true, A.quad(dj), 10, 2, A.SAILLIE))
@@ -105,7 +105,7 @@ static func projecteurs(S: FormeCaisse, o: Dictionary, c: Array, L: Dictionary) 
 		o.dark.append(A.applique(S, true, A.quad([_q(x0, y + 0.005), _q(x1, y + 0.005), _q(x1, y - 0.005), _q(x0, y - 0.005)]), 6, 1, A.SAILLIE + 0.004))
 
 
-## Deux optiques rondes sous la même glace (Golf IV).
+## Deux optiques rondes sous la même glace (Noroît IV).
 static func deux_ronds(S: FormeCaisse, o: Dictionary, c: Array, L: Dictionary) -> void:
 	var cy: float = (c[0].y + c[3].y) / 2.0 - 0.003
 	var r := minf(0.045, float(L.h) * 0.4)
@@ -145,7 +145,7 @@ static func calandre(S: FormeCaisse, o: Dictionary, v: Dictionary, yh: float) ->
 	var yb := yt - float(g.h)
 	var w := minf(hw * float(g.w), hw * float(v.lampe.xi) - 0.035)
 	S.reperes.bas_calandre = yb
-	var wb := w * float(g.get("evase", 0.94))   # evase > 1 : calandre trapézoïdale, plus large en bas (308)
+	var wb := w * float(g.get("evase", 0.94))   # evase > 1 : calandre trapézoïdale, plus large en bas (38)
 	o.dark.append(A.applique(S, true, A.quad([_q(-w, yt), _q(w, yt), _q(wb, yb), _q(-wb, yb)]), 12, 3, A.FOND))
 	var barres := int(g.barres)
 	for k in barres:
@@ -158,7 +158,7 @@ static func calandre(S: FormeCaisse, o: Dictionary, v: Dictionary, yh: float) ->
 		o.chrome.append(A.applique(S, true, A.quad([_q(-w - 0.008, yb - 0.002), _q(w + 0.008, yb - 0.002), _q(w + 0.008, yb - 0.01), _q(-w - 0.008, yb - 0.01)]), 12, 1, A.VERRE))
 
 
-## Bas du bouclier : grande entrée d'air à lames, écopes d'angle et antibrouillards (ou le « sourire » de la Twingo II).
+## Bas du bouclier : grande entrée d'air à lames, écopes d'angle et antibrouillards (ou le « sourire » de la Rumba II).
 static func prise_d_air(S: FormeCaisse, o: Dictionary, v: Dictionary) -> void:
 	var p: Dictionary = v.prise
 	var hw := S.hw
@@ -251,7 +251,7 @@ static func griffes(S: FormeCaisse, o: Dictionary, c: Array, sg: float) -> void:
 		o.head.append(A.applique(S, true, A.quad([_q(x, yh), _q(x + sg * 0.013, yh), _q(x + sg * 0.021, yb), _q(x + sg * 0.008, yb)]), 1, 4, A.SAILLIE))
 
 
-## C lumineux le long du bord intérieur de l'optique (et branche qui descend dans le bouclier : Clio V).
+## C lumineux le long du bord intérieur de l'optique (et branche qui descend dans le bouclier : Thalie V).
 static func c_lumineux(S: FormeCaisse, o: Dictionary, c: Array, sg: float) -> void:
 	var a: Vector2 = c[0]
 	var d: Vector2 = c[3]
@@ -268,7 +268,7 @@ static func c_lumineux(S: FormeCaisse, o: Dictionary, c: Array, sg: float) -> vo
 		o.head.append(A.applique(S, true, A.quad([_q(xo - sg * 0.016, e.y - 0.004), _q(xo, e.y - 0.004), _q(xo - sg * 0.01, e.y - c_bas), _q(xo - sg * 0.026, e.y - c_bas)]), 1, 6, A.SAILLIE))
 
 
-## 308 et 3008 : « croc » de feu de jour, une barre verticale sous l'angle de l'optique, dans son logement noir.
+## 38 et 38 Cross : « croc » de feu de jour, une barre verticale sous l'angle de l'optique, dans son logement noir.
 static func crocs(S: FormeCaisse, o: Dictionary, c: Array, sg: float) -> void:
 	var yb: float = lerpf(c[3].y, c[2].y, 0.8)
 	var h := float(S.sh.crocs)
@@ -360,7 +360,7 @@ static func visage(S: FormeCaisse, o: Dictionary) -> Vector3:
 			c_lumineux(S, o, cotes[k], sg)
 	var xo := S.hw * float(lampe.xo)
 	if S.sh.get("joncNoir", false):
-		# Golf : jonc noir brillant qui traverse la calandre fine et les deux optiques
+		# Noroît : jonc noir brillant qui traverse la calandre fine et les deux optiques
 		var y := yh - 0.03
 		var l := xo * 0.97
 		o.dark.append(A.applique(S, true, A.quad([_q(-l, y + 0.011), _q(l, y + 0.011), _q(l, y - 0.011), _q(-l, y - 0.011)]), 30, 1, A.VERRE + 0.012))

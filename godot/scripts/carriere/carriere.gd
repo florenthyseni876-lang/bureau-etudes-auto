@@ -666,7 +666,7 @@ var _a_exposer: Array[Callable] = []   ## voitures à poser, une par image (conc
 var parkings := {}     ## id de concession → Node3D des occasions exposées
 
 
-## La voiture du joueur au format de js/42 getCar (la vieille Golf IV tant qu'on n'en a pas acheté).
+## La voiture du joueur au format de js/42 getCar (la vieille Noroît IV tant qu'on n'en a pas acheté).
 func voiture_joueur() -> Dictionary:
 	return (c.car as Dictionary) if not (c.car as Dictionary).is_empty() else Concessions.VIEILLE
 
@@ -676,7 +676,7 @@ func changer_voiture(v: Dictionary) -> void:
 	appliquer_voiture()
 
 
-## Donne à la voiture du joueur son modèle et sa couleur (au départ : la vieille Golf IV de js/42).
+## Donne à la voiture du joueur son modèle et sa couleur (au départ : la vieille Noroît IV de js/42).
 func appliquer_voiture() -> void:
 	if jeu == null or jeu.voiture == null:
 		return
@@ -684,7 +684,7 @@ func appliquer_voiture() -> void:
 	var v := jeu.voiture
 	v.couleur = Color.hex((int(car.get("color", 0xd8d8d4)) << 8) | 0xff)
 	v.changer_modele(str(car.model))
-	v.nom_affiche = "Votre vieille Golf IV" if car.id == "vieille" else str(car.get("nom", v.nom_affiche))
+	v.nom_affiche = "Votre vieille Noroît IV" if car.id == "vieille" else str(car.get("nom", v.nom_affiche))
 
 
 func _concession_monde(cid: String) -> Node3D:

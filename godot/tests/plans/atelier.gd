@@ -233,8 +233,8 @@ func _plan_carnet() -> void:
 	var a := jeu.atelier
 	Interface.fermer_tout()
 	a.xp = {"entretien": 130.0, "freinage": 60.0, "liaison": 20.0}
-	a.hist = [{"jour": 1, "client": "Mme Garnier", "voiture": "Renault Clio IV 1.5 dCi 90", "facture": 92.72, "pay": 22.0, "note": 5},
-		{"jour": 1, "client": "M. Roux", "voiture": "Peugeot 208 I 1.2 VTi 82", "facture": 95.22, "pay": 25.0, "note": 4}]
+	a.hist = [{"jour": 1, "client": "Mme Garnier", "voiture": "Rivancel Thalie IV 1.5 diesel 90", "facture": 92.72, "pay": 22.0, "note": 5},
+		{"jour": 1, "client": "M. Roux", "voiture": "Montbel 28 1.2 essence 82", "facture": 95.22, "pay": 25.0, "note": 4}]
 	a.stats = {"rendues": 2, "note": 9, "gain": 47.0}
 	a.reputation = 4.8
 	PanneauxAtelier.carnet(a).choisir_onglet(1)

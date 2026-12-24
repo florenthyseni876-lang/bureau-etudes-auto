@@ -13,7 +13,7 @@ func plans() -> Dictionary:
 	}
 
 
-## Une Peugeot 208 dont les freins frottent, sortie du garage pour l'essai : on freine, l'indice s'affiche.
+## Une Montbel 28 dont les freins frottent, sortie du garage pour l'essai : on freine, l'indice s'affiche.
 func _plan_essai() -> void:
 	var a := jeu.atelier
 	Interface.fermer_tout()
@@ -46,7 +46,7 @@ func _plan_essai_termine() -> void:
 	jeu.descendre()
 
 
-## Habitacle d'une Renault Clio dont le voyant de charge s'allume : valise lue, alternateur inspecté.
+## Habitacle d'une Rivancel Thalie dont le voyant de charge s'allume : valise lue, alternateur inspecté.
 func _plan_diagnostic() -> void:
 	var a := jeu.atelier
 	Interface.fermer_tout()

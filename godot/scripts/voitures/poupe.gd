@@ -54,7 +54,7 @@ static func feux_arriere(S: FormeCaisse, o: Dictionary) -> void:
 			o.dark.append(A.applique(S, false, A.quad(A.elargi(c, 0.012)), 3, 4, A.FOND))
 			o.tail.append(A.applique(S, false, A.quad(c), 4, 6, A.BORD))
 		elif q == "c":
-			# feu en C ouvert vers l'intérieur (Clio V) : barre haute, branche extérieure, barre basse
+			# feu en C ouvert vers l'intérieur (Thalie V) : barre haute, branche extérieure, barre basse
 			var xi := sg * hw * 0.52
 			var xo := sg * hw * 0.95
 			var yt := ty + 0.05
@@ -84,7 +84,7 @@ static func feux_arriere(S: FormeCaisse, o: Dictionary) -> void:
 			o.dark.append(A.applique(S, false, A.quad(A.elargi(c, 0.012)), 4, 3, A.FOND))
 			colonnes_de_feu(S, o, sg, 3, hw * 0.5, hw * 0.94, ty + 0.04, 0.11, -0.015, 0.07)
 		else:
-			# barre ou enveloppe ; feuXi : bord intérieur du feu (Golf : bande qui file vers la plaque)
+			# barre ou enveloppe ; feuXi : bord intérieur du feu (Noroît : bande qui file vers la plaque)
 			var xi := hw * float(S.sh.get("feuXi", 0.5))
 			var haut := 0.06 if q == "enveloppe" else 0.04
 			var c := [_q(sg * xi, ty + 0.04), _q(sg * hw * 0.95, ty + haut), _q(sg * hw * 0.95, ty - 0.07), _q(sg * xi, ty - 0.07)]
@@ -127,7 +127,7 @@ static func echappement(S: FormeCaisse, o: Dictionary) -> void:
 
 ## Emplacements des plaques (sur la face, avec leur cadre sombre) : repères plaque_av / plaque_ar = [position, inclinaison].
 static func plaques(S: FormeCaisse, o: Dictionary) -> void:
-	# sous la calandre, qui la cacherait à moitié sur les nez bas (Mustang)
+	# sous la calandre, qui la cacherait à moitié sur les nez bas (Appaloosa)
 	var py_f := maxf(S.gc + 0.2, minf(S.gc + 0.33, float(S.reperes.get("bas_calandre", 9.0)) - 0.085))
 	var py_r := (S.top(S.zr + 0.12) + S.yb(S.zr + 0.12)) / 2.0 + 0.03
 	var pente := func(front: bool, y: float) -> float:

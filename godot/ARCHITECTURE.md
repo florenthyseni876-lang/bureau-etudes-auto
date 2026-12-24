@@ -196,7 +196,7 @@ Concessions (js/42d, `Concessions` statique, panneau `PanneauxConcession.ouvrir(
 `annonce(id, k)` / `stock(id, jour, vendues)` / `parking(...)` (mulberry32, mêmes annonces que le web), `reprise(voiture)`.
 Voiture du joueur (js/42 getCar/setCar) : `car.voiture_joueur()`, `changer_voiture(v)`, `acheter(offre, "cash"|"credit")`,
 `essayer(offre)` / `rendre_essai()`, `maj_parkings()` (occasions exposées sur `Concession.places_occasions`, sans
-physique) ; événement `carriere:voiture_achetee`. Au départ, le joueur conduit la vieille Golf IV du web.
+physique) ; événement `carriere:voiture_achetee`. Au départ, le joueur conduit la vieille Noroît IV (`golf4`).
 Travail au noir (js/43, `scripts/carriere/noir/`, `car.noir`, classe `Noir`, état dans la section carrière) : jauge de la
 voisine (`gauge`, `mult`, `bruit`, `geste` branché sur `Atelier.geste_noir`), `demande(o)` / `accepter` / `refuser`,
 `minute()` (rendez-vous : `Atelier.client_noir` pose la voiture sur un emplacement de la cour), `paie` (`Atelier.paie_noir`,
@@ -492,7 +492,7 @@ base 1280 × 720 est mise à l'échelle : lisible de 1366 × 768 à la 4K (captu
 ```gdscript
 var p := Panneau.creer("Concession", "Occasions du jour")
 var o := p.onglet("Voitures")
-p.carte(o, "Renault Clio IV", "2016 · 128 400 km", [["Prix", Partie.euros(7900)]], [["Acheter", func(): acheter("clio4")]])
+p.carte(o, "Rivancel Thalie IV", "2016 · 128 400 km", [["Prix", Partie.euros(7900)]], [["Acheter", func(): acheter("clio4")]])
 p.bouton_pied("Fermer", p.fermer, true)
 Interface.ouvrir(p)
 ```

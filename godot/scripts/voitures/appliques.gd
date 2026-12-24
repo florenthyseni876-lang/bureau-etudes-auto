@@ -78,7 +78,7 @@ static func trait_sur_face(S: FormeCaisse, liste: Array, front: bool, p: Vector2
 	liste.append(applique(S, front, quad([p + nrm, q + nrm, q - nrm, p - nrm]), maxi(2, roundi(l / 0.03)), 1, niv))
 
 
-## Y couché dans un bloc optique (Dacia) : la tige part du bord intérieur, deux bras vers les coins extérieurs.
+## Y couché dans un bloc optique (Carpata) : la tige part du bord intérieur, deux bras vers les coins extérieurs.
 static func y_lumineux(S: FormeCaisse, liste: Array, front: bool, c: Array, niv: float) -> void:
 	var c0: Vector2 = c[0]
 	var c1: Vector2 = c[1]

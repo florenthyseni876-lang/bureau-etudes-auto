@@ -434,7 +434,7 @@ func win_top(z: float) -> float:
 
 
 ## Bas des vitres latérales à l'abscisse z : la ceinture peut remonter vers l'arrière (retouche Godot « ceinture_montante »,
-## en mètres, atteinte au bout de la vitre ; Clio V, 208, C3).
+## en mètres, atteinte au bout de la vitre ; Thalie V, 28, Galet).
 func ybw_z(z: float) -> float:
 	var m := float(sh.get("ceinture_montante", 0.0))
 	if m == 0.0 or zS - zE < 0.1:

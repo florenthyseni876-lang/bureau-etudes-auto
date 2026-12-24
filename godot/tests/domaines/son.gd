@@ -62,7 +62,7 @@ func _test_analyse() -> Array:
 		["rue", Vector2(-30, 2), "ville"],
 		["Garage du Coin", Vector2(-72, 24), "atelier"],
 		["usines", Vector2(-150, -95), "industrie"],
-		["hall Peugeot Citroën", Vector2(hall.x, hall.z), "concession"],
+		["hall Montbel Javelle", Vector2(hall.x, hall.z), "concession"],
 	]
 	var l: Array[String] = []
 	var ok := true

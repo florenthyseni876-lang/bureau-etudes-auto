@@ -205,7 +205,7 @@ func _test_voitures() -> Array:
 		and t.poser({"k": "paint", "f": "nacre", "c": 0x1f3a8a, "c2": 0x101114}, "tune2").ok
 	var dessine := func() -> bool: return jeu.voiture.carrosserie.find_child("Kit", true, false) != null
 	ok = ok and dessine.call()
-	t.carriere.changer_voiture({"id": "autre", "nom": "Golf", "kind": "berline", "color": 0x6a6f78, "model": "golf7"})
+	t.carriere.changer_voiture({"id": "autre", "nom": "Noroît", "kind": "berline", "color": 0x6a6f78, "model": "golf7"})
 	await _images(3)
 	var neuve: bool = not dessine.call() and jeu.voiture.reglages.is_empty()
 	t.carriere.changer_voiture({"id": "essai_golfgti", "nom": "GTI", "kind": "sport", "color": 0x2244aa, "model": "golfgti"})
