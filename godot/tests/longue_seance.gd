@@ -79,7 +79,7 @@ func _derouler() -> void:
 	jeu.atelier.reputation = 60.0
 	car.embaucher("meca")
 	var debut := Time.get_ticks_msec()
-	for j in _option("jours", 30):
+	for j in range(_option("premier", 1) - 1, _option("jours", 30)):
 		await _une_journee(j)
 		await _au_calme()
 		if (j + 1) % 5 == 0:
@@ -164,6 +164,34 @@ func _au_calme() -> void:
 		l.append((Time.get_ticks_usec() - t) / 1000.0)
 	l.sort()
 	calme = l[60]
+	if calme > 11.0 and "--profil" in OS.get_cmdline_user_args():
+		await _profil()
+
+
+## Ce qui coûte : l'image sans chaque morceau du jeu, l'un après l'autre (--profil).
+func _profil() -> void:
+	var sans := func(nom: String, noeuds: Array) -> void:
+		var avant := noeuds.map(func(n: Node) -> int: return n.process_mode)
+		for n: Node in noeuds:
+			n.process_mode = Node.PROCESS_MODE_DISABLED
+		await _images(5)
+		var l := []
+		for i in 60:
+			var t := Time.get_ticks_usec()
+			await get_tree().process_frame
+			l.append((Time.get_ticks_usec() - t) / 1000.0)
+		l.sort()
+		for i in noeuds.size():
+			if is_instance_valid(noeuds[i]):
+				(noeuds[i] as Node).process_mode = avant[i]
+		print("  profil · sans %-28s %6.2f ms" % [nom, l[30]])
+	print("  profil · jour %d %s, voitures %d, ordres %d" % [Partie.jour, Partie.heure_texte(), jeu.voitures.size(), jeu.atelier.ordres.size()])
+	await sans.call("rien", [])
+	for n: Node in jeu.get_children():
+		if n.process_mode != Node.PROCESS_MODE_DISABLED and not n is Voiture:
+			await sans.call(n.name, [n])
+	await sans.call("les voitures", jeu.voitures.duplicate())
+	await sans.call("rien", [])
 
 
 func _jour_attendu(j: int) -> int:
