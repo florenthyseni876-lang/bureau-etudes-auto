@@ -74,8 +74,8 @@ static func _remplir_voitures(p: Panneau, o: Container) -> void:
 		var e: Dictionary = v.get("eng", {})
 		p.carte(o, "%s %s" % [v.get("mk", ""), v.get("nom_complet", v.get("mo", ""))],
 			"%s · %s · %d–%d" % [CATEGORIES.get(v.get("cat", ""), "—"), str(v.get("kind", "")), int(v.get("y0", 0)), int(v.get("y1", 0))], [
-				["Moteur", "%s (%d ch, %d N·m, %s)" % [e.get("nom", "?"), int(e.get("ch", 0)), int(e.get("nm", 0)), e.get("fuel", "")]],
-				["Boîte", "%s, %d rapports · %s" % [BOITES.get(v.get("gb", ""), str(v.get("gb", ""))), int(v.get("gears", 5)), str(v.get("drive", "")).to_upper()]],
+				["Moteur", "%s (%d ch, %d N·m)" % [e.get("nom", "?"), int(e.get("ch", 0)), int(e.get("nm", 0))]],
+				["Boîte", "%s, %d rapports · %s" % [BOITES.get(v.get("gb", ""), str(v.get("gb", ""))), int(v.get("gears", 5)), str(Concessions.DRIVE.get(v.get("drive", ""), "—")).to_lower()]],
 				["Masse · pneus", "%d kg · %s" % [int(v.get("mass", 0)), v.get("tyreR", v.get("tyre", ""))]],
 				["Huile moteur", "%s l %s" % [String.num(float(v.get("huile_l", 0.0)), 1).replace(".", ","), e.get("visc", "")]],
 			])
