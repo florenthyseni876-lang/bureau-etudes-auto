@@ -10,11 +10,11 @@ var _refs := {}
 
 func tests() -> Array:
 	return [
-		["Plaquettes avant aux gestes, du comptoir au paiement (208)", _test_plaquettes],
+		["Plaquettes avant aux gestes, du comptoir au paiement (p208)", _test_plaquettes],
 		["Freinage avant complet : plaquettes et disques (golf7)", _test_freinage_complet],
 		["Freins arrière à tambour : mâchoires (clio4)", _test_tambours],
 		["Écrou oublié dans le bac magnétique : malus et remarque", _test_bac],
-		["Quatre pneus à la machine, du comptoir au paiement (Mégane III)", _test_pneus],
+		["Quatre pneus à la machine, du comptoir au paiement (megane3)", _test_pneus],
 		["Batterie : cosses, bride, batterie neuve, du comptoir au paiement (C3)", _test_batterie],
 		["Filtres à air et d'habitacle : clips, filtre usé au sol, filtre neuf (208)", _test_filtres],
 		["Bougies d'allumage, étape par étape (208 essence)", _test_bougies.bind("p208")],
@@ -285,7 +285,7 @@ func _test_pneus() -> Array:
 		return [false, "voiture rendue mais rien dans l'historique"]
 	var h: Dictionary = a.hist[0]
 	var ok: bool = absf(float(h.facture) - float(ref.facture)) < 0.01 and int(h.note) == 5
-	return [ok, "Mégane III : 4 roues déposées, 4 pneus neufs à la machine (2,2 s chacun), roues reposées, serrage en étoile ; facture %s (web %s), %d★" % [
+	return [ok, "megane3 : 4 roues déposées, 4 pneus neufs à la machine (2,2 s chacun), roues reposées, serrage en étoile ; facture %s (web %s), %d★" % [
 		Partie.euros(float(h.facture)), Partie.euros(float(ref.get("facture", 0.0))), int(h.note)]]
 
 
