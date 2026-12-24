@@ -107,6 +107,8 @@ func _poser(o: Dictionary, v: Voiture) -> void:
 	var capot := func() -> bool: return int(o.st.capot) == 1
 	for k: String in BAIE:
 		var p := c.ancre(k)
+		if k == "turbo" and not str((c.modele.car.get("eng", {}) as Dictionary).get("asp", "")).contains("turbo"):
+			continue                     # moteur atmosphérique
 		if p != Vector3.INF:
 			point.call(k, p + Vector3(0, 0.03, 0), BAIE[k][0], BAIE[k][1], BAIE[k][2], BAIE[k][3], capot)
 	var leve := func() -> bool: return a.leve(o)

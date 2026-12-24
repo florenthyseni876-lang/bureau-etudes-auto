@@ -230,12 +230,11 @@ static func baie(S: FormeCaisse, ancres: Dictionary) -> Dictionary:
 			if bloc.has_point(q):
 				q.y = bloc.end.y + 0.05
 			ancres[k] = q
-	# baie complète (voitures ordinaires : un seul maillage) ; baie sans les pièces démontables et ces pièces à part
-	# (voiture en réparation : la pièce déposée disparaît vraiment, voir Carrosserie.separer_baie)
-	var complete := g.copie()
-	var pieces := {"batterie": p_bat}
-	complete.ajouter(p_bat)
-	if not p_boite.p.is_empty():
-		complete.ajouter(p_boite)
-		pieces["boite"] = p_boite
-	return {"geo": complete, "sans": g, "pieces": pieces, "bloc": bloc}
+	# baie légère (voiture fermée) ; le détail se construit au besoin, à partir de ces mesures (CompartimentMoteur)
+	g.ajouter(p_bat)
+	g.ajouter(p_boite)
+	var params := {"S": S, "ancres": ancres, "eng": e, "ev": ev, "front": front, "trans": trans, "lo": lo, "hi": hi, "plafond": plafond, "fond": fond,
+		"largeur": largeur, "h_rad": clampf(S.top(hi) - S.gc - 0.3, 0.25, 0.55), "gb": str(car.get("gb", "man")), "cat": str(car.get("cat", "")), "rouge": hash(str(car.id)) % 2 == 0}
+	if not ev:
+		params.merge({"bw": bloc.size.x, "bd": bloc.size.z, "h": bloc.size.y, "yb": bloc.get_center().y, "zm": bloc.get_center().z})
+	return {"geo": g, "params": params, "bloc": bloc}
