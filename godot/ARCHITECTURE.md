@@ -274,7 +274,8 @@ Ancres de la baie utilisées : `coils` (tableau, un par cylindre), `gearbox`, `b
 Les outils se prennent à la servante, posée à côté de la voiture en cours. Un geste branché par `Outillage.garder(jeu, point, modele)` refuse
 en nommant l'outil (`OutilsGeste.demande` → [outil, douille, précision, nom]) tant qu'il n'est pas sur le joueur ; une pression à la servante
 prend tout. `MainsOutil` : gants et outil devant la caméra, sans deuxième passe de rendu. `EtapeSuivante` : anneau vert sur le prochain
-geste, donné par `GestesTravail.suivant()`. Réglages (`Reglages`, section « Atelier » du menu) : `outils_soi_meme`, `gestes_detailles`,
+geste, donné par `GestesTravail.suivant()`. L'avancement du travail (comptoir, pièces, pont, réparation, refermer, cour, rendre) vient de `PremierClient.phase`,
+commun à l'objectif et à l'aide : ils disent la même chose. Test : domaine `aide` (suivre l'aide à l'aveugle donne 5 étoiles). Réglages (`Reglages`, section « Atelier » du menu) : `outils_soi_meme`, `gestes_detailles`,
 `etape_suivante`. Un nouveau test qui fait des gestes sans passer à la servante remplit d'abord `Outillage.de(jeu).pris`.
 
 ### Gestes de tuning (`GestesTuning`, `scripts/atelier/gestes/gestes_tuning.gd`, module `gestes_tuning`)

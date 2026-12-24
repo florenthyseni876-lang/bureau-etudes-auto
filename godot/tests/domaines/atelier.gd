@@ -461,11 +461,11 @@ func _test_vidange() -> Array:
 		return [false, "retirer l'entonnoir : " + "; ".join(j)]
 	if not await _geste(pr, pref + "remplissage", 0.5, j, dirc + Vector3(0.3, 0, 0), 0.9):
 		return [false, "refermer le remplissage : " + "; ".join(j)]
-	# fermer le capot par le panneau du capot
+	# travail fini : E referme le capot
 	if not await _geste(pc, "atelier:%s:capot" % o.id, 0.0, j, dirc, 1.4):
-		return [false, "panneau du capot : " + "; ".join(j)]
-	if _panneau() == null or not _panneau().appuyer("Fermer le capot"):
-		return [false, "pas de bouton « Fermer le capot »"]
+		return [false, "capot : " + "; ".join(j)]
+	if int(o.st.capot) != 0:
+		return [false, "le capot ne se referme pas"]
 	await _images(2)
 	Interface.fermer_tout()
 	# 9. ramener la voiture dans la cour, rendre au comptoir et encaisser
