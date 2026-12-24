@@ -148,6 +148,16 @@ func _avancer_une_autre(o: Dictionary) -> void:
 	attente = true
 
 
+## Aucune pièce de cette voiture n'est là, et une autre peut être finie tout de suite : on lui laisse le pont.
+func _pont_pour_une_autre(o: Dictionary) -> bool:
+	var a := jeu.atelier
+	var reste := Diagnostic.a_remplacer(o).filter(func(id: String) -> bool: return not o.done.has(id))
+	var rupture: Array = PremierClient.pieces(a, o).rupture
+	if reste.is_empty() or not reste.all(func(id: String) -> bool: return rupture.has(id)):
+		return false
+	return a.ordres.any(func(x: Dictionary) -> bool: return x != o and x.get("etat", "") in ["travail", "accueil"] and str(x.zone) == str(o.zone) and _a_moi(x) and (PremierClient.pieces(a, x).rupture as Array).is_empty())
+
+
 func _a_moi(o: Dictionary) -> bool:
 	return not o.has("noir") and not o.has("staff") and not jeu.atelier.a_ami(o)
 
@@ -346,6 +356,10 @@ func _hors_reparation(o: Dictionary) -> bool:
 			cible = _nomme("atelier:%s:etagere" % o.zone)
 			phrase = "prenez les pièces neuves à l'étagère."
 		"monter":
+			if not conduit and _pont_pour_une_autre(o):
+				_livraison(o)
+				if attente:
+					return true
 			var libres := a.ponts_libres(str(o.zone))
 			if g.ponts.is_empty() or (libres.is_empty() and not conduit):
 				return false                       # rien où la monter : les gestes possibles au sol

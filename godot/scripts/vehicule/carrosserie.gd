@@ -273,6 +273,7 @@ func percer(point: Variant) -> void:
 	if point is Vector3:
 		m = MateriauxVoiture.percee()
 		m.set_shader_parameter("but", point)
+		m.set_shader_parameter("rayon", MateriauxVoiture.OUVERTURE)
 	for mi: MeshInstance3D in [_baie, _dessous]:
 		if is_instance_valid(mi):
 			mi.material_override = m
