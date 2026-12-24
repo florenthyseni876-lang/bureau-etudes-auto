@@ -52,6 +52,7 @@ func dans_la_cour(p: Vector3) -> bool:
 ## Pont sur lequel se trouve cette voiture (posée ou levée), ou null.
 func pont_de(v: Voiture) -> PontElevateur:
 	for p in ponts:
-		if p.voiture == v or p.voiture_en_place() == v:
+		# appelé pour chaque voiture à chaque image : les ponts loin d'elle ne cherchent même pas
+		if p.voiture == v or p.global_position.distance_squared_to(v.global_position) < 16.0 and p.voiture_en_place() == v:
 			return p
 	return null

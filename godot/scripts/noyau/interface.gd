@@ -16,6 +16,8 @@ signal panneau_ferme(p: Control)
 const COULEUR_ACCENT := Color(0.98, 0.72, 0.25)
 const COULEUR_FOND := Color(0.06, 0.07, 0.09, 0.94)
 
+const SYMBOLES := "res://ressources/noyau/symboles.ttf"
+
 var theme_jeu: Theme
 var _racine: Control
 var _notifications: VBoxContainer
@@ -32,6 +34,7 @@ func _ready() -> void:
 	layer = 30
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	get_tree().auto_accept_quit = false
+	_symboles()
 	theme_jeu = _creer_theme()
 	_racine = Control.new()
 	_racine.name = "Racine"
@@ -211,6 +214,12 @@ static func _boite(fond: Color, bord: Color, epaisseur: int = 1, rayon: int = 8)
 	sb.content_margin_top = 7
 	sb.content_margin_bottom = 7
 	return sb
+
+
+## La police de Godot n'a pas nos symboles (▶ ○ ✓ ➜ ★ …). Sans police de secours, le moteur les cherche dans celles du
+## système à CHAQUE mise en page : 7 ms par texte au lieu de 0,4, et un dessin différent selon l'ordinateur.
+func _symboles() -> void:
+	ThemeDB.fallback_font.fallbacks = [load(SYMBOLES) as Font]
 
 
 func _creer_theme() -> Theme:

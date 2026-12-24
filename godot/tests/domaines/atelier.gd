@@ -40,6 +40,7 @@ func tests() -> Array:
 		["Touches H (guide) et J (travail automatique), à pied", _test_touches],
 		["Revente des pièces usagées : ferraille, occasion, remise en état = web ; vente au marché", _test_occasion],
 		["Neuf clients viennent et repartent, trois par trois : tous s'en vont, il ne reste ni voiture, ni point, ni nœud actif de plus", _test_rien_ne_s_accumule],
+		["Garage plein : atelier, points à viser et fiche coûtent peu à chaque image", _test_cout_garage_plein, MESURE],
 	]
 
 
@@ -1116,3 +1117,36 @@ func _test_rien_ne_s_accumule() -> Array:
 	await _images(30)
 	var apres: Dictionary = releve.call()
 	return [avant == apres and pire < 5400, "%s → %s ; départ le plus long %.0f s" % [avant, apres, pire / 60.0]]
+
+
+## Quatre voitures au garage, l'une sur le pont, capot ouvert : ce que coûtent l'atelier et la recherche du point visé à chaque image. Le garage
+## d'un patron avec son équipe montait à 5 ms (capots réglés sans raison, tous les points et tous les ponts de la ville interrogés).
+func _test_cout_garage_plein() -> Array:
+	var a := jeu.atelier
+	(jeu.get_meta("carriere") as Carriere).embaucher("meca")
+	var ga: GarageAtelier = a.garages["garage1"]
+	for i in 4:
+		var o := a.faire_venir_client(true, {"travaux": ["batterie", "plaq_av"], "nom": "Essai", "rend": false})
+		a.accepter(o)
+		var v := a.voiture_de(o)
+		if i < ga.ponts.size():
+			v.placer(Vector3(ga.ponts[i].global_position.x, 0, ga.ponts[i].global_position.z), ga.ponts[i].global_rotation.y)
+		o.st.capot = 1
+	jeu.descendre()
+	jeu.pieton.placer(ga.ponts[0].global_position + Vector3(0, 0, -3.0), 0.0)
+	await _images(150)
+	var chrono := func(f: Callable) -> float:
+		var pires := []
+		for k in 5:
+			var t := Time.get_ticks_usec()
+			for i in 60:
+				f.call()
+			pires.append((Time.get_ticks_usec() - t) / 60000.0)
+		return pires.min()
+	var atelier_: float = chrono.call(func() -> void: a._process(1.0 / 60.0))
+	var viser: float = chrono.call(func() -> void: jeu.interactions.mettre_a_jour(jeu.pieton.tete.global_position, jeu.pieton.direction_regard(), 0.016, true))
+	var n := [0]
+	var fiche: float = chrono.call(func() -> void:
+		n[0] += 1
+		jeu.hud.regler_fiche(PanneauxAtelier.fiche(a) + "\n%d" % n[0]))
+	return [atelier_ < 1.0 and viser < 0.8 and fiche < 5.0, "%d ordres, %d points : atelier %.2f ms, visée %.2f ms par image ; fiche qui change %.1f ms" % [a.ordres.size(), jeu.interactions.liste.size(), atelier_, viser, fiche]]
