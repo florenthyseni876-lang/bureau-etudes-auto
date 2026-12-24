@@ -43,7 +43,7 @@ func _travaux(mdl: String, m: Dictionary) -> Dictionary:
 	return l
 
 
-func _a_pied(o: TriangleMesh, m: Dictionary, zone: String, p: Vector3) -> bool:
+func _a_pied(o: Array, m: Dictionary, zone: String, p: Vector3) -> bool:
 	var S: FormeCaisse = m.S
 	for y: float in ([1.65, 1.35, 1.0] if zone == "moteur" else [1.65 - PontElevateur.HAUT, 1.35 - PontElevateur.HAUT, 1.0 - PontElevateur.HAUT]):
 		for i in range(-6, 7):
@@ -59,6 +59,7 @@ func _a_pied(o: TriangleMesh, m: Dictionary, zone: String, p: Vector3) -> bool:
 func _test_points(moitie: int) -> Array:
 	var caches: Array[String] = []
 	var jamais := {}
+	var gestes := GestesPieces.new()
 	var tournes := 0
 	var coupes := 0
 	var n := 0
@@ -72,10 +73,21 @@ func _test_points(moitie: int) -> Array:
 			var absentes := {}
 			for q: String in x[2]:
 				absentes[q] = true
-			var o := Visibilite.obstacles(m, CompartimentMoteur.assembler(d, absentes), ChassisVoiture.assembler(ch, x[3], []))
+			var voiture: Array = [Visibilite.obstacles(m, CompartimentMoteur.assembler(d, absentes), ChassisVoiture.assembler(ch, x[3], []))]
+			# et la pièce que dessinent les gestes : elle peut cacher ses propres vis
+			var piece: Array = []
+			var genre := str(GestesPieces.SPECS.get(id, {}).get("kind", ""))
+			if genre != "" and genre != "chassis":
+				var dessin := gestes._maillage(genre, false)
+				dessin.position = x[1][0]
+				var tm := Visibilite.de_la_piece(dessin)
+				if tm:
+					piece = [tm]
+				dessin.free()
 			var sol := 0.2 if x[0] == "moteur" else 0.2 - PontElevateur.HAUT
 			for p: Vector3 in x[1]:
 				n += 1
+				var o: Array = voiture + (piece if p != x[1][0] else [])      # une pièce ne se cache pas elle-même
 				var pres: Array = (x[1] as Array).filter(func(q: Vector3) -> bool: return q.distance_to(p) < 0.45)
 				var c := Vector3.ZERO
 				for q: Vector3 in pres:
@@ -96,6 +108,7 @@ func _test_points(moitie: int) -> Array:
 				if not _a_pied(o, m, x[0], p):
 					jamais[id] = jamais.get(id, []) + ([mdl] if not (jamais.get(id, []) as Array).has(mdl) else [])
 		await _images(1)
+	gestes.free()
 	return [caches.is_empty() and n > 200, "%d points : %d sous l'angle habituel, %d sous un autre angle, %d en coupe ; cachés : %s ; jamais visibles à pied : %s" % [n, n - tournes - coupes, tournes, coupes, "aucun" if caches.is_empty() else "%d : %s" % [caches.size(), " | ".join(caches)],
 		", ".join(jamais.keys().map(func(k: String) -> String: return "%s (%s)" % [k, " ".join(jamais[k])]))]]
 

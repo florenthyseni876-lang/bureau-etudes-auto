@@ -314,14 +314,30 @@ func _repere() -> Transform3D:
 	return (voiture.carrosserie.suspendu.get_node("Modele") as Node3D).global_transform
 
 
+## Ce qui peut cacher ce point : la voiture, et la pièce que montrent les gestes. Vide tant que le compartiment se calcule.
+func _obstacles(it: Interactif) -> Array:
+	var o := voiture.carrosserie.obstacles()
+	if o == null:
+		return []
+	var l := [o]
+	var p: Node = it.noeud if str(it.noeud.name).begins_with("Fixation") else null      # une pièce ne se cache pas elle-même, seulement ses vis
+	while p and p != voiture.carrosserie and not str(p.name).begins_with("Piece_"):
+		p = p.get_parent()
+	if p and p != voiture.carrosserie:
+		var piece := Visibilite.de_la_piece(p as Node3D, _repere().affine_inverse() * (p.get_parent() as Node3D).global_transform)
+		if piece:
+			l.append(piece)
+	return l
+
+
 ## Moteur et dessous : si une autre pièce cache le point qu'on vient voir, on prend l'angle le plus proche d'où il se voit.
 func _degager(pts: Array[Vector3]) -> void:
 	_a_degager = false
 	_coupe = 0.0
 	if not zone in ["moteur", "dessous"] or _but == null:
 		return
-	var o := voiture.carrosserie.obstacles()
-	if o == null:                        # le compartiment se calcule encore : on y reviendra
+	var o := _obstacles(_but)
+	if o.is_empty():                        # le compartiment se calcule encore : on y reviendra
 		_a_degager = true
 		return
 	var rep := _repere()
@@ -342,8 +358,8 @@ func _degager(pts: Array[Vector3]) -> void:
 
 ## Cette pièce se voit-elle de l'endroit où va la caméra ?
 func se_voit(it: Interactif) -> bool:
-	var o := voiture.carrosserie.obstacles()
-	if o == null or not zone in ["moteur", "dessous"]:
+	var o := _obstacles(it)
+	if o.is_empty() or not zone in ["moteur", "dessous"]:
 		return true
 	var inv := _repere().affine_inverse()
 	var oeil := inv * _pose().origin
