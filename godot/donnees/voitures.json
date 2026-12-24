@@ -1983,7 +1983,7 @@
    "id": "rs3",
    "cat": "sport",
    "mk": "Ringel",
-   "mo": "N3 Rapid",
+   "mo": "N3 Foudre",
    "gen": "IV",
    "y0": 2021,
    "y1": 2025,
@@ -2042,8 +2042,8 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 6.2,
-   "nom_complet": "N3 Rapid IV",
-   "libelle": "Ringel N3 Rapid IV 2.5 turbo 400"
+   "nom_complet": "N3 Foudre IV",
+   "libelle": "Ringel N3 Foudre IV 2.5 turbo 400"
   },
   {
    "id": "m3g80",

@@ -34,5 +34,6 @@ les textes livrés. Il échoue si l'un revient. Un nom qui n'est pas dans la lis
 - **Les formes** : les carrosseries reprennent les proportions de vrais modèles (`donnees/carrosseries.json`), et `scripts/voitures/visage.gd`
   donne à chaque marque une calandre et des feux dans le style de son modèle d'origine. Changer les noms n'y change rien.
 - **Les couleurs des concessions** (`scripts/monde/monde.gd`) rappellent celles des enseignes d'origine.
-- **Les noms inspirés eux-mêmes**, volontairement évocateurs.
+- **Les noms inspirés eux-mêmes**, volontairement évocateurs et gardés tels quels : Zuffen, Isarwerk, Dearwood et Lingotta rappellent
+  des lieux liés aux constructeurs d'origine ; les Montbel (26, 28, 31, 38, 58) et les Ringel (N3 à N8) gardent une numérotation proche.
 - **Les identifiants internes**, lisibles pour qui ouvre les fichiers du jeu.
