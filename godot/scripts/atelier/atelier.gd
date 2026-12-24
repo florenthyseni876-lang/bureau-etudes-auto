@@ -1715,9 +1715,17 @@ func auto_manque(o: Dictionary) -> Array:
 	return competences_de(o).filter(func(k: String) -> bool: return niveau(k) < NIVEAU_AUTO)
 
 
-## Le mécanicien fait tout le travail de cette voiture (pièces prises au stock, commandées s'il en manque) ;
-## si `rendre_aussi`, il la rend. Renvoie "" ou la raison de l'arrêt. Expérience divisée par deux.
-func travail_auto(o: Dictionary, rendre_aussi: bool = false) -> String:
+## Pièces que le travail automatique doit encore changer : celles de l'ordre, et la cause de la panne.
+func _auto_reste(o: Dictionary) -> Array:
+	var ids: Array = (o.ordre as Array).duplicate()
+	if o.get("symp") is Dictionary and not ids.has(o.symp.c):
+		ids.append(o.symp.c)
+	return ids.filter(func(id: String) -> bool: return not o.done.has(id) and not o.parts[id].has("na"))
+
+
+## Travail automatique, avant les gestes : la voiture est acceptée, les pièces sont prises (stock du garage, sinon commandées et la
+## voiture attend sa livraison), la panne est diagnostiquée. Renvoie "" ou ce qui l'empêche. Voir aussi TravailContinu.
+func auto_preparer(o: Dictionary) -> String:
 	if mandataire.is_valid():
 		return "À deux, l'hôte s'en occupe."
 	if a_ami(o):
@@ -1728,17 +1736,17 @@ func travail_auto(o: Dictionary, rendre_aussi: bool = false) -> String:
 			", ".join(manque_.map(func(k: String) -> String: return ReglesAtelier.nom_competence(k).to_lower()))]
 	if o.get("etat", "") == "accueil":
 		accepter(o)
-	var ids: Array = (o.ordre as Array).duplicate()
-	if o.get("symp") is Dictionary and not ids.has(o.symp.c):
-		ids.append(o.symp.c)
-	ids = ids.filter(func(id: String) -> bool: return not o.done.has(id) and not o.parts[id].has("na"))
+	o.erase("attendLivraison")
 	var fournies := pieces_fournies(o)
-	# pièces : stock du garage, sinon commande et la voiture attend sa livraison
-	for id: String in ids:
+	for id: String in _auto_reste(o):
 		if fournies.has(id):
 			continue
 		if inventaire.trouver_a_monter(o, id, ordres) >= 0:
 			continue
+		if inventaire.plein():               # de la place : les pièces usagées qui ne sont pas à rendre vont à la ferraille (js/55)
+			vendre_ferraille()
+			if inventaire.plein():
+				return "Inventaire plein : rangez des objets pour que le mécanicien prenne les pièces."
 		if (not sur_route(o) or garage_a_soi.call(str(o.zone))) and prendre_etagere(str(o.zone), id) == "":
 			continue
 		if sur_route(o):
@@ -1757,6 +1765,17 @@ func travail_auto(o: Dictionary, rendre_aussi: bool = false) -> String:
 		o.autoDiag = 1
 		avancer_minutes(20)
 		o.insp[o.symp.c] = 1
+		_brancher_gestes(o)
+	return ""
+
+
+## Le mécanicien fait tout le travail de cette voiture (ou ce qu'il en reste) d'un coup ; si `rendre_aussi`, il la rend.
+## Renvoie "" ou la raison de l'arrêt. Expérience divisée par deux.
+func travail_auto(o: Dictionary, rendre_aussi: bool = false) -> String:
+	var r0 := auto_preparer(o)
+	if r0 != "":
+		return r0
+	var ids := _auto_reste(o)
 	for g: GestesTravail in familles_de(o):
 		g.faire_tout()
 	for id: String in ids:

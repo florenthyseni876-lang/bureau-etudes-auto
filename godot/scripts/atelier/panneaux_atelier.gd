@@ -475,7 +475,6 @@ static func _revente(a: Atelier, p: Panneau, rouvrir: Callable) -> void:
 
 static func ordinateur(a: Atelier, zone: String, panier: Dictionary = {}, mode: String = "next") -> Panneau:
 	var payeur := a.payeur(zone)
-	var rouvrir := func() -> void: ordinateur(a, zone, panier, mode)
 	var s := a.stock
 	var n := 0
 	var sous_total := 0.0
@@ -496,6 +495,7 @@ static func ordinateur(a: Atelier, zone: String, panier: Dictionary = {}, mode: 
 	p.carte(o_panier, "Panier : %d pièce(s)" % n, "", lignes, [
 		["Demain à 9 h", func() -> void: _rafraichir(p, func() -> void: ordinateur(a, zone, panier, "next"))],
 		["Express", func() -> void: _rafraichir(p, func() -> void: ordinateur(a, zone, panier, "express")), StockAtelier.express_possible(a.t_abs(), payeur)],
+		["Vider le panier", func() -> void: _rafraichir(p, func() -> void: ordinateur(a, zone, {}, mode)), n > 0],
 		["Commander" + ("" if payeur == "emp" else " · " + _e(total)), func() -> void:
 			var r := a.commander(zone, panier, mode)
 			if r.ok:
@@ -507,7 +507,8 @@ static func ordinateur(a: Atelier, zone: String, panier: Dictionary = {}, mode: 
 	for c: Dictionary in s.commandes(zone):
 		p.texte(o_panier, "En cours de livraison : %s — %s." % [", ".join((c.items as Dictionary).keys().map(func(id: String) -> String: return "%d × %s" % [int(c.items[id]), str(Catalogues.piece(id).nom).to_lower()])),
 			StockAtelier.texte_echeance(int(c.due), a.t_abs())])
-	var onglets := [["À réapprovisionner", func(q: Dictionary) -> bool: return s.qte(zone, q.id) + s.en_commande(zone, q.id) <= 0], ["Toutes les pièces", func(_q: Dictionary) -> bool: return true]]
+	var onglets := [["À réapprovisionner", func(q: Dictionary) -> bool: return s.qte(zone, q.id) + s.en_commande(zone, q.id) <= 0], ["Pièces courantes", func(q: Dictionary) -> bool: return StockAtelier.courante(q.id)],
+		["Pièces rares", func(q: Dictionary) -> bool: return not StockAtelier.courante(q.id)], ["Toutes les pièces", func(_q: Dictionary) -> bool: return true]]
 	if a.tuning_ici.is_valid() and a.tuning_ici.call(zone):
 		onglets.append(["Personnalisation", func(_q: Dictionary) -> bool: return true])
 	for onglet: Array in onglets:
@@ -516,19 +517,38 @@ static func ordinateur(a: Atelier, zone: String, panier: Dictionary = {}, mode: 
 			var id: String = q.id
 			p.carte(o, str(q.nom), "%d en stock%s%s" % [s.qte(zone, id), " · %d en commande" % s.en_commande(zone, id) if s.en_commande(zone, id) else "", " · panier : %d" % int(panier[id]) if panier.has(id) else ""],
 				[["Prix en ligne", "fourni" if payeur == "emp" else _e(StockAtelier.prix_web(id))]], [
-				["+1", func() -> void:
-					var pn := panier.duplicate()
-					pn[id] = int(pn.get(id, 0)) + 1
-					_rafraichir(p, func() -> void: ordinateur(a, zone, pn, mode))],
-				["−1", func() -> void:
-					var pn := panier.duplicate()
-					pn[id] = int(pn.get(id, 0)) - 1
-					if int(pn[id]) <= 0:
-						pn.erase(id)
-					_rafraichir(p, func() -> void: ordinateur(a, zone, pn, mode)), panier.has(id)]])
+				["+1", func() -> void: _au_panier(p, a, zone, panier, mode, id, 1)],
+				["+5", func() -> void: _au_panier(p, a, zone, panier, mode, id, 5)],
+				["−1", func() -> void: _au_panier(p, a, zone, panier, mode, id, -1), panier.has(id)]])
+		if o.get_child_count() == 0:
+			p.texte(o, "Rien à afficher ici.")
 	p.bouton_pied("Fermer", p.fermer, true)
 	Interface.ouvrir(p)
 	return p
+
+
+## `d` pièces de plus (ou de moins) au panier : le catalogue reste où il en était, onglet, défilement et bouton choisi.
+static func _au_panier(p: Panneau, a: Atelier, zone: String, panier: Dictionary, mode: String, id: String, d: int) -> void:
+	var pn := panier.duplicate()
+	pn[id] = int(pn.get(id, 0)) + d
+	if int(pn[id]) <= 0:
+		pn.erase(id)
+	var i := p.onglet_courant()
+	var haut := (p._onglets.get_tab_control(i) as ScrollContainer).scroll_vertical
+	var rang := p._onglets.get_tab_control(i).find_children("*", "Button", true, false).find(p.get_viewport().gui_get_focus_owner())
+	p.fermer()
+	var q := ordinateur(a, zone, pn, mode)
+	q.choisir_onglet(i)
+	await q.get_tree().process_frame
+	await q.get_tree().process_frame
+	if not is_instance_valid(q) or not q.is_inside_tree() or q.is_queued_for_deletion():
+		return
+	var s := q._onglets.get_tab_control(i) as ScrollContainer
+	var l := s.find_children("*", "Button", true, false)
+	if rang >= 0 and rang < l.size():
+		var b := l[rang] as Button
+		(b if not b.disabled else l[rang - 1] as Button).grab_focus()
+	s.scroll_vertical = haut
 
 
 # ═══════════ Carnet d'atelier (js/41 carnet) ═══════════
@@ -579,52 +599,45 @@ static func auto(a: Atelier, o: Dictionary) -> Panneau:
 	if not manque.is_empty():
 		p.texte(c, "[color=#f0a050]Pas encore débloqué pour cette voiture : il faut le niveau %d en %s.[/color]" % [Atelier.NIVEAU_AUTO,
 			", ".join(manque.map(func(k: String) -> String: return "%s (vous : %d)" % [ReglesAtelier.nom_competence(k).to_lower(), a.niveau(k)]))])
-	p.bouton_pied("Faire ce travail", func() -> void:
-		var r := a.travail_auto(o, false)
-		Interface.notifier(r if r != "" else "Travail fait : rendez la voiture.", "attention" if r != "" else "bien")
-		p.fermer(), manque.is_empty())
-	p.bouton_pied("Faire et rendre la voiture", func() -> void:
-		var stats0 := int(a.stats.rendues)
-		var r := a.travail_auto(o, true)
-		p.fermer()
-		if r != "":
-			Interface.notifier(r, "attention")
-		elif int(a.stats.rendues) > stats0 and not a.hist.is_empty():
-			Interface.notifier("Voiture rendue (travail automatique) : %s · %s." % [_etoiles(int(a.hist[0].note)), _e(float(a.hist[0].pay))], "bien"), manque.is_empty())
+	p.bouton_pied("Faire ce travail", func() -> void: _lancer_auto(p, a, o, false), manque.is_empty())
+	p.bouton_pied("Faire et rendre la voiture", func() -> void: _lancer_auto(p, a, o, true), manque.is_empty())
+	p.bouton_pied("Toutes les voitures, en continu", func() -> void: _lancer_continu(p, a))
 	p.bouton_pied("Fermer", p.fermer, true)
 	Interface.ouvrir(p)
 	return p
 
 
-## Sans voiture devant soi : toutes les voitures du garage, l'une après l'autre (js/55, mode continu). Les voitures dont
-## un travail n'est pas débloqué, ou dont une pièce manque (commandée), restent au joueur.
+static func _lancer_auto(p: Panneau, a: Atelier, o: Dictionary, rendre: bool) -> void:
+	p.fermer()
+	var r := TravailContinu.de(a.jeu).voiture(o, rendre)
+	Interface.notifier(r if r != "" else "Le mécanicien s'y met. Regardez-le faire, ou %s pour arrêter." % Reglages.nom_touche("travail_auto"), "attention" if r != "" else "bien")
+
+
+static func _lancer_continu(p: Panneau, a: Atelier) -> void:
+	p.fermer()
+	var r := TravailContinu.de(a.jeu).continu()
+	if r != "":
+		Interface.notifier(r, "attention")
+
+
+## Sans voiture devant soi : toutes les voitures du garage, l'une après l'autre, puis les clients qui arrivent (js/55, mode continu).
+## Les voitures dont un travail n'est pas débloqué, ou dont une pièce manque (commandée), restent au joueur.
 static func auto_garage(a: Atelier) -> Panneau:
 	var z := a.zone_travail()
 	var au_travail := a.ordres_de(z).filter(func(o: Dictionary) -> bool: return (o.get("etat", "") == "travail" or o.get("etat", "") == "accueil") and not a.a_ami(o))
 	var p := Panneau.creer("Travail automatique", "%d voiture(s) au garage" % au_travail.size(), 680.0, 520.0)
 	var c := p.corps()
-	p.texte(c, "Le mécanicien s'occupe de toutes les voitures du garage : pièces prises au stock, travail, voiture rendue, pièces usagées revendues à la ferraille. " +
+	p.texte(c, "Le mécanicien va d'une voiture à l'autre : pièces prises au stock (commandées s'il en manque), gestes sous vos yeux, voiture rendue, pièces usagées à la ferraille. " +
+		"Puis il attend le client suivant, jusqu'à ce que vous l'arrêtiez avec %s. " % Reglages.nom_touche("travail_auto") +
 		"Les voitures dont un travail n'est pas encore débloqué (niveau %d de la compétence) vous sont laissées. Expérience divisée par deux." % Atelier.NIVEAU_AUTO)
+	var r := TravailContinu.de(a.jeu).empeche()
+	if r != "":
+		p.texte(c, "[color=#f0a050]%s[/color]" % r)
 	for o: Dictionary in au_travail:
 		var manque := a.auto_manque(o)
 		p.carte(c, "%s · %s" % [a.nom_voiture(o), a.demande(o)], "Débloqué" if manque.is_empty() else "Laissée pour vous : niveau %d en %s" % [Atelier.NIVEAU_AUTO,
 			", ".join(manque.map(func(k: String) -> String: return ReglesAtelier.nom_competence(k).to_lower()))], [], [], VERT if manque.is_empty() else Color(0, 0, 0, 0))
-	p.bouton_pied("Toutes les voitures", func() -> void:
-		var n := 0
-		var gain := Partie.argent
-		var laissees: Array[String] = []
-		for o: Dictionary in au_travail:
-			if not a.auto_manque(o).is_empty():
-				laissees.append(a.nom_voiture(o))
-				continue
-			var r := a.travail_auto(o, true)
-			if r == "":
-				n += 1
-			else:
-				laissees.append("%s (%s)" % [a.nom_voiture(o), r])
-		p.fermer()
-		Interface.notifier("Mode automatique : %d voiture(s) rendue(s), %s gagnés%s." % [n, _e(Partie.argent - gain), " ; laissées : " + ", ".join(laissees) if not laissees.is_empty() else ""], "bien"),
-		not au_travail.is_empty())
+	p.bouton_pied("Mode automatique continu", func() -> void: _lancer_continu(p, a), r == "")
 	p.bouton_pied("Fermer", p.fermer, true)
 	Interface.ouvrir(p)
 	return p

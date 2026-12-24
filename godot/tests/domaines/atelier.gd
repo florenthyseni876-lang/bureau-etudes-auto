@@ -29,9 +29,12 @@ func tests() -> Array:
 		["Plaquettes avant par les panneaux, du comptoir à la facture", _test_plaquettes],
 		["Travail automatique, file d'attente, client impatient", _test_auto],
 		["Travail automatique : anciennes pièces rendues au client, pièces neuves montées", _test_auto_pieces_rendues],
+		["Travail automatique continu : gestes un par un, voitures à la suite, livraison attendue, J arrête", _test_auto_continu],
+		["Travail automatique d'une voiture : gestes montrés, voiture laissée à rendre ; s'éloigner l'arrête", _test_auto_une],
 		["Sauvegarde de l'atelier : ordres, stock, inventaire", _test_sauvegarde],
 		["Diagnostic, valise, magasin, outils, ferraille (scénario web 12)", _test_scenario_12],
 		["Stock par les panneaux : étagère, ordinateur, patron, livraison (scénario web 43)", _test_scenario_43],
+		["Site de commande : courantes et rares, +1, +5, −1, vider le panier, sans perdre sa place", _test_catalogue],
 		["Les garages de la ville : clientèle, taux, stock et paie par zone", _test_garages],
 		["Garage du Coin à sa place web : deux ponts", _test_deux_ponts],
 		["Touches H (guide) et J (travail automatique), à pied", _test_touches],
@@ -842,7 +845,7 @@ func _test_touches() -> Array:
 	Interface.fermer_tout()
 	await _images(2)
 	await _appuyer("travail_auto")
-	var garage := _panneau() != null and _panneau().titre == "Travail automatique" and _panneau().boutons().any(func(b: Button) -> bool: return b.text == "Toutes les voitures")
+	var garage := _panneau() != null and _panneau().titre == "Travail automatique" and _panneau().boutons().any(func(b: Button) -> bool: return b.text == "Mode automatique continu")
 	Interface.fermer_tout()
 	var o := a.faire_venir_client(true, {"tpl": "essuie"})
 	a.accepter(o)
@@ -913,3 +916,162 @@ func _test_auto_pieces_rendues() -> Array:
 		a.inventaire.objets.clear()
 		await _images(3)
 	return [defauts.is_empty() and faits.size() >= 5, "%d travaux (%s) : %s" % [faits.size(), ", ".join(faits), "5★, inventaire vide" if defauts.is_empty() else " | ".join(defauts)]]
+
+
+## Avance jusqu'à ce que `fini` soit vrai (ou `s` secondes de jeu).
+func _jusqua(fini: Callable, s: float) -> bool:
+	for i in int(s * 60.0):
+		if fini.call():
+			return true
+		await _images(1)
+	return bool(fini.call())
+
+
+func _test_auto_continu() -> Array:
+	var a := jeu.atelier
+	var t := TravailContinu.de(jeu)
+	var err: Array[String] = []
+	a.arrivees_automatiques = false
+	a.stats.rendues = 5
+	Partie.minute = 600.0
+	if jeu.mode == "volant":
+		jeu.descendre()
+	a.xp = {}
+	if t.continu() == "" or t.en_cours():
+		err.append("accepté sans compétence au niveau 2")
+	a.xp = {"entretien": 60.0, "freinage": 60.0, "electricite": 60.0}
+	for id: String in ["huile", "filtre_huile", "plaq_av", "filtre_air", "filtre_hab"]:
+		a.stock.ajouter("garage1", id, 2)
+	while a.stock.qte("garage1", "batterie") > 0:
+		a.stock.prendre("garage1", "batterie")
+	Reglages.etape_suivante = 2           # l'aide coupée : le mécanicien s'en passe
+	# trois voitures : une vidange, une batterie en rupture, un travail pas débloqué
+	var vid := a.faire_venir_client(true, {"tpl": "vidange", "mdl": "golf7"})
+	var bat := a.faire_venir_client(true, {"tpl": "batterie", "mdl": "golf7"})
+	var emb := a.faire_venir_client(true, {"tpl": "embr", "mdl": "golf7"})
+	var argent := Partie.argent
+	var xp0 := float(a.xp.entretien)
+	await _appuyer("travail_auto")
+	if _panneau() == null or not _panneau().appuyer("Mode automatique continu"):
+		err.append("panneau du mode continu introuvable")
+	await _images(3)
+	var vus := {}
+	var fait := await _jusqua(func() -> bool:
+		if t._texte.begins_with("geste") and t.ordre == vid:
+			vus[t._texte.get_slice(" : ", 1)] = true
+		return vid.get("etat", "") == "depart", 240.0)
+	if not fait or vus.size() < 10:
+		err.append("vidange : rendue %s, %d gestes vus, « %s »" % [fait, vus.size(), t.texte_fiche()])
+	if int(a.hist[0].note if not a.hist.is_empty() else 0) != 5 or Partie.argent <= argent or float(a.xp.entretien) <= xp0:
+		err.append("vidange mal payée : %s" % str(a.hist.slice(0, 1)))
+	await _jusqua(func() -> bool: return bat.has("attendLivraison") and t.laissees.has(emb.id) and t.ordre.is_empty(), 30.0)
+	if float(bat.get("attendLivraison", 0.0)) <= a.t_abs() or t.laissees.has(bat.id) or not t.laissees.has(emb.id) or not t.en_cours():
+		err.append("batterie %s, embrayage laissé %s, en cours %s" % [bat.get("attendLivraison"), t.laissees.has(emb.id), t.en_cours()])
+	# un client arrive ensuite : il est servi sans rien demander
+	var filtres := a.faire_venir_client(true, {"tpl": "filtres", "mdl": "golf7"})
+	if not await _jusqua(func() -> bool: return filtres.get("etat", "") == "depart", 240.0):
+		err.append("client suivant non servi : « %s »" % t.texte_fiche())
+	# la batterie livrée, la voiture qui l'attendait est faite
+	a.stock.ajouter("garage1", "batterie", 1)
+	bat.attendLivraison = a.t_abs() - 1.0
+	if not await _jusqua(func() -> bool: return bat.get("etat", "") == "depart", 240.0):
+		err.append("voiture en attente de livraison jamais faite : « %s »" % t.texte_fiche())
+	var n := t.rendues
+	await _images(30)
+	await _appuyer("travail_auto")
+	if t.en_cours() or n != 3 or _panneau() != null or emb.get("etat", "") == "depart":
+		err.append("arrêt par J : en cours %s, %d rendues" % [t.en_cours(), n])
+	var e := jeu.get_node("EtapeSuivante") as EtapeSuivante
+	if e.imposee or e.active():
+		err.append("aide restée allumée")
+	Reglages.etape_suivante = 0
+	return [err.is_empty(), "vidange en %d gestes différents, batterie commandée puis faite à la livraison, embrayage laissé, client suivant servi, %d rendues ; erreurs : %s" % [vus.size(), n, "aucune" if err.is_empty() else " | ".join(err)]]
+
+
+func _test_auto_une() -> Array:
+	var a := jeu.atelier
+	var t := TravailContinu.de(jeu)
+	var err: Array[String] = []
+	a.arrivees_automatiques = false
+	a.stats.rendues = 5
+	Partie.minute = 600.0
+	if jeu.mode == "volant":
+		jeu.descendre()
+	a.xp = {"entretien": 60.0, "freinage": 60.0, "diagnostic": 60.0, "electricite": 60.0, "moteur": 60.0}
+	var vus: Array[String] = []
+	for tpl: String in ["plaq_av", "bougies", "batterie"]:
+		var o := a.faire_venir_client(true, {"tpl": tpl, "mdl": "golf7"})
+		for id: String in o.ordre:
+			a.stock.ajouter("garage1", id, 1)
+		var r := t.voiture(o, false)
+		var ok := await _jusqua(func() -> bool: return not t.en_cours(), 240.0)
+		var fait: bool = (o.ordre as Array).all(func(id: String) -> bool: return o.done.has(id))
+		if r != "" or not ok or not fait or o.etat != "travail" or t.gestes < 5 or a.manque(o).contains("Reste"):
+			err.append("%s : %s, fini %s, %d gestes, %s" % [tpl, r, fait, t.gestes, a.manque(o)])
+		vus.append("%s %d gestes" % [tpl, t.gestes])
+		a._faire_partir(o)
+		a._vider()
+		await _images(5)
+	# une panne : diagnostiquée (20 min), réparée, rendue
+	var p := a.faire_venir_client(true, {"symp": str(Catalogues.symptomes()[0].id), "mdl": "golf7"})
+	for k: String in ReglesAtelier.competences():
+		a.xp[k] = 5000.0
+	a.stock.ajouter("garage1", str(p.symp.c), 1)
+	for id: String in p.ordre:
+		a.stock.ajouter("garage1", id, 1)
+	var rp := t.voiture(p, true)
+	await _jusqua(func() -> bool: return not t.en_cours(), 300.0)
+	if rp != "" or p.etat != "depart" or not p.get("autoDiag", false):
+		err.append("panne : %s, état %s" % [rp, p.etat])
+	a._vider()
+	await _images(5)
+	var o2 := a.faire_venir_client(true, {"tpl": "plaq_av", "mdl": "golf7"})
+	a.stock.ajouter("garage1", "plaq_av", 1)
+	t.voiture(o2, true)
+	await _images(40)
+	jeu.pieton.placer(Vector3(-20.0, 0, Ville.VOIE), 0.0)
+	await _images(40)
+	if t.en_cours() or o2.etat != "travail":
+		err.append("éloigné : le travail continue")
+	return [err.is_empty(), "%s ; panne « %s » ; erreurs : %s" % [", ".join(vus), p.symp.txt, "aucune" if err.is_empty() else " | ".join(err)]]
+
+
+func _test_catalogue() -> Array:
+	var a := jeu.atelier
+	var err: Array[String] = []
+	PanneauxAtelier.ordinateur(a, "garage1")
+	await _images(2)
+	var nombre := func(onglet: String) -> int: return _panneau().onglet(onglet).find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "+5").size()
+	var c: int = nombre.call("Pièces courantes")
+	var r: int = nombre.call("Pièces rares")
+	var web: int = Catalogues.pieces().filter(func(q: Dictionary) -> bool: return StockAtelier.courante(q.id)).size()
+	if c != web or c + r != Catalogues.pieces().size() or r == 0:
+		err.append("%d courantes, %d rares" % [c, r])
+	# plus loin dans la liste : le bouton choisi, l'onglet et le défilement restent
+	var id := str(Catalogues.pieces().filter(func(q: Dictionary) -> bool: return not StockAtelier.courante(q.id))[6].id)
+	for x: Array in [["+5", 5], ["+1", 6], ["−1", 5]]:
+		var p := _panneau()
+		p.montrer_onglet("Pièces rares")
+		await _images(4)
+		var l := p.onglet("Pièces rares").find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == x[0])
+		(l[6] as Button).grab_focus()
+		await _images(2)
+		var haut := (p.onglet("Pièces rares").get_parent() as ScrollContainer).scroll_vertical
+		(l[6] as Button).pressed.emit()
+		await _images(4)
+		var q := _panneau()
+		var f := q.get_viewport().gui_get_focus_owner() as Button
+		var ligne := "%d × %s" % [x[1], Catalogues.piece(id).nom]
+		if q == p or q._onglets.get_tab_title(q.onglet_courant()) != "Pièces rares" or (q.onglet("Pièces rares").get_parent() as ScrollContainer).scroll_vertical != haut or f == null or f.text != x[0]:
+			err.append("%s : place perdue (défilement %d, choisi %s)" % [x[0], haut, f.text if f else "rien"])
+		if not q.onglet("Panier").find_children("*", "Label", true, false).any(func(t: Label) -> bool: return t.text == ligne):
+			err.append("%s : « %s » absent du panier" % [x[0], ligne])
+	_panneau().montrer_onglet("Panier")
+	if not _panneau().appuyer("Vider le panier"):
+		err.append("« Vider le panier » introuvable")
+	await _images(2)
+	var vide := _panneau().onglet("Panier").find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text in ["Vider le panier", "Commander"])
+	if vide.size() != 2 or vide.any(func(b: Button) -> bool: return not b.disabled):
+		err.append("panier non vidé")
+	Interface.fermer_tout()
+	return [err.is_empty(), "%d courantes, %d rares ; erreurs : %s" % [c, r, "aucune" if err.is_empty() else " | ".join(err)]]
