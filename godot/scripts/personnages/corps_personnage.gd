@@ -28,6 +28,7 @@ const COIFFURES_F := ["carre", "long", "chignon", "court_f"]
 
 static var _rang := {}                 ## nom d'os → numéro
 static var _maillages := {}            ## variante → ArrayMesh
+static var _calculs := {}              ## variante → ToilePersonnage calculée, pas encore en maillage
 static var _peau: Skin
 static var _verrou := Mutex.new()
 
@@ -67,12 +68,14 @@ static func maillage(q: Dictionary, fin: bool) -> ArrayMesh:
 	var m: ArrayMesh = _maillages.get(cle)
 	_verrou.unlock()
 	if m == null:
-		var s := CorpsPersonnage.new()
-		s._q = q
-		s._fin = fin
-		m = s._batir()
+		calculer(q, fin)
 		_verrou.lock()
-		m = _maillages.get_or_add(cle, m)       # deux fils ont pu le bâtir en même temps
+		var toile: ToilePersonnage = _calculs.get(cle)
+		_calculs.erase(cle)
+		_verrou.unlock()
+		m = toile.maillage()
+		_verrou.lock()
+		m = _maillages.get_or_add(cle, m)
 		if _maillages.size() > GARDES:
 			for k: String in _maillages.keys():     # du plus ancien au plus récent
 				if _maillages.size() <= GARDES:
@@ -87,10 +90,28 @@ static func maillage(q: Dictionary, fin: bool) -> ArrayMesh:
 	return m
 
 
-## Vrai si la variante est déjà bâtie, de près et de loin.
+## Les points d'une variante, sans maillage : la partie longue (40 ms), faite dans un autre fil. Le maillage lui-même (1 ms) se crée sur le
+## fil principal : le moteur de rendu des tests sans écran perd sinon des ressources, une fois sur cent (Godot 4.7.2).
+static func calculer(q: Dictionary, fin: bool) -> void:
+	var cle := _cle(q, fin)
+	_verrou.lock()
+	var deja := _maillages.has(cle) or _calculs.has(cle)
+	_verrou.unlock()
+	if deja:
+		return
+	var s := CorpsPersonnage.new()
+	s._q = q
+	s._fin = fin
+	s._batir()
+	_verrou.lock()
+	_calculs[cle] = s.T
+	_verrou.unlock()
+
+
+## Vrai si la variante est déjà bâtie ou calculée, de près et de loin.
 static func pret(q: Dictionary) -> bool:
 	_verrou.lock()
-	var r := _maillages.has(_cle(q, true)) and _maillages.has(_cle(q, false))
+	var r := [true, false].all(func(fin: bool) -> bool: return _maillages.has(_cle(q, fin)) or _calculs.has(_cle(q, fin)))
 	_verrou.unlock()
 	return r
 
@@ -104,7 +125,7 @@ var _fin: bool
 var T := ToilePersonnage.new()
 
 
-func _batir() -> ArrayMesh:
+func _batir() -> void:
 	_tete()
 	if _q.coiffure != "rase":
 		_cheveux()
@@ -117,7 +138,6 @@ func _batir() -> ArrayMesh:
 	_torse()
 	_bras()
 	_jambes()
-	return T.maillage()
 
 
 static func _g(x: float, y: float, sx: float, sy: float) -> float:
