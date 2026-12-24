@@ -16,6 +16,8 @@ var _posee := -1                   ## version affichée ou en calcul
 var _mesh: ArrayMesh
 var _tache := -1
 var _resultat: Array = []
+var obstacles: TriangleMesh        ## ce qui peut cacher un point de travail (Visibilite), repère du modèle ; null tant qu'il se calcule
+var _obstacles_faits: TriangleMesh
 
 
 func montrer_piece(id: String, oui: bool) -> void:
@@ -46,14 +48,20 @@ func _process(_delta: float) -> void:
 		_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _resultat)
 		_mesh.surface_set_material(0, MateriauxVoiture.baie())
 		_resultat = []
+		obstacles = _obstacles_faits
 	var voulue := ouverte or levee
 	if voulue and _tache < 0 and _posee != _version:
 		_posee = _version
-		_tache = WorkerThreadPool.add_task(_calculer.bind(carrosserie.modele.id, carrosserie.modele.baie_params, _absentes.duplicate()), false, "compartiment moteur")
+		_tache = WorkerThreadPool.add_task(_calculer.bind(carrosserie.modele.id, carrosserie.modele.baie_params, _absentes.duplicate(), carrosserie.modele, carrosserie._pieces_chassis.keys()), false, "compartiment moteur")
 	carrosserie.poser_baie(_mesh if voulue and _mesh else null)
 
 
-func _calculer(id: String, params: Dictionary, absentes: Dictionary) -> void:
+## Quelque chose a changé autour du compartiment (pièce du châssis démontée à part) : les obstacles sont à refaire.
+func rafraichir() -> void:
+	_version += 1
+
+
+func _calculer(id: String, params: Dictionary, absentes: Dictionary, modele: Dictionary, separees: Array) -> void:
 	_verrou.lock()
 	var d: Dictionary = _faits.get(id, {})
 	_verrou.unlock()
@@ -64,7 +72,9 @@ func _calculer(id: String, params: Dictionary, absentes: Dictionary) -> void:
 			_faits.erase(_faits.keys()[0])
 		_faits[id] = d
 		_verrou.unlock()
-	_resultat = CompartimentMoteur.assembler(d, absentes).vers_tableaux()
+	var baie := CompartimentMoteur.assembler(d, absentes)
+	_resultat = baie.vers_tableaux()
+	_obstacles_faits = Visibilite.obstacles(modele, baie, separees)
 
 
 ## La voiture disparaît : le calcul en cours se termine d'abord.

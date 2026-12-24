@@ -261,6 +261,11 @@ func montrer_piece_baie(id: String, oui: bool) -> void:
 		_detail_baie().montrer_piece(id, oui)
 
 
+## Ce qui peut cacher un point de travail (Visibilite), dans le repère du modèle ; null si la voiture est fermée et au sol, ou le calcul en cours.
+func obstacles() -> TriangleMesh:
+	return _baie_detaillee.obstacles if _baie_detaillee else null
+
+
 ## Fin de réparation : toutes les pièces sont là.
 func reunir_baie() -> void:
 	if _baie_detaillee:
@@ -303,6 +308,8 @@ func separer_chassis(ids: Array) -> Dictionary:
 		(d.neuve as Node3D).visible = false
 		_pieces_chassis["%s:%d" % [pc.id, int(pc.i)]] = d
 	_refaire_dessous()
+	if _baie_detaillee:
+		_baie_detaillee.rafraichir()
 	return _pieces_chassis
 
 
