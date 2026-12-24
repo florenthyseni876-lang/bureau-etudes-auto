@@ -6,6 +6,7 @@ func tests() -> Array:
 	return [
 		["Voitures neuves exposées : les modèles du web, posés sans gêner, avec leur prix", _test_exposees],
 		["Vendeur : il salue, accueille, et on lui parle", _test_vendeur],
+		["Halls meublés : affiches des modèles, salon, prix lisibles, passage libre de la porte au bureau et aux voitures", _test_halls],
 		["Viser une voiture neuve ou une occasion ouvre le bon onglet", _test_viser],
 		["Carte : clic sur un lieu, liste des concessions, itinéraire", _test_guidage],
 	]
@@ -164,3 +165,39 @@ func _test_guidage() -> Array:
 	Interface.fermer_tout()
 	await _images(5)
 	return [clic and glisse and n >= 5 and liste and carte.itineraire().size() > 1, "clic %s ; glisser ne choisit rien %s ; %d concessions dans la liste, choix %s ; itinéraire %d points" % [clic, glisse, n, liste, carte.itineraire().size()]]
+
+
+func _test_halls() -> Array:
+	var err: Array[String] = []
+	var v := _vitrines()
+	for i in 6000:
+		if v.tout_pose():
+			break
+		await _images(1)
+	var salles := 0
+	for id: String in ["concess_rd", "concess_pc"]:
+		var cm := _concession(id)
+		salles += 1
+		# un prix devant chaque voiture du hall
+		for i in cm.places_neuves.hall.size():
+			var prix := Partie.euros(Concessions.prix_neuf(str(Vitrines.neuves(id, "hall")[i][0]))).replace(",00", "")
+			var lu := cm.find_children("*", "Label3D", true, false).any(func(l: Label3D) -> bool:
+				return l.text == prix and l.global_position.distance_to(cm.to_global(cm.places_neuves.hall[i].pos)) < 4.0)
+			if not lu:
+				err.append("%s : pas de prix %s" % [id, prix])
+		if cm.get_children().filter(func(n: Node) -> bool: return n is Light3D).size() > 1:
+			err.append("%s : sources de lumière en plus" % id)
+		# de la porte, on marche jusqu'à chaque estrade, au bureau et au salon : rien ne barre le passage à hauteur de genou
+		var p: Vector2 = cm.plan.porte
+		var de := cm.to_global(Vector3(p.x, 0.4, p.y - 1.0))
+		var milieu := cm.to_global(Vector3(p.x, 0.4, p.y + 3.4))
+		var buts: Array[Vector3] = [milieu]
+		for q: Dictionary in cm.places_neuves.hall:
+			buts.append(cm.to_global(Vector3((q.pos as Vector3).x, 0.4, p.y + 4.6)))
+		var espace := jeu.get_world_3d().direct_space_state
+		for i in buts.size():
+			var r := PhysicsRayQueryParameters3D.create(de if i == 0 else milieu, buts[i], Outils3D.COUCHE_MURS)
+			var touche := espace.intersect_ray(r)
+			if not touche.is_empty():
+				err.append("%s : passage %d barré en %s" % [id, i, cm.to_local(touche.position)])
+	return [err.is_empty(), "%d halls ; erreurs : %s" % [salles, ", ".join(err) if err else "aucune"]]

@@ -65,6 +65,7 @@ func _garnir(id: String) -> void:
 		var l := neuves(id, ou)
 		for i in mini(places.size(), l.size()):
 			_a_poser.append([cm, places[i], l[i][0], l[i][1]])
+			_etiquette(cm, places[i], l[i][0], 2.3 if ou == "expo" else 2.55, 1.35 if ou == "expo" else 0.75)
 			if ou == "expo":
 				_viser_neuve(cm, id, places[i], l[i][0], i)
 	var prechauffage := jeu.get_node_or_null("ModuleVoitures/Prechauffage") as PrechauffageVoitures
@@ -97,10 +98,16 @@ func _viser_neuve(cm: Concession, id: String, place: Dictionary, mdl: String, i:
 	var avant := cm.global_transform.basis * Vector3(sin(place.cap), 0, cos(place.cap))
 	_interactif("concession:%s:neuf%d" % [id, i], _point(cm, p + avant * 1.9 + Vector3(0, 0.85, 0)), func() -> String: return texte,
 		func() -> void: PanneauxConcession.ouvrir(carriere, id, 0))
-	# étiquette de prix sur pied, à côté de l'aile avant
+
+
+## Étiquette de prix sur pied, à côté de l'aile avant (au pied de l'estrade dans le hall).
+func _etiquette(cm: Concession, place: Dictionary, mdl: String, devant: float, cote: float) -> void:
+	var p := cm.to_global(place.pos)
+	p.y = cm.global_position.y + 0.04
+	var avant := cm.global_transform.basis * Vector3(sin(place.cap), 0, cos(place.cap))
 	var pied := Node3D.new()
 	cm.add_child(pied)
-	pied.global_position = p + avant * 2.3 + avant.cross(Vector3.UP) * 1.35
+	pied.global_position = p + avant * devant + avant.cross(Vector3.UP) * cote
 	pied.global_rotation.y = atan2(avant.x, avant.z)
 	Outils3D.boite(pied, Vector3(0.05, 0.9, 0.05), Vector3(0, 0.45, -0.04), Outils3D.materiau(Color(0.3, 0.31, 0.33), 0.4, 0.6)).visibility_range_end = 60.0
 	var e := Enseigne.creer(pied, Partie.euros(Concessions.prix_neuf(mdl)).replace(",00", ""), str(Catalogues.voiture(mdl).libelle), Monde.couleur(cm.c.fond), Monde.couleur(cm.c.texte), 0.95, 0.52, false, 45.0)
