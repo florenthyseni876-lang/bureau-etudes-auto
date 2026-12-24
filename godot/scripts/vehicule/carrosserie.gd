@@ -510,6 +510,7 @@ func _mecanique(corps: Node3D) -> void:
 	var jauge := Outils3D.cylindre(corps, 0.022, 0.1, a.dipstick, jaune, 10)
 	jauge.name = "Jauge"
 	_sous_capot = [bouchon_remplissage, jauge]
+	_portee_capot = []
 	for n: Node3D in [bouchon_vidange, filtre_ancien, filtre_neuf, bouchon_remplissage, jauge]:
 		(n as GeometryInstance3D).visibility_range_end = PORTEE_FERMEE if n in _sous_capot else 8.0
 		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
