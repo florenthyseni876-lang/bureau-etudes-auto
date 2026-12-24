@@ -4,6 +4,7 @@ extends RefCounted
 ## les signatures de marque SANS LOGO (forme de la calandre et dessin des feux de jour seulement).
 
 const A := preload("res://scripts/voitures/appliques.gd")
+const O := preload("res://scripts/voitures/optiques.gd")
 
 ## Visages : lampe {xi, xo (fractions de la demi-largeur), h, mont, tour, rond}, calandre {w, h, bas, cadre, barres},
 ## prise {w, h}, drl (feux de jour) : "ligne" | "c" | "trois". js/44b, VISAGES.
@@ -51,69 +52,55 @@ static func lampe_avant(S: FormeCaisse, o: Dictionary, v: Dictionary, yh: float,
 		var r := float(L.rond)
 		var cx := sg * hw * (float(L.xi) + float(L.xo)) / 2.0
 		var cy := yh - h * 0.5
-		o.dark.append(A.applique(S, true, A.disque(cx, cy, r * 1.22), 2, 20, A.FOND))
-		o.chrome.append(A.applique(S, true, A.disque(cx, cy, r * 1.08), 2, 20, A.BORD))
-		o.lens.append(A.applique(S, true, A.disque(cx, cy, r), 3, 20, A.VERRE))
-		o.head.append(A.applique(S, true, A.disque(cx, cy, r * 0.42), 2, 14, A.SAILLIE))
+		o.dark.append(A.applique(S, true, A.disque(cx, cy, r * 1.2), 2, 28, 0.004))
+		o.chrome.append(O.cuvette(S, true, cx, cy, r * 1.13, 0.010, -0.9, 28))
+		O.parabole(S, o, cx, cy, r)
+		o.lens.append(O.cuvette(S, true, cx, cy, r * 1.03, 0.022, -0.7, 28, 0.016))
 		return c
-	o.dark.append(A.applique(S, true, A.quad(A.elargi(c, 0.012)), 5, 5, A.FOND))
-	o.chrome.append(A.applique(S, true, A.quad(c), 6, 3, A.BORD))
-	o.lens.append(A.applique(S, true, A.quad(c), 8, 4, A.VERRE))
-	if int(L.get("ronds", 0)) == 2:
-		deux_ronds(S, o, c, L)
+	var tour := float(L.get("tour", 0.0))
+	o.dark.append(O.peau(S, true, c, 0.007, 0.003, 0.0045, tour))
+	var clair := bool(L.get("clair", false))
+	(o.chrome if clair else o.dark).append(O.peau(S, true, c, 0.0, 0.004, 0.0125, tour))
+	if clair:
+		phare_classique(S, o, c, L)
 	else:
-		projecteurs(S, o, c, L)
-	if float(L.get("tour", 0.0)) > 0.0:
-		phare_sur_aile(S, o, c, L, sg)
+		phare_moderne(S, o, c, L)
+	o.lens.append(O.peau(S, true, c, 0.0, 0.006, O.GLACE, tour))
+	if tour > 0.0 and not clair:
+		# feu de jour : le fil lumineux continue sur l'aile, le long du haut de l'optique
+		var z0 := S.z_bout(true, absf(c[1].x) * 0.92, (c[1].y + c[2].y) / 2.0) - 0.03
+		o.head.append(A.applique_flanc(S, sg, func(s: float, t: float) -> Vector2:
+			return _q(z0 - s * tour * 0.6, lerpf(c[1].y, lerpf(c[1].y, c[2].y, 0.55), pow(s * 0.65 + 0.08, 1.4)) - 0.014 - t * 0.008), 8, 1, 0.018))
 	return c
 
 
-## L'optique déborde sur l'aile : son coin extérieur se prolonge vers l'arrière sur `tour` m, en s'effilant.
-static func phare_sur_aile(S: FormeCaisse, o: Dictionary, c: Array, L: Dictionary, sg: float) -> void:
-	var yT: float = c[1].y
-	var yB: float = c[2].y
-	var z0 := S.z_bout(true, absf(c[1].x) * 0.92, (yT + yB) / 2.0) - 0.002
-	var lg := float(L.tour)
-	var forme := func(m: float, rel: float) -> GeoVoiture:
-		var fn := func(s: float, t: float) -> Vector2:
-			var z := z0 - s * lg
-			var haut := lerpf(yT + m, lerpf(yT, yB, 0.55) + m * 0.5, pow(s, 1.3))
-			var bas := lerpf(yB - m, lerpf(yT, yB, 0.8) - m * 0.5, s * s)
-			return Vector2(z, lerpf(haut, bas, t))
-		return A.applique_flanc(S, sg, fn, 8, 3, rel)
-	o.dark.append(forme.call(0.01, A.FOND))
-	o.chrome.append(forme.call(0.0, A.BORD))
-	o.lens.append(forme.call(0.0, A.VERRE))
-	# fil lumineux (feu de jour) le long du haut de l'optique
-	var fil := func(s: float, t: float) -> Vector2:
-		return Vector2(z0 - s * lg * 0.75, lerpf(yT, lerpf(yT, yB, 0.55), pow(s, 1.3)) - 0.012 - t * 0.011)
-	o.head.append(A.applique_flanc(S, sg, fil, 8, 1, A.SAILLIE))
-
-
-## Projecteur rond (couronne chromée, cœur sombre, point lumineux) et réflecteur à lamelles côté intérieur.
-static func projecteurs(S: FormeCaisse, o: Dictionary, c: Array, L: Dictionary) -> void:
-	var cy: float = (c[0].y + c[3].y) / 2.0 - 0.004
-	var r := minf(0.042, float(L.h) * 0.36)
-	var cx := lerpf(c[0].x, c[1].x, 0.66)
-	o.chrome.append(A.applique(S, true, A.disque(cx, cy, r), 2, 16, A.VERRE + 0.006))
-	o.dark.append(A.applique(S, true, A.disque(cx, cy, r * 0.74), 2, 14, A.SAILLIE + 0.004))
-	o.head.append(A.applique(S, true, A.disque(cx + signf(cx) * r * 0.12, cy, r * 0.3), 2, 10, A.SAILLIE + 0.014))
-	var x0 := lerpf(c[0].x, c[1].x, 0.12)
-	var x1 := lerpf(c[0].x, c[1].x, 0.4)
+## Optique à fond noir : deux projecteurs lenticulaires (un seul si la place manque) et cloisons.
+static func phare_moderne(S: FormeCaisse, o: Dictionary, c: Array, L: Dictionary) -> void:
+	var large := absf(c[1].x - c[0].x)
+	var r := minf(0.04, float(L.h) * 0.37)
+	var ts := [0.3, 0.68] if large > r * 5.2 else [0.58]
+	for t: float in ts:
+		var m: Vector2 = ((c[0] as Vector2).lerp(c[1], t) + (c[3] as Vector2).lerp(c[2], t)) / 2.0
+		O.projecteur(S, o, m.x, m.y - 0.002, r)
+	# cloisons claires entre les projecteurs : le fond ne reste pas vide
+	var t0: float = 0.49 if ts.size() == 2 else 0.24
 	for k in 3:
-		var y := cy + (k - 1) * float(L.h) * 0.22
-		o.dark.append(A.applique(S, true, A.quad([_q(x0, y + 0.005), _q(x1, y + 0.005), _q(x1, y - 0.005), _q(x0, y - 0.005)]), 6, 1, A.SAILLIE + 0.004))
+		var t := t0 + (k - 1) * 0.028
+		var a: Vector2 = (c[0] as Vector2).lerp(c[1], t)
+		var b: Vector2 = (c[3] as Vector2).lerp(c[2], t)
+		o.trim.append(O.lame(S, true, a.lerp(b, 0.25), a.lerp(b, 0.75), 0.004, 0.016, 0.016))
 
 
-## Deux optiques rondes sous la même glace (Golf IV).
-static func deux_ronds(S: FormeCaisse, o: Dictionary, c: Array, L: Dictionary) -> void:
-	var cy: float = (c[0].y + c[3].y) / 2.0 - 0.003
-	var r := minf(0.045, float(L.h) * 0.4)
-	for t: float in [0.3, 0.7]:
-		var cx := lerpf(c[0].x, c[1].x, t)
-		o.chrome.append(A.applique(S, true, A.disque(cx, cy, r), 2, 16, A.VERRE + 0.006))
-		o.dark.append(A.applique(S, true, A.disque(cx, cy, r * 0.72), 2, 14, A.SAILLIE + 0.004))
-		o.head.append(A.applique(S, true, A.disque(cx, cy, r * 0.32), 2, 10, A.SAILLIE + 0.014))
+## Optique à fond clair des années 1990 et 2000 : grande parabole de croisement, plus petite de route, clignotant orange.
+static func phare_classique(S: FormeCaisse, o: Dictionary, c: Array, L: Dictionary) -> void:
+	var r := minf(0.062, float(L.h) * 0.43)
+	var deux := int(L.get("ronds", 0)) == 2
+	for q: Array in ([[0.3, 0.92], [0.7, 1.0]] if deux else [[0.24, 0.72], [0.62, 1.0]]):
+		var m: Vector2 = ((c[0] as Vector2).lerp(c[1], q[0]) + (c[3] as Vector2).lerp(c[2], q[0])) / 2.0
+		O.parabole(S, o, m.x, m.y, r * float(q[1]))
+	if not deux:
+		var m: Vector2 = ((c[0] as Vector2).lerp(c[1], 0.92) + (c[3] as Vector2).lerp(c[2], 0.92)) / 2.0
+		o.amber.append(O.cuvette(S, true, m.x, m.y, r * 0.5, 0.017, 1.2, 16))
 
 
 static func feux_de_jour(S: FormeCaisse, o: Dictionary, v: Dictionary, c: Array, sg: float) -> void:
@@ -121,19 +108,21 @@ static func feux_de_jour(S: FormeCaisse, o: Dictionary, v: Dictionary, c: Array,
 	var b: Vector2 = c[1]
 	var d: Vector2 = c[3]
 	var e: Vector2 = c[2]
+	if bool((v.lampe as Dictionary).get("clair", false)) or float((v.lampe as Dictionary).get("rond", 0.0)) > 0.0:
+		return   # avant les feux de jour à diodes ; les ronds ont le leur
+	var i0 := 0.06
 	if v.drl == "ligne":
-		o.head.append(A.applique(S, true, A.quad([_q(d.x, d.y - 0.012), _q(e.x, e.y - 0.012), _q(e.x, e.y - 0.026), _q(d.x, d.y - 0.026)]), 8, 2, A.VERRE))
+		var p := d.lerp(e, i0)
+		o.head.append(A.applique(S, true, A.quad([_q(p.x, p.y + 0.015), _q(e.x, e.y + 0.015), _q(e.x, e.y + 0.007), _q(p.x, p.y + 0.007)]), 8, 1, A.INTERNE - 0.004))
 	elif v.drl == "c":
-		o.head.append(A.applique(S, true, A.quad([_q(a.x, a.y + 0.004), _q(b.x, b.y + 0.004), _q(b.x, b.y - 0.012), _q(a.x, a.y - 0.012)]), 8, 2, A.SAILLIE))
+		var p := a.lerp(b, i0)
+		o.head.append(A.applique(S, true, A.quad([_q(p.x, p.y - 0.007), _q(b.x, b.y - 0.007), _q(b.x, b.y - 0.015), _q(p.x, p.y - 0.015)]), 8, 1, A.INTERNE - 0.004))
 	else:
 		for k in 3:
 			var x0 := lerpf(a.x, b.x, 0.15 + k * 0.28)
 			var x1 := lerpf(a.x, b.x, 0.15 + k * 0.28 + 0.2)
-			var y := a.y - 0.02 - k * 0.002
-			o.head.append(A.applique(S, true, A.quad([_q(x0, y), _q(x1, y), _q(x1, y - 0.03), _q(x0, y - 0.03)]), 3, 2, A.SAILLIE))
-	var hw := S.hw
-	var ia := [_q(sg * hw * 0.88, e.y + 0.05), _q(sg * hw * 0.97, e.y + 0.055), _q(sg * hw * 0.97, e.y + 0.012), _q(sg * hw * 0.88, e.y + 0.012)]
-	o.amber.append(A.applique(S, true, A.quad(ia), 4, 2, A.BORD))
+			var y := lerpf(a.y, b.y, 0.25 + k * 0.28) - 0.009
+			o.head.append(A.applique(S, true, A.quad([_q(x0, y), _q(x1, y), _q(x1, y - 0.01), _q(x0, y - 0.01)]), 3, 1, A.INTERNE))
 
 
 static func calandre(S: FormeCaisse, o: Dictionary, v: Dictionary, yh: float) -> void:
@@ -146,16 +135,9 @@ static func calandre(S: FormeCaisse, o: Dictionary, v: Dictionary, yh: float) ->
 	var w := minf(hw * float(g.w), hw * float(v.lampe.xi) - 0.035)
 	S.reperes.bas_calandre = yb
 	var wb := w * float(g.get("evase", 0.94))   # evase > 1 : calandre trapézoïdale, plus large en bas (308)
-	o.dark.append(A.applique(S, true, A.quad([_q(-w, yt), _q(w, yt), _q(wb, yb), _q(-wb, yb)]), 12, 3, A.FOND))
-	var barres := int(g.barres)
-	for k in barres:
-		var y := yt - (k + 0.5) * float(g.h) / barres
-		o.trim.append(A.applique(S, true, A.quad([_q(-w * 0.96, y + 0.004), _q(w * 0.96, y + 0.004), _q(w * 0.96, y - 0.004), _q(-w * 0.96, y - 0.004)]), 12, 1, A.BORD))
-	if g.cadre:
-		o.chrome.append(A.applique(S, true, A.quad([_q(-w - 0.01, yt + 0.012), _q(w + 0.01, yt + 0.012), _q(w + 0.01, yt + 0.002), _q(-w - 0.01, yt + 0.002)]), 12, 1, A.VERRE))
-		o.chrome.append(A.applique(S, true, A.quad([_q(-w * 0.95 - 0.01, yb - 0.002), _q(w * 0.95 + 0.01, yb - 0.002), _q(w * 0.95 + 0.01, yb - 0.012), _q(-w * 0.95 - 0.01, yb - 0.012)]), 12, 1, A.VERRE))
-	else:
-		o.chrome.append(A.applique(S, true, A.quad([_q(-w - 0.008, yb - 0.002), _q(w + 0.008, yb - 0.002), _q(w + 0.008, yb - 0.01), _q(-w - 0.008, yb - 0.01)]), 12, 1, A.VERRE))
+	var c := [_q(-w, yt), _q(w, yt), _q(wb, yb), _q(-wb, yb)]
+	O.ouverture(S, o, true, c, 0.016 if int(g.barres) != 1 else 0.024, str(S.car.get("cat", "")) == "sport", minf(0.03, float(g.h) * 0.4))
+	(o.chrome if g.cadre else o.trim).append(O.cerclage(S, true, c, 0.009 if g.cadre else 0.007, minf(0.03, float(g.h) * 0.4)))
 
 
 ## Bas du bouclier : grande entrée d'air à lames, écopes d'angle et antibrouillards (ou le « sourire » de la Twingo II).
@@ -178,19 +160,19 @@ static func prise_d_air(S: FormeCaisse, o: Dictionary, v: Dictionary) -> void:
 		o.trim.append(A.applique(S, true, arc.call(0.0, 0.012), 24, 1, A.BORD))
 		o.trim.append(A.applique(S, true, A.quad([_q(-hw * 0.9, y0 - 0.03), _q(hw * 0.9, y0 - 0.03), _q(hw * 0.9, y0 - 0.065), _q(-hw * 0.9, y0 - 0.065)]), 16, 1, A.BORD))
 		return
-	o.dark.append(A.applique(S, true, A.quad([_q(-w, y1), _q(w, y1), _q(w * 0.92, y0), _q(-w * 0.92, y0)]), 14, 3, A.FOND))
+	O.ouverture(S, o, true, [_q(-w, y1), _q(w, y1), _q(w * 0.92, y0), _q(-w * 0.92, y0)], 0.026, false, 0.035, 0.0115)
 	for sg: float in [-1.0, 1.0]:
 		var xi := sg * (w + 0.05)
 		var xo := sg * hw * 0.95
 		var cy := y0 + float(p.h) * 0.55
-		o.dark.append(A.applique(S, true, A.quad([_q(xi, y1 + 0.03), _q(xo, y1 + 0.06), _q(xo, y0 + 0.01), _q(xi + sg * 0.03, y0)]), 6, 4, A.FOND))
+		o.dark.append(O.peau(S, true, [_q(xi, y1 + 0.03), _q(xo, y1 + 0.06), _q(xo, y0 + 0.01), _q(xi + sg * 0.03, y0)], 0.0, 0.003, 0.007))
 		o.trim.append(A.applique(S, true, A.quad([_q(xi, y1 + 0.038), _q(xo, y1 + 0.068), _q(xo, y1 + 0.052), _q(xi, y1 + 0.022)]), 6, 1, A.BORD))
-		o.head.append(A.applique(S, true, A.disque(lerpf(xi, xo, 0.55), cy, 0.03), 2, 12, A.BORD))
+		# antibrouillard : cuvette et glace bombée (éteint, donc pas la matière des phares)
+		var xb := lerpf(xi, xo, 0.55)
+		o.trim.append(O.cuvette(S, true, xb, cy, 0.042, 0.011, -0.8))
+		o.mirror.append(O.cuvette(S, true, xb, cy, 0.031, 0.02, 1.5))
+		o.lens.append(O.cuvette(S, true, xb, cy, 0.032, 0.022, -0.6, 20, 0.008))
 	o.trim.append(A.applique(S, true, A.quad([_q(-hw * 0.9, y0 - 0.02), _q(hw * 0.9, y0 - 0.02), _q(hw * 0.9, y0 - 0.055), _q(-hw * 0.9, y0 - 0.055)]), 16, 1, A.BORD))
-	for k in range(1, 4):
-		var y := lerpf(y0, y1, k / 4.0)
-		var l := w * lerpf(0.9, 1.0, k / 4.0) * 0.8
-		o.trim.append(A.applique(S, true, A.quad([_q(-l, y + 0.004), _q(l, y + 0.004), _q(l, y - 0.004), _q(-l, y - 0.004)]), 14, 1, A.BORD))
 
 
 ## Bas de pare-chocs en plastique noir sur toute la largeur (deux tons).
@@ -199,20 +181,9 @@ static func jupe(S: FormeCaisse, o: Dictionary, front: bool, y0: float, h: float
 	o.trim.append(A.applique(S, front, A.quad([_q(-hw, y0 + h), _q(hw, y0 + h), _q(hw, y0), _q(-hw, y0)]), 24, 2, A.FOND))
 
 
-## Cadre chromé fin autour d'un quadrilatère.
+## Cadre chromé bombé autour d'un quadrilatère.
 static func cadre_chrome(S: FormeCaisse, o: Dictionary, c: Array, e: float) -> void:
-	var a: Vector2 = c[0]
-	var b: Vector2 = c[1]
-	var d: Vector2 = c[2]
-	var f: Vector2 = c[3]
-	var seg := func(p: Vector2, q: Vector2) -> Array:
-		return [_q(p.x, p.y + e), _q(q.x, q.y + e), _q(q.x, q.y - e), _q(p.x, p.y - e)]
-	var vert := func(p: Vector2, q: Vector2) -> Array:
-		return [_q(p.x - e, p.y), _q(p.x + e, p.y), _q(q.x + e, q.y), _q(q.x - e, q.y)]
-	o.chrome.append(A.applique(S, true, A.quad(seg.call(a, b)), 8, 1, A.VERRE))
-	o.chrome.append(A.applique(S, true, A.quad(seg.call(f, d)), 8, 1, A.VERRE))
-	o.chrome.append(A.applique(S, true, A.quad(vert.call(a, f)), 1, 6, A.VERRE))
-	o.chrome.append(A.applique(S, true, A.quad(vert.call(b, d)), 1, 6, A.VERRE))
+	o.chrome.append(O.cerclage(S, true, c, e * 1.5, 0.02))
 
 
 ## Calandre large à barres verticales et cadre chromé (une seule ouverture : pas de double haricot).
@@ -248,7 +219,7 @@ static func griffes(S: FormeCaisse, o: Dictionary, c: Array, sg: float) -> void:
 		var yh := lerpf(c[0].y, c[1].y, t) - 0.012
 		var yb := lerpf(c[3].y, c[2].y, t) + 0.012
 		var x := lerpf(c[3].x, c[2].x, t)
-		o.head.append(A.applique(S, true, A.quad([_q(x, yh), _q(x + sg * 0.013, yh), _q(x + sg * 0.021, yb), _q(x + sg * 0.008, yb)]), 1, 4, A.SAILLIE))
+		o.head.append(A.applique(S, true, A.quad([_q(x, yh), _q(x + sg * 0.013, yh), _q(x + sg * 0.021, yb), _q(x + sg * 0.008, yb)]), 1, 4, A.INTERNE))
 
 
 ## C lumineux le long du bord intérieur de l'optique (et branche qui descend dans le bouclier : Clio V).
@@ -258,14 +229,14 @@ static func c_lumineux(S: FormeCaisse, o: Dictionary, c: Array, sg: float) -> vo
 	var e: Vector2 = c[2]
 	var w := 0.014
 	var x := a.x
-	o.head.append(A.applique(S, true, A.quad([_q(x, a.y - 0.004), _q(x + sg * w, a.y - 0.004), _q(x + sg * w, d.y + 0.004), _q(x, d.y + 0.004)]), 1, 6, A.SAILLIE))
+	o.head.append(A.applique(S, true, A.quad([_q(x, a.y - 0.004), _q(x + sg * w, a.y - 0.004), _q(x + sg * w, d.y + 0.004), _q(x, d.y + 0.004)]), 1, 6, A.INTERNE))
 	var lx := lerpf(a.x, e.x, 0.45)
-	o.head.append(A.applique(S, true, A.quad([_q(x, a.y - 0.004), _q(lx, a.y - 0.004), _q(lx, a.y - 0.018), _q(x, a.y - 0.018)]), 4, 1, A.SAILLIE))
-	o.head.append(A.applique(S, true, A.quad([_q(x, d.y + 0.018), _q(lx, d.y + 0.018), _q(lx, d.y + 0.004), _q(x, d.y + 0.004)]), 4, 1, A.SAILLIE))
+	o.head.append(A.applique(S, true, A.quad([_q(x, a.y - 0.004), _q(lx, a.y - 0.004), _q(lx, a.y - 0.018), _q(x, a.y - 0.018)]), 4, 1, A.INTERNE))
+	o.head.append(A.applique(S, true, A.quad([_q(x, d.y + 0.018), _q(lx, d.y + 0.018), _q(lx, d.y + 0.004), _q(x, d.y + 0.004)]), 4, 1, A.INTERNE))
 	var c_bas := float(S.sh.get("cBas", 0.0))
 	if c_bas > 0.0:
 		var xo := e.x - sg * 0.03
-		o.head.append(A.applique(S, true, A.quad([_q(xo - sg * 0.016, e.y - 0.004), _q(xo, e.y - 0.004), _q(xo - sg * 0.01, e.y - c_bas), _q(xo - sg * 0.026, e.y - c_bas)]), 1, 6, A.SAILLIE))
+		o.head.append(A.applique(S, true, A.quad([_q(xo - sg * 0.016, e.y - 0.004), _q(xo, e.y - 0.004), _q(xo - sg * 0.01, e.y - c_bas), _q(xo - sg * 0.026, e.y - c_bas)]), 1, 6, A.INTERNE))
 
 
 ## 308 et 3008 : « croc » de feu de jour, une barre verticale sous l'angle de l'optique, dans son logement noir.
@@ -308,7 +279,7 @@ static func face_de_marque(S: FormeCaisse, o: Dictionary, v: Dictionary, yh: flo
 		var xo := absf(cotes[0][0].x)
 		o.chrome.append(A.applique(S, true, A.quad([_q(-xo, yh - 0.034), _q(xo, yh - 0.034), _q(xo, yh - 0.05), _q(-xo, yh - 0.05)]), 30, 1, A.VERRE + 0.01))
 		for c: Array in cotes:
-			A.y_lumineux(S, o.head, true, c, A.SAILLIE)
+			A.y_lumineux(S, o.head, true, c, A.INTERNE)
 		return true
 	if marque == "double_trait":
 		# deux traits chromés horizontaux qui relient les feux de jour (droits : pas de chevrons)

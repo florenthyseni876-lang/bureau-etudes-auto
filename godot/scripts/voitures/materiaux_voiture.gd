@@ -98,34 +98,36 @@ static func chrome() -> StandardMaterial3D:
 		return m)
 
 
-static func verre() -> StandardMaterial3D:
-	return _mat("verre", func() -> StandardMaterial3D:
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.03, 0.045, 0.06, 0.62)
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.metallic = 0.6
-		m.roughness = 0.04
-		return m)
+static func _shader(nom: String, params: Dictionary) -> ShaderMaterial:
+	_declarer_decor()
+	var m := ShaderMaterial.new()
+	m.shader = load("res://scripts/voitures/%s.gdshader" % nom)
+	for k: String in params:
+		m.set_shader_parameter(k, params[k])
+	return m
 
 
-## Verre des optiques (par-dessus les réflecteurs) : plus clair et plus transparent.
-static func verre_optique() -> StandardMaterial3D:
-	return _mat("verre_optique", func() -> StandardMaterial3D:
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.75, 0.8, 0.85, 0.22)
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.metallic = 0.2
-		m.roughness = 0.03
-		return m)
+## Chromes et cuvettes de phares des voitures du jeu : miroir du décor dessiné.
+static func brillant() -> ShaderMaterial:
+	return _mat("brillant", func() -> ShaderMaterial: return _shader("reflet", {"teinte": Color(0.9, 0.91, 0.93), "voile": 0.0, "reflet": 0.92}))
 
 
-static func miroir() -> StandardMaterial3D:
-	return _mat("miroir", func() -> StandardMaterial3D:
-		var m := StandardMaterial3D.new()
-		m.albedo_color = Color(0.3, 0.33, 0.36)
-		m.metallic = 0.8
-		m.roughness = 0.12
-		return m)
+static func verre() -> ShaderMaterial:
+	return _mat("verre", func() -> ShaderMaterial: return vitre(Color(0.022, 0.034, 0.033, 0.4)))
+
+
+## Vitre de la teinte voulue (alpha : opacité de face).
+static func vitre(c: Color) -> ShaderMaterial:
+	return _shader("verre", {"teinte": c, "force": 0.05})
+
+
+## Glace des optiques, bombée par-dessus les cuvettes : incolore, visible par ses reflets.
+static func verre_optique() -> ShaderMaterial:
+	return _mat("verre_optique", func() -> ShaderMaterial: return _shader("verre", {"teinte": Color(0.1, 0.105, 0.11, 0.03), "force": 0.035}))
+
+
+static func miroir() -> ShaderMaterial:
+	return _mat("miroir", func() -> ShaderMaterial: return _shader("reflet", {"teinte": Color(0.5, 0.54, 0.58), "voile": 0.0, "reflet": 0.9}))
 
 
 static func orange() -> StandardMaterial3D:
@@ -176,24 +178,16 @@ static func pneu() -> StandardMaterial3D:
 		return m)
 
 
-## Jante : « steel » (tôle peinte), « graph » (graphite), sinon aluminium.
-static func jante(genre: String) -> StandardMaterial3D:
-	return _mat("jante" + genre, func() -> StandardMaterial3D:
-		var m := StandardMaterial3D.new()
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+## Jante : « steel » (enjoliveur peint), « graph » (graphite), sinon aluminium verni.
+static func jante(genre: String) -> ShaderMaterial:
+	return _mat("jante" + genre, func() -> ShaderMaterial:
 		if genre == "steel":
-			m.albedo_color = Color(0.55, 0.57, 0.6)
-			m.metallic = 0.6
-			m.roughness = 0.4
-		elif genre == "graph":
-			m.albedo_color = Color(0.25, 0.26, 0.28)
-			m.metallic = 0.8
-			m.roughness = 0.3
-		else:
-			m.albedo_color = Color(0.72, 0.74, 0.77)
-			m.metallic = 0.9
-			m.roughness = 0.22
-		return m)
+			return _shader("reflet", {"teinte": Color(0.62, 0.64, 0.67), "voile": 0.85, "reflet": 0.3})
+		return jante_teintee(Color(0.3, 0.31, 0.34) if genre == "graph" else Color(0.74, 0.75, 0.78)))
+
+
+static func jante_teintee(c: Color) -> ShaderMaterial:
+	return _shader("reflet", {"teinte": c, "voile": 0.5, "reflet": 0.5})
 
 
 static func disque(tambour: bool) -> StandardMaterial3D:

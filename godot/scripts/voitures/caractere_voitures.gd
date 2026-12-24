@@ -8,6 +8,7 @@ extends RefCounted
 ## Clés propres à Godot :
 ##   toit_contraste : couleur du toit (« #rrggbb ») — C3, Captur, 2008
 ##   lampe.etage    : optiques sur deux étages, le feu de jour fin en haut, le phare `etage` m plus bas (C3)
+##   lampe.clair    : optique à fond chromé et paraboles, sans feu de jour (avant 2010) ; sinon fond noir et lentilles
 ##   jonc_vitrage   : "bas" (jonc chromé sous les vitres) ou "tour" (tout autour), même sur les populaires
 ##   ceinture_montante : le bas des vitres remonte vers l'arrière (m, au bout de la vitre)
 
@@ -31,6 +32,12 @@ const RETOUCHES := {
 	# Mégane III : optiques en boomerang très remontées
 	"megane3": {"lampe": {"h": 0.09, "mont": 0.06, "tour": 0.3}},
 	"corsa6": {"lampe": {"h": 0.07, "mont": 0.05, "tour": 0.22}},
+	# optiques à fond clair et paraboles : modèles des années 1990 et 2000 (et utilitaires)
+	"p206": {"lampe": {"clair": true, "h": 0.11, "tour": 0.24}},
+	"golf4": {"lampe": {"clair": true}},
+	"kangoo2": {"lampe": {"clair": true}},
+	"partner2": {"lampe": {"clair": true}},
+	"twingo2": {"lampe": {"clair": true}},
 }
 
 ## Silhouettes des petites voitures (ajout Godot) : à taille égale, beaucoup de citadines du web ont le même profil.

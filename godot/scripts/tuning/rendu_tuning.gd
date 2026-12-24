@@ -132,10 +132,8 @@ static func matiere_carbone() -> ShaderMaterial:
 static func _vitres_et_feux(c: Carrosserie, cfg: Dictionary, fx: Dictionary) -> void:
 	var s: Dictionary = c.modele.surfaces
 	if cfg.p.has("tint") and s.has("verre"):
-		var v := MateriauxVoiture.verre().duplicate() as StandardMaterial3D
 		var t: float = fx.tint   # part de lumière qui passe
-		v.albedo_color = Color(0.012, 0.014, 0.018, clampf(1.0 - t * 0.62, 0.7, 0.965))
-		c.caisse.set_surface_override_material(s.verre, v)
+		c.caisse.set_surface_override_material(s.verre, MateriauxVoiture.vitre(Color(0.012, 0.014, 0.018, clampf(1.0 - t * 0.62, 0.7, 0.965))))
 	match str(cfg.p.get("hlights", "")):
 		"hl1":   # xénon
 			c.mat_phares.emission = Color(0.72, 0.84, 1.0)
@@ -170,7 +168,7 @@ static func _roues(c: Carrosserie, cfg: Dictionary, fx: Dictionary) -> void:
 			var nn := int((c.modele.roues.av if avant else c.modele.roues.ar).nn)
 			var style: String = STYLES.get(cfg.wheels.m, "etoile5")
 			var cle := "roue|%s|%s|%s|%s|%d" % [t.w, t.a, pouces, style, nn]
-			var mat := MateriauxVoiture.uni(couleur(cfg.wheels.c), 0.24, 0.75)
+			var mat := MateriauxVoiture.jante_teintee(couleur(cfg.wheels.c))
 			var roue := _maille(c.jantes[i], "Roue")
 			roue.mesh = _memo(cle, func() -> ArrayMesh:
 				var g := RouesVoiture.roue(t, style, nn, 40)
