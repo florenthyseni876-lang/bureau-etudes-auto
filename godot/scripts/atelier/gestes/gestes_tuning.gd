@@ -177,6 +177,8 @@ func _fermer(id: String) -> void:
 	if w.is_empty():
 		return
 	jeu.interactions.retirer_par_nom(PREFIXE + id + ":")
+	for p: Dictionary in w.points:              # leurs effets tiennent l'étape, qui les tient : sans cela, elle ne partirait jamais
+		p.effet = Callable()
 	for n: String in ["groupe", "decor"]:       # la partie vient peut-être d'être rechargée : ils peuvent avoir disparu avec la voiture
 		if is_instance_valid(w[n]):
 			(w[n] as Node).queue_free()

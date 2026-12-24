@@ -156,6 +156,19 @@ func _travail_continu() -> void:
 ## Le temps d'une image à l'allure normale du jeu : pendant la journée, l'horloge va des centaines de fois trop vite, et l'équipe avec.
 func _au_calme() -> void:
 	action = "au calme"
+	# les clients de la journée accélérée repartent tous ensemble : on les laisse sortir de la ville, comme ils le feraient un par un
+	var partent := func() -> Array: return jeu.atelier.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") in ["depart", "arrivee"])
+	var n: int = partent.call().size()
+	var i0 := 0
+	while not partent.call().is_empty() and i0 < 5400:
+		await _images(30)
+		i0 += 30
+		if i0 % 600 == 0 and "--profil" in OS.get_cmdline_user_args():
+			print("  départs : %d s, encore %d : %s" % [i0 / 60, partent.call().size(), partent.call().map(func(o: Dictionary) -> String:
+				var v := jeu.atelier.voiture_de(o)
+				return "%s %s (%.0f, %.0f) %.1f m/s" % [o.id, o.etat, v.position.x, v.position.z, v.physique.u] if v else str(o.id))])
+	if not partent.call().is_empty():
+		fautes.append("jour %d : %d voiture(s) sur %d ne finissent pas de repartir en 90 s" % [Partie.jour, partent.call().size(), n])
 	await _images(20)
 	var l := []
 	for i in 120:
