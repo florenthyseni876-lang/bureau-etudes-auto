@@ -192,9 +192,7 @@ static func _comptoir_coin(car: Carriere, p: Panneau, ct: Container, rouvrir: Ca
 				car.travailler_au_coin()
 				Interface.notifier("Vous travaillez de nouveau dans votre garage.", "bien")
 				rouvrir.call()],
-			["Revendre le fonds (%s)" % _e(float(own.prix) * 0.6), func() -> void:
-				car.revendre_garage()
-				rouvrir.call()]], ORANGE)
+			["Revendre le fonds (%s)" % _e(float(own.prix) * 0.6), func() -> void: _confirmer_revente(car, rouvrir)]], ORANGE)
 		return
 	if not ["apprenti", "meca", "patron"].has(c.emp):
 		var retour: bool = c.everMeca
@@ -212,28 +210,40 @@ static func _comptoir_coin(car: Carriere, p: Panneau, ct: Container, rouvrir: Ca
 	if c.emp == "apprenti":
 		texte += "\nPour devenir mécanicien : rendre au moins %d voitures (vous : %d) et atteindre le niveau %d en entretien (vous : %d)." % [int(pr.jobs), int(c.stats.jobs), int(pr.niv), car.niveau("entretien")]
 	elif c.emp == "meca":
-		texte += "\nLe patron songe à prendre sa retraite. Reprendre le fonds de commerce : %s, plus de quoi acheter vos premières pièces (gardez %s en poche). Loyer et charges : %s par jour. Vous encaisseriez toutes les factures, mais paieriez vous-même les pièces.\n%s" % [
+		texte += "\nLe patron songe à prendre sa retraite. Reprendre le fonds de commerce : %s, plus de quoi acheter vos premières pièces (gardez %s en poche). Loyer et charges : %s par jour. Vous encaisseriez toutes les factures, mais paieriez vous-même les pièces.\nEnsuite, vous pourrez y travailler ou prendre un emploi ailleurs : le garage reste à vous, vos salariés le font tourner.\n%s" % [
 			_e(float(own.prix)), _e(float(own.reserve)), _e(120.0), _conditions_simples(car, own.get("req", {}))]
 		boutons.append(["Reprendre le garage (%s)" % _e(float(own.prix)), func() -> void:
 			var r := car.reprendre_garage()
 			Interface.notifier(r if r != "" else "Le Garage du Coin est à vous ! Vous gardez la main-d'œuvre, mais payez les pièces et le loyer.", "attention" if r != "" else "bien")
 			rouvrir.call(), car.raison_reprise() == ""])
 	elif c.emp == "patron":
-		texte += "\nVous êtes propriétaire du garage. Loyer et charges : %s par jour de jeu." % _e(120.0)
+		texte += "\nVous êtes propriétaire du garage. Loyer et charges : %s par jour de jeu.\nVous pouvez aussi travailler ailleurs en gardant le garage, dès que vous avez un salarié : présentez-vous à l'accueil d'un autre garage." % _e(120.0)
 		boutons.append(["Compte du garage", func() -> void:
 			p.fermer()
 			compte_garage(car, "garage1")])
 		boutons.append(["Mon garage", func() -> void:
 			p.fermer()
 			PanneauxPatron.ouvrir(car, "garage1")])
-		boutons.append(["Revendre le fonds (%s)" % _e(float(own.prix) * 0.6), func() -> void:
-			car.revendre_garage()
-			rouvrir.call()])
-	boutons.append(["Démissionner", func() -> void:
+		boutons.append(["Revendre le fonds (%s)" % _e(float(own.prix) * 0.6), func() -> void: _confirmer_revente(car, rouvrir)])
+	boutons.append(["Ne plus y travailler" if c.emp == "patron" else "Démissionner", func() -> void:
+		var patron_: bool = c.emp == "patron"
 		car.demissionner()
-		Interface.notifier("Vous avez quitté votre poste.", "attention")
+		Interface.notifier("Vous ne travaillez plus dans votre garage, mais il reste à vous." if patron_ else "Vous avez quitté votre poste.", "attention")
 		rouvrir.call()])
 	p.carte(ct, "Votre poste", texte, [], boutons, ORANGE)
+
+
+## Revente du fonds : sans retour, donc confirmée. Le garage, son équipe et ses réglages partent avec.
+static func _confirmer_revente(car: Carriere, rouvrir: Callable) -> void:
+	var prix := float(ReglesCarriere.reprise().prix) * 0.6
+	var p := Panneau.creer("Revendre le Garage du Coin ?", "", 680.0, 420.0)
+	p.carte(p.corps(), "Le garage ne sera plus à vous", "Le nouveau patron vous garde comme mécanicien." if car.c.emp == "patron" else "Vous gardez votre emploi actuel.",
+		[["Prix du fonds", _e(prix)], ["Compte du garage", _e(float(car.societe("garage1").compte))]], [["Revendre", func() -> void:
+			car.revendre_garage()
+			p.fermer()
+			rouvrir.call()]], ORANGE)
+	p.bouton_pied("Garder le garage", p.fermer, true)
+	Interface.ouvrir(p)
 
 
 static func _comptoir_marque(car: Carriere, p: Panneau, ct: Container, zone: String, rouvrir: Callable) -> void:
@@ -269,9 +279,14 @@ static func entretien(car: Carriere, eid: String) -> void:
 		func(ok: bool, s: int, n: int, ratees: Array) -> void:
 			var p: Panneau
 			if ok:
+				var a_soi := car.garages_possedes()
 				car.embaucher(eid)
 				p = Panneau.creer("Embauché !", str(em.lieu), 640.0, 420.0)
-				p.texte(p.corps(), "Bravo, %d bonnes réponses sur %d. Vous êtes engagé chez [b]%s[/b] : %s de paie à la semaine.\nLes clients de cet atelier vous attendent désormais." % [s, n, em.lieu, _e(float(em.sem))])
+				p.texte(p.corps(), "Bravo, %d bonnes réponses sur %d. Vous êtes engagé chez [b]%s[/b] : %s de paie à la semaine.\nC'est votre nouveau lieu de travail : vos clients arrivent à ce comptoir, de 8 h à 19 h. Vos outils vous suivent." % [s, n, em.lieu, _e(float(em.sem))])
+				if not a_soi.is_empty():
+					var z := str(a_soi[0])
+					var seul := car.employes.effectif(z) == 0
+					p.texte(p.corps(), "[b]%s reste à vous.[/b] %s" % [StockAtelier.nom_lieu(z), "Personne n'y travaille pour l'instant : aucune voiture n'y est réparée, et son compte paie quand même le bâtiment. Recrutez un salarié à l'ordinateur de son bureau." if seul else "Votre équipe continue d'y travailler ; passez à son bureau pour les commandes, les salaires et les comptes."])
 				p.bouton_pied("Au travail", p.fermer, true)
 			else:
 				car.c.refus[eid] = Partie.jour + ReglesCarriere.REFUS_JOURS

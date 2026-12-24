@@ -33,6 +33,18 @@ static func liste() -> Array:
 		return {"id": str(c.id), "nom": str(Monde.zone(str(c.id)).nom), "court": str(Monde.zone(str(c.id)).court)})
 
 
+## Ce qu'on y trouve et le moins cher du jour : « neuf dès 14 900 €, 8 occasions dès 2 150 € ».
+static func prix_mini(id: String, car: Carriere) -> String:
+	var dits: Array[String] = []
+	var c := Concessions.conc(id)
+	var occs := Concessions.stock(id, Partie.jour, car.c.deal.sold if car else [])
+	if not occs.is_empty():
+		dits.append("%d occasion%s dès %s" % [occs.size(), "s" if occs.size() > 1 else "", Partie.euros(occs.reduce(func(m: float, o: Dictionary) -> float: return minf(m, float(o.prix)), INF))])
+	if c.neuf:
+		dits.append("neuf dès %s" % Partie.euros(Concessions.catalogue(id).reduce(func(m: float, o: Dictionary) -> float: return minf(m, float(o.prix)), INF)))
+	return " · ".join(dits)
+
+
 ## Pose le repère de la carte sur une concession (js/42d guider).
 static func guider(id: String) -> void:
 	if Carte.instance:

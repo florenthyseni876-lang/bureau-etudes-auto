@@ -8,6 +8,7 @@ extends Node3D
 ## si le pont ou le capot doit bouger, sa commande. Quand il faut rouler, l'anneau est sur la voiture, puis sur le pont ou la cour (`repere`).
 
 const PREMIERS := 4
+const PANNES := 2                  ## premières pannes à chercher : l'aide revient, même après les premiers travaux
 const AU_GARAGE := 45.0            ## m : plus loin du comptoir, l'aide se tait
 
 var jeu: Jeu
@@ -49,7 +50,10 @@ func active() -> bool:
 			return true
 		2:
 			return false
-	return int(jeu.atelier.stats.rendues) < PREMIERS
+	if int(jeu.atelier.stats.rendues) < PREMIERS:
+		return true
+	return int(jeu.atelier.stats.get("pannes", 0)) < PANNES and jeu.atelier.ordres.any(func(o: Dictionary) -> bool:
+		return o.get("etat", "") == "travail" and o.get("symp") is Dictionary and _a_moi(o))
 
 
 func _process(delta: float) -> void:

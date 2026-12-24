@@ -38,7 +38,7 @@ func _comptoir(zone := "garage1") -> bool:
 	var i := _point("atelier:%s:comptoir" % zone)
 	if i == null:
 		for x in jeu.interactions.liste:
-			if zone in x.nom and x.est_visible():
+			if x.nom == "monde:porte:" + zone and x.est_visible():
 				i = x
 				break
 	return await _agir(i)
@@ -48,8 +48,8 @@ func _comptoir(zone := "garage1") -> bool:
 func _une_voiture(options := {}) -> Dictionary:
 	var a := jeu.atelier
 	var o := a.faire_venir_client(true, options)
-	await _images(150)
-	await _comptoir()
+	await _au_comptoir(o)
+	await _comptoir(a.zone_travail())
 	await _images(15)
 	if not await _presser("Accepter le travail"):
 		return {}
@@ -58,6 +58,13 @@ func _une_voiture(options := {}) -> Dictionary:
 	var r := a.travail_auto(o, false)
 	dire("   travail fait d'un coup : « %s »" % r)
 	return o
+
+
+## Le client se gare et marche jusqu'au comptoir : on attend qu'il y soit.
+func _au_comptoir(o: Dictionary) -> void:
+	var a := jeu.atelier
+	await _attendre(func() -> bool: return o.get("etat", "") == "accueil" and not (a.client and a.client.en_marche()), 90.0, "le client arrive au comptoir")
+	await _images(20)
 
 
 # ═══════════ Première promotion ═══════════
@@ -72,7 +79,8 @@ func _promotion() -> bool:
 	car.c.stats.vid = 1
 	car.c.stats.paid = 1
 	a.stats.rendues = int(pr.jobs) - 1
-	a.xp.entretien = float(ReglesAtelier.seuil(int(pr.niv)) if ReglesAtelier.has_method("seuil") else 280.0)
+	a.xp.electricite = 60.0
+	a.xp.entretien = ReglesCarriere.xp_niveau(int(pr.niv)) + 5.0
 	dire("   PRÉPARÉ : apprenti, %d voitures rendues, entretien niveau %d (il faut %d)" % [car.c.stats.jobs, car.niveau("entretien"), int(pr.niv)])
 	await _vu("avant")
 	await _action("carriere")
@@ -100,7 +108,40 @@ func _promotion() -> bool:
 	await _comptoir()
 	await _vu("comptoir_mecanicien")
 	Interface.fermer_tout()
-	return car.c.emp == "meca"
+	if car.c.emp != "meca":
+		return false
+	# le garage suivant : on s'y présente trop tôt, puis avec les conditions remplies
+	await _comptoir("garage2")
+	await _vu("trop_tot")
+	Interface.fermer_tout()
+	for k: String in ReglesAtelier.competences():
+		a.xp[k] = 900.0
+	a.reputation = 45.0
+	car.c.dipl["cap"] = 1
+	dire("   PRÉPARÉ : réputation 45, CAP, niveaux 5")
+	await _vu("conditions_remplies")
+	if not await _embauche("garage2"):
+		return false
+	await _vu("nouvelle_place")
+	o = await _une_voiture({"travaux": ["batterie"], "nom": "Batterie", "rend": false})
+	await _vu("premier_client_ailleurs")
+	return car.c.emp == "ventoux" and not o.is_empty()
+
+
+## Se présenter à l'accueil d'un autre garage, répondre aux questions, être embauché.
+func _embauche(zone: String) -> bool:
+	if not await _comptoir(zone):
+		return false
+	await _vu("candidature")
+	if not await _presser("Passer l'entretien"):
+		return false
+	await _vu("question")
+	while Qcm.courant:
+		if not await _presser("Réponse %s" % "ABCD"[int(Qcm.courant.items[Qcm.courant.i].a)]):
+			return false
+		await _images(12)
+	await _vu("embauche")
+	return await _presser("Au travail")
 
 
 # ═══════════ Première voiture, à crédit, après un essai ═══════════
@@ -109,6 +150,10 @@ func _voiture() -> bool:
 	var car := _car()
 	jeu.atelier.arrivees_automatiques = false
 	car.embaucher("meca")
+	car.c.stats.jobs = 7
+	car.c.stats.vid = 2
+	car.c.stats.paid = 7
+	jeu.atelier.stats.rendues = 7
 	Partie.gagner(1850.0)
 	dire("   PRÉPARÉ : mécanicien, 2 000 €")
 	await _action("carte")
@@ -118,19 +163,12 @@ func _voiture() -> bool:
 	await _vu("choisir_concession")
 	var liste := _boutons_vus()
 	Interface.fermer_tout()
-	var cid := "concess_occ"
-	for v: Dictionary in Vitrines.liste():
-		if not Concessions.stock(v.id, Partie.jour, car.c.deal.sold).is_empty():
-			cid = v.id
-			if "occ" in str(v.id):
-				break
+	var cid := "concess"            # la moins chère de la ville, au plus près : celle que la liste montre d'abord
 	dire("   concession %s ; liste %s" % [cid, liste])
 	var porte: Interactif = null
 	for i in jeu.interactions.liste:
-		if cid in i.nom and "vend" in i.nom:
+		if i.nom == "monde:porte:" + cid:
 			porte = i
-	if porte == null:
-		porte = _porte(cid)
 	await _viser(porte)
 	await _vu("vendeur")
 	await _action("interagir")
@@ -144,10 +182,22 @@ func _voiture() -> bool:
 	await _images(40)
 	await _vu("essai")
 	dire("   mode %s ; essai %s" % [jeu.mode, car.essai.get("reste")])
+	var ve := jeu.voiture
+	dire("   voiture d'essai à %.0f m" % ve.global_position.distance_to(jeu.pieton.global_position))
+	jeu.pieton.placer(ve.global_position + ve.global_transform.basis.x * 1.5, 0.0)
+	jeu.pieton.regarder(ve.global_position + Vector3(0, 0.8, 0))
+	await _images(10)
+	await _vu("devant_la_voiture_d_essai")
+	await _action("voiture")
+	await _images(20)
+	if jeu.voiture_conduite == null:
+		dire("   impossible de monter dans la voiture d'essai")
+		return false
 	jeu.voiture_conduite.commande_externe = {"gaz": 0.6, "volant": 0.0, "frein": false}
 	await _images(240)
 	await _vu("essai_en_route")
 	jeu.voiture_conduite.commande_externe = {"gaz": 0.0, "volant": 0.0, "frein": true}
+	car.essai.reste = minf(float(car.essai.reste), 10.0)      # la fin de l'essai, sans attendre les trois minutes
 	await _attendre(func() -> bool: return car.essai.is_empty(), 240.0, "fin de l'essai")
 	jeu.voiture_conduite.commande_externe = {}
 	await _vu("essai_fini")
@@ -178,7 +228,53 @@ func _voiture() -> bool:
 	await _action("voiture")
 	await _vu("au_volant")
 	dire("   voiture %s ; argent %s ; prêts %s" % [car.voiture_joueur().nom, Partie.euros(Partie.argent), car.c.loans])
-	return jeu.mode == "volant"
+	if jeu.mode != "volant":
+		return false
+	return await _entretien_et_panne()
+
+
+## Sa propre voiture : la garer, regarder ses niveaux, puis deux pannes (batterie, pneu crevé) et le garage qui refait tout.
+func _entretien_et_panne() -> bool:
+	var ma := MaVoiture.de(jeu)
+	jeu.voiture.placer(Vector3(-50.0, 0, Ville.VOIE), -PI * 0.5)
+	await _images(20)
+	await _action("voiture")
+	await _images(20)
+	ma.regler({"huile": 22.0})
+	ma.verifier()
+	await _vu("avertissement_huile")
+	await _agir(_point("ma_voiture:capot"))
+	await _vu("ma_voiture")
+	await _presser("Ouvrir le capot")
+	await _presser("Contrôler les niveaux")
+	await _vu("niveaux")
+	Interface.fermer_tout()
+	await _action("voiture")
+	await _images(20)
+	ma.regler({"batt": 1.5})
+	ma.verifier()
+	await _vu("panne_batterie_au_volant")
+	await _action("voiture")
+	await _images(20)
+	await _agir(_point("ma_voiture:capot"))
+	await _vu("panne_batterie")
+	await _presser("Un passant")
+	await _vu("batterie_repartie")
+	Interface.fermer_tout()
+	ma.regler({"pneus": 2.0})
+	ma.verifier()
+	await _agir(_point("ma_voiture:capot"))
+	await _vu("crevaison_sans_outils")
+	Interface.fermer_tout()
+	await _agir(_point("monde:porte:pieces"))
+	await _vu("magasin")
+	Interface.fermer_tout()
+	jeu.voiture.placer(Vector3(0.0, 0, 9.0), 0.0)
+	await _images(10)
+	await _comptoir()
+	await _vu("garage_refait_tout")
+	Interface.fermer_tout()
+	return true
 
 
 # ═══════════ Patron en gardant son emploi ═══════════
@@ -216,40 +312,107 @@ func _patron() -> bool:
 	if await _presser("Mon garage"):
 		await _vu("mon_garage")
 	Interface.fermer_tout()
+	if not await _recruter():
+		return false
 	# un emploi ailleurs, en gardant le garage
-	if not await _comptoir("garage2"):
+	if not await _embauche("garage2"):
 		return false
-	await _vu("candidature")
-	if not await _presser("Passer l'entretien"):
-		return false
-	await _vu("question")
-	for q in 5:
-		var qcm := Qcm.courant
-		if qcm == null or not await _presser("Réponse %s" % "ABCD"[int(qcm.items[qcm.i].a)]):
-			break
-		await _images(12)
-		if q == 0:
-			await _vu("reponse")
-		var suite := _trouver("Question suivante")
-		if suite == null:
-			suite = _trouver("Suite")
-		if suite == null:
-			suite = _trouver("Continuer")
-		if suite:
-			await _presser(suite.text)
-			await _images(12)
-	await _vu("embauche")
 	Interface.fermer_tout()
 	await _images(20)
 	await _vu("deux_metiers")
 	await _action("carriere")
 	await _vu("ma_carriere")
 	Interface.fermer_tout()
+	await _attendre_heure(11.0)
+	await _bureau_du_garage("Équipe")
+	await _vu("equipe_au_travail")
+	Interface.fermer_tout()
 	await _comptoir()
 	await _vu("son_garage")
+	if await _presser("Mon garage"):
+		await _vu("qui_fait_quoi")
+		await _action("onglet_suivant")
+		await _vu("stock_du_garage")
+		await _presser("Activer")
+		await _vu("stock_automatique")
 	Interface.fermer_tout()
+	await _bureau_du_garage("Suivi de gestion")
+	await _vu("comptes")
+	Interface.fermer_tout()
+	await _images(40)
+	await _vu("ensuite")
 	dire("   poste %s ; garage à soi %s" % [car.c.emp, car.c.coin])
 	return car.c.emp == "ventoux" and car.c.coin
+
+
+## Ordinateur du bureau de son garage, puis l'un de ses boutons.
+func _bureau_du_garage(bouton: String) -> bool:
+	return await _agir(_point("atelier:garage1:ordinateur")) and await _presser(bouton)
+
+
+## Le temps passe (abrégé) jusqu'à cette heure ; le matin suivant si elle est passée.
+func _attendre_heure(h: float) -> void:
+	if Partie.minute > h * 60.0:
+		Partie.minute = 1439.0
+		await _images(130)
+	while Partie.minute < h * 60.0:
+		Partie.minute = minf(Partie.minute + 5.0, h * 60.0)
+		await _images(1)
+	dire("   le temps passe")
+	await _images(30)
+
+
+## Le premier salarié : annonce, CV du lendemain, convocation, entretien, embauche, en suivant l'objectif affiché.
+func _recruter() -> bool:
+	var car := _car()
+	if not await _bureau_du_garage("Recruter"):
+		return false
+	await _vu("annonce")
+	if not await _presser("Publier"):
+		return false
+	await _vu("annonce_publiee")
+	Interface.fermer_tout()
+	await _images(40)
+	await _vu("en_attendant_les_cv")
+	await _attendre_heure(8.5)
+	if (car.employes.G("garage1").cv as Array).is_empty():
+		dire("   aucun CV ce matin : on en fait venir")
+		car.employes.arrivees("garage1", 3)
+	await _vu("cv_arrives")
+	await _bureau_du_garage("CV reçus")
+	await _vu("cv")
+	await _presser("Ouvrir le CV")
+	await _vu("fiche_cv")
+	if not await _presser("Dans 2 heures"):
+		return false
+	Interface.fermer_tout()
+	await _images(40)
+	await _vu("rendez_vous_pris")
+	await _attendre_heure(Partie.minute / 60.0 + 2.1)
+	await _vu("candidat_arrive")
+	await _bureau_du_garage("Commencer l'entretien")
+	await _vu("entretien")
+	for k in 12:
+		var p := Interface.panneau_actif() as Panneau
+		if p == null or _trouver("« Je vous embauche"):
+			break
+		var choix := p.boutons().filter(func(b: Button) -> bool: return b.is_visible_in_tree() and b.text != "✕" and b.text != "Interrompre")
+		if choix.is_empty() or not await _presser((choix[0] as Button).text):
+			break
+		await _images(8)
+	await _vu("decision")
+	if not await _presser("« Je vous embauche"):
+		return false
+	await _vu("embauche_reponse")
+	Interface.fermer_tout()
+	if car.employes.staff("garage1").is_empty():
+		dire("   le candidat refuse : on en embauche un autre d'office")
+		var cv := ReglesEmployes.cv(car.employes.rnd, "garage1", "mecanicien", 0.5, "cv_essai", Partie.jour)
+		car.employes.G("garage1").cv.append(cv)
+		car.employes.embaucher("garage1", "cv_essai", 2100.0)
+	await _images(40)
+	await _vu("premier_salarie")
+	return true
 
 
 # ═══════════ Première panne à diagnostiquer ═══════════
@@ -264,14 +427,35 @@ func _panne() -> bool:
 	car.c.stats.paid = 7
 	a.stats.rendues = 7
 	for k: String in ReglesAtelier.competences():
-		a.xp[k] = 120.0
+		a.xp[k] = 230.0
 	dire("   PRÉPARÉ : mécanicien, 7 voitures, niveau %d en électricité, aucun outil acheté" % a.niveau("electricite"))
 	var o := a.faire_venir_client(true, {"symp": "voyant", "mdl": "clio4", "rend": false})
 	for id: String in o.parts:
 		if not o.parts[id].has("na"):
 			o.parts[id].u = 95 if id == "alternateur" else 20
-	await _images(150)
+	await _au_comptoir(o)
 	await _vu("client")
+	if not await _chercher(o):
+		return false
+	# la même chose dans son propre garage : pièces payées par le compte, facture pour le garage
+	a._fin_client(o)
+	prefixe = "panne_chez_soi"
+	car.c.coin = true
+	car.embaucher("patron")
+	Societe.op(car.societe("garage1"), 500.0, "Apport", "cap")
+	Partie.minute = 545.0
+	o = a.faire_venir_client(true, {"symp": "demarre", "mdl": "p208", "rend": false})
+	await _au_comptoir(o)
+	await _vu("client")
+	if not await _chercher(o):
+		return false
+	dire("   compte du garage : %s" % Partie.euros(float(car.societe("garage1").compte)))
+	return true
+
+
+## Accepter la voiture, chercher la cause comme la fiche le propose, puis réparer en suivant l'aide.
+func _chercher(o: Dictionary) -> bool:
+	var a := jeu.atelier
 	await _comptoir()
 	await _vu("devis_panne")
 	if not await _presser("Accepter le travail"):
@@ -301,9 +485,10 @@ func _panne() -> bool:
 	Interface.fermer_tout()
 	await _images(10)
 	await _vu("apres_une_inspection")
-	for id: String in ["batterie", "alternateur"]:
-		dire("   inspecter %s : %s" % [id, a.inspecter(o, id)])
-		await _images(20)
+	for id: String in Diagnostic.suspects(o):
+		if not Diagnostic.trouvee(o):
+			dire("   inspecter %s : %s" % [id, a.inspecter(o, id)])
+			await _images(20)
 	await _vu("cause_trouvee")
 	return await _finir_panne(o)
 
@@ -323,6 +508,9 @@ func _finir_panne(o: Dictionary) -> bool:
 				if etape.cible:
 					await _viser(etape.cible)
 				await _vu("etape_%02d" % vues.size())
+		if etape.phrase.begins_with("attendez la livraison"):
+			await _attendre_heure(9.1)
+			vide = 0
 		if etape.cible:
 			await _agir(etape.cible)
 			await _images(8)
@@ -336,10 +524,26 @@ func _finir_panne(o: Dictionary) -> bool:
 				await _images(8)
 				Interface.fermer_tout()
 			vide = 0
+		elif etape.repere.is_finite() and jeu.mode == "pieton":
+			jeu.pieton.placer(Vector3(etape.repere.x, 0.0, etape.repere.z) + a.voiture_de(o).global_transform.basis.z * 2.6, 0.0)
+			vide = 0
 		else:
 			vide += 1
 			if vide > 12:
 				break
 	dire("   fin des étapes ; objectif %s ; manque « %s » ; faits %s" % [_objectif(), a.manque(o), o.done.keys()])
 	await _vu("fin")
-	return a.manque(o) == "" or o.done.has(o.symp.c)
+	if not o.done.has(o.symp.c):
+		return false
+	var g: GarageAtelier = a.garages["garage1"]
+	a.voiture_de(o).placer(g.places[1][0], float(g.places[1][1]))      # le trajet jusqu'à la cour, abrégé
+	await _images(30)
+	await _comptoir()
+	await _vu("a_rendre")
+	if not await _presser("Rendre la voiture") or not await _presser("Rendre les clés"):
+		return false
+	await _vu("facture")
+	Interface.fermer_tout()
+	await _images(30)
+	await _vu("apres_la_facture")
+	return true

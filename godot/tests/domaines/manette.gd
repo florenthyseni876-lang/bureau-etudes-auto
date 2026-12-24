@@ -50,8 +50,10 @@ func _defauts(p: Panneau) -> Array[String]:
 		if c == null or atteints.has(c):
 			continue
 		atteints[c] = true
-		for cote: Side in [SIDE_TOP, SIDE_BOTTOM, SIDE_LEFT, SIDE_RIGHT]:
-			pile.append(c.find_valid_focus_neighbor(cote))
+		for x: Array in [[SIDE_TOP, Vector2i(0, -1)], [SIDE_BOTTOM, Vector2i(0, 1)], [SIDE_LEFT, Vector2i(-1, 0)], [SIDE_RIGHT, Vector2i(1, 0)]]:
+			c.grab_focus()
+			await get_tree().process_frame
+			pile.append(_focus() if p._naviguer(x[1]) else c.find_valid_focus_neighbor(x[0]))
 	var fenetre := p._fenetre.get_global_rect().grow(1.0)
 	var ecran := p.get_viewport_rect()
 	if not ecran.encloses(p._fenetre.get_global_rect()):
@@ -81,6 +83,11 @@ func _test_parcours() -> Array:
 	ConstructeurBE.fichier = "user://test_manette_constructeur.json"
 	var marque := ConstructeurBE.fonder_a_part({"y": 1950, "diff": "nor", "co": "Essai"})
 	marque.G.spd = 0.0
+	car.c.coin = true
+	car.embaucher("patron")
+	for i in 3:
+		(car.employes.G("garage1").cv as Array).append(ReglesEmployes.cv(car.employes.rnd, "garage1", "mecanicien", 0.5, "cvm%d" % i, Partie.jour))
+	car.employes.embaucher("garage1", "cvm2", 2100.0)
 	var ecrans := {
 		"concession": func() -> Panneau: return PanneauxConcession.ouvrir(car, Vitrines.liste()[0].id),
 		"confirmer": func() -> Panneau: return PanneauxConcession.confirmer(car, Vitrines.liste()[0].id, Concessions.catalogue(Vitrines.liste()[0].id)[0], "credit", 0),
@@ -101,6 +108,15 @@ func _test_parcours() -> Array:
 			return ec,
 		"constructeur, journal": func() -> Panneau: return JournalBE.ouvrir(EcranMarque.ouvrir(car, 0, marque), {"id": "m1", "name": "Essai", "price": 9000.0, "snap": marque.S.duplicate(true), "met": marque.mesurer(marque.moteur, marque.vehicule),
 			"press": {"q": 1, "y": 1950, "avg": 13.0, "seg": "Familiale", "list": [{"mag": "L'Essai Auto", "note": 14.0, "txt": "", "pros": ["un moteur souple", "un prix serré"], "cons": ["un coffre étroit"]}, {"mag": "Route Libre", "note": 12.0, "txt": "", "pros": [], "cons": ["une finition légère", "des freins faibles"]}]}}),
+		"comptoir du patron": func() -> Panneau: return PanneauxAtelier.comptoir(jeu.atelier, "garage1"),
+		"bureau du patron": func() -> Panneau: return PanneauxEmployes.bureau(car, "garage1"),
+		"recruter": func() -> Panneau: return PanneauxEmployes.recruter(car, "garage1"),
+		"CV reçus": func() -> Panneau: return PanneauxEmployes.cvs(car, "garage1"),
+		"fiche d'un CV": func() -> Panneau: return PanneauxEmployes.fiche_cv(car, "garage1", str(car.employes.G("garage1").cv[0].id)),
+		"équipe": func() -> Panneau: return PanneauxEmployes.equipe(car, "garage1"),
+		"mon garage": func() -> Panneau: return PanneauxPatron.ouvrir(car, "garage1"),
+		"compte du garage": func() -> Panneau: return PanneauxCarriere.compte_garage(car, "garage1"),
+		"suivi de gestion": func() -> Panneau: return PanneauxGestion.ouvrir(car, "garage1"),
 		"proposer": func() -> Panneau: return PanneauxReseau.proposer_achat(s, "garage5"),
 		"répondre": func() -> Panneau: return PanneauxReseau.repondre_achat(s, "garage5", 20000.0),
 		"compte à deux": func() -> Panneau:
@@ -122,7 +138,7 @@ func _test_parcours() -> Array:
 				await _presser(JOY_BUTTON_RIGHT_SHOULDER)
 				await _images(3)
 			vus += 1
-			for d in _defauts(p):
+			for d in await _defauts(p):
 				fautes.append("%s%s : %s" % [nom, " (onglet %d)" % (i + 1) if p.nombre_onglets() > 1 else "", d])
 		Interface.fermer_tout()
 		await _images(2)

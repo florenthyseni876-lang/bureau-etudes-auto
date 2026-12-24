@@ -137,13 +137,13 @@ static func presentation_garage(a: Atelier, zone: String) -> Panneau:
 	var c := p.corps()
 	var clientele: Array = Catalogues.donnees("travaux").get("modeles_clients", {}).get(zone, [])
 	var km: Array = ReglesAtelier.KMR.get(zone, ReglesAtelier.KMR.garage1)
+	p.texte(c, "Vous ne travaillez pas ici : les clients de ce garage sont pris en charge par son personnel.")
+	_cartes(a, p, c, zone)           # ce qu'on vient y faire (se faire embaucher, gérer) avant la présentation
 	p.carte(c, "Atelier", "", [["Taux horaire de main-d'œuvre", "%s/h" % _e(Catalogues.taux_horaire(zone))],
 		["Ponts élévateurs", str(g.ponts.size() if g else 0)], ["Réserve de pièces", "%d places" % a.stock.capacite(zone)],
 		["Kilométrage des voitures", "%s à %s km" % [Carnet_nombre(float(km[0])), Carnet_nombre(float(km[1]))]]])
 	if not clientele.is_empty():
 		p.texte(c, "[b]Clientèle :[/b] " + ", ".join(clientele.slice(0, 8).map(func(m: Array) -> String: return "%s %s" % [m[0], m[1]])) + ("…" if clientele.size() > 8 else ""))
-	p.texte(c, "Vous ne travaillez pas ici : les clients de ce garage sont pris en charge par son personnel.")
-	_cartes(a, p, c, zone)
 	p.bouton_pied("Fermer", p.fermer, true)
 	Interface.ouvrir(p)
 	return p
@@ -179,7 +179,7 @@ static func point(a: Atelier, o: Dictionary, kind: String) -> Panneau:
 	if kind == "cabine":
 		if a.qui != "" and not o.has("noir") and (a.a_ami(o) or str(o.get("resp", "")) == ""):
 			commandes.append(["Je prends cette voiture", func() -> void: _agir(p, func() -> String: return a.prendre_en_charge(o, true), rouvrir)])
-		commandes.append(["Valise de diagnostic", func() -> void: _agir(p, func() -> String: return a.lire_valise(o), rouvrir)])
+		commandes.append(["Valise de diagnostic" if a.outil_ok("valise", o) else "Valise de diagnostic (à acheter)", func() -> void: _agir(p, func() -> String: return a.lire_valise(o), rouvrir)])
 		if not Partie.invite:                # à deux, réservé à l'hôte
 			commandes.append(["Travail automatique", func() -> void: _rafraichir(p, func() -> void: auto(a, o))])
 		if Atelier.a_moi(o):

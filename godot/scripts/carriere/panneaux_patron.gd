@@ -67,6 +67,7 @@ static func _garage(pa: Patron, p: Panneau, o: Container, zone: String, rouvrir:
 	var objs := pa.objectifs(zone)
 	var faits := objs.filter(func(x: Dictionary) -> bool: return x.fait).size()
 	var s := pa.suivant(zone)
+	p.carte(o, "Le garage en ce moment", "", PremiersPasPatron.en_ce_moment(pa.carriere, zone))
 	p.carte(o, "Réputation du garage : %s%s  (%d / 100)" % ["★".repeat(et), "☆".repeat(5 - et), int(ReglesAtelier.rond(pa.reputation(zone)))],
 		"Elle monte avec chaque voiture rendue à l'heure à un client content, et baisse avec les retards, les clients mécontents et les retours sous garantie. Plus elle est haute, plus les clients viennent (jusqu'à × 1,3) et mieux ils acceptent des prix au-dessus de ceux du quartier.",
 		[["Affluence (prix, spécialité, réputation)", "× " + _v(pa.flux(zone))],
@@ -112,6 +113,7 @@ static func _stock(car: Carriere, p: Panneau, o: Container, zone: String, rouvri
 	var st := car.jeu.atelier.stock if car.jeu and car.jeu.atelier else null
 	if st:
 		p.carte(o, "Réserve", "", [["Pièces en réserve", "%d / %d" % [st.total(zone), st.capacite(zone)]]])
+	_reappro(pa, p, o, zone, rouvrir)
 	var niv := int(g.niv)
 	var nx: Dictionary = Patron.NIVEAUX[niv + 1] if niv + 1 < Patron.NIVEAUX.size() else {}
 	var boutons := []
@@ -122,8 +124,20 @@ static func _stock(car: Carriere, p: Panneau, o: Container, zone: String, rouvri
 			rouvrir.call()])
 	p.carte(o, "Agrandir la réserve", ("Étape suivante : %s, +%d places au total, %s.\n" % [nx.nom, int(nx.places), _e(float(nx.prix))] if not nx.is_empty() else "La réserve est au plus grand.\n")
 		+ "Plus de place : plus de pièces d'avance, donc moins de voitures bloquées en attente d'une livraison.",
-		[["Actuellement", "%s (+%d places)" % [Patron.NIVEAUX[niv].nom, int(Patron.NIVEAUX[niv].places)]]], boutons, ORANGE)
-	var au: Dictionary = g.auto
+		[["Actuellement", "%s (+%d places)" % [Patron.NIVEAUX[niv].nom, int(Patron.NIVEAUX[niv].places)]]], boutons)
+	var suivies: Dictionary = g.auto.ids
+	if st and not suivies.is_empty():
+		var lignes := []
+		for id: String in suivies:
+			var q: Array = suivies[id]
+			var en := st.en_commande(zone, id)
+			lignes.append([str(Catalogues.piece(id).get("nom", id)), "stock %d%s · mini %d · visé %d" % [st.qte(zone, id), (" (+%d)" % en) if en > 0 else "", int(q[0]), int(q[1])]])
+		p.carte(o, "Pièces suivies", "", lignes)
+
+
+## Commande du soir : c'est elle qui nourrit l'équipe quand on travaille ailleurs, donc en tête de l'onglet.
+static func _reappro(pa: Patron, p: Panneau, o: Container, zone: String, rouvrir: Callable) -> void:
+	var au: Dictionary = pa.G(zone).auto
 	var suivies: Dictionary = au.ids
 	_carte_boutons(p, o, "Réapprovisionnement automatique", "Quand une pièce suivie passe sous son minimum, la commande du soir la remonte à la quantité visée (livraison le lendemain à 9 h), payée par le compte du garage, sans dépasser le plafond.",
 		[["État", "activé : commande chaque soir à 19 h" if au.on else "désactivé"], ["Plafond par commande", _e(float(au.budget))], ["Pièces suivies", str(suivies.size())]],
@@ -145,14 +159,7 @@ static func _stock(car: Carriere, p: Panneau, o: Container, zone: String, rouvri
 			rouvrir.call(), int(au.budget) > 0],
 		["Plafond + 100 €", func() -> void:
 			au.budget = clampi(int(au.budget) + 100, 0, 20000)
-			rouvrir.call()]])
-	if st and not suivies.is_empty():
-		var lignes := []
-		for id: String in suivies:
-			var q: Array = suivies[id]
-			var en := st.en_commande(zone, id)
-			lignes.append([str(Catalogues.piece(id).get("nom", id)), "stock %d%s · mini %d · visé %d" % [st.qte(zone, id), (" (+%d)" % en) if en > 0 else "", int(q[0]), int(q[1])]])
-		p.carte(o, "Pièces suivies", "", lignes)
+			rouvrir.call()]], ORANGE)
 
 
 static func _prix(pa: Patron, p: Panneau, o: Container, zone: String, rouvrir: Callable) -> void:

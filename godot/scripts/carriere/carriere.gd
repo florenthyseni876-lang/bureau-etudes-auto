@@ -278,7 +278,7 @@ func verifier_promotion() -> bool:
 	var pr := ReglesCarriere.promotion()
 	if c.emp == "apprenti" and int(c.stats.jobs) >= int(pr.jobs) and niveau("entretien") >= int(pr.niv):
 		embaucher("meca")
-		Interface.notifier("Le patron vous nomme mécanicien : vous êtes payé davantage et on vous confie des travaux plus délicats.", "bien")
+		Interface.notifier("Le patron vous nomme mécanicien : %d %% de la main-d'œuvre pour vous au lieu de %d %%, et des travaux plus délicats." % [int(float(ReglesCarriere.emploi("meca").part) * 100.0), int(float(ReglesCarriere.emploi("apprenti").part) * 100.0)], "bien")
 		return true
 	return false
 
@@ -520,7 +520,6 @@ func objectifs() -> Array:
 	if c.emp == "fondateur":
 		return g
 	var e := employeur()
-	var p := profil()
 	var pr := ReglesCarriere.promotion()
 	var occupe := func(ids: Array) -> bool: return ids.has(c.emp)
 	if e.id == "aucun" and not c.everMeca:
@@ -531,42 +530,65 @@ func objectifs() -> Array:
 			var n := int(pr.jobs) - int(c.stats.jobs)
 			m.append("Rendre %d voiture%s de plus" % [n, "s" if n > 1 else ""])
 		if niveau("entretien") < int(pr.niv):
-			m.append("Entretien : niveau %d" % int(pr.niv))
+			m.append("Entretien : niveau %d (vous : %d)" % [int(pr.niv), niveau("entretien")])
 		g.append({"titre": "Devenir mécanicien au Garage du Coin", "manque": m, "zone": "garage1"})
 	if not (c.dipl as Dictionary).has("cap"):
-		g.append({"titre": "Passer le CAP de maintenance", "manque": ["Formation en cours, fin au jour %d" % int(c.form.fin)] if c.form is Dictionary and c.form.id == "cap" else ["S'inscrire au centre de formation"], "zone": "ecole"})
+		g.append({"titre": "Passer le CAP de maintenance", "manque": ["Formation en cours, fin au jour %d" % int(c.form.fin)] if c.form is Dictionary and c.form.id == "cap" else ["S'inscrire au centre de formation (%s, %d jours) : vous travaillez en attendant" % [Partie.euros(float(ReglesCarriere.diplome("cap").cout)), int(ReglesCarriere.diplome("cap").jours)]], "zone": "ecole"})
 	if not occupe.call(["ventoux", "aurele", "brivio", "ing"]):
-		g.append({"titre": "Être embauché chez Ventoux Automobiles", "manque": ReglesCarriere.manquants(ReglesCarriere.emploi("ventoux").get("req", {}), p), "zone": "garage2"})
+		g.append({"titre": "Être embauché chez Ventoux Automobiles", "manque": _manque(ReglesCarriere.emploi("ventoux").get("req", {})), "zone": "garage2"})
 	if not (c.dipl as Dictionary).has("bts"):
-		g.append({"titre": "Obtenir le BTS de maintenance", "manque": ReglesCarriere.manquants(ReglesCarriere.diplome("bts").get("req", {}), p), "zone": "ecole"})
+		g.append({"titre": "Obtenir le BTS de maintenance", "manque": _manque(ReglesCarriere.diplome("bts").get("req", {})), "zone": "ecole"})
 	if not occupe.call(["aurele", "brivio"]):
-		g.append({"titre": "Être embauché chez Maison Aurèle", "manque": ReglesCarriere.manquants(ReglesCarriere.emploi("aurele").get("req", {}), p), "zone": "garage3"})
+		g.append({"titre": "Être embauché chez Maison Aurèle", "manque": _manque(ReglesCarriere.emploi("aurele").get("req", {})), "zone": "garage3"})
 	if c.emp != "brivio":
-		g.append({"titre": "Être embauché chez Scuderia Brivio", "manque": ReglesCarriere.manquants(ReglesCarriere.emploi("brivio").get("req", {}), p), "zone": "garage4"})
+		g.append({"titre": "Être embauché chez Scuderia Brivio", "manque": _manque(ReglesCarriere.emploi("brivio").get("req", {})), "zone": "garage4"})
 	if not (c.dipl as Dictionary).has("ing"):
-		g.append({"titre": "Obtenir le diplôme d'ingénieur", "manque": ReglesCarriere.manquants(ReglesCarriere.diplome("ing").get("req", {}), p), "zone": "ecole"})
+		g.append({"titre": "Obtenir le diplôme d'ingénieur", "manque": _manque(ReglesCarriere.diplome("ing").get("req", {})), "zone": "ecole"})
 	elif c.emp != "ing":
-		g.append({"titre": "Rejoindre le centre technique comme ingénieur", "manque": ReglesCarriere.manquants(ReglesCarriere.donnees().ingenieur_requis, p), "zone": "bureau"})
+		g.append({"titre": "Rejoindre le centre technique comme ingénieur", "manque": _manque(ReglesCarriere.donnees().ingenieur_requis), "zone": "bureau"})
 	if c.emp == "ing" and int(c.grade) < 3:
 		var reste := maxi(0, int(MissionsBE.grade(self).need) - int(c.qual))
 		g.append({"titre": "Devenir %s" % str(ReglesCarriere.donnees().grades_ingenieur[int(c.grade) + 1].n).to_lower(), "manque": ["Valider %d mission%s avec une note d'au moins %d/20" % [reste, "s" if reste > 1 else "", 12 + int(c.grade)]], "zone": "bureau"})
 	if c.emp == "meca" and not c.coin:
-		g.append({"titre": "Reprendre le Garage du Coin", "manque": ReglesCarriere.manquants(ReglesCarriere.reprise().get("req", {}), p), "zone": "garage1"})
+		g.append({"titre": "Reprendre le Garage du Coin", "manque": _manque(ReglesCarriere.reprise().get("req", {})), "zone": "garage1"})
 	var manque := conditions_fondation(float(ReglesCarriere.donnees().fondation.capital)).filter(func(x: Dictionary) -> bool: return not x.ok).map(func(x: Dictionary) -> String: return str(x.t))
 	g.append({"titre": "Fonder votre marque", "manque": manque, "zone": "terrain"})
 	return g
 
 
-## Objectif courant (js/42 currentGoal) : le tutoriel, sinon le premier objectif à long terme ; {titre, aide, zone}.
+## Objectif courant (js/42 currentGoal) : la voiture à rejoindre ou à l'essai, le tutoriel, les premiers pas du patron, sinon le premier
+## objectif à long terme ; {titre, aide, zone, voiture?}.
 func objectif_courant() -> Dictionary:
-	var t := tutoriel()
-	if not t.is_empty():
-		return t
+	for t: Dictionary in [_voiture_a_rejoindre(), tutoriel(), PremiersPasPatron.etape(self)]:
+		if not t.is_empty():
+			t.tuto = true
+			return t
 	var g := objectifs()
 	if g.is_empty():
 		return {}
 	var o: Dictionary = g[0]
-	return {"titre": o.titre, "aide": (o.manque as Array)[0] if not (o.manque as Array).is_empty() else "", "zone": o.zone}
+	var manque: Array = o.manque
+	return {"titre": o.titre, "aide": " · ".join(manque) if not manque.is_empty() else "Toutes les conditions sont remplies : présentez-vous à l'accueil.", "zone": o.zone}
+
+
+## Voiture livrée ou prêtée par une concession : où elle est, comment y monter, ce qu'il reste de l'essai.
+func _voiture_a_rejoindre() -> Dictionary:
+	if jeu == null or jeu.voiture == null or (essai.is_empty() and (not livree or jeu.mode == "volant")):
+		return {}
+	var a_pied := jeu.mode == "pieton"
+	if not essai.is_empty():
+		var s := int(ceilf(float(essai.reste)))
+		var reste := "Essai : encore %d min %02d" % [s / 60, s % 60]
+		if a_pied:
+			return {"titre": reste, "aide": "La voiture est au repère jaune : %s pour prendre le volant." % Reglages.nom_touche("voiture"), "zone": "", "voiture": true}
+		return {"titre": reste, "aide": "Roulez où vous voulez. À la fin, votre voiture vous est rendue là où vous êtes. Pour l'acheter, revenez voir le vendeur.", "zone": str(essai.get("conc", ""))}
+	return {"titre": "Prenez le volant de votre voiture", "aide": "Elle est au repère jaune : %s pour monter." % Reglages.nom_touche("voiture"), "zone": "", "voiture": true}
+
+
+## Conditions qui manquent encore, avec où l'on en est : « Entretien : niveau 5 (vous : 4) ».
+func _manque(req: Dictionary) -> Array:
+	return ReglesCarriere.conditions(req, profil()).filter(func(x: Dictionary) -> bool: return not x.ok).map(func(x: Dictionary) -> String:
+		return "%s (%s)" % [x.t, x.now])
 
 
 var _repere := "?"
@@ -590,10 +612,19 @@ func _process(delta: float) -> void:
 	if _minuterie > 0.0:
 		return
 	_minuterie = 0.5
+	if livree and jeu.mode == "volant":
+		livree = false
 	patron.surveiller_heure()
 	var g := objectif_courant()
 	var zone := str(g.get("zone", ""))
-	if zone == _repere or Carte.instance == null:
+	if Carte.instance == null:
+		return
+	if g.has("voiture"):                      # une voiture à rejoindre : le repère est sur elle
+		if _repere != "voiture":
+			_repere = "voiture"
+			Carte.instance.definir_repere(jeu.voiture.global_position, "Votre voiture" if essai.is_empty() else "Voiture d'essai")
+		return
+	if zone == _repere:
 		return
 	_repere = zone
 	Carte.instance.definir_repere(zone if zone != "" else null)   # le guidage affiche le nom du lieu (js/40 setMarker)
@@ -606,12 +637,16 @@ func texte_fiche() -> String:
 	var g := objectif_courant()
 	if g.is_empty():
 		return ""
+	var occupe := not g.has("tuto") and essai.is_empty() and not livree and jeu.atelier.ordres.any(func(o: Dictionary) -> bool: return o.get("etat", "") == "travail" and not o.has("staff") and not o.has("noir"))
+	if occupe:              # une réparation en cours : ses étapes d'abord, l'objectif lointain tient en une ligne
+		return "[color=#fbb83f]Objectif :[/color] %s" % g.titre
 	return "[color=#fbb83f]Objectif :[/color] [b]%s[/b]%s" % [g.titre, "\n[color=#c8ccd2]%s[/color]" % g.aide if str(g.get("aide", "")) != "" else ""]
 
 
 # ═══════════ Voiture du joueur et concessions (js/42 getCar/setCar, js/42d buy, testDrive) ═══════════
 
-var essai := {}        ## essai en cours {avant, reste (s)} (non enregistré)
+var essai := {}        ## essai en cours {avant, reste (s), conc} (non enregistré)
+var livree := false    ## voiture achetée qui attend sur la place de livraison, tant qu'on n'y est pas monté (non enregistré)
 var _concessions_regions := {}   ## id de zone → Concession bâtie par une région
 var _a_exposer: Array[Callable] = []   ## voitures à poser, une par image (concessions des régions)
 var parkings := {}     ## id de concession → Node3D des occasions exposées
@@ -682,6 +717,7 @@ func acheter(o: Dictionary, mode: String, garder := false) -> Dictionary:
 		(c.deal.sold as Array).append(str(o.id))
 		maj_parkings(true)
 	var liv := livrer(str(o.conc))
+	livree = liv
 	Partie.emettre("carriere:voiture_achetee", {"offre": o})
 	return {"ok": true, "livraison": liv}
 
@@ -690,12 +726,13 @@ func acheter(o: Dictionary, mode: String, garder := false) -> Dictionary:
 func essayer(o: Dictionary) -> bool:
 	if not essai.is_empty():
 		return false
-	essai = {"avant": (c.car as Dictionary).duplicate(), "reste": Concessions.ESSAI_S}
+	essai = {"avant": (c.car as Dictionary).duplicate(), "reste": Concessions.ESSAI_S, "conc": str(o.conc)}
+	livree = false
 	var car := Catalogues.voiture(str(o.model))
 	c.car = {"id": "essai", "nom": "Essai : " + Concessions.nom_offre(o), "kind": car.get("kind", "berline"), "color": int(o.get("color", 0xd8d8d4)), "model": o.model}
 	appliquer_voiture()
 	livrer(str(o.conc))
-	Interface.notifier("Essai de la voiture : 3 minutes, bon trajet ! Elle vous attend sur le parking.", "info")
+	Interface.notifier("Essai de la voiture : 3 minutes, bon trajet ! Elle vous attend sur le parking, au repère jaune : %s pour monter." % Reglages.nom_touche("voiture"), "info")
 	return true
 
 
@@ -803,5 +840,6 @@ func lire(d: Dictionary) -> void:
 	if noir.cour:
 		noir.cour.maj()
 	essai = {}
+	livree = false
 	appliquer_voiture()
 	maj_parkings(true)

@@ -485,7 +485,80 @@ func focus_contenu() -> void:
 	_focus_premier()
 
 
+## Croix de la manette et flèches : d'une ligne de boutons à la suivante (la liste défile), du contenu au pied et retour. La recherche du
+## moteur se fie à l'écran : elle saute de ligne quand les boutons se touchent, et ignore ceux qui sont plus bas dans la liste.
+## Faux : rien à faire ici, le moteur s'en charge (curseur, texte, onglets à gauche et à droite…).
+func _naviguer(sens: Vector2i) -> bool:
+	var f := get_viewport().gui_get_focus_owner()
+	var defil := (_onglets.get_current_tab_control() if _onglets.visible else _corps.get_parent()) as ScrollContainer
+	if f == null or defil == null or not is_ancestor_of(f):
+		return false
+	var barre := _onglets.get_tab_bar()
+	var au_pied := _pied.is_ancestor_of(f)
+	var dedans := defil.is_ancestor_of(f)
+	if sens.x != 0:
+		if not f is Button or not (dedans or au_pied):
+			return false
+		var freres := f.get_parent().get_children().filter(func(n: Node) -> bool: return n == f or _choisissable(n))
+		var i := freres.find(f) + sens.x
+		if i < 0 or i >= freres.size():
+			return false
+		(freres[i] as Control).grab_focus()
+		return true
+	if not (dedans or au_pied or f == barre):
+		return false
+	terminer()
+	var l: Array = defil.find_children("*", "Control", true, false).filter(_choisissable)
+	var y := f.get_global_rect().get_center().y
+	if f == barre:
+		if sens.y < 0:
+			return false
+		l.sort_custom(func(a: Control, b: Control) -> bool: return a.global_position.y < b.global_position.y)
+		(l[0] if not l.is_empty() else _premier_du_pied()).grab_focus()
+		return true
+	if au_pied:
+		if sens.y > 0:
+			return false
+		var bas := defil.get_global_rect().end.y
+		var vus := l.filter(func(c: Control) -> bool: return c.get_global_rect().end.y <= bas + 1.0)      # le plus bas de ceux qu'on voit
+		if l.is_empty():
+			return false
+		var ou := (vus if not vus.is_empty() else l).map(func(c: Control) -> float: return c.get_global_rect().get_center().y)
+		y = (float(ou.max()) + 13.0) if not vus.is_empty() else float(ou.min()) + 13.0
+	var suite := l.filter(func(c: Control) -> bool: return c != f and (c.get_global_rect().get_center().y - y) * sens.y > 12.0)
+	if suite.is_empty():
+		if sens.y > 0:
+			_premier_du_pied().grab_focus()
+		elif _onglets.visible and _onglets.get_tab_count() > 1:
+			barre.grab_focus()
+		return true
+	var x := f.get_global_rect().get_center().x
+	var pres: float = suite.map(func(c: Control) -> float: return absf(c.get_global_rect().get_center().y - y)).min()
+	suite = suite.filter(func(c: Control) -> bool: return absf(c.get_global_rect().get_center().y - y) < pres + 12.0)
+	suite.sort_custom(func(a: Control, b: Control) -> bool: return absf(a.get_global_rect().get_center().x - x) < absf(b.get_global_rect().get_center().x - x))
+	(suite[0] as Control).grab_focus()
+	return true
+
+
+func _choisissable(n: Node) -> bool:
+	var c := n as Control
+	return c != null and c.focus_mode == Control.FOCUS_ALL and c.is_visible_in_tree() and not (c is BaseButton and (c as BaseButton).disabled) and not c is ScrollContainer and not c is RichTextLabel
+
+
+func _premier_du_pied() -> Control:
+	var l := _pied.get_children().filter(_choisissable)
+	for b: Control in l:
+		if b.get_meta("principal", false):
+			return b
+	return l[0] if not l.is_empty() else get_viewport().gui_get_focus_owner()
+
+
 func _input(ev: InputEvent) -> void:
+	if visible and (ev is InputEventJoypadButton or ev is InputEventKey):
+		for k: Array in [["ui_up", Vector2i(0, -1)], ["ui_down", Vector2i(0, 1)], ["ui_left", Vector2i(-1, 0)], ["ui_right", Vector2i(1, 0)]]:
+			if ev.is_action_pressed(k[0], true) and _naviguer(k[1]):
+				get_viewport().set_input_as_handled()
+				return
 	# la croix de la manette sert d'abord à passer d'un bouton à l'autre, même si elle a ouvert le panneau (carte, travail au noir) : B ferme
 	if ev is InputEventJoypadButton and (ev as InputEventJoypadButton).button_index in [JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
 		return

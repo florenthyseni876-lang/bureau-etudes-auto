@@ -88,6 +88,7 @@ func notifier(texte: String, genre: String = "info") -> void:
 	l.add_theme_font_size_override("font_size", 17)
 	p.add_child(l)
 	_notifications.add_child(p)
+	p.set_meta("devant", not _pile.is_empty())
 	while _notifications.get_child_count() > 4:
 		var ancien := _notifications.get_child(0)
 		_notifications.remove_child(ancien)
@@ -96,6 +97,28 @@ func notifier(texte: String, genre: String = "info") -> void:
 	tw.tween_interval(3.6)
 	tw.tween_property(p, "modulate:a", 0.0, 0.6)
 	tw.tween_callback(p.queue_free)
+	p.set_meta("duree", tw)
+	_place_notifications()
+
+
+## Fenêtre ouverte : ce qu'elle répond (un refus, une confirmation) passe devant elle, le dernier message seulement ; les messages d'avant
+## attendent qu'on la ferme, sans vieillir.
+func _place_notifications() -> void:
+	var devant := not _pile.is_empty()
+	_racine.move_child(_notifications, -1 if devant else 0)
+	var l := _notifications.get_children()
+	var dernier: Node = null
+	for p: Node in l:
+		if p.get_meta("devant", false):
+			dernier = p
+	for p: Control in l:
+		p.visible = not devant or p == dernier
+		var tw: Variant = p.get_meta("duree", null)
+		if tw is Tween and (tw as Tween).is_valid():
+			if p.visible:
+				(tw as Tween).play()
+			else:
+				(tw as Tween).pause()
 
 
 ## Laisse libres les `hauteur` premiers pixels de l'écran (rétroviseur de la poursuite…) ; 0 : place normale.
@@ -120,6 +143,7 @@ func ouvrir(p: Control) -> void:
 		_pile[-1].visible = false
 	_pile.append(p)
 	_racine.add_child(p)
+	_place_notifications()
 	_regler_pause()
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -135,6 +159,7 @@ func fermer(p: Control = null) -> void:
 	var cible: Control = p if p != null else _pile[-1]
 	_pile.erase(cible)
 	cible.queue_free()
+	_place_notifications()
 	_regler_pause()
 	if not _pile.is_empty():
 		_pile[-1].visible = true

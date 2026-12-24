@@ -47,10 +47,10 @@ const PIECES_ENTRETIEN := ["huile", "filtre_huile", "batterie", "ampoules", "ess
 const APPOINTS := {"huile": [25.0, "huile"], "refroid": [30.0, "liquide de refroidissement"], "lave": [40.0, "lave-glace"], "frein": [30.0, "liquide de frein"]}
 ## Textes des pannes ; la conduite dégradée est Voiture.PANNES.
 const PANNES := {
-	"huile": {"nom": "Plus d’huile", "voyant": "Voyant d’huile", "txt": "Le voyant d’huile est rouge : le moteur se protège (puissance réduite, 50 km/h). Faites l’appoint d’huile (capot)."},
-	"surchauffe": {"nom": "Surchauffe", "voyant": "Température moteur", "txt": "De la vapeur sort du capot : le moteur chauffe (puissance réduite, 60 km/h). Refaites le niveau de liquide de refroidissement."},
-	"crevaison": {"nom": "Pneu crevé", "voyant": "Pression des pneus", "txt": "Un pneu est à plat : roulez doucement (40 km/h). Changez la roue (roue de secours et cric)."},
-	"batterie": {"nom": "Batterie à plat", "voyant": "Voyant de charge", "txt": "La batterie est vide : la voiture roule en secours (70 km/h). Démarrage aux câbles sur place."},
+	"huile": {"nom": "Plus d’huile", "voyant": "Voyant d’huile", "txt": "Le voyant d’huile est rouge : le moteur se protège (puissance réduite, 50 km/h). Descendez et visez le capot : « Contrôler les niveaux », puis l’appoint d’huile."},
+	"surchauffe": {"nom": "Surchauffe", "voyant": "Température moteur", "txt": "De la vapeur sort du capot : le moteur chauffe (puissance réduite, 60 km/h). Descendez et visez le capot : « Contrôler les niveaux », puis l’appoint de liquide."},
+	"crevaison": {"nom": "Pneu crevé", "voyant": "Pression des pneus", "txt": "Un pneu est à plat : roulez doucement (40 km/h). Descendez et visez le capot pour changer la roue (roue de secours et cric dans le coffre), ou allez jusqu’à un garage."},
+	"batterie": {"nom": "Batterie à plat", "voyant": "Voyant de charge", "txt": "La batterie est vide : la voiture roule en secours (70 km/h). Descendez et visez le capot : un passant vous aide avec des câbles."},
 }
 ## [jauge, panne, seuil] ; [jauge, seuil, avertissement]
 const SEUILS := [["huile", "huile", 4.0], ["refroid", "surchauffe", 4.0], ["pneus", "crevaison", 3.0], ["batt", "batterie", 2.0]]
