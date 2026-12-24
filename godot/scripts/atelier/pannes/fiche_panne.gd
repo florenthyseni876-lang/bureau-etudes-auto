@@ -52,7 +52,7 @@ static func moyens(a: Atelier, o: Dictionary) -> Array:
 	var l := []
 	var non := ""
 	if not a.outil_ok("valise", o):
-		non = " : outil à acheter"
+		non = " : à acheter chez Pièces Auto Express"
 	elif a.niveau("electricite") < 2:
 		non = " : électricité niveau 2"
 	l.append(["Lire la valise (habitacle)" + non, o.get("codes") is Array, non == ""])

@@ -4,7 +4,7 @@
 //   UV  = (abscisse le long de la façade depuis la première fenêtre, hauteur depuis le haut de la face) en mètres ;
 //   UV2 = (style × 10 + option + 100 × type de fenêtres + 1000 × pas des fenêtres en décimètres, longueur utile des rangées) ;
 //   styles : 0 enduit, 1 brique, 2 pierre, 3 bureaux (bandeaux vitrés), 4 béton (usines), 5 uni (socle, corniches ; option 1 :
-//   lumineux la nuit), 6 vitrine de commerce (Devantures : UV en mètres depuis le bas à gauche, UV2 = (60 + genre × 100 +
+//   lumineux la nuit), 6 vitrine de commerce (Devantures : UV en mètres depuis le bas à gauche, UV2 = (60 + 1 pour un café + genre × 100 +
 //   graine × 10000, largeur)) ; option 1 des murs : rez-de-chaussée commerçant.
 shader_type spatial;
 
@@ -38,12 +38,12 @@ vec3 article(float id, vec3 accent) {
 
 // Pièce peinte derrière une vitre : on suit le regard jusqu'au mur, au sol ou au plafond d'une boîte (aucun maillage).
 // o : point de la vitre (abscisse, hauteur) ; d : regard dans le repère de la façade (z > 0 vers l'intérieur).
-vec3 boutique_interieure(vec2 o, vec3 d, float largeur, float genre, float graine) {
+vec3 boutique_interieure(vec2 o, vec3 d, float largeur, float genre, float graine, bool cafe) {
 	const float PROF = 4.0;
 	const float HAUT = 3.0;
 	// couleur dominante du magasin (murs, meubles) et des articles : une famille de teintes par genre de commerce
 	vec3 accent = 0.45 + 0.4 * cos(vec3(0.0, 2.1, 4.2) + genre * 2.4);
-	if (genre == 1.0 || genre == 12.0 || genre == 19.0 || genre == 22.0) {
+	if (cafe) {
 		accent = vec3(0.6, 0.27, 0.1);       // cafés et restaurants : bois et cuivre
 	}
 	vec3 mur = mix(vec3(0.62, 0.52, 0.38), accent, 0.35) * (hash(vec2(genre, 1.0)) < 0.4 ? 0.6 : 1.0);
@@ -198,7 +198,7 @@ void fragment() {
 			vec3 n = normalize(normale_monde);
 			vec3 droite = vec3(n.z, 0.0, -n.x);
 			vec3 vue = normalize(pos_monde - CAMERA_POSITION_WORLD);
-			vec3 dedans = boutique_interieure(v, vec3(dot(vue, droite), vue.y, -dot(vue, n)), l, genre, graine);
+			vec3 dedans = boutique_interieure(v, vec3(dot(vue, droite), vue.y, -dot(vue, n)), l, genre, graine, boutique);
 			float ouvert = mix(1.0, step(0.3, hash(vec2(genre, graine))), nuit);
 			albedo = dedans * 0.12;
 			emission = dedans * mix(vec3(0.26), vec3(1.0, 0.84, 0.62) * 0.9, nuit) * mix(0.06, 1.0, ouvert);

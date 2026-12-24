@@ -388,19 +388,7 @@ static func _lieu_dit(e: Dictionary, s: float, nom: String, abri: bool, dec: Dec
 		dec.uni(Vector3(q.x, 0.95, q.y), Vector3(0.09, 1.9, 0.09), Color(0.6, 0.62, 0.65))
 	if not abri:
 		return
-	var q := ch.pos(s + 18.0, demi + 3.4)
-	var n := Node3D.new()
-	n.position = Vector3(q.x, 0, q.y)
-	n.rotation.y = ry - PI * 0.5
-	dec.fixe.add_child(n)
-	var gris := Outils3D.materiau(Color("3a4048"), 0.5, 0.4)
-	Outils3D.boite(n, Vector3(3.4, 0.12, 1.6), Vector3(0, 2.45, 0), gris)
-	for x: float in [-1.6, 1.6]:
-		Outils3D.boite(n, Vector3(0.08, 2.4, 1.4), Vector3(x, 1.2, 0), Outils3D.materiau(Color("5a6068"), 0.5, 0.3))
-	Outils3D.boite(n, Vector3(3.3, 2.0, 0.05), Vector3(0, 1.3, -0.7), Outils3D.materiau(Color("8aa0b0"), 0.2, 0.2))
-	Outils3D.boite(n, Vector3(2.4, 0.08, 0.4), Vector3(0, 0.5, -0.4), Outils3D.materiau(Color("8a6a48"), 0.8))
-	Outils3D.boite(n, Vector3(0.9, 1.3, 0.05), Vector3(1.0, 1.25, -0.66), Outils3D.materiau(Color("e8d860"), 0.7))
-	dec.collision(Vector3(q.x, 1.2, q.y), Vector3(3.4, 2.4, 1.6), n.rotation.y)
+	dec.mobilier_rue(e, s + 18.0, 1.0, "abribus", demi + 3.4, 0.0)
 
 
 ## Mur antibruit : soubassement de béton, panneaux de bois, poteaux tous les 4 m.
@@ -511,17 +499,17 @@ static func _hameau(u: Dictionary, h: Dictionary, regions: Regions) -> void:
 				var etages := 1 + (1 if rng.randf() < 0.6 else 0)
 				var ww := w if axe_x else d
 				var dd := d if axe_x else w
-				dec.batiments.batiment({"x": q.x, "z": q.y, "w": ww, "d": dd, "H": etages * 3.0 + 0.6, "devant": devant, "style": Batiments.PIERRE if rng.randf() < 0.5 else Batiments.ENDUIT,
-					"teinte": Monde.couleur(teintes[rng.randi() % teintes.size()]), "toit": "pans", "teinte_toit": Color(0.66, 0.38, 0.29), "couleur_porte": Monde.couleur([0x3a5a4a, 0x7a2a2a, 0x2a4a7a][n % 3])})
-				dec.collision(Vector3(q.x, 3, q.y), Vector3(ww, 6, dd))
-				var f := Batiments._normale(devant)
-				var pf := Vector3(q.x, 0, q.y) + f * ((dd if absf(f.z) > 0.5 else ww) * 0.5)
-				if rng.randf() < 0.6:
-					dec.applique(pf + Vector3(f.z, 0, -f.x) * 0.95, f)
-				if n == 1 or n == 4:
-					var en := Enseigne.creer(racine, "BOULANGERIE" if n == 1 else "CAFÉ DU COMMERCE", "", Color("8a4a1a") if n == 1 else Color("1a5a3a"), Color.WHITE, 4.0, 0.7, true, 160.0)
-					en.position = pf + f * 0.14 + Vector3(0, 3.1, 0)
-					en.rotation.y = atan2(f.x, f.z)
+				if n in [1, 4, 6]:
+					dec.commerce({"x": q.x, "z": q.y, "w": ww, "d": dd, "H": 7.6, "devant": devant, "style": Batiments.PIERRE if n == 4 else Batiments.ENDUIT,
+						"teinte": Monde.couleur(teintes[rng.randi() % teintes.size()]), "toit": "pans", "teinte_toit": Color(0.66, 0.38, 0.29)}, "village", 6.0)
+				else:
+					dec.batiments.batiment({"x": q.x, "z": q.y, "w": ww, "d": dd, "H": etages * 3.0 + 0.6, "devant": devant, "style": Batiments.PIERRE if rng.randf() < 0.5 else Batiments.ENDUIT,
+						"teinte": Monde.couleur(teintes[rng.randi() % teintes.size()]), "toit": "pans", "teinte_toit": Color(0.66, 0.38, 0.29), "couleur_porte": Monde.couleur([0x3a5a4a, 0x7a2a2a, 0x2a4a7a][n % 3])})
+					dec.collision(Vector3(q.x, 3, q.y), Vector3(ww, 6, dd))
+					var f := Batiments._normale(devant)
+					var pf := Vector3(q.x, 0, q.y) + f * ((dd if absf(f.z) > 0.5 else ww) * 0.5)
+					if rng.randf() < 0.6:
+						dec.applique(pf + Vector3(f.z, 0, -f.x) * 0.95, f)
 				n += 1
 				if not await regions.tranche():
 					return
@@ -554,6 +542,10 @@ static func _hameau(u: Dictionary, h: Dictionary, regions: Regions) -> void:
 			var q := ch.pos(s + (14.0 if sd < 0.0 else 0.0), sd * (demi + 1.5))
 			dec.lampadaire(q, ch.pos(s + (14.0 if sd < 0.0 else 0.0), 0.0) - q, 6.0)
 		s += 28.0
+	dec.mobilier_rue(e, h.place + 17.0, 1.0, "abribus", demi + 3.2, 0.0)
+	for q: Vector2 in [Vector2(-6.5, 0.0), Vector2(6.5, 0.0)]:      # bancs de la place, tournés vers la fontaine
+		var pb := pq + t * q.x
+		dec.trottoir(0.1).banc(pb, atan2(pq.x - pb.x, pq.y - pb.y), false)
 	if not await regions.tranche():
 		return
 	u.maisons_hameau = n

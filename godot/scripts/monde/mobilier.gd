@@ -22,7 +22,8 @@ var _nb_lumieres := 20
 var _nuit := 0.0
 var _minuterie := 0.0
 var places: Array[Dictionary] = []         ## où s'asseoir ou attendre : {pos (sol), ry, genre (Habitues.HEURES), assise (hauteur ; 0 : debout)}
-var terrasses := TerrassesVille.new()
+var terrasses := Terrasses.new()
+var trottoir: Trottoir
 var _rng := RandomNumberGenerator.new()
 var _murs: Node3D
 var _fixe: Node3D                          ## détails fixes (fusionnés à la fin)
@@ -39,8 +40,11 @@ func _ready() -> void:
 	_lampadaires()
 	_feux()
 	_arbres()
+	trottoir = Trottoir.new(_fixe, places, func(p: Vector3, taille: Vector3, ry: float) -> void:
+		var mur := Outils3D.mur(_murs, taille, p)
+		mur.rotation.y = ry, _libre, Ville.HAUTEUR_TROTTOIR)
 	_bancs_et_abribus()
-	terrasses.poser(self)
+	_terrasses()
 	_bouches_incendie()
 	_panneaux_direction()
 	Outils3D.fusionner(_fixe)
@@ -140,11 +144,6 @@ func _libre(x: float, z: float, r: float) -> bool:
 		if c.intersects(b.grow(0.5)):
 			return false
 	return true
-
-
-## Note une place pour les gens de Circulation. `pos` : point au sol (sa hauteur est corrigée), ry : direction du regard.
-func ajouter_place(pos: Vector3, ry: float, genre: String, assise: float) -> void:
-	places.append({"pos": Vector3(pos.x, Ville.HAUTEUR_TROTTOIR, pos.z), "ry": ry, "genre": genre, "assise": assise})
 
 
 # ═══════════ Lampadaires (js/45b : lamp) ═══════════
@@ -436,62 +435,19 @@ func _bancs_et_abribus() -> void:
 		[-100, 141.7, 0.0], [60, 158.3, PI], [-60, -141.7, 0.0], [100, -158.3, PI], [-141.7, -60, PI * 0.5], [141.7, 70, -PI * 0.5], [8.3, -80, -PI * 0.5], [-8.3, 90, PI * 0.5],
 		[-104, 8.4, PI], [-30, -8.3, 0.0], [62, 8.4, PI], [76, -8.3, 0.0], [130, -8.3, 0.0], [-60, 141.7, 0.0], [20, 141.7, 0.0], [110, 158.3, PI], [-110, -158.3, PI], [30, -141.7, 0.0],
 		[8.3, 45, -PI * 0.5], [-8.3, -45, PI * 0.5], [8.3, 105, -PI * 0.5], [-8.3, -110, PI * 0.5], [141.7, -50, -PI * 0.5], [-141.7, 60, PI * 0.5]]
-	var bois := Outils3D.materiau(Color(0.48, 0.31, 0.19), 0.7)
-	var fonte := Outils3D.materiau(Color(0.17, 0.19, 0.21), 0.5, 0.6)
-	var vert_fonce := Outils3D.materiau(Color(0.18, 0.35, 0.23), 0.6, 0.3)
 	for b: Array in bancs:
-		var p := Vector3(float(b[0]), Ville.HAUTEUR_TROTTOIR, float(b[1]))
-		if not _libre(p.x, p.z, 0.9):
-			continue
-		var n := Node3D.new()
-		n.position = p
-		n.rotation.y = float(b[2])
-		_fixe.add_child(n)
-		for dz: float in [-0.1, 0.12]:
-			Outils3D.boite(n, Vector3(1.7, 0.06, 0.2), Vector3(0, 0.46, dz), bois)
-		for y: float in [0.82, 0.7]:
-			Outils3D.boite(n, Vector3(1.7, 0.07, 0.05), Vector3(0, y, -0.22), bois)
-		for s: float in [-1.0, 1.0]:
-			Outils3D.boite(n, Vector3(0.07, 0.46, 0.5), Vector3(s * 0.78, 0.23, 0), fonte)
-			Outils3D.boite(n, Vector3(0.07, 0.5, 0.05), Vector3(s * 0.78, 0.65, -0.22), fonte)
-		for s: float in [-0.42, 0.42]:
-			ajouter_place(n.transform * Vector3(s, 0, 0.0), n.rotation.y, "banc", 0.49)
-		# poubelle à côté, sur le trottoir
-		var cote := n.transform.basis.x * 2.2
-		var pb := p + cote
-		Outils3D.cylindre(_fixe, 0.25, 0.85, pb + Vector3(0, 0.43, 0), vert_fonce, 10)
-		Outils3D.cylindre(_fixe, 0.28, 0.07, pb + Vector3(0, 0.88, 0), fonte, 10)
-		Outils3D.poteau(_murs, 0.28, 0.9, pb + Vector3(0, 0.45, 0))
-	# abribus : toit, vitres, banc, affiche
-	var verre := StandardMaterial3D.new()
-	verre.albedo_color = Color(0.8, 0.9, 0.95, 0.22)
-	verre.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	verre.roughness = 0.05
-	verre.metallic = 0.2
+		if _libre(b[0], b[1], 0.9):
+			trottoir.banc(Vector2(b[0], b[1]), b[2])
 	for a: Array in [[-50, -9.1, 0.0], [38, 9.2, PI], [-9.2, 70, PI * 0.5], [9.2, -90, -PI * 0.5], [100, -9.1, 0.0]]:
-		var p := Vector3(float(a[0]), Ville.HAUTEUR_TROTTOIR, float(a[1]))
-		if not _libre(p.x, p.z, 1.6):
-			continue
-		var n := Node3D.new()
-		n.position = p
-		n.rotation.y = float(a[2])
-		_fixe.add_child(n)
-		for s: float in [-1.0, 1.0]:
-			Outils3D.boite(n, Vector3(0.1, 2.6, 0.1), Vector3(s * 1.6, 1.3, -0.5), fonte)
-			Outils3D.boite(n, Vector3(0.04, 2.3, 1.0), Vector3(s * 1.6, 1.3, 0), verre).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		Outils3D.boite(n, Vector3(3.6, 0.12, 1.6), Vector3(0, 2.66, 0), fonte)
-		Outils3D.boite(n, Vector3(3.2, 2.3, 0.04), Vector3(0, 1.3, -0.55), verre).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		Outils3D.boite(n, Vector3(1.5, 0.06, 0.4), Vector3(-0.4, 0.46, -0.3), Outils3D.materiau(Color(0.42, 0.43, 0.46), 0.5, 0.4))
-		Outils3D.boite(n, Vector3(1.0, 1.5, 0.03), Vector3(1.05, 1.3, -0.5), Outils3D.materiau(Color(0.95, 0.93, 0.85), 0.6, 0.0, 0.25))
-		Outils3D.boite(n, Vector3(1.0, 0.25, 0.035), Vector3(1.05, 1.9, -0.5), Outils3D.materiau(Color(0.75, 0.16, 0.1), 0.6, 0.0, 0.25))
-		var t := Enseigne.texte(n, "VENTE PRIVÉE\n−50 %", Color(0.15, 0.15, 0.15), 0.12, 0.9, 40.0)
-		t.position = Vector3(1.05, 1.35, -0.47)
-		for s: float in [-0.78, -0.12]:
-			ajouter_place(n.transform * Vector3(s, 0, -0.28), n.rotation.y, "abribus", 0.49)
-		for q: Array in [[0.75, 0.15, 0.4], [1.95, 0.35, -0.7], [-1.95, 0.3, 0.5]]:
-			ajouter_place(n.transform * Vector3(q[0], 0, q[1]), n.rotation.y + float(q[2]), "abribus", 0.0)
-		var mur := Outils3D.mur(_murs, Vector3(3.6, 2.6, 0.3), Vector3(0, 1.3, -0.5))
-		mur.reparent(n, false)
+		if _libre(a[0], a[1], 1.6):
+			trottoir.abribus(Vector2(a[0], a[1]), a[2])
+
+
+## Terrasses des cafés dont la façade donne sur un trottoir (et non sur le cœur d'un îlot).
+func _terrasses() -> void:
+	terrasses.poser(trottoir, ville.batiments.devantures.poses.filter(func(c: Dictionary) -> bool:
+		var en_z := absf(c.n.z) > 0.5
+		return _pres(c.pos.z if en_z else c.pos.x, Monde.RZ if en_z else Monde.RX, 14.0)))
 
 
 # ═══════════ Bouches d'incendie ═══════════

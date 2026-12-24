@@ -7,7 +7,7 @@ func tests() -> Array:
 		["Atelier à deux : horloge et clients de l'hôte chez l'invité, chacun son argent", _test_atelier_etat],
 		["Atelier à deux : une voiture faite et rendue par l'invité, payée une fois, chacun son expérience", _test_atelier_travail],
 		["Atelier à deux : le même geste demandé deux fois n'est fait, payé et compté qu'une fois", _test_atelier_double],
-		["Atelier à deux : l'invité cherche la panne, la trouve et la répare avec les gestes", _test_panne],
+		["Atelier à deux : l'invité cherche la panne, la trouve, la répare geste par geste, rend la voiture et est payé une fois", _test_panne],
 		["Atelier à deux : vidange par l'invité, voiture menée sur le pont, gestes tenus", _test_atelier_vidange],
 		["Atelier à deux : l'invité part ou est coupé, ses pièces reviennent, rien ne change chez l'hôte", _test_atelier_depart],
 		["Atelier à deux : la partie de l'invité n'est jamais remplacée par celle de l'hôte", _test_atelier_sauvegarde],
@@ -134,9 +134,46 @@ func _test_panne() -> Array:
 	r.etapes = "en cause : alternateur" in await fiche.call()
 	# le premier geste, fait par l'invité, se voit des deux côtés
 	await b.dire("point", ["pieces:%s:fix:alternateur:0" % o.id, "fait"])
-	r.geste = await _jusqua(func() -> bool: return int((a.familles_de(o)[0] as GestesPieces).e.s.alternateur.f[0]) == 0, 8.0)
+	var s: Dictionary = (a.familles_de(o)[0] as GestesPieces).e.s.alternateur
+	r.geste = await _jusqua(func() -> bool: return int(s.f[0]) == 0, 8.0)
+	# jusqu'au bout : chaque geste attend que l'invité ait vu le précédent
+	var chez_lui := func(fini: Callable) -> bool:
+		return not (await _vu(b, func(x: Dictionary) -> bool: return fini.call(x.ordres[o.id].gestes[0].s.alternateur))).is_empty()
+	var faire := func(nom: String, fini: Callable) -> bool:
+		await b.dire("point", ["pieces:%s:%s" % [o.id, nom], "fait"])
+		return await _jusqua(func() -> bool: return fini.call(s), 8.0) and await chez_lui.call(fini)
+	await chez_lui.call(func(x: Dictionary) -> bool: return int(x.f[0]) == 0)
+	r.pas_encore = a.pret_a_rendre(o) != ""
+	r.fix1 = await faire.call("fix:alternateur:1", func(x: Dictionary) -> bool: return int(x.f[1]) == 0)
+	r.sortie = await faire.call("fix:alternateur:2", func(x: Dictionary) -> bool: return int(x.f[2]) == 0 and int(x.x) == 1)
+	r.usee_en_main = _s().atelier.mains.nombre("usagee", "alternateur") == 1
+	# la pièce neuve : prise à l'étagère de l'atelier de l'hôte
+	a.stock.ajouter("garage1", "alternateur", 1)
+	await _pied(b, a.garages["garage1"].etagere.global_position + Vector3(0.8, 0, 0))
+	await b.dire("agir", ["prendre", "garage1", "alternateur"])
+	r.neuve = not (await _vu(b, func(x: Dictionary) -> bool: return "neuve:alternateur" in x.mains)).is_empty()
+	await _pied(b, _a_cote(o))
+	r.posee = await faire.call("piece:alternateur", func(x: Dictionary) -> bool: return int(x.x) == 2) and o.done.has("alternateur")
+	for i in 3:
+		r["resserre%d" % i] = await faire.call("fix:alternateur:%d" % i, func(x: Dictionary) -> bool: return int(x.f[i]) == 1)
+	await b.dire("agir", ["capot", o.id, ""])
+	await _vu(b, func(x: Dictionary) -> bool: return x.ordres[o.id].capot == 0.0)
+	r.prete = a.pret_a_rendre(o) == ""
+	# rendue, et la demande répétée ne paie pas deux fois
+	var rendues := []
+	a.travail_rendu.connect(func(j: Dictionary) -> void: rendues.append(j))
+	var argent := Partie.argent
+	await b.dire("agir", ["rendre", o.id, ""])
+	await b.dire("agir", ["rendre", o.id, ""])
+	r.rendue = await _jusqua(func() -> bool: return rendues.size() == 1)
+	var paye: float = rendues[0].pay if not rendues.is_empty() else 0.0
+	r.resolue = not rendues.is_empty() and rendues[0].resolu and rendues[0].travaux == ["alternateur"]
+	r.payee = paye > 0.0 and not (await _vu(b, func(x: Dictionary) -> bool: return absf(x.argent - 777.0 - paye) < 0.01)).is_empty()
+	await _images(120)
+	r.une_fois = rendues.size() == 1 and not (await _vu(b, func(x: Dictionary) -> bool: return absf(x.argent - 777.0 - paye) < 0.01)).is_empty()
+	r.pas_a_l_hote = Partie.argent == argent
 	b.queue_free()
-	return _bilan(r)
+	return [r.values().all(func(x: bool) -> bool: return x), "%s · payé %s" % [r, Partie.euros(paye)]]
 
 
 func _test_atelier_double() -> Array:

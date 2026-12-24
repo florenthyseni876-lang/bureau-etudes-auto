@@ -22,32 +22,80 @@ const COMMERCES := [
 	["ASSURANCES", 0x3a4c86, 0xffffff, -1], ["LE PETIT BISTROT", 0x1c4a44, 0xf0d692, 0x1f5a52],
 	["JOUETS", 0xc9562a, 0xfff3d2, 0xe08a3a], ["TRAITEUR", 0x33302c, 0xe6c98a, 0x6b2f3a],
 	["SALON DE THÉ", 0x8aa8a0, 0x33302c, 0xe6ddc8], ["PAPETERIE", 0x2c4f86, 0xffe07a, -1],
+	# port
+	["LA CRIÉE", 0x1f5f7a, 0xf4f4ea, 0x2f7f9c], ["ACCASTILLAGE", 0x1b2f4d, 0xf2d27a, -1], ["BAR DES DOCKERS", 0x7a3220, 0xf6e6c0, 0xa84a2c],
+	["CORDAGES ET VOILES", 0xd9d2bf, 0x1f3c5c, -1], ["LE GRAND LARGE", 0x17466a, 0xffffff, 0x2a6a9a], ["TOUT POUR LA PÊCHE", 0x2f6a5a, 0xffe9a8, 0x3f8a72],
+	# montagne et corniche
+	["LOCATION DE SKIS", 0xb5342a, 0xffffff, -1], ["AUBERGE DU COL", 0x5e3c22, 0xf4dfae, 0x8a3a2a], ["MATÉRIEL DE MONTAGNE", 0x3a5a44, 0xf4ecd2, -1],
+	["SOUVENIRS", 0x7a5230, 0xfff0c8, 0xb8763a], ["GLACIER", 0xe8d8d4, 0xb23a5a, 0xe08aa0], ["LE MISTRAL", 0x2a5a9a, 0xffffff, 0x3f78c0],
+	["POISSONNERIE", 0x2d7f9c, 0xffffff, 0x3a93b0],
+	# banlieue sous les pins
+	["JARDINERIE", 0x3c6b2e, 0xf6f2dc, 0x5f9a46], ["BOIS ET CHAUFFAGE", 0x6e4a2a, 0xf6dfae, -1], ["LAVERIE", 0x3a86b0, 0xffffff, -1],
+	["CYCLES", 0xc8501e, 0xffffff, -1], ["CAFÉ DES PINS", 0x2c5a3a, 0xf4e6bc, 0x3f7a4c],
+	# villages
+	["CAFÉ DE LA PLACE", 0x7c2a1c, 0xf7ecd2, 0xa03a28], ["CRÊPERIE", 0x3a5f86, 0xfff2cc, 0x4f7cab], ["PRODUITS DE LA FERME", 0x5a6b2c, 0xfff2c4, 0x7c9040],
+	["MIEL ET CONFITURES", 0xb07a22, 0xfff6da, 0xd09a3a], ["GRAINETERIE", 0x6a5a34, 0xf4e6b4, -1], ["FERRONNERIE", 0x2e3034, 0xe0a24a, -1],
 ]
+## Les commerces de chaque sorte de lieu ; la ville prend les 24 premiers.
+const LIEUX := {
+	"port": ["LA CRIÉE", "BAR DES DOCKERS", "ACCASTILLAGE", "LE GRAND LARGE", "TOUT POUR LA PÊCHE", "CORDAGES ET VOILES", "TABAC · PRESSE", "QUINCAILLERIE"],
+	"montagne": ["AUBERGE DU COL", "LOCATION DE SKIS", "FROMAGERIE", "MATÉRIEL DE MONTAGNE", "SOUVENIRS"],
+	"corniche": ["LE MISTRAL", "GLACIER", "POISSONNERIE", "SOUVENIRS", "ACCASTILLAGE", "CRÊPERIE", "BOULANGERIE"],
+	"pins": ["CAFÉ DES PINS", "BOULANGERIE", "JARDINERIE", "PHARMACIE", "PIZZERIA", "CYCLES", "COIFFURE", "LAVERIE", "BOIS ET CHAUFFAGE", "FLEURISTE"],
+	"village": ["CAFÉ DE LA PLACE", "BOULANGERIE", "PRODUITS DE LA FERME", "ÉPICERIE", "CRÊPERIE", "BOUCHERIE", "MIEL ET CONFITURES", "FERRONNERIE", "GRAINETERIE"],
+}
+const NB_VILLE := 24
 ## Commerces qui sortent des tables sur le trottoir (terrasses : TerrassesVille).
-const CAFES := ["CAFÉ DES SPORTS", "LE PETIT BISTROT", "PIZZERIA", "SALON DE THÉ"]
+const CAFES := ["CAFÉ DES SPORTS", "LE PETIT BISTROT", "PIZZERIA", "SALON DE THÉ", "BAR DES DOCKERS", "LE GRAND LARGE", "AUBERGE DU COL", "GLACIER",
+	"LE MISTRAL", "CAFÉ DES PINS", "CAFÉ DE LA PLACE", "CRÊPERIE"]
 
 var bat: Batiments                     ## seulement pendant poser() : Batiments nous garde, l'inverse ferait une boucle jamais libérée
 var poses: Array[Dictionary] = []      ## commerces nommés : {nom, pos (pied de la vitrine), n (vers la rue), l (largeur), porte (abscisse vers la droite)}
-var _lettres := {}                     ## nom → [maillage des lettres, largeur pour 1 m de haut]
+var _suivant := {}                     ## lieu → rang du prochain commerce dans LIEUX
+var lettres := {}                      ## nom → [maillage des lettres, largeur pour 1 m de haut]
 
 
-## Partage la façade sur rue en commerces de 5 à 10 m. `noms` faux : vitrines sans nom (lieux du jeu, qui ont leur enseigne).
+## Partage la façade sur rue en commerces de 5 à 10 m. `lieu` : « ville » ou une clé de LIEUX ; vide : vitrines sans nom (lieux
+## du jeu, qui ont leur enseigne).
 ## f : pied du milieu de la façade ; n : normale vers la rue ; long : longueur de la façade.
-func poser(b: Batiments, f: Vector3, n: Vector3, long: float, noms: bool, peinture: Color, rng: RandomNumberGenerator) -> void:
+func poser(b: Batiments, f: Vector3, n: Vector3, long: float, lieu: String, peinture: Color, rng: RandomNumberGenerator) -> void:
 	bat = b
 	var nb := clampi(roundi((long - 0.6) / LARGEUR_VOULUE), 1, 4)
 	var l := (long - 0.6) / nb
 	var droite := Vector3.UP.cross(n)
 	for i in nb:
 		var pied := f + droite * ((i + 0.5) * l - long * 0.5 + 0.3)
-		var k := rng.randi() % COMMERCES.size()
-		while noms and _deja_pres(COMMERCES[k][0], pied):
-			k = (k + 7) % COMMERCES.size()
-		_commerce(pied, n, droite, l, k if noms else -1, peinture, rng)
+		_commerce(pied, n, droite, l, _choisir(lieu, pied, rng) if lieu != "" else -1, peinture, rng)
 	bat = null
 
 
-## Un commerce du même nom à moins de 30 m ? (7 est premier avec le nombre de commerces : la recherche les essaie tous)
+## Rang d'un commerce du lieu : au hasard en ville, dans l'ordre ailleurs (les plus parlants d'abord) ; jamais deux pareils à
+## moins de 30 m, sauf s'il n'y a plus de choix.
+func _choisir(lieu: String, p: Vector3, rng: RandomNumberGenerator) -> int:
+	var k := rng.randi() % NB_VILLE
+	if LIEUX.has(lieu):
+		var noms: Array = LIEUX[lieu]
+		var debut: int = _suivant.get(lieu, 0)
+		_suivant[lieu] = debut + 1
+		for i in noms.size():
+			if not _deja_pres(noms[(debut + i) % noms.size()], p):
+				return _rang(noms[(debut + i) % noms.size()])
+		return _rang(noms[debut % noms.size()])
+	for i in NB_VILLE:
+		if not _deja_pres(COMMERCES[k][0], p):
+			break
+		k = (k + 7) % NB_VILLE            # 7 et 24 premiers entre eux : tous sont essayés
+	return k
+
+
+static func _rang(nom: String) -> int:
+	for i in COMMERCES.size():
+		if COMMERCES[i][0] == nom:
+			return i
+	return 0
+
+
+## Un commerce du même nom à moins de 30 m ?
 func _deja_pres(nom: String, p: Vector3) -> bool:
 	for c in poses:
 		if c.nom == nom and (c.pos as Vector3).distance_squared_to(p) < 900.0:
@@ -67,7 +115,8 @@ func _commerce(p: Vector3, n: Vector3, droite: Vector3, l: float, k: int, peintu
 	var b := p + droite * lv * 0.5 + n * 0.09
 	var haut := Vector3(0, HAUT_VITRINE, 0)
 	var st := bat._st(bat._murs, p.x, p.z)
-	var code := Vector2(VITRINE * 10 + maxi(k, 0) * 100 + graine * 10000, lv)
+	var cafe := k >= 0 and String(COMMERCES[k][0]) in CAFES
+	var code := Vector2(VITRINE * 10 + (1 if cafe else 0) + maxi(k, 0) * 100 + graine * 10000, lv)
 	var coins := [[a, Vector2(0, 0)], [b, Vector2(lv, 0)], [b + haut, Vector2(lv, HAUT_VITRINE)], [a + haut, Vector2(0, HAUT_VITRINE)]]
 	for i: int in [0, 2, 1, 0, 3, 2]:
 		st.set_color(bois)
@@ -136,9 +185,9 @@ func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, teinte: Color) -> voi
 
 ## Nom du commerce, en lettres de 34 cm au plus, réduit pour tenir dans `large`.
 func _nom(nom: String, centre: Vector3, n: Vector3, droite: Vector3, large: float, encre: Color) -> void:
-	if not _lettres.has(nom):
-		_lettres[nom] = _maillage_nom(nom, encre)
-	var m: Array = _lettres[nom]
+	if not lettres.has(nom):
+		lettres[nom] = _maillage_nom(nom, encre)
+	var m: Array = lettres[nom]
 	var e := minf(0.34, large / float(m[1]))
 	var st := bat._st(bat._murs, centre.x, centre.z)
 	st.append_from(m[0], 0, Transform3D(Basis(droite, Vector3.UP, n).scaled_local(Vector3.ONE * e), centre))

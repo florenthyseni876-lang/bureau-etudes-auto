@@ -79,6 +79,11 @@ func suivant() -> Array[String]:
 	return []
 
 
+## Un geste que rien n'impose, mais qui compte dans la note, reste à faire (lire la jauge) : l'aide le montre quand même.
+func conseil() -> bool:
+	return false
+
+
 func blocage() -> Array:
 	return []
 
@@ -129,6 +134,37 @@ func ecrire() -> Dictionary:
 
 func lire(_d: Dictionary) -> void:
 	pass
+
+
+## Remet dans `ici` l'état `lu` (sauvegarde, ou envoi de l'hôte) SANS remplacer les dictionnaires ni les listes qu'il contient :
+## les points d'interaction gardent celui de leur pièce ou de leur roue, et un remplacement les laisserait sur l'ancien état.
+static func reprendre(ici: Dictionary, lu: Dictionary, dedans := false) -> void:
+	if dedans:      # ce qui n'y est plus (vis du bac…) s'en va ; une pièce entière reste
+		for k: Variant in ici.keys():
+			if not lu.has(k) and not ici[k] is Dictionary:
+				ici.erase(k)
+	for k: Variant in lu:
+		var a: Variant = ici.get(k)
+		var b: Variant = lu[k]
+		if a is Dictionary and b is Dictionary:
+			reprendre(a, b, true)
+		elif a is Array and b is Array:
+			_reprendre_liste(a, b)
+		else:
+			ici[k] = b
+
+
+static func _reprendre_liste(ici: Array, lu: Array) -> void:
+	if ici.size() != lu.size():
+		ici.assign(lu)
+		return
+	for i in lu.size():
+		if ici[i] is Dictionary and lu[i] is Dictionary:
+			reprendre(ici[i], lu[i], true)
+		elif ici[i] is Array and lu[i] is Array:
+			_reprendre_liste(ici[i], lu[i])
+		else:
+			ici[i] = lu[i]
 
 
 ## La pièce est posée (neuve) : l'ordre la compte comme remplacée, son usure repart à zéro.
