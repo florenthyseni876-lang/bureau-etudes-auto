@@ -33,9 +33,13 @@ static func coque(S: FormeCaisse) -> GeoVoiture:
 ## Habitacle : flanc, arrondi d'arête et toit bombé, du pied de lunette au pied du pare-brise (60 tranches).
 static func habitacle(S: FormeCaisse) -> GeoVoiture:
 	var anneaux := []
-	var N := 60
-	for k in N + 1:
-		anneaux.append(S.anneau_habitacle(S.zrb + (S.zc - S.zrb) * (0.5 - 0.5 * cos(PI * k / N))))
+	# lunette : tranches régulières le long du verre, avec une tranche exactement à chaque bord de la baie
+	for z: float in [S.zrb, (S.zrb + S.z_lun_bas) * 0.5]:
+		anneaux.append(S.anneau_habitacle(z))
+	for k in 13:
+		anneaux.append(S.anneau_habitacle(S.z_le_long(S.z_lun_haut, S.z_lun_bas, 1.0 - k / 12.0)))
+	for k in range(1, 46):
+		anneaux.append(S.anneau_habitacle(S.z_lun_haut + (S.zc - S.z_lun_haut) * sin(PI * 0.5 * k / 45.0)))
 	return GeoVoiture.loft(anneaux, true)
 
 
@@ -53,7 +57,7 @@ static func capot(S: FormeCaisse) -> Array:
 		var fond := FormeCaisse.sstep(0.05, 0.3, t) * (1.0 - FormeCaisse.sstep(0.8, 1.0, t))
 		var pts := PackedVector2Array()
 		for k: float in ks:
-			var nervure := 0.011 * fond * exp(-pow((absf(k) - 0.4) / 0.09, 2))
+			var nervure := float(S.sh.get("nervure", 0.011)) * fond * exp(-pow((absf(k) - 0.4) / 0.09, 2))
 			pts.append(Vector2(k * w, y0 + 0.005 + bombe * (1.0 - k * k) - 0.012 * pow(absf(k), 4) + nervure))
 		return {"z": z - S.lid_lo, "pts": pts, "ferme": false}
 	var dessus := []
@@ -75,15 +79,15 @@ static func capot(S: FormeCaisse) -> Array:
 
 ## Bande de verre bombée suivant le toit, de za (bas) à zb (haut), décalée de `ecart` au-dessus de la tôle.
 static func verre_axial(S: FormeCaisse, za: float, zb: float, ecart: float, marge: float) -> GeoVoiture:
+	var zz := PackedFloat32Array()
+	for k in 15:
+		zz.append(S.z_le_long(za, zb, k / 14.0))
 	var fn := func(s: float, t: float) -> Vector3:
-		var z := za + (zb - za) * s
+		var z := zz[roundi(s * 14.0)]
 		var g := S.gz(z)
 		var reduc := FormeCaisse.sstep(0.0, 0.25, g.h)
 		var a := maxf(0.08, lerpf(g.wg - 0.07, g.wt - 0.055, reduc) + marge)
-		var x := a * (2.0 * t - 1.0)
-		var pente := (S.roof_y(z + 0.01) - S.roof_y(z - 0.01)) / 0.02
-		var k := sqrt(1.0 + pente * pente)
-		return Vector3(x, S.dessus_y(g, x) + (ecart + 0.0045) * k, z)
+		return S.point_dessus(a * (2.0 * t - 1.0), z, ecart + 0.0045)
 	return GeoVoiture.nappe(14, 8, fn, Vector3.UP)
 
 
@@ -114,39 +118,27 @@ static func anneau_de_cadre(cote: Callable, vers: Vector3, pas_par_cote: int) ->
 
 
 static func cadre_axial(S: FormeCaisse, za: float, zb: float, ecart: float, marge: float) -> GeoVoiture:
-	var dir := signf(za - zb)
-	if dir == 0.0:
-		dir = 1.0
 	var zmin := minf(za, zb)
 	var zmax := maxf(za, zb)
 	var ar := func(z: float) -> float:
 		var g := S.gz(z)
 		return maxf(0.08, lerpf(g.wg - 0.07, g.wt - 0.055, FormeCaisse.sstep(0.0, 0.25, g.h)))
-	var pt := func(x: float, z: float) -> Vector3:
-		var g := S.gz(z)
-		var pente := (S.roof_y(z + 0.01) - S.roof_y(z - 0.01)) / 0.02
-		var k := sqrt(1.0 + pente * pente)
-		return Vector3(x, S.dessus_y(g, x) + (ecart + 0.0045) * k, z)
-	# marge vers l'intérieur mesurée le long du verre : sur une lunette presque droite, 3 cm de z feraient 15 cm de haut
-	var raide := func(z: float) -> float:
-		if marge > 0.0:
-			return 1.0
-		var pente := (S.roof_y(z + 0.01) - S.roof_y(z - 0.01)) / 0.02
-		return 1.0 / sqrt(1.0 + pente * pente)
-	var ka: float = raide.call(za)
-	var kb: float = raide.call(zb)
+	var pt := func(x: float, z: float) -> Vector3: return S.point_dessus(x, z, ecart + 0.0045)
+	# marge comptée le long du verre : sur une lunette presque droite, 3 cm de z feraient 15 cm de haut
+	var bord_a := S.z_le_long(za, zb, 0.0, -marge)
+	var bord_b := S.z_le_long(za, zb, 1.0, marge)
 	var cote := func(k: int, u: float, t: float) -> Vector3:
 		var m := marge * t
+		var a := lerpf(za, bord_a, t)
+		var b := lerpf(zb, bord_b, t)
 		if k == 0:
-			var z := za + dir * m * ka
-			return pt.call((float(ar.call(za)) + m) * (2.0 * u - 1.0), z)
+			return pt.call((float(ar.call(za)) + m) * (2.0 * u - 1.0), a)
 		if k == 1:
-			var z := lerpf(za + dir * m * ka, zb - dir * m * kb, u)
+			var z := S.z_le_long(a, b, u)
 			return pt.call(float(ar.call(clampf(z, zmin, zmax))) + m, z)
 		if k == 2:
-			var z := zb - dir * m * kb
-			return pt.call((float(ar.call(zb)) + m) * (1.0 - 2.0 * u), z)
-		var z := lerpf(zb - dir * m * kb, za + dir * m * ka, u)
+			return pt.call((float(ar.call(zb)) + m) * (1.0 - 2.0 * u), b)
+		var z := S.z_le_long(a, b, 1.0 - u)
 		return pt.call(-(float(ar.call(clampf(z, zmin, zmax))) + m), z)
 	return anneau_de_cadre(cote, Vector3.UP, 8)
 
@@ -175,12 +167,12 @@ static func cadre_lateral(S: FormeCaisse, za: float, zb: float, sg: float, ecart
 
 static func vitres(S: FormeCaisse, o: Dictionary) -> void:
 	o.glass.append(verre_axial(S, S.zc - 0.03, S.zRf + 0.025, 0.0105, 0.0))
-	o.glass.append(verre_axial(S, S.zRr - 0.025, S.zrb + 0.014, 0.0105, 0.0))
+	o.glass.append(verre_axial(S, S.z_lun_haut + 0.004, S.z_lun_bas - 0.002, 0.0105, 0.0))
 	o.dark.append(cadre_axial(S, S.zc - 0.012, S.zRf + 0.04, 0.0035, 0.025))
-	o.dark.append(cadre_axial(S, S.zRr - 0.04, S.zrb + 0.012, 0.0035, 0.025))
+	o.dark.append(cadre_axial(S, S.z_lun_haut - 0.002, S.z_lun_bas, 0.0035, 0.025))
 	# bord émaillé noir sous le verre (pare-brise et lunette)
 	o.dark.append(cadre_axial(S, S.zc - 0.03, S.zRf + 0.025, 0.0065, -0.04))
-	o.dark.append(cadre_axial(S, S.zRr - 0.025, S.zrb + 0.014, 0.0065, -0.035))
+	o.dark.append(cadre_axial(S, S.z_lun_haut + 0.004, S.z_lun_bas - 0.002, 0.0065, -0.035))
 	var pw := 0.11
 	var segs := []
 	var cur := S.zS

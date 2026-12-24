@@ -183,6 +183,7 @@ static func _construire(car: Dictionary) -> Dictionary:
 	FlancsVoiture.ourlets_de_roue(S, o)
 	FlancsVoiture.coquilles_de_roue(S, o)
 	FlancsVoiture.trappe_carburant(S, o)
+	FlancsVoiture.ligne_de_hayon(S, o)
 	FlancsVoiture.baguettes(S, o)
 	FlancsVoiture.barres_de_toit(S, o)
 	FlancsVoiture.essuie_glaces(S, o)

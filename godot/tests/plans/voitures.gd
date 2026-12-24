@@ -27,6 +27,7 @@ func plans() -> Dictionary:
 		"voitures_dessus": [10.5 * 60, _plan_dessus],
 		"voitures_34_haut": [10.5 * 60, _plan_34_haut],
 		"voitures_moteurs": [11.0 * 60, _plan_moteurs.bind("")],
+		"voitures_silhouettes": [15.0 * 60, _plan_silhouettes],
 		"voitures_marques": [15.0 * 60, _plan_marques],
 		"voitures_exterieurs": [15.0 * 60, _plan_exterieurs],
 		"voitures_dessous": [11.0 * 60, _plan_sous_les_voitures],
@@ -518,3 +519,31 @@ func _planche_exterieurs(l: Array, serree := false) -> Image:
 	if not un:
 		planche.crop(384 * mini(5, l.size()), 432 * ceili(l.size() / 5.0))
 	return planche
+
+
+## Silhouettes : une colonne par modèle ; profil (même échelle pour tous), trois quarts avant, trois quarts arrière. SUFFIXE=_avant…
+func _plan_silhouettes() -> void:
+	_preparer_studio()
+	for c in _studio.get_children():
+		if c is Carrosserie:
+			c.queue_free()
+	var e := OS.get_environment("MOTEURS")
+	var l: Array = Array(e.split(",")) if e != "" else ["clio4", "golf4", "c220d", "p3008", "kangoo2"]
+	var planche := Image.create(480 * l.size(), 750, false, Image.FORMAT_RGB8)
+	var fov := _camera.fov
+	for i in l.size():
+		var c := _poser(l[i], Vector3.ZERO, 0.0, [Color("8a1c1c"), Color("20406b"), Color("8d9298"), Color("c9cac6"), Color("4c5a45")][i % 5])
+		for j in 3:
+			_camera.fov = [14.0, 32.0, 32.0][j]
+			_camera.global_position = STUDIO + ([Vector3(13.0, 1.0, 0.0), Vector3(3.6, 1.7, 5.4), Vector3(3.6, 1.8, -5.4)][j] as Vector3)
+			_camera.look_at(STUDIO + Vector3(0.0, 0.75, 0.0))
+			await _attendre(4)
+			await RenderingServer.frame_post_draw
+			var im := get_viewport().get_texture().get_image()
+			im.convert(Image.FORMAT_RGB8)
+			im.resize(480, 270, Image.INTERPOLATE_LANCZOS)
+			planche.blit_rect(im, Rect2i(0, 10, 480, 250), Vector2i(i * 480, j * 250))
+		c.queue_free()
+		await _attendre(1)
+	_camera.fov = fov
+	planche.save_png("res://captures/voitures_silhouettes%s.png" % OS.get_environment("SUFFIXE"))

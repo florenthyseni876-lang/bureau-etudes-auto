@@ -41,6 +41,8 @@ var toit: CourbeLisse
 var ybw: float              ## bas des vitres
 var zS: float               ## début (avant) et fin (arrière) de la vitre latérale
 var zE: float
+var z_lun_haut: float       ## haut et bas de la baie de lunette (marges comptées le long du verre)
+var z_lun_bas: float
 var pilier_z := PackedFloat32Array()
 
 ## Repères posés pendant la construction (portes, poignées, feux, plaques, trappe, essuie-glaces…) : nom → valeur.
@@ -130,7 +132,7 @@ static func creer(voiture: Dictionary) -> FormeCaisse:
 	S.arz = S.afz - S.WB
 	var sh := S.sh
 	S._uc = float(sh.uc)
-	S._ub = float(sh.ub)
+	S._ub = minf(float(sh.ub), 1.0 - 0.09 / S.L)   # le pied de lunette reste en avant de l'arrondi du bout
 	S._capot = float(sh.capot)
 	S._rampe = float(sh.rampe)
 	S._deck = float(sh.deckDrop)
@@ -273,6 +275,12 @@ func demi_section(z: float) -> PackedVector2Array:
 	var bas := minf(gc + 0.2, ep - 0.12)
 	var ys := PackedFloat32Array([yB, yB + 0.002, yB + 0.03, bas, lerpf(bas, ep, 0.55), ep - 0.022, ep, ep + 0.012,
 		lerpf(ep, yS, 0.55), yS - 0.014, yS])
+	if sh.has("pare_chocs"):
+		# deux points de la section encadrent l'arête du pare-chocs : elle reste nette
+		var pres := 1.0 - sstep(0.24, 0.44, e.z)
+		var yp := haut_pare_chocs(zf - z < z - zr)
+		ys[3] = lerpf(ys[3], yp - 0.018, pres)
+		ys[4] = lerpf(ys[4], yp + 0.024, pres)
 	for k in range(1, ys.size()):
 		ys[k] = maxf(ys[k], ys[k - 1] + 0.004)
 	var tuck := _tuck
@@ -284,7 +292,7 @@ func demi_section(z: float) -> PackedVector2Array:
 		Vector2(we * (1.0 - tuck * 0.2), ys[3]),
 		Vector2(we * (1.0 - 0.006), ys[4]),
 		Vector2(we - 0.002, ys[5]),
-		Vector2(we + 0.002, ys[6]),
+		Vector2(we + 0.002 + float(sh.get("pli", 0.0)), ys[6]),
 		Vector2(we - 0.004, ys[7]),
 		Vector2(w * (1.0 - cin * 0.72), ys[8]),
 		Vector2(w * (1.0 - cin) + 0.002, ys[9]),
@@ -299,8 +307,45 @@ func demi_section(z: float) -> PackedVector2Array:
 	var sy := vf / vfc
 	for k in pts.size():
 		pts[k] = Vector2(pts[k].x * sx, ym + (pts[k].y - ym) * sy)
+	if sh.has("pare_chocs"):
+		_pare_chocs(pts, z, e, yB, ytc, ym, sy, wf)
 	_memo_demi[cle] = pts
 	return pts
+
+
+## Haut du pare-chocs (avant ou arrière) au-dessus du sol.
+func haut_pare_chocs(front: bool) -> float:
+	var p: Array = sh.pare_chocs
+	return gc + float(p[1] if front else p[3])
+
+
+## Pare-chocs en saillie (sh.pare_chocs : [avancée avant, hauteur, avancée arrière, hauteur]) : au-dessus de lui, la face commence
+## `avancée` m plus loin ; sa section se ferme sur une tablette.
+func _pare_chocs(pts: PackedVector2Array, z: float, e: Vector3, yB: float, ytc: float, ym: float, sy: float, wf: float) -> void:
+	var front := zf - z < z - zr
+	var p: Array = sh.pare_chocs
+	var av := float(p[0] if front else p[2])
+	var d := e.z
+	var yp := haut_pare_chocs(front)
+	var E := _eF if front else _eR
+	if d > maxf(E, 0.1) + av or yp > ytc - 0.08 or yB > yp - 0.08:
+		return
+	var nn := _nF if front else _nR
+	var mb := (gc + 0.12 + yp) * 0.5
+	var vb := pow(maxf(0.0, 1.0 - pow(clampf(1.0 - d / 0.05, 0.0, 1.0), 2.6)), 1.0 / 2.6)
+	var dh := d - av
+	var lh := pow(maxf(0.0, 1.0 - pow(clampf(1.0 - dh / E, 0.0, 1.0), nn)), 1.0 / nn) if dh > 0.0 else 0.0
+	var tablette := mb + (yp - mb) * vb
+	var plafond := yp + (ytc - yp) * pow(maxf(0.0, 1.0 - pow(clampf(1.0 - dh / 0.085, 0.0, 1.0), 2.6)), 1.0 / 2.6) if dh > 0.0 else tablette
+	for k in pts.size():
+		var y := ym + (pts[k].y - ym) / maxf(sy, 0.001)      # hauteur avant l'arrondi des bouts
+		if y <= yp:
+			pts[k].y = mb + (y - mb) * vb
+		elif dh <= 0.0:
+			pts[k].y = tablette
+		else:
+			var t := sstep(yp, yp + 0.018, y)
+			pts[k] = Vector2(pts[k].x * lerpf(1.0, lh / maxf(wf, 0.001), t), minf(y, plafond))
 
 
 ## Anneau complet (gauche → dessus ← droite) pour le loft ; `ouvert` : le dessus (capot) est laissé libre.
@@ -335,11 +380,14 @@ func x_flanc(z: float, y: float) -> float:
 ## Les deux côtés de la voiture demandent les mêmes points : mémoire des mesures de tôle, vidée à la fin de la construction.
 var _memo_flanc := {}
 var _memo_bout := {}
+var _memo_long := {}
 
 
 func oublier_mesures() -> void:
 	_memo_flanc.clear()
 	_memo_bout.clear()
+	_memo_long.clear()
+	_memo_demi.clear()
 
 
 func _x_flanc(z: float, y: float) -> float:
@@ -377,6 +425,10 @@ func tranches() -> PackedFloat32Array:
 	for e: float in [-0.003, 0.0, 0.003]:
 		ens[snappedf(lid_lo + e, 0.0001)] = true
 		ens[snappedf(lid_hi + e, 0.0001)] = true
+	if sh.has("pare_chocs"):
+		for e: float in [-0.004, 0.0, 0.002, 0.006, 0.013, 0.024, 0.04]:
+			ens[snappedf(zf - float(sh.pare_chocs[0]) - e, 0.0001)] = true
+			ens[snappedf(zr + float(sh.pare_chocs[2]) + e, 0.0001)] = true
 	# les deux bouts exactement à zr et zf (l'arrondi au dixième de millimètre pourrait les faire sortir de la caisse)
 	ens.erase(snappedf(zr, 0.0001))
 	ens.erase(snappedf(zf, 0.0001))
@@ -405,6 +457,36 @@ class Toit:
 
 func roof_y(z: float) -> float:
 	return toit.y(z)
+
+
+## Point du dessus de l'habitacle (pare-brise, toit, lunette) à x de l'axe, écarté de `e` m selon la normale : sur une lunette presque
+## droite, un écart vertical ferait dépasser le verre au-dessus du toit.
+func point_dessus(x: float, z: float, e: float) -> Vector3:
+	var pente := (roof_y(z + 0.006) - roof_y(z - 0.006)) / 0.012
+	var k := sqrt(1.0 + pente * pente)
+	return Vector3(x, dessus_y(gz(z), x) + e / k, z - e * pente / k)
+
+
+## z à la part s de la longueur de la ligne de toit entre za et zb (les points restent réguliers quand elle est raide) ; `retrait` :
+## décalage en mètres le long de cette ligne, compté depuis za.
+func z_le_long(za: float, zb: float, s: float, retrait: float = 0.0) -> float:
+	var n := 40
+	var pas := (zb - za) / n
+	var cle := Vector2(za, zb)
+	if not _memo_long.has(cle):
+		var c := PackedFloat32Array([0.0])
+		for k in n:
+			var a := za + pas * k
+			c.append(c[k] + Vector2(pas, roof_y(a + pas) - roof_y(a)).length())
+		_memo_long[cle] = c
+	var cumul: PackedFloat32Array = _memo_long[cle]
+	var but := s * cumul[n] + retrait
+	if but <= 0.0:
+		return za + signf(pas) * but
+	for k in n:
+		if but <= cumul[k + 1]:
+			return za + pas * (k + (but - cumul[k]) / maxf(1e-6, cumul[k + 1] - cumul[k]))
+	return zb + signf(pas) * (but - cumul[n])
 
 
 func gz(z: float) -> Toit:
@@ -465,9 +547,11 @@ func side_x(z: float, y: float) -> float:
 
 
 func _ligne_de_toit() -> void:
+	# hayon presque droit : pas de galbe marqué, la ligne ferait un ventre au-dessus du pied de lunette
+	var galbe := lerpf(minf(float(sh.rb), 0.5), float(sh.rb), sstep(0.2, 0.45, zRr - zrb))
 	var pts := PackedVector2Array([
 		Vector2(zrb, top(zrb)),
-		Vector2(lerpf(zrb, zRr, 0.25), lerpf(top(zrb), H, float(sh.rb))),
+		Vector2(lerpf(zrb, zRr, 0.25), lerpf(top(zrb), H, galbe)),
 		Vector2(zRr, float(sh.vr) * H if sh.has("vr") else H - 0.03 - float(sh.descend)),
 		Vector2(uz(float(sh.crete)) if sh.has("crete") else lerpf(zRr, zRf, 0.62 if float(sh.descend) > 0.0 else 0.5), H),
 		Vector2(zRf, minf(H - 0.012, float(sh.vf) * H) if sh.has("vf") else H - 0.012),
@@ -486,6 +570,8 @@ func _ligne_de_toit() -> void:
 ## Bas des vitres, début et fin de la vitre latérale, montants de porte.
 func _zone_vitree() -> void:
 	_ligne_de_toit()
+	z_lun_haut = z_le_long(zRr, zrb, 0.0, 0.035)
+	z_lun_bas = z_le_long(zRr, zrb, 1.0, -0.045)
 	ybw = hb + 0.028
 	var z_s := zc
 	while z_s > zRf and toit.y(z_s) < ybw + 0.15:
@@ -529,7 +615,8 @@ func baies(z: float, nd: int, vitre_ok: bool) -> Array:
 			dans_baie = false
 	if dans_baie:
 		saut.append_array([nd + 1, nd - 3])
-	var sur_toit := (z > zRf + 0.04 and z < zc - 0.04) or (z > zrb + 0.04 and z < zRr - 0.04)
+	var ma := minf(0.04, (zc - zRf) * 0.2)
+	var sur_toit := (z > zRf + ma and z < zc - ma) or (z > z_lun_bas + 0.0002 and z < z_lun_haut - 0.0002)
 	if sur_toit:
 		for k in range(8, nd - 1):
 			saut.append_array([nd + k, nd - 2 - k])

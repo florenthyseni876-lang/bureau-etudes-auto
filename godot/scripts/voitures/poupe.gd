@@ -69,7 +69,7 @@ static func feux_arriere(S: FormeCaisse, o: Dictionary) -> void:
 				O.traits(S, false, o.tail, c, sig.queue, 0.03, 0.016, tour, [0.35, 0.75])
 		# feu de recul (éteint : réflecteur clair, surtout pas la matière des phares, qui s'allume la nuit) et clignotant
 		# (orange) dans le bouclier
-		var yr := S.gc + 0.3
+		var yr := S.gc + 0.3 if not S.sh.has("pare_chocs") else S.haut_pare_chocs(false) - 0.075
 		o.chrome.append(A.applique(S, false, A.quad([_q(sg * hw * 0.55, yr + 0.03), _q(sg * hw * 0.7, yr + 0.03), _q(sg * hw * 0.7, yr), _q(sg * hw * 0.55, yr)]), 3, 2, A.BORD))
 		o.amber.append(A.applique(S, false, A.quad([_q(sg * hw * 0.85, yr + 0.04), _q(sg * hw * 0.95, yr + 0.04), _q(sg * hw * 0.95, yr + 0.005), _q(sg * hw * 0.85, yr + 0.005)]), 3, 2, A.BORD))
 	if sig.get("barre", false):
