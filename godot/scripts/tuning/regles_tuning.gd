@@ -21,6 +21,7 @@ const EFFETS := ["pw", "tq", "dm", "grip", "brk", "turn", "acc", "vm", "df", "dr
 
 static var _pieces := {}
 static var _bilans := {}   ## mémoire des bilans (données seules)
+static var _a_simuler: Variant = null      ## `prevoir` : liste des accélérations à simuler, null sinon
 
 
 static func piece(id: String) -> Dictionary:
@@ -166,8 +167,46 @@ static func bilan(modele: String, cfg: Dictionary) -> Dictionary:
 	return _bilans[cle]
 
 
+## Le bilan de cette configuration est-il déjà en mémoire ? Sinon `bilan` simule des accélérations (≈ 80 ms).
+static func connu(modele: String, cfg: Dictionary) -> bool:
+	return _bilans.has(modele + "|" + JSON.stringify([cfg.p, cfg.wheels, cfg.h, cfg.stiff]))
+
+
+## Prépare ce bilan dans un autre fil, puis appelle `fini` : l'image ne porte que l'addition des pièces.
+## Tests automatiques (Panneau.immediat) : rien en fond, `bilan` calcule à la demande.
+static func prevoir(modele: String, cfg: Dictionary, fini := Callable()) -> void:
+	if not Panneau.immediat and not connu(modele, cfg):
+		_a_simuler = []
+		_calculer(modele, cfg)        # à blanc : dit seulement quelles accélérations il faudra
+		var l: Array = _a_simuler
+		_a_simuler = null
+		if not l.is_empty():
+			var f := {"l": l, "fini": fini}
+			f.tache = WorkerThreadPool.add_task(_simuler.bind(f), true, "Performances de la voiture")
+			return
+	if fini.is_valid():
+		fini.call()
+
+
+static func _simuler(f: Dictionary) -> void:
+	for x: Dictionary in f.l:
+		x.perf = PhysiqueVoiture.creer(x.fiche, x.reglages).performances()
+	_simulees.call_deferred(f)
+
+
+static func _simulees(f: Dictionary) -> void:
+	WorkerThreadPool.wait_for_task_completion(f.tache)
+	for x: Dictionary in f.l:
+		_bilans[x.cle] = x.perf
+	if (f.fini as Callable).is_valid():
+		f.fini.call()
+
+
 static func _performances(modele: String, reglages: Dictionary) -> Dictionary:
 	var cle := "perf|" + modele + "|" + JSON.stringify(reglages)
+	if _a_simuler is Array and not _bilans.has(cle):
+		_a_simuler.append({"cle": cle, "fiche": Catalogues.fiche_physique(modele).duplicate(true), "reglages": reglages})
+		return {"t100": 1.0, "t50": 1.0, "vmax": 1.0}
 	if not _bilans.has(cle):
 		_bilans[cle] = PhysiqueVoiture.creer(Catalogues.fiche_physique(modele), reglages).performances()
 	return _bilans[cle]

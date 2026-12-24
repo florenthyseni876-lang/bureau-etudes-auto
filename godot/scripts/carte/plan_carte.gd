@@ -37,6 +37,8 @@ var repere := Vector2.INF
 var id_repere := ""
 var itineraire := PackedVector2Array()
 var taille_police := 13
+var _places := {}               ## place des noms déjà cherchée (indice du lieu → [cadre, écart]) pour la vue `_places_de`
+var _places_de := []
 var _glisse := false
 var _appui := Vector2.INF
 
@@ -384,6 +386,61 @@ func _regions_noms() -> void:
 				_texte(r.nom, c, t, Color.WHITE)
 
 
+## Meilleure place d'un nom autour de son lieu : [cadre, écart]. Coût : l'éloignement, puis ce qu'il recouvre (noms, lieux, rues, bord).
+func _placer(i: int, boites: Array[Rect2], places: Array[Rect2], taille: Vector2) -> Array:
+	var w := size.x
+	var h := size.y
+	var lw := taille.x
+	var lh := taille.y
+	var bx := boites[i]
+	var m := bx.get_center()
+	# seuls comptent les lieux et les noms à portée de la place la plus écartée
+	var zone := bx.grow(62.0 + lw + lh)
+	var genants: Array[Rect2] = []
+	for j in boites.size():
+		if j != i and zone.intersects(boites[j]):
+			genants.append(boites[j])
+	var noms := places.filter(func(o: Rect2) -> bool: return zone.intersects(o))
+	var rues: Array[Rect2] = []
+	if not mini:      # js/40 : éviter de poser une étiquette sur une rue
+		for rd in Monde.RZ:
+			rues.append(Rect2(0, versY(rd - 9.0), w, 18.0 * echelle))
+		for rd in Monde.RX:
+			rues.append(Rect2(versX(rd - 9.0), 0, 18.0 * echelle, h))
+	var meilleur := Rect2()
+	var cout := INF
+	var ecart_choisi := 0.0
+	for ecart: float in [3.0, 12.0, 24.0, 40.0, 60.0]:
+		if ecart * 0.9 >= cout:
+			break
+		for k in 12:
+			var a := k * PI / 6.0
+			var ca := cos(a)
+			var sa := sin(a)
+			var ex := minf(bx.size.x * 0.5 / maxf(absf(ca), 1e-6), bx.size.y * 0.5 / maxf(absf(sa), 1e-6))
+			var lx := minf(lw * 0.5 / maxf(absf(ca), 1e-6), lh * 0.5 / maxf(absf(sa), 1e-6))
+			var p := m + Vector2(ca, sa) * (ex + ecart + lx)
+			var r := Rect2(p - taille * 0.5, taille)
+			var c := ecart * 0.9
+			if r.position.x < 2 or r.end.x > w - 2 or r.position.y < 2 or r.end.y > h - 2:
+				c += 900.0
+			for o: Rect2 in noms:
+				c += r.intersection(o).get_area() * 4.0
+			if c >= cout:
+				continue
+			for o in genants:
+				c += r.intersection(o).get_area() * 1.5
+			if c >= cout:
+				continue
+			for o in rues:
+				c += r.intersection(o).get_area() * 0.8
+			if c < cout:
+				cout = c
+				meilleur = r
+				ecart_choisi = ecart
+	return [meilleur, ecart_choisi]
+
+
 ## Noms des lieux (js/40 : étiquettes écartées) : biens immobiliers en pastilles numérotées + légende ; autres lieux :
 ## étiquette placée là où elle chevauche le moins les autres (12 directions, 5 écarts), trait de rappel ; objectif en jaune.
 func _etiquettes(boites: Array[Rect2]) -> void:
@@ -409,6 +466,9 @@ func _etiquettes(boites: Array[Rect2]) -> void:
 		if not mini:
 			_texte(str(k + 1), c, roundi(fs * 0.78), BORD_CARTE, Color(0, 0, 0, 0))
 		places.append(Rect2(c - Vector2(r + 1, r + 1), Vector2(2 * r + 2, 2 * r + 2)))
+	# la place des noms ne se cherche qu'une fois tant que la vue ne bouge pas (le plan est redessiné à chaque image)
+	var ici := [centre, echelle, size, id_repere, fs, biens]
+	var calculees := {}
 	var ordre: Array[int] = []
 	for i in zones.size():
 		if not biens.has(i):
@@ -429,38 +489,12 @@ func _etiquettes(boites: Array[Rect2]) -> void:
 		var lw := f.get_string_size(nom, HORIZONTAL_ALIGNMENT_LEFT, -1, taille).x + (10.0 if objectif else 6.0)
 		var lh := taille + (6.0 if objectif else 4.0)
 		var m := bx.get_center()
-		var meilleur := Rect2()
-		var cout := INF
-		var ecart_choisi := 0.0
-		for ecart: float in [3.0, 12.0, 24.0, 40.0, 60.0]:
-			for k in 12:
-				var a := k * PI / 6.0
-				var ca := cos(a)
-				var sa := sin(a)
-				var ex := minf(bx.size.x * 0.5 / maxf(absf(ca), 1e-6), bx.size.y * 0.5 / maxf(absf(sa), 1e-6))
-				var lx := minf(lw * 0.5 / maxf(absf(ca), 1e-6), lh * 0.5 / maxf(absf(sa), 1e-6))
-				var p := m + Vector2(ca, sa) * (ex + ecart + lx)
-				var r := Rect2(p - Vector2(lw, lh) * 0.5, Vector2(lw, lh))
-				var c := ecart * 0.9
-				for o in places:
-					c += r.intersection(o).get_area() * 4.0
-				for j in boites.size():
-					if j != i:
-						c += r.intersection(boites[j]).get_area() * 1.5
-				if not mini:
-					# js/40 : éviter de poser une étiquette sur une rue
-					for rd in Monde.RZ:
-						c += r.intersection(Rect2(0, versY(rd - 9.0), w, 18.0 * echelle)).get_area() * 0.8
-					for rd in Monde.RX:
-						c += r.intersection(Rect2(versX(rd - 9.0), 0, 18.0 * echelle, h)).get_area() * 0.8
-				if r.position.x < 2 or r.end.x > w - 2 or r.position.y < 2 or r.end.y > h - 2:
-					c += 900.0
-				if c < cout:
-					cout = c
-					meilleur = r
-					ecart_choisi = ecart
-		if cout == INF:
-			continue
+		var place: Array = _places.get(i, []) if _places_de == ici else []
+		if place.is_empty():
+			place = _placer(i, boites, places, Vector2(lw, lh))
+		calculees[i] = place
+		var meilleur: Rect2 = place[0]
+		var ecart_choisi: float = place[1]
 		places.append(meilleur)
 		var p := meilleur.get_center()
 		if ecart_choisi > 10.0:
@@ -471,6 +505,8 @@ func _etiquettes(boites: Array[Rect2]) -> void:
 			_texte(nom, p, taille, Color("ffe27a"), Color(0, 0, 0, 0))
 		else:
 			_texte(nom, p, taille, Color.WHITE)
+	_places = calculees
+	_places_de = ici
 	# légende des biens à vendre (grande carte)
 	if not mini and not biens.is_empty():
 		var tf := maxi(9, fs - 1)

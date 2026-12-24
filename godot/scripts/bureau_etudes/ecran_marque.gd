@@ -318,7 +318,7 @@ func _recherche(o: Container) -> void:
 	var labos: Array = OutilsBE.table("LAB")
 	titre_section(o, "%s · %d recherche%s en cours sur %d" % [labos[int(G.lab)][0], (G.resL as Array).size(), "s" if (G.resL as Array).size() > 1 else "", pl])
 	for r: Dictionary in G.resL:
-		var c := carte(o, OutilsBE.t("TECH", r.id).n, "encore %d trimestre%s" % [int(r.left), "s" if int(r.left) > 1 else ""], [], [], BLEU)
+		var c := carte_prete(o, OutilsBE.t("TECH", r.id).n, "encore %d trimestre%s" % [int(r.left), "s" if int(r.left) > 1 else ""], [], [], BLEU)
 		jauge(c.get_child(0) as Container, 1.0 - float(r.left) / float(r.tot))
 	if _message != "":
 		note(o, _message, ORANGE)
@@ -669,7 +669,7 @@ func journal(m: Dictionary) -> void:
 			li.append(["Qualités : " + ", ".join(r.pros), ""])
 		if not (r.cons as Array).is_empty():
 			li.append(["Regrets : " + ", ".join(r.cons), ""])
-		var c := p.carte(o, "%s   %s/20" % [r.mag, n(x, 1)], "« %s »" % r.txt, [], [], VERT if x >= 14.0 else (ORANGE if x >= 10.0 else ROUGE))
+		var c := p.carte_prete(o, "%s   %s/20" % [r.mag, n(x, 1)], "« %s »" % r.txt, [], [], VERT if x >= 14.0 else (ORANGE if x >= 10.0 else ROUGE))
 		for l: Array in li:
 			p.note(c.get_child(0) as Container, l[0])
 	var eff := int(OutilsBE.rond(clampf((float(pr.avg) - 12.0) / 8.0, -1.0, 1.0) * 25.0))

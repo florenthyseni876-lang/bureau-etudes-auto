@@ -11,6 +11,9 @@ var _camera: Camera3D
 var _plateau: Node3D
 var _modele: Node3D
 var _signature := ""
+var _tache := -1                  ## voiture en cours de fabrication dans un autre fil
+var _fabrique := {}               ## {n: Node3D} rempli par ce fil
+var _voulue := {}                 ## conception demandée entre-temps
 var _angle := -0.75
 var _haut := 0.2
 var _zoom := 1.5
@@ -76,10 +79,46 @@ func montrer(s: Dictionary) -> void:
 	if sig == _signature:
 		return
 	_signature = sig
+	if Panneau.immediat or DisplayServer.get_name() == "headless":      # sans écran : pas de maillage créé hors du fil principal
+		_poser(Voiture3dBE.creer(s))
+		return
+	# une centaine de millisecondes : dans un autre fil, la voiture d'avant reste à l'écran jusque-là
+	_voulue = s.duplicate(true)
+	if _tache < 0:
+		_fabriquer()
+
+
+func _fabriquer() -> void:
+	var s := _voulue
+	var f := {}
+	_voulue = {}
+	_fabrique = f
+	MateriauxVoiture.peinture(Color(str(s.paint)))      # créée ici : ses réglages globaux se déclarent sur le fil principal
+	_tache = WorkerThreadPool.add_task(func() -> void: f["n"] = Voiture3dBE.creer(s), true, "Voiture conçue")
+
+
+func _recevoir() -> void:
+	WorkerThreadPool.wait_for_task_completion(_tache)
+	_tache = -1
+	if _voulue.is_empty():
+		_poser(_fabrique.n)
+	else:
+		(_fabrique.n as Node3D).free()           # déjà dépassée
+		_fabriquer()
+
+
+func _exit_tree() -> void:
+	if _tache >= 0:
+		WorkerThreadPool.wait_for_task_completion(_tache)
+		_tache = -1
+		(_fabrique.n as Node3D).free()
+
+
+func _poser(n: Node3D) -> void:
 	if _modele:
 		_modele.queue_free()
-	_modele = Voiture3dBE.creer(s)
-	_plateau.add_child(_modele)
+	_modele = n
+	_plateau.add_child(n)
 
 
 ## Montre le moteur ; refait seulement si une cote ou une pièce a changé.
@@ -100,6 +139,8 @@ func montrer_moteur(moteur: MoteurBE) -> Moteur3dBE:
 
 
 func _process(delta: float) -> void:
+	if _tache >= 0 and WorkerThreadPool.is_task_completed(_tache):
+		_recevoir()
 	if not is_visible_in_tree():
 		return
 	var j := Vector2(Reglages.axe(JOY_AXIS_RIGHT_X), Reglages.axe(JOY_AXIS_RIGHT_Y))

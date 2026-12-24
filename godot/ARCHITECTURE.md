@@ -439,6 +439,10 @@ objets, nœuds, mémoire, temps par image, compare la partie avant et après rec
 Toujours `Fermeture.quitter(get_tree())`, jamais `get_tree().quit()` (un test le vérifie) : Godot 4.7.2 peut ne plus se fermer si
 des tâches de fond attendent leur tour, les nôtres ou la compilation des matériaux par le moteur (voir `noyau/fermeture.gd`).
 
+Sans affichage (`--headless`, donc les tests), ne jamais créer de maillage, de matériau ni d'autre ressource de `RenderingServer` hors du
+fil principal : le faux rendu de Godot 4.7.2 n'est pas protégé, deux créations en même temps perdent une ressource (« RID allocations …
+leaked at exit »), prouvé par un projet minimal. En fond : les points et les calculs ; sur le fil principal : la ressource (`CorpsPersonnage`).
+
 ### Accroches par groupe (sans référence entre domaines)
 
 - `dessins_carte` : `dessiner_carte(plan: PlanCarte)` est appelée à la fin de chaque dessin de la carte.
@@ -471,6 +475,14 @@ Interface.ouvrir(p)
 
 Pendant qu'un panneau est ouvert, `Interface.bloque_le_jeu()` est vrai : la conduite, la marche et les interactions
 s'arrêtent (la partie continue de tourner, sauf `p.pause_jeu = true`).
+
+Moins de 30 ms par image, sinon le joueur sent un à-coup. Le contenu des cartes se bâtit au fil des images et celui d'un onglet caché
+attend qu'on le montre :
+- `carte(…, complement)` : ce qu'on ajoute soi-même dans la carte va dans `complement` ; `carte_prete` la remplit tout de suite (à éviter).
+- `plus_tard(onglet, remplir)` : onglet long à calculer, rempli quand on le montre.
+- `terminer(zone)` ou `boutons()` avant de chercher un bouton dans le contenu.
+- `Panneau.immediat` (vrai sans affichage) : tout d'un coup, pour les tests ; `manette` compare les deux façons de bâtir.
+- Mesure de chaque écran : `godot --headless --path . --audio-driver Dummy res://tests/ecrans.tscn` (`-- --dun-coup` : comme avant).
 
 ### Interactions à pied
 

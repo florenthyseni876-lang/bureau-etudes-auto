@@ -8,6 +8,7 @@ func tests() -> Array:
 		["Tous les boutons s'atteignent à la croix et tiennent dans la fenêtre : concessions, carte, tuning, achat à deux", _test_parcours],
 		["Grande carte : stick, gâchettes, mire ; la croix passe aux boutons sans fermer ; B ferme", _test_carte],
 		["Tuning : la sélection reste en place après un essai ou une couleur ; LB / RB arrivent dans l'onglet", _test_tuning],
+		["Écrans bâtis au fil des images : même contenu que bâtis d'un coup, un bouton choisi dès l'ouverture, sélection gardée", _test_au_fil],
 		["B ferme une fenêtre ou le menu sans rouvrir « Ma carrière » ni changer de vue ; A valide ; toute manette compte", _test_boutons],
 		["Achats : le premier bouton sous le pouce n'engage pas d'argent ; apport réglé sans clavier", _test_achats],
 	]
@@ -273,3 +274,75 @@ func _test_boutons() -> Array:
 	r.vue = jeu.camera.mode == vue and Interface.panneau_actif() == null
 	Reglages.manette_active = false
 	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
+## Textes d'un onglet, dans l'ordre.
+static func _textes(o: Node) -> Array:
+	return o.find_children("*", "", true, false).filter(func(n: Node) -> bool: return n is Label or n is Button or n is RichTextLabel).map(func(n: Node) -> String: return str(n.get("text")))
+
+
+## Le jeu bâtit les écrans au fil des images ; les autres tests les veulent d'un coup. Ici les deux, comparés onglet par onglet.
+func _test_au_fil() -> Array:
+	var car := jeu.get_meta("carriere") as Carriere
+	car.embaucher("patron")
+	Partie.argent = 200000.0
+	for i in 3:
+		jeu.atelier.faire_venir_client(true)
+	var ecrans := {
+		"carnet": func() -> void: Carnet.ouvrir(jeu),
+		"carrière": func() -> void: PanneauxCarriere.carriere(car),
+		"biens": func() -> void: PanneauxImmo.mes_biens(car),
+		"concession": func() -> void: PanneauxConcession.ouvrir(car, Vitrines.liste()[0].id),
+		"magasin": func() -> void: PanneauxMagasin.ouvrir(car),
+		"tuning": func() -> void: PanneauxTuning.menu(Tuning.de(jeu), "tune1"),
+		"gestion": func() -> void: PanneauxGestion.ouvrir(car, "garage1"),
+		"patron": func() -> void: PanneauxPatron.ouvrir(car, "garage1"),
+	}
+	var ecarts := []
+	var sans_choix := []
+	var attente := 0
+	for nom: String in ecrans:
+		var vus := []
+		for d_un_coup: bool in [true, false]:
+			Panneau.immediat = d_un_coup
+			ecrans[nom].call()
+			var p := Interface.panneau_actif() as Panneau
+			var l := []
+			for i in maxi(1, p.nombre_onglets()):
+				if p.nombre_onglets() > 0:
+					p.choisir_onglet(i)
+				await _images(3)
+				var f := jeu.get_viewport().gui_get_focus_owner()
+				if f == null or not p.is_ancestor_of(f) or not f.is_visible_in_tree():
+					sans_choix.append("%s %d" % [nom, i])
+				while not d_un_coup and p.reste_a_batir() and attente < 3000:
+					attente += 1
+					await _images(1)
+				l.append(_textes(p._onglets.get_current_tab_control() if p.nombre_onglets() > 0 else p._corps))
+				if f != jeu.get_viewport().gui_get_focus_owner():
+					sans_choix.append("%s %d : la sélection a bougé" % [nom, i])
+			vus.append(l)
+			Interface.fermer_tout()
+			await _images(3)
+		if vus[0] != vus[1]:
+			ecarts.append(nom)
+	# tuning : la sélection au fond de la liste revient à sa place après un essai
+	Panneau.immediat = false
+	PanneauxTuning.menu(Tuning.de(jeu), "tune1")
+	var m := Interface.panneau_actif() as Panneau
+	await _images(3)
+	m.choisir_onglet(1)
+	m.terminer()
+	var z := m._onglets.get_current_tab_control()
+	var b := z.find_children("*", "Button", true, false)
+	var rang := b.size() - 1
+	while rang > 0 and ((b[rang] as Button).disabled or (b[rang] as Button).text != "Voir"):
+		rang -= 1
+	(b[rang] as Button).grab_focus()
+	(b[rang] as Button).pressed.emit()
+	await _images(3)
+	var garde: bool = rang > 3 and z.find_children("*", "Button", true, false).find(jeu.get_viewport().gui_get_focus_owner()) == rang
+	Interface.fermer_tout()
+	Panneau.immediat = true
+	var ok: bool = ecarts.is_empty() and sans_choix.is_empty() and garde and attente > 0
+	return [ok, "%d écrans, contenus différents : %s ; sans bouton choisi : %s ; sélection gardée au rang %d %s ; %d images d'attente" % [ecrans.size(), ecarts, sans_choix, rang, garde, attente]]
