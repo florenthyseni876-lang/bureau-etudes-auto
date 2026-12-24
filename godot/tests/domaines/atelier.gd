@@ -39,6 +39,7 @@ func tests() -> Array:
 		["Garage du Coin à sa place web : deux ponts", _test_deux_ponts],
 		["Touches H (guide) et J (travail automatique), à pied", _test_touches],
 		["Revente des pièces usagées : ferraille, occasion, remise en état = web ; vente au marché", _test_occasion],
+		["Neuf clients viennent et repartent, trois par trois : tous s'en vont, il ne reste ni voiture, ni point, ni nœud actif de plus", _test_rien_ne_s_accumule],
 	]
 
 
@@ -1080,3 +1081,38 @@ func _test_catalogue() -> Array:
 		err.append("panier non vidé")
 	Interface.fermer_tout()
 	return [err.is_empty(), "%d courantes, %d rares ; erreurs : %s" % [c, r, "aucune" if err.is_empty() else " | ".join(err)]]
+
+
+## Une journée après l'autre, les clients viennent et repartent : le jeu ne doit garder ni voiture, ni conducteur, ni point à viser, ni nœud qui
+## travaille à chaque image. (La longue séance le vérifie sur trente jours ; ici, en quelques secondes.)
+func _test_rien_ne_s_accumule() -> Array:
+	var a := jeu.atelier
+	(jeu.get_meta("carriere") as Carriere).embaucher("meca")
+	a.gestes_detailles = false
+	var releve := func() -> Dictionary:
+		return {"voitures": jeu.voitures.size(), "points": jeu.interactions.liste.size(), "ordres": a.ordres.size(),
+			"conducteurs": jeu.find_children("*", "ConducteurAuto", true, false).size(),
+			# sauf les voitures d'exposition des concessions, qui finissent de se bâtir pendant ce temps
+			"actifs": jeu.find_children("*", "", true, false).filter(func(n: Node) -> bool: return (n.is_processing() or n.is_physics_processing()) and not n.name.begins_with("Neuve_")).size()}
+	var tour := func() -> int:
+		for k in 3:
+			var o := a.faire_venir_client(true, {"travaux": ["batterie"], "nom": "Essai", "rend": false})
+			if o.is_empty():
+				break
+			a.accepter(o)
+			await _images(2)
+			a._faire_partir(o)
+			await _images(30)
+		var n := 0
+		while not a.ordres.is_empty() and n < 5400:
+			await _images(20)
+			n += 20
+		return n
+	await tour.call()                     # la première fois prépare ce qui reste en mémoire exprès (modèles, corps)
+	var avant: Dictionary = releve.call()
+	var pire := 0
+	for k in 2:
+		pire = maxi(pire, await tour.call())
+	await _images(30)
+	var apres: Dictionary = releve.call()
+	return [avant == apres and pire < 5400, "%s → %s ; départ le plus long %.0f s" % [avant, apres, pire / 60.0]]
