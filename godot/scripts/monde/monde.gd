@@ -62,22 +62,22 @@ const _ZD: Array[Dictionary] = [
 ## js/45k : LOTS (concessions « vitrine » du centre-ville, ajoutées par MW.addZone) et js/42d : noms et couleurs.
 ## W = largeur le long de la rue, Dp = profondeur ; la porte est celle du hall (calculée par _concession).
 const CONCESSIONS: Array[Dictionary] = [
-	{"id": "concess_rd", "nom": "Vallon Automobiles · Renault Dacia", "court": "Renault Dacia", "x": -27.0, "z": -85.0, "W": 44.0, "Dp": 33.0, "cote": "E",
-		"marques": "RENAULT · DACIA", "fond": 0xf2c200, "texte": 0x1c1c1c, "bande": 0x2a2c30,
+	{"id": "concess_rd", "nom": "Vallon Automobiles · Rivancel Carpata", "court": "Rivancel Carpata", "x": -27.0, "z": -85.0, "W": 44.0, "Dp": 33.0, "cote": "E",
+		"marques": "RIVANCEL · CARPATA", "fond": 0xf2c200, "texte": 0x1c1c1c, "bande": 0x2a2c30,
 		"hall": [0xe8a020, 0xe9e9e4, 0x3a7a9a], "expo": [0x3a6a3a, 0x8a8f98, 0x2a4a8a, 0xd4d4d0]},
-	{"id": "concess_pc", "nom": "Grand Garage Central · Peugeot Citroën", "court": "Peugeot Citroën", "x": 27.0, "z": 78.0, "W": 44.0, "Dp": 33.0, "cote": "W",
-		"marques": "PEUGEOT · CITROËN", "fond": 0x16285a, "texte": 0xffffff, "bande": 0x16285a,
+	{"id": "concess_pc", "nom": "Grand Garage Central · Montbel Javelle", "court": "Montbel Javelle", "x": 27.0, "z": 78.0, "W": 44.0, "Dp": 33.0, "cote": "W",
+		"marques": "MONTBEL · JAVELLE", "fond": 0x16285a, "texte": 0xffffff, "bande": 0x16285a,
 		"hall": [0xd8a020, 0x202428, 0x9a2a2a], "expo": [0x2a5a9a, 0xc02a2a, 0xe0e0e0, 0x8a8f98]},
-	{"id": "concess2", "nom": "Auto Plus · Volkswagen Audi", "court": "Volkswagen Audi", "x": -95.0, "z": 1474.0, "W": 44.0, "Dp": 34.0, "cote": "N",
-		"marques": "VOLKSWAGEN · AUDI", "fond": 0x13305e, "texte": 0xffffff, "bande": 0x2a2c30, "region": "banlieue",
+	{"id": "concess2", "nom": "Auto Plus · Wolfen Ringel", "court": "Wolfen Ringel", "x": -95.0, "z": 1474.0, "W": 44.0, "Dp": 34.0, "cote": "N",
+		"marques": "WOLFEN · RINGEL", "fond": 0x13305e, "texte": 0xffffff, "bande": 0x2a2c30, "region": "banlieue",
 		"hall": [0xd8d8d4, 0x2a4a7a, 0x202428], "expo": [0xc02a2a, 0x8a8f98, 0xe0e0e0, 0x3a6a9a]},
-	{"id": "concess_bm", "nom": "Prestige des Pins · BMW Mercedes-Benz", "court": "BMW Mercedes", "x": 40.0, "z": 1215.0, "W": 44.0, "Dp": 33.0, "cote": "W",
-		"marques": "BMW · MERCEDES-BENZ", "fond": 0x1c1e22, "texte": 0xe8e8ea, "bande": 0x1c1e22, "region": "banlieue",
+	{"id": "concess_bm", "nom": "Prestige des Pins · Isarwerk Sternau", "court": "Isarwerk Sternau", "x": 40.0, "z": 1215.0, "W": 44.0, "Dp": 33.0, "cote": "W",
+		"marques": "ISARWERK · STERNAU", "fond": 0x1c1e22, "texte": 0xe8e8ea, "bande": 0x1c1e22, "region": "banlieue",
 		"hall": [0x2a4a8a, 0xd8d8d4, 0x5a8a3a], "expo": [0x202428, 0xd8d8d4, 0x8a8f98, 0x2a4a8a]},
 	{"id": "concess_val", "nom": "Occasions de Valcombe", "court": "Occasions Valcombe", "x": -1447.0, "z": 500.0, "W": 32.0, "Dp": 28.0, "cote": "E", "style": "campagne",
 		"marques": "", "fond": 0x2f6a32, "texte": 0xfff4d8, "bande": 0x2f6a32, "region": "campagne", "hall": [], "expo": []},
-	{"id": "concess_sp", "nom": "Sport Autos du Vallon · Alpine Porsche", "court": "Alpine Porsche", "x": -121.5, "z": 798.0, "W": 44.0, "Dp": 33.0, "cote": "W",
-		"marques": "ALPINE · PORSCHE", "fond": 0x101a3a, "texte": 0xffffff, "bande": 0x15171c, "region": "route",
+	{"id": "concess_sp", "nom": "Sport Autos du Vallon · Izoard Zuffen", "court": "Izoard Zuffen", "x": -121.5, "z": 798.0, "W": 44.0, "Dp": 33.0, "cote": "W",
+		"marques": "IZOARD · ZUFFEN", "fond": 0x101a3a, "texte": 0xffffff, "bande": 0x15171c, "region": "route",
 		"hall": [0x1a4ac0, 0xd8d8d4, 0xc02a2a], "expo": [0x1a4ac0, 0x8a8f98, 0xe0e0e0, 0x202428]},
 ]
 

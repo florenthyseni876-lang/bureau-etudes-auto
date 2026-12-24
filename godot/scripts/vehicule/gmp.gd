@@ -26,7 +26,7 @@ const BOITES := {
 const SCX := {"citadine": 0.66, "berline": 0.62, "suv": 0.84, "utilitaire": 0.95, "sport": 0.6}
 
 ## Marques dont les voitures ne sont pas bridées à 250 km/h.
-const SANS_LIMITEUR := ["Porsche", "Lamborghini", "Ferrari", "McLaren"]
+const SANS_LIMITEUR := ["Zuffen", "Toraldi"]
 
 # ── Caractéristiques (fixées à la création) ──
 var ev := false             ## électrique : un seul rapport, couple plein dès l'arrêt

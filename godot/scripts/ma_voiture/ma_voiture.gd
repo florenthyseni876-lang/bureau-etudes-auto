@@ -24,7 +24,7 @@ const USURE := {"huile": 1.0 / 120.0, "pneus": 1.0 / 450.0, "plaq": 1.0 / 350.0,
 	"batt": 1.0 / 1800.0, "refroid": 1.0 / 800.0, "lave": 1.0 / 500.0, "frein": 1.0 / 1500.0}
 const NEUVE := {"km": 0.0, "km_huile": 0.0, "huile": 90.0, "refroid": 100.0, "lave": 100.0, "frein": 100.0, "pneus": 100.0, "plaq": 100.0,
 	"ampoules": 100.0, "essuie": 100.0, "batt": 100.0, "gonfle": 0.0}
-## La vieille Golf IV du départ : 287 400 km, vidange proche, pneus et plaquettes à mi-vie, balais fatigués.
+## La vieille Noroît IV du départ : 287 400 km, vidange proche, pneus et plaquettes à mi-vie, balais fatigués.
 const VIEILLE := {"km": 287400.0, "km_huile": 11800.0, "huile": 58.0, "refroid": 88.0, "lave": 35.0, "frein": 72.0, "pneus": 46.0, "plaq": 41.0,
 	"ampoules": 92.0, "essuie": 28.0, "batt": 61.0, "gonfle": 0.0}
 const OUTILS := {

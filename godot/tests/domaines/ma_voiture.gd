@@ -251,7 +251,7 @@ func _test_voitures() -> Array:
 	ma.ranger("outil", "cric")
 	await _images(2)
 	var bridee := not jeu.voiture.degrade.is_empty()
-	ma.carriere.changer_voiture({"id": "neuve", "nom": "Clio", "kind": "citadine", "color": 0xffffff, "model": "clio5"})
+	ma.carriere.changer_voiture({"id": "neuve", "nom": "Thalie", "kind": "citadine", "color": 0xffffff, "model": "clio5"})
 	await _images(3)
 	var saine: bool = jeu.voiture.degrade.is_empty() and float(ma.etat().km) == 0.0 and ma.outil("cric") == 1
 	var json: Dictionary = JSON.parse_string(JSON.stringify(ma.ecrire()))
@@ -261,7 +261,7 @@ func _test_voitures() -> Array:
 	ma.carriere.changer_voiture(Concessions.VIEILLE)
 	await _images(3)
 	var retrouvee: bool = ma.etat().panne == "huile" and not jeu.voiture.degrade.is_empty() and ma.outil("cric") == 1
-	return [vieille >= 287400.0 and bridee and saine and vide and retrouvee, "vieille Golf %d km ; en panne d'huile bridée %s ; Clio neuve saine %s ; relue après sauvegarde %s" % [vieille, bridee, saine, retrouvee]]
+	return [vieille >= 287400.0 and bridee and saine and vide and retrouvee, "vieille Noroît %d km ; en panne d'huile bridée %s ; Thalie neuve saine %s ; relue après sauvegarde %s" % [vieille, bridee, saine, retrouvee]]
 
 
 const RUINE := {"huile": 0.0, "pneus": 0.0, "plaq": 0.0, "ampoules": 0.0, "essuie": 0.0, "batt": 0.0, "refroid": 0.0, "lave": 0.0, "frein": 0.0,

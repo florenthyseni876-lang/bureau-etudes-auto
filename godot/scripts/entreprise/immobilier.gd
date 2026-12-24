@@ -252,7 +252,7 @@ func prendre(i: int) -> bool:
 	return true
 
 
-## Gare votre voiture et reprend la vieille Golf IV du début (js/52 parkCurrent).
+## Gare votre voiture et reprend la vieille Noroît IV du début (js/52 parkCurrent).
 func garer_la_mienne() -> bool:
 	if carriere.voiture_joueur().id == "vieille" or not carriere.essai.is_empty() or not garer(carriere.voiture_joueur()):
 		return false

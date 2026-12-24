@@ -34,7 +34,7 @@ func _plan_vitesse() -> void:
 		await _attendre(1)
 
 
-## Trois modèles du catalogue (gabarits de la fiche : Huracán, Kangoo, Fiat 500) devant la compacte.
+## Trois modèles du catalogue (gabarits de la fiche : Ciclone, Wallaby, Piccola) devant la compacte.
 func _plan_modeles() -> void:
 	var z := Ville.VOIE - 5.4
 	for id: String in ["huracan", "kangoo2", "fiat500"]:

@@ -34,7 +34,7 @@ static func interieur(S: FormeCaisse) -> Dictionary:
 	var body := str(car.get("body", ""))
 	var z_seat := zc - (0.86 if str(car.get("loc", "front")) == "front" else 0.55) - (0.35 if body == "mid" else 0.0)
 	var sx := 0.36
-	# sièges plus bas dans une voiture basse : l'appui-tête reste sous le toit (MX-5, 911…)
+	# sièges plus bas dans une voiture basse : l'appui-tête reste sous le toit (Natsu, Sechs…)
 	# et plus hauts quand la ceinture de caisse est haute (SUV, utilitaires) : sinon on ne les voit pas du dehors
 	var sy := clampf(minf(maxf(0.4, hb - 0.5), S.roof_y(z_seat - 0.31) - 0.07 - 0.76), 0.22, 0.7)
 	for x: float in [sx, -sx]:

@@ -451,7 +451,7 @@ func win_top(z: float) -> float:
 
 
 ## Bas des vitres latérales à l'abscisse z : la ceinture peut remonter vers l'arrière (retouche Godot « ceinture_montante »,
-## en mètres, atteinte au bout de la vitre ; Clio V, 208, C3).
+## en mètres, atteinte au bout de la vitre ; Thalie V, 28, Galet).
 func ybw_z(z: float) -> float:
 	var m := float(sh.get("ceinture_montante", 0.0))
 	if m == 0.0 or zS - zE < 0.1:
@@ -571,7 +571,7 @@ func table_bout(front: bool) -> Array:
 	while d <= E:
 		var z := zf - d if front else zr + d
 		var demi := demi_section(z)
-		# porte-à-faux court (500, Yaris, Spring) : on s'arrête au passage de roue, dont la voûte n'est pas la face
+		# porte-à-faux court (Piccola, Hana, Spring) : on s'arrête au passage de roue, dont la voûte n'est pas la face
 		plancher = minf(plancher, demi[0].y)
 		if demi[0].y > plancher + 0.02:
 			break

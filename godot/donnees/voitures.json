@@ -5,8 +5,8 @@
   {
    "id": "clio4",
    "cat": "pop",
-   "mk": "Renault",
-   "mo": "Clio",
+   "mk": "Rivancel",
+   "mo": "Thalie",
    "gen": "IV",
    "y0": 2012,
    "y1": 2019,
@@ -20,8 +20,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.5 dCi 90",
-    "code": "K9K",
+    "nom": "1.5 diesel 90",
     "fuel": "diesel",
     "n": 4,
     "lay": "I",
@@ -66,15 +65,15 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 4.5,
-   "nom_complet": "Clio IV",
-   "libelle": "Renault Clio IV 1.5 dCi 90"
+   "nom_complet": "Thalie IV",
+   "libelle": "Rivancel Thalie IV 1.5 diesel 90"
   },
   {
    "id": "p208",
    "cat": "pop",
-   "mk": "Peugeot",
-   "mo": "208",
-   "gen": "I",
+   "mk": "Montbel",
+   "mo": "28",
+   "gen": "",
    "y0": 2012,
    "y1": 2019,
    "body": "hatch",
@@ -87,8 +86,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.2 VTi 82",
-    "code": "EB2",
+    "nom": "1.2 essence 82",
     "fuel": "essence",
     "n": 3,
     "lay": "I",
@@ -133,14 +131,14 @@
    "ap": "brk,oilL",
    "approx": true,
    "huile_l": 3.75,
-   "nom_complet": "208 I",
-   "libelle": "Peugeot 208 I 1.2 VTi 82"
+   "nom_complet": "28",
+   "libelle": "Montbel 28 1.2 essence 82"
   },
   {
    "id": "p308",
    "cat": "pop",
-   "mk": "Peugeot",
-   "mo": "308",
+   "mk": "Montbel",
+   "mo": "38",
    "gen": "II",
    "y0": 2013,
    "y1": 2021,
@@ -154,8 +152,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.2 PureTech 110",
-    "code": "EB2DT",
+    "nom": "1.2 turbo 110",
     "fuel": "essence",
     "n": 3,
     "lay": "I",
@@ -201,14 +198,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 3.75,
-   "nom_complet": "308 II",
-   "libelle": "Peugeot 308 II 1.2 PureTech 110"
+   "nom_complet": "38 II",
+   "libelle": "Montbel 38 II 1.2 turbo 110"
   },
   {
    "id": "c3",
    "cat": "pop",
-   "mk": "Citroën",
-   "mo": "C3",
+   "mk": "Javelle",
+   "mo": "Galet",
    "gen": "II",
    "y0": 2016,
    "y1": 2023,
@@ -222,8 +219,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.2 PureTech 82",
-    "code": "EB2",
+    "nom": "1.2 essence 82",
     "fuel": "essence",
     "n": 3,
     "lay": "I",
@@ -268,14 +264,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 3.75,
-   "nom_complet": "C3 II",
-   "libelle": "Citroën C3 II 1.2 PureTech 82"
+   "nom_complet": "Galet II",
+   "libelle": "Javelle Galet II 1.2 essence 82"
   },
   {
    "id": "sandero",
    "cat": "pop",
-   "mk": "Dacia",
-   "mo": "Sandero",
+   "mk": "Carpata",
+   "mo": "Dunara",
    "gen": "II",
    "y0": 2012,
    "y1": 2020,
@@ -289,8 +285,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "0.9 TCe 90",
-    "code": "H4Bt",
+    "nom": "0.9 turbo 90",
     "fuel": "essence",
     "n": 3,
     "lay": "I",
@@ -335,14 +330,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 4,
-   "nom_complet": "Sandero II",
-   "libelle": "Dacia Sandero II 0.9 TCe 90"
+   "nom_complet": "Dunara II",
+   "libelle": "Carpata Dunara II 0.9 turbo 90"
   },
   {
    "id": "megane3",
    "cat": "pop",
-   "mk": "Renault",
-   "mo": "Mégane",
+   "mk": "Rivancel",
+   "mo": "Morgane",
    "gen": "III",
    "y0": 2008,
    "y1": 2016,
@@ -356,8 +351,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.5 dCi 110",
-    "code": "K9K",
+    "nom": "1.5 diesel 110",
     "fuel": "diesel",
     "n": 4,
     "lay": "I",
@@ -402,14 +396,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 4.5,
-   "nom_complet": "Mégane III",
-   "libelle": "Renault Mégane III 1.5 dCi 110"
+   "nom_complet": "Morgane III",
+   "libelle": "Rivancel Morgane III 1.5 diesel 110"
   },
   {
    "id": "golf7",
    "cat": "pop",
-   "mk": "Volkswagen",
-   "mo": "Golf",
+   "mk": "Wolfen",
+   "mo": "Noroît",
    "gen": "VII",
    "y0": 2012,
    "y1": 2019,
@@ -423,8 +417,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.6 TDI 105",
-    "code": "EA288",
+    "nom": "1.6 diesel 105",
     "fuel": "diesel",
     "n": 4,
     "lay": "I",
@@ -469,14 +462,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 3.8,
-   "nom_complet": "Golf VII",
-   "libelle": "Volkswagen Golf VII 1.6 TDI 105"
+   "nom_complet": "Noroît VII",
+   "libelle": "Wolfen Noroît VII 1.6 diesel 105"
   },
   {
    "id": "yaris3",
    "cat": "pop",
-   "mk": "Toyota",
-   "mo": "Yaris",
+   "mk": "Koroma",
+   "mo": "Hana",
    "gen": "III",
    "y0": 2011,
    "y1": 2020,
@@ -490,8 +483,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.33 VVT-i 100",
-    "code": "1NR-FE",
+    "nom": "1.33 essence 100",
     "fuel": "essence",
     "n": 4,
     "lay": "I",
@@ -535,14 +527,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 3.7,
-   "nom_complet": "Yaris III",
-   "libelle": "Toyota Yaris III 1.33 VVT-i 100"
+   "nom_complet": "Hana III",
+   "libelle": "Koroma Hana III 1.33 essence 100"
   },
   {
    "id": "fiesta7",
    "cat": "pop",
-   "mk": "Ford",
-   "mo": "Fiesta",
+   "mk": "Dearwood",
+   "mo": "Feria",
    "gen": "VII",
    "y0": 2017,
    "y1": 2023,
@@ -556,8 +548,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.0 EcoBoost 100",
-    "code": "EcoBoost",
+    "nom": "1.0 turbo 100",
     "fuel": "essence",
     "n": 3,
     "lay": "I",
@@ -603,15 +594,15 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 4.1,
-   "nom_complet": "Fiesta VII",
-   "libelle": "Ford Fiesta VII 1.0 EcoBoost 100"
+   "nom_complet": "Feria VII",
+   "libelle": "Dearwood Feria VII 1.0 turbo 100"
   },
   {
    "id": "corsa6",
    "cat": "pop",
-   "mk": "Opel",
-   "mo": "Corsa",
-   "gen": "F",
+   "mk": "Hessler",
+   "mo": "Sprinta",
+   "gen": "VI",
    "y0": 2019,
    "y1": 2024,
    "body": "hatch",
@@ -624,8 +615,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.2 Turbo 100",
-    "code": "EB2DT",
+    "nom": "1.2 turbo 100",
     "fuel": "essence",
     "n": 3,
     "lay": "I",
@@ -671,14 +661,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 3.75,
-   "nom_complet": "Corsa F",
-   "libelle": "Opel Corsa F 1.2 Turbo 100"
+   "nom_complet": "Sprinta VI",
+   "libelle": "Hessler Sprinta VI 1.2 turbo 100"
   },
   {
    "id": "kangoo2",
    "cat": "pop",
-   "mk": "Renault",
-   "mo": "Kangoo",
+   "mk": "Rivancel",
+   "mo": "Wallaby",
    "gen": "II",
    "y0": 2008,
    "y1": 2021,
@@ -692,8 +682,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.5 dCi 90",
-    "code": "K9K",
+    "nom": "1.5 diesel 90",
     "fuel": "diesel",
     "n": 4,
     "lay": "I",
@@ -738,14 +727,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 4.5,
-   "nom_complet": "Kangoo II",
-   "libelle": "Renault Kangoo II 1.5 dCi 90"
+   "nom_complet": "Wallaby II",
+   "libelle": "Rivancel Wallaby II 1.5 diesel 90"
   },
   {
    "id": "partner2",
    "cat": "pop",
-   "mk": "Peugeot",
-   "mo": "Partner",
+   "mk": "Montbel",
+   "mo": "Compagnon",
    "gen": "II",
    "y0": 2008,
    "y1": 2018,
@@ -759,8 +748,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.6 HDi 92",
-    "code": "DV6",
+    "nom": "1.6 diesel 92",
     "fuel": "diesel",
     "n": 4,
     "lay": "I",
@@ -805,14 +793,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 3.75,
-   "nom_complet": "Partner II",
-   "libelle": "Peugeot Partner II 1.6 HDi 92"
+   "nom_complet": "Compagnon II",
+   "libelle": "Montbel Compagnon II 1.6 diesel 92"
   },
   {
    "id": "fiat500",
    "cat": "pop",
-   "mk": "Fiat",
-   "mo": "500",
+   "mk": "Lingotta",
+   "mo": "Piccola",
    "gen": "II",
    "y0": 2007,
    "y1": 2024,
@@ -826,8 +814,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.2 8V 69",
-    "code": "FIRE",
+    "nom": "1.2 essence 69",
     "fuel": "essence",
     "n": 4,
     "lay": "I",
@@ -871,14 +858,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 3.1,
-   "nom_complet": "500 II",
-   "libelle": "Fiat 500 II 1.2 8V 69"
+   "nom_complet": "Piccola II",
+   "libelle": "Lingotta Piccola II 1.2 essence 69"
   },
   {
    "id": "p206",
    "cat": "pop",
-   "mk": "Peugeot",
-   "mo": "206",
+   "mk": "Montbel",
+   "mo": "26",
    "gen": "",
    "y0": 1998,
    "y1": 2009,
@@ -892,8 +879,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.4 HDi 70",
-    "code": "DV4",
+    "nom": "1.4 diesel 70",
     "fuel": "diesel",
     "n": 4,
     "lay": "I",
@@ -938,14 +924,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 3.25,
-   "nom_complet": "206",
-   "libelle": "Peugeot 206 1.4 HDi 70"
+   "nom_complet": "26",
+   "libelle": "Montbel 26 1.4 diesel 70"
   },
   {
    "id": "clio5",
    "cat": "gen",
-   "mk": "Renault",
-   "mo": "Clio",
+   "mk": "Rivancel",
+   "mo": "Thalie",
    "gen": "V",
    "y0": 2019,
    "y1": 2025,
@@ -959,8 +945,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.0 TCe 100",
-    "code": "H4Dt",
+    "nom": "1.0 turbo 100",
     "fuel": "essence",
     "n": 3,
     "lay": "I",
@@ -1005,14 +990,14 @@
    "ap": "mass,brk,oilL,timing",
    "approx": true,
    "huile_l": 4.2,
-   "nom_complet": "Clio V",
-   "libelle": "Renault Clio V 1.0 TCe 100"
+   "nom_complet": "Thalie V",
+   "libelle": "Rivancel Thalie V 1.0 turbo 100"
   },
   {
    "id": "captur2",
    "cat": "gen",
-   "mk": "Renault",
-   "mo": "Captur",
+   "mk": "Rivancel",
+   "mo": "Escale",
    "gen": "II",
    "y0": 2019,
    "y1": 2025,
@@ -1026,8 +1011,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.3 TCe 140",
-    "code": "H5Ht",
+    "nom": "1.3 turbo 140",
     "fuel": "essence",
     "n": 4,
     "lay": "I",
@@ -1072,14 +1056,14 @@
    "ap": "mass,brk,oilL,timing",
    "approx": true,
    "huile_l": 4.4,
-   "nom_complet": "Captur II",
-   "libelle": "Renault Captur II 1.3 TCe 140"
+   "nom_complet": "Escale II",
+   "libelle": "Rivancel Escale II 1.3 turbo 140"
   },
   {
    "id": "p3008",
    "cat": "gen",
-   "mk": "Peugeot",
-   "mo": "3008",
+   "mk": "Montbel",
+   "mo": "38 Cross",
    "gen": "II",
    "y0": 2016,
    "y1": 2024,
@@ -1093,8 +1077,7 @@
    "drive": "fwd",
    "gb": "auto",
    "eng": {
-    "nom": "1.5 BlueHDi 130",
-    "code": "DV5",
+    "nom": "1.5 diesel 130",
     "fuel": "diesel",
     "n": 4,
     "lay": "I",
@@ -1139,14 +1122,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 4.25,
-   "nom_complet": "3008 II",
-   "libelle": "Peugeot 3008 II 1.5 BlueHDi 130"
+   "nom_complet": "38 Cross II",
+   "libelle": "Montbel 38 Cross II 1.5 diesel 130"
   },
   {
    "id": "focus4",
    "cat": "gen",
-   "mk": "Ford",
-   "mo": "Focus",
+   "mk": "Dearwood",
+   "mo": "Iris",
    "gen": "IV",
    "y0": 2018,
    "y1": 2025,
@@ -1160,8 +1143,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.0 EcoBoost 125",
-    "code": "EcoBoost",
+    "nom": "1.0 turbo 125",
     "fuel": "essence",
     "n": 3,
     "lay": "I",
@@ -1207,14 +1189,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 4.1,
-   "nom_complet": "Focus IV",
-   "libelle": "Ford Focus IV 1.0 EcoBoost 125"
+   "nom_complet": "Iris IV",
+   "libelle": "Dearwood Iris IV 1.0 turbo 125"
   },
   {
    "id": "tiguan2",
    "cat": "gen",
-   "mk": "Volkswagen",
-   "mo": "Tiguan",
+   "mk": "Wolfen",
+   "mo": "Varan",
    "gen": "II",
    "y0": 2016,
    "y1": 2024,
@@ -1228,8 +1210,7 @@
    "drive": "fwd",
    "gb": "dct",
    "eng": {
-    "nom": "2.0 TDI 150",
-    "code": "EA288",
+    "nom": "2.0 diesel 150",
     "fuel": "diesel",
     "n": 4,
     "lay": "I",
@@ -1274,14 +1255,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 4.6,
-   "nom_complet": "Tiguan II",
-   "libelle": "Volkswagen Tiguan II 2.0 TDI 150"
+   "nom_complet": "Varan II",
+   "libelle": "Wolfen Varan II 2.0 diesel 150"
   },
   {
    "id": "octavia4",
    "cat": "gen",
-   "mk": "Škoda",
-   "mo": "Octavia Combi",
+   "mk": "Bohéma",
+   "mo": "Livia Break",
    "gen": "IV",
    "y0": 2020,
    "y1": 2025,
@@ -1295,8 +1276,7 @@
    "drive": "fwd",
    "gb": "dct",
    "eng": {
-    "nom": "1.5 TSI 150",
-    "code": "EA211 evo",
+    "nom": "1.5 turbo 150",
     "fuel": "essence",
     "n": 4,
     "lay": "I",
@@ -1341,14 +1321,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 4,
-   "nom_complet": "Octavia Combi IV",
-   "libelle": "Škoda Octavia Combi IV 1.5 TSI 150"
+   "nom_complet": "Livia Break IV",
+   "libelle": "Bohéma Livia Break IV 1.5 turbo 150"
   },
   {
    "id": "duster2",
    "cat": "gen",
-   "mk": "Dacia",
-   "mo": "Duster",
+   "mk": "Carpata",
+   "mo": "Baroud",
    "gen": "II",
    "y0": 2018,
    "y1": 2024,
@@ -1362,8 +1342,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.5 Blue dCi 115",
-    "code": "K9K",
+    "nom": "1.5 diesel 115",
     "fuel": "diesel",
     "n": 4,
     "lay": "I",
@@ -1408,14 +1387,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 4.5,
-   "nom_complet": "Duster II",
-   "libelle": "Dacia Duster II 1.5 Blue dCi 115"
+   "nom_complet": "Baroud II",
+   "libelle": "Carpata Baroud II 1.5 diesel 115"
   },
   {
    "id": "zoe",
    "cat": "gen",
-   "mk": "Renault",
-   "mo": "Zoe",
+   "mk": "Rivancel",
+   "mo": "Éva",
    "gen": "II",
    "y0": 2019,
    "y1": 2024,
@@ -1429,8 +1408,7 @@
    "drive": "fwd",
    "gb": "ev",
    "eng": {
-    "nom": "R135 électrique 100 kW",
-    "code": "R135",
+    "nom": "électrique 100 kW",
     "fuel": "electrique",
     "n": 0,
     "lay": "",
@@ -1469,14 +1447,14 @@
    "ap": "mass,brk",
    "approx": true,
    "huile_l": 0,
-   "nom_complet": "Zoe II",
-   "libelle": "Renault Zoe II R135 électrique 100 kW"
+   "nom_complet": "Éva II",
+   "libelle": "Rivancel Éva II électrique 100 kW"
   },
   {
    "id": "berlingo3",
    "cat": "gen",
-   "mk": "Citroën",
-   "mo": "Berlingo",
+   "mk": "Javelle",
+   "mo": "Nougat",
    "gen": "III",
    "y0": 2018,
    "y1": 2025,
@@ -1490,8 +1468,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.5 BlueHDi 130",
-    "code": "DV5",
+    "nom": "1.5 diesel 130",
     "fuel": "diesel",
     "n": 4,
     "lay": "I",
@@ -1536,15 +1513,15 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 4.25,
-   "nom_complet": "Berlingo III",
-   "libelle": "Citroën Berlingo III 1.5 BlueHDi 130"
+   "nom_complet": "Nougat III",
+   "libelle": "Javelle Nougat III 1.5 diesel 130"
   },
   {
    "id": "bmw320d",
    "cat": "prem",
-   "mk": "BMW",
-   "mo": "Série 3",
-   "gen": "G20",
+   "mk": "Isarwerk",
+   "mo": "Ligne 3",
+   "gen": "VII",
    "y0": 2019,
    "y1": 2025,
    "body": "sedan",
@@ -1557,8 +1534,7 @@
    "drive": "rwd",
    "gb": "auto",
    "eng": {
-    "nom": "2.0 d 190 (B47)",
-    "code": "B47",
+    "nom": "2.0 diesel 190",
     "fuel": "diesel",
     "n": 4,
     "lay": "I",
@@ -1603,15 +1579,15 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 5,
-   "nom_complet": "Série 3 G20",
-   "libelle": "BMW Série 3 G20 2.0 d 190 (B47)"
+   "nom_complet": "Ligne 3 VII",
+   "libelle": "Isarwerk Ligne 3 VII 2.0 diesel 190"
   },
   {
    "id": "c220d",
    "cat": "prem",
-   "mk": "Mercedes-Benz",
-   "mo": "Classe C",
-   "gen": "W205",
+   "mk": "Sternau",
+   "mo": "Clara",
+   "gen": "IV",
    "y0": 2014,
    "y1": 2021,
    "body": "sedan",
@@ -1624,8 +1600,7 @@
    "drive": "rwd",
    "gb": "auto",
    "eng": {
-    "nom": "2.1 220 d (OM651)",
-    "code": "OM651",
+    "nom": "2.1 diesel 170",
     "fuel": "diesel",
     "n": 4,
     "lay": "I",
@@ -1670,15 +1645,15 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 6.3,
-   "nom_complet": "Classe C W205",
-   "libelle": "Mercedes-Benz Classe C W205 2.1 220 d (OM651)"
+   "nom_complet": "Clara IV",
+   "libelle": "Sternau Clara IV 2.1 diesel 170"
   },
   {
    "id": "a4b9",
    "cat": "prem",
-   "mk": "Audi",
-   "mo": "A4",
-   "gen": "B9",
+   "mk": "Ringel",
+   "mo": "N4",
+   "gen": "V",
    "y0": 2015,
    "y1": 2024,
    "body": "sedan",
@@ -1691,8 +1666,7 @@
    "drive": "fwd",
    "gb": "dct",
    "eng": {
-    "nom": "2.0 TFSI 190",
-    "code": "EA888",
+    "nom": "2.0 turbo 190",
     "fuel": "essence",
     "n": 4,
     "lay": "I",
@@ -1737,14 +1711,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 5.7,
-   "nom_complet": "A4 B9",
-   "libelle": "Audi A4 B9 2.0 TFSI 190"
+   "nom_complet": "N4 V",
+   "libelle": "Ringel N4 V 2.0 turbo 190"
   },
   {
    "id": "xc60",
    "cat": "prem",
-   "mk": "Volvo",
-   "mo": "XC60",
+   "mk": "Skarvik",
+   "mo": "Fjord",
    "gen": "II",
    "y0": 2017,
    "y1": 2025,
@@ -1758,8 +1732,7 @@
    "drive": "awd",
    "gb": "auto",
    "eng": {
-    "nom": "2.0 D4 190",
-    "code": "Drive-E",
+    "nom": "2.0 diesel 190",
     "fuel": "diesel",
     "n": 4,
     "lay": "I",
@@ -1804,15 +1777,15 @@
    "ap": "mass,brk,oilL,timing",
    "approx": true,
    "huile_l": 5.4,
-   "nom_complet": "XC60 II",
-   "libelle": "Volvo XC60 II 2.0 D4 190"
+   "nom_complet": "Fjord II",
+   "libelle": "Skarvik Fjord II 2.0 diesel 190"
   },
   {
    "id": "a6c8",
    "cat": "prem",
-   "mk": "Audi",
-   "mo": "A6",
-   "gen": "C8",
+   "mk": "Ringel",
+   "mo": "N6",
+   "gen": "V",
    "y0": 2018,
    "y1": 2025,
    "body": "sedan",
@@ -1825,8 +1798,7 @@
    "drive": "awd",
    "gb": "auto",
    "eng": {
-    "nom": "3.0 V6 TDI 231",
-    "code": "EA897",
+    "nom": "3.0 V6 diesel 231",
     "fuel": "diesel",
     "n": 6,
     "lay": "V",
@@ -1872,15 +1844,15 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 7.2,
-   "nom_complet": "A6 C8",
-   "libelle": "Audi A6 C8 3.0 V6 TDI 231"
+   "nom_complet": "N6 V",
+   "libelle": "Ringel N6 V 3.0 V6 diesel 231"
   },
   {
    "id": "p911",
    "cat": "sport",
-   "mk": "Porsche",
-   "mo": "911 Carrera",
-   "gen": "992",
+   "mk": "Zuffen",
+   "mo": "Sechs",
+   "gen": "VIII",
    "y0": 2019,
    "y1": 2025,
    "body": "rear",
@@ -1893,8 +1865,7 @@
    "drive": "rwd",
    "gb": "dct",
    "eng": {
-    "nom": "3.0 flat-6 biturbo 385",
-    "code": "MA1",
+    "nom": "3.0 à plat biturbo 385",
     "fuel": "essence",
     "n": 6,
     "lay": "F",
@@ -1939,14 +1910,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 9,
-   "nom_complet": "911 Carrera 992",
-   "libelle": "Porsche 911 Carrera 992 3.0 flat-6 biturbo 385"
+   "nom_complet": "Sechs VIII",
+   "libelle": "Zuffen Sechs VIII 3.0 à plat biturbo 385"
   },
   {
    "id": "a110",
    "cat": "sport",
-   "mk": "Alpine",
-   "mo": "A110",
+   "mk": "Izoard",
+   "mo": "Lacet",
    "gen": "",
    "y0": 2017,
    "y1": 2025,
@@ -1961,7 +1932,6 @@
    "gb": "dct",
    "eng": {
     "nom": "1.8 turbo 252",
-    "code": "M5P",
     "fuel": "essence",
     "n": 4,
     "lay": "I",
@@ -2006,15 +1976,15 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 5.4,
-   "nom_complet": "A110",
-   "libelle": "Alpine A110 1.8 turbo 252"
+   "nom_complet": "Lacet",
+   "libelle": "Izoard Lacet 1.8 turbo 252"
   },
   {
    "id": "rs3",
    "cat": "sport",
-   "mk": "Audi",
-   "mo": "RS3 Sportback",
-   "gen": "8Y",
+   "mk": "Ringel",
+   "mo": "N3 Foudre",
+   "gen": "IV",
    "y0": 2021,
    "y1": 2025,
    "body": "hatch",
@@ -2027,8 +1997,7 @@
    "drive": "awd",
    "gb": "dct",
    "eng": {
-    "nom": "2.5 TFSI 400",
-    "code": "DNWA",
+    "nom": "2.5 turbo 400",
     "fuel": "essence",
     "n": 5,
     "lay": "I",
@@ -2073,15 +2042,15 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 6.2,
-   "nom_complet": "RS3 Sportback 8Y",
-   "libelle": "Audi RS3 Sportback 8Y 2.5 TFSI 400"
+   "nom_complet": "N3 Foudre IV",
+   "libelle": "Ringel N3 Foudre IV 2.5 turbo 400"
   },
   {
    "id": "m3g80",
    "cat": "sport",
-   "mk": "BMW",
-   "mo": "M3",
-   "gen": "G80",
+   "mk": "Isarwerk",
+   "mo": "Ligne 3 R",
+   "gen": "VI",
    "y0": 2021,
    "y1": 2025,
    "body": "sedan",
@@ -2094,8 +2063,7 @@
    "drive": "rwd",
    "gb": "man",
    "eng": {
-    "nom": "3.0 biturbo 480 (S58)",
-    "code": "S58",
+    "nom": "3.0 biturbo 480",
     "fuel": "essence",
     "n": 6,
     "lay": "I",
@@ -2140,14 +2108,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 6.5,
-   "nom_complet": "M3 G80",
-   "libelle": "BMW M3 G80 3.0 biturbo 480 (S58)"
+   "nom_complet": "Ligne 3 R VI",
+   "libelle": "Isarwerk Ligne 3 R VI 3.0 biturbo 480"
   },
   {
    "id": "meganers",
    "cat": "sport",
-   "mk": "Renault",
-   "mo": "Mégane RS",
+   "mk": "Rivancel",
+   "mo": "Morgane Sport",
    "gen": "III",
    "y0": 2009,
    "y1": 2017,
@@ -2162,7 +2130,6 @@
    "gb": "man",
    "eng": {
     "nom": "2.0 turbo 265",
-    "code": "F4Rt",
     "fuel": "essence",
     "n": 4,
     "lay": "I",
@@ -2207,14 +2174,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 5.4,
-   "nom_complet": "Mégane RS III",
-   "libelle": "Renault Mégane RS III 2.0 turbo 265"
+   "nom_complet": "Morgane Sport III",
+   "libelle": "Rivancel Morgane Sport III 2.0 turbo 265"
   },
   {
    "id": "golfgti",
    "cat": "sport",
-   "mk": "Volkswagen",
-   "mo": "Golf GTI Performance",
+   "mk": "Wolfen",
+   "mo": "Noroît GT",
    "gen": "VII",
    "y0": 2017,
    "y1": 2020,
@@ -2228,8 +2195,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "2.0 TSI 245",
-    "code": "EA888",
+    "nom": "2.0 turbo 245",
     "fuel": "essence",
     "n": 4,
     "lay": "I",
@@ -2274,15 +2240,15 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 5.7,
-   "nom_complet": "Golf GTI Performance VII",
-   "libelle": "Volkswagen Golf GTI Performance VII 2.0 TSI 245"
+   "nom_complet": "Noroît GT VII",
+   "libelle": "Wolfen Noroît GT VII 2.0 turbo 245"
   },
   {
    "id": "mustang",
    "cat": "sport",
-   "mk": "Ford",
-   "mo": "Mustang GT",
-   "gen": "S550",
+   "mk": "Dearwood",
+   "mo": "Appaloosa GT",
+   "gen": "VI",
    "y0": 2015,
    "y1": 2023,
    "body": "coupe",
@@ -2296,7 +2262,6 @@
    "gb": "man",
    "eng": {
     "nom": "5.0 V8 450",
-    "code": "Coyote",
     "fuel": "essence",
     "n": 8,
     "lay": "V",
@@ -2341,15 +2306,15 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 8.5,
-   "nom_complet": "Mustang GT S550",
-   "libelle": "Ford Mustang GT S550 5.0 V8 450"
+   "nom_complet": "Appaloosa GT VI",
+   "libelle": "Dearwood Appaloosa GT VI 5.0 V8 450"
   },
   {
    "id": "cayman",
    "cat": "sport",
-   "mk": "Porsche",
-   "mo": "718 Cayman",
-   "gen": "982",
+   "mk": "Zuffen",
+   "mo": "Alligator",
+   "gen": "IV",
    "y0": 2016,
    "y1": 2025,
    "body": "mid",
@@ -2362,8 +2327,7 @@
    "drive": "rwd",
    "gb": "man",
    "eng": {
-    "nom": "2.0 flat-4 turbo 300",
-    "code": "MA1",
+    "nom": "2.0 à plat turbo 300",
     "fuel": "essence",
     "n": 4,
     "lay": "F",
@@ -2408,14 +2372,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 7.5,
-   "nom_complet": "718 Cayman 982",
-   "libelle": "Porsche 718 Cayman 982 2.0 flat-4 turbo 300"
+   "nom_complet": "Alligator IV",
+   "libelle": "Zuffen Alligator IV 2.0 à plat turbo 300"
   },
   {
    "id": "gryaris",
    "cat": "sport",
-   "mk": "Toyota",
-   "mo": "GR Yaris",
+   "mk": "Koroma",
+   "mo": "Hana Rallye",
    "gen": "",
    "y0": 2020,
    "y1": 2025,
@@ -2430,7 +2394,6 @@
    "gb": "man",
    "eng": {
     "nom": "1.6 turbo 261",
-    "code": "G16E-GTS",
     "fuel": "essence",
     "n": 3,
     "lay": "I",
@@ -2475,15 +2438,15 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 5.2,
-   "nom_complet": "GR Yaris",
-   "libelle": "Toyota GR Yaris 1.6 turbo 261"
+   "nom_complet": "Hana Rallye",
+   "libelle": "Koroma Hana Rallye 1.6 turbo 261"
   },
   {
    "id": "huracan",
    "cat": "sport",
-   "mk": "Lamborghini",
-   "mo": "Huracán",
-   "gen": "LP610-4",
+   "mk": "Toraldi",
+   "mo": "Ciclone",
+   "gen": "",
    "y0": 2014,
    "y1": 2019,
    "body": "mid",
@@ -2497,7 +2460,6 @@
    "gb": "dct",
    "eng": {
     "nom": "5.2 V10 610",
-    "code": "EA824",
     "fuel": "essence",
     "n": 10,
     "lay": "V",
@@ -2542,14 +2504,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 10,
-   "nom_complet": "Huracán LP610-4",
-   "libelle": "Lamborghini Huracán LP610-4 5.2 V10 610"
+   "nom_complet": "Ciclone",
+   "libelle": "Toraldi Ciclone 5.2 V10 610"
   },
   {
    "id": "c1",
    "cat": "pop",
-   "mk": "Citroën",
-   "mo": "C1",
+   "mk": "Javelle",
+   "mo": "Puce",
    "gen": "II",
    "y0": 2014,
    "y1": 2022,
@@ -2563,8 +2525,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.0 VVT-i 72",
-    "code": "1KR-FE",
+    "nom": "1.0 essence 72",
     "fuel": "essence",
     "n": 3,
     "lay": "I",
@@ -2608,14 +2569,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 3.5,
-   "nom_complet": "C1 II",
-   "libelle": "Citroën C1 II 1.0 VVT-i 72"
+   "nom_complet": "Puce II",
+   "libelle": "Javelle Puce II 1.0 essence 72"
   },
   {
    "id": "spring",
    "cat": "pop",
-   "mk": "Dacia",
-   "mo": "Spring",
+   "mk": "Carpata",
+   "mo": "Avril",
    "gen": "",
    "y0": 2021,
    "y1": 2025,
@@ -2629,8 +2590,7 @@
    "drive": "fwd",
    "gb": "ev",
    "eng": {
-    "nom": "Moteur électrique 33 kW",
-    "code": "MS",
+    "nom": "électrique 33 kW",
     "fuel": "electrique",
     "n": 0,
     "lay": "",
@@ -2669,14 +2629,14 @@
    "ap": "mass,brk",
    "approx": true,
    "huile_l": 0,
-   "nom_complet": "Spring",
-   "libelle": "Dacia Spring Moteur électrique 33 kW"
+   "nom_complet": "Avril",
+   "libelle": "Carpata Avril électrique 33 kW"
   },
   {
    "id": "fabia4",
    "cat": "pop",
-   "mk": "Škoda",
-   "mo": "Fabia",
+   "mk": "Bohéma",
+   "mo": "Claudia",
    "gen": "IV",
    "y0": 2021,
    "y1": 2025,
@@ -2690,8 +2650,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.0 TSI 95",
-    "code": "EA211",
+    "nom": "1.0 turbo 95",
     "fuel": "essence",
     "n": 3,
     "lay": "I",
@@ -2736,14 +2695,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 3.9,
-   "nom_complet": "Fabia IV",
-   "libelle": "Škoda Fabia IV 1.0 TSI 95"
+   "nom_complet": "Claudia IV",
+   "libelle": "Bohéma Claudia IV 1.0 turbo 95"
   },
   {
    "id": "jogger",
    "cat": "pop",
-   "mk": "Dacia",
-   "mo": "Jogger",
+   "mk": "Carpata",
+   "mo": "Marcheur",
    "gen": "",
    "y0": 2022,
    "y1": 2025,
@@ -2757,8 +2716,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.0 TSI 95",
-    "code": "EA211",
+    "nom": "1.0 turbo 95",
     "fuel": "essence",
     "n": 3,
     "lay": "I",
@@ -2803,14 +2761,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 3.9,
-   "nom_complet": "Jogger",
-   "libelle": "Dacia Jogger 1.0 TSI 95"
+   "nom_complet": "Marcheur",
+   "libelle": "Carpata Marcheur 1.0 turbo 95"
   },
   {
    "id": "polo6",
    "cat": "gen",
-   "mk": "Volkswagen",
-   "mo": "Polo",
+   "mk": "Wolfen",
+   "mo": "Brise",
    "gen": "VI",
    "y0": 2017,
    "y1": 2025,
@@ -2824,8 +2782,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.0 TSI 95",
-    "code": "EA211",
+    "nom": "1.0 turbo 95",
     "fuel": "essence",
     "n": 3,
     "lay": "I",
@@ -2870,14 +2827,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 3.9,
-   "nom_complet": "Polo VI",
-   "libelle": "Volkswagen Polo VI 1.0 TSI 95"
+   "nom_complet": "Brise VI",
+   "libelle": "Wolfen Brise VI 1.0 turbo 95"
   },
   {
    "id": "p2008",
    "cat": "gen",
-   "mk": "Peugeot",
-   "mo": "2008",
+   "mk": "Montbel",
+   "mo": "28 Cross",
    "gen": "II",
    "y0": 2019,
    "y1": 2025,
@@ -2891,8 +2848,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.2 PureTech 110",
-    "code": "EB2DT",
+    "nom": "1.2 turbo 110",
     "fuel": "essence",
     "n": 3,
     "lay": "I",
@@ -2938,14 +2894,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 3.75,
-   "nom_complet": "2008 II",
-   "libelle": "Peugeot 2008 II 1.2 PureTech 110"
+   "nom_complet": "28 Cross II",
+   "libelle": "Montbel 28 Cross II 1.2 turbo 110"
   },
   {
    "id": "qashqai3",
    "cat": "gen",
-   "mk": "Nissan",
-   "mo": "Qashqai",
+   "mk": "Kanawa",
+   "mo": "Nomade",
    "gen": "III",
    "y0": 2021,
    "y1": 2025,
@@ -2959,8 +2915,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.3 TCe 140",
-    "code": "H5Ht",
+    "nom": "1.3 turbo 140",
     "fuel": "essence",
     "n": 4,
     "lay": "I",
@@ -3005,14 +2960,14 @@
    "ap": "mass,brk,oilL,timing",
    "approx": true,
    "huile_l": 4.4,
-   "nom_complet": "Qashqai III",
-   "libelle": "Nissan Qashqai III 1.3 TCe 140"
+   "nom_complet": "Nomade III",
+   "libelle": "Kanawa Nomade III 1.3 turbo 140"
   },
   {
    "id": "e208",
    "cat": "gen",
-   "mk": "Peugeot",
-   "mo": "e-208",
+   "mk": "Montbel",
+   "mo": "28 Électrique",
    "gen": "",
    "y0": 2019,
    "y1": 2025,
@@ -3026,8 +2981,7 @@
    "drive": "fwd",
    "gb": "ev",
    "eng": {
-    "nom": "Moteur électrique 100 kW",
-    "code": "EP6",
+    "nom": "100 kW",
     "fuel": "electrique",
     "n": 0,
     "lay": "",
@@ -3066,14 +3020,14 @@
    "ap": "mass,brk",
    "approx": true,
    "huile_l": 0,
-   "nom_complet": "e-208",
-   "libelle": "Peugeot e-208 Moteur électrique 100 kW"
+   "nom_complet": "28 Électrique",
+   "libelle": "Montbel 28 Électrique 100 kW"
   },
   {
    "id": "p508",
    "cat": "gen",
-   "mk": "Peugeot",
-   "mo": "508",
+   "mk": "Montbel",
+   "mo": "58",
    "gen": "II",
    "y0": 2018,
    "y1": 2025,
@@ -3087,8 +3041,7 @@
    "drive": "fwd",
    "gb": "auto",
    "eng": {
-    "nom": "1.5 BlueHDi 130",
-    "code": "DV5",
+    "nom": "1.5 diesel 130",
     "fuel": "diesel",
     "n": 4,
     "lay": "I",
@@ -3133,14 +3086,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 4.25,
-   "nom_complet": "508 II",
-   "libelle": "Peugeot 508 II 1.5 BlueHDi 130"
+   "nom_complet": "58 II",
+   "libelle": "Montbel 58 II 1.5 diesel 130"
   },
   {
    "id": "trafic3",
    "cat": "gen",
-   "mk": "Renault",
-   "mo": "Trafic",
+   "mk": "Rivancel",
+   "mo": "Convoi",
    "gen": "III",
    "y0": 2014,
    "y1": 2025,
@@ -3154,8 +3107,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "2.0 dCi 145",
-    "code": "M9R",
+    "nom": "2.0 diesel 145",
     "fuel": "diesel",
     "n": 4,
     "lay": "I",
@@ -3200,15 +3152,15 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 5.5,
-   "nom_complet": "Trafic III",
-   "libelle": "Renault Trafic III 2.0 dCi 145"
+   "nom_complet": "Convoi III",
+   "libelle": "Rivancel Convoi III 2.0 diesel 145"
   },
   {
    "id": "classea",
    "cat": "prem",
-   "mk": "Mercedes-Benz",
-   "mo": "Classe A",
-   "gen": "W177",
+   "mk": "Sternau",
+   "mo": "Anna",
+   "gen": "IV",
    "y0": 2018,
    "y1": 2025,
    "body": "hatch",
@@ -3222,7 +3174,6 @@
    "gb": "dct",
    "eng": {
     "nom": "1.3 turbo 163",
-    "code": "M282",
     "fuel": "essence",
     "n": 4,
     "lay": "I",
@@ -3267,15 +3218,15 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 5,
-   "nom_complet": "Classe A W177",
-   "libelle": "Mercedes-Benz Classe A W177 1.3 turbo 163"
+   "nom_complet": "Anna IV",
+   "libelle": "Sternau Anna IV 1.3 turbo 163"
   },
   {
    "id": "a3_8y",
    "cat": "prem",
-   "mk": "Audi",
-   "mo": "A3 Sportback",
-   "gen": "8Y",
+   "mk": "Ringel",
+   "mo": "N3",
+   "gen": "IV",
    "y0": 2020,
    "y1": 2025,
    "body": "hatch",
@@ -3288,8 +3239,7 @@
    "drive": "fwd",
    "gb": "dct",
    "eng": {
-    "nom": "1.5 TSI 150",
-    "code": "EA211 evo",
+    "nom": "1.5 turbo 150",
     "fuel": "essence",
     "n": 4,
     "lay": "I",
@@ -3334,14 +3284,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 4,
-   "nom_complet": "A3 Sportback 8Y",
-   "libelle": "Audi A3 Sportback 8Y 1.5 TSI 150"
+   "nom_complet": "N3 IV",
+   "libelle": "Ringel N3 IV 1.5 turbo 150"
   },
   {
    "id": "model3",
    "cat": "prem",
-   "mk": "Tesla",
-   "mo": "Model 3",
+   "mk": "Voltane",
+   "mo": "Trio",
    "gen": "",
    "y0": 2019,
    "y1": 2025,
@@ -3355,8 +3305,7 @@
    "drive": "rwd",
    "gb": "ev",
    "eng": {
-    "nom": "Propulsion électrique 208 kW",
-    "code": "RWD",
+    "nom": "électrique 208 kW",
     "fuel": "electrique",
     "n": 0,
     "lay": "",
@@ -3395,15 +3344,15 @@
    "ap": "mass,brk",
    "approx": true,
    "huile_l": 0,
-   "nom_complet": "Model 3",
-   "libelle": "Tesla Model 3 Propulsion électrique 208 kW"
+   "nom_complet": "Trio",
+   "libelle": "Voltane Trio électrique 208 kW"
   },
   {
    "id": "mx5nd",
    "cat": "sport",
-   "mk": "Mazda",
-   "mo": "MX-5",
-   "gen": "ND",
+   "mk": "Hirosei",
+   "mo": "Natsu",
+   "gen": "IV",
    "y0": 2015,
    "y1": 2025,
    "body": "coupe",
@@ -3416,8 +3365,7 @@
    "drive": "rwd",
    "gb": "man",
    "eng": {
-    "nom": "2.0 atmo 184",
-    "code": "PE-VPR",
+    "nom": "2.0 essence 184",
     "fuel": "essence",
     "n": 4,
     "lay": "I",
@@ -3461,15 +3409,15 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 4.5,
-   "nom_complet": "MX-5 ND",
-   "libelle": "Mazda MX-5 ND 2.0 atmo 184"
+   "nom_complet": "Natsu IV",
+   "libelle": "Hirosei Natsu IV 2.0 essence 184"
   },
   {
    "id": "gr86",
    "cat": "sport",
-   "mk": "Toyota",
-   "mo": "GR86",
-   "gen": "",
+   "mk": "Koroma",
+   "mo": "Kitsune",
+   "gen": "II",
    "y0": 2021,
    "y1": 2025,
    "body": "coupe",
@@ -3482,8 +3430,7 @@
    "drive": "rwd",
    "gb": "man",
    "eng": {
-    "nom": "2.4 flat-4 235",
-    "code": "FA24",
+    "nom": "2.4 à plat 235",
     "fuel": "essence",
     "n": 4,
     "lay": "F",
@@ -3527,14 +3474,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 5.4,
-   "nom_complet": "GR86",
-   "libelle": "Toyota GR86 2.4 flat-4 235"
+   "nom_complet": "Kitsune II",
+   "libelle": "Koroma Kitsune II 2.4 à plat 235"
   },
   {
    "id": "golf4",
    "cat": "pop",
-   "mk": "Volkswagen",
-   "mo": "Golf",
+   "mk": "Wolfen",
+   "mo": "Noroît",
    "gen": "IV",
    "y0": 1998,
    "y1": 2003,
@@ -3548,8 +3495,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.9 TDI 110",
-    "code": "ASV",
+    "nom": "1.9 diesel 110",
     "fuel": "diesel",
     "n": 4,
     "lay": "I",
@@ -3604,14 +3550,14 @@
    ],
    "pont": 3.39,
    "huile_l": 4.3,
-   "nom_complet": "Golf IV",
-   "libelle": "Volkswagen Golf IV 1.9 TDI 110"
+   "nom_complet": "Noroît IV",
+   "libelle": "Wolfen Noroît IV 1.9 diesel 110"
   },
   {
    "id": "twingo2",
    "cat": "pop",
-   "mk": "Renault",
-   "mo": "Twingo",
+   "mk": "Rivancel",
+   "mo": "Rumba",
    "gen": "II",
    "y0": 2007,
    "y1": 2014,
@@ -3625,8 +3571,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.2 16V 75",
-    "code": "D4F",
+    "nom": "1.2 essence 75",
     "fuel": "essence",
     "n": 4,
     "lay": "I",
@@ -3670,14 +3615,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 3.5,
-   "nom_complet": "Twingo II",
-   "libelle": "Renault Twingo II 1.2 16V 75"
+   "nom_complet": "Rumba II",
+   "libelle": "Rivancel Rumba II 1.2 essence 75"
   },
   {
    "id": "p301",
    "cat": "pop",
-   "mk": "Peugeot",
-   "mo": "301",
+   "mk": "Montbel",
+   "mo": "31",
    "gen": "",
    "y0": 2012,
    "y1": 2022,
@@ -3691,8 +3636,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "1.2 PureTech 82",
-    "code": "EB2",
+    "nom": "1.2 essence 82",
     "fuel": "essence",
     "n": 3,
     "lay": "I",
@@ -3737,14 +3681,14 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 3.75,
-   "nom_complet": "301",
-   "libelle": "Peugeot 301 1.2 PureTech 82"
+   "nom_complet": "31",
+   "libelle": "Montbel 31 1.2 essence 82"
   },
   {
    "id": "logan3",
    "cat": "pop",
-   "mk": "Dacia",
-   "mo": "Logan",
+   "mk": "Carpata",
+   "mo": "Vasil",
    "gen": "III",
    "y0": 2021,
    "y1": 2025,
@@ -3758,8 +3702,7 @@
    "drive": "fwd",
    "gb": "man",
    "eng": {
-    "nom": "0.9 TCe 90",
-    "code": "H4Bt",
+    "nom": "0.9 turbo 90",
     "fuel": "essence",
     "n": 3,
     "lay": "I",
@@ -3804,15 +3747,15 @@
    "ap": "mass,brk,dim,oilL",
    "approx": true,
    "huile_l": 4,
-   "nom_complet": "Logan III",
-   "libelle": "Dacia Logan III 0.9 TCe 90"
+   "nom_complet": "Vasil III",
+   "libelle": "Carpata Vasil III 0.9 turbo 90"
   },
   {
    "id": "passat8",
    "cat": "gen",
-   "mk": "Volkswagen",
-   "mo": "Passat",
-   "gen": "B8",
+   "mk": "Wolfen",
+   "mo": "Alizé",
+   "gen": "VIII",
    "y0": 2014,
    "y1": 2023,
    "body": "sedan",
@@ -3825,8 +3768,7 @@
    "drive": "fwd",
    "gb": "dct",
    "eng": {
-    "nom": "2.0 TDI 150",
-    "code": "EA288",
+    "nom": "2.0 diesel 150",
     "fuel": "diesel",
     "n": 4,
     "lay": "I",
@@ -3871,15 +3813,15 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 4.6,
-   "nom_complet": "Passat B8",
-   "libelle": "Volkswagen Passat B8 2.0 TDI 150"
+   "nom_complet": "Alizé VIII",
+   "libelle": "Wolfen Alizé VIII 2.0 diesel 150"
   },
   {
    "id": "passat8sw",
    "cat": "gen",
-   "mk": "Volkswagen",
-   "mo": "Passat Variant",
-   "gen": "B8",
+   "mk": "Wolfen",
+   "mo": "Alizé Break",
+   "gen": "VIII",
    "y0": 2014,
    "y1": 2023,
    "body": "wagon",
@@ -3892,8 +3834,7 @@
    "drive": "fwd",
    "gb": "dct",
    "eng": {
-    "nom": "2.0 TDI 150",
-    "code": "EA288",
+    "nom": "2.0 diesel 150",
     "fuel": "diesel",
     "n": 4,
     "lay": "I",
@@ -3938,15 +3879,15 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 4.6,
-   "nom_complet": "Passat Variant B8",
-   "libelle": "Volkswagen Passat Variant B8 2.0 TDI 150"
+   "nom_complet": "Alizé Break VIII",
+   "libelle": "Wolfen Alizé Break VIII 2.0 diesel 150"
   },
   {
    "id": "bmw520d",
    "cat": "prem",
-   "mk": "BMW",
-   "mo": "Série 5",
-   "gen": "G30",
+   "mk": "Isarwerk",
+   "mo": "Ligne 5",
+   "gen": "VII",
    "y0": 2017,
    "y1": 2023,
    "body": "sedan",
@@ -3959,8 +3900,7 @@
    "drive": "rwd",
    "gb": "auto",
    "eng": {
-    "nom": "2.0 d 190 (B47)",
-    "code": "B47",
+    "nom": "2.0 diesel 190",
     "fuel": "diesel",
     "n": 4,
     "lay": "I",
@@ -4005,15 +3945,15 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 5,
-   "nom_complet": "Série 5 G30",
-   "libelle": "BMW Série 5 G30 2.0 d 190 (B47)"
+   "nom_complet": "Ligne 5 VII",
+   "libelle": "Isarwerk Ligne 5 VII 2.0 diesel 190"
   },
   {
    "id": "bmw520dt",
    "cat": "prem",
-   "mk": "BMW",
-   "mo": "Série 5 Touring",
-   "gen": "G31",
+   "mk": "Isarwerk",
+   "mo": "Ligne 5 Break",
+   "gen": "VII",
    "y0": 2017,
    "y1": 2023,
    "body": "wagon",
@@ -4026,8 +3966,7 @@
    "drive": "rwd",
    "gb": "auto",
    "eng": {
-    "nom": "2.0 d 190 (B47)",
-    "code": "B47",
+    "nom": "2.0 diesel 190",
     "fuel": "diesel",
     "n": 4,
     "lay": "I",
@@ -4072,15 +4011,15 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 5,
-   "nom_complet": "Série 5 Touring G31",
-   "libelle": "BMW Série 5 Touring G31 2.0 d 190 (B47)"
+   "nom_complet": "Ligne 5 Break VII",
+   "libelle": "Isarwerk Ligne 5 Break VII 2.0 diesel 190"
   },
   {
    "id": "classe_e",
    "cat": "prem",
-   "mk": "Mercedes-Benz",
-   "mo": "Classe E",
-   "gen": "W213",
+   "mk": "Sternau",
+   "mo": "Elsa",
+   "gen": "V",
    "y0": 2016,
    "y1": 2023,
    "body": "sedan",
@@ -4093,8 +4032,7 @@
    "drive": "rwd",
    "gb": "auto",
    "eng": {
-    "nom": "2.1 220 d (OM651)",
-    "code": "OM651",
+    "nom": "2.1 diesel 170",
     "fuel": "diesel",
     "n": 4,
     "lay": "I",
@@ -4139,15 +4077,15 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 6.3,
-   "nom_complet": "Classe E W213",
-   "libelle": "Mercedes-Benz Classe E W213 2.1 220 d (OM651)"
+   "nom_complet": "Elsa V",
+   "libelle": "Sternau Elsa V 2.1 diesel 170"
   },
   {
    "id": "classe_e_break",
    "cat": "prem",
-   "mk": "Mercedes-Benz",
-   "mo": "Classe E Break",
-   "gen": "S213",
+   "mk": "Sternau",
+   "mo": "Elsa Break",
+   "gen": "V",
    "y0": 2016,
    "y1": 2023,
    "body": "wagon",
@@ -4160,8 +4098,7 @@
    "drive": "rwd",
    "gb": "auto",
    "eng": {
-    "nom": "2.1 220 d (OM651)",
-    "code": "OM651",
+    "nom": "2.1 diesel 170",
     "fuel": "diesel",
     "n": 4,
     "lay": "I",
@@ -4206,15 +4143,15 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 6.3,
-   "nom_complet": "Classe E Break S213",
-   "libelle": "Mercedes-Benz Classe E Break S213 2.1 220 d (OM651)"
+   "nom_complet": "Elsa Break V",
+   "libelle": "Sternau Elsa Break V 2.1 diesel 170"
   },
   {
    "id": "serie7",
    "cat": "prem",
-   "mk": "BMW",
-   "mo": "Série 7",
-   "gen": "G11",
+   "mk": "Isarwerk",
+   "mo": "Ligne 7",
+   "gen": "VI",
    "y0": 2015,
    "y1": 2022,
    "body": "sedan",
@@ -4227,8 +4164,7 @@
    "drive": "rwd",
    "gb": "auto",
    "eng": {
-    "nom": "3.0 V6 TDI 231",
-    "code": "EA897",
+    "nom": "3.0 V6 diesel 231",
     "fuel": "diesel",
     "n": 6,
     "lay": "V",
@@ -4274,15 +4210,15 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 7.2,
-   "nom_complet": "Série 7 G11",
-   "libelle": "BMW Série 7 G11 3.0 V6 TDI 231"
+   "nom_complet": "Ligne 7 VI",
+   "libelle": "Isarwerk Ligne 7 VI 3.0 V6 diesel 231"
   },
   {
    "id": "classe_s",
    "cat": "prem",
-   "mk": "Mercedes-Benz",
-   "mo": "Classe S",
-   "gen": "W222",
+   "mk": "Sternau",
+   "mo": "Sophia",
+   "gen": "VI",
    "y0": 2013,
    "y1": 2020,
    "body": "sedan",
@@ -4295,8 +4231,7 @@
    "drive": "rwd",
    "gb": "auto",
    "eng": {
-    "nom": "3.0 V6 TDI 231",
-    "code": "EA897",
+    "nom": "3.0 V6 diesel 231",
     "fuel": "diesel",
     "n": 6,
     "lay": "V",
@@ -4342,15 +4277,15 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 7.2,
-   "nom_complet": "Classe S W222",
-   "libelle": "Mercedes-Benz Classe S W222 3.0 V6 TDI 231"
+   "nom_complet": "Sophia VI",
+   "libelle": "Sternau Sophia VI 3.0 V6 diesel 231"
   },
   {
    "id": "a8d5",
    "cat": "prem",
-   "mk": "Audi",
-   "mo": "A8",
-   "gen": "D5",
+   "mk": "Ringel",
+   "mo": "N8",
+   "gen": "IV",
    "y0": 2017,
    "y1": 2025,
    "body": "sedan",
@@ -4363,8 +4298,7 @@
    "drive": "awd",
    "gb": "auto",
    "eng": {
-    "nom": "3.0 V6 TDI 231",
-    "code": "EA897",
+    "nom": "3.0 V6 diesel 231",
     "fuel": "diesel",
     "n": 6,
     "lay": "V",
@@ -4410,8 +4344,8 @@
    "ap": "mass,brk,oilL",
    "approx": true,
    "huile_l": 7.2,
-   "nom_complet": "A8 D5",
-   "libelle": "Audi A8 D5 3.0 V6 TDI 231"
+   "nom_complet": "N8 IV",
+   "libelle": "Ringel N8 IV 3.0 V6 diesel 231"
   }
  ]
 }

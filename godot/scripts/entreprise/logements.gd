@@ -377,7 +377,7 @@ func _decorer() -> void:
 			if v.is_empty():
 				_ajouter("place%d" % k, pt, func() -> String:
 					var vj := carriere.voiture_joueur()
-					return "Place libre : garer %s (vous reprenez la vieille Golf IV)" % vj.nom if vj.id != "vieille" else "Place libre : pour l'ancienne voiture, quand vous en achetez une autre", func() -> void:
+					return "Place libre : garer %s (vous reprenez la vieille Noroît IV)" % vj.nom if vj.id != "vieille" else "Place libre : pour l'ancienne voiture, quand vous en achetez une autre", func() -> void:
 					Interface.notifier("Voiture garée dans votre garage privé." if im.garer_la_mienne() else "Rien à garer : achetez une voiture dans une concession et gardez l'ancienne.", "info"), 1.4)
 			else:
 				nv += 1

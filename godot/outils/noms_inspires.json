@@ -1,0 +1,795 @@
+{
+	"_role": "Noms inspirés, décidés par le joueur le 24 décembre 2026 : aucun nom réel ne doit être affiché ni livré dans le jeu. Clés : noms réels et identifiants internes.",
+	"marques": {
+		"Renault": "Rivancel",
+		"Dacia": "Carpata",
+		"Peugeot": "Montbel",
+		"Citroën": "Javelle",
+		"Volkswagen": "Wolfen",
+		"Škoda": "Bohéma",
+		"Audi": "Ringel",
+		"BMW": "Isarwerk",
+		"Mercedes-Benz": "Sternau",
+		"Porsche": "Zuffen",
+		"Volvo": "Skarvik",
+		"Ford": "Dearwood",
+		"Opel": "Hessler",
+		"Fiat": "Lingotta",
+		"Lamborghini": "Toraldi",
+		"Alpine": "Izoard",
+		"Toyota": "Koroma",
+		"Nissan": "Kanawa",
+		"Mazda": "Hirosei",
+		"Tesla": "Voltane"
+	},
+	"modeles": {
+		"clio4": "Thalie IV",
+		"clio5": "Thalie V",
+		"megane3": "Morgane III",
+		"meganers": "Morgane Sport III",
+		"captur2": "Escale II",
+		"kangoo2": "Wallaby II",
+		"twingo2": "Rumba II",
+		"zoe": "Éva II",
+		"trafic3": "Convoi III",
+		"sandero": "Dunara II",
+		"duster2": "Baroud II",
+		"jogger": "Marcheur",
+		"logan3": "Vasil III",
+		"spring": "Avril",
+		"p206": "26",
+		"p208": "28",
+		"e208": "28 Électrique",
+		"p2008": "28 Cross II",
+		"p301": "31",
+		"p308": "38 II",
+		"p3008": "38 Cross II",
+		"p508": "58 II",
+		"partner2": "Compagnon II",
+		"c1": "Puce II",
+		"c3": "Galet II",
+		"berlingo3": "Nougat III",
+		"golf4": "Noroît IV",
+		"golf7": "Noroît VII",
+		"golfgti": "Noroît GT VII",
+		"polo6": "Brise VI",
+		"passat8": "Alizé VIII",
+		"passat8sw": "Alizé Break VIII",
+		"tiguan2": "Varan II",
+		"octavia4": "Livia Break IV",
+		"fabia4": "Claudia IV",
+		"a3_8y": "N3 IV",
+		"a4b9": "N4 V",
+		"a6c8": "N6 V",
+		"a8d5": "N8 IV",
+		"rs3": "N3 Foudre IV",
+		"bmw320d": "Ligne 3 VII",
+		"bmw520d": "Ligne 5 VII",
+		"bmw520dt": "Ligne 5 Break VII",
+		"serie7": "Ligne 7 VI",
+		"m3g80": "Ligne 3 R VI",
+		"classea": "Anna IV",
+		"c220d": "Clara IV",
+		"classe_e": "Elsa V",
+		"classe_e_break": "Elsa Break V",
+		"classe_s": "Sophia VI",
+		"p911": "Sechs VIII",
+		"cayman": "Alligator IV",
+		"a110": "Lacet",
+		"xc60": "Fjord II",
+		"fiesta7": "Feria VII",
+		"focus4": "Iris IV",
+		"mustang": "Appaloosa GT VI",
+		"corsa6": "Sprinta VI",
+		"fiat500": "Piccola II",
+		"huracan": "Ciclone",
+		"yaris3": "Hana III",
+		"gryaris": "Hana Rallye",
+		"gr86": "Kitsune II",
+		"qashqai3": "Nomade III",
+		"mx5nd": "Natsu IV",
+		"model3": "Trio"
+	},
+	"lieux": {
+		"concess_rd": {
+			"nom": "Vallon Automobiles · Rivancel Carpata",
+			"court": "Rivancel Carpata"
+		},
+		"concess_pc": {
+			"nom": "Grand Garage Central · Montbel Javelle",
+			"court": "Montbel Javelle"
+		},
+		"concess2": {
+			"nom": "Auto Plus · Wolfen Ringel",
+			"court": "Wolfen Ringel"
+		},
+		"concess_bm": {
+			"nom": "Prestige des Pins · Isarwerk Sternau",
+			"court": "Isarwerk Sternau"
+		},
+		"concess_sp": {
+			"nom": "Sport Autos du Vallon · Izoard Zuffen",
+			"court": "Izoard Zuffen"
+		}
+	},
+	"textes": {
+		"Renault Cléon-Fonte 1.1 · culbuté à carburateur": "1.1 · 4 cylindres culbuté à carburateur",
+		"Peugeot TU3 1.4 · 8 soupapes": "1.4 · 4 cylindres 8 soupapes",
+		"Renault F4R 2.0 16v · Clio RS": "2.0 · 4 cylindres 16 soupapes sport",
+		"Honda K20A 2.0 VTEC · Civic Type R": "2.0 · 4 cylindres à calage variable, haut régime",
+		"Fiat FIRE 1.2 · 8 soupapes": "1.2 · 4 cylindres 8 soupapes",
+		"Toyota 4A-GE 1.6 · 16 soupapes AE86": "1.6 · 4 cylindres 16 soupapes",
+		"Ford EcoBoost 1.0 · 3 cylindres turbo": "1.0 · 3 cylindres turbo",
+		"Honda F20C 2.0 · S2000": "2.0 · 4 cylindres à très haut régime",
+		"Mazda Skyactiv-G 2.0 · MX-5 ND": "2.0 · 4 cylindres à fort taux de compression",
+		"Volkswagen Type 1 1.6 · 4 à plat refroidi par air": "1.6 · 4 à plat refroidi par air",
+		"Mercedes M266 1.5 · 4 cylindres A150": "1.5 · 4 cylindres de citadine",
+		"Volkswagen EA888 2.0 TSI · Golf GTI": "2.0 · 4 cylindres turbo de compacte sportive",
+		"Audi 2.5 TFSI · 5 cylindres RS3": "2.5 · 5 cylindres turbo",
+		"Subaru EJ25 2.5 · boxer turbo": "2.5 · 4 à plat turbo",
+		"Nissan RB26DETT 2.6 · 6 en ligne biturbo": "2.6 · 6 en ligne biturbo",
+		"Toyota 2JZ-GTE 3.0 · 6 en ligne biturbo": "3.0 · 6 en ligne biturbo à bloc fonte",
+		"Volkswagen 1.8T 20v · AUQ Golf GTI": "1.8 · 4 cylindres turbo 20 soupapes",
+		"Mercedes M139 2.0 · A45 AMG": "2.0 · 4 cylindres turbo très poussé",
+		"BMW N54 3.0 · 6 en ligne biturbo": "3.0 · 6 en ligne biturbo",
+		"BMW B58 3.0 · 6 en ligne twin-scroll": "3.0 · 6 en ligne turbo à double entrée",
+		"Porsche Mezger 3.6 · 6 à plat 911 Turbo": "3.6 · 6 à plat biturbo",
+		"Toyota 3S-GTE 2.0 · Celica GT-Four": "2.0 · 4 cylindres turbo de rallye",
+		"Mitsubishi 4G63 2.0 · Lancer Evo": "2.0 · 4 cylindres turbo à bloc fonte",
+		"Peugeot EP6 THP 1.6 · 208 GTi": "1.6 · 4 cylindres turbo",
+		"Nissan VR38DETT 3.8 · V6 biturbo GT-R": "3.8 · V6 biturbo",
+		"Renault 1.5 dCi · K9K": "1.5 · 4 cylindres diesel",
+		"Volkswagen 1.9 TDI": "1.9 · 4 cylindres diesel",
+		"BMW N57S 3.0d · 6 en ligne triturbo M550d": "3.0 · 6 en ligne diesel triturbo",
+		"BMW M57 3.0d · 6 en ligne": "3.0 · 6 en ligne diesel",
+		"PSA DW10 2.0 HDi · 4 cylindres 16v": "2.0 · 4 cylindres diesel 16 soupapes",
+		"Mercedes OM642 3.0 CDI · V6": "3.0 · V6 diesel",
+		"Toyota 1KD-FTV 3.0 · 4 cylindres D-4D": "3.0 · 4 cylindres diesel de tout-terrain",
+		"Toyota 1HD-FT 4.2 · 6 en ligne Land Cruiser": "4.2 · 6 en ligne diesel de tout-terrain",
+		"Mercedes OM654 2.0d · 4 cylindres E220d 194 ch": "2.0 · 4 cylindres diesel 194 ch",
+		"Mercedes OM602 2.5 · 5 cylindres turbo IDI": "2.5 · 5 cylindres diesel turbo à préchambre",
+		"BMW S54 3.2 · 6 en ligne M3": "3.2 · 6 en ligne sport",
+		"Porsche 3.6 · 6 à plat 911": "3.6 · 6 à plat",
+		"Chevrolet LS3 6.2 · V8 culbuté": "6.2 · V8 culbuté",
+		"Ford Coyote 5.0 · V8 4 ACT": "5.0 · V8 à 4 arbres à cames",
+		"Ferrari F136 4.5 · V8 de 458 Italia": "4.5 · V8 de supercar",
+		"Lexus 1LR-GUE 4.8 · V10 de LFA": "4.8 · V10",
+		"Lamborghini 6.5 · V12 Aventador": "6.5 · V12",
+		"Alfa Romeo Busso 3.2 · V6 24v GTA": "3.2 · V6 24 soupapes",
+		"Audi 4.2 FSI · V8 RS4 B7": "4.2 · V8 à injection directe",
+		"BMW S85 5.0 · V10 M5": "5.0 · V10",
+		"Mercedes M156 6.2 · V8 AMG": "6.2 · V8 à 4 arbres à cames",
+		"Chevrolet LT1 5.7 · V8 Corvette C4": "5.7 · V8 culbuté",
+		"Mini Cooper S R53 1.6 · compresseur": "1.6 · 4 cylindres à compresseur",
+		"Mercedes M113K 5.4 · V8 compresseur AMG": "5.4 · V8 à compresseur",
+		"Jaguar AJ133 5.0 · V8 compresseur": "5.0 · V8 à compresseur",
+		"Dodge Hellcat 6.2 · V8 culbuté compresseur": "6.2 · V8 culbuté à compresseur",
+		"Mazda 13B-MSP Renesis 1.3 · birotor RX-8": "1.3 · birotor atmosphérique",
+		"Mazda 13B-REW 1.3 · birotor biturbo RX-7": "1.3 · birotor biturbo",
+		"Mazda 20B-REW 2.0 · trirotor biturbo Cosmo": "2.0 · trirotor biturbo",
+		"Mazda R26B 2.6 · quadrirotor 787B du Mans": "2.6 · quadrirotor d'endurance",
+		"Bugatti EB110 3.5 · V12 quadriturbo": "3.5 · V12 quadriturbo",
+		"Volkswagen W8 4.0 · Passat W8": "4.0 · W8",
+		"Bentley W12 6.0 · biturbo Continental GT": "6.0 · W12 biturbo",
+		"Bugatti W16 8.0 · Veyron": "8.0 · W16 quadriturbo",
+		"Ferrari Colombo 3.0 · V12 250 GT": "3.0 · V12 classique",
+		"Jaguar XK 4.2 · 6 en ligne E-Type": "4.2 · 6 en ligne classique",
+		"ZF 8HP · 8 rapports (BMW, Audi, Jaguar…)": "Convertisseur · 8 rapports",
+		"ZF 6HP · 6 rapports": "Convertisseur · 6 rapports, propulsion",
+		"Aisin TF-80SC · 6 rapports (PSA, Volvo, Ford)": "Convertisseur · 6 rapports, traction",
+		"Mercedes 7G-Tronic · 7 rapports": "Convertisseur · 7 rapports",
+		"Mercedes 9G-Tronic · 9 rapports": "Convertisseur · 9 rapports",
+		"GM 4L60-E · 4 rapports": "Convertisseur · 4 rapports",
+		"Ford-GM 10R80 · 10 rapports": "Convertisseur · 10 rapports",
+		"Volkswagen DSG DQ250 · 6 rapports (équivalents)": "Double embrayage · 6 rapports",
+		"Porsche PDK · 7 rapports": "Double embrayage · 7 rapports, sport",
+		"Getrag 7DCL750 · 7 rapports (Ferrari 458)": "Double embrayage · 7 rapports, supercar",
+		"PSA ETG6 · robotisée 6 rapports": "Robotisée · 6 rapports",
+		"Getrag robotisée 5 rapports (Smart)": "Robotisée · 5 rapports",
+		"Jatco CVT8 · variation continue": "Variation continue à courroie",
+		"Cylindres Nikasil": "Cylindres au nickel-silicium",
+		"Nikasil": "Nickel-silicium",
+		"Cylindres Alusil": "Cylindres en aluminium-silicium",
+		"Alusil": "Aluminium-silicium"
+	},
+	"phrases": {
+		"de la Formule 1": "des monoplaces de course",
+		"Technologie de Formule 1": "Technologie de monoplace de course",
+		"Cylindres Alusil": "Cylindres en aluminium-silicium",
+		"Cylindres Nikasil": "Cylindres au nickel-silicium",
+		"cylindres : alusil": "cylindres : aluminium-silicium",
+		"cylindres : nikasil": "cylindres : nickel-silicium"
+	},
+	"anciens_lieux": {
+		"concess_rd": {
+			"Vallon Automobiles · Renault Dacia": "nom",
+			"Renault Dacia": "court"
+		},
+		"concess_pc": {
+			"Grand Garage Central · Peugeot Citroën": "nom",
+			"Peugeot Citroën": "court"
+		},
+		"concess2": {
+			"Auto Plus · Volkswagen Audi": "nom",
+			"Volkswagen Audi": "court"
+		},
+		"concess_bm": {
+			"Prestige des Pins · BMW Mercedes-Benz": "nom",
+			"BMW Mercedes": "court"
+		},
+		"concess_sp": {
+			"Sport Autos du Vallon · Alpine Porsche": "nom",
+			"Alpine Porsche": "court"
+		}
+	},
+	"anciens": {
+		"clio4": {
+			"mk": "Renault",
+			"mo": "Clio",
+			"nom": "Clio IV",
+			"eng": "1.5 dCi 90",
+			"neuf": "1.5 diesel 90"
+		},
+		"p208": {
+			"mk": "Peugeot",
+			"mo": "208",
+			"nom": "208 I",
+			"eng": "1.2 VTi 82",
+			"neuf": "1.2 essence 82"
+		},
+		"p308": {
+			"mk": "Peugeot",
+			"mo": "308",
+			"nom": "308 II",
+			"eng": "1.2 PureTech 110",
+			"neuf": "1.2 turbo 110"
+		},
+		"c3": {
+			"mk": "Citroën",
+			"mo": "C3",
+			"nom": "C3 II",
+			"eng": "1.2 PureTech 82",
+			"neuf": "1.2 essence 82"
+		},
+		"sandero": {
+			"mk": "Dacia",
+			"mo": "Sandero",
+			"nom": "Sandero II",
+			"eng": "0.9 TCe 90",
+			"neuf": "0.9 turbo 90"
+		},
+		"megane3": {
+			"mk": "Renault",
+			"mo": "Mégane",
+			"nom": "Mégane III",
+			"eng": "1.5 dCi 110",
+			"neuf": "1.5 diesel 110"
+		},
+		"golf7": {
+			"mk": "Volkswagen",
+			"mo": "Golf",
+			"nom": "Golf VII",
+			"eng": "1.6 TDI 105",
+			"neuf": "1.6 diesel 105"
+		},
+		"yaris3": {
+			"mk": "Toyota",
+			"mo": "Yaris",
+			"nom": "Yaris III",
+			"eng": "1.33 VVT-i 100",
+			"neuf": "1.33 essence 100"
+		},
+		"fiesta7": {
+			"mk": "Ford",
+			"mo": "Fiesta",
+			"nom": "Fiesta VII",
+			"eng": "1.0 EcoBoost 100",
+			"neuf": "1.0 turbo 100"
+		},
+		"corsa6": {
+			"mk": "Opel",
+			"mo": "Corsa",
+			"nom": "Corsa F",
+			"eng": "1.2 Turbo 100",
+			"neuf": "1.2 turbo 100"
+		},
+		"kangoo2": {
+			"mk": "Renault",
+			"mo": "Kangoo",
+			"nom": "Kangoo II",
+			"eng": "1.5 dCi 90",
+			"neuf": "1.5 diesel 90"
+		},
+		"partner2": {
+			"mk": "Peugeot",
+			"mo": "Partner",
+			"nom": "Partner II",
+			"eng": "1.6 HDi 92",
+			"neuf": "1.6 diesel 92"
+		},
+		"fiat500": {
+			"mk": "Fiat",
+			"mo": "500",
+			"nom": "500 II",
+			"eng": "1.2 8V 69",
+			"neuf": "1.2 essence 69"
+		},
+		"p206": {
+			"mk": "Peugeot",
+			"mo": "206",
+			"nom": "206",
+			"eng": "1.4 HDi 70",
+			"neuf": "1.4 diesel 70"
+		},
+		"clio5": {
+			"mk": "Renault",
+			"mo": "Clio",
+			"nom": "Clio V",
+			"eng": "1.0 TCe 100",
+			"neuf": "1.0 turbo 100"
+		},
+		"captur2": {
+			"mk": "Renault",
+			"mo": "Captur",
+			"nom": "Captur II",
+			"eng": "1.3 TCe 140",
+			"neuf": "1.3 turbo 140"
+		},
+		"p3008": {
+			"mk": "Peugeot",
+			"mo": "3008",
+			"nom": "3008 II",
+			"eng": "1.5 BlueHDi 130",
+			"neuf": "1.5 diesel 130"
+		},
+		"focus4": {
+			"mk": "Ford",
+			"mo": "Focus",
+			"nom": "Focus IV",
+			"eng": "1.0 EcoBoost 125",
+			"neuf": "1.0 turbo 125"
+		},
+		"tiguan2": {
+			"mk": "Volkswagen",
+			"mo": "Tiguan",
+			"nom": "Tiguan II",
+			"eng": "2.0 TDI 150",
+			"neuf": "2.0 diesel 150"
+		},
+		"octavia4": {
+			"mk": "Škoda",
+			"mo": "Octavia Combi",
+			"nom": "Octavia Combi IV",
+			"eng": "1.5 TSI 150",
+			"neuf": "1.5 turbo 150"
+		},
+		"duster2": {
+			"mk": "Dacia",
+			"mo": "Duster",
+			"nom": "Duster II",
+			"eng": "1.5 Blue dCi 115",
+			"neuf": "1.5 diesel 115"
+		},
+		"zoe": {
+			"mk": "Renault",
+			"mo": "Zoe",
+			"nom": "Zoe II",
+			"eng": "R135 électrique 100 kW",
+			"neuf": "électrique 100 kW"
+		},
+		"berlingo3": {
+			"mk": "Citroën",
+			"mo": "Berlingo",
+			"nom": "Berlingo III",
+			"eng": "1.5 BlueHDi 130",
+			"neuf": "1.5 diesel 130"
+		},
+		"bmw320d": {
+			"mk": "BMW",
+			"mo": "Série 3",
+			"nom": "Série 3 G20",
+			"eng": "2.0 d 190 (B47)",
+			"neuf": "2.0 diesel 190"
+		},
+		"c220d": {
+			"mk": "Mercedes-Benz",
+			"mo": "Classe C",
+			"nom": "Classe C W205",
+			"eng": "2.1 220 d (OM651)",
+			"neuf": "2.1 diesel 170"
+		},
+		"a4b9": {
+			"mk": "Audi",
+			"mo": "A4",
+			"nom": "A4 B9",
+			"eng": "2.0 TFSI 190",
+			"neuf": "2.0 turbo 190"
+		},
+		"xc60": {
+			"mk": "Volvo",
+			"mo": "XC60",
+			"nom": "XC60 II",
+			"eng": "2.0 D4 190",
+			"neuf": "2.0 diesel 190"
+		},
+		"a6c8": {
+			"mk": "Audi",
+			"mo": "A6",
+			"nom": "A6 C8",
+			"eng": "3.0 V6 TDI 231",
+			"neuf": "3.0 V6 diesel 231"
+		},
+		"p911": {
+			"mk": "Porsche",
+			"mo": "911 Carrera",
+			"nom": "911 Carrera 992",
+			"eng": "3.0 flat-6 biturbo 385",
+			"neuf": "3.0 à plat biturbo 385"
+		},
+		"a110": {
+			"mk": "Alpine",
+			"mo": "A110",
+			"nom": "A110",
+			"eng": "1.8 turbo 252",
+			"neuf": "1.8 turbo 252"
+		},
+		"rs3": {
+			"mk": "Audi",
+			"mo": "RS3 Sportback",
+			"nom": "RS3 Sportback 8Y",
+			"eng": "2.5 TFSI 400",
+			"neuf": "2.5 turbo 400"
+		},
+		"m3g80": {
+			"mk": "BMW",
+			"mo": "M3",
+			"nom": "M3 G80",
+			"eng": "3.0 biturbo 480 (S58)",
+			"neuf": "3.0 biturbo 480"
+		},
+		"meganers": {
+			"mk": "Renault",
+			"mo": "Mégane RS",
+			"nom": "Mégane RS III",
+			"eng": "2.0 turbo 265",
+			"neuf": "2.0 turbo 265"
+		},
+		"golfgti": {
+			"mk": "Volkswagen",
+			"mo": "Golf GTI Performance",
+			"nom": "Golf GTI Performance VII",
+			"eng": "2.0 TSI 245",
+			"neuf": "2.0 turbo 245"
+		},
+		"mustang": {
+			"mk": "Ford",
+			"mo": "Mustang GT",
+			"nom": "Mustang GT S550",
+			"eng": "5.0 V8 450",
+			"neuf": "5.0 V8 450"
+		},
+		"cayman": {
+			"mk": "Porsche",
+			"mo": "718 Cayman",
+			"nom": "718 Cayman 982",
+			"eng": "2.0 flat-4 turbo 300",
+			"neuf": "2.0 à plat turbo 300"
+		},
+		"gryaris": {
+			"mk": "Toyota",
+			"mo": "GR Yaris",
+			"nom": "GR Yaris",
+			"eng": "1.6 turbo 261",
+			"neuf": "1.6 turbo 261"
+		},
+		"huracan": {
+			"mk": "Lamborghini",
+			"mo": "Huracán",
+			"nom": "Huracán LP610-4",
+			"eng": "5.2 V10 610",
+			"neuf": "5.2 V10 610"
+		},
+		"c1": {
+			"mk": "Citroën",
+			"mo": "C1",
+			"nom": "C1 II",
+			"eng": "1.0 VVT-i 72",
+			"neuf": "1.0 essence 72"
+		},
+		"spring": {
+			"mk": "Dacia",
+			"mo": "Spring",
+			"nom": "Spring",
+			"eng": "Moteur électrique 33 kW",
+			"neuf": "électrique 33 kW"
+		},
+		"fabia4": {
+			"mk": "Škoda",
+			"mo": "Fabia",
+			"nom": "Fabia IV",
+			"eng": "1.0 TSI 95",
+			"neuf": "1.0 turbo 95"
+		},
+		"jogger": {
+			"mk": "Dacia",
+			"mo": "Jogger",
+			"nom": "Jogger",
+			"eng": "1.0 TSI 95",
+			"neuf": "1.0 turbo 95"
+		},
+		"polo6": {
+			"mk": "Volkswagen",
+			"mo": "Polo",
+			"nom": "Polo VI",
+			"eng": "1.0 TSI 95",
+			"neuf": "1.0 turbo 95"
+		},
+		"p2008": {
+			"mk": "Peugeot",
+			"mo": "2008",
+			"nom": "2008 II",
+			"eng": "1.2 PureTech 110",
+			"neuf": "1.2 turbo 110"
+		},
+		"qashqai3": {
+			"mk": "Nissan",
+			"mo": "Qashqai",
+			"nom": "Qashqai III",
+			"eng": "1.3 TCe 140",
+			"neuf": "1.3 turbo 140"
+		},
+		"e208": {
+			"mk": "Peugeot",
+			"mo": "e-208",
+			"nom": "e-208",
+			"eng": "Moteur électrique 100 kW",
+			"neuf": "100 kW"
+		},
+		"p508": {
+			"mk": "Peugeot",
+			"mo": "508",
+			"nom": "508 II",
+			"eng": "1.5 BlueHDi 130",
+			"neuf": "1.5 diesel 130"
+		},
+		"trafic3": {
+			"mk": "Renault",
+			"mo": "Trafic",
+			"nom": "Trafic III",
+			"eng": "2.0 dCi 145",
+			"neuf": "2.0 diesel 145"
+		},
+		"classea": {
+			"mk": "Mercedes-Benz",
+			"mo": "Classe A",
+			"nom": "Classe A W177",
+			"eng": "1.3 turbo 163",
+			"neuf": "1.3 turbo 163"
+		},
+		"a3_8y": {
+			"mk": "Audi",
+			"mo": "A3 Sportback",
+			"nom": "A3 Sportback 8Y",
+			"eng": "1.5 TSI 150",
+			"neuf": "1.5 turbo 150"
+		},
+		"model3": {
+			"mk": "Tesla",
+			"mo": "Model 3",
+			"nom": "Model 3",
+			"eng": "Propulsion électrique 208 kW",
+			"neuf": "électrique 208 kW"
+		},
+		"mx5nd": {
+			"mk": "Mazda",
+			"mo": "MX-5",
+			"nom": "MX-5 ND",
+			"eng": "2.0 atmo 184",
+			"neuf": "2.0 essence 184"
+		},
+		"gr86": {
+			"mk": "Toyota",
+			"mo": "GR86",
+			"nom": "GR86",
+			"eng": "2.4 flat-4 235",
+			"neuf": "2.4 à plat 235"
+		},
+		"golf4": {
+			"mk": "Volkswagen",
+			"mo": "Golf",
+			"nom": "Golf IV",
+			"eng": "1.9 TDI 110",
+			"neuf": "1.9 diesel 110"
+		},
+		"twingo2": {
+			"mk": "Renault",
+			"mo": "Twingo",
+			"nom": "Twingo II",
+			"eng": "1.2 16V 75",
+			"neuf": "1.2 essence 75"
+		},
+		"p301": {
+			"mk": "Peugeot",
+			"mo": "301",
+			"nom": "301",
+			"eng": "1.2 PureTech 82",
+			"neuf": "1.2 essence 82"
+		},
+		"logan3": {
+			"mk": "Dacia",
+			"mo": "Logan",
+			"nom": "Logan III",
+			"eng": "0.9 TCe 90",
+			"neuf": "0.9 turbo 90"
+		},
+		"passat8": {
+			"mk": "Volkswagen",
+			"mo": "Passat",
+			"nom": "Passat B8",
+			"eng": "2.0 TDI 150",
+			"neuf": "2.0 diesel 150"
+		},
+		"passat8sw": {
+			"mk": "Volkswagen",
+			"mo": "Passat Variant",
+			"nom": "Passat Variant B8",
+			"eng": "2.0 TDI 150",
+			"neuf": "2.0 diesel 150"
+		},
+		"bmw520d": {
+			"mk": "BMW",
+			"mo": "Série 5",
+			"nom": "Série 5 G30",
+			"eng": "2.0 d 190 (B47)",
+			"neuf": "2.0 diesel 190"
+		},
+		"bmw520dt": {
+			"mk": "BMW",
+			"mo": "Série 5 Touring",
+			"nom": "Série 5 Touring G31",
+			"eng": "2.0 d 190 (B47)",
+			"neuf": "2.0 diesel 190"
+		},
+		"classe_e": {
+			"mk": "Mercedes-Benz",
+			"mo": "Classe E",
+			"nom": "Classe E W213",
+			"eng": "2.1 220 d (OM651)",
+			"neuf": "2.1 diesel 170"
+		},
+		"classe_e_break": {
+			"mk": "Mercedes-Benz",
+			"mo": "Classe E Break",
+			"nom": "Classe E Break S213",
+			"eng": "2.1 220 d (OM651)",
+			"neuf": "2.1 diesel 170"
+		},
+		"serie7": {
+			"mk": "BMW",
+			"mo": "Série 7",
+			"nom": "Série 7 G11",
+			"eng": "3.0 V6 TDI 231",
+			"neuf": "3.0 V6 diesel 231"
+		},
+		"classe_s": {
+			"mk": "Mercedes-Benz",
+			"mo": "Classe S",
+			"nom": "Classe S W222",
+			"eng": "3.0 V6 TDI 231",
+			"neuf": "3.0 V6 diesel 231"
+		},
+		"a8d5": {
+			"mk": "Audi",
+			"mo": "A8",
+			"nom": "A8 D5",
+			"eng": "3.0 V6 TDI 231",
+			"neuf": "3.0 V6 diesel 231"
+		}
+	},
+	"interdits": [
+		"Alfa Romeo",
+		"Aston Martin",
+		"Bentley",
+		"Bosch",
+		"Brembo",
+		"Bugatti",
+		"Castrol",
+		"Chevrolet",
+		"Corvette",
+		"Cosworth",
+		"Cupra",
+		"Dodge",
+		"Ferrari",
+		"Garrett",
+		"Getrag",
+		"Honda",
+		"Hyundai",
+		"Jaguar",
+		"Jatco",
+		"Aisin",
+		"Kia",
+		"Koenigsegg",
+		"Lancia",
+		"Lexus",
+		"Lotus",
+		"Maserati",
+		"McLaren",
+		"Mercedes",
+		"Michelin",
+		"Mini Cooper",
+		"Mitsubishi",
+		"Pagani",
+		"Pirelli",
+		"PSA",
+		"Seat",
+		"Skoda",
+		"Smart",
+		"Subaru",
+		"Suzuki",
+		"Valeo",
+		"Volkswagen",
+		"VW",
+		"ZF",
+		"TDI",
+		"TSI",
+		"TFSI",
+		"FSI",
+		"dCi",
+		"HDi",
+		"BlueHDi",
+		"PureTech",
+		"EcoBoost",
+		"VTEC",
+		"TCe",
+		"VVT-i",
+		"VTi",
+		"THP",
+		"CDI",
+		"GTI",
+		"AMG",
+		"DSG",
+		"PDK",
+		"Tronic",
+		"Quattro",
+		"quattro",
+		"xDrive",
+		"Skyactiv",
+		"Nikasil",
+		"Alusil",
+		"Formule 1",
+		"Golf",
+		"Clio",
+		"Mégane",
+		"Captur",
+		"Kangoo",
+		"Twingo",
+		"Zoe",
+		"Trafic III",
+		"Sandero",
+		"Duster",
+		"Logan",
+		"Berlingo",
+		"Polo",
+		"Passat",
+		"Tiguan",
+		"Octavia",
+		"Fabia",
+		"Sportback",
+		"Cayman",
+		"Carrera",
+		"Fiesta",
+		"Mustang",
+		"Corsa",
+		"Huracán",
+		"Yaris",
+		"GR86",
+		"Qashqai",
+		"MX-5",
+		"Model 3",
+		"XC60",
+		"A110",
+		"e-208",
+		"Classe [ACES]",
+		"Série [357]"
+	]
+}

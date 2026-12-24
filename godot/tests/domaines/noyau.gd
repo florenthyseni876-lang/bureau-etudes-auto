@@ -15,6 +15,8 @@ func tests() -> Array:
 		["Actions de l'atelier et du mécanicien à pied : défauts, contexte, réattribution", _test_actions_pied],
 		["Quitter : le programme se ferme toujours, même avec des calculs en attente", _test_quitter],
 		["Symboles des textes : tous dans les polices du jeu, sans coût de mise en page", _test_symboles],
+		["Noms inspirés : aucune marque, aucun modèle ni moteur réel dans ce qui est livré", _test_noms_inspires],
+		["Anciennes parties : noms convertis au chargement, textes du joueur intacts", _test_anciens_noms],
 		["Recommencer la partie 5 fois : rien ne survit", _test_recommencer],
 	]
 
@@ -127,11 +129,11 @@ func _test_catalogues() -> Array:
 	var fiche := Catalogues.fiche_physique("golf7")
 	var p := PhysiqueVoiture.creer(fiche)
 	var perf := p.performances()
-	var ok: bool = nb_voitures == 66 and golf.get("mk", "") == "Volkswagen" and float(huile.get("prix", 0)) == 35.0 \
+	var ok: bool = nb_voitures == 66 and golf.get("mk", "") == "Wolfen" and float(huile.get("prix", 0)) == 35.0 \
 		and vidange[0] == "vidange" and Catalogues.taux_horaire("garage1") == 62.0 and Catalogues.symptomes().size() > 50 \
 		and Catalogues.emploi("meca").get("part", 0.0) == 0.55 and Catalogues.tuning().get("pieces", []).size() > 40 \
 		and perf.t100 > 8.0 and perf.t100 < 16.0
-	return [ok, "%d voitures, %d pièces, %d travaux, %d symptômes, %d emplois, %d pièces de tuning ; Golf VII 1.6 TDI du catalogue : 0-100 en %.1f s, %d km/h" % [
+	return [ok, "%d voitures, %d pièces, %d travaux, %d symptômes, %d emplois, %d pièces de tuning ; Noroît VII 1.6 diesel du catalogue : 0-100 en %.1f s, %d km/h" % [
 		nb_voitures, Catalogues.pieces().size(), Catalogues.modeles_travaux().size(), Catalogues.symptomes().size(),
 		Catalogues.emplois().size(), Catalogues.tuning().get("pieces", []).size(), perf.t100, int(perf.vmax)]]
 
@@ -421,3 +423,89 @@ func _test_symboles() -> Array:
 	texte.queue_free()
 	return [lus > 50 and absents.is_empty() and avec < sans * 4.0 + 0.5, "%d fichiers lus, symboles absents : %s ; mise en page %.2f ms sans symbole, %.2f ms avec" % [
 		lus, absents, sans, avec]]
+
+
+const TABLE_NOMS := "res://outils/noms_inspires.json"        # jamais livrée
+
+
+func _motif_noms_reels() -> RegEx:
+	var t: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TABLE_NOMS))
+	var l: Array = (t.marques as Dictionary).keys() + (t.interdits as Array)
+	l.sort_custom(func(a: String, b: String) -> bool: return a.length() > b.length())
+	# mots entiers, casse respectée : « Polonais » et « alpine » passent ; les enseignes en capitales aussi sont cherchées
+	var grands := (t.marques as Dictionary).keys().map(func(x: String) -> String: return x.to_upper())
+	return RegEx.create_from_string("(?<![\\p{L}\\p{N}_])(" + "|".join(l + grands) + ")(?![\\p{L}\\p{N}_])")
+
+
+func _test_noms_inspires() -> Array:
+	var motif := _motif_noms_reels()
+	var trouve := func(t: String) -> bool: return motif.search(t) != null
+	# le détecteur voit les vrais noms, et seulement eux
+	var sait: bool = trouve.call("Une Renault Clio IV") and trouve.call("PEUGEOT · CITROËN") and trouve.call("1.5 dCi 90") and trouve.call("2.0 TSI") \
+		and not trouve.call("Polonais, Clara, alpine, Noroît GT, seat_x, audio, Fordique")
+	var fichiers := ["res://project.godot"]
+	var dossiers := ["res://scripts", "res://modules", "res://donnees", "res://scenes", "res://ressources"]
+	while not dossiers.is_empty():
+		var d: String = dossiers.pop_back()
+		for sd in DirAccess.get_directories_at(d):
+			dossiers.append(d.path_join(sd))
+		for f in DirAccess.get_files_at(d):
+			if f.get_extension() in ["gd", "json", "tscn", "tres", "txt", "gdshader", "cfg"]:
+				fichiers.append(d.path_join(f))
+	var fautes := []
+	for f: String in fichiers:
+		for m in motif.search_all(FileAccess.get_file_as_string(f)):
+			fautes.append("%s : %s" % [f.get_file(), m.get_string()])
+	# listes : pas deux textes identiques ; noms de la table tels que décidés
+	var t: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TABLE_NOMS))
+	var libelles := {}
+	var ecarts := []
+	for v: Dictionary in Catalogues.voitures():
+		libelles[v.libelle] = true
+		if v.nom_complet != t.modeles[v.id] or not (t.marques as Dictionary).values().has(v.mk):
+			ecarts.append(v.id)
+	var doublons := []
+	var vus := {}                       # tous les groupes sont dans la même liste déroulante
+	for g: Array in OutilsBE.table("ENGINES"):
+		for x: Array in g[1]:
+			if vus.has(x[0]):
+				doublons.append(x[0])
+			vus[x[0]] = true
+	var boites := {}
+	for k: String in OutilsBE.table("GEARSETS"):
+		boites[OutilsBE.t("GEARSETS", k).n] = true
+	var uniques: bool = libelles.size() == Catalogues.voitures().size() and doublons.is_empty() and boites.size() == (OutilsBE.table("GEARSETS") as Dictionary).size()
+	return [sait and fichiers.size() > 250 and fautes.is_empty() and ecarts.is_empty() and uniques,
+		"%d fichiers lus ; détecteur juste : %s ; noms réels : %s ; hors table : %s ; textes en double : %s, voitures et boîtes toutes distinctes : %s" % [
+			fichiers.size(), sait, fautes.slice(0, 12), ecarts, doublons, uniques]]
+
+
+func _test_anciens_noms() -> Array:
+	var t: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(TABLE_NOMS))
+	var rates := []
+	for id: String in t.anciens:
+		var a: Dictionary = t.anciens[id]
+		var v := Catalogues.voiture(id)
+		var plein := "%s %s %s" % [a.mk, a.nom, a.eng]
+		for x: Array in [[plein, v.libelle], ["Voiture rendue : " + plein, "Voiture rendue : " + v.libelle], [plein + " · 2016 · 61 000 km", v.libelle + " · 2016 · 61 000 km"],
+				["%s %s" % [a.nom, a.eng], "%s %s" % [v.nom_complet, v.eng.nom]]]:
+			if NomsAnciens.convertir(x[0]) != x[1]:
+				rates.append("%s → %s" % [x[0], NomsAnciens.convertir(x[0])])
+	var avant := {"version": 2, "partie": {"argent": 12.5, "jour": 4, "minute": 600.0, "stats": {}}, "sections": {
+		"atelier": {"ordres": [{"marque": "Renault", "modele": "Clio IV 1.5 dCi 90", "mdl": "clio4", "client": "Mme Golf"}], "hist": [{"voiture": "Volkswagen Golf IV 1.9 TDI 110"}]},
+		"carriere": {"founded": "Renault Clio IV", "marque": {"nom": "Golf GTI", "models": [{"name": "Clio IV"}]},
+			"car": {"id": "be:1", "nom": "Clio IV", "model": "be:1"}, "immo": {"cars": [{"nom": "Peugeot 208 I 1.2 VTi 82 · 2016 · 61 000 km", "model": "p208"}]}}}}
+	var n := Sauvegarde.migrer(avant)
+	var o: Dictionary = n.sections.atelier.ordres[0]
+	var c: Dictionary = n.sections.carriere
+	var bon: bool = int(n.version) == Sauvegarde.VERSION and o.marque == "Rivancel" and o.modele == "Thalie IV 1.5 diesel 90" and o.mdl == "clio4" and o.client == "Mme Golf" \
+		and n.sections.atelier.hist[0].voiture == "Wolfen Noroît IV 1.9 diesel 110" and str(c.immo.cars[0].nom).begins_with("Montbel 28 1.2 essence 82 · 2016")
+	var intact: bool = c.founded == "Renault Clio IV" and c.marque.nom == "Golf GTI" and c.marque.models[0].name == "Clio IV" and c.car.nom == "Clio IV"
+	var debut := Time.get_ticks_usec()
+	var gros := []
+	for i in 2000:
+		gros.append({"voiture": "Renault Clio IV 1.5 dCi 90", "client": "M. Lefèvre", "motif": "Voiture rendue : Peugeot 308 II 1.2 PureTech 110"})
+	NomsAnciens.convertir(gros)
+	var ms := (Time.get_ticks_usec() - debut) / 1000.0
+	return [rates.is_empty() and bon and intact and ms < 400.0, "66 voitures sous quatre formes, manquées : %s ; partie version 2 convertie : %s ; textes du joueur intacts : %s ; 6 000 textes en %.0f ms" % [
+		rates.slice(0, 6), bon, intact, ms]]
