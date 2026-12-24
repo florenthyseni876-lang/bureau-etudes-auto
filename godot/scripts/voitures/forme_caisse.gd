@@ -132,7 +132,8 @@ static func creer(voiture: Dictionary) -> FormeCaisse:
 	S.arz = S.afz - S.WB
 	var sh := S.sh
 	S._uc = float(sh.uc)
-	S._ub = minf(float(sh.ub), 1.0 - 0.09 / S.L)   # le pied de lunette reste en avant de l'arrondi du bout
+	# le pied de lunette reste en avant de l'arrondi du bout et de la tablette du pare-chocs (sinon un jour s'ouvre sous le verre)
+	S._ub = minf(float(sh.ub), 1.0 - ((float(sh.pare_chocs[2]) + 0.1) if sh.has("pare_chocs") else 0.09) / S.L)
 	S._capot = float(sh.capot)
 	S._rampe = float(sh.rampe)
 	S._deck = float(sh.deckDrop)
@@ -324,7 +325,12 @@ func demi_section(z: float) -> PackedVector2Array:
 ## Haut du pare-chocs (avant ou arrière) au-dessus du sol.
 func haut_pare_chocs(front: bool) -> float:
 	var p: Array = sh.pare_chocs
-	return gc + float(p[1] if front else p[3])
+	if not front:
+		return gc + float(p[3])
+	# toujours sous les optiques (VisageVoiture.visage) : sur un nez bas, le pare-chocs s'abaisse
+	var l: Dictionary = sh.get("lampe", {})
+	var bas := clampf(gc + 0.46, hn - 0.07, hn - 0.04) - (0.155 if sh.get("visage", "") == "rond" else float(l.get("h", 0.115))) + minf(0.0, float(l.get("mont", 0.0)) * 0.5)
+	return clampf(bas - 0.035, gc + 0.3, gc + float(p[1]))
 
 
 ## Pare-chocs en saillie (sh.pare_chocs : [avancée avant, hauteur, avancée arrière, hauteur]) : au-dessus de lui, la face commence
@@ -471,6 +477,23 @@ class Toit:
 
 func roof_y(z: float) -> float:
 	return toit.y(z)
+
+
+## Avancée maximale (z) d'une pièce sous le capot à x de l'axe : l'arrondi du nez en plan, moins 3 cm. Sans quoi un bocal ou une
+## batterie perce la face des nez ronds.
+func z_sous_le_nez(x: float) -> float:
+	var w := clampf((absf(x) + 0.035) / hw, 0.0, 0.995)
+	var d := _eF * (1.0 - pow(1.0 - pow(w, _nF), 1.0 / _nF))
+	return zf - d - (float(sh.pare_chocs[0]) if sh.has("pare_chocs") else 0.0) - 0.03
+
+
+## Rentre sous le nez les sommets d'une géométrie du compartiment moteur (moteur à l'avant).
+func rentrer_sous_le_nez(g: GeoVoiture) -> void:
+	for j in g.p.size():
+		var v := g.p[j]
+		if v.z > zf - _eF - 0.15:
+			v.z = minf(v.z, z_sous_le_nez(v.x))
+			g.p[j] = v
 
 
 ## Point du dessus de l'habitacle (pare-brise, toit, lunette) à x de l'axe, écarté de `e` m selon la normale : sur une lunette presque

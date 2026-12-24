@@ -81,7 +81,10 @@ static func poignees(S: FormeCaisse, o: Dictionary) -> void:
 		liste = liste.slice(0, 1)
 	for z: float in liste:
 		for sg: float in [-1.0, 1.0]:
-			var x := maxf(S.x_flanc(z, y - 0.012), maxf(S.x_flanc(z - 0.065, y - 0.012), S.x_flanc(z + 0.065, y - 0.012)))   # devant le pli
+			var x := 0.0      # devant le pli et l'aile, sur toute la longueur de la poignée
+			for dz: float in [-0.068, 0.0, 0.068]:
+				for dy: float in [-0.012, 0.0, 0.012]:
+					x = maxf(x, S.x_flanc(z + dz, y + dy))
 			o.dark.append(GeoVoiture.ellipsoide(0.006, 0.03, 0.1, Vector3(sg * (x + 0.0005), y, z), 0.0, 10))
 			(o.chrome if chic else o.trim).append(GeoVoiture.cyz(0.0085, 0.13, 8, Vector3(sg * (x + 0.0065), y, z)))
 	S.reperes.poignee_z = S.reperes.poignees[0]
@@ -155,10 +158,9 @@ static func bas_de_caisse(S: FormeCaisse, o: Dictionary) -> void:
 		o.trim.append(GeoVoiture.nappe(24, 3, fn, Vector3(sg, 0, 0)))
 
 
-## Ourlet d'aile autour de chaque passage de roue : peint, ou noir sur les SUV et les utilitaires.
+## Ourlet d'aile autour de chaque passage de roue : peint, ou noir (sh.ailes_noires).
 static func ourlets_de_roue(S: FormeCaisse, o: Dictionary) -> void:
-	var body := str(S.car.get("body", ""))
-	var noir := body == "suv" or body == "van"
+	var noir := bool(S.sh.get("ailes_noires", false))
 	var cible: Array = o.trim if noir else o.paint
 	for r: Array in S.roues:
 		var z0: float = r[0]

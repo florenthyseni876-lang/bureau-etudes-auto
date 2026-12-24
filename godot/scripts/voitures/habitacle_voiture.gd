@@ -231,6 +231,14 @@ static func baie(S: FormeCaisse, ancres: Dictionary) -> Dictionary:
 			if bloc.has_point(q):
 				q.y = bloc.end.y + 0.05
 			ancres[k] = q
+	if front:
+		for k: String in ancres:
+			if ancres[k] is Vector3 and k in ["battery", "washer", "coolant", "airbox", "maf", "fuelFilter"]:
+				var q: Vector3 = ancres[k]
+				q.z = minf(q.z, S.z_sous_le_nez(absf(q.x) + 0.08) - 0.08)
+				ancres[k] = q
+		for piece: GeoVoiture in [g, p_bat, p_boite]:
+			S.rentrer_sous_le_nez(piece)
 	# baie légère (voiture fermée) ; le détail se construit au besoin, à partir de ces mesures (CompartimentMoteur)
 	g.ajouter(p_bat)
 	g.ajouter(p_boite)

@@ -794,7 +794,7 @@ func _dessus_arche(z: float) -> float:
 func _banquette() -> void:
 	# l'assise tient entre les passages de roue ; le haut du dossier prend toute la largeur au-dessus d'eux
 	# (voitures basses : tout le dossier est à hauteur des passages de roue)
-	var pleine := float(_g.W) - 0.3 if float(_g.ceinture) > 0.86 else float(_g.W) * 0.5
+	var pleine := float(_g.W) - 0.3 if float(_g.ceinture) > 0.9 else float(_g.W) * 0.5
 	var larg := minf(pleine, float(_g.W) - 0.3 if _dessus_arche(-1.24) < 0.35 else float(_g.W) * 0.51)
 	var rangs := []
 	for k in 5:

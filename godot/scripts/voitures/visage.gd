@@ -144,7 +144,7 @@ static func prise_d_air(S: FormeCaisse, o: Dictionary, v: Dictionary) -> void:
 	O.ouverture(S, o, true, [_q(-w, y1), _q(w, y1), _q(w * 0.92, y0), _q(-w * 0.92, y0)], 0.026, "lames", 0.035, 0.0115)
 	for sg: float in [-1.0, 1.0]:
 		var xi := sg * (w + 0.05)
-		var xo := sg * hw * 0.95
+		var xo := sg * hw * 0.97
 		var cy := y0 + float(p.h) * 0.55
 		o.dark.append(O.peau(S, true, [_q(xi, y1 + 0.03), _q(xo, y1 + 0.06), _q(xo, y0 + 0.01), _q(xi + sg * 0.03, y0)], 0.0, 0.0105, 0.0135))
 		o.trim.append(A.applique(S, true, A.quad([_q(xi, y1 + 0.038), _q(xo, y1 + 0.068), _q(xo, y1 + 0.052), _q(xi, y1 + 0.022)]), 6, 1, A.BORD))

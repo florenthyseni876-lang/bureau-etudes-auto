@@ -116,7 +116,8 @@ static func echappement(S: FormeCaisse, o: Dictionary) -> void:
 
 ## Hauteur de la plaque avant : sous la calandre, au-dessus de l'arrondi du bas de bouclier.
 static func hauteur_plaque(S: FormeCaisse) -> float:
-	return maxf(S.gc + 0.25, minf(S.gc + 0.33, float(S.reperes.get("bas_calandre", 9.0)) - 0.08))
+	var y := maxf(S.gc + 0.25, minf(S.gc + 0.33, float(S.reperes.get("bas_calandre", 9.0)) - 0.08))
+	return maxf(S.gc + 0.2, minf(y, S.haut_pare_chocs(true) - 0.08)) if S.sh.has("pare_chocs") else y
 
 
 ## Emplacements des plaques (sur la face, avec leur cadre sombre) : repères plaque_av / plaque_ar = [position, inclinaison].

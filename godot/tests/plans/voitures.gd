@@ -29,6 +29,7 @@ func plans() -> Dictionary:
 		"voitures_moteurs": [11.0 * 60, _plan_moteurs.bind("")],
 		"voitures_postes": [15.0 * 60, _plan_postes],
 		"voitures_arches": [15.0 * 60, _plan_arches],
+		"voitures_categories": [15.0 * 60, _plan_categories],
 		"voitures_formes": [15.0 * 60, _plan_formes],
 		"voitures_silhouettes": [15.0 * 60, _plan_silhouettes],
 		"voitures_marques": [15.0 * 60, _plan_marques],
@@ -661,3 +662,39 @@ func _plan_formes() -> void:
 		await _attendre(1)
 	_camera.fov = fov
 	planche.save_png("res://captures/voitures_formes_planche%s.png" % OS.get_environment("SUFFIXE"))
+
+
+## Une planche par catégorie de GabaritsVoiture (CATEGORIES=berline,suv : seulement celles-là) : six modèles par bande ; profil,
+## silhouette noire, trois quarts avant, trois quarts arrière.
+func _plan_categories() -> void:
+	_preparer_studio()
+	for c in _studio.get_children():
+		if c is Carrosserie:
+			c.queue_free()
+	var e := OS.get_environment("CATEGORIES")
+	var noir := StandardMaterial3D.new()
+	noir.albedo_color = Color.BLACK
+	noir.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var teintes := [Color("8a1c1c"), Color("20406b"), Color("8d9298"), Color("c9cac6"), Color("4c5a45"), Color("b07a18")]
+	var fov := _camera.fov
+	for cat: String in (Array(e.split(",")) if e != "" else GabaritsVoiture.CATEGORIES.keys()):
+		var l := GabaritsVoiture.MODELES.keys().filter(func(id: String) -> bool: return GabaritsVoiture.MODELES[id][0] == cat)
+		var planche := Image.create(400 * mini(6, l.size()), 840 * ceili(l.size() / 6.0), false, Image.FORMAT_RGB8)
+		for i in l.size():
+			var c := _poser(l[i], Vector3.ZERO, 0.0, teintes[i % 6])
+			for j in 4:
+				_camera.fov = [14.5, 14.5, 32.0, 32.0][j]
+				_camera.global_position = STUDIO + ([Vector3(13, 1, 0), Vector3(13, 1, 0), Vector3(3.6, 1.7, 5.4), Vector3(3.6, 1.8, -5.4)][j] as Vector3)
+				_camera.look_at(STUDIO + Vector3(0, 0.75, 0))
+				for g: GeometryInstance3D in c.find_children("*", "GeometryInstance3D", true, false):
+					g.material_override = noir if j == 1 else null
+				await _attendre(3)
+				await RenderingServer.frame_post_draw
+				var im := get_viewport().get_texture().get_image()
+				im.convert(Image.FORMAT_RGB8)
+				im.resize(400, 225, Image.INTERPOLATE_LANCZOS)
+				planche.blit_rect(im, Rect2i(0, 8, 400, 210), Vector2i((i % 6) * 400, (i / 6) * 840 + j * 210))
+			c.queue_free()
+			await _attendre(1)
+		planche.save_png("res://captures/voitures_categorie_%s.png" % cat)
+	_camera.fov = fov

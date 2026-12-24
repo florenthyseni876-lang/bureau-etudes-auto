@@ -158,7 +158,7 @@ func _test_enfoncement() -> Array:
 					var pr := S.profondeur(v.x, v.y, v.z)
 					if pr > pire:
 						pire = pr
-						ou = k
+						ou = "%s en %.2f, %.2f, %.2f" % [k, v.x, v.y, v.z]
 		for av: bool in [true, false]:
 			var t: Dictionary = S.tF if av else S.tR
 			var pn: GeoVoiture = RouesVoiture.roue(t, RouesVoiture.style_jante(S.car), 5).pneu
