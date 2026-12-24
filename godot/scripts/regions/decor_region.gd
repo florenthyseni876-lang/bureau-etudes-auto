@@ -578,7 +578,9 @@ func facade_lieu(q: Dictionary, o: Dictionary = {}) -> void:
 		# l'enseigne tient au-dessus du vitrage
 		largeur = minf(largeur, 4.0 * (float(d.H) + 0.3 - HallVitre.HAUT - 0.1))
 		haut_enseigne = HallVitre.HAUT + 0.1 + largeur / 8.0
-	batiments.batiment(d)
+	await batiments.batiment(d, Regions.instance.tranche)
+	if Regions.ferme():
+		return
 	collision(Vector3(q.x, float(d.H) * 0.5, q.z), Vector3(q.w, d.H, q.d))
 	if not await Regions.instance.tranche():
 		return
