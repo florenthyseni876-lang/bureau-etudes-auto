@@ -83,11 +83,16 @@ func terminer() -> void:
 		await _hall(q)
 		if Regions.ferme():
 			return
+	if not await regions.tranche():
+		return
 	for st: Array in batiments.a_poser():
 		batiments.poser(racine, st)
 		if not await regions.tranche():
 			return
 	if not _masses.is_empty():
+		mat_feuillage()
+		if not await regions.tranche():
+			return
 		await par_carres(null, _masses, mat_feuillage(), portee_arbres, true)
 		if Regions.ferme():
 			return
@@ -286,6 +291,8 @@ func par_carres(maillage: Mesh, objets: Array, mat: Material, portee: float, omb
 		carres[cle][0].append(t)
 		if o is Array:
 			carres[cle][1].append(o[1])
+		if not await Regions.instance.tranche():
+			return
 	for cle: Vector2i in carres:
 		var m := maillage if maillage else feuillages[posmod(cle.x + cle.y * 2, 3)]
 		var mmi := Outils3D.multimesh(racine, m, carres[cle][0], mat, carres[cle][1], portee)

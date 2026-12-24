@@ -24,6 +24,7 @@ func tests() -> Array:
 		["Premier client : l'objectif suit l'avancement, de l'attente au rendu", _test_premier_client],
 		["Entretien d'embauche chez Ventoux (QCM), clients du nouveau garage", _test_ventoux],
 		["Reprise du Garage du Coin, compte du garage, cumul avec un emploi ailleurs", _test_patron],
+		["Buts : celui qui est prêt passe devant et dit quoi faire ; démission et revente confirmées ; message devant la fenêtre", _test_buts],
 		["Centre de formation : CAP par examen, stage ; sauvegarde de la carrière", _test_ecole],
 		["Réglages du patron : prix, affluence, exigence, travaux acceptés, réputation = web", _test_reglages_patron],
 		["Mon garage en jeu : clients aux prix du patron, réserve agrandie, réapprovisionnement, bilan, contrat", _test_mon_garage],
@@ -1819,3 +1820,51 @@ func _test_cumul() -> Array:
 	Partie.temps_fige = false
 	return [debut and mois and flotte and dem and vente and achat, "%d voitures rendues par le salarié en 30 jours (%.1f s de calcul) ; bénéfice du garage %s, sans le joueur %s ; paie de Brivio %s (%s par semaine) ; réputation du garage %d ; contrat de flotte : %s ; démission : %s ; revente : %s ; garage acheté : %s" % [
 		int(r.n), ms / 1000.0, Partie.euros(float(b.benefice)), Partie.euros(float(b.sansVous)), Partie.euros(paie), Partie.euros(sem), int(pa.reputation(z)), c.get("issue", c.get("statut")), dem, vente, achat]]
+
+
+func _bouton_panneau(debut: String) -> Button:
+	for b in _panneau().boutons() if _panneau() else []:
+		if b.text.begins_with(debut):
+			return b
+	return null
+
+
+func _test_buts() -> Array:
+	var car := _car()
+	var a := jeu.atelier
+	car.embaucher("meca")
+	car.c.stats.merge({"jobs": 9, "vid": 2, "paid": 5}, true)
+	a.stats.rendues = 9
+	var r := {}
+	Partie.gagner(100.0 - Partie.argent)
+	var o := car.objectif_courant()
+	r.cap_cher = "CAP" in str(o.titre) and "600" in str(o.aide)
+	# la reprise est prête, le CAP trop cher : c'est elle que l'on montre
+	for k: String in ReglesAtelier.competences():
+		a.xp[k] = 900.0
+	a.reputation = 30.0
+	car.c.dipl["cap"] = 1
+	Partie.gagner(1900.0 - Partie.argent)
+	o = car.objectif_courant()
+	r.reprise = str(o.titre) == "Reprendre le Garage du Coin" and "1 800" in str(o.aide).replace("\u202f", " ").replace("\u00a0", " ")
+	r.toujours_une_aide = car.objectifs().all(func(g: Dictionary) -> bool: return not (g.manque as Array).is_empty() or str(g.get("pret", "")) != "")
+	r.repris = car.reprendre_garage() == ""
+	r.patron = "Recrutez" in str(car.objectif_courant().aide)
+	# un appui sur « Revendre » ou « Ne plus travailler ici » ne fait que demander
+	for x: Array in [["Revendre le fonds", "Annuler"], ["Ne plus travailler ici", "Annuler"], ["Ne plus travailler ici", "Ne plus travailler ici"]]:
+		Interface.fermer_tout()
+		PanneauxAtelier.comptoir(a, "garage1")
+		await _images(12)
+		_bouton_panneau(x[0]).pressed.emit()
+		await _images(12)
+		r["demande_" + str(x[0]) + str(x[1])] = car.c.emp == "patron" and car.c.coin and _bouton_panneau("Annuler") != null
+		_bouton_panneau(x[1]).pressed.emit()
+		await _images(12)
+	r.parti = car.c.emp == "aucun" and car.c.coin
+	# réponse à un bouton : devant la fenêtre, et elle suit la fenêtre qui la remplace
+	Interface.notifier("Essai de message.", "bien")
+	var devant := Interface.get_node("Racine/NotificationsDevant") as Control
+	r.devant = devant.get_child_count() > 0 and devant.get_index() > _panneau().get_index()
+	Interface.fermer_tout()
+	r.rendu = devant.get_child_count() == 0 and "Essai de message." in Interface.notifications_visibles()
+	return [r.values().all(func(v: bool) -> bool: return v), str(r)]

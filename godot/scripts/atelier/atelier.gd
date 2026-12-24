@@ -1037,6 +1037,8 @@ func rendre(o: Dictionary = {}) -> Dictionary:
 	elif total > 0.0:
 		mouvement(total, "Voiture rendue : %s" % nom_voiture(o))
 	stats.rendues = int(stats.rendues) + 1
+	if o.get("symp") is Dictionary:
+		stats.pannes = int(stats.get("pannes", 0)) + 1
 	stats.note = int(stats.note) + int(ev.note)
 	stats.gain = ReglesAtelier.r2(float(stats.gain) + total)
 	if (o.done as Dictionary).has("huile"):
