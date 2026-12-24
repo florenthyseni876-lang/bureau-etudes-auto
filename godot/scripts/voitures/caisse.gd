@@ -22,6 +22,14 @@ static func coque(S: FormeCaisse) -> GeoVoiture:
 	for j in K:
 		g.n[j] = Vector3(0, 0, -1)
 		g.n[(anneaux.size() - 1) * K + j] = Vector3(0, 0, 1)
+	if S.sh.has("pare_chocs"):
+		# au-dessus du pare-chocs, la face est presque plane mais ses triangles partent en éventail : normales redressées
+		for j in g.p.size():
+			var v := g.p[j]
+			var front := v.z > 0.0
+			var d := S.zf - v.z if front else v.z - S.zr
+			if d < float(S.sh.pare_chocs[0 if front else 2]) + 0.012 and v.y > S.haut_pare_chocs(front) + 0.022:
+				g.n[j] = Vector3(g.n[j].x * 0.2, g.n[j].y * 0.2, 1.0 if front else -1.0).normalized()
 	# bouchon : la dernière section n'est pas toujours un point (fente de 2 cm sur 17 à l'arrière de plusieurs modèles) ;
 	# les deux sens de parcours, pour que la face visible soit la bonne quel que soit le bout
 	for debut: int in [0, (anneaux.size() - 1) * K]:

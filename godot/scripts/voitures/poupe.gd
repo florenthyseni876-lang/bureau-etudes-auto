@@ -17,7 +17,7 @@ static func bloc_de_feu(S: FormeCaisse, o: Dictionary, c: Array, tour: float, pl
 	o.dark.append(O.peau(S, false, c, 0.008, 0.003, 0.006, tour, effile))
 	if plein:
 		o.tail.append(O.peau(S, false, c, 0.0, 0.005, 0.014, tour, effile))
-	o.lens.append(O.peau(S, false, c, 0.0, 0.007, O.GLACE, tour, effile))
+	o.lens.append(O.peau(S, false, c, 0.0, 0.007, 0.026, tour, effile))
 
 
 ## Dedans d'un feu plein : guides de lumière en relief et case claire du feu de recul, côté hayon.
@@ -41,6 +41,8 @@ static func feux_arriere(S: FormeCaisse, o: Dictionary) -> void:
 	# bord intérieur des feux (la barre à diodes de la personnalisation s'y raccorde)
 	var xi := hw * float({"verticale": 0.84, "rond": 0.64}.get(q, clampf(float(S.sh.get("feuXi", 0.5)), 0.4, 0.62)))
 	S.reperes["feu_xi"] = xi
+	# place des feux de recul selon la marque
+	var variante := maxi(0, SignaturesVoiture.MARQUES.keys().find(SignaturesVoiture.marque(str(S.car.get("id", ""))))) % 3
 	for sg: float in [-1.0, 1.0]:
 		if sig.get("anneau", false):
 			var cx := sg * hw * 0.72
@@ -70,14 +72,20 @@ static func feux_arriere(S: FormeCaisse, o: Dictionary) -> void:
 		# feu de recul (éteint : réflecteur clair, surtout pas la matière des phares, qui s'allume la nuit) et clignotant
 		# (orange) dans le bouclier
 		var yr := S.gc + 0.3 if not S.sh.has("pare_chocs") else S.haut_pare_chocs(false) - 0.075
-		o.chrome.append(A.applique(S, false, A.quad([_q(sg * hw * 0.55, yr + 0.03), _q(sg * hw * 0.7, yr + 0.03), _q(sg * hw * 0.7, yr), _q(sg * hw * 0.55, yr)]), 3, 2, A.BORD))
-		o.amber.append(A.applique(S, false, A.quad([_q(sg * hw * 0.85, yr + 0.04), _q(sg * hw * 0.95, yr + 0.04), _q(sg * hw * 0.95, yr + 0.005), _q(sg * hw * 0.85, yr + 0.005)]), 3, 2, A.BORD))
+		if clair or variante == 0:
+			o.chrome.append(A.applique(S, false, A.quad([_q(sg * hw * 0.55, yr + 0.03), _q(sg * hw * 0.7, yr + 0.03), _q(sg * hw * 0.7, yr), _q(sg * hw * 0.55, yr)]), 3, 2, A.BORD))
+		elif variante == 1:
+			o.chrome.append(A.applique(S, false, A.quad([_q(sg * hw * 0.85, yr + 0.045), _q(sg * hw * 0.88, yr + 0.045), _q(sg * hw * 0.88, yr - 0.045), _q(sg * hw * 0.85, yr - 0.045)]), 1, 3, A.BORD))
+		if clair:
+			o.amber.append(A.applique(S, false, A.quad([_q(sg * hw * 0.85, yr + 0.04), _q(sg * hw * 0.95, yr + 0.04), _q(sg * hw * 0.95, yr + 0.005), _q(sg * hw * 0.85, yr + 0.005)]), 3, 2, A.BORD))
+	if variante == 2 and not clair:   # un seul feu de recul, bas et central
+		o.chrome.append(A.applique(S, false, A.quad([_q(-0.13, S.gc + 0.2), _q(0.13, S.gc + 0.2), _q(0.13, S.gc + 0.175), _q(-0.13, S.gc + 0.175)]), 6, 1, A.VERRE))
 	if sig.get("barre", false):
 		var y := lerpf(ty + 0.04, ty - 0.08, float(sig.queue[0][1]))
 		o.dark.append(A.applique(S, false, A.quad([_q(-xi - 0.01, y + 0.018), _q(xi + 0.01, y + 0.018), _q(xi + 0.01, y - 0.018), _q(-xi - 0.01, y - 0.018)]), 14, 1, A.FOND))
 		A.trait_sur_face(S, o.tail, false, _q(-xi - 0.02, y), _q(xi + 0.02, y), 0.018, 0.016)
-	# pas de garniture sur un hayon d'utilitaire : le bas du feu est dans le chambranle
-	if not sig.get("barre", false) and str(S.car.get("cat", "")) != "pop" and str(S.car.get("body", "")) != "van":
+	# baguette chromée de malle : berlines et breaks des marques à calandre chromée
+	if sig.cadre == "chrome" and str(S.car.get("body", "")) in ["sedan", "wagon"] and str(S.car.get("cat", "")) == "prem":
 		o.chrome.append(A.applique(S, false, A.quad([_q(-hw * 0.46, ty + 0.012), _q(hw * 0.46, ty + 0.012), _q(hw * 0.46, ty - 0.008), _q(-hw * 0.46, ty - 0.008)]), 14, 1, A.BORD))
 	S.reperes["feu_arriere"] = Vector3(hw * 0.68, ty, S.z_bout(false, hw * 0.68, ty) - 0.02)
 	var base := S.gc + 0.22
@@ -125,8 +133,8 @@ static func plaques(S: FormeCaisse, o: Dictionary) -> void:
 			x += 0.045
 		return z
 	# plaque descendue devant la prise d'air : elle passe devant ses lames (relief BORD)
-	var relief := A.BORD + 0.005 if py_f < S.gc + 0.329 else 0.0
-	S.reperes["plaque_av"] = [Vector3(0, py_f, float(devant.call(true, py_f)) + A.FOND + relief), float(pente.call(true, py_f))]
+	var relief := A.BORD + (0.018 if S.sh.has("pare_chocs") else 0.005) if py_f < S.gc + 0.329 else 0.0
+	S.reperes["plaque_av"] = [Vector3(0, py_f, float(devant.call(true, py_f)) + A.FOND + relief), float(pente.call(true, py_f)) if relief == 0.0 else 0.0]
 	S.reperes["plaque_ar"] = [Vector3(0, py_r, float(devant.call(false, py_r)) - A.FOND), float(pente.call(false, py_r))]
 	o.dark.append(A.applique(S, true, A.quad([_q(-0.29, py_f + 0.07), _q(0.29, py_f + 0.07), _q(0.29, py_f - 0.07), _q(-0.29, py_f - 0.07)]), 4, 2, A.FOND / 2.0 + relief))
 	o.dark.append(A.applique(S, false, A.quad([_q(-0.29, py_r + 0.07), _q(0.29, py_r + 0.07), _q(0.29, py_r - 0.07), _q(-0.29, py_r - 0.07)]), 4, 2, A.FOND / 2.0))

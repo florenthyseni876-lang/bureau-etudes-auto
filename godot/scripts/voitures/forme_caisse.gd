@@ -168,6 +168,10 @@ func uz(u: float) -> float:
 	return zf - u * L
 
 
+## Nombre de segments d'un passage de roue (tôle, pare-boue, ourlet).
+const ARCHE := 20
+
+
 func arch_r(rt: float) -> float:
 	return rt + 0.045   # jour du passage de roue
 
@@ -283,7 +287,8 @@ func demi_section(z: float) -> PackedVector2Array:
 		ys[4] = lerpf(ys[4], yp + 0.024, pres)
 	for k in range(1, ys.size()):
 		ys[k] = maxf(ys[k], ys[k - 1] + 0.004)
-	var tuck := _tuck
+	# dans l'arche, la tôle descend droit jusqu'au bord : rentrée vers le bas, elle ferait des éclats dans le passage de roue
+	var tuck := _tuck if yB < yfl(z) + 0.02 else 0.0
 	var cin := _cintre
 	var cles := PackedVector2Array([
 		Vector2(0.5 * w, ys[0]),
@@ -419,8 +424,14 @@ func tranches() -> PackedFloat32Array:
 		ens[snappedf(zr + L * (0.5 - 0.5 * cos(PI * k / N)), 0.0001)] = true
 	for r: Array in roues:
 		var R := arch_r(r[1])
+		# dans l'arche : une tranche à chaque point de l'arrondi, les mêmes que le pare-boue (FlancsVoiture.coquilles_de_roue)
+		for z: float in ens.keys():
+			if absf(z - float(r[0])) < R + 0.002:
+				ens.erase(z)
+		for k in ARCHE + 1:
+			ens[snappedf(float(r[0]) + R * cos(PI * k / ARCHE), 0.0001)] = true
 		for s: float in [-1.0, 1.0]:
-			for e: float in [-0.004, 0.0, 0.004, 0.03, 0.06]:
+			for e: float in [0.001, 0.03, 0.06]:
 				ens[snappedf(float(r[0]) + s * (R + e), 0.0001)] = true
 	for e: float in [-0.003, 0.0, 0.003]:
 		ens[snappedf(lid_lo + e, 0.0001)] = true

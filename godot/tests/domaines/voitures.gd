@@ -44,6 +44,7 @@ func tests() -> Array:
 		["Voiture d'un modèle : physique du catalogue", _test_voiture_modele],
 		["0-100 km/h et vitesse maxi comparés à la version web", _test_performances],
 		["Apparition d'un nouveau modèle en jeu : pire image", _test_apparition, MESURE],
+		["Passages de roue : ni tôle ni habitacle dans l'arche (66 modèles)", _test_arches],
 		["Aucune forme d'emblème de marque", _test_emblemes],
 		["Extérieur : optiques vitrées, posées sur la tôle, aucun appel de dessin de plus (66 modèles)", _test_exterieur],
 		["Pièces du moteur visibles capot ouvert (66 modèles)", _test_pieces_visibles],
@@ -263,6 +264,38 @@ func _test_apparition() -> Array:
 
 ## Règle « aucun logo » (version commerciale) : aucun modèle ne construit de forme d'emblème de marque ; tous ont le même
 ## support neutre, et le générateur ne contient plus de fonction qui en dessine.
+## Aucun sommet de la tôle ni de l'habitacle détaillé dans le volume de la roue, plus de 1 cm à l'intérieur de l'arche ; rien de
+## l'habitacle au-dessus du capot, devant le pare-brise.
+func _test_arches() -> Array:
+	var defauts: Array[String] = []
+	for id: String in _modeles():
+		var c := Carrosserie.new()
+		add_child(c)
+		c.construire_modele(id, Color.GRAY)
+		c.detailler_habitacle()
+		var S: FormeCaisse = c.modele.S
+		var sommets := {"tôle": (c.modele.geo_coque as GeoVoiture).p, "habitacle": PackedVector3Array()}
+		for mi: MeshInstance3D in c.interieur.find_children("*", "MeshInstance3D", true, false):
+			var t := c.global_transform.affine_inverse() * mi.global_transform
+			for v: Vector3 in mi.mesh.get_faces():
+				sommets["habitacle"].append(t * v - c._decalage)
+		for nom: String in sommets:
+			var pire := ""
+			for v: Vector3 in sommets[nom]:
+				if nom == "habitacle" and v.z > S.zc + 0.03 and absf(v.x) < S.hw * 0.6 and v.y > S.top(v.z):
+					pire = "%s : habitacle au-dessus du capot en %s" % [id, v]
+				if absf(v.x) < S.hw * 0.54:
+					continue
+				for r: Array in S.roues:
+					var R := S.arch_r(r[1]) - 0.01
+					if Vector2(v.z - float(r[0]), maxf(0.0, v.y - float(r[1])) / 0.97).length() < R and v.y > S.gc + 0.05:
+						pire = "%s : %s dans l'arche en %s" % [id, nom, v]
+			if pire != "":
+				defauts.append(pire)
+		c.free()
+	return [defauts.is_empty(), "66 modèles ; défauts : %d %s" % [defauts.size(), " | ".join(defauts.slice(0, 12))]]
+
+
 func _test_exterieur() -> Array:
 	var defauts: Array[String] = []
 	var tri := [1 << 30, 0]

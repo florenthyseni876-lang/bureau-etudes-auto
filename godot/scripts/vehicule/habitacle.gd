@@ -40,6 +40,7 @@ var _cuir: StandardMaterial3D
 var _alu: StandardMaterial3D
 var _ciel: StandardMaterial3D
 var _moquette: StandardMaterial3D
+var _moquette_ailes: StandardMaterial3D      ## la même, visible des deux côtés
 var _accent: StandardMaterial3D
 var _insert: StandardMaterial3D
 var _lumiere: OmniLight3D
@@ -328,6 +329,8 @@ func _materiaux(kind: String) -> void:
 	_alu = _mat(Color(0.66, 0.68, 0.71), 0.28, 0.85, 0.0)
 	_ciel = _mat(Color(0.74, 0.72, 0.68), 0.97, 0.0, 0.6)
 	_moquette = _mat(Color(0.09, 0.09, 0.095), 1.0, 0.0, 1.0)
+	_moquette_ailes = _moquette.duplicate()
+	_moquette_ailes.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_accent = _mat(accent, 0.45, 0.0 if kind == "sport" else 0.8, 0.0)
 
 
@@ -399,13 +402,15 @@ func _planche() -> void:
 	var demi := float(_g.W) * 0.5 - 0.09
 	var rangs := []
 	var n := 28
+	var cb_max := float(_g.ceinture) - 0.1
 	for k in n + 1:
 		var x := lerpf(-demi, demi, float(k) / n)
 		var bord := absf(x) / demi
 		var retrait := smoothstep(0.75, 1.0, bord)
 		var rang := PackedVector3Array()
 		for q: Vector2 in _profil_planche(retrait):
-			rang.append(Vector3(x, q.y, q.x))
+			# aux deux bouts, le bas de la planche passe au-dessus de l'aile
+			rang.append(Vector3(x, q.y if absf(x) < float(_g.W) * 0.25 else maxf(q.y, minf(_dessus_arche(q.x), cb_max)), q.x))
 		rangs.append(rang)
 	_loft(rangs, _plastique_doux, "Planche")
 	var zb: float = _g.z_pare_brise_bas
@@ -445,8 +450,40 @@ func _planche() -> void:
 	Outils3D.boite(support, Vector3(0.23, 0.11, 0.004), Vector3(0, 0, -0.013),
 		Outils3D.materiau(Color(0.13, 0.22, 0.32), 0.25, 0.0, 0.55)).name = "Ecran"
 	# tablier (côté moteur) et plancher
-	Outils3D.boite(self, Vector3(float(_g.W) - 0.2, 0.5, 0.04), Vector3(0, 0.55, zb + 0.15), _moquette)
-	Outils3D.boite(self, Vector3(float(_g.W) - 0.16, 0.03, 2.7), Vector3(0, 0.3, -0.3), _moquette)
+	# entre les passages de roue (ils prennent le reste de la largeur) et sous le capot, même très bas
+	var haut := minf(0.8, cb - 0.06)
+	Outils3D.boite(self, Vector3(float(_g.W) * 0.51, haut - 0.3, 0.04), Vector3(0, (haut + 0.3) * 0.5, zb + 0.15), _moquette)
+	_habillage_des_ailes(zb + 0.15, haut)
+	Outils3D.boite(self, Vector3(float(_g.W) * 0.51, 0.03, 2.7), Vector3(0, 0.3, -0.3), _moquette)
+	var arches: Vector2 = _g.get("arches", Vector2(0.95, -0.95))   # fin de l'arche avant, début de l'arche arrière
+	Outils3D.boite(self, Vector3(float(_g.W) - 0.16, 0.03, arches.x - arches.y), Vector3(0, 0.301, (arches.x + arches.y) * 0.5), _moquette)
+
+
+## Passages de roue vus de la cabine : dessus et joue moquettés, 2 cm au large de l'arche, et tablier au-dessus d'eux.
+func _habillage_des_ailes(z_tablier: float, haut: float) -> void:
+	var W: float = _g.W
+	var x0 := W * 0.253
+	var x1 := W * 0.5 - 0.07
+	for r: Vector3 in _g.get("passages", []):
+		var R := r.z + 0.02
+		var avant := r.x > 0.0
+		var z0 := r.x - R                                       # de l'arrière de l'arche…
+		var z1 := minf(r.x + R, z_tablier) if avant else r.x + R      # … jusqu'au tablier, ou à l'avant de l'arche arrière
+		if z1 - z0 < 0.03:
+			continue
+		for cote: float in [1.0, -1.0]:
+			var rangs := []
+			for k in 17:
+				var z := lerpf(z0, z1, 0.5 - 0.5 * cos(PI * k / 16.0))
+				var y := maxf(0.31, r.y + sqrt(maxf(0.0, R * R - (z - r.x) * (z - r.x))))
+				if k == 0 or (k == 16 and not avant):
+					rangs.append(PackedVector3Array([Vector3(cote * x0, 0.3, z), Vector3(cote * x0, 0.3, z), Vector3(cote * x1, 0.3, z)]))
+				rangs.append(PackedVector3Array([Vector3(cote * x0, 0.3, z), Vector3(cote * x0, y, z), Vector3(cote * x1, y, z)]))
+			_loft(rangs, _moquette_ailes, "PassageDeRoue")
+	var bas := maxf(0.3, maxf(_dessus_arche(z_tablier - 0.025), maxf(_dessus_arche(z_tablier), _dessus_arche(z_tablier + 0.025))))
+	if haut - bas > 0.02:
+		for cote: float in [1.0, -1.0]:
+			Outils3D.boite(self, Vector3(x1 - x0, haut - bas, 0.04), Vector3(cote * (x0 + x1) * 0.5, (haut + bas) * 0.5, z_tablier), _moquette)
 
 
 # ═══════════ Combiné d'instruments ═══════════
@@ -632,7 +669,10 @@ func _pedalier(trois: bool) -> void:
 	var pedales: Array[float] = [sx + 0.05, sx - 0.1]
 	if trois:
 		pedales = [sx + 0.12, sx, sx - 0.11]
+	# le passage de roue mord sur le pédalier : les pédales se décalent vers le milieu, comme sur une vraie voiture
+	var decale := maxf(0.0, pedales[0] + 0.05 - float(_g.W) * 0.26)
 	for i in pedales.size():
+		pedales[i] -= decale
 		var large: bool = (not trois and i == 0) or (trois and i == 1)
 		var p := Outils3D.boite(self, Vector3(0.1 if large else 0.06, 0.09, 0.012), Vector3(pedales[i], 0.42, zb - 0.02), _alu)
 		p.rotation.x = -0.5
@@ -741,8 +781,21 @@ func _siege(base: Vector3) -> void:
 	Outils3D.boite(dos, Vector3(0.006, 0.5, 0.004), Vector3(-0.12, 0.3, 0.085), _accent)
 
 
+## Hauteur sous laquelle rien ne peut tenir contre la tôle à l'abscisse z : le dessus du passage de roue.
+func _dessus_arche(z: float) -> float:
+	var y := 0.0
+	for r: Vector3 in _g.get("passages", []):
+		var d := absf(z - r.x)
+		if d < r.z + 0.01:
+			y = maxf(y, r.y + sqrt(maxf(0.0, r.z * r.z - d * d)) + 0.015)
+	return y
+
+
 func _banquette() -> void:
-	var larg := float(_g.W) - 0.3
+	# l'assise tient entre les passages de roue ; le haut du dossier prend toute la largeur au-dessus d'eux
+	# (voitures basses : tout le dossier est à hauteur des passages de roue)
+	var pleine := float(_g.W) - 0.3 if float(_g.ceinture) > 0.86 else float(_g.W) * 0.5
+	var larg := minf(pleine, float(_g.W) - 0.3 if _dessus_arche(-1.24) < 0.35 else float(_g.W) * 0.51)
 	var rangs := []
 	for k in 5:
 		var z := lerpf(-0.78, -1.22, k / 4.0)
@@ -753,9 +806,12 @@ func _banquette() -> void:
 		rangs.append(rang)
 	_loft(rangs, _tissu, "Banquette")
 	Outils3D.boite(self, Vector3(larg, 0.18, 0.46), Vector3(0, 0.46, -1.0), _tissu_joues)
-	var dos := Outils3D.boite(self, Vector3(larg, 0.56, 0.1), Vector3(0, 0.86, -1.3), _tissu)
+	var coupe := maxf(0.58, maxf(_dessus_arche(-1.2), maxf(_dessus_arche(-1.3), _dessus_arche(-1.4))) + 0.03)
+	var dos := Outils3D.boite(self, Vector3(pleine, 1.14 - coupe, 0.1), Vector3(0, (1.14 + coupe) * 0.5, -1.3 - ((1.14 + coupe) * 0.5 - 0.86) * 0.15), _tissu)
 	dos.rotation.x = -0.15
-	Outils3D.boite(self, Vector3(larg + 0.04, 0.02, 0.45), Vector3(0, float(_g.ceinture) - 0.0, float(_g.z_lunette) + 0.12), _plastique)
+	if coupe > 0.58:
+		Outils3D.boite(self, Vector3(larg, coupe - 0.58, 0.1), Vector3(0, (0.58 + coupe) * 0.5, -1.27), _tissu)
+	Outils3D.boite(self, Vector3(pleine + 0.04, 0.02, 0.45), Vector3(0, float(_g.ceinture) - 0.0, float(_g.z_lunette) + 0.12), _plastique)
 
 
 # ═══════════ Portes, montants, pavillon ═══════════
@@ -772,12 +828,12 @@ func _portes_et_pavillon() -> void:
 		var x := cote * (W * 0.5 - 0.075)
 		# garniture de porte galbée : panneau, accoudoir, poignée, haut-parleur
 		var rangs := []
-		for k in 6:
-			var z := lerpf(zb - 0.35, zl + 0.25, k / 5.0)
+		for k in 17:
+			var z := lerpf(zb - 0.35, zl + 0.25, k / 16.0)
 			var rang := PackedVector3Array()
 			for h: float in [0.33, 0.6, 0.78, 0.84, cb - 0.04, cb]:
 				var creux := 0.03 if h > 0.7 and h < 0.85 else 0.0
-				rang.append(Vector3(x - cote * creux, h, z))
+				rang.append(Vector3(x - cote * creux, maxf(h, _dessus_arche(z)), z))
 			rangs.append(rang)
 		_loft(rangs, _plastique_doux, "Garniture")
 		# accoudoir posé sur la garniture, poignée d'ouverture dans une cuvette

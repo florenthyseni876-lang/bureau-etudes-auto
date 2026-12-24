@@ -448,6 +448,8 @@ func detailler_habitacle() -> void:
 		"W": W, "ceinture": S.top(S.zc), "toit": S.H - 0.03, "demi_toit": mi_toit.wt - 0.05,
 		"z_pare_brise_bas": S.zc + dz, "z_pare_brise_haut": S.zRf + dz, "z_lunette": S.zRr + dz,
 		"siege_x": 0.37 * W / 1.799,
+		"passages": S.roues.map(func(r: Array) -> Vector3: return Vector3(float(r[0]) + dz, r[1], S.arch_r(r[1]))),   # z, hauteur d'axe, rayon
+		"arches": Vector2(S.afz - S.arch_r(S.tF.rt) - 0.02 + dz, S.arz + S.arch_r(S.tR.rt) + 0.02 + dz),
 		# profil réel du modèle (pour que les montants de l'habitacle restent sous le pavillon)
 		"z_montant_b": (S.pilier_z[0] if S.pilier_z.size() > 0 else (S.zS + S.zE) * 0.5) + dz,
 		"z_custode": S.zE + dz,

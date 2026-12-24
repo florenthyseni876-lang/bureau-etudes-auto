@@ -52,7 +52,7 @@ static func interieur(S: FormeCaisse) -> Dictionary:
 	_boite(g, PLANCHE, W - 0.34, 0.2, 0.3, Vector3(0, dash_y, zc - 0.2))
 	_boite(g, NOIR, W - 0.36, 0.04, 0.34, Vector3(0, dash_y + 0.11, zc - 0.18), Vector3(-0.1, 0, 0))
 	_boite(g, PLANCHE, 0.26, 0.22, 0.5, Vector3(0, sy + 0.1, z_seat + 0.2))   # console
-	_boite(g, MOQUETTE, W - 0.32, 0.02, maxf(1.0, zc - S.zrb - 0.6), Vector3(0, 0.27, (zc + S.zrb) / 2.0 - 0.1))
+	_boite(g, MOQUETTE, W * 0.51, 0.02, maxf(1.0, zc - S.zrb - 0.6), Vector3(0, 0.27, (zc + S.zrb) / 2.0 - 0.1))
 	# combiné (visière), aérateurs, autoradio, commodo, levier de vitesses, frein à main
 	_boite(g, NOIR, 0.4, 0.12, 0.14, Vector3(sx, dash_y + 0.13, zc - 0.4))
 	for k: float in [-0.5, -0.2, 0.2, 0.5]:
