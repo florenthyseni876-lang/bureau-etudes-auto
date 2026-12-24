@@ -41,6 +41,21 @@ func plans() -> Dictionary:
 		"accueil_tune1": [10.0 * 60, func() -> void: await _plan_accueil("tune1", true)],
 		"accueil_concession": [10.0 * 60, _plan_bureau_vente],
 		"accueil_garage8": [10.0 * 60, func() -> void: await _plan_accueil("garage8", true)],
+		"hall_pieces": [11.0 * 60, func() -> void: await _plan_hall("pieces", 7.5)],
+		"hall_pieces_porte": [11.0 * 60, func() -> void: await _plan_hall("pieces", 1.6)],
+		"hall_pieces_soir": [21.5 * 60, func() -> void: await _plan_hall("pieces", 7.5)],
+		"hall_ecole": [11.0 * 60, func() -> void: await _plan_hall("ecole", 7.5)],
+		"hall_ecole_porte": [11.0 * 60, func() -> void: await _plan_hall("ecole", 1.6)],
+		"hall_ecole_soir": [21.5 * 60, func() -> void: await _plan_hall("ecole", 7.5)],
+		"hall_banque": [11.0 * 60, func() -> void: await _plan_hall("banque", 7.5)],
+		"hall_banque_porte": [11.0 * 60, func() -> void: await _plan_hall("banque", 1.6)],
+		"hall_banque_soir": [21.5 * 60, func() -> void: await _plan_hall("banque", 7.5)],
+		"hall_bureau": [11.0 * 60, func() -> void: await _plan_hall("bureau", 7.5)],
+		"hall_bureau_porte": [11.0 * 60, func() -> void: await _plan_hall("bureau", 1.6)],
+		"hall_bureau_soir": [21.5 * 60, func() -> void: await _plan_hall("bureau", 7.5)],
+		"hall_pieces2": [11.0 * 60, func() -> void: await _plan_hall("pieces2", 7.5)],
+		"hall_pieces3": [11.0 * 60, func() -> void: await _plan_hall("pieces3", 7.5)],
+		"hall_casse": [11.0 * 60, func() -> void: await _plan_hall("casse", 7.5)],
 		"monde_se_baisser": [10.0 * 60, _plan_se_baisser],
 		"monde_tune1_interieur": [11.0 * 60, func() -> void: _interieur("tune1")],
 		"monde_tune2_interieur": [11.0 * 60, func() -> void: _interieur("tune2")],
@@ -247,5 +262,19 @@ func _plan_bureau_vente() -> void:
 	var p: Vector2 = cm.plan.porte
 	jeu.pieton.placer(cm.to_global(Vector3(p.x + 0.9, 0, p.y + 1.6)), 0.0)
 	jeu.pieton.regarder(cm.to_global(Vector3(p.x + 4.3, 0.9, p.y + 1.5)))
+	jeu.camera.changer_mode("pieton")
+	await get_tree().process_frame
+
+
+## Façade vitrée d'un lieu, vue du trottoir (7,5 m) ou de la porte (1,6 m), à pied.
+func _plan_hall(id: String, recul: float) -> void:
+	var q := Monde.zone(id)
+	var e := Vector3(q.entree.x, 0, q.entree.y)
+	var n := Vector3(-q.n.x, 0, -q.n.y)
+	jeu.descendre()
+	if q.region != "centre":
+		await Regions.instance.preparer_autour(q.x, q.z, true)
+	jeu.pieton.placer(e + n * recul + Vector3.UP.cross(n) * (recul * 0.3), 0.0)
+	jeu.pieton.regarder(e - n * 2.5 + Vector3(0, 1.45, 0))
 	jeu.camera.changer_mode("pieton")
 	await get_tree().process_frame
