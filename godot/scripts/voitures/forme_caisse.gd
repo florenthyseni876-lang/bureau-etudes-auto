@@ -326,6 +326,23 @@ func anneau(z: float, ouvert: bool, epaule: bool = false) -> Dictionary:
 
 ## Abscisse x de la tôle du flanc à la hauteur y (côté +x).
 func x_flanc(z: float, y: float) -> float:
+	var cle := Vector2(z, y)
+	if not _memo_flanc.has(cle):
+		_memo_flanc[cle] = _x_flanc(z, y)
+	return _memo_flanc[cle]
+
+
+## Les deux côtés de la voiture demandent les mêmes points : mémoire des mesures de tôle, vidée à la fin de la construction.
+var _memo_flanc := {}
+var _memo_bout := {}
+
+
+func oublier_mesures() -> void:
+	_memo_flanc.clear()
+	_memo_bout.clear()
+
+
+func _x_flanc(z: float, y: float) -> float:
 	var r := demi_section(z)
 	var best := 0.0
 	for k in r.size() - 1:
@@ -550,9 +567,14 @@ func table_bout(front: bool) -> Array:
 	var E := (_eF if front else _eR) + 0.06
 	var tab := []
 	var d := 0.0
+	var plancher := 9.0
 	while d <= E:
 		var z := zf - d if front else zr + d
 		var demi := demi_section(z)
+		# porte-à-faux court (Piccola, Hana, Spring) : on s'arrête au passage de roue, dont la voûte n'est pas la face
+		plancher = minf(plancher, demi[0].y)
+		if demi[0].y > plancher + 0.02:
+			break
 		tab.append([d, demi, demi[0].y, demi[demi.size() - 1].y])
 		d += 0.004
 	_tables[front] = tab
@@ -579,6 +601,13 @@ static func marge_section(row: Array, xa: float, y: float) -> float:
 
 ## z de la surface (face avant ou arrière) au point (xa = |x|, y).
 func z_bout(front: bool, xa: float, y: float) -> float:
+	var cle := Vector3(xa, y, 1.0 if front else 0.0)
+	if not _memo_bout.has(cle):
+		_memo_bout[cle] = _z_bout(front, xa, y)
+	return _memo_bout[cle]
+
+
+func _z_bout(front: bool, xa: float, y: float) -> float:
 	var tab := table_bout(front)
 	var lo := 0
 	var hi := tab.size() - 1

@@ -15,7 +15,7 @@ Le choix des noms a été vérifié par une simple recherche ; ce n'est pas un a
 ## Changer un nom
 
 Le changer dans `outils/noms_inspires.json`, puis relancer le script. Les noms écrits dans les scripts (`monde.gd`, `concessions.gd`,
-`visage.gd`, `gmp.gd`, « vieille Noroît IV ») se changent à la main.
+`signatures.gd`, `gmp.gd`, « vieille Noroît IV ») se changent à la main.
 Une partie enregistrée depuis le 24 décembre garde alors le nom inspiré qu'elle contenait.
 
 ## Anciennes parties
@@ -31,8 +31,8 @@ les textes livrés. Il échoue si l'un revient. Un nom qui n'est pas dans la lis
 
 ## Ce qui reste, à soumettre à un juriste
 
-- **Les formes** : les carrosseries reprennent les proportions de vrais modèles (`donnees/carrosseries.json`), et `scripts/voitures/visage.gd`
-  donne à chaque marque une calandre et des feux dans le style de son modèle d'origine. Changer les noms n'y change rien.
+- **Les formes** : les carrosseries reprennent les proportions de vrais modèles (`donnees/carrosseries.json`). Les calandres et les feux
+  sont en revanche dessinés pour chaque marque inventée (`scripts/voitures/signatures.gd`).
 - **Les couleurs des concessions** (`scripts/monde/monde.gd`) rappellent celles des enseignes d'origine.
 - **Les noms inspirés eux-mêmes**, volontairement évocateurs et gardés tels quels : Zuffen, Isarwerk, Dearwood et Lingotta rappellent
   des lieux liés aux constructeurs d'origine ; les Montbel (26, 28, 31, 38, 58) et les Ringel (N3 à N8) gardent une numérotation proche.
