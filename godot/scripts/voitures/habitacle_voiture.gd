@@ -46,7 +46,8 @@ static func interieur(S: FormeCaisse) -> Dictionary:
 	if int(car.get("doors", 5)) > 2 and body != "mid" and body != "rear":
 		_boite(g, TISSU, 1.2, 0.13, 0.5, Vector3(0, sy, z_seat - 0.86))
 		_boite(g, TISSU, 1.2, 0.5, 0.12, Vector3(0, sy + 0.3, z_seat - 1.12), Vector3(-0.18, 0, 0))
-	var dash_y := hb - 0.12
+	# la planche de bord reste sous le bas du pare-brise, même très couché (sinon elle perçait devant)
+	var dash_y := minf(hb - 0.12, S.dessus_y(S.gz(zc - 0.015), W / 2.0 - 0.2) - 0.17)
 	var z_dash := zc - 0.36
 	_boite(g, PLANCHE, W - 0.34, 0.2, 0.3, Vector3(0, dash_y, zc - 0.2))
 	_boite(g, NOIR, W - 0.36, 0.04, 0.34, Vector3(0, dash_y + 0.11, zc - 0.18), Vector3(-0.1, 0, 0))
@@ -210,13 +211,13 @@ static func baie(S: FormeCaisse, ancres: Dictionary) -> Dictionary:
 	g.ajouter(GeoVoiture.cyg(0.035, 0.035, 0.08, 10, Vector3(S.hw * 0.4, yh - 0.05, lo + 0.08)).colorer(Color(0.86, 0.62, 0.2)))
 	ancres.brakeFluid = Vector3(S.hw * 0.4, yh, lo + 0.08)
 	if front:
-		var hr := clampf(S.top(hi) - S.gc - 0.3, 0.25, 0.55)
+		var hr := clampf(S.top(hi) - S.gc - 0.31, 0.14, 0.55)
 		_boite(g, Color(0.14, 0.16, 0.18), largeur * 0.7, hr, 0.04, Vector3(0, S.gc + 0.25 + hr / 2.0, hi - 0.06))
 		ancres.radiator = Vector3(0, S.gc + 0.25 + hr / 2.0, hi - 0.06)
 	if not ev:
 		# refroidissement : radiateur à l'avant (moteur arrière : près du vase d'expansion)
 		var rad: Vector3 = ancres.radiator if front else (ancres.coolant as Vector3) + Vector3(-0.2, 0.1, 0.0)
-		var h_rad := clampf(S.top(hi) - S.gc - 0.3, 0.25, 0.55) / 2.0 if front else 0.0
+		var h_rad := clampf(S.top(hi) - S.gc - 0.31, 0.14, 0.55) / 2.0 if front else 0.0
 		ancres.radTop = Vector3(rad.x - 0.15, rad.y + h_rad, rad.z - 0.02)
 		ancres.coolHose = Vector3(0.3, rad.y + h_rad - 0.03, rad.z - 0.06)
 		ancres.fan = Vector3(rad.x + 0.05, rad.y + h_rad - 0.12, rad.z - 0.06)
@@ -234,7 +235,7 @@ static func baie(S: FormeCaisse, ancres: Dictionary) -> Dictionary:
 	g.ajouter(p_bat)
 	g.ajouter(p_boite)
 	var params := {"S": S, "ancres": ancres, "eng": e, "ev": ev, "front": front, "trans": trans, "lo": lo, "hi": hi, "plafond": plafond, "fond": fond,
-		"largeur": largeur, "h_rad": clampf(S.top(hi) - S.gc - 0.3, 0.25, 0.55), "gb": str(car.get("gb", "man")), "cat": str(car.get("cat", "")), "rouge": hash(str(car.id)) % 2 == 0}
+		"largeur": largeur, "h_rad": clampf(S.top(hi) - S.gc - 0.31, 0.14, 0.55), "gb": str(car.get("gb", "man")), "cat": str(car.get("cat", "")), "rouge": hash(str(car.id)) % 2 == 0}
 	if not ev:
 		params.merge({"bw": bloc.size.x, "bd": bloc.size.z, "h": bloc.size.y, "yb": bloc.get_center().y, "zm": bloc.get_center().z})
 	return {"geo": g, "params": params, "bloc": bloc}

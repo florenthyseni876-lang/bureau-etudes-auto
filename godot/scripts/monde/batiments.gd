@@ -6,6 +6,7 @@ extends RefCounted
 ## Les détails en relief (corniches, socles, auvents, portes) partagent le même matériau (style 5 : uni).
 
 const TAILLE_QUARTIER := 150.0
+const DEBORD := 0.55             ## dépassement des toits à deux pans, tout autour des murs (m)
 const ENDUIT := 0
 const BRIQUE := 1
 const PIERRE := 2
@@ -119,7 +120,7 @@ func toit_deux_pans(cx: float, cz: float, w: float, d: float, hh: float, faitage
 	var st := _st(_toits, cx, cz)
 	var a := w if faitage_x else d       # longueur le long du faîtage
 	var b := d if faitage_x else w       # largeur en travers
-	var debord := 0.55
+	var debord := DEBORD
 	if rh < 0.0:
 		rh = minf(a, b) * 0.3
 	var hb := b * 0.5 + debord

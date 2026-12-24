@@ -629,6 +629,8 @@ func _clients(zid: String) -> void:
 	g.next = _t() + maxf(6.0, ReglesEmployes.rond(float(_rint(int(r[0]), int(r[1]))) * (0.8 if rec else 1.1) * (1.0 - _c(rep / 260.0, 0.0, 0.3)) / sqrt(float(w.size())) / flux))
 	var est_plein := voitures(zid).size() >= lim
 	carriere.gestion.plein(zid, est_plein)
+	if est_plein:
+		carriere.depots.passer(zid)      # l'équipe ne peut pas le prendre : il laisse sa voiture au patron, s'il en reste à venir aujourd'hui
 	if est_plein or carriere.gestion.garantie_due(zid):
 		return   # atelier plein, ou pont gardé pour un client qui revient sous garantie (js/65)
 	var o := client(zid, {})

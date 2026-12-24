@@ -23,6 +23,8 @@ static func _du_garage(car: Carriere, z: String) -> Array:
 	var pc := "Ordinateur du bureau (%s), %s" % [nom, Reglages.nom_touche("interagir")]
 	if float(s.compte) < 0.0:
 		return ["Renflouez le compte de votre garage", "Il est à découvert de %s : %s, « Compte du garage », puis « Apporter »." % [Partie.euros(-float(s.compte)), pc]]
+	if int(car.c.stats.get("depots", 0)) == 0 and not car.depots.en_attente(z).is_empty():
+		return ["Une voiture a été déposée à votre garage", "Quand vous aurez le temps : prenez sa clé au comptoir (%s), réparez-la, rendez-la. Toute la facture va au compte du garage." % nom]
 	for r: Dictionary in g.rdv:
 		var c := eq.cv_par_id(z, str(r.cv))
 		if c.is_empty():
@@ -54,7 +56,12 @@ static func en_ce_moment(car: Carriere, z: String) -> Array:
 	for x: Dictionary in eq.staff(z):
 		l.append(["%s · %s" % [x.nom, ReglesEmployes.poste(str(x.poste)).nom], PanneauxEmployes._etat(car, x)])
 	if eq.staff(z).is_empty():
-		l.append(["Équipe", "personne" + (" : aucune voiture n'est réparée en votre absence" if e.zone != z else "")])
+		l.append(["Équipe", "personne"])
+	if car.depots.ouvert(z):
+		var n := car.depots.en_attente(z).size()
+		l.append(["Voitures déposées", "%d en attente de vous" % n if n > 0 else "aucune en attente (une ou deux par jour)"])
+	elif not car.depots.actif(z):
+		l.append(["Voitures déposées", "refusées (réglage au comptoir)"])
 	l.append(["Pièces", "commandées chaque soir à %d h" % Patron.HEURE_REAPPRO if bool(car.patron.G(z).auto.on) else ("commandées par le chef d'atelier" if eq._chef(z) else "à commander vous-même (ordinateur, ou onglet Stock)")])
 	l.append(["Bâtiment, payé par le compte", "%s par jour" % Partie.euros(120.0) if z == "garage1" else "%s par semaine" % Partie.euros(car.immo.semaine(z))])
 	return l

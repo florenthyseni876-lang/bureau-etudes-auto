@@ -602,9 +602,7 @@ func _voiture_exposee(u: float, v: float, couleur: Color, socle: String) -> void
 	c.position = Vector3(0, y, 0)
 	c.rotation.y = 0.5
 	p.add_child(c)
-	c.construire(couleur)
-	for ph in c.phares:
-		ph.visible = false
+	VoitureDifferee.habiller(c, Carrosserie.MODELE_PAR_DEFAUT, couleur, g.progressif)
 	g.collision(u, v, 2.6, 5.0, 1.5)
 
 

@@ -29,6 +29,9 @@ static func points_du_garage(a: Atelier, g: GarageAtelier, avec_comptoir: bool =
 		for x: Dictionary in a.ordres_de(z):
 			if x.get("etat", "") == "arrivee":
 				return "Comptoir : un client arrive…"
+		var deposees := a.ordres_de(z).filter(func(x: Dictionary) -> bool: return x.get("etat", "") == "depot").size()
+		if deposees > 0:
+			return "Comptoir : une voiture déposée, sa clé vous attend" if deposees == 1 else "Comptoir : %d voitures déposées, leurs clés vous attendent" % deposees
 		return "Comptoir : ordres en cours et clients", func() -> void:
 		PanneauxAtelier.comptoir(a, z))
 	i_comptoir.raison = func() -> String:
@@ -56,7 +59,7 @@ static func points_du_garage(a: Atelier, g: GarageAtelier, avec_comptoir: bool =
 	if g.etabli:
 		var i_etabli := Interactif.creer("atelier:%s:etabli" % z, g.etabli, "Établi : inventaire, outils, carnet, guide", func() -> void:
 			PanneauxAtelier.etabli(a, z))
-		i_etabli.visible = func() -> bool: return a.zone_travail() == z
+		i_etabli.visible = func() -> bool: return a.zone_travail() == z or a.payeur(z) == "biz"
 		i_etabli.rayon = 0.6
 		inter.ajouter(i_etabli)
 	# ── ordinateur du bureau : commandes Pièces Auto Express ──

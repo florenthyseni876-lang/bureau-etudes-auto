@@ -19,7 +19,9 @@ const CAS := {
 
 var jeu: Jeu
 var utile := 0.0
-var servis := {"joueur": 0, "equipe": 0}
+var soir := 0.0               ## minutes passées le soir sur les voitures déposées
+var servis := {"joueur": 0, "equipe": 0, "depots": 0}
+var reprises := 0
 var perdus := {"attente": 0, "accueil": 0, "equipe": 0}
 var plein := 0
 
@@ -45,6 +47,7 @@ func _derouler() -> void:
 
 func _semaine(cas: String, graine: int, niveau: int) -> void:
 	var x: Dictionary = CAS[cas]
+	var args_ := OS.get_cmdline_user_args()
 	var car := jeu.get_meta("carriere") as Carriere
 	var a := jeu.atelier
 	var z := "garage1"
@@ -82,33 +85,47 @@ func _semaine(cas: String, graine: int, niveau: int) -> void:
 	car.embaucher(str(x.emploi))
 	Partie.evenement.connect(func(nom: String, d: Dictionary) -> void:
 		if nom == "atelier:voiture_rendue":
-			servis.joueur += 1
+			servis["depots" if d.get("depot", false) else "joueur"] += 1
 		elif nom == "atelier:voiture_equipe":
 			servis.equipe += 1
 		elif nom == "atelier:client_parti":
 			perdus.attente += 1)
+	for z_: String in car.garages_possedes():
+		if "sans_depots" in args_:
+			car.depots.basculer(z_)
 	var argent0 := Partie.argent
 	var compte0 := float(s.get("compte", 0.0))
 	var libre_a := 0.0
 	var emploi_z := a.zone_emploi()
 	for jour in range(DEBUT, FIN + 1):
 		var u0 := utile
-		var n0: int = servis.joueur + servis.equipe
+		var n0: int = servis.joueur + servis.equipe + servis.depots
 		var w0 := Partie.argent + float(s.get("compte", 0.0))
 		while Partie.minute < ReglesAtelier.FERMETURE:
 			Partie.minute += 1.0
 			_arrivees()
 			var t := a.t_abs()
 			if emploi_z != "" and t >= libre_a and a.ouvert():
-				var duree := _travailler()
+				var duree := _travailler(false)
 				if duree > 0.0:
 					utile += duree
 					libre_a = t + duree
 			await get_tree().process_frame
 			_compter(messages)
-		var ligne := "BILAN %s/%d jour %d : %d voitures, %d min utiles" % [cas, graine, jour, servis.joueur + servis.equipe - n0, int(utile - u0)]
+		var ligne := "BILAN %s/%d jour %d : %d voitures, %d min utiles" % [cas, graine, jour, servis.joueur + servis.equipe + servis.depots - n0, int(utile - u0)]
 		if "détail" in OS.get_cmdline_user_args():
 			print("   ", a.ordres.map(func(o: Dictionary) -> Array: return [o.etat, o.has("staff"), o.nom, o.zone, o.get("attendLivraison"), a.manque(o)]), " file ", a.file.size(), " prochain ", a.prochain, " t ", a.t_abs())
+		# le soir : les voitures déposées, jusqu'à minuit
+		while Partie.minute < 1435.0 and Partie.jour == jour:
+			Partie.minute += 1.0
+			_arrivees()
+			if a.t_abs() >= libre_a:
+				var duree := _travailler(true)
+				if duree > 0.0:
+					soir += duree
+					libre_a = a.t_abs() + duree
+			await get_tree().process_frame
+			_compter(messages)
 		# la nuit : le jour change par l'horloge du jeu (loyer, salaires, paie, réapprovisionnement)
 		Partie.minute = 1439.99
 		while Partie.jour == jour:
@@ -129,9 +146,9 @@ func _semaine(cas: String, graine: int, niveau: int) -> void:
 	var ch: Dictionary = g.ch
 	var perso := Partie.argent - argent0 + sem
 	var garage := float(s.get("compte", 0.0)) - compte0 - du
-	print("BILAN;%s;%d;recettes %.0f;pieces %.0f;personnel %.0f;batiment %.0f;garage/j %.0f;perso/j %.0f;total/j %.0f;servis joueur %d;servis equipe %d;perdus %d;renvoyes %d;utile/j %.0f;mort/j %.0f;compte %.0f;reputation %.0f" % [
+	print("BILAN;%s;%d;recettes %.0f;pieces %.0f;personnel %.0f;batiment %.0f;garage/j %.0f;perso/j %.0f;total/j %.0f;servis joueur %d;depots faits %d;servis equipe %d;soir/j %.0f;reprises %d;perdus %d;renvoyes %d;utile/j %.0f;mort/j %.0f;compte %.0f;reputation %.0f" % [
 		cas, graine, float(g.rx.get("atelier", 0.0)) + float(g.rx.get("autres", 0.0)), float(ch.get("pieces", 0.0)), float(ch.get("personnel", 0.0)) + du, float(ch.get("batiment", 0.0)),
-		garage / j, perso / j, (garage + perso) / j, servis.joueur, servis.equipe, int(perdus.attente) + int(perdus.accueil) + int(perdus.equipe), int((g.pl as Array)[0]),
+		garage / j, perso / j, (garage + perso) / j, servis.joueur, servis.depots, servis.equipe, soir / j, reprises, int(perdus.attente) + int(perdus.accueil) + int(perdus.equipe), int((g.pl as Array)[0]),
 		utile / j, 660.0 - utile / j, float(s.get("compte", 0.0)), a.reputation])
 	Interface.detournees = null
 
@@ -140,7 +157,7 @@ func _semaine(cas: String, graine: int, niveau: int) -> void:
 func _arrivees() -> void:
 	var a := jeu.atelier
 	for o: Dictionary in a.ordres:
-		if o.get("etat", "") == "arrivee":
+		if o.get("etat", "") in ["arrivee", "depot"]:
 			var sc: Dictionary = a._scene.get(o.id, {})
 			var c: ConducteurAuto = sc.get("conducteur")
 			if c == null or sc.has("gare"):
@@ -153,17 +170,20 @@ func _arrivees() -> void:
 			a._fin_client(o)
 
 
-## Une voiture faite et rendue, si une peut l'être : minutes passées dessus. L'horloge, elle, avance avec tout le monde.
-func _travailler() -> float:
+## `depots` : le soir, les voitures déposées à son garage ; sinon celles du lieu de travail. Une voiture faite et rendue, si une peut l'être : minutes passées dessus. L'horloge, elle, avance avec tout le monde.
+func _travailler(depots: bool) -> float:
 	var a := jeu.atelier
-	for etat: String in ["travail", "accueil"]:
+	for etat: String in ["travail", "accueil", "depot"]:
 		for o: Dictionary in a.ordres.duplicate():
-			if o.get("etat", "") != etat or o.has("staff") or o.has("noir"):
+			if o.get("etat", "") != etat or o.has("staff") or o.has("noir") or o.has("depot") != depots:
 				continue
 			if float(o.get("attendLivraison", 0.0)) > a.t_abs():
 				continue
 			var m0 := Partie.minute
 			var r := a.travail_auto(o, false)
+			if "Commande impossible" in r and str(o.zone) == "garage1" and Partie.argent >= 1000.0:      # un joueur renfloue son garage : cela ne change pas le total
+				(jeu.get_meta("carriere") as Carriere).apporter("garage1", 500.0)
+				r = a.travail_auto(o, false)
 			if r != "" and "détail" in OS.get_cmdline_user_args():
 				print("   j%d %s · %s : %s" % [Partie.jour, Partie.heure_texte(), o.nom, r])
 			if r == "":
@@ -184,4 +204,6 @@ func _compter(messages: Array) -> void:
 			perdus.accueil += 1
 		elif "trop d'attente chez" in str(m[0]):
 			perdus.equipe += 1
+		elif "passé reprendre sa voiture" in str(m[0]):
+			reprises += 1
 	messages.clear()

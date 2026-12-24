@@ -95,6 +95,15 @@ static func comptoir(a: Atelier, zone: String) -> Panneau:
 			var reste := a.manque(o)
 			p.carte(c, "%s%s · %s (%s)" % [a.nom_voiture(o), a.etiquette(o), o.nom if o.type == "travaux" else "diagnostic", _progres(a, o)], _ligne_voiture(o) + ("\n" + reste if reste != "" else ""),
 				[], [["Rendre la voiture" if reste == "" else "Rendre sans finir…", func() -> void: _rafraichir(p, func() -> void: rendre(a, o)), raison == "", reste == ""]], VERT if raison == "" else Color(0, 0, 0, 0))
+		elif etat == "depot":
+			rien = false
+			var arrive: bool = a._scene.get(o.id, {}).get("conducteur") != null
+			var jours := maxi(1, int(o.depot.jour) + Depots.JOURS - Partie.jour)
+			var devis := ReglesAtelier.devis_ordre(o)
+			p.carte(c, "Déposée : %s" % a.nom_voiture(o), "%s\nMot de %s : %s\nSi vous n'y touchez pas, la voiture est reprise dans %d jour%s, sans frais ni mauvaise note." % [_ligne_voiture(o), o.client, a.demande(o), jours, "s" if jours > 1 else ""],
+				[["Total du devis" if o.type == "travaux" else "Diagnostic (avant pièces)", _e(devis.facture)]], [["Prendre la clé", func() -> void:
+				a.accepter(o)
+				p.fermer(), not arrive, true]], ORANGE)
 		elif etat == "arrivee":
 			rien = false
 			p.carte(c, "%s arrive" % o.client, "%s · %s" % [a.nom_voiture(o), a.demande(o)])
@@ -339,7 +348,7 @@ static func voiture_rendue(a: Atelier, r: Dictionary) -> Panneau:
 			xp.append("%s +%d" % [ReglesAtelier.nom_competence(k), int(r.competences[k])])
 	if not xp.is_empty():
 		paie.append(["Expérience", ", ".join(xp)])
-	p.carte(c, "Votre paie", _poste(a.employeur()), paie, [], VERT)
+	p.carte(c, "Votre paie", "Votre garage : la facture entière va à son compte." if r.get("depot", false) else _poste(a.employeur()), paie, [], VERT)
 	if not (r.remarques as Array).is_empty():
 		p.texte(c, "[color=#f0a050]Remarques du client : %s[/color]" % ", ".join(r.remarques))
 	p.bouton_pied("Continuer", p.fermer, true)
@@ -592,10 +601,17 @@ static func carnet(a: Atelier) -> Panneau:
 		" · note moyenne %s / 5" % String.num(float(a.stats.note) / float(a.stats.rendues), 1).replace(".", ",") if int(a.stats.rendues) > 0 else "",
 		String.num(a.reputation, 1).replace(".", ","), _e(float(a.stats.gain))])
 	var o_ordres := p.onglet("Ordres en cours")
+	var deposees := a.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") == "depot").size()
+	if deposees > 0:
+		p.carte(o_ordres, "%d voiture%s déposée%s à votre garage" % [deposees, "s" if deposees > 1 else "", "s" if deposees > 1 else ""], "Clés au comptoir : à réparer quand vous voulez.", [], [], VERT)
 	if a.ordres.is_empty():
 		p.texte(o_ordres, "Aucun client pour le moment. Les voitures arrivent de 8 h à 19 h.")
 	for o: Dictionary in a.ordres:
 		if o.has("staff"):
+			continue
+		if o.has("depot"):
+			p.carte(o_ordres, "%s · %s%s" % [a.nom_voiture(o), a.demande(o), "" if o.etat == "depot" else " (%s)" % _progres(a, o)], "%s\nDéposée à votre garage : %s, %s." % [_ligne_voiture(o), StockAtelier.nom_lieu(str(o.zone)),
+				"clé au comptoir jusqu'au jour %d" % (int(o.depot.jour) + Depots.JOURS) if o.etat == "depot" else "vous avez la clé, sans délai"], [], [], ORANGE)
 			continue
 		var retard := a.t_ouvert() > float(o.promis)
 		p.carte(o_ordres, "%s · %s (%s)" % [a.nom_voiture(o), a.demande(o), _progres(a, o)], _ligne_voiture(o) + ("\nEn retard sur la promesse faite au client." if retard else "\nPromis dans environ %d min de travail." % int(maxf(0.0, float(o.promis) - a.t_ouvert()))),
@@ -727,16 +743,19 @@ static func _fiche_ordres(a: Atelier) -> String:
 		if panne and not (Diagnostic.symptome_de(proche).get("ch", []) as Array).all(func(id: String) -> bool: return proche.insp.has(id) or proche.parts.get(id, {"na": 1}).has("na")):
 			lignes.append("[color=#8fb8ff]Contrôlez aussi les pièces voisines : la panne a pu en abîmer d'autres.[/color]")
 		return "\n".join(lignes)
-	var actifs := a.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart" and not o.has("staff"))
+	var actifs := a.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart" and not o.has("staff") and not a.depot_loin(o))
 	if actifs.is_empty() and a.file.is_empty():
 		return ""
-	lignes.append("[b]%s[/b]" % (a.garages.get(a.zone_travail(), a.garages["garage1"]) as GarageAtelier).nom)
+	var lieu := a.garage_ici() if actifs.any(func(o: Dictionary) -> bool: return o.has("depot")) else a.zone_travail()
+	lignes.append("[b]%s[/b]" % (a.garages.get(lieu, a.garages["garage1"]) as GarageAtelier).nom)
 	for o: Dictionary in actifs.slice(0, 3):
 		match str(o.etat):
 			"arrivee":
 				lignes.append("[color=#fbb83f]●[/color] %s arrive : %s." % [o.client, a.demande(o)])
 			"accueil":
 				lignes.append("[color=#fbb83f]●[/color] %s attend au comptoir : %s." % [o.client, a.demande(o)])
+			"depot":
+				lignes.append("[color=#fbb83f]●[/color] %s, déposée : clé au comptoir." % a.nom_voiture(o))
 			_:
 				lignes.append("○ %s%s : %s (%s)" % [a.nom_voiture(o), a.etiquette(o), o.nom if o.type == "travaux" else "diagnostic", _progres(a, o)])
 	if not a.file.is_empty():
@@ -751,7 +770,7 @@ static func _ordre_proche(a: Atelier) -> Dictionary:
 	var dmin := 6.0
 	var au_travail := []
 	for o: Dictionary in a.ordres:
-		if o.get("etat", "") != "travail":
+		if o.get("etat", "") != "travail" or a.depot_loin(o):
 			continue
 		au_travail.append(o)
 		var v := a.voiture_de(o)

@@ -55,6 +55,7 @@ var reglages_patron: Callable
 ## vrai (sinon : commandes de pièces) ; `garage_a_soi.call(zone)` → bool.
 var bureau: Callable
 var garage_a_soi: Callable
+var patron_de: Callable        ## Callable(zone) → l'employeur « patron de ce garage », pour les voitures qu'on y dépose (Depots)
 var payeur_ici: Callable      ## Callable(zone) → "emp" pour un lieu de travail sans clients d'atelier (préparateur, js/58), ou ""
 var tuning_ici: Callable      ## Callable(zone) → bool : ce lieu travaille avec des pièces de personnalisation
 ## Travail au noir dans la cour du studio (lot carrière, js/43) : `geste_noir.call(ordre, geste, piece, minutes)` à chaque
@@ -274,9 +275,10 @@ func enregistrer_gestes(famille: GDScript) -> void:
 # ═══════════ Temps ═══════════
 
 ## Minutes absolues (jour × 1440 + minute).
-func mouvement(dx: float, motif: String) -> void:
+## `zone` : le garage à soi concerné, même quand on travaille ailleurs ("" : là où l'on travaille).
+func mouvement(dx: float, motif: String, zone := "") -> void:
 	if caisse.is_valid():
-		caisse.call(dx, motif)
+		caisse.call(dx, motif, zone)
 	elif dx > 0.0:
 		Partie.gagner(dx)
 	else:
@@ -284,8 +286,8 @@ func mouvement(dx: float, motif: String) -> void:
 		Partie.argent_change.emit(Partie.argent)
 
 
-func disponible() -> float:
-	return float(solde_caisse.call()) if solde_caisse.is_valid() else Partie.argent
+func disponible(zone := "") -> float:
+	return float(solde_caisse.call(zone)) if solde_caisse.is_valid() else Partie.argent
 
 
 func t_abs() -> float:
@@ -316,6 +318,13 @@ func employeur() -> Dictionary:
 	var m := Catalogues.emploi("meca")
 	return {"id": "meca", "nom": str(m.get("nom", "Mécanicien")), "lieu": "Garage du Coin", "zone": "garage1", "part": float(m.get("part", 0.55)),
 		"paie": str(m.get("paie", "tache")), "niveauxAutorises": int(m.get("niv", 4)), "net": false}
+
+
+## Pour cette voiture : une voiture déposée à son garage se répare comme patron, où que l'on travaille.
+func employeur_de(o: Dictionary) -> Dictionary:
+	if o.has("depot") and patron_de.is_valid() and str(employeur().get("zone")) != str(o.zone):
+		return patron_de.call(str(o.zone))
+	return employeur()
 
 
 ## Garage de l'emploi actuel, ou "" sans emploi dans un garage (pas de clients).
@@ -354,7 +363,7 @@ func peut_faire(id: String, o: Dictionary = {}) -> bool:
 	var p := Catalogues.piece(id)
 	if o.has("noir"):   # noir : seul votre niveau compte, pas le poste
 		return niveau(str(p.comp)) >= int(p.niv)
-	return int(p.niv) <= int(employeur().get("niveauxAutorises", 3)) and niveau(str(p.comp)) >= int(p.niv)
+	return int(p.niv) <= int(employeur_de(o).get("niveauxAutorises", 3)) and niveau(str(p.comp)) >= int(p.niv)
 
 
 ## L'outil est-il disponible ? Les clés toujours ; l'atelier d'un grand garage prête les siens (js/41 outilOK).
@@ -363,7 +372,7 @@ func outil_ok(k: String, o: Dictionary = {}) -> bool:
 		return true
 	if o.has("noir"):   # noir : vos propres outils
 		return false
-	var em := employeur()
+	var em := employeur_de(o)
 	return str(em.get("zone", "garage1")) != "garage1" and not em.get("net", false)
 
 
@@ -655,6 +664,90 @@ func client_equipe(zone: String, options: Dictionary, equipe: Dictionary) -> Dic
 	return ordre
 
 
+## Un client laisse sa voiture dans la cour d'un garage à soi et la clé au comptoir (Depots) ; {} s'il n'y a pas de place, ou rien à la portée
+## du joueur (niveau, outils). Il arrive par la rue si le joueur peut le voir.
+func deposer(zone: String, options := {}) -> Dictionary:
+	var g: GarageAtelier = garages.get(zone)
+	var place := g.place_libre(jeu.voitures) if g else -1
+	if place < 0 or not patron_de.is_valid():
+		return {}
+	var patron_: Dictionary = patron_de.call(zone)
+	var ordre := {}
+	for essai_ in 12:
+		var ctx := _contexte(zone)
+		ctx.employeur = patron_
+		ctx.rendues = maxi(3, int(stats.rendues))
+		ctx.vidange_vue = true
+		ordre = ReglesAtelier.creer_ordre(ctx, options.duplicate(), _rng)
+		if ordre.is_empty():
+			return {}
+		var utiles: Array = (ordre.ordre as Array) + ([ordre.symp.c] if ordre.get("symp") is Dictionary else [])
+		ordre.depot = {"jour": Partie.jour}
+		if utiles.all(func(id: String) -> bool: return peut_faire(id, ordre) and outil_ok(str(Catalogues.piece(id).outil), ordre)):
+			break
+		ordre = {}
+	if ordre.is_empty():
+		return {}
+	ordre.etat = "depot"
+	ordre.rend = false
+	ordre.promis = 1.0e9            # pas de délai : la voiture attend qu'on ait le temps
+	ordres.append(ordre)
+	var p: Vector3 = g.places[place][0]
+	var cap: float = g.places[place][1]
+	var ici := jeu.voiture_conduite.global_position if jeu.mode == "volant" and jeu.voiture_conduite else jeu.pieton.global_position
+	var vu := ici.distance_to(p) < 120.0
+	var chemin: Array[Vector3] = g.chemin_arrivee.call(place)
+	var v := jeu.ajouter_voiture(Color.hex((int(ordre.couleur) << 8) | 0xff), chemin[0] if vu else p, g.cap_arrivee if vu else cap)
+	v.name = "VoitureDeposee_" + str(ordre.id)
+	v.verrouillee = true
+	_modele(v, ordre)
+	_scene[ordre.id] = {"voiture": v, "client": null, "conducteur": null}
+	PointsAtelier.points_de_voiture(self, ordre, v)
+	Partie.emettre("atelier:client_arrive", {"ordre": ordre})
+	if vu:
+		var conducteur := ConducteurAuto.new()
+		conducteur.name = "Conducteur_" + str(ordre.id)
+		add_child(conducteur)
+		_scene[ordre.id].conducteur = conducteur
+		conducteur.demarrer(v, chemin.slice(1), cap)
+		conducteur.termine.connect(_depose.bind(ordre), CONNECT_ONE_SHOT)
+	return ordre
+
+
+## La voiture déposée est garée : son conducteur est reparti à pied.
+func _depose(o: Dictionary) -> void:
+	var s: Dictionary = _scene.get(o.id, {})
+	if s.get("conducteur"):
+		(s.conducteur as Node).queue_free()
+		s.conducteur = null
+
+
+## Garage où se trouve le joueur : dans sa cour ou ses murs, sinon le plus proche par son comptoir (à moins de 60 m), ou "".
+func garage_ici() -> String:
+	var ici := jeu.voiture_conduite.global_position if jeu.mode == "volant" and jeu.voiture_conduite else jeu.pieton.global_position
+	var pres := ""
+	var dmin := 60.0
+	for id: String in garages:
+		var g: GarageAtelier = garages[id]
+		var z := Monde.zone(id)
+		if g.dans_la_cour(ici) or not z.is_empty() and absf(ici.x - float(z.x)) < float(z.w) * 0.5 and absf(ici.z - float(z.z)) < float(z.d) * 0.5:
+			return id
+		if g.comptoir and g.comptoir.global_position.distance_to(ici) < dmin:
+			dmin = g.comptoir.global_position.distance_to(ici)
+			pres = id
+	return pres
+
+
+## Voiture déposée dans un garage où le joueur n'est pas en ce moment : ni fiche ni aide, il s'en occupera sur place.
+func depot_loin(o: Dictionary) -> bool:
+	if not o.has("depot"):
+		return false
+	var v := voiture_de(o)
+	if v and (v == jeu.voiture_conduite or v.global_position.distance_to(jeu.pieton.global_position) < 6.0):
+		return false
+	return garage_ici() != str(o.zone)
+
+
 ## Pont de la voiture d'un ordre de l'équipe (ou null).
 func pont_equipe(o: Dictionary) -> PontElevateur:
 	var g: GarageAtelier = garages.get(str(o.zone))
@@ -775,6 +868,14 @@ func accepter(o: Dictionary = {}) -> void:
 		mandataire.call("accepter", o.id, "")
 		return
 	prendre_en_charge(o)
+	if o.get("etat", "") == "depot":
+		if _scene.get(o.id, {}).get("conducteur"):
+			return                      # il se gare encore
+		confier(o)
+		jeu.bruitages.jouer("fait")
+		Partie.emettre("atelier:travail_accepte", {"client": o.client, "travail": o.nom, "ordre": o})
+		Interface.notifier("Clé prise : %s de %s, %s. Rien ne presse." % [nom_voiture(o), o.client, demande(o)], "info")
+		return
 	confier(o)
 	jeu.bruitages.jouer("fait")
 	Partie.emettre("atelier:travail_accepte", {"client": o.client, "travail": o.nom, "ordre": o})
@@ -990,7 +1091,8 @@ func rendre(o: Dictionary = {}) -> Dictionary:
 		return {}
 	if not o.has("noir") and au_comptoir.is_valid():
 		au_comptoir.call(o)   # le client relit la facture
-	var em := employeur()
+	var em := employeur_de(o)
+	var compte := str(o.zone) if o.has("depot") else ""      # la facture va au garage qui a reçu la voiture
 	var ev := evaluer(o)
 	var job := {"id": o.id, "client": o.client, "voiture": nom_voiture(o), "plaque": o.plaque, "km": o.km,
 		"travaux": (o.done as Dictionary).keys(), "symptome": o.symp.txt if o.get("symp") is Dictionary else null,
@@ -1012,6 +1114,11 @@ func rendre(o: Dictionary = {}) -> Dictionary:
 	var tip := (maxf(2.0, ReglesAtelier.rond(paie_ * 0.1)) if int(ev.note) == 5 and paie_ > 0.0 else 0.0) if noir is Dictionary else ReglesAtelier.pourboire(int(ev.note), paie_)
 	var a_son_compte: bool = em.get("net", false)
 	var rembourse := 0.0 if a_son_compte or noir is Dictionary else float(o.avance)
+	if o.has("depot"):
+		job.depot = true
+		if float(o.avance) > 0.0 and compte != "" and employeur().get("zone") != o.zone:      # pièces payées de votre poche : le garage vous les rembourse
+			mouvement(-float(o.avance), "Pièces avancées : %s" % nom_voiture(o), compte)
+			Partie.gagner(float(o.avance))
 	job["pay"] = ReglesAtelier.r2(paie_ + tip)
 	job["part"] = paie_
 	job["pourboire"] = tip
@@ -1030,12 +1137,12 @@ func rendre(o: Dictionary = {}) -> Dictionary:
 		var a_lui := float(payer_ami.call(job, em))
 		total = ReglesAtelier.r2((float(job.pay) if a_son_compte else 0.0) + rembourse)
 		if total > 0.0:
-			mouvement(total, "Voiture rendue : %s" % nom_voiture(o))
+			mouvement(total, "Voiture rendue : %s" % nom_voiture(o), compte)
 		if a_son_compte and a_lui > 0.0:
-			mouvement(-a_lui, "Paie de l'équipier : %s" % nom_voiture(o))
+			mouvement(-a_lui, "Paie de l'équipier : %s" % nom_voiture(o), compte)
 			total = ReglesAtelier.r2(total - a_lui)
 	elif total > 0.0:
-		mouvement(total, "Voiture rendue : %s" % nom_voiture(o))
+		mouvement(total, "Voiture rendue : %s" % nom_voiture(o), compte)
 	stats.rendues = int(stats.rendues) + 1
 	if o.get("symp") is Dictionary:
 		stats.pannes = int(stats.get("pannes", 0)) + 1
@@ -1169,7 +1276,7 @@ func _minute() -> void:
 		Interface.notifier("Livraison reçue à %s : %s." % [StockAtelier.nom_lieu(str(c.lieu)), ", ".join(t)], "bien")
 	var zone := zone_travail()
 	for o: Dictionary in ordres.duplicate():
-		if o.get("etat", "") == "depart" or o.get("etat", "") == "arrivee" or o.has("staff") or o.has("noir"):
+		if o.get("etat", "") == "depart" or o.get("etat", "") == "arrivee" or o.has("staff") or o.has("noir") or o.has("depot"):
 			continue
 		if t_ouvert() - float(o.ot0) > ReglesAtelier.ABANDON:
 			reputation = clampf(ReglesAtelier.r2(reputation - 2.0), 0.0, 100.0)
@@ -1180,7 +1287,7 @@ func _minute() -> void:
 	# (sans emploi, on peut encore finir les voitures présentes ; il n'en arrive plus de nouvelles)
 	var ze := zone_emploi()
 	for o: Dictionary in ordres.duplicate():
-		if ze != "" and o.get("etat", "") != "depart" and str(o.zone) != ze and not o.has("staff") and not o.has("noir"):
+		if ze != "" and o.get("etat", "") != "depart" and str(o.zone) != ze and not o.has("staff") and not o.has("noir") and not o.has("depot"):
 			_faire_partir(o)
 	if ze == "":
 		file.clear()
@@ -1675,18 +1782,20 @@ func payeur(zone: String) -> String:
 		return "perso"
 	var em := employeur()
 	if str(em.get("zone", "")) != zone or em.get("id", "aucun") == "aucun":
+		if garage_a_soi.is_valid() and bool(garage_a_soi.call(zone)):
+			return "biz"                     # patron qui travaille ailleurs : le compte de son garage paie ses pièces
 		return str(payeur_ici.call(zone)) if payeur_ici.is_valid() else ""
 	return "biz" if em.get("net", false) else "emp"
 
 
 func commander(zone: String, panier: Dictionary, mode: String) -> Dictionary:
 	return stock.commander(zone, panier, mode, payeur(zone), t_abs(),
-		(func() -> float: return Partie.argent) if payeur(zone) == "perso" else disponible,
+		(func() -> float: return Partie.argent) if payeur(zone) == "perso" else disponible.bind(zone if payeur(zone) == "biz" else ""),
 		func(m: float, motif: String) -> void:
 			if payeur(zone) == "perso":
 				Partie.depenser(m)
 			else:
-				mouvement(-m, motif))
+				mouvement(-m, motif, zone if payeur(zone) == "biz" else ""))
 
 
 ## Nouveau jour : l'employeur réapprovisionne les pièces courantes (js/59 matin).
@@ -1741,7 +1850,7 @@ func auto_preparer(o: Dictionary) -> String:
 	if not manque_.is_empty():
 		return "Travail automatique pas encore débloqué : il faut le niveau %d en %s." % [NIVEAU_AUTO,
 			", ".join(manque_.map(func(k: String) -> String: return ReglesAtelier.nom_competence(k).to_lower()))]
-	if o.get("etat", "") == "accueil":
+	if o.get("etat", "") in ["accueil", "depot"]:
 		accepter(o)
 	o.erase("attendLivraison")
 	var fournies := pieces_fournies(o)
@@ -1859,6 +1968,10 @@ func ecrire() -> Dictionary:
 		if v == null or o.get("etat", "") == "depart" or sur_route(o):
 			continue
 		var p := pont_de(v)
+		var chauffeur: ConducteurAuto = _scene.get(o.id, {}).get("conducteur") if o.get("etat", "") == "depot" else null
+		if chauffeur:                         # une voiture qu'on vient déposer : au chargement, elle est garée
+			scene[o.id] = {"x": chauffeur.points[-1].x, "z": chauffeur.points[-1].z, "ry": chauffeur.cap_final, "pont": -1.0}
+			continue
 		scene[o.id] = {"x": v.physique.x, "z": v.physique.z, "ry": v.physique.ry, "pont": p.cible if p and p.voiture == v else -1.0}
 		var par_famille := {}
 		for g: GestesTravail in familles_de(o):
@@ -1965,8 +2078,8 @@ func _restaurer(o: Dictionary, sc: Dictionary, gestes: Dictionary) -> void:
 				ge.lire(gestes[nom])
 			elif gestes.has("phase") and ge is GestesVidange:   # sauvegarde de la 1re livraison, ou du prototype : l'état de la vidange
 				ge.lire(gestes)
-	if o.has("noir"):
-		return   # au noir : pas de client dans la cour
+	if o.has("noir") or o.has("depot"):
+		return   # au noir, voiture déposée : pas de client dans la cour
 	var cl := Personnage.new()
 	cl.name = "Client_" + str(o.id)
 	cl.habiller(ApparencePersonnage.de_client(str(o.client), str(o.get("plaque", ""))))      # le même qu'avant la sauvegarde

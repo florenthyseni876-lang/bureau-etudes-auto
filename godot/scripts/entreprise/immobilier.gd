@@ -183,6 +183,8 @@ func vendre(id: String) -> String:
 	var v := valeur(id)
 	if p.kind == "garage" and carriere.c.emp == "proprio" and str(carriere.c.ownZone) == id:
 		carriere.demissionner()
+	if p.kind == "garage":
+		carriere.depots.rendre_toutes(id)
 	(s.owned as Dictionary).erase(id)
 	(s.stock as Dictionary).erase(id)
 	if loue:

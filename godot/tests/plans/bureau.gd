@@ -166,6 +166,8 @@ func _plan_usine_siege() -> void:
 	us.entrer("usine2")
 	jeu.pieton.placer(us._racine.to_global(Vector3(9.0, 0, 5.5)), 0.0)
 	jeu.pieton.regarder(us._racine.to_global(Vector3(16.5, 0.6, 10.5)))
+	while not get_tree().get_nodes_in_group("voitures_differees").is_empty():
+		await _attendre(1)
 	await _attendre(3)
 
 

@@ -158,6 +158,8 @@ static func _magasin(n: Node3D, l: float, accent: Color, souffler: Callable) -> 
 					bloc(r, t, Vector3(x + t.x * 0.5, 0.14 + y * 0.48 + t.y * 0.5, 0.05), c, 0.08)
 					bloc(r, Vector3(t.x * 0.6, t.y * 0.28, 0.01), Vector3(x + t.x * 0.5, 0.14 + y * 0.48 + t.y * 0.55, 0.225), Color("f6f3ea"), 0.1)
 				x += t.x + 0.03
+	if souffler.is_valid() and not await souffler.call():
+		return
 	# pneus empilés, bidons d'huile en pyramide derrière la vitrine
 	var gomme := _m(Color("26282b"), 0.9)
 	var jante := _m(Color("c9ccd0"), 0.35, 0.7)
@@ -165,6 +167,8 @@ static func _magasin(n: Node3D, l: float, accent: Color, souffler: Callable) -> 
 		for i in int(q.y):
 			Outils3D.cylindre(n, 0.36, 0.2, Vector3(q.x, 0.25 + i * 0.215, q.z), gomme, 18).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			Outils3D.cylindre(n, 0.22, 0.206, Vector3(q.x, 0.25 + i * 0.215, q.z), jante, 14).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if souffler.is_valid() and not await souffler.call():
+		return
 	var x0 := l * 0.5 - 1.9
 	bloc(n, Vector3(1.9, 0.3, 0.8), Vector3(x0 + 0.65, 0.29, -0.8), Color("e8e4da"), 0.1)
 	for y in 3:
@@ -174,6 +178,8 @@ static func _magasin(n: Node3D, l: float, accent: Color, souffler: Callable) -> 
 			bloc(n, Vector3(0.27, 0.3, 0.2), p, c, 0.1, 0.4)
 			bloc(n, Vector3(0.08, 0.05, 0.08), p + Vector3(0.07, 0.17, 0), Color("22252b"))
 			bloc(n, Vector3(0.18, 0.13, 0.01), p + Vector3(0, 0, 0.103), Color("f6f3ea"), 0.15)
+	if souffler.is_valid() and not await souffler.call():
+		return
 	affiche(n, Vector3(-l * 0.5 + 0.08, 1.9, -3.6), 1.5, 1.0, accent.darkened(0.15), "FREINAGE", "Disques et plaquettes", PI * 0.5)
 	affiche(n, Vector3(l * 0.5 - 0.08, 1.9, -3.9), 1.5, 1.0, Color("2a5db0"), "HUILES · FILTRES", "Conseil gratuit", -PI * 0.5)
 

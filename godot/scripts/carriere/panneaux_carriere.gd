@@ -165,7 +165,7 @@ static func compte_garage(car: Carriere, zone: String) -> Panneau:
 static func cartes_comptoir(car: Carriere, p: Panneau, conteneur: Container, zone: String) -> void:
 	var rouvrir := func() -> void:
 		p.fermer()
-		PanneauxAtelier.comptoir(car.jeu.atelier, zone) if car.jeu.atelier.zone_travail() == zone and car.employeur().zone != null else PanneauxAtelier.presentation_garage(car.jeu.atelier, zone)
+		PanneauxAtelier.comptoir(car.jeu.atelier, zone) if (car.jeu.atelier.zone_travail() == zone and car.employeur().zone != null) or car.possede(zone) else PanneauxAtelier.presentation_garage(car.jeu.atelier, zone)
 	if zone == "garage1":
 		_comptoir_coin(car, p, conteneur, rouvrir)
 	elif ReglesCarriere.ZONE_EMPLOI.has(zone):
@@ -180,8 +180,18 @@ static func cartes_comptoir(car: Carriere, p: Panneau, conteneur: Container, zon
 static func _equipe(car: Carriere, zone: String) -> String:
 	var n := car.employes.effectif(zone)
 	if n == 0:
-		return "Sans salarié, le garage ne rapporte rien : recrutez pour qu'il tourne sans vous."
+		if car.depots.ouvert(zone) or car.employeur().id == "aucun":
+			return "Sans salarié, seuls quelques clients y déposent leur voiture quand vous travaillez ailleurs : une ou deux par jour, à réparer quand vous voulez, facture entière pour vous."
+		return "Sans salarié et sans dépôts, le garage ne rapporte rien quand vous n'y travaillez pas."
 	return "Votre salarié fait tourner le garage." if n == 1 else "Vos %d salariés font tourner le garage." % n
+
+
+## Interrupteur du comptoir : recevoir ou non les voitures déposées quand on travaille ailleurs.
+static func _bouton_depots(car: Carriere, zone: String, rouvrir: Callable) -> Array:
+	return ["Accepter les dépôts : %s" % ("oui" if car.depots.actif(zone) else "non"), func() -> void:
+		car.depots.basculer(zone)
+		Interface.notifier("Les clients peuvent laisser leur voiture à votre garage quand vous travaillez ailleurs." if car.depots.actif(zone) else "Plus de dépôts : les voitures déjà là vous attendent encore.", "info")
+		rouvrir.call()]
 
 
 static func _bouton_recruter(car: Carriere, p: Panneau, zone: String) -> Array:
@@ -195,8 +205,9 @@ static func _comptoir_coin(car: Carriere, p: Panneau, ct: Container, rouvrir: Ca
 	var pr := ReglesCarriere.promotion()
 	var own := ReglesCarriere.reprise()
 	if c.coin and c.emp != "patron":
-		p.carte(ct, "Le Garage du Coin est à vous", "Vous travaillez actuellement : %s. %s Loyer : %s par jour.\nRevenir travailler ici : vous encaissez toute la main-d'œuvre de vos voitures." % [car.employeur().nom, _equipe(car, "garage1"), _e(120.0)], [],
+		PanneauxPatron._carte_boutons(p, ct, "Le Garage du Coin est à vous", "Vous travaillez actuellement : %s. %s Loyer : %s par jour.\nRevenir travailler ici : vous encaissez toute la main-d'œuvre de vos voitures." % [car.employeur().nom, _equipe(car, "garage1"), _e(120.0)], [],
 			[_bouton_recruter(car, p, "garage1"),
+			_bouton_depots(car, "garage1", rouvrir),
 			["Compte du garage", func() -> void:
 				p.fermer()
 				compte_garage(car, "garage1")],
@@ -242,7 +253,7 @@ static func _comptoir_coin(car: Carriere, p: Panneau, ct: Container, rouvrir: Ca
 			PanneauxPatron.ouvrir(car, "garage1")])
 		boutons.append(["Revendre le fonds (%s)" % _e(float(own.prix) * 0.6), _confirmer_revente.bind(car, p, "garage1")])
 	boutons.append(["Ne plus travailler ici" if c.emp == "patron" else "Démissionner", _confirmer_depart.bind(car, p, "garage1")])
-	p.carte(ct, "Votre poste", texte, [], boutons, ORANGE)
+	PanneauxPatron._carte_boutons(p, ct, "Votre poste", texte, [], boutons, ORANGE)
 
 
 ## Quitter un poste ou vendre son garage ne se fait pas d'un appui de trop : on dit ce que l'on perd, et « Annuler » d'abord.
@@ -250,7 +261,7 @@ static func _confirmer(car: Carriere, avant: Panneau, zone: String, titre: Strin
 	avant.fermer()
 	var retour := func() -> void:
 		var a: Atelier = car.jeu.atelier
-		if a.zone_travail() == zone and car.employeur().zone != null:
+		if (a.zone_travail() == zone and car.employeur().zone != null) or car.possede(zone):
 			PanneauxAtelier.comptoir(a, zone)
 		else:
 			PanneauxAtelier.presentation_garage(a, zone)
@@ -335,7 +346,7 @@ static func entretien(car: Carriere, eid: String) -> void:
 				if not a_soi.is_empty():
 					var z := str(a_soi[0])
 					var seul := car.employes.effectif(z) == 0
-					p.texte(p.corps(), "[b]%s reste à vous.[/b] %s" % [StockAtelier.nom_lieu(z), "Personne n'y travaille pour l'instant : aucune voiture n'y est réparée, et son compte paie quand même le bâtiment. Recrutez un salarié à l'ordinateur de son bureau." if seul else "Votre équipe continue d'y travailler ; passez à son bureau pour les commandes, les salaires et les comptes."])
+					p.texte(p.corps(), "[b]%s reste à vous.[/b] %s" % [StockAtelier.nom_lieu(z), "Une ou deux voitures par jour vous y seront déposées, à réparer le soir ou plus tard : vous gardez toute la facture. Avec un salarié, il tourne aussi sans vous." if seul else "Votre équipe continue d'y travailler ; passez à son bureau pour les commandes, les salaires et les comptes."])
 				p.bouton_pied("Au travail", p.fermer, true)
 			else:
 				car.c.refus[eid] = Partie.jour + ReglesCarriere.REFUS_JOURS

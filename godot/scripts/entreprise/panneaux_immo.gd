@@ -114,7 +114,7 @@ static func _a_moi(car: Carriere, pan: Panneau, o: Container, p: Dictionary, rou
 			var ici: bool = car.c.emp == "proprio" and str(car.c.ownZone) == id
 			var e := car.employeur()
 			PanneauxPatron._carte_boutons(pan, o, "Votre garage", "Vous travaillez ici à votre compte : les clients arrivent de 8 h à 19 h, accueillez-les au comptoir." if ici else
-				"Sans vous, seuls vos salariés reçoivent des clients (embauche à l'ordinateur du bureau) : vous pouvez garder votre emploi." + (" Travailler ici à votre compte vous fera quitter votre poste actuel : %s." % e.nom if e.id != "aucun" else ""),
+				"Vous pouvez garder votre emploi : vos salariés reçoivent des clients (embauche à l'ordinateur du bureau), et une ou deux voitures par jour vous sont déposées, à réparer quand vous voulez." + (" Travailler ici à votre compte vous fera quitter votre poste actuel : %s." % e.nom if e.id != "aucun" else ""),
 				[["Compte du garage", _e(float(car.societe(id).compte))]],
 				[["Cesser de travailler ici", func() -> void:
 					car.demissionner()
@@ -122,6 +122,10 @@ static func _a_moi(car: Carriere, pan: Panneau, o: Container, p: Dictionary, rou
 					car.travailler_a(id)
 					Interface.notifier("Vous travaillez à votre compte : %s." % p.nom, "bien")
 					rouvrir.call()],
+				["Comptoir%s" % (" (%d à réparer)" % car.jeu.atelier._en_cours(id).size() if not car.jeu.atelier._en_cours(id).is_empty() else ""), func() -> void:
+					pan.fermer()
+					PanneauxAtelier.comptoir(car.jeu.atelier, id)],
+				PanneauxCarriere._bouton_depots(car, id, rouvrir),
 				["Compte du garage", func() -> void:
 					pan.fermer()
 					PanneauxCarriere.compte_garage(car, id)],

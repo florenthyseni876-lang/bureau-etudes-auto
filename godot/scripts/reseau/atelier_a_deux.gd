@@ -503,7 +503,7 @@ func _avancer_hote(delta: float) -> void:
 # ═══════════ Hôte : montrer l'état ═══════════
 
 func _partages() -> Array:
-	return a.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") in ETATS and not o.has("staff") and (not o.has("noir") or Atelier.a_moi(o)) and a.voiture_de(o) != null)
+	return a.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") in ETATS and not o.has("staff") and not o.has("depot") and (not o.has("noir") or Atelier.a_moi(o)) and a.voiture_de(o) != null)
 
 
 func _dire_etat() -> void:

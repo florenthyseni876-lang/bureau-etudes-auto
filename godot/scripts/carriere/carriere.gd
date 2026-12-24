@@ -16,6 +16,7 @@ extends Node
 var jeu: Jeu
 var c := {}            ## état enregistré (js/42 newC)
 var patron: Patron     ## réglages et vie du patron de ses garages (js/66), état dans c.pat
+var depots: Depots     ## voitures déposées quand on travaille ailleurs, réglage dans c.pat
 var employes: Employes ## salariés de ses garages (js/60), état dans c.equipe
 var arnaque: Arnaque   ## honnêteté (js/49), état dans c.arn
 var immo: Immobilier   ## logements, garages, usines, voitures garées (js/52), état dans c.immo
@@ -40,6 +41,7 @@ func _init() -> void:
 	employes = Employes.new(self)
 	employes.etat = c.equipe
 	patron.effectif = employes.effectif
+	depots = Depots.new(self)
 	noir = Noir.new(self)
 	c.noir = noir.n
 	arnaque = Arnaque.new(self)
@@ -107,6 +109,19 @@ func employeur() -> Dictionary:
 		"part": float(e.get("part", 0.0)), "sem": sem, "mois": ReglesAtelier.rond(sem * 30.0 / ReglesCarriere.PAYDAYS),
 		"niveauxAutorises": int(e.get("niv", 0)), "loyer": float(e.get("loyer", 0.0)), "net": bool(e.get("net", false)),
 		"compte": bool(e.get("net", false)), "rang": rang}
+
+
+## Le poste de patron de ce garage, quel que soit l'emploi actuel (voitures qu'on y dépose).
+func patron_de(zone: String) -> Dictionary:
+	var id := "patron" if zone == "garage1" else "proprio"
+	var e := ReglesCarriere.emploi(id)
+	return {"id": id, "nom": "Patron · " + StockAtelier.nom_lieu(zone), "lieu": StockAtelier.nom_lieu(zone), "zone": zone, "salaire": 1.0, "paie": "tache", "part": 1.0, "sem": 0.0, "mois": 0.0,
+		"niveauxAutorises": int(e.get("niv", 10)), "loyer": 0.0, "net": true, "compte": true, "rang": int(e.get("rang", 2))}
+
+
+## L'employeur pour cette voiture : soi-même si on l'a déposée à son garage.
+func employeur_de(o: Dictionary) -> Dictionary:
+	return _atelier().employeur_de(o) if o.has("depot") and _atelier() else employeur()
 
 
 ## Embauche (js/42 hire) : change de poste, la paie à la semaine repart d'aujourd'hui.
@@ -253,6 +268,7 @@ func reprendre_garage() -> String:
 
 ## Revente du fonds (js/42 sellCoin) : 60 % du prix ; si l'on y travaillait, le nouveau patron vous garde comme mécanicien.
 func revendre_garage() -> void:
+	depots.rendre_toutes("garage1")
 	c.coin = false
 	var produit := float(ReglesCarriere.reprise().prix) * 0.6
 	if (c.soc as Dictionary).has("garage1"):
@@ -321,6 +337,8 @@ func voiture_rendue(job: Dictionary) -> void:
 	c.stats.jobs = int(c.stats.jobs) + 1
 	if (job.get("travaux", []) as Array).has("huile"):
 		c.stats.vid = int(c.stats.vid) + 1
+	if job.get("depot", false):
+		c.stats.depots = int(c.stats.get("depots", 0)) + 1
 	var p := float(job.get("part", 0.0))
 	if p > 0.0:
 		c.stats.paid = int(c.stats.paid) + 1
@@ -347,8 +365,9 @@ func societe_active() -> String:
 
 
 ## Mouvement professionnel (js/57 biz) : compte du garage si l'on travaille dans son garage, sinon votre argent.
-func mouvement(dx: float, motif: String) -> void:
-	var z := societe_active()
+## `zone` : le garage à soi concerné, même si l'on travaille ailleurs (voitures déposées, pièces de son garage).
+func mouvement(dx: float, motif: String, zone := "") -> void:
+	var z := zone if zone != "" and possede(zone) else societe_active()
 	if z == "":
 		if dx > 0.0:
 			Partie.gagner(dx)
@@ -359,8 +378,8 @@ func mouvement(dx: float, motif: String) -> void:
 	Societe.op(societe(z), dx, motif, "ca" if dx > 0.0 else "ch")
 
 
-func disponible() -> float:
-	var z := societe_active()
+func disponible(zone := "") -> float:
+	var z := zone if zone != "" and possede(zone) else societe_active()
 	return float(societe(z).compte) if z != "" else Partie.argent
 
 
@@ -494,6 +513,7 @@ func nouveau_jour(d: int) -> void:
 	employes.jour_suivant(d)
 	gestion.jour_suivant(d)
 	patron.nouveau_jour(d)
+	depots.nouveau_jour(d)
 	Admin.appliquer(self)
 
 
@@ -659,6 +679,7 @@ func _process(delta: float) -> void:
 	if livree and jeu.mode == "volant":
 		livree = false
 	patron.surveiller_heure()
+	depots.avancer()
 	var g := objectif_courant()
 	var zone := str(g.get("zone", ""))
 	if Carte.instance == null:

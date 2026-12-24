@@ -142,7 +142,7 @@ func carte_facture(p: Panneau, c: Container, o: Dictionary, ev: Dictionary, rouv
 	if reemploi:
 		t += " Une pièce de réemploi se facture moins cher que le neuf (ici −40 %) : c'est la loi."
 	if not genres.is_empty():
-		var a_soi := a_son_compte(carriere.employeur())
+		var a_soi := a_son_compte(carriere.employeur_de(o))
 		t = "Surplus facturé : %s%s. Risque que le client s'en aperçoive au comptoir : %s ; dans les jours qui suivent : %s. S'il découvre l'arnaque : %s." % [Partie.euros(float(fr.gain)),
 			" (pour vous)" if a_soi else " (pour le garage ; vous touchez votre part de main-d'œuvre)", Gestion.pct(risque(genres.filter(func(k: String) -> bool: return k != "vol")).now), Gestion.pct(risque(genres).later),
 			"remboursement du double, réputation en chute, amende en cas de récidive" if a_soi else "retenue sur votre paie, avertissement, puis licenciement"]
@@ -166,7 +166,7 @@ func au_comptoir(o: Dictionary, forcer := false) -> bool:
 	s.pris = int(s.pris) + 1
 	s.susp = clampf(float(s.susp) + 15.0, 0.0, 100.0)
 	_rep(-6.0)
-	var e := carriere.employeur()
+	var e := carriere.employeur_de(o)
 	_noter("%s a relevé l'arnaque au comptoir (%s)." % [o.client, ", ".join(genres.map(func(k: String) -> String: return NOM[k]))])
 	Interface.notifier("%s relit la facture et proteste : « Vous me prenez pour un pigeon ? » Le client ne paie que le travail réel et le racontera à tout le quartier (réputation −6)." % o.client, "alerte")
 	Partie.emettre("carriere:arnaque_decouverte", {"client": o.client, "genres": genres, "comptoir": true})
@@ -183,7 +183,7 @@ func apres(o: Dictionary, job: Dictionary, ev: Dictionary) -> void:
 	var genres: Array = ev.fraude.kinds
 	if genres.is_empty():
 		return
-	var e := carriere.employeur()
+	var e := carriere.employeur_de(o)
 	var gain := maxf(0.0, float(ev.fraude.gain))
 	s.fraudes = int(s.fraudes) + 1
 	s.gain = r2(float(s.gain) + gain)

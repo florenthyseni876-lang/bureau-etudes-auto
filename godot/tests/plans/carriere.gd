@@ -16,6 +16,9 @@ func plans() -> Dictionary:
 		"carriere_mon_garage_stock": [17.0 * 60, _plan_mon_garage.bind(1)],
 		"carriere_mon_garage_prix": [17.0 * 60, _plan_mon_garage.bind(2)],
 		"carriere_mon_garage_travaux": [17.0 * 60, _plan_mon_garage.bind(3)],
+		"carriere_depots_cour": [19.5 * 60, _plan_depots.bind("cour")],
+		"carriere_depots_comptoir": [19.5 * 60, _plan_depots.bind("comptoir")],
+		"carriere_depots_carnet": [19.5 * 60, _plan_depots.bind("carnet")],
 		"carriere_equipe_au_travail": [10.0 * 60, _plan_equipe_travail],
 		"carriere_bureau": [10.0 * 60, _plan_bureau],
 		"carriere_cv": [10.0 * 60, _plan_cv],
@@ -471,6 +474,12 @@ func _plan_immo_facade(id: String) -> void:
 
 
 ## Intérieur d'un logement, vu d'un point de son plan.
+## Les voitures de décor se bâtissent une par image, quand leur modèle est prêt (VoitureDifferee).
+func _voitures_posees() -> void:
+	while not jeu.get_tree().get_nodes_in_group("voitures_differees").is_empty():
+		await _attendre(1)
+
+
 func _plan_logis(id: String, oeil: Vector3, cible: Vector3) -> void:
 	Interface.fermer_tout()
 	await _a_pied()
@@ -488,6 +497,7 @@ func _plan_logis(id: String, oeil: Vector3, cible: Vector3) -> void:
 	var r: Node3D = car.logis._racine
 	jeu.pieton.placer(r.to_global(oeil), 0.0)
 	jeu.pieton.regarder(r.to_global(cible))
+	await _voitures_posees()
 	await _attendre(3)
 
 
@@ -499,6 +509,12 @@ func _plan_usine(id: String, oeil: Vector3, cible: Vector3) -> void:
 	us._t = 9.0
 	us.regime = 5200.0
 	us.essai_banc = 4.0
+	var equipe := us._racine.get_node("Equipe") as EquipeUsine      # tout le monde à son poste
+	while not equipe.complet():
+		await _attendre(1)
+	await _voitures_posees()
+	await _attendre(12)
+	us.regime = 5200.0
 	jeu.pieton.placer(us._racine.to_global(oeil), 0.0)
 	jeu.pieton.regarder(us._racine.to_global(cible))
 	await _attendre(3)
@@ -514,3 +530,40 @@ func _plan_admin() -> void:
 func _plan_admin_menu() -> void:
 	Interface.fermer_tout()
 	jeu.menu.ouvrir()
+
+
+## Voitures déposées au Garage du Coin pendant que le patron travaillait chez Ventoux : la cour, le comptoir, le carnet.
+func _plan_depots(quoi: String) -> void:
+	var car := _car()
+	var a := jeu.atelier
+	a.arrivees_automatiques = false
+	Interface.fermer_tout()
+	for o: Dictionary in a.ordres.duplicate():
+		a._fin_client(o)
+	car.c.coin = true
+	car.c.stats.merge({"jobs": 20, "vid": 3, "paid": 10}, true)
+	a.stats.rendues = 20
+	for k: String in ReglesAtelier.competences():
+		a.xp[k] = 850.0
+	car.embaucher("ventoux")
+	Societe.op(car.societe("garage1"), 1500.0, "Apport", "cap")
+	jeu.descendre()
+	jeu.pieton.placer(Vector3(300, 0, 300), 0.0)
+	a.deposer("garage1", {"travaux": ["plaq_av"], "nom": "Plaquettes de frein avant", "mdl": "p208"})
+	a.deposer("garage1", {"symp": "voyant", "mdl": "clio4"})
+	var g: GarageAtelier = a.garages["garage1"]
+	if quoi == "cour":
+		var c: Vector2 = g.cour.get_center()
+		jeu.pieton.placer(Vector3(c.x - 5.0, 0, c.y - 5.5), 0.0)
+		jeu.pieton.regarder(Vector3((g.places[0][0] as Vector3).x + 1.5, 0.8, (g.places[0][0] as Vector3).z))
+	else:
+		jeu.pieton.placer(g.place_client, 0.0)
+		jeu.pieton.regarder(g.comptoir.global_position)
+	for i in 10:
+		await get_tree().process_frame
+	if quoi == "comptoir":
+		PanneauxAtelier.comptoir(a, "garage1")
+	elif quoi == "carnet":
+		PanneauxAtelier.carnet(a)
+	for i in 20:
+		await get_tree().process_frame

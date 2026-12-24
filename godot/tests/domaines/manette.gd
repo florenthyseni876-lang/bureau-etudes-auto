@@ -109,6 +109,12 @@ func _test_parcours() -> Array:
 		"constructeur, journal": func() -> Panneau: return JournalBE.ouvrir(EcranMarque.ouvrir(car, 0, marque), {"id": "m1", "name": "Essai", "price": 9000.0, "snap": marque.S.duplicate(true), "met": marque.mesurer(marque.moteur, marque.vehicule),
 			"press": {"q": 1, "y": 1950, "avg": 13.0, "seg": "Familiale", "list": [{"mag": "L'Essai Auto", "note": 14.0, "txt": "", "pros": ["un moteur souple", "un prix serré"], "cons": ["un coffre étroit"]}, {"mag": "Route Libre", "note": 12.0, "txt": "", "pros": [], "cons": ["une finition légère", "des freins faibles"]}]}}),
 		"comptoir du patron": func() -> Panneau: return PanneauxAtelier.comptoir(jeu.atelier, "garage1"),
+		"comptoir du patron employé ailleurs": func() -> Panneau:
+			car.embaucher("ventoux")
+			jeu.atelier.deposer("garage1")
+			var p := PanneauxAtelier.comptoir(jeu.atelier, "garage1")
+			car.embaucher("patron")
+			return p,
 		"bureau du patron": func() -> Panneau: return PanneauxEmployes.bureau(car, "garage1"),
 		"recruter": func() -> Panneau: return PanneauxEmployes.recruter(car, "garage1"),
 		"CV reçus": func() -> Panneau: return PanneauxEmployes.cvs(car, "garage1"),
