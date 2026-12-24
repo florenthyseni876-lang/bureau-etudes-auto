@@ -75,7 +75,7 @@ func avancer() -> void:
 ## Le client dont l'heure est venue laisse sa voiture. Vrai s'il est passé (même sans place : il va ailleurs). Avec une équipe, appelé
 ## quand elle refuse un client faute de place (Employes._clients).
 func passer(zone: String) -> bool:
-	if not ouvert(zone):
+	if not ouvert(zone) or not PrechauffageVoitures.pret(carriere.jeu):          # son heure est gardée
 		return false
 	var h: Array = _g(zone).get("heures", [])
 	if h.is_empty() or int(_g(zone).get("jour", -1)) != Partie.jour or Partie.minute < float(h[0]):
