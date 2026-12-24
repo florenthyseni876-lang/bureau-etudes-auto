@@ -108,6 +108,7 @@ static func verre_lateral(S: FormeCaisse, za: float, zb: float, sg: float, ecart
 		var y_b := S.ybw_z(z) - marge
 		# le verre ne monte jamais au-dessus de l'arête du toit sur le côté (près des montants le toit redescend)
 		var y_t := minf(minf(S.win_top(z) + marge, S.roof_y(z) - 0.02 + marge * 0.3), g.yW - 0.004)
+		y_t = maxf(y_t, y_b)
 		var y := y_b + (y_t - y_b) * t
 		return Vector3(sg * (S.x_habitacle(g, y) + ecart), y, z)
 	return GeoVoiture.nappe(nz, 5, fn, Vector3(sg, 0, 0))
@@ -151,26 +152,28 @@ static func cadre_axial(S: FormeCaisse, za: float, zb: float, ecart: float, marg
 	return anneau_de_cadre(cote, Vector3.UP, 8)
 
 
+## Cadre sombre qui suit le contour exact de la vitre latérale (bas, bord arrière, haut), large de `marge` vers l'extérieur.
 static func cadre_lateral(S: FormeCaisse, za: float, zb: float, sg: float, ecart: float, marge: float) -> GeoVoiture:
-	var dir := signf(za - zb)
-	if dir == 0.0:
-		dir = 1.0
-	var pt := func(z: float, y: float) -> Vector3:
-		return Vector3(sg * (S.x_habitacle(S.gz(z), y) + ecart), y, z)
 	var haut := func(z: float) -> float:
-		return minf(minf(S.win_top(z), S.roof_y(z) - 0.03), S.gz(z).yW - 0.006)
-	var cote := func(k: int, u: float, t: float) -> Vector3:
-		var m := marge * t
-		if k == 0:
-			var z0 := lerpf(za, zb, u)
-			return pt.call(z0, S.ybw_z(z0) - m)
-		if k == 1:
-			return pt.call(zb - dir * m, lerpf(S.ybw_z(zb), float(haut.call(zb)), u))
-		if k == 2:
-			var z := lerpf(zb, za, u)
-			return pt.call(z, float(haut.call(z)) + m * 0.5)
-		return pt.call(za + dir * m, lerpf(float(haut.call(za)), S.ybw_z(za), u))
-	return anneau_de_cadre(cote, Vector3(sg, 0, 0), maxi(6, roundi((za - zb) / 0.06)))
+		return maxf(S.ybw_z(z), minf(minf(S.win_top(z), S.roof_y(z) - 0.03), S.gz(z).yW - 0.006))
+	var n := maxi(8, roundi((za - zb) / 0.07))
+	var pts := PackedVector2Array()
+	for k in n + 1:
+		var z := lerpf(za, zb, 0.5 - 0.5 * cos(PI * k / n))
+		pts.append(Vector2(z, S.ybw_z(z)))
+	for k in range(n, -1, -1):
+		var z := lerpf(za, zb, 0.5 - 0.5 * cos(PI * k / n))
+		pts.append(Vector2(z, float(haut.call(z))))
+	var m := pts.size()
+	return GeoVoiture.nappe(m, 1, func(s: float, t: float) -> Vector3:
+		var k := roundi(s * m) % m
+		var a := (pts[k] - pts[(k + m - 1) % m]).normalized()
+		var b := (pts[(k + 1) % m] - pts[k]).normalized()
+		# parcours : bas vers l'arrière, puis haut vers l'avant ; l'extérieur est du côté (−y, z) retourné
+		var nrm := Vector2(-(a.y + b.y), a.x + b.x)
+		nrm = nrm.normalized() if nrm.length() > 0.05 else Vector2(a.x, a.y)
+		var q := pts[k] + nrm * marge * t
+		return Vector3(sg * (S.x_habitacle(S.gz(q.x), q.y) + ecart), q.y, q.x), Vector3(sg, 0, 0))
 
 
 static func vitres(S: FormeCaisse, o: Dictionary) -> void:
@@ -189,7 +192,7 @@ static func vitres(S: FormeCaisse, o: Dictionary) -> void:
 		cur = b - pw / 2.0
 	segs.append([cur, S.zE])
 	for sg: float in [-1.0, 1.0]:
-		o.dark.append(cadre_lateral(S, S.zS + 0.02, S.zE - 0.015, sg, 0.0085, 0.03))
+		o.dark.append(cadre_lateral(S, S.zS + 0.004, S.zE - 0.004, sg, 0.0085, 0.02 if S.sh.has("vitre_ar") else 0.03))
 		# montants noirs entre les vitres
 		for k in segs.size() - 1:
 			o.dark.append(verre_lateral(S, segs[k][1], segs[k + 1][0], sg, 0.0085, 0.0))

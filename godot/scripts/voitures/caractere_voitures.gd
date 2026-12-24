@@ -92,8 +92,10 @@ const SILHOUETTES := {
 ## Pour l'instant, cinq modèles témoins seulement (un par catégorie).
 const VOLUMES := {
 	# citadine : courte et haute, capot court qui plonge, hayon presque droit
-	"clio4": {"uc": 0.245, "hb": 0.68, "hn": 0.625, "capot": 1.25, "uf": 0.415, "vf": 0.965, "crete": 0.49, "ur": 0.865, "vr": 0.908, "ub": 0.972, "hd": 0.725, "hq": 0.7,
-		"rb": 0.5, "roofW": 0.86, "custode": 0.45, "ceinture_montante": 0.07, "eF": 0.3, "eR": 0.2, "pare_chocs": [0.045, 0.42, 0.05, 0.34], "aile": [0.05, 0.014], "pli": 0.008, "nervure": 0.018, "ailes": 0.022},
+	"clio4": {"uc": 0.225, "hb": 0.665, "hn": 0.575, "capot": 1.15, "uf": 0.4, "vf": 0.962, "crete": 0.5, "ur": 0.875, "vr": 0.928, "ub": 0.966, "hd": 0.735, "hq": 0.71,
+		"rb": 0.5, "roofW": 0.76, "cintre": 0.075, "custode": 0.2, "vitre_ar": 0.75, "ceinture_montante": 0.13, "ceinture_galbe": 1.5, "pill": [0.52], "eF": 0.46, "nF": 2.25, "eR": 0.24,
+		"pare_chocs": [0.045, 0.42, 0.05, 0.42], "aile": [0.05, 0.016], "pli": 0.012, "pli_monte": 0.1, "epaule": 0.12, "creux": 0.03, "nervure": 0.02, "ailes": 0.045, "becquet": 0.12,
+		"feux_ar": [0.66, 0.06, 0.08, -0.16, -0.1], "plaque_basse": true, "poigneesAr": false},
 	# compacte : deux volumes nets, montant arrière épais
 	"golf4": {"uc": 0.275, "hb": 0.645, "hn": 0.545, "capot": 1.8, "uf": 0.415, "vf": 0.968, "crete": 0.57, "ur": 0.915, "vr": 0.955, "ub": 0.962, "hd": 0.675, "hq": 0.665,
 		"rb": 0.5, "roofW": 0.86, "custode": 0.55, "eF": 0.26, "eR": 0.18, "bombeToit": 0.045, "pare_chocs": [0.05, 0.4, 0.055, 0.34], "aile": [0.045, 0.012], "pli": 0.006, "nervure": 0.016, "ailes": 0.018},
@@ -101,8 +103,10 @@ const VOLUMES := {
 	"c220d": {"uc": 0.325, "hb": 0.65, "hn": 0.575, "capot": 2.0, "uf": 0.462, "vf": 0.965, "crete": 0.57, "ur": 0.685, "vr": 0.935, "ub": 0.838, "hd": 0.7, "hq": 0.695,
 		"rb": 0.42, "roofW": 0.83, "custode": 0.14, "pill": [0.52], "eF": 0.3, "eR": 0.2, "pare_chocs": [0.045, 0.42, 0.05, 0.36], "aile": [0.05, 0.013], "pli": 0.01, "nervure": 0.02, "ailes": 0.022},
 	# SUV : haut sur roues, capot haut et plat, bas de caisse et ailes protégés
-	"p3008": {"uc": 0.27, "hb": 0.7, "hn": 0.685, "capot": 2.4, "uf": 0.415, "vf": 0.975, "crete": 0.54, "ur": 0.9, "vr": 0.955, "ub": 0.965, "hd": 0.725, "hq": 0.71,
-		"rb": 0.5, "roofW": 0.85, "custode": 0.28, "eF": 0.24, "eR": 0.18, "pare_chocs": [0.045, 0.48, 0.055, 0.4], "aile": [0.075, 0.016], "pli": 0.01, "nervure": 0.022, "ailes": 0.024, "protege": 0.21},
+	"p3008": {"uc": 0.285, "hb": 0.715, "hn": 0.69, "capot": 3.0, "uf": 0.41, "vf": 0.97, "crete": 0.52, "ur": 0.9, "vr": 0.94, "ub": 0.955, "hd": 0.74, "hq": 0.725,
+		"rb": 0.5, "roofW": 0.77, "cintre": 0.065, "custode": 0.2, "vitre_ar": 2.2, "ceinture_montante": 0.06, "ceinture_galbe": 3.0, "pill": [0.52, 0.77], "eF": 0.3, "nF": 2.8, "eR": 0.18,
+		"pare_chocs": [0.05, 0.46, 0.06, 0.4], "aile": [0.085, 0.02], "pli": 0.012, "pli_monte": 0.05, "epaule": 0.14, "creux": 0.035, "nervure": 0.03, "ailes": 0.045, "protege": 0.26, "becquet": 0.15,
+		"feux_ar": [0.42, 0.045, 0.06, -0.06, -0.035]},
 	# ludospace : cube vitré, capot très court, arrière vertical
 	"kangoo2": {"uc": 0.19, "hb": 0.59, "hn": 0.545, "capot": 1.2, "uf": 0.315, "vf": 0.982, "crete": 0.5, "ur": 0.935, "vr": 0.982, "ub": 0.963, "hd": 0.6, "hq": 0.585,
 		"rb": 0.5, "roofW": 0.92, "cintre": 0.025, "arete": 0.06, "eF": 0.26, "eR": 0.1, "pare_chocs": [0.045, 0.4, 0.05, 0.32], "aile": [0.05, 0.013], "pli": 0.005, "nervure": 0.014, "ailes": 0.014},

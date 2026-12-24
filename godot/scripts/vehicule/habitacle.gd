@@ -825,7 +825,7 @@ func _portes_et_pavillon() -> void:
 	var zl: float = _g.z_lunette
 	var dt: float = _g.demi_toit
 	for cote: float in [1.0, -1.0]:
-		var x := cote * (W * 0.5 - 0.075)
+		var x := cote * minf(W * 0.5 - 0.075, float(_g.get("demi_porte", W * 0.5)) - 0.03)
 		# garniture de porte galbée : panneau, accoudoir, poignée, haut-parleur
 		var rangs := []
 		for k in 17:

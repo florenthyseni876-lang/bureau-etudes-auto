@@ -64,6 +64,9 @@ static func feux_arriere(S: FormeCaisse, o: Dictionary) -> void:
 		else:
 			var tour := 0.2 if q == "enveloppe" else 0.15
 			var c := [_q(sg * xi, ty + 0.04), _q(sg * hw * 0.95, ty + 0.05), _q(sg * hw * 0.95, ty - 0.08), _q(sg * xi, ty - 0.08)]
+			if S.sh.has("feux_ar"):      # [bord intérieur, haut côté hayon, haut côté aile, bas côté aile, bas côté hayon] ; hauteurs depuis ty
+				var f: Array = S.sh.feux_ar
+				c = [_q(sg * hw * float(f[0]), ty + float(f[1])), _q(sg * hw * 0.95, ty + float(f[2])), _q(sg * hw * 0.95, ty + float(f[3])), _q(sg * hw * float(f[0]), ty + float(f[4]))]
 			bloc_de_feu(S, o, c, tour, clair)
 			if clair:
 				guides_de_feu(S, o, c)
@@ -121,6 +124,8 @@ static func plaques(S: FormeCaisse, o: Dictionary) -> void:
 	# sous la calandre, qui la cacherait à moitié sur les nez bas (Mustang)
 	var py_f := hauteur_plaque(S)
 	var py_r := (S.top(S.zr + 0.12) + S.yb(S.zr + 0.12)) / 2.0 + 0.03
+	if S.sh.get("plaque_basse", false):
+		py_r = S.haut_pare_chocs(false) - 0.095      # plaque dans le pare-chocs
 	var pente := func(front: bool, y: float) -> float:
 		return atan((S.z_bout(front, 0.1, y + 0.05) - S.z_bout(front, 0.1, y - 0.05)) / 0.1)
 	# la plaque est plane : on la pose devant le point le plus avancé de la tôle sous son emprise

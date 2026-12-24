@@ -90,6 +90,8 @@ static func poignees(S: FormeCaisse, o: Dictionary) -> void:
 ## Rétroviseurs : coque peinte en goutte sur l'angle avant de la porte, miroir sombre, répétiteur orange, pied court.
 static func retroviseurs(S: FormeCaisse, o: Dictionary) -> void:
 	var mz := S.zS - 0.045
+	while S.sh.has("vitre_ar") and S.win_top(mz) < S.ybw_z(mz) + 0.13:
+		mz -= 0.01      # pas dans la pointe avant de la vitre
 	var my := S.ybw + 0.075
 	for sg: float in [-1.0, 1.0]:
 		var xb := S.side_x(mz, S.ybw + 0.02) - 0.008
@@ -193,6 +195,23 @@ static func aile_marquee(S: FormeCaisse, sg: float, z0: float, rt: float, R: flo
 		var q: Vector2 = profil[roundi(t * 4.0)]
 		q.y *= lerpf(0.5, 1.0, FormeCaisse.sstep(0.0, 0.12, minf(s, 1.0 - s))) if q.y > 0.0 else 1.0
 		return bord_d_arche(S, sg, z0, rt, R, lerpf(a0, a1, s), q.x, q.y), Vector3(sg, 0, 0))
+
+
+## Becquet dans le prolongement du toit (sh.becquet : longueur en m), au-dessus de la lunette.
+static func becquet(S: FormeCaisse, o: Dictionary) -> void:
+	var lg := float(S.sh.get("becquet", 0.0))
+	if lg <= 0.0:
+		return
+	var z0 := S.zRr + 0.05
+	var g := S.gz(z0)
+	var pente := (S.roof_y(z0 + 0.03) - S.roof_y(z0 - 0.03)) / 0.06
+	var profil := [Vector2(0.0, 0.002), Vector2(0.4, 0.012), Vector2(0.97, 0.012), Vector2(1.0, 0.0), Vector2(0.97, -0.012), Vector2(0.4, -0.03), Vector2(0.25, -0.05)]
+	o.paint.append(GeoVoiture.nappe(16, 6, func(s: float, t: float) -> Vector3:
+		var u := 2.0 * s - 1.0
+		var q: Vector2 = profil[roundi(t * 6.0)]
+		var x := u * g.wt * (0.97 - 0.05 * q.x)
+		var recul := q.x * (lg + 0.05) * (1.0 - 0.25 * pow(absf(u), 3.0))
+		return Vector3(x, S.dessus_y(g, x) - pente * recul + q.y, z0 - recul), Vector3.UP))
 
 
 ## Contour du hayon ou de la malle sur la face arrière, et joint au-dessus du pare-chocs.

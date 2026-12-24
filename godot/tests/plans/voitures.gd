@@ -29,6 +29,7 @@ func plans() -> Dictionary:
 		"voitures_moteurs": [11.0 * 60, _plan_moteurs.bind("")],
 		"voitures_postes": [15.0 * 60, _plan_postes],
 		"voitures_arches": [15.0 * 60, _plan_arches],
+		"voitures_formes": [15.0 * 60, _plan_formes],
 		"voitures_silhouettes": [15.0 * 60, _plan_silhouettes],
 		"voitures_marques": [15.0 * 60, _plan_marques],
 		"voitures_exterieurs": [15.0 * 60, _plan_exterieurs],
@@ -624,3 +625,39 @@ func _plan_postes() -> void:
 		await _attendre(1)
 	_camera.fov = fov
 	planche.save_png("res://captures/voitures_postes_planche.png")
+
+
+## Formes en grand : une ligne par modèle (MOTEURS=clio4,p3008) : profil, silhouette noire, trois quarts avant et arrière, passage de roue.
+func _plan_formes() -> void:
+	_preparer_studio()
+	for c in _studio.get_children():
+		if c is Carrosserie:
+			c.queue_free()
+	var e := OS.get_environment("MOTEURS")
+	var l: Array = Array(e.split(",")) if e != "" else ["clio4", "p3008"]
+	var planche := Image.create(3200, 360 * l.size(), false, Image.FORMAT_RGB8)
+	var fov := _camera.fov
+	for i in l.size():
+		var c := _poser(l[i], Vector3.ZERO, 0.0, [Color("8a1c1c"), Color("8d9298"), Color("20406b"), Color("c9cac6"), Color("4c5a45")][i % 5])
+		var noir := StandardMaterial3D.new()
+		noir.albedo_color = Color.BLACK
+		noir.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		var roue: Vector3 = (c.roues[0] as Node3D).global_position
+		var vues := [[13.0, Vector3(13, 1.0, 0), Vector3(0, 0.75, 0)], [13.0, Vector3(13, 1.0, 0), Vector3(0, 0.75, 0)], [30.0, Vector3(3.4, 1.55, 5.2), Vector3(0, 0.7, 0)], [30.0, Vector3(3.4, 1.65, -5.2), Vector3(0, 0.75, 0)],
+			[45.0, roue - STUDIO + Vector3(1.15, 0.35, 0.45), roue - STUDIO + Vector3(0, 0.08, 0)]]
+		for j in 5:
+			_camera.fov = vues[j][0]
+			_camera.global_position = STUDIO + (vues[j][1] as Vector3)
+			_camera.look_at(STUDIO + (vues[j][2] as Vector3))
+			for g: GeometryInstance3D in c.find_children("*", "GeometryInstance3D", true, false):
+				g.material_override = noir if j == 1 else null
+			await _attendre(4)
+			await RenderingServer.frame_post_draw
+			var im := get_viewport().get_texture().get_image()
+			im.convert(Image.FORMAT_RGB8)
+			im.resize(640, 360, Image.INTERPOLATE_LANCZOS)
+			planche.blit_rect(im, Rect2i(0, 0, 640, 360), Vector2i(j * 640, i * 360))
+		c.queue_free()
+		await _attendre(1)
+	_camera.fov = fov
+	planche.save_png("res://captures/voitures_formes_planche%s.png" % OS.get_environment("SUFFIXE"))

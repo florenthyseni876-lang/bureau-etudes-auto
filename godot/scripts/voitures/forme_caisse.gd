@@ -275,7 +275,9 @@ func demi_section(z: float) -> PackedVector2Array:
 	var ytc := top(z)
 	var ytf := maxf(ytc, minf(ytc + 0.3, gdz(z)))
 	var yS := ytf - 0.006
-	var ep := minf(hb - _epaule, yS - 0.045)
+	# l'arête du flanc peut monter vers l'arrière (sh.pli_monte, en m d'un bout à l'autre)
+	var ep := minf(hb - _epaule + float(sh.get("pli_monte", 0.0)) * ((zf - z) / L - 0.6), yS - 0.045)
+	var creux := float(sh.get("creux", 0.0)) * (1.0 - bo) * wfc      # portes creusées sous l'arête, entre les ailes
 	var bas := minf(gc + 0.2, ep - 0.12)
 	var ys := PackedFloat32Array([yB, yB + 0.002, yB + 0.03, bas, lerpf(bas, ep, 0.55), ep - 0.022, ep, ep + 0.012,
 		lerpf(ep, yS, 0.55), yS - 0.014, yS])
@@ -295,7 +297,7 @@ func demi_section(z: float) -> PackedVector2Array:
 		Vector2(w * (1.0 - tuck) - 0.01, ys[1]),
 		Vector2(w * (1.0 - tuck * 0.55), ys[2]),
 		Vector2(we * (1.0 - tuck * 0.2), ys[3]),
-		Vector2(we * (1.0 - 0.006), ys[4]),
+		Vector2(we * (1.0 - 0.006) - creux, ys[4]),
 		Vector2(we - 0.002, ys[5]),
 		Vector2(we + 0.002 + float(sh.get("pli", 0.0)), ys[6]),
 		Vector2(we - 0.004, ys[7]),
@@ -540,7 +542,13 @@ func x_habitacle(g: Toit, y: float) -> float:
 
 
 func win_top(z: float) -> float:
-	return maxf(toit.y(z) - _bombe_toit - 0.05, ybw_z(z) + 0.03)
+	var y := maxf(toit.y(z) - _bombe_toit - 0.05, ybw_z(z) + 0.03)
+	if not sh.has("vitre_ar"):
+		return y
+	# contour propre au modèle : le bord arrière de la vitre est une ligne inclinée qui part de la ceinture (sh.vitre_ar : sa pente) ;
+	# faible, la vitre finit en pointe ; forte, le montant est presque droit
+	var bas := ybw_z(z)
+	return maxf(bas + 0.001, minf(minf(y, toit.y(z) - _bombe_toit - 0.03), ybw_z(zE) + 0.004 + (z - zE) * float(sh.vitre_ar)))
 
 
 ## Bas des vitres latérales à l'abscisse z : la ceinture peut remonter vers l'arrière (retouche Godot « ceinture_montante »,
@@ -550,7 +558,7 @@ func ybw_z(z: float) -> float:
 	if m == 0.0 or zS - zE < 0.1:
 		return ybw
 	var t := clampf((zS - z) / (zS - zE), 0.0, 1.0)
-	return ybw + m * t * t
+	return ybw + m * pow(t, float(sh.get("ceinture_galbe", 2.0)))
 
 
 func side_x(z: float, y: float) -> float:
@@ -585,7 +593,8 @@ func _zone_vitree() -> void:
 	z_lun_bas = z_le_long(zRr, zrb, 1.0, -0.045)
 	ybw = hb + 0.028
 	var z_s := zc
-	while z_s > zRf and toit.y(z_s) < ybw + 0.15:
+	var seuil := 0.075 if sh.has("vitre_ar") else 0.15      # vitre qui commence en pointe au pied du montant
+	while z_s > zRf and toit.y(z_s) < ybw + seuil:
 		z_s -= 0.01
 	z_s -= 0.04
 	var z_e := zrb
@@ -611,7 +620,7 @@ func hauteurs_du_flanc(g: Toit) -> Array:
 			ys.append(g.y0 + maxf(0.002, haut - g.y0) * k / 5.0)
 		return [ys, false]
 	var yb := ybw_z(g.z)
-	var yw := clampf(win_top(g.z), yb + 0.03, haut - 0.003)
+	var yw := clampf(win_top(g.z), yb + (0.001 if sh.has("vitre_ar") else 0.03), haut - 0.003)
 	return [PackedFloat32Array([g.y0, yb, yw, lerpf(yw, haut, 0.4), lerpf(yw, haut, 0.75), haut]), true]
 
 
