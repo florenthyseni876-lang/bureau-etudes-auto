@@ -14,6 +14,7 @@ func tests() -> Array:
 		["Horloge arrêtée par un panneau (grande carte), moteur actif", _test_horloge_arretee],
 		["Actions de l'atelier et du mécanicien à pied : défauts, contexte, réattribution", _test_actions_pied],
 		["Quitter : le programme se ferme toujours, même avec des calculs en attente", _test_quitter],
+		["Symboles des textes : tous dans les polices du jeu, sans coût de mise en page", _test_symboles],
 		["Recommencer la partie 5 fois : rien ne survit", _test_recommencer],
 	]
 
@@ -383,3 +384,40 @@ func _test_quitter() -> Array:
 				codes_justes += 1
 	return [directs.is_empty() and fermes == 10 and codes_justes == 10, "%d moteurs fermés sur 10 en %.1f s, code rendu juste : %d ; appels directs à quit() : %s" % [
 		fermes, (Time.get_ticks_msec() - debut) / 1000.0, codes_justes, directs]]
+
+
+## Un symbole absent des polices du jeu coûte environ 7 ms à chaque mise en page (recherche dans les polices du système).
+func _test_symboles() -> Array:
+	var police := ThemeDB.fallback_font
+	var dossiers := ["res://scripts", "res://modules", "res://donnees"]
+	var absents := {}
+	var lus := 0
+	while not dossiers.is_empty():
+		var d: String = dossiers.pop_back()
+		for sd in DirAccess.get_directories_at(d):
+			dossiers.append(d.path_join(sd))
+		for f in DirAccess.get_files_at(d):
+			if not (f.ends_with(".gd") or f.ends_with(".json")):
+				continue
+			lus += 1
+			var t := FileAccess.get_file_as_string(d.path_join(f))
+			for i in t.length():
+				var c := t.unicode_at(i)
+				if c > 0x7e and not police.has_char(c):
+					absents[String.chr(c)] = f
+	var texte := RichTextLabel.new()
+	texte.bbcode_enabled = true
+	texte.custom_minimum_size.x = 290
+	Interface.add_child(texte)
+	var mesurer := func(tete: String) -> float:
+		var debut := Time.get_ticks_usec()
+		for k in 10:
+			texte.text = "\n".join(range(14).map(func(i: int) -> String: return "%sDévisser le bouchon %d %d" % [tete, i, k]))
+			texte.get_content_height()
+		return (Time.get_ticks_usec() - debut) / 10000.0
+	mesurer.call("▶ [b]➜[/b] ")
+	var sans: float = mesurer.call("a [b]b[/b] ")
+	var avec: float = mesurer.call("▶ [b]➜[/b] ")
+	texte.queue_free()
+	return [lus > 50 and absents.is_empty() and avec < sans * 4.0 + 0.5, "%d fichiers lus, symboles absents : %s ; mise en page %.2f ms sans symbole, %.2f ms avec" % [
+		lus, absents, sans, avec]]

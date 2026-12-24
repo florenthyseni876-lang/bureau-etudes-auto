@@ -278,7 +278,7 @@ en nommant l'outil (`OutilsGeste.demande` → [outil, douille, précision, nom])
 prend tout. `MainsOutil` : gants et outil devant la caméra, sans deuxième passe de rendu. `EtapeSuivante` : anneau vert sur le prochain
 geste, donné par `GestesTravail.suivant()`. L'avancement du travail (comptoir, pièces, pont, réparation, refermer, cour, rendre) vient de `PremierClient.phase`,
 commun à l'objectif et à l'aide : ils disent la même chose. Panne : l'aide dit où
-chercher (valise, endroits à inspecter, pièces voisines), jamais la cause. Tests : domaines `aide`, `aide_niveaux`, `aide_niveaux2`, `aide_pannes`
+chercher (valise, endroits à inspecter, pièces voisines), jamais la cause. Tests : domaines `aide`, `aide_niveaux`, `aide_niveaux_2`, `aide_pannes`
 (plusieurs voitures : `aide_journee`, `EtapeSuivante.suivie` ne change que si la voiture est finie, bloquée, ou si le joueur passe à une autre)
 (l'aide suivie à l'aveugle donne 5 étoiles ; `PANNES=toutes` pour les 59 pannes). Réglages (`Reglages`, section « Atelier » du menu) : `outils_soi_meme`, `gestes_detailles`,
 `etape_suivante`. Un nouveau test qui fait des gestes sans passer à la servante remplit d'abord `Outillage.de(jeu).pris`.

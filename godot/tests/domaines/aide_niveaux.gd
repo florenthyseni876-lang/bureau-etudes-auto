@@ -1,5 +1,5 @@
 extends "res://tests/domaines/aide.gd"
-## Suite du domaine « aide » (à part : longue) : les travaux des mécaniciens confirmés, première moitié (la seconde : aide_niveaux2).
+## Suite du domaine « aide » (à part : longue) : les travaux des mécaniciens confirmés.
 
 
 func tests() -> Array:

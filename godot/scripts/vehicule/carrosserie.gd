@@ -511,6 +511,7 @@ func _mecanique(corps: Node3D) -> void:
 	var jauge := Outils3D.cylindre(corps, 0.022, 0.1, a.dipstick, jaune, 10)
 	jauge.name = "Jauge"
 	_sous_capot = [bouchon_remplissage, jauge]
+	_portee_capot = []
 	for n: Node3D in [bouchon_vidange, filtre_ancien, filtre_neuf, bouchon_remplissage, jauge]:
 		(n as GeometryInstance3D).visibility_range_end = PORTEE_FERMEE if n in _sous_capot else 8.0
 		(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -643,13 +644,19 @@ func regler_compteurs(kmh: float, rpm: float) -> void:
 
 
 ## Ouvre (1) ou ferme (0) le capot (ou le capot arrière des moteurs arrière et central).
+var _portee_capot := []
+
 func regler_capot(ouverture: float) -> void:
 	capot.rotation.x = -deg_to_rad(OUVERTURE_CAPOT) * ouverture
 	if ouverture > 0.0 or _baie_detaillee:
 		_detail_baie().ouverte = ouverture > 0.0
+	var portee := 14.0 if ouverture > 0.01 else PORTEE_FERMEE
+	if _portee_capot == [portee, _sous_capot.size()]:
+		return                            # réglé à chaque image : rien n'a changé
+	_portee_capot = [portee, _sous_capot.size()]
 	for n: Node3D in _sous_capot:
 		if is_instance_valid(n):
-			(n as GeometryInstance3D).visibility_range_end = 14.0 if ouverture > 0.01 else PORTEE_FERMEE
+			(n as GeometryInstance3D).visibility_range_end = portee
 
 
 ## Met à jour roues, volant et feux d'après l'état de la physique.
