@@ -14,6 +14,11 @@ func brancher() -> void:
 	a.jeu = jeu
 	jeu.atelier = a
 	jeu.add_child(a)
+	var t := TravailContinu.new()
+	t.name = "TravailContinu"
+	t.jeu = jeu
+	jeu.add_child(t)
+	a.textes_fiche.append(t.texte_fiche)
 
 
 ## Touches de l'atelier (js/55 J, js/50 H) : à pied seulement (H est aussi le klaxon au volant).
@@ -25,6 +30,8 @@ func _process(_delta: float) -> void:
 		GuideAtelier.ouvrir(a)
 	elif Input.is_action_just_pressed("travail_auto") and Partie.invite:
 		Interface.notifier("À deux, le travail automatique est réservé à l'hôte.", "attention")
+	elif Input.is_action_just_pressed("travail_auto") and TravailContinu.de(jeu).en_cours():
+		TravailContinu.de(jeu).arreter()
 	elif Input.is_action_just_pressed("travail_auto"):
 		var o := PanneauxAtelier._ordre_proche(a)
 		if o.is_empty():

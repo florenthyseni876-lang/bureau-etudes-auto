@@ -13,6 +13,7 @@ func tests() -> Array:
 		["Moteur en 3D : pièces, explications et encombrement = web, mouvement, écorché, chaleur", _test_moteur_3d],
 		["Voiture en 3D : vues droites cotées, éléments repérés, tout le dessin réparti entre les éléments", _test_vues_cotees],
 		["Moteur entier dessiné en coupe : ordre d'allumage, pistons, toutes les architectures ; interrupteur du banc", _test_coupe_moteur],
+		["Mesures à l'étape Essais ; « Mes engagements » et pilotes à la page Compétition", _test_mesures_engagements],
 		["Essais : casse au départ arrêté, vitesse stabilisée, endurance et fiche technique de 40 voitures = web", _test_essais],
 		["Écran des essais : piste, décors, vues, endurance, casse et remise en état", _test_ecran_essais],
 		["Missions d'ingénieur : cahiers des charges et notes de 30 voitures = web", _test_missions],
@@ -1360,3 +1361,70 @@ func _test_coupe_moteur() -> Array:
 	car.marque = avant
 	await _images(2)
 	return [err.is_empty() and vus > 8, "%d architectures ; erreurs : %s" % [vus, "aucune" if err.is_empty() else " | ".join(err)]]
+
+
+static func _textes(n: Node) -> String:
+	return " | ".join(n.find_children("*", "Label", true, false).map(func(t: Label) -> String: return t.text))
+
+
+func _test_mesures_engagements() -> Array:
+	var err := []
+	var car: Carriere = jeu.get_meta("carriere")
+	var avant := car.marque
+	var e := EntrepriseBE.new()
+	car.marque = e
+	e.fonder({"co": "Essais", "y": 1990, "cash": 9e7, "debt": 0.0, "fac": 2, "rep": 40.0})
+	# étape Essais : reprises, poids par cheval, CO₂ et autonomie, avec la formule du web (js/17, js/04)
+	for puissant: bool in [true, false]:
+		e.concevoir()
+		if not puissant:
+			e.S.bore = 40.0
+			e.S.stroke = 40.0
+			e.S.body = "suv"
+		e.calculer()
+		e.G.wiz.max = 5
+		var ec := EcranConception.ouvrir(car, e)
+		ec.choisir_onglet(5)
+		await _images(2)
+		var C := e.vehicule
+		var lu := _textes(ec._onglets.get_tab_control(5))
+		var reprise := "80 à 120 km/h | %s" % ((ec.n(float(C.temps.t120) - float(C.temps.t80), 1) + " s") if C.temps.has("t80") and C.temps.has("t120") else "—")
+		if puissant != C.temps.has("t120"):
+			err.append("voiture d'essai : t120 %s" % C.temps.get("t120"))
+		for x: String in [reprise, "%s kg/ch" % ec.n(C.mass / e.moteur.peakP, 1), "%s g/km · %s km" % [ec.n(float(C.conso.mix) * float(e.moteur.fu.co2)), ec.n(float(OutilsBE.t("BODY", e.S.body).tank) / float(C.conso.mix) * 100.0, -1)]]:
+			if not lu.contains(x):
+				err.append("essais : « %s » absent" % x)
+		Interface.fermer_tout()
+		await _images(1)
+	# compétition : rien au départ, puis l'engagement avec voiture, pilote, préparation et prix, enfin plus rien
+	e.concevoir()
+	e.calculer()
+	var em := EcranMarque.ouvrir(car, 6, e)
+	await _images(2)
+	var sans := _textes(em._onglets.get_tab_control(6))
+	if sans.contains("Mes engagements") or not sans.contains("Pilotes disponibles"):
+		err.append("sans engagement : « %s »" % sans.left(200))
+	for p: Dictionary in CompetitionBE.pilotes(int(e.G.y)):
+		if not sans.contains(str(p.n)) or not sans.contains("talent %s / 100" % em.n(float(p.t) * 100.0)):
+			err.append("pilote %s absent" % p.n)
+	var evs := CompetitionBE.calendrier(int(e.G.y)).filter(func(v: Dictionary) -> bool: return int(v.q) > int(e.G.q))
+	var ev: Dictionary = evs[0]
+	var pil: Dictionary = CompetitionBE.pilotes(int(ev.y))[2]
+	var autos := CompetitionBE.voitures(e)
+	var r := CompetitionBE.engager(e, ev.key, autos[0].id, pil.n, 1)
+	em.actualiser()
+	await _images(2)
+	var avec := _textes(em._onglets.get_tab_control(6))
+	var en: Dictionary = CompetitionBE.etat(e).ent.get(ev.key, {})
+	var ligne := "" if en.is_empty() else "%s · pilote %s · préparation %s · payé %s" % [en.name, pil.n, str(OutilsBE.table("COMP_PREPS")[1][0]).to_lower(), e.argent(en.paid)]
+	if en.is_empty() or not avec.contains("Mes engagements") or not avec.contains(ligne):
+		err.append("engagement (%s) : « %s » absent" % [r, ligne])
+	CompetitionBE.retirer(e, ev.key)
+	em.actualiser()
+	await _images(2)
+	if _textes(em._onglets.get_tab_control(6)).contains("Mes engagements"):
+		err.append("engagement retiré encore affiché")
+	Interface.fermer_tout()
+	car.marque = avant
+	await _images(2)
+	return [err.is_empty(), "deux voitures mesurées, « %s » ; erreurs : %s" % [ligne, "aucune" if err.is_empty() else " | ".join(err)]]

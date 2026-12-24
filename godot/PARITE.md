@@ -22,7 +22,6 @@ Le Bureau d'études (`js/00` à `js/31`) a son propre audit, en fin de fichier.
 
 | # | Manque | Web | Aujourd'hui dans Godot | Domaine |
 |---|---|---|---|---|
-| A5 | Travail automatique continu | `55`, `39-meca-auto` | J traite d'un coup les voitures présentes, puis s'arrête ; le web enchaîne les clients qui arrivent, sous les yeux du joueur, jusqu'à un nouvel appui | atelier |
 
 ### B. Se remarquent
 
@@ -34,7 +33,6 @@ Le Bureau d'études (`js/00` à `js/31`) a son propre audit, en fin de fichier.
 
 | # | Manque | Web | Domaine |
 |---|---|---|---|
-| C10 | Site de commande : vider le panier, +5, filtres « courantes » et « rares » | `59` | atelier |
 
 ### Corrigés depuis l'audit
 
@@ -53,6 +51,8 @@ Le Bureau d'études (`js/00` à `js/31`) a son propre audit, en fin de fichier.
 | A2 | Réparer une panne trouvée avec les gestes réels | la cause et ses dégâts en chaîne branchent leurs gestes dès l'inspection ; vidange de l'huile seule ou du filtre seul | gestes : les 59 pannes ; reseau_atelier : l'invité |
 | A3 | Plusieurs voitures à la fois dans la même famille de gestes | chaque voiture a les siens ; l'étagère compte les pièces par voiture, un bac de vidange chacune | gestes : deux voitures à la fois |
 | A4 | Objectif du premier client qui suit l'avancement | `scripts/carriere/premier_client.gd` : attendre, accueillir, commander, prendre, monter sur le pont, réparer, refermer, rendre | carriere : premier client |
+| A5 | Travail automatique continu | `scripts/atelier/travail_continu.gd` : gestes un par un, voiture après voiture, clients suivants, livraisons attendues ; J arrête | atelier : travail automatique continu, d'une voiture |
+| C10 | Site de commande : vider le panier, +5, filtres « courantes » et « rares » | onglets « Pièces courantes » et « Pièces rares », +5, « Vider le panier » ; le catalogue garde sa place | atelier : site de commande |
 | B4 | Mains et outil visibles à la première personne | servante et `mains_outil.gd` : outil et douille du geste dans les mains (atelier) | outillage : clavier, mains |
 | B6 | À deux : acheter un garage ensemble, parts, salaires et dividendes acceptés par l'autre | `associes.gd` : apports, parts, salaires, dividendes, revente (Architecte) | reseau_associes |
 | C1 | Se baisser (touche X) pour regarder sous la voiture | touche X ou bouton X (monde) | monde : se baisser |
@@ -239,8 +239,8 @@ Les douze manques relevés (E1 à E12) sont corrigés.
 | E5 | Lancement d'un modèle : scène de présentation, puis journal en double page avec articles complets | `lancement_be.gd` (pénombre, projecteur, sons), `journal_be.gd` (double page, articles complets) | bureau : marque jouée ; manette |
 | E7 | Vues de face, d'arrière et de dessus cotées ; repérer un élément sur la voiture en 3D | `Vue3dBE.choisir_vue` : vraie voiture en vue droite, cotes en millimètres ; « Repérer un élément » : onze éléments en jaune | bureau : vues cotées |
 | E8 | Taper un prix exact | `EcranBE.saisie_prix` dans la gamme et à la mise en vente | bureau : marque jouée |
-| E9 | Mesures : 80 à 120 km/h, poids par cheval, CO₂, autonomie | étape Essais : 80 à 120 km/h, kg/ch, CO₂, autonomie | captures |
-| E10 | Compétition : liste « Mes engagements » (voiture, pilote, préparation, payé), pilotes et talent hors inscription | page Compétition : « Mes engagements » et « Pilotes disponibles » | captures |
+| E9 | Mesures : 80 à 120 km/h, poids par cheval, CO₂, autonomie | étape Essais : 80 à 120 km/h, kg/ch, CO₂, autonomie | bureau : mesures et engagements |
+| E10 | Compétition : liste « Mes engagements » (voiture, pilote, préparation, payé), pilotes et talent hors inscription | page Compétition : « Mes engagements » et « Pilotes disponibles » | bureau : mesures et engagements |
 | E11 | Coupe 2D animée du moteur entier | banc : « Dessin en coupe », `coupe_moteur_be.gd` ; pour un rotatif, le dessin reste celui de la page Quatre temps | bureau : moteur en coupe |
 | E12 | Enregistrer un moteur ouvre l'atelier de montage | enregistrer un moteur ouvre l'atelier de montage | bureau : marque jouée |
 

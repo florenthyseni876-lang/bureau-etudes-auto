@@ -12,6 +12,7 @@ var jeu: Jeu
 var outils: Outillage
 var cible: Interactif              ## point montré, ou null
 var phrase := ""
+var imposee := false               ## le travail automatique suit ces étapes, quel que soit le réglage
 var _anneau: Sprite3D
 var _t := 0.0
 
@@ -30,6 +31,8 @@ func _ready() -> void:
 
 
 func active() -> bool:
+	if imposee:
+		return true
 	match Reglages.etape_suivante:
 		1:
 			return true

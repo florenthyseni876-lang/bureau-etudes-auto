@@ -18,6 +18,8 @@ func plans() -> Dictionary:
 		"atelier_ordinateur": [14.0 * 60, _plan_ordinateur],
 		"atelier_carnet": [15.0 * 60, _plan_carnet],
 		"atelier_guide": [15.0 * 60, _plan_guide],
+		"atelier_catalogue": [14.0 * 60, _plan_catalogue],
+		"atelier_continu": [11.0 * 60, _plan_continu],
 	}
 
 
@@ -229,3 +231,36 @@ func _plan_carnet() -> void:
 func _plan_guide() -> void:
 	Interface.fermer_tout()
 	GuideAtelier.ouvrir(jeu.atelier)
+
+
+## Le mode automatique continu à l'œuvre : deux voitures, le mécanicien au milieu des gestes de la première.
+func _plan_continu() -> void:
+	Interface.fermer_tout()
+	var a := jeu.atelier
+	a.arrivees_automatiques = false
+	(jeu.get_meta("carriere") as Carriere).embaucher("meca")
+	if jeu.mode == "volant":
+		jeu.descendre()
+	for k: String in ReglesAtelier.competences():
+		a.xp[k] = 900.0
+	for tpl: String in ["plaq_av", "vidange"]:
+		var o := a.faire_venir_client(true, {"tpl": tpl, "mdl": "golf7"}, "garage1")
+		for id: String in o.ordre:
+			a.stock.ajouter("garage1", id, 1)
+	var t := TravailContinu.de(jeu)
+	var r := t.continu()
+	if r != "":
+		push_error(r)
+		return
+	for i in 1500:
+		await get_tree().physics_frame
+		if t.gestes >= 9:
+			break
+	t.set_process(false)
+	await _attendre(16)          # mécanicien figé : la photo le montre au travail
+
+
+func _plan_catalogue() -> void:
+	Interface.fermer_tout()
+	PanneauxAtelier.ordinateur(jeu.atelier, "garage1", {"huile": 6, "filtre_huile": 5}).montrer_onglet("Pièces courantes")
+	await _attendre(4)
