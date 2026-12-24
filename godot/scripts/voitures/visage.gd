@@ -104,7 +104,8 @@ static func calandre(S: FormeCaisse, o: Dictionary, v: Dictionary, yh: float, si
 	if (sig.calandre as Array).is_empty() or float(g.w) <= 0.0:
 		return
 	var yt := yh - 0.008
-	var H := clampf(float(g.h) * 1.25, 0.075, 0.16)
+	# la calandre laisse la place de la plaque : elle se tasse sur les nez bas
+	var H := maxf(0.045, minf(clampf(float(g.h) * 1.25, 0.075, 0.16), yt - S.gc - 0.33))
 	var W := minf(S.hw * 0.5, S.hw * float(v.lampe.xi) - 0.035)
 	S.reperes.bas_calandre = yt - H
 	for d: Array in sig.calandre:
@@ -192,7 +193,7 @@ static func visage(S: FormeCaisse, o: Dictionary) -> Vector3:
 		for c: Array in cotes:
 			O.traits(S, true, o.head, c, sig.jour, 0.009, A.INTERNE - 0.003, float(lampe.get("tour", 0.0)))
 	calandre(S, o, v, yh, sig)
-	support_neutre(S, o, yh - 0.035)
+	support_neutre(S, o, clampf(yh - 0.035, minf(PoupeVoiture.hauteur_plaque(S) + 0.1, S.hn - 0.045), 9.0))
 	jupe(S, o, true, S.gc + 0.1, 0.1)
 	prise_d_air(S, o, v)
 	var c: Array = cotes[0]

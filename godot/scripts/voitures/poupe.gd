@@ -77,7 +77,7 @@ static func feux_arriere(S: FormeCaisse, o: Dictionary) -> void:
 		o.dark.append(A.applique(S, false, A.quad([_q(-xi - 0.01, y + 0.018), _q(xi + 0.01, y + 0.018), _q(xi + 0.01, y - 0.018), _q(-xi - 0.01, y - 0.018)]), 14, 1, A.FOND))
 		A.trait_sur_face(S, o.tail, false, _q(-xi - 0.02, y), _q(xi + 0.02, y), 0.018, 0.016)
 	# pas de garniture sur un hayon d'utilitaire : le bas du feu est dans le chambranle
-	if str(S.car.get("cat", "")) != "pop" and str(S.car.get("body", "")) != "van":
+	if not sig.get("barre", false) and str(S.car.get("cat", "")) != "pop" and str(S.car.get("body", "")) != "van":
 		o.chrome.append(A.applique(S, false, A.quad([_q(-hw * 0.46, ty + 0.012), _q(hw * 0.46, ty + 0.012), _q(hw * 0.46, ty - 0.008), _q(-hw * 0.46, ty - 0.008)]), 14, 1, A.BORD))
 	S.reperes["feu_arriere"] = Vector3(hw * 0.68, ty, S.z_bout(false, hw * 0.68, ty) - 0.02)
 	var base := S.gc + 0.22
@@ -103,10 +103,15 @@ static func echappement(S: FormeCaisse, o: Dictionary) -> void:
 	S.reperes["sorties"] = sorties
 
 
+## Hauteur de la plaque avant : sous la calandre, au-dessus de l'arrondi du bas de bouclier.
+static func hauteur_plaque(S: FormeCaisse) -> float:
+	return maxf(S.gc + 0.25, minf(S.gc + 0.33, float(S.reperes.get("bas_calandre", 9.0)) - 0.08))
+
+
 ## Emplacements des plaques (sur la face, avec leur cadre sombre) : repères plaque_av / plaque_ar = [position, inclinaison].
 static func plaques(S: FormeCaisse, o: Dictionary) -> void:
 	# sous la calandre, qui la cacherait à moitié sur les nez bas (Mustang)
-	var py_f := maxf(S.gc + 0.2, minf(S.gc + 0.33, float(S.reperes.get("bas_calandre", 9.0)) - 0.085))
+	var py_f := hauteur_plaque(S)
 	var py_r := (S.top(S.zr + 0.12) + S.yb(S.zr + 0.12)) / 2.0 + 0.03
 	var pente := func(front: bool, y: float) -> float:
 		return atan((S.z_bout(front, 0.1, y + 0.05) - S.z_bout(front, 0.1, y - 0.05)) / 0.1)
