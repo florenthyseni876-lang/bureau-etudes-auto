@@ -45,8 +45,8 @@ var baie := Canal.new()
 var dessous := Canal.new()
 var moteur := {}                   ## détail du compartiment (fixe et pièces), une fois calculé
 var chassis := {}                  ## version fine du châssis, une fois calculée
-var obstacles: TriangleMesh        ## ce qui peut cacher un point de travail (Visibilite), repère du modèle ; null tant qu'il se calcule
-var _obstacles_faits: TriangleMesh
+var obstacles: Array = []          ## ce qui peut cacher un point de travail (Visibilite), repère du modèle ; vide tant qu'il se calcule
+var _obstacles_faits: Array = []
 var _absentes := {}                ## pièces du moteur déposées : les gestes montrent les leurs
 
 

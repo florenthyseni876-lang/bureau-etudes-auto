@@ -707,6 +707,7 @@ func _prendre_la_vraie(id: String, v: Dictionary) -> bool:
 			n.queue_free()
 		var mi := MeshInstance3D.new()
 		mi.mesh = m
+		mi.set_meta("geo", voiture.carrosserie.geo_piece_baie(id, _repere(id)))      # Visibilite : elle peut cacher ses propres vis
 		(v[k] as Node).add_child(mi)
 	return true
 

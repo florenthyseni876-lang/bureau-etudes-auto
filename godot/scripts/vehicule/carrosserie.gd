@@ -262,9 +262,20 @@ func montrer_piece_baie(id: String, oui: bool) -> void:
 		_detail_baie().montrer_piece(id, oui)
 
 
-## Ce qui peut cacher un point de travail (Visibilite), dans le repère du modèle ; null si la voiture est fermée et au sol, ou le calcul en cours.
-func obstacles() -> TriangleMesh:
-	return _baie_detaillee.obstacles if _baie_detaillee else null
+## Ce qui peut cacher un point de travail (Visibilite), dans le repère du modèle : [mécanique, tôle] ; vide si la voiture est fermée et au sol, ou le calcul en cours.
+func obstacles() -> Array:
+	return _baie_detaillee.obstacles if _baie_detaillee else []
+
+
+## Perce le compartiment et le dessous entre l'œil et ce point du monde, pour voir un geste enfermé entre des pièces (null : tout redevient plein).
+func percer(point: Variant) -> void:
+	var m: ShaderMaterial = null
+	if point is Vector3:
+		m = MateriauxVoiture.percee()
+		m.set_shader_parameter("but", point)
+	for mi: MeshInstance3D in [_baie, _dessous]:
+		if is_instance_valid(mi):
+			mi.material_override = m
 
 
 ## Fin de réparation : toutes les pièces sont là.
@@ -281,9 +292,14 @@ func regler_levee(oui: bool) -> void:
 
 ## Maillage de la pièce `id` du compartiment détaillé, centré sur `o` (repère de la carrosserie) ; null tant qu'il n'est pas calculé.
 func piece_baie(id: String, o: Vector3, usee: bool) -> ArrayMesh:
+	var g := geo_piece_baie(id, o, usee)
+	return _maillage_chassis(g) if g else null
+
+
+func geo_piece_baie(id: String, o: Vector3, usee := false) -> GeoVoiture:
 	if _baie_detaillee == null or not (_baie_detaillee.moteur.get("pieces", {}) as Dictionary).has(id):
 		return null
-	return _maillage_chassis(CompartimentMoteur.piece(_baie_detaillee.moteur, id, o - (suspendu.get_node("Modele") as Node3D).position, usee))
+	return CompartimentMoteur.piece(_baie_detaillee.moteur, id, o - (suspendu.get_node("Modele") as Node3D).position, usee)
 
 
 ## La voiture arrive sur un pont : son moteur et son dessous détaillés se calculent sans attendre qu'on l'ouvre ou qu'on la lève.
