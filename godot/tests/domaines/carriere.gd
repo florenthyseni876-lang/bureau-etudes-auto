@@ -41,6 +41,7 @@ func tests() -> Array:
 		["Régions : magasin au comptoir (pièces, outils, ferraille), garage et occasions bâtis à l'approche", _test_regions],
 		["Immobilier : achats, crédits, location, charges, prestige, reventes, voitures gardées = web", _test_immo_web],
 		["Intérieurs : visite des dix logements, lit, coffre, bureau, commande livrée, voitures du garage, grille si loué, sauvegarde dedans", _test_logements],
+		["Canapés et fauteuils : aucune face de couleurs différentes au même endroit (elles scintilleraient)", _test_assises],
 		["Usines : visite avant l'achat, chaîne en marche, banc d'essai, nom de la marque, sortie", _test_usines],
 		["Trente jours chez Brivio pendant que l'équipe du Garage du Coin travaille : paie, compte du garage, rentabilité ; contrat de flotte ; démission, revente", _test_cumul],
 		["Mode administrateur : niveaux, argent, faire venir un travail et une panne, pièces, travail fini, téléportation", _test_admin],
@@ -1576,6 +1577,12 @@ func _test_logements() -> Array:
 		visites += 1
 		var et := lo.etat()
 		pire = maxf(pire, et.ms)
+		# chaque fenêtre donne sur la rue ou la campagne, à l'heure qu'il est
+		if lo._vues.size() != (Logements.plan(id).win as Array).size() or lo._vues.any(func(m: ShaderMaterial) -> bool: return absf(float(m.get_shader_parameter("jour")) - 1.0) > 0.01):
+			err.append("%s : fenêtres sans vue" % id)
+		var lieu: int = {"appart": 0, "loge1": 0, "loge2": 0, "loge7": 3, "loge8": 2, "loge9": 4}.get(id, 1)      # immeubles, mer, campagne, montagne, pavillons
+		if lo._vues.any(func(m: ShaderMaterial) -> bool: return int(m.get_shader_parameter("lieu")) != lieu):
+			err.append("%s : la fenêtre ne montre pas le bon paysage" % id)
 		if _logis("sortie") == null or _logis("lit") == null or _logis("coffre") == null or _logis("bureau") == null:
 			err.append("%s mal équipé" % id)
 		if int(et.diplomes) != 2 or int(et.trophees) < 3 or int(et.maquettes) < 1:
@@ -1647,6 +1654,25 @@ func _test_usines() -> Array:
 			err.append("%s : on n'entre pas" % id)
 			continue
 		ms.append(int(us.duree_ms))
+		# l'équipe est à son poste, sans gêner : personne sur la chaîne ni dans l'entrée
+		var equipe := us._racine.get_node_or_null("Equipe") as EquipeUsine
+		for i in 200:      # une personne posée toutes les trois images
+			if equipe == null or equipe.complet():
+				break
+			await _images(1)
+		for i in 900:      # les voitures aussi, quand leur modèle est calculé
+			if jeu.get_tree().get_nodes_in_group("voitures_differees").is_empty():
+				break
+			await _images(1)
+		if us._unites.any(func(u: Dictionary) -> bool: return (u.finie as Carrosserie).modele.is_empty() or (u.brute as Carrosserie).modele.is_empty()):
+			err.append("%s : voitures jamais bâties" % id)
+		if equipe == null or not equipe.complet() or equipe.gens.size() < (12 if id == "usine2" else 8):
+			err.append("%s : équipe incomplète" % id)
+		else:
+			for x: Dictionary in equipe.gens:
+				var o: Vector3 = x.ici
+				if x.porteur == null and (absf(o.z - float(us._chaine.z)) < 1.5 and absf(o.x) < float(us._chaine.long) * 0.5 or absf(o.x) < 1.6 and o.z > float(Usines.SALLES[id].d) * 0.5 - 6.0):
+					err.append("%s : quelqu'un sur la chaîne ou dans l'entrée en %s" % [id, o])
 		# la chaîne avance et les voitures passent de la plateforme à la voiture peinte
 		var x0: float = (us._unites[1].r as Node3D).position.x
 		await _images(60)
@@ -1825,6 +1851,36 @@ func _test_cumul() -> Array:
 	Partie.temps_fige = false
 	return [debut and mois and flotte and dem and vente and achat, "%d voitures rendues par le salarié en 30 jours (%.1f s de calcul) ; bénéfice du garage %s, sans le joueur %s ; paie de Brivio %s (%s par semaine) ; réputation du garage %d ; contrat de flotte : %s ; démission : %s ; revente : %s ; garage acheté : %s" % [
 		int(r.n), ms / 1000.0, Partie.euros(float(b.benefice)), Partie.euros(float(b.sansVous)), Partie.euros(paie), Partie.euros(sem), int(pa.reputation(z)), c.get("issue", c.get("statut")), dem, vente, achat]]
+
+
+## Deux faces de couleurs différentes, dans le même plan et l'une sur l'autre, se disputent l'image : on les cherche au sommet près.
+func _test_assises() -> Array:
+	var erreurs: Array[String] = []
+	var vus := 0
+	for t in 5:
+		for d: Array in [["sofa", {"w": 1.6}], ["sofa", {"w": 2.2}], ["sofa", {"w": 3.0}], ["armchair", {}]]:
+			var m := Meubles.new()
+			m.repere(0, 0, 0)
+			m.meuble(d[0], d[1], t)
+			var faces: Array = []       # [axe et sens, cote, rectangle, couleur], quatre sommets par face
+			for k in range(0, m.v.size(), 4):
+				var n := m.n[k]
+				var axe := n.abs().max_axis_index()
+				if m.n[k + 2] != n or n.abs()[axe] < 0.999 or absf(m.v[k][axe] - m.v[k + 2][axe]) > 0.0001:
+					continue
+				var a := m.v[k]
+				var b := m.v[k + 2]
+				var u := (axe + 1) % 3
+				var w := (axe + 2) % 3
+				faces.append([axe * 2 + int(n[axe] > 0.0), a[axe], Rect2(a[u], a[w], b[u] - a[u], b[w] - a[w]).abs(), m.c[k]])
+			vus += 1
+			for i in faces.size():
+				for k in i:
+					var f: Array = faces[i]
+					var g: Array = faces[k]
+					if f[0] == g[0] and absf(f[1] - g[1]) < 0.002 and f[3] != g[3] and f[0] != 2 and (f[2] as Rect2).intersection(g[2]).get_area() > 0.0005:
+						erreurs.append("%s %s confort %d : plan %.3f" % [d[0], d[1], t, f[1]])
+	return [erreurs.is_empty(), "%d meubles ; erreurs : %s" % [vus, ", ".join(erreurs) if erreurs else "aucune"]]
 
 
 func _bouton_panneau(debut: String) -> Button:
