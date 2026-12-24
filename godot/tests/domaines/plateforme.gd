@@ -8,6 +8,7 @@ func tests() -> Array:
 		["Sauvegarde : fichier abîmé, coupure, version plus récente, nouvelle partie", _test_sauvegarde],
 		["Succès : déblocage par le jeu, paliers, mémoire hors de la partie, boutique", _test_succes],
 		["Menu principal : jeu en pause, continuer, réglages, crédits, Échap", _test_menu],
+		["Conversion d'une ancienne partie : l'originale est gardée, une fois, et part avec la partie", _test_copie_conversion],
 		["Petit écran et Steam Deck : interface agrandie, premier lancement", _test_deck],
 		["Version publique : pas de mode administrateur", _test_publique],
 		["Manette : noms des boutons, retour au clavier", _test_manette],
@@ -20,9 +21,41 @@ const F := "user://test_plateforme.json"
 
 
 func _nettoyer() -> void:
-	for n: String in [F, F + ".bak", F + ".tmp", F.get_basename() + "_precedente.json"]:
+	for n: String in [F, F + ".bak", F + ".tmp", F + ".v1", F + ".v2", F.get_basename() + "_precedente.json"]:
 		if FileAccess.file_exists(n):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(n))
+
+
+func _test_copie_conversion() -> Array:
+	var r := {}
+	var vrai := Sauvegarde.fichier
+	Sauvegarde.fichier = F
+	_nettoyer()
+	var ancien := '{"version":2,  "partie":{"argent":321.0,"jour":5}, "sections":{"atelier":{"hist":[{"voiture":"Renault Clio IV"}]}}}'
+	var poser := func(t: String) -> void:
+		var f := FileAccess.open(F, FileAccess.WRITE)
+		f.store_string(t)
+		f.close()
+	poser.call(ancien)
+	r.resume_ne_touche_rien = Sauvegarde.resume().argent == 321.0 and not FileAccess.file_exists(F + ".v2")
+	r.chargee = Sauvegarde.charger() and Partie.argent == 321.0
+	for i in 3:
+		Sauvegarde.sauvegarder()
+	r.bak_convertie = int(Sauvegarde.lire_fichier(F + ".bak").version) == Sauvegarde.VERSION
+	r.gardee = FileAccess.get_file_as_string(F + ".v2") == ancien
+	poser.call(ancien.replace("321.0", "9.0"))            # une autre partie de la même version : la première copie reste
+	Sauvegarde.charger()
+	r.jamais_ecrasee = FileAccess.get_file_as_string(F + ".v2") == ancien
+	Sauvegarde.sauvegarder()
+	Sauvegarde.effacer()
+	r.partie_avec = not FileAccess.file_exists(F + ".v2") and not Sauvegarde.existe()
+	Partie.argent = 1.0
+	Sauvegarde.sauvegarder()
+	Sauvegarde.charger()
+	r.pas_pour_rien = range(1, Sauvegarde.VERSION + 1).all(func(v: int) -> bool: return not FileAccess.file_exists(Sauvegarde.copie_de_version(F, v)))
+	_nettoyer()
+	Sauvegarde.fichier = vrai
+	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
 
 
 func _test_sauvegarde() -> Array:

@@ -431,7 +431,7 @@ joueur est arrêté. L'événement `police:avis` donne l'avis (`montant`, `point
 - `Succes` (nœud `Succes` de Jeu) : `CATALOGUE` (identifiants définitifs, repris chez Steam), `debloquer(id)`, `progresser(id, v)`,
   `acquis(id)`, `liste()`. Ajouter un succès : une ligne au catalogue et sa condition dans `_evenement` ou `mesurer`.
 - Fichiers à synchroniser en ligne : `user://sauvegarde.json`, `succes.json`, `constructeur.json`, `bureau_libre.json`. À ne pas synchroniser : `reglages.cfg`
-  (propre à chaque ordinateur), `*.bak`, `*.tmp`, `*_precedente.json`.
+  (propre à chaque ordinateur), `*.bak`, `*.tmp`, `*.v2` (partie d'avant une conversion, une par version), `*_precedente.json`.
 - Écrire un fichier du joueur : `Sauvegarde.ecrire_fichier(chemin, texte)` (provisoire, échange, copie `.bak`) ; le lire :
   `Sauvegarde.lire_fichier(chemin)`.
 - `MenuPrincipal` : ouvert au lancement (pas dans les tests ; `-- --sans-menu` pour l'éviter), jeu en pause dessous.
