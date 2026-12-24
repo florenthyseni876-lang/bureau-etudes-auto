@@ -118,6 +118,7 @@ func remplir(i: int) -> void:
 		n.queue_free()
 	(pages[i][1] as Callable).call(o)
 	if rang >= 0:
+		terminer(o)
 		var l := _focalisables(o)
 		var cible: Control = null
 		for c: Control in l:
@@ -207,7 +208,7 @@ func boutons_ligne(o: Container, l: Array) -> HFlowContainer:
 
 
 func carte_boutons(o: Container, t: String, sous: String, lignes: Array, boutons_: Array, accent := Color(0, 0, 0, 0)) -> VBoxContainer:
-	var c := carte(o, t, sous, lignes, [], accent)
+	var c := carte_prete(o, t, sous, lignes, [], accent)
 	var v := c.get_child(0) as VBoxContainer
 	if not boutons_.is_empty():
 		boutons_ligne(v, boutons_)

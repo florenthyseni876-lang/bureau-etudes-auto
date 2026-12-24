@@ -64,6 +64,10 @@ static func _atelier(p: Panneau, jeu: Jeu) -> void:
 
 static func _voitures(p: Panneau) -> void:
 	var o := p.onglet("Voitures")
+	p.plus_tard(o, func() -> void: _remplir_voitures(p, o))
+
+
+static func _remplir_voitures(p: Panneau, o: Container) -> void:
 	var liste := Catalogues.voitures()
 	p.texte(o, "[b]%d modèles[/b]" % liste.size())
 	for v: Dictionary in liste:
@@ -79,6 +83,10 @@ static func _voitures(p: Panneau) -> void:
 
 static func _pieces(p: Panneau) -> void:
 	var o := p.onglet("Pièces")
+	p.plus_tard(o, func() -> void: _remplir_pieces(p, o))
+
+
+static func _remplir_pieces(p: Panneau, o: Container) -> void:
 	var liste := Catalogues.pieces()
 	p.texte(o, "[b]%d pièces[/b]. Prix de base, avant adaptation au modèle." % liste.size())
 	for z: String in ZONES:
@@ -94,6 +102,10 @@ static func _pieces(p: Panneau) -> void:
 
 static func _tarifs(p: Panneau) -> void:
 	var o := p.onglet("Tarifs")
+	p.plus_tard(o, func() -> void: _remplir_tarifs(p, o))
+
+
+static func _remplir_tarifs(p: Panneau, o: Container) -> void:
 	var taux := Catalogues.taux_horaire("garage1")
 	p.texte(o, "Travaux proposés aux clients, chiffrés au taux du Garage du Coin ([b]%s/h[/b])." % Partie.euros(taux))
 	for t: Array in Catalogues.modeles_travaux():

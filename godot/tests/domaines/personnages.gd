@@ -156,6 +156,7 @@ func _test_finesse() -> Array:
 
 func _test_gardes() -> Array:
 	CorpsPersonnage._maillages.clear()
+	CorpsPersonnage._calculs.clear()
 	var porte := _personne("quelqu'un")
 	var sien := porte._pres.mesh
 	var n := 0
@@ -190,6 +191,7 @@ func _test_client() -> Array:
 
 func _test_temps() -> Array:
 	CorpsPersonnage._maillages.clear()
+	CorpsPersonnage._calculs.clear()
 	var t := Time.get_ticks_usec()
 	var p := _personne("chrono")
 	var neuf := (Time.get_ticks_usec() - t) / 1000.0
@@ -205,6 +207,7 @@ func _test_temps() -> Array:
 	var anim := (Time.get_ticks_usec() - t) / 600.0
 	p.queue_free()
 	CorpsPersonnage._maillages.clear()
+	CorpsPersonnage._calculs.clear()
 	var r := Personnage.new()
 	t = Time.get_ticks_usec()
 	r.habiller(ApparencePersonnage.de("chrono"))

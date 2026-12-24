@@ -16,6 +16,13 @@ extends Control
 signal ferme
 
 const LARGEUR_MAX := 980.0
+const BUDGET := 4.0             ## ms par image pour bâtir le contenu qui reste (la mise en page de l'image suivante en coûte autant)
+const BUDGET_OUVERTURE := 7.0
+
+## Le contenu des cartes se bâtit au fil des images, dans l'ordre, et celui d'un onglet caché attend qu'on le montre : ouvrir une longue
+## liste ne fige pas le jeu. Sans affichage (tests automatiques) tout est bâti d'un coup, sauf demande contraire.
+static var immediat := DisplayServer.get_name() == "headless"
+
 const HAUTEUR_MAX := 640.0
 
 var titre := ""
@@ -30,6 +37,7 @@ var _pied: HBoxContainer
 var _lbl_titre: Label
 var _lbl_sous_titre: Label
 var _boutons: Array[Button] = []
+var _a_batir: Array = []        ## [[carte, Callable]…] dans l'ordre
 
 
 static func creer(p_titre: String, sous_titre: String = "", largeur: float = LARGEUR_MAX, hauteur: float = HAUTEUR_MAX) -> Panneau:
@@ -169,6 +177,7 @@ func onglet_courant() -> int:
 func choisir_onglet(i: int) -> void:
 	if _onglets.get_tab_count() > 0:
 		_onglets.current_tab = wrapi(i, 0, _onglets.get_tab_count())
+		_batir_suite(BUDGET_OUVERTURE)
 		focus_contenu()
 
 
@@ -182,24 +191,50 @@ func nombre_onglets() -> int:
 	return _onglets.get_tab_count()
 
 
-## Carte : titre, sous-titre, lignes [[libellé, valeur]], boutons [[texte, Callable, actif (facultatif)]].
-func carte(dans: Container, p_titre: String, sous_titre: String = "", lignes: Array = [], boutons: Array = [], accent := Color(0, 0, 0, 0)) -> PanelContainer:
+## Carte : titre, sous-titre, lignes [[libellé, valeur]], boutons [[texte, Callable, actif (facultatif)]] ;
+## `complement` (VBoxContainer de la carte) ajoute la suite une fois la carte remplie.
+func carte(dans: Container, p_titre: String, sous_titre: String = "", lignes: Array = [], boutons: Array = [], accent := Color(0, 0, 0, 0), complement := Callable()) -> PanelContainer:
 	var c := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.11, 0.12, 0.15, 0.95)
-	sb.set_corner_radius_all(8)
-	sb.content_margin_left = 14
-	sb.content_margin_right = 14
-	sb.content_margin_top = 10
-	sb.content_margin_bottom = 10
-	if accent.a > 0.0:
-		sb.border_color = accent
-		sb.border_width_left = 4
-	c.add_theme_stylebox_override("panel", sb)
+	c.add_theme_stylebox_override("panel", _fond_carte(accent))
 	dans.add_child(c)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 4)
 	c.add_child(v)
+	var remplir := _remplir_carte.bind(v, p_titre, sous_titre, lignes, boutons, complement)
+	if immediat:
+		remplir.call()
+	else:
+		_a_batir.append([c, remplir])
+	return c
+
+
+static var _fonds := {}
+
+static func _fond_carte(accent: Color) -> StyleBoxFlat:
+	if not _fonds.has(accent):
+		var sb := StyleBoxFlat.new()
+		sb.bg_color = Color(0.11, 0.12, 0.15, 0.95)
+		sb.set_corner_radius_all(8)
+		sb.content_margin_left = 14
+		sb.content_margin_right = 14
+		sb.content_margin_top = 10
+		sb.content_margin_bottom = 10
+		if accent.a > 0.0:
+			sb.border_color = accent
+			sb.border_width_left = 4
+		_fonds[accent] = sb
+	return _fonds[accent]
+
+
+## Comme `carte`, remplie tout de suite : pour ajouter soi-même quelque chose dans la carte renvoyée.
+func carte_prete(dans: Container, p_titre: String, sous_titre: String = "", lignes: Array = [], boutons: Array = [], accent := Color(0, 0, 0, 0)) -> PanelContainer:
+	var c := carte(dans, p_titre, sous_titre, lignes, boutons, accent)
+	if not _a_batir.is_empty() and is_same(_a_batir[-1][0], c):
+		(_a_batir.pop_back()[1] as Callable).call()
+	return c
+
+
+func _remplir_carte(v: VBoxContainer, p_titre: String, sous_titre: String, lignes: Array, boutons: Array, complement: Callable) -> void:
 	var h := HBoxContainer.new()
 	v.add_child(h)
 	var t := Label.new()
@@ -226,7 +261,68 @@ func carte(dans: Container, p_titre: String, sous_titre: String = "", lignes: Ar
 			var bt := _bouton(str(b[0]), b[1])
 			bt.disabled = b.size() > 2 and not bool(b[2])
 			hb.add_child(bt)
-	return c
+	if complement.is_valid():
+		complement.call(v)
+
+
+# ═══════════ Contenu bâti au fil des images ═══════════
+
+## Bâtit la suite pendant `ms` au plus : seulement ce qui est à l'écran ou dans l'onglet montré.
+func _batir_suite(ms: float) -> void:
+	if _a_batir.is_empty() or not is_inside_tree():
+		return
+	_batir_tant_que(func(_c: Control) -> bool: return true, ms)
+
+
+## Remplit cette zone (un onglet, une liste) quand on la montre, au fil des images comme les cartes : pour un contenu long à calculer.
+func plus_tard(zone: Container, remplir: Callable) -> void:
+	if immediat:
+		remplir.call()
+	else:
+		_a_batir = _a_batir.filter(func(x: Array) -> bool: return not is_same(x[0], zone))      # une zone vidée avant d'être remplie
+		_a_batir.append([zone, remplir])
+
+
+## Bâtit dans l'ordre, dans la zone montrée, tant que `encore` le veut et qu'il reste du temps (ms < 0 : sans limite).
+## Ce qu'un remplissage ajoute à bâtir (les cartes d'un onglet) passe juste après lui.
+func _batir_tant_que(encore: Callable, ms := -1.0, zone: Node = null) -> void:
+	var fin := Time.get_ticks_usec() + int(ms * 1000.0)
+	var reste := []
+	var file := _a_batir
+	_a_batir = []
+	file.reverse()
+	while not file.is_empty():
+		var x: Array = file.pop_back()
+		if not is_instance_valid(x[0]):
+			continue
+		var c: Control = x[0]
+		if (zone == c or zone.is_ancestor_of(c)) if zone else c.is_visible_in_tree():
+			if not encore.call(c) or (ms >= 0.0 and Time.get_ticks_usec() >= fin):
+				reste.append(x)
+				break
+			(x[1] as Callable).call()
+			_a_batir.reverse()
+			file.append_array(_a_batir)
+			_a_batir = []
+		else:
+			reste.append(x)
+	file.reverse()
+	_a_batir = reste + file
+
+
+## Reste-t-il quelque chose à bâtir dans ce qui est montré ?
+func reste_a_batir() -> bool:
+	return _a_batir.any(func(x: Array) -> bool: return is_instance_valid(x[0]) and (x[0] as Control).is_visible_in_tree())
+
+
+## Bâtit tout ce qui manque (dans cette zone, ou partout).
+func terminer(zone: Node = null) -> void:
+	_batir_tant_que(func(_c: Control) -> bool: return true, -1.0, zone if zone else self)
+
+
+## Bâtit cette zone jusqu'à ce qu'elle ait `n` boutons : de quoi rendre la sélection à sa place après un rafraîchissement.
+func terminer_boutons(zone: Node, n: int, ms := -1.0) -> void:
+	_batir_tant_que(func(_c: Control) -> bool: return zone.find_children("*", "Button", true, false).size() < n, ms, zone)
 
 
 ## Ligne « libellé ……… valeur ».
@@ -280,6 +376,11 @@ func _bouton(p_texte: String, action: Callable) -> Button:
 
 ## Tous les boutons du panneau (tests, pilotage).
 func boutons() -> Array[Button]:
+	terminer()
+	return _boutons_montres()
+
+
+func _boutons_montres() -> Array[Button]:
 	return _boutons.filter(func(b: Button) -> bool: return is_instance_valid(b) and b.is_visible_in_tree())
 
 
@@ -296,6 +397,7 @@ func appuyer(p_texte: String) -> bool:
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
+	_batir_suite(BUDGET)
 	var y := Reglages.axe(JOY_AXIS_RIGHT_Y)
 	if absf(y) > 0.2:
 		defiler(y * 900.0 * delta)
@@ -327,6 +429,7 @@ func _a_l_ouverture() -> void:
 		Partie.arreter_horloge(self)
 	_dimensionner.call_deferred()
 	_lier_pied()
+	_batir_suite(BUDGET_OUVERTURE)
 	_focus_premier.call_deferred()
 
 
@@ -339,11 +442,11 @@ func _lier_pied() -> void:
 
 
 func _focus_premier() -> void:
-	for b in boutons():
+	for b in _boutons_montres():
 		if b.get_meta("principal", false) and not b.disabled:
 			b.grab_focus()
 			return
-	for b in boutons():
+	for b in _boutons_montres():
 		if not b.disabled and is_ancestor_of(b):
 			b.grab_focus()
 			return
@@ -353,6 +456,7 @@ func _focus_premier() -> void:
 func focus_contenu() -> void:
 	var zone: Node = _onglets.get_current_tab_control() if _onglets.visible else _corps
 	if zone and is_inside_tree():
+		terminer_boutons(zone, 1, BUDGET_OUVERTURE)
 		for b: Button in zone.find_children("*", "Button", true, false):
 			if not b.disabled and b.focus_mode == Control.FOCUS_ALL and b.is_visible_in_tree():
 				b.grab_focus()
