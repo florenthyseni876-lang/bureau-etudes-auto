@@ -10,6 +10,7 @@ func plans() -> Dictionary:
 		"gestes_tuning_peinture": [11.0 * 60, _plan_peinture],
 		"gestes_tuning_peinture2": [11.0 * 60, _plan_peinture2],
 		"gestes_tuning_dessous": [11.0 * 60, _plan_dessous],
+		"gestes_tuning_manette": [11.0 * 60, _plan_manette],
 		"gestes_tuning_jantes": [11.0 * 60, _plan_jantes],
 	}
 
@@ -99,3 +100,14 @@ func _plan_peinture2() -> void:
 ## Suspension et silencieux d'origine déposés : le châssis nu.
 func _plan_dessous() -> void:
 	await _poser("prepa", "tune1", [{"k": "part", "id": "exh2"}], 1, 0, true, 3.0, Vector3(0.2, 0, -1))
+
+
+## Vue rapprochée à la manette : curseur sur la deuxième pièce, aide des boutons en bas.
+func _plan_manette() -> void:
+	Reglages.manette_active = true
+	await _poser("prepa", "tune1", [{"k": "part", "id": "trbh"}], 1, 1, true, 2.7, Vector3(0.3, 0, 1))
+	var vue := Interface.panneau_actif() as VueAtelier
+	await _attendre(12)
+	vue.piece_suivante(1)
+	await _attendre(12)
+	Reglages.manette_active = false

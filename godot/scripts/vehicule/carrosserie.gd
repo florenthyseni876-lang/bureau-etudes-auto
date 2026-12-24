@@ -54,6 +54,7 @@ var _baie: MeshInstance3D           ## compartiment moteur (un seul maillage, sa
 var _dessous: MeshInstance3D        ## châssis (un seul maillage, sauf voiture en réparation)
 var _pieces_chassis := {}           ## pièces du châssis séparées : {"amort:0": {pivot, usee, neuve}} (separer_chassis)
 var _retires_chassis: Array[Dictionary] = []   ## morceaux du châssis fixe déposés (retirer_du_chassis)
+var _sans_sortie: MeshInstance3D    ## chromes et garnitures sans les sorties d'échappement (montrer_sortie)
 var _sous_capot: Array = []         ## petites pièces dessinées seulement capot ouvert
 var _baie_detaillee: BaieDetaillee
 var bouchon_vidange: Node3D
@@ -305,13 +306,14 @@ func separer_chassis(ids: Array) -> Dictionary:
 	return _pieces_chassis
 
 
-## Enlève du châssis fixe les triangles d'une couleur (0xrrggbb) compris dans une boîte (repère de la carrosserie) : le
-## silencieux, un amortisseur arrière… Ils reviennent avec `reunir_chassis`.
-func retirer_du_chassis(couleurs: Array, boite: AABB) -> void:
+## Enlève du châssis fixe une pièce : le silencieux, un amortisseur arrière… Elle revient avec `reunir_chassis`. Si le châssis
+## étiquette ses pièces (`modele.chassis.etiquettes` : nom → [premier indice, dernier indice exclu] dans `base.i`), son nom suffit ;
+## sinon, ce sont les triangles de ces couleurs (0xrrggbb) compris dans la boîte (repère de la carrosserie).
+func retirer_du_chassis(nom: String, couleurs: Array, boite: AABB) -> void:
 	if _dessous == null or not (modele.get("chassis", {}) as Dictionary).has("base"):
 		return
 	var teintes := couleurs.map(func(k: int) -> Color: return ChassisVoiture.coul(k))
-	_retires_chassis.append({"teintes": teintes, "boite": AABB(boite.position - _dessous.position - _decalage, boite.size)})
+	_retires_chassis.append({"nom": nom, "teintes": teintes, "boite": AABB(boite.position - _dessous.position - _decalage, boite.size)})
 	_refaire_dessous()
 
 
@@ -319,14 +321,51 @@ func retirer_du_chassis(couleurs: Array, boite: AABB) -> void:
 func _refaire_dessous() -> void:
 	var ch: Dictionary = modele.chassis
 	var reste: GeoVoiture = (ch.base as GeoVoiture).copie()
+	var etiquettes: Dictionary = ch.get("etiquettes", {})
 	for r in _retires_chassis:
-		reste.retirer(r.teintes, r.boite)
+		if not etiquettes.has(r.nom):
+			reste.retirer(r.teintes, r.boite)
+	var bornes := _retires_chassis.filter(func(r: Dictionary) -> bool: return etiquettes.has(r.nom)).map(func(r: Dictionary) -> Array: return etiquettes[r.nom])
+	if not bornes.is_empty():
+		bornes.sort_custom(func(x: Array, y: Array) -> bool: return int(x[0]) > int(y[0]))       # de la fin au début : les bornes restent justes
+		for b: Array in bornes:
+			reste.i = reste.i.slice(0, int(b[0])) + reste.i.slice(int(b[1]))
 	for pc: Dictionary in ch.pieces:
 		if not _pieces_chassis.has("%s:%d" % [pc.id, int(pc.i)]):
 			reste.ajouter((pc.geo_neuve as GeoVoiture).copie().tf(Vector3(pc.piv)))
 	var m := MaillageDiffere.new()
 	m.ajouter(reste, func() -> Material: return MateriauxVoiture.couleurs_sommets(), "dessous")
 	_dessous.mesh = m.construire()
+
+
+## Sorties d'échappement : celles d'origine (dans la caisse) ou les embouts du tuning. Cachées quand la ligne ou l'embout est déposé.
+func montrer_sortie(oui: bool) -> void:
+	var embouts := suspendu.find_child("Embouts", true, false) as Node3D
+	if embouts:
+		embouts.visible = oui
+	var sorties: Array = (modele.S as FormeCaisse).reperes.get("sorties", [])
+	if sorties.is_empty() or oui == (_sans_sortie == null):
+		return
+	var s: Dictionary = modele.surfaces
+	if oui:
+		_sans_sortie.queue_free()
+		_sans_sortie = null
+		for nom: String in ["chrome", "garniture"]:
+			caisse.set_surface_override_material(s[nom], null)
+		return
+	# la caisse est un seul maillage par modèle : on masque ses deux matières concernées et on les redessine sans les sorties
+	var m := MaillageDiffere.new()
+	var o: Dictionary = modele.pieces_caisse
+	var hors := func(l: Array) -> GeoVoiture: return GeoVoiture.fusionner(l.filter(func(g: GeoVoiture) -> bool: return not sorties.has(g)))
+	m.ajouter(hors.call(o.chrome), MateriauxVoiture.chrome, "chrome")
+	m.ajouter(hors.call(o.dark + o.trim + o.wiper + o.blade_d), MateriauxVoiture.garniture, "garniture")
+	_sans_sortie = _instance(caisse.get_parent(), m.construire(), "SansSortie", DISTANCE_LOD)
+	var invisible := StandardMaterial3D.new()
+	invisible.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	invisible.albedo_color = Color(0, 0, 0, 0)
+	invisible.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	for nom: String in ["chrome", "garniture"]:
+		caisse.set_surface_override_material(s[nom], invisible)
 
 
 func reunir_chassis() -> void:

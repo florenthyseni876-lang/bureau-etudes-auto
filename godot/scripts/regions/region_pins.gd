@@ -73,6 +73,8 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	rng.seed = 7002
 	var m := RouteMaillage.new()
 	var dec := DecorRegion.new(racine, 7002)
+	dec.feuillus = [Arbres.Essence.PIN, Arbres.Essence.PIN, Arbres.Essence.PIN, Arbres.Essence.TILLEUL, Arbres.Essence.BOULEAU]
+	dec.conifere = Arbres.Essence.PIN
 	for e in _rues:
 		m.surface(e)
 		dec.lampadaires_troncon(e, 16.0)

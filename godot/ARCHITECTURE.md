@@ -274,7 +274,8 @@ Ancres de la baie utilisées : `coils` (tableau, un par cylindre), `gearbox`, `b
 Les outils se prennent à la servante, posée à côté de la voiture en cours. Un geste branché par `Outillage.garder(jeu, point, modele)` refuse
 en nommant l'outil (`OutilsGeste.demande` → [outil, douille, précision, nom]) tant qu'il n'est pas sur le joueur ; une pression à la servante
 prend tout. `MainsOutil` : gants et outil devant la caméra, sans deuxième passe de rendu. `EtapeSuivante` : anneau vert sur le prochain
-geste, donné par `GestesTravail.suivant()`. Réglages (`Reglages`, section « Atelier » du menu) : `outils_soi_meme`, `gestes_detailles`,
+geste, donné par `GestesTravail.suivant()`. L'avancement du travail (comptoir, pièces, pont, réparation, refermer, cour, rendre) vient de `PremierClient.phase`,
+commun à l'objectif et à l'aide : ils disent la même chose. Test : domaine `aide` (suivre l'aide à l'aveugle donne 5 étoiles). Réglages (`Reglages`, section « Atelier » du menu) : `outils_soi_meme`, `gestes_detailles`,
 `etape_suivante`. Un nouveau test qui fait des gestes sans passer à la servante remplit d'abord `Outillage.de(jeu).pris`.
 
 ### Gestes de tuning (`GestesTuning`, `scripts/atelier/gestes/gestes_tuning.gd`, module `gestes_tuning`)
@@ -284,7 +285,10 @@ points `prepa:<commande>:<zone>:<geste>` sur la voiture, par rangs ; le dernier 
 pneus, freins, suspension (sur chandelles), échappement (dessous), turbo, admission (capot ouvert), cartographie (valise, sangles),
 peinture (ponçage, apprêt, deux couches, cuisson, polissage), film, et fixations pour le reste. Même vue rapprochée que l'atelier.
 Le bouton « Faire : … » du panneau reste ; `atelier.gestes_detailles = false` retire les points. L'aspect de la voiture se déduit de
-l'étape : gestes et boutons se mélangent. Une étape entamée reprend à son début après un chargement.
+l'étape : gestes et boutons se mélangent. Les gestes faits d'une étape entamée restent dans la commande (`faits` : étape,
+numéros des points) : elle reprend où elle en était après un chargement. Les pièces d'origine déposées quittent le châssis
+(`Carrosserie.retirer_du_chassis`, annulé par `reunir_chassis`). Peinture et film : `PanneauxPeinture`, panneau par panneau
+(`par_panneau` de `peinture.gdshader`).
 
 ### Personnages (`Personnage`, `scripts/personnages/`)
 
@@ -441,6 +445,13 @@ tableaux entiers : ne pas y remettre de boucle par sommet. Les deux tiers du tem
 
 `outils/longue_seance.sh` (7 min) : 30 jours de carrière et 40 trimestres de constructeur dans une seule ouverture du jeu ; relève chaque jour
 objets, nœuds, mémoire, temps par image, compare la partie avant et après rechargement. À lancer avant une version publiée.
+
+### Le premier quart d'heure
+
+`outils/premier_quart.sh clavier|manette` joue une partie neuve de bout en bout (menu, embauche, premier client, vidange en suivant l'aide,
+paie, première voiture) avec de vrais appuis, et garde une image par étape dans `captures/quart/` (non suivies). À relancer et à regarder
+après tout changement de texte ou d'aide ; le journal signale les textes coupés, les boutons absents ou inatteignables, les attentes.
+Bouton à choisir d'office dans une carte : quatrième valeur `true` ; il ne doit jamais engager d'argent. « (s) » s'accorde seul (`Interface.accorder`).
 
 ### Quitter le jeu
 

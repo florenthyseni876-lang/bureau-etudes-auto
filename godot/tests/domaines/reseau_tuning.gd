@@ -5,7 +5,7 @@ extends SuiteReseau
 func tests() -> Array:
 	return [
 		["L'invité accepte, fait tous les gestes d'une suspension, rend : payé une fois, son expérience, ses clients retrouvés", _test_travail],
-		["Chacun un geste, l'hôte recommence l'étape, bouton « Faire », pièce absente, garage de l'hôte, demandes truquées", _test_melange],
+		["Chacun un geste, l'hôte recharge (l'étape reprend) ou recommence l'étape, bouton « Faire », pièce absente, garage de l'hôte, demandes truquées", _test_melange],
 	]
 
 
@@ -146,12 +146,17 @@ func _test_melange() -> Array:
 	await b.dire("brut", [JSON.stringify({"m": "action", "n": 5003, "f": "t_rendre", "o": o.id, "a": ""}), 1])
 	await _images(60)
 	r.truque = GestesTuning.de(jeu).faits(o.id) == [0, 1] and int(o.step) == 0 and c.commandes.has(o)
-	# rechargement chez l'hôte : l'étape reprend au début, des deux côtés
+	# rechargement chez l'hôte : l'étape reprend où elle en était, des deux côtés
 	c.lire(JSON.parse_string(JSON.stringify(c.ecrire())))
 	o = c.par_id(o.id)
 	await _images(30)
+	v = await _vu_tuning(b, func(x: Dictionary) -> bool: return x.l.has(o.id) and x.l[o.id].faits == [0.0, 1.0] and not x.l[o.id].points.is_empty())
+	r.reprise = not v.is_empty() and GestesTuning.de(jeu).faits(o.id) == [0, 1]
+	# étape recommencée à zéro chez l'hôte : l'invité revient au début aussi
+	o.erase("faits")
+	GestesTuning.de(jeu)._fermer(o.id)
 	v = await _vu_tuning(b, func(x: Dictionary) -> bool: return x.l.has(o.id) and x.l[o.id].faits == [] and not x.l[o.id].points.is_empty())
-	r.reprise = not v.is_empty()
+	r.au_debut = not v.is_empty()
 	b.dire("point", ["", ""])
 	# le bouton fait l'étape ; la pièce suivante manque : dit, commandée, rien de perdu
 	await b.dire("brut", [JSON.stringify({"m": "action", "n": 6000, "f": "t_etape", "o": o.id, "a": "0"}), 1])

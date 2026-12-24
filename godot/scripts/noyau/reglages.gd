@@ -18,6 +18,11 @@ const QUALITES := ["Basse", "Moyenne", "Haute", "Ultra"]
 const TAILLES_INTERFACE := ["Normale", "Grande (+10 %)", "Très grande (+20 %)"]
 const ECHELLES := [1.0, 1.1, 1.2]
 const RETROVISEURS := ["Selon la qualité", "Désactivé", "4 vues par seconde", "8 vues par seconde"]
+## Ce que chaque niveau change à l'écran, dit simplement.
+const EFFETS_QUALITE := ["Pas d'ombres, image 3D un peu moins nette. Pour les ordinateurs portables simples.",
+	"Ombres au sol et contours adoucis. Pour le Steam Deck et les cartes d'entrée de gamme.",
+	"Ombres plus loin dans la rue, creux assombris (sous les voitures, dans les angles), contours nets.",
+	"Ombres douces jusqu'au bout de la rue, lumière qui rebondit d'un mur à l'autre, reflets, légère brume. Pour les cartes puissantes."]
 const RETRO_QUALITE := [0, 4, 8, 8]
 const ETAPES_SUIVANTES := ["Pour les premiers travaux", "Toujours", "Jamais"]   ## js/46 : aide « auto », « on », « off »
 const DISPOSITIONS := ["Automatique (clavier détecté)", "AZERTY", "QWERTY"]
@@ -151,6 +156,9 @@ func charger() -> void:
 ## Aucun réglage enregistré : valeurs adaptées à la machine. Steam annonce le Steam Deck par la variable SteamDeck=1 : petit
 ## écran de 1280 × 800, manette intégrée, processeur graphique modeste.
 func _premier_lancement(steam_deck: bool) -> void:
+	qualite = CarteGraphique.conseillee()
+	if OS.has_feature("template"):       # le jeu installé : tout l'écran ; depuis l'éditeur, une fenêtre
+		plein_ecran = true
 	if steam_deck:
 		plein_ecran = true
 		qualite = 1

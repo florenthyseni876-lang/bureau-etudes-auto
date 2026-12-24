@@ -39,6 +39,17 @@ func plans() -> Dictionary:
 		"regions_campagne_haut": [15.0 * 60, func() -> void: await _vue(Vector3(420, 90, 760), Vector3(180, 0, 480))],
 		"regions_campagne_a4": [18.5 * 60, func() -> void: await _vue(Vector3(846, 3.0, -240), Vector3(853, 4.0, -400))],
 		"regions_phares_nuit": [22.5 * 60, _plan_phares],
+		"arbres_essences": [11.0 * 60, _plan_essences],
+		"abords_virage": [11.0 * 60, func() -> void: await _virage(false)],
+		"abords_danger": [11.0 * 60, func() -> void: await _virage(true)],
+		"abords_rn5": [11.0 * 60, func() -> void: await _route("RN5", 300.0, 1.0)],
+		"abords_rn2": [11.0 * 60, func() -> void: await _route("RN2", 330.0, 1.0)],
+		"abords_a4": [11.0 * 60, func() -> void: await _route("A4", 760.0, 1.0)],
+		"abords_corniche": [11.0 * 60, func() -> void: await _route("MI_Co1", 330.0, -1.0)],
+		"abords_rn5_nuit": [21.0 * 60, func() -> void: await _route("RN5", 300.0, 1.0)],
+		"abords_rn2_nuit": [21.0 * 60, func() -> void: await _route("RN2", 330.0, 1.0)],
+		"abords_a4_nuit": [21.0 * 60, func() -> void: await _route("A4", 760.0, 1.0)],
+		"abords_corniche_nuit": [21.0 * 60, func() -> void: await _route("MI_Co1", 330.0, -1.0)],
 		"commerces_port": [11.0 * 60, func() -> void: await _vue(Vector3(1690, 2.1, 432.5), Vector3(1640, 2.6, 418))],
 		"commerces_port_nuit": [21.0 * 60, func() -> void: await _vue(Vector3(1690, 2.1, 432.5), Vector3(1640, 2.6, 418))],
 		"commerces_pins": [11.0 * 60, func() -> void: await _vue(Vector3(4, 2.1, 1400), Vector3(-14, 2.6, 1350))],
@@ -106,3 +117,41 @@ func _plan_phares() -> void:
 	jeu.voiture.placer(Vector3(-430.0, 0, 2.0), -PI * 0.5)
 	jeu.camera.changer_mode("poursuite")
 	await _attendre(40)
+
+
+## Un arbre de chaque essence, côte à côte, au nord de la promenade de Port-Mistral.
+func _plan_essences() -> void:
+	await _vue(Vector3(1008, 2.4, -1702), Vector3(988, 3.7, -1702))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	for e: int in Arbres.TEINTES:
+		Outils3D.multimesh(jeu, Arbres.maillage(e), [Transform3D(Basis(), Vector3(990, 0, -1702.0 - (e - 4) * 3.6))], Arbres.materiau(), [Arbres.teinte(e, rng)])
+
+
+## Vue de conduite sur la file de droite d'un tronçon, à l'abscisse s.
+func _route(id: String, s: float, sens: float) -> void:
+	var e := Regions.instance.reseau.troncon_id(id)
+	var ch: Chemin = e.chemin
+	var o: float = (5.5 if e.classe == "autoroute" else 1.6) * sens
+	var p := ch.pos(s, o)
+	var q := ch.pos(s + 45.0 * sens, o)
+	await _vue(Vector3(p.x, 2.0, p.y), Vector3(q.x, 1.4, q.y))
+
+
+## Premier virage serré des nationales et des départementales : ses chevrons, ou le panneau qui l'annonce.
+func _virage(annonce: bool) -> void:
+	for e in Regions.instance.reseau.troncons:
+		if not e.classe in ["nationale", "dep"]:
+			continue
+		var ch: Chemin = e.chemin
+		var l := float(e.longueur)
+		var s := 140.0
+		while s < l - 120.0:
+			if annonce and absf(AbordsRoute._courbure(ch, s, l)) <= 0.16 and absf(AbordsRoute._courbure(ch, s + 62.0, l)) > 0.3 \
+					and absf(AbordsRoute._courbure(ch, s + 48.0, l)) <= 0.3 and AbordsRoute._libre(e, s, 5.7, Regions.instance, 0.4):
+				await _route(e.id, s - 9.0, 1.0)
+				return
+			if not annonce and absf(AbordsRoute._courbure(ch, s, l)) > 0.42 and AbordsRoute._libre(e, s, 6.0, Regions.instance) and AbordsRoute._libre(e, s, -6.0, Regions.instance):
+				await _route(e.id, s - 24.0, 1.0)
+				return
+			s += 7.0

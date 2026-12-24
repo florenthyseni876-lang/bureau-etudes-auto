@@ -67,6 +67,7 @@ Plus rien.
 | Fonction du web | Choix dans Godot |
 |---|---|
 | Outils et douilles dans un inventaire de 12 cases, touches 1 à 0, R, V, X ; à prendre à la servante (`41`, `46`, `21-meca-guide`) | Outils à prendre à la servante, d'une seule pression pour tout le travail ; le geste choisit ensuite l'outil et la douille, montrés dans les mains. Un réglage les garde toujours sur soi |
+| Clients en file dès la première voiture (`41`) ; facture à arrondir dès la première (`49`) | Tant que la toute première voiture n'est pas rendue, personne n'attend à l'accueil et la facture reste simple |
 | Clients posés directement sur les ponts, une seule porte (`41`, `45c`) | Les clients arrivent par la rue, on conduit leur voiture sur le pont, chaque pont a sa porte |
 | Commandes tactiles, téléphone (`40`, `11`, `54-meca-gestion-telephone`, `52-meca-virage-tactile`) | Jeu Steam : clavier, souris et manette ; interface adaptée au Steam Deck |
 | Jeu à deux par PeerJS avec un code de 6 lettres (`56`) | Adresse et code, ou invitation Steam (préparée, jamais essayée avec le vrai Steam) |
@@ -120,7 +121,7 @@ Plus rien.
 | Protection sous moteur | `46u` | fait | `gestes_pieces.gd` | gestes : protection |
 | Plusieurs voitures avec gestes en même temps | `46` | fait | `atelier.gd` | gestes : deux voitures à la fois |
 | Portière passager, entonnoir, inspection au geste, noms des pièces | `46`, `44h` | fait | `gestes/noms_pieces.gd`, `portiere_passager.gd`, `gestes_vidange.gd` | outillage, atelier |
-| Vue rapprochée, menu d'actions, séries « tous » | `46z`, `46m` | fait | `gestes/vue_atelier.gd` | gestes : vue, souris, manette |
+| Vue rapprochée, menu d'actions, séries « tous » | `46z`, `46m` | fait | `gestes/vue_atelier.gd` | gestes : vue, souris, manette ; manette : vues rapprochées (atelier, tuning) |
 | Mains et outils visibles | `47` | fait | `gestes/mains_outil.gd` | outillage : mains |
 | Baladeuse | `47` | fait | `gestes_pieces.gd` | code lu |
 | Guide du mécanicien (H) | `50` | partiel (B5) | `atelier/guide_atelier.gd` | atelier : touches H et J |
@@ -181,6 +182,7 @@ Plus rien.
 | Conducteur qui fait signe | `63` | fait | `ma_voiture/depannage.gd` | depannage |
 | Tuning : pièces, prix, conduite, aperçu, banc | `58` | fait | `scripts/tuning/` | tuning : identique au web |
 | Clients de tuning, emplois, pannes, révision | `58` | fait | `tuning/clients_tuning.gd` | tuning_clients : valeurs du web |
+| Commandes de tuning faites à la main, reprise après chargement, peinture par panneau | (nouveau) | fait | `gestes/gestes_tuning.gd`, `gestes/panneaux_peinture.gd` | gestes_tuning, reseau_tuning |
 | Commander, repérer, points à viser | `58` | fait | `tuning/menu_tuning.gd`, `clients_tuning.gd` | tuning_clients |
 | Conformité et contrôle technique | `58`, `62` | fait | `tuning/tuning.gd` | tuning, police |
 | Patrouilles, contrôles, poursuites, radars, amendes, permis | `62`, `62i`, `62n`, `62v` | fait | `scripts/police/` | police |

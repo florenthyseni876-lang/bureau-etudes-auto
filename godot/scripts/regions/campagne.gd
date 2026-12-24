@@ -301,7 +301,7 @@ static func abords(e: Dictionary, s0: float, s1: float, m: RouteMaillage, dec: D
 			for sd: float in [1.0, -1.0]:
 				var q := ch.pos(s, sd * (demi + 4.2))
 				if _abord_libre(q, regions, e, 1.5, 0.0):
-					dec.arbre(q.x, q.y, 1.55 + fmod(s * 7.0 + sd * 3.0, 5.0) * 0.05)
+					dec.arbre(q.x, q.y, 1.4 + fmod(s * 7.0 + sd * 3.0, 5.0) * 0.05, false, true, Arbres.Essence.PLATANE)
 			s += 13.0
 			if not await regions.tranche():
 				return
@@ -526,7 +526,7 @@ static func _hameau(u: Dictionary, h: Dictionary, regions: Regions) -> void:
 	dec.collision(Vector3(pq.x, 0.8, pq.y), Vector3(4.2, 1.6, 4.2))
 	for a: Vector2 in [Vector2(-7, -6), Vector2(7, -6), Vector2(-7, 6), Vector2(7, 6)]:
 		var p := pq + t * a.x + g * a.y
-		dec.arbre(p.x, p.y, 1.1)
+		dec.arbre(p.x, p.y, 1.1, false, true, Arbres.Essence.TILLEUL)
 	var cq := ch.pos(h.place, -(demi + 15.0))
 	var mur := Color("e6dcc4")
 	m.poutre(cq - t * 4.0, cq + t * 4.0, 0.0, 6.0, 13.0, mur)
