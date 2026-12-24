@@ -161,6 +161,10 @@ func suivant() -> Array[String]:
 	return ["@lever", "filtre", "bouchon", "bac_poser"]
 
 
+func conseil() -> bool:
+	return demande("huile") and e.rempli and not e.remplissage_ouvert and (not e.jauge or e.trop)
+
+
 func blocage() -> Array:
 	var l := []
 	if e.bouchon != "serre":
