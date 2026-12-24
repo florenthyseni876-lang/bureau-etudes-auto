@@ -499,6 +499,11 @@ func _plan_usine(id: String, oeil: Vector3, cible: Vector3) -> void:
 	us._t = 9.0
 	us.regime = 5200.0
 	us.essai_banc = 4.0
+	var equipe := us._racine.get_node("Equipe") as EquipeUsine      # tout le monde à son poste
+	while not equipe.complet():
+		await _attendre(1)
+	await _attendre(12)
+	us.regime = 5200.0
 	jeu.pieton.placer(us._racine.to_global(oeil), 0.0)
 	jeu.pieton.regarder(us._racine.to_global(cible))
 	await _attendre(3)

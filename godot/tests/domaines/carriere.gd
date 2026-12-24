@@ -1641,6 +1641,19 @@ func _test_usines() -> Array:
 			err.append("%s : on n'entre pas" % id)
 			continue
 		ms.append(int(us.duree_ms))
+		# l'équipe est à son poste, sans gêner : personne sur la chaîne ni dans l'entrée
+		var equipe := us._racine.get_node_or_null("Equipe") as EquipeUsine
+		for i in 200:      # une personne posée toutes les trois images
+			if equipe == null or equipe.complet():
+				break
+			await _images(1)
+		if equipe == null or not equipe.complet() or equipe.gens.size() < (12 if id == "usine2" else 8):
+			err.append("%s : équipe incomplète" % id)
+		else:
+			for x: Dictionary in equipe.gens:
+				var o: Vector3 = x.ici
+				if x.porteur == null and (absf(o.z - float(us._chaine.z)) < 1.5 and absf(o.x) < float(us._chaine.long) * 0.5 or absf(o.x) < 1.6 and o.z > float(Usines.SALLES[id].d) * 0.5 - 6.0):
+					err.append("%s : quelqu'un sur la chaîne ou dans l'entrée en %s" % [id, o])
 		# la chaîne avance et les voitures passent de la plateforme à la voiture peinte
 		var x0: float = (us._unites[1].r as Node3D).position.x
 		await _images(60)
