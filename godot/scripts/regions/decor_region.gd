@@ -554,17 +554,37 @@ func rangee(e: Dictionary, s0: float, s1: float, sd: float, region: String, lieu
 ## Bâtiment simple d'un lieu (js/45ra : shell) : volume, fenêtres, porte, toit, enseigne lumineuse au-dessus de la porte.
 func facade_lieu(q: Dictionary, o: Dictionary = {}) -> void:
 	var n: Vector2 = q.n
-	var devant := "S" if n.y > 0.5 else ("N" if n.y < -0.5 else ("W" if n.x < -0.5 else "E"))
+	var devant := "N" if n.y > 0.5 else ("S" if n.y < -0.5 else ("E" if n.x < -0.5 else "W"))      # n va vers l'intérieur (Ville._devant)
 	var d := {"x": q.x, "z": q.z, "w": q.w, "d": q.d, "H": float(o.get("H", q.H)), "devant": devant, "style": o.get("style", Batiments.ENDUIT),
 		"teinte": Monde.couleur(q.mur), "boutique": bool(o.get("boutique", false)), "toit": o.get("toit", "plat"),
 		"teinte_toit": Monde.couleur(q.toit if int(q.toit) >= 0 else 0x5a5a60), "couleur_porte": Monde.couleur(q.enseigne)}
+	var largeur := minf(float(q.w) - 1.5, 9.0)
+	var haut_enseigne := float(d.H) - 1.0
+	if HallVitre.a_un_hall(q):
+		d.merge({"hall": HallVitre.largeur(q), "boutique": false, "porte": false}, true)
+		_hall(q)
+		# l'enseigne tient au-dessus du vitrage
+		largeur = minf(largeur, 4.0 * (float(d.H) + 0.3 - HallVitre.HAUT - 0.1))
+		haut_enseigne = HallVitre.HAUT + 0.1 + largeur / 8.0
 	batiments.batiment(d)
 	collision(Vector3(q.x, float(d.H) * 0.5, q.z), Vector3(q.w, d.H, q.d))
-	var largeur := minf(float(q.w) - 1.5, 9.0)
 	var e := Enseigne.creer(racine, String(q.nom).to_upper(), "", Monde.couleur(q.enseigne), Monde.couleur(q.texte), largeur, largeur / 4.0, true, 200.0)
 	var en: Vector2 = q.entree
-	e.position = Vector3(en.x - n.x * 0.35, float(d.H) - 1.0, en.y - n.y * 0.35)
+	e.position = Vector3(en.x - n.x * 0.35, haut_enseigne, en.y - n.y * 0.35)
 	e.rotation.y = atan2(-n.x, -n.y)
+
+
+## Hall vitré d'un magasin, comme en ville (HallVitre) ; son guichet rejoint ceux de la ville (PersonnelLieux).
+func _hall(q: Dictionary) -> void:
+	var h := Node3D.new()
+	h.name = "Hall_" + String(q.id)
+	h.position = Vector3(q.entree.x, 0, q.entree.y)
+	h.rotation.y = atan2(-q.n.x, -q.n.y)
+	racine.add_child(h)
+	# parvis dallé devant la vitrine
+	HallVitre.bloc(h, Vector3(HallVitre.largeur(q) + 1.4, 0.05, 3.4), Vector3(0, 0.03, 1.7), Color(0.62, 0.6, 0.56), 0.0, 0.9)
+	(Regions.instance.get_parent() as Jeu).ville.guichets[q.id] = HallVitre.guichet_monde(h, HallVitre.construire(h, q))
+	Outils3D.fusionner(h)
 
 
 ## Station-service (js/45ra : station) : boutique, auvent sur quatre poteaux, deux îlots de pompes.

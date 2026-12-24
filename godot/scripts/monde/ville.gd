@@ -30,6 +30,7 @@ const LARGEUR_BATEAU := 4.6     ## entrée de garage : trottoir abaissé sur 4,6
 var materiau_sol: ShaderMaterial
 var batiments: Batiments
 var mobilier: Mobilier
+var guichets := {}               ## id de lieu → {ici, vers} : personne au guichet du hall vitré (PersonnelLieux)
 var garages := {}                           ## id de zone → Garage
 var concessions := {}                       ## id de zone → Concession (js/45k)
 var trottoirs: Array[Rect2] = []            ## rectangles en relief (trottoirs, parvis) : servent à hauteur_sol()
@@ -384,6 +385,11 @@ func _construire_zones() -> void:
 		var o := {"x": q.x, "z": q.z, "w": q.w, "d": q.d, "H": q.H, "devant": devant}
 		for k: String in h:
 			o[k] = Monde.couleur(h[k]) if (h[k] is int and k != "style") else h[k]
+		if HallVitre.a_un_hall(q):
+			o.hall = HallVitre.largeur(q)
+			o.boutique = false
+			o.porte = false
+			_hall(q)
 		batiments.batiment(o)
 		_parvis(q, devant)
 		Outils3D.mur(murs, Vector3(q.w, q.H, q.d), Vector3(q.x, q.H * 0.5, q.z))
@@ -392,6 +398,16 @@ func _construire_zones() -> void:
 		var en := Enseigne.creer(enseignes, String(q.nom).to_upper(), "", Monde.couleur(q.enseigne), Monde.couleur(q.texte), largeur, largeur * 0.18)
 		_poser_sur_facade(en, q, float(q.H) - 1.25, 0.12)
 	Outils3D.fusionner(enseignes)
+
+
+## Hall vitré d'un lieu, derrière l'ouverture de sa façade.
+func _hall(q: Dictionary) -> void:
+	var h := Node3D.new()
+	h.name = "Hall_" + String(q.id)
+	add_child(h)
+	_poser_sur_facade(h, q, 0.0, 0.0)
+	guichets[q.id] = HallVitre.guichet_monde(h, HallVitre.construire(h, q))
+	Outils3D.fusionner(h)
 
 
 ## Côté de la façade avant (js/45b : zoneFront) : la porte donne sur l'extérieur, à l'opposé de n.

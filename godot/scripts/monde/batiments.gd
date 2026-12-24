@@ -88,6 +88,27 @@ func boite(centre: Vector3, taille: Vector3, teinte: Color, hauteur_bat: float, 
 			st.add_vertex(p[i])
 
 
+## Volume dont la façade avant est ouverte au rez-de-chaussée sur `hall` mètres de large, HallVitre.HAUT de haut et
+## HallVitre.PROFONDEUR de profond : corps arrière, deux jambages, étage au-dessus.
+func _boite_ouverte(o: Dictionary, teinte: Color, hh: float, style: int, pas: float, fenetres: int) -> void:
+	var n := _normale(o.devant)
+	var t := Vector3(absf(n.z), 0, absf(n.x))
+	var c := Vector3(o.x, 0, o.z)
+	var long: float = Vector3(o.w, 0, o.d).dot(t)
+	var prof: float = Vector3(o.w, 0, o.d).dot(n.abs())
+	var ouvert: float = o.hall
+	var ph := HallVitre.PROFONDEUR
+	var hb := HallVitre.HAUT
+	var pose := func(u: float, l: float, v: float, p: float, y0: float, y1: float) -> void:
+		boite(c + t * u + n * v + Vector3(0, (y0 + y1) * 0.5, 0), t * l + n.abs() * p + Vector3(0, y1 - y0, 0), teinte, hh, style, false, pas, fenetres)
+	pose.call(0.0, long, -ph * 0.5, prof - ph, 0.0, hh)
+	var jamb := (long - ouvert) * 0.5
+	for s: float in [-1.0, 1.0]:
+		pose.call(s * (ouvert + jamb) * 0.5, jamb, (prof - ph) * 0.5, ph, 0.0, hb)
+	# l'étage d'un seul tenant : ses fenêtres tombent en face de leurs appuis (_reliefs)
+	pose.call(0.0, long, (prof - ph) * 0.5, ph, hb, hh)
+
+
 ## Détail en relief, couleur unie (corniche, socle, auvent, cadre de porte, bandeau) ; `lumineux` : éclairé la nuit.
 func uni(centre: Vector3, taille: Vector3, couleur: Color, lumineux: bool = false) -> void:
 	boite(centre, taille, couleur, 100.0, UNI, lumineux)
@@ -164,10 +185,14 @@ func batiment(options: Dictionary) -> void:
 	if not o.has("pas") and style != BETON and style != BUREAUX:
 		fenetres = int(o.get("fenetres", posmod(roundi(cx * 0.37) + roundi(cz * 0.53) * 3 + roundi(w * 10.0), 4)))
 	var pas := float(o.get("pas", 5.0 if style == BETON else float(FENETRES[fenetres][3])))
-	boite(Vector3(cx, hh * 0.5, cz), Vector3(w, hh, d), teinte, hh, style, boutique, pas, fenetres)
+	if o.has("hall"):
+		_boite_ouverte(o, teinte, hh, style, pas, fenetres)
+	else:
+		boite(Vector3(cx, hh * 0.5, cz), Vector3(w, hh, d), teinte, hh, style, boutique, pas, fenetres)
 	_reliefs(o, cx, cz, w, d, hh, style, boutique, pas, teinte, fenetres)
 	# socle et corniche en relief
-	uni(Vector3(cx, 0.3, cz), Vector3(w + 0.14, 0.6, d + 0.14), o.get("socle", Color(0.55, 0.54, 0.52)))
+	if not o.has("hall"):
+		uni(Vector3(cx, 0.3, cz), Vector3(w + 0.14, 0.6, d + 0.14), o.get("socle", Color(0.55, 0.54, 0.52)))
 	var corniche: Color = o.get("corniche", Color(0.86, 0.84, 0.8))
 	if o.get("toit", "plat") == "pans":
 		uni(Vector3(cx, hh - 0.11, cz), Vector3(w + 0.3, 0.22, d + 0.3), corniche)
@@ -229,6 +254,8 @@ func _reliefs(o: Dictionary, cx: float, cz: float, w: float, d: float, hh: float
 				break
 			for k in nb:
 				var u := -nb * pas * 0.5 + (k + 0.5) * pas
+				if o.has("hall") and bas < HallVitre.HAUT + 0.6 and absf(u) < float(o.hall) * 0.5 + lf:
+					continue   # façade vitrée du hall
 				if not boutique and etage == 0 and absf(u) < 0.9:
 					continue   # porte d'entrée
 				var c := f + t * u

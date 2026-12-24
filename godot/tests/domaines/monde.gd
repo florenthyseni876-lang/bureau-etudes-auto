@@ -46,6 +46,7 @@ func tests() -> Array:
 		["Arbres : une essence par rue, un maillage léger par essence, feuilles découpées", _test_arbres],
 		["Accueil des garages : poste garni, vue dégagée devant la personne à qui l'on parle", _test_accueil],
 		["Personnel : à l'accueil et au fond des grands garages aux heures d'ouverture, personne chez le joueur patron", _test_personnel],
+		["Halls vitrés : pièces, école, banque, centre technique ouverts sur la rue, quelqu'un au guichet, la porte ouvre le panneau", _test_halls],
 		["Se baisser pour regarder sous la voiture (touche X, bouton X)", _test_se_baisser],
 	]
 
@@ -533,3 +534,62 @@ func _test_personnel() -> Array:
 	r.patron = not pl.gens.has("accueil|garage1")
 	pl.set_process(true)
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; Ventoux : %s%s" % [r, equipe, " ; " + "; ".join(notes) if notes else ""]]
+
+
+## On voit le hall depuis le trottoir (rien ne le bouche), la personne est derrière son guichet, et la porte sert toujours.
+func _test_halls() -> Array:
+	var erreurs: Array[String] = []
+	var pl := jeu.find_child("PersonnelLieux", true, false) as PersonnelLieux
+	pl.set_process(false)
+	if jeu.mode == "volant":
+		jeu.descendre()
+	Partie.minute = 11.0 * 60.0
+	for id: String in ["pieces", "ecole", "banque", "bureau"]:
+		var q := Monde.zone(id)
+		var h := jeu.ville.get_node_or_null("Hall_" + id) as Node3D
+		if h == null or not jeu.ville.guichets.has(id):
+			erreurs.append("%s : pas de hall" % id)
+			continue
+		var g: Dictionary = jeu.ville.guichets[id]
+		var dehors := Vector3(-q.n.x, 0, -q.n.y)
+		var entree := Vector3(q.entree.x, 0, q.entree.y)
+		if (g.ici - entree).dot(dehors) > -1.0 or (g.ici - entree).dot(dehors) < -HallVitre.PROFONDEUR or (g.vers - g.ici).dot(dehors) < 1.0:
+			erreurs.append("%s : guichet mal placé" % id)
+		# lumières : aucune source réelle de plus
+		if not h.find_children("*", "Light3D", true, false).is_empty():
+			erreurs.append("%s : source de lumière" % id)
+		jeu.pieton.placer(entree + dehors * 3.0, 0.0)
+		pl.suivre()
+		var x: Dictionary = pl.gens.get("guichet|" + id, {})
+		if x.is_empty() or (x.perso as Personnage).regard.distance_to(jeu.pieton.global_position) > 0.1:
+			erreurs.append("%s : personne ne nous regarde" % id)
+		# la façade est ouverte au milieu : aucune face du bâtiment entre le trottoir et le guichet
+		var cote := Vector3.UP.cross(dehors) * 1.6
+		if _touche_ville(entree + dehors * 0.4 + cote + Vector3(0, 1.5, 0), -dehors, HallVitre.PROFONDEUR - 0.5):
+			erreurs.append("%s : façade murée devant le hall" % id)
+		for i: Interactif in jeu.interactions.liste:
+			if i.nom == "monde:porte:" + id:
+				i.action.call()
+		await _images(2)
+		if Interface.panneau_actif() == null:
+			erreurs.append("%s : la porte n'ouvre rien" % id)
+		Interface.fermer_tout()
+		await _images(1)
+	# le soir, le guichet se vide
+	Partie.minute = 22.0 * 60.0
+	jeu.pieton.placer(Vector3(0, 0, 0), 0.0)
+	pl.suivre()
+	var vide := not pl.gens.keys().any(func(c: String) -> bool: return c.begins_with("guichet|"))
+	pl.set_process(true)
+	return [erreurs.is_empty() and vide, "4 halls ; vides le soir : %s ; erreurs : %s" % [vide, ", ".join(erreurs) if erreurs else "aucune"]]
+
+## Une façade de la ville se trouve-t-elle sur ce rayon, à moins de `long` m ?
+func _touche_ville(de: Vector3, sens: Vector3, long: float) -> bool:
+	for mi: MeshInstance3D in jeu.ville.find_children("*", "MeshInstance3D", true, false):
+		if mi.material_override != jeu.ville.batiments.materiau_facade and (mi.mesh == null or mi.mesh.get_surface_count() == 0 or mi.mesh.surface_get_material(0) != jeu.ville.batiments.materiau_facade):
+			continue
+		var t := mi.mesh.generate_triangle_mesh()
+		var r := t.intersect_ray(mi.global_transform.affine_inverse() * de, sens)
+		if not r.is_empty() and (mi.global_transform * (r.position as Vector3)).distance_to(de) < long:
+			return true
+	return false
