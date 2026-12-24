@@ -39,6 +39,7 @@ func plans() -> Dictionary:
 		"regions_campagne_haut": [15.0 * 60, func() -> void: await _vue(Vector3(420, 90, 760), Vector3(180, 0, 480))],
 		"regions_campagne_a4": [18.5 * 60, func() -> void: await _vue(Vector3(846, 3.0, -240), Vector3(853, 4.0, -400))],
 		"regions_phares_nuit": [22.5 * 60, _plan_phares],
+		"arbres_essences": [11.0 * 60, _plan_essences],
 		"commerces_port": [11.0 * 60, func() -> void: await _vue(Vector3(1690, 2.1, 432.5), Vector3(1640, 2.6, 418))],
 		"commerces_port_nuit": [21.0 * 60, func() -> void: await _vue(Vector3(1690, 2.1, 432.5), Vector3(1640, 2.6, 418))],
 		"commerces_pins": [11.0 * 60, func() -> void: await _vue(Vector3(4, 2.1, 1400), Vector3(-14, 2.6, 1350))],
@@ -106,3 +107,12 @@ func _plan_phares() -> void:
 	jeu.voiture.placer(Vector3(-430.0, 0, 2.0), -PI * 0.5)
 	jeu.camera.changer_mode("poursuite")
 	await _attendre(40)
+
+
+## Un arbre de chaque essence, côte à côte, au nord de la promenade de Port-Mistral.
+func _plan_essences() -> void:
+	await _vue(Vector3(1008, 2.4, -1702), Vector3(988, 3.7, -1702))
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 4
+	for e: int in Arbres.TEINTES:
+		Outils3D.multimesh(jeu, Arbres.maillage(e), [Transform3D(Basis(), Vector3(990, 0, -1702.0 - (e - 4) * 3.6))], Arbres.materiau(), [Arbres.teinte(e, rng)])

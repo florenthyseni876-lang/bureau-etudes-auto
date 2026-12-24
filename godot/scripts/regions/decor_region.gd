@@ -11,9 +11,10 @@ var fixe: Node3D                 ## petits objets fusionnés à la fin (Outils3D
 var places: Array[Dictionary] = []   ## bancs, terrasses et abribus de l'unité (Trottoir) : Circulation les remplit de gens
 var terrasses := Terrasses.new()
 var _rng := RandomNumberGenerator.new()
-var _troncs: Array = []
-var _masses: Array = []
-var _cones: Array = []
+var _arbres := {}                ## essence (Arbres.Essence) → [[Transform3D, teinte]…]
+var feuillus: Array = [Arbres.Essence.CHENE, Arbres.Essence.TILLEUL, Arbres.Essence.BOULEAU, Arbres.Essence.PEUPLIER]   ## essences du lieu
+var conifere: int = Arbres.Essence.SAPIN
+var _masses: Array = []          ## rochers et fleurs
 var _buttes: Array = []
 var _garees: Array = []
 var _seuils: Array = []
@@ -32,7 +33,6 @@ static var materiau_roues: StandardMaterial3D
 static var materiau_feuillage: StandardMaterial3D
 static var feuillages: Array[ArrayMesh] = []
 
-const VERTS: Array[Color] = [Color("3f7a2a"), Color("4a8a30"), Color("58963a"), Color("2f6a2c"), Color("68a040"), Color("7a9a32"), Color("3a7a40")]
 
 
 func _init(p_racine: Node3D, graine: int) -> void:
@@ -86,24 +86,10 @@ func terminer() -> void:
 		await par_carres(null, _masses, mat_feuillage(), portee_arbres, true)
 		if Regions.ferme():
 			return
-	if not _troncs.is_empty():
-		var tronc := CylinderMesh.new()
-		tronc.top_radius = 0.15
-		tronc.bottom_radius = 0.24
-		tronc.height = 2.6
-		tronc.radial_segments = 7
-		await par_carres(tronc, _troncs, Outils3D.materiau(Color(0.33, 0.24, 0.16), 0.95), portee_arbres * 0.8, true)
+	for essence: int in _arbres:
+		await par_carres(Arbres.maillage(essence), _arbres[essence], Arbres.materiau(), portee_arbres, essence != Arbres.Essence.BUISSON)
 		if Regions.ferme():
 			return
-		if not _cones.is_empty():
-			var cone := CylinderMesh.new()
-			cone.top_radius = 0.05
-			cone.bottom_radius = 1.0
-			cone.height = 2.3
-			cone.radial_segments = 8
-			await par_carres(cone, _cones, Outils3D.materiau(Color(0.17, 0.4, 0.2), 0.95), portee_arbres, true)
-			if Regions.ferme():
-				return
 	if not _garees.is_empty():
 		await _poser_garees()
 		if Regions.ferme():
@@ -266,7 +252,7 @@ func _poser_garees() -> void:
 			return
 
 
-## Matière des feuillages (et des rochers) : couleur par instance ; maillages irréguliers partagés.
+## Matière des rochers et des fleurs : couleur par instance ; maillages irréguliers partagés.
 func mat_feuillage() -> StandardMaterial3D:
 	if materiau_feuillage == null:
 		materiau_feuillage = StandardMaterial3D.new()
@@ -283,8 +269,8 @@ func tete(p: Vector3, echelle: Vector3) -> void:
 	_tetes.append(Transform3D(Basis().scaled(echelle), p))
 
 
-## Un MultiMesh par carré ; `objets` : Transform3D, ou [Transform3D, Color] pour les feuillages (maillage null : un des
-## trois feuillages, choisi par carré).
+## Un MultiMesh par carré ; `objets` : Transform3D, ou [Transform3D, Color] (maillage null : une des trois masses
+## irrégulières, choisie par carré).
 func par_carres(maillage: Mesh, objets: Array, mat: Material, portee: float, ombre: bool) -> void:
 	var carres := {}
 	for o: Variant in objets:
@@ -306,30 +292,24 @@ func par_carres(maillage: Mesh, objets: Array, mat: Material, portee: float, omb
 
 # ═══════════ Arbres (js/45rt : tree) ═══════════
 
-func arbre(x: float, z: float, s: float = 1.0, conifere: bool = false, avec_collision: bool = true) -> void:
-	var p := Vector3(x, 0.0, z)
-	_troncs.append(Transform3D(Basis().scaled(Vector3(s, s, s)), p + Vector3(0, 1.3 * s, 0)))
+## `essence` : Arbres.Essence, ou −1 : une de celles du lieu (`feuillus`, ou `conifere`), toujours la même au même endroit.
+func arbre(x: float, z: float, s: float = 1.0, resineux: bool = false, avec_collision: bool = true, essence: int = -1) -> void:
+	if essence < 0:
+		essence = conifere if resineux else int(feuillus[absi(hash(Vector2i(roundi(x), roundi(z)))) % feuillus.size()])
 	if avec_collision:
-		collision(p + Vector3(0, 1.3, 0), Vector3(0.5, 2.6, 0.5))
-	if conifere:
-		for i in 3:
-			var r := (2.0 - i * 0.55) * s
-			_cones.append(Transform3D(Basis().scaled(Vector3(r, s, r)), p + Vector3(0, (2.6 + i * 1.45) * s, 0)))
-		return
-	var vert := VERTS[_rng.randi() % VERTS.size()]
-	var nb := _rng.randi_range(5, 7)
-	for i in nb:
-		var a := TAU * i / nb + _rng.randf() * 0.8
-		var rd := (0.0 if i == 0 else _rng.randf_range(0.6, 1.3)) * s
-		var r := (_rng.randf_range(1.2, 1.6) if i == 0 else _rng.randf_range(0.75, 1.2)) * s
-		var h := (3.5 + (0.0 if i == 0 else _rng.randf_range(-0.6, 1.0))) * s
-		var b := Basis().rotated(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(r, r * 0.85, r))
-		_masses.append([Transform3D(b, p + Vector3(cos(a) * rd, h, sin(a) * rd)), vert.lerp(VERTS[_rng.randi() % VERTS.size()], 0.35) * _rng.randf_range(0.82, 1.08)])
+		collision(Vector3(x, 1.3, z), Vector3(0.5, 2.6, 0.5))
+	_planter(essence, Vector3(x, 0.0, z), Vector3(s, s * _rng.randf_range(0.92, 1.12), s))
 
 
-## Buisson de haie : touffe basse dans le lot des feuillages.
+func _planter(essence: int, p: Vector3, taille: Vector3) -> void:
+	if not _arbres.has(essence):
+		_arbres[essence] = []
+	_arbres[essence].append([Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(taille), p), Arbres.teinte(essence, _rng)])
+
+
+## Buisson de haie.
 func buisson(x: float, z: float, r: float, h: float) -> void:
-	_masses.append([Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(r, h, r)), Vector3(x, h * 0.55, z)), VERTS[_rng.randi() % VERTS.size()] * _rng.randf_range(0.75, 1.0)])
+	_planter(Arbres.Essence.BUISSON, Vector3(x, h * 0.45, z), Vector3(r, h, r))
 
 
 func fleur(p: Vector2, y: float, col: Color) -> void:
@@ -354,10 +334,7 @@ func butte(p: Vector2, r: float, h: float) -> void:
 
 ## Sapin posé à la hauteur y (flancs de montagne) ; solide seulement là où l'on peut rouler.
 func sapin(x: float, y: float, z: float, s: float, solide: bool) -> void:
-	_troncs.append(Transform3D(Basis().scaled(Vector3(s * 0.9, s, s * 0.9)), Vector3(x, y + 1.3 * s, z)))
-	for k in 3:
-		var r := (1.9 - k * 0.5) * s
-		_cones.append(Transform3D(Basis().scaled(Vector3(r, s, r)), Vector3(x, y + (2.5 + k * 1.5) * s, z)))
+	_planter(Arbres.Essence.SAPIN, Vector3(x, y, z), Vector3(s, s * 1.05, s))
 	if solide:
 		collision(Vector3(x, 1.5, z), Vector3(0.7, 3, 0.7))
 

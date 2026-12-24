@@ -248,6 +248,7 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	rng.seed = 7004
 	var m := RouteMaillage.new()
 	var dec := DecorRegion.new(racine, 7004)
+	dec.feuillus = [Arbres.Essence.BOULEAU, Arbres.Essence.CHENE]
 	dec.portee_fixe = 620.0
 	dec.portee_arbres = 560.0
 	for e in _routes:
@@ -288,6 +289,10 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	# bancs de la promenade, tournés vers la mer ; hameau du col : auberge, location de skis
 	for z: float in [-1650.0, -1630.0, -1606.0, -1584.0, -1538.0]:
 		dec.trottoir(0.0).banc(Vector2(1005.0, z), PI * 0.5)
+	for z: float in [-1662.0, -1640.0, -1618.0, -1595.0, -1572.0, -1530.0, -1508.0]:
+		dec.arbre(1001.5, z, 0.95, false, true, Arbres.Essence.PIN)
+	for z: float in [-1668.0, -1626.0, -1602.0, -1578.0]:
+		dec.arbre(990.0, z, 0.9, false, true, Arbres.Essence.CYPRES)
 	for e in _routes:
 		if String(e.nom).contains("Corniche"):
 			var ch: Chemin = e.chemin

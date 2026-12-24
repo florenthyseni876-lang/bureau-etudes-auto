@@ -53,6 +53,7 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	rng.seed = 7001
 	var m := RouteMaillage.new()
 	var dec := DecorRegion.new(racine, 7001)
+	dec.feuillus = [Arbres.Essence.PIN, Arbres.Essence.PLATANE]
 	dec.portee_fixe = 620.0
 	# sol industriel d'un seul tenant (enrobé usé), sous les rues
 	var sol := MeshInstance3D.new()
