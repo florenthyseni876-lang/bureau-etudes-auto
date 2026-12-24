@@ -15,6 +15,7 @@ const REPETE := 4                  ## même geste resté sans effet : la suite s
 const ATTENTE := 45.0              ## s : au-delà, on n'attend plus l'huile ni le pont
 
 var jeu: Jeu
+var rythme := PAS                  ## les tests vont plus vite
 var service := false               ## mode continu
 var ordre := {}                    ## voiture en cours
 var rendues := 0
@@ -105,7 +106,7 @@ func _process(delta: float) -> void:
 	_t -= delta
 	if _t > 0.0:
 		return
-	_t = PAS
+	_t = rythme
 	if ordre.is_empty():
 		_guetter()
 	else:
@@ -163,7 +164,7 @@ func _commencer(o: Dictionary, rendre_aussi: bool) -> String:
 	_dernier = ""
 	_meme = 0
 	_attend = 0.0
-	_t = PAS
+	_t = rythme
 	_installer()
 	_montrer_aide(true)
 	_dire("préparation")
@@ -232,7 +233,7 @@ func _geste() -> void:
 			return
 	s.pris.append_array(s.manquants())
 	if a.pont_de(v).en_mouvement() or a.familles_de(ordre).any(func(f: GestesTravail) -> bool: return f is GestesVidange and bool((f as GestesVidange).e.coule)):
-		_attend += PAS
+		_attend += maxf(rythme, get_process_delta_time())
 		if _attend < ATTENTE:
 			return
 	_attend = 0.0

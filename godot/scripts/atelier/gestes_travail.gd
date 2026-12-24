@@ -79,6 +79,11 @@ func suivant() -> Array[String]:
 	return []
 
 
+## Un geste que rien n'impose, mais qui compte dans la note, reste à faire (lire la jauge) : l'aide le montre quand même.
+func conseil() -> bool:
+	return false
+
+
 func blocage() -> Array:
 	return []
 

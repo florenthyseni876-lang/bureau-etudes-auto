@@ -18,6 +18,11 @@ func plans() -> Dictionary:
 		"atelier_ordinateur": [14.0 * 60, _plan_ordinateur],
 		"atelier_carnet": [15.0 * 60, _plan_carnet],
 		"atelier_guide": [15.0 * 60, _plan_guide],
+		"atelier_guide_niveau2": [15.0 * 60, _plan_guide_onglet.bind("Niveau 2")],
+		"atelier_guide_diagnostic": [15.0 * 60, _plan_guide_onglet.bind("Diagnostic")],
+		"atelier_guide_metier": [15.0 * 60, _plan_guide_onglet.bind("Métier")],
+		"atelier_guide_freins": [15.0 * 60, _plan_pas_a_pas.bind("frein_av")],
+		"atelier_guide_vidange": [15.0 * 60, _plan_pas_a_pas.bind("vidange")],
 		"atelier_catalogue": [14.0 * 60, _plan_catalogue],
 		"atelier_continu": [11.0 * 60, _plan_continu],
 	}
@@ -263,4 +268,17 @@ func _plan_continu() -> void:
 func _plan_catalogue() -> void:
 	Interface.fermer_tout()
 	PanneauxAtelier.ordinateur(jeu.atelier, "garage1", {"huile": 6, "filtre_huile": 5}).montrer_onglet("Pièces courantes")
+	await _attendre(4)
+
+
+func _plan_guide_onglet(nom: String) -> void:
+	Interface.fermer_tout()
+	GuideAtelier.ouvrir(jeu.atelier).montrer_onglet(nom)
+	await _attendre(4)
+
+
+func _plan_pas_a_pas(tpl: String) -> void:
+	Interface.fermer_tout()
+	var t := ReglesAtelier.modele_travaux(tpl)
+	GuideTravaux.ouvrir(jeu.atelier, str(t[1]), t[2])
 	await _attendre(4)
