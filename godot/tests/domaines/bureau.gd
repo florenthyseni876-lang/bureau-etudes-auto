@@ -1347,7 +1347,8 @@ func _test_coupe_moteur() -> Array:
 	var b := EcranBanc.ouvrir(car)
 	await _images(2)
 	b._vue._bouton_coupe.button_pressed = true
-	b._demarrer()
+	if not b.banc.marche:
+		b._demarrer()
 	var a0 := b._vue.coupe.angle
 	await _images(8)
 	if not b._vue.coupe.visible or b._vue.vue.visible or is_equal_approx(a0, b._vue.coupe.angle):

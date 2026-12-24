@@ -28,21 +28,16 @@ Le Bureau d'études (`js/00` à `js/31`) a son propre audit, en fin de fichier.
 
 | # | Manque | Web | Aujourd'hui dans Godot | Domaine |
 |---|---|---|---|---|
-| B4 | Mains et outil visibles à la première personne | `47`, `18-meca-finition` | rien dans la main | gestes |
 | B5 | Guide : pas à pas de chaque travail, diagnostic, astuces | `50`, `21-meca-guide` | bases et fiche des travaux par niveau ; il manque les pas à pas (vidange, freins, bougies, courroie, distribution…), la méthode de diagnostic, l'occasion | atelier |
-| B6 | À deux : acheter un garage ensemble, parts, salaires et dividendes acceptés par l'autre | `52`, `57`, `56` | absent ; une seule caisse, celle de l'hôte | réseau, entreprise |
 | B7 | Inspecter et observer en visant la pièce | `46` (inspections, `buildBayNames`) | l'inspection se fait dans le panneau ; les pièces du moteur n'ont ni nom ni explication quand on les vise | gestes |
 
 ### C. Mineurs
 
 | # | Manque | Web | Domaine |
 |---|---|---|---|
-| C1 | Se baisser (touche X) pour regarder sous la voiture | `47`, `34-meca-chassis` | joueur |
-| C6 | Agrandissements de la réserve visibles dans le garage | `66`, `55-meca-patron` | monde |
 | C8 | Ouvrir et refermer la portière passager pour le filtre d'habitacle | `44h`, `46`, `33-meca-habitacle` | gestes |
 | C9 | Entonnoir à poser et à retirer pour le remplissage | `46` | gestes |
 | C10 | Site de commande : vider le panier, +5, filtres « courantes » et « rares » | `59` | atelier |
-| C11 | Choix « voir l'étape suivante » : premiers travaux, toujours, jamais ; choix du mode classique (menus) | `46`, `16-meca-gestes`, `46-meca-zoom-plaquettes` | atelier |
 
 ### Corrigés depuis l'audit
 
@@ -58,6 +53,11 @@ Le Bureau d'études (`js/00` à `js/31`) a son propre audit, en fin de fichier.
 | A2 | Réparer une panne trouvée avec les gestes réels | la cause et ses dégâts en chaîne branchent leurs gestes dès l'inspection ; vidange de l'huile seule ou du filtre seul | gestes : les 59 pannes ; reseau_atelier : l'invité |
 | A3 | Plusieurs voitures à la fois dans la même famille de gestes | chaque voiture a les siens ; l'étagère compte les pièces par voiture, un bac de vidange chacune | gestes : deux voitures à la fois |
 | A4 | Objectif du premier client qui suit l'avancement | `scripts/carriere/premier_client.gd` : attendre, accueillir, commander, prendre, monter sur le pont, réparer, refermer, rendre | carriere : premier client |
+| B4 | Mains et outil visibles à la première personne | servante et `mains_outil.gd` : outil et douille du geste dans les mains (atelier) | outillage : clavier, mains |
+| B6 | À deux : acheter un garage ensemble, parts, salaires et dividendes acceptés par l'autre | `associes.gd` : apports, parts, salaires, dividendes, revente (Architecte) | reseau_associes |
+| C1 | Se baisser (touche X) pour regarder sous la voiture | touche X ou bouton X (monde) | monde : se baisser |
+| C6 | Agrandissements de la réserve visibles dans le garage | `reserves_garages.gd` : rayonnages selon l'agrandissement (monde) | monde : réserve agrandie |
+| C11 | Choix « voir l'étape suivante » : premiers travaux, toujours, jamais ; choix du mode classique (menus) | réglages « Atelier » du menu : étape suivante, gestes détaillés, outils pris soi-même (atelier) | outillage : réglages, étape suivante |
 | C4 | L'automobiliste en panne fait signe | posture « salue » | depannage : batterie à plat |
 | C5 | Recherche dans le suivi de gestion | client, plaque, modèle, travail ou personne ; la liste suit la frappe | carriere : suivi de gestion |
 | C7 | Portraits sur les CV, les rendez-vous et l'équipe | `scripts/carriere/portrait.gd` : la même personne que celle qui vient à l'entretien | carriere : employés en jeu |
@@ -225,8 +225,7 @@ recomparés image par image.
 
 ## Manques, du plus gênant au moins gênant
 
-| # | Manque | Web | Aujourd'hui dans Godot | Gêne |
-|---|---|---|---|---|
+Les douze manques relevés (E1 à E12) sont corrigés.
 
 ### Corrigés depuis l'audit
 
@@ -263,16 +262,16 @@ recomparés image par image.
 | Banc, températures, pannes, résistance, durée de vie, son | `08`, `09`, `12`, `14` | fait | `ecran_banc.gd`, `banc_be.gd` | bureau : banc = web |
 | Chambre de combustion, quatre temps, rotor | `10`, `13` | fait | `cycle_be.gd` | bureau : quatre temps |
 | Graphiques et planches chiffrées | `15`, `16` | fait | `graphe_be.gd`, `fiches_etape_be.gd` | bureau : fiches |
-| Piste, 400 m, 1 000 m, vitesse stabilisée, décors et vues | `11`, `17`, `25` | fait, mesures partielles (E9) | `ecran_essais.gd`, `piste_be.gd` | bureau : écran des essais |
+| Piste, 400 m, 1 000 m, vitesse stabilisée, décors et vues | `11`, `17`, `25` | fait | `ecran_essais.gd`, `piste_be.gd` | bureau : écran des essais |
 | Endurance | `26` | fait | `ecran_essais.gd` | bureau : essais = web |
-| Réglages des sept étapes | `18`, `19` | fait, aides en infobulle (E4) | `ecran_conception.gd` | bureau : marque jouée |
-| Époques, technologies, normes, monnaies | `20` | règles faites, inaccessibles avant l'année en cours (E1) | `epoques_be.gd`, `entreprise_be.gd` | bureau : 7 parties = web |
-| Siège, gamme, recherche, usine, banque, marché, historique | `21`, `22` | fait (E8) | `ecran_marque.gd` | bureau : entreprise, vingt ans |
-| Lancement, journal, sons | `22`, `23` | partiel (E5) | `ecran_marque.gd` (`journal`) | bureau : marque jouée |
+| Réglages des sept étapes | `18`, `19` | fait | `ecran_conception.gd` | bureau : marque jouée |
+| Époques, technologies, normes, monnaies | `20` | fait | `epoques_be.gd`, `entreprise_be.gd` | bureau : 7 parties = web |
+| Siège, gamme, recherche, usine, banque, marché, historique | `21`, `22` | fait | `ecran_marque.gd` | bureau : entreprise, vingt ans |
+| Lancement, journal, sons | `22`, `23` | fait | `lancement_be.gd`, `journal_be.gd` | bureau : marque jouée |
 | Mode libre, voitures de base | `19`, `22` | fait | `libre_be.gd` | bureau : mode libre |
-| Mes moteurs | `27` | fait (E12) | `mes_moteurs_be.gd` | bureau |
+| Mes moteurs | `27` | fait | `mes_moteurs_be.gd` | bureau |
 | Montage du moteur, par l'ingénieur ou par le joueur | `28` | fait | `ecran_montage.gd`, `atelier_montage_be.gd` | bureau : montage |
 | Constructeurs rivaux | `29` | fait | `rivaux_be.gd` | bureau : entreprise = web |
-| Compétition et course vue du dessus | `30` | fait (E10) | `competition_be.gd`, `course_be.gd` | bureau : marque jouée |
+| Compétition et course vue du dessus | `30` | fait | `competition_be.gd`, `course_be.gd` | bureau : marque jouée |
 | Publicité, réseau, salons, décisions | `31` | fait | `marketing_be.gd` | bureau : entreprise = web |
-| Accueil : nouvelle carrière, continuer | `22` | absent (E1) | — | — |
+| Accueil : nouvelle carrière, continuer | `22` | fait | `constructeur_be.gd` | constructeur |
