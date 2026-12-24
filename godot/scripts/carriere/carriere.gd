@@ -798,7 +798,7 @@ func essayer(o: Dictionary) -> bool:
 	c.car = {"id": "essai", "nom": "Essai : " + Concessions.nom_offre(o), "kind": car.get("kind", "berline"), "color": int(o.get("color", 0xd8d8d4)), "model": o.model}
 	appliquer_voiture()
 	livrer(str(o.conc))
-	Interface.notifier("Essai de la voiture : 3 minutes, bon trajet ! Elle vous attend sur le parking, au repère jaune : %s pour monter." % Reglages.nom_touche("voiture"), "info")
+	Interface.notifier("Essai de la voiture : 3 minutes, bon trajet ! Elle vous attend dehors, au repère jaune : %s pour monter." % Reglages.nom_touche("voiture"), "info")
 	return true
 
 

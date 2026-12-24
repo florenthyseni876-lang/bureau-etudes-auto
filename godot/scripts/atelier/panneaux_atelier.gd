@@ -133,7 +133,7 @@ static func livraison_a_prevoir(a: Atelier, o: Dictionary) -> String:
 ## Accueil d'un garage où le joueur ne travaille pas : taux, clientèle, travaux (le lot carrière y proposera l'embauche).
 static func presentation_garage(a: Atelier, zone: String) -> Panneau:
 	var g: GarageAtelier = a.garages.get(zone)
-	var p := Panneau.creer(g.nom if g else zone, "Garage ouvert de 8 h à 19 h", 760.0, 600.0)
+	var p := Panneau.creer(g.nom if g else zone, "Garage ouvert de 8 h à 19 h", 760.0, 720.0)
 	var c := p.corps()
 	var clientele: Array = Catalogues.donnees("travaux").get("modeles_clients", {}).get(zone, [])
 	var km: Array = ReglesAtelier.KMR.get(zone, ReglesAtelier.KMR.garage1)
