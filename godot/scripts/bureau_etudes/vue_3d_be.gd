@@ -280,6 +280,8 @@ func _poser(n: Node3D) -> void:
 
 
 ## Montre le moteur ; refait seulement si une cote ou une pièce a changé.
+## Le fil lit `moteur` sans le copier : un MoteurBE est figé dès sa création (ses champs ne changent que dans `_init`, un réglage en crée
+## un autre) ; seuls ses réglages `S`, partagés avec l'écran, sont copiés.
 ## `en_fond` : fabriqué dans un autre fil (environ un dixième de seconde), le moteur d'avant reste à l'écran jusque-là, puis `moteur_pret`.
 func montrer_moteur(moteur: MoteurBE, en_fond := false) -> Moteur3dBE:
 	var sig := "moteur|" + "|".join(CLES_MOTEUR.map(func(k: String) -> String: return str(moteur.S.get(k))))
