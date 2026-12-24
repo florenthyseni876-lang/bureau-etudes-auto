@@ -219,8 +219,9 @@ func bosse_roue(z: float) -> float:
 func yfl(z: float) -> float:
 	var d := minf(zf - z, z - zr)
 	if zf - z < z - zr:
-		return gc + (0.2 * pow(1.0 - d / 0.85, 2) if d < 0.85 else 0.0)
-	return gc + (0.12 * pow(1.0 - d / 0.7, 2) if d < 0.7 else 0.0)
+		var r := 0.2 if not sh.has("pare_chocs") else float(sh.get("attaque", 0.05))      # pare-chocs : son bas reste presque droit
+		return gc + (r * pow(1.0 - d / 0.85, 2) if d < 0.85 else 0.0)
+	return gc + ((0.12 if not sh.has("pare_chocs") else 0.06) * pow(1.0 - d / 0.7, 2) if d < 0.7 else 0.0)
 
 
 ## Bas de la caisse, avec les passages de roue.
@@ -678,7 +679,7 @@ func table_bout(front: bool) -> Array:
 	while d <= E:
 		var z := zf - d if front else zr + d
 		var demi := demi_section(z)
-		# porte-à-faux court (Piccola, Hana, Spring) : on s'arrête au passage de roue, dont la voûte n'est pas la face
+		# porte-à-faux court (Piccola, Hana, Avril) : on s'arrête au passage de roue, dont la voûte n'est pas la face
 		plancher = minf(plancher, demi[0].y)
 		if demi[0].y > plancher + 0.02:
 			break

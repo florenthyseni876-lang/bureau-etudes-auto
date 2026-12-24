@@ -193,7 +193,11 @@ static func aile_marquee(S: FormeCaisse, sg: float, z0: float, rt: float, R: flo
 	return GeoVoiture.nappe(32, 4, func(s: float, t: float) -> Vector3:
 		# le bourrelet s'efface aux deux pieds
 		var q: Vector2 = profil[roundi(t * 4.0)]
-		q.y *= lerpf(0.5, 1.0, FormeCaisse.sstep(0.0, 0.12, minf(s, 1.0 - s))) if q.y > 0.0 else 1.0
+		var f := FormeCaisse.sstep(0.0, 0.16, minf(s, 1.0 - s))
+		if q.y > 0.0:
+			q.y *= lerpf(0.35, 1.0, f)
+		if q.x > 0.0:
+			q.x *= lerpf(0.4, 1.0, f)
 		return bord_d_arche(S, sg, z0, rt, R, lerpf(a0, a1, s), q.x, q.y), Vector3(sg, 0, 0))
 
 
@@ -218,12 +222,12 @@ static func becquet(S: FormeCaisse, o: Dictionary) -> void:
 static func ligne_de_hayon(S: FormeCaisse, o: Dictionary) -> void:
 	if not S.sh.has("pare_chocs"):
 		return
-	var bas := S.haut_pare_chocs(false) + 0.035
+	var bas := S.haut_pare_chocs(false) + 0.05
 	var haut := S.top(S.zr + 0.12) - 0.02
 	var x := S.hw * (0.9 if str(S.car.get("body", "")) == "van" else 0.8)
 	for sg: float in [-1.0, 1.0]:
-		A.trait_sur_face(S, o.dark, false, Vector2(sg * x, bas), Vector2(sg * x, haut), 0.006, 0.0025)
-	A.trait_sur_face(S, o.dark, false, Vector2(-x, bas), Vector2(x, bas), 0.006, 0.0025)
+		A.trait_sur_face(S, o.dark, false, Vector2(sg * x, bas), Vector2(sg * x, haut), 0.006, 0.006)
+	A.trait_sur_face(S, o.dark, false, Vector2(-x, bas), Vector2(x, bas), 0.006, 0.006)
 
 
 ## Baguette de protection le long de chaque porte (citadines et généralistes).

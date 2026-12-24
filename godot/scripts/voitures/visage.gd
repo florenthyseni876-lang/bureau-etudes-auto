@@ -146,7 +146,7 @@ static func prise_d_air(S: FormeCaisse, o: Dictionary, v: Dictionary) -> void:
 		var xi := sg * (w + 0.05)
 		var xo := sg * hw * 0.95
 		var cy := y0 + float(p.h) * 0.55
-		o.dark.append(O.peau(S, true, [_q(xi, y1 + 0.03), _q(xo, y1 + 0.06), _q(xo, y0 + 0.01), _q(xi + sg * 0.03, y0)], 0.0, 0.003, 0.007))
+		o.dark.append(O.peau(S, true, [_q(xi, y1 + 0.03), _q(xo, y1 + 0.06), _q(xo, y0 + 0.01), _q(xi + sg * 0.03, y0)], 0.0, 0.0105, 0.0135))
 		o.trim.append(A.applique(S, true, A.quad([_q(xi, y1 + 0.038), _q(xo, y1 + 0.068), _q(xo, y1 + 0.052), _q(xi, y1 + 0.022)]), 6, 1, A.BORD))
 		# antibrouillard : cuvette et glace bombée (éteint, donc pas la matière des phares)
 		var xb := lerpf(xi, xo, 0.55)

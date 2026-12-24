@@ -17,19 +17,21 @@ static func coque(S: FormeCaisse) -> GeoVoiture:
 		var cabine := z > S.zrb + 0.01 and z < S.zc - 0.01
 		anneaux.append(S.anneau(z, capot or cabine, cabine))
 	var g := GeoVoiture.loft(anneaux, true)
+	g.normales_de_grille((anneaux[0].pts as PackedVector2Array).size(), true, 0.012, 0.007)
+	if S.sh.has("pare_chocs"):
+		# face avant et arrière au-dessus du pare-chocs : normale mesurée sur la tôle (les triangles y partent en éventail)
+		for j in g.p.size():
+			var v := g.p[j]
+			var front := v.z > 0.0
+			var d := S.zf - v.z if front else v.z - S.zr
+			var av := float(S.sh.pare_chocs[0 if front else 2])
+			if d >= av - 0.001 and d < av + 0.05 and v.y > S.haut_pare_chocs(front) + 0.03 and v.y < S.top(v.z) - 0.05:
+				g.n[j] = AppliqueVoiture.normale(S, front, -1.0 if v.x < 0.0 else 1.0, S.dans_la_tole(front, absf(v.x), v.y))
 	# aux deux bouts la section se réduit à un point : sa normale est mise à l'horizontale (vers l'avant ou l'arrière)
 	var K: int = (anneaux[0].pts as PackedVector2Array).size()
 	for j in K:
 		g.n[j] = Vector3(0, 0, -1)
 		g.n[(anneaux.size() - 1) * K + j] = Vector3(0, 0, 1)
-	if S.sh.has("pare_chocs"):
-		# au-dessus du pare-chocs, la face est presque plane mais ses triangles partent en éventail : normales redressées
-		for j in g.p.size():
-			var v := g.p[j]
-			var front := v.z > 0.0
-			var d := S.zf - v.z if front else v.z - S.zr
-			if d < float(S.sh.pare_chocs[0 if front else 2]) + 0.012 and v.y > S.haut_pare_chocs(front) + 0.022:
-				g.n[j] = Vector3(g.n[j].x * 0.2, g.n[j].y * 0.2, 1.0 if front else -1.0).normalized()
 	# bouchon : la dernière section n'est pas toujours un point (fente de 2 cm sur 17 à l'arrière de plusieurs modèles) ;
 	# les deux sens de parcours, pour que la face visible soit la bonne quel que soit le bout
 	for debut: int in [0, (anneaux.size() - 1) * K]:

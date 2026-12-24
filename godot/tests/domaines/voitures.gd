@@ -322,7 +322,7 @@ func _test_exterieur() -> Array:
 				if not (v.is_finite() and g.n[k].is_finite()) or v.z > S.zf + 0.06 or v.z < S.zr - 0.06 or absf(v.x) > S.hw + 0.06:
 					defauts.append("%s : optique hors de la voiture en %s" % [id, v])
 					break
-		# plaque avant droite et devant la tôle, même sur les nez courts (500, Yaris, Spring)
+		# plaque avant droite et devant la tôle, même sur les nez courts (Piccola, Hana, Avril)
 		if absf(float(m.plaque_av[1])) > 0.5 or (m.plaque_av[0] as Vector3).z < S.zf - 0.12:
 			defauts.append("%s : plaque avant couchée ou enfoncée" % id)
 		jantes = maxi(jantes, (m.roues.av.roue as ArrayMesh).surface_get_array_index_len(1) / 3)
