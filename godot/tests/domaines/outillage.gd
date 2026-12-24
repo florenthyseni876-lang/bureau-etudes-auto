@@ -7,15 +7,23 @@ func tests() -> Array:
 		["Au clavier : le geste nomme l'outil, une pression à la servante, le geste se fait, l'outil est dans les mains", _test_clavier],
 		["Chaque travail : les outils proposés suffisent à tous ses gestes", _test_suffisants],
 		["Panne : pas d'outils tant que la cause est inconnue, puis ceux de la réparation", _test_panne],
+		["Fiche de travail : toujours entière dans l'écran, un seul rappel des outils", _test_fiche],
 		["Réglages du guide : outils toujours sur soi, gestes coupés puis rallumés", _test_reglages],
 		["Mains : tous les outils, quatre appels de dessin au plus, cachées au volant et dans les panneaux", _test_mains],
 		["Sauvegarde : outils et réglages retrouvés ; servante jamais dans un mur", _test_sauvegarde],
+		["Étape suivante : l'anneau mène de l'arrivée de la voiture au dernier geste, sur dix travaux", _test_etape_suivante],
+		["Étape suivante : réglage et quatre premières voitures", _test_etape_reglage],
+		["Pièces du moteur, du dessous et des roues : nommées, expliquées, inspectées ; jamais devant un geste", _test_noms],
+		["Portière passager : la tôle se découpe sans trou ni perte et la voiture revient intacte, sur neuf modèles", _test_portiere],
 	]
 
 
 func _ordre(tpl: String, mdl := "golf7", panne := false) -> Dictionary:
 	var a := jeu.atelier
 	a.arrivees_automatiques = false
+	a.stats.rendues = 1
+	a.xp = {"freinage": 900.0, "moteur": 900.0, "entretien": 900.0, "electricite": 900.0, "liaison": 5000.0, "transmission": 900.0}
+	(jeu.get_meta("carriere") as Carriere).embaucher("meca")
 	Partie.minute = 600.0
 	if jeu.mode == "volant":
 		jeu.descendre()
@@ -114,6 +122,27 @@ func _test_panne() -> Array:
 	return [avant.is_empty() and tous and ensuite.size() >= 4 and out.chariot.visible, "avant : %s ; cause %s trouvée : %s" % [avant, o.symp.c, ", ".join(ensuite)]]
 
 
+func _test_fiche() -> Array:
+	var o := await _ordre("plaq_av")
+	await _images(30)
+	var fiche := PanneauxAtelier.fiche(jeu.atelier)
+	var une_fois := fiche.count("servante") == 1 and "Étape suivante" in fiche
+	var bas := []
+	var fenetre := get_window()
+	var taille := fenetre.size
+	fenetre.size = Vector2i(1280, 720)
+	await get_tree().process_frame
+	var longue := fiche + "\n[color=#7fe08a]✓[/color] [color=#9aa0a8]Étape déjà faite, plutôt longue à lire[/color]".repeat(12)
+	for texte: String in [fiche, longue, fiche]:
+		jeu.hud.regler_fiche(texte)
+		await get_tree().process_frame
+		var r := jeu.hud.panneau_fiche.get_global_rect()
+		bas.append(roundi(r.end.y))
+	var haut := roundi(jeu.hud.panneau_fiche.get_viewport_rect().size.y)
+	fenetre.size = taille
+	return [not o.is_empty() and une_fois and bas.max() <= haut and bas[2] == bas[0], "bas de la fiche %s pour un écran de %d ; outils rappelés une fois %s" % [bas, haut, une_fois]]
+
+
 func _test_reglages() -> Array:
 	var o := await _ordre("plaq_av")
 	var out := _outils()
@@ -126,19 +155,20 @@ func _test_reglages() -> Array:
 	await _images(2)
 	var p := Interface.panneau_actif() as Panneau
 	p.montrer_onglet("Réglages")
-	out.a_la_servante = false
+	Reglages.modifier("outils_soi_meme", false)
 	Interface.fermer_tout()
 	await _images(30)
 	var libre := ecrou.pourquoi_pas() == "" and not out.chariot.visible
-	jeu.atelier.regler_gestes(false)
+	Reglages.modifier("gestes_detailles", false)
 	var boutons := jeu.atelier.pieces_par_gestes(o).is_empty() and _point(o, "ecrou:0:0") == null
-	jeu.atelier.regler_gestes(true)
+	Reglages.modifier("gestes_detailles", true)
 	var revenus := _point(o, "ecrou:0:0") != null
 	# une roue touchée : le travail se termine à la main
 	jeu.interactions.agir(_point(o, "ecrou:0:0"))
 	jeu.atelier.regler_gestes(false)
 	var garde := _point(o, "ecrou:0:0") != null
 	jeu.atelier.regler_gestes(true)
+	Reglages.modifier("outils_soi_meme", true)
 	return [avant and ami and libre and boutons and revenus and garde, "outils sur soi : plus de refus ni de servante %s ; invité jamais bloqué %s ; gestes coupés %s, rallumés %s ; travail entamé gardé à la main %s" % [libre, ami, boutons, revenus, garde]]
 
 
@@ -181,4 +211,157 @@ func _test_sauvegarde() -> Array:
 	q.collision_mask = Outils3D.COUCHE_MURS
 	q.transform = Transform3D(Basis(Vector3.UP, out.chariot.global_rotation.y), c + Vector3(0, 0.8, 0))
 	var libre := jeu.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
-	return [out.pris == avant and avant.size() >= 4 and libre and out.a_la_servante and not o.is_empty(), "%s retrouvés ; servante à une place libre %s" % [", ".join(avant), libre]]
+	return [out.pris == avant and avant.size() >= 4 and libre and not o.is_empty(), "%s retrouvés ; servante à une place libre %s" % [", ".join(avant), libre]]
+
+
+## Suit l'anneau aveuglément : à chaque fois, on fait ce qu'il montre. Le travail doit se finir tout seul.
+func _test_etape_suivante() -> Array:
+	var dit: Array[String] = []
+	var ok := true
+	var achat := ""
+	var jete := false
+	for cas: String in ["plaq_av", "frein_av", "plaq_ar", "vidange", "vidange sans filtre_huile", "vidange sans huile", "filtres", "batterie", "bougies", "cr_acc", "pneus", "amort"]:
+		var tpl := cas.get_slice(" sans ", 0)
+		var o := await _ordre(tpl)
+		var a := jeu.atelier
+		if cas != tpl:                       # une panne peut ne demander que l'huile, ou que le filtre
+			(o.ordre as Array).erase(cas.get_slice(" sans ", 1))
+		for id: String in o.ordre:
+			a.stock.ajouter("garage1", id)
+		if tpl == "amort":
+			var em: Dictionary = a.fournisseur_employeur.call()      # poste sans limite de niveau
+			em.niveauxAutorises = 5
+			a.fournisseur_employeur = func() -> Dictionary: return em
+			a.inventaire.outils.erase("cle_dyn")
+		var e := jeu.get_node("EtapeSuivante") as EtapeSuivante
+		var n := 0
+		var bloque := ""
+		while n < 160:
+			for k in 2400:
+				await _images(1)
+				e._chercher()
+				var pt := a.pont_de(a.voiture_de(o))
+				var coule: bool = a.familles_de(o).any(func(f: GestesTravail) -> bool: return f is GestesVidange and bool((f as GestesVidange).e.coule))
+				if k > 20 and e.cible == null and not coule and not (pt and pt.en_mouvement()):
+					break
+				if k > 1 and e.cible != null and e.cible.pourquoi_pas() == "" and not (a.pont_de(a.voiture_de(o)) and a.pont_de(a.voiture_de(o)).en_mouvement()):
+					break
+			e._chercher()
+			if e.cible == null and tpl == "amort" and achat == "":      # outil à acheter : la fiche le dit, puis on l'achète
+				achat = e.phrase
+				a.inventaire.outils["cle_dyn"] = 1
+				continue
+			if e.cible == null:
+				break
+			var i := e.cible
+			var avant := i.texte()
+			if i.continu:
+				for k in 900:
+					if not i.est_visible() or float((a.familles_de(o)[0] as GestesVidange).e.verse) >= (a.familles_de(o)[0] as GestesVidange).capacite * 0.98:
+						break
+					jeu.interactions.agir_continu(i, 1.0 / 60.0)
+				jeu.interactions.relacher(i)
+			else:
+				if i.nom.ends_with("etagere"):
+					a.prendre_besoins("garage1")
+				elif i.nom.ends_with("etabli"):       # inventaire plein : on jette les pièces usagées
+					jete = true
+					a.inventaire.objets = a.inventaire.objets.filter(func(it: Dictionary) -> bool: return it.k == "neuve")
+				else:
+					jeu.interactions.agir(i)
+			if Interface.panneau_actif():
+				Interface.fermer_tout()
+			n += 1
+			bloque = avant
+		var reste := a.manque(o)
+		var fait: bool = (o.ordre as Array).all(func(id: String) -> bool: return o.done.has(id))
+		ok = ok and fait
+		dit.append("%s : %d gestes suivis, %s%s" % [cas, n, "travail fini" if fait else "PAS fini (dernier : « %s »)" % bloque, "" if reste == "" else ", reste « %s »" % reste])
+		a._vider()
+		await _images(3)
+	return [ok and jete and "clé dynamométrique (en vente" in achat, "%s ; outil à acheter : « %s » ; inventaire vidé en route : %s" % [" ; ".join(dit), achat, jete]]
+
+
+func _test_etape_reglage() -> Array:
+	var o := await _ordre("plaq_av")
+	var e := jeu.get_node("EtapeSuivante") as EtapeSuivante
+	var l := []
+	for r: Array in [[0, 0], [0, 4], [1, 9], [2, 0]]:
+		Reglages.etape_suivante = r[0]
+		jeu.atelier.stats.rendues = r[1]
+		e._chercher()
+		l.append(e.cible != null and e.texte_fiche() != "")
+	Reglages.etape_suivante = 0
+	return [l == [true, false, true, false] and not o.is_empty(), "débutant %s, après 4 voitures %s, toujours %s, jamais %s" % l]
+
+
+func _test_noms() -> Array:
+	var o := await _ordre("batterie")
+	var a := jeu.atelier
+	var voir := func() -> Array: return jeu.interactions.liste.filter(func(i: Interactif) -> bool: return i.nom.begins_with("voir:%s:" % o.id) and i.est_visible())
+	var ferme: int = voir.call().size()
+	o.st.capot = 1
+	var ouvert: Array = voir.call()
+	var tous := ouvert.all(func(i: Interactif) -> bool: return i.secondaire)
+	var alt := _point(o, ":alternator")
+	var minute := Partie.minute
+	jeu.interactions.agir(alt)
+	var inspecte: bool = o.insp.has("alternateur") and Partie.minute > minute
+	# la cosse de batterie passe avant « Inspecter · Batterie », même si on vise la batterie
+	_outils().pris.assign(Outillage.NOMS.keys())
+	var bat := _point(o, ":battery")
+	var v := a.voiture_de(o)
+	jeu.pieton.placer(bat.position() * Vector3(1, 0, 1) + v.global_transform.basis.z * 1.1, 0.0)
+	await _images(2)
+	jeu.pieton.regarder(bat.position())
+	await _images(3)
+	var cible := _nom_cible()
+	a.voiture_de(o)
+	return [ferme == 4 and ouvert.size() > 14 and tous and alt.texte() == "Inspecter · Alternateur" and inspecte and cible.contains(":fix:batterie:"),
+		"capot fermé : %d points (pneus), ouvert : %d ; alternateur inspecté %s ; en visant la batterie : %s" % [ferme, ouvert.size(), inspecte, cible]]
+
+
+func _test_portiere() -> Array:
+	var fautes := []
+	var pire := 0.0
+	var n := 0
+	for mdl: String in ["golf7", "p208", "clio4", "bmw320d", "c3", "megane3", "golfgti", "p308", "kangoo", "tiguan"]:
+		if Catalogues.voiture(mdl).is_empty():
+			continue
+		n += 1
+		var v := jeu.ajouter_voiture(Color(0.6, 0.1, 0.1), Vector3(-58, 0, 1.5), 0.0)
+		v.changer_modele(mdl)
+		await _images(2)
+		var c := v.carrosserie
+		var avant := c.caisse.mesh
+		var p := PortierePassager.creer(v)
+		var aire := _aire(avant)
+		p.ouvrir(true)
+		var coupee := _aire(c.caisse.mesh)
+		var battant := _aire(p._vue.mesh)
+		var ecart := absf(coupee + battant - aire) / aire
+		pire = maxf(pire, ecart)
+		if ecart > 0.002 or battant < 0.4 or c.caisse.mesh == avant or c.caisse.mesh.get_surface_count() != avant.get_surface_count():
+			fautes.append("%s : écart %.4f, battant %.2f m²" % [mdl, ecart, battant])
+		for k in 60:
+			p._process(1.0 / 60.0)
+		var dehors := p.global_transform * (p.poignee.position)
+		if (v.global_transform.affine_inverse() * dehors).x > -1.2:
+			fautes.append("%s : la portière ne s'écarte pas" % mdl)
+		p.liberer()
+		if c.caisse.mesh != avant:
+			fautes.append("%s : caisse pas rendue" % mdl)
+		jeu.retirer_voiture(v)
+		await _images(2)
+	return [fautes.is_empty() and n >= 6, "%d modèles, surface conservée à %.3f %% près%s" % [n, pire * 100.0, "" if fautes.is_empty() else " ; " + str(fautes)]]
+
+
+func _aire(m: Mesh) -> float:
+	var s := 0.0
+	for i in m.get_surface_count():
+		var a := m.surface_get_arrays(i)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for k in range(0, ix.size(), 3):
+			s += (v[ix[k + 1]] - v[ix[k]]).cross(v[ix[k + 2]] - v[ix[k]]).length() * 0.5
+	return s

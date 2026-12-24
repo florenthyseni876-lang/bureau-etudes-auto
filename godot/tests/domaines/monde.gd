@@ -42,6 +42,7 @@ func tests() -> Array:
 		["Lumière du jour : enrobé sombre, brume au loin seulement", _test_lumiere],
 		["Cour du studio : décor fusionné", _test_cour],
 		["Réserve agrandie : rayonnages visibles dans chaque garage", _test_reserve],
+		["Commerces : devantures nommées, variées, sans maillage de plus", _test_commerces],
 		["Se baisser pour regarder sous la voiture (touche X, bouton X)", _test_se_baisser],
 	]
 
@@ -361,3 +362,38 @@ func _test_se_baisser() -> Array:
 	r.voiture = avant and not p.accroupi and _proche(p.tete.position.y, Pieton.HAUTEUR_YEUX, 0.02)
 	r.commande = Reglages.conflits("accroupir").is_empty() and "accroupir" in Reglages.ACTIONS_MODIFIABLES and Reglages.nom_bouton("accroupir") == "X"
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; marche baissée %.1f m/s" % [r, v]]
+
+
+## Rues commerçantes : assez de commerces, deux voisins jamais pareils, tous les noms servis, fenêtres de plusieurs types ;
+## les devantures restent dans les maillages de façades (31 pour toute la ville), sous le premier étage.
+func _test_commerces() -> Array:
+	var erreurs: Array[String] = []
+	var bat := jeu.ville.batiments
+	var poses := bat.devantures.poses
+	var noms := {}
+	for i in poses.size():
+		var c := poses[i]
+		noms[c.nom] = true
+		if float(c.l) < 4.5 or float(c.l) > 10.5:
+			erreurs.append("%s : %.1f m de large" % [c.nom, c.l])
+		if absf(c.porte) > float(c.l) * 0.5 - 0.7:
+			erreurs.append("%s : porte hors de la vitrine" % c.nom)
+		if i > 0 and c.nom == poses[i - 1].nom and (c.pos as Vector3).distance_to(poses[i - 1].pos) < 30.0:
+			erreurs.append("deux %s côte à côte" % c.nom)
+	if poses.size() < 80:
+		erreurs.append("%d commerces" % poses.size())
+	if noms.size() < Devantures.COMMERCES.size() - 2:
+		erreurs.append("%d noms différents" % noms.size())
+	var maillages := jeu.ville.find_children("Facades_*", "MeshInstance3D", false, false)
+	var types := {}
+	for mi: MeshInstance3D in maillages:
+		for uv in (mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2] as PackedVector2Array):
+			var code := roundi(uv.x)
+			if code % 100 / 10 < 3:
+				types[code / 100 % 10] = true
+	if types.size() < Batiments.FENETRES.size():
+		erreurs.append("%d types de fenêtres" % types.size())
+	if maillages.size() > 24:
+		erreurs.append("%d maillages de façades" % maillages.size())
+	return [erreurs.is_empty(), "%d commerces, %d noms, %d types de fenêtres, %d maillages de façades%s" % [poses.size(), noms.size(), types.size(),
+		maillages.size(), "" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs)]]

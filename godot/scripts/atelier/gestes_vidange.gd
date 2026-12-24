@@ -37,9 +37,12 @@ static func etat_neuf() -> Dictionary:
 		"fournitures": false, "pris": [], "bac": "range",      # range, main, pose
 		"bouchon": "serre", "vidange": 0.0, "coule": false,
 		"filtre": "ancien", "joint": false,         # ancien, depose, neuf
-		"bac_vide": false, "remplissage_ouvert": false,
+		"bac_vide": false, "remplissage_ouvert": false, "entonnoir": false,
 		"verse": 0.0, "rempli": false, "trop": false, "jauge": false,
 	}
+
+
+var _entonnoir: Node3D
 
 
 func _init() -> void:
@@ -52,6 +55,7 @@ func commencer() -> void:
 	e.phase = "travail"
 	_construire_bac()
 	_construire_ecoulement()
+	_construire_entonnoir()
 	_points_voiture()
 	_interactions_fixes()
 
@@ -104,6 +108,8 @@ func _fournies() -> bool:
 func arreter() -> void:
 	e.phase = "aucun"
 	atelier.jeu.interactions.retirer_par_nom("vidange:%s:" % ordre.id)
+	if is_instance_valid(_entonnoir):
+		_entonnoir.queue_free()
 	queue_free()
 
 
@@ -127,11 +133,32 @@ func manque() -> String:
 			return "Retirez le bac de vidange."
 		if _reste("huile") and not e.rempli:
 			return "Remplissez le moteur d'huile neuve (capot ouvert, pont baissé)."
+	if e.entonnoir:
+		return "Retirez l'entonnoir."
 	if e.remplissage_ouvert:
 		return "Refermez le bouchon de remplissage."
 	if e.bac == "pose":
 		return "Retirez le bac de vidange."
 	return ""
+
+
+func suivant() -> Array[String]:
+	var huile := demande("huile")
+	var dessous_fini: bool = (not huile or e.bouchon == "serre" and float(e.vidange) >= 1.0) and (not demande("filtre_huile") or e.filtre == "neuf")
+	if dessous_fini and e.bac != "pose":
+		var l: Array[String] = ["@baisser"]
+		if not huile:
+			return l
+		if not e.rempli or e.remplissage_ouvert:
+			l.append_array(["@ouvrir", "verser", "entonnoir", "remplissage"])
+		elif not e.jauge or e.trop:
+			l.append_array(["@ouvrir", "jauge"])
+		return l
+	if e.bac == "range" and not e.bac_vide:
+		return ["bac_prendre"]
+	if huile and e.bac == "pose" and float(e.vidange) < 1.0 and e.bouchon == "serre":
+		return ["@lever", "bouchon"]
+	return ["@lever", "filtre", "bouchon", "bac_poser"]
 
 
 func blocage() -> Array:
@@ -140,6 +167,8 @@ func blocage() -> Array:
 		l.append("le bouchon de vidange n'est pas remonté")
 	if e.filtre == "depose":
 		l.append("le filtre à huile n'est pas remonté")
+	if e.entonnoir:
+		l.append("l'entonnoir est resté sur le moteur")
 	if e.remplissage_ouvert:
 		l.append("le bouchon de remplissage est ouvert")
 	if e.bac == "pose":
@@ -224,6 +253,7 @@ func faire_tout() -> void:
 	e.trop = false
 	e.jauge = true
 	e.remplissage_ouvert = false
+	e.entonnoir = false
 
 
 func pieces_fournies() -> Array:
@@ -392,7 +422,7 @@ func _points_voiture() -> void:
 	var i_remp := Interactif.creer(_nom("remplissage"), pr, func() -> String:
 		return "Refermer le bouchon de remplissage" if e.remplissage_ouvert else "Ouvrir le bouchon de remplissage d'huile", func() -> void:
 		e.remplissage_ouvert = not e.remplissage_ouvert)
-	i_remp.visible = func() -> bool: return _en_travail() and demande("huile") and capot_ouvert.call() and pont_bas() and not _peut_verser()
+	i_remp.visible = func() -> bool: return _en_travail() and demande("huile") and capot_ouvert.call() and pont_bas() and not _peut_verser() and not e.entonnoir
 	i_remp.raison = func() -> String:
 		if not e.remplissage_ouvert:
 			if e.bouchon != "serre":
@@ -410,7 +440,7 @@ func _points_voiture() -> void:
 	var i_verser := Interactif.creer(_nom("verser"), pr, func() -> String:
 		return "Verser l'huile neuve %s (%s l / %s l)" % [Catalogues.voiture(str(ordre.mdl)).get("eng", {}).get("visc", "5W-30"), _l(e.verse), _l(capacite)], verser)
 	i_verser.continu = true
-	i_verser.visible = func() -> bool: return _en_travail() and capot_ouvert.call() and pont_bas() and _peut_verser()
+	i_verser.visible = func() -> bool: return _en_travail() and capot_ouvert.call() and pont_bas() and _peut_verser() and e.entonnoir
 	i_verser.raison = func() -> String: return "" if e.fournitures else "Il vous faut de l'huile neuve : prenez-la à l'étagère."
 	i_verser.relache = _fin_versement
 	i_verser.progression = func() -> float: return clampf(float(e.verse) / capacite, 0.0, 1.0)
@@ -418,6 +448,15 @@ func _points_voiture() -> void:
 	i_verser.rayon = 0.1
 	Outillage.garder(atelier.jeu, i_verser, str(ordre.mdl))
 	inter.ajouter(i_verser)
+	# ── entonnoir : posé dans l'orifice pour verser, retiré avant de refermer (js/46) ──
+	var i_ent := Interactif.creer(_nom("entonnoir"), pr, func() -> String:
+		return "Retirer l'entonnoir" if e.entonnoir else "Placer l'entonnoir dans l'orifice de remplissage", func() -> void:
+		e.entonnoir = not e.entonnoir, 0.4)
+	i_ent.visible = func() -> bool: return _en_travail() and capot_ouvert.call() and pont_bas() and (e.entonnoir != _peut_verser()) and (e.remplissage_ouvert or e.entonnoir)
+	i_ent.son = "vis"
+	i_ent.rayon = 0.1
+	Outillage.garder(atelier.jeu, i_ent, str(ordre.mdl))
+	inter.ajouter(i_ent)
 	# ── jauge ──
 	var i_jauge := Interactif.creer(_nom("jauge"), pj, func() -> String:
 		return "Aspirer l'excédent d'huile" if e.trop and e.jauge else "Retirer et lire la jauge à huile", func() -> void:
@@ -506,6 +545,21 @@ func _construire_bac() -> void:
 	_niveau_bac.visible = false
 
 
+func _construire_entonnoir() -> void:
+	_entonnoir = Node3D.new()
+	_entonnoir.name = "Entonnoir"
+	var c := voiture.carrosserie
+	c.suspendu.add_child(_entonnoir)
+	_entonnoir.position = c.suspendu.to_local(c.to_global(c.points.remplissage))
+	var jaune := Outils3D.materiau(Color(0.91, 0.72, 0.13), 0.55)
+	var cone := Outils3D.cylindre(_entonnoir, 0.064, 0.1, Vector3(0, 0.075, 0), jaune, 22)
+	(cone.mesh as CylinderMesh).bottom_radius = 0.013
+	Outils3D.cylindre(_entonnoir, 0.066, 0.008, Vector3(0, 0.126, 0), jaune, 22)
+	Outils3D.cylindre(_entonnoir, 0.058, 0.002, Vector3(0, 0.1305, 0), Outils3D.materiau(Color(0.08, 0.07, 0.05), 0.9), 22)
+	Outils3D.cylindre(_entonnoir, 0.011, 0.05, Vector3(0, 0.01, 0), jaune, 12)
+	_entonnoir.visible = false
+
+
 func _construire_ecoulement() -> void:
 	var m := StandardMaterial3D.new()
 	m.albedo_color = Color(0.22, 0.13, 0.03)   # huile usagée : brun foncé, brillante
@@ -556,6 +610,7 @@ func _visuels() -> void:
 	c.filtre_ancien.visible = e.filtre == "ancien"
 	c.filtre_neuf.visible = e.filtre == "neuf"
 	c.bouchon_remplissage.visible = not e.remplissage_ouvert
+	_entonnoir.visible = bool(e.entonnoir)
 	# le point « sous le carter » est au sol, à l'aplomb du bouchon
 	var p := (_points["vidange"] as Node3D).global_position
 	_sous_carter.global_position = Vector3(p.x, 0.12, p.z)

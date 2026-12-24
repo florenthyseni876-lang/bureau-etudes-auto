@@ -2,7 +2,7 @@
 // Sommet : UV = (rôle de couleur + 0,4 × cuir chevelu, option + 0,4 × barbe), UV2 = (membre, part sous le genou ou le coude),
 // CUSTOM0 = (ombre / 1,2 ; part du membre à sa racine). Rôles et options : MaillagePieton.Role et Option.
 // Couleur d'instance (indices de palette) : r = peau + 8 × cheveux, g = haut + 16 × bas + 256 × barbe, b = chaussures + 8 × sac +
-// 64 × casquette, a = carrure. INSTANCE_CUSTOM : x phase de la foulée (rad), y amplitude, z pose (1 = discute),
+// 64 × casquette, a = carrure. INSTANCE_CUSTOM : x phase de la foulée (rad), y amplitude, z pose (1 = discute, 2 = assis, 3 = assis et parle),
 // w = coiffure (7 : crâne rasé) + 8 × sac porté + 32 × manches longues + 64 × jupe + 128 × femme + 256 × veste + 512 × casquette. Toutes ces valeurs restent < 2 048 : exactes même
 // quand le rendu Compatibilité les range sur 16 bits.
 shader_type spatial;
@@ -40,8 +40,12 @@ void vertex() {
 	int w = int(INSTANCE_CUSTOM.w + 0.5);
 	int coiffure = w % 8;
 	int sac = (w / 8) % 4;
+	bool assis = INSTANCE_CUSTOM.z > 1.5;
+	if (assis) {
+		sac = 0;                 // le sac est posé, et la robe se plie mal : pantalon
+	}
 	bool manches = (w / 32) % 2 == 1;
-	bool jupe = (w / 64) % 2 == 1;
+	bool jupe = (w / 64) % 2 == 1 && !assis;
 	bool femme = (w / 128) % 2 == 1;
 	bool veste = (w / 256) % 2 == 1;
 	bool casquette = (w / 512) % 2 == 1;
@@ -80,7 +84,7 @@ void vertex() {
 
 	float ph = INSTANCE_CUSTOM.x;
 	float amp = INSTANCE_CUSTOM.y;
-	bool discute = INSTANCE_CUSTOM.z > 0.5;
+	bool discute = INSTANCE_CUSTOM.z > 0.5 && INSTANCE_CUSTOM.z < 1.5;
 	vec3 p = VERTEX;
 	vec3 n = NORMAL;
 	if (femme) {
@@ -104,6 +108,10 @@ void vertex() {
 			joint = GENOU;
 			a1 = -avance;
 			a2 = amp * (0.18 + 1.35 * max(0.0, vers_avant));
+			if (assis) {
+				a1 = -1.45;
+				a2 = 1.4 + cote * 0.12;
+			}
 		} else {
 			pivot = vec3(cote * EPAULE.x, EPAULE.yz);
 			joint = COUDE;
@@ -113,6 +121,15 @@ void vertex() {
 			if (discute) {
 				a1 = membre == 4 ? -0.45 + 0.16 * sin(ph * 2.0) : -0.12;
 				a2 = membre == 4 ? -1.25 + 0.35 * sin(ph * 3.0) : -0.55;
+			}
+			if (assis) {
+				// mains sur les cuisses ; celui qui parle lève une main
+				a1 = -0.42;
+				a2 = -0.95;
+				if (INSTANCE_CUSTOM.z > 2.5 && membre == 4) {
+					a1 = -0.55 + 0.1 * sin(ph * 2.0);
+					a2 = -1.5 + 0.35 * sin(ph * 3.0);
+				}
 			}
 		}
 		// bas du membre autour du genou ou du coude (pli adouci par UV2.y), puis tout le membre autour de sa racine

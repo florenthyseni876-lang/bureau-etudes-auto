@@ -92,6 +92,13 @@ func _test_parcours() -> Array:
 			marque.concevoir()
 			marque.G.wiz.max = 6
 			return EcranConception.ouvrir(car, marque),
+		"constructeur, chiffres": func() -> Panneau:
+			var ec := EcranConception.ouvrir(car, marque)
+			ec._chiffres.button_pressed = true
+			ec._etat()
+			return ec,
+		"constructeur, journal": func() -> Panneau: return JournalBE.ouvrir(EcranMarque.ouvrir(car, 0, marque), {"id": "m1", "name": "Essai", "price": 9000.0, "snap": marque.S.duplicate(true), "met": marque.mesurer(marque.moteur, marque.vehicule),
+			"press": {"q": 1, "y": 1950, "avg": 13.0, "seg": "Familiale", "list": [{"mag": "L'Essai Auto", "note": 14.0, "txt": "", "pros": ["un moteur souple", "un prix serré"], "cons": ["un coffre étroit"]}, {"mag": "Route Libre", "note": 12.0, "txt": "", "pros": [], "cons": ["une finition légère", "des freins faibles"]}]}}),
 		"proposer": func() -> Panneau: return PanneauxReseau.proposer_achat(s, "garage5"),
 		"répondre": func() -> Panneau: return PanneauxReseau.repondre_achat(s, "garage5", 20000.0),
 		"compte à deux": func() -> Panneau:

@@ -4,7 +4,8 @@ extends Node3D
 ## à la servante, le chariot rouge posé à côté de la voiture en cours. Le geste prend ensuite tout seul le bon outil et la bonne
 ## douille parmi ceux qu'on a sur soi, et on le voit dans ses mains.
 ## Jamais bloquant : le geste nomme l'outil qui manque, la servante est signalée, et une seule pression y prend tout ce qu'il faut
-## pour le travail. Hors d'un garage (sa voiture sur chandelles, dans la rue), pas de servante : les outils sont dans la voiture. Réglages (guide du mécanicien, onglet « Réglages ») : `a_la_servante`, `Atelier.gestes_detailles`.
+## pour le travail. Hors d'un garage (sa voiture sur chandelles, dans la rue), pas de servante : les outils sont dans la voiture.
+## Réglages (menu, section « Atelier », ou guide du mécanicien) : `Reglages.outils_soi_meme`, `.gestes_detailles`.
 
 const NOMS := {"cliquet": "Cliquet et douilles", "cle_filtre": "Clé à filtre", "tournevis": "Tournevis", "boulonneuse": "Boulonneuse", "cle_dyn": "Clé dynamométrique",
 	"bidon": "Bidon d'atelier", "entonnoir": "Entonnoir", "pinces": "Pinces", "presse": "Repousse-piston", "seringue": "Seringue d'aspiration"}
@@ -13,7 +14,11 @@ const PRES := 9.0                  ## m : au-delà, ni mains ni servante
 const PLACES := [Vector2(2.75, -1.0), Vector2(-2.75, -1.0), Vector2(2.75, 1.4), Vector2(-2.75, 1.4), Vector2(2.3, -2.9), Vector2(-2.3, -2.9), Vector2(1.9, 3.2), Vector2(-1.9, 3.2)]
 
 var jeu: Jeu
-var a_la_servante := true
+var a_la_servante: bool:
+	get:
+		return Reglages.outils_soi_meme
+	set(v):
+		Reglages.outils_soi_meme = v
 var pris: Array[String] = []        ## outils sur soi
 var mains: MainsOutil
 var chariot: Node3D
@@ -72,6 +77,8 @@ func _ready() -> void:
 	_signal.modulate = Color("fbb83f")
 	_signal.position = Vector3(0, 1.35, 0)
 	chariot.add_child(_signal)
+	jeu.atelier.gestes_detailles = Reglages.gestes_detailles
+	Reglages.change.connect(_reglages_changes)
 	mains = MainsOutil.new()
 	jeu.camera.add_child(mains)
 	var i := Interactif.creer("outils:servante", chariot, func() -> String:
@@ -89,6 +96,12 @@ func _ready() -> void:
 	jeu.interactions.action_faite.connect(func(it: Interactif) -> void:
 		if it.nom.get_slice(":", 0) in ["freins", "pieces", "vidange", "prepa"]:
 			mains.coup())
+
+
+func _reglages_changes() -> void:
+	_t = 0.0
+	if jeu.atelier and jeu.atelier.gestes_detailles != Reglages.gestes_detailles:
+		jeu.atelier.regler_gestes(Reglages.gestes_detailles)
 
 
 static func _liste(l: Array) -> String:
@@ -172,7 +185,11 @@ func ouvrir() -> Panneau:
 	return p
 
 
+## Rappel dans la fiche de travail, sauf quand l'étape suivante le dit déjà.
 func texte_fiche() -> String:
+	var e := jeu.get_node_or_null("EtapeSuivante") as EtapeSuivante
+	if e and e.phrase != "":
+		return ""          # l'étape suivante le dit déjà
 	var l := manquants() if chariot.visible else ([] as Array[String])
 	return "" if l.is_empty() else "[color=#fbb83f]▶ Prendre les outils à la servante[/color] (%d, chariot rouge près de la voiture)" % l.size()
 
@@ -258,36 +275,35 @@ func _placer(v: Voiture) -> void:
 	chariot.visible = true
 
 
-## Chariot rouge à tiroirs, plateau et bac magnétique.
+## Chariot rouge à tiroirs, plateau et bac magnétique : un seul maillage, deux appels de dessin.
 func _batir() -> Node3D:
-	var n := Node3D.new()
+	var n := MeshInstance3D.new()
 	n.name = "Servante"
-	add_child(n)
-	var rouge := Outils3D.materiau(Color(0.72, 0.1, 0.08), 0.35, 0.3)
-	var acier := Outils3D.materiau(Color(0.22, 0.23, 0.25), 0.5, 0.5)
-	var alu := Outils3D.materiau(Color(0.78, 0.8, 0.83), 0.3, 0.85)
-	Outils3D.boite(n, Vector3(0.78, 0.62, 0.44), Vector3(0, 0.46, 0), rouge)
-	Outils3D.boite(n, Vector3(0.82, 0.03, 0.48), Vector3(0, 0.785, 0), acier)
+	var a := MainsOutil.Assemblage.new()
+	var en := func(x: float, y: float, z: float) -> Transform3D: return Transform3D(Basis.IDENTITY, Vector3(x, y, z))
+	a.boite(false, 0.78, 0.62, 0.44, "rouge", en.call(0, 0.46, 0))
+	a.boite(false, 0.82, 0.03, 0.48, "sombre", en.call(0, 0.785, 0))
 	for k in 4:
-		Outils3D.boite(n, Vector3(0.7, 0.012, 0.012), Vector3(0, 0.28 + k * 0.14, 0.223), acier)
-		Outils3D.boite(n, Vector3(0.34, 0.02, 0.022), Vector3(0, 0.34 + k * 0.14, 0.23), alu)
+		a.boite(false, 0.7, 0.012, 0.012, "noir", en.call(0, 0.28 + k * 0.14, 0.223))
+		a.boite(true, 0.34, 0.02, 0.022, "chrome", en.call(0, 0.34 + k * 0.14, 0.23))
 	for sx: float in [-0.34, 0.34]:
 		for sz: float in [-0.17, 0.17]:
-			Outils3D.cylindre(n, 0.05, 0.04, Vector3(sx, 0.07, sz), acier, 12).rotation.z = PI * 0.5
-	Outils3D.cylindre(n, 0.13, 0.03, Vector3(-0.02, 0.81, 0), Outils3D.materiau(Color(0.85, 0.4, 0.1), 0.5), 20)
-	Outils3D.boite(n, Vector3(0.03, 0.025, 0.24), Vector3(0.27, 0.812, 0.0), Outils3D.materiau(Color(0.9, 0.7, 0.1), 0.6))
-	Outils3D.boite(n, Vector3(0.02, 0.02, 0.26), Vector3(0.33, 0.81, 0.02), alu)
-	Outils3D.cylindre(n, 0.028, 0.05, Vector3(-0.27, 0.825, 0.08), alu, 14)
-	Outils3D.cylindre(n, 0.022, 0.05, Vector3(-0.27, 0.825, 0.0), alu, 14)
-	Outils3D.cylindre(n, 0.018, 0.05, Vector3(-0.27, 0.825, -0.07), alu, 14)
-	Outils3D.fusionner(n, [])
+			a.cyl(false, 0.05, 0.05, 0.04, "noir", Vector3(sx, 0.07, sz), Vector3.RIGHT, 14)
+	a.cyl(false, 0.13, 0.13, 0.03, "orange", Vector3(-0.02, 0.81, 0), Vector3.UP, 24)
+	a.boite(false, 0.03, 0.025, 0.24, "jaune", en.call(0.27, 0.812, 0.0))
+	a.boite(true, 0.02, 0.02, 0.26, "chrome", en.call(0.33, 0.81, 0.02))
+	for q: Array in [[0.028, 0.08], [0.022, 0.0], [0.018, -0.07]]:
+		a.cyl(true, q[0], q[0], 0.05, "chrome", Vector3(-0.27, 0.825, q[1]), Vector3.UP, 16)
+	n.mesh = a.construire(false)
+	n.visibility_range_end = 40.0
+	add_child(n)
 	return n
 
 
 # ═══════════ Sauvegarde ═══════════
 
 func ecrire() -> Dictionary:
-	return {"pris": pris.duplicate(), "servante": a_la_servante, "gestes": jeu.atelier.gestes_detailles}
+	return {"pris": pris.duplicate()}
 
 
 func lire(d: Dictionary) -> void:
@@ -295,8 +311,6 @@ func lire(d: Dictionary) -> void:
 	for id: Variant in d.get("pris", []):
 		if NOMS.has(id):
 			pris.append(str(id))
-	a_la_servante = bool(d.get("servante", true))
-	jeu.atelier.gestes_detailles = bool(d.get("gestes", true))
 	_t = 0.0
 
 

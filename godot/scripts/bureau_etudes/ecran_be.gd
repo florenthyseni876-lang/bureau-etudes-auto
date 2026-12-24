@@ -215,6 +215,32 @@ func carte_boutons(o: Container, t: String, sous: String, lignes: Array, boutons
 	return v
 
 
+## Prix à taper dans la monnaie de l'année (js/22 : le prix se modifie dans le tableau) ; `action.call(prix)` en valeur du jeu.
+func saisie_prix(o: Container, valeur: float, action: Callable) -> LineEdit:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	o.add_child(h)
+	var l := LineEdit.new()
+	l.name = "Prix"
+	l.text = str(int(OutilsBE.rond(e.en_monnaie(valeur))))
+	l.max_length = 10
+	l.custom_minimum_size.x = 150.0
+	l.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	l.tooltip_text = "Prix exact, en %s de %d : tapez-le, puis « Fixer ce prix »." % [EntrepriseBE.nom_monnaie(float(e.G.y)), int(e.G.y)]
+	h.add_child(l)
+	var fixer := func(_t := "") -> void:
+		var chiffres := ""
+		for c in l.text:
+			chiffres += c if c in "0123456789" else ""
+		if chiffres.to_float() > 0.0:
+			action.call(e.depuis_monnaie(chiffres.to_float()))
+		else:
+			Interface.notifier("Tapez un prix en chiffres.", "attention")
+	l.text_submitted.connect(fixer)
+	h.add_child(_bouton("Fixer ce prix", fixer))
+	return l
+
+
 func jauge(o: Container, part: float, c := BLEU) -> void:
 	var b := ProgressBar.new()
 	b.max_value = 1.0

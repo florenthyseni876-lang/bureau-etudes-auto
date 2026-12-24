@@ -17,6 +17,8 @@ var _premier_reglage: Control
 var _attente_touche := ""          ## action en cours de réattribution (on attend une touche)
 var _boutons_touches := {}
 var _case_perf: CheckButton
+var _cases_atelier := {}           ## réglage → CheckButton (aussi modifiables dans le guide du mécanicien)
+var _etape_suivante: OptionButton
 
 
 func _ready() -> void:
@@ -201,6 +203,23 @@ func _construire_reglages() -> void:
 		Reglages.modifier("disposition", i)
 		_maj_touches())
 	_ligne(v, "Lettres affichées des touches", dispo)
+	# atelier
+	var ta := Label.new()
+	ta.text = "Atelier"
+	ta.add_theme_font_size_override("font_size", 18)
+	v.add_child(ta)
+	for r: Array in [["gestes_detailles", "Gestes détaillés (sinon, les boutons suffisent)"], ["outils_soi_meme", "Prendre les outils soi-même, à la servante"]]:
+		var cb := CheckButton.new()
+		cb.button_pressed = bool(Reglages.get(r[0]))
+		cb.toggled.connect(func(b: bool) -> void: Reglages.modifier(r[0], b))
+		_cases_atelier[r[0]] = cb
+		_ligne(v, r[1], cb)
+	_etape_suivante = OptionButton.new()
+	for e in Reglages.ETAPES_SUIVANTES:
+		_etape_suivante.add_item(e)
+	_etape_suivante.selected = Reglages.etape_suivante
+	_etape_suivante.item_selected.connect(func(i: int) -> void: Reglages.modifier("etape_suivante", i))
+	_ligne(v, "Montrer l'étape suivante", _etape_suivante)
 	# touches
 	var t := Label.new()
 	t.text = "Touches (clic, puis appuyez sur la nouvelle touche)"
@@ -236,6 +255,10 @@ func _construire_reglages() -> void:
 func _sur_reglages() -> void:
 	if _case_perf:
 		_case_perf.set_pressed_no_signal(Reglages.afficher_performances)
+	for k: String in _cases_atelier:
+		(_cases_atelier[k] as CheckButton).set_pressed_no_signal(bool(Reglages.get(k)))
+	if _etape_suivante:
+		_etape_suivante.selected = Reglages.etape_suivante
 
 
 func _maj_touches() -> void:

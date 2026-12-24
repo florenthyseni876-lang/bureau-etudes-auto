@@ -280,6 +280,8 @@ func _test_atelier_vidange() -> Array:
 	await _vu(b, func(x: Dictionary) -> bool: return x.ordres[id].capot == 1.0)
 	r.ouvert = await faire.call("remplissage", func(x: Dictionary) -> bool: return x.remplissage_ouvert)
 	await _vu(b, func(x: Dictionary) -> bool: return x.ordres[id].gestes[0].remplissage_ouvert)
+	r.entonnoir = await faire.call("entonnoir", func(x: Dictionary) -> bool: return x.entonnoir)
+	await _vu(b, func(x: Dictionary) -> bool: return x.ordres[id].gestes[0].entonnoir)
 	# verser : l'invité tient la touche, l'hôte compte les litres ; il relâche, ça s'arrête
 	await b.dire("point", ["vidange:%s:verser" % id, "tenir"])
 	r.verse = await _jusqua(func() -> bool: return e.call().rempli, 30.0)

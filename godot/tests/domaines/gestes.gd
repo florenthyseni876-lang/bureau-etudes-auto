@@ -296,7 +296,16 @@ func _famille_pieces(o: Dictionary) -> GestesPieces:
 
 
 ## Toutes les étapes génériques d'une pièce : fixations, couvercle, dépose, pose, couvercle, fixations.
-func _piece_generique(o: Dictionary, id: String, journal: Array[String]) -> bool:
+## Filtre d'habitacle : la portière passager s'ouvre avant et se referme après.
+func _piece_generique(o: Dictionary, id: String, j: Array[String]) -> bool:
+	if id == "filtre_hab" and not await _faire(o, "p/portiere", j):
+		return false
+	if not await _piece_seule(o, id, j):
+		return false
+	return id != "filtre_hab" or await _faire(o, "p/portiere", j)
+
+
+func _piece_seule(o: Dictionary, id: String, journal: Array[String]) -> bool:
 	var sp: Dictionary = GestesPieces.SPECS[id]
 	var n := (sp.fix as Array).size()
 	var pas := []
@@ -439,6 +448,7 @@ func _test_courroie() -> Array:
 ## Compétences au plus haut, outils en main, poste sans limite de niveau.
 func _expert(ids: Array) -> void:
 	var a := jeu.atelier
+	Outillage.de(jeu).pris.assign(Outillage.NOMS.keys())
 	for k: String in Catalogues.donnees("travaux").get("noms_competences", {}):
 		a.xp[k] = 5000.0
 	a.inventaire.outils["cle_dyn"] = 1
@@ -1026,6 +1036,13 @@ func _test_panne_huile() -> Array:
 	return [ok, "huile seule : étapes sans filtre %s, vidange finie %s ; filtre vu après : « %s », changé %s" % [seule, huile, manque, o.done.has("filtre_huile")]]
 
 
+## Outils que la servante propose pour cette voiture.
+func _outils_de(o: Dictionary) -> Array[String]:
+	var s := Outillage.de(jeu)
+	s._travail = {"ordre": o}
+	return s.necessaires()
+
+
 func _test_pannes_toutes() -> Array:
 	var a := jeu.atelier
 	var refs: Array = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/pannes_references.json")).essais
@@ -1048,6 +1065,8 @@ func _test_pannes_toutes() -> Array:
 			var x := a.inspecter(o, id)
 			if x != "":
 				ecarts.append("%s/%s : %s" % [r.symp, id, x])
+			elif OutilsGeste.pour_piece(id).any(func(k: String) -> bool: return not _outils_de(o).has(k)):
+				ecarts.append("%s/%s : outils absents de la servante" % [r.symp, id])
 			elif not a.pieces_par_gestes(o).has(id):
 				ecarts.append("%s/%s sur %s : sans gestes" % [r.symp, id, r.mdl])
 			n += 1

@@ -333,6 +333,7 @@ func _test_soi_meme() -> Array:
 
 
 func _test_vidange_rue() -> Array:
+	Outillage.de(jeu).pris.assign(Outillage.NOMS.keys())      # la servante a ses propres tests (outillage)
 	var ma := _ma()
 	var a := jeu.atelier
 	_ruiner(ma, "huile")
@@ -383,6 +384,7 @@ func _clic(pos: Vector2, bouton: MouseButton) -> void:
 
 ## Vrais événements : le joueur vise le bouchon de vidange, clic droit, clic sur le bouchon, 1re ligne du menu, puis il sort.
 func _test_vue_rue() -> Array:
+	Outillage.de(jeu).pris.assign(Outillage.NOMS.keys())      # la servante a ses propres tests (outillage)
 	var ma := _ma()
 	_ruiner(ma, "huile")
 	ma.ranger("outil", "cric")

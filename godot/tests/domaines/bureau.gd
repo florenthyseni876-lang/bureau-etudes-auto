@@ -6,10 +6,13 @@ func tests() -> Array:
 	return [
 		["Modèle moteur : moteurs connus et conceptions au hasard = web", _test_moteurs],
 		["Modèle véhicule : masses, aérodynamique, départ arrêté, vitesse, freins, tenue, consommation, coûts, contrôles = web", _test_vehicules],
+		["Fiche chiffrée de chaque étape, étagement et tableaux = web ; lecture des courbes à la souris et aux flèches", _test_fiches],
 		["Entreprise : 7 parties complètes, trimestre par trimestre (marché, presse, rivaux, marketing, courses) = web", _test_entreprise],
 		["Banc d'essai : températures, huile, pannes, accélération à fond et casse de 40 moteurs = web", _test_banc],
 		["Marque jouée dans le jeu : fondation dans l'usine, conception en sept étapes, lancement, ventes, course, sauvegarde", _test_marque],
 		["Moteur en 3D : pièces, explications et encombrement = web, mouvement, écorché, chaleur", _test_moteur_3d],
+		["Voiture en 3D : vues droites cotées, éléments repérés, tout le dessin réparti entre les éléments", _test_vues_cotees],
+		["Moteur entier dessiné en coupe : ordre d'allumage, pistons, toutes les architectures ; interrupteur du banc", _test_coupe_moteur],
 		["Essais : casse au départ arrêté, vitesse stabilisée, endurance et fiche technique de 40 voitures = web", _test_essais],
 		["Écran des essais : piste, décors, vues, endurance, casse et remise en état", _test_ecran_essais],
 		["Missions d'ingénieur : cahiers des charges et notes de 30 voitures = web", _test_missions],
@@ -110,6 +113,75 @@ func _test_vehicules() -> Array:
 				ecarts.append("%s · %s" % [x.nom, e.left(260)])
 				break
 	return [ecarts.is_empty(), "%d voitures, %.0f ms par voiture ; %d écart(s) : %s" % [(ref.cas as Array).size(), calcul / 1000.0 / (ref.cas as Array).size(), ecarts.size(), " | ".join(ecarts.slice(0, 6)) if not ecarts.is_empty() else "aucun"]]
+
+
+func _test_fiches() -> Array:
+	var ref: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tests/domaines/bureau_fiches_references.json"))
+	var ecarts: Array[String] = []
+	var n := 0
+	var net := func(l: Array) -> Array: return l.map(func(x: Array) -> Array: return x.map(func(t: Variant) -> String: return str(t).replace("\u00a0", " ").replace("−", "-")))
+	for x: Dictionary in ref.cas:
+		var s := OutilsBE.conception(x.S)
+		var E := MoteurBE.new(s)
+		var C := VehiculeBE.new(s, E)
+		for id: String in x.etapes:
+			var w: Dictionary = x.etapes[id]
+			var l := {"faits": FichesEtapeBE.faits(id, E, C), "notes": FichesEtapeBE.notes(id, E, C).map(func(q: Array) -> Array: return [q[0], OutilsBE.nombre(q[1])]),
+				"table": FichesEtapeBE.valeurs_moteur(E) if id == "moteur" else (FichesEtapeBE.rapports(C) if id == "transmission" else [])}
+			for k: String in l:
+				var moi: Array = net.call(l[k])
+				var web: Array = net.call(w[k])
+				n += web.size()
+				if moi != web:
+					for i in maxi(moi.size(), web.size()):
+						if i >= moi.size() or i >= web.size() or moi[i] != web[i]:
+							ecarts.append("%s · %s : %s / %s" % [x.nom, id, moi[i] if i < moi.size() else "—", web[i] if i < web.size() else "—"])
+							break
+			if w.has("equilibre") and w.equilibre != FichesEtapeBE.equilibre(C):
+				ecarts.append("%s : équilibre" % x.nom)
+			if w.has("trace"):
+				var e := _different(FichesEtapeBE.dents(C), w.trace, "étagement")
+				if e != "":
+					ecarts.append("%s · %s" % [x.nom, e.left(160)])
+	# à l'écran : la fiche remplace le dessin et suit un réglage ; le curseur lit la courbe
+	var ec := EcranConception.ouvrir_libre(jeu.get_meta("carriere"), true)
+	await _images(3)
+	ec.choisir_onglet(2)
+	await _images(3)
+	var g := ec._etagement
+	g.grab_focus()
+	for i in 3:
+		await _touche_ui("ui_right")
+	var lu := g.texte_lu()
+	ec._chiffres.button_pressed = true
+	ec._chiffres.pressed.emit()
+	await _images(2)
+	var lire_ := func() -> String: return " | ".join(ec._fiche.find_children("*", "Label", true, false).map(func(t: Label) -> String: return t.text))
+	var avant: String = lire_.call()
+	ec._change("final", float(ec.e.S.final) + 0.8)
+	await _images(20)
+	var apres: String = lire_.call()
+	if not "Croisière à 130" in avant or avant == apres or g.is_visible_in_tree() or not "tr/min" in lu or not "km/h" in lu:
+		ecarts.append("écran : %s … lu « %s »" % [avant.left(80), lu])
+	Interface.fermer_tout()
+	return [ecarts.is_empty(), "%d voitures, %d valeurs affichées comme sur le web ; curseur : « %s » ; %d écart(s) : %s" % [(ref.cas as Array).size(), n, lu, ecarts.size(), " | ".join(ecarts.slice(0, 5)) if not ecarts.is_empty() else "aucun"]]
+
+
+## Enregistrer un moteur ouvre l'atelier de montage : on le referme.
+func _fermer_montage() -> void:
+	await _images(2)
+	if _p() is EcranMontage:
+		_p().fermer()
+		await _images(2)
+
+
+func _touche_ui(action: String) -> void:
+	for appui: bool in [true, false]:
+		var ev := InputEventAction.new()
+		ev.action = action
+		ev.pressed = appui
+		get_viewport().push_input(ev, true)
+		await _images(1)
 
 
 func _lancer(e: EntrepriseBE, nom: String) -> String:
@@ -332,6 +404,7 @@ func _test_marque() -> Array:
 	bb.fermer()
 	await _images(2)
 	c.appuyer("Enregistrer ce moteur")
+	await _fermer_montage()
 	await _images(1)
 	var pe := e.moteur.peakP
 	c._change("bore", 70.0)
@@ -378,6 +451,9 @@ func _test_marque() -> Array:
 				var r := CompetitionBE.engager(e, ev.key, "m1", CompetitionBE.pilotes(int(ev.y))[4].n, 2)
 				vues.engage = r
 			a.appuyer("Trimestre suivant")
+		elif a is LancementBE:
+			vues.lancement = true
+			a.appuyer("Passer")
 		elif a is CourseBE:
 			vues.course = true
 			a.appuyer("Aller à l'arrivée")
@@ -393,8 +469,20 @@ func _test_marque() -> Array:
 			a.appuyer("Refermer le journal")
 		await _images(2)
 	var m: Dictionary = e.G.models[0]
-	if float(m.sold) <= 0.0 or not vues.has("journal") or not vues.has("course"):
+	if float(m.sold) <= 0.0 or not vues.has("journal") or not vues.has("lancement") or not vues.has("course"):
 		err.append("vendues %s, fenêtres vues %s, faillite %s" % [m.sold, vues.keys(), e.G.over])
+	# un prix tapé dans la monnaie de l'année ; les articles du journal disent la même chose que le web (js/22 longReview)
+	q.choisir_onglet(1)
+	await _images(2)
+	var champ := q._onglets.get_tab_control(1).find_children("Prix", "LineEdit", true, false)[0] as LineEdit
+	champ.text = "12 345"
+	champ.text_submitted.emit(champ.text)
+	await _images(2)
+	if int(OutilsBE.rond(e.en_monnaie(float(m.price)))) != 12345:
+		err.append("prix tapé : %s" % e.prix(float(m.price)))
+	var art := " ".join(JournalBE.article(e, {"note": 11.0, "pros": ["un moteur souple", "un prix serré"], "cons": ["un coffre étroit"]}, {"name": "Essai", "price": 1.0, "met": {"body": "berline", "P": 60.0, "dw": 1.0, "defects": ["Freinage"]}}, false))
+	if art != "Nous avons pris le volant de la nouvelle Essai. Côté qualités, on retient un moteur souple, et un prix serré. Seul regret : un coffre étroit. Plus ennuyeux, notre voiture d'essai a connu des pannes (freinage). Notre verdict : correcte, sans plus.":
+		err.append("article : " + art)
 	# toutes les pages se construisent, à la manette aussi (LB / RB)
 	for i in 7:
 		q.choisir_onglet(i)
@@ -835,6 +923,7 @@ func _test_mode_libre() -> Array:
 	p = _p()
 	p._change("bore", 91.0)
 	p.appuyer("Enregistrer ce moteur")
+	await _fermer_montage()
 	await _images(1)
 	p.fermer()
 	await _images(1)
@@ -1121,6 +1210,7 @@ func _test_menu_libre() -> Array:
 		if tour == 0:
 			p._change("bore", 93.0)
 			p.appuyer("Enregistrer ce moteur")
+			await _fermer_montage()
 			p.appuyer("Essayer ce moteur au banc")
 			await _images(3)
 			_p().fermer()
@@ -1161,3 +1251,112 @@ func _test_quitter_libre() -> Array:
 	var texte := str(sortie[0])
 	effacer.call()
 	return [code == 0 and avant.size() > 100 and avant == apres and bore == 94.0 and not texte.contains("SCRIPT ERROR"), "code %d, partie de %d octets %s, projet libre %s" % [code, avant.size(), "identique" if avant == apres else "MODIFIÉE", "gardé" if bore == 94.0 else "PERDU : " + texte.right(600)]]
+
+
+func _test_vues_cotees() -> Array:
+	var err := []
+	var v := Vue3dBE.new()
+	v.custom_minimum_size = Vector2(460, 240)
+	add_child(v)
+	v.size = Vector2(460, 240)
+	for x: Array in [["berline", "classique", "acet"], ["berline", "ponton", "rond"], ["supercar", "moderne", "led"], ["coupe", "ailerons", "halo"]]:
+		var s := OutilsBE.conception({"body": x[0], "style": x[1], "lights": x[2], "wing": "wing"})
+		v.montrer(s)
+		await _images(2)
+		var b := OutilsBE.t("BODY", s.body)
+		# mêmes triangles, avec ou sans les éléments à part
+		var entier := Voiture3dBE.creer(s)
+		var a := _triangles(entier)
+		var r := _triangles(v._modele)
+		entier.free()
+		if a != r or a == 0:
+			err.append("%s : %d triangles, %d par éléments" % [x[1], a, r])
+		if v.elements().has("ailes") != (x[1] == "classique") or not v.elements().has("phares"):
+			err.append("%s : éléments %s" % [x[1], v.elements().keys()])
+		for vue: String in ["profil", "face", "arriere", "dessus"]:
+			v.choisir_vue(vue)
+			await _images(2)
+			var textes := " ".join(v.cotes().map(func(q: Array) -> String: return q[0]))
+			var attendu: String = ("Longueur " + OutilsBE.nombre(float(b.L), 0)) if vue in ["profil", "dessus"] else ("Largeur " + OutilsBE.nombre(float(b.W), 0))
+			if not textes.contains(attendu):
+				err.append("%s %s : « %s » sans « %s »" % [x[1], vue, textes, attendu])
+			for q: Array in v.cotes():        # la voiture et ses cotes tiennent dans le cadre, la première extrémité à gauche ou en bas
+				var p0 := v._camera.unproject_position(q[1])
+				var p1 := v._camera.unproject_position(q[2])
+				var cadre := Rect2(Vector2(38, 4), v.size - Vector2(76, 8))
+				if not cadre.has_point(p0) or not cadre.has_point(p1) or p0.x > p1.x + 0.5 or p0.y < p1.y - 0.5:
+					err.append("%s %s : « %s » de %s à %s" % [x[1], vue, q[0], p0, p1])
+		v.choisir_vue("3d")
+	for k: String in v.elements():
+		if not v.reperer(k):
+			err.append("%s non repéré" % k)
+		for m: String in v.elements():
+			if ((v.elements()[m] as MeshInstance3D).material_override != null) != (m == k):
+				err.append("%s repéré : %s" % [k, m])
+	v.reperer("phares")
+	v.montrer(OutilsBE.conception({"body": "berline", "style": "bio"}))
+	if (v.elements().phares as MeshInstance3D).material_override == null:
+		err.append("repère perdu en changeant de style")
+	if v.reperer("ailes") or v.reperer(""):
+		err.append("élément absent annoncé présent")
+	v.queue_free()
+	await _images(1)
+	return [err.is_empty(), "4 voitures, 5 angles, 11 éléments ; erreurs : %s" % ("aucune" if err.is_empty() else " | ".join(err))]
+
+
+static func _triangles(n: Node) -> int:
+	var t := 0
+	for m: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		t += m.mesh.get_faces().size() / 3
+	return t
+
+
+func _test_coupe_moteur() -> Array:
+	var err := []
+	var v := CoupeMoteurBE.new()
+	v.size = Vector2(420, 300)
+	add_child(v)
+	var vus := 0
+	var cfg: Dictionary = OutilsBE.table("CFG")
+	for k: String in cfg:
+		var s := OutilsBE.conception({"config": k, "aspiration": "turbo"})
+		var E := MoteurBE.new(s)
+		if E.rot:
+			continue
+		vus += 1
+		v.montrer(E)
+		v.angle = 1.0
+		await _images(1)
+		var feux := v.rangee()
+		var attendu := int(E.c.n) if E.c.lay == "I" else (int(E.c.n) >> 2 if E.c.get("w") else int(E.c.n) >> 1)
+		if feux.size() != attendu:
+			err.append("%s : rangée de %d" % [k, feux.size()])
+		# à son allumage, le piston est au point mort haut, calotte à 3 mm du plan de joint
+		for f: float in feux:
+			v.angle = deg_to_rad(f)
+			if absf(v.hauteur(v.angle - deg_to_rad(f)) + v._pc + 3.0 - v._joint) > 0.01 or minf(v.depuis_feu(f), 720.0 - v.depuis_feu(f)) > 0.01:
+				err.append("%s : allumage à %.0f°" % [k, f])
+	v.queue_free()
+	var car: Carriere = jeu.get_meta("carriere")
+	var avant := car.marque
+	var e := EntrepriseBE.new()
+	car.marque = e
+	e.fonder({"co": "Essais", "y": 1990, "cash": 9e7, "debt": 0.0, "fac": 2, "rep": 40.0})
+	e.concevoir()
+	e.calculer()
+	var b := EcranBanc.ouvrir(car)
+	await _images(2)
+	b._vue._bouton_coupe.button_pressed = true
+	if not b.banc.marche:
+		b._demarrer()
+	var a0 := b._vue.coupe.angle
+	await _images(8)
+	if not b._vue.coupe.visible or b._vue.vue.visible or is_equal_approx(a0, b._vue.coupe.angle):
+		err.append("banc : coupe %s, angle %.2f → %.2f" % [b._vue.coupe.visible, a0, b._vue.coupe.angle])
+	b._vue._bouton_coupe.button_pressed = false
+	if b._vue.coupe.visible or not b._vue.vue.visible or not b._vue._liste.visible:
+		err.append("retour à la 3D")
+	Interface.fermer_tout()
+	car.marque = avant
+	await _images(2)
+	return [err.is_empty() and vus > 8, "%d architectures ; erreurs : %s" % [vus, "aucune" if err.is_empty() else " | ".join(err)]]

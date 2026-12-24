@@ -9,6 +9,7 @@ func tests() -> Array:
 		["Voiture de la ville : arrêt au feu rouge, départ au vert", _test_arret_feu],
 		["10 minutes simulées à densité maximale : ni accident ni blocage", _test_dix_minutes],
 		["Piétons : trottoirs, passages au rouge des voitures", _test_pietons],
+		["Terrasses, bancs et abribus occupés selon l'heure", _test_habitues],
 		["Choc du joueur contre une voiture de la ville", _test_choc],
 		["Budget : logique et appels de rendu à densité maximale", _test_budget, MESURE],
 	]
@@ -232,3 +233,58 @@ func _test_budget() -> Array:
 	var ok: bool = ms < BUDGET_TEST_MS and s.voitures >= 40 and s.pietons >= 60 and s.appels <= 14
 	return [ok, "%d voitures, %d piétons : %.2f ms par image (simulation + écriture des instances, meilleur de %d passages ; objectif 3 ms sur la machine du joueur, limite du test %.0f ms) ; %d appels de rendu au plus (%d modèles de carrosserie, roues, piétons)" % [
 		s.voitures, s.pietons, ms, SERIES_BUDGET, BUDGET_TEST_MS, s.appels, s.appels - 2]]
+
+
+## Terrasses posées hors du passage et des portes ; en journée des gens assis près du joueur, personne la nuit ; ni arrivée ni
+## départ sous les yeux du joueur ; les passants gardent leurs places dans le MultiMesh.
+func _test_habitues() -> Array:
+	var erreurs: Array[String] = []
+	var c := _circ()
+	var places: Array[Dictionary] = jeu.ville.mobilier.places
+	var genres := {}
+	for q in places:
+		genres[q.genre] = int(genres.get(q.genre, 0)) + 1
+		if q.genre == "terrasse":
+			for axe: float in Monde.RZ + Monde.RX:
+				var d: float = absf((q.pos.z if axe in Monde.RZ else q.pos.x) - axe)
+				if d < 10.2 and Monde.RZ.has(axe) and Monde.RX.all(func(x: float) -> bool: return absf(q.pos.x - x) > 13.0):
+					erreurs.append("chaise à %.1f m de l'axe de la rue" % d)
+	for g: String in Habitues.HEURES:
+		if int(genres.get(g, 0)) < 8:
+			erreurs.append("%s : %d places" % [g, genres.get(g, 0)])
+	# les terrasses du centre à 11 h, 21 h puis 3 h
+	c.auto = false
+	c.imposer_densite(10, 0)
+	var centre: Vector3 = places.filter(func(q: Dictionary) -> bool: return q.genre == "terrasse")[0].pos
+	c.joueur_fixe = centre
+	var comptes: Array[int] = []
+	for h: float in [11.0, 3.0]:
+		Partie.minute = h * 60.0
+		for k in 30:
+			c.etape(0.05)
+		c.habitues.ecrire(0.05)
+		comptes.append(c.habitues.assis())
+		if h == 11.0:
+			for p in c.habitues.gens:
+				if p.on and p.pose >= Habitues.Pose.ASSIS and (p.y > 0.0 or p.k < 0.85):
+					erreurs.append("assis trop haut ou enfant seul")
+			if not c.pietons.all(func(p: Dictionary) -> bool: return p.i < Circulation.MAX_P):
+				erreurs.append("places mélangées")
+			# à 3 h, seuls ceux qu'on ne voit pas s'en vont
+			for p in c.habitues.gens:
+				p.vu = p.on and not c.habitues._discret(p.x, p.z)
+		else:
+			for p in c.habitues.gens:
+				if p.vu and not p.on:
+					erreurs.append("départ sous les yeux du joueur")
+	if comptes[0] < 6:
+		erreurs.append("%d personnes à 11 h" % comptes[0])
+	c.vider()
+	c.etape(0.4)
+	comptes.append(c.habitues.assis())
+	if comptes[2] != 0:
+		erreurs.append("%d personnes à 3 h" % comptes[2])
+	c.auto = true
+	c.joueur_fixe = Vector3.INF
+	return [erreurs.is_empty(), "%d terrasses, places %s ; installés à 11 h : %d, à 3 h : %d encore en vue puis %d%s" % [jeu.ville.mobilier.terrasses.nombre, genres,
+		comptes[0], comptes[1], comptes[2], "" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs)]]
