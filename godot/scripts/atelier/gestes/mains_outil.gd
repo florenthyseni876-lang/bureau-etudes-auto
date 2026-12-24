@@ -112,8 +112,10 @@ func _process(dt: float) -> void:
 				p.z = -0.03 + sin(_t * 14.0) * 0.01
 	_verse += ((1.0 if outil == "bidon" and travail else 0.0) - _verse) * minf(1.0, dt * 3.2)
 	if outil == "bidon":
-		r.x = -0.2 - 1.45 * _verse
-		p += Vector3(0, 0.03, -0.02) * _verse
+		# le bidon se couche en restant bas et à droite : le goulot arrive sous le point visé, qui reste visible
+		r.x = -0.2 - 1.0 * _verse
+		r.z = 0.35 * _verse
+		p += Vector3(0.17, -0.2, -0.2) * _verse
 	p.z -= _coup * 0.055
 	p.y -= _change * 0.22
 	r.x += _change * 0.4

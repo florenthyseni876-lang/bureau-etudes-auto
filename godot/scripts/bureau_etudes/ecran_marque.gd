@@ -322,7 +322,7 @@ func _recherche(o: Container) -> void:
 	var labos: Array = OutilsBE.table("LAB")
 	titre_section(o, "%s · %d recherche%s en cours sur %d" % [labos[int(G.lab)][0], (G.resL as Array).size(), "s" if (G.resL as Array).size() > 1 else "", pl])
 	for r: Dictionary in G.resL:
-		var c := carte(o, OutilsBE.t("TECH", r.id).n, "encore %d trimestre%s" % [int(r.left), "s" if int(r.left) > 1 else ""], [], [], BLEU)
+		var c := carte_prete(o, OutilsBE.t("TECH", r.id).n, "encore %d trimestre%s" % [int(r.left), "s" if int(r.left) > 1 else ""], [], [], BLEU)
 		jauge(c.get_child(0) as Container, 1.0 - float(r.left) / float(r.tot))
 	if _message != "":
 		note(o, _message, ORANGE)

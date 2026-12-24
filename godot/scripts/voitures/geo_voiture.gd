@@ -92,6 +92,19 @@ func colorer(col: Color) -> GeoVoiture:
 	return self
 
 
+## Enlève les triangles dont les trois sommets ont une de ces couleurs et sont dans la boîte (les sommets restent).
+func retirer(teintes: Array, boite: AABB) -> void:
+	var garde := PackedByteArray()
+	garde.resize(p.size())
+	for j in p.size():
+		garde[j] = 0 if boite.has_point(p[j]) and teintes.any(func(t: Color) -> bool: return t.is_equal_approx(c[j])) else 1
+	var reste := PackedInt32Array()
+	for k in range(0, i.size(), 3):
+		if garde[i[k]] + garde[i[k + 1]] + garde[i[k + 2]] > 0:
+			reste.append_array(i.slice(k, k + 3))
+	i = reste
+
+
 func copie() -> GeoVoiture:
 	var g := GeoVoiture.new()
 	g.p = p.duplicate()

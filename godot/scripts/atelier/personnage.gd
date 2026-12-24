@@ -122,8 +122,8 @@ func habiller(ap: Dictionary, p_tenue := "ville") -> void:
 
 
 static func _batir(v: Dictionary) -> void:
-	CorpsPersonnage.maillage(v, true)
-	CorpsPersonnage.maillage(v, false)
+	CorpsPersonnage.calculer(v, true)
+	CorpsPersonnage.calculer(v, false)
 
 
 func _poser_corps() -> void:

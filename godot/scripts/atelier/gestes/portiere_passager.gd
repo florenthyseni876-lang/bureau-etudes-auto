@@ -6,67 +6,74 @@ extends Node3D
 ##   creer(voiture) · ouvrir(vrai/faux) · ouverte · poignee (point à viser) · liberer()
 
 const ANGLE := 1.15
-const SG := -1.0                    ## côté passager : x négatif
+const GARNITURE := 0.17            ## m : épaisseur de la contre-porte, vers l'intérieur
 
 var ouverte := false
 var poignee := Node3D.new()
 var _angle := 0.0
-var _boite := AABB()
-var _caisse: MeshInstance3D
-var _origine: Mesh
-var _reste: ArrayMesh
-var _battant: ArrayMesh
-var _vue := MeshInstance3D.new()
-var _contre := Node3D.new()
 var _tache := -1
-var _arrays: Array = []
-var _resultat: Array = []
+var _carrosserie: Carrosserie
+var _zf := 0.0
+var _zr := 0.0
+var _hw := 0.0
+## Maillages à partager : {mi, origine, boite, arrays, resultat, reste, battant, vue}
+var _parts: Array[Dictionary] = []
 
 
 static func creer(v: Voiture) -> PortierePassager:
 	var p := PortierePassager.new()
 	p.name = "PortierePassager"
-	var c := v.carrosserie
-	var S: FormeCaisse = c.modele.S
-	p._caisse = c.caisse
-	p._origine = c.caisse.mesh
-	var zf := float(S.reperes.dz0)
-	var zr := float(S.reperes.d_rear)
-	var haut := INF
-	for k in 9:
-		haut = minf(haut, S.roof_y(lerpf(zr, zf, k / 8.0)) - 0.06)
-	var hw := S.half_w((zf + zr) * 0.5)
-	p._boite = AABB(Vector3(-hw - 0.5, float(S.reperes.sill), zr), Vector3(0.5 + hw * 0.45, haut - float(S.reperes.sill), zf - zr))
-	c.caisse.get_parent().add_child(p)
-	p.position = Vector3(-(hw - 0.03), 0, zf)
-	p._vue.position = -p.position
-	p.add_child(p._vue)
+	p._carrosserie = v.carrosserie
+	var S: FormeCaisse = p._carrosserie.modele.S
+	p._zf = float(S.reperes.dz0)
+	p._zr = float(S.reperes.d_rear)
+	p._hw = S.half_w((p._zf + p._zr) * 0.5)
+	p._carrosserie.caisse.get_parent().add_child(p)
+	p.position = Vector3(-(p._hw - 0.03), 0, p._zf)
 	p.add_child(p.poignee)
-	p.poignee.position = Vector3(-hw - 0.02, float(S.hb) - 0.09, float(S.reperes.poignees[0])) - p.position
-	p._garnir(S, hw, zf, zr)
-	p._contre.visible = false
-	# lire le maillage dans le fil principal, découper dans un autre
-	for i in p._origine.get_surface_count():
-		p._arrays.append(p._origine.surface_get_arrays(i))
-	p._tache = WorkerThreadPool.add_task(p._decouper, true, "Portière")
+	p.poignee.position = Vector3(-p._hw - 0.02, float(S.hb) - 0.09, float(S.reperes.poignees[0])) - p.position
 	return p
 
 
-## Contre-porte : panneau, accoudoir, tirette, haut-parleur (js/44h).
-func _garnir(S: FormeCaisse, hw: float, zf: float, zr: float) -> void:
-	add_child(_contre)
-	_contre.position = -position
-	var noir := Outils3D.materiau(Color(0.12, 0.125, 0.14), 0.85)
-	var gris := Outils3D.materiau(Color(0.34, 0.35, 0.38), 0.7)
+## Lit les maillages à partager et lance la découpe. L'habitacle détaillé n'apparaît que lorsqu'on approche de la voiture : on l'attend,
+## sauf si la portière doit s'ouvrir tout de suite. Faux si la lecture d'un maillage échoue (on recommence à l'image suivante).
+func _preparer() -> bool:
+	var c := _carrosserie
+	var S: FormeCaisse = c.modele.S
 	var bas := float(S.reperes.sill)
-	var hb := float(S.hb)
-	var zm := (zf + zr) * 0.5
-	var l := zf - zr
-	Outils3D.boite(_contre, Vector3(0.05, hb - bas - 0.1, l - 0.08), Vector3(-(hw - 0.085), (bas + hb) * 0.5 - 0.02, zm), noir)
-	Outils3D.boite(_contre, Vector3(0.07, 0.04, 0.36), Vector3(-(hw - 0.13), hb - 0.16, zm - 0.05), gris)
-	Outils3D.boite(_contre, Vector3(0.03, 0.03, 0.16), Vector3(-(hw - 0.12), hb - 0.09, zm + 0.1), gris)
-	var hp := Outils3D.cylindre(_contre, 0.07, 0.02, Vector3(-(hw - 0.115), bas + 0.12, zm + 0.12), gris, 18)
-	hp.rotation.z = PI * 0.5
+	var haut := INF
+	for k in 9:
+		haut = minf(haut, S.roof_y(lerpf(_zr, _zf, k / 8.0)) - 0.06)
+	var corps := c.caisse.get_parent() as Node3D
+	var ok := _ajouter(corps, c.caisse, AABB(Vector3(-_hw - 0.5, bas, _zr), Vector3(0.5 + _hw * 0.45, haut - bas, _zf - _zr)))
+	# la garniture de l'habitacle part avec la tôle
+	var garniture := AABB(Vector3(-_hw - 0.1, bas, _zr), Vector3(0.1 + GARNITURE, haut - bas, _zf - _zr))
+	for m: MeshInstance3D in c.interieur.find_children("*", "MeshInstance3D", true, false):
+		if ok and m.mesh and ((corps.global_transform.affine_inverse() * m.global_transform) * m.get_aabb()).intersects(garniture):
+			ok = _ajouter(corps, m, garniture)
+	if not ok:
+		for d in _parts:
+			(d.vue as Node).queue_free()
+		_parts.clear()
+		return false
+	_tache = WorkerThreadPool.add_task(_decouper, true, "Portière")
+	return true
+
+
+## Lit le maillage (fil principal) et prépare le nœud qui pivotera.
+func _ajouter(corps: Node3D, mi: MeshInstance3D, boite: AABB) -> bool:
+	var rep := corps.global_transform.affine_inverse() * mi.global_transform
+	var vue := MeshInstance3D.new()
+	add_child(vue)
+	vue.transform = Transform3D(rep.basis, rep.origin - position)
+	var d := {"mi": mi, "origine": mi.mesh, "boite": rep.affine_inverse() * boite, "arrays": [], "resultat": [], "vue": vue}
+	_parts.append(d)
+	for i in mi.mesh.get_surface_count():
+		var a := mi.mesh.surface_get_arrays(i)
+		if a.size() != Mesh.ARRAY_MAX or not a[Mesh.ARRAY_VERTEX] is PackedVector3Array:
+			return false
+		(d.arrays as Array).append(a)
+	return true
 
 
 func pret() -> bool:
@@ -80,47 +87,54 @@ func _finir() -> void:
 		return
 	WorkerThreadPool.wait_for_task_completion(_tache)
 	_tache = -1
-	_reste = ArrayMesh.new()
-	_battant = ArrayMesh.new()
-	for i in _resultat.size():
-		var r: Dictionary = _resultat[i]
-		var mat := _origine.surface_get_material(i)
-		# même nombre de surfaces que l'original : les peintures posées par numéro restent justes
-		var a: Array = r.arrays
-		a[Mesh.ARRAY_INDEX] = r.reste if (r.reste as PackedInt32Array).size() > 0 else PackedInt32Array([0, 0, 0])
-		_reste.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-		_reste.surface_set_material(i, mat)
-		a[Mesh.ARRAY_INDEX] = r.battant if (r.battant as PackedInt32Array).size() > 0 else PackedInt32Array([0, 0, 0])
-		_battant.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-		_battant.surface_set_material(i, mat)
-	_resultat.clear()
-	_arrays.clear()
+	for d in _parts:
+		var origine: Mesh = d.origine
+		d.reste = ArrayMesh.new()
+		d.battant = ArrayMesh.new()
+		for i in (d.resultat as Array).size():
+			var r: Dictionary = d.resultat[i]
+			var a: Array = r.arrays
+			# même nombre de surfaces que l'original : les peintures posées par numéro restent justes
+			for q: Array in [[d.reste, r.reste], [d.battant, r.battant]]:
+				a[Mesh.ARRAY_INDEX] = q[1] if (q[1] as PackedInt32Array).size() > 0 else PackedInt32Array([0, 0, 0])
+				(q[0] as ArrayMesh).add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+				(q[0] as ArrayMesh).surface_set_material(i, origine.surface_get_material(i))
+		d.resultat = []
+		d.arrays = []
 
 
 func ouvrir(oui: bool) -> void:
 	ouverte = oui
-	if oui and _tache >= 0:
+	if oui and _parts.is_empty():
+		_carrosserie.detailler_habitacle()
+		_preparer()
+	if oui:
 		_finir()
 	if oui:
 		_montrer(true)
 
 
 func _montrer(coupee: bool) -> void:
-	if not is_instance_valid(_caisse) or _reste == null or (_caisse.mesh == _reste) == coupee:
-		return
-	var mats := []
-	for i in _caisse.get_surface_override_material_count():
-		mats.append(_caisse.get_surface_override_material(i))
-	_caisse.mesh = _reste if coupee else _origine
-	_vue.mesh = _battant if coupee else null
-	_contre.visible = coupee
-	for i in mats.size():
-		_caisse.set_surface_override_material(i, mats[i])
-		if coupee:
-			_vue.set_surface_override_material(i, mats[i])
+	for d in _parts:
+		if not is_instance_valid(d.mi) or not d.has("reste") or ((d.mi as MeshInstance3D).mesh == d.reste) == coupee:
+			continue
+		var mi: MeshInstance3D = d.mi
+		var vue: MeshInstance3D = d.vue
+		var mats := []
+		for i in mi.get_surface_override_material_count():
+			mats.append(mi.get_surface_override_material(i))
+		mi.mesh = d.reste if coupee else d.origine
+		vue.mesh = d.battant if coupee else null
+		vue.material_override = mi.material_override
+		for i in mats.size():
+			mi.set_surface_override_material(i, mats[i])
+			if coupee:
+				vue.set_surface_override_material(i, mats[i])
 
 
 func _process(dt: float) -> void:
+	if _parts.is_empty() and is_instance_valid(_carrosserie) and _carrosserie.interieur is Habitacle:
+		_preparer()
 	pret()
 	var cible := ANGLE if ouverte else 0.0
 	if absf(_angle - cible) > 0.001:
@@ -149,8 +163,9 @@ func _notification(quoi: int) -> void:
 # ═══════════ Découpe ═══════════
 
 func _decouper() -> void:
-	for a: Array in _arrays:
-		_resultat.append(couper(a, _boite))
+	for d in _parts:
+		for a: Array in d.arrays:
+			(d.resultat as Array).append(couper(a, d.boite))
 
 
 ## Partage une surface selon une boîte : {arrays (sommets, dont ceux ajoutés aux coupes), reste, battant (indices)}.

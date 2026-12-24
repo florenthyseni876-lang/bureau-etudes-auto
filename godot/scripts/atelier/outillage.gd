@@ -54,9 +54,9 @@ func manque(demande: Array) -> String:
 	return "Il vous faut : %s. À prendre à la servante, le chariot rouge près de la voiture." % OutilsGeste.dire(demande)
 
 
-## La voiture en cours est-elle dans un garage, où une servante l'attend ?
+## La voiture en cours est-elle dans un garage, où une servante l'attend ? L'invité, lui, a toujours ses outils sur lui.
 func _servante_ici() -> bool:
-	if not is_instance_valid(voiture):
+	if Partie.invite or not is_instance_valid(voiture):
 		return false
 	return _travail.has("commande") or jeu.atelier.garages.keys().any(func(z: String) -> bool:
 		var g := Garage.de_zone(z)
@@ -208,7 +208,7 @@ func _process(delta: float) -> void:
 	if a_pied:
 		var it := jeu.interactions.cible
 		var d := OutilsGeste.demande(it, voiture.carrosserie.modele_id) if it else []
-		if not d.is_empty() and (not NOMS.has(d[0]) or not a_la_servante or pris.has(d[0])):
+		if not d.is_empty() and (not NOMS.has(d[0]) or not a_la_servante or Partie.invite or pris.has(d[0])):
 			mains.prendre(d[0])
 		mains.travail = it != null and (jeu.interactions._maintenu > 0.0 or jeu.interactions._en_continu)
 	if chariot.visible:
@@ -225,7 +225,7 @@ func _chercher() -> void:
 	var meilleure: Voiture = null
 	var travail := {}
 	var d := PRES
-	if jeu.mode == "pieton" and a.gestes_detailles and not Partie.invite:
+	if jeu.mode == "pieton" and a.gestes_detailles:
 		for o: Dictionary in a.ordres:
 			var v := a.voiture_de(o)
 			if v and o.get("etat", "") == "travail" and not a.familles_de(o).is_empty() and v.global_position.distance_to(ici) < d and (a.pont_de(v) != null or v.global_position.distance_to(ici) < 3.0):

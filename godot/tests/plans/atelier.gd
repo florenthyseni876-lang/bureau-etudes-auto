@@ -18,6 +18,13 @@ func plans() -> Dictionary:
 		"atelier_ordinateur": [14.0 * 60, _plan_ordinateur],
 		"atelier_carnet": [15.0 * 60, _plan_carnet],
 		"atelier_guide": [15.0 * 60, _plan_guide],
+		"atelier_guide_niveau2": [15.0 * 60, _plan_guide_onglet.bind("Niveau 2")],
+		"atelier_guide_diagnostic": [15.0 * 60, _plan_guide_onglet.bind("Diagnostic")],
+		"atelier_guide_metier": [15.0 * 60, _plan_guide_onglet.bind("Métier")],
+		"atelier_guide_freins": [15.0 * 60, _plan_pas_a_pas.bind("frein_av")],
+		"atelier_guide_vidange": [15.0 * 60, _plan_pas_a_pas.bind("vidange")],
+		"atelier_catalogue": [14.0 * 60, _plan_catalogue],
+		"atelier_continu": [11.0 * 60, _plan_continu],
 	}
 
 
@@ -128,6 +135,7 @@ func _plan_remplissage() -> void:
 	jeu.atelier.poser_au_sol(_pont())
 	o.st.capot = 1
 	a.e.merge({"fournitures": true, "bac": "range", "bac_vide": true, "bouchon": "serre", "coule": false, "vidange": 1.0, "filtre": "neuf", "remplissage_ouvert": true, "entonnoir": true, "verse": 2.6}, true)
+	Outillage.de(jeu).pris.assign(Outillage.NOMS.keys())
 	await _a_pied()
 	await _attendre(12)
 	var pr: Node3D = (a.gestes_de(o) as GestesVidange).point("remplissage")
@@ -229,3 +237,49 @@ func _plan_carnet() -> void:
 func _plan_guide() -> void:
 	Interface.fermer_tout()
 	GuideAtelier.ouvrir(jeu.atelier)
+
+
+## Le mode automatique continu à l'œuvre : deux voitures, le mécanicien au milieu des gestes de la première.
+func _plan_continu() -> void:
+	Interface.fermer_tout()
+	var a := jeu.atelier
+	a.arrivees_automatiques = false
+	(jeu.get_meta("carriere") as Carriere).embaucher("meca")
+	if jeu.mode == "volant":
+		jeu.descendre()
+	for k: String in ReglesAtelier.competences():
+		a.xp[k] = 900.0
+	for tpl: String in ["plaq_av", "vidange"]:
+		var o := a.faire_venir_client(true, {"tpl": tpl, "mdl": "golf7"}, "garage1")
+		for id: String in o.ordre:
+			a.stock.ajouter("garage1", id, 1)
+	var t := TravailContinu.de(jeu)
+	var r := t.continu()
+	if r != "":
+		push_error(r)
+		return
+	for i in 1500:
+		await get_tree().physics_frame
+		if t.gestes >= 9:
+			break
+	t.set_process(false)
+	await _attendre(16)          # mécanicien figé : la photo le montre au travail
+
+
+func _plan_catalogue() -> void:
+	Interface.fermer_tout()
+	PanneauxAtelier.ordinateur(jeu.atelier, "garage1", {"huile": 6, "filtre_huile": 5}).montrer_onglet("Pièces courantes")
+	await _attendre(4)
+
+
+func _plan_guide_onglet(nom: String) -> void:
+	Interface.fermer_tout()
+	GuideAtelier.ouvrir(jeu.atelier).montrer_onglet(nom)
+	await _attendre(4)
+
+
+func _plan_pas_a_pas(tpl: String) -> void:
+	Interface.fermer_tout()
+	var t := ReglesAtelier.modele_travaux(tpl)
+	GuideTravaux.ouvrir(jeu.atelier, str(t[1]), t[2])
+	await _attendre(4)

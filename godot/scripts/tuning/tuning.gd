@@ -95,6 +95,7 @@ func appliquer() -> void:
 	if sig == _applique:
 		return
 	_applique = sig
+	ReglesTuning.prevoir(modele(), c)      # le carnet, l'usure en route et l'atelier s'en serviront
 	RenduTuning.appliquer(v.carrosserie, c)
 	# voiture d'origine : réglages vides, la physique reste celle de la fiche
 	v.regler_reglages({} if (c.p as Dictionary).is_empty() and c.wheels == null else bilan().drv)

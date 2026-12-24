@@ -22,17 +22,18 @@ static func _pct(x: float) -> String:
 
 
 ## Carte dont les boutons passent à la ligne (beaucoup de boutons) : [[texte, Callable, actif?]].
-static func _carte_boutons(p: Panneau, o: Container, titre: String, sous: String, lignes: Array, boutons: Array, accent := Color(0, 0, 0, 0)) -> PanelContainer:
-	var c := p.carte(o, titre, sous, lignes, [], accent)
-	var fl := HFlowContainer.new()
-	fl.add_theme_constant_override("h_separation", 8)
-	fl.add_theme_constant_override("v_separation", 6)
-	c.get_child(0).add_child(fl)
-	for b: Array in boutons:
-		var bt := p._bouton(str(b[0]), b[1])
-		bt.disabled = b.size() > 2 and not bool(b[2])
-		fl.add_child(bt)
-	return c
+static func _carte_boutons(p: Panneau, o: Container, titre: String, sous: String, lignes: Array, boutons: Array, accent := Color(0, 0, 0, 0), complement := Callable()) -> PanelContainer:
+	return p.carte(o, titre, sous, lignes, [], accent, func(v: VBoxContainer) -> void:
+		var fl := HFlowContainer.new()
+		fl.add_theme_constant_override("h_separation", 8)
+		fl.add_theme_constant_override("v_separation", 6)
+		v.add_child(fl)
+		for b: Array in boutons:
+			var bt := p._bouton(str(b[0]), b[1])
+			bt.disabled = b.size() > 2 and not bool(b[2])
+			fl.add_child(bt)
+		if complement.is_valid():
+			complement.call(v))
 
 
 ## Ouvre « Mon garage · nom » sur l'onglet donné (0 Garage, 1 Stock, 2 Prix, 3 Travaux acceptés).
@@ -43,10 +44,14 @@ static func ouvrir(car: Carriere, zone: String, onglet := 0) -> Panneau:
 		var i := p.onglet_courant()
 		p.fermer()
 		ouvrir(car, zone, i)
-	_garage(pa, p, p.onglet("Garage"), zone, rouvrir)
-	_stock(car, p, p.onglet("Stock"), zone, rouvrir)
-	_prix(pa, p, p.onglet("Prix"), zone, rouvrir)
-	_travaux(pa, p, p.onglet("Travaux acceptés"), zone, rouvrir)
+	var o_garage := p.onglet("Garage")
+	p.plus_tard(o_garage, func() -> void: _garage(pa, p, o_garage, zone, rouvrir))
+	var o_stock := p.onglet("Stock")
+	p.plus_tard(o_stock, func() -> void: _stock(car, p, o_stock, zone, rouvrir))
+	var o_prix := p.onglet("Prix")
+	p.plus_tard(o_prix, func() -> void: _prix(pa, p, o_prix, zone, rouvrir))
+	var o_travaux := p.onglet("Travaux acceptés")
+	p.plus_tard(o_travaux, func() -> void: _travaux(pa, p, o_travaux, zone, rouvrir))
 	p.choisir_onglet(onglet)
 	p.bouton_pied("Compte du garage", func() -> void:
 		p.fermer()

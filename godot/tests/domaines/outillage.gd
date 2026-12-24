@@ -15,6 +15,7 @@ func tests() -> Array:
 		["Étape suivante : réglage et quatre premières voitures", _test_etape_reglage],
 		["Pièces du moteur, du dessous et des roues : nommées, expliquées, inspectées ; jamais devant un geste", _test_noms],
 		["Portière passager : la tôle se découpe sans trou ni perte et la voiture revient intacte, sur neuf modèles", _test_portiere],
+		["Mains : le centre de l'écran reste dégagé pendant chaque geste, pour chaque outil", _test_centre],
 	]
 
 
@@ -188,10 +189,15 @@ func _test_mains() -> Array:
 	await _images(3)
 	var panneau := not out.mains.visible
 	Interface.fermer_tout()
+	Partie.invite = true
+	await _images(30)
+	var ami := out.mains.visible and not out.chariot.visible and out.manquants().is_empty()
+	Partie.invite = false
+	await _images(30)
 	jeu.pieton.placer(jeu.atelier.voiture_de(o).global_position + Vector3(0, 0, 40), 0.0)
 	await _images(40)
 	var loin := not out.mains.visible and not out.chariot.visible
-	return [a_pied and pire <= 4 and panneau and loin, "%d outils, %d surfaces au plus ; visibles près de la voiture %s, cachées derrière un panneau %s et loin du travail %s" % [MainsOutil.PLACE.size(), pire, a_pied, panneau, loin]]
+	return [a_pied and pire <= 4 and panneau and loin and ami, "%d outils, %d surfaces au plus ; visibles près de la voiture %s, cachées derrière un panneau %s et loin du travail %s ; chez l'invité, les mains sans servante %s" % [MainsOutil.PLACE.size(), pire, a_pied, panneau, loin, ami]]
 
 
 func _test_sauvegarde() -> Array:
@@ -338,7 +344,7 @@ func _test_portiere() -> Array:
 		var aire := _aire(avant)
 		p.ouvrir(true)
 		var coupee := _aire(c.caisse.mesh)
-		var battant := _aire(p._vue.mesh)
+		var battant := _aire(p._parts[0].battant)
 		var ecart := absf(coupee + battant - aire) / aire
 		pire = maxf(pire, ecart)
 		if ecart > 0.002 or battant < 0.4 or c.caisse.mesh == avant or c.caisse.mesh.get_surface_count() != avant.get_surface_count():
@@ -349,6 +355,8 @@ func _test_portiere() -> Array:
 		if (v.global_transform.affine_inverse() * dehors).x > -1.2:
 			fautes.append("%s : la portière ne s'écarte pas" % mdl)
 		p.liberer()
+		if p._parts.size() < 2 or _aire(p._parts[1].battant) < 0.2:
+			fautes.append("%s : garniture restée en place" % mdl)
 		if c.caisse.mesh != avant:
 			fautes.append("%s : caisse pas rendue" % mdl)
 		jeu.retirer_voiture(v)
@@ -365,3 +373,32 @@ func _aire(m: Mesh) -> float:
 		for k in range(0, ix.size(), 3):
 			s += (v[ix[k + 1]] - v[ix[k]]).cross(v[ix[k + 2]] - v[ix[k]]).length() * 0.5
 	return s
+
+
+## Pendant deux secondes de geste, haut des manches et des gants dans l'image (0 = centre, −1 = bas) près du milieu.
+func _test_centre() -> Array:
+	var m := MainsOutil.new()
+	jeu.camera.add_child(m)
+	m.montrer(true)
+	m.set_process(false)
+	var t := tan(deg_to_rad(31.0))
+	var l := {}
+	for id: String in MainsOutil.PLACE:
+		m.prendre(id)
+		m.travail = true
+		var pire := -9.0
+		for k in 120:
+			m._process(1.0 / 60.0)
+			if k < 20:
+				continue             # l'outil se met en place
+			for a in m._avant:
+				for q in 13:
+					var p := a.transform * Vector3(0, 0, -0.5 + q / 12.0)
+					if p.z < -0.08 and absf(p.x / (-p.z * t)) < 0.6:
+						pire = maxf(pire, (p.y + 0.036) / (-p.z * t))
+			var maille := m._pointe.transform * m._dedans.transform * m._maille.mesh.get_aabb()
+			if maille.end.z < -0.08 and id == "bidon":
+				pire = maxf(pire, maille.end.y / (-maille.position.z * t) - 0.05)
+		l[id] = snappedf(pire, 0.01)
+	m.queue_free()
+	return [l.values().all(func(x: float) -> bool: return x < -0.1), str(l)]

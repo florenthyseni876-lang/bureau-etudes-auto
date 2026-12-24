@@ -29,6 +29,7 @@ func tests() -> Array:
 		["Panne trouvée : vidange de l'huile seule, puis filtre seul abîmé par la panne", _test_panne_huile],
 		["Les 59 pannes : la cause et ses dégâts en chaîne ont tous leurs gestes, rien aux boutons", _test_pannes_toutes],
 		["Deux voitures à la fois : mêmes freins, mêmes vidanges, chacune ses gestes, ses pièces et son bac", _test_deux_voitures],
+		["Partie rechargée au milieu des gestes : pièce déposée et roue à moitié démontée se finissent", _test_recharge],
 		["Protection sous moteur : quatre vis, tôle, pont bloqué", _test_protection],
 		["Vue rapprochée : cadrage, menu, séries d'écrous, serrage en étoile, zones, retour", _test_vue],
 		["Vue rapprochée à la souris : clic droit, menu, geste, Échap", _test_vue_souris],
@@ -547,6 +548,49 @@ func _test_toutes(mdl: String) -> Array:
 			return [false, "%s %s : %s" % [mdl, id, "; ".join(j)]]
 	var ok: bool = g.blocage().is_empty() and g.malus() == 0.0 and g.raison_baisser() == ""
 	return [ok, "%s : %d pièces sous le capot ou en cabine, %d par en dessous ; blocages %s, bac %s" % [mdl, ids.size() - dessous.size(), dessous.size(), g.blocage(), g.e.bac]]
+
+
+## Rechargée au milieu du travail, la voiture se finit : les points proposés suivent l'état relu (et non celui d'une voiture neuve).
+func _test_recharge() -> Array:
+	var j: Array[String] = []
+	var a := jeu.atelier
+	Outillage.de(jeu).pris.assign(Outillage.NOMS.keys())
+	_expert(["batterie", "plaq_av"])
+	var o := a.faire_venir_client(true, {"travaux": ["batterie", "plaq_av"], "mdl": "p208", "rend": false})
+	a.accepter(o)
+	for id: String in ["batterie", "plaq_av"]:
+		a.stock.ajouter("garage1", id, 1)
+	a.prendre_besoins("garage1")
+	var pont := jeu.garage.pont
+	a.voiture_de(o).placer(Vector3(pont.global_position.x, 0, pont.global_position.z), pont.global_rotation.y)
+	await _images(10)
+	await _capot(o, true)
+	var n := (GestesPieces.SPECS.batterie.fix as Array).size()
+	for i in n:
+		await _faire(o, "p/fix:batterie:%d" % i, j)
+	if int(_famille_pieces(o).e.s.batterie.x) == 0:
+		await _faire(o, "p/piece:batterie", j)
+	await _deposer_roues(o, [0, 1], j)
+	for p: String in ["vis_et:0:0", "vis_et:0:1", "etrier:0", "plaquettes:0"]:
+		await _faire(o, p, j)
+	var milieu: bool = j.is_empty() and o.rem.has("batterie")
+	a.lire(JSON.parse_string(JSON.stringify(a.ecrire())))
+	await _images(10)
+	o = a.ordre_par_id(o.id)
+	if not a.leve(o):
+		await _lever(o)
+	for i in n:
+		if i == 0:
+			await _faire(o, "p/piece:batterie", j)
+		await _faire(o, "p/fix:batterie:%d" % i, j)
+	for p: String in ["piston:0", "plaquettes:0", "etrier:0", "vis_et:0:0", "vis_et:0:1"]:
+		await _faire(o, p, j)
+	await _frein_disque(o, 1, false, j)
+	await _reposer_roues(o, [0, 1], j)
+	await _faire(o, "pedale", j)
+	await _capot(o, false)
+	var ok: bool = milieu and j.is_empty() and o.done.has("batterie") and o.done.has("plaq_av") and a.blocage(o).is_empty()
+	return [ok, "arrêt en plein travail %s ; batterie et plaquettes finies après rechargement %s %s %s" % [milieu, o.done.keys(), a.blocage(o), "; ".join(j)]]
 
 
 func _test_protection() -> Array:

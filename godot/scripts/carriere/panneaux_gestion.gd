@@ -68,9 +68,12 @@ static func ouvrir(car: Carriere, zone: String, onglet := 0) -> Panneau:
 		var i := p.onglet_courant()
 		p.fermer()
 		ouvrir(car, zone, i)
-	_bord(ge, p, p.onglet("Tableau de bord"), zone, rouvrir)
-	_registre(car, p, p.onglet("Voitures rendues"), zone, rouvrir)
-	_rentabilite(car, p, p.onglet("Rentabilité"), zone, rouvrir)
+	var o_bord := p.onglet("Tableau de bord")
+	p.plus_tard(o_bord, func() -> void: _bord(ge, p, o_bord, zone, rouvrir))
+	var o_registre := p.onglet("Voitures rendues")
+	p.plus_tard(o_registre, func() -> void: _registre(car, p, o_registre, zone, rouvrir))
+	var o_rentabilite := p.onglet("Rentabilité")
+	p.plus_tard(o_rentabilite, func() -> void: _rentabilite(car, p, o_rentabilite, zone, rouvrir))
 	p.choisir_onglet(onglet)
 	p.bouton_pied("Bureau", func() -> void:
 		p.fermer()
@@ -102,7 +105,7 @@ static func _bord(ge: Gestion, p: Panneau, o: Container, zone: String, rouvrir: 
 		["Vous", "%s · %s · %s" % [_eu(b.joueur.ca), _voit(b.joueur.n), Gestion.pct(float(b.joueur.ca) / tot) if tot > 0.0 else "—"]],
 		["Les employés", "%s · %s · %s" % [_eu(b.employes.ca), _voit(b.employes.n), Gestion.pct(float(b.employes.ca) / tot) if tot > 0.0 else "—"]],
 		["Le garage sans vous", _eu(b.sansVous, true)]])
-	var c := p.carte(o, "Par %s : recettes, charges, bénéfice" % ge.pas(zone).nom)
+	var c := p.carte_prete(o, "Par %s : recettes, charges, bénéfice" % ge.pas(zone).nom)
 	_barres(c.get_child(0), (b.serie as Array).map(func(x: Dictionary) -> Dictionary:
 		return {"lab": x.lab, "valeurs": [[x.ca, Color(0.4, 0.62, 0.95)], [x.ch, Color(0.6, 0.63, 0.68)], [x.b, COULEURS.ok if float(x.b) >= 0.0 else COULEURS.bad]]}))
 	p.texte(c.get_child(0), "[color=#669ef2]■[/color] Recettes  [color=#99a1ad]■[/color] Charges  [color=#66d973]■[/color] Bénéfice [color=#f26659]■[/color] Perte")
@@ -288,7 +291,7 @@ static func personne(car: Carriere, zone: String, qui: String) -> Panneau:
 		if not r.player:
 			q.append(["Occupation (temps passé sur une voiture)", Gestion.pct(r.occ)])
 		p.carte(o, "Qualité du travail", "", q)
-	var c := p.carte(o, "Évolution : marge nette par %s" % ge.pas(zone).nom)
+	var c := p.carte_prete(o, "Évolution : marge nette par %s" % ge.pas(zone).nom)
 	_barres(c.get_child(0), (r.serie as Array).map(func(x: Dictionary) -> Dictionary: return {"lab": x.lab, "valeurs": [[x.v, COULEURS.ok if float(x.v) >= 0.0 else COULEURS.bad]]}), 100.0)
 	if not r.recep:
 		p.bouton_pied("Ses voitures", func() -> void:

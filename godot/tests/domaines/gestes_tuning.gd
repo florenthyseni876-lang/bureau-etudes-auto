@@ -11,6 +11,7 @@ func tests() -> Array:
 		["Gestes détaillés coupés : aucun point, le bouton fait l'étape", _test_bouton],
 		["Vue rapprochée : zones, série « tous », outil affiché", _test_vue],
 		["Commande abandonnée ou rechargée en plein travail : rien ne reste", _test_abandon],
+		["Étape entamée puis partie rechargée : elle reprend ; les pièces déposées ont quitté le châssis ; peinture panneau par panneau", _test_reprise],
 	]
 
 
@@ -274,3 +275,75 @@ func _test_abandon() -> Array:
 	await _images(3)
 	var net := _intacte(v2)
 	return [not is_instance_valid(v) and repris and net == "" and _points().is_empty() and _gestes().get_child_count() == 0, "rechargée à l'étape 2 : gestes repris %s ; partie : %s" % [repris, "voiture intacte" if net == "" else net]]
+
+
+## Fait `n` gestes de l'étape en cours, un par un.
+func _gestes_un_a_un(n: int) -> void:
+	for k in n:
+		var l := _points()
+		for attente in 200:
+			if l[0].pourquoi_pas() == "":
+				break
+			await _images(1)
+		jeu.interactions.agir(l[0])
+		await _images(1)
+
+
+func _triangles(c: Carrosserie) -> int:
+	return (c._dessous.mesh as ArrayMesh).surface_get_array_index_len(0) / 3
+
+
+func _recharger(c: ClientsTuning) -> Dictionary:
+	c.lire(JSON.parse_string(JSON.stringify(c.ecrire())))
+	await _images(6)
+	await _pres(c, c.commandes[0])
+	await _images(3)
+	return _gestes().travaux[c.commandes[0].id]
+
+
+func _test_reprise() -> Array:
+	var c := _preparer()
+	# suspension : les 4 roues et 4 combinés, sauf un, déposés ; puis partie rechargée
+	var o := await _commande(c, "tune1", "frpn", [{"k": "part", "id": "sus2"}])
+	var caisse := c.voiture_de(o).carrosserie
+	var plein := _triangles(caisse)
+	await _gestes_un_a_un(4 + 1 + 4 + 4)
+	var avec := _triangles(caisse)
+	await _gestes_un_a_un(3)
+	var sans := _triangles(caisse)
+	var w := await _recharger(c)
+	var caisse2: Carrosserie = (w.voiture as Voiture).carrosserie
+	var faits: int = _gestes().faits(c.commandes[0].id).size()
+	var susp: bool = faits == 16 and _points().size() == 1 and absf(float(w.haut) - GestesTuning.LEVEE) < 0.01 and not caisse2.jantes[3].visible and _triangles(caisse2) == sans and sans < avec and avec == plein
+	await _gestes_un_a_un(1)
+	var suite: bool = int(c.commandes[0].step) == 1 and not (c.commandes[0] as Dictionary).has("faits")
+	c._partir(c.commandes[0])
+	await _images(3)
+	# échappement : le silencieux part avec le dernier geste de la dépose, et ne revient pas à la pose
+	o = await _commande(c, "tune1", "frpn", [{"k": "part", "id": "exh2"}])
+	caisse = c.voiture_de(o).carrosserie
+	await _gestes_un_a_un(4)
+	var pot := _triangles(caisse)
+	await _etape_a_la_main(o)
+	var depose := _triangles(caisse)
+	await _etape_a_la_main(o)
+	await _etape_a_la_main(o)
+	await _images(3)
+	var echap: bool = depose < pot and _triangles(caisse) == pot
+	c._partir(o)
+	await _images(3)
+	# peinture : deuxième étape, trois panneaux à la première couche, rechargée ; un panneau n'avance pas les autres
+	c = _preparer("style")
+	o = await _commande(c, "tune2", "nacre", [{"k": "paint", "f": "nacre", "c": 2046602, "c2": null}])
+	await _etape_a_la_main(o)
+	await _gestes_un_a_un(3)
+	await _recharger(c)
+	var m: ShaderMaterial = (_gestes().travaux[c.commandes[0].id].voiture as Voiture).carrosserie.mat_caisse
+	var parts: PackedColorArray = m.get_shader_parameter("panneaux_avant")
+	var peint: bool = m.get_shader_parameter("par_panneau") and range(6).all(func(j: int) -> bool: return (parts[j].a > 0.5) == (j < 3))
+	for k in 3:
+		await _etape_a_la_main(c.commandes[0])
+	await _images(3)
+	var fini: ShaderMaterial = c.voiture_de(c.commandes[0]).carrosserie.mat_caisse
+	var propre: bool = c.finie(c.commandes[0]) and not fini.get_shader_parameter("par_panneau")
+	return [susp and suite and echap and peint and propre, "suspension : %d gestes repris (%s), châssis %d → %d → %d triangles, suite %s ; silencieux %d → %d (%s) ; panneaux peints %s, à la fin peinture normale %s" % [faits, susp, plein, avec, sans, suite, pot, depose, echap, peint, propre]]
