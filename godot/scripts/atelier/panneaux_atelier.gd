@@ -83,6 +83,9 @@ static func comptoir(a: Atelier, zone: String) -> Panneau:
 			var promis := int(maxf(0.0, float(o.promis) - a.t_ouvert()))
 			lignes.append(["À rendre dans", ("%d h %02d" % [promis / 60, promis % 60] if promis >= 60 else "%d min" % promis) + " d'ouverture"])
 			var sous := _ligne_voiture(o) + ("\nIl veut récupérer ses anciennes pièces." if o.get("rend", false) else "")
+			var attente := livraison_a_prevoir(a, o)
+			if attente != "":
+				sous += "\nAttention. " + attente
 			p.carte(c, "%s · %s" % [a.nom_voiture(o), a.demande(o)], sous, lignes, [["Accepter le travail", func() -> void:
 				a.accepter(o)
 				p.fermer(), true, true]], ORANGE)
@@ -106,6 +109,25 @@ static func comptoir(a: Atelier, zone: String) -> Panneau:
 	p.bouton_pied("Fermer", p.fermer, true)
 	Interface.ouvrir(p)
 	return p
+
+
+## Avant d'accepter : les pièces demandées qui manquent au stock, quand elles seraient livrées, et si la voiture sera en retard. "" s'il
+## ne manque rien, ou si la cause de la panne n'est pas connue (on ne la souffle pas).
+static func livraison_a_prevoir(a: Atelier, o: Dictionary) -> String:
+	var zone := str(o.zone)
+	var manque: Array = (o.ordre as Array).filter(func(id: String) -> bool: return o.parts.has(id) and not o.parts[id].has("na") and (a.besoins(zone)[1] as Array).has(id))
+	if manque.is_empty():
+		return ""
+	var due := 0
+	for id: String in manque:
+		var arrive := StockAtelier.echeance("next", a.t_abs())
+		for cmd: Dictionary in a.stock.commandes(zone):
+			if (cmd.items as Dictionary).has(id):
+				arrive = mini(arrive, int(cmd.due))
+		due = maxi(due, arrive)
+	var ouvert := floorf(due / 1440.0) * 660.0 + clampf(fmod(due, 1440.0) - ReglesAtelier.OUVERTURE, 0.0, 660.0)
+	return "Pas en stock : %s. Livraison %s%s" % [PremierClient._noms(o, manque), StockAtelier.texte_echeance(due, a.t_abs()),
+		" : la voiture sera rendue en retard, et le client le notera." if ouvert > float(o.promis) else "."]
 
 
 ## Accueil d'un garage où le joueur ne travaille pas : taux, clientèle, travaux (le lot carrière y proposera l'embauche).

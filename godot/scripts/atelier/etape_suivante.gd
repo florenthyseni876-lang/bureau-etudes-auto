@@ -15,6 +15,11 @@ var outils: Outillage
 var cible: Interactif              ## point montré, ou null
 var repere := Vector3.INF         ## endroit montré quand il n'y a pas de point à viser (voiture à conduire, pont, cour)
 var phrase := ""
+var suivie := ""                  ## ordre suivi : on n'en change que s'il est fini, bloqué, ou si le joueur passe à une autre voiture
+var attente := false              ## il n'y a rien à faire sur cette voiture pour l'instant (livraison, pont, inventaire plein)
+var forcee := {}                  ## travail automatique : cet ordre-là, quoi qu'il arrive
+var _autre := ""
+var _chez_une_autre := 0.0
 var imposee := false               ## le travail automatique suit ces étapes, quel que soit le réglage
 var _anneau: Sprite3D
 var _t := 0.0
@@ -31,6 +36,7 @@ func _ready() -> void:
 	_anneau.modulate = Color(0.45, 1.0, 0.6, 0.95)
 	_anneau.visible = false
 	add_child(_anneau)
+	jeu.interactions.action_faite.connect(_geste_fait)
 
 
 func active() -> bool:
@@ -49,6 +55,7 @@ func active() -> bool:
 func _process(delta: float) -> void:
 	if jeu.atelier == null:
 		return
+	_voisinage(delta)
 	_t -= delta
 	if _t <= 0.0:
 		_t = 0.3
@@ -63,7 +70,13 @@ func _process(delta: float) -> void:
 
 
 func texte_fiche() -> String:
-	return "" if phrase == "" else "[color=#7fe08a]➜ Étape suivante :[/color] %s" % phrase
+	if phrase == "":
+		return ""
+	var a := jeu.atelier      # plusieurs voitures en travail : on dit laquelle
+	var laquelle := ""
+	if suivie != "" and a.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") == "travail" and _a_moi(o)).size() > 1:
+		laquelle = a.nom_voiture(a.ordre_par_id(suivie)) + " · "
+	return "[color=#7fe08a]➜ Étape suivante :[/color] %s%s" % [laquelle, phrase]
 
 
 func _chercher() -> void:
@@ -72,27 +85,193 @@ func _chercher() -> void:
 	phrase = ""
 	if not active():
 		return
+	attente = false
 	var suivi := _suivi()
-	if not suivi.is_empty() and _hors_reparation(suivi):
+	if not suivi.is_empty():
+		suivie = str(suivi.id)
+		_pour(suivi)
+		if attente and jeu.mode == "pieton" and forcee.is_empty():
+			_avancer_une_autre(suivi)
 		return
-	if jeu.mode != "pieton":
-		return
-	if outils.voiture == null or not is_instance_valid(outils.voiture):
-		var v := jeu.atelier.voiture_de(suivi) if not suivi.is_empty() else null
-		if v:                                # à l'autre bout du garage
-			repere = v.global_position + Vector3(0, 1.0, 0)
-			phrase = "retournez à la voiture pour continuer."
+	suivie = ""
+	if jeu.mode != "pieton" or outils.voiture == null or not is_instance_valid(outils.voiture):
 		return
 	if not outils.manquants().is_empty() and outils.chariot.visible:
 		cible = _nomme("outils:servante")
 		phrase = "prenez les outils à la servante, le chariot rouge."
-		return
-	if outils._travail.has("commande"):
+	elif outils._travail.has("commande"):
 		_tuning(outils._travail.commande)
 	elif outils._travail.has("ordre"):
-		_atelier(outils._travail.ordre)
-		if cible == null and not outils._travail.ordre.has("noir") and not phrase.begins_with("Attendez"):
-			_livraison(outils._travail.ordre)
+		_reparer(outils._travail.ordre)
+
+
+## Ce qu'il faut faire maintenant sur cette voiture.
+func _pour(o: Dictionary) -> void:
+	if _hors_reparation(o) or jeu.mode != "pieton":
+		return
+	var v := jeu.atelier.voiture_de(o)
+	var pres: bool = v != null and v.global_position.distance_to(jeu.pieton.global_position) <= Outillage.PRES
+	if pres and outils._travail.get("ordre", {}).get("id", "") == o.id and not outils.manquants().is_empty() and outils.chariot.visible:
+		cible = _nomme("outils:servante")
+		phrase = "prenez les outils à la servante, le chariot rouge."
+		return
+	_reparer(o)
+	if cible == null and not attente and v and jeu.atelier.pont_de(v) == null and PremierClient.phase(jeu.atelier, o) == "monter":
+		phrase = "tous les ponts sont pris : cette voiture attend qu'un pont se libère."
+		attente = true
+	if v and not pres and not attente:       # à l'autre bout du garage
+		cible = null
+		repere = v.global_position + Vector3(0, 1.0, 0)
+		phrase = "retournez à la voiture pour continuer."
+
+
+## La voiture suivie ne peut plus avancer (livraison, pont) : une autre du même garage, la plus ancienne d'abord, si elle a de quoi faire.
+## On y reste ensuite jusqu'à ce qu'elle soit finie, ou bloquée à son tour.
+func _avancer_une_autre(o: Dictionary) -> void:
+	var a := jeu.atelier
+	var garde := [cible, repere, phrase]
+	for etat: String in ["travail", "accueil"]:
+		for x: Dictionary in a.ordres:
+			if x == o or x.get("etat", "") != etat or str(x.zone) != str(o.zone) or not _a_moi(x):
+				continue
+			cible = null
+			repere = Vector3.INF
+			phrase = ""
+			attente = false
+			_pour(x)
+			if not attente and (cible != null or repere.is_finite()):
+				suivie = str(x.id)
+				return
+	cible = garde[0]
+	repere = garde[1]
+	phrase = garde[2]
+	attente = true
+
+
+func _a_moi(o: Dictionary) -> bool:
+	return not o.has("noir") and not o.has("staff") and not jeu.atelier.a_ami(o)
+
+
+## Le joueur s'occupe d'une autre voiture (un geste dessus, ou plusieurs secondes tout près) : l'aide la suit.
+func _geste_fait(it: Interactif) -> void:
+	var p := it.nom.split(":")
+	if p.size() > 2 and p[0] in ["freins", "pieces", "vidange", "atelier"] and forcee.is_empty():
+		var o := jeu.atelier.ordre_par_id(p[1])
+		if not o.is_empty() and _a_moi(o):
+			suivie = p[1]
+
+
+func _voisinage(delta: float) -> void:
+	var a := jeu.atelier
+	if suivie == "" or jeu.mode != "pieton" or not forcee.is_empty() or Interface.bloque_le_jeu():
+		_chez_une_autre = 0.0
+		return
+	var ici := jeu.pieton.global_position
+	var v := a.voiture_de(a.ordre_par_id(suivie))
+	var autre := ""
+	if v and v.global_position.distance_to(ici) > 4.5:
+		for o: Dictionary in a.ordres:
+			var w := a.voiture_de(o)
+			if str(o.id) != suivie and o.get("etat", "") == "travail" and _a_moi(o) and w and w.global_position.distance_to(ici) < 2.6:
+				autre = str(o.id)
+	_chez_une_autre = _chez_une_autre + delta if autre != "" and autre == _autre else 0.0
+	_autre = autre
+	if _chez_une_autre > 3.0:
+		suivie = autre
+		_chez_une_autre = 0.0
+
+
+func _reparer(o: Dictionary) -> void:
+	if _diagnostic(o):
+		return
+	_atelier(o)
+	var coule := jeu.atelier.familles_de(o).any(func(f: GestesTravail) -> bool: return f is GestesVidange and bool((f as GestesVidange).e.coule))
+	if cible == null and not o.has("noir") and not coule:
+		_livraison(o)
+
+
+## Panne : où chercher, jamais quoi trouver (les moyens de la fiche, FichePanne.moyens). La valise d'abord si on sait la lire, puis les
+## endroits à inspecter, en bougeant le moins possible la voiture ; la cause connue, les pièces voisines qu'elle a pu abîmer.
+func _diagnostic(o: Dictionary) -> bool:
+	var a := jeu.atelier
+	var cherche := not Diagnostic.trouvee(o)
+	if cherche and not o.get("codes") is Array and a.outil_ok("valise", o) and a.niveau("electricite") >= 2:
+		cible = _nomme("atelier:%s:habitacle" % o.id)
+		phrase = "lisez la valise de diagnostic, dans l'habitacle."
+		return true
+	var ids: Array = Diagnostic.suspects(o).filter(func(id: String) -> bool: return not o.insp.has(id)) if cherche else Diagnostic.a_controler(o)
+	if ids.is_empty():
+		return false
+	var par_lieu := {}
+	for id: String in ids:
+		var p := Catalogues.piece(id)
+		var k := str(p.ax if p.zone == "roue" else p.zone)
+		par_lieu[k] = int(par_lieu.get(k, 0)) + 1
+	var pont := a.pont_de(a.voiture_de(o))
+	var haut: bool = pont != null and pont.hauteur > 0.0
+	for lieu: String in (["dessous", "av", "ar", "*", "cabine", "capot"] if haut else ["capot", "cabine", "av", "ar", "*", "dessous"]):
+		if not par_lieu.has(lieu):
+			continue
+		var but := "%s : %d pièce%s à %s" % [{"capot": "sous le capot", "cabine": "dans l'habitacle", "av": "aux roues avant", "ar": "aux roues arrière", "*": "aux quatre roues", "dessous": "sous la voiture"}[lieu],
+			par_lieu[lieu], "s" if int(par_lieu[lieu]) > 1 else "", "inspecter" if cherche else "contrôler, la panne a pu l'abîmer" if int(par_lieu[lieu]) == 1 else "contrôler, la panne a pu les abîmer"]
+		if lieu != "cabine":
+			var acces := _commande(o, "@baisser" if lieu == "capot" else "@lever")
+			if acces == null and lieu == "capot":
+				acces = _commande(o, "@ouvrir")
+			if acces:
+				_montrer(acces)
+				if acces.pourquoi_pas() != "" and not _roues_a_reposer(o):
+					phrase = acces.pourquoi_pas()
+				return true
+		if lieu in ["av", "ar", "*"]:
+			for ax: String in ["av", "ar"]:
+				if lieu in [ax, "*"] and int(o.st[ax]) == 0:
+					cible = _nomme("atelier:%s:roue_%s" % [o.id, ax])
+					phrase = "déposez les roues %s (E sur une roue), pour voir ce qu'il y a derrière." % ("avant" if ax == "av" else "arrière")
+					return true
+		cible = _nomme("atelier:%s:%s" % [o.id, {"cabine": "habitacle", "av": "roue_av", "ar": "roue_ar", "*": "roue_av"}.get(lieu, lieu)])
+		phrase = but + "."
+		return true
+	return false
+
+
+## Des roues déposées empêchent de baisser le pont ou de rendre la voiture : les reposer d'abord.
+func _roues_a_reposer(o: Dictionary) -> bool:
+	for ax: String in ["av", "ar"]:
+		if int(o.st[ax]) == 1:
+			var it := _commande(o, "@lever")
+			if it:
+				_montrer(it)
+				return true
+			cible = _nomme("atelier:%s:roue_%s" % [o.id, ax])
+			phrase = "reposez les roues %s (E sur une roue)." % ("avant" if ax == "av" else "arrière")
+			return cible != null
+	return false
+
+
+## Pièce sans gestes détaillés : la fenêtre de son endroit la démonte et la remonte.
+func _aux_boutons(o: Dictionary) -> void:
+	var a := jeu.atelier
+	var gestes := a.pieces_par_gestes(o)
+	for id: String in Diagnostic.a_remplacer(o):
+		if o.done.has(id) or gestes.has(id):
+			continue
+		var p := Catalogues.piece(id)
+		var it: Interactif = null
+		if p.zone != "cabine":
+			it = _commande(o, "@baisser" if p.zone == "capot" else "@lever")
+			if it == null and p.zone == "capot":
+				it = _commande(o, "@ouvrir")
+		if it:
+			_montrer(it)
+			return
+		var ax := "ar" if str(p.ax) == "ar" or (str(p.ax) == "*" and int(o.st.av) == 1) else "av"
+		cible = _nomme("atelier:%s:%s" % [o.id, {"cabine": "habitacle", "roue": "roue_" + ax}.get(str(p.zone), str(p.zone))])
+		if p.zone == "roue" and int(o.st[ax]) == 0:
+			phrase = "déposez les roues %s (E sur une roue)." % ("avant" if ax == "av" else "arrière")
+		else:
+			phrase = "%s : %s (E, puis « %s »)." % [FichePanne._nom(o, id).to_lower(), "montez la pièce neuve" if o.rem.has(id) else "démontez l'ancienne pièce", "Monter la pièce neuve" if o.rem.has(id) else "Démonter"]
+		return
 
 
 ## Plus rien à faire sans une pièce commandée : laquelle, et quand elle arrive.
@@ -104,6 +283,7 @@ func _livraison(o: Dictionary) -> void:
 		if ids.any(func(id: String) -> bool: return (c.items as Dictionary).has(id)):
 			due = int(c.due) if due < 0 else mini(due, int(c.due))
 	if due >= 0:
+		attente = true
 		phrase = "attendez la livraison : %s, %s." % [PremierClient._noms(o, ids), StockAtelier.texte_echeance(due, a.t_abs())]
 
 
@@ -121,7 +301,11 @@ func _suivi() -> Dictionary:
 		return {}
 	if outils._travail.has("ordre") and outils._travail.ordre.has("noir"):
 		return {}
-	var o := PremierClient._voiture(a)
+	if not forcee.is_empty():
+		return forcee
+	var o := a.ordre_par_id(suivie) if suivie != "" else {}
+	if o.is_empty() or not o.get("etat", "") in ["travail", "accueil", "arrivee"] or not _a_moi(o) or (o.etat != "travail" and a.ordres.any(func(x: Dictionary) -> bool: return x.get("etat", "") == "travail" and x.zone == o.zone and _a_moi(x))):
+		o = PremierClient.premiere(a)
 	if o.is_empty() or a.a_ami(o):
 		return {}
 	var g := a.garage_de(o)
@@ -155,6 +339,10 @@ func _hors_reparation(o: Dictionary) -> bool:
 			cible = _nomme("atelier:%s:ordinateur" % o.zone)
 			phrase = "une pièce manque au stock : commandez-la à l'ordinateur du bureau."
 		"prendre":
+			if a.inventaire.plein():
+				phrase = "votre inventaire est plein : montez d'abord les pièces que vous portez, ou rendez une voiture."
+				attente = true
+				return true
 			cible = _nomme("atelier:%s:etagere" % o.zone)
 			phrase = "prenez les pièces neuves à l'étagère."
 		"monter":
@@ -191,6 +379,8 @@ func _hors_reparation(o: Dictionary) -> bool:
 
 ## Travail fini : pont à baisser, capot à refermer ; le reste se lit dans ce qui empêche de rendre la voiture.
 func _refermer(o: Dictionary) -> void:
+	if _roues_a_reposer(o):
+		return
 	for n: String in ["@baisser", "@fermer"]:
 		var it := _commande(o, n)
 		if it:
@@ -232,6 +422,9 @@ func _atelier(o: Dictionary) -> void:
 						phrase = it.pourquoi_pas()
 						return
 			return          # rien à faire pour l'instant (l'huile coule, la pièce manque) : la phrase le dit
+	_aux_boutons(o)
+	if cible:
+		return
 	if o.has("noir") and Diagnostic.trouvee(o) and Diagnostic.a_remplacer(o).all(func(id: String) -> bool: return o.done.has(id)) and not jeu.atelier.blocage(o).is_empty():
 		_refermer(o)
 
@@ -259,7 +452,7 @@ func _commande(o: Dictionary, n: String) -> Interactif:
 
 func _montrer(it: Interactif) -> void:
 	cible = it
-	var outil := OutilsGeste.dire(OutilsGeste.demande(it, outils.voiture.carrosserie.modele_id))
+	var outil := OutilsGeste.dire(OutilsGeste.demande(it, outils.voiture.carrosserie.modele_id) if outils.voiture else [])
 	phrase = jeu.atelier.mots_du_point(it.nom, it.texte()) + (" · " + outil if outil != "" else "") + "."
 
 

@@ -11,6 +11,7 @@ extends Control
 ##   · à la manette : stick gauche = curseur (ralenti sur une pièce), A = menu puis choix, B = retour, stick droit = tourner,
 ##     croix gauche / droite = pièce précédente ou suivante (la caméra la suit),
 ##     gâchettes = distance, LB / RB = zone précédente ou suivante ;
+##   · moteur et dessous : la vue choisit un angle d'où le geste se voit ; enfermé entre des pièces, elle les perce autour de lui (Visibilite) ;
 ##   · la fiche des étapes du travail reste affichée à droite ;
 ##   · Échap, E ou « Retour » : retour à pied. Pendant une série, Échap l'interrompt d'abord.
 ## C'est un panneau de l'Interface : le jeu ignore ses commandes tant qu'il est ouvert.
@@ -47,6 +48,10 @@ var _texte_fiche: RichTextLabel
 var _t_fiche := 0.0
 var _manette := false             ## le curseur est mené au stick (sinon à la souris)
 var _curseur := Vector2.ZERO
+var _but: Interactif              ## point pour lequel la vue est cadrée
+var _percee := false              ## le point est enfermé entre d'autres pièces : on perce celles-ci (Carrosserie.percer)
+var _voilee: Array = []           ## pièce des gestes rendue translucide : elle cachait sa propre vis
+var _a_degager := false           ## les obstacles se calculent encore
 var _vers: Interactif             ## le curseur reste sur cette pièce pendant que la caméra s'approche (manette)
 var _boutons: HBoxContainer
 var _lampe: OmniLight3D           ## frontale : la baie et les passages de roue sont sombres de près
@@ -134,6 +139,7 @@ func _exit_tree() -> void:
 	if jeu == null or not is_instance_valid(jeu) or not jeu.is_inside_tree():
 		return
 	_couper_geste()
+	_refermer_percee()
 	if jeu.mode == "pieton":
 		jeu.camera.changer_mode("pieton")
 
@@ -241,7 +247,7 @@ func piece_suivante(sens: int) -> void:
 	var ici := _vers if _vers else _survol
 	var it := l[posmod(l.find(ici) + sens, l.size())] if l.has(ici) else _premiere()
 	var e := _ecran(it)
-	if it.position().distance_to(centre) > RAYON_VUE * 0.6 or e == Vector2.INF or not Rect2(Vector2.ZERO, size).grow(-60.0).has_point(e):
+	if it.position().distance_to(centre) > RAYON_VUE * 0.6 or e == Vector2.INF or not Rect2(Vector2.ZERO, size).grow(-60.0).has_point(e) or not se_voit(it):
 		_approcher(it)
 	_vers = it
 
@@ -270,26 +276,119 @@ func _cadrer(it: Interactif) -> void:
 		r = maxf(r, 0.24)
 	elif it != null and it.nom.begins_with(GestesTuning.PREFIXE):      # une pièce entière à poser : on la voit dans son entourage
 		r = maxf(r, 0.34)
-	distance = clampf(minf(r, 0.6) * 1.3 / tan(deg_to_rad(27.5)) + 0.12, DISTANCE_MIN, DISTANCE_MAX)
+	distance = distance_pour(r)
 	var b := voiture.global_transform.basis
-	var d := centre - voiture.global_position
-	var dehors := b.x * (1.0 if d.dot(b.x) >= 0.0 else -1.0)
-	var bout := b.z * (1.0 if d.dot(b.z) >= 0.0 else -1.0)
-	var h := dehors
-	elevation = 0.12
-	match zone:
+	var a := angle_de_depart(zone, centre - voiture.global_position, b.x, b.z)
+	azimut = a.x
+	elevation = a.y
+	_t = 0.0
+	_but = it if it else _premiere()
+	_degager(pts)
+
+
+static func distance_pour(rayon_points: float) -> float:
+	return clampf(minf(rayon_points, 0.6) * 1.3 / tan(deg_to_rad(27.5)) + 0.12, DISTANCE_MIN, DISTANCE_MAX)
+
+
+## Angle habituel d'une zone (azimut, élévation) : `d` = du milieu de la voiture au point, `gauche` et `avant` = ses axes.
+static func angle_de_depart(z: String, d: Vector3, gauche: Vector3, avant: Vector3) -> Vector2:
+	var dehors := gauche * (1.0 if d.dot(gauche) >= 0.0 else -1.0)
+	var bout := avant * (1.0 if d.dot(avant) >= 0.0 else -1.0)
+	var h := dehors + bout * 0.35
+	var el := 0.12
+	match z:
 		"moteur":
 			h = bout + dehors * 0.35
-			elevation = 0.95
+			el = 0.95
 		"dessous":
 			h = bout * 0.5 + dehors
-			elevation = -0.8
+			el = -0.8
 		"habitacle":
-			elevation = 0.35
-		_:
-			h = dehors + bout * 0.35
-	azimut = atan2(h.x, h.z)
-	_t = 0.0
+			h = dehors
+			el = 0.35
+	return Vector2(atan2(h.x, h.z), el)
+
+
+## Repère du modèle de la voiture, où sont les obstacles.
+func _repere() -> Transform3D:
+	return (voiture.carrosserie.suspendu.get_node("Modele") as Node3D).global_transform
+
+
+## Ce qui peut cacher ce point : la voiture, et la pièce que montrent les gestes. Vide tant que le compartiment se calcule.
+func _obstacles(it: Interactif) -> Array:
+	var o := voiture.carrosserie.obstacles()
+	if o.is_empty():
+		return []
+	var p := _piece_de(it)
+	var piece := Visibilite.de_la_piece(p, _repere().affine_inverse() * (p.get_parent() as Node3D).global_transform) if p else null
+	return o + [piece] if piece else o
+
+
+## Pièce des gestes que tient cette fixation (null pour le reste : une pièce ne se cache pas elle-même, seulement ses vis).
+func _piece_de(it: Interactif) -> Node3D:
+	var p: Node = it.noeud if str(it.noeud.name).begins_with("Fixation") else null
+	while p and p != voiture.carrosserie and not str(p.name).begins_with("Piece_"):
+		p = p.get_parent()
+	return p as Node3D if p != voiture.carrosserie else null
+
+
+## Moteur et dessous : si une autre pièce cache le point qu'on vient voir, on prend l'angle le plus proche d'où il se voit ; si aucun ne le
+## montre, on perce la mécanique autour de lui (la tôle, elle, reste pleine).
+func _degager(pts: Array[Vector3]) -> void:
+	_a_degager = false
+	_refermer_percee()
+	if not zone in ["moteur", "dessous"] or _but == null:
+		return
+	var o := _obstacles(_but)
+	if o.is_empty():                     # le compartiment se calcule encore : on y reviendra
+		_a_degager = true
+		return
+	var rep := _repere()
+	var inv := rep.affine_inverse()
+	var lacet := rep.basis.get_euler().y
+	var c := inv * centre
+	var points := pts.map(func(p: Vector3) -> Vector3: return inv * p)
+	var sol := float(jeu.ville.hauteur_sol(centre.x, centre.z)) + 0.2 - rep.origin.y
+	var r := Visibilite.cadrer(o, inv * _but.position(), points, c, azimut - lacet, elevation, distance, sol, DISTANCE_MIN)
+	if not r.but_vu:
+		_percee = true
+		r = Visibilite.cadrer([o[1]], inv * _but.position(), points, inv * _but.position(), azimut - lacet, elevation, distance, sol, DISTANCE_MIN, o)
+		voiture.carrosserie.percer(_but.position())
+		var piece := _piece_de(_but)
+		if piece:
+			_voilee = piece.find_children("*", "MeshInstance3D", true, false).filter(func(n: Node) -> bool: return not str(n.get_parent().name).begins_with("Fixation") and not str(n.name).begins_with("Fixation"))
+			for n: MeshInstance3D in _voilee:
+				if n.has_meta("geo"):                  # vraie pièce du compartiment : percée comme le reste
+					n.material_override = MateriauxVoiture.percee()
+				else:
+					n.transparency = 0.7
+	azimut = float(r.azimut) + lacet
+	elevation = r.elevation
+	distance = r.distance
+	centre = rep * (r.centre as Vector3)
+
+
+func _refermer_percee() -> void:
+	if not _percee:
+		return
+	_percee = false
+	if is_instance_valid(voiture):
+		voiture.carrosserie.percer(null)
+	for n: Variant in _voilee:
+		if is_instance_valid(n):
+			(n as MeshInstance3D).transparency = 0.0
+			if (n as MeshInstance3D).has_meta("geo"):
+				(n as MeshInstance3D).material_override = null
+	_voilee = []
+
+
+## Cette pièce se voit-elle de l'endroit où va la caméra ?
+func se_voit(it: Interactif) -> bool:
+	var o := _obstacles(it)
+	if o.is_empty() or not zone in ["moteur", "dessous"]:
+		return true
+	var inv := _repere().affine_inverse()
+	return (_percee and it == _but) or Visibilite.vu(o, inv * _pose().origin, inv * it.position())
 
 
 func _pose() -> Transform3D:
@@ -350,7 +449,14 @@ func lancer(it: Interactif, en_serie: bool = false) -> bool:
 		return false
 	_geste = it
 	_ecoule = 0.0
+	_montrer_geste()
 	return true
+
+
+## Le geste qui commence se voit : sinon la caméra tourne jusqu'à lui.
+func _montrer_geste() -> void:
+	if _geste and not se_voit(_geste):
+		_approcher(_geste)
 
 
 func occupe() -> bool:
@@ -394,13 +500,15 @@ func _avancer_geste(delta: float) -> void:
 			_serie = {}
 	if _geste == null:
 		_apres_geste()
+	else:
+		_montrer_geste()
 	_maj_boutons()
 
 
 ## Plus rien à faire dans l'image, mais encore dans la zone (les panneaux autour de la voiture) : la caméra va à la pièce la plus proche.
 func _apres_geste() -> void:
 	var l := cibles(zone)
-	if l.is_empty() or l.any(func(it: Interactif) -> bool: return it.position().distance_to(centre) <= RAYON_VUE):
+	if l.is_empty() or l.any(func(it: Interactif) -> bool: return it.position().distance_to(centre) <= RAYON_VUE and se_voit(it)):
 		return
 	var pres := l[0]
 	for it in l:
@@ -466,6 +574,10 @@ func _process(delta: float) -> void:
 	if voiture == null or not is_instance_valid(voiture) or jeu.mode != "pieton":
 		quitter()
 		return
+	if _a_degager and not voiture.carrosserie.obstacles().is_empty():
+		if _but and _but.est_visible():
+			_approcher(_but)
+		_a_degager = false
 	_t = minf(1.0, _t + delta / DUREE_ENTREE)
 	var k := _t * _t * (3.0 - 2.0 * _t)
 	jeu.camera.global_transform = _depart.interpolate_with(_pose(), k)
@@ -594,6 +706,8 @@ func _draw() -> void:
 	draw_rect(Rect2(0, size.y - 38, size.x, 38), Color(0.06, 0.07, 0.09, 0.94))
 	var aide := "A : choisir un geste · croix ← → : pièce suivante · stick gauche : curseur · stick droit : tourner · gâchettes : distance · LB / RB : zone · B : retour" if _manette else \
 		"Clic : choisir un geste · clic droit glissé : tourner · molette : distance · %s ou %s : retour" % [Reglages.nom_touche("interagir"), Reglages.nom_touche("menu")]
+	if _percee:
+		aide = "Pièces percées pour voir le geste · " + aide
 	draw_string(get_theme_default_font(), Vector2(16, size.y - 14), aide, HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, 15, Color(0.88, 0.89, 0.91))
 	if _manette and _menu == null:
 		draw_arc(_curseur, 9.0, 0.0, TAU, 28, Color(0, 0, 0, 0.6), 4.0, true)

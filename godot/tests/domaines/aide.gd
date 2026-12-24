@@ -64,10 +64,18 @@ func _suivre(tpl: String, opt := {}) -> Array:
 	a.inventaire.objets.clear()
 	Partie.minute = 600.0
 	Outillage.de(jeu).pris.clear()
-	var o := a.faire_venir_client(true, {"tpl": tpl, "mdl": opt.get("mdl", "golf7"), "rend": true}, "garage1")
+	var o := a.faire_venir_client(true, {"symp" if opt.get("symp", false) else "tpl": tpl, "mdl": opt.get("mdl", "golf7"), "rend": true}, "garage1")
 	if o.is_empty():
 		return [0, 0, ["pas de client"]]
-	for id: String in o.ordre:
+	var y := Diagnostic.symptome_de(o)
+	if not y.is_empty():
+		for k: String in ReglesAtelier.outils_catalogue():
+			a.inventaire.outils[k] = 1
+		if opt.get("sans_valise", false):
+			a.inventaire.outils.erase("valise")
+	for id: String in o.ordre + ([str(y.c)] + (y.get("ch", []) if y.get("ch") is Array else []) if not y.is_empty() else []):
+		if o.parts[id].has("na"):
+			continue
 		while a.stock.qte("garage1", id) > 0 and opt.get("rupture", false):
 			a.stock.prendre("garage1", id)
 		if not opt.get("rupture", false):
@@ -119,51 +127,7 @@ func _suivre(tpl: String, opt := {}) -> Array:
 		n += 1
 		if OS.has_environment("AIDE"):
 			print("DEBUG ", n, " ", e.phrase, " | ", e.cible.nom if e.cible else str(e.repere), " | ", PremierClient.etape(a).titre)
-		if e.cible == null and e.phrase.begins_with("retournez"):
-			jeu.pieton.placer(v.global_position + v.global_transform.basis.x * 2.0, 0.0)
-			continue
-		if e.cible == null:                  # la voiture : la conduire où l'aide le dit
-			if jeu.mode == "pieton":
-				if e.repere.distance_to(v.global_position) > 1.5:
-					faux.append("l'anneau n'est pas sur la voiture")
-				jeu.pieton.placer(v.global_position + v.global_transform.basis.x * 1.4, 0.0)
-				jeu.monter(v)
-			else:
-				var ou := e.repere * Vector3(1, 0, 1)
-				if ou.distance_to(v.global_position * Vector3(1, 0, 1)) > 0.5:
-					var pont := (a.garages["garage1"] as GarageAtelier).ponts.filter(func(p: PontElevateur) -> bool: return (p.global_position * Vector3(1, 0, 1)).distance_to(ou) < 0.5)
-					v.placer(Vector3(ou.x, 0, ou.z), pont[0].global_rotation.y if not pont.is_empty() else 0.0)
-				await _images(3)
-				jeu.descendre()
-			continue
-		var i := e.cible
-		var p := i.position()
-		jeu.pieton.placer(Vector3(p.x, jeu.pieton.global_position.y, p.z) + (jeu.pieton.global_position - p).slide(Vector3.UP).normalized() * 1.2, 0.0)
-		if i.continu:
-			var g: GestesVidange = a.familles_de(o).filter(func(f: GestesTravail) -> bool: return f is GestesVidange)[0]
-			for k in 1200:
-				if float(g.e.verse) >= g.capacite * (1.25 if excedent else 0.98):
-					break
-				jeu.interactions.agir_continu(i, 1.0 / 60.0)
-			jeu.interactions.relacher(i)
-			if excedent and not PanneauxAtelier.fiche(a).contains("aspirer l'excédent"):
-				faux.append("la fiche ne dit pas d'aspirer")
-			continue
-		jeu.interactions.agir(i)
-		await _images(1)
-		var q := Interface.panneau_actif() as Panneau
-		if q and OS.has_environment("AIDE"):
-			print("DEBUG   fenêtre ", q.titre)
-		if q:
-			for t: String in ["Accepter le travail", "Prendre les pièces des ordres en cours", "Prendre les outils de ce travail", "Commander", "Rendre la voiture"]:
-				if q.appuyer(t):
-					break
-			await _images(1)
-			q = Interface.panneau_actif() as Panneau
-			if q:
-				q.appuyer("Rendre les clés")
-			await _images(1)
-			Interface.fermer_tout()
+		await _pas(o, v, excedent, faux)
 	var etoiles := int(a.hist[0].note) if o.etat == "depart" or not a.ordres.has(o) else 0
 	if etoiles < 5 and etoiles > 0 and attentes == 0:
 		faux.append("remarques : %s" % [a.evaluer(o).get("remarques", [])])
@@ -191,6 +155,86 @@ func _test_aveugle(moitie: int) -> Array:
 func _test_trop() -> Array:
 	var r := await _suivre("vidange", {"excedent": true})
 	return [int(r[0]) == 5 and (r[2] as Array).is_empty(), "%d★ en %d gestes %s" % r.slice(0, 3)]
+
+
+## Fait ce que l'aide montre, une fois.
+func _pas(o: Dictionary, v: Voiture, excedent: bool, faux: Array[String]) -> void:
+	var a := jeu.atelier
+	var e := _aide()
+	if e.cible == null and e.phrase.begins_with("retournez"):
+		jeu.pieton.placer(v.global_position + v.global_transform.basis.x * 2.0, 0.0)
+		return
+	if e.cible == null:                  # la voiture : la conduire où l'aide le dit
+		if jeu.mode == "pieton":
+			if e.repere.distance_to(v.global_position) > 1.5:
+				faux.append("l'anneau n'est pas sur la voiture")
+			jeu.pieton.placer(v.global_position + v.global_transform.basis.x * 1.4, 0.0)
+			jeu.monter(v)
+		else:
+			var ou := e.repere * Vector3(1, 0, 1)
+			if ou.distance_to(v.global_position * Vector3(1, 0, 1)) > 0.5:
+				var pont := (a.garages["garage1"] as GarageAtelier).ponts.filter(func(p: PontElevateur) -> bool: return (p.global_position * Vector3(1, 0, 1)).distance_to(ou) < 0.5)
+				v.placer(Vector3(ou.x, 0, ou.z), pont[0].global_rotation.y if not pont.is_empty() else 0.0)
+			await _images(3)
+			jeu.descendre()
+		return
+	var i := e.cible
+	var p := i.position()
+	jeu.pieton.placer(Vector3(p.x, jeu.pieton.global_position.y, p.z) + (jeu.pieton.global_position - p).slide(Vector3.UP).normalized() * 1.2, 0.0)
+	if i.continu:
+		var g: GestesVidange = a.familles_de(o).filter(func(f: GestesTravail) -> bool: return f is GestesVidange)[0]
+		for k in 1200:
+			if float(g.e.verse) >= g.capacite * (1.25 if excedent else 0.98):
+				break
+			jeu.interactions.agir_continu(i, 1.0 / 60.0)
+		jeu.interactions.relacher(i)
+		if excedent and not PanneauxAtelier.fiche(a).contains("aspirer l'excédent"):
+			faux.append("la fiche ne dit pas d'aspirer")
+		return
+	var inconnue := not Diagnostic.trouvee(o)
+	if inconnue and PiecesAuto.nom(str(o.mdl), str(o.symp.c)).split(" (")[0].to_lower() in e.phrase.to_lower():
+		faux.append("l'aide souffle la réponse : « %s »" % e.phrase)
+	var dit_faire := e.phrase
+	jeu.interactions.agir(i)
+	await _images(1)
+	_dans_la_fenetre(o, dit_faire)
+	await _images(1)
+	var q := Interface.panneau_actif() as Panneau
+	if q and OS.has_environment("AIDE"):
+		print("DEBUG   fenêtre ", q.titre)
+	if q:
+		for t: String in ["Accepter le travail", "Prendre les pièces des ordres en cours", "Prendre les outils de ce travail", "Commander", "Rendre la voiture"]:
+			if q.appuyer(t):
+				break
+		await _images(1)
+		q = Interface.panneau_actif() as Panneau
+		if q:
+			q.appuyer("Rendre les clés")
+		await _images(1)
+		Interface.fermer_tout()
+
+
+## Ce que la phrase de l'aide demande de faire dans la fenêtre d'un endroit de la voiture.
+func _dans_la_fenetre(o: Dictionary, phrase: String) -> void:
+	var q := Interface.panneau_actif() as Panneau
+	if q == null:
+		return
+	if "valise" in phrase:
+		q.appuyer("Valise de diagnostic")
+	elif "osez les roues" in phrase:
+		var ax := "avant" if "avant" in phrase else "arrière"
+		if not q.appuyer("%s les roues %s" % ["Reposer" if "reposez" in phrase else "Déposer", ax]):
+			print("DEBUG bouton des roues absent : ", phrase)
+	elif " à inspecter" in phrase or " à contrôler" in phrase:
+		# les pièces marquées « à contrôler », une par une
+		var l: Array = Diagnostic.suspects(o) if not Diagnostic.trouvee(o) else Diagnostic.a_controler(o)
+		for id: String in l:
+			if not o.insp.has(id) and jeu.atelier.acces(o, id) == "":
+				jeu.atelier.inspecter(o, id)
+	elif "« Démonter »" in phrase:
+		q.appuyer("Démonter")
+	elif "« Monter la pièce neuve »" in phrase:
+		q.appuyer("Monter la pièce neuve")
 
 
 func _essais(l: Array) -> Array:

@@ -331,6 +331,7 @@ func _montrer_aide(oui: bool) -> void:
 	var e := jeu.get_node_or_null("EtapeSuivante") as EtapeSuivante
 	if e:
 		e.imposee = oui
+		e.forcee = ordre if oui else {}
 
 
 func _xp() -> float:

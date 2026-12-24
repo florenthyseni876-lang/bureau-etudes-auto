@@ -1224,6 +1224,8 @@ func _visuels(o: Dictionary, delta: float) -> void:
 	var ouverture := move_toward(c.capot.rotation.x / -deg_to_rad(Carrosserie.OUVERTURE_CAPOT), float(o.st.capot), delta * 1.8)
 	c.regler_capot(ouverture)
 	c.regler_levee(int(o.st.lifted) == 1)
+	if (c._baie_detaillee == null or not c._baie_detaillee.attendue) and pont_de(v) != null:
+		c.preparer_mecanique()
 	for i in 4:
 		c.roues[i].visible = int(o.st.av if i < 2 else o.st.ar) == 0
 
@@ -1839,7 +1841,7 @@ func ecrire() -> Dictionary:
 		if v == null or o.get("etat", "") == "depart" or sur_route(o):
 			continue
 		var p := pont_de(v)
-		scene[o.id] = {"x": v.physique.x, "z": v.physique.z, "ry": v.physique.ry, "pont": p.hauteur if p and p.voiture == v else -1.0}
+		scene[o.id] = {"x": v.physique.x, "z": v.physique.z, "ry": v.physique.ry, "pont": p.cible if p and p.voiture == v else -1.0}
 		var par_famille := {}
 		for g: GestesTravail in familles_de(o):
 			par_famille[(g.get_script() as GDScript).get_global_name()] = g.ecrire()

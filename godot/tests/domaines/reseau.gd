@@ -87,6 +87,16 @@ func _test_suivi() -> Array:
 	# messages dans le désordre
 	s.ajouter(_pos({"t": 20, "x": 3.0}), 0.06)
 	r.desordre = s._etats.size() == 2
+	# déplacé d'un coup de quelques mètres (il descend de voiture, le jeu le replace), et le message suivant tarde : il reste où il est
+	s = SuiviAmi.new()
+	s.ajouter(_pos({"t": 0, "x": 0.0}), 0.0)
+	s.ajouter(_pos({"t": 50, "x": 10.0}), 0.05)
+	r.replace = s.a(0.145).x == 10.0 and s.a(0.4).x == 10.0
+	# en voiture à 180 km/h, on prolonge bien sa route
+	s = SuiviAmi.new()
+	s.ajouter(_pos({"t": 0, "vo": true, "x": 0.0, "vx": 0.0}), 0.0)
+	s.ajouter(_pos({"t": 50, "vo": true, "x": 2.5, "vx": 2.5}), 0.05)
+	r.voiture = absf(s.a(0.27).x - 7.5) < 0.01 and absf(s.a(0.27).vx - 7.5) < 0.01
 	return [r.values().all(func(b: bool) -> bool: return b), "%s · écart maximal d'une image à l'autre %.3f m" % [r, maxi]]
 
 
@@ -113,25 +123,35 @@ func _test_presence() -> Array:
 	var refuse := await b.attendre(func(d: Dictionary) -> bool: return d.etat == "seul")
 	r.code_faux = "code" in str(refuse.get("message")) and s.etat == "attente"
 	r.uni = await _a_deux(b)
+	if not r.uni:
+		b.queue_free()
+		return _bilan(r)
 	r.noms = s.ami == "Tom" and s.hote()
-	# il marche : on le voit marcher, sans à-coups, jusqu'où il est
+	# il marche : on le voit marcher jusqu'où il est. Un bond ne compte pas si un message manquait ou si l'image a traîné (machine chargée)
 	jeu.voiture.placer(jeu.voiture.position, jeu.voiture.physique.ry)
 	jeu.descendre()
 	jeu.pieton.placer(Vector3(-60, 0, 8), 0.0)
 	await b.dire("a_pied", [-40.0, 8.0, -PI * 0.5])
 	r.place = await _jusqua(func() -> bool: return not s.presence.etat.is_empty() and s.presence.silhouette.visible and s.presence.silhouette.position.distance_to(Vector3(-40, 0.1, 8)) < 0.5)
 	var trace: Array[float] = []
+	var genes: Array[bool] = []
+	var horloge := [Time.get_ticks_msec()]
 	await b.dire("marcher", [1.0])
 	await _jusqua(func() -> bool:
 		trace.append(s.presence.silhouette.position.x)
+		var suivi := s.presence.suivi
+		var manque: bool = s.presence.maintenant - suivi._decalage - SuiviAmi.RETARD > float(suivi._etats[-1].ts)
+		genes.append(manque or Time.get_ticks_msec() - horloge[0] > 50)
+		horloge[0] = Time.get_ticks_msec()
 		return trace[-1] < -45.0)
 	await b.dire("marcher", [0.0])
 	var recul := 0
-	var bond := 0.0
+	var bonds: Array[float] = []
 	for i in range(1, trace.size()):
 		recul += int(trace[i] > trace[i - 1] + 0.01)
-		bond = maxf(bond, absf(trace[i] - trace[i - 1]))
-	r.marche = trace[-1] < -45.0 and recul == 0 and bond < 0.6
+		if absf(trace[i] - trace[i - 1]) >= 0.6 and not true in genes.slice(maxi(0, i - 2), i + 1):
+			bonds.append(snappedf(trace[i - 1] - trace[i], 0.01))
+	r.marche = trace[-1] < -45.0 and recul == 0 and bonds.is_empty()
 	r.texte = await _jusqua(func() -> bool: return jeu.hud.lbl_ami.text.begins_with("Tom · "))
 	# lui aussi nous voit, à notre place
 	var vu := await b.attendre(func(d: Dictionary) -> bool: return d.has("vu") and absf(d.vu.x + 60.0) < 0.5 and absf(d.vu.z - 8.0) < 0.5 and d.vu.silhouette)
@@ -186,7 +206,7 @@ func _test_presence() -> Array:
 	await b.dire("rejoindre", [_adresse(), s.code.to_lower(), "Léa"])
 	r.revient = await _jusqua(func() -> bool: return s.a_deux()) and s.ami == "Léa (2)"
 	b.queue_free()
-	return _bilan(r)
+	return [_bilan(r)[0], "%s · en marchant : %d recul(s), à-coups %s, %d image(s) gênée(s) sur %d" % [r, recul, bonds, genes.count(true), genes.size()]]
 
 
 func _test_coupures() -> Array:

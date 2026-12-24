@@ -57,11 +57,12 @@ func mettre_a_jour(oeil: Vector3, regard: Vector3, delta: float, actif: bool) ->
 	var meilleure: Interactif = null
 	var meilleur_score := INF
 	for i in liste:
-		if not i.est_visible():
+		# la distance d'abord : il y a deux cents points dans la ville, et savoir si l'un est visible peut coûter cher
+		if i.noeud == null or not is_instance_valid(i.noeud) or not i.noeud.is_inside_tree():
 			continue
 		var d := i.position() - oeil
 		var dist := d.length()
-		if dist > i.portee or dist < 0.05:
+		if dist > i.portee or dist < 0.05 or not i.est_visible():
 			continue
 		var angle := regard.angle_to(d / dist)
 		var tolerance := atan2(i.rayon, dist) + 0.07

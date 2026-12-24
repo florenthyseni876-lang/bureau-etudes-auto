@@ -7,6 +7,7 @@ extends Node
 
 var jeu: Jeu
 var manette := false
+var prefixe := ""               ## passage joué (suite_carriere)
 var _n := 0
 var _t0 := 0
 var _image := 0
@@ -59,7 +60,7 @@ func _photo(nom: String) -> void:
 	var img := get_viewport().get_texture().get_image()
 	RenderingServer.render_loop_enabled = false
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://captures/quart"))
-	img.save_png(ProjectSettings.globalize_path("res://captures/quart/%s_%02d_%s.png" % ["manette" if manette else "clavier", _n, nom]))
+	img.save_png(ProjectSettings.globalize_path("res://captures/quart/%s%s_%02d_%s.png" % [prefixe + "_" if prefixe != "" else "", "manette" if manette else "clavier", _n, nom]))
 	dire("image %02d %s" % [_n, nom])
 	_verifier(nom)
 

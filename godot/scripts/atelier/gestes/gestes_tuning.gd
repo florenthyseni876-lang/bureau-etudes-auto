@@ -18,11 +18,6 @@ const MOYEUX := ["hubFL", "hubFR", "hubRL", "hubRR"]
 const FAMILLES := {"susp": "susp", "brakes": "freins", "tyres": "pneus", "exh": "echap", "tips": "echap", "boost": "turbo", "adm": "admission", "inter": "admission", "ecu": "ecu"}
 const SUR_CHANDELLES := ["roues", "susp", "freins", "pneus", "echap"]
 const DESSOUS := ["clutch", "fly", "gear", "lsd", "arb", "neon"]
-const RESSORTS := [0xd02a20, 0xb4bcc6, 0x838b95]     ## couleurs du châssis (scripts/voitures/chassis.gd) : ressorts arrière…
-const AMORTISSEURS := [0x4a5664, 0xd2d6da]            ## … corps et tige des amortisseurs
-const SILENCIEUX := [0x9b9a92]
-const SORTIE := [0xdfe2e5]
-const PARTOUT := AABB(Vector3(-5, -5, -5), Vector3(10, 10, 10))
 const TERNE := 0.3                   ## brillant de la peinture sèche avant le polissage
 const APPRET := Color(0.52, 0.53, 0.54)
 
@@ -177,6 +172,8 @@ func _fermer(id: String) -> void:
 	if w.is_empty():
 		return
 	jeu.interactions.retirer_par_nom(PREFIXE + id + ":")
+	for p: Dictionary in w.points:              # leurs effets tiennent l'étape, qui les tient : sans cela, elle ne partirait jamais
+		p.effet = Callable()
 	for n: String in ["groupe", "decor"]:       # la partie vient peut-être d'être rechargée : ils peuvent avoir disparu avec la voiture
 		if is_instance_valid(w[n]):
 			(w[n] as Node).queue_free()
@@ -189,6 +186,7 @@ func _fermer(id: String) -> void:
 	c.reunir_chassis()
 	c.montrer_sortie(true)
 	c.regler_capot(0.0)
+	c.regler_levee(false)
 	for i in 4:
 		c.jantes[i].visible = true
 		if i < c.freins.size():
@@ -208,6 +206,7 @@ func _appliquer(w: Dictionary) -> void:
 	v.hauteur_imposee = float(w.sol) + float(w.haut) if w.haut > 0.001 else NAN
 	if w.capot_cible > 0.0 or w.capot > 0.0:
 		v.carrosserie.regler_capot(w.capot)
+		v.carrosserie.regler_levee(float(w.cible) > 0.0)
 	var pieds: Variant = w.pieces.get("chandelles")
 	if pieds:
 		(pieds as Node3D).visible = w.haut > 0.05
@@ -447,8 +446,7 @@ func _corner(w: Dictionary, i: int, etat: String) -> void:
 		return
 	if i >= 2 and etat != "vieux" and not w.pieces.has("sans%d" % i):       # à l'arrière, ressort et amortisseur font partie du châssis
 		w.pieces["sans%d" % i] = true
-		var m := _moyeu(w, i, 0.0)
-		c.retirer_du_chassis("suspension_ar:%d" % i, RESSORTS + AMORTISSEURS, AABB(Vector3(m.x - _cote(i) * 0.13 - 0.17, m.y - 0.12, m.z - 0.22), Vector3(0.34, 0.6, 0.45)))
+		c.retirer_du_chassis("suspension_ar:%d" % i)
 	(w.pieces["neuf%d" % i] as Node3D).visible = etat == "neuf"
 	var d: Dictionary = (w.pieces.chassis as Dictionary).get("amort:%d" % i, {})
 	if not d.is_empty():
@@ -515,7 +513,7 @@ func _etape_echappement(w: Dictionary) -> void:
 		w.pieces["ligne"] = _ligne(w, ex, fix)
 	var deposer := func() -> void:       # un embout part seul ; le silencieux emporte son tube et ses sorties
 		if not embouts:
-			c.retirer_du_chassis("silencieux", SILENCIEUX + SORTIE, PARTOUT)
+			c.retirer_du_chassis("silencieux")
 		c.montrer_sortie(false)
 	if w.s.kind != "dep":
 		deposer.call()

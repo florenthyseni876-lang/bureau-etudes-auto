@@ -99,6 +99,14 @@ func _vu(b: Partenaire, condition: Callable, secondes := 12.0) -> Dictionary:
 	return {}
 
 
+## Si une étape a échoué : ce que le jeu a répondu à l'invité, pour le bilan.
+func _refus(b: Partenaire, r: Dictionary) -> String:
+	if not r.values().has(false):
+		return ""
+	var d: Variant = await b.dire("atelier")
+	return " · dit à l'invité : %s" % [d.dits] if d is Dictionary else " · l'invité ne répond plus"
+
+
 func _a_cote(o: Dictionary) -> Vector3:
 	return jeu.atelier.voiture_de(o).global_position + Vector3(2.0, 0, 0)
 

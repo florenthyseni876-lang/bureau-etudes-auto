@@ -16,6 +16,9 @@ var panneau_fiche: PanelContainer
 var lbl_fiche: RichTextLabel
 var _fiche_dite := ""
 var _fiche_place := 0.0
+var _fiche_essai := 0         ## écriture retenue : 0 à 2, de plus en plus petite ; 3 à 5, sans les étapes déjà faites
+var _fiche_taille := 0
+var _fiche_lignes := 0
 var lbl_aide: Label
 var panneau_perf: PanelContainer
 var lbl_perf: Label
@@ -205,17 +208,24 @@ func regler_fiche(texte: String) -> void:
 	if texte == _fiche_dite and is_equal_approx(place, _fiche_place):
 		return
 	_fiche_dite = texte
+	# chaque essai refait la mise en page (3 ms) : on repart de l'écriture qui convenait, sauf si le texte a raccourci
+	var lignes := texte.count("\n")
+	if lignes < _fiche_lignes or not is_equal_approx(place, _fiche_place):
+		_fiche_essai = 0
+	_fiche_lignes = lignes
 	_fiche_place = place
-	for t: String in [texte, _sans_etapes_faites(texte)]:
-		for taille: int in [15, 14, 13]:
+	while true:
+		var taille: int = [15, 14, 13][_fiche_essai % 3]
+		if taille != _fiche_taille:
+			_fiche_taille = taille
 			lbl_fiche.add_theme_font_size_override("normal_font_size", taille)
 			lbl_fiche.add_theme_font_size_override("italics_font_size", taille)
 			lbl_fiche.add_theme_font_size_override("bold_font_size", taille + 1)
-			lbl_fiche.text = t
-			if lbl_fiche.get_content_height() <= place:
-				panneau_fiche.reset_size()      # il ne rétrécit pas tout seul
-				return
-	panneau_fiche.reset_size()
+		lbl_fiche.text = texte if _fiche_essai < 3 else _sans_etapes_faites(texte)
+		if _fiche_essai == 5 or lbl_fiche.get_content_height() <= place:
+			break
+		_fiche_essai += 1
+	panneau_fiche.reset_size()      # il ne rétrécit pas tout seul
 
 
 static func _sans_etapes_faites(texte: String) -> String:
