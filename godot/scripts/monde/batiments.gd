@@ -144,7 +144,7 @@ func toit_deux_pans(cx: float, cz: float, w: float, d: float, hh: float, faitage
 
 
 ## Bâtiment complet (js/45b : building) : murs, socle, corniche, acrotère ou toit à deux pans, porte et auvent.
-## o : {x, z, w, d, H, devant ("N", "S", "E", "W"), style, teinte, boutique, commerces (noms sur les devantures), fenetres, toit ("plat" ou "pans"), teinte_toit, rh, pas}
+## o : {x, z, w, d, H, devant ("N", "S", "E", "W"), style, teinte, boutique, commerces ("ville", ou une clé de Devantures.LIEUX : noms sur les devantures), fenetres, toit ("plat" ou "pans"), teinte_toit, rh, pas}
 ## Les couleurs de `o` sont en sRGB (celles du web) ; les sommets les portent en linéaire.
 func batiment(options: Dictionary) -> void:
 	var o := options.duplicate()
@@ -194,7 +194,7 @@ func batiment(options: Dictionary) -> void:
 		var f := Vector3(cx, 0, cz) + n * (absf(n.x) * w * 0.5 + absf(n.z) * d * 0.5)
 		var rng := RandomNumberGenerator.new()
 		rng.seed = int(absf(cx * 31.0 + cz * 17.0))
-		devantures.poser(self, f, n, w if absf(n.z) > 0.5 else d, bool(o.get("commerces", false)), o.get("auvent", Color(0.55, 0.16, 0.12)), rng)
+		devantures.poser(self, f, n, w if absf(n.z) > 0.5 else d, str(o.get("commerces", "")), o.get("auvent", Color(0.55, 0.16, 0.12)), rng)
 
 
 ## Reliefs de façade (js/45b : winRow sill/lintel/shut, balcony, roofFlat clutter) : appuis et linteaux des fenêtres de la

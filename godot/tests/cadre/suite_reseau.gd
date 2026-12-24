@@ -81,10 +81,13 @@ func _debut(b: Partenaire) -> bool:
 
 
 func _pied(b: Partenaire, p: Vector3) -> void:
-	await b.dire("a_pied", [p.x, p.z, 0.0])
-	await _jusqua(func() -> bool:
-		var e: Dictionary = _s().presence.etat
-		return not e.is_empty() and not e.vo and Vector2(e.x - p.x, e.z - p.z).length() < 0.3, 8.0)
+	# en rejoignant, l'invité est placé devant le garage : si cela arrive après notre demande, on la refait
+	for essai in 4:
+		await b.dire("a_pied", [p.x, p.z, 0.0])
+		if await _jusqua(func() -> bool:
+			var e: Dictionary = _s().presence.etat
+			return not e.is_empty() and not e.vo and Vector2(e.x - p.x, e.z - p.z).length() < 0.3, 2.0):
+			return
 
 
 func _vu(b: Partenaire, condition: Callable, secondes := 12.0) -> Dictionary:

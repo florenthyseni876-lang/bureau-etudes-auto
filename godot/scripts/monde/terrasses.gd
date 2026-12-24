@@ -1,32 +1,26 @@
-class_name TerrassesVille
+class_name Terrasses
 extends RefCounted
 ## Terrasses des cafés et des restaurants : tables, chaises, jardinières et ardoise le long de la vitrine, entre la façade et
 ## le passage des piétons. Les objets rejoignent les détails fixes du mobilier (fusionnés : aucun appel de rendu de plus).
-## Les places assises sont notées dans Mobilier.places, que Circulation remplit de gens (Habitues).
+## Les places assises sont notées dans Trottoir.places, que Circulation remplit de gens (Habitues).
 
 const RECUL := 1.45            ## axe des tables, depuis la façade (les piétons marchent à plus de 2,8 m)
 const PAS_TABLES := 2.05
 const ASSISE := 0.45
 
-var _mob: Mobilier
+var _t: Trottoir
 var nombre := 0
 
 
-func poser(mob: Mobilier) -> void:
-	_mob = mob
-	for c: Dictionary in mob.ville.batiments.devantures.poses:
-		if String(c.nom) in Devantures.CAFES and _sur_rue(c.pos, c.n):
-			_terrasse(c)
+## Une terrasse devant chaque café de `poses` (Devantures.poses).
+func poser(t: Trottoir, poses: Array) -> void:
+	for c: Dictionary in poses:
+		if String(c.nom) in Devantures.CAFES:
+			terrasse(t, c)
 
 
-## La façade donne-t-elle sur un trottoir (et non sur le cœur d'un îlot) ?
-func _sur_rue(p: Vector3, n: Vector3) -> bool:
-	var v := p.z if absf(n.z) > 0.5 else p.x
-	var axes: Array[float] = Monde.RZ if absf(n.z) > 0.5 else Monde.RX
-	return _mob._pres(v, axes, 14.0)
-
-
-func _terrasse(c: Dictionary) -> void:
+func terrasse(t: Trottoir, c: Dictionary) -> void:
+	_t = t
 	var n: Vector3 = c.n
 	var droite := Vector3.UP.cross(n)
 	var peinture := Monde.couleur(_info(String(c.nom))[1])
@@ -38,7 +32,7 @@ func _terrasse(c: Dictionary) -> void:
 	var posees := 0
 	while u <= demi + 0.01:
 		var centre: Vector3 = c.pos + droite * u + n * RECUL
-		if absf(u - float(c.porte)) < 1.5 or not _mob._libre(centre.x, centre.z, 0.75):
+		if absf(u - float(c.porte)) < 1.5 or not _t.libre.call(centre.x, centre.z, 0.75):
 			u += 0.35
 			continue
 		_table(centre, n, bois, metal, toile)
@@ -52,20 +46,20 @@ func _terrasse(c: Dictionary) -> void:
 	var buis := Outils3D.materiau(Color(0.16, 0.34, 0.14), 0.9)
 	for s: float in [-1.0, 1.0]:
 		var j: Vector3 = c.pos + droite * s * (float(c.l) * 0.5 - 0.12) + n * RECUL
-		if absf(s * float(c.l) * 0.5 - float(c.porte)) < 1.2 or not _mob._libre(j.x, j.z, 0.5):
+		if absf(s * float(c.l) * 0.5 - float(c.porte)) < 1.2 or not _t.libre.call(j.x, j.z, 0.5):
 			continue
 		var b := Node3D.new()
-		b.position = j + Vector3(0, Ville.HAUTEUR_TROTTOIR, 0)
+		b.position = j + Vector3(0, _t.sol, 0)
 		b.rotation.y = atan2(n.x, n.z)
-		_mob._fixe.add_child(b)
+		_t.parent.add_child(b)
 		Outils3D.boite(b, Vector3(0.32, 0.46, 1.5), Vector3(0, 0.23, 0), terre)
 		for k in 5:
 			Outils3D.boite(b, Vector3(0.36, 0.34 + 0.07 * (k % 2), 0.33), Vector3(0.02 * (k % 3 - 1), 0.62, (k - 2) * 0.29), buis)
-		Outils3D.poteau(_mob._murs, 0.22, 1.0, b.position + Vector3(0, 0.5, 0))
+		_t.collision.call(b.position + Vector3(0, 0.5, 0), Vector3(0.36, 1.0, 1.5), b.rotation.y)
 	var a := Node3D.new()
-	a.position = c.pos + droite * (float(c.porte) + (0.95 if float(c.porte) <= 0.0 else -0.95)) + n * 0.75 + Vector3(0, Ville.HAUTEUR_TROTTOIR, 0)
+	a.position = c.pos + droite * (float(c.porte) + (0.95 if float(c.porte) <= 0.0 else -0.95)) + n * 0.75 + Vector3(0, _t.sol, 0)
 	a.rotation.y = atan2(n.x, n.z)
-	_mob._fixe.add_child(a)
+	_t.parent.add_child(a)
 	for s: float in [-1.0, 1.0]:
 		var volet := Node3D.new()
 		volet.position = Vector3(0, 0.46, s * 0.13)
@@ -79,9 +73,9 @@ func _terrasse(c: Dictionary) -> void:
 
 func _table(centre: Vector3, n: Vector3, bois: Material, metal: Material, toile: Material) -> void:
 	var t := Node3D.new()
-	t.position = centre + Vector3(0, Ville.HAUTEUR_TROTTOIR, 0)
+	t.position = centre + Vector3(0, _t.sol, 0)
 	t.rotation.y = atan2(n.x, n.z)
-	_mob._fixe.add_child(t)
+	_t.parent.add_child(t)
 	Outils3D.cylindre(t, 0.31, 0.035, Vector3(0, 0.73, 0), bois, 12)
 	Outils3D.cylindre(t, 0.025, 0.7, Vector3(0, 0.36, 0), metal, 6)
 	Outils3D.cylindre(t, 0.2, 0.025, Vector3(0, 0.02, 0), metal, 10)
@@ -100,8 +94,8 @@ func _table(centre: Vector3, n: Vector3, bois: Material, metal: Material, toile:
 		for x: float in [-0.19, 0.19]:
 			Outils3D.boite(ch, Vector3(0.025, 0.9, 0.025), Vector3(x, 0.45, -0.2), metal)
 			Outils3D.boite(ch, Vector3(0.025, 0.45, 0.025), Vector3(x, 0.225, 0.19), metal)
-		_mob.ajouter_place(ch.global_transform * Vector3(0, 0, -0.02), ch.global_rotation.y, "terrasse", ASSISE + 0.02)
-	Outils3D.poteau(_mob._murs, 0.75, 0.9, t.position + Vector3(0, 0.45, 0))
+		_t.ajouter_place(t.transform * ch.transform * Vector3(0, 0, -0.02), t.rotation.y + ch.rotation.y, "terrasse", ASSISE + 0.02)
+	_t.collision.call(t.position + Vector3(0, 0.45, 0), Vector3(1.7, 0.9, 0.6), t.rotation.y)
 
 
 func _info(nom: String) -> Array:

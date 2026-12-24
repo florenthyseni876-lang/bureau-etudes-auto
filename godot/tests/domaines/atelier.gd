@@ -995,6 +995,7 @@ func _test_auto_continu() -> Array:
 func _test_auto_une() -> Array:
 	var a := jeu.atelier
 	var t := TravailContinu.de(jeu)
+	t.rythme = 0.05
 	var err: Array[String] = []
 	a.arrivees_automatiques = false
 	a.stats.rendues = 5

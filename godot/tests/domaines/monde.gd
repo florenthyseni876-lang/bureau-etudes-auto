@@ -382,7 +382,7 @@ func _test_commerces() -> Array:
 			erreurs.append("deux %s côte à côte" % c.nom)
 	if poses.size() < 80:
 		erreurs.append("%d commerces" % poses.size())
-	if noms.size() < Devantures.COMMERCES.size() - 2:
+	if noms.size() < Devantures.NB_VILLE - 2:
 		erreurs.append("%d noms différents" % noms.size())
 	var maillages := jeu.ville.find_children("Facades_*", "MeshInstance3D", false, false)
 	var types := {}

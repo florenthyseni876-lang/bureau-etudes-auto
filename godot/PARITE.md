@@ -20,19 +20,17 @@ Le Bureau d'études (`js/00` à `js/31`) a son propre audit, en fin de fichier.
 
 ### A. Gênent vraiment le joueur
 
-| # | Manque | Web | Aujourd'hui dans Godot | Domaine |
-|---|---|---|---|---|
+Plus rien (A1 à A5 corrigés).
 
 ### B. Se remarquent
 
 | # | Manque | Web | Aujourd'hui dans Godot | Domaine |
 |---|---|---|---|---|
-| B5 | Guide : pas à pas de chaque travail, diagnostic, astuces | `50`, `21-meca-guide` | bases et fiche des travaux par niveau ; il manque les pas à pas (vidange, freins, bougies, courroie, distribution…), la méthode de diagnostic, l'occasion | atelier |
+Plus rien.
 
 ### C. Mineurs
 
-| # | Manque | Web | Domaine |
-|---|---|---|---|
+Plus rien.
 
 ### Corrigés depuis l'audit
 
@@ -54,6 +52,7 @@ Le Bureau d'études (`js/00` à `js/31`) a son propre audit, en fin de fichier.
 | A5 | Travail automatique continu | `scripts/atelier/travail_continu.gd` : gestes un par un, voiture après voiture, clients suivants, livraisons attendues ; J arrête | atelier : travail automatique continu, d'une voiture |
 | C10 | Site de commande : vider le panier, +5, filtres « courantes » et « rares » | onglets « Pièces courantes » et « Pièces rares », +5, « Vider le panier » ; le catalogue garde sa place | atelier : site de commande |
 | B4 | Mains et outil visibles à la première personne | servante et `mains_outil.gd` : outil et douille du geste dans les mains (atelier) | outillage : clavier, mains |
+| B5 | Guide : pas à pas de chaque travail, diagnostic, astuces | `guide_travaux.gd` : 51 pas à pas tirés des vrais gestes, onglets « Diagnostic » et « Métier » | guide : 249 gestes comparés à ceux du mécanicien |
 | B6 | À deux : acheter un garage ensemble, parts, salaires et dividendes acceptés par l'autre | `associes.gd` : apports, parts, salaires, dividendes, revente (Architecte) | reseau_associes |
 | C1 | Se baisser (touche X) pour regarder sous la voiture | touche X ou bouton X (monde) | monde : se baisser |
 | C6 | Agrandissements de la réserve visibles dans le garage | `reserves_garages.gd` : rayonnages selon l'agrandissement (monde) | monde : réserve agrandie |

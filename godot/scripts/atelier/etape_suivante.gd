@@ -31,6 +31,8 @@ func _ready() -> void:
 
 
 func active() -> bool:
+	if Partie.invite:
+		return false
 	if imposee:
 		return true
 	match Reglages.etape_suivante:
@@ -104,7 +106,7 @@ func _tuning(o: Dictionary) -> void:
 func _atelier(o: Dictionary) -> void:
 	phrase = jeu.atelier.manque(o)
 	for f: GestesTravail in jeu.atelier.familles_de(o):
-		if f.manque() == "" and f.blocage().is_empty():
+		if f.manque() == "" and f.blocage().is_empty() and not f.conseil():
 			continue
 		var prefixe: String = {"GestesFreins": "freins", "GestesPieces": "pieces", "GestesVidange": "vidange"}.get((f.get_script() as GDScript).get_global_name(), "")
 		for n: String in f.suivant():

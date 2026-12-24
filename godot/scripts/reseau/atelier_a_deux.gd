@@ -471,7 +471,8 @@ func _avancer_hote(delta: float) -> void:
 	if _tenu:
 		_tenu_depuis += delta
 		var i := _tenu
-		var possible := _tenu_depuis < TENIR_MAX and i.est_visible() and _pres_de(i.position(), i.portee + PORTEE) and i.pourquoi_pas() == ""
+		var possible := _tenu_depuis < TENIR_MAX and i.est_visible() and _pres_de(i.position(), i.portee + PORTEE) \
+			and str(_a_sa_place(func() -> String: return i.pourquoi_pas(), _ordre_du_point(i.nom))) == ""      # ses outils, pas ceux de l'hôte
 		if possible:
 			_a_sa_place(func() -> void: i.action.call(minf(delta, 0.1)), _ordre_du_point(i.nom))
 		else:

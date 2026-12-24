@@ -107,8 +107,8 @@ func _ready() -> void:
 		_rng.randomize()
 	_graphe_pietons()
 	_flotte = _choisir_flotte()
-	_construire_rendu()
 	habitues = Habitues.new(self)
+	_construire_rendu()
 	for i in MAX_P:
 		pietons.append({"i": i, "on": false, "x": 0.0, "z": 0.0, "ry": 0.0, "etat": "marche", "ph": 0.0, "v": 1.3, "t": 0.0})
 	for i in MAX_V:
@@ -187,7 +187,7 @@ func stats() -> Dictionary:
 			nv += 1
 			if c.v > 0.5:
 				mv += 1
-	var appels := _flotte.size() + 2
+	var appels := _flotte.size() + 3        # modèles de carrosserie, roues, passants, habitués
 	return {"pietons": np, "voitures": nv, "pietons_en_marche": mp, "voitures_en_mouvement": mv, "voulus_p": _voulu_p,
 		"voulus_v": _voulu_v, "appels": appels, "accidents": accidents, "bloquees_max": bloquees_max, "immobiles_max": bloquees_max, "klaxons": klaxons}
 
@@ -212,7 +212,7 @@ func etape(dt: float) -> void:
 		_cibles()
 		_reconcilier()
 		if _voulu_p > 0 and jeu and jeu.ville and jeu.ville.mobilier:
-			habitues.reconcilier(jeu.ville.mobilier.places, fmod(Partie.minute / 60.0, 24.0))
+			habitues.reconcilier(_places_proches(), fmod(Partie.minute / 60.0, 24.0))
 	_construire_cercles()
 	# les piétons à plus de 20 m sont simulés une étape sur deux (pas doublé) : moitié moins de calcul, invisible de loin
 	_pair = not _pair
@@ -286,6 +286,13 @@ func _cibles() -> void:
 	if not _force.is_empty():
 		_voulu_p = _force[0]
 		_voulu_v = _force[1]
+
+
+## Bancs, terrasses et abribus autour du joueur : ceux de la ville, ou ceux des régions déjà construites.
+func _places_proches() -> Array[Dictionary]:
+	if maxf(absf(_joueur.x), absf(_joueur.z)) < 340.0 or Regions.instance == null:
+		return jeu.ville.mobilier.places
+	return Regions.instance.places()
 
 
 func _reconcilier() -> void:
@@ -1187,7 +1194,7 @@ func _choisir_arete(p: Dictionary, n: int) -> int:
 	return opts[0]
 
 
-func _habiller(p: Dictionary) -> void:
+func _habiller(p: Dictionary, tampon: PackedFloat32Array = _tampon_p) -> void:
 	p.k = _rng.randf_range(0.93, 1.07)
 	p.peau = _rng.randi() % PEAUX.size()
 	p.cheveux = _rng.randi() % 8
@@ -1220,11 +1227,11 @@ func _habiller(p: Dictionary) -> void:
 	var veste: bool = p.k > 0.8 and not p.jupe and p.sac != 1 and (melange / 16) % 4 == 0
 	# indices de palette et options, décodés par pieton.gdshader
 	var o: int = p.i * PAS_TAMPON
-	_tampon_p[o + 12] = p.peau + 8 * p.cheveux
-	_tampon_p[o + 13] = p.haut + 16 * p.bas + (256 if not fem and melange % 6 == 0 and p.k > 0.8 else 0)
-	_tampon_p[o + 14] = p.chaussures + 8 * p.couleur_sac + 64 * p.casquette
-	_tampon_p[o + 15] = p.carrure
-	_tampon_p[o + 19] = coupe + 8 * p.sac + (32 if p.manches or veste else 0) + (64 if p.jupe else 0) + (128 if fem else 0) + (256 if veste else 0) + (512 if p.coiffure == 2 else 0)
+	tampon[o + 12] = p.peau + 8 * p.cheveux
+	tampon[o + 13] = p.haut + 16 * p.bas + (256 if not fem and melange % 6 == 0 and p.k > 0.8 else 0)
+	tampon[o + 14] = p.chaussures + 8 * p.couleur_sac + 64 * p.casquette
+	tampon[o + 15] = p.carrure
+	tampon[o + 19] = coupe + 8 * p.sac + (32 if p.manches or veste else 0) + (64 if p.jupe else 0) + (128 if fem else 0) + (256 if veste else 0) + (512 if p.coiffure == 2 else 0)
 
 
 func _apparition_pieton(p: Dictionary, libre: bool) -> bool:
@@ -1493,9 +1500,13 @@ func _construire_rendu() -> void:
 	mm.use_colors = true
 	mm.use_custom_data = true
 	mm.mesh = MaillagePieton.maillage()
-	mm.instance_count = MAX_P + Habitues.NOMBRE
+	mm.instance_count = MAX_P
 	_mm_pietons = _mmi(mm, mat_p, "Pietons")
-	_tampon_p.resize((MAX_P + Habitues.NOMBRE) * PAS_TAMPON)
+	_tampon_p.resize(MAX_P * PAS_TAMPON)
+	var mh := mm.duplicate() as MultiMesh
+	mh.instance_count = 0
+	mh.instance_count = Habitues.NOMBRE
+	habitues.rendu = _mmi(mh, mat_p, "Habitues")
 
 
 func _mmi(mm: MultiMesh, mat: Material, nom: String) -> MultiMeshInstance3D:

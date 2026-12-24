@@ -285,6 +285,21 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	await _port_mistral(dec, rng, regions)
 	if Regions.ferme():
 		return
+	# bancs de la promenade, tournés vers la mer ; hameau du col : auberge, location de skis
+	for z: float in [-1650.0, -1630.0, -1606.0, -1584.0, -1538.0]:
+		dec.trottoir(0.0).banc(Vector2(1005.0, z), PI * 0.5)
+	for e in _routes:
+		if String(e.nom).contains("Corniche"):
+			var ch: Chemin = e.chemin
+			var s := ch.projeter(Vector2(780, -1060))
+			if absf(float(s.o)) < 60.0:
+				# côté montagne seulement : un muret longe la route côté mer
+				await dec.rangee(e, float(s.s) - 90.0, float(s.s) + 90.0, -1.0, "montagne", "montagne",
+					{"nombre": 3, "parvis": 5.0, "style": Batiments.PIERRE, "teintes": [0xe0d2b8, 0xcbbda4], "teinte_toit": Color(0.42, 0.36, 0.32), "etages": 0})
+				if Regions.ferme():
+					return
+				dec.mobilier_rue(e, float(s.s) + 14.0, -1.0, "abribus", float(e.c.demi) + 2.6, 0.0)
+				break
 	await dec.lieux("montagne", regions, {"style": Batiments.PIERRE, "toit": "pans"})
 	if Regions.ferme():
 		return
@@ -396,6 +411,13 @@ static func _port_mistral(dec: DecorRegion, rng: RandomNumberGenerator, regions:
 		var w := 11.0 + rng.randf() * 3.0
 		var d := 9.0 + rng.randf() * 2.0
 		if _route_proche(regions, x, z, 8.0) or x + w * 0.5 > 992.0:
+			continue
+		if i % 4 == 3:
+			# premier rang, face à la mer : restaurants et boutiques de la promenade
+			dec.commerce({"x": x, "z": z, "w": w, "d": d, "H": 7.6, "devant": "E", "style": Batiments.ENDUIT, "teinte": Monde.couleur(teintes[i % 6]),
+				"toit": "pans", "teinte_toit": Color(0.78, 0.42, 0.3)}, "corniche", 5.0)
+			if not await regions.tranche():
+				return
 			continue
 		dec.batiments.batiment({"x": x, "z": z, "w": w, "d": d, "H": 6.6, "devant": "E", "style": Batiments.ENDUIT, "teinte": Monde.couleur(teintes[i % 6]),
 			"toit": "pans", "teinte_toit": Color(0.78, 0.42, 0.3), "couleur_porte": Color("2a5a9a")})
