@@ -211,14 +211,10 @@ func _comptoir() -> void:
 	var corps := GarageStyles.c(st, "pont") if int(st.pont) != 0x4f5c68 else H(0x50565e)
 	B(n, Vector3(2.6, 1.0, 0.8), Vector3(0, 0.5, 0), M(corps, 0.5, 0.2))
 	B(n, Vector3(2.8, 0.06, 0.95), Vector3(0, 1.03, -0.03), M(H(0x4a3424) if luxe else H(0xdcdcdc), 0.4))
-	var noir := M(H(0x15171a), 0.4)
-	B(n, Vector3(0.5, 0.34, 0.04), Vector3(-0.6, 1.28, 0.1), noir)
-	B(n, Vector3(0.46, 0.29, 0.01), Vector3(-0.6, 1.28, 0.078), M(H(0x3a6a9a), 0.3, 0.0, 0.8))
-	B(n, Vector3(0.12, 0.12, 0.2), Vector3(-0.6, 1.12, 0.1), noir)
-	B(n, Vector3(0.44, 0.02, 0.16), Vector3(-0.6, 1.07, -0.2), M(H(0x2a2c30), 0.5))
-	C(n, 0.07, 0.04, Vector3(0.7, 1.07, -0.1), M(H(0xc8a040), 0.25, 0.9))
-	B(n, Vector3(0.22, 0.08, 0.3), Vector3(-1.0, 1.08, 0.0), M(H(0xe8e0d0), 0.8))
-	B(n, Vector3(0.42, 0.5, 0.42), Vector3(1.0, 1.28, 0.0), M(H(0x2f3338), 0.5))   # caisse
+	# chant clair et plinthe : le comptoir ne se lit plus comme un bloc sombre
+	B(n, Vector3(2.62, 0.08, 0.82), Vector3(0, 0.05, 0), M(H(0x1d1f23), 0.7))
+	B(n, Vector3(2.62, 0.05, 0.82), Vector3(0, 0.95, 0), M(_accent(), 0.5))
+	PosteAccueil.comptoir(n, 1.06, _accent())
 	# panneau « ACCUEIL » sur la face avant du comptoir
 	var p := Enseigne.creer(n, "ACCUEIL", "", H(0x1a1c20), Color.WHITE, 1.5, 0.34, false, 40.0)
 	p.position = Vector3(0, 0.62, 0.42)
@@ -235,6 +231,13 @@ func _comptoir() -> void:
 	g.place_client = g.to_global(g.L(au - 0.3, av - 1.1))
 
 
+## Couleur de la maison : celle de l'enseigne, sauf si elle est presque noire.
+func _accent() -> Color:
+	var e: Dictionary = st.get("enseigne", {})
+	var c := H(int(e.get("fond", 0x2a5db0)))
+	return c if c.get_luminance() > 0.12 else H(int(e.get("encre", 0xe6c46a)))
+
+
 ## Bureau de commande des pièces (js/45g : pc) : contre le mur de droite, hors de l'allée du pont.
 func _poste_commandes() -> void:
 	var u := hx - 0.75
@@ -243,10 +246,13 @@ func _poste_commandes() -> void:
 	B(n, Vector3(1.6, 0.06, 0.8), Vector3(0, 0.76, 0), M(H(0x3a4a5c) if not luxe else H(0x3a2a20), 0.5))
 	for sx: float in [-0.75, 0.75]:
 		B(n, Vector3(0.06, 0.74, 0.7), Vector3(sx, 0.37, 0), M(H(0x30343a), 0.5, 0.5))
-	B(n, Vector3(0.5, 0.34, 0.04), Vector3(0.2, 1.1, -0.18), M(H(0x15171a), 0.4))
-	B(n, Vector3(0.46, 0.29, 0.01), Vector3(0.2, 1.1, -0.157), M(H(0x2a8ad0), 0.3, 0.0, 0.7))
-	B(n, Vector3(0.4, 0.02, 0.16), Vector3(0.2, 0.8, 0.12), M(H(0x2a2c30), 0.5))
-	B(n, Vector3(0.3, 0.02, 0.22), Vector3(-0.5, 0.8, 0), M(H(0xe8e0d0), 0.8))
+	var dessus := Node3D.new()
+	dessus.position.y = 0.79
+	n.add_child(dessus)
+	PosteAccueil.ecran(dessus, Vector3(0.2, 0, -0.18), 0.0, _accent(), "COMMANDES DE PIÈCES")
+	PosteAccueil.clavier(dessus, Vector3(0.2, 0, 0.14), 0.0)
+	PosteAccueil.bloc_notes(dessus, Vector3(-0.42, 0, 0.1), 0.15)
+	PosteAccueil.telephone(dessus, Vector3(-0.6, 0, -0.2), 0.2)
 	var f := M(H(0x2a2c30), 0.6)
 	B(n, Vector3(0.5, 0.08, 0.5), Vector3(0, 0.5, 0.95), f)
 	B(n, Vector3(0.5, 0.6, 0.08), Vector3(0, 0.85, 1.2), f)
