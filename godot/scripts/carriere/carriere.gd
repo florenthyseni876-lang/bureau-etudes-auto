@@ -86,7 +86,7 @@ func profil() -> Dictionary:
 func employeur() -> Dictionary:
 	var id: String = c.emp if not ReglesCarriere.emploi(str(c.emp)).is_empty() else "aucun"
 	var e := ReglesCarriere.emploi(id)
-	var nom := str(e.nom) + (" · " + str(e.lieu) if str(e.get("lieu", "")) != "" else "")
+	var nom := str(e.nom) + (" · " + str(e.lieu) if str(e.get("lieu", "")) != "" and not str(e.nom).ends_with(str(e.lieu)) else "")
 	var lieu := str(e.get("lieu", ""))
 	var zone: Variant = e.get("zone")
 	if id == "fondateur":
@@ -325,7 +325,8 @@ func voiture_rendue(job: Dictionary) -> void:
 	if p > 0.0:
 		c.stats.paid = int(c.stats.paid) + 1
 		c.stats.earn = float(c.stats.earn) + p
-	verifier_promotion()
+	if verifier_promotion():
+		job.promotion = "Mécanicien au Garage du Coin : %d %% de la main-d'œuvre dès la prochaine voiture, et des travaux plus délicats." % int(float(ReglesCarriere.emploi("meca").part) * 100.0)
 
 
 # ═══════════ Société du garage (js/57) ═══════════
@@ -515,14 +516,47 @@ func tutoriel() -> Dictionary:
 	return {}
 
 
+## Conditions qui manquent, avec où l'on en est : « Réputation : 35 (vous : 12) ».
+func _manque(req: Dictionary) -> Array:
+	return ReglesCarriere.conditions(req, profil()).filter(func(x: Dictionary) -> bool: return not x.ok).map(func(x: Dictionary) -> String: return "%s (%s)" % [x.t, x.now])
+
+
+func _but_emploi(id: String, nom: String, zone: String) -> Dictionary:
+	var m := _manque(ReglesCarriere.emploi(id).get("req", {}))
+	var attente := int(c.refus.get(id, 0)) - Partie.jour
+	if m.is_empty() and attente > 0:
+		m.append("Nouvelle candidature possible dans %d jour%s" % [attente, "s" if attente > 1 else ""])
+	return {"titre": "Être embauché chez " + nom, "manque": m, "zone": zone, "pret": "Tout est prêt : demandez un entretien d'embauche à l'accueil."}
+
+
+func _but_diplome(id: String, titre: String) -> Dictionary:
+	var d := ReglesCarriere.diplome(id)
+	var m := _manque(d.get("req", {}))
+	var pret := "Tout est prêt : inscrivez-vous au centre de formation (%s, %d jours)." % [Partie.euros(float(d.cout)), int(d.jours)]
+	if m.is_empty() and c.form is Dictionary:
+		if c.form.id != id:
+			m.append("Finir d'abord la formation en cours (jour %d)" % int(c.form.fin))
+		elif examen_ouvert():
+			pret = "La formation est finie : passez l'examen au centre de formation."
+		else:
+			m.append("Formation en cours, examen à partir du jour %d" % int(c.form.fin))
+	elif m.is_empty() and Partie.argent < float(d.cout):
+		m.append("Inscription : %s (vous : %s)" % [Partie.euros(float(d.cout)), Partie.euros(Partie.argent)])
+	return {"titre": titre, "manque": m, "zone": "ecole", "pret": pret}
+
+
+## Buts à long terme, dans l'ordre : {titre, manque: ce qui reste à remplir, zone, pret: quoi faire quand rien ne manque}.
 func objectifs() -> Array:
 	var g := []
 	if c.emp == "fondateur":
 		return g
 	var e := employeur()
-	var p := profil()
 	var pr := ReglesCarriere.promotion()
 	var occupe := func(ids: Array) -> bool: return ids.has(c.emp)
+	if c.emp == "patron" or c.emp == "proprio":
+		var suite := patron.suivant(str(e.zone))
+		if not suite.is_empty():
+			g.append({"titre": "Faire grandir votre garage", "manque": ["Recrutez un premier salarié : au comptoir, ou à l'ordinateur du bureau" if employes.effectif(str(e.zone)) == 0 else "Prochain but : %s (« Mon garage », au comptoir)" % (str(suite.nom).left(1).to_lower() + str(suite.nom).substr(1))], "zone": str(e.zone)})
 	if e.id == "aucun" and not c.everMeca:
 		g.append({"titre": "Se faire embaucher au Garage du Coin", "manque": ["Présentez-vous au comptoir d'accueil"], "zone": "garage1"})
 	if c.emp == "apprenti":
@@ -531,33 +565,39 @@ func objectifs() -> Array:
 			var n := int(pr.jobs) - int(c.stats.jobs)
 			m.append("Rendre %d voiture%s de plus" % [n, "s" if n > 1 else ""])
 		if niveau("entretien") < int(pr.niv):
-			m.append("Entretien : niveau %d" % int(pr.niv))
+			m.append("Entretien : niveau %d (vous : %d) — vidanges et filtres le font monter" % [int(pr.niv), niveau("entretien")])
 		g.append({"titre": "Devenir mécanicien au Garage du Coin", "manque": m, "zone": "garage1"})
 	if not (c.dipl as Dictionary).has("cap"):
-		g.append({"titre": "Passer le CAP de maintenance", "manque": ["Formation en cours, fin au jour %d" % int(c.form.fin)] if c.form is Dictionary and c.form.id == "cap" else ["S'inscrire au centre de formation"], "zone": "ecole"})
+		g.append(_but_diplome("cap", "Passer le CAP de maintenance"))
+	if c.emp == "meca" and not c.coin:
+		var own := ReglesCarriere.reprise()
+		var prix := float(own.prix) + float(own.reserve)
+		var m := _manque(own.get("req", {}))
+		if Partie.argent < prix:
+			m.append("Avoir %s (vous : %s)" % [Partie.euros(prix), Partie.euros(Partie.argent)])
+		g.append({"titre": "Reprendre le Garage du Coin", "manque": m, "zone": "garage1", "pret": "Tout est prêt : parlez-en au comptoir (%s)." % Partie.euros(prix)})
 	if not occupe.call(["ventoux", "aurele", "brivio", "ing"]):
-		g.append({"titre": "Être embauché chez Ventoux Automobiles", "manque": ReglesCarriere.manquants(ReglesCarriere.emploi("ventoux").get("req", {}), p), "zone": "garage2"})
+		g.append(_but_emploi("ventoux", "Ventoux Automobiles", "garage2"))
 	if not (c.dipl as Dictionary).has("bts"):
-		g.append({"titre": "Obtenir le BTS de maintenance", "manque": ReglesCarriere.manquants(ReglesCarriere.diplome("bts").get("req", {}), p), "zone": "ecole"})
+		g.append(_but_diplome("bts", "Obtenir le BTS de maintenance"))
 	if not occupe.call(["aurele", "brivio"]):
-		g.append({"titre": "Être embauché chez Maison Aurèle", "manque": ReglesCarriere.manquants(ReglesCarriere.emploi("aurele").get("req", {}), p), "zone": "garage3"})
+		g.append(_but_emploi("aurele", "Maison Aurèle", "garage3"))
 	if c.emp != "brivio":
-		g.append({"titre": "Être embauché chez Scuderia Brivio", "manque": ReglesCarriere.manquants(ReglesCarriere.emploi("brivio").get("req", {}), p), "zone": "garage4"})
+		g.append(_but_emploi("brivio", "Scuderia Brivio", "garage4"))
 	if not (c.dipl as Dictionary).has("ing"):
-		g.append({"titre": "Obtenir le diplôme d'ingénieur", "manque": ReglesCarriere.manquants(ReglesCarriere.diplome("ing").get("req", {}), p), "zone": "ecole"})
+		g.append(_but_diplome("ing", "Obtenir le diplôme d'ingénieur"))
 	elif c.emp != "ing":
-		g.append({"titre": "Rejoindre le centre technique comme ingénieur", "manque": ReglesCarriere.manquants(ReglesCarriere.donnees().ingenieur_requis, p), "zone": "bureau"})
+		g.append({"titre": "Rejoindre le centre technique comme ingénieur", "manque": _manque(ReglesCarriere.donnees().ingenieur_requis), "zone": "bureau", "pret": "Tout est prêt : présentez-vous au centre technique."})
 	if c.emp == "ing" and int(c.grade) < 3:
 		var reste := maxi(0, int(MissionsBE.grade(self).need) - int(c.qual))
 		g.append({"titre": "Devenir %s" % str(ReglesCarriere.donnees().grades_ingenieur[int(c.grade) + 1].n).to_lower(), "manque": ["Valider %d mission%s avec une note d'au moins %d/20" % [reste, "s" if reste > 1 else "", 12 + int(c.grade)]], "zone": "bureau"})
-	if c.emp == "meca" and not c.coin:
-		g.append({"titre": "Reprendre le Garage du Coin", "manque": ReglesCarriere.manquants(ReglesCarriere.reprise().get("req", {}), p), "zone": "garage1"})
 	var manque := conditions_fondation(float(ReglesCarriere.donnees().fondation.capital)).filter(func(x: Dictionary) -> bool: return not x.ok).map(func(x: Dictionary) -> String: return str(x.t))
-	g.append({"titre": "Fonder votre marque", "manque": manque, "zone": "terrain"})
+	g.append({"titre": "Fonder votre marque", "manque": manque, "zone": "terrain", "pret": "Tout est prêt : rendez-vous au terrain à bâtir."})
 	return g
 
 
-## Objectif courant (js/42 currentGoal) : le tutoriel, sinon le premier objectif à long terme ; {titre, aide, zone}.
+## Objectif courant (js/42 currentGoal) : le tutoriel, sinon le premier but à long terme. Un but dont tout est rempli
+## passe devant les autres : sans cela, la reprise du garage n'était jamais proposée. {titre, aide, zone}.
 func objectif_courant() -> Dictionary:
 	var t := tutoriel()
 	if not t.is_empty():
@@ -566,7 +606,12 @@ func objectif_courant() -> Dictionary:
 	if g.is_empty():
 		return {}
 	var o: Dictionary = g[0]
-	return {"titre": o.titre, "aide": (o.manque as Array)[0] if not (o.manque as Array).is_empty() else "", "zone": o.zone}
+	if c.emp != "patron" and c.emp != "proprio":          # patron : son garage d'abord
+		for x: Dictionary in g:
+			if (x.manque as Array).is_empty():
+				o = x
+				break
+	return {"titre": o.titre, "aide": str((o.manque as Array)[0]) if not (o.manque as Array).is_empty() else str(o.get("pret", "")), "zone": o.zone}
 
 
 var _repere := "?"
@@ -603,6 +648,10 @@ func _process(delta: float) -> void:
 func texte_fiche() -> String:
 	if Partie.invite:
 		return ""                   # nos objectifs nous attendent dans notre partie
+	if not essai.is_empty():
+		var reste := maxi(0, int(ceilf(float(essai.reste))))
+		return "[color=#fbb83f]Essai :[/color] [b]%s[/b]\n[color=#c8ccd2]Il reste %d min %02d s, puis votre voiture revient. Pour l'acheter ou la rendre, retournez voir le vendeur.[/color]" % [
+			str(voiture_joueur().nom).trim_prefix("Essai : "), reste / 60, reste % 60]
 	var g := objectif_courant()
 	if g.is_empty():
 		return ""
@@ -668,7 +717,7 @@ func acheter(o: Dictionary, mode: String, garder := false) -> Dictionary:
 		var apport := Concessions.rond(prix * 0.2)
 		if Partie.argent < apport:
 			return {"ok": false, "raison": "Apport insuffisant"}
-		if not emprunter(prix - apport, 540, true):
+		if not emprunter(prix - apport, Concessions.CREDIT_JOURS, true):
 			return {"ok": false, "raison": "La banque refuse ce prêt"}
 	elif Partie.argent < prix:
 		return {"ok": false, "raison": "Pas assez d'argent"}
@@ -705,7 +754,7 @@ func rendre_essai() -> void:
 	c.car = essai.avant
 	essai = {}
 	appliquer_voiture()
-	Interface.notifier("Vous rendez les clés : votre voiture est de retour.", "info")
+	Interface.notifier("Essai terminé, vous rendez les clés : votre voiture est de retour.", "info")
 
 
 ## Les occasions du jour exposées sur le parking des concessions dessinées par le monde (js/45k), sans physique.
