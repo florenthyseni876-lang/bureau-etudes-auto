@@ -1253,6 +1253,8 @@ func raison_geste(o: Dictionary, id: String) -> String:
 		return a
 	var p := Catalogues.piece(id)
 	if not peut_faire(id, o):
+		if niveau(str(p.comp)) >= int(p.niv):      # c'est le poste qui bloque, pas le savoir-faire
+			return "Réservé à un poste plus élevé : ici, on ne vous confie pas encore ce travail (%s)." % ReglesAtelier.nom_competence(str(p.comp)).to_lower()
 		return "Réservé aux mécaniciens plus expérimentés : %s niveau %d requis (vous : niveau %d)." % [ReglesAtelier.nom_competence(str(p.comp)).to_lower(), int(p.niv), niveau(str(p.comp))]
 	if not outil_ok(str(p.outil), o):
 		return "Il vous faut : %s (en vente chez Pièces Auto Express)." % str(ReglesAtelier.outils_catalogue()[p.outil].nom).to_lower()

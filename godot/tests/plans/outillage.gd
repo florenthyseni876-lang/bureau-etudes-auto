@@ -3,13 +3,13 @@ extends PlansCaptures
 
 
 func plans() -> Dictionary:
-	var d := {"outillage_servante": [11.0 * 60, _plan_servante], "outillage_reglages": [11.0 * 60, _plan_reglages]}
+	var d := {"outillage_servante": [11.0 * 60, _plan_servante], "outillage_reglages": [11.0 * 60, _plan_reglages], "outillage_portiere": [11.0 * 60, _plan_portiere], "outillage_noms": [11.0 * 60, _plan_noms]}
 	for id: String in ["boulonneuse", "cliquet"]:
 		d["outillage_" + id] = [11.0 * 60, _plan_outil.bind(id)]
 	return d
 
 
-func _preparer() -> Dictionary:
+func _preparer(tpl := "plaq_av") -> Dictionary:
 	Interface.fermer_tout()
 	Input.action_release("interagir")
 	var a := jeu.atelier
@@ -17,9 +17,11 @@ func _preparer() -> Dictionary:
 	if jeu.mode == "volant":
 		jeu.descendre()
 	for o: Dictionary in a.ordres.duplicate():
-		if o.get("etat", "") == "travail":
+		if o.get("etat", "") == "travail" and str(o.get("tpl", "")) == tpl:
 			return o
-	var o := a.faire_venir_client(true, {"tpl": "plaq_av", "mdl": "golf7"}, "garage1")
+	a._vider()
+	await _attendre(2)
+	var o := a.faire_venir_client(true, {"tpl": tpl, "mdl": "golf7"}, "garage1")
 	a.accepter(o)
 	var g: GarageAtelier = a.garages["garage1"]
 	var p := g.ponts[0]
@@ -74,3 +76,33 @@ func _plan_reglages() -> void:
 	var p := GuideAtelier.ouvrir(jeu.atelier)
 	p.montrer_onglet("Réglages")
 	await _attendre(6)
+
+
+func _plan_portiere() -> void:
+	var o := await _preparer("filtres")
+	Outillage.de(jeu).pris.assign(Outillage.NOMS.keys())
+	var g: GestesPieces = jeu.atelier.familles_de(o).filter(func(f: GestesTravail) -> bool: return f is GestesPieces)[0]
+	g.e.pdoor = true
+	g.e.s.filtre_hab.f = [0, 0]
+	var v := jeu.atelier.voiture_de(o)
+	var b := v.global_transform.basis
+	jeu.pieton.placer(v.global_position - b.x * 1.9 + b.z * -0.55, 0.0)
+	await _attendre(4)
+	jeu.pieton.regarder(v.global_position - b.x * 0.5 + b.z * 0.55 + Vector3(0, 0.75, 0))
+	await _attendre(25)
+
+
+func _plan_noms() -> void:
+	var o := await _preparer("filtres")
+	o.st.capot = 1
+	var v := jeu.atelier.voiture_de(o)
+	var b := v.global_transform.basis
+	var p := v.carrosserie.suspendu.to_global(v.carrosserie.ancre("alternator"))
+	jeu.pieton.placer(p * Vector3(1, 0, 1) + b.z * 1.0 + b.x * 0.5, 0.0)
+	await _attendre(6)
+	jeu.pieton.regarder(p)
+	await _attendre(6)
+	for i in jeu.interactions.liste:
+		if i.nom.ends_with(":alternator"):
+			jeu.interactions.agir(i)
+	await _attendre(8)

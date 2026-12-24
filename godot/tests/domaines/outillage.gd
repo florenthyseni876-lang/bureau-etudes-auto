@@ -13,6 +13,8 @@ func tests() -> Array:
 		["Sauvegarde : outils et réglages retrouvés ; servante jamais dans un mur", _test_sauvegarde],
 		["Étape suivante : l'anneau mène de l'arrivée de la voiture au dernier geste, sur dix travaux", _test_etape_suivante],
 		["Étape suivante : réglage et quatre premières voitures", _test_etape_reglage],
+		["Pièces du moteur, du dessous et des roues : nommées, expliquées, inspectées ; jamais devant un geste", _test_noms],
+		["Portière passager : la tôle se découpe sans trou ni perte et la voiture revient intacte, sur neuf modèles", _test_portiere],
 	]
 
 
@@ -291,3 +293,75 @@ func _test_etape_reglage() -> Array:
 		l.append(e.cible != null and e.texte_fiche() != "")
 	Reglages.etape_suivante = 0
 	return [l == [true, false, true, false] and not o.is_empty(), "débutant %s, après 4 voitures %s, toujours %s, jamais %s" % l]
+
+
+func _test_noms() -> Array:
+	var o := await _ordre("batterie")
+	var a := jeu.atelier
+	var voir := func() -> Array: return jeu.interactions.liste.filter(func(i: Interactif) -> bool: return i.nom.begins_with("voir:%s:" % o.id) and i.est_visible())
+	var ferme: int = voir.call().size()
+	o.st.capot = 1
+	var ouvert: Array = voir.call()
+	var tous := ouvert.all(func(i: Interactif) -> bool: return i.secondaire)
+	var alt := _point(o, ":alternator")
+	var minute := Partie.minute
+	jeu.interactions.agir(alt)
+	var inspecte: bool = o.insp.has("alternateur") and Partie.minute > minute
+	# la cosse de batterie passe avant « Inspecter · Batterie », même si on vise la batterie
+	_outils().pris.assign(Outillage.NOMS.keys())
+	var bat := _point(o, ":battery")
+	var v := a.voiture_de(o)
+	jeu.pieton.placer(bat.position() * Vector3(1, 0, 1) + v.global_transform.basis.z * 1.1, 0.0)
+	await _images(2)
+	jeu.pieton.regarder(bat.position())
+	await _images(3)
+	var cible := _nom_cible()
+	a.voiture_de(o)
+	return [ferme == 4 and ouvert.size() > 14 and tous and alt.texte() == "Inspecter · Alternateur" and inspecte and cible.contains(":fix:batterie:"),
+		"capot fermé : %d points (pneus), ouvert : %d ; alternateur inspecté %s ; en visant la batterie : %s" % [ferme, ouvert.size(), inspecte, cible]]
+
+
+func _test_portiere() -> Array:
+	var fautes := []
+	var pire := 0.0
+	var n := 0
+	for mdl: String in ["golf7", "p208", "clio4", "bmw320d", "c3", "megane3", "golfgti", "p308", "kangoo", "tiguan"]:
+		if Catalogues.voiture(mdl).is_empty():
+			continue
+		n += 1
+		var v := jeu.ajouter_voiture(Color(0.6, 0.1, 0.1), Vector3(-58, 0, 1.5), 0.0)
+		v.changer_modele(mdl)
+		await _images(2)
+		var c := v.carrosserie
+		var avant := c.caisse.mesh
+		var p := PortierePassager.creer(v)
+		var aire := _aire(avant)
+		p.ouvrir(true)
+		var coupee := _aire(c.caisse.mesh)
+		var battant := _aire(p._vue.mesh)
+		var ecart := absf(coupee + battant - aire) / aire
+		pire = maxf(pire, ecart)
+		if ecart > 0.002 or battant < 0.4 or c.caisse.mesh == avant or c.caisse.mesh.get_surface_count() != avant.get_surface_count():
+			fautes.append("%s : écart %.4f, battant %.2f m²" % [mdl, ecart, battant])
+		for k in 60:
+			p._process(1.0 / 60.0)
+		var dehors := p.global_transform * (p.poignee.position)
+		if (v.global_transform.affine_inverse() * dehors).x > -1.2:
+			fautes.append("%s : la portière ne s'écarte pas" % mdl)
+		p.liberer()
+		if c.caisse.mesh != avant:
+			fautes.append("%s : caisse pas rendue" % mdl)
+		jeu.retirer_voiture(v)
+		await _images(2)
+	return [fautes.is_empty() and n >= 6, "%d modèles, surface conservée à %.3f %% près%s" % [n, pire * 100.0, "" if fautes.is_empty() else " ; " + str(fautes)]]
+
+
+func _aire(m: Mesh) -> float:
+	var s := 0.0
+	for i in m.get_surface_count():
+		var a := m.surface_get_arrays(i)
+		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+		var ix: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for k in range(0, ix.size(), 3):
+			s += (v[ix[k + 1]] - v[ix[k]]).cross(v[ix[k + 2]] - v[ix[k]]).length() * 0.5
+	return s

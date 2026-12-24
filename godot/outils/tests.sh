@@ -4,7 +4,7 @@
 #   PARALLELE    : domaines testés en même temps (3 par défaut)
 #   LIMITE_TESTS : durée maximale d'un domaine, en secondes (600 par défaut)
 # Chaque domaine (tests/domaines/<domaine>.gd) tourne dans son propre moteur, avec ses propres données utilisateur.
-# Un domaine échoue si un test échoue, s'il n'y a pas de bilan (blocage) ou si le moteur plante, même à la fermeture.
+# Un domaine échoue si un test échoue, si un script s'est arrêté sur une erreur, s'il n'y a pas de bilan (blocage) ou si le moteur plante, même à la fermeture.
 # Résultats : console et godot/tests/resultats.txt.
 cd "$(dirname "$0")/.."
 DOSSIER="$(mktemp -d)"
@@ -44,7 +44,9 @@ tester_domaine() {
 		lancer_domaine "$@"; code=$?
 	fi
 	bilan="$(grep -aE '^[0-9]+ test\(s\)' "$journal")"
-	if [ "$code" = 0 ] && [[ "$bilan" =~ ^$attendu\ test\(s\),\ 0\ échec ]]; then
+	if [ "$code" = 0 ] && grep -qa "^SCRIPT ERROR" "$journal"; then      # même si les tests passent : une ligne du jeu s'est arrêtée en route
+		echo "ÉCHEC $1 : erreur de script ($bilan)"
+	elif [ "$code" = 0 ] && [[ "$bilan" =~ ^$attendu\ test\(s\),\ 0\ échec ]]; then
 		echo "$1 : $bilan, $((SECONDS - debut)) s"
 	elif [ "$code" = 124 ]; then
 		echo "ÉCHEC $1 : arrêté au bout de $LIMITE s (blocage ?) ${bilan}"
@@ -72,7 +74,10 @@ MESURES=(); for d in "${DOMAINES[@]}"; do grep -q ", MESURE\]" "tests/domaines/$
 } > "$DOSSIER/bilans" 2>/dev/null
 [ ${#MESURES[@]} -gt 0 ] && DOMAINES+=(mesures)
 
-for d in "${DOMAINES[@]}"; do grep -aE "^(OK|ÉCHEC)|SCRIPT ERROR|Parse Error" "$DOSSIER/$d.txt"; done | tee tests/resultats.txt
+for d in "${DOMAINES[@]}"; do
+	grep -aE "^(OK|ÉCHEC)|Parse Error" "$DOSSIER/$d.txt"
+	grep -aA8 "^SCRIPT ERROR" "$DOSSIER/$d.txt" | head -40        # avec la pile : fichier et ligne
+done | tee tests/resultats.txt
 echo "── Bilan par domaine ──"
 sort "$DOSSIER/bilans" | tee -a tests/resultats.txt
 TOTAL="$(grep -ahoE '^[0-9]+ test' "$DOSSIER"/*.txt | awk '{n += $1} END {print n + 0}')"

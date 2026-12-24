@@ -27,6 +27,7 @@ var relache: Callable
 var progression: Callable     ## facultatif : Callable → float (0..1) pour une barre pendant une action continue
 var son := ""
 var portee := 2.6
+var secondaire := false       ## « observer », « inspecter » : ne prend jamais la visée d'un point où l'on peut agir
 var rayon := 0.25             ## taille apparente de la cible (m) : plus elle est grande, plus elle est facile à viser
 
 

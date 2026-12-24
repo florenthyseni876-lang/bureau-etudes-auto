@@ -110,9 +110,9 @@ func _atelier(o: Dictionary) -> void:
 				_montrer(it)
 				return
 		if not f.suivant().is_empty():
-			for n: String in f.suivant():      # niveau insuffisant ou outil à acheter : on dit pourquoi
+			for n: String in f.suivant():      # huile qui coule, niveau ou outil à acheter : on dit pourquoi
 				for it in jeu.interactions.liste:
-					if it.nom.begins_with("%s:%s:%s" % [prefixe, o.id, n]) and it.est_visible() and (it.pourquoi_pas().begins_with("R") or "en vente" in it.pourquoi_pas()):
+					if it.nom.begins_with("%s:%s:%s" % [prefixe, o.id, n]) and it.est_visible() and it.pourquoi_pas() != "":
 						phrase = it.pourquoi_pas()
 						return
 			return          # rien à faire pour l'instant (l'huile coule, la pièce manque) : la phrase le dit
