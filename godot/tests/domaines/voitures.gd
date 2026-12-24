@@ -38,6 +38,8 @@ func tests() -> Array:
 		["Lissage et pièces enfoncées dans la tôle", _test_enfoncement],
 		["Compartiment moteur : 66 modèles, tout tient sous le capot, pièces selon le moteur", _test_compartiments],
 		["Compartiment moteur : détail à l'ouverture, pièces déposées, un seul maillage, rien voiture fermée", _test_baie_detaillee],
+		["Dessous d'une voiture levée : 66 modèles, repères et étiquettes inchangés, rien sous la garde au sol", _test_dessous_fins],
+		["Dessous : version fine levée, silencieux et suspension déposés puis remis, simple au sol", _test_dessous_leve],
 		["Cache : construction < 30 ms, ancres", _test_cache],
 		["Voiture d'un modèle : physique du catalogue", _test_voiture_modele],
 		["0-100 km/h et vitesse maxi comparés à la version web", _test_performances],
@@ -550,7 +552,7 @@ func _test_baie_detaillee() -> Array:
 		var attendre := func() -> bool:
 			for i in 600:
 				await get_tree().process_frame
-				if c._baie_detaillee and c._baie_detaillee.prete() and c._baie.mesh == c._baie_detaillee._mesh:
+				if c._baie_detaillee and c._baie_detaillee.prete() and c._baie.mesh == c._baie_detaillee.baie.mesh:
 					return true
 			return false
 		c.regler_capot(1.0)
@@ -580,3 +582,72 @@ func _test_baie_detaillee() -> Array:
 		c.queue_free()          # voiture retirée pendant un calcul
 		await _images(2)
 	return [err.is_empty(), "un maillage, un matériau ; erreurs : %s" % ("aucune" if err.is_empty() else " | ".join(err))]
+
+
+func _test_dessous_fins() -> Array:
+	var defauts: Array[String] = []
+	var pire := 0.0
+	var tri := [1 << 30, 0]
+	for id: String in _modeles():
+		var m := FabriqueVoitures.modele(id)
+		var t0 := Time.get_ticks_usec()
+		var f := ChassisVoiture.construire(m.car, m.chassis_params, true)
+		pire = maxf(pire, (Time.get_ticks_usec() - t0) / 1000.0)
+		var g := ChassisVoiture.assembler(f, [], [])
+		tri = [mini(tri[0], g.nb_triangles()), maxi(tri[1], g.nb_triangles())]
+		for k: String in m.chassis.ancres:
+			if not (f.ancres[k] as Vector3).is_equal_approx(m.chassis.ancres[k]):
+				defauts.append("%s : repère %s déplacé" % [id, k])
+		var pcs := func(ch: Dictionary) -> Array: return (ch.pieces as Array).map(func(p: Dictionary) -> String: return "%s:%d %s" % [p.id, int(p.i), p.piv])
+		if pcs.call(f) != pcs.call(m.chassis) or f.etiquettes.keys() != m.chassis.etiquettes.keys():
+			defauts.append("%s : pièces ou étiquettes différentes" % id)
+		var noms: Array = f.etiquettes.keys()
+		if not (noms.has("suspension_ar:2") and noms.has("suspension_ar:3")) or noms.has("silencieux") == bool(m.car.get("ev", false)):
+			defauts.append("%s : étiquettes %s" % [id, noms])
+		var a: AABB = (m.chassis.complet as GeoVoiture).boite_englobante()
+		var b := g.boite_englobante()
+		if b.position.y < minf(a.position.y, float(m.S.gc)) - 0.03 or b.position.z < a.position.z - 0.02 or b.end.z > a.end.z + 0.02 or b.end.x > a.end.x + 0.02:
+			defauts.append("%s : dépasse (%s au lieu de %s)" % [id, b, a])
+		for q in g.n:
+			if not q.is_finite():
+				defauts.append("%s : normale invalide" % id)
+				break
+	return [defauts.is_empty(), "%d modèles, %d à %d triangles, %.0f ms au plus (fil de travail) ; défauts : %s" % [_modeles().size(), tri[0], tri[1], pire, "aucun" if defauts.is_empty() else " | ".join(defauts.slice(0, 15))]]
+
+
+func _test_dessous_leve() -> Array:
+	var err: Array[String] = []
+	var c := Carrosserie.new()
+	add_child(c)
+	c.construire_modele("golf7", Color.RED)
+	await _images(2)
+	var simple: Mesh = c._dessous.mesh
+	var attendre := func() -> int:
+		for i in 900:
+			await get_tree().process_frame
+			if c._baie_detaillee.prete() and c._dessous.mesh == c._baie_detaillee.dessous.mesh:
+				return c._dessous.mesh.surface_get_array_index_len(0)
+		return -1
+	# une pièce séparée avant que la version fine n'arrive la prend ensuite
+	c.separer_chassis(["amort"])
+	var grossier: Mesh = (c._pieces_chassis["amort:0"].neuve as MeshInstance3D).mesh
+	c.regler_levee(true)
+	var n0: int = await attendre.call()
+	if n0 < 0 or c._dessous.mesh.get_surface_count() != 1 or (c._pieces_chassis["amort:0"].neuve as MeshInstance3D).mesh == grossier:
+		err.append("version fine absente (%d)" % n0)
+	c.retirer_du_chassis("silencieux")
+	var n1: int = await attendre.call()
+	c.retirer_du_chassis("suspension_ar:2")
+	c.retirer_du_chassis("suspension_ar:3")
+	var n2: int = await attendre.call()
+	c.reunir_chassis()
+	var n3: int = await attendre.call()
+	if not (n2 < n1 and n1 < n0 and n0 < n3):
+		err.append("indices : %d, sans silencieux %d, sans suspension %d, remis %d" % [n0, n1, n2, n3])
+	c.regler_levee(false)
+	await _images(3)
+	if c._dessous.mesh != simple:
+		err.append("version fine gardée au sol")
+	c.queue_free()
+	await _images(2)
+	return [err.is_empty(), "%d triangles, silencieux %d, suspension arrière %d ; erreurs : %s" % [n3 / 3, (n0 - n1) / 3, (n1 - n2) / 3, "aucune" if err.is_empty() else " | ".join(err)]]

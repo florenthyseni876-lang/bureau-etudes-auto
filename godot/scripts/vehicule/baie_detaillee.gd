@@ -1,21 +1,49 @@
 class_name BaieDetaillee
 extends Node
-## Compartiment moteur détaillé d'une voiture ouverte ou levée (CompartimentMoteur), à la place du maillage simple des voitures fermées :
-## un seul maillage, donc aucun appel de dessin de plus. Tout se calcule dans un fil de travail ; ici on ne fait que poser le résultat.
+## Mécanique détaillée d'une voiture ouverte ou levée, à la place des maillages simples des voitures fermées : le compartiment moteur
+## (CompartimentMoteur) et le dessous (ChassisVoiture, version fine). Un maillage chacun, donc aucun appel de dessin de plus.
+## Tout se calcule dans un fil de travail ; ici on ne fait que poser le résultat.
 
 const MEMOIRE := 6                 ## modèles gardés en mémoire (les voitures de l'atelier se répètent)
-static var _faits := {}            ## id de modèle → {"fixe", "pieces"} (données seules)
+static var _faits := {}            ## "baie:id" ou "dessous:id" → détail (données seules)
 static var _verrou := Mutex.new()
+
+
+## Un maillage à refaire quand sa version change.
+class Canal:
+	var version := 0
+	var posee := -1                ## version affichée ou en calcul
+	var mesh: ArrayMesh
+	var tache := -1
+	var resultat: Array = []
+
+	func prete() -> bool:
+		return mesh != null and tache < 0 and posee == version
+
+	func attendre() -> void:
+		if tache >= 0:
+			WorkerThreadPool.wait_for_task_completion(tache)
+			tache = -1
+
+	## Vrai quand un nouveau maillage vient d'arriver.
+	func recevoir() -> bool:
+		if tache < 0 or not WorkerThreadPool.is_task_completed(tache):
+			return false
+		attendre()
+		mesh = ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, resultat)
+		mesh.surface_set_material(0, MateriauxVoiture.baie())
+		resultat = []
+		return true
+
 
 var carrosserie: Carrosserie
 var ouverte := false
 var levee := false
-var _absentes := {}                ## pièces déposées : les gestes montrent les leurs
-var _version := 0                  ## change quand une pièce part ou revient
-var _posee := -1                   ## version affichée ou en calcul
-var _mesh: ArrayMesh
-var _tache := -1
-var _resultat: Array = []
+var baie := Canal.new()
+var dessous := Canal.new()
+var chassis := {}                  ## version fine du châssis, une fois calculée
+var _absentes := {}                ## pièces du moteur déposées : les gestes montrent les leurs
 
 
 func montrer_piece(id: String, oui: bool) -> void:
@@ -24,51 +52,68 @@ func montrer_piece(id: String, oui: bool) -> void:
 			_absentes.erase(id)
 		else:
 			_absentes[id] = true
-		_version += 1
+		baie.version += 1
 
 
 ## Remet toutes les pièces d'origine (fin de réparation).
 func tout_remettre() -> void:
 	if not _absentes.is_empty():
 		_absentes.clear()
-		_version += 1
+		baie.version += 1
+
+
+## Le châssis a perdu ou retrouvé une pièce.
+func dessous_change() -> void:
+	dessous.version += 1
 
 
 func prete() -> bool:
-	return _mesh != null and _tache < 0 and _posee == _version
+	return baie.prete() and (not levee or dessous.prete())
 
 
 func _process(_delta: float) -> void:
-	if _tache >= 0 and WorkerThreadPool.is_task_completed(_tache):
-		WorkerThreadPool.wait_for_task_completion(_tache)
-		_tache = -1
-		_mesh = ArrayMesh.new()
-		_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _resultat)
-		_mesh.surface_set_material(0, MateriauxVoiture.baie())
-		_resultat = []
-	var voulue := ouverte or levee
-	if voulue and _tache < 0 and _posee != _version:
-		_posee = _version
-		_tache = WorkerThreadPool.add_task(_calculer.bind(carrosserie.modele.id, carrosserie.modele.baie_params, _absentes.duplicate()), false, "compartiment moteur")
-	carrosserie.poser_baie(_mesh if voulue and _mesh else null)
+	var id: String = carrosserie.modele.id
+	baie.recevoir()
+	if (ouverte or levee) and baie.tache < 0 and baie.posee != baie.version:
+		baie.posee = baie.version
+		baie.tache = WorkerThreadPool.add_task(_calculer_baie.bind(id, carrosserie.modele.baie_params, _absentes.duplicate()), false, "compartiment moteur")
+	carrosserie.poser_baie(baie.mesh if (ouverte or levee) else null)
+	if dessous.recevoir() and chassis.is_empty():
+		_verrou.lock()
+		chassis = _faits.get("dessous:" + id, {})
+		_verrou.unlock()
+		carrosserie.affiner_pieces_chassis(chassis)
+	if levee and dessous.tache < 0 and dessous.posee != dessous.version:
+		dessous.posee = dessous.version
+		dessous.tache = WorkerThreadPool.add_task(_calculer_dessous.bind(id, carrosserie.modele.car, carrosserie.modele.chassis_params, carrosserie.etat_chassis()), false, "dessous de la voiture")
+	carrosserie.poser_dessous(dessous.mesh if levee else null)
 
 
-func _calculer(id: String, params: Dictionary, absentes: Dictionary) -> void:
+static func _garder(cle: String, construire: Callable) -> Dictionary:
 	_verrou.lock()
-	var d: Dictionary = _faits.get(id, {})
+	var d: Dictionary = _faits.get(cle, {})
 	_verrou.unlock()
 	if d.is_empty():
-		d = CompartimentMoteur.construire(params)
+		d = construire.call()
 		_verrou.lock()
-		while _faits.size() >= MEMOIRE:
+		while _faits.size() >= MEMOIRE * 2:
 			_faits.erase(_faits.keys()[0])
-		_faits[id] = d
+		_faits[cle] = d
 		_verrou.unlock()
-	_resultat = CompartimentMoteur.assembler(d, absentes).vers_tableaux()
+	return d
 
 
-## La voiture disparaît : le calcul en cours se termine d'abord.
+func _calculer_baie(id: String, params: Dictionary, absentes: Dictionary) -> void:
+	var d := _garder("baie:" + id, CompartimentMoteur.construire.bind(params))
+	baie.resultat = CompartimentMoteur.assembler(d, absentes).vers_tableaux()
+
+
+func _calculer_dessous(id: String, car: Dictionary, params: Dictionary, etat: Dictionary) -> void:
+	var ch := _garder("dessous:" + id, ChassisVoiture.construire.bind(car, params, true))
+	dessous.resultat = ChassisVoiture.assembler(ch, etat.separees, etat.retirees).vers_tableaux()
+
+
+## La voiture disparaît : les calculs en cours se terminent d'abord.
 func _exit_tree() -> void:
-	if _tache >= 0:
-		WorkerThreadPool.wait_for_task_completion(_tache)
-		_tache = -1
+	baie.attendre()
+	dessous.attendre()

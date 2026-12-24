@@ -251,10 +251,11 @@ static func _construire(car: Dictionary) -> Dictionary:
 	var front := str(car.get("loc", "front")) == "front"
 	var trans := str(car.get("ori", "T")) == "T"
 	var e_zc := (S.zc + 0.3 if trans else S.zc + 0.5) if front else bay_z
-	var ch := ChassisVoiture.construire(car, {
+	var chassis_params := {
 		"topF": maxf(S.top(S.afz), minf(S.top(S.afz) + 0.3, S.gdz(S.afz))), "gc": S.gc, "hw": hw, "W": S.W, "L": S.L,
 		"tF": tF, "tR": tR, "afz": S.afz, "arz": S.arz, "zf": S.zf, "zr": S.zr, "wxF": wxF, "wxR": wxR, "eZ": e_zc,
-		"exX": S.reperes.get("ex_x", hw * 0.42), "zc": S.zc, "fuelZ": (S.reperes.carburant as Vector3).z, "ubel": ubel})
+		"exX": S.reperes.get("ex_x", hw * 0.42), "zc": S.zc, "fuelZ": (S.reperes.carburant as Vector3).z, "ubel": ubel}
+	var ch := ChassisVoiture.construire(car, chassis_params)
 
 	# ── ancres (mêmes noms que MWCARS.anchor) : formule de js/44, puis châssis, puis compartiment moteur ──
 	var e_z := (S.afz + S.zc) / 2.0 - 0.02 if front else bay_z
@@ -316,7 +317,7 @@ static func _construire(car: Dictionary) -> Dictionary:
 		"baie": baie_mesh, "baie_params": baie.params, "bloc_moteur": baie.bloc, "roues": roues, "lointain": _lointain(S, o.glass),
 		"triangles": triangles, "n_tranches": S.n_tranches,
 		"geo_coque": g_coque, "geo_habitacle": g_hab, "pieces_caisse": o,
-		"chassis": ch, "ancres": ancres, "habitacle": hab,
+		"chassis": ch, "chassis_params": chassis_params, "ancres": ancres, "habitacle": hab,
 		"capot_longueur": capot[2], "capot_pivot": Vector3(0, capot[3], S.lid_lo), "capot_arriere": S.rear_lid,
 		"centre_essieux": (S.afz + S.arz) / 2.0, "voie_av": 2.0 * wxF, "voie_ar": 2.0 * wxR,
 		"plaque_av": S.reperes.plaque_av, "plaque_ar": S.reperes.plaque_ar, "phare": phare,
