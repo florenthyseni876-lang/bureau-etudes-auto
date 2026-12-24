@@ -60,19 +60,18 @@ func _bascule(h: Container, nom: String, action: Callable) -> CheckButton:
 ## `en_fond` : sans figer l'image ; jusque-là, `modele` reste le moteur d'avant (ou rien).
 func montrer(moteur: MoteurBE, en_fond := false) -> void:
 	var m := vue.montrer_moteur(moteur, en_fond)
-	if m != null and m != modele:
-		_installer(m)
-
-
-func _installer(m: Moteur3dBE) -> void:
-	var moteur := m.E
-	modele = m
-	if coupe:
+	if coupe and (modele == null or m != modele):
 		_bouton_coupe.visible = not moteur.rot          # le rotatif est dessiné à la page des quatre temps
 		if moteur.rot:
 			montrer_coupe(false)
 		else:
 			coupe.montrer(moteur)
+	if m != null and m != modele:
+		_installer(m)
+
+
+func _installer(m: Moteur3dBE) -> void:
+	modele = m
 	m.ecorcher(_ecorche.button_pressed)
 	_remplir()
 
@@ -96,7 +95,7 @@ func montrer_coupe(oui: bool) -> void:
 func tourner(angle: float) -> void:
 	if coupe and coupe.visible:
 		coupe.angle = angle
-	else:
+	elif modele:
 		modele.poser(angle)
 
 
