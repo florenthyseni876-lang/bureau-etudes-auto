@@ -1026,12 +1026,16 @@ func _test_chocs() -> Array:
 	q.x = devant.x
 	q.z = devant.z
 	p.infractions.etape(0.02)
+	p.infractions.choc_ville({"allure": 4.0})
+	p.infractions.etape(0.02)
+	p.infractions.choc_police(p.nouvelle(Vector2(devant.x, 1.9), PI * 0.5, "patrouille"))
 	r.garage = p.infractions._appel.is_empty() and p.infractions.derniere.is_empty()
 	p.infractions._appel = {"infraction": {"type": "pieton"}, "t": 0.01, "p": Vector2(devant.x, devant.z)}
 	ph.u = 0.0
 	jeu.descendre()
 	jeu.pieton.placer(jeu.garage.W(cap, 4.0), 0.0)
-	p.infractions.etape(0.02)
+	for i in 600:                          # dix secondes de travail à pied, une patrouille devant la porte
+		p.infractions.etape(0.02)
 	r.a_pied_au_garage = p.infractions.derniere.is_empty() and p.infractions._appel.is_empty()
 	jeu.monter(jeu.voiture)
 	# il laisse passer, ou s'écarte

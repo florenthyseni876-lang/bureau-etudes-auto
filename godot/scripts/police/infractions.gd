@@ -48,6 +48,9 @@ func reinitialiser() -> void:
 
 ## Choc par la faute du joueur contre une voiture de police (hors affaire) : poursuite immédiate (niveau 2).
 func choc_police(u: UnitePolice) -> void:
+	var v := police.jeu.voiture_conduite
+	if v and absf(v.physique.u) * 3.6 < 25.0 and au_garage(Vector2(v.physique.x, v.physique.z)):
+		return                        # il sortait une voiture du garage au pas
 	if not (occupee.is_valid() and occupee.call()):
 		_rendre(u, {"type": "police"}, "choc", {"niveau": 2})
 
