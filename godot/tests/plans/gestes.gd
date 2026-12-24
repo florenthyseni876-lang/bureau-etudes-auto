@@ -14,6 +14,7 @@ func plans() -> Dictionary:
 		"gestes_freins_etrier": [10.5 * 60, _plan_etrier],
 		"gestes_freins_disques": [11.0 * 60, _plan_disques],
 		"gestes_freins_tambour": [14.5 * 60, _plan_tambour],
+		"gestes_ecrous_enjoliveur": [15.0 * 60, _plan_ecrous],
 		"gestes_pneus": [15.0 * 60, _plan_pneus],
 		"gestes_batterie": [15.5 * 60, _plan_batterie],
 		"gestes_bougies": [16.0 * 60, _plan_bougies],
@@ -128,6 +129,13 @@ func _plan_etrier() -> void:
 	await _deposer_roues(o, [0, 1])
 	await _faire(o, ["vis_et:0:0", "vis_et:0:1", "etrier:0", "plaquettes:0"])
 	await _regarder_coin(o, 0, 1.3, 0.75, 0.9)
+
+
+## Écrous des gestes sur un enjoliveur : au sol, deux déjà desserrés.
+func _plan_ecrous() -> void:
+	var o := await _client("plaq_av", "p208", ["plaq_av"])
+	await _faire(o, ["ecrou:0:0", "ecrou:0:1"])
+	await _regarder_coin(o, 0, 0.62, 0.0, 0.22, 0.1)
 
 
 func _plan_disques() -> void:

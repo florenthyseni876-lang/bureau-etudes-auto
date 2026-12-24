@@ -19,12 +19,6 @@ const VISAGES := {
 	"ferme": {"lampe": {"xi": 0.40, "xo": 0.98, "h": 0.09, "mont": 0.045, "tour": 0.2}, "calandre": {"w": 0.30, "h": 0.05, "bas": 0.07, "cadre": false, "barres": 0}, "prise": {"w": 0.64, "h": 0.12}},
 }
 
-## Style de face par marque : calandre et signature lumineuse SEULEMENT. Écart volontaire avec js/44b (MARQUES) : aucune
-## forme d'emblème ni de calandre déposée (losange, double chevron, « V », double haricot…) n'est dessinée — règle
-## « aucun logo » de la version commerciale. Toutes les marques ont le même support d'emblème neutre (plaque lisse).
-const MARQUES := {"BMW": "verticale", "Mercedes-Benz": "lames", "Audi": "cadre", "Peugeot": "griffe", "Renault": "c",
-	"Dacia": "y", "Volkswagen": "horiz", "Škoda": "horiz", "Opel": "horiz", "Citroën": "double_trait", "Nissan": "cadre", "Ford": "cadre"}
-
 ## Formes d'emblème de marque : aucune ne doit être construite (vérifié par tests/domaines/voitures.gd).
 const EMBLEMES_INTERDITS := ["losange", "chevron", "haricot", "etoile", "hexa", "ford", "renault"]
 
