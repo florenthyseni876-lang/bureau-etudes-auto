@@ -40,16 +40,21 @@ static func _n(parent: Node3D, pos: Vector3, lacet: float = 0.0) -> Node3D:
 
 
 ## Construit le hall du lieu q dans `racine` (déjà placée au milieu de la façade). Renvoie la place de la personne au guichet
-## et le point qu'elle regarde, dans le même repère.
-static func construire(racine: Node3D, q: Dictionary) -> Dictionary:
+## et le point qu'elle regarde, dans le même repère ; vide si la partie se ferme pendant la construction. `souffler` (Regions.tranche)
+## rend la main entre deux étapes quand on bâtit en roulant ; sans lui, tout est fait d'un coup.
+static func construire(racine: Node3D, q: Dictionary, souffler := Callable()) -> Dictionary:
 	var l := largeur(q)
 	var accent := Monde.couleur(int(q.enseigne))
 	var clair := accent if accent.get_luminance() > 0.12 else accent.lightened(0.25)
 	_coque(racine, l, clair)
+	if souffler.is_valid() and not await souffler.call():
+		return {}
 	var g := Vector3(minf(2.6, l * 0.5 - 2.0), 0.14, -2.5)
 	match str(q.type):
 		"magasin":
-			_magasin(racine, l, clair)
+			await _magasin(racine, l, clair, souffler)
+			if souffler.is_valid() and not await souffler.call():
+				return {}
 		"ecole":
 			_ecole(racine, l, clair)
 			g = Vector3(l * 0.5 - 2.4, 0.14, -2.0)
@@ -130,7 +135,7 @@ static func fauteuil(n: Node3D, pos: Vector3, lacet: float, c: Color) -> void:
 
 # ═══════════ Magasin de pièces ═══════════
 
-static func _magasin(n: Node3D, l: float, accent: Color) -> void:
+static func _magasin(n: Node3D, l: float, accent: Color, souffler: Callable) -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41
 	var cartons: Array[Color] = [Color("c8322a"), Color("2a5db0"), Color("e8b020"), Color("e9e5da"), Color("3f8a4a"), Color("b98a52")]
@@ -139,6 +144,8 @@ static func _magasin(n: Node3D, l: float, accent: Color) -> void:
 	for k in nb:
 		var r := _n(n, Vector3((k + 0.5) * (l - 0.8) / nb - (l - 0.8) * 0.5, 0.14, -PROFONDEUR + 0.4))
 		var large := (l - 0.8) / nb - 0.12
+		if souffler.is_valid() and not await souffler.call():
+			return
 		for s: float in [-1.0, 1.0]:
 			bloc(r, Vector3(0.05, 2.2, 0.5), Vector3(s * large * 0.5, 1.1, 0), Color("3a5a8a"))
 		for y in 5:
