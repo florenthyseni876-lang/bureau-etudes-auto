@@ -7,8 +7,8 @@ const MODELES := ["golf7", "clio5", "golf4", "bmw320d", "p911", "a110", "mustang
 
 func tests() -> Array:
 	return [
-		["Compartiment et dessous : en vue rapprochée, tout point se voit, au besoin en coupe (5 modèles)", _test_points.bind(0)],
-		["Compartiment et dessous : en vue rapprochée, tout point se voit, au besoin en coupe (5 autres modèles)", _test_points.bind(1)],
+		["Compartiment et dessous : en vue rapprochée, tout point se voit, au besoin en perçant ce qui le cache (5 modèles)", _test_points.bind(0)],
+		["Compartiment et dessous : en vue rapprochée, tout point se voit, au besoin en perçant ce qui le cache (5 autres modèles)", _test_points.bind(1)],
 		["Dans le jeu : la vue rapprochée s'ouvre et se recadre là où le geste se voit (alternateur, démarreur)", _test_vue],
 	]
 
@@ -61,7 +61,7 @@ func _test_points(moitie: int) -> Array:
 	var jamais := {}
 	var gestes := GestesPieces.new()
 	var tournes := 0
-	var coupes := 0
+	var perces := 0
 	var n := 0
 	for mdl: String in MODELES.slice(moitie * 5, moitie * 5 + 5):
 		var m := FabriqueVoitures.modele(mdl)
@@ -73,7 +73,7 @@ func _test_points(moitie: int) -> Array:
 			var absentes := {}
 			for q: String in x[2]:
 				absentes[q] = true
-			var voiture: Array = [Visibilite.obstacles(m, CompartimentMoteur.assembler(d, absentes), ChassisVoiture.assembler(ch, x[3], []))]
+			var voiture := Visibilite.obstacles(m, CompartimentMoteur.assembler(d, absentes), ChassisVoiture.assembler(ch, x[3], []))
 			# et la pièce que dessinent les gestes : elle peut cacher ses propres vis
 			var piece: Array = []
 			var genre := str(GestesPieces.SPECS.get(id, {}).get("kind", ""))
@@ -97,11 +97,9 @@ func _test_points(moitie: int) -> Array:
 					r = maxf(r, q.distance_to(c))
 				var a := VueAtelier.angle_de_depart(x[0], c - Vector3(0, 0, m.centre_essieux), Vector3.RIGHT, Vector3.BACK)
 				var v := Visibilite.cadrer(o, p, pres, c, a.x, a.y, VueAtelier.distance_pour(r), sol, VueAtelier.DISTANCE_MIN)
-				if not v.but_vu:                 # enfermé entre d'autres pièces : vue en coupe
-					coupes += 1
-					var oeil := (v.centre as Vector3) + Visibilite.direction(v.azimut, v.elevation) * float(v.distance)
-					var s := Visibilite.coupe(o, oeil, p)
-					if s <= 0.0 or not Visibilite.vu(o, oeil + (p - oeil).normalized() * s, p):
+				if not v.but_vu:                 # enfermé entre d'autres pièces : on les perce, la tôle reste
+					perces += 1
+					if not Visibilite.cadrer([voiture[1]], p, pres, c, a.x, a.y, VueAtelier.distance_pour(r), sol, VueAtelier.DISTANCE_MIN, voiture).but_vu:
 						caches.append("%s %s %s" % [mdl, id, p.snapped(Vector3.ONE * 0.01)])
 				elif v.azimut != a.x or v.elevation != a.y:
 					tournes += 1
@@ -109,7 +107,7 @@ func _test_points(moitie: int) -> Array:
 					jamais[id] = jamais.get(id, []) + ([mdl] if not (jamais.get(id, []) as Array).has(mdl) else [])
 		await _images(1)
 	gestes.free()
-	return [caches.is_empty() and n > 200, "%d points : %d sous l'angle habituel, %d sous un autre angle, %d en coupe ; cachés : %s ; jamais visibles à pied : %s" % [n, n - tournes - coupes, tournes, coupes, "aucun" if caches.is_empty() else "%d : %s" % [caches.size(), " | ".join(caches)],
+	return [caches.is_empty() and n > 200, "%d points : %d sous l'angle habituel, %d sous un autre angle, %d en perçant ce qui les enferme ; cachés : %s ; jamais visibles à pied : %s" % [n, n - tournes - perces, tournes, perces, "aucun" if caches.is_empty() else "%d : %s" % [caches.size(), " | ".join(caches)],
 		", ".join(jamais.keys().map(func(k: String) -> String: return "%s (%s)" % [k, " ".join(jamais[k])]))]]
 
 
@@ -148,14 +146,14 @@ func _test_vue() -> Array:
 		var vue := VueAtelier.entrer(jeu, l[0])
 		for k in 600:
 			await get_tree().process_frame
-			if v.carrosserie.obstacles() != null and not vue._a_degager and vue._t >= 1.0:
+			if not v.carrosserie.obstacles().is_empty() and not vue._a_degager and vue._t >= 1.0:
 				break
 		var vus := 0
 		for i: Interactif in l:
 			vue._approcher(i)
 			await _images(40)
 			var e := vue._ecran(i)
-			if v.carrosserie.obstacles() != null and vue.se_voit(i) and e != Vector2.INF and Rect2(Vector2.ZERO, vue.size).has_point(e):
+			if not v.carrosserie.obstacles().is_empty() and vue.se_voit(i) and e != Vector2.INF and Rect2(Vector2.ZERO, vue.size).has_point(e):
 				vus += 1
 		bon = bon and vus == l.size()
 		dit.append("%s %s : %d/%d" % [cas[0], cas[1], vus, l.size()])

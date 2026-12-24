@@ -22,8 +22,9 @@ func plans() -> Dictionary:
 		"gestes_refroidissement": [11.0 * 60, _plan_refroidissement],
 		"gestes_vue_roue": [10.0 * 60, _plan_vue_roue],
 		"gestes_vue_manette": [10.5 * 60, _plan_vue_manette],
-		"gestes_vue_coupe": [11.0 * 60, _plan_vue_cachee.bind("alt", "p911", 0)],
+		"gestes_vue_percee": [11.0 * 60, _plan_vue_cachee.bind("alt", "mustang", -1)],
 		"gestes_vue_tournee": [11.0 * 60, _plan_vue_cachee.bind("dem", "mustang", 1)],
+		"gestes_vue_alternateur": [11.0 * 60, _plan_vue_cachee.bind("alt", "p911", 0)],
 		"gestes_vue_moteur": [11.0 * 60, _plan_vue_moteur],
 		"gestes_protection": [14.0 * 60, _plan_protection],
 	}
@@ -314,7 +315,7 @@ func _plan_vue_moteur() -> void:
 	await _attendre(12)
 
 
-## Fixation cachée par d'autres pièces : la vue rapprochée tourne jusqu'à la voir, ou passe en coupe.
+## Fixation cachée par d'autres pièces : la vue rapprochée tourne jusqu'à la voir, ou perce ce qui l'enferme.
 func _plan_vue_cachee(tpl: String, mdl: String, n: int) -> void:
 	Interface.fermer_tout()
 	Outillage.de(jeu).pris.assign(Outillage.NOMS.keys())
@@ -326,7 +327,13 @@ func _plan_vue_cachee(tpl: String, mdl: String, n: int) -> void:
 	var v := jeu.atelier.voiture_de(o)
 	jeu.pieton.placer(v.global_position + v.global_transform.basis.z * (3.0 if mdl != "p911" else -3.0), 0.0)
 	await _attendre(20)
-	var vue := VueAtelier.entrer(jeu, _point(o, "pieces:%s:fix:" + {"alt": "alternateur", "dem": "demarreur"}[tpl] + ":" + str(n)))
+	var nom: String = "pieces:%s:fix:" + {"alt": "alternateur", "dem": "demarreur"}[tpl] + ":"
+	var vue := VueAtelier.entrer(jeu, _point(o, nom + str(maxi(0, n))))
 	await _attendre(50)
+	for k in (3 if n < 0 else 0):        # la première fixation qui demande de percer
+		vue._approcher(_point(o, nom + str(k)))
+		await _attendre(30)
+		if vue._percee:
+			break
 	if vue == null:
 		push_error("vue non ouverte")
