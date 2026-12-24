@@ -88,6 +88,14 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	_vaches(m, dec, rng, regions)
 	if not await regions.tranche():
 		return
+	# arrêt de car et bancs de la rue de l'Église
+	var eg := regions.reseau.troncon_id("VA_Eg1")
+	dec.mobilier_rue(eg, float(eg.coupe_a) + 5.0, 1.0, "abribus")
+	for b: Array in [["VA_Eg1", 0.45, -1.0], ["VA_Eg1", 0.62, 1.0], ["VA_Eg2", 0.3, 1.0], ["VA_Eg2", 0.5, -1.0]]:
+		var eb := regions.reseau.troncon_id(b[0])
+		dec.mobilier_rue(eb, float(eb.longueur) * float(b[1]), b[2], "banc")
+	if not await regions.tranche():
+		return
 	# bosquets
 	var poses := 0
 	for k in 500:
@@ -193,6 +201,12 @@ static func _village(dec: DecorRegion, rng: RandomNumberGenerator, regions: Regi
 					continue
 				places.append(r)
 				var devant := "N" if q.y > VILLAGE.y else "S"
+				# rue de l'Église : les maisons proches du carrefour sont des commerces
+				if absf(q.x - VILLAGE.x) < 62.0 and places.size() % 3 != 0:
+					dec.commerce({"x": q.x, "z": q.y, "w": w, "d": d, "H": 7.6, "devant": devant, "style": Batiments.PIERRE,
+						"teinte": Color(0.93, 0.89, 0.8) * rng.randf_range(0.88, 1.05), "toit": "pans", "teinte_toit": Monde.couleur([0x8a4a3a, 0x7a5a4a, 0x9a5a40][rng.randi() % 3])},
+						"village", 15.0 - 6.1 - d * 0.5)
+					continue
 				dec.batiments.batiment({"x": q.x, "z": q.y, "w": w, "d": d, "H": etages * 3.0 + 0.6, "devant": devant, "style": Batiments.PIERRE,
 					"teinte": Color(0.93, 0.89, 0.8) * rng.randf_range(0.88, 1.05), "toit": "pans", "teinte_toit": Monde.couleur([0x8a4a3a, 0x7a5a4a, 0x9a5a40][rng.randi() % 3]),
 					"couleur_porte": Monde.couleur([0x3a5a4a, 0x5a3a2a, 0x3a4a6a][rng.randi() % 3])})

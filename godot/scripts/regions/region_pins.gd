@@ -111,14 +111,21 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 		while s < float(e.longueur) - float(e.coupe_b) - 9.0:
 			for sd: float in [-1.0, 1.0]:
 				var q := ch.pos(s, sd * 17.0)
-				var devant := ("N" if sd > 0 else "S") if horizontal else ("W" if sd > 0 else "E")
-				if _maison(dec, rng, regions, places, q.x, q.y, devant):
+				var devant := ("N" if sd > 0 else "S") if horizontal else ("E" if sd > 0 else "W")    # la façade regarde la rue
+				# Avenue des Pins et face au centre commercial : commerces au pied de petits immeubles
+				if _maison(dec, rng, regions, places, q.x, q.y, devant, String(e.id) in ["BL_Av1", "BL_R1c"]):
 					n_maisons += 1
 			s += 17.5
 			if not await regions.tranche():
 				return
 		if not await regions.tranche():
 			return
+	for b: Array in [["BL_Av0", 0.35, 1.0, "banc"], ["BL_Av0", 0.6, -1.0, "abribus"], ["BL_Av1", 0.25, -1.0, "banc"], ["BL_Av1", 0.5, 1.0, "abribus"], ["BL_Av1", 0.7, -1.0, "banc"],
+			["BL_R1b", 0.5, 1.0, "banc"], ["BL_R1c", 0.35, 1.0, "abribus"], ["BL_R2b", 0.5, -1.0, "abribus"], ["BL_R0c", 0.6, 1.0, "banc"], ["BL_R0a", 0.5, 1.0, "abribus"]]:
+		var eb := regions.reseau.troncon_id(b[0])
+		dec.mobilier_rue(eb, float(eb.longueur) * float(b[1]), b[2], b[3])
+	if not await regions.tranche():
+		return
 	await _verdure(dec, rng, regions, places)
 	if Regions.ferme():
 		return
@@ -175,7 +182,7 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	u.maisons = n_maisons
 
 
-static func _maison(dec: DecorRegion, rng: RandomNumberGenerator, regions: Regions, places: Array[Rect2], x: float, z: float, devant: String) -> bool:
+static func _maison(dec: DecorRegion, rng: RandomNumberGenerator, regions: Regions, places: Array[Rect2], x: float, z: float, devant: String, commerce: bool = false) -> bool:
 	var w := 9.0 + rng.randf() * 3.0
 	var d := 8.0 + rng.randf() * 2.0
 	var r := Rect2(x - w * 0.5, z - d * 0.5, w, d)
@@ -191,6 +198,13 @@ static func _maison(dec: DecorRegion, rng: RandomNumberGenerator, regions: Regio
 		return false
 	var etages := 1 + (1 if rng.randf() < 0.4 else 0)
 	var teintes: Array[int] = [0xf0e2c4, 0xe8cfa8, 0xf2d8d0, 0xd8e4ec, 0xdde8d0]
+	if commerce:
+		var en_z := devant in ["N", "S"]
+		dec.commerce({"x": x, "z": z, "w": w, "d": d, "H": 7.6 + (3.1 if etages > 1 else 0.0), "devant": devant, "style": Batiments.ENDUIT,
+			"teinte": Monde.couleur(teintes[rng.randi() % teintes.size()]), "toit": "pans", "teinte_toit": Monde.couleur([0xd07a5a, 0xb8705a, 0x8a8a90][rng.randi() % 3])},
+			"pins", 17.0 - 6.1 - (d if en_z else w) * 0.5)
+		places.append(r)
+		return true
 	dec.batiments.batiment({"x": x, "z": z, "w": w, "d": d, "H": etages * 3.0 + 0.8, "devant": devant, "style": Batiments.ENDUIT,
 		"teinte": Monde.couleur(teintes[rng.randi() % teintes.size()]), "toit": "pans", "teinte_toit": Monde.couleur([0xd07a5a, 0xb8705a, 0x8a8a90][rng.randi() % 3]),
 		"couleur_porte": Monde.couleur([0x6a4a34, 0x2a4a6a, 0x7a2a2a, 0x3a5a4a][rng.randi() % 4])})

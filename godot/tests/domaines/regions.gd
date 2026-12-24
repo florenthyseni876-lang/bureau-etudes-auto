@@ -14,6 +14,7 @@ func tests() -> Array:
 		["Péage de l'A1 et aire de repos de l'A2", _test_peage_aire],
 		["Corniche du Mistral : relief, routes à plat, garage, mer", _test_montagne],
 		["Campagne entre les régions : champs, hameaux, limitations, horizon", _test_campagne],
+		["Commerces, terrasses, bancs et abribus de chaque lieu, occupés à son approche", _test_commerces],
 		["Voies de circulation des régions (police, trafic)", _test_voies_circulation],
 		["Trafic sur l'autoroute et dans les régions : files, distances, accidents", _test_trafic],
 		["Portes de la ville : aucune voiture n'apparaît ni ne disparaît à vue", _test_portes],
@@ -862,3 +863,48 @@ func _test_trafic_joueur() -> Array:
 	cam.queue_free()
 	return [erreurs.is_empty(), "arrêt à %.1f m derrière le joueur ; choc à %.0f km/h rendu ; repart ensuite ; %.2f ms par image avec %d voitures%s" % [
 		ecart, vitesse * 3.6, ms, n, "" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs)]]
+
+
+## Port, corniche, montagne, banlieue, villages : leurs propres commerces, tournés vers une rue ; aucune table, aucun banc sur une
+## chaussée ; des gens assis quand le joueur est là (les mêmes que ceux de la ville, qui s'est vidée).
+func _test_commerces() -> Array:
+	var reg := _regions()
+	var c := jeu.get_node("Circulation") as Circulation
+	c.auto = false
+	c.imposer_densite(5, 0)
+	Partie.minute = 11.0 * 60.0
+	var erreurs: Array[String] = []
+	var bilan: Array[String] = []
+	for lieu: Array in [["Port-Neuf", Vector2(1660, 430)], ["Les Pins", Vector2(0, 1350)], ["Valcombe", Vector2(-1420, 430)], ["Port-Mistral", Vector2(985, -1610)],
+			["le col", Vector2(780, -1020)], ["Les Tilleuls", Vector2(-660, 0)], ["Saint-Aubin", Vector2(-150, 690)]]:
+		var ici: Vector2 = lieu[1]
+		await reg.preparer_autour(ici.x, ici.y, true)
+		var genres := {}
+		for q in reg.places():
+			if Vector2(q.pos.x, q.pos.z).distance_to(ici) < 260.0:
+				genres[q.genre] = int(genres.get(q.genre, 0)) + 1
+				var pr := reg.reseau.plus_proche(q.pos.x, q.pos.z)
+				if not pr.is_empty() and absf(float(pr.get("o", 0.0))) < (3.6 if pr.classe == "rue" else float(pr.demi)):
+					erreurs.append("%s : %s sur la chaussée" % [lieu[0], q.genre])
+		if int(genres.get("terrasse", 0)) < 2 or genres.size() < 2:
+			erreurs.append("%s : places %s" % [lieu[0], genres])
+		var foyer := Vector2.INF
+		for q in reg.places():
+			if q.genre == "terrasse" and (foyer == Vector2.INF or Vector2(q.pos.x, q.pos.z).distance_to(ici) < foyer.distance_to(ici)):
+				foyer = Vector2(q.pos.x, q.pos.z)
+		c.joueur_fixe = Vector3(foyer.x, 0, foyer.y)
+		for k in 20:
+			c.etape(0.05)
+		var assis := c.habitues.assis()
+		if assis < 1:
+			erreurs.append("%s : personne" % lieu[0])
+		bilan.append("%s %s, %d présents" % [lieu[0], genres, assis])
+	var ids := {}
+	for q in reg.places():
+		if ids.has(q.id):
+			erreurs.append("deux places au même endroit : %s" % q.pos)
+		ids[q.id] = true
+	c.joueur_fixe = Vector3.INF
+	c.vider()
+	c.auto = true
+	return [erreurs.is_empty(), "%s%s" % [" ; ".join(bilan), "" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs)]]

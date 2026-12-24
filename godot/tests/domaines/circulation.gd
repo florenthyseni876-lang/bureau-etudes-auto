@@ -223,16 +223,18 @@ func _test_budget() -> Array:
 		var debut := Time.get_ticks_usec()
 		for i in 6:
 			c.etape(1.0 / 60.0)
+			c.habitues.ecrire(1.0 / 60.0)
 			c._ecrire_instances()
 		ms = minf(ms, (Time.get_ticks_usec() - debut) / 1000.0 / 6.0)
 		if serie % 4 == 3:
 			await _images(1)
 	var s := c.stats()
+	var assis := c.habitues.assis()
 	c.vider()
 	c.imposer_densite(0, 0)
-	var ok: bool = ms < BUDGET_TEST_MS and s.voitures >= 40 and s.pietons >= 60 and s.appels <= 14
-	return [ok, "%d voitures, %d piétons : %.2f ms par image (simulation + écriture des instances, meilleur de %d passages ; objectif 3 ms sur la machine du joueur, limite du test %.0f ms) ; %d appels de rendu au plus (%d modèles de carrosserie, roues, piétons)" % [
-		s.voitures, s.pietons, ms, SERIES_BUDGET, BUDGET_TEST_MS, s.appels, s.appels - 2]]
+	var ok: bool = assis >= 4 and ms < BUDGET_TEST_MS and s.voitures >= 40 and s.pietons >= 60 and s.appels <= 15
+	return [ok, "%d voitures, %d piétons, %d personnes assises ou à l'arrêt : %.2f ms par image (simulation + écriture des instances, meilleur de %d passages ; objectif 3 ms sur la machine du joueur, limite du test %.0f ms) ; %d appels de rendu au plus (%d modèles de carrosserie, roues, piétons, gens assis)" % [
+		s.voitures, s.pietons, assis, ms, SERIES_BUDGET, BUDGET_TEST_MS, s.appels, s.appels - 3]]
 
 
 ## Terrasses posées hors du passage et des portes ; en journée des gens assis près du joueur, personne la nuit ; ni arrivée ni

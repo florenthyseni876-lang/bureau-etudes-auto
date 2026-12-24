@@ -8,6 +8,8 @@ var racine: Node3D
 var batiments: Batiments
 var corps: StaticBody3D
 var fixe: Node3D                 ## petits objets fusionnés à la fin (Outils3D.fusionner)
+var places: Array[Dictionary] = []   ## bancs, terrasses et abribus de l'unité (Trottoir) : Circulation les remplit de gens
+var terrasses := Terrasses.new()
 var _rng := RandomNumberGenerator.new()
 var _troncs: Array = []
 var _masses: Array = []
@@ -41,6 +43,7 @@ func _init(p_racine: Node3D, graine: int) -> void:
 	var ville := (Regions.instance.get_parent() as Jeu).ville
 	batiments.materiau_facade = ville.batiments.materiau_facade
 	batiments.materiau_tuiles = ville.batiments.materiau_tuiles
+	batiments.devantures.lettres = ville.batiments.devantures.lettres    # noms déjà tracés : gardés pour toute la partie
 	corps = StaticBody3D.new()
 	corps.collision_layer = Outils3D.COUCHE_MURS
 	corps.collision_mask = 0
@@ -68,6 +71,13 @@ func collision(p: Vector3, taille: Vector3, rot_y: float = 0.0) -> void:
 ## Coroutine : rend la main entre deux groupes quand la construction est progressive.
 func terminer() -> void:
 	var regions := Regions.instance
+	for c: Dictionary in batiments.devantures.poses:
+		if String(c.nom) in Devantures.CAFES:
+			terrasses.terrasse(trottoir(Y_PARVIS), c)
+			if not await regions.tranche():
+				return
+	if not places.is_empty():
+		regions.ajouter_places(places)
 	for st: Array in batiments.a_poser():
 		batiments.poser(racine, st)
 		if not await regions.tranche():
@@ -465,6 +475,101 @@ func panneau_autoroute(e: Dictionary, s: float, inverse: bool) -> void:
 	var p := Enseigne.creer(n, "%s · %s" % [e.nom, d[1] if inverse else d[0]], "%s km" % String.num(km, 1).replace(".", ","), Color("1d3f7a"), Color.WHITE, 5.2, 2.0, false, 260.0)
 	p.position = Vector3(0, 4.6, 0.06)
 	collision(Vector3(q.x, 2.8, q.y), Vector3(5.2, 5.6, 0.4), n.rotation.y)
+
+
+# ═══════════ Commerces, bancs, abribus ═══════════
+
+const Y_PARVIS := 0.04
+
+## Le trottoir de cette unité, à la hauteur `sol`.
+func trottoir(sol: float) -> Trottoir:
+	return Trottoir.new(fixe, places, collision, func(x: float, z: float, r: float) -> bool:
+		return Regions.instance.reseau.plus_proche(x, z, r).is_empty(), sol)
+
+
+## Immeuble commerçant (options de Batiments.batiment ; `lieu` : clé de Devantures.LIEUX) : logement au-dessus, parvis dallé
+## de `parvis` mètres jusqu'au trottoir. Les cafés ont leur terrasse (posée par terminer()).
+func commerce(o: Dictionary, lieu: String, parvis: float) -> void:
+	o.boutique = true
+	o.commerces = lieu
+	o.H = maxf(float(o.H), 7.6)
+	batiments.batiment(o)
+	collision(Vector3(o.x, 3.0, o.z), Vector3(o.w, 6.0, o.d))
+	var n := Batiments._normale(o.devant)
+	var en_z := absf(n.z) > 0.5
+	var p := Vector3(o.x, Y_PARVIS * 0.5, o.z) + n * ((float(o.d) if en_z else float(o.w)) * 0.5 + parvis * 0.5)
+	uni(p, Vector3(o.w, Y_PARVIS, parvis) if en_z else Vector3(parvis, Y_PARVIS, o.d), Color("b9b2a4"))
+	uni(p + n * (parvis * 0.5 - 0.1), (Vector3(o.w, Y_PARVIS + 0.02, 0.2) if en_z else Vector3(0.2, Y_PARVIS + 0.02, o.d)), Color("8f897d"))
+
+
+## Banc ou abribus sur le trottoir d'une rue, face à la chaussée ; sd : côté (1 droite, −1 gauche) ; recul depuis l'axe.
+func mobilier_rue(e: Dictionary, s: float, sd: float, genre: String, recul: float = 5.5, sol: float = 0.13) -> void:
+	var ch: Chemin = e.chemin
+	var q := ch.pos(s, sd * recul)
+	var d := ch.pos(s, 0.0) - q
+	if genre == "abribus":
+		trottoir(sol).abribus(q, atan2(d.x, d.y))
+	else:
+		trottoir(sol).banc(q, atan2(d.x, d.y))
+
+
+## L'endroit est-il dégagé ? (ni route, ni lieu et son accès, ni bloc solide déjà posé par cette unité)
+func degage(r: Rect2, region: String, marge: float = 1.0) -> bool:
+	for a: float in [0.0, 0.5, 1.0]:
+		for b: float in [0.0, 0.5, 1.0]:
+			var p := r.position + r.size * Vector2(a, b)
+			if not Regions.instance.reseau.plus_proche(p.x, p.y, marge).is_empty():
+				return false
+			if RegionMontagne.RELIEF.has_point(p) and RegionMontagne.hauteur(p.x, p.y) > 0.01:
+				return false
+	for g in Regions.instance.reseau.giratoires:
+		if r.get_center().distance_to(Vector2(g.cx, g.cz)) < float(g.ro) + 12.0:
+			return false
+	for q in Monde.zones():
+		if q.region == region and Monde.emprise(q).grow(marge + 1.0).intersects(r):
+			return false
+	if Monde.gene_un_acces(region, r):
+		return false
+	for f: CollisionShape3D in corps.get_children():
+		var boite := f.shape as BoxShape3D
+		if boite == null:
+			continue
+		var t := Vector2(boite.size.x, boite.size.z)
+		if absf(sin(f.rotation.y)) > 0.7:
+			t = Vector2(t.y, t.x)
+		if Rect2(Vector2(f.position.x, f.position.z) - t * 0.5, t).grow(marge).intersects(r):
+			return false
+	return true
+
+
+## Rangée d'immeubles commerçants le long d'une rue droite (axe x ou z), là où la place est libre. Renvoie leur nombre.
+func rangee(e: Dictionary, s0: float, s1: float, sd: float, region: String, lieu: String, o: Dictionary = {}) -> int:
+	var ch: Chemin = e.chemin
+	var regions := Regions.instance
+	var parvis: float = o.get("parvis", 4.2)
+	var nb := 0
+	var s := s0
+	while s < s1 and nb < int(o.get("nombre", 6)):
+		var large := _rng.randf_range(12.0, 15.0)
+		var prof := _rng.randf_range(8.0, 9.5)
+		var q := ch.pos(s + large * 0.5, sd * (float(e.c.demi) + parvis + prof * 0.5))
+		var vers := ch.pos(s + large * 0.5, 0.0) - q
+		var en_z := absf(vers.y) > absf(vers.x)
+		var w := large if en_z else prof
+		var d := prof if en_z else large
+		var devant := ("S" if vers.y > 0.0 else "N") if en_z else ("E" if vers.x > 0.0 else "W")
+		if s + large > s1 or not degage(Rect2(q.x - w * 0.5, q.y - d * 0.5, w, d), region, 0.6):
+			s += 3.0
+		else:
+			var teintes: Array = o.get("teintes", [0xe8dcc4, 0xd8c0a0, 0xc9d4d8, 0xe6cfc0])
+			commerce({"x": q.x, "z": q.y, "w": w, "d": d, "H": 7.6 + 3.1 * (_rng.randi() % (int(o.get("etages", 1)) + 1)), "devant": devant,
+				"style": o.get("style", Batiments.ENDUIT), "teinte": Monde.couleur(teintes[nb % teintes.size()]), "toit": o.get("toit", "pans"),
+				"teinte_toit": o.get("teinte_toit", Color(0.62, 0.36, 0.28))}, lieu, parvis)
+			nb += 1
+			s += large + (0.4 if _rng.randf() < 0.6 else 4.0)
+		if not await regions.tranche():
+			return nb
+	return nb
 
 
 # ═══════════ Bâtiments ═══════════
