@@ -75,4 +75,4 @@ func _plan_carnet_tarifs() -> void:
 	var p := Interface.panneau_actif() as Panneau
 	if p == null:
 		p = Carnet.ouvrir(jeu)
-	p.choisir_onglet(3)
+	p.montrer_onglet("Tarifs")
