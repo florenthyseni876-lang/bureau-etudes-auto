@@ -75,7 +75,13 @@ func _chercher() -> void:
 	var suivi := _suivi()
 	if not suivi.is_empty() and _hors_reparation(suivi):
 		return
-	if jeu.mode != "pieton" or outils.voiture == null or not is_instance_valid(outils.voiture):
+	if jeu.mode != "pieton":
+		return
+	if outils.voiture == null or not is_instance_valid(outils.voiture):
+		var v := jeu.atelier.voiture_de(suivi) if not suivi.is_empty() else null
+		if v:                                # à l'autre bout du garage
+			repere = v.global_position + Vector3(0, 1.0, 0)
+			phrase = "retournez à la voiture pour continuer."
 		return
 	if not outils.manquants().is_empty() and outils.chariot.visible:
 		cible = _nomme("outils:servante")
@@ -85,6 +91,20 @@ func _chercher() -> void:
 		_tuning(outils._travail.commande)
 	elif outils._travail.has("ordre"):
 		_atelier(outils._travail.ordre)
+		if cible == null and not outils._travail.ordre.has("noir") and not phrase.begins_with("Attendez"):
+			_livraison(outils._travail.ordre)
+
+
+## Plus rien à faire sans une pièce commandée : laquelle, et quand elle arrive.
+func _livraison(o: Dictionary) -> void:
+	var a := jeu.atelier
+	var ids: Array = PremierClient.pieces(a, o).rupture
+	var due := -1
+	for c: Dictionary in a.stock.commandes(str(o.zone)):
+		if ids.any(func(id: String) -> bool: return (c.items as Dictionary).has(id)):
+			due = int(c.due) if due < 0 else mini(due, int(c.due))
+	if due >= 0:
+		phrase = "attendez la livraison : %s, %s." % [PremierClient._noms(o, ids), StockAtelier.texte_echeance(due, a.t_abs())]
 
 
 ## Le travail à suivre : la voiture devant soi, celle du client qu'on conduit, sinon celle du garage où l'on est.
