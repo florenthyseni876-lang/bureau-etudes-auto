@@ -131,76 +131,102 @@ func _process(dt: float) -> void:
 
 # ═══════════ Maillages ═══════════
 
-## Assemble des formes simples, une couleur par forme, en deux surfaces : métal et mat.
+## Assemble des formes simples, une couleur par forme, en deux surfaces : métal et mat. La géométrie est calculée ici : relire celle
+## d'un PrimitiveMesh la ferait revenir de la carte graphique.
 class Assemblage:
-	var s := [[], []]
+	var v: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
+	var n: Array[PackedVector3Array] = [PackedVector3Array(), PackedVector3Array()]
+	var c: Array[PackedColorArray] = [PackedColorArray(), PackedColorArray()]
+	var ix: Array[PackedInt32Array] = [PackedInt32Array(), PackedInt32Array()]
 
-	func ajouter(metal: bool, m: PrimitiveMesh, couleur: String, xf: Transform3D) -> void:
-		(s[0 if metal else 1] as Array).append([m, couleur, xf])
+	func _bande(metal: bool, points: Array, normales: Array, couleur: String, xf: Transform3D) -> void:
+		var i := 0 if metal else 1
+		var teinte := Color.hex((int(MainsOutil.C[couleur]) << 8) | 0xff)
+		var base := v[i].size()
+		for k in points.size():
+			v[i].append(xf * (points[k] as Vector3))
+			n[i].append((xf.basis * (normales[k] as Vector3)).normalized())
+			c[i].append(teinte)
+		for k in range(0, points.size(), 4):
+			for q: int in [0, 1, 2, 0, 2, 3]:
+				ix[i].append(base + k + q)
 
 	func boite(metal: bool, w: float, h: float, l: float, couleur: String, xf: Transform3D) -> void:
-		var b := BoxMesh.new()
-		b.size = Vector3(w, h, l)
-		ajouter(metal, b, couleur, xf)
+		var p := []
+		var no := []
+		for axe in 3:
+			for s: float in [-1.0, 1.0]:
+				var d := Vector3.ZERO
+				d[axe] = s
+				var a := Vector3.ZERO
+				a[(axe + 1) % 3] = 1.0
+				var b := d.cross(a)
+				for q: Array in [[-1, -1], [-1, 1], [1, 1], [1, -1]]:
+					p.append((d + a * float(q[0]) + b * float(q[1])) * Vector3(w, h, l) * 0.5)
+					no.append(d)
+		_bande(metal, p, no, couleur, xf)
+
+	## Forme tournée autour de Y : profil [[rayon, y]…] de haut en bas ; `lisse` : normales continues le long du profil.
+	func tour(metal: bool, profil: Array, k: int, couleur: String, xf: Transform3D, lisse := false) -> void:
+		var pente := []
+		for j in profil.size() - 1:
+			var d := Vector2(float(profil[j + 1][0]) - float(profil[j][0]), float(profil[j + 1][1]) - float(profil[j][1]))
+			pente.append(Vector2(-d.y, d.x).normalized())
+		var p := []
+		var no := []
+		for j in profil.size() - 1:
+			var n0: Vector2 = ((pente[maxi(0, j - 1)] as Vector2) + pente[j]).normalized() if lisse else pente[j]
+			var n1: Vector2 = ((pente[mini(pente.size() - 1, j + 1)] as Vector2) + pente[j]).normalized() if lisse else pente[j]
+			for i in k:
+				for q: Array in [[i, j, n0], [i + 1, j, n0], [i + 1, j + 1, n1], [i, j + 1, n1]]:
+					var a := TAU * int(q[0]) / k
+					var r := float(profil[q[1]][0])
+					var m: Vector2 = q[2]
+					p.append(Vector3(cos(a) * r, profil[q[1]][1], sin(a) * r))
+					no.append(Vector3(cos(a) * m.x, m.y, sin(a) * m.x))
+		_bande(metal, p, no, couleur, xf)
 
 	func cyl(metal: bool, r1: float, r2: float, l: float, couleur: String, p: Vector3, d := Vector3.BACK, k := 14) -> void:
-		var c := CylinderMesh.new()
-		c.top_radius = r1
-		c.bottom_radius = r2
-		c.height = l
-		c.radial_segments = k
-		c.rings = 1
-		ajouter(metal, c, couleur, Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())), p))
+		tour(metal, [[0.0, l * 0.5], [r1, l * 0.5], [r2, -l * 0.5], [0.0, -l * 0.5]], k, couleur, Transform3D(Basis(Quaternion(Vector3.UP, d.normalized())), p))
 
 	func barre(metal: bool, w: float, h: float, l: float, couleur: String, p: Vector3, d := Vector3.BACK) -> void:
 		boite(metal, w, h, l, couleur, Transform3D(Basis(Quaternion(Vector3.BACK, d.normalized())), p))
 
 	func capsule(r: float, l: float, couleur: String, xf: Transform3D) -> void:
-		var c := CapsuleMesh.new()
-		c.radius = r
-		c.height = l
-		c.radial_segments = 12
-		c.rings = 4
-		ajouter(false, c, couleur, xf)
+		var profil := []
+		for i in 5:
+			var a := PI * 0.5 * i / 4.0
+			profil.append([sin(a) * r, l * 0.5 - r + cos(a) * r])
+		for i in 5:
+			var a := PI * 0.5 * (1.0 - i / 4.0)
+			profil.append([sin(a) * r, -l * 0.5 + r - cos(a) * r])
+		tour(false, profil, 12, couleur, xf, true)
 
-	func construire() -> ArrayMesh:
+	## `devant` : dessiné par-dessus le décor, avec le champ de vision des mains.
+	func construire(devant := true) -> ArrayMesh:
 		var m := ArrayMesh.new()
 		for i in 2:
-			if (s[i] as Array).is_empty():
+			if v[i].is_empty():
 				continue
-			var v := PackedVector3Array()
-			var n := PackedVector3Array()
-			var c := PackedColorArray()
-			var ix := PackedInt32Array()
-			for e: Array in s[i]:
-				var a := (e[0] as PrimitiveMesh).get_mesh_arrays()
-				var xf: Transform3D = e[2]
-				var base := v.size()
-				var teinte := Color.hex((int(MainsOutil.C[e[1]]) << 8) | 0xff)
-				for p: Vector3 in a[Mesh.ARRAY_VERTEX]:
-					v.append(xf * p)
-					c.append(teinte)
-				for q: Vector3 in a[Mesh.ARRAY_NORMAL]:
-					n.append((xf.basis.inverse().transposed() * q).normalized())
-				for k: int in a[Mesh.ARRAY_INDEX]:
-					ix.append(base + k)
 			var t := []
 			t.resize(Mesh.ARRAY_MAX)
-			t[Mesh.ARRAY_VERTEX] = v
-			t[Mesh.ARRAY_NORMAL] = n
-			t[Mesh.ARRAY_COLOR] = c
-			t[Mesh.ARRAY_INDEX] = ix
+			t[Mesh.ARRAY_VERTEX] = v[i]
+			t[Mesh.ARRAY_NORMAL] = n[i]
+			t[Mesh.ARRAY_COLOR] = c[i]
+			t[Mesh.ARRAY_INDEX] = ix[i]
 			m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, t)
-			m.surface_set_material(m.get_surface_count() - 1, MainsOutil._matiere(0.28 if i == 0 else 0.75, 0.75 if i == 0 else 0.0))
+			m.surface_set_material(m.get_surface_count() - 1, MainsOutil._matiere(0.28 if i == 0 else 0.75, 0.75 if i == 0 else 0.0, devant))
 		return m
 
 
-static func _matiere(rugosite: float, metal: float) -> StandardMaterial3D:
+static func _matiere(rugosite: float, metal: float, devant: bool) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	m.vertex_color_is_srgb = true
 	m.roughness = rugosite
 	m.metallic = metal
+	if not devant:
+		return m
 	m.use_z_clip_scale = true
 	m.z_clip_scale = 0.1
 	m.use_fov_override = true

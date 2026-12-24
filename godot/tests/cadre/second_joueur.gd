@@ -132,6 +132,8 @@ func agir(f: String, cible: String, arg: String) -> Variant:
 		"capot": return a.basculer_capot(o)
 		"pont": return a.basculer_pont(o)
 		"roues": return a.basculer_roues(o, arg)
+		"inspecter": return a.inspecter(o, arg)
+		"fiche": return PanneauxAtelier._fiche_ordres(a)
 		"demonter": return a.demonter(o, arg)
 		"monter": return a.monter(o, arg)
 		"prendre": return a.prendre_etagere(cible, arg)

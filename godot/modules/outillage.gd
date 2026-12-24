@@ -1,5 +1,5 @@
 extends ModuleDomaine
-## Module « outillage » : la servante à outils et les mains visibles à la première personne (scripts/atelier/outillage.gd).
+## Module « outillage » : la servante à outils, les mains visibles à la première personne et l'étape suivante (scripts/atelier/outillage.gd).
 
 
 func _init() -> void:
@@ -13,3 +13,9 @@ func brancher() -> void:
 	jeu.add_child(o)
 	Sauvegarde.enregistrer_section("outillage", o.ecrire, o.lire)
 	jeu.atelier.textes_fiche.append(o.texte_fiche)
+	var e := EtapeSuivante.new()
+	e.name = "EtapeSuivante"
+	e.jeu = jeu
+	e.outils = o
+	jeu.add_child(e)
+	jeu.atelier.textes_fiche.insert(0, e.texte_fiche)      # juste sous les étapes du travail, avant l'objectif

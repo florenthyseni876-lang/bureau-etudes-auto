@@ -8,6 +8,7 @@ func tests() -> Array:
 		["Corps : toutes les variantes, normales et poids corrects, budget de triangles", _test_corps],
 		["Marche : le pied posé ne glisse pas, l'arrivée est signalée, pieds au sol dans chaque posture", _test_marche],
 		["Un appel de dessin par personne, visage seulement de près, jamais sans corps ; portée selon la qualité, ombre simple", _test_finesse],
+		["Maillages gardés : bornés, jamais ceux que quelqu'un porte", _test_gardes],
 		["Client de l'atelier : même visage après une sauvegarde", _test_client],
 		["Temps : création et animation", _test_temps, MESURE],
 	]
@@ -151,6 +152,23 @@ func _test_finesse() -> Array:
 	var avance := p._t - t0
 	p.queue_free()
 	return [surfaces == 3 and bornes and ombre and not loin and absf(avance - 0.144) < 0.02, "un maillage de près, un au loin, qui sert aussi d'ombre ; passage à %s m selon la qualité ; au loin 1 image animée sur 3, %.3f s rattrapées sur 0,144" % [portees, avance]]
+
+
+func _test_gardes() -> Array:
+	CorpsPersonnage._maillages.clear()
+	var porte := _personne("quelqu'un")
+	var sien := porte._pres.mesh
+	var n := 0
+	for fem: bool in [false, true]:
+		for coiffure: String in CorpsPersonnage.COIFFURES_F if fem else CorpsPersonnage.COIFFURES_H:
+			for tenue: String in ["travail", "tshirt", "chemise", "pull", "veste"]:
+				for lunettes: bool in [false, true]:
+					CorpsPersonnage.maillage({"fem": fem, "coiffure": coiffure, "tenue": tenue, "coiffe": "", "lunettes": lunettes, "manches": tenue != "tshirt"}, false)
+					n += 1
+	var garde: bool = CorpsPersonnage._maillages.values().has(sien) and porte._pres.mesh == sien
+	var taille := CorpsPersonnage._maillages.size()
+	porte.queue_free()
+	return [n >= 90 and taille <= CorpsPersonnage.GARDES and garde, "%d variantes demandées, %d gardées, celle qui est portée est toujours là : %s" % [n, taille, garde]]
 
 
 func _test_client() -> Array:

@@ -22,5 +22,5 @@ for e in "${EXECUTABLES[@]}"; do
 	grep -v "^\s*$" exports/demarrage.txt | head -20
 	echo "code de sortie : $code"
 	# le jeu doit s'être assemblé entièrement
-	grep -q "prêt (Godot" exports/demarrage.txt
+	grep -q "prêt en .* s (Godot" exports/demarrage.txt
 done

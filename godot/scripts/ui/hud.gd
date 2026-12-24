@@ -14,6 +14,8 @@ var lbl_action: RichTextLabel
 var barre_maintien: ProgressBar
 var panneau_fiche: PanelContainer
 var lbl_fiche: RichTextLabel
+var _fiche_dite := ""
+var _fiche_place := 0.0
 var lbl_aide: Label
 var panneau_perf: PanelContainer
 var lbl_perf: Label
@@ -194,9 +196,28 @@ func regler_action(texte: String, progression: float = -1.0) -> void:
 	barre_maintien.value = maxf(progression, 0.0)
 
 
+## La fiche tient toujours dans l'écran : trop longue, elle s'écrit plus petit, puis sans les étapes déjà faites.
 func regler_fiche(texte: String) -> void:
 	panneau_fiche.visible = texte != ""
-	lbl_fiche.text = texte
+	var place: float = (compteur.global_position.y if compteur.visible else compteur.get_viewport_rect().size.y) - HAUT_FICHE - 24.0
+	if texte == _fiche_dite and is_equal_approx(place, _fiche_place):
+		return
+	_fiche_dite = texte
+	_fiche_place = place
+	for t: String in [texte, _sans_etapes_faites(texte)]:
+		for taille: int in [15, 14, 13]:
+			lbl_fiche.add_theme_font_size_override("normal_font_size", taille)
+			lbl_fiche.add_theme_font_size_override("italics_font_size", taille)
+			lbl_fiche.add_theme_font_size_override("bold_font_size", taille + 1)
+			lbl_fiche.text = t
+			if lbl_fiche.get_content_height() <= place:
+				panneau_fiche.reset_size()      # il ne rétrécit pas tout seul
+				return
+	panneau_fiche.reset_size()
+
+
+static func _sans_etapes_faites(texte: String) -> String:
+	return "\n".join(Array(texte.split("\n")).filter(func(l: String) -> bool: return not l.begins_with("[color=#7fe08a]✓")))
 
 
 func regler_aide(texte: String) -> void:
