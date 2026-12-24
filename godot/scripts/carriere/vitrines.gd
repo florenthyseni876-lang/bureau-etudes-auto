@@ -92,7 +92,7 @@ func _interactif(nom: String, noeud: Node3D, texte: Callable, action: Callable) 
 
 
 func _viser_neuve(cm: Concession, id: String, place: Dictionary, mdl: String, i: int) -> void:
-	var texte := "Voiture neuve · %s · %s" % [Concessions.nom_offre({"kind": "neuf", "model": mdl}), Partie.euros(Concessions.prix_neuf(mdl))]
+	var texte := "Voiture neuve · %s · %s" % [Concessions.nom_offre({"kind": "neuf", "model": mdl}).trim_suffix(" · neuve"), Partie.euros(Concessions.prix_neuf(mdl))]
 	var p := cm.to_global(place.pos)
 	var avant := cm.global_transform.basis * Vector3(sin(place.cap), 0, cos(place.cap))
 	_interactif("concession:%s:neuf%d" % [id, i], _point(cm, p + avant * 1.9 + Vector3(0, 0.85, 0)), func() -> String: return texte,

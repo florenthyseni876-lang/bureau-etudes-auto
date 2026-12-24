@@ -445,6 +445,13 @@ tableaux entiers : ne pas y remettre de boucle par sommet. Les deux tiers du tem
 `outils/longue_seance.sh` (7 min) : 30 jours de carrière et 40 trimestres de constructeur dans une seule ouverture du jeu ; relève chaque jour
 objets, nœuds, mémoire, temps par image, compare la partie avant et après rechargement. À lancer avant une version publiée.
 
+### Le premier quart d'heure
+
+`outils/premier_quart.sh clavier|manette` joue une partie neuve de bout en bout (menu, embauche, premier client, vidange en suivant l'aide,
+paie, première voiture) avec de vrais appuis, et garde une image par étape dans `captures/quart/` (non suivies). À relancer et à regarder
+après tout changement de texte ou d'aide ; le journal signale les textes coupés, les boutons absents ou inatteignables, les attentes.
+Bouton à choisir d'office dans une carte : quatrième valeur `true` ; il ne doit jamais engager d'argent. « (s) » s'accorde seul (`Interface.accorder`).
+
 ### Quitter le jeu
 
 Toujours `Fermeture.quitter(get_tree())`, jamais `get_tree().quit()` (un test le vérifie) : Godot 4.7.2 peut ne plus se fermer si

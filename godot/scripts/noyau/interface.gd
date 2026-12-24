@@ -61,7 +61,14 @@ func _notification(quoi: int) -> void:
 
 # ═══════════ Notifications ═══════════
 
+## Retire les messages affichés (une consigne qui vient d'être suivie).
+func effacer_notifications() -> void:
+	for n in _notifications.get_children():
+		n.queue_free()
+
+
 func notifier(texte: String, genre: String = "info") -> void:
+	texte = accorder(texte)
 	if detournees is Array:
 		(detournees as Array).append([texte, genre])
 		return
@@ -234,3 +241,16 @@ func _creer_theme() -> Theme:
 	t.set_font_size("font_size", "TabBar", 17)
 	t.set_stylebox("panel", "PanelContainer", style_panneau(0.94))
 	return t
+
+
+## « 2 pièce(s) prise(s) » → « 2 pièces prises », « 1 pièce(s) prise(s) » → « 1 pièce prise » : le dernier nombre avant le mot décide.
+static func accorder(texte: String) -> String:
+	if not texte.contains("(s)"):
+		return texte
+	var morceaux := texte.split("(s)")
+	var r := morceaux[0]
+	var re := RegEx.create_from_string("\\d+(?= )")
+	for i in range(1, morceaux.size()):
+		var nombres := re.search_all(r)
+		r += ("" if not nombres.is_empty() and int(nombres[-1].get_string()) < 2 else ("(s)" if nombres.is_empty() else "s")) + morceaux[i]
+	return r

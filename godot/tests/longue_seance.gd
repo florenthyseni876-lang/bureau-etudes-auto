@@ -13,7 +13,7 @@ var car: Carriere
 var fautes: Array[String] = []
 var releves: Array[Dictionary] = []
 var temps: Array[float] = []
-var compte := {"rendues": 0, "tuning": 0, "ecrans": 0, "km": 0.0}
+var compte := {"continu": 0, "rendues": 0, "tuning": 0, "ecrans": 0, "km": 0.0}
 var action := ""                     ## ce que fait la séance, pour savoir d'où vient une image longue
 var pires := {}                     ## action → [pire image (ms), nombre d'images de plus de 50 ms]
 var _avant := 0
@@ -114,6 +114,8 @@ func _une_journee(j: int) -> void:
 	var g: GarageAtelier = jeu.atelier.garages[{"prepa": "tune1"}.get(str(car.c.emp), "garage1")]
 	jeu.descendre()
 	jeu.pieton.placer(g.comptoir.global_position + Vector3(1.2, 0, 0), 0.0)
+	if j % 3 == 2:
+		await _travail_continu()
 	var tour := 0
 	action = "au garage"
 	while Partie.minute < Immobilier.NUIT_DES and Partie.jour == _jour_attendu(j):
@@ -130,6 +132,21 @@ func _une_journee(j: int) -> void:
 		fautes.append("jour %d : impossible de dormir à %s" % [j + 1, Partie.heure_texte()])
 		Partie.minute = 1430.0
 		await _images(60 * 12)
+	await _images(5)
+
+
+## Un jour sur trois, le travail automatique continu fait les voitures sous nos yeux, gestes compris, à l'allure normale du jeu.
+func _travail_continu() -> void:
+	var tc := TravailContinu.de(jeu)
+	if tc == null or tc.continu() != "":
+		return
+	action = "travail continu"
+	var n := int(jeu.atelier.stats.rendues)
+	for i in 80:
+		await _images(60)
+		Partie.minute += 1.0
+	compte.continu += int(jeu.atelier.stats.rendues) - n
+	tc.arreter()
 	await _images(5)
 
 

@@ -15,7 +15,7 @@ static func points_du_garage(a: Atelier, g: GarageAtelier, avec_comptoir: bool =
 		return {}
 	var a_rendre := func() -> Dictionary:
 		for o: Dictionary in a.ordres_de(z):
-			if o.get("etat", "") == "travail" and Diagnostic.trouvee(o) and a.pret_a_rendre(o) == "":
+			if o.get("etat", "") == "travail" and Diagnostic.trouvee(o) and a.pret_a_rendre(o) == "" and a.manque(o) == "":
 				return o
 		return {}
 	# ── comptoir : accueillir, rendre, voir les ordres et la file d'attente ──
@@ -95,7 +95,7 @@ static func points_de_voiture(a: Atelier, o: Dictionary, v: Voiture) -> void:
 	# habitacle : pièces de l'habitacle, valise, travail automatique, rendre la voiture
 	var p_cab: Node3D = mk.call("habitacle", c.suspendu, Vector3(c.W * 0.5 + 0.02, 0.95, 0.15))
 	var i_cab := Interactif.creer(nom.call("habitacle"), p_cab, func() -> String:
-		return "Habitacle · %s : ordre, pièces, rendre la voiture" % a.nom_voiture(o), func() -> void:
+		return "Habitacle : pièces, diagnostic, rendre la voiture", func() -> void:
 		PanneauxAtelier.point(a, o, "cabine"))
 	i_cab.visible = en_travail
 	i_cab.rayon = 0.4

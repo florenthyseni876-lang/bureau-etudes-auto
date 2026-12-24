@@ -23,6 +23,8 @@ var scenes := true                 ## mise en scène permise
 var temps := 0.0                   ## temps de jeu (s)
 var derniere := {}                 ## dernier constat (tests) : {infraction, unite, origine}
 
+var journal: Array[Dictionary] = []        ## pourquoi et où : les derniers constats
+
 var _exces := 0.0
 var _dans_carrefour := false
 var _t_controle := 0.0
@@ -85,6 +87,10 @@ func etape(dt: float) -> void:
 			return
 	# accrochage ou piéton renversé : une unité le voit, sinon un témoin appelle
 	var touche := pieton_touche()
+	if kmh < 25.0 and au_garage(p):      # au pas, devant ou dans un garage : on manœuvre
+		_au_contact = touche
+		_choc = {}
+		return
 	var inf := {"type": "pieton"} if touche and not _au_contact else _choc
 	_au_contact = touche
 	_choc = {}
@@ -148,6 +154,11 @@ func pieton_touche() -> bool:
 	return false
 
 
+## Dans un garage ou devant ses portes (la cour et le trottoir, jusqu'à la chaussée).
+static func au_garage(p: Vector2) -> bool:
+	return Garage.par_zone.values().any(func(g: Garage) -> bool: return is_instance_valid(g) and g.interieur.grow(4.5).has_point(p))
+
+
 static func _carrefour(p: Vector2) -> bool:
 	return Monde.RX.any(func(a: float) -> bool: return absf(p.x - a) < 7.0) and Monde.RZ.any(func(b: float) -> bool: return absf(p.y - b) < 7.0)
 
@@ -176,6 +187,8 @@ func _appel_temoin(dt: float) -> void:
 		return
 	var a := _appel
 	_appel = {}
+	if police.jeu.mode == "pieton" and au_garage(Vector2(police.jeu.pieton.global_position.x, police.jeu.pieton.global_position.z)):
+		return                        # à pied dans un garage, au travail : jamais d'étoile
 	var u := police.envoyer(a.p, false)
 	if u == null:
 		return
@@ -186,6 +199,13 @@ func _appel_temoin(dt: float) -> void:
 
 func _rendre(u: UnitePolice, inf: Dictionary, origine: String, options: Dictionary) -> bool:
 	derniere = {"unite": u, "infraction": inf, "origine": origine}
+	var v := police.jeu.voiture_conduite
+	var ou := v.global_position if police.jeu.mode == "volant" and v else police.jeu.pieton.global_position
+	journal.append({"jour": Partie.jour, "heure": Partie.heure_texte(), "raison": inf.type, "origine": origine, "lieu": police.lieu(Vector2(ou.x, ou.z)),
+		"x": snappedf(ou.x, 0.1), "z": snappedf(ou.z, 0.1), "mode": police.jeu.mode, "kmh": roundi(absf(v.physique.u) * 3.6) if v else 0})
+	if journal.size() > 40:
+		journal.pop_front()
+	print_verbose("Police : ", journal[-1])
 	Partie.emettre("police:infraction", derniere)
 	if constatee.is_valid():
 		constatee.call(u, inf, origine, options)

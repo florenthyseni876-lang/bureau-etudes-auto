@@ -191,6 +191,8 @@ func _filmer() -> void:
 	_camera.position = Vector3(-55.0 + sin(_t * 0.05) * 7.0, 3.6 + sin(_t * 0.07) * 0.5, -5.5)
 	_camera.look_at(Vector3(-66.0 + sin(_t * 0.05) * 3.0, 2.6, 12.0))
 	_camera.rotate_object_local(Vector3.UP, 0.26)
+	if Carte.instance and Carte.instance.faisceau:
+		Carte.instance.faisceau.visible = false       # la carte le remontre dès que la partie commence
 
 
 func _process(delta: float) -> void:
