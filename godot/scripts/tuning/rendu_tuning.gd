@@ -211,7 +211,7 @@ static func _kits(c: Carrosserie, corps: Node3D, cfg: Dictionary, fx: Dictionary
 		"metal": _metal(str(p.get("tips", ""))), "blanc": _diode(Color(0.92, 0.96, 1.0)), "rouge": _diode(Color(1.0, 0.05, 0.03))}
 	# les pièces d'une même matière font un seul maillage : quatre appels de rendu au plus pour un kit complet
 	var choix := {}
-	for sl: String in ["spoiler", "front", "skirt", "rear", "arch", "tips", "hlights", "tlights"]:
+	for sl: String in ["spoiler", "front", "skirt", "rear", "arch", "hlights", "tlights"]:
 		if p.has(sl):
 			choix[sl] = p[sl]
 	if not choix.is_empty():
@@ -226,13 +226,15 @@ static func _kits(c: Carrosserie, corps: Node3D, cfg: Dictionary, fx: Dictionary
 			PiecesTuning.diffuseur(S, p.rear, o)
 		if p.has("arch"):
 			PiecesTuning.ailes(S, p.arch, fx.wide, o)
-		if p.has("tips"):
-			PiecesTuning.embouts(S, p.tips, o)
 		if p.get("hlights", "") == "hl2":
 			PiecesTuning.diodes_avant(S, c.modele.phare, o)
 		if p.get("tlights", "") == "tl2":
 			PiecesTuning.diodes_arriere(S, o)
 		_instance(groupe, o, mats, "Kit")
+	if p.has("tips"):      # à part : ils partent avec la ligne d'échappement (Carrosserie.montrer_sortie)
+		var o := PiecesTuning.sorties()
+		PiecesTuning.embouts(S, p.tips, o)
+		_instance(groupe, o, mats, "Embouts")
 	if p.has("hood"):
 		var o := PiecesTuning.sorties()
 		PiecesTuning.ouies(S, o)

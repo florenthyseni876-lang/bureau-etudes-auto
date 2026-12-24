@@ -9,6 +9,7 @@ extends Control
 ##     le geste se fait tout seul, avec sa durée et son bruit ; l'ordre des séries suit les règles (serrage en étoile) ;
 ##   · boutons en bas : zones voisines (roues, moteur, dessous, habitacle) ;
 ##   · à la manette : stick gauche = curseur (ralenti sur une pièce), A = menu puis choix, B = retour, stick droit = tourner,
+##     croix gauche / droite = pièce précédente ou suivante (la caméra la suit),
 ##     gâchettes = distance, LB / RB = zone précédente ou suivante ;
 ##   · la fiche des étapes du travail reste affichée à droite ;
 ##   · Échap, E ou « Retour » : retour à pied. Pendant une série, Échap l'interrompt d'abord.
@@ -46,6 +47,7 @@ var _texte_fiche: RichTextLabel
 var _t_fiche := 0.0
 var _manette := false             ## le curseur est mené au stick (sinon à la souris)
 var _curseur := Vector2.ZERO
+var _vers: Interactif             ## le curseur reste sur cette pièce pendant que la caméra s'approche (manette)
 var _boutons: HBoxContainer
 var _lampe: OmniLight3D           ## frontale : la baie et les passages de roue sont sombres de près
 
@@ -73,6 +75,9 @@ static func entrer(p_jeu: Jeu, it: Interactif) -> VueAtelier:
 	p_jeu.camera.add_child(vue._lampe)
 	vue.zone = vue._zone_de(it)
 	vue._cadrer(it)
+	if Reglages.manette_active:
+		vue._prendre_manette()
+		vue._vers = it
 	vue._maj_boutons()
 	return vue
 
@@ -193,10 +198,52 @@ func aller(z: String) -> void:
 	if c.is_empty():
 		return
 	zone = z
+	_approcher(null)
+	if _manette:
+		_vers = _premiere()
+
+
+## La caméra part d'où elle est et va cadrer cette pièce (ou la zone).
+func _approcher(it: Interactif) -> void:
 	_fermer_menu()
 	_depart = jeu.camera.global_transform
 	_fov_depart = jeu.camera.fov
-	_cadrer(null)
+	_cadrer(it)
+
+
+## La pièce de la zone la plus proche du centre de l'image, de préférence une dont le geste est possible.
+func _premiere() -> Interactif:
+	var mieux: Interactif = null
+	var score := INF
+	for it in cibles(zone):
+		var d := it.position().distance_to(centre) + (0.0 if it.pourquoi_pas() == "" else 10.0)
+		if d < score:
+			score = d
+			mieux = it
+	return mieux
+
+
+func _prendre_manette() -> void:
+	if _manette:
+		return
+	_manette = true
+	_curseur = size * 0.5
+	if is_node_ready():
+		_maj_boutons()
+
+
+## Pièce précédente (−1) ou suivante (+1) de la zone : le curseur s'y pose ; hors de vue (l'autre côté de la voiture), la caméra y va.
+func piece_suivante(sens: int) -> void:
+	var l := cibles(zone)
+	if l.is_empty() or occupe():
+		return
+	_prendre_manette()
+	var ici := _vers if _vers else _survol
+	var it := l[posmod(l.find(ici) + sens, l.size())] if l.has(ici) else _premiere()
+	var e := _ecran(it)
+	if it.position().distance_to(centre) > RAYON_VUE * 0.6 or e == Vector2.INF or not Rect2(Vector2.ZERO, size).grow(-60.0).has_point(e):
+		_approcher(it)
+	_vers = it
 
 
 ## Centre, distance et angles : la roue de face, le moteur par-dessus, le dessous par en dessous.
@@ -211,6 +258,8 @@ func _cadrer(it: Interactif) -> void:
 			pts.append(c.position())
 	if pts.is_empty():
 		pts.append(it.position() if it else voiture.global_position)
+	if _manette and it != null:
+		_vers = it
 	centre = Vector3.ZERO
 	for p in pts:
 		centre += p / pts.size()
@@ -343,7 +392,21 @@ func _avancer_geste(delta: float) -> void:
 		_ecoule = 0.0
 		if _geste == null:
 			_serie = {}
+	if _geste == null:
+		_apres_geste()
 	_maj_boutons()
+
+
+## Plus rien à faire dans l'image, mais encore dans la zone (les panneaux autour de la voiture) : la caméra va à la pièce la plus proche.
+func _apres_geste() -> void:
+	var l := cibles(zone)
+	if l.is_empty() or l.any(func(it: Interactif) -> bool: return it.position().distance_to(centre) <= RAYON_VUE):
+		return
+	var pres := l[0]
+	for it in l:
+		if it.position().distance_to(centre) < pres.position().distance_to(centre):
+			pres = it
+	_approcher(pres)
 
 
 func _ouvrir_menu(it: Interactif, pos: Vector2) -> void:
@@ -411,6 +474,11 @@ func _process(delta: float) -> void:
 	_avancer_geste(delta)
 	_lire_manette(delta)
 	_maj_fiche(delta)
+	if _vers:       # le curseur suit sa pièce jusqu'à l'arrivée de la caméra
+		if _vers.est_visible() and _ecran(_vers) != Vector2.INF:
+			_curseur = _ecran(_vers).clamp(Vector2.ZERO, size)
+		if _t >= 1.0:
+			_vers = null
 	if _menu == null and not _glisse and _geste == null:
 		_survol = _sous(pointeur())
 	_boutons.position = Vector2(16, size.y - _boutons.size.y - 44)
@@ -454,10 +522,8 @@ func piloter(gauche: Vector2, droite: Vector2, zoom: float, delta: float) -> voi
 		distance = clampf(distance * (1.0 - zoom * delta), DISTANCE_MIN, DISTANCE_MAX)
 	if gauche == Vector2.ZERO or _menu != null:
 		return
-	if not _manette:
-		_manette = true
-		_curseur = size * 0.5
-		_maj_boutons()
+	_prendre_manette()
+	_vers = null
 	# plus lent quand une pièce est sous le curseur : on s'y arrête sans la dépasser
 	var vitesse := size.y * (0.35 if _survol else 0.85)
 	_curseur = (_curseur + gauche * gauche.length() * vitesse * delta).clamp(Vector2.ZERO, size)
@@ -466,8 +532,8 @@ func piloter(gauche: Vector2, droite: Vector2, zoom: float, delta: float) -> voi
 ## Zone voisine dans l'ordre des boutons (−1 ou +1).
 func zone_suivante(sens: int) -> void:
 	var z := zones()
-	if z.size() > 1:
-		aller(z[posmod(maxi(0, z.find(zone)) + sens, z.size())])
+	if not z.is_empty() and z != [zone]:       # la zone affichée peut être finie : elle n'est plus dans la liste
+		aller(z[posmod(z.find(zone) + sens, z.size())] if z.has(zone) else z[0 if sens > 0 else -1])
 		_maj_boutons()
 
 
@@ -526,7 +592,7 @@ func _maj_etiquette() -> void:
 func _draw() -> void:
 	# aide propre à la vue, à la place de celle de la marche à pied
 	draw_rect(Rect2(0, size.y - 38, size.x, 38), Color(0.06, 0.07, 0.09, 0.94))
-	var aide := "A : choisir un geste · stick gauche : curseur · stick droit : tourner · gâchettes : distance · LB / RB : zone · B : retour" if _manette else \
+	var aide := "A : choisir un geste · croix ← → : pièce suivante · stick gauche : curseur · stick droit : tourner · gâchettes : distance · LB / RB : zone · B : retour" if _manette else \
 		"Clic : choisir un geste · clic droit glissé : tourner · molette : distance · %s ou %s : retour" % [Reglages.nom_touche("interagir"), Reglages.nom_touche("menu")]
 	draw_string(get_theme_default_font(), Vector2(16, size.y - 14), aide, HORIZONTAL_ALIGNMENT_LEFT, size.x - 32, 15, Color(0.88, 0.89, 0.91))
 	if _manette and _menu == null:
@@ -565,8 +631,10 @@ func _gui_input(ev: InputEvent) -> void:
 				_valider(mb.pressed, mb.position)
 		accept_event()
 	elif ev is InputEventMouseMotion and not _glisse:
-		if (ev as InputEventMouseMotion).relative.length() > 1.0:
+		if (ev as InputEventMouseMotion).relative.length() > 1.0 and _manette:
 			_manette = false
+			_vers = null
+			_maj_boutons()
 	elif ev is InputEventMouseMotion and _glisse:
 		var mm := ev as InputEventMouseMotion
 		tourner(-mm.relative.x * 0.006, mm.relative.y * 0.005)
@@ -614,13 +682,15 @@ func _bouton_manette(b: InputEventJoypadButton) -> void:
 					_fermer_menu()
 			else:
 				if b.pressed and not _manette:
-					_manette = true
-					_curseur = size * 0.5
+					_prendre_manette()
 					_survol = _sous(_curseur)
 				_valider(b.pressed, _curseur)
 		JOY_BUTTON_B, JOY_BUTTON_START:
 			if b.pressed:
 				_reculer()
+		JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT:
+			if b.pressed:
+				piece_suivante(1 if b.button_index == JOY_BUTTON_DPAD_RIGHT else -1)
 		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
 			if b.pressed and _geste == null:
 				zone_suivante(1 if b.button_index == JOY_BUTTON_RIGHT_SHOULDER else -1)

@@ -12,6 +12,7 @@ func tests() -> Array:
 		["Vue rapprochée : zones, série « tous », outil affiché", _test_vue],
 		["Commande abandonnée ou rechargée en plein travail : rien ne reste", _test_abandon],
 		["Étape entamée puis partie rechargée : elle reprend ; les pièces déposées ont quitté le châssis ; peinture panneau par panneau", _test_reprise],
+		["Sorties d'échappement : aucune ne flotte, d'origine ou embouts, à chaque étape ; remises à la fin", _test_sorties],
 	]
 
 
@@ -347,3 +348,56 @@ func _test_reprise() -> Array:
 	var fini: ShaderMaterial = c.voiture_de(c.commandes[0]).carrosserie.mat_caisse
 	var propre: bool = c.finie(c.commandes[0]) and not fini.get_shader_parameter("par_panneau")
 	return [susp and suite and echap and peint and propre, "suspension : %d gestes repris (%s), châssis %d → %d → %d triangles, suite %s ; silencieux %d → %d (%s) ; panneaux peints %s, à la fin peinture normale %s" % [faits, susp, plein, avec, sans, suite, pot, depose, echap, peint, propre]]
+
+
+## Sorties visibles à l'arrière : « origine », « embouts », les deux séparées par +, ou « rien ».
+func _sorties(c: Carrosserie) -> String:
+	var l: Array[String] = []
+	if c._sans_sortie == null and not (c.modele.S as FormeCaisse).reperes.get("sorties", []).is_empty():
+		l.append("origine")
+	var e := c.suspendu.find_child("Embouts", true, false) as Node3D
+	if e and e.visible:
+		l.append("embouts")
+	return "+".join(l) if not l.is_empty() else "rien"
+
+
+func _test_sorties() -> Array:
+	var c := _preparer()
+	var faux: Array[String] = []
+	var n := 0
+	# embout puis ligne sur la même voiture : à la ligne, les embouts neufs sont déjà posés
+	for mdl: String in ["golfgti", "clio4"]:
+		var o := c.creer({"zone": "tune1", "tpl": "frpn", "model": mdl, "instantane": true})
+		o.items = [{"k": "part", "id": "tp1"}, {"k": "part", "id": "exh2"}]
+		c.accepter(o)
+		for s: Dictionary in o.steps:
+			if s.has("piece"):
+				jeu.atelier.stock.ajouter("tune1", Catalogues.TUNE + str(s.piece))
+		await _pres(c, o)
+		var ca := c.voiture_de(o).carrosserie
+		for etape in 6:
+			var genre: String = o.steps[etape].kind
+			var sorties_la := {"dep": true, "pose": false, "reg": true}[genre] as bool
+			for x in 40:
+				if int(o.step) != etape:
+					break
+				for attente in 60:
+					if not _points().is_empty():
+						break
+					await _images(1)
+				var p := _points()[0]
+				n += 1
+				if (_sorties(ca) != "rien") != sorties_la:
+					faux.append("%s, étape %d (%s), avant « %s » : %s" % [mdl, etape, genre, p.nom, _sorties(ca)])
+				var nom := p.nom
+				await _gestes_un_a_un(1)
+				if nom.ends_with(":ligne"):
+					sorties_la = genre == "pose"
+					if int(o.step) == etape and (_sorties(ca) != "rien") != sorties_la:
+						faux.append("%s, étape %d (%s), après la ligne : %s" % [mdl, etape, genre, _sorties(ca)])
+		await _images(3)
+		if not c.finie(o) or not _sorties(ca).contains("embouts") or ca._sans_sortie != null or ca.caisse.get_surface_override_material(ca.modele.surfaces.chrome) != null:
+			faux.append("%s, à la fin : %s" % [mdl, _sorties(ca)])
+		c._partir(o)
+		await _images(3)
+	return [faux.is_empty() and n > 20, "%d états vus ; écarts : %s" % [n, "aucun" if faux.is_empty() else " | ".join(faux)]]

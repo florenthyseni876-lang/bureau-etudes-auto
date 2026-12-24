@@ -9,7 +9,7 @@ const C := {"chrome": 0xbcc3ca, "acier": 0x8a929a, "sombre": 0x30343a, "noir": 0
 ## Pointe de l'outil dans l'écran (x, y, z) et inclinaison de base.
 const PLACE := {"cliquet": [0.05, -0.1, -0.47, 0, 0], "cle_dyn": [0.04, -0.1, -0.5, 0, 0], "cle_filtre": [0.05, -0.1, -0.5, 0, 0], "tournevis": [-0.01, -0.1, -0.5, 0.12, 0.28], "boulonneuse": [0.0, -0.09, -0.52, 0, 0],
 	"bidon": [0.05, -0.06, -0.44, 0.15, 0], "entonnoir": [0, -0.12, -0.46, 0, 0], "pinces": [0.0, -0.1, -0.5, 0.1, 0.2], "presse": [0, -0.1, -0.5, 0.1, 0.2], "seringue": [0, -0.1, -0.5, 0.1, 0.15],
-	"main": [0, -0.13, -0.4, 0, 0], "pistolet": [0.02, -0.08, -0.5, 0, 0.12], "ponceuse": [0.02, -0.14, -0.5, 0.2, 0], "valise": [0, -0.12, -0.42, 0.5, 0]}
+	"main": [0, -0.13, -0.4, 0, 0], "pistolet": [0.06, -0.075, -0.5, 0.06, 0.62], "ponceuse": [0.02, -0.14, -0.5, 0.2, 0], "valise": [0, -0.12, -0.42, 0.5, 0]}
 const EPAULE := Vector3(0.36, -0.5, 0.42)
 
 static var _modeles := {}          ## outil → {maillage, poignets: [droit, gauche]}
@@ -115,7 +115,7 @@ func _process(dt: float) -> void:
 		# le bidon se couche en restant bas et à droite : le goulot arrive sous le point visé, qui reste visible
 		r.x = -0.2 - 1.0 * _verse
 		r.z = 0.35 * _verse
-		p += Vector3(0.17, -0.2, -0.2) * _verse
+		p += Vector3(0.17, -0.15, -0.2) * _verse
 	p.z -= _coup * 0.055
 	p.y -= _change * 0.22
 	r.x += _change * 0.4
@@ -374,13 +374,21 @@ static func _modele(id: String) -> Dictionary:
 			droit = poing.call(V.call(0, -0.02, 0.17), V.call(0.1, -0.2, 0.95), V.call(0, 0.7, 0.35))
 			gauche = ouverte.call(V.call(-0.1, -0.04, 0.34), V.call(-0.35, -0.25, 0.9))
 		"pistolet":
-			a.cyl(true, 0.006, 0.013, 0.03, "chrome", V.call(0, 0, 0.0), Vector3.FORWARD, 14)
-			a.cyl(true, 0.015, 0.015, 0.13, "acier", V.call(0, 0, 0.08), Vector3.BACK, 16)
-			a.cyl(false, 0.042, 0.02, 0.1, "bleu", V.call(0, 0.085, 0.06), Vector3.UP, 20)
-			a.cyl(false, 0.044, 0.044, 0.012, "noir", V.call(0, 0.14, 0.06), Vector3.UP, 20)
-			a.boite(true, 0.022, 0.12, 0.03, "acier", _mx(0, -0.065, 0.125, 0.2))
-			a.boite(true, 0.01, 0.07, 0.01, "chrome", _mx(0, -0.05, 0.085, 0.15))
-			droit = poing.call(V.call(0, -0.07, 0.125), V.call(0.05, -0.75, 0.65), V.call(0, 0.55, 0.83))
+			# buse et chapeau d'air à cornes, corps long, petit godet penché en arrière, gâchette, crosse et tuyau
+			a.cyl(true, 0.005, 0.01, 0.022, "chrome", V.call(0, 0, -0.004), Vector3.FORWARD, 14)
+			a.cyl(true, 0.021, 0.024, 0.024, "sombre", V.call(0, 0, 0.018), Vector3.FORWARD, 20)
+			for s: float in [-1.0, 1.0]:
+				a.boite(true, 0.009, 0.01, 0.022, "sombre", _mx(s * 0.018, 0, 0.002))
+			a.cyl(true, 0.014, 0.017, 0.15, "chrome", V.call(0, 0, 0.1), Vector3.FORWARD, 18)
+			a.boite(true, 0.024, 0.036, 0.06, "acier", _mx(0, -0.004, 0.14))
+			a.cyl(true, 0.008, 0.008, 0.03, "sombre", V.call(0, 0.004, 0.188), Vector3.BACK, 12)
+			a.cyl(true, 0.007, 0.007, 0.04, "chrome", V.call(0, 0.03, 0.085), V.call(0, 1, 0.25), 12)
+			a.cyl(false, 0.029, 0.013, 0.058, "blanc", V.call(0, 0.073, 0.096), V.call(0, 1, 0.25), 20)
+			a.cyl(false, 0.031, 0.031, 0.008, "noir", V.call(0, 0.105, 0.104), V.call(0, 1, 0.25), 20)
+			a.boite(true, 0.022, 0.15, 0.028, "acier", _mx(0, -0.085, 0.168, -0.22))
+			a.boite(true, 0.009, 0.075, 0.009, "chrome", _mx(0, -0.045, 0.108, -0.12))
+			a.cyl(false, 0.008, 0.008, 0.16, "rouge", V.call(0, -0.235, 0.21), V.call(0, 1, -0.25), 12)
+			droit = poing.call(V.call(0, -0.1, 0.172), V.call(0.05, -0.62, 0.78), V.call(0, 0.62, 0.78))
 			gauche = ouverte.call(V.call(-0.2, -0.16, 0.24), V.call(-0.4, -0.35, 0.85))
 		"ponceuse":
 			a.cyl(false, 0.075, 0.075, 0.018, "orange", V.call(0, 0, 0.0), Vector3.UP, 26)

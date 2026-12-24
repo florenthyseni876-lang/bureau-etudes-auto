@@ -187,6 +187,7 @@ func _fermer(id: String) -> void:
 	voiture.hauteur_imposee = NAN
 	var c := voiture.carrosserie
 	c.reunir_chassis()
+	c.montrer_sortie(true)
 	c.regler_capot(0.0)
 	for i in 4:
 		c.jantes[i].visible = true
@@ -447,7 +448,7 @@ func _corner(w: Dictionary, i: int, etat: String) -> void:
 	if i >= 2 and etat != "vieux" and not w.pieces.has("sans%d" % i):       # à l'arrière, ressort et amortisseur font partie du châssis
 		w.pieces["sans%d" % i] = true
 		var m := _moyeu(w, i, 0.0)
-		c.retirer_du_chassis(RESSORTS + AMORTISSEURS, AABB(Vector3(m.x - _cote(i) * 0.13 - 0.17, m.y - 0.12, m.z - 0.22), Vector3(0.34, 0.6, 0.45)))
+		c.retirer_du_chassis("suspension_ar:%d" % i, RESSORTS + AMORTISSEURS, AABB(Vector3(m.x - _cote(i) * 0.13 - 0.17, m.y - 0.12, m.z - 0.22), Vector3(0.34, 0.6, 0.45)))
 	(w.pieces["neuf%d" % i] as Node3D).visible = etat == "neuf"
 	var d: Dictionary = (w.pieces.chassis as Dictionary).get("amort:%d" % i, {})
 	if not d.is_empty():
@@ -512,7 +513,10 @@ func _etape_echappement(w: Dictionary) -> void:
 		fix = [ex + Vector3(0.05, 0.02, 0.12), ex + Vector3(-0.05, 0.02, 0.12)]
 	else:
 		w.pieces["ligne"] = _ligne(w, ex, fix)
-	var deposer := func() -> void: c.retirer_du_chassis(SORTIE if embouts else SILENCIEUX + SORTIE, PARTOUT)
+	var deposer := func() -> void:       # un embout part seul ; le silencieux emporte son tube et ses sorties
+		if not embouts:
+			c.retirer_du_chassis("silencieux", SILENCIEUX + SORTIE, PARTOUT)
+		c.montrer_sortie(false)
 	if w.s.kind != "dep":
 		deposer.call()
 	match str(w.s.kind):
@@ -525,12 +529,14 @@ func _etape_echappement(w: Dictionary) -> void:
 			w.cible = LEVEE
 			_point(w, 0, "dessous", "ligne", ex + Vector3(0, 0.05, 0.4), "Présenter %s neu%s" % [nom, "f" if embouts else "ve"], 1.3, "vis", "à la main", func() -> void:
 				_apercu(w)
+				c.montrer_sortie(true)
 				if w.pieces.has("ligne"):
 					(w.pieces.ligne as Node3D).visible = true, 0.2)
 			for j in fix.size():
 				_point(w, 1, "dessous", "collier:%d" % j, fix[j], "Serrer le collier d'échappement (%d/%d)" % [j + 1, fix.size()], 0.8, "cliquet", "clé dynamométrique")
 		"reg":
 			w.cible = LEVEE
+			c.montrer_sortie(true)
 			if w.pieces.has("ligne"):
 				(w.pieces.ligne as Node3D).visible = true
 			for j in fix.size():
