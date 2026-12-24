@@ -529,9 +529,9 @@ func meuble(type: String, o: Dictionary, t: int) -> void:
 			for i in nb:
 				var x := -(w - 0.4) / 2 + (i + 0.5) * (w - 0.4) / nb
 				b((w - 0.4) / nb - 0.02, 0.14, 0.62, x, 0.4, 0.1, clair(col), TISSU)
-				b((w - 0.4) / nb - 0.04, 0.36, 0.12, x, 0.54, -0.2, clair(col), TISSU)
-			b(0.36, 0.3, 0.1, -w / 2 + 0.45, 0.54, -0.08, ACCENT[t], TISSU)
-			b(0.36, 0.3, 0.1, w / 2 - 0.45, 0.54, -0.08, ACCENT[(t + 2) % 5], TISSU)
+				b((w - 0.4) / nb - 0.04, 0.4, 0.12, x, 0.545, -0.145, clair(col), TISSU)      # posé devant le dossier, un peu plus haut
+			b(0.36, 0.3, 0.1, -w / 2 + 0.42, 0.545, -0.03, ACCENT[t], TISSU)
+			b(0.36, 0.3, 0.1, w / 2 - 0.42, 0.545, -0.03, ACCENT[(t + 2) % 5], TISSU)
 		"armchair":
 			var col: int = CANAPE[(t + 1) % 5]
 			b(0.8, 0.3, 0.82, 0, 0.08, 0, col, TISSU)

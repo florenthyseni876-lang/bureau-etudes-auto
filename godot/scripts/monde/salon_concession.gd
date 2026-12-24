@@ -220,8 +220,8 @@ static func _canape(n: Node3D, pos: Vector3, lacet: float, l: float, c: Color, c
 	f.position = pos
 	f.rotation.y = lacet
 	n.add_child(f)
-	HallVitre.bloc(f, Vector3(l, 0.24, 0.8), Vector3(0, 0.22, 0), c.darkened(0.15), 0.03, 0.9)
-	HallVitre.bloc(f, Vector3(l, 0.5, 0.2), Vector3(0, 0.58, -0.32), c, 0.03, 0.9)
+	HallVitre.bloc(f, Vector3(l - 0.03, 0.24, 0.79), Vector3(0, 0.22, 0), c.darkened(0.15), 0.03, 0.9)
+	HallVitre.bloc(f, Vector3(l - 0.02, 0.5, 0.2), Vector3(0, 0.58, -0.32), c, 0.03, 0.9)
 	for i in 3:
 		HallVitre.bloc(f, Vector3((l - 0.4) / 3.0 - 0.02, 0.14, 0.62), Vector3((i - 1) * (l - 0.4) / 3.0, 0.4, 0.08), c.lightened(0.08), 0.03, 0.9)
 	for s: float in [-1.0, 1.0]:

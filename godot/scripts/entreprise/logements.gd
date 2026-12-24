@@ -187,9 +187,9 @@ func _sols(l: Dictionary) -> void:
 ## Fenêtres : la rue, les maisons ou la campagne derrière les croisées (vue_fenetre.gdshader), et une lumière du jour qui entre (js/52a : win).
 func _fenetres(m: Meubles, l: Dictionary) -> void:
 	var vue: Shader = load("res://scripts/entreprise/vue_fenetre.gdshader")
-	var region := str(Monde.zone(dedans).get("region", "centre"))
-	var lieu: int = {"centre": 0, "banlieue": 1, "campagne": 2, "port": 3, "montagne": 4, "route": 2}.get(region, 1)
-	if region == "centre" and dedans in ["loge3", "loge4"]:
+	var region := str(Monde.zone(dedans).get("region", ""))
+	var lieu: int = {"": 0, "centre": 0, "banlieue": 1, "campagne": 2, "port": 3, "montagne": 4, "route": 2}.get(region, 1)
+	if dedans in ["loge3", "loge4"]:
 		lieu = 1       # pavillon et villa : un quartier de maisons
 	var k := float(l.iw) * 0.5
 	for w: Array in l.win:

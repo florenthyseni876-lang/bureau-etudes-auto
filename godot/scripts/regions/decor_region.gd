@@ -574,8 +574,16 @@ func facade_lieu(q: Dictionary, o: Dictionary = {}) -> void:
 	batiments.batiment(d)
 	collision(Vector3(q.x, float(d.H) * 0.5, q.z), Vector3(q.w, d.H, q.d))
 	var e := Enseigne.creer(racine, String(q.nom).to_upper(), "", Monde.couleur(q.enseigne), Monde.couleur(q.texte), largeur, largeur / 4.0, true, 200.0)
+	e.name = "Enseigne_" + String(q.id)
 	var en: Vector2 = q.entree
-	e.position = Vector3(en.x - n.x * 0.35, haut_enseigne, en.y - n.y * 0.35)
+	# sous un toit en pente, l'enseigne passe devant le débord des tuiles, portée par deux potences
+	var saillie := 0.35
+	if d.toit == "pans":
+		saillie = Batiments.DEBORD + 0.3
+		var fer := Outils3D.materiau(Color(0.12, 0.13, 0.15), 0.6, 0.3)
+		for s: float in [-1.0, 1.0]:
+			Outils3D.boite(e, Vector3(0.08, 0.08, saillie - 0.1), Vector3(s * largeur * 0.38, -largeur * 0.09, -0.16 - (saillie - 0.1) * 0.5), fer).visibility_range_end = 120.0
+	e.position = Vector3(en.x - n.x * saillie, haut_enseigne, en.y - n.y * saillie)
 	e.rotation.y = atan2(-n.x, -n.y)
 
 

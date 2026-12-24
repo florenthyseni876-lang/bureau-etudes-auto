@@ -16,6 +16,7 @@ func tests() -> Array:
 		["Campagne entre les régions : champs, hameaux, limitations, horizon", _test_campagne],
 		["Commerces, terrasses, bancs et abribus de chaque lieu, occupés à son approche", _test_commerces],
 		["Abords des routes : herbes, talus et panneaux jamais sur une chaussée", _test_abords],
+		["Enseignes des lieux : aucune coupée par le toit ni enfoncée dans le mur", _test_enseignes],
 		["Voies de circulation des régions (police, trafic)", _test_voies_circulation],
 		["Trafic sur l'autoroute et dans les régions : files, distances, accidents", _test_trafic],
 		["Portes de la ville : aucune voiture n'apparaît ni ne disparaît à vue", _test_portes],
@@ -955,3 +956,35 @@ func _test_abords() -> Array:
 		erreurs.append("%d touffes, %.0f m de talus, %.1f m de haut" % [touffes, talus_m, haut])
 	return [erreurs.is_empty(), "%d touffes d'herbe ; %.1f km de talus, %.1f m au plus haut%s" % [touffes, talus_m / 1000.0, haut,
 		"" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs.slice(0, 8))]]
+
+
+## Des rayons balaient le volume de chaque enseigne (faces avant et arrière, montants et diagonales) : aucun toit ne le traverse.
+func _test_enseignes() -> Array:
+	var reg := _regions()
+	var vues: Array[String] = []
+	var erreurs: Array[String] = []
+	for q in Monde.zones():
+		if q.region in ["", "centre"] or q.type in ["garage", "station"] or q.has("concession"):
+			continue
+		await reg.preparer_autour(q.x, q.z, true)
+		await _images(2)
+		var e := reg.find_child("Enseigne_" + String(q.id), true, false) as Node3D
+		if e == null:
+			erreurs.append("%s : pas d'enseigne" % q.id)
+			continue
+		vues.append(q.id)
+		var t: Vector3 = ((e.get_child(0) as MeshInstance3D).mesh as BoxMesh).size * 0.5
+		var toits: Array[TriangleMesh] = []
+		for mi: MeshInstance3D in e.get_parent().find_children("Toits_*", "MeshInstance3D", true, false):
+			toits.append(mi.mesh.generate_triangle_mesh())
+		var segments: Array = []
+		for z: float in [-0.16, 0.04]:
+			for k in 9:
+				var x := t.x * (k / 4.0 - 1.0)
+				segments.append([Vector3(x, -t.y, z), Vector3(x, t.y, z)])
+			segments.append([Vector3(-t.x, t.y, z), Vector3(t.x, t.y, z)])
+		for s: Array in segments:
+			if toits.any(func(m: TriangleMesh) -> bool: return not m.intersect_segment(e.to_global(s[0]), e.to_global(s[1])).is_empty()):
+				erreurs.append("%s : enseigne traversée par le toit" % q.id)
+				break
+	return [erreurs.is_empty() and vues.size() >= 6, "%d enseignes (%s) ; erreurs : %s" % [vues.size(), ", ".join(vues), ", ".join(erreurs) if erreurs else "aucune"]]
