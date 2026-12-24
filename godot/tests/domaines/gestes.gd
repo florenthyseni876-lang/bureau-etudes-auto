@@ -11,20 +11,20 @@ var _refs := {}
 func tests() -> Array:
 	return [
 		["Plaquettes avant aux gestes, du comptoir au paiement (208)", _test_plaquettes],
-		["Freinage avant complet : plaquettes et disques (Golf VII)", _test_freinage_complet],
-		["Freins arrière à tambour : mâchoires (Clio IV)", _test_tambours],
+		["Freinage avant complet : plaquettes et disques (golf7)", _test_freinage_complet],
+		["Freins arrière à tambour : mâchoires (clio4)", _test_tambours],
 		["Écrou oublié dans le bac magnétique : malus et remarque", _test_bac],
 		["Quatre pneus à la machine, du comptoir au paiement (Mégane III)", _test_pneus],
 		["Batterie : cosses, bride, batterie neuve, du comptoir au paiement (C3)", _test_batterie],
 		["Filtres à air et d'habitacle : clips, filtre usé au sol, filtre neuf (208)", _test_filtres],
 		["Bougies d'allumage, étape par étape (208 essence)", _test_bougies.bind("p208")],
-		["Bougies de préchauffage, étape par étape (Clio IV diesel)", _test_bougies.bind("clio4")],
+		["Bougies de préchauffage, étape par étape (clio4 diesel)", _test_bougies.bind("clio4")],
 		["Courroie d'accessoires : schéma, tendeur goupillé, courroie neuve", _test_courroie],
 		["Embrayage : pont levé, boîte de vitesses déposée, embrayage neuf", _test_embrayage],
-		["Liaison au sol : amortisseurs, rotules, roulements, cardans (Golf VII)", _test_liaison],
+		["Liaison au sol : amortisseurs, rotules, roulements, cardans (golf7)", _test_liaison],
 		["Toutes les pièces à la suite : essence en travers (208)", _test_toutes.bind("p208")],
-		["Toutes les pièces à la suite : diesel (Clio IV)", _test_toutes.bind("clio4")],
-		["Toutes les pièces à la suite : moteur en long, propulsion (BMW 320d)", _test_toutes.bind("bmw320d")],
+		["Toutes les pièces à la suite : diesel (clio4)", _test_toutes.bind("clio4")],
+		["Toutes les pièces à la suite : moteur en long, propulsion (bmw320d)", _test_toutes.bind("bmw320d")],
 		["Panne trouvée, réparée aux gestes : plaquettes au métal et disques abîmés, roues déjà déposées pour chercher (208)", _test_panne_freins],
 		["Panne trouvée : vidange de l'huile seule, puis filtre seul abîmé par la panne", _test_panne_huile],
 		["Les 59 pannes : la cause et ses dégâts en chaîne ont tous leurs gestes, rien aux boutons", _test_pannes_toutes],
@@ -246,7 +246,7 @@ func _test_plaquettes() -> Array:
 		return [false, "voiture rendue mais rien dans l'historique"]
 	var h: Dictionary = a.hist[0]
 	var ok: bool = absf(float(h.facture) - float(ref.facture)) < 0.01 and int(h.note) == 5
-	return [ok, "Peugeot 208 : %s écrous desserrés au sol, roues déposées, vis d'étrier, étrier basculé, plaquettes, piston, plaquettes neuves, remontage, serrage en étoile pont baissé, pédale pompée ; facture %s (web %s), %d★, gain %s, horloge +%d min (visée réelle du 1er écrou : %s)" % [
+	return [ok, "p208 : %s écrous desserrés au sol, roues déposées, vis d'étrier, étrier basculé, plaquettes, piston, plaquettes neuves, remontage, serrage en étoile pont baissé, pédale pompée ; facture %s (web %s), %d★, gain %s, horloge +%d min (visée réelle du 1er écrou : %s)" % [
 		nb_ecrous * 2, Partie.euros(float(h.facture)), Partie.euros(float(ref.get("facture", 0.0))), int(h.note),
 		Partie.euros(Partie.argent - argent0), int(Partie.minute - 600.0), "oui" if vise else "non"]]
 
@@ -370,7 +370,7 @@ func _test_batterie() -> Array:
 			ref = r
 	var h: Dictionary = jeu.atelier.hist[0]
 	var ok: bool = absf(float(h.facture) - float(ref.facture)) < 0.01 and int(h.note) == 5 and au_sol
-	return [ok, "Citroën C3 : capot ouvert, 3 cosses et bride dans le bac, batterie usée posée au sol (%s), neuve montée, cosses resserrées ; facture %s (web %s), %d★" % [
+	return [ok, "c3 : capot ouvert, 3 cosses et bride dans le bac, batterie usée posée au sol (%s), neuve montée, cosses resserrées ; facture %s (web %s), %d★" % [
 		"oui" if au_sol else "non", Partie.euros(float(h.facture)), Partie.euros(float(ref.get("facture", 0.0))), int(h.note)]]
 
 
@@ -443,7 +443,7 @@ func _test_courroie() -> Array:
 			return [false, "; ".join(j)]
 	await _capot(o, false)
 	var ok: bool = o.done.has("courroie_acc") and _famille_pieces(o).blocage().is_empty()
-	return [ok, "Golf VII : passage repéré, tendeur détendu et goupillé, courroie usée au sol, galets contrôlés, courroie neuve, tendeur relâché, gorges vérifiées"]
+	return [ok, "golf7 : passage repéré, tendeur détendu et goupillé, courroie usée au sol, galets contrôlés, courroie neuve, tendeur relâché, gorges vérifiées"]
 
 
 ## Compétences au plus haut, outils en main, poste sans limite de niveau.
@@ -510,7 +510,7 @@ func _test_liaison() -> Array:
 			return [false, "%s : pas posé" % id]
 	if not await _reposer_roues(o, [0, 1], j):
 		return [false, "remontage : " + "; ".join(j)]
-	return [g.blocage().is_empty(), "Golf VII : 4 paires déposées (pièces usées au sol) puis remontées, roues serrées ; châssis séparé en %.1f ms" % ms]
+	return [g.blocage().is_empty(), "golf7 : 4 paires déposées (pièces usées au sol) puis remontées, roues serrées ; châssis séparé en %.1f ms" % ms]
 
 
 ## Une voiture et toutes les pièces de GestesPieces qu'elle possède : chaque pièce se dépose et se remonte par ses gestes.
@@ -753,7 +753,7 @@ func _test_embrayage() -> Array:
 		return [false, "embrayage : " + "; ".join(j)]
 	var r := jeu.garage.pont.raison_baisser()
 	await _baisser(o, j)
-	return [o.done.has("embrayage") and r == "" and r0 != "", "Clio IV : pont bas « %s » ; 5 fixations (câbles, support, cardan, vis de cloche), boîte déposée, embrayage neuf, boîte reposée" % r0]
+	return [o.done.has("embrayage") and r == "" and r0 != "", "clio4 : pont bas « %s » ; 5 fixations (câbles, support, cardan, vis de cloche), boîte déposée, embrayage neuf, boîte reposée" % r0]
 
 
 func _test_freinage_complet() -> Array:
@@ -778,7 +778,7 @@ func _test_freinage_complet() -> Array:
 		return [false, "remontage : " + "; ".join(j)]
 	await _faire(o, "pedale", j)
 	var bl := jeu.atelier.blocage(o).filter(func(t: String) -> bool: return not t.contains("pont") and not t.contains("cour"))
-	return [bl.is_empty(), "Golf VII : disques et plaquettes avant changés aux gestes (vis du support, disque déposé puis neuf) ; blocages restants : %s" % (", ".join(bl) if not bl.is_empty() else "aucun")]
+	return [bl.is_empty(), "golf7 : disques et plaquettes avant changés aux gestes (vis du support, disque déposé puis neuf) ; blocages restants : %s" % (", ".join(bl) if not bl.is_empty() else "aucun")]
 
 
 func _test_tambours() -> Array:
@@ -798,7 +798,7 @@ func _test_tambours() -> Array:
 		return [false, "remontage : " + "; ".join(j)]
 	await _faire(o, "pedale", j)
 	var bl := jeu.atelier.blocage(o).filter(func(t: String) -> bool: return not t.contains("pont") and not t.contains("cour"))
-	return [bl.is_empty(), "Clio IV (tambours arrière) : tambours déposés, mâchoires changées (pinces), tambours reposés ; blocages restants : %s" % (", ".join(bl) if not bl.is_empty() else "aucun")]
+	return [bl.is_empty(), "clio4 (tambours arrière) : tambours déposés, mâchoires changées (pinces), tambours reposés ; blocages restants : %s" % (", ".join(bl) if not bl.is_empty() else "aucun")]
 
 
 func _test_bac() -> Array:
