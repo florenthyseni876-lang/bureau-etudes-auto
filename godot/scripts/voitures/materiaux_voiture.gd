@@ -9,11 +9,11 @@ static var _peintures := {}
 
 static var _verrou := Mutex.new()      ## une voiture conçue se bâtit dans un autre fil (Vue3dBE)
 
-static func _mat(cle: String, fabrique: Callable) -> StandardMaterial3D:
+static func _mat(cle: String, fabrique: Callable) -> Material:
 	_verrou.lock()
 	if not _cache.has(cle):
 		_cache[cle] = fabrique.call()
-	var m: StandardMaterial3D = _cache[cle]
+	var m: Material = _cache[cle]
 	_verrou.unlock()
 	return m
 
@@ -224,6 +224,30 @@ static func couleurs_sommets() -> StandardMaterial3D:
 		m.roughness = 0.75
 		m.metallic = 0.1
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
+		return m)
+
+
+## Compartiment moteur : couleur et matière par sommet (alpha : CompartimentMoteur.PLAST, ALU, ACIER, LISSE, CAOUT).
+static func baie() -> ShaderMaterial:
+	return _mat("baie", func() -> ShaderMaterial:
+		var m := ShaderMaterial.new()
+		m.shader = Shader.new()
+		m.shader.code = """
+shader_type spatial;
+render_mode cull_disabled;
+varying flat float matiere;
+void vertex() {
+	matiere = COLOR.a;
+	COLOR.rgb = mix(pow((COLOR.rgb + 0.055) / 1.055, vec3(2.4)), COLOR.rgb / 12.92, lessThan(COLOR.rgb, vec3(0.04045)));
+}
+void fragment() {
+	ALBEDO = COLOR.rgb;
+	int k = int(matiere * 5.0 + 0.5);
+	ROUGHNESS = k == 5 ? 0.78 : (k == 4 ? 0.5 : (k == 3 ? 0.3 : (k == 2 ? 0.34 : 0.95)));
+	METALLIC = k == 4 ? 0.45 : (k == 3 ? 0.75 : 0.0);
+	SPECULAR = k == 1 ? 0.2 : 0.5;
+}
+"""
 		return m)
 
 

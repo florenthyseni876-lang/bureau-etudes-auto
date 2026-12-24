@@ -44,6 +44,7 @@ func tests() -> Array:
 		["Réserve agrandie : rayonnages visibles dans chaque garage", _test_reserve],
 		["Commerces : devantures nommées, variées, sans maillage de plus", _test_commerces],
 		["Arbres : une essence par rue, un maillage léger par essence, feuilles découpées", _test_arbres],
+		["Accueil des garages : poste garni, vue dégagée devant la personne à qui l'on parle", _test_accueil],
 		["Se baisser pour regarder sous la voiture (touche X, bouton X)", _test_se_baisser],
 	]
 
@@ -432,3 +433,39 @@ func _test_arbres() -> Array:
 	if total < 120:
 		erreurs.append("%d arbres" % total)
 	return [erreurs.is_empty(), "%d arbres en ville ; triangles par essence %s%s" % [total, tailles, "" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs)]]
+
+
+## Sur un comptoir : rien de plus de 45 cm, rien de plus de 12 cm devant celui à qui l'on parle, un écran allumé de chaque côté ;
+## le point d'interaction de chaque garage est au-dessus de cette zone dégagée.
+func _test_accueil() -> Array:
+	var erreurs: Array[String] = []
+	var n := Node3D.new()
+	add_child(n)
+	PosteAccueil.comptoir(n, 0.0, Color("e86a1c"))
+	var pieces := 0
+	var lumineux := 0
+	var haut := 0.0
+	for mi: MeshInstance3D in n.find_children("*", "MeshInstance3D", true, false):
+		var b := mi.global_transform * mi.get_aabb()
+		pieces += 1
+		haut = maxf(haut, b.end.y)
+		if b.end.y > 0.12 and b.end.x > 0.0 and b.position.x < 0.55:
+			erreurs.append("objet de %.2f m devant le patron, x = %.2f" % [b.end.y, b.get_center().x])
+		if b.end.x > 1.42 or b.position.x < -1.42 or absf(b.get_center().z) > 0.5:
+			erreurs.append("objet hors du plateau : %s" % b.get_center())
+		var m := mi.material_override as StandardMaterial3D
+		if m and m.emission_enabled and b.size.y > 0.2 and b.size.x > 0.3:
+			lumineux += 1
+	n.free()
+	if haut > 0.45 or lumineux < 2 or pieces < 100:
+		erreurs.append("%.2f m de haut, %d écrans, %d pièces" % [haut, lumineux, pieces])
+	var garages := 0
+	for zid: String in Garage.par_zone:
+		var g: Garage = Garage.par_zone[zid]
+		if g.comptoir == null:
+			continue
+		garages += 1
+		if (g.place_client - g.comptoir.global_position).length() > 1.8:
+			erreurs.append("%s : client trop loin du comptoir" % zid)
+	return [erreurs.is_empty(), "%d pièces, %.2f m de haut, %d écrans allumés ; %d garages%s" % [pieces, haut, lumineux, garages,
+		"" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs.slice(0, 6))]]

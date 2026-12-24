@@ -36,6 +36,8 @@ func tests() -> Array:
 		["Construction des 66 modèles", _test_construction],
 		["Silhouettes de profil toutes différentes", _test_silhouettes],
 		["Lissage et pièces enfoncées dans la tôle", _test_enfoncement],
+		["Compartiment moteur : 66 modèles, tout tient sous le capot, pièces selon le moteur", _test_compartiments],
+		["Compartiment moteur : détail à l'ouverture, pièces déposées, un seul maillage, rien voiture fermée", _test_baie_detaillee],
 		["Cache : construction < 30 ms, ancres", _test_cache],
 		["Voiture d'un modèle : physique du catalogue", _test_voiture_modele],
 		["0-100 km/h et vitesse maxi comparés à la version web", _test_performances],
@@ -499,3 +501,82 @@ func _test_portes() -> Array:
 		if absf(bas.x - av) > 0.05 or absf(bas.y - ar) > 0.05:
 			fautes.append("%s : bas de caisse incomplet" % id)
 	return [fautes.is_empty(), "%d modèles à portes arrière ; %s" % [deux, "aucune faute" if fautes.is_empty() else ", ".join(fautes)]]
+
+
+func _test_compartiments() -> Array:
+	var defauts: Array[String] = []
+	var pire := 0.0
+	var tri := [1 << 30, 0]
+	for id: String in _modeles():
+		var m := FabriqueVoitures.modele(id)
+		var S: FormeCaisse = m.S
+		var e: Dictionary = m.car.eng
+		var t0 := Time.get_ticks_usec()
+		var d := CompartimentMoteur.construire(m.baie_params)
+		pire = maxf(pire, (Time.get_ticks_usec() - t0) / 1000.0)
+		var g := CompartimentMoteur.assembler(d, {})
+		tri = [mini(tri[0], g.nb_triangles()), maxi(tri[1], g.nb_triangles())]
+		if g.c.size() != g.p.size() or g.n.size() != g.p.size():
+			defauts.append("%s : sommets sans couleur ou sans normale" % id)
+		for p in g.p:
+			if not p.is_finite() or p.y > S.top(p.z) - 0.005 or p.z < S.lid_lo or p.z > S.lid_hi or absf(p.x) > S.hw * S.end_f(p.z).x:
+				defauts.append("%s : %s hors de la baie" % [id, p])
+				break
+		var pieces: Dictionary = d.pieces
+		var ev := bool(m.car.get("ev", false))
+		var voulues := {"batterie": true, "turbo": str(e.asp).contains("turbo"), "filtre_gazole": e.fuel == "diesel", "boite": not ev, "alternateur": not ev, "bougies": not ev, "courroie_dist": not ev, "radiateur": not S.rear_lid}
+		for k: String in voulues:
+			if pieces.has(k) != voulues[k]:
+				defauts.append("%s : %s %s" % [id, k, "en trop" if pieces.has(k) else "absent"])
+		# chaque pièce est dessinée là où le geste la prend
+		for x: Array in [["batterie", "battery"], ["alternateur", "alternator"], ["demarreur", "starter"], ["turbo", "turbo"], ["vanne_egr", "egr"], ["thermostat", "thermo"], ["pompe_eau", "wpump"], ["filtre_gazole", "fuelFilter"], ["debitmetre", "maf"]]:
+			if pieces.has(x[0]) and not (pieces[x[0]] as GeoVoiture).boite_englobante().grow(0.05).has_point(m.ancres[x[1]]):
+				defauts.append("%s : %s loin de son repère" % [id, x[0]])
+	return [defauts.is_empty(), "%d modèles, %d à %d triangles, %.0f ms au plus (fil de travail) ; défauts : %s" % [_modeles().size(), tri[0], tri[1], pire, "aucun" if defauts.is_empty() else " | ".join(defauts.slice(0, 20))]]
+
+
+func _test_baie_detaillee() -> Array:
+	var err: Array[String] = []
+	for id: String in ["golf7", "p911"]:
+		var c := Carrosserie.new()
+		add_child(c)
+		c.construire_modele(id, Color.RED)
+		await _images(2)
+		var appels := func() -> int: return c.find_children("*", "MeshInstance3D", true, false).filter(func(n: MeshInstance3D) -> bool: return n.is_visible_in_tree()).size()
+		var simple: Mesh = c._baie.mesh
+		var avant: int = appels.call()
+		if c._baie_detaillee:
+			err.append("%s : détail construit voiture fermée" % id)
+		var attendre := func() -> bool:
+			for i in 600:
+				await get_tree().process_frame
+				if c._baie_detaillee and c._baie_detaillee.prete() and c._baie.mesh == c._baie_detaillee._mesh:
+					return true
+			return false
+		c.regler_capot(1.0)
+		if not await attendre.call() or c._baie.mesh == simple or c._baie.mesh.get_surface_count() != 1 or appels.call() != avant:
+			err.append("%s : capot ouvert, détail absent ou %d appels au lieu de %d" % [id, appels.call(), avant])
+		var tout: int = c._baie.mesh.surface_get_array_len(0)
+		c.montrer_piece_baie("batterie", false)
+		await attendre.call()
+		var sans: int = c._baie.mesh.surface_get_array_len(0)
+		c.reunir_baie()
+		await attendre.call()
+		if sans >= tout or c._baie.mesh.surface_get_array_len(0) != tout:
+			err.append("%s : batterie déposée %d sommets, %d avec" % [id, sans, tout])
+		# le bord du capot s'écarte du moteur : à l'avant vers le pare-brise, à l'arrière vers la lunette
+		var S: FormeCaisse = c.modele.S
+		var boite := c.capot.global_transform * (c.capot.get_child(0) as MeshInstance3D).transform * (c.modele.capot as Mesh).get_aabb()
+		var z := boite.get_center().z - (c.suspendu.get_node("Modele") as Node3D).position.z
+		if (z > S.lid_lo + 0.45) if not S.rear_lid else (z < S.lid_hi - 0.45):
+			err.append("%s : capot ouvert au-dessus du moteur (z %.2f, baie %.2f à %.2f)" % [id, z, S.lid_lo, S.lid_hi])
+		c.regler_capot(0.0)
+		await _images(3)
+		if c._baie.mesh != simple:
+			err.append("%s : détail gardé capot fermé" % id)
+		c.montrer_piece_baie("batterie", false)
+		c.regler_levee(true)
+		await get_tree().process_frame
+		c.queue_free()          # voiture retirée pendant un calcul
+		await _images(2)
+	return [err.is_empty(), "un maillage, un matériau ; erreurs : %s" % ("aucune" if err.is_empty() else " | ".join(err))]

@@ -82,6 +82,9 @@ const SPECS := {
 	"volant_bimasse": {"kind": "clutch", "ancre": "bellhousing", "fix": [Vector3(0.0, -0.1, 0.12), Vector3(0.0, -0.1, -0.12), Vector3(0.05, -0.13, 0.05), Vector3(0.05, -0.13, -0.05)], "fix_nom": "Vis du volant moteur", "dep_lab": "Déposer le volant moteur bimasse", "pose_lab": "Monter le volant neuf", "dep_hold": 1.5, "pose_hold": 1.5, "rayon": 0.14},
 }
 
+## Pièces du compartiment moteur (CompartimentMoteur) que celles des gestes remplacent, quand elles n'ont pas le même nom.
+const ORIGINE := {"joint_culasse": ["joint_cc", "bougies", "injecteurs"], "joint_spi": [], "volant_bimasse": [], "liquide_frein": []}
+
 ## Bougies d'allumage (js/46 PLUG_E) et de préchauffage (PLUG_D) : étapes par cylindre.
 const BOUGIES_E := [
 	{"lab": "Débrancher le connecteur de la bobine", "hold": 0.5, "ph": "dep"},
@@ -136,14 +139,11 @@ func completer() -> void:
 	if _baladeuse == null and _v.keys().any(func(id: String) -> bool: return str(Catalogues.piece(id).zone) == "dessous"):
 		_construire_baladeuse()
 		_construire_protection()
-	# la batterie et la boîte d'origine sont dans la baie : on les sépare, la pièce des gestes les remplace
-	var origine := {"batterie": "batterie", "embrayage": "boite"}
-	for id: String in origine:
-		if _v.has(id) and not _v[id].has("origine"):
-			var p: Dictionary = voiture.carrosserie.separer_baie()
-			if p.has(origine[id]):
-				_v[id].origine = p[origine[id]]
-				(p[origine[id]] as Node3D).visible = id != "batterie"   # la boîte reste jusqu'à sa dépose
+	# les pièces d'origine du compartiment moteur s'effacent : celles des gestes les remplacent (la boîte reste jusqu'à sa dépose)
+	for id: String in _v.keys() + (["bougies"] if not _bougies.is_empty() else []) + (["courroie_acc"] if not _courroie.is_empty() else []):
+		if id != "embrayage":
+			for q: String in ORIGINE.get(id, [id]):
+				voiture.carrosserie.montrer_piece_baie(q, false)
 	_visuels()
 
 
@@ -720,8 +720,8 @@ func _visuels() -> void:
 			(v.fix[i] as Node3D).visible = int(s.f[i]) == 1
 		if v.cover != null:
 			(v.cover as Node3D).visible = cv
-		if v.get("origine") != null and id == "embrayage" and is_instance_valid(v.origine):
-			(v.origine as Node3D).visible = cv
+		if id == "embrayage":
+			voiture.carrosserie.montrer_piece_baie("boite", cv)
 		if x >= 1 and not v.sol:
 			v.sol = true
 			_poser_au_sol(v.usee)

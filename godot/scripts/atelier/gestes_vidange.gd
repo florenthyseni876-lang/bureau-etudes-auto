@@ -234,8 +234,8 @@ func etapes() -> Array:
 		return l
 	return l + [
 		["Baisser le pont, ouvrir le capot", int(ordre.st.capot) == 1 or e.rempli],
-		["Verser l'huile (%s / %s l)" % [_l(e.verse), _l(capacite)], e.rempli and not e.trop],
-		["Contrôler à la jauge", e.jauge],
+		["Verser l'huile (%s / %s l)" % [_l(e.verse), _l(capacite)], e.rempli],
+		["Trop d'huile (%s / %s l) : aspirer l'excédent à la jauge" % [_l(e.verse), _l(capacite)] if e.trop else "Contrôler à la jauge", e.jauge and not e.trop],
 		["Refermer le bouchon et le capot", e.rempli and not e.remplissage_ouvert and int(ordre.st.capot) == 0],
 	]
 

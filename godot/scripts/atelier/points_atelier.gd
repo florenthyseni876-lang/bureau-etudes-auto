@@ -63,7 +63,11 @@ static func points_du_garage(a: Atelier, g: GarageAtelier, avec_comptoir: bool =
 	if g.ordinateur:
 		var i_pc := Interactif.creer("atelier:%s:ordinateur" % z, g.ordinateur, "Ordinateur du bureau", func() -> void:
 			if not (a.bureau.is_valid() and bool(a.bureau.call(z))):   # garage à soi : menu du patron (lot carrière)
-				PanneauxAtelier.ordinateur(a, z))
+				var panier := {}                       # ce qui manque aux ordres en cours est déjà dans le panier
+				for id: String in a.besoins(z)[1]:
+					if a.stock.en_commande(z, id) <= 0:
+						panier[id] = 1
+				PanneauxAtelier.ordinateur(a, z, panier))
 		i_pc.raison = func() -> String: return "" if a.payeur(z) != "" or (a.garage_a_soi.is_valid() and bool(a.garage_a_soi.call(z))) else "Cet ordinateur est réservé au personnel du garage."
 		i_pc.rayon = 0.3
 		inter.ajouter(i_pc)
@@ -81,11 +85,14 @@ static func points_de_voiture(a: Atelier, o: Dictionary, v: Voiture) -> void:
 		parent.add_child(n)
 		return n
 	var nom := func(k: String) -> String: return "atelier:%s:%s" % [o.id, k]
-	# capot : E l'ouvre ; ouvert, E montre les pièces sous le capot
+	# capot : E l'ouvre ; ouvert, E montre les pièces sous le capot ; travail fini, E le referme
+	var fini := func() -> bool: return PremierClient.travail_fait(a, o)
 	var p_capot: Node3D = mk.call("capot", c.suspendu, c.points.capot + Vector3(0, 0.05, 0.05))
 	var i_capot := Interactif.creer(nom.call("capot"), p_capot, func() -> String:
-		return "Capot · %s : pièces sous le capot" % a.nom_voiture(o) if int(o.st.capot) == 1 else "Ouvrir le capot", func() -> void:
-		if int(o.st.capot) == 1:
+		if int(o.st.capot) != 1:
+			return "Ouvrir le capot"
+		return "Fermer le capot" if fini.call() else "Capot · %s : pièces sous le capot" % a.nom_voiture(o), func() -> void:
+		if int(o.st.capot) == 1 and not fini.call():
 			PanneauxAtelier.point(a, o, "capot")
 		else:
 			a.basculer_capot(o))

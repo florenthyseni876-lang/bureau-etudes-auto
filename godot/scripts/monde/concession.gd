@@ -167,6 +167,13 @@ func _hall(murs: Node3D) -> void:
 		var px := x0 + (x1 - x0) * (i + 0.5) / couleurs.size()
 		Outils3D.cylindre(self, 2.3, 0.1, _l(px, cz + 0.6, 0.11), M(Color(0.82, 0.82, 0.86), 0.25, 0.3), 28)
 		_place_neuve("hall", px, cz + 0.6, 0.16, PI + 0.6 - 0.6 * i, murs)
+	# bureau de vente à droite de l'entrée, tourné vers la porte
+	var bv := Node3D.new()
+	bv.position = _l(porte.x + 4.3, z0 + 1.5, 0.06)
+	bv.rotation.y = -PI * 0.5
+	add_child(bv)
+	PosteAccueil.bureau_de_vente(bv, Monde.couleur(c.fond))
+	Outils3D.mur(murs, Vector3(0.9, 1.1, 1.7), _l(porte.x + 4.3, z0 + 1.5, 0.6))
 	var l := OmniLight3D.new()
 	l.position = _l(cx, cz, hh - 0.8)
 	l.omni_range = 19.0
