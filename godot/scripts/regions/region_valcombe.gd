@@ -122,6 +122,14 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 		if i < 3:
 			dec.uni(p + Vector3(0.1, 1.85, 0.1), Vector3(1.7, 0.7, 3.8), Monde.couleur([0x3a5a7a, 0x8a8a84, 0x5a6a3a][i]))
 		dec.collision(p + Vector3(0, 1, 0), Vector3(1.9, 2, 4.2))
+	for e in _routes:
+		if e.classe == "dep":
+			var s := 0.0
+			while s < float(e.longueur):
+				await AbordsRoute.border(e, s, minf(s + 260.0, e.longueur), m, dec, racine, regions)
+				if Regions.ferme():
+					return
+				s += 260.0
 	m.terminer(racine, Regions.VUE)
 	if not await regions.tranche():
 		return

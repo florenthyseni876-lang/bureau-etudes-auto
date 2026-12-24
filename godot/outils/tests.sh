@@ -57,6 +57,13 @@ tester_domaine() {
 export -f lancer_domaine tester_domaine
 
 timeout 180 outils/godot.sh --headless --path . --import >/dev/null 2>&1 || true
+# un fichier de tests illisible ferait échouer tous les domaines, un quart d'heure plus tard : on le dit tout de suite
+LECTURE="$(XDG_DATA_HOME="$DOSSIER/donnees_lecture" timeout 120 outils/godot.sh --headless --path . --audio-driver Dummy res://tests/lancer.tscn -- aucun_domaine 2>&1)"
+if grep -qa "Parse Error\|Compile Error" <<< "$LECTURE"; then
+	echo "ÉCHEC : script illisible"
+	grep -aA1 "Parse Error\|Compile Error" <<< "$LECTURE" | sort -u
+	exit 1
+fi
 echo "── Physique seule (fiche technique) ──"
 timeout 120 outils/godot.sh --headless --path . --script res://tests/test_physique.gd 2>&1 | grep -v "^Godot Engine\|^$"
 echo "── Tests dans la scène du jeu ──"

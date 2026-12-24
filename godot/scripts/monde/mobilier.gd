@@ -23,6 +23,7 @@ var _nuit := 0.0
 var _minuterie := 0.0
 var places: Array[Dictionary] = []         ## où s'asseoir ou attendre : {pos (sol), ry, genre (Habitues.HEURES), assise (hauteur ; 0 : debout)}
 var terrasses := Terrasses.new()
+var arbres: Array = []                     ## arbres de la ville : [essence, pied]
 var trottoir: Trottoir
 var _rng := RandomNumberGenerator.new()
 var _murs: Node3D
@@ -296,10 +297,6 @@ func regler_feux(etats: Array[int]) -> void:
 # ═══════════ Arbres (js/45b : tree) : feuillus en trois masses, conifères ═══════════
 
 func _arbres() -> void:
-	var troncs: Array = []
-	var masses: Array = [[], [], []]   ## trois formes de feuillage : [transformation, couleur]
-	var cones: Array = []
-	var verts: Array[Color] = [Color("3f7a2a"), Color("4a8a30"), Color("58963a"), Color("2f6a2c"), Color("68a040"), Color("7a9a32"), Color("3a7a40")]
 	var places: Array[Vector3] = []
 	# arbres d'alignement au bord des trottoirs (à 7,7 m de l'axe)
 	for horizontal: bool in [true, false]:
@@ -332,53 +329,22 @@ func _arbres() -> void:
 			continue
 		places.append(Vector3(x, 0.0, z))
 		n += 1
+	# rues plantées d'une même essence, îlots mêlés
+	var par_essence := {}
 	for p in places:
-		var s := _rng.randf_range(0.8, 1.2)
-		var conifere := _rng.randf() < 0.18 and p.y < 0.01
-		troncs.append(Transform3D(Basis().scaled(Vector3(s, s, s)), p + Vector3(0, 1.3 * s, 0)))
+		var essence: int = [Arbres.Essence.CHENE, Arbres.Essence.BOULEAU, Arbres.Essence.TILLEUL, Arbres.Essence.SAPIN][_rng.randi() % 4]
+		if p.y > 0.01:
+			var rue := roundi(p.x / 141.0) * 3 + roundi(p.z / 150.0) * 5 + (1 if _pres(p.z, Monde.RZ, 9.0) else 0)
+			essence = [Arbres.Essence.PLATANE, Arbres.Essence.TILLEUL, Arbres.Essence.BOULEAU][posmod(rue, 3)]
+		arbres.append([essence, p])
+		var e := _rng.randf_range(0.85, 1.15)
+		if not par_essence.has(essence):
+			par_essence[essence] = [[], []]
+		par_essence[essence][0].append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3(e, e * _rng.randf_range(0.92, 1.1), e)), p))
+		par_essence[essence][1].append(Arbres.teinte(essence, _rng))
 		Outils3D.poteau(_murs, 0.25, 2.6, p + Vector3(0, 1.3, 0))
-		if conifere:
-			for i in 3:
-				var r := (2.0 - i * 0.55) * s
-				cones.append(Transform3D(Basis().scaled(Vector3(r, s, r)), p + Vector3(0, (2.6 + i * 1.45) * s, 0)))
-			continue
-		var vert := verts[_rng.randi() % verts.size()]
-		# silhouettes : large (masses étalées), haute et étroite (peuplier), ronde ; 5 à 7 masses de tailles variées
-		var genre := _rng.randi() % 3
-		var nb := _rng.randi_range(5, 7)
-		var etire := 1.0 if genre != 1 else 1.9
-		var etale := 1.25 if genre == 0 else (0.6 if genre == 1 else 1.0)
-		for i in nb:
-			var a := TAU * i / nb + _rng.randf() * 0.8
-			var rd := (0.0 if i == 0 else _rng.randf_range(0.6, 1.3)) * s * etale
-			var r := (_rng.randf_range(1.2, 1.6) if i == 0 else _rng.randf_range(0.75, 1.2)) * s * (0.75 if genre == 1 else 1.0)
-			var h := (3.5 + (0.0 if i == 0 else _rng.randf_range(-0.6, 1.0)) * etire) * s + (0.8 * s if genre == 1 else 0.0)
-			var b := Basis().rotated(Vector3.UP, _rng.randf() * TAU).rotated(Vector3.RIGHT, _rng.randf() * 0.5).scaled(Vector3(r, r * 0.85 * etire, r))
-			masses[_rng.randi() % masses.size()].append([Transform3D(b, p + Vector3(cos(a) * rd, h, sin(a) * rd)), vert.lerp(verts[_rng.randi() % verts.size()], 0.35) * _rng.randf_range(0.82, 1.08)])
-	var tronc := CylinderMesh.new()
-	tronc.top_radius = 0.15
-	tronc.bottom_radius = 0.24
-	tronc.height = 2.6
-	tronc.radial_segments = 7
-	tronc.rings = 1
-	Outils3D.multimesh(self, tronc, troncs, Outils3D.materiau(Color(0.33, 0.24, 0.16), 0.95), [], 180.0).name = "Troncs"
-	var mf := StandardMaterial3D.new()
-	mf.vertex_color_use_as_albedo = true
-	mf.vertex_color_is_srgb = true
-	mf.roughness = 0.95
-	for k in masses.size():
-		var t: Array = []
-		var c: Array = []
-		for m: Array in masses[k]:
-			t.append(m[0])
-			c.append(m[1])
-		Outils3D.multimesh(self, maillage_feuillage(31 + k * 17), t, mf, c, 240.0).name = "Feuillages%d" % k
-	var cone := CylinderMesh.new()
-	cone.top_radius = 0.05
-	cone.bottom_radius = 1.0
-	cone.height = 2.3
-	cone.radial_segments = 8
-	Outils3D.multimesh(self, cone, cones, Outils3D.materiau(Color(0.17, 0.4, 0.2), 0.95), [], 240.0).name = "Coniferes"
+	for essence: int in par_essence:
+		Outils3D.multimesh(self, Arbres.maillage(essence), par_essence[essence][0], Arbres.materiau(), par_essence[essence][1], 260.0).name = "Arbres%d" % essence
 
 
 ## Masse de feuillage découpée : icosphère subdivisée, sommets déplacés au hasard, facettes à plat, plus sombre dessous
