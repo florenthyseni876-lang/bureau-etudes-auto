@@ -55,6 +55,7 @@ var reglages_patron: Callable
 ## vrai (sinon : commandes de pièces) ; `garage_a_soi.call(zone)` → bool.
 var bureau: Callable
 var garage_a_soi: Callable
+var express_auto: Callable     ## Callable(zone) → le travail automatique commande-t-il en express pour ce garage à soi ? (réglage du bureau)
 var patron_de: Callable        ## Callable(zone) → l'employeur « patron de ce garage », pour les voitures qu'on y dépose (Depots)
 var payeur_ici: Callable      ## Callable(zone) → "emp" pour un lieu de travail sans clients d'atelier (préparateur, js/58), ou ""
 var tuning_ici: Callable      ## Callable(zone) → bool : ce lieu travaille avec des pièces de personnalisation
@@ -1913,7 +1914,10 @@ func auto_preparer(o: Dictionary) -> String:
 				besoin[id] = 1
 		if not besoin.is_empty():
 			var a_mes_frais := payeur(zone) in ["biz", "perso"]      # garage à soi : le compte paie, comme à l'ordinateur
-			var r := commander(zone, besoin, "next") if a_mes_frais else stock.commander_manquantes(zone, besoin.keys(), "emp", t_abs())
+			var express: bool = payeur(zone) == "biz" and express_auto.is_valid() and bool(express_auto.call(zone)) and StockAtelier.express_possible(t_abs(), "biz")
+			var r := commander(zone, besoin, "express") if express else {"ok": false}      # comme les salariés (js/60) : la pièce arrive dans l'heure et demie
+			if not r.ok:                                      # trop tard, ou pas de quoi payer l'express
+				r = commander(zone, besoin, "next") if a_mes_frais else stock.commander_manquantes(zone, besoin.keys(), "emp", t_abs())
 			if not r.ok:
 				return "%s : %s. Commande impossible : %s" % [titre, noms, r.why]
 		var due := 0

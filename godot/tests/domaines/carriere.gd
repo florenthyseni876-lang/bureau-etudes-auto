@@ -26,6 +26,7 @@ func tests() -> Array:
 		["Reprise du Garage du Coin, compte du garage, cumul avec un emploi ailleurs", _test_patron],
 		["Premiers pas du patron : annonce, CV, entretien, pièces de l'équipe, compte à découvert ; revente confirmée", _test_premiers_pas_patron],
 		["Patron, travail automatique : la pièce manquante est vraiment commandée et payée par le compte ; sans argent, le refus le dit", _test_auto_patron],
+		["Patron, commande express du travail automatique : avant 17 h, coupée au bureau, trop tard ou trop chère", _test_express],
 		["Essai et achat : la voiture à rejoindre est au repère, le temps restant et le crédit sont dits", _test_voiture_a_rejoindre],
 		["Buts : celui qui est prêt passe devant et dit quoi faire ; démission et revente confirmées ; message devant la fenêtre", _test_buts],
 		["Centre de formation : CAP par examen, stage ; sauvegarde de la carrière", _test_ecole],
@@ -440,6 +441,34 @@ func _test_auto_patron() -> Array:
 	var soir: bool = avant == 0 and a.stock.en_commande(z, "huile") == 3 and int(a.stock.commandes(z)[0].due) == Partie.jour * 1440 + 540
 	ok = ok and soir
 	return [ok, "commande du soir gardée malgré le saut d'horloge : " + str(soir) + " ; 5 € au compte : « %s » ; 2 000 € : « %s », compte %s ; après la livraison : %s" % [pauvre[0], riche[0], Partie.euros(float(riche[2])), "réparée" if fini == "" else fini]]
+
+
+func _test_express() -> Array:
+	var car := _devenir_patron()
+	var a := jeu.atelier
+	var z := "garage1"
+	var s := car.societe(z)
+	for k: String in ReglesAtelier.competences():
+		a.xp[k] = 900.0
+	var r := {}
+	var prix := StockAtelier.prix_web("alternateur")
+	# [cas, heure, compte, réglage] → [mode, payé] attendus
+	for x: Array in [["express", 600.0, 1000.0, true, "express"], ["coupee", 600.0, 1000.0, false, "next"], ["trop_tard", 1080.0, 1000.0, true, "next"], ["trop_chere", 600.0, prix + 10.0, true, "next"]]:
+		a.stock.cmd.clear()
+		while a.stock.qte(z, "alternateur") > 0:
+			a.stock.prendre(z, "alternateur")
+		Partie.minute = x[1]
+		s.compte = x[2]
+		if car.patron.express(z) != x[3]:
+			PanneauxEmployes.bureau(car, z)
+			_panneau().appuyer("Commande express en travail automatique : %s" % ("oui" if car.patron.express(z) else "non"))
+			Interface.fermer_tout()
+		var o := a.faire_venir_client(true, {"travaux": ["alternateur"], "mdl": "clio4", "rend": false})
+		a.travail_auto(o, false)
+		var c: Dictionary = a.stock.commandes(z)[0] if not a.stock.commandes(z).is_empty() else {}
+		r[x[0]] = c.get("mode") == x[4] and _egal(float(x[2]) - float(s.compte), prix + StockAtelier.frais(x[4])) and (x[4] != "express" or int(o.attendLivraison) == int(Partie.jour * 1440 + x[1]) + StockAtelier.EXPRESS_DELAI)
+		a._fin_client(o)
+	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
 
 
 func _test_voiture_a_rejoindre() -> Array:
