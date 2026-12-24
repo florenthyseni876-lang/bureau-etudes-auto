@@ -363,7 +363,16 @@ static func construire(car: Dictionary, X: Dictionary, fin := false) -> Dictiona
 		base.box(0x2b2f35, W * 0.7, 0.11, absf(afz - arz) * 0.6, 0, gc + 0.06, (afz + arz) / 2.0)
 	else:
 		for sg: float in [-1.0, 1.0]:
-			base.box(0x34373b, tkw, tkt - tkb, 0.78, sg * (tkw / 2.0 + 0.07), (tkb + tkt) / 2.0, ztk)
+			var de := 0.07
+			var a := tkw + 0.07
+			var ex: float = absf(X.exX)
+			if sg == signf(X.exX) and ex - 0.05 < a:       # une gorge laisse passer la ligne d'échappement
+				base.box(0x34373b, ex - 0.06 - de, tkt - tkb, 0.78, sg * (de + ex - 0.06) / 2.0, (tkb + tkt) / 2.0, ztk)
+				base.box(0x34373b, a - de, 0.03, 0.78, sg * (de + a) / 2.0, tkt - 0.015, ztk)
+				if a - ex - 0.06 > 0.02:
+					base.box(0x34373b, a - ex - 0.06, tkt - tkb, 0.78, sg * (a + ex + 0.06) / 2.0, (tkb + tkt) / 2.0, ztk)
+			else:
+				base.box(0x34373b, tkw, tkt - tkb, 0.78, sg * (tkw / 2.0 + 0.07), (tkb + tkt) / 2.0, ztk)
 		base.box(0x34373b, 0.2, 0.06, 0.5, 0, tkb + 0.045, ztk)
 		for dz: float in [-0.26, 0.26]:
 			base.box(K.steel, W * 0.5 + 0.04, 0.016, 0.04, 0, tkb - 0.004, ztk + dz)
@@ -513,7 +522,7 @@ static func _details(b: Bloc, car: Dictionary, X: Dictionary, A: Dictionary) -> 
 		var ztk := arz + 0.6 if front else (zm - 0.1 if str(car.get("loc", "")) == "mid" else afz - 0.55)
 		var tkw: float = float(X.W) * 0.22
 		for sg: float in [-1.0, 1.0]:
-			for k in 4:
+			for k in (4 if sg != signf(xs) else 0):
 				b.box(0x3d4045, tkw * 0.8, 0.012, 0.03, sg * (tkw / 2.0 + 0.07), gc + 0.022, ztk + (k - 1.5) * 0.17 + 0.03)
 			for dz: float in [-0.26, 0.26]:
 				b.boulon(sg * (float(X.W) * 0.25 + 0.005), gc + 0.012, ztk + dz, "y", 0.009)

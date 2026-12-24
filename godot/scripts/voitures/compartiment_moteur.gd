@@ -66,6 +66,16 @@ static func assembler(d: Dictionary, absentes: Dictionary) -> GeoVoiture:
 	return g
 
 
+## Une pièce seule, centrée sur `o` (repère du modèle) : celle que les gestes déposent et posent. Usée : ternie et salie.
+static func piece(d: Dictionary, id: String, o: Vector3, usee: bool) -> GeoVoiture:
+	var g: GeoVoiture = (d.pieces[id] as GeoVoiture).copie().tf(-o)
+	if usee:
+		for j in g.c.size():
+			var c := g.c[j]
+			g.c[j] = Color(c.lerp(Color(0.3, 0.25, 0.19), 0.42 + 0.14 * sin(g.p[j].x * 90.0) * sin(g.p[j].z * 70.0)), PLAST if is_equal_approx(c.a, LISSE) else c.a)
+	return g
+
+
 # ═══════════ Outils de dessin ═══════════
 
 func _g(id: String) -> GeoVoiture:
@@ -785,10 +795,10 @@ func _batterie() -> void:
 	for s: float in [-1.0, 1.0]:
 		var b := p + Vector3(s * 0.085, 0.104, -0.05)
 		_cy("batterie", Color(0.6, 0.61, 0.62, ACIER), 0.0095, 0.02, b, Vector3.UP, 12)
-		_b("batterie", ROUGE if s > 0.0 else NOIR, 0.036, 0.016, 0.042, b + Vector3(0, 0.004, 0), 0.005)
+		_b("batterie_cables", ROUGE if s > 0.0 else NOIR, 0.036, 0.016, 0.042, b + Vector3(0, 0.004, 0), 0.005)
 		var c := b + Vector3(s * 0.01, 0.006, -0.02)
-		_tuyau("batterie", ROUGE.darkened(0.15) if s > 0.0 else GOMME, 0.0075, [c, c + Vector3(s * 0.03, 0.012, -0.05), c + Vector3(s * 0.05, -0.07, -0.08)], 7, 5)
-	_b("batterie", ACIER_NOIR, 0.018, 0.01, 0.19, p + Vector3(0, 0.1, 0.0), 0.003)
+		_tuyau("batterie_cables", ROUGE.darkened(0.15) if s > 0.0 else GOMME, 0.0075, [c, c + Vector3(s * 0.03, 0.012, -0.05), c + Vector3(s * 0.05, -0.07, -0.08)], 7, 5)
+	_b("batterie_cables", ACIER_NOIR, 0.018, 0.01, 0.19, p + Vector3(0, 0.1, 0.0), 0.003)
 	# boîte à fusibles, contre la batterie, vers le tablier
 	var f := Vector3(p.x - 0.01, minf(p.y + 0.02, m.plafond - 0.08), p.z - 0.19 * sz)
 	if absf(f.z - (m.lo if m.front else m.hi)) > 0.13:

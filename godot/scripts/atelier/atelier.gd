@@ -1224,6 +1224,8 @@ func _visuels(o: Dictionary, delta: float) -> void:
 	var ouverture := move_toward(c.capot.rotation.x / -deg_to_rad(Carrosserie.OUVERTURE_CAPOT), float(o.st.capot), delta * 1.8)
 	c.regler_capot(ouverture)
 	c.regler_levee(int(o.st.lifted) == 1)
+	if (c._baie_detaillee == null or not c._baie_detaillee.attendue) and pont_de(v) != null:
+		c.preparer_mecanique()
 	for i in 4:
 		c.roues[i].visible = int(o.st.av if i < 2 else o.st.ar) == 0
 

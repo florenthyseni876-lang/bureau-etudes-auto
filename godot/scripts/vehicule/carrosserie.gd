@@ -274,6 +274,18 @@ func regler_levee(oui: bool) -> void:
 		_detail_baie().levee = oui
 
 
+## Maillage de la pièce `id` du compartiment détaillé, centré sur `o` (repère de la carrosserie) ; null tant qu'il n'est pas calculé.
+func piece_baie(id: String, o: Vector3, usee: bool) -> ArrayMesh:
+	if _baie_detaillee == null or not (_baie_detaillee.moteur.get("pieces", {}) as Dictionary).has(id):
+		return null
+	return _maillage_chassis(CompartimentMoteur.piece(_baie_detaillee.moteur, id, o - (suspendu.get_node("Modele") as Node3D).position, usee))
+
+
+## La voiture arrive sur un pont : son moteur et son dessous détaillés se calculent sans attendre qu'on l'ouvre ou qu'on la lève.
+func preparer_mecanique() -> void:
+	_detail_baie().attendue = true
+
+
 ## Maillage du compartiment : le détail, ou null pour le maillage simple d'une voiture fermée.
 func poser_baie(mesh: ArrayMesh) -> void:
 	if is_instance_valid(_baie):

@@ -40,8 +40,10 @@ class Canal:
 var carrosserie: Carrosserie
 var ouverte := false
 var levee := false
+var attendue := false             ## sur le pont, capot fermé : on calcule d'avance, pour que tout soit prêt à l'ouverture
 var baie := Canal.new()
 var dessous := Canal.new()
+var moteur := {}                   ## détail du compartiment (fixe et pièces), une fois calculé
 var chassis := {}                  ## version fine du châssis, une fois calculée
 var _absentes := {}                ## pièces du moteur déposées : les gestes montrent les leurs
 
@@ -73,8 +75,11 @@ func prete() -> bool:
 
 func _process(_delta: float) -> void:
 	var id: String = carrosserie.modele.id
-	baie.recevoir()
-	if (ouverte or levee) and baie.tache < 0 and baie.posee != baie.version:
+	if baie.recevoir() and moteur.is_empty():
+		_verrou.lock()
+		moteur = _faits.get("baie:" + id, {})
+		_verrou.unlock()
+	if (ouverte or levee or attendue) and baie.tache < 0 and baie.posee != baie.version:
 		baie.posee = baie.version
 		baie.tache = WorkerThreadPool.add_task(_calculer_baie.bind(id, carrosserie.modele.baie_params, _absentes.duplicate()), false, "compartiment moteur")
 	carrosserie.poser_baie(baie.mesh if (ouverte or levee) else null)
@@ -83,7 +88,7 @@ func _process(_delta: float) -> void:
 		chassis = _faits.get("dessous:" + id, {})
 		_verrou.unlock()
 		carrosserie.affiner_pieces_chassis(chassis)
-	if levee and dessous.tache < 0 and dessous.posee != dessous.version:
+	if (levee or attendue) and dessous.tache < 0 and dessous.posee != dessous.version:
 		dessous.posee = dessous.version
 		dessous.tache = WorkerThreadPool.add_task(_calculer_dessous.bind(id, carrosserie.modele.car, carrosserie.modele.chassis_params, carrosserie.etat_chassis()), false, "dessous de la voiture")
 	carrosserie.poser_dessous(dessous.mesh if levee else null)

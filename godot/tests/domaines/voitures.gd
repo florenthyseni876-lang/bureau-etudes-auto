@@ -631,6 +631,18 @@ func _test_dessous_leve() -> Array:
 	# une pièce séparée avant que la version fine n'arrive la prend ensuite
 	c.separer_chassis(["amort"])
 	var grossier: Mesh = (c._pieces_chassis["amort:0"].neuve as MeshInstance3D).mesh
+	c.preparer_mecanique()               # sur le pont : calculé d'avance, rien ne change encore à l'écran
+	for i in 900:
+		await get_tree().process_frame
+		if c._baie_detaillee.baie.prete() and c._baie_detaillee.dessous.prete():
+			break
+	if not c._baie_detaillee.dessous.prete() or c._baie.mesh != c.modele.baie or c._dessous.mesh == c._baie_detaillee.dessous.mesh:
+		err.append("calcul d'avance absent ou déjà montré")
+	c.regler_capot(0.1)
+	await _images(2)
+	if c._baie.mesh != c._baie_detaillee.baie.mesh:
+		err.append("détail absent au début de l'ouverture")
+	c.regler_capot(0.0)
 	c.regler_levee(true)
 	var n0: int = await attendre.call()
 	if n0 < 0 or c._dessous.mesh.get_surface_count() != 1 or (c._pieces_chassis["amort:0"].neuve as MeshInstance3D).mesh == grossier:

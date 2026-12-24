@@ -23,6 +23,12 @@ func plans() -> Dictionary:
 		"atelier_guide_metier": [15.0 * 60, _plan_guide_onglet.bind("Métier")],
 		"atelier_guide_freins": [15.0 * 60, _plan_pas_a_pas.bind("frein_av")],
 		"atelier_guide_vidange": [15.0 * 60, _plan_pas_a_pas.bind("vidange")],
+		"compartiment_alternateur": [11.0 * 60, _plan_piece_deposee.bind("alt", "alternateur", 0)],
+		"compartiment_alternateur_depose": [11.0 * 60, _plan_piece_deposee.bind("alt", "alternateur", 1)],
+		"compartiment_alternateur_neuf": [11.0 * 60, _plan_piece_deposee.bind("alt", "alternateur", 2)],
+		"compartiment_batterie": [11.0 * 60, _plan_piece_deposee.bind("batterie", "batterie", 0)],
+		"compartiment_batterie_deposee": [11.0 * 60, _plan_piece_deposee.bind("batterie", "batterie", 1)],
+		"compartiment_batterie_neuve": [11.0 * 60, _plan_piece_deposee.bind("batterie", "batterie", 2)],
 		"atelier_catalogue": [14.0 * 60, _plan_catalogue],
 		"atelier_continu": [11.0 * 60, _plan_continu],
 	}
@@ -283,3 +289,38 @@ func _plan_pas_a_pas(tpl: String) -> void:
 	var t := ReglesAtelier.modele_travaux(tpl)
 	GuideTravaux.ouvrir(jeu.atelier, str(t[1]), t[2])
 	await _attendre(4)
+
+
+## La pièce des gestes dans le compartiment détaillé : en place (0), déposée (1), neuve posée (2).
+func _plan_piece_deposee(tpl: String, id: String, etat: int) -> void:
+	Interface.fermer_tout()
+	var a := jeu.atelier
+	a._vider()
+	a.arrivees_automatiques = false
+	(jeu.get_meta("carriere") as Carriere).embaucher("meca")
+	if jeu.mode == "volant":
+		jeu.descendre()
+	await _attendre(2)
+	var o := a.faire_venir_client(true, {"tpl": tpl, "mdl": "golf7"}, "garage1")
+	a.accepter(o)
+	var pt: PontElevateur = (a.garages["garage1"] as GarageAtelier).ponts[0]
+	var v := a.voiture_de(o)
+	v.placer(pt.global_position, pt.global_rotation.y)
+	o.st.capot = 1
+	await _attendre(3)
+	for f: GestesTravail in a.familles_de(o):
+		if f is GestesPieces:
+			var s: Dictionary = (f as GestesPieces).e.s[id]
+			s.x = etat
+			for k in (s.f as Array).size():
+				s.f[k] = 1 if etat != 1 else 0
+	var c := v.carrosserie
+	var p := c.suspendu.to_global(c.ancre("alternator" if id == "alternateur" else "battery"))
+	var b := v.global_transform.basis
+	jeu.pieton.placer(p * Vector3(1, 0, 1) + b.z * (0.75 if id == "alternateur" else 0.95) + b.x * (0.35 if id == "alternateur" else -0.1), 0.0)
+	for k in 120:
+		await _attendre(1)
+		if c._baie_detaillee and c._baie_detaillee.prete():
+			break
+	jeu.pieton.regarder(p)
+	await _attendre(20)
