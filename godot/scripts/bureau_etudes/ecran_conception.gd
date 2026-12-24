@@ -13,6 +13,8 @@ var _attente := -1.0
 var _voiture: DessinVoitureBE
 var _courbes: GrapheBE
 var _vue3d: Vue3dBE
+var _outils3d: HBoxContainer       ## angle de vue et élément à repérer
+var _reperes: OptionButton
 var _vue_moteur: VueMoteurBE
 var _attente3d := -1.0             ## le moteur en 3D est refait quand les réglages se posent
 var _etagement: GrapheBE
@@ -88,7 +90,9 @@ func _cote() -> void:
 	_voiture.custom_minimum_size = Vector2(380, 130)
 	d.add_child(_voiture)
 	_vue3d = Vue3dBE.new()
-	_vue3d.custom_minimum_size = Vector2(380, 240)
+	_vue3d.custom_minimum_size = Vector2(380, 200)
+	_vue3d.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_barre_3d(d)
 	d.add_child(_vue3d)
 	_vue_moteur = VueMoteurBE.new(100.0, false)      # au moins ; elle prend la place libre (1280 × 800 : tout juste)
 	_vue_moteur.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -125,6 +129,29 @@ func _cote() -> void:
 	_suivant.visible = not e.libre or _mission()
 	bouton_pied("Fermer" if e.libre else "Quartier général", fermer)
 	_onglets.tab_changed.connect(func(_i: int) -> void: _tout())
+
+
+## Au-dessus de la voiture : angle de vue (avec les cotes en vue droite) et élément à mettre en jaune.
+func _barre_3d(d: Container) -> void:
+	_outils3d = HBoxContainer.new()
+	_outils3d.add_theme_constant_override("separation", 8)
+	d.add_child(_outils3d)
+	var angles := OptionButton.new()
+	angles.tooltip_text = "Angle de vue. De profil, de face, d'arrière et de dessus, les cotes sont données en millimètres."
+	for k: String in Vue3dBE.ANGLES:
+		angles.add_item("Vue : %s" % str(Vue3dBE.ANGLES[k]))
+	angles.item_selected.connect(func(i: int) -> void: _vue3d.choisir_vue(Vue3dBE.ANGLES.keys()[i]))
+	_reperes = OptionButton.new()
+	_reperes.tooltip_text = "Repérer un élément : il passe en jaune sur la voiture."
+	_reperes.add_item("Repérer un élément")
+	for k: String in Voiture3dBE.ELEMENTS:
+		_reperes.add_item(Voiture3dBE.ELEMENTS[k])
+	_reperes.item_selected.connect(func(i: int) -> void: _vue3d.reperer("" if i == 0 else str(Voiture3dBE.ELEMENTS.keys()[i - 1])))
+	for ob: OptionButton in [angles, _reperes]:
+		ob.fit_to_longest_item = false
+		ob.clip_text = true
+		ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_outils3d.add_child(ob)
 
 
 ## Mission du Centre technique en cours sur ce projet ?
@@ -268,8 +295,12 @@ func _etat() -> void:
 	_voiture.visible = id == "transmission"      # profil avec le moteur et sa place ; ailleurs, la voiture en 3D
 	_voiture.moteur_visible = true
 	_vue3d.visible = id != "moteur" and id != "transmission"
+	_outils3d.visible = _vue3d.visible
 	if _vue3d.visible:
 		_vue3d.montrer(e.S)
+		var l := _vue3d.elements()
+		for i in Voiture3dBE.ELEMENTS.size():        # une voiture moderne n'a pas d'ailes séparées, etc.
+			_reperes.set_item_disabled(i + 1, not l.has(Voiture3dBE.ELEMENTS.keys()[i]))
 	_voiture.montrer(e.S, E, C)
 	_etagement.visible = id == "transmission"
 	if _etagement.visible:
