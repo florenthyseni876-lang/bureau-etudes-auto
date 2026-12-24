@@ -83,7 +83,7 @@ const SPECS := {
 }
 
 ## Pièces du compartiment moteur (CompartimentMoteur) que celles des gestes remplacent, quand elles n'ont pas le même nom.
-const ORIGINE := {"joint_culasse": ["joint_cc", "bougies", "injecteurs"], "joint_spi": [], "volant_bimasse": [], "liquide_frein": []}
+const ORIGINE := {"bobines": ["bougies"], "joint_culasse": ["joint_cc", "bougies", "injecteurs"], "joint_spi": [], "volant_bimasse": [], "liquide_frein": []}
 
 ## Bougies d'allumage (js/46 PLUG_E) et de préchauffage (PLUG_D) : étapes par cylindre.
 const BOUGIES_E := [
@@ -666,6 +666,12 @@ func _construire(id: String) -> void:
 	if vraie.is_empty():
 		usee = _maillage(str(sp.kind), u > 60 or _voulu(id))
 		neuve = _maillage(str(sp.kind), false)
+		if id == "bobines":                 # une par cylindre, posées et déposées ensemble
+			for i in range(1, (c.ancres.coils as Array).size()):
+				for x: Array in [[usee, true], [neuve, false]]:
+					var autre := _maillage(str(sp.kind), x[1] and (u > 60 or _voulu(id)))
+					autre.position = (c.ancres.coils[i] as Vector3) - (c.ancres.coils[0] as Vector3)
+					(x[0] as Node3D).add_child(autre)
 		base.add_child(usee)
 		base.add_child(neuve)
 	else:

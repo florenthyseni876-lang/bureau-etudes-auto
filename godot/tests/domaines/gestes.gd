@@ -36,6 +36,7 @@ func tests() -> Array:
 		["Vue rapprochée à la manette : curseur au stick, A, croix, zones, B", _test_vue_manette],
 		["Outils et douilles de la vue rapprochée : mêmes tailles que le web", _test_outils],
 		["Durées de maintien de la version web", _test_durees],
+		["Compartiment moteur détaillé : chaque geste tombe sur sa pièce d'origine (10 modèles)", _test_compartiment],
 	]
 
 
@@ -1142,3 +1143,31 @@ func _test_deux_voitures() -> Array:
 	var ok: bool = familles and comptes and prises == 6 and fournies and separees and bac_ok and coulent and freins and relues and j.is_empty()
 	return [ok, "deux familles de gestes chacune %s ; étagère : %s, %d pièces prises, servies aux deux %s ; roues indépendantes %s ; bacs proposés tour à tour %s ; les deux huiles coulent %s ; plaquettes des deux %s ; relues %s %s" % [
 		familles, comptes, prises, fournies, separees, bac_ok, coulent, freins, relues, "; ".join(j)]]
+
+
+## Le compartiment moteur détaillé et les gestes viennent de deux endroits : chaque geste doit tomber sur sa pièce d'origine, et celle-ci
+## doit s'effacer quand le geste la dépose.
+func _test_compartiment() -> Array:
+	var faux: Array[String] = []
+	var n := 0
+	for mdl: String in ["golf7", "clio5", "golf4", "bmw320d", "p911", "a110", "mustang", "twingo2", "huracan", "c3"]:
+		var m := FabriqueVoitures.modele(mdl)
+		var d := CompartimentMoteur.construire(m.baie_params)
+		for id: String in GestesPieces.SPECS.keys() + ["bougies"]:
+			if not PiecesAuto.applique(mdl, id) or str(Catalogues.piece(id).zone) != "capot":
+				continue
+			var sp: Dictionary = GestesPieces.SPECS.get(id, {"ancre": "coils"})
+			var a: Variant = m.ancres.get(sp.ancre)
+			var p: Vector3 = ((a[0] if a is Array else a) as Vector3) + (sp.get("dec", Vector3.ZERO) as Vector3)
+			for q: String in (GestesPieces.ORIGINE.get(id, [id]) as Array).slice(0, 1):
+				if not (d.pieces as Dictionary).has(q) or q == "joint_cc":       # le joint fait le tour des culasses
+					continue
+				n += 1
+				var pts: PackedVector3Array = (d.pieces[q] as GeoVoiture).p
+				var b := AABB(pts[0], Vector3.ZERO)
+				for v in pts:
+					b = b.expand(v)
+				var ecart := p.clamp(b.position, b.end).distance_to(p)
+				if ecart > 0.1:
+					faux.append("%s %s à %.2f m" % [mdl, id, ecart])
+	return [faux.is_empty() and n > 100, "%d pièces sur 10 modèles ; à plus de 10 cm de leur geste : %s" % [n, "aucune" if faux.is_empty() else ", ".join(faux)]]

@@ -48,6 +48,8 @@ static func phase(a: Atelier, o: Dictionary) -> String:
 			return "rendre"
 		return "refermer" if not a.blocage(o).is_empty() else "ramener"
 	var l := pieces(a, o)
+	if not Diagnostic.a_controler(o).is_empty():       # avant d'aller chercher les pièces : il en faut peut-être d'autres
+		return "reparer"
 	if not (l.commander as Array).is_empty():
 		return "commander"
 	if not (l.prendre as Array).is_empty():

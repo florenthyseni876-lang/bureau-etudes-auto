@@ -56,6 +56,13 @@ static func suspects(o: Dictionary) -> Array:
 	return Catalogues.pieces().map(func(p: Dictionary) -> String: return p.id).filter(func(id: String) -> bool: return l.has(id) and o.parts.has(id) and not o.parts[id].has("na"))
 
 
+## Pièces que la panne trouvée a pu abîmer, pas encore contrôlées : le client revient vite si on les oublie.
+static func a_controler(o: Dictionary) -> Array:
+	if not o.get("symp") is Dictionary or not trouvee(o) or o.done.has(str(o.symp.c)):
+		return []
+	return (symptome_de(o).get("ch", []) as Array).filter(func(id: String) -> bool: return o.parts.has(id) and not o.parts[id].has("na") and not o.insp.has(id) and not o.done.has(id))
+
+
 ## Libellés des situations de l'essai (js/51 MWP.ESS).
 static func situations() -> Dictionary:
 	return Catalogues.pannes().get("essais", {})
