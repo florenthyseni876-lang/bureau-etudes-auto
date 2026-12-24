@@ -39,6 +39,17 @@ func plans() -> Dictionary:
 		"regions_campagne_haut": [15.0 * 60, func() -> void: await _vue(Vector3(420, 90, 760), Vector3(180, 0, 480))],
 		"regions_campagne_a4": [18.5 * 60, func() -> void: await _vue(Vector3(846, 3.0, -240), Vector3(853, 4.0, -400))],
 		"regions_phares_nuit": [22.5 * 60, _plan_phares],
+		"commerces_port": [11.0 * 60, func() -> void: await _vue(Vector3(1690, 2.1, 432.5), Vector3(1640, 2.6, 418))],
+		"commerces_port_nuit": [21.0 * 60, func() -> void: await _vue(Vector3(1690, 2.1, 432.5), Vector3(1640, 2.6, 418))],
+		"commerces_pins": [11.0 * 60, func() -> void: await _vue(Vector3(4, 2.1, 1400), Vector3(-14, 2.6, 1350))],
+		"commerces_pins_nuit": [21.0 * 60, func() -> void: await _vue(Vector3(4, 2.1, 1400), Vector3(-14, 2.6, 1350))],
+		"commerces_valcombe": [11.0 * 60, func() -> void: await _vue(Vector3(-1395, 2.1, 431), Vector3(-1445, 2.8, 423))],
+		"commerces_valcombe_nuit": [21.0 * 60, func() -> void: await _vue(Vector3(-1395, 2.1, 431), Vector3(-1445, 2.8, 423))],
+		"commerces_corniche": [11.0 * 60, func() -> void: await _vue(Vector3(1003, 2.1, -1575), Vector3(982, 2.8, -1612))],
+		"commerces_corniche_nuit": [21.0 * 60, func() -> void: await _vue(Vector3(1003, 2.1, -1575), Vector3(982, 2.8, -1612))],
+		"commerces_col": [11.0 * 60, func() -> void: await _vue(Vector3(781, 2.1, -1035), Vector3(773, 2.8, -1005))],
+		"commerces_hameau": [11.0 * 60, func() -> void: await _vue(Vector3(-690, 2.1, 3), Vector3(-712, 2.6, -14))],
+		"commerces_hameau_nuit": [21.0 * 60, func() -> void: await _vue(Vector3(-690, 2.1, 3), Vector3(-712, 2.6, -14))],
 		"regions_pins_nuit": [21.5 * 60, func() -> void: await _vue(Vector3(5, 2.2, 1180), Vector3(-5, 2.0, 1300))],
 	}
 

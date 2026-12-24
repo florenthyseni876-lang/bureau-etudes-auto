@@ -137,6 +137,19 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 				dec.facade_lieu(q, {"boutique": q.type == "magasin", "toit": "pans" if q.type == "logement" else "plat", "H": float(q.H)})
 		if not await regions.tranche():
 			return
+	# Quai Principal : commerces de marins de part et d'autre, bancs et arrêts d'autobus
+	var q1 := regions.reseau.troncon_id("PT_Q1")
+	for sd: float in [-1.0, 1.0]:
+		await dec.rangee(q1, float(q1.coupe_a) + 14.0, float(q1.longueur) - 14.0, sd, "port", "port", {"nombre": 5, "etages": 1,
+			"teintes": [0xd9d2c2, 0xb9c8d0, 0xe3c9a8, 0xc8d4c4, 0xd0b4a4]})
+		if Regions.ferme():
+			return
+	for b: Array in [[0.3, 1.0], [0.42, -1.0], [0.72, 1.0], [0.8, -1.0]]:
+		dec.mobilier_rue(q1, float(q1.longueur) * float(b[0]), b[1], "banc")
+	for b: Array in [[0.5, -1.0], [0.56, 1.0]]:
+		dec.mobilier_rue(q1, float(q1.longueur) * float(b[0]), b[1], "abribus")
+	if not await regions.tranche():
+		return
 	m.terminer(racine, Regions.VUE)
 	if not await regions.tranche():
 		return

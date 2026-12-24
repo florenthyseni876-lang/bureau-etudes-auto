@@ -29,6 +29,7 @@ var _horizon: MeshInstance3D
 var rotors: Array = []           ## pièces qui tournent sur leur axe z : [Node3D, rad/s] (éoliennes, moulin)
 var sols: Array = []             ## surfaces en relief des régions : [Rect2, hauteur (m)]
 var tranche_max_ms := 0.0
+var _places: Array[Dictionary] = []   ## bancs, terrasses et abribus des unités construites (Trottoir.places)
 var _file: Array[Dictionary] = []
 var _en_cours: Dictionary = {}
 var _debut_tranche := 0
@@ -79,6 +80,15 @@ func ajouter_unite(id: String, boite: Rect2, construire: Callable, grande: bool 
 	var u := {"id": id, "boite": boite, "construire": construire, "etat": "attente", "racine": null, "grande": grande}
 	unites.append(u)
 	return u
+
+
+func ajouter_places(p: Array[Dictionary]) -> void:
+	_places.append_array(p)
+
+
+## Bancs, terrasses et abribus des régions déjà construites.
+func places() -> Array[Dictionary]:
+	return _places
 
 
 func region_en(x: float, z: float) -> Dictionary:
