@@ -367,23 +367,62 @@ func _test_quitter() -> Array:
 			if f.ends_with(".gd") and f != "fermeture.gd" and FileAccess.get_file_as_string(d.path_join(f)).contains(".quit("):
 				directs.append(f)
 	var pids: Array[int] = []
+	var signaux: Array[String] = []
 	for i in 10:
+		signaux.append(OS.get_user_data_dir().path_join("fermeture_%d_%d" % [OS.get_process_id(), i]))
 		pids.append(OS.create_process(OS.get_executable_path(), ["--headless", "--audio-driver", "Dummy", "--path", ProjectSettings.globalize_path("res://"),
-			"--script", "res://tests/cadre/fermeture_essai.gd"]))
-	var debut := Time.get_ticks_msec()
-	while Time.get_ticks_msec() - debut < 25000 and pids.any(func(p: int) -> bool: return OS.is_process_running(p)):
-		OS.delay_msec(100)
+			"--script", "res://tests/cadre/fermeture_essai.gd", "--", signaux[i]]))
+	# un moteur qui se ferme, même sur une machine chargée, continue de calculer ; un moteur bloqué ne calcule plus. On ne compte donc
+	# pas le temps passé mais celui où son temps de calcul n'avance plus, à partir du moment où il demande à quitter.
 	var fermes := 0
 	var codes_justes := 0
-	for p in pids:
-		if OS.is_process_running(p):
-			OS.kill(p)          # moteur lancé par ce test
-		else:
-			fermes += 1
-			if OS.get_process_exit_code(p) == 7:
-				codes_justes += 1
-	return [directs.is_empty() and fermes == 10 and codes_justes == 10, "%d moteurs fermés sur 10 en %.1f s, code rendu juste : %d ; appels directs à quit() : %s" % [
-		fermes, (Time.get_ticks_msec() - debut) / 1000.0, codes_justes, directs]]
+	var bloques: Array[String] = []
+	var suivi := {}                 # moteur → [dernier temps de calcul, instant où il a changé]
+	var debut := Time.get_ticks_msec()
+	var restants := range(10)
+	while not restants.is_empty():
+		OS.delay_msec(100)
+		var t := Time.get_ticks_msec()
+		for i: int in restants.duplicate():
+			var p := pids[i]
+			if not OS.is_process_running(p):
+				fermes += 1
+				codes_justes += int(OS.get_process_exit_code(p) == 7)
+				restants.erase(i)
+				continue
+			var calcul := _temps_de_calcul(p)
+			if not suivi.has(i) or suivi[i][0] != calcul or not FileAccess.file_exists(signaux[i]) and t - debut < 300000:
+				suivi[i] = [calcul, t]
+			if t - int(suivi[i][1]) > 15000 or t - debut > 420000:
+				bloques.append("moteur %d : %s" % [i, _pile_du_moteur(p)])
+				OS.kill(p)          # moteur lancé par ce test
+				restants.erase(i)
+	for c in signaux:
+		if FileAccess.file_exists(c):
+			DirAccess.remove_absolute(c)
+	if not bloques.is_empty():
+		FileAccess.open("res://tests/arret_bloque_quitter.txt", FileAccess.WRITE).store_string("\n\n".join(bloques))
+	return [directs.is_empty() and fermes == 10 and codes_justes == 10, "%d moteurs fermés sur 10 (%.1f s, démarrage compris), code rendu juste : %d ; bloqués : %d%s ; appels directs à quit() : %s" % [
+		fermes, (Time.get_ticks_msec() - debut) / 1000.0, codes_justes, bloques.size(), " (piles dans tests/arret_bloque_quitter.txt)" if bloques else "", directs]]
+
+
+## Temps de calcul d'un programme, en battements du système ; ailleurs que sous Linux, l'heure : jamais jugé immobile.
+func _temps_de_calcul(p: int) -> int:
+	var f := FileAccess.open("/proc/%d/stat" % p, FileAccess.READ)
+	if f == null:
+		return Time.get_ticks_msec()
+	var l := f.get_line().get_slice(") ", 1).split(" ")      # le nom entre parenthèses peut contenir des espaces
+	return int(l[11]) + int(l[12]) if l.size() > 12 else 0
+
+
+## Où en est chaque fil d'un moteur bloqué : pile de gdb s'il est installé, sinon l'appel système en cours.
+func _pile_du_moteur(p: int) -> String:
+	var sortie: Array = []
+	if OS.execute("gdb", ["-q", "-batch", "-p", str(p), "-ex", "thread apply all bt 25"], sortie, true) == 0:
+		return str(sortie[0])
+	sortie.clear()
+	OS.execute("sh", ["-c", "for t in /proc/%d/task/*; do echo \"$(cat $t/comm) : $(cat $t/wchan)\"; done" % p], sortie, true)
+	return str(sortie[0]) if not sortie.is_empty() else "pile illisible"
 
 
 ## Un symbole absent des polices du jeu coûte environ 7 ms à chaque mise en page (recherche dans les polices du système).

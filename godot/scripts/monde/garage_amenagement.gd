@@ -68,7 +68,11 @@ func amenager() -> void:
 	if not await g._souffler():
 		return
 	_comptoir()
+	if not await g._souffler():
+		return
 	_poste_commandes()
+	if not await g._souffler():
+		return
 	_panneaux_suspendus()
 	if not await g._souffler():
 		return
