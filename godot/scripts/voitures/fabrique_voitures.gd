@@ -313,7 +313,7 @@ static func _construire(car: Dictionary) -> Dictionary:
 	return {
 		"id": str(car.id), "car": car, "S": S,
 		"caisse": caisse, "surfaces": index_surfaces, "capot": capot_mesh, "interieur": interieur, "dessous": dessous,
-		"baie": baie_mesh, "geo_baie_sans": baie.sans, "geo_baie_pieces": baie.pieces, "bloc_moteur": baie.bloc, "roues": roues, "lointain": _lointain(S, o.glass),
+		"baie": baie_mesh, "baie_params": baie.params, "bloc_moteur": baie.bloc, "roues": roues, "lointain": _lointain(S, o.glass),
 		"triangles": triangles, "n_tranches": S.n_tranches,
 		"geo_coque": g_coque, "geo_habitacle": g_hab, "pieces_caisse": o,
 		"chassis": ch, "ancres": ancres, "habitacle": hab,

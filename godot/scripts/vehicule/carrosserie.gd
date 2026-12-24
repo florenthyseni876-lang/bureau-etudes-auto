@@ -56,7 +56,7 @@ var _pieces_chassis := {}           ## pièces du châssis séparées : {"amort:
 var _retires_chassis: Array[Dictionary] = []   ## morceaux du châssis fixe déposés (retirer_du_chassis)
 var _sans_sortie: MeshInstance3D    ## chromes et garnitures sans les sorties d'échappement (montrer_sortie)
 var _sous_capot: Array = []         ## petites pièces dessinées seulement capot ouvert
-var _pieces_baie := {}              ## pièces démontables séparées de la baie (separer_baie)
+var _baie_detaillee: BaieDetaillee
 var bouchon_vidange: Node3D
 var filtre_ancien: Node3D
 var filtre_neuf: Node3D
@@ -168,9 +168,24 @@ func _caisse(corps: Node3D) -> void:
 func _capot(corps: Node3D) -> void:
 	capot = Node3D.new()
 	capot.name = "CapotPivot"
-	capot.position = modele.capot_pivot
-	corps.add_child(capot)
-	var mi := _instance(capot, modele.capot, "Capot", DISTANCE_LOD + 4.0)
+	var mi: MeshInstance3D
+	if bool(modele.capot_arriere):
+		# moteur arrière ou central : charnière côté habitacle, le capot s'ouvre vers l'arrière et laisse voir le moteur
+		var S: FormeCaisse = modele.S
+		var pivot: Vector3 = modele.capot_pivot
+		var charniere := Node3D.new()
+		charniere.name = "Charniere"
+		charniere.position = Vector3(0, S.top(S.lid_hi), S.lid_hi)
+		charniere.rotation.y = PI
+		corps.add_child(charniere)
+		charniere.add_child(capot)
+		mi = _instance(capot, modele.capot, "Capot", DISTANCE_LOD + 4.0)
+		mi.rotation.y = PI
+		mi.position = Basis(Vector3.UP, PI) * (pivot - charniere.position)
+	else:
+		capot.position = modele.capot_pivot
+		corps.add_child(capot)
+		mi = _instance(capot, modele.capot, "Capot", DISTANCE_LOD + 4.0)
 	mi.set_surface_override_material(0, mat_caisse)
 	_doublure = mi
 
@@ -229,34 +244,39 @@ func _habitacle_leger(corps: Node3D) -> void:
 
 
 
-## Voiture en réparation (gestes du lot 4b) : la baie passe en version « sans pièces démontables » et chaque pièce
-## (batterie, boîte de vitesses) devient un maillage à part, que les gestes masquent quand ils la remplacent.
-## Deux appels de rendu de plus, sur cette voiture seulement. Renvoie {id: MeshInstance3D}.
-func separer_baie() -> Dictionary:
-	if not _pieces_baie.is_empty() or _baie == null or not modele.has("geo_baie_sans"):
-		return _pieces_baie
-	# maillages faits à la demande : rien de plus à préparer pour les voitures ordinaires
-	var maillage := func(g: GeoVoiture, nom: String) -> ArrayMesh:
-		var md := MaillageDiffere.new()
-		md.ajouter(g, func() -> Material: return MateriauxVoiture.couleurs_sommets(), nom)
-		return md.construire()
-	_baie.mesh = maillage.call(modele.geo_baie_sans, "baie")
-	for k: String in modele.geo_baie_pieces:
-		var mi := _instance(_baie.get_parent() as Node3D, maillage.call(modele.geo_baie_pieces[k], k), "Baie_" + k, 12.0)
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		_pieces_baie[k] = mi
-	return _pieces_baie
+## Compartiment moteur détaillé, créé la première fois qu'on ouvre le capot, qu'on lève la voiture ou qu'on en démonte une pièce.
+func _detail_baie() -> BaieDetaillee:
+	if _baie_detaillee == null:
+		_baie_detaillee = BaieDetaillee.new()
+		_baie_detaillee.name = "BaieDetaillee"
+		_baie_detaillee.carrosserie = self
+		add_child(_baie_detaillee)
+	return _baie_detaillee
 
 
-## Fin de réparation : la baie redevient un seul maillage.
+## Voiture en réparation : la pièce d'origine `id` (CompartimentMoteur : « batterie », « boite », « alternateur »…) disparaît quand les
+## gestes montrent la leur, et revient avec `oui`.
+func montrer_piece_baie(id: String, oui: bool) -> void:
+	if not oui or _baie_detaillee:
+		_detail_baie().montrer_piece(id, oui)
+
+
+## Fin de réparation : toutes les pièces sont là.
 func reunir_baie() -> void:
-	if _pieces_baie.is_empty():
-		return
-	for k: String in _pieces_baie:
-		(_pieces_baie[k] as Node).queue_free()
-	_pieces_baie.clear()
-	if _baie and is_instance_valid(_baie):
-		_baie.mesh = modele.baie
+	if _baie_detaillee:
+		_baie_detaillee.tout_remettre()
+
+
+## Voiture sur le pont ou sur chandelles : on voit le moteur par en dessous.
+func regler_levee(oui: bool) -> void:
+	if oui or _baie_detaillee:
+		_detail_baie().levee = oui
+
+
+## Maillage du compartiment : le détail, ou null pour le maillage simple d'une voiture fermée.
+func poser_baie(mesh: ArrayMesh) -> void:
+	if is_instance_valid(_baie):
+		_baie.mesh = mesh if mesh else modele.baie
 
 
 ## Voiture en réparation : les pièces du châssis `ids` (amort, rotule, roulement, cardan, catalyseur, fap, sonde_lambda,
@@ -570,6 +590,8 @@ func regler_compteurs(kmh: float, rpm: float) -> void:
 ## Ouvre (1) ou ferme (0) le capot (ou le capot arrière des moteurs arrière et central).
 func regler_capot(ouverture: float) -> void:
 	capot.rotation.x = -deg_to_rad(OUVERTURE_CAPOT) * ouverture
+	if ouverture > 0.0 or _baie_detaillee:
+		_detail_baie().ouverte = ouverture > 0.0
 	for n: Node3D in _sous_capot:
 		if is_instance_valid(n):
 			(n as GeometryInstance3D).visibility_range_end = 14.0 if ouverture > 0.01 else PORTEE_FERMEE

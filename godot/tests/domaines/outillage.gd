@@ -125,6 +125,8 @@ func _test_panne() -> Array:
 
 func _test_fiche() -> Array:
 	var o := await _ordre("plaq_av")
+	jeu.atelier.stock.ajouter("garage1", "plaq_av")
+	jeu.atelier.prendre_besoins("garage1")      # les pièces d'abord ; ensuite, l'aide parle des outils
 	await _images(30)
 	var fiche := PanneauxAtelier.fiche(jeu.atelier)
 	var une_fois := fiche.count("servante") == 1 and "Étape suivante" in fiche

@@ -26,6 +26,8 @@ func plans() -> Dictionary:
 		"voitures_arriere": [10.5 * 60, _plan_arriere],
 		"voitures_dessus": [10.5 * 60, _plan_dessus],
 		"voitures_34_haut": [10.5 * 60, _plan_34_haut],
+		"voitures_moteurs": [11.0 * 60, _plan_moteurs.bind("")],
+		"voitures_moteurs_dessous": [11.0 * 60, _plan_moteurs.bind("_dessous")],
 		"voitures_rue": [10.5 * 60, _plan_rue],
 	}
 
@@ -374,3 +376,49 @@ func _plan_habitacles() -> void:
 	_camera.global_position = STUDIO + Vector3(0.6, 2.5, 8.2)
 	_camera.look_at(STUDIO + Vector3(0, 0.6, 0))
 	await _attendre(4)
+
+
+## Compartiments moteur, capot ouvert, vus d'où se tient le mécanicien (ou voiture levée, vue du dessous). MOTEURS=golf7,p208 : d'autres.
+func _plan_moteurs(suffixe: String, pres := false) -> void:
+	_preparer_studio()
+	for c in _studio.get_children():
+		if c is Carrosserie:
+			c.queue_free()
+	var e := OS.get_environment("MOTEURS")
+	var l := Array(e.split(",")) if e != "" else ["golf7", "p208", "bmw320d", "zoe", "a6c8", "p911", "mustang", "huracan", "clio4"]
+	if l.size() == 1:                     # une seule : l'image entière, de plus près
+		pres = true
+	var planche := Image.create(1920, 1080, false, Image.FORMAT_RGB8)
+	var fov := _camera.fov
+	for i in l.size():
+		var c := _poser(l[i], Vector3.ZERO, 0.0, Color(0.62, 0.64, 0.67))
+		c.regler_capot(1.0)
+		var S: FormeCaisse = c.modele.S
+		var sens := -1.0 if S.rear_lid else 1.0
+		var z := (S.lid_lo + S.lid_hi) * 0.5
+		if suffixe == "":
+			_camera.fov = 34.0 if pres else 40.0
+			_camera.global_position = STUDIO + Vector3(0.35, 1.95, z + sens * 1.5)
+			_camera.look_at(STUDIO + Vector3(0, S.top(z) - 0.22, z + sens * 0.05))
+		else:
+			c.position.y = 1.7
+			_camera.fov = 58.0
+			_camera.global_position = STUDIO + Vector3(0.7, 0.55, 2.6)
+			_camera.look_at(STUDIO + Vector3(0, 1.85, 0.2))
+		c.regler_levee(suffixe != "")
+		for k in 200:
+			await _attendre(1)
+			if c._baie_detaillee == null or c._baie_detaillee.prete():
+				break
+		await _attendre(5)
+		await RenderingServer.frame_post_draw
+		var im := get_viewport().get_texture().get_image()
+		im.convert(Image.FORMAT_RGB8)
+		im.resize(640, 360, Image.INTERPOLATE_LANCZOS)
+		planche.blit_rect(im, Rect2i(0, 0, 640, 360), Vector2i((i % 3) * 640, (i / 3) * 360))
+		if pres:
+			return
+		c.queue_free()
+		await _attendre(1)
+	_camera.fov = fov
+	planche.save_png("res://captures/voitures_moteurs_planche%s%s.png" % [suffixe, OS.get_environment("SUFFIXE")])
