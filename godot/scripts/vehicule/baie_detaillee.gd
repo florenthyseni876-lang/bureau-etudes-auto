@@ -16,8 +16,8 @@ var _posee := -1                   ## version affichée ou en calcul
 var _mesh: ArrayMesh
 var _tache := -1
 var _resultat: Array = []
-var obstacles: TriangleMesh        ## ce qui peut cacher un point de travail (Visibilite), repère du modèle ; null tant qu'il se calcule
-var _obstacles_faits: TriangleMesh
+var obstacles: Array = []         ## ce qui peut cacher un point de travail (Visibilite), repère du modèle ; vide tant qu'il se calcule
+var _obstacles_faits: Array = []
 
 
 func montrer_piece(id: String, oui: bool) -> void:

@@ -10,36 +10,37 @@ const TOUR := [0.0, 0.35, -0.35, 0.7, -0.7, 1.05, -1.05, 1.4, -1.4, 1.75, -1.75,
 const RAPPROCHER := [1.0, 0.75, 0.55, 0.4]
 
 
-## Triangles d'une voiture ouverte ou levée. `baie` : compartiment assemblé ; `separees` : pièces du châssis démontées à part.
-static func obstacles(m: Dictionary, baie: GeoVoiture, separees: Array) -> TriangleMesh:
-	var f := PackedVector3Array()
-	var mettre := func(g: GeoVoiture, d := Vector3.ZERO) -> void:
+## Triangles d'une voiture ouverte ou levée : [mécanique (compartiment et dessous, qu'on peut percer), tôle, roues et capot]. `baie` : compartiment assemblé ; `separees` : pièces du châssis démontées à part.
+static func obstacles(m: Dictionary, baie: GeoVoiture, separees: Array) -> Array:
+	var mettre := func(f: PackedVector3Array, g: GeoVoiture, d := Vector3.ZERO) -> PackedVector3Array:
 		var n := f.size()
 		f.resize(n + g.i.size())
 		for k in g.i.size():
 			f[n + k] = g.p[g.i[k]] + d
-	mettre.call(baie)
-	mettre.call(m.geo_coque)
-	mettre.call(m.geo_habitacle)
+		return f
+	var meca: PackedVector3Array = mettre.call(PackedVector3Array(), baie)
+	var tole: PackedVector3Array = mettre.call(PackedVector3Array(), m.geo_coque)
+	tole = mettre.call(tole, m.geo_habitacle)
 	var ch: Dictionary = m.get("chassis", {})
 	if ch.has("base"):
-		mettre.call(ch.base)
+		meca = mettre.call(meca, ch.base)
 		for pc: Dictionary in ch.get("pieces", []):
 			if not separees.has("%s:%d" % [pc.id, int(pc.i)]):
-				mettre.call(pc.geo_neuve, Vector3(pc.piv))
+				meca = mettre.call(meca, pc.geo_neuve, Vector3(pc.piv))
 	for i in 4:
 		var a: Vector3 = m.ancres[["hubFL", "hubFR", "hubRL", "hubRR"][i]]
 		var r: Dictionary = m.roues.av if i < 2 else m.roues.ar
-		mettre.call(GeoVoiture.cyx(float(r.rt), float(r.w), 16, a))
+		tole = mettre.call(tole, GeoVoiture.cyx(float(r.rt), float(r.w), 16, a))
 	# le capot ouvert, à plat (fermé, on ne travaille que par en dessous : il ne cache rien)
 	var b := (m.capot as Mesh).get_aabb()
 	var t := Transform3D(Basis(Vector3.RIGHT, -deg_to_rad(Carrosserie.OUVERTURE_CAPOT)), m.capot_pivot)
 	var y := b.get_center().y
 	var q := [t * Vector3(b.position.x, y, b.position.z), t * Vector3(b.end.x, y, b.position.z), t * Vector3(b.end.x, y, b.end.z), t * Vector3(b.position.x, y, b.end.z)]
 	for k: int in [0, 1, 2, 0, 2, 3]:
-		f.append(q[k])
-	var tm := TriangleMesh.new()
-	return tm if not f.is_empty() and tm.create_from_faces(f) else null
+		tole.append(q[k])
+	return [meca, tole].map(func(f: PackedVector3Array) -> TriangleMesh:
+		var tm := TriangleMesh.new()
+		return tm if tm.create_from_faces(f) else null).filter(func(tm: TriangleMesh) -> bool: return tm != null)
 
 
 ## La pièce que montrent les gestes (boîtes et cylindres), sans ses fixations : elle peut cacher ses propres vis. `vers` : repère du parent
@@ -88,26 +89,13 @@ static func vu(o: Array, oeil: Vector3, p: Vector3) -> bool:
 	return rayon(o, oeil, d / l) >= l - TOLERANCE
 
 
-## Vue en coupe : distance à partir de laquelle il faut dessiner pour voir un point enfermé entre d'autres pièces (0 : rien à couper).
-static func coupe(o: Array, oeil: Vector3, p: Vector3) -> float:
-	var l := oeil.distance_to(p)
-	var d := (p - oeil) / maxf(l, 0.001)
-	var s := 0.0
-	for k in 64:
-		var x := s + rayon(o, oeil + d * s, d)
-		if x >= l - TOLERANCE:
-			break
-		s = maxf(x, s) + 0.004
-	return s
-
-
 static func direction(azimut: float, elevation: float) -> Vector3:
 	return Vector3(sin(azimut) * cos(elevation), sin(elevation), cos(azimut) * cos(elevation))
 
 
 ## Le meilleur angle pour regarder `centre` : d'abord voir `but`, puis le plus de points possible, au plus près de l'angle demandé.
-## Tout est dans le repère du modèle ; `sol` : hauteur la plus basse de la caméra. Renvoie {azimut, elevation, distance, centre, but_vu, vus}.
-static func cadrer(o: Array, but: Vector3, points: Array, centre: Vector3, azimut: float, elevation: float, distance: float, sol: float, distance_min: float) -> Dictionary:
+## `autour` : ce qui ne doit pas enfermer la caméra (par défaut `o`). Tout est dans le repère du modèle ; `sol` : hauteur la plus basse de la caméra. Renvoie {azimut, elevation, distance, centre, but_vu, vus}.
+static func cadrer(o: Array, but: Vector3, points: Array, centre: Vector3, azimut: float, elevation: float, distance: float, sol: float, distance_min: float, autour: Array = []) -> Dictionary:
 	var mieux := {"azimut": azimut, "elevation": elevation, "distance": distance, "centre": centre, "but_vu": false, "vus": 0}
 	var score := -INF
 	var hauteurs: Array = [elevation, 0.95, 0.6, 1.25, 0.3, 1.45] if elevation >= 0.0 else [elevation, -0.5, -1.1, -0.2, -1.4]
@@ -120,16 +108,16 @@ static func cadrer(o: Array, but: Vector3, points: Array, centre: Vector3, azimu
 					var oeil := c + dir * d
 					if oeil.y < sol:
 						continue
-					if rayon(o, oeil, dir) < DEGAGE:
+					if rayon(o if autour.is_empty() else autour, oeil, dir) < DEGAGE:
 						continue
 					var but_vu := vu(o, oeil, but)
 					var n := points.filter(func(p: Vector3) -> bool: return vu(o, oeil, p)).size()
-					var s := (100.0 if but_vu else 0.0) + 10.0 * n / maxf(1.0, points.size()) - absf(tour) * 1.2 - absf(el - elevation) * 1.5 - (1.0 - part) * 3.0
+					var s := (100.0 if but_vu else 0.0) + 10.0 * n / maxf(1.0, points.size()) - absf(tour) * 1.2 - absf(el - elevation) * 1.5 - (1.0 - part) * 3.0 + (6.0 if c == but and n < points.size() else 0.0)      # si tout ne se voit pas, on se centre sur le but
 					if s > score:
 						score = s
 						mieux = {"azimut": azimut + tour, "elevation": el, "distance": d, "centre": c, "but_vu": but_vu, "vus": n}
 					if but_vu and n == points.size() and tour == 0.0 and el == elevation and part == 1.0:
 						return mieux
-			if mieux.but_vu:
+			if mieux.but_vu and (c == but or mieux.vus == points.size()):
 				return mieux
 	return mieux
