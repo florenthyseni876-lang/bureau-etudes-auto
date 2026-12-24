@@ -246,9 +246,8 @@ func _batir() -> void:
 	_cap = cap
 	var avant := Vector3(sin(cap), 0, cos(cap))
 	var droite := Vector3(-cos(cap), 0, sin(cap))
-	voiture = jeu.ajouter_voiture(RenduTuning.couleur(int(actif.couleur)), pos, cap)
+	voiture = jeu.ajouter_voiture(RenduTuning.couleur(int(actif.couleur)), pos, cap, str(actif.mdl))
 	voiture.name = "VoitureEnPanne"
-	voiture.changer_modele(actif.mdl)
 	voiture.nom_affiche = "%s %s de %s" % [actif.marque, actif.modele, actif.nom]
 	voiture.verrouillee = true
 	_ouverture = 0.0
