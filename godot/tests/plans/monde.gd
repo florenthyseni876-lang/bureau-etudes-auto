@@ -28,6 +28,9 @@ func plans() -> Dictionary:
 		"monde_reserve": [10.0 * 60, _plan_reserve],
 		"monde_commerces": [10.5 * 60, _plan_commerces],
 		"monde_commerces_nuit": [21.5 * 60, _plan_commerces],
+		"monde_terrasse": [11.0 * 60, _plan_terrasse],
+		"monde_terrasse_soir": [20.5 * 60, _plan_terrasse],
+		"monde_abribus": [17.0 * 60, _plan_abribus],
 		"monde_vitrine": [10.5 * 60, _plan_vitrine],
 		"monde_se_baisser": [10.0 * 60, _plan_se_baisser],
 		"monde_tune1_interieur": [11.0 * 60, func() -> void: _interieur("tune1")],
@@ -177,3 +180,37 @@ func _commerce_du_centre() -> Dictionary:
 		if String(c.nom) in Devantures.CAFES and (c.pos as Vector3).length() < 130.0:
 			return c
 	return poses[0]
+
+
+## Terrasse occupée d'un café du centre, vue du trottoir.
+func _plan_terrasse() -> void:
+	_plan_place("terrasse", 4.2, 3.0)
+
+
+func _plan_abribus() -> void:
+	_plan_place("abribus", 5.5, 2.5)
+
+
+## La place de ce genre la plus proche du centre ; la voiture du joueur est garée dans la rue, à côté.
+func _plan_place(genre: String, recul: float, cote: float) -> void:
+	var meilleure := {}
+	for q in jeu.ville.mobilier.places:
+		if q.genre == genre and (meilleure.is_empty() or (q.pos as Vector3).length() < (meilleure.pos as Vector3).length()):
+			meilleure = q
+	var p: Vector3 = meilleure.pos
+	var sur_x := false                # la rue la plus proche est-elle parallèle à x ?
+	var vers := Vector3.ZERO
+	var dmin := INF
+	for r: float in Monde.RZ:
+		if absf(p.z - r) < dmin:
+			dmin = absf(p.z - r)
+			vers = Vector3(0, 0, signf(r - p.z))
+			sur_x = true
+	for r: float in Monde.RX:
+		if absf(p.x - r) < dmin:
+			dmin = absf(p.x - r)
+			vers = Vector3(signf(r - p.x), 0, 0)
+			sur_x = false
+	var long := Vector3(1, 0, 0) if sur_x else Vector3(0, 0, 1)
+	jeu.voiture.placer(p + vers * (dmin - Ville.STATIONNEMENT) + long * 12.0, PI * 0.5 if sur_x else 0.0)
+	_camera(p + vers * recul - long * cote + Vector3(0, 1.6, 0), p + long * 1.2 + Vector3(0, 0.95, 0), 62.0)

@@ -207,9 +207,9 @@ func _draw() -> void:
 	var pointille := Color(0.92, 0.9, 0.78, 0.55)
 	var tiret := maxf(3.0, 5.0 * s)
 	for r in Monde.RZ:
-		draw_dashed_line(Vector2(versX(-ce), versY(r)), Vector2(versX(ce), versY(r)), pointille, maxf(1.0, s * 0.5), tiret)
+		_axe_pointille(Vector2(versX(-ce), versY(r)), Vector2(versX(ce), versY(r)), maxf(1.0, s * 0.5), tiret, pointille)
 	for r in Monde.RX:
-		draw_dashed_line(Vector2(versX(r), versY(-ce)), Vector2(versX(r), versY(ce)), pointille, maxf(1.0, s * 0.5), tiret)
+		_axe_pointille(Vector2(versX(r), versY(-ce)), Vector2(versX(r), versY(ce)), maxf(1.0, s * 0.5), tiret, pointille)
 	# noms des rues (grande carte, assez zoomée)
 	if not mini and s >= 0.6:
 		var tf := maxi(9, roundi(taille_police * 0.85))
@@ -227,12 +227,17 @@ func _draw() -> void:
 					draw_set_transform(Vector2.ZERO)
 	# lieux
 	var boites: Array[Rect2] = []
+	var cadre_vue := Rect2(Vector2.ZERO, size).grow(4.0)
 	for q in Monde.zones():
 		var r := Rect2(versX(float(q.x) - float(q.w) * 0.5), versY(float(q.z) - float(q.d) * 0.5), float(q.w) * s, float(q.d) * s)
 		boites.append(r)
-		draw_rect(r, Monde.couleur(q.enseigne))
-		draw_rect(r, BORD_CARTE, false, 1.0)
-		if q.immo:
+		if not cadre_vue.intersects(r):
+			continue
+		if q.immo and mini:
+			draw_rect(r.grow(2.5), Color("33e08a"))
+		draw_rect(r.grow(0.5), BORD_CARTE)
+		draw_rect(r.grow(-0.5) if minf(r.size.x, r.size.y) > 3.0 else r, Monde.couleur(q.enseigne))
+		if q.immo and not mini:
 			_rect_pointille(r.grow(1.5), Color("33e08a"), 2.5)
 	# dessins des autres domaines (police…) : méthode dessiner_carte(plan) des nœuds du groupe « dessins_carte »,
 	# sous les étiquettes et la légende
@@ -293,6 +298,22 @@ func _draw() -> void:
 		_texte("%d m" % metres, Vector2(b.x + l * 0.5, b.y - 8.0), 12, Color.WHITE, Color(0, 0, 0, 0))
 	if interactif and has_focus() and Reglages.manette_active:
 		_mire()
+
+
+## Tirets d'un axe horizontal ou vertical, en rectangles et seulement dans le cadre : le moteur regroupe les rectangles qui se
+## suivent en un seul appel de dessin (une ligne en demande un par trait ; la mini-carte est dans toutes les images).
+func _axe_pointille(a: Vector2, b: Vector2, ep: float, tiret: float, c: Color) -> void:
+	var u := (b - a).normalized()
+	var debut: float = maxf(0.0, -a.dot(u))
+	var fin: float = minf(a.distance_to(b), size.dot(u) - a.dot(u))
+	var travers := absf(u.x) * a.y + absf(u.y) * a.x
+	if travers < -ep or travers > (size.y if absf(u.x) > 0.5 else size.x) + ep:
+		return
+	var t := floorf(debut / (2.0 * tiret)) * 2.0 * tiret
+	while t < fin:
+		var p := a + u * t
+		draw_rect(Rect2(p - Vector2(u.y, u.x) * ep * 0.5, u * tiret + Vector2(u.y, u.x) * ep), c)
+		t += 2.0 * tiret
 
 
 func _rect_pointille(r: Rect2, c: Color, ep: float) -> void:
