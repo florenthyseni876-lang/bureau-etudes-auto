@@ -353,6 +353,11 @@ func _test_soir() -> Array:
 	for k in 4:
 		Interface.notifier("Il en faut encore : essai.", "info")
 	r.une_fois = Interface.notifications_visibles().count("Il en faut encore : essai.") == 1
+	# la plaque de la voiture est celle de la fiche, aussi quand la carrosserie se reconstruit
+	var lues := func() -> Array: return a.voiture_de(o3).find_children("Numero", "Label3D", true, false).map(func(t: Label3D) -> bool: return t.text == str(o3.plaque))
+	r.plaque = lues.call() == [true, true]
+	a.voiture_de(o3).changer_modele("clio4")
+	r.plaque_2 = not lues.call().has(false)
 	# le client qui vient de se garer
 	Partie.minute = 11.0 * 60.0
 	var g := a.garages["garage1"] as GarageAtelier

@@ -14,6 +14,7 @@ func tests() -> Array:
 		["Boîte manuelle séquentielle (option)", _test_boite_manuelle],
 		["Choc entre deux voitures", _test_choc_voitures],
 		["Ressenti : roulis, crissement, traces de pneus", _test_ressenti],
+		["Voiture coincée : remise en place au garage, en ville et sur les routes, jamais pendant un contrôle ni à pied", _test_coincee],
 		["Sensation de vitesse : caméra, vues (C), lignes", _test_sensation_vitesse],
 	]
 
@@ -356,3 +357,50 @@ func _test_sensation_vitesse() -> Array:
 		and vues == ["capot", "interieur", "poursuite"]
 	return [ok, "champ %d° à l'arrêt, %d° à 200 km/h ; hauteur %.2f → %.2f m ; tremblement %.3f m ; lignes %.2f ; vues : %s" % [
 		int(fov_arret), int(fov_vite), h_arret, h_vite, tremble, lignes, " → ".join(vues)]]
+
+
+func _test_coincee() -> Array:
+	var v := jeu.voiture
+	if jeu.mode != "volant":
+		jeu.monter(v)
+	var bilan: Array[String] = []
+	var bon := true
+	var reseau := Regions.instance.reseau
+	var essais: Array = [["contre le mur du Garage du Coin", Vector3(-67.2, 0, 13.4)], ["dans un pâté de maisons", Vector3(60.0, 0, 60.0)]]
+	for id: String in ["RN1", "RN3", "RN5"]:
+		for e: Dictionary in reseau.troncons:
+			if str(e.get("nom", "")) == id:
+				var c := (e.chemin as Chemin)
+				var q := c.pos(c.longueur * 0.5, 30.0)
+				essais.append(["champ au bord de la %s" % id, Vector3(q.x, 0, q.y)])
+				break
+	for x: Array in essais:
+		v.placer(x[1], 0.7)
+		await _images(3)
+		var non := VoitureCoincee.remettre(jeu)
+		await _images(30)
+		var p := v.global_position
+		var ok := non == ""
+		var g := jeu.atelier.garages["garage1"] as GarageAtelier
+		var sur_route: bool = g.dans_la_cour(p) or Itineraire.en_ville(Vector2(p.x, p.z)) and Itineraire.sur_rue(Vector2(p.x, p.z)).distance_to(Vector2(p.x, p.z)) < 3.0 \
+			or not reseau.plus_proche(p.x, p.z).is_empty()
+		# elle repart : personne ne la bloque
+		v.commande_externe = {"gaz": 0.6, "volant": 0.0, "frein": false}
+		await _images(90)
+		var fait := v.global_position.distance_to(p)
+		v.commande_externe = {}
+		ok = ok and sur_route and fait > 3.0
+		bon = bon and ok
+		bilan.append("%s : %s, repart de %.0f m%s" % [x[0], "sur la route" if sur_route else "HORS ROUTE", fait, "" if ok else " (FAUX) %s %s" % [p, non]])
+	# à pied, ou pendant un contrôle : non
+	var police := jeu.get_node("Police") as Police
+	v.placer(Vector3(0.0, 0, Ville.VOIE), PI * 0.5)
+	await _images(5)
+	police.lancer_affaire(police.envoyer(Vector2(0, Ville.VOIE), true), {"type": "feu"}, "patrouille")
+	var controle := "police" in VoitureCoincee.remettre(jeu)
+	police.finir_affaire()
+	jeu.descendre()
+	var a_pied := VoitureCoincee.remettre(jeu) != ""
+	bilan.append("pendant un contrôle : %s ; à pied : %s" % ["refusé" if controle else "ACCEPTÉ", "refusé" if a_pied else "ACCEPTÉ"])
+	bon = bon and controle and a_pied
+	return [bon, " ; ".join(bilan)]

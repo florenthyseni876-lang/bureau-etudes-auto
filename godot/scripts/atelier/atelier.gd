@@ -840,6 +840,8 @@ func _modele(v: Voiture, o: Dictionary) -> void:
 	if not str(o.get("mdl", "")) in ["", v.modele_id]:
 		v.changer_modele(str(o.mdl))
 	v.nom_affiche = "%s de %s" % [nom_voiture(o), o.client]
+	if str(o.get("plaque", "")) != "":
+		v.immatriculer(str(o.plaque))
 
 
 func demande(o: Dictionary) -> String:
