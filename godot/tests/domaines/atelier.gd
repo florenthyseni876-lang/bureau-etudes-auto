@@ -26,6 +26,7 @@ func tests() -> Array:
 		["Chaque modèle de travaux : client, devis, facture", _test_modeles],
 		["Stock : prise, commande, livraison le lendemain, capacité", _test_stock],
 		["Stock : chaque nouveau jour, l'employeur remet les pièces courantes au niveau ; à son compte, non", _test_stock_du_matin],
+		["File d'attente : à la fermeture, les clients laissent leurs clés, dit une fois ; ils sont encore là", _test_file_du_soir],
 		["Vidange complète par les gestes, du client au paiement", _test_vidange],
 		["Plaquettes avant par les panneaux, du comptoir à la facture", _test_plaquettes],
 		["Travail automatique, file d'attente, client impatient", _test_auto],
@@ -346,6 +347,38 @@ func _test_stock_du_matin() -> Array:
 		await get_tree().process_frame
 	r.regarnie = Catalogues.pieces().filter(func(p: Dictionary) -> bool: return StockAtelier.courante(p.id)).all(func(p: Dictionary) -> bool: return s.qte("garage1", p.id) == 3)
 	Partie.temps_fige = fige
+	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
+## À la fermeture, les clients de la file le disent une fois, et sont encore là le lendemain sans que la réputation bouge.
+func _test_file_du_soir() -> Array:
+	var car := jeu.get_meta("carriere") as Carriere
+	car.embaucher("meca")
+	var a := jeu.atelier
+	var r := {}
+	var messages := []
+	var avant: Variant = Interface.detournees
+	Interface.detournees = messages
+	a.reputation = 40.0
+	var auto := a.arrivees_automatiques
+	a.arrivees_automatiques = true
+	a.prochain["garage1"] = 1e9
+	for n: int in [1, 2]:
+		messages.clear()
+		a.file.clear()
+		Partie.minute = 1130.0
+		a._minute()
+		for i in n:
+			a.file.append({"client": "Mme Essai %d" % i, "ot": a.t_ouvert(), "zone": "garage1"})
+		for m: float in [1140.0, 1141.0, 1300.0]:
+			Partie.minute = m
+			a._minute()
+		var dits := messages.filter(func(x: Array) -> bool: return str(x[0]).begins_with("Fermeture"))
+		r["une_fois_%d" % n] = dits.size() == 1 and ("les clients en attente laissent leurs clés" if n > 1 else "le client en attente laisse ses clés") in str(dits[0][0])
+		r["restent_%d" % n] = a.file.size() == n and a.reputation == 40.0
+	a.file.clear()
+	a.arrivees_automatiques = auto
+	Interface.detournees = avant
 	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
 
 

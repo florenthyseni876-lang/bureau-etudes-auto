@@ -1302,8 +1302,12 @@ func _minute() -> void:
 		elif att > ReglesAtelier.PATIENCE * 0.66 and not w.get("warn", false):
 			w["warn"] = true
 			Interface.notifier("%s s'impatiente à l'accueil : libérez un pont rapidement." % w.client, "attention")
+	if Partie.minute >= ReglesAtelier.FERMETURE and not file.is_empty() and not _file_nuit:
+		_file_nuit = true
+		Interface.notifier("Fermeture : %s demain à l'ouverture." % ("les clients en attente laissent leurs clés, ils reviendront" if file.size() > 1 else "le client en attente laisse ses clés, il reviendra"), "info")
 	if not ouvert():
 		return
+	_file_nuit = false
 	var g: GarageAtelier = garages.get(zone, garages["garage1"])
 	var max_ := ReglesAtelier.voitures_max(g.capacite, niveau_max(), joueurs)
 	if not file.is_empty() and _en_cours(zone).size() < max_ and g.place_libre(jeu.voitures) >= 0:
@@ -1332,6 +1336,7 @@ func _minute() -> void:
 		_en_chemin = zone
 
 
+var _file_nuit := false          ## les clients de la file ont laissé leurs clés pour la nuit : dit une fois par soir (js/41 fileNuit)
 var _en_chemin := ""             ## garage dont le prochain client attend que sa voiture soit calculée
 
 
