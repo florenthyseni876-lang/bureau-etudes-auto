@@ -1649,6 +1649,7 @@ func _test_immo_web() -> Array:
 			"voiture":
 				var o: Dictionary = Concessions.catalogue(op[1]).filter(func(q: Dictionary) -> bool: return q.id == op[4])[0]
 				ok = car.acheter(o, op[2], op[3]).ok
+				(car.c.car as Dictionary).erase("annee")          # reprise du web (toujours 5 ans, 60 000 km) : l'écart voulu a son test (« decouverte »)
 		var t := im.totaux()
 		var moi := [Partie.argent, car.du(), a.reputation, t.valeur, t.charges, t.biens, im.places_libres()]
 		var web := [x.argent, x.du, x.rep, x.valeur, x.charges, x.biens, x.libres]
