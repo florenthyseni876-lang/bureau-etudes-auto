@@ -276,7 +276,15 @@ func _test_achat() -> Array:
 			if Concessions.reprise(v) > float(o.prix) * 0.85:
 				cheres.append("%s %d → %d" % [Concessions.nom_offre(o), o.prix, Concessions.reprise(v)])
 	r.reprises = cheres.is_empty() and n > 60
+	# le but facultatif : après le CAP, si l'on peut payer, jamais imposé, plus une fois la voiture achetée
+	r.pas_avant_cap = car.but_voiture().is_empty()
+	car.c.dipl["cap"] = 1
+	r.propose = car.but_voiture().size() == 1 and not "voiture" in str(car.objectif_courant().titre)
+	Partie.argent = 20.0
+	r.trop_cher = car.but_voiture().is_empty()
+	Partie.argent = 60000.0
 	var o1: Dictionary = Concessions.stock("concess", Partie.jour, [])[0]
 	car.acheter(o1, "cash")
 	r.achat = Concessions.reprise(car.voiture_joueur()) < float(o1.prix) and car.c.car.annee == int(o1.year)
+	r.achetee = car.but_voiture().is_empty()
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %d offres ; reprises trop chères : %s" % [r, n, cheres.slice(0, 4)]]

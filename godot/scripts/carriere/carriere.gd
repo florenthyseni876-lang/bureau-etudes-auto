@@ -618,6 +618,28 @@ func objectifs() -> Array:
 	return g
 
 
+## Acheter sa première voiture : proposé dans « Ma carrière » après le CAP, dès qu'on peut en payer une (comptant ou l'apport d'un crédit).
+## Jamais l'objectif affiché en jeu : rien n'y oblige. [] ou [{titre, manque, zone, pret}].
+func but_voiture() -> Array:
+	if not (c.car as Dictionary).is_empty() or not essai.is_empty() or not (c.dipl as Dictionary).has("cap"):
+		return []
+	var rep := Concessions.reprise(voiture_joueur())
+	var mieux := {}
+	for co: Dictionary in Concessions.CONC:
+		for o: Dictionary in Concessions.stock(str(co.id), Partie.jour, c.deal.sold):
+			if mieux.is_empty() or float(o.prix) < float(mieux.prix):
+				mieux = o
+	if mieux.is_empty():
+		return []
+	var net := maxf(0.0, float(mieux.prix) - rep)
+	var apport := Concessions.rond(net * 0.2)
+	if Partie.argent < apport:
+		return []
+	return [{"titre": "Acheter votre première voiture (si vous voulez)", "manque": [], "zone": str(mieux.conc),
+		"pret": "%s : %s, %s, votre vieille voiture reprise. Sur la carte (%s) : « Concessions… »." % [Concessions.conc(str(mieux.conc)).nom, Concessions.nom_offre(mieux),
+			("%s comptant" % Partie.euros(net)) if Partie.argent >= net else "%s maintenant puis à crédit" % Partie.euros(apport), Reglages.nom_touche("carte")]}]
+
+
 ## Objectif courant (js/42 currentGoal) : la voiture à rejoindre ou à l'essai, le tutoriel, les premiers pas du patron, sinon le premier but à
 ## long terme. Un but dont tout est rempli passe devant les autres : sans cela, la reprise du garage n'était jamais proposée.
 ## {titre, aide, zone, voiture?}.

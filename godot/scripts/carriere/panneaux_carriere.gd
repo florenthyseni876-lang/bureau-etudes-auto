@@ -63,7 +63,7 @@ static func carriere(car: Carriere) -> Panneau:
 	var t := car.tutoriel()
 	if not t.is_empty():
 		p.carte(o, "Objectif : " + str(t.titre), str(t.aide), [], [], VERT)
-	for g: Dictionary in car.objectifs():
+	for g: Dictionary in car.but_voiture() + car.objectifs():
 		p.carte(o, str(g.titre), "\n".join((g.manque as Array).map(func(x: String) -> String: return "○ " + x)) if not (g.manque as Array).is_empty() else "✓ " + str(g.get("pret", "Conditions remplies.")))
 	var oc := p.onglet("Compétences")
 	for k: Array in ReglesCarriere.competences():
