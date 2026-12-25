@@ -45,6 +45,7 @@ func tests() -> Array:
 		["0-100 km/h et vitesse maxi comparés à la version web", _test_performances],
 		["Apparition d'un nouveau modèle en jeu : pire image", _test_apparition, MESURE],
 		["Passages de roue : ni tôle ni habitacle dans l'arche (66 modèles)", _test_arches],
+		["Habitacles léger et détaillé : rien ne traverse la tôle, les vitres ni le toit (66 modèles)", _test_habitacles_dans_la_tole],
 		["Aucune forme d'emblème de marque", _test_emblemes],
 		["Extérieur : optiques vitrées, posées sur la tôle, aucun appel de dessin de plus (66 modèles)", _test_exterieur],
 		["Pièces du moteur visibles capot ouvert (66 modèles)", _test_pieces_visibles],
@@ -301,6 +302,48 @@ func _test_arches() -> Array:
 	return [defauts.is_empty(), "66 modèles ; défauts : %d %s" % [defauts.size(), " | ".join(defauts.slice(0, 12))]]
 
 
+## Les deux habitacles (léger : circulation et voitures garées ; détaillé : vue de près) restent dans la tôle, les vitres et le toit :
+## chaque triangle est vérifié tous les 6 cm, car un grand panneau plat peut traverser un flanc creusé entre deux sommets.
+func _test_habitacles_dans_la_tole() -> Array:
+	var defauts: Array[String] = []
+	var points := 0
+	for id: String in _modeles():
+		var c := Carrosserie.new()
+		add_child(c)
+		c.construire_modele(id, Color.GRAY)
+		var S: FormeCaisse = c.modele.S
+		for nom: String in ["léger", "détaillé"]:
+			if nom == "détaillé":
+				c.detailler_habitacle()
+			var pire := ""
+			var ecart := 0.004
+			for mi: MeshInstance3D in c.interieur.find_children("*", "MeshInstance3D", true, false):
+				var t := c.global_transform.affine_inverse() * mi.global_transform
+				var f := mi.mesh.get_faces()
+				for k in range(0, f.size(), 3):
+					var a := t * f[k] - c._decalage
+					var b := t * f[k + 1] - c._decalage
+					var d := t * f[k + 2] - c._decalage
+					if maxf(absf(a.x), maxf(absf(b.x), absf(d.x))) < S.hw * 0.6 and maxf(a.y, maxf(b.y, d.y)) < S.hb - 0.1:
+						continue
+					var n := clampi(ceili(maxf(a.distance_to(b), maxf(b.distance_to(d), d.distance_to(a))) / 0.06), 1, 40)
+					for i in n + 1:
+						for j in n + 1 - i:
+							var q := a + (b - a) * (float(i) / n) + (d - a) * (float(j) / n)
+							points += 1
+							if q.y < S.gc + 0.1:
+								continue
+							# en deçà de 0,54 demi-largeur, le fond du passage de roue sépare déjà l'habitacle de la roue
+							var e := maxf(absf(q.x) - maxf(S.hw * 0.54, S.demi_largeur_en(q.z, q.y)), minf(q.y - S.dessus_en(q.z, q.x), 1.0))
+							if e > ecart:
+								ecart = e
+								pire = "%s %s : %s dépasse de %.0f mm en %s" % [id, nom, mi.name, e * 1000.0, q]
+			if pire != "":
+				defauts.append(pire)
+		c.free()
+	return [defauts.is_empty(), "66 modèles, 2 habitacles, %d points ; défauts : %d %s" % [points, defauts.size(), " | ".join(defauts.slice(0, 40))]]
+
+
 func _test_exterieur() -> Array:
 	var defauts: Array[String] = []
 	var tri := [1 << 30, 0]
@@ -317,6 +360,8 @@ func _test_exterieur() -> Array:
 			var cotes := {}
 			for g: GeoVoiture in o.lens:
 				var b := g.boite_englobante()
+				if b.size.y > 0.25 and b.position.y < S.gc + 0.25:   # (antibrouillards exclus) un point mal posé au coin tirait le verre jusqu'au bas du bouclier
+					defauts.append("%s : glace de feu qui descend à %.2f m du sol" % [id, b.position.y])
 				if (b.get_center().z > 0.0) == av and b.size.y > 0.05:
 					cotes[signf(b.get_center().x)] = true
 			if cotes.size() != 2:

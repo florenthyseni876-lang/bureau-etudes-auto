@@ -33,6 +33,7 @@ func plans() -> Dictionary:
 		"voitures_formes": [15.0 * 60, _plan_formes],
 		"voitures_silhouettes": [15.0 * 60, _plan_silhouettes],
 		"voitures_marques": [15.0 * 60, _plan_marques],
+		"voitures_legers": [15.0 * 60, _plan_legers],
 		"voitures_exterieurs": [15.0 * 60, _plan_exterieurs],
 		"voitures_dessous": [11.0 * 60, _plan_sous_les_voitures],
 		"voitures_rue": [10.5 * 60, _plan_rue],
@@ -72,12 +73,17 @@ func _preparer_studio() -> void:
 		(c as CanvasLayer).visible = false
 
 
+## Garder l'habitacle léger, celui des voitures croisées en ville (de près, l'habitacle détaillé le remplace aussitôt).
+var leger := OS.get_environment("LEGER") != ""
+
+
 func _poser(id: String, pos: Vector3, cap: float, couleur: Color = ROUGE) -> Carrosserie:
 	var c := Carrosserie.new()
 	_studio.add_child(c)
 	c.construire_modele(id, couleur)
 	c.position = pos
 	c.rotation.y = cap
+	c.set_process(not leger)
 	return c
 
 
@@ -482,6 +488,18 @@ func _plan_exterieurs() -> void:
 	(await _planche_exterieurs(l)).save_png("res://captures/voitures_exterieurs%s%s.png" % ["_" + str(l[0]) if l.size() == 1 else "_planche", OS.get_environment("SUFFIXE")])
 
 
+## Les 66 modèles de près avec l'habitacle léger, quinze par planche : trois quarts avant et arrière.
+func _plan_legers() -> void:
+	leger = true
+	_preparer_studio()
+	for c in _studio.get_children():
+		if c is Carrosserie:
+			c.queue_free()
+	var l := GabaritsVoiture.MODELES.keys()
+	for k in ceili(l.size() / 15.0):
+		(await _planche_exterieurs(l.slice(k * 15, k * 15 + 15))).save_png("res://captures/voitures_leger_%d.png" % (k + 1))
+
+
 ## Une planche par marque inventée : toute sa gamme, de face et de dos.
 func _plan_marques() -> void:
 	_preparer_studio()
@@ -667,6 +685,7 @@ func _plan_formes() -> void:
 ## Une planche par catégorie de GabaritsVoiture (CATEGORIES=berline,suv : seulement celles-là) : six modèles par bande ; profil,
 ## silhouette noire, trois quarts avant, trois quarts arrière.
 func _plan_categories() -> void:
+	leger = true
 	_preparer_studio()
 	for c in _studio.get_children():
 		if c is Carrosserie:

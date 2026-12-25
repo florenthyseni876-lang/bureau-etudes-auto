@@ -62,6 +62,8 @@ static func _cle(gabarit: Dictionary, fiche: Dictionary) -> String:
 	var cles := gabarit.keys()
 	cles.sort()
 	for k in cles:
+		if k == "dans_la_tole":
+			continue                      # même forme que le modèle, déjà dans la clé
 		var v: Variant = gabarit[k]
 		if k == "paroi":
 			var x: Array = v
@@ -410,7 +412,7 @@ func _planche() -> void:
 		var rang := PackedVector3Array()
 		for q: Vector2 in _profil_planche(retrait):
 			# aux deux bouts, le bas de la planche passe au-dessus de l'aile
-			rang.append(Vector3(x, q.y if absf(x) < float(_g.W) * 0.25 else maxf(q.y, minf(_dessus_arche(q.x), cb_max)), q.x))
+			rang.append(Vector3(x, q.y if absf(x) < float(_g.W) * 0.25 else maxf(q.y, minf(_dessus_arche_pres(q.x), cb_max)), q.x))
 		rangs.append(rang)
 	_loft(rangs, _plastique_doux, "Planche")
 	var zb: float = _g.z_pare_brise_bas
@@ -791,6 +793,14 @@ func _dessus_arche(z: float) -> float:
 	return y
 
 
+## Le même, à 8 cm près : pour les points écartés dont la face ne doit pas couper l'arche entre eux.
+func _dessus_arche_pres(z: float) -> float:
+	var y := 0.0
+	for k in 5:
+		y = maxf(y, _dessus_arche(z + (k - 2) * 0.04))
+	return y
+
+
 func _banquette() -> void:
 	# l'assise tient entre les passages de roue ; le haut du dossier prend toute la largeur au-dessus d'eux
 	# (voitures basses : tout le dossier est à hauteur des passages de roue)
@@ -831,9 +841,11 @@ func _portes_et_pavillon() -> void:
 		for k in 17:
 			var z := lerpf(zb - 0.35, zl + 0.25, k / 16.0)
 			var rang := PackedVector3Array()
+			var pas := absf(zb - 0.6 - zl) / 16.0   # le bas passe au-dessus de l'aile, y compris entre deux rangs
+			var sur_aile := maxf(_dessus_arche(z), maxf(_dessus_arche(z - pas), _dessus_arche(z + pas)))
 			for h: float in [0.33, 0.6, 0.78, 0.84, cb - 0.04, cb]:
 				var creux := 0.03 if h > 0.7 and h < 0.85 else 0.0
-				rang.append(Vector3(x - cote * creux, maxf(h, _dessus_arche(z)), z))
+				rang.append(Vector3(x - cote * creux, maxf(h, sur_aile), z))
 			rangs.append(rang)
 		_loft(rangs, _plastique_doux, "Garniture")
 		# accoudoir posé sur la garniture, poignée d'ouverture dans une cuvette
@@ -966,12 +978,16 @@ func _montant(a: Vector3, b: Vector3, large: float, epais: float, cote: float) -
 		interieur = -interieur
 	var demi := dans_vitre * large * 0.5
 	var rangs := []
-	for bord: Vector3 in [a, b]:
-		var p := bord - demi   # le point donné est le bord extérieur : toute la largeur va vers l'intérieur (rien ne perce la tôle)
+	var peau: Callable = _g.get("dans_la_tole", Callable())   # le montant suit la vitre et le toit, qui sont courbes
+	for k in 15:
+		var p := a.lerp(b, k / 14.0) - demi   # le point donné est le bord extérieur : toute la largeur va vers l'intérieur (rien ne perce la tôle)
 		var rang := PackedVector3Array()
 		rang.append(p - demi)
 		rang.append(p - demi * 0.6 + interieur * epais)
 		rang.append(p + demi * 0.6 + interieur * epais)
 		rang.append(p + demi)
+		if peau.is_valid():
+			for i in rang.size():
+				rang[i] = peau.call(rang[i])
 		rangs.append(rang)
 	_loft(rangs, _plastique_doux, "Montant")

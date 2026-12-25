@@ -81,6 +81,12 @@ static func capot(S: FormeCaisse) -> Array:
 	for q: Vector2 in dernier.pts:
 		rabat.append(Vector2(q.x * 0.985, q.y - 0.05))
 	dessus.append({"z": float(dernier.z) + 0.002, "pts": rabat, "ferme": false})
+	if S.rear_lid:   # moteur arrière : ce bord-là donne sur la tôle, un second rabat ferme le jour sous le bombé
+		var premier: Dictionary = forme_k.call(S.lid_lo, 0.0, 1.0)
+		var bord := PackedVector2Array()
+		for q: Vector2 in premier.pts:
+			bord.append(Vector2(q.x * 0.985, q.y - 0.05))
+		dessus.push_front({"z": -0.002, "pts": bord, "ferme": false})
 	# dessus : faces vers le haut ; dessous (doublure) : vers le bas
 	return [GeoVoiture.loft(dessus, false), GeoVoiture.loft(dessous, true), h_len, piv_y]
 

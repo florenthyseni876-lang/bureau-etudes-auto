@@ -566,6 +566,26 @@ func x_habitacle(g: Toit, y: float) -> float:
 	return g.wg + (g.wt - g.wg) * t + 0.012 * sin(PI * t)
 
 
+## Demi-largeur de la tôle ou du vitrage à cette hauteur, et hauteur du dessus à cette distance de l'axe : ce que
+## l'habitacle ne doit jamais dépasser.
+func demi_largeur_en(z: float, y: float) -> float:
+	if z > zrb and z < zc:
+		var g := gz(z)
+		if y > g.y0:
+			return x_habitacle(g, y)
+	return x_flanc(z, y)
+
+
+func dessus_en(z: float, x: float) -> float:
+	return dessus_y(gz(z), x) if z > zrb and z < zc else top(z)
+
+
+## Le point p, ramené à `jeu` à l'intérieur du flanc et du toit.
+func dans_l_habitacle(p: Vector3, jeu: float) -> Vector3:
+	var y := minf(p.y, dessus_en(p.z, p.x) - jeu)
+	return Vector3(signf(p.x) * minf(absf(p.x), demi_largeur_en(p.z, y) - jeu), y, p.z)
+
+
 func win_top(z: float) -> float:
 	var y := maxf(toit.y(z) - _bombe_toit - 0.05, ybw_z(z) + 0.03)
 	if not sh.has("vitre_ar"):
@@ -795,9 +815,11 @@ func dans_la_tole(front: bool, xa: float, y: float) -> Vector2:
 	var tab := table_bout(front)
 	var row: Array = tab[tab.size() - 1]
 	var r: PackedVector2Array = row[1]
+	# largeur au-dessus du point seulement : sous des hanches marquées, le bas du bouclier est plus large et attirerait le feu vers le sol
 	var xmax := 0.0
 	for q in r:
-		xmax = maxf(xmax, q.x)
+		if q.y >= y:
+			xmax = maxf(xmax, q.x)
 	var yc := clampf(y, float(row[2]) + 0.01, haut_a(row, minf(xa, xmax)) - 0.012)
 	var x := 0.0
 	for k in r.size() - 1:
