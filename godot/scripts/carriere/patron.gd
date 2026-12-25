@@ -142,6 +142,16 @@ func suivre_courantes(zid: String, mn: int, cible: int) -> void:
 	g.auto.on = true
 
 
+## Le travail automatique du patron commande-t-il en express (avant 17 h, 18 € de port) ? Oui par défaut, y compris dans une partie d'avant ce
+## réglage (clé absente) ; réglé au bureau, enregistré avec le garage.
+func express(zid: String) -> bool:
+	return bool(G(zid).get("express", true))
+
+
+func basculer_express(zid: String) -> void:
+	G(zid).express = not express(zid)
+
+
 ## Commande du soir (js/66 reappro) : chaque pièce suivie sous son minimum remonte à la quantité visée, dans la limite du
 ## budget, de la place libre et du compte du garage → {n, cout, ids} ({} si rien à faire hors du soir).
 func reappro(zid: String, force := false, quand := -1.0) -> Dictionary:
