@@ -68,8 +68,17 @@ static func carriere(car: Carriere) -> Panneau:
 	var t := car.tutoriel()
 	if not t.is_empty():
 		p.carte(o, "Objectif : " + str(t.titre), str(t.aide), [], [], VERT)
-	for g: Dictionary in car.objectifs():
-		p.carte(o, str(g.titre), "\n".join((g.manque as Array).map(func(x: String) -> String: return "○ " + x)) if not (g.manque as Array).is_empty() else "✓ " + str(g.get("pret", "Conditions remplies.")))
+	var suivre := func(id: String) -> void:
+		car.choisir_but(id)
+		_rafraichir(p, func() -> void: carriere(car))
+	var buts := car.objectifs()
+	if not buts.is_empty():
+		var suivi := car.but() if car.but() == Carriere.AUCUN_BUT or buts.any(func(g: Dictionary) -> bool: return g.id == car.but()) else ""
+		PanneauxPatron._carte_boutons(p, o, "Vos buts", "Le but suivi est affiché à l'écran et sur la carte. Rien ne vous oblige : choisissez le vôtre ci-dessous, ou aucun.", [],
+			[[("✓ " if suivi == "" else "") + "But conseillé", suivre.bind("")], [("✓ " if suivi == Carriere.AUCUN_BUT else "") + "Aucun but", suivre.bind(Carriere.AUCUN_BUT)]], VERT)
+		for g: Dictionary in buts:
+			p.carte(o, str(g.titre), "\n".join((g.manque as Array).map(func(x: String) -> String: return "○ " + x)) if not (g.manque as Array).is_empty() else "✓ " + str(g.get("pret", "Conditions remplies.")), [],
+				[["✓ But suivi" if suivi == g.id else "Suivre ce but", suivre.bind(str(g.id))]], VERT if suivi == g.id else Color(0, 0, 0, 0))
 	var oc := p.onglet("Compétences")
 	for k: Array in ReglesCarriere.competences():
 		var l := car.niveau(str(k[0]))
