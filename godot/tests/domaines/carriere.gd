@@ -2113,7 +2113,10 @@ func _test_buts() -> Array:
 	# un appui sur « Revendre » ou « Ne plus travailler ici » ne fait que demander
 	for x: Array in [["Revendre le fonds", "Annuler"], ["Ne plus travailler ici", "Annuler"], ["Ne plus travailler ici", "Ne plus travailler ici"]]:
 		Interface.fermer_tout()
-		PanneauxAtelier.comptoir(a, "garage1")
+		if str(x[0]).begins_with("Revendre"):
+			PanneauxAtelier.comptoir(a, "garage1")
+		else:                                   # quitter son poste : « Ma carrière » seulement
+			PanneauxCarriere.carriere(car)
 		await _images(12)
 		_bouton_panneau(x[0]).pressed.emit()
 		await _images(12)

@@ -23,6 +23,7 @@ func _test_pannes(moitie: int) -> Array:
 
 func _test_comptoir() -> Array:
 	var a := jeu.atelier
+	a.vidange_vue = true            # la toute première voiture n'a pas de délai
 	var l := []
 	for cas: Array in [[{"tpl": "vidange"}, true], [{"tpl": "vidange"}, false], [{"symp": "demarre"}, true]]:
 		var o := a.faire_venir_client(true, (cas[0] as Dictionary).merged({"mdl": "clio5"}), "garage1")
