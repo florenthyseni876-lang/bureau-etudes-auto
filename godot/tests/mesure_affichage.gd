@@ -49,6 +49,7 @@ func _ready() -> void:
 		if jeu.camera.mode == "libre":      # caméra posée par le plan précédent
 			jeu.camera.changer_mode("pieton" if jeu.mode == "pieton" else "poursuite")
 		await (plans[nom][1] as Callable).call()
+		await compte.attendre_les_vitrines()
 		for q: int in qualites:
 			Reglages.modifier("qualite", q)
 			# l'image est calculée en petit : le rendu logiciel va plus vite et les comptes ne changent pas (la simplification des

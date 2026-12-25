@@ -5,17 +5,18 @@ extends SuiteTests
 
 ## vue → [réglage haut, réglage bas], chacun [milliers de triangles, surfaces] au plus, sans simplification au loin, rues vides
 const BUDGETS := {
-	"monde_rue_jour": [[295, 265], [195, 160]],
-	"monde_garage1_exterieur": [[215, 210], [140, 125]],
-	"hall_pieces": [[235, 150], [205, 100]],
-	"hall_banque": [[305, 200], [265, 170]],
-	"hall_pieces3": [[140, 190], [140, 190]],
-	"regions_pins_concession": [[75, 100], [75, 100]],
-	"monde_concession_rd": [[175, 155], [160, 145]],
-	"concession_hall": [[320, 240], [245, 175]],
-	"concession_hall_jour": [[295, 225], [270, 185]],
-	"usine_vallon": [[405, 280], [140, 190]],
-	"usine_marchand": [[185, 120], [165, 130]],
+	"monde_rue_jour": [[295, 265], [210, 165]],
+	"monde_garage1_exterieur": [[220, 215], [135, 115]],
+	"hall_pieces": [[330, 275], [335, 235]],
+	"hall_banque": [[330, 200], [290, 175]],
+	"hall_pieces3": [[345, 355], [220, 215]],
+	"regions_pins_avenue": [[250, 180], [235, 165]],
+	"regions_pins_concession": [[250, 245], [205, 215]],
+	"monde_concession_rd": [[280, 260], [280, 255]],
+	"concession_hall": [[320, 215], [255, 165]],
+	"concession_hall_jour": [[285, 220], [255, 170]],
+	"usine_vallon": [[400, 250], [190, 185]],
+	"usine_marchand": [[190, 120], [165, 120]],
 	"logis_studio": [[10, 25], [10, 25]],
 	"logis_villa": [[115, 25], [115, 25]],
 }
@@ -26,6 +27,8 @@ func tests() -> Array:
 		["Budget d'affichage de chaque lieu, en réglage haut et en réglage bas", _test_budgets],
 		["Réglage bas : nettement moins de triangles et un tiers d'appels en moins dans la rue ; tout revient en réglage haut", _test_reglage_bas],
 		["Passants et voitures : seulement ceux que l'on voit, plus simples au loin ; tous derrière soi avec le rétroviseur", _test_foule],
+		["Voiture garée : ombre simple, puis la vraie dès qu'on l'approche, la conduit ou ouvre son capot ; elle suit la voiture", _test_ombre_garee],
+		["Visite d'une salle : voiture vendue, bien acheté et voiture livrée pendant la visite sont justes à la sortie", _test_retour_de_visite],
 		["Chaque voiture se voit à toute distance : corps détaillé ou corps simple, jamais aucun des deux", _test_voitures_entieres],
 		["La ville au loin n'est plus dessinée, ses lampadaires éclairent encore les régions ; elle revient en approchant", _test_ville_au_loin],
 		["Sous la ville : rien de la surface n'est dessiné, le soleil est éteint, les ombres des lampes suivent le réglage", _test_salles],
@@ -47,6 +50,10 @@ func _voir(plans: Dictionary, vue: String) -> Dictionary:
 		jeu.camera.changer_mode("pieton" if jeu.mode == "pieton" else "poursuite")
 	Partie.minute = plans[vue][0]
 	await (plans[vue][1] as Callable).call()
+	# les alentours construits : sans cela, le second compte du même lieu en voit plus que le premier
+	var ou := get_viewport().get_camera_3d().global_position
+	await Regions.instance.preparer_autour(ou.x, ou.z, true)
+	await CompteAffichage.new(jeu).attendre_les_vitrines()
 	await _images(8)
 	return CompteAffichage.new(jeu).compter(get_viewport().get_camera_3d())
 
@@ -90,7 +97,7 @@ func _test_reglage_bas() -> Array:
 		releves.append(CompteAffichage.new(jeu).compter(get_viewport().get_camera_3d()))
 	Partie.temps_fige = false
 	var r := {}
-	r.triangles = releves[1].triangles < releves[0].triangles * 0.7      # la moitié avec les forêts autour de la ville, pas toujours construites ici
+	r.triangles = releves[1].triangles < releves[0].triangles * 0.75      # moins de la moitié sur une vraie image (outils/mesure_affichage.sh) : sans affichage, les arbres ne sont pas comptés
 	r.surfaces = releves[1].surfaces < releves[0].surfaces * 0.7
 	r.retour = releves[2].triangles > releves[0].triangles * 0.88 and releves[2].surfaces > releves[0].surfaces * 0.85      # les abords se construisent encore
 	return [r.values().all(func(v: bool) -> bool: return v), "%s ; %s" % [r, releves.map(func(c: Dictionary) -> String: return "%d k, %d" % [c.triangles / 1000, c.surfaces])]]
@@ -134,6 +141,87 @@ func _test_foule() -> Array:
 	c.vider()
 	c.imposer_densite(0, 0)
 	return [r.values().all(func(v: bool) -> bool: return v), "%s ; %d personnes dehors, %d dans le champ, %d dessinées ; %d voitures dessinées" % [r, gens.size(), vus, avant, montrees]]
+
+
+func _garee(z: float) -> Voiture:
+	var v := jeu.ajouter_voiture(Color("8a2020"), Vector3(6.0, 0.0, z), 0.0)
+	v.carrosserie.ombre_simplifiee()
+	return v
+
+
+func _ombre(v: Voiture) -> String:
+	var simple := v.carrosserie.find_children("Ombre", "MeshInstance3D", true, false).filter(func(n: Node) -> bool: return not n.is_queued_for_deletion())
+	var vraie := v.carrosserie.caisse.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return "les deux" if vraie and not simple.is_empty() else ("vraie" if vraie else ("simple" if not simple.is_empty() else "aucune"))
+
+
+func _test_ombre_garee() -> Array:
+	var r := {}
+	jeu.descendre()
+	jeu.camera.changer_mode("libre")
+	jeu.camera.global_position = Vector3(6.0, 3.0, 200.0)
+	var a := _garee(60.0)
+	var b := _garee(80.0)
+	var c := _garee(100.0)
+	await _images(3)
+	r.garees = [a, b, c].all(func(v: Voiture) -> bool: return _ombre(v) == "simple")
+	# poussée : l'ombre suit
+	var o := a.carrosserie.find_children("Ombre", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	var avant := o.global_position - a.global_position
+	a.placer(Vector3(9.0, 0.0, 62.0), 0.0)
+	await _images(3)
+	r.suit = (o.global_position - a.global_position).distance_to(avant) < 0.1
+	# capot ouvert, conduite (à soi, volée ou à l'essai : toujours `monter`), approche à pied
+	a.carrosserie.regler_capot(0.5)
+	r.capot = _ombre(a) == "vraie"
+	jeu.monter(b)
+	jeu.camera.changer_mode("libre")
+	jeu.camera.global_position = Vector3(6.0, 3.0, 200.0)
+	await _images(3)
+	r.conduite = _ombre(b) == "vraie"
+	jeu.descendre()
+	jeu.camera.changer_mode("libre")
+	jeu.camera.global_position = c.global_position + Vector3(4.0, 1.7, 0.0)
+	await _images(3)
+	r.approche = _ombre(c) == "vraie"
+	for v: Voiture in [a, b, c]:
+		jeu.retirer_voiture(v)
+	await _images(2)
+	return [r.values().all(func(v: bool) -> bool: return v), str(r)]
+
+
+func _test_retour_de_visite() -> Array:
+	var r := {}
+	jeu.descendre()
+	var car := jeu.get_meta("carriere") as Carriere
+	var vendue := jeu.ajouter_voiture(Color("2a4a8a"), Vector3(6.0, 0.0, 60.0), 0.0)
+	var restee := jeu.ajouter_voiture(Color("2a4a8a"), Vector3(6.0, 0.0, 80.0), 0.0)
+	car.immo.maj_monde()
+	var id := ""
+	for p: String in car.immo._panneaux:
+		if (car.immo._panneaux[p] as Node3D).visible:
+			id = p
+			break
+	var panneau := car.immo._panneaux[id] as Node3D
+	car.logis.entrer("appart")
+	await _images(4)
+	r.cachees = not vendue.visible and not restee.visible and not panneau.visible
+	jeu.retirer_voiture(vendue)
+	var livree := jeu.ajouter_voiture(Color("2a4a8a"), Vector3(6.0, 0.0, 100.0), 0.0)
+	(car.immo.s.owned as Dictionary)[id] = {"mode": "achat", "since": 1, "paidTo": 1}
+	await _images(3)
+	car.logis.sortir()
+	await _images(3)
+	r.vendue = not is_instance_valid(vendue)
+	r.restee = restee.visible
+	r.livree = livree.visible
+	r.panneau = not panneau.visible
+	(car.immo.s.owned as Dictionary).erase(id)
+	car.immo.maj_monde()
+	r.revendu = panneau.visible
+	for v: Voiture in [restee, livree]:
+		jeu.retirer_voiture(v)
+	return [r.values().all(func(v: bool) -> bool: return v), "%s ; bien : %s" % [r, id]]
 
 
 func _test_voitures_entieres() -> Array:

@@ -74,6 +74,7 @@ func _cacher_la_surface(oui: bool) -> void:
 			if is_instance_valid(n):
 				n.visible = true
 		_caches.clear()
+		carriere.immo.maj_monde()      # un bien acheté pendant la visite (ou par l'associé) n'a plus son panneau
 		return
 	var surface: Array = [jeu.ville, jeu.garage, Regions.instance, jeu.get_node_or_null("Circulation"), jeu.get_node_or_null("Police/Commissariat"), jeu.get_node_or_null("Police/PanneauxLimite")]
 	surface.append_array(jeu.voitures)

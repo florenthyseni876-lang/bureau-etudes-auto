@@ -58,6 +58,7 @@ func _ready() -> void:
 		if jeu.camera.mode == "libre":      # caméra posée par le plan précédent
 			jeu.camera.changer_mode("pieton" if jeu.mode == "pieton" else "poursuite")
 		await (plans[nom][1] as Callable).call()
+		await CompteAffichage.new(jeu).attendre_les_vitrines()
 		await _attendre(24)
 		var img := get_viewport().get_texture().get_image()
 		# en mode Compatibility, les images sont préfixées « compat_ » (elles ne remplacent pas celles du rendu Forward+)
