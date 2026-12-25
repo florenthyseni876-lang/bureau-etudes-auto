@@ -50,6 +50,8 @@ func _ready() -> void:
 			push_warning("Capture inconnue : " + nom)
 			continue
 		Partie.minute = plans[nom][0]
+		if jeu.camera.mode == "libre":      # caméra posée par le plan précédent
+			jeu.camera.changer_mode("pieton" if jeu.mode == "pieton" else "poursuite")
 		await (plans[nom][1] as Callable).call()
 		await _attendre(24)
 		var img := get_viewport().get_texture().get_image()

@@ -44,6 +44,8 @@ func _ready() -> void:
 			push_warning("Plan inconnu : " + nom)
 			continue
 		Partie.minute = plans[nom][0]
+		if jeu.camera.mode == "libre":      # caméra posée par le plan précédent
+			jeu.camera.changer_mode("pieton" if jeu.mode == "pieton" else "poursuite")
 		await (plans[nom][1] as Callable).call()
 		for q: int in qualites:
 			Reglages.modifier("qualite", q)
