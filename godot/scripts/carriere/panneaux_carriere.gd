@@ -72,7 +72,8 @@ static func carriere(car: Carriere) -> Panneau:
 		var a := ReglesCarriere.xp_niveau(l)
 		var b := ReglesCarriere.xp_niveau(l + 1)
 		var pct := 100 if l >= 10 else int(clampf((x - a) / (b - a) * 100.0, 0.0, 100.0))
-		p.carte(oc, "%s · niveau %d" % [k[1], l], "%d points · %d %% vers le niveau %d" % [int(x), pct, l + 1] if l < 10 else "%d points · niveau maximal" % int(x))
+		p.carte(oc, "%s · niveau %d" % [k[1], l], ("%d points · %d %% vers le niveau %d" % [int(x), pct, l + 1] if l < 10 else "%d points · niveau maximal" % int(x))
+			+ ("\nLes clients ne confient pas ces travaux à un débutant : commencez par un stage, au centre de formation." if car.stage_obligatoire(str(k[0])) else ""))
 	p.carte(oc, "Réputation · %d / 100" % int(ReglesAtelier.rond(car.reputation())), "Elle monte avec les clients satisfaits et les diplômes ; elle ouvre les meilleurs garages et la banque.")
 	var od := p.onglet("Diplômes et argent")
 	var dipl := (c.dipl as Dictionary).keys().map(func(k: String) -> String: return "✓ " + str(ReglesCarriere.diplome(k).nom))
@@ -240,7 +241,7 @@ static func _comptoir_coin(car: Carriere, p: Panneau, ct: Container, rouvrir: Ca
 			Interface.notifier(r if r != "" else "Le Garage du Coin est à vous ! Vous encaissez les factures, et payez les pièces et le loyer. Le compte du garage démarre avec %s." % _e(float(own.reserve)), "attention" if r != "" else "bien")
 			rouvrir.call(), car.raison_reprise() == ""])
 	elif c.emp == "patron":
-		texte += "\nVous êtes propriétaire du garage. Loyer et charges : %s par jour de jeu.\nVous pouvez aussi travailler ailleurs en gardant le garage, dès que vous avez un salarié : présentez-vous à l'accueil d'un autre garage." % _e(120.0)
+		texte += "\nVous êtes propriétaire du garage. Loyer et charges : %s par jour de jeu.\nVous pouvez aussi travailler ailleurs en gardant le garage : présentez-vous à l'accueil d'un autre garage. Un salarié le fait tourner sans vous ; seul, vous réparez le soir les voitures qu'on y dépose." % _e(120.0)
 		boutons.append(_bouton_recruter(car, p, "garage1"))
 		boutons.append(["Compte du garage", func() -> void:
 			p.fermer()
