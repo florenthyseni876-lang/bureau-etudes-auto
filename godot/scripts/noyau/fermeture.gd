@@ -10,6 +10,10 @@ extends RefCounted
 ## On ferme donc la partie (elle interrompt ses calculs), on arrête le rendu (plus de matériau à compiler), on laisse la file se
 ## vider, puis on quitte.
 
+## Groupe des nœuds dont `quitter()` est appelé avant tout le reste : finir les calculs peut prendre quelques secondes sur un petit
+## processeur, et l'ami qui joue avec nous doit savoir tout de suite que l'on s'en va.
+const EN_PREMIER := "quitter_en_premier"
+
 static var en_cours := false
 
 
@@ -17,6 +21,7 @@ static func quitter(arbre: SceneTree, code := 0) -> void:
 	if en_cours:
 		return
 	en_cours = true
+	arbre.call_group(EN_PREMIER, "quitter")
 	RenderingServer.render_loop_enabled = false
 	if arbre.current_scene:
 		arbre.current_scene.queue_free()
