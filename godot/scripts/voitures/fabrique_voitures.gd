@@ -191,6 +191,7 @@ static func _construire(car: Dictionary) -> Dictionary:
 	FlancsVoiture.coquilles_de_roue(S, o)
 	FlancsVoiture.trappe_carburant(S, o)
 	FlancsVoiture.ligne_de_hayon(S, o)
+	FlancsVoiture.flancs_toles(S, o)
 	FlancsVoiture.becquet(S, o)
 	FlancsVoiture.baguettes(S, o)
 	FlancsVoiture.barres_de_toit(S, o)
@@ -234,7 +235,8 @@ static func _construire(car: Dictionary) -> Dictionary:
 	var ubel := GeoVoiture.new()
 	var rangee := func(z: float, de: int, a: int) -> Dictionary:
 		var wf := S.end_f(z).x
-		var y := S.yb(z) - 0.002
+		# aux deux bouts, le plancher se cache derrière le bas du pare-chocs
+		var y := S.yb(z) + (0.02 if z > S.zf - 0.4 or z < S.zr + 0.4 else -0.002)
 		var y_f := S.yfl(z) + 0.108
 		var ax := 0.86 * hw * wf
 		var mx := 0.62 * hw * wf

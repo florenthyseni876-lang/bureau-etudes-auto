@@ -100,6 +100,8 @@ static func calandre(S: FormeCaisse, o: Dictionary, v: Dictionary, yh: float, si
 	var yt := yh - 0.008
 	# la calandre laisse la place de la plaque : elle se tasse sur les nez bas
 	var H := maxf(0.045, minf(clampf(float(g.h) * 1.25, 0.075, 0.16), yt - S.gc - 0.33))
+	if S.sh.has("pare_chocs"):
+		H = maxf(0.05, minf(H, yt - S.haut_pare_chocs(true) - 0.012))      # elle s'arrête au-dessus de la tablette du pare-chocs
 	var W := minf(S.hw * 0.5, S.hw * float(v.lampe.xi) - 0.035)
 	S.reperes.bas_calandre = yt - H
 	for d: Array in sig.calandre:
@@ -141,19 +143,50 @@ static func prise_d_air(S: FormeCaisse, o: Dictionary, v: Dictionary) -> void:
 		o.trim.append(A.applique(S, true, arc.call(0.0, 0.012), 24, 1, A.BORD))
 		o.trim.append(A.applique(S, true, A.quad([_q(-hw * 0.9, y0 - 0.03), _q(hw * 0.9, y0 - 0.03), _q(hw * 0.9, y0 - 0.065), _q(-hw * 0.9, y0 - 0.065)]), 16, 1, A.BORD))
 		return
-	O.ouverture(S, o, true, [_q(-w, y1), _q(w, y1), _q(w * 0.92, y0), _q(-w * 0.92, y0)], 0.026, "lames", 0.035, 0.0115)
-	for sg: float in [-1.0, 1.0]:
-		var xi := sg * (w + 0.05)
-		var xo := sg * hw * 0.97
-		var cy := y0 + float(p.h) * 0.55
-		o.dark.append(O.peau(S, true, [_q(xi, y1 + 0.03), _q(xo, y1 + 0.06), _q(xo, y0 + 0.01), _q(xi + sg * 0.03, y0)], 0.0, 0.0105, 0.0135))
-		o.trim.append(A.applique(S, true, A.quad([_q(xi, y1 + 0.038), _q(xo, y1 + 0.068), _q(xo, y1 + 0.052), _q(xi, y1 + 0.022)]), 6, 1, A.BORD))
-		# antibrouillard : cuvette et glace bombée (éteint, donc pas la matière des phares)
-		var xb := lerpf(xi, xo, 0.55)
-		o.trim.append(O.cuvette(S, true, xb, cy, 0.042, 0.011, -0.8))
-		o.mirror.append(O.cuvette(S, true, xb, cy, 0.031, 0.02, 1.5))
-		o.lens.append(O.cuvette(S, true, xb, cy, 0.032, 0.022, -0.6, 20, 0.008))
-	o.trim.append(A.applique(S, true, A.quad([_q(-hw * 0.9, y0 - 0.02), _q(hw * 0.9, y0 - 0.02), _q(hw * 0.9, y0 - 0.055), _q(-hw * 0.9, y0 - 0.055)]), 16, 1, A.BORD))
+	match str(S.sh.get("bas_face", "large")):
+		"basse":
+			# bouche basse, prises d'angle verticales ; bas couleur carrosserie
+			O.ouverture(S, o, true, [_q(-hw * 0.56, y0 + 0.075), _q(hw * 0.56, y0 + 0.075), _q(hw * 0.5, y0 - 0.015), _q(-hw * 0.5, y0 - 0.015)], 0.024, "lames", 0.03, 0.006)
+			for sg: float in [-1.0, 1.0]:
+				var xa := sg * hw * 0.78
+				var c := [_q(xa, y1 + 0.03), _q(sg * hw * 0.9, y1 + 0.05), _q(sg * hw * 0.93, y0 + 0.01), _q(sg * hw * 0.82, y0 + 0.01)]
+				O.ouverture(S, o, true, c, 0.03, "lisse", 0.02, 0.004)
+				antibrouillard(S, o, sg * hw * 0.865, y0 + 0.045, 0.024)
+		"fine":
+			# lame fine soulignée d'un trait, tout le bas couleur carrosserie
+			O.ouverture(S, o, true, [_q(-hw * 0.7, y0 + 0.06), _q(hw * 0.7, y0 + 0.06), _q(hw * 0.66, y0 + 0.012), _q(-hw * 0.66, y0 + 0.012)], 0.02, "lisse", 0.02, 0.005)
+			o.chrome.append(O.lame(S, true, _q(-hw * 0.72, y0 + 0.004), _q(hw * 0.72, y0 + 0.004), 0.01, 0.01, 0.016))
+			for sg: float in [-1.0, 1.0]:
+				antibrouillard(S, o, sg * hw * 0.8, y0 + 0.036, 0.026)
+		"simple":
+			# années 1990 et 2000 : bande de protection sur toute la largeur, petite grille centrale, antibrouillards ronds
+			var yb := S.haut_pare_chocs(true) - 0.03 if S.sh.has("pare_chocs") else y1 + 0.05
+			for sg: float in [-1.0, 1.0]:
+				o.trim.append(A.applique(S, true, A.quad([_q(sg * 0.3, yb - 0.02), _q(sg * hw * 0.97, yb - 0.02), _q(sg * hw * 0.97, yb - 0.075), _q(sg * 0.3, yb - 0.075)]), 8, 2, 0.014))
+				antibrouillard(S, o, sg * hw * 0.72, y0 + 0.035, 0.036)
+			O.ouverture(S, o, true, [_q(-hw * 0.42, y0 + 0.07), _q(hw * 0.42, y0 + 0.07), _q(hw * 0.42, y0), _q(-hw * 0.42, y0)], 0.022, "lames", 0.012, 0.005)
+		"sport":
+			# trois prises séparées par des montants peints : pas de bande noire
+			O.ouverture(S, o, true, [_q(-hw * 0.3, y0 + 0.05), _q(hw * 0.3, y0 + 0.05), _q(hw * 0.24, y0 - 0.02), _q(-hw * 0.24, y0 - 0.02)], 0.02, "nid", 0.02, 0.005)
+			for sg: float in [-1.0, 1.0]:
+				O.ouverture(S, o, true, [_q(sg * hw * 0.42, y0 + 0.11), _q(sg * hw * 0.92, y0 + 0.15), _q(sg * hw * 0.9, y0 + 0.01), _q(sg * hw * 0.5, y0 - 0.015)], 0.026, "nid", 0.03, 0.005)
+		_:
+			jupe(S, o, true, S.gc + 0.1, 0.1)
+			O.ouverture(S, o, true, [_q(-w, y1), _q(w, y1), _q(w * 0.92, y0), _q(-w * 0.92, y0)], 0.026, "lames", 0.035, 0.0115)
+			for sg: float in [-1.0, 1.0]:
+				var xi := sg * (w + 0.05)
+				var xo := sg * hw * 0.97
+				o.dark.append(O.peau(S, true, [_q(xi, y1 + 0.03), _q(xo, y1 + 0.06), _q(xo, y0 + 0.01), _q(xi + sg * 0.03, y0)], 0.0, 0.0105, 0.0135))
+				o.trim.append(A.applique(S, true, A.quad([_q(xi, y1 + 0.038), _q(xo, y1 + 0.068), _q(xo, y1 + 0.052), _q(xi, y1 + 0.022)]), 6, 1, A.BORD))
+				antibrouillard(S, o, lerpf(xi, xo, 0.55), y0 + float(p.h) * 0.55, 0.031)
+			o.trim.append(A.applique(S, true, A.quad([_q(-hw * 0.9, y0 - 0.02), _q(hw * 0.9, y0 - 0.02), _q(hw * 0.9, y0 - 0.055), _q(-hw * 0.9, y0 - 0.055)]), 16, 1, A.BORD))
+
+
+## Antibrouillard : cuvette et glace bombée (éteint, donc pas la matière des phares).
+static func antibrouillard(S: FormeCaisse, o: Dictionary, x: float, y: float, r: float) -> void:
+	o.trim.append(O.cuvette(S, true, x, y, r * 1.35, 0.011, -0.8))
+	o.mirror.append(O.cuvette(S, true, x, y, r, 0.02, 1.5))
+	o.lens.append(O.cuvette(S, true, x, y, r * 1.03, 0.022, -0.6, 20, 0.008))
 
 
 ## Bas de pare-chocs en plastique noir sur toute la largeur (deux tons).
@@ -188,7 +221,6 @@ static func visage(S: FormeCaisse, o: Dictionary) -> Vector3:
 			O.traits(S, true, o.head, c, sig.jour, 0.009, A.INTERNE - 0.003, float(lampe.get("tour", 0.0)))
 	calandre(S, o, v, yh, sig)
 	support_neutre(S, o, clampf(yh - 0.035, minf(PoupeVoiture.hauteur_plaque(S) + 0.1, S.hn - 0.045), 9.0))
-	jupe(S, o, true, S.gc + 0.1, 0.1)
 	prise_d_air(S, o, v)
 	var c: Array = cotes[0]
 	var yp := yh - float(lampe.h) * 0.5

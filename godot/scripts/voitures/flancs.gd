@@ -134,14 +134,23 @@ static func airbumps(S: FormeCaisse, o: Dictionary) -> void:
 static func ecopes(S: FormeCaisse, o: Dictionary) -> void:
 	if str(S.car.get("body", "")) != "mid":
 		return
-	var z1 := S.arz + S.arch_r(S.tR.rt) + 0.06
-	var z0 := z1 + 0.28
-	var yh := S.hb - 0.07
-	var yl := S.hb - 0.27
+	# grande prise d'air entre la porte et la roue, garnie de lames, avec un jonc peint
+	var z1 := S.arz + S.arch_r(S.tR.rt) + 0.045
+	var z0 := z1 + 0.27
+	var yh := S.hb - 0.05
+	var yl := S.gc + 0.2
 	for sg: float in [-1.0, 1.0]:
-		var fn := func(s2: float, t: float) -> Vector2:
-			return Vector2(lerpf(z0, z1, s2), lerpf(lerpf(yh - 0.1, yh, s2), lerpf(yl + 0.08, yl, s2), t))
-		o.dark.append(A.applique_flanc(S, sg, fn, 8, 3, 0.006))
+		var bord := func(s2: float, t: float) -> Vector2:
+			var y := lerpf(lerpf(yh - 0.07, yh, s2), lerpf(yl + 0.14, yl + 0.03, s2), t)
+			return Vector2(lerpf(z0 - 0.06 * t, z1, s2), y)
+		o.dark.append(A.applique_flanc(S, sg, bord, 8, 10, 0.006))
+		for k in range(1, 6):
+			var t0 := k / 6.0
+			o.trim.append(A.applique_flanc(S, sg, func(s2: float, t: float) -> Vector2:
+				return bord.call(0.06 + 0.88 * s2, t0 + (t - 0.5) * 0.045), 6, 1, 0.014))
+		o.paint.append(A.applique_flanc(S, sg, func(s2: float, t: float) -> Vector2:
+			var q: Vector2 = bord.call(0.0, s2)
+			return Vector2(q.x + 0.018 - 0.03 * t, q.y), 12, 1, 0.02))
 
 
 static func bas_de_caisse(S: FormeCaisse, o: Dictionary) -> void:
@@ -230,6 +239,18 @@ static func ligne_de_hayon(S: FormeCaisse, o: Dictionary) -> void:
 	for sg: float in [-1.0, 1.0]:
 		A.trait_sur_face(S, o.dark, false, Vector2(sg * x, bas), Vector2(sg * x, haut), 0.006, 0.006)
 	A.trait_sur_face(S, o.dark, false, Vector2(-x, bas), Vector2(x, bas), 0.006, 0.006)
+	if S.sh.get("tole_arriere", false):
+		# portes battantes : joint au milieu du bas jusqu'au toit, poignée, charnières et nervures de tôle
+		A.trait_sur_face(S, o.dark, false, Vector2(0.0, bas), Vector2(0.0, haut), 0.008, 0.006)
+		o.trim.append(A.applique(S, false, A.quad([Vector2(-0.16, haut - 0.12), Vector2(-0.03, haut - 0.12), Vector2(-0.03, haut - 0.15), Vector2(-0.16, haut - 0.15)]), 3, 1, 0.022))
+		var joint := PackedVector3Array()
+		for k in 9:
+			var z := S.z_le_long(S.zrb, S.zRr, k / 8.0)
+			joint.append(S.point_dessus(0.0, z, 0.002))
+		o.dark.append(GeoVoiture.tube(joint, 0.004, 4))
+		for sg: float in [-1.0, 1.0]:
+			for y: float in [bas + 0.12, haut - 0.1]:
+				o.trim.append(A.applique(S, false, A.quad([Vector2(sg * (x - 0.06), y + 0.025), Vector2(sg * (x + 0.03), y + 0.025), Vector2(sg * (x + 0.03), y - 0.025), Vector2(sg * (x - 0.06), y - 0.025)]), 2, 1, 0.02))
 
 
 ## Baguette de protection le long de chaque porte (citadines et généralistes).
@@ -248,6 +269,28 @@ static func baguette_de_porte(S: FormeCaisse, o: Dictionary) -> void:
 			for k in 13:
 				pts.append(A.surface_flanc(S, sg, lerpf(p[0] - 0.05, p[1] + 0.05, k / 12.0), y, 0.0035))
 			o.trim.append(GeoVoiture.tube(pts, 0.011, 5))
+
+
+## Utilitaire tôlé : rail de la porte latérale coulissante et grands panneaux emboutis à la place des vitres.
+static func flancs_toles(S: FormeCaisse, o: Dictionary) -> void:
+	if not S.sh.get("vitres_avant_seules", false):
+		return
+	var y := S.hb - 0.02
+	var z0 := float(S.reperes.d_rear) - 0.04
+	for sg: float in [-1.0, 1.0]:
+		o.dark.append(A.applique_flanc(S, sg, func(s: float, t: float) -> Vector2: return Vector2(lerpf(S.arz + 0.35, S.zr + 0.32, s), y - 0.03 * t), 10, 1, 0.006))
+		var fin := S.zRr + 0.12
+		var milieu := lerpf(z0, fin, 0.5)
+		for p: Array in [[z0 - 0.05, milieu + 0.05], [milieu - 0.05, fin]]:
+			var cadre := PackedVector3Array()
+			for k in 25:
+				# contour arrondi du panneau
+				var a := k / 24.0 * TAU
+				var c := Vector2(signf(cos(a)) * pow(absf(cos(a)), 0.35), signf(sin(a)) * pow(absf(sin(a)), 0.35))
+				var z := lerpf(p[1], p[0], c.x * 0.5 + 0.5)
+				var yy := lerpf(S.ybw + 0.05, minf(S.gz(z).yW, S.roof_y(z)) - 0.12, c.y * 0.5 + 0.5)
+				cadre.append(Vector3(sg * (S.x_habitacle(S.gz(z), yy) + 0.001), yy, z))
+			o.paint.append(GeoVoiture.tube(cadre, 0.009, 5))
 
 
 static func trappe_carburant(S: FormeCaisse, o: Dictionary) -> void:
@@ -317,7 +360,7 @@ static func essuie_glaces(S: FormeCaisse, o: Dictionary) -> void:
 		S.reperes.essuie_glace = Vector3(aw * 0.5, wy + 0.004, wz)
 	S.reperes.angle_essuie_glace = th
 	var body := str(S.car.get("body", ""))
-	if body != "sedan" and body != "coupe" and body != "mid" and body != "rear":
+	if body != "sedan" and body != "coupe" and body != "mid" and body != "rear" and not S.sh.get("tole_arriere", false):
 		var rz := S.z_le_long(S.z_lun_haut, S.z_lun_bas, 0.8)
 		var gr := S.gz(rz)
 		var ry := S.toit_y(gr, 0.0) + 0.024

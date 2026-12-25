@@ -452,7 +452,9 @@ func detailler_habitacle() -> void:
 		# largeur utile entre les portes : la tôle peut être creusée sous l'arête du flanc
 		"demi_porte": range(9).map(func(k: int) -> float:
 			var z := lerpf(S.afz - S.arch_r(S.tF.rt) - 0.05, S.arz + S.arch_r(S.tR.rt) + 0.05, k / 8.0)
-			return minf(S.x_flanc(z, S.gc + 0.32), S.x_flanc(z, (S.gc + 0.2 + S.hb) * 0.5))).min(),
+			return minf(S.x_flanc(z, S.gc + 0.2), minf(S.x_flanc(z, S.gc + 0.32), S.x_flanc(z, (S.gc + 0.2 + S.hb) * 0.5)))).min(),
+		"demi_plancher": range(9).map(func(k: int) -> float:
+			return S.x_flanc(lerpf(S.afz - S.arch_r(S.tF.rt) - 0.03, S.arz + S.arch_r(S.tR.rt) + 0.03, k / 8.0), 0.3)).min(),
 		"arches": Vector2(S.afz - S.arch_r(S.tF.rt) - 0.02 + dz, S.arz + S.arch_r(S.tR.rt) + 0.02 + dz),
 		# profil réel du modèle (pour que les montants de l'habitacle restent sous le pavillon)
 		"z_montant_b": (S.pilier_z[0] if S.pilier_z.size() > 0 else (S.zS + S.zE) * 0.5) + dz,

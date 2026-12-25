@@ -399,7 +399,7 @@ func _profil_planche(retrait: float) -> PackedVector2Array:
 
 
 func _planche() -> void:
-	var demi := float(_g.W) * 0.5 - 0.09
+	var demi := minf(float(_g.W) * 0.5 - 0.09, float(_g.get("demi_porte", _g.W)) - 0.045)
 	var rangs := []
 	var n := 28
 	var cb_max := float(_g.ceinture) - 0.1
@@ -422,8 +422,8 @@ func _planche() -> void:
 	for k in n + 1:
 		var x := lerpf(-demi + 0.02, demi - 0.02, float(k) / n)
 		var r := smoothstep(0.75, 1.0, absf(x) / demi) * 0.14
-		rang_a.append(Vector3(x, cb - 0.205, lev + r - 0.003))
-		rang_b.append(Vector3(x, cb - 0.22, lev + r + 0.002))
+		rang_a.append(Vector3(x, cb - 0.205 if absf(x) < float(_g.W) * 0.25 else maxf(cb - 0.205, minf(_dessus_arche(lev + r - 0.003), cb_max)), lev + r - 0.003))
+		rang_b.append(Vector3(x, cb - 0.22 if absf(x) < float(_g.W) * 0.25 else maxf(cb - 0.22, minf(_dessus_arche(lev + r + 0.002), cb_max)), lev + r + 0.002))
 	_loft([rang_a, rang_b], _accent, "Baguette")
 	# bandeau clair sous la baguette (insert)
 	var rang_c := PackedVector3Array()
@@ -431,8 +431,8 @@ func _planche() -> void:
 	for k in n + 1:
 		var x := lerpf(-demi + 0.02, demi - 0.02, float(k) / n)
 		var r := smoothstep(0.75, 1.0, absf(x) / demi) * 0.14
-		rang_c.append(Vector3(x, cb - 0.225, lev + r - 0.002))
-		rang_d.append(Vector3(x, cb - 0.29, lev + r + 0.028))
+		rang_c.append(Vector3(x, cb - 0.225 if absf(x) < float(_g.W) * 0.25 else maxf(cb - 0.225, minf(_dessus_arche(lev + r - 0.002), cb_max)), lev + r - 0.002))
+		rang_d.append(Vector3(x, cb - 0.29 if absf(x) < float(_g.W) * 0.25 else maxf(cb - 0.29, minf(_dessus_arche(lev + r + 0.028), cb_max)), lev + r + 0.028))
 	_loft([rang_c, rang_d], _insert, "Insert")
 	# aérateurs (grilles) : deux au centre, un à chaque extrémité
 	for x: float in [0.13, -0.13, demi - 0.12, -demi + 0.12]:
@@ -456,14 +456,14 @@ func _planche() -> void:
 	_habillage_des_ailes(zb + 0.15, haut)
 	Outils3D.boite(self, Vector3(float(_g.W) * 0.51, 0.03, 2.7), Vector3(0, 0.3, -0.3), _moquette)
 	var arches: Vector2 = _g.get("arches", Vector2(0.95, -0.95))   # fin de l'arche avant, début de l'arche arrière
-	Outils3D.boite(self, Vector3(float(_g.W) - 0.16, 0.03, arches.x - arches.y), Vector3(0, 0.301, (arches.x + arches.y) * 0.5), _moquette)
+	Outils3D.boite(self, Vector3(minf(float(_g.W) - 0.16, 2.0 * float(_g.get("demi_plancher", _g.W)) - 0.08), 0.03, arches.x - arches.y), Vector3(0, 0.301, (arches.x + arches.y) * 0.5), _moquette)
 
 
 ## Passages de roue vus de la cabine : dessus et joue moquettés, 2 cm au large de l'arche, et tablier au-dessus d'eux.
 func _habillage_des_ailes(z_tablier: float, haut: float) -> void:
 	var W: float = _g.W
 	var x0 := W * 0.253
-	var x1 := W * 0.5 - 0.07
+	var x1 := minf(W * 0.5 - 0.07, float(_g.get("demi_porte", W)) - 0.05)
 	for r: Vector3 in _g.get("passages", []):
 		var R := r.z + 0.02
 		var avant := r.x > 0.0
@@ -794,7 +794,7 @@ func _dessus_arche(z: float) -> float:
 func _banquette() -> void:
 	# l'assise tient entre les passages de roue ; le haut du dossier prend toute la largeur au-dessus d'eux
 	# (voitures basses : tout le dossier est à hauteur des passages de roue)
-	var pleine := float(_g.W) - 0.3 if float(_g.ceinture) > 0.9 else float(_g.W) * 0.5
+	var pleine := float(_g.W) - 0.3 if float(_g.ceinture) > 1.04 else float(_g.W) * 0.5
 	var larg := minf(pleine, float(_g.W) - 0.3 if _dessus_arche(-1.24) < 0.35 else float(_g.W) * 0.51)
 	var rangs := []
 	for k in 5:
@@ -825,7 +825,7 @@ func _portes_et_pavillon() -> void:
 	var zl: float = _g.z_lunette
 	var dt: float = _g.demi_toit
 	for cote: float in [1.0, -1.0]:
-		var x := cote * minf(W * 0.5 - 0.075, float(_g.get("demi_porte", W * 0.5)) - 0.03)
+		var x := cote * minf(W * 0.5 - 0.075, float(_g.get("demi_porte", W * 0.5)) - 0.045)
 		# garniture de porte galbée : panneau, accoudoir, poignée, haut-parleur
 		var rangs := []
 		for k in 17:

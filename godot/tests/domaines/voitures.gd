@@ -48,6 +48,7 @@ func tests() -> Array:
 		["Aucune forme d'emblème de marque", _test_emblemes],
 		["Extérieur : optiques vitrées, posées sur la tôle, aucun appel de dessin de plus (66 modèles)", _test_exterieur],
 		["Pièces du moteur visibles capot ouvert (66 modèles)", _test_pieces_visibles],
+		["Même catégorie, profils différents : 1,5 % au moins (66 modèles)", _test_profils_categories],
 		["Petites voitures reconnaissables : profils différents à taille égale", _test_profils_citadines],
 		["Nez et poupe fermés : aucun trou dans l'axe (66 modèles)", _test_bouts_fermes],
 		["Habitacle détaillé : rien ne perce les vitres ni la tôle (66 modèles)", _test_habitacle_dedans],
@@ -285,6 +286,9 @@ func _test_arches() -> Array:
 			for v: Vector3 in sommets[nom]:
 				if nom == "habitacle" and v.z > S.zc + 0.03 and absf(v.x) < S.hw * 0.6 and v.y > S.top(v.z):
 					pire = "%s : habitacle au-dessus du capot en %s" % [id, v]
+				if nom == "habitacle" and absf(v.x) > S.hw * 0.75 and v.y > S.gc + 0.1 and v.y < S.hb - 0.05 and absf(v.x) > S.x_flanc(snappedf(v.z, 0.02), snappedf(v.y, 0.02)) + 0.002 \
+						and absf(v.x) > S.x_flanc(v.z, v.y) + 0.002:   # mesure rapide, puis exacte : l'arrondi peut tomber dans l'arche
+					pire = "%s : habitacle à travers la porte en %s, tôle à %.3f" % [id, v, S.x_flanc(v.z, v.y)]
 				if absf(v.x) < S.hw * 0.54:
 					continue
 				for r: Array in S.roues:
@@ -468,6 +472,35 @@ func _test_profils_citadines() -> Array:
 	var trop := paires.filter(func(p: Array) -> bool: return p[0] < ECART_MIN)
 	return [trop.is_empty() and bosses.is_empty(), "toits bossus : " + ("aucun" if bosses.is_empty() else ", ".join(bosses)) + " ; %d paires ; trop proches (< %.1f %%) : %d ; les plus proches : %s" % [paires.size(), ECART_MIN * 100.0, trop.size(),
 		", ".join(paires.slice(0, 14).map(func(p: Array) -> String: return "%s %.2f %%" % [p[1], p[0] * 100.0]))]]
+
+
+## Deux modèles de la même catégorie (GabaritsVoiture) ne sont jamais la même caisse avec d'autres feux.
+func _test_profils_categories() -> Array:
+	var profils := {}
+	for id: String in _modeles():
+		profils[id] = _profil(FabriqueVoitures.modele(id).S)
+	var trop: Array[String] = []
+	var bilan: Array[String] = []
+	for cat: String in GabaritsVoiture.CATEGORIES:
+		var ids := GabaritsVoiture.MODELES.keys().filter(func(id: String) -> bool: return GabaritsVoiture.MODELES[id][0] == cat)
+		var pire := 1.0
+		var qui := ""
+		for a in ids.size():
+			for b in range(a + 1, ids.size()):
+				var pa: PackedFloat32Array = profils[ids[a]]
+				var pb: PackedFloat32Array = profils[ids[b]]
+				var e := 0.0
+				for k in pa.size():
+					e += absf(pa[k] - pb[k])
+				e /= pa.size()
+				if e < pire:
+					pire = e
+					qui = "%s/%s" % [ids[a], ids[b]]
+				if e < 0.015:
+					trop.append("%s/%s %.2f %%" % [ids[a], ids[b], e * 100.0])
+		if ids.size() > 1:
+			bilan.append("%s %.2f %% (%s)" % [cat, pire * 100.0, qui])
+	return [trop.is_empty(), "%s ; trop proches : %s" % [", ".join(bilan), "aucune" if trop.is_empty() else ", ".join(trop)]]
 
 
 ## Rayons lancés de face et de dos près de l'axe, du bas du bouclier au bord du capot : la tôle doit les arrêter.

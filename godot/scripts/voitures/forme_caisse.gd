@@ -193,7 +193,8 @@ func top(z: float) -> float:
 	if not is_nan(_hq):
 		if u < _ub:
 			return lerpf(hb, hd, sstep(_ub - 0.1, _ub, u))
-		return lerpf(hd, _hq * H, sstep(0.0, 1.0, t2))
+		# sh.dos : dos fuyant, la poupe descend d'un trait depuis la lunette (1 : droite ; 2 : bombée) ; sinon, plat de malle
+		return lerpf(hd, _hq * H, pow(t2, float(sh.dos)) if sh.has("dos") else sstep(0.0, 1.0, t2))
 	if u < _ub:
 		return hb
 	return lerpf(hb, hd, sstep(0.0, _rampe, t2)) - _deck * sstep(0.7, 1.0, t2)
@@ -205,7 +206,7 @@ func gdz(z: float) -> float:
 	for r: Array in roues:
 		var dz := absf(z - float(r[0]))
 		var R := arch_r(r[1])
-		g = maxf(g, guard(r[1]) * (1.0 - sstep(R * 0.85, R + 0.26, dz)))
+		g = maxf(g, (guard(r[1]) + float(sh.get("ailes_hautes", 0.0))) * (1.0 - sstep(R * 0.85, R + 0.26, dz)))
 	return g
 
 
@@ -222,7 +223,7 @@ func yfl(z: float) -> float:
 	if zf - z < z - zr:
 		var r := 0.2 if not sh.has("pare_chocs") else float(sh.get("attaque", 0.05))      # pare-chocs : son bas reste presque droit
 		return gc + (r * pow(1.0 - d / 0.85, 2) if d < 0.85 else 0.0)
-	return gc + ((0.12 if not sh.has("pare_chocs") else 0.06) * pow(1.0 - d / 0.7, 2) if d < 0.7 else 0.0)
+	return gc + ((0.12 if not sh.has("pare_chocs") else float(sh.get("fuite", 0.06))) * pow(1.0 - d / 0.7, 2) if d < 0.7 else 0.0)
 
 
 ## Bas de la caisse, avec les passages de roue.
@@ -627,6 +628,8 @@ func _zone_vitree() -> void:
 	z_e += float(sh.cp)
 	# custode : la vitre latérale s'arrête `custode` m en avant de la fin du toit
 	z_e = maxf(z_e, zRr + float(sh.custode))
+	if sh.get("vitres_avant_seules", false):
+		z_e = maxf(z_e, uz(float(sh.pill[0])) + 0.055)      # utilitaire tôlé : rien derrière la porte avant
 	zS = z_s
 	zE = z_e
 	pilier_z = PackedFloat32Array()
@@ -660,7 +663,7 @@ func baies(z: float, nd: int, vitre_ok: bool) -> Array:
 	if dans_baie:
 		saut.append_array([nd + 1, nd - 3])
 	var ma := minf(0.04, (zc - zRf) * 0.2)
-	var sur_toit := (z > zRf + ma and z < zc - ma) or (z > z_lun_bas + 0.0002 and z < z_lun_haut - 0.0002)
+	var sur_toit: bool = (z > zRf + ma and z < zc - ma) or (z > z_lun_bas + 0.0002 and z < z_lun_haut - 0.0002 and not sh.get("tole_arriere", false))
 	if sur_toit:
 		for k in range(8, nd - 1):
 			saut.append_array([nd + k, nd - 2 - k])

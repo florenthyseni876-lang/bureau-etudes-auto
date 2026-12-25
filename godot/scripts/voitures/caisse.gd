@@ -180,16 +180,22 @@ static func cadre_lateral(S: FormeCaisse, za: float, zb: float, sg: float, ecart
 
 static func vitres(S: FormeCaisse, o: Dictionary) -> void:
 	o.glass.append(verre_axial(S, S.zc - 0.03, S.zRf + 0.025, 0.0105, 0.0))
-	o.glass.append(verre_axial(S, S.z_lun_haut + 0.004, S.z_lun_bas - 0.002, 0.0105, 0.0))
+	var lunette: bool = not S.sh.get("tole_arriere", false)
+	if lunette:
+		o.glass.append(verre_axial(S, S.z_lun_haut + 0.004, S.z_lun_bas - 0.002, 0.0105, 0.0))
 	o.dark.append(cadre_axial(S, S.zc - 0.012, S.zRf + 0.04, 0.0035, 0.025))
-	o.dark.append(cadre_axial(S, S.z_lun_haut - 0.002, S.z_lun_bas, 0.0035, 0.025))
+	if lunette:
+		o.dark.append(cadre_axial(S, S.z_lun_haut - 0.002, S.z_lun_bas, 0.0035, 0.025))
 	# bord émaillé noir sous le verre (pare-brise et lunette)
 	o.dark.append(cadre_axial(S, S.zc - 0.03, S.zRf + 0.025, 0.0065, -0.04))
-	o.dark.append(cadre_axial(S, S.z_lun_haut + 0.004, S.z_lun_bas - 0.002, 0.0065, -0.035))
+	if lunette:
+		o.dark.append(cadre_axial(S, S.z_lun_haut + 0.004, S.z_lun_bas - 0.002, 0.0065, -0.035))
 	var pw := 0.11
 	var segs := []
 	var cur := S.zS
 	for b in S.pilier_z:
+		if b - pw / 2.0 <= S.zE:
+			break
 		segs.append([cur, b + pw / 2.0])
 		cur = b - pw / 2.0
 	segs.append([cur, S.zE])

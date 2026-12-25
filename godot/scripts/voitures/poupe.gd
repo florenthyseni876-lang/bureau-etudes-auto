@@ -74,7 +74,7 @@ static func feux_arriere(S: FormeCaisse, o: Dictionary) -> void:
 				O.traits(S, false, o.tail, c, sig.queue, 0.03, 0.016, tour, [0.35, 0.75])
 		# feu de recul (éteint : réflecteur clair, surtout pas la matière des phares, qui s'allume la nuit) et clignotant
 		# (orange) dans le bouclier
-		var yr := S.gc + 0.3 if not S.sh.has("pare_chocs") else S.haut_pare_chocs(false) - 0.075
+		var yr := S.gc + 0.3 if not S.sh.has("pare_chocs") else S.haut_pare_chocs(false) - (0.075 if S.sh.get("bas_face", "") != "simple" else 0.165)
 		if clair or variante == 0:
 			o.chrome.append(A.applique(S, false, A.quad([_q(sg * hw * 0.55, yr + 0.03), _q(sg * hw * 0.7, yr + 0.03), _q(sg * hw * 0.7, yr), _q(sg * hw * 0.55, yr)]), 3, 2, A.BORD))
 		elif variante == 1:
@@ -92,6 +92,22 @@ static func feux_arriere(S: FormeCaisse, o: Dictionary) -> void:
 		o.chrome.append(A.applique(S, false, A.quad([_q(-hw * 0.46, ty + 0.012), _q(hw * 0.46, ty + 0.012), _q(hw * 0.46, ty - 0.008), _q(-hw * 0.46, ty - 0.008)]), 14, 1, A.BORD))
 	S.reperes["feu_arriere"] = Vector3(hw * 0.68, ty, S.z_bout(false, hw * 0.68, ty) - 0.02)
 	var base := S.gc + 0.22
+	var bas := str(S.sh.get("bas_face", "large"))
+	if bas == "sport":
+		# diffuseur : fond sombre entre les sorties, quatre ailettes
+		var w := hw * 0.62
+		o.dark.append(O.peau(S, false, [_q(-w, base - 0.02), _q(w, base - 0.02), _q(w * 0.86, S.gc + 0.075), _q(-w * 0.86, S.gc + 0.075)], 0.0, 0.004, 0.01, 0.0, [], 0.02))
+		for k in 5:
+			var x := lerpf(-w * 0.66, w * 0.66, k / 4.0)
+			o.trim.append(A.applique(S, false, A.quad([_q(x - 0.006, base - 0.04), _q(x + 0.006, base - 0.04), _q(x + 0.006, S.gc + 0.08), _q(x - 0.006, S.gc + 0.08)]), 1, 3, 0.045))
+		return
+	if bas == "fine" or bas == "basse":
+		o.trim.append(A.applique(S, false, A.quad([_q(-hw * 0.6, base - 0.04), _q(hw * 0.6, base - 0.04), _q(hw * 0.54, base - 0.11), _q(-hw * 0.54, base - 0.11)]), 14, 2, 0.012))
+		return
+	if bas == "simple":
+		var y := S.haut_pare_chocs(false) - 0.045 if S.sh.has("pare_chocs") else base + 0.1
+		o.trim.append(A.applique(S, false, A.quad([_q(-hw * 0.97, y), _q(hw * 0.97, y), _q(hw * 0.97, y - 0.055), _q(-hw * 0.97, y - 0.055)]), 24, 2, 0.013))
+		return
 	VisageVoiture.jupe(S, o, false, S.gc + 0.1, 0.1)
 	o.dark.append(A.applique(S, false, A.quad([_q(-hw * 0.9, base + 0.03), _q(hw * 0.9, base + 0.03), _q(hw * 0.84, base - 0.06), _q(-hw * 0.84, base - 0.06)]), 14, 2, 0.013))
 	o.trim.append(A.applique(S, false, A.quad([_q(-hw * 0.88, base - 0.07), _q(hw * 0.88, base - 0.07), _q(hw * 0.88, base - 0.1), _q(-hw * 0.88, base - 0.1)]), 14, 1, A.BORD))
