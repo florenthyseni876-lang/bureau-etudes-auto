@@ -335,6 +335,16 @@ func _test_stock_du_matin() -> Array:
 		while Partie.jour == jour:
 			await get_tree().process_frame
 		r[x[0]] = s.qte(x[1], "huile") == x[2]
+	# partie enregistrée avant la correction, étagère entièrement vide : pleine dès le lendemain
+	car.embaucher("meca")
+	(s._lieu("garage1").p as Dictionary).clear()
+	s.lire(JSON.parse_string(JSON.stringify(s.ecrire())))
+	r.vide = s.total("garage1") == 0
+	var hier := Partie.jour
+	Partie.minute = 1439.99
+	while Partie.jour == hier:
+		await get_tree().process_frame
+	r.regarnie = Catalogues.pieces().filter(func(p: Dictionary) -> bool: return StockAtelier.courante(p.id)).all(func(p: Dictionary) -> bool: return s.qte("garage1", p.id) == 3)
 	Partie.temps_fige = fige
 	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
 
