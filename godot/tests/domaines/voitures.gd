@@ -56,6 +56,7 @@ func tests() -> Array:
 		["Habitacle détaillé : peu d'appels de rendu vu de l'extérieur", _test_appels_habitacle],
 		["Portes : poignées, découpes et bas de caisse (66 modèles)", _test_portes],
 		["Client au début d'une partie : sa voiture passe devant dans le préchauffage, il arrive sans figer l'image", _test_client_prechauffage],
+		["Voiture attendue par le joueur : calculée avant toutes celles déjà en file, même demandées avant elle", _test_modele_presse],
 	]
 
 
@@ -820,6 +821,38 @@ func _test_dessous_leve() -> Array:
 	c.queue_free()
 	await _images(2)
 	return [err.is_empty(), "%d triangles, silencieux %d, suspension arrière %d ; erreurs : %s" % [n3 / 3, (n0 - n1) / 3, (n1 - n2) / 3, "aucune" if err.is_empty() else " | ".join(err)]]
+
+
+## Une concession met seize modèles en file ; le dernier est demandé pour tout de suite. Il ne patiente que derrière les calculs
+## déjà commencés : l'invité d'une partie à deux attendait la voiture d'un client derrière toutes celles des concessions.
+func _test_modele_presse() -> Array:
+	var pre: PrechauffageVoitures = jeu.get_node("ModuleVoitures/Prechauffage")
+	pre.set_process(false)
+	FabriqueVoitures.vider_cache()
+	var ids := Catalogues.voitures().map(func(v: Dictionary) -> String: return str(v.id))
+	var presse: String = ids[15]                    # déjà en file, en dernier
+	for id: String in ids.slice(0, 16):
+		FabriqueVoitures.preparer(id)
+	var r := {"attend": not FabriqueVoitures.demander(presse)}
+	var ordre: Array = []
+	var debut := Time.get_ticks_msec()
+	while ordre.size() < 16 and Time.get_ticks_msec() - debut < 60000:
+		ordre.append_array(FabriqueVoitures.avancer(1))
+		await get_tree().process_frame
+	var rang := ordre.find(presse)
+	r.devant = rang >= 0 and rang <= 8              # au plus un calcul commencé par cœur
+	r.tous = ordre.size() == 16
+	# attendre un modèle encore en file (cas à éviter) ne fait pas calculer les autres d'abord, ni deux fois le même
+	FabriqueVoitures.vider_cache()
+	for id: String in ids.slice(0, 12):
+		FabriqueVoitures.preparer(id)
+	r.sur_place = not FabriqueVoitures.modele(ids[11]).is_empty() and FabriqueVoitures.est_en_cache(ids[11])
+	r.une_fois = not FabriqueVoitures.preparer(ids[11])
+	FabriqueVoitures.attendre_tout()
+	r.rien_ne_reste = FabriqueVoitures.en_cours() == 0 and FabriqueVoitures.nb_calcules() == 0 and FabriqueVoitures.preparer(ids[0])
+	FabriqueVoitures.attendre_tout()
+	pre.set_process(true)
+	return [r.values().all(func(x: bool) -> bool: return x), "%s · prêt en position %d sur 16" % [r, rang + 1]]
 
 
 func _test_client_prechauffage() -> Array:

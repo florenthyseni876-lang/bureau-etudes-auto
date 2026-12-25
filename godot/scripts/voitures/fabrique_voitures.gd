@@ -17,8 +17,10 @@ const SURFACES := ["peinture", "garniture", "chrome", "verre", "optique", "phare
 
 static var _cache := {}               ## id → modèle prêt (maillages assemblés)
 static var _calcules := {}            ## id → calcul terminé en tâche de fond, pas encore assemblé
-static var _taches := {}              ## id → tâche du WorkerThreadPool en cours
-static var _verrou := Mutex.new()
+static var _file: Array[Dictionary] = []      ## fiches des modèles à calculer, le plus pressé d'abord ; une tâche libre prend le premier
+static var _demandes := {}            ## id des modèles en file, en calcul ou calculés, jusqu'à leur assemblage
+static var _taches: Array[int] = []   ## tâches du WorkerThreadPool pas encore finies, une par modèle mis en file
+static var _verrou := Mutex.new()     ## protège _file et _calcules, partagés avec les tâches
 static var dernier_temps_ms := 0.0     ## durée du dernier calcul complet (sans cache)
 
 
@@ -30,12 +32,13 @@ static func est_en_cache(id: String) -> bool:
 	return _cache.has(id)
 
 
-## Vrai si une voiture de ce modèle peut être posée sans figer l'image ; sinon son calcul est lancé en fond : redemander plus tard.
+## Vrai si une voiture de ce modèle peut être posée sans figer l'image ; sinon son calcul passe devant tous ceux qui n'ont pas
+## commencé : redemander plus tard.
 ## (Un modèle inconnu donne la voiture par défaut : rien à attendre.)
 static func demander(id: String) -> bool:
 	if _cache.has(id) or Catalogues.voiture(id).is_empty():
 		return true
-	preparer(id)
+	preparer(id, true)
 	return false
 
 
@@ -53,12 +56,12 @@ static func modele(id: String) -> Dictionary:
 	attendus.append(id)
 	if OS.has_environment("VOITURES_ATTENDUES"):
 		print("ATTENDUE ", id, " ", get_stack().slice(1, 7).map(func(f: Dictionary) -> String: return "%s:%s" % [str(f.source).get_file(), f.function]))
-	if _taches.has(id):
-		WorkerThreadPool.wait_for_task_completion(_taches[id])
-		_taches.erase(id)
-	var calc: Dictionary
+	if _demandes.has(id) and not _retirer_de_la_file(id):
+		while not _est_calcule(id):          # une tâche s'en occupe déjà
+			OS.delay_msec(1)
+	_demandes.erase(id)
 	_verrou.lock()
-	calc = _calcules.get(id, {})
+	var calc: Dictionary = _calcules.get(id, {})
 	_calcules.erase(id)
 	_verrou.unlock()
 	if calc.is_empty():
@@ -72,26 +75,68 @@ static func modele(id: String) -> Dictionary:
 	return m
 
 
-## Lance le calcul d'un modèle en tâche de fond (sans rien bloquer). Faux si rien à faire.
-static func preparer(id: String) -> bool:
-	if _cache.has(id) or _taches.has(id):
+## Met un modèle en file pour être calculé en tâche de fond (sans rien bloquer), devant les autres s'il est pressé. Faux s'il est
+## déjà prêt, en file (un modèle pressé y passe quand même devant) ou en calcul.
+static func preparer(id: String, presse := false) -> bool:
+	if _cache.has(id):
 		return false
-	_verrou.lock()
-	var deja := _calcules.has(id)
-	_verrou.unlock()
-	if deja:
+	if _demandes.has(id):
+		if presse:
+			_passer_devant(id)
 		return false
 	var car := Catalogues.voiture(id)
 	if car.is_empty():
 		return false
 	FormeCaisse.donnees_carrosseries = Catalogues.donnees("carrosseries")   # lu sur le fil principal
-	var tache := func() -> void:
-		var c := _calculer_chrono(car)
-		_verrou.lock()
-		_calcules[id] = c
-		_verrou.unlock()
-	_taches[id] = WorkerThreadPool.add_task(tache, false, "voiture " + id)
+	_demandes[id] = true
+	_verrou.lock()
+	_file.insert(0 if presse else _file.size(), car)
+	_verrou.unlock()
+	_taches.append(WorkerThreadPool.add_task(_calculer_le_premier, false, "voiture"))
 	return true
+
+
+static func _rang_en_file(id: String) -> int:
+	return _file.find_custom(func(car: Dictionary) -> bool: return str(car.id) == id)
+
+
+## D'un seul geste : une tâche qui trouverait la file vide entre-temps s'arrêterait, et ce modèle ne serait jamais calculé.
+static func _passer_devant(id: String) -> void:
+	_verrou.lock()
+	var rang := _rang_en_file(id)
+	if rang > 0:
+		_file.push_front(_file.pop_at(rang))
+	_verrou.unlock()
+
+
+## Vrai si le modèle attendait encore : aucune tâche ne le calculera.
+static func _retirer_de_la_file(id: String) -> bool:
+	_verrou.lock()
+	var rang := _rang_en_file(id)
+	if rang >= 0:
+		_file.remove_at(rang)
+	_verrou.unlock()
+	return rang >= 0
+
+
+static func _est_calcule(id: String) -> bool:
+	_verrou.lock()
+	var oui := _calcules.has(id)
+	_verrou.unlock()
+	return oui
+
+
+## Tâche de fond : le modèle le plus pressé à cet instant (aucun si le fil principal l'a retiré entre-temps).
+static func _calculer_le_premier() -> void:
+	_verrou.lock()
+	var car: Dictionary = {} if _file.is_empty() else _file.pop_front()
+	_verrou.unlock()
+	if car.is_empty():
+		return
+	var c := _calculer_chrono(car)
+	_verrou.lock()
+	_calcules[str(car.id)] = c
+	_verrou.unlock()
 
 
 ## Modèles calculés en attente d'assemblage.
@@ -110,10 +155,10 @@ static func en_cours() -> int:
 ## Fil principal : range les tâches terminées et assemble au plus `nb` modèles calculés (≈ quelques ms chacun).
 ## Renvoie les identifiants devenus prêts.
 static func avancer(nb: int = 1) -> Array:
-	for id: String in _taches.keys():
-		if WorkerThreadPool.is_task_completed(_taches[id]):
-			WorkerThreadPool.wait_for_task_completion(_taches[id])
-			_taches.erase(id)
+	for tache: int in _taches.duplicate():
+		if WorkerThreadPool.is_task_completed(tache):
+			WorkerThreadPool.wait_for_task_completion(tache)
+			_taches.erase(tache)
 	var prets := []
 	_verrou.lock()
 	var ids := _calcules.keys()
@@ -125,20 +170,25 @@ static func avancer(nb: int = 1) -> Array:
 		var calc: Dictionary = _calcules[id]
 		_calcules.erase(id)
 		_verrou.unlock()
+		_demandes.erase(id)
 		_cache[id] = assembler(calc)
 		prets.append(id)
 	return prets
 
 
-## Fin de partie : attend les calculs en cours et oublie ceux qui ne sont pas assemblés (leurs MaillageDiffere gardent
+## Fin de partie : abandonne la file, attend les calculs commencés et oublie ceux qui ne sont pas assemblés (leurs MaillageDiffere gardent
 ## des Callable de matériaux : rien de tel ne doit rester en statique après la partie).
 static func attendre_tout() -> void:
-	for id: String in _taches.keys():
-		WorkerThreadPool.wait_for_task_completion(_taches[id])
+	_verrou.lock()
+	_file.clear()
+	_verrou.unlock()
+	for tache in _taches:
+		WorkerThreadPool.wait_for_task_completion(tache)
 	_taches.clear()
 	_verrou.lock()
 	_calcules.clear()
 	_verrou.unlock()
+	_demandes.clear()
 
 
 static func _calculer_chrono(car: Dictionary) -> Dictionary:
