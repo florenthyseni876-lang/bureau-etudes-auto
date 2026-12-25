@@ -42,6 +42,7 @@ func _derouler() -> void:
 	add_child(jeu)
 	for i in 10:
 		await get_tree().process_frame
+	await _voitures_calculees()
 	await _semaine(cas, graine, niveau)
 	Fermeture.quitter(get_tree(), 0)
 
@@ -238,3 +239,10 @@ func _compter(messages: Array) -> void:
 		elif "passé reprendre sa voiture" in str(m[0]):
 			reprises += 1
 	messages.clear()
+
+
+## La simulation va bien plus vite que le calcul des voitures, fait en temps réel : sans l'attendre, clients et salariés resteraient sans travail.
+func _voitures_calculees() -> void:
+	var prechauffage := jeu.get_node_or_null("ModuleVoitures/Prechauffage") as PrechauffageVoitures
+	while prechauffage != null and not prechauffage.fini:
+		await get_tree().process_frame

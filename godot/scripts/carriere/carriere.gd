@@ -536,9 +536,30 @@ func tutoriel() -> Dictionary:
 	return {}
 
 
-## Conditions qui manquent, avec où l'on en est : « Réputation : 35 (vous : 12) ».
+## Conditions qui manquent, avec où l'on en est : « Réputation : 35 (vous : 12) ». Ce qui demande un stage vient en premier.
 func _manque(req: Dictionary) -> Array:
-	return ReglesCarriere.conditions(req, profil()).filter(func(x: Dictionary) -> bool: return not x.ok).map(func(x: Dictionary) -> String: return "%s (%s)" % [x.t, x.now])
+	var stages := []
+	for k: String in req.get("niv", {}):
+		if niveau(k) < int(req.niv[k]) and stage_obligatoire(k):
+			var suite := "le premier niveau s'apprend en stage, au centre de formation (%s, %d jours)" % [Partie.euros(float(ReglesCarriere.STAGE.cout)), int(ReglesCarriere.STAGE.jours)]
+			if c.form is Dictionary:
+				suite = ("stage en cours, fini au jour %d" if str(c.form.get("comp", "")) == k else "un stage est nécessaire, après la formation en cours (jour %d)") % int(c.form.fin)
+			stages.append("%s : niveau %d (vous : 1) — %s" % [ReglesCarriere.nom_competence(k), int(req.niv[k]), suite])
+	return stages + ReglesCarriere.conditions(req, profil()).filter(func(x: Dictionary) -> bool:
+		return not x.ok and not stages.any(func(s: String) -> bool: return s.begins_with(str(x.t) + " "))).map(func(x: Dictionary) -> String: return "%s (%s)" % [x.t, x.now])
+
+
+## Compétence encore au niveau 1 dont même la réparation la plus simple demande le niveau 2 (freinage, moteur, transmission) : aucun client
+## n'en confie à un débutant, seul un stage la fait démarrer.
+func stage_obligatoire(comp: String) -> bool:
+	var siennes: Array = Catalogues.pieces().filter(func(p: Dictionary) -> bool: return p.comp == comp and not p.has("tune"))
+	return niveau(comp) < 2 and not siennes.is_empty() and siennes.all(func(p: Dictionary) -> bool: return int(p.niv) > 1)
+
+
+## Où mener le joueur : au centre de formation si un stage est la prochaine chose à faire et qu'il peut le payer, sinon à `zone`.
+func _zone_du_but(req: Dictionary, zone: String) -> String:
+	var stage: bool = (req.get("niv", {}) as Dictionary).keys().any(func(k: String) -> bool: return niveau(k) < int(req.niv[k]) and stage_obligatoire(k))
+	return "ecole" if stage and c.form == null and Partie.argent >= float(ReglesCarriere.STAGE.cout) else zone
 
 
 func _but_emploi(id: String, nom: String, zone: String) -> Dictionary:
@@ -546,7 +567,7 @@ func _but_emploi(id: String, nom: String, zone: String) -> Dictionary:
 	var attente := int(c.refus.get(id, 0)) - Partie.jour
 	if m.is_empty() and attente > 0:
 		m.append("Nouvelle candidature possible dans %d jour%s" % [attente, "s" if attente > 1 else ""])
-	return {"titre": "Être embauché chez " + nom, "manque": m, "zone": zone, "pret": "Tout est prêt : demandez un entretien d'embauche à l'accueil."}
+	return {"titre": "Être embauché chez " + nom, "manque": m, "zone": _zone_du_but(ReglesCarriere.emploi(id).get("req", {}), zone), "pret": "Tout est prêt : demandez un entretien d'embauche à l'accueil."}
 
 
 func _but_diplome(id: String, titre: String) -> Dictionary:
@@ -595,7 +616,7 @@ func objectifs() -> Array:
 		var m := _manque(own.get("req", {}))
 		if Partie.argent < prix:
 			m.append("Avoir %s (vous : %s)" % [Partie.euros(prix), Partie.euros(Partie.argent)])
-		g.append({"titre": "Reprendre le Garage du Coin", "manque": m, "zone": "garage1", "pret": "Tout est prêt : parlez-en au comptoir (%s)." % Partie.euros(prix)})
+		g.append({"titre": "Reprendre le Garage du Coin", "manque": m, "zone": _zone_du_but(own.get("req", {}), "garage1"), "pret": "Tout est prêt : parlez-en au comptoir (%s)." % Partie.euros(prix)})
 	if not occupe.call(["ventoux", "aurele", "brivio", "ing"]):
 		g.append(_but_emploi("ventoux", "Ventoux Automobiles", "garage2"))
 	if not (c.dipl as Dictionary).has("bts"):
