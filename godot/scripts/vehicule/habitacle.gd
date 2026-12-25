@@ -834,18 +834,20 @@ func _portes_et_pavillon() -> void:
 	var zh: float = _g.z_pare_brise_haut
 	var zl: float = _g.z_lunette
 	var dt: float = _g.demi_toit
+	var peau: Callable = _g.get("dans_la_tole", Callable())
 	for cote: float in [1.0, -1.0]:
 		var x := cote * minf(W * 0.5 - 0.075, float(_g.get("demi_porte", W * 0.5)) - 0.045)
 		# garniture de porte galbée : panneau, accoudoir, poignée, haut-parleur
 		var rangs := []
-		for k in 17:
-			var z := lerpf(zb - 0.35, zl + 0.25, k / 16.0)
+		for k in 49:
+			var z := lerpf(zb - 0.03, zl + 0.25, k / 48.0)   # depuis le bout de la planche de bord : sans jour vers l'extérieur
 			var rang := PackedVector3Array()
-			var pas := absf(zb - 0.6 - zl) / 16.0   # le bas passe au-dessus de l'aile, y compris entre deux rangs
+			var pas := absf(zb - 0.28 - zl) / 48.0   # le bas passe au-dessus de l'aile, y compris entre deux rangs
 			var sur_aile := maxf(_dessus_arche(z), maxf(_dessus_arche(z - pas), _dessus_arche(z + pas)))
 			for h: float in [0.33, 0.6, 0.78, 0.84, cb - 0.04, cb]:
 				var creux := 0.03 if h > 0.7 and h < 0.85 else 0.0
-				rang.append(Vector3(x - cote * creux, maxf(h, sur_aile), z))
+				var q := Vector3(x - cote * creux, maxf(h, minf(sur_aile, cb)), z)
+				rang.append(peau.call(q) if peau.is_valid() else q)
 			rangs.append(rang)
 		_loft(rangs, _plastique_doux, "Garniture")
 		# accoudoir posé sur la garniture, poignée d'ouverture dans une cuvette
@@ -987,7 +989,13 @@ func _montant(a: Vector3, b: Vector3, large: float, epais: float, cote: float) -
 		rang.append(p + demi * 0.6 + interieur * epais)
 		rang.append(p + demi)
 		if peau.is_valid():
-			for i in rang.size():
-				rang[i] = peau.call(rang[i])
+			# la tranche est déplacée d'un bloc : ramener chaque point séparément l'aplatirait en ruban
+			for passe in 2:
+				var d := Vector3.ZERO
+				for q: Vector3 in rang:
+					var e: Vector3 = (peau.call(q) as Vector3) - q
+					d = Vector3(e.x if absf(e.x) > absf(d.x) else d.x, minf(d.y, e.y), 0.0)
+				for i in rang.size():
+					rang[i] += d
 		rangs.append(rang)
 	_loft(rangs, _plastique_doux, "Montant")
