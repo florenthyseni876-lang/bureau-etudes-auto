@@ -69,6 +69,7 @@ func _init() -> void:
 
 func _ready() -> void:
 	set_process(false)
+	add_to_group(Fermeture.EN_PREMIER)
 	Partie.evenement.connect(_sur_evenement)
 
 

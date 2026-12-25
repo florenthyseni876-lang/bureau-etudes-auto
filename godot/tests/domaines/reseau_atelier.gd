@@ -25,7 +25,7 @@ func _test_atelier_etat() -> Array:
 	var a := jeu.atelier
 	Partie.argent = 1234.5
 	Partie.jour = 4
-	var o := a.faire_venir_client(true, {"travaux": ["batterie", "plaq_av"], "nom": "Essai"})
+	var o := await _client({"travaux": ["batterie", "plaq_av"], "nom": "Essai"})
 	r.uni = await _debut(b)
 	var d := await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(o.id) and x.argent == 777.0 and x.jour == 4)
 	r.image = not d.is_empty() and d.ordres[o.id].etat == "accueil" and d.ordres[o.id].client and d.zone == a.zone_travail() and d.stock == JSON.parse_string(JSON.stringify(a.stock._lieu(d.zone).p))
@@ -48,7 +48,7 @@ func _test_atelier_etat() -> Array:
 		g.faire_tout()
 	r.gestes_faits = not (await _vu(b, memes)).is_empty()
 	# deux voitures, une chacun : l'étagère ne donne à chacun que les pièces de la sienne ; en solo, tout revient au joueur
-	var o2 := a.faire_venir_client(true, {"tpl": "vidange", "rend": false})
+	var o2 := await _client({"tpl": "vidange", "rend": false})
 	a.accepter(o2)
 	o2.resp = "g"
 	o.done.clear()
@@ -71,7 +71,7 @@ func _test_atelier_travail() -> Array:
 	r.uni = await _debut(b)
 	a.gestes_detailles = false
 	await _pied(b, a.garages["garage1"].comptoir.global_position + Vector3(1.0, 0, 0))
-	var o := a.faire_venir_client(true, {"travaux": ["batterie"], "nom": "Batterie", "rend": false})
+	var o := await _client({"travaux": ["batterie"], "nom": "Batterie", "rend": false})
 	await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(o.id))
 	await b.dire("agir", ["accepter", o.id, ""])
 	r.accepte = await _jusqua(func() -> bool: return o.etat == "travail")
@@ -121,6 +121,7 @@ func _test_depot() -> Array:
 	a.gestes_detailles = false
 	jeu.descendre()
 	jeu.pieton.placer(Vector3(300, 0, 300), 0.0)
+	await _modele_pret("p208")
 	var o := a.deposer("garage1", {"travaux": ["batterie"], "nom": "Batterie", "mdl": "p208"})
 	a.stock.ajouter("garage1", "batterie", 1)
 	var d := await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(o.id) and x.zone == "garage2")
@@ -164,7 +165,7 @@ func _test_panne() -> Array:
 	var a := jeu.atelier
 	r.uni = await _debut(b)
 	a.stats.rendues = 5
-	var o := a.faire_venir_client(true, {"symp": "voyant", "mdl": "clio4", "rend": false})
+	var o := await _client({"symp": "voyant", "mdl": "clio4", "rend": false})
 	a.accepter(o)
 	for id: String in o.parts:
 		if not o.parts[id].has("na"):
@@ -236,7 +237,7 @@ func _test_atelier_double() -> Array:
 	var a := jeu.atelier
 	r.uni = await _debut(b)
 	a.gestes_detailles = false
-	var o := a.faire_venir_client(true, {"travaux": ["batterie"], "nom": "Batterie", "rend": false})
+	var o := await _client({"travaux": ["batterie"], "nom": "Batterie", "rend": false})
 	await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(o.id))
 	await _pied(b, a.garages["garage1"].comptoir.global_position + Vector3(1.0, 0, 0))
 	# les deux acceptent le même client : la demande part avant que l'invité sache que l'hôte l'a pris
@@ -286,7 +287,7 @@ func _test_atelier_vidange() -> Array:
 	var b := Partenaire.new()
 	var a := jeu.atelier
 	r.uni = await _debut(b)
-	var o := a.faire_venir_client(true, {"tpl": "vidange", "rend": false})
+	var o := await _client({"tpl": "vidange", "rend": false})
 	a.accepter(o)
 	var g := a.garage_de(o)
 	var p: PontElevateur = g.ponts[0]
@@ -353,7 +354,7 @@ func _test_atelier_depart() -> Array:
 	var b := Partenaire.new()
 	var a := jeu.atelier
 	r.uni = await _debut(b)
-	var o := _voiture_sur_pont({"travaux": ["batterie"], "nom": "Batterie", "rend": false})
+	var o := await _voiture_sur_pont({"travaux": ["batterie"], "nom": "Batterie", "rend": false})
 	var stock := JSON.stringify(a.stock.ecrire())
 	var argent := Partie.argent
 	var prendre := func() -> void:
@@ -397,7 +398,7 @@ func _test_atelier_sauvegarde() -> Array:
 	var a := jeu.atelier
 	Partie.argent = 50000.0
 	Partie.jour = 30
-	_voiture_sur_pont({"travaux": ["batterie"], "nom": "Batterie"})
+	await _voiture_sur_pont({"travaux": ["batterie"], "nom": "Batterie"})
 	a.xp["moteur"] = 5000.0
 	await b.dire("agir", ["xp", "", "freinage"])
 	r.tuning = await b.dire("agir", ["tuning", "", ""])
@@ -455,7 +456,7 @@ func _test_atelier_triche() -> Array:
 		tom.t.avancer()
 		return condition.call(), secondes)
 	r.uni = await tour.call(func() -> bool: return s.a_deux())
-	var o := _voiture_sur_pont({"travaux": ["batterie"], "nom": "Batterie", "rend": false})
+	var o := await _voiture_sur_pont({"travaux": ["batterie"], "nom": "Batterie", "rend": false})
 	var n := [0]
 	var action := func(f: String, cible: String, arg := "") -> String:
 		n[0] += 1
@@ -582,9 +583,9 @@ func _test_essai() -> Array:
 	var a := jeu.atelier
 	r.uni = await _debut(b)
 	var y: Dictionary = Catalogues.donnees("travaux").get("symptomes", [{}])[0]
-	var o := a.faire_venir_client(true, {"symp": "demar"} if y.is_empty() else {"symp": str(y.get("k", y.get("id", "")))})
+	var o := await _client({"symp": "demar"} if y.is_empty() else {"symp": str(y.get("k", y.get("id", "")))})
 	if o.is_empty():
-		o = a.faire_venir_client(true, {"tpl": "vidange"})
+		o = await _client({"tpl": "vidange"})
 	a.accepter(o)
 	var km := float(o.km)
 	var bilans := []
