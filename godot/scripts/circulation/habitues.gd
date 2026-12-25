@@ -1,8 +1,8 @@
 class_name Habitues
 extends RefCounted
 ## Gens assis aux terrasses et sur les bancs, voyageurs qui attendent aux abribus. Ils ont le
-## même maillage et le même habillage que les passants, dans leur propre MultiMesh (un appel de rendu, posé près du joueur :
-## ils existent aussi dans les régions, loin de la foule de la ville).
+## même maillage et le même habillage que les passants et sont dessinés avec eux (FouleAffichee) ; ils existent aussi dans les
+## régions, loin de la foule de la ville.
 ## Une place est prise ou libre selon l'heure ; personne n'apparaît ni ne disparaît sous les yeux du joueur.
 
 const NOMBRE := 24
@@ -17,7 +17,6 @@ var gens: Array[Dictionary] = []
 var _rng := RandomNumberGenerator.new()
 var _pris := {}                 ## identifiant de la place → personne
 var tampon := PackedFloat32Array()
-var rendu: MultiMeshInstance3D
 var _premier := true            ## début de partie ou joueur déplacé d'un coup : on peuple tout de suite, même en vue
 var _avant := Vector3.INF
 
@@ -125,11 +124,8 @@ func _partir(p: Dictionary) -> void:
 		tampon[p.i * Circulation.PAS_TAMPON + q] = 0.0
 
 
-## Place chaque personne et envoie le tout au MultiMesh, seulement s'il y a quelqu'un.
+## Place chaque personne dans le tampon, que Circulation donne à dessiner.
 func ecrire(dt: float) -> void:
-	rendu.visible = not _pris.is_empty()
-	if _pris.is_empty():
-		return
 	for p in gens:
 		if not p.on:
 			continue
@@ -148,5 +144,3 @@ func ecrire(dt: float) -> void:
 		tampon[o + 16] = p.ph
 		tampon[o + 17] = 0.0
 		tampon[o + 18] = p.pose
-	rendu.multimesh.buffer = tampon
-	rendu.custom_aabb = AABB(circ._joueur - Vector3(120, 20, 120), Vector3(240, 60, 240))

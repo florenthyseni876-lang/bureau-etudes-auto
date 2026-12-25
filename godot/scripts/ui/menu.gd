@@ -97,14 +97,31 @@ func _ligne(parent: Control, libelle: String, controle: Control) -> void:
 	h.add_theme_constant_override("separation", 12)
 	var l := Label.new()
 	l.text = libelle
-	l.custom_minimum_size = Vector2(230, 0)
+	l.custom_minimum_size = Vector2(345, 0)        # toutes les cases alignées
 	l.add_theme_font_size_override("font_size", 16)
 	h.add_child(l)
 	controle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	if controle is HSlider:
 		controle.size_flags_vertical = Control.SIZE_SHRINK_CENTER      # en face de son libellé
 	h.add_child(controle)
+	if controle is HSlider:                                             # sa valeur, en clair
+		var c := controle as HSlider
+		var combien := Label.new()
+		combien.custom_minimum_size = Vector2(52, 0)
+		combien.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		var dire := func(x: float) -> void: combien.text = "%d %%" % roundi(x * 100.0)
+		c.value_changed.connect(dire)
+		dire.call(c.value)
+		h.add_child(combien)
 	parent.add_child(h)
+
+
+func _titre(parent: Control, texte: String) -> void:
+	var t := Label.new()
+	t.text = texte
+	t.add_theme_font_size_override("font_size", 18)
+	t.add_theme_color_override("font_color", Interface.COULEUR_ACCENT)
+	parent.add_child(t)
 
 
 func _construire_reglages() -> void:
@@ -117,7 +134,11 @@ func _construire_reglages() -> void:
 	var defil := ScrollContainer.new()
 	defil.follow_focus = true         # à la manette, la liste suit le réglage choisi
 	defil.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_reglages.add_child(defil)
+	defil.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var tout := VBoxContainer.new()
+	tout.add_theme_constant_override("separation", 10)
+	_reglages.add_child(tout)
+	tout.add_child(defil)
 	_defil = defil
 	var v := VBoxContainer.new()
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -127,17 +148,20 @@ func _construire_reglages() -> void:
 	titre.text = "Réglages"
 	titre.add_theme_font_size_override("font_size", 26)
 	v.add_child(titre)
-	# affichage
+	_titre(v, "Affichage")
 	var res := OptionButton.new()
 	_premier_reglage = res
 	for r in Reglages.RESOLUTIONS:
 		res.add_item("%d × %d" % [r.x, r.y])
 	res.selected = Reglages.resolution
 	res.item_selected.connect(func(i: int) -> void: Reglages.modifier("resolution", i))
-	_ligne(v, "Résolution (fenêtre)", res)
+	_ligne(v, "Taille de la fenêtre", res)
+	res.disabled = Reglages.plein_ecran
 	var plein := CheckButton.new()
 	plein.button_pressed = Reglages.plein_ecran
-	plein.toggled.connect(func(b: bool) -> void: Reglages.modifier("plein_ecran", b))
+	plein.toggled.connect(func(b: bool) -> void:
+		res.disabled = b                      # en plein écran, elle ne changerait rien
+		Reglages.modifier("plein_ecran", b))
 	_ligne(v, "Plein écran", plein)
 	var taille := OptionButton.new()
 	for t_i in Reglages.TAILLES_INTERFACE:
@@ -165,47 +189,48 @@ func _construire_reglages() -> void:
 		retro.add_item(r)
 	retro.selected = Reglages.retroviseur
 	retro.item_selected.connect(func(i: int) -> void: Reglages.modifier("retroviseur", i))
-	_ligne(v, "Rétroviseur (poursuites)", retro)
+	_ligne(v, "Rétroviseur, pendant une poursuite", retro)
 	var perf := CheckButton.new()
 	perf.button_pressed = Reglages.afficher_performances
 	perf.toggled.connect(func(b: bool) -> void: Reglages.modifier("afficher_performances", b))
 	_case_perf = perf
 	Reglages.change.connect(_sur_reglages)   # méthode du menu : débranchée automatiquement quand le menu disparaît
-	_ligne(v, "Afficher les performances (F3)", perf)
+	_ligne(v, "Afficher les images par seconde (F3)", perf)
 	_essai = _bouton(v, "Essai de fluidité (1 min 15)…", func() -> void:
 		EssaiFluidite.proposer(get_parent() as Jeu, func() -> void:
 			visible = true
 			_essai.grab_focus()))
-	# son et commandes
+	_titre(v, "Son")
 	var vol := HSlider.new()
 	vol.min_value = 0.0
 	vol.max_value = 1.0
 	vol.step = 0.05
 	vol.value = Reglages.volume
 	vol.value_changed.connect(func(x: float) -> void: Reglages.modifier("volume", x))
-	_ligne(v, "Volume", vol)
+	_ligne(v, "Volume général", vol)
 	var amb := HSlider.new()
 	amb.min_value = 0.0
 	amb.max_value = 1.0
 	amb.step = 0.05
 	amb.value = Reglages.ambiance
 	amb.value_changed.connect(func(x: float) -> void: Reglages.modifier("ambiance", x))
-	_ligne(v, "Ambiance (ville, vent, oiseaux)", amb)
+	_ligne(v, "Bruits de la ville (vent, oiseaux)", amb)
+	_titre(v, "Conduite et regard")
 	var sens := HSlider.new()
 	sens.min_value = 0.2
 	sens.max_value = 3.0
 	sens.step = 0.1
 	sens.value = Reglages.sensibilite
 	sens.value_changed.connect(func(x: float) -> void: Reglages.modifier("sensibilite", x))
-	_ligne(v, "Sensibilité (souris, stick)", sens)
+	_ligne(v, "Vitesse du regard (souris, stick)", sens)
 	var aides := CheckButton.new()
 	aides.button_pressed = Reglages.aides
 	aides.toggled.connect(func(b: bool) -> void: Reglages.modifier("aides", b))
-	_ligne(v, "Aides à la conduite (ESP, antipatinage)", aides)
+	_ligne(v, "Aides à la conduite (la voiture glisse moins)", aides)
 	var manuelle := CheckButton.new()
 	manuelle.button_pressed = Reglages.boite_manuelle
 	manuelle.toggled.connect(func(b: bool) -> void: Reglages.modifier("boite_manuelle", b))
-	_ligne(v, "Boîte manuelle séquentielle (sinon automatique)", manuelle)
+	_ligne(v, "Changer les vitesses soi-même", manuelle)
 	var dispo := OptionButton.new()
 	for d in Reglages.DISPOSITIONS:
 		dispo.add_item(d)
@@ -215,11 +240,8 @@ func _construire_reglages() -> void:
 		_maj_touches())
 	_ligne(v, "Lettres affichées des touches", dispo)
 	# atelier
-	var ta := Label.new()
-	ta.text = "Atelier"
-	ta.add_theme_font_size_override("font_size", 18)
-	v.add_child(ta)
-	for r: Array in [["gestes_detailles", "Gestes détaillés (sinon, les boutons suffisent)"], ["outils_soi_meme", "Prendre les outils soi-même, à la servante"]]:
+	_titre(v, "Atelier")
+	for r: Array in [["gestes_detailles", "Réparer à la main, pièce par pièce (sinon, par boutons)"], ["outils_soi_meme", "Aller chercher ses outils au chariot rouge"]]:
 		var cb := CheckButton.new()
 		cb.button_pressed = bool(Reglages.get(r[0]))
 		cb.toggled.connect(func(b: bool) -> void: Reglages.modifier(r[0], b))
@@ -230,12 +252,9 @@ func _construire_reglages() -> void:
 		_etape_suivante.add_item(e)
 	_etape_suivante.selected = Reglages.etape_suivante
 	_etape_suivante.item_selected.connect(func(i: int) -> void: Reglages.modifier("etape_suivante", i))
-	_ligne(v, "Montrer l'étape suivante", _etape_suivante)
+	_ligne(v, "Montrer quoi faire ensuite (anneau vert)", _etape_suivante)
 	# touches
-	var t := Label.new()
-	t.text = "Touches (clic, puis appuyez sur la nouvelle touche)"
-	t.add_theme_font_size_override("font_size", 18)
-	v.add_child(t)
+	_titre(v, "Touches (choisissez une ligne, puis appuyez sur la nouvelle touche)")
 	_touches_liste = VBoxContainer.new()
 	v.add_child(_touches_liste)
 	for action: String in Reglages.ACTIONS_MODIFIABLES:
@@ -254,7 +273,7 @@ func _construire_reglages() -> void:
 	v.add_child(manette)
 	var bas := HBoxContainer.new()
 	bas.add_theme_constant_override("separation", 10)
-	v.add_child(bas)
+	tout.add_child(bas)               # toujours visible, sans aller au bout de la liste
 	_bouton(bas, "Touches par défaut", func() -> void:
 		Reglages.reinitialiser_touches()
 		_maj_touches()).size_flags_horizontal = Control.SIZE_EXPAND_FILL

@@ -14,6 +14,10 @@ const CHARGE := 620.0          ## distance de préparation (m)
 const VUE := 700.0             ## au-delà, l'unité est masquée
 const VUE_VILLE := 600.0       ## portée de la caméra du jeu (m), en ville puis en dehors
 const VUE_CAMPAGNE := 1600.0
+const VUE_BASSE := 285.0       ## les mêmes en réglage bas (la brume de Ciel se ferme un peu avant)
+const VUE_VILLE_BASSE := 270.0
+const PART_BASSE := 0.6        ## part des distances de vue des arbres et des petits objets
+const PRES_BASSE := 90.0       ## rien n'est raccourci en dessous (m)
 const TRANCHE_MS := 4.0        ## budget de construction par image (ms)
 const PAS_TRANCHE := 36.0      ## longueur de chaussée construite d'un trait (multiple de 4 et de 9 : poteaux, pointillés)
 const MORCEAU := 260.0         ## longueur des morceaux de route (js/45ra : TILE)
@@ -224,11 +228,21 @@ func _reprendre() -> void:
 	_reprise.emit()
 
 
+## Distance au-delà de laquelle un morceau du monde n'est plus dessiné, selon le réglage (et, en réglage bas, selon la brume).
+static func vue() -> float:
+	if Reglages.qualite > 0:
+		return VUE
+	return VUE_BASSE if instance and instance._hors_ville else VUE_VILLE_BASSE - 70.0
+
+
 func _distance(u: Dictionary, p: Vector2) -> float:
 	var b: Rect2 = u.boite
 	var dx := maxf(maxf(b.position.x - p.x, 0.0), p.x - b.end.x)
 	var dz := maxf(maxf(b.position.y - p.y, 0.0), p.y - b.end.y)
 	return Vector2(dx, dz).length()
+
+
+var _hors_ville := false
 
 
 func _process(delta: float) -> void:
@@ -243,7 +257,11 @@ func _process(delta: float) -> void:
 	# hors de la ville, on voit plus loin (montagnes, mer) : le brouillard cache la coupure
 	if cam is CameraJeu:
 		var bord := maxf(absf(p.x), absf(p.y))
-		cam.far = VUE_VILLE if bord < 330.0 else VUE_CAMPAGNE
+		_hors_ville = bord >= 330.0
+		if Reglages.qualite == 0:
+			cam.far = VUE_BASSE + 40.0 if _hors_ville else VUE_VILLE_BASSE      # les collines de l'horizon se placent juste avant
+		else:
+			cam.far = VUE_CAMPAGNE if _hors_ville else VUE_VILLE
 		(get_parent() as Jeu).ciel.regler_brume(smoothstep(330.0, 450.0, bord))
 	_suivre_horizon(cam)
 	_regler_garages(cam.global_position)
@@ -256,15 +274,38 @@ func _process(delta: float) -> void:
 
 func _mettre_a_jour(p: Vector2) -> void:
 	var a_preparer: Array = []
+	var regle := false          # un seul morceau par passage
 	for u in unites:
 		var d := _distance(u, p)
 		if u.etat == "attente" and d < CHARGE and not _file.has(u):
 			a_preparer.append([d, u])
 		if u.racine:
-			(u.racine as Node3D).visible = d < VUE
+			(u.racine as Node3D).visible = d < vue()
+			if u.etat == "pret" and d < vue() and bool(u.get("allege", false)) != (Reglages.qualite == 0) and not regle:
+				regle = true
+				_alleger(u, Reglages.qualite == 0)
 	a_preparer.sort_custom(func(x: Array, y: Array) -> bool: return x[0] < y[0])
 	for x: Array in a_preparer:
 		_file.append(x[1])
+
+
+## Réglage bas : arbres, haies et petits objets d'un morceau s'arrêtent plus près. Garages, concessions et enseignes gardent leurs
+## distances.
+func _alleger(u: Dictionary, oui: bool) -> void:
+	u.allege = oui
+	for n: Node in (u.racine as Node).get_children():
+		if n is Garage or n is Concession or String(n.name).begins_with("Enseigne"):
+			continue
+		var l: Array = n.find_children("*", "GeometryInstance3D", true, false)
+		l.append(n)
+		for g: Node in l:
+			if g is GeometryInstance3D and (g as GeometryInstance3D).visibility_range_end > PRES_BASSE:
+				if oui:
+					g.set_meta("portee", (g as GeometryInstance3D).visibility_range_end)
+					(g as GeometryInstance3D).visibility_range_end = maxf(PRES_BASSE, (g as GeometryInstance3D).visibility_range_end * PART_BASSE)
+			if not oui and g.has_meta("portee"):
+				(g as GeometryInstance3D).visibility_range_end = g.get_meta("portee")
+				g.remove_meta("portee")
 
 
 func _lancer(u: Dictionary) -> void:
@@ -355,7 +396,7 @@ func _mer_lointaine() -> void:
 
 ## Les collines suivent la caméra, juste avant sa limite de vue, à la couleur du brouillard ; invisibles en ville.
 func _suivre_horizon(cam: Camera3D) -> void:
-	_horizon.visible = cam.far > 700.0
+	_horizon.visible = _hors_ville or cam.far > 700.0
 	if not _horizon.visible:
 		return
 	var r := cam.far * 0.93

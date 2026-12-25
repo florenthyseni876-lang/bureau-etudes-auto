@@ -113,7 +113,6 @@ func _batir(l: Dictionary) -> void:
 		li.omni_range = 7.5
 		li.omni_attenuation = 1.2
 		li.light_color = Color(1.0, 0.9, 0.74)
-		li.shadow_enabled = _lampes.size() < 3 and Reglages.qualite >= 2
 		li.light_specular = 0.4
 		_racine.add_child(li)
 		_lampes.append(li)
@@ -249,8 +248,9 @@ func _eclairer() -> void:
 		v.set_shader_parameter("couchant", bas_soleil)
 	for s in _jours:
 		s.light_energy = 2.6 * k
-	for li in _lampes:
-		li.light_energy = lerpf(1.5, 0.55, k)
+	for i in _lampes.size():
+		_lampes[i].light_energy = lerpf(1.5, 0.55, k)
+		Outils3D.regler_ombre(_lampes[i], i < 3 and Reglages.qualite >= 2)
 
 
 func _process(delta: float) -> void:

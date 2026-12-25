@@ -46,7 +46,7 @@ static func _milliers(km: float) -> String:
 
 static func menu(ma: MaVoiture, message: String = "") -> Panneau:
 	var m := ma.etat()
-	var p := Panneau.creer("Ma voiture", "%s · %s km · capot %s" % [ma.carriere.voiture_joueur().get("nom", ma.jeu.voiture.nom_affiche), _milliers(m.km), "ouvert" if ma.capot else "fermé"], 760.0)
+	var p := Panneau.creer("Ma voiture", "%s · %s km au compteur · capot %s" % [str(ma.carriere.voiture_joueur().get("nom", ma.jeu.voiture.nom_affiche)).get_slice(" · ", 0), _milliers(float(ma.carriere.voiture_joueur().get("km", 0.0)) + float(m.km)), "ouvert" if ma.capot else "fermé"], 760.0)
 	var c := p.corps()
 	if message != "":
 		p.texte(c, "[color=#ffd466]%s[/color]" % message)

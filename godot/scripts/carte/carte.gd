@@ -27,6 +27,7 @@ var fleche_guide: Control
 var faisceau: MeshInstance3D
 var grande: PlanCarte
 var _itineraire := PackedVector2Array()
+var _trajet := PackedVector2Array()      ## tel que calculé ; `_itineraire` en est le reste à faire
 var _cle_itineraire := ""
 var _minuterie := 0.0
 var _fermee_a := -10
@@ -217,13 +218,16 @@ func _process(delta: float) -> void:
 	elif _sur_place(p):
 		_itineraire = PackedVector2Array()
 		_cle_itineraire = ""
-	elif jeu.mode == "pieton" and cible is Vector3 and p.distance_to(r) < 60.0:   # une voiture toute proche : à pied, droit dessus
+	elif jeu.mode == "pieton" and p.distance_to(r) < (60.0 if cible is Vector3 else 30.0):   # une voiture ou une porte toute proche : à pied, droit dessus
 		_itineraire = PackedVector2Array()
 		_cle_itineraire = ""
 	elif cle != _cle_itineraire or _minuterie <= 0.0:
 		_cle_itineraire = cle
 		_minuterie = 4.0
-		_itineraire = Itineraire.calculer(p, r)
+		_trajet = Itineraire.calculer(p, r)
+		_itineraire = _trajet
+	elif p != _itineraire[0]:                # entre deux calculs, ce qui est déjà parcouru ne compte plus : la flèche regarderait en arrière
+		_itineraire = Itineraire.reste(_trajet, p)
 	var voiture := Vector2(jeu.voiture.global_position.x, jeu.voiture.global_position.z)
 	for plan: Variant in [mini, grande]:
 		if plan == null or not is_instance_valid(plan):

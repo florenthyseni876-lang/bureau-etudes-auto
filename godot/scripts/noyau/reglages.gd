@@ -17,7 +17,7 @@ const QUALITES := ["Basse", "Moyenne", "Haute", "Ultra"]
 ## Rétroviseur de poursuite : vues par seconde ; « selon la qualité » suit RETRO_QUALITE.
 const TAILLES_INTERFACE := ["Normale", "Grande (+10 %)", "Très grande (+20 %)"]
 const ECHELLES := [1.0, 1.1, 1.2]
-const RETROVISEURS := ["Selon la qualité", "Désactivé", "4 vues par seconde", "8 vues par seconde"]
+const RETROVISEURS := ["Selon la qualité", "Désactivé", "Léger (image saccadée)", "Fluide"]
 ## Ce que chaque niveau change à l'écran, dit simplement.
 const EFFETS_QUALITE := ["Pas d'ombres, image 3D un peu moins nette. Pour les ordinateurs portables simples.",
 	"Ombres au sol et contours adoucis. Pour le Steam Deck et les cartes d'entrée de gamme.",
@@ -48,8 +48,8 @@ const ACTIONS := {
 	"klaxon": ["Klaxon", [KEY_H], [JOY_BUTTON_RIGHT_STICK], []],
 	"travail_auto": ["Faire le travail automatiquement (atelier)", [KEY_J], [JOY_BUTTON_RIGHT_SHOULDER], []],
 	"guide": ["Guide de l'atelier", [KEY_H], [JOY_BUTTON_LEFT_SHOULDER], []],
-	"rapport_plus": ["Monter un rapport (boîte manuelle)", [KEY_SHIFT], [JOY_BUTTON_RIGHT_SHOULDER], []],
-	"rapport_moins": ["Descendre un rapport (boîte manuelle)", [KEY_CTRL], [JOY_BUTTON_LEFT_SHOULDER], []],
+	"rapport_plus": ["Vitesse supérieure (si on les change soi-même)", [KEY_SHIFT], [JOY_BUTTON_RIGHT_SHOULDER], []],
+	"rapport_moins": ["Vitesse inférieure (si on les change soi-même)", [KEY_CTRL], [JOY_BUTTON_LEFT_SHOULDER], []],
 	"menu": ["Menu", [KEY_ESCAPE], [JOY_BUTTON_START], []],
 	"performances": ["Afficher les performances", [KEY_F3], [], []],
 	"carnet": ["Carnet (argent, voitures, pièces)", [KEY_TAB], [JOY_BUTTON_BACK], []],

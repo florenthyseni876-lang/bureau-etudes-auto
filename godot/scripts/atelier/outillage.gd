@@ -81,13 +81,7 @@ func _ready() -> void:
 	Reglages.change.connect(_reglages_changes)
 	mains = MainsOutil.new()
 	jeu.camera.add_child(mains)
-	var i := Interactif.creer("outils:servante", chariot, func() -> String:
-		var l := manquants()
-		return "Prendre les outils de ce travail : %s" % _liste(l) if not l.is_empty() else "Servante à outils : prendre ou ranger", func() -> void:
-			if manquants().is_empty():
-				ouvrir()
-			else:
-				prendre_tout())
+	var i := Interactif.creer("outils:servante", chariot, texte_servante, servir)
 	i.decalage = Vector3(0, 0.85, 0)
 	i.rayon = 0.35
 	i.portee = 3.0
@@ -96,6 +90,19 @@ func _ready() -> void:
 	jeu.interactions.action_faite.connect(func(it: Interactif) -> void:
 		if it.nom.get_slice(":", 0) in ["freins", "pieces", "vidange", "prepa"]:
 			mains.coup())
+
+
+## Le chariot à côté de la voiture et les servantes le long du mur rendent le même service.
+func texte_servante() -> String:
+	var l := manquants()
+	return "Prendre les outils de ce travail : %s" % _liste(l) if not l.is_empty() else "Servante à outils : prendre ou ranger"
+
+
+func servir() -> void:
+	if manquants().is_empty():
+		ouvrir()
+	else:
+		prendre_tout()
 
 
 func _reglages_changes() -> void:

@@ -89,6 +89,17 @@ func effectif(zid: String) -> int:
 	return staff(zid).filter(func(e: Dictionary) -> bool: return ReglesEmployes.travaille(str(e.poste))).size()
 
 
+## Un salarié d'atelier de plus aurait-il de quoi travailler ? "" si oui. Chaque voiture de l'équipe tient un pont du début à la fin, et chaque
+## salarié en occupe un, plus un pour la voiture qui attend sa pièce : au-delà de « ponts − 1 » salariés, un de plus ne fait presque rien
+## (mesuré sur 8 jours, 2 ponts : 42 → 47 voitures ; 3 ponts : 48 → 80).
+func manque_de_ponts(zid: String, po: String) -> String:
+	var g: GarageAtelier = _a().garages.get(zid)
+	var n := effectif(zid)
+	if g == null or not ReglesEmployes.travaille(po) or n == 0 or n < g.ponts.size() - 1:
+		return ""
+	return "Vos %d ponts sont déjà occupés : chaque voiture de l'équipe en tient un, même pour une ampoule. Un salarié d'atelier de plus aurait peu de place pour travailler, et son salaire ne serait sans doute pas couvert. Il faudrait un garage avec plus de ponts." % g.ponts.size()
+
+
 ## Meilleur niveau de l'équipe dans une compétence (js/60 level).
 func niveau(zid: String, comp: String) -> int:
 	var m := 0

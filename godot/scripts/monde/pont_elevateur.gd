@@ -87,6 +87,39 @@ func voiture_en_place() -> Voiture:
 	return null
 
 
+## Le pont baissé sur lequel ou devant lequel se trouve cette voiture, dans n'importe quel garage (ou null).
+static func proche(v: Voiture) -> PontElevateur:
+	var pres: PontElevateur = null
+	var d := 6.0
+	for g: Variant in Garage.par_zone.values():
+		if not is_instance_valid(g):
+			continue
+		for p: PontElevateur in (g as Garage).ponts:
+			var e := p.global_position.distance_to(v.global_position)
+			if e < d and p.hauteur <= 0.0:
+				var local := p.global_transform.affine_inverse() * v.global_position
+				if absf(local.x) < 2.5 and absf(local.z) < 5.0:
+					pres = p
+					d = e
+	return pres
+
+
+## Ce qu'il faut faire pour placer cette voiture (« reculez de 1,2 m »), du point de vue du conducteur ; vide si elle est en place.
+func conseils(v: Voiture) -> Array[String]:
+	var avant := Vector2(sin(v.physique.ry), cos(v.physique.ry))
+	var vers_centre := Vector2(global_position.x - v.global_position.x, global_position.z - v.global_position.z)
+	var long := vers_centre.dot(avant)
+	var lat := vers_centre.dot(Vector2(avant.y, -avant.x))   # > 0 : le centre est à gauche de la voiture
+	var l: Array[String] = []
+	if absf(wrapf(v.physique.ry - global_rotation.y, -PI * 0.5, PI * 0.5)) > 0.3:
+		l.append("redressez la voiture dans l'axe")
+	if absf(lat) > 0.45:
+		l.append("décalez-vous vers la %s (%s m)" % ["gauche" if lat > 0 else "droite", String.num(absf(lat), 1).replace(".", ",")])
+	if absf(long) > 0.7:
+		l.append(("avancez encore de %s m" if long > 0.0 else "reculez de %s m") % String.num(absf(long), 1).replace(".", ","))
+	return l
+
+
 ## Raison qui empêche de lever (vide si c'est possible).
 func raison_lever() -> String:
 	var v := voiture_en_place()

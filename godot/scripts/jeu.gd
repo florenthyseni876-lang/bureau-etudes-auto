@@ -77,6 +77,8 @@ func _ready() -> void:
 	menu.name = "Menu"
 	add_child(menu)
 	monter(voiture)
+	ciel.regler_heure(Partie.minute)          # le menu s'ouvre sur une partie en pause : sans cela, première image de nuit
+	ville.regler_nuit(ciel.nuit)
 	Reglages.change.connect(appliquer_qualite)
 	get_window().size_changed.connect(appliquer_qualite)
 	appliquer_qualite()
@@ -158,6 +160,7 @@ func _voitures_garees() -> void:
 	for i in places.size():
 		var v := _nouvelle_voiture(COULEURS_GAREES[i % COULEURS_GAREES.size()], places[i][0], places[i][1])
 		v.name = "Garee%d" % i
+		v.carrosserie.ombre_simplifiee()
 
 
 ## Interactions fixes du garage : commande du pont élévateur.
@@ -310,28 +313,13 @@ func _process(delta: float) -> void:
 
 ## Au volant près du pont : aide au placement (avancer, reculer, se décaler), comme un guidage de station de lavage.
 func _guide_pont() -> String:
-	var v := voiture_conduite
-	var pont := garage.pont
-	if v == null or pont.hauteur > 0.0:
+	var pont := PontElevateur.proche(voiture_conduite) if voiture_conduite else null
+	if pont == null:
 		return ""
-	var local := pont.global_transform.affine_inverse() * v.global_position
-	if absf(local.x) > 2.5 or absf(local.z) > 5.0:
-		return ""
-	# repère de la voiture : « avant » selon son cap
-	var avant := Vector2(sin(v.physique.ry), cos(v.physique.ry))
-	var vers_centre := Vector2(pont.global_position.x - v.global_position.x, pont.global_position.z - v.global_position.z)
-	var long := vers_centre.dot(avant)
-	var lat := vers_centre.dot(Vector2(avant.y, -avant.x))   # > 0 : le centre est à gauche de la voiture
-	var axe := absf(wrapf(v.physique.ry - pont.global_rotation.y, -PI * 0.5, PI * 0.5))
-	var conseils: Array[String] = []
-	if axe > 0.3:
-		conseils.append("redressez la voiture dans l'axe")
-	if absf(lat) > 0.45:
-		conseils.append("décalez-vous vers la %s (%s m)" % ["gauche" if lat > 0 else "droite", String.num(absf(lat), 1).replace(".", ",")])
-	if long > 0.7:
-		conseils.append("avancez encore de %s m" % String.num(long, 1).replace(".", ","))
-	elif long < -0.7:
-		conseils.append("reculez de %s m" % String.num(-long, 1).replace(".", ","))
+	var o: Dictionary = atelier.ordre_de_voiture(voiture_conduite) if atelier else {}
+	if o.get("etat", "") == "travail" and PremierClient.phase(atelier, o) in ["ramener", "rendre"]:
+		return ""                      # travail fini : on sort, on ne lève plus
+	var conseils := pont.conseils(voiture_conduite)
 	if conseils.is_empty():
 		return "[color=#7fe08a][b]Bien placé sur le pont.[/b][/color] Arrêtez-vous, descendez (%s) et levez le pont à la commande." % Reglages.nom_touche("voiture")
 	return "[b]Pont élévateur :[/b] " + ", ".join(conseils) + "."

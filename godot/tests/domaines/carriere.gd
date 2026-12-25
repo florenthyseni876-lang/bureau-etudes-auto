@@ -28,6 +28,7 @@ func tests() -> Array:
 		["Patron, travail automatique : la pièce manquante est vraiment commandée et payée par le compte ; sans argent, le refus le dit", _test_auto_patron],
 		["Objectif : une compétence qui ne démarre que par un stage le dit, et mène au centre de formation", _test_stage_obligatoire],
 		["Buts du patron : ses objectifs finis, un autre garage, puis sa marque ; jamais un emploi", _test_buts_du_patron],
+		["Recruter : le jeu prévient quand il n'y a plus de pont pour un salarié de plus, sans l'interdire", _test_manque_de_ponts],
 		["Ma carrière : le joueur choisit son but, ou aucun ; enregistré ; un but atteint rend la main", _test_choisir_but],
 		["Patron, commande express du travail automatique : avant 17 h, coupée au bureau, trop tard ou trop chère", _test_express],
 		["Essai et achat : la voiture à rejoindre est au repère, le temps restant et le crédit sont dits", _test_voiture_a_rejoindre],
@@ -539,7 +540,7 @@ func _test_stage_obligatoire() -> Array:
 	r.en_cours = "stage en cours, fini au jour %d" % (Partie.jour + 2) in str(car.objectif_courant().aide) and car.objectif_courant().zone == "garage1"
 	Partie.jour += 2
 	car.nouveau_jour(Partie.jour)
-	r.apres = car.niveau("moteur") == 2 and not car.stage_obligatoire("moteur") and str(car.objectif_courant().aide) == "Moteur : niveau 3 (vous : 2)"
+	r.apres = car.niveau("moteur") == 2 and not car.stage_obligatoire("moteur") and str(car.objectif_courant().aide).begins_with("Moteur : niveau 3 (vous : 2)\n")
 	# et les clients en confient alors
 	var venus := 0
 	for i in 60:
@@ -599,6 +600,42 @@ func _test_buts_du_patron() -> Array:
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %s ; %s" % [r, premier, o]]
 
 
+## Avant l'embauche, le jeu dit quand un salarié d'atelier de plus n'aurait pas de pont.
+func _test_manque_de_ponts() -> Array:
+	var car := _devenir_patron()
+	var eq := car.employes
+	eq.lire({})
+	car.c.equipe = eq.etat
+	var z := "garage1"
+	var r := {}
+	r.ponts = (jeu.atelier.garages[z] as GarageAtelier).ponts.size() == 2
+	r.premier = eq.manque_de_ponts(z, "mecanicien") == ""
+	var affiche := func(f: Callable) -> bool:
+		f.call()
+		await _images(3)
+		var vu: bool = _panneau().find_children("*", "Label", true, false).any(func(l: Label) -> bool: return "Pas assez de ponts" in l.text)
+		Interface.fermer_tout()
+		return vu
+	r.rien_a_dire = not await affiche.call(PanneauxEmployes.recruter.bind(car, z))
+	for i in 2:
+		eq.G(z).cv.append(ReglesEmployes.cv(eq.rnd, z, "mecanicien", 0.5, "cvp%d" % i, Partie.jour))
+	eq.embaucher(z, "cvp0", 2100.0)
+	r.deuxieme = "Vos 2 ponts sont déjà occupés" in eq.manque_de_ponts(z, "mecanicien")
+	r.annonce = await affiche.call(PanneauxEmployes.recruter.bind(car, z))
+	r.cv = await affiche.call(PanneauxEmployes.fiche_cv.bind(car, z, "cvp1"))
+	r.accueil = eq.manque_de_ponts(z, "receptionniste") == ""          # elle ne prend pas de pont
+	r.possible = bool(eq.embaucher(z, "cvp1", 2100.0).get("ok", true)) and eq.effectif(z) == 2      # prévenir n'est pas interdire
+	# trois ponts : un deuxième salarié a sa place, un troisième non
+	car.immo.s.owned["garage6"] = {"mode": "achat", "since": 1, "paidTo": 1, "credit": false}
+	for i in 2:
+		eq.G("garage6").cv.append(ReglesEmployes.cv(eq.rnd, "garage6", "mecanicien", 0.5, "cvq%d" % i, Partie.jour))
+	eq.embaucher("garage6", "cvq0", 2100.0)
+	r.trois_ponts = eq.manque_de_ponts("garage6", "mecanicien") == ""
+	eq.embaucher("garage6", "cvq1", 2100.0)
+	r.trois_pleins = "Vos 3 ponts" in eq.manque_de_ponts("garage6", "mecanicien")
+	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
 ## « Ma carrière » : le joueur choisit le but affiché, un autre, ou aucun ; enregistré ; un but atteint rend la main au but conseillé.
 func _test_choisir_but() -> Array:
 	var car := _car()
@@ -614,7 +651,7 @@ func _test_choisir_but() -> Array:
 	var suivre := func(titre: String) -> bool:
 		PanneauxCarriere.carriere(car)
 		await _images(3)
-		var rang := car.objectifs().map(func(g: Dictionary) -> String: return str(g.titre)).find(titre)
+		var rang := (car.but_voiture() + car.objectifs()).map(func(g: Dictionary) -> String: return str(g.titre)).find(titre)
 		var boutons: Array = _panneau().find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text in ["Suivre ce but", "✓ But suivi"])
 		if rang < 0 or rang >= boutons.size():
 			return false
@@ -1781,6 +1818,7 @@ func _test_immo_web() -> Array:
 			"voiture":
 				var o: Dictionary = Concessions.catalogue(op[1]).filter(func(q: Dictionary) -> bool: return q.id == op[4])[0]
 				ok = car.acheter(o, op[2], op[3]).ok
+				(car.c.car as Dictionary).erase("annee")          # reprise du web (toujours 5 ans, 60 000 km) : l'écart voulu a son test (« decouverte »)
 		var t := im.totaux()
 		var moi := [Partie.argent, car.du(), a.reputation, t.valeur, t.charges, t.biens, im.places_libres()]
 		var web := [x.argent, x.du, x.rep, x.valeur, x.charges, x.biens, x.libres]
@@ -2245,7 +2283,10 @@ func _test_buts() -> Array:
 	# un appui sur « Revendre » ou « Ne plus travailler ici » ne fait que demander
 	for x: Array in [["Revendre le fonds", "Annuler"], ["Ne plus travailler ici", "Annuler"], ["Ne plus travailler ici", "Ne plus travailler ici"]]:
 		Interface.fermer_tout()
-		PanneauxAtelier.comptoir(a, "garage1")
+		if str(x[0]).begins_with("Revendre"):
+			PanneauxAtelier.comptoir(a, "garage1")
+		else:                                   # quitter son poste : « Ma carrière » seulement
+			PanneauxCarriere.carriere(car)
 		await _images(12)
 		_bouton_panneau(x[0]).pressed.emit()
 		await _images(12)

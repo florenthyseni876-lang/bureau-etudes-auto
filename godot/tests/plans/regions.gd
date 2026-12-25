@@ -6,7 +6,7 @@ extends PlansCaptures
 func plans() -> Dictionary:
 	return {
 		"regions_sortie_ville": [11.0 * 60, func() -> void: await _vue(Vector3(6, 2.4, 250), Vector3(0, 1.5, 420))],
-		"regions_autoroute": [11.5 * 60, func() -> void: await _vue(Vector3(-6, 3.0, 560), Vector3(30, 1.0, 760))],
+		"regions_autoroute": [11.5 * 60, func() -> void: await _vue(Vector3(-5, 3.0, 574), Vector3(30, 1.0, 760))],
 		"regions_echangeur": [12.0 * 60, func() -> void: await _vue(Vector3(-70, 35, 370), Vector3(0, 0, 430))],
 		"regions_pins_avenue": [16.0 * 60, func() -> void: await _vue(Vector3(5, 2.2, 1180), Vector3(-5, 2.0, 1300))],
 		"regions_pins_haut": [15.0 * 60, func() -> void: await _vue(Vector3(-150, 60, 1150), Vector3(0, 0, 1380))],

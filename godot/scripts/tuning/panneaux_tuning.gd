@@ -21,9 +21,7 @@ static func accueil(t: Tuning, zone: String) -> void:
 		p.fermer()
 		accueil(t, zone)
 	if t.zone_travail() == zone:
-		p.carte(c, "Vous travaillez ici", "Les clients arrivent de 8 h à 19 h et se garent dans la cour : allez leur parler, puis suivez les étapes au poste de travail.", [], [["Démissionner", func() -> void:
-			t.carriere.demissionner()
-			rouvrir.call()]], Color("4aa86a"))
+		p.carte(c, "Vous travaillez ici", "Les clients arrivent de 8 h à 19 h et se garent dans la cour : allez leur parler, puis suivez les étapes au poste de travail.", [], [], Color("4aa86a"))
 	elif not cp.owner:
 		var req: Dictionary = ReglesCarriere.emploi(id).get("req", {})
 		var ok := ReglesCarriere.tout_ok(req, t.carriere.profil())

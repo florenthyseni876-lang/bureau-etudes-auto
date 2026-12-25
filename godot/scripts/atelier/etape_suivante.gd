@@ -83,6 +83,10 @@ func texte_fiche() -> String:
 	var laquelle := ""
 	if suivie != "" and a.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") == "travail" and _a_moi(o) and not a.depot_loin(o)).size() > 1:
 		laquelle = a.nom_voiture(a.ordre_par_id(suivie)) + " · "
+	var car: Carriere = jeu.get_meta("carriere")
+	var but := car.tutoriel()
+	if but.has("premier") and not str(but.premier) in ["reparer", "refermer", "ramener"]:
+		return ""                 # l'objectif du premier client dit déjà la même chose, juste dessous
 	return "[color=#7fe08a]➜ Étape suivante :[/color] %s%s" % [laquelle, phrase]
 
 
@@ -105,7 +109,7 @@ func _chercher() -> void:
 		return
 	if not outils.manquants().is_empty() and outils.chariot.visible:
 		cible = _nomme("outils:servante")
-		phrase = "prenez les outils à la servante, le chariot rouge."
+		phrase = "prenez les outils au chariot rouge, juste à côté de la voiture."
 	elif outils._travail.has("commande"):
 		_tuning(outils._travail.commande)
 	elif outils._travail.has("ordre"):
@@ -120,13 +124,16 @@ func _pour(o: Dictionary) -> void:
 	var pres: bool = v != null and v.global_position.distance_to(jeu.pieton.global_position) <= Outillage.PRES
 	if pres and outils._travail.get("ordre", {}).get("id", "") == o.id and not outils.manquants().is_empty() and outils.chariot.visible:
 		cible = _nomme("outils:servante")
-		phrase = "prenez les outils à la servante, le chariot rouge."
+		phrase = "prenez les outils au chariot rouge, juste à côté de la voiture."
 		return
 	_reparer(o)
 	if cible == null and not attente and v and jeu.atelier.pont_de(v) == null and PremierClient.phase(jeu.atelier, o) == "monter":
 		phrase = "tous les ponts sont pris : cette voiture attend qu'un pont se libère."
 		attente = true
 	if v and not pres and not attente:       # à l'autre bout du garage
+		# ce qu'il faut prendre est lui-même loin de la voiture (bac resté près de l'autre pont) : dire « retournez » ferait tourner en rond
+		if cible != null and cible.position().distance_to(v.global_position) > Outillage.PRES:
+			return
 		cible = null
 		repere = v.global_position + Vector3(0, 1.0, 0)
 		phrase = "retournez à la voiture pour continuer."
@@ -385,6 +392,10 @@ func _hors_reparation(o: Dictionary) -> bool:
 				if g.ponts[i].global_position.distance_to(ici) < pont.global_position.distance_to(ici):
 					pont = g.ponts[i]
 			repere = pont.global_position + Vector3(0, 0.6, 0) if conduit else ici + Vector3(0, 1.0, 0)
+			var mal := PontElevateur.proche(v) if not conduit else null
+			if mal and not mal.conseils(v).is_empty():                             # descendu trop tôt ou trop loin : la voiture semble sur le pont mais ne peut pas être levée
+				phrase = "la voiture n'est pas au milieu du pont : %s pour reprendre le volant, puis %s." % [Reglages.nom_touche("voiture"), " et ".join(mal.conseils(v))]
+				return true
 			phrase = "montez la voiture sur le pont : arrêtez-la sur le marquage jaune, puis descendez (%s)." % Reglages.nom_touche("voiture") if conduit \
 				else "montez la voiture sur le pont : %s pour prendre le volant." % Reglages.nom_touche("voiture")
 		"refermer":

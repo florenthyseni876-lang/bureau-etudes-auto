@@ -32,7 +32,7 @@ static func points_du_garage(a: Atelier, g: GarageAtelier, avec_comptoir: bool =
 		var deposees := a.ordres_de(z).filter(func(x: Dictionary) -> bool: return x.get("etat", "") == "depot").size()
 		if deposees > 0:
 			return "Comptoir : une voiture déposée, sa clé vous attend" if deposees == 1 else "Comptoir : %d voitures déposées, leurs clés vous attendent" % deposees
-		return "Comptoir : ordres en cours et clients", func() -> void:
+		return "Comptoir : ordres en cours et clients" if a.zone_emploi() != "" else "Comptoir d'accueil", func() -> void:
 		PanneauxAtelier.comptoir(a, z))
 	i_comptoir.raison = func() -> String:
 		var o: Dictionary = accueil.call()

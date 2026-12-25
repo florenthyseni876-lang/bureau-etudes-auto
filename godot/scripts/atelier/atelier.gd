@@ -179,6 +179,10 @@ func garage_depuis_monde(gc: Node3D, id: String, nom: String) -> GarageAtelier:
 	g.rangement_bac = gc.get("rangement_bac")
 	g.cour = gc.get("cour") if gc.get("cour") is Rect2 else Ville.COUR
 	g.attente_client = gc.get("attente_client") if gc.get("attente_client") is Vector3 else Vector3(38.5, 0, -17.2)
+	if gc is Garage:
+		g.entree_client = (gc as Garage).entree_client
+		g.passage_attente = (gc as Garage).passage_attente
+		g.place_face = (gc as Garage).place_face
 	var comptoir_pos: Vector3 = g.comptoir.global_position
 	g.etabli = gc.get("etabli") if gc.get("etabli") is Node3D else _repere("Etabli_" + id, Vector3(Ville.GARAGE.position.x + Garage.EPAISSEUR + 0.4, 1.05, -24.0))
 	g.ordinateur = gc.get("ordinateur") if gc.get("ordinateur") is Node3D else _repere("Ordinateur_" + id, comptoir_pos + Vector3(0.9, 0.2, -0.2))
@@ -475,7 +479,10 @@ func faire_venir_client(instantane: bool = false, options: Dictionary = {}, zone
 	if ordre.is_empty():
 		return {}
 	ordre["etat"] = "arrivee"
+	var premiere := not vidange_vue and int(stats.rendues) == 0 and (ordre.ordre as Array).has("huile")
 	if (ordre.ordre as Array).has("huile"):
+		if premiere:                       # la toute première : on découvre le garage, sans être noté sur la vitesse (le web : 2 h 30, toujours dépassées)
+			ordre.promis = float(ordre.promis) + 660.0
 		vidange_vue = true
 	ordres.append(ordre)
 	var place := g.place_libre(jeu.voitures)
@@ -484,6 +491,11 @@ func faire_venir_client(instantane: bool = false, options: Dictionary = {}, zone
 	var p: Vector3 = g.places[place][0]
 	var cap: float = g.places[place][1]
 	var chemin: Array[Vector3] = g.chemin_arrivee.call(place)
+	if premiere and options.is_empty() and not g.place_face.is_empty() \
+			and not jeu.voitures.any(func(x: Voiture) -> bool: return is_instance_valid(x) and x.global_position.distance_to(g.place_face[0]) < 3.6):
+		p = g.place_face[0]                # on apprend d'abord : la porte et le pont sont droit devant
+		cap = g.place_face[1]
+		chemin.assign([chemin[0]] + (g.place_face[2] as Array))
 	var v := jeu.ajouter_voiture(Color.hex((int(ordre.couleur) << 8) | 0xff), chemin[0] if not instantane else p, g.cap_arrivee if not instantane else cap, str(ordre.get("mdl", "")))
 	v.name = "VoitureClient_" + str(ordre.id)
 	v.nom_affiche = "%s de %s" % [nom_voiture(ordre), ordre.client]
@@ -848,7 +860,10 @@ func _client_descend(o: Dictionary) -> void:
 	s.client = cl
 	cl.global_position = v.global_position + v.global_transform.basis.x * 1.3
 	var g := garage_de(o)
-	cl.aller([_bord_de_cour(g, v.global_position), g.attente_client, g.place_client], g.comptoir.global_position)
+	var a_pied: Array[Vector3] = [_bord_de_cour(g, v.global_position)]
+	a_pied.append_array(g.entree_client if not g.entree_client.is_empty() else [g.attente_client])
+	a_pied.append(g.place_client)
+	cl.aller(a_pied, g.comptoir.global_position)
 	o.etat = "accueil"
 
 
@@ -891,7 +906,9 @@ func confier(o: Dictionary) -> void:
 	var cl: Personnage = _scene[o.id].client if _scene.has(o.id) else null
 	if cl:
 		var g := garage_de(o)
-		cl.aller([g.attente_client + Vector3(0.0, 0, 0.6 * _en_cours(str(o.zone)).find(o))], g.cour.get_center().x * Vector3.RIGHT + Vector3(0, 1.0, g.cour.get_center().y))
+		var a_pied := g.passage_attente.duplicate()
+		a_pied.append(g.attente_client + Vector3(0.0, 0, 0.6 * _en_cours(str(o.zone)).find(o)))
+		cl.aller(a_pied, g.cour.get_center().x * Vector3.RIGHT + Vector3(0, 1.0, g.cour.get_center().y))
 
 
 ## Crée les gestes détaillés de l'ordre : une instance par famille qui prend en charge au moins une pièce de l'ordre
@@ -1187,7 +1204,17 @@ func _faire_partir(o: Dictionary) -> void:
 		_client_repart(o)
 		return
 	var b := v.global_transform.basis
-	cl.aller([garage_de(o).attente_client, _bord_de_cour(garage_de(o), v.global_position), v.global_position + b.x * 1.2], v.global_position)
+	var g := garage_de(o)
+	var a_pied: Array[Vector3] = []
+	if not g.entree_client.is_empty():         # il sort par où il est entré
+		a_pied.append_array(g.entree_client)
+		if cl.global_position.distance_to(g.place_client) > 1.5:
+			a_pied.append_array(g.passage_attente)
+		a_pied.reverse()
+	else:
+		a_pied.append(g.attente_client)
+	a_pied.append_array([_bord_de_cour(g, v.global_position), v.global_position + b.x * 1.2])
+	cl.aller(a_pied, v.global_position)
 	cl.arrive.connect(_client_repart.bind(o), CONNECT_ONE_SHOT)
 
 

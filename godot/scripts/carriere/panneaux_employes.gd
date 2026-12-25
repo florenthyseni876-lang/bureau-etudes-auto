@@ -85,6 +85,9 @@ static func recruter(car: Carriere, zone: String, po := "mecanicien", sal := 0.0
 	for k: String in ReglesEmployes.POSTES:
 		postes.append([("● " if k == po else "") + str(ReglesEmployes.POSTES[k].nom), func() -> void: _rouvrir(p, func() -> void: recruter(car, zone, k))])
 	PanneauxPatron._carte_boutons(p, o, "Poste", "Plus le salaire est élevé, plus les CV sont nombreux et bons. Salaire de référence : %s." % _e(float(P.sal)), [], postes)
+	var ponts := eq.manque_de_ponts(zone, po)
+	if ponts != "":
+		p.carte(o, "Pas assez de ponts pour un salarié de plus", ponts, [], [], ORANGE)
 	var reg := func(dx: float) -> void: _rouvrir(p, func() -> void: recruter(car, zone, po, maxf(600.0, sal + dx)))
 	var rep := car.jeu.atelier.reputation
 	PanneauxPatron._carte_boutons(p, o, "%s · salaire proposé : %s brut/mois" % [P.nom, _e(sal)], "", [["CV attendus par jour", "≈ %s" % str(snappedf(ReglesEmployes.lambda_cv(sal, po, rep, zone), 0.1)).replace(".", ",")]],
@@ -207,6 +210,9 @@ static func fiche_cv(car: Carriere, zone: String, id: String) -> Panneau:
 	if not info.is_empty():
 		p.carte(o, "Remarques", "\n".join(info))
 	var ref := func() -> void: _rouvrir(p, func() -> void: fiche_cv(car, zone, id))
+	var ponts := eq.manque_de_ponts(zone, str(c.poste)) if c.statut != "embauche" else ""
+	if ponts != "":
+		p.carte(o, "Pas assez de ponts pour un salarié de plus", ponts, [], [], ORANGE)
 	p.carte(o, "Décision", "", [], [["Retirer des gardés" if c.statut == "garde" else "★ Mettre de côté", func() -> void:
 		c.statut = "lu" if c.statut == "garde" else "garde"
 		ref.call()],
