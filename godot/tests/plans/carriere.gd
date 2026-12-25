@@ -23,6 +23,7 @@ func plans() -> Dictionary:
 		"carriere_depots_carnet": [19.5 * 60, _plan_depots.bind("carnet")],
 		"carriere_equipe_au_travail": [10.0 * 60, _plan_equipe_travail],
 		"carriere_bureau": [10.0 * 60, _plan_bureau],
+		"carriere_recruter_ponts": [10.0 * 60, _plan_recruter],
 		"carriere_cv": [10.0 * 60, _plan_cv],
 		"carriere_cvs": [10.0 * 60, _plan_cvs],
 		"carriere_entretien_embauche": [10.0 * 60, _plan_entretien_embauche],
@@ -587,3 +588,9 @@ func _plan_objectif_stage(fenetre: bool) -> void:
 	if fenetre:
 		PanneauxCarriere.carriere(car).choisir_onglet(1)
 	await _attendre(60)
+
+
+## Recruter quand les deux ponts sont déjà pris par l'équipe : l'avertissement avant l'annonce.
+func _plan_recruter() -> void:
+	PanneauxEmployes.recruter(_patron_equipe(), "garage1")
+	await _attendre(30)
