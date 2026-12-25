@@ -16,6 +16,7 @@ extends Node
 var jeu: Jeu
 var c := {}            ## état enregistré (js/42 newC)
 var patron: Patron     ## réglages et vie du patron de ses garages (js/66), état dans c.pat
+var depots: Depots     ## voitures déposées quand on travaille ailleurs, réglage dans c.pat
 var employes: Employes ## salariés de ses garages (js/60), état dans c.equipe
 var arnaque: Arnaque   ## honnêteté (js/49), état dans c.arn
 var immo: Immobilier   ## logements, garages, usines, voitures garées (js/52), état dans c.immo
@@ -40,6 +41,7 @@ func _init() -> void:
 	employes = Employes.new(self)
 	employes.etat = c.equipe
 	patron.effectif = employes.effectif
+	depots = Depots.new(self)
 	noir = Noir.new(self)
 	c.noir = noir.n
 	arnaque = Arnaque.new(self)
@@ -107,6 +109,19 @@ func employeur() -> Dictionary:
 		"part": float(e.get("part", 0.0)), "sem": sem, "mois": ReglesAtelier.rond(sem * 30.0 / ReglesCarriere.PAYDAYS),
 		"niveauxAutorises": int(e.get("niv", 0)), "loyer": float(e.get("loyer", 0.0)), "net": bool(e.get("net", false)),
 		"compte": bool(e.get("net", false)), "rang": rang}
+
+
+## Le poste de patron de ce garage, quel que soit l'emploi actuel (voitures qu'on y dépose).
+func patron_de(zone: String) -> Dictionary:
+	var id := "patron" if zone == "garage1" else "proprio"
+	var e := ReglesCarriere.emploi(id)
+	return {"id": id, "nom": "Patron · " + StockAtelier.nom_lieu(zone), "lieu": StockAtelier.nom_lieu(zone), "zone": zone, "salaire": 1.0, "paie": "tache", "part": 1.0, "sem": 0.0, "mois": 0.0,
+		"niveauxAutorises": int(e.get("niv", 10)), "loyer": 0.0, "net": true, "compte": true, "rang": int(e.get("rang", 2))}
+
+
+## L'employeur pour cette voiture : soi-même si on l'a déposée à son garage.
+func employeur_de(o: Dictionary) -> Dictionary:
+	return _atelier().employeur_de(o) if o.has("depot") and _atelier() else employeur()
 
 
 ## Embauche (js/42 hire) : change de poste, la paie à la semaine repart d'aujourd'hui.
@@ -253,6 +268,7 @@ func reprendre_garage() -> String:
 
 ## Revente du fonds (js/42 sellCoin) : 60 % du prix ; si l'on y travaillait, le nouveau patron vous garde comme mécanicien.
 func revendre_garage() -> void:
+	depots.rendre_toutes("garage1")
 	c.coin = false
 	var produit := float(ReglesCarriere.reprise().prix) * 0.6
 	if (c.soc as Dictionary).has("garage1"):
@@ -278,7 +294,7 @@ func verifier_promotion() -> bool:
 	var pr := ReglesCarriere.promotion()
 	if c.emp == "apprenti" and int(c.stats.jobs) >= int(pr.jobs) and niveau("entretien") >= int(pr.niv):
 		embaucher("meca")
-		Interface.notifier("Le patron vous nomme mécanicien : vous êtes payé davantage et on vous confie des travaux plus délicats.", "bien")
+		Interface.notifier("Le patron vous nomme mécanicien : %d %% de la main-d'œuvre pour vous au lieu de %d %%, et des travaux plus délicats." % [int(float(ReglesCarriere.emploi("meca").part) * 100.0), int(float(ReglesCarriere.emploi("apprenti").part) * 100.0)], "bien")
 		return true
 	return false
 
@@ -321,6 +337,8 @@ func voiture_rendue(job: Dictionary) -> void:
 	c.stats.jobs = int(c.stats.jobs) + 1
 	if (job.get("travaux", []) as Array).has("huile"):
 		c.stats.vid = int(c.stats.vid) + 1
+	if job.get("depot", false):
+		c.stats.depots = int(c.stats.get("depots", 0)) + 1
 	var p := float(job.get("part", 0.0))
 	if p > 0.0:
 		c.stats.paid = int(c.stats.paid) + 1
@@ -347,8 +365,9 @@ func societe_active() -> String:
 
 
 ## Mouvement professionnel (js/57 biz) : compte du garage si l'on travaille dans son garage, sinon votre argent.
-func mouvement(dx: float, motif: String) -> void:
-	var z := societe_active()
+## `zone` : le garage à soi concerné, même si l'on travaille ailleurs (voitures déposées, pièces de son garage).
+func mouvement(dx: float, motif: String, zone := "") -> void:
+	var z := zone if zone != "" and possede(zone) else societe_active()
 	if z == "":
 		if dx > 0.0:
 			Partie.gagner(dx)
@@ -359,8 +378,8 @@ func mouvement(dx: float, motif: String) -> void:
 	Societe.op(societe(z), dx, motif, "ca" if dx > 0.0 else "ch")
 
 
-func disponible() -> float:
-	var z := societe_active()
+func disponible(zone := "") -> float:
+	var z := zone if zone != "" and possede(zone) else societe_active()
 	return float(societe(z).compte) if z != "" else Partie.argent
 
 
@@ -494,6 +513,7 @@ func nouveau_jour(d: int) -> void:
 	employes.jour_suivant(d)
 	gestion.jour_suivant(d)
 	patron.nouveau_jour(d)
+	depots.nouveau_jour(d)
 	Admin.appliquer(self)
 
 
@@ -596,12 +616,14 @@ func objectifs() -> Array:
 	return g
 
 
-## Objectif courant (js/42 currentGoal) : le tutoriel, sinon le premier but à long terme. Un but dont tout est rempli
-## passe devant les autres : sans cela, la reprise du garage n'était jamais proposée. {titre, aide, zone}.
+## Objectif courant (js/42 currentGoal) : la voiture à rejoindre ou à l'essai, le tutoriel, les premiers pas du patron, sinon le premier but à
+## long terme. Un but dont tout est rempli passe devant les autres : sans cela, la reprise du garage n'était jamais proposée.
+## {titre, aide, zone, voiture?}.
 func objectif_courant() -> Dictionary:
-	var t := tutoriel()
-	if not t.is_empty():
-		return t
+	for t: Dictionary in [_voiture_a_rejoindre(), tutoriel(), PremiersPasPatron.etape(self)]:
+		if not t.is_empty():
+			t.tuto = true
+			return t
 	var g := objectifs()
 	if g.is_empty():
 		return {}
@@ -612,6 +634,20 @@ func objectif_courant() -> Dictionary:
 				o = x
 				break
 	return {"titre": o.titre, "aide": str((o.manque as Array)[0]) if not (o.manque as Array).is_empty() else str(o.get("pret", "")), "zone": o.zone}
+
+
+## Voiture livrée ou prêtée par une concession : où elle est, comment y monter, ce qu'il reste de l'essai.
+func _voiture_a_rejoindre() -> Dictionary:
+	if jeu == null or jeu.voiture == null or (essai.is_empty() and (not livree or jeu.mode == "volant")):
+		return {}
+	var a_pied := jeu.mode == "pieton"
+	if not essai.is_empty():
+		var s := int(ceilf(float(essai.reste)))
+		var reste := "Essai : encore %d min %02d" % [s / 60, s % 60]
+		if a_pied:
+			return {"titre": reste, "aide": "La voiture est au repère jaune : %s pour prendre le volant." % Reglages.nom_touche("voiture"), "zone": "", "voiture": true}
+		return {"titre": reste, "aide": "Roulez où vous voulez. À la fin, votre voiture vous est rendue là où vous êtes. Pour l'acheter, revenez voir le vendeur.", "zone": str(essai.get("conc", ""))}
+	return {"titre": "Prenez le volant de votre voiture", "aide": "Elle est au repère jaune : %s pour monter." % Reglages.nom_touche("voiture"), "zone": "", "voiture": true}
 
 
 var _repere := "?"
@@ -640,10 +676,20 @@ func _process(delta: float) -> void:
 	if _minuterie > 0.0:
 		return
 	_minuterie = 0.5
+	if livree and jeu.mode == "volant":
+		livree = false
 	patron.surveiller_heure()
+	depots.avancer()
 	var g := objectif_courant()
 	var zone := str(g.get("zone", ""))
-	if zone == _repere or Carte.instance == null:
+	if Carte.instance == null:
+		return
+	if g.has("voiture"):                      # une voiture à rejoindre : le repère est sur elle
+		if _repere != "voiture":
+			_repere = "voiture"
+			Carte.instance.definir_repere(jeu.voiture.global_position, "Votre voiture" if essai.is_empty() else "Voiture d'essai")
+		return
+	if zone == _repere:
 		return
 	_repere = zone
 	Carte.instance.definir_repere(zone if zone != "" else null)   # le guidage affiche le nom du lieu (js/40 setMarker)
@@ -653,19 +699,19 @@ func _process(delta: float) -> void:
 func texte_fiche() -> String:
 	if Partie.invite:
 		return ""                   # nos objectifs nous attendent dans notre partie
-	if not essai.is_empty():
-		var reste := maxi(0, int(ceilf(float(essai.reste))))
-		return "[color=#fbb83f]Essai :[/color] [b]%s[/b]\n[color=#c8ccd2]Il reste %d min %02d s, puis votre voiture revient. Pour l'acheter ou la rendre, retournez voir le vendeur.[/color]" % [
-			str(voiture_joueur().nom).trim_prefix("Essai : "), reste / 60, reste % 60]
 	var g := objectif_courant()
 	if g.is_empty():
 		return ""
+	var occupe := not g.has("tuto") and essai.is_empty() and not livree and jeu.atelier.ordres.any(func(o: Dictionary) -> bool: return o.get("etat", "") == "travail" and not o.has("staff") and not o.has("noir"))
+	if occupe:              # une réparation en cours : ses étapes d'abord, l'objectif lointain tient en une ligne
+		return "[color=#fbb83f]Objectif :[/color] %s" % g.titre
 	return "[color=#fbb83f]Objectif :[/color] [b]%s[/b]%s" % [g.titre, "\n[color=#c8ccd2]%s[/color]" % g.aide if str(g.get("aide", "")) != "" else ""]
 
 
 # ═══════════ Voiture du joueur et concessions (js/42 getCar/setCar, js/42d buy, testDrive) ═══════════
 
-var essai := {}        ## essai en cours {avant, reste (s)} (non enregistré)
+var essai := {}        ## essai en cours {avant, reste (s), conc} (non enregistré)
+var livree := false    ## voiture achetée qui attend sur la place de livraison, tant qu'on n'y est pas monté (non enregistré)
 var _concessions_regions := {}   ## id de zone → Concession bâtie par une région
 var _a_exposer: Array[Callable] = []   ## voitures à poser, une par image (concessions des régions)
 var parkings := {}     ## id de concession → Node3D des occasions exposées
@@ -703,11 +749,33 @@ func _concession_monde(cid: String) -> Node3D:
 
 ## La voiture achetée (ou d'essai) attend le joueur sur la place de livraison, s'il est à pied (js/42d livrer).
 func livrer(cid: String) -> bool:
-	var cm := _concession_monde(cid)
-	if cm == null or jeu.mode != "pieton":
+	if jeu.mode != "pieton":
 		return false
+	var cm := _concession_monde(cid)
+	if cm == null:
+		return _livrer_dans_la_rue(cid)
 	jeu.voiture.placer(cm.get("livraison"), cm.rotation.y + PI)
 	return true
+
+
+## Occasions du Marché : une boutique sans parking. La voiture attend le long du trottoir, à la place libre la plus proche de la porte.
+func _livrer_dans_la_rue(cid: String) -> bool:
+	var z := Monde.zone(cid)
+	var dep := Depannage.de(jeu)
+	if z.is_empty() or dep == null or not str(z.get("cote", "")) in ["N", "S"]:
+		return false
+	var porte: Vector2 = z.porte
+	var axe: float = Monde.RZ[0]
+	for r: float in Monde.RZ:
+		if absf(r - porte.y) < absf(axe - porte.y):
+			axe = r
+	var sens := 1.0 if porte.y > axe else -1.0
+	for dx: float in [0.0, 6.0, -6.0, 12.0, -12.0, 18.0, -18.0, 24.0, -24.0]:
+		var p := Vector3(porte.x + dx, 0.0, axe + sens * Ville.STATIONNEMENT)
+		if dep._libre(p, PI * 0.5 * sens):
+			jeu.voiture.placer(p, PI * 0.5 * sens)
+			return true
+	return false
 
 
 ## Achat d'une offre (js/42d buy) : comptant, ou à crédit (20 % d'apport, prêt auto de 540 jours hors plafond). `garder` :
@@ -736,6 +804,7 @@ func acheter(o: Dictionary, mode: String, garder := false) -> Dictionary:
 		(c.deal.sold as Array).append(str(o.id))
 		maj_parkings(true)
 	var liv := livrer(str(o.conc))
+	livree = liv
 	Partie.emettre("carriere:voiture_achetee", {"offre": o})
 	return {"ok": true, "livraison": liv}
 
@@ -744,12 +813,13 @@ func acheter(o: Dictionary, mode: String, garder := false) -> Dictionary:
 func essayer(o: Dictionary) -> bool:
 	if not essai.is_empty():
 		return false
-	essai = {"avant": (c.car as Dictionary).duplicate(), "reste": Concessions.ESSAI_S}
+	essai = {"avant": (c.car as Dictionary).duplicate(), "reste": Concessions.ESSAI_S, "conc": str(o.conc)}
+	livree = false
 	var car := Catalogues.voiture(str(o.model))
 	c.car = {"id": "essai", "nom": "Essai : " + Concessions.nom_offre(o), "kind": car.get("kind", "berline"), "color": int(o.get("color", 0xd8d8d4)), "model": o.model}
 	appliquer_voiture()
 	livrer(str(o.conc))
-	Interface.notifier("Essai de la voiture : 3 minutes, bon trajet ! Elle vous attend sur le parking.", "info")
+	Interface.notifier("Essai de la voiture : 3 minutes, bon trajet ! Elle vous attend dehors, au repère jaune : %s pour monter." % Reglages.nom_touche("voiture"), "info")
 	return true
 
 
@@ -785,7 +855,7 @@ func maj_parkings(forcer := false, une_par_image := false) -> void:
 			var a: Dictionary = annonces[i]
 			if a.is_empty():
 				continue
-			if une_par_image:
+			if une_par_image or not FabriqueVoitures.est_en_cache(str(a.model)):          # jamais calculée dans l'image
 				_a_exposer.append(_exposer.bind(n, places[i], a))
 			else:
 				_exposer(n, places[i], a)
@@ -857,5 +927,6 @@ func lire(d: Dictionary) -> void:
 	if noir.cour:
 		noir.cour.maj()
 	essai = {}
+	livree = false
 	appliquer_voiture()
 	maj_parkings(true)

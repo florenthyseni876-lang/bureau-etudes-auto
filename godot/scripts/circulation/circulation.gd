@@ -72,7 +72,7 @@ var _rng := RandomNumberGenerator.new()
 var _flotte: Array[Dictionary] = []
 var _mm_caisses := {}               ## id du modèle → MultiMeshInstance3D
 var _mm_roues: MultiMeshInstance3D
-var _mm_pietons: MultiMeshInstance3D
+var foule: FouleAffichee            ## dessin des passants et des habitués, selon ce que voit la caméra
 var habitues: Habitues              ## gens assis (terrasses, bancs) et voyageurs des abribus
 var _tampon_p := PackedFloat32Array()   ## MultiMesh.buffer des piétons : 12 transformation, 4 couleurs, 4 animation
 var _materiau_voitures: ShaderMaterial
@@ -152,7 +152,7 @@ func _process(delta: float) -> void:
 func regler_qualite(q: int) -> void:
 	qualite = clampi(q, 0, DENSITES.size() - 1)
 	# ombre des piétons (≈ 700 000 primitives de plus à densité maximale) : en Ultra seulement
-	_mm_pietons.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if qualite >= 3 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	foule.regler_ombres(qualite >= 3)
 	_recon = 0.0
 
 
@@ -187,7 +187,7 @@ func stats() -> Dictionary:
 			nv += 1
 			if c.v > 0.5:
 				mv += 1
-	var appels := _flotte.size() + 3        # modèles de carrosserie, roues, passants, habitués
+	var appels := _flotte.size() + 3        # modèles de carrosserie, roues, gens de près et de loin
 	return {"pietons": np, "voitures": nv, "pietons_en_marche": mp, "voitures_en_mouvement": mv, "voulus_p": _voulu_p,
 		"voulus_v": _voulu_v, "appels": appels, "accidents": accidents, "bloquees_max": bloquees_max, "immobiles_max": bloquees_max, "klaxons": klaxons}
 
@@ -1522,7 +1522,7 @@ func _construire_rendu() -> void:
 	mat_roue.roughness = 0.7
 	mat_roue.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mm_roues = _mmi(mr, mat_roue, "Roues")
-	# piétons : un seul maillage, habillé et animé par pieton.gdshader
+	# passants : un maillage de près et un au loin, habillés et animé par pieton.gdshader
 	var mat_p := ShaderMaterial.new()
 	mat_p.shader = load("res://scripts/circulation/pieton.gdshader")
 	var palette := PackedVector3Array()
@@ -1532,21 +1532,8 @@ func _construire_rendu() -> void:
 			palette.append(Vector3(c.r, c.g, c.b))
 	palette.resize(64)
 	mat_p.set_shader_parameter("palette", palette)
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_colors = true
-	mm.use_custom_data = true
-	mm.mesh = MaillagePieton.maillage()
-	mm.instance_count = MAX_P
-	_mm_pietons = _mmi(mm, mat_p, "Pietons")
+	foule = FouleAffichee.new(self, mat_p, MAX_P + Habitues.NOMBRE)
 	_tampon_p.resize(MAX_P * PAS_TAMPON)
-	var mh := MultiMesh.new()          # pas de copie : Godot se plaint d'un tampon d'une autre taille
-	mh.transform_format = MultiMesh.TRANSFORM_3D
-	mh.use_colors = true
-	mh.use_custom_data = true
-	mh.mesh = mm.mesh
-	mh.instance_count = Habitues.NOMBRE
-	habitues.rendu = _mmi(mh, mat_p, "Habitues")
 
 
 func _mmi(mm: MultiMesh, mat: Material, nom: String) -> MultiMeshInstance3D:
@@ -1573,7 +1560,14 @@ func _ecrire_instances() -> void:
 			var loin: bool = absf(p.x - _cam_pos.x) > 15.0 or absf(p.z - _cam_pos.z) > 15.0
 			if not loin or (p.i % 2 == 0) == _pair_rendu:
 				_ecrire_pieton(p)
-	_mm_pietons.multimesh.buffer = _tampon_p
+	foule.debut(get_viewport().get_camera_3d() if joueur_fixe == Vector3.INF else null, qualite)
+	for p in pietons:
+		if p.on:
+			foule.ajouter(_tampon_p, p.i)
+	for p in habitues.gens:
+		if p.on:
+			foule.ajouter(habitues.tampon, p.i)
+	foule.fin()
 
 
 func _ecrire_voiture(c: Dictionary) -> void:

@@ -130,6 +130,7 @@ func _presser(debut: String) -> bool:
 		return false
 	if manette:
 		var appuis := 0
+		var suivis: Array[String] = []
 		while get_viewport().gui_get_focus_owner() != b and appuis < 60:
 			var f := get_viewport().gui_get_focus_owner()
 			if f == null:
@@ -143,8 +144,10 @@ func _presser(debut: String) -> bool:
 			if get_viewport().gui_get_focus_owner() == f:       # rien dans ce sens : l'autre axe
 				await _bouton_manette(JOY_BUTTON_DPAD_RIGHT if d.x > 0.0 else JOY_BUTTON_DPAD_LEFT)
 			appuis += 1
+			var la := get_viewport().gui_get_focus_owner() as Button
+			suivis.append(la.text if la else "?")
 		if get_viewport().gui_get_focus_owner() != b:
-			dire("   INATTEIGNABLE à la croix « %s »" % debut)
+			dire("   INATTEIGNABLE à la croix « %s » ; chemin : %s" % [debut, suivis.slice(0, 10)])
 			b.grab_focus()
 		elif appuis > 6:
 			dire("   %d appuis de croix jusqu'à « %s »" % [appuis, debut])

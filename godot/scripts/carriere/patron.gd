@@ -144,7 +144,7 @@ func suivre_courantes(zid: String, mn: int, cible: int) -> void:
 
 ## Commande du soir (js/66 reappro) : chaque pièce suivie sous son minimum remonte à la quantité visée, dans la limite du
 ## budget, de la place libre et du compte du garage → {n, cout, ids} ({} si rien à faire hors du soir).
-func reappro(zid: String, force := false) -> Dictionary:
+func reappro(zid: String, force := false, quand := -1.0) -> Dictionary:
 	if not mine(zid) or carriere.jeu == null or carriere.jeu.atelier == null:
 		return {}
 	var g := G(zid)
@@ -177,7 +177,7 @@ func reappro(zid: String, force := false) -> Dictionary:
 	if n == 0:
 		return {"n": 0, "cout": 0.0, "ids": []}
 	var s := carriere.societe(zid)
-	var r := st.commander(zid, need, "next", "biz", a.t_abs(), func() -> float: return float(s.compte),
+	var r := st.commander(zid, need, "next", "biz", quand if quand >= 0.0 else a.t_abs(), func() -> float: return float(s.compte),
 		func(m: float, motif: String) -> void: Societe.op(s, -m, motif, "ch"))
 	if not r.ok:
 		Interface.notifier("%s : réapprovisionnement automatique impossible (%s)" % [StockAtelier.nom_lieu(zid), r.why], "attention")
@@ -187,17 +187,23 @@ func reappro(zid: String, force := false) -> Dictionary:
 	return {"n": n, "cout": float(r.ord.cout), "ids": need.keys()}
 
 
-## Appelé à chaque image : à 19 h, commande automatique des garages qui l'ont activée.
+## Appelé deux fois par seconde : à partir de 19 h, commande automatique des garages qui l'ont activée, une fois par soir. Un travail qui
+## finit à 20 h, ou une nuit commencée tôt, ne la fait pas sauter (voir nouveau_jour).
 func surveiller_heure() -> void:
 	var h := int(Partie.minute / 60.0)
 	if h == _derniere_heure:
 		return
 	_derniere_heure = h
-	if h != HEURE_REAPPRO:
-		return
+	if h >= HEURE_REAPPRO:
+		_commandes_du_soir(_jour())
+
+
+func _commandes_du_soir(d: int) -> void:
 	for zid: String in (etat.g as Dictionary).keys():
-		if bool(G(zid).auto.on):
-			reappro(zid)
+		var au: Dictionary = G(zid).auto
+		if bool(au.on) and int(au.get("soir", -1)) < d:
+			au.soir = d
+			reappro(zid, false, d * 1440.0 + HEURE_REAPPRO * 60.0)
 
 
 # ═══════════ Prix ═══════════
@@ -568,6 +574,7 @@ func recap(zid: String) -> Dictionary:
 func nouveau_jour(d: int) -> void:
 	if carriere == null:
 		return
+	_commandes_du_soir(d - 1)            # l'horloge a sauté la soirée (nuit, long travail)
 	for zid: String in carriere.garages_possedes():
 		fin_contrat(zid)
 		verifier_objectifs(zid)

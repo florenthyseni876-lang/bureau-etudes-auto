@@ -84,9 +84,13 @@ static func premiere(a: Atelier) -> Dictionary:
 	var ici: Dictionary = s._travail.get("ordre", {}) if s else {}
 	if ici.get("etat", "") == "travail" and not ici.has("noir") and not ici.has("staff"):
 		return ici
+	var deposees := a.ordres.any(func(o: Dictionary) -> bool: return o.has("depot"))
+	var garage := a.garage_ici() if deposees else ""      # deux lieux de travail : d'abord les voitures du garage où l'on est
 	for etat: String in ["travail", "accueil", "arrivee"]:
 		for o: Dictionary in a.ordres:
-			if o.get("etat", "") == etat and not o.has("noir") and not o.has("staff"):
+			if garage != "" and str(o.zone) != garage and a.ordres.any(func(x: Dictionary) -> bool: return x.get("etat", "") == etat and str(x.zone) == garage and not x.has("staff")):
+				continue
+			if o.get("etat", "") == etat and not o.has("noir") and not o.has("staff") and not a.depot_loin(o):
 				return o
 	return {}
 

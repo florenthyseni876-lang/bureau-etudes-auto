@@ -100,6 +100,9 @@ static func _attente(p: Panneau, c: VBoxContainer, s: PartieADeux) -> void:
 
 ## Invité, à la porte d'un garage : le compte commun s'il est associé, sinon la proposition d'achat.
 static func garage(s: PartieADeux, zone: String) -> Panneau:
+	var a := s.jeu.atelier
+	if a.ordres_de(zone).any(func(o: Dictionary) -> bool: return o.has("depot") and o.get("etat", "") != "depart"):
+		return PanneauxAtelier.comptoir(a, zone)          # des voitures y sont déposées : on vient aider
 	if not s.associes.societes.has(zone):
 		return proposer_achat(s, zone)
 	var i: Dictionary = s.associes.societes[zone]

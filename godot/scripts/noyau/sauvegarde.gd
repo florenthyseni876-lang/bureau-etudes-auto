@@ -49,7 +49,7 @@ func existe() -> bool:
 
 func effacer() -> void:
 	terminer_ecriture()
-	for chemin: String in [fichier, fichier + ".bak"]:
+	for chemin: String in [fichier, fichier + ".bak"] + range(1, VERSION).map(func(v: int) -> String: return copie_de_version(fichier, v)):
 		if FileAccess.file_exists(chemin):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(chemin))
 
@@ -80,6 +80,34 @@ func ecrire_fichier(chemin: String, texte: String) -> bool:
 			DirAccess.remove_absolute(vrai + ".bak")
 		DirAccess.rename_absolute(vrai, vrai + ".bak")
 	return DirAccess.rename_absolute(vrai + ".tmp", vrai) == OK
+
+
+## Partie d'avant une conversion : « sauvegarde.json.v2 ». La copie « .bak », elle, est remplacée à chaque enregistrement.
+static func copie_de_version(chemin: String, v: int) -> String:
+	return "%s.v%d" % [chemin, v]
+
+
+## Garde la partie telle que l'ancienne version l'a écrite, à l'octet près : une seule par version, jamais écrasée.
+func _garder_avant_conversion(chemin: String, v: int) -> bool:
+	var garde := copie_de_version(chemin, v)
+	if FileAccess.file_exists(garde):
+		return true
+	for c: String in [chemin, chemin + ".bak"]:          # celui que `lire_fichier` a lu
+		var octets := FileAccess.get_file_as_bytes(c) if FileAccess.file_exists(c) else PackedByteArray()
+		var json := JSON.new()
+		if octets.is_empty() or json.parse(octets.get_string_from_utf8()) != OK or not json.data is Dictionary:
+			continue
+		var f := FileAccess.open(garde + ".tmp", FileAccess.WRITE)
+		if f == null:
+			return false
+		var ok := f.store_buffer(octets)
+		f.close()
+		var vrai := ProjectSettings.globalize_path(garde)
+		if not ok or FileAccess.get_file_as_bytes(garde + ".tmp") != octets:
+			DirAccess.remove_absolute(vrai + ".tmp")
+			return false
+		return DirAccess.rename_absolute(vrai + ".tmp", vrai) == OK
+	return false
 
 
 ## Dictionnaire JSON d'un fichier ; s'il est absent ou abîmé, celui de sa copie « .bak » ; {} si les deux manquent.
@@ -216,6 +244,9 @@ func charger(chemin: String = "") -> bool:
 	if trop_recente:
 		Interface.notifier("Cette partie vient d'une version plus récente du jeu : mettez le jeu à jour pour la reprendre.", "attention")
 		return false
+	var v := int(d.get("version", 1))
+	if v < VERSION and not _garder_avant_conversion(vise, v):
+		push_warning("Copie de la partie d'avant conversion impossible : disque plein ou dossier protégé.")
 	appliquer(d)
 	Interface.notifier("Partie chargée.", "info")
 	return true

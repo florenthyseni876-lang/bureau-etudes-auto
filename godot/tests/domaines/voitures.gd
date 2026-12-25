@@ -52,6 +52,7 @@ func tests() -> Array:
 		["Habitacle détaillé : rien ne perce les vitres ni la tôle (66 modèles)", _test_habitacle_dedans],
 		["Habitacle détaillé : peu d'appels de rendu vu de l'extérieur", _test_appels_habitacle],
 		["Portes : poignées, découpes et bas de caisse (66 modèles)", _test_portes],
+		["Client au début d'une partie : sa voiture passe devant dans le préchauffage, il arrive sans figer l'image", _test_client_prechauffage],
 	]
 
 
@@ -708,3 +709,47 @@ func _test_dessous_leve() -> Array:
 	c.queue_free()
 	await _images(2)
 	return [err.is_empty(), "%d triangles, silencieux %d, suspension arrière %d ; erreurs : %s" % [n3 / 3, (n0 - n1) / 3, (n1 - n2) / 3, "aucune" if err.is_empty() else " | ".join(err)]]
+
+
+func _test_client_prechauffage() -> Array:
+	var a := jeu.atelier
+	var pre: PrechauffageVoitures = jeu.get_node("ModuleVoitures/Prechauffage")
+	(jeu.get_meta("carriere") as Carriere).embaucher("apprenti")
+	Partie.minute = 10.0 * 60.0
+	a.arrivees_automatiques = true
+	FabriqueVoitures.vider_cache()          # une partie qui vient de s'ouvrir : rien n'est calculé
+	pre._file.assign(Catalogues.voitures().map(func(v: Dictionary) -> String: return str(v.id)))
+	pre.fini = false
+	FabriqueVoitures.attendus.clear()
+	(jeu.get_meta("carriere") as Carriere).maj_parkings(true)          # les occasions exposées attendent aussi leur modèle
+	var hasard := a._rng.state
+	var r := {"attend": false, "prete": false}
+	var arrive := func(nom: String, d: Dictionary) -> void:
+		if nom == "atelier:client_arrive":
+			r["mdl"] = d.ordre.mdl
+	Partie.evenement.connect(arrive)
+	a.prochain[a.zone_travail()] = 0.0
+	a._minute()
+	r.attend = a.ordres.is_empty() and a._en_chemin != ""
+	var debut := Time.get_ticks_msec()
+	var pire := 0
+	var minutes := 0
+	while a.ordres.is_empty() and Time.get_ticks_msec() - debut < 20000:
+		await _images(1)
+		if FabriqueVoitures.nb_calcules() > 0 or FabriqueVoitures.en_cours() > 0:
+			OS.delay_msec(2)          # le moteur d'essai va plus vite que l'horloge
+		var pretes := FabriqueVoitures._cache.size()
+		var t := Time.get_ticks_msec()
+		a._minute()
+		minutes += 1
+		pire = maxi(pire, Time.get_ticks_msec() - t)
+		r.prete = not a.ordres.is_empty() and FabriqueVoitures._cache.size() == pretes          # rien n'a été calculé dans l'image
+	await _images(60)
+	Partie.evenement.disconnect(arrive)
+	var ms := Time.get_ticks_msec() - debut
+	var tot: bool = not pre.fini and ms < 8000
+	a.arrivees_automatiques = false
+	r.aucune = FabriqueVoitures.attendus.is_empty()
+	return [r.attend and r.prete and r.aucune and r.has("mdl") and tot and hasard != a._rng.state,
+		"client annoncé, voiture pas calculée : il attend %s ; arrivé après %d ms en « %s », modèle déjà prêt : %s, préchauffage encore en cours : %s ; image de l'arrivée %d ms ; modèles calculés dans une image : %s" % [
+			r.attend, ms, r.get("mdl", "—"), r.prete, not pre.fini, pire, FabriqueVoitures.attendus]]

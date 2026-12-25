@@ -19,7 +19,7 @@ const XP_MAX := 100000.0
 const ACTIONS := ["accepter", "rendre", "capot", "pont", "roues", "inspecter", "demonter", "monter", "remettre", "valise", "prendre",
 	"besoins", "rapporter", "deposer", "reclamer", "t_accepter", "t_etape", "t_rendre"]
 const GESTES := ["vidange:", "freins:", "pieces:", GestesTuning.PREFIXE]      ## points faits par l'hôte pour l'invité (familles de gestes détaillés)
-const ETATS := ["arrivee", "accueil", "travail"]
+const ETATS := ["arrivee", "accueil", "depot", "travail"]
 
 var session: PartieADeux
 var jeu: Jeu
@@ -362,7 +362,7 @@ func _faire(f: String, cible: String, arg: String) -> String:
 	# ── réserve et établi : `cible` est le garage ──
 	if f in ["prendre", "besoins", "rapporter", "deposer"]:
 		var g := a.garages.get(cible) as GarageAtelier
-		if g == null or cible != a.zone_travail():
+		if g == null or cible != a.zone_travail() and not _lieux_des_depots().has(cible):
 			return "Ce n'est pas votre garage."
 		var meuble := g.etabli if f == "deposer" else g.etagere
 		if meuble == null or not _pres_de(meuble.global_position, PORTEE_VOITURE):
@@ -391,8 +391,10 @@ func _faire(f: String, cible: String, arg: String) -> String:
 		if not _pres_de(g.comptoir.global_position, PORTEE_COMPTOIR) and not (v and _pres_de(v.global_position, PORTEE_VOITURE)):
 			return "Approchez-vous du comptoir."
 		if f == "accepter":
-			if o.etat != "accueil":
+			if not o.etat in ["accueil", "depot"]:
 				return "Trop tard : ce travail est déjà pris."
+			if o.etat == "depot" and a._scene.get(o.id, {}).get("conducteur"):
+				return "La voiture se gare encore."
 			a.accepter(o)
 			return ""
 		var r := a.pret_a_rendre(o)
@@ -506,6 +508,15 @@ func _partages() -> Array:
 	return a.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") in ETATS and not o.has("staff") and (not o.has("noir") or Atelier.a_moi(o)) and a.voiture_de(o) != null)
 
 
+## Garages de l'hôte où des voitures déposées attendent : son ami peut y travailler, même si l'hôte est employé ailleurs.
+func _lieux_des_depots() -> Array:
+	var l := []
+	for o: Dictionary in a.ordres:
+		if o.has("depot") and o.get("etat", "") in ETATS and not l.has(str(o.zone)):
+			l.append(str(o.zone))
+	return l
+
+
 func _dire_etat() -> void:
 	var l := _partages()
 	for o: Dictionary in l:
@@ -532,7 +543,10 @@ func _dire_etat() -> void:
 		return                                  # il n'a pas encore dit son expérience : on lui en renverrait une vide
 	var zone := a.zone_travail()
 	var g := {"rep": a.reputation, "zone": zone, "emploi": a.employeur(), "mains": mains.objets, "outils": mains.outils,
-		"xp": xp_ami, "stock": a.stock._lieu(zone).p}
+		"xp": xp_ami, "stock": a.stock._lieu(zone).p, "depots": {}}
+	for z: String in _lieux_des_depots():
+		if z != zone:
+			g.depots[z] = a.stock._lieu(z).p
 	var texte := JSON.stringify(g)
 	if texte != _garage:
 		_garage = texte
@@ -760,6 +774,9 @@ func _lire_garage(m: Dictionary) -> void:
 	a.xp = m.xp
 	a.inventaire.lire({"objets": m.mains.filter(func(it: Variant) -> bool: return it is Dictionary and it.get("k") is String and it.get("id") is String), "outils": m.outils})
 	a.stock._lieu(_zone).p = m.stock
+	for z: String in m.depots:
+		if a.garages.has(z) and m.depots[z] is Dictionary:
+			a.stock._lieu(z).p = m.depots[z]
 	if nouvelle:
 		_rejoindre_le_garage()
 
@@ -778,6 +795,8 @@ static func ordre_lisible(o: Dictionary) -> bool:
 	for k: String in ["id", "zone", "client", "etat", "mdl", "plaque", "type", "nom"]:
 		if not o.get(k) is String:
 			return false
+	if (o.has("depot") or o.etat == "depot") and not (o.get("depot") is Dictionary and o.depot.get("jour") is float):
+		return false
 	for k: String in ["st", "rem", "done", "insp", "parts", "comp", "reemp"]:
 		if not o.get(k) is Dictionary:
 			return false

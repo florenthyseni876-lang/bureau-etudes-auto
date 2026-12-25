@@ -48,9 +48,11 @@ static func ouvrir(car: Carriere, cid: String, onglet := -1) -> Panneau:
 		for of: Dictionary in offres:
 			var f := Concessions.fiche(str(of.model))
 			var net := maxf(0.0, float(of.prix) - rep)
+			var apport := Concessions.rond(net * 0.2)
 			p.carte(o, Concessions.nom_offre(of), "%d ch · %d Nm · %d kg · %s · %s · %s %s · 0 à 100 km/h en %s s%s" % [f.ch, f.nm, f.mass, f.drive, f.trans, f.cons, f.consUnit, f.zeroCent,
 				(" · %d km/h" % int(f.vmax)) if f.vmax != null else ""],
-				[["Prix", _e(float(of.prix)) + (" · reprise déduite : %s" % _e(net) if rep > 0.0 else "") + ("" if Partie.argent >= net else " · il vous manque %s" % _e(net - Partie.argent))]],
+				[["Prix", _e(float(of.prix)) + (" · reprise déduite : %s" % _e(net) if rep > 0.0 else "") + ("" if Partie.argent >= net else " · il vous manque %s" % _e(net - Partie.argent))],
+				["À crédit", "%s maintenant, puis %s par jour%s" % [_e(apport), _e(float(ReglesCarriere.pret(net - apport, Concessions.CREDIT_JOURS).per)), "" if Partie.argent >= apport else " · il vous manque %s" % _e(apport - Partie.argent)]]],
 				[["Essai", func() -> void:
 					if car.essayer(of):
 						p.fermer()],
@@ -61,7 +63,7 @@ static func ouvrir(car: Carriere, cid: String, onglet := -1) -> Panneau:
 				["À crédit", func() -> void:
 					var i := p.onglet_courant()
 					p.fermer()
-					confirmer(car, cid, of, "credit", i)]], ORANGE if of.kind == "occ" else Color(0, 0, 0, 0))
+					confirmer(car, cid, of, "credit", i), Partie.argent >= apport]], ORANGE if of.kind == "occ" else Color(0, 0, 0, 0))
 		p.texte(o, "[color=#c8ccd2]Achat comptant, ou à crédit avec 20 % d'apport (le reste est emprunté à la banque, remboursé chaque jour de jeu). Les occasions changent chaque jour ; la voiture achetée vous attend sur la place de livraison. Votre voiture actuelle est reprise par la concession, ou rangée dans votre garage privé si vous avez un logement avec une place libre.[/color]")
 	if onglet >= 0:
 		p.choisir_onglet(mini(onglet, listes.size() - 1))

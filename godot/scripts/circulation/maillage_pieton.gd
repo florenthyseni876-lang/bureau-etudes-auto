@@ -20,6 +20,7 @@ const SAC := 20                ## matière en plus de CorpsPersonnage.Matiere
 const Y_TETE := [1.764, 1.752, 1.728, 1.698, 1.672, 1.656, 1.6385, 1.622, 1.607, 1.599, 1.588, 1.577, 1.566, 1.55, 1.533, 1.516]
 
 static var _maillage: ArrayMesh
+static var _niveaux: Array[ArrayMesh] = []
 
 var _v := PackedVector3Array()
 var _n := PackedVector3Array()
@@ -34,6 +35,31 @@ static func maillage() -> ArrayMesh:
 	if _maillage == null:
 		_maillage = MaillagePieton.new()._batir()
 	return _maillage
+
+
+## Niveau de détail : 0 complet, 1 à la moitié, 2 au quart des triangles. Mêmes sommets, moins de triangles : un seul shader pour tous.
+static func niveau(n: int) -> ArrayMesh:
+	if _niveaux.is_empty():
+		var m := maillage()
+		_niveaux = [m]
+		var a := m.surface_get_arrays(0)
+		var forme := []
+		forme.resize(Mesh.ARRAY_MAX)
+		for k: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_INDEX]:
+			forme[k] = a[k]
+		var im := ImporterMesh.new()
+		im.add_surface(Mesh.PRIMITIVE_TRIANGLES, forme)
+		im.generate_lods(60.0, 25.0, [])
+		for i in 2:
+			if i >= im.get_surface_lod_count(0):
+				_niveaux.append(_niveaux[-1])
+				continue
+			var b := a.duplicate()
+			b[Mesh.ARRAY_INDEX] = im.get_surface_lod_indices(0, i)
+			var r := ArrayMesh.new()
+			r.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, b, [], {}, Mesh.ARRAY_CUSTOM_RGBA8_UNORM << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+			_niveaux.append(r)
+	return _niveaux[n]
 
 
 func _batir() -> ArrayMesh:

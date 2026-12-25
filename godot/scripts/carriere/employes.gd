@@ -616,7 +616,7 @@ func _clients(zid: String) -> void:
 	var g := G(zid)
 	var l := staff(zid)
 	var w := l.filter(func(e: Dictionary) -> bool: return ReglesEmployes.travaille(str(e.poste)) and e.etat != "absent")
-	if w.is_empty() or not _ouvert() or _t() < float(g.next):
+	if w.is_empty() or not _ouvert() or _t() < float(g.next) or not PrechauffageVoitures.pret(carriere.jeu):
 		return
 	var garage: GarageAtelier = _a().garages.get(zid)
 	if garage == null:
@@ -629,6 +629,8 @@ func _clients(zid: String) -> void:
 	g.next = _t() + maxf(6.0, ReglesEmployes.rond(float(_rint(int(r[0]), int(r[1]))) * (0.8 if rec else 1.1) * (1.0 - _c(rep / 260.0, 0.0, 0.3)) / sqrt(float(w.size())) / flux))
 	var est_plein := voitures(zid).size() >= lim
 	carriere.gestion.plein(zid, est_plein)
+	if est_plein:
+		carriere.depots.passer(zid)      # l'équipe ne peut pas le prendre : il laisse sa voiture au patron, s'il en reste à venir aujourd'hui
 	if est_plein or carriere.gestion.garantie_due(zid):
 		return   # atelier plein, ou pont gardé pour un client qui revient sous garantie (js/65)
 	var o := client(zid, {})

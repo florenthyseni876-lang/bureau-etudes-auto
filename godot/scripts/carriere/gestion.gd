@@ -275,7 +275,7 @@ func retours() -> void:
 				if carriere.jeu.atelier.ordre_par_id(str(o.get("car", ""))).is_empty():
 					_clore(g, o, "abandon")   # reparti sans être servi
 				continue
-			if Partie.jour < int(o.due):
+			if Partie.jour < int(o.due) or not PrechauffageVoitures.pret(carriere.jeu):
 				continue
 			if Partie.jour > int(o.due) + GAR_ABANDON or not carriere.possede(zid):
 				_clore(g, o, "abandon")
