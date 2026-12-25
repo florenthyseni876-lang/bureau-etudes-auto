@@ -33,12 +33,7 @@ static func _remuneration(id: String) -> String:
 	var i := ReglesCarriere.paie_info(id)
 	if i.is_empty() or float(i.taux) <= 0.0 or ReglesCarriere.emploi(id).get("net", false):
 		return ""
-	var t := "Garage facturant %s de l'heure · votre part : %d %% de la main-d'œuvre, soit %s par heure facturée" % [_e(float(i.taux)), int(ReglesAtelier.rond(float(i.part) * 100.0)), _e(snappedf(float(i.partParHeure), 0.1))]
-	if float(i.sem) > 0.0:
-		t += " + %s par semaine (≈ %s par heure sur %d h)" % [_e(float(i.sem)), _e(snappedf(float(i.salaireParHeure), 0.1)), ReglesCarriere.HEURES_SEMAINE]
-	if is_equal_approx(snappedf(float(i.totalParHeure), 0.1), snappedf(float(i.partParHeure), 0.1)):
-		return t + ", ≈ %s par voiture type (1 h 30)." % _e(ReglesAtelier.rond(float(i.parVoiture)))
-	return t + " → ≈ %s par heure de travail, ≈ %s par voiture type (1 h 30)." % [_e(snappedf(float(i.totalParHeure), 0.1)), _e(ReglesAtelier.rond(float(i.parVoiture)))]
+	return "Environ %s pour vous par voiture de 1 h 30 de travail%s." % [_e(ReglesAtelier.rond(float(i.parVoiture))), ", salaire compris" if float(i.sem) > 0.0 else ""]
 
 
 # ═══════════ Ma carrière (js/42 careerPanel) ═══════════

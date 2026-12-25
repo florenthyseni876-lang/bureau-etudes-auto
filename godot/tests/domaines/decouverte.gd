@@ -9,6 +9,7 @@ func tests() -> Array:
 		["Outil resté loin de la voiture : l'aide y mène sans dire de revenir", _test_bac],
 		["Premier client : une seule consigne à la fois, pas d'essai sur route pour aller au pont, jamais en retard", _test_premier],
 		["Première voiture garée droit devant la porte, client par la porte piétonne sans traverser le comptoir", _test_arrivee],
+		["Devenir propriétaire : but pas encore prêt → au travail, pas à l'école ; occasions d'abord ; reprise jamais au-dessus du prix payé", _test_achat],
 		["Quitter son poste se fait dans « Ma carrière », après confirmation ; heure promise sur la fiche ; servantes du mur utiles", _test_poste],
 	]
 
@@ -242,3 +243,40 @@ func _test_poste() -> Array:
 	(murales[0] as Interactif).action.call()
 	r.prises = out.manquants().is_empty()
 	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
+func _test_achat() -> Array:
+	var r := {}
+	var car := jeu.get_meta("carriere") as Carriere
+	if jeu.mode == "volant":
+		jeu.descendre()
+	car.embaucher("meca")
+	car.c.stats.merge({"jobs": 7, "vid": 2, "paid": 5}, true)
+	Partie.argent = 157.0
+	var g := car.objectif_courant()
+	r.au_travail = "CAP" in g.titre and "600" in g.aide and "En attendant" in g.aide and g.zone == "garage1"
+	Partie.argent = 700.0
+	g = car.objectif_courant()
+	r.a_l_ecole = "CAP" in g.titre and g.zone == "ecole"
+	Partie.argent = 2000.0
+	var p := PanneauxConcession.ouvrir(car, "concess")
+	r.occasions = p.onglet_courant() == 1
+	p.fermer()
+	Partie.argent = 60000.0
+	p = PanneauxConcession.ouvrir(car, "concess")
+	r.neuves = p.onglet_courant() == 0
+	p.fermer()
+	# chaque occasion et chaque neuve de la ville, achetée puis aussitôt reprise : toujours moins que son prix
+	var cheres := []
+	var n := 0
+	for co: Dictionary in Concessions.CONC:
+		for o: Dictionary in Concessions.stock(str(co.id), Partie.jour, []) + Concessions.catalogue(str(co.id)):
+			n += 1
+			var v := {"id": "achat:x", "model": o.model, "annee": int(o.get("year", Concessions.ANNEE)), "km": float(o.get("km", 0.0))}
+			if Concessions.reprise(v) > float(o.prix) * 0.85:
+				cheres.append("%s %d → %d" % [Concessions.nom_offre(o), o.prix, Concessions.reprise(v)])
+	r.reprises = cheres.is_empty() and n > 60
+	var o1: Dictionary = Concessions.stock("concess", Partie.jour, [])[0]
+	car.acheter(o1, "cash")
+	r.achat = Concessions.reprise(car.voiture_joueur()) < float(o1.prix) and car.c.car.annee == int(o1.year)
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %d offres ; reprises trop chères : %s" % [r, n, cheres.slice(0, 4)]]
