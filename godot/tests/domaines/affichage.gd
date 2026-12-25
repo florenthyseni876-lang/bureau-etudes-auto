@@ -1,0 +1,138 @@
+extends SuiteTests
+## Ce que chaque lieu fait dessiner, compté sans carte graphique (CompteAffichage) : budgets par lieu, et rien de ce qui est caché
+## (derrière la caméra, au bout du monde, au-dessus du plafond d'une salle).
+## Les vues sont celles des captures ; coût réel, ombres et réglages : outils/mesure_affichage.sh.
+
+## vue → [milliers de triangles, surfaces] au plus, sans simplification au loin, réglage haut, rues vides
+const BUDGETS := {}
+
+
+func tests() -> Array:
+	return [
+		["Budget d'affichage de chaque lieu", _test_budgets],
+		["Passants et voitures : seulement ceux que l'on voit, plus simples au loin ; tous derrière soi avec le rétroviseur", _test_foule],
+		["La ville au loin n'est plus dessinée, ses lampadaires éclairent encore les régions ; elle revient en approchant", _test_ville_au_loin],
+		["Sous la ville : rien de la surface n'est dessiné, le soleil est éteint, les ombres des lampes suivent le réglage", _test_salles],
+	]
+
+
+func _plans() -> Dictionary:
+	var tout := {}
+	for f: String in ["monde", "regions", "concessions", "carriere"]:
+		var p: PlansCaptures = load("res://tests/plans/%s.gd" % f).new()
+		p.jeu = jeu
+		jeu.add_child(p)
+		tout.merge(p.plans())
+	return tout
+
+
+func _voir(plans: Dictionary, vue: String) -> Dictionary:
+	if jeu.camera.mode == "libre":
+		jeu.camera.changer_mode("pieton" if jeu.mode == "pieton" else "poursuite")
+	Partie.minute = plans[vue][0]
+	await (plans[vue][1] as Callable).call()
+	await _images(8)
+	return CompteAffichage.new(jeu).compter(get_viewport().get_camera_3d())
+
+
+func _test_budgets() -> Array:
+	Partie.temps_fige = true
+	var plans := _plans()
+	var notes: Array[String] = []
+	var trop: Array[String] = []
+	for vue: String in BUDGETS:
+		var c := await _voir(plans, vue)
+		var b: Array = BUDGETS[vue]
+		notes.append("%s %d k, %d" % [vue, c.triangles / 1000, c.surfaces])
+		if c.triangles > int(b[0]) * 1000 or c.surfaces > int(b[1]):
+			var cles: Array = c.morceaux.keys()
+			cles.sort_custom(func(x: String, y: String) -> bool: return c.morceaux[x][0] > c.morceaux[y][0])
+			trop.append("%s (budget %d k, %d ; surtout %s)" % [vue, b[0], b[1], ", ".join(cles.slice(0, 3))])
+	Partie.temps_fige = false
+	return [trop.is_empty(), "triangles et surfaces : %s ; hors budget : %s" % [" · ".join(notes), ", ".join(trop) if trop else "aucun"]]
+
+
+func _test_foule() -> Array:
+	var r := {}
+	var c := jeu.get_node("Circulation") as Circulation
+	c.imposer_densite(Circulation.DENSITES[2][0], Circulation.DENSITES[2][1])
+	for i in 900:
+		c.etape(0.05)
+	jeu.descendre()
+	jeu.pieton.placer(Vector3(0.0, 0.0, 6.5), 0.0)
+	jeu.camera.changer_mode("pieton")
+	await _images(5)
+	c.auto = false
+	await _images(2)
+	var foule := c.foule
+	var gens := c.pietons.filter(func(p: Dictionary) -> bool: return p.on)
+	r.une_partie = foule.montres < gens.size()
+	# chaque personne et chaque voiture dans le champ est dessinée
+	var cam := get_viewport().get_camera_3d()
+	var cote := cam.get_frustum()
+	var dedans := func(p: Vector3) -> bool: return cote.all(func(pl: Plane) -> bool: return pl.distance_to(p) < 0.0)
+	var portee: float = FouleAffichee.PORTEES[Reglages.qualite][1]
+	var vus := gens.filter(func(p: Dictionary) -> bool: return dedans.call(Vector3(p.x, 0.9, p.z)) and Vector3(p.x, 0.9, p.z).distance_to(cam.global_position) < portee).size()
+	r.personne_oubliee = foule.montres >= vus
+	var montrees := 0
+	for id: String in c._montrees:
+		montrees += c._montrees[id]
+	r.voitures = montrees >= c.voitures.filter(func(v: Dictionary) -> bool: return v.on and dedans.call(Vector3(v.x, 0.8, v.z))).size() and montrees < c.stats().voitures
+	var pres := MaillagePieton.niveau(0).surface_get_array_index_len(0)
+	r.plus_simple = MaillagePieton.niveau(1).surface_get_array_index_len(0) < pres * 0.6 and MaillagePieton.niveau(2).surface_get_array_index_len(0) < pres * 0.35
+	# rétroviseur : on dessine aussi derrière
+	var avant := foule.montres
+	RetroPolice.actif = true
+	c._ecrire_instances()
+	r.retroviseur = foule.montres > avant
+	RetroPolice.actif = false
+	c.auto = true
+	c.vider()
+	c.imposer_densite(0, 0)
+	return [r.values().all(func(v: bool) -> bool: return v), "%s ; %d personnes dehors, %d dans le champ, %d dessinées ; %d voitures dessinées" % [r, gens.size(), vus, avant, montrees]]
+
+
+func _test_ville_au_loin() -> Array:
+	var r := {}
+	jeu.descendre()
+	jeu.camera.changer_mode("libre")
+	var facades := func() -> int: return jeu.ville.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D and (n as Node3D).visible).size()
+	var ici: int = facades.call()
+	Partie.minute = 22.0 * 60.0
+	await Regions.instance.preparer_autour(0.0, 1300.0, true)
+	jeu.camera.global_position = Vector3(2.0, 2.0, 1300.0)
+	await _images(40)
+	r.masquee = facades.call() == 0
+	r.lampadaires = jeu.ville.mobilier._lumieres.any(func(l: Light3D) -> bool: return l.is_visible_in_tree() and l.light_energy > 0.0)
+	jeu.camera.global_position = Vector3(2.0, 2.0, 900.0)
+	await _images(3)
+	r.revient = facades.call() == ici
+	return [r.values().all(func(v: bool) -> bool: return v), "%s ; %d morceaux de ville" % [r, ici]]
+
+
+func _test_salles() -> Array:
+	var r := {}
+	Partie.minute = 11.0 * 60.0
+	Reglages.modifier("qualite", 2)
+	jeu.descendre()
+	var car := jeu.get_meta("carriere") as Carriere
+	var compte := CompteAffichage.new(jeu)
+	for salle: Array in [["usine", car.usines, "usine2"], ["logement", car.logis, "appart"]]:
+		var soleil := jeu.ciel.soleil.visible
+		(salle[1] as Interieur).entrer(salle[2])
+		await _images(6)
+		jeu.camera.changer_mode("pieton")
+		await _images(2)
+		var dehors: Array = compte.compter(get_viewport().get_camera_3d()).morceaux.keys().filter(func(k: String) -> bool: return k.begins_with("Ville/") or k.begins_with("Regions/") or k.begins_with("Circulation/") or k.begins_with("Garage/"))
+		r[salle[0]] = dehors.is_empty() and not jeu.ciel.soleil.visible
+		if salle[0] == "logement":
+			var ombres := func() -> int: return car.logis._lampes.filter(func(l: OmniLight3D) -> bool: return l.shadow_enabled).size()
+			r.ombres_hautes = ombres.call() > 0
+			Reglages.modifier("qualite", 0)
+			await _images(2)
+			r.ombres_basses = ombres.call() == 0
+			Reglages.modifier("qualite", 2)
+		(salle[1] as Interieur).sortir()
+		await _images(3)
+		r[salle[0] + "_dehors"] = jeu.ville.visible and Regions.instance.visible and jeu.ciel.soleil.visible == soleil
+	return [r.values().all(func(v: bool) -> bool: return v), str(r)]
