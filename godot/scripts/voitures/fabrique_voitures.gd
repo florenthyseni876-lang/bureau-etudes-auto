@@ -224,6 +224,30 @@ static func _sorties() -> Dictionary:
 	return o
 
 
+## Plancher sombre, sous celui de l'habitacle et au-dessus du châssis : il arrête le soleil entré par les vitres, qui dessinait des taches
+## claires sous la voiture (le châssis ne porte pas d'ombre). Pas sous le moteur, qu'on répare par en dessous.
+static func plancher_d_ombre(S: FormeCaisse) -> GeoVoiture:
+	var g := GeoVoiture.new()
+	var arche_av := S.afz - S.arch_r(S.tF.rt) - 0.02
+	var arche_ar := S.arz + S.arch_r(S.tR.rt) + 0.02
+	var avant := minf(S.zc, S.zf - 0.35)
+	var arriere := S.lid_hi + 0.02 if S.rear_lid else S.zr + 0.35
+	for bande: Array in [[maxf(arriere, arche_ar), minf(avant, arche_av), 0.88], [arriere, maxf(arriere, arche_ar), 0.5], [minf(avant, arche_av), avant, 0.5]]:
+		if float(bande[1]) - float(bande[0]) < 0.03:
+			continue
+		g.ajouter(GeoVoiture.nappe(4, 1, func(s: float, t: float) -> Vector3:
+			var z := lerpf(bande[0], bande[1], s)
+			return Vector3((2.0 * t - 1.0) * S.hw * float(bande[2]), minf(0.262, S.yfl(z) + 0.125), z), Vector3.DOWN))
+	if not S.rear_lid:   # cloison du moteur : vue du compartiment, transparente depuis le poste de conduite (une seule face)
+		var zm := S.zc + 0.01
+		var haut := S.top(zm) - 0.07
+		var bas := minf(0.262, S.yfl(zm) + 0.125)
+		var large := minf(S.half_w(zm) * 0.88, S.hw * 0.5 if zm > arche_av else S.hw)
+		g.ajouter(GeoVoiture.nappe(2, 2, func(s: float, t: float) -> Vector3:
+			return Vector3((2.0 * s - 1.0) * large, lerpf(bas, haut, t), zm), Vector3.BACK))
+	return g
+
+
 ## Construction complète d'un modèle (ordre de buildSteps de js/44b, puis buildGeo de js/44).
 static func _construire(car: Dictionary) -> Dictionary:
 	var S := FormeCaisse.creer(car)
@@ -264,6 +288,7 @@ static func _construire(car: Dictionary) -> Dictionary:
 		garn.ajouter(g.colorer(sombre))
 	for g: GeoVoiture in o.trim + o.wiper + o.blade_d:
 		garn.ajouter(g.colorer(gris))
+	garn.ajouter(plancher_d_ombre(S).colorer(sombre))
 	# toit de couleur contrastée (passe « caractère », CaractereVoitures)
 	var toit := []
 	if S.sh.has("toit_contraste"):

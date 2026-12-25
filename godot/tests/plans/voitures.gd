@@ -33,6 +33,7 @@ func plans() -> Dictionary:
 		"voitures_formes": [15.0 * 60, _plan_formes],
 		"voitures_silhouettes": [15.0 * 60, _plan_silhouettes],
 		"voitures_marques": [15.0 * 60, _plan_marques],
+		"voitures_jours": [15.0 * 60, _plan_jours],
 		"voitures_simples": [15.0 * 60, _plan_simples],
 		"voitures_legers": [15.0 * 60, _plan_legers],
 		"voitures_exterieurs": [15.0 * 60, _plan_exterieurs],
@@ -499,6 +500,38 @@ func _plan_legers() -> void:
 	var l := GabaritsVoiture.MODELES.keys()
 	for k in ceili(l.size() / 15.0):
 		(await _planche_exterieurs(l.slice(k * 15, k * 15 + 15))).save_png("res://captures/voitures_leger_%d.png" % (k + 1))
+
+
+## Profils de près : contre-jour noir (haut du pavillon) et ombre au sol (bas de caisse). MOTEURS=…
+func _plan_jours() -> void:
+	leger = true
+	_preparer_studio()
+	for c in _studio.get_children():
+		if c is Carrosserie:
+			c.queue_free()
+	var e := OS.get_environment("MOTEURS")
+	var l: Array = Array(e.split(",")) if e != "" else ["c220d", "huracan", "octavia4"]
+	var noir := StandardMaterial3D.new()
+	noir.albedo_color = Color.BLACK
+	noir.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	var planche := Image.create(1920, 360 * l.size(), false, Image.FORMAT_RGB8)
+	for i in l.size():
+		var c := _poser(l[i], Vector3.ZERO, 0.0, Color("8d9298"))
+		for j in 3:
+			_camera.fov = 13.0
+			_camera.global_position = STUDIO + Vector3(13, 1, 0)
+			_camera.look_at(STUDIO + ([Vector3(0, 1.0, -0.4), Vector3(0, 1.0, -0.4), Vector3(0, 0.2, 0)][j] as Vector3))
+			for g: GeometryInstance3D in c.find_children("*", "GeometryInstance3D", true, false):
+				g.material_override = noir if j == 0 else null
+			await _attendre(3)
+			await RenderingServer.frame_post_draw
+			var im := get_viewport().get_texture().get_image()
+			im.convert(Image.FORMAT_RGB8)
+			im.resize(640, 360, Image.INTERPOLATE_LANCZOS)
+			planche.blit_rect(im, Rect2i(0, 0, 640, 360), Vector2i(j * 640, i * 360))
+		c.queue_free()
+		await _attendre(1)
+	planche.save_png("res://captures/voitures_jours%s.png" % OS.get_environment("SUFFIXE"))
 
 
 ## Corps simple des 66 modèles (celui des voitures au loin), sous le corps détaillé vu du même endroit : ils doivent se confondre.

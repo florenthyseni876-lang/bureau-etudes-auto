@@ -101,8 +101,7 @@ static func verre_axial(S: FormeCaisse, za: float, zb: float, ecart: float, marg
 	var fn := func(s: float, t: float) -> Vector3:
 		var z := zz[roundi(s * 14.0)]
 		var g := S.gz(z)
-		var reduc := FormeCaisse.sstep(0.0, 0.25, g.h)
-		var a := maxf(0.08, lerpf(g.wg - 0.07, g.wt - 0.055, reduc) + marge)
+		var a := maxf(0.08, S.demi_vitre(g) + marge)
 		return S.point_dessus(a * (2.0 * t - 1.0), z, ecart + 0.0045)
 	return GeoVoiture.nappe(14, 8, fn, Vector3.UP)
 
@@ -138,8 +137,7 @@ static func cadre_axial(S: FormeCaisse, za: float, zb: float, ecart: float, marg
 	var zmin := minf(za, zb)
 	var zmax := maxf(za, zb)
 	var ar := func(z: float) -> float:
-		var g := S.gz(z)
-		return maxf(0.08, lerpf(g.wg - 0.07, g.wt - 0.055, FormeCaisse.sstep(0.0, 0.25, g.h)))
+		return S.demi_vitre(S.gz(z))
 	var pt := func(x: float, z: float) -> Vector3: return S.point_dessus(x, z, ecart + 0.0045)
 	# marge comptée le long du verre : sur une lunette presque droite, 3 cm de z feraient 15 cm de haut
 	var bord_a := S.z_le_long(za, zb, 0.0, -marge)

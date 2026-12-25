@@ -566,6 +566,12 @@ func x_habitacle(g: Toit, y: float) -> float:
 	return g.wg + (g.wt - g.wg) * t + 0.012 * sin(PI * t)
 
 
+## Demi-largeur du pare-brise et de la lunette : le verre recouvre d'un centimètre le bord de l'ouverture.
+func demi_vitre(g: Toit) -> float:
+	var large := lerpf(g.wg - 0.07, g.wt - 0.055, sstep(0.0, 0.25, g.h))
+	return maxf(0.08, maxf(large, minf(g.wt - g.cc + 0.01, g.wt - 0.004)))
+
+
 ## Demi-largeur de la tôle ou du vitrage à cette hauteur, et hauteur du dessus à cette distance de l'axe : ce que
 ## l'habitacle ne doit jamais dépasser.
 func demi_largeur_en(z: float, y: float) -> float:
@@ -685,7 +691,7 @@ func baies(z: float, nd: int, vitre_ok: bool) -> Array:
 	var ma := minf(0.04, (zc - zRf) * 0.2)
 	var sur_toit: bool = (z > zRf + ma and z < zc - ma) or (z > z_lun_bas + 0.0002 and z < z_lun_haut - 0.0002 and not sh.get("tole_arriere", false))
 	if sur_toit:
-		for k in range(8, nd - 1):
+		for k in range(11, nd - 1):   # à partir de la fin de l'arrondi d'arête : le montant monte jusque sous le verre (demi_vitre)
 			saut.append_array([nd + k, nd - 2 - k])
 		saut.append(2 * nd - 1)
 	return saut
