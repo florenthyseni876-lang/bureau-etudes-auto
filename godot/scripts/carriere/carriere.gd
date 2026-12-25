@@ -774,8 +774,9 @@ func _voiture_a_rejoindre() -> Dictionary:
 
 
 ## Garage fermé et plus rien en cours : on va dormir. Sans cela, la fiche ne disait rien et l'on attendait 8 h, onze minutes durant.
+## Pour un salarié seulement : un patron a son bureau et ses soirées. Rien non plus pour qui a choisi de ne pas être guidé.
 func _fin_de_journee() -> Dictionary:
-	if jeu == null or jeu.atelier == null or not Immobilier.fait_nuit() or c.emp == "aucun" or jeu.atelier.zone_emploi() == "":
+	if jeu == null or jeu.atelier == null or not Immobilier.fait_nuit() or c.emp in ["aucun", "patron", "proprio", "ing", "fondateur"] or but() == AUCUN_BUT or jeu.atelier.zone_emploi() == "":
 		return {}
 	if jeu.atelier.ordres.any(func(o: Dictionary) -> bool: return o.get("etat", "") in ["arrivee", "accueil", "travail"] and not o.has("staff") and not _attend_livraison(o)):
 		return {}
