@@ -13,7 +13,7 @@ signal evenement(nom: String, donnees: Dictionary)   ## bus commun (voir ARCHITE
 
 ## Vitesse du temps : 1 seconde réelle = 1 minute de jeu (une journée dure 24 minutes).
 const MINUTES_PAR_SECONDE := 1.0
-const ARGENT_DEPART := 150.0
+const ARGENT_DEPART := 300.0      ## js/40 newState
 
 var argent := ARGENT_DEPART
 var jour := 1
