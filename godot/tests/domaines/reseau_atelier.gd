@@ -78,16 +78,18 @@ func _test_modele_en_fond() -> Array:
 		return [false, "l'invité avait déjà calculé tous ses modèles : rien n'est vérifié"]
 	var mdl: String = libres[-1]
 	var o := await _client({"travaux": ["batterie"], "nom": "Batterie", "mdl": mdl})
+	var depart := Time.get_ticks_msec()
 	a.accepter(o)
 	var v := a.voiture_de(o)
 	v.placer(v.position + Vector3(1.5, 0, 0), v.physique.ry)
 	var d := await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(o.id) and x.ordres[o.id].etat == "travail", 30.0)
+	var attente := (Time.get_ticks_msec() - depart) / 1000.0
 	r.arrivee = not d.is_empty()
 	r.place = not d.is_empty() and Vector2(d.ordres[o.id].x - v.position.x, d.ordres[o.id].z - v.position.z).length() < 0.1
 	var apres: Dictionary = await b.dire("modeles")
 	r.sans_figer = apres.attendus == avant.attendus
 	b.queue_free()
-	return [r.values().all(func(x: bool) -> bool: return x), "%s · %s, %d modèles prêts chez l'invité à l'arrivée ; calculés dans une image : %s" % [r, mdl, avant.prets.size(), apres.attendus]]
+	return [r.values().all(func(x: bool) -> bool: return x), "%s · %s vue en %.1f s, %d modèles prêts chez l'invité avant ; calculés dans une image : %s" % [r, mdl, attente, avant.prets.size(), apres.attendus]]
 
 
 func _test_atelier_travail() -> Array:

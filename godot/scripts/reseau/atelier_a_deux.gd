@@ -16,6 +16,7 @@ const PORTEE_VOITURE := 6.0
 const PORTEE_COMPTOIR := 7.0
 const TENIR_MAX := 30.0             ## s : au-delà, un geste continu s'arrête seul
 const XP_MAX := 100000.0
+const LONGUE_ATTENTE := 3.0         ## s : au-delà, l'attente du modèle d'une voiture est écrite au journal
 const A_POSER_MAX := 60             ## voitures de l'hôte en attente de leur modèle
 const ACTIONS := ["accepter", "rendre", "capot", "pont", "roues", "inspecter", "demonter", "monter", "remettre", "valise", "prendre",
 	"besoins", "rapporter", "deposer", "reclamer", "t_accepter", "t_etape", "t_rendre"]
@@ -746,6 +747,7 @@ func _attend_sa_voiture(m: Dictionary) -> bool:
 		_a_poser.erase(o.id)
 		return false
 	if _a_poser.size() < A_POSER_MAX or _a_poser.has(o.id):
+		m.depuis = _a_poser[o.id].depuis if _a_poser.has(o.id) else Time.get_ticks_msec()
 		_a_poser[o.id] = m
 	return true
 
@@ -772,6 +774,9 @@ func _poser_les_pretes() -> void:
 			var m: Dictionary = _a_poser[id]
 			_a_poser.erase(id)
 			message(m)
+			var attente := (Time.get_ticks_msec() - int(m.depuis)) / 1000.0
+			if attente > LONGUE_ATTENTE:
+				print("À deux, invité : voiture d'un client (%s) attendue %.1f s" % [m.o.mdl, attente])
 			return
 
 
