@@ -474,6 +474,8 @@ func faire_venir_client(instantane: bool = false, options: Dictionary = {}, zone
 		return {}
 	ordre["etat"] = "arrivee"
 	if (ordre.ordre as Array).has("huile"):
+		if not vidange_vue:                # la toute première : on découvre le garage, sans être noté sur la vitesse (le web : 2 h 30, toujours dépassées)
+			ordre.promis = float(ordre.promis) + 660.0
 		vidange_vue = true
 	ordres.append(ordre)
 	var place := g.place_libre(jeu.voitures)

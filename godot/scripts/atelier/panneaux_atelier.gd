@@ -81,7 +81,10 @@ static func comptoir(a: Atelier, zone: String) -> Panneau:
 			lignes.append(["Main-d'œuvre (%d min à %s/h)" % [int(d.mo), _e(o.taux)], _e(d.mainOeuvre)])
 			lignes.append(["Total du devis" if o.type == "travaux" else "Diagnostic (avant pièces)", _e(d.facture)])
 			var promis := int(maxf(0.0, float(o.promis) - a.t_ouvert()))
-			lignes.append(["À rendre dans", ("%d h %02d" % [promis / 60, promis % 60] if promis >= 60 else "%d min" % promis) + " d'ouverture"])
+			var part := ReglesAtelier.paie({"mainOeuvre": d.mainOeuvre, "facture": d.facture}, a.employeur_de(o)) if a.employeur().get("paie", "") == "tache" else 0.0
+			if part > 0.0:
+				lignes.append(["Votre part", _e(part)])
+			lignes.append(["À rendre", "rien ne presse"] if promis > 660 else ["À rendre dans", ("%d h %02d" % [promis / 60, promis % 60] if promis >= 60 else "%d min" % promis) + " d'ouverture"])
 			var sous := _ligne_voiture(o) + ("\nIl veut récupérer ses anciennes pièces." if o.get("rend", false) else "")
 			var attente := livraison_a_prevoir(a, o)
 			if attente != "":
@@ -382,7 +385,11 @@ static func etagere(a: Atelier, zone: String) -> Panneau:
 			[["Prendre les pièces des ordres en cours", func() -> void:
 				var n := a.prendre_besoins(zone)
 				Interface.notifier("%d pièce(s) prise(s) à l'étagère." % n, "bien")
-				_rafraichir(p, rouvrir), true, true]], ORANGE)
+				var reste := a.besoins(zone)
+				if (reste[0] as Array).is_empty() and (reste[1] as Array).is_empty():
+					p.fermer()                      # tout est pris : au travail
+				else:
+					_rafraichir(p, rouvrir), true, true]], ORANGE)
 	if not manque.is_empty():
 		p.texte(o_pieces, "[color=#f0a050]À commander (ordinateur du bureau) : %s.[/color]" % _noms_comptes(manque))
 	if prendre.is_empty() and manque.is_empty():
@@ -649,8 +656,9 @@ static func auto(a: Atelier, o: Dictionary) -> Panneau:
 	if not manque.is_empty():
 		p.texte(c, "[color=#f0a050]Pas encore débloqué pour cette voiture : il faut le niveau %d en %s.[/color]" % [Atelier.NIVEAU_AUTO,
 			", ".join(manque.map(func(k: String) -> String: return "%s (vous : %d)" % [ReglesAtelier.nom_competence(k).to_lower(), a.niveau(k)]))])
-	p.bouton_pied("Faire ce travail", func() -> void: _lancer_auto(p, a, o, false), manque.is_empty())
-	p.bouton_pied("Faire et rendre la voiture", func() -> void: _lancer_auto(p, a, o, true), manque.is_empty())
+	for b: Button in [p.bouton_pied("Faire ce travail", func() -> void: _lancer_auto(p, a, o, false), manque.is_empty()),
+			p.bouton_pied("Faire et rendre la voiture", func() -> void: _lancer_auto(p, a, o, true), manque.is_empty())]:
+		b.disabled = not manque.is_empty()
 	p.bouton_pied("Toutes les voitures, en continu", func() -> void: _lancer_continu(p, a))
 	p.bouton_pied("Fermer", p.fermer, true)
 	Interface.ouvrir(p)
@@ -730,6 +738,8 @@ static func _fiche_ordres(a: Atelier) -> String:
 			if et[1]:
 				lignes.append("[color=#7fe08a]✓[/color] [color=#9aa0a8]%s[/color]" % et[0])
 			elif courante:
+				if a.jeu.mode == "volant":              # au volant : la route et le compteur d'abord, seulement ce qu'il faut faire
+					return "\n".join([lignes[0], "[color=#fbb83f]▶ %s[/color]" % et[0]])
 				lignes.append("[color=#fbb83f]▶ %s[/color]" % et[0])
 				courante = false
 			else:

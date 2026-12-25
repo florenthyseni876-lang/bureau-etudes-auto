@@ -521,6 +521,8 @@ func nouveau_jour(d: int) -> void:
 
 func tutoriel() -> Dictionary:
 	if c.emp == "aucun" and not c.everMeca and int(c.stats.jobs) == 0:
+		if jeu.mode == "pieton" and jeu.garage.contient(jeu.pieton.global_position):
+			return {"titre": "Présentez-vous au comptoir du Garage du Coin", "aide": "Visez le comptoir d'accueil et appuyez sur %s : on vous prendra comme apprenti." % Reglages.nom_touche("interagir"), "zone": "garage1"}
 		return {"titre": "Présentez-vous au comptoir du Garage du Coin", "aide": "Roulez jusqu'au faisceau jaune, %s pour descendre, puis au comptoir d'accueil, %s : on vous prendra comme apprenti." % [Reglages.nom_touche("voiture"), Reglages.nom_touche("interagir")], "zone": "garage1"}
 	var tune := int(c.stats.get("tune", 0))      # voitures préparées rendues (js/58)
 	if Tuning.EMPLOIS.has(c.emp):
