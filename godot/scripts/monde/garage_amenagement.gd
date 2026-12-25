@@ -370,6 +370,11 @@ func _servantes() -> void:
 			for sz: float in [-0.2, 0.2]:
 				Cx(n, 0.06, 0.06, Vector3(sx, 0.06, sz), M(H(0x1a1a1c), 0.8), 8)
 		g.collision(-hx + 0.65, v, 0.7, 1.3)
+		var point := Node3D.new()                # hors des maillages fusionnés
+		point.name = "PointServante%d" % i
+		point.position = g.L(-hx + 0.65, v, 1.0)
+		g.add_child(point)
+		g.servantes.append(point)
 	var pan := g.poser(-hx + 0.3, d * 0.30 + 0.8, "u+")
 	_panneau_outils(pan, 3.2, 1.3)
 	var pan2 := g.poser(hx - 0.3, d * 0.52, "u-")

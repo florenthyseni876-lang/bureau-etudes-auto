@@ -20,6 +20,20 @@ static func calculer(depart: Vector2, arrivee: Vector2) -> PackedVector2Array:
 	return pts
 
 
+## Le trajet à partir du point le plus proche de `p` : `p`, puis les points encore devant.
+static func reste(pts: PackedVector2Array, p: Vector2) -> PackedVector2Array:
+	var mieux := INF
+	var suivant := pts.size()
+	for i in range(1, pts.size()):
+		var d := Geometry2D.get_closest_point_to_segment(p, pts[i - 1], pts[i]).distance_to(p)
+		if d < mieux - 0.01:
+			mieux = d
+			suivant = i
+	var l := PackedVector2Array([p])
+	l.append_array(pts.slice(suivant))
+	return l
+
+
 ## Longueur (m) d'une suite de points.
 static func longueur(pts: PackedVector2Array) -> float:
 	var l := 0.0

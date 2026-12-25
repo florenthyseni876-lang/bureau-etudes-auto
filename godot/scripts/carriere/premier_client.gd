@@ -5,8 +5,15 @@ extends RefCounted
 ## réparer, tout refermer et ramener la voiture dans la cour, rendre.
 
 
-## {titre, aide, zone} de l'étape en cours.
+## {titre, aide, zone, premier} de l'étape en cours ; `premier` : où en est ce premier travail (« reparer » : l'aide « étape suivante » en dit plus).
 static func etape(a: Atelier) -> Dictionary:
+	var d := _etape(a)
+	var o := _voiture(a)
+	d.premier = phase(a, o) if o.get("etat", "") == "travail" else str(o.get("etat", "attente"))
+	return d
+
+
+static func _etape(a: Atelier) -> Dictionary:
 	var o := _voiture(a)
 	var e := Reglages.nom_touche("interagir")
 	var zone := str(o.get("zone", a.zone_travail()))
@@ -32,12 +39,15 @@ static func etape(a: Atelier) -> Dictionary:
 		"monter":
 			if a.jeu.mode == "volant" and a.jeu.voiture_conduite == a.voiture_de(o):
 				return _but("Montez la voiture sur le pont", "Entrez dans le garage et arrêtez-la sur le marquage jaune, entre les deux bras du pont, puis %s pour descendre." % Reglages.nom_touche("voiture"), zone)
-			return _but("Montez la voiture sur le pont", "%s pour prendre le volant de la voiture du client ; arrêtez-la sur le marquage jaune, puis descendez." % Reglages.nom_touche("voiture"), zone)
+			var mal := PontElevateur.proche(a.voiture_de(o))
+			if mal and not mal.conseils(a.voiture_de(o)).is_empty():
+				return _but("Replacez la voiture au milieu du pont", "%s pour reprendre le volant, puis %s." % [Reglages.nom_touche("voiture"), " et ".join(mal.conseils(a.voiture_de(o)))], zone)
+			return _but("Montez la voiture sur le pont", "Elle est garée dehors : suivez l'anneau vert, %s pour prendre le volant, puis entrez dans le garage et arrêtez-la sur le marquage jaune." % Reglages.nom_touche("voiture"), zone)
 	if not Diagnostic.trouvee(o):
 		return _but("Trouvez la panne", "Le client dit : %s. La fiche de travail montre où chercher ; changez ensuite la pièce en cause." % a.demande(o), zone)
 	var attente := " En attente de livraison : %s." % _noms(o, l.rupture) if not (l.rupture as Array).is_empty() else ""
-	return _but("Réparez la voiture", "Suivez l'étape ▶ de la fiche de travail. %s : guide · %s : travail automatique.%s" % [
-		Reglages.nom_touche("guide"), Reglages.nom_touche("travail_auto"), attente], zone)
+	var auto := " · %s : travail automatique" % Reglages.nom_touche("travail_auto") if a.auto_manque(o).is_empty() else ""      # pas avant le niveau 2
+	return _but("Réparez la voiture", "Suivez l'étape suivante ➜ et l'anneau vert. %s : guide%s.%s" % [Reglages.nom_touche("guide"), auto, attente], zone)
 
 
 ## Où en est un travail accepté, le même pour l'objectif et pour l'aide « étape suivante » (EtapeSuivante) : commander, prendre, monter

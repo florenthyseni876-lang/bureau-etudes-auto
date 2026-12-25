@@ -66,6 +66,7 @@ func _physics_process(delta: float) -> void:
 		gaz = -1.0
 		volant = 0.0
 		if v < 0.3:
+			_redresser()
 			_terminer()
 			return
 	voiture.commande_externe = {"gaz": gaz, "volant": volant, "frein": false}
@@ -74,6 +75,17 @@ func _physics_process(delta: float) -> void:
 	if _temps > delai_max or _bloque > 4.0:
 		voiture.placer(points[-1], cap_final if not is_nan(cap_final) else voiture.physique.ry)
 		_terminer()
+
+
+## Presque droite (à l'œil, elle l'est) : l'est tout à fait, pour que « tout droit » mène où l'on croit.
+func _redresser() -> void:
+	if is_nan(cap_final) or absf(wrapf(cap_final - voiture.physique.ry, -PI, PI)) > 0.1:
+		return
+	var axe := Vector3(sin(cap_final), 0, cos(cap_final))
+	var ecart := (points[-1] - voiture.global_position) * Vector3(1, 0, 1)
+	var lateral := ecart - axe * ecart.dot(axe)
+	if lateral.length() < 0.2:
+		voiture.placer(voiture.global_position + lateral, cap_final)
 
 
 func _terminer() -> void:

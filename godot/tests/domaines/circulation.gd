@@ -11,6 +11,7 @@ func tests() -> Array:
 		["Piétons : trottoirs, passages au rouge des voitures", _test_pietons],
 		["Terrasses, bancs et abribus occupés selon l'heure", _test_habitues],
 		["Choc du joueur contre une voiture de la ville", _test_choc],
+		["Le joueur à sa portière, côté route : aucune voiture ne le pousse, il monte toujours", _test_portiere],
 		["Budget : logique et appels de rendu à densité maximale", _test_budget, MESURE],
 	]
 
@@ -199,6 +200,38 @@ func _test_choc() -> Array:
 	c.vider()
 	return [ok, "choc ; voiture de la ville poussée de %.2f m ; klaxon : %s ; vitesse du joueur après le choc %.1f km/h" % [
 		pousse, c.klaxons > klaxons, vj.vitesse_kmh()]]
+
+
+## Une voiture lancée arrive alors que le joueur surgit à 1, 2… 12 m devant elle, contre sa voiture garée : il ne doit pas être emporté.
+func _test_portiere() -> Array:
+	var c := _circ()
+	c.vider()
+	c.imposer_densite(0, 0)
+	if jeu.mode == "volant":
+		jeu.descendre()
+	var pousse := 0.0
+	var montees := 0
+	var essais := 0
+	jeu.voiture.placer(Vector3(66.0, 0, Ville.STATIONNEMENT), PI * 0.5)
+	for v: float in [4.0, 8.0, 12.0]:
+		for d: float in [1.0, 2.0, 3.0, 4.5, 6.0, 9.0, 12.0]:
+			c.vider()
+			var p := Vector3(66.0, 0, 3.9)
+			jeu.pieton.placer(p, 0.0)
+			var q := c.poser_voiture(0, 1, 1, p.x - 0.3 - d, v)
+			q.s -= q.L * 0.5
+			c._sur_route(q)
+			await _images(50)
+			pousse = maxf(pousse, Vector2(jeu.pieton.global_position.x - p.x, jeu.pieton.global_position.z - p.z).length())
+			essais += 1
+			await _appuyer("voiture")
+			await _images(2)
+			if jeu.mode == "volant":
+				montees += 1
+				jeu.descendre()
+				await _images(1)
+	c.vider()
+	return [pousse < 0.35 and montees == essais, "joueur déplacé de %.2f m au plus ; monté %d fois sur %d" % [pousse, montees, essais]]
 
 
 ## PLAN.md : coût < 3 ms par image à la densité maximale (50 voitures, 80 piétons) sur la machine du joueur ; appels

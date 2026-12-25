@@ -23,6 +23,7 @@ const FIN := 282.0           ## bout des rues pour les voitures
 const PORTE := 300.0         ## porte de la ville : la rue centrale (ax = 1) y devient une nationale
 const TROTTOIR := 8.5        ## axe des trottoirs
 const VOIE := 3.2            ## axe des voies (on roule à droite)
+const FREINAGE_URGENCE := 12.0   ## m/s² : devant le joueur à pied
 const CARREFOUR := 7.0       ## demi-largeur du carrefour
 const ARRET := 11.2          ## ligne d'arrêt (distance au centre du carrefour)
 const R_PIETON := 85.0
@@ -467,6 +468,13 @@ func _obstacle(c: Dictionary, hx: float, hz: float, ignorer_voitures: bool) -> D
 			vs = vsur
 			qui = q
 	return {"vs": vs, "qui": qui}
+
+
+## Vitesse permise devant le joueur à pied : freinage d'urgence, et arrêt avant de le toucher même s'il surgit (il descend de voiture côté
+## route). Sans cela elle le poussait devant elle, jusqu'à plusieurs mètres de sa portière.
+func _avant_le_joueur(c: Dictionary, h: Vector2, o: Array) -> float:
+	var d: float = (float(o[0]) - float(c.x)) * h.x + (float(o[1]) - float(c.z)) * h.y - float(c.L) * 0.5 - float(o[2])
+	return sqrt(2.0 * FREINAGE_URGENCE * maxf(0.0, d))
 
 
 ## Obstacle devant une voiture de `supplement` (police) : {vs: vitesse permise, garee: voiture du jeu à l'arrêt, sans
@@ -966,6 +974,8 @@ func _maj_voiture(c: Dictionary, dt: float) -> void:
 		c.v = minf(lim, c.v + 2.6 * dt)
 	else:
 		c.v = maxf(lim, c.v - 8.5 * dt)
+	if pourquoi == "joueur":
+		c.v = minf(c.v, _avant_le_joueur(c, h, ob.qui))
 	if c.v < 0.05:
 		c.v = 0.0
 	c.frein = (v_avant - c.v) / maxf(dt, 0.001) > 0.7 or (c.v < 0.3 and lim < 0.5)

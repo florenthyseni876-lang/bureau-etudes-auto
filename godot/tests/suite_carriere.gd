@@ -174,7 +174,7 @@ func _voiture() -> bool:
 	await _action("interagir")
 	await _vu("catalogue")
 	var p := Interface.panneau_actif() as Panneau
-	if p and p.nombre_onglets() > 1:
+	if p and p.nombre_onglets() > 1 and p.onglet_courant() == 0:
 		await _action("onglet_suivant")
 		await _vu("occasions")
 	if not await _presser("Essai"):
@@ -208,7 +208,7 @@ func _voiture() -> bool:
 	await _action("interagir")
 	await _images(20)
 	p = Interface.panneau_actif() as Panneau
-	if p and p.nombre_onglets() > 1:
+	if p and p.nombre_onglets() > 1 and p.onglet_courant() == 0:
 		await _action("onglet_suivant")
 		await _images(15)
 	if not await _presser("À crédit"):

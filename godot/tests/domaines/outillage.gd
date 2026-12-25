@@ -124,12 +124,13 @@ func _test_panne() -> Array:
 
 
 func _test_fiche() -> Array:
+	(jeu.get_meta("carriere") as Carriere).c.stats.jobs = 1        # au tout premier client, l'objectif remplace l'aide (tests « decouverte »)
 	var o := await _ordre("plaq_av")
 	jeu.atelier.stock.ajouter("garage1", "plaq_av")
 	jeu.atelier.prendre_besoins("garage1")      # les pièces d'abord ; ensuite, l'aide parle des outils
 	await _images(30)
 	var fiche := PanneauxAtelier.fiche(jeu.atelier)
-	var une_fois := fiche.count("servante") == 1 and "Étape suivante" in fiche
+	var une_fois := fiche.count("chariot rouge") == 1 and "Étape suivante" in fiche
 	var bas := []
 	var fenetre := get_window()
 	var taille := fenetre.size
@@ -291,6 +292,7 @@ func _test_etape_suivante() -> Array:
 
 
 func _test_etape_reglage() -> Array:
+	(jeu.get_meta("carriere") as Carriere).c.stats.jobs = 1        # au tout premier client, l'objectif remplace l'aide (tests « decouverte »)
 	var o := await _ordre("plaq_av")
 	var e := jeu.get_node("EtapeSuivante") as EtapeSuivante
 	var l := []

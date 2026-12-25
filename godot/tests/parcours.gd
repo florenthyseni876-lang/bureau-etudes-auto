@@ -35,9 +35,7 @@ func _derouler() -> void:
 	add_child(jeu)
 	for i in 10:
 		await get_tree().process_frame
-	var prechauffage := jeu.get_node_or_null("ModuleVoitures/Prechauffage") as PrechauffageVoitures
-	while prechauffage != null and not prechauffage.fini:      # la simulation va bien plus vite que le calcul des voitures
-		await get_tree().process_frame
+	await _voitures_calculees()
 	var a := jeu.atelier
 	var car := jeu.get_meta("carriere") as Carriere
 	seed(graine)
@@ -154,6 +152,11 @@ func _matin(car: Carriere) -> void:
 			if a.acheter_outil(o) == "":
 				neuf.append("achat " + o)
 	# le garage à reprendre, sauf pour qui reste employé
+	if "emprunt" in OS.get_cmdline_user_args() and parcours != "employe" and not c.coin and c.emp == "meca" and Partie.argent < 1800.0 \
+			and ReglesCarriere.tout_ok(ReglesCarriere.reprise().req, car.profil()):
+		var pret := car.pret_utile(1800.0 - Partie.argent)
+		if pret > 0.0 and car.emprunter(pret):
+			neuf.append("inscrit : prêt de %.0f €" % pret)
 	if parcours != "employe" and not c.coin and car.raison_reprise() == "":
 		neuf.append("REPRISE : " + car.reprendre_garage())
 	for z: String in car.garages_possedes():
@@ -180,9 +183,9 @@ func _matin(car: Carriere) -> void:
 				if car.inscrire_diplome(id) == "":
 					neuf.append("inscrit : " + id)
 			break
-	if c.form == null and Partie.argent > 1500.0:
+	if c.form == null and (c.dipl as Dictionary).has("cap"):
 		var k := _niveau_manquant(car)
-		if k != "" and car.inscrire_stage(k) == "":
+		if k != "" and Partie.argent > (300.0 if car.stage_obligatoire(k) else 1500.0) and car.inscrire_stage(k) == "":
 			neuf.append("stage : " + k)
 	_conditions_atteintes(car)
 	# immobilier : le plus cher qu'il puisse prendre en gardant un tiers de son argent
@@ -200,13 +203,13 @@ func _niveau_manquant(car: Carriere) -> String:
 	var reqs := []
 	if parcours != "employe" and not car.c.coin:
 		reqs.append(ReglesCarriere.reprise().req)
+	if parcours != "patron":
+		for id: String in ["ventoux", "aurele", "brivio"]:
+			reqs.append(ReglesCarriere.emploi(id).req)
 	for id: String in ["bts", "ing"]:
 		if not (car.c.dipl as Dictionary).has(id):
 			reqs.append(ReglesCarriere.diplome(id).req)
 			break
-	if parcours != "patron":
-		for id: String in ["ventoux", "aurele", "brivio"]:
-			reqs.append(ReglesCarriere.emploi(id).req)
 	for r: Dictionary in reqs:
 		for k: String in r.get("niv", {}):
 			if car.niveau(k) < int(r.niv[k]):

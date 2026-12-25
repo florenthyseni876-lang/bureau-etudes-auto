@@ -26,6 +26,7 @@ func tests() -> Array:
 		["Reprise du Garage du Coin, compte du garage, cumul avec un emploi ailleurs", _test_patron],
 		["Premiers pas du patron : annonce, CV, entretien, pièces de l'équipe, compte à découvert ; revente confirmée", _test_premiers_pas_patron],
 		["Patron, travail automatique : la pièce manquante est vraiment commandée et payée par le compte ; sans argent, le refus le dit", _test_auto_patron],
+		["Objectif : une compétence qui ne démarre que par un stage le dit, et mène au centre de formation", _test_stage_obligatoire],
 		["Patron, commande express du travail automatique : avant 17 h, coupée au bureau, trop tard ou trop chère", _test_express],
 		["Essai et achat : la voiture à rejoindre est au repère, le temps restant et le crédit sont dits", _test_voiture_a_rejoindre],
 		["Buts : celui qui est prêt passe devant et dit quoi faire ; démission et revente confirmées ; message devant la fenêtre", _test_buts],
@@ -510,6 +511,48 @@ func _test_express() -> Array:
 	r.texte = [Partie.euros(18.0), "1 h 30", "17 h"].all(func(m: String) -> bool: return m in textes)
 	Interface.fermer_tout()
 	return [r.values().all(func(b: bool) -> bool: return b), "%s %s" % [r, dits]]
+
+
+## Moteur, freinage, transmission : aucun client n'en confie au niveau 1. L'objectif le dit et mène au centre de formation.
+func _test_stage_obligatoire() -> Array:
+	var car := _car()
+	var a := jeu.atelier
+	var r := {}
+	r.trois = ReglesAtelier.competences().filter(car.stage_obligatoire).size() == 3
+	for k: String in ["moteur", "freinage", "transmission"]:
+		r[k] = car.stage_obligatoire(k)
+	car.embaucher("meca")
+	car.c.everMeca = true
+	car.c.dipl["cap"] = 1
+	car.c.stats.merge({"jobs": 20, "vid": 3, "paid": 20}, true)
+	a.reputation = 30.0
+	a.xp["entretien"] = ReglesCarriere.xp_niveau(4) + 1.0
+	Partie.argent = 100.0
+	var pauvre := car.objectif_courant()
+	r.dit = str(pauvre.aide).begins_with("Moteur : niveau 3 (vous : 1) — le premier niveau s'apprend en stage, au centre de formation (250,00")
+	r.sans_argent = pauvre.zone == "garage1"
+	Partie.argent = 400.0
+	r.mene = car.objectif_courant().zone == "ecole"
+	r.inscrit = car.inscrire_stage("moteur") == ""
+	r.en_cours = "stage en cours, fini au jour %d" % (Partie.jour + 2) in str(car.objectif_courant().aide) and car.objectif_courant().zone == "garage1"
+	Partie.jour += 2
+	car.nouveau_jour(Partie.jour)
+	r.apres = car.niveau("moteur") == 2 and not car.stage_obligatoire("moteur") and str(car.objectif_courant().aide).begins_with("Moteur : niveau 3 (vous : 2)\n")
+	# et les clients en confient alors
+	var venus := 0
+	for i in 60:
+		var t := ReglesAtelier.choisir_travail({"employeur": car.employeur(), "niveaux": car.niveau, "rendues": 20, "vidange_vue": true, "pannes": false}, {}, "clio4", a._rng)
+		if (t.ordre as Array).any(func(id: String) -> bool: return Catalogues.piece(id).comp == "moteur"):
+			venus += 1
+	r.clients = venus > 0
+	# il ne manque plus que l'argent : la banque, si elle peut prêter assez
+	a.xp["moteur"] = ReglesCarriere.xp_niveau(3) + 1.0
+	Partie.argent = 900.0
+	var o := car.objectif_courant()
+	r.banque = o.zone == "banque" and str(o.aide).ends_with("la banque peut vous prêter %s" % Partie.euros(1000.0)) and car.pret_utile(900.0) == 1000.0
+	r.plafond = car.pret_utile(500000.0) == 0.0
+	r.repris = car.emprunter(1000.0) and car.objectif_courant().zone == "garage1" and car.reprendre_garage() == ""
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %d demandes de moteur sur 60 après le stage" % [r, venus]]
 
 
 func _test_voiture_a_rejoindre() -> Array:
@@ -1649,6 +1692,7 @@ func _test_immo_web() -> Array:
 			"voiture":
 				var o: Dictionary = Concessions.catalogue(op[1]).filter(func(q: Dictionary) -> bool: return q.id == op[4])[0]
 				ok = car.acheter(o, op[2], op[3]).ok
+				(car.c.car as Dictionary).erase("annee")          # reprise du web (toujours 5 ans, 60 000 km) : l'écart voulu a son test (« decouverte »)
 		var t := im.totaux()
 		var moi := [Partie.argent, car.du(), a.reputation, t.valeur, t.charges, t.biens, im.places_libres()]
 		var web := [x.argent, x.du, x.rep, x.valeur, x.charges, x.biens, x.libres]
@@ -2113,7 +2157,10 @@ func _test_buts() -> Array:
 	# un appui sur « Revendre » ou « Ne plus travailler ici » ne fait que demander
 	for x: Array in [["Revendre le fonds", "Annuler"], ["Ne plus travailler ici", "Annuler"], ["Ne plus travailler ici", "Ne plus travailler ici"]]:
 		Interface.fermer_tout()
-		PanneauxAtelier.comptoir(a, "garage1")
+		if str(x[0]).begins_with("Revendre"):
+			PanneauxAtelier.comptoir(a, "garage1")
+		else:                                   # quitter son poste : « Ma carrière » seulement
+			PanneauxCarriere.carriere(car)
 		await _images(12)
 		_bouton_panneau(x[0]).pressed.emit()
 		await _images(12)

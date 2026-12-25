@@ -215,6 +215,8 @@ static func reprise(voiture_joueur: Dictionary) -> float:
 	var car := Catalogues.voiture(str(voiture_joueur.get("model", "")))
 	if car.is_empty():
 		return 0.0
+	if voiture_joueur.has("annee"):           # 80 % de SA valeur ; le web reprenait une occasion à 2 650 € pour 5 500 € (il l'estimait toujours à 5 ans et 60 000 km)
+		return rond(prix_occasion(str(car.id), int(voiture_joueur.annee), float(voiture_joueur.get("km", 0.0))) * 0.8 / 50.0) * 50.0
 	return rond(prix_occasion(str(car.id), maxi(int(car.y0), ANNEE - 5), 60000.0) * 0.8 / 50.0) * 50.0
 
 

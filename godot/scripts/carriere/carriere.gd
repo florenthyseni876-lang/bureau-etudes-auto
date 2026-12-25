@@ -404,6 +404,14 @@ func pret_max() -> float:
 	return ReglesCarriere.pret_max(reputation(), int(employeur().rang))
 
 
+## Le plus petit prêt proposé par la banque qui couvre `manque`, dans la limite du plafond ; 0 s'il n'y en a pas.
+func pret_utile(manque: float) -> float:
+	for x: float in ReglesCarriere.donnees().get("prets", []):
+		if x >= manque:
+			return x if x <= pret_max() - du() else 0.0
+	return 0.0
+
+
 func emprunter(x: float, jours: int = 0, force: bool = false) -> bool:
 	var place := maxf(0.0, pret_max() - du())
 	if x <= 0.0 or (not force and x > place + 1.0):
@@ -521,6 +529,8 @@ func nouveau_jour(d: int) -> void:
 
 func tutoriel() -> Dictionary:
 	if c.emp == "aucun" and not c.everMeca and int(c.stats.jobs) == 0:
+		if jeu.mode == "pieton" and jeu.garage.contient(jeu.pieton.global_position):
+			return {"titre": "Présentez-vous au comptoir du Garage du Coin", "aide": "Visez le comptoir d'accueil et appuyez sur %s : on vous prendra comme apprenti." % Reglages.nom_touche("interagir"), "zone": "garage1"}
 		return {"titre": "Présentez-vous au comptoir du Garage du Coin", "aide": "Roulez jusqu'au faisceau jaune, %s pour descendre, puis au comptoir d'accueil, %s : on vous prendra comme apprenti." % [Reglages.nom_touche("voiture"), Reglages.nom_touche("interagir")], "zone": "garage1"}
 	var tune := int(c.stats.get("tune", 0))      # voitures préparées rendues (js/58)
 	if Tuning.EMPLOIS.has(c.emp):
@@ -536,9 +546,30 @@ func tutoriel() -> Dictionary:
 	return {}
 
 
-## Conditions qui manquent, avec où l'on en est : « Réputation : 35 (vous : 12) ».
+## Conditions qui manquent, avec où l'on en est : « Réputation : 35 (vous : 12) ». Ce qui demande un stage vient en premier.
 func _manque(req: Dictionary) -> Array:
-	return ReglesCarriere.conditions(req, profil()).filter(func(x: Dictionary) -> bool: return not x.ok).map(func(x: Dictionary) -> String: return "%s (%s)" % [x.t, x.now])
+	var stages := []
+	for k: String in req.get("niv", {}):
+		if niveau(k) < int(req.niv[k]) and stage_obligatoire(k):
+			var suite := "le premier niveau s'apprend en stage, au centre de formation (%s, %d jours)" % [Partie.euros(float(ReglesCarriere.STAGE.cout)), int(ReglesCarriere.STAGE.jours)]
+			if c.form is Dictionary:
+				suite = ("stage en cours, fini au jour %d" if str(c.form.get("comp", "")) == k else "un stage est nécessaire, après la formation en cours (jour %d)") % int(c.form.fin)
+			stages.append("%s : niveau %d (vous : 1) — %s" % [ReglesCarriere.nom_competence(k), int(req.niv[k]), suite])
+	return stages + ReglesCarriere.conditions(req, profil()).filter(func(x: Dictionary) -> bool:
+		return not x.ok and not stages.any(func(s: String) -> bool: return s.begins_with(str(x.t) + " "))).map(func(x: Dictionary) -> String: return "%s (%s)" % [x.t, x.now])
+
+
+## Compétence encore au niveau 1 dont même la réparation la plus simple demande le niveau 2 (freinage, moteur, transmission) : aucun client
+## n'en confie à un débutant, seul un stage la fait démarrer.
+func stage_obligatoire(comp: String) -> bool:
+	var siennes: Array = Catalogues.pieces().filter(func(p: Dictionary) -> bool: return p.comp == comp and not p.has("tune"))
+	return niveau(comp) < 2 and not siennes.is_empty() and siennes.all(func(p: Dictionary) -> bool: return int(p.niv) > 1)
+
+
+## Où mener le joueur : au centre de formation si un stage est la prochaine chose à faire et qu'il peut le payer, sinon à `zone`.
+func _zone_du_but(req: Dictionary, zone: String) -> String:
+	var stage: bool = (req.get("niv", {}) as Dictionary).keys().any(func(k: String) -> bool: return niveau(k) < int(req.niv[k]) and stage_obligatoire(k))
+	return "ecole" if stage and c.form == null and Partie.argent >= float(ReglesCarriere.STAGE.cout) else zone
 
 
 func _but_emploi(id: String, nom: String, zone: String) -> Dictionary:
@@ -546,7 +577,8 @@ func _but_emploi(id: String, nom: String, zone: String) -> Dictionary:
 	var attente := int(c.refus.get(id, 0)) - Partie.jour
 	if m.is_empty() and attente > 0:
 		m.append("Nouvelle candidature possible dans %d jour%s" % [attente, "s" if attente > 1 else ""])
-	return {"titre": "Être embauché chez " + nom, "manque": m, "zone": zone, "pret": "Tout est prêt : demandez un entretien d'embauche à l'accueil."}
+	var ou := _zone_du_but(ReglesCarriere.emploi(id).get("req", {}), zone)
+	return {"titre": "Être embauché chez " + nom, "manque": m, "zone": ou, "faisable": ou != zone, "pret": "Tout est prêt : demandez un entretien d'embauche à l'accueil."}
 
 
 func _but_diplome(id: String, titre: String) -> Dictionary:
@@ -593,9 +625,13 @@ func objectifs() -> Array:
 		var own := ReglesCarriere.reprise()
 		var prix := float(own.prix) + float(own.reserve)
 		var m := _manque(own.get("req", {}))
+		var zone := _zone_du_but(own.get("req", {}), "garage1")
 		if Partie.argent < prix:
-			m.append("Avoir %s (vous : %s)" % [Partie.euros(prix), Partie.euros(Partie.argent)])
-		g.append({"titre": "Reprendre le Garage du Coin", "manque": m, "zone": "garage1", "pret": "Tout est prêt : parlez-en au comptoir (%s)." % Partie.euros(prix)})
+			var pret := pret_utile(prix - Partie.argent)
+			if m.is_empty() and pret > 0.0:
+				zone = "banque"
+			m.append("Avoir %s (vous : %s)%s" % [Partie.euros(prix), Partie.euros(Partie.argent), " — la banque peut vous prêter %s" % Partie.euros(pret) if pret > 0.0 else ""])
+		g.append({"titre": "Reprendre le Garage du Coin", "manque": m, "zone": zone, "faisable": zone != "garage1", "pret": "Tout est prêt : parlez-en au comptoir (%s)." % Partie.euros(prix)})
 	if not occupe.call(["ventoux", "aurele", "brivio", "ing"]):
 		g.append(_but_emploi("ventoux", "Ventoux Automobiles", "garage2"))
 	if not (c.dipl as Dictionary).has("bts"):
@@ -616,6 +652,28 @@ func objectifs() -> Array:
 	return g
 
 
+## Acheter sa première voiture : proposé dans « Ma carrière » après le CAP, dès qu'on peut en payer une (comptant ou l'apport d'un crédit).
+## Jamais l'objectif affiché en jeu : rien n'y oblige. [] ou [{titre, manque, zone, pret}].
+func but_voiture() -> Array:
+	if not (c.car as Dictionary).is_empty() or not essai.is_empty() or not (c.dipl as Dictionary).has("cap"):
+		return []
+	var rep := Concessions.reprise(voiture_joueur())
+	var mieux := {}
+	for co: Dictionary in Concessions.CONC:
+		for o: Dictionary in Concessions.stock(str(co.id), Partie.jour, c.deal.sold):
+			if mieux.is_empty() or float(o.prix) < float(mieux.prix):
+				mieux = o
+	if mieux.is_empty():
+		return []
+	var net := maxf(0.0, float(mieux.prix) - rep)
+	var apport := Concessions.rond(net * 0.2)
+	if Partie.argent < apport:
+		return []
+	return [{"titre": "Acheter votre première voiture (si vous voulez)", "manque": [], "zone": str(mieux.conc),
+		"pret": "%s : %s, %s, votre vieille voiture reprise. Sur la carte (%s) : « Concessions… »." % [Concessions.conc(str(mieux.conc)).nom, Concessions.nom_offre(mieux),
+			("%s comptant" % Partie.euros(net)) if Partie.argent >= net else "%s maintenant puis à crédit" % Partie.euros(apport), Reglages.nom_touche("carte")]}]
+
+
 ## Objectif courant (js/42 currentGoal) : la voiture à rejoindre ou à l'essai, le tutoriel, les premiers pas du patron, sinon le premier but à
 ## long terme. Un but dont tout est rempli passe devant les autres : sans cela, la reprise du garage n'était jamais proposée.
 ## {titre, aide, zone, voiture?}.
@@ -633,7 +691,15 @@ func objectif_courant() -> Dictionary:
 			if (x.manque as Array).is_empty():
 				o = x
 				break
-	return {"titre": o.titre, "aide": str((o.manque as Array)[0]) if not (o.manque as Array).is_empty() else str(o.get("pret", "")), "zone": o.zone}
+	if (o.manque as Array).is_empty():
+		return {"titre": o.titre, "aide": str(o.get("pret", "")), "zone": o.zone}
+	if o.get("faisable", false):              # il manque encore quelque chose, mais on peut s'en occuper tout de suite : un stage, un prêt
+		return {"titre": o.titre, "aide": str((o.manque as Array)[0]), "zone": o.zone}
+	# pas encore prêt : c'est au travail que l'on gagne argent, niveaux et réputation ; le lieu du but ne sert à rien pour l'instant
+	var lieu: Variant = employeur().zone
+	if c.emp in ["patron", "proprio", "ing"] or lieu == null:
+		return {"titre": o.titre, "aide": str((o.manque as Array)[0]), "zone": o.zone}
+	return {"titre": o.titre, "aide": "%s\nEn attendant, réparez des voitures : vous y gagnez argent et expérience." % (o.manque as Array)[0], "zone": str(lieu)}
 
 
 ## Voiture livrée ou prêtée par une concession : où elle est, comment y monter, ce qu'il reste de l'essai.
@@ -799,7 +865,8 @@ func acheter(o: Dictionary, mode: String, garder := false) -> Dictionary:
 	if garder:
 		immo.garer(voiture_joueur())
 	var car := Catalogues.voiture(str(o.model))
-	changer_voiture({"id": "achat:" + str(o.id), "nom": Concessions.nom_offre(o), "kind": car.get("kind", "berline"), "color": int(o.get("color", 0xd8d8d4)), "model": o.model})
+	changer_voiture({"id": "achat:" + str(o.id), "nom": Concessions.nom_offre(o), "kind": car.get("kind", "berline"), "color": int(o.get("color", 0xd8d8d4)), "model": o.model,
+		"annee": int(o.get("year", Concessions.ANNEE)), "km": float(o.get("km", 0.0))})
 	if o.kind == "occ":
 		(c.deal.sold as Array).append(str(o.id))
 		maj_parkings(true)
