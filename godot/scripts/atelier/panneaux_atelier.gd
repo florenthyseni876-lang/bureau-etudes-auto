@@ -732,6 +732,9 @@ static func _fiche_ordres(a: Atelier) -> String:
 		if panne:
 			etapes.append(["Tout remonter et refermer (roues, pont, capot)", a.blocage(proche).is_empty() and Diagnostic.a_remplacer(proche).all(func(id: String) -> bool: return proche.done.has(id))])
 		etapes.append(["Terminer (habitacle)" if Atelier.a_moi(proche) else "Rendre la voiture (panneau de la voiture : liquide)" if proche.has("noir") else "Rendre la voiture (cour, comptoir)", false])
+		var h := heure_promise(a, proche)
+		if h != "":
+			lignes.append(h)
 		var courante := true
 		for et: Array in etapes:
 			et[0] = a.mots(proche, et[0])
@@ -771,6 +774,19 @@ static func _fiche_ordres(a: Atelier) -> String:
 	if not a.file.is_empty():
 		lignes.append("%d client(s) en attente à l'accueil." % a.file.size())
 	return "\n".join(lignes)
+
+
+## « À rendre avant 14 h 05 », en orange la dernière demi-heure ; "" si rien ne presse.
+static func heure_promise(a: Atelier, o: Dictionary) -> String:
+	var reste := float(o.get("promis", 1e9)) - a.t_ouvert()
+	if Atelier.a_moi(o) or reste > 660.0:
+		return ""
+	if reste <= 0.0:
+		return "[color=#fbb83f]En retard : la rendre dès que possible[/color]"
+	var due := int(o.promis)
+	var m := ReglesAtelier.OUVERTURE + due % 660
+	var jours := due / 660 - Partie.jour
+	return "[color=%s]À rendre avant %s%d h %02d[/color]" % ["#fbb83f" if reste < 30.0 else "#c8ccd2", "" if jours <= 0 else "demain ", m / 60, m % 60]
 
 
 ## Ordre dont la voiture est près du joueur (à pied, à moins de 6 m), sinon le seul ordre au travail.

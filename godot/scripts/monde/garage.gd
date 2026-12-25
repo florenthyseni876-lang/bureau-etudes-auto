@@ -59,6 +59,10 @@ var cap_depart_client := 0.0
 var attente_client := Vector3.ZERO
 ## Places de la cour pour les voitures des clients (même cap que cap_client_gare), la première = place_client_garee.
 var places_clients: Array[Vector3] = []
+var servantes: Array[Node3D] = []  ## chariots à tiroirs le long du mur (points à viser)
+var entree_client: Array[Vector3] = []    ## à pied, de la rue au comptoir : par la porte piétonne
+var passage_attente: Array[Vector3] = []  ## du comptoir au coin où l'on patiente : on contourne le comptoir
+var place_face := []               ## [position, cap, chemin d'arrivée] : dans la cour, face à la première porte (toute première voiture)
 var ordinateur: Node3D             ## poste de commande des pièces (bureau près de l'accueil)
 var portes_u: Array[float] = []    ## milieu de chaque porte de pont (u web)
 var porte_pietonne_u := 0.0
@@ -411,6 +415,7 @@ func _facade() -> void:
 		Outils3D.boite(self, Vector3(0.08, 2.3, e + 0.06), Vector3(cp + s * 0.6, 1.15, e * 0.5), meneau)
 	Outils3D.boite(self, Vector3(1.28, 0.1, e + 0.06), Vector3(cp, 2.3, e * 0.5), meneau)
 	Outils3D.boite(self, Vector3(1.6, 0.08, 1.0), Vector3(cp, 2.65, -0.45), mat_cadre)   # marquise
+	Outils3D.boite(self, Vector3(1.12, 0.03, e + 0.12), Vector3(cp, 0.012, e * 0.5), mat_cadre)   # seuil : l'herbe se voyait sous la porte
 	var porte := Outils3D.boite(self, Vector3(0.9, 2.15, 0.04), Vector3(cp - 0.35, 1.08, 0.05), verre)
 	porte.rotation.y = su * -1.1   # entrouverte vers l'intérieur
 	porte.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -585,6 +590,11 @@ func _api_positions() -> void:
 	depart_client = _sur_rue(porte0.x - sens * 45.0, Ville.VOIE)
 	cap_depart_client = cap_client_gare
 	attente_client = W(hx - 2.2, 6.0)
+	entree_client = [W(porte_pietonne_u, -0.9), W(porte_pietonne_u, 1.4)]
+	passage_attente = [W(porte_pietonne_u - 0.1, 1.9), W(porte_pietonne_u - 0.1, 4.4)]
+	var face := W(portes_u[0], -3.5)
+	place_face = [face, atan2(float(zone.n.x), float(zone.n.y)), [_sur_rue(face.x - sens * 14.0, 1.2), _sur_rue(face.x - sens * 3.0, 0.2),
+		_sur_rue(face.x + sens, 3.6), _sur_rue(face.x + sens * 0.5, 7.6), W(portes_u[0], -2.8)]]      # dépasse l'axe puis y revient : la voiture finit droite
 	places_clients = [place_client_garee]
 	for p: Vector3 in [place_client_garee - Vector3(sens * 6.0, 0, 0), _sur_rue(W(portes_u[portes_u.size() - 1], 0).x + sens * 5.5, Ville.STATIONNEMENT)]:
 		if cour.has_point(Vector2(p.x, p.z)) and p.distance_to(place_client_garee) > 5.0:

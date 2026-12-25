@@ -92,6 +92,14 @@ func _commandes_des_ponts() -> void:
 		if g == null or _ponts_branches.has(id):
 			continue
 		_ponts_branches[id] = true
+		for k in g.servantes.size():
+			var murale := Interactif.creer("outils:murale:%s:%d" % [id, k], g.servantes[k], func() -> String: return Outillage.de(jeu).texte_servante(),
+				func() -> void: Outillage.de(jeu).servir())
+			murale.rayon = 0.6
+			murale.visible = func() -> bool:
+				var o := Outillage.de(jeu)
+				return o != null and o.a_la_servante and not Partie.invite
+			jeu.interactions.ajouter(murale)
 		for k in g.ponts.size():
 			var pont := g.ponts[k]
 			pont.voitures = func() -> Array[Voiture]: return jeu.voitures

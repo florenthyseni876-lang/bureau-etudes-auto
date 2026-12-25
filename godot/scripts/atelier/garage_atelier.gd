@@ -17,6 +17,10 @@ var capacite := 1
 var comptoir: Node3D               ## point d'accueil (dessus du comptoir)
 var place_client := Vector3.ZERO   ## où le client attend devant le comptoir
 var attente_client := Vector3.ZERO ## où le client patiente pendant le travail
+## À pied : de la rue au comptoir (porte piétonne), puis du comptoir au coin d'attente ; vides : tout droit.
+var entree_client: Array[Vector3] = []
+var passage_attente: Array[Vector3] = []
+var place_face := []               ## [position, cap, chemin] : face à la première porte, pour la toute première voiture
 var etagere: Node3D                ## réserve de pièces (stock)
 var etabli: Node3D                 ## établi : outils, carnet, ferraille
 var ordinateur: Node3D             ## commandes en ligne (Pièces Auto Express)

@@ -8,6 +8,8 @@ func tests() -> Array:
 		["Aide au placement sur chaque pont de chaque garage ; descendue mal placée, la voiture n'est pas dite « sur le pont »", _test_ponts],
 		["Outil resté loin de la voiture : l'aide y mène sans dire de revenir", _test_bac],
 		["Premier client : une seule consigne à la fois, pas d'essai sur route pour aller au pont, jamais en retard", _test_premier],
+		["Première voiture garée droit devant la porte, client par la porte piétonne sans traverser le comptoir", _test_arrivee],
+		["Quitter son poste se fait dans « Ma carrière », après confirmation ; heure promise sur la fiche ; servantes du mur utiles", _test_poste],
 	]
 
 
@@ -142,4 +144,101 @@ func _test_premier() -> Array:
 	var o2 := a.faire_venir_client(true, {"tpl": "vidange"}, "garage1")
 	r.suivante = float(o2.promis) - a.t_ouvert() < 400.0
 	r.erase("devis")
+	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
+func _test_arrivee() -> Array:
+	var r := {}
+	(jeu.get_meta("carriere") as Carriere).embaucher("apprenti")
+	var a := jeu.atelier
+	a.vidange_vue = false
+	if jeu.mode == "volant":
+		jeu.descendre()
+	jeu.pieton.placer(Vector3(-72.0, 0, 24.0), 0.0)
+	jeu.voiture.placer(Vector3(40.0, 0, Ville.VOIE), PI * 0.5)
+	var o := a.faire_venir_client(false, {}, "garage1")
+	var g := jeu.garage
+	var emprise := g.milieu_comptoir
+	var traverse := false
+	var mur := false
+	var avant := Vector3.INF
+	var suivre := func() -> void:
+		var cl: Personnage = a._scene.get(o.id, {}).get("client")
+		if cl == null:
+			return
+		var p := cl.global_position
+		traverse = traverse or (absf(p.x - emprise.x) < 1.35 and absf(p.z - emprise.z) < 0.45)
+		if avant != Vector3.INF and (avant.z - 12.0) * (p.z - 12.0) < 0.0:       # il passe la façade
+			mur = mur or absf(p.x - g.entree_client[0].x) > 0.6
+		avant = p
+	for i in 60 * 40:
+		await _images(1)
+		suivre.call()
+		if o.etat == "accueil" and not (a._scene[o.id].client as Personnage).en_marche():
+			break
+	var v := a.voiture_de(o)
+	var pont := g.ponts[0]
+	r.devant = absf(v.global_position.x - pont.global_position.x) < 0.45 and g.cour.has_point(Vector2(v.global_position.x, v.global_position.z))
+	r.droite = absf(wrapf(v.physique.ry - pont.global_rotation.y, -PI, PI)) < 0.2
+	a.accepter(o)
+	for i in 60 * 12:
+		await _images(1)
+		suivre.call()
+	r.client = not traverse and not mur
+	# tout droit, sans toucher au volant, on arrive sur le pont
+	jeu.monter(v)
+	for i in 60 * 12:
+		v.commande_externe = {"gaz": 0.35 if v.vitesse_kmh() < 8.0 else 0.0, "volant": 0.0, "frein": false}
+		await _images(1)
+		if v.global_position.z > pont.global_position.z - 0.5:
+			break
+	v.commande_externe = {}
+	r.tout_droit = pont.conseils(v).is_empty()
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; voiture à %.2f m de l'axe, cap %.2f ; client traverse le comptoir %s, le mur %s ; sur le pont : %s" % [r, v.global_position.x - pont.global_position.x, v.physique.ry, traverse, mur, pont.conseils(v)]]
+
+
+func _test_poste() -> Array:
+	var r := {}
+	var car := jeu.get_meta("carriere") as Carriere
+	car.embaucher("meca")
+	if jeu.mode == "volant":
+		jeu.descendre()
+	var a := jeu.atelier
+	var p := PanneauxAtelier.comptoir(a, "garage1")
+	r.comptoir = not p.boutons().any(func(b: Button) -> bool: return b.text == "Démissionner")
+	p.fermer()
+	p = PanneauxCarriere.carriere(car)
+	r.carriere = p.appuyer("Démissionner")
+	await _images(2)
+	var q := Interface.panneau_actif() as Panneau
+	r.demande = q != null and q.titre == "Démissionner ?" and car.c.emp == "meca" and q.appuyer("Annuler")
+	await _images(2)
+	q = Interface.panneau_actif() as Panneau
+	r.annule = q != null and q.titre == "Ma carrière" and car.c.emp == "meca" and q.appuyer("Démissionner")
+	await _images(2)
+	r.quitte = (Interface.panneau_actif() as Panneau).appuyer("Démissionner") and car.c.emp == "aucun"
+	Interface.fermer_tout()
+	car.embaucher("meca")
+	Partie.minute = 600.0
+	var o := a.faire_venir_client(true, {"tpl": "vidange", "mdl": "golf7"}, "garage1")
+	a.accepter(o)
+	o.promis = a.t_ouvert() + 90.0
+	r.heure = "À rendre avant 11 h 30" in PanneauxAtelier.fiche(a) and not "fbb83f" in PanneauxAtelier.heure_promise(a, o)
+	o.promis = a.t_ouvert() + 20.0
+	r.orange = "10 h 20" in PanneauxAtelier.heure_promise(a, o) and "fbb83f" in PanneauxAtelier.heure_promise(a, o)
+	o.promis = a.t_ouvert() + 600.0
+	r.demain = "demain 9 h 00" in PanneauxAtelier.heure_promise(a, o)
+	o.promis = a.t_ouvert() - 5.0
+	r.retard = "retard" in PanneauxAtelier.heure_promise(a, o)
+	# la servante du mur donne les outils du travail, comme le chariot
+	var v := a.voiture_de(o)
+	v.placer(jeu.garage.ponts[0].global_position, 0.0)
+	jeu.pieton.placer(v.global_position + Vector3(-1.8, 0, 0), 0.0)
+	await _images(3)
+	var out := Outillage.de(jeu)
+	out._chercher()
+	var murales := jeu.interactions.liste.filter(func(i: Interactif) -> bool: return i.nom.begins_with("outils:murale:garage1"))
+	r.murales = murales.size() == 2 and not out.manquants().is_empty() and (murales[0] as Interactif).est_visible()
+	(murales[0] as Interactif).action.call()
+	r.prises = out.manquants().is_empty()
 	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
