@@ -70,6 +70,7 @@ static func _declarer_decor() -> void:
 	_decor_declare = true
 	RenderingServer.global_shader_parameter_add("voitures_jour", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
 	RenderingServer.global_shader_parameter_add("voitures_dedans", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 0.0)
+	RenderingServer.global_shader_parameter_add("voitures_reflets", RenderingServer.GLOBAL_VAR_TYPE_FLOAT, 1.0)
 
 
 ## Décor des reflets : jour (0 nuit → 1 jour), dedans (1 : la caméra est dans un garage). Appelé par modules/voitures.gd.
@@ -79,6 +80,12 @@ static func regler_decor(jour: float, dedans: float) -> void:
 	RenderingServer.global_shader_parameter_set("voitures_dedans", dedans)
 
 
+## Le décor se reflète-t-il dans les vitres ? (pas en réglage bas)
+static func regler_reflets(oui: bool) -> void:
+	_declarer_decor()
+	RenderingServer.global_shader_parameter_set("voitures_reflets", 1.0 if oui else 0.0)
+
+
 ## Plastiques sombres et garnitures (couleurs par sommet : noir mat des joints, gris anthracite des boucliers).
 static func garniture() -> StandardMaterial3D:
 	return _mat("garniture", func() -> StandardMaterial3D:
@@ -86,6 +93,17 @@ static func garniture() -> StandardMaterial3D:
 		m.vertex_color_use_as_albedo = true
 		m.vertex_color_is_srgb = true
 		m.roughness = 0.62
+		return m)
+
+
+## Vitres, optiques et garnitures du niveau lointain (une couleur par sommet).
+static func lointain() -> StandardMaterial3D:
+	return _mat("lointain", func() -> StandardMaterial3D:
+		var m := StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true
+		m.roughness = 0.5
+		m.metallic_specular = 0.12     # un pare-brise opaque blanchirait au soleil
 		return m)
 
 

@@ -17,6 +17,15 @@ const OUVERTURE_CAPOT := 78.0     ## angle du capot ouvert (degrés)
 const MODELE_PAR_DEFAUT := "golf7"
 const PORTEE_FERMEE := 0.05        ## portée d'affichage d'une pièce cachée par le capot fermé (« visible » reste à l'atelier)
 const DISTANCE_LOD := 38.0        ## au-delà : niveau de détail lointain
+const DISQUES := 10.0             ## disques et étriers derrière les jantes
+const DISTANCE_LOD_EXPOSEE := 24.0  ## voitures de décor des concessions : une dizaine à l'image à la fois
+const RECOUVREMENT := 0.15
+const DISTANCE_LOD_BASSE := 13.0  ## même chose en réglage bas
+static var portee_detail := DISTANCE_LOD
+var _ombre_simple: MeshInstance3D        ## ombre de remplacement, tant que la voiture reste garée
+var _ombres_d_avant: Array = []
+var _exposee := false
+var _portee := DISTANCE_LOD       ## celle de ses maillages
 const DISTANCE_HABITACLE := 7.0   ## caméra plus proche : habitacle détaillé
 
 var modele_id := ""
@@ -72,6 +81,32 @@ var _interieur_leger: Node3D
 var _decalage := Vector3.ZERO
 
 
+## Distance du maillage simple selon le réglage (0 basse … 3 ultra), pour toutes les voitures présentes et à venir.
+static func regler_qualite(arbre: SceneTree, q: int) -> void:
+	portee_detail = DISTANCE_LOD_BASSE if q == 0 else DISTANCE_LOD
+	arbre.call_group(&"carrosseries", &"accorder_portee")
+	MateriauxVoiture.regler_reflets(q > 0)
+
+
+func _enter_tree() -> void:
+	add_to_group(&"carrosseries")
+	accorder_portee()
+
+
+func accorder_portee() -> void:
+	var voulue := minf(portee_detail, DISTANCE_LOD_EXPOSEE) if _exposee else portee_detail
+	if is_equal_approx(_portee, voulue):
+		return
+	for g: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+		if is_equal_approx(g.visibility_range_begin, _portee - RECOUVREMENT):
+			g.visibility_range_begin = voulue - RECOUVREMENT
+		if g.name == &"Disque":
+			g.visibility_range_end = minf(DISQUES, voulue)
+		elif g.visibility_range_begin == 0.0 and g.visibility_range_end >= _portee and g.visibility_range_end <= _portee + 4.0 and g.visibility_range_end != 14.0:
+			g.visibility_range_end += voulue - _portee
+	_portee = voulue
+
+
 ## Ancienne interface (compacte générique) : on prend le modèle par défaut.
 func construire(p_couleur: Color, _p_L: float = 4.255, _p_W: float = 1.799, _p_WB: float = 2.637, p_fiche: Dictionary = {}) -> void:
 	construire_modele(MODELE_PAR_DEFAUT, p_couleur, p_fiche)
@@ -82,6 +117,7 @@ func construire_modele(p_modele_id: String, p_couleur: Color, p_fiche: Dictionar
 	modele_id = p_modele_id if Catalogues.voiture(p_modele_id).size() > 0 else MODELE_PAR_DEFAUT
 	couleur = p_couleur
 	modele = FabriqueVoitures.modele(modele_id)
+	_portee = portee_detail
 	fiche = p_fiche if not p_fiche.is_empty() else Catalogues.fiche_physique(modele_id)
 	var car: Dictionary = modele.car
 	L = float(car.L)
@@ -126,17 +162,15 @@ func _instance(parent: Node3D, mesh: Mesh, nom: String, fin: float = 0.0, debut:
 	mi.name = nom
 	mi.mesh = mesh
 	mi.visibility_range_end = fin
-	mi.visibility_range_begin = debut
-	if fin > 0.0:
-		mi.visibility_range_end_margin = 2.0
-	if debut > 0.0:
-		mi.visibility_range_begin_margin = 2.0
+	# Pas de marge : une voiture apparue dans la marge n'aurait ni son corps détaillé ni son corps simple. Un léger recouvrement
+	# évite le trou entre les deux, dont les centres ne sont pas tout à fait au même endroit.
+	mi.visibility_range_begin = maxf(0.0, debut - RECOUVREMENT)
 	parent.add_child(mi)
 	return mi
 
 
 func _caisse(corps: Node3D) -> void:
-	caisse = _instance(corps, modele.caisse, "Caisse", DISTANCE_LOD)
+	caisse = _instance(corps, modele.caisse, "Caisse", portee_detail)
 	var s: Dictionary = modele.surfaces
 	caisse.set_surface_override_material(s.peinture, mat_caisse)
 	if s.has("phares"):
@@ -145,7 +179,7 @@ func _caisse(corps: Node3D) -> void:
 		caisse.set_surface_override_material(s.feux, mat_feux)
 	feux_stop = caisse
 	feux_avant = caisse
-	var loin := _instance(corps, modele.lointain, "Lointain", 0.0, DISTANCE_LOD)
+	var loin := _instance(corps, modele.lointain, "Lointain", 0.0, portee_detail)
 	loin.set_surface_override_material(0, mat_caisse)
 	# projecteurs (allumés la nuit) aux deux optiques
 	var p: Vector3 = modele.phare
@@ -166,6 +200,34 @@ func _caisse(corps: Node3D) -> void:
 		phares.append(sp)
 
 
+## Voiture garée ou exposée : son ombre est celle du maillage lointain (4 000 triangles au lieu de 35 000, à chaque découpe d'ombre).
+## Capot, portes et roues n'y bougent pas : une voiture du jeu retrouve sa vraie ombre dès qu'on la conduit, qu'on s'en approche ou qu'on
+## la touche (`exposee` : simple décor de concession, jamais en travaux).
+func ombre_simplifiee(exposee := false) -> void:
+	if _ombre_simple:
+		return
+	_exposee = exposee
+	_ombres_d_avant.clear()
+	for g: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+		if g.name != "Lointain" and g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			_ombres_d_avant.append([g, g.cast_shadow])
+			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_ombre_simple = _instance(caisse.get_parent(), modele.ombre, "Ombre", portee_detail)
+	_ombre_simple.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	accorder_portee()
+
+
+func ombre_complete() -> void:
+	if _ombre_simple == null or _exposee:
+		return
+	_ombre_simple.queue_free()
+	_ombre_simple = null
+	for x: Array in _ombres_d_avant:
+		if is_instance_valid(x[0]):
+			(x[0] as GeometryInstance3D).cast_shadow = x[1]
+	_ombres_d_avant.clear()
+
+
 func _capot(corps: Node3D) -> void:
 	capot = Node3D.new()
 	capot.name = "CapotPivot"
@@ -180,13 +242,13 @@ func _capot(corps: Node3D) -> void:
 		charniere.rotation.y = PI
 		corps.add_child(charniere)
 		charniere.add_child(capot)
-		mi = _instance(capot, modele.capot, "Capot", DISTANCE_LOD + 4.0)
+		mi = _instance(capot, modele.capot, "Capot", portee_detail + 4.0)
 		mi.rotation.y = PI
 		mi.position = Basis(Vector3.UP, PI) * (pivot - charniere.position)
 	else:
 		capot.position = modele.capot_pivot
 		corps.add_child(capot)
-		mi = _instance(capot, modele.capot, "Capot", DISTANCE_LOD + 4.0)
+		mi = _instance(capot, modele.capot, "Capot", portee_detail + 4.0)
 	mi.set_surface_override_material(0, mat_caisse)
 	_doublure = mi
 
@@ -287,6 +349,8 @@ func reunir_baie() -> void:
 
 ## Voiture sur le pont ou sur chandelles : on voit le moteur par en dessous.
 func regler_levee(oui: bool) -> void:
+	if oui:
+		ombre_complete()
 	if oui or _baie_detaillee:
 		_detail_baie().levee = oui
 
@@ -409,7 +473,7 @@ func montrer_sortie(oui: bool) -> void:
 	var hors := func(l: Array) -> GeoVoiture: return GeoVoiture.fusionner(l.filter(func(g: GeoVoiture) -> bool: return not sorties.has(g)))
 	m.ajouter(hors.call(o.chrome), MateriauxVoiture.brillant, "chrome")
 	m.ajouter(hors.call(o.dark + o.trim + o.wiper + o.blade_d), MateriauxVoiture.garniture, "garniture")
-	_sans_sortie = _instance(caisse.get_parent(), m.construire(), "SansSortie", DISTANCE_LOD)
+	_sans_sortie = _instance(caisse.get_parent(), m.construire(), "SansSortie", portee_detail)
 	var invisible := StandardMaterial3D.new()
 	invisible.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	invisible.albedo_color = Color(0, 0, 0, 0)
@@ -436,6 +500,7 @@ func reunir_chassis() -> void:
 
 ## Construit l'habitacle détaillé (une fois) et masque l'intérieur léger.
 func detailler_habitacle() -> void:
+	ombre_complete()
 	if interieur is Habitacle:
 		return
 	var S: FormeCaisse = modele.S
@@ -462,7 +527,7 @@ func detailler_habitacle() -> void:
 			return PackedFloat32Array([z + dz, g.y0, g.yW, g.wg, g.wt, S.roof_y(z) - 0.012, g.sag, g.cc])),
 		"demi_ceinture": func(z: float) -> float: return S.gz(z - dz).wg - 0.035,
 	}, fiche)
-	h.regler_portee(DISTANCE_LOD)
+	h.regler_portee(portee_detail)
 	if _interieur_leger:
 		_interieur_leger.queue_free()
 		_interieur_leger = null
@@ -574,14 +639,14 @@ func _roues() -> void:
 		var cote := Node3D.new()
 		cote.rotation.y = 0.0 if gauche else PI   # la face de la jante regarde vers l'extérieur
 		tourne.add_child(cote)
-		_instance(cote, r.roue, "Roue", DISTANCE_LOD)
-		var loin := _instance(cote, r.loin, "RoueLointaine", 0.0, DISTANCE_LOD)
+		_instance(cote, r.roue, "Roue", portee_detail)
+		var loin := _instance(cote, r.loin, "RoueLointaine", 0.0, portee_detail)
 		loin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var frein := Node3D.new()
 		frein.name = "Frein"
 		frein.rotation.y = 0.0 if gauche else PI
 		pivot.add_child(frein)
-		var fm := _instance(frein, r.frein, "Disque", 25.0)
+		var fm := _instance(frein, r.frein, "Disque", minf(DISQUES, portee_detail))
 		fm.position.x = -0.05
 		fm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		roues.append(pivot)
@@ -648,6 +713,8 @@ var _portee_capot := []
 
 func regler_capot(ouverture: float) -> void:
 	capot.rotation.x = -deg_to_rad(OUVERTURE_CAPOT) * ouverture
+	if ouverture > 0.0:
+		ombre_complete()
 	if ouverture > 0.0 or _baie_detaillee:
 		_detail_baie().ouverte = ouverture > 0.0
 	var portee := 14.0 if ouverture > 0.01 else PORTEE_FERMEE

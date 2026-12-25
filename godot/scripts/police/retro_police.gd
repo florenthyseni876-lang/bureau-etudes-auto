@@ -6,6 +6,8 @@ extends Panel
 
 const TAILLE := Vector2(384, 128)
 
+static var actif := false        ## une vue arrière est à l'écran : ce qui est derrière le joueur doit être dessiné (FouleAffichee)
+
 var images := 0                  ## vues rendues (tests)
 var _vue: SubViewport
 var _camera: Camera3D
@@ -45,7 +47,7 @@ func _ready() -> void:
 
 func actualiser(suivi: bool, v: Voiture, dt: float) -> void:
 	var vues := Reglages.vues_retroviseur()
-	var actif := suivi and vues > 0
+	actif = suivi and vues > 0
 	if actif != visible:
 		visible = actif
 		_t = 0.0
@@ -65,5 +67,6 @@ func actualiser(suivi: bool, v: Voiture, dt: float) -> void:
 
 
 func _exit_tree() -> void:
+	actif = false
 	if visible:
 		Interface.descendre_notifications(0.0)

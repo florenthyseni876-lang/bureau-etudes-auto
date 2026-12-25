@@ -160,6 +160,7 @@ func _voitures_garees() -> void:
 	for i in places.size():
 		var v := _nouvelle_voiture(COULEURS_GAREES[i % COULEURS_GAREES.size()], places[i][0], places[i][1])
 		v.name = "Garee%d" % i
+		v.carrosserie.ombre_simplifiee()
 
 
 ## Interactions fixes du garage : commande du pont élévateur.

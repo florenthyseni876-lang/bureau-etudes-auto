@@ -266,7 +266,7 @@ func _test_budget() -> Array:
 	c.vider()
 	c.imposer_densite(0, 0)
 	var ok: bool = assis >= 4 and ms < BUDGET_TEST_MS and s.voitures >= 40 and s.pietons >= 60 and s.appels <= 15
-	return [ok, "%d voitures, %d piétons, %d personnes assises ou à l'arrêt : %.2f ms par image (simulation + écriture des instances, meilleur de %d passages ; objectif 3 ms sur la machine du joueur, limite du test %.0f ms) ; %d appels de rendu au plus (%d modèles de carrosserie, roues, piétons, gens assis)" % [
+	return [ok, "%d voitures, %d piétons, %d personnes assises ou à l'arrêt : %.2f ms par image (simulation + écriture des instances, meilleur de %d passages ; objectif 3 ms sur la machine du joueur, limite du test %.0f ms) ; %d appels de rendu au plus (%d modèles de carrosserie, roues, les gens de près et de loin)" % [
 		s.voitures, s.pietons, assis, ms, SERIES_BUDGET, BUDGET_TEST_MS, s.appels, s.appels - 3]]
 
 
