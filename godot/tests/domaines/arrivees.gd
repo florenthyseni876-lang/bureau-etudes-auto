@@ -96,6 +96,7 @@ func _test_tuning() -> Array:
 	var t: Tuning = jeu.get_node("Tuning") if jeu.has_node("Tuning") else jeu.find_children("*", "Tuning", true, false)[0]
 	var c: ClientsTuning = t.clients
 	_car().embaucher("prepa")
+	jeu.atelier.xp["preparation"] = 5000.0          # au premier niveau, vingt tirages de suite peuvent ne rien donner
 	Partie.jour = 2
 	Partie.minute = 10.0 * 60.0
 	c.hasard = true

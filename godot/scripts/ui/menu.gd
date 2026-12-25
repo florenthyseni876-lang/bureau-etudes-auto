@@ -13,6 +13,7 @@ var _cadre: PanelContainer
 var _defil: ScrollContainer
 var _reglages: PanelContainer
 var _touches_liste: VBoxContainer
+var _essai: Button
 var _premier_reglage: Control
 var _attente_touche := ""          ## action en cours de réattribution (on attend une touche)
 var _boutons_touches := {}
@@ -170,6 +171,10 @@ func _construire_reglages() -> void:
 	_case_perf = perf
 	Reglages.change.connect(_sur_reglages)   # méthode du menu : débranchée automatiquement quand le menu disparaît
 	_ligne(v, "Afficher les performances (F3)", perf)
+	_essai = _bouton(v, "Essai de fluidité (1 min 15)…", func() -> void:
+		EssaiFluidite.proposer(get_parent() as Jeu, func() -> void:
+			visible = true
+			_essai.grab_focus()))
 	# son et commandes
 	var vol := HSlider.new()
 	vol.min_value = 0.0

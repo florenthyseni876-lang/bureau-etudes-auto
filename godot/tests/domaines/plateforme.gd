@@ -10,6 +10,7 @@ func tests() -> Array:
 		["Menu principal : jeu en pause, continuer, réglages, crédits, Échap", _test_menu],
 		["Conversion d'une ancienne partie : l'originale est gardée, une fois, et part avec la partie", _test_copie_conversion],
 		["Nom et version : un seul endroit, dits au menu et dans les réglages ; le dossier du joueur ne dépend pas du nom", _test_nom_version],
+		["Essai de fluidité : quatre lieux, calculs justes, partie intacte, arrêt en route, refus", _test_fluidite],
 		["Petit écran et Steam Deck : interface agrandie, premier lancement", _test_deck],
 		["Version publique : pas de mode administrateur", _test_publique],
 		["Manette : noms des boutons, retour au clavier", _test_manette],
@@ -409,3 +410,64 @@ func _test_nom_version() -> Array:
 	m.fermer()
 	await _images(2)
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; version %s ; dossier %s" % [r, VersionJeu.texte(), OS.get_user_data_dir()]]
+
+
+func _test_fluidite() -> Array:
+	var r := {}
+	# 99 images de 10 ms et une de 60 : 105 ms/10 de moyenne, le pire centième est l'image de 60
+	var l := PackedFloat32Array()
+	for i in 99:
+		l.append(10.0)
+	l.append(60.0)
+	var m := EssaiFluidite.mesures(l)
+	r.calcul = is_equal_approx(m.moyenne, 1000.0 * 100.0 / 1050.0) and is_equal_approx(m.centieme, 1000.0 / 60.0) and m.pire == 60.0 and EssaiFluidite.mesures(PackedFloat32Array()).moyenne == 0.0
+	# au volant, à l'arrêt, un jour, une heure et de l'argent précis
+	Partie.minute = 700.0
+	jeu.voiture.placer(Vector3(-40.0, 0, Ville.VOIE), PI * 0.5)
+	await _images(5)
+	jeu.menu.ouvrir()
+	jeu.menu._montrer_reglages(true)
+	var avant := JSON.stringify([Partie.vers_dictionnaire(), Sauvegarde.vers_dictionnaire().sections.joueur, Sauvegarde.vers_dictionnaire().sections.carriere])
+	EssaiFluidite.rapide = 30.0
+	jeu.menu._essai.pressed.emit()
+	await _images(2)
+	r.propose = Interface.panneau_actif() != null and (Interface.panneau_actif() as Panneau).appuyer("Commencer")
+	var e := EssaiFluidite.en_cours
+	var res := [{}]
+	e.fini.connect(func(x: Dictionary) -> void: res[0] = x)
+	var vu_usine := false
+	var figee := true
+	while EssaiFluidite.en_cours != null:
+		vu_usine = vu_usine or (jeu.get_meta("carriere") as Carriere).usines.dedans == EssaiFluidite.USINE
+		figee = figee and (e._avant.is_empty() or Sauvegarde.differee())          # vide : pas encore commencé
+		await get_tree().process_frame
+	await _images(3)
+	r.quatre = res[0].get("etapes", []).size() == 4 and res[0].etapes.all(func(x: Array) -> bool: return x[1].moyenne > 0.0 and x[1].centieme <= x[1].moyenne)
+	r.usine = vu_usine
+	r.rien_enregistre = figee and not Sauvegarde.differee() and not Sauvegarde.retenue
+	r.texte = VersionJeu.texte() in res[0].texte and "Carte graphique" in res[0].texte and "Qualité" in res[0].texte and not OS.get_environment("HOME") in res[0].texte
+	r.copie = (Interface.panneau_actif() as Panneau).appuyer("Copier le résultat")
+	(Interface.panneau_actif() as Panneau).appuyer("Fermer")
+	await _images(2)
+	r.revenu = jeu.menu.visible and jeu.menu._reglages.visible and get_tree().paused and jeu.camera.current and jeu.mode == "volant" and jeu.voiture_conduite == jeu.voiture
+	var apres := JSON.stringify([Partie.vers_dictionnaire(), Sauvegarde.vers_dictionnaire().sections.joueur, Sauvegarde.vers_dictionnaire().sections.carriere])
+	r.intacte = avant == apres
+	jeu.menu.fermer()
+	# arrêt en route : tout est remis aussi
+	jeu.descendre()
+	await _images(3)
+	var place := jeu.pieton.global_position
+	EssaiFluidite.rapide = 1.0
+	e = EssaiFluidite.lancer(jeu)
+	res[0] = {"rien": true}
+	e.fini.connect(func(x: Dictionary) -> void: res[0] = x)
+	await _images(10)
+	e._arret = true
+	while EssaiFluidite.en_cours != null:
+		await get_tree().process_frame
+	await _images(2)
+	r.arrete = res[0].is_empty() and jeu.mode == "pieton" and jeu.pieton.global_position.distance_to(place) < 0.3 and not get_tree().paused and jeu.camera.current and not Interface.menu_ouvert
+	jeu.monter(jeu.voiture)
+	jeu.voiture.physique.u = 10.0
+	r.refus = EssaiFluidite.empeche(jeu) != ""
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; différences : %s" % [r, "" if avant == apres else avant.left(600) + " → " + apres.left(600)]]
