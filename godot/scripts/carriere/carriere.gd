@@ -869,7 +869,7 @@ func _exposer(parent: Node3D, place: Dictionary, a: Dictionary) -> void:
 	car.construire_modele(str(a.model), Color.hex((int(a.color) << 8) | 0xff))
 	for ph in car.phares:
 		ph.visible = false
-	car.ombre_simplifiee()
+	car.ombre_simplifiee(true)
 	for gi: Node in car.find_children("*", "GeometryInstance3D", true, false):
 		var g := gi as GeometryInstance3D   # garde les portées plus courtes de la voiture (habitacle, dessous)
 		g.visibility_range_end = minf(g.visibility_range_end, 110.0) if g.visibility_range_end > 0.0 else 110.0

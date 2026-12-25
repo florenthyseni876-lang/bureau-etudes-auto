@@ -18,9 +18,13 @@ const MODELE_PAR_DEFAUT := "golf7"
 const PORTEE_FERMEE := 0.05        ## portée d'affichage d'une pièce cachée par le capot fermé (« visible » reste à l'atelier)
 const DISTANCE_LOD := 38.0        ## au-delà : niveau de détail lointain
 const DISQUES := 10.0             ## disques et étriers derrière les jantes
-const RECOUVREMENT := 0.5
+const DISTANCE_LOD_EXPOSEE := 24.0  ## voitures de décor des concessions : une dizaine à l'image à la fois
+const RECOUVREMENT := 0.15
 const DISTANCE_LOD_BASSE := 13.0  ## même chose en réglage bas
 static var portee_detail := DISTANCE_LOD
+var _ombre_simple: MeshInstance3D        ## ombre de remplacement, tant que la voiture reste garée
+var _ombres_d_avant: Array = []
+var _exposee := false
 var _portee := DISTANCE_LOD       ## celle de ses maillages
 const DISTANCE_HABITACLE := 7.0   ## caméra plus proche : habitacle détaillé
 
@@ -90,16 +94,17 @@ func _enter_tree() -> void:
 
 
 func accorder_portee() -> void:
-	if is_equal_approx(_portee, portee_detail):
+	var voulue := minf(portee_detail, DISTANCE_LOD_EXPOSEE) if _exposee else portee_detail
+	if is_equal_approx(_portee, voulue):
 		return
 	for g: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
 		if is_equal_approx(g.visibility_range_begin, _portee - RECOUVREMENT):
-			g.visibility_range_begin = portee_detail - RECOUVREMENT
+			g.visibility_range_begin = voulue - RECOUVREMENT
 		if g.name == &"Disque":
-			g.visibility_range_end = minf(DISQUES, portee_detail)
+			g.visibility_range_end = minf(DISQUES, voulue)
 		elif g.visibility_range_begin == 0.0 and g.visibility_range_end >= _portee and g.visibility_range_end <= _portee + 4.0 and g.visibility_range_end != 14.0:
-			g.visibility_range_end += portee_detail - _portee
-	_portee = portee_detail
+			g.visibility_range_end += voulue - _portee
+	_portee = voulue
 
 
 ## Ancienne interface (compacte générique) : on prend le modèle par défaut.
@@ -196,13 +201,31 @@ func _caisse(corps: Node3D) -> void:
 
 
 ## Voiture garée ou exposée : son ombre est celle du maillage lointain (4 000 triangles au lieu de 35 000, à chaque découpe d'ombre).
-## Pas pour une voiture en travaux : capot, portes et roues n'y bougent pas.
-func ombre_simplifiee() -> void:
+## Capot, portes et roues n'y bougent pas : une voiture du jeu retrouve sa vraie ombre dès qu'on la conduit, qu'on s'en approche ou qu'on
+## la touche (`exposee` : simple décor de concession, jamais en travaux).
+func ombre_simplifiee(exposee := false) -> void:
+	if _ombre_simple:
+		return
+	_exposee = exposee
+	_ombres_d_avant.clear()
 	for g: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
-		if g.name != "Lointain":
+		if g.name != "Lointain" and g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+			_ombres_d_avant.append([g, g.cast_shadow])
 			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var o := _instance(caisse.get_parent(), modele.lointain, "Ombre", portee_detail)
-	o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	_ombre_simple = _instance(caisse.get_parent(), modele.ombre, "Ombre", portee_detail)
+	_ombre_simple.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	accorder_portee()
+
+
+func ombre_complete() -> void:
+	if _ombre_simple == null or _exposee:
+		return
+	_ombre_simple.queue_free()
+	_ombre_simple = null
+	for x: Array in _ombres_d_avant:
+		if is_instance_valid(x[0]):
+			(x[0] as GeometryInstance3D).cast_shadow = x[1]
+	_ombres_d_avant.clear()
 
 
 func _capot(corps: Node3D) -> void:
@@ -326,6 +349,8 @@ func reunir_baie() -> void:
 
 ## Voiture sur le pont ou sur chandelles : on voit le moteur par en dessous.
 func regler_levee(oui: bool) -> void:
+	if oui:
+		ombre_complete()
 	if oui or _baie_detaillee:
 		_detail_baie().levee = oui
 
@@ -475,6 +500,7 @@ func reunir_chassis() -> void:
 
 ## Construit l'habitacle détaillé (une fois) et masque l'intérieur léger.
 func detailler_habitacle() -> void:
+	ombre_complete()
 	if interieur is Habitacle:
 		return
 	var S: FormeCaisse = modele.S
@@ -687,6 +713,8 @@ var _portee_capot := []
 
 func regler_capot(ouverture: float) -> void:
 	capot.rotation.x = -deg_to_rad(OUVERTURE_CAPOT) * ouverture
+	if ouverture > 0.0:
+		ombre_complete()
 	if ouverture > 0.0 or _baie_detaillee:
 		_detail_baie().ouverte = ouverture > 0.0
 	var portee := 14.0 if ouverture > 0.01 else PORTEE_FERMEE

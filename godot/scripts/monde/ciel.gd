@@ -32,7 +32,7 @@ const BRUME_DEBUT := 40.0
 const BRUME_FIN := 575.0
 const BRUME_FIN_CAMPAGNE := 680.0
 const BRUME_FIN_BASSE := 262.0          ## réglage bas : on voit moins loin (Regions.VUE_BASSE)
-const BRUME_FIN_CAMPAGNE_BASSE := 330.0
+const BRUME_FIN_CAMPAGNE_BASSE := 280.0
 
 
 func _ready() -> void:

@@ -214,7 +214,7 @@ func _poser_une() -> void:
 		car.construire_modele(x[2], RenduTuning.couleur(int(x[3])))
 		for ph in car.phares:
 			ph.visible = false
-		car.ombre_simplifiee()
+		car.ombre_simplifiee(true)
 		for g: GeometryInstance3D in car.find_children("*", "GeometryInstance3D", true, false):
 			g.visibility_range_end = minf(g.visibility_range_end, VISIBLE) if g.visibility_range_end > 0.0 else VISIBLE
 		return

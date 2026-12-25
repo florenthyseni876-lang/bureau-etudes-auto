@@ -1,7 +1,7 @@
 class_name CompteAffichage
 extends RefCounted
 ## Compte ce que la caméra du jeu fait dessiner, sans carte graphique (marche aussi sans affichage) : objets, surfaces et triangles dans
-## le champ, sans simplification au loin. Sert à l'outil tests/mesure_affichage.gd et aux budgets de tests/domaines/affichage.gd.
+## le champ, sans simplification au loin. Sans affichage, le moteur ne donne pas la taille des MultiMesh (arbres, foule) : ils ne comptent pas. Sert à l'outil tests/mesure_affichage.gd et aux budgets de tests/domaines/cout_affichage.gd.
 
 var jeu: Jeu
 var _triangles := {}       ## maillage → triangles
@@ -10,6 +10,14 @@ var _transparents := {}    ## matière → bool
 
 func _init(j: Jeu) -> void:
 	jeu = j
+
+
+## Les concessions posent leurs voitures une à une, quand les modèles sont calculés : à attendre avant de compter (au plus 60 s).
+func attendre_les_vitrines() -> void:
+	var v := jeu.get_node_or_null("Vitrines") as Vitrines
+	var fin := Time.get_ticks_msec() + 60000
+	while v and not v.tout_pose() and Time.get_ticks_msec() < fin:
+		await jeu.get_tree().process_frame
 
 
 ## {objets, surfaces, triangles, morceaux : chemin (trois niveaux) → [triangles, surfaces, objets]}
@@ -50,7 +58,7 @@ func a_l_image(cam: Camera3D) -> Array[GeometryInstance3D]:
 		var b := g.global_transform * g.get_aabb()
 		if b.size == Vector3.ZERO:
 			continue
-		var d := g.global_position.distance_to(cam.global_position)
+		var d := b.get_center().distance_to(cam.global_position)      # comme le moteur
 		if g.visibility_range_end > 0.0 and d > g.visibility_range_end + g.visibility_range_end_margin or d < g.visibility_range_begin - g.visibility_range_begin_margin:
 			continue
 		if plans.any(func(p: Plane) -> bool: return p.distance_to(b.get_support(-p.normal)) > 0.0):

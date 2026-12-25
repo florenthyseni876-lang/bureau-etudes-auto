@@ -96,6 +96,17 @@ static func garniture() -> StandardMaterial3D:
 		return m)
 
 
+## Vitres, optiques et garnitures du niveau lointain (une couleur par sommet).
+static func lointain() -> StandardMaterial3D:
+	return _mat("lointain", func() -> StandardMaterial3D:
+		var m := StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true
+		m.roughness = 0.5
+		m.metallic_specular = 0.12     # un pare-brise opaque blanchirait au soleil
+		return m)
+
+
 static func chrome() -> StandardMaterial3D:
 	return _mat("chrome", func() -> StandardMaterial3D:
 		var m := StandardMaterial3D.new()
