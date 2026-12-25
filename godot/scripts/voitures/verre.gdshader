@@ -4,6 +4,8 @@ shader_type spatial;
 uniform vec4 teinte : source_color = vec4(0.012, 0.018, 0.02, 0.5);   // alpha : opacité de face
 uniform float force : hint_range(0.0, 1.0) = 0.05;                      // reflet de face
 #include "decor.gdshaderinc"
+instance uniform float portee = 0.0;                                   // distance où la carrosserie passe au corps simple (0 : jamais)
+uniform bool vitrage = true;                                           // faux : glace d'optique
 global uniform float voitures_reflets;                                 // 0 en réglage bas : vitres sans reflet
 
 varying vec3 v_monde;
@@ -24,6 +26,12 @@ void fragment() {
 	} else {
 		ALBEDO = mix(teinte.rgb, vec3(0.25, 0.3, 0.34), f);       // un voile clair en biais, sans dessiner le décor
 	}
-	RADIANCE = vec4(0.0, 0.0, 0.0, 1.0);
-	ALPHA = a;
+	// derniers mètres avant le corps simple : la vitre en prend peu à peu la couleur et l'opacité (MateriauxVoiture.lointain)
+	float t = vitrage && portee > 0.0 ? smoothstep(portee - min(5.0, portee * 0.3), portee - 0.4, length((VIEW_MATRIX * MODEL_MATRIX[3]).xyz)) : 0.0;
+	ALBEDO = mix(ALBEDO, vec3(0.0331, 0.0395, 0.0467), t);
+	EMISSION *= 1.0 - t;
+	ROUGHNESS = mix(ROUGHNESS, 0.5, t);
+	SPECULAR = mix(0.5, 0.12, min(1.0, t * 8.0));      // tout de suite : une vitre à demi mate prendrait un grand éclat de soleil
+	RADIANCE = vec4(0.0, 0.0, 0.0, 1.0 - t);
+	ALPHA = mix(a, 1.0, t);
 }

@@ -378,7 +378,7 @@ static func _construire(car: Dictionary) -> Dictionary:
 		lm.ajouter((rl.jante as GeoVoiture), func() -> Material: return MateriauxVoiture.jante(genre_jante), "jante")
 		roues["av" if av else "ar"] = {"roue": rm, "roue_nue": rn, "frein": fm, "loin": lm, "rt": t.rt, "w": t.w, "rw": r.rw, "nn": nn}
 
-	var loin := _lointain(S, o)
+	var loin := _lointain(o, (capot[0] as GeoVoiture).copie().tf(Vector3(0, capot[3], S.lid_lo)))
 	return {
 		"id": str(car.id), "car": car, "S": S,
 		"caisse": caisse, "surfaces": index_surfaces, "capot": capot_mesh, "interieur": interieur, "dessous": dessous,
@@ -393,46 +393,25 @@ static func _construire(car: Dictionary) -> Dictionary:
 	}
 
 
-## Niveau de détail lointain : coque et habitacle à une tranche sur trois et un point sur deux, toit fermé,
-## vitres sombres opaques ; deux surfaces. Phares, feux, calandre, boucliers et joints sont dans la seconde, simplifiés : sans eux, la
+const ECART_LOINTAIN := 0.018      ## m : ce dont le corps simple s'écarte du vrai
+
+## Niveau de détail lointain : tôle simplifiée, vitres sombres opaques ; deux surfaces. Rend [maillage, ombre] ; l'ombre : la
+## tôle et les vitres, en une surface. Phares, feux, calandre, boucliers et joints sont dans la seconde, simplifiés : sans eux, la
 ## voiture changeait de visage quand on s'approchait.
-static func _lointain(S: FormeCaisse, o: Dictionary) -> Array:
-	var choix := []
-	for k in S.zs.size():
-		if k % 3 == 0 or k == S.zs.size() - 1:
-			choix.append(S.zs[k])
-	var reduire := func(r: Dictionary) -> Dictionary:
-		var pts: PackedVector2Array = r.pts
-		var n := pts.size()
-		var moitie := n / 2
-		var out := PackedVector2Array()
-		for k in moitie:
-			if k % 2 == 0 or k == moitie - 1:
-				out.append(pts[k])
-		for k in range(moitie, n):
-			if (k - moitie) % 2 == 0 or k == n - 1:
-				out.append(pts[k])
-		return {"z": r.z, "pts": out, "ferme": true, "saut": [out.size() / 2 - 1]}
-	var anneaux := []
-	for z: float in choix:
-		anneaux.append(reduire.call(S.anneau(z, false)))
-	var coque := GeoVoiture.loft(anneaux, true)
-	var hab := []
-	for k in 21:
-		var z := S.zrb + (S.zc - S.zrb) * (0.5 - 0.5 * cos(PI * k / 20.0))
-		var r := S.anneau_habitacle(z)
-		r.saut = [(r.pts as PackedVector2Array).size() / 2 - 1]
-		hab.append(r)
-	var g_hab := GeoVoiture.loft(hab, true)
-	var m := MaillageDiffere.new()
-	var peinture := GeoVoiture.fusionner([coque, g_hab]).simplifier(0)
-	m.ajouter(peinture, func() -> Material: return MateriauxVoiture.peinture(Color.GRAY), "peinture")
+static func _lointain(o: Dictionary, capot: GeoVoiture) -> Array:
+	var tole := GeoVoiture.fusionner(o.paint + [capot]).simplifier(ECART_LOINTAIN)
 	var reste := GeoVoiture.new()
-	for x: Array in [[o.dark, Color(0.035, 0.036, 0.04), 1], [o.trim, Color(0.12, 0.125, 0.135), 0], [o.glass, Color(0.2, 0.22, 0.24), -1],
-			[o.chrome, Color(0.5, 0.52, 0.55), 0], [o.head, Color(0.75, 0.78, 0.82), -1], [o.tail, Color(0.45, 0.02, 0.02), -1]]:
-		var g := GeoVoiture.fusionner(x[0]).colorer(x[1])
-		reste.ajouter(g if int(x[2]) < 0 or g.nb_sommets() == 0 else g.simplifier(x[2]))
-	var ombre := MaillageDiffere.new()       # coque et habitacle fermés : assez pour l'ombre d'une voiture garée
-	ombre.ajouter(peinture, func() -> Material: return null, "ombre")
+	var ferme := tole.copie()
+	for x: Array in [[o.dark, Color(0.09, 0.095, 0.1)], [o.trim, Color(0.15, 0.155, 0.165)], [o.glass, Color(0.2, 0.22, 0.24)],
+			[o.chrome, Color(0.5, 0.52, 0.55)], [o.head, Color(0.75, 0.78, 0.82)], [o.tail, Color(0.78, 0.07, 0.07)], [o.amber, Color(0.8, 0.4, 0.08)]]:
+		for g: GeoVoiture in x[0]:      # une pièce à la fois : ensemble, les plus fines disparaissaient dans la tôle
+			var leger := g.simplifier(ECART_LOINTAIN)
+			if x[0] == o.glass:
+				ferme.ajouter(leger)
+			reste.ajouter((g.copie() if leger == g else leger).colorer(x[1]))
+	var m := MaillageDiffere.new()
+	m.ajouter(tole, func() -> Material: return MateriauxVoiture.peinture(Color.GRAY), "peinture")
 	m.ajouter(reste, func() -> Material: return MateriauxVoiture.lointain(), "vitrage")
+	var ombre := MaillageDiffere.new()
+	ombre.ajouter(ferme, func() -> Material: return null, "ombre")
 	return [m, ombre]

@@ -105,6 +105,8 @@ func accorder_portee() -> void:
 		elif g.visibility_range_begin == 0.0 and g.visibility_range_end >= _portee and g.visibility_range_end <= _portee + 4.0 and g.visibility_range_end != 14.0:
 			g.visibility_range_end += voulue - _portee
 	_portee = voulue
+	if caisse:                 # pas encore bâtie
+		caisse.set_instance_shader_parameter(&"portee", _portee)
 
 
 ## Ancienne interface (compacte générique) : on prend le modèle par défaut.
@@ -179,6 +181,7 @@ func _caisse(corps: Node3D) -> void:
 		caisse.set_surface_override_material(s.feux, mat_feux)
 	feux_stop = caisse
 	feux_avant = caisse
+	caisse.set_instance_shader_parameter(&"portee", _portee)      # les vitres s'assombrissent avant de passer au corps simple
 	var loin := _instance(corps, modele.lointain, "Lointain", 0.0, portee_detail)
 	loin.set_surface_override_material(0, mat_caisse)
 	# projecteurs (allumés la nuit) aux deux optiques
