@@ -729,6 +729,12 @@ static func _fiche_ordres(a: Atelier) -> String:
 				for et: Array in FichePanne.etapes_piece(a, proche, id):
 					if not etapes.any(func(x: Array) -> bool: return x[0] == et[0]):
 						etapes.append(et)
+		# révision : les filtres finissent par « Refermer le capot » alors que l'huile reste à verser ; on ne le ferme qu'à la fin
+		var capot := etapes.filter(func(x: Array) -> bool: return x[0] == "Refermer le capot")
+		if not capot.is_empty():
+			etapes = etapes.filter(func(x: Array) -> bool: return x[0] != "Refermer le capot")
+			if not etapes.any(func(x: Array) -> bool: return x[0] == "Refermer le bouchon et le capot"):
+				etapes.append(capot[0])
 		if panne:
 			etapes.append(["Tout remonter et refermer (roues, pont, capot)", a.blocage(proche).is_empty() and Diagnostic.a_remplacer(proche).all(func(id: String) -> bool: return proche.done.has(id))])
 		etapes.append(["Terminer (habitacle)" if Atelier.a_moi(proche) else "Rendre la voiture (panneau de la voiture : liquide)" if proche.has("noir") else "Rendre la voiture (cour, comptoir)", false])

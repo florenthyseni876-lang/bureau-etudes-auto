@@ -12,6 +12,7 @@ func tests() -> Array:
 		["Panne sur la route, et automobiliste fidèle", _test_panne],
 		["Retour sous garantie : gardé jusqu'à ce que la voiture soit prête", _test_garantie],
 		["Dépôt de clé : l'heure du client est gardée", _test_depot],
+		["Deux clients qui se suivent : chacun sa place, dans la cour, et la voie reste libre", _test_deux_clients],
 	]
 
 
@@ -177,3 +178,30 @@ func _test_depot() -> Array:
 	de.passer("garage1")
 	var la: bool = _ordres() == 1 and (de._g("garage1").heures as Array).size() == 1 and jeu.atelier.voiture_de(jeu.atelier.ordres[0]) != null
 	return [ouvert and attend and la, "dépôts ouverts : %s ; heures gardées : %s ; ensuite la voiture déposée : %s" % [ouvert, attend, la]]
+
+
+func _test_deux_clients() -> Array:
+	var a := jeu.atelier
+	var bilan := []
+	var bon := true
+	for zone: String in ["garage1", "garage2", "garage3", "garage4"]:
+		var g := a.garages.get(zone) as GarageAtelier
+		if g == null or g.places.size() < 2:
+			continue
+		jeu.descendre()
+		jeu.pieton.placer(g.comptoir.global_position, 0.0)
+		jeu.voiture.placer(Vector3(0.0, 0, 300.0), 0.0)
+		await _images(5)
+		var o1 := a.faire_venir_client(false, {"tpl": "vidange", "mdl": "golf7"}, zone)
+		await _images(60)
+		var o2 := a.faire_venir_client(false, {"tpl": "vidange", "mdl": "golf7"}, zone)
+		var i := 0
+		while (o1.etat == "arrivee" or o2.etat == "arrivee") and i < 60 * 45:
+			await _images(10)
+			i += 10
+		var p1 := a.voiture_de(o1).global_position
+		var p2 := a.voiture_de(o2).global_position
+		var ok: bool = g.dans_la_cour(p1) and g.dans_la_cour(p2) and p1.distance_to(p2) > 2.0 and i < 60 * 30
+		bon = bon and ok
+		bilan.append("%s : %.1f m d'écart, garées en %d s%s" % [zone, p1.distance_to(p2), i / 60, "" if ok else " (FAUX) %s %s" % [p1, p2]])
+	return [bon and bilan.size() >= 1, " ; ".join(bilan)]

@@ -337,6 +337,17 @@ func _test_soir() -> Array:
 	r.en_cours = not "allez dormir" in str(car.objectif_courant().get("titre", ""))
 	var fiche := PanneauxAtelier._fiche_ordres(a)
 	r.refermer = not "✓[/color] [color=#9aa0a8]Refermer" in fiche
+	# révision : le capot ne se referme qu'une fois l'huile versée
+	var o3 := a.faire_venir_client(true, {"tpl": "revision", "mdl": "golf7"}, "garage1")
+	a.accepter(o3)
+	jeu.pieton.placer(a.voiture_de(o3).global_position + Vector3(2.0, 0, 0), 0.0)
+	a.stats.rendues = 5
+	var rev := PanneauxAtelier._fiche_ordres(a)
+	r.capot = "Révision" in rev and not "Refermer le capot" in rev and rev.find("Refermer le bouchon et le capot") > rev.find("Verser l'huile")
+	# la même phrase plusieurs fois : une seule à l'écran
+	for k in 4:
+		Interface.notifier("Il en faut encore : essai.", "info")
+	r.une_fois = Interface.notifications_visibles().count("Il en faut encore : essai.") == 1
 	# le client qui vient de se garer
 	Partie.minute = 11.0 * 60.0
 	var g := a.garages["garage1"] as GarageAtelier
@@ -354,4 +365,4 @@ func _test_soir() -> Array:
 	r.loin = "arrive" in str(pt.raison.call())
 	cl.global_position = g.place_client + Vector3(3.0, 0, 0)
 	r.pres = pt.raison.call() == ""
-	return [r.values().all(func(b: bool) -> bool: return b), "%s ; client %s ; %s" % [r, cl.vitesse, fiche.left(300) if not r.refermer else ""]]
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; client %s ; %s" % [r, cl.vitesse, fiche.left(300) if not r.refermer else rev if not r.capot else ""]]
