@@ -6,6 +6,7 @@ extends SuiteReseau
 func tests() -> Array:
 	return [
 		["À deux dans la même salle, puis l'un ressort : chacun voit l'autre où il est, la ville ne revient que pour celui qui sort", _test_ensemble],
+		["Rejoindre depuis une salle : l'invité en sort avant d'être mené au garage, la ville est là", _test_rejoindre],
 		["L'ami resté dehors déplace sa voiture et celle d'un client pendant ma visite : justes à ma sortie", _test_dehors],
 	]
 
@@ -36,6 +37,9 @@ func _test_ensemble() -> Array:
 	var d: Dictionary = await b.dire("salle", ["appart"])
 	r.lui_aussi = d.refus == "" and d.dedans == "appart" and not d.ville
 	var p := _s().presence
+	# son arrivée dans la cour du garage peut passer après notre demande (machine chargée) : il en est alors ressorti, il y retourne
+	if not await _jusqua(func() -> bool: return p.silhouette.position.y < -20.0, 3.0):
+		await b.dire("salle", ["appart"])
 	# même salle : il est à côté de moi, sous la ville, visible ; et lui me voit
 	r.je_le_vois = await _jusqua(func() -> bool: return p.silhouette.is_visible_in_tree() and p.silhouette.global_position.distance_to(jeu.pieton.global_position) < 6.0)
 	r.il_me_voit = await _salle(b, func(x: Dictionary) -> bool: return x.ami and absf(x.ami_y - x.y) < 1.0)
@@ -48,6 +52,21 @@ func _test_ensemble() -> Array:
 	_car().logis.sortir()
 	r.ville_chez_moi = jeu.ville.visible and jeu.voiture.visible and not jeu.ciel.sous_terre
 	r.toujours_la = p.silhouette.is_visible_in_tree()
+	b.queue_free()
+	return _bilan(r)
+
+
+func _test_rejoindre() -> Array:
+	var r := {}
+	var b := Partenaire.new()
+	add_child(b)
+	await b.lancer()
+	# à pied dans son studio, tout seul, puis il rejoint
+	await b.dire("a_pied", [-40.0, 8.0, 0.0])
+	var d: Dictionary = await b.dire("salle", ["appart"])
+	r.dedans = d.dedans == "appart" and not d.ville and d.y < -20.0
+	r.uni = await _a_deux(b)
+	r.sorti = await _salle(b, func(x: Dictionary) -> bool: return x.dedans == "" and x.ville and x.y > -1.0)
 	b.queue_free()
 	return _bilan(r)
 
