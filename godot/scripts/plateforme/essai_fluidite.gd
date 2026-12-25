@@ -264,7 +264,17 @@ static func machine() -> Array[String]:
 		"Processeur : %s, %d fils · mémoire %d Go" % [OS.get_processor_name(), OS.get_processor_count(), roundi(float(m.get("physical", 0)) / 1073741824.0)],
 		"Système : %s %s" % [OS.get_distribution_name() if OS.get_distribution_name() != "" else OS.get_name(), OS.get_version()],
 		"Qualité : %s · fenêtre %d × %d%s · écran %d × %d" % [Reglages.QUALITES[Reglages.qualite], t.x, t.y, " (plein écran)" if Reglages.plein_ecran else "", e.x, e.y],
+		_plafond(),
 	]
+
+
+## Calées sur l'écran, les images ne dépassent jamais sa fréquence : 120 images/s peut être la limite de l'écran, pas celle de la carte.
+static func _plafond() -> String:
+	if DisplayServer.get_name() == "headless":
+		return "Images par seconde : pas d'écran"
+	var hz := DisplayServer.screen_get_refresh_rate()
+	var calees := DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED
+	return "Fréquence de l'écran : %s · images calées dessus : %s" % ["%d Hz" % roundi(hz) if hz > 0.0 else "inconnue", "oui (jamais plus)" if calees else "non"]
 
 
 # ═══════════ Panneaux ═══════════
