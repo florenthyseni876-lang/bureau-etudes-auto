@@ -14,6 +14,7 @@ func tests() -> Array:
 		["Atelier à deux : demandes truquées, de trop loin, répétées", _test_atelier_triche],
 		["À deux : la paie de l'invité, jamais perdue ni doublée par une coupure", _test_paie],
 		["À deux : une voiture déposée au garage de l'hôte, employé ailleurs : l'invité prend la clé, la répare, la rend ; facture au garage, sa part à lui", _test_depot],
+		["À deux : l'hôte patron commande en express, le compte de son garage paie, l'invité ne paie rien", _test_express],
 		["À deux : aider l'hôte sur sa propre voiture, sans jamais rien payer", _test_aide],
 		["À deux : essai sur route par l'invité, suivi par l'hôte", _test_essai],
 	]
@@ -157,6 +158,39 @@ func _test_depot() -> Array:
 	var refus := await _refus(b, r)
 	b.queue_free()
 	return [r.values().all(func(x: bool) -> bool: return x), "%s · facture %s, part de l'invité %s%s" % [r, Partie.euros(facture), Partie.euros(part), refus]]
+
+
+func _test_express() -> Array:
+	var r := {}
+	var b := Partenaire.new()
+	var a := jeu.atelier
+	var car := jeu.get_meta("carriere") as Carriere
+	r.uni = await _debut(b)
+	car.c.coin = true
+	car.embaucher("patron")
+	var s := car.societe("garage1")
+	s.compte = 1000.0
+	a.gestes_detailles = false
+	a.stock.cmd.clear()
+	Partie.minute = 600.0
+	while a.stock.qte("garage1", "batterie") > 0:
+		a.stock.prendre("garage1", "batterie")
+	var o := await _client({"travaux": ["batterie"], "nom": "Batterie", "rend": false})
+	r.arrivee = not (await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(o.id) and x.argent == 777.0)).is_empty()
+	var argent := Partie.argent
+	var dit := a.travail_auto(o)
+	var cmd := a.stock.commandes("garage1")
+	r.express = cmd.size() == 1 and cmd[0].mode == "express" and "en express (%s de port)" % Partie.euros(18.0) in dit
+	var cout := StockAtelier.prix_web("batterie") + 18.0
+	r.compte = absf(1000.0 - float(s.compte) - cout) < 0.01 and Partie.argent == argent
+	r.vue = not (await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(o.id) and x.ordres[o.id].etat == "travail")).is_empty()
+	# livrée une heure et demie plus tard : l'invité la voit à l'étagère et n'a rien payé
+	Partie.minute = 700.0
+	r.livree = await _jusqua(func() -> bool: return a.stock.qte("garage1", "batterie") == 1)
+	var d := await _vu(b, func(x: Dictionary) -> bool: return int((x.stock as Dictionary).get("batterie", 0)) == 1)
+	r.invite = not d.is_empty() and d.argent == 777.0 and absf(1000.0 - float(s.compte) - cout) < 0.01
+	b.queue_free()
+	return [r.values().all(func(x: bool) -> bool: return x), "%s · %s" % [r, dit]]
 
 
 func _test_panne() -> Array:

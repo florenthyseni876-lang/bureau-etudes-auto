@@ -1908,15 +1908,25 @@ func auto_preparer(o: Dictionary) -> String:
 		var zone := str(o.zone)
 		var noms := ", ".join(absentes.map(func(id: String) -> String: return str(Catalogues.piece(id).nom).to_lower()))
 		var titre := "Pièce manquante" if absentes.size() == 1 else "Pièces manquantes"
+		var comment := ""                  # comment la commande part, et pourquoi pas en express
+		var sans_express := ""
 		var besoin := {}
 		for id: String in absentes:
 			if stock.en_commande(zone, id) < 1:
 				besoin[id] = 1
 		if not besoin.is_empty():
 			var a_mes_frais := payeur(zone) in ["biz", "perso"]      # garage à soi : le compte paie, comme à l'ordinateur
-			var express: bool = payeur(zone) == "biz" and express_auto.is_valid() and bool(express_auto.call(zone)) and StockAtelier.express_possible(t_abs(), "biz")
-			var r := commander(zone, besoin, "express") if express else {"ok": false}      # comme les salariés (js/60) : la pièce arrive dans l'heure et demie
-			if not r.ok:                                      # trop tard, ou pas de quoi payer l'express
+			var r := {"ok": false}
+			if payeur(zone) == "biz" and express_auto.is_valid() and bool(express_auto.call(zone)):      # comme les salariés (js/60) : la pièce arrive dans l'heure et demie
+				if StockAtelier.express_possible(t_abs(), "biz"):
+					r = commander(zone, besoin, "express")
+					comment = " en express (%s de port)" % Partie.euros(StockAtelier.frais("express"))
+				else:
+					r.why = "il est plus de %d h." % (StockAtelier.EXPRESS_MAX / 60)
+			if not r.ok:                                      # express coupé, trop tard, ou pas de quoi le payer
+				var why := str(r.get("why", ""))
+				comment = "" if why == "" else " en livraison normale (%s de port)" % Partie.euros(StockAtelier.frais("next"))
+				sans_express = "" if why == "" else " Pas d'express : %s" % (why.left(1).to_lower() + why.substr(1))
 				r = commander(zone, besoin, "next") if a_mes_frais else stock.commander_manquantes(zone, besoin.keys(), "emp", t_abs())
 			if not r.ok:
 				return "%s : %s. Commande impossible : %s" % [titre, noms, r.why]
@@ -1929,7 +1939,7 @@ func auto_preparer(o: Dictionary) -> String:
 			if is_finite(arrive):
 				due = maxi(due, int(arrive))
 		o.attendLivraison = due
-		return "%s : %s. %s, livraison %s. La voiture attend sa livraison." % [titre, noms, "Commandée" if absentes.size() == 1 else "Commandées", StockAtelier.texte_echeance(due, t_abs())]
+		return "%s : %s. %s%s, livraison %s.%s La voiture attend sa livraison." % [titre, noms, "Commandée" if absentes.size() == 1 else "Commandées", comment, StockAtelier.texte_echeance(due, t_abs()), sans_express]
 	o.auto = 1
 	if o.get("symp") is Dictionary and not o.get("autoDiag", false):
 		o.autoDiag = 1

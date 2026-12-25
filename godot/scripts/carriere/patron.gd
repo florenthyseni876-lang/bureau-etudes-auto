@@ -142,7 +142,8 @@ func suivre_courantes(zid: String, mn: int, cible: int) -> void:
 	g.auto.on = true
 
 
-## Le travail automatique du patron commande-t-il en express (avant 17 h, 18 € de port) ? Oui par défaut, réglé au bureau.
+## Le travail automatique du patron commande-t-il en express (avant 17 h, 18 € de port) ? Oui par défaut, y compris dans une partie d'avant ce
+## réglage (clé absente) ; réglé au bureau, enregistré avec le garage.
 func express(zid: String) -> bool:
 	return bool(G(zid).get("express", true))
 

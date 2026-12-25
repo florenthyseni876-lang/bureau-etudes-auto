@@ -58,12 +58,13 @@ static func bureau(car: Carriere, zone: String) -> Panneau:
 			_rouvrir(p, func() -> void: PanneauxGestion.ouvrir(car, zone))],
 		["Mon garage (réglages)", func() -> void: _rouvrir(p, func() -> void: PanneauxPatron.ouvrir(car, zone))],
 		["Compte du garage", func() -> void: _rouvrir(p, func() -> void: PanneauxCarriere.compte_garage(car, zone))],
-		["Commande express en travail automatique : %s" % ("oui" if car.patron.express(zone) else "non"), func() -> void:
-			car.patron.basculer_express(zone)
-			Interface.notifier("Travail automatique : pièces manquantes en express avant 17 h (%s de port, 1 h 30)." % _e(StockAtelier.frais("express")) if car.patron.express(zone)
-				else "Travail automatique : pièces manquantes livrées le lendemain à 9 h (%s de port)." % _e(StockAtelier.frais("next")), "info")
-			_rouvrir(p, func() -> void: bureau(car, zone))],
 		["Commander des pièces", func() -> void: _rouvrir(p, func() -> void: PanneauxAtelier.ordinateur(a, zone)), a.payeur(zone) != ""]], ORANGE)
+	var expr := car.patron.express(zone)
+	PanneauxPatron._carte_boutons(p, o, "Travail automatique : pièces manquantes", "En express : %s de port par commande, livrée environ 1 h 30 après, si elle part avant %d h. Sinon : %s de port, livrée le lendemain à 9 h. Le compte du garage paie." % [
+		_e(StockAtelier.frais("express")), StockAtelier.EXPRESS_MAX / 60, _e(StockAtelier.frais("next"))], [],
+		[["Commande express en travail automatique : %s" % ("oui" if expr else "non"), func() -> void:
+			car.patron.basculer_express(zone)
+			_rouvrir(p, func() -> void: bureau(car, zone))]])
 	if a.payeur(zone) == "":
 		p.texte(o, "[color=#c8ccd2]Vous ne travaillez pas ici en ce moment : les pièces de l'équipe se commandent dans « Mon garage » (onglet Stock, réapprovisionnement automatique) ou par le chef d'atelier.[/color]")
 	p.bouton_pied("Fermer", p.fermer, true)
