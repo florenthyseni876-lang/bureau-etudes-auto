@@ -22,11 +22,15 @@ var _nb_lumieres := 20
 var _nuit := 0.0
 var _minuterie := 0.0
 var places: Array[Dictionary] = []         ## où s'asseoir ou attendre : {pos (sol), ry, genre (Habitues.HEURES), assise (hauteur ; 0 : debout)}
+const PORTEE_BASSE := 190.0                ## arbres et mâts en réglage bas (m)
+
 var terrasses := Terrasses.new()
 var arbres: Array = []                     ## arbres de la ville : [essence, pied]
 var trottoir: Trottoir
 var _rng := RandomNumberGenerator.new()
 var _murs: Node3D
+var _semis: Array[SemisVisible] = []
+var _qualite := 2
 var _fixe: Node3D                          ## détails fixes (fusionnés à la fin)
 
 
@@ -48,7 +52,7 @@ func _ready() -> void:
 	_terrasses()
 	_bouches_incendie()
 	_panneaux_direction()
-	Outils3D.fusionner(_fixe)
+	_fusionner_par_quartier()
 	for i in LUMIERES_PAR_QUALITE[3]:
 		var l := OmniLight3D.new()
 		l.omni_range = 21.0
@@ -78,7 +82,36 @@ func regler_nuit(n: float) -> void:
 	materiau_ampoule.emission_energy_multiplier = lerpf(0.15, 6.0, n)
 
 
+## Un maillage par matière et par quartier : toute la ville d'un bloc coûtait 45 000 triangles, même pour un seul banc à l'image.
+func _fusionner_par_quartier() -> void:
+	var quartiers: Array[Node3D] = []
+	for i in 4:
+		var q := Node3D.new()
+		q.name = "Quartier%d" % i
+		_fixe.add_child(q)
+		quartiers.append(q)
+	for n in _fixe.get_children():
+		if not n in quartiers:
+			var p := (n as Node3D).position
+			_fixe.remove_child(n)
+			quartiers[(1 if p.x > 0.0 else 0) + (2 if p.z > 0.0 else 0)].add_child(n)
+	for q in quartiers:
+		Outils3D.fusionner(q)
+
+
+## Réglage bas : arbres et mâts hors de l'image non dessinés (appelé par Ville à chaque image).
+func trier(cam: Camera3D) -> void:
+	if _qualite > 0:
+		return
+	for s in _semis:
+		s.trier(cam, PORTEE_BASSE)
+
+
 func regler_qualite(q: int) -> void:
+	_qualite = q
+	if q > 0:
+		for s in _semis:
+			s.montrer_tout()
 	_nb_lumieres = LUMIERES_PAR_QUALITE[clampi(q, 0, 3)]
 
 
@@ -197,7 +230,9 @@ func _lampadaires() -> void:
 	cyl.height = 6.2
 	cyl.radial_segments = 8
 	cyl.rings = 1
-	Outils3D.multimesh(self, cyl, mats, mat_poteau, [], 190.0).name = "Mats"
+	var semis := Outils3D.multimesh(self, cyl, mats, mat_poteau, [], 190.0)
+	semis.name = "Mats"
+	_semis.append(SemisVisible.new(semis, mats))
 	var socle := BoxMesh.new()
 	socle.size = Vector3(0.36, 0.5, 0.36)
 	_sans_ombre(Outils3D.multimesh(self, socle, socles, mat_poteau, [], 90.0), "Socles")
@@ -344,7 +379,9 @@ func _arbres() -> void:
 		par_essence[essence][1].append(Arbres.teinte(essence, _rng))
 		Outils3D.poteau(_murs, 0.25, 2.6, p + Vector3(0, 1.3, 0))
 	for essence: int in par_essence:
-		Outils3D.multimesh(self, Arbres.maillage(essence), par_essence[essence][0], Arbres.materiau(), par_essence[essence][1], 260.0).name = "Arbres%d" % essence
+		var semis := Outils3D.multimesh(self, Arbres.maillage(essence), par_essence[essence][0], Arbres.materiau(), par_essence[essence][1], 260.0)
+		semis.name = "Arbres%d" % essence
+		_semis.append(SemisVisible.new(semis, par_essence[essence][0], par_essence[essence][1]))
 
 
 ## Masse de feuillage découpée : icosphère subdivisée, sommets déplacés au hasard, facettes à plat, plus sombre dessous

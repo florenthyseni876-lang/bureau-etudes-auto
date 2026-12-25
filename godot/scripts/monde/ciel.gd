@@ -11,6 +11,8 @@ var environnement: Environment
 var ciel_mat: ProceduralSkyMaterial
 var nuit := 0.0
 var _qualite := 2
+var _hors_ville := 0.0
+var sous_terre := false         ## salle posée sous la ville (Interieur) : ni soleil, ni lune, ni leurs ombres
 var _sous_toit := 0.0          ## même chose, pour les garages autres que celui du joueur (vérifié ici)
 var dedans := 0.0   ## 0 dehors, 1 dans le garage : l'ambiance ne vient plus du ciel bleu mais des néons (neutre, plus basse)
 
@@ -29,6 +31,8 @@ const AMBIANCE_INTERIEUR := 0.3
 const BRUME_DEBUT := 40.0
 const BRUME_FIN := 575.0
 const BRUME_FIN_CAMPAGNE := 680.0
+const BRUME_FIN_BASSE := 262.0          ## réglage bas : on voit moins loin (Regions.VUE_BASSE)
+const BRUME_FIN_CAMPAGNE_BASSE := 330.0
 
 
 func _ready() -> void:
@@ -108,10 +112,10 @@ func regler_heure(minute: float) -> void:
 	if environnement.reflected_light_source != reflet:
 		environnement.reflected_light_source = reflet
 		_regler_ombres()
-	soleil.visible = hauteur > -4.0
+	soleil.visible = hauteur > -4.0 and not sous_terre
 	soleil.light_energy = SOLEIL_MIDI * smoothstep(-4.0, 10.0, hauteur)
 	soleil.light_color = Color(1.0, 0.97, 0.92).lerp(Color(1.0, 0.62, 0.35), rasant * 0.8)
-	lune.visible = nuit > 0.3
+	lune.visible = nuit > 0.3 and not sous_terre
 	ciel_mat.sky_top_color = Color(0.03, 0.05, 0.12).lerp(Color(0.32, 0.52, 0.8), jour)
 	ciel_mat.sky_horizon_color = Color(0.08, 0.1, 0.18).lerp(Color(0.66, 0.76, 0.88), jour).lerp(Color(0.95, 0.62, 0.42), rasant * jour * 0.7)
 	ciel_mat.ground_horizon_color = ciel_mat.sky_horizon_color
@@ -127,7 +131,8 @@ func regler_heure(minute: float) -> void:
 
 ## `hors_ville` : 0 en ville, 1 en pleine campagne (réglé par Regions, qui change aussi la portée de la caméra).
 func regler_brume(hors_ville: float) -> void:
-	environnement.fog_depth_end = lerpf(BRUME_FIN, BRUME_FIN_CAMPAGNE, hors_ville)
+	_hors_ville = hors_ville
+	environnement.fog_depth_end = lerpf(BRUME_FIN_BASSE, BRUME_FIN_CAMPAGNE_BASSE, hors_ville) if _qualite == 0 else lerpf(BRUME_FIN, BRUME_FIN_CAMPAGNE, hors_ville)
 
 
 ## Part de brume à d mètres de la caméra (0..1), comme le moteur la calcule.
@@ -154,6 +159,7 @@ func regler_qualite(q: int) -> void:
 	var forward := RenderingServer.get_current_rendering_method() == "forward_plus"
 	soleil.shadow_enabled = q >= 1
 	_qualite = q
+	regler_brume(_hors_ville)
 	_regler_ombres()
 	soleil.shadow_blur = 1.5 if q >= 3 else 1.0
 	RenderingServer.directional_shadow_atlas_set_size(4096 if q >= 3 else 2048, true)

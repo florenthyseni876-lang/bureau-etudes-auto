@@ -112,6 +112,12 @@ static func multimesh(parent: Node, mesh: Mesh, transformations: Array, mat: Mat
 	return mmi
 
 
+## Ombre d'une lampe, sans la régler deux fois à la même valeur : le moteur redessinerait toute son ombre à chaque image.
+static func regler_ombre(l: Light3D, oui: bool) -> void:
+	if l.shadow_enabled != oui:
+		l.shadow_enabled = oui
+
+
 ## Ajoute à un SurfaceTool une boîte alignée sur les axes (6 faces, UV en mètres pour les matériaux procéduraux).
 static func st_boite(st: SurfaceTool, centre: Vector3, taille: Vector3, couleur: Color = Color.WHITE) -> void:
 	var h := taille * 0.5
