@@ -230,7 +230,9 @@ func _test_coupures() -> Array:
 	r.uni2 = await _a_deux(b)
 	var t0 := Time.get_ticks_msec()
 	await b.dire("quitter_jeu")
-	r.fermeture = await _jusqua(func() -> bool: return s.etat == "attente") and "a quitté" in s.message and Time.get_ticks_msec() - t0 < 3000
+	r.fermeture = await _jusqua(func() -> bool: return s.etat == "attente") and "a quitté" in s.message
+	var depart := (Time.get_ticks_msec() - t0) / 1000.0
+	r.fermeture = r.fermeture and depart < 3.0
 	r.programme_ferme = await _jusqua(func() -> bool: return not b.vivant(), 30.0)
 	b.queue_free()
 	# coupure brutale (plantage, câble arraché) : constatée en moins de 15 s
@@ -251,7 +253,7 @@ func _test_coupures() -> Array:
 	var essai := ENetConnection.new()
 	r.port_rendu = essai.create_host_bound("*", port, 1) == OK
 	essai.destroy()
-	return [r.values().all(func(x: bool) -> bool: return x), "%s · coupure brutale vue en %.1f s" % [r, duree]]
+	return [r.values().all(func(x: bool) -> bool: return x), "%s · départ vu en %.1f s, coupure brutale en %.1f s" % [r, depart, duree]]
 
 
 func _test_accueil() -> Array:
