@@ -404,6 +404,14 @@ func pret_max() -> float:
 	return ReglesCarriere.pret_max(reputation(), int(employeur().rang))
 
 
+## Le plus petit prêt proposé par la banque qui couvre `manque`, dans la limite du plafond ; 0 s'il n'y en a pas.
+func pret_utile(manque: float) -> float:
+	for x: float in ReglesCarriere.donnees().get("prets", []):
+		if x >= manque:
+			return x if x <= pret_max() - du() else 0.0
+	return 0.0
+
+
 func emprunter(x: float, jours: int = 0, force: bool = false) -> bool:
 	var place := maxf(0.0, pret_max() - du())
 	if x <= 0.0 or (not force and x > place + 1.0):
@@ -614,9 +622,13 @@ func objectifs() -> Array:
 		var own := ReglesCarriere.reprise()
 		var prix := float(own.prix) + float(own.reserve)
 		var m := _manque(own.get("req", {}))
+		var zone := _zone_du_but(own.get("req", {}), "garage1")
 		if Partie.argent < prix:
-			m.append("Avoir %s (vous : %s)" % [Partie.euros(prix), Partie.euros(Partie.argent)])
-		g.append({"titre": "Reprendre le Garage du Coin", "manque": m, "zone": _zone_du_but(own.get("req", {}), "garage1"), "pret": "Tout est prêt : parlez-en au comptoir (%s)." % Partie.euros(prix)})
+			var pret := pret_utile(prix - Partie.argent)
+			if m.is_empty() and pret > 0.0:
+				zone = "banque"
+			m.append("Avoir %s (vous : %s)%s" % [Partie.euros(prix), Partie.euros(Partie.argent), " — la banque peut vous prêter %s" % Partie.euros(pret) if pret > 0.0 else ""])
+		g.append({"titre": "Reprendre le Garage du Coin", "manque": m, "zone": zone, "pret": "Tout est prêt : parlez-en au comptoir (%s)." % Partie.euros(prix)})
 	if not occupe.call(["ventoux", "aurele", "brivio", "ing"]):
 		g.append(_but_emploi("ventoux", "Ventoux Automobiles", "garage2"))
 	if not (c.dipl as Dictionary).has("bts"):

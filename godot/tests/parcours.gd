@@ -152,6 +152,11 @@ func _matin(car: Carriere) -> void:
 			if a.acheter_outil(o) == "":
 				neuf.append("achat " + o)
 	# le garage à reprendre, sauf pour qui reste employé
+	if "emprunt" in OS.get_cmdline_user_args() and parcours != "employe" and not c.coin and c.emp == "meca" and Partie.argent < 1800.0 \
+			and ReglesCarriere.tout_ok(ReglesCarriere.reprise().req, car.profil()):
+		var pret := car.pret_utile(1800.0 - Partie.argent)
+		if pret > 0.0 and car.emprunter(pret):
+			neuf.append("inscrit : prêt de %.0f €" % pret)
 	if parcours != "employe" and not c.coin and car.raison_reprise() == "":
 		neuf.append("REPRISE : " + car.reprendre_garage())
 	for z: String in car.garages_possedes():

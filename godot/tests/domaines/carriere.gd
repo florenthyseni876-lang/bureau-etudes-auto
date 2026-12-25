@@ -545,6 +545,13 @@ func _test_stage_obligatoire() -> Array:
 		if (t.ordre as Array).any(func(id: String) -> bool: return Catalogues.piece(id).comp == "moteur"):
 			venus += 1
 	r.clients = venus > 0
+	# il ne manque plus que l'argent : la banque, si elle peut prêter assez
+	a.xp["moteur"] = ReglesCarriere.xp_niveau(3) + 1.0
+	Partie.argent = 900.0
+	var o := car.objectif_courant()
+	r.banque = o.zone == "banque" and str(o.aide).ends_with("la banque peut vous prêter %s" % Partie.euros(1000.0)) and car.pret_utile(900.0) == 1000.0
+	r.plafond = car.pret_utile(500000.0) == 0.0
+	r.repris = car.emprunter(1000.0) and car.objectif_courant().zone == "garage1" and car.reprendre_garage() == ""
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %d demandes de moteur sur 60 après le stage" % [r, venus]]
 
 
