@@ -337,6 +337,11 @@ func _test_soir() -> Array:
 	r.en_cours = not "allez dormir" in str(car.objectif_courant().get("titre", ""))
 	var fiche := PanneauxAtelier._fiche_ordres(a)
 	r.refermer = not "✓[/color] [color=#9aa0a8]Refermer" in fiche
+	# il ne reste que des pièces commandées pour demain : rien n'empêche d'aller dormir
+	for id: String in ["huile", "filtre_huile"]:
+		while a.stock.qte("garage1", id) > 0:
+			a.stock.prendre("garage1", id)
+	r.livraison = "allez dormir" in str(car.objectif_courant().get("titre", ""))
 	# révision : le capot ne se referme qu'une fois l'huile versée
 	var o3 := a.faire_venir_client(true, {"tpl": "revision", "mdl": "golf7"}, "garage1")
 	a.accepter(o3)

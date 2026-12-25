@@ -722,9 +722,18 @@ func _voiture_a_rejoindre() -> Dictionary:
 func _fin_de_journee() -> Dictionary:
 	if jeu == null or jeu.atelier == null or not Immobilier.fait_nuit() or c.emp == "aucun" or jeu.atelier.zone_emploi() == "":
 		return {}
-	if jeu.atelier.ordres.any(func(o: Dictionary) -> bool: return o.get("etat", "") in ["arrivee", "accueil", "travail"] and not o.has("staff")):
+	if jeu.atelier.ordres.any(func(o: Dictionary) -> bool: return o.get("etat", "") in ["arrivee", "accueil", "travail"] and not o.has("staff") and not _attend_livraison(o)):
 		return {}
 	return {"titre": "Fin de journée : allez dormir", "aide": "Le garage rouvre à 8 h. %s à la porte de chez vous, puis « Dormir » : la nuit passe d'un coup." % Reglages.nom_touche("interagir"), "zone": "appart"}
+
+
+## Tout ce qu'il reste à monter sur cette voiture est commandé : rien à y faire avant la livraison, donc rien qui empêche d'aller dormir.
+func _attend_livraison(o: Dictionary) -> bool:
+	if o.etat != "travail" or not Diagnostic.trouvee(o):
+		return false
+	var reste := Diagnostic.a_remplacer(o).filter(func(id: String) -> bool: return not o.done.has(id))
+	var rupture: Array = PremierClient.pieces(jeu.atelier, o).rupture
+	return not reste.is_empty() and reste.all(func(id: String) -> bool: return rupture.has(id))
 
 
 var _repere := "?"
