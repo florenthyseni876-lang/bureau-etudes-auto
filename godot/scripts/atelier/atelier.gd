@@ -146,6 +146,7 @@ func _ready() -> void:
 	enregistrer_garage(_garage_du_coin())
 	_garages_du_monde()
 	Partie.evenement.connect(_sur_evenement)
+	Partie.nouveau_jour.connect(reapprovisionner_matin.unbind(1))
 	essai = EssaiRoute.new()
 	essai.name = "EssaiRoute"
 	essai.atelier = self
@@ -1835,7 +1836,12 @@ func commander(zone: String, panier: Dictionary, mode: String) -> Dictionary:
 
 ## Nouveau jour : l'employeur réapprovisionne les pièces courantes (js/59 matin).
 func reapprovisionner_matin() -> void:
+	if mandataire.is_valid():
+		return                  # à deux : la réserve de l'hôte
 	var z := zone_travail()
+	for atelier_tuning: String in ["tune1", "tune2"]:      # préparateur, carrossier : leur lieu n'est pas une zone de clients (js/59 lieuDeTravail)
+		if payeur_ici.is_valid() and str(payeur_ici.call(atelier_tuning)) == "emp":
+			z = atelier_tuning
 	if payeur(z) != "emp":
 		return
 	var n := stock.reapprovisionner(z)
