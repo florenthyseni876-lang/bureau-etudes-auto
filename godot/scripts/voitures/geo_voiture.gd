@@ -8,6 +8,8 @@ extends RefCounted
 ## (normale sortante). `vers_surface` les retourne pour Godot (face avant dans le sens horaire).
 ## Repère de la voiture : +X vers la GAUCHE, +Y en haut, +Z vers l'avant, origine au sol au milieu de la longueur.
 
+const PEU_DE_TRIANGLES := 50    ## en dessous, simplifier ne rapporte rien
+
 var p := PackedVector3Array()
 var n := PackedVector3Array()
 var c := PackedColorArray()      ## vide, ou une couleur par sommet (châssis)
@@ -107,21 +109,22 @@ func ajouter(g: GeoVoiture) -> void:
 		return
 	var base := p.size()
 	if not c.is_empty() or not g.c.is_empty():
-		if c.size() < base:
-			var reste := base - c.size()
-			for _k in reste:
-				c.append(Color.WHITE)
-		if g.c.is_empty():
-			for _k in g.p.size():
-				c.append(Color.WHITE)
-		else:
+		var debut := c.size()
+		if g.c.is_empty() or debut < base:
+			c.resize(base + g.p.size())
+			for k in range(debut, base if not g.c.is_empty() else c.size()):
+				c[k] = Color.WHITE
+			if not g.c.is_empty():
+				c.resize(base)
+		if not g.c.is_empty():
 			c.append_array(g.c)
 	p.append_array(g.p)
 	n.append_array(g.n)
 	var deb := i.size()
 	i.append_array(g.i)
-	for k in range(deb, i.size()):
-		i[k] += base
+	if base > 0:
+		for k in range(deb, i.size()):
+			i[k] += base
 
 
 static func fusionner(liste: Array) -> GeoVoiture:
@@ -131,30 +134,58 @@ static func fusionner(liste: Array) -> GeoVoiture:
 	return o
 
 
-## Tableaux de surface pour Godot (triangles retournés : face avant dans le sens horaire). Sans ressource : utilisable
-## depuis un fil de travail.
-## Copie simplifiée (niveau 0, 1… du simplificateur de Godot), sans les sommets devenus inutiles.
-func simplifier(niveau: int) -> GeoVoiture:
+## Copie simplifiée (simplificateur de Godot) qui s'écarte de l'original d'au plus `ecart` mètres, sans les sommets devenus inutiles.
+func simplifier(ecart: float) -> GeoVoiture:
+	return niveaux([ecart])[0]
+
+
+## Plusieurs copies simplifiées en un seul calcul, une par écart permis (croissants).
+func niveaux(ecarts: Array) -> Array[GeoVoiture]:
+	var l: Array[GeoVoiture] = []
+	if i.size() < 3 * PEU_DE_TRIANGLES:
+		for _e in ecarts:
+			l.append(self)
+		return l
+	# sens des triangles laissé tel quel (vers_tableaux le retourne pour le moteur) : le simplificateur n'en dépend pas
+	var tab := []
+	tab.resize(Mesh.ARRAY_MAX)
+	tab[Mesh.ARRAY_VERTEX] = p
+	tab[Mesh.ARRAY_NORMAL] = n
+	tab[Mesh.ARRAY_INDEX] = i
 	var im := ImporterMesh.new()
-	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, vers_tableaux())
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, tab)
 	im.generate_lods(60.0, 25.0, [])
-	if im.get_surface_lod_count(0) == 0:
-		return self
-	var idx := im.get_surface_lod_indices(0, mini(niveau, im.get_surface_lod_count(0) - 1))
+	var niveau := -1
+	for ecart: float in ecarts:
+		while niveau + 1 < im.get_surface_lod_count(0) and im.get_surface_lod_size(0, niveau + 1) <= ecart:
+			niveau += 1
+		l.append(self if niveau < 0 else _garder(im.get_surface_lod_indices(0, niveau)))
+	return l
+
+
+## Ces triangles seulement, avec leurs sommets.
+func _garder(idx: PackedInt32Array) -> GeoVoiture:
 	var g := GeoVoiture.new()
-	var place := {}
-	for k in range(0, idx.size(), 3):
-		for v: int in [idx[k], idx[k + 2], idx[k + 1]]:      # vers_tableaux inverse le sens des triangles : on le remet
-			if not place.has(v):
-				place[v] = g.p.size()
-				g.p.append(p[v])
-				g.n.append(n[v])
-				if not c.is_empty():
-					g.c.append(c[v])
-			g.i.append(place[v])
+	var place := PackedInt32Array()
+	place.resize(p.size())
+	place.fill(-1)
+	var nb := 0
+	for k in idx.size():
+		var v := idx[k]
+		if place[v] < 0:
+			place[v] = nb
+			nb += 1
+			g.p.append(p[v])
+			g.n.append(n[v])
+			if not c.is_empty():
+				g.c.append(c[v])
+		idx[k] = place[v]
+	g.i = idx
 	return g
 
 
+## Tableaux de surface pour Godot (triangles retournés : face avant dans le sens horaire). Sans ressource : utilisable
+## depuis un fil de travail.
 func vers_tableaux() -> Array:
 	var tab := []
 	tab.resize(Mesh.ARRAY_MAX)
