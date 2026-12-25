@@ -17,6 +17,7 @@ const LONGUEUR_CODE := 4
 const ENVOI := 0.05                 ## s entre deux positions (web : 0,1)
 const SILENCE := 12.0               ## s sans nouvelle : liaison perdue (js/56 TIMEOUT)
 const POLITESSE := 5.0              ## s pour se présenter après avoir frappé
+const LONGUE_IMAGE := 2.0           ## s : au-delà, l'image figée est écrite au journal
 const APPEL := 15.0                 ## s pour obtenir une réponse
 const MESSAGES_PAR_S := 200.0       ## au-delà, l'autre jeu est fautif : on coupe
 const REFUS_MAX := 20               ## messages illisibles tolérés
@@ -218,6 +219,7 @@ func _parti(qui: int, voulu: bool) -> void:
 ## L'autre n'est plus là. L'hôte garde sa partie ouverte ; l'invité se retrouve seul.
 func _perdu(raison: String) -> void:
 	var a_prevenir := a_deux()
+	print("À deux, %s : %s (sans nouvelles depuis %.1f s)" % ["hôte" if _hote else "invité", raison, _t - _nouvelles])
 	_separer()
 	if _hote:
 		if _lien > 0:
@@ -391,6 +393,8 @@ func dire(texte: String) -> bool:
 func _process(_delta: float) -> void:
 	var delta := (Time.get_ticks_msec() - _debut) / 1000.0 - _t
 	_t += delta
+	if delta > LONGUE_IMAGE:
+		print("À deux : image de %.1f s chez %s" % [delta, "l'hôte" if _hote else "l'invité"])
 	_credit = minf(_credit + MESSAGES_PAR_S * delta, MESSAGES_PAR_S)
 	transport.avancer()
 	if transport == null:
