@@ -52,7 +52,7 @@ func _semaine(cas: String, graine: int, niveau: int) -> void:
 	var args_ := OS.get_cmdline_user_args()
 	var car := jeu.get_meta("carriere") as Carriere
 	var a := jeu.atelier
-	var z := "garage1"
+	var z := "garage6" if "garage6" in args_ else "garage1"      # Delmas et Fils : 3 ponts, déjà acheté
 	seed(graine)
 	a._rng.seed = graine
 	car.employes.rng.seed = graine
@@ -75,7 +75,10 @@ func _semaine(cas: String, graine: int, niveau: int) -> void:
 	jeu.descendre()
 	var s := {}
 	if x.garage:
-		car.c.coin = true
+		if z == "garage1":
+			car.c.coin = true
+		else:
+			car.immo.s.owned[z] = {"mode": "achat", "since": 1, "paidTo": Partie.jour, "credit": false}
 		s = car.societe(z)
 		Societe.op(s, 500.0 - float(s.compte), "Apport pour les premières pièces", "cap")
 		for i in int(x.equipe):
@@ -108,6 +111,7 @@ func _semaine(cas: String, graine: int, niveau: int) -> void:
 		while Partie.minute < ReglesAtelier.FERMETURE:
 			Partie.minute += 1.0
 			_arrivees()
+			_relever_equipe(car, z)
 			var t := a.t_abs()
 			if "place" in OS.get_cmdline_user_args():
 				_garer_celles_qui_attendent()
@@ -156,7 +160,30 @@ func _semaine(cas: String, graine: int, niveau: int) -> void:
 		cas, graine, float(g.rx.get("atelier", 0.0)) + float(g.rx.get("autres", 0.0)), float(ch.get("pieces", 0.0)), float(ch.get("personnel", 0.0)) + du, float(ch.get("batiment", 0.0)),
 		garage / j, perso / j, (garage + perso) / j, servis.joueur, servis.depots, servis.equipe, soir / j, reprises, int(perdus.attente) + int(perdus.accueil) + int(perdus.equipe), int((g.pl as Array)[0]),
 		utile / j, 660.0 - utile / j, float(s.get("compte", 0.0)), a.reputation])
+	if x.garage and int(x.equipe) > 0:
+		var n := maxf(1.0, float(equipe.minutes))
+		print("EQUIPE;%s;%d;ponts %d;travaille %.0f %%;attend une pièce %.0f %%;sans voiture %.0f %%;voitures de l'équipe %.2f;dont en attente de pièce %.2f" % [cas, graine, a.garages[z].ponts.size(),
+			100.0 * float(equipe.travaille) / n, 100.0 * float(equipe.attente) / n, 100.0 * float(equipe.libre) / n, float(equipe.voitures) / float(equipe.releves), float(equipe.bloquees) / float(equipe.releves)])
 	Interface.detournees = null
+
+
+## Chaque minute d'ouverture : ce que font les salariés, et combien de voitures de l'équipe tiennent un pont, dont celles qui attendent une pièce.
+var equipe := {"minutes": 0, "releves": 0, "travaille": 0, "attente": 0, "libre": 0, "voitures": 0, "bloquees": 0}
+
+
+func _relever_equipe(car: Carriere, z: String) -> void:
+	if car.employes.staff(z).is_empty() or not jeu.atelier.ouvert():
+		return
+	var v := car.employes.voitures(z)
+	var attendent := v.filter(func(o: Dictionary) -> bool: return float(o.get("attendLivraison", 0.0)) > jeu.atelier.t_abs())
+	equipe.releves += 1
+	equipe.voitures += v.size()
+	equipe.bloquees += attendent.size()
+	for e: Dictionary in car.employes.staff(z):
+		if e.etat == "absent" or e.ph == "pause":
+			continue
+		equipe.minutes += 1
+		equipe["travaille" if e.ph == "travaille" else ("attente" if not attendent.is_empty() else "libre")] += 1
 
 
 ## Le client se gare d'un coup et l'attend au comptoir : ses 27 secondes de route compteraient ici une demi-heure.

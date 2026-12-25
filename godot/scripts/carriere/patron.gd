@@ -50,7 +50,7 @@ const PRESETS := {
 ## Objectifs du patron (js/66 OBJ) : mesure (clé de etat_objectifs) et seuil, récompense.
 const OBJECTIFS := [
 	{"id": "premier", "nom": "Une voiture rendue par un salarié", "rec": "+3 de réputation", "k": "vEq", "s": 1},
-	{"id": "equipe2", "nom": "Deux salariés dans l'équipe", "rec": "+3 de réputation", "k": "staff", "s": 2},
+	{"id": "equipe2", "nom": "Deux salariés dans l'équipe", "rec": "+3 de réputation", "k": "staff", "s": 2, "note": "surtout utile avec trois ponts"},
 	{"id": "reserve", "nom": "Agrandir la réserve une fois", "rec": "+2 de réputation", "k": "niv", "s": 1},
 	{"id": "v25", "nom": "25 voitures rendues par l'équipe", "rec": "Enseigne lumineuse : affluence +5 %", "k": "vEq", "s": 25},
 	{"id": "benef7", "nom": "Bénéfice de 1 500 € sur 7 jours", "rec": "Bouche-à-oreille : affluence +5 %", "k": "b7", "s": 1500},
@@ -490,7 +490,7 @@ func objectifs(zid: String) -> Array:
 	var d := etat_objectifs(zid)
 	var l := []
 	for o: Dictionary in OBJECTIFS:
-		l.append({"id": o.id, "nom": o.nom, "rec": o.rec, "fait": (g.get("obj", {}) as Dictionary).has(o.id), "ok": float(d[o.k]) >= float(o.s)})
+		l.append({"id": o.id, "nom": o.nom, "but": str(o.nom) + (", %s" % o.note if o.has("note") else ""), "rec": o.rec, "fait": (g.get("obj", {}) as Dictionary).has(o.id), "ok": float(d[o.k]) >= float(o.s)})
 	return l
 
 

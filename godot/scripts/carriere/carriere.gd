@@ -30,7 +30,7 @@ var noir: Noir         ## travail au noir dans la cour du studio (js/43), état 
 static func etat_neuf() -> Dictionary:
 	return {"emp": "aucun", "grade": 0, "qual": 0, "mission": null, "missions": 0, "notes": [], "hired": 0, "payFrom": 0, "dipl": {}, "loans": [], "refus": {}, "form": null,
 		"stats": {"jobs": 0, "paid": 0, "vid": 0, "earn": 0.0}, "everMeca": false, "ownZone": null, "coin": false, "t": {}, "soc": {}, "pat": {"g": {}, "gest": {}}, "equipe": {"seq": 0, "g": {}},
-		"car": {}, "deal": {"sold": []}, "noir": {}, "arn": {}, "immo": {}}
+		"car": {}, "deal": {"sold": []}, "noir": {}, "arn": {}, "immo": {}, "but": ""}
 
 
 func _init() -> void:
@@ -578,7 +578,7 @@ func _but_emploi(id: String, nom: String, zone: String) -> Dictionary:
 	if m.is_empty() and attente > 0:
 		m.append("Nouvelle candidature possible dans %d jour%s" % [attente, "s" if attente > 1 else ""])
 	var ou := _zone_du_but(ReglesCarriere.emploi(id).get("req", {}), zone)
-	return {"titre": "Être embauché chez " + nom, "manque": m, "zone": ou, "faisable": ou != zone, "pret": "Tout est prêt : demandez un entretien d'embauche à l'accueil."}
+	return {"id": "emploi:" + id, "titre": "Être embauché chez " + nom, "manque": m, "zone": ou, "faisable": ou != zone, "pret": "Tout est prêt : demandez un entretien d'embauche à l'accueil."}
 
 
 func _but_diplome(id: String, titre: String) -> Dictionary:
@@ -594,10 +594,32 @@ func _but_diplome(id: String, titre: String) -> Dictionary:
 			m.append("Formation en cours, examen à partir du jour %d" % int(c.form.fin))
 	elif m.is_empty() and Partie.argent < float(d.cout):
 		m.append("Inscription : %s (vous : %s)" % [Partie.euros(float(d.cout)), Partie.euros(Partie.argent)])
-	return {"titre": titre, "manque": m, "zone": "ecole", "pret": pret}
+	return {"id": "dipl:" + id, "titre": titre, "manque": m, "zone": "ecole", "pret": pret}
 
 
-## Buts à long terme, dans l'ordre : {titre, manque: ce qui reste à remplir, zone, pret: quoi faire quand rien ne manque}.
+## Le garage suivant d'un patron : le moins cher de ceux qui ne sont pas à lui, en ville d'abord, puis dans les régions ; {} s'il les a tous.
+func _but_garage() -> Dictionary:
+	var a_vendre: Array = Immobilier.catalogue().filter(func(p: Dictionary) -> bool: return p.kind == "garage" and not immo.a(p.id))
+	if a_vendre.is_empty():
+		return {}
+	var en_ville: Array = Monde.zones_ville().map(func(z: Dictionary) -> String: return str(z.id))
+	var proches := a_vendre.filter(func(p: Dictionary) -> bool: return en_ville.has(p.id))
+	var p: Dictionary = (a_vendre if proches.is_empty() else proches).reduce(func(x: Dictionary, y: Dictionary) -> Dictionary: return y if float(y.prix) < float(x.prix) else x)
+	var m := _manque(p.get("req", {}))
+	var apport := Immobilier.apport(p)
+	if Partie.argent < apport:
+		var comptes := 0.0
+		for z: String in garages_possedes():
+			comptes += maxf(0.0, float(Societe.distribuable(societe(z)).payable))
+		m.append("Avoir l'apport : %s sur %s, le reste à crédit (vous : %s)%s" % [Partie.euros(apport), Partie.euros(float(p.prix)), Partie.euros(Partie.argent),
+			" — l'argent de votre garage se verse en dividendes, dans « Compte du garage »" if comptes >= 100.0 else ""])
+	var n := garages_possedes().size()
+	var ou := _zone_du_but(p.get("req", {}), str(p.id))
+	return {"id": "garage:" + str(p.id), "titre": "Acheter un %s garage" % ("deuxième" if n == 1 else "autre"), "manque": m, "zone": ou, "faisable": ou != str(p.id),
+		"pret": "Tout est prêt : %s est à vendre, à crédit avec %s d'apport. Voyez sa porte." % [p.nom, Partie.euros(apport)]}
+
+
+## Buts à long terme, dans l'ordre : {id, titre, manque: ce qui reste à remplir, zone, pret: quoi faire quand rien ne manque}.
 func objectifs() -> Array:
 	var g := []
 	if c.emp == "fondateur":
@@ -608,9 +630,12 @@ func objectifs() -> Array:
 	if c.emp == "patron" or c.emp == "proprio":
 		var suite := patron.suivant(str(e.zone))
 		if not suite.is_empty():
-			g.append({"titre": "Faire grandir votre garage", "manque": ["Recrutez un premier salarié : au comptoir, ou à l'ordinateur du bureau" if employes.effectif(str(e.zone)) == 0 else "Prochain but : %s (« Mon garage », au comptoir)" % (str(suite.nom).left(1).to_lower() + str(suite.nom).substr(1))], "zone": str(e.zone)})
+			g.append({"id": "patron:" + str(e.zone), "titre": "Faire grandir votre garage", "manque": ["Recrutez un premier salarié : au comptoir, ou à l'ordinateur du bureau" if employes.effectif(str(e.zone)) == 0 else "Prochain but : %s (« Mon garage », au comptoir)" % (str(suite.but).left(1).to_lower() + str(suite.but).substr(1))], "zone": str(e.zone)})
+		var achat := _but_garage()
+		if not achat.is_empty():
+			g.append(achat)
 	if e.id == "aucun" and not c.everMeca:
-		g.append({"titre": "Se faire embaucher au Garage du Coin", "manque": ["Présentez-vous au comptoir d'accueil"], "zone": "garage1"})
+		g.append({"id": "apprenti", "titre": "Se faire embaucher au Garage du Coin", "manque": ["Présentez-vous au comptoir d'accueil"], "zone": "garage1"})
 	if c.emp == "apprenti":
 		var m := []
 		if int(c.stats.jobs) < int(pr.jobs):
@@ -618,7 +643,7 @@ func objectifs() -> Array:
 			m.append("Rendre %d voiture%s de plus" % [n, "s" if n > 1 else ""])
 		if niveau("entretien") < int(pr.niv):
 			m.append("Entretien : niveau %d (vous : %d) — vidanges et filtres le font monter" % [int(pr.niv), niveau("entretien")])
-		g.append({"titre": "Devenir mécanicien au Garage du Coin", "manque": m, "zone": "garage1"})
+		g.append({"id": "meca", "titre": "Devenir mécanicien au Garage du Coin", "manque": m, "zone": "garage1"})
 	if not (c.dipl as Dictionary).has("cap"):
 		g.append(_but_diplome("cap", "Passer le CAP de maintenance"))
 	if c.emp == "meca" and not c.coin:
@@ -631,7 +656,7 @@ func objectifs() -> Array:
 			if m.is_empty() and pret > 0.0:
 				zone = "banque"
 			m.append("Avoir %s (vous : %s)%s" % [Partie.euros(prix), Partie.euros(Partie.argent), " — la banque peut vous prêter %s" % Partie.euros(pret) if pret > 0.0 else ""])
-		g.append({"titre": "Reprendre le Garage du Coin", "manque": m, "zone": zone, "faisable": zone != "garage1", "pret": "Tout est prêt : parlez-en au comptoir (%s)." % Partie.euros(prix)})
+		g.append({"id": "reprise", "titre": "Reprendre le Garage du Coin", "manque": m, "zone": zone, "faisable": zone != "garage1", "pret": "Tout est prêt : parlez-en au comptoir (%s)." % Partie.euros(prix)})
 	if not occupe.call(["ventoux", "aurele", "brivio", "ing"]):
 		g.append(_but_emploi("ventoux", "Ventoux Automobiles", "garage2"))
 	if not (c.dipl as Dictionary).has("bts"):
@@ -643,17 +668,17 @@ func objectifs() -> Array:
 	if not (c.dipl as Dictionary).has("ing"):
 		g.append(_but_diplome("ing", "Obtenir le diplôme d'ingénieur"))
 	elif c.emp != "ing":
-		g.append({"titre": "Rejoindre le centre technique comme ingénieur", "manque": _manque(ReglesCarriere.donnees().ingenieur_requis), "zone": "bureau", "pret": "Tout est prêt : présentez-vous au centre technique."})
+		g.append({"id": "emploi:ing", "titre": "Rejoindre le centre technique comme ingénieur", "manque": _manque(ReglesCarriere.donnees().ingenieur_requis), "zone": "bureau", "pret": "Tout est prêt : présentez-vous au centre technique."})
 	if c.emp == "ing" and int(c.grade) < 3:
 		var reste := maxi(0, int(MissionsBE.grade(self).need) - int(c.qual))
-		g.append({"titre": "Devenir %s" % str(ReglesCarriere.donnees().grades_ingenieur[int(c.grade) + 1].n).to_lower(), "manque": ["Valider %d mission%s avec une note d'au moins %d/20" % [reste, "s" if reste > 1 else "", 12 + int(c.grade)]], "zone": "bureau"})
+		g.append({"id": "grade", "titre": "Devenir %s" % str(ReglesCarriere.donnees().grades_ingenieur[int(c.grade) + 1].n).to_lower(), "manque": ["Valider %d mission%s avec une note d'au moins %d/20" % [reste, "s" if reste > 1 else "", 12 + int(c.grade)]], "zone": "bureau"})
 	var manque := conditions_fondation(float(ReglesCarriere.donnees().fondation.capital)).filter(func(x: Dictionary) -> bool: return not x.ok).map(func(x: Dictionary) -> String: return str(x.t))
-	g.append({"titre": "Fonder votre marque", "manque": manque, "zone": "terrain", "pret": "Tout est prêt : rendez-vous au terrain à bâtir."})
+	g.append({"id": "marque", "titre": "Fonder votre marque", "manque": manque, "zone": "terrain", "pret": "Tout est prêt : rendez-vous au terrain à bâtir."})
 	return g
 
 
 ## Acheter sa première voiture : proposé dans « Ma carrière » après le CAP, dès qu'on peut en payer une (comptant ou l'apport d'un crédit).
-## Jamais l'objectif affiché en jeu : rien n'y oblige. [] ou [{titre, manque, zone, pret}].
+## Affiché en jeu seulement si le joueur le choisit : rien n'y oblige. [] ou [{id, titre, manque, zone, pret}].
 func but_voiture() -> Array:
 	if not (c.car as Dictionary).is_empty() or not essai.is_empty() or not (c.dipl as Dictionary).has("cap"):
 		return []
@@ -669,28 +694,45 @@ func but_voiture() -> Array:
 	var apport := Concessions.rond(net * 0.2)
 	if Partie.argent < apport:
 		return []
-	return [{"titre": "Acheter votre première voiture (si vous voulez)", "manque": [], "zone": str(mieux.conc),
+	return [{"id": "voiture", "titre": "Acheter votre première voiture (si vous voulez)", "manque": [], "zone": str(mieux.conc),
 		"pret": "%s : %s, %s, votre vieille voiture reprise. Sur la carte (%s) : « Concessions… »." % [Concessions.conc(str(mieux.conc)).nom, Concessions.nom_offre(mieux),
 			("%s comptant" % Partie.euros(net)) if Partie.argent >= net else "%s maintenant puis à crédit" % Partie.euros(apport), Reglages.nom_touche("carte")]}]
 
 
-## Objectif courant (js/42 currentGoal) : la voiture à rejoindre ou à l'essai, le tutoriel, les premiers pas du patron, sinon le premier but à
-## long terme. Un but dont tout est rempli passe devant les autres : sans cela, la reprise du garage n'était jamais proposée.
-## {titre, aide, zone, voiture?}.
+## Objectif courant (js/42 currentGoal) : la voiture à rejoindre ou à l'essai, la fin de journée, le tutoriel, le but choisi dans « Ma carrière », les premiers pas
+## du patron, sinon le premier but à long terme. Un but dont tout est rempli passe devant les autres : sans cela, la reprise du garage n'était
+## jamais proposée. Un patron ne se voit jamais proposer un emploi. {titre, aide, zone, voiture?}.
 func objectif_courant() -> Dictionary:
-	for t: Dictionary in [_voiture_a_rejoindre(), _fin_de_journee(), tutoriel(), PremiersPasPatron.etape(self)]:
+	for t: Dictionary in [_voiture_a_rejoindre(), _fin_de_journee(), tutoriel()]:
 		if not t.is_empty():
 			t.tuto = true
 			return t
+	if but() == AUCUN_BUT:
+		return {}
 	var g := objectifs()
+	for x: Dictionary in (but_voiture() if but() == "voiture" else []) + g:
+		if x.id == but():
+			return _affiche(x)
+	var pas := PremiersPasPatron.etape(self)
+	if not pas.is_empty():
+		pas.tuto = true
+		return pas
+	var patron_ici: bool = c.emp == "patron" or c.emp == "proprio"
+	if patron_ici:                                        # son garage d'abord, dans l'ordre
+		g = g.filter(func(x: Dictionary) -> bool: return not str(x.id).begins_with("emploi:"))
 	if g.is_empty():
 		return {}
 	var o: Dictionary = g[0]
-	if c.emp != "patron" and c.emp != "proprio":          # patron : son garage d'abord
+	if not patron_ici:
 		for x: Dictionary in g:
 			if (x.manque as Array).is_empty():
 				o = x
 				break
+	return _affiche(o)
+
+
+## Un but tel qu'on l'affiche : ce qu'il faut faire, et où.
+func _affiche(o: Dictionary) -> Dictionary:
 	if (o.manque as Array).is_empty():
 		return {"titre": o.titre, "aide": str(o.get("pret", "")), "zone": o.zone}
 	if o.get("faisable", false):              # il manque encore quelque chose, mais on peut s'en occuper tout de suite : un stage, un prêt
@@ -702,6 +744,19 @@ func objectif_courant() -> Dictionary:
 	if c.emp == "apprenti":              # « Rendre 2 voitures de plus » le dit déjà
 		return {"titre": o.titre, "aide": "\n".join(o.manque), "zone": str(lieu)}
 	return {"titre": o.titre, "aide": "%s\nEn attendant, réparez des voitures : vous y gagnez argent et expérience." % (o.manque as Array)[0], "zone": str(lieu)}
+
+
+const AUCUN_BUT := "aucun"
+
+
+## Le but que le joueur a choisi de suivre (id d'un de ses objectifs), AUCUN_BUT, ou "" : le but conseillé. Un but atteint, ou qui n'est plus
+## possible, n'est plus dans la liste : le but conseillé revient.
+func but() -> String:
+	return str(c.get("but", ""))
+
+
+func choisir_but(id: String) -> void:
+	c.but = id
 
 
 ## Voiture livrée ou prêtée par une concession : où elle est, comment y monter, ce qu'il reste de l'essai.
