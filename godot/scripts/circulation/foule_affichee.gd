@@ -8,7 +8,9 @@ extends RefCounted
 
 const PAS := 20                  ## flottants par personne dans MultiMesh.buffer
 ## selon la qualité (basse, moyenne, haute, ultra) : corps complet jusqu'à (m), personne au-delà de (m), maillage lointain (MaillagePieton.niveau)
-const PORTEES := [[6.0, 110.0, 2], [9.0, 150.0, 2], [14.0, 220.0, 1], [22.0, 260.0, 1]]
+const PORTEES := [[5.0, 75.0, 2], [9.0, 150.0, 2], [14.0, 220.0, 1], [22.0, 260.0, 1]]
+const VOITURES := [130.0, INF, INF, INF]     ## voitures de la circulation : distance de vue selon la qualité (m)
+const OMBRE_VOITURE := 6.0       ## une voiture juste hors champ peut avoir son ombre à l'image (soleil bas)
 const RETRO := 150.0             ## portée du rétroviseur : tant qu'il est affiché, on dessine aussi ce qui est derrière
 const OMBRE := 30.0              ## en Ultra, une personne hors champ garde son ombre jusqu'à cette distance
 
@@ -23,6 +25,7 @@ var _oeil := Vector3.ZERO
 var _p: Array = PORTEES[2]
 var _partout := true             ## pas de caméra : tout le monde
 var _ombres := false
+var _qualite := 2
 
 
 func _init(parent: Node3D, matiere: Material, places: int) -> void:
@@ -48,6 +51,7 @@ func _init(parent: Node3D, matiere: Material, places: int) -> void:
 func debut(cam: Camera3D, qualite: int) -> void:
 	_p = PORTEES[clampi(qualite, 0, 3)]
 	_ombres = qualite >= 3
+	_qualite = clampi(qualite, 0, 3)
 	var loin := MaillagePieton.niveau(int(_p[2]))
 	if rendus[1].multimesh.mesh != loin:
 		rendus[1].multimesh.mesh = loin
@@ -69,6 +73,10 @@ func voit(p: Vector3, rayon: float) -> bool:
 		if c.distance_to(p) > rayon:
 			return false
 	return true
+
+
+func voit_voiture(p: Vector3) -> bool:
+	return _partout or p.distance_to(_oeil) < VOITURES[_qualite] and voit(p, 4.0 + (OMBRE_VOITURE if _qualite >= 1 else 0.0))
 
 
 func ajouter(tampon: PackedFloat32Array, rang: int) -> void:

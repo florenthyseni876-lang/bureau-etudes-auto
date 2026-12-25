@@ -250,7 +250,7 @@ func _eclairer() -> void:
 		s.light_energy = 2.6 * k
 	for i in _lampes.size():
 		_lampes[i].light_energy = lerpf(1.5, 0.55, k)
-		_lampes[i].shadow_enabled = i < 3 and Reglages.qualite >= 2
+		Outils3D.regler_ombre(_lampes[i], i < 3 and Reglages.qualite >= 2)
 
 
 func _process(delta: float) -> void:

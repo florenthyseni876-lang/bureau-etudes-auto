@@ -214,10 +214,9 @@ func _poser_une() -> void:
 		car.construire_modele(x[2], RenduTuning.couleur(int(x[3])))
 		for ph in car.phares:
 			ph.visible = false
+		car.ombre_simplifiee()
 		for g: GeometryInstance3D in car.find_children("*", "GeometryInstance3D", true, false):
 			g.visibility_range_end = minf(g.visibility_range_end, VISIBLE) if g.visibility_range_end > 0.0 else VISIBLE
-			if String(car.get_path_to(g)).begins_with("Roue"):
-				g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF   # celle de la caisse suffit
 		return
 
 

@@ -1545,7 +1545,7 @@ func _ecrire_instances() -> void:
 		_montrees[id] = 0
 	var roues := 0
 	for c in voitures:
-		if c.on and foule.voit(Vector3(c.x, 0.8, c.z), 4.0):
+		if c.on and foule.voit_voiture(Vector3(c.x, 0.8, c.z)):
 			_ecrire_voiture(c, _montrees[c.modele.id], roues)
 			_montrees[c.modele.id] += 1
 			roues += 4

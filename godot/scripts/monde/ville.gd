@@ -93,14 +93,15 @@ func regler_nuit(n: float) -> void:
 
 func regler_qualite(q: int) -> void:
 	_qualite = q
+	Carrosserie.regler_qualite(get_tree(), q)
 	mobilier.regler_qualite(q)
 
 
-## À plus de Regions.VUE du bord de la ville, la brume l'a entièrement cachée : on ne la dessine plus. Les lumières du mobilier
-## restent : ce sont elles aussi qui éclairent les lampadaires des régions.
+## À plus de Regions.VUE du bord de la ville, la brume l'a entièrement cachée : on ne la dessine plus. Le sol reste (c'est
+## aussi celui des régions), les lumières du mobilier également : ce sont elles aussi qui éclairent les lampadaires des régions.
 func _masquer_au_loin(p: Vector3) -> void:
 	var d := Vector2(maxf(0.0, absf(p.x) - BORD), maxf(0.0, absf(p.z) - BORD)).length()
-	var loin := d > Regions.VUE
+	var loin := d > (Regions.VUE_BASSE if _qualite == 0 else Regions.VUE)
 	if loin == _au_loin:
 		return
 	_au_loin = loin
@@ -111,7 +112,7 @@ func _masquer_au_loin(p: Vector3) -> void:
 		_masques.clear()
 		return
 	for n: Node in get_children() + mobilier.get_children():
-		if n is Node3D and n != mobilier and not n is Light3D and (n as Node3D).visible:
+		if n is Node3D and n != mobilier and n.name != &"Sol" and not n is Light3D and (n as Node3D).visible:
 			(n as Node3D).visible = false
 			_masques.append(n)
 
@@ -122,6 +123,7 @@ func _process(_delta: float) -> void:
 		return
 	_masquer_au_loin(cam.global_position)
 	mobilier.suivre_camera(cam.global_position)
+	mobilier.trier(cam)
 	# garages aménagés par la ville (le Garage du Coin est réglé par jeu.gd)
 	for id: String in garages:
 		var g: Garage = garages[id]

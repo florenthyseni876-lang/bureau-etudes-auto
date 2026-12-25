@@ -44,6 +44,8 @@ func _ready() -> void:
 			push_warning("Plan inconnu : " + nom)
 			continue
 		Partie.minute = plans[nom][0]
+		for salle: Interieur in [(jeu.get_meta("carriere") as Carriere).logis, (jeu.get_meta("carriere") as Carriere).usines]:
+			salle.sortir()                  # salle où le plan précédent est resté : la ville y est cachée
 		if jeu.camera.mode == "libre":      # caméra posée par le plan précédent
 			jeu.camera.changer_mode("pieton" if jeu.mode == "pieton" else "poursuite")
 		await (plans[nom][1] as Callable).call()

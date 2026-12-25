@@ -3,14 +3,30 @@ extends SuiteTests
 ## (derrière la caméra, au bout du monde, au-dessus du plafond d'une salle).
 ## Les vues sont celles des captures ; coût réel, ombres et réglages : outils/mesure_affichage.sh.
 
-## vue → [milliers de triangles, surfaces] au plus, sans simplification au loin, réglage haut, rues vides
-const BUDGETS := {}
+## vue → [réglage haut, réglage bas], chacun [milliers de triangles, surfaces] au plus, sans simplification au loin, rues vides
+const BUDGETS := {
+	"monde_rue_jour": [[295, 265], [195, 160]],
+	"monde_garage1_exterieur": [[215, 210], [140, 125]],
+	"hall_pieces": [[235, 150], [205, 100]],
+	"hall_banque": [[305, 200], [265, 170]],
+	"hall_pieces3": [[140, 190], [140, 190]],
+	"regions_pins_concession": [[75, 100], [75, 100]],
+	"monde_concession_rd": [[175, 155], [160, 145]],
+	"concession_hall": [[320, 240], [245, 175]],
+	"concession_hall_jour": [[295, 225], [270, 185]],
+	"usine_vallon": [[405, 280], [140, 190]],
+	"usine_marchand": [[185, 120], [165, 130]],
+	"logis_studio": [[10, 25], [10, 25]],
+	"logis_villa": [[115, 25], [115, 25]],
+}
 
 
 func tests() -> Array:
 	return [
-		["Budget d'affichage de chaque lieu", _test_budgets],
+		["Budget d'affichage de chaque lieu, en réglage haut et en réglage bas", _test_budgets],
+		["Réglage bas : nettement moins de triangles et un tiers d'appels en moins dans la rue ; tout revient en réglage haut", _test_reglage_bas],
 		["Passants et voitures : seulement ceux que l'on voit, plus simples au loin ; tous derrière soi avec le rétroviseur", _test_foule],
+		["Chaque voiture se voit à toute distance : corps détaillé ou corps simple, jamais aucun des deux", _test_voitures_entieres],
 		["La ville au loin n'est plus dessinée, ses lampadaires éclairent encore les régions ; elle revient en approchant", _test_ville_au_loin],
 		["Sous la ville : rien de la surface n'est dessiné, le soleil est éteint, les ombres des lampes suivent le réglage", _test_salles],
 	]
@@ -37,19 +53,47 @@ func _voir(plans: Dictionary, vue: String) -> Dictionary:
 
 func _test_budgets() -> Array:
 	Partie.temps_fige = true
+	(jeu.get_node("Circulation") as Circulation).imposer_densite(0, 0)
 	var plans := _plans()
 	var notes: Array[String] = []
 	var trop: Array[String] = []
 	for vue: String in BUDGETS:
+		Reglages.modifier("qualite", 2)
 		var c := await _voir(plans, vue)
-		var b: Array = BUDGETS[vue]
-		notes.append("%s %d k, %d" % [vue, c.triangles / 1000, c.surfaces])
-		if c.triangles > int(b[0]) * 1000 or c.surfaces > int(b[1]):
-			var cles: Array = c.morceaux.keys()
-			cles.sort_custom(func(x: String, y: String) -> bool: return c.morceaux[x][0] > c.morceaux[y][0])
-			trop.append("%s (budget %d k, %d ; surtout %s)" % [vue, b[0], b[1], ", ".join(cles.slice(0, 3))])
+		for i in 2:
+			if i == 1:
+				Reglages.modifier("qualite", 0)
+				await _images(4)
+				c = CompteAffichage.new(jeu).compter(get_viewport().get_camera_3d())
+			var b: Array = BUDGETS[vue][i]
+			notes.append("%s%s %d k, %d" % [vue, " (bas)" if i else "", c.triangles / 1000, c.surfaces])
+			if c.triangles > int(b[0]) * 1000 or c.surfaces > int(b[1]):
+				var cles: Array = c.morceaux.keys()
+				cles.sort_custom(func(x: String, y: String) -> bool: return c.morceaux[x][0] > c.morceaux[y][0])
+				trop.append("%s%s (budget %d k, %d ; surtout %s)" % [vue, " (bas)" if i else "", b[0], b[1], ", ".join(cles.slice(0, 3))])
+	Reglages.modifier("qualite", 2)
 	Partie.temps_fige = false
 	return [trop.is_empty(), "triangles et surfaces : %s ; hors budget : %s" % [" · ".join(notes), ", ".join(trop) if trop else "aucun"]]
+
+
+func _test_reglage_bas() -> Array:
+	Partie.temps_fige = true
+	var plans := _plans()
+	var releves: Array = []
+	Reglages.modifier("qualite", 2)
+	await Regions.instance.preparer_autour(0.0, 0.0, true)
+	await _voir(plans, "monde_rue_jour")
+	await _images(30)
+	for q: int in [2, 0, 2]:
+		Reglages.modifier("qualite", q)
+		await _images(4)
+		releves.append(CompteAffichage.new(jeu).compter(get_viewport().get_camera_3d()))
+	Partie.temps_fige = false
+	var r := {}
+	r.triangles = releves[1].triangles < releves[0].triangles * 0.7      # la moitié avec les forêts autour de la ville, pas toujours construites ici
+	r.surfaces = releves[1].surfaces < releves[0].surfaces * 0.7
+	r.retour = releves[2].triangles > releves[0].triangles * 0.88 and releves[2].surfaces > releves[0].surfaces * 0.85      # les abords se construisent encore
+	return [r.values().all(func(v: bool) -> bool: return v), "%s ; %s" % [r, releves.map(func(c: Dictionary) -> String: return "%d k, %d" % [c.triangles / 1000, c.surfaces])]]
 
 
 func _test_foule() -> Array:
@@ -92,17 +136,37 @@ func _test_foule() -> Array:
 	return [r.values().all(func(v: bool) -> bool: return v), "%s ; %d personnes dehors, %d dans le champ, %d dessinées ; %d voitures dessinées" % [r, gens.size(), vus, avant, montrees]]
 
 
+func _test_voitures_entieres() -> Array:
+	var trous: Array[String] = []
+	var voitures := get_tree().get_nodes_in_group(&"carrosseries")
+	for q: int in [2, 0, 2]:
+		Reglages.modifier("qualite", q)
+		await _images(1)
+		for c: Carrosserie in voitures:
+			var loin: Array[Node] = c.find_children("Lointain", "MeshInstance3D", true, false)
+			if loin.is_empty():
+				continue
+			var simple := loin[0] as MeshInstance3D
+			# le corps simple commence avant la fin du détaillé, malgré les marges et l'écart entre leurs centres
+			var ecart := (c.caisse.global_transform * c.caisse.get_aabb()).get_center().distance_to((simple.global_transform * simple.get_aabb()).get_center())
+			if simple.visibility_range_begin + simple.visibility_range_begin_margin + ecart > c.caisse.visibility_range_end - c.caisse.visibility_range_end_margin \
+					or simple.visibility_range_end > 0.0 and simple.visibility_range_end < c.caisse.visibility_range_end + 10.0:
+				trous.append("%s (réglage %d) : simple dès %.1f m, détaillé jusqu'à %.1f m, écart %.2f, simple jusqu'à %.1f m, %s" % [c.modele_id, q, simple.visibility_range_begin, c.caisse.visibility_range_end, ecart, simple.visibility_range_end, c.get_path()])
+	return [voitures.size() > 0 and trous.is_empty(), "%d voitures ; trous : %s" % [voitures.size(), trous.slice(0, 5)]]
+
+
 func _test_ville_au_loin() -> Array:
 	var r := {}
 	jeu.descendre()
 	jeu.camera.changer_mode("libre")
-	var facades := func() -> int: return jeu.ville.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D and (n as Node3D).visible).size()
+	var facades := func() -> int: return jeu.ville.get_children().filter(func(n: Node) -> bool: return n is MeshInstance3D and n.name != &"Sol" and (n as Node3D).visible).size()
 	var ici: int = facades.call()
 	Partie.minute = 22.0 * 60.0
 	await Regions.instance.preparer_autour(0.0, 1300.0, true)
 	jeu.camera.global_position = Vector3(2.0, 2.0, 1300.0)
 	await _images(40)
 	r.masquee = facades.call() == 0
+	r.sol = (jeu.ville.get_node("Sol") as Node3D).is_visible_in_tree()
 	r.lampadaires = jeu.ville.mobilier._lumieres.any(func(l: Light3D) -> bool: return l.is_visible_in_tree() and l.light_energy > 0.0)
 	jeu.camera.global_position = Vector3(2.0, 2.0, 900.0)
 	await _images(3)
@@ -123,7 +187,7 @@ func _test_salles() -> Array:
 		await _images(6)
 		jeu.camera.changer_mode("pieton")
 		await _images(2)
-		var dehors: Array = compte.compter(get_viewport().get_camera_3d()).morceaux.keys().filter(func(k: String) -> bool: return k.begins_with("Ville/") or k.begins_with("Regions/") or k.begins_with("Circulation/") or k.begins_with("Garage/"))
+		var dehors: Array = compte.compter(get_viewport().get_camera_3d()).morceaux.keys().filter(func(k: String) -> bool: return k.begins_with("Ville/") or k.begins_with("Regions/") or k.begins_with("Circulation/") or k.begins_with("Garage/") or k.begins_with("Police/") or k.begins_with("AVendre"))
 		r[salle[0]] = dehors.is_empty() and not jeu.ciel.soleil.visible
 		if salle[0] == "logement":
 			var ombres := func() -> int: return car.logis._lampes.filter(func(l: OmniLight3D) -> bool: return l.shadow_enabled).size()

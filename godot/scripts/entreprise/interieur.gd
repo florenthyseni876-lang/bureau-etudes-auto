@@ -65,7 +65,7 @@ func _quitter() -> void:
 	_racine = null
 
 
-## La ville, les régions, la circulation et les voitures ; pas l'autre joueur, qui peut être dans la salle.
+## La ville, les régions, la circulation, le commissariat, les panneaux et les voitures ; pas l'autre joueur, qui peut être dans la salle.
 func _cacher_la_surface(oui: bool) -> void:
 	var jeu := carriere.jeu
 	jeu.ciel.sous_terre = oui
@@ -75,11 +75,12 @@ func _cacher_la_surface(oui: bool) -> void:
 				n.visible = true
 		_caches.clear()
 		return
-	var surface: Array = [jeu.ville, jeu.garage, Regions.instance, jeu.get_node_or_null("Circulation")]
+	var surface: Array = [jeu.ville, jeu.garage, Regions.instance, jeu.get_node_or_null("Circulation"), jeu.get_node_or_null("Police/Commissariat"), jeu.get_node_or_null("Police/PanneauxLimite")]
 	surface.append_array(jeu.voitures)
-	for n: Node3D in surface:
-		if n != null and n.visible:
-			n.visible = false
+	surface.append_array(jeu.get_children().filter(func(n: Node) -> bool: return String(n.name).begins_with("AVendre_")))
+	for n: Node in surface:
+		if n is Node3D and (n as Node3D).visible:
+			(n as Node3D).visible = false
 			_caches.append(n)
 
 

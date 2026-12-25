@@ -31,9 +31,12 @@ func _ready() -> void:
 	Partie.temps_fige = true
 	# arguments lus AVANT de créer la partie (le menu et l'aide affichent alors les bonnes lettres)
 	var demandes: Array = []
+	Reglages.qualite = 2      # sinon : le réglage conseillé à la carte de cette machine (bas en rendu logiciel)
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--clavier="):
 			Reglages.disposition = 1 if a.get_slice("=", 1) == "azerty" else 2   # comme le réglage « Lettres affichées »
+		elif a.begins_with("--qualite="):
+			Reglages.qualite = clampi(int(a.get_slice("=", 1)), 0, 3)
 		elif a != "":
 			demandes.append(a)
 	Sauvegarde.fichier = "user://captures_sauvegarde.json"
@@ -50,6 +53,8 @@ func _ready() -> void:
 			push_warning("Capture inconnue : " + nom)
 			continue
 		Partie.minute = plans[nom][0]
+		for salle: Interieur in [(jeu.get_meta("carriere") as Carriere).logis, (jeu.get_meta("carriere") as Carriere).usines]:
+			salle.sortir()                  # salle où le plan précédent est resté : la ville y est cachée
 		if jeu.camera.mode == "libre":      # caméra posée par le plan précédent
 			jeu.camera.changer_mode("pieton" if jeu.mode == "pieton" else "poursuite")
 		await (plans[nom][1] as Callable).call()
@@ -60,6 +65,8 @@ func _ready() -> void:
 		# autre définition que 1280 × 720 (RESOLUTION=1366x768 outils/captures.sh …) : suffixe « _1366x768 »
 		if img.get_size() != Vector2i(1280, 720):
 			fichier += "_%dx%d" % [img.get_width(), img.get_height()]
+		if Reglages.qualite != 2:                                  # autre réglage que « Haute » : suffixe « _bas », « _moyen », « _ultra »
+			fichier += ["_bas", "_moyen", "", "_ultra"][Reglages.qualite]
 		var chemin := dossier.path_join(fichier + ".png")
 		img.save_png(chemin)
 		print("Capture : ", chemin, " (", img.get_width(), "×", img.get_height(), ")")
