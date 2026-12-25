@@ -537,7 +537,7 @@ func _test_stage_obligatoire() -> Array:
 	r.en_cours = "stage en cours, fini au jour %d" % (Partie.jour + 2) in str(car.objectif_courant().aide) and car.objectif_courant().zone == "garage1"
 	Partie.jour += 2
 	car.nouveau_jour(Partie.jour)
-	r.apres = car.niveau("moteur") == 2 and not car.stage_obligatoire("moteur") and str(car.objectif_courant().aide) == "Moteur : niveau 3 (vous : 2)"
+	r.apres = car.niveau("moteur") == 2 and not car.stage_obligatoire("moteur") and str(car.objectif_courant().aide).begins_with("Moteur : niveau 3 (vous : 2)\n")
 	# et les clients en confient alors
 	var venus := 0
 	for i in 60:

@@ -577,7 +577,8 @@ func _but_emploi(id: String, nom: String, zone: String) -> Dictionary:
 	var attente := int(c.refus.get(id, 0)) - Partie.jour
 	if m.is_empty() and attente > 0:
 		m.append("Nouvelle candidature possible dans %d jour%s" % [attente, "s" if attente > 1 else ""])
-	return {"titre": "Être embauché chez " + nom, "manque": m, "zone": _zone_du_but(ReglesCarriere.emploi(id).get("req", {}), zone), "pret": "Tout est prêt : demandez un entretien d'embauche à l'accueil."}
+	var ou := _zone_du_but(ReglesCarriere.emploi(id).get("req", {}), zone)
+	return {"titre": "Être embauché chez " + nom, "manque": m, "zone": ou, "faisable": ou != zone, "pret": "Tout est prêt : demandez un entretien d'embauche à l'accueil."}
 
 
 func _but_diplome(id: String, titre: String) -> Dictionary:
@@ -630,7 +631,7 @@ func objectifs() -> Array:
 			if m.is_empty() and pret > 0.0:
 				zone = "banque"
 			m.append("Avoir %s (vous : %s)%s" % [Partie.euros(prix), Partie.euros(Partie.argent), " — la banque peut vous prêter %s" % Partie.euros(pret) if pret > 0.0 else ""])
-		g.append({"titre": "Reprendre le Garage du Coin", "manque": m, "zone": zone, "pret": "Tout est prêt : parlez-en au comptoir (%s)." % Partie.euros(prix)})
+		g.append({"titre": "Reprendre le Garage du Coin", "manque": m, "zone": zone, "faisable": zone != "garage1", "pret": "Tout est prêt : parlez-en au comptoir (%s)." % Partie.euros(prix)})
 	if not occupe.call(["ventoux", "aurele", "brivio", "ing"]):
 		g.append(_but_emploi("ventoux", "Ventoux Automobiles", "garage2"))
 	if not (c.dipl as Dictionary).has("bts"):
@@ -692,6 +693,8 @@ func objectif_courant() -> Dictionary:
 				break
 	if (o.manque as Array).is_empty():
 		return {"titre": o.titre, "aide": str(o.get("pret", "")), "zone": o.zone}
+	if o.get("faisable", false):              # il manque encore quelque chose, mais on peut s'en occuper tout de suite : un stage, un prêt
+		return {"titre": o.titre, "aide": str((o.manque as Array)[0]), "zone": o.zone}
 	# pas encore prêt : c'est au travail que l'on gagne argent, niveaux et réputation ; le lieu du but ne sert à rien pour l'instant
 	var lieu: Variant = employeur().zone
 	if c.emp in ["patron", "proprio", "ing"] or lieu == null:
