@@ -133,6 +133,28 @@ static func fusionner(liste: Array) -> GeoVoiture:
 
 ## Tableaux de surface pour Godot (triangles retournés : face avant dans le sens horaire). Sans ressource : utilisable
 ## depuis un fil de travail.
+## Copie simplifiée (niveau 0, 1… du simplificateur de Godot), sans les sommets devenus inutiles.
+func simplifier(niveau: int) -> GeoVoiture:
+	var im := ImporterMesh.new()
+	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, vers_tableaux())
+	im.generate_lods(60.0, 25.0, [])
+	if im.get_surface_lod_count(0) == 0:
+		return self
+	var idx := im.get_surface_lod_indices(0, mini(niveau, im.get_surface_lod_count(0) - 1))
+	var g := GeoVoiture.new()
+	var place := {}
+	for k in range(0, idx.size(), 3):
+		for v: int in [idx[k], idx[k + 2], idx[k + 1]]:      # vers_tableaux inverse le sens des triangles : on le remet
+			if not place.has(v):
+				place[v] = g.p.size()
+				g.p.append(p[v])
+				g.n.append(n[v])
+				if not c.is_empty():
+					g.c.append(c[v])
+			g.i.append(place[v])
+	return g
+
+
 func vers_tableaux() -> Array:
 	var tab := []
 	tab.resize(Mesh.ARRAY_MAX)

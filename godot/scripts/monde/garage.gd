@@ -23,6 +23,8 @@ const EPAISSEUR := 0.3
 const PORTE_H := 3.8               ## hauteur des portes sectionnelles
 const LARGEUR_PORTE := 3.6
 const DISTANCE_INTERIEUR := 75.0   ## l'intérieur n'est dessiné qu'à moins de 75 m
+const DISTANCE_INTERIEUR_BASSE := 27.0   ## même chose en réglage bas, vu du dehors
+var _portee := DISTANCE_INTERIEUR
 
 ## Garages présents dans la scène, par identifiant de zone.
 static var par_zone := {}
@@ -497,18 +499,28 @@ func regler_jour(jour: float, qualite: int, camera: Vector3) -> void:
 		return
 	var r := Monde.emprise(zone)
 	var proche := r.grow(6.0).has_point(Vector2(camera.x, camera.z))
+	_accorder_portee(DISTANCE_INTERIEUR_BASSE if qualite == 0 and not proche else DISTANCE_INTERIEUR)
 	var loin := not r.grow(40.0).has_point(Vector2(camera.x, camera.z))
 	for jp in jour_portes:
 		jp.light_energy = 2.5 * jour
 		jp.visible = jour > 0.05 and not loin
-		jp.shadow_enabled = qualite >= 3 and proche and jp == jour_portes[0]
+		Outils3D.regler_ombre(jp, qualite >= 3 and proche and jp == jour_portes[0])
 	if proche:
 		_choisir_lampe_ombre(camera)
 	for l in lumieres:
 		l.visible = not loin
-		l.shadow_enabled = bool(l.get_meta("ombre", false)) and proche and (qualite >= 3 or (qualite == 2 and l == _lampe_ombre))
+		Outils3D.regler_ombre(l, bool(l.get_meta("ombre", false)) and proche and (qualite >= 3 or (qualite == 2 and l == _lampe_ombre)))
 	mat_fenetre.emission_energy_multiplier = lerpf(0.05, 0.9, jour)
 	_regler_ombres_interieur(proche)
+
+
+func _accorder_portee(voulue: float) -> void:
+	if not construit or is_equal_approx(_portee, voulue):
+		return
+	for g: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+		if is_equal_approx(g.visibility_range_end, _portee):
+			g.visibility_range_end = voulue
+	_portee = voulue
 
 
 ## En qualité Haute, un seul projecteur porte des ombres : celui du pont le plus proche (chacun redessine ce qu'il éclaire).

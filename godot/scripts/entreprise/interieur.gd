@@ -1,7 +1,8 @@
 class_name Interieur
 extends Node3D
 ## Salle posée sous la ville, à l'aplomb de son bâtiment (logements, usines) : bâtie quand on y entre, retirée quand on en
-## sort. Pendant la visite, le sol du piéton est celui de la salle, la ville est cachée et la lumière est celle d'un intérieur.
+## sort. Pendant la visite, le sol du piéton est celui de la salle, tout ce qui est en surface est caché (rien ne dit au moteur
+## qu'un plafond le masque : il le dessinait entier), le soleil est éteint et la lumière est celle d'un intérieur.
 ## Les classes filles construisent dans `_racine` et ferment avec `sortir()`.
 
 const PROFONDEUR := -30.0       ## hauteur du sol des salles
@@ -14,6 +15,7 @@ var _racine: Node3D
 var _murs: StaticBody3D
 var _loin := 0.0
 var _brume := false
+var _caches: Array[Node3D] = []    ## ce qui était visible en surface à l'entrée, à remontrer en sortant
 
 
 static func matiere() -> ShaderMaterial:
@@ -43,7 +45,7 @@ func _accueillir(depart: Vector3, cap: float) -> void:
 	jeu.pieton.placer(_racine.to_global(depart), _racine.rotation.y + cap)
 	_loin = jeu.camera.far
 	jeu.camera.far = 70.0
-	jeu.ville.visible = false
+	_cacher_la_surface(true)
 	_brume = jeu.ciel.environnement.fog_enabled
 	jeu.ciel.environnement.fog_enabled = false
 
@@ -57,10 +59,30 @@ func _quitter() -> void:
 	dedans = ""
 	jeu.pieton.sol = jeu.ville.hauteur_sol
 	jeu.camera.far = _loin
-	jeu.ville.visible = true
+	_cacher_la_surface(false)
 	jeu.ciel.environnement.fog_enabled = _brume
 	_racine.queue_free()
 	_racine = null
+
+
+## La ville, les régions, la circulation, le commissariat, les panneaux et les voitures ; pas l'autre joueur, qui peut être dans la salle.
+func _cacher_la_surface(oui: bool) -> void:
+	var jeu := carriere.jeu
+	jeu.ciel.sous_terre = oui
+	if not oui:
+		for n in _caches:
+			if is_instance_valid(n):
+				n.visible = true
+		_caches.clear()
+		carriere.immo.maj_monde()      # un bien acheté pendant la visite (ou par l'associé) n'a plus son panneau
+		return
+	var surface: Array = [jeu.ville, jeu.garage, Regions.instance, jeu.get_node_or_null("Circulation"), jeu.get_node_or_null("Police/Commissariat"), jeu.get_node_or_null("Police/PanneauxLimite")]
+	surface.append_array(jeu.voitures)
+	surface.append_array(jeu.get_children().filter(func(n: Node) -> bool: return String(n.name).begins_with("AVendre_")))
+	for n: Node in surface:
+		if n is Node3D and (n as Node3D).visible:
+			(n as Node3D).visible = false
+			_caches.append(n)
 
 
 ## Ressort devant la porte du bâtiment.

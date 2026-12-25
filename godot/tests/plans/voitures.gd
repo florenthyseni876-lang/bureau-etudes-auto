@@ -33,6 +33,7 @@ func plans() -> Dictionary:
 		"voitures_formes": [15.0 * 60, _plan_formes],
 		"voitures_silhouettes": [15.0 * 60, _plan_silhouettes],
 		"voitures_marques": [15.0 * 60, _plan_marques],
+		"voitures_simples": [15.0 * 60, _plan_simples],
 		"voitures_legers": [15.0 * 60, _plan_legers],
 		"voitures_exterieurs": [15.0 * 60, _plan_exterieurs],
 		"voitures_dessous": [11.0 * 60, _plan_sous_les_voitures],
@@ -498,6 +499,40 @@ func _plan_legers() -> void:
 	var l := GabaritsVoiture.MODELES.keys()
 	for k in ceili(l.size() / 15.0):
 		(await _planche_exterieurs(l.slice(k * 15, k * 15 + 15))).save_png("res://captures/voitures_leger_%d.png" % (k + 1))
+
+
+## Corps simple des 66 modèles (celui des voitures au loin), sous le corps détaillé vu du même endroit : ils doivent se confondre.
+func _plan_simples() -> void:
+	leger = true
+	_preparer_studio()
+	for c in _studio.get_children():
+		if c is Carrosserie:
+			c.queue_free()
+	var teintes := [Color("8a1c1c"), Color("20406b"), Color("8d9298"), Color("c9cac6"), Color("4c5a45")]
+	var l := GabaritsVoiture.MODELES.keys()
+	_camera.fov = 26.0
+	for k in ceili(l.size() / 24.0):
+		var lot: Array = l.slice(k * 24, k * 24 + 24)
+		var planche := Image.create(8 * 240, ceili(lot.size() / 8.0) * 540, false, Image.FORMAT_RGB8)
+		for i in lot.size():
+			var c := _poser(lot[i], Vector3.ZERO, 0.0, teintes[i % 5])
+			for j in 4:
+				if j == 2:
+					for g: GeometryInstance3D in c.find_children("*", "GeometryInstance3D", true, false):
+						g.visible = g.visibility_range_begin > 0.0 or g.name == "Plaque"   # la plaque reste visible jusqu'à 40 m
+						g.visibility_range_begin = 0.0
+				_camera.global_position = STUDIO + (Vector3(6.5, 2.2, 9.0) if j % 2 == 0 else Vector3(6.5, 2.2, -9.0))
+				_camera.look_at(STUDIO + Vector3(0, 0.75, 0))
+				await _attendre(3)
+				await RenderingServer.frame_post_draw
+				var im := get_viewport().get_texture().get_image()
+				im.convert(Image.FORMAT_RGB8)
+				im = im.get_region(Rect2i(160, 90, 960, 540))
+				im.resize(240, 135, Image.INTERPOLATE_LANCZOS)
+				planche.blit_rect(im, Rect2i(0, 0, 240, 135), Vector2i((i % 8) * 240, (i / 8) * 540 + j * 135))
+			c.queue_free()
+			await _attendre(1)
+		planche.save_png("res://captures/voitures_simple_%d.png" % (k + 1))
 
 
 ## Une planche par marque inventée : toute sa gamme, de face et de dos.

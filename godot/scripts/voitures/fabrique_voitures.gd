@@ -204,7 +204,7 @@ static func _calculer_chrono(car: Dictionary) -> Dictionary:
 static func assembler(calc: Dictionary) -> Dictionary:
 	var t0 := Time.get_ticks_usec()
 	var m := calc.duplicate()
-	for k: String in ["caisse", "capot", "interieur", "dessous", "baie", "lointain"]:
+	for k: String in ["caisse", "capot", "interieur", "dessous", "baie", "lointain", "ombre"]:
 		m[k] = (calc[k] as MaillageDiffere).construire()
 	var roues := {}
 	for cote: String in calc.roues:
@@ -382,10 +382,11 @@ static func _construire(car: Dictionary) -> Dictionary:
 		lm.ajouter((rl.jante as GeoVoiture), func() -> Material: return MateriauxVoiture.jante(genre_jante), "jante")
 		roues["av" if av else "ar"] = {"roue": rm, "roue_nue": rn, "frein": fm, "loin": lm, "rt": t.rt, "w": t.w, "rw": r.rw, "nn": nn}
 
+	var loin := _lointain(S, o)
 	return {
 		"id": str(car.id), "car": car, "S": S,
 		"caisse": caisse, "surfaces": index_surfaces, "capot": capot_mesh, "interieur": interieur, "dessous": dessous,
-		"baie": baie_mesh, "baie_params": baie.params, "bloc_moteur": baie.bloc, "roues": roues, "lointain": _lointain(S, o.glass),
+		"baie": baie_mesh, "baie_params": baie.params, "bloc_moteur": baie.bloc, "roues": roues, "lointain": loin[0], "ombre": loin[1],
 		"triangles": triangles, "n_tranches": S.n_tranches,
 		"geo_coque": g_coque, "geo_habitacle": g_hab, "pieces_caisse": o,
 		"chassis": ch, "chassis_params": chassis_params, "ancres": ancres, "habitacle": hab,
@@ -397,8 +398,9 @@ static func _construire(car: Dictionary) -> Dictionary:
 
 
 ## Niveau de détail lointain : coque et habitacle à une tranche sur trois et un point sur deux, toit fermé,
-## vitres sombres opaques ; deux surfaces.
-static func _lointain(S: FormeCaisse, vitres: Array) -> MaillageDiffere:
+## vitres sombres opaques ; deux surfaces. Phares, feux, calandre, boucliers et joints sont dans la seconde, simplifiés : sans eux, la
+## voiture changeait de visage quand on s'approchait.
+static func _lointain(S: FormeCaisse, o: Dictionary) -> Array:
 	var choix := []
 	for k in S.zs.size():
 		if k % 3 == 0 or k == S.zs.size() - 1:
@@ -427,7 +429,14 @@ static func _lointain(S: FormeCaisse, vitres: Array) -> MaillageDiffere:
 		hab.append(r)
 	var g_hab := GeoVoiture.loft(hab, true)
 	var m := MaillageDiffere.new()
-	var peinture := GeoVoiture.fusionner([coque, g_hab])
+	var peinture := GeoVoiture.fusionner([coque, g_hab]).simplifier(0)
 	m.ajouter(peinture, func() -> Material: return MateriauxVoiture.peinture(Color.GRAY), "peinture")
-	m.ajouter(GeoVoiture.fusionner(vitres), func() -> Material: return MateriauxVoiture.uni(Color(0.03, 0.04, 0.05), 0.08, 0.6), "vitrage")
-	return m
+	var reste := GeoVoiture.new()
+	for x: Array in [[o.dark, Color(0.035, 0.036, 0.04), 1], [o.trim, Color(0.12, 0.125, 0.135), 0], [o.glass, Color(0.2, 0.22, 0.24), -1],
+			[o.chrome, Color(0.5, 0.52, 0.55), 0], [o.head, Color(0.75, 0.78, 0.82), -1], [o.tail, Color(0.45, 0.02, 0.02), -1]]:
+		var g := GeoVoiture.fusionner(x[0]).colorer(x[1])
+		reste.ajouter(g if int(x[2]) < 0 or g.nb_sommets() == 0 else g.simplifier(x[2]))
+	var ombre := MaillageDiffere.new()       # coque et habitacle fermés : assez pour l'ombre d'une voiture garée
+	ombre.ajouter(peinture, func() -> Material: return null, "ombre")
+	m.ajouter(reste, func() -> Material: return MateriauxVoiture.lointain(), "vitrage")
+	return [m, ombre]
