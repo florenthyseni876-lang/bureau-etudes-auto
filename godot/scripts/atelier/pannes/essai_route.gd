@@ -7,9 +7,11 @@ extends Node
 ##   démarrage et ralenti (au volant) · à froid (roule dans les 25 premières secondes) · accélération (> 10 m/s) ·
 ##   vitesse stabilisée (> 12 m/s pendant 3 s) · moteur chaud (après 22 s) · bosses (> 6 m/s pendant 4 s) ·
 ##   virage (lacet > 0,45 rad/s au-dessus de 5 m/s) · freinage (perte de 6 m/s en moins de 4 s après un pic > 8 m/s).
+## Une voiture sans panne à trouver, à peine déplacée (rue → pont, pont → cour), n'a pas fait d'essai : ni bilan ni expérience.
 ## À la fin : kilomètres ajoutés, expérience de diagnostic (+5 au premier essai), panneau « Essai terminé ».
 ## Événement : « pannes:essai » {ordre, indices, metres}.
 
+const DEPLACEMENT := 300.0      ## m
 const DISTANCE_SORTIE := 25.0   ## m du pont principal : au-delà, la voiture est sur la route
 
 var atelier: Atelier
@@ -125,6 +127,8 @@ func terminer() -> Dictionary:
 	ess = {}
 	var o: Dictionary = e.o
 	if not atelier.ordres.has(o):
+		return {}
+	if Diagnostic.trouvee(o) and float(e.m) < DEPLACEMENT:      # rien à chercher : on l'a seulement amenée au pont ou dans la cour
 		return {}
 	o.km = float(o.km) + roundf(float(e.m) / 1000.0)
 	o.essai = 1

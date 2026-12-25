@@ -67,6 +67,8 @@ static func ouvrir(car: Carriere, cid: String, onglet := -1) -> Panneau:
 		p.texte(o, "[color=#c8ccd2]Achat comptant, ou à crédit avec 20 % d'apport (le reste est emprunté à la banque, remboursé chaque jour de jeu). Les occasions changent chaque jour ; la voiture achetée vous attend sur la place de livraison. Votre voiture actuelle est reprise par la concession, ou rangée dans votre garage privé si vous avez un logement avec une place libre.[/color]")
 	if onglet >= 0:
 		p.choisir_onglet(mini(onglet, listes.size() - 1))
+	elif listes.size() > 1 and not neufs.any(func(of: Dictionary) -> bool: return Partie.argent >= Concessions.rond(maxf(0.0, float(of.prix) - rep) * 0.2)):
+		p.choisir_onglet(1)                   # aucune neuve à sa portée, même à crédit : les occasions d'abord
 	p.bouton_pied("Fermer", p.fermer, true)
 	Interface.ouvrir(p)
 	return p

@@ -521,6 +521,8 @@ func nouveau_jour(d: int) -> void:
 
 func tutoriel() -> Dictionary:
 	if c.emp == "aucun" and not c.everMeca and int(c.stats.jobs) == 0:
+		if jeu.mode == "pieton" and jeu.garage.contient(jeu.pieton.global_position):
+			return {"titre": "Présentez-vous au comptoir du Garage du Coin", "aide": "Visez le comptoir d'accueil et appuyez sur %s : on vous prendra comme apprenti." % Reglages.nom_touche("interagir"), "zone": "garage1"}
 		return {"titre": "Présentez-vous au comptoir du Garage du Coin", "aide": "Roulez jusqu'au faisceau jaune, %s pour descendre, puis au comptoir d'accueil, %s : on vous prendra comme apprenti." % [Reglages.nom_touche("voiture"), Reglages.nom_touche("interagir")], "zone": "garage1"}
 	var tune := int(c.stats.get("tune", 0))      # voitures préparées rendues (js/58)
 	if Tuning.EMPLOIS.has(c.emp):
@@ -654,7 +656,13 @@ func objectif_courant() -> Dictionary:
 			if (x.manque as Array).is_empty():
 				o = x
 				break
-	return {"titre": o.titre, "aide": str((o.manque as Array)[0]) if not (o.manque as Array).is_empty() else str(o.get("pret", "")), "zone": o.zone}
+	if (o.manque as Array).is_empty():
+		return {"titre": o.titre, "aide": str(o.get("pret", "")), "zone": o.zone}
+	# pas encore prêt : c'est au travail que l'on gagne argent, niveaux et réputation ; le lieu du but ne sert à rien pour l'instant
+	var lieu: Variant = employeur().zone
+	if c.emp in ["patron", "proprio", "ing"] or lieu == null:
+		return {"titre": o.titre, "aide": str((o.manque as Array)[0]), "zone": o.zone}
+	return {"titre": o.titre, "aide": "%s\nEn attendant, réparez des voitures : vous y gagnez argent et expérience." % (o.manque as Array)[0], "zone": str(lieu)}
 
 
 ## Voiture livrée ou prêtée par une concession : où elle est, comment y monter, ce qu'il reste de l'essai.
@@ -820,7 +828,8 @@ func acheter(o: Dictionary, mode: String, garder := false) -> Dictionary:
 	if garder:
 		immo.garer(voiture_joueur())
 	var car := Catalogues.voiture(str(o.model))
-	changer_voiture({"id": "achat:" + str(o.id), "nom": Concessions.nom_offre(o), "kind": car.get("kind", "berline"), "color": int(o.get("color", 0xd8d8d4)), "model": o.model})
+	changer_voiture({"id": "achat:" + str(o.id), "nom": Concessions.nom_offre(o), "kind": car.get("kind", "berline"), "color": int(o.get("color", 0xd8d8d4)), "model": o.model,
+		"annee": int(o.get("year", Concessions.ANNEE)), "km": float(o.get("km", 0.0))})
 	if o.kind == "occ":
 		(c.deal.sold as Array).append(str(o.id))
 		maj_parkings(true)

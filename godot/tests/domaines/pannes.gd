@@ -108,6 +108,8 @@ func _test_fiche() -> Array:
 		if Diagnostic.a_remplacer(o) != [c] + chaine:
 			ecarts.append("%s : dégâts en chaîne %s" % [r.symp, Diagnostic.a_remplacer(o)])
 	# en jeu : du premier indice à la voiture rendue
+	if jeu.mode == "volant":            # au volant, la fiche ne garde que l'étape en cours
+		jeu.descendre()
 	a.stats.rendues = 5
 	a.xp["electricite"] = 260.0
 	a.inventaire.outils["valise"] = 1
