@@ -43,16 +43,18 @@ func _test_sauvegarde() -> Array:
 	var ok_ecrit := Sauvegarde.sauvegarder(fichier)
 	# nouvelle partie : tout est remis à zéro, puis on recharge
 	await _nouveau_jeu()
+	Partie.reinitialiser()
+	var depart := Partie.argent == 300.0 and Partie.jour == 1 and jeu.atelier.reputation == 0.0 and jeu.atelier.xp.is_empty()      # js/40 newState
 	var ok_lu := Sauvegarde.charger(fichier)
 	await _images(5)
 	var a2 := jeu.atelier
 	var restaure := a2.voiture_client != null and jeu.garage.pont.voiture == a2.voiture_client and absf(jeu.garage.pont.hauteur - PontElevateur.HAUT) < 0.01
 	var etat_ok: bool = a2.e.phase == "travail" and a2.e.bac == "pose" and a2.e.bouchon == "retire" and a2.e.fournitures
 	var pos_ok := absf(jeu.voiture.position.x + 40.0) < 0.1
-	var ok: bool = ok_ecrit and ok_lu and is_equal_approx(Partie.argent, 321.5) and Partie.jour == 3 and int(Partie.minute) == 847 and restaure and etat_ok and pos_ok
+	var ok: bool = depart and ok_ecrit and ok_lu and is_equal_approx(Partie.argent, 321.5) and Partie.jour == 3 and int(Partie.minute) == 847 and restaure and etat_ok and pos_ok
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(fichier))
-	return [ok, "écrit : %s, relu : %s ; argent %s, jour %d, %s ; voiture du client sur le pont levé : %s ; état de la vidange : %s ; voiture du joueur replacée : %s" % [
-		ok_ecrit, ok_lu, Partie.euros(Partie.argent), Partie.jour, Partie.heure_texte(), restaure, etat_ok, pos_ok]]
+	return [ok, "départ à 300 € : %s ; écrit : %s, relu : %s ; argent %s, jour %d, %s ; voiture du client sur le pont levé : %s ; état de la vidange : %s ; voiture du joueur replacée : %s" % [
+		depart, ok_ecrit, ok_lu, Partie.euros(Partie.argent), Partie.jour, Partie.heure_texte(), restaure, etat_ok, pos_ok]]
 
 
 func _test_menu() -> Array:
