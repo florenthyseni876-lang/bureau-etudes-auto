@@ -7,6 +7,8 @@ func plans() -> Dictionary:
 	return {
 		"carriere_comptoir_apprenti": [8.5 * 60, _plan_apprenti],
 		"carriere_panneau": [10.0 * 60, _plan_panneau],
+		"carriere_objectif_stage": [10.0 * 60, _plan_objectif_stage.bind(false)],
+		"carriere_competences": [10.0 * 60, _plan_objectif_stage.bind(true)],
 		"carriere_candidature": [11.0 * 60, _plan_candidature],
 		"carriere_entretien": [11.0 * 60, _plan_entretien],
 		"carriere_ecole": [14.0 * 60, _plan_ecole],
@@ -567,3 +569,20 @@ func _plan_depots(quoi: String) -> void:
 		PanneauxAtelier.carnet(a)
 	for i in 20:
 		await get_tree().process_frame
+
+
+## Mécanicien qui vise la reprise du garage, moteur au niveau 1 : la fiche à l'écran et l'onglet Compétences disent qu'il faut un stage.
+func _plan_objectif_stage(fenetre: bool) -> void:
+	var car := jeu.get_meta("carriere") as Carriere
+	jeu.atelier.arrivees_automatiques = false
+	car.embaucher("meca")
+	car.c.dipl["cap"] = 1
+	car.c.stats.merge({"jobs": 20, "vid": 3, "paid": 20}, true)
+	jeu.atelier.stats.rendues = 20
+	jeu.atelier.reputation = 30.0
+	jeu.atelier.xp["entretien"] = ReglesCarriere.xp_niveau(4) + 1.0
+	Partie.argent = 640.0
+	jeu.descendre()
+	if fenetre:
+		PanneauxCarriere.carriere(car).choisir_onglet(1)
+	await _attendre(60)
