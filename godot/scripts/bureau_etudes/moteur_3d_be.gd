@@ -39,10 +39,11 @@ var mJaune: Material
 var mEch: Material
 
 
-static func creer(moteur: MoteurBE) -> Moteur3dBE:
+## `s` : copie des réglages quand la fabrication se fait dans un autre fil (l'écran continue de les changer).
+static func creer(moteur: MoteurBE, s := {}) -> Moteur3dBE:
 	var m := Moteur3dBE.new()
 	m.E = moteur
-	m.S = moteur.S
+	m.S = moteur.S if s.is_empty() else s
 	m._construire()
 	return m
 

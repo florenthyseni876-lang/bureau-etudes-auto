@@ -20,6 +20,7 @@ func _init(hauteur: float, au_banc: bool) -> void:
 	vue.custom_minimum_size = Vector2(320, hauteur)
 	vue.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	add_child(vue)
+	vue.moteur_pret.connect(_installer)
 	var h: Container = HFlowContainer.new() if au_banc else HBoxContainer.new()
 	h.add_theme_constant_override("separation", 8)
 	h.add_theme_constant_override("h_separation", 8)
@@ -56,17 +57,21 @@ func _bascule(h: Container, nom: String, action: Callable) -> CheckButton:
 	return b
 
 
-func montrer(moteur: MoteurBE) -> void:
-	var m := vue.montrer_moteur(moteur)
-	if m == modele:
-		return
-	modele = m
-	if coupe:
+## `en_fond` : sans figer l'image ; jusque-là, `modele` reste le moteur d'avant (ou rien).
+func montrer(moteur: MoteurBE, en_fond := false) -> void:
+	var m := vue.montrer_moteur(moteur, en_fond)
+	if coupe and (modele == null or m != modele):
 		_bouton_coupe.visible = not moteur.rot          # le rotatif est dessiné à la page des quatre temps
 		if moteur.rot:
 			montrer_coupe(false)
 		else:
 			coupe.montrer(moteur)
+	if m != null and m != modele:
+		_installer(m)
+
+
+func _installer(m: Moteur3dBE) -> void:
+	modele = m
 	m.ecorcher(_ecorche.button_pressed)
 	_remplir()
 
@@ -90,7 +95,7 @@ func montrer_coupe(oui: bool) -> void:
 func tourner(angle: float) -> void:
 	if coupe and coupe.visible:
 		coupe.angle = angle
-	else:
+	elif modele:
 		modele.poser(angle)
 
 

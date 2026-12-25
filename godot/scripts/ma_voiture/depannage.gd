@@ -739,6 +739,8 @@ func _chaque_minute() -> void:
 ## Un automobiliste dépanné repasse un jour au garage : un client ordinaire (une chance sur deux chaque matin).
 func _fidele() -> void:
 	var a := jeu.atelier
+	if not PrechauffageVoitures.pret(jeu):
+		return
 	if fideles.is_empty() or int(fideles[0].jour) >= Partie.jour or not a.ouvert() or a.zone_emploi() == "":
 		return
 	var f: Dictionary = fideles[0]

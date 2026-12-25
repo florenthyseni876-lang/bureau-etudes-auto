@@ -245,7 +245,7 @@ func _process(delta: float) -> void:
 	if _attente3d >= 0.0:
 		_attente3d -= delta
 		if _attente3d < 0.0:
-			_vue_moteur.montrer(e.moteur)
+			_vue_moteur.montrer(e.moteur, true)
 
 
 ## Un réglage a changé.
@@ -292,7 +292,7 @@ func _etat() -> void:
 		if _vue_moteur.modele:
 			_attente3d = 0.25
 		else:
-			_vue_moteur.montrer(E)
+			_vue_moteur.montrer(E, true)
 	_voiture.visible = id == "transmission"      # profil avec le moteur et sa place ; ailleurs, la voiture en 3D
 	_voiture.moteur_visible = true
 	_vue3d.visible = id != "moteur" and id != "transmission"

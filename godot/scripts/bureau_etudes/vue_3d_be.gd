@@ -15,9 +15,11 @@ var _camera: Camera3D
 var _plateau: Node3D
 var _modele: Node3D
 var _signature := ""
-var _tache := -1                  ## voiture en cours de fabrication dans un autre fil
+signal moteur_pret(m: Moteur3dBE)  ## moteur demandé « en fond » : il est posé
+
+var _tache := -1                  ## voiture ou moteur en cours de fabrication dans un autre fil
 var _fabrique := {}               ## {n: Node3D} rempli par ce fil
-var _voulue := {}                 ## conception demandée entre-temps
+var _voulu := Callable()          ## ce qu'il faudra fabriquer ensuite : demandé entre-temps
 var _angle := -0.75
 var _haut := 0.2
 var _zoom := 1.5
@@ -223,25 +225,31 @@ func montrer(s: Dictionary) -> void:
 		_poser(Voiture3dBE.creer(s, false, true))
 		return
 	# une centaine de millisecondes : dans un autre fil, la voiture d'avant reste à l'écran jusque-là
-	_voulue = s.duplicate(true)
+	MateriauxVoiture.peinture(Color(str(s.paint)))      # créée ici : ses réglages globaux se déclarent sur le fil principal
+	_demander(Voiture3dBE.creer.bind(s.duplicate(true), false, true))
+
+
+func _demander(fabrique: Callable) -> void:
+	_voulu = fabrique
 	if _tache < 0:
 		_fabriquer()
 
 
 func _fabriquer() -> void:
-	var s := _voulue
+	var fabrique := _voulu
 	var f := {}
-	_voulue = {}
+	_voulu = Callable()
 	_fabrique = f
-	MateriauxVoiture.peinture(Color(str(s.paint)))      # créée ici : ses réglages globaux se déclarent sur le fil principal
-	_tache = WorkerThreadPool.add_task(func() -> void: f["n"] = Voiture3dBE.creer(s, false, true), true, "Voiture conçue")
+	_tache = WorkerThreadPool.add_task(func() -> void: f["n"] = fabrique.call(), true, "Voiture ou moteur conçu")
 
 
 func _recevoir() -> void:
 	WorkerThreadPool.wait_for_task_completion(_tache)
 	_tache = -1
-	if _voulue.is_empty():
+	if not _voulu.is_valid():
 		_poser(_fabrique.n)
+		if _modele is Moteur3dBE:
+			moteur_pret.emit(_modele)
 	else:
 		(_fabrique.n as Node3D).free()           # déjà dépassée
 		_fabriquer()
@@ -259,6 +267,12 @@ func _poser(n: Node3D) -> void:
 		_modele.queue_free()
 	_modele = n
 	_plateau.add_child(n)
+	if n is Moteur3dBE:
+		_sol.visible = false
+		_recul = (n as Moteur3dBE).rayon * 4.8
+		_hauteur = 0.0
+		_camera.near = 0.05
+		return
 	if repere != "":
 		if elements().has(repere):
 			(elements()[repere] as MeshInstance3D).material_override = _jaune()
@@ -266,19 +280,17 @@ func _poser(n: Node3D) -> void:
 
 
 ## Montre le moteur ; refait seulement si une cote ou une pièce a changé.
-func montrer_moteur(moteur: MoteurBE) -> Moteur3dBE:
+## Le fil lit `moteur` sans le copier : un MoteurBE est figé dès sa création (ses champs ne changent que dans `_init`, un réglage en crée
+## un autre) ; seuls ses réglages `S`, partagés avec l'écran, sont copiés.
+## `en_fond` : fabriqué dans un autre fil (environ un dixième de seconde), le moteur d'avant reste à l'écran jusque-là, puis `moteur_pret`.
+func montrer_moteur(moteur: MoteurBE, en_fond := false) -> Moteur3dBE:
 	var sig := "moteur|" + "|".join(CLES_MOTEUR.map(func(k: String) -> String: return str(moteur.S.get(k))))
 	if sig != _signature:
 		_signature = sig
-		if _modele:
-			_modele.queue_free()
-		var m := Moteur3dBE.creer(moteur)
-		_modele = m
-		_plateau.add_child(m)
-		_sol.visible = false
-		_recul = m.rayon * 4.8
-		_hauteur = 0.0
-		_camera.near = 0.05
+		if en_fond and not Panneau.immediat and DisplayServer.get_name() != "headless":
+			_demander(Moteur3dBE.creer.bind(moteur, moteur.S.duplicate(true)))
+		else:
+			_poser(Moteur3dBE.creer(moteur))
 	return _modele as Moteur3dBE
 
 

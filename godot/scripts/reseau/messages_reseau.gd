@@ -13,9 +13,9 @@ const TAILLE_MAX := 64 * 1024
 const MONDE := 6000.0               ## m : bornes des positions (Regions.MONDE et ses abords)
 
 const TYPES := {
-	"bonjour": {"de": "invite", "champs": {"v": ["i", 0, 100000], "nom": ["t", 14], "code": ["t", 8], "moi": ["t", 32]}},
+	"bonjour": {"de": "invite", "champs": {"v": ["i", 0, 100000], "nom": ["t", 14], "code": ["t", 8], "moi": ["t", 32]}, "facultatif": {"jeu": ["t", 60]}},
 	"bienvenue": {"de": "hote", "champs": {"v": ["i", 0, 100000], "nom": ["t", 14], "moi": ["t", 32], "poste": ["t", 32]}},
-	"refus": {"de": "hote", "champs": {"raison": ["t", 12]}},
+	"refus": {"de": "hote", "champs": {"raison": ["t", 12]}, "facultatif": {"jeu": ["t", 60]}},
 	# où est le joueur : t = son horloge (ms), vo = au volant ; oc = ordre dont il conduit la voiture ("" : la sienne) ; piéton x, y, z, c (cap) ; voiture vx, vz, vc, vu (m/s),
 	# vb (braquage), vg (gaz), vr (tr/min), vh (hauteur imposée par un pont, −1 sinon), kl (klaxon)
 	"pos": {"de": "deux", "champs": {"t": ["i", 0, 1 << 52], "vo": ["b"],
@@ -84,6 +84,10 @@ static func lire(octets: PackedByteArray, emetteur: String) -> Dictionary:
 		if v == null:
 			return {}
 		propre[nom] = v
+	for nom: String in regle.get("facultatif", {}):      # absent d'une version plus ancienne : le message reste lisible
+		var v: Variant = _verifier(d.get(nom), regle.facultatif[nom])
+		if v != null:
+			propre[nom] = v
 	return propre
 
 
@@ -126,6 +130,11 @@ static func sans_controle(s: String) -> String:
 
 
 ## Prénom affichable (js/56 cleanName) : lettres, chiffres, espace, apostrophe, tiret ; 14 caractères ; « Mécano » sinon.
+## Version du jeu de l'autre, telle qu'il la dit : chiffres, lettres, points, barres et « · » seulement.
+static func version_propre(s: String) -> String:
+	return RegEx.create_from_string("[^0-9A-Za-zéè./· -]").sub(s.left(60), "", true)
+
+
 static func nom_propre(s: String) -> String:
 	var r := ""
 	for i in mini(s.length(), 60):

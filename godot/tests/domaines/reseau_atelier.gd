@@ -5,6 +5,7 @@ extends SuiteReseau
 func tests() -> Array:
 	return [
 		["Atelier à deux : horloge et clients de l'hôte chez l'invité, chacun son argent", _test_atelier_etat],
+		["Atelier à deux : chez l'invité, une voiture dont le modèle n'est pas prêt arrive sans figer l'image", _test_modele_en_fond],
 		["Atelier à deux : une voiture faite et rendue par l'invité, payée une fois, chacun son expérience", _test_atelier_travail],
 		["Atelier à deux : le même geste demandé deux fois n'est fait, payé et compté qu'une fois", _test_atelier_double],
 		["Atelier à deux : l'invité cherche la panne, la trouve, la répare geste par geste, rend la voiture et est payé une fois", _test_panne],
@@ -63,6 +64,30 @@ func _test_atelier_etat() -> Array:
 	await _jusqua(func() -> bool: return not _s().a_deux(), 16.0)
 	r.un_client = a.joueurs == 1 and a.mains_ami == null
 	return _bilan(r)
+
+
+## L'invité vient de lancer son jeu : ses modèles se calculent encore. L'hôte reçoit un client, l'accepte et déplace sa voiture entre-temps.
+func _test_modele_en_fond() -> Array:
+	var r := {}
+	var b := Partenaire.new()
+	var a := jeu.atelier
+	r.uni = await _debut(b)
+	var avant: Dictionary = await b.dire("modeles")
+	var libres := Catalogues.voitures().map(func(x: Dictionary) -> String: return str(x.id)).filter(func(id: String) -> bool: return not id in avant.prets)
+	if libres.is_empty():
+		return [false, "l'invité avait déjà calculé tous ses modèles : rien n'est vérifié"]
+	var mdl: String = libres[-1]
+	var o := await _client({"travaux": ["batterie"], "nom": "Batterie", "mdl": mdl})
+	a.accepter(o)
+	var v := a.voiture_de(o)
+	v.placer(v.position + Vector3(1.5, 0, 0), v.physique.ry)
+	var d := await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(o.id) and x.ordres[o.id].etat == "travail", 30.0)
+	r.arrivee = not d.is_empty()
+	r.place = not d.is_empty() and Vector2(d.ordres[o.id].x - v.position.x, d.ordres[o.id].z - v.position.z).length() < 0.1
+	var apres: Dictionary = await b.dire("modeles")
+	r.sans_figer = apres.attendus == avant.attendus
+	b.queue_free()
+	return [r.values().all(func(x: bool) -> bool: return x), "%s · %s, %d modèles prêts chez l'invité à l'arrivée ; calculés dans une image : %s" % [r, mdl, avant.prets.size(), apres.attendus]]
 
 
 func _test_atelier_travail() -> Array:

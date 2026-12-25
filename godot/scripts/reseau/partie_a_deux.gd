@@ -17,6 +17,7 @@ const LONGUEUR_CODE := 4
 const ENVOI := 0.05                 ## s entre deux positions (web : 0,1)
 const SILENCE := 12.0               ## s sans nouvelle : liaison perdue (js/56 TIMEOUT)
 const POLITESSE := 5.0              ## s pour se présenter après avoir frappé
+const LONGUE_IMAGE := 2.0           ## s : au-delà, l'image figée est écrite au journal
 const APPEL := 15.0                 ## s pour obtenir une réponse
 const MESSAGES_PAR_S := 200.0       ## au-delà, l'autre jeu est fautif : on coupe
 const REFUS_MAX := 20               ## messages illisibles tolérés
@@ -203,7 +204,7 @@ func _arrive(qui: int) -> void:
 	else:
 		_lien = qui
 		_nouvelles = _t
-		envoyer("bonjour", {"v": MessagesReseau.VERSION, "nom": prenom, "code": _code_donne, "moi": paies.moi})
+		envoyer("bonjour", {"v": MessagesReseau.VERSION, "nom": prenom, "code": _code_donne, "moi": paies.moi, "jeu": VersionJeu.texte()})
 
 
 func _parti(qui: int, voulu: bool) -> void:
@@ -218,6 +219,7 @@ func _parti(qui: int, voulu: bool) -> void:
 ## L'autre n'est plus là. L'hôte garde sa partie ouverte ; l'invité se retrouve seul.
 func _perdu(raison: String) -> void:
 	var a_prevenir := a_deux()
+	print("À deux, %s : %s (sans nouvelles depuis %.1f s)" % ["hôte" if _hote else "invité", raison, _t - _nouvelles])
 	_separer()
 	if _hote:
 		if _lien > 0:
@@ -266,10 +268,15 @@ func _recu(qui: int, octets: PackedByteArray) -> void:
 					_reunir(m.nom)
 		"refus":
 			if etat == "appel":
-				_echec(REFUS.get(m.raison, "L'autre joueur ne peut pas vous recevoir."))
+				_echec(str(REFUS.get(m.raison, "L'autre joueur ne peut pas vous recevoir.")) + (_versions(m) if m.raison == "version" else ""))
 		_:
 			if a_deux():
 				_message(m)
+
+
+## Les deux versions, quand l'autre a dit la sienne.
+static func _versions(m: Dictionary) -> String:
+	return "\nVotre version : %s. La sienne : %s." % [VersionJeu.texte(), MessagesReseau.version_propre(str(m.jeu)) if m.has("jeu") else "trop ancienne pour le dire"]
 
 
 ## Hôte : quelqu'un se présente. Tant qu'il n'est pas accepté, rien d'autre que « bonjour » n'est écouté.
@@ -283,8 +290,8 @@ func _accueillir(qui: int, m: Dictionary) -> void:
 		refus = "version"
 		if _t >= _version_dite:                # l'hôte aussi doit savoir : c'est peut-être son jeu qui est à mettre à jour
 			_version_dite = _t + 30.0
-			Interface.notifier("%s n'a pas pu vous rejoindre : %s Installez tous les deux la dernière version." % [MessagesReseau.nom_propre(str(m.nom)),
-				"votre version du jeu est plus ancienne que la sienne." if int(m.v) > MessagesReseau.VERSION else "sa version du jeu est plus ancienne que la vôtre."], "attention")
+			Interface.notifier("%s n'a pas pu vous rejoindre : %s Installez tous les deux la dernière version.%s" % [MessagesReseau.nom_propre(str(m.nom)),
+				"votre version du jeu est plus ancienne que la sienne." if int(m.v) > MessagesReseau.VERSION else "sa version du jeu est plus ancienne que la vôtre.", _versions(m)], "attention")
 	elif _lien > 0:
 		refus = "complet"
 	elif _t < _reprise_codes:
@@ -296,7 +303,7 @@ func _accueillir(qui: int, m: Dictionary) -> void:
 			_codes_faux = 0
 			_reprise_codes = _t + PAUSE_CODES
 	if refus != "":
-		transport.envoyer(qui, MessagesReseau.ecrire("refus", {"raison": refus}), true)
+		transport.envoyer(qui, MessagesReseau.ecrire("refus", {"raison": refus, "jeu": VersionJeu.texte()}), true)
 		transport.renvoyer(qui)
 		return
 	_lien = qui
@@ -386,6 +393,8 @@ func dire(texte: String) -> bool:
 func _process(_delta: float) -> void:
 	var delta := (Time.get_ticks_msec() - _debut) / 1000.0 - _t
 	_t += delta
+	if delta > LONGUE_IMAGE:
+		print("À deux : image de %.1f s chez %s" % [delta, "l'hôte" if _hote else "l'invité"])
 	_credit = minf(_credit + MESSAGES_PAR_S * delta, MESSAGES_PAR_S)
 	transport.avancer()
 	if transport == null:

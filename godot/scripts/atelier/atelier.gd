@@ -696,7 +696,7 @@ func deposer(zone: String, options := {}) -> Dictionary:
 	var ici := jeu.voiture_conduite.global_position if jeu.mode == "volant" and jeu.voiture_conduite else jeu.pieton.global_position
 	var vu := ici.distance_to(p) < 120.0
 	var chemin: Array[Vector3] = g.chemin_arrivee.call(place)
-	var v := jeu.ajouter_voiture(Color.hex((int(ordre.couleur) << 8) | 0xff), chemin[0] if vu else p, g.cap_arrivee if vu else cap)
+	var v := jeu.ajouter_voiture(Color.hex((int(ordre.couleur) << 8) | 0xff), chemin[0] if vu else p, g.cap_arrivee if vu else cap, str(ordre.get("mdl", "")))
 	v.name = "VoitureDeposee_" + str(ordre.id)
 	v.verrouillee = true
 	_modele(v, ordre)
