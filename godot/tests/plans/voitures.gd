@@ -691,27 +691,35 @@ func _plan_postes() -> void:
 	for c in _studio.get_children():
 		if c is Carrosserie:
 			c.queue_free()
-	var l := ["clio4", "kangoo2", "huracan"]
-	var planche := Image.create(480 * l.size(), 810, false, Image.FORMAT_RGB8)
+	var e := OS.get_environment("MOTEURS")
+	var l: Array = Array(e.split(",")) if e != "" and e != "tous" else ["clio4", "kangoo2", "huracan"]
+	if e == "tous":
+		l = GabaritsVoiture.MODELES.keys()
 	var fov := _camera.fov
+	var pres := _camera.near
 	_camera.fov = 70.0
-	for i in l.size():
-		var c := _poser(l[i], Vector3.ZERO, 0.0, Color("8a1c1c"))
-		c.detailler_habitacle()
-		for j in 3:
-			var oeil: Vector3 = c.suspendu.to_global(c.oeil_conducteur)
-			_camera.global_position = oeil
-			_camera.look_at(oeil + [Vector3(0, -0.12, 1), Vector3(0.0, -1.1, 0.9), Vector3(-0.35, -0.45, -1)][j])
-			await _attendre(4)
-			await RenderingServer.frame_post_draw
-			var im := get_viewport().get_texture().get_image()
-			im.convert(Image.FORMAT_RGB8)
-			im.resize(480, 270, Image.INTERPOLATE_LANCZOS)
-			planche.blit_rect(im, Rect2i(0, 0, 480, 270), Vector2i(i * 480, j * 270))
-		c.queue_free()
-		await _attendre(1)
+	_camera.near = 0.06
+	# [lacet, tangage] de la tête, comme la vue intérieure du jeu : devant, à gauche, à droite, vers le sol, derrière
+	var vues := [[0.0, -0.09], [1.2, -0.25], [-1.2, -0.25], [0.0, -0.85], [2.75, -0.15]]
+	for k in ceili(l.size() / 11.0):
+		var lot := l.slice(k * 11, k * 11 + 11)
+		var planche := Image.create(384 * vues.size(), 216 * lot.size(), false, Image.FORMAT_RGB8)
+		for i in lot.size():
+			var c := _poser(lot[i], Vector3.ZERO, 0.0, Color("8a1c1c"))
+			c.detailler_habitacle()
+			for j in vues.size():
+				_camera.global_transform = c.suspendu.global_transform * Transform3D(Basis(Vector3.UP, PI + float(vues[j][0])) * Basis(Vector3.RIGHT, float(vues[j][1])), c.oeil_conducteur)
+				await _attendre(3)
+				await RenderingServer.frame_post_draw
+				var im := get_viewport().get_texture().get_image()
+				im.convert(Image.FORMAT_RGB8)
+				im.resize(384, 216, Image.INTERPOLATE_LANCZOS)
+				planche.blit_rect(im, Rect2i(0, 0, 384, 216), Vector2i(j * 384, i * 216))
+			c.queue_free()
+			await _attendre(1)
+		planche.save_png("res://captures/voitures_postes_%s%s.png" % ["planche" if e != "tous" else str(k + 1), OS.get_environment("SUFFIXE")])
 	_camera.fov = fov
-	planche.save_png("res://captures/voitures_postes_planche.png")
+	_camera.near = pres
 
 
 ## Formes en grand : une ligne par modèle (MOTEURS=clio4,p3008) : profil, silhouette noire, trois quarts avant et arrière, passage de roue.
