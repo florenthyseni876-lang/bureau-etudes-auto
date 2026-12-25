@@ -10,6 +10,8 @@ func tests() -> Array:
 		["Premier client : une seule consigne à la fois, pas d'essai sur route pour aller au pont, jamais en retard", _test_premier],
 		["Première voiture garée droit devant la porte, client par la porte piétonne sans traverser le comptoir", _test_arrivee],
 		["Devenir propriétaire : but pas encore prêt → au travail, pas à l'école ; occasions d'abord ; reprise jamais au-dessus du prix payé", _test_achat],
+		["La porte de l'accueil est dégagée dans tous les garages : on y entre tout droit", _test_porte],
+		["Garage fermé, rien en cours : on envoie dormir ; rien n'est dit « refermé » avant d'avoir été ouvert ; client pressé, salué dès la porte", _test_soir],
 		["Quitter son poste se fait dans « Ma carrière », après confirmation ; heure promise sur la fiche ; servantes du mur utiles", _test_poste],
 	]
 
@@ -288,3 +290,68 @@ func _test_achat() -> Array:
 	r.achat = Concessions.reprise(car.voiture_joueur()) < float(o1.prix) and car.c.car.annee == int(o1.year)
 	r.achetee = car.but_voiture().is_empty()
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %d offres ; reprises trop chères : %s" % [r, n, cheres.slice(0, 4)]]
+
+
+func _test_porte() -> Array:
+	var espace := jeu.get_world_3d().direct_space_state
+	var forme := CapsuleShape3D.new()
+	forme.radius = 0.3
+	forme.height = 1.7
+	jeu.descendre()
+	jeu.pieton.placer(Vector3(0, 0, 40.0), 0.0)
+	jeu.voiture.placer(Vector3(40.0, 0, Ville.VOIE), PI * 0.5)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var bouchees: Array[String] = []
+	var n := 0
+	for id: String in Garage.par_zone:
+		var g := Garage.de_zone(id)
+		if g == null or g.entree_client.is_empty():
+			continue
+		n += 1
+		for k in 14:                              # de 2,6 m devant la porte à 1,3 m à l'intérieur
+			var q := PhysicsShapeQueryParameters3D.new()
+			q.shape = forme
+			q.transform = Transform3D(Basis(), g.W(g.porte_pietonne_u, -2.6 + k * 0.3) + Vector3(0, 0.98, 0))
+			q.collision_mask = jeu.pieton.collision_mask
+			var la := espace.intersect_shape(q, 1)
+			if not la.is_empty():
+				bouchees.append("%s à %.1f m (%s)" % [id, -2.6 + k * 0.3, la[0].collider.name])
+	return [bouchees.is_empty() and n >= 7, "%d garages ; bouchées : %s" % [n, bouchees.slice(0, 8)]]
+
+
+func _test_soir() -> Array:
+	var car: Carriere = jeu.get_meta("carriere")
+	var a := jeu.atelier
+	car.embaucher("apprenti")
+	jeu.descendre()
+	var r := {}
+	Partie.minute = 11.0 * 60.0
+	r.jour = not "dormir" in str(car.objectif_courant().get("titre", ""))
+	Partie.minute = 21.0 * 60.0
+	var soir := car.objectif_courant()
+	r.soir = "allez dormir" in str(soir.titre) and soir.zone == "appart"
+	# une voiture en cours : on la finit d'abord ; ses « Refermer » ne sont pas cochés d'avance
+	var o := a.faire_venir_client(true, {"tpl": "vidange", "mdl": "golf7"}, "garage1")
+	a.accepter(o)
+	r.en_cours = not "allez dormir" in str(car.objectif_courant().get("titre", ""))
+	var fiche := PanneauxAtelier._fiche_ordres(a)
+	r.refermer = not "✓[/color] [color=#9aa0a8]Refermer" in fiche
+	# le client qui vient de se garer
+	Partie.minute = 11.0 * 60.0
+	var g := a.garages["garage1"] as GarageAtelier
+	var o2 := a.faire_venir_client(true, {"tpl": "vidange", "mdl": "golf7"}, "garage1")
+	if a._scene.get(o2.id, {}).get("client") == null:
+		a._client_descend(o2)
+	var cl := a._scene[o2.id].client as Personnage
+	r.pas = is_equal_approx(cl.vitesse, Atelier.PAS_CLIENT)
+	var pt: Interactif = null
+	for x: Interactif in jeu.interactions.liste:
+		if x.nom == "atelier:garage1:comptoir":
+			pt = x
+	cl.aller([g.place_client], g.comptoir.global_position)
+	cl.global_position = g.place_client + Vector3(8.0, 0, 0)
+	r.loin = "arrive" in str(pt.raison.call())
+	cl.global_position = g.place_client + Vector3(3.0, 0, 0)
+	r.pres = pt.raison.call() == ""
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; client %s ; %s" % [r, cl.vitesse, fiche.left(300) if not r.refermer else ""]]

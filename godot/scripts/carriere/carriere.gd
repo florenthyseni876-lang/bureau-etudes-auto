@@ -644,7 +644,7 @@ func but_voiture() -> Array:
 ## long terme. Un but dont tout est rempli passe devant les autres : sans cela, la reprise du garage n'était jamais proposée.
 ## {titre, aide, zone, voiture?}.
 func objectif_courant() -> Dictionary:
-	for t: Dictionary in [_voiture_a_rejoindre(), tutoriel(), PremiersPasPatron.etape(self)]:
+	for t: Dictionary in [_voiture_a_rejoindre(), _fin_de_journee(), tutoriel(), PremiersPasPatron.etape(self)]:
 		if not t.is_empty():
 			t.tuto = true
 			return t
@@ -663,6 +663,8 @@ func objectif_courant() -> Dictionary:
 	var lieu: Variant = employeur().zone
 	if c.emp in ["patron", "proprio", "ing"] or lieu == null:
 		return {"titre": o.titre, "aide": str((o.manque as Array)[0]), "zone": o.zone}
+	if c.emp == "apprenti":              # « Rendre 2 voitures de plus » le dit déjà
+		return {"titre": o.titre, "aide": "\n".join(o.manque), "zone": str(lieu)}
 	return {"titre": o.titre, "aide": "%s\nEn attendant, réparez des voitures : vous y gagnez argent et expérience." % (o.manque as Array)[0], "zone": str(lieu)}
 
 
@@ -678,6 +680,15 @@ func _voiture_a_rejoindre() -> Dictionary:
 			return {"titre": reste, "aide": "La voiture est au repère jaune : %s pour prendre le volant." % Reglages.nom_touche("voiture"), "zone": "", "voiture": true}
 		return {"titre": reste, "aide": "Roulez où vous voulez. À la fin, votre voiture vous est rendue là où vous êtes. Pour l'acheter, revenez voir le vendeur.", "zone": str(essai.get("conc", ""))}
 	return {"titre": "Prenez le volant de votre voiture", "aide": "Elle est au repère jaune : %s pour monter." % Reglages.nom_touche("voiture"), "zone": "", "voiture": true}
+
+
+## Garage fermé et plus rien en cours : on va dormir. Sans cela, la fiche ne disait rien et l'on attendait 8 h, onze minutes durant.
+func _fin_de_journee() -> Dictionary:
+	if jeu == null or jeu.atelier == null or not Immobilier.fait_nuit() or c.emp == "aucun" or jeu.atelier.zone_emploi() == "":
+		return {}
+	if jeu.atelier.ordres.any(func(o: Dictionary) -> bool: return o.get("etat", "") in ["arrivee", "accueil", "travail"] and not o.has("staff")):
+		return {}
+	return {"titre": "Fin de journée : allez dormir", "aide": "Le garage rouvre à 8 h. %s à la porte de chez vous, puis « Dormir » : la nuit passe d'un coup." % Reglages.nom_touche("interagir"), "zone": "appart"}
 
 
 var _repere := "?"

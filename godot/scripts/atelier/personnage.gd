@@ -9,6 +9,7 @@ extends Node3D
 signal arrive
 
 const VITESSE := 1.3
+var vitesse := VITESSE           ## le client pressé marche plus vite : on l'attend
 const LOIN := 12.0             ## au-delà : maillage simple, visage et doigts absents
 const PORTEES := [3.5, 7.0, LOIN, LOIN]     ## la même distance, selon la qualité graphique (Reglages.qualite)
 const RECOUVREMENT := 0.05      ## m
@@ -184,7 +185,7 @@ func _process(delta: float) -> void:
 		var cible := chemin[0]
 		var d := cible - global_position
 		d.y = 0.0
-		var pas_m := VITESSE * delta
+		var pas_m := vitesse * delta
 		if d.length() <= pas_m:
 			global_position = Vector3(cible.x, global_position.y, cible.z)
 			chemin.remove_at(0)
@@ -193,7 +194,7 @@ func _process(delta: float) -> void:
 		else:
 			global_position += d.normalized() * pas_m
 			global_rotation.y = lerp_angle(global_rotation.y, atan2(d.x, d.z), minf(1.0, delta * 8.0))
-		_v = VITESSE
+		_v = vitesse
 	if _os == null:
 		return
 	if _tache >= 0:

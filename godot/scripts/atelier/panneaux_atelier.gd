@@ -738,7 +738,7 @@ static func _fiche_ordres(a: Atelier) -> String:
 		var courante := true
 		for et: Array in etapes:
 			et[0] = a.mots(proche, et[0])
-			if et[1]:
+			if et[1] and (courante or not str(et[0]).begins_with("Refermer")):      # un capot pas encore ouvert n'est pas « refermé »
 				lignes.append("[color=#7fe08a]✓[/color] [color=#9aa0a8]%s[/color]" % et[0])
 			elif courante:
 				if a.jeu.mode == "volant":              # au volant : la route et le compteur d'abord, seulement ce qu'il faut faire
@@ -772,7 +772,7 @@ static func _fiche_ordres(a: Atelier) -> String:
 			_:
 				lignes.append("○ %s%s : %s (%s)" % [a.nom_voiture(o), a.etiquette(o), o.nom if o.type == "travaux" else "diagnostic", _progres(a, o)])
 	if not a.file.is_empty():
-		lignes.append("%d client(s) en attente à l'accueil." % a.file.size())
+		lignes.append("%d client(s) en attente à l'accueil." % a.file.size() if a.ouvert() else "Garage fermé : %d client(s) reviendront à 8 h." % a.file.size())
 	return "\n".join(lignes)
 
 
