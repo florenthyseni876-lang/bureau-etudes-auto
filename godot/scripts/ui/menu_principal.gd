@@ -71,10 +71,10 @@ func _ready() -> void:
 	sous.add_theme_color_override("font_color", Interface.COULEUR_ACCENT)
 	colonne.add_child(sous)
 	var vide := Control.new()
-	vide.custom_minimum_size = Vector2(0, 26)
+	vide.custom_minimum_size = Vector2(0, 12)
 	colonne.add_child(vide)
 	_boutons = VBoxContainer.new()
-	_boutons.add_theme_constant_override("separation", 8)
+	_boutons.add_theme_constant_override("separation", 5)
 	colonne.add_child(_boutons)
 	var r := Sauvegarde.resume()
 	if not r.is_empty():
@@ -102,24 +102,25 @@ func _ready() -> void:
 			reprendre_focus()))
 	_bouton("Succès", func() -> void: _panneau(PanneauxPlateforme.succes(jeu)))
 	_bouton("Crédits", func() -> void: _panneau(PanneauxPlateforme.credits()))
+	_bouton("Signaler un problème", func() -> void: _panneau(Signalement.panneau()))
 	_bouton("Quitter", func() -> void: Fermeture.quitter(get_tree()))
 	var version := Label.new()
 	version.text = "Version " + VersionJeu.texte()
 	version.add_theme_font_size_override("font_size", 13)
 	version.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
-	version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT, Control.PRESET_MODE_MINSIZE, 14)
-	version.offset_left = 72
+	version.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 14)      # à gauche, elle toucherait « Quitter » sur un petit écran
 	_racine.add_child(version)
 	Interface.panneau_ferme.connect(_panneau_ferme)
 	reprendre_focus.call_deferred()
+	Signalement.proposer_apres_arret.call_deferred()
 
 
 func _bouton(texte: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = texte
 	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	b.custom_minimum_size = Vector2(0, 40)
-	b.add_theme_font_size_override("font_size", 20)
+	b.custom_minimum_size = Vector2(0, 36)           # dix boutons, même en très grande interface
+	b.add_theme_font_size_override("font_size", 19)
 	b.pressed.connect(action)
 	_boutons.add_child(b)
 	return b

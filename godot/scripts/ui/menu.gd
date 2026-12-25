@@ -39,7 +39,7 @@ func _ready() -> void:
 	_cadre = cadre
 	_fond.add_child(cadre)
 	_principal = VBoxContainer.new()
-	_principal.add_theme_constant_override("separation", 6)
+	_principal.add_theme_constant_override("separation", 4)
 	cadre.add_child(_principal)
 	var titre := Label.new()
 	titre.text = "Pause"
@@ -56,6 +56,7 @@ func _ready() -> void:
 	_bouton(_principal, "Jouer à deux", func() -> void: PanneauxReseau.ouvrir(get_parent().get_node("PartieADeux") as PartieADeux))
 	_bouton(_principal, "Succès", func() -> void: Interface.ouvrir(PanneauxPlateforme.succes(get_parent() as Jeu)))
 	_bouton(_principal, "Crédits", func() -> void: Interface.ouvrir(PanneauxPlateforme.credits()))
+	_bouton(_principal, "Signaler un problème", func() -> void: Interface.ouvrir(Signalement.panneau()))
 	_bouton(_principal, "Quitter le jeu", func() -> void:
 		Sauvegarde.sauvegarder()
 		Fermeture.quitter(get_tree()))
@@ -84,7 +85,7 @@ func _dimensionner() -> void:
 func _bouton(parent: Control, texte: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = texte
-	b.custom_minimum_size = Vector2(0, 38 if parent == _principal else 42)   # dix boutons, même en très grande interface
+	b.custom_minimum_size = Vector2(0, 36 if parent == _principal else 42)   # onze boutons, même en très grande interface
 	b.add_theme_font_size_override("font_size", 18)
 	b.pressed.connect(action)
 	parent.add_child(b)

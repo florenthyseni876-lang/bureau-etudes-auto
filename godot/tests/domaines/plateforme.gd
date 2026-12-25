@@ -11,6 +11,7 @@ func tests() -> Array:
 		["Conversion d'une ancienne partie : l'originale est gardée, une fois, et part avec la partie", _test_copie_conversion],
 		["Nom et version : un seul endroit, dits au menu et dans les réglages ; le dossier du joueur ne dépend pas du nom", _test_nom_version],
 		["Essai de fluidité : quatre lieux, calculs justes, partie intacte, arrêt en route, refus", _test_fluidite],
+		["Signaler un problème : copie sans rien de personnel, une seule proposition après un arrêt brutal", _test_signalement],
 		["Petit écran et Steam Deck : interface agrandie, premier lancement", _test_deck],
 		["Version publique : pas de mode administrateur", _test_publique],
 		["Manette : noms des boutons, retour au clavier", _test_manette],
@@ -173,7 +174,7 @@ func _test_menu() -> Array:
 	var m := MenuPrincipal.ouvrir(jeu)
 	await get_tree().process_frame
 	r.pause = get_tree().paused and not jeu.hud.visible and get_viewport().get_camera_3d() != jeu.camera
-	r.sans_partie = _textes(m) == ["Nouvelle partie", "Carrière de constructeur", "Bureau d'études (mode libre)", "Jouer à deux", "Réglages", "Succès", "Crédits", "Quitter"]
+	r.sans_partie = _textes(m) == ["Nouvelle partie", "Carrière de constructeur", "Bureau d'études (mode libre)", "Jouer à deux", "Réglages", "Succès", "Crédits", "Signaler un problème", "Quitter"]
 	await _echap()
 	r.echap = not jeu.menu.ouvert and is_instance_valid(m)
 	_menu(m, "Réglages")
@@ -249,6 +250,17 @@ func _test_deck() -> Array:
 				await get_tree().process_frame
 			vus["carnet"] = p._fenetre.get_global_rect()
 			p.fermer()
+			var m := MenuPrincipal.ouvrir(jeu)
+			for k in 3:
+				await get_tree().process_frame
+			vus["titre du menu principal"] = m._boutons.get_parent().get_child(0).get_global_rect()
+			# avec une partie enregistrée, « Continuer » et sa ligne décalent le tout (colonne centrée) d'une moitié de leur hauteur
+			vus["bas du menu principal"] = (m._boutons.get_child(-1).get_global_rect() as Rect2).grow_side(SIDE_BOTTOM, 0.0 if Sauvegarde.existe() else 38.0)
+			vus["version"] = m._racine.get_child(-1).get_global_rect()
+			if (vus["version"] as Rect2).intersects(vus["bas du menu principal"]):
+				erreurs.append("la version touche les boutons à %s, taille %d" % [ecran, i])
+			m.fermer()
+			await get_tree().process_frame
 			for nom: String in vus:
 				essais += 1
 				if not zone.grow(0.5).encloses(vus[nom]):
@@ -471,3 +483,91 @@ func _test_fluidite() -> Array:
 	jeu.voiture.physique.u = 10.0
 	r.refus = EssaiFluidite.empeche(jeu) != ""
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; différences : %s" % [r, "" if avant == apres else avant.left(600) + " → " + apres.left(600)]]
+
+
+func _test_signalement() -> Array:
+	var r := {}
+	var environnement := {}
+	for v: String in ["USERPROFILE", "USERNAME", "COMPUTERNAME"]:
+		environnement[v] = OS.get_environment(v)
+	OS.set_environment("USERPROFILE", "C:\\Users\\Zoé Martin")
+	OS.set_environment("USERNAME", "zmartin")
+	OS.set_environment("COMPUTERNAME", "PC-ZOE")
+	var connus := Reglages.prenoms_connus.duplicate()
+	Reglages.prenoms_connus.assign(["Zoé", "Bastien"])
+	Signalement.dossier = "user://signalements_test"
+	Signalement.temoin = "user://temoin_test.txt"
+	Signalement.ouvrir_dossier = false
+	# un journal : barres simples, doublées, droites, autre compte, autre système, nom et ordinateur seuls, adresse, prénom
+	var sale := "C:\\Users\\Zoé Martin\\AppData\\x.json\n\"C:\\\\Users\\\\Zoé Martin\\\\y\"\nc:/users/zoé martin/z\nD:\\Users\\Autre Compte\\w\n/home/bastien42/jeu\nsession de ZMartin sur pc-zoe\n192.168.1.20:24571 a répondu\nBastien veut dormir. Bastienne non\nres://scripts/home/a.gd pilote 32.0.15.6094 Godot 4.7.2"
+	var propre := Signalement.nettoyer(sale)
+	r.journal = not RegEx.create_from_string("(?i)zoé|martin|autre compte|bastien42|pc-zoe|192\\.168|bastien ").search(propre)
+	r.journal_lisible = "AppData" in propre and "y\"" in propre and "Bastienne non" in propre and "res://scripts/home/a.gd pilote 32.0.15.6094 Godot 4.7.2" in propre and ":24571 a répondu" in propre
+	# la partie reste une partie : mêmes clés, relisible, prénom de l'ami retiré des textes
+	var json := JSON.stringify({"version": 3, "Bastien": 1.0, "ops": ["Main-d'œuvre : Bastien"], "x": "C:\\Users\\Zoé Martin\\a"})
+	var relu: Variant = JSON.parse_string(Signalement._sans_prenoms(Signalement.sans_chemins(json)))
+	r.partie = relu is Dictionary and relu.get("Bastien") == 1.0 and relu.ops[0] == "Main-d'œuvre : <prénom>" and not "Martin" in relu.x
+	# le panneau, au menu de pause : la copie est écrite, complète, et rien de personnel n'y est
+	jeu.menu.ouvrir()
+	for b in jeu.menu._principal.get_children():
+		if b is Button and b.text == "Signaler un problème":
+			(b as Button).pressed.emit()
+	await _images(2)
+	var p := Interface.panneau_actif() as Panneau
+	r.panneau = p != null and get_tree().paused and p.appuyer("Préparer la copie") and "Copie prête" in (p.corps().get_child(1) as RichTextLabel).text
+	p.fermer()
+	jeu.menu.fermer()
+	var l := DirAccess.get_files_at(Signalement.dossier)
+	var z := ZIPReader.new()
+	r.copie = l.size() == 1 and z.open(Signalement.dossier + "/" + l[0]) == OK
+	var noms := z.get_files()
+	var resume := z.read_file("resume.txt").get_string_from_utf8()
+	r.contenu = VersionJeu.texte() in resume and "Carte graphique" in resume and "Système" in resume and (not FileAccess.file_exists(Reglages.FICHIER) or "reglages.cfg" in noms)
+	r.discrete = Array(noms).all(func(n: String) -> bool:
+		var t := z.read_file(n).get_string_from_utf8()
+		return not "Zoé Martin" in t and not "zmartin" in t and not "derniere_adresse" in t and (OS.get_environment("HOME").length() < 4 or not OS.get_environment("HOME") in t))
+	z.close()
+	# cinq copies au plus
+	for i in 7:
+		var f := FileAccess.open(Signalement.dossier + "/Probleme_x_%d.zip" % i, FileAccess.WRITE)
+		f.store_string("x")
+		f.close()
+	Signalement.preparer()
+	r.rangees = DirAccess.get_files_at(Signalement.dossier).size() == Signalement.COPIES_GARDEES
+	# premier lancement, fermeture normale, puis arrêt brutal : proposé une seule fois
+	Signalement.fin_de_seance()
+	Signalement.debut_de_seance()
+	r.premier = Signalement.arret == ""
+	Signalement.fin_de_seance()
+	Signalement.debut_de_seance()
+	r.normal = Signalement.arret == ""
+	Signalement.debut_de_seance()
+	r.brutal = VersionJeu.texte() in Signalement.arret
+	var m := MenuPrincipal.ouvrir(jeu)
+	await _images(3)
+	p = Interface.panneau_actif() as Panneau
+	r.propose = p != null and p.appuyer("Préparer la copie…")
+	await _images(2)
+	p = Interface.panneau_actif() as Panneau
+	r.suite = p != null and p.appuyer("Fermer")
+	m.fermer()
+	await _images(2)
+	m = MenuPrincipal.ouvrir(jeu)
+	await _images(3)
+	r.une_fois = Interface.panneau_actif() == null
+	m.fermer()
+	Signalement.fin_de_seance()
+	r.temoin = not FileAccess.file_exists(Signalement.temoin)
+	for f in DirAccess.get_files_at(Signalement.dossier):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Signalement.dossier + "/" + f))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Signalement.dossier))
+	Signalement.dossier = Signalement.DOSSIER
+	Signalement.temoin = Signalement.TEMOIN
+	Signalement.ouvrir_dossier = true
+	Reglages.prenoms_connus.assign(connus)
+	for v: String in environnement:
+		if environnement[v] == "":
+			OS.unset_environment(v)
+		else:
+			OS.set_environment(v, environnement[v])
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %s ; %s" % [r, noms, propre]]

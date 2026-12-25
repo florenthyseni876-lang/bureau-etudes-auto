@@ -11,6 +11,7 @@ config/version="0.9.0"
 config/icon="res://icone.png"
 config/windows_native_icon="res://icone.ico"
 run/main_scene="res://scenes/jeu.tscn"
+run/flush_stdout_on_print=true
 boot_splash/bg_color=Color(0.039, 0.047, 0.067, 1)
 boot_splash/image="res://demarrage.png"
 boot_splash/minimum_display_time=0
