@@ -630,7 +630,7 @@ func objectifs() -> Array:
 	if c.emp == "patron" or c.emp == "proprio":
 		var suite := patron.suivant(str(e.zone))
 		if not suite.is_empty():
-			g.append({"id": "patron:" + str(e.zone), "titre": "Faire grandir votre garage", "manque": ["Recrutez un premier salarié : au comptoir, ou à l'ordinateur du bureau" if employes.effectif(str(e.zone)) == 0 else "Prochain but : %s (« Mon garage », au comptoir)" % (str(suite.nom).left(1).to_lower() + str(suite.nom).substr(1))], "zone": str(e.zone)})
+			g.append({"id": "patron:" + str(e.zone), "titre": "Faire grandir votre garage", "manque": ["Recrutez un premier salarié : au comptoir, ou à l'ordinateur du bureau" if employes.effectif(str(e.zone)) == 0 else "Prochain but : %s (« Mon garage », au comptoir)" % (str(suite.but).left(1).to_lower() + str(suite.but).substr(1))], "zone": str(e.zone)})
 		var achat := _but_garage()
 		if not achat.is_empty():
 			g.append(achat)

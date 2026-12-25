@@ -623,6 +623,8 @@ func _test_manque_de_ponts() -> Array:
 	r.deuxieme = "Vos 2 ponts sont déjà occupés" in eq.manque_de_ponts(z, "mecanicien")
 	r.annonce = await affiche.call(PanneauxEmployes.recruter.bind(car, z))
 	r.cv = await affiche.call(PanneauxEmployes.fiche_cv.bind(car, z, "cvp1"))
+	car.patron.G(z).obj = {"premier": 1}
+	r.objectif = "deux salariés dans l'équipe, surtout utile avec trois ponts" in str(car.objectifs()[0].manque[0])
 	r.accueil = eq.manque_de_ponts(z, "receptionniste") == ""          # elle ne prend pas de pont
 	r.possible = bool(eq.embaucher(z, "cvp1", 2100.0).get("ok", true)) and eq.effectif(z) == 2      # prévenir n'est pas interdire
 	# trois ponts : un deuxième salarié a sa place, un troisième non
