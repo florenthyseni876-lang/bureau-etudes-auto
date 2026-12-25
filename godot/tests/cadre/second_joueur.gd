@@ -275,6 +275,11 @@ func boutons(fenetre: String, id: String) -> Array:
 	return l
 
 
+## Modèles de voitures : ceux qui sont prêts, et ceux qui ont figé l'image parce qu'ils ne l'étaient pas.
+func modeles() -> Dictionary:
+	return {"prets": FabriqueVoitures._cache.keys(), "attendus": FabriqueVoitures.attendus}
+
+
 ## Enregistrement automatique, comme dans le vrai jeu, à cet intervalle (s).
 func auto(intervalle: float) -> bool:
 	jeu.reprendre_sauvegarde = true

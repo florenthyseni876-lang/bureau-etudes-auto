@@ -4,6 +4,9 @@
 set -e
 cd "$(dirname "$0")/.."
 mkdir -p exports/linux exports/windows exports/boutique_linux exports/boutique_windows
+# version affichée dans le jeu : date et commit de cette compilation (ignoré par git, retiré à la fin)
+printf '{"date": "%s", "commit": "%s"}\n' "$(date +%d/%m/%Y)" "$(git rev-parse --short=7 HEAD 2>/dev/null || echo inconnu)" > donnees/compilation.json
+trap 'rm -f donnees/compilation.json' EXIT
 timeout 180 outils/godot.sh --headless --path . --import >/dev/null 2>&1 || true
 outils/godot.sh --headless --path . --export-release "Linux" exports/linux/BureauEtudesAuto.x86_64
 outils/godot.sh --headless --path . --export-release "Windows" exports/windows/BureauEtudesAuto.exe
@@ -23,4 +26,6 @@ for e in "${EXECUTABLES[@]}"; do
 	echo "code de sortie : $code"
 	# le jeu doit s'être assemblé entièrement
 	grep -q "prêt en .* s (Godot" exports/demarrage.txt
+	# et dire sa version, sans « développement »
+	grep -q "$(git rev-parse --short=7 HEAD 2>/dev/null || echo inconnu) — prêt en" exports/demarrage.txt
 done

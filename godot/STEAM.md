@@ -9,7 +9,7 @@ Personne d'autre ne peut le faire : ces étapes demandent une identité, un paie
 **À décider** (bloque le reste)
 
 - [ ] **Nom du studio**, pour les crédits (`scripts/plateforme/panneaux_plateforme.gd`) et la page du magasin.
-- [ ] **Nom du jeu** définitif : le projet s'appelle encore « Bureau d'Études Auto — Carrière de mécanicien (prototype) ».
+- [x] **Nom du jeu** : « Bureau d'Études Auto » (décidé le 24 décembre 2026).
 - [x] **Marques** : décidé le 24 décembre 2026, noms inspirés à la place des vrais. Reste à faire vérifier par un juriste les formes des
       carrosseries, les couleurs des concessions et les noms choisis : `MARQUES.md`.
 - [ ] **Prix**, langue (français seulement aujourd'hui), date ; sortie complète ou accès anticipé.
@@ -24,7 +24,7 @@ Personne d'autre ne peut le faire : ces étapes demandent une identité, un paie
 
 **Essais que seuls de vrais appareils permettent**
 
-- [ ] Un ordinateur Windows ordinaire : fluidité, son, pare-feu au premier « Jouer à deux ».
+- [ ] Un ordinateur Windows ordinaire : fluidité (Réglages → Essai de fluidité), son, pare-feu au premier « Jouer à deux ».
 - [ ] Deux ordinateurs, puis deux connexions Internet, pour le jeu à deux.
 - [ ] Un vrai Steam Deck : lisibilité, fluidité, autonomie, clavier à l'écran (Steam + X) pour le prénom, les messages et l'adresse.
 
@@ -32,9 +32,9 @@ Personne d'autre ne peut le faire : ces étapes demandent une identité, un paie
 
 **Sans attendre le compte**
 
-- [ ] Si le nom change : refaire l'image de démarrage (`outils/image_demarrage.py`).
-- [ ] Icône du jeu et numéro de version : aucun des deux n'existe encore dans le projet ni dans les exports.
-- [ ] Appliquer les noms choisis (studio, jeu) ; retirer « Prototype » du nom et de la description des exports.
+- [x] Nom du jeu et numéro de version (0.9.0, date et commit) dans le projet, les menus et les exports.
+- [ ] Icône définitive : celle d'aujourd'hui est provisoire (`outils/icone.py`).
+- [ ] Appliquer le nom du studio quand il sera choisi.
 - [ ] Images du magasin : 920 × 430, 462 × 174, 1232 × 706, 748 × 896 ; bibliothèque : 600 × 900, 3840 × 1240, logo de 1280 de large, 920 × 430 ;
       icônes 256 × 256 et 184 × 184. Le nom du jeu doit y être lisible.
 - [ ] Captures d'au moins 1920 × 1080 (celles du dossier `captures/` sont trop petites), bande-annonce, texte de la page.
@@ -78,7 +78,8 @@ En dehors d'une partie à deux, c'est `Plateforme.avancer()` qui doit appeler `r
 Dossier du jeu : `BureauEtudesAuto` (Windows : `%APPDATA%` ; Linux : `~/.local/share`).
 
 - À synchroniser : `sauvegarde.json`, `succes.json`, `constructeur.json` (carrière de constructeur), `bureau_libre.json` (mode libre).
-- À ne pas synchroniser : `reglages.cfg` (propre à chaque machine), `*.bak`, `*.tmp`, `*.v2` (partie d'avant une conversion), `*_precedente.json`.
+- À ne pas synchroniser : `reglages.cfg` (propre à chaque machine), `*.bak`, `*.tmp`, `*.v2` (partie d'avant une conversion), `*_precedente.json`,
+  `seance_en_cours.txt`, `logs/`, `signalements/`.
 
 Une partie venue d'une version plus récente du jeu n'est ni chargée ni écrasée.
 

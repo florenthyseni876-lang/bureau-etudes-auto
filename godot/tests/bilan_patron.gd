@@ -82,6 +82,8 @@ func _semaine(cas: String, graine: int, niveau: int) -> void:
 			car.employes.embaucher(z, "cvb%d" % i, 2100.0)
 		if not x.has("sans_commande"):
 			car.patron.suivre_courantes(z, 1, 3)
+	if "sans_express" in args_:
+		car.patron.G(z).express = false
 	car.embaucher(str(x.emploi))
 	Partie.evenement.connect(func(nom: String, d: Dictionary) -> void:
 		if nom == "atelier:voiture_rendue":

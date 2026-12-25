@@ -6,3 +6,5 @@ tests/resultats.txt
 captures/performances.txt
 tests/arret_bloque_*.txt
 captures/quart/
+# posé par outils/exporter.sh le temps d'une compilation
+donnees/compilation.json

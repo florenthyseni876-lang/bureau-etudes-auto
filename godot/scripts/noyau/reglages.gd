@@ -105,6 +105,7 @@ var manette_active := false   ## le joueur se sert de la manette : les aides à 
 var prenom := ""              ## nom montré à l'autre joueur (jeu à deux)
 var derniere_adresse := ""    ## dernière partie rejointe
 var poste := ""               ## identifiant de ce jeu installé, tiré au hasard : l'autre joueur nous reconnaît même après une nouvelle partie
+var prenoms_connus: Array[String] = []   ## les siens et ceux des joueurs rencontrés : retirés des copies de « Signaler un problème »
 var touches := {}   ## action → physical_keycode choisi par le joueur (remplace la 1re touche par défaut)
 
 
@@ -149,6 +150,7 @@ func charger() -> void:
 	prenom = str(cfg.get_value("reseau", "prenom", prenom)).left(14)
 	derniere_adresse = str(cfg.get_value("reseau", "derniere_adresse", derniere_adresse)).left(60)
 	poste = str(cfg.get_value("reseau", "poste", poste)).left(32)
+	prenoms_connus.assign((cfg.get_value("reseau", "prenoms_connus", []) as Array).map(func(n: Variant) -> String: return str(n).left(14)))
 	var t: Variant = cfg.get_value("commandes", "touches", {})
 	touches = t if t is Dictionary else {}
 
@@ -187,6 +189,7 @@ func enregistrer() -> void:
 	cfg.set_value("reseau", "prenom", prenom)
 	cfg.set_value("reseau", "derniere_adresse", derniere_adresse)
 	cfg.set_value("reseau", "poste", poste)
+	cfg.set_value("reseau", "prenoms_connus", prenoms_connus)
 	cfg.save(FICHIER)
 
 
@@ -389,3 +392,12 @@ func modifier(cle: String, valeur: Variant) -> void:
 			appliquer_volume()
 	enregistrer()
 	change.emit()
+
+
+func retenir_prenoms(l: Array) -> void:
+	var avant := prenoms_connus.size()
+	for n: String in l:
+		if n != "" and not n in prenoms_connus:
+			prenoms_connus.append(n)
+	if prenoms_connus.size() != avant:
+		enregistrer()

@@ -30,6 +30,15 @@ static func est_en_cache(id: String) -> bool:
 	return _cache.has(id)
 
 
+## Vrai si une voiture de ce modèle peut être posée sans figer l'image ; sinon son calcul est lancé en fond : redemander plus tard.
+## (Un modèle inconnu donne la voiture par défaut : rien à attendre.)
+static func demander(id: String) -> bool:
+	if _cache.has(id) or Catalogues.voiture(id).is_empty():
+		return true
+	preparer(id)
+	return false
+
+
 static func vider_cache() -> void:
 	attendre_tout()
 	_cache.clear()

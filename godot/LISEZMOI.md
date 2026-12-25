@@ -1,45 +1,75 @@
-# Bureau d'Études Auto — version Godot
+# Bureau d'Études Auto
 
-> Portage complet en cours : voir [ARCHITECTURE.md](ARCHITECTURE.md) (règles communes, autoloads, panneaux, modules,
-> tests) et [PLAN.md](PLAN.md) (lots de portage). Ce qui suit décrit le prototype de départ et le mode d'emploi.
+De l'apprenti mécanicien au constructeur : réparer, conduire, acheter des garages, préparer et concevoir des voitures. Jeu en français pour
+Windows et Linux, fait avec **Godot 4.7.2** (GDScript). C'est le portage complet du jeu web de ce dépôt (`js/`), qui reste la référence des règles.
 
-Tranche verticale du mode « Carrière de mécanicien » de Bureau d'Études Auto, refaite dans **Godot 4** (GDScript)
-pour la comparer avec la version web (three.js) avant de décider d'un portage complet et d'une sortie sur Steam.
+| Document | Ce qu'on y trouve |
+|---|---|
+| [PLAN.md](PLAN.md) | où en est le jeu, ce qui reste ; les lots du portage |
+| [PARITE.md](PARITE.md) | comparaison avec la version web, écarts voulus |
+| [STEAM.md](STEAM.md) | ce qui reste à faire pour vendre le jeu sur Steam, et par qui |
+| [MARQUES.md](MARQUES.md) | noms inspirés, risques à faire vérifier par un juriste |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | règles communes du code, modules, panneaux, tests |
 
-La version web reste la **référence du gameplay** : la physique de conduite, le moteur, la boîte, les gestes de la vidange,
-les prix et la paie viennent de ses fichiers (voir « Correspondance avec la version web » plus bas).
+## Ce qu'on fait dans le jeu
 
-## Contenu
+- **Mécanicien** : embauche, clients, diagnostic des pannes, commandes de pièces, gestes à la main sur la voiture (ou travail automatique),
+  facture, paie, diplômes, changement de garage, travail au noir.
+- **Patron** : acheter des garages (seul ou à deux), employés, réserve, crédit, comptes, concession, usines.
+- **Au volant** : 66 modèles, ville, autoroute et quatre régions (Les Pins, Port-Neuf, Valcombe, la Montagne), circulation, piétons, police,
+  dépannages, sa propre voiture à entretenir, préparation (tuning) pour soi ou pour des clients.
+- **Bureau d'études** : concevoir moteur, boîte, châssis et voiture, passer au banc, vendre et courir (mode libre ou carrière de constructeur).
+- **À deux** : l'un ouvre sa partie, l'autre la rejoint sur le même réseau.
 
-- **Un morceau de ville** autour du Garage du Coin : rue principale (deux voies et stationnement), carrefour avec passages
-  piétons et feux, rue transversale, trottoirs, immeubles, arbres, lampadaires, voitures garées. Jour et nuit (fenêtres et
-  lampadaires allumés la nuit), ambiance sonore de rue (rumeur de la circulation, oiseaux le jour, grillons la nuit).
-- **La voiture du joueur** : une compacte générique, sans logo (1.4 turbo 125 ch, 1 250 kg, boîte 6). Physique et
-  boîte portées de la version web : 0-100 km/h en 9,3 s, freinage 100-0 en 43,7 m, braquage de 11,1 m entre trottoirs.
-  La caisse plonge au freinage et prend du roulis. Son moteur synthétisé (régime, charge, limiteur, vent, roulement, klaxon).
-  Caméra poursuite douce et vue intérieure (habitacle complet : tableau de bord et aiguilles qui bougent, montants fins,
-  rétroviseur, sièges), au clavier et à la manette.
-- **À pied** : vue à la première personne, marche et course, monter et descendre de voiture (F), agir (E).
-- **Le Garage du Coin** : pont élévateur à deux colonnes, porte sectionnelle, sol en béton taché d'huile, carrelage, établi,
-  servante, étagère des fournitures, un peu de désordre (chiffons, cric, cartons, tuyau d'air), lumière du jour par la porte ;
-  accueil avec comptoir, fenêtres sur la rue, tableau des tarifs, horloge à l'heure du jeu, chaises d'attente, plante, café.
-- **Une boucle de jeu complète** : un client arrive en voiture pour une vidange, on l'accueille au comptoir, on monte sa voiture
-  sur le pont (aide au placement), on lève, on fait les gestes (bac, bouchon, écoulement de l'huile, filtre, remontage au couple,
-  remplissage en maintenant E avec la jauge qui monte, contrôle à la jauge), on rend la voiture dans la cour, on est payé
-  (facture 83,17 €, part du mécanicien 20 €, pourboire si le travail est parfait).
-- **Interface en français** : argent, heure, compteur (vitesse, régime, rapport), fiche de travail, invites d'action,
-  menu Échap (réglages : résolution, plein écran, qualité graphique Basse / Moyenne / Haute / Ultra, volume, sensibilité,
-  aides à la conduite, touches, lettres affichées, compteur de performances).
-- **Compteur de performances** (F3 ou case « Afficher les performances ») : images par seconde, temps d'image, carte graphique,
-  rendu, qualité active et appels de rendu, pour savoir si le jeu est fluide sur un PC donné.
-- **Qualité Ultra** (PC puissants, rendu Forward+) : ombres plus fines (atlas 4096, filtre doux élevé) et portées à 140 m,
-  SSAO et éclairage indirect SSIL, reflets d'écran (SSR), brouillard volumétrique léger, MSAA ×4 et TAA.
-- **Jouer à deux** (menu Échap ou menu principal) : l'un ouvre sa partie et donne son adresse et un code, l'autre la rejoint, sur
-  le même réseau local (UDP 24870). Les clients et le stock
-  sont ceux de l'hôte ; chacun touche la paie des voitures qu'il rend et garde son expérience, et la partie de l'invité l'attend intacte.
-- **Menu principal** au lancement (continuer, nouvelle partie, réglages, succès, crédits) ; `-- --sans-menu` pour aller droit au jeu.
-- **Sauvegarde** dans `user://sauvegarde.json` (fichier JSON lisible), y compris un travail en cours ; la partie est
-  enregistrée à chaque voiture rendue, toutes les 30 secondes de jeu, et reprise au lancement.
+La partie s'enregistre toutes les 30 secondes et à chaque voiture rendue. Une partie faite avec une ancienne version est convertie, et
+l'originale est gardée à côté.
+
+## Fluidité et problèmes
+
+- **F3** affiche les images par seconde. **Réglages → Essai de fluidité** (1 min 15) promène la caméra dans quatre lieux chargés et donne un
+  résultat à copier : moyenne, centième le plus lent, pire image, carte graphique, réglages. La partie n'est pas touchée.
+- La qualité (Basse, Moyenne, Haute, Ultra) est choisie selon la carte graphique au premier lancement.
+- **Signaler un problème** (menu principal ou Échap) prépare une copie à joindre à un message : journal, partie, réglages, machine, sans nom
+  d'utilisateur, dossier personnel, prénom ni adresse. Rien n'est envoyé. Après un arrêt brutal, le jeu le propose une fois.
+- Dossier du joueur (partie, réglages, journaux, copies) : Windows `%APPDATA%\BureauEtudesAuto`, Linux `~/.local/share/BureauEtudesAuto`.
+
+## Ouvrir le projet dans l'éditeur Godot
+
+1. Télécharger **Godot 4.7.2 stable** (ou plus récent), version standard (pas « .NET ») :
+   <https://github.com/godotengine/godot/releases/tag/4.7.2-stable>.
+2. Lancer Godot, cliquer sur **Importer**, choisir le fichier `godot/project.godot` de ce dépôt, puis **Importer et modifier**.
+3. Appuyer sur **F5** (ou le bouton ▶ en haut à droite) pour jouer.
+
+Le projet utilise le rendu **Forward+** sur ordinateur. Pour les petites cartes graphiques, le mode **Compatibility**
+(OpenGL) fonctionne aussi : `godot --path godot --rendering-method gl_compatibility`.
+
+## Commandes
+
+Les touches sont des touches **physiques** : sur un clavier AZERTY, ce sont Z Q S D ; en QWERTY, W A S D. L'écran affiche les lettres du
+clavier du joueur, ou les boutons de la manette dès qu'on s'en sert. Presque tout se change dans Échap → Réglages.
+
+| Action | Clavier | Manette |
+|---|---|---|
+| Accélérer / avancer | Z (ou ↑) | RT / stick gauche |
+| Freiner, marche arrière / reculer | S (ou ↓) | LT / stick gauche |
+| Tourner | Q D (ou ← →) | stick gauche |
+| Frein à main | Espace | X |
+| Rapport suivant / précédent (boîte manuelle) | Maj / Ctrl | RB / LB |
+| Monter / descendre de voiture | F | Y |
+| Agir (appuyer ou maintenir) | E | A |
+| Regarder | souris | stick droit |
+| Changer de vue (au volant) | C | B |
+| Courir / se baisser (à pied) | Maj / X | clic du stick gauche / X |
+| Klaxon (au volant) / guide de l'atelier (à pied) | H | clic du stick droit / LB |
+| Vue rapprochée d'une pièce | clic droit | croix ↑ |
+| Travail automatique | J | RB |
+| Carte | M | croix ↓ |
+| Carnet (argent, voitures, pièces, tarifs) | Tab | Select |
+| Ma carrière / mes biens / travail au noir (à pied) | C / B / N | B / croix → / croix ← |
+| Message à l'autre joueur | T | — |
+| Onglet précédent / suivant (panneaux) | Page préc. / Page suiv. | LB / RB |
+| Menu | Échap | Start |
+| Afficher les performances | F3 | — |
 
 ## Essayer à deux, sur deux ordinateurs Windows
 
@@ -63,71 +93,25 @@ Il faut la **même version du jeu** sur les deux ordinateurs, branchés à la **
   cocher le jeu dans la colonne **Privé** ;
 - un antivirus avec son propre pare-feu doit aussi laisser passer le jeu (port **UDP 24870**).
 
-Par Internet, il faut ouvrir le port UDP 24870 sur la box de A et donner son adresse publique : l'invitation par Steam évitera cela.
-
-## Ouvrir le projet dans l'éditeur Godot
-
-1. Télécharger **Godot 4.7.2 stable** (ou plus récent), version standard (pas « .NET ») :
-   <https://github.com/godotengine/godot/releases/tag/4.7.2-stable>.
-2. Lancer Godot, cliquer sur **Importer**, choisir le fichier `godot/project.godot` de ce dépôt, puis **Importer et modifier**.
-3. Appuyer sur **F5** (ou le bouton ▶ en haut à droite) pour jouer.
-
-Le projet utilise le rendu **Forward+** sur ordinateur. Pour les petites cartes graphiques, le mode **Compatibility**
-(OpenGL) fonctionne aussi : `godot --path godot --rendering-method gl_compatibility`.
-
-## Commandes
-
-Les touches sont des touches **physiques** : sur un clavier AZERTY, ce sont Z Q S D ; en QWERTY, W A S D. L'écran affiche les
-lettres du clavier du joueur (détecté automatiquement ; sinon, menu Échap → Réglages → « Lettres affichées » : AZERTY ou QWERTY).
-Toutes les touches se changent dans le même menu.
-
-| Action | Clavier | Manette |
-|---|---|---|
-| Accélérer / avancer | Z (ou ↑) | gâchette droite / stick gauche |
-| Freiner, marche arrière / reculer | S (ou ↓) | gâchette gauche / stick gauche |
-| Tourner | Q D (ou ← →) | stick gauche |
-| Frein à main | Espace | X |
-| Monter / descendre de voiture | F | Y |
-| Agir (appuyer ou maintenir) | E | A |
-| Changer de vue (poursuite / intérieur) | C | B |
-| Courir | Maj | clic du stick gauche |
-| Klaxon | H | clic du stick droit |
-| Regarder | souris | stick droit |
-| Menu | Échap | Start |
-| Carnet (argent, voitures, pièces, tarifs) | Tab | Select |
-| Onglet précédent / suivant (panneaux) | Page préc. / Page suiv. | LB / RB |
-| Afficher les performances | F3 | — |
+Par Internet, il faut ouvrir le port UDP 24870 sur la box de A et donner son adresse publique : l'invitation par Steam évitera cela (écrite, à essayer avec un compte Steamworks : [STEAM.md](STEAM.md)).
 
 ## Tests automatiques
-
-Une seule commande lance tous les tests, sans fenêtre et sans intervention :
 
 ```bash
 GODOT=/chemin/vers/Godot_v4.7.2-stable_linux.x86_64 godot/outils/tests.sh
 ```
 
-Le script importe le projet, affiche la fiche technique calculée (`tests/test_physique.gd`), puis lance le lanceur unique
-(`tests/lancer.tscn`) : il découvre toutes les suites de `tests/domaines/` et pilote la vraie scène du jeu (une image =
-1/60 s simulée, aussi vite que possible). Un domaine seul : `… res://tests/lancer.tscn -- atelier` ; un test : `-- atelier:2`. Le résultat est écrit dans
-`godot/tests/resultats.txt` (fichier ignoré par git : le dépôt reste propre). Code de sortie 0 si tout passe. Les tests n'écrivent
-jamais dans la vraie sauvegarde du joueur.
+Plus de 400 tests, sans fenêtre, en 15 à 25 minutes : ils pilotent la vraie scène du jeu et n'écrivent jamais dans la partie du joueur. Les suites
+sont dans `tests/domaines/` ; un domaine seul : `… res://tests/lancer.tscn -- atelier` ; un seul test : `-- atelier:2`. Le domaine
+`affichage` demande un écran : il se lance avec `xvfb-run` s'il est installé, sinon il est annoncé « ignoré ». Résultat dans `tests/resultats.txt`
+(ignoré par git), code de sortie 0 si tout passe.
 
-| Test | Ce qui est vérifié |
+| Outil | À quoi il sert |
 |---|---|
-| Accélération 0-100 km/h | pied au plancher sur la rue : temps (7 à 12 s), trajectoire tenue |
-| Freinage 100-0 km/h | distance (34 à 50 m) |
-| Diamètre de braquage | volant à fond à 10 km/h : 10 à 11,8 m entre trottoirs |
-| Coût de la logique par image | scripts, physique et sons synthétisés : moins de 8 ms par image |
-| Descendre, marcher, remonter (F) | sortie côté conducteur, vitesse de marche, remonter dans la voiture |
-| Entrer au garage et lever le pont (E) | placement sur le pont, commande visée, montée, passage sous la voiture, descente |
-| Vidange complète | arrivée du client, comptoir, étagère, conduite sur le pont, chaque geste avec E, remplissage, jauge, cour, paiement |
-| Sauvegarde et chargement | argent, heure, voiture du joueur, travail en cours (voiture du client sur le pont levé, état de la vidange) |
-| Menu Échap et réglages | pause, heure figée, qualité enregistrée et appliquée, touche réattribuée, reprise, lettres AZERTY (Z Q S D), Ultra, F3 |
-| Migration de sauvegarde | une sauvegarde de la version 1 est migrée en version 2 et relue ; section inconnue conservée |
-| Catalogues | 66 voitures, pièces, travaux, symptômes, emplois, tuning ; une voiture du catalogue roule avec la vraie physique |
-| Panneaux | carnet (Tab) : 4 onglets, cartes, commandes du jeu bloquées, onglet suivant au clavier et à la manette, Échap |
-
-Suites actuelles : `conduite` (5 tests), `atelier` (2), `noyau` (5 : sauvegarde, menu, migration, catalogues, panneaux).
+| `outils/premier_quart.sh clavier\|manette [promotion\|voiture\|patron\|panne]` | joue un passage de la carrière comme un joueur, avec les vraies touches |
+| `outils/longue_seance.sh [--jours=30] [--trimestres=40]` | longue partie : le jeu ralentit-il, la mémoire monte-t-elle ? |
+| `outils/bilan_patron.sh` | comptes d'un patron sur une semaine (jours 5 à 12) |
+| `outils/balayer_fermeture.sh` | ferme le jeu dans beaucoup de situations : il doit toujours se fermer |
 
 ## Captures d'écran
 
@@ -158,8 +142,9 @@ GODOT=… godot/outils/exporter.sh
 ```
 
 Les exécutables (un seul fichier chacun, données intégrées) vont dans `godot/exports/` (ignoré par git) :
-`linux/BureauEtudesAuto.x86_64` et `windows/BureauEtudesAuto.exe`. Le script lance ensuite l'export Linux sans fenêtre pour
-vérifier qu'il démarre. Dans l'éditeur : **Projet → Exporter**, préréglages « Linux » et « Windows » (`export_presets.cfg`).
+`linux/BureauEtudesAuto.x86_64` et `windows/BureauEtudesAuto.exe`, plus la version « boutique » (Steam), sans mode administrateur.
+Le script écrit la date et le commit dans la version du jeu. Le script lance ensuite l'export Linux sans fenêtre pour
+vérifier qu'il démarre et dit la bonne version. Dans l'éditeur : **Projet → Exporter**, préréglages de `export_presets.cfg`.
 
 ### Version à installer (GitHub Actions)
 
@@ -167,87 +152,34 @@ Le workflow `.github/workflows/prototype-godot.yml` se lance à chaque push sur 
 onglet **Actions** → « Prototype Godot » → **Run workflow**). Il télécharge Godot 4.7.2 et ses modèles d'export officiels
 (empreintes SHA-512 vérifiées), lance `tests.sh`, exporte, puis dépose les artefacts téléchargeables pendant 30 jours :
 `BureauEtudesAuto-Windows` (l'exe, à lancer directement) et `BureauEtudesAuto-Linux` (archive `.tar.gz` à décompresser,
-puis lancer `./BureauEtudesAuto.x86_64`). Les résultats des tests sont dans l'artefact `resultats-tests`.
+puis lancer `./BureauEtudesAuto.x86_64`), et `BureauEtudesAuto-Boutique`. Les résultats des tests sont dans l'artefact `resultats-tests`.
 
 ## Organisation du code
 
-| Dossier / fichier | Rôle |
+| Dossier | Rôle |
 |---|---|
-| `scenes/jeu.tscn`, `scripts/jeu.gd` | scène principale : monde, voitures, joueur, caméra, interface, sauvegarde |
-| `scripts/autoload/etat.gd` | argent, heure, statistiques, sauvegarde JSON (`Etat`) |
-| `scripts/autoload/reglages.gd` | commandes (clavier, manette), affichage, qualité, volume (`Reglages`) |
-| `scripts/vehicule/gmp.gd` | moteur, boîte, embrayage (portage de `js/40m-meca-moteur-boite.js`) |
-| `scripts/vehicule/physique.gd` | modèle de conduite à deux essieux (portage de `js/40p-meca-physique.js`) |
-| `scripts/vehicule/voiture.gd`, `carrosserie.gd`, `fiche_compacte.gd` | voiture : collisions, suspension visible, maillage généré, fiche technique |
-| `scripts/monde/ville.gd`, `sol.gdshader`, `facade.gdshader` | la ville (sol et façades dessinés par shader) |
-| `scripts/monde/garage.gd`, `pont_elevateur.gd`, `ciel.gd` | le Garage du Coin, le pont élévateur, jour et nuit |
-| `scripts/joueur/` | piéton, caméra, système d'interaction (viser, appuyer ou maintenir E) |
-| `scripts/atelier/` | clients, ordres, devis, facture, paie, stock, inventaire, panneaux, gestes de la vidange (`js/41`, `js/42`, `js/46`, `js/55`, `js/59`) |
-| `scripts/atelier/conducteur_auto.gd`, `personnage.gd` | pilote automatique des clients, client à pied |
-| `scripts/son/` | son moteur (`js/40w`), ambiance de rue (`js/40x`), bruitages de l'atelier : tout est synthétisé |
-| `scripts/ui/` | interface : compteur, jauge d'huile, menu Échap |
-| `tests/`, `outils/` | tests automatiques, captures, export |
+| `scenes/jeu.tscn`, `scripts/jeu.gd` | scène principale |
+| `modules/` | un fichier par domaine, découvert et branché tout seul |
+| `scripts/noyau/` | argent et heure, sauvegarde, réglages, interface, panneaux, catalogues, fermeture |
+| `scripts/atelier/`, `carriere/`, `entreprise/` | clients, gestes, pannes ; emplois, diplômes ; garages, employés, usines |
+| `scripts/vehicule/`, `voitures/`, `ma_voiture/`, `tuning/` | conduite ; modèles 3D ; voiture du joueur ; préparation |
+| `scripts/monde/`, `regions/`, `carte/` | ville, régions et autoroute, carte |
+| `scripts/circulation/`, `personnages/`, `police/`, `joueur/` | voitures et piétons, personnages, police, joueur et caméra |
+| `scripts/bureau_etudes/` | le mode Bureau d'études |
+| `scripts/reseau/`, `plateforme/` | jeu à deux ; succès, version, essai de fluidité, signalement |
+| `scripts/son/`, `ui/` | sons synthétisés ; menus et compteur |
+| `donnees/` | catalogues (voitures, pièces, travaux, pannes, emplois…) tirés de la version web |
+| `tests/`, `outils/` | tests, captures, export, mesures |
 
-Aucun fichier d'image, de modèle 3D ou de son n'est nécessaire : tout est généré en code (le projet pèse moins de 1 Mo hors captures).
-
-## Optimisation
-
-- Tous les immeubles forment **un seul maillage** (un appel de rendu) ; fenêtres, vitrines et enseignes sont dessinées par
-  le shader de façade. Le sol entier (chaussée, marquages, passages piétons, cour) est un seul plan avec un shader.
-- Arbres, lampadaires, potelets, bidons, pneus : **MultiMesh**, avec une distance d'affichage.
-- Habitacle et petits détails des voitures : distance d'affichage (14 m et 70 m).
-- Ombres du soleil limitées en distance (55 à 90 m selon la qualité) ; lampadaires sans ombres, effacés au loin, allumés seulement la nuit ;
-  sonde d'ambiance dans l'atelier.
-- Sons synthétisés seulement quand ils s'entendent (une voiture garée ne calcule rien).
-- Décor fixe du garage et pièces fixes de chaque voiture **fusionnés** en un maillage par matériau au chargement
-  (`Outils3D.fusionner`) : à décor égal, la rue de jour est passée de 587 à 303 appels de rendu.
-- Pas de sonde de reflets dans l'atelier (elle coûtait ≈ 470 Mo de mémoire vidéo) : quand la caméra entre, l'ambiance passe en
-  douceur de la lumière du ciel à celle des néons. Ombres : seuls les deux projecteurs au-dessus du pont et le jour par la porte
-  en portent (projecteurs : une passe d'ombre, au lieu de six pour une lumière omnidirectionnelle).
-- Ombres de l'atelier calculées seulement quand la caméra est dans le garage ou devant.
-- Mesures (qualité haute) : logique complète **0,6 ms par image** (test) ; rue de jour 419 appels de rendu et 113 000 primitives,
-  de nuit 186 ; atelier 533 (ombres des projecteurs et du jour comprises) ; mémoire vidéo 115 à 148 Mo (47 Mo en Compatibility)
-  (`captures/performances.txt`). La qualité « moyenne » coupe les ombres des néons, la « basse » toutes les ombres. Les captures sont faites ici en rendu logiciel (≈ 4 images/s) : elles ne mesurent pas les FPS réels.
-
-## Correspondance avec la version web
-
-| Version web | Prototype Godot |
-|---|---|
-| `js/40p-meca-physique.js` (MWPHYS) | `scripts/vehicule/physique.gd` : mêmes équations, mêmes constantes |
-| `js/40m-meca-moteur-boite.js` (MWGMP) | `scripts/vehicule/gmp.gd` |
-| `js/40-meca-monde.js` (marche 3,3 m/s, course 6,2 m/s, F, E) | `scripts/joueur/pieton.gd`, `scripts/jeu.gd` |
-| `js/41-meca-travaux.js` (vidange : huile 35 €, filtre 12 €, 35 min, 62 €/h) | `scripts/atelier/regles_atelier.gd`, `pieces_auto.gd` |
-| `js/42-meca-carriere.js` (mécanicien du Garage du Coin : 55 % de la main-d'œuvre, pourboire 10 % à 5 étoiles) | `scripts/atelier/regles_atelier.gd` (`paie`) |
-| `js/46-meca-gestes.js` (buildVidange : bac, bouchon 2 s, écoulement 9 s, filtre, 0,55 l/s, MINI/MAXI) | `scripts/atelier/gestes_vidange.gd` |
-| `js/40w`, `js/40x` (sons synthétisés) | `scripts/son/` |
+Les modèles 3D, les décors et les sons sont fabriqués par le code. Seuls fichiers extérieurs : la police des symboles (DejaVu, licence dans
+`ressources/noyau/`), l'icône et l'image de démarrage.
 
 **Écart volontaire** : le braquage maxi est réglé sur un diamètre constructeur de **10,9 m entre trottoirs** (champ `braquage`
 de la fiche) ; la règle web donne ≈ 10,4 m au centre de la voiture, soit ≈ 12,9 m entre trottoirs, moins maniable dans un garage.
 Sans ce champ, la règle web s'applique.
 
-## Ce qui manque pour Steam
+## Limites connues
 
-- **Steamworks** : un compte Steamworks (frais de 100 $ par jeu), un numéro d'application (App ID), la page du magasin
-  (descriptions, captures, capsules), la classification d'âge, le prix.
-- **GodotSteam** (<https://godotsteam.com>) : extension GDExtension pour Godot 4 qui donne l'API Steamworks en GDScript.
-  À ajouter dans `addons/`, avec le Steamworks SDK et le fichier `steam_appid.txt` pendant le développement.
-  Puis : `Steam.steamInitEx()` au démarrage, `Steam.run_callbacks()` à chaque image.
-- **Succès** : à déclarer dans Steamworks (par exemple « Première vidange », « Vidange parfaite », « 10 voitures rendues »),
-  puis `Steam.setAchievement("PREMIERE_VIDANGE")` et `Steam.storeStats()` au moment voulu (les statistiques existent déjà dans
-  `Etat.stats`).
-- **Steam Cloud** : le plus simple est l'**Auto-Cloud** de Steamworks, pointé sur le dossier `user://` du jeu, qui a déjà un nom
-  stable (`BureauEtudesAuto`) : Windows `%APPDATA%\BureauEtudesAuto\`, Linux `~/.local/share/BureauEtudesAuto/` ;
-  fichiers `sauvegarde.json` et `reglages.cfg`.
-- **Manette et Steam Deck** : les commandes manette sont déjà là ; il faudra une configuration Steam Input par défaut,
-  vérifier l'interface à 1280 × 800 et le texte lisible sur 7 pouces.
-- **Dépôts** : envoyer les exports Linux et Windows avec SteamPipe (`steamcmd`, scripts `app_build`) ; signer l'exe Windows
-  (facultatif mais conseillé) ; icône de l'application (aujourd'hui l'icône par défaut de Godot).
-- **Contenu** : ce prototype ne couvre qu'une vidange. Le portage complet demanderait les autres travaux, la carrière,
-  les autres garages, la circulation, les régions, l'interface complète de la version web.
-
-## Limites connues du prototype
-
-- L'exécutable Windows a été produit et ses données vérifiées (elles se chargent et tournent avec le moteur Godot), mais il n'a pas
-  pu être lancé tel quel dans le conteneur de développement (Wine y plante à sa propre initialisation) : à essayer sur un vrai Windows.
-- Pas de circulation : seuls les clients roulent (pilote automatique simple).
-- Une seule voiture (la compacte) et un seul travail (la vidange).
+- Jamais essayé ici : une vraie carte graphique, un vrai Windows, un vrai Steam Deck, deux vrais ordinateurs, Steam. Nos captures et nos
+  mesures d'images viennent d'un rendu logiciel ; seul le coût de la logique du jeu est mesuré pour de bon.
+- L'icône est provisoire et le nom du studio n'est pas choisi.

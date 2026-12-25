@@ -57,7 +57,7 @@ func choisir_voiture(id: String, couleur: String, tuning := {}) -> void:
 
 func _physics_process(delta: float) -> void:
 	_t_voiture -= delta
-	if not _voulue.is_empty() and _t_voiture <= 0.0 and not etat.is_empty():
+	if not _voulue.is_empty() and _t_voiture <= 0.0 and not etat.is_empty() and FabriqueVoitures.demander(_voulue[0]):
 		_batir_voiture(_voulue[0], Color.html(_voulue[1]), _voulue[2])
 		_voulue = []
 		_t_voiture = REPOS_VOITURE

@@ -1,5 +1,33 @@
 # Plan de portage complet vers Godot
 
+## Où en est le jeu (25 décembre 2026, version 0.9.0)
+
+**Les lots 0 à 13 et 15 sont portés** ; les manques relevés par l'audit sont corrigés ([PARITE.md](PARITE.md)). Le jeu se joue de l'embauche
+à la carrière de constructeur, seul ou à deux sur le même réseau.
+
+| Fait depuis le portage | Où |
+|---|---|
+| Noms inspirés à la place des vraies marques, anciennes parties converties | `MARQUES.md`, `scripts/noyau/noms_anciens.gd` |
+| Le jeu ne ralentit plus au fil des jours (longue partie de 40 trimestres mesurée) | `outils/longue_seance.sh` |
+| Voitures et moteurs en 3D fabriqués sans arrêter l'image | `scripts/voitures/`, `scripts/bureau_etudes/vue_3d_be.gd` |
+| Nom, icône provisoire, version avec date et commit | `scripts/plateforme/version_jeu.gd` |
+| Essai de fluidité à copier, « Signaler un problème » | `scripts/plateforme/` |
+
+**Reste à faire**
+
+| Quoi | Qui |
+|---|---|
+| Essai sur un vrai Windows avec carte graphique (GTX 1660 du joueur) : essai de fluidité, son, pare-feu, dossier du signalement | joueur |
+| Essai à deux sur deux ordinateurs | joueur |
+| Nom du studio, prix, compte Steamworks, avis d'un juriste sur les formes et les noms | joueur |
+| Lot 14 : GodotSteam (`plateforme_steam.gd`), dès que l'identifiant d'application existe | architecte |
+| Réglages de qualité d'après les vrais chiffres ; configuration minimale et conseillée | architecte |
+| Images du magasin, bande-annonce, icône définitive | à répartir |
+
+Le reste de ce document est le plan d'origine, gardé pour l'histoire du portage.
+
+## Plan d'origine
+
 Objectif : porter tout le jeu web (`js/`, ≈ 39 300 lignes) dans Godot 4.7, en lots indépendants confiés à des
 spécialistes en parallèle. Règles communes, droits par dossier et méthode de fusion : [ARCHITECTURE.md](ARCHITECTURE.md).
 
