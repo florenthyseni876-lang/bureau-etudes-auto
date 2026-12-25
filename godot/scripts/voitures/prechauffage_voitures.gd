@@ -39,8 +39,8 @@ func _exit_tree() -> void:
 ## Fait passer un modèle en tête (il va bientôt apparaître).
 func prioriser(id: String) -> void:
 	_file.erase(id)
-	_file.push_front(id)
-	fini = false
+	if not FabriqueVoitures.demander(id):
+		fini = false
 
 
 func _process(_delta: float) -> void:
