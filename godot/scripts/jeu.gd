@@ -82,6 +82,8 @@ func _ready() -> void:
 	appliquer_qualite()
 	Sauvegarde.enregistrer_section("joueur", _sauver, _charger)
 	_brancher_modules()
+	if get_tree().current_scene == self:
+		Signalement.suivre(self)
 	if reprendre_sauvegarde and Sauvegarde.existe():
 		Sauvegarde.charger.call_deferred()
 	elif reprendre_sauvegarde:                # partie neuve : dans la rue du Garage du Coin, qu'on voit devant soi
@@ -89,7 +91,7 @@ func _ready() -> void:
 	if reprendre_sauvegarde and not MenuPrincipal.passer and not "--sans-menu" in OS.get_cmdline_user_args():
 		MenuPrincipal.ouvrir.call_deferred(self)
 	MenuPrincipal.passer = false
-	print("Bureau d'Études Auto — prêt en %.1f s (Godot %s, rendu %s, %d voitures en scène, %d points d'interaction, catalogue : %d modèles, %d pièces, %d module(s) de domaine)" % [
+	print(VersionJeu.nom() + " " + VersionJeu.texte() + " — prêt en %.1f s (Godot %s, rendu %s, %d voitures en scène, %d points d'interaction, catalogue : %d modèles, %d pièces, %d module(s) de domaine)" % [
 		Time.get_ticks_msec() / 1000.0, Engine.get_version_info().string, RenderingServer.get_current_rendering_method(), voitures.size(), interactions.liste.size(),
 		Catalogues.voitures().size(), Catalogues.pieces().size(), modules.size()])
 	if DisplayServer.get_name() != "headless":

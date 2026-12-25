@@ -9,6 +9,9 @@ func tests() -> Array:
 		["Succès : déblocage par le jeu, paliers, mémoire hors de la partie, boutique", _test_succes],
 		["Menu principal : jeu en pause, continuer, réglages, crédits, Échap", _test_menu],
 		["Conversion d'une ancienne partie : l'originale est gardée, une fois, et part avec la partie", _test_copie_conversion],
+		["Nom et version : un seul endroit, dits au menu et dans les réglages ; le dossier du joueur ne dépend pas du nom", _test_nom_version],
+		["Essai de fluidité : quatre lieux, calculs justes, partie intacte, arrêt en route, refus", _test_fluidite],
+		["Signaler un problème : copie sans rien de personnel, une seule proposition après un arrêt brutal", _test_signalement],
 		["Petit écran et Steam Deck : interface agrandie, premier lancement", _test_deck],
 		["Version publique : pas de mode administrateur", _test_publique],
 		["Manette : noms des boutons, retour au clavier", _test_manette],
@@ -171,7 +174,7 @@ func _test_menu() -> Array:
 	var m := MenuPrincipal.ouvrir(jeu)
 	await get_tree().process_frame
 	r.pause = get_tree().paused and not jeu.hud.visible and get_viewport().get_camera_3d() != jeu.camera
-	r.sans_partie = _textes(m) == ["Nouvelle partie", "Carrière de constructeur", "Bureau d'études (mode libre)", "Jouer à deux", "Réglages", "Succès", "Crédits", "Quitter"]
+	r.sans_partie = _textes(m) == ["Nouvelle partie", "Carrière de constructeur", "Bureau d'études (mode libre)", "Jouer à deux", "Réglages", "Succès", "Crédits", "Signaler un problème", "Quitter"]
 	await _echap()
 	r.echap = not jeu.menu.ouvert and is_instance_valid(m)
 	_menu(m, "Réglages")
@@ -247,6 +250,17 @@ func _test_deck() -> Array:
 				await get_tree().process_frame
 			vus["carnet"] = p._fenetre.get_global_rect()
 			p.fermer()
+			var m := MenuPrincipal.ouvrir(jeu)
+			for k in 3:
+				await get_tree().process_frame
+			vus["titre du menu principal"] = m._boutons.get_parent().get_child(0).get_global_rect()
+			# avec une partie enregistrée, « Continuer » et sa ligne décalent le tout (colonne centrée) d'une moitié de leur hauteur
+			vus["bas du menu principal"] = (m._boutons.get_child(-1).get_global_rect() as Rect2).grow_side(SIDE_BOTTOM, 0.0 if Sauvegarde.existe() else 38.0)
+			vus["version"] = m._racine.get_child(-1).get_global_rect()
+			if (vus["version"] as Rect2).intersects(vus["bas du menu principal"]):
+				erreurs.append("la version touche les boutons à %s, taille %d" % [ecran, i])
+			m.fermer()
+			await get_tree().process_frame
 			for nom: String in vus:
 				essais += 1
 				if not zone.grow(0.5).encloses(vus[nom]):
@@ -370,3 +384,190 @@ func _test_carte_graphique() -> Array:
 			faux.append("%s : %s au lieu de %s" % [x[0], vu, [x[2], x[3]]])
 	var nettes: bool = CarteGraphique.echelle(0, 800.0) == 0.75 and CarteGraphique.echelle(1, 800.0) == 1.0 and is_equal_approx(CarteGraphique.echelle(1, 2160.0), 1200.0 / 2160.0) and CarteGraphique.echelle(2, 2160.0) == 1.0
 	return [faux.is_empty() and nettes, "21 cartes ; écarts : %s ; définition 3D en 4K réduite aux deux premiers niveaux %s" % [faux, nettes]]
+
+
+func _test_nom_version() -> Array:
+	var r := {}
+	r.nom = VersionJeu.nom() == "Bureau d'Études Auto" and MenuPrincipal.TITRE == VersionJeu.nom() and not "prototype" in FileAccess.get_file_as_string("res://project.godot").to_lower()
+	r.numero = RegEx.create_from_string("^\\d+\\.\\d+\\.\\d+$").search(VersionJeu.numero()) != null
+	# les exports Windows portent le même nom, le même numéro et l'icône
+	var presets := ConfigFile.new()
+	r.lus = presets.load("res://export_presets.cfg") == OK
+	var windows := 0
+	for i in 4:
+		if presets.get_value("preset.%d" % i, "platform", "") == "Windows Desktop":
+			var o := "preset.%d.options" % i
+			windows += int(presets.get_value(o, "application/product_name") == VersionJeu.nom() and presets.get_value(o, "application/file_version") == VersionJeu.numero() + ".0"
+				and presets.get_value(o, "application/product_version") == VersionJeu.numero() + ".0" and FileAccess.file_exists(presets.get_value(o, "application/icon")))
+	r.windows = windows == 2
+	# changer le nom du jeu ne déplace pas les parties : le dossier a son propre nom, à ne jamais changer
+	r.dossier = bool(ProjectSettings.get_setting("application/config/use_custom_user_dir")) and ProjectSettings.get_setting("application/config/custom_user_dir_name") == "BureauEtudesAuto" \
+		and OS.get_user_data_dir().replace("\\", "/").ends_with("/BureauEtudesAuto")
+	var ici := FileAccess.open(OS.get_user_data_dir().path_join("test_plateforme.json"), FileAccess.WRITE)      # écrite par une ancienne version, au même endroit
+	ici.store_string('{"version": 2, "partie": {"argent": 77.0, "jour": 9}, "sections": {}}')
+	ici.close()
+	var vrai := Sauvegarde.fichier
+	Sauvegarde.fichier = F
+	var titre: Variant = ProjectSettings.get_setting("application/config/name")
+	ProjectSettings.set_setting("application/config/name", "Un tout autre nom")
+	r.partie = Sauvegarde.existe() and Sauvegarde.resume().argent == 77.0
+	ProjectSettings.set_setting("application/config/name", titre)
+	_nettoyer()
+	Sauvegarde.fichier = vrai
+	var m := MenuPrincipal.ouvrir(jeu)
+	await _images(2)
+	var dit := func(n: Node) -> bool: return n.find_children("*", "Label", true, false).any(func(l: Node) -> bool: return VersionJeu.texte() in (l as Label).text)
+	r.menu = dit.call(m)
+	r.reglages = dit.call(jeu.menu)
+	m.fermer()
+	await _images(2)
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; version %s ; dossier %s" % [r, VersionJeu.texte(), OS.get_user_data_dir()]]
+
+
+func _test_fluidite() -> Array:
+	var r := {}
+	# 99 images de 10 ms et une de 60 : 105 ms/10 de moyenne, le pire centième est l'image de 60
+	var l := PackedFloat32Array()
+	for i in 99:
+		l.append(10.0)
+	l.append(60.0)
+	var m := EssaiFluidite.mesures(l)
+	r.calcul = is_equal_approx(m.moyenne, 1000.0 * 100.0 / 1050.0) and is_equal_approx(m.centieme, 1000.0 / 60.0) and m.pire == 60.0 and EssaiFluidite.mesures(PackedFloat32Array()).moyenne == 0.0
+	# au volant, à l'arrêt, un jour, une heure et de l'argent précis
+	Partie.minute = 700.0
+	jeu.voiture.placer(Vector3(-40.0, 0, Ville.VOIE), PI * 0.5)
+	await _images(5)
+	jeu.menu.ouvrir()
+	jeu.menu._montrer_reglages(true)
+	var avant := JSON.stringify([Partie.vers_dictionnaire(), Sauvegarde.vers_dictionnaire().sections.joueur, Sauvegarde.vers_dictionnaire().sections.carriere])
+	EssaiFluidite.rapide = 30.0
+	jeu.menu._essai.pressed.emit()
+	await _images(2)
+	r.propose = Interface.panneau_actif() != null and (Interface.panneau_actif() as Panneau).appuyer("Commencer")
+	var e := EssaiFluidite.en_cours
+	var res := [{}]
+	e.fini.connect(func(x: Dictionary) -> void: res[0] = x)
+	var vu_usine := false
+	var figee := true
+	while EssaiFluidite.en_cours != null:
+		vu_usine = vu_usine or (jeu.get_meta("carriere") as Carriere).usines.dedans == EssaiFluidite.USINE
+		figee = figee and (e._avant.is_empty() or Sauvegarde.differee())          # vide : pas encore commencé
+		await get_tree().process_frame
+	await _images(3)
+	r.quatre = res[0].get("etapes", []).size() == 4 and res[0].etapes.all(func(x: Array) -> bool: return x[1].moyenne > 0.0 and x[1].centieme <= x[1].moyenne)
+	r.usine = vu_usine
+	r.rien_enregistre = figee and not Sauvegarde.differee() and not Sauvegarde.retenue
+	r.texte = VersionJeu.texte() in res[0].texte and "Carte graphique" in res[0].texte and "Qualité" in res[0].texte and not OS.get_environment("HOME") in res[0].texte
+	r.copie = (Interface.panneau_actif() as Panneau).appuyer("Copier le résultat")
+	(Interface.panneau_actif() as Panneau).appuyer("Fermer")
+	await _images(2)
+	r.revenu = jeu.menu.visible and jeu.menu._reglages.visible and get_tree().paused and jeu.camera.current and jeu.mode == "volant" and jeu.voiture_conduite == jeu.voiture
+	var apres := JSON.stringify([Partie.vers_dictionnaire(), Sauvegarde.vers_dictionnaire().sections.joueur, Sauvegarde.vers_dictionnaire().sections.carriere])
+	r.intacte = avant == apres
+	jeu.menu.fermer()
+	# arrêt en route : tout est remis aussi
+	jeu.descendre()
+	await _images(3)
+	var place := jeu.pieton.global_position
+	EssaiFluidite.rapide = 1.0
+	e = EssaiFluidite.lancer(jeu)
+	res[0] = {"rien": true}
+	e.fini.connect(func(x: Dictionary) -> void: res[0] = x)
+	await _images(10)
+	e._arret = true
+	while EssaiFluidite.en_cours != null:
+		await get_tree().process_frame
+	await _images(2)
+	r.arrete = res[0].is_empty() and jeu.mode == "pieton" and jeu.pieton.global_position.distance_to(place) < 0.3 and not get_tree().paused and jeu.camera.current and not Interface.menu_ouvert
+	jeu.monter(jeu.voiture)
+	jeu.voiture.physique.u = 10.0
+	r.refus = EssaiFluidite.empeche(jeu) != ""
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; différences : %s" % [r, "" if avant == apres else avant.left(600) + " → " + apres.left(600)]]
+
+
+func _test_signalement() -> Array:
+	var r := {}
+	var environnement := {}
+	for v: String in ["USERPROFILE", "USERNAME", "COMPUTERNAME"]:
+		environnement[v] = OS.get_environment(v)
+	OS.set_environment("USERPROFILE", "C:\\Users\\Zoé Martin")
+	OS.set_environment("USERNAME", "zmartin")
+	OS.set_environment("COMPUTERNAME", "PC-ZOE")
+	var connus := Reglages.prenoms_connus.duplicate()
+	Reglages.prenoms_connus.assign(["Zoé", "Bastien"])
+	Signalement.dossier = "user://signalements_test"
+	Signalement.temoin = "user://temoin_test.txt"
+	Signalement.ouvrir_dossier = false
+	# un journal : barres simples, doublées, droites, autre compte, autre système, nom et ordinateur seuls, adresse, prénom
+	var sale := "C:\\Users\\Zoé Martin\\AppData\\x.json\n\"C:\\\\Users\\\\Zoé Martin\\\\y\"\nc:/users/zoé martin/z\nD:\\Users\\Autre Compte\\w\n/home/bastien42/jeu\nsession de ZMartin sur pc-zoe\n192.168.1.20:24571 a répondu\nBastien veut dormir. Bastienne non\nres://scripts/home/a.gd pilote 32.0.15.6094 Godot 4.7.2"
+	var propre := Signalement.nettoyer(sale)
+	r.journal = not RegEx.create_from_string("(?i)zoé|martin|autre compte|bastien42|pc-zoe|192\\.168|bastien ").search(propre)
+	r.journal_lisible = "AppData" in propre and "y\"" in propre and "Bastienne non" in propre and "res://scripts/home/a.gd pilote 32.0.15.6094 Godot 4.7.2" in propre and ":24571 a répondu" in propre
+	# la partie reste une partie : mêmes clés, relisible, prénom de l'ami retiré des textes
+	var json := JSON.stringify({"version": 3, "Bastien": 1.0, "ops": ["Main-d'œuvre : Bastien"], "x": "C:\\Users\\Zoé Martin\\a"})
+	var relu: Variant = JSON.parse_string(Signalement._sans_prenoms(Signalement.sans_chemins(json)))
+	r.partie = relu is Dictionary and relu.get("Bastien") == 1.0 and relu.ops[0] == "Main-d'œuvre : <prénom>" and not "Martin" in relu.x
+	# le panneau, au menu de pause : la copie est écrite, complète, et rien de personnel n'y est
+	jeu.menu.ouvrir()
+	for b in jeu.menu._principal.get_children():
+		if b is Button and b.text == "Signaler un problème":
+			(b as Button).pressed.emit()
+	await _images(2)
+	var p := Interface.panneau_actif() as Panneau
+	r.panneau = p != null and get_tree().paused and p.appuyer("Préparer la copie") and "Copie prête" in (p.corps().get_child(1) as RichTextLabel).text
+	p.fermer()
+	jeu.menu.fermer()
+	var l := DirAccess.get_files_at(Signalement.dossier)
+	var z := ZIPReader.new()
+	r.copie = l.size() == 1 and z.open(Signalement.dossier + "/" + l[0]) == OK
+	var noms := z.get_files()
+	var resume := z.read_file("resume.txt").get_string_from_utf8()
+	r.contenu = VersionJeu.texte() in resume and "Carte graphique" in resume and "Système" in resume and (not FileAccess.file_exists(Reglages.FICHIER) or "reglages.cfg" in noms)
+	r.discrete = Array(noms).all(func(n: String) -> bool:
+		var t := z.read_file(n).get_string_from_utf8()
+		return not "Zoé Martin" in t and not "zmartin" in t and not "derniere_adresse" in t and (OS.get_environment("HOME").length() < 4 or not OS.get_environment("HOME") in t))
+	z.close()
+	# cinq copies au plus
+	for i in 7:
+		var f := FileAccess.open(Signalement.dossier + "/Probleme_x_%d.zip" % i, FileAccess.WRITE)
+		f.store_string("x")
+		f.close()
+	Signalement.preparer()
+	r.rangees = DirAccess.get_files_at(Signalement.dossier).size() == Signalement.COPIES_GARDEES
+	# premier lancement, fermeture normale, puis arrêt brutal : proposé une seule fois
+	Signalement.fin_de_seance()
+	Signalement.debut_de_seance()
+	r.premier = Signalement.arret == ""
+	Signalement.fin_de_seance()
+	Signalement.debut_de_seance()
+	r.normal = Signalement.arret == ""
+	Signalement.debut_de_seance()
+	r.brutal = VersionJeu.texte() in Signalement.arret
+	var m := MenuPrincipal.ouvrir(jeu)
+	await _images(3)
+	p = Interface.panneau_actif() as Panneau
+	r.propose = p != null and p.appuyer("Préparer la copie…")
+	await _images(2)
+	p = Interface.panneau_actif() as Panneau
+	r.suite = p != null and p.appuyer("Fermer")
+	m.fermer()
+	await _images(2)
+	m = MenuPrincipal.ouvrir(jeu)
+	await _images(3)
+	r.une_fois = Interface.panneau_actif() == null
+	m.fermer()
+	Signalement.fin_de_seance()
+	r.temoin = not FileAccess.file_exists(Signalement.temoin)
+	for f in DirAccess.get_files_at(Signalement.dossier):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(Signalement.dossier + "/" + f))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Signalement.dossier))
+	Signalement.dossier = Signalement.DOSSIER
+	Signalement.temoin = Signalement.TEMOIN
+	Signalement.ouvrir_dossier = true
+	Reglages.prenoms_connus.assign(connus)
+	for v: String in environnement:
+		if environnement[v] == "":
+			OS.unset_environment(v)
+		else:
+			OS.set_environment(v, environnement[v])
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %s ; %s" % [r, noms, propre]]

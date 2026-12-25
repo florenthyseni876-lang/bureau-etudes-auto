@@ -24,6 +24,8 @@ var _posee: Array[bool] = []
 var _vp: SubViewport
 var _camera: Camera3D
 var _m3d: Moteur3dBE
+var _tache_fini := -1             ## moteur entier du premier démarrage, fabriqué d'avance dans un autre fil
+var _fini := {}
 var _ingenieur: Personnage
 var _cible := Vector3(0, 0, 0.95)
 var _phase := 0                   ## 0 va chercher, 1 prend, 2 rapporte, 3 pose, 4 serre
@@ -283,6 +285,26 @@ func _moteur() -> void:
 	regles = MontageBE.new(noms)
 	for i in noms.size():
 		_posee.append(regles.rangs[i] == 0.0)
+	if not Panneau.immediat and DisplayServer.get_name() != "headless":
+		var f := _fini
+		_tache_fini = WorkerThreadPool.add_task(func() -> void: f["n"] = Moteur3dBE.creer(moteur, moteur.S.duplicate(true)), true, "Moteur monté")
+
+
+## Le moteur entier : prêt depuis longtemps, sauf si le montage va plus vite que lui.
+func _moteur_fini() -> Moteur3dBE:
+	if _tache_fini < 0:
+		return Moteur3dBE.creer(moteur)
+	WorkerThreadPool.wait_for_task_completion(_tache_fini)
+	_tache_fini = -1
+	return _fini.n
+
+
+## `_notification` et non `_exit_tree` : la scène peut être libérée sans être jamais entrée dans l'arbre.
+func _notification(quoi: int) -> void:
+	if quoi == NOTIFICATION_PREDELETE and _tache_fini >= 0:
+		WorkerThreadPool.wait_for_task_completion(_tache_fini)
+		_tache_fini = -1
+		(_fini.n as Node3D).free()
 
 
 static func _boite(n: Node3D) -> AABB:
@@ -680,7 +702,7 @@ func _apres_etape() -> void:
 
 func _terminer() -> void:
 	# le moteur assemblé remplace les pièces : son vilebrequin, ses poulies et son volant tournent
-	var neuf := Moteur3dBE.creer(moteur)
+	var neuf := _moteur_fini()
 	neuf.position = _m3d.position
 	_m3d.visible = false
 	_vp.add_child(neuf)

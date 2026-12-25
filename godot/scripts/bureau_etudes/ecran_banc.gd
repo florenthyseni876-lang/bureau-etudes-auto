@@ -70,7 +70,7 @@ func _process(delta: float) -> void:
 		if banc.marche:
 			_tour += delta * TAU * (0.3 + banc.rpm / 2000.0)
 			_vue.tourner(_tour)
-		if not banc.T.is_empty():
+		if _vue.modele and not banc.T.is_empty():
 			_vue.modele.chauffer(banc.T, _vue.thermique, [] if banc.casse.is_empty() else OutilsBE.t("FAILS", banc.casse.k).part)
 	if _cycle and _cycle.is_visible_in_tree():
 		_afficher_cycle()
@@ -174,7 +174,7 @@ func _page_banc(o: Container) -> void:
 	var c := _colonne(h, 1.35)
 	_vue = VueMoteurBE.new(300.0, true)
 	c.add_child(_vue)
-	_vue.montrer(banc.E)
+	_vue.montrer(banc.E, true)
 	var d := _colonne(h, 1.0)
 	_tuiles = Label.new()
 	_tuiles.add_theme_font_size_override("font_size", 16)

@@ -16,7 +16,9 @@ export DOSSIER LIMITE="${LIMITE_TESTS:-600}"
 lancer_domaine() {
 	local nom="$1" journal="$DOSSIER/$1.txt" depuis_bilan=0 debut=$SECONDS pid
 	shift
-	XDG_DATA_HOME="$DOSSIER/donnees_$nom" outils/godot.sh --headless --path . --fixed-fps 60 \
+	local ecran=(outils/godot.sh --headless)
+	[ "$nom" = affichage ] && ecran=(xvfb-run -a -s "-screen 0 1280x720x24" outils/godot.sh --rendering-method gl_compatibility --disable-vsync)
+	XDG_DATA_HOME="$DOSSIER/donnees_$nom" "${ecran[@]}" --path . --fixed-fps 60 \
 		--audio-driver Dummy res://tests/lancer.tscn -- "$@" > "$journal" 2>&1 &
 	pid=$!
 	while kill -0 "$pid" 2>/dev/null; do
@@ -28,7 +30,7 @@ lancer_domaine() {
 			kill -SEGV "$pid"; sleep 3; kill -9 "$pid" 2>/dev/null   # SEGV : Godot écrit sa pile, scripts compris
 			return 200
 		fi
-		if [ $((SECONDS - debut)) -ge "$LIMITE" ]; then kill -9 "$pid"; return 124; fi
+		if [ $((SECONDS - debut)) -ge "$LIMITE" ]; then pkill -9 -P "$pid"; kill -9 "$pid"; return 124; fi          # -P : le moteur lancé par xvfb-run
 	done
 	wait "$pid"
 }
@@ -68,6 +70,11 @@ echo "── Physique seule (fiche technique) ──"
 timeout 120 outils/godot.sh --headless --path . --script res://tests/test_physique.gd 2>&1 | grep -v "^Godot Engine\|^$"
 echo "── Tests dans la scène du jeu ──"
 if [ $# -gt 0 ]; then DOMAINES=("$@"); else DOMAINES=($(basename -s .gd tests/domaines/*.gd)); fi
+# « affichage » demande un écran, réel ou virtuel
+if [[ " ${DOMAINES[*]} " == *" affichage "* ]] && ! command -v xvfb-run >/dev/null; then
+	echo "affichage : ignoré, xvfb-run absent"
+	RESTE=(); for d in "${DOMAINES[@]}"; do [ "$d" != affichage ] && RESTE+=("$d"); done; DOMAINES=("${RESTE[@]}")
+fi
 ORDRE=()
 for d in $LONGS "${DOMAINES[@]}"; do
 	if [[ " ${DOMAINES[*]} " == *" $d "* && " ${ORDRE[*]} " != *" $d "* ]]; then ORDRE+=("$d"); fi

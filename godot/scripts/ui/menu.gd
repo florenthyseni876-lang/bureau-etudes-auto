@@ -13,6 +13,7 @@ var _cadre: PanelContainer
 var _defil: ScrollContainer
 var _reglages: PanelContainer
 var _touches_liste: VBoxContainer
+var _essai: Button
 var _premier_reglage: Control
 var _attente_touche := ""          ## action en cours de réattribution (on attend une touche)
 var _boutons_touches := {}
@@ -38,7 +39,7 @@ func _ready() -> void:
 	_cadre = cadre
 	_fond.add_child(cadre)
 	_principal = VBoxContainer.new()
-	_principal.add_theme_constant_override("separation", 6)
+	_principal.add_theme_constant_override("separation", 4)
 	cadre.add_child(_principal)
 	var titre := Label.new()
 	titre.text = "Pause"
@@ -55,6 +56,7 @@ func _ready() -> void:
 	_bouton(_principal, "Jouer à deux", func() -> void: PanneauxReseau.ouvrir(get_parent().get_node("PartieADeux") as PartieADeux))
 	_bouton(_principal, "Succès", func() -> void: Interface.ouvrir(PanneauxPlateforme.succes(get_parent() as Jeu)))
 	_bouton(_principal, "Crédits", func() -> void: Interface.ouvrir(PanneauxPlateforme.credits()))
+	_bouton(_principal, "Signaler un problème", func() -> void: Interface.ouvrir(Signalement.panneau()))
 	_bouton(_principal, "Quitter le jeu", func() -> void:
 		Sauvegarde.sauvegarder()
 		Fermeture.quitter(get_tree()))
@@ -83,7 +85,7 @@ func _dimensionner() -> void:
 func _bouton(parent: Control, texte: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = texte
-	b.custom_minimum_size = Vector2(0, 38 if parent == _principal else 42)   # dix boutons, même en très grande interface
+	b.custom_minimum_size = Vector2(0, 36 if parent == _principal else 42)   # onze boutons, même en très grande interface
 	b.add_theme_font_size_override("font_size", 18)
 	b.pressed.connect(action)
 	parent.add_child(b)
@@ -170,6 +172,10 @@ func _construire_reglages() -> void:
 	_case_perf = perf
 	Reglages.change.connect(_sur_reglages)   # méthode du menu : débranchée automatiquement quand le menu disparaît
 	_ligne(v, "Afficher les performances (F3)", perf)
+	_essai = _bouton(v, "Essai de fluidité (1 min 15)…", func() -> void:
+		EssaiFluidite.proposer(get_parent() as Jeu, func() -> void:
+			visible = true
+			_essai.grab_focus()))
 	# son et commandes
 	var vol := HSlider.new()
 	vol.min_value = 0.0
@@ -253,6 +259,11 @@ func _construire_reglages() -> void:
 		Reglages.reinitialiser_touches()
 		_maj_touches()).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_bouton(bas, "Retour", func() -> void: _montrer_reglages(false)).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var version := Label.new()
+	version.text = "%s, version %s" % [VersionJeu.nom(), VersionJeu.texte()]
+	version.add_theme_font_size_override("font_size", 13)
+	version.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
+	v.add_child(version)
 	_reglages.visible = false
 
 
