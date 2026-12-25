@@ -8,7 +8,7 @@ extends RefCounted
 ## (normale sortante). `vers_surface` les retourne pour Godot (face avant dans le sens horaire).
 ## Repère de la voiture : +X vers la GAUCHE, +Y en haut, +Z vers l'avant, origine au sol au milieu de la longueur.
 
-const PEU_DE_TRIANGLES := 24    ## en dessous, simplifier ne rapporte rien
+const PEU_DE_TRIANGLES := 50    ## en dessous, simplifier ne rapporte rien
 
 var p := PackedVector3Array()
 var n := PackedVector3Array()
@@ -136,8 +136,16 @@ static func fusionner(liste: Array) -> GeoVoiture:
 
 ## Copie simplifiée (simplificateur de Godot) qui s'écarte de l'original d'au plus `ecart` mètres, sans les sommets devenus inutiles.
 func simplifier(ecart: float) -> GeoVoiture:
+	return niveaux([ecart])[0]
+
+
+## Plusieurs copies simplifiées en un seul calcul, une par écart permis (croissants).
+func niveaux(ecarts: Array) -> Array[GeoVoiture]:
+	var l: Array[GeoVoiture] = []
 	if i.size() < 3 * PEU_DE_TRIANGLES:
-		return self
+		for _e in ecarts:
+			l.append(self)
+		return l
 	# sens des triangles laissé tel quel (vers_tableaux le retourne pour le moteur) : le simplificateur n'en dépend pas
 	var tab := []
 	tab.resize(Mesh.ARRAY_MAX)
@@ -148,11 +156,15 @@ func simplifier(ecart: float) -> GeoVoiture:
 	im.add_surface(Mesh.PRIMITIVE_TRIANGLES, tab)
 	im.generate_lods(60.0, 25.0, [])
 	var niveau := -1
-	while niveau + 1 < im.get_surface_lod_count(0) and im.get_surface_lod_size(0, niveau + 1) <= ecart:
-		niveau += 1
-	if niveau < 0:
-		return self
-	var idx := im.get_surface_lod_indices(0, niveau)
+	for ecart: float in ecarts:
+		while niveau + 1 < im.get_surface_lod_count(0) and im.get_surface_lod_size(0, niveau + 1) <= ecart:
+			niveau += 1
+		l.append(self if niveau < 0 else _garder(im.get_surface_lod_indices(0, niveau)))
+	return l
+
+
+## Ces triangles seulement, avec leurs sommets.
+func _garder(idx: PackedInt32Array) -> GeoVoiture:
 	var g := GeoVoiture.new()
 	var place := PackedInt32Array()
 	place.resize(p.size())
@@ -165,14 +177,10 @@ func simplifier(ecart: float) -> GeoVoiture:
 			nb += 1
 			g.p.append(p[v])
 			g.n.append(n[v])
+			if not c.is_empty():
+				g.c.append(c[v])
 		idx[k] = place[v]
 	g.i = idx
-	if not c.is_empty():
-		for v in place.size():      # couleurs dans l'ordre des sommets gardés
-			if place[v] >= 0:
-				if g.c.is_empty():
-					g.c.resize(nb)
-				g.c[place[v]] = c[v]
 	return g
 
 

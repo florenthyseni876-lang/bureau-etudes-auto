@@ -204,7 +204,7 @@ static func _calculer_chrono(car: Dictionary) -> Dictionary:
 static func assembler(calc: Dictionary) -> Dictionary:
 	var t0 := Time.get_ticks_usec()
 	var m := calc.duplicate()
-	for k: String in ["caisse", "capot", "interieur", "dessous", "baie", "lointain", "ombre"]:
+	for k: String in ["caisse", "capot", "interieur", "dessous", "baie", "lointain", "tres_loin", "ombre"]:
 		m[k] = (calc[k] as MaillageDiffere).construire()
 	var roues := {}
 	for cote: String in calc.roues:
@@ -378,11 +378,11 @@ static func _construire(car: Dictionary) -> Dictionary:
 		lm.ajouter((rl.jante as GeoVoiture), func() -> Material: return MateriauxVoiture.jante(genre_jante), "jante")
 		roues["av" if av else "ar"] = {"roue": rm, "roue_nue": rn, "frein": fm, "loin": lm, "rt": t.rt, "w": t.w, "rw": r.rw, "nn": nn}
 
-	var loin := _lointain(o, (capot[0] as GeoVoiture).copie().tf(Vector3(0, capot[3], S.lid_lo)))
+	var loin := _lointain(S, o, (capot[0] as GeoVoiture).copie().tf(Vector3(0, capot[3], S.lid_lo)))
 	return {
 		"id": str(car.id), "car": car, "S": S,
 		"caisse": caisse, "surfaces": index_surfaces, "capot": capot_mesh, "interieur": interieur, "dessous": dessous,
-		"baie": baie_mesh, "baie_params": baie.params, "bloc_moteur": baie.bloc, "roues": roues, "lointain": loin[0], "ombre": loin[1],
+		"baie": baie_mesh, "baie_params": baie.params, "bloc_moteur": baie.bloc, "roues": roues, "lointain": loin.lointain, "tres_loin": loin.tres_loin, "ombre": loin.ombre,
 		"triangles": triangles, "n_tranches": S.n_tranches,
 		"geo_coque": g_coque, "geo_habitacle": g_hab, "pieces_caisse": o,
 		"chassis": ch, "chassis_params": chassis_params, "ancres": ancres, "habitacle": hab,
@@ -394,24 +394,52 @@ static func _construire(car: Dictionary) -> Dictionary:
 
 
 const ECART_LOINTAIN := 0.018      ## m : ce dont le corps simple s'écarte du vrai
+const ECART_TRES_LOIN := 0.06
+const TRAIT := 0.06                ## m : pièce plus étroite (joint, filet, contour) absente de très loin
 
-## Niveau de détail lointain : tôle simplifiée, vitres sombres opaques ; deux surfaces. Rend [maillage, ombre] ; l'ombre : la
-## tôle et les vitres, en une surface. Phares, feux, calandre, boucliers et joints sont dans la seconde, simplifiés : sans eux, la
+## Niveau de détail lointain : tôle simplifiée, vitres sombres opaques ; deux surfaces. Rend lointain, tres_loin (plus léger
+## encore, sans joints ni garnitures) et ombre (le même volume en une surface). Phares, feux, calandre, boucliers et joints sont dans la seconde, simplifiés : sans eux, la
 ## voiture changeait de visage quand on s'approchait.
-static func _lointain(o: Dictionary, capot: GeoVoiture) -> Array:
-	var tole := GeoVoiture.fusionner(o.paint + [capot]).simplifier(ECART_LOINTAIN)
+static func _lointain(S: FormeCaisse, o: Dictionary, capot: GeoVoiture) -> Dictionary:
+	var toles := GeoVoiture.fusionner(o.paint + [capot]).niveaux([ECART_LOINTAIN, ECART_TRES_LOIN])
 	var reste := GeoVoiture.new()
-	var ferme := tole.copie()
+	var ferme := toles[1].copie()        # l'ombre : tôle et vitres
+	var peu := GeoVoiture.new()          # de très loin : sans les joints ni les traits fins
 	for x: Array in [[o.dark, Color(0.09, 0.095, 0.1)], [o.trim, Color(0.15, 0.155, 0.165)], [o.glass, Color(0.2, 0.22, 0.24)],
 			[o.chrome, Color(0.5, 0.52, 0.55)], [o.head, Color(0.75, 0.78, 0.82)], [o.tail, Color(0.78, 0.07, 0.07)], [o.amber, Color(0.8, 0.4, 0.08)]]:
 		for g: GeoVoiture in x[0]:      # une pièce à la fois : ensemble, les plus fines disparaissaient dans la tôle
-			var leger := g.simplifier(ECART_LOINTAIN)
+			var gros: bool = x[0] == o.glass or x[0] == o.head or x[0] == o.tail or _largeur(g) > TRAIT
+			var l := g.niveaux([ECART_LOINTAIN, ECART_TRES_LOIN] if gros else [ECART_LOINTAIN])
 			if x[0] == o.glass:
-				ferme.ajouter(leger)
-			reste.ajouter((g.copie() if leger == g else leger).colorer(x[1]))
-	var m := MaillageDiffere.new()
-	m.ajouter(tole, func() -> Material: return MateriauxVoiture.peinture(Color.GRAY), "peinture")
-	m.ajouter(reste, func() -> Material: return MateriauxVoiture.lointain(), "vitrage")
-	var ombre := MaillageDiffere.new()
-	ombre.ajouter(ferme, func() -> Material: return null, "ombre")
-	return [m, ombre]
+				ferme.ajouter(l[1])
+			reste.ajouter((g.copie() if l[0] == g else l[0]).colorer(x[1]))
+			if gros:
+				peu.ajouter((g.copie() if l[1] == g else l[1]).colorer(x[1]))
+	# plaques blanches, sans numéro
+	for av: bool in [true, false]:
+		var pl: Array = S.reperes.plaque_av if av else S.reperes.plaque_ar
+		var b := Basis(Vector3.UP, 0.0 if av else PI) * Basis(Vector3.RIGHT, -float(pl[1]) if av else float(pl[1]))
+		var q := GeoVoiture.nappe(1, 1, func(u: float, v: float) -> Vector3:
+			return (pl[0] as Vector3) + Vector3(0, 0, 0.004 if av else -0.004) + b * Vector3((u - 0.5) * 0.52, (v - 0.5) * 0.11, 0), Vector3(0, 0, 1 if av else -1))
+		q.colorer(Color(0.93, 0.93, 0.9))
+		reste.ajouter(q)
+		peu.ajouter(q)
+	var r := {}
+	for x: Array in [["lointain", toles[0], reste], ["tres_loin", toles[1], peu]]:
+		var m := MaillageDiffere.new()
+		m.ajouter(x[1], func() -> Material: return MateriauxVoiture.peinture(Color.GRAY), "peinture")
+		m.ajouter(x[2], func() -> Material: return MateriauxVoiture.lointain(), "vitrage")
+		r[x[0]] = m
+	r.ombre = MaillageDiffere.new()
+	(r.ombre as MaillageDiffere).ajouter(ferme, func() -> Material: return null, "ombre")
+	return r
+
+
+## Largeur moyenne d'une pièce : sa surface divisée par sa longueur.
+static func _largeur(g: GeoVoiture) -> float:
+	var s := 0.0
+	for k in range(0, g.i.size(), 3):
+		var a := g.p[g.i[k]]
+		s += (g.p[g.i[k + 1]] - a).cross(g.p[g.i[k + 2]] - a).length() * 0.5
+	var t := g.boite_englobante().size
+	return s / maxf(0.01, maxf(t.x, maxf(t.y, t.z)))
