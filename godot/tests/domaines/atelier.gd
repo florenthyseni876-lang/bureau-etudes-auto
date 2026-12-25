@@ -25,6 +25,7 @@ func tests() -> Array:
 		["Paie, réputation et expérience identiques à MWJ.done", _test_paie],
 		["Chaque modèle de travaux : client, devis, facture", _test_modeles],
 		["Stock : prise, commande, livraison le lendemain, capacité", _test_stock],
+		["Stock : chaque nouveau jour, l'employeur remet les pièces courantes au niveau ; à son compte, non", _test_stock_du_matin],
 		["Vidange complète par les gestes, du client au paiement", _test_vidange],
 		["Plaquettes avant par les panneaux, du comptoir à la facture", _test_plaquettes],
 		["Travail automatique, file d'attente, client impatient", _test_auto],
@@ -316,6 +317,36 @@ func _test_stock() -> Array:
 	var ok := total0 > 0 and total0 <= s.capacite(z) and pris and due_ok and avant and livre and express_ok and cap_ok and s.qte(z, "filtre_huile") == 3 and reappro >= 4
 	return [ok, "Garage du Coin : %d/%d pièces au départ ; prise à l'étagère : %s ; commande employeur livrée demain à 9 h : %s (rien avant : %s, livrée : %s) ; express %s : %s ; commande trop grosse refusée (« %s ») ; réapprovisionnement du matin : %d pièces" % [
 		total0, s.capacite(z), pris, due_ok, avant, livre, Partie.euros(float(express.get("ord", {}).get("cout", 0.0))), express_ok, trop.get("why", ""), reappro]]
+
+
+## Le jour change par l'horloge du jeu, sans appeler l'atelier : le portage avait la règle, mais rien ne la déclenchait.
+func _test_stock_du_matin() -> Array:
+	var car := jeu.get_meta("carriere") as Carriere
+	var s := jeu.atelier.stock
+	var r := {}
+	var fige := Partie.temps_fige
+	Partie.temps_fige = false
+	for x: Array in [["apprenti", "garage1", 3], ["ventoux", "garage2", 4], ["prepa", "tune1", 2], ["patron", "garage1", 0]]:
+		car.embaucher(str(x[0]))
+		while s.qte(x[1], "huile") > 0:
+			s.prendre(x[1], "huile")
+		var jour := Partie.jour
+		Partie.minute = 1439.99
+		while Partie.jour == jour:
+			await get_tree().process_frame
+		r[x[0]] = s.qte(x[1], "huile") == x[2]
+	# partie enregistrée avant la correction, étagère entièrement vide : pleine dès le lendemain
+	car.embaucher("meca")
+	(s._lieu("garage1").p as Dictionary).clear()
+	s.lire(JSON.parse_string(JSON.stringify(s.ecrire())))
+	r.vide = s.total("garage1") == 0
+	var hier := Partie.jour
+	Partie.minute = 1439.99
+	while Partie.jour == hier:
+		await get_tree().process_frame
+	r.regarnie = Catalogues.pieces().filter(func(p: Dictionary) -> bool: return StockAtelier.courante(p.id)).all(func(p: Dictionary) -> bool: return s.qte("garage1", p.id) == 3)
+	Partie.temps_fige = fige
+	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
 
 
 # ═══════════ Scénarios complets en 3D ═══════════

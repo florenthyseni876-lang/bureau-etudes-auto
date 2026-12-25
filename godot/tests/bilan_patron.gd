@@ -12,6 +12,7 @@ const CAS := {
 	"patronsans": {"garage": true, "emploi": "patron", "equipe": 0, "sans_commande": true},      # sans la commande du soir
 	"patron": {"garage": true, "emploi": "patron", "equipe": 0},
 	"patron1": {"garage": true, "emploi": "patron", "equipe": 1},
+	"patron2": {"garage": true, "emploi": "patron", "equipe": 2},
 	"cumul0": {"garage": true, "emploi": "ventoux", "equipe": 0},
 	"cumul1": {"garage": true, "emploi": "ventoux", "equipe": 1},
 	"cumul2": {"garage": true, "emploi": "ventoux", "equipe": 2},
