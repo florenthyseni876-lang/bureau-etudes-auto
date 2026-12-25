@@ -111,10 +111,26 @@ func _a_cote(o: Dictionary) -> Vector3:
 	return jeu.atelier.voiture_de(o).global_position + Vector3(2.0, 0, 0)
 
 
+## Attend que ce modèle soit calculé, comme le jeu avant chaque arrivée : le calculer sur place fige l'hôte (plus de 20 s sur une
+## machine très chargée) et l'invité, sans nouvelles pendant 12 s, s'en va.
+func _modele_pret(mdl: String) -> void:
+	if not FabriqueVoitures.est_en_cache(mdl):
+		(jeu.get_node("ModuleVoitures/Prechauffage") as PrechauffageVoitures).prioriser(mdl)
+	while not FabriqueVoitures.est_en_cache(mdl):
+		await get_tree().process_frame
+
+
+## Fait venir un client ; sans modèle demandé, une citadine.
+func _client(options: Dictionary) -> Dictionary:
+	options.merge({"mdl": "p208"})
+	await _modele_pret(options.mdl)
+	return jeu.atelier.faire_venir_client(true, options)
+
+
 ## Voiture d'un client, prise en charge, posée sur le premier pont.
 func _voiture_sur_pont(options: Dictionary) -> Dictionary:
 	var a := jeu.atelier
-	var o := a.faire_venir_client(true, options)
+	var o := await _client(options)
 	a.accepter(o)
 	var p: PontElevateur = a.garage_de(o).ponts[0]
 	a.voiture_de(o).placer(p.global_position, p.global_rotation.y)
@@ -124,7 +140,7 @@ func _voiture_sur_pont(options: Dictionary) -> Dictionary:
 ## Voiture prête à rendre, pour l'invité qui est au comptoir.
 func _prete(b: Partenaire) -> Dictionary:
 	var a := jeu.atelier
-	var o := a.faire_venir_client(true, {"travaux": ["batterie"], "nom": "Batterie", "rend": false})
+	var o := await _client({"travaux": ["batterie"], "nom": "Batterie", "rend": false})
 	a.accepter(o)
 	for id: String in o.ordre:
 		o.done[id] = 1
