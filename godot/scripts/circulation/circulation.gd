@@ -72,6 +72,7 @@ var _rng := RandomNumberGenerator.new()
 var _flotte: Array[Dictionary] = []
 var _mm_caisses := {}               ## id du modèle → MultiMeshInstance3D
 var _mm_roues: MultiMeshInstance3D
+var _montrees := {}                 ## id du modèle → voitures dessinées à cette image
 var foule: FouleAffichee            ## dessin des passants et des habitués, selon ce que voit la caméra
 var habitues: Habitues              ## gens assis (terrasses, bancs) et voyageurs des abribus
 var _tampon_p := PackedFloat32Array()   ## MultiMesh.buffer des piétons : 12 transformation, 4 couleurs, 4 animation
@@ -549,8 +550,6 @@ func _tirer_modele() -> Dictionary:
 
 func _preparer_voiture(c: Dictionary) -> void:
 	var m := _tirer_modele()
-	if c.has("modele") and c.modele.id != m.id:
-		_cacher_caisse(c)
 	c.modele = m
 	c.L = m.L
 	c.W = m.W
@@ -575,11 +574,6 @@ func _preparer_voiture(c: Dictionary) -> void:
 	c.pourquoi = ""
 	c.roule = 0.0
 	c.immobile = 0.0
-
-
-func _cacher_caisse(c: Dictionary) -> void:
-	if c.has("modele") and _mm_caisses.has(c.modele.id):
-		(_mm_caisses[c.modele.id] as MultiMeshInstance3D).multimesh.set_instance_transform(c.i, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
 
 
 func _direction(c: Dictionary) -> Vector2:
@@ -688,10 +682,6 @@ func _allumer(c: Dictionary) -> void:
 func _retirer_voiture(c: Dictionary) -> void:
 	c.on = false
 	c.garder = false
-	_cacher_caisse(c)
-	if _mm_roues:
-		for j in 4:
-			_mm_roues.multimesh.set_instance_transform(c.i * 4 + j, Transform3D(Basis().scaled(Vector3.ZERO), Vector3.ZERO))
 	if c.i < _corps.size():
 		_corps[c.i].collision_layer = 0
 		_corps[c.i].global_position = Vector3(0, -100, 0)
@@ -808,7 +798,6 @@ func accueillir(o: int, dir: int, d: Dictionary) -> bool:
 	if c.is_empty():
 		return false
 	_preparer_voiture(c)
-	_cacher_caisse(c)
 	c.modele = d.modele
 	c.L = d.modele.L
 	c.W = d.modele.W
@@ -823,7 +812,6 @@ func accueillir(o: int, dir: int, d: Dictionary) -> bool:
 	_sur_route(c)
 	c.v = d.v
 	_allumer(c)
-	_ecrire_voiture(c)
 	return true
 
 
@@ -1550,17 +1538,29 @@ func _mmi(mm: MultiMesh, mat: Material, nom: String) -> MultiMeshInstance3D:
 	return mi
 
 
+## Seules les voitures et les personnes que la caméra peut voir sont envoyées au dessin.
 func _ecrire_instances() -> void:
+	foule.debut(get_viewport().get_camera_3d() if joueur_fixe == Vector3.INF else null, qualite)
+	for id: String in _mm_caisses:
+		_montrees[id] = 0
+	var roues := 0
 	for c in voitures:
-		if c.on:
-			_ecrire_voiture(c)
+		if c.on and foule.voit(Vector3(c.x, 0.8, c.z), 4.0):
+			_ecrire_voiture(c, _montrees[c.modele.id], roues)
+			_montrees[c.modele.id] += 1
+			roues += 4
+	for id: String in _mm_caisses:
+		var mi: MultiMeshInstance3D = _mm_caisses[id]
+		mi.multimesh.visible_instance_count = _montrees[id]
+		mi.visible = _montrees[id] > 0
+	_mm_roues.multimesh.visible_instance_count = roues
+	_mm_roues.visible = roues > 0
 	_pair_rendu = not _pair_rendu
 	for p in pietons:
 		if p.on:
 			var loin: bool = absf(p.x - _cam_pos.x) > 15.0 or absf(p.z - _cam_pos.z) > 15.0
 			if not loin or (p.i % 2 == 0) == _pair_rendu:
 				_ecrire_pieton(p)
-	foule.debut(get_viewport().get_camera_3d() if joueur_fixe == Vector3.INF else null, qualite)
 	for p in pietons:
 		if p.on:
 			foule.ajouter(_tampon_p, p.i)
@@ -1570,12 +1570,13 @@ func _ecrire_instances() -> void:
 	foule.fin()
 
 
-func _ecrire_voiture(c: Dictionary) -> void:
+## `rang` : place parmi les voitures montrées de ce modèle ; `roue` : place de sa première roue.
+func _ecrire_voiture(c: Dictionary, rang: int, roue: int) -> void:
 	var b := Basis(Vector3.UP, c.ry)
 	var mm: MultiMesh = (_mm_caisses[c.modele.id] as MultiMeshInstance3D).multimesh
-	mm.set_instance_transform(c.i, Transform3D(b, Vector3(c.x, 0, c.z)))
+	mm.set_instance_transform(rang, Transform3D(b, Vector3(c.x, 0, c.z)))
 	var col: Color = c.couleur
-	mm.set_instance_custom_data(c.i, Color(col.r, col.g, col.b, 1.0 if c.frein else 0.0))
+	mm.set_instance_custom_data(rang, Color(col.r, col.g, col.b, 1.0 if c.frein else 0.0))
 	var hw: float = c.W * 0.5 - 0.13
 	var hl: float = c.modele.WB * 0.5
 	var r: float = c.rr
@@ -1584,7 +1585,7 @@ func _ecrire_voiture(c: Dictionary) -> void:
 		for sz: float in [-1.0, 1.0]:
 			var pos := Vector3(c.x, r, c.z) + b * Vector3(sx * hw, 0, sz * hl)
 			var t := Transform3D(b * Basis(Vector3.RIGHT, fmod(c.roule, TAU)) * Basis().scaled(Vector3(r * 0.7, r, r)), pos)
-			_mm_roues.multimesh.set_instance_transform(c.i * 4 + j, t)
+			_mm_roues.multimesh.set_instance_transform(roue + j, t)
 			j += 1
 
 

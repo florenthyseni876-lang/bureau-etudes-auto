@@ -4,11 +4,12 @@ extends RefCounted
 ## foule envoyée d'un bloc coûtait 480 000 triangles, même quand on n'en voyait personne (de l'autre côté de la rue, ou depuis un
 ## logement). La simulation n'en sait rien : elle garde chaque personne à sa place dans ses propres tampons.
 ##
-##   debut(camera, qualite) · ajouter(tampon, rang) pour chaque personne · fin()
+##   debut(camera, qualite) · ajouter(tampon, rang) pour chaque personne · fin() ; voit(p, rayon) sert aussi aux voitures
 
 const PAS := 20                  ## flottants par personne dans MultiMesh.buffer
 ## selon la qualité (basse, moyenne, haute, ultra) : corps complet jusqu'à (m), personne au-delà de (m), maillage lointain (MaillagePieton.niveau)
 const PORTEES := [[6.0, 110.0, 2], [9.0, 150.0, 2], [14.0, 220.0, 1], [22.0, 260.0, 1]]
+const RETRO := 150.0             ## portée du rétroviseur : tant qu'il est affiché, on dessine aussi ce qui est derrière
 const OMBRE := 30.0              ## en Ultra, une personne hors champ garde son ombre jusqu'à cette distance
 
 var rendus: Array[MultiMeshInstance3D] = []
@@ -60,6 +61,16 @@ func debut(cam: Camera3D, qualite: int) -> void:
 	montres = 0
 
 
+## Une boule de ce rayon touche-t-elle le champ de vision (ou celui du rétroviseur) ?
+func voit(p: Vector3, rayon: float) -> bool:
+	if _partout or RetroPolice.actif and p.distance_to(_oeil) < RETRO:
+		return true
+	for c in _cote:
+		if c.distance_to(p) > rayon:
+			return false
+	return true
+
+
 func ajouter(tampon: PackedFloat32Array, rang: int) -> void:
 	var o := rang * PAS
 	var p := Vector3(tampon[o + 3], tampon[o + 7] + 0.9, tampon[o + 11])
@@ -68,10 +79,8 @@ func ajouter(tampon: PackedFloat32Array, rang: int) -> void:
 	if not _partout:
 		if d > _p[1]:
 			return
-		if not (_ombres and d < OMBRE):
-			for c in _cote:
-				if c.distance_to(p) > 1.2:      # une personne tient dans une boule de 1,2 m
-					return
+		if not (_ombres and d < OMBRE) and not voit(p, 1.2):      # une personne tient dans une boule de 1,2 m
+			return
 		n = 0 if d < _p[0] else 1
 	_tampons[n].append_array(tampon.slice(o, o + PAS))
 	_bornes[n] = AABB(p, Vector3.ZERO) if _nombre[n] == 0 else _bornes[n].expand(p)
