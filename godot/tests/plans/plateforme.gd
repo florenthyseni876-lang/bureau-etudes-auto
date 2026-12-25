@@ -4,7 +4,7 @@ extends PlansCaptures
 
 func plans() -> Dictionary:
 	return {"menu_principal": [17.0 * 60, _plan_menu], "menu_succes": [15.0 * 60, _plan_succes], "menu_credits": [15.0 * 60, _plan_credits],
-		"menu_pause": [15.0 * 60, _plan_pause]}
+		"menu_pause": [15.0 * 60, _plan_pause], "signaler_probleme": [15.0 * 60, _plan_signaler], "essai_fluidite": [15.0 * 60, _plan_fluidite]}
 
 
 func _plan_menu() -> void:
@@ -36,3 +36,21 @@ func _plan_credits() -> void:
 func _plan_pause() -> void:
 	await _attendre(10)
 	jeu.menu.ouvrir()
+
+
+func _plan_signaler() -> void:
+	Interface.ouvrir(Signalement.panneau())
+	await _attendre(8)
+
+
+## Résultat de l'essai de fluidité, avec des mesures inventées.
+func _plan_fluidite() -> void:
+	var e := EssaiFluidite.new()
+	for nom: String in ["Centre-ville", "Concession", "Grande usine", "Route des Pins"]:
+		var images := PackedFloat32Array()
+		for k in 300:
+			images.append(8.3 + (9.0 if k % 90 == 0 else 0.0))
+		e.etapes.append({"nom": nom, "images": images})
+	EssaiFluidite.montrer(e.resume(), func() -> void: pass)
+	e.free()
+	await _attendre(8)

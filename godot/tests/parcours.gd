@@ -1,0 +1,321 @@
+extends "res://tests/bilan_patron.gd"
+## Un joueur simulé du jour 1 au jour 30, par la vraie simulation, pour voir où la carrière s'arrête ou s'ennuie. Rien n'est réglé dans le jeu.
+##   outils/parcours.sh employe|cumul|patron [graine] [mains|auto] [jours]
+## employe : apprenti, mécanicien, puis chaque maison qui veut de lui ; cumul : reprend le Garage du Coin, recrute, puis travaille ailleurs en le
+## gardant ; patron : reprend le garage, y travaille, monte une équipe, achète.
+## Le joueur : suit l'objectif affiché, s'inscrit dès qu'il peut, réussit un examen ou un entretien 4 fois sur 5, fait un stage quand il ne lui manque
+## qu'un niveau, rend une voiture sur quatre avec un petit défaut. À la main (`mains`), une réparation prend 75 min + 2 × la durée du barème et
+## donne toute l'expérience ; `auto` : à la main jusqu'à ce que le travail automatique se débloque, puis automatique (25 min + barème, moitié
+## de l'expérience). Une ligne JOUR par jour : ce qui est nouveau, l'objectif affiché, l'argent, ce qu'il pourrait acheter, les pertes.
+
+var parcours := "employe"
+var mains := true
+var hasard := RandomNumberGenerator.new()
+var neuf: Array[String] = []          ## ce qui est nouveau aujourd'hui
+var pertes := {}                      ## message de perte → nombre
+var deja := {}                        ## travaux déjà vus, conditions déjà atteintes
+var niveaux := {}
+var notes := {}
+var attentes := 0                     ## voitures mises en attente d'une pièce
+var retards := 0
+var rendues := 0
+var but := ""
+var but_depuis := 1
+var buts := []
+
+
+func _derouler() -> void:
+	var args := OS.get_cmdline_user_args()
+	parcours = args[0] if args.size() > 0 else "employe"
+	var graine := int(args[1]) if args.size() > 1 else 1
+	mains = not "auto" in args
+	var jours := int(args[3]) if args.size() > 3 else 30
+	jeu = (load("res://scenes/jeu.tscn") as PackedScene).instantiate() as Jeu
+	jeu.reprendre_sauvegarde = false
+	add_child(jeu)
+	for i in 10:
+		await get_tree().process_frame
+	var prechauffage := jeu.get_node_or_null("ModuleVoitures/Prechauffage") as PrechauffageVoitures
+	while prechauffage != null and not prechauffage.fini:      # la simulation va bien plus vite que le calcul des voitures
+		await get_tree().process_frame
+	var a := jeu.atelier
+	var car := jeu.get_meta("carriere") as Carriere
+	seed(graine)
+	hasard.seed = graine
+	a._rng.seed = graine
+	car.employes.rng.seed = graine
+	car.patron.rng.seed = graine
+	var messages := []
+	Interface.detournees = messages
+	Partie.jour = 1
+	Partie.minute = 480.0
+	jeu.descendre()
+	Partie.evenement.connect(_evenement)
+	car.embaucher("apprenti")
+	neuf.append("apprenti au Garage du Coin")
+	var libre_a := 0.0
+	for jour in range(1, jours + 1):
+		if jour > 1:
+			neuf.clear()
+		_matin(car)
+		var avant := _avoir(car)
+		var r0 := rendues
+		var occupe := 0.0
+		while Partie.jour == jour and Partie.minute < 1435.0:
+			Partie.minute += 1.0
+			_arrivees()
+			var t := a.t_abs()
+			if t >= libre_a:
+				var duree := 0.0
+				if a.zone_emploi() != "" and a.ouvert():
+					duree = _travailler(false)
+				elif Partie.minute > ReglesAtelier.FERMETURE:
+					duree = _travailler(true)
+				if duree > 0.0:
+					occupe += duree
+					libre_a = t + duree
+			await get_tree().process_frame
+			_lire(messages)
+		Partie.minute = 1439.99
+		while Partie.jour == jour:
+			await get_tree().process_frame
+		Partie.minute = 475.0
+		for i in 3:
+			await get_tree().process_frame
+		_lire(messages)
+		_journal(car, jour, _avoir(car) - avant, rendues - r0, occupe)
+	print("FIN;%s;%s;%d;" % [parcours, "mains" if mains else "auto", graine] + "notes %s;retards %d;attentes %d;pertes %s;buts %s" % [notes, retards, attentes, pertes, buts])
+	Interface.detournees = null
+	Fermeture.quitter(get_tree(), 0)
+
+
+func _avoir(car: Carriere) -> float:
+	var t := Partie.argent
+	for z: String in car.garages_possedes():
+		t += float(car.societe(z).compte)
+	return t
+
+
+func _evenement(nom: String, d: Dictionary) -> void:
+	match nom:
+		"carriere:emploi":
+			neuf.append("EMPLOI " + str(d.id))
+		"carriere:diplome":
+			neuf.append("DIPLÔME " + str(d.id))
+		"atelier:voiture_rendue":
+			rendues += 1
+			notes[int(d.note)] = int(notes.get(int(d.note), 0)) + 1
+			_une_fois("travail", str(d.symptome) if d.get("symptome") != null else ", ".join((d.travaux as Array).map(func(i: Variant) -> String: return str(i))))
+		"atelier:client_parti":
+			_perdu("client parti (%s)" % d.raison)
+
+
+func _une_fois(genre: String, quoi: String) -> void:
+	if not deja.has(genre + quoi):
+		deja[genre + quoi] = true
+		neuf.append("%s : %s" % [genre, quoi.left(40)])
+
+
+func _perdu(quoi: String) -> void:
+	pertes[quoi] = int(pertes.get(quoi, 0)) + 1
+
+
+func _lire(messages: Array) -> void:
+	for m: Array in messages:
+		var t := str(m[0])
+		if "objectif atteint" in t or "contrat" in t:
+			neuf.append(t.left(110))
+		if str(m[1]) in ["attention", "alerte"]:
+			var cle := t
+			for x: String in ["trop d'attente à l'accueil", "s'impatiente", "trop d'attente chez", "trop d'attente. Votre", "pièce manquante", "démissionne", "augmentation", "découvert", "manqué", "garantie", "insuffisant"]:
+				if x in t:
+					cle = x
+			_perdu(cle.left(90))
+	messages.clear()
+
+
+# ═══════════ Ses décisions, chaque matin ═══════════
+
+func _matin(car: Carriere) -> void:
+	var a := jeu.atelier
+	var c := car.c
+	for k: String in ReglesAtelier.competences():
+		var n := car.niveau(k)
+		if n > int(niveaux.get(k, 1)):
+			neuf.append("%s niveau %d" % [k, n])
+		niveaux[k] = n
+	if car.examen_ouvert():
+		var ok := hasard.randf() < 0.8
+		if not ok:
+			neuf.append("examen raté")
+		car.resultat_examen(ok)
+	for o: String in ["cle_dyn", "valise"]:
+		if not a.inventaire.outils.has(o) and Partie.argent > float(ReglesAtelier.outils_catalogue()[o].prix) + 100.0:
+			if a.acheter_outil(o) == "":
+				neuf.append("achat " + o)
+	# le garage à reprendre, sauf pour qui reste employé
+	if parcours != "employe" and not c.coin and car.raison_reprise() == "":
+		neuf.append("REPRISE : " + car.reprendre_garage())
+	for z: String in car.garages_possedes():
+		_gerer(car, z)
+	# un entretien d'embauche
+	if parcours == "employe" or (parcours == "cumul" and c.coin and car.employes.effectif("garage1") >= 1):
+		for id: String in ["brivio", "aurele", "ventoux"]:
+			var rang := ["ventoux", "aurele", "brivio"]
+			if rang.find(str(c.emp)) >= rang.find(id) or not ReglesCarriere.tout_ok(ReglesCarriere.emploi(id).req, car.profil()) or int(c.refus.get(id, 0)) > Partie.jour:
+				continue
+			if hasard.randf() < 0.8:
+				car.embaucher(id)
+			else:
+				c.refus[id] = Partie.jour + ReglesCarriere.REFUS_JOURS
+				neuf.append("refusé chez " + id)
+			break
+	# formations : le prochain diplôme, sinon le stage du niveau qui manque
+	if c.form == null:
+		for id: String in ["cap", "bts", "ing"]:
+			if (c.dipl as Dictionary).has(id):
+				continue
+			var d := ReglesCarriere.diplome(id)
+			if ReglesCarriere.tout_ok(d.req, car.profil()):
+				if car.inscrire_diplome(id) == "":
+					neuf.append("inscrit : " + id)
+			break
+	if c.form == null and Partie.argent > 1500.0:
+		var k := _niveau_manquant(car)
+		if k != "" and car.inscrire_stage(k) == "":
+			neuf.append("stage : " + k)
+	_conditions_atteintes(car)
+	# immobilier : le plus cher qu'il puisse prendre en gardant un tiers de son argent
+	var but_ := car.objectif_courant()
+	var titre := str(but_.get("titre", "—"))
+	if titre != but:
+		if but != "":
+			buts.append("%s (jours %d à %d)" % [but, but_depuis, Partie.jour - 1])
+		but = titre
+		but_depuis = Partie.jour
+
+
+## La compétence à un niveau de la prochaine étape visée : diplôme, reprise ou emploi.
+func _niveau_manquant(car: Carriere) -> String:
+	var reqs := []
+	if parcours != "employe" and not car.c.coin:
+		reqs.append(ReglesCarriere.reprise().req)
+	for id: String in ["bts", "ing"]:
+		if not (car.c.dipl as Dictionary).has(id):
+			reqs.append(ReglesCarriere.diplome(id).req)
+			break
+	if parcours != "patron":
+		for id: String in ["ventoux", "aurele", "brivio"]:
+			reqs.append(ReglesCarriere.emploi(id).req)
+	for r: Dictionary in reqs:
+		for k: String in r.get("niv", {}):
+			if car.niveau(k) < int(r.niv[k]):
+				return k
+	return ""
+
+
+func _conditions_atteintes(car: Carriere) -> void:
+	for p: Dictionary in Immobilier.catalogue():
+		if car.immo.a(p.id):
+			continue
+		if car.immo.conditions_ok(p):
+			if Partie.argent >= float(p.prix):
+				_une_fois("payable comptant", str(p.nom))
+			elif Partie.argent >= Immobilier.apport(p):
+				_une_fois("payable à crédit", str(p.nom))
+
+
+func _gerer(car: Carriere, z: String) -> void:
+	var s := car.societe(z)
+	var eq := car.employes
+	var pa := car.patron
+	pa.suivre_courantes(z, 1, 3)
+	if float(s.compte) < 150.0 and Partie.argent > 700.0:
+		car.apporter(z, 500.0)
+		_perdu("compte renfloué de 500 €")
+	# recruter : une annonce, le meilleur CV reçu le lendemain, embauché à son prix
+	var voulus := 1 if parcours == "cumul" and Partie.jour < 15 else 2
+	if eq.effectif(z) < voulus and float(s.compte) > 200.0:
+		var cvs: Array = (eq.G(z).cv as Array).filter(func(x: Dictionary) -> bool: return x.statut in ["nouveau", "garde", "lu"])
+		if not cvs.is_empty():
+			cvs.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return _valeur(x) > _valeur(y))
+			eq.embaucher(z, str(cvs[0].id), float(cvs[0].pret))
+			neuf.append("salarié embauché")
+		elif (eq.G(z).ann as Array).is_empty():
+			eq.publier(z, "mecanicien", 2300.0)
+			neuf.append("annonce publiée")
+	for e: Dictionary in eq.staff(z):
+		if e.get("demande") is Dictionary:
+			eq.accepter_demande(e)
+	if int(pa.G(z).niv) < Patron.NIVEAUX.size() - 1 and float(s.compte) > float(Patron.NIVEAUX[int(pa.G(z).niv) + 1].prix) + 1500.0:
+		if pa.agrandir(z).ok:
+			neuf.append("réserve agrandie")
+	if pa.accepter(z):
+		neuf.append("contrat accepté : %d voitures" % int(pa.G(z).contrat.obj))
+	# dividendes chaque semaine, en laissant de quoi tourner
+	if Partie.jour % 7 == 1:
+		var m := floorf(minf(float(Societe.distribuable(s).payable), float(s.compte) - 2000.0))
+		if m > 100.0:
+			Societe.dividendes(s, m)
+	if parcours == "patron" and not car.immo.a("garage5") and Partie.argent > 11000.0 and car.immo.raison_achat("garage5", "credit") == "":
+		if car.immo.acheter("garage5", "credit") == "":
+			car.apporter("garage5", 2000.0)
+			neuf.append("ACHAT garage5 à crédit")
+
+
+func _valeur(cv: Dictionary) -> float:
+	var t := 0.0
+	for k: String in ReglesEmployes.WORKC:
+		t += float(cv.decl.get(k, 0))
+	return t
+
+
+# ═══════════ Ses réparations ═══════════
+
+func _travailler(depots: bool) -> float:
+	var a := jeu.atelier
+	for etat: String in ["travail", "accueil", "depot"]:
+		for o: Dictionary in a.ordres.duplicate():
+			if o.get("etat", "") != etat or o.has("staff") or o.has("noir") or o.has("depot") != depots or float(o.get("attendLivraison", 0.0)) > a.t_abs():
+				continue
+			var a_la_main := mains or not a.auto_manque(o).is_empty()
+			var m0 := Partie.minute
+			var vrai := a.xp.duplicate()
+			if a_la_main:                       # le même travail, sans attendre que l'automatique soit débloqué
+				for k: String in ReglesAtelier.competences():
+					a.xp[k] = maxf(float(a.xp.get(k, 0.0)), ReglesCarriere.xp_niveau(2) + 1.0)
+			var r := a.travail_auto(o, false)
+			if a_la_main:
+				a.xp = vrai
+				o.erase("auto")
+			if r != "":
+				Partie.minute = m0
+				if float(o.get("attendLivraison", 0.0)) > a.t_abs():
+					attentes += 1
+				else:
+					_perdu("bloqué : " + r.left(70))
+				continue
+			var bareme := 0.0
+			for id: String in o.done:
+				bareme += float(Catalogues.piece(id).mo)
+			Partie.minute = m0
+			if hasard.randf() < 0.25:
+				o.nm = float(o.get("nm", 0.0)) + 1.0
+			if a.t_ouvert() > float(o.promis) + 30.0 and not depots:
+				retards += 1
+			var g: GarageAtelier = a.garages[str(o.zone)]
+			a.voiture_de(o).placer(g.places[0][0], float(g.places[0][1]))
+			a.rendre(o)
+			Interface.fermer_tout()
+			return 75.0 + 2.0 * bareme if a_la_main else MANOEUVRES + bareme
+	return 0.0
+
+
+func _journal(car: Carriere, jour: int, gain: float, voitures: int, occupe: float) -> void:
+	var a := jeu.atelier
+	var n := ReglesCarriere.competences().map(func(k: Array) -> String: return "%s%d" % [str(k[0]).left(3), car.niveau(str(k[0]))])
+	var compte := ""
+	for z: String in car.garages_possedes():
+		compte += " %s %.0f €/★%.0f" % [z, float(car.societe(z).compte), car.patron.reputation(z)]
+	print("JOUR %2d %s · %d voit, %d min · %+.0f € · poche %.0f €%s · rép %.0f · %s · but « %s » : %s · NEUF %s" % [jour, car.c.emp, voitures, int(occupe), gain, Partie.argent, compte, a.reputation,
+		" ".join(n), but, str(car.objectif_courant().get("aide", "")).left(90), " | ".join(neuf) if not neuf.is_empty() else "RIEN"])

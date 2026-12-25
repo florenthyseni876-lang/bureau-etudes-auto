@@ -196,7 +196,7 @@ Plus rien.
 | Scénarios | Équivalent Godot |
 |---|---|
 | 10, 35, 36, 40-routes-libres, 50-regions, 52-monde | monde, regions, carte |
-| 12, 19, 39, 43-stock | atelier (le mode continu de 39 manque : A5) |
+| 12, 19, 39, 43-stock | atelier (mode continu de 39 : A5, corrigé) |
 | 13, 14, 20, 26, 30, 37, 38, 42, 45-employes, 50-concession, 54-gestion, 55, 56 | carriere, concessions |
 | 15, 28, 32, 33, 34-chassis, 35-baie, 43-formes, 44-textures, 46-lissage, 52-studio | voitures, monde (se baisser), outillage (portière passager) |
 | 16, 22, 23, 24, 34-boites, 34-roue-deposee, 40-ecrous, 46-zoom* | gestes, outillage |

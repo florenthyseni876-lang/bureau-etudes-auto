@@ -25,6 +25,7 @@ func brancher() -> void:
 	a.stock.places_en_plus = car.patron.cap_plus
 	a.garage_a_soi = car.possede
 	a.patron_de = car.patron_de
+	a.express_auto = car.patron.express
 	a.stock.coffre_de = car.immo.reserve
 	a.bureau = func(z: String) -> bool:
 		if not car.possede(z):

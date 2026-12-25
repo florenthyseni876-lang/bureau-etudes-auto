@@ -12,6 +12,7 @@ const CAS := {
 	"patronsans": {"garage": true, "emploi": "patron", "equipe": 0, "sans_commande": true},      # sans la commande du soir
 	"patron": {"garage": true, "emploi": "patron", "equipe": 0},
 	"patron1": {"garage": true, "emploi": "patron", "equipe": 1},
+	"patron2": {"garage": true, "emploi": "patron", "equipe": 2},
 	"cumul0": {"garage": true, "emploi": "ventoux", "equipe": 0},
 	"cumul1": {"garage": true, "emploi": "ventoux", "equipe": 1},
 	"cumul2": {"garage": true, "emploi": "ventoux", "equipe": 2},
@@ -82,6 +83,8 @@ func _semaine(cas: String, graine: int, niveau: int) -> void:
 			car.employes.embaucher(z, "cvb%d" % i, 2100.0)
 		if not x.has("sans_commande"):
 			car.patron.suivre_courantes(z, 1, 3)
+	if "sans_express" in args_:
+		car.patron.G(z).express = false
 	car.embaucher(str(x.emploi))
 	Partie.evenement.connect(func(nom: String, d: Dictionary) -> void:
 		if nom == "atelier:voiture_rendue":

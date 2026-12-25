@@ -16,6 +16,8 @@ const PORTEE_VOITURE := 6.0
 const PORTEE_COMPTOIR := 7.0
 const TENIR_MAX := 30.0             ## s : au-delà, un geste continu s'arrête seul
 const XP_MAX := 100000.0
+const LONGUE_ATTENTE := 3.0         ## s : au-delà, l'attente du modèle d'une voiture est écrite au journal
+const A_POSER_MAX := 60             ## voitures de l'hôte en attente de leur modèle
 const ACTIONS := ["accepter", "rendre", "capot", "pont", "roues", "inspecter", "demonter", "monter", "remettre", "valise", "prendre",
 	"besoins", "rapporter", "deposer", "reclamer", "t_accepter", "t_etape", "t_rendre"]
 const GESTES := ["vidange:", "freins:", "pieces:", GestesTuning.PREFIXE]      ## points faits par l'hôte pour l'invité (familles de gestes détaillés)
@@ -50,6 +52,7 @@ var _paie_a_ecrire := false                 ## une paie touchée n'est pas encor
 var _avant := {}                            ## réglages de l'atelier à rétablir
 var _cibles := {}                           ## id → [x, z, cap] des voitures de clients qui bougent
 var _continu := ""
+var _a_poser := {}                          ## invité : id → dernier message d'une voiture dont le modèle se calcule en fond
 var _aide := {}                             ## travail sur la voiture de l'hôte, reçu avant sa voiture
 var _t_reponse := 0.0
 # ── les deux ──
@@ -81,6 +84,7 @@ func commencer() -> void:
 
 
 func finir() -> void:
+	_a_poser.clear()
 	fin_conduite_ami()
 	tuning.finir()
 	a.qui = ""
@@ -147,19 +151,25 @@ func message(m: Dictionary) -> void:
 		"garage":
 			_lire_garage(m)
 		"ordre":
-			_lire_ordre(m)
+			if not _attend_sa_voiture(m):
+				_lire_ordre(m)
 		"ordres":
+			_oublier_a_poser("ordre", m.ids)
 			_lire_presents(m.ids)
 		"tuning":
-			tuning.lire_commande(m)
+			if not _attend_sa_voiture(m):
+				tuning.lire_commande(m)
 		"tunings":
+			_oublier_a_poser("tuning", m.ids)
 			tuning.lire_presents(m.ids)
 		"tuning_lieux":
 			tuning.lire_lieux(m)
 		"voitures":
 			for l: Variant in m.l:
 				if l is Array and l.size() == 4 and l[0] is String and l.slice(1).all(func(x: Variant) -> bool: return x is float and absf(x) < MessagesReseau.MONDE):
-					if not tuning.position(l[0], [l[1], l[2], l[3]]):
+					if _a_poser.has(l[0]):
+						_deplacer_a_poser(_a_poser[l[0]], l)
+					elif not tuning.position(l[0], [l[1], l[2], l[3]]):
 						_cibles[l[0]] = [l[1], l[2], l[3]]
 
 
@@ -726,7 +736,52 @@ func _detour(i: Interactif, phase: String) -> bool:
 	return true
 
 
+## Une voiture que l'on n'a pas encore et dont le modèle n'est pas calculé : la calculer ici figerait l'image (et, sur un petit
+## processeur, l'autre joueur nous croirait parti). On garde le message ; le suivant pour cette voiture le remplace.
+func _attend_sa_voiture(m: Dictionary) -> bool:
+	var o: Dictionary = m.o
+	if not o.get("id") is String or not o.get("mdl") is String or o.has("noir"):
+		return false                            # illisible (refusé plus loin), ou voiture de l'hôte, déjà là
+	var ici: Dictionary = a.ordre_par_id(o.id) if m.m == "ordre" else tuning._clients().par_id(o.id)
+	if not ici.is_empty() or FabriqueVoitures.demander(o.mdl):
+		_a_poser.erase(o.id)
+		return false
+	if _a_poser.size() < A_POSER_MAX or _a_poser.has(o.id):
+		m.depuis = _a_poser[o.id].depuis if _a_poser.has(o.id) else Time.get_ticks_msec()
+		_a_poser[o.id] = m
+	return true
+
+
+## L'hôte n'a plus ces voitures-là.
+func _oublier_a_poser(genre: String, ids: Array) -> void:
+	for id: String in _a_poser.keys():
+		if _a_poser[id].m == genre and not id in ids:
+			_a_poser.erase(id)
+
+
+## Elle a bougé pendant l'attente : elle paraîtra à sa nouvelle place ([id, x, z, cap]).
+func _deplacer_a_poser(m: Dictionary, l: Array) -> void:
+	if m.m == "tuning":
+		m.place = l.slice(1)
+	else:
+		m.s.merge({"x": l[1], "z": l[2], "ry": l[3]}, true)
+
+
+## Une voiture prête par image au plus.
+func _poser_les_pretes() -> void:
+	for id: String in _a_poser.keys():
+		if FabriqueVoitures.demander(_a_poser[id].o.mdl):
+			var m: Dictionary = _a_poser[id]
+			_a_poser.erase(id)
+			message(m)
+			var attente := (Time.get_ticks_msec() - int(m.depuis)) / 1000.0
+			if attente > LONGUE_ATTENTE:
+				print("À deux, invité : voiture d'un client (%s) attendue %.1f s" % [m.o.mdl, attente])
+			return
+
+
 func _avancer_invite(delta: float) -> void:
+	_poser_les_pretes()
 	tuning.avancer_invite(delta)
 	if Partie.attente_hote:
 		_t_reponse -= delta

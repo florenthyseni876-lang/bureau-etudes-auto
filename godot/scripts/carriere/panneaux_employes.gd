@@ -59,6 +59,12 @@ static func bureau(car: Carriere, zone: String) -> Panneau:
 		["Mon garage (réglages)", func() -> void: _rouvrir(p, func() -> void: PanneauxPatron.ouvrir(car, zone))],
 		["Compte du garage", func() -> void: _rouvrir(p, func() -> void: PanneauxCarriere.compte_garage(car, zone))],
 		["Commander des pièces", func() -> void: _rouvrir(p, func() -> void: PanneauxAtelier.ordinateur(a, zone)), a.payeur(zone) != ""]], ORANGE)
+	var expr := car.patron.express(zone)
+	PanneauxPatron._carte_boutons(p, o, "Travail automatique : pièces manquantes", "En express : %s de port par commande, livrée environ 1 h 30 après, si elle part avant %d h. Sinon : %s de port, livrée le lendemain à 9 h. Le compte du garage paie." % [
+		_e(StockAtelier.frais("express")), StockAtelier.EXPRESS_MAX / 60, _e(StockAtelier.frais("next"))], [],
+		[["Commande express en travail automatique : %s" % ("oui" if expr else "non"), func() -> void:
+			car.patron.basculer_express(zone)
+			_rouvrir(p, func() -> void: bureau(car, zone))]])
 	if a.payeur(zone) == "":
 		p.texte(o, "[color=#c8ccd2]Vous ne travaillez pas ici en ce moment : les pièces de l'équipe se commandent dans « Mon garage » (onglet Stock, réapprovisionnement automatique) ou par le chef d'atelier.[/color]")
 	p.bouton_pied("Fermer", p.fermer, true)
