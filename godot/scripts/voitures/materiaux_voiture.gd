@@ -141,7 +141,7 @@ static func vitre(c: Color) -> ShaderMaterial:
 
 ## Glace des optiques, bombée par-dessus les cuvettes : incolore, visible par ses reflets.
 static func verre_optique() -> ShaderMaterial:
-	return _mat("verre_optique", func() -> ShaderMaterial: return _shader("verre", {"teinte": Color(0.1, 0.105, 0.11, 0.03), "force": 0.035}))
+	return _mat("verre_optique", func() -> ShaderMaterial: return _shader("verre", {"teinte": Color(0.1, 0.105, 0.11, 0.03), "force": 0.035, "vitrage": false}))
 
 
 static func miroir() -> ShaderMaterial:
