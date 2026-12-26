@@ -33,7 +33,6 @@ var n := {}                       ## l'état (c.noir)
 var rng := RandomNumberGenerator.new()
 var rnd: Callable
 var pourquoi: Array = []          ## raisons du multiplicateur de bruit (affichage)
-var _derniere_heure := -1
 var _derniere_minute := -1.0
 var cour: CourNoir                ## la cour en 3D (maison de la voisine, coffre, panneau…)
 
@@ -56,6 +55,7 @@ func _init(car: Carriere = null) -> void:
 
 
 func lire(d: Variant) -> void:
+	_derniere_minute = -1.0            # l'horloge saute à celle de la partie chargée : ces heures-là n'ont pas été vécues
 	n = etat_neuf()
 	if d is Dictionary:
 		var m: Dictionary = (d as Dictionary).duplicate(true)
@@ -677,15 +677,13 @@ func avancer() -> void:
 	var t := t_abs()
 	if _derniere_minute < 0.0 or t < _derniere_minute:
 		_derniere_minute = t
-		_derniere_heure = int(Partie.minute / 60.0)
 		return
 	var nb := mini(int(t - _derniere_minute), 1440)
 	for i in nb:
 		minute()
+	var heures := Partie.heures_passees(_derniere_minute, t)
 	_derniere_minute = t
-	var h := int(Partie.minute / 60.0)
-	if h != _derniere_heure:
-		_derniere_heure = h
+	for h: int in heures:
 		heure_suivante(h)
 
 

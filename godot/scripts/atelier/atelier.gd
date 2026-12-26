@@ -24,7 +24,7 @@ const PREMIER_CLIENT := 6.0          ## minutes avant le premier client d'une pa
 var jeu: Jeu
 var stock := StockAtelier.new()
 var occasion := OccasionPieces.new()   ## revente des pièces usagées (js/48)
-var _heure_marche := -1
+var _marche := -1.0                    ## instant jusqu'où les annonces d'occasion ont eu leurs heures de marché
 var inventaire := InventaireAtelier.new()
 var xp := {}                          ## compétence → points d'expérience (js/41 MW.S.xp)
 var reputation := 0.0                 ## 0 à 100 (js/41 MW.S.rep)
@@ -1292,11 +1292,10 @@ func _process(delta: float) -> void:
 func _minute() -> void:
 	if mandataire.is_valid():
 		return                  # clients et livraisons : chez l'hôte
-	var h := int(Partie.minute / 60.0)
-	if h != _heure_marche:
-		if _heure_marche >= 0:
-			occasion.heure_de_marche(reputation)   # js/48 : une heure de marché pour les annonces d'occasion
-		_heure_marche = h
+	if _marche >= 0.0 and t_abs() > _marche:
+		for h: int in Partie.heures_passees(_marche, t_abs()):
+			occasion.heure_de_marche(reputation, false, h)   # js/48 : une heure de marché pour les annonces d'occasion
+	_marche = t_abs()
 	for c: Dictionary in stock.livrer(t_abs()):
 		var t: Array = (c.items as Dictionary).keys().map(func(id: String) -> String: return "%d × %s" % [int(c.items[id]), str(Catalogues.piece(id).nom).to_lower()])
 		Interface.notifier("Livraison reçue à %s : %s." % [StockAtelier.nom_lieu(str(c.lieu)), ", ".join(t)], "bien")
@@ -2106,6 +2105,7 @@ func _vider() -> void:
 
 
 func lire(d: Dictionary) -> void:
+	_marche = -1.0
 	_vider()
 	file.clear()
 	if not d.has("v"):

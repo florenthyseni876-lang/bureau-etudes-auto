@@ -28,6 +28,7 @@ func tests() -> Array:
 		["Patron, travail automatique : la pièce manquante est vraiment commandée et payée par le compte ; sans argent, le refus le dit", _test_auto_patron],
 		["Objectif : une compétence qui ne démarre que par un stage le dit, et mène au centre de formation", _test_stage_obligatoire],
 		["Buts du patron : ses objectifs finis, un autre garage, puis sa marque ; jamais un emploi", _test_buts_du_patron],
+		["Heures sautées (nuit, long travail) : toutes comptent pour la voisine et les annonces d'occasion", _test_heures_sautees],
 		["Fondateur : l'objectif suit sa marque, au siège, jusqu'à la faillite", _test_but_du_fondateur],
 		["Recruter : le jeu prévient quand il n'y a plus de pont pour un salarié de plus, sans l'interdire", _test_manque_de_ponts],
 		["Ma carrière : le joueur choisit son but, ou aucun ; enregistré ; un but atteint rend la main", _test_choisir_but],
@@ -599,6 +600,62 @@ func _test_buts_du_patron() -> Array:
 	o = car.objectif_courant()
 	r.tous = o.titre == "Fonder votre marque"
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %s ; %s" % [r, premier, o]]
+
+
+## Une nuit ou un long travail passe toutes ses heures (js/40 addMin, sleep) : la cour encombrée agace la voisine à chacune, et chaque annonce
+## d'occasion a sa chance à chaque heure ouvrable.
+func _test_heures_sautees() -> Array:
+	var car := _car()
+	var no := car.noir
+	var r := {}
+	_remise_noir(no)
+	no.n.flaques = [{}, {}, {}, {}]                  # 4 × 0,25 par heure
+	no.n.annonce = null
+	Partie.jour = 3
+	Partie.minute = 19.0 * 60.0 + 10.0
+	no.avancer()
+	no.n.gauge = 5.0
+	Partie.jour = 4
+	Partie.minute = 7.0 * 60.0 + 30.0
+	no.avancer()                                     # 20 h à 7 h : douze heures
+	r.nuit = _egal(no.gauge(), 17.0)
+	no.avancer()
+	r.une_fois = _egal(no.gauge(), 17.0)
+	no.n.flaques = []
+	var oc := jeu.atelier.occasion
+	var tirages := [0]
+	oc.rnd = func() -> float:
+		tirages[0] += 1
+		return 0.999                                 # personne n'achète
+	oc.etat.ann = [{"id": "x", "it": {"k": "usagee", "id": "alternateur", "u": 20}, "prix": 50.0, "niv": oc.NIV.keys()[0], "jour": 4}]
+	Partie.minute = 10.0 * 60.0 + 5.0
+	jeu.atelier._minute()
+	tirages[0] = 0
+	Partie.minute = 14.0 * 60.0 + 20.0               # un travail de quatre heures
+	jeu.atelier._minute()
+	r.annonces = tirages[0] == 4
+	tirages[0] = 0
+	Partie.minute = 23.0 * 60.0                      # après 20 h, plus d'acheteurs : 15 h à 19 h
+	jeu.atelier._minute()
+	r.soir = tirages[0] == 5
+	# une partie chargée : l'horloge saute, rien n'a été vécu
+	tirages[0] = 0
+	no.n.flaques = [{}, {}, {}, {}]
+	var d_noir: Dictionary = JSON.parse_string(JSON.stringify(no.n))
+	var d_atelier: Dictionary = JSON.parse_string(JSON.stringify(jeu.atelier.ecrire()))
+	Partie.jour = 30
+	Partie.minute = 12.0 * 60.0
+	no.lire(d_noir)
+	jeu.atelier.lire(d_atelier)
+	oc.rnd = func() -> float:
+		tirages[0] += 1
+		return 0.999
+	var jauge := no.gauge()
+	no.avancer()
+	jeu.atelier._minute()
+	r.chargee = _egal(no.gauge(), jauge) and tirages[0] == 0
+	oc.etat.ann = []
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; jauge %.1f, tirages %d" % [r, no.gauge(), tirages[0]]]
 
 
 ## La marque fondée : l'objectif suit ce qu'elle attend, au siège ; il n'y en avait plus aucun.

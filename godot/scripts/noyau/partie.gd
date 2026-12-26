@@ -129,3 +129,13 @@ func depuis_dictionnaire(d: Dictionary) -> void:
 	if s is Dictionary:
 		stats.merge(s, true)
 	argent_change.emit(argent)
+
+
+## Heures pleines passées entre deux instants absolus (jour × 1440 + minute), dans l'ordre : [20, 21, 22, 23, 0, 1…]. Une nuit ou un long
+## travail avance l'horloge d'un coup ; le web, lui, joue chaque minute (js/40 addMin). Deux jours au plus.
+static func heures_passees(avant: float, apres: float) -> Array[int]:
+	var l: Array[int] = []
+	var derniere := int(floorf(apres / 60.0))
+	for h in range(maxi(int(floorf(avant / 60.0)) + 1, derniere - 47), derniere + 1):
+		l.append(posmod(h, 24))
+	return l
