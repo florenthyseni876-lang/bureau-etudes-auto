@@ -1,7 +1,7 @@
 class_name Devantures
 extends RefCounted
 ## Devantures des commerces au pied des immeubles : boiserie peinte (piliers, bandeau, corniche), vitrine et porte dont
-## l'intérieur est dessiné par facade.gdshader (style 6), store de toile rayé, nom en lettres et enseigne en drapeau.
+## l'intérieur est dessiné par facade.gdshader (style 6), store de toile rayé, nom peint et enseigne en drapeau.
 ## Tout va dans le maillage des façades du quartier : aucun appel de rendu de plus. Noms génériques, aucune marque.
 
 const VITRINE := 6
@@ -52,7 +52,6 @@ const CAFES := ["CAFÉ DES SPORTS", "LE PETIT BISTROT", "PIZZERIA", "SALON DE TH
 var bat: Batiments                     ## seulement pendant poser() : Batiments nous garde, l'inverse ferait une boucle jamais libérée
 var poses: Array[Dictionary] = []      ## commerces nommés : {nom, pos (pied de la vitrine), n (vers la rue), l (largeur), porte (abscisse vers la droite)}
 var _suivant := {}                     ## lieu → rang du prochain commerce dans LIEUX
-var lettres := {}                      ## nom → [maillage des lettres, largeur pour 1 m de haut]
 
 
 ## Partage la façade sur rue en commerces de 5 à 10 m. `lieu` : « ville » ou une clé de LIEUX ; vide : vitrines sans nom (lieux
@@ -135,7 +134,7 @@ func _commerce(p: Vector3, n: Vector3, droite: Vector3, l: float, k: int, peintu
 		return
 	var info: Array = COMMERCES[k]
 	var encre := Monde.couleur(info[2]).srgb_to_linear()
-	_nom(String(info[0]), p + n * 0.21 + Vector3(0, 3.3, 0), n, droite, l * 0.86, encre)
+	_nom(String(info[0]), p + n * 0.21 + Vector3(0, 3.3, 0), n, droite, l * 0.86, encre, bois)
 	if int(info[3]) >= 0 and rng.randf() < 0.85:
 		_store(p, n, droite, lv, Monde.couleur(info[3]).srgb_to_linear())
 	# enseigne en drapeau (croix verte allumée pour la pharmacie)
@@ -183,37 +182,70 @@ func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, teinte: Color) -> voi
 		st.add_vertex(q)
 
 
-## Nom du commerce, en lettres de 34 cm au plus, réduit pour tenir dans `large`.
-func _nom(nom: String, centre: Vector3, n: Vector3, droite: Vector3, large: float, encre: Color) -> void:
-	if not lettres.has(nom):
-		lettres[nom] = _maillage_nom(nom, encre)
-	var m: Array = lettres[nom]
-	var e := minf(0.34, large / float(m[1]))
+## Nom du commerce, en lettres de 34 cm au plus, réduit pour tenir dans `large` : un rectangle qui montre son nom dans la planche.
+## De vraies lettres découpées perdaient leurs traits fins (le I) dès 20 m : plus minces qu'un pixel.
+func _nom(nom: String, centre: Vector3, n: Vector3, droite: Vector3, large: float, encre: Color, bois: Color) -> void:
+	var place: Rect2 = planche().noms[nom]
+	var e := minf(0.34, large / ((place.size.x - 2.0 * MARGE) / CAPITALE)) / CAPITALE      # mètres par pixel de la planche
+	var dx := droite * place.size.x * 0.5 * e
+	var dy := Vector3.UP * place.size.y * 0.5 * e
+	# couleur du bandeau autour des lettres, sur 24 bits : la même que celle, sur 8 bits par teinte, des sommets voisins
+	var fond := float((roundi(clampf(bois.r, 0, 1) * 255.0) << 16) | (roundi(clampf(bois.g, 0, 1) * 255.0) << 8) | roundi(clampf(bois.b, 0, 1) * 255.0))
+	var uv := Rect2(place.position / Vector2(PLANCHE), place.size / Vector2(PLANCHE))
+	var coins := [[centre - dx - dy, Vector2(uv.position.x, uv.end.y)], [centre + dx - dy, uv.end], [centre + dx + dy, Vector2(uv.end.x, uv.position.y)], [centre - dx + dy, uv.position]]
 	var st := bat._st(bat._murs, centre.x, centre.z)
-	st.append_from(m[0], 0, Transform3D(Basis(droite, Vector3.UP, n).scaled_local(Vector3.ONE * e), centre))
+	encre.a = 1.0
+	for i: int in [0, 2, 1, 0, 3, 2]:
+		st.set_color(encre)
+		st.set_normal(n)
+		st.set_uv(coins[i][1])
+		st.set_uv2(Vector2(NOM * 10, fond))
+		st.add_vertex(coins[i][0])
 
 
-static func _maillage_nom(nom: String, encre: Color) -> Array:
-	var tm := TextMesh.new()
-	tm.text = nom
-	tm.font_size = 32
-	tm.depth = 0.0
-	tm.curve_step = 3.0
-	tm.pixel_size = 1.0 / 23.0            # capitales de 1 m
-	var src := tm.get_mesh_arrays()
-	var v: PackedVector3Array = src[Mesh.ARRAY_VERTEX]
-	var idx := PackedInt32Array()
-	if src[Mesh.ARRAY_INDEX] != null:
-		idx = src[Mesh.ARRAY_INDEX]
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var coul := encre
-	coul.a = 1.0
-	for i in (idx.size() if idx.size() > 0 else v.size()):
-		st.set_color(coul)
-		st.set_normal(Vector3(0, 0, 1))
-		st.set_uv(Vector2.ZERO)
-		st.set_uv2(Vector2(Batiments.UNI * 10 + 1, 1.0))
-		st.add_vertex(v[idx[i]] if idx.size() > 0 else v[i])
-	var maillage := st.commit()
-	return [maillage, maxf(0.1, maillage.get_aabb().size.x)]
+const NOM := 7                         ## style de facade.gdshader : nom lu dans la planche
+const PLANCHE := Vector2i(2048, 1280)
+const CORPS := 64
+const CAPITALE := 46.0                 ## hauteur d'une capitale (pixels de la planche)
+const MARGE := 8                       ## autour de chaque nom : ses versions réduites ne débordent pas sur le voisin
+
+static var _planche := {}
+
+
+## Tous les noms tracés une fois dans une image et ses versions réduites : {texture, noms : nom → Rect2 en pixels}.
+static func planche() -> Dictionary:
+	if not _planche.is_empty():
+		return _planche
+	var ts := TextServerManager.get_primary_interface()
+	var image := Image.create(PLANCHE.x, PLANCHE.y, false, Image.FORMAT_LA8)
+	image.fill(Color(0, 0, 0, 1))
+	var noms := {}
+	var pages := {}
+	var coin := Vector2i.ZERO
+	for c: Array in COMMERCES:
+		var ligne := TextLine.new()
+		ligne.add_string(c[0], ThemeDB.fallback_font, CORPS)
+		var taille := Vector2i(ligne.get_size().ceil()) + Vector2i.ONE * 2 * MARGE
+		if coin.x + taille.x > PLANCHE.x:
+			coin = Vector2i(0, coin.y + taille.y)
+		noms[c[0]] = Rect2(coin, taille)
+		var plume := Vector2(coin) + Vector2(MARGE, MARGE + ligne.get_line_ascent())
+		for g: Dictionary in ts.shaped_text_get_glyphs(ligne.get_rid()):
+			var police: RID = g.font_rid
+			if not police.is_valid():
+				continue
+			var corps := Vector2i(int(g.font_size), 0)
+			ts.font_render_glyph(police, corps, g.index)
+			var page := ts.font_get_glyph_texture_idx(police, corps, g.index)
+			if page >= 0:
+				var cle := [police, page]
+				if not pages.has(cle):
+					pages[cle] = ts.font_get_texture_image(police, corps, page)
+				var source := Rect2i(ts.font_get_glyph_uv_rect(police, corps, g.index))
+				image.blend_rect(pages[cle], source, Vector2i((plume + ts.font_get_glyph_offset(police, corps, g.index) + (g.offset as Vector2)).round()))
+			plume.x += float(g.advance)
+		coin.x += taille.x
+	image.convert(Image.FORMAT_L8)
+	image.generate_mipmaps()
+	_planche = {"texture": ImageTexture.create_from_image(image), "noms": noms, "bas": coin.y}
+	return _planche

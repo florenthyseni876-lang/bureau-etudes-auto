@@ -5,10 +5,12 @@
 //   UV2 = (style × 10 + option + 100 × type de fenêtres + 1000 × pas des fenêtres en décimètres, longueur utile des rangées) ;
 //   styles : 0 enduit, 1 brique, 2 pierre, 3 bureaux (bandeaux vitrés), 4 béton (usines), 5 uni (socle, corniches ; option 1 :
 //   lumineux la nuit), 6 vitrine de commerce (Devantures : UV en mètres depuis le bas à gauche, UV2 = (60 + 1 pour un café + genre × 100 +
-//   graine × 10000, largeur)) ; option 1 des murs : rez-de-chaussée commerçant.
+//   graine × 10000, largeur)), 7 nom de commerce (UV dans la planche des noms, COLOR = encre, UV2.y = couleur du bandeau) ; option 1 des murs : rez-de-chaussée commerçant.
 shader_type spatial;
 
 uniform float nuit : hint_range(0.0, 1.0) = 0.0;   // 0 = plein jour, 1 = nuit noire (fenêtres allumées)
+
+uniform sampler2D noms : filter_linear_mipmap_anisotropic, repeat_disable;    // Devantures.planche
 
 varying vec3 pos_monde;
 varying vec3 normale_monde;
@@ -141,6 +143,8 @@ vec3 matiere(int style, vec3 teinte, float s, float h, inout float rugosite) {
 
 void fragment() {
 	vec3 teinte = COLOR.rgb;
+	vec2 uv_dx = dFdx(donnees.xy);      // hors des branches : ailleurs, les écarts entre pixels ne sont pas définis
+	vec2 uv_dy = dFdy(donnees.xy);
 	// hauteur arrondie au décimètre : l'interpolation des sommets laisse de minuscules écarts que le hachage
 	// amplifierait en « neige » de pixels (fenêtres qui scintillent)
 	float hauteur = floor(COLOR.a * 1000.0 + 0.5) / 10.0;
@@ -170,6 +174,16 @@ void fragment() {
 		if (boutique) {
 			emission = teinte * 1.2 * nuit;
 		}
+	} else if (style == 7) {
+		float encre = textureGrad(noms, donnees.xy, uv_dx, uv_dy).r;
+		// de près, un pixel de la planche couvre plusieurs pixels de l'écran : bord redressé, lettres nettes
+		float finesse = clamp(max(length(uv_dx * vec2(textureSize(noms, 0))), length(uv_dy * vec2(textureSize(noms, 0)))), 0.05, 1.0);
+		encre = clamp((encre - 0.5) / finesse + 0.5, 0.0, 1.0);
+		float f = floor(donnees.w + 0.5);
+		vec3 fond = vec3(floor(f / 65536.0), mod(floor(f / 256.0), 256.0), mod(f, 256.0)) / 255.0;
+		albedo = mix(fond, teinte, encre) * (0.92 + 0.08 * bruit(pos_monde.xz * 3.0 + h * 5.0));
+		rugosite = 0.88;
+		emission = teinte * encre * 1.2 * nuit;
 	} else if (style == 6) {
 		// commerce : menuiserie peinte, porte vitrée, vitrine et intérieur vu à travers
 		float graine = floor(code / 10000.0);

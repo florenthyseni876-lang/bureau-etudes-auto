@@ -278,6 +278,8 @@ Les douze manques relevés (E1 à E12) sont corrigés.
 | Couper le son ou les animations dans chaque page | Réglages généraux du jeu |
 | Carrosserie et moteur en dessins ou en 3D au choix | 3D d'abord, dessin de profil là où il sert |
 | Installation sur téléphone, mise à jour, commandes tactiles | Sans objet sur Steam |
+| Promotion d'apprenti à mécanicien au Garage du Coin : 6 voitures et entretien niveau 4 | 6 voitures et entretien niveau 3 (`ReglesCarriere.PROMOTION_NIVEAU`), décidé par le joueur |
+| Embauche chez Ventoux : freinage niveau 5 (avec entretien 5, réputation 35, CAP) | Freinage niveau 3 (`ReglesCarriere.NIVEAUX_EMBAUCHE`), le reste inchangé, décidé par le joueur |
 
 ## Tableau par page
 
