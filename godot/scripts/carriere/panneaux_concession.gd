@@ -49,9 +49,9 @@ static func ouvrir(car: Carriere, cid: String, onglet := -1) -> Panneau:
 			var f := Concessions.fiche(str(of.model))
 			var net := maxf(0.0, float(of.prix) - rep)
 			var apport := Concessions.rond(net * 0.2)
-			p.carte(o, Concessions.nom_offre(of), "%d ch · %d Nm · %d kg · %s · %s · %s %s · 0 à 100 km/h en %s s%s" % [f.ch, f.nm, f.mass, f.drive, f.trans, f.cons, f.consUnit, f.zeroCent,
+			p.carte(o, Concessions.nom_offre(of), "%d ch · %d Nm · %d kg · %s · %s · %s %s · 0 à 100 km/h en %s s%s" % [f.ch, f.nm, f.mass, Concessions.EN_CLAIR.get(f.drive, f.drive), Concessions.EN_CLAIR.get(f.trans, f.trans), f.cons, f.consUnit, f.zeroCent,
 				(" · %d km/h" % int(f.vmax)) if f.vmax != null else ""],
-				[["Prix", _e(float(of.prix)) + (" · reprise déduite : %s" % _e(net) if rep > 0.0 else "") + ("" if Partie.argent >= net else " · il vous manque %s" % _e(net - Partie.argent))],
+				[["Prix", _e(float(of.prix)) + (" · avec la reprise de votre voiture : %s" % _e(net) if rep > 0.0 else "") + ("" if Partie.argent >= net else " · il vous manque %s" % _e(net - Partie.argent))],
 				["À crédit", "%s maintenant, puis %s par jour%s" % [_e(apport), _e(float(ReglesCarriere.pret(net - apport, Concessions.CREDIT_JOURS).per)), "" if Partie.argent >= apport else " · il vous manque %s" % _e(apport - Partie.argent)]]],
 				[["Essai", func() -> void:
 					if car.essayer(of):

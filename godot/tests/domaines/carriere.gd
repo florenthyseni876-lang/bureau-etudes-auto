@@ -403,7 +403,7 @@ func _test_premiers_pas_patron() -> Array:
 	var dit := "Ventoux" in lignes and str(cv.nom) in lignes and "19 h" in lignes
 	PanneauxAtelier.comptoir(jeu.atelier, z)
 	for b: Button in _panneau().boutons():
-		if b.text.begins_with("Revendre le fonds"):
+		if b.text.begins_with("Revendre le garage"):
 			b.pressed.emit()
 			break
 	var demande: bool = car.c.coin and _panneau().titre.begins_with("Revendre")
@@ -2300,9 +2300,8 @@ func _test_usines() -> Array:
 			if equipe == null or equipe.complet():
 				break
 			await _images(1)
-		for i in 900:      # les voitures aussi, quand leur modèle est calculé
-			if jeu.get_tree().get_nodes_in_group("voitures_differees").is_empty():
-				break
+		var t0 := Time.get_ticks_msec()      # les voitures aussi, quand leur modèle est calculé, en fond : en temps réel, pas en images
+		while not jeu.get_tree().get_nodes_in_group("voitures_differees").is_empty() and Time.get_ticks_msec() - t0 < 60000:
 			await _images(1)
 		if us._unites.any(func(u: Dictionary) -> bool: return (u.finie as Carrosserie).modele.is_empty() or (u.brute as Carrosserie).modele.is_empty()):
 			err.append("%s : voitures jamais bâties" % id)
@@ -2552,7 +2551,7 @@ func _test_buts() -> Array:
 	r.repris = car.reprendre_garage() == ""
 	r.patron = "Recrutez" in str(car.objectif_courant().aide)
 	# un appui sur « Revendre » ou « Ne plus travailler ici » ne fait que demander
-	for x: Array in [["Revendre le fonds", "Annuler"], ["Ne plus travailler ici", "Annuler"], ["Ne plus travailler ici", "Ne plus travailler ici"]]:
+	for x: Array in [["Revendre le garage", "Annuler"], ["Ne plus travailler ici", "Annuler"], ["Ne plus travailler ici", "Ne plus travailler ici"]]:
 		Interface.fermer_tout()
 		if str(x[0]).begins_with("Revendre"):
 			PanneauxAtelier.comptoir(a, "garage1")

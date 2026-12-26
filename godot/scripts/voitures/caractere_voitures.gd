@@ -13,13 +13,13 @@ extends RefCounted
 
 const RETOUCHES := {
 	# Thalie V : optiques fines et effilées qui pointent vers la calandre, jonc chromé sous les vitres
-	"clio5": {"lampe": {"xi": 0.42, "xo": 0.985, "h": 0.068, "mont": 0.065, "tour": 0.28}, "jonc_vitrage": "bas", "ceinture_montante": 0.06},
+	"clio5": {"lampe": {"xi": 0.42, "xo": 0.985, "h": 0.068, "mont": 0.065, "tour": 0.28}, "jonc_vitrage": "bas"},
 	# Noroît VII : optiques rectangulaires et horizontales, calandre fine dans leur prolongement
 	"golf7": {"lampe": {"xi": 0.33, "h": 0.085, "mont": 0.0, "tour": 0.12}},
 	# 38 II : optiques très fines et étirées sur l'aile, jonc chromé tout autour des vitres
 	"p308": {"lampe": {"xi": 0.40, "xo": 0.985, "h": 0.058, "mont": 0.07, "tour": 0.27}, "jonc_vitrage": "tour"},
 	# Galet II : optiques arrondies, toit blanc, feux arrière dans les ailes
-	"c3": {"visage": "std", "airbump": false, "lampe": {"xi": 0.4, "xo": 0.95, "h": 0.105, "mont": 0.02, "tour": 0.12}, "toit_contraste": "#ececea", "queue": "enveloppe", "feuXi": 0.6, "ceinture_montante": 0.03},
+	"c3": {"visage": "std", "airbump": false, "lampe": {"xi": 0.4, "xo": 0.95, "h": 0.105, "mont": 0.02, "tour": 0.12}, "toit_contraste": "#ececea", "queue": "enveloppe", "feuXi": 0.6},
 	"captur2": {"toit_contraste": "#141518"},
 	"p2008": {"toit_contraste": "#141518"},
 	# 28 I : grandes optiques en amande qui remontent sur l'aile
@@ -39,58 +39,14 @@ const RETOUCHES := {
 	"twingo2": {"sourire": 0.0, "lampe": {"clair": true}},
 }
 
-## Silhouettes des petites voitures (ajout Godot) : à taille égale, beaucoup de citadines du web ont le même profil.
-## Mêmes clés que la table « silhouettes » de carrosseries.json, en parts de la longueur (u, depuis l'avant) ou de la hauteur :
-##   uc, hb pied du pare-brise · uf, vf haut du pare-brise · crete point haut · ur, vr arrière du toit · ub, hd bas de la
-##   lunette · hn nez · rb galbe de la lunette · custode longueur du panneau plein derrière la vitre · pill montants
-const SILHOUETTES := {
-	# Piccola : bulle ronde, capot court et haut, toit qui culmine tôt puis plonge en arrondi
-	"fiat500": {"hn": 0.59, "uc": 0.27, "hb": 0.68, "uf": 0.435, "vf": 0.955, "crete": 0.52, "ur": 0.79, "vr": 0.925, "ub": 0.985, "hd": 0.66, "rb": 0.6, "custode": 0.16},
-	# Puce : museau très court, pare-brise avancé, toit plat jusqu'au hayon vertical, vitre arrière remontante
-	"c1": {"hn": 0.52, "uc": 0.215, "hb": 0.65, "uf": 0.395, "vf": 0.965, "crete": 0.62, "ur": 0.89, "vr": 0.965, "ub": 0.975, "hd": 0.71, "rb": 0.5, "custode": 0.15, "ceinture_montante": 0.075, "pill": [0.51]},
-	# Spring : petit baroudeur, capot haut et plat, ceinture haute, toit droit
-	"spring": {"hn": 0.645, "uc": 0.27, "hb": 0.705, "uf": 0.43, "vf": 0.975, "crete": 0.58, "ur": 0.885, "vr": 0.965, "ub": 0.965, "hd": 0.72, "rb": 0.56, "custode": 0.21, "pill": [0.51]},
-	# Rumba II : monocorps, capot dans le prolongement du pare-brise
-	"twingo2": {"hn": 0.5, "uc": 0.2, "hb": 0.655, "uf": 0.41, "vf": 0.975, "crete": 0.6, "ur": 0.85, "vr": 0.95, "ub": 0.985, "hd": 0.66, "rb": 0.66, "custode": 0.12},
-	# Hana III : cabine avancée, ceinture en coin, arrière court et haut
-	"yaris3": {"hn": 0.53, "uc": 0.235, "hb": 0.675, "uf": 0.42, "vf": 0.965, "crete": 0.56, "ur": 0.875, "vr": 0.935, "ub": 0.98, "hd": 0.72, "rb": 0.62, "ceinture_montante": 0.08, "custode": 0.2},
-	# Hana Rallye : trois portes, toit plongeant de coupé, vitre courte, hayon incliné
-	"gryaris": {"hn": 0.57, "uc": 0.285, "hb": 0.68, "uf": 0.465, "vf": 0.985, "crete": 0.54, "ur": 0.8, "vr": 0.885, "ub": 0.965, "hd": 0.72, "rb": 0.42, "custode": 0.35, "ceinture_montante": 0.09},
-	# Feria VII : toit en arc tendu, vitres en pointe vers l'arrière
-	"fiesta7": {"hn": 0.565, "uc": 0.27, "hb": 0.645, "uf": 0.475, "vf": 0.965, "crete": 0.53, "ur": 0.82, "vr": 0.89, "ub": 0.968, "hd": 0.69, "rb": 0.5, "custode": 0.1, "ceinture_montante": 0.125},
-	# Sprinta F : longue et basse, capot plat, toit fuyant, lunette très inclinée
-	"corsa6": {"hn": 0.575, "uc": 0.305, "hb": 0.655, "uf": 0.5, "vf": 0.985, "crete": 0.59, "ur": 0.81, "vr": 0.925, "ub": 0.955, "hd": 0.7, "rb": 0.26, "custode": 0.27},
-	# Brise VI : lignes droites, toit long et plat, montant arrière large, hayon presque vertical
-	"polo6": {"hn": 0.57, "uc": 0.29, "hb": 0.665, "uf": 0.455, "vf": 0.985, "crete": 0.58, "ur": 0.87, "vr": 0.96, "ub": 0.952, "hd": 0.7, "rb": 0.46, "custode": 0.35},
-	# Claudia IV : presque un break, troisième vitre, porte-à-faux arrière long
-	"fabia4": {"hn": 0.535, "uc": 0.305, "hb": 0.64, "uf": 0.47, "vf": 0.97, "crete": 0.62, "ur": 0.905, "vr": 0.95, "ub": 0.97, "hd": 0.665, "rb": 0.34, "custode": 0.08},
-	# Noroît IV : deux volumes anguleux, custode très épaisse, vitres basses
-	"golf4": {"hn": 0.53, "uc": 0.3, "hb": 0.64, "uf": 0.455, "vf": 0.985, "crete": 0.55, "ur": 0.865, "vr": 0.955, "ub": 0.945, "hd": 0.67, "rb": 0.4, "custode": 0.53},
-	# 26 : capot plongeant, pare-brise couché, arrière tombant
-	"p206": {"hn": 0.48, "uc": 0.265, "hb": 0.64, "uf": 0.475, "vf": 0.96, "crete": 0.58, "ur": 0.81, "vr": 0.9, "ub": 0.955, "hd": 0.67, "rb": 0.48, "custode": 0.31},
-	# Éva II : goutte d'eau haute, capot très court, ceinture haute
-	"zoe": {"hn": 0.55, "uc": 0.24, "hb": 0.7, "uf": 0.435, "vf": 0.955, "crete": 0.57, "ur": 0.83, "vr": 0.925, "ub": 0.975, "hd": 0.72, "rb": 0.5, "custode": 0.19, "ceinture_montante": 0.05},
-	# 28 Électrique : capot long et haut, cabine reculée, toit bas à l'arrière
-	"e208": {"hn": 0.615, "uc": 0.335, "hb": 0.69, "uf": 0.5, "vf": 0.975, "crete": 0.6, "ur": 0.835, "vr": 0.905, "ub": 0.968, "hd": 0.71, "rb": 0.46, "custode": 0.21, "ceinture_montante": 0.045},
-	# 28 I : nez court, pavillon arqué, vitre arrière qui remonte
-	"p208": {"hn": 0.54, "uc": 0.25, "uf": 0.45, "vf": 0.965, "crete": 0.56, "ur": 0.855, "vr": 0.935, "ub": 0.972, "hd": 0.68, "rb": 0.56, "custode": 0.24, "ceinture_montante": 0.05},
-	# Galet II : optiques arrondies, toit blanc, feux arrière dans les ailes
-	"c3": {"hn": 0.585, "uc": 0.27, "hb": 0.655, "uf": 0.52, "vf": 0.985, "crete": 0.65, "ur": 0.875, "vr": 0.955, "ub": 0.985, "hd": 0.67, "rb": 0.68, "custode": 0.12},
-	# Dunara II : haute et droite, grandes vitres, toit horizontal
-	"sandero": {"hn": 0.58, "uc": 0.28, "hb": 0.645, "uf": 0.445, "vf": 0.98, "crete": 0.6, "ur": 0.885, "vr": 0.97, "ub": 0.968, "hd": 0.66, "rb": 0.6, "custode": 0.15},
-	# Thalie IV : épaules hautes, custode pleine, lunette courte et inclinée
-	"clio4": {"hn": 0.55, "uc": 0.27, "hb": 0.675, "uf": 0.44, "vf": 0.965, "crete": 0.57, "ur": 0.805, "vr": 0.925, "ub": 0.952, "hd": 0.72, "rb": 0.3, "custode": 0.35, "ceinture_montante": 0.03},
-	# Thalie V : plus basse et plus longue de capot, vitres fines
-	"clio5": {"hn": 0.53, "uc": 0.3, "hb": 0.665, "uf": 0.485, "vf": 0.98, "crete": 0.61, "ur": 0.845, "vr": 0.935, "ub": 0.962, "hd": 0.685, "rb": 0.32, "custode": 0.23},
-}
-
 const PROFONDES := ["lampe", "calandre", "prise"]
 
 
 ## Fusionne les retouches d'un modèle dans ses paramètres de forme.
 static func appliquer(f: Dictionary, id: String) -> void:
-	if SILHOUETTES.has(id):
-		f.merge(SILHOUETTES[id], true)
+	var g := GabaritsVoiture.de(id)
+	if not g.is_empty():
+		f.merge(g, true)
 		f["toit_en_arc"] = true
 	var r: Dictionary = RETOUCHES.get(id, {})
 	for k: String in r:

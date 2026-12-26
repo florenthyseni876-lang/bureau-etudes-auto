@@ -86,7 +86,7 @@ func _process(delta: float) -> void:
 
 func payer() -> void:
 	if Partie.depenser(PRIX):
-		Interface.notifier("Péage de l'A1 : %s. Itinéraire gratuit : la RN4." % Partie.euros(PRIX), "info")
+		Interface.notifier("Péage de l'A1 : %s. Pour ne rien payer : la route nationale, RN4." % Partie.euros(PRIX), "info")
 		Partie.emettre("regions:peage", {"montant": PRIX})
 	else:
 		Interface.notifier("Pas assez d'argent pour le péage : on vous laisse passer cette fois. La RN4 est gratuite.", "attention")

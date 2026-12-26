@@ -79,7 +79,7 @@ func _equipe(zid: String, g: Garage, voulus: Dictionary) -> void:
 	# derrière le milieu du comptoir, à côté de l'écran : ni caché par lui, ni dans le passage du joueur qui vient servir
 	var milieu := g.milieu_comptoir * Vector3(1, 0, 1)
 	var ici := milieu - dehors * 0.78 - droite * 0.26
-	voulus["accueil|" + zid] = {"zone": zid, "role": "accueil", "ici": ici, "vers": ici + dehors * 3.0, "ecart": ici - dehors * 0.6 - droite * 0.95}
+	voulus["accueil|" + zid] = {"zone": zid, "role": "accueil", "ici": ici, "vers": ici + dehors * 3.0, "ecart": ici - dehors * 0.6 - droite * 0.85}
 	if not zid in GRANDS:
 		return
 	if g.etabli:

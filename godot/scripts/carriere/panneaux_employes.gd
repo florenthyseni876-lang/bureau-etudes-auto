@@ -167,7 +167,7 @@ static func cvs(car: Carriere, zone: String) -> Panneau:
 		etiquette = ReglesEmployes.accord(c, etiquette)
 		var qual: Array = c.qual
 		var fiche := p.carte_prete(o, "%s · %d ans · %s%s" % [c.nom, int(c.age), ReglesEmployes.poste(str(c.poste)).nom, etiquette],
-			"Prétentions : %s/mois brut%s" % [_e(float(c.pret)), (" · " + ", ".join(qual.slice(0, 2))) if not qual.is_empty() else ""],
+			"Salaire demandé : %s par mois (brut)%s" % [_e(float(c.pret)), (" · " + ", ".join(qual.slice(0, 2))) if not qual.is_empty() else ""],
 			_competences(c.decl, 3),
 			[["Ouvrir le CV", func() -> void: _rouvrir(p, func() -> void: fiche_cv(car, zone, str(c.id)))],
 			["Retirer ★" if c.statut == "garde" else "★ De côté", func() -> void:
@@ -191,7 +191,7 @@ static func fiche_cv(car: Carriere, zone: String, id: String) -> Panneau:
 		return cvs(car, zone)
 	if c.statut == "nouveau":
 		c.statut = "lu"
-	var p := Panneau.creer("CV · " + str(c.nom), "%d ans · %s · prétentions %s/mois brut" % [int(c.age), ReglesEmployes.poste(str(c.poste)).nom, _e(float(c.pret))])
+	var p := Panneau.creer("CV · " + str(c.nom), "%d ans · %s · demande %s par mois (brut)" % [int(c.age), ReglesEmployes.poste(str(c.poste)).nom, _e(float(c.pret))])
 	var o := p.onglet("CV")
 	Portrait.sur_carte(p.carte_prete(o, "Compétences déclarées", "", _competences(c.decl, 9), [], BLEU), c.ap, eq.photos)
 	var exp: Array = c.exp
@@ -335,7 +335,7 @@ static func equipe(car: Carriere, zone: String) -> Panneau:
 	var tot := 0.0
 	for e: Dictionary in l:
 		tot += float(e.salaire)
-	var p := Panneau.creer("Équipe · " + StockAtelier.nom_lieu(zone), "Compte du garage : %s · masse salariale : %s/mois brut (+45 %% de charges, prélevée chaque semaine)." % [_e(float(car.societe(zone).compte)), _e(tot)])
+	var p := Panneau.creer("Équipe · " + StockAtelier.nom_lieu(zone), "Compte du garage : %s · salaires : %s par mois, plus 45 %% de cotisations, payés chaque semaine." % [_e(float(car.societe(zone).compte)), _e(tot)])
 	var o := p.onglet("Équipe")
 	var j: Dictionary = g.jour
 	var notes: Array = j.notes
@@ -350,7 +350,7 @@ static func equipe(car: Carriere, zone: String) -> Panneau:
 		var P := ReglesEmployes.poste(str(e.poste))
 		var st: Dictionary = e.stats
 		var lignes := _competences(e.sk, 3)
-		lignes.append(["Humeur · fatigue · motivation", "%d · %d · %d" % [int(round(float(e.humeur))), int(round(float(e.fatigue))), int(round(float(e.motiv)))]])
+		lignes.append(["Humeur · fatigue · motivation (sur 100)", "%d · %d · %d" % [int(round(float(e.humeur))), int(round(float(e.fatigue))), int(round(float(e.motiv)))]])
 		lignes.append(["Voitures · note · chiffre d'affaires", "%d · %s · %s" % [int(st.voitures), (str(snappedf(float(st.note) / int(st.voitures), 0.1)).replace(".", ",") + "/5") if int(st.voitures) > 0 else "—", _e(float(st.ca))]])
 		var boutons := []
 		var dem: Variant = e.get("demande")

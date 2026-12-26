@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prend les captures 1280×720 dans godot/captures/ (affichage virtuel Xvfb ; Vulkan logiciel « lavapipe » si présent).
-# Usage : godot/outils/captures.sh [--qualite=0..3] [noms des captures…]   (réglage haut par défaut ; les autres ajoutent un suffixe au nom)
+# Usage : godot/outils/captures.sh [--qualite=0..3] [--interface=0..2] [noms des captures…]   (réglage haut par défaut ; les autres ajoutent un suffixe au nom)
 set -e
 cd "$(dirname "$0")/.."
 if [ -f /opt/lavapipe/lvp_icd.json ]; then export VK_ICD_FILENAMES=/opt/lavapipe/lvp_icd.json; fi

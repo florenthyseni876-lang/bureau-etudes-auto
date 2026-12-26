@@ -52,7 +52,12 @@ static func _libre(e: Dictionary, s: float, o: float, regions: Regions, marge: f
 	if s < float(e.coupe_a) + 4.0 or s > l - float(e.coupe_b) - 4.0:
 		return false
 	for z in Monde.zones():
-		if z.region != "centre" and Monde.emprise(z).grow(9.0).has_point(q):
+		if z.region == "centre":
+			continue
+		var r := Monde.emprise(z)
+		if z.type == "garage":                 # son allée va jusqu'à la route (RouteMaillage.cour_de_garage)
+			r = r.merge(Rect2(r.position - (z.n as Vector2) * 40.0, r.size))
+		if r.grow(9.0 if z.type != "garage" else 1.0).has_point(q) or Monde.emprise(z).grow(9.0).has_point(q):
 			return false
 	var pr := regions.reseau.plus_proche(q.x, q.y, marge)
 	return pr.is_empty() or (pr.has("troncon") and pr.troncon.id == e.id)

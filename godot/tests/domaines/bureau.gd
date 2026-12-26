@@ -23,6 +23,7 @@ func tests() -> Array:
 		["Montage du moteur : étapes de 14 moteurs = web ; montage complet par l'ingénieur, puis par le joueur (scénario web 07)", _test_montage],
 		["Bureau d'études depuis le menu principal : la partie enregistrée reste intacte, le projet est gardé à part", _test_menu_libre],
 		["Quitter le jeu depuis le mode libre du menu : partie identique octet pour octet, projet gardé", _test_quitter_libre],
+		["Plus grande interface à 1280 × 720 : conception, chiffres, banc et montage tiennent dans l'écran", _test_grande_interface],
 		["Vingt ans d'entreprise, retour en ville sans perte, sauvegarde et chargement par le fichier de partie", _test_vingt_ans],
 	]
 
@@ -1428,3 +1429,68 @@ func _test_mesures_engagements() -> Array:
 	car.marque = avant
 	await _images(2)
 	return [err.is_empty(), "deux voitures mesurées, « %s » ; erreurs : %s" % [ligne, "aucune" if err.is_empty() else " | ".join(err)]]
+
+
+## À la plus grande taille d'interface, aucun panneau du bureau ne dépasse de l'écran, et au montage les cases se voient sans défiler.
+func _test_grande_interface() -> Array:
+	var car := jeu.get_meta("carriere") as Carriere
+	var f := get_window()
+	var avant := [f.size, f.content_scale_factor]
+	f.size = Vector2i(1280, 720)
+	f.content_scale_factor = Reglages.ECHELLES[-1]
+	var err: Array[String] = []
+	var vus := 0
+	ConstructeurBE.fichier = "user://test_bureau_grande.json"
+	var e := ConstructeurBE.fonder_a_part({"y": 1965, "diff": "nor", "co": "Essai"})
+	e.G.spd = 0.0
+	e.concevoir()
+	e.G.wiz.max = 6
+	for i in 7:
+		for chiffres: bool in [false, true]:
+			var c := EcranConception.ouvrir(car, e)
+			c.choisir_onglet(i)
+			c._chiffres.button_pressed = chiffres
+			c._etat()
+			await _dedans(c, "étape %d%s" % [i, ", chiffres" if chiffres else ""], err)
+			for g: GrapheBE in [c._courbes, c._etagement]:
+				if g.is_visible_in_tree() and g._zone().size.y < 45.0:
+					err.append("étape %d : courbe trop basse (%d px)" % [i, g._zone().size.y])
+			c.fermer()
+			vus += 1
+	var b := EcranBanc.ouvrir(car, e)
+	b.banc.point("pw")
+	for i in b.nombre_onglets():
+		b.choisir_onglet(i)
+		await _dedans(b, "banc, page %d" % i, err)
+		vus += 1
+	b.fermer()
+	var m := EcranMontage.ouvrir(car, e, "Essai")
+	m._prendre.pressed.emit()
+	var longs: Array[String] = []
+	while not m.atelier.regles.fini() and vus < 200:
+		m._afficher("Pièce en main : visez la zone jaune du moteur.")
+		await _dedans(m, "montage, étape %d" % m.atelier.regles.etape, err)
+		var bas := m._ligne_cases.get_global_rect().end.y
+		var visible_ := (m._corps.get_parent() as Control).get_global_rect().end.y
+		if bas > visible_ + 1.0:
+			err.append("montage, étape %d : cases %d px trop bas" % [m.atelier.regles.etape, bas - visible_])
+		for k in m.atelier.regles.etapes.size():      # le nom le plus long de l'étape, posé dans une case
+			var n := m._cases[0].get_theme_font("font").get_multiline_string_size("6 · " + m.atelier.regles.nom_etape(k, " + "), HORIZONTAL_ALIGNMENT_CENTER, m._cases[0].size.x - 10.0, 13).y
+			if n > 40.0 and not longs.has(m.atelier.regles.nom_etape(k, " + ")):
+				longs.append(m.atelier.regles.nom_etape(k, " + "))
+		m.atelier.regles.etape += 1
+		vus += 1
+	if not longs.is_empty():
+		err.append("noms sur plus de deux lignes : %s" % ", ".join(longs))
+	m.fermer()
+	f.size = avant[0]
+	f.content_scale_factor = avant[1]
+	return [err.is_empty(), "%d vues ; hors de l'écran : %s" % [vus, "aucune" if err.is_empty() else ", ".join(err.slice(0, 40))]]
+
+
+func _dedans(p: Panneau, nom: String, err: Array[String]) -> void:
+	for k in 3:
+		await get_tree().process_frame
+	var z := p._fenetre.get_global_rect()
+	if not Rect2(Vector2.ZERO, p.size).grow(1.0).encloses(z):
+		err.append("%s : %d × %d dans %d × %d" % [nom, z.size.x, z.size.y, p.size.x, p.size.y])

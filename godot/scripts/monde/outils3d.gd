@@ -8,6 +8,7 @@ const COUCHE_VOITURES := 2    ## couche physique 2 : caisses des voitures (bloqu
 const COUCHE_PIETON := 4      ## couche physique 3 : le joueur à pied
 
 static var _cache_materiaux := {}
+static var _boites := {}          ## taille → BoxMesh
 
 
 ## Matériau standard partagé (couleur, rugosité, métal, émission).
@@ -28,12 +29,15 @@ static func materiau(couleur: Color, rugosite: float = 0.8, metal: float = 0.0, 
 	return m
 
 
-## Boîte visible (sans collision), centrée en `pos`.
+## Boîte visible (sans collision), centrée en `pos`. Maillage partagé entre les boîtes de même taille : ne pas le modifier.
 static func boite(parent: Node, taille: Vector3, pos: Vector3, mat: Material, nom: String = "") -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = taille
-	mi.mesh = bm
+	mi.mesh = _boites.get(taille)
+	if mi.mesh == null:
+		var bm := BoxMesh.new()
+		bm.size = taille
+		mi.mesh = bm
+		_boites[taille] = bm
 	mi.material_override = mat
 	mi.position = pos
 	if nom != "":
@@ -150,12 +154,13 @@ static func st_boite(st: SurfaceTool, centre: Vector3, taille: Vector3, couleur:
 
 ## Fusionne tous les MeshInstance3D statiques sous `racine` en peu de maillages (beaucoup moins d'appels de rendu).
 ## · Les matériaux unis du cache (Outils3D.materiau) sont fondus ensemble : leur couleur passe dans les couleurs de
-##   sommets, rugosité et métal dans la 2e coordonnée de texture (couleur_sommets.gdshader) : un matériau par émission.
+##   sommets, rugosité et métal dans la 2e coordonnée de texture (couleur_sommets.gdshader), l'émission avec le métal : un seul matériau.
 ## · Les autres (shaders, textures, transparence, matériaux propres à un objet) : un maillage par matériau.
 ## Les sous-arbres listés dans `garder` (pièces animées ou modifiées en jeu) ne sont pas touchés. Les pièces ne sont réunies
 ## qu'avec celles qui ont la même distance d'affichage et la même ombre portée. Renvoie le nombre de pièces fondues.
 static var _ids_cache := {}
-static var _materiaux_couleur := {}
+static var _formes := {}                   ## forme simple → ses sommets (données seules)
+static var _couleur: ShaderMaterial        ## partagé par toutes les pièces fondues
 static var _nuit := 0.0
 
 
@@ -197,8 +202,16 @@ static func fusionner_par_tranches(racine: Node3D, garder: Array = []) -> void:
 ## 0 = jour, 1 = nuit : les enseignes et les fonds lumineux fusionnés s'éclairent (appelé par Ville.regler_nuit).
 static func regler_nuit(n: float) -> void:
 	_nuit = n
-	for m: ShaderMaterial in _materiaux_couleur.values():
-		m.set_shader_parameter("nuit", n)
+	if _couleur:
+		_couleur.set_shader_parameter("nuit", n)
+
+
+static func _materiau_couleur() -> ShaderMaterial:
+	if _couleur == null:
+		_couleur = ShaderMaterial.new()
+		_couleur.shader = preload("res://scripts/monde/couleur_sommets.gdshader")
+		_couleur.set_shader_parameter("nuit", _nuit)
+	return _couleur
 
 
 static func _preparer_ids() -> void:
@@ -206,6 +219,33 @@ static func _preparer_ids() -> void:
 		_ids_cache.clear()
 		for m: Material in _cache_materiaux.values():
 			_ids_cache[m.get_instance_id()] = true
+
+
+## Sommets d'une pièce. Relire une pièce depuis la carte graphique fait attendre le jeu, et il y en a quinze mille au démarrage :
+## chaque forme simple n'est lue qu'une fois, et toutes les boîtes sont la même, mise à leur taille.
+static func _tableaux(m: Mesh, surface: int) -> Array:
+	var forme := m as PrimitiveMesh
+	if forme == null or forme.flip_faces or forme.add_uv2:
+		return m.surface_get_arrays(surface)
+	var boite_ := m as BoxMesh
+	if boite_ and boite_.subdivide_width + boite_.subdivide_height + boite_.subdivide_depth == 0:
+		if not _formes.has(&"boite"):
+			_formes[&"boite"] = BoxMesh.new().surface_get_arrays(0)
+		var a: Array = (_formes[&"boite"] as Array).duplicate()
+		a[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale(boite_.size), Vector3.ZERO) * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+		return a
+	var cle: Array = []
+	if m is CylinderMesh:
+		var c := m as CylinderMesh
+		cle = [c.top_radius, c.bottom_radius, c.height, c.radial_segments, c.rings, c.cap_top, c.cap_bottom]
+	elif m is SphereMesh:
+		var b := m as SphereMesh
+		cle = [b.radius, b.height, b.radial_segments, b.rings, b.is_hemisphere]
+	else:
+		return m.surface_get_arrays(surface)
+	if not _formes.has(cle):
+		_formes[cle] = m.surface_get_arrays(surface)
+	return _formes[cle]
 
 
 ## Ajoute un maillage à son groupe : clé → {mat, distance, ombre, v, n, uv, uv2, c, i}.
@@ -227,14 +267,9 @@ static func _fusion_ajouter(n: Node, inverse: Transform3D, garder: Array, groupe
 		var em := snappedf(sm.emission_energy_multiplier, 0.25) if sm.emission_enabled else 0.0
 		couleur = sm.albedo_color
 		rugo_metal = Vector2(sm.roughness, sm.metallic)
-		var cm := "%.2f" % em
-		if not _materiaux_couleur.has(cm):
-			var m := ShaderMaterial.new()
-			m.shader = preload("res://scripts/monde/couleur_sommets.gdshader")
-			m.set_shader_parameter("emission", em)
-			m.set_shader_parameter("nuit", _nuit)
-			_materiaux_couleur[cm] = m
-		mat = _materiaux_couleur[cm]
+		rugo_metal.y = minf(sm.metallic, 1.0) + 2.0 * roundf(em * 4.0)
+		mat = _materiau_couleur()
+	var deja := mat == _couleur                 # maillage déjà fondu : il garde ses matières
 	cle = "%d|%.1f|%d" % [mat.get_instance_id(), mi.visibility_range_end, mi.cast_shadow]
 	if not groupes.has(cle):
 		groupes[cle] = {"mat": mat, "distance": mi.visibility_range_end, "ombre": mi.cast_shadow,
@@ -244,7 +279,7 @@ static func _fusion_ajouter(n: Node, inverse: Transform3D, garder: Array, groupe
 	var tn := t.basis.inverse().transposed()
 	var deforme := not tn.is_conformal() or absf(tn.x.length_squared() - 1.0) > 1e-4
 	for s in mi.mesh.get_surface_count():
-		var a := mi.mesh.surface_get_arrays(s)
+		var a := _tableaux(mi.mesh, s)
 		var sv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		var snr = a[Mesh.ARRAY_NORMAL]
 		var suv = a[Mesh.ARRAY_TEX_UV]
@@ -273,6 +308,8 @@ static func _fusion_ajouter(n: Node, inverse: Transform3D, garder: Array, groupe
 		var uv2 := PackedVector2Array()
 		uv2.resize(nb)
 		uv2.fill(rugo_metal)
+		if deja and a[Mesh.ARRAY_TEX_UV2] != null and sm == null:
+			uv2 = a[Mesh.ARRAY_TEX_UV2]
 		gr.uv2.append_array(uv2)
 		var teintes := PackedColorArray()
 		teintes.resize(nb)

@@ -410,3 +410,4 @@ func _page_fiche(o: Container) -> void:
 	for k: String in C.costs:
 		ligne(o, k, _argent(C.costs[k]))
 	ligne(o, "Total de fabrication", _argent(C.cost))
+	mots_expliques(o)
