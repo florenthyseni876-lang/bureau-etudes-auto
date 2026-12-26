@@ -94,7 +94,8 @@ Ordre de chargement : Reglages, Interface, Partie, Sauvegarde, Catalogues.
   `Partie.invite` : ni horloge, ni dépense, ni sauvegarde chez l'invité ; sa partie est sur le disque et revient au départ.
 - `TuningADeux` : commandes de tuning chez l'invité (voitures, étapes, gestes « prepa: », accepter, faire, rendre). Les étapes ne voyagent
   pas : `ClientsTuning.etapes_de` et `GestesTuning._ouvrir` doivent donner la même suite de points dans les deux jeux (rien au hasard).
-  Refuser, commander et le réglage fin au banc restent à l'hôte. Les clients de l'invité sont rangés avec sa partie, rendus au départ.
+  Refuser, commander et le réglage fin au banc restent à l'hôte. `resp` (« h » ou « g », décidé par l'hôte : le premier qui accepte ou
+  travaille) dit qui s'en occupe ; il est effacé au départ de l'invité. L'aide « étape suivante » ne suit que ses propres voitures. Les clients de l'invité sont rangés avec sa partie, rendus au départ.
 - `PaiesADeux` : la paie d'une voiture va à qui l'a rendue ; dette notée dans la sauvegarde de l'hôte, reçu de l'invité, identifiant
   par paie : ni perdue ni doublée par une coupure (section « reseau » de la sauvegarde).
 - Garage acheté à deux : règles dans `Associes` (carriere/), échanges dans `AssociesADeux`. L'apport de l'invité est d'abord mis de côté

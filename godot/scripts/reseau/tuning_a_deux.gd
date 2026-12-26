@@ -4,7 +4,8 @@ extends RefCounted
 ## et leurs étapes, fait les gestes (« prepa: », demandés comme les autres par AtelierADeux), accepte et rend. Refuser une commande et
 ## le réglage fin au banc restent à l'hôte.
 ##
-## Les étapes ne voyagent pas : chacun les calcule de la même façon. Passent la commande, l'étape en cours, et les gestes déjà faits.
+## Les étapes ne voyagent pas : chacun les calcule de la même façon. Passent la commande, qui s'en occupe (`resp`, décidé par l'hôte), l'étape en
+## cours, et les gestes déjà faits.
 
 var session: PartieADeux
 var atelier: AtelierADeux
@@ -29,6 +30,7 @@ func commencer(a: AtelierADeux) -> void:
 	atelier = a
 	session = a.session
 	if session.hote():
+		_sans_responsable()
 		GestesTuning.de(session.jeu).autre_joueur = func() -> Vector3:
 			var e: Dictionary = session.presence.etat if session.presence else {}
 			return Vector3(e.x, e.y, e.z) if not e.is_empty() and not e.vo else Vector3.INF
@@ -37,10 +39,17 @@ func commencer(a: AtelierADeux) -> void:
 
 
 func finir() -> void:
+	if session.hote():
+		_sans_responsable()                     # l'invité est parti, même en plein travail : l'hôte continue
 	var g := GestesTuning.de(session.jeu)
 	if g:
 		g.autre_joueur = Callable()
 		g.recus.clear()
+
+
+func _sans_responsable() -> void:
+	for o: Dictionary in _clients().commandes:
+		o.erase("resp")
 
 
 ## Hôte : sa partie vient d'être relue, tout est à redire.
@@ -82,7 +91,7 @@ func dire() -> void:
 	var l := _visibles()
 	for o: Dictionary in l:
 		var d := {"o": {"id": o.id, "zone": o.zone, "slot": o.slot, "client": o.client, "mdl": o.mdl, "nom": o.nom, "color": o.color, "label": o.label, "items": o.items, "cfg": o.cfg,
-			"step": o.step, "status": o.status, "devis": o.devis, "taux": o.taux}, "f": g.faits(o.id), "ouvert": g.travaux.has(o.id)}
+			"step": o.step, "status": o.status, "devis": o.devis, "taux": o.taux, "resp": str(o.get("resp", ""))}, "f": g.faits(o.id), "ouvert": g.travaux.has(o.id)}
 		var texte := JSON.stringify(d)
 		if _dits.get(o.id, "") != texte:
 			_dits[o.id] = texte
@@ -199,6 +208,7 @@ func lire_commande(m: Dictionary) -> void:
 		for k: String in ["i", "c", "c2"]:
 			if it.get(k) != null:
 				it[k] = int(it[k])
+	o.resp = o.get("resp") if o.get("resp") in ["h", "g"] else ""
 	o.cfg = ReglesTuning.nettoyer(o.get("cfg"))
 	o.merge({"steps": ClientsTuning.etapes_de(o), "q": [], "ot0": 0.0})
 	o.step = clampi(o.step, 0, (o.steps as Array).size())
