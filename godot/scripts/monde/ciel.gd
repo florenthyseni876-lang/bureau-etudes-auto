@@ -11,11 +11,23 @@ var environnement: Environment
 var ciel_mat: ProceduralSkyMaterial
 var nuit := 0.0
 var _qualite := 2
+var _au_volant := false            ## vue intérieure : première découpe d'ombre plus courte (planche de bord nette)
 var _hors_ville := 0.0
 var sous_terre := false         ## salle posée sous la ville (Interieur) : ni soleil, ni lune, ni leurs ombres
 var _sous_toit := 0.0          ## même chose, pour les garages autres que celui du joueur (vérifié ici)
 var dedans := 0.0   ## 0 dehors, 1 dans le garage : l'ambiance ne vient plus du ciel bleu mais des néons (neutre, plus basse)
 
+## Part de la portée des ombres couverte par la première découpe. Au volant, 0,05 (3,75 m en Haute) suffit à l'habitacle et donne une
+## planche de bord nette, sans festons.
+const DECOUPE := 0.18
+const DECOUPE_AU_VOLANT := 0.05
+## Distance (m) au-delà d'une découpe, vers le soleil, où ce qui fait de l'ombre compte encore. À 20 m, la première découpe perd l'ombre des
+## immeubles, que la seconde a : un trait net sur la chaussée au raccord, à 4 m du conducteur. Le décalage qui évite les taches d'ombre grandit avec ce recul :
+## on le réduit d'autant, sinon la lumière passe à travers la planche de bord.
+const RECUL_OMBRES := 20.0
+const RECUL_OMBRES_AU_VOLANT := 60.0
+const DECALAGE_OMBRES := 0.1
+const DECALAGE_OMBRES_AU_VOLANT := 0.02
 const LEVER := 6.5 * 60.0      ## lever du soleil (minutes)
 const COUCHER := 20.5 * 60.0   ## coucher du soleil
 ## Réglés par la mesure : à 2,0 le soleil faisait presque tout l'éclairement et l'enrobé sortait gris clair (149 sur 255,
@@ -94,6 +106,11 @@ func _process(delta: float) -> void:
 	if camera:
 		for g: Garage in Garage.par_zone.values():
 			abrite = abrite or (is_instance_valid(g) and g.contient(camera.global_position))
+	var vue := camera as CameraJeu
+	var au_volant := vue != null and vue.mode == "interieur"
+	if au_volant != _au_volant:
+		_au_volant = au_volant
+		_regler_ombres()
 	_sous_toit = move_toward(_sous_toit, 1.0 if abrite else 0.0, delta * 2.0)
 
 
@@ -149,7 +166,10 @@ func _regler_ombres() -> void:
 	else:
 		soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS if _qualite >= 3 else DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	soleil.directional_shadow_max_distance = 45.0 if abri else float([45.0, 45.0, 75.0, 140.0][_qualite])
-	soleil.directional_shadow_split_1 = 0.1 if _qualite >= 3 else 0.18
+	var pres := _au_volant and not abri and _qualite < 3          # l'Ultra a déjà quatre découpes fines
+	soleil.directional_shadow_split_1 = 0.1 if _qualite >= 3 else (DECOUPE_AU_VOLANT if pres else DECOUPE)
+	soleil.directional_shadow_pancake_size = RECUL_OMBRES_AU_VOLANT if pres else RECUL_OMBRES
+	soleil.shadow_bias = DECALAGE_OMBRES_AU_VOLANT if pres else DECALAGE_OMBRES
 
 
 ## Qualité : 0 basse (ombres coupées, sans SSAO ni halo), 1 moyenne, 2 haute, 3 ultra (ombres fines et lointaines,

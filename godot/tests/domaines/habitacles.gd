@@ -11,6 +11,7 @@ func tests() -> Array:
 		["Habitacles léger et détaillé : rien ne traverse la tôle, les vitres ni le toit (66 modèles)", _test_habitacles_dans_la_tole],
 		["Habitacle détaillé : rien ne perce les vitres ni la tôle (66 modèles)", _test_habitacle_dedans],
 		["Habitacle détaillé : peu d'appels de rendu vu de l'extérieur", _test_appels_habitacle],
+		["Ombres au volant : première découpe courte en vue intérieure seulement, en Moyenne et en Haute", _test_ombres_au_volant],
 	]
 
 
@@ -327,3 +328,21 @@ func _test_habitacle_dedans() -> Array:
 	defauts.sort()
 	defauts.reverse()
 	return [defauts.is_empty(), "66 modèles ; perçants (> 4 mm) : %d ; %s" % [defauts.size(), ", ".join(defauts.slice(0, 12).map(func(d: Array) -> String: return d[1]))]]
+
+
+func _test_ombres_au_volant() -> Array:
+	var soleil := jeu.ciel.soleil
+	var avant := jeu.camera.mode
+	var qualite := jeu.ciel._qualite
+	var vus: Array[String] = []
+	for q in [1, 2, 3]:
+		jeu.ciel.regler_qualite(q)
+		for m: String in ["poursuite", "interieur", "capot", "interieur", "pieton"]:
+			jeu.camera.changer_mode(m)
+			await _images(2)
+			vus.append("%.2f/%.0f" % [soleil.directional_shadow_split_1, soleil.directional_shadow_pancake_size])
+	jeu.ciel.regler_qualite(qualite)
+	jeu.camera.changer_mode(avant)
+	var deux := ["0.18/20", "0.05/60", "0.18/20", "0.05/60", "0.18/20"]
+	var attendu := deux + deux + ["0.10/20", "0.10/20", "0.10/20", "0.10/20", "0.10/20"]
+	return [Array(vus) == attendu, "découpe/recul, Moyenne, Haute, Ultra : %s" % [vus]]
