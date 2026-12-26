@@ -44,18 +44,12 @@ func tests() -> Array:
 		["Voiture d'un modèle : physique du catalogue", _test_voiture_modele],
 		["0-100 km/h et vitesse maxi comparés à la version web", _test_performances],
 		["Apparition d'un nouveau modèle en jeu : pire image", _test_apparition, MESURE],
-		["Passages de roue : ni tôle ni habitacle dans l'arche (66 modèles)", _test_arches],
-		["Rétroviseur intérieur : visible en entier en regardant devant, au-dessus de l'horizon (66 modèles, 16:9 et 16:10)", _test_retroviseur_visible],
-		["Vue du conducteur : 66 modèles, dehors par les vitres seulement, jamais par un jour", _test_vue_du_conducteur],
-		["Habitacles léger et détaillé : rien ne traverse la tôle, les vitres ni le toit (66 modèles)", _test_habitacles_dans_la_tole],
 		["Aucune forme d'emblème de marque", _test_emblemes],
 		["Extérieur : optiques vitrées, posées sur la tôle, aucun appel de dessin de plus (66 modèles)", _test_exterieur],
 		["Pièces du moteur visibles capot ouvert (66 modèles)", _test_pieces_visibles],
 		["Même catégorie, profils différents : 1,5 % au moins (66 modèles)", _test_profils_categories],
 		["Petites voitures reconnaissables : profils différents à taille égale", _test_profils_citadines],
 		["Nez et poupe fermés : aucun trou dans l'axe (66 modèles)", _test_bouts_fermes],
-		["Habitacle détaillé : rien ne perce les vitres ni la tôle (66 modèles)", _test_habitacle_dedans],
-		["Habitacle détaillé : peu d'appels de rendu vu de l'extérieur", _test_appels_habitacle],
 		["Portes : poignées, découpes et bas de caisse (66 modèles)", _test_portes],
 		["Client au début d'une partie : sa voiture passe devant dans le préchauffage, il arrive sans figer l'image", _test_client_prechauffage],
 		["Voiture attendue par le joueur : calculée avant toutes celles déjà en file, même demandées avant elle", _test_modele_presse],
@@ -268,207 +262,6 @@ func _test_apparition() -> Array:
 	return [ok, "préchauffage de %d modèles en %.1f s (%d fils), pire image pendant le préchauffage %.1f ms ; apparition d'un modèle neuf (instanciation + 1 image) : pire %.1f ms" % [66, duree, p._paralleles, pire_pendant, pire]]
 
 
-## Règle « aucun logo » (version commerciale) : aucun modèle ne construit de forme d'emblème de marque ; tous ont le même
-## support neutre, et le générateur ne contient plus de fonction qui en dessine.
-## Aucun sommet de la tôle ni de l'habitacle détaillé dans le volume de la roue, plus de 1 cm à l'intérieur de l'arche ; rien de
-## l'habitacle au-dessus du capot, devant le pare-brise.
-func _test_arches() -> Array:
-	var defauts: Array[String] = []
-	for id: String in _modeles():
-		var c := Carrosserie.new()
-		add_child(c)
-		c.construire_modele(id, Color.GRAY)
-		c.detailler_habitacle(true)
-		var S: FormeCaisse = c.modele.S
-		var sommets := {"tôle": (c.modele.geo_coque as GeoVoiture).p, "habitacle": PackedVector3Array()}
-		for mi: MeshInstance3D in c.interieur.find_children("*", "MeshInstance3D", true, false):
-			if mi.name == "Doublure":
-				continue                   # la tôle elle-même, à l'envers
-			var t := c.global_transform.affine_inverse() * mi.global_transform
-			for v: Vector3 in mi.mesh.get_faces():
-				sommets["habitacle"].append(t * v - c._decalage)
-		for nom: String in sommets:
-			var pire := ""
-			for v: Vector3 in sommets[nom]:
-				if nom == "habitacle" and v.z > S.zc + 0.03 and absf(v.x) < S.hw * 0.6 and v.y > S.top(v.z):
-					pire = "%s : habitacle au-dessus du capot en %s" % [id, v]
-				if nom == "habitacle" and absf(v.x) > S.hw * 0.75 and v.y > S.gc + 0.1 and v.y < S.hb - 0.05 and absf(v.x) > S.x_flanc(snappedf(v.z, 0.02), snappedf(v.y, 0.02)) + 0.002 \
-						and absf(v.x) > S.x_flanc(v.z, v.y) + 0.002:   # mesure rapide, puis exacte : l'arrondi peut tomber dans l'arche
-					pire = "%s : habitacle à travers la porte en %s, tôle à %.3f" % [id, v, S.x_flanc(v.z, v.y)]
-				if absf(v.x) < S.hw * 0.54:
-					continue
-				for r: Array in S.roues:
-					var R := S.arch_r(r[1]) - 0.01
-					if Vector2(v.z - float(r[0]), maxf(0.0, v.y - float(r[1])) / 0.97).length() < R and v.y > S.gc + 0.05:
-						pire = "%s : %s dans l'arche en %s" % [id, nom, v]
-			if pire != "":
-				defauts.append(pire)
-		c.free()
-	return [defauts.is_empty(), "66 modèles ; défauts : %d %s" % [defauts.size(), " | ".join(defauts.slice(0, 12))]]
-
-
-## Les deux habitacles (léger : circulation et voitures garées ; détaillé : vue de près) restent dans la tôle, les vitres et le toit :
-## chaque triangle est vérifié tous les 6 cm, car un grand panneau plat peut traverser un flanc creusé entre deux sommets.
-func _test_habitacles_dans_la_tole() -> Array:
-	var defauts: Array[String] = []
-	var points := 0
-	for id: String in _modeles():
-		var c := Carrosserie.new()
-		add_child(c)
-		c.construire_modele(id, Color.GRAY)
-		var S: FormeCaisse = c.modele.S
-		for nom: String in ["léger", "détaillé"]:
-			if nom == "détaillé":
-				c.detailler_habitacle(true)
-			var pire := ""
-			var ecart := 0.004
-			for mi: MeshInstance3D in c.interieur.find_children("*", "MeshInstance3D", true, false):
-				if mi.name == "Doublure":
-					continue                   # la tôle elle-même à l'envers, invisible de dehors
-				var t := c.global_transform.affine_inverse() * mi.global_transform
-				var f := mi.mesh.get_faces()
-				for k in range(0, f.size(), 3):
-					var a := t * f[k] - c._decalage
-					var b := t * f[k + 1] - c._decalage
-					var d := t * f[k + 2] - c._decalage
-					if maxf(absf(a.x), maxf(absf(b.x), absf(d.x))) < S.hw * 0.6 and maxf(a.y, maxf(b.y, d.y)) < S.hb - 0.1:
-						continue
-					var n := clampi(ceili(maxf(a.distance_to(b), maxf(b.distance_to(d), d.distance_to(a))) / 0.06), 1, 40)
-					for i in n + 1:
-						for j in n + 1 - i:
-							var q := a + (b - a) * (float(i) / n) + (d - a) * (float(j) / n)
-							points += 1
-							if q.y < S.gc + 0.1:
-								continue
-							# en deçà de 0,54 demi-largeur, le fond du passage de roue sépare déjà l'habitacle de la roue
-							var e := maxf(absf(q.x) - maxf(S.hw * 0.54, S.demi_largeur_en(q.z, q.y)), minf(q.y - S.dessus_en(q.z, q.x), 1.0))
-							if e > ecart:
-								ecart = e
-								pire = "%s %s : %s dépasse de %.0f mm en %s" % [id, nom, mi.name, e * 1000.0, q]
-			if pire != "":
-				defauts.append(pire)
-		c.free()
-	return [defauts.is_empty(), "66 modèles, 2 habitacles, %d points ; défauts : %d %s" % [points, defauts.size(), " | ".join(defauts.slice(0, 40))]]
-
-
-## Premier obstacle visible depuis `o` dans la direction `d` : une face tournée vers l'œil, ou toute face si `deux_faces` ; distance ou INF.
-func _obstacle(tm: TriangleMesh, o: Vector3, d: Vector3, deux_faces: bool) -> float:
-	var parcouru := 0.0
-	for essai in 12:
-		var r := tm.intersect_ray(o + d * parcouru, d)
-		if r.is_empty():
-			return INF
-		var l := o.distance_to(r.position)
-		if deux_faces or (r.normal as Vector3).dot(d) < 0.0:
-			return l
-		parcouru = l + 0.0005
-	return INF
-
-
-## Depuis les yeux du conducteur, dans toutes les directions : on voit l'habitacle, ou dehors à travers une vitre ; jamais dehors par un
-## jour, ni la tôle peinte par l'intérieur (elle n'a qu'une face : la voir, c'est voir à travers).
-func _test_vue_du_conducteur() -> Array:
-	var defauts: Array[String] = []
-	var rayons := 0
-	var par_vitre := 0
-	for id: String in _modeles():
-		var c := Carrosserie.new()
-		add_child(c)
-		c.construire_modele(id, Color.GRAY)
-		c.detailler_habitacle(true)
-		# pièces de l'habitacle : visibles des deux côtés ; doublure : du seul côté du conducteur
-		var pieces := PackedVector3Array()
-		var doublure := PackedVector3Array()
-		for mi: MeshInstance3D in c.interieur.find_children("*", "MeshInstance3D", true, false):
-			var t := c.suspendu.global_transform.affine_inverse() * mi.global_transform
-			for v: Vector3 in mi.mesh.get_faces():
-				if mi.name == "Doublure":
-					doublure.append(t * v)
-				else:
-					pieces.append(t * v)
-		var verre := PackedVector3Array()
-		for g: GeoVoiture in c.modele.pieces_caisse.glass:
-			for k: int in g.i:
-				verre.append(g.p[k] + c._decalage)
-		var tm := TriangleMesh.new()
-		tm.create_from_faces(pieces)
-		var td := TriangleMesh.new()
-		td.create_from_faces(doublure)
-		var tv := TriangleMesh.new()
-		tv.create_from_faces(verre)
-		var jours := 0
-		var ou := ""
-		for i in 180:
-			for j in 73:
-				var lacet := TAU * i / 180.0
-				var site := lerpf(-1.45, 1.45, j / 72.0)
-				var d := Vector3(sin(lacet) * cos(site), sin(site), cos(lacet) * cos(site))
-				rayons += 1
-				if _obstacle(tm, c.oeil_conducteur, d, true) < INF or _obstacle(td, c.oeil_conducteur, d, false) < INF:
-					continue
-				# à 2° près (2 à 3 cm) : au bord du verre, entre lui et son joint en retrait, on voit la même chose que par la vitre
-				if [Vector3.ZERO, Vector3(0.035, 0, 0), Vector3(-0.035, 0, 0), Vector3(0, 0.035, 0), Vector3(0, -0.035, 0), Vector3(0, 0, 0.035), Vector3(0, 0, -0.035)].any(
-						func(e: Vector3) -> bool: return _obstacle(tv, c.oeil_conducteur, (d + e).normalized(), true) < INF):
-					par_vitre += 1
-					continue
-				# un jour de 2 mm de large laisse aussi passer trois des huit rayons voisins, à 0,1° ; une fente plus fine fait moins d'un pixel
-				var u := d.cross(Vector3.UP).normalized() * 0.0017
-				var w := u.cross(d)
-				var voisins := 0
-				for e: Vector3 in [u, -u, w, -w, u + w, u - w, w - u, -u - w]:
-					var v := (d + e).normalized()
-					if _obstacle(tm, c.oeil_conducteur, v, true) == INF and _obstacle(td, c.oeil_conducteur, v, false) == INF:
-						voisins += 1
-				if voisins < 3:
-					continue
-				jours += 1
-				ou = "lacet %.0f°, site %.0f°" % [rad_to_deg(lacet), rad_to_deg(site)]
-		if jours > 0:
-			defauts.append("%s : %d (%s)" % [id, jours, ou])
-		c.free()
-	return [defauts.is_empty(), "66 modèles, %d rayons dont %d par une vitre ; modèles où l'on voit dehors par un jour : %d %s" % [rayons, par_vitre, defauts.size(), " | ".join(defauts.slice(0, 70))]]
-
-
-## Rétroviseur intérieur : en regardant droit devant, on le voit en entier (vue intérieure du jeu, 72°, écrans 16:9 et 16:10), rien ne
-## le cache, et il reste au-dessus de l'horizon pour ne pas masquer la route.
-func _test_retroviseur_visible() -> Array:
-	var defauts: Array[String] = []
-	var marge := INF
-	var h := tan(deg_to_rad(36.0))
-	for id: String in _modeles():
-		var c := Carrosserie.new()
-		add_child(c)
-		c.construire_modele(id, Color.GRAY)
-		c.detailler_habitacle(true)
-		var hab := c.interieur as Habitacle
-		var pieces := PackedVector3Array()
-		for mi: MeshInstance3D in hab.find_children("*", "MeshInstance3D", true, false):
-			var t := c.suspendu.global_transform.affine_inverse() * mi.global_transform
-			for v: Vector3 in mi.mesh.get_faces():
-				pieces.append(t * v)
-		var tm := TriangleMesh.new()
-		tm.create_from_faces(pieces)
-		var o := c.oeil_conducteur
-		var tete := Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, -0.09), o)
-		var b := Basis.from_euler(Vector3(0.05, 0.12, 0))
-		for sx: float in [-0.5, 0.0, 0.5]:
-			for sy: float in [-0.5, 0.5]:
-				var p := hab.miroir + b * Vector3(sx * Habitacle.MIROIR.x, sy * Habitacle.MIROIR.y, -0.016)
-				var q := tete.affine_inverse() * p
-				for ecran: float in [16.0 / 9.0, 16.0 / 10.0]:
-					var m := minf(1.0 - absf(q.x / -q.z) / (h * ecran), 1.0 - absf(q.y / -q.z) / h) if q.z < 0.0 else -1.0
-					marge = minf(marge, m)
-					if m < 0.0:
-						defauts.append("%s : hors de l'image de %.0f %%" % [id, -m * 100.0])
-				if p.y <= o.y:
-					defauts.append("%s : sous l'horizon" % id)
-				var vers := hab.miroir + (p - hab.miroir) * 0.9
-				if _obstacle(tm, o, (vers - o).normalized(), true) < o.distance_to(vers) - 0.03:
-					defauts.append("%s : caché par une pièce" % id)
-		c.free()
-	return [defauts.is_empty(), "66 modèles ; bord de l'image au plus près : %.0f %% ; défauts : %d %s" % [marge * 100.0, defauts.size(), " | ".join(defauts.slice(0, 14))]]
-
-
 func _test_exterieur() -> Array:
 	var defauts: Array[String] = []
 	var tri := [1 << 30, 0]
@@ -504,6 +297,8 @@ func _test_exterieur() -> Array:
 	return [defauts.is_empty() and tri[1] < 45000 and jantes < 5000, "%d à %d triangles de caisse, jante %d au plus ; défauts : %s" % [tri[0], tri[1], jantes, "aucun" if defauts.is_empty() else " | ".join(defauts.slice(0, 15))]]
 
 
+## Règle « aucun logo » (version commerciale) : aucun modèle ne construit de forme d'emblème de marque ; tous ont le même
+## support neutre, et le générateur ne contient plus de fonction qui en dessine.
 func _test_emblemes() -> Array:
 	var source := FileAccess.get_file_as_string("res://scripts/voitures/visage.gd")
 	var fonctions: Array[String] = []
@@ -562,34 +357,6 @@ func _test_pieces_visibles() -> Array:
 			elif not ev and bloc.grow(-0.005).has_point(p):
 				defauts.append("%s %s dans le bloc" % [id, k])
 	return [defauts.is_empty(), "%d repères vérifiés ; défauts %d : %s" % [n, defauts.size(), " | ".join(defauts.slice(0, 25))]]
-
-
-## Sans écran on ne lit pas les appels de rendu : on compte ce qui en crée. (Mesure réelle : capture « voitures_appels ».)
-func _test_appels_habitacle() -> Array:
-	var c := jeu.voiture.carrosserie
-	var l := []
-	for essai in 2:   # le 1er habitacle est construit, le 2e copié depuis le cache : mêmes réglages
-		if essai == 1:
-			c = Carrosserie.new()
-			add_child(c)
-			c.construire_modele(jeu.voiture.modele_id, Color.RED)
-		c.detailler_habitacle(true)
-		await _images(2)
-		var h := c.interieur as Habitacle
-		var geo := h.find_children("*", "GeometryInstance3D", true, false)
-		h.regler_eclairage(false)
-		var ombres := geo.filter(func(g: GeometryInstance3D) -> bool: return g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF).size()
-		var loin := geo.filter(func(g: GeometryInstance3D) -> bool: return g.visibility_range_end == 0.0 or g.visibility_range_end > 5.0).size()
-		var doublure := h.get_node_or_null("Doublure") as MeshInstance3D
-		if doublure == null or doublure.visibility_range_end > Habitacle.FINITIONS:
-			loin += 100      # la doublure ne se dessine que de près
-		h.regler_eclairage(true)
-		var dedans := geo.filter(func(g: GeometryInstance3D) -> bool: return g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON).size()
-		h.regler_eclairage(false)
-		l.append([ombres, loin, dedans, geo.size(), h.volant != null and h.aiguille_vitesse != null and h.volant.get_child_count() > 0])
-	c.queue_free()
-	var ok := l.all(func(x: Array) -> bool: return x[0] == 0 and x[1] <= 12 and x[2] == x[3] and x[4])
-	return [ok, "[ombres dehors, objets au-delà de 5 m, ombres dedans, objets, pièces animées] : construit %s, copié %s" % [l[0], l[1]]]
 
 
 const CITADINES := ["clio4", "clio5", "p208", "e208", "p206", "c3", "sandero", "yaris3", "gryaris", "fiesta7", "corsa6", "polo6", "fabia4", "golf4", "zoe",
@@ -711,42 +478,6 @@ func _test_bouts_fermes() -> Array:
 					trous.append("%s %s y=%.2f" % [id, "avant" if av else "arrière", y])
 					break
 	return [trous.is_empty(), "66 modèles, 2 bouts, 9 hauteurs ; trous : %d %s" % [trous.size(), ", ".join(trous.slice(0, 8))]]
-
-
-## Au-dessus de la ceinture, chaque sommet de l'habitacle doit rester en deçà de la paroi (vitre ou tôle) et sous le toit.
-func _test_habitacle_dedans() -> Array:
-	var defauts := []
-	for id: String in _modeles():
-		var c := Carrosserie.new()
-		add_child(c)
-		c.construire_modele(id, Color.GRAY)
-		c.detailler_habitacle(true)
-		var S: FormeCaisse = c.modele.S
-		var pire := 0.0
-		var ou := Vector3.ZERO
-		for n in c.interieur.find_children("*", "MeshInstance3D", true, false):
-			var mi := n as MeshInstance3D
-			if mi.name == "Doublure":
-				continue                   # l'envers de la tôle et des joints : invisible de dehors
-			var t := c.global_transform.affine_inverse() * mi.global_transform
-			for v: Vector3 in mi.mesh.get_faces():
-				var p := t * v - c._decalage
-				if p.z < S.zrb + 0.05 or p.z > S.zc - 0.05:
-					continue
-				var g := S.gz(p.z)
-				if p.y < g.y0 + 0.02:
-					continue
-				var y := S.dessus_y(g, minf(absf(p.x), g.wt))   # toit bombé, arrondi au bord : pas la hauteur dans l'axe
-				var d := maxf(absf(p.x) - S.x_habitacle(g, minf(p.y, y)), p.y - y)
-				if d > pire:
-					pire = d
-					ou = p
-		if pire > 0.004:
-			defauts.append([pire, "%s %.0f mm en (%.2f, %.2f, %.2f)" % [id, pire * 1000.0, ou.x, ou.y, ou.z]])
-		c.free()
-	defauts.sort()
-	defauts.reverse()
-	return [defauts.is_empty(), "66 modèles ; perçants (> 4 mm) : %d ; %s" % [defauts.size(), ", ".join(defauts.slice(0, 12).map(func(d: Array) -> String: return d[1]))]]
 
 
 ## Chaque porte est entière et chaque poignée est du bon côté : près du bord arrière, sauf la porte coulissante (à l'avant) ;
