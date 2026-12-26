@@ -277,7 +277,7 @@ func _test_arches() -> Array:
 		var c := Carrosserie.new()
 		add_child(c)
 		c.construire_modele(id, Color.GRAY)
-		c.detailler_habitacle()
+		c.detailler_habitacle(true)
 		var S: FormeCaisse = c.modele.S
 		var sommets := {"tôle": (c.modele.geo_coque as GeoVoiture).p, "habitacle": PackedVector3Array()}
 		for mi: MeshInstance3D in c.interieur.find_children("*", "MeshInstance3D", true, false):
@@ -318,7 +318,7 @@ func _test_habitacles_dans_la_tole() -> Array:
 		var S: FormeCaisse = c.modele.S
 		for nom: String in ["léger", "détaillé"]:
 			if nom == "détaillé":
-				c.detailler_habitacle()
+				c.detailler_habitacle(true)
 			var pire := ""
 			var ecart := 0.004
 			for mi: MeshInstance3D in c.interieur.find_children("*", "MeshInstance3D", true, false):
@@ -374,7 +374,7 @@ func _test_vue_du_conducteur() -> Array:
 		var c := Carrosserie.new()
 		add_child(c)
 		c.construire_modele(id, Color.GRAY)
-		c.detailler_habitacle()
+		c.detailler_habitacle(true)
 		# pièces de l'habitacle : visibles des deux côtés ; doublure : du seul côté du conducteur
 		var pieces := PackedVector3Array()
 		var doublure := PackedVector3Array()
@@ -532,7 +532,7 @@ func _test_appels_habitacle() -> Array:
 			c = Carrosserie.new()
 			add_child(c)
 			c.construire_modele(jeu.voiture.modele_id, Color.RED)
-		c.detailler_habitacle()
+		c.detailler_habitacle(true)
 		await _images(2)
 		var h := c.interieur as Habitacle
 		var geo := h.find_children("*", "GeometryInstance3D", true, false)
@@ -676,7 +676,7 @@ func _test_habitacle_dedans() -> Array:
 		var c := Carrosserie.new()
 		add_child(c)
 		c.construire_modele(id, Color.GRAY)
-		c.detailler_habitacle()
+		c.detailler_habitacle(true)
 		var S: FormeCaisse = c.modele.S
 		var pire := 0.0
 		var ou := Vector3.ZERO
@@ -786,6 +786,7 @@ func _test_baie_detaillee() -> Array:
 		var c := Carrosserie.new()
 		add_child(c)
 		c.construire_modele(id, Color.RED)
+		c.detailler_habitacle(true)      # tout l'habitacle est là avant de compter : sa doublure arrive sinon en cours de route
 		await _images(2)
 		var appels := func() -> int: return c.find_children("*", "MeshInstance3D", true, false).filter(func(n: MeshInstance3D) -> bool: return n.is_visible_in_tree()).size()
 		var simple: Mesh = c._baie.mesh

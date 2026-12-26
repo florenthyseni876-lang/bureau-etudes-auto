@@ -204,7 +204,7 @@ static func _calculer_chrono(car: Dictionary) -> Dictionary:
 static func assembler(calc: Dictionary) -> Dictionary:
 	var t0 := Time.get_ticks_usec()
 	var m := calc.duplicate()
-	for k: String in ["caisse", "capot", "interieur", "dessous", "baie", "lointain", "tres_loin", "ombre", "doublure"]:
+	for k: String in ["caisse", "capot", "interieur", "dessous", "baie", "lointain", "tres_loin", "ombre"]:
 		m[k] = (calc[k] as MaillageDiffere).construire()
 	var roues := {}
 	for cote: String in calc.roues:
@@ -378,8 +378,6 @@ static func _construire(car: Dictionary) -> Dictionary:
 	interieur.ajouter((hab.geo as GeoVoiture), func() -> Material: return MateriauxVoiture.couleurs_sommets(), "habitacle")
 	var dessous := MaillageDiffere.new()
 	dessous.ajouter((ch.complet as GeoVoiture), func() -> Material: return MateriauxVoiture.couleurs_sommets(), "dessous")
-	var doublure := MaillageDiffere.new()
-	doublure.ajouter(DoublureVoiture.construire(S, g_coque, g_hab), DoublureVoiture.materiau, "doublure")
 	var baie_mesh := MaillageDiffere.new()
 	baie_mesh.ajouter((baie.geo as GeoVoiture), func() -> Material: return MateriauxVoiture.couleurs_sommets(), "baie")
 
@@ -413,7 +411,7 @@ static func _construire(car: Dictionary) -> Dictionary:
 	var loin := _lointain(S, o, (capot[0] as GeoVoiture).copie().tf(Vector3(0, capot[3], S.lid_lo)))
 	return {
 		"id": str(car.id), "car": car, "S": S,
-		"caisse": caisse, "surfaces": index_surfaces, "capot": capot_mesh, "interieur": interieur, "doublure": doublure, "dessous": dessous,
+		"caisse": caisse, "surfaces": index_surfaces, "capot": capot_mesh, "interieur": interieur, "dessous": dessous,
 		"baie": baie_mesh, "baie_params": baie.params, "bloc_moteur": baie.bloc, "roues": roues, "lointain": loin.lointain, "tres_loin": loin.tres_loin, "ombre": loin.ombre,
 		"triangles": triangles, "n_tranches": S.n_tranches,
 		"geo_coque": g_coque, "geo_habitacle": g_hab, "pieces_caisse": o,

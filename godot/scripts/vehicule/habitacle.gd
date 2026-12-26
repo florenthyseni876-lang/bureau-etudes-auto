@@ -161,13 +161,6 @@ func _construire_tout(fiche: Dictionary) -> void:
 	# un maillage par matériau (≈ 60 pièces → une quinzaine) ; le volant et les aiguilles bougent : à part
 	Outils3D.fusionner(self, [volant, aiguille_vitesse, aiguille_regime])
 	Outils3D.fusionner(volant)
-	if _g.has("doublure"):
-		var mi := MeshInstance3D.new()
-		mi.name = "Doublure"
-		mi.mesh = _g.doublure
-		mi.material_override = DoublureVoiture.materiau()
-		mi.position = _g.decalage
-		add_child(mi)
 	_regler_ombres(false)
 
 
@@ -259,6 +252,17 @@ static func _plafond(w: PackedFloat32Array, x: float) -> float:
 	if arete > 0.0 and w[7] > 0.0:
 		y -= w[7] * (1.0 - sqrt(maxf(0.0, 1.0 - pow(arete / w[7], 2))))
 	return y
+
+
+## Pose la doublure tirée de la tôle (DoublureVoiture), calculée en tâche de fond : elle arrive quelques images après l'habitacle.
+func poser_doublure(mesh: ArrayMesh, decalage: Vector3, distance: float) -> void:
+	var mi := MeshInstance3D.new()
+	mi.name = "Doublure"
+	mi.mesh = mesh
+	mi.position = decalage
+	mi.visibility_range_end = distance
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _lumiere and _lumiere.visible else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mi)
 
 
 ## Lumière d'habitacle (vue intérieure seulement) ; les pièces ne projettent leurs ombres que dans cette vue : de

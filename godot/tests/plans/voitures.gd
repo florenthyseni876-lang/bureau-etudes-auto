@@ -285,7 +285,7 @@ func _plan_appels() -> void:
 	if jeu.mode != "volant":
 		jeu.monter(jeu.voiture)
 	var c := jeu.voiture.carrosserie
-	c.detailler_habitacle()
+	c.detailler_habitacle(true)
 	await _attendre(20)
 	var lignes: Array[String] = []
 	var appels := func() -> int:
@@ -386,7 +386,7 @@ func _plan_habitacles() -> void:
 	var l := ["huracan", "gr86", "bmw320d", "mx5nd"]
 	for i in l.size():
 		var c := _poser(l[i], Vector3(-3.6 + 2.4 * i, 0, 0), 2.5, [Color(0.95, 0.6, 0.05), ROUGE, Color(0.15, 0.3, 0.6), Color(0.6, 0.62, 0.65)][i])
-		c.detailler_habitacle()
+		c.detailler_habitacle(true)
 	_camera.fov = 44.0
 	_camera.global_position = STUDIO + Vector3(0.6, 2.5, 8.2)
 	_camera.look_at(STUDIO + Vector3(0, 0.6, 0))
@@ -706,7 +706,7 @@ func _plan_postes() -> void:
 		var planche := Image.create(384 * vues.size(), 216 * lot.size(), false, Image.FORMAT_RGB8)
 		for i in lot.size():
 			var c := _poser(lot[i], Vector3.ZERO, 0.0, Color("8a1c1c"))
-			c.detailler_habitacle()
+			c.detailler_habitacle(true)
 			for j in vues.size():
 				_camera.global_transform = c.suspendu.global_transform * Transform3D(Basis(Vector3.UP, PI + float(vues[j][0])) * Basis(Vector3.RIGHT, float(vues[j][1])), c.oeil_conducteur)
 				await _attendre(3)
