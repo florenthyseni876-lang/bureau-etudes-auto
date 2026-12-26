@@ -45,6 +45,7 @@ func message(m: Dictionary) -> void:
 	if m.m == "nuit":
 		moi = false
 		ami = false
+		Partie.emettre("immobilier:nuit", {})
 		PanneauxImmo.nuit_noire(session.jeu.get_meta("carriere"), func() -> void: Interface.notifier("Une bonne nuit de sommeil.", "bien"))
 		return
 	if m.oui and not ami and not moi:

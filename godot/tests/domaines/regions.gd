@@ -865,6 +865,20 @@ func _test_trafic_joueur() -> Array:
 	client.u = 8.0
 	t.choc_joueur(c.i, client, Vector3(sens.x, 0, sens.y), Vector3(c.x + sens.x * 2.2, 0.5, c.z + sens.y * 2.2), Vector3(c.x + sens.x * 4.4, 0, c.z + sens.y * 4.4))
 	Partie.evenement.disconnect(lire)
+	# police plus douce, en région aussi : un accrochage n'ouvre rien, un vrai choc si
+	var inf := (jeu.get_node("Police") as Police).infractions
+	var ouverts := []
+	(jeu.get_node("Police") as Police).active = true
+	for u: float in [3.0, 8.0]:
+		inf._choc = {}
+		c.v = 0.0
+		p.ry = c.ry + PI
+		p.u = u
+		t.choc_joueur(c.i, p, Vector3(sens.x, 0, sens.y), Vector3(c.x + sens.x * 2.2, 0.5, c.z + sens.y * 2.2), Vector3(c.x + sens.x * 4.4, 0, c.z + sens.y * 4.4))
+		ouverts.append(not inf._choc.is_empty())
+	inf._choc = {}
+	if ouverts != [false, true]:
+		erreurs.append("accrochage puis vrai choc : %s" % [ouverts])
 	if fautes != [false, true]:
 		erreurs.append("fautes %s au lieu de [false, true]" % [fautes])
 	p.ry = cap_avant
