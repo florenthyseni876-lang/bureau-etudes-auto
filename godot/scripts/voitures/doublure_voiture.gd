@@ -45,7 +45,7 @@ static func construire(S: FormeCaisse, coque: GeoVoiture, habitacle: GeoVoiture)
 				return Vector3(sg * (S.x_habitacle(h, y) - 0.006), y, z), Vector3(-sg, 0, 0)).colorer(PLASTIQUE))
 	# même reste en haut du pare-brise
 	g.ajouter(GeoVoiture.nappe(3, 12, func(s: float, t: float) -> Vector3:
-		var z := lerpf(S.zRf - 0.06, S.zRf + 0.008, s)
+		var z := lerpf(S.zRf - 0.1, S.zRf + 0.008, s)
 		return S.point_dessus((2.0 * t - 1.0) * (S.gz(z).wt - 0.004), z, -0.006), Vector3.DOWN).colorer(CIEL))
 	# pare-soleil et plafonnier, de la couleur du ciel de toit
 	for x: float in [0.37, -0.37]:
@@ -71,7 +71,7 @@ static func construire(S: FormeCaisse, coque: GeoVoiture, habitacle: GeoVoiture)
 		for k in envers.p.size():
 			var q := envers.p[k]
 			q.z = clampf(q.z, S.zrb + 0.005, S.zc - 0.005)
-			envers.p[k] = S.dans_l_habitacle(q, 0.002)
+			envers.p[k] = S.dans_l_habitacle(q, 0.008)      # devant la doublure, d'un trait net : à fleur, il la percerait par endroits
 		g.ajouter(envers)
 	var roues := {"dark": []}
 	FlancsVoiture.coquilles_de_roue(S, roues)

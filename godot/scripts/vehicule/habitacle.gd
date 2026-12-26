@@ -919,7 +919,10 @@ func _portes_et_pavillon() -> void:
 	retro.add_child(glace)
 	# poignées de maintien au-dessus des portes
 	for cote: float in [1.0, -1.0]:
-		var poignee := Outils3D.boite(self, Vector3(0.025, 0.02, 0.2), Vector3(cote * (dt - 0.02), toit - 0.1, -0.35), _plastique_doux)
+		var ou := Vector3(cote * (dt - 0.02), toit - 0.1, -0.35)
+		if peau.is_valid():      # contre le ciel de toit, même très courbe : à hauteur fixe elle flottait dans une voiture basse
+			ou = (peau.call(Vector3(cote * (_demi_toit_en(-0.35) + 0.01), toit + 0.1, -0.35)) as Vector3) + Vector3(-cote * 0.012, -0.012, 0)
+		var poignee := Outils3D.boite(self, Vector3(0.025, 0.02, 0.2), ou, _plastique_doux)
 		poignee.rotation.z = cote * 0.5
 
 
