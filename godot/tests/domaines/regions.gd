@@ -846,6 +846,32 @@ func _test_trafic_joueur() -> Array:
 	var vitesse := t.choc_joueur(c.i, p, Vector3(q[1].x, 0, q[1].y), Vector3(c.x, 0.5, c.z) + Vector3(q[1].x, 0, q[1].y) * 2.0, jeu.voiture.global_position)
 	if vitesse < 2.0 or absf(p.u) > 7.0 or c.attente < 2.0:
 		erreurs.append("choc %.1f m/s, joueur à %.1f m/s" % [vitesse, p.u])
+	# qui est fautif ? elle fonce sur le joueur : pas lui ; il la percute à l'arrêt : lui ; la voiture d'un client : personne
+	var fautes := []
+	var lire := func(nom: String, d: Dictionary) -> void:
+		if nom == "circulation:choc":
+			fautes.append(d.faute)
+	Partie.evenement.connect(lire)
+	var sens := Vector2(sin(c.ry), cos(c.ry))
+	var cap_avant := p.ry
+	var attente: float = c.attente
+	for cas: Array in [[12.0, 3.0], [0.0, 8.0]]:
+		c.v = cas[0]
+		p.ry = c.ry + PI
+		p.u = cas[1]
+		t.choc_joueur(c.i, p, Vector3(sens.x, 0, sens.y), Vector3(c.x + sens.x * 2.2, 0.5, c.z + sens.y * 2.2), Vector3(c.x + sens.x * 4.4, 0, c.z + sens.y * 4.4))
+	var client := PhysiqueVoiture.new()
+	client.ry = c.ry + PI
+	client.u = 8.0
+	t.choc_joueur(c.i, client, Vector3(sens.x, 0, sens.y), Vector3(c.x + sens.x * 2.2, 0.5, c.z + sens.y * 2.2), Vector3(c.x + sens.x * 4.4, 0, c.z + sens.y * 4.4))
+	Partie.evenement.disconnect(lire)
+	if fautes != [false, true]:
+		erreurs.append("fautes %s au lieu de [false, true]" % [fautes])
+	p.ry = cap_avant
+	p.w = 0.0
+	p.r = 0.0
+	c.v = 0.0
+	c.attente = attente
 	p.u = avant
 	# le joueur s'en va : la voiture repart
 	jeu.voiture.placer(Vector3(0, 0, 0), 0.0)
