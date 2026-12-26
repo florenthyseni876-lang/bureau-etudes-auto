@@ -6,6 +6,10 @@ extends RefCounted
 ## id → [phrase ; est-ce encore utile ? (Carriere) → bool]
 static func _phrases() -> Dictionary:
 	return {
+		# aucun client ne confie de freinage à un débutant : sans cette phrase, on ne l'apprenait qu'une fois tout le reste acquis
+		"stage_freinage": ["Soirée libre ? Le freinage s'apprend d'abord en stage, au centre de formation (%s, %d jours). Ventoux embauche dès le freinage niveau %d." % [
+				Partie.euros(float(ReglesCarriere.STAGE.cout)), int(ReglesCarriere.STAGE.jours), int(ReglesCarriere.emploi("ventoux").req.niv.freinage)],
+			func(car: Carriere) -> bool: return car.c.emp == "meca" and car.c.form == null and car.stage_obligatoire("freinage")],
 		"annonces": ["Soirée libre ? Le panneau de petites annonces, devant Pièces Auto Express, propose des réparations au noir.",
 			func(car: Carriere) -> bool: return car.noir.n.unlocked and not car.noir.n.vu and int(car.noir.n.stats.faits) == 0],
 		"essai": ["Soirée libre ? Un essai chez un concessionnaire est gratuit : trois minutes au volant, sans rien acheter.",
@@ -23,7 +27,7 @@ static func etat_neuf() -> Dictionary:
 static func avancer(car: Carriere) -> void:
 	var s: Dictionary = car.c.soirs
 	var soir := floori((Partie.jour * 1440.0 + Partie.minute - 360.0) / 1440.0)      # la soirée va jusqu'à 6 h
-	if int(s.soir) == soir or (s.dites as Array).size() >= 3 or Interface.panneau_actif() or car.fin_de_journee().is_empty():
+	if int(s.soir) == soir or Interface.panneau_actif() or car.fin_de_journee().is_empty():
 		return
 	var l := _phrases()
 	for id: String in l:
