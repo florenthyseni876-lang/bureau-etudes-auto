@@ -393,7 +393,7 @@ func _faire(f: String, cible: String, arg: String) -> String:
 			"prendre":
 				return a.prendre_etagere(cible, arg) if not Catalogues.piece(arg).is_empty() else "Pièce inconnue."
 			"besoins":
-				Interface.notifier("%d pièce(s) prise(s) à l'étagère." % a.prendre_besoins(cible), "bien")
+				a.dire_prises(cible, a.prendre_besoins(cible))
 			"rapporter":
 				Interface.notifier("%d pièce(s) rapportée(s) au stock." % a.rapporter_neuves(cible), "info")
 			"deposer":

@@ -1818,6 +1818,16 @@ func prendre_besoins(zone: String) -> int:
 	return n
 
 
+## Ce qu'on dit après avoir pris les pièces : combien, et, s'il en reste faute de place, pourquoi et quoi faire (« 0 pièce prise » n'aidait personne).
+func dire_prises(zone: String, n: int) -> void:
+	if not mandataire.is_valid() and inventaire.plein() and not (besoins(zone)[0] as Array).is_empty():
+		var usagees := inventaire.objets.any(func(it: Dictionary) -> bool: return it.k == "usagee" and not InventaireAtelier.bloquee(it, ordres))
+		Interface.notifier("Inventaire plein (%d/%d)%s : %s." % [inventaire.objets.size(), ReglesAtelier.INV_MAX, "" if n == 0 else ", %d pièce(s) prise(s) seulement" % n,
+			"jetez ou revendez vos pièces usagées à l'établi" if usagees else "montez d'abord les pièces que vous portez, ou rendez une voiture"], "attention")
+		return
+	Interface.notifier("%d pièce(s) prise(s) à l'étagère." % n, "bien")
+
+
 ## Achat au comptoir de Pièces Auto Express (js/41 shop) : la pièce va dans l'inventaire ; remboursée à la facture.
 func acheter_piece(id: String) -> String:
 	if mandataire.is_valid():
