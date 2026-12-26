@@ -521,7 +521,7 @@ func faire_venir_client(instantane: bool = false, options: Dictionary = {}, zone
 	_scene[ordre.id].conducteur = conducteur
 	conducteur.demarrer(v, chemin.slice(1), cap)
 	conducteur.termine.connect(_client_descend.bind(ordre), CONNECT_ONE_SHOT)
-	Interface.notifier("%s arrive au %s avec sa %s : « %s »." % [ordre.client, g.nom, nom_voiture(ordre), demande(ordre)], "info")
+	Interface.notifier("%s arrive au %s avec sa %s : %s" % [ordre.client, g.nom, nom_voiture(ordre), demande_dite(ordre)], "info")
 	return ordre
 
 
@@ -860,6 +860,11 @@ func _modele(v: Voiture, o: Dictionary) -> void:
 		v.immatriculer(str(o.plaque))
 
 
+func demande_dite(o: Dictionary) -> String:
+	var t := demande(o)
+	return t if t.trim_suffix(" »").right(1) in [".", "?", "!", "…"] else t + "."
+
+
 func demande(o: Dictionary) -> String:
 	return "« %s »" % o.symp.txt if o.get("symp") is Dictionary else str(o.nom)
 
@@ -908,12 +913,12 @@ func accepter(o: Dictionary = {}) -> void:
 		confier(o)
 		jeu.bruitages.jouer("fait")
 		Partie.emettre("atelier:travail_accepte", {"client": o.client, "travail": o.nom, "ordre": o})
-		Interface.notifier("Clé prise : %s de %s, %s. Rien ne presse." % [nom_voiture(o), o.client, demande(o)], "info")
+		Interface.notifier("Clé prise : %s de %s. Rien ne presse. Demande : %s" % [nom_voiture(o), o.client, demande_dite(o)], "info")
 		return
 	confier(o)
 	jeu.bruitages.jouer("fait")
 	Partie.emettre("atelier:travail_accepte", {"client": o.client, "travail": o.nom, "ordre": o})
-	Interface.notifier("%s vous confie sa %s : %s." % [o.client, nom_voiture(o), demande(o)], "info")
+	Interface.notifier("%s vous confie sa %s : %s" % [o.client, nom_voiture(o), demande_dite(o)], "info")
 
 
 ## Le client a donné ses clés : gestes, portières, et il va attendre dans la cour.
@@ -1069,7 +1074,7 @@ func pret_a_rendre(o: Dictionary) -> String:
 		return "Le travail n'a pas commencé."
 	var b := blocage(o)
 	if not b.is_empty():
-		return mots(o, "Impossible de rendre la voiture : %s." % " ; ".join(b))
+		return mots(o, "Avant de rendre la voiture : %s." % " ; ".join(b))
 	if sur_route(o) and not a_moi(o) and not (o.ordre as Array).all(func(id: String) -> bool: return o.done.has(id)):
 		return "La réparation n'est pas terminée."
 	var v := voiture_de(o)
@@ -1328,7 +1333,7 @@ func _minute() -> void:
 	_marche = t_abs()
 	for c: Dictionary in stock.livrer(t_abs()):
 		var t: Array = (c.items as Dictionary).keys().map(func(id: String) -> String: return "%d × %s" % [int(c.items[id]), str(Catalogues.piece(id).nom).to_lower()])
-		Interface.notifier("Livraison reçue à %s : %s." % [StockAtelier.nom_lieu(str(c.lieu)), ", ".join(t)], "bien")
+		Interface.notifier("Livraison reçue (%s) : %s." % [StockAtelier.nom_lieu(str(c.lieu)), ", ".join(t)], "bien")
 	var zone := zone_travail()
 	for o: Dictionary in ordres.duplicate():
 		if o.get("etat", "") == "depart" or o.get("etat", "") == "arrivee" or o.has("staff") or o.has("noir") or o.has("depot"):
@@ -1594,7 +1599,7 @@ func demonter(o: Dictionary, id: String) -> String:
 	avancer_minutes(m_dep)
 	_ng(o, "dep", id, m_dep)
 	deposer_usagee(o, id)
-	Interface.notifier("%s déposé(e) : rangé(e) dans l'inventaire%s." % [PiecesAuto.nom(str(o.mdl), id), " (le client veut la récupérer)" if o.get("rend", false) else ""], "info")
+	Interface.notifier("Pièce déposée : %s. Elle est dans votre inventaire%s." % [PiecesAuto.nom(str(o.mdl), id), " (le client veut la récupérer)" if o.get("rend", false) else ""], "info")
 	return ""
 
 
@@ -1627,7 +1632,7 @@ func monter(o: Dictionary, id: String) -> String:
 	if id == "huile" and str(o.mdl) != "":
 		Interface.notifier("%s : %s l versés, niveau au repère maxi." % [PiecesAuto.nom(str(o.mdl), id), PiecesAuto._fm(PiecesAuto.huile_l(str(o.mdl)))], "bien")
 	else:
-		Interface.notifier("%s : %s." % [PiecesAuto.nom(str(o.mdl), id), "pièce de réemploi montée" if occasion else "monté(e)"], "bien")
+		Interface.notifier("%s : %s." % ["Pièce de réemploi montée" if occasion else "Pièce neuve montée", PiecesAuto.nom(str(o.mdl), id)], "bien")
 	piece_posee(o, id)
 	return ""
 

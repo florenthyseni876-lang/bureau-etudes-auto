@@ -214,8 +214,12 @@ func _test_apprenti() -> Array:
 	var aucun: bool = a.ordres.is_empty() and car.employeur().id == "aucun"
 	Partie.temps_fige = true
 	var tuto := str(car.tutoriel().get("titre", ""))
+	Partie.argent = Partie.ARGENT_DEPART
 	PanneauxAtelier.comptoir(a, "garage1")
-	var embauche: bool = _panneau().appuyer("Devenir apprenti") and car.c.emp == "apprenti"
+	await _images(2)
+	# premier jour : on vient se faire embaucher, pas refaire sa voiture pour 900 €
+	var rien_a_payer: bool = not _panneau().boutons().any(func(b: Button) -> bool: return "€" in b.text)
+	var embauche: bool = rien_a_payer and _panneau().appuyer("Devenir apprenti") and car.c.emp == "apprenti"
 	Interface.fermer_tout()
 	a.prochain["garage1"] = 0.0
 	Partie.temps_fige = false

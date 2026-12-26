@@ -203,7 +203,7 @@ func _pas(o: Dictionary, v: Voiture, excedent: bool, faux: Array[String]) -> voi
 	if q and OS.has_environment("AIDE"):
 		print("DEBUG   fenêtre ", q.titre)
 	if q:
-		for t: String in ["Accepter le travail", "Prendre les pièces des ordres en cours", "Prendre les outils de ce travail", "Commander", "Rendre la voiture"]:
+		for t: String in ["Accepter le travail", "Prendre les pièces des voitures en cours", "Prendre les outils de ce travail", "Commander", "Rendre la voiture"]:
 			if q.appuyer(t):
 				break
 		await _images(1)

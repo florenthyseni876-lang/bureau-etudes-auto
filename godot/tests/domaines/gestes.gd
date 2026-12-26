@@ -98,7 +98,7 @@ func _preparer(tpl: String, mdl: String, journal: Array[String]) -> Dictionary:
 		journal.append("comptoir")
 		return {}
 	await _images(2)
-	if not await _geste(g.etagere, "atelier:garage1:etagere", 0.0, journal, Vector3(0, 0, 1), 1.0) or not _panneau().appuyer("Prendre les pièces des ordres en cours"):
+	if not await _geste(g.etagere, "atelier:garage1:etagere", 0.0, journal, Vector3(0, 0, 1), 1.0) or not _panneau().appuyer("Prendre les pièces des voitures en cours"):
 		journal.append("étagère")
 		return {}
 	await _images(2)

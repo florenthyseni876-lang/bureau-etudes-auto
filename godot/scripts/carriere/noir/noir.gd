@@ -276,7 +276,7 @@ func debloque() -> bool:
 		n.unlocked = true
 		if not n.hinted:
 			n.hinted = true
-			Interface.notifier("Des clients « au noir » ? Un panneau de petites annonces est affiché devant Pièces Auto Express.", "info")
+			Interface.notifier("Réparer chez soi, non déclaré et payé en liquide (« au noir ») ? Déposez une petite annonce au panneau devant Pièces Auto Express. C'est interdit : gare aux voisins.", "info")
 	return bool(n.unlocked)
 
 

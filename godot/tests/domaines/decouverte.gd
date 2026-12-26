@@ -137,7 +137,7 @@ func _test_premier() -> Array:
 	a.stock.ajouter("garage1", "huile")
 	a.stock.ajouter("garage1", "filtre_huile")
 	var p := PanneauxAtelier.etagere(a, "garage1")
-	r.prises = p.appuyer("Prendre les pièces des ordres en cours")
+	r.prises = p.appuyer("Prendre les pièces des voitures en cours")
 	await _images(2)
 	r.ferme = Interface.panneau_actif() == null
 	# au volant : la fiche laisse voir le compteur
