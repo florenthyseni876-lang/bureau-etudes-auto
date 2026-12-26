@@ -57,7 +57,7 @@ func choc_police(u: UnitePolice) -> void:
 
 ## Événement du bus : choc du joueur contre une voiture de la ville. `allure` : vitesse du joueur juste avant (m/s).
 func choc_ville(d: Dictionary) -> void:
-	if absf(d.get("allure", 0.0)) >= ALLURE_CHOC:
+	if absf(d.get("allure", 0.0)) >= ALLURE_CHOC and d.get("faute", true):
 		_choc = {"type": "accident"}
 
 
