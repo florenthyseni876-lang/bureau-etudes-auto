@@ -30,6 +30,9 @@ static var _verrou := Mutex.new()   ## les roues se calculent aussi en tâche de
 static func style_jante(car: Dictionary) -> String:
 	var rim := str(car.get("rim", "a5"))
 	var cat := str(car.get("cat", ""))
+	var propre := str(CaractereVoitures.TRAITS.get(str(car.get("id", "")), {}).get("jante", ""))
+	if propre != "":
+		return propre
 	if rim == "steel":
 		return "steel"
 	if cat == "sport":

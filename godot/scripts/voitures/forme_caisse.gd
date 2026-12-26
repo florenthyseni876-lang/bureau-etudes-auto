@@ -330,7 +330,12 @@ func haut_pare_chocs(front: bool) -> float:
 		return gc + float(p[3])
 	# toujours sous les optiques (VisageVoiture.visage) : sur un nez bas, le pare-chocs s'abaisse
 	var l: Dictionary = sh.get("lampe", {})
-	var bas := clampf(gc + 0.46, hn - 0.07, hn - 0.04) - (0.155 if sh.get("visage", "") == "rond" else float(l.get("h", 0.115))) + minf(0.0, float(l.get("mont", 0.0)) * 0.5)
+	var h := float(l.get("h", 0.155 if sh.get("visage", "") == "rond" else 0.115))
+	if l.get("etage", false):
+		h += 0.15          # les projecteurs sont sous le filet de lumière
+	elif float(l.get("rond", 0.0)) > 0.0 or sh.get("visage", "") == "rond":
+		h = maxf(h, maxf(0.155, h * 0.5 + float(l.get("rond", 0.0)) * 1.25))
+	var bas := clampf(gc + 0.46, hn - 0.07, hn - 0.04) - h + minf(0.0, float(l.get("mont", 0.0)) * 0.5)
 	return clampf(bas - 0.035, gc + 0.3, gc + float(p[1]))
 
 

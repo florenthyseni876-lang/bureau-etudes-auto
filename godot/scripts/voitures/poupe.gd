@@ -52,6 +52,17 @@ static func feux_arriere(S: FormeCaisse, o: Dictionary) -> void:
 			o.tail.append(O.cuvette(S, false, cx, cy, 0.03, 0.017, -0.9, 20, 0.006))
 			o.lens.append(O.cuvette(S, false, cx, cy, 0.072, 0.018, -0.8, 28, 0.014))
 			o.amber.append(A.applique(S, false, A.disque(cx, cy - 0.09, 0.03), 2, 12, A.BORD))
+		elif S.sh.has("feux_ronds"):
+			var deux := int(S.sh.feux_ronds) == 2
+			for x: float in ([0.6, 0.83] if deux else [0.74]):
+				var r := 0.056 if deux else 0.075
+				var cx := sg * hw * x
+				var cy := ty - 0.03
+				o.dark.append(O.cuvette(S, false, cx, cy, r * 1.16, 0.008, -0.6, 28))
+				o.tail.append(O.cuvette(S, false, cx, cy, r, 0.013, 0.9, 24))
+				o.dark.append(O.cuvette(S, false, cx, cy, r * 0.62, 0.0155, 0.5, 20))
+				o.tail.append(O.cuvette(S, false, cx, cy, r * 0.42, 0.018, -0.9, 18, 0.005))
+				o.lens.append(O.cuvette(S, false, cx, cy, r * 1.04, 0.019, -0.8, 28, 0.013))
 		elif q == "verticale":
 			var c := [_q(sg * xi, ty + 0.06), _q(sg * hw * 0.97, ty + 0.06), _q(sg * hw * 0.97, ty - 0.38), _q(sg * xi, ty - 0.38)]
 			bloc_de_feu(S, o, c, 0.0, clair)
@@ -71,7 +82,8 @@ static func feux_arriere(S: FormeCaisse, o: Dictionary) -> void:
 			if clair:
 				guides_de_feu(S, o, c)
 			else:
-				O.traits(S, false, o.tail, c, sig.queue, 0.03, 0.016, tour, [0.35, 0.75])
+				var debout: bool = c[0].y - c[3].y > absf(c[1].x - c[0].x) * 1.3
+				O.traits(S, false, o.tail, c, sig.queue, 0.03, 0.016, tour, [0.35, 0.75], debout)
 		# feu de recul (éteint : réflecteur clair, surtout pas la matière des phares, qui s'allume la nuit) et clignotant
 		# (orange) dans le bouclier
 		var yr := S.gc + 0.3 if not S.sh.has("pare_chocs") else S.haut_pare_chocs(false) - (0.075 if S.sh.get("bas_face", "") != "simple" else 0.165)
@@ -83,8 +95,11 @@ static func feux_arriere(S: FormeCaisse, o: Dictionary) -> void:
 			o.amber.append(A.applique(S, false, A.quad([_q(sg * hw * 0.85, yr + 0.04), _q(sg * hw * 0.95, yr + 0.04), _q(sg * hw * 0.95, yr + 0.005), _q(sg * hw * 0.85, yr + 0.005)]), 3, 2, A.BORD))
 	if variante == 2 and not clair:   # un seul feu de recul, bas et central
 		o.chrome.append(A.applique(S, false, A.quad([_q(-0.13, S.gc + 0.2), _q(0.13, S.gc + 0.2), _q(0.13, S.gc + 0.175), _q(-0.13, S.gc + 0.175)]), 6, 1, A.VERRE))
-	if sig.get("barre", false):
+	if S.sh.get("barre", sig.get("barre", false)):
 		var y := lerpf(ty + 0.04, ty - 0.08, float(sig.queue[0][1]))
+		if S.sh.has("feux_ar"):
+			xi = hw * float(S.sh.feux_ar[0])
+			y = ty + (float(S.sh.feux_ar[1]) + float(S.sh.feux_ar[4])) / 2.0
 		o.dark.append(A.applique(S, false, A.quad([_q(-xi - 0.01, y + 0.018), _q(xi + 0.01, y + 0.018), _q(xi + 0.01, y - 0.018), _q(-xi - 0.01, y - 0.018)]), 14, 1, A.FOND))
 		A.trait_sur_face(S, o.tail, false, _q(-xi - 0.02, y), _q(xi + 0.02, y), 0.018, 0.016)
 	# baguette chromée de malle : berlines et breaks des marques à calandre chromée

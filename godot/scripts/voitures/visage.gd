@@ -35,6 +35,14 @@ static func lampe_avant(S: FormeCaisse, o: Dictionary, v: Dictionary, yh: float,
 	var h := float(L.h)
 	var mont := float(L.mont)
 	var c := [_q(xi, yh), _q(xo, yh + mont), _q(xo, yh - h + mont * 0.5), _q(xi, yh - h)]   # l'optique monte sur l'aile
+	if L.get("double", false):
+		var un := L.duplicate()
+		un.erase("double")
+		var m := (float(L.xi) + float(L.xo)) / 2.0
+		for bornes: Array in [[L.xi, m], [m, L.xo]]:
+			un.merge({"xi": bornes[0], "xo": bornes[1]}, true)
+			lampe_avant(S, o, {"lampe": un}, yh, sg)
+		return c
 	if float(L.get("rond", 0.0)) > 0.0:
 		var r := float(L.rond)
 		var cx := sg * hw * (float(L.xi) + float(L.xo)) / 2.0
@@ -55,7 +63,10 @@ static func lampe_avant(S: FormeCaisse, o: Dictionary, v: Dictionary, yh: float,
 	o.dark.append(O.peau(S, true, c, 0.007, 0.003, 0.0045, tour, [0.55, 0.8], coin))
 	var clair := bool(L.get("clair", false))
 	(o.chrome if clair else o.dark).append(O.peau(S, true, c, 0.0, 0.004, 0.0125, tour, [0.55, 0.8], coin))
-	if clair:
+	if L.get("etage", false):
+		var bas := {"xi": 0.58, "xo": 0.88, "h": 0.1, "mont": 0.0, "tour": 0.0, "clair": clair}
+		lampe_avant(S, o, {"lampe": bas}, yh - h - 0.045, sg)
+	elif clair:
 		phare_classique(S, o, c, L)
 	else:
 		phare_moderne(S, o, c, L)
@@ -67,6 +78,12 @@ static func lampe_avant(S: FormeCaisse, o: Dictionary, v: Dictionary, yh: float,
 static func phare_moderne(S: FormeCaisse, o: Dictionary, c: Array, L: Dictionary) -> void:
 	var large := absf(c[1].x - c[0].x)
 	var r := minf(0.04, float(L.h) * 0.37)
+	if float(L.h) > large * 1.15:          # optique debout : les projecteurs l'un sous l'autre
+		r = minf(0.04, large * 0.36)
+		for t: float in [0.27, 0.72]:
+			var m: Vector2 = ((c[0] as Vector2).lerp(c[3], t) + (c[1] as Vector2).lerp(c[2], t)) / 2.0
+			O.projecteur(S, o, m.x, m.y, r)
+		return
 	var ts := [0.3, 0.68] if large > r * 5.2 else [0.58]
 	for t: float in ts:
 		var m: Vector2 = ((c[0] as Vector2).lerp(c[1], t) + (c[3] as Vector2).lerp(c[2], t)) / 2.0
@@ -99,7 +116,7 @@ static func calandre(S: FormeCaisse, o: Dictionary, v: Dictionary, yh: float, si
 		return
 	var yt := yh - 0.008
 	# la calandre laisse la place de la plaque : elle se tasse sur les nez bas
-	var H := maxf(0.045, minf(clampf(float(g.h) * 1.25, 0.075, 0.16), yt - S.gc - 0.33))
+	var H := maxf(0.045, minf(clampf(float(g.h) * 1.25, 0.05, 0.24), yt - S.gc - 0.33))
 	if S.sh.has("pare_chocs"):
 		H = maxf(0.05, minf(H, yt - S.haut_pare_chocs(true) - 0.012))      # elle s'arrête au-dessus de la tablette du pare-chocs
 	var W := minf(S.hw * 0.5, S.hw * float(v.lampe.xi) - 0.035)
@@ -218,7 +235,9 @@ static func visage(S: FormeCaisse, o: Dictionary) -> Vector3:
 	var sig := SignaturesVoiture.de(str(S.car.get("id", "")))
 	if not lampe.get("clair", false) and float(lampe.get("rond", 0.0)) <= 0.0:
 		for c: Array in cotes:
-			O.traits(S, true, o.head, c, sig.jour, 0.009, A.INTERNE - 0.003, float(lampe.get("tour", 0.0)))
+			var debout: bool = float(lampe.h) > absf(c[1].x - c[0].x) * 1.15
+			var dessin: Array = [[0.03, 0.5, 0.97, 0.5]] if lampe.get("etage", false) else sig.jour
+			O.traits(S, true, o.head, c, dessin, 0.009, A.INTERNE - 0.003, float(lampe.get("tour", 0.0)), [0.55, 0.8], debout)
 	calandre(S, o, v, yh, sig)
 	support_neutre(S, o, clampf(yh - 0.035, minf(PoupeVoiture.hauteur_plaque(S) + 0.1, S.hn - 0.045), 9.0))
 	prise_d_air(S, o, v)
