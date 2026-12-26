@@ -51,7 +51,7 @@ static func ouvrir(p_car: Carriere, projet: EntrepriseBE = null) -> EcranConcept
 	if p.e.vehicule == null:
 		p.e.calculer()
 	p._cote()
-	p.zone_aide()
+	p.zone_aide(1 if serre() else 2)
 	p._verrouiller()
 	p._onglets.current_tab = 0 if p.e.libre else int(p.e.G.wiz.max)
 	Interface.ouvrir(p)
@@ -96,12 +96,12 @@ func _cote() -> void:
 	_vue3d.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_barre_3d(d)
 	d.add_child(_vue3d)
-	_vue_moteur = VueMoteurBE.new(60.0 if peu else 100.0, false)      # au moins ; elle prend la place libre (1280 × 800 : tout juste)
+	_vue_moteur = VueMoteurBE.new(100.0, false)      # au moins ; elle prend la place libre (1280 × 800 : tout juste)
 	_vue_moteur.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	d.add_child(_vue_moteur)
-	_courbes = GrapheBE.courbes([], "tr/min", 70.0 if peu else 118.0)
+	_courbes = GrapheBE.courbes([], "tr/min", 118.0)
 	d.add_child(_courbes)
-	_etagement = GrapheBE.courbes([], "km/h", 80.0 if peu else 120.0)
+	_etagement = GrapheBE.courbes([], "km/h", 100.0 if peu else 120.0)
 	_etagement.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_etagement.lecture = func(v: float) -> String: return FichesEtapeBE.lire_etagement(e.vehicule, v)
 	d.add_child(_etagement)
@@ -288,7 +288,7 @@ func _etat() -> void:
 	_lbl_sous_titre.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl_sous_titre.visible = true
 	_courbes.visible = id == "moteur"
-	_vue_moteur.visible = id == "moteur"
+	_vue_moteur.visible = id == "moteur" and not serre()      # sinon la courbe n'aurait plus de place ; le moteur se voit au banc
 	if _vue_moteur.visible:
 		if _vue_moteur.modele:
 			_attente3d = 0.25

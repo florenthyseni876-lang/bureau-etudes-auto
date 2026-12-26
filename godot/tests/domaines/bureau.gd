@@ -1452,6 +1452,9 @@ func _test_grande_interface() -> Array:
 			c._chiffres.button_pressed = chiffres
 			c._etat()
 			await _dedans(c, "étape %d%s" % [i, ", chiffres" if chiffres else ""], err)
+			for g: GrapheBE in [c._courbes, c._etagement]:
+				if g.is_visible_in_tree() and g._zone().size.y < 45.0:
+					err.append("étape %d : courbe trop basse (%d px)" % [i, g._zone().size.y])
 			c.fermer()
 			vus += 1
 	var b := EcranBanc.ouvrir(car, e)

@@ -177,7 +177,7 @@ func _page_banc(o: Container) -> void:
 	_vue.montrer(banc.E, true)
 	var d := _colonne(h, 1.0)
 	_tuiles = Label.new()
-	_tuiles.add_theme_font_size_override("font_size", 16)
+	_tuiles.add_theme_font_size_override("font_size", 14 if serre() else 16)
 	_tuiles.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.add_child(_tuiles)
 	var E := banc.E
