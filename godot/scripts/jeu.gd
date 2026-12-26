@@ -150,6 +150,12 @@ func _nouvelle_voiture(c: Color, pos: Vector3, cap: float, modele := "") -> Voit
 	return v
 
 
+## Cette physique est-elle celle de la voiture que le joueur conduit ? Les voitures des clients roulent avec la même : leurs chocs ne sont
+## pas les siens (sans cela, un client qui touchait une patrouille lui coûtait 2 250 €).
+func est_conduite(p: PhysiqueVoiture) -> bool:
+	return mode == "volant" and voiture_conduite != null and voiture_conduite.physique == p
+
+
 ## Quelques voitures garées le long du trottoir (elles se poussent si on les heurte).
 func _voitures_garees() -> void:
 	var s := Ville.STATIONNEMENT

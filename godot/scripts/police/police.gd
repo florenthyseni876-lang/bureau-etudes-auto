@@ -702,7 +702,7 @@ func choc(u: UnitePolice, p: PhysiqueVoiture, n: Vector3, contact: Vector3, cent
 		if u.phys == null:
 			u.v = 0.0
 			u.attente = maxf(u.attente, 2.5)
-		var faute := vitesse > 3.0 and vers_joueur < vitesse * 0.5
+		var faute := vitesse > 3.0 and vers_joueur < vitesse * 0.5 and jeu.est_conduite(p)
 		Partie.emettre("police:choc", {"vitesse": vitesse, "unite": u, "faute": faute})
 		if faute:
 			u.heurt = affaire != null

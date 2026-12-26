@@ -941,6 +941,8 @@ func choc_joueur(i: int, p: PhysiqueVoiture, n: Vector3, contact: Vector3, centr
 	c.s = clampf(float(c.s) + clampf((autre.u - float(c.v)) * 0.12, -1.0, 1.0), 0.0, _longueur(c.voie))
 	c.attente = maxf(c.attente, 2.5)
 	c.v = 0.0
+	if not jeu.est_conduite(p):              # la voiture d'un client : le joueur n'y est pour rien
+		return vitesse
 	if vitesse > 1.2 and _temps - _dernier_choc > 8.0:
 		_dernier_choc = _temps
 		_klaxonner(c, true)
