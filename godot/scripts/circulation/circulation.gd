@@ -477,6 +477,11 @@ func _avant_le_joueur(c: Dictionary, h: Vector2, o: Array) -> float:
 	return sqrt(2.0 * FREINAGE_URGENCE * maxf(0.0, d))
 
 
+## Voiture du jeu à l'arrêt, sans conducteur de la circulation : laissée là par le joueur ou un client.
+static func _laissee_la(q: Array) -> bool:
+	return q[5] == 0 and q[6] == null and Vector2(q[3], q[4]).length() < 0.3
+
+
 ## Obstacle devant une voiture de `supplement` (police) : {vs: vitesse permise, garee: voiture du jeu à l'arrêt, sans
 ## conducteur de la circulation (laissée là par le joueur, client…)}.
 func obstacle_devant(q: Dictionary) -> Dictionary:
@@ -904,6 +909,8 @@ func _maj_voiture(c: Dictionary, dt: float) -> void:
 		lim = ob.vs
 		var q: Array = ob.qui
 		pourquoi = ["voiture", "pieton", "joueur", "joueur-voiture"][q[5]]
+		if _laissee_la(q):               # la voiture du joueur descendu, ou d'un client, vide dans la voie : on la contourne aussi
+			pourquoi = "garee"
 	var nx := {}
 	if c.etat == "route":
 		nx = _prochain_carrefour(c)
@@ -953,14 +960,15 @@ func _maj_voiture(c: Dictionary, dt: float) -> void:
 					if vs < lim:
 						lim = vs
 						pourquoi = "priorite"
-			if pourquoi == "joueur-voiture" and c.v < 0.5 and c.bloque > 6.0 and not c.depasse and nx.dd > 40.0 and _gauche_libre(c):
+			if pourquoi in ["joueur-voiture", "garee"] and c.v < 0.5 and c.bloque > 6.0 and not c.depasse and nx.dd > 40.0 and _gauche_libre(c):
 				c.depasse = true
+				c.a_passer = Vector2(ob.qui[0], ob.qui[1])
 		if c.depasse:
 			c.lot = -VOIE + 0.2
 			var fini := true
-			if _joueur_voiture:
-				var f: float = (_joueur_voiture.global_position.x - c.x) * h.x + (_joueur_voiture.global_position.z - c.z) * h.y
-				fini = f < -6.0 or (not nx.is_empty() and nx.dd < 26.0) or absf(_joueur_voiture.physique.u) > 3.0
+			if c.has("a_passer"):
+				var f: float = (c.a_passer.x - c.x) * h.x + (c.a_passer.y - c.z) * h.y
+				fini = f < -6.0 or (not nx.is_empty() and nx.dd < 26.0) or (_joueur_voiture != null and absf(_joueur_voiture.physique.u) > 3.0)
 			if fini:
 				c.depasse = false
 				c.lot = VOIE
@@ -976,7 +984,7 @@ func _maj_voiture(c: Dictionary, dt: float) -> void:
 		c.v = maxf(lim, c.v - 8.5 * dt)
 	if pourquoi == "joueur":
 		c.v = minf(c.v, _avant_le_joueur(c, h, ob.qui))
-	if c.v < 0.05:
+	if c.v < 0.05 and lim < 0.05:       # si elle peut repartir, pas d'arrondi à zéro : à 60 pas par seconde, le premier pas vaut 0,043 et elle ne redémarrait jamais
 		c.v = 0.0
 	c.frein = (v_avant - c.v) / maxf(dt, 0.001) > 0.7 or (c.v < 0.3 and lim < 0.5)
 	# blocage (recette : aucune voiture bloquée plus de 30 s) : immobilité continue comptée seulement quand la voiture
@@ -990,7 +998,7 @@ func _maj_voiture(c: Dictionary, dt: float) -> void:
 	# blocage prolongé : klaxon si c'est le joueur ou un piéton ; laisser passer les voitures bloquées entre elles
 	if c.v < 0.3 and lim < 0.5 and pourquoi != "feu" and pourquoi != "" and pourquoi != "priorite" and pourquoi != "sortie":
 		c.bloque += dt
-		if c.bloque > 3.0 and pourquoi in ["joueur-voiture", "joueur", "pieton"]:
+		if c.bloque > 3.0 and pourquoi in ["joueur-voiture", "garee", "joueur", "pieton"]:
 			c.klaxon_t -= dt
 			if c.klaxon_t <= 0.0:
 				c.klaxon_t = 5.0
@@ -1002,7 +1010,9 @@ func _maj_voiture(c: Dictionary, dt: float) -> void:
 	c.pourquoi = pourquoi
 	if c.bloque > 25.0 and pourquoi == "pieton" and ob.qui and ob.qui[6] is Dictionary:
 		_retirer_pieton(ob.qui[6])
-	if c.bloque > 70.0 and _hors_de_vue(c.x, c.z) and pourquoi != "joueur-voiture" and pourquoi != "joueur" and not c.get("garder", false):
+	# voiture du joueur laissée dans la rue, impossible à contourner : qui attend derrière finit par s'en aller, dès qu'on ne la regarde plus
+	# (`immobile` ne compte pas les feux rouges, qui feraient retomber `bloque` près d'un carrefour)
+	if (c.immobile > 20.0 if pourquoi in ["joueur-voiture", "garee"] else c.bloque > 70.0) and _hors_de_vue(c.x, c.z) and pourquoi != "joueur" and not c.get("garder", false):
 		_retirer_voiture(c)
 		return
 	# avance
