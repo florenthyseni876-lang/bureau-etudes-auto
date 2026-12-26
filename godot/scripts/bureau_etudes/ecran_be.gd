@@ -142,6 +142,11 @@ static func _focalisables(o: Node) -> Array:
 
 # ═══════════ Éléments ═══════════
 
+## Peu de hauteur (1280 × 720 avec la plus grande interface) : les dessins cèdent de la place, le pied reste à l'écran.
+static func serre() -> bool:
+	return Interface.get_viewport().get_visible_rect().size.y < 640.0
+
+
 func titre_section(o: Container, t: String, couleur := Color.WHITE) -> void:
 	var l := Label.new()
 	l.text = t

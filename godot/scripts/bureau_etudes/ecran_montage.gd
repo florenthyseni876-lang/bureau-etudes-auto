@@ -196,7 +196,7 @@ func _afficher(msg: String) -> void:
 	_progres.max_value = r.etapes.size()
 	_progres.value = r.etape
 	_ligne_cases.visible = fp
-	atelier.custom_minimum_size.y = 300.0 if fp else 372.0      # tout tient sans défiler, même à 1366×768
+	atelier.custom_minimum_size.y = (170.0 if fp else 270.0) if serre() else 300.0 if fp else 372.0      # tout tient sans défiler, même à 1366×768
 	_rapide.visible = not fp and not r.fini()
 	_prendre.visible = not r.fini()
 	_prendre.text = "Rendre la main" if fp else "Prendre la place de l'ingénieur"

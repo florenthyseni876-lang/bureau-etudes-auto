@@ -16,6 +16,8 @@ const MOTS := [
 	["Portance", "portance", "l'air soulève un peu la voiture : elle s'allège à grande vitesse."],
 	["Pont", "\\bpont\\b", "dernière réduction avant les roues. Court, il donne des reprises ; long, de la vitesse et de l'économie."],
 	["Rendement", "\\brendement\\b(?! maxi)", "part de la puissance du moteur qui arrive aux roues."],
+	["Traction", "\\btraction\\b", "le moteur entraîne les roues avant."],
+	["Propulsion", "\\bpropulsion\\b", "le moteur entraîne les roues arrière."],
 	["Survireur", "\\bsurvireur", "l'arrière glisse le premier en virage."],
 	["Sous-vireur", "sous-vireur", "l'avant glisse le premier : la voiture tire tout droit en virage."],
 	["g", "\\d g\\b(?!/)", "force de l'accélération ou du virage. À 1 g, elle vaut le poids de la voiture."],

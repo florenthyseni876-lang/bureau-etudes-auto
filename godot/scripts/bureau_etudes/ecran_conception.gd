@@ -88,19 +88,20 @@ func _cote() -> void:
 	colonne.add_child(d)
 	_dessins = d
 	_voiture = DessinVoitureBE.new()
-	_voiture.custom_minimum_size = Vector2(380, 130)
+	var peu := serre()
+	_voiture.custom_minimum_size = Vector2(380, 90 if peu else 130)
 	d.add_child(_voiture)
 	_vue3d = Vue3dBE.new()
-	_vue3d.custom_minimum_size = Vector2(380, 200)
+	_vue3d.custom_minimum_size = Vector2(380, 110 if peu else 200)
 	_vue3d.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_barre_3d(d)
 	d.add_child(_vue3d)
-	_vue_moteur = VueMoteurBE.new(100.0, false)      # au moins ; elle prend la place libre (1280 × 800 : tout juste)
+	_vue_moteur = VueMoteurBE.new(60.0 if peu else 100.0, false)      # au moins ; elle prend la place libre (1280 × 800 : tout juste)
 	_vue_moteur.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	d.add_child(_vue_moteur)
-	_courbes = GrapheBE.courbes([], "tr/min", 118.0)
+	_courbes = GrapheBE.courbes([], "tr/min", 70.0 if peu else 118.0)
 	d.add_child(_courbes)
-	_etagement = GrapheBE.courbes([], "km/h", 120.0)
+	_etagement = GrapheBE.courbes([], "km/h", 80.0 if peu else 120.0)
 	_etagement.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_etagement.lecture = func(v: float) -> String: return FichesEtapeBE.lire_etagement(e.vehicule, v)
 	d.add_child(_etagement)
@@ -113,11 +114,11 @@ func _cote() -> void:
 	_fiche.visible = false
 	d.add_child(_fiche)
 	_cles = Label.new()
-	_cles.add_theme_font_size_override("font_size", 16)
+	_cles.add_theme_font_size_override("font_size", 14 if peu else 16)
 	d.add_child(_cles)
 	var s := ScrollContainer.new()
 	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	s.custom_minimum_size.y = 66.0
+	s.custom_minimum_size.y = 44.0 if peu else 66.0
 	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	d.add_child(s)
 	_avis = note(s, "")

@@ -157,7 +157,7 @@ func _page_banc(o: Container) -> void:
 	o.add_child(h)
 	var g := _colonne(h, 1.0)
 	_compteur = Control.new()
-	_compteur.custom_minimum_size = Vector2(300, 190)
+	_compteur.custom_minimum_size = Vector2(240, 190)
 	_compteur.draw.connect(_dessiner)
 	g.add_child(_compteur)
 	_regime = _curseur(g, "Régime", func(x: float) -> void:
@@ -178,6 +178,7 @@ func _page_banc(o: Container) -> void:
 	var d := _colonne(h, 1.0)
 	_tuiles = Label.new()
 	_tuiles.add_theme_font_size_override("font_size", 16)
+	_tuiles.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.add_child(_tuiles)
 	var E := banc.E
 	_barres.clear()
