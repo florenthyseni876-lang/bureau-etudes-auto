@@ -57,6 +57,7 @@ func _ready() -> void:
 			get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 			get_viewport().scaling_3d_scale = 0.25
 			await _attendre(7)
+			await _attendre_les_regions()
 			var releves: Array = []
 			for i in VUES:
 				await _attendre(1)
@@ -75,6 +76,16 @@ func _ready() -> void:
 
 func _attendre(images: int) -> void:
 	for i in images:
+		await get_tree().process_frame
+
+
+## Un quartier qui arrive est d'abord en pièces détachées, regroupées en une douzaine d'images : le compte n'est juste qu'après.
+func _attendre_les_regions() -> void:
+	var regions := jeu.get_node_or_null("Regions") as Regions
+	var fin := Time.get_ticks_msec() + 60000
+	var calmes := 0
+	while regions and calmes < 10 and Time.get_ticks_msec() < fin:
+		calmes = calmes + 1 if regions.pret() else 0
 		await get_tree().process_frame
 
 

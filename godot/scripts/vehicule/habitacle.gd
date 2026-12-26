@@ -184,6 +184,7 @@ func _construire_tout(fiche: Dictionary) -> void:
 
 
 const PLANCHER := 0.3
+const FINITIONS := 9.0         ## m : portée des finitions de l'habitacle
 
 
 ## Les sièges ont la taille d'une berline ; dans une voiture basse ou étroite, ils sont réduits pour tenir sous le toit et
@@ -305,6 +306,9 @@ func regler_portee(distance: float) -> void:
 		var g := n as GeometryInstance3D
 		var taille := g.get_aabb().size.length()
 		g.visibility_range_end = 3.0 if g is Label3D else (4.5 if taille < 0.3 else distance)
+		# baguettes, contre-portes, tapis et ciel de toit : invisibles du dehors, derrière les vitres teintées
+		if g is MeshInstance3D and (g as MeshInstance3D).material_override in [_alu, _accent, _insert, _moquette, _ciel]:
+			g.visibility_range_end = minf(g.visibility_range_end, FINITIONS)
 
 
 ## Aiguilles : vitesse sur 0..vitesse_cadran, régime sur 0..regime_cadran, 240° de course dans le sens horaire (vu du conducteur).

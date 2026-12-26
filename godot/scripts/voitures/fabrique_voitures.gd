@@ -437,14 +437,23 @@ static func _lointain(S: FormeCaisse, o: Dictionary, capot: GeoVoiture) -> Dicti
 	var peu := GeoVoiture.new()          # de très loin : sans les joints ni les traits fins
 	for x: Array in [[o.dark, Color(0.09, 0.095, 0.1)], [o.trim, Color(0.15, 0.155, 0.165)], [o.glass, Color(0.2, 0.22, 0.24)],
 			[o.chrome, Color(0.5, 0.52, 0.55)], [o.head, Color(0.75, 0.78, 0.82)], [o.tail, Color(0.78, 0.07, 0.07)], [o.amber, Color(0.8, 0.4, 0.08)]]:
+		var vues := []                  # [pièce, ses niveaux]
 		for g: GeoVoiture in x[0]:      # une pièce à la fois : ensemble, les plus fines disparaissaient dans la tôle
-			var gros: bool = x[0] == o.glass or x[0] == o.head or x[0] == o.tail or _largeur(g) > TRAIT
-			var l := g.niveaux([ECART_LOINTAIN, ECART_TRES_LOIN] if gros else [ECART_LOINTAIN])
+			# la gauche et la droite sont souvent le reflet l'une de l'autre : une seule simplification
+			var l: Array[GeoVoiture] = []
+			for v: Array in vues:
+				if g.reflet_de(v[0]):
+					l = [(v[1][0] as GeoVoiture).reflet(), (v[1][1] as GeoVoiture).reflet()]
+					break
+			if l.is_empty():
+				l = g.niveaux([ECART_LOINTAIN, ECART_TRES_LOIN])
+				vues.append([g, l])
+			var gros: bool = x[0] == o.glass or x[0] == o.head or x[0] == o.tail or _largeur(l[1]) > TRAIT
 			if x[0] == o.glass:
 				ferme.ajouter(l[1])
-			reste.ajouter((g.copie() if l[0] == g else l[0]).colorer(x[1]))
+			_ajouter_teint(reste, l[0], x[1])
 			if gros:
-				peu.ajouter((g.copie() if l[1] == g else l[1]).colorer(x[1]))
+				_ajouter_teint(peu, l[1], x[1])
 	# plaques blanches, sans numéro
 	for av: bool in [true, false]:
 		var pl: Array = S.reperes.plaque_av if av else S.reperes.plaque_ar
@@ -473,3 +482,14 @@ static func _largeur(g: GeoVoiture) -> float:
 		s += (g.p[g.i[k + 1]] - a).cross(g.p[g.i[k + 2]] - a).length() * 0.5
 	var t := g.boite_englobante().size
 	return s / maxf(0.01, maxf(t.x, maxf(t.y, t.z)))
+
+
+## Ajoute la pièce `g` sous cette teinte, sans changer `g` (elle sert aussi à la caisse détaillée).
+static func _ajouter_teint(a: GeoVoiture, g: GeoVoiture, teinte: Color) -> void:
+	var c := PackedColorArray()
+	c.resize(g.p.size())
+	c.fill(teinte)
+	var gardees := g.c
+	g.c = c
+	a.ajouter(g)
+	g.c = gardees
