@@ -224,6 +224,30 @@ static func _sorties() -> Dictionary:
 	return o
 
 
+## Plancher sombre, sous celui de l'habitacle et au-dessus du châssis : il arrête le soleil entré par les vitres, qui dessinait des taches
+## claires sous la voiture (le châssis ne porte pas d'ombre). Pas sous le moteur, qu'on répare par en dessous.
+static func plancher_d_ombre(S: FormeCaisse) -> GeoVoiture:
+	var g := GeoVoiture.new()
+	var arche_av := S.afz - S.arch_r(S.tF.rt) - 0.02
+	var arche_ar := S.arz + S.arch_r(S.tR.rt) + 0.02
+	var avant := minf(S.zc, S.zf - 0.35)
+	var arriere := S.lid_hi + 0.02 if S.rear_lid else S.zr + 0.35
+	for bande: Array in [[maxf(arriere, arche_ar), minf(avant, arche_av), 0.88], [arriere, maxf(arriere, arche_ar), 0.5], [minf(avant, arche_av), avant, 0.5]]:
+		if float(bande[1]) - float(bande[0]) < 0.03:
+			continue
+		g.ajouter(GeoVoiture.nappe(4, 1, func(s: float, t: float) -> Vector3:
+			var z := lerpf(bande[0], bande[1], s)
+			return Vector3((2.0 * t - 1.0) * S.hw * float(bande[2]), minf(0.262, S.yfl(z) + 0.125), z), Vector3.DOWN))
+	if not S.rear_lid:   # cloison du moteur : vue du compartiment, transparente depuis le poste de conduite (une seule face)
+		var zm := S.zc + 0.01
+		var haut := S.top(zm) - 0.07
+		var bas := minf(0.262, S.yfl(zm) + 0.125)
+		var large := minf(S.half_w(zm) * 0.88, S.hw * 0.5 if zm > arche_av else S.hw)
+		g.ajouter(GeoVoiture.nappe(2, 2, func(s: float, t: float) -> Vector3:
+			return Vector3((2.0 * s - 1.0) * large, lerpf(bas, haut, t), zm), Vector3.BACK))
+	return g
+
+
 ## Construction complète d'un modèle (ordre de buildSteps de js/44b, puis buildGeo de js/44).
 static func _construire(car: Dictionary) -> Dictionary:
 	var S := FormeCaisse.creer(car)
@@ -249,15 +273,20 @@ static func _construire(car: Dictionary) -> Dictionary:
 	FlancsVoiture.ourlets_de_roue(S, o)
 	FlancsVoiture.coquilles_de_roue(S, o)
 	FlancsVoiture.trappe_carburant(S, o)
+	FlancsVoiture.ligne_de_hayon(S, o)
+	FlancsVoiture.flancs_toles(S, o)
+	FlancsVoiture.becquet(S, o)
 	FlancsVoiture.baguettes(S, o)
 	FlancsVoiture.barres_de_toit(S, o)
 	FlancsVoiture.essuie_glaces(S, o)
+
+	o.plancher = [plancher_d_ombre(S)]      # à part : ni dans le corps simple ni dans le très lointain
 
 	# ── caisse : une surface par matière ; les noirs (joints, cadres) et les garnitures partagent une surface colorée ──
 	var sombre := Color(0.035, 0.036, 0.04)
 	var gris := Color(0.12, 0.125, 0.135)
 	var garn := GeoVoiture.new()
-	for g: GeoVoiture in o.dark:
+	for g: GeoVoiture in o.dark + o.plancher:
 		garn.ajouter(g.colorer(sombre))
 	for g: GeoVoiture in o.trim + o.wiper + o.blade_d:
 		garn.ajouter(g.colorer(gris))
@@ -291,7 +320,8 @@ static func _construire(car: Dictionary) -> Dictionary:
 	var ubel := GeoVoiture.new()
 	var rangee := func(z: float, de: int, a: int) -> Dictionary:
 		var wf := S.end_f(z).x
-		var y := S.yb(z) - 0.002
+		# aux deux bouts, le plancher se cache derrière le bas du pare-chocs
+		var y := S.yb(z) + (0.02 if z > S.zf - 0.4 or z < S.zr + 0.4 else -0.002)
 		var y_f := S.yfl(z) + 0.108
 		var ax := 0.86 * hw * wf
 		var mx := 0.62 * hw * wf
@@ -395,13 +425,14 @@ static func _construire(car: Dictionary) -> Dictionary:
 
 const ECART_LOINTAIN := 0.018      ## m : ce dont le corps simple s'écarte du vrai
 const ECART_TRES_LOIN := 0.06
+const ECART_TOLE := 0.1            ## m : tôle du corps très lointain (un pixel et demi à 46 m) ; à 6 cm, le simplificateur s'arrêtait un palier trop tôt
 const TRAIT := 0.06                ## m : pièce plus étroite (joint, filet, contour) absente de très loin
 
 ## Niveau de détail lointain : tôle simplifiée, vitres sombres opaques ; deux surfaces. Rend lointain, tres_loin (plus léger
 ## encore, sans joints ni garnitures) et ombre (le même volume en une surface). Phares, feux, calandre, boucliers et joints sont dans la seconde, simplifiés : sans eux, la
 ## voiture changeait de visage quand on s'approchait.
 static func _lointain(S: FormeCaisse, o: Dictionary, capot: GeoVoiture) -> Dictionary:
-	var toles := GeoVoiture.fusionner(o.paint + [capot]).niveaux([ECART_LOINTAIN, ECART_TRES_LOIN])
+	var toles := GeoVoiture.fusionner(o.paint + [capot]).niveaux([ECART_LOINTAIN, ECART_TOLE])
 	var reste := GeoVoiture.new()
 	var ferme := toles[1].copie()        # l'ombre : tôle et vitres
 	var peu := GeoVoiture.new()          # de très loin : sans les joints ni les traits fins

@@ -17,7 +17,7 @@ static func bloc_de_feu(S: FormeCaisse, o: Dictionary, c: Array, tour: float, pl
 	o.dark.append(O.peau(S, false, c, 0.008, 0.003, 0.006, tour, effile))
 	if plein:
 		o.tail.append(O.peau(S, false, c, 0.0, 0.005, 0.014, tour, effile))
-	o.lens.append(O.peau(S, false, c, 0.0, 0.007, O.GLACE, tour, effile))
+	o.lens.append(O.peau(S, false, c, 0.0, 0.007, 0.026, tour, effile))
 
 
 ## Dedans d'un feu plein : guides de lumière en relief et case claire du feu de recul, côté hayon.
@@ -41,6 +41,8 @@ static func feux_arriere(S: FormeCaisse, o: Dictionary) -> void:
 	# bord intérieur des feux (la barre à diodes de la personnalisation s'y raccorde)
 	var xi := hw * float({"verticale": 0.84, "rond": 0.64}.get(q, clampf(float(S.sh.get("feuXi", 0.5)), 0.4, 0.62)))
 	S.reperes["feu_xi"] = xi
+	# place des feux de recul selon la marque
+	var variante := maxi(0, SignaturesVoiture.MARQUES.keys().find(SignaturesVoiture.marque(str(S.car.get("id", ""))))) % 3
 	for sg: float in [-1.0, 1.0]:
 		if sig.get("anneau", false):
 			var cx := sg * hw * 0.72
@@ -62,6 +64,9 @@ static func feux_arriere(S: FormeCaisse, o: Dictionary) -> void:
 		else:
 			var tour := 0.2 if q == "enveloppe" else 0.15
 			var c := [_q(sg * xi, ty + 0.04), _q(sg * hw * 0.95, ty + 0.05), _q(sg * hw * 0.95, ty - 0.08), _q(sg * xi, ty - 0.08)]
+			if S.sh.has("feux_ar"):      # [bord intérieur, haut côté hayon, haut côté aile, bas côté aile, bas côté hayon] ; hauteurs depuis ty
+				var f: Array = S.sh.feux_ar
+				c = [_q(sg * hw * float(f[0]), ty + float(f[1])), _q(sg * hw * 0.95, ty + float(f[2])), _q(sg * hw * 0.95, ty + float(f[3])), _q(sg * hw * float(f[0]), ty + float(f[4]))]
 			bloc_de_feu(S, o, c, tour, clair)
 			if clair:
 				guides_de_feu(S, o, c)
@@ -69,18 +74,40 @@ static func feux_arriere(S: FormeCaisse, o: Dictionary) -> void:
 				O.traits(S, false, o.tail, c, sig.queue, 0.03, 0.016, tour, [0.35, 0.75])
 		# feu de recul (éteint : réflecteur clair, surtout pas la matière des phares, qui s'allume la nuit) et clignotant
 		# (orange) dans le bouclier
-		var yr := S.gc + 0.3
-		o.chrome.append(A.applique(S, false, A.quad([_q(sg * hw * 0.55, yr + 0.03), _q(sg * hw * 0.7, yr + 0.03), _q(sg * hw * 0.7, yr), _q(sg * hw * 0.55, yr)]), 3, 2, A.BORD))
-		o.amber.append(A.applique(S, false, A.quad([_q(sg * hw * 0.85, yr + 0.04), _q(sg * hw * 0.95, yr + 0.04), _q(sg * hw * 0.95, yr + 0.005), _q(sg * hw * 0.85, yr + 0.005)]), 3, 2, A.BORD))
+		var yr := S.gc + 0.3 if not S.sh.has("pare_chocs") else S.haut_pare_chocs(false) - (0.075 if S.sh.get("bas_face", "") != "simple" else 0.165)
+		if clair or variante == 0:
+			o.chrome.append(A.applique(S, false, A.quad([_q(sg * hw * 0.55, yr + 0.03), _q(sg * hw * 0.7, yr + 0.03), _q(sg * hw * 0.7, yr), _q(sg * hw * 0.55, yr)]), 3, 2, A.BORD))
+		elif variante == 1:
+			o.chrome.append(A.applique(S, false, A.quad([_q(sg * hw * 0.85, yr + 0.045), _q(sg * hw * 0.88, yr + 0.045), _q(sg * hw * 0.88, yr - 0.045), _q(sg * hw * 0.85, yr - 0.045)]), 1, 3, A.BORD))
+		if clair:
+			o.amber.append(A.applique(S, false, A.quad([_q(sg * hw * 0.85, yr + 0.04), _q(sg * hw * 0.95, yr + 0.04), _q(sg * hw * 0.95, yr + 0.005), _q(sg * hw * 0.85, yr + 0.005)]), 3, 2, A.BORD))
+	if variante == 2 and not clair:   # un seul feu de recul, bas et central
+		o.chrome.append(A.applique(S, false, A.quad([_q(-0.13, S.gc + 0.2), _q(0.13, S.gc + 0.2), _q(0.13, S.gc + 0.175), _q(-0.13, S.gc + 0.175)]), 6, 1, A.VERRE))
 	if sig.get("barre", false):
 		var y := lerpf(ty + 0.04, ty - 0.08, float(sig.queue[0][1]))
 		o.dark.append(A.applique(S, false, A.quad([_q(-xi - 0.01, y + 0.018), _q(xi + 0.01, y + 0.018), _q(xi + 0.01, y - 0.018), _q(-xi - 0.01, y - 0.018)]), 14, 1, A.FOND))
 		A.trait_sur_face(S, o.tail, false, _q(-xi - 0.02, y), _q(xi + 0.02, y), 0.018, 0.016)
-	# pas de garniture sur un hayon d'utilitaire : le bas du feu est dans le chambranle
-	if not sig.get("barre", false) and str(S.car.get("cat", "")) != "pop" and str(S.car.get("body", "")) != "van":
+	# baguette chromée de malle : berlines et breaks des marques à calandre chromée
+	if sig.cadre == "chrome" and str(S.car.get("body", "")) in ["sedan", "wagon"] and str(S.car.get("cat", "")) == "prem":
 		o.chrome.append(A.applique(S, false, A.quad([_q(-hw * 0.46, ty + 0.012), _q(hw * 0.46, ty + 0.012), _q(hw * 0.46, ty - 0.008), _q(-hw * 0.46, ty - 0.008)]), 14, 1, A.BORD))
 	S.reperes["feu_arriere"] = Vector3(hw * 0.68, ty, S.z_bout(false, hw * 0.68, ty) - 0.02)
 	var base := S.gc + 0.22
+	var bas := str(S.sh.get("bas_face", "large"))
+	if bas == "sport":
+		# diffuseur : fond sombre entre les sorties, quatre ailettes
+		var w := hw * 0.62
+		o.dark.append(O.peau(S, false, [_q(-w, base - 0.02), _q(w, base - 0.02), _q(w * 0.86, S.gc + 0.075), _q(-w * 0.86, S.gc + 0.075)], 0.0, 0.004, 0.01, 0.0, [], 0.02))
+		for k in 5:
+			var x := lerpf(-w * 0.66, w * 0.66, k / 4.0)
+			o.trim.append(A.applique(S, false, A.quad([_q(x - 0.006, base - 0.04), _q(x + 0.006, base - 0.04), _q(x + 0.006, S.gc + 0.08), _q(x - 0.006, S.gc + 0.08)]), 1, 3, 0.045))
+		return
+	if bas == "fine" or bas == "basse":
+		o.trim.append(A.applique(S, false, A.quad([_q(-hw * 0.6, base - 0.04), _q(hw * 0.6, base - 0.04), _q(hw * 0.54, base - 0.11), _q(-hw * 0.54, base - 0.11)]), 14, 2, 0.012))
+		return
+	if bas == "simple":
+		var y := S.haut_pare_chocs(false) - 0.045 if S.sh.has("pare_chocs") else base + 0.1
+		o.trim.append(A.applique(S, false, A.quad([_q(-hw * 0.97, y), _q(hw * 0.97, y), _q(hw * 0.97, y - 0.055), _q(-hw * 0.97, y - 0.055)]), 24, 2, 0.013))
+		return
 	VisageVoiture.jupe(S, o, false, S.gc + 0.1, 0.1)
 	o.dark.append(A.applique(S, false, A.quad([_q(-hw * 0.9, base + 0.03), _q(hw * 0.9, base + 0.03), _q(hw * 0.84, base - 0.06), _q(-hw * 0.84, base - 0.06)]), 14, 2, 0.013))
 	o.trim.append(A.applique(S, false, A.quad([_q(-hw * 0.88, base - 0.07), _q(hw * 0.88, base - 0.07), _q(hw * 0.88, base - 0.1), _q(-hw * 0.88, base - 0.1)]), 14, 1, A.BORD))
@@ -105,7 +132,8 @@ static func echappement(S: FormeCaisse, o: Dictionary) -> void:
 
 ## Hauteur de la plaque avant : sous la calandre, au-dessus de l'arrondi du bas de bouclier.
 static func hauteur_plaque(S: FormeCaisse) -> float:
-	return maxf(S.gc + 0.25, minf(S.gc + 0.33, float(S.reperes.get("bas_calandre", 9.0)) - 0.08))
+	var y := maxf(S.gc + 0.25, minf(S.gc + 0.33, float(S.reperes.get("bas_calandre", 9.0)) - 0.08))
+	return maxf(S.gc + 0.2, minf(y, S.haut_pare_chocs(true) - 0.08)) if S.sh.has("pare_chocs") else y
 
 
 ## Emplacements des plaques (sur la face, avec leur cadre sombre) : repères plaque_av / plaque_ar = [position, inclinaison].
@@ -113,6 +141,8 @@ static func plaques(S: FormeCaisse, o: Dictionary) -> void:
 	# sous la calandre, qui la cacherait à moitié sur les nez bas (Appaloosa)
 	var py_f := hauteur_plaque(S)
 	var py_r := (S.top(S.zr + 0.12) + S.yb(S.zr + 0.12)) / 2.0 + 0.03
+	if S.sh.get("plaque_basse", false):
+		py_r = S.haut_pare_chocs(false) - 0.095      # plaque dans le pare-chocs
 	var pente := func(front: bool, y: float) -> float:
 		return atan((S.z_bout(front, 0.1, y + 0.05) - S.z_bout(front, 0.1, y - 0.05)) / 0.1)
 	# la plaque est plane : on la pose devant le point le plus avancé de la tôle sous son emprise
@@ -125,8 +155,8 @@ static func plaques(S: FormeCaisse, o: Dictionary) -> void:
 			x += 0.045
 		return z
 	# plaque descendue devant la prise d'air : elle passe devant ses lames (relief BORD)
-	var relief := A.BORD + 0.005 if py_f < S.gc + 0.329 else 0.0
-	S.reperes["plaque_av"] = [Vector3(0, py_f, float(devant.call(true, py_f)) + A.FOND + relief), float(pente.call(true, py_f))]
+	var relief := A.BORD + (0.018 if S.sh.has("pare_chocs") else 0.005) if py_f < S.gc + 0.329 else 0.0
+	S.reperes["plaque_av"] = [Vector3(0, py_f, float(devant.call(true, py_f)) + A.FOND + relief), float(pente.call(true, py_f)) if relief == 0.0 else 0.0]
 	S.reperes["plaque_ar"] = [Vector3(0, py_r, float(devant.call(false, py_r)) - A.FOND), float(pente.call(false, py_r))]
 	o.dark.append(A.applique(S, true, A.quad([_q(-0.29, py_f + 0.07), _q(0.29, py_f + 0.07), _q(0.29, py_f - 0.07), _q(-0.29, py_f - 0.07)]), 4, 2, A.FOND / 2.0 + relief))
 	o.dark.append(A.applique(S, false, A.quad([_q(-0.29, py_r + 0.07), _q(0.29, py_r + 0.07), _q(0.29, py_r - 0.07), _q(-0.29, py_r - 0.07)]), 4, 2, A.FOND / 2.0))
