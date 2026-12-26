@@ -150,6 +150,15 @@ func agir(f: String, cible: String, arg: String) -> Variant:
 			for id: String in JSON.parse_string(arg):
 				panier[id] = int(JSON.parse_string(arg)[id])
 			return a.commander(cible, panier, "next")
+		"equipe":       # notre propre salarié, dans notre partie : sa fatigue et le compte du garage
+			var car := jeu.get_meta("carriere") as Carriere
+			if arg == "engager":
+				car.c.coin = true
+				car.employes.G(cible).cv.append(ReglesEmployes.cv(car.employes.rnd, cible, "receptionniste", 0.5, "cvi", Partie.jour))
+				car.employes.embaucher(cible, "cvi", 1500.0)
+				Partie.minute = 10.0 * 60.0
+				car.employes.staff(cible)[0].fatigue = 10.0
+			return [float(car.employes.staff(cible)[0].fatigue), float(car.societe(cible).compte)]
 		"suivi":        # l'ordinateur du bureau d'un garage de l'hôte, puis les onglets du suivi reçu
 			if arg == "":
 				jeu.interactions.agir(jeu.interactions.liste.filter(func(x: Interactif) -> bool: return x.nom == "atelier:%s:ordinateur" % cible)[0])
