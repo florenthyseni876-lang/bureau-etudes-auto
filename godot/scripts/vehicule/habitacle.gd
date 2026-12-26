@@ -86,6 +86,7 @@ func construire(gabarit: Dictionary = {}, fiche: Dictionary = {}) -> void:
 	var sx: float = _g.siege_x
 	# les yeux suivent le haut du pare-brise, sans s'approcher trop du volant : un pavillon qui avance loin boucherait sinon la vue de la route
 	oeil_conducteur = Vector3(sx, float(_g.toit) - 0.315, clampf(float(_g.z_pare_brise_haut) - 0.2, -0.29, clampf(float(_g.z_pare_brise_bas) - 0.93, -0.07, 0.03)))
+	_placer_le_miroir()
 	var cle := _cle(gabarit, fiche)
 	if _prototypes.has(cle):
 		_copier(_prototypes[cle])
@@ -99,6 +100,24 @@ func construire(gabarit: Dictionary = {}, fiche: Dictionary = {}) -> void:
 	if proto.pack(racine) == OK:
 		_prototypes[cle] = proto
 	racine.free()
+
+
+const CHAMP := 1.162                 ## demi-largeur de la vue intérieure à 1 m : 72° de haut, écran 16:10 (le plus étroit)
+const MIROIR := Vector2(0.25, 0.068)
+var miroir: Vector3                  ## centre du rétroviseur intérieur
+
+
+## Rétroviseur collé au pare-brise, au-dessus de l'horizon du conducteur ; les yeux restent assez en arrière pour le voir en entier.
+func _placer_le_miroir() -> void:
+	var o := oeil_conducteur
+	var y := o.y + 0.115
+	var z := float(_g.z_pare_brise_haut) + 0.05
+	while z < float(_g.z_pare_brise_bas) - 0.1 and _toit_en(z + 0.01) > y + 0.055:
+		z += 0.01
+	z -= 0.04
+	var bord := o.x + MIROIR.x * 0.5 + 0.02
+	oeil_conducteur.z = maxf(minf(o.z, z - (bord - 0.05) / CHAMP - 0.02), -0.29)
+	miroir = Vector3(maxf(0.0, bord - CHAMP * (z - oeil_conducteur.z - 0.02)), y, z)      # au besoin, décalé de 5 cm vers le conducteur
 
 
 static func _donner_proprietaire(n: Node, racine: Node) -> void:
@@ -895,15 +914,15 @@ func _portes_et_pavillon() -> void:
 			var ps := Outils3D.boite(self, Vector3(0.34, 0.016, 0.15), Vector3(x, toit - 0.06, zh - 0.08), _ciel)
 			ps.rotation.x = 0.22
 		Outils3D.boite(self, Vector3(0.12, 0.012, 0.07), Vector3(0, toit - 0.04, zh - 0.14), _ciel)
-	Outils3D.boite(self, Vector3(0.018, 0.06, 0.018), Vector3(0, toit - 0.07, zh + 0.06), _plastique)
+	Outils3D.boite(self, Vector3(0.018, 0.05, 0.018), miroir + Vector3(0, 0.045, 0.02), _plastique)
 	var retro := Node3D.new()
 	retro.name = "Retroviseur"
-	retro.position = Vector3(0, toit - 0.125, zh + 0.05)
+	retro.position = miroir
 	retro.rotation = Vector3(0.05, 0.12, 0)     # orienté vers le conducteur
 	add_child(retro)
 	# boîtier plastique noir aplati aux coins arrondis ; glace (reflet) seulement côté conducteur (face −Z)
 	var boitier := MeshInstance3D.new()
-	boitier.mesh = _plaque_arrondie(0.25, 0.068, 0.018, 0.032)
+	boitier.mesh = _plaque_arrondie(MIROIR.x, MIROIR.y, 0.018, 0.032)
 	boitier.material_override = _plastique
 	boitier.name = "Boitier"
 	retro.add_child(boitier)

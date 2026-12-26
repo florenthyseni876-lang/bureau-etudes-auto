@@ -45,6 +45,7 @@ func tests() -> Array:
 		["0-100 km/h et vitesse maxi comparés à la version web", _test_performances],
 		["Apparition d'un nouveau modèle en jeu : pire image", _test_apparition, MESURE],
 		["Passages de roue : ni tôle ni habitacle dans l'arche (66 modèles)", _test_arches],
+		["Rétroviseur intérieur : visible en entier en regardant devant, au-dessus de l'horizon (66 modèles, 16:9 et 16:10)", _test_retroviseur_visible],
 		["Vue du conducteur : 66 modèles, dehors par les vitres seulement, jamais par un jour", _test_vue_du_conducteur],
 		["Habitacles léger et détaillé : rien ne traverse la tôle, les vitres ni le toit (66 modèles)", _test_habitacles_dans_la_tole],
 		["Aucune forme d'emblème de marque", _test_emblemes],
@@ -426,6 +427,46 @@ func _test_vue_du_conducteur() -> Array:
 			defauts.append("%s : %d (%s)" % [id, jours, ou])
 		c.free()
 	return [defauts.is_empty(), "66 modèles, %d rayons dont %d par une vitre ; modèles où l'on voit dehors par un jour : %d %s" % [rayons, par_vitre, defauts.size(), " | ".join(defauts.slice(0, 70))]]
+
+
+## Rétroviseur intérieur : en regardant droit devant, on le voit en entier (vue intérieure du jeu, 72°, écrans 16:9 et 16:10), rien ne
+## le cache, et il reste au-dessus de l'horizon pour ne pas masquer la route.
+func _test_retroviseur_visible() -> Array:
+	var defauts: Array[String] = []
+	var marge := INF
+	var h := tan(deg_to_rad(36.0))
+	for id: String in _modeles():
+		var c := Carrosserie.new()
+		add_child(c)
+		c.construire_modele(id, Color.GRAY)
+		c.detailler_habitacle(true)
+		var hab := c.interieur as Habitacle
+		var pieces := PackedVector3Array()
+		for mi: MeshInstance3D in hab.find_children("*", "MeshInstance3D", true, false):
+			var t := c.suspendu.global_transform.affine_inverse() * mi.global_transform
+			for v: Vector3 in mi.mesh.get_faces():
+				pieces.append(t * v)
+		var tm := TriangleMesh.new()
+		tm.create_from_faces(pieces)
+		var o := c.oeil_conducteur
+		var tete := Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, -0.09), o)
+		var b := Basis.from_euler(Vector3(0.05, 0.12, 0))
+		for sx: float in [-0.5, 0.0, 0.5]:
+			for sy: float in [-0.5, 0.5]:
+				var p := hab.miroir + b * Vector3(sx * Habitacle.MIROIR.x, sy * Habitacle.MIROIR.y, -0.016)
+				var q := tete.affine_inverse() * p
+				for ecran: float in [16.0 / 9.0, 16.0 / 10.0]:
+					var m := minf(1.0 - absf(q.x / -q.z) / (h * ecran), 1.0 - absf(q.y / -q.z) / h) if q.z < 0.0 else -1.0
+					marge = minf(marge, m)
+					if m < 0.0:
+						defauts.append("%s : hors de l'image de %.0f %%" % [id, -m * 100.0])
+				if p.y <= o.y:
+					defauts.append("%s : sous l'horizon" % id)
+				var vers := hab.miroir + (p - hab.miroir) * 0.9
+				if _obstacle(tm, o, (vers - o).normalized(), true) < o.distance_to(vers) - 0.03:
+					defauts.append("%s : caché par une pièce" % id)
+		c.free()
+	return [defauts.is_empty(), "66 modèles ; bord de l'image au plus près : %.0f %% ; défauts : %d %s" % [marge * 100.0, defauts.size(), " | ".join(defauts.slice(0, 14))]]
 
 
 func _test_exterieur() -> Array:
