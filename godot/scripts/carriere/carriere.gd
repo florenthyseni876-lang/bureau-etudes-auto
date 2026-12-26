@@ -728,11 +728,11 @@ func but_voiture() -> Array:
 			("%s comptant" % Partie.euros(net)) if Partie.argent >= net else "%s maintenant puis à crédit" % Partie.euros(apport), Reglages.nom_touche("carte")]}]
 
 
-## Objectif courant (js/42 currentGoal) : la voiture à rejoindre ou à l'essai, le tutoriel, le but choisi dans « Ma carrière », les premiers pas
+## Objectif courant (js/42 currentGoal) : la voiture à rejoindre ou à l'essai, la fin de journée, le tutoriel, le but choisi dans « Ma carrière », les premiers pas
 ## du patron, sinon le premier but à long terme. Un but dont tout est rempli passe devant les autres : sans cela, la reprise du garage n'était
 ## jamais proposée. Un patron ne se voit jamais proposer un emploi. {titre, aide, zone, voiture?}.
 func objectif_courant() -> Dictionary:
-	for t: Dictionary in [_voiture_a_rejoindre(), tutoriel()]:
+	for t: Dictionary in [_voiture_a_rejoindre(), _fin_de_journee(), tutoriel()]:
 		if not t.is_empty():
 			t.tuto = true
 			return t
@@ -770,6 +770,8 @@ func _affiche(o: Dictionary) -> Dictionary:
 	var lieu: Variant = employeur().zone
 	if c.emp in ["patron", "proprio", "ing"] or lieu == null:
 		return {"titre": o.titre, "aide": str((o.manque as Array)[0]), "zone": o.zone}
+	if c.emp == "apprenti":              # « Rendre 2 voitures de plus » le dit déjà
+		return {"titre": o.titre, "aide": "\n".join(o.manque), "zone": str(lieu)}
 	return {"titre": o.titre, "aide": "%s\nEn attendant, réparez des voitures : vous y gagnez argent et expérience." % (o.manque as Array)[0], "zone": str(lieu)}
 
 
@@ -798,6 +800,25 @@ func _voiture_a_rejoindre() -> Dictionary:
 			return {"titre": reste, "aide": "La voiture est au repère jaune : %s pour prendre le volant." % Reglages.nom_touche("voiture"), "zone": "", "voiture": true}
 		return {"titre": reste, "aide": "Roulez où vous voulez. À la fin, votre voiture vous est rendue là où vous êtes. Pour l'acheter, revenez voir le vendeur.", "zone": str(essai.get("conc", ""))}
 	return {"titre": "Prenez le volant de votre voiture", "aide": "Elle est au repère jaune : %s pour monter." % Reglages.nom_touche("voiture"), "zone": "", "voiture": true}
+
+
+## Garage fermé et plus rien en cours : on va dormir. Sans cela, la fiche ne disait rien et l'on attendait 8 h, onze minutes durant.
+## Pour un salarié seulement : un patron a son bureau et ses soirées. Rien non plus pour qui a choisi de ne pas être guidé.
+func _fin_de_journee() -> Dictionary:
+	if jeu == null or jeu.atelier == null or not Immobilier.fait_nuit() or c.emp in ["aucun", "patron", "proprio", "ing", "fondateur"] or but() == AUCUN_BUT or jeu.atelier.zone_emploi() == "":
+		return {}
+	if jeu.atelier.ordres.any(func(o: Dictionary) -> bool: return o.get("etat", "") in ["arrivee", "accueil", "travail"] and not o.has("staff") and not _attend_livraison(o)):
+		return {}
+	return {"titre": "Fin de journée : allez dormir", "aide": "Le garage rouvre à 8 h. %s à la porte de chez vous, puis « Dormir » : la nuit passe d'un coup." % Reglages.nom_touche("interagir"), "zone": "appart"}
+
+
+## Tout ce qu'il reste à monter sur cette voiture est commandé : rien à y faire avant la livraison, donc rien qui empêche d'aller dormir.
+func _attend_livraison(o: Dictionary) -> bool:
+	if o.etat != "travail" or not Diagnostic.trouvee(o):
+		return false
+	var reste := Diagnostic.a_remplacer(o).filter(func(id: String) -> bool: return not o.done.has(id))
+	var rupture: Array = PremierClient.pieces(jeu.atelier, o).rupture
+	return not reste.is_empty() and reste.all(func(id: String) -> bool: return rupture.has(id))
 
 
 var _repere := "?"

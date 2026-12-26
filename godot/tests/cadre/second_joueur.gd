@@ -221,6 +221,21 @@ func point(nom: String, phase: String) -> bool:
 	return false
 
 
+## Entre dans cette salle (logement ou usine), ou en ressort ("") ; puis ce qu'il voit : la salle, la ville, l'autre joueur.
+func salle(id: String) -> Dictionary:
+	var car := jeu.get_meta("carriere") as Carriere
+	var refus := ""
+	if id == "":
+		car.logis.sortir()
+		car.usines.sortir()
+	elif id != "?":
+		refus = car.usines.entrer(id) if Usines.SALLES.has(id) else car.logis.entrer(id)
+	var p := _s().presence
+	return {"refus": refus, "dedans": car.logis.dedans + car.usines.dedans, "ville": jeu.ville.visible, "y": jeu.pieton.position.y,
+		"ami_y": p.silhouette.position.y if p else 0.0, "ami": p != null and p.silhouette.is_visible_in_tree(),
+		"sa_voiture": p != null and p.voiture != null and p.voiture.is_visible_in_tree()}
+
+
 ## Monte dans la voiture d'un client et la mène à 8 m/s jusqu'à cet endroit, puis en descend.
 func mener(id: String, x: float, z: float, cap: float) -> bool:
 	var v := jeu.atelier.voiture_de(jeu.atelier.ordre_par_id(id))

@@ -27,6 +27,8 @@ func demarrer(v: Voiture, p_points: Array[Vector3], p_cap_final: float = NAN) ->
 	_temps = 0.0
 	_fini = false
 	voiture.commande_externe = {"gaz": 0.0, "volant": 0.0, "frein": false}
+	if not points.is_empty():
+		voiture.set_meta("destination", points[-1])      # deux clients qui se suivent ne visent pas la même place
 
 
 func _physics_process(delta: float) -> void:
@@ -90,6 +92,7 @@ func _redresser() -> void:
 
 func _terminer() -> void:
 	_fini = true
+	voiture.remove_meta("destination")
 	voiture.commande_externe = {}
 	voiture.physique.u = 0.0
 	voiture.physique.w = 0.0

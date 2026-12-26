@@ -38,7 +38,7 @@ static func points_du_garage(a: Atelier, g: GarageAtelier, avec_comptoir: bool =
 		var o: Dictionary = accueil.call()
 		if not o.is_empty():
 			var s: Dictionary = a._scene.get(o.id, {})
-			if s.get("client") and (s.client as Personnage).en_marche():
+			if s.get("client") and (s.client as Personnage).en_marche() and (s.client as Personnage).global_position.distance_to(g.place_client) > 4.0:      # entré : on peut lui parler
 				return "Le client arrive au comptoir…"
 		return ""
 	i_comptoir.rayon = 0.6

@@ -746,6 +746,12 @@ static func _fiche_ordres(a: Atelier) -> String:
 				for et: Array in FichePanne.etapes_piece(a, proche, id):
 					if not etapes.any(func(x: Array) -> bool: return x[0] == et[0]):
 						etapes.append(et)
+		# révision : les filtres finissent par « Refermer le capot » alors que l'huile reste à verser ; on ne le ferme qu'à la fin
+		var capot := etapes.filter(func(x: Array) -> bool: return x[0] == "Refermer le capot")
+		if not capot.is_empty():
+			etapes = etapes.filter(func(x: Array) -> bool: return x[0] != "Refermer le capot")
+			if not etapes.any(func(x: Array) -> bool: return x[0] == "Refermer le bouchon et le capot"):
+				etapes.append(capot[0])
 		if panne:
 			etapes.append(["Tout remonter et refermer (roues, pont, capot)", a.blocage(proche).is_empty() and Diagnostic.a_remplacer(proche).all(func(id: String) -> bool: return proche.done.has(id))])
 		etapes.append(["Terminer (habitacle)" if Atelier.a_moi(proche) else "Rendre la voiture (panneau de la voiture : liquide)" if proche.has("noir") else "Rendre la voiture (cour, comptoir)", false])
@@ -755,7 +761,7 @@ static func _fiche_ordres(a: Atelier) -> String:
 		var courante := true
 		for et: Array in etapes:
 			et[0] = a.mots(proche, et[0])
-			if et[1]:
+			if et[1] and (courante or not str(et[0]).begins_with("Refermer")):      # un capot pas encore ouvert n'est pas « refermé »
 				lignes.append("[color=#7fe08a]✓[/color] [color=#9aa0a8]%s[/color]" % et[0])
 			elif courante:
 				if a.jeu.mode == "volant":              # au volant : la route et le compteur d'abord, seulement ce qu'il faut faire
@@ -789,7 +795,7 @@ static func _fiche_ordres(a: Atelier) -> String:
 			_:
 				lignes.append("○ %s%s : %s (%s)" % [a.nom_voiture(o), a.etiquette(o), o.nom if o.type == "travaux" else "diagnostic", _progres(a, o)])
 	if not a.file.is_empty():
-		lignes.append("%d client(s) en attente à l'accueil." % a.file.size())
+		lignes.append("%d client(s) en attente à l'accueil." % a.file.size() if a.ouvert() else "Garage fermé : %d client(s) reviendront à 8 h." % a.file.size())
 	return "\n".join(lignes)
 
 

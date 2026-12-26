@@ -19,6 +19,7 @@ extends Node3D
 
 signal travail_rendu(job: Dictionary)
 
+const PAS_CLIENT := 2.1             ## m/s : d'un bon pas, de sa voiture au comptoir (à 1,3 on l'attendait près de 30 s à chaque voiture)
 const PREMIER_CLIENT := 6.0          ## minutes avant le premier client d'une partie (prototype)
 
 var jeu: Jeu
@@ -855,6 +856,8 @@ func _modele(v: Voiture, o: Dictionary) -> void:
 	if not str(o.get("mdl", "")) in ["", v.modele_id]:
 		v.changer_modele(str(o.mdl))
 	v.nom_affiche = "%s de %s" % [nom_voiture(o), o.client]
+	if str(o.get("plaque", "")) != "":
+		v.immatriculer(str(o.plaque))
 
 
 func demande(o: Dictionary) -> String:
@@ -875,6 +878,7 @@ func _client_descend(o: Dictionary) -> void:
 	add_child(cl)
 	s.client = cl
 	cl.global_position = v.global_position + v.global_transform.basis.x * 1.3
+	cl.vitesse = PAS_CLIENT
 	var g := garage_de(o)
 	var a_pied: Array[Vector3] = [_bord_de_cour(g, v.global_position)]
 	a_pied.append_array(g.entree_client if not g.entree_client.is_empty() else [g.attente_client])
