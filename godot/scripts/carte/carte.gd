@@ -21,6 +21,7 @@ var etiquette := ""
 var coin_vu := false            ## js/40 : flags.coinVu (le repère du Garage du Coin s'efface à la première visite)
 var mini: PlanCarte
 var cadre_mini: Panel
+var anneau_mini: Panel
 var guide: PanelContainer
 var lbl_guide: Label
 var fleche_guide: Control
@@ -102,6 +103,16 @@ func itineraire() -> PackedVector2Array:
 
 # ═══════════ Interface : mini-carte et guidage ═══════════
 
+## Vue intérieure : en haut à droite, la mini-carte couvrirait le rétroviseur ; elle descend à gauche, devant la portière.
+func placer_mini(en_bas_a_gauche: bool) -> void:
+	for c: Control in [cadre_mini, anneau_mini]:
+		c.set_anchors_preset(Control.PRESET_BOTTOM_LEFT if en_bas_a_gauche else Control.PRESET_TOP_RIGHT)
+		c.offset_left = 16.0 if en_bas_a_gauche else -16.0 - TAILLE_MINI
+		c.offset_right = c.offset_left + TAILLE_MINI
+		c.offset_top = -Hud.BAS_MINI - TAILLE_MINI if en_bas_a_gauche else 16.0
+		c.offset_bottom = c.offset_top + TAILLE_MINI
+
+
 func _interface() -> void:
 	var couche := CanvasLayer.new()
 	couche.layer = 6
@@ -146,6 +157,7 @@ func _interface() -> void:
 	anneau.offset_bottom = cadre_mini.offset_bottom
 	anneau.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	racine.add_child(anneau)
+	anneau_mini = anneau
 	# guidage sous la mini-carte : flèche, nom du repère, distance par la route (js/40 : mwGuide)
 	guide = PanelContainer.new()
 	guide.add_theme_stylebox_override("panel", Interface.style_panneau())
