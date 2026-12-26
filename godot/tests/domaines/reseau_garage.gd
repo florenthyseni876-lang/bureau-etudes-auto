@@ -313,6 +313,7 @@ func _test_equipe() -> Array:
 	g.cv.append(ReglesEmployes.cv(car.employes.rnd, "garage1", "mecanicien", 0.5, "cvd", Partie.jour))
 	car.employes.embaucher("garage1", "cvd", 2100.0)
 	g.next = 1e12                                         # aucun autre client
+	car.employes.cfg = {"erreurs": 0, "ailleurs": 0.0, "maladie": 0.0}   # sans hasard : une pièce oubliée, et le client ne paie rien
 	a.stock.ajouter("garage1", "batterie", 1)
 	await _modele_pret("p208")
 	r.uni = await _a_deux(b)
