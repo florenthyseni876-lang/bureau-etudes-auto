@@ -183,6 +183,8 @@ func _instance(parent: Node3D, mesh: Mesh, nom: String, fin: float = 0.0, debut:
 
 func _caisse(corps: Node3D) -> void:
 	caisse = _instance(corps, modele.caisse, "Caisse", portee_detail)
+	# la tôle n'a qu'une face : sans ce réglage, le soleil entré par les vitres traverserait la portière d'en face
+	caisse.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
 	var s: Dictionary = modele.surfaces
 	caisse.set_surface_override_material(s.peinture, mat_caisse)
 	if s.has("phares"):
@@ -489,7 +491,7 @@ func montrer_sortie(oui: bool) -> void:
 	var o: Dictionary = modele.pieces_caisse
 	var hors := func(l: Array) -> GeoVoiture: return GeoVoiture.fusionner(l.filter(func(g: GeoVoiture) -> bool: return not sorties.has(g)))
 	m.ajouter(hors.call(o.chrome), MateriauxVoiture.brillant, "chrome")
-	m.ajouter(hors.call(o.dark + o.trim + o.wiper + o.blade_d), MateriauxVoiture.garniture, "garniture")
+	m.ajouter(hors.call(o.dark + o.plancher + o.trim + o.wiper + o.blade_d), MateriauxVoiture.garniture, "garniture")
 	_sans_sortie = _instance(caisse.get_parent(), m.construire(), "SansSortie", portee_detail)
 	var invisible := StandardMaterial3D.new()
 	invisible.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -516,7 +518,8 @@ func reunir_chassis() -> void:
 
 
 ## Construit l'habitacle détaillé (une fois) et masque l'intérieur léger.
-func detailler_habitacle() -> void:
+## `attendre` : la doublure est posée avant de rendre la main (tests, captures) ; sinon elle arrive quelques images plus tard.
+func detailler_habitacle(attendre := false) -> void:
 	ombre_complete()
 	if interieur is Habitacle:
 		return
@@ -530,9 +533,19 @@ func detailler_habitacle() -> void:
 		"W": W, "ceinture": S.top(S.zc), "toit": S.H - 0.03, "demi_toit": mi_toit.wt - 0.05,
 		"z_pare_brise_bas": S.zc + dz, "z_pare_brise_haut": S.zRf + dz, "z_lunette": S.zRr + dz,
 		"siege_x": 0.37 * W / 1.799,
+		"passages": S.roues.map(func(r: Array) -> Vector3: return Vector3(float(r[0]) + dz, r[1], S.arch_r(r[1]))),   # z, hauteur d'axe, rayon
+		# largeur utile entre les portes : la tôle peut être creusée sous l'arête du flanc
+		"demi_porte": range(9).map(func(k: int) -> float:
+			var z := lerpf(S.afz - S.arch_r(S.tF.rt) - 0.05, S.arz + S.arch_r(S.tR.rt) + 0.05, k / 8.0)
+			return minf(S.x_flanc(z, S.gc + 0.2), minf(S.x_flanc(z, S.gc + 0.32), S.x_flanc(z, (S.gc + 0.2 + S.hb) * 0.5)))).min(),
+		"demi_plancher": range(9).map(func(k: int) -> float:
+			return S.x_flanc(lerpf(S.afz - S.arch_r(S.tF.rt) - 0.03, S.arz + S.arch_r(S.tR.rt) + 0.03, k / 8.0), 0.3)).min(),
+		"arches": Vector2(S.afz - S.arch_r(S.tF.rt) - 0.02 + dz, S.arz + S.arch_r(S.tR.rt) + 0.02 + dz),
 		# profil réel du modèle (pour que les montants de l'habitacle restent sous le pavillon)
 		"z_montant_b": (S.pilier_z[0] if S.pilier_z.size() > 0 else (S.zS + S.zE) * 0.5) + dz,
 		"z_custode": S.zE + dz,
+		"doublure": true,      # montants et ciel de toit viennent de la doublure (DoublureDifferee)
+		"dans_la_tole": func(p: Vector3) -> Vector3: return S.dans_l_habitacle(p - Vector3(0, 0, dz), 0.022) + Vector3(0, 0, dz),
 		"hauteur_toit": func(z: float) -> float: return S.roof_y(z - dz) - 0.03,
 		"demi_toit_a": func(z: float) -> float: return S.gz(z - dz).wt - 0.05,
 		# demi-largeur intérieure au bas des vitres (la caisse rentre au-dessus de la ceinture) : le pied des montants
@@ -545,6 +558,12 @@ func detailler_habitacle() -> void:
 		"demi_ceinture": func(z: float) -> float: return S.gz(z - dz).wg - 0.035,
 	}, fiche)
 	h.regler_portee(portee_detail)
+	var d := DoublureDifferee.new()
+	d.name = "DoublureDifferee"
+	d.preparer(modele, h, _decalage, portee_detail)
+	h.add_child(d)
+	if attendre:
+		d.finir()
 	if _interieur_leger:
 		_interieur_leger.queue_free()
 		_interieur_leger = null

@@ -54,6 +54,10 @@ static func construire(params: Dictionary) -> Dictionary:
 	var c := CompartimentMoteur.new()
 	c.m = params
 	c._tout()
+	if params.front:
+		(params.S as FormeCaisse).rentrer_sous_le_nez(c._fixe)
+		for k: String in c._pieces:
+			(params.S as FormeCaisse).rentrer_sous_le_nez(c._pieces[k])
 	return {"fixe": c._fixe, "pieces": c._pieces}
 
 

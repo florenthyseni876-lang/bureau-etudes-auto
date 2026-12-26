@@ -44,15 +44,18 @@ static func interieur(S: FormeCaisse) -> Dictionary:
 			_boite(g, TISSU_CLAIR, 0.07, 0.45, 0.15, Vector3(x + jx, sy + 0.32, z_seat - 0.25), Vector3(-0.18, 0, 0))
 		_boite(g, TISSU, 0.22, 0.14, 0.09, Vector3(x, sy + 0.68, z_seat - 0.31), Vector3(-0.18, 0, 0))
 	if int(car.get("doors", 5)) > 2 and body != "mid" and body != "rear":
-		_boite(g, TISSU, 1.2, 0.13, 0.5, Vector3(0, sy, z_seat - 0.86))
-		_boite(g, TISSU, 1.2, 0.5, 0.12, Vector3(0, sy + 0.3, z_seat - 1.12), Vector3(-0.18, 0, 0))
+		var banquette := minf(1.2, hw * 1.02)   # entre les passages de roue
+		_boite(g, TISSU, banquette, 0.13, 0.5, Vector3(0, sy, z_seat - 0.86))
+		_boite(g, TISSU, banquette, 0.5, 0.12, Vector3(0, sy + 0.3, z_seat - 1.12), Vector3(-0.18, 0, 0))
 	# la planche de bord reste sous le bas du pare-brise, même très couché (sinon elle perçait devant)
 	var dash_y := minf(hb - 0.12, S.dessus_y(S.gz(zc - 0.015), W / 2.0 - 0.2) - 0.17)
 	var z_dash := zc - 0.36
-	_boite(g, PLANCHE, W - 0.34, 0.2, 0.3, Vector3(0, dash_y, zc - 0.2))
-	_boite(g, NOIR, W - 0.36, 0.04, 0.34, Vector3(0, dash_y + 0.11, zc - 0.18), Vector3(-0.1, 0, 0))
+	# cabine avancée : la planche tient entre les passages de roue avant
+	var l_dash := W - 0.34 if zc - 0.05 < S.afz - S.arch_r(S.tF.rt) or dash_y - 0.1 > float(S.tF.rt) + S.arch_r(S.tF.rt) else hw * 1.04
+	_boite(g, PLANCHE, l_dash, 0.2, 0.3, Vector3(0, dash_y, zc - 0.2))
+	_boite(g, NOIR, l_dash - 0.02, 0.04, 0.34, Vector3(0, dash_y + 0.11, zc - 0.18), Vector3(-0.1, 0, 0))
 	_boite(g, PLANCHE, 0.26, 0.22, 0.5, Vector3(0, sy + 0.1, z_seat + 0.2))   # console
-	_boite(g, MOQUETTE, W - 0.32, 0.02, maxf(1.0, zc - S.zrb - 0.6), Vector3(0, 0.27, (zc + S.zrb) / 2.0 - 0.1))
+	_boite(g, MOQUETTE, W * 0.51, 0.02, maxf(1.0, zc - S.zrb - 0.6), Vector3(0, 0.27, (zc + S.zrb) / 2.0 - 0.1))
 	# combiné (visière), aérateurs, autoradio, commodo, levier de vitesses, frein à main
 	_boite(g, NOIR, 0.4, 0.12, 0.14, Vector3(sx, dash_y + 0.13, zc - 0.4))
 	for k: float in [-0.5, -0.2, 0.2, 0.5]:
@@ -73,17 +76,33 @@ static func interieur(S: FormeCaisse) -> Dictionary:
 	_boite(g, NOIR, 0.085, 0.05, 0.02, Vector3(sx, 0.32, pz + 0.04), Vector3(-0.5, 0, 0))
 	# contre-portes, accoudoirs, ceintures
 	var r := S.reperes
-	var dz0: float = r.dz0
+	var dz0 := minf(float(r.dz0), S.afz - S.arch_r(S.tF.rt) - 0.03)   # cabine avancée : la porte empiète sur le passage de roue
 	var d_rear: float = r.d_rear
+	var sur_aile := func(z: float) -> float:   # dessus du passage de roue, un pas de nappe avant et après compris
+		var y := 0.0
+		for a: Array in S.roues:
+			var R := S.arch_r(a[1]) + 0.03
+			var d := maxf(0.0, absf(z - float(a[0])) - absf(dz0 - d_rear) / 8.0)
+			if d < R:
+				y = maxf(y, float(a[1]) + sqrt(R * R - d * d))
+		return minf(y, hb - 0.12)
 	for sg: float in [-1.0, 1.0]:
 		var zm := (dz0 + d_rear) / 2.0
-		_boite(g, GARNITURE, 0.04, 0.34, absf(dz0 - d_rear) - 0.1, Vector3(sg * (hw - 0.07), (float(r.sill) + hb) / 2.0 - 0.06, zm))
+		# contre-porte : nappe qui suit le creux du flanc, 4 cm en deçà de la tôle
+		var y_bas := (float(r.sill) + hb) / 2.0 - 0.23
+		var garniture := GeoVoiture.nappe(8, 4, func(u: float, v: float) -> Vector3:
+			var z := lerpf(dz0 - 0.05 * signf(dz0 - d_rear), d_rear + 0.05 * signf(dz0 - d_rear), u)
+			return S.dans_l_habitacle(Vector3(sg * hw, lerpf(maxf(y_bas, sur_aile.call(z)), y_bas + 0.34, v), z), 0.04), Vector3(0, 0.6, zm))
+		g.ajouter(garniture.colorer(GARNITURE))
 		_boite(g, TISSU_CLAIR, 0.07, 0.04, 0.36, Vector3(sg * (hw - 0.09), hb - 0.12, zm - 0.05))
 		var bx0 := sg * sx
 		_barre(g, NOIR, Vector3(bx0 + sg * 0.3, sy + 0.7, z_seat - 0.34), Vector3(bx0 - sg * 0.16, sy + 0.1, z_seat + 0.1), 0.05, 0.006)
 	# rétroviseur intérieur
 	var zr := S.zRf - 0.12
 	_boite(g, NOIR, 0.24, 0.065, 0.03, Vector3(0, S.roof_y(zr) - 0.1, zr))
+	# rien ne traverse la tôle ni les vitres, même quand la caisse est creusée ou le toit étroit
+	for k in g.p.size():
+		g.p[k] = S.dans_l_habitacle(g.p[k], 0.025)
 	return {
 		"geo": g, "z_siege": z_seat, "sx": sx, "sy": sy, "tableau_y": dash_y,
 		"volant": Vector3(sx, dash_y + 0.12, zc - 0.66),
@@ -231,6 +250,14 @@ static func baie(S: FormeCaisse, ancres: Dictionary) -> Dictionary:
 			if bloc.has_point(q):
 				q.y = bloc.end.y + 0.05
 			ancres[k] = q
+	if front:
+		for k: String in ancres:
+			if ancres[k] is Vector3 and k in ["battery", "washer", "coolant", "airbox", "maf", "fuelFilter"]:
+				var q: Vector3 = ancres[k]
+				q.z = minf(q.z, S.z_sous_le_nez(absf(q.x) + 0.08) - 0.08)
+				ancres[k] = q
+		for piece: GeoVoiture in [g, p_bat, p_boite]:
+			S.rentrer_sous_le_nez(piece)
 	# baie légère (voiture fermée) ; le détail se construit au besoin, à partir de ces mesures (CompartimentMoteur)
 	g.ajouter(p_bat)
 	g.ajouter(p_boite)
