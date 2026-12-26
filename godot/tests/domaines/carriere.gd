@@ -60,6 +60,7 @@ func tests() -> Array:
 		["Trente jours chez Brivio pendant que l'équipe du Garage du Coin travaille : paie, compte du garage, rentabilité ; contrat de flotte ; démission, revente", _test_cumul],
 		["Mode administrateur : niveaux, argent, faire venir un travail et une panne, pièces, travail fini, téléportation", _test_admin],
 		["Chez soi : logement acheté, ancienne voiture gardée puis reprise, nuit, coffre, garage à son compte, sauvegarde", _test_immo_jeu],
+		["À deux : l'objectif de l'hôte ne parle pas de la voiture dont l'ami s'occupe ; une pièce n'est citée qu'une fois", _test_objectif_a_deux],
 	]
 
 
@@ -2574,3 +2575,39 @@ func _test_buts() -> Array:
 	Interface.fermer_tout()
 	r.rendu = devant.get_child_count() == 0 and "Essai de message." in Interface.notifications_visibles()
 	return [r.values().all(func(v: bool) -> bool: return v), str(r)]
+
+
+func _test_objectif_a_deux() -> Array:
+	var a := jeu.atelier
+	(jeu.get_meta("carriere") as Carriere).embaucher("apprenti")
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x)
+	var l := []
+	for i in 2:
+		var o := a.faire_venir_client(true, {"travaux": ["batterie"], "nom": "Batterie", "rend": false})
+		a.accepter(o)
+		l.append(o)
+	var qui := a.qui
+	a.qui = "h"
+	l[0].resp = "g"
+	l[1].resp = "h"
+	var la_mienne: bool = PremierClient.premiere(a).get("id", "") == l[1].id
+	var aide := str(PremierClient.etape(a).aide)
+	l[1].resp = "g"
+	var plus_rien := PremierClient.premiere(a).is_empty()
+	a.qui = qui
+	for o: Dictionary in l:
+		o.resp = ""
+	var pieces: Dictionary = PremierClient.pieces(a, l[0])
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x)
+	var s := jeu.get_node("PartieADeux") as PartieADeux      # l'hôte sans les conditions l'apprend avant de dire oui
+	a.reputation = 0.0
+	s._hote = true
+	var p := PanneauxReseau.repondre_achat(s, "garage5", 12000.0)
+	var dit := MotsBE.lu(p)
+	p.fermer()
+	s._hote = false
+	var prevenu := "il vous manque : " in dit
+	var refus := (jeu.get_meta("carriere") as Carriere).immo.acheter_a_deux("garage5", 9000.0, 9000.0, "x", "Tom")
+	return [la_mienne and plus_rien and prevenu and "Il manque à l'hôte" in refus and pieces.prendre.size() + pieces.rupture.size() == 1, refus + " ; hôte prévenu %s ; " % prevenu + "la mienne %s ; tout à l'ami : rien à dire %s ; pièces citées %s ; « %s »" % [la_mienne, plus_rien, pieces, aide]]

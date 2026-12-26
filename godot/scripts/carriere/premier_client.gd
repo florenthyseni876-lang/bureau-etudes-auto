@@ -72,9 +72,16 @@ static func phase(a: Atelier, o: Dictionary) -> String:
 static func pieces(a: Atelier, o: Dictionary) -> Dictionary:
 	var zone := str(o.zone)
 	var b := a.besoins(zone)
-	var utiles := func(id: String) -> bool: return Diagnostic.a_changer(o, id) and not o.done.has(id)
+	var vues := {}
+	var utiles := func(id: String) -> bool:       # une seule fois, même si une autre voiture attend la même pièce
+		if vues.has(id) or not Diagnostic.a_changer(o, id) or o.done.has(id):
+			return false
+		vues[id] = true
+		return true
+	var prendre: Array = (b[0] as Array).filter(utiles)
+	vues.clear()
 	var rupture: Array = (b[1] as Array).filter(utiles)
-	return {"prendre": (b[0] as Array).filter(utiles), "rupture": rupture, "commander": rupture.filter(func(id: String) -> bool: return a.stock.en_commande(zone, id) <= 0)}
+	return {"prendre": prendre, "rupture": rupture, "commander": rupture.filter(func(id: String) -> bool: return a.stock.en_commande(zone, id) <= 0)}
 
 
 static func _but(titre: String, aide: String, zone: String) -> Dictionary:
@@ -92,7 +99,7 @@ static func _voiture(a: Atelier) -> Dictionary:
 static func premiere(a: Atelier) -> Dictionary:
 	var s := Outillage.de(a.jeu)
 	var ici: Dictionary = s._travail.get("ordre", {}) if s else {}
-	if ici.get("etat", "") == "travail" and not ici.has("noir") and not ici.has("staff"):
+	if ici.get("etat", "") == "travail" and not ici.has("noir") and not ici.has("staff") and not a.a_ami(ici):
 		return ici
 	var deposees := a.ordres.any(func(o: Dictionary) -> bool: return o.has("depot"))
 	var garage := a.garage_ici() if deposees else ""      # deux lieux de travail : d'abord les voitures du garage où l'on est
@@ -100,7 +107,7 @@ static func premiere(a: Atelier) -> Dictionary:
 		for o: Dictionary in a.ordres:
 			if garage != "" and str(o.zone) != garage and a.ordres.any(func(x: Dictionary) -> bool: return x.get("etat", "") == etat and str(x.zone) == garage and not x.has("staff")):
 				continue
-			if o.get("etat", "") == etat and not o.has("noir") and not o.has("staff") and not a.depot_loin(o):
+			if o.get("etat", "") == etat and not o.has("noir") and not o.has("staff") and not a.depot_loin(o) and not a.a_ami(o):      # à deux : pas la voiture dont l'autre s'occupe
 				return o
 	return {}
 

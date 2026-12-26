@@ -456,7 +456,7 @@ func _reparer(o: Dictionary) -> bool:
 		return false
 	await _images(20)
 	await _photo("etagere")
-	if not await _presser("Prendre les pièces des ordres"):
+	if not await _presser("Prendre les pièces des voitures en cours"):
 		return false
 	await _images(10)
 	Interface.fermer_tout()

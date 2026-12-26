@@ -520,7 +520,7 @@ func _montrer_suivi(zone: String) -> String:
 	var texte := car.gestion.exporter(zone, session.prenom, a.compte_ami)
 	var nb := ceili(texte.length() / float(MORCEAU))
 	if nb > 32:
-		return "Suivi trop long pour être montré."
+		return "Les comptes de ce garage sont trop longs pour être envoyés."
 	for i in nb:
 		session.envoyer("suivi", {"i": i, "nb": nb, "t": texte.substr(i * MORCEAU, MORCEAU)})
 	return ""
@@ -579,8 +579,8 @@ func _deposer_usagees() -> String:
 		if mains.objets[i].k == "usagee" and _hote_inventaire().size() < ReglesAtelier.INV_MAX:
 			_hote_inventaire().append(mains.retirer(i))
 			n += 1
-	Interface.notifier("%d pièce(s) usagée(s) laissée(s) à l'hôte." % n, "info")
-	return "" if n > 0 or mains.nombre("usagee") == 0 else "L'inventaire de l'hôte est plein."
+	Interface.notifier("%d pièce(s) usagée(s) laissée(s) à %s." % [n, session.prenom], "info")
+	return "" if n > 0 or mains.nombre("usagee") == 0 else "L'inventaire de %s est plein." % session.prenom
 
 
 var _inventaire_hote: InventaireAtelier
@@ -852,7 +852,7 @@ func _detour(i: Interactif, phase: String) -> bool:
 		return true
 	if i.nom.begins_with("tuning:") or i.nom.begins_with("atelier:") and not i.nom.ends_with(":ordinateur"):
 		return false                            # panneaux du comptoir, de l'étagère, de la voiture : leurs boutons demandent à l'hôte
-	Interface.notifier("Vous jouez chez %s : ceci est réservé à l'hôte." % session.ami, "attention")
+	Interface.notifier("Chez %s, seul l'hôte (qui a ouvert la partie) peut faire cela." % session.ami, "attention")
 	return true
 
 
