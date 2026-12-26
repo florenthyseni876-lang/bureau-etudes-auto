@@ -16,12 +16,8 @@ extends Node
 const JEU := preload("res://scenes/jeu.tscn")
 ## Troisième élément d'un test qui limite un temps de calcul : outils/tests.sh le lance seul, après les autres.
 const MESURE := "mesure"
-## Troisième élément d'un test qui compare des règles sans toucher à la scène : ceux qui se suivent partagent la même, remise à la partie
-## neuve par une sauvegarde prise au départ. Bâtir la ville prend une à deux secondes à chaque test.
-const PARTAGE := "partage"
 
 var jeu: Jeu
-var _donnees_neuves := {}             ## tests PARTAGE : la partie neuve, à rétablir avant chacun
 
 
 ## À redéfinir : [[nom, Callable → Array [ok: bool, message: String]] ou [nom, Callable, MESURE], …]
@@ -29,21 +25,8 @@ func tests() -> Array:
 	return []
 
 
-## Partie pour un test PARTAGE : la scène du précédent s'il l'était aussi, avec les données d'une partie neuve.
-func _partie_partagee() -> void:
-	if _donnees_neuves.is_empty():
-		await _nouveau_jeu()
-		_donnees_neuves = JSON.parse_string(JSON.stringify(Sauvegarde.vers_dictionnaire()))
-		return
-	Interface.fermer_tout()
-	Partie.temps_fige = true
-	Sauvegarde.appliquer(JSON.parse_string(JSON.stringify(_donnees_neuves)))
-	await _images(3)
-
-
 ## Recharge une scène de jeu neuve (chaque test part du même état).
 func _nouveau_jeu() -> void:
-	_donnees_neuves = {}
 	if jeu:
 		jeu.queue_free()
 		await get_tree().process_frame
