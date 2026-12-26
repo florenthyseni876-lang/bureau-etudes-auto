@@ -27,6 +27,7 @@ static func quitter(arbre: SceneTree, code := 0) -> void:
 		arbre.current_scene.queue_free()
 	for i in 2:
 		await arbre.process_frame
+	FabriqueVoitures.attendre_tout()          # les modèles en calcul survivent à une partie, pas au jeu
 	vider_les_taches()
 	arbre.quit(code)
 

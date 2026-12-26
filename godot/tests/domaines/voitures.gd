@@ -227,6 +227,16 @@ func _test_performances() -> Array:
 	return [bons >= 10, "%d/%d modèles à ±5 %% : %s" % [bons, REFERENCES_WEB.size(), ", ".join(lignes)]]
 
 
+## Tous les sommets d'un modèle, en un nombre.
+func _empreinte(m: Dictionary) -> int:
+	var h := 0
+	for k: String in ["caisse", "capot", "interieur", "dessous", "baie", "lointain", "tres_loin", "ombre"]:
+		var am := m[k] as ArrayMesh
+		for s in am.get_surface_count():
+			h = hash([h, am.surface_get_arrays(s)[Mesh.ARRAY_VERTEX]])
+	return h
+
+
 ## Le préchauffage calcule les modèles en tâche de fond ; une fois fini, faire apparaître des voitures de modèles
 ## jamais instanciés ne doit pas faire sauter d'image (on mesure l'instanciation et les images suivantes).
 func _test_apparition() -> Array:
@@ -234,6 +244,18 @@ func _test_apparition() -> Array:
 	var pre: PrechauffageVoitures = jeu.get_node("ModuleVoitures/Prechauffage")
 	pre.queue_free()
 	await _images(1)
+	# une partie se ferme en plein calcul : elle n'attend rien, et les modèles commencés servent à la suivante
+	var ancien := PrechauffageVoitures.new()
+	jeu.add_child(ancien)
+	while FabriqueVoitures.en_cours() == 0:
+		await get_tree().process_frame
+	for id: String in _modeles().slice(20, 32):
+		FabriqueVoitures.preparer(id)
+	OS.delay_msec(30)
+	var ferme := Time.get_ticks_usec()
+	ancien.free()
+	var fermeture := (Time.get_ticks_usec() - ferme) / 1000.0
+	var repris := FabriqueVoitures._demandes.keys()
 	var p := PrechauffageVoitures.new()
 	var ids := ["xc60", "huracan", "trafic3", "spring"]
 	# les 66 modèles (≈ 30 s ; le lanceur accorde 10 min)
@@ -258,8 +280,13 @@ func _test_apparition() -> Array:
 		pire = maxf(pire, (Time.get_ticks_usec() - a) / 1000.0)
 		v.queue_free()
 	p.queue_free()
-	var ok := p.fini and pire < 33.0 and pire_pendant < 50.0
-	return [ok, "préchauffage de %d modèles en %.1f s (%d fils), pire image pendant le préchauffage %.1f ms ; apparition d'un modèle neuf (instanciation + 1 image) : pire %.1f ms" % [66, duree, p._paralleles, pire_pendant, pire]]
+	var pareils := not repris.is_empty() and repris.size() < 12
+	for id: String in repris:
+		var neuf := FabriqueVoitures.assembler(FabriqueVoitures._calculer_chrono(Catalogues.voiture(id)))
+		pareils = pareils and _empreinte(neuf) == _empreinte(FabriqueVoitures.modele(id))
+	var tous: bool = _modeles().all(func(id: String) -> bool: return FabriqueVoitures.est_en_cache(id))
+	var ok := p.fini and pire < 33.0 and pire_pendant < 50.0 and fermeture < 500.0 and pareils and tous
+	return [ok, "partie fermée en plein calcul en %.1f ms, %d modèle(s) repris par la suivante, identiques : %s ; " % [fermeture, repris.size(), pareils] + "préchauffage de %d modèles en %.1f s (%d fils), pire image pendant le préchauffage %.1f ms ; apparition d'un modèle neuf (instanciation + 1 image) : pire %.1f ms" % [66, duree, p._paralleles, pire_pendant, pire]]
 
 
 func _test_exterieur() -> Array:
