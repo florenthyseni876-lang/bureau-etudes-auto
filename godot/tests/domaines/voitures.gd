@@ -876,6 +876,14 @@ func _test_dessous_leve() -> Array:
 	c.separer_chassis(["amort"])
 	var grossier: Mesh = (c._pieces_chassis["amort:0"].neuve as MeshInstance3D).mesh
 	c.preparer_mecanique()               # sur le pont : calculé d'avance, rien ne change encore à l'écran
+	# la mémoire commune oublie ce modèle entre la fin du calcul et sa lecture (beaucoup d'autres voitures au travail)
+	await _images(3)
+	var bd := c._baie_detaillee
+	bd.set_process(false)
+	while not WorkerThreadPool.is_task_completed(bd.baie.tache) or not WorkerThreadPool.is_task_completed(bd.dessous.tache):
+		await get_tree().process_frame
+	BaieDetaillee._faits.clear()
+	bd.set_process(true)
 	for i in 900:
 		await get_tree().process_frame
 		if c._baie_detaillee.baie.prete() and c._baie_detaillee.dessous.prete():

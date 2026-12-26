@@ -17,13 +17,13 @@ func _nouveau_jeu() -> void:
 
 func tests() -> Array:
 	return [
-		["Entrer au garage et lever le pont (E)", _test_pont],
 		["Pièces selon la voiture : noms, prix, présence (js/44)", _test_pieces],
 		["Devis identiques à MWJ.quote (37 travaux × 5 types × 4 garages)", _test_devis],
 		["Factures sur voitures réelles identiques à evalJob", _test_factures],
 		["Notes : travail incomplet, pièce inutile, retard", _test_notes],
 		["Paie, réputation et expérience identiques à MWJ.done", _test_paie],
 		["Chaque modèle de travaux : client, devis, facture", _test_modeles],
+		["Entrer au garage et lever le pont (E)", _test_pont],
 		["Stock : prise, commande, livraison le lendemain, capacité", _test_stock],
 		["Stock : chaque nouveau jour, l'employeur remet les pièces courantes au niveau ; à son compte, non", _test_stock_du_matin],
 		["File d'attente : à la fermeture, les clients laissent leurs clés, dit une fois ; ils sont encore là", _test_file_du_soir],
@@ -370,6 +370,9 @@ func _test_valise_et_fiche() -> Array:
 	if panne.is_empty():
 		panne = a.faire_venir_client(true, {"symp": Catalogues.donnees("travaux").symptomes[0].id}, "garage1")
 	r.panne = panne.get("symp") is Dictionary and rappels.call() == 1
+	# la demande du client finit la phrase : une seule ponctuation, une seule paire de guillemets
+	var dite := a.demande_dite(panne)
+	r.phrase = dite.count("«") == 1 and dite.ends_with(" »") and a.demande_dite(entretien).ends_with(".") and not messages.any(func(x: Array) -> bool: return "« «" in str(x[0]) or "». " in str(x[0]) + " " or ".." in str(x[0]))
 	a._rappel_valise(panne)
 	r.une_fois = rappels.call() == 1
 	r.sauvee = bool(a.ecrire().valise_vue)
@@ -523,8 +526,8 @@ func _test_vidange() -> Array:
 		return [false, "étagère : " + "; ".join(j)]
 	var huile0 := a.stock.qte("garage1", "huile")
 	_panneau().choisir_onglet(0)
-	if not _panneau().appuyer("Prendre les pièces des ordres en cours"):
-		return [false, "pas de bouton « Prendre les pièces des ordres en cours »"]
+	if not _panneau().appuyer("Prendre les pièces des voitures en cours"):
+		return [false, "pas de bouton « Prendre les pièces des voitures en cours »"]
 	await _images(3)
 	Interface.fermer_tout()
 	await _images(3)
@@ -645,7 +648,7 @@ func _test_plaquettes() -> Array:
 	if not await _geste(g.comptoir, "atelier:garage1:comptoir", 0.0, j, Vector3(0, 0, 1), 1.0) or not _panneau().appuyer("Accepter le travail"):
 		return [false, "comptoir : " + "; ".join(j)]
 	await _images(2)
-	if not await _geste(g.etagere, "atelier:garage1:etagere", 0.0, j, Vector3(0, 0, 1), 1.0) or not _panneau().appuyer("Prendre les pièces des ordres en cours"):
+	if not await _geste(g.etagere, "atelier:garage1:etagere", 0.0, j, Vector3(0, 0, 1), 1.0) or not _panneau().appuyer("Prendre les pièces des voitures en cours"):
 		return [false, "étagère : " + "; ".join(j)]
 	await _images(2)
 	Interface.fermer_tout()

@@ -35,7 +35,7 @@ static func _etape(a: Atelier) -> Dictionary:
 		"commander":
 			return _but("Pièce en rupture : commandez-la", "Il manque : %s. Ordinateur du bureau, %s : livraison demain à 9 h. En attendant, avancez le démontage." % [_noms(o, l.commander), e], zone)
 		"prendre":
-			return _but("Prenez les pièces neuves à l'étagère", "Il vous faut : %s. Étagère de l'atelier, %s, puis « Prendre les pièces des ordres en cours »." % [_noms(o, l.prendre), e], zone)
+			return _but("Prenez les pièces neuves à l'étagère", "Il vous faut : %s. Étagère de l'atelier, %s, puis « Prendre les pièces des voitures en cours »." % [_noms(o, l.prendre), e], zone)
 		"monter":
 			if a.jeu.mode == "volant" and a.jeu.voiture_conduite == a.voiture_de(o):
 				return _but("Montez la voiture sur le pont", "Entrez dans le garage et arrêtez-la sur le marquage jaune, entre les deux bras du pont, puis %s pour descendre." % Reglages.nom_touche("voiture"), zone)
@@ -44,7 +44,7 @@ static func _etape(a: Atelier) -> Dictionary:
 				return _but("Replacez la voiture au milieu du pont", "%s pour reprendre le volant, puis %s." % [Reglages.nom_touche("voiture"), " et ".join(mal.conseils(a.voiture_de(o)))], zone)
 			return _but("Montez la voiture sur le pont", "Elle est garée dehors : suivez l'anneau vert, %s pour prendre le volant, puis entrez dans le garage et arrêtez-la sur le marquage jaune." % Reglages.nom_touche("voiture"), zone)
 	if not Diagnostic.trouvee(o):
-		return _but("Trouvez la panne", "Le client dit : %s. La fiche de travail montre où chercher ; changez ensuite la pièce en cause." % a.demande(o), zone)
+		return _but("Trouvez la panne", "Le client dit : %s La fiche de travail montre où chercher ; changez ensuite la pièce en cause." % a.demande_dite(o), zone)
 	var attente := " En attente de livraison : %s." % _noms(o, l.rupture) if not (l.rupture as Array).is_empty() else ""
 	var auto := " · %s : travail automatique" % Reglages.nom_touche("travail_auto") if a.auto_manque(o).is_empty() else ""      # pas avant le niveau 2
 	return _but("Réparez la voiture", "Suivez l'étape suivante ➜ et l'anneau vert. %s : guide%s.%s" % [Reglages.nom_touche("guide"), auto, attente], zone)

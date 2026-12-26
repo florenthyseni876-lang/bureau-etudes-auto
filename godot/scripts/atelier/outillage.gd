@@ -95,7 +95,7 @@ func _ready() -> void:
 ## Le chariot à côté de la voiture et les servantes le long du mur rendent le même service.
 func texte_servante() -> String:
 	var l := manquants()
-	return "Prendre les outils de ce travail : %s" % _liste(l) if not l.is_empty() else "Servante à outils : prendre ou ranger"
+	return "Prendre les outils de ce travail : %s" % _liste(l) if not l.is_empty() else "Chariot à outils : prendre ou ranger"
 
 
 func servir() -> void:
@@ -167,7 +167,7 @@ func ranger_tout() -> void:
 
 ## La servante : tous les outils, à prendre ou à ranger.
 func ouvrir() -> Panneau:
-	var p := Panneau.creer("Servante à outils", "%d outil%s sur vous" % [pris.size(), "s" if pris.size() > 1 else ""], 760.0)
+	var p := Panneau.creer("Chariot à outils", "%d outil%s sur vous" % [pris.size(), "s" if pris.size() > 1 else ""], 760.0)
 	var z := p.corps()
 	p.texte(z, "Prenez les outils du travail en cours : le bon outil et la bonne douille viennent ensuite tout seuls dans vos mains.")
 	for id: String in NOMS:

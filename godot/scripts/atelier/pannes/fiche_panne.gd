@@ -42,7 +42,7 @@ static func connu(a: Atelier, o: Dictionary) -> Array[String]:
 
 static func verdict(o: Dictionary, id: String) -> String:
 	if Catalogues.piece(id).hid:
-		return "invisible à l'œil"
+		return "rien à voir à l'œil"
 	var u := float(o.parts[id].u)
 	return "bon état" if u < 35.0 else ("usure correcte" if u < 60.0 else ("à surveiller" if u < ReglesAtelier.SEUIL else "à remplacer"))
 
@@ -55,7 +55,7 @@ static func moyens(a: Atelier, o: Dictionary) -> Array:
 		non = " : à acheter chez Pièces Auto Express"
 	elif a.niveau("electricite") < 2:
 		non = " : électricité niveau 2"
-	l.append(["Lire la valise (habitacle)" + non, o.get("codes") is Array, non == ""])
+	l.append(["Lire la valise de diagnostic (habitacle)" + non, o.get("codes") is Array, non == ""])
 	# les pièces que ce symptôme peut mettre en cause, par endroit : combien ont déjà été vues
 	var suspects := Diagnostic.suspects(o)
 	for x: Array in LIEUX:

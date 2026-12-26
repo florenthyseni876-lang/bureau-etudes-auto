@@ -430,6 +430,7 @@ func _test_vue_rue() -> Array:
 
 
 func _test_garage() -> Array:
+	Partie.jour = 2                                      # le premier jour, sans emploi, le comptoir ne propose que l'embauche
 	var ma := _ma()
 	_ruiner(ma, "batterie")
 	var loin := ma.confier("garage7")

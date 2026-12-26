@@ -232,7 +232,7 @@ static func _comptoir_coin(car: Carriere, p: Panneau, ct: Container, rouvrir: Ca
 		var retour: bool = c.everMeca
 		p.carte(ct, "Le patron se souvient de vous." if retour else "Le patron du Garage du Coin cherche un apprenti.",
 			"Pas d'entretien : on vous prend à l'essai. " + ("Vous quitterez votre poste actuel (%s). " % car.employeur().nom if c.emp != "aucun" else "") + ("Vous reprenez votre place de mécanicien (%d %% de la main-d'œuvre)." % int(float(ReglesCarriere.emploi("meca").part) * 100.0) if retour
-			else "Vous toucherez %d %% de la main-d'œuvre sur chaque voiture rendue, et vous apprendrez l'entretien de base." % int(float(ReglesCarriere.emploi("apprenti").part) * 100.0)), [],
+			else "Vous toucherez %d %% de la main-d'œuvre (le prix du travail, sans les pièces) sur chaque voiture rendue, et vous apprendrez l'entretien de base : vidanges, filtres, batteries." % int(float(ReglesCarriere.emploi("apprenti").part) * 100.0)), [],
 			[["Reprendre mon poste de mécanicien" if retour else "Devenir apprenti", func() -> void:
 				car.embaucher("meca" if retour else "apprenti")
 				p.fermer()          # au travail : la fenêtre rouverte proposait « Démissionner » à la même place

@@ -32,7 +32,7 @@ static func points_du_garage(a: Atelier, g: GarageAtelier, avec_comptoir: bool =
 		var deposees := a.ordres_de(z).filter(func(x: Dictionary) -> bool: return x.get("etat", "") == "depot").size()
 		if deposees > 0:
 			return "Comptoir : une voiture déposée, sa clé vous attend" if deposees == 1 else "Comptoir : %d voitures déposées, leurs clés vous attendent" % deposees
-		return "Comptoir : ordres en cours et clients" if a.zone_emploi() != "" else "Comptoir d'accueil", func() -> void:
+		return "Comptoir : clients et voitures en cours" if a.zone_emploi() != "" else "Comptoir d'accueil", func() -> void:
 		PanneauxAtelier.comptoir(a, z))
 	i_comptoir.raison = func() -> String:
 		var o: Dictionary = accueil.call()
@@ -50,7 +50,7 @@ static func points_du_garage(a: Atelier, g: GarageAtelier, avec_comptoir: bool =
 		var i_etagere := Interactif.creer("atelier:%s:etagere" % z, g.etagere, func() -> String:
 			var b := a.besoins(z)
 			var n: int = (b[0] as Array).size()
-			return "Étagère de pièces (%d/%d en stock)%s" % [a.stock.total(z), a.stock.capacite(z), " · %d pièce(s) à prendre pour vos ordres" % n if n > 0 else ""], func() -> void:
+			return "Étagère de pièces (%d/%d en stock)%s" % [a.stock.total(z), a.stock.capacite(z), " · %d pièce(s) à prendre pour vos voitures" % n if n > 0 else ""], func() -> void:
 			PanneauxAtelier.etagere(a, z))
 		i_etagere.visible = func() -> bool: return a.zone_travail() == z or a.payeur(z) != "" or Partie.invite and a.ordres_de(z).any(func(o: Dictionary) -> bool: return o.has("depot"))
 		i_etagere.rayon = 0.7

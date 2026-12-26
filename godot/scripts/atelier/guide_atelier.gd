@@ -18,7 +18,7 @@ static func ouvrir(a: Atelier) -> Panneau:
 	p.texte(b, "\n".join([
 		"[b]Une voiture, du début à la fin[/b]",
 		"1. [b]Accueillez le client au comptoir[/b] (visez-le, %s) : lisez sa demande et le devis, puis acceptez." % Reglages.nom_touche("interagir"),
-		"2. [b]Prenez les pièces neuves à l'étagère[/b] : « Prendre les pièces des ordres en cours ». Le stock est réel : une pièce en rupture se commande à l'ordinateur du bureau (livraison demain à 9 h).",
+		"2. [b]Prenez les pièces neuves à l'étagère[/b] : « Prendre les pièces des voitures en cours ». Le stock est réel : une pièce en rupture se commande à l'ordinateur du bureau (livraison demain à 9 h).",
 		"3. [b]Montez la voiture sur le pont[/b] (%s pour monter dans la voiture du client), centrée sur le marquage jaune, descendez, puis levez le pont à sa commande." % Reglages.nom_touche("voiture"),
 		"4. [b]Travaillez sur la voiture[/b] : capot (avant), dessous (pont levé), roues, habitacle (portière conducteur). Inspectez, démontez la pièce usée, montez la neuve.",
 		"   La vidange se fait par les gestes : bac sous le carter, bouchon, filtre, remplissage d'huile en maintenant %s, jauge." % Reglages.nom_touche("interagir"),
