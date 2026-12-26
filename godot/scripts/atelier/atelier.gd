@@ -83,7 +83,11 @@ var joueurs := 1
 ## À deux (js/41 claim, myCars) : chaque voiture a un responsable (`ordre.resp` : "h" hôte, "g" invité), le premier qui s'en occupe.
 ## L'étagère et le travail automatique ne servent que SES voitures ; on peut aider sur celle de l'autre.
 var qui := ""                       ## "" seul ; "h" ou "g" à deux (l'hôte devient "g" le temps d'un geste de l'invité)
+## Invité : réponses de l'hôte aux demandes, action → raison ("" : faite) ; absente tant qu'il n'a pas répondu.
+var reponses := {}
 var nom_ami := ""
+var nom_invite := ""                 ## à deux, chez l'hôte : prénom de l'ami
+var compte_ami := ""                 ## à deux : l'ami dans le suivi de gestion (« p: » et l'identifiant de sa partie)
 var ou_je_suis := Vector3.INF       ## position de celui qui agit, si ce n'est pas nous
 var payer_ami: Callable              ## pendant que l'hôte rend une voiture pour l'invité : payer_ami.call(job, employeur) → la part de l'invité
 var mains_ami: InventaireAtelier
@@ -1882,6 +1886,11 @@ func payeur(zone: String) -> String:
 
 
 func commander(zone: String, panier: Dictionary, mode: String) -> Dictionary:
+	if mandataire.is_valid():               # à deux : l'hôte commande, si c'est l'employeur qui paie (js/59 stkq)
+		if payeur(zone) != "emp":
+			return {"ok": false, "why": "Le compte du garage paie ces pièces : c'est %s qui commande." % nom_ami}
+		mandataire.call("commander", zone, JSON.stringify(panier))
+		return {"ok": true, "hote": true}
 	return stock.commander(zone, panier, mode, payeur(zone), t_abs(),
 		(func() -> float: return Partie.argent) if payeur(zone) == "perso" else disponible.bind(zone if payeur(zone) == "biz" else ""),
 		func(m: float, motif: String) -> void:
@@ -1979,6 +1988,8 @@ func auto_preparer(o: Dictionary) -> String:
 				besoin[id] = 1
 		if not besoin.is_empty():
 			var a_mes_frais := payeur(zone) in ["biz", "perso"]      # garage à soi : le compte paie, comme à l'ordinateur
+			if a_mes_frais and qui == "g":                           # l'ami travaille ici : il ne dépense pas notre argent
+				return "%s : %s. Le compte du garage paie : c'est %s qui commande." % [titre, noms, nom_ami]
 			var r := {"ok": false}
 			if payeur(zone) == "biz" and express_auto.is_valid() and bool(express_auto.call(zone)):      # comme les salariés (js/60) : la pièce arrive dans l'heure et demie
 				if StockAtelier.express_possible(t_abs(), "biz"):

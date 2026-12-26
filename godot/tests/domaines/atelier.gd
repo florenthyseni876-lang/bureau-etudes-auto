@@ -35,6 +35,7 @@ func tests() -> Array:
 		["Travail automatique continu : gestes un par un, voitures à la suite, livraison attendue, J arrête", _test_auto_continu],
 		["Travail automatique d'une voiture : gestes montrés, voiture laissée à rendre ; s'éloigner l'arrête", _test_auto_une],
 		["Sauvegarde de l'atelier : ordres, stock, inventaire", _test_sauvegarde],
+		["Freins, pièces : l'état relu d'un texte (partie chargée, invité) propose la même étape suivante", _test_gestes_relus],
 		["Diagnostic, valise, magasin, outils, ferraille (scénario web 12)", _test_scenario_12],
 		["Stock par les panneaux : étagère, ordinateur, patron, livraison (scénario web 43)", _test_scenario_43],
 		["Site de commande : courantes et rares, +1, +5, −1, vider le panier, sans perdre sa place", _test_catalogue],
@@ -393,6 +394,30 @@ func _test_valise_et_fiche() -> Array:
 	r.rouverte = not Reglages.fiche_repliee and PanneauxAtelier.fiche(a) == entiere
 	r.reglable = "fiche" in Reglages.ACTIONS_MODIFIABLES and Reglages.conflits("fiche").is_empty()
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %s" % [r, pliee.replace("\n", " / ")]]
+
+
+func _test_gestes_relus() -> Array:
+	var a := jeu.atelier
+	var ecarts := []
+	var etapes := 0
+	for id: String in ["plaq_av", "alternateur"]:
+		var o := a.faire_venir_client(true, {"travaux": [id], "nom": id, "mdl": "clio4", "rend": false}, "garage1")
+		a.accepter(o)
+		var p: PontElevateur = a.garage_de(o).ponts[0]
+		a.voiture_de(o).placer(p.global_position, p.global_rotation.y)
+		var g: GestesTravail = a.familles_de(o)[0]
+		for tour in 2:
+			var avant := [str(g.suivant()), g.manque()]
+			g.lire(JSON.parse_string(JSON.stringify(g.ecrire())))
+			etapes += 1
+			if [str(g.suivant()), g.manque()] != avant:
+				ecarts.append("%s : %s au lieu de %s" % [id, g.suivant(), avant[0]])
+			for i: Interactif in jeu.interactions.liste:            # un premier geste, puis de nouveau
+				if i.nom.begins_with("%s:%s:" % ["freins" if id == "plaq_av" else "pieces", o.id]) and i.est_visible() and i.pourquoi_pas() == "":
+					i.action.call()
+					break
+		a._faire_partir(o)
+	return [ecarts.is_empty() and etapes == 4, "%d états relus ; écarts : %s" % [etapes, ecarts if not ecarts.is_empty() else "aucun"]]
 
 
 func _test_file_du_soir() -> Array:

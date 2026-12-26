@@ -28,8 +28,6 @@ func _process(_delta: float) -> void:
 		return
 	if Input.is_action_just_pressed("guide"):
 		GuideAtelier.ouvrir(a)
-	elif Input.is_action_just_pressed("travail_auto") and Partie.invite:
-		Interface.notifier("À deux, le travail automatique est réservé à l'hôte.", "attention")
 	elif Input.is_action_just_pressed("travail_auto") and TravailContinu.de(jeu).en_cours():
 		TravailContinu.de(jeu).arreter()
 	elif Input.is_action_just_pressed("travail_auto"):

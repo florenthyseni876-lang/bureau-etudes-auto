@@ -13,6 +13,7 @@ extends RefCounted
 ## État (section « carriere », clé « pat.gest ») : {zid: {depuis, seq, reg, jours: {d: {p, ch, rx, pl, arr, ix, fx}}, pers, gar, hors}}.
 
 const REG_MAX := 150
+const COPIE_MAX := 4 * 1024 * 1024      ## octets : copie reçue de l'hôte, une fois décompressée
 const JOURS_MAX := 400
 const CHARGES_SAL := 0.45
 const PART_ACCUEIL := 1.0 - 0.8 / 1.1   ## js/60 : intervalle × 0,8 avec accueil, × 1,1 sans
@@ -26,6 +27,7 @@ const P0 := {"n": 0, "ca": 0.0, "achat": 0.0, "gar": 0.0, "min": 0.0, "note": 0,
 
 var carriere: Carriere
 var rnd: Callable = func() -> float: return randf()
+var copie := {}               ## chez l'autre joueur : son suivi, reçu et seulement lu ({} : le nôtre) ; voir exporter
 var garantie_active := true   ## faux : pas de retour sous garantie (tests)
 
 
@@ -63,6 +65,8 @@ static func est_joueur(q: String) -> bool:
 # ═══════════ État ═══════════
 
 func G(zid: String) -> Dictionary:
+	if not copie.is_empty():
+		return copie.g
 	var gs: Dictionary = carriere.patron.etat.gest
 	if not gs.has(zid):
 		gs[zid] = {"depuis": Partie.jour, "jours": {}}
@@ -98,30 +102,64 @@ static func P(j: Dictionary, qui: String) -> Dictionary:
 	return p
 
 
+## Copie à montrer à l'ami (js/65 snapshot), en texte compressé : ce suivi, l'équipe actuelle, le début de l'exercice. `nom` : le nôtre.
+func exporter(zid: String, nom: String, ami: String) -> String:
+	var g := _avec_equipe(zid).duplicate()
+	for q: String in ["reg", "jours", "pers", "gar"]:
+		g[q] = g[q].duplicate()
+	var equipe := _staff(zid).map(func(e: Dictionary) -> Dictionary: return {"id": e.id, "nom": e.nom, "poste": e.poste, "salaire": e.salaire, "jour": e.jour, "etat": e.etat})
+	var d := {"z": zid, "nom": nom, "moi": ami, "g": g, "staff": equipe, "ex": int(carriere.c.soc[zid].ex.debut) if carriere.c.soc.has(zid) else 1}
+	return Marshalls.raw_to_base64(JSON.stringify(d).to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP))
+
+
+## Copie reçue ; faux si elle est illisible (l'autre jeu peut envoyer n'importe quoi).
+func importer(texte: String) -> bool:
+	var octets := Marshalls.base64_to_raw(texte)
+	if octets.is_empty():
+		return false
+	var json := JSON.new()
+	if json.parse(octets.decompress_dynamic(COPIE_MAX, FileAccess.COMPRESSION_GZIP).get_string_from_utf8()) != OK or not json.data is Dictionary:
+		return false
+	var d: Dictionary = json.data
+	if not (d.get("z") is String and d.get("nom") is String and d.get("moi") is String and d.get("staff") is Array and d.get("ex") is float and d.get("g") is Dictionary):
+		return false
+	var g: Dictionary = d.g
+	if not (g.get("reg") is Array and g.get("gar") is Array and g.get("jours") is Dictionary and g.get("pers") is Dictionary and g.get("depuis") is float and g.get("hors") is float):
+		return false
+	copie = d
+	return true
+
+
 func _staff(zid: String) -> Array:
+	if not copie.is_empty():
+		return copie.staff
 	return carriere.employes.staff(zid) if carriere.employes else []
 
 
 ## Noms et postes tenus à jour avec l'équipe actuelle (js/65 withStaff).
 func _avec_equipe(zid: String) -> Dictionary:
 	var g := G(zid)
+	if not copie.is_empty():
+		return g
 	for e: Dictionary in _staff(zid):
 		g.pers[e.id] = {"nom": e.nom, "poste": e.poste, "jour": e.jour, "salaire": e.salaire}
 	return g
 
 
 func nom_de(zid: String, q: String) -> String:
-	if est_joueur(q):
+	if q == (MOI if copie.is_empty() else str(copie.moi)):
 		return "Vous"
+	if q == MOI:
+		return str(copie.nom)
 	return str(G(zid).pers.get(q, {}).get("nom", "?"))
 
 
 func poste_de(zid: String, q: String) -> String:
-	return "patron" if est_joueur(q) else str(G(zid).pers.get(q, {}).get("poste", ""))
+	return "patron" if q == MOI else str(G(zid).pers.get(q, {}).get("poste", ""))
 
 
 static func nom_poste(po: String) -> String:
-	return "Patron" if po == "patron" else str(ReglesEmployes.poste(po).get("nom", po))
+	return "Patron" if po == "patron" else "Associé" if po == "associe" else str(ReglesEmployes.poste(po).get("nom", po))
 
 
 func est_accueil(zid: String, q: String) -> bool:
@@ -324,7 +362,7 @@ func periode(zid: String, k: String) -> Dictionary:
 		"mois":
 			de = t - 29
 		"ex":
-			var s: Dictionary = carriere.c.soc.get(zid, {})
+			var s: Dictionary = carriere.c.soc.get(zid, {}) if copie.is_empty() else {"ex": {"debut": copie.ex}}
 			if not s.is_empty():
 				de = int(s.ex.debut)
 	de = maxi(de, dep)
@@ -525,9 +563,11 @@ func bord(zid: String, k: String) -> Dictionary:
 	var sg := somme_garage(zid, per.de, per.a)
 	var joueur := {"n": 0, "ca": 0.0}
 	var employes := {"n": 0, "ca": 0.0}
+	var joueurs := 0
 	for q: String in _personnes(zid, per.de, per.a):
 		var s := somme_personne(zid, q, per.de, per.a)
 		var o := joueur if est_joueur(q) else employes
+		joueurs += 1 if est_joueur(q) else 0
 		o.n = int(o.n) + int(s.n)
 		o.ca = r2(float(o.ca) + float(s.ca))
 	var ca := r2(float(sg.rx.get("atelier", 0.0)) + float(sg.rx.get("autres", 0.0)))
@@ -564,7 +604,7 @@ func bord(zid: String, k: String) -> Dictionary:
 			ch += float(x.ch[c])
 		return {"lab": t.lab, "ca": r2(rx), "ch": r2(ch), "b": r2(rx - ch)})
 	return {"per": per, "ca": ca, "atelier": float(sg.rx.get("atelier", 0.0)), "autresRx": float(sg.rx.get("autres", 0.0)), "ch": sg.ch, "charges": charges,
-		"benefice": r2(ca - charges), "sansVous": r2(ca - charges - marge_joueur), "joueur": joueur, "employes": employes, "top": top, "serie": serie, "nRec": nb,
+		"benefice": r2(ca - charges), "sansVous": r2(ca - charges - marge_joueur), "joueur": joueur, "joueurs": joueurs, "employes": employes, "top": top, "serie": serie, "nRec": nb,
 		"aff": {"arr": sg.arr, "parJour": r2(float(sg.arr) / maxf(1.0, float(per.jours))), "indice": r2(float(sg.ix) / float(sg.arr)) if int(sg.arr) > 0 else null},
 		"vide": (g.jours as Dictionary).is_empty() and (g.reg as Array).is_empty()}
 
