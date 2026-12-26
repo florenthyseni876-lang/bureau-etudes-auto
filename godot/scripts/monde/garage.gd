@@ -628,6 +628,8 @@ func _api_positions() -> void:
 	for p: Vector3 in [place_client_garee - Vector3(sens * 6.0, 0, 0), _sur_rue(W(portes_u[portes_u.size() - 1], 0).x + sens * 5.5, Ville.STATIONNEMENT)]:
 		if cour.has_point(Vector2(p.x, p.z)) and p.distance_to(place_client_garee) > 5.0:
 			places_clients.append(p)
+	for p in places_clients:                  # un conducteur s'arrête à un mètre près : la voiture reste « dans la cour »
+		cour = cour.expand(Vector2(p.x - 1.2, p.z)).expand(Vector2(p.x + 1.2, p.z))
 	if comptoir:
 		place_client = comptoir.global_position + (W(0, 0) - W(0, 1)).normalized() * 1.1
 		place_client.y = 0.0

@@ -619,11 +619,36 @@ func _but_garage() -> Dictionary:
 		"pret": "Tout est prêt : %s est à vendre, à crédit avec %s d'apport. Voyez sa porte." % [p.nom, Partie.euros(apport)]}
 
 
+## Le fondateur : ce que sa marque attend de lui, et où (son siège). Le temps de la marque ne passe qu'à cet écran. [] ou [{id, titre, manque, zone}].
+func _but_marque() -> Array:
+	var G := marque.G
+	if G.is_empty():
+		return []
+	var lieu := str((c.foundedIn as Dictionary).get("id", "")) if c.get("foundedIn") is Dictionary else ""
+	var ou := "au siège de %s (%s)" % [G.co, "terrain industriel" if lieu == "" else str(c.foundedIn.usine)]
+	var modeles: Array = G.models
+	var titre := "Diriger %s" % G.co
+	var quoi := "Ventes, usine, recherche et nouveaux modèles : %s. Le temps de la marque ne passe que là-bas." % ou
+	if bool(G.over):
+		titre = "%s a fait faillite" % G.co
+		quoi = "Tournez la page %s : vous pourrez reprendre un emploi, et fonder une autre marque plus tard." % ou
+	elif G.get("wiz") != null:
+		titre = "Terminer la conception de « %s »" % marque.S.name
+		quoi = "Reprenez-la %s." % ou
+	elif modeles.is_empty():
+		titre = "Concevoir votre première voiture"
+		quoi = "Le bureau d'études vous attend %s." % ou
+	elif not modeles.any(func(m: Dictionary) -> bool: return m.st == "prod" or m.st == "dev"):
+		titre = "Concevoir une nouvelle voiture"
+		quoi = "Plus aucun modèle en vente : préparez le suivant %s." % ou
+	return [{"id": "marque", "titre": titre, "manque": [quoi], "zone": lieu if lieu != "" else "terrain", "faisable": true}]
+
+
 ## Buts à long terme, dans l'ordre : {id, titre, manque: ce qui reste à remplir, zone, pret: quoi faire quand rien ne manque}.
 func objectifs() -> Array:
 	var g := []
 	if c.emp == "fondateur":
-		return g
+		return _but_marque()
 	var e := employeur()
 	var pr := ReglesCarriere.promotion()
 	var occupe := func(ids: Array) -> bool: return ids.has(c.emp)
@@ -699,11 +724,11 @@ func but_voiture() -> Array:
 			("%s comptant" % Partie.euros(net)) if Partie.argent >= net else "%s maintenant puis à crédit" % Partie.euros(apport), Reglages.nom_touche("carte")]}]
 
 
-## Objectif courant (js/42 currentGoal) : la voiture à rejoindre ou à l'essai, le tutoriel, le but choisi dans « Ma carrière », les premiers pas
+## Objectif courant (js/42 currentGoal) : la voiture à rejoindre ou à l'essai, la fin de journée, le tutoriel, le but choisi dans « Ma carrière », les premiers pas
 ## du patron, sinon le premier but à long terme. Un but dont tout est rempli passe devant les autres : sans cela, la reprise du garage n'était
 ## jamais proposée. Un patron ne se voit jamais proposer un emploi. {titre, aide, zone, voiture?}.
 func objectif_courant() -> Dictionary:
-	for t: Dictionary in [_voiture_a_rejoindre(), tutoriel()]:
+	for t: Dictionary in [_voiture_a_rejoindre(), _fin_de_journee(), tutoriel()]:
 		if not t.is_empty():
 			t.tuto = true
 			return t
@@ -713,7 +738,7 @@ func objectif_courant() -> Dictionary:
 	for x: Dictionary in (but_voiture() if but() == "voiture" else []) + g:
 		if x.id == but():
 			return _affiche(x)
-	var pas := PremiersPasPatron.etape(self)
+	var pas := PremiersPasPatron.etape(self) if c.emp != "fondateur" else {}      # sa marque passe avant les garages qu'il a gardés
 	if not pas.is_empty():
 		pas.tuto = true
 		return pas
@@ -741,6 +766,8 @@ func _affiche(o: Dictionary) -> Dictionary:
 	var lieu: Variant = employeur().zone
 	if c.emp in ["patron", "proprio", "ing"] or lieu == null:
 		return {"titre": o.titre, "aide": str((o.manque as Array)[0]), "zone": o.zone}
+	if c.emp == "apprenti":              # « Rendre 2 voitures de plus » le dit déjà
+		return {"titre": o.titre, "aide": "\n".join(o.manque), "zone": str(lieu)}
 	return {"titre": o.titre, "aide": "%s\nEn attendant, réparez des voitures : vous y gagnez argent et expérience." % (o.manque as Array)[0], "zone": str(lieu)}
 
 
@@ -769,6 +796,25 @@ func _voiture_a_rejoindre() -> Dictionary:
 			return {"titre": reste, "aide": "La voiture est au repère jaune : %s pour prendre le volant." % Reglages.nom_touche("voiture"), "zone": "", "voiture": true}
 		return {"titre": reste, "aide": "Roulez où vous voulez. À la fin, votre voiture vous est rendue là où vous êtes. Pour l'acheter, revenez voir le vendeur.", "zone": str(essai.get("conc", ""))}
 	return {"titre": "Prenez le volant de votre voiture", "aide": "Elle est au repère jaune : %s pour monter." % Reglages.nom_touche("voiture"), "zone": "", "voiture": true}
+
+
+## Garage fermé et plus rien en cours : on va dormir. Sans cela, la fiche ne disait rien et l'on attendait 8 h, onze minutes durant.
+## Pour un salarié seulement : un patron a son bureau et ses soirées. Rien non plus pour qui a choisi de ne pas être guidé.
+func _fin_de_journee() -> Dictionary:
+	if jeu == null or jeu.atelier == null or not Immobilier.fait_nuit() or c.emp in ["aucun", "patron", "proprio", "ing", "fondateur"] or but() == AUCUN_BUT or jeu.atelier.zone_emploi() == "":
+		return {}
+	if jeu.atelier.ordres.any(func(o: Dictionary) -> bool: return o.get("etat", "") in ["arrivee", "accueil", "travail"] and not o.has("staff") and not _attend_livraison(o)):
+		return {}
+	return {"titre": "Fin de journée : allez dormir", "aide": "Le garage rouvre à 8 h. %s à la porte de chez vous, puis « Dormir » : la nuit passe d'un coup." % Reglages.nom_touche("interagir"), "zone": "appart"}
+
+
+## Tout ce qu'il reste à monter sur cette voiture est commandé : rien à y faire avant la livraison, donc rien qui empêche d'aller dormir.
+func _attend_livraison(o: Dictionary) -> bool:
+	if o.etat != "travail" or not Diagnostic.trouvee(o):
+		return false
+	var reste := Diagnostic.a_remplacer(o).filter(func(id: String) -> bool: return not o.done.has(id))
+	var rupture: Array = PremierClient.pieces(jeu.atelier, o).rupture
+	return not reste.is_empty() and reste.all(func(id: String) -> bool: return rupture.has(id))
 
 
 var _repere := "?"
