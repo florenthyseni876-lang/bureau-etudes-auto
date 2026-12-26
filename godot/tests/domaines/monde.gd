@@ -41,6 +41,7 @@ func tests() -> Array:
 		["Fin de partie : les actions des portes sont oubliées", _test_portes_oubliees],
 		["Lumière du jour : enrobé sombre, brume au loin seulement", _test_lumiere],
 		["Cour du studio : décor fusionné", _test_cour],
+		["Pièces fondues : formes lues une fois, mêmes sommets", _test_formes_fondues],
 		["Réserve agrandie : rayonnages visibles dans chaque garage", _test_reserve],
 		["Commerces : devantures nommées, variées, sans maillage de plus", _test_commerces],
 		["Arbres : une essence par rue, un maillage léger par essence, feuilles découpées", _test_arbres],
@@ -405,6 +406,34 @@ func _test_commerces() -> Array:
 
 ## Neuf essences ; un arbre entier (tronc et feuillage) tient dans un maillage de moins de 520 triangles et une seule matière ;
 ## les arbres d'une même rue sont de la même essence ; les tronçons de rue restent dégagés sous les couronnes (1,9 m).
+## La fusion ne relit pas chaque pièce : ce qu'elle pose doit être, sommet par sommet, ce que ces pièces montraient.
+func _test_formes_fondues() -> Array:
+	var racine := Node3D.new()
+	add_child(racine)
+	var mat := Outils3D.materiau(Color(0.3, 0.5, 0.7))
+	var pieces: Array[MeshInstance3D] = []
+	pieces.append(Outils3D.boite(racine, Vector3(1.3, 0.2, 2.7), Vector3(3, 1, -2), mat))
+	pieces.append(Outils3D.boite(racine, Vector3(1.3, 0.2, 2.7), Vector3(-3, 1, -2), mat))
+	pieces.append(Outils3D.boite(racine, Vector3(0.4, 5.0, 0.4), Vector3(0, 2, 0), mat))
+	pieces.append(Outils3D.cylindre(racine, 0.3, 1.2, Vector3(1, 0, 1), mat, 12))
+	pieces.append(Outils3D.cylindre(racine, 0.3, 1.2, Vector3(2, 0, 1), mat, 12))
+	(pieces[4].mesh as CylinderMesh).top_radius = 0.05          # retouché après coup : il ne doit pas ressembler à son voisin
+	pieces[1].rotation.y = 0.7
+	var partage := pieces[0].mesh == pieces[1].mesh and pieces[3].mesh != pieces[4].mesh
+	var attendus := PackedVector3Array()
+	for m in pieces:
+		attendus.append_array(m.transform * (m.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+	Outils3D.fusionner(racine)
+	var obtenus: PackedVector3Array = (racine.get_child(0) as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+	var ecart := 0.0
+	if obtenus.size() == attendus.size():
+		for i in obtenus.size():
+			ecart = maxf(ecart, obtenus[i].distance_to(attendus[i]))
+	var seul := racine.get_child_count() == 1
+	racine.queue_free()
+	return [partage and seul and obtenus.size() == attendus.size() and ecart < 1e-5, "%d sommets sur %d, écart %.6f m" % [obtenus.size(), attendus.size(), ecart]]
+
+
 func _test_arbres() -> Array:
 	var erreurs: Array[String] = []
 	var tailles: Array[int] = []
