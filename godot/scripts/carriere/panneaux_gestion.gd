@@ -75,9 +75,10 @@ static func ouvrir(car: Carriere, zone: String, onglet := 0) -> Panneau:
 	var o_rentabilite := p.onglet("Rentabilité")
 	p.plus_tard(o_rentabilite, func() -> void: _rentabilite(car, p, o_rentabilite, zone, rouvrir))
 	p.choisir_onglet(onglet)
-	p.bouton_pied("Bureau", func() -> void:
-		p.fermer()
-		PanneauxEmployes.bureau(car, zone))
+	if ge.copie.is_empty():              # chez l'autre joueur, on regarde seulement
+		p.bouton_pied("Bureau", func() -> void:
+			p.fermer()
+			PanneauxEmployes.bureau(car, zone))
 	p.bouton_pied("Fermer", p.fermer, true)
 	Interface.ouvrir(p)
 	return p
@@ -101,10 +102,12 @@ static func _bord(ge: Gestion, p: Panneau, o: Container, zone: String, rouvrir: 
 	l.append(["Bénéfice", _eu(b.benefice, true)])
 	p.carte(o, "%s : chiffre d'affaires %s · bénéfice %s" % [_maj(b.per.txt), _eu(b.ca), _eu(b.benefice, true)], "", l, [], ok)
 	var tot := float(b.joueur.ca) + float(b.employes.ca)
-	p.carte(o, "Qui rapporte ?", "Ce que le garage rapporte sans vous : bénéfice moins la marge de vos propres voitures, ce qu'il gagne quand vous travaillez ailleurs.", [
-		["Vous", "%s · %s · %s" % [_eu(b.joueur.ca), _voit(b.joueur.n), Gestion.pct(float(b.joueur.ca) / tot) if tot > 0.0 else "—"]],
+	var a_deux: bool = not ge.copie.is_empty() or int(b.joueurs) > 1          # deux joueurs dans ces comptes
+	p.carte(o, "Qui rapporte ?", "Ce que le garage rapporte sans les joueurs : bénéfice moins la marge des voitures faites par les joueurs." if a_deux
+		else "Ce que le garage rapporte sans vous : bénéfice moins la marge de vos propres voitures, ce qu'il gagne quand vous travaillez ailleurs.", [
+		["Les joueurs" if a_deux else "Vous", "%s · %s · %s" % [_eu(b.joueur.ca), _voit(b.joueur.n), Gestion.pct(float(b.joueur.ca) / tot) if tot > 0.0 else "—"]],
 		["Les employés", "%s · %s · %s" % [_eu(b.employes.ca), _voit(b.employes.n), Gestion.pct(float(b.employes.ca) / tot) if tot > 0.0 else "—"]],
-		["Le garage sans vous", _eu(b.sansVous, true)]])
+		["Le garage sans les joueurs" if a_deux else "Le garage sans vous", _eu(b.sansVous, true)]])
 	var c := p.carte_prete(o, "Par %s : recettes, charges, bénéfice" % ge.pas(zone).nom)
 	_barres(c.get_child(0), (b.serie as Array).map(func(x: Dictionary) -> Dictionary:
 		return {"lab": x.lab, "valeurs": [[x.ca, Color(0.4, 0.62, 0.95)], [x.ch, Color(0.6, 0.63, 0.68)], [x.b, COULEURS.ok if float(x.b) >= 0.0 else COULEURS.bad]]}))
@@ -124,9 +127,8 @@ static func _registre(car: Carriere, p: Panneau, o: Container, zone: String, rou
 	var f: Dictionary = vue.f
 	var gens := [["", "Tout le monde"]]
 	for q: String in ge.G(zone).pers:
-		if not Gestion.est_joueur(q):
-			gens.append([q, ge.nom_de(zone, q)])
-	gens.append([Gestion.MOI, "Vous"])
+		gens.append([q, ge.nom_de(zone, q)])
+	gens.append([Gestion.MOI, ge.nom_de(zone, Gestion.MOI)])
 	var cats := [["", "Tous les travaux"]]
 	for k: String in Gestion.CAT:
 		cats.append([k, Gestion.CAT[k]])

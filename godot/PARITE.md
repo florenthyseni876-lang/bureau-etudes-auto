@@ -93,12 +93,12 @@ Plus rien.
 | Action | Web | Godot | |
 |---|---|---|---|
 | Accepter, prendre une voiture, inspecter, valise, démonter, monter, gestes, pont, essai, rendre, tuning, voitures déposées | oui | oui | fait |
-| Commander une pièce chez l'employeur, qui paie (`59` l. 109) | oui | non : ordinateur réservé à l'hôte | à trancher |
-| Travail automatique, touche J (`55`) | oui | non, dit à l'écran | à confirmer |
+| Commander une pièce chez l'employeur, qui paie (`59` l. 109) | oui | oui : l'hôte vérifie et commande ; au compte d'un garage, non | fait |
+| Travail automatique, touche J (`55`) | oui | oui : l'hôte exécute chaque geste ; les pièces usagées vont à l'hôte, comme à l'établi | fait |
 | Acheter pièces et outils avec son argent, banque, école, concessions | oui | non : son argent reste dans sa propre partie | écart voulu |
 | Vendre à la ferraille ou d'occasion | oui | non : l'établi rend ses pièces à l'hôte | écart voulu |
 | Embaucher, régler le garage (`60`, `66`) | non | non | pareil |
-| Voir le suivi de gestion (`65`) et les parts d'un garage commun (`57`) | oui | parts oui, suivi non | à trancher |
+| Voir le suivi de gestion (`65`) et les parts d'un garage commun (`57`) | oui | oui : copie en lecture, à l'ordinateur d'un garage de l'hôte | fait |
 
 ## Tableau par fichier
 

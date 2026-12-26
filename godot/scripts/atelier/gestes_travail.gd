@@ -151,7 +151,13 @@ static func reprendre(ici: Dictionary, lu: Dictionary, dedans := false) -> void:
 		elif a is Array and b is Array:
 			_reprendre_liste(a, b)
 		else:
-			ici[k] = b
+			ici[k] = _comme(a, b)
+
+
+## Un nombre lu dans un texte JSON est toujours à virgule : un entier d'ici le reste, sinon `[3.0].has(3)` ne le trouve plus (étape
+## suivante fausse après un chargement, et chez l'invité).
+static func _comme(ici: Variant, lu: Variant) -> Variant:
+	return int(lu) if ici is int and lu is float and lu == floorf(lu) else lu
 
 
 static func _reprendre_liste(ici: Array, lu: Array) -> void:
@@ -164,7 +170,7 @@ static func _reprendre_liste(ici: Array, lu: Array) -> void:
 		elif ici[i] is Array and lu[i] is Array:
 			_reprendre_liste(ici[i], lu[i])
 		else:
-			ici[i] = lu[i]
+			ici[i] = _comme(ici[i], lu[i])
 
 
 ## La pièce est posée (neuve) : l'ordre la compte comme remplacée, son usure repart à zéro.

@@ -333,6 +333,7 @@ func _animer(entree: Dictionary, delta: float) -> void:
 	_roulis += (r_cible - _roulis) * k
 	carrosserie.suspendu.rotation = Vector3(_tangage, 0, _roulis)
 	# son
+	son.du_joueur = pilote
 	son.actif = pilote or not commande_externe.is_empty()
 	son.rpm = p.gmp.rpm if son.actif else 0.0
 	son.charge = clampf(float(entree.get("gaz", 0.0)), 0.0, 1.0)

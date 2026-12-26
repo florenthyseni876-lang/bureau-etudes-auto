@@ -30,6 +30,8 @@ func tests() -> Array:
 		["Buts du patron : ses objectifs finis, un autre garage, puis sa marque ; jamais un emploi", _test_buts_du_patron],
 		["Heures sautées (nuit, long travail) : toutes comptent pour la voisine et les annonces d'occasion", _test_heures_sautees],
 		["L'horloge qui tourne image par image : chaque minute compte pour l'équipe et la cour, comme un long travail ou une nuit", _test_minutes_une_a_une],
+		["Un salarié répare et rend une voiture, à l'horloge du jeu, sans un geste du joueur", _test_salarie_seul],
+		["Partie enregistrée avant la correction des minutes, relue : ni rattrapage, ni argent, salaire ou dépôt changé ; l'équipe reprend", _test_partie_ancienne],
 		["Dix nuits dans la cour (vide, un travail par jour, voitures oubliées, flaques, bâche) : l'agacement de chaque matin = web", _test_dix_nuits],
 		["Fondateur : l'objectif suit sa marque, au siège, jusqu'à la faillite", _test_but_du_fondateur],
 		["Recruter : le jeu prévient quand il n'y a plus de pont pour un salarié de plus, sans l'interdire", _test_manque_de_ponts],
@@ -710,6 +712,70 @@ func _test_minutes_une_a_une() -> Array:
 	no.avancer()
 	r.nuit = _egal(no.gauge(), maxf(0.0, 11.0 - float(no.K.decay) - float(no.K.decayCalme)) + 1.0)
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; fatigue %.2f, agacement %.1f" % [r, float(e.fatigue), no.gauge()]]
+
+
+## Rien n'avance l'heure à la main : c'est l'horloge de la partie, un soixantième de minute par image.
+func _test_salarie_seul() -> Array:
+	var car := _devenir_patron()
+	var a := jeu.atelier
+	var z := "garage1"
+	Partie.jour = 3
+	Partie.minute = 9.0 * 60.0
+	car.employes.G(z).cv.append(ReglesEmployes.cv(car.employes.rnd, z, "mecanicien", 0.5, "cvt", 3))
+	car.employes.embaucher(z, "cvt", 2100.0)
+	var e: Dictionary = car.employes.staff(z)[0]
+	car.employes.G(z).next = 1e12                        # aucun autre client
+	a.stock.ajouter(z, "batterie", 1)
+	while not FabriqueVoitures.demander("p208"):
+		await _images(1)
+	var o := a.client_equipe(z, {"travaux": ["batterie"], "nom": "Batterie", "mdl": "p208"}, {"niveaux": func(_c: String) -> int: return 6, "niv_max": 5})
+	var rendues := []
+	var compter := func(nom: String, d: Dictionary) -> void:
+		if nom == "atelier:voiture_equipe":
+			rendues.append(d)
+	Partie.evenement.connect(compter)
+	var compte := float(car.societe(z).compte)
+	var fige := Partie.temps_fige
+	Partie.temps_fige = false
+	var images := 0
+	while rendues.is_empty() and images < 60 * 180:      # trois heures de jeu au plus
+		await _images(1)
+		images += 1
+	Partie.temps_fige = fige
+	Partie.evenement.disconnect(compter)
+	var ok: bool = not o.is_empty() and rendues.size() == 1 and str(rendues[0].get("emp", "")) == str(e.id) and float(car.societe(z).compte) > compte
+	return [ok, "rendue après %d min de jeu, %d images ; compte %s → %s" % [int(Partie.minute - 540.0), images, Partie.euros(compte), Partie.euros(float(car.societe(z).compte))]]
+
+
+## partie_avant_minutes.json : écrite par la version d'avant (outils/temps_reel.sh ecrire), jour 5 à 15 h, un salarié qui attend deux livraisons.
+func _test_partie_ancienne() -> Array:
+	const F := "res://tests/domaines/partie_avant_minutes.json"
+	var car := _car()
+	var ici := Sauvegarde.vers_dictionnaire()
+	var fige := Partie.temps_fige
+	Partie.temps_fige = true
+	Partie.jour = 1
+	Partie.minute = 480.0
+	await _images(3)                                     # l'horloge de cette partie-ci a tourné : le chargement la fait sauter de quatre jours
+	var lu: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(F))
+	Sauvegarde.appliquer(lu)
+	await _images(10)
+	var r := {}
+	var e: Dictionary = car.employes.staff("garage1")[0]
+	r.heure = Partie.jour == 5 and _egal(Partie.minute, 900.0)
+	r.argent = _egal(Partie.argent, 2000.0) and _egal(float(car.societe("garage1").compte), 3307.87) and _egal(float(car.societe("garage6").compte), 3000.0)
+	r.salarie = float(e.salaire) == 2100.0 and _egal(float(e.fatigue), 39.72)
+	r.depots = car.depots.en_attente("garage1").size() == 1 and car.depots.en_attente("garage6").size() == 2
+	r.reste = jeu.atelier.stock.cmd.size() == 2 and _egal(car.noir.gauge(), 12.0)
+	# les livraisons de 16 h arrivent, il s'y remet
+	for i in 90:
+		Partie.minute += 1.0
+		await _images(1)
+	r.reprend = jeu.atelier.stock.cmd.is_empty() and float(e.fatigue) > 40.0
+	Sauvegarde.appliquer(JSON.parse_string(JSON.stringify(ici)))
+	await _images(3)
+	Partie.temps_fige = fige
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; fatigue %.2f, compte %.2f" % [r, float(e.fatigue), float(car.societe("garage1").compte)]]
 
 
 ## Dix nuits du mardi 19 h 30, dans sept cours différentes : l'agacement chaque matin à 7 h 30 est celui du web, l'horloge sautant d'un coup.
