@@ -11,6 +11,7 @@ extends RefCounted
 
 const JOURS := ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"]
 const JA := ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"]
+const NOUVEAU_JOUR := 360      ## js/40 : la voisine se calme à 6 h du matin
 const K := {"remise": 0.85, "aeHausse": 1.12, "aeDemande": 1.5, "cotis": 0.22, "decay": 6, "decayCalme": 4,
 	"seuilPlainte": 30, "seuilMenace": 60, "seuilDenonce": 85, "tauxAnnonce": [0, 0.09, 0.15],
 	"matPrix": {"chandelles": 1.1, "boulonneuse": 2, "bache": 1.5, "horaires": 0.3, "absorbant": 0.18},
@@ -672,19 +673,23 @@ func jour_suivant(_d: int) -> void:
 		Interface.notifier("Dimanche : le voisinage est au repos, le bruit sera doublement remarqué.", "info")
 
 
-## Appelé à chaque image : minutes et heures écoulées.
+## Appelé à chaque image : minutes, heures et jours écoulés.
 func avancer() -> void:
 	var t := t_abs()
 	if _derniere_minute < 0.0 or t < _derniere_minute:
 		_derniere_minute = t
 		return
-	var nb := mini(int(t - _derniere_minute), 1440)
-	for i in nb:
-		minute()
-	var heures := Partie.heures_passees(_derniere_minute, t)
-	_derniere_minute = t
-	for h: int in heures:
-		heure_suivante(h)
+	_derniere_minute = Partie.rejouer(_derniere_minute, t, _instant)
+
+
+## Une minute de l'horloge : la minute, l'heure pleine, puis à 6 h le nouveau jour (js/40 stepMin).
+func _instant() -> void:
+	minute()
+	var m := int(Partie.minute)
+	if m % 60 == 0:
+		heure_suivante(m / 60)
+	if m == NOUVEAU_JOUR:
+		jour_suivant(Partie.jour)
 
 
 # ═══════════ Achats, annonces, voisine, statut ═══════════

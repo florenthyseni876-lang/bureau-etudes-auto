@@ -29,6 +29,8 @@ func tests() -> Array:
 		["Objectif : une compétence qui ne démarre que par un stage le dit, et mène au centre de formation", _test_stage_obligatoire],
 		["Buts du patron : ses objectifs finis, un autre garage, puis sa marque ; jamais un emploi", _test_buts_du_patron],
 		["Heures sautées (nuit, long travail) : toutes comptent pour la voisine et les annonces d'occasion", _test_heures_sautees],
+		["L'horloge qui tourne image par image : chaque minute compte pour l'équipe et la cour, comme un long travail ou une nuit", _test_minutes_une_a_une],
+		["Dix nuits dans la cour (vide, un travail par jour, voitures oubliées, flaques, bâche) : l'agacement de chaque matin = web", _test_dix_nuits],
 		["Fondateur : l'objectif suit sa marque, au siège, jusqu'à la faillite", _test_but_du_fondateur],
 		["Recruter : le jeu prévient quand il n'y a plus de pont pour un salarié de plus, sans l'interdire", _test_manque_de_ponts],
 		["Ma carrière : le joueur choisit son but, ou aucun ; enregistré ; un but atteint rend la main", _test_choisir_but],
@@ -618,9 +620,9 @@ func _test_heures_sautees() -> Array:
 	Partie.jour = 4
 	Partie.minute = 7.0 * 60.0 + 30.0
 	no.avancer()                                     # 20 h à 7 h : douze heures
-	r.nuit = _egal(no.gauge(), 17.0)
+	r.nuit = _egal(no.gauge(), 7.0)                 # 5 + 11 jusqu'à 6 h, − 10 pour la nuit calme, + 1 à 7 h
 	no.avancer()
-	r.une_fois = _egal(no.gauge(), 17.0)
+	r.une_fois = _egal(no.gauge(), 7.0)
 	no.n.flaques = []
 	var oc := jeu.atelier.occasion
 	var tirages := [0]
@@ -656,6 +658,114 @@ func _test_heures_sautees() -> Array:
 	r.chargee = _egal(no.gauge(), jauge) and tirages[0] == 0
 	oc.etat.ann = []
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; jauge %.1f, tirages %d" % [r, no.gauge(), tirages[0]]]
+
+
+## À soixante images par seconde, l'horloge avance d'un soixantième de minute à la fois : aucune minute ne doit se perdre. Un long travail
+## ou une nuit les joue d'un coup, chacune à son heure (js/40 addMin).
+func _test_minutes_une_a_une() -> Array:
+	var car := _devenir_patron()
+	var eq := car.employes
+	var no := car.noir
+	var r := {}
+	var e := ReglesEmployes.employe(ReglesEmployes.cv(func() -> float: return 0.5, "garage1", "receptionniste", 1.0, "cv1", 1), "e1", 1500.0, 1, 0)
+	(eq.G("garage1").staff as Array).append(e)
+	Partie.jour = 3
+	Partie.minute = 10.0 * 60.0
+	eq._derniere = -1.0
+	eq.avancer()
+	e.fatigue = 0.0
+	for i in 60 * 30:
+		Partie.minute += 1.0 / 60.0
+		eq.avancer()
+	r.equipe = _egal(float(e.fatigue), 30 * 0.04, 0.05)
+	# un travail qui finit après la fermeture : les minutes d'avant 19 h restent des minutes ouvertes
+	Partie.minute = 18.0 * 60.0
+	eq._derniere = -1.0
+	eq.avancer()
+	e.fatigue = 0.0
+	Partie.minute = 20.0 * 60.0
+	eq.avancer()
+	r.a_son_heure = _egal(float(e.fatigue), 59 * 0.04, 0.05) and _egal(Partie.minute, 1200.0) and Partie.jour == 3
+	# la cour : une demande périmée s'en va sans qu'on ait à travailler ou à dormir
+	_remise_noir(no)
+	no._derniere_minute = -1.0
+	Partie.minute = 10.0 * 60.0
+	no.avancer()
+	no.n.dem = [{"id": "d1", "client": "Essai", "exp": no.t_abs() + 5.0}]
+	for i in 60 * 10:
+		Partie.minute += 1.0 / 60.0
+		no.avancer()
+	r.demande = (no.n.dem as Array).is_empty()
+	# la nuit : l'agacement monte jusqu'à 6 h, redescend à 6 h, remonte ensuite (js/43 onHour, onDay)
+	_remise_noir(no)
+	no.n.flaques = [{}, {}, {}, {}]
+	no.n.gauge = 0.0
+	no.n.actJour = false
+	Partie.minute = 19.0 * 60.0 + 10.0
+	no._derniere_minute = -1.0
+	no.avancer()
+	Partie.jour = 4
+	Partie.nouveau_jour.emit(4)
+	Partie.minute = 7.0 * 60.0 + 30.0
+	no.avancer()
+	r.nuit = _egal(no.gauge(), maxf(0.0, 11.0 - float(no.K.decay) - float(no.K.decayCalme)) + 1.0)
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; fatigue %.2f, agacement %.1f" % [r, float(e.fatigue), no.gauge()]]
+
+
+## Dix nuits du mardi 19 h 30, dans sept cours différentes : l'agacement chaque matin à 7 h 30 est celui du web, l'horloge sautant d'un coup.
+func _test_dix_nuits() -> Array:
+	var car := _car()
+	var no := car.noir
+	var a := jeu.atelier
+	var ecarts: Array[String] = []
+	var bilan: Array[String] = []
+	var libre := no.rnd
+	no.rnd = func() -> float: return 0.999                 # ni demande, ni dénonciation, ni fuite
+	var avancer := func(m: float) -> void:
+		Partie.minute += m
+		while Partie.minute >= 1440.0:
+			Partie.minute -= 1440.0
+			Partie.jour += 1
+		no.avancer()
+	for x: Dictionary in JSON.parse_string(FileAccess.get_file_as_string(REFERENCES_NOIR)).nuits:
+		_remise_noir(no)
+		no.n.merge({"ae": true, "ban": 0, "annonce": null, "dem": [], "rdv": [], "ctlPending": null}, true)
+		if int(x.bache) == 1:
+			no.n.mat.bache = 1
+			no.n.bacheOn = true
+		if int(x.pneu) == 1:
+			no.n.mat.boulonneuse = 1
+			no.n.mode = "pneu"
+		for i in int(x.flaques):
+			(no.n.flaques as Array).append({"x": 0.0, "z": 0.0, "r": 0.5})
+		Partie.jour = 2
+		Partie.minute = 1170.0
+		no._derniere_minute = -1.0
+		no.avancer()
+		var matins: Array[float] = []
+		for i in 10:
+			a.ordres = a.ordres.filter(func(o: Dictionary) -> bool: return not o.has("essai_nuit"))
+			for k in int(x.dorment):
+				a.ordres.append({"id": "d%d" % k, "noir": {}, "essai_nuit": true, "arrive_noir": Partie.jour * 1440.0 + 960.0})
+			for k in int(x.vieilles):
+				a.ordres.append({"id": "v%d" % k, "noir": {}, "essai_nuit": true, "arrive_noir": 1.0})
+			avancer.call(fposmod(1890.0 - Partie.minute, 1440.0))
+			matins.append(no.gauge())
+			avancer.call(150.0)
+			if int(x.travail) == 1:
+				for g: Array in [["capot", "", 1], ["insp", "plaq_av", 4], ["lever", "", 3], ["roues", "", 8], ["dep", "plaq_av", 14], ["pose", "plaq_av", 14], ["roues", "", 8], ["baisser", "", 2]]:
+					no.geste({"noir": {}, "pont": 0}, g[0], g[1], g[2])
+					no.avancer()
+			avancer.call(1170.0 - Partie.minute)
+		bilan.append("%s : %.0f" % [x.nom, matins[-1]])
+		for i in 10:
+			if not _egal(matins[i], float(x.matins[i]), 0.02):
+				ecarts.append("%s, matin %d : %.2f au lieu de %.2f" % [x.nom, i + 1, matins[i], x.matins[i]])
+	a.ordres = a.ordres.filter(func(o: Dictionary) -> bool: return not o.has("essai_nuit"))
+	no.rnd = libre
+	_remise_noir(no)
+	no.n.ae = false
+	return [ecarts.is_empty(), "au dixième matin : %s ; écarts : %s" % [" · ".join(bilan), ", ".join(ecarts.slice(0, 6)) if not ecarts.is_empty() else "aucun"]]
 
 
 ## La marque fondée : l'objectif suit ce qu'elle attend, au siège ; il n'y en avait plus aucun.

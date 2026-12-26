@@ -327,6 +327,9 @@ func dormir(id: String) -> bool:
 		Partie.jour += 1
 		Partie.nouveau_jour.emit(Partie.jour)
 	Partie.minute = float(w)
+	carriere.jeu.atelier.avancer()             # la nuit est jouée avant d'être enregistrée : la recharger ne l'efface pas
+	carriere.employes.avancer()
+	carriere.noir.avancer()
 	Sauvegarde.sauvegarder()
 	Interface.notifier("Une bonne nuit de sommeil. Jour %d, %s." % [Partie.jour, heure(w)], "bien")
 	var p := bien(id)

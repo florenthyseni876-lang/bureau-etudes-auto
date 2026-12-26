@@ -90,7 +90,7 @@ var paie_noir: Callable   ## Callable(ordre, évaluation) → somme payée en li
 var _gestes := {}                     ## ordre.id → Array de GestesTravail (une instance par famille)
 var _scene := {}                      ## ordre.id → {voiture, client, conducteur}
 var _rng := RandomNumberGenerator.new()
-var _derniere_minute := -1
+var _derniere_minute := -1.0           ## instant jusqu'où les minutes ont été jouées
 var _e_vide := GestesVidange.etat_neuf()
 var _hud_t := 0.0
 
@@ -1275,11 +1275,18 @@ func _raison_baisser(p: PontElevateur) -> String:
 
 # ═══════════ Chaque image, chaque minute ═══════════
 
-func _process(delta: float) -> void:
-	var m := int(t_abs())
-	if m != _derniere_minute:
-		_derniere_minute = m
+## Joue les minutes passées depuis le dernier appel (js/40 : un long travail ou une nuit les joue toutes).
+func avancer() -> void:
+	var t := t_abs()
+	if _derniere_minute < 0.0 or t < _derniere_minute:
+		_derniere_minute = t
 		_minute()
+	else:
+		_derniere_minute = Partie.rejouer(_derniere_minute, t, _minute)
+
+
+func _process(delta: float) -> void:
+	avancer()
 	for o: Dictionary in ordres:
 		_visuels(o, delta)
 	_hud_t -= delta
@@ -2106,6 +2113,7 @@ func _vider() -> void:
 
 func lire(d: Dictionary) -> void:
 	_marche = -1.0
+	_derniere_minute = -1.0
 	_vider()
 	file.clear()
 	if not d.has("v"):

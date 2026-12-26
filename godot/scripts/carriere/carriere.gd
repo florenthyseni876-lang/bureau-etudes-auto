@@ -516,7 +516,6 @@ func nouveau_jour(d: int) -> void:
 	immo.nouveau_jour(d)
 	verifier_promotion()
 	maj_parkings()
-	noir.jour_suivant(d)
 	arnaque.jour_suivant()
 	employes.jour_suivant(d)
 	gestion.jour_suivant(d)
