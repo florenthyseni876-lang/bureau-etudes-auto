@@ -389,6 +389,29 @@ func _test_commerces() -> Array:
 		erreurs.append("%d commerces" % poses.size())
 	if noms.size() < Devantures.NB_VILLE - 2:
 		erreurs.append("%d noms différents" % noms.size())
+	# noms peints : chacun entier dans la planche, tracé d'un bout à l'autre, sans mordre sur son voisin
+	var planche := Devantures.planche()
+	var image: Image = (planche.texture as Texture2D).get_image()
+	var places: Array = (planche.noms as Dictionary).values()
+	for nom: String in planche.noms:
+		var r := Rect2i(planche.noms[nom] as Rect2)
+		if not Rect2i(Vector2i.ZERO, image.get_size()).encloses(r):
+			erreurs.append("%s dépasse de la planche" % nom)
+			continue
+		var encre := image.get_region(r)
+		encre.clear_mipmaps()
+		encre.convert(Image.FORMAT_RGBA8)
+		var colonnes := [r.size.x, 0]
+		for x in r.size.x:
+			for y in range(0, r.size.y, 2):
+				if encre.get_pixel(x, y).r > 0.5:
+					colonnes = [mini(colonnes[0], x), maxi(colonnes[1], x)]
+		if colonnes[0] < 2 or colonnes[0] > 18 or colonnes[1] < r.size.x - 18 or colonnes[1] > r.size.x - 4:
+			erreurs.append("%s : tracé de %d à %d sur %d" % [nom, colonnes[0], colonnes[1], r.size.x])
+	for i in places.size():
+		for j in i:
+			if (places[i] as Rect2).intersects(places[j]):
+				erreurs.append("deux noms se chevauchent dans la planche")
 	var maillages := jeu.ville.find_children("Facades_*", "MeshInstance3D", false, false)
 	var types := {}
 	for mi: MeshInstance3D in maillages:
@@ -404,8 +427,6 @@ func _test_commerces() -> Array:
 		maillages.size(), "" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs)]]
 
 
-## Neuf essences ; un arbre entier (tronc et feuillage) tient dans un maillage de moins de 520 triangles et une seule matière ;
-## les arbres d'une même rue sont de la même essence ; les tronçons de rue restent dégagés sous les couronnes (1,9 m).
 ## La fusion ne relit pas chaque pièce : ce qu'elle pose doit être, sommet par sommet, ce que ces pièces montraient.
 func _test_formes_fondues() -> Array:
 	var racine := Node3D.new()
@@ -434,6 +455,8 @@ func _test_formes_fondues() -> Array:
 	return [partage and seul and obtenus.size() == attendus.size() and ecart < 1e-5, "%d sommets sur %d, écart %.6f m" % [obtenus.size(), attendus.size(), ecart]]
 
 
+## Neuf essences ; un arbre entier (tronc et feuillage) tient dans un maillage de moins de 520 triangles et une seule matière ;
+## les arbres d'une même rue sont de la même essence ; les tronçons de rue restent dégagés sous les couronnes (1,9 m).
 func _test_arbres() -> Array:
 	var erreurs: Array[String] = []
 	var tailles: Array[int] = []

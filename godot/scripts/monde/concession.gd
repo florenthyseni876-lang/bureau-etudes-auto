@@ -39,6 +39,7 @@ func _ready() -> void:
 
 func _construire() -> void:
 	add_to_group("concessions")
+	visible = not progressif       # montrée une fois regroupée
 	zone = Monde.zone(zone_id)
 	c = zone.concession
 	plan = Monde.plan_concession(c)
@@ -74,6 +75,7 @@ func _construire() -> void:
 			return
 	else:
 		Outils3D.fusionner(self)
+	visible = true
 	construit = true
 
 
