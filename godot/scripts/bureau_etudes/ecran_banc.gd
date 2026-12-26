@@ -157,7 +157,7 @@ func _page_banc(o: Container) -> void:
 	o.add_child(h)
 	var g := _colonne(h, 1.0)
 	_compteur = Control.new()
-	_compteur.custom_minimum_size = Vector2(300, 190)
+	_compteur.custom_minimum_size = Vector2(240, 190)
 	_compteur.draw.connect(_dessiner)
 	g.add_child(_compteur)
 	_regime = _curseur(g, "Régime", func(x: float) -> void:
@@ -177,7 +177,8 @@ func _page_banc(o: Container) -> void:
 	_vue.montrer(banc.E, true)
 	var d := _colonne(h, 1.0)
 	_tuiles = Label.new()
-	_tuiles.add_theme_font_size_override("font_size", 16)
+	_tuiles.add_theme_font_size_override("font_size", 14 if serre() else 16)
+	_tuiles.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	d.add_child(_tuiles)
 	var E := banc.E
 	_barres.clear()
@@ -194,6 +195,8 @@ func _page_banc(o: Container) -> void:
 		b.add_theme_stylebox_override("fill", sb)
 		d.add_child(b)
 		_barres[x[0]] = [l.get_child(1), b, sb]
+	for m in MotsBE.presents("consommation spécifique, fatigue" + (", suralimentation" if E.boosted else "")):
+		note(d, m, GRIS)
 	titre_section(o, "Provoquer une panne")
 	var fl := HFlowContainer.new()
 	fl.add_theme_constant_override("h_separation", 8)
@@ -213,6 +216,7 @@ func _page_banc(o: Container) -> void:
 		_afficher())
 	fl.add_child(_reparer)
 	_pannes = note(o, "")
+	mots_expliques(o)
 
 
 ## Couleur d'une température : du sombre au rouge, à l'orange et au blanc (js/08 RAMP).

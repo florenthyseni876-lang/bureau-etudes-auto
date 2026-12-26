@@ -20,6 +20,15 @@ func tests() -> Array:
 		["Prêts : plafonds, totaux et mensualités = web", _test_prets],
 		["Quinze jours : paie à la semaine, prêt, stage = web", _test_jours],
 		["Société du garage : salaire, dividendes, impôt = web", _test_societe],
+		["Réglages du patron : prix, affluence, exigence, travaux acceptés, réputation = web", _test_reglages_patron],
+		["Employés : CV tirés au même hasard, quinze matins (salaires, humeur, formation), plans de travail = web", _test_employes_web],
+		["Suivi de gestion : registre, rentabilité, verdicts, tableau de bord = web", _test_gestion_web],
+		["Concessions : prix neufs et d'occasion, fiches, catalogues, annonces du jour, parkings, reprises = web", _test_concessions_web],
+		["Travail au noir : unité, prix, bruit des gestes, paiement, contrôle, mairie, jours = web", _test_noir_web],
+		["Dix nuits dans la cour (vide, un travail par jour, voitures oubliées, flaques, bâche) : l'agacement de chaque matin = web", _test_dix_nuits],
+		["Arnaques et honnêteté : risques, factures gonflées, découvertes, retenue, licenciement, amende = web", _test_arnaque_web],
+		["Immobilier : achats, crédits, location, charges, prestige, reventes, voitures gardées = web", _test_immo_web],
+		["Canapés et fauteuils : aucune face de couleurs différentes au même endroit (elles scintilleraient)", _test_assises],
 		["Parcours : apprenti au comptoir, clients, promotion", _test_apprenti],
 		["Premier client : l'objectif suit l'avancement, de l'attente au rendu", _test_premier_client],
 		["Entretien d'embauche chez Ventoux (QCM), clients du nouveau garage", _test_ventoux],
@@ -32,7 +41,6 @@ func tests() -> Array:
 		["L'horloge qui tourne image par image : chaque minute compte pour l'équipe et la cour, comme un long travail ou une nuit", _test_minutes_une_a_une],
 		["Un salarié répare et rend une voiture, à l'horloge du jeu, sans un geste du joueur", _test_salarie_seul],
 		["Partie enregistrée avant la correction des minutes, relue : ni rattrapage, ni argent, salaire ou dépôt changé ; l'équipe reprend", _test_partie_ancienne],
-		["Dix nuits dans la cour (vide, un travail par jour, voitures oubliées, flaques, bâche) : l'agacement de chaque matin = web", _test_dix_nuits],
 		["Fondateur : l'objectif suit sa marque, au siège, jusqu'à la faillite", _test_but_du_fondateur],
 		["Recruter : le jeu prévient quand il n'y a plus de pont pour un salarié de plus, sans l'interdire", _test_manque_de_ponts],
 		["Ma carrière : le joueur choisit son but, ou aucun ; enregistré ; un but atteint rend la main", _test_choisir_but],
@@ -40,22 +48,14 @@ func tests() -> Array:
 		["Essai et achat : la voiture à rejoindre est au repère, le temps restant et le crédit sont dits", _test_voiture_a_rejoindre],
 		["Buts : celui qui est prêt passe devant et dit quoi faire ; démission et revente confirmées ; message devant la fenêtre", _test_buts],
 		["Centre de formation : CAP par examen, stage ; sauvegarde de la carrière", _test_ecole],
-		["Réglages du patron : prix, affluence, exigence, travaux acceptés, réputation = web", _test_reglages_patron],
 		["Mon garage en jeu : clients aux prix du patron, réserve agrandie, réapprovisionnement, bilan, contrat", _test_mon_garage],
-		["Employés : CV tirés au même hasard, quinze matins (salaires, humeur, formation), plans de travail = web", _test_employes_web],
 		["Employés en jeu : annonce, CV, entretien, embauche, voitures rendues par l'équipe, formation, licenciement", _test_employes_jeu],
-		["Suivi de gestion : registre, rentabilité, verdicts, tableau de bord = web", _test_gestion_web],
 		["Équipe : voiture en cours gardée au chargement, retour sous garantie, trajets sans traverser voitures ni poteaux", _test_equipe_suite],
-		["Concessions : prix neufs et d'occasion, fiches, catalogues, annonces du jour, parkings, reprises = web", _test_concessions_web],
 		["Concession en jeu : essai, achat comptant puis à crédit, voiture livrée, occasion vendue retirée du parking", _test_concession_jeu],
-		["Travail au noir : unité, prix, bruit des gestes, paiement, contrôle, mairie, jours = web", _test_noir_web],
 		["Travail au noir en jeu : annonce, demande, rendez-vous, voiture dans la cour, chandelles, payé en liquide, dénonciation", _test_noir_jeu],
-		["Arnaques et honnêteté : risques, factures gonflées, découvertes, retenue, licenciement, amende = web", _test_arnaque_web],
 		["Facture arrondie en jeu : écran de rendu, client qui relit la facture, avertissement, licenciement, carnet", _test_arnaque_jeu],
 		["Régions : magasin au comptoir (pièces, outils, ferraille), garage et occasions bâtis à l'approche", _test_regions],
-		["Immobilier : achats, crédits, location, charges, prestige, reventes, voitures gardées = web", _test_immo_web],
 		["Intérieurs : visite des dix logements, lit, coffre, bureau, commande livrée, voitures du garage, grille si loué, sauvegarde dedans", _test_logements],
-		["Canapés et fauteuils : aucune face de couleurs différentes au même endroit (elles scintilleraient)", _test_assises],
 		["Usines : visite avant l'achat, chaîne en marche, banc d'essai, nom de la marque, sortie", _test_usines],
 		["Trente jours chez Brivio pendant que l'équipe du Garage du Coin travaille : paie, compte du garage, rentabilité ; contrat de flotte ; démission, revente", _test_cumul],
 		["Mode administrateur : niveaux, argent, faire venir un travail et une panne, pièces, travail fini, téléportation", _test_admin],
@@ -214,8 +214,12 @@ func _test_apprenti() -> Array:
 	var aucun: bool = a.ordres.is_empty() and car.employeur().id == "aucun"
 	Partie.temps_fige = true
 	var tuto := str(car.tutoriel().get("titre", ""))
+	Partie.argent = Partie.ARGENT_DEPART
 	PanneauxAtelier.comptoir(a, "garage1")
-	var embauche: bool = _panneau().appuyer("Devenir apprenti") and car.c.emp == "apprenti"
+	await _images(2)
+	# premier jour : on vient se faire embaucher, pas refaire sa voiture pour 900 €
+	var rien_a_payer: bool = not _panneau().boutons().any(func(b: Button) -> bool: return "€" in b.text)
+	var embauche: bool = rien_a_payer and _panneau().appuyer("Devenir apprenti") and car.c.emp == "apprenti"
 	Interface.fermer_tout()
 	a.prochain["garage1"] = 0.0
 	Partie.temps_fige = false
@@ -399,7 +403,7 @@ func _test_premiers_pas_patron() -> Array:
 	var dit := "Ventoux" in lignes and str(cv.nom) in lignes and "19 h" in lignes
 	PanneauxAtelier.comptoir(jeu.atelier, z)
 	for b: Button in _panneau().boutons():
-		if b.text.begins_with("Revendre le fonds"):
+		if b.text.begins_with("Revendre le garage"):
 			b.pressed.emit()
 			break
 	var demande: bool = car.c.coin and _panneau().titre.begins_with("Revendre")
@@ -2296,9 +2300,8 @@ func _test_usines() -> Array:
 			if equipe == null or equipe.complet():
 				break
 			await _images(1)
-		for i in 900:      # les voitures aussi, quand leur modèle est calculé
-			if jeu.get_tree().get_nodes_in_group("voitures_differees").is_empty():
-				break
+		var t0 := Time.get_ticks_msec()      # les voitures aussi, quand leur modèle est calculé, en fond : en temps réel, pas en images
+		while not jeu.get_tree().get_nodes_in_group("voitures_differees").is_empty() and Time.get_ticks_msec() - t0 < 60000:
 			await _images(1)
 		if us._unites.any(func(u: Dictionary) -> bool: return (u.finie as Carrosserie).modele.is_empty() or (u.brute as Carrosserie).modele.is_empty()):
 			err.append("%s : voitures jamais bâties" % id)
@@ -2548,7 +2551,7 @@ func _test_buts() -> Array:
 	r.repris = car.reprendre_garage() == ""
 	r.patron = "Recrutez" in str(car.objectif_courant().aide)
 	# un appui sur « Revendre » ou « Ne plus travailler ici » ne fait que demander
-	for x: Array in [["Revendre le fonds", "Annuler"], ["Ne plus travailler ici", "Annuler"], ["Ne plus travailler ici", "Ne plus travailler ici"]]:
+	for x: Array in [["Revendre le garage", "Annuler"], ["Ne plus travailler ici", "Annuler"], ["Ne plus travailler ici", "Ne plus travailler ici"]]:
 		Interface.fermer_tout()
 		if str(x[0]).begins_with("Revendre"):
 			PanneauxAtelier.comptoir(a, "garage1")

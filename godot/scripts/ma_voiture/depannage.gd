@@ -16,7 +16,7 @@ const PANNES := {
 	"batterie_plate": {"mode": "procedure", "proc": "cables", "comp": "electricite", "poids": 30, "gain": [30, 55], "xp": 6, "cle": "ecoute", "garage": ["batterie"],
 		"txt": "Ça ne démarre plus… j’ai dû laisser les feux allumés cette nuit.",
 		"ecoute": "Vous tournez la clé : un simple clic, les voyants du tableau de bord s’éteignent. Le démarreur n’a plus de courant.",
-		"capot": "Les bornes sont propres et bien serrées, mais la batterie est à plat : 10,9 V au multimètre.",
+		"capot": "Les bornes sont propres et bien serrées, mais la batterie est à plat : 10,9 V au multimètre, il en faudrait plus de 12.",
 		"tour": "Rien d’anormal autour de la voiture. Les feux de position sont restés allumés."},
 	"pneu": {"mode": "procedure", "proc": "roue", "comp": "liaison", "poids": 28, "gain": [35, 60], "xp": 6, "cle": "tour", "garage": ["pneus"],
 		"txt": "J’ai roulé sur quelque chose… la voiture tire et je n’ose plus avancer.",
@@ -25,7 +25,7 @@ const PANNES := {
 		"tour": "Le pneu avant droit est complètement à plat : un clou est planté dans la bande de roulement."},
 	"seche": {"mode": "procedure", "proc": "bidon", "comp": "entretien", "poids": 20, "gain": [25, 45], "xp": 4, "cle": "tour", "garage": [],
 		"txt": "Elle a calé en roulant, et depuis elle ne repart pas… Je crois que la jauge est tout en bas.",
-		"ecoute": "Le démarreur tourne à plein régime, mais le moteur ne prend pas : il n’arrive plus rien aux injecteurs.",
+		"ecoute": "Le démarreur tourne à plein régime, mais le moteur ne prend pas : l’essence n’arrive plus aux injecteurs.",
 		"capot": "Batterie et durites sont en bon état. Le problème vient de l’alimentation.",
 		"tour": "Vous regardez le tableau de bord : l’aiguille est à zéro. C’est une panne sèche."},
 	"batterie_hs": {"mode": "job", "travaux": ["batterie"], "comp": "electricite", "poids": 22, "gain": [55, 85], "xp": 0, "cle": "capot", "garage": [],
@@ -40,8 +40,8 @@ const PANNES := {
 		"tour": "Une flaque verdâtre s’étend sous l’avant de la voiture."},
 	"courroie": {"mode": "remorque", "travaux": ["courroie_dist"], "comp": "moteur", "poids": 8, "gain": [90, 140], "xp": 0, "cle": "ecoute", "garage": ["courroie_dist"],
 		"txt": "J’ai entendu un claquement sec et le moteur s’est arrêté net. Depuis, il tourne mais ne démarre pas.",
-		"ecoute": "Le démarreur tourne trop facilement, sans compression : on dirait que la distribution a lâché.",
-		"capot": "Le carter de distribution est intact en apparence, mais le moteur tourne sans résistance : la courroie a cassé.",
+		"ecoute": "Le démarreur tourne trop facilement, sans compression : on dirait que la distribution, la courroie qui synchronise le moteur, a lâché.",
+		"capot": "Le carter, le couvercle de la distribution, est intact, mais le moteur tourne sans résistance : la courroie a cassé.",
 		"tour": "Rien d’anormal autour de la voiture."},
 }
 const NOMS := ["Mme Lambert", "M. Girard", "Mme Roux", "M. Fabre", "Mme Perrin", "M. Colas", "Mme Vidal", "M. Barbier", "Mme Noël", "M. Aubert"]
@@ -339,7 +339,7 @@ func examiner(quoi: String) -> String:
 	if quoi == "valise":
 		if not jeu.atelier.inventaire.a_outil("valise"):
 			return ""
-		texte = "Valise : aucun code défaut mémorisé. Le problème est ailleurs que dans l’électronique." if p.mode == "procedure" else "Valise : un code défaut est mémorisé. " + str(p.capot)
+		texte = "Valise : aucun code défaut mémorisé, la voiture n’a rien signalé. Le problème est ailleurs que dans l’électronique." if p.mode == "procedure" else "Valise : un code défaut est mémorisé. " + str(p.capot)
 	if quoi == "capot":
 		actif.capot = true
 	jeu.atelier.avancer_minutes(2 if quoi == "capot" else 1)
@@ -352,7 +352,7 @@ func indice(quoi: String) -> String:
 	var p := panne()
 	if quoi != "valise":
 		return str(p.get(quoi, ""))
-	return "Valise : aucun code défaut mémorisé." if p.mode == "procedure" else "Valise : un code défaut est mémorisé. " + str(p.capot)
+	return "Valise : aucun code défaut mémorisé, la voiture n’a rien signalé." if p.mode == "procedure" else "Valise : un code défaut est mémorisé. " + str(p.capot)
 
 
 func diagnostique() -> bool:

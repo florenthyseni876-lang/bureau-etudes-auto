@@ -123,7 +123,7 @@ static func compte_garage(car: Carriere, zone: String) -> Panneau:
 	else:
 		var brut := float(s.sal)
 		var tx: Dictionary = Societe.TAX
-		p.carte(o, "Votre salaire mensuel (versé tous les 30 jours)", "Brut %s · coût pour le garage %s · net pour vous %s" % [_e(brut), _e(Societe.r2(brut * (1.0 + float(tx.chPat)))), _e(Societe.r2(brut * (1.0 - float(tx.chSal))))] if brut > 0.0 else "Pas de salaire.", [],
+		p.carte(o, "Votre salaire mensuel (versé tous les 30 jours)", "Vous recevez %s · le garage paie %s, cotisations comprises (salaire brut %s)" % [_e(Societe.r2(brut * (1.0 - float(tx.chSal)))), _e(Societe.r2(brut * (1.0 + float(tx.chPat)))), _e(brut)] if brut > 0.0 else "Pas de salaire.", [],
 			[["0 €", func() -> void:
 				Societe.fixer_salaire(s, 0.0)
 				_rafraichir(p, rouvrir)],
@@ -137,14 +137,14 @@ static func compte_garage(car: Carriere, zone: String) -> Panneau:
 				Societe.fixer_salaire(s, 3000.0)
 				_rafraichir(p, rouvrir)]], ORANGE)
 		var payable := float(d.payable)
-		p.carte(o, "Dividendes", "Sur le bénéfice de l'exercice, après l'impôt sur les sociétés, moins 30 % de prélèvement forfaitaire.",
-			[["Bénéfice de l'exercice", _e(float(d.benefice))], ["Impôt sur les sociétés dû", _e(float(d.is))], ["Déjà versé (brut)", _e(float(d.deja))], ["Distribuable", _e(float(d.dist))]],
+		p.carte(o, "Dividendes", "Votre part du bénéfice de l'année comptable, une fois l'impôt payé. L'État en retient encore 30 %.",
+			[["Bénéfice de l'année comptable", _e(float(d.benefice))], ["Impôt à payer dessus", _e(float(d.is))], ["Déjà versé (brut)", _e(float(d.deja))], ["Ce que vous pouvez vous verser", _e(float(d.dist))]],
 			[["Verser %s (brut)" % _e(floorf(payable)), func() -> void:
 				var avant := Partie.argent
 				var r := Societe.dividendes(s, floorf(payable))
-				Interface.notifier(r if r != "" else "Dividendes versés : %s brut, %s net après le prélèvement forfaitaire de 30 %%." % [_e(floorf(payable)), _e(Partie.argent - avant)], "attention" if r != "" else "bien")
+				Interface.notifier(r if r != "" else "Dividendes versés : %s, dont %s pour vous une fois les 30 %% retenus." % [_e(floorf(payable)), _e(Partie.argent - avant)], "attention" if r != "" else "bien")
 				_rafraichir(p, rouvrir), payable >= 1.0]])
-	p.carte(o, "Apporter de mon argent au compte", "Pour payer les premières pièces ou une grosse dépense : apport en compte courant, hors chiffre d'affaires.", [],
+	p.carte(o, "Apporter de mon argent au compte", "Pour payer les premières pièces ou une grosse dépense : cet argent ne compte pas dans les recettes du garage.", [],
 		[["Apporter 500 €", func() -> void:
 			car.apporter(zone, 500.0)
 			_rafraichir(p, rouvrir), Partie.argent >= 500.0],
@@ -157,11 +157,11 @@ static func compte_garage(car: Carriere, zone: String) -> Panneau:
 	for op: Dictionary in ops:
 		p.ligne(ob, "Jour %d %s · %s" % [int(op.jour), op.heure, op.motif], ("+ " if float(op.dx) > 0.0 else "− ") + _e(absf(float(op.dx))))
 	var ex: Dictionary = s.ex
-	p.carte(ob, "Exercice en cours (depuis le jour %d)" % int(ex.debut), "", [["Chiffre d'affaires", _e(float(ex.ca))], ["Charges (pièces, loyer, prêt, salaires)", _e(float(ex.ch))],
-		["Bénéfice", _e(Societe.r2(float(ex.ca) - float(ex.ch)))], ["Dividendes bruts / prélèvement 30 %", "%s / %s" % [_e(float(ex.div)), _e(float(ex.pfu))]]])
+	p.carte(ob, "Année comptable en cours (depuis le jour %d)" % int(ex.debut), "", [["Chiffre d'affaires", _e(float(ex.ca))], ["Charges (pièces, loyer, prêt, salaires)", _e(float(ex.ch))],
+		["Bénéfice", _e(Societe.r2(float(ex.ca) - float(ex.ch)))], ["Dividendes versés / dont 30 % retenus", "%s / %s" % [_e(float(ex.div)), _e(float(ex.pfu))]]])
 	if not (s.bilans as Array).is_empty():
 		var b: Dictionary = (s.bilans as Array)[-1]
-		p.carte(ob, "Dernier exercice clos (n° %d)" % int(b.annee), "", [["Chiffre d'affaires / charges", "%s / %s" % [_e(float(b.ca)), _e(float(b.ch))]], ["Bénéfice · impôt", "%s · %s" % [_e(float(b.benefice)), _e(float(b["is"]))]]])
+		p.carte(ob, "Dernière année comptable (n° %d)" % int(b.annee), "", [["Chiffre d'affaires / charges", "%s / %s" % [_e(float(b.ca)), _e(float(b.ch))]], ["Bénéfice · impôt", "%s · %s" % [_e(float(b.benefice)), _e(float(b["is"]))]]])
 	p.bouton_pied("Fermer", p.fermer, true)
 	Interface.ouvrir(p)
 	return p
@@ -226,13 +226,13 @@ static func _comptoir_coin(car: Carriere, p: Panneau, ct: Container, rouvrir: Ca
 				car.travailler_au_coin()
 				Interface.notifier("Vous travaillez de nouveau dans votre garage.", "bien")
 				rouvrir.call()],
-			["Revendre le fonds (%s)" % _e(float(own.prix) * 0.6), _confirmer_revente.bind(car, p, "garage1")]], ORANGE)
+			["Revendre le garage (%s)" % _e(float(own.prix) * 0.6), _confirmer_revente.bind(car, p, "garage1")]], ORANGE)
 		return
 	if not ["apprenti", "meca", "patron"].has(c.emp):
 		var retour: bool = c.everMeca
 		p.carte(ct, "Le patron se souvient de vous." if retour else "Le patron du Garage du Coin cherche un apprenti.",
 			"Pas d'entretien : on vous prend à l'essai. " + ("Vous quitterez votre poste actuel (%s). " % car.employeur().nom if c.emp != "aucun" else "") + ("Vous reprenez votre place de mécanicien (%d %% de la main-d'œuvre)." % int(float(ReglesCarriere.emploi("meca").part) * 100.0) if retour
-			else "Vous toucherez %d %% de la main-d'œuvre sur chaque voiture rendue, et vous apprendrez l'entretien de base." % int(float(ReglesCarriere.emploi("apprenti").part) * 100.0)), [],
+			else "Vous toucherez %d %% de la main-d'œuvre (le prix du travail, sans les pièces) sur chaque voiture rendue, et vous apprendrez l'entretien de base : vidanges, filtres, batteries." % int(float(ReglesCarriere.emploi("apprenti").part) * 100.0)), [],
 			[["Reprendre mon poste de mécanicien" if retour else "Devenir apprenti", func() -> void:
 				car.embaucher("meca" if retour else "apprenti")
 				p.fermer()          # au travail : la fenêtre rouverte proposait « Démissionner » à la même place
@@ -244,7 +244,7 @@ static func _comptoir_coin(car: Carriere, p: Panneau, ct: Container, rouvrir: Ca
 	if c.emp == "apprenti":
 		texte += "\nPour devenir mécanicien : rendre au moins %d voitures (vous : %d) et atteindre le niveau %d en entretien (vous : %d)." % [int(pr.jobs), int(c.stats.jobs), int(pr.niv), car.niveau("entretien")]
 	elif c.emp == "meca":
-		texte += "\nLe patron songe à prendre sa retraite. Reprendre le fonds de commerce : %s, plus %s que vous versez sur le compte du garage pour les premières pièces. Loyer et charges : %s par jour. Vous encaisseriez toutes les factures, mais paieriez vous-même les pièces.\nEnsuite, vous pourrez y travailler ou prendre un emploi ailleurs : le garage reste à vous, vos salariés le font tourner.\n%s" % [
+		texte += "\nLe patron songe à prendre sa retraite. Reprendre son garage : %s, plus %s que vous versez sur le compte du garage pour les premières pièces. Loyer et charges : %s par jour. Vous encaisseriez toutes les factures, mais paieriez vous-même les pièces.\nEnsuite, vous pourrez y travailler ou prendre un emploi ailleurs : le garage reste à vous, vos salariés le font tourner.\n%s" % [
 			_e(float(own.prix)), _e(float(own.reserve)), _e(120.0), _conditions_simples(car, own.get("req", {}))]
 		boutons.append(["Reprendre le garage (%s)" % _e(float(own.prix) + float(own.reserve)), func() -> void:
 			var r := car.reprendre_garage()
@@ -259,7 +259,7 @@ static func _comptoir_coin(car: Carriere, p: Panneau, ct: Container, rouvrir: Ca
 		boutons.append(["Mon garage", func() -> void:
 			p.fermer()
 			PanneauxPatron.ouvrir(car, "garage1")])
-		boutons.append(["Revendre le fonds (%s)" % _e(float(own.prix) * 0.6), _confirmer_revente.bind(car, p, "garage1")])
+		boutons.append(["Revendre le garage (%s)" % _e(float(own.prix) * 0.6), _confirmer_revente.bind(car, p, "garage1")])
 	texte += "\nPour quitter ce poste : « Ma carrière » (%s, à pied)." % Reglages.nom_touche("carriere")
 	PanneauxPatron._carte_boutons(p, ct, "Votre poste", texte, [], boutons, ORANGE)
 
@@ -309,7 +309,7 @@ static func _confirmer_retour(car: Carriere, avant: Panneau) -> void:
 static func _confirmer_revente(car: Carriere, avant: Panneau, zone: String) -> void:
 	var prix := float(ReglesCarriere.reprise().prix) * 0.6
 	_confirmer(car, avant, zone, "Revendre le Garage du Coin ?",
-		"Vous touchez %s pour le fonds, plus ce qui reste sur le compte du garage une fois ses prêts remboursés.%s" % [_e(prix), " Le nouveau patron vous garde comme mécanicien." if car.c.emp == "patron" else ""],
+		"Vous touchez %s pour le garage, plus ce qui reste sur le compte du garage une fois ses prêts remboursés.%s" % [_e(prix), " Le nouveau patron vous garde comme mécanicien." if car.c.emp == "patron" else ""],
 		"Revendre (%s)" % _e(prix), func() -> void:
 			car.revendre_garage()
 			Interface.notifier("Le Garage du Coin est vendu.", "attention"))
@@ -448,7 +448,7 @@ static func banque(car: Carriere) -> Panneau:
 		var boutons := montants.map(func(x: float) -> Array: return ["%s sur %d j" % [_e(x), ReglesCarriere.pret_jours(x)], func() -> void:
 			car.emprunter(x)
 			_rafraichir(p, rouvrir)])
-		p.carte(c, "Emprunter", "Total à rembourser : capital + %d %% par an au prorata de la durée." % int(ReglesCarriere.LOAN_RATE * 100.0), [], boutons, ORANGE)
+		p.carte(c, "Emprunter", "Vous rendez la somme empruntée, plus %d %% par an." % int(ReglesCarriere.LOAN_RATE * 100.0), [], boutons, ORANGE)
 	p.bouton_pied("Fermer", p.fermer, true)
 	Interface.ouvrir(p)
 	return p

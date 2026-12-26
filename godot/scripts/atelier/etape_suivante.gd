@@ -494,7 +494,7 @@ func _commande(o: Dictionary, n: String) -> Interactif:
 func _montrer(it: Interactif) -> void:
 	cible = it
 	var outil := OutilsGeste.dire(OutilsGeste.demande(it, outils.voiture.carrosserie.modele_id) if outils.voiture else [])
-	phrase = jeu.atelier.mots_du_point(it.nom, it.texte()) + (" · " + outil if outil != "" else "") + "."
+	phrase = (jeu.atelier.mots_du_point(it.nom, it.texte()) + (" · " + outil if outil != "" else "")).trim_suffix("…") + "."
 
 
 func _nomme(nom: String) -> Interactif:

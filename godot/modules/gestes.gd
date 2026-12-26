@@ -31,4 +31,4 @@ func _annoncer_vue(it: Interactif) -> void:
 		return
 	_annonce_faite = true
 	if not Interface.bloque_le_jeu():
-		Interface.notifier("%s sur une pièce : vue rapprochée, pour travailler au curseur." % Reglages.nom_touche("vue_atelier").capitalize(), "info")
+		Interface.notifier("%s sur une pièce : vue rapprochée, pour travailler au curseur." % (Reglages.nom_touche("vue_atelier").left(1).to_upper() + Reglages.nom_touche("vue_atelier").substr(1)), "info")

@@ -694,7 +694,7 @@ func _rendez_vous(zid: String) -> void:
 				continue
 			r.etat = "arrive"
 			r.arr = _t()
-			Interface.notifier(ReglesEmployes.accord(c, "%s est arrivé(e) pour l'entretien à %s : rendez-vous à l'ordinateur du bureau.") % [c.nom, _nom_lieu(zid)], "bien")
+			Interface.notifier(ReglesEmployes.accord(c, "%s est arrivé(e) pour l'entretien (%s) : rendez-vous à l'ordinateur du bureau.") % [c.nom, _nom_lieu(zid)], "bien")
 		elif r.etat == "arrive" and _t() - float(r.arr) > 150.0 and not r.get("en_cours", false):
 			c.statut = "lu"
 			fin_rdv(zid, r)

@@ -22,6 +22,26 @@ func _ready() -> void:
 	_derouler.call_deferred()
 
 
+var _lus := {}
+
+
+## Chaque texte montré au joueur, la première fois qu'il paraît, avec l'heure du jeu : pour les relire à la suite, comme lui.
+func _relever() -> void:
+	if jeu == null or Engine.get_process_frames() % 10 != 0:
+		return
+	for c: Node in get_tree().root.find_children("*", "Control", true, false):
+		var t := ""
+		if c is Label or c is Button or c is RichTextLabel:
+			t = (c as RichTextLabel).get_parsed_text() if c is RichTextLabel else str(c.get("text"))
+		t = t.strip_edges()
+		if t.length() < 12 or not (c as Control).is_visible_in_tree():
+			continue
+		var cle := RegEx.create_from_string("[0-9]+").sub(t, "#", true)
+		if not _lus.has(cle):
+			_lus[cle] = true
+			print("TEXTE %s | %s" % [Partie.heure_texte(), t.replace("\n", " / ")])
+
+
 func _derouler() -> void:
 	jeu = (load("res://scenes/jeu.tscn") as PackedScene).instantiate() as Jeu
 	add_child(jeu)
@@ -44,6 +64,7 @@ func dire(t: String) -> void:
 
 
 func _process(_d: float) -> void:
+	_relever()
 	_image += 1
 
 

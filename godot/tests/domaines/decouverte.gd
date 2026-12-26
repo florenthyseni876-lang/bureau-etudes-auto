@@ -12,7 +12,7 @@ func tests() -> Array:
 		["Devenir propriétaire : but pas encore prêt → au travail, pas à l'école ; occasions d'abord ; reprise jamais au-dessus du prix payé", _test_achat],
 		["La porte de l'accueil est dégagée dans tous les garages : on y entre tout droit", _test_porte],
 		["Garage fermé, rien en cours : on envoie dormir ; rien n'est dit « refermé » avant d'avoir été ouvert ; client pressé, salué dès la porte", _test_soir],
-		["Premier soir libre : les petites annonces rappelées une fois, jamais à qui les a ouvertes ; essai et préparation ouverts à un apprenti", _test_soir_libre],
+		["Soirs libres : annonces, essai gratuit, voiture à modifier : une phrase par soir, une seule fois, jamais ce qui est déjà fait", _test_soir_libre],
 		["Quitter son poste se fait dans « Ma carrière », après confirmation ; heure promise sur la fiche ; servantes du mur utiles", _test_poste],
 	]
 
@@ -138,7 +138,7 @@ func _test_premier() -> Array:
 	a.stock.ajouter("garage1", "huile")
 	a.stock.ajouter("garage1", "filtre_huile")
 	var p := PanneauxAtelier.etagere(a, "garage1")
-	r.prises = p.appuyer("Prendre les pièces des ordres en cours")
+	r.prises = p.appuyer("Prendre les pièces des voitures en cours")
 	await _images(2)
 	r.ferme = Interface.panneau_actif() == null
 	# au volant : la fiche laisse voir le compteur
@@ -384,51 +384,67 @@ func _test_soir_libre() -> Array:
 	var no := car.noir
 	car.embaucher("apprenti")
 	jeu.descendre()
+	Partie.argent = 300.0
 	var r := {}
-	var vus := func() -> int: return Interface.notifications_visibles().filter(func(t: String) -> bool: return "Soirée libre" in t).size()
-	Partie.minute = 21.0 * 60.0
-	no.avancer()
-	r.avant_paie = vus.call() == 0 and not "petites annonces" in str(car.objectif_courant().aide)
+	var dites := func() -> Array:             # les phrases du soir affichées depuis le dernier appel, repérées par un mot
+		var l := []
+		for mot: String in ["annonces", "essai", "modifiée"]:
+			if Interface.notifications_visibles().any(func(t: String) -> bool: return "Soirée libre" in t and mot in t):
+				l.append(mot)
+		for n: Node in Interface._notifications.get_children():
+			n.get_parent().remove_child(n)
+			n.queue_free()
+		return l
+	var soir := func(j: int, h: float) -> Array:
+		Partie.jour = j
+		Partie.minute = h * 60.0
+		SoireesLibres.avancer(car)
+		SoireesLibres.avancer(car)
+		return dites.call()
+	var neuf := func(essai: bool, vu: bool) -> void:
+		car.c.soirs = SoireesLibres.etat_neuf()
+		car.c.soirs.essai = essai
+		no.n.vu = vu
+	dites.call()
+	r.jour = soir.call(3, 11.0) == []
+	r.sans_annonces = not "petites annonces" in str(car.fin_de_journee().get("aide", ""))
 	car.c.stats.paid = 1
 	no.debloque()
+	dites.call()
+	Partie.minute = 21.0 * 60.0
 	var p := Panneau.creer("Fenêtre", "")
 	Interface.ouvrir(p)
-	no.avancer()
-	r.pas_derriere = vus.call() == 0
+	SoireesLibres.avancer(car)
+	r.pas_derriere = dites.call() == []
 	p.fermer()
 	await _images(2)
-	no.avancer()
-	r.rappel = vus.call() == 1 and "petites annonces" in str(car.objectif_courant().aide)
-	for l: Node in Interface._notifications.get_children():
-		l.queue_free()
-	await _images(2)
-	no.lire(JSON.parse_string(JSON.stringify(no.n)))
-	car.c.noir = no.n
-	no.avancer()
-	no.avancer()
-	r.une_fois = vus.call() == 0
-	no.n.rappel = false
-	PanneauxNoir.ouvrir(car).fermer()
-	await _images(2)
-	no.avancer()
-	r.deja_vu = vus.call() == 0
-	# un apprenti de la première heure : essai gratuit partout
+	# une par soir, dans l'ordre, une seule fois ; après minuit c'est encore le même soir
+	r.soir_1 = soir.call(3, 21.0) == ["annonces"] and "petites annonces" in str(car.fin_de_journee().aide)
+	r.meme_soir = soir.call(4, 1.0) == []
+	car.lire(JSON.parse_string(JSON.stringify(car.ecrire())))      # retenu dans la sauvegarde
+	no = car.noir
+	r.apres_lecture = soir.call(4, 1.5) == []
+	r.soir_2 = soir.call(4, 21.0) == ["essai"]
+	r.soir_3 = soir.call(5, 21.0) == ["modifiée"]
+	r.soir_4 = soir.call(6, 21.0) == [] and soir.call(7, 21.0) == []
+	# jamais ce qui est déjà fait, ni ce qu'on ne peut pas payer
+	neuf.call(true, true)
+	r.deja = soir.call(8, 21.0) == ["modifiée"]
+	neuf.call(true, true)
+	Partie.argent = 20.0
+	r.pauvre = soir.call(9, 21.0) == []
 	Partie.argent = 300.0
+	var t := Tuning.de(jeu)
+	t.etat.cars["essai"] = ReglesTuning.appliquer(ReglesTuning.config_vide(), {"k": "part", "id": Catalogues.tuning().pieces[0].id})
+	r.modifiee = soir.call(10, 21.0) == []
+	t.etat.cars.erase("essai")
+	# un apprenti de la première heure : essai gratuit partout, retenu
 	var refus := []
+	car.c.soirs.essai = false
 	for co: Dictionary in Concessions.CONC:
 		var o: Dictionary = (Concessions.catalogue(str(co.id)) + Concessions.stock(str(co.id), Partie.jour, []))[0]
 		if not car.essayer(o):
 			refus.append(co.id)
 		car.rendre_essai()
-	r.essais = refus.is_empty() and Partie.argent == 300.0
-	# et sa vieille voiture peut déjà recevoir une pièce, à la portée de sa bourse
-	var t := jeu.find_children("*", "Tuning", true, false)[0] as Tuning
-	var prix := []
-	for zone: String in ["tune1", "tune2"]:
-		for q: Dictionary in Catalogues.tuning().pieces:
-			var o := t.offre({"k": "part", "id": q.id}, zone)
-			if o.ok:
-				prix.append([float(o.total), str(o.nom), zone])
-	prix.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	r.preparation = not prix.is_empty() and prix[0][0] <= 300.0
-	return [r.values().all(func(b: bool) -> bool: return b), "%s ; essais refusés : %s ; %d pièces possibles, les moins chères : %s ; à 300 € : %d ; aide : %s" % [r, refus, prix.size(), prix.slice(0, 3), prix.filter(func(x: Array) -> bool: return x[0] <= 300.0).size(), car.objectif_courant().aide]]
+	r.essais = refus.is_empty() and Partie.argent == 300.0 and car.c.soirs.essai
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; essais refusés : %s" % [r, refus]]

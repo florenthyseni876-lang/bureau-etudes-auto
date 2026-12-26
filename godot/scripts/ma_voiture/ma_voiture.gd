@@ -29,7 +29,7 @@ const VIEILLE := {"km": 287400.0, "km_huile": 11800.0, "huile": 58.0, "refroid":
 	"ampoules": 92.0, "essuie": 28.0, "batt": 61.0, "gonfle": 0.0}
 const OUTILS := {
 	"cables": {"nom": "Câbles de démarrage", "prix": 25.0, "txt": "Faire repartir une voiture à la batterie à plat."},
-	"cric": {"nom": "Cric rouleur et chandelles", "prix": 80.0, "txt": "Lever la voiture hors garage : vidange, roues, dessous."},
+	"cric": {"nom": "Cric rouleur et chandelles", "prix": 80.0, "txt": "Lever la voiture hors garage : vidange, roues, dessous. Les chandelles sont les pieds qui la tiennent en l’air : jamais dessous avec le cric seul."},
 	"compresseur": {"nom": "Compresseur 12 V", "prix": 35.0, "txt": "Gonfler vos pneus : ils s’usent deux fois moins vite pendant 500 km. Regonfler un pneu crevé, le temps de rentrer. Avec sa clé à choc, les roues vont plus vite (−40 %) dans votre garage et sur votre voiture. Jamais obligatoire."},
 	"triangle": {"nom": "Triangle de signalisation", "prix": 12.0, "txt": "À poser derrière la voiture d’un automobiliste que vous dépannez : rassuré, il laisse un pourboire (+10 %) et parle bien de vous. Vous le reprenez en partant. Jamais obligatoire."},
 	"roue": {"nom": "Roue de secours", "prix": 60.0, "txt": "Remplacer un pneu crevé."},
@@ -39,7 +39,7 @@ const OUTILS := {
 const CONSOS := {
 	"carb": {"nom": "Carburant (5 L)", "prix": 12.0, "txt": "Dépanner une panne sèche (il faut un bidon)."},
 	"huile": {"nom": "Huile moteur (1 L)", "prix": 9.0, "txt": "Appoint d’huile : 1 L remonte le niveau de 25 %."},
-	"refroid": {"nom": "Liquide de refroidissement (1 L)", "prix": 8.0, "txt": "Appoint du vase d’expansion."},
+	"refroid": {"nom": "Liquide de refroidissement (1 L)", "prix": 8.0, "txt": "Compléter le niveau dans le vase d’expansion, le réservoir transparent sous le capot."},
 	"lave": {"nom": "Lave-glace (1 L)", "prix": 4.0, "txt": "Appoint du réservoir de lave-glace."},
 	"frein": {"nom": "Liquide de frein (0,5 L)", "prix": 10.0, "txt": "Appoint du réservoir de frein."},
 }
@@ -55,7 +55,7 @@ const PANNES := {
 ## [jauge, panne, seuil] ; [jauge, seuil, avertissement]
 const SEUILS := [["huile", "huile", 4.0], ["refroid", "surchauffe", 4.0], ["pneus", "crevaison", 3.0], ["batt", "batterie", 2.0]]
 const AVERTIR := [["huile", 25.0, "Le niveau d’huile est bas : pensez à contrôler la jauge (capot)."],
-	["refroid", 25.0, "Le liquide de refroidissement baisse : pensez à vérifier le vase d’expansion."],
+	["refroid", 25.0, "Le liquide de refroidissement baisse : regardez le vase d’expansion, le réservoir transparent sous le capot."],
 	["plaq", 15.0, "Les plaquettes de frein sont presque usées : le freinage s’en ressent."],
 	["pneus", 20.0, "Vos pneus sont très usés : une crevaison est possible."],
 	["batt", 20.0, "La batterie faiblit : pensez à la remplacer."]]
@@ -66,7 +66,7 @@ const TRAVAUX := {
 	"plaquettes": {"nom": "Plaquettes avant", "ids": ["plaq_av"], "cric": true, "jauge": "plaq"},
 	"pneus": {"nom": "Pneus", "ids": ["pneus"], "cric": true, "jauge": "pneus"},
 	"batterie": {"nom": "Remplacer la batterie", "ids": ["batterie"], "cric": false, "jauge": "batt"},
-	"freins": {"nom": "Liquide de frein (purge)", "ids": ["liquide_frein"], "cric": false, "jauge": "frein"},
+	"freins": {"nom": "Liquide de frein : purge et remplacement", "ids": ["liquide_frein"], "cric": false, "jauge": "frein"},
 	"ampoules": {"nom": "Ampoules", "ids": ["ampoules"], "cric": false, "jauge": "ampoules"},
 	"essuie": {"nom": "Essuie-glaces", "ids": ["essuie"], "cric": false, "jauge": "essuie"},
 }
@@ -606,7 +606,7 @@ func _appliquer_conduite(v: Voiture) -> void:
 		v.regler_degrade(d)
 	_voyant.visible = panne != "" and jeu.mode == "volant" and not Interface.bloque_le_jeu()
 	if _voyant.visible:
-		_texte_voyant.text = "⚠ %s\nMode dégradé : %d km/h maxi" % [PANNES[panne].voyant, int(Voiture.PANNES[panne].vm)]
+		_texte_voyant.text = "⚠ %s\nMode dégradé (voiture bridée) : %d km/h maxi" % [PANNES[panne].voyant, int(Voiture.PANNES[panne].vm)]
 
 
 func _construire_voyant() -> void:

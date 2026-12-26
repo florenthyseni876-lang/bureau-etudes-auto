@@ -115,7 +115,7 @@ func raison_achat(id: String, comment: String) -> String:
 				return "Pas assez d'argent pour la caution."
 		"credit":
 			if Partie.argent < apport(p):
-				return "Pas assez d'argent pour l'apport."
+				return "Pas assez d'argent pour l'apport (la part payée tout de suite)."
 		_:
 			if Partie.argent < float(p.prix):
 				return "Pas assez d'argent."
@@ -140,7 +140,7 @@ func acheter(id: String, comment: String) -> String:
 			return "La banque refuse le crédit."
 		Partie.depenser(float(p.prix))
 	s.owned[id] = {"mode": "loc" if comment == "rent" else "achat", "since": Partie.jour, "paidTo": Partie.jour, "credit": credit}
-	Interface.notifier("%s est à vous." % p.nom if p.kind == "logement" else ("%s : bien acquis (société du garage créée, compte du garage à 0 €)." % p.nom if p.kind == "garage" else "%s : bien acquis." % p.nom), "bien")
+	Interface.notifier("%s est à vous." % p.nom if p.kind == "logement" else ("%s est à vous ! Ce garage a son propre compte, à 0 € pour l'instant." % p.nom if p.kind == "garage" else "%s est à vous !" % p.nom), "bien")
 	_change(id)
 	return ""
 

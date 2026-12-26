@@ -40,7 +40,7 @@ static func ouvrir(car: Carriere, zone := {}, onglet := 0) -> Panneau:
 			[["Acheter", func() -> void: agir.call(a.acheter_outil(k)), not a_lui and a.disponible() >= float(od.prix)]], VERT if a_lui else Color(0, 0, 0, 0))
 	# ── ferraille ──
 	o = p.onglet("Ferraille")
-	p.texte(o, "[color=#c8ccd2]Ferraille au poids, consigne des pièces d'échange standard, plomb des batteries. Huile, filtres en papier et pneus partent au recyclage sans rien rapporter. Pour mieux vendre une pièce encore bonne : mettez-la en vente d'occasion depuis l'établi.[/color]")
+	p.texte(o, "[color=#c8ccd2]Le métal est racheté au poids. Les batteries et les pièces qu'une usine peut remettre à neuf (alternateur, démarreur…) valent un peu plus. Huile, filtres en papier et pneus partent au recyclage sans rien rapporter. Pour mieux vendre une pièce encore bonne : mettez-la en vente d'occasion depuis l'établi.[/color]")
 	var total := 0.0
 	var libres := 0
 	var n := 0

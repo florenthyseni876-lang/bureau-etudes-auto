@@ -140,7 +140,7 @@ func _draw() -> void:
 		var ym := 1.0
 		for p: Array in s.points:
 			ym = maxf(ym, float(p[1]))
-		var py := pas(ym, 4)
+		var py := pas(ym, clampi(int(z.size.y / 18.0), 2, 4))
 		var haut := py * ceilf(ym / py)
 		if k == 0:
 			haut0 = haut
@@ -173,7 +173,7 @@ func _dessiner_barres(z: Rect2) -> void:
 	var ym := 1.0
 	for b: Array in _barres:
 		ym = maxf(ym, float(b[1]))
-	var py := pas(ym, 4)
+	var py := pas(ym, clampi(int(z.size.y / 18.0), 2, 4))
 	var haut := py * ceilf(ym / py)
 	for i in int(roundf(haut / py)) + 1:
 		var y := z.end.y - i * py / haut * z.size.y

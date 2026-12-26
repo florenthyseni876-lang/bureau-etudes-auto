@@ -37,6 +37,9 @@ func _ready() -> void:
 			Reglages.disposition = 1 if a.get_slice("=", 1) == "azerty" else 2   # comme le réglage « Lettres affichées »
 		elif a.begins_with("--qualite="):
 			Reglages.qualite = clampi(int(a.get_slice("=", 1)), 0, 3)
+		elif a.begins_with("--interface="):          # taille de l'interface (0 à 2) : la plus grande laisse le moins de place aux textes
+			Reglages.taille_interface = clampi(int(a.get_slice("=", 1)), 0, Reglages.ECHELLES.size() - 1)
+			get_window().content_scale_factor = Reglages.ECHELLES[Reglages.taille_interface]
 		elif a != "":
 			demandes.append(a)
 	Sauvegarde.fichier = "user://captures_sauvegarde.json"
@@ -68,6 +71,8 @@ func _ready() -> void:
 			fichier += "_%dx%d" % [img.get_width(), img.get_height()]
 		if Reglages.qualite != 2:                                  # autre réglage que « Haute » : suffixe « _bas », « _moyen », « _ultra »
 			fichier += ["_bas", "_moyen", "", "_ultra"][Reglages.qualite]
+		if Reglages.taille_interface != 0:
+			fichier += "_interface_%d" % Reglages.taille_interface
 		var chemin := dossier.path_join(fichier + ".png")
 		img.save_png(chemin)
 		print("Capture : ", chemin, " (", img.get_width(), "×", img.get_height(), ")")

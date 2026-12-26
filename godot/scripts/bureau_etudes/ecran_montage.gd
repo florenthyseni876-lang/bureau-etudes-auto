@@ -196,7 +196,7 @@ func _afficher(msg: String) -> void:
 	_progres.max_value = r.etapes.size()
 	_progres.value = r.etape
 	_ligne_cases.visible = fp
-	atelier.custom_minimum_size.y = 300.0 if fp else 372.0      # tout tient sans défiler, même à 1366×768
+	atelier.custom_minimum_size.y = (170.0 if fp else 270.0) if serre() else 300.0 if fp else 372.0      # tout tient sans défiler, même à 1366×768
 	_rapide.visible = not fp and not r.fini()
 	_prendre.visible = not r.fini()
 	_prendre.text = "Rendre la main" if fp else "Prendre la place de l'ingénieur"
@@ -210,6 +210,8 @@ func _afficher(msg: String) -> void:
 	var et := r.courante()
 	_titre.text = "Étape %d sur %d · %s" % [r.etape + 1, r.etapes.size(), r.nom_etape(r.etape)]
 	_consigne.text = "%s  Outil : %s%s." % [et.consigne, str(et.outil).to_lower(), " · couple de serrage : %s" % et.couple if et.couple != "" else ""]
+	for m in MotsBE.presents(et.consigne, 1):      # un mot par étape : tout tient sans défiler
+		_consigne.text += "\n" + m
 	_message.text = msg if msg != "" or not fp else "Agir : E, clic ou A  ·  reposer : R ou X  ·  indice : H ou Y  ·  case : 1 à 6, molette, LB et RB  ·  rendre la main : Échap ou B"
 	for i in _cases.size():
 		var plein := i < r.inventaire.size()

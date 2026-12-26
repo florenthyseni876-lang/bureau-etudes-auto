@@ -69,7 +69,7 @@ static func impossible(k: String, v: Variant, s: Dictionary) -> String:
 		"scType":
 			return "Sans compresseur" if s.aspiration != "sc" else ""
 		"boost", "intercooler":
-			return "Sans objet en atmosphérique" if s.aspiration == "na" else ""
+			return "Sans objet : ce moteur n'a ni turbo ni compresseur (atmosphérique)" if s.aspiration == "na" else ""
 		"boostLow", "seqRpm", "turboSize2":
 			return "Réservé aux turbos étagés ou séquentiels" if not etages else ""
 		"enginePos":
@@ -86,7 +86,7 @@ static func impossible(k: String, v: Variant, s: Dictionary) -> String:
 			var pos := OutilsBE.t("POS", s.enginePos)
 			return "Incompatible avec un moteur %s" % str(pos.n).to_lower() if not (pos.drv as Array).has(v) else ""
 		"suspR":
-			return "Réservé aux tractions" if v == "torsion" and s.drive != "fwd" else ("Réservé aux propulsions" if v == "dedion" and s.drive == "fwd" else "")
+			return "Réservé aux tractions (roues avant motrices)" if v == "torsion" and s.drive != "fwd" else ("Réservé aux propulsions (roues arrière motrices)" if v == "dedion" and s.drive == "fwd" else "")
 		"seats":
 			return "Impossible sur cette carrosserie" if not (OutilsBE.t("BODY", s.body).seats as Array).any(func(x: Variant) -> bool: return int(x) == int(v)) else ""
 		"esp":
@@ -197,14 +197,14 @@ static func note(groupe: String, e: EntrepriseBE) -> String:
 		"Calculateur (ECU)":
 			if not E.ecuOn:
 				return "Carburateur : pas de calculateur, tout est mécanique." if S.fuelSys == "carb" else "Injection mécanique : pas de calculateur. Seuls le débit et la pression des injecteurs se règlent."
-			return "Cartographie pour %s · richesse réelle λ %s · injecteurs ouverts à %s %% à pleine puissance (besoin %s cm³/min, débit %s).%s" % [OutilsBE.t("FUEL", S.ecuFuel).n, nb.call(E.lamAct, 2), nb.call(E.duty * 100.0), nb.call(E.injNeed, -1), nb.call(E.injFlow, -1),
+			return "Cartographie pour %s · dosage réel (richesse) λ %s : 1 est le dosage exact, en dessous il y a trop d'essence, au-dessus pas assez · injecteurs ouverts à %s %% à pleine puissance (besoin %s cm³/min, débit %s).%s" % [OutilsBE.t("FUEL", S.ecuFuel).n, nb.call(E.lamAct, 2), nb.call(E.duty * 100.0), nb.call(E.injNeed, -1), nb.call(E.injFlow, -1),
 				" ATTENTION : mélange trop pauvre avec le carburant actuel." if E.mism == "lean" else (" Mélange trop riche avec le carburant actuel." if E.mism == "rich" else "")]
 		"Suralimentation":
 			if not E.turbo:
 				return "Compresseur entraîné par le moteur." if E.sc else "Moteur atmosphérique."
 			return "%s · %s bar." % [["", "Un turbo", "Deux turbos", "Trois turbos", "Quatre turbos"][E.nt], nb.call(float(S.boost), 2)]
 		"Lubrification":
-			return "Contenance prévue : %s l · dans le carter : %s l · viscosité mini conseillée à chaud : %s cSt, cette huile en fait %s." % [nb.call(E.oilCap, 1), nb.call(E.oilCap * E.oilQ, 1), nb.call(E.oilReq, 1), nb.call(float(E.oil.h), 1)]
+			return "Contenance prévue : %s l · dans le carter : %s l · épaisseur (viscosité) mini conseillée à chaud : %s cSt, cette huile en fait %s. Trop fluide, elle ne protège plus ; trop épaisse, elle freine le moteur." % [nb.call(E.oilCap, 1), nb.call(E.oilCap * E.oilQ, 1), nb.call(E.oilReq, 1), nb.call(float(E.oil.h), 1)]
 		"Entretien":
 			return "Vidange conseillée tous les %s km pour ce moteur et cette huile · durée de vie estimée %s km." % [nb.call(E.oilRec), nb.call(E.life)]
 		"Style":
