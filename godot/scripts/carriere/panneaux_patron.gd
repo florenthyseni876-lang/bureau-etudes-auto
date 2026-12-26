@@ -70,7 +70,7 @@ static func _garage(pa: Patron, p: Panneau, o: Container, zone: String, rouvrir:
 	p.carte(o, "Le garage en ce moment", "", PremiersPasPatron.en_ce_moment(pa.carriere, zone))
 	p.carte(o, "Réputation du garage : %s%s  (%d / 100)" % ["★".repeat(et), "☆".repeat(5 - et), int(ReglesAtelier.rond(pa.reputation(zone)))],
 		"Elle monte avec chaque voiture rendue à l'heure à un client content, et baisse avec les retards, les clients mécontents et les retours sous garantie. Plus elle est haute, plus les clients viennent (jusqu'à × 1,3) et mieux ils acceptent des prix au-dessus de ceux du quartier.",
-		[["Affluence (prix, spécialité, réputation)", "× " + _v(pa.flux(zone))],
+		[["Nombre de clients (selon prix, spécialité, réputation)", "× " + _v(pa.flux(zone))],
 		["Objectifs atteints", "%d / %d%s" % [faits, objs.size(), (" · suivant : " + str(s.but)) if not s.is_empty() else " · tous atteints"]],
 		["Bonus d'affluence (objectifs)", "+%d %%" % int(ReglesAtelier.rond(float(g.get("bonus", 0.0)) * 100.0))]], [], ORANGE)
 	var c: Variant = g.get("contrat")

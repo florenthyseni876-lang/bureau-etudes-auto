@@ -113,7 +113,7 @@ static func _bord(ge: Gestion, p: Panneau, o: Container, zone: String, rouvrir: 
 		return {"lab": x.lab, "valeurs": [[x.ca, Color(0.4, 0.62, 0.95)], [x.ch, Color(0.6, 0.63, 0.68)], [x.b, COULEURS.ok if float(x.b) >= 0.0 else COULEURS.bad]]}))
 	p.texte(c.get_child(0), "[color=#669ef2]■[/color] Recettes  [color=#99a1ad]■[/color] Charges  [color=#66d973]■[/color] Bénéfice [color=#f26659]■[/color] Perte")
 	var a: Dictionary = b.aff
-	p.carte(o, "Affluence", "", [["Clients arrivés", "%d (%s par jour)" % [int(a.arr), Gestion.nombre(a.parJour)]], ["Indice de prix moyen à leur arrivée", Gestion.nombre(a.indice) if a.indice != null else "—"]])
+	p.carte(o, "Affluence", "", [["Clients arrivés", "%d (%s par jour)" % [int(a.arr), Gestion.nombre(a.parJour)]], ["Vos prix à leur arrivée (1 : ceux du quartier)", Gestion.nombre(a.indice) if a.indice != null else "—"]])
 	p.carte(o, "Travaux les plus rentables", "Marge d'une voiture : ce qui est encaissé moins le coût d'achat des pièces posées." if not (b.top as Array).is_empty() else "Aucune voiture rendue sur la période.",
 		(b.top as Array).map(func(t: Dictionary) -> Array: return [t.lib, "%s · marge %s%s" % [_voit(t.n), _eu(t.marge, true), (" · %s/h" % _eu(t.mH)) if float(t.min) > 0.0 else ""]]))
 
