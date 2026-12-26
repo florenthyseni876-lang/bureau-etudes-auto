@@ -1,6 +1,6 @@
 # Parité avec la version web — mode « Carrière de mécanicien »
 
-Audit du 23 décembre 2026. Référence : `js/40` à `js/66` et les scénarios `tests/scenarios/10` à `56` (branche `main`, c71bbb4).
+Audit du 23 décembre 2026, repris le 26 décembre pour l'atelier et la carrière (déclencheurs, voir plus bas). Référence : `js/40` à `js/66` et les scénarios `tests/scenarios/10` à `56` (branche `main`, c71bbb4).
 Le Bureau d'études (`js/00` à `js/31`) a son propre audit, en fin de fichier.
 
 ## Méthode
@@ -10,6 +10,10 @@ Le Bureau d'études (`js/00` à `js/31`) a son propre audit, en fin de fichier.
 2. Même recherche pour les libellés courts : boutons, points à viser, touches, titres de fenêtres.
 3. Les vérifications des scénarios web ont été lues une à une et rapprochées des tests Godot.
 4. Les doutes ont été levés en lisant le code Godot ; le premier client, le diagnostic, l'établi et les concessions, en les jouant (sonde).
+
+5. Reprise du 26 décembre : la comparaison des textes ne voit pas une règle écrite mais jamais déclenchée (l'étagère de l'employeur). Tous les
+   déclencheurs du web (`MW.on('minute' | 'hour' | 'day' | 'jobDone' | 'jobNew' | 'slept'…)`) de `41` à `43`, `46` à `52`, `55`, `57` à `60`, `65` et `66` ont
+   été lus face à leur équivalent, et les fonctions, crochets et signaux de Godot jamais appelés recherchés.
 
 **Limites.** « Fait » veut dire : le code existe et un test Godot (cité) le couvre, ou je l'ai lu dans le code quand la colonne Test dit
 « code lu ». Les rendus (carrosseries, décors) n'ont pas été recomparés image par image. Un manque sans texte ni test web a pu m'échapper.
@@ -36,6 +40,11 @@ Plus rien.
 
 | # | Manque | Correction | Test |
 |---|---|---|---|
+| D1 | Pièces courantes de l'employeur remises au niveau chaque jour (`59` l. 124 et 189) : règle portée, jamais déclenchée | `atelier.gd` écoute `Partie.nouveau_jour` | atelier : chaque nouveau jour |
+| D2 | Une nuit ou un long travail joue toutes ses heures (`40` l. 429 à 433) : jauge de la voisine et demandes au noir (`43` onHour), annonces d'occasion (`48` l. 149) ; une seule comptait | `Partie.heures_passees`, `noir.gd`, `atelier.gd` | carriere : heures sautées |
+| D3 | À la fermeture, les clients de la file laissent leurs clés (`41` l. 758) | `atelier.gd` | atelier : file d'attente à la fermeture |
+| D4 | Argent de départ : 300 € (`40` l. 368) ; 150 € venait du prototype | `partie.gd` | noyau : sauvegarde |
+| D5 | Dividendes : brut et net annoncés (`57` l. 121) | `panneaux_carriere.gd` | code lu |
 | B7 | Inspecter et observer en visant la pièce | `noms_pieces.gd` : pièces du moteur, du dessous et des roues nommées, expliquées, inspectées en les visant (atelier) | outillage : nommées, expliquées, inspectées |
 | C8 | Portière passager pour le filtre d'habitacle | `portiere_passager.gd` (atelier) | outillage : portière passager |
 | C9 | Entonnoir à poser et à retirer | geste de la vidange (atelier) | atelier : vidange par les gestes |
@@ -78,6 +87,18 @@ Plus rien.
 | Clients de tuning seulement là où l'on travaille (`58`) | Aussi dans son garage équipé quand on s'y trouve |
 | Peinture mate « à rendre brillante » (`58`) | « Polir et contrôler la teinte » |
 | Compresseur et triangle s'achètent sans servir (`63b`) | Utiles, jamais nécessaires : pneus gonflés (usure moitié moindre 500 km), pneu crevé regonflé, gestes de roues −40 % chez soi ; triangle posé au bord de la route : pourboire +10 % et +0,4 de réputation (tests ma_voiture et depannage) |
+
+## À deux : ce que l'invité ne peut pas faire dans l'atelier de l'hôte
+
+| Action | Web | Godot | |
+|---|---|---|---|
+| Accepter, prendre une voiture, inspecter, valise, démonter, monter, gestes, pont, essai, rendre, tuning, voitures déposées | oui | oui | fait |
+| Commander une pièce chez l'employeur, qui paie (`59` l. 109) | oui | non : ordinateur réservé à l'hôte | à trancher |
+| Travail automatique, touche J (`55`) | oui | non, dit à l'écran | à confirmer |
+| Acheter pièces et outils avec son argent, banque, école, concessions | oui | non : son argent reste dans sa propre partie | écart voulu |
+| Vendre à la ferraille ou d'occasion | oui | non : l'établi rend ses pièces à l'hôte | écart voulu |
+| Embaucher, régler le garage (`60`, `66`) | non | non | pareil |
+| Voir le suivi de gestion (`65`) et les parts d'un garage commun (`57`) | oui | parts oui, suivi non | à trancher |
 
 ## Tableau par fichier
 
@@ -124,11 +145,11 @@ Plus rien.
 | Vue rapprochée, menu d'actions, séries « tous » | `46z`, `46m` | fait | `gestes/vue_atelier.gd` | gestes : vue, souris, manette ; manette : vues rapprochées (atelier, tuning) |
 | Mains et outils visibles | `47` | fait | `gestes/mains_outil.gd` | outillage : mains |
 | Baladeuse | `47` | fait | `gestes_pieces.gd` | code lu |
-| Guide du mécanicien (H) | `50` | partiel (B5) | `atelier/guide_atelier.gd` | atelier : touches H et J |
+| Guide du mécanicien (H) | `50` | fait | `atelier/guide_atelier.gd` | atelier : touches H et J |
 | Travail automatique d'une voiture (J) | `55` | fait | `atelier.gd` (`travail_auto`) | atelier : travail automatique |
-| Mode automatique continu | `55` | partiel (A5) | `panneaux_atelier.gd` (`auto_garage`) | code lu |
+| Mode automatique continu | `55` | fait | `atelier/travail_continu.gd` | atelier : travail automatique continu |
 | Étagère, ordinateur, livraisons, payeurs | `59` | fait | `atelier/stock_atelier.gd` | atelier : stock, scénario 43 |
-| Confort du site de commande | `59` | partiel (C10) | `panneaux_atelier.gd` | code lu |
+| Confort du site de commande | `59` | fait | `panneaux_atelier.gd` | atelier : site de commande |
 | Ferraille, occasion, remise en état | `48` | fait | `atelier/occasion_pieces.gd` | atelier : revente = web |
 
 ### Voitures et décor (`44` à `45v`, `53`, `60b`)
