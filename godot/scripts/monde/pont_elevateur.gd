@@ -57,6 +57,7 @@ func _ready() -> void:
 			var tampon := Outils3D.cylindre(pivot, 0.07, 0.06, Vector3(0, 0.07, LONG_BRAS - 0.05), mat_tampon, 12)
 			tampon.name = "Tampon"
 			_bras.append(pivot)
+			Outils3D.fusionner(pivot)
 	# moteur hydraulique au pied de la colonne gauche, boîtier de commande dessus
 	Outils3D.boite(self, Vector3(0.3, 0.5, 0.3), Vector3(ECART_COLONNES * 0.5 + 0.35, 0.25, 0.3), Outils3D.materiau(Color(0.3, 0.32, 0.35), 0.5, 0.5))
 	commande = Node3D.new()

@@ -177,6 +177,9 @@ func _libre(x: float, z: float, r: float) -> bool:
 	for b in ville.bateaux:
 		if c.intersects(b.grow(0.5)):
 			return false
+	for b in ville.seuils:
+		if c.intersects(b):
+			return false
 	return true
 
 
@@ -213,6 +216,9 @@ func _lampadaires() -> void:
 				gene = true
 		for b in ville.bateaux:
 			if b.grow(1.0).has_point(Vector2(p.x, p.z)):
+				gene = true
+		for b in ville.seuils:
+			if b.has_point(Vector2(p.x, p.z)):
 				gene = true
 		if gene:
 			continue

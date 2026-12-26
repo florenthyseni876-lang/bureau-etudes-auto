@@ -26,6 +26,7 @@ const TEINTES := {
 
 var _murs := {}      ## Vector2i (quartier) → SurfaceTool des façades
 var devantures := Devantures.new()
+var _pleins := {}    ## Vector2i → Array[AABB] : volumes opaques (Cachant)
 var _toits := {}     ## Vector2i → SurfaceTool des toits à deux pans
 var materiau_facade: ShaderMaterial
 var materiau_tuiles: StandardMaterial3D
@@ -54,6 +55,11 @@ func _st(table: Dictionary, x: float, z: float) -> SurfaceTool:
 ## `hauteur_bat` = hauteur totale du bâtiment (pour les corniches), `style`, `boutique` (vitrines au rez-de-chaussée).
 func boite(centre: Vector3, taille: Vector3, teinte: Color, hauteur_bat: float, style: int, boutique: bool = false, pas: float = 3.0, fenetres: int = 0) -> void:
 	var st := _st(_murs, centre.x, centre.z)
+	if style != UNI and taille.x > 3.0 and taille.y > 2.5 and taille.z > 3.0:
+		var cle := Vector2i(floori(centre.x / TAILLE_QUARTIER), floori(centre.z / TAILLE_QUARTIER))
+		if not _pleins.has(cle):
+			_pleins[cle] = []
+		_pleins[cle].append(AABB(centre - taille * 0.5, taille))
 	var c := teinte
 	c.a = hauteur_bat / 100.0
 	var code := float(style * 10 + (1 if boutique else 0) + fenetres * 100 + roundi(pas * 10.0) * 1000)
@@ -328,12 +334,20 @@ func a_poser() -> Array:
 		liste.append(["Facades_%d_%d" % [cle.x, cle.y], _murs[cle], materiau_facade])
 	for cle: Vector2i in _toits:
 		liste.append(["Toits_%d_%d" % [cle.x, cle.y], _toits[cle], materiau_tuiles])
+	for cle: Vector2i in _pleins:
+		liste.append(["Cachant_%d_%d" % [cle.x, cle.y], _pleins[cle], null])
 	_murs.clear()
 	_toits.clear()
+	_pleins.clear()
 	return liste
 
 
 func poser(parent: Node3D, groupe: Array) -> void:
+	if groupe[1] is Array:
+		var c := Cachant.new(groupe[1])
+		c.name = groupe[0]
+		parent.add_child(c)
+		return
 	var mi := MeshInstance3D.new()
 	mi.name = groupe[0]
 	mi.mesh = (groupe[1] as SurfaceTool).commit()

@@ -473,7 +473,7 @@ func _affiches() -> void:
 		[-hx + 0.32, d * 0.62, "u+", "ENTRETIEN\nRÉVISION", 0x2e6ab0],
 		[-hx + 0.32, d * 0.62 + 1.0, "u+", "PNEUS\nÉTÉ · HIVER", 0xb8402a],
 		[hx - 0.32, d * 0.28, "u-", "FREINAGE\nCONTRÔLE", 0x2a8a4a],
-		[hx - 0.32, d * 0.5 + 2.0, "u-", "CLIMATISATION\nRECHARGE", 0x1f7f8f],
+		[hx - 0.32, d * 0.52 + 1.8, "u-", "CLIMATISATION\nRECHARGE", 0x1f7f8f],
 		[hx - 4.6, d - 0.33, "porte", "SÉCURITÉ\nPORT DES GANTS", 0xd8a020],
 	]
 	for a: Array in liste:
@@ -510,7 +510,7 @@ func _garage_du_coin() -> void:
 	B(cafe, Vector3(0.28, 0.18, 0.02), Vector3(0, 1.3, 0.23), M(H(0xe68c33), 0.4, 0.0, 0.6))
 	g.collision(hx - 0.55, 1.4, 0.6, 0.6)
 	# tableau des tarifs au mur du fond (lisible : prix de la version web, js/45c)
-	var tab := g.poser(hx - 0.3, 9.2, "u-", 2.2)
+	var tab := g.poser(hx - 0.3, 7.5, "u-", 2.2)
 	B(tab, Vector3(1.8, 1.0, 0.03), Vector3.ZERO, M(H(0xf2e8c8), 0.8))
 	B(tab, Vector3(1.8, 0.28, 0.035), Vector3(0, 0.36, 0), M(H(0xb01818), 0.7))
 	var titre := Enseigne.texte(tab, "TARIFS", Color.WHITE, 0.14, 1.0, 30.0)
@@ -540,13 +540,13 @@ func _garage_du_coin() -> void:
 	dehors.name = "Dehors"
 	g.add_child(dehors)
 	var pile := Node3D.new()
-	pile.position = g.L(hx - 1.5, -1.4)
+	pile.position = g.L(hx - 2.65, -0.62)          # contre le mur, pas devant la porte piétonne
 	dehors.add_child(pile)
 	for k in 4:
 		C(pile, 0.32, 0.2, Vector3(0, 0.1 + k * 0.2, 0), M(H(0x1a1a1c), 0.85), 16)
 		C(pile, 0.2, 0.21, Vector3(0, 0.1 + k * 0.2, 0), M(H(0x8a8e94), 0.35, 0.8), 12)
 	var fut := Node3D.new()
-	fut.position = g.L(hx - 3.0, -1.0)
+	fut.position = g.L(hx - 3.45, -0.55)
 	dehors.add_child(fut)
 	C(fut, 0.29, 0.9, Vector3(0, 0.45, 0), M(H(0x8a2a1a), 0.5, 0.3), 14)
 	var panneau := Enseigne.creer(g, "PNEUS −30 %", "", H(0xf2d200), H(0x111111), 3.6, 0.9, false)
@@ -556,8 +556,8 @@ func _garage_du_coin() -> void:
 	ouvert.position = g.L(g.porte_pietonne_u - 1.9, -0.33, 2.2)
 	ouvert.rotation.y = PI
 	var murs := g.get_node("Collisions")
-	Outils3D.poteau(murs, 0.4, 1.0, g.L(hx - 1.5, -1.4, 0.5))
-	Outils3D.poteau(murs, 0.35, 1.0, g.L(hx - 3.0, -1.0, 0.5))
+	Outils3D.poteau(murs, 0.4, 1.0, g.L(hx - 2.65, -0.62, 0.5))
+	Outils3D.poteau(murs, 0.35, 1.0, g.L(hx - 3.45, -0.55, 0.5))
 
 
 func _plante(u: float, v: float, grande: bool = false) -> void:
@@ -842,7 +842,7 @@ func _rue_basse() -> void:
 	g.collision(-hx + 2.7, 1.1, 1.9, 0.6)
 	_plante(-1.6, 0.8)
 	# tableau des tarifs (js/45g : 80, 130, 55, 40 €) et étagère de bidons
-	var tab := g.poser(hx - 0.3, 9.0, "u-", 2.2)
+	var tab := g.poser(hx - 0.3, 6.75, "u-", 2.2)
 	B(tab, Vector3(1.8, 1.0, 0.03), Vector3.ZERO, M(H(0xf2ecd2), 0.8))
 	B(tab, Vector3(1.8, 0.28, 0.035), Vector3(0, 0.36, 0), M(H(0x2f8a4a), 0.7))
 	Enseigne.texte(tab, "TARIFS", Color.WHITE, 0.14, 1.0, 30.0).position = Vector3(0, 0.36, 0.02)
@@ -940,7 +940,7 @@ func _prepa_vallon() -> void:
 		Cx(arceau, 0.03, 0.05, Vector3(s, 0, 0), M(H(0x2a2c30), 0.3, 0.8), 6)
 		B(arceau, Vector3(0.05, 1.4, 0.05), Vector3(s, 0, 0.05), M(H(0xc8ccd0), 0.3, 0.9))
 	B(arceau, Vector3(1.45, 0.05, 0.05), Vector3(0, 0.7, 0.05), M(H(0xc8ccd0), 0.3, 0.9))
-	for v: float in [d * 0.25, d * 0.45]:
+	for v: float in [d * 0.21, d * 0.42]:
 		var b := g.poser(hx - 0.3, v, "u-", 2.8)
 		B(b, Vector3(1.2, 1.8, 0.03), Vector3.ZERO, M(H(0x15161a), 0.6))
 		B(b, Vector3(1.2, 0.3, 0.035), Vector3(0, -0.6, 0), M(jaune, 0.6))
@@ -972,7 +972,7 @@ func _atelier_eclat() -> void:
 	en.position = g.L(0.0, d - 7.0 - 2.65, 3.6)
 	en.rotation.y = PI
 	# mur de jantes (présentoir) et nuancier de teintes
-	var mj := g.poser(hx - 0.3, d * 0.45, "u-", 0.0)
+	var mj := g.poser(hx - 0.3, d * 0.37, "u-", 0.0)
 	B(mj, Vector3(3.2, 2.2, 0.04), Vector3(0, 1.6, 0), M(H(0x2a2a30), 0.6))
 	for i in 4:
 		for j in 2:

@@ -37,6 +37,7 @@ var trottoirs: Array[Rect2] = []            ## rectangles en relief (trottoirs, 
 var bateaux: Array[Rect2] = []              ## entrées de garage (trottoir abaissé)
 var dalles: Array[Rect2] = []               ## dalles de béton au niveau de la chaussée (entrées, cours)
 var emprises: Array[Rect2] = []             ## bâtiments posés (zones et immeubles), pour ne rien poser dessus
+var seuils: Array[Rect2] = []              ## devant les portes piétonnes des garages : ni poteau, ni banc, ni arbre
 var nb_immeubles := 0
 var _grille := {}                           ## Vector2i → Array[Rect2] (trottoirs en relief, cases de 16 m)
 var _rng := RandomNumberGenerator.new()
@@ -59,6 +60,14 @@ func _ready() -> void:
 	_construire_zones()
 	_construire_immeubles()
 	_construire_sol()
+	# parvis, bornes et petits objets posés un par un : un maillage par matière
+	var details := Node3D.new()
+	details.name = "Details"
+	add_child(details)
+	for n in get_children():
+		if n is MeshInstance3D and n.name.begins_with("@"):
+			n.reparent(details)
+	Outils3D.fusionner(details)
 	var murs := batiments.terminer(self)
 	mobilier = Mobilier.new()
 	mobilier.name = "Mobilier"
@@ -124,6 +133,7 @@ func _process(_delta: float) -> void:
 	_masquer_au_loin(cam.global_position)
 	mobilier.suivre_camera(cam.global_position)
 	mobilier.trier(cam)
+	get_viewport().use_occlusion_culling = not Cachant.dedans(get_tree(), cam.global_position)
 	# garages aménagés par la ville (le Garage du Coin est réglé par jeu.gd)
 	for id: String in garages:
 		var g: Garage = garages[id]
@@ -146,6 +156,8 @@ func _entrees_garages() -> void:
 		var bord := axe + signf((e.y if horizontal else e.x) - axe) * BORD_TROTTOIR
 		var mur := e.y if horizontal else e.x
 		var demi_w := float(q.w if absf(n.y) > 0.5 else q.d) * 0.5
+		var pp := Garage.porte_pietonne(q)
+		seuils.append(Rect2(pp, Vector2.ZERO).expand(pp - n * 9.0).grow(1.1))
 		if horizontal:
 			dalles.append(Rect2(e.x - demi_w - 1.0, minf(bord, mur), demi_w * 2.0 + 2.0, absf(mur - bord)).abs())
 		else:

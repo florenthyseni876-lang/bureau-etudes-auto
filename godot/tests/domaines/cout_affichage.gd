@@ -5,18 +5,18 @@ extends SuiteTests
 
 ## vue → [réglage haut, réglage bas], chacun [milliers de triangles, surfaces] au plus, sans simplification au loin, rues vides
 const BUDGETS := {
-	"monde_rue_jour": [[295, 265], [210, 165]],
-	"monde_garage1_exterieur": [[220, 215], [135, 115]],
-	"hall_pieces": [[330, 275], [335, 235]],
-	"hall_banque": [[330, 200], [290, 175]],
-	"hall_pieces3": [[345, 355], [220, 215]],
-	"regions_pins_avenue": [[250, 180], [235, 165]],
-	"regions_pins_concession": [[250, 245], [205, 215]],
-	"monde_concession_rd": [[280, 260], [280, 255]],
-	"concession_hall": [[320, 215], [255, 165]],
-	"concession_hall_jour": [[285, 220], [255, 170]],
-	"usine_vallon": [[400, 250], [190, 185]],
-	"usine_marchand": [[190, 120], [165, 120]],
+	"monde_rue_jour": [[295, 195], [210, 145]],
+	"monde_garage1_exterieur": [[220, 140], [130, 100]],
+	"hall_pieces": [[280, 250], [285, 215]],
+	"hall_banque": [[310, 170], [270, 145]],
+	"hall_pieces3": [[265, 335], [165, 205]],
+	"regions_pins_avenue": [[230, 170], [215, 155]],
+	"regions_pins_concession": [[250, 235], [165, 210]],
+	"monde_concession_rd": [[280, 255], [225, 250]],
+	"concession_hall": [[320, 175], [255, 145]],
+	"concession_hall_jour": [[285, 165], [255, 145]],
+	"usine_vallon": [[400, 240], [155, 180]],
+	"usine_marchand": [[190, 105], [165, 105]],
 	"logis_studio": [[10, 25], [10, 25]],
 	"logis_villa": [[115, 25], [115, 25]],
 }
@@ -29,6 +29,7 @@ func tests() -> Array:
 		["Passants et voitures : seulement ceux que l'on voit, plus simples au loin ; tous derrière soi avec le rétroviseur", _test_foule],
 		["Voiture garée : ombre simple, puis la vraie dès qu'on l'approche, la conduit ou ouvre son capot ; elle suit la voiture", _test_ombre_garee],
 		["Visite d'une salle : voiture vendue, bien acheté et voiture livrée pendant la visite sont justes à la sortie", _test_retour_de_visite],
+		["Ce qui est derrière les immeubles n'est pas dessiné ; jamais de tri si la caméra est dans un mur", _test_cachants],
 		["Chaque voiture se voit à toute distance : corps détaillé ou corps simple, jamais aucun des deux", _test_voitures_entieres],
 		["La ville au loin n'est plus dessinée, ses lampadaires éclairent encore les régions ; elle revient en approchant", _test_ville_au_loin],
 		["Sous la ville : rien de la surface n'est dessiné, le soleil est éteint, les ombres des lampes suivent le réglage", _test_salles],
@@ -98,7 +99,7 @@ func _test_reglage_bas() -> Array:
 	Partie.temps_fige = false
 	var r := {}
 	r.triangles = releves[1].triangles < releves[0].triangles * 0.75      # moins de la moitié sur une vraie image (outils/mesure_affichage.sh) : sans affichage, les arbres ne sont pas comptés
-	r.surfaces = releves[1].surfaces < releves[0].surfaces * 0.7
+	r.surfaces = releves[1].surfaces < 135 and releves[1].surfaces < releves[0].surfaces      # 30 % de moins que les 224 du réglage haut avant ses regroupements
 	r.retour = releves[2].triangles > releves[0].triangles * 0.88 and releves[2].surfaces > releves[0].surfaces * 0.85      # les abords se construisent encore
 	return [r.values().all(func(v: bool) -> bool: return v), "%s ; %s" % [r, releves.map(func(c: Dictionary) -> String: return "%d k, %d" % [c.triangles / 1000, c.surfaces])]]
 
@@ -222,6 +223,31 @@ func _test_retour_de_visite() -> Array:
 	for v: Voiture in [restee, livree]:
 		jeu.retirer_voiture(v)
 	return [r.values().all(func(v: bool) -> bool: return v), "%s ; bien : %s" % [r, id]]
+
+
+func _test_cachants() -> Array:
+	var r := {}
+	jeu.descendre()
+	jeu.camera.changer_mode("libre")
+	jeu.camera.global_position = Vector3(20.0, 2.0, 0.0)
+	await _images(2)
+	r.rue = jeu.get_viewport().use_occlusion_culling
+	var dedans := Vector3.INF
+	for c: Cachant in get_tree().get_nodes_in_group(Cachant.GROUPE):
+		if c.get_parent() == jeu.ville and not c.volumes.is_empty():
+			dedans = c.volumes[0].get_center()
+	jeu.camera.global_position = dedans
+	await _images(2)
+	r.dans_un_mur = not jeu.get_viewport().use_occlusion_culling
+	# rien de creux ne cache : salles vitrées et garages gardent leur intérieur
+	r.creux = true
+	for id: String in jeu.ville.garages:
+		var g: Garage = jeu.ville.garages[id]
+		r.creux = r.creux and not Cachant.dedans(get_tree(), g.to_global(Vector3(0.0, 1.7, 5.0)))
+	r.halls = jeu.ville.get_children().filter(func(n: Node) -> bool: return String(n.name).begins_with("Hall_")).all(func(h: Node3D) -> bool:
+		return not Cachant.dedans(get_tree(), h.to_global(Vector3(0.0, 1.7, -2.5))))
+	jeu.camera.global_position = Vector3(20.0, 2.0, 0.0)
+	return [r.values().all(func(v: bool) -> bool: return v), "%s ; %d volumes" % [r, get_tree().get_nodes_in_group(Cachant.GROUPE).size()]]
 
 
 func _test_voitures_entieres() -> Array:

@@ -546,7 +546,12 @@ func _au_poste(o: Dictionary) -> void:
 	(s.point as Node3D).global_position = p.point
 	if s.client:
 		var g: GarageAtelier = jeu.atelier.garages[o.zone]
-		(s.client as Personnage).aller([g.attente_client], g.place_client)
+		# par la porte piétonne, en contournant le comptoir
+		var a_pied: Array[Vector3] = [jeu.atelier._bord_de_cour(g, (s.client as Personnage).global_position)]
+		a_pied.append_array(g.entree_client)
+		a_pied.append_array(g.passage_attente)
+		a_pied.append(g.attente_client)
+		(s.client as Personnage).aller(a_pied, g.place_client)
 
 
 ## Chez un ami (TuningADeux) : montre la commande `o` de l'hôte, ou met à jour `avant`, celle qu'on montre déjà (même dictionnaire : les

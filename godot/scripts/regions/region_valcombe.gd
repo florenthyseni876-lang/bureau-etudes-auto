@@ -130,6 +130,9 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 				if Regions.ferme():
 					return
 				s += 260.0
+	for q in Monde.zones():
+		if q.region == "campagne" and q.type == "garage":
+			m.cour_de_garage(q, regions.reseau, Cachant.volumes_de(racine), dec.pieds())
 	m.terminer(racine, Regions.VUE)
 	if not await regions.tranche():
 		return

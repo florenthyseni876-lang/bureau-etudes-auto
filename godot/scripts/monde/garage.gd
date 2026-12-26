@@ -23,8 +23,10 @@ const EPAISSEUR := 0.3
 const PORTE_H := 3.8               ## hauteur des portes sectionnelles
 const LARGEUR_PORTE := 3.6
 const DISTANCE_INTERIEUR := 75.0   ## l'intérieur n'est dessiné qu'à moins de 75 m
+const DISTANCE_BRAS := 32.0
 const DISTANCE_INTERIEUR_BASSE := 27.0   ## même chose en réglage bas, vu du dehors
 var _portee := DISTANCE_INTERIEUR
+var _pleins: Array = []            ## murs et toit, qui cachent ce qui est derrière (Cachant)
 
 ## Garages présents dans la scène, par identifiant de zone.
 static var par_zone := {}
@@ -127,6 +129,9 @@ func _construire() -> void:
 	if not await _souffler():
 		return
 	_facade()
+	var cachant := Cachant.new(_pleins)
+	cachant.name = "Cachant"
+	add_child(cachant)
 	_eclairage()
 	if not await _souffler():
 		return
@@ -138,11 +143,12 @@ func _construire() -> void:
 	# tout ce qui est dedans n'est dessiné que de près ; puis un maillage par matériau (ponts et horloge à part)
 	for mi: Node in _dedans.find_children("*", "GeometryInstance3D", true, false):
 		var gi := mi as GeometryInstance3D
-		if gi.visibility_range_end == 0.0:
-			gi.visibility_range_end = DISTANCE_INTERIEUR
+		if gi.visibility_range_end == 0.0 or gi.visibility_range_end >= 40.0 and gi.visibility_range_end < DISTANCE_INTERIEUR and gi is MeshInstance3D:
+			gi.visibility_range_end = DISTANCE_INTERIEUR      # une seule portée : un seul maillage
 	for p in ponts:
 		for gi: Node in p.find_children("*", "GeometryInstance3D", true, false):
-			(gi as GeometryInstance3D).visibility_range_end = DISTANCE_INTERIEUR
+			# bras et chariots des ponts : 8 cm d'épaisseur, plus rien à voir au-delà
+			(gi as GeometryInstance3D).visibility_range_end = DISTANCE_BRAS if String(p.get_path_to(gi)).begins_with("Chariot") else DISTANCE_INTERIEUR
 	var garder: Array = [horloge_h, horloge_m]
 	garder.append_array(ponts)
 	if progressif:
@@ -290,6 +296,9 @@ func _batiment() -> void:
 		var peau := taille * (Vector3.ONE - nrm.abs()) + nrm.abs() * 0.04 + (Vector3.ONE - nrm.abs()) * Vector3(0.08, 0, 0.08)
 		Outils3D.boite(self, peau, pos + nrm * (e * 0.5 + 0.02), mat_ext)
 		Outils3D.mur(murs, taille, pos)
+	_pleins.append(AABB(Vector3(-hx, h, 0), Vector3(largeur, 0.25, p)))
+	for piece: Array in pieces:
+		_pleins.append(AABB(piece[1] - piece[0] * 0.5, piece[0]))
 	# soubassement de béton autour du bâtiment et corniche
 	var socle := Outils3D.materiau(Color(0.52, 0.53, 0.54), 0.9)
 	var corniche := Outils3D.materiau(Color(0.85, 0.84, 0.8), 0.8)
@@ -383,6 +392,7 @@ func _facade() -> void:
 			Outils3D.boite(self, Vector3(t.x, 0.12, 0.3), Vector3(c.x, 3.55, c.z), meneau)
 		else:
 			Outils3D.boite(self, t, c, mat_mur)
+			_pleins.append(AABB(c - t * 0.5, t))
 			Outils3D.boite(self, Vector3(t.x + (0.08 if y0 == 0.0 else 0.0), t.y, 0.04), c - Vector3(0, 0, e * 0.5 + 0.02), mat_ext)
 		Outils3D.mur(murs, t, c)
 	# encadrements des portes de pont : montants, linteau, seuil, bande jaune et noire, porte relevée sous le plafond
@@ -559,6 +569,13 @@ func contient(p: Vector3) -> bool:
 
 
 # ═══════════ API : cour, place du client, chemins ═══════════
+
+## Où se trouve la porte piétonne de cette zone (monde, x et z), même si le garage n'est pas encore construit.
+static func porte_pietonne(q: Dictionary) -> Vector2:
+	var n: Vector2 = q.n
+	var u := (float(q.w) * 0.5 - 1.4) * (1.0 if n.y > 0.0 else -1.0)
+	return (q.entree as Vector2) + Vector2(n.y, -n.x) * u
+
 
 ## Garage d'une zone ("garage1"…), ou null s'il n'est pas dans la scène.
 static func de_zone(id: String) -> Garage:
