@@ -196,6 +196,9 @@ func _chocs(j: Dictionary) -> void:
 	for u in engagees:
 		if u.heurt:
 			u.heurt = false
+			if u.force_heurt < Infractions.CHOC_PATROUILLE:
+				ajouter({"type": "accrochage"})
+				continue
 			if ajouter({"type": "police"}) or t - _t_choc > 6.0:
 				_t_choc = t
 				_refus("Vous avez percuté une voiture de police.", "vous avez percuté une voiture de police")

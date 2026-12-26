@@ -1,7 +1,7 @@
 class_name BaremePolice
 extends RefCounted
 ## Barème des infractions (js/62 : api.bareme). Une infraction est un dictionnaire {type, …} :
-##   vitesse {exces, limite, vitesse} ; feu ; accident ; pieton ; police ; fuite ; sanspermis ;
+##   vitesse {exces, limite, vitesse} ; feu ; accident ; pieton ; police ; accrochage ; fuite ; sanspermis ;
 ##   modifie {motifs, conseils, ct (contrôle technique valable), grave}.
 
 const POINTS_MAX := 12
@@ -42,6 +42,8 @@ static func calculer(inf: Dictionary) -> Dictionary:
 			return _b(floorf((90 + 45 * n) * k + 0.5), 0 if ct else mini(2, n), "Véhicule non conforme : " + liste + precision)
 		"fuite":
 			return _b(1500, 6, "Refus d'obtempérer (fuite devant la police)")
+		"accrochage":
+			return _b(135, 2, "Accrochage avec un véhicule de police")
 		"police":
 			return _b(750, 4, "Collision avec un véhicule de police")
 		"sanspermis":

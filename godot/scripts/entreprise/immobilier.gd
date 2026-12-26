@@ -330,6 +330,7 @@ func dormir(id: String) -> bool:
 	carriere.jeu.atelier.avancer()             # la nuit est jouée avant d'être enregistrée : la recharger ne l'efface pas
 	carriere.employes.avancer()
 	carriere.noir.avancer()
+	Partie.emettre("immobilier:nuit", {})
 	Sauvegarde.sauvegarder()
 	Interface.notifier("Une bonne nuit de sommeil. Jour %d, %s." % [Partie.jour, heure(w)], "bien")
 	var p := bien(id)
