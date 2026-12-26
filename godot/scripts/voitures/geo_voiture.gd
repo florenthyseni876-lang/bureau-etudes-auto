@@ -120,11 +120,11 @@ func ajouter(g: GeoVoiture) -> void:
 			c.append_array(g.c)
 	p.append_array(g.p)
 	n.append_array(g.n)
-	var deb := i.size()
-	i.append_array(g.i)
-	if base > 0:
-		for k in range(deb, i.size()):
-			i[k] += base
+	if base == 0:
+		i.append_array(g.i)
+	else:
+		for v in g.i:
+			i.append(v + base)
 
 
 static func fusionner(liste: Array) -> GeoVoiture:
@@ -163,6 +163,27 @@ func niveaux(ecarts: Array) -> Array[GeoVoiture]:
 	return l
 
 
+## Cette pièce est-elle le reflet de `g` de l'autre côté de la voiture (mêmes sommets, x opposé) ?
+func reflet_de(g: GeoVoiture) -> bool:
+	if p.size() != g.p.size() or i.size() != g.i.size() or p.is_empty():
+		return false
+	for k: int in [0, p.size() / 5, p.size() / 3, p.size() / 2, p.size() * 3 / 4, p.size() - 1]:
+		if (p[k] * Vector3(-1, 1, 1)).distance_squared_to(g.p[k]) > 1e-8 or (n[k] * Vector3(-1, 1, 1)).distance_squared_to(g.n[k]) > 1e-4:
+			return false
+	return true
+
+
+func reflet() -> GeoVoiture:
+	var t := Transform3D(Basis.from_scale(Vector3(-1, 1, 1)), Vector3.ZERO)
+	var g := GeoVoiture.new()
+	g.p = t * p
+	g.n = t * n
+	g.c = c.duplicate()
+	g.i = i.duplicate()
+	g.i.reverse()
+	return g
+
+
 ## Ces triangles seulement, avec leurs sommets.
 func _garder(idx: PackedInt32Array) -> GeoVoiture:
 	var g := GeoVoiture.new()
@@ -194,12 +215,7 @@ func vers_tableaux() -> Array:
 	if c.size() == p.size():
 		tab[Mesh.ARRAY_COLOR] = c
 	var idx := i.duplicate()
-	var k := 0
-	while k < idx.size():
-		var t := idx[k + 1]
-		idx[k + 1] = idx[k + 2]
-		idx[k + 2] = t
-		k += 3
+	idx.reverse()              # le sens de chaque triangle s'inverse, d'un seul bloc
 	tab[Mesh.ARRAY_INDEX] = idx
 	return tab
 

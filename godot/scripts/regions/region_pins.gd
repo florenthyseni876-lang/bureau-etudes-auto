@@ -175,6 +175,9 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	dec.collision(Vector3(150, 9, 1456), Vector3(1, 18, 1))
 	if not await regions.tranche():
 		return
+	for q in Monde.zones():
+		if q.region == "banlieue" and q.type == "garage":
+			m.cour_de_garage(q, regions.reseau, Cachant.volumes_de(racine), dec.pieds())
 	m.terminer(racine, Regions.VUE)
 	if not await regions.tranche():
 		return

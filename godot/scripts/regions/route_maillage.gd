@@ -300,6 +300,42 @@ func dalle(r: Rect2, y: float, col: Color) -> void:
 	_quad(st_route, Vector3(r.position.x, y, r.position.y), Vector3(r.end.x, y, r.position.y), Vector3(r.end.x, y, r.end.y), Vector3(r.position.x, y, r.end.y), col)
 
 
+const COUR := 9.0              ## m de profondeur devant la façade
+const ALLEE := 7.0
+
+## Cour d'un garage : enrobé devant toute la façade, puis une allée jusqu'à la route, par un côté sans maison (sans elle, l'herbe venait
+## sous les portes). `maisons` : volumes des bâtiments de la région,
+## `pieds` : arbres et poteaux.
+func cour_de_garage(q: Dictionary, reseau: Reseau, maisons: Array[AABB], pieds: Array[Vector2]) -> void:
+	for r in emprise_cour(q, reseau, maisons, pieds):
+		dalle(r, 0.02, Color(0.15, 0.15, 0.155, 1.0))
+
+
+static func emprise_cour(q: Dictionary, reseau: Reseau, maisons: Array[AABB], pieds: Array[Vector2]) -> Array[Rect2]:
+	var n: Vector2 = -(q.n as Vector2)          # vers la route
+	var t := Vector2(absf(n.y), absf(n.x))
+	var e: Vector2 = q.entree
+	var demi := float(q.w) * 0.5 + 1.0
+	var l: Array[Rect2] = [_bande(e, t * demi, n, 0.0, COUR)]
+	for x: float in [0.0, 0.35, -0.35, 0.7, -0.7, 1.0, -1.0]:
+		var c := e + t * x * (demi - ALLEE * 0.5)
+		var long := COUR
+		while long < 45.0 and reseau.plus_proche(c.x + n.x * long, c.y + n.y * long).is_empty():
+			long += 0.5
+		if long >= 45.0:
+			continue
+		var allee := _bande(c, t * ALLEE * 0.5, n, COUR, long)
+		if not maisons.any(func(m: AABB) -> bool: return allee.grow(0.5).intersects(Rect2(m.position.x, m.position.z, m.size.x, m.size.z))) \
+				and not pieds.any(func(p: Vector2) -> bool: return allee.grow(0.6).has_point(p)):
+			l.append(allee)
+			break
+	return l
+
+
+static func _bande(c: Vector2, demi: Vector2, n: Vector2, de: float, a: float) -> Rect2:
+	return Rect2(c - demi + n * de, Vector2.ZERO).expand(c + demi + n * de).expand(c + demi + n * a)
+
+
 ## Face verticale du sol à la hauteur h, au décalage o, tournée vers la droite (vers = 1) ou la gauche (−1) du chemin.
 func _chant(ch: Chemin, o: float, h: float, vers: float, s0: float, s1: float, col: Color) -> void:
 	col.a = 0.0

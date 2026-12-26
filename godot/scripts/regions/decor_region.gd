@@ -686,3 +686,15 @@ func lieux(region: String, regions: Regions, o: Dictionary = {}) -> void:
 func haie(x: float, z: float, long: float, le_long_de_x: bool) -> void:
 	var t := Vector3(long, 0.9, 0.6) if le_long_de_x else Vector3(0.6, 0.9, long)
 	batiments.uni(Vector3(x, 0.45, z), t, Color(0.2, 0.36, 0.16))
+
+
+## Où sont les troncs, poteaux et petits obstacles.
+func pieds() -> Array[Vector2]:
+	var l: Array[Vector2] = []
+	for x: Array in _arbres.values():
+		for a: Array in x:
+			l.append(Vector2((a[0] as Transform3D).origin.x, (a[0] as Transform3D).origin.z))
+	if is_instance_valid(corps):
+		for c in corps.get_children():
+			l.append(Vector2((c as Node3D).position.x, (c as Node3D).position.z))
+	return l
