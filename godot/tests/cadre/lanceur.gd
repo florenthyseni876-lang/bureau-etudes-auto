@@ -70,7 +70,10 @@ func _lancer() -> void:
 			if options.has("--mesures" if not mesure else "--sans-mesures"):
 				continue
 			total += 1
-			await suite._nouveau_jeu()
+			if liste[i].size() > 2 and liste[i][2] == SuiteTests.PARTAGE:
+				await suite._partie_partagee()
+			else:
+				await suite._nouveau_jeu()
 			var debut := Time.get_ticks_msec()
 			var res: Array = await (liste[i][1] as Callable).call()
 			if res.size() < 2:       # le test s'est arrêté sur une erreur de script : un échec, pas un blocage

@@ -17,13 +17,13 @@ func _nouveau_jeu() -> void:
 
 func tests() -> Array:
 	return [
+		["Pièces selon la voiture : noms, prix, présence (js/44)", _test_pieces, PARTAGE],
+		["Devis identiques à MWJ.quote (37 travaux × 5 types × 4 garages)", _test_devis, PARTAGE],
+		["Factures sur voitures réelles identiques à evalJob", _test_factures, PARTAGE],
+		["Notes : travail incomplet, pièce inutile, retard", _test_notes, PARTAGE],
+		["Paie, réputation et expérience identiques à MWJ.done", _test_paie, PARTAGE],
+		["Chaque modèle de travaux : client, devis, facture", _test_modeles, PARTAGE],
 		["Entrer au garage et lever le pont (E)", _test_pont],
-		["Pièces selon la voiture : noms, prix, présence (js/44)", _test_pieces],
-		["Devis identiques à MWJ.quote (37 travaux × 5 types × 4 garages)", _test_devis],
-		["Factures sur voitures réelles identiques à evalJob", _test_factures],
-		["Notes : travail incomplet, pièce inutile, retard", _test_notes],
-		["Paie, réputation et expérience identiques à MWJ.done", _test_paie],
-		["Chaque modèle de travaux : client, devis, facture", _test_modeles],
 		["Stock : prise, commande, livraison le lendemain, capacité", _test_stock],
 		["Stock : chaque nouveau jour, l'employeur remet les pièces courantes au niveau ; à son compte, non", _test_stock_du_matin],
 		["File d'attente : à la fermeture, les clients laissent leurs clés, dit une fois ; ils sont encore là", _test_file_du_soir],
