@@ -1480,6 +1480,18 @@ func _test_grande_interface() -> Array:
 				longs.append(m.atelier.regles.nom_etape(k, " + "))
 		m.atelier.regles.etape += 1
 		vus += 1
+	m.fermer()
+	f.content_scale_factor = 1.0      # à la taille normale, rien ne défile non plus, et la case choisie se voit
+	m = EcranMontage.ouvrir(car, e, "Essai")
+	m._prendre.pressed.emit()
+	m.atelier.regles.etape = 3
+	m._afficher("Pièce en main : visez la zone jaune du moteur.")
+	await _dedans(m, "montage, taille normale", err)
+	var trop := m._corps.get_combined_minimum_size().y - (m._corps.get_parent() as Control).size.y
+	if trop > 0.5:
+		err.append("montage, taille normale : %d px de trop" % trop)
+	if (m._cases[0].get_theme_stylebox("pressed") as StyleBoxFlat).bg_color == (m._cases[0].get_theme_stylebox("normal") as StyleBoxFlat).bg_color:
+		err.append("montage : la case choisie a la couleur des autres")
 	if not longs.is_empty():
 		err.append("noms sur plus de deux lignes : %s" % ", ".join(longs))
 	m.fermer()
