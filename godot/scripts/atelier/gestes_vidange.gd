@@ -119,10 +119,10 @@ func manque() -> String:
 	if _reste("huile") or _reste("filtre_huile"):
 		if not e.fournitures:
 			if not _reste("filtre_huile"):
-				return "Il vous faut de l'huile neuve : prenez-la à l'étagère (pièces des ordres en cours)."
+				return "Il vous faut de l'huile neuve : prenez-la à l'étagère (pièces des voitures en cours)."
 			if not _reste("huile"):
-				return "Il vous faut un filtre à huile neuf : prenez-le à l'étagère (pièces des ordres en cours)."
-			return "Il vous faut de l'huile neuve et un filtre : prenez-les à l'étagère (pièces des ordres en cours)."
+				return "Il vous faut un filtre à huile neuf : prenez-le à l'étagère (pièces des voitures en cours)."
+			return "Il vous faut de l'huile neuve et un filtre : prenez-les à l'étagère (pièces des voitures en cours)."
 		if _reste("huile") and float(e.vidange) < 1.0:
 			return "Vidangez l'ancienne huile (bouchon sous le carter, pont levé, bac dessous)."
 		if _reste("filtre_huile"):
@@ -222,13 +222,13 @@ func etapes() -> Array:
 	var l := [
 		["Prendre %s à l'étagère" % ("filtre et huile" if huile and filtre else ("l'huile" if huile else "le filtre à huile")), e.fournitures],
 		["Monter la voiture sur le pont et lever", leve() or float(e.vidange) > 0.0 or e.filtre != "ancien"],
-		["Bac de vidange sous le carter", e.bac == "pose" or e.bac_vide]]
+		["Bac de vidange sous le moteur", e.bac == "pose" or e.bac_vide]]
 	if huile:
 		l.append(["Dévisser le bouchon, vidanger (%d %%)" % int(float(e.vidange) * 100.0), float(e.vidange) >= 1.0])
 	if filtre:
 		l.append(["Remplacer le filtre à huile", e.filtre == "neuf"])
 	if huile:
-		l.append(["Revisser le bouchon au couple", e.bouchon == "serre" and float(e.vidange) >= 1.0])
+		l.append(["Revisser le bouchon à la bonne force", e.bouchon == "serre" and float(e.vidange) >= 1.0])
 	l.append(["Retirer et vider le bac", e.bac_vide])
 	if not huile:
 		return l
