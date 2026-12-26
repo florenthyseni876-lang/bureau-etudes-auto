@@ -725,6 +725,7 @@ func _test_salarie_seul() -> Array:
 	car.employes.embaucher(z, "cvt", 2100.0)
 	var e: Dictionary = car.employes.staff(z)[0]
 	car.employes.G(z).next = 1e12                        # aucun autre client
+	car.employes.cfg = {"erreurs": 0, "ailleurs": 0.0, "maladie": 0.0}   # sans hasard : une pièce oubliée, et le client ne paie rien
 	a.stock.ajouter(z, "batterie", 1)
 	while not FabriqueVoitures.demander("p208"):
 		await _images(1)
