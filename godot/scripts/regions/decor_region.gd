@@ -44,12 +44,12 @@ func _init(p_racine: Node3D, graine: int) -> void:
 	var ville := (Regions.instance.get_parent() as Jeu).ville
 	batiments.materiau_facade = ville.batiments.materiau_facade
 	batiments.materiau_tuiles = ville.batiments.materiau_tuiles
-	batiments.devantures.lettres = ville.batiments.devantures.lettres    # noms déjà tracés : gardés pour toute la partie
 	corps = StaticBody3D.new()
 	corps.collision_layer = Outils3D.COUCHE_MURS
 	corps.collision_mask = 0
 	fixe = Node3D.new()
 	fixe.name = "Fixe"
+	fixe.visible = false      # montré une fois regroupé : d'ici là, des centaines d'objets à dessiner un par un
 	racine.add_child(fixe)
 
 
@@ -161,6 +161,7 @@ func terminer() -> void:
 		var cle := Vector2i(floori((p.x - origine.x) / carre), floori((p.z - origine.y) / carre))
 		if not carres.has(cle):
 			carres[cle] = Node3D.new()
+			(carres[cle] as Node3D).visible = false
 			racine.add_child(carres[cle])
 		n.reparent(carres[cle], false)
 	fixe.free()
@@ -174,6 +175,7 @@ func terminer() -> void:
 		for n: Node in c.find_children("*", "GeometryInstance3D", true, false):
 			var gi := n as GeometryInstance3D
 			gi.visibility_range_end = minf(gi.visibility_range_end, portee_fixe) if gi.visibility_range_end > 0.0 else portee_fixe
+		c.visible = true
 		if not await regions.tranche():
 			return
 	if corps.get_child_count() > 0:
