@@ -12,6 +12,7 @@ func tests() -> Array:
 		["Habitacle détaillé : rien ne perce les vitres ni la tôle (66 modèles)", _test_habitacle_dedans],
 		["Habitacle détaillé : peu d'appels de rendu vu de l'extérieur", _test_appels_habitacle],
 		["Ombres au volant : première découpe courte en vue intérieure seulement, en Moyenne et en Haute", _test_ombres_au_volant],
+		["Cadrans : visibles en entier sous la casquette, qui ne cache pas la route (66 modèles)", _test_cadrans_visibles],
 	]
 
 
@@ -346,3 +347,65 @@ func _test_ombres_au_volant() -> Array:
 	var deux := ["0.18/20", "0.05/60", "0.18/20", "0.05/60", "0.18/20"]
 	var attendu := deux + deux + ["0.10/20", "0.10/20", "0.10/20", "0.10/20", "0.10/20"]
 	return [Array(vus) == attendu, "découpe/recul, Moyenne, Haute, Ultra : %s" % [vus]]
+
+
+## De l'œil au tour complet des deux cadrans, seul le volant peut s'interposer (en bas, comme en vrai) ; et la route se voit au
+## moins aussi bas au-dessus de la casquette qu'à côté d'elle (à 0,5° près).
+func _test_cadrans_visibles() -> Array:
+	var defauts: Array[String] = []
+	var caches := 0
+	var points := 0
+	var gene := -INF
+	var baisse := 0.0
+	for id: String in _modeles():
+		var c := Carrosserie.new()
+		add_child(c)
+		c.construire_modele(id, Color.GRAY)
+		c.detailler_habitacle(true)
+		var hab := c.interieur as Habitacle
+		var vers := c.suspendu.global_transform.affine_inverse()
+		var pieces := PackedVector3Array()
+		var volant := PackedVector3Array()
+		for mi: MeshInstance3D in hab.find_children("*", "MeshInstance3D", true, false):
+			if hab.aiguille_vitesse.is_ancestor_of(mi) or hab.aiguille_regime.is_ancestor_of(mi):
+				continue
+			var t := vers * mi.global_transform
+			for v: Vector3 in mi.mesh.get_faces():
+				if hab.volant.is_ancestor_of(mi):
+					volant.append(t * v)
+				else:
+					pieces.append(t * v)
+		var tm := TriangleMesh.new()
+		tm.create_from_faces(pieces)
+		var tv := TriangleMesh.new()
+		tv.create_from_faces(volant)
+		var o := c.oeil_conducteur
+		var masques := 0
+		baisse = maxf(baisse, hab._baisse_du_volant())
+		for a: Node3D in [hab.aiguille_vitesse, hab.aiguille_regime]:
+			var centre := vers * a.global_position
+			for k in 24:
+				var th := TAU * k / 24.0
+				var p := centre + Vector3(sin(th), cos(th), 0) * 0.073
+				points += 1
+				var d := (p - o).normalized()
+				if _obstacle(tm, o, d, true) < o.distance_to(p) - 0.004:
+					masques += 1
+				elif _obstacle(tv, o, d, true) < o.distance_to(p):
+					caches += 1
+					if p.y > centre.y - 0.005:
+						defauts.append("%s : volant devant un cadran à %.0f mm du centre" % [id, (p.y - centre.y) * 1000.0])
+		if masques > 0:
+			defauts.append("%s : %d points cachés sur 48" % [id, masques])
+		# plongée la plus forte où l'on voit encore dehors : devant soi, au-dessus de la casquette, et 35 cm plus au milieu, à côté
+		var bas: Array[float] = []
+		for dx: float in [0.0, -0.35]:
+			var site := 0.0
+			while site < 0.8 and _obstacle(tm, o, Vector3(dx, -tan(site), 0.75).normalized(), true) == INF:
+				site += 0.002
+			bas.append(rad_to_deg(site))
+		gene = maxf(gene, bas[1] - bas[0])
+		if bas[1] - bas[0] > 0.5:
+			defauts.append("%s : casquette %.1f° au-dessus de la planche" % [id, bas[1] - bas[0]])
+		c.free()
+	return [defauts.is_empty(), "66 modèles, %d points du tour des cadrans, dont %d derrière le volant ; route cachée par la casquette : %.1f° au pire ; volant baissé de %.0f mm au plus ; défauts : %d %s" % [points, caches, gene, baisse * 1000.0, defauts.size(), " | ".join(defauts.slice(0, 70))]]
