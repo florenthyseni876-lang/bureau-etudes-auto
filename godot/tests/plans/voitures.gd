@@ -534,7 +534,7 @@ func _plan_jours() -> void:
 	planche.save_png("res://captures/voitures_jours%s.png" % OS.get_environment("SUFFIXE"))
 
 
-## Corps simple des 66 modèles (celui des voitures au loin), sous le corps détaillé vu du même endroit : ils doivent se confondre.
+## Corps simple des 66 modèles (voitures au loin) puis corps très lointain, sous le corps détaillé vu du même endroit : ils doivent se confondre.
 func _plan_simples() -> void:
 	leger = true
 	_preparer_studio()
@@ -546,14 +546,16 @@ func _plan_simples() -> void:
 	_camera.fov = 26.0
 	for k in ceili(l.size() / 24.0):
 		var lot: Array = l.slice(k * 24, k * 24 + 24)
-		var planche := Image.create(8 * 240, ceili(lot.size() / 8.0) * 540, false, Image.FORMAT_RGB8)
+		var planche := Image.create(8 * 240, ceili(lot.size() / 8.0) * 810, false, Image.FORMAT_RGB8)
 		for i in lot.size():
 			var c := _poser(lot[i], Vector3.ZERO, 0.0, teintes[i % 5])
-			for j in 4:
-				if j == 2:
+			for j in 6:
+				if j == 2 or j == 4:      # corps simple, puis corps très lointain ; la plaque reste visible jusqu'à 40 m
+					var noms := [&"Lointain", &"RoueLointaine", &"Plaque"] if j == 2 else [&"TresLoin", &"RoueLointaine"]
 					for g: GeometryInstance3D in c.find_children("*", "GeometryInstance3D", true, false):
-						g.visible = g.visibility_range_begin > 0.0 or g.name == "Plaque"   # la plaque reste visible jusqu'à 40 m
+						g.visible = noms.has(StringName(str(g.name).rstrip("0123456789")))
 						g.visibility_range_begin = 0.0
+						g.visibility_range_end = 0.0
 				_camera.global_position = STUDIO + (Vector3(6.5, 2.2, 9.0) if j % 2 == 0 else Vector3(6.5, 2.2, -9.0))
 				_camera.look_at(STUDIO + Vector3(0, 0.75, 0))
 				await _attendre(3)
@@ -562,7 +564,7 @@ func _plan_simples() -> void:
 				im.convert(Image.FORMAT_RGB8)
 				im = im.get_region(Rect2i(160, 90, 960, 540))
 				im.resize(240, 135, Image.INTERPOLATE_LANCZOS)
-				planche.blit_rect(im, Rect2i(0, 0, 240, 135), Vector2i((i % 8) * 240, (i / 8) * 540 + j * 135))
+				planche.blit_rect(im, Rect2i(0, 0, 240, 135), Vector2i((i % 8) * 240, (i / 8) * 810 + j * 135))
 			c.queue_free()
 			await _attendre(1)
 		planche.save_png("res://captures/voitures_simple_%d.png" % (k + 1))
