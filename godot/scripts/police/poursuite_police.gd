@@ -59,7 +59,8 @@ func monter(raison: String) -> void:
 	t_niveau = 0.0
 	if affaire.niveau >= 3:
 		affaire.frais = true
-	Interface.notifier("Niveau de recherche %d : %s." % [affaire.niveau, raison], "attention")
+	Interface.notifier("Recherché : niveau %d sur 5, %s. %s" % [affaire.niveau, raison, "Plus de voitures, des barrages, et %s de frais." % Partie.euros(BaremePolice.FRAIS_POURSUITE) if affaire.niveau >= 3
+		else "Plus de voitures vous poursuivent."], "attention")
 	police.alerter("★".repeat(affaire.niveau), AffairePolice.NOMS[affaire.niveau])
 
 

@@ -263,6 +263,18 @@ func mener(id: String, x: float, z: float, cap: float) -> bool:
 	return true
 
 
+## Ouvre ici une affaire de police à une étoile ; ou dit s'il y en a une.
+func ouvrir_affaire() -> bool:
+	var p := jeu.get_node("Police") as Police
+	p.auto = false
+	p.lancer_affaire(p.nouvelle(Vector2(100.0, 3.2), PI * 0.5, "patrouille"), {"type": "feu"}, "temoin")
+	return p.affaire != null
+
+
+func affaire_ouverte() -> bool:
+	return (jeu.get_node("Police") as Police).affaire != null
+
+
 ## Va au lit (studio), comme la touche E sur la porte.
 func dormir() -> bool:
 	_s().sommeil.vouloir()

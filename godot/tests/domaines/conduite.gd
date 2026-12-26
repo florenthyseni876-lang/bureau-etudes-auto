@@ -15,6 +15,7 @@ func tests() -> Array:
 		["Choc entre deux voitures", _test_choc_voitures],
 		["Ressenti : roulis, crissement, traces de pneus", _test_ressenti],
 		["Voiture coincée : remise en place au garage, en ville et sur les routes, jamais pendant un contrôle ni à pied", _test_coincee],
+		["Vue intérieure : guidage, fiche, police et mini-carte ne touchent ni le rétroviseur, ni la route, ni les cadrans (66 modèles, trois tailles d'interface, 16:9 et 16:10)", _test_ecran_interieur],
 		["Sensation de vitesse : caméra, vues (C), lignes", _test_sensation_vitesse],
 	]
 
@@ -404,3 +405,79 @@ func _test_coincee() -> Array:
 	bilan.append("pendant un contrôle : %s ; à pied : %s" % ["refusé" if controle else "ACCEPTÉ", "refusé" if a_pied else "ACCEPTÉ"])
 	bon = bon and controle and a_pied
 	return [bon, " ; ".join(bilan)]
+
+
+func _test_ecran_interieur() -> Array:
+	var hud := jeu.hud
+	var carte := Carte.instance
+	var police := jeu.get_node("Police") as Police
+	var defauts: Array[String] = []
+	if jeu.mode != "volant":
+		jeu.monter(jeu.voiture)
+	jeu.voiture.placer(Vector3(-16.0, 0.0, -Ville.VOIE), -PI * 0.5)
+	carte.definir_repere("garage1")
+	jeu.camera.changer_mode("poursuite")
+	await _images(4)
+	var avant := [carte.guide.get_global_rect(), hud.panneau_fiche.get_global_rect()]
+	jeu.camera.changer_mode("interieur")
+	police.hud.ligne.visible = true
+	police.hud._etat.text = "[b]Police ★★★★★[/b] recherché"
+	police.hud.ligne.reset_size()
+	var longue := "[b]Réparation, en cause : bobines d'allumage · Rivancel Morgane III 1.5 diesel 110[/b]\n[color=#fbb83f]▶ Commander à l'ordinateur du bureau (pas en stock) : bobines d'allumage[/color]\n\n[color=#7fe08a]➜ Étape suivante :[/color] montez la voiture sur le pont : arrêtez-la sur le marquage jaune, puis descendez (F).\n\n[color=#fbb83f]Objectif :[/color] [b]Devenir mécanicien au Garage du Coin[/b]\n[color=#c8ccd2]Rendre 5 voitures de plus\nEntretien : niveau 4 (vous : 1) — vidanges et filtres le font monter[/color]"
+	var simple := "[color=#fbb83f]Objectif :[/color] [b]Présentez-vous au comptoir du Garage du Coin[/b]\n[color=#c8ccd2]Roulez jusqu'au faisceau jaune, F pour descendre.[/color]"
+	# à chaque taille d'interface, le plus encombré : police, repère au nom long, travail en cours ; bord droit en points d'écran (1280 de large)
+	var bords := {}
+	var taille := Reglages.taille_interface
+	for e in Reglages.ECHELLES.size():
+		Reglages.modifier("taille_interface", e)
+		await _images(3)
+		var ecran := hud.panneau_fiche.get_viewport_rect().size
+		for cas: Array in [["arrêt", 0.0, longue], ["route", 40.0, longue], ["simple arrêt", 0.0, simple], ["simple route", 40.0, simple]]:
+			police.hud.ligne.visible = true
+			carte.lbl_guide.text = "Pièces Auto Express · 1,2 km"
+			for k in 2:
+				hud.ranger(true, cas[1], 5.0, carte.guide)
+				hud.regler_fiche(cas[2])
+			var texte := hud.lbl_fiche.text
+			if (cas[2] == simple) and ("Roulez" in texte) != (cas[1] == 0.0) or cas[2] == longue and not ("Devenir mécanicien" in texte and "Étape suivante" in texte):
+				defauts.append("texte (%s, taille %d) : « %s »" % [cas[0], e, texte])
+			var cadres := {"guidage": carte.guide.get_global_rect(), "fiche": hud.panneau_fiche.get_global_rect(), "police": police.hud.ligne.get_global_rect(),
+				"mini-carte": carte.cadre_mini.get_global_rect(), "aide": Rect2(hud.lbl_aide.global_position, Vector2(300, 20))}
+			var noms := cadres.keys()
+			for i in noms.size():
+				var c1: Rect2 = cadres[noms[i]]
+				if noms[i] != "aide":
+					bords[noms[i]] = maxf(bords.get(noms[i], 0.0), c1.end.x / ecran.x)
+				for j in i:
+					if c1.intersects(cadres[noms[j]]):
+						defauts.append("%s sur %s (%s, taille %d) %s %s" % [noms[i], noms[j], cas[0], e, c1, cadres[noms[j]]])
+	Reglages.modifier("taille_interface", taille)
+	# le rétroviseur projeté comme la caméra le voit, 5 mm de plus tout autour : sa gauche, en part de la largeur
+	var gauche := INF
+	var h := tan(deg_to_rad(36.0))
+	for id: String in Catalogues.voitures().map(func(v: Dictionary) -> String: return str(v.id)):
+		var c := Carrosserie.new()
+		add_child(c)
+		c.construire_modele(id, Color.GRAY)
+		c.detailler_habitacle(true)
+		var hab := c.interieur as Habitacle
+		var tete := Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, -0.09), c.oeil_conducteur).affine_inverse()
+		for rapport: float in [16.0 / 9.0, 16.0 / 10.0]:
+			for sy: float in [-0.5, 0.5]:
+				for sx: float in [-0.5, 0.5]:
+					var q := tete * (hab.miroir + Basis.from_euler(Vector3(0.05, 0.12, 0)) * Vector3(sx * (Habitacle.MIROIR.x + 0.01), sy * (Habitacle.MIROIR.y + 0.01), -0.016))
+					gauche = minf(gauche, 0.5 + q.x / -q.z / (h * rapport) * 0.5)
+		c.free()
+	# la route et les cadrans commencent au montant et au volant : au-delà de 34 % de la largeur
+	for n: String in bords:
+		if bords[n] > minf(gauche, 0.34):
+			defauts.append("%s jusqu'à %.0f %% de la largeur" % [n, bords[n] * 100.0])
+	police.hud.ligne.visible = false
+	# les autres vues ne changent pas
+	jeu.camera.changer_mode("poursuite")
+	await _images(4)
+	var apres := [carte.guide.get_global_rect(), hud.panneau_fiche.get_global_rect()]
+	for i in 2:
+		if absf(apres[i].end.x - avant[i].end.x) > 1.0 or absf(apres[i].position.y - avant[i].position.y) > 1.0:
+			defauts.append("vue de poursuite : %s au lieu de %s" % [apres[i], avant[i]])
+	return [defauts.is_empty(), "rétroviseur le plus à gauche : %.0f %% de la largeur ; bords droits des cadres : %s ; %d défaut(s) : %s" % [gauche * 100.0, bords, defauts.size(), " | ".join(defauts.slice(0, 12))]]

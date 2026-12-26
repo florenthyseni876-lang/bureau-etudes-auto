@@ -84,6 +84,16 @@ func _ready() -> void:
 func _evenement(nom: String, donnees: Dictionary) -> void:
 	if nom == "circulation:choc" and active:
 		infractions.choc_ville(donnees)
+	elif nom == "immobilier:nuit":
+		_nuit()
+
+
+## Une nuit de sommeil ferme une affaire à une étoile : on n'est pas cueilli au travail le lendemain pour l'accrochage de la veille.
+func _nuit() -> void:
+	infractions.oublier_appel()
+	if affaire and affaire.niveau == 1 and affaire.phase in ["sommation", "poursuite", "arret", "marche"]:
+		finir_affaire()
+		Interface.notifier("La nuit a passé : la police ne vous cherche plus.", "info")
 
 
 func _physics_process(delta: float) -> void:
@@ -390,7 +400,7 @@ func flasher(inf: Dictionary) -> void:
 			return
 	var b := BaremePolice.calculer(inf)
 	dossier.dettes.append({"montant": b.montant, "points": b.points, "jour": Partie.jour, "motifs": [b.texte + " (radar automatique)"]})
-	Interface.notifier("Flashé par un radar : %d km/h (limite %d). Avis par courrier." % [roundi(inf.vitesse), inf.limite], "attention")
+	Interface.notifier("Flashé par un radar : %d km/h (limite %d). L'amende arrivera par courrier." % [roundi(inf.vitesse), inf.limite], "attention")
 
 
 func _courrier(jour: int) -> void:
@@ -706,5 +716,6 @@ func choc(u: UnitePolice, p: PhysiqueVoiture, n: Vector3, contact: Vector3, cent
 		Partie.emettre("police:choc", {"vitesse": vitesse, "unite": u, "faute": faute})
 		if faute:
 			u.heurt = affaire != null
-			infractions.choc_police(u)
+			u.force_heurt = vitesse
+			infractions.choc_police(u, vitesse)
 	return vitesse

@@ -1312,8 +1312,11 @@ func avancer() -> void:
 
 func _process(delta: float) -> void:
 	avancer()
-	if Input.is_action_just_pressed("fiche") and jeu.mode == "pieton" and not get_tree().paused and Interface.touches_libres() and not Interface.bloque_le_jeu():
-		Reglages.modifier("fiche_repliee", not Reglages.fiche_repliee)
+	if Input.is_action_just_pressed("fiche") and (jeu.mode == "pieton" or jeu.hud.interieur) and not get_tree().paused and Interface.touches_libres() and not Interface.bloque_le_jeu():
+		if jeu.mode == "pieton":
+			Reglages.modifier("fiche_repliee", not Reglages.fiche_repliee)
+		else:                          # en vue intérieure : l'aide complète, même en roulant
+			jeu.hud.aide_entiere = not jeu.hud.aide_entiere
 		_hud_t = 0.0
 	for o: Dictionary in ordres:
 		_visuels(o, delta)
