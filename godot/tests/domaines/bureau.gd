@@ -1466,6 +1466,7 @@ func _test_grande_interface() -> Array:
 	b.fermer()
 	var m := EcranMontage.ouvrir(car, e, "Essai")
 	m._prendre.pressed.emit()
+	var longs: Array[String] = []
 	while not m.atelier.regles.fini() and vus < 200:
 		m._afficher("Pièce en main : visez la zone jaune du moteur.")
 		await _dedans(m, "montage, étape %d" % m.atelier.regles.etape, err)
@@ -1473,8 +1474,14 @@ func _test_grande_interface() -> Array:
 		var visible_ := (m._corps.get_parent() as Control).get_global_rect().end.y
 		if bas > visible_ + 1.0:
 			err.append("montage, étape %d : cases %d px trop bas" % [m.atelier.regles.etape, bas - visible_])
+		for k in m.atelier.regles.etapes.size():      # le nom le plus long de l'étape, posé dans une case
+			var n := m._cases[0].get_theme_font("font").get_multiline_string_size("6 · " + m.atelier.regles.nom_etape(k, " + "), HORIZONTAL_ALIGNMENT_CENTER, m._cases[0].size.x - 10.0, 13).y
+			if n > 40.0 and not longs.has(m.atelier.regles.nom_etape(k, " + ")):
+				longs.append(m.atelier.regles.nom_etape(k, " + "))
 		m.atelier.regles.etape += 1
 		vus += 1
+	if not longs.is_empty():
+		err.append("noms sur plus de deux lignes : %s" % ", ".join(longs))
 	m.fermer()
 	f.size = avant[0]
 	f.content_scale_factor = avant[1]

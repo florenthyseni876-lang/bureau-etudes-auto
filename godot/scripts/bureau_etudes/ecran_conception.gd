@@ -378,8 +378,10 @@ func _remplir_fiche(id: String, E: MoteurBE, C: VehiculeBE) -> void:
 	m.add_child(o)
 	_fiche.add_child(m)
 	var vus := {}
+	# la fiche du web est en euros d'aujourd'hui : ici, une seule monnaie sur tout l'écran, celle de l'époque
+	var prix := {"Prix de revient": E.cost, "Coût habitacle": float(C.costs["Habitacle"]) + float(C.costs["Sécurité et aides"]), "Prix estimé": C.price}
 	for x: Array in FichesEtapeBE.faits(id, E, C):
-		ligne(o, x[0], (str(x[1]) + " " + str(x[2])).strip_edges())
+		ligne(o, x[0], e.argent_brut(prix[x[0]]) if prix.has(x[0]) else (str(x[1]) + " " + str(x[2])).strip_edges())
 		_expliquer(o, "%s %s %s" % x, vus)
 	if id == "trains":
 		ligne(o, "Équilibre en virage", FichesEtapeBE.equilibre(C))
@@ -396,7 +398,7 @@ func _remplir_fiche(id: String, E: MoteurBE, C: VehiculeBE) -> void:
 		titre_section(o, "Tableau des valeurs")
 		tableau(o, ["Régime (tr/min)", "Couple (Nm)", "Puissance (ch)"], FichesEtapeBE.valeurs_moteur(E))
 	if not e.libre and id in ["moteur", "habitacle"]:
-		note(o, "Prix en euros d'aujourd'hui.")
+		note(o, "Prix en %s de %d." % [EntrepriseBE.nom_monnaie(float(e.G.y)), int(e.G.y)])
 	_fiche.set_deferred("scroll_vertical", y)
 
 
