@@ -23,7 +23,7 @@ func preparer(modele: Dictionary, habitacle: Habitacle, decalage: Vector3, porte
 ## Fil de travail : une forme à lui, car les mesures de FormeCaisse sont gardées en mémoire au fur et à mesure.
 func _calculer() -> void:
 	var S := FormeCaisse.creer(_modele.car)
-	_tableaux = DoublureVoiture.construire(S, _modele.geo_coque, _modele.geo_habitacle).vers_tableaux()
+	_tableaux = DoublureVoiture.construire(S, _modele.geo_coque, _modele.geo_habitacle, _modele.chassis.complet).vers_tableaux()
 
 
 func _process(_delta: float) -> void:

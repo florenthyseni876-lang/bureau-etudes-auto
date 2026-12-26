@@ -5,6 +5,7 @@ extends RefCounted
 
 const JEU := 0.004
 const PLANCHER := 0.285
+const PLANCHER_MAX := 0.44
 const PLASTIQUE := Color(0.15, 0.15, 0.16)
 const CIEL := Color(0.62, 0.6, 0.56)
 const JOINT := Color(0.035, 0.036, 0.04)
@@ -15,7 +16,7 @@ static func materiau() -> StandardMaterial3D:
 	return MateriauxVoiture.garniture()      # une seule face, couleur par sommet
 
 
-static func construire(S: FormeCaisse, coque: GeoVoiture, habitacle: GeoVoiture) -> GeoVoiture:
+static func construire(S: FormeCaisse, coque: GeoVoiture, habitacle: GeoVoiture, chassis: GeoVoiture) -> GeoVoiture:
 	var g := GeoVoiture.new()
 	# cloison du moteur arrière, ou fond du coffre (en deçà du bouclier, dont les plis serrés ne se laissent pas doubler)
 	var arriere := S.lid_hi + 0.03 if S.rear_lid else maxf(S.zr + 0.08, minf(S.zr + 0.25, S.zrb - 0.03))
@@ -71,22 +72,22 @@ static func construire(S: FormeCaisse, coque: GeoVoiture, habitacle: GeoVoiture)
 		for k in envers.p.size():
 			var q := envers.p[k]
 			q.z = clampf(q.z, S.zrb + 0.005, S.zc - 0.005)
-			envers.p[k] = S.dans_l_habitacle(q, 0.008)      # devant la doublure, d'un trait net : à fleur, il la percerait par endroits
+			envers.p[k] = S.dans_l_habitacle(q, maxf(0.008, jeu + 0.004))      # devant la doublure, d'un trait net : à fleur, il la percerait par endroits
 		g.ajouter(envers)
 	var roues := {"dark": []}
 	FlancsVoiture.coquilles_de_roue(S, roues)
 	for c: GeoVoiture in roues.dark:
 		g.ajouter(_envers(c, arriere, avant, func(_v: Vector3) -> Color: return MOQUETTE, 0.0))
-	g.ajouter(_plancher(S, arriere, avant))
+	g.ajouter(_plancher(S, arriere, avant, _dessus_du_chassis(S, chassis)))
 	g.ajouter(_cloison(S, avant, Vector3.FORWARD))
 	# même raccord derrière la lunette, sous le couvercle du coffre
 	g.ajouter(GeoVoiture.nappe(4, 10, func(s: float, t: float) -> Vector3:
 		var z := lerpf(maxf(arriere, S.zrb - 0.1), S.zrb + 0.03, s)
 		return S.dans_l_habitacle(Vector3((2.0 * t - 1.0) * S.half_w(z) * 0.97, S.top(z), z), 0.003), Vector3.DOWN).colorer(PLASTIQUE))
 	if not S.rear_lid:      # sous le bord du capot, du pied du pare-brise à la cloison
-		g.ajouter(GeoVoiture.nappe(4, 8, func(s: float, t: float) -> Vector3:
+		g.ajouter(GeoVoiture.nappe(4, 12, func(s: float, t: float) -> Vector3:
 			var z := lerpf(S.zc - 0.03, avant, s)
-			return Vector3((2.0 * t - 1.0) * S.half_w(z) * 0.72, S.top(z) - 0.004, z), Vector3.DOWN).colorer(JOINT))
+			return S.dans_l_habitacle(Vector3((2.0 * t - 1.0) * S.half_w(z) * 0.97, S.top(z), z), 0.004), Vector3.DOWN).colorer(JOINT))
 	g.ajouter(_cloison(S, arriere, Vector3.BACK))
 	return g
 
@@ -98,10 +99,16 @@ static func _hors_des_vitres(S: FormeCaisse, g: GeoVoiture) -> GeoVoiture:
 	o.n = g.n
 	var arriere_vitre: bool = not S.sh.get("tole_arriere", false)
 	for k in range(0, g.i.size(), 3):
-		var q := (g.p[g.i[k]] + g.p[g.i[k + 1]] + g.p[g.i[k + 2]]) / 3.0
-		if (q.z > S.zRf + 0.03 and q.z < S.zc - 0.05) or (arriere_vitre and q.z > S.z_lun_bas + 0.01 and q.z < S.z_lun_haut - 0.01):
-			var t := S.gz(q.z)
-			if absf(q.x) < S.demi_vitre(t) - 0.03 and q.y > S.dessus_y(t, q.x) - 0.02:
+		var a := g.p[g.i[k]]
+		var b := g.p[g.i[k + 1]]
+		var c := g.p[g.i[k + 2]]
+		var q := (a + b + c) / 3.0
+		# d'après les bords du carreau, pour que ses deux triangles partent ensemble : la découpe est droite, sans dents de scie
+		var z0 := minf(a.z, minf(b.z, c.z))
+		var z1 := maxf(a.z, maxf(b.z, c.z))
+		if (z0 > S.zRf + 0.01 and z1 < S.zc - 0.05) or (arriere_vitre and z0 > S.z_lun_bas - 0.002 and z1 < S.z_lun_haut + 0.002):
+			var bord := maxf(S.demi_vitre(S.gz(z0)), S.demi_vitre(S.gz(z1)))
+			if maxf(absf(a.x), maxf(absf(b.x), absf(c.x))) < bord - 0.004 and q.y > S.dessus_y(S.gz(q.z), q.x) - 0.02:
 				continue
 		o.i.append_array([g.i[k], g.i[k + 1], g.i[k + 2]])
 	return o
@@ -137,7 +144,19 @@ static func _demi(S: FormeCaisse, z: float, y: float) -> float:
 	return S.x_flanc(z, y) - 0.002
 
 
-static func _plancher(S: FormeCaisse, za: float, zb: float) -> GeoVoiture:
+## Hauteur du châssis (conduites, réservoir, tôles…) tous les 5 cm, à ±15 cm : dans une voiture haute, il dépasse le plancher ordinaire.
+## Au-dessus de PLANCHER_MAX, ce sont les suspensions et le moteur, déjà derrière les passages de roue et la cloison.
+static func _dessus_du_chassis(S: FormeCaisse, chassis: GeoVoiture) -> Dictionary:
+	var h := {}
+	for v in chassis.p:
+		if v.y > PLANCHER - 0.012 and v.y < PLANCHER_MAX and absf(v.x) < S.hw * 0.85:
+			for d in range(-3, 4):
+				var k := roundi(v.z * 20.0) + d
+				h[k] = maxf(h.get(k, 0.0), v.y + 0.012)
+	return h
+
+
+static func _plancher(S: FormeCaisse, za: float, zb: float, dessus: Dictionary) -> GeoVoiture:
 	var g := GeoVoiture.new()
 	# un tronçon entre deux bords de passage de roue : la largeur y change d'un coup
 	var bornes: Array[float] = [za, zb]
@@ -152,7 +171,7 @@ static func _plancher(S: FormeCaisse, za: float, zb: float) -> GeoVoiture:
 		var b := bornes[k + 1]
 		g.ajouter(GeoVoiture.nappe(maxi(2, ceili((b - a) / 0.08)), 2, func(s: float, t: float) -> Vector3:
 			var z := lerpf(a, b, s)
-			var y := maxf(PLANCHER, S.yb(z) + 0.02)
+			var y := maxf(PLANCHER, maxf(S.yb(z) + 0.02, dessus.get(roundi(z * 20.0), 0.0)))
 			return Vector3((2.0 * t - 1.0) * _demi(S, clampf(z, a + 0.001, b - 0.001), y), y, z), Vector3.UP).colorer(MOQUETTE))
 	return g
 

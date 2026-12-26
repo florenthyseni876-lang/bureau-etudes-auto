@@ -85,7 +85,7 @@ func construire(gabarit: Dictionary = {}, fiche: Dictionary = {}) -> void:
 	_graduations(fiche)
 	var sx: float = _g.siege_x
 	# les yeux suivent le haut du pare-brise, sans s'approcher trop du volant : un pavillon qui avance loin boucherait sinon la vue de la route
-	oeil_conducteur = Vector3(sx, float(_g.toit) - 0.315, clampf(float(_g.z_pare_brise_haut) - 0.25, -0.29, clampf(float(_g.z_pare_brise_bas) - 0.93, -0.12, 0.03)))
+	oeil_conducteur = Vector3(sx, float(_g.toit) - 0.315, clampf(float(_g.z_pare_brise_haut) - 0.2, -0.29, clampf(float(_g.z_pare_brise_bas) - 0.93, -0.07, 0.03)))
 	var cle := _cle(gabarit, fiche)
 	if _prototypes.has(cle):
 		_copier(_prototypes[cle])
