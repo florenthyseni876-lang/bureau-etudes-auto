@@ -129,7 +129,7 @@ func _poursuivre(dt: float, j: Dictionary) -> void:
 		sommation -= dt
 		if sommation <= 0.0:
 			if vitesse > 1.2:
-				_refus("Refus d'obtempérer ! La police vous poursuit : arrêtez-vous.")
+				_refus("Refus d'obtempérer (vous ne vous êtes pas arrêté) ! La police vous poursuit : arrêtez-vous.")
 			else:
 				sommation = 3.0
 	if proche and vu:
@@ -217,7 +217,7 @@ func _refus(texte: String, raison := "") -> void:
 		return
 	niveau = 2
 	Interface.notifier(texte, "attention")
-	police.alerter("★★", "Refus d'obtempérer : renforts demandés")
+	police.alerter("★★", "Refus d'obtempérer (vous ne vous êtes pas arrêté) : renforts demandés")
 
 
 func _plus_proche(p: Vector2) -> UnitePolice:
@@ -406,8 +406,8 @@ func _echapper() -> void:
 	var tot := total()
 	police.dossier.dettes.append({"montant": roundf(tot.montant * 1.5), "points": tot.points, "jour": Partie.jour,
 		"motifs": tot.lignes.map(func(l: Dictionary) -> String: return l.texte)})
-	Interface.notifier("Vous avez semé la police… mais votre plaque a été relevée : un avis arrivera par courrier.", "attention")
-	police.alerter("SEMÉE", "Plaque relevée : avis par courrier")
+	Interface.notifier("Vous avez semé la police… mais votre plaque a été relevée : l'amende arrivera par courrier, 50 % plus chère.", "attention")
+	police.alerter("SEMÉE", "Plaque relevée : l'amende arrivera par courrier")
 	police.finir_affaire()
 
 

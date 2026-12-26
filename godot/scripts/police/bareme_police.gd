@@ -26,7 +26,7 @@ static func calculer(inf: Dictionary) -> Dictionary:
 		"feu":
 			return _b(135, 4, "Feu rouge non respecté")
 		"accident":
-			return _b(135, 2, "Collision avec un véhicule (défaut de maîtrise)")
+			return _b(135, 2, "Collision avec un véhicule")
 		"pieton":
 			return _b(450, 4, "Piéton percuté par un véhicule")
 		"modifie":
@@ -37,15 +37,15 @@ static func calculer(inf: Dictionary) -> Dictionary:
 			var ct: bool = inf.get("ct", false)
 			var grave: bool = inf.get("grave", false)
 			var k := 0.5 if ct else (1.5 if grave else 1.0)
-			var precision := " (contrôle technique valable : amende réduite)" if ct else (" (voiture très modifiée : amende majorée)" if grave else "")
-			var liste := " ; ".join(motifs) if not motifs.is_empty() else "modifications non homologuées"
-			return _b(floorf((90 + 45 * n) * k + 0.5), 0 if ct else mini(2, n), "Véhicule non conforme : " + liste + precision)
+			var precision := " (contrôle technique à jour : amende réduite de moitié)" if ct else (" (très modifiée et sans contrôle technique : amende plus forte)" if grave else "")
+			var liste := " ; ".join(motifs) if not motifs.is_empty() else "modifications non autorisées"
+			return _b(floorf((90 + 45 * n) * k + 0.5), 0 if ct else mini(2, n), "Voiture modifiée sans autorisation : " + liste + precision)
 		"fuite":
-			return _b(1500, 6, "Refus d'obtempérer (fuite devant la police)")
+			return _b(1500, 6, "Refus d'obtempérer (vous ne vous êtes pas arrêté)")
 		"police":
 			return _b(750, 4, "Collision avec un véhicule de police")
 		"sanspermis":
-			return _b(500, 0, "Conduite avec un permis invalidé")
+			return _b(500, 0, "Conduite avec un permis invalidé (plus aucun point)")
 	return _b(68, 1, "Infraction au code de la route")
 
 

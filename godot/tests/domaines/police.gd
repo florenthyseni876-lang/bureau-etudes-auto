@@ -266,7 +266,7 @@ func _test_bareme() -> Array:
 	var ecarts: Array[String] = []
 	for c: Dictionary in ref.bareme:
 		var b := BaremePolice.calculer(c.inf)
-		if b.montant != c.attendu.montant or b.points != int(c.attendu.points) or b.texte != c.attendu.texte:
+		if b.montant != c.attendu.montant or b.points != int(c.attendu.points) or b.texte != _texte_du_jeu(c.attendu.texte):
 			ecarts.append("%s : %s au lieu de %s" % [c.inf, b, c.attendu])
 	return [ecarts.is_empty() and ref.bareme.size() >= 25, "%d cas ; écarts : %s" % [ref.bareme.size(), ecarts]]
 
@@ -884,7 +884,7 @@ func _test_courrier() -> Array:
 		if n is RichTextLabel or n is Label:
 			textes.append(n.text)
 	var tout := "\n".join(textes)
-	r.onglet = tout.contains("8/12") and tout.contains("1 avis à recevoir") and tout.contains("PV-0002") and tout.contains("Feu rouge non respecté")
+	r.onglet = tout.contains("8/12") and tout.contains("1 amende à recevoir") and tout.contains("PV-0002") and tout.contains("Feu rouge non respecté")
 	c.fermer()
 	# limitation au compteur
 	jeu.voiture.placer(Vector3(150 - 3.2, 0, 60), 0.0)
@@ -1168,3 +1168,13 @@ func _test_manoeuvre_affaire() -> Array:
 		p.reinitialiser()
 	jeu.voiture.physique.u = 0.0
 	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
+## Les textes du web, dits plus simplement dans le jeu : mêmes montants, mêmes points, mêmes motifs.
+static func _texte_du_jeu(web: String) -> String:
+	for r: Array in [["Collision avec un véhicule (défaut de maîtrise)", "Collision avec un véhicule"], ["(fuite devant la police)", "(vous ne vous êtes pas arrêté)"],
+			["Véhicule non conforme", "Voiture modifiée sans autorisation"], ["non homologuées", "non autorisées"], ["permis invalidé", "permis invalidé (plus aucun point)"],
+			["(contrôle technique valable : amende réduite)", "(contrôle technique à jour : amende réduite de moitié)"],
+			["(voiture très modifiée : amende majorée)", "(très modifiée et sans contrôle technique : amende plus forte)"]]:
+		web = web.replace(r[0], r[1])
+	return web
