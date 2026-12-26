@@ -210,7 +210,9 @@ func _afficher(msg: String) -> void:
 	var et := r.courante()
 	_titre.text = "Étape %d sur %d · %s" % [r.etape + 1, r.etapes.size(), r.nom_etape(r.etape)]
 	_consigne.text = "%s  Outil : %s%s." % [et.consigne, str(et.outil).to_lower(), " · couple de serrage : %s" % et.couple if et.couple != "" else ""]
-	_message.text = msg if msg != "" else "\n".join(MotsBE.presents(_consigne.text, 2)) if not fp else "Agir : E, clic ou A  ·  reposer : R ou X  ·  indice : H ou Y  ·  case : 1 à 6, molette, LB et RB  ·  rendre la main : Échap ou B"
+	for m in MotsBE.presents(et.consigne, 1):      # un mot par étape : tout tient sans défiler
+		_consigne.text += "\n" + m
+	_message.text = msg if msg != "" or not fp else "Agir : E, clic ou A  ·  reposer : R ou X  ·  indice : H ou Y  ·  case : 1 à 6, molette, LB et RB  ·  rendre la main : Échap ou B"
 	for i in _cases.size():
 		var plein := i < r.inventaire.size()
 		_cases[i].disabled = not plein

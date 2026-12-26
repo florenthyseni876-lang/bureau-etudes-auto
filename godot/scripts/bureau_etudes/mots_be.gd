@@ -14,7 +14,6 @@ const MOTS := [
 	["AV/AR", "av/ar", "part du poids sur l'avant et sur l'arrière."],
 	["Appui", "\\bappui\\b", "l'air plaque la voiture au sol : elle tient mieux en virage rapide."],
 	["Portance", "portance", "l'air soulève un peu la voiture : elle s'allège à grande vitesse."],
-	["Démult.", "démult\\.", "démultiplication, le nombre de tours de l'arbre d'entrée pour un tour à la sortie de la boîte. Grand : plus de force ; petit : plus de vitesse."],
 	["Pont", "\\bpont\\b", "dernière réduction avant les roues. Court, il donne des reprises ; long, de la vitesse et de l'économie."],
 	["Rendement", "\\brendement\\b(?! maxi)", "part de la puissance du moteur qui arrive aux roues."],
 	["Survireur", "\\bsurvireur", "l'arrière glisse le premier en virage."],

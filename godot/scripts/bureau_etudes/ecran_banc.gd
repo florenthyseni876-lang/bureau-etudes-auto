@@ -194,6 +194,8 @@ func _page_banc(o: Container) -> void:
 		b.add_theme_stylebox_override("fill", sb)
 		d.add_child(b)
 		_barres[x[0]] = [l.get_child(1), b, sb]
+	for m in MotsBE.presents("consommation spécifique, fatigue" + (", suralimentation" if E.boosted else "")):
+		note(d, m, GRIS)
 	titre_section(o, "Provoquer une panne")
 	var fl := HFlowContainer.new()
 	fl.add_theme_constant_override("h_separation", 8)
@@ -213,7 +215,7 @@ func _page_banc(o: Container) -> void:
 		_afficher())
 	fl.add_child(_reparer)
 	_pannes = note(o, "")
-	mots_expliques(o, "consommation spécifique, fatigue" + (", suralimentation" if E.boosted else ""))
+	mots_expliques(o)
 
 
 ## Couleur d'une température : du sombre au rouge, à l'orange et au blanc (js/08 RAMP).

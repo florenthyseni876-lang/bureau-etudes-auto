@@ -161,12 +161,13 @@ func note(o: Container, t: String, c := Color(0.78, 0.8, 0.84)) -> Label:
 	return l
 
 
-## À la fin d'une page : les mots du métier qu'on y lit, expliqués (`en_plus` : texte affiché plus tard). Rien s'il n'y en a pas.
-func mots_expliques(o: Container, en_plus := "") -> void:
-	var l := MotsBE.presents(MotsBE.lu(o) + en_plus)
+## À la fin d'une page : les mots du métier qu'on y lit, expliqués sauf ceux déjà expliqués plus haut. Rien s'il n'y en a pas.
+func mots_expliques(o: Container) -> void:
+	var lu := MotsBE.lu(o)
+	var l := Array(MotsBE.presents(lu)).filter(func(m: String) -> bool: return not lu.contains(m))
 	if not l.is_empty():
 		titre_section(o, "Les mots de cette page")
-		for t in l:
+		for t: String in l:
 			note(o, t)
 
 
