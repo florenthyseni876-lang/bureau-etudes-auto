@@ -84,7 +84,8 @@ func construire(gabarit: Dictionary = {}, fiche: Dictionary = {}) -> void:
 	name = "Habitacle"
 	_graduations(fiche)
 	var sx: float = _g.siege_x
-	oeil_conducteur = Vector3(sx, float(_g.toit) - 0.315, -0.29)
+	# les yeux suivent le haut du pare-brise, sans s'approcher trop du volant : un pavillon qui avance loin boucherait sinon la vue de la route
+	oeil_conducteur = Vector3(sx, float(_g.toit) - 0.315, clampf(float(_g.z_pare_brise_haut) - 0.25, -0.29, clampf(float(_g.z_pare_brise_bas) - 0.93, -0.12, 0.03)))
 	var cle := _cle(gabarit, fiche)
 	if _prototypes.has(cle):
 		_copier(_prototypes[cle])
@@ -847,10 +848,10 @@ func _portes_et_pavillon() -> void:
 		var x := cote * minf(W * 0.5 - 0.075, float(_g.get("demi_porte", W * 0.5)) - 0.045)
 		# garniture de porte galbée : panneau, accoudoir, poignée, haut-parleur
 		var rangs := []
-		for k in 49:
-			var z := lerpf(zb - 0.03, zl + 0.25, k / 48.0)   # depuis le bout de la planche de bord : sans jour vers l'extérieur
+		for k in 17:
+			var z := lerpf(zb - 0.03, zl + 0.25, k / 16.0)   # depuis le bout de la planche de bord
 			var rang := PackedVector3Array()
-			var pas := absf(zb - 0.28 - zl) / 48.0   # le bas passe au-dessus de l'aile, y compris entre deux rangs
+			var pas := absf(zb - 0.28 - zl) / 16.0   # le bas passe au-dessus de l'aile, y compris entre deux rangs
 			var sur_aile := maxf(_dessus_arche(z), maxf(_dessus_arche(z - pas), _dessus_arche(z + pas)))
 			# voiture basse : les pièces du haut descendent avec la ceinture, dans le même ordre
 			var hauteurs := [0.33, minf(0.6, cb - 0.2), minf(0.78, cb - 0.12), minf(0.84, cb - 0.07), cb - 0.04, cb]
@@ -885,10 +886,11 @@ func _portes_et_pavillon() -> void:
 	if not _g.has("doublure"):
 		_pavillon(zh, zl)
 	# pare-soleils, plafonnier, rétroviseur intérieur
-	for x: float in [float(_g.siege_x), -float(_g.siege_x)]:
-		var ps := Outils3D.boite(self, Vector3(0.34, 0.016, 0.15), Vector3(x, toit - 0.06, zh - 0.08), _ciel)
-		ps.rotation.x = 0.22
-	Outils3D.boite(self, Vector3(0.12, 0.012, 0.07), Vector3(0, toit - 0.04, zh - 0.14), _ciel)
+	if not _g.has("doublure"):      # sinon, dans la doublure : un appel de dessin de moins
+		for x: float in [float(_g.siege_x), -float(_g.siege_x)]:
+			var ps := Outils3D.boite(self, Vector3(0.34, 0.016, 0.15), Vector3(x, toit - 0.06, zh - 0.08), _ciel)
+			ps.rotation.x = 0.22
+		Outils3D.boite(self, Vector3(0.12, 0.012, 0.07), Vector3(0, toit - 0.04, zh - 0.14), _ciel)
 	Outils3D.boite(self, Vector3(0.018, 0.06, 0.018), Vector3(0, toit - 0.07, zh + 0.06), _plastique)
 	var retro := Node3D.new()
 	retro.name = "Retroviseur"

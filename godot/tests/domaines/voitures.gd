@@ -410,6 +410,16 @@ func _test_vue_du_conducteur() -> Array:
 						func(e: Vector3) -> bool: return _obstacle(tv, c.oeil_conducteur, (d + e).normalized(), true) < INF):
 					par_vitre += 1
 					continue
+				# un jour de 2 mm de large laisse aussi passer trois des huit rayons voisins, à 0,1° ; une fente plus fine fait moins d'un pixel
+				var u := d.cross(Vector3.UP).normalized() * 0.0017
+				var w := u.cross(d)
+				var voisins := 0
+				for e: Vector3 in [u, -u, w, -w, u + w, u - w, w - u, -u - w]:
+					var v := (d + e).normalized()
+					if _obstacle(tm, c.oeil_conducteur, v, true) == INF and _obstacle(td, c.oeil_conducteur, v, false) == INF:
+						voisins += 1
+				if voisins < 3:
+					continue
 				jours += 1
 				ou = "lacet %.0f°, site %.0f°" % [rad_to_deg(lacet), rad_to_deg(site)]
 		if jours > 0:

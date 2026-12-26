@@ -26,7 +26,7 @@ static func construire(S: FormeCaisse, coque: GeoVoiture, habitacle: GeoVoiture)
 		if flancs.p[k].y > S.hb - 0.1:
 			flancs.p[k] = S.dans_l_habitacle(flancs.p[k], 0.002)
 	g.ajouter(flancs)
-	g.ajouter(_envers(habitacle, arriere, avant, func(v: Vector3) -> Color:
+	g.ajouter(_envers(_hors_des_vitres(S, habitacle), arriere, avant, func(v: Vector3) -> Color:
 		var t := S.gz(v.z)
 		return CIEL if v.y > t.yW - 0.002 and v.y > S.hb + 0.2 else PLASTIQUE, jeu))
 	# jupe au pied des vitres : recouvre le raccord entre l'épaule du flanc et l'habitacle
@@ -43,12 +43,23 @@ static func construire(S: FormeCaisse, coque: GeoVoiture, habitacle: GeoVoiture)
 				var h := S.gz(z)
 				var y := lerpf(h.y0 - 0.02, h.yW, t)
 				return Vector3(sg * (S.x_habitacle(h, y) - 0.006), y, z), Vector3(-sg, 0, 0)).colorer(PLASTIQUE))
+	# même reste en haut du pare-brise
+	g.ajouter(GeoVoiture.nappe(3, 12, func(s: float, t: float) -> Vector3:
+		var z := lerpf(S.zRf - 0.06, S.zRf + 0.008, s)
+		return S.point_dessus((2.0 * t - 1.0) * (S.gz(z).wt - 0.004), z, -0.006), Vector3.DOWN).colorer(CIEL))
+	# pare-soleil et plafonnier, de la couleur du ciel de toit
+	for x: float in [0.37, -0.37]:
+		g.ajouter(GeoVoiture.bxg(0.34, 0.016, 0.15, Vector3(x * S.W / 1.799, S.H - 0.09, S.zRf - 0.08), Vector3(0.22, 0, 0)).colorer(CIEL))
+	g.ajouter(GeoVoiture.bxg(0.12, 0.012, 0.07, Vector3(0, S.H - 0.07, S.zRf - 0.14)).colorer(CIEL))
 	# joints noirs et montants vitrés, dessinés dehors d'un seul côté : leur envers ferme le bord des vitres ; les mêmes, plus larges,
 	# recouvrent les coins : ceux-là sont ramenés point par point juste sous la tôle, pour ne jamais dépasser de la silhouette vue de dehors.
 	var joints := {"dark": [], "glass": []}
 	CaisseVoiture.vitres(S, joints)
-	for c: GeoVoiture in joints.dark:
-		g.ajouter(_envers(c, arriere, avant, func(_v: Vector3) -> Color: return JOINT, 0.0))
+	# sauf la bande émaillée collée sous le verre : vue de dedans, elle mangerait 4 cm de vue tout autour
+	var email := range(2, 4) if joints.glass.size() > 1 and not S.sh.get("tole_arriere", false) else range(1, 2)
+	for k in joints.dark.size():
+		if not email.has(k):
+			g.ajouter(_envers(joints.dark[k], arriere, avant, func(_v: Vector3) -> Color: return JOINT, 0.0))
 	joints.dark.clear()
 	joints.dark.append(CaisseVoiture.cadre_axial(S, S.zc - 0.012, S.zRf + 0.04, 0.0, 0.06))
 	if not S.sh.get("tole_arriere", false):
@@ -68,12 +79,32 @@ static func construire(S: FormeCaisse, coque: GeoVoiture, habitacle: GeoVoiture)
 		g.ajouter(_envers(c, arriere, avant, func(_v: Vector3) -> Color: return MOQUETTE, 0.0))
 	g.ajouter(_plancher(S, arriere, avant))
 	g.ajouter(_cloison(S, avant, Vector3.FORWARD))
+	# même raccord derrière la lunette, sous le couvercle du coffre
+	g.ajouter(GeoVoiture.nappe(4, 10, func(s: float, t: float) -> Vector3:
+		var z := lerpf(maxf(arriere, S.zrb - 0.1), S.zrb + 0.03, s)
+		return S.dans_l_habitacle(Vector3((2.0 * t - 1.0) * S.half_w(z) * 0.97, S.top(z), z), 0.003), Vector3.DOWN).colorer(PLASTIQUE))
 	if not S.rear_lid:      # sous le bord du capot, du pied du pare-brise à la cloison
 		g.ajouter(GeoVoiture.nappe(4, 8, func(s: float, t: float) -> Vector3:
 			var z := lerpf(S.zc - 0.03, avant, s)
 			return Vector3((2.0 * t - 1.0) * S.half_w(z) * 0.72, S.top(z) - 0.004, z), Vector3.DOWN).colorer(JOINT))
 	g.ajouter(_cloison(S, arriere, Vector3.BACK))
 	return g
+
+
+## Le pavillon sans la tôle qui continue sous le verre, au pied du pare-brise et de la lunette : de dedans, elle boucherait la vue.
+static func _hors_des_vitres(S: FormeCaisse, g: GeoVoiture) -> GeoVoiture:
+	var o := GeoVoiture.new()
+	o.p = g.p
+	o.n = g.n
+	var arriere_vitre: bool = not S.sh.get("tole_arriere", false)
+	for k in range(0, g.i.size(), 3):
+		var q := (g.p[g.i[k]] + g.p[g.i[k + 1]] + g.p[g.i[k + 2]]) / 3.0
+		if (q.z > S.zRf + 0.03 and q.z < S.zc - 0.05) or (arriere_vitre and q.z > S.z_lun_bas + 0.01 and q.z < S.z_lun_haut - 0.01):
+			var t := S.gz(q.z)
+			if absf(q.x) < S.demi_vitre(t) - 0.03 and q.y > S.dessus_y(t, q.x) - 0.02:
+				continue
+		o.i.append_array([g.i[k], g.i[k + 1], g.i[k + 2]])
+	return o
 
 
 ## Les triangles de `g` entre za et zb, retournés vers l'intérieur.
