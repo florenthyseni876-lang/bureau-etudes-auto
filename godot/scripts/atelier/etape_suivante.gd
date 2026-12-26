@@ -5,6 +5,8 @@ extends Node3D
 ## comme sur le web), toujours, jamais.
 ## L'avancement est celui de l'objectif (`PremierClient.phase`) : comptoir, pièces, voiture sur le pont, réparation, tout refermer, cour,
 ## comptoir. Pendant la réparation, la famille de gestes dit la suite (`GestesTravail.suivant()`) ; si l'outil manque, c'est la servante ;
+## À deux, l'invité a la même aide, pour la seule voiture dont IL s'occupe, d'après ce que l'hôte lui envoie déjà ; ses « premiers travaux »
+## sont ceux de sa propre partie. Ce qu'il ne peut pas faire là-bas (acheter un outil, commander au compte du patron) devient « demandez à … ».
 ## si le pont ou le capot doit bouger, sa commande. Quand il faut rouler, l'anneau est sur la voiture, puis sur le pont ou la cour (`repere`).
 
 const PREMIERS := 4
@@ -43,8 +45,6 @@ func _ready() -> void:
 func active() -> bool:
 	if imposee:                          # le mécanicien automatique la suit, chez l'invité aussi
 		return true
-	if Partie.invite:
-		return false
 	match Reglages.etape_suivante:
 		1:
 			return true
@@ -84,7 +84,7 @@ func texte_fiche() -> String:
 	if suivie != "" and a.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") == "travail" and _a_moi(o) and not a.depot_loin(o)).size() > 1:
 		laquelle = a.nom_voiture(a.ordre_par_id(suivie)) + " · "
 	var car: Carriere = jeu.get_meta("carriere")
-	var but := car.tutoriel()
+	var but := car.tutoriel() if not Partie.invite else {}      # chez l'hôte, notre carrière attend
 	if but.has("premier") and not str(but.premier) in ["reparer", "refermer", "ramener"]:
 		return ""                 # l'objectif du premier client dit déjà la même chose, juste dessous
 	return "[color=#7fe08a]➜ Étape suivante :[/color] %s%s" % [laquelle, phrase]
@@ -98,6 +98,14 @@ func _chercher() -> void:
 		return
 	attente = false
 	var suivi := _suivi()
+	if Partie.invite and forcee.is_empty():
+		suivie = str(suivi.get("id", ""))
+		if not suivi.is_empty():
+			_pour(suivi)
+			if attente and jeu.mode == "pieton":
+				_avancer_une_autre(suivi)
+			_chez_l_hote(jeu.atelier.ordre_par_id(suivie))
+		return
 	if not suivi.is_empty():
 		suivie = str(suivi.id)
 		_pour(suivi)
@@ -114,6 +122,19 @@ func _chercher() -> void:
 		_tuning(outils._travail.commande)
 	elif outils._travail.has("ordre"):
 		_reparer(outils._travail.ordre)
+
+
+## Invité : un outil à acheter ou une pièce à commander au compte du patron, c'est l'affaire de l'hôte.
+func _chez_l_hote(o: Dictionary) -> void:
+	if "Pièces Auto Express" in phrase or ("commandez" in phrase and not _peut_commander(o)):
+		cible = null
+		repere = Vector3.INF
+		phrase = "il vous manque une pièce ou un outil pour cette étape : demandez à %s." % jeu.atelier.nom_ami
+
+
+## L'invité commande à l'ordinateur seulement si l'employeur paie (même règle qu'AtelierADeux).
+func _peut_commander(o: Dictionary) -> bool:
+	return not Partie.invite or (str(o.zone) == jeu.atelier.zone_travail() and jeu.atelier.payeur(str(o.zone)) == "emp")
 
 
 ## Ce qu'il faut faire maintenant sur cette voiture.
@@ -173,6 +194,8 @@ func _pont_pour_une_autre(o: Dictionary) -> bool:
 
 
 func _a_moi(o: Dictionary) -> bool:
+	if Partie.invite and str(o.get("resp", "")) != "g":
+		return false                      # l'invité n'est guidé que sur la voiture dont il s'occupe
 	return not o.has("noir") and not o.has("staff") and not jeu.atelier.a_ami(o)
 
 
@@ -316,7 +339,7 @@ func _suivi() -> Dictionary:
 	var a := jeu.atelier
 	if jeu.mode == "volant":
 		for o: Dictionary in a.ordres:
-			if a.voiture_de(o) == jeu.voiture_conduite and o.get("etat", "") == "travail" and not o.has("noir") and not o.has("staff"):
+			if a.voiture_de(o) == jeu.voiture_conduite and o.get("etat", "") == "travail" and not o.has("noir") and not o.has("staff") and (not Partie.invite or not forcee.is_empty() or _a_moi(o)):
 				return o
 		return {}
 	if jeu.mode != "pieton":
@@ -329,11 +352,19 @@ func _suivi() -> Dictionary:
 		return forcee
 	var o := a.ordre_par_id(suivie) if suivie != "" else {}
 	if o.is_empty() or not o.get("etat", "") in ["travail", "accueil", "arrivee"] or not _a_moi(o) or a.depot_loin(o) or _autre_garage(o) or (o.etat != "travail" and a.ordres.any(func(x: Dictionary) -> bool: return x.get("etat", "") == "travail" and x.zone == o.zone and _a_moi(x))):
-		o = PremierClient.premiere(a)
+		o = PremierClient.premiere(a) if not Partie.invite else _la_mienne()
 	if o.is_empty() or a.a_ami(o) or a.depot_loin(o):
 		return {}
 	var g := a.garage_de(o)
 	return o if g and g.comptoir and g.comptoir.global_position.distance_to(jeu.pieton.global_position) < AU_GARAGE else {}
+
+
+## Invité : la première voiture dont il s'occupe, ou {}.
+func _la_mienne() -> Dictionary:
+	for o: Dictionary in jeu.atelier.ordres:
+		if o.get("etat", "") == "travail" and _a_moi(o):
+			return o
+	return {}
 
 
 ## Patron employé ailleurs, arrivé à l'autre garage : une voiture l'y attend en travail, on suit celle-là.
@@ -365,10 +396,13 @@ func _hors_reparation(o: Dictionary) -> bool:
 		return true
 	if not conduit and _encombre():
 		cible = _nomme("atelier:%s:etabli" % o.zone)
-		phrase = "votre inventaire est plein : à l'établi, jetez les pièces usagées."
+		phrase = "votre inventaire est plein : %s les pièces usagées à l'établi." % ("laissez" if Partie.invite else "jetez")
 		return true
 	match p:
 		"commander":
+			if not _peut_commander(o):
+				phrase = "une pièce manque au stock : demandez à %s de la commander." % a.nom_ami
+				return true
 			cible = _nomme("atelier:%s:ordinateur" % o.zone)
 			phrase = "une pièce manque au stock : commandez-la à l'ordinateur du bureau."
 		"prendre":
