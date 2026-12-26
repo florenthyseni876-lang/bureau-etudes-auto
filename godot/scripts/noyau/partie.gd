@@ -141,8 +141,8 @@ func rejouer(avant: float, apres: float, chaque: Callable) -> float:
 	var j := jour
 	var m := minute
 	for t in range(premiere, derniere + 1):
-		jour = floori(t / 1440.0)
-		minute = float(t % 1440)
+		jour = mini(j, floori(t / 1440.0))      # minuit franchi mais pas encore compté (horloge arrêtée) : comme pour les autres, on reste au même jour
+		minute = float(t - jour * 1440)
 		chaque.call()
 	jour = j
 	minute = m
