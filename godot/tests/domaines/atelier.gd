@@ -27,6 +27,7 @@ func tests() -> Array:
 		["Stock : prise, commande, livraison le lendemain, capacité", _test_stock],
 		["Stock : chaque nouveau jour, l'employeur remet les pièces courantes au niveau ; à son compte, non", _test_stock_du_matin],
 		["File d'attente : à la fermeture, les clients laissent leurs clés, dit une fois ; ils sont encore là", _test_file_du_soir],
+		["Première panne sans valise : dit une fois où l'acheter, retenu par la sauvegarde ; I replie la fiche et la rouvre", _test_valise_et_fiche],
 		["Vidange complète par les gestes, du client au paiement", _test_vidange],
 		["Plaquettes avant par les panneaux, du comptoir à la facture", _test_plaquettes],
 		["Travail automatique, file d'attente, client impatient", _test_auto],
@@ -351,6 +352,49 @@ func _test_stock_du_matin() -> Array:
 
 
 ## À la fermeture, les clients de la file le disent une fois, et sont encore là le lendemain sans que la réputation bouge.
+func _test_valise_et_fiche() -> Array:
+	var car := jeu.get_meta("carriere") as Carriere
+	car.embaucher("meca")
+	var a := jeu.atelier
+	var r := {}
+	var messages := []
+	var avant: Variant = Interface.detournees
+	Interface.detournees = messages
+	var rappels := func() -> int: return messages.filter(func(x: Array) -> bool: return "valise de diagnostic (220" in str(x[0])).size()
+	a.inventaire.outils.erase("valise")
+	a.valise_vue = false
+	var entretien := a.faire_venir_client(true, {"tpl": "plaq_av", "mdl": "p208"}, "garage1")
+	r.entretien_rien = not entretien.is_empty() and rappels.call() == 0
+	var panne := a.faire_venir_client(true, {"symp": "demarre"}, "garage1")
+	if panne.is_empty():
+		panne = a.faire_venir_client(true, {"symp": Catalogues.donnees("travaux").symptomes[0].id}, "garage1")
+	r.panne = panne.get("symp") is Dictionary and rappels.call() == 1
+	a._rappel_valise(panne)
+	r.une_fois = rappels.call() == 1
+	r.sauvee = bool(a.ecrire().valise_vue)
+	a.valise_vue = false
+	a.inventaire.outils.valise = 1
+	a._rappel_valise(panne)
+	r.deja_equipe = rappels.call() == 1 and not a.valise_vue
+	a.inventaire.outils.erase("valise")
+	Interface.detournees = avant
+	# la fiche : deux lignes une fois repliée, toutes ensuite
+	jeu.descendre()
+	entretien.etat = "travail"
+	jeu.pieton.global_position = a.voiture_de(entretien).global_position + Vector3(1.8, 0.0, 0.0)
+	await _images(15)
+	var entiere := PanneauxAtelier.fiche(a)
+	await _appuyer("fiche")
+	await _images(3)
+	var pliee := PanneauxAtelier.fiche(a)
+	r.repliee = Reglages.fiche_repliee and "○" in entiere and not "○" in pliee and "▶" in pliee and "(0/" in pliee
+	await _appuyer("fiche")
+	await _images(3)
+	r.rouverte = not Reglages.fiche_repliee and PanneauxAtelier.fiche(a) == entiere
+	r.reglable = "fiche" in Reglages.ACTIONS_MODIFIABLES and Reglages.conflits("fiche").is_empty()
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %s" % [r, pliee.replace("\n", " / ")]]
+
+
 func _test_file_du_soir() -> Array:
 	var car := jeu.get_meta("carriere") as Carriere
 	car.embaucher("meca")

@@ -249,7 +249,8 @@ func _construire_reglages() -> void:
 	_ligne(v, "Lettres affichées des touches", dispo)
 	# atelier
 	_titre(v, "Atelier")
-	for r: Array in [["gestes_detailles", "Réparer à la main, pièce par pièce (sinon, par boutons)"], ["outils_soi_meme", "Aller chercher ses outils au chariot rouge"]]:
+	for r: Array in [["gestes_detailles", "Réparer à la main, pièce par pièce (sinon, par boutons)"], ["outils_soi_meme", "Aller chercher ses outils au chariot rouge"],
+			["fiche_repliee", "Fiche de travail repliée : seulement la prochaine étape"]]:
 		var cb := CheckButton.new()
 		cb.button_pressed = bool(Reglages.get(r[0]))
 		cb.toggled.connect(func(b: bool) -> void: Reglages.modifier(r[0], b))

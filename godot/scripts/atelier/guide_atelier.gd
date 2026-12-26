@@ -27,7 +27,7 @@ static func ouvrir(a: Atelier) -> Panneau:
 		"",
 		"[b]La note du client[/b] : −1,5 par travail demandé non fait, −1 par pièce changée pour rien, −0,5 par demi-heure de retard, et les gestes mal faits (niveau d'huile).",
 		"[b]Travail automatique[/b] : une compétence au niveau %d le débloque pour ses travaux (touche %s près de la voiture, ou habitacle → Travail automatique) ; on gagne deux fois moins d'expérience." % [Atelier.NIVEAU_AUTO, Reglages.nom_touche("travail_auto")],
-		"[b]Touches[/b] : %s ouvre ce guide (à pied), %s le travail automatique, %s le carnet (onglet Atelier)." % [Reglages.nom_touche("guide"), Reglages.nom_touche("travail_auto"), Reglages.nom_touche("carnet")],
+		"[b]Touches[/b] : %s ouvre ce guide (à pied), %s le travail automatique, %s le carnet (onglet Atelier), %s replie la fiche de travail." % ["guide", "travail_auto", "carnet", "fiche"].map(Reglages.nom_touche),
 	]))
 	var outils := Outillage.de(a.jeu)
 	if outils:

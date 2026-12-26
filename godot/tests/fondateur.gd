@@ -1,6 +1,7 @@
 extends Node
 ## Une marque fondée depuis la carrière, trimestre après trimestre, par les vraies règles et sans image : où cela coince, où l'on s'ennuie.
-##   outils/fondateur.sh simple|guide|cherche [graine] [réputation 60 à 100] [trimestres]
+##   outils/fondateur.sh simple|guide|cherche [graine] [réputation 60 à 100] [trimestres] [paye]
+## paye : essai d'une règle qui n'est pas dans le jeu : à la fin de chaque année bénéficiaire, le fondateur se verse 10 % du bénéfice (30 % de prélèvement).
 ## simple : une seule voiture, celle que propose le jeu, puis il attend ; guide : la voiture proposée, puis il fait ce que dit « À faire
 ## maintenant » (usine, réseau, recherche, publicité) et prépare un nouveau modèle tous les cinq ans ; cherche : pareil, mais il règle ses voitures
 ## (caisse, moteur, finition, prix) en regardant la demande estimée. Tous corrigent ce que l'homologation refuse.
@@ -29,6 +30,10 @@ func _derouler() -> void:
 	print("DEPART %s graine %d : %s, usine %s (%d par an), réputation %.0f" % [style, graine, e.argent(e.G.cash), OutilsBE.table("FAC")[int(e.G.fac)][0], EntrepriseBE.capacite(int(e.G.fac)), e.G.rep])
 	var gestes := []
 	var creux := 0
+	var paye := "paye" in args
+	var poche := 0.0
+	var versements := []
+	var plus_bas := float(e.G.cash)
 	for t in n:
 		var faits := _jouer()
 		var titre := str((e.G.news as Array)[0].t)
@@ -39,6 +44,14 @@ func _derouler() -> void:
 			if str(x.t) == titre:
 				break
 			nouvelles.append(str(x.t))
+		plus_bas = minf(plus_bas, float(e.G.cash))
+		if paye and int(e.G.q) == 0 and not e.G.over:
+			var an: Dictionary = (e.G.hist as Array)[-1]
+			var brut := minf(float(an.profit) * 0.1, float(e.G.cash))
+			if float(an.profit) > 0.0 and brut > 0.0:
+				e.G.cash = float(e.G.cash) - brut
+				poche += brut * 0.7
+			versements.append("%d : %s" % [int(an.y), "%.2f M€ net" % (maxf(0.0, brut) * 0.7 / 1e6)])
 		var d := MarketingBE.decision(e)
 		if not d.is_empty():
 			nouvelles.append("DÉCISION " + str(d.t))
@@ -57,6 +70,9 @@ func _derouler() -> void:
 	for r: Dictionary in RivauxBE.classement(e).rows:
 		if r.has("me"):
 			rang = int(r.rank)
+	if paye:
+		print("VERSÉ %.1f M€ net en tout ; %s" % [poche / 1e6, ", ".join(versements)])
+	print("CREUX caisse la plus basse %.1f M€" % (plus_bas / 1e6))
 	print("FIN;%s;%d;%.0f;trimestres %d;faillite %s;caisse %.1f M;dette %.1f M;rang %d;modèles %d;creux %d;rep %.0f" % [style, graine, rep, gestes.size(), e.G.over, float(e.G.cash) / 1e6, float(e.G.debt) / 1e6, rang, (e.G.models as Array).size(), creux, e.G.rep])
 	get_tree().quit()
 
