@@ -61,11 +61,17 @@ func _monter() -> void:
 	for i in MontageBE.PLACES:
 		var b := _bouton("", atelier.choisir.bind(i))
 		b.toggle_mode = true
-		b.clip_text = true
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART      # les noms longs tiennent sur deux lignes
+		b.custom_minimum_size = Vector2(0, 54)
 		b.focus_mode = Control.FOCUS_NONE
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size", 13)
 		_ligne_cases.add_child(b)
+		for etat: String in ["normal", "hover", "pressed", "disabled", "hover_pressed"]:
+			var fond := b.get_theme_stylebox(etat).duplicate() as StyleBox
+			fond.content_margin_left = 5.0
+			fond.content_margin_right = 5.0
+			b.add_theme_stylebox_override(etat, fond)
 		_cases.append(b)
 	_prendre = bouton_pied("Prendre la place de l'ingénieur", _changer_de_place, true)
 	_rapide = bouton_pied("Vitesse ×1", func() -> void:
@@ -196,7 +202,7 @@ func _afficher(msg: String) -> void:
 	_progres.max_value = r.etapes.size()
 	_progres.value = r.etape
 	_ligne_cases.visible = fp
-	atelier.custom_minimum_size.y = (170.0 if fp else 270.0) if serre() else 300.0 if fp else 372.0      # tout tient sans défiler, même à 1366×768
+	atelier.custom_minimum_size.y = (158.0 if fp else 270.0) if serre() else 300.0 if fp else 372.0      # tout tient sans défiler, même à 1366×768
 	_rapide.visible = not fp and not r.fini()
 	_prendre.visible = not r.fini()
 	_prendre.text = "Rendre la main" if fp else "Prendre la place de l'ingénieur"
