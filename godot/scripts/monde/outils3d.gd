@@ -150,12 +150,12 @@ static func st_boite(st: SurfaceTool, centre: Vector3, taille: Vector3, couleur:
 
 ## Fusionne tous les MeshInstance3D statiques sous `racine` en peu de maillages (beaucoup moins d'appels de rendu).
 ## · Les matériaux unis du cache (Outils3D.materiau) sont fondus ensemble : leur couleur passe dans les couleurs de
-##   sommets, rugosité et métal dans la 2e coordonnée de texture (couleur_sommets.gdshader) : un matériau par émission.
+##   sommets, rugosité et métal dans la 2e coordonnée de texture (couleur_sommets.gdshader), l'émission avec le métal : un seul matériau.
 ## · Les autres (shaders, textures, transparence, matériaux propres à un objet) : un maillage par matériau.
 ## Les sous-arbres listés dans `garder` (pièces animées ou modifiées en jeu) ne sont pas touchés. Les pièces ne sont réunies
 ## qu'avec celles qui ont la même distance d'affichage et la même ombre portée. Renvoie le nombre de pièces fondues.
 static var _ids_cache := {}
-static var _materiaux_couleur := {}
+static var _couleur: ShaderMaterial        ## partagé par toutes les pièces fondues
 static var _nuit := 0.0
 
 
@@ -197,8 +197,16 @@ static func fusionner_par_tranches(racine: Node3D, garder: Array = []) -> void:
 ## 0 = jour, 1 = nuit : les enseignes et les fonds lumineux fusionnés s'éclairent (appelé par Ville.regler_nuit).
 static func regler_nuit(n: float) -> void:
 	_nuit = n
-	for m: ShaderMaterial in _materiaux_couleur.values():
-		m.set_shader_parameter("nuit", n)
+	if _couleur:
+		_couleur.set_shader_parameter("nuit", n)
+
+
+static func _materiau_couleur() -> ShaderMaterial:
+	if _couleur == null:
+		_couleur = ShaderMaterial.new()
+		_couleur.shader = preload("res://scripts/monde/couleur_sommets.gdshader")
+		_couleur.set_shader_parameter("nuit", _nuit)
+	return _couleur
 
 
 static func _preparer_ids() -> void:
@@ -227,14 +235,9 @@ static func _fusion_ajouter(n: Node, inverse: Transform3D, garder: Array, groupe
 		var em := snappedf(sm.emission_energy_multiplier, 0.25) if sm.emission_enabled else 0.0
 		couleur = sm.albedo_color
 		rugo_metal = Vector2(sm.roughness, sm.metallic)
-		var cm := "%.2f" % em
-		if not _materiaux_couleur.has(cm):
-			var m := ShaderMaterial.new()
-			m.shader = preload("res://scripts/monde/couleur_sommets.gdshader")
-			m.set_shader_parameter("emission", em)
-			m.set_shader_parameter("nuit", _nuit)
-			_materiaux_couleur[cm] = m
-		mat = _materiaux_couleur[cm]
+		rugo_metal.y = minf(sm.metallic, 1.0) + 2.0 * roundf(em * 4.0)
+		mat = _materiau_couleur()
+	var deja := mat == _couleur                 # maillage déjà fondu : il garde ses matières
 	cle = "%d|%.1f|%d" % [mat.get_instance_id(), mi.visibility_range_end, mi.cast_shadow]
 	if not groupes.has(cle):
 		groupes[cle] = {"mat": mat, "distance": mi.visibility_range_end, "ombre": mi.cast_shadow,
@@ -273,6 +276,8 @@ static func _fusion_ajouter(n: Node, inverse: Transform3D, garder: Array, groupe
 		var uv2 := PackedVector2Array()
 		uv2.resize(nb)
 		uv2.fill(rugo_metal)
+		if deja and a[Mesh.ARRAY_TEX_UV2] != null and sm == null:
+			uv2 = a[Mesh.ARRAY_TEX_UV2]
 		gr.uv2.append_array(uv2)
 		var teintes := PackedColorArray()
 		teintes.resize(nb)

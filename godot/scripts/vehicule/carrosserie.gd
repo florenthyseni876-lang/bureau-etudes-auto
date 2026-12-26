@@ -283,7 +283,7 @@ func _habitacle_leger(corps: Node3D) -> void:
 	var mi := _instance(interieur, modele.interieur, "Interieur", 14.0)
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var hab: Dictionary = modele.habitacle
-	var noir := MateriauxVoiture.uni(Color(0.05, 0.05, 0.055), 0.7)
+	var noir := Outils3D.materiau(Color(0.05, 0.05, 0.055), 0.7)
 	# volant : couronne, branches, moyeu ; colonne inclinée
 	volant = Node3D.new()
 	volant.name = "Volant"
@@ -299,7 +299,8 @@ func _habitacle_leger(corps: Node3D) -> void:
 	couronne.material_override = noir
 	Outils3D.boite(volant, Vector3(0.32, 0.02, 0.04), Vector3.ZERO, noir).name = "Branche"
 	Outils3D.boite(volant, Vector3(0.04, 0.02, 0.16), Vector3(0, 0, 0.08), noir)
-	Outils3D.cylindre(volant, 0.06, 0.05, Vector3(0, -0.01, 0), MateriauxVoiture.uni(Color(0.13, 0.13, 0.14), 0.75), 16)
+	Outils3D.cylindre(volant, 0.06, 0.05, Vector3(0, -0.01, 0), Outils3D.materiau(Color(0.13, 0.13, 0.14), 0.75), 16)
+	Outils3D.fusionner(volant)
 	# deux cadrans avec aiguilles, face au conducteur
 	var cadran := Outils3D.materiau(Color(0.82, 0.84, 0.86), 0.5, 0.0, 0.25)
 	var rouge := Outils3D.materiau(Color(1.0, 0.25, 0.1), 0.4, 0.0, 1.5)
@@ -316,8 +317,9 @@ func _habitacle_leger(corps: Node3D) -> void:
 			aiguille_vitesse = pivot
 		else:
 			aiguille_regime = pivot
+	Outils3D.fusionner(interieur, [volant, aiguille_vitesse, aiguille_regime])
 	for g in interieur.find_children("*", "GeometryInstance3D", true, false):
-		(g as GeometryInstance3D).visibility_range_end = 14.0
+		(g as GeometryInstance3D).visibility_range_end = 5.0 if aiguille_vitesse.is_ancestor_of(g) or aiguille_regime.is_ancestor_of(g) else 14.0
 
 
 
