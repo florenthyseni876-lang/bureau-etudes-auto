@@ -13,6 +13,7 @@ func tests() -> Array:
 		["La porte de l'accueil est dégagée dans tous les garages : on y entre tout droit", _test_porte],
 		["Garage fermé, rien en cours : on envoie dormir ; rien n'est dit « refermé » avant d'avoir été ouvert ; client pressé, salué dès la porte", _test_soir],
 		["Soirs libres : annonces, essai gratuit, voiture à modifier : une phrase par soir, une seule fois, jamais ce qui est déjà fait", _test_soir_libre],
+		["Inventaire plein devant l'étagère : le jeu dit pourquoi et mène à l'établi", _test_plein],
 		["Quitter son poste se fait dans « Ma carrière », après confirmation ; heure promise sur la fiche ; servantes du mur utiles", _test_poste],
 	]
 
@@ -148,7 +149,7 @@ func _test_premier() -> Array:
 	var o2 := a.faire_venir_client(true, {"tpl": "vidange"}, "garage1")
 	r.suivante = float(o2.promis) - a.t_ouvert() < 400.0
 	r.erase("devis")
-	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %s" % [r, (jeu.get_node("EtapeSuivante") as EtapeSuivante).phrase]]
 
 
 func _test_arrivee() -> Array:
@@ -245,7 +246,7 @@ func _test_poste() -> Array:
 	r.murales = murales.size() == 2 and not out.manquants().is_empty() and (murales[0] as Interactif).est_visible()
 	(murales[0] as Interactif).action.call()
 	r.prises = out.manquants().is_empty()
-	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %s" % [r, (jeu.get_node("EtapeSuivante") as EtapeSuivante).phrase]]
 
 
 func _test_achat() -> Array:
@@ -448,3 +449,37 @@ func _test_soir_libre() -> Array:
 		car.rendre_essai()
 	r.essais = refus.is_empty() and Partie.argent == 300.0 and car.c.soirs.essai
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; essais refusés : %s" % [r, refus]]
+
+
+func _test_plein() -> Array:
+	var car: Carriere = jeu.get_meta("carriere")
+	var a := jeu.atelier
+	car.embaucher("apprenti")
+	jeu.descendre()
+	Partie.minute = 11.0 * 60.0
+	var o := a.faire_venir_client(true, {"tpl": "vidange", "mdl": "golf7"}, "garage1")
+	a.accepter(o)
+	a.stats.rendues = 5
+	for id: String in ["huile", "filtre_huile"]:
+		a.stock.ajouter("garage1", id)
+	jeu.pieton.placer(a.garages["garage1"].etagere.global_position + Vector3(0, 0, -1.5), 0.0)
+	var r := {}
+	for libre: int in [0, 1]:
+		a.inventaire.objets.clear()
+		for k in ReglesAtelier.INV_MAX - libre:
+			a.inventaire.ajouter({"k": "usagee", "id": "filtre_air", "u": 70, "job": "j0", "car": "Essai", "rend": null, "pv": 18.0})
+		var p := PanneauxAtelier.etagere(a, "garage1")
+		(p.boutons().filter(func(b: Button) -> bool: return b.text.begins_with("Prendre les pièces"))[0] as Button).pressed.emit()
+		await _images(2)
+		var dit := " ".join(Interface.notifications_visibles())
+		r["dit_%d" % libre] = "Inventaire plein (12/12)" in dit and "établi" in dit and not "0 pièce" in dit and ("1 pièce prise seulement" in dit) == (libre == 1)
+		r["ferme_%d" % libre] = Interface.panneau_actif() == null
+		var es := jeu.get_node("EtapeSuivante") as EtapeSuivante
+		es.imposee = true
+		es._chercher()
+		es.imposee = false
+		r["mene_%d" % libre] = "établi" in es.phrase
+		for l: Node in Interface._notifications.get_children():
+			l.get_parent().remove_child(l)
+			l.queue_free()
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %s" % [r, (jeu.get_node("EtapeSuivante") as EtapeSuivante).phrase]]
