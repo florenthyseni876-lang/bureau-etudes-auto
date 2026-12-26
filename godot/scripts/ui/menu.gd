@@ -40,7 +40,7 @@ func _ready() -> void:
 	_cadre = cadre
 	_fond.add_child(cadre)
 	_principal = VBoxContainer.new()
-	_principal.add_theme_constant_override("separation", 4)
+	_principal.add_theme_constant_override("separation", 3)
 	cadre.add_child(_principal)
 	var titre := Label.new()
 	titre.text = "Pause"
@@ -90,7 +90,7 @@ func _dimensionner() -> void:
 func _bouton(parent: Control, texte: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = texte
-	b.custom_minimum_size = Vector2(0, 36 if parent == _principal else 42)   # onze boutons, même en très grande interface
+	b.custom_minimum_size = Vector2(0, 32 if parent == _principal else 42)   # douze ou treize boutons, même en très grande interface
 	b.add_theme_font_size_override("font_size", 18)
 	b.pressed.connect(action)
 	parent.add_child(b)
