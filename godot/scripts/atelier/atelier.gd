@@ -35,6 +35,7 @@ var file: Array = []                  ## clients en attente à l'accueil (sans v
 var seq := 0
 var prochain := {}                    ## zone → minute absolue de la prochaine arrivée
 var vidange_vue := false
+var valise_vue := false                ## le rappel de la valise de diagnostic a été donné
 var gestes_detailles := true          ## faux : toutes les pièces se font par les boutons du panneau (menus classiques)
 var fournisseur_employeur: Callable   ## lot carrière : Callable() → employeur ; sinon mécanicien du Garage du Coin
 var garages := {}                     ## id → GarageAtelier
@@ -504,6 +505,7 @@ func faire_venir_client(instantane: bool = false, options: Dictionary = {}, zone
 	_scene[ordre.id] = {"voiture": v, "client": null, "conducteur": null}
 	PointsAtelier.points_de_voiture(self, ordre, v)
 	Partie.emettre("atelier:client_arrive", {"ordre": ordre})
+	_rappel_valise(ordre)
 	_commande_employeur(ordre)
 	if instantane:
 		_client_descend(ordre)
@@ -516,6 +518,14 @@ func faire_venir_client(instantane: bool = false, options: Dictionary = {}, zone
 	conducteur.termine.connect(_client_descend.bind(ordre), CONNECT_ONE_SHOT)
 	Interface.notifier("%s arrive au %s avec sa %s : « %s »." % [ordre.client, g.nom, nom_voiture(ordre), demande(ordre)], "info")
 	return ordre
+
+
+## La première panne reçue sans valise de diagnostic : où l'acheter, une seule fois par partie (js/41 makeCar, valiseVue).
+func _rappel_valise(o: Dictionary) -> void:
+	if valise_vue or not o.get("symp") is Dictionary or outil_ok("valise", o) or a_moi(o):
+		return
+	valise_vue = true
+	Interface.notifier("Pour diagnostiquer une panne : la valise de diagnostic (%s) est en vente chez Pièces Auto Express." % Partie.euros(float(ReglesAtelier.outils_catalogue().valise.prix)), "attention")
 
 
 # ═══════════ Clients au noir (js/41 makeCar avec o.noir, js/43 arrive) ═══════════
@@ -619,6 +629,7 @@ func client_noir(noir: Dictionary, options: Dictionary) -> Dictionary:
 	PointsAtelier.points_de_voiture(self, ordre, v)
 	_brancher_gestes(ordre)
 	Partie.emettre("atelier:client_arrive", {"ordre": ordre})
+	_rappel_valise(ordre)
 	return ordre
 
 
@@ -715,6 +726,7 @@ func deposer(zone: String, options := {}) -> Dictionary:
 	_scene[ordre.id] = {"voiture": v, "client": null, "conducteur": null}
 	PointsAtelier.points_de_voiture(self, ordre, v)
 	Partie.emettre("atelier:client_arrive", {"ordre": ordre})
+	_rappel_valise(ordre)
 	if vu:
 		var conducteur := ConducteurAuto.new()
 		conducteur.name = "Conducteur_" + str(ordre.id)
@@ -1287,6 +1299,9 @@ func avancer() -> void:
 
 func _process(delta: float) -> void:
 	avancer()
+	if Input.is_action_just_pressed("fiche") and jeu.mode == "pieton" and not get_tree().paused and Interface.touches_libres() and not Interface.bloque_le_jeu():
+		Reglages.modifier("fiche_repliee", not Reglages.fiche_repliee)
+		_hud_t = 0.0
 	for o: Dictionary in ordres:
 		_visuels(o, delta)
 	_hud_t -= delta
@@ -2072,7 +2087,7 @@ func ecrire() -> Dictionary:
 			gestes[o.id] = par_famille
 	return {"v": 2, "ordres": Sauvegarde.copie(ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart" and not sur_route(o))),
 		"file": Sauvegarde.copie(file), "seq": seq, "prochain": prochain.duplicate(), "stats": stats.duplicate(), "hist": Sauvegarde.copie(hist),
-		"xp": xp.duplicate(), "rep": reputation, "vidange_vue": vidange_vue, "inventaire": inventaire.ecrire(), "stock": stock.ecrire(), "occ": occasion.ecrire(),
+		"xp": xp.duplicate(), "rep": reputation, "vidange_vue": vidange_vue, "valise_vue": valise_vue, "inventaire": inventaire.ecrire(), "stock": stock.ecrire(), "occ": occasion.ecrire(),
 		"scene": scene, "gestes": gestes, "mains_ami": mains_ami.ecrire().objets if mains_ami else []}
 
 
@@ -2128,6 +2143,7 @@ func lire(d: Dictionary) -> void:
 	xp = (d.get("xp", {}) as Dictionary).duplicate()
 	reputation = float(d.get("rep", 0.0))
 	vidange_vue = bool(d.get("vidange_vue", false))
+	valise_vue = bool(d.get("valise_vue", false))
 	inventaire.lire(d.get("inventaire", {}))
 	stock.lire(d.get("stock", {}))
 	occasion.lire(d.get("occ"))

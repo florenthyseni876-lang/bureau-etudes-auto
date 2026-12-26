@@ -59,6 +59,7 @@ const ACTIONS := {
 	"noir": ["Travail au noir (à pied)", [KEY_N], [JOY_BUTTON_DPAD_LEFT], []],
 	"biens": ["Mes biens (à pied)", [KEY_B], [JOY_BUTTON_DPAD_RIGHT], []],
 	"message": ["Message à l'autre joueur (jeu à deux)", [KEY_T], [], []],
+	"fiche": ["Replier la fiche de travail (à pied)", [KEY_I], [], []],
 	"onglet_suivant": ["Onglet suivant", [KEY_PAGEDOWN], [JOY_BUTTON_RIGHT_SHOULDER], []],
 	"onglet_precedent": ["Onglet précédent", [KEY_PAGEUP], [JOY_BUTTON_LEFT_SHOULDER], []],
 }
@@ -80,11 +81,11 @@ const CONTEXTES := {
 	"accelerer": "volant", "freiner": "volant", "frein_main": "volant", "vue": "volant", "klaxon": "volant",
 	"rapport_plus": "volant", "rapport_moins": "volant",
 	"courir": "pieton", "accroupir": "pieton", "guide": "pieton", "travail_auto": "pieton",
-	"carte": "jeu", "carriere": "pieton", "vue_atelier": "pieton", "noir": "pieton", "biens": "pieton", "message": "jeu",
+	"carte": "jeu", "carriere": "pieton", "vue_atelier": "pieton", "noir": "pieton", "biens": "pieton", "message": "jeu", "fiche": "pieton",
 	"onglet_suivant": "panneau", "onglet_precedent": "panneau",
 }
 ## Actions que le joueur peut réattribuer dans le menu (touche principale).
-const ACTIONS_MODIFIABLES := ["avancer", "reculer", "gauche", "droite", "frein_main", "interagir", "voiture", "vue", "courir", "accroupir", "klaxon", "rapport_plus", "rapport_moins", "travail_auto", "guide", "carnet", "carte", "carriere", "vue_atelier", "noir", "biens", "message"]
+const ACTIONS_MODIFIABLES := ["avancer", "reculer", "gauche", "droite", "frein_main", "interagir", "voiture", "vue", "courir", "accroupir", "klaxon", "rapport_plus", "rapport_moins", "travail_auto", "guide", "carnet", "carte", "carriere", "vue_atelier", "noir", "biens", "message", "fiche"]
 
 var resolution := 0
 var plein_ecran := false
@@ -97,6 +98,7 @@ var aides := true
 var ambiance := 0.8           ## volume de l'ambiance de la ville (js/40x : bea.meca.ambiance), lu par jeu.ambiance
 var boite_manuelle := false   ## passages au choix du joueur (rapport_plus / rapport_moins) ; sinon boîte automatique comme le web
 var afficher_performances := false   ## compteur d'images par seconde (F3)
+var fiche_repliee := false         ## atelier : la fiche de travail ne montre que la prochaine étape (js/61, touche I)
 var outils_soi_meme := true        ## atelier : les outils se prennent à la servante ; sinon on les a toujours sur soi
 var gestes_detailles := true       ## atelier et tuning : chaque pièce se fait à la main ; sinon les boutons des panneaux suffisent
 var etape_suivante := 0            ## indice dans ETAPES_SUIVANTES
@@ -144,6 +146,7 @@ func charger() -> void:
 	aides = bool(cfg.get_value("commandes", "aides", aides))
 	boite_manuelle = bool(cfg.get_value("commandes", "boite_manuelle", boite_manuelle))
 	disposition = clampi(int(cfg.get_value("commandes", "disposition", disposition)), 0, 2)
+	fiche_repliee = bool(cfg.get_value("atelier", "fiche_repliee", fiche_repliee))
 	outils_soi_meme = bool(cfg.get_value("atelier", "outils_soi_meme", outils_soi_meme))
 	gestes_detailles = bool(cfg.get_value("atelier", "gestes_detailles", gestes_detailles))
 	etape_suivante = clampi(int(cfg.get_value("atelier", "etape_suivante", etape_suivante)), 0, ETAPES_SUIVANTES.size() - 1)
@@ -183,6 +186,7 @@ func enregistrer() -> void:
 	cfg.set_value("commandes", "boite_manuelle", boite_manuelle)
 	cfg.set_value("commandes", "disposition", disposition)
 	cfg.set_value("commandes", "touches", touches)
+	cfg.set_value("atelier", "fiche_repliee", fiche_repliee)
 	cfg.set_value("atelier", "outils_soi_meme", outils_soi_meme)
 	cfg.set_value("atelier", "gestes_detailles", gestes_detailles)
 	cfg.set_value("atelier", "etape_suivante", etape_suivante)

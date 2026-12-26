@@ -136,7 +136,8 @@ Plus rien.
 | 35 symptômes, fausses pistes, dégâts en chaîne | `51`, `51b` | fait | `donnees/`, `atelier/pannes/` | pannes : chaque symptôme |
 | Réparer une panne avec les gestes réels | `46` | fait | `atelier.gd` (`_brancher_gestes`), `gestes_travail.gd` | gestes : les 59 pannes |
 | Étapes affichées d'un travail | `61` | fait | `panneaux_atelier.gd` (`_fiche_ordres`), `pannes/fiche_panne.gd` | pannes : fiche de diagnostic |
-| Replier la liste des étapes (touche I) | `61` | absent (mineur) | — | — |
+| Replier la liste des étapes (touche I, réglable ; aussi dans les réglages) | `61` | fait | `panneaux_atelier.gd` (`replier`), `reglages.gd` (`fiche_repliee`) | atelier : valise et fiche |
+| Rappel de la valise à la première panne, une fois | `41` | fait | `atelier.gd` (`_rappel_valise`) | atelier : valise et fiche |
 | Gestes : vidange, roues, freins, tambours, pneus | `46` | fait | `gestes_vidange.gd`, `gestes/gestes_freins.gd` | gestes |
 | Gestes : batterie, filtres, bougies, courroies, embrayage, liaison au sol | `46`, `46u` | fait | `gestes/gestes_pieces.gd` | gestes : pièces à la suite, trois architectures |
 | Protection sous moteur | `46u` | fait | `gestes_pieces.gd` | gestes : protection |
