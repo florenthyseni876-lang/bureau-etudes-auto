@@ -11,7 +11,7 @@ extends Node
 const DESCRIPTIONS := {
 	"garage": "Garage ouvert de 8 h à 19 h.", "magasin": "Pièces détachées et outillage.",
 	"ecole": "Formations et examens de mécanique.", "bureau": "Bureau d'études d'un constructeur.",
-	"banque": "Prêts et comptes professionnels.", "terrain": "Un terrain pour bâtir votre propre usine.",
+	"banque": "Emprunter de l'argent, voir ses prêts.", "terrain": "Un terrain pour bâtir votre propre usine.",
 	"occasion": "Voitures d'occasion.", "usine": "Une usine à vendre.", "logement": "Un logement.",
 }
 

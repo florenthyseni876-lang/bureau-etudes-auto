@@ -392,7 +392,7 @@ func disponible(zone := "") -> float:
 func apporter(zone: String, x: float) -> bool:
 	if x <= 0.0 or not Partie.depenser(x):
 		return false
-	Societe.op(societe(zone), x, "Apport en compte courant", "cap")
+	Societe.op(societe(zone), x, "Argent apporté par vous", "cap")
 	return true
 
 

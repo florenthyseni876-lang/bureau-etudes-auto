@@ -142,6 +142,11 @@ static func _focalisables(o: Node) -> Array:
 
 # ═══════════ Éléments ═══════════
 
+## Peu de hauteur (1280 × 720 avec la plus grande interface) : les dessins cèdent de la place, le pied reste à l'écran.
+static func serre() -> bool:
+	return Interface.get_viewport().get_visible_rect().size.y < 640.0
+
+
 func titre_section(o: Container, t: String, couleur := Color.WHITE) -> void:
 	var l := Label.new()
 	l.text = t
@@ -159,6 +164,16 @@ func note(o: Container, t: String, c := Color(0.78, 0.8, 0.84)) -> Label:
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	o.add_child(l)
 	return l
+
+
+## À la fin d'une page : les mots du métier qu'on y lit, expliqués sauf ceux déjà expliqués plus haut. Rien s'il n'y en a pas.
+func mots_expliques(o: Container) -> void:
+	var lu := MotsBE.lu(o)
+	var l := Array(MotsBE.presents(lu)).filter(func(m: String) -> bool: return not lu.contains(m))
+	if not l.is_empty():
+		titre_section(o, "Les mots de cette page")
+		for t: String in l:
+			note(o, t)
 
 
 ## Tuiles de chiffres : [[libellé, valeur, précision?, couleur?]…].
