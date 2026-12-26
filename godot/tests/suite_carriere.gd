@@ -515,7 +515,7 @@ func _finir_panne(o: Dictionary) -> bool:
 			await _agir(etape.cible)
 			await _images(8)
 			if Interface.panneau_actif():
-				var b := _trouver("Prendre les pièces des ordres")
+				var b := _trouver("Prendre les pièces des voitures en cours")
 				if b == null:
 					b = _trouver("Commander")
 				dire("   fenêtre « %s », boutons : %s" % [(Interface.panneau_actif() as Panneau).titre, _boutons_vus()])
