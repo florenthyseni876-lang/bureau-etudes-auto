@@ -83,6 +83,10 @@ func notifier(texte: String, genre: String = "info") -> void:
 	if detournees is Array:
 		(detournees as Array).append([texte, genre])
 		return
+	for deja in _notifications.get_children() + _devant.get_children():      # la même phrase quatre fois de suite : la dernière suffit
+		if (deja.get_child(0) as Label).text == texte:
+			deja.get_parent().remove_child(deja)
+			deja.queue_free()
 	var p := PanelContainer.new()
 	var sb := style_panneau(0.9 if _pile.is_empty() else 1.0)
 	sb.border_color = {"bien": Color(0.4, 0.85, 0.45), "attention": Color(0.95, 0.6, 0.2)}.get(genre, Color(0.5, 0.7, 0.95))

@@ -605,7 +605,8 @@ func _plaques(corps: Node3D) -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.52, 0.11)
 	var mat := MateriauxVoiture.uni(Color(0.93, 0.93, 0.9), 0.45)
-	var numero := _numero()
+	var voiture := get_parent() as Voiture
+	var numero := voiture.plaque if voiture and voiture.plaque != "" else _numero()
 	for av: bool in [true, false]:
 		var pl: Array = modele.plaque_av if av else modele.plaque_ar
 		var n := Node3D.new()
@@ -625,6 +626,7 @@ func _plaques(corps: Node3D) -> void:
 		txt.position = Vector3(0, 0, 0.002)
 		txt.visibility_range_end = 18.0
 		txt.double_sided = false
+		txt.name = "Numero"
 		n.add_child(txt)
 
 

@@ -14,6 +14,7 @@ var _defil: ScrollContainer
 var _reglages: PanelContainer
 var _touches_liste: VBoxContainer
 var _essai: Button
+var _coincee: Button               ## au volant seulement
 var _premier_reglage: Control
 var _attente_touche := ""          ## action en cours de réattribution (on attend une touche)
 var _boutons_touches := {}
@@ -47,6 +48,10 @@ func _ready() -> void:
 	titre.add_theme_font_size_override("font_size", 28)
 	_principal.add_child(titre)
 	_bouton(_principal, "Reprendre", fermer)
+	_coincee = _bouton(_principal, "Voiture coincée : la remettre en place", func() -> void:
+		var non := VoitureCoincee.remettre(get_parent() as Jeu)
+		fermer()
+		Interface.notifier(non if non != "" else "Voiture remise en place.", "attention" if non != "" else "bien"))
 	_bouton(_principal, "Réglages", func() -> void: _montrer_reglages(true))
 	_bouton(_principal, "Enregistrer la partie", func() -> void: Sauvegarde.sauvegarder())
 	_bouton(_principal, "Charger la partie", func() -> void:
@@ -333,6 +338,7 @@ func ouvrir() -> void:
 	ouvert = true
 	Interface.menu_ouvert = true
 	visible = true
+	_coincee.visible = VoitureCoincee.empeche(get_parent() as Jeu) == ""
 	_montrer_reglages(false)
 	get_tree().paused = not Partie.a_deux
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

@@ -540,13 +540,13 @@ func _garage_du_coin() -> void:
 	dehors.name = "Dehors"
 	g.add_child(dehors)
 	var pile := Node3D.new()
-	pile.position = g.L(hx - 1.5, -1.4)
+	pile.position = g.L(hx + 0.25, -0.5)          # au coin du mur : devant la porte de l'accueil, elle barrait le passage
 	dehors.add_child(pile)
 	for k in 4:
 		C(pile, 0.32, 0.2, Vector3(0, 0.1 + k * 0.2, 0), M(H(0x1a1a1c), 0.85), 16)
 		C(pile, 0.2, 0.21, Vector3(0, 0.1 + k * 0.2, 0), M(H(0x8a8e94), 0.35, 0.8), 12)
 	var fut := Node3D.new()
-	fut.position = g.L(hx - 3.0, -1.0)
+	fut.position = g.L(hx + 0.3, -1.3)
 	dehors.add_child(fut)
 	C(fut, 0.29, 0.9, Vector3(0, 0.45, 0), M(H(0x8a2a1a), 0.5, 0.3), 14)
 	var panneau := Enseigne.creer(g, "PNEUS −30 %", "", H(0xf2d200), H(0x111111), 3.6, 0.9, false)
@@ -556,8 +556,8 @@ func _garage_du_coin() -> void:
 	ouvert.position = g.L(g.porte_pietonne_u - 1.9, -0.33, 2.2)
 	ouvert.rotation.y = PI
 	var murs := g.get_node("Collisions")
-	Outils3D.poteau(murs, 0.4, 1.0, g.L(hx - 1.5, -1.4, 0.5))
-	Outils3D.poteau(murs, 0.35, 1.0, g.L(hx - 3.0, -1.0, 0.5))
+	Outils3D.poteau(murs, 0.4, 1.0, g.L(hx + 0.25, -0.5, 0.5))
+	Outils3D.poteau(murs, 0.35, 1.0, g.L(hx + 0.3, -1.3, 0.5))
 
 
 func _plante(u: float, v: float, grande: bool = false) -> void:

@@ -18,6 +18,7 @@ var reglages := {}                  ## réglages de conduite (MW.drv : tuning, j
 var degrade := {}                   ## mode dégradé d'une panne : {eng, vm (km/h), grip, brk, cle} ; vide = voiture saine
 var physique: PhysiqueVoiture
 var carrosserie: Carrosserie
+var plaque := ""                   ## immatriculation (celle de la fiche du client) ; "" : numéro au hasard
 var son: SonMoteur
 var pilote := false                 ## le joueur est au volant
 var commande_externe := {}          ## si non vide : {gaz, volant, frein} imposés (client, tests)
@@ -116,6 +117,14 @@ func _rebatir_physique() -> void:
 		physique.gmp.rpm = ancien.gmp.rpm
 	if son:
 		son.regler_moteur(physique.gmp, fiche)
+
+
+## Numéro écrit sur les plaques, déjà posées ou à venir.
+func immatriculer(numero: String) -> void:
+	plaque = numero
+	if carrosserie:
+		for txt in carrosserie.find_children("Numero", "Label3D", true, false):
+			(txt as Label3D).text = numero
 
 
 ## Change de modèle d'après le catalogue web (id de Catalogues.voiture). La carrosserie propre au modèle est l'affaire
