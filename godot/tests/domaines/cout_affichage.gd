@@ -30,6 +30,7 @@ func tests() -> Array:
 		["Voiture garée : ombre simple, puis la vraie dès qu'on l'approche, la conduit ou ouvre son capot ; elle suit la voiture", _test_ombre_garee],
 		["Visite d'une salle : voiture vendue, bien acheté et voiture livrée pendant la visite sont justes à la sortie", _test_retour_de_visite],
 		["Ce qui est derrière les immeubles n'est pas dessiné ; jamais de tri si la caméra est dans un mur", _test_cachants],
+		["Rétroviseur allumé en réglage bas : les arbres derrière la voiture y sont", _test_retroviseur],
 		["Chaque voiture se voit à toute distance : corps détaillé ou corps simple, jamais aucun des deux", _test_voitures_entieres],
 		["La ville au loin n'est plus dessinée, ses lampadaires éclairent encore les régions ; elle revient en approchant", _test_ville_au_loin],
 		["Sous la ville : rien de la surface n'est dessiné, le soleil est éteint, les ombres des lampes suivent le réglage", _test_salles],
@@ -250,6 +251,26 @@ func _test_cachants() -> Array:
 	return [r.values().all(func(v: bool) -> bool: return v), "%s ; %d volumes" % [r, get_tree().get_nodes_in_group(Cachant.GROUPE).size()]]
 
 
+func _test_retroviseur() -> Array:
+	var r := {}
+	Reglages.modifier("qualite", 0)
+	jeu.camera.changer_mode("libre")
+	jeu.camera.global_position = Vector3(20.0, 2.0, 0.0)
+	await _images(2)
+	var semis := jeu.ville.mobilier._semis
+	var tous := func() -> bool: return semis.all(func(s: SemisVisible) -> bool: return s._mm.visible_instance_count in [-1, s._mm.instance_count])
+	r.tri = not tous.call()
+	RetroPolice.actif = true
+	jeu.ville.mobilier.trier(jeu.camera)
+	r.retroviseur = tous.call()
+	RetroPolice.actif = false
+	jeu.ville.mobilier.trier(jeu.camera)
+	r.tri_encore = not tous.call()
+	Reglages.modifier("qualite", 2)
+	r.haut = tous.call()
+	return [r.values().all(func(v: bool) -> bool: return v), str(r)]
+
+
 func _test_voitures_entieres() -> Array:
 	var trous: Array[String] = []
 	var voitures := get_tree().get_nodes_in_group(&"carrosseries")
@@ -303,7 +324,7 @@ func _test_salles() -> Array:
 		jeu.camera.changer_mode("pieton")
 		await _images(2)
 		var dehors: Array = compte.compter(get_viewport().get_camera_3d()).morceaux.keys().filter(func(k: String) -> bool: return k.begins_with("Ville/") or k.begins_with("Regions/") or k.begins_with("Circulation/") or k.begins_with("Garage/") or k.begins_with("Police/") or k.begins_with("AVendre"))
-		r[salle[0]] = dehors.is_empty() and not jeu.ciel.soleil.visible
+		r[salle[0]] = dehors.is_empty() and not jeu.ciel.soleil.visible and not get_viewport().use_occlusion_culling
 		if salle[0] == "logement":
 			var ombres := func() -> int: return car.logis._lampes.filter(func(l: OmniLight3D) -> bool: return l.shadow_enabled).size()
 			r.ombres_hautes = ombres.call() > 0

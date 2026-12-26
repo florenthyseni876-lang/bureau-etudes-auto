@@ -133,7 +133,8 @@ func _process(_delta: float) -> void:
 	_masquer_au_loin(cam.global_position)
 	mobilier.suivre_camera(cam.global_position)
 	mobilier.trier(cam)
-	get_viewport().use_occlusion_culling = not Cachant.dedans(get_tree(), cam.global_position)
+	# dans une salle sous la ville, aucun volume ne cache rien, et le tri allumé y changeait un peu les contours
+	get_viewport().use_occlusion_culling = visible and not Cachant.dedans(get_tree(), cam.global_position)
 	# garages aménagés par la ville (le Garage du Coin est réglé par jeu.gd)
 	for id: String in garages:
 		var g: Garage = garages[id]

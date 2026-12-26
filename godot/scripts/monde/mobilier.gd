@@ -104,7 +104,10 @@ func trier(cam: Camera3D) -> void:
 	if _qualite > 0:
 		return
 	for s in _semis:
-		s.trier(cam, PORTEE_BASSE)
+		if RetroPolice.actif:
+			s.montrer_tout()                 # le rétroviseur regarde derrière
+		else:
+			s.trier(cam, PORTEE_BASSE)
 
 
 func regler_qualite(q: int) -> void:
