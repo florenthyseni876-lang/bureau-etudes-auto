@@ -1,6 +1,7 @@
 extends Node
 ## Le temps qui passe tout seul, sans aucun geste du joueur (outils/temps_reel.sh) :
 ##   immobile [images par minute de jeu] [graine]   dix heures d'ouverture ; 60 : le vrai rythme (1 min de jeu par seconde) ; 1 : celui des bancs
+##   images n  coût d'une image ordinaire avec n voitures dans trois garages : pointes, puis part de chaque script (dans quel garage)
 ##   nuit      coût d'une nuit rejouée d'un coup : trois garages, quatre salariés, cour chargée
 ##   ecrire f / relire f   une partie enregistrée par une version, relue par une autre : ni rattrapage, ni argent, ni voiture changés
 
@@ -34,6 +35,8 @@ func _derouler() -> void:
 			await _immobile(int(args[1]) if args.size() > 1 else 60, int(args[2]) if args.size() > 2 else 1)
 		"nuit":
 			await _nuit()
+		"images":
+			await _images_(int(args[1]) if args.size() > 1 else 15)
 		"ecrire":
 			await _ecrire(args[1])
 		"relire":
@@ -107,6 +110,8 @@ func _nuit() -> void:
 	no.n.annonce = {"tier": 2, "fin": 30}
 	for i in 30:
 		await get_tree().process_frame
+	print("NUIT : états ", a.ordres.map(func(o: Dictionary) -> String: return "%s %s" % [o.zone, o.etat]))
+	await _cout()
 	print("NUIT : %d garages, %d salariés, %d voitures à l'atelier, %d dans la cour" % [car.garages_possedes().size(), Z.reduce(func(n: int, z: String) -> int: return n + car.employes.effectif(z), 0), a.ordres.size(), no.voitures().size()])
 	for nuit in 5:
 		Partie.minute = 1150.0
@@ -134,6 +139,66 @@ func _nuit() -> void:
 			x[1].avancer()
 			l.append("%s %.1f" % [x[0], (Time.get_ticks_usec() - t) / 1000.0])
 		print("  740 minutes rejouées : %s ms" % ", ".join(l))
+
+
+## n voitures réparties dans les trois garages, le joueur au premier.
+func _images_(n: int) -> void:
+	await _installer(Z, [2, 1, 1], 1)
+	var a := jeu.atelier
+	a.arrivees_automatiques = false
+	for z: String in Z:
+		_car().employes.G(z).next = 1e12
+	var mis := 0
+	for tour in n:
+		var z: String = Z[tour % 3]
+		var g: GarageAtelier = a.garages[z]
+		var o := a.deposer(z) if g.place_libre(jeu.voitures) >= 0 else a.client_equipe(z, {}, {"niveaux": func(_c: String) -> int: return 6, "niv_max": 5})
+		if o.is_empty():                        # garage plein : une voiture de plus dans la rue, ordre compris
+			break
+		mis += 1
+		await get_tree().process_frame
+	jeu.pieton.placer(a.garages["garage1"].comptoir.global_position + Vector3(1.0, 0.0, 0.0), 0.0)
+	for i in 900:                               # elles se garent
+		await get_tree().process_frame
+	var etats := {}
+	for o: Dictionary in a.ordres:
+		var k := "%s %s" % [o.zone, o.etat]
+		etats[k] = int(etats.get(k, 0)) + 1
+	print("IMAGES %d voitures demandées, %d mises, %d en scène · %s" % [n, mis, jeu.voitures.size(), etats])
+	await _cout()
+
+
+## Durée des images, puis part de chaque script.
+func _cout() -> void:
+	var temps: Array[float] = []
+	var physique := 0.0
+	for i in 300:
+		var t := Time.get_ticks_usec()
+		await get_tree().process_frame
+		temps.append((Time.get_ticks_usec() - t) / 1000.0)
+		physique += Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
+	temps.sort()
+	print("  image : médiane %.1f ms, 95 %% sous %.1f, pire %.1f ; physique %.1f ; plus de 50 ms : %d sur 300" % [temps[150], temps[285], temps[299], physique / 300.0, temps.filter(func(x: float) -> bool: return x > 50.0).size()])
+	var par := {}
+	for x: Node in jeu.find_children("*", "", true, false) + [jeu]:
+		if not is_instance_valid(x) or x.get_script() == null:
+			continue
+		for f: Array in [["_process", x.is_processing()], ["_physics_process", x.is_physics_processing()]]:
+			if not f[1] or not x.has_method(f[0]):
+				continue
+			var l := []
+			for i in 20:
+				var t := Time.get_ticks_usec()
+				x.call(f[0], 1.0 / 60.0)
+				l.append(Time.get_ticks_usec() - t)
+			var p: Array = par.get_or_add("%s.%s" % [(x.get_script() as Script).resource_path.get_file().get_basename(), f[0]], [0.0, 0, 0.0])
+			p[0] += l.reduce(func(b: float, c: int) -> float: return b + c, 0.0) / 20000.0
+			p[1] += 1
+			p[2] = maxf(p[2], l.max() / 1000.0)
+	var noms := par.keys()
+	noms.sort_custom(func(b: String, c: String) -> bool: return par[b][0] > par[c][0])
+	for k: String in noms.slice(0, 12):
+		print("  %6.2f ms en moyenne  pire %5.1f  ×%d  %s" % [par[k][0], par[k][2], par[k][1], k])
 
 
 func _etat() -> Dictionary:
