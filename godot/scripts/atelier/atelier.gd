@@ -19,6 +19,7 @@ extends Node3D
 
 signal travail_rendu(job: Dictionary)
 
+const PAS_CLIENT := 2.1             ## m/s : d'un bon pas, de sa voiture au comptoir (à 1,3 on l'attendait près de 30 s à chaque voiture)
 const PREMIER_CLIENT := 6.0          ## minutes avant le premier client d'une partie (prototype)
 
 var jeu: Jeu
@@ -839,6 +840,8 @@ func _modele(v: Voiture, o: Dictionary) -> void:
 	if not str(o.get("mdl", "")) in ["", v.modele_id]:
 		v.changer_modele(str(o.mdl))
 	v.nom_affiche = "%s de %s" % [nom_voiture(o), o.client]
+	if str(o.get("plaque", "")) != "":
+		v.immatriculer(str(o.plaque))
 
 
 func demande(o: Dictionary) -> String:
@@ -859,6 +862,7 @@ func _client_descend(o: Dictionary) -> void:
 	add_child(cl)
 	s.client = cl
 	cl.global_position = v.global_position + v.global_transform.basis.x * 1.3
+	cl.vitesse = PAS_CLIENT
 	var g := garage_de(o)
 	var a_pied: Array[Vector3] = [_bord_de_cour(g, v.global_position)]
 	a_pied.append_array(g.entree_client if not g.entree_client.is_empty() else [g.attente_client])
@@ -1329,8 +1333,12 @@ func _minute() -> void:
 		elif att > ReglesAtelier.PATIENCE * 0.66 and not w.get("warn", false):
 			w["warn"] = true
 			Interface.notifier("%s s'impatiente à l'accueil : libérez un pont rapidement." % w.client, "attention")
+	if Partie.minute >= ReglesAtelier.FERMETURE and not file.is_empty() and not _file_nuit:
+		_file_nuit = true
+		Interface.notifier("Fermeture : %s demain à l'ouverture." % ("les clients en attente laissent leurs clés, ils reviendront" if file.size() > 1 else "le client en attente laisse ses clés, il reviendra"), "info")
 	if not ouvert():
 		return
+	_file_nuit = false
 	var g: GarageAtelier = garages.get(zone, garages["garage1"])
 	var max_ := ReglesAtelier.voitures_max(g.capacite, niveau_max(), joueurs)
 	if not file.is_empty() and _en_cours(zone).size() < max_ and g.place_libre(jeu.voitures) >= 0:
@@ -1359,6 +1367,7 @@ func _minute() -> void:
 		_en_chemin = zone
 
 
+var _file_nuit := false          ## les clients de la file ont laissé leurs clés pour la nuit : dit une fois par soir (js/41 fileNuit)
 var _en_chemin := ""             ## garage dont le prochain client attend que sa voiture soit calculée
 
 

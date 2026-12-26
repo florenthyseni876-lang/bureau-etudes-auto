@@ -28,6 +28,7 @@ const HAUTEUR_MAX := 640.0
 var titre := ""
 var pause_jeu := false          ## vrai : le jeu est en pause tant que le panneau est ouvert (Interface s'en charge)
 var arrete_horloge := false     ## vrai : l'heure de la partie s'arrête tant que le panneau est ouvert (moteur non suspendu)
+var _croix: Button
 var fermeture_echap := true     ## Échap / B ferment le panneau
 var touche_fermeture := ""      ## action qui ferme aussi le panneau (ex. « carnet » : la touche qui l'a ouvert)
 var _fenetre: PanelContainer
@@ -91,6 +92,7 @@ func _construire(sous_titre: String, largeur: float, hauteur: float) -> void:
 	_lbl_sous_titre.add_theme_font_size_override("font_size", 15)
 	textes.add_child(_lbl_sous_titre)
 	var croix := Button.new()
+	_croix = croix
 	croix.text = "✕"
 	croix.tooltip_text = "Fermer (Échap)"
 	croix.focus_mode = Control.FOCUS_NONE
@@ -462,6 +464,7 @@ func fermer() -> void:
 
 ## Appelé par Interface à l'ouverture (et quand le panneau revient au premier plan).
 func _a_l_ouverture() -> void:
+	_croix.visible = fermeture_echap      # une question à laquelle il faut répondre (police, examen) n'a pas de sortie : pas de croix trompeuse
 	_stick = Vector2i.ZERO
 	if arrete_horloge:
 		Partie.arreter_horloge(self)

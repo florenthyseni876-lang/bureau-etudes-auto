@@ -19,6 +19,7 @@ const PORTEE_FERMEE := 0.05        ## portée d'affichage d'une pièce cachée p
 const DISTANCE_LOD := 38.0        ## au-delà : niveau de détail lointain
 const DISQUES := 10.0             ## disques et étriers derrière les jantes
 const DISTANCE_LOD_EXPOSEE := 24.0  ## voitures de décor des concessions : une dizaine à l'image à la fois
+const PORTEE_SIMPLE := 46.0       ## fin du corps simple, début du plus léger
 const RECOUVREMENT := 0.15
 const DISTANCE_LOD_BASSE := 13.0  ## même chose en réglage bas
 static var portee_detail := DISTANCE_LOD
@@ -93,6 +94,11 @@ func _enter_tree() -> void:
 	accorder_portee()
 
 
+## Jusqu'où va le corps simple ; au-delà, un corps plus léger encore (TresLoin).
+static func _portee_simple(portee: float) -> float:
+	return minf(PORTEE_SIMPLE, portee * 2.0)
+
+
 func accorder_portee() -> void:
 	var voulue := minf(portee_detail, DISTANCE_LOD_EXPOSEE) if _exposee else portee_detail
 	if is_equal_approx(_portee, voulue):
@@ -100,11 +106,17 @@ func accorder_portee() -> void:
 	for g: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
 		if is_equal_approx(g.visibility_range_begin, _portee - RECOUVREMENT):
 			g.visibility_range_begin = voulue - RECOUVREMENT
+		if g.name == &"Lointain":
+			g.visibility_range_end = _portee_simple(voulue)
+		elif g.name == &"TresLoin":
+			g.visibility_range_begin = _portee_simple(voulue) - RECOUVREMENT
 		if g.name == &"Disque":
 			g.visibility_range_end = minf(DISQUES, voulue)
 		elif g.visibility_range_begin == 0.0 and g.visibility_range_end >= _portee and g.visibility_range_end <= _portee + 4.0 and g.visibility_range_end != 14.0:
 			g.visibility_range_end += voulue - _portee
 	_portee = voulue
+	if caisse:                 # pas encore bâtie
+		caisse.set_instance_shader_parameter(&"portee", _portee)
 
 
 ## Ancienne interface (compacte générique) : on prend le modèle par défaut.
@@ -181,8 +193,11 @@ func _caisse(corps: Node3D) -> void:
 		caisse.set_surface_override_material(s.feux, mat_feux)
 	feux_stop = caisse
 	feux_avant = caisse
-	var loin := _instance(corps, modele.lointain, "Lointain", 0.0, portee_detail)
+	caisse.set_instance_shader_parameter(&"portee", _portee)      # les vitres s'assombrissent avant de passer au corps simple
+	var loin := _instance(corps, modele.lointain, "Lointain", _portee_simple(portee_detail), portee_detail)
 	loin.set_surface_override_material(0, mat_caisse)
+	var tres_loin := _instance(corps, modele.tres_loin, "TresLoin", 0.0, _portee_simple(portee_detail))
+	tres_loin.set_surface_override_material(0, mat_caisse)
 	# projecteurs (allumés la nuit) aux deux optiques
 	var p: Vector3 = modele.phare
 	for sg: float in [1.0, -1.0]:
@@ -211,7 +226,7 @@ func ombre_simplifiee(exposee := false) -> void:
 	_exposee = exposee
 	_ombres_d_avant.clear()
 	for g: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
-		if g.name != "Lointain" and g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
+		if not g.name in [&"Lointain", &"TresLoin"] and g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF:
 			_ombres_d_avant.append([g, g.cast_shadow])
 			g.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ombre_simple = _instance(caisse.get_parent(), modele.ombre, "Ombre", portee_detail)
@@ -474,7 +489,7 @@ func montrer_sortie(oui: bool) -> void:
 	var o: Dictionary = modele.pieces_caisse
 	var hors := func(l: Array) -> GeoVoiture: return GeoVoiture.fusionner(l.filter(func(g: GeoVoiture) -> bool: return not sorties.has(g)))
 	m.ajouter(hors.call(o.chrome), MateriauxVoiture.brillant, "chrome")
-	m.ajouter(hors.call(o.dark + o.trim + o.wiper + o.blade_d), MateriauxVoiture.garniture, "garniture")
+	m.ajouter(hors.call(o.dark + o.plancher + o.trim + o.wiper + o.blade_d), MateriauxVoiture.garniture, "garniture")
 	_sans_sortie = _instance(caisse.get_parent(), m.construire(), "SansSortie", portee_detail)
 	var invisible := StandardMaterial3D.new()
 	invisible.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -602,7 +617,8 @@ func _plaques(corps: Node3D) -> void:
 	var quad := QuadMesh.new()
 	quad.size = Vector2(0.52, 0.11)
 	var mat := MateriauxVoiture.uni(Color(0.93, 0.93, 0.9), 0.45)
-	var numero := _numero()
+	var voiture := get_parent() as Voiture
+	var numero := voiture.plaque if voiture and voiture.plaque != "" else _numero()
 	for av: bool in [true, false]:
 		var pl: Array = modele.plaque_av if av else modele.plaque_ar
 		var n := Node3D.new()
@@ -610,7 +626,7 @@ func _plaques(corps: Node3D) -> void:
 		n.position = (pl[0] as Vector3) + Vector3(0, 0, 0.004 if av else -0.004)
 		n.rotation = Vector3(-float(pl[1]) if av else float(pl[1]), 0.0 if av else PI, 0)
 		corps.add_child(n)
-		var mi := _instance(n, quad, "Plaque", 40.0)
+		var mi := _instance(n, quad, "Plaque", portee_detail)      # le corps simple a la sienne
 		mi.material_override = mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var txt := Label3D.new()
@@ -622,6 +638,7 @@ func _plaques(corps: Node3D) -> void:
 		txt.position = Vector3(0, 0, 0.002)
 		txt.visibility_range_end = 18.0
 		txt.double_sided = false
+		txt.name = "Numero"
 		n.add_child(txt)
 
 

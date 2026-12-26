@@ -35,13 +35,16 @@ var cap_arrivee := -PI * 0.5        ## cap de la voiture au départ du chemin d'
 var chemin_depart: Callable
 
 
-## Place libre de la cour (aucune voiture à moins de 2,5 m) ; -1 si toutes sont prises.
+## Place libre de la cour (aucune voiture à moins de 2,5 m, ni en route vers elle) ; -1 si toutes sont prises.
 func place_libre(voitures: Array) -> int:
 	for i in places.size():
 		var p: Vector3 = places[i][0]
 		var prise := false
 		for v: Voiture in voitures:
-			if is_instance_valid(v) and Vector2(v.global_position.x - p.x, v.global_position.z - p.z).length() < 2.5:
+			if not is_instance_valid(v):
+				continue
+			var va: Vector3 = v.get_meta("destination", v.global_position) if not v.commande_externe.is_empty() else v.global_position
+			if minf(Vector2(v.global_position.x - p.x, v.global_position.z - p.z).length(), Vector2(va.x - p.x, va.z - p.z).length()) < 2.5:
 				prise = true
 				break
 		if not prise:

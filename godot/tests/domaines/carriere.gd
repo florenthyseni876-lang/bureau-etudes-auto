@@ -27,6 +27,10 @@ func tests() -> Array:
 		["Premiers pas du patron : annonce, CV, entretien, pièces de l'équipe, compte à découvert ; revente confirmée", _test_premiers_pas_patron],
 		["Patron, travail automatique : la pièce manquante est vraiment commandée et payée par le compte ; sans argent, le refus le dit", _test_auto_patron],
 		["Objectif : une compétence qui ne démarre que par un stage le dit, et mène au centre de formation", _test_stage_obligatoire],
+		["Buts du patron : ses objectifs finis, un autre garage, puis sa marque ; jamais un emploi", _test_buts_du_patron],
+		["Fondateur : l'objectif suit sa marque, au siège, jusqu'à la faillite", _test_but_du_fondateur],
+		["Recruter : le jeu prévient quand il n'y a plus de pont pour un salarié de plus, sans l'interdire", _test_manque_de_ponts],
+		["Ma carrière : le joueur choisit son but, ou aucun ; enregistré ; un but atteint rend la main", _test_choisir_but],
 		["Patron, commande express du travail automatique : avant 17 h, coupée au bureau, trop tard ou trop chère", _test_express],
 		["Essai et achat : la voiture à rejoindre est au repère, le temps restant et le crédit sont dits", _test_voiture_a_rejoindre],
 		["Buts : celui qui est prêt passe devant et dit quoi faire ; démission et revente confirmées ; message devant la fenêtre", _test_buts],
@@ -553,6 +557,161 @@ func _test_stage_obligatoire() -> Array:
 	r.plafond = car.pret_utile(500000.0) == 0.0
 	r.repris = car.emprunter(1000.0) and car.objectif_courant().zone == "garage1" and car.reprendre_garage() == ""
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %d demandes de moteur sur 60 après le stage" % [r, venus]]
+
+
+## Patron qui a fini les objectifs de son garage : le but suivant est un autre garage, jamais un emploi.
+func _test_buts_du_patron() -> Array:
+	var car := _devenir_patron()
+	var a := jeu.atelier
+	var r := {}
+	car.c.stats.merge({"jobs": 20, "vid": 3, "paid": 20}, true)
+	car.societe("garage1").ex.debut = Partie.jour - 20      # assez ancien : on ne lui parle plus de recruter
+	var salarie := func(z: String) -> void:             # un garage sans personne demande d'abord un salarié
+		var cv := ReglesEmployes.cv(car.employes.rnd, z, "mecanicien", 0.5, "cvb_" + z, Partie.jour)
+		car.employes.G(z).cv.append(cv)
+		car.employes.embaucher(z, "cvb_" + z, 2100.0)
+		car.patron.G(z).auto.on = true
+	var g := car.patron.G("garage1")
+	g.obj = {}
+	for x: Dictionary in Patron.OBJECTIFS:
+		g.obj[x.id] = 1
+	a.reputation = 100.0
+	a.xp = {"entretien": 900.0}
+	Partie.argent = 500.0
+	Societe.op(car.societe("garage1"), 9000.0, "Voiture rendue : essai", "ca")
+	var o := car.objectif_courant()
+	var premier := str(o)
+	r.garage = o.titre == "Acheter un deuxième garage" and o.zone == "garage5" and "dividendes" in str(o.aide) and Partie.euros(7600.0) in str(o.aide)
+	Partie.argent = 8000.0
+	o = car.objectif_courant()
+	r.pret = str(o.aide).begins_with("Tout est prêt") and car.immo.acheter("garage5", "credit") == ""
+	Partie.argent = 100.0
+	salarie.call("garage5")
+	o = car.objectif_courant()
+	r.autre = o.titre == "Acheter un autre garage" and o.zone in ["garage6", "ecole"]
+	# il les a tous : encore un but de patron ou d'études, pas un emploi
+	for p: Dictionary in Immobilier.catalogue():
+		if p.kind == "garage" and not car.immo.a(p.id):
+			car.immo.s.owned[p.id] = {"mode": "achat", "since": 1, "paidTo": 1, "credit": false}
+			salarie.call(str(p.id))
+	for d: String in ["cap", "bts", "ing"]:
+		car.c.dipl[d] = 1
+	o = car.objectif_courant()
+	r.tous = o.titre == "Fonder votre marque"
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %s ; %s" % [r, premier, o]]
+
+
+## La marque fondée : l'objectif suit ce qu'elle attend, au siège ; il n'y en avait plus aucun.
+func _test_but_du_fondateur() -> Array:
+	var car := _devenir_patron()
+	var r := {}
+	jeu.atelier.reputation = 100.0
+	jeu.atelier.xp = {"moteur": ReglesCarriere.xp_niveau(7) + 1.0}
+	Partie.argent = 60000.0
+	car.c.stats.merge({"jobs": 20, "vid": 3, "paid": 20}, true)
+	car.societe("garage1").ex.debut = Partie.jour - 20
+	r.fondee = car.fonder_marque("Essai", "")
+	var o := car.objectif_courant()
+	r.premiere = o.titre == "Concevoir votre première voiture" and o.zone == "terrain"
+	car.marque.concevoir()
+	r.en_cours = str(car.objectif_courant().titre).begins_with("Terminer la conception")
+	car.marque.G.wiz = null
+	car.marque.G.models = [{"st": "prod"}]
+	r.diriger = car.objectif_courant().titre == "Diriger Essai"
+	car.marque.G.models = [{"st": "stop"}]
+	r.nouvelle = car.objectif_courant().titre == "Concevoir une nouvelle voiture"
+	car.marque.G.over = true
+	r.faillite = car.objectif_courant().titre == "Essai a fait faillite"
+	PanneauxCarriere.carriere(car)
+	await _images(3)
+	r.ma_carriere = _panneau().find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text == "Suivre ce but")
+	Interface.fermer_tout()
+	car.clore_marque()
+	r.apres = car.c.emp == "aucun" and not car.objectif_courant().is_empty()
+	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
+## Avant l'embauche, le jeu dit quand un salarié d'atelier de plus n'aurait pas de pont.
+func _test_manque_de_ponts() -> Array:
+	var car := _devenir_patron()
+	var eq := car.employes
+	eq.lire({})
+	car.c.equipe = eq.etat
+	var z := "garage1"
+	var r := {}
+	r.ponts = (jeu.atelier.garages[z] as GarageAtelier).ponts.size() == 2
+	r.premier = eq.manque_de_ponts(z, "mecanicien") == ""
+	var affiche := func(f: Callable) -> bool:
+		f.call()
+		await _images(3)
+		var vu: bool = _panneau().find_children("*", "Label", true, false).any(func(l: Label) -> bool: return "Pas assez de ponts" in l.text)
+		Interface.fermer_tout()
+		return vu
+	r.rien_a_dire = not await affiche.call(PanneauxEmployes.recruter.bind(car, z))
+	for i in 2:
+		eq.G(z).cv.append(ReglesEmployes.cv(eq.rnd, z, "mecanicien", 0.5, "cvp%d" % i, Partie.jour))
+	eq.embaucher(z, "cvp0", 2100.0)
+	r.deuxieme = "Vos 2 ponts sont déjà occupés" in eq.manque_de_ponts(z, "mecanicien")
+	r.annonce = await affiche.call(PanneauxEmployes.recruter.bind(car, z))
+	r.cv = await affiche.call(PanneauxEmployes.fiche_cv.bind(car, z, "cvp1"))
+	car.patron.G(z).obj = {"premier": 1}
+	r.objectif = "deux salariés dans l'équipe, surtout utile avec trois ponts" in str(car.objectifs()[0].manque[0])
+	r.accueil = eq.manque_de_ponts(z, "receptionniste") == ""          # elle ne prend pas de pont
+	r.possible = bool(eq.embaucher(z, "cvp1", 2100.0).get("ok", true)) and eq.effectif(z) == 2      # prévenir n'est pas interdire
+	# trois ponts : un deuxième salarié a sa place, un troisième non
+	car.immo.s.owned["garage6"] = {"mode": "achat", "since": 1, "paidTo": 1, "credit": false}
+	for i in 2:
+		eq.G("garage6").cv.append(ReglesEmployes.cv(eq.rnd, "garage6", "mecanicien", 0.5, "cvq%d" % i, Partie.jour))
+	eq.embaucher("garage6", "cvq0", 2100.0)
+	r.trois_ponts = eq.manque_de_ponts("garage6", "mecanicien") == ""
+	eq.embaucher("garage6", "cvq1", 2100.0)
+	r.trois_pleins = "Vos 3 ponts" in eq.manque_de_ponts("garage6", "mecanicien")
+	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
+## « Ma carrière » : le joueur choisit le but affiché, un autre, ou aucun ; enregistré ; un but atteint rend la main au but conseillé.
+func _test_choisir_but() -> Array:
+	var car := _car()
+	var a := jeu.atelier
+	var r := {}
+	car.embaucher("meca")
+	car.c.dipl["cap"] = 1
+	car.c.stats.merge({"jobs": 20, "vid": 3, "paid": 20}, true)
+	a.reputation = 30.0
+	a.xp = {"entretien": 900.0, "moteur": 900.0}
+	Partie.argent = 2000.0
+	r.conseille = car.objectif_courant().titre == "Reprendre le Garage du Coin"
+	var suivre := func(titre: String) -> bool:
+		PanneauxCarriere.carriere(car)
+		await _images(3)
+		var rang := (car.but_voiture() + car.objectifs()).map(func(g: Dictionary) -> String: return str(g.titre)).find(titre)
+		var boutons: Array = _panneau().find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text in ["Suivre ce but", "✓ But suivi"])
+		if rang < 0 or rang >= boutons.size():
+			return false
+		(boutons[rang] as Button).pressed.emit()
+		await _images(3)
+		Interface.fermer_tout()
+		return true
+	r.ventoux = await suivre.call("Être embauché chez Ventoux Automobiles") and car.objectif_courant().titre == "Être embauché chez Ventoux Automobiles" and "Freinage" in str(car.objectif_courant().aide)
+	var d: Dictionary = JSON.parse_string(JSON.stringify(car.ecrire()))
+	car.choisir_but("")
+	car.lire(d)
+	r.enregistre = car.but() == "emploi:ventoux"
+	car.embaucher("ventoux")
+	r.atteint = car.objectif_courant().get("titre", "") not in ["", "Être embauché chez Ventoux Automobiles"]
+	car.embaucher("meca")
+	PanneauxCarriere.carriere(car)
+	await _images(3)
+	_panneau().appuyer("Aucun but")
+	await _images(3)
+	r.coche = _panneau().find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text == "✓ Aucun but")
+	Interface.fermer_tout()
+	r.aucun = car.objectif_courant().is_empty() and car.texte_fiche() == ""
+	d = JSON.parse_string(JSON.stringify(car.ecrire()))
+	d.erase("but")
+	car.lire(d)
+	r.partie_d_avant = car.but() == "" and car.objectif_courant().titre == "Reprendre le Garage du Coin"
+	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
 
 
 func _test_voiture_a_rejoindre() -> Array:

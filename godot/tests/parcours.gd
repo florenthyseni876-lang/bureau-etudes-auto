@@ -218,6 +218,9 @@ func _niveau_manquant(car: Carriere) -> String:
 
 
 func _conditions_atteintes(car: Carriere) -> void:
+	var marque := car.conditions_fondation(float(ReglesCarriere.donnees().fondation.capital))
+	if marque.all(func(x: Dictionary) -> bool: return x.ok):
+		_une_fois("payable", "FONDER SA MARQUE (investisseurs %.0f M€)" % (car.investisseurs() / 1e6))
 	for p: Dictionary in Immobilier.catalogue():
 		if car.immo.a(p.id):
 			continue
@@ -237,7 +240,8 @@ func _gerer(car: Carriere, z: String) -> void:
 		car.apporter(z, 500.0)
 		_perdu("compte renfloué de 500 €")
 	# recruter : une annonce, le meilleur CV reçu le lendemain, embauché à son prix
-	var voulus := 1 if parcours == "cumul" and Partie.jour < 15 else 2
+	var voulus := 1 if parcours == "cumul" and Partie.jour < 15 or z != "garage1" else 2      # le jeu prévient : deux ponts, un salarié suffit
+	voulus = maxi(voulus, (jeu.atelier.garages[z] as GarageAtelier).ponts.size() - 1)
 	if eq.effectif(z) < voulus and float(s.compte) > 200.0:
 		var cvs: Array = (eq.G(z).cv as Array).filter(func(x: Dictionary) -> bool: return x.statut in ["nouveau", "garde", "lu"])
 		if not cvs.is_empty():
@@ -260,10 +264,11 @@ func _gerer(car: Carriere, z: String) -> void:
 		var m := floorf(minf(float(Societe.distribuable(s).payable), float(s.compte) - 2000.0))
 		if m > 100.0:
 			Societe.dividendes(s, m)
-	if parcours == "patron" and not car.immo.a("garage5") and Partie.argent > 11000.0 and car.immo.raison_achat("garage5", "credit") == "":
-		if car.immo.acheter("garage5", "credit") == "":
-			car.apporter("garage5", 2000.0)
-			neuf.append("ACHAT garage5 à crédit")
+	for g_: String in ["garage5", "garage6"] if parcours == "patron" else []:
+		if not car.immo.a(g_) and Partie.argent > Immobilier.apport(Immobilier.bien(g_)) + 3000.0 and car.immo.raison_achat(g_, "credit") == "":
+			if car.immo.acheter(g_, "credit") == "":
+				car.apporter(g_, 2500.0)
+				neuf.append("ACHAT %s à crédit" % g_)
 
 
 func _valeur(cv: Dictionary) -> float:

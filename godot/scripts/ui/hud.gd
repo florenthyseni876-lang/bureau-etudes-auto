@@ -168,6 +168,7 @@ func regler_ami(texte: String) -> void:
 func _process(_delta: float) -> void:
 	lbl_heure.text = "Jour %d · %s" % [Partie.jour, Partie.heure_texte()]
 	lbl_argent.text = Partie.euros(Partie.argent)
+	lbl_argent.self_modulate = Color(1.7, 0.6, 0.6) if Partie.argent < 0.0 else Color.WHITE      # à découvert : en rouge
 
 
 ## Compteur de performances : images par seconde, temps d'image, carte graphique, rendu et qualité actifs.

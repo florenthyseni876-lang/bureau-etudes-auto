@@ -17,6 +17,7 @@ func tests() -> Array:
 		["Accrochage et piéton : témoin, appel, choc contre la police", _test_chocs],
 		["Dossier du conducteur : sauvegarde", _test_dossier],
 		["Contrôle : sommation, arrêt, policier, dialogue, amende, départ", _test_controle],
+		["La voiture d'un client touche une patrouille ou une voiture de la ville : le joueur n'y est pour rien", _test_choc_client],
 		["Refus de s'arrêter, choc, fuite pendant le contrôle", _test_refus],
 		["Police semée : zone de recherche, avis dû par courrier", _test_semee],
 		["Réponses au policier : payer, contester, s'excuser", _test_reponses],
@@ -1083,3 +1084,33 @@ func _test_dossier() -> Array:
 	var neuf: bool = e.points == 12 and e.avis.is_empty() and e.dettes.is_empty() and e.scenes == 0
 	var section: bool = Sauvegarde.vers_dictionnaire().sections.has("police")
 	return [meme and neuf and section, "relu à l'identique : %s ; ancienne partie sans section : %s ; section présente : %s" % [meme, neuf, section]]
+
+
+func _test_choc_client() -> Array:
+	var p := _police()
+	var r := {}
+	var cl := jeu.ajouter_voiture(Color.WHITE, Vector3(-60.0, 0, 3.2), PI * 0.5, "golf7")
+	var chocs := []
+	var suivre := func(nom: String, d: Dictionary) -> void:
+		if nom in ["police:choc", "circulation:choc"]:
+			chocs.append([nom, d.get("faute", true)])
+	Partie.evenement.connect(suivre)
+	for a_pied: bool in [true, false]:
+		var u := _derriere(p, 0.0)
+		p.auto = false
+		if a_pied:
+			jeu.descendre()
+		elif jeu.mode != "volant":
+			jeu.monter(jeu.voiture)
+		cl.placer(Vector3(u.x - 12.0, 0, u.z), PI * 0.5)
+		chocs.clear()
+		cl.commande_externe = {"gaz": 1.0, "volant": 0.0, "frein": false}
+		cl.physique.u = 8.0
+		await _images(150)
+		cl.commande_externe = {}
+		r["touchee_%s" % a_pied] = chocs.size() >= 1
+		r["innocent_%s" % a_pied] = p.affaire == null and not chocs.any(func(c: Array) -> bool: return c[1])
+	Partie.evenement.disconnect(suivre)
+	if jeu.mode != "volant":
+		jeu.monter(jeu.voiture)
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %s" % [r, chocs]]

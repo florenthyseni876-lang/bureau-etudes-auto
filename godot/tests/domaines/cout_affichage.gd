@@ -238,7 +238,8 @@ func _test_voitures_entieres() -> Array:
 			# le corps simple commence avant la fin du détaillé, malgré les marges et l'écart entre leurs centres
 			var ecart := (c.caisse.global_transform * c.caisse.get_aabb()).get_center().distance_to((simple.global_transform * simple.get_aabb()).get_center())
 			if simple.visibility_range_begin + simple.visibility_range_begin_margin + ecart > c.caisse.visibility_range_end - c.caisse.visibility_range_end_margin \
-					or simple.visibility_range_end > 0.0 and simple.visibility_range_end < c.caisse.visibility_range_end + 10.0:
+					or simple.visibility_range_end < c.caisse.visibility_range_end + 5.0 \
+					or (c.find_child("TresLoin", true, false) as MeshInstance3D).visibility_range_begin > simple.visibility_range_end - 0.1:
 				trous.append("%s (réglage %d) : simple dès %.1f m, détaillé jusqu'à %.1f m, écart %.2f, simple jusqu'à %.1f m, %s" % [c.modele_id, q, simple.visibility_range_begin, c.caisse.visibility_range_end, ecart, simple.visibility_range_end, c.get_path()])
 	return [voitures.size() > 0 and trous.is_empty(), "%d voitures ; trous : %s" % [voitures.size(), trous.slice(0, 5)]]
 

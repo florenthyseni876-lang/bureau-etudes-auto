@@ -116,6 +116,7 @@ func _test_parcours() -> Array:
 			var p := PanneauxAtelier.comptoir(jeu.atelier, "garage1")
 			car.embaucher("patron")
 			return p,
+		"ma carrière": func() -> Panneau: return PanneauxCarriere.carriere(car),
 		"carnet": func() -> Panneau: return PanneauxAtelier.carnet(jeu.atelier),
 		"jouer à deux": func() -> Panneau: return PanneauxReseau.ouvrir(s),
 		"bureau du patron": func() -> Panneau: return PanneauxEmployes.bureau(car, "garage1"),

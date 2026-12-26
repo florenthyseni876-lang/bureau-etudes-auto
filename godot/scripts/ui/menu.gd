@@ -14,6 +14,7 @@ var _defil: ScrollContainer
 var _reglages: PanelContainer
 var _touches_liste: VBoxContainer
 var _essai: Button
+var _coincee: Button               ## au volant seulement
 var _premier_reglage: Control
 var _attente_touche := ""          ## action en cours de réattribution (on attend une touche)
 var _boutons_touches := {}
@@ -47,6 +48,10 @@ func _ready() -> void:
 	titre.add_theme_font_size_override("font_size", 28)
 	_principal.add_child(titre)
 	_bouton(_principal, "Reprendre", fermer)
+	_coincee = _bouton(_principal, "Voiture coincée : la remettre en place", func() -> void:
+		var non := VoitureCoincee.remettre(get_parent() as Jeu)
+		fermer()
+		Interface.notifier(non if non != "" else "Voiture remise en place.", "attention" if non != "" else "bien"))
 	_bouton(_principal, "Réglages", func() -> void: _montrer_reglages(true))
 	_bouton(_principal, "Enregistrer la partie", func() -> void: Sauvegarde.sauvegarder())
 	_bouton(_principal, "Charger la partie", func() -> void:
@@ -54,8 +59,10 @@ func _ready() -> void:
 			fermer())
 	_bouton(_principal, "Nouvelle partie", func() -> void: MenuPrincipal.nouvelle_partie(get_parent() as Jeu))
 	_bouton(_principal, "Jouer à deux", func() -> void: PanneauxReseau.ouvrir(get_parent().get_node("PartieADeux") as PartieADeux))
-	_bouton(_principal, "Succès", func() -> void: Interface.ouvrir(PanneauxPlateforme.succes(get_parent() as Jeu)))
-	_bouton(_principal, "Crédits", func() -> void: Interface.ouvrir(PanneauxPlateforme.credits()))
+	var deux := HBoxContainer.new()          # côte à côte : une ligne de moins, le menu tient sur un petit écran en très grande interface
+	_principal.add_child(deux)
+	_bouton(deux, "Succès", func() -> void: Interface.ouvrir(PanneauxPlateforme.succes(get_parent() as Jeu)))
+	_bouton(deux, "Crédits", func() -> void: Interface.ouvrir(PanneauxPlateforme.credits()))
 	_bouton(_principal, "Signaler un problème", func() -> void: Interface.ouvrir(Signalement.panneau()))
 	_bouton(_principal, "Quitter le jeu", func() -> void:
 		Sauvegarde.sauvegarder()
@@ -85,7 +92,8 @@ func _dimensionner() -> void:
 func _bouton(parent: Control, texte: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = texte
-	b.custom_minimum_size = Vector2(0, 36 if parent == _principal else 42)   # onze boutons, même en très grande interface
+	b.custom_minimum_size = Vector2(0, 36 if _principal in [parent, parent.get_parent()] else 42)   # menu pause : onze lignes, même en très grande interface
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.add_theme_font_size_override("font_size", 18)
 	b.pressed.connect(action)
 	parent.add_child(b)
@@ -333,6 +341,7 @@ func ouvrir() -> void:
 	ouvert = true
 	Interface.menu_ouvert = true
 	visible = true
+	_coincee.visible = VoitureCoincee.empeche(get_parent() as Jeu) == ""
 	_montrer_reglages(false)
 	get_tree().paused = not Partie.a_deux
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE

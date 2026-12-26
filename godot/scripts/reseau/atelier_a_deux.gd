@@ -840,6 +840,10 @@ func _lire_garage(m: Dictionary) -> void:
 func _rejoindre_le_garage() -> void:
 	var g: GarageAtelier = a.garages[Tuning.EMPLOIS.get(str(_emploi.get("id", "")), _zone)]      # préparateur, carrossier : là où il travaille
 	var c := Vector3(g.cour.get_center().x, 0.0, g.cour.get_center().y)
+	# il était chez lui ou dans son usine : il en sort d'abord, sinon il serait posé sous le garage, la ville toujours cachée
+	var car := jeu.get_meta("carriere") as Carriere
+	car.logis.sortir()
+	car.usines.sortir()
 	if jeu.pieton.position.distance_to(c) > 40.0:
 		var d := g.comptoir.global_position - c
 		jeu.pieton.placer(Vector3(c.x, jeu.ville.hauteur_sol(c.x, c.z), c.z), atan2(d.x, d.z))
