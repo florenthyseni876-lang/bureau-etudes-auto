@@ -1,0 +1,2671 @@
+{
+	"date": "2026-12-26 02:59:04",
+	"partie": {
+		"argent": 2000.0,
+		"jour": 5,
+		"minute": 900.0,
+		"stats": {
+			"gains": 0.0,
+			"km": 0.0,
+			"vidanges": 0
+		}
+	},
+	"sections": {
+		"atelier": {
+			"file": [
+				{
+					"client": "Mlle Rey",
+					"ot": 3313.0,
+					"warn": true,
+					"zone": "garage2"
+				},
+				{
+					"client": "Mme Lambert",
+					"ot": 3325.0,
+					"warn": true,
+					"zone": "garage2"
+				},
+				{
+					"client": "M. Vidal",
+					"ot": 3336.0,
+					"warn": true,
+					"zone": "garage2"
+				}
+			],
+			"gestes": {},
+			"hist": [],
+			"inventaire": {
+				"objets": [],
+				"outils": {
+					"cles": 1
+				}
+			},
+			"mains_ami": [],
+			"occ": {
+				"ann": [],
+				"gain": 0.0,
+				"renov": 0,
+				"seq": 0,
+				"ventes": 0
+			},
+			"ordres": [
+				{
+					"an": 2024,
+					"arrive": 7680.0,
+					"avance": 0.0,
+					"client": "Mme Carpentier",
+					"clues": [],
+					"codes": null,
+					"comp": {},
+					"couleur": 15263976,
+					"done": {},
+					"essai": 0,
+					"etat": "arrivee",
+					"fp": 1.2,
+					"garantie": null,
+					"id": "j1",
+					"insp": {},
+					"kind": "berline",
+					"km": 29300.0,
+					"marque": "Bohéma",
+					"mdl": "octavia4",
+					"modele": "Livia Break IV 1.5 turbo 150",
+					"ni": 0,
+					"nm": 0.0,
+					"nom": "Les essuie-glaces laissent des traînées sur le pare-brise.",
+					"ordre": [],
+					"ot0": 3300.0,
+					"parts": {
+						"alternateur": {
+							"u": 6,
+							"u0": 6
+						},
+						"amort": {
+							"u": 9,
+							"u0": 9
+						},
+						"ampoules": {
+							"u": 14,
+							"u0": 14
+						},
+						"batterie": {
+							"u": 26,
+							"u0": 26
+						},
+						"bobines": {
+							"u": 12,
+							"u0": 12
+						},
+						"bougies": {
+							"u": 20,
+							"u0": 20
+						},
+						"cables_boite": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						},
+						"capteur_arbre": {
+							"u": 8,
+							"u0": 8
+						},
+						"capteur_pmh": {
+							"u": 5,
+							"u0": 5
+						},
+						"cardan": {
+							"u": 7,
+							"u0": 7
+						},
+						"catalyseur": {
+							"u": 9,
+							"u0": 9
+						},
+						"courroie_acc": {
+							"u": 10,
+							"u0": 10
+						},
+						"courroie_dist": {
+							"u": 9,
+							"u0": 9
+						},
+						"debitmetre": {
+							"u": 9,
+							"u0": 9
+						},
+						"demarreur": {
+							"u": 5,
+							"u0": 5
+						},
+						"disq_ar": {
+							"u": 6,
+							"u0": 6
+						},
+						"disq_av": {
+							"u": 19,
+							"u0": 19
+						},
+						"durite": {
+							"u": 8,
+							"u0": 8
+						},
+						"embrayage": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						},
+						"essuie": {
+							"u": 94,
+							"u0": 94
+						},
+						"fap": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						},
+						"filtre_air": {
+							"u": 68,
+							"u0": 68
+						},
+						"filtre_boite": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						},
+						"filtre_gazole": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						},
+						"filtre_hab": {
+							"u": 94,
+							"u0": 94
+						},
+						"filtre_huile": {
+							"u": 70,
+							"u0": 70
+						},
+						"huile": {
+							"u": 70,
+							"u0": 70
+						},
+						"huile_boite": {
+							"u": 13,
+							"u0": 13
+						},
+						"injecteurs": {
+							"u": 9,
+							"u0": 9
+						},
+						"joint_cc": {
+							"u": 6,
+							"u0": 6
+						},
+						"joint_culasse": {
+							"u": 7,
+							"u0": 7
+						},
+						"joint_spi": {
+							"u": 8,
+							"u0": 8
+						},
+						"joint_spi_boite": {
+							"u": 7,
+							"u0": 7
+						},
+						"liquide_frein": {
+							"u": 24,
+							"u0": 24
+						},
+						"plaq_ar": {
+							"u": 17,
+							"u0": 17
+						},
+						"plaq_av": {
+							"u": 40,
+							"u0": 40
+						},
+						"pneus": {
+							"u": 21,
+							"u0": 21
+						},
+						"pompe_carburant": {
+							"u": 7,
+							"u0": 7
+						},
+						"pompe_eau": {
+							"u": 8,
+							"u0": 8
+						},
+						"radiateur": {
+							"u": 5,
+							"u0": 5
+						},
+						"rotule": {
+							"u": 12,
+							"u0": 12
+						},
+						"roulement": {
+							"u": 13,
+							"u0": 13
+						},
+						"sonde_lambda": {
+							"u": 10,
+							"u0": 10
+						},
+						"sonde_temp": {
+							"u": 4,
+							"u0": 4
+						},
+						"soufflet_cardan": {
+							"u": 10,
+							"u0": 10
+						},
+						"support_boite": {
+							"u": 13,
+							"u0": 13
+						},
+						"thermostat": {
+							"u": 7,
+							"u0": 7
+						},
+						"turbo": {
+							"u": 8,
+							"u0": 8
+						},
+						"vanne_egr": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						},
+						"ventilateur": {
+							"u": 13,
+							"u0": 13
+						},
+						"volant_bimasse": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						}
+					},
+					"plaque": "NJ-399-EZ",
+					"pm": 1.3,
+					"pont": -1,
+					"promis": 3500.0,
+					"reemp": {},
+					"rem": {},
+					"rend": false,
+					"st": {
+						"ar": 0,
+						"av": 0,
+						"capot": 0,
+						"lifted": 0
+					},
+					"symp": {
+						"c": "essuie",
+						"dn": 1.0,
+						"id": "traces",
+						"txt": "Les essuie-glaces laissent des traînées sur le pare-brise."
+					},
+					"taux": 88.0,
+					"type": "symptome",
+					"zone": "garage2"
+				},
+				{
+					"an": 2020,
+					"arrive": 7767.0,
+					"avance": 0.0,
+					"client": "Mme Girard",
+					"clues": [],
+					"codes": null,
+					"comp": {},
+					"couleur": 8028040,
+					"depot": {
+						"jour": 5
+					},
+					"done": {},
+					"essai": 0,
+					"etat": "depot",
+					"fp": 1.32,
+					"garantie": null,
+					"id": "j4",
+					"insp": {},
+					"kind": "berline",
+					"km": 91100.0,
+					"marque": "Montbel",
+					"mdl": "p301",
+					"modele": "31 1.2 essence 82",
+					"ni": 0,
+					"nm": 0.0,
+					"nom": "Vidange",
+					"ordre": [
+						"huile",
+						"filtre_huile"
+					],
+					"ot0": 3387.0,
+					"parts": {
+						"alternateur": {
+							"u": 28,
+							"u0": 28
+						},
+						"amort": {
+							"u": 55,
+							"u0": 55
+						},
+						"ampoules": {
+							"u": 4,
+							"u0": 4
+						},
+						"batterie": {
+							"u": 40,
+							"u0": 40
+						},
+						"bobines": {
+							"u": 48,
+							"u0": 48
+						},
+						"bougies": {
+							"u": 40,
+							"u0": 40
+						},
+						"cables_boite": {
+							"u": 37,
+							"u0": 37
+						},
+						"capteur_arbre": {
+							"u": 34,
+							"u0": 34
+						},
+						"capteur_pmh": {
+							"u": 21,
+							"u0": 21
+						},
+						"cardan": {
+							"u": 22,
+							"u0": 22
+						},
+						"catalyseur": {
+							"u": 28,
+							"u0": 28
+						},
+						"courroie_acc": {
+							"u": 24,
+							"u0": 24
+						},
+						"courroie_dist": {
+							"u": 42,
+							"u0": 42
+						},
+						"debitmetre": {
+							"u": 29,
+							"u0": 29
+						},
+						"demarreur": {
+							"u": 21,
+							"u0": 21
+						},
+						"disq_ar": {
+							"u": 30,
+							"u0": 30
+						},
+						"disq_av": {
+							"u": 29,
+							"u0": 29
+						},
+						"durite": {
+							"u": 51,
+							"u0": 51
+						},
+						"embrayage": {
+							"u": 37,
+							"u0": 37
+						},
+						"essuie": {
+							"u": 70,
+							"u0": 70
+						},
+						"fap": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						},
+						"filtre_air": {
+							"u": 70,
+							"u0": 70
+						},
+						"filtre_boite": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						},
+						"filtre_gazole": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						},
+						"filtre_hab": {
+							"u": 86,
+							"u0": 86
+						},
+						"filtre_huile": {
+							"u": 87,
+							"u0": 87
+						},
+						"huile": {
+							"u": 70,
+							"u0": 70
+						},
+						"huile_boite": {
+							"u": 40,
+							"u0": 40
+						},
+						"injecteurs": {
+							"u": 22,
+							"u0": 22
+						},
+						"joint_cc": {
+							"u": 37,
+							"u0": 37
+						},
+						"joint_culasse": {
+							"u": 20,
+							"u0": 20
+						},
+						"joint_spi": {
+							"u": 33,
+							"u0": 33
+						},
+						"joint_spi_boite": {
+							"u": 29,
+							"u0": 29
+						},
+						"liquide_frein": {
+							"u": 45,
+							"u0": 45
+						},
+						"plaq_ar": {
+							"u": 70,
+							"u0": 70
+						},
+						"plaq_av": {
+							"u": 70,
+							"u0": 70
+						},
+						"pneus": {
+							"u": 52,
+							"u0": 52
+						},
+						"pompe_carburant": {
+							"u": 29,
+							"u0": 29
+						},
+						"pompe_eau": {
+							"u": 37,
+							"u0": 37
+						},
+						"radiateur": {
+							"u": 13,
+							"u0": 13
+						},
+						"rotule": {
+							"u": 48,
+							"u0": 48
+						},
+						"roulement": {
+							"u": 22,
+							"u0": 22
+						},
+						"sonde_lambda": {
+							"u": 35,
+							"u0": 35
+						},
+						"sonde_temp": {
+							"u": 28,
+							"u0": 28
+						},
+						"soufflet_cardan": {
+							"u": 31,
+							"u0": 31
+						},
+						"support_boite": {
+							"u": 25,
+							"u0": 25
+						},
+						"thermostat": {
+							"u": 16,
+							"u0": 16
+						},
+						"turbo": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						},
+						"vanne_egr": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						},
+						"ventilateur": {
+							"u": 30,
+							"u0": 30
+						},
+						"volant_bimasse": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						}
+					},
+					"plaque": "RG-535-OJ",
+					"pm": 1.3,
+					"pont": -1,
+					"promis": 1000000000.0,
+					"reemp": {},
+					"rem": {},
+					"rend": false,
+					"st": {
+						"ar": 0,
+						"av": 0,
+						"capot": 0,
+						"lifted": 0
+					},
+					"symp": null,
+					"taux": 96.0,
+					"type": "travaux",
+					"zone": "garage6"
+				},
+				{
+					"an": 2018,
+					"arrive": 7798.0,
+					"avance": 0.0,
+					"client": "Mlle Rey",
+					"clues": [],
+					"codes": null,
+					"comp": {},
+					"couleur": 4164170,
+					"depot": {
+						"jour": 5
+					},
+					"done": {},
+					"essai": 0,
+					"etat": "depot",
+					"fp": 1.1,
+					"garantie": null,
+					"id": "j6",
+					"insp": {},
+					"kind": "citadine",
+					"km": 119800.0,
+					"marque": "Javelle",
+					"mdl": "c1",
+					"modele": "Puce II 1.0 essence 72",
+					"ni": 0,
+					"nm": 0.0,
+					"nom": "La voiture manque d'adhérence et tire un peu sur le mouillé.",
+					"ordre": [],
+					"ot0": 3418.0,
+					"parts": {
+						"alternateur": {
+							"u": 16,
+							"u0": 16
+						},
+						"amort": {
+							"u": 53,
+							"u0": 53
+						},
+						"ampoules": {
+							"u": 10,
+							"u0": 10
+						},
+						"batterie": {
+							"u": 70,
+							"u0": 70
+						},
+						"bobines": {
+							"u": 36,
+							"u0": 36
+						},
+						"bougies": {
+							"u": 70,
+							"u0": 70
+						},
+						"cables_boite": {
+							"u": 36,
+							"u0": 36
+						},
+						"capteur_arbre": {
+							"u": 28,
+							"u0": 28
+						},
+						"capteur_pmh": {
+							"u": 24,
+							"u0": 24
+						},
+						"cardan": {
+							"u": 26,
+							"u0": 26
+						},
+						"catalyseur": {
+							"u": 27,
+							"u0": 27
+						},
+						"courroie_acc": {
+							"u": 34,
+							"u0": 34
+						},
+						"courroie_dist": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						},
+						"debitmetre": {
+							"u": 21,
+							"u0": 21
+						},
+						"demarreur": {
+							"u": 36,
+							"u0": 36
+						},
+						"disq_ar": {
+							"u": 36,
+							"u0": 36
+						},
+						"disq_av": {
+							"u": 65,
+							"u0": 65
+						},
+						"durite": {
+							"u": 70,
+							"u0": 70
+						},
+						"embrayage": {
+							"u": 48,
+							"u0": 48
+						},
+						"essuie": {
+							"u": 70,
+							"u0": 70
+						},
+						"fap": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						},
+						"filtre_air": {
+							"u": 70,
+							"u0": 70
+						},
+						"filtre_boite": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						},
+						"filtre_gazole": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						},
+						"filtre_hab": {
+							"u": 70,
+							"u0": 70
+						},
+						"filtre_huile": {
+							"u": 70,
+							"u0": 70
+						},
+						"huile": {
+							"u": 70,
+							"u0": 70
+						},
+						"huile_boite": {
+							"u": 53,
+							"u0": 53
+						},
+						"injecteurs": {
+							"u": 39,
+							"u0": 39
+						},
+						"joint_cc": {
+							"u": 26,
+							"u0": 26
+						},
+						"joint_culasse": {
+							"u": 32,
+							"u0": 32
+						},
+						"joint_spi": {
+							"u": 29,
+							"u0": 29
+						},
+						"joint_spi_boite": {
+							"u": 29,
+							"u0": 29
+						},
+						"liquide_frein": {
+							"u": 70,
+							"u0": 70
+						},
+						"plaq_ar": {
+							"u": 70,
+							"u0": 70
+						},
+						"plaq_av": {
+							"u": 70,
+							"u0": 70
+						},
+						"pneus": {
+							"u": 97,
+							"u0": 97
+						},
+						"pompe_carburant": {
+							"u": 27,
+							"u0": 27
+						},
+						"pompe_eau": {
+							"u": 52,
+							"u0": 52
+						},
+						"radiateur": {
+							"u": 38,
+							"u0": 38
+						},
+						"rotule": {
+							"u": 49,
+							"u0": 49
+						},
+						"roulement": {
+							"u": 47,
+							"u0": 47
+						},
+						"sonde_lambda": {
+							"u": 33,
+							"u0": 33
+						},
+						"sonde_temp": {
+							"u": 31,
+							"u0": 31
+						},
+						"soufflet_cardan": {
+							"u": 49,
+							"u0": 49
+						},
+						"support_boite": {
+							"u": 39,
+							"u0": 39
+						},
+						"thermostat": {
+							"u": 21,
+							"u0": 21
+						},
+						"turbo": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						},
+						"vanne_egr": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						},
+						"ventilateur": {
+							"u": 41,
+							"u0": 41
+						},
+						"volant_bimasse": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						}
+					},
+					"plaque": "KD-874-NQ",
+					"pm": 1.3,
+					"pont": -1,
+					"promis": 1000000000.0,
+					"reemp": {},
+					"rem": {},
+					"rend": false,
+					"st": {
+						"ar": 0,
+						"av": 0,
+						"capot": 0,
+						"lifted": 0
+					},
+					"symp": {
+						"c": "pneus",
+						"dn": 1.0,
+						"id": "pneus_us",
+						"txt": "La voiture manque d'adhérence et tire un peu sur le mouillé."
+					},
+					"taux": 96.0,
+					"type": "symptome",
+					"zone": "garage6"
+				},
+				{
+					"an": 2016,
+					"arrive": 7810.0,
+					"avance": 0.0,
+					"client": "Mme Noël",
+					"clues": [],
+					"codes": null,
+					"comp": {},
+					"couleur": 6961802,
+					"depot": {
+						"jour": 5
+					},
+					"done": {},
+					"essai": 0,
+					"etat": "depot",
+					"fp": 1.2,
+					"garantie": null,
+					"id": "j7",
+					"insp": {},
+					"kind": "berline",
+					"km": 123400.0,
+					"marque": "Montbel",
+					"mdl": "p308",
+					"modele": "38 II 1.2 turbo 110",
+					"ni": 0,
+					"nm": 0.0,
+					"nom": "Il manque de reprise et consomme un peu plus.",
+					"ordre": [],
+					"ot0": 3430.0,
+					"parts": {
+						"alternateur": {
+							"u": 28,
+							"u0": 28
+						},
+						"amort": {
+							"u": 70,
+							"u0": 70
+						},
+						"ampoules": {
+							"u": 20,
+							"u0": 20
+						},
+						"batterie": {
+							"u": 54,
+							"u0": 54
+						},
+						"bobines": {
+							"u": 28,
+							"u0": 28
+						},
+						"bougies": {
+							"u": 70,
+							"u0": 70
+						},
+						"cables_boite": {
+							"u": 46,
+							"u0": 46
+						},
+						"capteur_arbre": {
+							"u": 35,
+							"u0": 35
+						},
+						"capteur_pmh": {
+							"u": 18,
+							"u0": 18
+						},
+						"cardan": {
+							"u": 29,
+							"u0": 29
+						},
+						"catalyseur": {
+							"u": 26,
+							"u0": 26
+						},
+						"courroie_acc": {
+							"u": 70,
+							"u0": 70
+						},
+						"courroie_dist": {
+							"u": 58,
+							"u0": 58
+						},
+						"debitmetre": {
+							"u": 61,
+							"u0": 61
+						},
+						"demarreur": {
+							"u": 37,
+							"u0": 37
+						},
+						"disq_ar": {
+							"u": 42,
+							"u0": 42
+						},
+						"disq_av": {
+							"u": 70,
+							"u0": 70
+						},
+						"durite": {
+							"u": 40,
+							"u0": 40
+						},
+						"embrayage": {
+							"u": 50,
+							"u0": 50
+						},
+						"essuie": {
+							"u": 70,
+							"u0": 70
+						},
+						"fap": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						},
+						"filtre_air": {
+							"u": 97,
+							"u0": 97
+						},
+						"filtre_boite": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						},
+						"filtre_gazole": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						},
+						"filtre_hab": {
+							"u": 70,
+							"u0": 70
+						},
+						"filtre_huile": {
+							"u": 70,
+							"u0": 70
+						},
+						"huile": {
+							"u": 70,
+							"u0": 70
+						},
+						"huile_boite": {
+							"u": 35,
+							"u0": 35
+						},
+						"injecteurs": {
+							"u": 34,
+							"u0": 34
+						},
+						"joint_cc": {
+							"u": 26,
+							"u0": 26
+						},
+						"joint_culasse": {
+							"u": 23,
+							"u0": 23
+						},
+						"joint_spi": {
+							"u": 18,
+							"u0": 18
+						},
+						"joint_spi_boite": {
+							"u": 45,
+							"u0": 45
+						},
+						"liquide_frein": {
+							"u": 60,
+							"u0": 60
+						},
+						"plaq_ar": {
+							"u": 54,
+							"u0": 54
+						},
+						"plaq_av": {
+							"u": 70,
+							"u0": 70
+						},
+						"pneus": {
+							"u": 70,
+							"u0": 70
+						},
+						"pompe_carburant": {
+							"u": 35,
+							"u0": 35
+						},
+						"pompe_eau": {
+							"u": 33,
+							"u0": 33
+						},
+						"radiateur": {
+							"u": 40,
+							"u0": 40
+						},
+						"rotule": {
+							"u": 41,
+							"u0": 41
+						},
+						"roulement": {
+							"u": 30,
+							"u0": 30
+						},
+						"sonde_lambda": {
+							"u": 27,
+							"u0": 27
+						},
+						"sonde_temp": {
+							"u": 48,
+							"u0": 48
+						},
+						"soufflet_cardan": {
+							"u": 59,
+							"u0": 59
+						},
+						"support_boite": {
+							"u": 23,
+							"u0": 23
+						},
+						"thermostat": {
+							"u": 58,
+							"u0": 58
+						},
+						"turbo": {
+							"u": 27,
+							"u0": 27
+						},
+						"vanne_egr": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						},
+						"ventilateur": {
+							"u": 59,
+							"u0": 59
+						},
+						"volant_bimasse": {
+							"u": 26,
+							"u0": 26
+						}
+					},
+					"plaque": "EN-486-FH",
+					"pm": 1.3,
+					"pont": -1,
+					"promis": 1000000000.0,
+					"reemp": {},
+					"rem": {},
+					"rend": false,
+					"st": {
+						"ar": 0,
+						"av": 0,
+						"capot": 0,
+						"lifted": 0
+					},
+					"symp": {
+						"c": "filtre_air",
+						"dn": 1.0,
+						"id": "reprise",
+						"txt": "Il manque de reprise et consomme un peu plus."
+					},
+					"taux": 62.0,
+					"type": "symptome",
+					"zone": "garage1"
+				},
+				{
+					"an": 2017,
+					"arrive": 8038.0,
+					"attendLivraison": 8162.0,
+					"avance": 0.0,
+					"client": "Mlle Colin",
+					"clues": [],
+					"codes": null,
+					"comp": {},
+					"couleur": 8028040,
+					"done": {},
+					"empl": null,
+					"essai": 0,
+					"etat": "equipe",
+					"fp": 1.0,
+					"garantie": null,
+					"id": "j9",
+					"insp": {},
+					"kind": "citadine",
+					"km": 97300.0,
+					"marque": "Rivancel",
+					"mdl": "clio4",
+					"modele": "Thalie IV 1.5 diesel 90",
+					"ni": 0,
+					"nm": 0.0,
+					"nom": "Rotules de suspension",
+					"ordre": [
+						"rotule"
+					],
+					"ot0": 3658.0,
+					"parts": {
+						"alternateur": {
+							"u": 30,
+							"u0": 30
+						},
+						"amort": {
+							"u": 40,
+							"u0": 40
+						},
+						"ampoules": {
+							"u": 12,
+							"u0": 12
+						},
+						"batterie": {
+							"u": 33,
+							"u0": 33
+						},
+						"bobines": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						},
+						"bougies": {
+							"u": 70,
+							"u0": 70
+						},
+						"cables_boite": {
+							"u": 29,
+							"u0": 29
+						},
+						"capteur_arbre": {
+							"u": 20,
+							"u0": 20
+						},
+						"capteur_pmh": {
+							"u": 19,
+							"u0": 19
+						},
+						"cardan": {
+							"u": 22,
+							"u0": 22
+						},
+						"catalyseur": {
+							"u": 26,
+							"u0": 26
+						},
+						"courroie_acc": {
+							"u": 63,
+							"u0": 63
+						},
+						"courroie_dist": {
+							"u": 18,
+							"u0": 18
+						},
+						"debitmetre": {
+							"u": 29,
+							"u0": 29
+						},
+						"demarreur": {
+							"u": 25,
+							"u0": 25
+						},
+						"disq_ar": {
+							"u": 35,
+							"u0": 35
+						},
+						"disq_av": {
+							"u": 31,
+							"u0": 31
+						},
+						"durite": {
+							"u": 47,
+							"u0": 47
+						},
+						"embrayage": {
+							"u": 20,
+							"u0": 20
+						},
+						"essuie": {
+							"u": 70,
+							"u0": 70
+						},
+						"fap": {
+							"u": 24,
+							"u0": 24
+						},
+						"filtre_air": {
+							"u": 70,
+							"u0": 70
+						},
+						"filtre_boite": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						},
+						"filtre_gazole": {
+							"u": 41,
+							"u0": 41
+						},
+						"filtre_hab": {
+							"u": 70,
+							"u0": 70
+						},
+						"filtre_huile": {
+							"u": 70,
+							"u0": 70
+						},
+						"huile": {
+							"u": 70,
+							"u0": 70
+						},
+						"huile_boite": {
+							"u": 54,
+							"u0": 54
+						},
+						"injecteurs": {
+							"u": 34,
+							"u0": 34
+						},
+						"joint_cc": {
+							"u": 53,
+							"u0": 53
+						},
+						"joint_culasse": {
+							"u": 20,
+							"u0": 20
+						},
+						"joint_spi": {
+							"u": 15,
+							"u0": 15
+						},
+						"joint_spi_boite": {
+							"u": 36,
+							"u0": 36
+						},
+						"liquide_frein": {
+							"u": 70,
+							"u0": 70
+						},
+						"plaq_ar": {
+							"u": 53,
+							"u0": 53
+						},
+						"plaq_av": {
+							"u": 47,
+							"u0": 47
+						},
+						"pneus": {
+							"u": 70,
+							"u0": 70
+						},
+						"pompe_carburant": {
+							"u": 32,
+							"u0": 32
+						},
+						"pompe_eau": {
+							"u": 38,
+							"u0": 38
+						},
+						"radiateur": {
+							"u": 28,
+							"u0": 28
+						},
+						"rotule": {
+							"u": 87,
+							"u0": 87
+						},
+						"roulement": {
+							"u": 18,
+							"u0": 18
+						},
+						"sonde_lambda": {
+							"u": 22,
+							"u0": 22
+						},
+						"sonde_temp": {
+							"u": 25,
+							"u0": 25
+						},
+						"soufflet_cardan": {
+							"u": 30,
+							"u0": 30
+						},
+						"support_boite": {
+							"u": 45,
+							"u0": 45
+						},
+						"thermostat": {
+							"u": 33,
+							"u0": 33
+						},
+						"turbo": {
+							"u": 14,
+							"u0": 14
+						},
+						"vanne_egr": {
+							"u": 19,
+							"u0": 19
+						},
+						"ventilateur": {
+							"u": 34,
+							"u0": 34
+						},
+						"volant_bimasse": {
+							"u": 28,
+							"u0": 28
+						}
+					},
+					"plaque": "GU-665-WG",
+					"pm": 1.3,
+					"pont": 1,
+					"promis": 3838.0,
+					"reemp": {},
+					"rem": {},
+					"rend": false,
+					"st": {
+						"ar": 0,
+						"av": 0,
+						"capot": 0,
+						"lifted": 0
+					},
+					"staff": true,
+					"symp": null,
+					"taux": 62.0,
+					"travail_min": 7,
+					"type": "travaux",
+					"zone": "garage1"
+				},
+				{
+					"an": 2019,
+					"arrive": 8070.0,
+					"attendLivraison": 8165.0,
+					"avance": 0.0,
+					"client": "Mme Garnier",
+					"clues": [],
+					"codes": null,
+					"comp": {},
+					"couleur": 4164170,
+					"done": {},
+					"empl": null,
+					"essai": 0,
+					"etat": "equipe",
+					"fp": 1.2,
+					"garantie": null,
+					"id": "j10",
+					"insp": {},
+					"kind": "berline",
+					"km": 74900.0,
+					"marque": "Wolfen",
+					"mdl": "golf7",
+					"modele": "Noroît VII 1.6 diesel 105",
+					"ni": 0,
+					"nm": 0.0,
+					"nom": "Roulement de roue",
+					"ordre": [
+						"roulement"
+					],
+					"ot0": 3690.0,
+					"parts": {
+						"alternateur": {
+							"u": 17,
+							"u0": 17
+						},
+						"amort": {
+							"u": 38,
+							"u0": 38
+						},
+						"ampoules": {
+							"u": 13,
+							"u0": 13
+						},
+						"batterie": {
+							"u": 66,
+							"u0": 66
+						},
+						"bobines": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						},
+						"bougies": {
+							"u": 40,
+							"u0": 40
+						},
+						"cables_boite": {
+							"u": 21,
+							"u0": 21
+						},
+						"capteur_arbre": {
+							"u": 18,
+							"u0": 18
+						},
+						"capteur_pmh": {
+							"u": 26,
+							"u0": 26
+						},
+						"cardan": {
+							"u": 21,
+							"u0": 21
+						},
+						"catalyseur": {
+							"u": 94,
+							"u0": 94
+						},
+						"courroie_acc": {
+							"u": 23,
+							"u0": 23
+						},
+						"courroie_dist": {
+							"u": 21,
+							"u0": 21
+						},
+						"debitmetre": {
+							"u": 28,
+							"u0": 28
+						},
+						"demarreur": {
+							"u": 19,
+							"u0": 19
+						},
+						"disq_ar": {
+							"u": 31,
+							"u0": 31
+						},
+						"disq_av": {
+							"u": 56,
+							"u0": 56
+						},
+						"durite": {
+							"u": 52,
+							"u0": 52
+						},
+						"embrayage": {
+							"u": 28,
+							"u0": 28
+						},
+						"essuie": {
+							"u": 70,
+							"u0": 70
+						},
+						"fap": {
+							"u": 17,
+							"u0": 17
+						},
+						"filtre_air": {
+							"u": 70,
+							"u0": 70
+						},
+						"filtre_boite": {
+							"na": 1,
+							"u": 0,
+							"u0": 0
+						},
+						"filtre_gazole": {
+							"u": 70,
+							"u0": 70
+						},
+						"filtre_hab": {
+							"u": 70,
+							"u0": 70
+						},
+						"filtre_huile": {
+							"u": 70,
+							"u0": 70
+						},
+						"huile": {
+							"u": 70,
+							"u0": 70
+						},
+						"huile_boite": {
+							"u": 17,
+							"u0": 17
+						},
+						"injecteurs": {
+							"u": 19,
+							"u0": 19
+						},
+						"joint_cc": {
+							"u": 33,
+							"u0": 33
+						},
+						"joint_culasse": {
+							"u": 15,
+							"u0": 15
+						},
+						"joint_spi": {
+							"u": 18,
+							"u0": 18
+						},
+						"joint_spi_boite": {
+							"u": 13,
+							"u0": 13
+						},
+						"liquide_frein": {
+							"u": 70,
+							"u0": 70
+						},
+						"plaq_ar": {
+							"u": 46,
+							"u0": 46
+						},
+						"plaq_av": {
+							"u": 70,
+							"u0": 70
+						},
+						"pneus": {
+							"u": 67,
+							"u0": 67
+						},
+						"pompe_carburant": {
+							"u": 23,
+							"u0": 23
+						},
+						"pompe_eau": {
+							"u": 36,
+							"u0": 36
+						},
+						"radiateur": {
+							"u": 27,
+							"u0": 27
+						},
+						"rotule": {
+							"u": 28,
+							"u0": 28
+						},
+						"roulement": {
+							"u": 89,
+							"u0": 89
+						},
+						"sonde_lambda": {
+							"u": 14,
+							"u0": 14
+						},
+						"sonde_temp": {
+							"u": 30,
+							"u0": 30
+						},
+						"soufflet_cardan": {
+							"u": 45,
+							"u0": 45
+						},
+						"support_boite": {
+							"u": 31,
+							"u0": 31
+						},
+						"thermostat": {
+							"u": 17,
+							"u0": 17
+						},
+						"turbo": {
+							"u": 10,
+							"u0": 10
+						},
+						"vanne_egr": {
+							"u": 26,
+							"u0": 26
+						},
+						"ventilateur": {
+							"u": 15,
+							"u0": 15
+						},
+						"volant_bimasse": {
+							"u": 22,
+							"u0": 22
+						}
+					},
+					"plaque": "YH-392-CP",
+					"pm": 1.3,
+					"pont": 0,
+					"promis": 3910.0,
+					"reemp": {},
+					"rem": {},
+					"rend": false,
+					"st": {
+						"ar": 0,
+						"av": 0,
+						"capot": 0,
+						"lifted": 0
+					},
+					"staff": true,
+					"symp": null,
+					"taux": 62.0,
+					"travail_min": 2,
+					"type": "travaux",
+					"zone": "garage1"
+				}
+			],
+			"prochain": {
+				"garage1": 1926.0,
+				"garage2": 8104.0
+			},
+			"rep": 6.4,
+			"scene": {
+				"j1": {
+					"pont": -1.0,
+					"ry": -1.79403973180981,
+					"x": -80.7316818237305,
+					"z": -4.97851896286011
+				},
+				"j10": {
+					"pont": -1.0,
+					"ry": 0.0,
+					"x": -77.1996231079102,
+					"z": 20.3998985290527
+				},
+				"j4": {
+					"pont": -1.0,
+					"ry": 1.5707963267949,
+					"x": 96.0999984741211,
+					"z": 5.40000009536743
+				},
+				"j6": {
+					"pont": -1.0,
+					"ry": 1.5707963267949,
+					"x": 96.0999984741211,
+					"z": 5.40000009536743
+				},
+				"j7": {
+					"pont": -1.0,
+					"ry": 1.5707963267949,
+					"x": -82.6999969482422,
+					"z": 5.40000009536743
+				},
+				"j9": {
+					"pont": -1.0,
+					"ry": 0.0,
+					"x": -66.8002319335938,
+					"z": 20.3999423980713
+				}
+			},
+			"seq": 10,
+			"stats": {
+				"gain": 0.0,
+				"note": 0,
+				"rendues": 20
+			},
+			"stock": {
+				"cmd": [
+					{
+						"cout": 73.2,
+						"due": 8162,
+						"id": "c2",
+						"items": {
+							"rotule": 1
+						},
+						"lieu": "garage1",
+						"mode": "express",
+						"payer": "biz"
+					},
+					{
+						"cout": 96.2,
+						"due": 8165,
+						"id": "c3",
+						"items": {
+							"roulement": 1
+						},
+						"lieu": "garage1",
+						"mode": "express",
+						"payer": "biz"
+					}
+				],
+				"lieux": {
+					"garage1": {
+						"p": {
+							"ampoules": 3,
+							"batterie": 3,
+							"bougies": 1,
+							"capteur_arbre": 3,
+							"capteur_pmh": 3,
+							"courroie_acc": 3,
+							"durite": 3,
+							"essuie": 3,
+							"filtre_air": 3,
+							"filtre_gazole": 3,
+							"filtre_hab": 3,
+							"filtre_huile": 2,
+							"huile": 2,
+							"huile_boite": 3,
+							"joint_cc": 3,
+							"liquide_frein": 3,
+							"plaq_ar": 3,
+							"plaq_av": 2,
+							"pneus": 3,
+							"sonde_temp": 3,
+							"soufflet_cardan": 3,
+							"thermostat": 3
+						}
+					}
+				},
+				"seq": 3
+			},
+			"v": 2,
+			"vidange_vue": true,
+			"xp": {}
+		},
+		"carriere": {
+			"arn": {
+				"avert": {},
+				"fraudes": 0,
+				"gain": 0.0,
+				"hist": [],
+				"pend": [],
+				"pris": 0,
+				"susp": 0.0
+			},
+			"but": "",
+			"car": {},
+			"coin": true,
+			"deal": {
+				"sold": []
+			},
+			"dipl": {},
+			"emp": "ventoux",
+			"equipe": {
+				"g": {
+					"garage1": {
+						"ann": [],
+						"cv": [
+							{
+								"age": 39,
+								"ap": {
+									"beard": false,
+									"fem": false,
+									"glasses": true,
+									"h": 1.80418585896492,
+									"hair": 3810838,
+									"hs": 3,
+									"pants": 2767450,
+									"seed": 357578,
+									"shirt": 13148208,
+									"skin": 15119498,
+									"work": 2768746
+								},
+								"decl": {
+									"diagnostic": 3.0,
+									"electricite": 3.0,
+									"entretien": 2.0,
+									"freinage": 3.0,
+									"liaison": 5.0,
+									"moteur": 3.0,
+									"transmission": 5.0
+								},
+								"def": [],
+								"dipl": [
+									{
+										"nom": "CAP maintenance des véhicules",
+										"vrai": true
+									}
+								],
+								"enj": false,
+								"exp": [
+									{
+										"ans": 5,
+										"gonfle": false,
+										"lieu": "Garage des Lilas",
+										"poste": "Mécanicien confirmé"
+									},
+									{
+										"ans": 1,
+										"gonfle": false,
+										"lieu": "Carrosserie Lemoine",
+										"poste": "Mécanicien"
+									},
+									{
+										"ans": 4,
+										"gonfle": false,
+										"lieu": "Garage Martel",
+										"poste": "Mécanicien"
+									}
+								],
+								"faux": false,
+								"id": "cvgarage10",
+								"jour": 5,
+								"nom": "Thierry Bonnet",
+								"notes": [],
+								"perso": {
+									"courtoisie": 0.62,
+									"honnete": 0.579182711243629,
+									"motiv": 0.4,
+									"ponct": 0.6,
+									"stress": 0.281480296850204
+								},
+								"poste": "mecanicien",
+								"pret": 2520.0,
+								"qual": [
+									"Aimable avec les clients",
+									"Calme sous pression"
+								],
+								"statut": "embauche",
+								"trou": true,
+								"vrai": {
+									"diagnostic": 3.0,
+									"electricite": 3.0,
+									"entretien": 2.0,
+									"freinage": 3.0,
+									"liaison": 5.0,
+									"moteur": 3.0,
+									"transmission": 5.0
+								},
+								"zid": "garage1"
+							}
+						],
+						"hist": [],
+						"jour": {
+							"ca": 596.47,
+							"d": 0,
+							"n": 4,
+							"notes": [
+								5,
+								5,
+								5,
+								5
+							]
+						},
+						"next": 8110.0,
+						"rdv": [],
+						"staff": [
+							{
+								"absent": 0,
+								"age": 39,
+								"ap": {
+									"beard": false,
+									"fem": false,
+									"glasses": true,
+									"h": 1.80418585896492,
+									"hair": 3810838,
+									"hs": 3,
+									"pants": 2767450,
+									"seed": 357578,
+									"shirt": 13148208,
+									"skin": 15119498,
+									"work": 2768746
+								},
+								"bas": 0,
+								"car": null,
+								"carry": [],
+								"demande": null,
+								"due": 0.0,
+								"etat": "libre",
+								"fatigue": 39.7199999999999,
+								"formation": 0,
+								"humeur": 76.0,
+								"id": "e1",
+								"idx": 0,
+								"jour": 5,
+								"motiv": 64.0,
+								"nom": "Thierry Bonnet",
+								"perso": {
+									"courtoisie": 0.62,
+									"honnete": 0.579182711243629,
+									"motiv": 0.4,
+									"ponct": 0.6,
+									"stress": 0.281480296850204
+								},
+								"ph": "libre",
+								"plan": null,
+								"pos": [
+									"shelf",
+									0
+								],
+								"poste": "mecanicien",
+								"salaire": 2100.0,
+								"si": 1,
+								"sk": {
+									"diagnostic": 3.0,
+									"electricite": 3.0,
+									"entretien": 2.04333333333333,
+									"freinage": 3.16666666666667,
+									"liaison": 5.0,
+									"moteur": 3.08666666666667,
+									"transmission": 5.0
+								},
+								"stats": {
+									"ca": 596.47,
+									"erreurs": 0,
+									"note": 20,
+									"voitures": 4
+								},
+								"xp": {}
+							}
+						]
+					},
+					"garage6": {
+						"ann": [],
+						"cv": [],
+						"hist": [],
+						"jour": {
+							"ca": 0.0,
+							"d": 0,
+							"n": 0,
+							"notes": []
+						},
+						"next": 0.0,
+						"rdv": [],
+						"staff": []
+					}
+				},
+				"seq": 1
+			},
+			"everMeca": true,
+			"form": null,
+			"grade": 0,
+			"hired": 5,
+			"immo": {
+				"cars": [],
+				"hist": [],
+				"owned": {
+					"garage6": {
+						"credit": false,
+						"mode": "achat",
+						"paidTo": 5,
+						"since": 1
+					}
+				},
+				"stock": {}
+			},
+			"loans": [],
+			"marque": {},
+			"mission": null,
+			"missions": 0,
+			"noir": {
+				"actJour": false,
+				"ae": false,
+				"aeJour": 0,
+				"alliee": 0,
+				"amendes": [],
+				"annonce": null,
+				"avert": {},
+				"bacheOn": false,
+				"ban": 0,
+				"bouche": 0.0,
+				"cadeaux": [],
+				"ctlPending": null,
+				"dem": [],
+				"excuses": 0,
+				"flaques": [],
+				"gains": [],
+				"gauge": 12.0,
+				"hinted": true,
+				"horairesOn": false,
+				"lastCtl": 0,
+				"log": [],
+				"mairie": 0,
+				"mairieT": -9,
+				"mat": {
+					"absorbant": 0,
+					"bache": 0,
+					"boulonneuse": 0,
+					"chandelles": 0,
+					"horaires": 0
+				},
+				"mode": "main",
+				"mots": 0,
+				"offenses": 0,
+				"pal": {
+					"p30": false,
+					"p60": false
+				},
+				"rdv": [],
+				"seq": 0,
+				"serviceT": -99,
+				"slots": 1,
+				"stats": {
+					"amendes": 0.0,
+					"controles": 0,
+					"faits": 0,
+					"gains": 0.0
+				},
+				"unlocked": true,
+				"warnNuit": 0
+			},
+			"notes": [],
+			"ownZone": null,
+			"pat": {
+				"g": {
+					"garage1": {
+						"acc": {},
+						"auto": {
+							"budget": 400,
+							"ids": {
+								"ampoules": [
+									1,
+									3
+								],
+								"batterie": [
+									1,
+									3
+								],
+								"bougies": [
+									1,
+									3
+								],
+								"capteur_arbre": [
+									1,
+									3
+								],
+								"capteur_pmh": [
+									1,
+									3
+								],
+								"courroie_acc": [
+									1,
+									3
+								],
+								"durite": [
+									1,
+									3
+								],
+								"essuie": [
+									1,
+									3
+								],
+								"filtre_air": [
+									1,
+									3
+								],
+								"filtre_gazole": [
+									1,
+									3
+								],
+								"filtre_hab": [
+									1,
+									3
+								],
+								"filtre_huile": [
+									1,
+									3
+								],
+								"huile": [
+									1,
+									3
+								],
+								"huile_boite": [
+									1,
+									3
+								],
+								"joint_cc": [
+									1,
+									3
+								],
+								"liquide_frein": [
+									1,
+									3
+								],
+								"plaq_ar": [
+									1,
+									3
+								],
+								"plaq_av": [
+									1,
+									3
+								],
+								"pneus": [
+									1,
+									3
+								],
+								"sonde_temp": [
+									1,
+									3
+								],
+								"soufflet_cardan": [
+									1,
+									3
+								],
+								"thermostat": [
+									1,
+									3
+								]
+							},
+							"on": true
+						},
+						"depots": {
+							"heures": [],
+							"jour": 5,
+							"on": true
+						},
+						"marge": 1.3,
+						"niv": 0,
+						"obj": {
+							"premier": 5
+						},
+						"rep": 33.8,
+						"taux": null
+					},
+					"garage6": {
+						"acc": {},
+						"auto": {
+							"budget": 400,
+							"ids": {
+								"ampoules": [
+									1,
+									3
+								],
+								"batterie": [
+									1,
+									3
+								],
+								"bougies": [
+									1,
+									3
+								],
+								"capteur_arbre": [
+									1,
+									3
+								],
+								"capteur_pmh": [
+									1,
+									3
+								],
+								"courroie_acc": [
+									1,
+									3
+								],
+								"durite": [
+									1,
+									3
+								],
+								"essuie": [
+									1,
+									3
+								],
+								"filtre_air": [
+									1,
+									3
+								],
+								"filtre_gazole": [
+									1,
+									3
+								],
+								"filtre_hab": [
+									1,
+									3
+								],
+								"filtre_huile": [
+									1,
+									3
+								],
+								"huile": [
+									1,
+									3
+								],
+								"huile_boite": [
+									1,
+									3
+								],
+								"joint_cc": [
+									1,
+									3
+								],
+								"liquide_frein": [
+									1,
+									3
+								],
+								"plaq_ar": [
+									1,
+									3
+								],
+								"plaq_av": [
+									1,
+									3
+								],
+								"pneus": [
+									1,
+									3
+								],
+								"sonde_temp": [
+									1,
+									3
+								],
+								"soufflet_cardan": [
+									1,
+									3
+								],
+								"thermostat": [
+									1,
+									3
+								]
+							},
+							"on": true
+						},
+						"depots": {
+							"heures": [],
+							"jour": 5,
+							"on": true
+						},
+						"marge": 1.3,
+						"niv": 0,
+						"taux": null
+					}
+				},
+				"gest": {
+					"garage1": {
+						"depuis": 5,
+						"gar": [],
+						"hors": 0,
+						"jours": {
+							"5": {
+								"arr": 7,
+								"ch": {
+									"pieces": 288.6
+								},
+								"fx": 6.75,
+								"ix": 7.0,
+								"p": {
+									"e1": {
+										"aca": 0.0,
+										"achat": 263.97,
+										"am": 0.0,
+										"an": 0,
+										"ca": 596.47,
+										"err": 0,
+										"gar": 0.0,
+										"late": 1,
+										"min": 326.0,
+										"n": 4,
+										"note": 20,
+										"occ": 335,
+										"pres": 421,
+										"sal": 0.0
+									}
+								},
+								"pl": [
+									13,
+									14
+								],
+								"rx": {
+									"atelier": 596.47
+								}
+							}
+						},
+						"pers": {
+							"e1": {
+								"jour": 5,
+								"nom": "Thierry Bonnet",
+								"poste": "mecanicien",
+								"salaire": 2100.0
+							}
+						},
+						"reg": [
+							{
+								"acc": null,
+								"achat": 41.6,
+								"an": 2011,
+								"cat": "moteur",
+								"client": "M. Lambert",
+								"d": 5,
+								"encaisse": 95.9,
+								"err": null,
+								"facture": 95.9,
+								"garantie": null,
+								"h": 539.0,
+								"id": "j3",
+								"inut": [],
+								"km": 191200.0,
+								"lib": "Remplacement des bougies",
+								"manque": [],
+								"marge": 54.3,
+								"min": 49.0,
+								"mo": 31.0,
+								"n": 1,
+								"nonResolu": false,
+								"note": 5,
+								"pieces": 64.9,
+								"plaque": "YX-408-FE",
+								"qui": "e1",
+								"retard": 0.0,
+								"retour": null,
+								"sejour": 50.0,
+								"travaux": [
+									"bougies"
+								],
+								"voiture": "Montbel Compagnon II 1.6 diesel 92"
+							},
+							{
+								"acc": null,
+								"achat": 157.67,
+								"an": 2020,
+								"cat": "freinage",
+								"client": "M. Lefèvre",
+								"d": 5,
+								"encaisse": 349.29,
+								"err": null,
+								"facture": 349.29,
+								"garantie": null,
+								"h": 732.0,
+								"id": "j2",
+								"inut": [],
+								"km": 93300.0,
+								"lib": "Freinage avant complet (plaquettes et disques)",
+								"manque": [],
+								"marge": 191.62,
+								"min": 161.0,
+								"mo": 103.33,
+								"n": 2,
+								"nonResolu": false,
+								"note": 5,
+								"pieces": 245.96,
+								"plaque": "OB-375-OQ",
+								"qui": "e1",
+								"retard": 0.0,
+								"retour": null,
+								"sejour": 252.0,
+								"travaux": [
+									"plaq_av",
+									"disq_av"
+								],
+								"voiture": "Montbel 38 II 1.2 turbo 110"
+							},
+							{
+								"acc": null,
+								"achat": 40.7,
+								"an": 2020,
+								"cat": "entretien",
+								"client": "M. Garnier",
+								"d": 5,
+								"encaisse": 89.08,
+								"err": null,
+								"facture": 89.08,
+								"garantie": null,
+								"h": 795.0,
+								"id": "j5",
+								"inut": [],
+								"km": 56800.0,
+								"lib": "Vidange",
+								"manque": [],
+								"marge": 48.38,
+								"min": 62.0,
+								"mo": 36.17,
+								"n": 3,
+								"nonResolu": false,
+								"note": 5,
+								"pieces": 52.91,
+								"plaque": "HZ-369-GK",
+								"qui": "e1",
+								"retard": 49.0,
+								"retour": null,
+								"sejour": 199.0,
+								"travaux": [
+									"huile",
+									"filtre_huile"
+								],
+								"voiture": "Dearwood Feria VII 1.0 turbo 100"
+							},
+							{
+								"acc": null,
+								"achat": 24.0,
+								"an": 2014,
+								"cat": "moteur",
+								"client": "Mlle Roux",
+								"d": 5,
+								"encaisse": 62.2,
+								"err": null,
+								"facture": 62.2,
+								"garantie": null,
+								"h": 864.0,
+								"id": "j8",
+								"inut": [],
+								"km": 170500.0,
+								"lib": "Remplacement des bougies",
+								"manque": [],
+								"marge": 38.2,
+								"min": 54.0,
+								"mo": 31.0,
+								"n": 4,
+								"nonResolu": false,
+								"note": 5,
+								"pieces": 31.2,
+								"plaque": "SG-949-YE",
+								"qui": "e1",
+								"retard": 0.0,
+								"retour": null,
+								"sejour": 87.0,
+								"travaux": [
+									"bougies"
+								],
+								"voiture": "Javelle Puce II 1.0 essence 72"
+							}
+						],
+						"seq": 4
+					},
+					"garage6": {
+						"depuis": 5,
+						"gar": [],
+						"hors": 0,
+						"jours": {
+							"5": {
+								"arr": 2,
+								"ch": {},
+								"fx": 1.9,
+								"ix": 2.0,
+								"p": {},
+								"pl": [
+									0,
+									0
+								],
+								"rx": {}
+							}
+						},
+						"pers": {},
+						"reg": [],
+						"seq": 0
+					}
+				}
+			},
+			"payFrom": 5,
+			"qual": 0,
+			"refus": {},
+			"soc": {
+				"garage1": {
+					"bilans": [],
+					"compte": 3307.87,
+					"depuis": 5,
+					"ex": {
+						"ca": 596.47,
+						"ch": 288.6,
+						"debut": 5,
+						"div": 0.0,
+						"is": 0.0,
+						"pfu": 0.0,
+						"sal": 0.0
+					},
+					"next": 35,
+					"nom": "Société Garage du Coin",
+					"ops": [
+						{
+							"dx": 3000.0,
+							"heure": "07:59",
+							"jour": 5,
+							"motif": "Apport",
+							"solde": 3000.0
+						},
+						{
+							"dx": -119.2,
+							"heure": "08:09",
+							"jour": 5,
+							"motif": "Pièces Auto Express : commande en ligne",
+							"solde": 2880.8
+						},
+						{
+							"dx": 95.9,
+							"heure": "08:59",
+							"jour": 5,
+							"motif": "Voiture rendue : Montbel Compagnon II 1.6 diesel 92",
+							"solde": 2976.7
+						},
+						{
+							"dx": 349.29,
+							"heure": "12:12",
+							"jour": 5,
+							"motif": "Voiture rendue : Montbel 38 II 1.2 turbo 110",
+							"solde": 3325.99
+						},
+						{
+							"dx": 89.08,
+							"heure": "13:15",
+							"jour": 5,
+							"motif": "Voiture rendue : Dearwood Feria VII 1.0 turbo 100",
+							"solde": 3415.07
+						},
+						{
+							"dx": 62.2,
+							"heure": "14:24",
+							"jour": 5,
+							"motif": "Voiture rendue : Javelle Puce II 1.0 essence 72",
+							"solde": 3477.27
+						},
+						{
+							"dx": -73.2,
+							"heure": "14:32",
+							"jour": 5,
+							"motif": "Pièces Auto Express : commande en ligne",
+							"solde": 3404.07
+						},
+						{
+							"dx": -96.2,
+							"heure": "14:35",
+							"jour": 5,
+							"motif": "Pièces Auto Express : commande en ligne",
+							"solde": 3307.87
+						}
+					],
+					"prets": [],
+					"sal": 0.0,
+					"zid": "garage1"
+				},
+				"garage6": {
+					"bilans": [],
+					"compte": 3000.0,
+					"depuis": 5,
+					"ex": {
+						"ca": 0.0,
+						"ch": 0.0,
+						"debut": 5,
+						"div": 0.0,
+						"is": 0.0,
+						"pfu": 0.0,
+						"sal": 0.0
+					},
+					"next": 35,
+					"nom": "Société Garage Delmas",
+					"ops": [
+						{
+							"dx": 3000.0,
+							"heure": "07:59",
+							"jour": 5,
+							"motif": "Apport",
+							"solde": 3000.0
+						}
+					],
+					"prets": [],
+					"sal": 0.0,
+					"zid": "garage6"
+				}
+			},
+			"stats": {
+				"earn": 0.0,
+				"jobs": 20,
+				"paid": 20,
+				"vid": 5
+			},
+			"t": {}
+		},
+		"carte": {
+			"coin_vu": false,
+			"etiquette": "",
+			"repere": "garage1"
+		},
+		"depannage": {
+			"actif": {
+				"cap": 3.14159265358979,
+				"capot": false,
+				"couleur": 3100538,
+				"depuis": 7865.0,
+				"etat": "attend",
+				"id": "seche",
+				"indices": [],
+				"marque": "Javelle",
+				"mdl": "c3",
+				"modele": "Galet II 1.2 essence 82",
+				"nom": "Mme Vidal",
+				"pos": [
+					155.399993896484,
+					61.2402839660645
+				]
+			},
+			"fideles": [],
+			"prochain": 7865.0,
+			"stats": {
+				"aidees": 0,
+				"dep": 0,
+				"fideles": 0,
+				"gains": 0.0,
+				"refus": 0,
+				"remorques": 0
+			},
+			"v": 1
+		},
+		"joueur": {
+			"mode": "pieton",
+			"pieton": {
+				"ry": -1.55783021450043,
+				"x": 31.0039253234863,
+				"z": 0.163010165095329
+			},
+			"voiture": {
+				"km": 0.0249243710197624,
+				"ry": 1.58376265797147,
+				"x": 30.9223136901855,
+				"z": 1.58168697357178
+			}
+		},
+		"ma_voiture": {
+			"coffre": {
+				"conso": {},
+				"outils": {},
+				"pieces": {}
+			},
+			"v": 1,
+			"voitures": {
+				"vieille": {
+					"ampoules": 91.9994807422705,
+					"batt": 60.9996538281803,
+					"essuie": 27.9976034258635,
+					"frein": 71.9995845938162,
+					"gonfle": 0.0,
+					"huile": 57.9948074227043,
+					"km": 287400.623109274,
+					"km_huile": 11800.6231092755,
+					"lave": 34.998753781449,
+					"panne": "",
+					"plaq": 40.9982196877843,
+					"pneus": 45.9986153127212,
+					"refroid": 87.9992211134055
+				}
+			}
+		},
+		"outillage": {
+			"pris": []
+		},
+		"plateforme": {
+			"essais": false
+		},
+		"police": {
+			"avis": [],
+			"derniere": 1,
+			"dettes": [],
+			"points": 12,
+			"scenes": 0,
+			"seq": 0
+		},
+		"reseau": {
+			"dues": {},
+			"engages": [],
+			"moi": "",
+			"recues": [],
+			"traites": {}
+		},
+		"tuning": {
+			"cars": {},
+			"clients": {
+				"commandes": [],
+				"prochain": 0.0,
+				"seq": 0
+			},
+			"ct": {},
+			"equip": {},
+			"panne": {},
+			"stats": {
+				"done": 0,
+				"earn": 0.0,
+				"km": 0.0235734617114067,
+				"stars": 0
+			},
+			"v": 1,
+			"wear": {}
+		}
+	},
+	"version": 3
+}
