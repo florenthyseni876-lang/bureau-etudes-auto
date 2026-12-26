@@ -8,16 +8,16 @@ const PROCS := {
 	"cables": {"nom": "Démarrage aux câbles", "besoin": ["cables"], "ordre": [5, 2, 0, 6, 3, 1, 7, 4], "etapes": [
 		["Rapprocher les voitures et ouvrir les deux capots", 3], ["Pince rouge sur la borne + de la batterie à plat", 1],
 		["Pince rouge sur la borne + de votre batterie", 1], ["Pince noire sur la borne − de votre batterie", 1],
-		["Pince noire sur une masse métallique de la voiture en panne (loin de la batterie)", 1], ["Démarrer votre moteur et le laisser charger deux minutes", 3],
+		["Pince noire sur une masse (métal nu) de la voiture en panne, loin de la batterie", 1], ["Démarrer votre moteur et le laisser charger deux minutes", 3],
 		["Faire démarrer la voiture en panne", 1], ["Débrancher les pinces dans l’ordre inverse, puis refermer les capots", 2]],
-		"faux": "Pas dans cet ordre ! Règle de sécurité : rouge sur le + de la voiture à plat, rouge sur le + de la bonne, noir sur le − de la bonne, et la dernière pince noire sur une masse loin de la batterie (une étincelle près d’une batterie est dangereuse)."},
+		"faux": "Pas dans cet ordre ! Règle de sécurité : rouge sur le + de la voiture à plat, rouge sur le + de la bonne, noir sur le − de la bonne, et la dernière pince noire sur une masse (métal nu) loin de la batterie (une étincelle près d’une batterie est dangereuse)."},
 	"roue": {"nom": "Changer une roue", "besoin": ["roue", "cric"], "ordre": [3, 0, 5, 2, 4, 1], "etapes": [
 		["Desserrer les écrous d’un demi-tour, roue encore au sol", 2], ["Lever la voiture avec le cric", 3], ["Dévisser les écrous et déposer la roue crevée", 3],
 		["Poser la roue de secours et visser les écrous à la main", 3], ["Redescendre la voiture et retirer le cric", 2], ["Serrer les écrous en croix", 2]],
 		"faux": "Pas dans cet ordre ! On desserre les écrous AVANT de lever (sinon la roue tourne), on ne serre à fond qu’une fois la voiture au sol, en croix."},
 	"bidon": {"nom": "Remettre du carburant", "besoin": ["bidon"], "ordre": [2, 0, 3, 1], "etapes": [
 		["Ouvrir la trappe à carburant", 1], ["Verser les 5 L du bidon avec l’entonnoir", 2], ["Refermer la trappe et le bidon", 1],
-		["Tourner la clé deux fois pour amorcer la pompe, puis démarrer", 2]],
+		["Tourner la clé deux fois pour amorcer la pompe (faire venir l’essence), puis démarrer", 2]],
 		"faux": "Pas dans cet ordre : trappe ouverte, on verse, on referme, puis on amorce la pompe avant de démarrer."},
 }
 

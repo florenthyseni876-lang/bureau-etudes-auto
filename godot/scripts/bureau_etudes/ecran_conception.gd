@@ -51,7 +51,7 @@ static func ouvrir(p_car: Carriere, projet: EntrepriseBE = null) -> EcranConcept
 	if p.e.vehicule == null:
 		p.e.calculer()
 	p._cote()
-	p.zone_aide()
+	p.zone_aide(1 if serre() else 2)
 	p._verrouiller()
 	p._onglets.current_tab = 0 if p.e.libre else int(p.e.G.wiz.max)
 	Interface.ouvrir(p)
@@ -88,10 +88,11 @@ func _cote() -> void:
 	colonne.add_child(d)
 	_dessins = d
 	_voiture = DessinVoitureBE.new()
-	_voiture.custom_minimum_size = Vector2(380, 130)
+	var peu := serre()
+	_voiture.custom_minimum_size = Vector2(380, 90 if peu else 130)
 	d.add_child(_voiture)
 	_vue3d = Vue3dBE.new()
-	_vue3d.custom_minimum_size = Vector2(380, 200)
+	_vue3d.custom_minimum_size = Vector2(380, 110 if peu else 200)
 	_vue3d.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_barre_3d(d)
 	d.add_child(_vue3d)
@@ -100,7 +101,7 @@ func _cote() -> void:
 	d.add_child(_vue_moteur)
 	_courbes = GrapheBE.courbes([], "tr/min", 118.0)
 	d.add_child(_courbes)
-	_etagement = GrapheBE.courbes([], "km/h", 120.0)
+	_etagement = GrapheBE.courbes([], "km/h", 100.0 if peu else 120.0)
 	_etagement.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_etagement.lecture = func(v: float) -> String: return FichesEtapeBE.lire_etagement(e.vehicule, v)
 	d.add_child(_etagement)
@@ -113,11 +114,11 @@ func _cote() -> void:
 	_fiche.visible = false
 	d.add_child(_fiche)
 	_cles = Label.new()
-	_cles.add_theme_font_size_override("font_size", 16)
+	_cles.add_theme_font_size_override("font_size", 14 if peu else 16)
 	d.add_child(_cles)
 	var s := ScrollContainer.new()
 	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	s.custom_minimum_size.y = 66.0
+	s.custom_minimum_size.y = 44.0 if peu else 66.0
 	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	d.add_child(s)
 	_avis = note(s, "")
@@ -287,7 +288,7 @@ func _etat() -> void:
 	_lbl_sous_titre.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl_sous_titre.visible = true
 	_courbes.visible = id == "moteur"
-	_vue_moteur.visible = id == "moteur"
+	_vue_moteur.visible = id == "moteur" and not serre()      # sinon la courbe n'aurait plus de place ; le moteur se voit au banc
 	if _vue_moteur.visible:
 		if _vue_moteur.modele:
 			_attente3d = 0.25
@@ -331,7 +332,8 @@ func _etat() -> void:
 		txt = "Dernière étape : lancez le développement." if id == "vente" else "✓ Aucun problème détecté."
 	for k: Dictionary in bl + at:
 		txt += "• %s : %s\n" % [k.t, k.d]
-	_avis.text = txt
+	var mots := MotsBE.presents(txt, 3)      # les mots du métier lus dans ces remarques
+	_avis.text = txt + ("" if mots.is_empty() else "\n" + "\n".join(mots))
 	_avis.add_theme_color_override("font_color", ROUGE if not bl.is_empty() else (ORANGE if not at.is_empty() else VERT))
 	var i := onglet_courant()
 	_precedent.disabled = i == 0
@@ -375,16 +377,20 @@ func _remplir_fiche(id: String, E: MoteurBE, C: VehiculeBE) -> void:
 	m.add_theme_constant_override("margin_right", 14)
 	m.add_child(o)
 	_fiche.add_child(m)
+	var vus := {}
 	for x: Array in FichesEtapeBE.faits(id, E, C):
 		ligne(o, x[0], (str(x[1]) + " " + str(x[2])).strip_edges())
+		_expliquer(o, "%s %s %s" % x, vus)
 	if id == "trains":
 		ligne(o, "Équilibre en virage", FichesEtapeBE.equilibre(C))
+		_expliquer(o, FichesEtapeBE.equilibre(C), vus)
 	for x: Array in FichesEtapeBE.notes(id, E, C):
 		ligne(o, x[0], n(x[1]) + " / 100")
 		jauge(o, float(x[1]) / 100.0, VERT if float(x[1]) >= 60.0 else (ORANGE if float(x[1]) >= 35.0 else ROUGE))
 	if id == "transmission":
 		titre_section(o, "Rapports")
-		note(o, "Vitesses en km/h : à 1\u00a0000 tr/min, puis au rupteur.")
+		note(o, "Vitesses en km/h : à 1\u00a0000 tr/min, puis au rupteur (régime où l'injection ou l'allumage se coupe pour protéger le moteur).")
+		note(o, "Démult. (démultiplication) : tours du moteur pour un tour en sortie de boîte. Pont : la même chose jusqu'aux roues, pont compris. Grand : de la force ; petit : de la vitesse.")
 		tableau(o, ["Rapport", "Démult.", "Pont", "À 1\u00a0000", "Rupteur"], FichesEtapeBE.rapports(C))
 	elif id == "moteur":
 		titre_section(o, "Tableau des valeurs")
@@ -392,6 +398,19 @@ func _remplir_fiche(id: String, E: MoteurBE, C: VehiculeBE) -> void:
 	if not e.libre and id in ["moteur", "habitacle"]:
 		note(o, "Prix en euros d'aujourd'hui.")
 	_fiche.set_deferred("scroll_vertical", y)
+
+
+## Les mots du métier de `texte` pas encore expliqués sur la page (`vus`).
+static func _nouveaux(texte: String, vus: Dictionary) -> Array:
+	var l := Array(MotsBE.presents(texte)).filter(func(m: String) -> bool: return not vus.has(m))
+	for m: String in l:
+		vus[m] = true
+	return l
+
+
+func _expliquer(o: Container, texte: String, vus: Dictionary) -> void:
+	for m: String in _nouveaux(texte, vus):
+		note(o, m, GRIS)
 
 
 ## La voiture peut-elle être lancée : moteur logé, homologuée, étude payable ?
@@ -719,6 +738,8 @@ func _essais(o: Container) -> void:
 	titre_section(o, "Performances mesurées")
 	tuiles(o, [["0 à 80 km/h", s.call("t80")], ["0 à 100 km/h", s.call("t100")], ["0 à 200 km/h", s.call("t200")], ["80 à 120 km/h", n(float(t.t120) - float(t.t80), 1) + " s" if t.has("t80") and t.has("t120") else "—"], ["400 m départ arrêté", s.call("t400"), "à %s km/h" % n(t.v400) if t.has("v400") else ""], ["1 000 m départ arrêté", s.call("t1000"), "à %s km/h" % n(t.v1000) if t.has("v1000") else ""],
 		["Vitesse maximale", n(C.vmax) + " km/h", "en %de" % (C.vg + 1) if not C.cvt else ""], ["Freinage 100 à 0", n(C.brake100, 1) + " m"], ["Tenue en virage", n(C.gLat, 2) + " g"], ["Rapport poids/puissance", n(C.mass / E.peakP, 1) + " kg/ch"]])
+	var vus := {}
+	_expliquer(o, n(C.gLat, 2) + " g", vus)
 	titre_section(o, "Vitesse au départ arrêté")
 	o.add_child(GrapheBE.courbes([{"nom": "Vitesse", "unite": "km/h", "couleur": BLEU, "points": C.trace.filter(func(x: Dictionary) -> bool: return x.t <= 45.0).map(func(x: Dictionary) -> Array: return [x.t, x.v])}], "secondes", 190.0))
 	titre_section(o, "Notes de la voiture")
@@ -731,7 +752,7 @@ func _essais(o: Container) -> void:
 	ligne(o, "Durée de vie du moteur", n(E.life) + " km")
 	titre_section(o, "Contrôles")
 	for k: Dictionary in C.controles:
-		carte(o, k.t, k.d, [], [], VERT if k.lv == "ok" else (ORANGE if k.lv == "warn" else ROUGE))
+		carte(o, k.t, "\n".join([str(k.d)] + _nouveaux("%s %s" % [k.t, k.d], vus)), [], [], VERT if k.lv == "ok" else (ORANGE if k.lv == "warn" else ROUGE))
 
 
 func _vente(o: Container) -> void:

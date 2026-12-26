@@ -8,6 +8,7 @@ const COUCHE_VOITURES := 2    ## couche physique 2 : caisses des voitures (bloqu
 const COUCHE_PIETON := 4      ## couche physique 3 : le joueur à pied
 
 static var _cache_materiaux := {}
+static var _boites := {}          ## taille → BoxMesh
 
 
 ## Matériau standard partagé (couleur, rugosité, métal, émission).
@@ -28,12 +29,15 @@ static func materiau(couleur: Color, rugosite: float = 0.8, metal: float = 0.0, 
 	return m
 
 
-## Boîte visible (sans collision), centrée en `pos`.
+## Boîte visible (sans collision), centrée en `pos`. Maillage partagé entre les boîtes de même taille : ne pas le modifier.
 static func boite(parent: Node, taille: Vector3, pos: Vector3, mat: Material, nom: String = "") -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	var bm := BoxMesh.new()
-	bm.size = taille
-	mi.mesh = bm
+	mi.mesh = _boites.get(taille)
+	if mi.mesh == null:
+		var bm := BoxMesh.new()
+		bm.size = taille
+		mi.mesh = bm
+		_boites[taille] = bm
 	mi.material_override = mat
 	mi.position = pos
 	if nom != "":
@@ -155,6 +159,7 @@ static func st_boite(st: SurfaceTool, centre: Vector3, taille: Vector3, couleur:
 ## Les sous-arbres listés dans `garder` (pièces animées ou modifiées en jeu) ne sont pas touchés. Les pièces ne sont réunies
 ## qu'avec celles qui ont la même distance d'affichage et la même ombre portée. Renvoie le nombre de pièces fondues.
 static var _ids_cache := {}
+static var _formes := {}                   ## forme simple → ses sommets (données seules)
 static var _couleur: ShaderMaterial        ## partagé par toutes les pièces fondues
 static var _nuit := 0.0
 
@@ -216,6 +221,33 @@ static func _preparer_ids() -> void:
 			_ids_cache[m.get_instance_id()] = true
 
 
+## Sommets d'une pièce. Relire une pièce depuis la carte graphique fait attendre le jeu, et il y en a quinze mille au démarrage :
+## chaque forme simple n'est lue qu'une fois, et toutes les boîtes sont la même, mise à leur taille.
+static func _tableaux(m: Mesh, surface: int) -> Array:
+	var forme := m as PrimitiveMesh
+	if forme == null or forme.flip_faces or forme.add_uv2:
+		return m.surface_get_arrays(surface)
+	var boite_ := m as BoxMesh
+	if boite_ and boite_.subdivide_width + boite_.subdivide_height + boite_.subdivide_depth == 0:
+		if not _formes.has(&"boite"):
+			_formes[&"boite"] = BoxMesh.new().surface_get_arrays(0)
+		var a: Array = (_formes[&"boite"] as Array).duplicate()
+		a[Mesh.ARRAY_VERTEX] = Transform3D(Basis.from_scale(boite_.size), Vector3.ZERO) * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+		return a
+	var cle: Array = []
+	if m is CylinderMesh:
+		var c := m as CylinderMesh
+		cle = [c.top_radius, c.bottom_radius, c.height, c.radial_segments, c.rings, c.cap_top, c.cap_bottom]
+	elif m is SphereMesh:
+		var b := m as SphereMesh
+		cle = [b.radius, b.height, b.radial_segments, b.rings, b.is_hemisphere]
+	else:
+		return m.surface_get_arrays(surface)
+	if not _formes.has(cle):
+		_formes[cle] = m.surface_get_arrays(surface)
+	return _formes[cle]
+
+
 ## Ajoute un maillage à son groupe : clé → {mat, distance, ombre, v, n, uv, uv2, c, i}.
 static func _fusion_ajouter(n: Node, inverse: Transform3D, garder: Array, groupes: Dictionary, a_supprimer: Array[Node]) -> void:
 	var mi := n as MeshInstance3D
@@ -247,7 +279,7 @@ static func _fusion_ajouter(n: Node, inverse: Transform3D, garder: Array, groupe
 	var tn := t.basis.inverse().transposed()
 	var deforme := not tn.is_conformal() or absf(tn.x.length_squared() - 1.0) > 1e-4
 	for s in mi.mesh.get_surface_count():
-		var a := mi.mesh.surface_get_arrays(s)
+		var a := _tableaux(mi.mesh, s)
 		var sv: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		var snr = a[Mesh.ARRAY_NORMAL]
 		var suv = a[Mesh.ARRAY_TEX_UV]

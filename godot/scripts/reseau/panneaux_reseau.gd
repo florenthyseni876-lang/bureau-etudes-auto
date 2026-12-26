@@ -133,10 +133,10 @@ static func decisions(p: Panneau, c: Container, i: Dictionary, moi: String, dema
 		var b := []
 		for x: float in [0.0, 1000.0, 2000.0, 3000.0]:
 			b.append([e.call(x).replace(",00", ""), func() -> void: demander.call("sal", x, q, 0), not attente and x != brut])
-		p.carte(c, "Salaire mensuel de %s" % noms[q], "Brut %s · coût pour le garage %s · net %s" % [e.call(brut), e.call(Societe.r2(brut * (1.0 + float(tx.chPat)))), e.call(Societe.r2(brut * (1.0 - float(tx.chSal))))] if brut > 0.0 else "Pas de salaire.", [], b)
+		p.carte(c, "Salaire mensuel de %s" % noms[q], "Reçoit %s · le garage paie %s, cotisations comprises (salaire brut %s)" % [e.call(Societe.r2(brut * (1.0 - float(tx.chSal)))), e.call(Societe.r2(brut * (1.0 + float(tx.chPat)))), e.call(brut)] if brut > 0.0 else "Pas de salaire.", [], b)
 	var payable := floorf(float(i.dist.payable))
-	p.carte(c, "Dividendes", "Sur le bénéfice de l'exercice, après l'impôt, moins 30 % de prélèvement ; partagés selon les parts.",
-		[["Bénéfice de l'exercice", e.call(float(i.dist.benefice))], ["Impôt sur les sociétés dû", e.call(float(i.dist["is"]))], ["Distribuable", e.call(float(i.dist.dist))]],
+	p.carte(c, "Dividendes", "Le bénéfice de l'année comptable, une fois l'impôt payé, se partage selon les parts. L'État en retient encore 30 %.",
+		[["Bénéfice de l'année comptable", e.call(float(i.dist.benefice))], ["Impôt à payer dessus", e.call(float(i.dist["is"]))], ["À partager entre vous", e.call(float(i.dist.dist))]],
 		[["Proposer la moitié (%s)" % e.call(floorf(payable / 2.0)), func() -> void: demander.call("div", floorf(payable / 2.0), "", 0), not attente and payable >= 2.0],
 		["Proposer tout (%s)" % e.call(payable), func() -> void: demander.call("div", payable, "", 0), not attente and payable >= 1.0]])
 	if not i.ops.is_empty():

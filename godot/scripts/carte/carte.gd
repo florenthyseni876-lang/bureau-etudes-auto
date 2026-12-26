@@ -352,7 +352,7 @@ func choisir_concession() -> Panneau:
 	for c: Dictionary in l:
 		var d := ici.distance_to(Monde.zone(c.id).porte)
 		var loin: String = ("%d m" % (roundi(d / 10.0) * 10)) if d < 1000.0 else ("%s km" % String.num(d / 1000.0, 1).replace(".", ","))
-		p.carte(p.corps(), c.nom, "%s à vol d’oiseau · %s" % [loin, Vitrines.prix_mini(c.id, jeu.get_meta("carriere") as Carriere)], [], [["Y aller", func() -> void:
+		p.carte(p.corps(), c.nom, "à %s en ligne droite · %s" % [loin, Vitrines.prix_mini(c.id, jeu.get_meta("carriere") as Carriere)], [], [["Y aller", func() -> void:
 			p.fermer()
 			guider_vers(c.id)]])
 	p.bouton_pied("Fermer", p.fermer)
