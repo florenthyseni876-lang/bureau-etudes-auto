@@ -152,6 +152,19 @@ func _regler_ombres() -> void:
 	soleil.directional_shadow_split_1 = 0.1 if _qualite >= 3 else 0.18
 
 
+static var _filtre := -1          ## finesse des ombres déjà demandée au moteur, qui la garde d'une partie à l'autre
+
+
+## Le moteur recompile tous ses programmes dès qu'on lui donne cette finesse, même inchangée : l'image se fige à chaque nouvelle
+## partie, à chaque réglage touché et à chaque changement de taille de la fenêtre. On ne la donne que si elle change ; renvoie vrai si donnée.
+static func _filtrer_les_ombres(finesse: RenderingServer.ShadowQuality) -> bool:
+	if _filtre == finesse:
+		return false
+	_filtre = finesse
+	RenderingServer.directional_soft_shadow_filter_set_quality(finesse)
+	return true
+
+
 ## Qualité : 0 basse (ombres coupées, sans SSAO ni halo), 1 moyenne, 2 haute, 3 ultra (ombres fines et lointaines,
 ## SSAO et SSIL, reflets d'écran, brouillard volumétrique léger). Les effets propres au rendu Forward+ sont ignorés en
 ## mode Compatibility.
@@ -163,7 +176,7 @@ func regler_qualite(q: int) -> void:
 	_regler_ombres()
 	soleil.shadow_blur = 1.5 if q >= 3 else 1.0
 	RenderingServer.directional_shadow_atlas_set_size(4096 if q >= 3 else 2048, true)
-	RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if q >= 3 else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+	_filtrer_les_ombres(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if q >= 3 else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
 	environnement.ssao_enabled = q >= 2
 	environnement.glow_enabled = q >= 1
 	environnement.fog_aerial_perspective = 0.6 if q >= 1 else 0.0
