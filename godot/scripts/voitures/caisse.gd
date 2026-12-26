@@ -209,7 +209,7 @@ static func vitres(S: FormeCaisse, o: Dictionary) -> void:
 		for k in segs.size() - 1:
 			o.dark.append(verre_lateral(S, segs[k][1], segs[k + 1][0], sg, 0.0085, 0.0))
 		for s: Array in segs:
-			if float(s[0]) - float(s[1]) > 0.12:
+			if float(s[0]) - float(s[1]) > 0.02:
 				o.glass.append(verre_lateral(S, s[0], s[1], sg, 0.0135, 0.0))
 
 

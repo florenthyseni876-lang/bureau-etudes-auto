@@ -526,7 +526,8 @@ func detailler_habitacle() -> void:
 		# profil réel du modèle (pour que les montants de l'habitacle restent sous le pavillon)
 		"z_montant_b": (S.pilier_z[0] if S.pilier_z.size() > 0 else (S.zS + S.zE) * 0.5) + dz,
 		"z_custode": S.zE + dz,
-		"dans_la_tole": func(p: Vector3) -> Vector3: return S.dans_l_habitacle(p - Vector3(0, 0, dz), 0.012) + Vector3(0, 0, dz),
+		"doublure": modele.doublure, "decalage": _decalage,
+		"dans_la_tole": func(p: Vector3) -> Vector3: return S.dans_l_habitacle(p - Vector3(0, 0, dz), 0.022) + Vector3(0, 0, dz),
 		"hauteur_toit": func(z: float) -> float: return S.roof_y(z - dz) - 0.03,
 		"demi_toit_a": func(z: float) -> float: return S.gz(z - dz).wt - 0.05,
 		# demi-largeur intérieure au bas des vitres (la caisse rentre au-dessus de la ceinture) : le pied des montants

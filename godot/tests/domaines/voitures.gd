@@ -45,6 +45,7 @@ func tests() -> Array:
 		["0-100 km/h et vitesse maxi comparés à la version web", _test_performances],
 		["Apparition d'un nouveau modèle en jeu : pire image", _test_apparition, MESURE],
 		["Passages de roue : ni tôle ni habitacle dans l'arche (66 modèles)", _test_arches],
+		["Vue du conducteur : 66 modèles, dehors par les vitres seulement, jamais par un jour", _test_vue_du_conducteur],
 		["Habitacles léger et détaillé : rien ne traverse la tôle, les vitres ni le toit (66 modèles)", _test_habitacles_dans_la_tole],
 		["Aucune forme d'emblème de marque", _test_emblemes],
 		["Extérieur : optiques vitrées, posées sur la tôle, aucun appel de dessin de plus (66 modèles)", _test_exterieur],
@@ -280,6 +281,8 @@ func _test_arches() -> Array:
 		var S: FormeCaisse = c.modele.S
 		var sommets := {"tôle": (c.modele.geo_coque as GeoVoiture).p, "habitacle": PackedVector3Array()}
 		for mi: MeshInstance3D in c.interieur.find_children("*", "MeshInstance3D", true, false):
+			if mi.name == "Doublure":
+				continue                   # la tôle elle-même, à l'envers
 			var t := c.global_transform.affine_inverse() * mi.global_transform
 			for v: Vector3 in mi.mesh.get_faces():
 				sommets["habitacle"].append(t * v - c._decalage)
@@ -319,6 +322,8 @@ func _test_habitacles_dans_la_tole() -> Array:
 			var pire := ""
 			var ecart := 0.004
 			for mi: MeshInstance3D in c.interieur.find_children("*", "MeshInstance3D", true, false):
+				if mi.name == "Doublure":
+					continue                   # la tôle elle-même à l'envers, invisible de dehors
 				var t := c.global_transform.affine_inverse() * mi.global_transform
 				var f := mi.mesh.get_faces()
 				for k in range(0, f.size(), 3):
@@ -343,6 +348,74 @@ func _test_habitacles_dans_la_tole() -> Array:
 				defauts.append(pire)
 		c.free()
 	return [defauts.is_empty(), "66 modèles, 2 habitacles, %d points ; défauts : %d %s" % [points, defauts.size(), " | ".join(defauts.slice(0, 40))]]
+
+
+## Premier obstacle visible depuis `o` dans la direction `d` : une face tournée vers l'œil, ou toute face si `deux_faces` ; distance ou INF.
+func _obstacle(tm: TriangleMesh, o: Vector3, d: Vector3, deux_faces: bool) -> float:
+	var parcouru := 0.0
+	for essai in 12:
+		var r := tm.intersect_ray(o + d * parcouru, d)
+		if r.is_empty():
+			return INF
+		var l := o.distance_to(r.position)
+		if deux_faces or (r.normal as Vector3).dot(d) < 0.0:
+			return l
+		parcouru = l + 0.0005
+	return INF
+
+
+## Depuis les yeux du conducteur, dans toutes les directions : on voit l'habitacle, ou dehors à travers une vitre ; jamais dehors par un
+## jour, ni la tôle peinte par l'intérieur (elle n'a qu'une face : la voir, c'est voir à travers).
+func _test_vue_du_conducteur() -> Array:
+	var defauts: Array[String] = []
+	var rayons := 0
+	var par_vitre := 0
+	for id: String in _modeles():
+		var c := Carrosserie.new()
+		add_child(c)
+		c.construire_modele(id, Color.GRAY)
+		c.detailler_habitacle()
+		# pièces de l'habitacle : visibles des deux côtés ; doublure : du seul côté du conducteur
+		var pieces := PackedVector3Array()
+		var doublure := PackedVector3Array()
+		for mi: MeshInstance3D in c.interieur.find_children("*", "MeshInstance3D", true, false):
+			var t := c.suspendu.global_transform.affine_inverse() * mi.global_transform
+			for v: Vector3 in mi.mesh.get_faces():
+				if mi.name == "Doublure":
+					doublure.append(t * v)
+				else:
+					pieces.append(t * v)
+		var verre := PackedVector3Array()
+		for g: GeoVoiture in c.modele.pieces_caisse.glass:
+			for k: int in g.i:
+				verre.append(g.p[k] + c._decalage)
+		var tm := TriangleMesh.new()
+		tm.create_from_faces(pieces)
+		var td := TriangleMesh.new()
+		td.create_from_faces(doublure)
+		var tv := TriangleMesh.new()
+		tv.create_from_faces(verre)
+		var jours := 0
+		var ou := ""
+		for i in 180:
+			for j in 73:
+				var lacet := TAU * i / 180.0
+				var site := lerpf(-1.45, 1.45, j / 72.0)
+				var d := Vector3(sin(lacet) * cos(site), sin(site), cos(lacet) * cos(site))
+				rayons += 1
+				if _obstacle(tm, c.oeil_conducteur, d, true) < INF or _obstacle(td, c.oeil_conducteur, d, false) < INF:
+					continue
+				# à 2° près (2 à 3 cm) : au bord du verre, entre lui et son joint en retrait, on voit la même chose que par la vitre
+				if [Vector3.ZERO, Vector3(0.035, 0, 0), Vector3(-0.035, 0, 0), Vector3(0, 0.035, 0), Vector3(0, -0.035, 0), Vector3(0, 0, 0.035), Vector3(0, 0, -0.035)].any(
+						func(e: Vector3) -> bool: return _obstacle(tv, c.oeil_conducteur, (d + e).normalized(), true) < INF):
+					par_vitre += 1
+					continue
+				jours += 1
+				ou = "lacet %.0f°, site %.0f°" % [rad_to_deg(lacet), rad_to_deg(site)]
+		if jours > 0:
+			defauts.append("%s : %d (%s)" % [id, jours, ou])
+		c.free()
+	return [defauts.is_empty(), "66 modèles, %d rayons dont %d par une vitre ; modèles où l'on voit dehors par un jour : %d %s" % [rayons, par_vitre, defauts.size(), " | ".join(defauts.slice(0, 70))]]
 
 
 func _test_exterieur() -> Array:
@@ -599,6 +672,8 @@ func _test_habitacle_dedans() -> Array:
 		var ou := Vector3.ZERO
 		for n in c.interieur.find_children("*", "MeshInstance3D", true, false):
 			var mi := n as MeshInstance3D
+			if mi.name == "Doublure":
+				continue                   # l'envers de la tôle et des joints : invisible de dehors
 			var t := c.global_transform.affine_inverse() * mi.global_transform
 			for v: Vector3 in mi.mesh.get_faces():
 				var p := t * v - c._decalage

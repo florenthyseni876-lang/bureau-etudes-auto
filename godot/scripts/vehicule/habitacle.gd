@@ -62,7 +62,7 @@ static func _cle(gabarit: Dictionary, fiche: Dictionary) -> String:
 	var cles := gabarit.keys()
 	cles.sort()
 	for k in cles:
-		if k == "dans_la_tole":
+		if k == "dans_la_tole" or k == "doublure":
 			continue                      # même forme que le modèle, déjà dans la clé
 		var v: Variant = gabarit[k]
 		if k == "paroi":
@@ -138,7 +138,8 @@ func _construire_tout(fiche: Dictionary) -> void:
 	var n0 := get_child_count()
 	for x: float in [sx, -sx]:
 		_siege(Vector3(x, 0.0, 0.0))
-	_a_la_taille("SiegesAvant", n0, 0.94)
+	# l'appui-tête (1,30 m au dessin) derrière les yeux du conducteur, donc le dossier plus bas : il ne lui bouche ni les côtés ni l'arrière
+	_a_la_taille("SiegesAvant", n0, 0.94, (oeil_conducteur.y + 0.02 - PLANCHER) / (1.3 - PLANCHER))
 	n0 = get_child_count()
 	_banquette()
 	_a_la_taille("Banquette", n0, 0.7)
@@ -159,6 +160,13 @@ func _construire_tout(fiche: Dictionary) -> void:
 	# un maillage par matériau (≈ 60 pièces → une quinzaine) ; le volant et les aiguilles bougent : à part
 	Outils3D.fusionner(self, [volant, aiguille_vitesse, aiguille_regime])
 	Outils3D.fusionner(volant)
+	if _g.has("doublure"):
+		var mi := MeshInstance3D.new()
+		mi.name = "Doublure"
+		mi.mesh = _g.doublure
+		mi.material_override = DoublureVoiture.materiau()
+		mi.position = _g.decalage
+		add_child(mi)
 	_regler_ombres(false)
 
 
@@ -167,7 +175,7 @@ const PLANCHER := 0.3
 
 ## Les sièges ont la taille d'une berline ; dans une voiture basse ou étroite, ils sont réduits pour tenir sous le toit et
 ## entre les vitres (au plus jusqu'à `mini` en largeur). Concerne les enfants ajoutés depuis l'indice `depuis`.
-func _a_la_taille(nom: String, depuis: int, mini: float) -> void:
+func _a_la_taille(nom: String, depuis: int, mini: float, haut := 1.0) -> void:
 	var enfants := get_children().slice(depuis)
 	if enfants.is_empty() or not _g.has("paroi"):
 		return
@@ -177,7 +185,7 @@ func _a_la_taille(nom: String, depuis: int, mini: float) -> void:
 		if g:
 			var b := g.transform * g.get_aabb()
 			boite = b if boite.size == Vector3.ZERO else boite.merge(b)
-	var ky := 1.0
+	var ky := minf(1.0, haut)
 	var kx := 1.0
 	for p: PackedFloat32Array in _g.paroi:
 		# le haut des dossiers et des appuis-tête est dans la moitié arrière du siège
@@ -481,7 +489,7 @@ func _habillage_des_ailes(z_tablier: float, haut: float) -> void:
 				if k == 0 or (k == 16 and not avant):
 					rangs.append(PackedVector3Array([Vector3(cote * x0, 0.3, z), Vector3(cote * x0, 0.3, z), Vector3(cote * x1, 0.3, z)]))
 				rangs.append(PackedVector3Array([Vector3(cote * x0, 0.3, z), Vector3(cote * x0, y, z), Vector3(cote * x1, y, z)]))
-			_loft(rangs, _moquette_ailes, "PassageDeRoue")
+			_loft(rangs, _moquette, "PassageDeRoue")
 	var bas := maxf(0.3, maxf(_dessus_arche(z_tablier - 0.025), maxf(_dessus_arche(z_tablier), _dessus_arche(z_tablier + 0.025))))
 	if haut - bas > 0.02:
 		for cote: float in [1.0, -1.0]:
@@ -844,18 +852,24 @@ func _portes_et_pavillon() -> void:
 			var rang := PackedVector3Array()
 			var pas := absf(zb - 0.28 - zl) / 48.0   # le bas passe au-dessus de l'aile, y compris entre deux rangs
 			var sur_aile := maxf(_dessus_arche(z), maxf(_dessus_arche(z - pas), _dessus_arche(z + pas)))
-			for h: float in [0.33, 0.6, 0.78, 0.84, cb - 0.04, cb]:
-				var creux := 0.03 if h > 0.7 and h < 0.85 else 0.0
+			# voiture basse : les pièces du haut descendent avec la ceinture, dans le même ordre
+			var hauteurs := [0.33, minf(0.6, cb - 0.2), minf(0.78, cb - 0.12), minf(0.84, cb - 0.07), cb - 0.04, cb]
+			for i in 6:
+				var h: float = hauteurs[i]
+				var creux := 0.03 if i == 2 or i == 3 else 0.0
 				var q := Vector3(x - cote * creux, maxf(h, minf(sur_aile, cb)), z)
 				rang.append(peau.call(q) if peau.is_valid() else q)
 			rangs.append(rang)
 		_loft(rangs, _plastique_doux, "Garniture")
+		var y_poignee := minf(0.9, cb - 0.09)   # sous la ceinture, même dans une voiture très basse
 		# accoudoir posé sur la garniture, poignée d'ouverture dans une cuvette
-		Outils3D.boite(self, Vector3(0.08, 0.035, 0.5), Vector3(x - cote * 0.045, 0.775, -0.05), _insert)
-		Outils3D.boite(self, Vector3(0.012, 0.05, 0.13), Vector3(x - cote * 0.028, 0.9, 0.3), _plastique)
-		Outils3D.boite(self, Vector3(0.014, 0.014, 0.1), Vector3(x - cote * 0.036, 0.9, 0.3), _alu)
+		Outils3D.boite(self, Vector3(0.08, 0.035, 0.5), Vector3(x - cote * 0.045, y_poignee - 0.125, -0.05), _insert)
+		Outils3D.boite(self, Vector3(0.012, 0.05, 0.13), Vector3(x - cote * 0.028, y_poignee, 0.3), _plastique)
+		Outils3D.boite(self, Vector3(0.014, 0.014, 0.1), Vector3(x - cote * 0.036, y_poignee, 0.3), _alu)
 		var hp := Outils3D.cylindre(self, 0.07, 0.01, Vector3(x - cote * 0.005, 0.45, 0.35), _plastique, 20)
 		hp.rotation.z = PI * 0.5
+		if _g.has("doublure"):
+			continue                   # montants et ciel de toit sont ceux de la doublure
 		# montant de pare-brise : fin et à plat dans le plan de la vitre
 		var a := Vector3(cote * _pied_montant(zb, 0.035), cb, zb)
 		var b := Vector3(cote * (_demi_toit_en(zh) - 0.01), toit - 0.02, zh)
@@ -868,18 +882,8 @@ func _portes_et_pavillon() -> void:
 		var zc0 := zl + 0.3
 		var zc1 := float(_g.get("z_custode", zl + 0.45))
 		_montant(Vector3(cote * _pied_montant(zc0, 0.07), minf(cb, _toit_en(zc0) - 0.1), zc0), Vector3(cote * (_demi_toit_en(zc1) - 0.03), _toit_en(zc1) - 0.06, zc1), 0.22, 0.03, cote)
-	# pavillon (ciel de toit) : légèrement bombé, plus bas sur les bords ; suit le profil réel du toit s'il est connu
-	var rangs_p := []
-	for k in 9:
-		var z := lerpf(zh - 0.02, zl + 0.15, k / 8.0)
-		var hz := _toit_en(z)
-		var dz := _demi_toit_en(z)
-		var rang := PackedVector3Array()
-		for i in 11:
-			var x := lerpf(-dz, dz, i / 10.0)
-			rang.append(Vector3(x, hz - 0.03 - 0.035 * pow(absf(x) / dz, 3.0), z))
-		rangs_p.append(rang)
-	_loft(rangs_p, _ciel, "Pavillon")
+	if not _g.has("doublure"):
+		_pavillon(zh, zl)
 	# pare-soleils, plafonnier, rétroviseur intérieur
 	for x: float in [float(_g.siege_x), -float(_g.siege_x)]:
 		var ps := Outils3D.boite(self, Vector3(0.34, 0.016, 0.15), Vector3(x, toit - 0.06, zh - 0.08), _ciel)
@@ -911,6 +915,21 @@ func _portes_et_pavillon() -> void:
 	for cote: float in [1.0, -1.0]:
 		var poignee := Outils3D.boite(self, Vector3(0.025, 0.02, 0.2), Vector3(cote * (dt - 0.02), toit - 0.1, -0.35), _plastique_doux)
 		poignee.rotation.z = cote * 0.5
+
+
+## Pavillon (ciel de toit) : légèrement bombé, plus bas sur les bords ; suit le profil réel du toit s'il est connu
+func _pavillon(zh: float, zl: float) -> void:
+	var rangs_p := []
+	for k in 9:
+		var z := lerpf(zh - 0.02, zl + 0.15, k / 8.0)
+		var hz := _toit_en(z)
+		var dz := _demi_toit_en(z)
+		var rang := PackedVector3Array()
+		for i in 11:
+			var x := lerpf(-dz, dz, i / 10.0)
+			rang.append(Vector3(x, hz - 0.03 - 0.035 * pow(absf(x) / dz, 3.0), z))
+		rangs_p.append(rang)
+	_loft(rangs_p, _ciel, "Pavillon")
 
 
 ## Plaque aux coins arrondis (largeur × hauteur dans le plan XY, rayon des coins, épaisseur selon Z), centrée.

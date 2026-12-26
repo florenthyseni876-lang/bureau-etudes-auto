@@ -204,7 +204,7 @@ static func _calculer_chrono(car: Dictionary) -> Dictionary:
 static func assembler(calc: Dictionary) -> Dictionary:
 	var t0 := Time.get_ticks_usec()
 	var m := calc.duplicate()
-	for k: String in ["caisse", "capot", "interieur", "dessous", "baie", "lointain", "ombre"]:
+	for k: String in ["caisse", "capot", "interieur", "dessous", "baie", "lointain", "ombre", "doublure"]:
 		m[k] = (calc[k] as MaillageDiffere).construire()
 	var roues := {}
 	for cote: String in calc.roues:
@@ -280,6 +280,8 @@ static func _construire(car: Dictionary) -> Dictionary:
 	FlancsVoiture.barres_de_toit(S, o)
 	FlancsVoiture.essuie_glaces(S, o)
 
+	o.dark.append(plancher_d_ombre(S))
+
 	# ── caisse : une surface par matière ; les noirs (joints, cadres) et les garnitures partagent une surface colorée ──
 	var sombre := Color(0.035, 0.036, 0.04)
 	var gris := Color(0.12, 0.125, 0.135)
@@ -288,7 +290,6 @@ static func _construire(car: Dictionary) -> Dictionary:
 		garn.ajouter(g.colorer(sombre))
 	for g: GeoVoiture in o.trim + o.wiper + o.blade_d:
 		garn.ajouter(g.colorer(gris))
-	garn.ajouter(plancher_d_ombre(S).colorer(sombre))
 	# toit de couleur contrastée (passe « caractère », CaractereVoitures)
 	var toit := []
 	if S.sh.has("toit_contraste"):
@@ -377,6 +378,8 @@ static func _construire(car: Dictionary) -> Dictionary:
 	interieur.ajouter((hab.geo as GeoVoiture), func() -> Material: return MateriauxVoiture.couleurs_sommets(), "habitacle")
 	var dessous := MaillageDiffere.new()
 	dessous.ajouter((ch.complet as GeoVoiture), func() -> Material: return MateriauxVoiture.couleurs_sommets(), "dessous")
+	var doublure := MaillageDiffere.new()
+	doublure.ajouter(DoublureVoiture.construire(S, g_coque, g_hab), DoublureVoiture.materiau, "doublure")
 	var baie_mesh := MaillageDiffere.new()
 	baie_mesh.ajouter((baie.geo as GeoVoiture), func() -> Material: return MateriauxVoiture.couleurs_sommets(), "baie")
 
@@ -410,7 +413,7 @@ static func _construire(car: Dictionary) -> Dictionary:
 	var loin := _lointain(S, o)
 	return {
 		"id": str(car.id), "car": car, "S": S,
-		"caisse": caisse, "surfaces": index_surfaces, "capot": capot_mesh, "interieur": interieur, "dessous": dessous,
+		"caisse": caisse, "surfaces": index_surfaces, "capot": capot_mesh, "interieur": interieur, "doublure": doublure, "dessous": dessous,
 		"baie": baie_mesh, "baie_params": baie.params, "bloc_moteur": baie.bloc, "roues": roues, "lointain": loin[0], "ombre": loin[1],
 		"triangles": triangles, "n_tranches": S.n_tranches,
 		"geo_coque": g_coque, "geo_habitacle": g_hab, "pieces_caisse": o,
