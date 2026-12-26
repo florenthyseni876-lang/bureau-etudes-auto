@@ -30,20 +30,34 @@ func _test_moteurs_proches() -> Array:
 		m.global_position = oreille + Vector3(10.0 + 12.0 * i, 0, 0)
 		m.actif = true
 		l.append(m)
-	await _images(4)
+	await _images(8)
 	var joue := func() -> Array: return range(12).filter(func(i: int) -> bool: return l[i].playing)
 	var r := {}
 	r.quatre = joue.call() == [0, 1, 2, 3]
 	l[11].global_position = oreille + Vector3(2, 0, 0)
-	await _images(4)
+	await _images(8)
 	r.approche = joue.call() == [0, 1, 2, 11]
 	l[0].actif = false
 	l[0]._niveau = 0.0
-	await _images(4)
+	await _images(8)
 	r.releve = joue.call() == [1, 2, 3, 11]
+	# un évincé s'éteint en fondu, jamais d'un coup à plein volume
+	l[1].global_position = oreille + Vector3(150, 0, 0)
+	var volumes: Array[float] = []
+	for i in 12:
+		await _images(1)
+		if l[1].playing:
+			volumes.append(db_to_linear(l[1].volume_db - SonMoteur.VOLUME))
+	r.fondu = not l[1].playing and volumes.any(func(x: float) -> bool: return x > 0.1 and x < 0.9) and volumes[-1] < 0.5
+	# la voiture du joueur, plus loin que toutes et hors de portée : toujours entendue, avec trois autres
+	l[9].du_joueur = true
+	l[9].global_position = oreille + Vector3(SonMoteur.PORTEE + 300.0, 0, 0)
+	await _images(8)
+	r.joueur = l[9].playing and joue.call().size() == 4
+	l[9].du_joueur = false
 	for m in l:
 		m.global_position = oreille + Vector3(SonMoteur.PORTEE + 50.0, 0, 0)
-	await _images(4)
+	await _images(8)
 	r.trop_loin = joue.call() == []
 	for m in l:
 		m.queue_free()

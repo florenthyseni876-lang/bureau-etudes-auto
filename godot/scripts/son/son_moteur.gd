@@ -16,11 +16,14 @@ const FREQ := 22050.0
 const PORTEE := 200.0     ## m : au-delà, le moteur est 28 dB plus bas qu'à côté, couvert par la ville ; on ne le fabrique pas
 const VOIX := 4           ## moteurs fabriqués à la fois, les plus proches de l'oreille : les autres sont couverts par eux (2 à 3 ms chacun par bloc de son)
 
+const VOLUME := -4.0       ## dB
+const FONDU := 0.04        ## s : un moteur évincé s'éteint, un élu s'allume, sans claquement
 # élus de l'image (identifiants seulement, aucun nœud retenu) : chacun se présente, les VOIX plus proches jouent à l'image suivante
 static var _image := -1
 static var _presents: Array = []
 static var _elus := {}
 
+var du_joueur := false    ## voiture conduite par le joueur : toujours entendue, où que soit la caméra
 var actif := false        ## moteur tournant (joueur au volant)
 var rpm := 850.0
 var charge := 0.0         ## 0..1 : pied sur l'accélérateur
@@ -42,6 +45,7 @@ var _filtre := 0.0
 var _vent := 0.0
 var _roul := 0.0
 var _graine := 12345
+var _fondu := 0.0         ## 0..1 : entrée et sortie parmi les moteurs entendus
 var _niveau := 0.0        ## volume moteur lissé (démarrage / arrêt)
 var _charge_lisse := 0.0
 var _rpm_lisse := 850.0
@@ -63,7 +67,7 @@ func _ready() -> void:
 	stream = FluxGenere.obtenir(FREQ, 0.12)
 	unit_size = 8.0
 	max_db = 3.0
-	volume_db = -4.0
+	volume_db = VOLUME
 	attenuation_filter_cutoff_hz = 20500.0
 
 
@@ -84,11 +88,13 @@ func _process(delta: float) -> void:
 	crissement += (cible - crissement) * (1.0 - exp(-10.0 * delta))
 	# voiture silencieuse (moteur coupé, à l'arrêt) : on n'occupe pas le processeur à fabriquer du silence
 	var silencieux := not actif and vitesse < 0.1 and _niveau < 0.001 and not klaxon
-	if silencieux or not _entendu():
-		if playing:
+	var entendu := not silencieux and _entendu()
+	_fondu = move_toward(_fondu, 1.0 if entendu else 0.0, delta / FONDU)
+	volume_db = VOLUME + linear_to_db(maxf(_fondu, 0.001))
+	if not entendu:                # le temps du fondu, on écoute la fin du tampon déjà fabriqué
+		if playing and (silencieux or _fondu <= 0.0):
 			stop()
 			_lecture = null
-			_niveau = 0.0          # il reviendra en fondu
 		return
 	if not playing:
 		play()
@@ -113,6 +119,9 @@ func _entendu() -> bool:
 			_elus[x[1]] = true
 		_presents.clear()
 	var oreille := get_viewport().get_camera_3d()
+	if du_joueur:
+		_presents.append([-INF, get_instance_id()])
+		return true
 	var d := (oreille.global_position.distance_to(global_position) if oreille else 0.0) - (10.0 if playing else 0.0)
 	if d > PORTEE:
 		return false
