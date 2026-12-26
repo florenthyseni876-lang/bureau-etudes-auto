@@ -105,6 +105,11 @@ func _chercher() -> void:
 			if attente and jeu.mode == "pieton":
 				_avancer_une_autre(suivi)
 			_chez_l_hote(jeu.atelier.ordre_par_id(suivie))
+		elif jeu.mode == "pieton":
+			var c := _ma_preparation()
+			if not c.is_empty():
+				_preparer(c)
+				_chez_l_hote({})
 		return
 	if not suivi.is_empty():
 		suivie = str(suivi.id)
@@ -119,6 +124,8 @@ func _chercher() -> void:
 		cible = _nomme("outils:servante")
 		phrase = "prenez les outils au chariot rouge, juste à côté de la voiture."
 	elif outils._travail.has("commande"):
+		if jeu.atelier.a_ami(outils._travail.commande):
+			return                        # à deux : l'ami s'en occupe
 		_tuning(outils._travail.commande)
 	elif outils._travail.has("ordre"):
 		_reparer(outils._travail.ordre)
@@ -134,7 +141,37 @@ func _chez_l_hote(o: Dictionary) -> void:
 
 ## L'invité commande à l'ordinateur seulement si l'employeur paie (même règle qu'AtelierADeux).
 func _peut_commander(o: Dictionary) -> bool:
-	return not Partie.invite or (str(o.zone) == jeu.atelier.zone_travail() and jeu.atelier.payeur(str(o.zone)) == "emp")
+	return not Partie.invite or (o.has("zone") and str(o.zone) == jeu.atelier.zone_travail() and jeu.atelier.payeur(str(o.zone)) == "emp")
+
+
+## Invité : la voiture à préparer dont il s'occupe, s'il est sur place ; {} sinon.
+func _ma_preparation() -> Dictionary:
+	var c := Tuning.de(jeu).clients
+	for o: Dictionary in c.commandes:
+		var v := c.voiture_de(o)
+		if o.status == "wip" and str(o.get("resp", "")) == "g" and v and v.global_position.distance_to(jeu.pieton.global_position) < AU_GARAGE:
+			return o
+	return {}
+
+
+## Préparation : rejoindre la voiture, le prochain geste de l'étape, puis la rendre. Le réglage fin au banc et le refus d'une commande sont à
+## l'hôte : on n'en parle pas.
+func _preparer(o: Dictionary) -> void:
+	var c := Tuning.de(jeu).clients
+	var v := c.voiture_de(o)
+	if c.finie(o):
+		cible = _nomme("tuning:%s" % o.id)
+		phrase = "la voiture est prête : %s à son poste, puis « Rendre la voiture »." % Reglages.nom_touche("interagir")
+		return
+	_tuning(o)
+	if cible:
+		return
+	var points := jeu.interactions.liste.filter(func(i: Interactif) -> bool: return i.nom.begins_with("%s%s:" % [GestesTuning.PREFIXE, o.id]) and i.est_visible())
+	if not points.is_empty():
+		phrase = (points[0] as Interactif).pourquoi_pas()
+	elif v.global_position.distance_to(jeu.pieton.global_position) > 5.0:
+		repere = v.global_position + Vector3(0, 1.0, 0)
+		phrase = "rejoignez la %s à son poste de travail." % o.nom
 
 
 ## Ce qu'il faut faire maintenant sur cette voiture.
