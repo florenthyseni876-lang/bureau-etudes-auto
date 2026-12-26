@@ -19,7 +19,7 @@ const XP_MAX := 100000.0
 const LONGUE_ATTENTE := 3.0         ## s : au-delà, l'attente du modèle d'une voiture est écrite au journal
 const A_POSER_MAX := 60             ## voitures de l'hôte en attente de leur modèle
 const ACTIONS := ["accepter", "rendre", "capot", "pont", "roues", "inspecter", "demonter", "monter", "remettre", "valise", "prendre",
-	"besoins", "rapporter", "deposer", "reclamer", "t_accepter", "t_etape", "t_rendre"]
+	"besoins", "rapporter", "deposer", "reclamer", "commander", "auto", "auto_finir", "t_accepter", "t_etape", "t_rendre"]
 const GESTES := ["vidange:", "freins:", "pieces:", GestesTuning.PREFIXE]      ## points faits par l'hôte pour l'invité (familles de gestes détaillés)
 const ETATS := ["arrivee", "accueil", "depot", "travail"]
 
@@ -65,6 +65,8 @@ func commencer() -> void:
 	a = jeu.atelier
 	a.qui = "h" if session.hote() else "g"
 	a.nom_ami = session.ami
+	if not session.hote():
+		TravailContinu.de(jeu).arreter("")
 	if session.hote():
 		tuning.commencer(self)
 		a.joueurs = 2
@@ -84,6 +86,8 @@ func commencer() -> void:
 
 
 func finir() -> void:
+	if not session.hote():
+		TravailContinu.de(jeu).arreter("")
 	_a_poser.clear()
 	fin_conduite_ami()
 	tuning.finir()
@@ -322,7 +326,7 @@ func _action(m: Dictionary) -> String:
 	if not m.f in ACTIONS:
 		return "Demande inconnue."
 	var r := str(_a_sa_place(func() -> String: return a.mots(a.ordre_par_id(m.o), _faire(m.f, m.o, m.a)), a.ordre_par_id(m.o)))
-	if m.f in ["rendre", "t_rendre"]:
+	if m.f in ["rendre", "auto_finir", "t_rendre"]:
 		_verser()
 	return r
 
@@ -387,6 +391,8 @@ func _faire(f: String, cible: String, arg: String) -> String:
 			"deposer":
 				return _deposer_usagees()
 		return ""
+	if f == "commander":
+		return _commander(cible, arg)
 	if f.begins_with("t_"):
 		return tuning.faire(f, cible, arg)
 	# ── ordre de travail ──
@@ -410,20 +416,15 @@ func _faire(f: String, cible: String, arg: String) -> String:
 		var r := a.pret_a_rendre(o)
 		if r != "":
 			return r
-		# la dette est notée avant l'enregistrement de la partie (Atelier.rendre), envoyée après : voir PaiesADeux
-		a.payer_ami = func(j: Dictionary, em: Dictionary) -> float:
-			var soc: Variant = (jeu.get_meta("carriere") as Carriere).c.soc.get(o.zone)
-			if em.get("net", false) and soc is Dictionary and Associes.a_deux(soc) and soc.associe.pid == session.joueur_ami:
-				return 0.0                      # chez lui aussi : la facture entre au compte commun, il touche salaire et dividendes
-			var x := PaiesADeux.part(j, em)
-			session.paies.devoir(session.joueur_ami, x, "Voiture rendue : %s" % j.voiture)
-			return x
+		a.payer_ami = _payer_ami.bind(o)
 		var job := a.rendre(o)
 		a.payer_ami = Callable()
 		if job.is_empty():
 			return "Impossible de rendre cette voiture."
 		Interface.notifier("Voiture rendue : %s %s." % ["★".repeat(int(job.note)), job.client], "bien")
 		return ""
+	if f in ["auto", "auto_finir"]:
+		return _auto(f, o, v, arg)
 	if o.etat != "travail":
 		return "Le travail n'a pas commencé."
 	if v == null or not _pres_de(v.global_position, PORTEE_VOITURE):
@@ -458,6 +459,71 @@ func _faire(f: String, cible: String, arg: String) -> String:
 		"remettre":
 			return a.remettre_ancienne(o, arg)
 	return "Demande inconnue."
+
+
+## Paie de l'invité pour une voiture rendue. La dette est notée avant l'enregistrement de la partie (Atelier.rendre), envoyée après :
+## voir PaiesADeux.
+func _payer_ami(j: Dictionary, em: Dictionary, o: Dictionary) -> float:
+	var soc: Variant = (jeu.get_meta("carriere") as Carriere).c.soc.get(o.zone)
+	if em.get("net", false) and soc is Dictionary and Associes.a_deux(soc) and soc.associe.pid == session.joueur_ami:
+		return 0.0                      # chez lui aussi : la facture entre au compte commun, il touche salaire et dividendes
+	var x := PaiesADeux.part(j, em)
+	session.paies.devoir(session.joueur_ami, x, "Voiture rendue : %s" % j.voiture)
+	return x
+
+
+## L'invité commande à l'ordinateur du bureau (js/59 « order », payeur « emp ») : seulement si l'employeur paie, livraison du lendemain.
+func _commander(zone: String, texte: String) -> String:
+	var g := a.garages.get(zone) as GarageAtelier
+	if g == null or g.ordinateur == null or zone != a.zone_travail():
+		return "Ce n'est pas votre garage."
+	if not _pres_de(g.ordinateur.global_position, PORTEE_VOITURE):
+		return "Approchez-vous."
+	if a.payeur(zone) != "emp":
+		return "Le compte du garage paie ces pièces : c'est %s qui commande." % session.prenom
+	var json := JSON.new()
+	if json.parse(texte) != OK or not json.data is Dictionary:
+		return "Commande illisible."
+	var panier := {}
+	for id: String in json.data:
+		var n: Variant = json.data[id]
+		if Catalogues.piece(id).is_empty() or not n is float or n != floorf(n) or n < 1.0 or n > 99.0:
+			return "Commande illisible."
+		panier[id] = int(n)
+	var r := a.stock.commander(zone, panier, "next", "emp", a.t_abs())
+	if not r.ok:
+		return str(r.why)
+	var quoi := ", ".join(panier.keys().map(func(id: String) -> String: return "%d × %s" % [panier[id], str(Catalogues.piece(id).nom).to_lower()]))
+	Interface.notifier("Commande passée : livraison %s." % StockAtelier.texte_echeance(int(r.ord.due), a.t_abs()), "bien")
+	_a_annoncer.append("%s a commandé : %s." % [session.ami, quoi])
+	return ""
+
+
+## Travail automatique de l'invité (js/55). « auto » : pièces, diagnostic, voiture sur le pont ; ses gestes sont ensuite des demandes comme
+## les autres. « auto_finir » : ce que les gestes n'ont pas fait, puis la voiture rendue si `arg` vaut « 1 ». Tout refus est celui de l'hôte.
+func _auto(f: String, o: Dictionary, v: Voiture, arg: String) -> String:
+	if v == null or v == jeu.voiture_conduite or str(o.id) == _conduite or o.etat == "arrivee" or a._scene.get(o.id, {}).get("conducteur"):
+		return "Cette voiture roule."
+	if Atelier.a_moi(o):
+		return "C'est la voiture de %s." % session.prenom
+	if f == "auto":
+		var r := a.auto_preparer(o)
+		if r != "":
+			return r
+		a.prendre_en_charge(o)
+		TravailContinu.de(jeu).mettre_sur_pont(o)
+		return ""
+	if o.etat != "travail":
+		return "Le travail n'a pas commencé."
+	if not _pres_de(v.global_position, PORTEE_VOITURE):
+		return "Approchez-vous."
+	var avant := int(a.stats.rendues)
+	a.payer_ami = _payer_ami.bind(o)
+	var fait := a.travail_auto(o, arg == "1")
+	a.payer_ami = Callable()
+	if int(a.stats.rendues) > avant:
+		Interface.notifier("Voiture rendue : %s %s." % ["★".repeat(int(a.hist[0].note)), o.client], "bien")
+	return fait
 
 
 ## L'invité pose ses pièces usagées à l'établi : elles passent dans l'inventaire de l'hôte, qui les revend ou les rend au client.
@@ -553,7 +619,7 @@ func _dire_etat() -> void:
 		return                                  # il n'a pas encore dit son expérience : on lui en renverrait une vide
 	var zone := a.zone_travail()
 	var g := {"rep": a.reputation, "zone": zone, "emploi": a.employeur(), "mains": mains.objets, "outils": mains.outils,
-		"xp": xp_ami, "stock": a.stock._lieu(zone).p, "depots": {}}
+		"xp": xp_ami, "stock": a.stock._lieu(zone).p, "cmd": a.stock.commandes(zone).slice(0, 40), "depots": {}}
 	for z: String in _lieux_des_depots():
 		if z != zone:
 			g.depots[z] = a.stock._lieu(z).p
@@ -679,6 +745,7 @@ func _reprendre_solo() -> void:
 func _mander(action: String, cible: String, arg: String) -> void:
 	_numero += 1
 	_attendre_reponse()
+	a.reponses.erase(action)
 	session.envoyer("action", {"n": _numero, "f": action, "o": cible, "a": arg})
 
 
@@ -729,6 +796,11 @@ func _detour(i: Interactif, phase: String) -> bool:
 		return true
 	if i.nom.begins_with("atelier:") and i.nom.ends_with(":etabli"):
 		_mander("deposer", i.nom.get_slice(":", 1), "")
+		return true
+	if i.nom.begins_with("atelier:") and i.nom.ends_with(":ordinateur") and i.nom.get_slice(":", 1) == a.zone_travail():
+		if a.payeur(a.zone_travail()) == "emp":
+			return false                        # l'employeur paie : l'invité commande aussi (js/59)
+		Interface.notifier("Le compte du garage paie les pièces : c'est %s qui commande." % session.ami, "attention")
 		return true
 	if i.nom.begins_with("tuning:") or i.nom.begins_with("atelier:") and not i.nom.ends_with(":ordinateur"):
 		return false                            # panneaux du comptoir, de l'étagère, de la voiture : leurs boutons demandent à l'hôte
@@ -809,8 +881,11 @@ func _avancer_invite(delta: float) -> void:
 
 
 func _reponse(m: Dictionary) -> void:
+	a.reponses[m.f] = m.r
 	if m.n == _numero:
 		_repondu()
+	if m.f in ["auto", "auto_finir"]:
+		return                                  # TravailContinu le dit
 	if m.r != "":
 		_continu = ""
 		Interface.notifier(m.r, "attention")
@@ -829,6 +904,7 @@ func _lire_garage(m: Dictionary) -> void:
 	a.xp = m.xp
 	a.inventaire.lire({"objets": m.mains.filter(func(it: Variant) -> bool: return it is Dictionary and it.get("k") is String and it.get("id") is String), "outils": m.outils})
 	a.stock._lieu(_zone).p = m.stock
+	a.stock.cmd = m.cmd.filter(_commande_lisible)
 	for z: String in m.depots:
 		if a.garages.has(z) and m.depots[z] is Dictionary:
 			a.stock._lieu(z).p = m.depots[z]
@@ -843,6 +919,12 @@ func _rejoindre_le_garage() -> void:
 	if jeu.pieton.position.distance_to(c) > 40.0:
 		var d := g.comptoir.global_position - c
 		jeu.pieton.placer(Vector3(c.x, jeu.ville.hauteur_sol(c.x, c.z), c.z), atan2(d.x, d.z))
+
+
+static func _commande_lisible(c: Variant) -> bool:
+	if not (c is Dictionary and c.get("lieu") is String and c.get("items") is Dictionary and c.get("due") is float):
+		return false
+	return c.items.keys().all(func(id: String) -> bool: return not Catalogues.piece(id).is_empty() and c.items[id] is float)
 
 
 ## Un ordre de l'hôte est-il lisible ? (un hôte abîmé ne doit pas planter l'invité non plus)
