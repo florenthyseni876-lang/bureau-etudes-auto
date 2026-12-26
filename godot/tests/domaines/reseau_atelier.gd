@@ -17,6 +17,7 @@ func tests() -> Array:
 		["À deux : une voiture déposée au garage de l'hôte, employé ailleurs : l'invité prend la clé, la répare, la rend ; facture au garage, sa part à lui", _test_depot],
 		["À deux : l'hôte patron commande en express, le compte de son garage paie, l'invité ne paie rien", _test_express],
 		["À deux : l'invité commande une pièce, l'employeur paie, une demande répétée ou coupée ne commande qu'une fois", _test_commande_invite],
+		["À deux : l'invité consulte les comptes du garage de l'hôte, à l'ordinateur ; copie exacte, en lecture seule, son travail à son nom", _test_suivi],
 		["À deux : travail automatique de l'invité, gestes faits par l'hôte ; voiture payée une fois à l'invité, expérience divisée par deux", _test_auto_invite],
 		["À deux : travail automatique sur la même voiture, l'hôte la reprend ; l'invité part en plein travail, l'hôte finit", _test_auto_partage],
 		["À deux : aider l'hôte sur sa propre voiture, sans jamais rien payer", _test_aide],
@@ -240,6 +241,64 @@ func _test_commande_invite() -> Array:
 	Partie.jour += 1
 	Partie.minute = 545.0
 	r.livree = await _jusqua(func() -> bool: return a.stock.cmd.is_empty(), 6.0) and a.stock.qte("garage1", "batterie") == 3 and Partie.argent == argent
+	return _bilan(r)
+
+
+func _test_suivi() -> Array:
+	var r := {}
+	var b := Partenaire.new()
+	var a := jeu.atelier
+	var car := jeu.get_meta("carriere") as Carriere
+	r.uni = await _debut(b)
+	car.c.coin = true
+	car.embaucher("patron")
+	car.employes.G("garage1").cv.append(ReglesEmployes.cv(car.employes.rnd, "garage1", "mecanicien", 0.5, "cvs", Partie.jour))
+	car.employes.embaucher("garage1", "cvs", 2100.0)
+	var ge := car.gestion
+	# une voiture rendue par l'invité, deux cents par l'hôte : un vrai registre, bien plus long qu'un message
+	var su := {"ot0": 0.0, "fin": 60.0, "travail": 60.0, "achat": 40.0, "besoin": [], "retard": 0.0}
+	var job := {"zone": "garage1", "suivi": su, "travaux": ["plaq_av"], "facture": 200.0, "pay": 150.0, "avance": 40.0, "id": "j", "client": "Mme Essai", "voiture": "Pasco Volta", "plaque": "AB-123-CD", "km": 80000, "pieces": 90.0,
+		"mainOeuvre": 110.0, "note": 5}
+	ge.garantie_active = false
+	for i in 200:
+		car.patron.rendue(job.merged({"id": "h%d" % i, "client": "Mme Essai %d" % i}, true))
+	var o := await _client({"travaux": ["batterie"], "nom": "Batterie", "rend": false})
+	a.stock.ajouter("garage1", "batterie", 1)
+	await _vu(b, func(x: Dictionary) -> bool: return x.ordres.has(o.id))
+	await _pied(b, _a_cote(o))
+	await b.dire("agir", ["auto", o.id, "1"])
+	var compte := "p:" + _s().joueur_ami
+	r.a_son_nom = await _jusqua(func() -> bool: return (ge.G("garage1").reg as Array).any(func(x: Dictionary) -> bool: return x.qui == compte), 40.0) and ge.nom_de("garage1", compte) == "Tom" and ge.nom_de("garage1", Gestion.MOI) == "Vous"
+	var avant := JSON.stringify(car.patron.etat.gest)
+	# trop loin, puis à l'ordinateur
+	await _pied(b, Vector3(200, 0, 200))
+	await b.dire("agir", ["suivi", "garage1", ""])
+	await _images(60)
+	r.trop_loin = (await b.dire("agir", ["suivi", "garage1", "lire"])) == {}
+	await _pied(b, a.garages["garage1"].ordinateur.global_position + Vector3(0.8, 0, 0))
+	await b.dire("agir", ["suivi", "garage1", ""])
+	r.ouvert = not (await _vu(b, func(x: Dictionary) -> bool: return x.panneau)).is_empty()
+	var l := []
+	for i in 3:
+		await b.dire("agir", ["suivi", "garage1", str(i)])
+		await _images(30)
+		var x: Variant = await b.dire("agir", ["suivi", "garage1", "lire"])
+		l.append(x if x is Dictionary and x.has("textes") else {"textes": "", "boutons": ["?"]})
+	var bord := ge.bord("garage1", "sem")
+	r.bord = Gestion.eu(bord.joueur.ca) in l[0].textes and "Les joueurs" in l[0].textes
+	r.registre = "Mme Essai 199" in l[1].textes
+	r.personnes = _s().prenom in l[2].textes and str(car.employes.staff("garage1")[0].nom) in l[2].textes
+	r.lecture = l.all(func(x: Dictionary) -> bool: return not "Bureau" in x.boutons) and JSON.stringify(car.patron.etat.gest) == avant
+	await b.dire("fermer_fenetres")
+	# un garage que l'hôte n'a pas
+	await _pied(b, a.garages["garage3"].ordinateur.global_position + Vector3(0.8, 0, 0))
+	await b.dire("agir", ["suivi", "garage3", ""])
+	r.pas_a_lui = not (await _vu(b, func(x: Dictionary) -> bool: return (x.dits as Array).any(func(t: String) -> bool: return "Ce garage n'est pas à" in t))).is_empty()
+	# des octets quelconques ne passent pas
+	var g := Gestion.new(car)
+	r.illisible = not ["", "%%%", "AAAA", Marshalls.raw_to_base64("[1]".to_utf8_buffer().compress(FileAccess.COMPRESSION_GZIP))].any(func(t: String) -> bool: return g.importer(t)) and g.copie.is_empty()
+	ge.garantie_active = true
+	b.queue_free()
 	return _bilan(r)
 
 

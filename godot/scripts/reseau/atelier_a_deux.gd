@@ -19,8 +19,9 @@ const XP_MAX := 100000.0
 const LONGUE_ATTENTE := 3.0         ## s : au-delà, l'attente du modèle d'une voiture est écrite au journal
 const A_POSER_MAX := 60             ## voitures de l'hôte en attente de leur modèle
 const ACTIONS := ["accepter", "rendre", "capot", "pont", "roues", "inspecter", "demonter", "monter", "remettre", "valise", "prendre",
-	"besoins", "rapporter", "deposer", "reclamer", "commander", "auto", "auto_finir", "t_accepter", "t_etape", "t_rendre"]
+	"besoins", "rapporter", "deposer", "reclamer", "commander", "suivi", "auto", "auto_finir", "t_accepter", "t_etape", "t_rendre"]
 const GESTES := ["vidange:", "freins:", "pieces:", GestesTuning.PREFIXE]      ## points faits par l'hôte pour l'invité (familles de gestes détaillés)
+const MORCEAU := 40000              ## caractères d'un message du suivi de gestion
 const ETATS := ["arrivee", "accueil", "depot", "travail"]
 
 var session: PartieADeux
@@ -55,6 +56,8 @@ var _continu := ""
 var _a_poser := {}                          ## invité : id → dernier message d'une voiture dont le modèle se calcule en fond
 var _aide := {}                             ## travail sur la voiture de l'hôte, reçu avant sa voiture
 var _t_reponse := 0.0
+var _suivi := ""                            ## copie du suivi de gestion, en cours de réception
+var _morceaux := 0
 # ── les deux ──
 var _conduite := ""                         ## ordre dont l'autre joueur conduit la voiture
 var _derniere_place := Vector2.INF
@@ -70,6 +73,8 @@ func commencer() -> void:
 	if session.hote():
 		tuning.commencer(self)
 		a.joueurs = 2
+		a.nom_invite = session.ami
+		a.compte_ami = "p:" + session.joueur_ami
 		a.mains_ami = mains
 		_verser()                               # ce qu'une coupure avait laissé en attente
 		essai.atelier = a
@@ -102,6 +107,7 @@ func finir() -> void:
 			o.erase("resp")
 		_lacher()
 		a.joueurs = 1
+		a.compte_ami = ""
 		a.mains_ami = null
 		a.reprendre_mains(mains.objets)
 		mains.objets = []
@@ -168,6 +174,8 @@ func message(m: Dictionary) -> void:
 			tuning.lire_presents(m.ids)
 		"tuning_lieux":
 			tuning.lire_lieux(m)
+		"suivi":
+			_lire_suivi(m)
 		"voitures":
 			for l: Variant in m.l:
 				if l is Array and l.size() == 4 and l[0] is String and l.slice(1).all(func(x: Variant) -> bool: return x is float and absf(x) < MessagesReseau.MONDE):
@@ -393,6 +401,8 @@ func _faire(f: String, cible: String, arg: String) -> String:
 		return ""
 	if f == "commander":
 		return _commander(cible, arg)
+	if f == "suivi":
+		return _montrer_suivi(cible)
 	if f.begins_with("t_"):
 		return tuning.faire(f, cible, arg)
 	# ── ordre de travail ──
@@ -497,6 +507,42 @@ func _commander(zone: String, texte: String) -> String:
 	Interface.notifier("Commande passée : livraison %s." % StockAtelier.texte_echeance(int(r.ord.due), a.t_abs()), "bien")
 	_a_annoncer.append("%s a commandé : %s." % [session.ami, quoi])
 	return ""
+
+
+## L'invité consulte à l'ordinateur les comptes d'un garage de l'hôte : une copie, qu'il ne peut que lire (js/65 « req » / « mir »).
+func _montrer_suivi(zone: String) -> String:
+	var g := a.garages.get(zone) as GarageAtelier
+	var car := jeu.get_meta("carriere") as Carriere
+	if g == null or g.ordinateur == null or not car.possede(zone):
+		return "Ce garage n'est pas à %s." % session.prenom
+	if not _pres_de(g.ordinateur.global_position, PORTEE_VOITURE):
+		return "Approchez-vous."
+	var texte := car.gestion.exporter(zone, session.prenom, a.compte_ami)
+	var nb := ceili(texte.length() / float(MORCEAU))
+	if nb > 32:
+		return "Suivi trop long pour être montré."
+	for i in nb:
+		session.envoyer("suivi", {"i": i, "nb": nb, "t": texte.substr(i * MORCEAU, MORCEAU)})
+	return ""
+
+
+## Invité : un morceau du suivi ; au dernier, le panneau s'ouvre.
+func _lire_suivi(m: Dictionary) -> void:
+	if m.i == 0:
+		_suivi = ""
+		_morceaux = 0
+	if m.i != _morceaux:
+		return
+	_suivi += m.t
+	_morceaux += 1
+	if _morceaux < m.nb:
+		return
+	var car := jeu.get_meta("carriere") as Carriere
+	if car.gestion.importer(_suivi) and jeu.mode == "pieton":
+		PanneauxGestion.vue.f = {"per": "tout", "tri": "date"}
+		Interface.fermer_tout()
+		PanneauxGestion.ouvrir(car, str(car.gestion.copie.z))
+	_suivi = ""
 
 
 ## Travail automatique de l'invité (js/55). « auto » : pièces, diagnostic, voiture sur le pont ; ses gestes sont ensuite des demandes comme
@@ -726,6 +772,7 @@ func _carriere() -> Array[Node]:
 
 func _reprendre_solo() -> void:
 	Partie.invite = false
+	(jeu.get_meta("carriere") as Carriere).gestion.copie = {}
 	_repondu()
 	a.mandataire = Callable()
 	a.essai.set_physics_process(true)
@@ -797,10 +844,11 @@ func _detour(i: Interactif, phase: String) -> bool:
 	if i.nom.begins_with("atelier:") and i.nom.ends_with(":etabli"):
 		_mander("deposer", i.nom.get_slice(":", 1), "")
 		return true
-	if i.nom.begins_with("atelier:") and i.nom.ends_with(":ordinateur") and i.nom.get_slice(":", 1) == a.zone_travail():
-		if a.payeur(a.zone_travail()) == "emp":
+	if i.nom.begins_with("atelier:") and i.nom.ends_with(":ordinateur"):
+		var z := i.nom.get_slice(":", 1)
+		if z == a.zone_travail() and a.payeur(z) == "emp":
 			return false                        # l'employeur paie : l'invité commande aussi (js/59)
-		Interface.notifier("Le compte du garage paie les pièces : c'est %s qui commande." % session.ami, "attention")
+		_mander("suivi", z, "")                 # garage de l'hôte : ses comptes, en lecture
 		return true
 	if i.nom.begins_with("tuning:") or i.nom.begins_with("atelier:") and not i.nom.ends_with(":ordinateur"):
 		return false                            # panneaux du comptoir, de l'étagère, de la voiture : leurs boutons demandent à l'hôte

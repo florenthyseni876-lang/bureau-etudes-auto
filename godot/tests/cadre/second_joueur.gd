@@ -150,6 +150,18 @@ func agir(f: String, cible: String, arg: String) -> Variant:
 			for id: String in JSON.parse_string(arg):
 				panier[id] = int(JSON.parse_string(arg)[id])
 			return a.commander(cible, panier, "next")
+		"suivi":        # l'ordinateur du bureau d'un garage de l'hôte, puis les onglets du suivi reçu
+			if arg == "":
+				jeu.interactions.agir(jeu.interactions.liste.filter(func(x: Interactif) -> bool: return x.nom == "atelier:%s:ordinateur" % cible)[0])
+				return true
+			var p := Interface.panneau_actif() as Panneau
+			if p == null:
+				return {}
+			if arg != "lire":
+				p.choisir_onglet(int(arg))      # son contenu se bâtit à l'image suivante
+				return true
+			var textes := p.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text) + p.find_children("*", "RichTextLabel", true, false).map(func(l: RichTextLabel) -> String: return l.text)
+			return {"textes": "\n".join(textes), "boutons": p.boutons().map(func(b: Button) -> String: return b.text)}
 		"auto": return TravailContinu.de(jeu).voiture(o, arg == "1")
 		"continu": return TravailContinu.de(jeu).continu()
 		"auto_arret": TravailContinu.de(jeu).arreter()

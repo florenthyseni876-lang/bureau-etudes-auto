@@ -85,6 +85,8 @@ var qui := ""                       ## "" seul ; "h" ou "g" à deux (l'hôte dev
 ## Invité : réponses de l'hôte aux demandes, action → raison ("" : faite) ; absente tant qu'il n'a pas répondu.
 var reponses := {}
 var nom_ami := ""
+var nom_invite := ""                 ## à deux, chez l'hôte : prénom de l'ami
+var compte_ami := ""                 ## à deux : l'ami dans le suivi de gestion (« p: » et l'identifiant de sa partie)
 var ou_je_suis := Vector3.INF       ## position de celui qui agit, si ce n'est pas nous
 var payer_ami: Callable              ## pendant que l'hôte rend une voiture pour l'invité : payer_ami.call(job, employeur) → la part de l'invité
 var mains_ami: InventaireAtelier
