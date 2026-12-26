@@ -425,13 +425,14 @@ static func _construire(car: Dictionary) -> Dictionary:
 
 const ECART_LOINTAIN := 0.018      ## m : ce dont le corps simple s'écarte du vrai
 const ECART_TRES_LOIN := 0.06
+const ECART_TOLE := 0.1            ## m : tôle du corps très lointain (un pixel et demi à 46 m) ; à 6 cm, le simplificateur s'arrêtait un palier trop tôt
 const TRAIT := 0.06                ## m : pièce plus étroite (joint, filet, contour) absente de très loin
 
 ## Niveau de détail lointain : tôle simplifiée, vitres sombres opaques ; deux surfaces. Rend lointain, tres_loin (plus léger
 ## encore, sans joints ni garnitures) et ombre (le même volume en une surface). Phares, feux, calandre, boucliers et joints sont dans la seconde, simplifiés : sans eux, la
 ## voiture changeait de visage quand on s'approchait.
 static func _lointain(S: FormeCaisse, o: Dictionary, capot: GeoVoiture) -> Dictionary:
-	var toles := GeoVoiture.fusionner(o.paint + [capot]).niveaux([ECART_LOINTAIN, ECART_TRES_LOIN])
+	var toles := GeoVoiture.fusionner(o.paint + [capot]).niveaux([ECART_LOINTAIN, ECART_TOLE])
 	var reste := GeoVoiture.new()
 	var ferme := toles[1].copie()        # l'ombre : tôle et vitres
 	var peu := GeoVoiture.new()          # de très loin : sans les joints ni les traits fins
