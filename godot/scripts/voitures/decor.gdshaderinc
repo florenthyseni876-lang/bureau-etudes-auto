@@ -18,13 +18,14 @@ float bruit(vec2 p) {
 
 // Décor vu dans la direction r depuis p. `flou` adoucit les bords (peinture mate, loin).
 vec3 decor(vec3 r, vec3 p, float flou) {
-	float az = atan(r.x, r.z) + (p.x + p.z) * 0.02;   // les façades glissent sur la carrosserie quand la voiture avance
+	vec2 cap = r.xz / max(0.001, length(r.xz)) + (p.x + p.z) * 0.02;   // les façades glissent sur la carrosserie quand la voiture avance
 	// dehors : ciel plus clair vers l'horizon, nuages, façades de hauteurs variées, chaussée
 	float nuage = smoothstep(0.52, 0.8, bruit(r.xz / max(0.15, r.y) * 1.3 + p.xz * 0.01));
 	vec3 ciel = mix(vec3(1.25, 1.32, 1.4), vec3(0.34, 0.54, 0.86), smoothstep(0.02, 0.75, r.y));
 	ciel = mix(ciel, vec3(1.6), nuage * 0.65 * smoothstep(0.05, 0.3, r.y));
-	float haut = 0.07 + 0.2 * hasard(vec2(floor(az * 5.0), 3.0)) + 0.05 * hasard(vec2(floor(az * 13.0), 7.0));
-	vec3 facade = mix(vec3(0.045, 0.047, 0.055), vec3(0.15, 0.148, 0.15), bruit(vec2(az * 5.0, 11.0)));
+	// ligne de toits ondulée et sans marches : en marches, elle se casserait en dents de scie sur les petits arrondis
+	float haut = 0.07 + 0.17 * bruit(cap * 2.3 + 5.0) + 0.04 * bruit(cap * 5.0 + 9.0);
+	vec3 facade = mix(vec3(0.045, 0.047, 0.055), vec3(0.15, 0.148, 0.15), bruit(cap * 3.0 + 11.0));
 	vec3 sol = mix(vec3(0.24, 0.243, 0.25), vec3(0.1, 0.1, 0.105), smoothstep(0.0, 0.8, -r.y));
 	float bord = 0.03 + flou * 0.6;
 	vec3 dehors = mix(mix(facade, ciel, smoothstep(haut - bord, haut + bord, r.y)), sol, smoothstep(bord, -bord, r.y));

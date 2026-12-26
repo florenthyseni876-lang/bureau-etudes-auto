@@ -273,6 +273,38 @@ static func loft(anneaux: Array, sortant: bool = true) -> GeoVoiture:
 	return g
 
 
+## Normales d'une surface en grille (`rangs` rangées de K points, comme loft) d'après ses deux tangentes, prises assez loin pour que
+## les faces très fines ne comptent pas : un reflet suit la tôle en bande continue au lieu de se casser en dents de scie.
+func normales_de_grille(K: int, ferme: bool, ecart_z: float, ecart_j: float) -> void:
+	var rangs := p.size() / K
+	var sortie := PackedVector3Array()
+	sortie.resize(p.size())
+	for a in rangs:
+		for j in K:
+			var c := p[a * K + j]
+			var av := a
+			while av > 0 and c.distance_squared_to(p[av * K + j]) < ecart_z * ecart_z:
+				av -= 1
+			var ap := a
+			while ap < rangs - 1 and c.distance_squared_to(p[ap * K + j]) < ecart_z * ecart_z:
+				ap += 1
+			var jm := j
+			var jp := j
+			for _k in 6:
+				if c.distance_squared_to(p[a * K + jm]) < ecart_j * ecart_j:
+					jm = posmod(jm - 1, K) if ferme else maxi(0, jm - 1)
+				if c.distance_squared_to(p[a * K + jp]) < ecart_j * ecart_j:
+					jp = posmod(jp + 1, K) if ferme else mini(K - 1, jp + 1)
+			var v := (p[a * K + jp] - p[a * K + jm]).cross(p[ap * K + j] - p[av * K + j])
+			var ancienne := n[a * K + j]
+			if v.length() < 1e-7:
+				sortie[a * K + j] = ancienne
+			else:
+				v = v.normalized()
+				sortie[a * K + j] = v if v.dot(ancienne) >= 0.0 else -v
+	n = sortie
+
+
 ## Nappe paramétrée (nu × nv carreaux) : fn(s, t) → Vector3 ; `vers` = direction où doivent regarder les normales.
 static func nappe(nu: int, nv: int, fn: Callable, vers: Vector3 = Vector3.ZERO) -> GeoVoiture:
 	var g := GeoVoiture.new()

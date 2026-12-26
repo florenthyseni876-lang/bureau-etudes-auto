@@ -81,7 +81,10 @@ static func poignees(S: FormeCaisse, o: Dictionary) -> void:
 		liste = liste.slice(0, 1)
 	for z: float in liste:
 		for sg: float in [-1.0, 1.0]:
-			var x := S.x_flanc(z, y)
+			var x := 0.0      # devant le pli et l'aile, sur toute la longueur de la poignée
+			for dz: float in [-0.068, 0.0, 0.068]:
+				for dy: float in [-0.012, 0.0, 0.012]:
+					x = maxf(x, S.x_flanc(z + dz, y + dy))
 			o.dark.append(GeoVoiture.ellipsoide(0.006, 0.03, 0.1, Vector3(sg * (x + 0.0005), y, z), 0.0, 10))
 			(o.chrome if chic else o.trim).append(GeoVoiture.cyz(0.0085, 0.13, 8, Vector3(sg * (x + 0.0065), y, z)))
 	S.reperes.poignee_z = S.reperes.poignees[0]
@@ -90,6 +93,8 @@ static func poignees(S: FormeCaisse, o: Dictionary) -> void:
 ## Rétroviseurs : coque peinte en goutte sur l'angle avant de la porte, miroir sombre, répétiteur orange, pied court.
 static func retroviseurs(S: FormeCaisse, o: Dictionary) -> void:
 	var mz := S.zS - 0.045
+	while S.sh.has("vitre_ar") and S.win_top(mz) < S.ybw_z(mz) + 0.13:
+		mz -= 0.01      # pas dans la pointe avant de la vitre
 	var my := S.ybw + 0.075
 	for sg: float in [-1.0, 1.0]:
 		var xb := S.side_x(mz, S.ybw + 0.02) - 0.008
@@ -129,14 +134,23 @@ static func airbumps(S: FormeCaisse, o: Dictionary) -> void:
 static func ecopes(S: FormeCaisse, o: Dictionary) -> void:
 	if str(S.car.get("body", "")) != "mid":
 		return
-	var z1 := S.arz + S.arch_r(S.tR.rt) + 0.06
-	var z0 := z1 + 0.42
-	var yh := S.hb - 0.07
-	var yl := S.hb - 0.27
+	# grande prise d'air entre la porte et la roue, garnie de lames, avec un jonc peint
+	var z1 := S.arz + S.arch_r(S.tR.rt) + 0.045
+	var z0 := z1 + 0.27
+	var yh := S.hb - 0.05
+	var yl := S.gc + 0.2
 	for sg: float in [-1.0, 1.0]:
-		var fn := func(s2: float, t: float) -> Vector2:
-			return Vector2(lerpf(z0, z1, s2), lerpf(lerpf(yh - 0.1, yh, s2), lerpf(yl + 0.08, yl, s2), t))
-		o.dark.append(A.applique_flanc(S, sg, fn, 8, 3, 0.006))
+		var bord := func(s2: float, t: float) -> Vector2:
+			var y := lerpf(lerpf(yh - 0.07, yh, s2), lerpf(yl + 0.14, yl + 0.03, s2), t)
+			return Vector2(lerpf(z0 - 0.06 * t, z1, s2), y)
+		o.dark.append(A.applique_flanc(S, sg, bord, 8, 10, 0.006))
+		for k in range(1, 6):
+			var t0 := k / 6.0
+			o.trim.append(A.applique_flanc(S, sg, func(s2: float, t: float) -> Vector2:
+				return bord.call(0.06 + 0.88 * s2, t0 + (t - 0.5) * 0.045), 6, 1, 0.014))
+		o.paint.append(A.applique_flanc(S, sg, func(s2: float, t: float) -> Vector2:
+			var q: Vector2 = bord.call(0.0, s2)
+			return Vector2(q.x + 0.018 - 0.03 * t, q.y), 12, 1, 0.02))
 
 
 static func bas_de_caisse(S: FormeCaisse, o: Dictionary) -> void:
@@ -144,7 +158,7 @@ static func bas_de_caisse(S: FormeCaisse, o: Dictionary) -> void:
 	var zb: float = S.arz + S.arch_r(S.tR.rt) + 0.03
 	S.reperes.bas_de_caisse = Vector2(za, zb)
 	var y0 := S.gc + 0.05
-	var y1 := S.gc + 0.115
+	var y1 := S.gc + (0.115 if not S.sh.has("protege") else float(S.sh.protege))   # SUV : bas de caisse protégé
 	for sg: float in [-1.0, 1.0]:
 		var fn := func(s: float, t: float) -> Vector3:
 			var z := lerpf(za, zb, s)
@@ -153,28 +167,97 @@ static func bas_de_caisse(S: FormeCaisse, o: Dictionary) -> void:
 		o.trim.append(GeoVoiture.nappe(24, 3, fn, Vector3(sg, 0, 0)))
 
 
-## Ourlet d'aile autour de chaque passage de roue : peint, ou noir sur les SUV et les utilitaires.
+## Ourlet d'aile autour de chaque passage de roue : peint, ou noir (sh.ailes_noires).
 static func ourlets_de_roue(S: FormeCaisse, o: Dictionary) -> void:
-	var body := str(S.car.get("body", ""))
-	var noir := body == "suv" or body == "van"
+	var noir := bool(S.sh.get("ailes_noires", false))
 	var cible: Array = o.trim if noir else o.paint
 	for r: Array in S.roues:
 		var z0: float = r[0]
 		var rt: float = r[1]
 		var R := S.arch_r(rt)
 		for sg: float in [-1.0, 1.0]:
+			if S.sh.has("aile"):
+				cible.append(aile_marquee(S, sg, z0, rt, R, S.sh.aile[0], S.sh.aile[1]))
+				continue
 			var pts := PackedVector3Array()
-			for k in 25:
-				var dz := -R + 2.0 * R * k / 24.0
-				var y := rt + sqrt(maxf(0.0, R * R - dz * dz)) * 0.97
-				pts.append(A.surface_flanc(S, sg, z0 + dz, y - 0.004, 0.0015))
+			for k in 2 * FormeCaisse.ARCHE + 1:
+				pts.append(bord_d_arche(S, sg, z0, rt, R, k * PI * 0.5 / FormeCaisse.ARCHE, 0.0, 0.0015))
 			cible.append(GeoVoiture.tube(pts, 0.014 if noir else 0.008, 6))
+
+
+## Point du tour de roue à l'angle a, `dr` m au-delà du bord ; la tôle est mesurée un peu plus loin, où sa section est entière.
+static func bord_d_arche(S: FormeCaisse, sg: float, z0: float, rt: float, R: float, a: float, dr: float, relief: float) -> Vector3:
+	var loin := R + maxf(dr, 0.014)
+	var c := cos(a) if sin(a) >= 0.0 else signf(cos(a))      # sous l'axe de la roue, le bord descend tout droit
+	var x := S.x_flanc(z0 + loin * c, maxf(rt + loin * sin(a) * 0.97, S.gc + 0.06))
+	return Vector3(sg * (x + relief), rt + (R + dr) * sin(a) * 0.97, z0 + (R + dr) * c)
+
+
+## Aile marquée : bourrelet de `large` m et de `relief` m d'épaisseur autour de l'arche, rentré vers la roue.
+static func aile_marquee(S: FormeCaisse, sg: float, z0: float, rt: float, R: float, large: float, relief: float) -> GeoVoiture:
+	var profil := [Vector2(-0.006, -0.03), Vector2(-0.006, relief * 0.6), Vector2(0.004, relief), Vector2(large * 0.45, relief * 0.85), Vector2(large, 0.0005)]
+	# chaque pied s'arrête au bas de la tôle, qui remonte vers les bouts
+	var pied := func(cote: float) -> float:
+		return -asin(clampf((rt - S.yfl(z0 + cote * (R + large)) - 0.035) / (R * 0.97), -0.4, 0.6))
+	var a0: float = pied.call(1.0)
+	var a1: float = PI - float(pied.call(-1.0))
+	return GeoVoiture.nappe(32, 4, func(s: float, t: float) -> Vector3:
+		# le bourrelet s'efface aux deux pieds
+		var q: Vector2 = profil[roundi(t * 4.0)]
+		var f := FormeCaisse.sstep(0.0, 0.16, minf(s, 1.0 - s))
+		if q.y > 0.0:
+			q.y *= lerpf(0.35, 1.0, f)
+		if q.x > 0.0:
+			q.x *= lerpf(0.4, 1.0, f)
+		return bord_d_arche(S, sg, z0, rt, R, lerpf(a0, a1, s), q.x, q.y), Vector3(sg, 0, 0))
+
+
+## Becquet dans le prolongement du toit (sh.becquet : longueur en m), au-dessus de la lunette.
+static func becquet(S: FormeCaisse, o: Dictionary) -> void:
+	var lg := float(S.sh.get("becquet", 0.0))
+	if lg <= 0.0:
+		return
+	var z0 := S.zRr + 0.05
+	var g := S.gz(z0)
+	var pente := (S.roof_y(z0 + 0.03) - S.roof_y(z0 - 0.03)) / 0.06
+	var profil := [Vector2(0.0, 0.002), Vector2(0.4, 0.012), Vector2(0.97, 0.012), Vector2(1.0, 0.0), Vector2(0.97, -0.012), Vector2(0.4, -0.03), Vector2(0.25, -0.05)]
+	o.paint.append(GeoVoiture.nappe(16, 6, func(s: float, t: float) -> Vector3:
+		var u := 2.0 * s - 1.0
+		var q: Vector2 = profil[roundi(t * 6.0)]
+		var x := u * g.wt * (0.97 - 0.05 * q.x)
+		var recul := q.x * (lg + 0.05) * (1.0 - 0.25 * pow(absf(u), 3.0))
+		return Vector3(x, S.dessus_y(g, x) - pente * recul + q.y, z0 - recul), Vector3.UP))
+
+
+## Contour du hayon ou de la malle sur la face arrière, et joint au-dessus du pare-chocs.
+static func ligne_de_hayon(S: FormeCaisse, o: Dictionary) -> void:
+	if not S.sh.has("pare_chocs"):
+		return
+	var bas := S.haut_pare_chocs(false) + 0.05
+	var haut := S.top(S.zr + 0.12) - 0.02
+	var x := S.hw * (0.9 if str(S.car.get("body", "")) == "van" else 0.8)
+	for sg: float in [-1.0, 1.0]:
+		A.trait_sur_face(S, o.dark, false, Vector2(sg * x, bas), Vector2(sg * x, haut), 0.006, 0.006)
+	A.trait_sur_face(S, o.dark, false, Vector2(-x, bas), Vector2(x, bas), 0.006, 0.006)
+	if S.sh.get("tole_arriere", false):
+		# portes battantes : joint au milieu du bas jusqu'au toit, poignée, charnières et nervures de tôle
+		A.trait_sur_face(S, o.dark, false, Vector2(0.0, bas), Vector2(0.0, haut), 0.008, 0.006)
+		o.trim.append(A.applique(S, false, A.quad([Vector2(-0.16, haut - 0.12), Vector2(-0.03, haut - 0.12), Vector2(-0.03, haut - 0.15), Vector2(-0.16, haut - 0.15)]), 3, 1, 0.022))
+		var joint := PackedVector3Array()
+		for k in 9:
+			var z := S.z_le_long(S.zrb, S.zRr, k / 8.0)
+			joint.append(S.point_dessus(0.0, z, 0.002))
+		o.dark.append(GeoVoiture.tube(joint, 0.004, 4))
+		for sg: float in [-1.0, 1.0]:
+			for y: float in [bas + 0.12, haut - 0.1]:
+				o.trim.append(A.applique(S, false, A.quad([Vector2(sg * (x - 0.06), y + 0.025), Vector2(sg * (x + 0.03), y + 0.025), Vector2(sg * (x + 0.03), y - 0.025), Vector2(sg * (x - 0.06), y - 0.025)]), 2, 1, 0.02))
 
 
 ## Baguette de protection le long de chaque porte (citadines et généralistes).
 static func baguette_de_porte(S: FormeCaisse, o: Dictionary) -> void:
 	var cat := str(S.car.get("cat", ""))
-	if cat == "sport" or cat == "prem":
+	# protections de porte : modèles anciens et utilitaires seulement
+	if cat == "sport" or cat == "prem" or not (S.sh.get("lampe", {}).get("clair", false) or str(S.car.get("body", "")) == "van"):
 		return
 	var y: float = float(S.reperes.sill) + 0.2
 	var portes := [[float(S.reperes.dz0), float(S.reperes.d_rear)]]
@@ -186,6 +269,28 @@ static func baguette_de_porte(S: FormeCaisse, o: Dictionary) -> void:
 			for k in 13:
 				pts.append(A.surface_flanc(S, sg, lerpf(p[0] - 0.05, p[1] + 0.05, k / 12.0), y, 0.0035))
 			o.trim.append(GeoVoiture.tube(pts, 0.011, 5))
+
+
+## Utilitaire tôlé : rail de la porte latérale coulissante et grands panneaux emboutis à la place des vitres.
+static func flancs_toles(S: FormeCaisse, o: Dictionary) -> void:
+	if not S.sh.get("vitres_avant_seules", false):
+		return
+	var y := S.hb - 0.02
+	var z0 := float(S.reperes.d_rear) - 0.04
+	for sg: float in [-1.0, 1.0]:
+		o.dark.append(A.applique_flanc(S, sg, func(s: float, t: float) -> Vector2: return Vector2(lerpf(S.arz + 0.35, S.zr + 0.32, s), y - 0.03 * t), 10, 1, 0.006))
+		var fin := S.zRr + 0.12
+		var milieu := lerpf(z0, fin, 0.5)
+		for p: Array in [[z0 - 0.05, milieu + 0.05], [milieu - 0.05, fin]]:
+			var cadre := PackedVector3Array()
+			for k in 25:
+				# contour arrondi du panneau
+				var a := k / 24.0 * TAU
+				var c := Vector2(signf(cos(a)) * pow(absf(cos(a)), 0.35), signf(sin(a)) * pow(absf(sin(a)), 0.35))
+				var z := lerpf(p[1], p[0], c.x * 0.5 + 0.5)
+				var yy := lerpf(S.ybw + 0.05, minf(S.gz(z).yW, S.roof_y(z)) - 0.12, c.y * 0.5 + 0.5)
+				cadre.append(Vector3(sg * (S.x_habitacle(S.gz(z), yy) + 0.001), yy, z))
+			o.paint.append(GeoVoiture.tube(cadre, 0.009, 5))
 
 
 static func trappe_carburant(S: FormeCaisse, o: Dictionary) -> void:
@@ -255,8 +360,8 @@ static func essuie_glaces(S: FormeCaisse, o: Dictionary) -> void:
 		S.reperes.essuie_glace = Vector3(aw * 0.5, wy + 0.004, wz)
 	S.reperes.angle_essuie_glace = th
 	var body := str(S.car.get("body", ""))
-	if body != "sedan" and body != "coupe" and body != "mid" and body != "rear":
-		var rz := S.zRr - 0.025 + (S.zrb + 0.03 - (S.zRr - 0.025)) * 0.35
+	if body != "sedan" and body != "coupe" and body != "mid" and body != "rear" and not S.sh.get("tole_arriere", false):
+		var rz := S.z_le_long(S.z_lun_haut, S.z_lun_bas, 0.8)
 		var gr := S.gz(rz)
 		var ry := S.toit_y(gr, 0.0) + 0.024
 		var rt := -atan((S.roof_y(rz + 0.02) - S.roof_y(rz - 0.02)) / 0.04)
@@ -270,22 +375,31 @@ static func coquilles_de_roue(S: FormeCaisse, o: Dictionary) -> void:
 		var z0: float = r[0]
 		var rt: float = r[1]
 		var R := S.arch_r(rt) - 0.004
+		# contour : un pied droit, l'arrondi (points de la tôle, 1 cm en dedans), l'autre pied
+		var contour: Array[Vector2] = []
+		for bout: float in [1.0, -1.0]:
+			var bas := Vector2(z0 + bout * (R - 0.01), minf(rt - 0.02, S.yfl(z0 + bout * (R + 0.03)) + 0.012))
+			if bout > 0.0:
+				contour.append(bas)
+				for k in FormeCaisse.ARCHE + 1:
+					var a := PI * k / FormeCaisse.ARCHE
+					contour.append(Vector2(z0 + (R - 0.01) * cos(a), rt + (R - 0.01) * sin(a) * 0.97))
+			else:
+				contour.append(bas)
+		var n := contour.size() - 1
 		for sg: float in [-1.0, 1.0]:
-			var fn := func(s: float, t: float) -> Vector3:
-				var a := lerpf(-0.12, PI + 0.12, s)
-				var z := z0 + R * cos(a)
-				var y := rt + R * sin(a) * 0.97
-				var x_ext := S.x_flanc(z, maxf(y, S.gc + 0.05)) - 0.01
-				return Vector3(sg * lerpf(S.hw * 0.52, x_ext, t), y, z)
-			var g := GeoVoiture.nappe(24, 2, fn, Vector3(0, -1, 0))
-			o.dark.append(g)
-			# paroi intérieure du passage de roue (pare-boue) : ferme le vide de la caisse derrière la roue, du haut de
-			# l'arche jusque sous le moyeu ; moyeu, freins et bras restent devant
 			var x_in := sg * S.hw * 0.52
+			var fn := func(s: float, t: float) -> Vector3:
+				var k := roundi(s * n)
+				var q := contour[k]
+				if t > 0.9 and k > 0 and k < n:
+					q = Vector2(z0, rt) + (q - Vector2(z0, rt)) * (R / (R - 0.01))   # le bord extérieur rejoint celui de la tôle
+				var a := PI * clampf(float(k - 1) / FormeCaisse.ARCHE, 0.0, 1.0)
+				var x_ext := absf(bord_d_arche(S, sg, z0, rt, R, a, 0.0, 0.0).x) - (0.004 if k > 0 and k < n else S.hw * 0.05)
+				return Vector3(lerpf(x_in, sg * x_ext, t), q.y, q.x)
+			o.dark.append(GeoVoiture.nappe(n, 2, fn, Vector3(0, -1, 0)))
+			# paroi intérieure (pare-boue) : ferme le vide de la caisse derrière la roue ; moyeu, freins et bras restent devant
 			var y_bas := maxf(S.gc + 0.04, rt - R * 0.45)
-			var paroi := func(s: float, t: float) -> Vector3:
-				var a := lerpf(-0.12, PI + 0.12, s)
-				var z := z0 + R * cos(a)
-				var y_haut := rt + R * sin(a) * 0.97
-				return Vector3(x_in, lerpf(minf(y_bas, y_haut), y_haut, t), z)
-			o.dark.append(GeoVoiture.nappe(24, 2, paroi, Vector3(sg, 0, 0)))
+			o.dark.append(GeoVoiture.nappe(n, 2, func(s: float, t: float) -> Vector3:
+				var q := contour[roundi(s * n)]
+				return Vector3(x_in, lerpf(minf(y_bas, q.y), q.y, t), q.x), Vector3(sg, 0, 0)))
