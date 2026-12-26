@@ -1054,6 +1054,8 @@ func choc_joueur(i: int, p: PhysiqueVoiture, n: Vector3, contact: Vector3, centr
 	autre.r = 0.0
 	var ra := Vector2(contact.x - centre_joueur.x, contact.z - centre_joueur.z)
 	var rb := Vector2(contact.x - c.x, contact.z - c.z)
+	# qui a foncé sur l'autre ? (même règle que pour une voiture de police) : si l'essentiel du choc vient d'elle, le joueur n'est pas fautif
+	var vers_joueur := maxf(0.0, Vector2(sin(autre.ry), cos(autre.ry)).dot(Vector2(n.x, n.z)) * autre.u)
 	var allure := p.u        # vitesse du joueur juste avant le choc (la police en a besoin)
 	var vitesse := PhysiqueVoiture.choc_deux_voitures(p, autre, n.x, n.z, ra, rb)
 	# la voiture de la ville est repoussée un peu (≈ variation de vitesse × 0,12 s, au plus 1 m) et s'arrête
@@ -1068,13 +1070,14 @@ func choc_joueur(i: int, p: PhysiqueVoiture, n: Vector3, contact: Vector3, centr
 	c.v = 0.0
 	if not jeu.est_conduite(p):              # la voiture d'un client : le joueur n'y est pour rien
 		return vitesse
+	var faute := vers_joueur < vitesse * 0.5
 	if vitesse > 1.2 and temps - _dernier_choc > 8.0:
 		_dernier_choc = temps
 		_klaxonner(c.x, c.z, true)
-		Interface.notifier("Vous avez heurté une voiture : le conducteur klaxonne.", "attention")
+		Interface.notifier("Vous avez heurté une voiture : le conducteur klaxonne." if faute else "Une voiture vous a heurté.", "attention")
 	elif temps - _dernier_choc > 2.5:
 		_klaxonner(c.x, c.z, false)
-	Partie.emettre("circulation:choc", {"vitesse": vitesse, "modele": c.modele.id, "allure": allure})
+	Partie.emettre("circulation:choc", {"vitesse": vitesse, "modele": c.modele.id, "allure": allure, "faute": faute})
 	return vitesse
 
 

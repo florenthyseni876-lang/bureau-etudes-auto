@@ -92,7 +92,8 @@ func _process(_delta: float) -> void:
 		_verrou.lock()
 		chassis = _faits.get("dessous:" + id, {})
 		_verrou.unlock()
-		carrosserie.affiner_pieces_chassis(chassis)
+		if not chassis.is_empty():            # beaucoup de modèles à la suite : ce calcul a pu sortir de la mémoire partagée, les pièces restent simples
+			carrosserie.affiner_pieces_chassis(chassis)
 	if (levee or attendue) and dessous.tache < 0 and dessous.posee != dessous.version:
 		dessous.posee = dessous.version
 		dessous.tache = WorkerThreadPool.add_task(_calculer_dessous.bind(id, carrosserie.modele.car, carrosserie.modele.chassis_params, carrosserie.etat_chassis()), false, "dessous de la voiture")

@@ -188,6 +188,11 @@ func _regarder(dt: float, j: Dictionary) -> void:
 
 ## Voitures de police percutées, piétons renversés pendant la poursuite.
 func _chocs(j: Dictionary) -> void:
+	if j.au_volant and police.infractions.manoeuvre():      # même tolérance qu'en dehors d'une affaire
+		for u in engagees:
+			u.heurt = false
+		_au_contact = police.infractions.pieton_touche()
+		return
 	for u in engagees:
 		if u.heurt:
 			u.heurt = false
