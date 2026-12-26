@@ -440,6 +440,7 @@ func _process(delta: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam:
 		sirenes.suivre(unites, cam.global_position, delta)
+	hud.resserrer(jeu.hud.interieur)
 	hud.actualiser(affaire, delta)
 	_t_limite -= delta
 	if _t_limite <= 0.0 and jeu.mode == "volant":

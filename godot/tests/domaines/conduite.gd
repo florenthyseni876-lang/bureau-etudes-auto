@@ -421,7 +421,9 @@ func _test_ecran_interieur() -> Array:
 	var avant := [carte.guide.get_global_rect(), hud.panneau_fiche.get_global_rect()]
 	jeu.camera.changer_mode("interieur")
 	police.hud.ligne.visible = true
-	police.hud._etat.text = "[b]Police ★★★★★[/b] recherché"
+	police.set_process(false)            # la ligne est tenue par l'essai
+	police.hud.resserrer(true)
+	police.hud._etat.text = "[b]Police[/b]  ★★★★★  hors de vue : quittez la zone de recherche"
 	police.hud.ligne.reset_size()
 	var longue := "[b]Réparation, en cause : bobines d'allumage · Rivancel Morgane III 1.5 diesel 110[/b]\n[color=#fbb83f]▶ Commander à l'ordinateur du bureau (pas en stock) : bobines d'allumage[/color]\n\n[color=#7fe08a]➜ Étape suivante :[/color] montez la voiture sur le pont : arrêtez-la sur le marquage jaune, puis descendez (F).\n\n[color=#fbb83f]Objectif :[/color] [b]Devenir mécanicien au Garage du Coin[/b]\n[color=#c8ccd2]Rendre 5 voitures de plus\nEntretien : niveau 4 (vous : 1) — vidanges et filtres le font monter[/color]"
 	var simple := "[color=#fbb83f]Objectif :[/color] [b]Présentez-vous au comptoir du Garage du Coin[/b]\n[color=#c8ccd2]Roulez jusqu'au faisceau jaune, F pour descendre.[/color]"
@@ -473,6 +475,8 @@ func _test_ecran_interieur() -> Array:
 		if bords[n] > minf(gauche, 0.34):
 			defauts.append("%s jusqu'à %.0f %% de la largeur" % [n, bords[n] * 100.0])
 	police.hud.ligne.visible = false
+	police.hud.resserrer(false)
+	police.set_process(true)
 	# les autres vues ne changent pas
 	jeu.camera.changer_mode("poursuite")
 	await _images(4)

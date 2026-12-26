@@ -108,6 +108,16 @@ func titre_alerte() -> String:
 	return _titre.text if bandeau.visible else ""
 
 
+## Vue intérieure : la ligne passe sur deux lignes, aussi large que la fiche ; elle reste à gauche de la route et du rétroviseur.
+func resserrer(oui: bool) -> void:
+	var mode := TextServer.AUTOWRAP_WORD_SMART if oui else TextServer.AUTOWRAP_OFF
+	if _etat.autowrap_mode == mode:
+		return
+	_etat.autowrap_mode = mode
+	_etat.custom_minimum_size.x = 290.0 if oui else 0.0
+	ligne.reset_size()
+
+
 func actualiser(a: AffairePolice, dt: float) -> void:
 	_t += dt
 	_reste -= dt
