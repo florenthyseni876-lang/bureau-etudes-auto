@@ -40,7 +40,9 @@ static func _remplir(p: Panneau, s: PartieADeux) -> void:
 			for e: Dictionary in s.paies.engages:
 				if not e.get("fait", false):
 					p.texte(c, "Apport de %s mis de côté : réponse attendue." % Partie.euros(e.x))
-			p.texte(c, "Les clients et le stock sont ceux du garage de l'hôte ; chacun touche la paie des voitures qu'il rend et garde son expérience. " + ("" if s.hote() else "Votre propre partie est à l'abri : vous la retrouverez en partant. ")
+			if not s.hote():
+				p.texte(c, "[b]Pour commencer :[/b] allez au garage où travaille %s et accueillez un client au comptoir. Les étapes à suivre s'affichent à droite de l'écran." % s.ami)
+			p.texte(c, "Les clients et le stock sont ceux %s ; chacun touche la paie des voitures qu'il rend et garde son expérience. " % ("de votre garage" if s.hote() else "du garage de %s" % s.ami) + ("" if s.hote() else "Votre propre partie est à l'abri : vous la retrouverez en partant. ")
 				+ "Le menu et les fenêtres n'arrêtent plus le temps.")
 	(func() -> void:
 		for b in p.boutons():
@@ -89,7 +91,7 @@ static func _attente(p: Panneau, c: VBoxContainer, s: PartieADeux) -> void:
 	for i in mini(l.size(), 4):
 		lignes.append(["Adresse" if i == 0 else "ou", l[i]])
 	if l.is_empty():
-		lignes.append(["Adresse", "aucun réseau trouvé"])
+		lignes.append(["Adresse", "aucun réseau trouvé : vérifiez la connexion"])
 	if s.code != "":
 		lignes.append(["Code", " ".join(s.code.split(""))])
 	p.carte(c, "Votre partie est ouverte", "Donnez ceci à l'autre joueur : menu, « Jouer à deux », « Rejoindre ».", lignes, [["Fermer la partie", s.quitter]], PresenceAmi.VERT)
@@ -152,7 +154,7 @@ static func _pct(x: float) -> String:
 
 static func proposer_achat(s: PartieADeux, id: String) -> Panneau:
 	var b := Immobilier.bien(id)
-	return _apport(s, id, "Acheter à deux · %s" % b.nom, "Vous proposez votre apport à %s, qui répond par le sien. Le garage est acheté par une société commune : les parts suivent les apports, le reste du prix est emprunté. Il est géré dans la partie de l'hôte." % s.ami,
+	return _apport(s, id, "Acheter à deux · %s" % b.nom, "Vous proposez votre apport à %s, qui répond par le sien. Le garage est acheté par une société commune : les parts suivent les apports, le reste du prix est emprunté. Il est géré dans %s." % [s.ami, "votre partie" if s.hote() else "la partie de %s" % s.ami],
 		"Proposer à %s" % s.ami, func(x: float) -> String: return s.associes.proposer(id, x), "Annuler", Callable(), float(b.prix))
 
 
@@ -169,6 +171,10 @@ static func _apport(s: PartieADeux, id: String, titre: String, texte: String, ou
 	var c := p.corps()
 	p.texte(c, texte)
 	p.texte(c, "À vous deux, il faut apporter au moins %s (20 %% du prix)." % Partie.euros(Immobilier.apport(b)))
+	if s.hote():                        # l'achat se fait dans notre partie : autant le savoir avant de dire oui
+		var car := s.jeu.get_meta("carriere") as Carriere
+		if not car.immo.conditions_ok(b):
+			p.texte(c, "[color=#fbb83f]Pas encore possible, il vous manque : %s.[/color]" % ", ".join(ReglesCarriere.manquants(b.get("req", {}), car.profil())))
 	var somme := _saisie(p, c, "Votre apport (€)", str(int(clampf(minf(floorf(float(b.prix) / 2.0), reste), 1.0, maxf(1.0, floorf(Partie.argent))))), "", 9)
 	var g := HFlowContainer.new()
 	c.add_child(g)

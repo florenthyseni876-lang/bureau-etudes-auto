@@ -334,6 +334,8 @@ func _guide_pont() -> String:
 func _mettre_a_jour_hud() -> void:
 	hud.regler_performances(Reglages.afficher_performances)
 	hud.regler_compteur(voiture_conduite if mode == "volant" else null)
+	hud.ranger(mode == "volant" and camera.mode == "interieur", voiture_conduite.vitesse_kmh() if voiture_conduite else 0.0, get_process_delta_time(),
+		Carte.instance.guide if is_instance_valid(Carte.instance) else null)
 	var texte: String = _action_hud.texte
 	if mode == "pieton" and texte == "":
 		var v := voiture_proche()

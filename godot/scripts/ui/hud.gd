@@ -6,6 +6,12 @@ extends CanvasLayer
 ## Haut de la fiche d'objectifs (à droite) : sous la mini-carte (Carte.TAILLE_MINI = 170 px, à 16 px du bord) et la
 ## ligne de guidage qui la suit (52 px).
 const HAUT_FICHE := 16.0 + 170.0 + 52.0
+## Vue intérieure : la droite de l'écran est au rétroviseur et à la route. Le guidage et la fiche passent à gauche, sous l'heure.
+const HAUT_GAUCHE := 64.0
+const BAS_MINI := 48.0             ## la mini-carte y est en bas à gauche, au-dessus de l'aide des touches
+var interieur := false             ## au volant, vue intérieure
+var aide_entiere := false          ## touche I au volant : l'aide complète même en roulant
+var _arret := 0.0                  ## depuis combien de temps la voiture est arrêtée (s)
 var lbl_heure: Label
 var lbl_argent: Label
 var compteur: Compteur
@@ -135,6 +141,7 @@ func _ready() -> void:
 	panneau_perf = PanelContainer.new()
 	panneau_perf.add_theme_stylebox_override("panel", style_panneau(0.7))
 	panneau_perf.position = Vector2(16, 64)
+	panneau_perf.add_to_group("hud_gauche")
 	add_child(panneau_perf)
 	lbl_perf = Label.new()
 	lbl_perf.add_theme_font_size_override("font_size", 14)
@@ -155,6 +162,7 @@ func regler_ami(texte: String) -> void:
 		p.name = "Ami"
 		p.add_theme_stylebox_override("panel", style_panneau())
 		p.position = Vector2(16, 64)
+		p.add_to_group("hud_gauche")
 		add_child(p)
 		lbl_ami = Label.new()
 		lbl_ami.add_theme_font_size_override("font_size", 16)
@@ -204,8 +212,10 @@ func regler_action(texte: String, progression: float = -1.0) -> void:
 ## La fiche tient toujours dans l'écran : trop longue, elle s'écrit plus petit, puis sans les étapes déjà faites.
 func regler_fiche(texte: String) -> void:
 	texte = Interface.accorder(texte)
+	if interieur and not aide_entiere and _arret < 1.0:
+		texte = courte(texte)
 	panneau_fiche.visible = texte != ""
-	var place: float = (compteur.global_position.y if compteur.visible else compteur.get_viewport_rect().size.y) - HAUT_FICHE - 24.0
+	var place: float = panneau_fiche.get_viewport_rect().size.y - BAS_MINI - Carte.TAILLE_MINI - 8.0 - panneau_fiche.position.y - 24.0 if interieur else (compteur.global_position.y if compteur.visible else compteur.get_viewport_rect().size.y) - HAUT_FICHE - 24.0
 	if texte == _fiche_dite and is_equal_approx(place, _fiche_place):
 		return
 	_fiche_dite = texte
@@ -223,10 +233,65 @@ func regler_fiche(texte: String) -> void:
 			lbl_fiche.add_theme_font_size_override("italics_font_size", taille)
 			lbl_fiche.add_theme_font_size_override("bold_font_size", taille + 1)
 		lbl_fiche.text = texte if _fiche_essai < 3 else _sans_etapes_faites(texte)
+		if interieur and _fiche_essai == 5 and lbl_fiche.get_content_height() > place:      # colonne étroite : l'essentiel, sur moins de lignes
+			lbl_fiche.text = _essentiel(texte)
 		if _fiche_essai == 5 or lbl_fiche.get_content_height() <= place:
 			break
 		_fiche_essai += 1
 	panneau_fiche.reset_size()      # il ne rétrécit pas tout seul
+
+
+## Fiche en roulant : l'objectif est réduit à son titre, le reste est déjà court au volant.
+static func courte(texte: String) -> String:
+	var garde: Array[String] = []
+	var aide := false
+	for l: String in texte.split("\n"):
+		if l == "" or "Étape suivante" in l:
+			aide = false
+		if not aide:
+			garde.append(l)
+		if "Objectif :" in l:
+			aide = true
+	return "\n".join(garde).strip_edges()
+
+
+## Le strict nécessaire : ce qu'on fait, la prochaine étape, le titre de l'objectif, sans ligne vide.
+static func _essentiel(texte: String) -> String:
+	return "\n".join(Array(courte(texte).split("\n")).filter(func(l: String) -> bool: return l != "" and not "▶" in l and not "✓" in l and not "○" in l))
+
+
+## Place du guidage (Carte) et de la fiche : à droite sous la mini-carte, ou à gauche en vue intérieure. Appelé à chaque image.
+func ranger(en_vue_interieure: bool, vitesse_kmh: float, delta: float, guide: PanelContainer) -> void:
+	_arret = _arret + delta if vitesse_kmh < 2.0 else 0.0
+	if en_vue_interieure != interieur:
+		interieur = en_vue_interieure
+		aide_entiere = false
+		_fiche_place = -1.0
+		for p: PanelContainer in [guide, panneau_fiche]:
+			if p == null:
+				continue
+			p.set_anchors_preset(Control.PRESET_TOP_LEFT if interieur else Control.PRESET_TOP_RIGHT)
+			p.grow_horizontal = Control.GROW_DIRECTION_END if interieur or p == panneau_fiche else Control.GROW_DIRECTION_BEGIN
+			var large := 260.0 if p == guide else 314.0
+			p.offset_left = 16.0 if interieur else -16.0 - large
+			p.offset_right = 16.0 + large if interieur else -16.0
+			p.offset_top = HAUT_GAUCHE if interieur else (HAUT_FICHE - 44.0 if p == guide else HAUT_FICHE)
+			p.offset_bottom = p.offset_top
+			p.reset_size()
+		if is_instance_valid(Carte.instance):
+			Carte.instance.placer_mini(interieur)
+		if guide:
+			(guide.get_child(0) as BoxContainer).alignment = BoxContainer.ALIGNMENT_BEGIN if interieur else BoxContainer.ALIGNMENT_END
+	if not interieur:
+		return
+	var y := HAUT_GAUCHE
+	for c: Control in get_tree().get_nodes_in_group("hud_gauche"):      # police, autre joueur, performances : déjà sous l'heure
+		if c.is_visible_in_tree():
+			y = maxf(y, c.position.y + c.size.y + 8.0)
+	if guide and guide.visible:
+		guide.position.y = y
+		y += guide.size.y + 8.0
+	panneau_fiche.position.y = y
 
 
 static func _sans_etapes_faites(texte: String) -> String:

@@ -60,6 +60,8 @@ func tests() -> Array:
 		["Trente jours chez Brivio pendant que l'équipe du Garage du Coin travaille : paie, compte du garage, rentabilité ; contrat de flotte ; démission, revente", _test_cumul],
 		["Mode administrateur : niveaux, argent, faire venir un travail et une panne, pièces, travail fini, téléportation", _test_admin],
 		["Chez soi : logement acheté, ancienne voiture gardée puis reprise, nuit, coffre, garage à son compte, sauvegarde", _test_immo_jeu],
+		["Mécanicien dès l'entretien niveau 3 : ancienne partie promue au chargement, une seule fois ; travaux à sa portée, chez Ventoux aussi", _test_promotion_niveau_3],
+		["À deux : l'objectif de l'hôte ne parle pas de la voiture dont l'ami s'occupe ; une pièce n'est citée qu'une fois", _test_objectif_a_deux],
 	]
 
 
@@ -203,7 +205,7 @@ func _test_societe() -> Array:
 
 
 ## Nouvelle partie : sans emploi, aucun client n'arrive ; au comptoir, « Devenir apprenti » ; les clients arrivent alors,
-## avec des travaux de niveau 2 au plus ; 6 voitures et l'entretien au niveau 4 font de l'apprenti un mécanicien.
+## avec des travaux de niveau 2 au plus ; 6 voitures et l'entretien au niveau 3 font de l'apprenti un mécanicien.
 func _test_apprenti() -> Array:
 	var car := _car()
 	var a := jeu.atelier
@@ -230,11 +232,15 @@ func _test_apprenti() -> Array:
 	var arrive := not a.ordres.is_empty()
 	var niveau_ok := arrive and (a.ordres[0].ordre as Array).all(func(id: String) -> bool: return int(Catalogues.piece(id).niv) <= 2)
 	car.c.stats.jobs = 5
-	a.xp["entretien"] = 450.0
+	a.xp["entretien"] = ReglesCarriere.xp_niveau(3) - 1.0
+	car.c.stats.jobs = 9
+	var trop_tot := car.verifier_promotion()
+	car.c.stats.jobs = 5
+	a.xp["entretien"] = ReglesCarriere.xp_niveau(3)
 	car.voiture_rendue({"travaux": ["huile", "filtre_huile"], "part": 13.0})
 	var promu: bool = car.c.emp == "meca" and int(car.c.stats.vid) == 1
-	var ok: bool = aucun and tuto.begins_with("Présentez-vous") and embauche and arrive and niveau_ok and promu
-	return [ok, "sans emploi : pas de client (%s), objectif « %s » ; comptoir → apprenti : %s ; un client arrive (%s, %s) ; 6 voitures et entretien 4 → mécanicien : %s" % [
+	var ok: bool = aucun and tuto.begins_with("Présentez-vous") and embauche and arrive and niveau_ok and promu and not trop_tot
+	return [ok, "sans emploi : pas de client (%s), objectif « %s » ; comptoir → apprenti : %s ; un client arrive (%s, %s) ; 6 voitures et entretien 3 → mécanicien : %s" % [
 		aucun, tuto, embauche, a.ordres[0].nom if arrive else "-", "niveau ≤ 2" if niveau_ok else "niveau trop élevé", promu]]
 
 
@@ -292,9 +298,13 @@ func _test_ventoux() -> Array:
 	PanneauxAtelier.presentation_garage(a, "garage2")
 	var grise := not _panneau().appuyer("Passer l'entretien d'embauche")
 	Interface.fermer_tout()
-	a.xp = {"entretien": 900.0, "freinage": 900.0}
+	a.xp = {"entretien": 900.0, "freinage": ReglesCarriere.xp_niveau(3) - 1.0}      # freinage niveau 2 : il en faut 3
 	a.reputation = 40.0
 	car.c.dipl["cap"] = 1
+	PanneauxAtelier.presentation_garage(a, "garage2")
+	grise = grise and "Freinage : niveau 3" in MotsBE.lu(_panneau()) and not _panneau().appuyer("Passer l'entretien d'embauche")
+	Interface.fermer_tout()
+	a.xp["freinage"] = ReglesCarriere.xp_niveau(3)
 	PanneauxAtelier.presentation_garage(a, "garage2")
 	var lance := _panneau().appuyer("Passer l'entretien d'embauche")
 	await _images(2)
@@ -2574,3 +2584,82 @@ func _test_buts() -> Array:
 	Interface.fermer_tout()
 	r.rendu = devant.get_child_count() == 0 and "Essai de message." in Interface.notifications_visibles()
 	return [r.values().all(func(v: bool) -> bool: return v), str(r)]
+
+
+func _test_objectif_a_deux() -> Array:
+	var a := jeu.atelier
+	(jeu.get_meta("carriere") as Carriere).embaucher("apprenti")
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x)
+	var l := []
+	for i in 2:
+		var o := a.faire_venir_client(true, {"travaux": ["batterie"], "nom": "Batterie", "rend": false})
+		a.accepter(o)
+		l.append(o)
+	var qui := a.qui
+	a.qui = "h"
+	l[0].resp = "g"
+	l[1].resp = "h"
+	var la_mienne: bool = PremierClient.premiere(a).get("id", "") == l[1].id
+	var aide := str(PremierClient.etape(a).aide)
+	l[1].resp = "g"
+	var plus_rien := PremierClient.premiere(a).is_empty()
+	a.qui = qui
+	for o: Dictionary in l:
+		o.resp = ""
+	var pieces: Dictionary = PremierClient.pieces(a, l[0])
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x)
+	var s := jeu.get_node("PartieADeux") as PartieADeux      # l'hôte sans les conditions l'apprend avant de dire oui
+	a.reputation = 0.0
+	s._hote = true
+	var p := PanneauxReseau.repondre_achat(s, "garage5", 12000.0)
+	var dit := MotsBE.lu(p)
+	p.fermer()
+	s._hote = false
+	var prevenu := "il vous manque : " in dit
+	var refus := (jeu.get_meta("carriere") as Carriere).immo.acheter_a_deux("garage5", 9000.0, 9000.0, "x", "Tom")
+	return [la_mienne and plus_rien and prevenu and "Il manque à l'hôte" in refus and pieces.prendre.size() + pieces.rupture.size() == 1, refus + " ; hôte prévenu %s ; " % prevenu + "la mienne %s ; tout à l'ami : rien à dire %s ; pièces citées %s ; « %s »" % [la_mienne, plus_rien, pieces, aide]]
+
+
+## Une partie d'avant, apprenti déjà au niveau 3 : mécanicien au chargement, sans attendre ; ensuite plus rien ne change. Puis 120 clients au
+## Garage du Coin et 120 chez Ventoux (freinage 3) : aucun travail au-dessus de ses niveaux.
+func _test_promotion_niveau_3() -> Array:
+	var car := _car()
+	var a := jeu.atelier
+	car.embaucher("apprenti")
+	car.c.stats.jobs = 8
+	car.c.stats.vid = 1
+	car.c.stats.paid = 8
+	a.xp = {"entretien": ReglesCarriere.xp_niveau(3) + 5.0}
+	var partie: Dictionary = JSON.parse_string(JSON.stringify(Sauvegarde.vers_dictionnaire()))
+	var dits := []
+	Interface.detournees = dits
+	Sauvegarde.appliquer(partie.duplicate(true))
+	car = _car()
+	var promu: bool = car.c.emp == "meca"
+	var relue: Dictionary = JSON.parse_string(JSON.stringify(Sauvegarde.vers_dictionnaire()))
+	Sauvegarde.appliquer(relue)
+	car.nouveau_jour(Partie.jour)
+	car.voiture_rendue({"travaux": ["batterie"], "part": 5.0})
+	var fois := dits.filter(func(x: Variant) -> bool: return "vous nomme mécanicien" in str(x)).size()
+	Interface.detournees = null
+	var but := car.objectif_courant()
+	var trop: Array[String] = []
+	var faits := {}
+	for lieu: Array in [["meca", "garage1", {"entretien": 3}], ["ventoux", "garage2", {"entretien": 5, "freinage": 3}]]:
+		car.embaucher(lieu[0])
+		a.xp = {}
+		for k: String in lieu[2]:
+			a.xp[k] = ReglesCarriere.xp_niveau(int(lieu[2][k]))
+		for i in 120:
+			var ctx := a._contexte(lieu[1])
+			ctx.rendues = 20
+			var t := ReglesAtelier.choisir_travail(ctx, {}, "clio4" if i % 2 == 0 else "p208", a._rng)
+			for id: String in t.get("ordre", []) + ([t.symp.c] if t.has("symp") and t.symp is Dictionary else []):
+				faits[lieu[0] + ":" + id] = true
+				var p := Catalogues.piece(id)
+				if a.niveau(str(p.comp)) < int(p.niv) or int(p.niv) > int(car.employeur().niveauxAutorises):
+					trop.append("%s : %s" % [lieu[0], id])
+	return [promu and fois == 1 and str(but.get("titre", "")) == "Passer le CAP de maintenance" and trop.is_empty() and faits.size() > 6,
+		"au chargement %s, annoncée %d fois ; objectif ensuite : « %s », %s ; %d travaux différents, trop difficiles : %s" % [promu, fois, but.get("titre", ""), str(but.get("aide", "")).replace("\n", " / "), faits.size(), "aucun" if trop.is_empty() else ", ".join(trop.slice(0, 5))]]

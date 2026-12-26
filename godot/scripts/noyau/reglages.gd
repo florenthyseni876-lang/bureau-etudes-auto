@@ -59,7 +59,7 @@ const ACTIONS := {
 	"noir": ["Travail au noir (à pied)", [KEY_N], [JOY_BUTTON_DPAD_LEFT], []],
 	"biens": ["Mes biens (à pied)", [KEY_B], [JOY_BUTTON_DPAD_RIGHT], []],
 	"message": ["Message à l'autre joueur (jeu à deux)", [KEY_T], [], []],
-	"fiche": ["Replier la fiche de travail (à pied)", [KEY_I], [], []],
+	"fiche": ["Replier ou déplier la fiche de travail", [KEY_I], [], []],
 	"onglet_suivant": ["Onglet suivant", [KEY_PAGEDOWN], [JOY_BUTTON_RIGHT_SHOULDER], []],
 	"onglet_precedent": ["Onglet précédent", [KEY_PAGEUP], [JOY_BUTTON_LEFT_SHOULDER], []],
 }
@@ -81,7 +81,7 @@ const CONTEXTES := {
 	"accelerer": "volant", "freiner": "volant", "frein_main": "volant", "vue": "volant", "klaxon": "volant",
 	"rapport_plus": "volant", "rapport_moins": "volant",
 	"courir": "pieton", "accroupir": "pieton", "guide": "pieton", "travail_auto": "pieton",
-	"carte": "jeu", "carriere": "pieton", "vue_atelier": "pieton", "noir": "pieton", "biens": "pieton", "message": "jeu", "fiche": "pieton",
+	"carte": "jeu", "carriere": "pieton", "vue_atelier": "pieton", "noir": "pieton", "biens": "pieton", "message": "jeu", "fiche": "jeu",
 	"onglet_suivant": "panneau", "onglet_precedent": "panneau",
 }
 ## Actions que le joueur peut réattribuer dans le menu (touche principale).
