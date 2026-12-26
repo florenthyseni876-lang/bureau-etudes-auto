@@ -8,6 +8,7 @@ func tests() -> Array:
 		["Réseau de la version web : autoroute, nationales, échangeurs", _test_reseau],
 		["Limitations et route sous la voiture", _test_limites],
 		["Les Pins construits à l'approche : garage, concessions, zones", _test_pins],
+		["Quartier qui arrive : rien de montré avant d'être regroupé", _test_arrivee],
 		["Voies dégagées sur toutes les routes des régions", _test_voies],
 		["Port-Neuf : quai, conteneurs, lieux, mer infranchissable", _test_port],
 		["Valcombe : village, garage, casse, occasions, champs", _test_valcombe],
@@ -282,6 +283,38 @@ func _mesurer_passage(pts: PackedVector2Array, garage: String) -> Array:
 	var ok: bool = st.tranche_max_ms <= 12.0 and pire <= 33.0 and construit and memoire1 - memoire0 < 300.0
 	return [ok, "%.2f km en %d images (%.0f s de jeu) ; pire image %.1f ms à %.0f m ; plus longue tranche de construction %.1f ms (visé 4 ms) ; %d/%d unités prêtes ; %s construit en route : %s ; mémoire +%.0f Mo, nœuds +%d" % [
 		c.longueur / 1000.0, images, images / 60.0, pire, pire_a, st.tranche_max_ms, st.construites, st.unites, garage, construit, memoire1 - memoire0, noeuds1 - noeuds0]]
+
+
+## Un quartier se construit en plusieurs images : ses centaines de petites pièces ne se dessinent jamais une par une.
+func _test_arrivee() -> Array:
+	await _nouveau_jeu()
+	var reg := _regions()
+	var cam := Camera3D.new()
+	jeu.add_child(cam)
+	cam.current = true
+	cam.global_position = Vector3(0, 3, 1400)
+	var pire := 0
+	var images := 0
+	var calmes := 0
+	while calmes < 20 and images < 6000:
+		await get_tree().process_frame
+		images += 1
+		calmes = calmes + 1 if reg.pret() else 0
+		pire = maxi(pire, _pieces_montrees(reg))
+	var fin := _pieces_montrees(reg)
+	var construit := Garage.de_zone("garage8") != null and Garage.de_zone("garage8").is_visible_in_tree()
+	for c: Concession in get_tree().get_nodes_in_group("concessions"):
+		construit = construit and (c.is_visible_in_tree() or not c.construit or not c.progressif)      # celles de la ville sont masquées, au loin
+	cam.queue_free()
+	return [construit and calmes >= 20 and pire <= fin + 60, "Les Pins en %d images : %d maillages montrés au plus pendant l'arrivée, %d une fois finie ; garage et concessions montrés : %s" % [images, pire, fin, construit]]
+
+
+func _pieces_montrees(reg: Regions) -> int:
+	var n := 0
+	for m: Node in reg.find_children("*", "MeshInstance3D", true, false):
+		if (m as MeshInstance3D).is_visible_in_tree():
+			n += 1
+	return n
 
 
 func _test_port() -> Array:
@@ -865,6 +898,20 @@ func _test_trafic_joueur() -> Array:
 	client.u = 8.0
 	t.choc_joueur(c.i, client, Vector3(sens.x, 0, sens.y), Vector3(c.x + sens.x * 2.2, 0.5, c.z + sens.y * 2.2), Vector3(c.x + sens.x * 4.4, 0, c.z + sens.y * 4.4))
 	Partie.evenement.disconnect(lire)
+	# police plus douce, en région aussi : un accrochage n'ouvre rien, un vrai choc si
+	var inf := (jeu.get_node("Police") as Police).infractions
+	var ouverts := []
+	(jeu.get_node("Police") as Police).active = true
+	for u: float in [3.0, 8.0]:
+		inf._choc = {}
+		c.v = 0.0
+		p.ry = c.ry + PI
+		p.u = u
+		t.choc_joueur(c.i, p, Vector3(sens.x, 0, sens.y), Vector3(c.x + sens.x * 2.2, 0.5, c.z + sens.y * 2.2), Vector3(c.x + sens.x * 4.4, 0, c.z + sens.y * 4.4))
+		ouverts.append(not inf._choc.is_empty())
+	inf._choc = {}
+	if ouverts != [false, true]:
+		erreurs.append("accrochage puis vrai choc : %s" % [ouverts])
 	if fautes != [false, true]:
 		erreurs.append("fautes %s au lieu de [false, true]" % [fautes])
 	p.ry = cap_avant

@@ -14,6 +14,9 @@ extends RefCounted
 const TOLERANCE := 10.0            ## km/h au-dessus de la limite avant qu'on s'en aperçoive
 const ALLURE_CHOC := 2.5           ## m/s : en dessous, un contact n'est pas une infraction
 
+const CHOC_LEGER := 4.0            ## m/s de rapprochement (14 km/h) : contre une voiture de la rue, un accrochage de manœuvre, pas une affaire
+const CHOC_PATROUILLE := 5.6       ## m/s (20 km/h) : contre une patrouille, un accrochage (135 €, 2 points), pas un refus d'obtempérer
+
 var police: Police
 ## Voiture → {inf: [{txt, fix, g (gravité)}], ct_jours (contrôle technique encore valable)} ; non branchée : tout est conforme
 var conformite := Callable()
@@ -47,18 +50,25 @@ func reinitialiser() -> void:
 
 
 ## Choc par la faute du joueur contre une voiture de police (hors affaire) : poursuite immédiate (niveau 2).
-func choc_police(u: UnitePolice) -> void:
+func choc_police(u: UnitePolice, vitesse := INF) -> void:
 	var v := police.jeu.voiture_conduite
 	if v and manoeuvre():
 		return                        # il sortait une voiture du garage au pas
 	if not (occupee.is_valid() and occupee.call()):
-		_rendre(u, {"type": "police"}, "choc", {"niveau": 2})
+		if vitesse < CHOC_PATROUILLE:
+			_rendre(u, {"type": "accrochage"}, "choc", {})
+		else:
+			_rendre(u, {"type": "police"}, "choc", {"niveau": 2})
 
 
 ## Événement du bus : choc du joueur contre une voiture de la ville. `allure` : vitesse du joueur juste avant (m/s).
 func choc_ville(d: Dictionary) -> void:
-	if absf(d.get("allure", 0.0)) >= ALLURE_CHOC and d.get("faute", true):
+	if absf(d.get("allure", 0.0)) >= ALLURE_CHOC and d.get("faute", true) and float(d.get("vitesse", INF)) >= CHOC_LEGER:
 		_choc = {"type": "accident"}
+
+
+func oublier_appel() -> void:
+	_appel = {}
 
 
 func etape(dt: float) -> void:

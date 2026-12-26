@@ -1312,8 +1312,11 @@ func avancer() -> void:
 
 func _process(delta: float) -> void:
 	avancer()
-	if Input.is_action_just_pressed("fiche") and jeu.mode == "pieton" and not get_tree().paused and Interface.touches_libres() and not Interface.bloque_le_jeu():
-		Reglages.modifier("fiche_repliee", not Reglages.fiche_repliee)
+	if Input.is_action_just_pressed("fiche") and (jeu.mode == "pieton" or jeu.hud.interieur) and not get_tree().paused and Interface.touches_libres() and not Interface.bloque_le_jeu():
+		if jeu.mode == "pieton":
+			Reglages.modifier("fiche_repliee", not Reglages.fiche_repliee)
+		else:                          # en vue intérieure : l'aide complète, même en roulant
+			jeu.hud.aide_entiere = not jeu.hud.aide_entiere
 		_hud_t = 0.0
 	for o: Dictionary in ordres:
 		_visuels(o, delta)
@@ -1816,6 +1819,16 @@ func prendre_besoins(zone: String) -> int:
 		if prendre_etagere(zone, id) == "":
 			n += 1
 	return n
+
+
+## Ce qu'on dit après avoir pris les pièces : combien, et, s'il en reste faute de place, pourquoi et quoi faire (« 0 pièce prise » n'aidait personne).
+func dire_prises(zone: String, n: int) -> void:
+	if not mandataire.is_valid() and inventaire.plein() and not (besoins(zone)[0] as Array).is_empty():
+		var usagees := inventaire.objets.any(func(it: Dictionary) -> bool: return it.k == "usagee" and not InventaireAtelier.bloquee(it, ordres))
+		Interface.notifier("Inventaire plein (%d/%d)%s : %s." % [inventaire.objets.size(), ReglesAtelier.INV_MAX, "" if n == 0 else ", %d pièce(s) prise(s) seulement" % n,
+			"jetez ou revendez vos pièces usagées à l'établi" if usagees else "montez d'abord les pièces que vous portez, ou rendez une voiture"], "attention")
+		return
+	Interface.notifier("%d pièce(s) prise(s) à l'étagère." % n, "bien")
 
 
 ## Achat au comptoir de Pièces Auto Express (js/41 shop) : la pièce va dans l'inventaire ; remboursée à la facture.

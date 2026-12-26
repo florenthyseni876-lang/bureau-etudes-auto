@@ -68,7 +68,9 @@ func _monter() -> void:
 		b.add_theme_font_size_override("font_size", 13)
 		_ligne_cases.add_child(b)
 		for etat: String in ["normal", "hover", "pressed", "disabled", "hover_pressed"]:
-			var fond := b.get_theme_stylebox(etat).duplicate() as StyleBox
+			if not Interface.theme_jeu.has_stylebox(etat, "Button"):
+				continue
+			var fond := Interface.theme_jeu.get_stylebox(etat, "Button").duplicate() as StyleBox      # pas encore à l'écran : le thème du jeu, pas celui de Godot
 			fond.content_margin_left = 5.0
 			fond.content_margin_right = 5.0
 			b.add_theme_stylebox_override(etat, fond)
@@ -202,7 +204,7 @@ func _afficher(msg: String) -> void:
 	_progres.max_value = r.etapes.size()
 	_progres.value = r.etape
 	_ligne_cases.visible = fp
-	atelier.custom_minimum_size.y = (158.0 if fp else 270.0) if serre() else 300.0 if fp else 372.0      # tout tient sans défiler, même à 1366×768
+	atelier.custom_minimum_size.y = (158.0 if fp else 270.0) if serre() else 286.0 if fp else 372.0      # tout tient sans défiler, même à 1366×768
 	_rapide.visible = not fp and not r.fini()
 	_prendre.visible = not r.fini()
 	_prendre.text = "Rendre la main" if fp else "Prendre la place de l'ingénieur"

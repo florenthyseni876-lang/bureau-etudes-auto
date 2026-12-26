@@ -72,6 +72,7 @@ void fragment() {
 	ligne = PanelContainer.new()
 	ligne.add_theme_stylebox_override("panel", Hud.style_panneau(0.85))
 	ligne.position = Vector2(16, 64)
+	ligne.add_to_group("hud_gauche")
 	ligne.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(ligne)
 	_etat = RichTextLabel.new()

@@ -54,6 +54,7 @@ var recherche := {}                     ## point de recherche : {p, voie, s, gen
 var t_recherche := 0.0
 var dernier_vu := false                 ## elle est déjà allée au dernier point connu
 var t_gene := 0.0                       ## marche arrière en cours pour contourner une voiture garée (s)
+var force_heurt := 0.0                  ## m/s de rapprochement de ce choc
 var heurt := false                      ## percutée par la faute du joueur (consommé par l'affaire en cours)
 var sirene := true                      ## sirène en marche avec les gyrophares (coupée sur un barrage)
 var obstacle := {}                      ## description pour la circulation : {x, z, ry, L, W, v}

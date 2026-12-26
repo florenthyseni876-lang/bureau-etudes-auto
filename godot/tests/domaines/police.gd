@@ -20,6 +20,7 @@ func tests() -> Array:
 		["La voiture d'un client touche une patrouille ou une voiture de la ville : le joueur n'y est pour rien", _test_choc_client],
 		["Une voiture de la ville fonce sur le joueur : il n'est pas fautif ; il en percute une à l'arrêt : il l'est", _test_choc_faute],
 		["Pendant une affaire aussi : un contact au pas, devant le garage, n'est pas un refus de s'arrêter", _test_manoeuvre_affaire],
+		["Police plus douce : accrochages mesurés en jouant sans suite, petit choc avec une patrouille à 135 €, vrai choc inchangé, la nuit ferme une affaire à une étoile", _test_douce],
 		["Refus de s'arrêter, choc, fuite pendant le contrôle", _test_refus],
 		["Police semée : zone de recherche, avis dû par courrier", _test_semee],
 		["Réponses au policier : payer, contester, s'excuser", _test_reponses],
@@ -266,7 +267,7 @@ func _test_bareme() -> Array:
 	var ecarts: Array[String] = []
 	for c: Dictionary in ref.bareme:
 		var b := BaremePolice.calculer(c.inf)
-		if b.montant != c.attendu.montant or b.points != int(c.attendu.points) or b.texte != c.attendu.texte:
+		if b.montant != c.attendu.montant or b.points != int(c.attendu.points) or b.texte != _texte_du_jeu(c.attendu.texte):
 			ecarts.append("%s : %s au lieu de %s" % [c.inf, b, c.attendu])
 	return [ecarts.is_empty() and ref.bareme.size() >= 25, "%d cas ; écarts : %s" % [ref.bareme.size(), ecarts]]
 
@@ -884,7 +885,7 @@ func _test_courrier() -> Array:
 		if n is RichTextLabel or n is Label:
 			textes.append(n.text)
 	var tout := "\n".join(textes)
-	r.onglet = tout.contains("8/12") and tout.contains("1 avis à recevoir") and tout.contains("PV-0002") and tout.contains("Feu rouge non respecté")
+	r.onglet = tout.contains("8/12") and tout.contains("1 amende à recevoir") and tout.contains("PV-0002") and tout.contains("Feu rouge non respecté")
 	c.fermer()
 	# limitation au compteur
 	jeu.voiture.placer(Vector3(150 - 3.2, 0, 60), 0.0)
@@ -1167,4 +1168,54 @@ func _test_manoeuvre_affaire() -> Array:
 		p.circulation.vider()
 		p.reinitialiser()
 	jeu.voiture.physique.u = 0.0
+	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
+## Les textes du web, dits plus simplement dans le jeu : mêmes montants, mêmes points, mêmes motifs.
+static func _texte_du_jeu(web: String) -> String:
+	for r: Array in [["Collision avec un véhicule (défaut de maîtrise)", "Collision avec un véhicule"], ["(fuite devant la police)", "(vous ne vous êtes pas arrêté)"],
+			["Véhicule non conforme", "Voiture modifiée sans autorisation"], ["non homologuées", "non autorisées"], ["permis invalidé", "permis invalidé (plus aucun point)"],
+			["(contrôle technique valable : amende réduite)", "(contrôle technique à jour : amende réduite de moitié)"],
+			["(voiture très modifiée : amende majorée)", "(très modifiée et sans contrôle technique : amende plus forte)"]]:
+		web = web.replace(r[0], r[1])
+	return web
+
+
+func _test_douce() -> Array:
+	var p := _police()
+	p.auto = false
+	var inf := p.infractions
+	var r := {}
+	# les cinq accrochages les plus forts d'une partie jouée (m/s), puis un choc à 30 km/h contre une voiture arrêtée
+	var restes := []
+	for c: Array in [[1.7, 2.5], [2.2, -2.2], [1.3, 2.55], [2.0, 2.77], [1.8, 2.6], [3.9, 6.0], [4.1, 6.0], [8.3, 8.3]]:
+		inf._choc = {}
+		inf.choc_ville({"vitesse": c[0], "allure": c[1], "faute": true})
+		restes.append(inf._choc.is_empty())
+	r.rue = restes == [true, true, true, true, true, true, false, false]
+	# patrouille, hors affaire puis pendant : petit choc, vrai choc
+	for cas: Array in [["petit", 4.0, 1, "accrochage", 135.0], ["fort", 9.0, 2, "police", 2250.0]]:
+		var u := _derriere(p, 0.0)
+		p.auto = false
+		jeu.voiture.placer(Vector3(-20.0, 0, 3.2), 0.0)
+		inf.choc_police(u, cas[1])
+		r[cas[0]] = p.affaire != null and p.affaire.niveau == cas[2] and p.affaire.infractions[0].type == cas[3] and p.affaire.total().montant == cas[4]
+		u = _derriere(p, 0.0)
+		p.auto = false
+		p.lancer_affaire(u, {"type": "vitesse", "exces": 12.0, "limite": 50, "vitesse": 62.0}, "temoin")
+		jeu.voiture.placer(Vector3(-20.0, 0, 3.2), 0.0)
+		u.heurt = true
+		u.force_heurt = cas[1]
+		p.affaire._chocs(p.joueur())
+		r[cas[0] + "_pendant"] = (p.affaire.niveau >= 2) == (cas[2] == 2) and p.affaire.infractions.any(func(i: Dictionary) -> bool: return i.type == cas[3])
+	# la nuit : une étoile s'éteint, sans courrier ; deux étoiles restent
+	for niveau: int in [1, 2]:
+		var u := _derriere(p, 0.0)
+		p.auto = false
+		p.lancer_affaire(u, {"type": "feu"}, "temoin", {"niveau": niveau})
+		inf._appel = {"infraction": {"type": "accident"}, "t": 5.0, "p": Vector2.ZERO}
+		Partie.minute = 22.0 * 60.0
+		(jeu.get_meta("carriere") as Carriere).immo.dormir("appart")
+		r["nuit_%d" % niveau] = (p.affaire == null) == (niveau == 1) and p.dossier.dettes.is_empty() and inf._appel.is_empty()
+	p.reinitialiser()
 	return [r.values().all(func(b: bool) -> bool: return b), str(r)]

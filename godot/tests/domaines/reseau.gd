@@ -330,6 +330,11 @@ func _test_sommeil() -> Array:
 	r.seul = Partie.jour == 1 and s.sommeil.moi
 	s.sommeil.avancer(SommeilADeux.PATIENCE + 1.0)
 	r.releve = not s.sommeil.moi
+	# chacun a une affaire à une étoile avec la police : la nuit passée à deux ferme les deux
+	var police := jeu.get_node("Police") as Police
+	police.auto = false
+	police.lancer_affaire(police.nouvelle(Vector2(100.0, 3.2), PI * 0.5, "patrouille"), {"type": "feu"}, "temoin")
+	r.affaires = police.affaire != null and await b.dire("ouvrir_affaire") == true
 	# l'invité d'abord, l'hôte ensuite : le jour suivant, une seule fois, pour les deux
 	var jours := []
 	var note := func(j: int) -> void: jours.append(j)
@@ -341,6 +346,7 @@ func _test_sommeil() -> Array:
 	r.matin = Partie.jour == 2 and Partie.minute < 720.0 and jours == [2]
 	Partie.nouveau_jour.disconnect(note)
 	r.chez_lui = not (await _vu(b, func(x: Dictionary) -> bool: return x.jour == 2 and x.minute == Partie.minute)).is_empty()
+	r.oubliees = police.affaire == null and await b.dire("affaire_ouverte") == false
 	r.reveilles = not s.sommeil.moi and not s.sommeil.ami
 	# seul, on dort comme avant
 	await b.dire("quitter_a_deux")

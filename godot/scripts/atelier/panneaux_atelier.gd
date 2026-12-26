@@ -384,9 +384,11 @@ static func etagere(a: Atelier, zone: String) -> Panneau:
 		p.carte(o_pieces, "Pièces des voitures en cours", _noms_comptes(prendre), [],
 			[["Prendre les pièces des voitures en cours", func() -> void:
 				var n := a.prendre_besoins(zone)
-				Interface.notifier("%d pièce(s) prise(s) à l'étagère." % n, "bien")
+				a.dire_prises(zone, n)
 				var reste := a.besoins(zone)
-				if (reste[0] as Array).is_empty() and (reste[1] as Array).is_empty():
+				if a.inventaire.plein() and not (reste[0] as Array).is_empty() and not a.mandataire.is_valid():
+					p.fermer()                      # plus de place : l'aide montre l'établi
+				elif (reste[0] as Array).is_empty() and (reste[1] as Array).is_empty():
 					p.fermer()                      # tout est pris : au travail
 				else:
 					_rafraichir(p, rouvrir), true, true]], ORANGE)

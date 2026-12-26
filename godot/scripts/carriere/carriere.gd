@@ -47,6 +47,7 @@ func _init() -> void:
 	arnaque = Arnaque.new(self)
 	c.arn = arnaque.s
 	marque = EntrepriseBE.new()
+	Sauvegarde.apres_chargement.connect(_au_chargement)
 	immo = Immobilier.new(self)
 	logis = Logements.new()
 	logis.carriere = self
@@ -289,7 +290,7 @@ func travailler_au_coin() -> bool:
 	return embaucher("patron")
 
 
-## Promotion d'apprenti à mécanicien (js/42 promoCheck) : 6 voitures rendues et le niveau 4 en entretien.
+## Promotion d'apprenti à mécanicien (js/42 promoCheck) : 6 voitures rendues et le niveau 3 en entretien (ReglesCarriere.promotion).
 func verifier_promotion() -> bool:
 	var pr := ReglesCarriere.promotion()
 	if c.emp == "apprenti" and int(c.stats.jobs) >= int(pr.jobs) and niveau("entretien") >= int(pr.niv):
@@ -297,6 +298,12 @@ func verifier_promotion() -> bool:
 		Interface.notifier("Le patron vous nomme mécanicien : %d %% de la main-d'œuvre pour vous au lieu de %d %%, et des travaux plus délicats." % [int(float(ReglesCarriere.emploi("meca").part) * 100.0), int(float(ReglesCarriere.emploi("apprenti").part) * 100.0)], "bien")
 		return true
 	return false
+
+
+## Partie enregistrée quand il fallait le niveau 4 : promu tout de suite, sans attendre la prochaine voiture. Pas chez l'hôte : sa partie n'est pas la nôtre.
+func _au_chargement() -> void:
+	if not Partie.invite:
+		verifier_promotion()
 
 
 ## Mode administrateur (js/54) : l'argent remonte dès qu'il passe sous la moitié.

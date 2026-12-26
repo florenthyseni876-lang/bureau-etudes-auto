@@ -81,6 +81,10 @@ Plus rien.
 | Commandes tactiles, téléphone (`40`, `11`, `54-meca-gestion-telephone`, `52-meca-virage-tactile`) | Jeu Steam : clavier, souris et manette ; interface adaptée au Steam Deck |
 | Jeu à deux par PeerJS avec un code de 6 lettres (`56`) | Adresse et code, ou invitation Steam (préparée, jamais essayée avec le vrai Steam) |
 | La première infraction amène toujours une patrouille (`62`) | Non : trop de police dès le début |
+| Tout contact avec une voiture de la rue à plus de 9 km/h est une infraction (`62`) | Police plus douce (demandée par le joueur) : sous 4 m/s de choc (14 km/h de rapprochement), un accrochage n'ouvre aucune affaire, le conducteur klaxonne seulement ; ville et régions |
+| Toucher une patrouille vaut un refus d'obtempérer : 2 250 € et 10 points (`62`) | Sous 5,6 m/s de choc (20 km/h) : accrochage à 135 € et 2 points, sans refus d'obtempérer ; au-delà, comme le web |
+| Dormir ne change rien à une affaire en cours (`62`) | Une nuit ferme une affaire à une étoile, sans courrier ; à deux, chez l'hôte et chez l'invité. À partir de deux étoiles, comme le web |
+| Le joueur est fautif même si l'autre voiture lui fonce dessus (`62`) | Non, si l'essentiel du choc vient de l'autre ; et le choc d'une voiture de client n'est jamais le sien |
 | Diamètre de braquage calculé (`40p`) | Valeur de la fiche de chaque modèle |
 | Panne ou manque de liquide (`63b`, `58`) | Même effet, mais jamais d'immobilisation ni de réparation imposée (règle du joueur) |
 | Rendre la voiture d'un automobiliste sans l'avoir réparée (`63`) | Refusé ; on peut renoncer sans pénalité |
@@ -274,6 +278,8 @@ Les douze manques relevés (E1 à E12) sont corrigés.
 | Couper le son ou les animations dans chaque page | Réglages généraux du jeu |
 | Carrosserie et moteur en dessins ou en 3D au choix | 3D d'abord, dessin de profil là où il sert |
 | Installation sur téléphone, mise à jour, commandes tactiles | Sans objet sur Steam |
+| Promotion d'apprenti à mécanicien au Garage du Coin : 6 voitures et entretien niveau 4 | 6 voitures et entretien niveau 3 (`ReglesCarriere.PROMOTION_NIVEAU`), décidé par le joueur |
+| Embauche chez Ventoux : freinage niveau 5 (avec entretien 5, réputation 35, CAP) | Freinage niveau 3 (`ReglesCarriere.NIVEAUX_EMBAUCHE`), le reste inchangé, décidé par le joueur |
 
 ## Tableau par page
 

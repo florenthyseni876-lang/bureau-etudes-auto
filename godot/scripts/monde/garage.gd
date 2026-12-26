@@ -108,6 +108,7 @@ func _construire() -> void:
 		return
 	style = GarageStyles.de(zone_id)
 	par_zone[zone_id] = self
+	visible = not progressif       # montré une fois regroupé : d'ici là, des centaines d'objets à dessiner un par un
 	largeur = float(zone.w)
 	profondeur = float(zone.d)
 	hauteur = float(zone.H)
@@ -168,6 +169,7 @@ func _construire() -> void:
 			else:
 				(gi as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_regler_ombres_interieur(false)
+	visible = true
 	construit = true
 
 

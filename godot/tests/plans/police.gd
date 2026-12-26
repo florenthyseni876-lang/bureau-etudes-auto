@@ -106,7 +106,7 @@ func _plan_barrage() -> void:
 func _plan_amendes() -> void:
 	var p := jeu.get_node("Police") as Police
 	p.dossier.sanctionner(["Excès de vitesse de 24 km/h (limite 50 km/h)"], 135.0, 2, "Rue Principale", "payée")
-	p.dossier.sanctionner(["Feu rouge non respecté", "Refus d'obtempérer (fuite devant la police)"], 1635.0, 6, "Avenue Centrale", "payée")
+	p.dossier.sanctionner(["Feu rouge non respecté", "Refus d'obtempérer (vous ne vous êtes pas arrêté)"], 1635.0, 6, "Avenue Centrale", "payée")
 	p.dossier.dettes.append({"montant": 68.0, "points": 1, "jour": 1, "motifs": ["Excès"]})
 	var c := Carnet.ouvrir(jeu)
 	for i in c.nombre_onglets():

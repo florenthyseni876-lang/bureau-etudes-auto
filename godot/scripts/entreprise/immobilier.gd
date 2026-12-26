@@ -152,7 +152,7 @@ func acheter_a_deux(id: String, apport_hote: float, apport_associe: float, pid: 
 	if p.is_empty() or p.kind != "garage" or a(id):
 		return "Ce garage n'est pas à vendre."
 	if not conditions_ok(p):
-		return "L'hôte ne remplit pas encore les conditions pour ce garage."
+		return "Achat impossible pour l'instant. Il manque à l'hôte (celui qui a ouvert la partie) : %s." % ", ".join(ReglesCarriere.manquants(p.get("req", {}), carriere.profil()))
 	if apport_hote <= 0.0 or apport_associe <= 0.0:
 		return "Chacun doit apporter une somme."
 	if apport_hote + apport_associe > float(p.prix):
@@ -160,7 +160,7 @@ func acheter_a_deux(id: String, apport_hote: float, apport_associe: float, pid: 
 	if apport_hote + apport_associe < apport(p):
 		return "Les apports réunis doivent atteindre 20 %% du prix (%s)." % Partie.euros(apport(p))
 	if not Partie.depenser(apport_hote):
-		return "L'hôte n'a pas assez d'argent pour son apport."
+		return "L'hôte (celui qui a ouvert la partie) n'a pas assez d'argent pour son apport."
 	var pret := float(p.prix) - apport_hote - apport_associe
 	var soc := Societe.creer(id, str(p.nom), Partie.jour, {"x": pret, "n": int(p.credit)} if pret > 0.0 else {})
 	Associes.fonder(soc, pid, nom, apport_hote, apport_associe)
@@ -330,6 +330,7 @@ func dormir(id: String) -> bool:
 	carriere.jeu.atelier.avancer()             # la nuit est jouée avant d'être enregistrée : la recharger ne l'efface pas
 	carriere.employes.avancer()
 	carriere.noir.avancer()
+	Partie.emettre("immobilier:nuit", {})
 	Sauvegarde.sauvegarder()
 	Interface.notifier("Une bonne nuit de sommeil. Jour %d, %s." % [Partie.jour, heure(w)], "bien")
 	var p := bien(id)
