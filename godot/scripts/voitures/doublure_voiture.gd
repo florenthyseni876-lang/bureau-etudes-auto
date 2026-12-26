@@ -49,9 +49,13 @@ static func construire(S: FormeCaisse, coque: GeoVoiture, habitacle: GeoVoiture,
 		var z := lerpf(S.zRf - 0.1, S.zRf + 0.008, s)
 		return S.point_dessus((2.0 * t - 1.0) * (S.gz(z).wt - 0.004), z, -0.006), Vector3.DOWN).colorer(CIEL))
 	# pare-soleil et plafonnier, de la couleur du ciel de toit
+	var pare_soleil := GeoVoiture.new()
 	for x: float in [0.37, -0.37]:
-		g.ajouter(GeoVoiture.bxg(0.34, 0.016, 0.15, Vector3(x * S.W / 1.799, S.H - 0.09, S.zRf - 0.08), Vector3(0.22, 0, 0)).colorer(CIEL))
-	g.ajouter(GeoVoiture.bxg(0.12, 0.012, 0.07, Vector3(0, S.H - 0.07, S.zRf - 0.14)).colorer(CIEL))
+		pare_soleil.ajouter(GeoVoiture.bxg(0.34, 0.016, 0.15, Vector3(x * S.W / 1.799, S.H - 0.09, S.zRf - 0.08), Vector3(0.22, 0, 0)))
+	pare_soleil.ajouter(GeoVoiture.bxg(0.12, 0.012, 0.07, Vector3(0, S.H - 0.07, S.zRf - 0.14)))
+	for k in pare_soleil.p.size():      # sous le toit, même bombé : un angle qui dépasse prendrait le soleil
+		pare_soleil.p[k] = S.dans_l_habitacle(pare_soleil.p[k], 0.02)
+	g.ajouter(pare_soleil.colorer(CIEL))
 	# joints noirs et montants vitrés, dessinés dehors d'un seul côté : leur envers ferme le bord des vitres ; les mêmes, plus larges,
 	# recouvrent les coins : ceux-là sont ramenés point par point juste sous la tôle, pour ne jamais dépasser de la silhouette vue de dehors.
 	var joints := {"dark": [], "glass": []}

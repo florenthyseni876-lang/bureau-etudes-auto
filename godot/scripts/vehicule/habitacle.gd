@@ -280,7 +280,7 @@ func poser_doublure(mesh: ArrayMesh, decalage: Vector3, distance: float) -> void
 	mi.name = "Doublure"
 	mi.mesh = mesh
 	mi.position = decalage
-	mi.visibility_range_end = distance
+	mi.visibility_range_end = minf(distance, FINITIONS)      # derrière les vitres teintées, invisible de plus loin
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if _lumiere and _lumiere.visible else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 

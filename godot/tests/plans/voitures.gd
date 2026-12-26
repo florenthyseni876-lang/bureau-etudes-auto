@@ -556,7 +556,7 @@ func _plan_simples() -> void:
 						g.visible = noms.has(StringName(str(g.name).rstrip("0123456789")))
 						g.visibility_range_begin = 0.0
 						g.visibility_range_end = 0.0
-				_camera.global_position = STUDIO + (Vector3(6.5, 2.2, 9.0) if j % 2 == 0 else Vector3(6.5, 2.2, -9.0))
+				_camera.global_position = STUDIO + (Vector3(6.5, 2.2, 9.0) if j % 2 == 0 else Vector3(-6.5, 2.2, -9.0))
 				_camera.look_at(STUDIO + Vector3(0, 0.75, 0))
 				await _attendre(3)
 				await RenderingServer.frame_post_draw

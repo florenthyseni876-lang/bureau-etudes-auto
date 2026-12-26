@@ -580,6 +580,9 @@ func _test_appels_habitacle() -> Array:
 		h.regler_eclairage(false)
 		var ombres := geo.filter(func(g: GeometryInstance3D) -> bool: return g.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF).size()
 		var loin := geo.filter(func(g: GeometryInstance3D) -> bool: return g.visibility_range_end == 0.0 or g.visibility_range_end > 5.0).size()
+		var doublure := h.get_node_or_null("Doublure") as MeshInstance3D
+		if doublure == null or doublure.visibility_range_end > Habitacle.FINITIONS:
+			loin += 100      # la doublure ne se dessine que de près
 		h.regler_eclairage(true)
 		var dedans := geo.filter(func(g: GeometryInstance3D) -> bool: return g.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON).size()
 		h.regler_eclairage(false)
