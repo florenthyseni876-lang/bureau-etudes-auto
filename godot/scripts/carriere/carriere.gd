@@ -809,8 +809,8 @@ func fin_de_journee() -> Dictionary:
 		return {}
 	if jeu.atelier.ordres.any(func(o: Dictionary) -> bool: return o.get("etat", "") in ["arrivee", "accueil", "travail"] and not o.has("staff") and not _attend_livraison(o)):
 		return {}
-	return {"titre": "Fin de journée : allez dormir", "aide": "Le garage rouvre à 8 h. %s à la porte de chez vous, puis « Dormir » : la nuit passe d'un coup.\nPas sommeil ? La ville est à vous%s." % [Reglages.nom_touche("interagir"),
-		", et des petites annonces vous attendent devant Pièces Auto Express" if noir and noir.n.unlocked else ""], "zone": "appart"}
+	return {"titre": "Fin de journée : allez dormir", "aide": "%s à la porte de chez vous, puis « Dormir » : le garage rouvre à 8 h.\nOu profitez de la ville%s." % [Reglages.nom_touche("interagir"),
+		" : petites annonces devant Pièces Auto Express" if noir and noir.n.unlocked else ""], "zone": "appart"}
 
 
 ## Tout ce qu'il reste à monter sur cette voiture est commandé : rien à y faire avant la livraison, donc rien qui empêche d'aller dormir.

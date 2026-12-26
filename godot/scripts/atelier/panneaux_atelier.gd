@@ -795,7 +795,7 @@ static func _fiche_ordres(a: Atelier) -> String:
 			_:
 				lignes.append("○ %s%s : %s (%s)" % [a.nom_voiture(o), a.etiquette(o), o.nom if o.type == "travaux" else "diagnostic", _progres(a, o)])
 	if not a.file.is_empty():
-		lignes.append("%d client(s) en attente à l'accueil." % a.file.size() if a.ouvert() else "Garage fermé : %d client(s) reviendront à 8 h." % a.file.size())
+		lignes.append("%d client(s) en attente à l'accueil." % a.file.size() if a.ouvert() else "Garage fermé : %d client(s) reviendront à 8 h." % a.file.size())
 	return "\n".join(lignes)
 
 
