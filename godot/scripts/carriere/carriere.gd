@@ -619,11 +619,36 @@ func _but_garage() -> Dictionary:
 		"pret": "Tout est prêt : %s est à vendre, à crédit avec %s d'apport. Voyez sa porte." % [p.nom, Partie.euros(apport)]}
 
 
+## Le fondateur : ce que sa marque attend de lui, et où (son siège). Le temps de la marque ne passe qu'à cet écran. [] ou [{id, titre, manque, zone}].
+func _but_marque() -> Array:
+	var G := marque.G
+	if G.is_empty():
+		return []
+	var lieu := str((c.foundedIn as Dictionary).get("id", "")) if c.get("foundedIn") is Dictionary else ""
+	var ou := "au siège de %s (%s)" % [G.co, "terrain industriel" if lieu == "" else str(c.foundedIn.usine)]
+	var modeles: Array = G.models
+	var titre := "Diriger %s" % G.co
+	var quoi := "Ventes, usine, recherche et nouveaux modèles : %s. Le temps de la marque ne passe que là-bas." % ou
+	if bool(G.over):
+		titre = "%s a fait faillite" % G.co
+		quoi = "Tournez la page %s : vous pourrez reprendre un emploi, et fonder une autre marque plus tard." % ou
+	elif G.get("wiz") != null:
+		titre = "Terminer la conception de « %s »" % marque.S.name
+		quoi = "Reprenez-la %s." % ou
+	elif modeles.is_empty():
+		titre = "Concevoir votre première voiture"
+		quoi = "Le bureau d'études vous attend %s." % ou
+	elif not modeles.any(func(m: Dictionary) -> bool: return m.st == "prod" or m.st == "dev"):
+		titre = "Concevoir une nouvelle voiture"
+		quoi = "Plus aucun modèle en vente : préparez le suivant %s." % ou
+	return [{"id": "marque", "titre": titre, "manque": [quoi], "zone": lieu if lieu != "" else "terrain", "faisable": true}]
+
+
 ## Buts à long terme, dans l'ordre : {id, titre, manque: ce qui reste à remplir, zone, pret: quoi faire quand rien ne manque}.
 func objectifs() -> Array:
 	var g := []
 	if c.emp == "fondateur":
-		return g
+		return _but_marque()
 	var e := employeur()
 	var pr := ReglesCarriere.promotion()
 	var occupe := func(ids: Array) -> bool: return ids.has(c.emp)
@@ -713,7 +738,7 @@ func objectif_courant() -> Dictionary:
 	for x: Dictionary in (but_voiture() if but() == "voiture" else []) + g:
 		if x.id == but():
 			return _affiche(x)
-	var pas := PremiersPasPatron.etape(self)
+	var pas := PremiersPasPatron.etape(self) if c.emp != "fondateur" else {}      # sa marque passe avant les garages qu'il a gardés
 	if not pas.is_empty():
 		pas.tuto = true
 		return pas

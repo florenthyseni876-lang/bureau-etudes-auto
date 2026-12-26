@@ -28,6 +28,7 @@ func tests() -> Array:
 		["Patron, travail automatique : la pièce manquante est vraiment commandée et payée par le compte ; sans argent, le refus le dit", _test_auto_patron],
 		["Objectif : une compétence qui ne démarre que par un stage le dit, et mène au centre de formation", _test_stage_obligatoire],
 		["Buts du patron : ses objectifs finis, un autre garage, puis sa marque ; jamais un emploi", _test_buts_du_patron],
+		["Fondateur : l'objectif suit sa marque, au siège, jusqu'à la faillite", _test_but_du_fondateur],
 		["Recruter : le jeu prévient quand il n'y a plus de pont pour un salarié de plus, sans l'interdire", _test_manque_de_ponts],
 		["Ma carrière : le joueur choisit son but, ou aucun ; enregistré ; un but atteint rend la main", _test_choisir_but],
 		["Patron, commande express du travail automatique : avant 17 h, coupée au bureau, trop tard ou trop chère", _test_express],
@@ -598,6 +599,36 @@ func _test_buts_du_patron() -> Array:
 	o = car.objectif_courant()
 	r.tous = o.titre == "Fonder votre marque"
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %s ; %s" % [r, premier, o]]
+
+
+## La marque fondée : l'objectif suit ce qu'elle attend, au siège ; il n'y en avait plus aucun.
+func _test_but_du_fondateur() -> Array:
+	var car := _devenir_patron()
+	var r := {}
+	jeu.atelier.reputation = 100.0
+	jeu.atelier.xp = {"moteur": ReglesCarriere.xp_niveau(7) + 1.0}
+	Partie.argent = 60000.0
+	car.c.stats.merge({"jobs": 20, "vid": 3, "paid": 20}, true)
+	car.societe("garage1").ex.debut = Partie.jour - 20
+	r.fondee = car.fonder_marque("Essai", "")
+	var o := car.objectif_courant()
+	r.premiere = o.titre == "Concevoir votre première voiture" and o.zone == "terrain"
+	car.marque.concevoir()
+	r.en_cours = str(car.objectif_courant().titre).begins_with("Terminer la conception")
+	car.marque.G.wiz = null
+	car.marque.G.models = [{"st": "prod"}]
+	r.diriger = car.objectif_courant().titre == "Diriger Essai"
+	car.marque.G.models = [{"st": "stop"}]
+	r.nouvelle = car.objectif_courant().titre == "Concevoir une nouvelle voiture"
+	car.marque.G.over = true
+	r.faillite = car.objectif_courant().titre == "Essai a fait faillite"
+	PanneauxCarriere.carriere(car)
+	await _images(3)
+	r.ma_carriere = _panneau().find_children("*", "Button", true, false).any(func(b: Button) -> bool: return b.text == "Suivre ce but")
+	Interface.fermer_tout()
+	car.clore_marque()
+	r.apres = car.c.emp == "aucun" and not car.objectif_courant().is_empty()
+	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
 
 
 ## Avant l'embauche, le jeu dit quand un salarié d'atelier de plus n'aurait pas de pont.
