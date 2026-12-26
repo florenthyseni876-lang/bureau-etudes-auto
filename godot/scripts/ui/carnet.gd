@@ -32,7 +32,9 @@ static func ouvrir(jeu: Jeu) -> Panneau:
 
 static func _resume(p: Panneau, jeu: Jeu) -> void:
 	var o := p.onglet("Résumé")
-	p.carte(o, "Situation", "Mécanicien au Garage du Coin", [
+	var car := jeu.get_meta("carriere") as Carriere if jeu.has_meta("carriere") else null
+	var ou := "En visite chez %s" % jeu.atelier.nom_ami if Partie.invite and jeu.atelier else (str(car.employeur().nom) if car else "")
+	p.carte(o, "Situation", ou, [
 		["Argent", Partie.euros(Partie.argent)],
 		["Jour", "%d · %s" % [Partie.jour, Partie.heure_texte()]],
 		["Vidanges faites", str(int(Partie.stats.get("vidanges", 0)))],
