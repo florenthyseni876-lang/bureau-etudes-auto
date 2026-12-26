@@ -43,7 +43,7 @@ static func etat_neuf() -> Dictionary:
 		"mat": {"chandelles": 0, "boulonneuse": 0, "bache": 0, "horaires": 0, "absorbant": 0}, "mode": "main", "bouche": 0.0, "ban": 0,
 		"offenses": 0, "avert": {}, "ae": false, "aeJour": 0, "gains": [], "amendes": [], "flaques": [], "excuses": 0, "cadeaux": [],
 		"alliee": 0, "pal": {}, "lastCtl": 0, "ctlPending": null, "log": [], "bacheOn": false, "horairesOn": false, "mairie": 0, "mairieT": -9,
-		"actJour": false, "unlocked": false, "hinted": false, "vu": false, "rappel": false, "warnNuit": 0, "mots": 0, "serviceT": -99,
+		"actJour": false, "unlocked": false, "hinted": false, "vu": false, "warnNuit": 0, "mots": 0, "serviceT": -99,
 		"stats": {"faits": 0, "gains": 0.0, "amendes": 0.0, "controles": 0}}
 
 
@@ -278,15 +278,6 @@ func debloque() -> bool:
 			n.hinted = true
 			Interface.notifier("Réparer chez soi, non déclaré et payé en liquide (« au noir ») ? Déposez une petite annonce au panneau devant Pièces Auto Express. C'est interdit : gare aux voisins.", "info")
 	return bool(n.unlocked)
-
-
-## Un rappel, une seule fois : le premier soir libre d'un joueur qui n'a jamais ouvert les petites annonces (le message de la première paie
-## passe inaperçu, derrière la fenêtre de la paie).
-func rappeler() -> void:
-	if n.rappel or n.vu or not n.unlocked or int(n.stats.faits) > 0 or Interface.panneau_actif() or carriere.fin_de_journee().is_empty():
-		return
-	n.rappel = true
-	Interface.notifier("Soirée libre ? Le panneau de petites annonces, devant Pièces Auto Express, propose des réparations au noir.", "info")
 
 
 ## Travail demandé (js/43 pickJob) : à votre niveau, avec vos outils ; les travaux « dessous » sans chandelles sont rares.
@@ -689,7 +680,6 @@ func avancer() -> void:
 		_derniere_minute = t
 		return
 	_derniere_minute = Partie.rejouer(_derniere_minute, t, _instant)
-	rappeler()
 
 
 ## Une minute de l'horloge : la minute, l'heure pleine, puis à 6 h le nouveau jour (js/40 stepMin).

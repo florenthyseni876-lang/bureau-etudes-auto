@@ -30,7 +30,7 @@ var noir: Noir         ## travail au noir dans la cour du studio (js/43), état 
 static func etat_neuf() -> Dictionary:
 	return {"emp": "aucun", "grade": 0, "qual": 0, "mission": null, "missions": 0, "notes": [], "hired": 0, "payFrom": 0, "dipl": {}, "loans": [], "refus": {}, "form": null,
 		"stats": {"jobs": 0, "paid": 0, "vid": 0, "earn": 0.0}, "everMeca": false, "ownZone": null, "coin": false, "t": {}, "soc": {}, "pat": {"g": {}, "gest": {}}, "equipe": {"seq": 0, "g": {}},
-		"car": {}, "deal": {"sold": []}, "noir": {}, "arn": {}, "immo": {}, "but": ""}
+		"car": {}, "deal": {"sold": []}, "noir": {}, "arn": {}, "immo": {}, "but": "", "soirs": SoireesLibres.etat_neuf()}
 
 
 func _init() -> void:
@@ -809,8 +809,8 @@ func fin_de_journee() -> Dictionary:
 		return {}
 	if jeu.atelier.ordres.any(func(o: Dictionary) -> bool: return o.get("etat", "") in ["arrivee", "accueil", "travail"] and not o.has("staff") and not _attend_livraison(o)):
 		return {}
-	return {"titre": "Fin de journée : allez dormir", "aide": "Le garage rouvre à 8 h. %s à la porte de chez vous, puis « Dormir » : la nuit passe d'un coup.\nPas sommeil ? La ville est à vous%s." % [Reglages.nom_touche("interagir"),
-		", et des petites annonces vous attendent devant Pièces Auto Express" if noir and noir.n.unlocked else ""], "zone": "appart"}
+	return {"titre": "Fin de journée : allez dormir", "aide": "%s à la porte de chez vous, puis « Dormir » : le garage rouvre à 8 h.\nOu profitez de la ville%s." % [Reglages.nom_touche("interagir"),
+		" : petites annonces devant Pièces Auto Express" if noir and noir.n.unlocked else ""], "zone": "appart"}
 
 
 ## Tout ce qu'il reste à monter sur cette voiture est commandé : rien à y faire avant la livraison, donc rien qui empêche d'aller dormir.
@@ -848,6 +848,7 @@ func _process(delta: float) -> void:
 	if _minuterie > 0.0:
 		return
 	_minuterie = 0.5
+	SoireesLibres.avancer(self)
 	if livree and jeu.mode == "volant":
 		livree = false
 	patron.surveiller_heure()
@@ -988,6 +989,7 @@ func essayer(o: Dictionary) -> bool:
 		return false
 	essai = {"avant": (c.car as Dictionary).duplicate(), "reste": Concessions.ESSAI_S, "conc": str(o.conc)}
 	livree = false
+	c.soirs.essai = true
 	var car := Catalogues.voiture(str(o.model))
 	c.car = {"id": "essai", "nom": "Essai : " + Concessions.nom_offre(o), "kind": car.get("kind", "berline"), "color": int(o.get("color", 0xd8d8d4)), "model": o.model}
 	appliquer_voiture()
@@ -1083,6 +1085,10 @@ func lire(d: Dictionary) -> void:
 		c.car = {}
 	if not (c.get("deal") is Dictionary) or not (c.deal as Dictionary).has("sold"):
 		c.deal = {"sold": []}
+	var soirs := SoireesLibres.etat_neuf()
+	if c.get("soirs") is Dictionary:
+		soirs.merge(c.soirs, true)
+	c.soirs = soirs
 	noir.lire(c.get("noir"))
 	c.noir = noir.n
 	arnaque.lire(c.get("arn"))
