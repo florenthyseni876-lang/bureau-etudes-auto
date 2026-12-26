@@ -685,7 +685,7 @@ func avancer() -> void:
 ## Une minute de l'horloge : la minute, l'heure pleine, puis à 6 h le nouveau jour (js/40 stepMin).
 func _instant() -> void:
 	minute()
-	var m := int(Partie.minute)
+	var m := posmod(int(Partie.minute), 1440)
 	if m % 60 == 0:
 		heure_suivante(m / 60)
 	if m == NOUVEAU_JOUR:
