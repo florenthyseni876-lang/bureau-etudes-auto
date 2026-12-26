@@ -14,6 +14,9 @@ const ZONE_EMPLOI := {"garage2": "ventoux", "garage3": "aurele", "garage4": "bri
 const STAGE := {"cout": 250, "jours": 2, "xp": 120}
 ## Postes qui font de vous un mécanicien confirmé (js/42 hire : everMeca).
 const POSTES_MECA := ["meca", "patron", "proprio", "ventoux", "aurele", "brivio", "prepa", "style"]
+## Écarts voulus avec le web, décidés par le joueur (PARITE.md) : une carrière moins longue au début. emplois.json reste celui du web.
+const PROMOTION_NIVEAU := 3        ## apprenti → mécanicien : entretien (web : 4)
+const NIVEAUX_EMBAUCHE := {"ventoux": {"freinage": 3}}      ## web : 5
 
 
 static func donnees() -> Dictionary:
@@ -21,7 +24,12 @@ static func donnees() -> Dictionary:
 
 
 static func emploi(id: String) -> Dictionary:
-	return Catalogues.emploi(id)
+	var e := Catalogues.emploi(id)
+	if not NIVEAUX_EMBAUCHE.has(id) or e.is_empty():
+		return e
+	e = e.duplicate(true)
+	(e.req.niv as Dictionary).merge(NIVEAUX_EMBAUCHE[id], true)
+	return e
 
 
 static func diplome(id: String) -> Dictionary:
@@ -44,7 +52,7 @@ static func reprise() -> Dictionary:
 
 
 static func promotion() -> Dictionary:
-	return donnees().get("promotion", {"jobs": 6, "niv": 4})
+	return {"jobs": int(donnees().get("promotion", {}).get("jobs", 6)), "niv": PROMOTION_NIVEAU}
 
 
 ## Points d'expérience au début d'un niveau (js/42 xpFor).
