@@ -55,6 +55,7 @@ tester_domaine() {
 	else
 		echo "ÉCHEC $1 : ${bilan:-aucun bilan}, code du moteur $code"
 	fi
+	[ "$code" = 0 ] || tail -n 12 "$journal" | cut -c1-400 | sed "s/^/    [$1] /" >&3
 }
 export -f lancer_domaine tester_domaine
 
@@ -69,6 +70,7 @@ fi
 echo "── Physique seule (fiche technique) ──"
 timeout 120 outils/godot.sh --headless --path . --script res://tests/test_physique.gd 2>&1 | grep -v "^Godot Engine\|^$"
 echo "── Tests dans la scène du jeu ──"
+exec 3>&1          # pour la fin du journal d'un domaine en échec, hors du bilan
 if [ $# -gt 0 ]; then DOMAINES=("$@"); else DOMAINES=($(basename -s .gd tests/domaines/*.gd)); fi
 # « affichage » demande un écran, réel ou virtuel
 if [[ " ${DOMAINES[*]} " == *" affichage "* ]] && ! command -v xvfb-run >/dev/null; then
@@ -85,7 +87,7 @@ MESURES=(); for d in "${DOMAINES[@]}"; do grep -q ", MESURE\]" "tests/domaines/$
 {
 	printf '%s\n' "${ORDRE[@]}" | xargs -P "${PARALLELE:-3}" -I{} bash -c 'tester_domaine {} {} --sans-mesures'
 	[ ${#MESURES[@]} -gt 0 ] && tester_domaine mesures "${MESURES[@]}" --mesures
-} > "$DOSSIER/bilans" 2>/dev/null
+} 2>/dev/null | tee "$DOSSIER/bilans"          # au fur et à mesure : si la suite est coupée, on sait ce qui restait
 [ ${#MESURES[@]} -gt 0 ] && DOMAINES+=(mesures)
 
 for d in "${DOMAINES[@]}"; do

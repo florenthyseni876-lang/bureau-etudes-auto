@@ -378,30 +378,29 @@ func avancer() -> void:
 	if _derniere < 0.0 or t < _derniere:
 		_derniere = t
 		return
-	var n := mini(int(t - _derniere), 1440)
-	for i in n:
-		minute()
-	_derniere = t
+	_derniere = Partie.rejouer(_derniere, t, minute)
 
 
 func minute() -> void:
 	if carriere == null or _a() == null:
 		return
+	var ouvert := _ouvert()
 	for zid: String in carriere.garages_possedes():
 		var g := G(zid)
 		if (g.staff as Array).is_empty() and (g.rdv as Array).is_empty():
 			continue
-		if _ouvert():
+		if ouvert:
 			carriere.gestion.minute(zid)
 		for e: Dictionary in staff(zid):
 			if ReglesEmployes.poste(str(e.poste)).get("accueil", false):
 				_tick_accueil(zid, e)
 			else:
 				_tick_atelier(zid, e)
-		_clients(zid)
-		_patience(zid)
+		if ouvert:                       # la nuit, personne n'arrive ni ne s'impatiente (ReglesAtelier compte les heures ouvertes)
+			_clients(zid)
+			_patience(zid)
 		_rendez_vous(zid)
-	if _ouvert() and int(Partie.minute) % 10 == 0:
+	if ouvert and int(Partie.minute) % 10 == 0:
 		carriere.gestion.retours()
 
 

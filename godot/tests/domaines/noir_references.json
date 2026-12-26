@@ -432,5 +432,168 @@
    "gauge": 0,
    "allieeApres": 0
   }
+ ],
+ "nuits": [
+  {
+   "nom": "cour vide",
+   "dorment": 0,
+   "vieilles": 0,
+   "flaques": 0,
+   "bache": 0,
+   "travail": 0,
+   "pneu": 0,
+   "matins": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "plaintes": 0,
+   "menaces": 0
+  },
+  {
+   "nom": "un travail par jour",
+   "dorment": 0,
+   "vieilles": 0,
+   "flaques": 0,
+   "bache": 0,
+   "travail": 1,
+   "pneu": 0,
+   "matins": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    5.9,
+    5.85,
+    5.8,
+    5.75,
+    5.7
+   ],
+   "plaintes": 0,
+   "menaces": 0
+  },
+  {
+   "nom": "un travail par jour, une voiture qui dort",
+   "dorment": 1,
+   "vieilles": 0,
+   "flaques": 0,
+   "bache": 0,
+   "travail": 1,
+   "pneu": 0,
+   "matins": [
+    0.12,
+    4.45,
+    8.78,
+    13.11,
+    17.44,
+    27.72,
+    32.05,
+    36.38,
+    40.71,
+    45.04
+   ],
+   "plaintes": 1,
+   "menaces": 0
+  },
+  {
+   "nom": "deux voitures oubliées et deux flaques",
+   "dorment": 0,
+   "vieilles": 2,
+   "flaques": 2,
+   "bache": 0,
+   "travail": 0,
+   "pneu": 0,
+   "matins": [
+    10.88,
+    42.64,
+    74.4,
+    91.74,
+    91.74,
+    91.74,
+    91.74,
+    91.74,
+    91.74,
+    91.74
+   ],
+   "plaintes": 1,
+   "menaces": 1
+  },
+  {
+   "nom": "deux voitures oubliées et deux flaques, bâche",
+   "dorment": 0,
+   "vieilles": 2,
+   "flaques": 2,
+   "bache": 1,
+   "travail": 0,
+   "pneu": 0,
+   "matins": [
+    0.87,
+    11.75,
+    22.63,
+    33.51,
+    44.39,
+    55.27,
+    66.15,
+    77.03,
+    87.91,
+    90.87
+   ],
+   "plaintes": 1,
+   "menaces": 1
+  },
+  {
+   "nom": "deux voitures oubliées, deux flaques, un travail par jour",
+   "dorment": 0,
+   "vieilles": 2,
+   "flaques": 2,
+   "bache": 0,
+   "travail": 1,
+   "pneu": 0,
+   "matins": [
+    10.88,
+    52.59,
+    94.3,
+    95.74,
+    95.74,
+    95.74,
+    95.74,
+    95.74,
+    95.74,
+    95.74
+   ],
+   "plaintes": 1,
+   "menaces": 1
+  },
+  {
+   "nom": "un travail par jour à la boulonneuse",
+   "dorment": 0,
+   "vieilles": 0,
+   "flaques": 0,
+   "bache": 0,
+   "travail": 1,
+   "pneu": 1,
+   "matins": [
+    0,
+    8.53,
+    17.06,
+    25.59,
+    34.12,
+    57.18,
+    65.71,
+    74.24,
+    82.77,
+    91.3
+   ],
+   "plaintes": 1,
+   "menaces": 1
+  }
  ]
 }

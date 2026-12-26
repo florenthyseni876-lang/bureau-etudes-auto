@@ -365,7 +365,7 @@ func _message(m: Dictionary) -> void:
 	match m.m:
 		"pos":
 			presence.suivi.ajouter(m, _t)
-		"capacites", "paie", "paie_recue", "geste", "tenir", "lacher", "action", "reponse", "note", "heure", "garage", "ordre", "ordres", "voitures", "tuning", "tunings", "tuning_lieux":
+		"capacites", "paie", "paie_recue", "geste", "tenir", "lacher", "action", "reponse", "note", "heure", "garage", "suivi", "ordre", "ordres", "voitures", "tuning", "tunings", "tuning_lieux":
 			atelier.message(m)
 		"offre", "offre_non", "accord", "apport", "apport_fait", "societes", "associe":
 			associes.message(m)

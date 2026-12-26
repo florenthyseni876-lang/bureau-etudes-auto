@@ -41,10 +41,10 @@ func _ready() -> void:
 
 
 func active() -> bool:
+	if imposee:                          # le mécanicien automatique la suit, chez l'invité aussi
+		return true
 	if Partie.invite:
 		return false
-	if imposee:
-		return true
 	match Reglages.etape_suivante:
 		1:
 			return true

@@ -309,7 +309,12 @@ func argent_change(x: float) -> void:
 func sur_evenement(nom: String, d: Dictionary) -> void:
 	if nom == "atelier:voiture_rendue":
 		voiture_rendue(d)
-		patron.rendue(d)
+		var a := _atelier()
+		if a and a.qui == "g" and a.compte_ami != "" and possede(str(d.get("zone", ""))):      # rendue par l'ami : à son nom (js/65 « rec »)
+			gestion.G(str(d.zone)).pers[a.compte_ami] = {"nom": a.nom_invite, "poste": "associe"}
+			patron.rendue(d, a.compte_ami)
+		else:
+			patron.rendue(d)
 		noir.rendue(d)
 	elif nom == "atelier:voiture_equipe":
 		# voiture rendue par un salarié (js/41 doneStaff, js/66) : la facture entre au compte du garage
@@ -516,7 +521,6 @@ func nouveau_jour(d: int) -> void:
 	immo.nouveau_jour(d)
 	verifier_promotion()
 	maj_parkings()
-	noir.jour_suivant(d)
 	arnaque.jour_suivant()
 	employes.jour_suivant(d)
 	gestion.jour_suivant(d)
