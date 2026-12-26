@@ -44,7 +44,7 @@ function serveur() {
   }
   await new Promise((r) => setTimeout(r, 1000));
   const d = await page.evaluate(() => {
-    const N = MWN, out = { unite: N.unit(), prix: {}, mult: [], gestes: [], paie: [], controles: [], mairie: [], heures: [], jours: [] };
+    const N = MWN, out = { unite: N.unit(), prix: {}, mult: [], gestes: [], paie: [], controles: [], mairie: [], heures: [], jours: [], nuits: [] };
     for (const k of [0.12, 0.18, 0.3, 0.35, 0.6, 1, 1.1, 1.5, 2, 3, 3.5]) out.prix[k] = N.price(k);
     const n = N.state(), S = __mw.S;
     const remise = () => { n.gauge = 0; n.pal = {}; n.mat = { chandelles: 0, boulonneuse: 0, bache: 0, horaires: 0, absorbant: 0 }; n.mode = 'main'; n.alliee = 0; n.horairesOn = false; n.bacheOn = false; n.warnNuit = 0; n.flaques = []; n.actJour = false; };
@@ -78,6 +78,29 @@ function serveur() {
     S.day = 15; N.mairie(); out.mairie.push({ mairie: n.mairie, gauge: n.gauge, argent: S.money });
     // jours : la jauge redescend (plus vite après une journée calme)
     for (const [g, act, alliee] of [[50, 1, 0], [50, 0, 2], [3, 0, 0]]) { remise(); n.gauge = g; n.actJour = !!act; n.alliee = alliee; N.onDay(); out.jours.push({ g, act, alliee, gauge: n.gauge, allieeApres: n.alliee }); }
+    // dix nuits (du mardi 19 h 30) : l'agacement chaque matin à 7 h 30, selon la cour ; le temps passe par l'horloge du jeu (addMin)
+    const jobs = MWJ.jobs, TRAVAIL = [['capot', null, 1], ['insp', 'plaq_av', 4], ['lever', null, 3], ['roues', null, 8], ['dep', 'plaq_av', 14], ['pose', 'plaq_av', 14], ['roues', null, 8], ['baisser', null, 2]];
+    for (const [nom, dorment, vieilles, flaques, bache, travail, pneu] of [['cour vide', 0, 0, 0, 0, 0, 0], ['un travail par jour', 0, 0, 0, 0, 1, 0], ['un travail par jour, une voiture qui dort', 1, 0, 0, 0, 1, 0],
+      ['deux voitures oubliées et deux flaques', 0, 2, 2, 0, 0, 0], ['deux voitures oubliées et deux flaques, bâche', 0, 2, 2, 1, 0, 0], ['deux voitures oubliées, deux flaques, un travail par jour', 0, 2, 2, 0, 1, 0],
+      ['un travail par jour à la boulonneuse', 0, 0, 0, 0, 1, 1]]) {
+      remise(); n.ae = true; n.ban = 0; n.annonce = null; n.dem = []; n.rdv = []; n.ctlPending = null; S.day = 2; S.min = 1170;
+      if (bache) { n.mat.bache = 1; n.bacheOn = true; } if (pneu) { n.mat.boulonneuse = 1; n.mode = 'pneu'; }
+      for (let i = 0; i < flaques; i++) n.flaques.push({ x: 0, z: 0, r: 0.5 });
+      const cars = []; MWJ.jobs = () => cars;
+      const matins = []; let plaintes = 0, menaces = 0;
+      const suivre = (f) => { const a = !!n.pal.p30, b = !!n.pal.p60; f(); if (!a && n.pal.p30) plaintes++; if (!b && n.pal.p60) menaces++; };
+      for (let i = 0; i < 10; i++) {
+        cars.length = 0;
+        for (let k = 0; k < dorment; k++) cars.push({ id: 'd' + k, noir: {}, arrive: S.day * 1440 + 960 });
+        for (let k = 0; k < vieilles; k++) cars.push({ id: 'v' + k, noir: {}, arrive: 1 });
+        suivre(() => __mw.addMin((1890 - S.min) % 1440 || 1440)); matins.push(n.gauge);
+        suivre(() => __mw.addMin(150));
+        if (travail) for (const [k, id, m] of TRAVAIL) suivre(() => N.geste({ noir: {}, pont: 0 }, k, id ? P[id] : null, m));
+        suivre(() => __mw.addMin(1170 - S.min));
+      }
+      out.nuits.push({ nom, dorment, vieilles, flaques, bache, travail, pneu, matins, plaintes, menaces });
+    }
+    MWJ.jobs = jobs; n.flaques = [];
     n.ae = false;
     return out;
   });

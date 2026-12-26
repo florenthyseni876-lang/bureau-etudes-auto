@@ -184,10 +184,10 @@ func remettre_en_etat(a: Atelier, i: int) -> String:
 
 
 ## Une heure de marché (js/48 tick) : chaque annonce a une chance de trouver preneur, plus à prix bas.
-func heure_de_marche(reputation: float, forcer := false) -> int:
+func heure_de_marche(reputation: float, forcer := false, h := int(Partie.minute / 60.0)) -> int:
 	if (etat.ann as Array).is_empty():
 		return 0
-	if not forcer and (Partie.minute < 8 * 60 or Partie.minute >= 20 * 60):
+	if not forcer and (h < 8 or h >= 20):
 		return 0
 	var rep := 1.0 + reputation / 200.0
 	var nb := 0

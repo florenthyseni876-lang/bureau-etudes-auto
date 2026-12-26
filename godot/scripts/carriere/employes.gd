@@ -378,10 +378,7 @@ func avancer() -> void:
 	if _derniere < 0.0 or t < _derniere:
 		_derniere = t
 		return
-	var n := mini(int(t - _derniere), 1440)
-	for i in n:
-		minute()
-	_derniere = t
+	_derniere = Partie.rejouer(_derniere, t, minute)
 
 
 func minute() -> void:

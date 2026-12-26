@@ -705,11 +705,24 @@ static func auto_garage(a: Atelier) -> Panneau:
 
 static func fiche(a: Atelier) -> String:
 	var t := _fiche_ordres(a)
+	if Reglages.fiche_repliee and a.jeu.mode == "pieton":
+		t = replier(t)
 	for f: Callable in a.textes_fiche:
 		var x := str(f.call())
 		if x != "":
 			t = (t + "\n\n" if t != "" else "") + x
 	return t
+
+
+## Fiche repliée (js/61 htmlEtapes, « replie ») : le titre, où l'on en est, la prochaine étape. Un texte sans étapes reste entier.
+static func replier(t: String) -> String:
+	var lignes := Array(t.split("\n"))
+	var suite := lignes.filter(func(l: String) -> bool: return "▶" in l)
+	if suite.is_empty():
+		return t
+	var faites := lignes.filter(func(l: String) -> bool: return "✓" in l).size()
+	var reste := lignes.filter(func(l: String) -> bool: return "○" in l).size()
+	return "%s (%d/%d)\n%s" % [lignes[0], faites, faites + reste + 1, suite[0]]
 
 
 static func _fiche_ordres(a: Atelier) -> String:
