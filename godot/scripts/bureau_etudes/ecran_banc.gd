@@ -213,6 +213,7 @@ func _page_banc(o: Container) -> void:
 		_afficher())
 	fl.add_child(_reparer)
 	_pannes = note(o, "")
+	mots_expliques(o, "consommation spécifique, fatigue" + (", suralimentation" if E.boosted else ""))
 
 
 ## Couleur d'une température : du sombre au rouge, à l'orange et au blanc (js/08 RAMP).

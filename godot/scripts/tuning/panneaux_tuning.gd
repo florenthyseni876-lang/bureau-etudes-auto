@@ -112,7 +112,7 @@ static func banc(t: Tuning, cfg: Dictionary = {}) -> Panneau:
 	p.texte(p.corps(), "[color=#c8ccd2]Trait plein : votre voiture. Pointillés : d’origine.[/color]")
 	p.carte(p.corps(), "Résultats", "", [
 		["Puissance maxi", "%d ch → %d ch (%d tr/min)" % [a.pic_ch, b.pic_ch, b.pic_ch_rpm]],
-		["Couple maxi", "%d N·m → %d N·m (%d tr/min)" % [a.pic_nm, b.pic_nm, b.pic_nm_rpm]],
+		["Couple maxi (force du moteur)", "%d N·m → %d N·m (%d tr/min)" % [a.pic_nm, b.pic_nm, b.pic_nm_rpm]],
 		["0 à 100 km/h", "%s s → %s s" % [virgule(s0.t100, 1), virgule(s1.t100, 1)]],
 		["Poids", "%d kg → %d kg" % [s0.mass, s1.mass]],
 		["Niveau sonore", "%d dB → %d dB" % [s0.db, s1.db]]])

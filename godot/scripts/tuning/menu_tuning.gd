@@ -255,11 +255,11 @@ func _onglet_pieces(z: Container, ordre: Array) -> void:
 		_titre(z, PanneauxTuning.nom_emplacement(sl))
 		for x: Dictionary in liste:
 			if t.cfg().p.get(sl, "") == x.id:
-				p.carte(z, x.nom, x.txt, [], [["Déposer", deposer.bind(sl)]], Color(PanneauxTuning.VERT))
+				p.carte(z, MotsTuning.nom(x), MotsTuning.texte(x), [], [["Déposer", deposer.bind(sl)]], Color(PanneauxTuning.VERT))
 			else:
 				var it := {"k": "part", "id": x.id}
 				var o := t.offre(it, zone)
-				p.carte(z, x.nom, x.txt + "\n" + _detail(o), [], _boutons_achat(it, o), Color("ffb800") if essai == it else Color(0, 0, 0, 0))
+				p.carte(z, MotsTuning.nom(x), MotsTuning.texte(x) + "\n" + _detail(o), [], _boutons_achat(it, o), Color("ffb800") if essai == it else Color(0, 0, 0, 0))
 		if sl == "susp" and t.cfg().p.get("susp", "") == "sus2":
 			_reglage_chassis(z)
 		if sl == "neon" and t.cfg().p.has("neon"):

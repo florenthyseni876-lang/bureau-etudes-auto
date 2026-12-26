@@ -331,7 +331,8 @@ func _etat() -> void:
 		txt = "Dernière étape : lancez le développement." if id == "vente" else "✓ Aucun problème détecté."
 	for k: Dictionary in bl + at:
 		txt += "• %s : %s\n" % [k.t, k.d]
-	_avis.text = txt
+	var mots := MotsBE.presents(txt, 3)      # les mots du métier lus dans ces remarques
+	_avis.text = txt + ("" if mots.is_empty() else "\n" + "\n".join(mots))
 	_avis.add_theme_color_override("font_color", ROUGE if not bl.is_empty() else (ORANGE if not at.is_empty() else VERT))
 	var i := onglet_courant()
 	_precedent.disabled = i == 0
@@ -391,6 +392,7 @@ func _remplir_fiche(id: String, E: MoteurBE, C: VehiculeBE) -> void:
 		tableau(o, ["Régime (tr/min)", "Couple (Nm)", "Puissance (ch)"], FichesEtapeBE.valeurs_moteur(E))
 	if not e.libre and id in ["moteur", "habitacle"]:
 		note(o, "Prix en euros d'aujourd'hui.")
+	mots_expliques(o)
 	_fiche.set_deferred("scroll_vertical", y)
 
 
@@ -732,6 +734,7 @@ func _essais(o: Container) -> void:
 	titre_section(o, "Contrôles")
 	for k: Dictionary in C.controles:
 		carte(o, k.t, k.d, [], [], VERT if k.lv == "ok" else (ORANGE if k.lv == "warn" else ROUGE))
+	mots_expliques(o)
 
 
 func _vente(o: Container) -> void:

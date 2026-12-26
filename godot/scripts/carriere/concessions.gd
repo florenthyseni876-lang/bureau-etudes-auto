@@ -11,6 +11,9 @@ extends RefCounted
 const ANNEE := 2025
 const GAMME := {"pop": 0.9, "gen": 1.0, "prem": 1.35, "sport": 1.5}
 const DRIVE := {"fwd": "Traction", "rwd": "Propulsion", "awd": "4x4 (transmission intégrale)"}
+## Les mêmes, expliqués au joueur (fiche d'une voiture à vendre).
+const EN_CLAIR := {"Traction": "Traction (roues avant motrices)", "Propulsion": "Propulsion (roues arrière motrices)", "4x4 (transmission intégrale)": "4x4 (quatre roues motrices)",
+	"Double embrayage": "Double embrayage (automatique)", "Réducteur unique (électrique)": "Une seule vitesse"}
 const BOITE := {"man": "Manuelle", "auto": "Automatique", "dct": "Double embrayage", "ev": "Réducteur unique (électrique)"}
 const COULEURS := [0xc02a2a, 0x2a4a8a, 0xe0e0e0, 0x202428, 0x3a7a4a, 0xd8a020, 0x8a8f98, 0x6a2a5a, 0xd4d4d0, 0x7a7f88]
 const ESSAI_S := 180.0
