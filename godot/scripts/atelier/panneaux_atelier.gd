@@ -192,7 +192,7 @@ static func point(a: Atelier, o: Dictionary, kind: String) -> Panneau:
 		if a.qui != "" and not o.has("noir") and (a.a_ami(o) or str(o.get("resp", "")) == ""):
 			commandes.append(["Je prends cette voiture", func() -> void: _agir(p, func() -> String: return a.prendre_en_charge(o, true), rouvrir)])
 		commandes.append(["Valise de diagnostic" if a.outil_ok("valise", o) else "Valise de diagnostic (à acheter)", func() -> void: _agir(p, func() -> String: return a.lire_valise(o), rouvrir)])
-		if not Partie.invite:                # à deux, réservé à l'hôte
+		if not (o.get("noir") is Dictionary and str(o.noir.get("ext", "")) == "ami"):
 			commandes.append(["Travail automatique", func() -> void: _rafraichir(p, func() -> void: auto(a, o))])
 		if Atelier.a_moi(o):
 			commandes.append(["Terminer", func() -> void: _agir(p, func() -> String: return a.fin_moi.call(o), func() -> void:
@@ -545,8 +545,12 @@ static func ordinateur(a: Atelier, zone: String, panier: Dictionary = {}, mode: 
 		["Express", func() -> void: _rafraichir(p, func() -> void: ordinateur(a, zone, panier, "express")), StockAtelier.express_possible(a.t_abs(), payeur)],
 		["Vider le panier", func() -> void: _rafraichir(p, func() -> void: ordinateur(a, zone, {}, mode)), n > 0],
 		["Commander" + ("" if payeur == "emp" else " · " + _e(total)), func() -> void:
+			if Partie.attente_hote:
+				return
 			var r := a.commander(zone, panier, mode)
-			if r.ok:
+			if r.ok and r.has("hote"):                    # à deux : l'hôte commande et répond
+				_rafraichir(p, func() -> void: ordinateur(a, zone, {}, "next"))
+			elif r.ok:
 				Interface.notifier("Commande passée : livraison %s." % StockAtelier.texte_echeance(int(r.ord.due), a.t_abs()), "bien")
 				_rafraichir(p, func() -> void: ordinateur(a, zone, {}, "next"))
 			else:
@@ -705,11 +709,24 @@ static func auto_garage(a: Atelier) -> Panneau:
 
 static func fiche(a: Atelier) -> String:
 	var t := _fiche_ordres(a)
+	if Reglages.fiche_repliee and a.jeu.mode == "pieton":
+		t = replier(t)
 	for f: Callable in a.textes_fiche:
 		var x := str(f.call())
 		if x != "":
 			t = (t + "\n\n" if t != "" else "") + x
 	return t
+
+
+## Fiche repliée (js/61 htmlEtapes, « replie ») : le titre, où l'on en est, la prochaine étape. Un texte sans étapes reste entier.
+static func replier(t: String) -> String:
+	var lignes := Array(t.split("\n"))
+	var suite := lignes.filter(func(l: String) -> bool: return "▶" in l)
+	if suite.is_empty():
+		return t
+	var faites := lignes.filter(func(l: String) -> bool: return "✓" in l).size()
+	var reste := lignes.filter(func(l: String) -> bool: return "○" in l).size()
+	return "%s (%d/%d)\n%s" % [lignes[0], faites, faites + reste + 1, suite[0]]
 
 
 static func _fiche_ordres(a: Atelier) -> String:

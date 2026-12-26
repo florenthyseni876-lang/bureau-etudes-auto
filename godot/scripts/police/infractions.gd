@@ -49,7 +49,7 @@ func reinitialiser() -> void:
 ## Choc par la faute du joueur contre une voiture de police (hors affaire) : poursuite immédiate (niveau 2).
 func choc_police(u: UnitePolice) -> void:
 	var v := police.jeu.voiture_conduite
-	if v and absf(v.physique.u) * 3.6 < 25.0 and au_garage(Vector2(v.physique.x, v.physique.z)):
+	if v and manoeuvre():
 		return                        # il sortait une voiture du garage au pas
 	if not (occupee.is_valid() and occupee.call()):
 		_rendre(u, {"type": "police"}, "choc", {"niveau": 2})
@@ -57,7 +57,7 @@ func choc_police(u: UnitePolice) -> void:
 
 ## Événement du bus : choc du joueur contre une voiture de la ville. `allure` : vitesse du joueur juste avant (m/s).
 func choc_ville(d: Dictionary) -> void:
-	if absf(d.get("allure", 0.0)) >= ALLURE_CHOC:
+	if absf(d.get("allure", 0.0)) >= ALLURE_CHOC and d.get("faute", true):
 		_choc = {"type": "accident"}
 
 
@@ -90,7 +90,7 @@ func etape(dt: float) -> void:
 			return
 	# accrochage ou piéton renversé : une unité le voit, sinon un témoin appelle
 	var touche := pieton_touche()
-	if kmh < 25.0 and au_garage(p):      # au pas, devant ou dans un garage : on manœuvre
+	if manoeuvre():                      # au pas, devant ou dans un garage : on manœuvre
 		_au_contact = touche
 		_choc = {}
 		return
@@ -155,6 +155,12 @@ func pieton_touche() -> bool:
 		if d.length() < 0.42:
 			return true
 	return false
+
+
+## Le joueur entre ou sort une voiture du garage, au pas : un contact n'est ni une infraction ni, pendant une affaire, un refus.
+func manoeuvre() -> bool:
+	var v := police.jeu.voiture_conduite
+	return v != null and absf(v.physique.u) * 3.6 < 25.0 and au_garage(Vector2(v.physique.x, v.physique.z))
 
 
 ## Dans un garage ou devant ses portes (la cour et le trottoir, jusqu'à la chaussée).

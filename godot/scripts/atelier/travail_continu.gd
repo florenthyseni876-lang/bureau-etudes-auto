@@ -12,6 +12,8 @@ const PAS := 0.28                  ## secondes entre deux gestes (js/55 PAS)
 const PAUSE := 0.6                 ## entre deux voitures
 const GUET := 1.0                  ## entre deux coups d'œil à la cour
 const REPETE := 4                  ## même geste resté sans effet : la suite se fait d'un coup
+const ATTENTE_HOTE := 20.0         ## s : au-delà, l'hôte ne répond plus
+const PLACE := 0.8                 ## s : chez l'invité, la voiture rejoint son pont avant le premier geste
 const ATTENTE := 45.0              ## s : au-delà, on n'attend plus l'huile ni le pont
 
 var jeu: Jeu
@@ -30,6 +32,9 @@ var _dernier := ""
 var _meme := 0
 var _verse: Interactif             ## remplissage en cours
 var _texte := ""
+var _demande := ""                 ## à deux, chez l'invité : demande envoyée à l'hôte (« auto », « auto_finir »), ou « place »
+var _argent0 := 0.0
+var _xp0 := 0.0
 
 
 static func de(p_jeu: Jeu) -> TravailContinu:
@@ -68,8 +73,6 @@ func continu() -> String:
 ## Pourquoi le mode continu n'est pas possible ("" : il l'est).
 func empeche() -> String:
 	var a := jeu.atelier
-	if a.mandataire.is_valid():
-		return "À deux, le travail automatique est réservé à l'hôte."
 	if a.zone_emploi() == "" or not a.garages.has(a.zone_emploi()):
 		return "Il faut un emploi dans un garage (ou être à son compte)."
 	if not ReglesAtelier.competences().any(func(k: String) -> bool: return a.niveau(k) >= Atelier.NIVEAU_AUTO):
@@ -86,6 +89,7 @@ func arreter(message := "Travail automatique arrêté.") -> void:
 		message = "Mode automatique arrêté : %s, %s gagnés, %d points d'expérience." % [_voitures(rendues), Partie.euros(gain), int(points)]
 	service = false
 	ordre = {}
+	_demande = ""
 	_dire("")
 	_montrer_aide(false)
 	if message != "":
@@ -100,8 +104,13 @@ func _process(delta: float) -> void:
 	if jeu.mode != "pieton":
 		arreter("Travail automatique arrêté : vous êtes au volant.")
 		return
+	if _demande != "":
+		_suivre_demande(delta)
+		return
 	if _verse != null:
 		_verser(delta)
+		return
+	if Partie.attente_hote:                # chaque geste de l'invité attend la décision de l'hôte
 		return
 	_t -= delta
 	if _t > 0.0:
@@ -154,10 +163,16 @@ func _laisser(o: Dictionary, raison: String) -> void:
 
 func _commencer(o: Dictionary, rendre_aussi: bool) -> String:
 	var a := jeu.atelier
-	var r := a.auto_preparer(o)
-	if r != "":
-		return r
-	a.prendre_en_charge(o)
+	if a.a_ami(o):
+		return "%s s'occupe de cette voiture." % a.nom_ami
+	if a.mandataire.is_valid():
+		a.mandataire.call("auto", str(o.id), "")
+		_demande = "auto"
+	else:
+		var r := a.auto_preparer(o)
+		if r != "":
+			return r
+		a.prendre_en_charge(o)
 	ordre = o
 	_rendre = rendre_aussi
 	gestes = 0
@@ -165,23 +180,68 @@ func _commencer(o: Dictionary, rendre_aussi: bool) -> String:
 	_meme = 0
 	_attend = 0.0
 	_t = rythme
-	_installer()
-	_montrer_aide(true)
 	_dire("préparation")
+	if _demande == "":
+		mettre_sur_pont(ordre)
+		_installer()
 	return ""
 
 
-## La voiture sur un pont libre, le joueur à côté.
-func _installer() -> void:
+## À deux, chez l'invité : la réponse de l'hôte à « auto » (voiture prête, sur son pont) ou à « auto_finir » (voiture finie, rendue).
+func _suivre_demande(delta: float) -> void:
 	var a := jeu.atelier
-	var v := a.voiture_de(ordre)
+	_attend += delta
+	if _demande == "place":
+		if _attend >= PLACE:
+			_demande = ""
+			_attend = 0.0
+			_t = PAUSE                     # l'hôte apprend où nous sommes avant le premier geste
+			_installer()
+		return
+	if not a.reponses.has(_demande):
+		if _attend > ATTENTE_HOTE:
+			arreter("Travail automatique arrêté : %s ne répond pas." % a.nom_ami)
+		return
+	var r := str(a.reponses[_demande])
+	var finie := _demande == "auto_finir"
+	_demande = ""
+	_attend = 0.0
+	if finie:
+		if r == "" and _rendre:
+			rendues += 1
+			gain += Partie.argent - _argent0
+			points += _xp() - _xp0
+		_fini(r)
+	elif r == "":
+		_demande = "place"
+	else:
+		var o := ordre
+		ordre = {}
+		_t = PAUSE
+		if service:
+			_laisser(o, r)
+		else:
+			_dire("")
+			Interface.notifier(r, "attention")
+
+
+## La voiture sur un pont libre, si elle n'y est pas.
+func mettre_sur_pont(o: Dictionary) -> void:
+	var a := jeu.atelier
+	var v := a.voiture_de(o)
+	if v and a.pont_de(v) == null:
+		var libres := a.ponts_libres(str(o.zone))
+		if not libres.is_empty():
+			var p := a.garage_de(o).ponts[int(libres[0])]
+			v.placer(p.global_position, p.global_rotation.y)
+
+
+## Le joueur à côté de la voiture, l'aide sur ses gestes.
+func _installer() -> void:
+	_montrer_aide(true)
+	var v := jeu.atelier.voiture_de(ordre)
 	if v == null:
 		return
-	if a.pont_de(v) == null:
-		var libres := a.ponts_libres(str(ordre.zone))
-		if not libres.is_empty():
-			var p := a.garage_de(ordre).ponts[int(libres[0])]
-			v.placer(p.global_position, p.global_rotation.y)
 	if service or v.global_position.distance_to(jeu.pieton.global_position) > 6.0:
 		_rapprocher(v)
 
@@ -212,6 +272,9 @@ func _geste() -> void:
 	var a := jeu.atelier
 	if not a.ordres.has(ordre) or ordre.get("etat", "") != "travail":
 		_fini("La voiture est partie.")
+		return
+	if a.a_ami(ordre):
+		_fini("%s a pris cette voiture." % a.nom_ami)
 		return
 	var v := a.voiture_de(ordre)
 	var e := jeu.get_node_or_null("EtapeSuivante") as EtapeSuivante
@@ -281,6 +344,13 @@ func _lacher() -> void:
 func _finir() -> void:
 	var a := jeu.atelier
 	var o := ordre
+	if a.mandataire.is_valid():
+		_argent0 = Partie.argent
+		_xp0 = _xp()
+		_attend = 0.0
+		_demande = "auto_finir"
+		a.mandataire.call("auto_finir", str(o.id), "1" if _rendre else "0")
+		return
 	var avant := int(a.stats.rendues)
 	var xp0 := _xp()
 	var r := a.travail_auto(o, _rendre)

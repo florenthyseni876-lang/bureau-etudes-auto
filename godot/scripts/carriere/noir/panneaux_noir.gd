@@ -67,6 +67,7 @@ static func ouvrir(car: Carriere, onglet := 0) -> Panneau:
 		p0.bouton_pied("Fermer", p0.fermer, true)
 		Interface.ouvrir(p0)
 		return p0
+	n.vu = true
 	var p := Panneau.creer("Travail au noir", "Agacement de la voisine : %d / 100 · bruit × %s%s" % [int(round(no.gauge())), str(snappedf(no.mult(), 0.01)).replace(".", ","),
 		(" (" + ", ".join(no.pourquoi) + ")") if not no.pourquoi.is_empty() else ""])
 	var rouvrir := func() -> void:

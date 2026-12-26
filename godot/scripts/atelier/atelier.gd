@@ -25,7 +25,7 @@ const PREMIER_CLIENT := 6.0          ## minutes avant le premier client d'une pa
 var jeu: Jeu
 var stock := StockAtelier.new()
 var occasion := OccasionPieces.new()   ## revente des pièces usagées (js/48)
-var _heure_marche := -1
+var _marche := -1.0                    ## instant jusqu'où les annonces d'occasion ont eu leurs heures de marché
 var inventaire := InventaireAtelier.new()
 var xp := {}                          ## compétence → points d'expérience (js/41 MW.S.xp)
 var reputation := 0.0                 ## 0 à 100 (js/41 MW.S.rep)
@@ -36,6 +36,7 @@ var file: Array = []                  ## clients en attente à l'accueil (sans v
 var seq := 0
 var prochain := {}                    ## zone → minute absolue de la prochaine arrivée
 var vidange_vue := false
+var valise_vue := false                ## le rappel de la valise de diagnostic a été donné
 var gestes_detailles := true          ## faux : toutes les pièces se font par les boutons du panneau (menus classiques)
 var fournisseur_employeur: Callable   ## lot carrière : Callable() → employeur ; sinon mécanicien du Garage du Coin
 var garages := {}                     ## id → GarageAtelier
@@ -82,7 +83,11 @@ var joueurs := 1
 ## À deux (js/41 claim, myCars) : chaque voiture a un responsable (`ordre.resp` : "h" hôte, "g" invité), le premier qui s'en occupe.
 ## L'étagère et le travail automatique ne servent que SES voitures ; on peut aider sur celle de l'autre.
 var qui := ""                       ## "" seul ; "h" ou "g" à deux (l'hôte devient "g" le temps d'un geste de l'invité)
+## Invité : réponses de l'hôte aux demandes, action → raison ("" : faite) ; absente tant qu'il n'a pas répondu.
+var reponses := {}
 var nom_ami := ""
+var nom_invite := ""                 ## à deux, chez l'hôte : prénom de l'ami
+var compte_ami := ""                 ## à deux : l'ami dans le suivi de gestion (« p: » et l'identifiant de sa partie)
 var ou_je_suis := Vector3.INF       ## position de celui qui agit, si ce n'est pas nous
 var payer_ami: Callable              ## pendant que l'hôte rend une voiture pour l'invité : payer_ami.call(job, employeur) → la part de l'invité
 var mains_ami: InventaireAtelier
@@ -91,7 +96,7 @@ var paie_noir: Callable   ## Callable(ordre, évaluation) → somme payée en li
 var _gestes := {}                     ## ordre.id → Array de GestesTravail (une instance par famille)
 var _scene := {}                      ## ordre.id → {voiture, client, conducteur}
 var _rng := RandomNumberGenerator.new()
-var _derniere_minute := -1
+var _derniere_minute := -1.0           ## instant jusqu'où les minutes ont été jouées
 var _e_vide := GestesVidange.etat_neuf()
 var _hud_t := 0.0
 
@@ -505,6 +510,7 @@ func faire_venir_client(instantane: bool = false, options: Dictionary = {}, zone
 	_scene[ordre.id] = {"voiture": v, "client": null, "conducteur": null}
 	PointsAtelier.points_de_voiture(self, ordre, v)
 	Partie.emettre("atelier:client_arrive", {"ordre": ordre})
+	_rappel_valise(ordre)
 	_commande_employeur(ordre)
 	if instantane:
 		_client_descend(ordre)
@@ -517,6 +523,14 @@ func faire_venir_client(instantane: bool = false, options: Dictionary = {}, zone
 	conducteur.termine.connect(_client_descend.bind(ordre), CONNECT_ONE_SHOT)
 	Interface.notifier("%s arrive au %s avec sa %s : « %s »." % [ordre.client, g.nom, nom_voiture(ordre), demande(ordre)], "info")
 	return ordre
+
+
+## La première panne reçue sans valise de diagnostic : où l'acheter, une seule fois par partie (js/41 makeCar, valiseVue).
+func _rappel_valise(o: Dictionary) -> void:
+	if valise_vue or not o.get("symp") is Dictionary or outil_ok("valise", o) or a_moi(o):
+		return
+	valise_vue = true
+	Interface.notifier("Pour diagnostiquer une panne : la valise de diagnostic (%s) est en vente chez Pièces Auto Express." % Partie.euros(float(ReglesAtelier.outils_catalogue().valise.prix)), "attention")
 
 
 # ═══════════ Clients au noir (js/41 makeCar avec o.noir, js/43 arrive) ═══════════
@@ -620,6 +634,7 @@ func client_noir(noir: Dictionary, options: Dictionary) -> Dictionary:
 	PointsAtelier.points_de_voiture(self, ordre, v)
 	_brancher_gestes(ordre)
 	Partie.emettre("atelier:client_arrive", {"ordre": ordre})
+	_rappel_valise(ordre)
 	return ordre
 
 
@@ -716,6 +731,7 @@ func deposer(zone: String, options := {}) -> Dictionary:
 	_scene[ordre.id] = {"voiture": v, "client": null, "conducteur": null}
 	PointsAtelier.points_de_voiture(self, ordre, v)
 	Partie.emettre("atelier:client_arrive", {"ordre": ordre})
+	_rappel_valise(ordre)
 	if vu:
 		var conducteur := ConducteurAuto.new()
 		conducteur.name = "Conducteur_" + str(ordre.id)
@@ -1279,11 +1295,21 @@ func _raison_baisser(p: PontElevateur) -> String:
 
 # ═══════════ Chaque image, chaque minute ═══════════
 
-func _process(delta: float) -> void:
-	var m := int(t_abs())
-	if m != _derniere_minute:
-		_derniere_minute = m
+## Joue les minutes passées depuis le dernier appel (js/40 : un long travail ou une nuit les joue toutes).
+func avancer() -> void:
+	var t := t_abs()
+	if _derniere_minute < 0.0 or t < _derniere_minute:
+		_derniere_minute = t
 		_minute()
+	else:
+		_derniere_minute = Partie.rejouer(_derniere_minute, t, _minute)
+
+
+func _process(delta: float) -> void:
+	avancer()
+	if Input.is_action_just_pressed("fiche") and jeu.mode == "pieton" and not get_tree().paused and Interface.touches_libres() and not Interface.bloque_le_jeu():
+		Reglages.modifier("fiche_repliee", not Reglages.fiche_repliee)
+		_hud_t = 0.0
 	for o: Dictionary in ordres:
 		_visuels(o, delta)
 	_hud_t -= delta
@@ -1296,11 +1322,10 @@ func _process(delta: float) -> void:
 func _minute() -> void:
 	if mandataire.is_valid():
 		return                  # clients et livraisons : chez l'hôte
-	var h := int(Partie.minute / 60.0)
-	if h != _heure_marche:
-		if _heure_marche >= 0:
-			occasion.heure_de_marche(reputation)   # js/48 : une heure de marché pour les annonces d'occasion
-		_heure_marche = h
+	if _marche >= 0.0 and t_abs() > _marche:
+		for h: int in Partie.heures_passees(_marche, t_abs()):
+			occasion.heure_de_marche(reputation, false, h)   # js/48 : une heure de marché pour les annonces d'occasion
+	_marche = t_abs()
 	for c: Dictionary in stock.livrer(t_abs()):
 		var t: Array = (c.items as Dictionary).keys().map(func(id: String) -> String: return "%d × %s" % [int(c.items[id]), str(Catalogues.piece(id).nom).to_lower()])
 		Interface.notifier("Livraison reçue à %s : %s." % [StockAtelier.nom_lieu(str(c.lieu)), ", ".join(t)], "bien")
@@ -1861,6 +1886,11 @@ func payeur(zone: String) -> String:
 
 
 func commander(zone: String, panier: Dictionary, mode: String) -> Dictionary:
+	if mandataire.is_valid():               # à deux : l'hôte commande, si c'est l'employeur qui paie (js/59 stkq)
+		if payeur(zone) != "emp":
+			return {"ok": false, "why": "Le compte du garage paie ces pièces : c'est %s qui commande." % nom_ami}
+		mandataire.call("commander", zone, JSON.stringify(panier))
+		return {"ok": true, "hote": true}
 	return stock.commander(zone, panier, mode, payeur(zone), t_abs(),
 		(func() -> float: return Partie.argent) if payeur(zone) == "perso" else disponible.bind(zone if payeur(zone) == "biz" else ""),
 		func(m: float, motif: String) -> void:
@@ -1958,6 +1988,8 @@ func auto_preparer(o: Dictionary) -> String:
 				besoin[id] = 1
 		if not besoin.is_empty():
 			var a_mes_frais := payeur(zone) in ["biz", "perso"]      # garage à soi : le compte paie, comme à l'ordinateur
+			if a_mes_frais and qui == "g":                           # l'ami travaille ici : il ne dépense pas notre argent
+				return "%s : %s. Le compte du garage paie : c'est %s qui commande." % [titre, noms, nom_ami]
 			var r := {"ok": false}
 			if payeur(zone) == "biz" and express_auto.is_valid() and bool(express_auto.call(zone)):      # comme les salariés (js/60) : la pièce arrive dans l'heure et demie
 				if StockAtelier.express_possible(t_abs(), "biz"):
@@ -2070,7 +2102,7 @@ func ecrire() -> Dictionary:
 			gestes[o.id] = par_famille
 	return {"v": 2, "ordres": Sauvegarde.copie(ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart" and not sur_route(o))),
 		"file": Sauvegarde.copie(file), "seq": seq, "prochain": prochain.duplicate(), "stats": stats.duplicate(), "hist": Sauvegarde.copie(hist),
-		"xp": xp.duplicate(), "rep": reputation, "vidange_vue": vidange_vue, "inventaire": inventaire.ecrire(), "stock": stock.ecrire(), "occ": occasion.ecrire(),
+		"xp": xp.duplicate(), "rep": reputation, "vidange_vue": vidange_vue, "valise_vue": valise_vue, "inventaire": inventaire.ecrire(), "stock": stock.ecrire(), "occ": occasion.ecrire(),
 		"scene": scene, "gestes": gestes, "mains_ami": mains_ami.ecrire().objets if mains_ami else []}
 
 
@@ -2110,6 +2142,8 @@ func _vider() -> void:
 
 
 func lire(d: Dictionary) -> void:
+	_marche = -1.0
+	_derniere_minute = -1.0
 	_vider()
 	file.clear()
 	if not d.has("v"):
@@ -2124,6 +2158,7 @@ func lire(d: Dictionary) -> void:
 	xp = (d.get("xp", {}) as Dictionary).duplicate()
 	reputation = float(d.get("rep", 0.0))
 	vidange_vue = bool(d.get("vidange_vue", false))
+	valise_vue = bool(d.get("valise_vue", false))
 	inventaire.lire(d.get("inventaire", {}))
 	stock.lire(d.get("stock", {}))
 	occasion.lire(d.get("occ"))

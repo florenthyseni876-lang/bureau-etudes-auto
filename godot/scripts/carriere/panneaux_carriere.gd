@@ -140,8 +140,9 @@ static func compte_garage(car: Carriere, zone: String) -> Panneau:
 		p.carte(o, "Dividendes", "Sur le bénéfice de l'exercice, après l'impôt sur les sociétés, moins 30 % de prélèvement forfaitaire.",
 			[["Bénéfice de l'exercice", _e(float(d.benefice))], ["Impôt sur les sociétés dû", _e(float(d.is))], ["Déjà versé (brut)", _e(float(d.deja))], ["Distribuable", _e(float(d.dist))]],
 			[["Verser %s (brut)" % _e(floorf(payable)), func() -> void:
+				var avant := Partie.argent
 				var r := Societe.dividendes(s, floorf(payable))
-				Interface.notifier(r if r != "" else "Dividendes versés.", "attention" if r != "" else "bien")
+				Interface.notifier(r if r != "" else "Dividendes versés : %s brut, %s net après le prélèvement forfaitaire de 30 %%." % [_e(floorf(payable)), _e(Partie.argent - avant)], "attention" if r != "" else "bien")
 				_rafraichir(p, rouvrir), payable >= 1.0]])
 	p.carte(o, "Apporter de mon argent au compte", "Pour payer les premières pièces ou une grosse dépense : apport en compte courant, hors chiffre d'affaires.", [],
 		[["Apporter 500 €", func() -> void:

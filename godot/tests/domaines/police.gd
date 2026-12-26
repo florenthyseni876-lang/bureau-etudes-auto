@@ -18,6 +18,8 @@ func tests() -> Array:
 		["Dossier du conducteur : sauvegarde", _test_dossier],
 		["Contrôle : sommation, arrêt, policier, dialogue, amende, départ", _test_controle],
 		["La voiture d'un client touche une patrouille ou une voiture de la ville : le joueur n'y est pour rien", _test_choc_client],
+		["Une voiture de la ville fonce sur le joueur : il n'est pas fautif ; il en percute une à l'arrêt : il l'est", _test_choc_faute],
+		["Pendant une affaire aussi : un contact au pas, devant le garage, n'est pas un refus de s'arrêter", _test_manoeuvre_affaire],
 		["Refus de s'arrêter, choc, fuite pendant le contrôle", _test_refus],
 		["Police semée : zone de recherche, avis dû par courrier", _test_semee],
 		["Réponses au policier : payer, contester, s'excuser", _test_reponses],
@@ -1114,3 +1116,55 @@ func _test_choc_client() -> Array:
 	if jeu.mode != "volant":
 		jeu.monter(jeu.voiture)
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %s" % [r, chocs]]
+
+
+func _test_choc_faute() -> Array:
+	var p := _police()
+	var c := p.circulation
+	c.auto = false
+	p.auto = false
+	_sans_affaire(p)
+	c.poser_voiture(0, 1, 1, 40.0, 0.0)
+	c.etape(0.02)
+	var i: int = c.voitures.find_custom(func(o: Dictionary) -> bool: return o.on)
+	var v: Dictionary = c.voitures[i]
+	if jeu.mode != "volant":
+		jeu.monter(jeu.voiture)
+	var ph := jeu.voiture.physique
+	var av := Vector2(sin(v.ry), cos(v.ry))
+	var r := {}
+	for cas: Array in [["on_me_fonce_dessus", 12.0, 3.0, false], ["je_percute", 0.0, 8.0, true]]:      # nez à nez : vitesse de l'autre, du joueur, faute
+		p.infractions.reinitialiser()
+		ph.placer(v.x + av.x * 4.4, v.z + av.y * 4.4, v.ry + PI)
+		ph.u = cas[2]
+		v.v = cas[1]
+		c._dernier_choc = -99.0
+		var contact := Vector3(v.x + av.x * 2.2, 0.5, v.z + av.y * 2.2)
+		var choc := c.choc_joueur(i, ph, Vector3(av.x, 0, av.y), contact, Vector3(ph.x, 0, ph.z))
+		r[cas[0]] = choc > 3.0 and p.infractions._choc.is_empty() != cas[3]
+	ph.u = 0.0
+	c.vider()
+	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
+func _test_manoeuvre_affaire() -> Array:
+	var p := _police()
+	var r := {}
+	var devant := jeu.garage.W(jeu.garage.portes_u[0], -2.0)
+	for cas: Array in [["au_garage", devant, false], ["dans_la_rue", Vector3(-20.0, 0, 3.2), true]]:
+		var u := _derriere(p, 0.0)
+		p.auto = false
+		p.lancer_affaire(u, {"type": "accident"}, "temoin")
+		var a := p.affaire
+		jeu.voiture.placer(cas[1], 0.0)
+		jeu.voiture.physique.u = 4.0
+		var q := p.circulation.poser_pieton(cas[1].x, cas[1].z)
+		q.x = cas[1].x
+		q.z = cas[1].z
+		u.heurt = true
+		a._chocs(p.joueur())
+		r[cas[0]] = (a.niveau >= 2) == cas[2] and a.infractions.any(func(i: Dictionary) -> bool: return i.type == "fuite") == cas[2] and not u.heurt
+		p.circulation.vider()
+		p.reinitialiser()
+	jeu.voiture.physique.u = 0.0
+	return [r.values().all(func(b: bool) -> bool: return b), str(r)]

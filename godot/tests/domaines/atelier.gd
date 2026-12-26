@@ -27,6 +27,7 @@ func tests() -> Array:
 		["Stock : prise, commande, livraison le lendemain, capacité", _test_stock],
 		["Stock : chaque nouveau jour, l'employeur remet les pièces courantes au niveau ; à son compte, non", _test_stock_du_matin],
 		["File d'attente : à la fermeture, les clients laissent leurs clés, dit une fois ; ils sont encore là", _test_file_du_soir],
+		["Première panne sans valise : dit une fois où l'acheter, retenu par la sauvegarde ; I replie la fiche et la rouvre", _test_valise_et_fiche],
 		["Vidange complète par les gestes, du client au paiement", _test_vidange],
 		["Plaquettes avant par les panneaux, du comptoir à la facture", _test_plaquettes],
 		["Travail automatique, file d'attente, client impatient", _test_auto],
@@ -34,6 +35,7 @@ func tests() -> Array:
 		["Travail automatique continu : gestes un par un, voitures à la suite, livraison attendue, J arrête", _test_auto_continu],
 		["Travail automatique d'une voiture : gestes montrés, voiture laissée à rendre ; s'éloigner l'arrête", _test_auto_une],
 		["Sauvegarde de l'atelier : ordres, stock, inventaire", _test_sauvegarde],
+		["Freins, pièces : l'état relu d'un texte (partie chargée, invité) propose la même étape suivante", _test_gestes_relus],
 		["Diagnostic, valise, magasin, outils, ferraille (scénario web 12)", _test_scenario_12],
 		["Stock par les panneaux : étagère, ordinateur, patron, livraison (scénario web 43)", _test_scenario_43],
 		["Site de commande : courantes et rares, +1, +5, −1, vider le panier, sans perdre sa place", _test_catalogue],
@@ -351,6 +353,73 @@ func _test_stock_du_matin() -> Array:
 
 
 ## À la fermeture, les clients de la file le disent une fois, et sont encore là le lendemain sans que la réputation bouge.
+func _test_valise_et_fiche() -> Array:
+	var car := jeu.get_meta("carriere") as Carriere
+	car.embaucher("meca")
+	var a := jeu.atelier
+	var r := {}
+	var messages := []
+	var avant: Variant = Interface.detournees
+	Interface.detournees = messages
+	var rappels := func() -> int: return messages.filter(func(x: Array) -> bool: return "valise de diagnostic (220" in str(x[0])).size()
+	a.inventaire.outils.erase("valise")
+	a.valise_vue = false
+	var entretien := a.faire_venir_client(true, {"tpl": "plaq_av", "mdl": "p208"}, "garage1")
+	r.entretien_rien = not entretien.is_empty() and rappels.call() == 0
+	var panne := a.faire_venir_client(true, {"symp": "demarre"}, "garage1")
+	if panne.is_empty():
+		panne = a.faire_venir_client(true, {"symp": Catalogues.donnees("travaux").symptomes[0].id}, "garage1")
+	r.panne = panne.get("symp") is Dictionary and rappels.call() == 1
+	a._rappel_valise(panne)
+	r.une_fois = rappels.call() == 1
+	r.sauvee = bool(a.ecrire().valise_vue)
+	a.valise_vue = false
+	a.inventaire.outils.valise = 1
+	a._rappel_valise(panne)
+	r.deja_equipe = rappels.call() == 1 and not a.valise_vue
+	a.inventaire.outils.erase("valise")
+	Interface.detournees = avant
+	# la fiche : deux lignes une fois repliée, toutes ensuite
+	jeu.descendre()
+	entretien.etat = "travail"
+	jeu.pieton.global_position = a.voiture_de(entretien).global_position + Vector3(1.8, 0.0, 0.0)
+	await _images(15)
+	var entiere := PanneauxAtelier.fiche(a)
+	await _appuyer("fiche")
+	await _images(3)
+	var pliee := PanneauxAtelier.fiche(a)
+	r.repliee = Reglages.fiche_repliee and "○" in entiere and not "○" in pliee and "▶" in pliee and "(0/" in pliee
+	await _appuyer("fiche")
+	await _images(3)
+	r.rouverte = not Reglages.fiche_repliee and PanneauxAtelier.fiche(a) == entiere
+	r.reglable = "fiche" in Reglages.ACTIONS_MODIFIABLES and Reglages.conflits("fiche").is_empty()
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %s" % [r, pliee.replace("\n", " / ")]]
+
+
+func _test_gestes_relus() -> Array:
+	var a := jeu.atelier
+	var ecarts := []
+	var etapes := 0
+	for id: String in ["plaq_av", "alternateur"]:
+		var o := a.faire_venir_client(true, {"travaux": [id], "nom": id, "mdl": "clio4", "rend": false}, "garage1")
+		a.accepter(o)
+		var p: PontElevateur = a.garage_de(o).ponts[0]
+		a.voiture_de(o).placer(p.global_position, p.global_rotation.y)
+		var g: GestesTravail = a.familles_de(o)[0]
+		for tour in 2:
+			var avant := [str(g.suivant()), g.manque()]
+			g.lire(JSON.parse_string(JSON.stringify(g.ecrire())))
+			etapes += 1
+			if [str(g.suivant()), g.manque()] != avant:
+				ecarts.append("%s : %s au lieu de %s" % [id, g.suivant(), avant[0]])
+			for i: Interactif in jeu.interactions.liste:            # un premier geste, puis de nouveau
+				if i.nom.begins_with("%s:%s:" % ["freins" if id == "plaq_av" else "pieces", o.id]) and i.est_visible() and i.pourquoi_pas() == "":
+					i.action.call()
+					break
+		a._faire_partir(o)
+	return [ecarts.is_empty() and etapes == 4, "%d états relus ; écarts : %s" % [etapes, ecarts if not ecarts.is_empty() else "aucun"]]
+
+
 func _test_file_du_soir() -> Array:
 	var car := jeu.get_meta("carriere") as Carriere
 	car.embaucher("meca")

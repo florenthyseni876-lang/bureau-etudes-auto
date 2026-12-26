@@ -129,3 +129,31 @@ func depuis_dictionnaire(d: Dictionary) -> void:
 	if s is Dictionary:
 		stats.merge(s, true)
 	argent_change.emit(argent)
+
+
+## Joue chaque minute pleine passée entre deux instants absolus, dans l'ordre et à son heure, comme le web (js/40 addMin) : pendant
+## l'appel, `jour` et `minute` disent la minute jouée. Un jour au plus. Rend l'instant à garder pour l'appel suivant.
+func rejouer(avant: float, apres: float, chaque: Callable) -> float:
+	var derniere := int(floorf(apres))
+	var premiere := maxi(int(floorf(avant)) + 1, derniere - 1439)
+	if premiere > derniere:
+		return apres
+	var j := jour
+	var m := minute
+	for t in range(premiere, derniere + 1):
+		jour = mini(j, floori(t / 1440.0))      # minuit franchi mais pas encore compté (horloge arrêtée) : comme pour les autres, on reste au même jour
+		minute = float(t - jour * 1440)
+		chaque.call()
+	jour = j
+	minute = m
+	return apres
+
+
+## Heures pleines passées entre deux instants absolus (jour × 1440 + minute), dans l'ordre : [20, 21, 22, 23, 0, 1…]. Une nuit ou un long
+## travail avance l'horloge d'un coup ; le web, lui, joue chaque minute (js/40 addMin). Deux jours au plus.
+static func heures_passees(avant: float, apres: float) -> Array[int]:
+	var l: Array[int] = []
+	var derniere := int(floorf(apres / 60.0))
+	for h in range(maxi(int(floorf(avant / 60.0)) + 1, derniere - 47), derniere + 1):
+		l.append(posmod(h, 24))
+	return l

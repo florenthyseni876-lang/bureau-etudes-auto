@@ -11,6 +11,7 @@ extends RefCounted
 
 const JOURS := ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"]
 const JA := ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"]
+const NOUVEAU_JOUR := 360      ## js/40 : la voisine se calme à 6 h du matin
 const K := {"remise": 0.85, "aeHausse": 1.12, "aeDemande": 1.5, "cotis": 0.22, "decay": 6, "decayCalme": 4,
 	"seuilPlainte": 30, "seuilMenace": 60, "seuilDenonce": 85, "tauxAnnonce": [0, 0.09, 0.15],
 	"matPrix": {"chandelles": 1.1, "boulonneuse": 2, "bache": 1.5, "horaires": 0.3, "absorbant": 0.18},
@@ -33,7 +34,6 @@ var n := {}                       ## l'état (c.noir)
 var rng := RandomNumberGenerator.new()
 var rnd: Callable
 var pourquoi: Array = []          ## raisons du multiplicateur de bruit (affichage)
-var _derniere_heure := -1
 var _derniere_minute := -1.0
 var cour: CourNoir                ## la cour en 3D (maison de la voisine, coffre, panneau…)
 
@@ -43,7 +43,7 @@ static func etat_neuf() -> Dictionary:
 		"mat": {"chandelles": 0, "boulonneuse": 0, "bache": 0, "horaires": 0, "absorbant": 0}, "mode": "main", "bouche": 0.0, "ban": 0,
 		"offenses": 0, "avert": {}, "ae": false, "aeJour": 0, "gains": [], "amendes": [], "flaques": [], "excuses": 0, "cadeaux": [],
 		"alliee": 0, "pal": {}, "lastCtl": 0, "ctlPending": null, "log": [], "bacheOn": false, "horairesOn": false, "mairie": 0, "mairieT": -9,
-		"actJour": false, "unlocked": false, "hinted": false, "warnNuit": 0, "mots": 0, "serviceT": -99,
+		"actJour": false, "unlocked": false, "hinted": false, "vu": false, "rappel": false, "warnNuit": 0, "mots": 0, "serviceT": -99,
 		"stats": {"faits": 0, "gains": 0.0, "amendes": 0.0, "controles": 0}}
 
 
@@ -56,6 +56,7 @@ func _init(car: Carriere = null) -> void:
 
 
 func lire(d: Variant) -> void:
+	_derniere_minute = -1.0            # l'horloge saute à celle de la partie chargée : ces heures-là n'ont pas été vécues
 	n = etat_neuf()
 	if d is Dictionary:
 		var m: Dictionary = (d as Dictionary).duplicate(true)
@@ -277,6 +278,15 @@ func debloque() -> bool:
 			n.hinted = true
 			Interface.notifier("Des clients « au noir » ? Un panneau de petites annonces est affiché devant Pièces Auto Express.", "info")
 	return bool(n.unlocked)
+
+
+## Un rappel, une seule fois : le premier soir libre d'un joueur qui n'a jamais ouvert les petites annonces (le message de la première paie
+## passe inaperçu, derrière la fenêtre de la paie).
+func rappeler() -> void:
+	if n.rappel or n.vu or not n.unlocked or int(n.stats.faits) > 0 or Interface.panneau_actif() or carriere.fin_de_journee().is_empty():
+		return
+	n.rappel = true
+	Interface.notifier("Soirée libre ? Le panneau de petites annonces, devant Pièces Auto Express, propose des réparations au noir.", "info")
 
 
 ## Travail demandé (js/43 pickJob) : à votre niveau, avec vos outils ; les travaux « dessous » sans chandelles sont rares.
@@ -672,21 +682,24 @@ func jour_suivant(_d: int) -> void:
 		Interface.notifier("Dimanche : le voisinage est au repos, le bruit sera doublement remarqué.", "info")
 
 
-## Appelé à chaque image : minutes et heures écoulées.
+## Appelé à chaque image : minutes, heures et jours écoulés.
 func avancer() -> void:
 	var t := t_abs()
 	if _derniere_minute < 0.0 or t < _derniere_minute:
 		_derniere_minute = t
-		_derniere_heure = int(Partie.minute / 60.0)
 		return
-	var nb := mini(int(t - _derniere_minute), 1440)
-	for i in nb:
-		minute()
-	_derniere_minute = t
-	var h := int(Partie.minute / 60.0)
-	if h != _derniere_heure:
-		_derniere_heure = h
-		heure_suivante(h)
+	_derniere_minute = Partie.rejouer(_derniere_minute, t, _instant)
+	rappeler()
+
+
+## Une minute de l'horloge : la minute, l'heure pleine, puis à 6 h le nouveau jour (js/40 stepMin).
+func _instant() -> void:
+	minute()
+	var m := posmod(int(Partie.minute), 1440)
+	if m % 60 == 0:
+		heure_suivante(m / 60)
+	if m == NOUVEAU_JOUR:
+		jour_suivant(Partie.jour)
 
 
 # ═══════════ Achats, annonces, voisine, statut ═══════════

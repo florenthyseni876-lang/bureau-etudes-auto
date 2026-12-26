@@ -28,7 +28,7 @@ var prochain := 0.0
 var payer_ami: Callable         ## pendant que l'hôte rend une voiture pour l'invité : payer_ami.call(paie, main-d'œuvre, garage à soi) → la part de l'invité
 var _rng := RandomNumberGenerator.new()
 var _scene := {}               ## id → {voiture, conducteur, client, point}
-var _minute := -1
+var _minute := -1.0
 var _postes := {}              ## zone|équipement → postes
 
 
@@ -413,10 +413,12 @@ func _reputation(d: float) -> void:
 func _process(_delta: float) -> void:
 	if Partie.invite:
 		return          # chez un ami : c'est sa carrière qui vit
-	var m := int(jeu.atelier.t_abs())
-	if m != _minute:
+	var m := jeu.atelier.t_abs()
+	if _minute < 0.0 or m < _minute:
 		_minute = m
 		_chaque_minute()
+	else:
+		_minute = Partie.rejouer(_minute, m, _chaque_minute)
 
 
 func _chaque_minute() -> void:
@@ -640,6 +642,7 @@ func ecrire() -> Dictionary:
 
 
 func lire(d: Dictionary) -> void:
+	_minute = -1.0
 	for id: String in _scene.keys():
 		_liberer({"id": id})
 	commandes = []

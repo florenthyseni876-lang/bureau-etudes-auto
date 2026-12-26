@@ -111,8 +111,9 @@ func atelier() -> Dictionary:
 		l[o.id] = {"etat": o.etat, "capot": o.st.capot, "av": o.st.av, "rem": o.rem.keys(), "done": o.done.keys(), "x": v.position.x if v else 0.0, "z": v.position.z if v else 0.0,
 			"client": a._scene[o.id].client != null, "pont": p.hauteur if p and p.voiture == v else 0.0, "verrou": v.verrouillee if v else false,
 			"gestes": a.familles_de(o).map(func(g: GestesTravail) -> Dictionary: return g.ecrire())}
-	return {"ordres": l, "dits": Interface.notifications_visibles(), "mains": a.inventaire.objets.map(func(it: Dictionary) -> String: return it.k + ":" + it.id), "xp": a.xp, "rep": a.reputation,
-		"zone": a.zone_travail(), "stock": a.stock._lieu(a.zone_travail()).p, "argent": Partie.argent, "minute": Partie.minute, "jour": Partie.jour,
+	var t := TravailContinu.de(jeu)
+	return {"auto": {"en_cours": t.en_cours(), "gestes": t.gestes, "rendues": t.rendues, "gain": t.gain, "points": t.points}, "ordres": l, "dits": Interface.notifications_visibles(), "mains": a.inventaire.objets.map(func(it: Dictionary) -> String: return it.k + ":" + it.id), "xp": a.xp, "rep": a.reputation,
+		"zone": a.zone_travail(), "stock": a.stock._lieu(a.zone_travail()).p, "cmd": a.stock.commandes(a.zone_travail()), "argent": Partie.argent, "minute": Partie.minute, "jour": Partie.jour,
 		"disque": Sauvegarde.lire_fichier(Sauvegarde.fichier), "attente": Partie.attente_hote, "panneau": Interface.panneau_actif() != null, "invite": Partie.invite,
 		"usure_active": jeu.get_node("MaVoiture").is_processing(), "depannage_actif": jeu.get_node("Depannage").is_processing(),
 		"tuning": {"actif": jeu.get_node("Tuning").is_processing() and jeu.get_node("Tuning/Clients").is_processing(), "usure": Tuning.de(jeu).usure(),
@@ -138,6 +139,41 @@ func agir(f: String, cible: String, arg: String) -> Variant:
 		"monter": return a.monter(o, arg)
 		"prendre": return a.prendre_etagere(cible, arg)
 		"besoins": return a.prendre_besoins(cible)
+		"commander":    # l'ordinateur du bureau, puis « Commander » : arg est le panier en JSON
+			var i := jeu.interactions.liste.filter(func(x: Interactif) -> bool: return x.nom == "atelier:%s:ordinateur" % cible)
+			if arg == "":
+				jeu.interactions.agir(i[0])
+				var ouvert := Interface.panneau_actif() != null
+				Interface.fermer_tout()
+				return ouvert
+			var panier := {}
+			for id: String in JSON.parse_string(arg):
+				panier[id] = int(JSON.parse_string(arg)[id])
+			return a.commander(cible, panier, "next")
+		"equipe":       # notre propre salarié, dans notre partie : sa fatigue et le compte du garage
+			var car := jeu.get_meta("carriere") as Carriere
+			if arg == "engager":
+				car.c.coin = true
+				car.employes.G(cible).cv.append(ReglesEmployes.cv(car.employes.rnd, cible, "receptionniste", 0.5, "cvi", Partie.jour))
+				car.employes.embaucher(cible, "cvi", 1500.0)
+				Partie.minute = 10.0 * 60.0
+				car.employes.staff(cible)[0].fatigue = 10.0
+			return [float(car.employes.staff(cible)[0].fatigue), float(car.societe(cible).compte)]
+		"suivi":        # l'ordinateur du bureau d'un garage de l'hôte, puis les onglets du suivi reçu
+			if arg == "":
+				jeu.interactions.agir(jeu.interactions.liste.filter(func(x: Interactif) -> bool: return x.nom == "atelier:%s:ordinateur" % cible)[0])
+				return true
+			var p := Interface.panneau_actif() as Panneau
+			if p == null:
+				return {}
+			if arg != "lire":
+				p.choisir_onglet(int(arg))      # son contenu se bâtit à l'image suivante
+				return true
+			var textes := p.find_children("*", "Label", true, false).map(func(l: Label) -> String: return l.text) + p.find_children("*", "RichTextLabel", true, false).map(func(l: RichTextLabel) -> String: return l.text)
+			return {"textes": "\n".join(textes), "boutons": p.boutons().map(func(b: Button) -> String: return b.text)}
+		"auto": return TravailContinu.de(jeu).voiture(o, arg == "1")
+		"continu": return TravailContinu.de(jeu).continu()
+		"auto_arret": TravailContinu.de(jeu).arreter()
 		"depenser": return Partie.depenser(1.0)
 		"xp": a.xp[arg] = 900.0
 		"tuning":       # préparateur, une commande qui attend, une voiture préparée déjà usée
