@@ -19,6 +19,7 @@ func tests() -> Array:
 		["Contrôle : sommation, arrêt, policier, dialogue, amende, départ", _test_controle],
 		["La voiture d'un client touche une patrouille ou une voiture de la ville : le joueur n'y est pour rien", _test_choc_client],
 		["Une voiture de la ville fonce sur le joueur : il n'est pas fautif ; il en percute une à l'arrêt : il l'est", _test_choc_faute],
+		["Pendant une affaire aussi : un contact au pas, devant le garage, n'est pas un refus de s'arrêter", _test_manoeuvre_affaire],
 		["Refus de s'arrêter, choc, fuite pendant le contrôle", _test_refus],
 		["Police semée : zone de recherche, avis dû par courrier", _test_semee],
 		["Réponses au policier : payer, contester, s'excuser", _test_reponses],
@@ -1143,4 +1144,27 @@ func _test_choc_faute() -> Array:
 		r[cas[0]] = choc > 3.0 and p.infractions._choc.is_empty() != cas[3]
 	ph.u = 0.0
 	c.vider()
+	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
+func _test_manoeuvre_affaire() -> Array:
+	var p := _police()
+	var r := {}
+	var devant := jeu.garage.W(jeu.garage.portes_u[0], -2.0)
+	for cas: Array in [["au_garage", devant, false], ["dans_la_rue", Vector3(-20.0, 0, 3.2), true]]:
+		var u := _derriere(p, 0.0)
+		p.auto = false
+		p.lancer_affaire(u, {"type": "accident"}, "temoin")
+		var a := p.affaire
+		jeu.voiture.placer(cas[1], 0.0)
+		jeu.voiture.physique.u = 4.0
+		var q := p.circulation.poser_pieton(cas[1].x, cas[1].z)
+		q.x = cas[1].x
+		q.z = cas[1].z
+		u.heurt = true
+		a._chocs(p.joueur())
+		r[cas[0]] = (a.niveau >= 2) == cas[2] and a.infractions.any(func(i: Dictionary) -> bool: return i.type == "fuite") == cas[2] and not u.heurt
+		p.circulation.vider()
+		p.reinitialiser()
+	jeu.voiture.physique.u = 0.0
 	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
