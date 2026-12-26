@@ -59,8 +59,10 @@ func _ready() -> void:
 			fermer())
 	_bouton(_principal, "Nouvelle partie", func() -> void: MenuPrincipal.nouvelle_partie(get_parent() as Jeu))
 	_bouton(_principal, "Jouer à deux", func() -> void: PanneauxReseau.ouvrir(get_parent().get_node("PartieADeux") as PartieADeux))
-	_bouton(_principal, "Succès", func() -> void: Interface.ouvrir(PanneauxPlateforme.succes(get_parent() as Jeu)))
-	_bouton(_principal, "Crédits", func() -> void: Interface.ouvrir(PanneauxPlateforme.credits()))
+	var deux := HBoxContainer.new()          # côte à côte : une ligne de moins, le menu tient sur un petit écran en très grande interface
+	_principal.add_child(deux)
+	_bouton(deux, "Succès", func() -> void: Interface.ouvrir(PanneauxPlateforme.succes(get_parent() as Jeu)))
+	_bouton(deux, "Crédits", func() -> void: Interface.ouvrir(PanneauxPlateforme.credits()))
 	_bouton(_principal, "Signaler un problème", func() -> void: Interface.ouvrir(Signalement.panneau()))
 	_bouton(_principal, "Quitter le jeu", func() -> void:
 		Sauvegarde.sauvegarder()
@@ -90,7 +92,8 @@ func _dimensionner() -> void:
 func _bouton(parent: Control, texte: String, action: Callable) -> Button:
 	var b := Button.new()
 	b.text = texte
-	b.custom_minimum_size = Vector2(0, 36 if parent == _principal else 42)   # onze boutons, même en très grande interface
+	b.custom_minimum_size = Vector2(0, 36 if _principal in [parent, parent.get_parent()] else 42)   # menu pause : onze lignes, même en très grande interface
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	b.add_theme_font_size_override("font_size", 18)
 	b.pressed.connect(action)
 	parent.add_child(b)
