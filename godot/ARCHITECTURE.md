@@ -16,7 +16,8 @@ godot/
 ├── ARCHITECTURE.md  PLAN.md  LISEZMOI.md
 ├── donnees/                  catalogues JSON produits par outils/extraire_donnees.js (jamais modifiés à la main)
 ├── modules/                  un fichier par domaine : <domaine>.gd (ModuleDomaine), découvert et branché par Jeu
-├── scenes/jeu.tscn           scène principale (scripts/jeu.gd)
+├── scenes/demarrage.tscn     premier écran (scripts/ui/demarrage.gd) : titre, barre, lecture du jeu dans un autre fil
+├── scenes/jeu.tscn           le jeu (scripts/jeu.gd), bâti par étapes sous cet écran
 ├── scripts/
 │   ├── noyau/                commun à tous : Partie, Sauvegarde, Reglages, Interface, Catalogues, Panneau, ModuleDomaine
 │   ├── jeu.gd                assemblage de la partie (monde, voiture du joueur, piéton, caméra, HUD) — propriété du noyau
@@ -595,6 +596,10 @@ Le test noyau « Recommencer la partie 5 fois » le vérifie : y ajouter tout no
 - **Variables statiques** : jamais de `Callable` ni de nœud gardés après la partie (les vider dans `_exit_tree`).
 - **Sons calculés en direct** : toujours `FluxGenere.obtenir(freq, duree)`, jamais `AudioStreamGenerator.new()` (sinon le fil audio peut
   boucler sans fin et le jeu ne se ferme plus : défaut de Godot, expliqué dans `scripts/son/flux_genere.gd`).
+- **Démarrage** : `scripts/ui/demarrage.gd` et les autoloads sont lus avant la première image. Ils ne nomment jamais une classe du jeu
+  (`Jeu`, `Atelier`…) : une seule suffit pour que Godot lise les 280 scripts avant d'afficher quoi que ce soit (essai `demarrage`).
+  Une étape longue de `Jeu._ready` ou `Ville._ready` se coupe par `if etape.is_valid(): await etape.call(…)` ; sans écran, tout se
+  bâtit d'un trait, comme dans les tests.
 - **`GardeAudio`** (autoload) : prend et rend le verrou du son à chaque image. Ne pas le retirer : sans lui, Godot 4.7.2 peut libérer
   les réglages d'une lecture pendant que le fil du son les lit (plantage « signal 11 », prouvé le 23 décembre 2026).
 - **Ajouter une capture** : `tests/plans/<domaine>.gd` (`extends PlansCaptures`, `plans()` → `{"nom": [minute, _plan_x]}`),

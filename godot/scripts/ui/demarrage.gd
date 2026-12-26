@@ -1,0 +1,110 @@
+class_name EcranDemarrage
+extends CanvasLayer
+## Premier écran du jeu (scène principale) : le titre tout de suite, puis une barre qui avance vraiment.
+## 1. les scripts sont lus dans un autre fil : la fenêtre reste vivante et se ferme quand on veut ;
+## 2. la partie se bâtit par étapes (Jeu.etape), avec une image entre deux.
+##
+## Ce script est lu avant tout le reste : il ne nomme aucune classe du jeu (ni Jeu, ni Panneau), sinon Godot les lirait toutes avant la
+## première image. Même règle pour les scripts chargés d'office (project.godot, [autoload]) : test plateforme « Démarrage ».
+
+const SCENE := "res://scenes/jeu.tscn"
+const PART_LECTURE := 0.45          ## part de la barre pour la lecture des scripts, le reste pour la construction
+
+var barre: ProgressBar
+var texte: Label
+var jeu: Node
+var _total := 1
+var _scripts: Array[String] = []
+var _lus := 0
+
+
+func _ready() -> void:
+	name = "Demarrage"
+	layer = 100
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var fond := ColorRect.new()
+	fond.color = Color(0.039, 0.047, 0.067)
+	fond.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(fond)
+	var titre := TextureRect.new()           # la même image que celle montrée par le moteur juste avant : rien ne saute
+	titre.texture = load("res://demarrage.png")
+	titre.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	titre.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	titre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(titre)
+	texte = Label.new()
+	texte.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	texte.add_theme_font_size_override("font_size", 20)
+	texte.add_theme_color_override("font_color", Color(0.72, 0.75, 0.8))
+	texte.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	texte.offset_left = -400.0
+	texte.offset_right = 400.0
+	texte.offset_top = 42.0
+	texte.offset_bottom = 72.0
+	add_child(texte)
+	barre = ProgressBar.new()
+	barre.show_percentage = false
+	barre.max_value = 1.0
+	barre.step = 0.001
+	for s: Array in [["background", Color(1, 1, 1, 0.12)], ["fill", Color(0.98, 0.72, 0.25)]]:
+		var st := StyleBoxFlat.new()
+		st.bg_color = s[1]
+		st.set_corner_radius_all(3)
+		barre.add_theme_stylebox_override(s[0], st)
+	barre.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
+	barre.offset_left = -180.0
+	barre.offset_right = 180.0
+	barre.offset_top = 88.0
+	barre.offset_bottom = 94.0
+	add_child(barre)
+	dire("Lecture du jeu…", 0.0)
+	_charger()
+
+
+func dire(quoi: String, part: float) -> void:
+	texte.text = quoi
+	barre.value = maxf(barre.value, part)
+
+
+func _charger() -> void:
+	for c: Dictionary in ProjectSettings.get_global_class_list():
+		_scripts.append(str(c.path))
+	_total = maxi(1, _scripts.size())
+	await get_tree().process_frame
+	await get_tree().process_frame             # le titre est à l'écran
+	ResourceLoader.load_threaded_request(SCENE)
+	while ResourceLoader.load_threaded_get_status(SCENE) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		_compter()
+		await get_tree().process_frame
+	var scene := ResourceLoader.load_threaded_get(SCENE) as PackedScene
+	if scene == null:
+		dire("Le jeu n'a pas pu se charger : réinstallez-le ou vérifiez ses fichiers.", 0.0)
+		return
+	get_viewport().disable_3d = true           # rien à dessiner derrière ce titre tant que la partie n'est pas bâtie
+	jeu = scene.instantiate()
+	jeu.set("etape", _etape)
+	jeu.process_mode = Node.PROCESS_MODE_DISABLED
+	get_tree().root.add_child(jeu)
+	get_tree().current_scene = jeu
+	if not jeu.get("pret"):
+		await jeu.fini
+	jeu.process_mode = Node.PROCESS_MODE_INHERIT
+	get_viewport().disable_3d = false
+	dire("Presque prêt…", 1.0)
+	for i in 3:                                 # le menu s'ouvre et la ville se dessine une première fois
+		await get_tree().process_frame
+	queue_free()
+
+
+## Part des scripts du jeu déjà lus : un vrai compte, pas une minuterie.
+func _compter() -> void:
+	_scripts = _scripts.filter(func(f: String) -> bool: return not ResourceLoader.has_cached(f))
+	_lus = _total - _scripts.size()
+	dire("Lecture du jeu…", PART_LECTURE * float(_lus) / float(_total))
+
+
+## Appelé par Jeu entre deux étapes de sa construction : affiche la suivante, puis laisse passer une image.
+func _etape(quoi: String, part: float) -> void:
+	dire(quoi, PART_LECTURE + (1.0 - PART_LECTURE) * part)
+	await get_tree().process_frame
+	await get_tree().process_frame

@@ -158,7 +158,8 @@ puis lancer `./BureauEtudesAuto.x86_64`), et `BureauEtudesAuto-Boutique`. Les r�
 
 | Dossier | Rôle |
 |---|---|
-| `scenes/jeu.tscn`, `scripts/jeu.gd` | scène principale |
+| `scenes/demarrage.tscn`, `scripts/ui/demarrage.gd` | premier écran : titre et barre de chargement |
+| `scenes/jeu.tscn`, `scripts/jeu.gd` | le jeu |
 | `modules/` | un fichier par domaine, découvert et branché tout seul |
 | `scripts/noyau/` | argent et heure, sauvegarde, réglages, interface, panneaux, catalogues, fermeture |
 | `scripts/atelier/`, `carriere/`, `entreprise/` | clients, gestes, pannes ; emplois, diplômes ; garages, employés, usines |
