@@ -540,7 +540,17 @@ func _combine() -> void:
 	var sx: float = _g.siege_x
 	var cb: float = float(_g.ceinture) - 0.03
 	var lev: float = float(_g.z_pare_brise_bas) - 0.36
-	# casquette : demi-coque au-dessus des cadrans
+	var centre_y := cb - 0.035
+	var face := lev - 0.008          # au ras de la lèvre de la planche : plus en retrait, elle en cachait le bas
+	# casquette : demi-coque au-dessus des cadrans, juste assez haute pour que l'œil voie leur bord supérieur dessous
+	var bord := face - 0.06
+	var o := oeil_conducteur
+	var haut := 0.05
+	for k in 7:
+		var th := PI * 0.5 * k / 6.0
+		var p := Vector2(0.095 + sin(th) * 0.078, centre_y + cos(th) * 0.078)          # bord extérieur d'un cadran
+		var f := (bord - o.z) / (face - o.z)
+		haut = maxf(haut, (lerpf(o.y, p.y, f) + 0.004 - cb) / cos(asin(p.x * f / 0.22)))
 	var rangs := []
 	for k in 13:
 		var a := lerpf(-PI * 0.5, PI * 0.5, float(k) / 12.0)
@@ -548,17 +558,16 @@ func _combine() -> void:
 		var h := cos(a)
 		var rang := PackedVector3Array()
 		rang.append(Vector3(x, cb - 0.02, lev + 0.17))
-		rang.append(Vector3(x, cb + 0.05 * h, lev + 0.12))
-		rang.append(Vector3(x, cb + 0.065 * h, lev + 0.03))
-		rang.append(Vector3(x, cb + 0.05 * h - 0.01, lev - 0.04))
+		rang.append(Vector3(x, cb + (haut - 0.012) * h, lev + 0.09))
+		rang.append(Vector3(x, cb + (haut + 0.006) * h, lev))
+		rang.append(Vector3(x, cb + haut * h, bord))
 		rangs.append(rang)
 	_loft(rangs, _plastique, "Casquette")
 	# fond du combiné et cadrans gradués
-	var centre_y := cb - 0.035
-	Outils3D.boite(self, Vector3(0.42, 0.15, 0.01), Vector3(sx, centre_y, lev + 0.06), _plastique)
+	Outils3D.boite(self, Vector3(0.4, 0.15, 0.05), Vector3(sx, centre_y, face + 0.027), _plastique)
 	for i in 2:
 		var vitesse := i == 0
-		var c := Vector3(sx + (0.095 if vitesse else -0.095), centre_y, lev + 0.052)
+		var c := Vector3(sx + (0.095 if vitesse else -0.095), centre_y, face)
 		var cadran := MeshInstance3D.new()
 		var q := QuadMesh.new()
 		q.size = Vector2(0.15, 0.15)
@@ -596,6 +605,7 @@ func _combine() -> void:
 		unite.text = "km/h" if vitesse else "×1000 tr/min"
 		unite.font_size = 14
 		unite.pixel_size = 0.0005
+		unite.outline_size = 0
 		unite.modulate = Color(0.7, 0.72, 0.75)
 		unite.shaded = false
 		unite.position = c + Vector3(0, -0.038, -0.002)
@@ -668,12 +678,29 @@ func _dessiner_cadran(vitesse: bool) -> ImageTexture:
 
 # ═══════════ Volant, colonne, pédalier ═══════════
 
+## De combien baisser le volant (10 cm au plus) pour que sa couronne ne passe que devant le bas des cadrans, vue des yeux du conducteur.
+func _baisse_du_volant() -> float:
+	var o := oeil_conducteur
+	var lev := float(_g.z_pare_brise_bas) - 0.36
+	var face := lev - 0.008
+	var axe_y := float(_g.ceinture) - 0.17
+	var baisse := 0.0
+	for k in 25:
+		var a := deg_to_rad(-60.0 + 5.0 * k)
+		var y := axe_y + cos(a) * 0.19 * sin(deg_to_rad(64)) + 0.014
+		var z := lev - 0.21 + cos(a) * 0.19 * cos(deg_to_rad(64))
+		var f := (z - o.z) / (face - o.z)          # où la ligne de l'œil au cadran croise la couronne
+		if absf(absf(sin(a) * 0.19 / f) - 0.095) < 0.075:
+			baisse = maxf(baisse, y - lerpf(o.y, float(_g.ceinture) - 0.065 - 0.015, f))
+	return minf(baisse, 0.1)
+
+
 func _volant() -> void:
 	var sx: float = _g.siege_x
 	var lev: float = float(_g.z_pare_brise_bas) - 0.36
 	volant = Node3D.new()
 	volant.name = "Volant"
-	volant.position = Vector3(sx, float(_g.ceinture) - 0.17, lev - 0.21)
+	volant.position = Vector3(sx, float(_g.ceinture) - 0.17 - _baisse_du_volant(), lev - 0.21)
 	volant.rotation.x = deg_to_rad(-64)   # colonne inclinée : le plan du volant fait face au conducteur
 	add_child(volant)
 	var couronne := MeshInstance3D.new()

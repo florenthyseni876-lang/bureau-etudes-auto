@@ -176,8 +176,18 @@ static func avancer(nb: int = 1) -> Array:
 	return prets
 
 
-## Fin de partie : abandonne la file, attend les calculs commencés et oublie ceux qui ne sont pas assemblés (leurs MaillageDiffere gardent
-## des Callable de matériaux : rien de tel ne doit rester en statique après la partie).
+## Fin d'une partie, sans rien attendre : les modèles qui n'ont pas commencé ne seront pas calculés (leurs tâches trouvent la file vide) ;
+## ceux en calcul ou déjà calculés servent à la partie suivante. Quitter le jeu passe par attendre_tout() (Fermeture.quitter).
+static func abandonner_la_file() -> void:
+	_verrou.lock()
+	for car: Dictionary in _file:
+		_demandes.erase(str(car.id))
+	_file.clear()
+	_verrou.unlock()
+
+
+## Fin du jeu : abandonne la file, attend les calculs commencés et oublie ceux qui ne sont pas assemblés (leurs MaillageDiffere gardent
+## des Callable de matériaux : rien de tel ne doit rester en statique après le jeu).
 static func attendre_tout() -> void:
 	_verrou.lock()
 	_file.clear()

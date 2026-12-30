@@ -155,6 +155,8 @@ func message(m: Dictionary) -> void:
 			_reponse(m)
 		"note":
 			Interface.notifier(m.txt, m.genre)
+			if str(m.txt).begins_with(BilanJournee.RENDUE_CHEZ_AMI):
+				BilanJournee.chez_ami(jeu.get_meta("carriere"), session.ami, 1, 0.0)
 		"heure":
 			Partie.jour = m.j
 			Partie.minute = m.mn
@@ -354,6 +356,8 @@ func _toucher(m: Dictionary) -> void:
 		Partie.argent += m.x
 		Partie.argent_change.emit(Partie.argent)
 		Interface.notifier("%s : +%s" % [m.motif, Partie.euros(m.x)], "bien")
+		if str(m.motif).begins_with("Voiture rendue") or str(m.motif).begins_with("Tuning"):
+			BilanJournee.chez_ami(jeu.get_meta("carriere"), session.ami, 0, m.x)
 		_paie_a_ecrire = true
 	# pas de reçu tant que la partie n'est pas écrite (disque plein…) : l'hôte la renverra, et on réessaiera d'écrire
 	if _paie_a_ecrire:
@@ -373,6 +377,10 @@ func _notre_partie() -> Dictionary:
 		xp[k] = maxf(float(xp.get(k, 0.0)), float(a.xp[k]))
 	if d.sections.get("atelier") is Dictionary:
 		d.sections.atelier.xp = xp
+	if d.sections.get("carriere") is Dictionary:      # son bilan du jour et ses visites, rien d'autre de sa carrière
+		var c: Dictionary = (jeu.get_meta("carriere") as Carriere).c
+		d.sections.carriere.journee = (c.journee as Dictionary).duplicate(true)
+		d.sections.carriere.visites = (c.visites as Dictionary).duplicate()
 	return d
 
 
@@ -1096,4 +1104,4 @@ func _fermer_aide(o: Dictionary) -> void:
 	var mv := MaVoiture.de(jeu)
 	if mv and mv.travail().is_empty():
 		mv._ranger_cric()
-		mv._chandelles.voitures = func() -> Array: return [jeu.voiture]
+		mv.reprendre_chandelles()

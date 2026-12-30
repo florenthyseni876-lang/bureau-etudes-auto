@@ -547,6 +547,8 @@ func _test_aide() -> Array:
 	await _jusqua(func() -> bool: return not _s().a_deux())
 	r.continue = o in a.ordres and jeu.voiture in jeu.voitures
 	r.lui = not (await _vu(b, func(x: Dictionary) -> bool: return not x.invite and x.ordres.is_empty())).is_empty()
+	# rentré chez lui, il peut encore réparer sa propre voiture dans la rue
+	r.ses_chandelles = await b.dire("chandelles_a_lui")
 	b.queue_free()
 	return _bilan(r)
 

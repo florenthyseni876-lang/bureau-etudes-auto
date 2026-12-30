@@ -5,7 +5,7 @@ extends "res://tests/bilan_patron.gd"
 ## gardant ; patron : reprend le garage, y travaille, monte une équipe, achète.
 ## Le joueur : suit l'objectif affiché, s'inscrit dès qu'il peut, réussit un examen ou un entretien 4 fois sur 5, fait un stage quand il ne lui manque
 ## qu'un niveau, rend une voiture sur quatre avec un petit défaut. À la main (`mains`), une réparation prend 75 min + 2 × la durée du barème et
-## donne toute l'expérience ; `auto` : à la main jusqu'à ce que le travail automatique se débloque, puis automatique (25 min + barème, moitié
+## donne toute l'expérience ; `direct` : fait d'abord le stage qui ouvre la suite, le CAP ensuite ; `ventoux` : s'arrête à l'embauche ; `entretien4` : hypothèse ; `auto` : à la main jusqu'à ce que le travail automatique se débloque, puis automatique (25 min + barème, moitié
 ## de l'expérience). Une ligne JOUR par jour : ce qui est nouveau, l'objectif affiché, l'argent, ce qu'il pourrait acheter, les pertes.
 
 var parcours := "employe"
@@ -51,8 +51,12 @@ func _derouler() -> void:
 	Partie.evenement.connect(_evenement)
 	car.embaucher("apprenti")
 	neuf.append("apprenti au Garage du Coin")
+	if "entretien4" in args:              # hypothèse mesurée, pas une règle du jeu : Ventoux à l'entretien 4
+		Catalogues.emploi("ventoux").req.niv.entretien = 4
 	var libre_a := 0.0
 	for jour in range(1, jours + 1):
+		if "ventoux" in args and car.c.emp == "ventoux":      # on ne mesurait que le temps pour y arriver
+			break
 		if jour > 1:
 			neuf.clear()
 		_matin(car)
@@ -173,8 +177,10 @@ func _matin(car: Carriere) -> void:
 				c.refus[id] = Partie.jour + ReglesCarriere.REFUS_JOURS
 				neuf.append("refusé chez " + id)
 			break
-	# formations : le prochain diplôme, sinon le stage du niveau qui manque
-	if c.form == null:
+	# formations : le prochain diplôme, sinon le stage du niveau qui manque ; `direct` : le stage utile tout de suite, le CAP après
+	var direct := "direct" in OS.get_cmdline_user_args()
+	var presse: bool = direct and c.emp == "meca" and _niveau_manquant(car) != "" and car.stage_obligatoire(_niveau_manquant(car))
+	if c.form == null and not presse and not (direct and parcours == "patron" and c.emp == "meca" and not c.coin):
 		for id: String in ["cap", "bts", "ing"]:
 			if (c.dipl as Dictionary).has(id):
 				continue
@@ -183,7 +189,7 @@ func _matin(car: Carriere) -> void:
 				if car.inscrire_diplome(id) == "":
 					neuf.append("inscrit : " + id)
 			break
-	if c.form == null and (c.dipl as Dictionary).has("cap"):
+	if c.form == null and ((c.dipl as Dictionary).has("cap") or direct and c.emp == "meca"):
 		var k := _niveau_manquant(car)
 		if k != "" and Partie.argent > (300.0 if car.stage_obligatoire(k) else 1500.0) and car.inscrire_stage(k) == "":
 			neuf.append("stage : " + k)
@@ -210,6 +216,10 @@ func _niveau_manquant(car: Carriere) -> String:
 		if not (car.c.dipl as Dictionary).has(id):
 			reqs.append(ReglesCarriere.diplome(id).req)
 			break
+	if "direct" in OS.get_cmdline_user_args() and not reqs.is_empty():      # ce que seul un stage débloque, d'abord
+		for k: String in reqs[0].get("niv", {}):
+			if car.stage_obligatoire(k):
+				return k
 	for r: Dictionary in reqs:
 		for k: String in r.get("niv", {}):
 			if car.niveau(k) < int(r.niv[k]):

@@ -109,7 +109,7 @@ func _e(x: float) -> String:
 func _preparer() -> void:
 	match nom_etape():
 		"accueil":
-			noeud = {"q": "Le candidat s'avance. Comment l'accueillez-vous ?", "ch": [
+			noeud = {"q": "Votre rendez-vous est là. Comment commencez-vous ?", "ch": [
 				{"lab": "« Bonjour, installez-vous, merci d'être venu(e). » (aimable)", "f": func() -> Dictionary:
 					return _rep("« Merci… (sourit nerveusement) Excusez-moi, je suis un peu stressé(e). »", 6, "nerveux") if _p("stress") > 0.6 else _rep("« Merci, c'est un plaisir. Votre garage est très bien tenu. »", 8)},
 				{"lab": "« Bonjour. Asseyez-vous, on va droit au but. » (neutre)", "f": func() -> Dictionary: return _rep("« Très bien, allons-y. »", 2)},

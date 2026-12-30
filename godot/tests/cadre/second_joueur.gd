@@ -423,4 +423,15 @@ func carriere(emploi: String, rendues: int, xp: float) -> Dictionary:
 		car.c.stats.jobs = rendues
 		jeu.atelier.xp = {"entretien": xp}
 	var d := Sauvegarde.lire_fichier(Sauvegarde.fichier)
-	return {"emploi": car.c.emp, "rendues": car.c.stats.jobs, "niveau": car.niveau("entretien"), "disque": d.get("sections", {}).get("carriere", {}), "dits": Interface.notifications_visibles()}
+	return {"emploi": car.c.emp, "rendues": car.c.stats.jobs, "niveau": car.niveau("entretien"), "disque": d.get("sections", {}).get("carriere", {}), "dits": Interface.notifications_visibles(),
+		"bilan": BilanJournee.texte(car), "visites": car.c.visites, "carnet": BilanJournee.ligne_visites(car)}
+
+
+## Ses chandelles portent-elles bien sa voiture ? (cric, dans la rue)
+func chandelles_a_lui() -> bool:
+	var c := MaVoiture.de(jeu)._chandelles
+	c.global_position = jeu.voiture.global_position
+	c.global_rotation.y = jeu.voiture.physique.ry
+	var oui: bool = c.voitures.is_valid() and c.voiture_en_place() == jeu.voiture
+	c.global_position = MaVoiture.LOIN
+	return oui

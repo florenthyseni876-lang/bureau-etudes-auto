@@ -155,14 +155,31 @@ func _test_promotion() -> Array:
 	# pendant la visite, sa propre carrière ne bouge pas ; l'expérience, si
 	var d: Dictionary = await b.dire("carriere", ["", 0, 0.0])
 	r.chez_l_hote = d.emploi == "apprenti" and int(d.rendues) == 8
+	# au coucher, chacun son bilan : l'invité ses deux voitures chez Léa, l'hôte rien de ce que Tom a rendu
+	d = await _bilan_invite(b)
+	r.bilan_invite = str(d.bilan).begins_with("Votre journée : chez Léa, 2 voitures rendues, +") and int(d.visites.voitures) == 2 and float(d.visites.gains) > 0.0
+	r.bilan_hote = not "rendue" in BilanJournee.texte(_car())
+	var dit_invite := str(d.bilan)
 	await b.dire("quitter_a_deux")
 	d = await b.dire("carriere", ["", 0, 0.0])
 	r.niveau = int(d.niveau) >= 3
+	r.bilan_garde = str(d.bilan) == dit_invite and "2 voitures rendues" in str(d.carnet)      # rentré chez lui avant de dormir : rien de perdu
 	r.invite_promu = d.emploi == "meca" and int(d.rendues) == 8
 	r.invite_une_fois = d.dits.filter(func(t: String) -> bool: return "vous nomme mécanicien" in t).size() == 1
 	await b.dire("recharger")
 	d = await b.dire("carriere", ["", 0, 0.0])
-	r.encore_meca = d.emploi == "meca"
+	r.encore_meca = d.emploi == "meca" and int(d.visites.voitures) == 2
 	var refus := await _refus(b, r)
 	b.queue_free()
-	return [_bilan(r)[0], _bilan(r)[1] + refus]
+	return [_bilan(r)[0], "%s ; bilan de l'invité : « %s »%s" % [_bilan(r)[1], dit_invite.replace("\n", " / "), refus]]
+
+
+## La paie et le mot de l'hôte arrivent séparément : on attend les deux.
+func _bilan_invite(b: Partenaire) -> Dictionary:
+	var patience := Partenaire.patience(8.0)
+	var d: Dictionary = {}
+	while patience.call():
+		d = await b.dire("carriere", ["", 0, 0.0])
+		if int(d.visites.voitures) == 2 and "+" in str(d.bilan).get_slice("\n", 0):
+			break
+	return d
