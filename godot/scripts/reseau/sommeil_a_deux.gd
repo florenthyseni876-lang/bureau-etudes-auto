@@ -46,7 +46,13 @@ func message(m: Dictionary) -> void:
 		moi = false
 		ami = false
 		Partie.emettre("immobilier:nuit", {})
-		PanneauxImmo.nuit_noire(session.jeu.get_meta("carriere"), func() -> void: Interface.notifier("Une bonne nuit de sommeil.", "bien"))
+		var car := session.jeu.get_meta("carriere") as Carriere
+		var bilan := BilanJournee.texte(car)
+		BilanJournee.recommencer(car, true)
+		PanneauxImmo.nuit_noire(car, func() -> void:
+			Interface.notifier("Une bonne nuit de sommeil.", "bien")
+			if bilan != "":
+				Interface.notifier(bilan, "info"))
 		return
 	if m.oui and not ami and not moi:
 		Interface.notifier("%s veut dormir. Allez dormir aussi (studio) : la nuit ne passe qu'à deux." % session.ami, "info")
