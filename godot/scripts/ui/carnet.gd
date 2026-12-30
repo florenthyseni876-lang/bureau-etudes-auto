@@ -39,7 +39,7 @@ static func _resume(p: Panneau, jeu: Jeu) -> void:
 		["Jour", "%d · %s" % [Partie.jour, Partie.heure_texte()]],
 		["Vidanges faites", str(int(Partie.stats.get("vidanges", 0)))],
 		["Gains cumulés", Partie.euros(float(Partie.stats.get("gains", 0.0)))],
-	], [], Interface.COULEUR_ACCENT)
+	] + ([BilanJournee.ligne_visites(car)] if car and not BilanJournee.ligne_visites(car).is_empty() else []), [], Interface.COULEUR_ACCENT)
 	var v := jeu.voiture
 	var moteur: Dictionary = v.fiche.get("eng", {})
 	p.carte(o, v.nom_affiche, str(v.fiche.get("nom_complet", "")), [

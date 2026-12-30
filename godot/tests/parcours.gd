@@ -5,7 +5,7 @@ extends "res://tests/bilan_patron.gd"
 ## gardant ; patron : reprend le garage, y travaille, monte une équipe, achète.
 ## Le joueur : suit l'objectif affiché, s'inscrit dès qu'il peut, réussit un examen ou un entretien 4 fois sur 5, fait un stage quand il ne lui manque
 ## qu'un niveau, rend une voiture sur quatre avec un petit défaut. À la main (`mains`), une réparation prend 75 min + 2 × la durée du barème et
-## donne toute l'expérience ; `direct` : fait d'abord le stage qui ouvre la suite, le CAP ensuite ; `auto` : à la main jusqu'à ce que le travail automatique se débloque, puis automatique (25 min + barème, moitié
+## donne toute l'expérience ; `direct` : fait d'abord le stage qui ouvre la suite, le CAP ensuite ; `ventoux` : s'arrête à l'embauche ; `auto` : à la main jusqu'à ce que le travail automatique se débloque, puis automatique (25 min + barème, moitié
 ## de l'expérience). Une ligne JOUR par jour : ce qui est nouveau, l'objectif affiché, l'argent, ce qu'il pourrait acheter, les pertes.
 
 var parcours := "employe"
@@ -53,6 +53,8 @@ func _derouler() -> void:
 	neuf.append("apprenti au Garage du Coin")
 	var libre_a := 0.0
 	for jour in range(1, jours + 1):
+		if "ventoux" in args and car.c.emp == "ventoux":      # on ne mesurait que le temps pour y arriver
+			break
 		if jour > 1:
 			neuf.clear()
 		_matin(car)

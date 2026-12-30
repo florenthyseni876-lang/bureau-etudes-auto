@@ -390,7 +390,7 @@ func _test_soir_libre() -> Array:
 	var r := {}
 	var dites := func() -> Array:             # les phrases du soir affichées depuis le dernier appel, repérées par un mot
 		var l := []
-		for mot: String in ["annonces", "essai", "modifiée"]:
+		for mot: String in ["annonces", "essai", "modifiée", "en panne"]:
 			if Interface.notifications_visibles().any(func(t: String) -> bool: return "Soirée libre" in t and mot in t):
 				l.append(mot)
 		for n: Node in Interface._notifications.get_children():
@@ -406,6 +406,7 @@ func _test_soir_libre() -> Array:
 	var neuf := func(essai: bool, vu: bool) -> void:
 		car.c.soirs = SoireesLibres.etat_neuf()
 		car.c.soirs.essai = essai
+		(jeu.get_node("Depannage") as Depannage).stats.aidees = 1
 		no.n.vu = vu
 	dites.call()
 	r.jour = soir.call(3, 11.0) == []
@@ -421,14 +422,17 @@ func _test_soir_libre() -> Array:
 	p.fermer()
 	await _images(2)
 	# une par soir, dans l'ordre, une seule fois ; après minuit c'est encore le même soir
-	r.soir_1 = soir.call(3, 21.0) == ["annonces"] and "petites annonces" in str(car.fin_de_journee().aide)
+	r.avant_le_cap = soir.call(2, 21.0) == []             # ces conseils attendent le CAP
+	car.c.dipl["cap"] = 1
+	r.soir_1 = soir.call(3, 21.0) == ["essai"] and "petites annonces" in str(car.fin_de_journee().aide)
 	r.meme_soir = soir.call(4, 1.0) == []
 	car.lire(JSON.parse_string(JSON.stringify(car.ecrire())))      # retenu dans la sauvegarde
 	no = car.noir
 	r.apres_lecture = soir.call(4, 1.5) == []
-	r.soir_2 = soir.call(4, 21.0) == ["essai"]
+	r.soir_2 = soir.call(4, 21.0) == ["en panne"]
 	r.soir_3 = soir.call(5, 21.0) == ["modifiée"]
-	r.soir_4 = soir.call(6, 21.0) == [] and soir.call(7, 21.0) == []
+	r.soir_3b = soir.call(6, 21.0) == ["annonces"]
+	r.soir_4 = soir.call(8, 21.0) == [] and soir.call(7, 21.0) == []
 	# jamais ce qui est déjà fait, ni ce qu'on ne peut pas payer
 	neuf.call(true, true)
 	r.deja = soir.call(8, 21.0) == ["modifiée"]

@@ -120,6 +120,15 @@ static func travail_fait(a: Atelier, o: Dictionary) -> bool:
 	return a.familles_de(o).all(func(g: GestesTravail) -> bool: return g.manque() == "" and not g.conseil())
 
 
+## Minute absolue de la première livraison qui apporte une de ces pièces au garage de cette voiture ; -1 si aucune n'est commandée.
+static func livraison(a: Atelier, o: Dictionary, ids: Array) -> int:
+	var due := -1
+	for c: Dictionary in a.stock.commandes(str(o.zone)):
+		if ids.any(func(id: String) -> bool: return (c.items as Dictionary).has(id)):
+			due = int(c.due) if due < 0 else mini(due, int(c.due))
+	return due
+
+
 static func _noms(o: Dictionary, ids: Array) -> String:
 	return ", ".join(ids.map(func(id: String) -> String:
 		var n := PiecesAuto.nom(str(o.mdl), id)

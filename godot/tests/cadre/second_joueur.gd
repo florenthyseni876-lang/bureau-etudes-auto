@@ -423,7 +423,8 @@ func carriere(emploi: String, rendues: int, xp: float) -> Dictionary:
 		car.c.stats.jobs = rendues
 		jeu.atelier.xp = {"entretien": xp}
 	var d := Sauvegarde.lire_fichier(Sauvegarde.fichier)
-	return {"emploi": car.c.emp, "rendues": car.c.stats.jobs, "niveau": car.niveau("entretien"), "disque": d.get("sections", {}).get("carriere", {}), "dits": Interface.notifications_visibles()}
+	return {"emploi": car.c.emp, "rendues": car.c.stats.jobs, "niveau": car.niveau("entretien"), "disque": d.get("sections", {}).get("carriere", {}), "dits": Interface.notifications_visibles(),
+		"bilan": BilanJournee.texte(car), "visites": car.c.visites, "carnet": BilanJournee.ligne_visites(car)}
 
 
 ## Ses chandelles portent-elles bien sa voiture ? (cric, dans la rue)

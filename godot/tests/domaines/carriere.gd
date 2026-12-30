@@ -62,7 +62,10 @@ func tests() -> Array:
 		["Chez soi : logement acheté, ancienne voiture gardée puis reprise, nuit, coffre, garage à son compte, sauvegarde", _test_immo_jeu],
 		["Mécanicien dès l'entretien niveau 3 : ancienne partie promue au chargement, une seule fois ; travaux à sa portée, chez Ventoux aussi", _test_promotion_niveau_3],
 		["Stages obligatoires dits à temps : freinage dès qu'on est mécanicien (Ventoux), un soir, une fois ; moteur chez Ventoux (Aurèle), transmission chez Aurèle (Brivio)", _test_stages_a_temps],
+		["Bilan au réveil : voitures, gains, grosses dépenses, niveaux ; rien d'une journée vide, deux lignes au plus, une seule fois, gardé dans la partie", _test_bilan_journee],
+		["Conseils du soir du mécanicien : reprise sans le CAP, logement à louer, première voiture ; la banque proposée pour le CAP", _test_conseils_mecanicien],
 		["À deux : l'objectif de l'hôte ne parle pas de la voiture dont l'ami s'occupe ; une pièce n'est citée qu'une fois", _test_objectif_a_deux],
+		["Temps mort : toutes les voitures attendent une livraison, l'objectif dit d'aller chercher la pièce, remboursée ; sans argent, quoi faire ; rien le soir, à son compte, ni s'il reste du travail", _test_attente_piece],
 	]
 
 
@@ -299,13 +302,20 @@ func _test_ventoux() -> Array:
 	PanneauxAtelier.presentation_garage(a, "garage2")
 	var grise := not _panneau().appuyer("Passer l'entretien d'embauche")
 	Interface.fermer_tout()
-	a.xp = {"entretien": 900.0, "freinage": ReglesCarriere.xp_niveau(3) - 1.0}      # freinage niveau 2 : il en faut 3
+	a.xp = {"entretien": ReglesCarriere.xp_niveau(4) - 1.0, "freinage": ReglesCarriere.xp_niveau(3) - 1.0}      # niveaux 3 et 2 : il faut 4 et 3
 	a.reputation = 40.0
 	car.c.dipl["cap"] = 1
 	PanneauxAtelier.presentation_garage(a, "garage2")
-	grise = grise and "Freinage : niveau 3" in MotsBE.lu(_panneau()) and not _panneau().appuyer("Passer l'entretien d'embauche")
+	grise = grise and "Entretien : niveau 4" in MotsBE.lu(_panneau()) and "Freinage : niveau 3" in MotsBE.lu(_panneau())
+	grise = grise and not _panneau().appuyer("Passer l'entretien d'embauche")
 	Interface.fermer_tout()
-	a.xp["freinage"] = ReglesCarriere.xp_niveau(3)
+	for manque: String in ["entretien", "freinage"]:      # un seul des deux ne suffit pas
+		a.xp = {"entretien": ReglesCarriere.xp_niveau(4), "freinage": ReglesCarriere.xp_niveau(3)}
+		a.xp[manque] -= 1.0
+		PanneauxAtelier.presentation_garage(a, "garage2")
+		grise = grise and not _panneau().appuyer("Passer l'entretien d'embauche")
+		Interface.fermer_tout()
+	a.xp = {"entretien": ReglesCarriere.xp_niveau(4), "freinage": ReglesCarriere.xp_niveau(3)}
 	PanneauxAtelier.presentation_garage(a, "garage2")
 	var lance := _panneau().appuyer("Passer l'entretien d'embauche")
 	await _images(2)
@@ -2623,8 +2633,63 @@ func _test_objectif_a_deux() -> Array:
 	return [la_mienne and plus_rien and prevenu and "Il manque à l'hôte" in refus and pieces.prendre.size() + pieces.rupture.size() == 1, refus + " ; hôte prévenu %s ; " % prevenu + "la mienne %s ; tout à l'ami : rien à dire %s ; pièces citées %s ; « %s »" % [la_mienne, plus_rien, pieces, aide]]
 
 
-## Une partie d'avant, apprenti déjà au niveau 3 : mécanicien au chargement, sans attendre ; ensuite plus rien ne change. Puis 120 clients au
-## Garage du Coin et 120 chez Ventoux (freinage 3) : aucun travail au-dessus de ses niveaux.
+func _test_attente_piece() -> Array:
+	var car := _car()
+	var a := jeu.atelier
+	var r := {}
+	car.embaucher("meca")
+	car.c.stats.merge({"jobs": 6, "vid": 2, "paid": 6}, true)
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x)
+	a.inventaire.objets.clear()
+	a.stock.cmd.clear()
+	Partie.jour = 5
+	Partie.minute = 660.0
+	Partie.argent = 400.0
+	while a.stock.prendre("garage1", "batterie"):
+		pass
+	var o := a.faire_venir_client(true, {"travaux": ["batterie"], "nom": "Batterie", "rend": false})
+	a.accepter(o)
+	a.stock.cmd.clear()                  # l'employeur commande dès l'acceptation ; sans commande, c'est à commander d'abord
+	r.commander_dabord = car.attente_piece().is_empty()
+	a.commander("garage1", {"batterie": 1}, "next")
+	var dits := []
+	Interface.detournees = dits
+	car._minuterie = 0.0
+	await _images(3)
+	car._minuterie = 0.0
+	await _images(3)
+	Interface.detournees = null
+	var g := car.objectif_courant()
+	var prix := float(Catalogues.piece("batterie").prix)
+	r.dit = g.get("zone", "") == "pieces" and Partie.euros(prix) in str(g.aide) and "demain à 9 h" in str(g.aide) and str(g.titre) in car.texte_fiche()
+	r.une_fois = dits.filter(func(x: Array) -> bool: return "Pièce en attente" in str(x[0])).size() == 1
+	Partie.argent = 5.0
+	var pauvre := car.objectif_courant()
+	r.sans_argent = pauvre.has("attente") and pauvre.zone == "" and "essai" in str(pauvre.aide)
+	car.c.soirs.essai = true
+	r.essai_fait = car.attente_piece().has("attente") and not "essai" in str(car.attente_piece().aide)
+	Partie.argent = 400.0
+	Partie.minute = 1200.0
+	r.soir = car.attente_piece().is_empty() and "dormir" in str(car.objectif_courant().titre)
+	Partie.jour = 6
+	Partie.minute = 500.0
+	r.bientot = car.attente_piece().is_empty()
+	Partie.jour = 5
+	Partie.minute = 660.0
+	var o2 := a.faire_venir_client(true, {"travaux": ["filtre_air"], "nom": "Filtre", "rend": false})
+	a.accepter(o2)
+	r.autre_travail = car.attente_piece().is_empty()
+	a.fermer_a_moi(o2)
+	r.revient = car.attente_piece().has("attente")
+	r.achat = a.acheter_piece("batterie") == "" and is_equal_approx(Partie.argent, 400.0 - prix)
+	r.reparer = car.attente_piece().is_empty() and PremierClient.phase(a, o) == "monter"
+	a.fermer_a_moi(o)
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; « %s / %s » ; sans argent : « %s »" % [r, g.get("titre", ""), str(g.get("aide", "")).replace("\n", " / "), str(pauvre.get("aide", "")).replace("\n", " / ")]]
+
+
+## Une partie d'avant, apprenti déjà au niveau 3 : mécanicien au chargement, sans attendre ; ensuite plus rien ne change. Puis 400 clients au
+## Garage du Coin et 400 chez Ventoux (entretien 4, freinage 3) : aucun travail au-dessus de ses niveaux.
 func _test_promotion_niveau_3() -> Array:
 	var car := _car()
 	var a := jeu.atelier
@@ -2648,12 +2713,12 @@ func _test_promotion_niveau_3() -> Array:
 	var but := car.objectif_courant()
 	var trop: Array[String] = []
 	var faits := {}
-	for lieu: Array in [["meca", "garage1", {"entretien": 3}], ["ventoux", "garage2", {"entretien": 5, "freinage": 3}]]:
+	for lieu: Array in [["meca", "garage1", {"entretien": 3}], ["ventoux", "garage2", {"entretien": 4, "freinage": 3}]]:
 		car.embaucher(lieu[0])
 		a.xp = {}
 		for k: String in lieu[2]:
 			a.xp[k] = ReglesCarriere.xp_niveau(int(lieu[2][k]))
-		for i in 120:
+		for i in 400:
 			var ctx := a._contexte(lieu[1])
 			ctx.rendues = 20
 			var t := ReglesAtelier.choisir_travail(ctx, {}, "clio4" if i % 2 == 0 else "p208", a._rng)
@@ -2709,3 +2774,97 @@ func _test_stages_a_temps() -> Array:
 	var brivio := car.objectif_courant()
 	r.transmission = brivio.titre == "Être embauché chez Scuderia Brivio" and str(brivio.aide).begins_with("Transmission : niveau 5 (vous : 1) — le premier niveau s'apprend en stage")
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; « %s » ; %s ; %s" % [r, l[0] if not l.is_empty() else "", aurele.get_slice("\n", 0), str(brivio.aide).get_slice("\n", 0)]]
+
+
+func _test_bilan_journee() -> Array:
+	var car := _car()
+	var r := {}
+	var dits := []
+	Interface.detournees = dits
+	car.embaucher("meca")
+	jeu.descendre()
+	BilanJournee.recommencer(car)
+	var nuit := func(j: int, h: float) -> String:      # ce que dit le réveil, en plus de « Une bonne nuit »
+		Partie.jour = j
+		Partie.minute = h * 60.0
+		dits.clear()
+		car.immo.dormir("appart")
+		var l := dits.map(func(x: Array) -> String: return x[0]).filter(func(t: String) -> bool: return "journée" in t or "dernière nuit" in t)
+		return "|".join(l)
+	r.vide = nuit.call(3, 21.0) == ""
+	jeu.atelier.xp = {}
+	BilanJournee.recommencer(car)
+	Partie.argent = 1000.0
+	await _images(2)
+	for i in 3:
+		Partie.emettre("atelier:voiture_rendue", {"pay": 10.25, "part": 10.0, "facture": 90.0, "travaux": []})
+	Partie.depenser(20.0)                       # un café n'est pas une grosse dépense
+	Partie.depenser(220.0)
+	jeu.atelier.xp["entretien"] = ReglesCarriere.xp_niveau(2)
+	var garde := BilanJournee.texte(car)
+	car.lire(JSON.parse_string(JSON.stringify(car.ecrire())))
+	r.garde = BilanJournee.texte(car) == garde
+	var dit: String = nuit.call(4, 1.0)         # couché après minuit : encore la même journée
+	r.dit = dit == "Votre journée : 3 voitures rendues, +%s.\nGrosses dépenses : %s. Vous progressez : entretien niveau 2." % [Partie.euros(30.75), Partie.euros(220.0)]
+	r.une_fois = nuit.call(5, 21.0) == ""
+	# deux jours sans dormir, et un garage à soi : la facture entre au compte du garage
+	car.embaucher("patron")
+	Partie.emettre("atelier:voiture_rendue", {"pay": 80.0, "part": 80.0, "facture": 90.0, "travaux": []})
+	var garage: String = nuit.call(8, 21.0)
+	r.garage = garage == "Depuis votre dernière nuit : 1 voiture rendue, %s facturés par votre garage." % Partie.euros(90.0)
+	# une partie d'avant : ni progrès inventé, ni erreur
+	var d := car.ecrire()
+	d.erase("journee")
+	d.erase("visites")
+	jeu.atelier.xp["freinage"] = ReglesCarriere.xp_niveau(4)
+	car.lire(d)
+	car._au_chargement()
+	r.partie_d_avant = BilanJournee.texte(car) == "" and BilanJournee.ligne_visites(car).is_empty()
+	Interface.detournees = null
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; « %s » ; « %s »" % [r, dit.replace("\n", " / "), garage]]
+
+
+func _test_conseils_mecanicien() -> Array:
+	var car := _car()
+	var r := {}
+	var dits := []
+	jeu.descendre()
+	car.embaucher("meca")
+	car.c.soirs.essai = true
+	car.c.soirs.dites = ["stage_freinage"]
+	jeu.atelier.reputation = 25.0
+	car.c.stats.merge({"jobs": 10, "vid": 2, "paid": 10}, true)
+	Partie.argent = 400.0
+	Partie.minute = 11.0 * 60.0
+	var cap := str(car.objectif_courant().aide).get_slice("\n", 0)
+	r.banque = "Inscription : " in cap and "la banque peut vous prêter" in cap
+	Interface.detournees = dits
+	var soir := func(j: int) -> String:
+		dits.clear()
+		Partie.jour = j
+		Partie.minute = 21.0 * 60.0
+		SoireesLibres.avancer(car)
+		return "|".join(dits.map(func(x: Array) -> String: return x[0]))
+	var l := [soir.call(4), soir.call(5)]
+	r.reprise = "Garage du Coin ne demande pas le CAP" in l[0] and "250,00" in l[0]
+	r.attendent = l[1] == ""                      # les autres viennent après le CAP, un par soir
+	Partie.argent = 5000.0
+	car.c.dipl["cap"] = 1
+	for j in range(6, 13):
+		l.append(soir.call(j))
+	r.voiture = "changer de voiture" in l[2] and "Ma carrière" in l[2]
+	r.depannage = "câbles (25,00" in l[3]
+	r.logement = l.any(func(t: String) -> bool: return "se loue" in t and "caution" in t)
+	r.une_fois = l.filter(func(t: String) -> bool: return t != "").all(func(t: String) -> bool: return l.count(t) == 1)
+	var ma := MaVoiture.de(jeu)                    # avec les câbles, on le dit ; voiture en panne, on se tait
+	ma.ranger("outil", "cables")
+	r.avec_cables = "Vous avez des câbles" in SoireesLibres._phrase_depannage(car)
+	ma.regler({"panne": "batterie"})
+	r.en_panne = SoireesLibres._phrase_depannage(car) == ""
+	ma.regler({"panne": ""})
+	# vrai : ce que la phrase promet est possible
+	r.possible = car.immo.raison_achat(str(SoireesLibres._logement(car).id), "rent") == "" and not (ReglesCarriere.reprise().req as Dictionary).has("dipl")
+	car.immo.acheter(str(SoireesLibres._logement(car).id), "rent")
+	r.plus_au_studio = SoireesLibres._logement(car).is_empty()
+	Interface.detournees = null
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %s ; %s" % [r, cap, " / ".join(l)]]
