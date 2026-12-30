@@ -62,6 +62,8 @@ func tests() -> Array:
 		["Chez soi : logement acheté, ancienne voiture gardée puis reprise, nuit, coffre, garage à son compte, sauvegarde", _test_immo_jeu],
 		["Mécanicien dès l'entretien niveau 3 : ancienne partie promue au chargement, une seule fois ; travaux à sa portée, chez Ventoux aussi", _test_promotion_niveau_3],
 		["Stages obligatoires dits à temps : freinage dès qu'on est mécanicien (Ventoux), un soir, une fois ; moteur chez Ventoux (Aurèle), transmission chez Aurèle (Brivio)", _test_stages_a_temps],
+		["Bilan au réveil : voitures, gains, grosses dépenses, niveaux ; rien d'une journée vide, deux lignes au plus, une seule fois, gardé dans la partie", _test_bilan_journee],
+		["Conseils du soir du mécanicien : reprise sans le CAP, logement à louer, première voiture ; la banque proposée pour le CAP", _test_conseils_mecanicien],
 		["À deux : l'objectif de l'hôte ne parle pas de la voiture dont l'ami s'occupe ; une pièce n'est citée qu'une fois", _test_objectif_a_deux],
 	]
 
@@ -2709,3 +2711,87 @@ func _test_stages_a_temps() -> Array:
 	var brivio := car.objectif_courant()
 	r.transmission = brivio.titre == "Être embauché chez Scuderia Brivio" and str(brivio.aide).begins_with("Transmission : niveau 5 (vous : 1) — le premier niveau s'apprend en stage")
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; « %s » ; %s ; %s" % [r, l[0] if not l.is_empty() else "", aurele.get_slice("\n", 0), str(brivio.aide).get_slice("\n", 0)]]
+
+
+func _test_bilan_journee() -> Array:
+	var car := _car()
+	var r := {}
+	var dits := []
+	Interface.detournees = dits
+	car.embaucher("meca")
+	jeu.descendre()
+	BilanJournee.recommencer(car)
+	var nuit := func(j: int, h: float) -> String:      # ce que dit le réveil, en plus de « Une bonne nuit »
+		Partie.jour = j
+		Partie.minute = h * 60.0
+		dits.clear()
+		car.immo.dormir("appart")
+		var l := dits.map(func(x: Array) -> String: return x[0]).filter(func(t: String) -> bool: return "journée" in t or "dernière nuit" in t)
+		return "|".join(l)
+	r.vide = nuit.call(3, 21.0) == ""
+	jeu.atelier.xp = {}
+	BilanJournee.recommencer(car)
+	Partie.argent = 1000.0
+	await _images(2)
+	for i in 3:
+		Partie.emettre("atelier:voiture_rendue", {"pay": 10.25, "part": 10.0, "facture": 90.0, "travaux": []})
+	Partie.depenser(20.0)                       # un café n'est pas une grosse dépense
+	Partie.depenser(220.0)
+	jeu.atelier.xp["entretien"] = ReglesCarriere.xp_niveau(2)
+	var garde := BilanJournee.texte(car)
+	car.lire(JSON.parse_string(JSON.stringify(car.ecrire())))
+	r.garde = BilanJournee.texte(car) == garde
+	var dit: String = nuit.call(4, 1.0)         # couché après minuit : encore la même journée
+	r.dit = dit == "Votre journée : 3 voitures rendues, +%s.\nGrosses dépenses : %s. Vous progressez : entretien niveau 2." % [Partie.euros(30.75), Partie.euros(220.0)]
+	r.une_fois = nuit.call(5, 21.0) == ""
+	# deux jours sans dormir, et un garage à soi : la facture entre au compte du garage
+	car.embaucher("patron")
+	Partie.emettre("atelier:voiture_rendue", {"pay": 80.0, "part": 80.0, "facture": 90.0, "travaux": []})
+	var garage: String = nuit.call(8, 21.0)
+	r.garage = garage == "Depuis votre dernière nuit : 1 voiture rendue, %s facturés par votre garage." % Partie.euros(90.0)
+	# une partie d'avant : ni progrès inventé, ni erreur
+	var d := car.ecrire()
+	d.erase("journee")
+	d.erase("visites")
+	jeu.atelier.xp["freinage"] = ReglesCarriere.xp_niveau(4)
+	car.lire(d)
+	car._au_chargement()
+	r.partie_d_avant = BilanJournee.texte(car) == "" and BilanJournee.ligne_visites(car).is_empty()
+	Interface.detournees = null
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; « %s » ; « %s »" % [r, dit.replace("\n", " / "), garage]]
+
+
+func _test_conseils_mecanicien() -> Array:
+	var car := _car()
+	var r := {}
+	var dits := []
+	jeu.descendre()
+	car.embaucher("meca")
+	car.c.soirs.essai = true
+	car.c.soirs.dites = ["stage_freinage"]
+	jeu.atelier.reputation = 25.0
+	car.c.stats.merge({"jobs": 10, "vid": 2, "paid": 10}, true)
+	Partie.argent = 400.0
+	Partie.minute = 11.0 * 60.0
+	var cap := str(car.objectif_courant().aide).get_slice("\n", 0)
+	r.banque = "Inscription : " in cap and "la banque peut vous prêter" in cap
+	Interface.detournees = dits
+	var soir := func(j: int) -> String:
+		dits.clear()
+		Partie.jour = j
+		Partie.minute = 21.0 * 60.0
+		SoireesLibres.avancer(car)
+		return "|".join(dits.map(func(x: Array) -> String: return x[0]))
+	var l := [soir.call(4), soir.call(5)]
+	r.reprise = "Garage du Coin ne demande pas le CAP" in l[0] and "250,00" in l[0]
+	r.logement = "se loue" in l[1] and "caution" in l[1]
+	Partie.argent = 5000.0
+	car.c.dipl["cap"] = 1
+	l.append(soir.call(6))
+	r.voiture = "changer de voiture" in l[2]
+	# vrai : ce que la phrase promet est possible
+	r.possible = car.immo.raison_achat(str(SoireesLibres._logement(car).id), "rent") == "" and not (ReglesCarriere.reprise().req as Dictionary).has("dipl")
+	car.immo.acheter(str(SoireesLibres._logement(car).id), "rent")
+	r.plus_au_studio = SoireesLibres._logement(car).is_empty()
+	Interface.detournees = null
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %s ; %s" % [r, cap, " / ".join(l)]]

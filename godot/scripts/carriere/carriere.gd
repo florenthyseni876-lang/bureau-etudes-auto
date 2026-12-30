@@ -30,7 +30,8 @@ var noir: Noir         ## travail au noir dans la cour du studio (js/43), état 
 static func etat_neuf() -> Dictionary:
 	return {"emp": "aucun", "grade": 0, "qual": 0, "mission": null, "missions": 0, "notes": [], "hired": 0, "payFrom": 0, "dipl": {}, "loans": [], "refus": {}, "form": null,
 		"stats": {"jobs": 0, "paid": 0, "vid": 0, "earn": 0.0}, "everMeca": false, "ownZone": null, "coin": false, "t": {}, "soc": {}, "pat": {"g": {}, "gest": {}}, "equipe": {"seq": 0, "g": {}},
-		"car": {}, "deal": {"sold": []}, "noir": {}, "arn": {}, "immo": {}, "but": "", "soirs": SoireesLibres.etat_neuf()}
+		"car": {}, "deal": {"sold": []}, "noir": {}, "arn": {}, "immo": {}, "but": "", "soirs": SoireesLibres.etat_neuf(),
+		"journee": BilanJournee.neuve(), "visites": BilanJournee.visites_neuves()}
 
 
 func _init() -> void:
@@ -304,10 +305,14 @@ func verifier_promotion() -> bool:
 func _au_chargement() -> void:
 	if not Partie.invite:
 		verifier_promotion()
+	BilanJournee.reprendre(self)
+	_argent = Partie.argent
 
 
 ## Mode administrateur (js/54) : l'argent remonte dès qu'il passe sous la moitié.
 func argent_change(x: float) -> void:
+	BilanJournee.depense(self, _argent - x)
+	_argent = x
 	if Admin.actif(self) and x < Admin.ARGENT * 0.5:
 		Admin.appliquer.call_deferred(self)
 
@@ -317,6 +322,8 @@ func sur_evenement(nom: String, d: Dictionary) -> void:
 	if nom == "atelier:voiture_rendue":
 		voiture_rendue(d)
 		var a := _atelier()
+		if a == null or a.qui != "g":                  # rendue par l'ami : dans son bilan à lui
+			BilanJournee.rendue(self, d)
 		if a and a.qui == "g" and a.compte_ami != "" and possede(str(d.get("zone", ""))):      # rendue par l'ami : à son nom (js/65 « rec »)
 			gestion.G(str(d.zone)).pers[a.compte_ami] = {"nom": a.nom_invite, "poste": "associe"}
 			patron.rendue(d, a.compte_ami)
@@ -330,6 +337,8 @@ func sur_evenement(nom: String, d: Dictionary) -> void:
 		patron.rendue(d, str(d.get("emp", "?")))
 	elif nom == "tuning:rendue":
 		c.stats.tune = int(c.stats.get("tune", 0)) + 1
+		if _atelier() == null or _atelier().qui != "g":
+			BilanJournee.preparee(self, d)
 	elif nom == "carriere:operation":
 		patron.operation(str(d.zone), float(d.dx), str(d.motif), str(d.cat))
 	elif nom == "atelier:client_arrive":
@@ -604,7 +613,8 @@ func _but_diplome(id: String, titre: String) -> Dictionary:
 		else:
 			m.append("Formation en cours, examen à partir du jour %d" % int(c.form.fin))
 	elif m.is_empty() and Partie.argent < float(d.cout):
-		m.append("Inscription : %s (vous : %s)" % [Partie.euros(float(d.cout)), Partie.euros(Partie.argent)])
+		var emprunt := pret_utile(float(d.cout) - Partie.argent)
+		m.append("Inscription : %s (vous : %s)%s" % [Partie.euros(float(d.cout)), Partie.euros(Partie.argent), " — la banque peut vous prêter %s" % Partie.euros(emprunt) if emprunt > 0.0 else ""])
 	return {"id": "dipl:" + id, "titre": titre, "manque": m, "zone": "ecole", "pret": pret}
 
 
@@ -829,12 +839,14 @@ func _attend_livraison(o: Dictionary) -> bool:
 	return not reste.is_empty() and reste.all(func(id: String) -> bool: return rupture.has(id))
 
 
+var _argent := 0.0             ## argent à l'image d'avant : une baisse d'un coup est une dépense (BilanJournee)
 var _repere := "?"
 var _minuterie := 0.0
 
 
 ## Repère de l'objectif sur la carte (js/42 refresh → MW.setMarker), vérifié deux fois par seconde.
 func _process(delta: float) -> void:
+	_argent = Partie.argent
 	employes.avancer()
 	employes.animer()
 	noir.avancer()
@@ -1096,6 +1108,11 @@ func lire(d: Dictionary) -> void:
 	if c.get("soirs") is Dictionary:
 		soirs.merge(c.soirs, true)
 	c.soirs = soirs
+	for nom: String in ["journee", "visites"]:
+		var neuf := BilanJournee.neuve() if nom == "journee" else BilanJournee.visites_neuves()
+		if c.get(nom) is Dictionary:
+			neuf.merge(c[nom], true)
+		c[nom] = neuf
 	noir.lire(c.get("noir"))
 	c.noir = noir.n
 	arnaque.lire(c.get("arn"))

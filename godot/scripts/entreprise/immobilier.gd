@@ -322,6 +322,8 @@ func dormir(id: String) -> bool:
 	if not fait_nuit() or (id != "appart" and not a(id)):
 		return false
 	var w := reveil(id)
+	var bilan := BilanJournee.texte(carriere)      # avant minuit : ce que la nuit apporte (stage fini, paie) est pour demain
+	BilanJournee.recommencer(carriere, true)
 	if Partie.minute >= w:
 		Partie.minute = 0.0
 		Partie.jour += 1
@@ -333,6 +335,8 @@ func dormir(id: String) -> bool:
 	Partie.emettre("immobilier:nuit", {})
 	Sauvegarde.sauvegarder()
 	Interface.notifier("Une bonne nuit de sommeil. Jour %d, %s." % [Partie.jour, heure(w)], "bien")
+	if bilan != "":
+		Interface.notifier(bilan, "info")
 	var p := bien(id)
 	var n := int(p.get("repos", 0)) if a(id) else 0
 	if n > 0 and titre(id).mode == "loc":
