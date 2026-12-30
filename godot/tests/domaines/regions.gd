@@ -9,6 +9,7 @@ func tests() -> Array:
 		["Limitations et route sous la voiture", _test_limites],
 		["Les Pins construits à l'approche : garage, concessions, zones", _test_pins],
 		["Quartier qui arrive : rien de montré avant d'être regroupé", _test_arrivee],
+		["Matières des régions éveillées d'avance, hors de vue", _test_eveil],
 		["Voies dégagées sur toutes les routes des régions", _test_voies],
 		["Port-Neuf : quai, conteneurs, lieux, mer infranchissable", _test_port],
 		["Valcombe : village, garage, casse, occasions, champs", _test_valcombe],
@@ -307,6 +308,33 @@ func _test_arrivee() -> Array:
 		construit = construit and (c.is_visible_in_tree() or not c.construit or not c.progressif)      # celles de la ville sont masquées, au loin
 	cam.queue_free()
 	return [construit and calmes >= 20 and pire <= fin + 60, "Les Pins en %d images : %d maillages montrés au plus pendant l'arrivée, %d une fois finie ; garage et concessions montrés : %s" % [images, pire, fin, construit]]
+
+
+## Une matière qui n'apparaît qu'en région fige l'image à sa première pièce : chacune doit être éveillée d'avance (EveilMatieres).
+func _test_eveil() -> Array:
+	await _nouveau_jeu()
+	var reg := _regions()
+	var eveil := reg.get_node("EveilMatieres") as EveilMatieres
+	await _images(EveilMatieres.ATTENTE * (EveilMatieres.pieces().size() + 1) + 5)
+	var connues := _matieres(jeu)
+	var cachees := eveil.fini and eveil.get_child_count() == EveilMatieres.pieces().size() and eveil.global_position.y < -2000.0
+	for p: Vector2 in [Vector2(0, 1400), Vector2(1800, 430), Vector2(-1420, 430), Vector2(780, -1300)]:
+		await reg.preparer_autour(p.x, p.y, true)
+	var oubliees: Array[String] = []
+	for c: String in _matieres(reg):
+		if not connues.has(c):
+			oubliees.append(c)
+	return [cachees and oubliees.is_empty(), "%d matières connues avant de partir ; oubliées : %s ; hors de vue : %s" % [connues.size(), oubliees, cachees]]
+
+
+## Programmes des pièces visibles ou non sous `racine`, avec leur forme : {« programme seul/répété »}.
+func _matieres(racine: Node) -> Dictionary:
+	var r := {}
+	for g: Node in racine.find_children("*", "GeometryInstance3D", true, false):
+		var m := (g as GeometryInstance3D).material_override as ShaderMaterial
+		if m and m.shader.resource_path.begins_with("res://scripts/regions/"):
+			r[m.shader.resource_path.get_file() + (" répété" if g is MultiMeshInstance3D else " seul")] = true
+	return r
 
 
 func _pieces_montrees(reg: Regions) -> int:

@@ -59,6 +59,9 @@ func _ready() -> void:
 	add_child(_horizon)
 	_mer_lointaine()
 	_portes()
+	var eveil := EveilMatieres.new()
+	eveil.name = "EveilMatieres"
+	add_child(eveil)
 
 
 ## Quitter ou « nouvelle partie » pendant une construction : elle est réveillée une dernière fois, tant que ses nœuds
