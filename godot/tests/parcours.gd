@@ -5,7 +5,7 @@ extends "res://tests/bilan_patron.gd"
 ## gardant ; patron : reprend le garage, y travaille, monte une équipe, achète.
 ## Le joueur : suit l'objectif affiché, s'inscrit dès qu'il peut, réussit un examen ou un entretien 4 fois sur 5, fait un stage quand il ne lui manque
 ## qu'un niveau, rend une voiture sur quatre avec un petit défaut. À la main (`mains`), une réparation prend 75 min + 2 × la durée du barème et
-## donne toute l'expérience ; `direct` : fait d'abord le stage qui ouvre la suite, le CAP ensuite ; `ventoux` : s'arrête à l'embauche ; `attend` : ne va jamais chercher une pièce au magasin ; `auto` : à la main jusqu'à ce que le travail automatique se débloque, puis automatique (25 min + barème, moitié
+## donne toute l'expérience ; `direct` : fait d'abord le stage qui ouvre la suite, le CAP ensuite ; `ventoux` : s'arrête à l'embauche ; `attend` : ne va jamais chercher une pièce au magasin ; `seul`, `un` : patron sans salarié, avec un seul ; `auto` : à la main jusqu'à ce que le travail automatique se débloque, puis automatique (25 min + barème, moitié
 ## de l'expérience). Une ligne JOUR par jour : ce qui est nouveau, l'objectif affiché, l'argent, ce qu'il pourrait acheter, les pertes.
 
 var parcours := "employe"
@@ -294,6 +294,9 @@ func _gerer(car: Carriere, z: String) -> void:
 	# recruter : une annonce, le meilleur CV reçu le lendemain, embauché à son prix
 	var voulus := 1 if parcours == "cumul" and Partie.jour < 15 or z != "garage1" else 2      # le jeu prévient : deux ponts, un salarié suffit
 	voulus = maxi(voulus, (jeu.atelier.garages[z] as GarageAtelier).ponts.size() - 1)
+	for x: String in ["seul", "un"]:                       # combien de salariés au plus
+		if x in OS.get_cmdline_user_args():
+			voulus = mini(voulus, ["seul", "un"].find(x))
 	if eq.effectif(z) < voulus and float(s.compte) > 200.0:
 		var cvs: Array = (eq.G(z).cv as Array).filter(func(x: Dictionary) -> bool: return x.statut in ["nouveau", "garde", "lu"])
 		if not cvs.is_empty():
