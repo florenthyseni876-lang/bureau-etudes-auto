@@ -31,9 +31,12 @@ static func pret(jeu: Node) -> bool:
 	return not attendre or p == null or p.fini
 
 
-## En quittant la partie : rien à attendre, les calculs commencés serviront à la suivante. Fermeture.quitter attend les fils pour quitter le jeu.
+## Nouvelle partie : rien à attendre, les calculs commencés serviront à la suivante. En quittant le jeu, on attend les fils et on oublie tout.
 func _exit_tree() -> void:
-	FabriqueVoitures.abandonner_la_file()
+	if Fermeture.en_cours:
+		FabriqueVoitures.attendre_tout()
+	else:
+		FabriqueVoitures.abandonner_la_file()
 
 
 ## Fait passer un modèle en tête (il va bientôt apparaître).
