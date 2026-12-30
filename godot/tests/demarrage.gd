@@ -1,5 +1,5 @@
 extends Node
-## Écran de démarrage, dans un moteur à part (tests/domaines/demarrage.gd) : -- <part de la barre où fermer la fenêtre, ou « fin »>.
+## Écran de démarrage, dans un moteur à part (tests/domaines/demarrage.gd) : -- <part de la barre où fermer la fenêtre, « fin », ou « libre » : sans y toucher>.
 ## Ne nomme aucune classe du jeu : elles seraient lues avant l'écran, et l'essai ne prouverait rien.
 
 func _ready() -> void:
@@ -19,6 +19,8 @@ func _derouler() -> void:
 	await arbre.scene_changed
 	var ecran := arbre.current_scene
 	print("DEMARRAGE legere %s" % (not ResourceLoader.has_cached("res://scripts/jeu.gd") and not ResourceLoader.has_cached("res://scripts/monde/ville.gd")))
+	if quand == "libre":
+		return
 	var valeurs: Array[float] = []
 	var textes: Array[String] = []
 	var pire := 0.0

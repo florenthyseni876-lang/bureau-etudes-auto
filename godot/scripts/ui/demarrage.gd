@@ -1,13 +1,16 @@
 class_name EcranDemarrage
 extends CanvasLayer
 ## Premier écran du jeu (scène principale) : le titre tout de suite, puis une barre qui avance vraiment.
-## 1. les scripts sont lus dans un autre fil : la fenêtre reste vivante et se ferme quand on veut ;
+## 1. les scripts sont lus dans un autre fil : la fenêtre reste vivante et se ferme quand on veut. Ce fil est le nôtre, pas celui de
+##    ResourceLoader.load_threaded_request : Godot 4.7.2 y perd ses jetons de lecture (une vingtaine d'objets jamais rendus), et quitter
+##    pendant la lecture lui retirait les fichiers sous les pieds ;
 ## 2. la partie se bâtit par étapes (Jeu.etape), avec une image entre deux.
 ##
 ## Ce script est lu avant tout le reste : il ne nomme aucune classe du jeu (ni Jeu, ni Panneau), sinon Godot les lirait toutes avant la
 ## première image. Même règle pour les scripts chargés d'office (project.godot, [autoload]) : test plateforme « Démarrage ».
 
 const SCENE := "res://scenes/jeu.tscn"
+const IMAGES_S := 30                ## pendant la lecture : une barre n'a pas besoin de plus, le processeur sert à lire
 const PART_LECTURE := 0.45          ## part de la barre pour la lecture des scripts, le reste pour la construction
 
 var barre: ProgressBar
@@ -16,6 +19,8 @@ var jeu: Node
 var _total := 1
 var _scripts: Array[String] = []
 var _lus := 0
+var _fil: Thread
+var _images_max := 0
 
 
 func _ready() -> void:
@@ -72,11 +77,14 @@ func _charger() -> void:
 	_total = maxi(1, _scripts.size())
 	await get_tree().process_frame
 	await get_tree().process_frame             # le titre est à l'écran
-	ResourceLoader.load_threaded_request(SCENE)
-	while ResourceLoader.load_threaded_get_status(SCENE) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+	_images_max = Engine.max_fps
+	Engine.max_fps = IMAGES_S
+	_fil = Thread.new()
+	_fil.start(func() -> Resource: return load(SCENE))
+	while _fil.is_alive():
 		_compter()
 		await get_tree().process_frame
-	var scene := ResourceLoader.load_threaded_get(SCENE) as PackedScene
+	var scene := _finir_lecture() as PackedScene
 	if scene == null:
 		dire("Le jeu n'a pas pu se charger : réinstallez-le ou vérifiez ses fichiers.", 0.0)
 		return
@@ -94,6 +102,20 @@ func _charger() -> void:
 	for i in 3:                                 # le menu s'ouvre et la ville se dessine une première fois
 		await get_tree().process_frame
 	queue_free()
+
+
+func _finir_lecture() -> Resource:
+	if _fil == null:
+		return null
+	var lu: Resource = _fil.wait_to_finish()
+	_fil = null
+	Engine.max_fps = _images_max
+	return lu
+
+
+## Fermeture pendant la lecture, par la fenêtre ou par le moteur (--quit-after) : on ne part pas avant la fin du fil.
+func _exit_tree() -> void:
+	_finir_lecture()
 
 
 ## Part des scripts du jeu déjà lus : un vrai compte, pas une minuterie.
