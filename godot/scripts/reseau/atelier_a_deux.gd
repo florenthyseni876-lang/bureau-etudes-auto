@@ -1096,4 +1096,4 @@ func _fermer_aide(o: Dictionary) -> void:
 	var mv := MaVoiture.de(jeu)
 	if mv and mv.travail().is_empty():
 		mv._ranger_cric()
-		mv._chandelles.voitures = func() -> Array: return [jeu.voiture]
+		mv.reprendre_chandelles()
