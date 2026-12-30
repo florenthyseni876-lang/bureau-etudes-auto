@@ -73,7 +73,7 @@ clavier du joueur, ou les boutons de la manette dès qu'on s'en sert. Presque to
 
 ## Essayer à deux, sur deux ordinateurs Windows
 
-Il faut la **même version du jeu** sur les deux ordinateurs, branchés à la **même box** (câble ou Wi-Fi, pas le Wi-Fi « invité »).
+Il faut la **même version du jeu** sur les deux ordinateurs (sinon le jeu dit lequel des deux est à mettre à jour), branchés à la **même box** (câble ou Wi-Fi, pas le Wi-Fi « invité »).
 
 1. Sur les deux : copier le dossier du jeu, lancer le jeu, commencer ou continuer une partie.
 2. Ordinateur A : Échap → **Jouer à deux** → prénom → **Ouvrir ma partie**.

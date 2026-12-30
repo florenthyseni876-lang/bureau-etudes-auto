@@ -8,14 +8,14 @@ extends RefCounted
 ## Ajouter un message = une ligne dans TYPES : `de` = "hote", "invite" ou "deux" ; `champs` = nom → règle :
 ##   ["d", taille] dictionnaire (taille de son texte JSON) · ["l", nombre] liste · ["n", min, max] nombre fini · ["i", min, max] entier · ["t", longueur] texte sans caractère de contrôle · ["b"] oui / non
 
-const VERSION := 12                 ## à monter dès que les messages ou les règles à deux changent
+const VERSION := 13                 ## à monter dès que les messages ou les règles à deux changent
 const TAILLE_MAX := 64 * 1024
 const MONDE := 6000.0               ## m : bornes des positions (Regions.MONDE et ses abords)
 
 const TYPES := {
 	"bonjour": {"de": "invite", "champs": {"v": ["i", 0, 100000], "nom": ["t", 14], "code": ["t", 8], "moi": ["t", 32]}, "facultatif": {"jeu": ["t", 60]}},
 	"bienvenue": {"de": "hote", "champs": {"v": ["i", 0, 100000], "nom": ["t", 14], "moi": ["t", 32], "poste": ["t", 32]}},
-	"refus": {"de": "hote", "champs": {"raison": ["t", 12]}, "facultatif": {"jeu": ["t", 60]}},
+	"refus": {"de": "hote", "champs": {"raison": ["t", 12]}, "facultatif": {"jeu": ["t", 60], "v": ["i", 0, 100000]}},
 	# où est le joueur : t = son horloge (ms), vo = au volant ; oc = ordre dont il conduit la voiture ("" : la sienne) ; piéton x, y, z, c (cap) ; voiture vx, vz, vc, vu (m/s),
 	# vb (braquage), vg (gaz), vr (tr/min), vh (hauteur imposée par un pont, −1 sinon), kl (klaxon)
 	"pos": {"de": "deux", "champs": {"t": ["i", 0, 1 << 52], "vo": ["b"],

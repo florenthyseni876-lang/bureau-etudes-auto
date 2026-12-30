@@ -238,11 +238,7 @@ func _invite() -> bool:
 	await _fermer()
 	_signe("client1_pris")
 	var o := a.ordre_par_id(id)
-	# l'aide « étape suivante » est coupée chez l'invité ; le scénario s'en sert pour viser les gestes, comme le travail automatique
-	var etape := jeu.get_node("EtapeSuivante") as EtapeSuivante
-	etape.imposee = true
 	var ok := not o.is_empty() and await _reparer(o)
-	etape.imposee = false
 	dire("   réparé par l'invité : %s" % ok)
 	if not ok:
 		dire("   fait d'un coup : « %s »" % a.travail_auto(o, false))

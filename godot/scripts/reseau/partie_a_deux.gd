@@ -261,17 +261,25 @@ func _recu(qui: int, octets: PackedByteArray) -> void:
 		"bienvenue":
 			if etat == "appel":
 				if m.v != MessagesReseau.VERSION:
-					_echec(REFUS.version)
+					_echec(_a_mettre_a_jour(int(m.v)))
 				else:
 					joueur_ami = m.moi
 					poste_ami = m.poste
 					_reunir(m.nom)
 		"refus":
 			if etat == "appel":
-				_echec(str(REFUS.get(m.raison, "L'autre joueur ne peut pas vous recevoir.")) + (_versions(m) if m.raison == "version" else ""))
+				_echec(_a_mettre_a_jour(int(m.get("v", 0))) + _versions(m) if m.raison == "version" else str(REFUS.get(m.raison, "L'autre joueur ne peut pas vous recevoir.")))
 		_:
 			if a_deux():
 				_message(m)
+
+
+## Lequel des deux jeux mettre à jour ; `v` : version du réseau de l'autre, 0 s'il est trop ancien pour la dire.
+func _a_mettre_a_jour(v: int) -> String:
+	if v == 0:
+		return REFUS.version
+	return "Vous n'avez pas la même version du jeu. %s" % ("Le vôtre est plus ancien : fermez-le, mettez-le à jour, puis réessayez." if v > MessagesReseau.VERSION
+		else "Celui de l'autre joueur est plus ancien : il doit le fermer et le mettre à jour, puis rouvrir sa partie.")
 
 
 ## Les deux versions, quand l'autre a dit la sienne.
@@ -290,8 +298,8 @@ func _accueillir(qui: int, m: Dictionary) -> void:
 		refus = "version"
 		if _t >= _version_dite:                # l'hôte aussi doit savoir : c'est peut-être son jeu qui est à mettre à jour
 			_version_dite = _t + 30.0
-			Interface.notifier("%s n'a pas pu vous rejoindre : %s Installez tous les deux la dernière version.%s" % [MessagesReseau.nom_propre(str(m.nom)),
-				"votre version du jeu est plus ancienne que la sienne." if int(m.v) > MessagesReseau.VERSION else "sa version du jeu est plus ancienne que la vôtre.", _versions(m)], "attention")
+			Interface.notifier("%s n'a pas pu vous rejoindre : %s%s" % [MessagesReseau.nom_propre(str(m.nom)),
+				"votre version du jeu est plus ancienne que la sienne. Fermez votre jeu et mettez-le à jour." if int(m.v) > MessagesReseau.VERSION else "sa version du jeu est plus ancienne que la vôtre. C'est à lui de mettre son jeu à jour.", _versions(m)], "attention")
 	elif _lien > 0:
 		refus = "complet"
 	elif _t < _reprise_codes:
@@ -303,7 +311,7 @@ func _accueillir(qui: int, m: Dictionary) -> void:
 			_codes_faux = 0
 			_reprise_codes = _t + PAUSE_CODES
 	if refus != "":
-		transport.envoyer(qui, MessagesReseau.ecrire("refus", {"raison": refus, "jeu": VersionJeu.texte()}), true)
+		transport.envoyer(qui, MessagesReseau.ecrire("refus", {"raison": refus, "jeu": VersionJeu.texte(), "v": MessagesReseau.VERSION}), true)
 		transport.renvoyer(qui)
 		return
 	_lien = qui

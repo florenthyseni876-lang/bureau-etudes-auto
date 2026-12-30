@@ -400,3 +400,27 @@ func brut(texte: String, fois: int) -> bool:
 func quitter_jeu() -> bool:
 	Fermeture.quitter.call_deferred(get_tree())
 	return true
+
+
+## L'aide « étape suivante » telle qu'il la voit : voiture suivie, phrase, point montré, et la fiche à l'écran.
+func aide() -> Dictionary:
+	var e := jeu.get_node("EtapeSuivante") as EtapeSuivante
+	e._chercher()
+	return {"suivie": e.suivie, "phrase": e.phrase, "cible": e.cible.nom if e.cible else "", "repere": e.repere.is_finite(), "fiche": e.texte_fiche()}
+
+
+## Réglage « Montrer quoi faire ensuite » : 0 premiers travaux, 1 toujours, 2 jamais.
+func aide_reglage(k: int) -> bool:
+	Reglages.etape_suivante = k
+	return true
+
+
+## Sa propre carrière : la prépare (emploi, voitures rendues, expérience en entretien) si `emploi` n'est pas vide, puis la lit, en mémoire et sur le disque.
+func carriere(emploi: String, rendues: int, xp: float) -> Dictionary:
+	var car := jeu.get_meta("carriere") as Carriere
+	if emploi != "":
+		car.embaucher(emploi)
+		car.c.stats.jobs = rendues
+		jeu.atelier.xp = {"entretien": xp}
+	var d := Sauvegarde.lire_fichier(Sauvegarde.fichier)
+	return {"emploi": car.c.emp, "rendues": car.c.stats.jobs, "niveau": car.niveau("entretien"), "disque": d.get("sections", {}).get("carriere", {}), "dits": Interface.notifications_visibles()}

@@ -61,6 +61,7 @@ func tests() -> Array:
 		["Mode administrateur : niveaux, argent, faire venir un travail et une panne, pièces, travail fini, téléportation", _test_admin],
 		["Chez soi : logement acheté, ancienne voiture gardée puis reprise, nuit, coffre, garage à son compte, sauvegarde", _test_immo_jeu],
 		["Mécanicien dès l'entretien niveau 3 : ancienne partie promue au chargement, une seule fois ; travaux à sa portée, chez Ventoux aussi", _test_promotion_niveau_3],
+		["Stages obligatoires dits à temps : freinage dès qu'on est mécanicien (Ventoux), un soir, une fois ; moteur chez Ventoux (Aurèle), transmission chez Aurèle (Brivio)", _test_stages_a_temps],
 		["À deux : l'objectif de l'hôte ne parle pas de la voiture dont l'ami s'occupe ; une pièce n'est citée qu'une fois", _test_objectif_a_deux],
 	]
 
@@ -2663,3 +2664,48 @@ func _test_promotion_niveau_3() -> Array:
 					trop.append("%s : %s" % [lieu[0], id])
 	return [promu and fois == 1 and str(but.get("titre", "")) == "Passer le CAP de maintenance" and trop.is_empty() and faits.size() > 6,
 		"au chargement %s, annoncée %d fois ; objectif ensuite : « %s », %s ; %d travaux différents, trop difficiles : %s" % [promu, fois, but.get("titre", ""), str(but.get("aide", "")).replace("\n", " / "), faits.size(), "aucun" if trop.is_empty() else ", ".join(trop.slice(0, 5))]]
+
+
+func _test_stages_a_temps() -> Array:
+	var car := _car()
+	var r := {}
+	var dits := []
+	Interface.detournees = dits
+	jeu.descendre()
+	Partie.argent = 100.0
+	car.c.soirs.essai = true
+	var soir := func(j: int) -> Array:
+		dits.clear()
+		Partie.jour = j
+		Partie.minute = 21.0 * 60.0
+		SoireesLibres.avancer(car)
+		return dits.map(func(x: Array) -> String: return x[0]).filter(func(t: String) -> bool: return "freinage" in t)
+	car.embaucher("apprenti")
+	r.pas_apprenti = soir.call(3) == []
+	car.embaucher("meca")
+	var l: Array = soir.call(4)
+	r.dit = l.size() == 1 and "250,00" in l[0] and "2 jours" in l[0] and "Ventoux" in l[0] and "niveau 3" in l[0]
+	car.lire(JSON.parse_string(JSON.stringify(car.ecrire())))
+	r.une_fois = soir.call(5) == [] and soir.call(6) == []
+	car.c.soirs = SoireesLibres.etat_neuf()
+	car.c.form = {"type": "stage", "comp": "freinage", "fin": 9, "xp": 120}
+	r.deja_inscrit = soir.call(7) == []
+	car.c.form = null
+	jeu.atelier.xp["freinage"] = ReglesCarriere.xp_niveau(2)
+	car.c.soirs = SoireesLibres.etat_neuf()
+	r.deja_su = soir.call(8) == []
+	Interface.detournees = null
+	# les deux autres maisons : l'objectif affiché nomme le stage dès l'embauche précédente, bien avant que le reste soit acquis
+	Partie.minute = 11.0 * 60.0
+	jeu.atelier.xp = {"entretien": ReglesCarriere.xp_niveau(5), "freinage": ReglesCarriere.xp_niveau(3)}
+	car.c.stats.merge({"jobs": 40, "vid": 3, "paid": 40}, true)
+	car.c.dipl["cap"] = 1
+	car.embaucher("ventoux")
+	var aurele := str(car.objectif_courant().aide)
+	r.moteur = aurele.begins_with("Moteur : niveau 3 (vous : 1) — le premier niveau s'apprend en stage")
+	car.c.dipl["bts"] = 1
+	jeu.atelier.xp["moteur"] = ReglesCarriere.xp_niveau(5)
+	car.embaucher("aurele")
+	var brivio := car.objectif_courant()
+	r.transmission = brivio.titre == "Être embauché chez Scuderia Brivio" and str(brivio.aide).begins_with("Transmission : niveau 5 (vous : 1) — le premier niveau s'apprend en stage")
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; « %s » ; %s ; %s" % [r, l[0] if not l.is_empty() else "", aurele.get_slice("\n", 0), str(brivio.aide).get_slice("\n", 0)]]
