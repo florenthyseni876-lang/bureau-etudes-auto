@@ -362,10 +362,7 @@ func _aux_boutons(o: Dictionary) -> void:
 func _livraison(o: Dictionary) -> void:
 	var a := jeu.atelier
 	var ids: Array = PremierClient.pieces(a, o).rupture
-	var due := -1
-	for c: Dictionary in a.stock.commandes(str(o.zone)):
-		if ids.any(func(id: String) -> bool: return (c.items as Dictionary).has(id)):
-			due = int(c.due) if due < 0 else mini(due, int(c.due))
+	var due := PremierClient.livraison(a, o, ids)
 	if due >= 0:
 		attente = true
 		phrase = "attendez la livraison : %s, %s." % [PremierClient._noms(o, ids), StockAtelier.texte_echeance(due, a.t_abs())]
