@@ -50,15 +50,26 @@ var _masques: Array[Node3D] = []
 const CASE := 16.0
 
 
+var etape := Callable()          ## écran de démarrage : (part de 0 à 1) → laisse passer une image entre deux morceaux ; vide : d'un trait
+var prete := false
+signal finie
+
+
 func _ready() -> void:
 	_rng.seed = 4242   # la ville est toujours la même
 	for q in Monde.zones():
 		emprises.append(Monde.emprise(q))
 	_entrees_garages()
 	_construire_trottoirs()
+	if etape.is_valid():
+		await etape.call(0.05)
 	batiments = Batiments.new()
 	_construire_zones()
+	if etape.is_valid():
+		await etape.call(0.2)
 	_construire_immeubles()
+	if etape.is_valid():
+		await etape.call(0.4)
 	_construire_sol()
 	# parvis, bornes et petits objets posés un par un : un maillage par matière
 	var details := Node3D.new()
@@ -68,15 +79,25 @@ func _ready() -> void:
 		if n is MeshInstance3D and n.name.begins_with("@"):
 			n.reparent(details)
 	Outils3D.fusionner(details)
+	if etape.is_valid():
+		await etape.call(0.55)
 	var murs := batiments.terminer(self)
+	if etape.is_valid():
+		await etape.call(0.65)
 	mobilier = Mobilier.new()
 	mobilier.name = "Mobilier"
 	mobilier.ville = self
 	add_child(mobilier)
+	if etape.is_valid():
+		await etape.call(0.75)
 	_construire_garages()
+	if etape.is_valid():
+		await etape.call(0.9)
 	_construire_concessions()
 	_construire_limites()
 	print("Ville : %d zones, %d immeubles, %d maillages de façades, %d garages aménagés" % [Monde.zones().size(), nb_immeubles, murs, garages.size()])
+	prete = true
+	finie.emit()
 
 
 ## Hauteur du sol (m) au point (x, z) : trottoirs et parvis surélevés, chaussée, pelouses et entrées des garages à 0.

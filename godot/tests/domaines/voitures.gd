@@ -48,6 +48,7 @@ func tests() -> Array:
 		["Extérieur : optiques vitrées, posées sur la tôle, aucun appel de dessin de plus (66 modèles)", _test_exterieur],
 		["Pièces du moteur visibles capot ouvert (66 modèles)", _test_pieces_visibles],
 		["Même catégorie, profils différents : 1,5 % au moins (66 modèles)", _test_profils_categories],
+		["Même catégorie, regards et feux différents (66 modèles)", _test_traits],
 		["Petites voitures reconnaissables : profils différents à taille égale", _test_profils_citadines],
 		["Nez et poupe fermés : aucun trou dans l'axe (66 modèles)", _test_bouts_fermes],
 		["Portes : poignées, découpes et bas de caisse (66 modèles)", _test_portes],
@@ -569,6 +570,14 @@ func _test_compartiments() -> Array:
 			if not p.is_finite() or p.y > S.top(p.z) - 0.005 or p.z < S.lid_lo or p.z > S.lid_hi or absf(p.x) > S.hw * S.end_f(p.z).x:
 				defauts.append("%s : %s hors de la baie" % [id, p])
 				break
+		# le moteur simplifié, celui des voitures croisées, reste lui aussi sous la tôle
+		var perce := 0.0
+		for k in (m.baie as ArrayMesh).get_surface_count():
+			for p: Vector3 in (m.baie as ArrayMesh).surface_get_arrays(k)[Mesh.ARRAY_VERTEX]:
+				if p.z > S.lid_lo and p.z < S.lid_hi:
+					perce = maxf(perce, p.y - S.dessus_en(p.z, p.x))
+		if perce > 0.0:
+			defauts.append("%s : le moteur simplifié perce le capot de %.0f mm" % [id, perce * 1000.0])
 		var pieces: Dictionary = d.pieces
 		var ev := bool(m.car.get("ev", false))
 		var voulues := {"batterie": true, "turbo": str(e.asp).contains("turbo"), "filtre_gazole": e.fuel == "diesel", "boite": not ev, "alternateur": not ev, "bougies": not ev, "courroie_dist": not ev, "radiateur": not S.rear_lid}
@@ -793,3 +802,27 @@ func _test_client_prechauffage() -> Array:
 	return [r.attend and r.prete and r.aucune and r.has("mdl") and tot and hasard != a._rng.state,
 		"client annoncé, voiture pas calculée : il attend %s ; arrivé après %d ms en « %s », modèle déjà prêt : %s, préchauffage encore en cours : %s ; image de l'arrivée %d ms ; modèles calculés dans une image : %s" % [
 			r.attend, ms, r.get("mdl", "—"), r.prete, not pre.fini, pire, FabriqueVoitures.attendus]]
+
+
+## Dans une catégorie, deux modèles ne partagent jamais le même couple phares et feux arrière, et une famille de phares sert à deux
+## modèles au plus (trois dans les grandes catégories).
+func _test_traits() -> Array:
+	var defauts: Array[String] = []
+	var vus := {}
+	var regards := {}
+	var effectif := {}
+	for id: String in _modeles():
+		var cat: String = GabaritsVoiture.MODELES[id][0]
+		effectif[cat] = int(effectif.get(cat, 0)) + 1
+		var t: Dictionary = CaractereVoitures.TRAITS.get(id, {})
+		var regard := str(t.get("regard", "propre à " + id))
+		var cle := "%s %s %s" % [cat, regard, t.get("arriere", "propre à " + id)]
+		if vus.has(cle):
+			defauts.append("%s et %s : %s" % [vus[cle], id, cle])
+		vus[cle] = id
+		var r := cat + " " + regard
+		regards[r] = int(regards.get(r, 0)) + 1
+	for r: String in regards:
+		if regards[r] > (3 if effectif[r.get_slice(" ", 0)] >= 12 else 2):
+			defauts.append("%s : %d modèles" % [r, regards[r]])
+	return [defauts.is_empty(), "%d couples ; défauts : %s" % [vus.size(), defauts]]

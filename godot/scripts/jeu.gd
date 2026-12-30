@@ -26,17 +26,30 @@ var mode := "volant"               ## "volant" ou "pieton"
 var modules: Array[ModuleDomaine] = []   ## domaines branchés depuis modules/ (voir ARCHITECTURE.md)
 var reprendre_sauvegarde := true   ## au lancement, reprend la partie enregistrée s'il y en a une (faux pour les tests)
 var voiture_conduite: Voiture      ## voiture où se trouve le joueur (au volant)
+var etape := Callable()            ## EcranDemarrage : (texte, part) → attend une image ; vide : construction d'un trait
+var pret := false                  ## la partie est bâtie
+signal fini                        ## vient de l'être
 var _action_hud := {"texte": "", "progression": -1.0}
 
 
 func _ready() -> void:
+	# avec l'écran de démarrage, une image passe entre deux étapes ; sans lui (tests, nouvelle partie), tout se bâtit d'un trait
+	if etape.is_valid():
+		await etape.call("La ville se construit…", 0.05)
 	_preparer_ma_voiture()
 	ciel = Ciel.new()
 	ciel.name = "Ciel"
 	add_child(ciel)
 	ville = Ville.new()
 	ville.name = "Ville"
+	if etape.is_valid():
+		var dire := etape                 # sans `self` dans la fonction
+		ville.etape = func(part: float) -> void: await dire.call("La ville se construit…", 0.05 + 0.55 * part)
 	add_child(ville)
+	if not ville.prete:
+		await ville.finie
+	if etape.is_valid():
+		await etape.call("Le garage ouvre ses portes…", 0.6)
 	garage = Garage.new()
 	garage.name = "Garage"
 	add_child(garage)
@@ -83,7 +96,11 @@ func _ready() -> void:
 	get_window().size_changed.connect(appliquer_qualite)
 	appliquer_qualite()
 	Sauvegarde.enregistrer_section("joueur", _sauver, _charger)
+	if etape.is_valid():
+		await etape.call("Clients, circulation et carrière arrivent…", 0.75)
 	_brancher_modules()
+	if etape.is_valid():
+		await etape.call("Votre partie…", 0.95)
 	if get_tree().current_scene == self:
 		Signalement.suivre(self)
 	if reprendre_sauvegarde and Sauvegarde.existe():
@@ -98,6 +115,8 @@ func _ready() -> void:
 		Catalogues.voitures().size(), Catalogues.pieces().size(), modules.size()])
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	pret = true
+	fini.emit()
 
 
 ## La voiture du joueur (0,4 s de calcul) se bâtit dans un autre fil pendant que la ville se construit : la vieille

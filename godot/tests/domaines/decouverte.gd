@@ -14,6 +14,7 @@ func tests() -> Array:
 		["Garage fermé, rien en cours : on envoie dormir ; rien n'est dit « refermé » avant d'avoir été ouvert ; client pressé, salué dès la porte", _test_soir],
 		["Soirs libres : annonces, essai gratuit, voiture à modifier : une phrase par soir, une seule fois, jamais ce qui est déjà fait", _test_soir_libre],
 		["Inventaire plein devant l'étagère : le jeu dit pourquoi et mène à l'établi", _test_plein],
+		["Deux vidanges en même temps : l'aide montre toujours quoi faire sur la voiture qu'elle suit, première ou seconde", _test_deux_vidanges],
 		["Quitter son poste se fait dans « Ma carrière », après confirmation ; heure promise sur la fiche ; servantes du mur utiles", _test_poste],
 	]
 
@@ -483,3 +484,41 @@ func _test_plein() -> Array:
 			l.get_parent().remove_child(l)
 			l.queue_free()
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %s" % [r, (jeu.get_node("EtapeSuivante") as EtapeSuivante).phrase]]
+
+
+func _test_deux_vidanges() -> Array:
+	var a := jeu.atelier
+	(jeu.get_meta("carriere") as Carriere).embaucher("apprenti")
+	a.stats.rendues = 5
+	jeu.descendre()
+	Partie.minute = 11.0 * 60.0
+	var g := a.garages["garage1"] as GarageAtelier
+	var l := []
+	for i in 2:
+		for id: String in ["huile", "filtre_huile"]:
+			a.stock.ajouter("garage1", id)
+		var o := a.faire_venir_client(true, {"tpl": "vidange", "mdl": ["fabia4", "fiesta7"][i]}, "garage1")
+		a.accepter(o)
+		a.prendre_besoins("garage1")
+		var p := g.ponts[1 - i] as PontElevateur
+		a.voiture_de(o).placer(p.global_position, p.global_rotation.y)
+		l.append(o)
+	await _images(3)
+	var es := jeu.get_node("EtapeSuivante") as EtapeSuivante
+	es.imposee = true
+	var r := {}
+	for i in 2:
+		var v := a.voiture_de(l[i])
+		jeu.pieton.placer(v.global_position + Vector3(1.9, 0, 0), PI * 0.5)
+		es.suivie = str(l[i].id)
+		await _images(3)
+		es.suivie = str(l[i].id)
+		es._chercher()
+		if "outils" in es.phrase:                 # les outils d'abord : pris
+			jeu.get_node("Outillage").call("tout_prendre") if jeu.get_node("Outillage").has_method("tout_prendre") else es.cible.action.call()
+			await _images(3)
+			es._chercher()
+		r["voiture_%d" % (i + 1)] = es.suivie == str(l[i].id) and es.cible != null and ("bac" in es.phrase or "pont" in es.phrase)
+		r["phrase_%d" % (i + 1)] = es.phrase
+	es.imposee = false
+	return [r.voiture_1 and r.voiture_2, str(r)]
