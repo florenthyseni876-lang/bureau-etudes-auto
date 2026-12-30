@@ -5,6 +5,7 @@ extends CanvasLayer
 ##    ResourceLoader.load_threaded_request : Godot 4.7.2 y perd ses jetons de lecture (une vingtaine d'objets jamais rendus), et quitter
 ##    pendant la lecture lui retirait les fichiers sous les pieds ;
 ## 2. la partie se bâtit par étapes (Jeu.etape), avec une image entre deux.
+## « Nouvelle partie » passe par le même écran (`par_dessus`) : il couvre l'ancienne partie, la libère, puis bâtit l'autre.
 ##
 ## Ce script est lu avant tout le reste : il ne nomme aucune classe du jeu (ni Jeu, ni Panneau), sinon Godot les lirait toutes avant la
 ## première image. Même règle pour les scripts chargés d'office (project.godot, [autoload]) : test plateforme « Démarrage ».
@@ -16,11 +17,25 @@ const PART_LECTURE := 0.45          ## part de la barre pour la lecture des scri
 var barre: ProgressBar
 var texte: Label
 var jeu: Node
+var ancienne: Node                  ## partie à libérer avant de bâtir la nouvelle
 var _total := 1
 var _scripts: Array[String] = []
 var _lus := 0
+var _part_lecture := PART_LECTURE
 var _fil: Thread
 var _images_max := 0
+
+
+## Remplace la partie `p_ancienne` par une neuve.
+static func par_dessus(p_ancienne: Node) -> void:
+	var arbre := p_ancienne.get_tree()
+	var e := EcranDemarrage.new()
+	e.ancienne = p_ancienne
+	p_ancienne.process_mode = Node.PROCESS_MODE_DISABLED
+	arbre.root.disable_3d = true        # plus rien à dessiner derrière le titre
+	arbre.root.add_child(e)
+	arbre.current_scene = e             # l'ancienne n'est plus la partie en cours : fermer la fenêtre ne l'enregistre plus
+	arbre.paused = false
 
 
 func _ready() -> void:
@@ -62,7 +77,7 @@ func _ready() -> void:
 	barre.offset_top = 88.0
 	barre.offset_bottom = 94.0
 	add_child(barre)
-	dire("Lecture du jeu…", 0.0)
+	dire("Lecture du jeu…" if ancienne == null else "Nouvelle partie…", 0.0)
 	_charger()
 
 
@@ -77,6 +92,11 @@ func _charger() -> void:
 	_total = maxi(1, _scripts.size())
 	await get_tree().process_frame
 	await get_tree().process_frame             # le titre est à l'écran
+	if ancienne:
+		_part_lecture = 0.05                    # tout est déjà lu
+		ancienne.queue_free()
+		while is_instance_valid(ancienne):
+			await get_tree().process_frame
 	_images_max = Engine.max_fps
 	Engine.max_fps = IMAGES_S
 	_fil = Thread.new()
@@ -122,11 +142,11 @@ func _exit_tree() -> void:
 func _compter() -> void:
 	_scripts = _scripts.filter(func(f: String) -> bool: return not ResourceLoader.has_cached(f))
 	_lus = _total - _scripts.size()
-	dire("Lecture du jeu…", PART_LECTURE * float(_lus) / float(_total))
+	dire(texte.text, _part_lecture * float(_lus) / float(_total))
 
 
 ## Appelé par Jeu entre deux étapes de sa construction : affiche la suivante, puis laisse passer une image.
 func _etape(quoi: String, part: float) -> void:
-	dire(quoi, PART_LECTURE + (1.0 - PART_LECTURE) * part)
+	dire(quoi, _part_lecture + (1.0 - _part_lecture) * part)
 	await get_tree().process_frame
 	await get_tree().process_frame

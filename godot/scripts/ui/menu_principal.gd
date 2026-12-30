@@ -6,7 +6,7 @@ extends CanvasLayer
 static var TITRE := VersionJeu.nom()
 const SOUS_TITRE := "Carrière de mécanicien"
 
-static var passer := false            ## vrai : la scène se recharge pour une nouvelle partie, on ne remontre pas le menu
+static var passer := false            ## vrai : une nouvelle partie se bâtit, on ne remontre pas le menu
 
 var jeu: Jeu
 var _racine: Control
@@ -176,9 +176,7 @@ static func _ranger(p_jeu: Jeu) -> void:
 static func _recommencer(p_jeu: Jeu) -> void:
 	_ranger(p_jeu)
 	passer = true
-	var arbre := p_jeu.get_tree()
-	arbre.paused = false
-	arbre.reload_current_scene()
+	EcranDemarrage.par_dessus(p_jeu)
 
 
 func fermer() -> void:
