@@ -22,12 +22,13 @@ var dedans := 0.0   ## 0 dehors, 1 dans le garage : l'ambiance ne vient plus du 
 const DECOUPE := 0.18
 const DECOUPE_AU_VOLANT := 0.05
 ## Distance (m) au-delà d'une découpe, vers le soleil, où ce qui fait de l'ombre compte encore. À 20 m, la première découpe perd l'ombre des
-## immeubles, que la seconde a : un trait net sur la chaussée au raccord, à 4 m du conducteur. Le décalage qui évite les taches d'ombre grandit avec ce recul :
-## on le réduit d'autant, sinon la lumière passe à travers la planche de bord.
-const RECUL_OMBRES := 20.0
-const RECUL_OMBRES_AU_VOLANT := 60.0
-const DECALAGE_OMBRES := 0.1
+## immeubles, que la seconde a : pâle près de la caméra, avec un trait net sur la chaussée au raccord. Le décalage qui évite les taches
+## d'ombre grandit avec ce recul : on le réduit d'autant, sinon les ombres se décollent et la lumière passe à travers la planche de bord.
+const RECUL_OMBRES := 60.0
+const RECUL_SOUS_UN_TOIT := 20.0
+const DECALAGE_OMBRES := 0.05
 const DECALAGE_OMBRES_AU_VOLANT := 0.02
+const DECALAGE_SOUS_UN_TOIT := 0.1
 const LEVER := 6.5 * 60.0      ## lever du soleil (minutes)
 const COUCHER := 20.5 * 60.0   ## coucher du soleil
 ## Réglés par la mesure : à 2,0 le soleil faisait presque tout l'éclairement et l'enrobé sortait gris clair (149 sur 255,
@@ -89,7 +90,7 @@ func _ready() -> void:
 	soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	soleil.directional_shadow_max_distance = 70.0
 	soleil.shadow_blur = 1.0
-	soleil.light_angular_distance = 0.5
+	soleil.light_angular_distance = 0.0          # pas de pénombre calculée : avec RECUL_OMBRES, elle crible de points clairs l'ombre des passants
 	add_child(soleil)
 	lune = DirectionalLight3D.new()
 	lune.name = "Lune"
@@ -168,8 +169,8 @@ func _regler_ombres() -> void:
 	soleil.directional_shadow_max_distance = 45.0 if abri else float([45.0, 45.0, 75.0, 140.0][_qualite])
 	var pres := _au_volant and not abri and _qualite < 3          # l'Ultra a déjà quatre découpes fines
 	soleil.directional_shadow_split_1 = 0.1 if _qualite >= 3 else (DECOUPE_AU_VOLANT if pres else DECOUPE)
-	soleil.directional_shadow_pancake_size = RECUL_OMBRES_AU_VOLANT if pres else RECUL_OMBRES
-	soleil.shadow_bias = DECALAGE_OMBRES_AU_VOLANT if pres else DECALAGE_OMBRES
+	soleil.directional_shadow_pancake_size = RECUL_SOUS_UN_TOIT if abri else RECUL_OMBRES
+	soleil.shadow_bias = DECALAGE_SOUS_UN_TOIT if abri else (DECALAGE_OMBRES_AU_VOLANT if pres else DECALAGE_OMBRES)
 
 
 static var _filtre := -1          ## finesse des ombres déjà demandée au moteur, qui la garde d'une partie à l'autre

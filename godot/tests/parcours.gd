@@ -5,7 +5,7 @@ extends "res://tests/bilan_patron.gd"
 ## gardant ; patron : reprend le garage, y travaille, monte une équipe, achète.
 ## Le joueur : suit l'objectif affiché, s'inscrit dès qu'il peut, réussit un examen ou un entretien 4 fois sur 5, fait un stage quand il ne lui manque
 ## qu'un niveau, rend une voiture sur quatre avec un petit défaut. À la main (`mains`), une réparation prend 75 min + 2 × la durée du barème et
-## donne toute l'expérience ; `direct` : fait d'abord le stage qui ouvre la suite, le CAP ensuite ; `ventoux` : s'arrête à l'embauche ; `auto` : à la main jusqu'à ce que le travail automatique se débloque, puis automatique (25 min + barème, moitié
+## donne toute l'expérience ; `direct` : fait d'abord le stage qui ouvre la suite, le CAP ensuite ; `ventoux` : s'arrête à l'embauche ; `attend` : ne va jamais chercher une pièce au magasin ; `auto` : à la main jusqu'à ce que le travail automatique se débloque, puis automatique (25 min + barème, moitié
 ## de l'expérience). Une ligne JOUR par jour : ce qui est nouveau, l'objectif affiché, l'argent, ce qu'il pourrait acheter, les pertes.
 
 var parcours := "employe"
@@ -22,6 +22,9 @@ var rendues := 0
 var but := ""
 var but_depuis := 1
 var buts := []
+var creux := []                       ## [jour, minute, durée, pourquoi]
+var _creux_en_cours := []
+var cherchees := 0
 
 
 func _derouler() -> void:
@@ -71,6 +74,9 @@ func _derouler() -> void:
 					duree = _travailler(false)
 				elif Partie.minute > ReglesAtelier.FERMETURE:
 					duree = _travailler(true)
+				if duree <= 0.0:
+					duree = _chercher_la_piece(car)
+				_creux(car, duree)
 				if duree > 0.0:
 					occupe += duree
 					libre_a = t + duree
@@ -84,9 +90,47 @@ func _derouler() -> void:
 			await get_tree().process_frame
 		_lire(messages)
 		_journal(car, jour, _avoir(car) - avant, rendues - r0, occupe)
+	creux.sort_custom(func(x: Array, y: Array) -> bool: return x[2] > y[2])
+	for x: Array in creux.slice(0, 8):
+		print("CREUX jour %d à %s : %d min · %s" % [x[0], Immobilier.heure(int(x[1])), x[2], x[3]])
+	print("CREUX;%d;plus de 5 min réelles : %d;pièces allées chercher : %d" % [graine, creux.filter(func(x: Array) -> bool: return x[2] > 300).size(), cherchees])
 	print("FIN;%s;%s;%d;" % [parcours, "mains" if mains else "auto", graine] + "notes %s;retards %d;attentes %d;pertes %s;buts %s" % [notes, retards, attentes, pertes, buts])
 	Interface.detournees = null
 	Fermeture.quitter(get_tree(), 0)
+
+
+## Heures d'ouverture où le joueur n'a rien à faire, d'affilée (une minute de jeu = une seconde réelle).
+func _creux(car: Carriere, duree: float) -> void:
+	var a := jeu.atelier
+	if duree > 0.0 or a.zone_emploi() == "" or not a.ouvert():
+		_creux_en_cours = []
+		return
+	if _creux_en_cours.is_empty():
+		var l := a.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") == "travail").map(func(o: Dictionary) -> String:
+			var p := {"rupture": a.auto_absentes(o)}
+			return "%s%s, manque %s" % [", ".join(o.ordre), " panne %s%s" % [o.symp.c, "" if Diagnostic.trouvee(o) else " (pas trouvée)"] if o.get("symp") is Dictionary else "",
+				p.rupture])
+		_creux_en_cours = [Partie.jour, Partie.minute, 0, ""]
+		creux.append(_creux_en_cours)
+		_creux_en_cours[3] = "%s, %.0f € ; au garage : %s ; objectif « %s »" % [car.c.emp, Partie.argent, "rien" if l.is_empty() else " | ".join(l), car.objectif_courant().get("titre", "")]
+	_creux_en_cours[2] += 1
+
+
+## Il suit l'objectif « Pièce en attente » : achat au magasin, remboursé à la facture ; l'aller-retour prend un quart d'heure.
+func _chercher_la_piece(car: Carriere) -> float:
+	var a := jeu.atelier
+	var g := car.attente_piece() if a.ouvert() and not "attend" in OS.get_cmdline_user_args() else {}
+	if g.get("zone", "") != "pieces":
+		return 0.0
+	var o := a.ordre_par_id(str(g.attente))
+	for id: String in a.auto_absentes(o):
+		var prix := float(Catalogues.piece(id).prix)
+		Partie.argent -= prix
+		o.avance = float(o.avance) + prix
+		a.stock.ajouter(str(o.zone), id)
+	o.erase("attendLivraison")
+	cherchees += 1
+	return 15.0
 
 
 func _avoir(car: Carriere) -> float:

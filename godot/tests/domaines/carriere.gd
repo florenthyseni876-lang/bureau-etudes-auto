@@ -2682,10 +2682,60 @@ func _test_attente_piece() -> Array:
 	r.autre_travail = car.attente_piece().is_empty()
 	a.fermer_a_moi(o2)
 	r.revient = car.attente_piece().has("attente")
+	for i in ReglesAtelier.INV_MAX:
+		a.inventaire.ajouter({"k": "usagee", "id": "huile", "etat": 0.1})
+	r.plein = car.attente_piece().get("zone", "") == "pieces" and "vendez-y" in str(car.attente_piece().aide)
+	a.inventaire.objets.clear()
 	r.achat = a.acheter_piece("batterie") == "" and is_equal_approx(Partie.argent, 400.0 - prix)
 	r.reparer = car.attente_piece().is_empty() and PremierClient.phase(a, o) == "monter"
 	a.fermer_a_moi(o)
-	return [r.values().all(func(x: bool) -> bool: return x), "%s ; « %s / %s » ; sans argent : « %s »" % [r, g.get("titre", ""), str(g.get("aide", "")).replace("\n", " / "), str(pauvre.get("aide", "")).replace("\n", " / ")]]
+	var releve := {}
+	# travail automatique : une panne que le joueur n'a pas cherchée, sa pièce déjà nommée et commandée
+	a.inventaire.objets.clear()
+	Partie.argent = 400.0
+	a.xp["diagnostic"] = ReglesCarriere.xp_niveau(2) + 1.0
+	a.xp["electricite"] = ReglesCarriere.xp_niveau(2) + 1.0
+	a.xp["entretien"] = ReglesCarriere.xp_niveau(2) + 1.0
+	var o3 := a.faire_venir_client(true, {"travaux": ["batterie"], "nom": "Batterie", "rend": false})
+	a.accepter(o3)
+	o3.symp = {"id": "voyant", "txt": "", "c": "alternateur", "dn": 1}
+	while a.stock.prendre("garage1", "alternateur"):
+		pass
+	Interface.detournees = dits
+	a.auto_preparer(o3)
+	var en_auto := car.attente_piece()
+	r.auto = "alternateur" in str(en_auto.get("aide", "")) and "batterie" in str(en_auto.get("aide", ""))
+	Partie.minute = 1200.0
+	r.auto_soir = "dormir" in str(car.objectif_courant().titre)
+	Partie.minute = 660.0
+	Partie.argent = 2000.0
+	a.acheter_piece("alternateur")
+	r.auto_reste = o3.has("attendLivraison")
+	a.acheter_piece("batterie")
+	r.auto_reprend = not o3.has("attendLivraison") and a.auto_preparer(o3) == ""
+	a.fermer_a_moi(o3)
+	# relevé d'une vraie séance de deux heures, à 90 min : jour 8, 13 h 24, 1 115 €, deux voitures (le maximum), l'une et l'autre sans leur pièce
+	a.inventaire.objets.clear()
+	a.stock.cmd.clear()
+	Partie.jour = 8
+	Partie.minute = 804.0
+	Partie.argent = 1115.0
+	a.xp = {"entretien": ReglesCarriere.xp_niveau(4), "diagnostic": ReglesCarriere.xp_niveau(4), "electricite": ReglesCarriere.xp_niveau(2), "liaison": ReglesCarriere.xp_niveau(2)}
+	for id: String in ["ventilateur", "bobines"]:
+		while a.stock.prendre("garage1", id):
+			pass
+		var x := a.faire_venir_client(true, {"travaux": [id], "nom": id, "rend": false})
+		a.accepter(x)
+		x.st.capot = 1
+	var bob: Dictionary = a.ordres[-1]
+	a.deposer_usagee(bob, "bobines")
+	a.stock.commander_manquantes("garage1", ["ventilateur", "bobines"], "emp", a.t_abs())
+	releve = car.objectif_courant()
+	r.releve = releve.get("zone", "") == "pieces" and str(releve.titre).begins_with("Pièce en attente") and a._en_cours("garage1").size() == 2
+	Interface.detournees = null
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x)
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; relevé à 90 min : « %s » ; « %s / %s » ; sans argent : « %s »" % [r, str(releve.get("aide", "")).replace("\n", " / "), g.get("titre", ""), str(g.get("aide", "")).replace("\n", " / "), str(pauvre.get("aide", "")).replace("\n", " / ")]]
 
 
 ## Une partie d'avant, apprenti déjà au niveau 3 : mécanicien au chargement, sans attendre ; ensuite plus rien ne change. Puis 400 clients au
