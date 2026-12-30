@@ -866,7 +866,7 @@ func attente_piece() -> Dictionary:
 	for o: Dictionary in l:
 		var ids: Array = a.auto_absentes(o) if _attend_en_auto(o) else PremierClient.pieces(a, o).rupture
 		var due := PremierClient.livraison(a, o, ids)
-		if due < 0 or not (PremierClient.pieces(a, o).commander as Array).is_empty() or due - a.t_abs() < ATTENTE_COURTE:
+		if due < 0 or not _attend_en_auto(o) and not (PremierClient.pieces(a, o).commander as Array).is_empty() or due - a.t_abs() < ATTENTE_COURTE:
 			return {}                        # une pièce reste à commander, ou arrive bientôt : l'aide habituelle
 		var prix := 0.0
 		for id: String in ids:
@@ -874,9 +874,13 @@ func attente_piece() -> Dictionary:
 		if choix.is_empty() or prix < float(choix.prix):
 			choix = {"prix": prix, "o": o, "ids": ids, "due": due}
 	var quand := StockAtelier.texte_echeance(int(choix.due), a.t_abs())
-	if a.disponible() >= float(choix.prix) and a.inventaire.objets.size() + (choix.ids as Array).size() <= ReglesAtelier.INV_MAX:
+	var n := (choix.ids as Array).size()
+	var usagees := a.inventaire.objets.filter(func(it: Dictionary) -> bool: return it.k == "usagee" and not InventaireAtelier.bloquee(it, a.ordres)).size()
+	var trop := a.inventaire.objets.size() + n - ReglesAtelier.INV_MAX      # le magasin reprend les pièces usagées : la place s'y fait
+	if a.disponible() >= float(choix.prix) and trop <= usagees:
 		return {"attente": str(choix.o.id), "titre": "Pièce en attente : allez la chercher", "zone": "pieces",
-			"aide": "Pièces Auto Express : %s, %s, remboursé à la facture.\nSinon, livraison %s." % [PremierClient._noms(choix.o, choix.ids), Partie.euros(float(choix.prix)), quand]}
+			"aide": "Pièces Auto Express : %s, %s, remboursé à la facture.\n%s livraison %s." % [PremierClient._noms(choix.o, choix.ids), Partie.euros(float(choix.prix)),
+				"Inventaire plein : vendez-y d'abord vos pièces usagées. Sinon," if trop > 0 else "Sinon,", quand]}
 	var aider := SoireesLibres._phrase_depannage(self).trim_prefix("Soirée libre ? ")
 	return {"attente": str(choix.o.id), "titre": "Pièce en attente : profitez de la ville", "zone": "",
 		"aide": "Livraison %s : rien d'autre à faire au garage d'ici là.\n%s" % [quand, "Un essai chez un concessionnaire est gratuit : trois minutes au volant, sans rien acheter." if not c.soirs.essai else

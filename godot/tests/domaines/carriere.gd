@@ -2682,6 +2682,10 @@ func _test_attente_piece() -> Array:
 	r.autre_travail = car.attente_piece().is_empty()
 	a.fermer_a_moi(o2)
 	r.revient = car.attente_piece().has("attente")
+	for i in ReglesAtelier.INV_MAX:
+		a.inventaire.ajouter({"k": "usagee", "id": "huile", "etat": 0.1})
+	r.plein = car.attente_piece().get("zone", "") == "pieces" and "vendez-y" in str(car.attente_piece().aide)
+	a.inventaire.objets.clear()
 	r.achat = a.acheter_piece("batterie") == "" and is_equal_approx(Partie.argent, 400.0 - prix)
 	r.reparer = car.attente_piece().is_empty() and PremierClient.phase(a, o) == "monter"
 	a.fermer_a_moi(o)
