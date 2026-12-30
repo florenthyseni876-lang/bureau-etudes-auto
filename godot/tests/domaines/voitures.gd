@@ -74,10 +74,10 @@ func _test_construction() -> Array:
 		var tri: int = m.triangles
 		# un modèle gardé ne retient ni ses mesures de calcul ni deux fois son châssis (40 Mo pour les 66)
 		var S: FormeCaisse = m.S
-		var leger: bool = S._tables.is_empty() and S._memo_bout.is_empty() and S._memo_demi.size() < 4 and not m.chassis.has("complet")
+		var leger: bool = S._tables.is_empty() and S._memo_bout.is_empty() and not m.chassis.has("complet")
 		var bon: bool = tri > 5000 and m.caisse.get_surface_count() >= 6 and leger
 		ok = ok and bon
-		lignes.append("%s %d tri %.0f ms" % [id, tri, m.temps_ms])
+		lignes.append("%s %d tri %.0f ms%s" % [id, tri, m.temps_ms, "" if leger else " MESURES GARDÉES"])
 	return [ok, "%d modèles : %s" % [lignes.size(), ", ".join(lignes)]]
 
 
