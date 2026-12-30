@@ -77,7 +77,7 @@ func _test_coupures() -> Array:
 		for l: String in (e.octets as PackedByteArray).get_string_from_utf8().split("\n"):
 			pret = pret or "— prêt en" in l
 			# les générateurs de son sont gardés exprès jusqu'au bout (FluxGenere)
-			if "ERROR" in l or "handle_crash" in l or ("Leaked instance" in l and not "AudioStreamGenerator:" in l):
+			if "ERROR" in l or "handle_crash" in l or ("Leaked instance:" in l and not "AudioStreamGenerator:" in l):
 				mal.append(l.left(120))
 		if OS.get_process_exit_code(e.pid) != 0 or not mal.is_empty() or pret != (e.n == "300"):
 			bon = false

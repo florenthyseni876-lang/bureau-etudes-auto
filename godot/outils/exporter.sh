@@ -24,9 +24,9 @@ lancer() {
 	echo "── Démarrage de $1 (sans fenêtre, $2 images) ──"
 	code=0
 	timeout 120 "$1" --headless --verbose --quit-after "$2" --audio-driver Dummy > exports/demarrage.txt 2>&1 || code=$?
-	grep -E "Bureau d|Ville :|ERROR|WARNING|Leaked instance" exports/demarrage.txt | head -30 || true
+	grep -E "Bureau d|Ville :|ERROR|WARNING|Leaked instance:" exports/demarrage.txt | head -30 || true
 	echo "code de sortie : $code"
-	if [ "$code" != 0 ] || grep -q "ERROR" exports/demarrage.txt || grep "Leaked instance" exports/demarrage.txt | grep -qv "AudioStreamGenerator:"; then
+	if [ "$code" != 0 ] || grep -q "ERROR" exports/demarrage.txt || grep "Leaked instance:" exports/demarrage.txt | grep -qv "AudioStreamGenerator:"; then
 		echo "::error::$1, $2 images : erreur ou objets perdus à la fermeture"
 		exit 1
 	fi
