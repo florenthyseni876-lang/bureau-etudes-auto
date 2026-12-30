@@ -363,7 +363,7 @@ func _construire_route() -> void:
 	_chandelles = Chandelles.new()
 	_chandelles.name = "ChandellesRoute"
 	_chandelles.position = LOIN
-	_chandelles.voitures = func() -> Array: return [jeu.voiture]
+	reprendre_chandelles()
 	add_child(_chandelles)
 	_bac = Node3D.new()
 	_bac.position = LOIN
@@ -468,6 +468,12 @@ func arreter_travail() -> void:
 	_ouverture = clampf(float(jeu.voiture.carrosserie.capot.rotation.x) / -deg_to_rad(Carrosserie.OUVERTURE_CAPOT), 0.0, 1.0)
 	jeu.atelier.fermer_a_moi(o)
 	_ranger_cric()
+
+
+## Elles portent notre voiture. Appelée aussi au retour d'une aide à deux : la fonction doit être à nous, pas à la liaison, détruite au départ
+## (sinon une erreur à chaque image, et plus aucune réparation possible dans la rue).
+func reprendre_chandelles() -> void:
+	_chandelles.voitures = func() -> Array: return [jeu.voiture]
 
 
 func _ranger_cric() -> void:
