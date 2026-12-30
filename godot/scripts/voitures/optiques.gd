@@ -135,7 +135,7 @@ static func cerclage(S: FormeCaisse, front: bool, c: Array, e: float, rayon: flo
 		return A.point(S, front, pts[j] + nrm[j] * e * t, 0.004 + 0.016 * sin(PI * lerpf(0.12, 0.95, t))), Vector3(0, 0, 1.0 if front else -1.0))
 
 
-## Ouverture noire : fond arrondi à `fond` m de la tôle et garniture (SignaturesVoiture) : lames, montants, piliers, obliques, nid ou lisse.
+## Ouverture noire : fond arrondi à `fond` m de la tôle et garniture (SignaturesVoiture) : lames, montants, obliques, nid ou lisse.
 static func ouverture(S: FormeCaisse, o: Dictionary, front: bool, c: Array, pas: float, garniture: String = "lames", rayon: float = 0.03, fond: float = 0.003) -> void:
 	o.dark.append(peau(S, front, c, 0.0, fond, fond + 0.003, 0.0, [], rayon))
 	var h: float = c[0].y - c[3].y
@@ -151,8 +151,8 @@ static func ouverture(S: FormeCaisse, o: Dictionary, front: bool, c: Array, pas:
 	if garniture == "lames" or garniture == "lisse":
 		return
 	var large := (c[1] as Vector2).distance_to(c[0])
-	var m := 6 if garniture == "piliers" else maxi(2, roundi(large / (0.03 if garniture == "montants" else 0.04)))
-	var e := 0.009 if garniture == "piliers" else (0.0045 if garniture != "nid" else 0.003)
+	var m := maxi(2, roundi(large / (0.03 if garniture == "montants" else 0.04)))
+	var e := 0.0045 if garniture != "nid" else 0.003
 	for k in range(1, m):
 		var t := float(k) / m
 		# obliques : le pied s'écarte du milieu

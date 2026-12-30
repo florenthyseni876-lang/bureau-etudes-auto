@@ -99,7 +99,7 @@ const TRAITS := {
 	"p3008": {"regard": "carre", "arriere": "fil", "jante": "turbine"},
 	"p2008": {"regard": "amande", "bouche": "petite", "arriere": "pointe", "jante": "a5", "toit_contraste": "#141518"},
 	"tiguan2": {"regard": "bandeau", "bouche": "grande", "arriere": "releve", "jante": "a7"},
-	"xc60": {"regard": "haut", "jante": "a10"},
+	"xc60": {"regard": "haut", "arriere": "pave", "jante": "a10"},
 	"qashqai3": {"regard": "fin", "arriere": "pave", "jante": "multi10"},
 	"duster2": {"regard": "rond", "bouche": "petite", "arriere": "pave", "jante": "rally"},
 	"kangoo2": {"regard": "haut", "bouche": "grande", "arriere": "colonne"},
