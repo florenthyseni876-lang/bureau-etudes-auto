@@ -63,8 +63,9 @@ func _colonne_messages(nom: String) -> VBoxContainer:
 func _notification(quoi: int) -> void:
 	if quoi != NOTIFICATION_WM_CLOSE_REQUEST or Fermeture.en_cours:
 		return
-	var jeu := get_tree().current_scene as Jeu
-	if jeu and jeu.reprendre_sauvegarde and not jeu.has_node("MenuPrincipal"):
+	# sans nommer la classe Jeu : ce script est lu avant la première image, et elle entraînerait la lecture de tout le jeu (2 s)
+	var jeu := get_tree().current_scene
+	if jeu and jeu.get("pret") == true and jeu.get("reprendre_sauvegarde") == true and not jeu.has_node("MenuPrincipal"):
 		Sauvegarde.sauvegarder()
 	Fermeture.quitter(get_tree())
 

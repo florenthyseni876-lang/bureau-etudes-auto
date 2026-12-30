@@ -8,5 +8,4 @@ gras=next((x for x in f if x.endswith('DejaVuSans-Bold.ttf')),f[0]); norm=next((
 i=Image.new('RGB',(1280,720),(10,12,17)); d=ImageDraw.Draw(i)
 d.text((640,318),"Bureau d'Études Auto",font=ImageFont.truetype(gras,52),fill=(240,242,246),anchor='mm')
 d.rectangle((590,372,690,376),fill=(250,184,64))
-d.text((640,416),"La ville se construit…",font=ImageFont.truetype(norm,22),fill=(150,156,168),anchor='mm')
 i.save(sys.argv[1],optimize=True)

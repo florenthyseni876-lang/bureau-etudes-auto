@@ -67,7 +67,8 @@ func completer() -> void:
 		e.fournitures = _fournies()
 
 
-## Le bac du garage à prendre pour cette voiture-ci : une seule à la fois le propose (d'abord celle qui est levée), et pas les mains pleines.
+## Le bac du garage à prendre pour cette voiture-ci : une seule à la fois le propose (d'abord celle qui est levée, puis celle que
+## suit l'aide « étape suivante » : sinon elle demandait une vidange sans pouvoir montrer le bac), et pas les mains pleines.
 func _mon_tour() -> bool:
 	if e.bac != "range" or e.bac_vide:
 		return false
@@ -81,9 +82,14 @@ func _mon_tour() -> bool:
 			var v := g as GestesVidange
 			if v.e.bac == "main":
 				return false
-			if v.e.bac == "range" and not v.e.bac_vide and (premiere == null or v.leve() and not premiere.leve()):
+			if v.e.bac == "range" and not v.e.bac_vide and (premiere == null or v._priorite_bac() > premiere._priorite_bac()):
 				premiere = v
 	return premiere == self
+
+
+func _priorite_bac() -> int:
+	var aide := atelier.jeu.get_node_or_null("EtapeSuivante") as EtapeSuivante
+	return (2 if leve() else 0) + (1 if aide and aide.suivie == str(ordre.id) else 0)
 
 
 ## Place de cette vidange parmi celles du garage : leurs bacs rangés s'empilent.
