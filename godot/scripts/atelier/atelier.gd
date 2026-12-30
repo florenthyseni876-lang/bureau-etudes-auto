@@ -1839,6 +1839,9 @@ func acheter_piece(id: String) -> String:
 		return "Pas assez d'argent."
 	mouvement(-prix, str(Catalogues.piece(id).nom))
 	inventaire.ajouter({"k": "neuve", "id": id, "src": "achat", "paye": prix})
+	for o: Dictionary in ordres:         # plus rien à attendre : le travail automatique peut reprendre cette voiture sans la livraison
+		if o.has("attendLivraison") and not o.has("staff") and not a_ami(o) and _auto_reste(o).has(id) and auto_absentes(o).is_empty():
+			o.erase("attendLivraison")
 	return ""
 
 
@@ -1959,6 +1962,12 @@ func _auto_reste(o: Dictionary) -> Array:
 	if o.get("symp") is Dictionary and not ids.has(o.symp.c):
 		ids.append(o.symp.c)
 	return ids.filter(func(id: String) -> bool: return not o.done.has(id) and not o.parts[id].has("na"))
+
+
+## Celles que ni le stock du garage ni les mains du joueur n'ont.
+func auto_absentes(o: Dictionary) -> Array:
+	var fournies := pieces_fournies(o)
+	return _auto_reste(o).filter(func(id: String) -> bool: return not fournies.has(id) and inventaire.trouver_a_monter(o, id, ordres) < 0 and stock.qte(str(o.zone), id) < 1)
 
 
 ## Travail automatique, avant les gestes : la voiture est acceptée, les pièces sont prises (stock du garage, sinon commandées et la

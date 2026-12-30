@@ -832,11 +832,18 @@ func fin_de_journee() -> Dictionary:
 
 ## Tout ce qu'il reste à monter sur cette voiture est commandé : rien à y faire avant la livraison, donc rien qui empêche d'aller dormir.
 func _attend_livraison(o: Dictionary) -> bool:
+	if o.etat == "travail" and _attend_en_auto(o):
+		return true
 	if o.etat != "travail" or not Diagnostic.trouvee(o):
 		return false
 	var reste := Diagnostic.a_remplacer(o).filter(func(id: String) -> bool: return not o.done.has(id))
 	var rupture: Array = PremierClient.pieces(jeu.atelier, o).rupture
 	return not reste.is_empty() and reste.all(func(id: String) -> bool: return rupture.has(id))
+
+
+## Le travail automatique a déjà nommé et commandé les pièces, celle de la panne comprise, même si le joueur ne l'a pas cherchée lui-même.
+func _attend_en_auto(o: Dictionary) -> bool:
+	return float(o.get("attendLivraison", 0.0)) > jeu.atelier.t_abs() and not jeu.atelier.auto_absentes(o).is_empty()
 
 
 const ATTENTE_COURTE := 60.0    ## min : une livraison aussi proche s'attend sur place
@@ -857,7 +864,7 @@ func attente_piece() -> Dictionary:
 	# la voiture la moins chère à débloquer
 	var choix := {}
 	for o: Dictionary in l:
-		var ids: Array = PremierClient.pieces(a, o).rupture
+		var ids: Array = a.auto_absentes(o) if _attend_en_auto(o) else PremierClient.pieces(a, o).rupture
 		var due := PremierClient.livraison(a, o, ids)
 		if due < 0 or not (PremierClient.pieces(a, o).commander as Array).is_empty() or due - a.t_abs() < ATTENTE_COURTE:
 			return {}                        # une pièce reste à commander, ou arrive bientôt : l'aide habituelle
