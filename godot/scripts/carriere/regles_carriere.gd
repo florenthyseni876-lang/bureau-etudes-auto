@@ -16,7 +16,7 @@ const STAGE := {"cout": 250, "jours": 2, "xp": 120}
 const POSTES_MECA := ["meca", "patron", "proprio", "ventoux", "aurele", "brivio", "prepa", "style"]
 ## Écarts voulus avec le web, décidés par le joueur (PARITE.md) : une carrière moins longue au début. emplois.json reste celui du web.
 const PROMOTION_NIVEAU := 3        ## apprenti → mécanicien : entretien (web : 4)
-const NIVEAUX_EMBAUCHE := {"ventoux": {"freinage": 3}}      ## web : 5
+const NIVEAUX_EMBAUCHE := {"ventoux": {"entretien": 4, "freinage": 3}}      ## web : 5 et 5
 
 
 static func donnees() -> Dictionary:

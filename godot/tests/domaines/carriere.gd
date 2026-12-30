@@ -301,13 +301,20 @@ func _test_ventoux() -> Array:
 	PanneauxAtelier.presentation_garage(a, "garage2")
 	var grise := not _panneau().appuyer("Passer l'entretien d'embauche")
 	Interface.fermer_tout()
-	a.xp = {"entretien": 900.0, "freinage": ReglesCarriere.xp_niveau(3) - 1.0}      # freinage niveau 2 : il en faut 3
+	a.xp = {"entretien": ReglesCarriere.xp_niveau(4) - 1.0, "freinage": ReglesCarriere.xp_niveau(3) - 1.0}      # niveaux 3 et 2 : il faut 4 et 3
 	a.reputation = 40.0
 	car.c.dipl["cap"] = 1
 	PanneauxAtelier.presentation_garage(a, "garage2")
-	grise = grise and "Freinage : niveau 3" in MotsBE.lu(_panneau()) and not _panneau().appuyer("Passer l'entretien d'embauche")
+	grise = grise and "Entretien : niveau 4" in MotsBE.lu(_panneau()) and "Freinage : niveau 3" in MotsBE.lu(_panneau())
+	grise = grise and not _panneau().appuyer("Passer l'entretien d'embauche")
 	Interface.fermer_tout()
-	a.xp["freinage"] = ReglesCarriere.xp_niveau(3)
+	for manque: String in ["entretien", "freinage"]:      # un seul des deux ne suffit pas
+		a.xp = {"entretien": ReglesCarriere.xp_niveau(4), "freinage": ReglesCarriere.xp_niveau(3)}
+		a.xp[manque] -= 1.0
+		PanneauxAtelier.presentation_garage(a, "garage2")
+		grise = grise and not _panneau().appuyer("Passer l'entretien d'embauche")
+		Interface.fermer_tout()
+	a.xp = {"entretien": ReglesCarriere.xp_niveau(4), "freinage": ReglesCarriere.xp_niveau(3)}
 	PanneauxAtelier.presentation_garage(a, "garage2")
 	var lance := _panneau().appuyer("Passer l'entretien d'embauche")
 	await _images(2)
@@ -2650,12 +2657,12 @@ func _test_promotion_niveau_3() -> Array:
 	var but := car.objectif_courant()
 	var trop: Array[String] = []
 	var faits := {}
-	for lieu: Array in [["meca", "garage1", {"entretien": 3}], ["ventoux", "garage2", {"entretien": 5, "freinage": 3}]]:
+	for lieu: Array in [["meca", "garage1", {"entretien": 3}], ["ventoux", "garage2", {"entretien": 4, "freinage": 3}]]:
 		car.embaucher(lieu[0])
 		a.xp = {}
 		for k: String in lieu[2]:
 			a.xp[k] = ReglesCarriere.xp_niveau(int(lieu[2][k]))
-		for i in 120:
+		for i in 400:
 			var ctx := a._contexte(lieu[1])
 			ctx.rendues = 20
 			var t := ReglesAtelier.choisir_travail(ctx, {}, "clio4" if i % 2 == 0 else "p208", a._rng)
