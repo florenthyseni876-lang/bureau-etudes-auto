@@ -266,6 +266,7 @@ func accepter(o: Dictionary) -> bool:
 	if o.get("status", "") != "new":
 		return false
 	o.steps = etapes_de(o)
+	prendre_en_charge(o)
 	o.status = "wip"
 	o.step = 0
 	_au_poste(o)
@@ -306,6 +307,12 @@ static func _niveau_de(o: Dictionary, i: int) -> int:
 	return int(ReglesTuning.devis(o.mdl, ReglesTuning.config_vide(), o.items[i]).niv)
 
 
+## À deux, chez l'hôte : le premier qui accepte la commande ou y travaille s'en occupe (`resp` : "h" hôte, "g" invité), jusqu'au départ de l'invité.
+func prendre_en_charge(o: Dictionary) -> void:
+	if jeu.atelier.qui != "" and str(o.get("resp", "")) == "":
+		o.resp = jeu.atelier.qui
+
+
 ## Fait l'étape i, la suivante de la liste : {ok, wait, msg, q, mo, banc}.
 func etape(o: Dictionary, i: int) -> Dictionary:
 	if en_manoeuvre(o):
@@ -323,6 +330,7 @@ func etape(o: Dictionary, i: int) -> Dictionary:
 	var mo := maxi(5, int(ReglesTuning.rond(float(s.mo) * maxf(0.55, 1.0 - 0.06 * ecart))))
 	var q := clampf(0.62 + 0.07 * ecart + _rng.randf() * 0.28, 0.3, 1.0)
 	jeu.atelier.avancer_minutes(mo)
+	prendre_en_charge(o)
 	(o.q as Array).append(q)
 	o.step = i + 1
 	if s.kind == "pose" or s.kind == "paint":     # la modification apparaît sur la voiture
@@ -443,7 +451,7 @@ func texte_fiche() -> String:
 	if l.is_empty():
 		return ""
 	return "[b]Commandes de tuning[/b]\n" + "\n".join(l.map(func(o: Dictionary) -> String:
-		return "%s · %s : %s" % [o.client, o.nom, "à accepter (sa voiture est dans la cour)" if o.status == "new" else ("à rendre" if finie(o) else "étape %d/%d" % [int(o.step) + 1, (o.steps as Array).size()])]))
+		return "%s · %s%s : %s" % [o.client, o.nom, jeu.atelier.etiquette(o), "à accepter (sa voiture est dans la cour)" if o.status == "new" else ("à rendre" if finie(o) else "étape %d/%d" % [int(o.step) + 1, (o.steps as Array).size()])]))
 
 
 # ═══════════ Voitures des clients ═══════════

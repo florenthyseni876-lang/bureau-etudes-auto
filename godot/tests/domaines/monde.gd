@@ -40,6 +40,7 @@ func tests() -> Array:
 		["Entrée et sortie des zones (événements)", _test_evenements_zone],
 		["Fin de partie : les actions des portes sont oubliées", _test_portes_oubliees],
 		["Lumière du jour : enrobé sombre, brume au loin seulement", _test_lumiere],
+		["Réglages inchangés : le moteur ne recompile rien", _test_filtre_ombres],
 		["Cour du studio : décor fusionné", _test_cour],
 		["Pièces fondues : formes lues une fois, mêmes sommets", _test_formes_fondues],
 		["Réserve agrandie : rayonnages visibles dans chaque garage", _test_reserve],
@@ -282,6 +283,17 @@ func _test_lumiere() -> Array:
 		erreurs.append("façades claires brûlées")
 	return [erreurs.is_empty(), "brume %.0f %% à 15 m, %.0f %% à 150 m et %.0f %% à %.0f m ; enrobé vers %.0f sur 255%s" % [brume_pres * 100.0, jeu.ciel.brume_a(150.0) * 100.0, brume_loin * 100.0,
 		Regions.VUE_VILLE - 20.0, valeur, "" if erreurs.is_empty() else " ; ERREURS : " + ", ".join(erreurs)]]
+
+
+## Donner au moteur la finesse des ombres le fait tout recompiler, même inchangée : seulement quand elle change.
+func _test_filtre_ombres() -> Array:
+	jeu.appliquer_qualite()
+	var actuelle := Ciel._filtre as RenderingServer.ShadowQuality
+	var autre := RenderingServer.SHADOW_QUALITY_SOFT_HIGH if actuelle != RenderingServer.SHADOW_QUALITY_SOFT_HIGH else RenderingServer.SHADOW_QUALITY_SOFT_LOW
+	var encore := Ciel._filtrer_les_ombres(actuelle)
+	var change := Ciel._filtrer_les_ombres(autre)
+	var remis := Ciel._filtrer_les_ombres(actuelle)
+	return [actuelle >= 0 and not encore and change and remis, "même finesse redonnée : %s ; changée : %s ; remise : %s" % [encore, change, remis]]
 
 
 func _test_cour() -> Array:
