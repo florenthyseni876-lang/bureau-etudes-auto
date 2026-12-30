@@ -2784,11 +2784,21 @@ func _test_conseils_mecanicien() -> Array:
 		return "|".join(dits.map(func(x: Array) -> String: return x[0]))
 	var l := [soir.call(4), soir.call(5)]
 	r.reprise = "Garage du Coin ne demande pas le CAP" in l[0] and "250,00" in l[0]
-	r.logement = "se loue" in l[1] and "caution" in l[1]
+	r.attendent = l[1] == ""                      # les autres viennent après le CAP, un par soir
 	Partie.argent = 5000.0
 	car.c.dipl["cap"] = 1
-	l.append(soir.call(6))
-	r.voiture = "changer de voiture" in l[2]
+	for j in range(6, 13):
+		l.append(soir.call(j))
+	r.voiture = "changer de voiture" in l[2] and "Ma carrière" in l[2]
+	r.depannage = "câbles (25,00" in l[3]
+	r.logement = l.any(func(t: String) -> bool: return "se loue" in t and "caution" in t)
+	r.une_fois = l.filter(func(t: String) -> bool: return t != "").all(func(t: String) -> bool: return l.count(t) == 1)
+	var ma := MaVoiture.de(jeu)                    # avec les câbles, on le dit ; voiture en panne, on se tait
+	ma.ranger("outil", "cables")
+	r.avec_cables = "Vous avez des câbles" in SoireesLibres._phrase_depannage(car)
+	ma.regler({"panne": "batterie"})
+	r.en_panne = SoireesLibres._phrase_depannage(car) == ""
+	ma.regler({"panne": ""})
 	# vrai : ce que la phrase promet est possible
 	r.possible = car.immo.raison_achat(str(SoireesLibres._logement(car).id), "rent") == "" and not (ReglesCarriere.reprise().req as Dictionary).has("dipl")
 	car.immo.acheter(str(SoireesLibres._logement(car).id), "rent")
