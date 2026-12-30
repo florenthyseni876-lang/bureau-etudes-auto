@@ -65,6 +65,7 @@ func tests() -> Array:
 		["Bilan au réveil : voitures, gains, grosses dépenses, niveaux ; rien d'une journée vide, deux lignes au plus, une seule fois, gardé dans la partie", _test_bilan_journee],
 		["Conseils du soir du mécanicien : reprise sans le CAP, logement à louer, première voiture ; la banque proposée pour le CAP", _test_conseils_mecanicien],
 		["À deux : l'objectif de l'hôte ne parle pas de la voiture dont l'ami s'occupe ; une pièce n'est citée qu'une fois", _test_objectif_a_deux],
+		["Temps mort : toutes les voitures attendent une livraison, l'objectif dit d'aller chercher la pièce, remboursée ; sans argent, quoi faire ; rien le soir, à son compte, ni s'il reste du travail", _test_attente_piece],
 	]
 
 
@@ -2632,8 +2633,63 @@ func _test_objectif_a_deux() -> Array:
 	return [la_mienne and plus_rien and prevenu and "Il manque à l'hôte" in refus and pieces.prendre.size() + pieces.rupture.size() == 1, refus + " ; hôte prévenu %s ; " % prevenu + "la mienne %s ; tout à l'ami : rien à dire %s ; pièces citées %s ; « %s »" % [la_mienne, plus_rien, pieces, aide]]
 
 
-## Une partie d'avant, apprenti déjà au niveau 3 : mécanicien au chargement, sans attendre ; ensuite plus rien ne change. Puis 120 clients au
-## Garage du Coin et 120 chez Ventoux (freinage 3) : aucun travail au-dessus de ses niveaux.
+func _test_attente_piece() -> Array:
+	var car := _car()
+	var a := jeu.atelier
+	var r := {}
+	car.embaucher("meca")
+	car.c.stats.merge({"jobs": 6, "vid": 2, "paid": 6}, true)
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x)
+	a.inventaire.objets.clear()
+	a.stock.cmd.clear()
+	Partie.jour = 5
+	Partie.minute = 660.0
+	Partie.argent = 400.0
+	while a.stock.prendre("garage1", "batterie"):
+		pass
+	var o := a.faire_venir_client(true, {"travaux": ["batterie"], "nom": "Batterie", "rend": false})
+	a.accepter(o)
+	a.stock.cmd.clear()                  # l'employeur commande dès l'acceptation ; sans commande, c'est à commander d'abord
+	r.commander_dabord = car.attente_piece().is_empty()
+	a.commander("garage1", {"batterie": 1}, "next")
+	var dits := []
+	Interface.detournees = dits
+	car._minuterie = 0.0
+	await _images(3)
+	car._minuterie = 0.0
+	await _images(3)
+	Interface.detournees = null
+	var g := car.objectif_courant()
+	var prix := float(Catalogues.piece("batterie").prix)
+	r.dit = g.get("zone", "") == "pieces" and Partie.euros(prix) in str(g.aide) and "demain à 9 h" in str(g.aide) and str(g.titre) in car.texte_fiche()
+	r.une_fois = dits.filter(func(x: Array) -> bool: return "Pièce en attente" in str(x[0])).size() == 1
+	Partie.argent = 5.0
+	var pauvre := car.objectif_courant()
+	r.sans_argent = pauvre.has("attente") and pauvre.zone == "" and "essai" in str(pauvre.aide)
+	car.c.soirs.essai = true
+	r.essai_fait = car.attente_piece().has("attente") and not "essai" in str(car.attente_piece().aide)
+	Partie.argent = 400.0
+	Partie.minute = 1200.0
+	r.soir = car.attente_piece().is_empty() and "dormir" in str(car.objectif_courant().titre)
+	Partie.jour = 6
+	Partie.minute = 500.0
+	r.bientot = car.attente_piece().is_empty()
+	Partie.jour = 5
+	Partie.minute = 660.0
+	var o2 := a.faire_venir_client(true, {"travaux": ["filtre_air"], "nom": "Filtre", "rend": false})
+	a.accepter(o2)
+	r.autre_travail = car.attente_piece().is_empty()
+	a.fermer_a_moi(o2)
+	r.revient = car.attente_piece().has("attente")
+	r.achat = a.acheter_piece("batterie") == "" and is_equal_approx(Partie.argent, 400.0 - prix)
+	r.reparer = car.attente_piece().is_empty() and PremierClient.phase(a, o) == "monter"
+	a.fermer_a_moi(o)
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; « %s / %s » ; sans argent : « %s »" % [r, g.get("titre", ""), str(g.get("aide", "")).replace("\n", " / "), str(pauvre.get("aide", "")).replace("\n", " / ")]]
+
+
+## Une partie d'avant, apprenti déjà au niveau 3 : mécanicien au chargement, sans attendre ; ensuite plus rien ne change. Puis 400 clients au
+## Garage du Coin et 400 chez Ventoux (entretien 4, freinage 3) : aucun travail au-dessus de ses niveaux.
 func _test_promotion_niveau_3() -> Array:
 	var car := _car()
 	var a := jeu.atelier

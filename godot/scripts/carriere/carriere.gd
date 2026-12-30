@@ -749,7 +749,7 @@ func but_voiture() -> Array:
 ## du patron, sinon le premier but à long terme. Un but dont tout est rempli passe devant les autres : sans cela, la reprise du garage n'était
 ## jamais proposée. Un patron ne se voit jamais proposer un emploi. {titre, aide, zone, voiture?}.
 func objectif_courant() -> Dictionary:
-	for t: Dictionary in [_voiture_a_rejoindre(), fin_de_journee(), tutoriel()]:
+	for t: Dictionary in [_voiture_a_rejoindre(), fin_de_journee(), attente_piece(), tutoriel()]:
 		if not t.is_empty():
 			t.tuto = true
 			return t
@@ -839,6 +839,44 @@ func _attend_livraison(o: Dictionary) -> bool:
 	return not reste.is_empty() and reste.all(func(id: String) -> bool: return rupture.has(id))
 
 
+const ATTENTE_COURTE := 60.0    ## min : une livraison aussi proche s'attend sur place
+
+## En journée, toutes les voitures du garage attendent une livraison : tant que la place est prise, aucun autre client n'est servi. La pièce
+## s'achète aussi au magasin, remboursée à la facture : c'est ici qu'on le dit. Sans assez d'argent, ce qu'on peut faire en attendant.
+## {} sinon. L'employeur seul est concerné : à son compte, on commande en express.
+func attente_piece() -> Dictionary:
+	if jeu == null or jeu.atelier == null or Partie.invite or Immobilier.fait_nuit() or but() == AUCUN_BUT:
+		return {}
+	var a := jeu.atelier
+	var zone := a.zone_travail()
+	if a.zone_emploi() == "" or a.payeur(zone) != "emp":
+		return {}
+	var l := a.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") in ["arrivee", "accueil", "travail"] and not o.has("staff"))
+	if l.is_empty() or not l.all(func(o: Dictionary) -> bool: return not o.has("noir") and str(o.zone) == zone and not a.a_ami(o) and _attend_livraison(o)):
+		return {}
+	# la voiture la moins chère à débloquer
+	var choix := {}
+	for o: Dictionary in l:
+		var ids: Array = PremierClient.pieces(a, o).rupture
+		var due := PremierClient.livraison(a, o, ids)
+		if due < 0 or not (PremierClient.pieces(a, o).commander as Array).is_empty() or due - a.t_abs() < ATTENTE_COURTE:
+			return {}                        # une pièce reste à commander, ou arrive bientôt : l'aide habituelle
+		var prix := 0.0
+		for id: String in ids:
+			prix += float(Catalogues.piece(id).prix)
+		if choix.is_empty() or prix < float(choix.prix):
+			choix = {"prix": prix, "o": o, "ids": ids, "due": due}
+	var quand := StockAtelier.texte_echeance(int(choix.due), a.t_abs())
+	if a.disponible() >= float(choix.prix) and a.inventaire.objets.size() + (choix.ids as Array).size() <= ReglesAtelier.INV_MAX:
+		return {"attente": str(choix.o.id), "titre": "Pièce en attente : allez la chercher", "zone": "pieces",
+			"aide": "Pièces Auto Express : %s, %s, remboursé à la facture.\nSinon, livraison %s." % [PremierClient._noms(choix.o, choix.ids), Partie.euros(float(choix.prix)), quand]}
+	var aider := SoireesLibres._phrase_depannage(self).trim_prefix("Soirée libre ? ")
+	return {"attente": str(choix.o.id), "titre": "Pièce en attente : profitez de la ville", "zone": "",
+		"aide": "Livraison %s : rien d'autre à faire au garage d'ici là.\n%s" % [quand, "Un essai chez un concessionnaire est gratuit : trois minutes au volant, sans rien acheter." if not c.soirs.essai else
+			(aider if aider != "" else "La voiture vous attend.")]}
+
+
+var _attente_dite := ""        ## voiture dont l'attente a déjà été annoncée (non enregistré)
 var _argent := 0.0             ## argent à l'image d'avant : une baisse d'un coup est une dépense (BilanJournee)
 var _repere := "?"
 var _minuterie := 0.0
@@ -873,6 +911,9 @@ func _process(delta: float) -> void:
 	patron.surveiller_heure()
 	depots.avancer()
 	var g := objectif_courant()
+	if g.has("attente") and str(g.attente) != _attente_dite and not Interface.panneau_actif():
+		_attente_dite = str(g.attente)
+		Interface.notifier("%s. %s" % [g.titre, str(g.aide).get_slice("\n", 0)], "info")
 	var zone := str(g.get("zone", ""))
 	if Carte.instance == null:
 		return
