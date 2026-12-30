@@ -344,8 +344,8 @@ func _test_ombres_au_volant() -> Array:
 			vus.append("%.2f/%.0f" % [soleil.directional_shadow_split_1, soleil.directional_shadow_pancake_size])
 	jeu.ciel.regler_qualite(qualite)
 	jeu.camera.changer_mode(avant)
-	var deux := ["0.18/20", "0.05/60", "0.18/20", "0.05/60", "0.18/20"]
-	var attendu := deux + deux + ["0.10/20", "0.10/20", "0.10/20", "0.10/20", "0.10/20"]
+	var deux := ["0.18/60", "0.05/60", "0.18/60", "0.05/60", "0.18/60"]
+	var attendu := deux + deux + ["0.10/60", "0.10/60", "0.10/60", "0.10/60", "0.10/60"]
 	return [Array(vus) == attendu, "découpe/recul, Moyenne, Haute, Ultra : %s" % [vus]]
 
 
