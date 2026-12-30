@@ -12,6 +12,8 @@ func tests() -> Array:
 		["Terrasses, bancs et abribus occupés selon l'heure", _test_habitues],
 		["Choc du joueur contre une voiture de la ville", _test_choc],
 		["Le joueur à sa portière, côté route : aucune voiture ne le pousse, il monte toujours", _test_portiere],
+		["Près du joueur, à 60 pas par seconde, une voiture arrêtée redémarre", _test_redemarre],
+		["Voiture du joueur laissée vide dans la rue : circulation et patrouille la contournent, ou s'en vont dès qu'on ne regarde plus", _test_laissee],
 		["Budget : logique et appels de rendu à densité maximale", _test_budget, MESURE],
 	]
 
@@ -323,3 +325,73 @@ func _test_habitues() -> Array:
 	c.joueur_fixe = Vector3.INF
 	return [erreurs.is_empty(), "%d terrasses, places %s ; installés à 11 h : %d, à 3 h : %d encore en vue puis %d%s" % [jeu.ville.mobilier.terrasses.nombre, genres,
 		comptes[0], comptes[1], comptes[2], "" if erreurs.is_empty() else " ; ERREURS : " + "; ".join(erreurs)]]
+
+
+func _test_redemarre() -> Array:
+	var c := jeu.get_node("Circulation") as Circulation
+	c.auto = false
+	jeu.descendre()
+	jeu.pieton.placer(Vector3(-70.0, 0, 9.0), 0.0)
+	jeu.voiture.placer(Vector3(0, 0, 330.0), 0.0)
+	c.vider()
+	await _images(3)
+	var v := c.poser_voiture(0, 1, 1, -90.0, 6.0)
+	v.attente = 3.0
+	var arretee := false
+	var x := 0.0
+	for i in 60 * 8:
+		c.etape(1.0 / 60.0)
+		if v.v == 0.0 and not arretee:
+			arretee = true
+			x = v.x
+	return [arretee and v.x > x + 8.0, "arrêtée : %s ; repartie de %.0f m" % [arretee, v.x - x]]
+
+
+func _test_laissee() -> Array:
+	var c := jeu.get_node("Circulation") as Circulation
+	var p := jeu.get_node("Police") as Police
+	p.active = true
+	p.auto = false
+	c.auto = false
+	jeu.descendre()
+	var bon := true
+	var bilan: Array[String] = []
+	# [où, x, z, cap, le joueur regarde la rue, doit passer (sinon : s'en aller)]
+	for cas: Array in [["dans la voie", -70.0, 1.9, PI * 0.5, true, true], ["près d'un carrefour", -25.0, 1.9, PI * 0.5, false, false], ["en travers", -70.0, 0.5, 0.0, false, false]]:
+		for police: bool in [false, true]:
+			jeu.voiture.placer(Vector3(cas[1], 0, cas[2]), cas[3])
+			jeu.voiture.physique.u = 0.0
+			jeu.pieton.placer(Vector3(cas[1] + 5.0, 0, 9.0), PI if cas[4] else 0.0)      # PI : face à la rue
+			c.vider()
+			p.reinitialiser()
+			p.active = true
+			await _images(3)
+			var v := {}
+			var u: UnitePolice = null
+			if police:
+				u = p.nouvelle(Vector2(cas[1] - 35.0, 1.9), PI * 0.5, "patrouille")
+				var q := p.routes.proche(Vector2(cas[1] - 35.0, 1.9), PI * 0.5)
+				u.voie = q.voie
+				u.s = q.s
+				u.suivante = p.routes.tout_droit(u.voie)
+			else:
+				v = c.poser_voiture(0, 1, 1, cas[1] - 35.0, 6.0)
+				c.imposer_densite(0, 1)      # une seule voiture : celle-ci, que rien d'autre ne retire
+				v.garder = false
+			var t := -1.0
+			var parti := false
+			for i in 60 * 75:
+				c.etape(1.0 / 60.0)
+				p.etape(1.0 / 60.0)
+				if i % 30 == 0:
+					await get_tree().process_frame
+				parti = not p.unites.has(u) if police else not v.on
+				if parti or (u.x if police else float(v.x)) > cas[1] + 7.0:
+					t = i / 60.0
+					break
+			var ok: bool = t >= 0.0 and (not cas[5] or not parti)
+			bon = bon and ok
+			bilan.append("%s, %s : %s" % [cas[0], "patrouille" if police else "voiture", "BLOQUÉE " + str([] if police else [v.x, v.pourquoi, v.immobile, v.bloque, v.v, v.plan, c._hors_de_vue(v.x, v.z)]) if t < 0.0 else "%s en %.0f s" % ["partie" if parti else "passée", t]])
+	c.vider()
+	p.reinitialiser()
+	return [bon, " ; ".join(bilan)]

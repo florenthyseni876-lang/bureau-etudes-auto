@@ -6,6 +6,7 @@ func tests() -> Array:
 	return [
 		["L'invité accepte, fait tous les gestes d'une suspension, rend : payé une fois, son expérience, ses clients retrouvés", _test_travail],
 		["Chacun un geste, l'hôte recharge (l'étape reprend) ou recommence l'étape, bouton « Faire », pièce absente, garage de l'hôte, demandes truquées", _test_melange],
+		["L'aide de l'invité sur la voiture à préparer dont il s'occupe, jamais celle de l'hôte ; il part en plein travail, l'hôte continue", _test_aide],
 	]
 
 
@@ -188,3 +189,96 @@ func _test_melange() -> Array:
 	r.lisible = TuningADeux.lisible(bon) and not TuningADeux.lisible(faux) and not TuningADeux.lisible({"id": 3})
 	b.queue_free()
 	return [r.values().all(func(x: Variant) -> bool: return x == true), str(r)]
+
+
+## L'aide que voit l'invité, dès qu'elle remplit la condition ; {} sinon.
+func _aide(b: Partenaire, condition: Callable, secondes := 8.0) -> Dictionary:
+	var patience := Partenaire.patience(secondes)
+	while patience.call():
+		var d: Variant = await b.dire("aide")
+		if d is Dictionary and condition.call(d):
+			return d
+	return {}
+
+
+func _muette(b: Partenaire) -> bool:
+	return (await _aide(b, func(x: Dictionary) -> bool: return x.phrase != "" or x.cible != "" or x.repere or x.fiche != "", 1.5)).is_empty()
+
+
+func _test_aide() -> Array:
+	var r := {}
+	var b := Partenaire.new()
+	_preparer()
+	var c := _tun().clients
+	var g := GestesTuning.de(jeu)
+	add_child(b)
+	r.uni = await b.lancer() and await _a_deux(b)
+	await _vu(b, func(x: Dictionary) -> bool: return x.rep == 80.0)
+	# la commande que l'hôte a prise : rien chez l'invité
+	var o1 := _commande("frpn", [{"k": "part", "id": "exh1"}])
+	c.accepter(o1)
+	r.a_l_hote = o1.resp == "h"
+	await _jusqua(func() -> bool: return not c.en_manoeuvre(o1), 30.0)
+	await _pres(b, o1)
+	await _vu_tuning(b, func(x: Dictionary) -> bool: return x.l.has(o1.id) and not x.l[o1.id].points.is_empty())
+	r.muette_chez_l_hote = await _muette(b)
+	c._partir(o1)
+	# un client que personne n'a pris, puis sa commande à lui
+	var o := _commande("frpn", [{"k": "part", "id": "sus1"}])
+	await _vu_tuning(b, func(x: Dictionary) -> bool: return x.l.has(o.id))
+	await _pres(b, o)
+	r.muette_a_personne = await _muette(b)
+	await b.dire("poste_tuning", [o.id, "Accepter la commande"])
+	r.a_lui = await _jusqua(func() -> bool: return o.get("resp", "") == "g", 8.0)
+	await _jusqua(func() -> bool: return not c.en_manoeuvre(o), 30.0)
+	var v := c.voiture_de(o)
+	await _pied(b, v.global_position + Vector3(0, 0, 18.0))
+	r.rejoindre = not (await _aide(b, func(x: Dictionary) -> bool: return "à son poste de travail" in x.phrase and x.repere)).is_empty()
+	await _pres(b, o)
+	var phrases: Array[String] = []
+	var ailleurs := []
+	for tour in 6:
+		var d := await _aide(b, func(x: Dictionary) -> bool: return x.cible != "", 10.0)
+		if d.is_empty():
+			break
+		if not str(d.cible).begins_with(GestesTuning.PREFIXE + str(o.id) + ":") or not "Étape suivante" in d.fiche:
+			ailleurs.append(d.cible)
+		phrases.append(d.phrase)
+		var avant := g.faits(o.id).size()
+		await b.dire("point", [d.cible, "fait"])
+		await _jusqua(func() -> bool: return g.faits(o.id).size() > avant, 3.0)
+	var faits: Array = g.faits(o.id)
+	r.gestes = faits.size() >= 3 and ailleurs.is_empty()
+	# l'hôte près de cette voiture : son aide à lui se tait
+	jeu.pieton.placer(v.global_position + v.global_transform.basis.x * -1.75, 0.0)
+	var e := jeu.get_node("EtapeSuivante") as EtapeSuivante
+	await _images(40)
+	e._chercher()
+	r.hote_muet = e.phrase == "" and e.cible == null
+	# l'invité s'en va en plein travail : tout reste en place, l'hôte prend la suite
+	await b.dire("quitter_a_deux")
+	r.parti = await _jusqua(func() -> bool: return not _s().a_deux())
+	r.efface = not o.has("resp") and o.status == "wip"
+	await _images(40)
+	r.gardes = g.faits(o.id) == faits
+	e._chercher()
+	r.a_l_hote_ensuite = e.cible != null and e.cible.nom.begins_with(GestesTuning.PREFIXE + str(o.id) + ":")
+	if r.a_l_hote_ensuite:
+		await _jusqua(func() -> bool: return e.cible.pourquoi_pas() == "", 5.0)
+		jeu.interactions.agir(e.cible)
+	r.il_continue = g.faits(o.id).size() == faits.size() + 1
+	# il revient : la voiture n'est plus à lui ; l'hôte y touche, elle est à l'hôte
+	r.revenu = await _a_deux(b)
+	await _vu(b, func(x: Dictionary) -> bool: return x.rep == 80.0)
+	await _pres(b, o)
+	r.plus_a_lui = await _muette(b)
+	# finie, elle se rend à son poste
+	o.resp = "g"
+	o.step = (o.steps as Array).size()
+	o.q = [1.0]
+	r.a_rendre = not (await _aide(b, func(x: Dictionary) -> bool: return "la voiture est prête" in x.phrase and x.cible == "tuning:%s" % o.id)).is_empty()
+	# une coupure brutale efface aussi
+	b.tuer()
+	r.coupe = await _jusqua(func() -> bool: return not _s().a_deux(), 25.0) and not o.has("resp")
+	b.queue_free()
+	return [r.values().all(func(x: Variant) -> bool: return x == true), "%s ; dit : %s%s" % [r, " → ".join(phrases), " ; ailleurs %s" % [ailleurs] if not ailleurs.is_empty() else ""]]

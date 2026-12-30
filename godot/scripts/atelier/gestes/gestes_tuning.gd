@@ -253,6 +253,8 @@ func _raison(w: Dictionary) -> String:
 		var st := jeu.atelier.stock
 		if st.qte(w.o.zone, id) < 1:
 			var nom := str(ReglesTuning.piece(w.s.piece).nom)
+			if jeu.atelier.qui == "g" and st.en_commande(w.o.zone, id) <= 0:      # geste de l'invité, jugé chez l'hôte : commander est à l'hôte
+				return "« %s » manque au stock : demandez à %s de la commander." % [nom, jeu.atelier.nom_ami]
 			return "« %s » n'est pas encore livrée." % nom if st.en_commande(w.o.zone, id) > 0 else "« %s » manque au stock : commandez-la (fiche de la commande)." % nom
 	return ""
 
@@ -262,6 +264,7 @@ func _noter(w: Dictionary, numero: int) -> void:
 	if int((o.get("faits", {}) as Dictionary).get("i", -1)) != int(w.i):
 		o["faits"] = {"i": int(w.i), "f": []}
 	(o.faits.f as Array).append(numero)
+	_clients().prendre_en_charge(o)
 
 
 func _avancer(w: Dictionary) -> void:

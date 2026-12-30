@@ -542,6 +542,8 @@ func _patrouiller(u: UnitePolice, dt: float) -> void:
 	vise = minf(vise, devant.vs)
 	var reste := u.voie.longueur - u.s
 	_contourner(u, dt, devant, reste)
+	if u.voie == null:
+		return
 	if u.voie.carrefour != Vector2.INF:
 		# feux : arrêt à la ligne (à 11,2 m du centre ; la voie s'arrête à 9 m), et carrefour encore occupé
 		var ligne := reste - (Circulation.ARRET - RoutesPolice.DEMI_CARREFOUR) - u.L * 0.5
@@ -557,7 +559,7 @@ func _patrouiller(u: UnitePolice, dt: float) -> void:
 		var vn := RoutesPolice.vitesse(u.suivante) * 0.8
 		vise = minf(vise, sqrt(vn * vn + 6.0 * maxf(0.0, reste - 3.0)))
 	u.v = minf(vise, u.v + 3.0 * dt) if u.v < vise else maxf(vise, u.v - 8.0 * dt)
-	if u.v < 0.05:
+	if u.v < 0.05 and vise < 0.05:
 		u.v = 0.0
 	u.s += u.v * dt
 	var garde := 0
@@ -583,6 +585,9 @@ func _patrouiller(u: UnitePolice, dt: float) -> void:
 func _contourner(u: UnitePolice, dt: float, devant: Dictionary, reste: float) -> void:
 	u.bloquee = u.bloquee + dt if u.v < 0.3 and devant.garee and devant.vs < 0.5 else 0.0
 	const ECART := 5.0
+	if u.bloquee > 30.0 and not dans_le_champ(u.x, u.z):      # impossible à contourner (en travers, près d'un carrefour) : elle s'en va dès qu'on ne la regarde plus
+		u.voie = null
+		return
 	if not u.contourne and u.bloquee > 6.0 and u.voie.genre == "rue" and reste > 35.0:
 		u.contourne = _file_libre(u, ECART, 0.0, 30.0) and _personne_en_face(u)
 	elif u.contourne and (reste < 22.0 or _file_libre(u, 0.0, -7.0, 14.0)):

@@ -127,7 +127,7 @@ func _test_presence() -> Array:
 		b.queue_free()
 		return _bilan(r)
 	r.noms = s.ami == "Tom" and s.hote()
-	# il marche : on le voit marcher jusqu'où il est. Un bond ne compte pas si un message manquait ou si l'image a traîné (machine chargée)
+	# il marche : on le voit marcher jusqu'où il est. Un bond ou un recul ne compte pas si un message manquait ou si l'image a traîné (machine chargée)
 	jeu.voiture.placer(jeu.voiture.position, jeu.voiture.physique.ry)
 	jeu.descendre()
 	jeu.pieton.placer(Vector3(-60, 0, 8), 0.0)
@@ -145,11 +145,16 @@ func _test_presence() -> Array:
 		horloge[0] = Time.get_ticks_msec()
 		return trace[-1] < -45.0)
 	await b.dire("marcher", [0.0])
+	# le lissage lui-même est jugé sans dépendre de la machine, à temps simulé, dans _test_suivi
 	var recul := 0
+	var recul_excuse := 0
 	var bonds: Array[float] = []
 	for i in range(1, trace.size()):
-		recul += int(trace[i] > trace[i - 1] + 0.01)
-		if absf(trace[i] - trace[i - 1]) >= 0.6 and not true in genes.slice(maxi(0, i - 2), i + 1):
+		var gene := true in genes.slice(maxi(0, i - 2), i + 1)
+		var en_arriere := trace[i] > trace[i - 1] + 0.01
+		recul += int(en_arriere and not gene)
+		recul_excuse += int(en_arriere and gene)
+		if absf(trace[i] - trace[i - 1]) >= 0.6 and not gene:
 			bonds.append(snappedf(trace[i - 1] - trace[i], 0.01))
 	r.marche = trace[-1] < -45.0 and recul == 0 and bonds.is_empty()
 	r.texte = await _jusqua(func() -> bool: return jeu.hud.lbl_ami.text.begins_with("Tom · "))
@@ -206,7 +211,7 @@ func _test_presence() -> Array:
 	await b.dire("rejoindre", [_adresse(), s.code.to_lower(), "Léa"])
 	r.revient = await _jusqua(func() -> bool: return s.a_deux()) and s.ami == "Léa (2)"
 	b.queue_free()
-	return [_bilan(r)[0], "%s · en marchant : %d recul(s), à-coups %s, %d image(s) gênée(s) sur %d" % [r, recul, bonds, genes.count(true), genes.size()]]
+	return [_bilan(r)[0], "%s · en marchant : %d recul(s) (et %d machine chargée), à-coups %s, %d image(s) gênée(s) sur %d" % [r, recul, recul_excuse, bonds, genes.count(true), genes.size()]]
 
 
 func _test_coupures() -> Array:
@@ -271,7 +276,9 @@ func _test_accueil() -> Array:
 	var vieux := bon.duplicate()
 	vieux.v = 0
 	r.version = await refus.call(Client.new(port, vieux)) == "version"
-	r.version_dite = Interface.notifications_visibles().any(func(t: String) -> bool: return "Tom n'a pas pu vous rejoindre : sa version du jeu est plus ancienne" in t and VersionJeu.numero() in t and "trop ancienne pour le dire" in t)
+	r.version_dite = Interface.notifications_visibles().any(func(t: String) -> bool: return "Tom n'a pas pu vous rejoindre : sa version du jeu est plus ancienne" in t and "à lui de mettre son jeu à jour" in t and VersionJeu.numero() in t and "trop ancienne pour le dire" in t)
+	r.qui_met_a_jour = "Le vôtre est plus ancien" in s._a_mettre_a_jour(MessagesReseau.VERSION + 1) and "Celui de l'autre joueur est plus ancien" in s._a_mettre_a_jour(MessagesReseau.VERSION - 1) \
+		and "la dernière version" in s._a_mettre_a_jour(0)      # un jeu d'avant la version 13 ne dit pas la sienne en refusant
 	var tom := Client.new(port, bon)
 	r.accepte = await _jusqua(func() -> bool:
 		tom.t.avancer()

@@ -1745,7 +1745,6 @@ func mes_ordres(zone: String) -> Array:
 ## Pièces neuves qui manquent pour les ordres en cours de ce garage : [à prendre au stock], [à commander]. Une pièce y figure
 ## autant de fois que des voitures l'attendent.
 func besoins(zone: String) -> Array:
-	var miens := mes_ordres(zone)
 	var reste := {}
 	var en_main := {}
 	for it: Dictionary in inventaire.objets:
@@ -1753,7 +1752,7 @@ func besoins(zone: String) -> Array:
 			en_main[it.id] = int(en_main.get(it.id, 0)) + 1
 	var prendre := []
 	var commander := []
-	for o: Dictionary in _en_cours(zone):
+	for o: Dictionary in mes_ordres(zone):      # à deux, ce que j'ai en main est pour mes voitures, pas pour celle de l'autre
 		if o.get("etat", "") != "travail" and o.get("etat", "") != "accueil":
 			continue
 		var fournies := pieces_fournies(o)
@@ -1762,8 +1761,6 @@ func besoins(zone: String) -> Array:
 				continue
 			if int(en_main.get(id, 0)) > 0:
 				en_main[id] = int(en_main[id]) - 1
-				continue
-			if not miens.has(o):
 				continue
 			if not reste.has(id):
 				reste[id] = stock.qte(zone, id)
