@@ -570,6 +570,14 @@ func _test_compartiments() -> Array:
 			if not p.is_finite() or p.y > S.top(p.z) - 0.005 or p.z < S.lid_lo or p.z > S.lid_hi or absf(p.x) > S.hw * S.end_f(p.z).x:
 				defauts.append("%s : %s hors de la baie" % [id, p])
 				break
+		# le moteur simplifié, celui des voitures croisées, reste lui aussi sous la tôle
+		var perce := 0.0
+		for k in (m.baie as ArrayMesh).get_surface_count():
+			for p: Vector3 in (m.baie as ArrayMesh).surface_get_arrays(k)[Mesh.ARRAY_VERTEX]:
+				if p.z > S.lid_lo and p.z < S.lid_hi:
+					perce = maxf(perce, p.y - S.dessus_en(p.z, p.x))
+		if perce > 0.0:
+			defauts.append("%s : le moteur simplifié perce le capot de %.0f mm" % [id, perce * 1000.0])
 		var pieces: Dictionary = d.pieces
 		var ev := bool(m.car.get("ev", false))
 		var voulues := {"batterie": true, "turbo": str(e.asp).contains("turbo"), "filtre_gazole": e.fuel == "diesel", "boite": not ev, "alternateur": not ev, "bougies": not ev, "courroie_dist": not ev, "radiateur": not S.rear_lid}

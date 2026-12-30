@@ -78,7 +78,7 @@ static func lampe_avant(S: FormeCaisse, o: Dictionary, v: Dictionary, yh: float,
 static func phare_moderne(S: FormeCaisse, o: Dictionary, c: Array, L: Dictionary) -> void:
 	var large := absf(c[1].x - c[0].x)
 	var r := minf(0.04, float(L.h) * 0.37)
-	if float(L.h) > large * 1.15:          # optique debout : les projecteurs l'un sous l'autre
+	if float(L.h) > large:          # optique debout : les projecteurs l'un sous l'autre
 		r = minf(0.04, large * 0.36)
 		for t: float in [0.27, 0.72]:
 			var m: Vector2 = ((c[0] as Vector2).lerp(c[3], t) + (c[1] as Vector2).lerp(c[2], t)) / 2.0
@@ -235,7 +235,7 @@ static func visage(S: FormeCaisse, o: Dictionary) -> Vector3:
 	var sig := SignaturesVoiture.de(str(S.car.get("id", "")))
 	if not lampe.get("clair", false) and float(lampe.get("rond", 0.0)) <= 0.0:
 		for c: Array in cotes:
-			var debout: bool = float(lampe.h) > absf(c[1].x - c[0].x) * 1.15
+			var debout: bool = float(lampe.h) > absf(c[1].x - c[0].x)
 			var dessin: Array = [[0.03, 0.5, 0.97, 0.5]] if lampe.get("etage", false) else sig.jour
 			O.traits(S, true, o.head, c, dessin, 0.009, A.INTERNE - 0.003, float(lampe.get("tour", 0.0)), [0.55, 0.8], debout)
 	calandre(S, o, v, yh, sig)
