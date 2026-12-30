@@ -12,6 +12,7 @@ func tests() -> Array:
 		["Nom et version : un seul endroit, dits au menu et dans les réglages ; le dossier du joueur ne dépend pas du nom", _test_nom_version],
 		["Essai de fluidité : quatre lieux, calculs justes, partie intacte, arrêt en route, refus", _test_fluidite],
 		["Signaler un problème : copie sans rien de personnel, une seule proposition après un arrêt brutal", _test_signalement],
+		["Démarrage : le moteur prépare ses programmes pour la qualité du joueur, même après un fichier abîmé", _test_rendu_accorde],
 		["Petit écran et Steam Deck : interface agrandie, premier lancement", _test_deck],
 		["Version publique : pas de mode administrateur", _test_publique],
 		["Manette : noms des boutons, retour au clavier", _test_manette],
@@ -571,3 +572,35 @@ func _test_signalement() -> Array:
 		else:
 			OS.set_environment(v, environnement[v])
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %s ; %s" % [r, noms, propre]]
+
+
+## Relit le fichier donné au moteur : sa valeur d'anticrénelage, -1 s'il est illisible.
+func _anticrenelage_ecrit(chemin: String) -> int:
+	var cfg := ConfigFile.new()
+	return int(cfg.get_value("rendering", "anti_aliasing/quality/msaa_3d", -1)) if cfg.load(chemin) == OK else -1
+
+
+func _test_rendu_accorde() -> Array:
+	var avant := Reglages.qualite
+	var r := {}
+	# le moteur lit bien ce fichier-là, dans le dossier du joueur, et le projet porte la valeur de « Haute »
+	r.lu_par_le_moteur = ProjectSettings.get_setting("application/config/project_settings_override") == Reglages.FICHIER_RENDU
+	var projet := ConfigFile.new()
+	projet.load("res://project.godot")
+	r.projet = int(projet.get_value("rendering", "anti_aliasing/quality/msaa_3d", 0)) == Reglages.ANTICRENELAGE[CarteGraphique.HAUTE]
+	r.chaque_qualite = Reglages.ANTICRENELAGE.size() == Reglages.QUALITES.size()
+	for q in Reglages.QUALITES.size():
+		Reglages.modifier("qualite", q)
+		r["ecrit_%d" % q] = _anticrenelage_ecrit(Reglages.FICHIER_RENDU) == Reglages.ANTICRENELAGE[q] and jeu.get_viewport().msaa_3d == Reglages.ANTICRENELAGE[q]
+	r.une_seule_fois = not Reglages.accorder_le_rendu()
+	# abîmé, vidé ou effacé : réparé au lancement
+	for contenu: String in ["[rendering\nanti_aliasing/quality/msaa_3d=", "", "anti_aliasing/quality/msaa_3d=9"]:
+		var f := FileAccess.open(Reglages.FICHIER_RENDU, FileAccess.WRITE)
+		f.store_string(contenu)
+		f.close()
+		r["repare_%d" % contenu.length()] = Reglages.accorder_le_rendu() and _anticrenelage_ecrit(Reglages.FICHIER_RENDU) == Reglages.anticrenelage()
+	DirAccess.remove_absolute(Reglages.FICHIER_RENDU)
+	r.absent = Reglages.accorder_le_rendu() and not Reglages.accorder_le_rendu()
+	r.ecriture_impossible = not Reglages.accorder_le_rendu("user://dossier_absent/rendu.cfg")
+	Reglages.modifier("qualite", avant)
+	return [not false in r.values(), str(r)]

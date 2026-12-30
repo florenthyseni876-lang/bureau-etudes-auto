@@ -8,12 +8,18 @@ signal commande_changee     ## clavier ↔ manette
 signal change   ## émis après chaque modification (le jeu réapplique qualité, volume, etc.)
 
 const FICHIER := "user://reglages.cfg"
+## Lu par le moteur avant toute image (project.godot : config/project_settings_override).
+const FICHIER_RENDU := "user://rendu.cfg"
 
 ## Résolutions proposées dans le menu (fenêtré).
 const RESOLUTIONS: Array[Vector2i] = [
 	Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440),
 ]
 const QUALITES := ["Basse", "Moyenne", "Haute", "Ultra"]
+## Anticrénelage de chaque qualité (Viewport.MSAA), défini ici seulement. Le moteur prépare ses programmes d'avance, sur plusieurs
+## cœurs, pour la valeur du projet ; si l'image en demande une autre, il les refait un par un à la première image, trois fois plus
+## longue. FICHIER_RENDU lui donne donc au lancement celle du joueur ; project.godot porte celle de la qualité « Haute ».
+const ANTICRENELAGE: Array[Viewport.MSAA] = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X]
 ## Rétroviseur de poursuite : vues par seconde ; « selon la qualité » suit RETRO_QUALITE.
 const TAILLES_INTERFACE := ["Normale", "Grande (+10 %)", "Très grande (+20 %)"]
 const ECHELLES := [1.0, 1.1, 1.2]
@@ -113,6 +119,7 @@ var touches := {}   ## action → physical_keycode choisi par le joueur (remplac
 
 func _ready() -> void:
 	charger()
+	accorder_le_rendu()
 	appliquer_touches()
 	appliquer_affichage()
 	appliquer_volume()
@@ -195,6 +202,25 @@ func enregistrer() -> void:
 	cfg.set_value("reseau", "poste", poste)
 	cfg.set_value("reseau", "prenoms_connus", prenoms_connus)
 	cfg.save(FICHIER)
+	accorder_le_rendu()
+
+
+func anticrenelage() -> Viewport.MSAA:
+	return ANTICRENELAGE[qualite]
+
+
+## Met FICHIER_RENDU d'accord avec la qualité choisie ; n'écrit que s'il dit autre chose. Dossier interdit d'écriture : on s'en
+## passe, seul le prochain démarrage sera plus long. Renvoie vrai s'il a été écrit.
+func accorder_le_rendu(chemin := FICHIER_RENDU) -> bool:
+	var voulu := "[rendering]\n\nanti_aliasing/quality/msaa_3d=%d\n" % anticrenelage()
+	if FileAccess.file_exists(chemin) and FileAccess.get_file_as_bytes(chemin) == voulu.to_utf8_buffer():
+		return false
+	var f := FileAccess.open(chemin, FileAccess.WRITE)
+	if f == null:
+		return false
+	f.store_string(voulu)
+	f.close()
+	return true
 
 
 ## Crée (ou recrée) toutes les actions du jeu dans l'InputMap.

@@ -18,6 +18,7 @@ boot_splash/minimum_display_time=0
 config/features=PackedStringArray("4.7", "Forward Plus")
 config/use_custom_user_dir=true
 config/custom_user_dir_name="BureauEtudesAuto"
+config/project_settings_override="user://rendu.cfg"
 
 [autoload]
 
