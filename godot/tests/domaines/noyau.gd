@@ -18,6 +18,7 @@ func tests() -> Array:
 		["Noms inspirés : aucune marque, aucun modèle ni moteur réel dans ce qui est livré", _test_noms_inspires],
 		["Anciennes parties : noms convertis au chargement, textes du joueur intacts", _test_anciens_noms],
 		["Deux points au même endroit : le faisable passe devant l'impossible, qui dit toujours pourquoi quand on le vise seul", _test_points_superposes],
+		["Au volant, la fiche s'arrête au-dessus du compte-tours, même avec une longue consigne et un long objectif", _test_fiche_au_volant],
 		["Dehors, contre le mur d'un garage : rien de ce qui est dedans ne s'utilise ; dedans, tout", _test_a_travers_mur],
 		["Recommencer la partie 5 fois : rien ne survit", _test_recommencer],
 	]
@@ -272,6 +273,28 @@ func _test_horloge_arretee() -> Array:
 	var ok := arretee and moteur and repart and lettre == "M" and sans_conflit
 	return [ok, "heure figée pendant le panneau : %s ; moteur actif (%d images physiques) : %s ; repart à la fermeture : %s ; carte : « %s », sans conflit : %s" % [
 		arretee, Engine.get_physics_frames() - f0, moteur, repart, lettre, sans_conflit]]
+
+
+func _test_fiche_au_volant() -> Array:
+	var h := jeu.hud
+	var fenetre := get_window().size
+	get_window().size = Vector2i(1280, 720)
+	jeu.monter(jeu.voiture)
+	await _images(3)
+	var longue := "[b]Remplacement des essuie-glaces · Kanawa Nomade III 1.3 turbo 140[/b]\n[color=#fbb83f]▶ Balais d'essuie-glace : pièce usée sortie (bras d'essuie-glace)[/color]\n\n[color=#7fe08a]➜ Étape suivante :[/color] Kanawa Nomade III 1.3 turbo 140 · montez la voiture sur le pont : arrêtez-la sur le marquage jaune, puis descendez (F).\n\n[color=#fbb83f]Objectif :[/color] [b]Une voiture a été déposée à votre garage[/b]\nQuand vous aurez le temps : prenez sa clé au comptoir (Garage du Coin), réparez-la, rendez-la. Toute la facture va au compte du garage."
+	var r := {}
+	h.regler_fiche(longue)
+	await get_tree().process_frame
+	var bas := h.panneau_fiche.get_global_rect().end.y
+	var haut := h.compteur.global_position.y
+	r.volant = h.compteur.visible and bas <= haut + 1.0
+	r.dit = "Étape suivante" in h.lbl_fiche.text and "déposée à votre garage" in h.lbl_fiche.text
+	jeu.descendre()
+	await _images(3)
+	h.regler_fiche(longue)
+	r.a_pied = "Toute la facture" in h.lbl_fiche.text
+	get_window().size = fenetre
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; bas de la fiche %.0f, haut du compteur %.0f" % [r, bas, haut]]
 
 
 ## Couvre-culasse à reposer (pas encore permis) et joint à déposer, exactement au même endroit : le premier cachait le second, réparation
