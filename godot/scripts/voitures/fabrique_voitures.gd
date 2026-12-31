@@ -387,7 +387,7 @@ static func _construire(car: Dictionary) -> Dictionary:
 	var interieur := MaillageDiffere.new()
 	interieur.ajouter((hab.geo as GeoVoiture), func() -> Material: return MateriauxVoiture.couleurs_sommets(), "habitacle")
 	var dessous := MaillageDiffere.new()
-	dessous.ajouter((ch.complet as GeoVoiture), func() -> Material: return MateriauxVoiture.couleurs_sommets(), "dessous")
+	dessous.ajouter(ChassisVoiture.assembler(ch, [], []), func() -> Material: return MateriauxVoiture.couleurs_sommets(), "dessous")
 	var baie_mesh := MaillageDiffere.new()
 	baie_mesh.ajouter((baie.geo as GeoVoiture), func() -> Material: return MateriauxVoiture.couleurs_sommets(), "baie")
 
