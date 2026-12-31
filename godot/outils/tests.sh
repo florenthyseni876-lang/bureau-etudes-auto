@@ -3,6 +3,7 @@
 # Usage : GODOT=/chemin/vers/Godot_v4.7.2-stable_linux.x86_64 godot/outils/tests.sh [domaine…]
 #   PARALLELE    : domaines testés en même temps (3 par défaut)
 #   LIMITE_TESTS : durée maximale d'un domaine, en secondes (600 par défaut)
+#   PARTIE       : « 2/3 » ne lance que la deuxième de trois parts, à faire tourner sur trois machines (GitHub) ; vide : tout
 # Chaque domaine (tests/domaines/<domaine>.gd) tourne dans son propre moteur, avec ses propres données utilisateur.
 # Un domaine échoue si un test échoue, si un script s'est arrêté sur une erreur, s'il n'y a pas de bilan (blocage) ou si le moteur plante, même à la fermeture.
 # Résultats : console et godot/tests/resultats.txt.
@@ -84,6 +85,14 @@ done
 # les tests qui mesurent un temps de calcul (MESURE dans leur suite) passent seuls, après les autres : des moteurs lancés
 # en parallèle fausseraient la mesure
 MESURES=(); for d in "${DOMAINES[@]}"; do grep -q ", MESURE\]" "tests/domaines/$d.gd" && MESURES+=("$d"); done
+# une part sur plusieurs : un domaine sur N dans l'ordre des durées, pour des parts égales ; les mesures vont à la dernière
+if [ -n "${PARTIE:-}" ]; then
+	RANG="${PARTIE%/*}"; PARTS="${PARTIE#*/}"; PART=()
+	if ! [[ "$PARTIE" =~ ^[1-9]/[1-9]$ ]] || [ "$RANG" -gt "$PARTS" ]; then echo "ÉCHEC : PARTIE=$PARTIE illisible (attendu : 2/3)"; exit 1; fi
+	for i in "${!ORDRE[@]}"; do [ $((i % PARTS + 1)) = "$RANG" ] && PART+=("${ORDRE[$i]}"); done
+	ORDRE=("${PART[@]}"); DOMAINES=("${PART[@]}")
+	[ "$RANG" = "$PARTS" ] || MESURES=()
+fi
 {
 	printf '%s\n' "${ORDRE[@]}" | xargs -P "${PARALLELE:-3}" -I{} bash -c 'tester_domaine {} {} --sans-mesures'
 	[ ${#MESURES[@]} -gt 0 ] && tester_domaine mesures "${MESURES[@]}" --mesures

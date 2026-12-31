@@ -490,7 +490,8 @@ func objectifs(zid: String) -> Array:
 	var d := etat_objectifs(zid)
 	var l := []
 	for o: Dictionary in OBJECTIFS:
-		l.append({"id": o.id, "nom": o.nom, "but": str(o.nom) + (", %s" % o.note if o.has("note") else ""), "rec": o.rec, "fait": (g.get("obj", {}) as Dictionary).has(o.id), "ok": float(d[o.k]) >= float(o.s)})
+		l.append({"id": o.id, "nom": o.nom, "but": str(o.nom) + (", %s" % o.note if o.has("note") else ""), "rec": o.rec, "fait": (g.get("obj", {}) as Dictionary).has(o.id), "ok": float(d[o.k]) >= float(o.s),
+			"ou": "%d" % int(d[o.k]) if o.k == "vEq" and int(o.s) > 1 else (Partie.euros(float(d[o.k])) if str(o.k) in ["b7", "b30"] else "")})
 	return l
 
 

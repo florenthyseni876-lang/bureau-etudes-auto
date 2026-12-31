@@ -49,6 +49,7 @@ const BRUME_FIN_CAMPAGNE_BASSE := 280.0
 
 
 func _ready() -> void:
+	_filtrer_les_ombres(_finesse(Reglages.qualite))      # avant toute matière : la donner plus tard jetterait les programmes déjà prêts
 	ciel_mat = ProceduralSkyMaterial.new()
 	ciel_mat.sky_curve = 0.12
 	ciel_mat.ground_curve = 0.05
@@ -186,6 +187,10 @@ static func _filtrer_les_ombres(finesse: RenderingServer.ShadowQuality) -> bool:
 	return true
 
 
+static func _finesse(q: int) -> RenderingServer.ShadowQuality:
+	return RenderingServer.SHADOW_QUALITY_SOFT_HIGH if q >= 3 else RenderingServer.SHADOW_QUALITY_SOFT_LOW
+
+
 ## Qualité : 0 basse (ombres coupées, sans SSAO ni halo), 1 moyenne, 2 haute, 3 ultra (ombres fines et lointaines,
 ## SSAO et SSIL, reflets d'écran, brouillard volumétrique léger). Les effets propres au rendu Forward+ sont ignorés en
 ## mode Compatibility.
@@ -197,7 +202,7 @@ func regler_qualite(q: int) -> void:
 	_regler_ombres()
 	soleil.shadow_blur = 1.5 if q >= 3 else 1.0
 	RenderingServer.directional_shadow_atlas_set_size(4096 if q >= 3 else 2048, true)
-	_filtrer_les_ombres(RenderingServer.SHADOW_QUALITY_SOFT_HIGH if q >= 3 else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+	_filtrer_les_ombres(_finesse(q))
 	environnement.ssao_enabled = q >= 2
 	environnement.glow_enabled = q >= 1
 	environnement.fog_aerial_perspective = 0.6 if q >= 1 else 0.0

@@ -1362,7 +1362,7 @@ func _minute() -> void:
 		if att > ReglesAtelier.PATIENCE:
 			file.erase(w)
 			reputation = clampf(ReglesAtelier.r2(reputation - 1.0), 0.0, 100.0)
-			Interface.notifier("%s est reparti : trop d'attente à l'accueil." % w.client, "attention")
+			Interface.notifier(ReglesAtelier.accord(w.client, "%s est reparti(e) : trop d'attente à l'accueil.") % w.client, "attention")
 		elif att > ReglesAtelier.PATIENCE * 0.66 and not w.get("warn", false):
 			w["warn"] = true
 			Interface.notifier("%s s'impatiente à l'accueil : libérez un pont rapidement." % w.client, "attention")

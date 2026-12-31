@@ -24,6 +24,7 @@ var _lus := 0
 var _part_lecture := PART_LECTURE
 var _fil: Thread
 var _images_max := 0
+var _aveugle: Camera3D
 
 
 ## Remplace la partie `p_ancienne` par une neuve.
@@ -87,6 +88,7 @@ func dire(quoi: String, part: float) -> void:
 
 
 func _charger() -> void:
+	var lancement := ancienne == null
 	for c: Dictionary in ProjectSettings.get_global_class_list():
 		_scripts.append(str(c.path))
 	_total = maxi(1, _scripts.size())
@@ -108,7 +110,11 @@ func _charger() -> void:
 	if scene == null:
 		dire("Le jeu n'a pas pu se charger : réinstallez-le ou vérifiez ses fichiers.", 0.0)
 		return
-	get_viewport().disable_3d = true           # rien à dessiner derrière ce titre tant que la partie n'est pas bâtie
+	# rien à dessiner derrière ce titre tant que la partie n'est pas bâtie
+	if lancement:
+		_ouvrir_l_aveugle()
+	else:
+		get_viewport().disable_3d = true        # les programmes de l'ancienne partie servent encore
 	jeu = scene.instantiate()
 	jeu.set("etape", _etape)
 	jeu.process_mode = Node.PROCESS_MODE_DISABLED
@@ -118,10 +124,26 @@ func _charger() -> void:
 		await jeu.fini
 	jeu.process_mode = Node.PROCESS_MODE_INHERIT
 	get_viewport().disable_3d = false
+	if _aveugle:
+		if _aveugle.current:                    # sinon la caméra du menu ou du jeu a déjà pris la main
+			(jeu.get("camera") as Camera3D).make_current()
+		_aveugle.queue_free()
 	dire("Presque prêt…", 1.0)
 	for i in 3:                                 # le menu s'ouvre et la ville se dessine une première fois
 		await get_tree().process_frame
 	queue_free()
+
+
+## Caméra qui ne voit rien, pendant la construction : la 3D coupée, le moteur ne préparait ses programmes qu'à la fin, d'un bloc, et
+## la barre restait figée ; allumée, il les prépare sur les autres cœurs à mesure que la ville se bâtit.
+func _ouvrir_l_aveugle() -> void:
+	_aveugle = Camera3D.new()
+	_aveugle.position.y = -5000.0
+	_aveugle.far = 1.0
+	_aveugle.environment = Environment.new()   # ni ciel ni effets : une image vide ne coûte presque rien
+	add_child(_aveugle)
+	_aveugle.make_current()
+	get_viewport().scaling_3d_scale = 0.25      # Jeu.appliquer_qualite remet la bonne à la fin de la construction
 
 
 func _finir_lecture() -> Resource:
@@ -147,6 +169,8 @@ func _compter() -> void:
 
 ## Appelé par Jeu entre deux étapes de sa construction : affiche la suivante, puis laisse passer une image.
 func _etape(quoi: String, part: float) -> void:
+	if _aveugle:
+		_aveugle.make_current()                 # la caméra du jeu a pu prendre la main à l'étape précédente
 	dire(quoi, _part_lecture + (1.0 - _part_lecture) * part)
 	await get_tree().process_frame
 	await get_tree().process_frame

@@ -27,6 +27,14 @@ const KMR := {"garage1": [45000, 210000], "garage2": [10000, 120000], "garage3":
 ## Minutes de jeu entre deux arrivées de clients, par garage (js/41 RYTHME).
 const RYTHME := {"garage1": [8, 20], "garage2": [10, 24], "garage3": [18, 40], "garage4": [22, 46], "garage5": [10, 22],
 	"garage6": [10, 24], "garage7": [14, 32]}
+## « (e) » et « Il/elle » accordés au client, d'après sa civilité (« M. Fabre », « Mlle Benoît »).
+static func accord(client: String, t: String) -> String:
+	var elle := client.begins_with("Mme ") or client.begins_with("Mlle ")
+	for x: Array in [["Il/elle", "Il", "Elle"], ["il/elle", "il", "elle"], ["(e)", "", "e"]]:
+		t = t.replace(str(x[0]), str(x[2 if elle else 1]))
+	return t
+
+
 const CIVILITES := ["M.", "Mme", "M.", "Mme", "Mlle"]   ## js/41 CIV
 ## Couleurs des voitures clientes (js/41 COLS).
 const COULEURS := [0xb03030, 0x2f5da8, 0xe8e8e8, 0x2a2a2e, 0x3f8a4a, 0xd8b22a, 0x7a7f88, 0xc86a1c, 0x6a3a8a]

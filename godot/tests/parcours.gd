@@ -5,7 +5,7 @@ extends "res://tests/bilan_patron.gd"
 ## gardant ; patron : reprend le garage, y travaille, monte une équipe, achète.
 ## Le joueur : suit l'objectif affiché, s'inscrit dès qu'il peut, réussit un examen ou un entretien 4 fois sur 5, fait un stage quand il ne lui manque
 ## qu'un niveau, rend une voiture sur quatre avec un petit défaut. À la main (`mains`), une réparation prend 75 min + 2 × la durée du barème et
-## donne toute l'expérience ; `direct` : fait d'abord le stage qui ouvre la suite, le CAP ensuite ; `ventoux` : s'arrête à l'embauche ; `attend` : ne va jamais chercher une pièce au magasin ; `auto` : à la main jusqu'à ce que le travail automatique se débloque, puis automatique (25 min + barème, moitié
+## donne toute l'expérience ; `direct` : fait d'abord le stage qui ouvre la suite, le CAP ensuite ; `ventoux` : s'arrête à l'embauche ; `attend` : ne va jamais chercher une pièce au magasin ; `magasin` : hypothèse, le patron va chercher les pièces au lieu d'attendre l'express ; `seul`, `un` : patron sans salarié, avec un seul ; `auto` : à la main jusqu'à ce que le travail automatique se débloque, puis automatique (25 min + barème, moitié
 ## de l'expérience). Une ligne JOUR par jour : ce qui est nouveau, l'objectif affiché, l'argent, ce qu'il pourrait acheter, les pertes.
 
 var parcours := "employe"
@@ -25,6 +25,8 @@ var buts := []
 var creux := []                       ## [jour, minute, durée, pourquoi]
 var _creux_en_cours := []
 var cherchees := 0
+var investi := 0.0
+var creux_du_jour := 0
 
 
 func _derouler() -> void:
@@ -114,11 +116,27 @@ func _creux(car: Carriere, duree: float) -> void:
 		creux.append(_creux_en_cours)
 		_creux_en_cours[3] = "%s, %.0f € ; au garage : %s ; objectif « %s »" % [car.c.emp, Partie.argent, "rien" if l.is_empty() else " | ".join(l), car.objectif_courant().get("titre", "")]
 	_creux_en_cours[2] += 1
+	creux_du_jour += 1
 
 
 ## Il suit l'objectif « Pièce en attente » : achat au magasin, remboursé à la facture ; l'aller-retour prend un quart d'heure.
 func _chercher_la_piece(car: Carriere) -> float:
 	var a := jeu.atelier
+	if "magasin" in OS.get_cmdline_user_args() and a.ouvert() and a.payeur(a.zone_travail()) == "biz":      # hypothèse : le patron annule la commande express et va chercher la pièce
+		for o: Dictionary in a.ordres_de(a.zone_travail()):
+			if o.get("etat", "") == "travail" and not o.has("staff") and float(o.get("attendLivraison", 0.0)) > a.t_abs() + 30.0:
+				for id: String in a.auto_absentes(o):
+					for c: Dictionary in a.stock.cmd.duplicate():
+						if c.lieu == str(o.zone) and (c.items as Dictionary).has(id):
+							a.stock.cmd.erase(c)
+							a.mouvement(float(c.cout), "Commande annulée", str(o.zone))
+							for k: String in c.items:
+								a.mouvement(-float(Catalogues.piece(k).prix) * int(c.items[k]), "Pièces au magasin", str(o.zone))
+								a.stock.ajouter(str(o.zone), k, int(c.items[k]))
+							break
+				o.erase("attendLivraison")
+				cherchees += 1
+				return 15.0
 	var g := car.attente_piece() if a.ouvert() and not "attend" in OS.get_cmdline_user_args() else {}
 	if g.get("zone", "") != "pieces":
 		return 0.0
@@ -181,6 +199,20 @@ func _lire(messages: Array) -> void:
 # ═══════════ Ses décisions, chaque matin ═══════════
 
 func _matin(car: Carriere) -> void:
+	var avant := _avoir(car)
+	var retenue := _retenues(car)
+	_decider(car)
+	investi += avant - _avoir(car) - (_retenues(car) - retenue)      # diplômes, stages, outils, réserve agrandie, garage acheté : pas une perte
+
+
+func _retenues(car: Carriere) -> float:
+	var t := 0.0
+	for z: String in car.garages_possedes():
+		t += float(car.societe(z).ex.pfu)
+	return t
+
+
+func _decider(car: Carriere) -> void:
 	var a := jeu.atelier
 	var c := car.c
 	for k: String in ReglesAtelier.competences():
@@ -294,6 +326,9 @@ func _gerer(car: Carriere, z: String) -> void:
 	# recruter : une annonce, le meilleur CV reçu le lendemain, embauché à son prix
 	var voulus := 1 if parcours == "cumul" and Partie.jour < 15 or z != "garage1" else 2      # le jeu prévient : deux ponts, un salarié suffit
 	voulus = maxi(voulus, (jeu.atelier.garages[z] as GarageAtelier).ponts.size() - 1)
+	for x: String in ["seul", "un"]:                       # combien de salariés au plus
+		if x in OS.get_cmdline_user_args():
+			voulus = mini(voulus, ["seul", "un"].find(x))
 	if eq.effectif(z) < voulus and float(s.compte) > 200.0:
 		var cvs: Array = (eq.G(z).cv as Array).filter(func(x: Dictionary) -> bool: return x.statut in ["nouveau", "garde", "lu"])
 		if not cvs.is_empty():
@@ -377,5 +412,7 @@ func _journal(car: Carriere, jour: int, gain: float, voitures: int, occupe: floa
 	var compte := ""
 	for z: String in car.garages_possedes():
 		compte += " %s %.0f €/★%.0f" % [z, float(car.societe(z).compte), car.patron.reputation(z)]
+	print("GAGNE;%d;%s;%.0f;creux %d;%s;%s" % [jour, car.c.emp, _avoir(car) + investi - car.du(), creux_du_jour, car.objectif_courant().get("titre", ""), str(car.objectif_courant().get("aide", "")).replace("\n", " / ")])
+	creux_du_jour = 0
 	print("JOUR %2d %s · %d voit, %d min · %+.0f € · poche %.0f €%s · rép %.0f · %s · but « %s » : %s · NEUF %s" % [jour, car.c.emp, voitures, int(occupe), gain, Partie.argent, compte, a.reputation,
 		" ".join(n), but, str(car.objectif_courant().get("aide", "")).left(90), " | ".join(neuf) if not neuf.is_empty() else "RIEN"])
