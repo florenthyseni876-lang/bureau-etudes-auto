@@ -251,6 +251,13 @@ func _lampadaires() -> void:
 	var tete := BoxMesh.new()
 	tete.size = Vector3(0.32, 0.12, 0.95)
 	Outils3D.multimesh(self, tete, tetes, Outils3D.materiau(Color(0.3, 0.33, 0.36), 0.5, 0.5), [], 160.0).name = "Lanternes"
+	# au-delà de la réserve de vraies lumières, un rond de lumière au sol, comme dans les régions
+	var disque := PlaneMesh.new()
+	disque.size = Vector2.ONE
+	var ronds: Array = []
+	for p in lampadaires:
+		ronds.append(Transform3D(Basis().scaled(Vector3(24.0, 1, 24.0)), Vector3(p.x, 0.16, p.z)))
+	_sans_ombre(Outils3D.multimesh(self, disque, ronds, DecorRegion._mat_halo()), "Halos")
 	# vasques lumineuses sous les têtes
 	var vasque := BoxMesh.new()
 	vasque.size = Vector3(0.26, 0.04, 0.78)
