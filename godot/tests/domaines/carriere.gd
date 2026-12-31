@@ -67,6 +67,7 @@ func tests() -> Array:
 		["À deux : l'objectif de l'hôte ne parle pas de la voiture dont l'ami s'occupe ; une pièce n'est citée qu'une fois", _test_objectif_a_deux],
 		["Temps mort : toutes les voitures attendent une livraison, l'objectif dit d'aller chercher la pièce, remboursée ; sans argent, quoi faire ; rien le soir, à son compte, ni s'il reste du travail", _test_attente_piece],
 		["Buts du patron seul après 14 jours, et de l'employé patron : ses garages aussi ; où il en est ; se payer quand la poche est vide ; pièce en attente malgré une voiture déposée ailleurs", _test_buts_cumul],
+		["Bureau du patron : « Commander des pièces » s'ouvre avec ce qui manque aux voitures, prêt à commander ; « repartie » au féminin", _test_panier_patron],
 	]
 
 
@@ -2632,6 +2633,39 @@ func _test_objectif_a_deux() -> Array:
 	var prevenu := "il vous manque : " in dit
 	var refus := (jeu.get_meta("carriere") as Carriere).immo.acheter_a_deux("garage5", 9000.0, 9000.0, "x", "Tom")
 	return [la_mienne and plus_rien and prevenu and "Il manque à l'hôte" in refus and pieces.prendre.size() + pieces.rupture.size() == 1, refus + " ; hôte prévenu %s ; " % prevenu + "la mienne %s ; tout à l'ami : rien à dire %s ; pièces citées %s ; « %s »" % [la_mienne, plus_rien, pieces, aide]]
+
+
+func _test_panier_patron() -> Array:
+	var car := _devenir_patron()
+	var a := jeu.atelier
+	var r := {}
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x)
+	a.inventaire.objets.clear()
+	a.stock.cmd.clear()
+	car.societe("garage1").compte = 3000.0
+	while a.stock.prendre("garage1", "alternateur"):
+		pass
+	for i in 2:
+		a.accepter(a.faire_venir_client(true, {"travaux": ["alternateur"], "nom": "Alternateur", "rend": false}))
+	a.stock.cmd.clear()
+	(a.jeu.interactions.liste.filter(func(i: Interactif) -> bool: return i.nom == "atelier:garage1:ordinateur")[0] as Interactif).action.call()
+	await _images(3)
+	r.menu = _panneau().appuyer("Commander des pièces")
+	await _images(3)
+	var dit := MotsBE.lu(_panneau())
+	r.panier = "Panier : 2 pièces" in dit and "2 × Alternateur" in dit
+	var b: Array = _panneau().find_children("*", "Button", true, false).filter(func(x: Button) -> bool: return x.text.begins_with("Commander ·"))
+	r.actif = b.size() == 1 and not (b[0] as Button).disabled
+	if r.actif:
+		(b[0] as Button).pressed.emit()
+	await _images(3)
+	r.commande = a.stock.en_commande("garage1", "alternateur") == 2 and PanneauxAtelier.panier_utile(a, "garage1").is_empty()
+	Interface.fermer_tout()
+	r.accord = ReglesAtelier.accord("Mlle Benoît", "%s est reparti(e) : il/elle") % "Mlle Benoît" == "Mlle Benoît est repartie : elle" and ReglesAtelier.accord("M. Fabre", "reparti(e)") == "reparti"
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x)
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; « %s »" % [r, dit.left(200).replace("\n", " / ")]]
 
 
 func _test_buts_cumul() -> Array:

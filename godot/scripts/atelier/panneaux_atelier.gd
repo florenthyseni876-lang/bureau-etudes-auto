@@ -523,6 +523,18 @@ static func _revente(a: Atelier, p: Panneau, rouvrir: Callable) -> void:
 
 # ═══════════ Ordinateur : commandes en ligne (js/59 site) ═══════════
 
+## Ce qui manque aux voitures en cours et n'est pas déjà commandé : le panier s'ouvre avec, pour l'employé comme pour le patron.
+static func panier_utile(a: Atelier, zone: String) -> Dictionary:
+	var panier := {}
+	for id: String in a.besoins(zone)[1]:
+		panier[id] = int(panier.get(id, 0)) + 1
+	for id: String in panier.keys():
+		panier[id] = int(panier[id]) - a.stock.en_commande(zone, id)
+		if int(panier[id]) <= 0:
+			panier.erase(id)
+	return panier
+
+
 static func ordinateur(a: Atelier, zone: String, panier: Dictionary = {}, mode: String = "next") -> Panneau:
 	var payeur := a.payeur(zone)
 	var s := a.stock

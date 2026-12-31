@@ -435,7 +435,7 @@ func _chaque_minute() -> void:
 		if a.t_ouvert() - float(o.ot0) > (ABANDON if o.status == "wip" else PATIENCE):
 			if o.status == "wip" or t.zone_travail() == o.zone:
 				_reputation(-1.5)
-				Interface.notifier("%s est reparti avec sa %s : trop d’attente." % [o.client, o.nom], "attention")
+				Interface.notifier(ReglesAtelier.accord(o.client, "%s est reparti(e) avec sa %s : trop d’attente.") % [o.client, o.nom], "attention")
 			_partir(o)
 	if not hasard or not a.ouvert() or a.t_abs() < prochain or not PrechauffageVoitures.pret(jeu):
 		return
