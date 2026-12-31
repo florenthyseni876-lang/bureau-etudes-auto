@@ -75,6 +75,10 @@ func regler_nuit(n: float) -> void:
 	_matiere.set_shader_parameter("force", lerpf(0.62, 0.4, clampf(n, 0.0, 1.0)))
 
 
+static func pose_tache(c: Dictionary) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, c.ry), Vector3(c.x, 0.025, c.z))
+
+
 ## `vues` : [distance, voiture], de la plus proche à la plus lointaine.
 func ecrire(vues: Array, qualite: int, nuit: float) -> void:
 	montrees = 0
@@ -85,12 +89,12 @@ func ecrire(vues: Array, qualite: int, nuit: float) -> void:
 		if d > PORTEE or montrees >= _taches.instance_count:
 			break
 		var c: Dictionary = q[1]
-		var b := Basis(Vector3.UP, c.ry)
-		_taches.set_instance_transform(montrees, Transform3D(b, Vector3(c.x, 0.025, c.z)))
+		var pose := pose_tache(c)
+		_taches.set_instance_transform(montrees, pose)
 		_taches.set_instance_custom_data(montrees, Color(float(c.W) * 0.5, float(c.L) * 0.5, 1.0 - smoothstep(PORTEE * 0.7, PORTEE, d), 0.0))
 		montrees += 1
 		if au_soleil < int(soleil[0]) and d < float(soleil[1]):
-			_caisses.set_instance_transform(au_soleil, Transform3D(b.scaled_local(Vector3(float(c.W) / _gabarit.W, float(c.modele.H) / _gabarit.H, float(c.L) / _gabarit.L)), Vector3(c.x, 0.0, c.z)))
+			_caisses.set_instance_transform(au_soleil, Transform3D(pose.basis.scaled_local(Vector3(float(c.W) / _gabarit.W, float(c.modele.H) / _gabarit.H, float(c.L) / _gabarit.L)), Vector3(c.x, 0.0, c.z)))
 			au_soleil += 1
 	_taches.visible_instance_count = montrees
 	_noeud_taches.visible = montrees > 0

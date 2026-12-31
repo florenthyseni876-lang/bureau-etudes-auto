@@ -530,7 +530,7 @@ func _test_ombres() -> Array:
 	r.cachee = soleil.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY and taches.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	r.leger = soleil.multimesh.mesh.get_surface_count() == 1 and taches.multimesh.mesh.get_surface_count() == 1
 	o.ecrire(vues, 2, 0.0)
-	var pose := taches.multimesh.get_instance_transform(3)
+	var pose := OmbresVille.pose_tache(vues[3][1])      # le rendu factice des essais ne garde pas les poses du lot
 	r.dessous = pose.origin.is_equal_approx(Vector3(30.0, 0.025, 3.0)) and absf(pose.basis.get_euler().y - 0.5) < 0.001
 	o.ecrire([], 2, 0.0)
 	r.aucune = not taches.visible and not soleil.visible
