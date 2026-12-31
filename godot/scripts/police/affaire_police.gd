@@ -74,10 +74,10 @@ func _init(p_police: Police, u: UnitePolice, inf: Dictionary, p_origine: String,
 	elif inf.type == "modifie":
 		motif = " ; ".join(inf.motifs)
 		police.alerter("CONTRÔLE", "%s : rangez-vous et arrêtez-vous." % motif)
-		Interface.notifier("Police : contrôle de votre voiture (%s). Rangez-vous sur le bord de la route et arrêtez-vous." % motif, "attention")
+		Interface.notifier("Police : contrôle de votre voiture (%s). Rangez-vous sur le bord de la route et arrêtez-vous." % motif, "alerte", "police")
 	else:
 		police.alerter("REPÉRÉ", "La police vous poursuit : arrêtez-vous !" if niveau > 1 else "Gyrophares derrière vous : rangez-vous et arrêtez-vous.")
-		Interface.notifier("Police : gyrophares derrière vous ! Rangez-vous sur le bord de la route et arrêtez-vous.", "attention")
+		Interface.notifier("Police : gyrophares derrière vous ! Rangez-vous sur le bord de la route et arrêtez-vous.", "alerte", "police")
 
 
 ## Une infraction de chaque sorte au plus ; vrai si elle est nouvelle.

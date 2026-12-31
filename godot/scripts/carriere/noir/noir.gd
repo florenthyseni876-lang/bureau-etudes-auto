@@ -499,7 +499,7 @@ func rendue(job: Dictionary) -> void:
 		if cot > 0.0:
 			Partie.argent -= cot
 			Partie.argent_change.emit(Partie.argent)
-			Interface.notifier("Cotisations auto-entrepreneur (22 %%) : −%s" % Partie.euros(cot), "info")
+			Interface.notifier("Cotisations auto-entrepreneur (22 %%) : −%s" % Partie.euros(cot), "attention")
 	var note := int(job.get("note", 3))
 	n.bouche = clampf(float(n.bouche) + (1.0 if note >= 4 else (0.3 if note == 3 else -1.0)), 0.0, 10.0)
 	if note <= 2:

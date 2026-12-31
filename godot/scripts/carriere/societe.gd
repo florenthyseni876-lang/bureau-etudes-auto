@@ -118,7 +118,7 @@ static func jour_suivant(s: Dictionary, d: int) -> void:
 		while (s.bilans as Array).size() > 10:
 			(s.bilans as Array).pop_front()
 		s.ex = {"debut": d, "ca": 0.0, "ch": 0.0, "div": 0.0, "pfu": 0.0, "sal": 0.0, "is": 0.0}
-		Interface.notifier("Exercice clos : bénéfice %s, impôt sur les sociétés %s." % [Partie.euros(b), Partie.euros(i)], "info")
+		Interface.notifier("Exercice clos : bénéfice %s, impôt sur les sociétés %s." % [Partie.euros(b), Partie.euros(i)], "attention")
 
 
 static func _payer(s: Dictionary, brut: float, motif: String) -> void:

@@ -12,6 +12,9 @@ var _phrases := {}                ## phrase sans chiffres → {t, reste, lieu, v
 var _oisif := 0.0
 var _pages := {}
 var _clients := 0
+var _derniere := ""
+var _fini := ""
+var _debut := 0                   ## image où le travail en cours a été accepté
 
 
 func _process(d: float) -> void:
@@ -145,6 +148,9 @@ func _partie() -> bool:
 	if OS.has_environment("GRAINE"):
 		seed(int(OS.get_environment("GRAINE")))
 	var fin := float(OS.get_environment("MINUTES") if OS.has_environment("MINUTES") else "60") * 60.0
+	Partie.evenement.connect(func(nom: String, d: Dictionary) -> void:
+		if nom == "atelier:voiture_rendue":
+			_fini = "%s, note %s" % [", ".join((d.travaux as Array).map(func(x: Variant) -> String: return str(x))), d.note])
 	await _images(60)
 	await _lire("menu principal")
 	if not await _presser("Nouvelle partie"):
@@ -170,8 +176,12 @@ func _partie() -> bool:
 		var agi := await _suivre(t, o)
 		if agi:
 			_oisif = 0.0
-			if _image - depuis > 60 * 420:
-				dire("BLOQUÉ plus de 7 min sur « %s » ; étape « %s »" % [t, (jeu.get_node("EtapeSuivante") as EtapeSuivante).phrase])
+			var ici := (jeu.get_node("EtapeSuivante") as EtapeSuivante).phrase + _objectif()
+			if ici != _derniere:
+				_derniere = ici
+				depuis = _image
+			if _image - depuis > 60 * 180:
+				dire("BLOQUÉ plus de 3 min sur « %s » ; étape « %s »" % [t, (jeu.get_node("EtapeSuivante") as EtapeSuivante).phrase])
 				await _debloquer()
 				depuis = _image
 			continue
@@ -196,6 +206,28 @@ func _debloquer() -> void:
 		if o.etat == "travail":
 			dire("DÉBLOQUÉ par le script : travail fini d'un coup (%s) : %s" % [o.nom, a.travail_auto(o, false)])
 			return
+
+
+## La fenêtre liste les pièces : il inspecte la première qui le propose, puis la suivante, jusqu'à ce que l'étape change.
+func _inspecter(etape: EtapeSuivante) -> void:
+	var avant := etape.phrase
+	var vues := {}
+	for i in 16:
+		var b: Button = null
+		var haut := INF
+		for x: Button in get_tree().root.find_children("*", "Button", true, false):
+			if x.text == "Inspecter" and x.is_visible_in_tree() and not x.disabled and x.global_position.y < haut:
+				haut = x.global_position.y
+				b = x
+		if b == null:
+			break
+		await _cliquer(b)
+		await _images(40)
+		await _lire("après « Inspecter »")
+		vues[i] = true
+		if etape.phrase != avant:
+			break
+	dire("INSPECTÉ %d fois : « %s » → « %s »" % [vues.size(), avant, etape.phrase])
 
 
 func _suivre(t: String, but: Dictionary) -> bool:
@@ -247,6 +279,7 @@ func _suivre(t: String, but: Dictionary) -> bool:
 		await _agir(comptoir)
 		await _images(15)
 		var fait := await _presser("Accepter le travail")
+		_debut = _image
 		await _images(15)
 		Interface.fermer_tout()
 		return fait
@@ -263,7 +296,7 @@ func _suivre(t: String, but: Dictionary) -> bool:
 		await _lire("facture")
 		Interface.fermer_tout()
 		_clients += 1
-		dire("RENDUE n° %d" % _clients)
+		dire("RENDUE n° %d · %.0f s depuis l'accueil · %s" % [_clients, (_image - _debut) / 60.0, _fini])
 		await _images(60)
 		return true
 	if au_travail.is_empty():
@@ -278,6 +311,7 @@ func _suivre(t: String, but: Dictionary) -> bool:
 		await _images(15)
 		var pris := await _presser("Prendre les pièces des voitures en cours")
 		Interface.fermer_tout()
+		await _images(40)
 		return pris
 	if pas.contains("prendre le volant") or monter:
 		jeu.pieton.placer(v.global_position + v.global_transform.basis.x * 1.6, 0.0)
@@ -301,6 +335,10 @@ func _suivre(t: String, but: Dictionary) -> bool:
 			v.commande_externe = {}
 		return true
 	await _images(30)                      # l'anneau se déplace jusqu'au geste suivant
+	if etape.phrase == "" and not etape.active():
+		dire("AIDE DISPARUE après %d voitures : %s, plus d'étape suivante ; il la remet dans les réglages" % [int(a.stats.rendues), o.nom])
+		Reglages.etape_suivante = 1
+		return true
 	if etape.cible:
 		var avant := etape.cible
 		await _agir(avant)
@@ -309,6 +347,19 @@ func _suivre(t: String, but: Dictionary) -> bool:
 			dire("FENÊTRE de l'étape « %s » : %s" % [etape.phrase, _boutons_vus()])
 			if _trouver("Prendre les pièces des voitures en cours"):
 				await _presser("Prendre les pièces des voitures en cours")
+			elif "déposez les roues" in etape.phrase:
+				for debut: String in ["Déposer", "Démonter les roues", "Retirer les roues"]:
+					if _trouver(debut):
+						await _presser(debut)
+						break
+			elif "inspecter" in etape.phrase or "contrôler" in etape.phrase:
+				await _inspecter(etape)
 			Interface.fermer_tout()
+		return true
+	if etape.repere.is_finite() and etape.phrase != "":      # « retournez à la voiture » : l'anneau est sur elle
+		await _lire("loin de la voiture")
+		jeu.pieton.placer(v.global_position + v.global_transform.basis.x * 1.6, 0.0)
+		jeu.pieton.regarder(v.global_position + Vector3(0, 0.9, 0))
+		await _images(40)
 		return true
 	return false
