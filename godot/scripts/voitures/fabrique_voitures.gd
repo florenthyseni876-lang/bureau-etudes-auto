@@ -439,6 +439,10 @@ const ECART_TRES_LOIN := 0.06
 const ECART_TOLE := 0.1            ## m : tôle du corps très lointain (un pixel et demi à 46 m) ; à 6 cm, le simplificateur s'arrêtait un palier trop tôt
 const TRAIT := 0.06                ## m : pièce plus étroite (joint, filet, contour) absente de très loin
 
+const LOIN_VITRE := Color(0.2, 0.22, 0.24)       ## teintes du corps simplifié, reconnues par CorpsVille
+const LOIN_PHARE := Color(0.75, 0.78, 0.82)
+const LOIN_FEU := Color(0.78, 0.07, 0.07)
+
 ## Niveau de détail lointain : tôle simplifiée, vitres sombres opaques ; deux surfaces. Rend lointain, tres_loin (plus léger
 ## encore, sans joints ni garnitures) et ombre (le même volume en une surface). Phares, feux, calandre, boucliers et joints sont dans la seconde, simplifiés : sans eux, la
 ## voiture changeait de visage quand on s'approchait.
@@ -447,8 +451,8 @@ static func _lointain(S: FormeCaisse, o: Dictionary, capot: GeoVoiture) -> Dicti
 	var reste := GeoVoiture.new()
 	var ferme := toles[1].copie()        # l'ombre : tôle et vitres
 	var peu := GeoVoiture.new()          # de très loin : sans les joints ni les traits fins
-	for x: Array in [[o.dark, Color(0.09, 0.095, 0.1)], [o.trim, Color(0.15, 0.155, 0.165)], [o.glass, Color(0.2, 0.22, 0.24)],
-			[o.chrome, Color(0.5, 0.52, 0.55)], [o.head, Color(0.75, 0.78, 0.82)], [o.tail, Color(0.78, 0.07, 0.07)], [o.amber, Color(0.8, 0.4, 0.08)]]:
+	for x: Array in [[o.dark, Color(0.09, 0.095, 0.1)], [o.trim, Color(0.15, 0.155, 0.165)], [o.glass, LOIN_VITRE],
+			[o.chrome, Color(0.5, 0.52, 0.55)], [o.head, LOIN_PHARE], [o.tail, LOIN_FEU], [o.amber, Color(0.8, 0.4, 0.08)]]:
 		var vues := []                  # [pièce, ses niveaux]
 		for g: GeoVoiture in x[0]:      # une pièce à la fois : ensemble, les plus fines disparaissaient dans la tôle
 			# la gauche et la droite sont souvent le reflet l'une de l'autre : une seule simplification
