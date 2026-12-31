@@ -101,9 +101,9 @@ func mettre_a_jour(cam: Camera3D, qualite: int) -> void:
 	cout_ms = (Time.get_ticks_usec() - t) / 1000.0
 
 
-static func dans(champ: Array[Plane], p: Vector3) -> bool:
+static func dans(champ: Array[Plane], p: Vector3, rayon := 2.8) -> bool:
 	for pl in champ:
-		if pl.distance_to(p) > 2.8:
+		if pl.distance_to(p) > rayon:
 			return false
 	return true
 
