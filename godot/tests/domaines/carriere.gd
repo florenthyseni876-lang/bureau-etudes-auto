@@ -2868,7 +2868,7 @@ func _test_attente_piece() -> Array:
 	a.xp["diagnostic"] = ReglesCarriere.xp_niveau(2) + 1.0
 	a.xp["electricite"] = ReglesCarriere.xp_niveau(2) + 1.0
 	a.xp["entretien"] = ReglesCarriere.xp_niveau(2) + 1.0
-	var o3 := a.faire_venir_client(true, {"travaux": ["batterie"], "nom": "Batterie", "rend": false})
+	var o3 := a.faire_venir_client(true, {"travaux": ["batterie"], "nom": "Batterie", "rend": false, "mdl": "clio4"})
 	a.accepter(o3)
 	o3.symp = {"id": "voyant", "txt": "", "c": "alternateur", "dn": 1}
 	while a.stock.prendre("garage1", "alternateur"):
