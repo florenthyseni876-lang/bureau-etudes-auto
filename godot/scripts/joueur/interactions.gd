@@ -73,7 +73,7 @@ func mettre_a_jour(oeil: Vector3, regard: Vector3, delta: float, actif: bool) ->
 		var score := angle / tolerance + dist * 0.05 + (2.5 if i.secondaire else 0.0)
 		if score < meilleur_score and i.pourquoi_pas() != "":      # deux points au même endroit : celui qu'on peut faire d'abord
 			score += IMPOSSIBLE
-		if score < meilleur_score:
+		if score < meilleur_score and not derriere_un_mur(oeil, oeil + d):
 			meilleur_score = score
 			meilleure = i
 	if meilleure != cible:
@@ -127,6 +127,16 @@ func mettre_a_jour(oeil: Vector3, regard: Vector3, delta: float, actif: bool) ->
 		_maintenu = 0.0
 		_bruit("", false)
 	return {"texte": "%s maintenir · %s" % [touche, cible.texte()], "progression": progression}
+
+
+## Le mur d'un garage est-il entre l'œil et ce point ? Regardé seulement si l'un est dedans et l'autre dehors : à l'intérieur, étagères et
+## comptoirs, qui sont aussi des obstacles, cacheraient leurs propres points.
+func derriere_un_mur(oeil: Vector3, p: Vector3) -> bool:
+	for g: Variant in Garage.par_zone.values():
+		if is_instance_valid(g) and (g as Garage).interieur.has_point(Vector2(oeil.x, oeil.z)) != (g as Garage).interieur.has_point(Vector2(p.x, p.z)):
+			var q := PhysicsRayQueryParameters3D.create(oeil, p, Outils3D.COUCHE_MURS)
+			return not get_world_3d().direct_space_state.intersect_ray(q).is_empty()
+	return false
 
 
 func _executer(i: Interactif) -> void:

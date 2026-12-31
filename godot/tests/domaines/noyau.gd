@@ -18,6 +18,7 @@ func tests() -> Array:
 		["Noms inspirés : aucune marque, aucun modèle ni moteur réel dans ce qui est livré", _test_noms_inspires],
 		["Anciennes parties : noms convertis au chargement, textes du joueur intacts", _test_anciens_noms],
 		["Deux points au même endroit : le faisable passe devant l'impossible, qui dit toujours pourquoi quand on le vise seul", _test_points_superposes],
+		["Dehors, contre le mur d'un garage : rien de ce qui est dedans ne s'utilise ; dedans, tout", _test_a_travers_mur],
 		["Recommencer la partie 5 fois : rien ne survit", _test_recommencer],
 	]
 
@@ -305,6 +306,39 @@ func _test_points_superposes() -> Array:
 	n.free()
 	voisin.free()
 	return [r == {"bloque_en_premier": "faisable", "bloque_en_second": "faisable", "seul": "bloque + raison", "voisin": "bloque + raison"}, str(r)]
+
+
+## L'ordinateur du bureau s'ouvrait depuis la pelouse, à travers le mur. Pour chaque point fixe de chaque garage : visé du dehors, contre le mur
+## le plus proche ; puis du dedans, à une longueur de bras.
+func _test_a_travers_mur() -> Array:
+	var inter := jeu.interactions
+	var espace := jeu.get_world_3d().direct_space_state
+	await _images(3)
+	var traverses: Array[String] = []
+	var caches: Array[String] = []
+	var n := 0
+	for g: Garage in Garage.par_zone.values():
+		var r := g.interieur
+		for i: Interactif in inter.liste.duplicate():
+			if not is_instance_valid(i.noeud) or not i.noeud.is_inside_tree() or i.visible.is_valid() and i.nom.contains(":j"):
+				continue
+			var p := i.position()
+			if not r.has_point(Vector2(p.x, p.z)) or p.y > 2.4:
+				continue
+			var bords := {"o": Vector3(r.position.x - 0.7, 1.65, p.z), "e": Vector3(r.end.x + 0.7, 1.65, p.z), "n": Vector3(p.x, 1.65, r.position.y - 0.7), "s": Vector3(p.x, 1.65, r.end.y + 0.7)}
+			for b: Vector3 in bords.values():
+				if b.distance_to(p) > i.portee:
+					continue
+				var q := PhysicsRayQueryParameters3D.create(b, p, Outils3D.COUCHE_MURS)
+				if espace.intersect_ray(q).is_empty():
+					continue                      # une porte ouverte : on voit dedans
+				n += 1
+				if not inter.derriere_un_mur(b, p):
+					traverses.append(i.nom)
+			var dedans := Vector3(r.get_center().x, 1.65, r.get_center().y)
+			if inter.derriere_un_mur(p + (dedans - p).limit_length(1.2), p):
+				caches.append(i.nom)
+	return [n >= 5 and traverses.is_empty() and caches.is_empty(), "%d visées du dehors ; à travers le mur : %s ; cachés dedans : %s" % [n, ", ".join(traverses.slice(0, 6)) if not traverses.is_empty() else "aucun", ", ".join(caches.slice(0, 6)) if not caches.is_empty() else "aucun"]]
 
 
 ## Cinq parties de suite (ville pleine, carnet et carte ouverts, à pied puis au volant) : après chacune, aucun nœud ni
