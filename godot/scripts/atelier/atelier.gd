@@ -1360,6 +1360,7 @@ func _minute() -> void:
 	for o: Dictionary in ordres.duplicate():
 		if ze != "" and o.get("etat", "") != "depart" and str(o.zone) != ze and not o.has("staff") and not o.has("noir") and not o.has("depot"):
 			_faire_partir(o)
+	file = file.filter(func(w: Dictionary) -> bool: return str(w.get("zone", ze)) == ze)      # ceux qui patientaient chez l'ancien employeur ne suivent pas le joueur
 	if ze == "":
 		file.clear()
 	if not arrivees_automatiques or ze == "":
