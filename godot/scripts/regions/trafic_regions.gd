@@ -25,6 +25,7 @@ class CorpsTrafic extends CorpsVoitureVille:
 		return trafic.choc_joueur(indice, p, n, contact, centre, remorque)
 
 
+const Y_ROUTE := 0.035          ## m : les roues posées sur l'enrobé des régions
 const MAX := 36                 ## 28 voulues au plus, et de la place pour celles qui sortent de la ville
 const A_VUE := Circulation.A_VUE
 const PAR_QUALITE: Array[int] = [7, 13, 20, 28]
@@ -51,6 +52,11 @@ var _mm: Array[MultiMesh] = []
 var _noeuds_caisses: Array[Node] = []
 var _camera := Vector2.ZERO
 var _regard := Vector2.DOWN      ## direction horizontale de la caméra
+## Comme CorpsVille.NOMBRES, pour le trafic des régions (les voitures garées ont les leurs : GareesRegions).
+const NOMBRES := [[[0, 0.0], [0, 0.0], [0, 0.0]], [[0, 0.0], [1, 14.0], [6, 45.0]], [[1, 12.0], [3, 32.0], [16, 140.0]], [[2, 14.0], [5, 40.0], [24, 175.0]]]
+var qualite := -1                ## ≥ 0 : imposée (essais, captures) ; sinon celle des réglages
+var vrais: LotsVrais             ## vrais modèles des voitures proches, phares et halos
+var ombres: OmbresVille
 var _roues: MultiMesh
 var _materiau: ShaderMaterial
 var _klaxon: KlaxonVille
@@ -124,6 +130,8 @@ func _rendu() -> void:
 	mr.roughness = 0.7
 	mr.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_instance(_roues, mr, MAX * 8)
+	vrais = LotsVrais.new(self, _materiau, mr)
+	ombres = OmbresVille.new(self, MAX * 2)
 	_mm_remorques = MultiMesh.new()
 	_mm_remorques.transform_format = MultiMesh.TRANSFORM_3D
 	_mm_remorques.use_custom_data = true
@@ -433,7 +441,7 @@ func poser(voie: int, s: float, v: float = -1.0, gab: int = -1) -> Dictionary:
 		var q := _au(voie, s)
 		c.merge({"on": true, "voie": voie, "s": s, "modele": g, "gab": gab if gab >= 0 else _modeles.find(g), "queue": float(g.get("queue", 0.0)), "change": _temps - 2.0, "L": g.L, "W": g.W, "allure": _rng.randf_range(0.82, 0.98),
 			"couleur": Color(Circulation.COULEURS_VOITURES[_rng.randi() % Circulation.COULEURS_VOITURES.size()]).srgb_to_linear(), "x": q[0].x, "z": q[0].y,
-			"ry": atan2(q[1].x, q[1].y), "cible": 0.0, "roule": 0.0, "bloque": 0.0, "immobile": 0.0, "force": 0.0, "attente": 0.0, "frein": false, "suite": -1, "engage": false, "obstacle": INF, "decal": 0.0, "courtoisie": 0.0}, true)
+			"ry": atan2(q[1].x, q[1].y), "cible": 0.0, "roule": 0.0, "bloque": 0.0, "immobile": 0.0, "force": 0.0, "attente": 0.0, "frein": false, "suite": -1, "engage": false, "obstacle": INF, "decal": 0.0, "courtoisie": 0.0, "corps": 0, "attend": false}, true)
 		# déjà en train de ralentir si elle apparaît près d'un giratoire ou d'un carrefour
 		c.v = v if v >= 0.0 else minf(float(_voies[voie].limite) / 3.6 * c.allure * 0.9, sqrt(25.0 + 2.0 * FREIN * maxf(0.0, _longueur(voie) - s - 12.0)))
 		if g.body == "camion":
@@ -508,6 +516,8 @@ func _peupler(cam: Vector2, vers: Vector2) -> void:
 func _process(delta: float) -> void:
 	var t0 := Time.get_ticks_usec()
 	_materiau.set_shader_parameter("nuit", clampf((Partie.nuit - 0.3) / 0.5, 0.0, 1.0))
+	vrais.regler_nuit(Partie.nuit)
+	ombres.regler_nuit(Partie.nuit)
 	etape(minf(delta, 0.05))
 	cout_ms = lerpf(cout_ms, (Time.get_ticks_usec() - t0) / 1000.0, 0.05)
 
@@ -884,18 +894,56 @@ func _placer(c: Dictionary) -> Array:
 	return q
 
 
+## Vrais modèles des voitures proches, taches et ombres ; renvoie ce qui reste à dessiner en caisse simple (camions compris).
+func _dessiner_proches() -> Array:
+	var q := qualite if qualite >= 0 else Reglages.qualite
+	var limites: Array = NOMBRES[q]
+	var cam := get_viewport().get_camera_3d()
+	var champ := cam.get_frustum()
+	var oeil := cam.global_position
+	var proches := []
+	var vues := []
+	var simples := []
+	for c in voitures:
+		if not c.on:
+			continue
+		c.y = Y_ROUTE
+		var p := Vector3(c.x, 0.8, c.z)
+		var d := p.distance_to(oeil)
+		if c.modele.body == "camion":
+			simples.append(c)
+			c.sans_soleil = true
+			vues.append([d, c])
+			if c.queue > 0.0:
+				vues.append([Vector3(c.rx, 0.8, c.rz).distance_to(oeil), {"x": c.rx, "y": Y_ROUTE, "z": c.rz, "ry": c.rry, "L": PoidsLourds.L_REMORQUE, "W": c.W, "sans_soleil": true}])
+			continue
+		c.sans_soleil = false
+		if not GareesRegions.dans(champ, p):
+			c.attend = false      # hors de vue : pas dessinée, elle peut changer de corps sans qu'on le voie
+			continue
+		vues.append([d, c])
+		var dv := LotsVrais.retenue(c, d, limites)
+		if dv < 0.0:
+			c.corps = 0
+			simples.append(c)
+		else:
+			proches.append([dv, c])
+	vues.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	ombres.ecrire(vues if q > 0 else [], q, Partie.nuit)
+	simples.append_array(vrais.ecrire(proches, limites))
+	return simples
+
+
 func _dessiner() -> void:
 	var n: Array[int] = []
 	n.resize(_mm.size())
 	n.fill(0)
 	var r := 0
 	var nr := 0
-	for c in voitures:
-		if not c.on:
-			continue
+	for c in _dessiner_proches():
 		var g: int = c.gab
 		var b := Basis(Vector3.UP, c.ry)
-		var o := Vector3(c.x, 0.035, c.z)
+		var o := Vector3(c.x, Y_ROUTE, c.z)
 		_mm[g].set_instance_transform(n[g], Transform3D(b, o))
 		var col: Color = c.couleur
 		_mm[g].set_instance_custom_data(n[g], Color(col.r, col.g, col.b, 1.0 if c.frein else 0.0))
@@ -908,14 +956,14 @@ func _dessiner() -> void:
 				r += 1
 		if c.queue > 0.0:
 			var br := Basis(Vector3.UP, c.rry)
-			_mm_remorques.set_instance_transform(nr, Transform3D(br, Vector3(c.rx, 0.035, c.rz)))
+			_mm_remorques.set_instance_transform(nr, Transform3D(br, Vector3(c.rx, Y_ROUTE, c.rz)))
 			_mm_remorques.set_instance_custom_data(nr, Color(0.72, 0.72, 0.7, 1.0 if c.frein else 0.0))
 			nr += 1
 			var recul := PoidsLourds.L_REMORQUE * 0.5 - PoidsLourds.AVANCEE - PoidsLourds.EMPATTEMENT
 			for sx: float in [-1.0, 1.0]:
 				for sz: float in [recul - 0.65, recul + 0.65]:
 					_roues.set_instance_transform(r, Transform3D(br * Basis(Vector3.RIGHT, fmod(c.roule, TAU)) * Basis().scaled(Vector3(rr * 0.7, rr, rr)),
-						Vector3(c.rx, 0.035, c.rz) + br * Vector3(sx * 1.1, rr, sz)))
+						Vector3(c.rx, Y_ROUTE, c.rz) + br * Vector3(sx * 1.1, rr, sz)))
 					r += 1
 	_mm_remorques.visible_instance_count = nr
 	for g in _mm.size():
