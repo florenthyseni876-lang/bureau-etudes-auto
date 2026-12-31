@@ -84,6 +84,16 @@ func _test_messages() -> Array:
 	Interface.fermer_tout()
 	r.reponse_gardee = (vus.call() as Array).size() == 3 and Interface._en_attente.any(func(m: Dictionary) -> bool: return m.texte == "Réponse au bouton")
 	Interface.effacer_notifications()
+	# un client s'impatiente pendant que l'écran est pris ; le voilà pris en charge : on ne le dit plus
+	for i in 3:
+		Interface.notifier("Panne %d" % i, "attention")
+	Interface.notifier("Mme Rey s'impatiente", "attention", Atelier.cle_client("Mme Rey"))
+	Interface.notifier("M. Roux s'impatiente", "attention", Atelier.cle_client("M. Roux"))
+	r.attendent = Interface._en_attente.size() == 2
+	Interface.notifier("Mme Rey arrive", "info", Atelier.cle_client("Mme Rey"))
+	Interface.notifier("M. Roux est reparti", "attention", Atelier.cle_client("M. Roux"))
+	r.perimes = Interface._en_attente.map(func(m: Dictionary) -> String: return m.texte) == ["Mme Rey arrive", "M. Roux est reparti"] and Atelier.cle_client("Mme Rey").length() <= 12
+	Interface.effacer_notifications()
 	Interface.signaler("✓ Partie enregistrée")
 	r.signe = Interface._signe.is_visible_in_tree() and (vus.call() as Array).is_empty()
 	return [r.values().all(func(x: bool) -> bool: return x), str(r)]
