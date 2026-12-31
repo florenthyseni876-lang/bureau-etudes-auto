@@ -39,7 +39,7 @@ func tests() -> Array:
 	]
 
 
-const SEMEES_AU_MOINS := 1          ## sur 9 ; une sur quatre en moyenne, relevé sur 108
+const SEMEES_AU_MOINS := 1          ## sur 9 ; une sur quatre en moyenne, relevé sur 108 : 27 avec l'ancienne conduite, 37 avec celle-ci
 
 
 func _police() -> Police:
