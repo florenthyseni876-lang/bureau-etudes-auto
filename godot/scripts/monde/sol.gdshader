@@ -4,12 +4,15 @@
 // Les trottoirs et les parvis sont des maillages (en relief), posés par Ville.
 shader_type spatial;
 
+#include "res://scripts/monde/enrobe.gdshaderinc"
+
 uniform vec3 rues_x = vec3(-150.0, 0.0, 150.0);
 uniform vec3 rues_z = vec3(-150.0, 0.0, 150.0);
 uniform float demi_chaussee = 7.0;
 uniform float etendue = 300.0;
 uniform vec4 dalles[48];          // rectangles de béton (x0, z0, x1, z1)
 uniform int nb_dalles = 0;
+uniform bool usure = true;         // qualité Basse : sans
 
 varying vec3 pos_monde;
 
@@ -98,6 +101,8 @@ bool marquage(float l, float t, float dc) {
 
 void fragment() {
 	vec2 p = pos_monde.xz;
+	vec2 fp = fwidth(p);
+	float pas = max(fp.x, fp.y);
 	float ax;
 	float az;
 	float dx = plus_proche(p.x, rues_x, ax);
@@ -113,17 +118,23 @@ void fragment() {
 		// enrobé : gris anthracite, grain fin, taches d'usure au milieu des voies, rapiéçages
 		couleur = vec3(0.074, 0.074, 0.08) + 0.026 * grain;
 		couleur *= 0.9 + 0.14 * bruit(p * 0.15);
-		float usure = rue_eo ? abs(abs(dz) - 2.0) : abs(abs(dx) - 2.0);
-		couleur *= 1.0 + 0.06 * smoothstep(1.2, 0.0, usure);
-		// rapiéçages (js/45b) : rectangles nets d'enrobé plus sombre, hors des carrefours (une tache floue passait pour une ombre)
-		vec2 cellule = floor(p / 7.0);
-		float hc = hash(cellule);
-		if (hc > 0.9 && !(rue_ns && rue_eo)) {
-			vec2 dans = fract(p / 7.0) * 7.0;
-			vec2 taille = vec2(1.5 + 3.0 * hash(cellule + 3.7), 1.2 + 1.5 * hash(cellule + 9.1));
-			vec2 origine = vec2(0.5 + (6.0 - taille.x) * hash(cellule + 1.3), 0.5 + (6.0 - taille.y) * hash(cellule + 5.9));
-			if (all(greaterThan(dans, origine)) && all(lessThan(dans, origine + taille))) {
-				couleur = couleur * 0.82 + vec3(0.004);
+		if (usure) {
+			if (rue_ns && rue_eo) {
+				couleur = user_enrobe(couleur, p.x, dz, ax + az * 3.0, 1.0, pas, rugosite);
+			} else {
+				float l = rue_eo ? p.x : p.y;
+				float t = rue_eo ? dz : dx;
+				float dc = rue_eo ? p.x - ax : p.y - az;
+				couleur *= roulement(t * 0.55);
+				couleur = user_enrobe(couleur, l, t, rue_eo ? az + 11.0 : ax + 503.0, 1.0, pas, rugosite);
+				// freinages : deux bandes de gomme avant la ligne d'arrêt
+				float recul = abs(dc) - 11.2;
+				if (recul > 0.0 && recul < 16.0 && -t * sign(dc) > 0.0) {
+					float h = hasard(vec2(ax + sign(dc) * 7.0, az + (rue_eo ? 3.0 : 90.0)));
+					float x = abs(abs(t) - 3.1 - 0.9 * (h - 0.5) - 0.012 * recul * (h - 0.5));
+					float gomme = smoothstep(0.12 + pas, 0.04, abs(x - 0.76)) * smoothstep(0.0, 1.5, recul) * smoothstep(7.0 + 9.0 * h, 2.0, recul);
+					couleur *= 1.0 - 0.3 * gomme * step(0.3, h);
+				}
 			}
 		}
 		bool blanc = false;

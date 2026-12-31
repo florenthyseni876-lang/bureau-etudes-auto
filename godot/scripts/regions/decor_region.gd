@@ -72,6 +72,9 @@ func collision(p: Vector3, taille: Vector3, rot_y: float = 0.0) -> void:
 ## Coroutine : rend la main entre deux groupes quand la construction est progressive.
 func terminer() -> void:
 	var regions := Regions.instance
+	regions.batis.append_array(batiments.pleins())
+	regions.paves.append_array(batiments.plats)
+	regions.devants.append_array(batiments.devants)
 	for c: Dictionary in batiments.devantures.poses:
 		if String(c.nom) in Devantures.CAFES:
 			terrasses.terrasse(trottoir(Y_PARVIS), c)
