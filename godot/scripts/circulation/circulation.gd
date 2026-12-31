@@ -837,6 +837,21 @@ func _gauche_libre(c: Dictionary) -> bool:
 	return true
 
 
+## Une voiture arrêtée prend-elle la voie d'en face, là où il faudrait rouler pour contourner `obstacle` et se rabattre ?
+func _garee_a_gauche(c: Dictionary, h: Vector2, obstacle: Array) -> bool:
+	var fin: float = (obstacle[0] - c.x) * h.x + (obstacle[1] - c.z) * h.y + 14.0
+	var voie: float = -(c.lo + VOIE - 0.2)            # d'elle à l'axe de cette voie, vers la droite
+	for k: int in _cercles_le_long(c.x, c.z, h.x, h.y, fin, 8.0):
+		var q: Array = _cercles[k]
+		if not (q[5] == 0 and q[6] == null or q[5] == 3) or Vector2(q[3], q[4]).length() > 0.3:
+			continue
+		var rel := Vector2(q[0] - c.x, q[1] - c.z)
+		var f := rel.dot(h)
+		if f > -2.0 and f < fin and absf(-rel.x * h.y + rel.y * h.x - voie) < c.W * 0.5 + q[2] + 0.18:
+			return true
+	return false
+
+
 func _bezier(c: Dictionary, t: float) -> Vector2:
 	var u := 1.0 - t
 	var b: Array = c.bz
@@ -960,7 +975,7 @@ func _maj_voiture(c: Dictionary, dt: float) -> void:
 					if vs < lim:
 						lim = vs
 						pourquoi = "priorite"
-			if pourquoi in ["joueur-voiture", "garee"] and c.v < 0.5 and c.bloque > 6.0 and not c.depasse and nx.dd > 40.0 and _gauche_libre(c):
+			if pourquoi in ["joueur-voiture", "garee"] and c.v < 0.5 and c.bloque > 6.0 and not c.depasse and nx.dd > 40.0 and _gauche_libre(c) and not _garee_a_gauche(c, h, ob.qui):
 				c.depasse = true
 				c.a_passer = Vector2(ob.qui[0], ob.qui[1])
 		if c.depasse:
@@ -968,7 +983,8 @@ func _maj_voiture(c: Dictionary, dt: float) -> void:
 			var fini := true
 			if c.has("a_passer"):
 				var f: float = (c.a_passer.x - c.x) * h.x + (c.a_passer.y - c.z) * h.y
-				fini = f < -6.0 or (not nx.is_empty() and nx.dd < 26.0) or (_joueur_voiture != null and absf(_joueur_voiture.physique.u) > 3.0)
+				# arrêtée en face, l'obstacle à peine dépassé : elle se rabat tout de suite, sans attendre d'avoir pris du champ
+				fini = f < (-6.0 if c.v > 0.3 else -(c.L * 0.5 + 2.6)) or (not nx.is_empty() and nx.dd < 26.0) or (_joueur_voiture != null and absf(_joueur_voiture.physique.u) > 3.0)
 			if fini:
 				c.depasse = false
 				c.lot = VOIE
