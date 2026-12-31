@@ -254,21 +254,28 @@ func _materiaux() -> void:
 
 
 ## Matériau des murs extérieurs selon la matière du style (enduit, brique, pierre), texture procédurale en triplanaire.
-var _mat_ext: StandardMaterial3D
+var _mat_ext: ShaderMaterial
+var _nuit := -1.0
 
 
-func _materiau_exterieur() -> StandardMaterial3D:
+func _materiau_exterieur() -> ShaderMaterial:
 	if _mat_ext:
 		return _mat_ext
-	var m := StandardMaterial3D.new()
+	var m := ShaderMaterial.new()
 	_mat_ext = m
-	m.albedo_color = GarageStyles.c(style, "teinte")
-	m.roughness = 0.9
-	m.uv1_triplanar = true
-	m.uv1_world_triplanar = true
-	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	m.albedo_texture = GarageAmenagement.texture_matiere(int(style.mur))
-	m.uv1_scale = Vector3.ONE * (1.0 if int(style.mur) == Batiments.BRIQUE else 0.5)
+	m.shader = preload("res://scripts/monde/mur_exterieur.gdshader")
+	m.set_shader_parameter("teinte", GarageStyles.c(style, "teinte"))
+	m.set_shader_parameter("matiere", GarageAmenagement.texture_matiere(int(style.mur)))
+	m.set_shader_parameter("echelle", 1.0 if int(style.mur) == Batiments.BRIQUE else 0.5)
+	var appliques: Array[Vector4] = []
+	for u in portes_u:
+		var p := to_global(Vector3(su * u, PORTE_H + 0.38, -0.2))
+		appliques.append(Vector4(p.x, p.y, p.z, 0.0))
+	var pp := to_global(Vector3(su * porte_pietonne_u, 2.6, -0.45))      # sous la marquise de l'accueil
+	appliques.append(Vector4(pp.x, pp.y, pp.z, 0.0))
+	m.set_shader_parameter("nb_lampes", mini(appliques.size(), 8))
+	appliques.resize(8)
+	m.set_shader_parameter("lampes", appliques)
 	return m
 
 
@@ -414,6 +421,7 @@ func _facade() -> void:
 		# applique extérieure au-dessus de la porte
 		Outils3D.boite(self, Vector3(0.5, 0.12, 0.35), Vector3(cx, PORTE_H + 0.45, -0.18), mat_cadre)
 		Outils3D.boite(self, Vector3(0.42, 0.03, 0.27), Vector3(cx, PORTE_H + 0.38, -0.2), mat_lampe)
+		_tache_au_sol(Vector3(cx, 0.15, -3.2))
 		# porte sectionnelle relevée (panneaux nervurés sous le plafond) et ses rails
 		for k in 8:
 			var pz := 0.55 + k * 0.5
@@ -509,11 +517,27 @@ func _eclairage() -> void:
 		jour_portes.append(jp)
 
 
+## Tache de lumière d'une applique devant sa porte, la nuit seulement (halo.gdshader : pas de vraie lumière).
+func _tache_au_sol(p: Vector3) -> void:
+	var disque := PlaneMesh.new()
+	disque.size = Vector2(9.0, 8.0)
+	var mi := MeshInstance3D.new()
+	mi.mesh = disque
+	mi.position = p
+	mi.material_override = DecorRegion.mat_seuil()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.visibility_range_end = 110.0
+	add_child(mi)
+
+
 ## Lumière du jour par les portes (0 la nuit, 1 en plein jour) ; ombres selon la qualité, et seulement si la caméra est
 ## dans le garage ou devant ; au loin, toutes les lumières du garage s'éteignent (elles ne se voient plus).
 func regler_jour(jour: float, qualite: int, camera: Vector3) -> void:
 	if zone.is_empty():
 		return
+	if _mat_ext and absf(1.0 - jour - _nuit) > 0.004:
+		_nuit = 1.0 - jour
+		_mat_ext.set_shader_parameter("nuit", _nuit)
 	var r := Monde.emprise(zone)
 	var proche := r.grow(6.0).has_point(Vector2(camera.x, camera.z))
 	_accorder_portee(DISTANCE_INTERIEUR_BASSE if qualite == 0 and not proche else DISTANCE_INTERIEUR)

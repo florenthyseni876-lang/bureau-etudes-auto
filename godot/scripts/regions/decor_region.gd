@@ -187,6 +187,11 @@ func terminer() -> void:
 const CARRE := 160.0
 
 
+static func mat_seuil() -> ShaderMaterial:
+	_mat_halo()
+	return materiau_seuil
+
+
 static func _mat_halo() -> ShaderMaterial:
 	if materiau_halo == null:
 		materiau_halo = ShaderMaterial.new()
