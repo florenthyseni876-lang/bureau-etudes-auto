@@ -221,7 +221,7 @@ static func _kits(c: Carrosserie, corps: Node3D, cfg: Dictionary, fx: Dictionary
 		if p.has("skirt"):
 			PiecesTuning.jupes(S, p.skirt, o)
 		if p.has("rear"):
-			PiecesTuning.diffuseur(S, p.rear, o)
+			PiecesTuning.diffuseur(S, p.rear, o, PiecesTuning.haut_d_insert(c.modele))
 		if p.has("arch"):
 			PiecesTuning.ailes(S, p.arch, fx.wide, o, PiecesTuning.boites_de_feux(c.modele))
 		if p.get("hlights", "") == "hl2":

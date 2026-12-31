@@ -21,6 +21,7 @@ const LIMITES := {
 	"rétroviseur : flotte": -0.01, "rétroviseur : dans la vitre": -0.02,
 	"balai : flotte": 0.018, "balai : dans la vitre": 0.004, "balai arrière : flotte": 0.022, "balai arrière : dans la vitre": 0.004,
 	"barre de toit : flotte": 0.0, "barre de toit : dans le toit": -0.008, "poignée : flotte": 0.004, "poignée : enfouie": -0.003, "trappe : flotte": 0.002, "trappe : enfouie": 0.25,
+	"mécanique : sort de la tôle": 0.0, "plancher : perce un bouclier": 0.0,
 	"capot ouvert : dans la tôle": 0.002, "ouïes, capot ouvert : dans la tôle": 0.002,
 	"roue : sort de l'aile et la perce": 0.0, "roue élargie : sort de l'aile et la perce": 0.0,
 }
@@ -106,6 +107,23 @@ static func mesurer(id: String) -> Dictionary:
 	var feux := _a(o0.tail + o0.lens + o0.amber, false)
 	var v := {}
 	var noter := func(cle: String, val: float) -> void: v[cle] = maxf(v.get(cle, -INF), val)
+	# le plancher derrière les boucliers : vus de face et de derrière, rien du dessous ne les perce
+	var toutes := _maille(o0.paint + o0.dark + o0.trim + o0.glass + [geo_capot])
+	var dessous := TriangleMesh.new()
+	dessous.create_from_faces((m.dessous as Mesh).get_faces())
+	for d: Vector3 in [AV, AR]:
+		for i in 21:
+			for j in 8:
+				var depart := Vector3(lerpf(-S.hw * 0.8, S.hw * 0.8, i / 20.0), S.yfl(S.zf - 0.03 if d == AV else S.zr + 0.03) + 0.03 + j * 0.03, d.z * 3.5)
+				var r := dessous.intersect_ray(depart, -d)
+				var t := toutes.intersect_ray(depart, -d)
+				if not r.is_empty() and not t.is_empty():
+					noter.call("plancher : perce un bouclier", ((r.position as Vector3) - (t.position as Vector3)).dot(d) if absf(r.position.z) > S.zf - 0.2 else -0.1)
+	# le compartiment moteur, capot fermé : rien ne traverse la face avant ni la poupe
+	for p in (m.baie as Mesh).get_faces():
+		if p.y > S.gc + 0.25 and absf(p.z) > S.zf - 0.6 and absf(p.x) < S.hw * 0.8:
+			var e := _ecart(nue, p + Vector3(0, 0.0007, 0), Vector3(0, 0, signf(p.z)))
+			noter.call("mécanique : sort de la tôle", 0.0 if e == RIEN else e)
 	var plaque_av := _plaque(S.reperes.plaque_av, true)
 	var plaque_ar := _plaque(S.reperes.plaque_ar, false)
 	_mesurer_tuning(m, S, nue, tole, geo_capot, phares, feux, plaque_av, plaque_ar, noter)
@@ -159,7 +177,7 @@ static func _mesurer_tuning(m: Dictionary, S: FormeCaisse, nue: TriangleMesh, to
 				noter.call("lame de jupe : flotte", _tranches(nue, [g], _cote(g), 2).flotte)
 	for rr: String in ["rr1", "rr2"]:
 		var o := PiecesTuning.sorties()
-		PiecesTuning.diffuseur(S, rr, o)
+		PiecesTuning.diffuseur(S, rr, o, PiecesTuning.haut_d_insert(m))
 		var kit := _maille(o.carbone + o.noir)
 		noter.call("diffuseur : cadre flotte", _tranches(tole, [o.carbone[0]], AR, 0).flotte)
 		noter.call("kit : cache un feu", _cachee(kit, feux.filter(func(g: GeoVoiture) -> bool: return g.boite_englobante().get_center().y > S.gc + 0.2), AR))

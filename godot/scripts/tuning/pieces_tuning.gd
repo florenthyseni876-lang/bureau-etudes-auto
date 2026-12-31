@@ -274,11 +274,14 @@ static func jupes(S: FormeCaisse, id: String, o: Dictionary) -> void:
 			o.noir.append(plaque(PackedVector2Array([Vector2(b.y + 0.3, y + 0.02), Vector2(b.y + 0.06, y + 0.02), Vector2(b.y + 0.06, y + 0.12), Vector2(b.y + 0.12, y + 0.12)]), xe, 0.008))
 
 
-static func diffuseur(S: FormeCaisse, id: String, o: Dictionary) -> void:
+## `insert` : haut de l'insert sombre d'origine du bouclier (haut_d_insert) ; le cadre le recouvre s'il dépasse un peu.
+static func diffuseur(S: FormeCaisse, id: String, o: Dictionary, insert := 0.0) -> void:
 	var course := id == "rr2"
 	var demi := S.hw * (0.62 if course else 0.5)
 	var haut := 0.15 if course else 0.115
 	var y := S.gc - 0.005
+	# ni sur la plaque, quand elle est dans le bouclier
+	haut = clampf(minf(insert - y - 0.035, float(S.reperes.plaque_ar[0].y) - 0.078 - 0.042 - y), haut, haut + 0.09)
 	var bord := func(x: float) -> float: return _face(S, false, x, S.gc + haut + 0.02)
 	# fond sombre : habille le dessous puis la face du bouclier, à 1,2 cm de la tôle
 	var y_bout := S.yfl(S.zr + 0.04) + 0.02
@@ -372,6 +375,20 @@ static func boites_de_feux(modele: Dictionary) -> Array[AABB]:
 		if absf(b.get_center().x) > b.size.x * 0.5:      # pas les bandeaux qui traversent
 			l.append(b)
 	return l
+
+
+## Haut de l'insert sombre au milieu du bouclier arrière (0 s'il n'y en a pas, ou s'il va plus haut que le bouclier).
+static func haut_d_insert(modele: Dictionary) -> float:
+	var S: FormeCaisse = modele.S
+	var haut := 0.0
+	for g: GeoVoiture in modele.pieces_caisse.dark + modele.pieces_caisse.trim:
+		var b := g.boite_englobante()
+		if b.get_center().z > S.zr + 0.4 or b.size.x < 0.1 or b.position.y > S.gc + 0.2 or b.position.x > 0.0 or b.end.x < 0.0:
+			continue
+		for p in g.p:
+			if absf(p.x) < S.hw * 0.6 and p.y < S.gc + 0.28:
+				haut = maxf(haut, p.y)
+	return haut
 
 
 ## Boîte du phare droit (x > 0) : les optiques avant à la hauteur de `phare`.

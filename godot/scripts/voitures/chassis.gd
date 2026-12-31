@@ -300,7 +300,8 @@ static func construire(car: Dictionary, X: Dictionary, fin := false) -> Dictiona
 		base.etiqueter("silencieux")
 		base.tube(K.muff, [xs, gc + 0.09, sil0 + 0.3], [xs, gc + 0.09, zr + 0.5], 0.085, 0.085, 16)
 		base.tube(K.inox, [xs, yP + 0.015, sil0 + 0.32], [xs, gc + 0.09, sil0 + 0.3], 0.026, 0.026, 8)
-		base.tube(K.tail, [xs, gc + 0.09, zr + 0.5], [xs, gc + 0.095, zr + 0.01], 0.035, 0.035, 12)
+		# le tube descend jusqu'à la sortie visible sous le bouclier (PoupeVoiture.echappement)
+		base.tube(K.tail, [xs, gc + 0.09, zr + 0.5], [xs, float(X.get("y_sortie", gc + 0.095)), zr + 0.03], 0.035, 0.035, 12)
 		if fin:
 			for zz: float in [sil0 + 0.297, zr + 0.503]:          # fonds sertis
 				base.tor(K.muff, 0.083, 0.005, xs, gc + 0.09, zz, "z", 24)
