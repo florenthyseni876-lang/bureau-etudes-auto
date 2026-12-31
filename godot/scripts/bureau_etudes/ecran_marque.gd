@@ -264,11 +264,11 @@ func _dernier_trimestre(o: Container) -> void:
 func _qg(o: Container) -> void:
 	var G := e.G
 	if G.over and e.a_part():
-		carte_boutons(o, "Faillite de %s" % G.co, "La trésorerie est restée négative deux trimestres de suite : la société est liquidée.", [], [["Fonder une nouvelle entreprise", func() -> void:
+		carte_boutons(o, "Faillite %s" % OutilsBE.de(str(G.co)), "La trésorerie est restée négative deux trimestres de suite : la société est liquidée.", [], [["Fonder une nouvelle entreprise", func() -> void:
 			fermer()
 			ConstructeurBE.fondation(car)]], ROUGE)
 	elif G.over:
-		carte_boutons(o, "Faillite de %s" % G.co, "La trésorerie est restée négative deux trimestres de suite : la société est liquidée. Vous pourrez fonder une nouvelle marque quand vous remplirez de nouveau les conditions.", [], [["Tourner la page", func() -> void:
+		carte_boutons(o, "Faillite %s" % OutilsBE.de(str(G.co)), "La trésorerie est restée négative deux trimestres de suite : la société est liquidée. Vous pourrez fonder une nouvelle marque quand vous remplirez de nouveau les conditions.", [], [["Tourner la page", func() -> void:
 			confirmer("Clore définitivement %s ? Son histoire ne sera plus consultable." % G.co, "Clore la société", func() -> void:
 				fermer()
 				car.clore_marque())]], ROUGE)

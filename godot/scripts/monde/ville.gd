@@ -459,7 +459,7 @@ func _construire_zones() -> void:
 			continue
 		var devant := _devant(q)
 		if q.type == "terrain":
-			_terrain(q, murs, enseignes)
+			_terrain(q, murs)
 			continue
 		var h := _habillage(q.id)
 		var o := {"x": q.x, "z": q.z, "w": q.w, "d": q.d, "H": q.H, "devant": devant}
@@ -546,7 +546,7 @@ func _bord_rue(v: float, axes: Array[float], sens: int) -> float:
 
 
 ## Terrain industriel à vendre : clôture, panneau sur deux poteaux, citernes et conteneur (js/40 et js/45b).
-func _terrain(q: Dictionary, murs: Node3D, enseignes: Node3D) -> void:
+func _terrain(q: Dictionary, murs: Node3D) -> void:
 	var r := Monde.emprise(q)
 	dalles.append(r)
 	var poteaux: Array = []
@@ -582,7 +582,8 @@ func _terrain(q: Dictionary, murs: Node3D, enseignes: Node3D) -> void:
 		var c := Monde.loc(q, uv.x, uv.y)
 		Outils3D.cylindre(self, 0.5, 1.0, c + Vector3(0, 0.5, 0), Outils3D.materiau(Monde.couleur(0x3a5a8a), 0.5, 0.3), 12)
 	# panneau « À vendre » sur deux poteaux, tourné vers la rue
-	var en := Enseigne.creer(enseignes, String(q.nom).to_upper(), "Renseignements : agence du quartier", Monde.couleur(q.enseigne), Monde.couleur(q.texte), 9.0, 1.7, false)
+	var en := Enseigne.creer(self, "TERRAIN INDUSTRIEL À VENDRE", "Renseignements : agence du quartier", Monde.couleur(q.enseigne), Monde.couleur(q.texte), 9.0, 1.7, false)
+	en.name = "EnseigneTerrain"               # à part : Immobilier la remplace par celle de la marque qui s'y installe
 	_poser_sur_facade(en, q, float(q.H) + 1.6, 0.3)
 	for s: float in [-1.0, 1.0]:
 		var pied := en.position + Vector3(0, -en.position.y * 0.5, s * 4.4)
