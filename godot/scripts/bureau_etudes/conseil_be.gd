@@ -24,16 +24,16 @@ const PLAFOND := 14.0                          ## à partir de cette note, un co
 const PAR_IMAGE := 2                           ## essais par image : l'écran ne se fige pas
 
 
-## Le réglage du bureau d'études qui porte cette clé, avec le nom de son onglet ; {} sinon.
+## Le réglage du bureau d'études qui porte cette clé, avec le nom de son onglet et de sa rubrique ; {} sinon.
 static func reglage(k: String) -> Dictionary:
 	if k == "body":
-		return {"it": {"type": "bodies", "k": "body", "l": "Silhouette", "opts": (OutilsBE.table("BODY") as Dictionary).keys().map(func(b: String) -> Array: return [b, OutilsBE.t("BODY", b).n])}, "onglet": "Carrosserie"}
+		return {"it": {"type": "bodies", "k": "body", "l": "Silhouette", "opts": (OutilsBE.table("BODY") as Dictionary).keys().map(func(b: String) -> Array: return [b, OutilsBE.t("BODY", b).n])}, "onglet": "Carrosserie", "rubrique": "Silhouette"}
 	var ui: Dictionary = OutilsBE.table("UI")
 	for etape: Array in OutilsBE.table("STEPS"):
 		for g: Dictionary in ui.get(etape[0], []):
 			for it: Dictionary in g.items:
 				if it.get("k", "") == k and str(it.type) in ["range", "seg", "toggle"]:
-					return {"it": it, "onglet": str(etape[1])}
+					return {"it": it, "onglet": str(etape[1]), "rubrique": str(g.t)}
 	return {}
 
 
@@ -217,8 +217,8 @@ static func _dire(mission: Dictionary, S0: Dictionary, r0: Dictionary, i: int, p
 		var it: Dictionary = x.reg.it
 		var nom := ConceptionBE.libelle(it, avant) if str(it.type) == "range" else str(it.l)
 		var change := ("à activer" if bool(x.v) else "à couper") if str(it.type) == "toggle" else "de %s à %s" % [_nom_valeur(it, avant[x.k], moteur), _nom_valeur(it, x.v, moteur)]
-		quoi.append("onglet %s, « %s » %s" % [x.reg.onglet, nom, change])
-		sens.append("onglet %s, « %s » %s" % [x.reg.onglet, nom, "est à revoir" if str(it.type) in ["seg", "bodies"] else ((change if str(it.type) == "toggle" else ("à augmenter" if float(x.v) > float(avant[x.k]) else "à baisser")))])
+		quoi.append("onglet %s, rubrique %s, « %s » %s" % [x.reg.onglet, x.reg.rubrique, nom, change])
+		sens.append("onglet %s, rubrique %s, « %s » %s" % [x.reg.onglet, x.reg.rubrique, nom, "est à revoir" if str(it.type) in ["seg", "bodies"] else ((change if str(it.type) == "toggle" else ("à augmenter" if float(x.v) > float(avant[x.k]) else "à baisser")))])
 		avant = x.S
 	var fin: Dictionary = pas[-1].r
 	return {"changes": pas.map(func(x: Dictionary) -> Array: return [x.k, x.v]), "base": "", "avant": r0.note, "apres": fin.note, "promesse": fin.note,
