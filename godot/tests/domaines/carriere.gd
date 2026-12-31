@@ -2728,7 +2728,9 @@ func _test_client_employeur() -> Array:
 	for x: Dictionary in a.ordres.duplicate():
 		a.fermer_a_moi(x)
 	# aller-retour au magasin : court depuis le Garage du Coin, plus long que l'express depuis l'Esplanade
-	r.trajets = float(StockAtelier.magasin_proche("garage1").minutes) < 70.0 and float(StockAtelier.magasin_proche("garage7").minutes) > 90.0 and StockAtelier.magasin_proche("garage9").id == "pieces2"
+	var t1 := float(StockAtelier.magasin_proche("garage1").minutes)      # mesuré par un robot : 33 et 45
+	var t2 := float(StockAtelier.magasin_proche("garage2").minutes)
+	r.trajets = t1 > 40.0 and t1 < 55.0 and t2 > t1 and t2 < 65.0 and float(StockAtelier.magasin_proche("garage7").minutes) + StockAtelier.GAIN_MIN > 90.0 and StockAtelier.magasin_proche("garage9").id == "pieces2"
 	r.duree = StockAtelier.duree(56.0) == "1 h" and StockAtelier.duree(75.0) == "1 h 20" and StockAtelier.duree(41.0) == "50 min"
 	return [r.values().all(func(x: bool) -> bool: return x), "%s ; « %s : %s » puis « %s »" % [r, g.get("titre", ""), g.get("aide", ""), but_patron]]
 
@@ -2754,7 +2756,7 @@ func _test_panier_patron() -> Array:
 	var dit := MotsBE.lu(_panneau())
 	r.panier = "Panier : 2 pièces" in dit and "2 × Alternateur" in dit
 	var b: Array = _panneau().find_children("*", "Button", true, false).filter(func(x: Button) -> bool: return x.text.begins_with("Commander ·"))
-	r.comptoir = "Pressé ?" in dit and "Aller-retour : environ 1 h" in dit and Partie.euros(2.0 * float(Catalogues.piece("alternateur").prix)) in dit
+	r.comptoir = "Pressé ?" in dit and "Aller-retour : environ %s" % StockAtelier.duree(float(StockAtelier.magasin_proche("garage1").minutes)) in dit and Partie.euros(2.0 * float(Catalogues.piece("alternateur").prix)) in dit
 	r.actif = b.size() == 1 and not (b[0] as Button).disabled
 	if r.actif:
 		(b[0] as Button).pressed.emit()

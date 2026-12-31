@@ -74,7 +74,8 @@ const GAIN_MIN := 15.0           ## min : en dessous, aller au magasin ne vaut p
 const MAGASINS := ["pieces", "pieces2", "pieces3", "casse"]      ## ceux qui vendent les pièces d'atelier, en ville et dans les régions
 
 ## Le magasin le plus vite atteint depuis ce garage, et la durée de l'aller-retour en minutes de jeu (une seconde réelle chacune), achat compris :
-## en courant, ou en voiture quand c'est loin. Estimation par les rues, un peu large. {id, nom, minutes}.
+## en courant, ou en voiture quand c'est loin. Mesuré en jeu par un robot qui n'hésite jamais : Garage du Coin 33 s en courant et 101 s en voiture
+## (rejoindre la voiture, feux), Ventoux 45 s en courant ; on compte un quart à une moitié de plus. {id, nom, minutes}.
 static func magasin_proche(lieu: String) -> Dictionary:
 	var ici := Monde.zone(lieu)
 	var mieux := {}
@@ -82,8 +83,10 @@ static func magasin_proche(lieu: String) -> Dictionary:
 		var m := Monde.zone(id)
 		if ici.is_empty() or m.is_empty():
 			continue
-		var d := absf(float(ici.x) - float(m.x)) + absf(float(ici.z) - float(m.z)) + 15.0      # 15 m dans les bâtiments
-		var minutes := 2.0 * minf(d * 1.15 / Pieton.COURSE, 15.0 + d / 9.0) + 15.0
+		var dx := absf(float(ici.x) - float(m.x))
+		var dz := absf(float(ici.z) - float(m.z))
+		var a_pied := (Vector2(dx, dz).length() + 15.0) * 1.2 / Pieton.COURSE      # 15 m dans les bâtiments
+		var minutes := 2.0 * minf(a_pied, 35.0 + (dx + dz) / 9.0) + 8.0
 		if mieux.is_empty() or minutes < float(mieux.minutes):
 			mieux = {"id": id, "nom": str(m.nom), "minutes": minutes}
 	return mieux
