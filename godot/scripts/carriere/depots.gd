@@ -97,7 +97,7 @@ func nouveau_jour(d: int) -> void:
 	for o: Dictionary in a.ordres.duplicate():
 		if o.get("etat", "") == "depot" and d - int(o.depot.jour) >= JOURS:
 			a._faire_partir(o)
-			Interface.notifier("%s est passé reprendre sa voiture (%s). Ce n'est pas grave : ni frais, ni mauvaise note." % [o.client, StockAtelier.nom_lieu(str(o.zone))], "info")
+			Interface.notifier(ReglesAtelier.accord(o.client, "%s est passé(e) reprendre sa voiture (%s). Ce n'est pas grave : ni frais, ni mauvaise note.") % [o.client, StockAtelier.nom_lieu(str(o.zone))], "info")
 
 
 ## Garage vendu : les clients reprennent leurs voitures.

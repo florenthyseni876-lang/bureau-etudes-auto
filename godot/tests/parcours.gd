@@ -198,7 +198,7 @@ func _lire(messages: Array) -> void:
 			neuf.append(t.left(110))
 		if str(m[1]) in ["attention", "alerte"]:
 			var cle := t
-			for x: String in ["trop d'attente à l'accueil", "s'impatiente", "trop d'attente chez", "trop d'attente. Votre", "pièce manquante", "démissionne", "augmentation", "découvert", "manqué", "garantie", "insuffisant"]:
+			for x: String in ["trop d'attente à l'accueil", "s'impatiente", "trop d'attente chez", "trop d'attente au", "trop d'attente. Votre", "pièce manquante", "démissionne", "augmentation", "découvert", "manqué", "garantie", "insuffisant"]:
 				if x in t:
 					cle = x
 			_perdu(cle.left(90))

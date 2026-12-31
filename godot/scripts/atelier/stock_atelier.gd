@@ -52,6 +52,24 @@ static func nom_lieu(lieu: String) -> String:
 	return str(Catalogues.stock().get("lieux", {}).get(lieu, Monde.zone(lieu).get("nom", lieu)))   # régions : nom du lieu
 
 
+## Le nom d'un lieu dans une phrase : « au Garage du Coin », « à l'Atelier de la Rue Basse », « chez Ventoux », « à la villa ».
+static func au(nom: String) -> String:
+	return _article(nom, {"le ": "au ", "la ": "à la ", "l'": "à l'", "Garage": "au Garage", "Grand": "au Grand", "Pavillon": "au Pavillon", "Atelier": "à l'Atelier"}, "chez ")
+
+
+## « du Garage du Coin », « de l'Atelier de la Rue Basse », « de Ventoux », « de la villa ».
+static func du(nom: String) -> String:
+	return _article(nom, {"le ": "du ", "Garage": "du Garage", "Grand": "du Grand", "Pavillon": "du Pavillon", "Atelier": "de l'Atelier"}, "de ")
+
+
+static func _article(nom: String, debuts: Dictionary, sinon: String) -> String:
+	nom = nom.get_slice(" · ", 0)        # « Atelier Éclat · style et carrosserie »
+	for d: String in debuts:
+		if nom.begins_with(d):
+			return str(debuts[d]) + nom.substr(d.length())
+	return sinon + nom
+
+
 ## Pièce « courante » : réapprovisionnée chaque matin pour un salarié (js/59 common).
 static func courante(id: String) -> bool:
 	var p := Catalogues.piece(id)
@@ -206,7 +224,7 @@ func commander(lieu: String, items: Dictionary, mode: String, payeur: String, t_
 		n += int(items[id])
 	var place := libre(lieu) - _en_commande_total(lieu)
 	if n > place:
-		return {"ok": false, "why": "Pas assez de place dans le stock de %s : %d place(s) libre(s) pour %d pièce(s)." % [nom_lieu(lieu), maxi(0, place), n]}
+		return {"ok": false, "why": "Pas assez de place dans le stock %s : %d place(s) libre(s) pour %d pièce(s)." % [du(nom_lieu(lieu)), maxi(0, place), n]}
 	var cout := 0.0
 	if payeur != "emp":
 		for id: String in ids:

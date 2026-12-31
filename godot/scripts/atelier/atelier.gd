@@ -521,7 +521,7 @@ func faire_venir_client(instantane: bool = false, options: Dictionary = {}, zone
 	_scene[ordre.id].conducteur = conducteur
 	conducteur.demarrer(v, chemin.slice(1), cap)
 	conducteur.termine.connect(_client_descend.bind(ordre), CONNECT_ONE_SHOT)
-	Interface.notifier("%s arrive au %s avec sa %s : %s" % [ordre.client, g.nom, nom_voiture(ordre), demande_dite(ordre)], "info")
+	Interface.notifier("%s arrive %s avec sa %s : %s" % [ordre.client, StockAtelier.au(g.nom), nom_voiture(ordre), demande_dite(ordre)], "info")
 	return ordre
 
 

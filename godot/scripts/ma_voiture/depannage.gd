@@ -550,7 +550,7 @@ func remorquer() -> String:
 	stats.remorques = int(stats.remorques) + 1
 	stats.gains = float(stats.gains) + gratif + plus
 	a.reputation = clampf(ReglesAtelier.r2(a.reputation + 1.5), 0.0, 100.0)
-	Interface.notifier("%s est remorqué jusqu’à %s : sa voiture est maintenant une cliente du garage." % [nom, g.nom], "bien")
+	Interface.notifier(ReglesAtelier.accord(nom, "%s est remorqué(e) %s : sa voiture est maintenant une cliente du garage.") % [nom, StockAtelier.au(g.nom)], "bien")
 	return "" if not o.is_empty() else "Le garage n’a pas pu prendre la voiture."
 
 
