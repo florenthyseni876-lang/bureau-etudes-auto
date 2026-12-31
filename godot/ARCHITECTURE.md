@@ -599,6 +599,9 @@ Le test noyau « Recommencer la partie 5 fois » le vérifie : y ajouter tout no
   boucler sans fin et le jeu ne se ferme plus : défaut de Godot, expliqué dans `scripts/son/flux_genere.gd`).
 - **Démarrage** : `scripts/ui/demarrage.gd` et les autoloads sont lus avant la première image. Ils ne nomment jamais une classe du jeu
   (`Jeu`, `Atelier`…) : une seule suffit pour que Godot lise les 280 scripts avant d'afficher quoi que ce soit (essai `demarrage`).
+  « Nouvelle partie » passe par le même écran (`EcranDemarrage.par_dessus`). « Charger la partie » non : relire une sauvegarde sur place prend
+  quelques dizaines de millisecondes. La lecture se fait dans un `Thread` à nous, jamais par `ResourceLoader.load_threaded_request` : Godot
+  4.7.2 y perd des objets et échoue si l'on quitte pendant ce temps. Aucune étape ne doit dépasser une demi-seconde : la couper par `etape`.
   Une étape longue de `Jeu._ready` ou `Ville._ready` se coupe par `if etape.is_valid(): await etape.call(…)` ; sans écran, tout se
   bâtit d'un trait, comme dans les tests.
 - **`GardeAudio`** (autoload) : prend et rend le verrou du son à chaque image. Ne pas le retirer : sans lui, Godot 4.7.2 peut libérer

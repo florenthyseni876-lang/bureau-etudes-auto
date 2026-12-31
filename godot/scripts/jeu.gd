@@ -120,13 +120,17 @@ func _ready() -> void:
 
 
 ## La voiture du joueur (0,4 s de calcul) se bâtit dans un autre fil pendant que la ville se construit : la vieille
-## Noroît du départ, et celle de la partie à reprendre.
+## Noroît du départ, et celles de la partie à reprendre (la sienne, puis les voitures clientes à l'atelier).
 func _preparer_ma_voiture() -> void:
 	FabriqueVoitures.preparer(str(Concessions.VIEILLE.model))
 	if reprendre_sauvegarde:
 		var sections: Variant = Sauvegarde.lire_fichier(Sauvegarde.fichier).get("sections")
 		if sections is Dictionary and sections.get("carriere") is Dictionary and sections.carriere.get("car") is Dictionary:
 			FabriqueVoitures.preparer(str(sections.carriere.car.get("model", "")))
+		if sections is Dictionary and sections.get("atelier") is Dictionary and sections.atelier.get("ordres") is Array:
+			for o: Variant in sections.atelier.ordres:
+				if o is Dictionary:
+					FabriqueVoitures.preparer(str(o.get("mdl", "")))
 
 
 ## Découvre et branche les modules de domaine (fichiers modules/*.gd héritant de ModuleDomaine).
