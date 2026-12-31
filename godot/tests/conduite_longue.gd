@@ -113,11 +113,13 @@ func _derouler() -> void:
 
 
 func _poser_les_sondes() -> void:
-	var premiere := Sonde.new()
-	premiere.nom = "suites d'attente"
-	premiere.banc = self
-	jeu.add_child(premiere)
-	jeu.move_child(premiere, 0)
+	for ph: bool in [true, false]:
+		var premiere := Sonde.new()
+		premiere.nom = "avant (nœuds libérés à la fin de l'image précédente)" if ph else "suites d'attente"
+		premiere.banc = self
+		premiere.physique = ph
+		jeu.add_child(premiere)
+		jeu.move_child(premiere, 0)
 	for ph: bool in [false, true]:
 		for n: Node in jeu.get_children():
 			if n is Sonde:
@@ -189,14 +191,16 @@ func _atelier(duree: float) -> void:
 		if k % 1200 == 1199:
 			_notes.append("ENREGISTREMENT")
 			Sauvegarde.enregistrer_en_fond()
-		if k % 1500 == 600:
+		if k % 1500 == 600 and PrechauffageVoitures.pret(jeu):      # comme en jeu : personne n'arrive avant que les modèles soient prêts
 			_notes.append("CLIENT")
 			a.deposer("garage1")
 		await get_tree().process_frame
 	for nuit in 3:
-		Partie.minute = 1380.0
-		for i in 60:
-			await get_tree().process_frame
+		while Partie.minute < 1380.0:
+			_notes.append("HEURE SAUTÉE")
+			Partie.minute += 60.0
+			for i in 20:
+				await get_tree().process_frame
 		_notes.append("COUCHER")
 		car.immo.dormir("appart")
 		for i in 240:
