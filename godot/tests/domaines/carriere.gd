@@ -70,6 +70,9 @@ func tests() -> Array:
 		["Bureau du patron : « Commander des pièces » s'ouvre avec ce qui manque aux voitures, prêt à commander ; « repartie » au féminin", _test_panier_patron],
 		["Un pont réservé au patron qui travaille dans son garage : l'équipe garde les autres ; employé ailleurs, tous ; voiture déjà posée finie ; garage à un pont inchangé ; dit au recrutement", _test_pont_reserve],
 		["Employé et patron : un client attend chez l'employeur, l'objectif y mène ; pas avec une voiture commencée ni une pièce en main ; retour aux buts de patron ; le comptoir du magasin conseillé seulement s'il fait gagner du temps", _test_client_employeur],
+		["Épargner pour sa marque ou un autre garage : nom à 25 %, usine à 50 %, voiture à 75 %, garage à voir à la moitié de l'apport ; laissées de côté, elles ne cachent rien", _test_etapes_epargne],
+		["Idées du soir, une fois les conseils dits : seulement ce qui est possible, une tous les quatre jours, à tour de rôle, jamais la même avant seize jours ; « Aucun but » les fait taire", _test_idees_du_soir],
+		["Fonder sa marque avec la voiture déjà dessinée : reprise, ce que la marque ne sait pas fabriquer remplacé et dit ; page blanche au choix ; budget inchangé", _test_dessin_repris],
 		["Voiture d'un client de l'équipe : pas posée sur le pont pendant que le joueur manœuvre dans la cour ou le garage, 60 s au plus ; rien de perdu", _test_pas_devant_le_joueur],
 	]
 
@@ -2685,6 +2688,185 @@ func _test_pont_reserve() -> Array:
 	return [r.values().all(func(x: bool) -> bool: return x), "%s ; « %s »" % [r, conseil]]
 
 
+func _test_etapes_epargne() -> Array:
+	var car := _devenir_patron()
+	var a := jeu.atelier
+	var r := {}
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x)
+	a.stock.cmd.clear()
+	car.c.stats.merge({"jobs": 40, "vid": 3, "paid": 40, "depots": 1}, true)
+	a.reputation = 100.0
+	a.xp = {"entretien": 900.0, "moteur": 900.0}
+	car.c.libre = null
+	car.immo.s.brand = ""
+	Partie.jour = 40
+	Partie.minute = 660.0
+	car.societe("garage1").ex.debut = 5
+	var ids := func() -> Array: return car.objectifs().map(func(g: Dictionary) -> String: return str(g.id)).filter(func(i: String) -> bool: return i.begins_with("etape:"))
+	Partie.argent = 3000.0
+	r.rien = ids.call() == []
+	Partie.argent = 4000.0                    # la moitié des 7 600 € d'apport
+	r.garage = ids.call() == ["etape:garage5"] and car.objectif_courant().zone == "garage5"
+	PanneauxImmo.fiche(car, "garage5")
+	Interface.fermer_tout()
+	r.garage_vu = ids.call() == []
+	Partie.argent = 12500.0
+	r.nom = ids.call() == ["etape:nom"] and car.objectif_courant().zone == "terrain" and "26" in str(car.objectif_courant().aide)
+	PanneauxImmo.terrain(car)
+	var champ := _panneau().find_children("*", "LineEdit", true, false)[0] as LineEdit
+	champ.text = "Automobiles du Test"
+	_panneau().appuyer("Enregistrer le nom")
+	Interface.fermer_tout()
+	r.nom_garde = str(car.immo.s.brand) == "Automobiles du Test" and ids.call() == []
+	Partie.argent = 25000.0
+	r.usine = ids.call() == ["etape:usine"]
+	Partie.emettre("carriere:entre_usine", {"bien": "usine1"})
+	r.usine_vue = ids.call() == []
+	Partie.argent = 37000.0
+	r.voiture = ids.call() == ["etape:voiture"] and car.objectif_courant().zone == "bureau"
+	car.c.libre = {}
+	var e := LibreBE.new(car.c.libre)
+	r.ouvrir_ne_suffit_pas = ids.call() == ["etape:voiture"]
+	e.charger_base((e.table("PRESETS") as Dictionary).keys()[-1])
+	r.dessinee = ids.call() == []
+	# laissée de côté : elle quitte l'écran au bout de cinq jours, et reste dans la liste
+	car.c.libre = null
+	car._minuterie = 0.0
+	await _images(3)
+	r.a_l_ecran = str(car.objectif_courant().get("id", "")) == "etape:voiture"
+	Partie.jour = 45
+	r.lassee = str(car.objectif_courant().get("id", "")) != "etape:voiture" and ids.call() == ["etape:voiture"]
+	Partie.jour = 40
+	var d: Dictionary = JSON.parse_string(JSON.stringify(car.ecrire()))
+	car.lire(d)
+	r.relue = (car.c.etapes as Dictionary).has("etape:voiture") and str(car.immo.s.brand) == "Automobiles du Test"
+	Partie.argent = 900.0
+	car.immo.s.brand = ""
+	car.c.erase("etapes")
+	for k: String in ["usine_vue", "vu_garage5"]:
+		car.c.stats.erase(k)
+	return [r.values().all(func(x: bool) -> bool: return x), str(r)]
+
+
+func _test_dessin_repris() -> Array:
+	var car := _car()
+	var a := jeu.atelier
+	var r := {}
+	var garde: Dictionary = JSON.parse_string(JSON.stringify(car.ecrire()))
+	car.c.coin = true
+	car.embaucher("patron")
+	a.reputation = 100.0
+	a.xp = {"moteur": ReglesCarriere.xp_niveau(8)}
+	Partie.argent = 60000.0
+	car.c.libre = {}
+	var libre := LibreBE.new(car.c.libre)
+	libre.charger_base("supercar")
+	libre.S.name = "Mon idée"
+	libre.calculer()
+	r.fondee = car.fonder_marque("Automobiles du Test")
+	var e := car.marque
+	var caisse := float(e.G.cash)
+	var ecran := EcranMarque.ouvrir(car)
+	ecran.nouvelle_voiture()
+	await _images(3)
+	r.propose = "Partir de « Mon idée »" in MotsBE.lu(_panneau())
+	_panneau().appuyer("Partir de mon dessin")
+	await _images(3)
+	var dit := MotsBE.lu(_panneau())
+	r.liste = "Remplacé" in dit or "Rien n'a dû être remplacé" in dit
+	r.reprise = e.S.name == "Mon idée" and e.S.body == "supercar" and e.S.config == "V12" and int(e.G.wiz.max) == 0
+	r.budget = float(e.G.cash) == caisse
+	var ep := e.epoque()
+	r.permis = (OutilsBE.table("ERA_BASE") as Dictionary).keys().all(func(k: String) -> bool: return EpoquesBE.verrou(k, e.S[k], ep).is_empty() or e.S[k] is bool and not e.S[k])
+	# une marque qui n'a encore rien recherché : chaque remplacement est dit, et permis
+	var techs: Variant = e.G.techs
+	var an := int(e.G.y)
+	e.G.techs = []
+	e.G.y = 1985
+	var l := e.concevoir_dessin(car.c.libre.S)
+	ecran = EcranMarque.ouvrir(car)
+	ecran.montrer_remplacements(l)
+	dit = MotsBE.lu(_panneau())
+	Interface.fermer_tout()
+	ep = e.epoque()
+	r.remplace = l.size() >= 4 and "Remplacé" in dit and "→" in dit and e.S.chassis != "carbon" and l.any(func(x: String) -> bool: return x.begins_with("Carrosserie, « Châssis » : Monocoque carbone →"))
+	var verrous := func() -> Array: return (OutilsBE.table("ERA_BASE") as Dictionary).keys().filter(func(k: String) -> bool: return not (e.S[k] is bool and not e.S[k]) and not EpoquesBE.verrou(k, e.S[k], ep).is_empty())
+	var du_dessin: Array = verrous.call()
+	e.concevoir()                          # rien de plus que ce qu'une page blanche contient déjà cette année-là
+	r.comme_une_page_blanche = du_dessin.all(func(k: String) -> bool: return verrous.call().has(k))
+	e.G.techs = techs
+	e.G.y = an
+	r.dessin_intact = car.c.libre.S.chassis == "carbon" and car.c.libre.S.name == "Mon idée"
+	r.une_fois = ecran.dessin().is_empty()
+	Interface.fermer_tout()
+	# la page blanche, au choix
+	e.G.erase("dessin_repris")
+	e.G.wiz = null
+	ecran = EcranMarque.ouvrir(car)
+	ecran.nouvelle_voiture()
+	await _images(3)
+	r.page_blanche = _panneau().appuyer("Page blanche") and e.S.name != "Mon idée" and e.S.body != "supercar"
+	Interface.fermer_tout()
+	await _images(2)
+	car.lire(garde)
+	car.c.libre = null
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; %s" % [r, dit.replace("\n", " / ").left(900)]]
+
+
+func _test_idees_du_soir() -> Array:
+	var car := _devenir_patron()
+	var a := jeu.atelier
+	var r := {}
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x)
+	a.stock.cmd.clear()
+	jeu.descendre()
+	car.c.stats.merge({"jobs": 40, "vid": 3, "paid": 40, "depots": 1}, true)
+	car.c.dipl.merge({"cap": 1, "bts": 1, "ing": 1}, true)
+	car.c.libre = null
+	a.reputation = 100.0
+	a.xp = {"entretien": 900.0, "moteur": 900.0, "liaison": 900.0, "diagnostic": 900.0}
+	Partie.argent = 60000.0
+	car.c.soirs = SoireesLibres.etat_neuf()
+	car.c.soirs.dites = SoireesLibres._phrases(car).keys()
+	var dits := []
+	Interface.detournees = dits
+	var soir := func(j: int) -> String:
+		dits.clear()
+		Partie.jour = j
+		Partie.minute = 21.0 * 60.0
+		SoireesLibres.avancer(car)
+		SoireesLibres.avancer(car)
+		return "|".join(dits.map(func(x: Array) -> String: return x[0]))
+	r.trop_tot = soir.call(19) == ""
+	var l := {}
+	for j in range(20, 52):
+		var t: String = soir.call(j)
+		if t != "":
+			l[j] = t
+	var jours: Array = l.keys()
+	r.espacees = jours.size() >= 6 and range(1, jours.size()).all(func(i: int) -> bool: return jours[i] - jours[i - 1] >= 4)
+	r.une_a_la_fois = l.values().all(func(t: String) -> bool: return not "|" in t and t.begins_with("Soirée libre ? "))
+	r.jamais_trop_vite = jours.all(func(j: int) -> bool: return jours.all(func(k: int) -> bool: return j == k or absi(j - k) >= 16 or l[j] != l[k]))
+	r.varie = l.values().any(func(t: String) -> bool: return "centre technique vous engagerait" in t) and l.values().any(func(t: String) -> bool: return "est à votre portée" in t) and l.values().any(func(t: String) -> bool: return "région à découvrir" in t)
+	# vrai seulement : fait, ce n'est plus proposé
+	car.c.regions = Regions.instance.regions.map(func(x: Dictionary) -> String: return str(x.id))
+	car.c.libre = {"S": {}}
+	car.c.dipl.erase("ing")
+	Partie.argent = 100.0
+	r.rien_de_faux = not ["region", "dessin", "ingenieur", "logement"].any(func(i: String) -> bool: return SoireesLibres._idees(car).has(i))
+	car.c.soirs = SoireesLibres.etat_neuf()
+	car.c.soirs.dites = SoireesLibres._phrases(car).keys()
+	car.choisir_but(Carriere.AUCUN_BUT)
+	r.silence = soir.call(80) == ""
+	car.choisir_but("")
+	car.c.erase("regions")
+	car.c.libre = null
+	Interface.detournees = null
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; %s" % [r, " / ".join(jours.map(func(j: int) -> String: return "j%d %s" % [j, l[j]]))]]
+
+
 func _test_client_employeur() -> Array:
 	var car := _devenir_patron()
 	var a := jeu.atelier
@@ -2823,12 +3005,25 @@ func _test_buts_cumul() -> Array:
 	s.ex.ca = 14000.0                 # les dividendes, 30 % retenus, suffiraient à l'apport
 	s.compte = 12000.0
 	r.deja_assez = "vous l'avez déjà" in str(car._but_garage().manque[-1])
+	# un but prêt laissé de côté : après quelques jours, on rappelle qu'il y en a d'autres
+	a.reputation = 100.0
+	a.xp = {"entretien": 900.0, "moteur": 900.0}
+	Partie.argent = 60000.0
+	car.c.but_vu = {"titre": str(car.objectif_courant().titre), "jour": Partie.jour - 2}
+	r.pas_lasse = not "Pas envie" in str(car.objectif_courant().aide)
+	car.c.but_vu.jour = Partie.jour - 5
+	r.lasse = "Pas envie ? Choisissez un autre but" in str(car.objectif_courant().aide)
+	Partie.argent = 900.0
 	# salarié du garage, et où l'on en est
 	car.employes.G("garage1").cv.append(ReglesEmployes.cv(car.employes.rnd, "garage1", "mecanicien", 0.5, "cvb", Partie.jour))
 	car.employes.embaucher("garage1", "cvb", 2100.0)
 	car.patron.G("garage1").obj = {"premier": 1, "equipe2": 1, "reserve": 1}
 	var grandir := str(car._but_grandir("garage1").manque[0])
 	r.avancement = "25 voitures rendues par l'équipe — 0 pour l'instant" in grandir
+	car.patron.G("garage1").obj = {"premier": 1, "reserve": 1, "v25": 1, "benef7": 1, "rep60": 1, "v100": 1, "benef30": 1}
+	r.plus_de_but = car._but_grandir("garage1").is_empty() and str(car.objectifs()[0].id).begins_with("garage:")      # « deux salariés » seul, déconseillé ici : rien
+	car.patron.G("garage1").obj = {"premier": 1, "equipe2": 1, "reserve": 1}
+	r.par_jour = absf(Immobilier.par_jour(Immobilier.bien("garage7")) - (1256.0 + 1900.0 / 7.0)) < 2.0
 	# employé ailleurs, son garage continue
 	car.embaucher("ventoux")
 	car.c.dipl.merge({"cap": 1, "bts": 1, "ing": 1}, true)
@@ -2841,7 +3036,7 @@ func _test_buts_cumul() -> Array:
 	var fiche := ""
 	# une voiture déposée à son garage n'empêche pas de dire où trouver la pièce de celle qui attend chez Ventoux
 	Partie.argent = 900.0
-	var dep := a.deposer("garage1", {"travaux": ["batterie"], "rend": false})
+	var dep := a.deposer("garage1", {"travaux": ["batterie"], "mdl": "p208", "rend": false})
 	while a.stock.prendre("garage2", "alternateur"):
 		pass
 	var o := a.faire_venir_client(true, {"travaux": ["alternateur"], "nom": "Alternateur", "mdl": "clio4", "rend": false}, "garage2")

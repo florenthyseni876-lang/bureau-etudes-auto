@@ -612,6 +612,32 @@ func concevoir(modele: Dictionary = {}) -> void:
 	calculer()
 
 
+## Part d'une voiture dessinée avant la fondation, au bureau d'études libre : ce qui n'est pas encore permis (année, recherche) est remplacé par
+## ce que l'époque connaît de plus proche. Renvoie ce qui a changé : [« Carrosserie, « Châssis » : Monocoque carbone → Monocoque acier », …].
+## Ni le budget ni les prix n'en dépendent.
+func concevoir_dessin(dessin: Dictionary) -> Array:
+	charger_conception(dessin)
+	var avant: Dictionary = S.duplicate(true)
+	EpoquesBE.corriger(S, epoque())
+	OutilsBE.corriger(S)
+	EpoquesBE.corriger(S, epoque())
+	_sans_cliquetis()
+	G.wiz = {"max": 0}
+	G.dessin_repris = true
+	calculer()
+	var l := []
+	for k: String in avant:
+		var reg := ConseilBE.reglage(k)
+		if reg.is_empty() or avant[k] == S[k]:
+			continue
+		var it: Dictionary = reg.it
+		var a := ConseilBE._nom_valeur(it, avant[k], moteur)
+		var b := ConseilBE._nom_valeur(it, S[k], moteur)
+		if a != b:
+			l.append("%s, « %s » : %s → %s" % [reg.onglet, ConceptionBE.libelle(it, S) if str(it.type) == "range" else str(it.l), a, b])
+	return l
+
+
 ## Le prototype repart avec un moteur neuf : autre voiture ou autre moteur. Un simple réglage ne répare rien.
 func moteur_neuf() -> void:
 	usure.dmg = {}

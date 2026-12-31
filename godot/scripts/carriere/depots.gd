@@ -84,6 +84,8 @@ func passer(zone: String) -> bool:
 	var a := carriere.jeu.atelier
 	var o := a.deposer(zone)
 	if not o.is_empty():
+		if not carriere.c.stats.has("depot_vu"):
+			carriere.c.stats.depot_vu = Partie.jour      # le premier : PremiersPasPatron en parle quelques jours
 		var n := en_attente(zone).size()
 		Interface.notifier("%s a déposé sa voiture à votre garage (%s) : la clé est au comptoir%s." % [o.client, StockAtelier.nom_lieu(zone), "" if n < 2 else ", %d voitures vous attendent" % n], "info")
 	return true

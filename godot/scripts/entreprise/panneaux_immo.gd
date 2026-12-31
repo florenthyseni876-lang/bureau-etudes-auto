@@ -49,6 +49,8 @@ static func fiche(car: Carriere, id: String) -> Panneau:
 		return siege(car, id)
 	var im := car.immo
 	var p := Immobilier.bien(id)
+	if p.get("kind", "") == "garage" and not im.a(id):
+		car.c.stats["vu_" + id] = Partie.jour      # « Voir le garage à vendre » (Carriere._etapes_epargne)
 	var w := im.titre(id)
 	var loue: bool = w.get("mode", "") == "loc"
 	var pan := Panneau.creer(str(p.nom) + ("" if im.a(id) else " · À vendre"), "%s · vous avez %s" % [Immobilier.GENRE[p.kind], _e(Partie.argent)])
@@ -82,7 +84,8 @@ static func fiche(car: Carriere, id: String) -> Panneau:
 		if p.has("loyer"):
 			b.append(["Louer (caution %s)" % _e(Immobilier.caution(p)), func() -> void: agir.call(im.acheter(id, "rent")), im.raison_achat(id, "rent") == ""])
 		PanneauxPatron._carte_boutons(pan, o, "Acheter", ("" if ok else "Vous ne remplissez pas encore toutes les conditions : avancez dans votre carrière puis revenez. ") \
-			+ "Crédit : apport de 20 %% (%s), le reste (%s) est emprunté sur %d jours et remboursé chaque jour." % [_e(Immobilier.apport(p)), _e(float(p.prix) - Immobilier.apport(p)), int(p.credit)], [], b)
+			+ "Crédit : apport de 20 %% (%s), le reste (%s) est emprunté sur %d jours et remboursé chaque jour. Avec les charges, comptez environ %s par jour%s" % [_e(Immobilier.apport(p)), _e(float(p.prix) - Immobilier.apport(p)), int(p.credit), _e(ceilf(Immobilier.par_jour(p))),
+				", plus les salaires, sur le compte du garage. Il démarre à 0 € : apportez-y de quoi tenir une semaine (%s) et recruter." % _e(ceilf(Immobilier.par_jour(p) * 7.0 / 100.0) * 100.0) if p.kind == "garage" else "."], [], b)
 		var duo := car.jeu.get_node_or_null("PartieADeux") as PartieADeux
 		if duo and duo.a_deux() and p.kind == "garage":
 			pan.carte(o, "Acheter à deux avec %s" % duo.ami, "Chacun apporte une somme (au moins %s à vous deux), le reste est emprunté. Vos parts suivent vos apports." % _e(Immobilier.apport(p)), [],
@@ -242,10 +245,8 @@ static func bureau_etudes(car: Carriere, id: String) -> Panneau:
 		champ.text = str(im.s.get("brand", ""))
 		champ.placeholder_text = "Automobiles…"
 		o.add_child(champ)
-		var garder := func(_t := "") -> void:
-			im.s.brand = champ.text.strip_edges()
-			Interface.notifier("Nom de la marque enregistré : %s." % im.s.brand if im.s.brand != "" else "Aucun nom saisi : « Automobiles Nouvelles » sera utilisé.", "bien")
-		champ.text_submitted.connect(garder)
+		var garder := _garder_le_nom.bind(car, champ)
+		champ.text_submitted.connect(func(_t: String) -> void: garder.call())
 		_fonder(car, pan, o, float(i.capital), id, champ, [["Enregistrer le nom", garder]])
 	else:
 		pan.carte(o, "Cette usine est à vendre · %s" % _e(i.prix), "Vous visitez avec l'agent de l'agence. Une fois propriétaire, vous choisirez ici le nom de votre marque.", [], [["Voir la fiche d'achat", func() -> void:
@@ -254,6 +255,13 @@ static func bureau_etudes(car: Carriere, id: String) -> Panneau:
 	pan.bouton_pied("Fermer", pan.fermer, true)
 	Interface.ouvrir(pan)
 	return pan
+
+
+## Le nom choisi avant la fondation est gardé dans la partie ; il est proposé au terrain comme au bureau d'études de l'usine.
+static func _garder_le_nom(car: Carriere, champ: LineEdit) -> void:
+	var s := car.immo.s
+	s.brand = champ.text.strip_edges()
+	Interface.notifier("Nom de la marque enregistré : %s." % s.brand if s.brand != "" else "Aucun nom saisi : « Automobiles Nouvelles » sera utilisé.", "bien")
 
 
 ## Carte « Fonder la marque » : conditions, investisseurs, bouton. `champ` = saisie du nom, ou null.
@@ -285,7 +293,8 @@ static func terrain(car: Carriere) -> Panneau:
 	champ.text = str(car.immo.s.get("brand", ""))
 	champ.placeholder_text = "Automobiles…"
 	o.add_child(champ)
-	_fonder(car, pan, o, float((ReglesCarriere.donnees().fondation as Dictionary).capital), "", champ, [])
+	_fonder(car, pan, o, float((ReglesCarriere.donnees().fondation as Dictionary).capital), "", champ, [["Enregistrer le nom", _garder_le_nom.bind(car, champ)]] if car.marque.G.is_empty() else [])
+	champ.text_submitted.connect(func(_t: String) -> void: _garder_le_nom(car, champ))
 	pan.bouton_pied("Fermer", pan.fermer, true)
 	Interface.ouvrir(pan)
 	return pan

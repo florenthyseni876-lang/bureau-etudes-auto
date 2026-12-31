@@ -55,6 +55,11 @@ static func apport(p: Dictionary) -> float:
 	return rond(float(p.prix) * 0.2)
 
 
+## Ce que coûte chaque jour un bien acheté à crédit : remboursement et charges, salaires non compris.
+static func par_jour(p: Dictionary) -> float:
+	return float(ReglesCarriere.pret(float(p.prix) - apport(p), int(p.credit)).per) + float(p.charges) / 7.0
+
+
 static func caution(p: Dictionary) -> float:
 	return 2.0 * float(p.get("loyer", 0.0))
 
