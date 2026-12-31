@@ -17,7 +17,7 @@ func tests() -> Array:
 		["Deux vidanges en même temps : l'aide montre toujours quoi faire sur la voiture qu'elle suit, première ou seconde", _test_deux_vidanges],
 		["Quitter son poste se fait dans « Ma carrière », après confirmation ; heure promise sur la fiche ; servantes du mur utiles", _test_poste],
 		["Garage tout juste acheté, compte vide : la fenêtre de commande propose d'y mettre de son argent, puis la commande passe ; au magasin, le refus dit pourquoi", _test_compte_vide],
-		["Établi : toutes les pièces usagées jetées d'un clic ; la pièce neuve et celle que le client veut récupérer restent", _test_ferraille],
+		["Établi : toutes les pièces usagées jetées d'un clic ; la pièce neuve et celle que le client veut récupérer restent ; jeter une pièce neuve se confirme", _test_ferraille],
 	]
 
 
@@ -575,5 +575,20 @@ func _test_ferraille() -> Array:
 	var clic := p.appuyer("Jeter les 2 pièces usagées")
 	await _images(1)
 	var reste: Array = a.inventaire.objets.map(func(it: Dictionary) -> String: return it.id)
+	# la pièce neuve : « Garder » la garde, « Jeter » la jette, une seule question
+	var garde := false
+	var jetee := false
+	for choix: String in ["Garder", "Jeter"]:
+		(Interface.panneau_actif() as Panneau).appuyer("Jeter")
+		await _images(2)
+		var q := Interface.panneau_actif() as Panneau
+		var demande: bool = q.titre == "Jeter cette pièce neuve ?" and a.inventaire.objets.size() == 2
+		q.appuyer(choix)
+		await _images(2)
+		var la: bool = a.inventaire.trouver("neuve", "turbo") >= 0
+		if choix == "Garder":
+			garde = demande and la
+		else:
+			jetee = demande and not la and a.inventaire.objets.size() == 1
 	Interface.fermer_tout()
-	return [clic and reste == ["turbo", "batterie"], "bouton : %s ; restent : %s" % [clic, ", ".join(reste)]]
+	return [clic and reste == ["turbo", "batterie"] and garde and jetee, "bouton : %s ; restent : %s ; pièce neuve gardée %s, jetée après la question %s" % [clic, ", ".join(reste), garde, jetee]]
