@@ -105,7 +105,7 @@ func _but(p: Police, ici: Vector2, cap: Vector2, rng: RandomNumberGenerator) -> 
 
 
 ## Une fuite : {trajet, niveau, graine, fin (« semée », « pris », « encore »), t (s), vu (s), mur (s : le plus long arrêt d'une voiture hors
-## des rues, joueur en vue), triche (s : une voiture l'a suivi sans que personne ne le voie)}.
+## des rues, joueur en vue), piste (m/s : au plus vite en suivant sa trace), triche (s : une voiture l'a suivi sans que personne ne le voie)}.
 func fuir(trajet: int, niveau: int, graine: int) -> Dictionary:
 	var p := jeu.get_node("Police") as Police
 	var circulation := jeu.get_node("Circulation") as Circulation
@@ -149,6 +149,7 @@ func fuir(trajet: int, niveau: int, graine: int) -> Dictionary:
 	var arrets := {}
 	var mur := 0.0
 	var triche := 0.0
+	var piste := 0.0
 	const DT := 1.0 / 60.0
 	while t < DUREE and p.affaire and p.affaire.phase in ["sommation", "poursuite"]:
 		var ph := v.physique
@@ -195,6 +196,8 @@ func fuir(trajet: int, niveau: int, graine: int) -> Dictionary:
 			var hors := p.routes.proche(Vector2(w.x, w.z), NAN, 9.0, true).is_empty()
 			arrets[w] = float(arrets.get(w, 0.0)) + DT if absf(w.v) < 0.6 and hors and p.affaire.vu else 0.0
 			mur = maxf(mur, arrets[w])
+			if w.t_piste > 0.0 and w.t_piste < ConduitePolice.DETOUR - 1.5 and hors and p.affaire.vu and w.role == "suiveur" and Vector2(w.x, w.z).distance_to(ici) > 9.0:
+				piste = maxf(piste, absf(w.v))
 			if p.affaire.perdu > 1.0 and w.role != "recherche":
 				triche += DT
 	var fin := "semée" if p.affaire == null else ("encore" if p.affaire.phase in ["sommation", "poursuite"] else "pris")
@@ -202,4 +205,4 @@ func fuir(trajet: int, niveau: int, graine: int) -> Dictionary:
 	Interface.fermer_tout()
 	p.reinitialiser()
 	await get_tree().process_frame
-	return {"trajet": tr[0], "niveau": niveau, "graine": graine, "fin": fin, "t": snappedf(t, 0.1), "vu": snappedf(vu, 0.1), "mur": snappedf(mur, 0.1), "triche": snappedf(triche, 0.1)}
+	return {"trajet": tr[0], "niveau": niveau, "graine": graine, "fin": fin, "t": snappedf(t, 0.1), "vu": snappedf(vu, 0.1), "mur": snappedf(mur, 0.1), "piste": snappedf(piste, 0.1), "triche": snappedf(triche, 0.1)}

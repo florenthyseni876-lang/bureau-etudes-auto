@@ -273,7 +273,7 @@ func _suivre_la_piste(u: UnitePolice, dt: float, joueur_hors_route: bool) -> boo
 	for i in range(piste.size() - 1, -1, -1):
 		var q := police.routes.proche(piste[i], NAN, 9.0, true)
 		if not q.is_empty():
-			aller_par(u, dt, q, 17.0)
+			aller_par(u, dt, police.routes.avancer(q.voie, q.s, 0.0), 17.0)
 			return true
 	return false
 
