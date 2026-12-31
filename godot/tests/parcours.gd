@@ -353,7 +353,7 @@ func _gerer(car: Carriere, z: String) -> void:
 	var voulus := 1 if parcours == "cumul" and Partie.jour < 15 or z != "garage1" else 2      # le jeu prévient : deux ponts, un salarié suffit
 	voulus = maxi(voulus, (jeu.atelier.garages[z] as GarageAtelier).ponts.size() - 1)
 	for x: String in ["seul", "un"]:                       # combien de salariés au plus
-		if x in OS.get_cmdline_user_args():
+		if x in OS.get_cmdline_user_args() and z == "garage1":
 			voulus = mini(voulus, ["seul", "un"].find(x))
 	if eq.effectif(z) < voulus and float(s.compte) > 200.0:
 		var cvs: Array = (eq.G(z).cv as Array).filter(func(x: Dictionary) -> bool: return x.statut in ["nouveau", "garde", "lu"])
