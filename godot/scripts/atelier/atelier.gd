@@ -669,7 +669,8 @@ func ponts_libres(zone: String) -> Array:
 
 
 ## Un client de l'équipe : sa voiture est posée directement sur un pont libre (les salariés l'ont accueilli). `equipe` :
-## {niveaux: Callable(comp) → int, niv_max: int}. Renvoie {} si aucun pont n'est libre ou si aucun travail ne convient.
+## {niveaux: Callable(comp) → int, niv_max: int, accepte: Callable(ordre) → bool, facultatif}. Renvoie {} si aucun pont n'est libre, si aucun
+## travail ne convient, ou si l'équipe n'accepte pas celui-là.
 func client_equipe(zone: String, options: Dictionary, equipe: Dictionary) -> Dictionary:
 	var g: GarageAtelier = garages.get(zone)
 	var libres := ponts_libres(zone)
@@ -686,7 +687,7 @@ func client_equipe(zone: String, options: Dictionary, equipe: Dictionary) -> Dic
 	var o := options.duplicate()
 	o["rend"] = false
 	var ordre := ReglesAtelier.creer_ordre(ctx, o, _rng)
-	if ordre.is_empty():
+	if ordre.is_empty() or equipe.has("accepte") and not bool(equipe.accepte.call(ordre)):
 		return {}
 	ordre["staff"] = true
 	ordre["etat"] = "equipe"
