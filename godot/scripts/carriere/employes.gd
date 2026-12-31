@@ -146,7 +146,7 @@ func arrivees(zid: String, force := -1) -> int:
 	for a: Dictionary in (g.ann as Array).duplicate():
 		if Partie.jour > int(a.fin):
 			(g.ann as Array).erase(a)
-			Interface.notifier("L'annonce « %s » de %s est arrivée à échéance." % [ReglesEmployes.poste(str(a.poste)).nom, _nom_lieu(zid)], "info")
+			Interface.notifier("L'annonce « %s » %s est arrivée à échéance." % [ReglesEmployes.poste(str(a.poste)).nom, StockAtelier.du(_nom_lieu(zid))], "info")
 			continue
 		var lam := ReglesEmployes.lambda_cv(float(a.salaire), str(a.poste), rep, zid)
 		var k := force if force >= 0 else int(floor(lam)) + (1 if float(rnd.call()) < fmod(lam, 1.0) else 0)
@@ -158,7 +158,7 @@ func arrivees(zid: String, force := -1) -> int:
 			i += 1
 	g.cv = (g.cv as Array).filter(func(c: Dictionary) -> bool: return c.statut != "rejete" or Partie.jour - int(c.jour) < 3)
 	if n > 0 and force < 0:
-		Interface.notifier("%d nouveau%s CV pour %s : ouvrez l'ordinateur du bureau." % [n, "x" if n > 1 else "", _nom_lieu(zid)], "info")
+		Interface.notifier("%d nouveau%s CV (%s) : ouvrez l'ordinateur du bureau." % [n, "x" if n > 1 else "", _nom_lieu(zid)], "info")
 	return n
 
 
@@ -300,7 +300,7 @@ func jour_suivant(d: int) -> void:
 					Societe.op(s, -tot, "Salaires de la semaine (%d employé%s, charges comprises)" % [l.size(), "s" if l.size() > 1 else ""], "ch")
 					Interface.notifier("%s : salaires payés par le compte du garage (%s)." % [_nom_lieu(zid), Partie.euros(tot)], "info")
 					if float(s.compte) < 0.0:
-						Interface.notifier("Le compte de %s est à découvert : l'équipe s'inquiète." % _nom_lieu(zid), "attention")
+						Interface.notifier("Le compte %s est à découvert : l'équipe s'inquiète." % StockAtelier.du(_nom_lieu(zid)), "attention")
 						for e: Dictionary in l:
 							e.humeur = maxf(0.0, float(e.humeur) - 10.0)
 		var notes: Array = g.jour.notes
@@ -331,7 +331,7 @@ func jour_suivant(d: int) -> void:
 				Interface.notifier("%s demande une augmentation (%s brut/mois) : voir l'équipe." % [e.nom, Partie.euros(float(e.demande.salaire))], "attention")
 			e.bas = int(e.get("bas", 0)) + 1 if float(e.humeur) < 18.0 else 0
 			if int(e.bas) >= 2 or (e.get("demande") is Dictionary and d - int(e.demande.jour) > 16 and float(e.humeur) < 30.0):
-				Interface.notifier("%s démissionne de %s." % [e.nom, _nom_lieu(zid)], "alerte")
+				Interface.notifier("%s démissionne %s." % [e.nom, StockAtelier.du(_nom_lieu(zid))], "alerte")
 				_liberer(zid, e)
 				e.etat = "parti"
 				(g.staff as Array).erase(e)
@@ -700,7 +700,7 @@ func _patience(zid: String) -> void:
 					_liberer(zid, e)
 			_a().retirer_equipe(o)
 			_a().reputation = _c(ReglesEmployes.r2(_a().reputation - 2.0), 0.0, 100.0)
-			Interface.notifier("%s a repris sa %s : trop d'attente chez %s." % [o.client, _a().nom_voiture(o), _nom_lieu(zid)], "attention")
+			Interface.notifier("%s a repris sa %s : trop d'attente %s." % [o.client, _a().nom_voiture(o), StockAtelier.au(_nom_lieu(zid))], "attention")
 
 
 func _rendez_vous(zid: String) -> void:

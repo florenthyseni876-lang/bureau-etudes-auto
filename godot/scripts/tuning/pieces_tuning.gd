@@ -192,7 +192,7 @@ static func _face(S: FormeCaisse, avant: bool, x: float, y: float) -> float:
 static func bouclier_avant(S: FormeCaisse, id: String, o: Dictionary) -> void:
 	var course := id == "fr2"
 	var y := S.gc + 0.075
-	var demi := S.hw * (0.93 if course else 0.88)
+	var demi := minf(S.hw * (0.93 if course else 0.88), _demi_bouclier(S, y + 0.03) - 0.012)
 	var sortie := 0.085 if course else 0.05
 	# lame : suit le contour du bouclier, bord d'attaque aminci, bouts relevés
 	var ys := y + 0.06
@@ -212,16 +212,30 @@ static func bouclier_avant(S: FormeCaisse, id: String, o: Dictionary) -> void:
 		# prises d'air latérales cerclées de carbone
 		var yp := S.gc + 0.2
 		var c := [Vector2(sg * S.hw * 0.5, yp + 0.055), Vector2(sg * S.hw * 0.82, yp + 0.075), Vector2(sg * S.hw * 0.84, yp - 0.05), Vector2(sg * S.hw * 0.56, yp - 0.055)]
-		o.carbone.append(A.applique(S, true, A.quad(A.elargi(c, 0.014)), 8, 4, A.SAILLIE))
+		var cadre := A.elargi(c, 0.014)
+		o.carbone.append(A.applique(S, true, A.quad(cadre), 8, 4, A.SAILLIE))
+		o.carbone.append(A.chant(S, true, cadre, A.SAILLIE))
 		o.noir.append(A.applique(S, true, A.quad(c), 8, 4, A.SAILLIE + 0.01))
 		for k in 2:   # ailettes horizontales dans la prise d'air
 			var ya := yp + 0.02 - k * 0.04
-			o.carbone.append(A.applique(S, true, A.quad([Vector2(sg * S.hw * 0.52, ya + 0.004), Vector2(sg * S.hw * 0.82, ya + 0.009), Vector2(sg * S.hw * 0.82, ya + 0.001), Vector2(sg * S.hw * 0.52, ya - 0.004)]), 6, 1, A.SAILLIE + 0.022))
+			o.carbone.append(A.applique(S, true, A.quad([Vector2(sg * S.hw * 0.52, ya + 0.004), Vector2(sg * S.hw * 0.82, ya + 0.009), Vector2(sg * S.hw * 0.82, ya + 0.001), Vector2(sg * S.hw * 0.52, ya - 0.004)]), 6, 1, A.SAILLIE + 0.016))
 		# « canards » : petits volets relevés sur l'angle du bouclier
 		for k in 2:
 			var yc := S.gc + 0.3 + k * 0.085
-			var z0 := S.zf - 0.22 - k * 0.03
-			o.carbone.append(_volet(S, sg, z0, yc, 0.24, 0.055, 0.05))
+			# entre l'angle du bouclier et le passage de roue : plus courts quand le porte-à-faux l'est
+			var fin := S.afz + S.arch_r(S.tF.rt) + 0.035
+			var z0 := maxf(S.zf - 0.22 - k * 0.03, minf(S.zf - 0.1, fin + 0.15))
+			o.carbone.append(_volet(S, sg, z0, yc, minf(0.24, z0 - fin), 0.055, 0.05))
+
+
+## Demi-largeur du bouclier avant à la hauteur y, entre le passage de roue et le nez : la lame ne dépasse pas de la tôle.
+static func _demi_bouclier(S: FormeCaisse, y: float) -> float:
+	var x := 0.0
+	var fin := S.afz + S.arch_r(S.tF.rt) + 0.03
+	for k in 7:
+		var z := lerpf(fin, S.zf - 0.05, k / 6.0)
+		x = maxf(x, S.x_flanc(z, maxf(y, S.yfl(z) + 0.02)))
+	return x
 
 
 ## Volet fin accroché au flanc : longueur le long de z, saillie, relevé vers l'arrière.
@@ -260,16 +274,25 @@ static func jupes(S: FormeCaisse, id: String, o: Dictionary) -> void:
 			o.noir.append(plaque(PackedVector2Array([Vector2(b.y + 0.3, y + 0.02), Vector2(b.y + 0.06, y + 0.02), Vector2(b.y + 0.06, y + 0.12), Vector2(b.y + 0.12, y + 0.12)]), xe, 0.008))
 
 
-static func diffuseur(S: FormeCaisse, id: String, o: Dictionary) -> void:
+## `insert` : haut de l'insert sombre d'origine du bouclier (haut_d_insert) ; le cadre le recouvre s'il dépasse un peu.
+static func diffuseur(S: FormeCaisse, id: String, o: Dictionary, insert := 0.0) -> void:
 	var course := id == "rr2"
 	var demi := S.hw * (0.62 if course else 0.5)
 	var haut := 0.15 if course else 0.115
 	var y := S.gc - 0.005
+	# ni sur la plaque, quand elle est dans le bouclier
+	haut = clampf(minf(insert - y - 0.035, float(S.reperes.plaque_ar[0].y) - 0.078 - 0.042 - y), haut, haut + 0.09)
 	var bord := func(x: float) -> float: return _face(S, false, x, S.gc + haut + 0.02)
-	# rampe : du plancher vers le haut du bouclier
-	o.noir.append(GeoVoiture.nappe(16, 4, func(s: float, t: float) -> Vector3:
+	# fond sombre : habille le dessous puis la face du bouclier, à 1,2 cm de la tôle
+	var y_bout := S.yfl(S.zr + 0.04) + 0.02
+	o.noir.append(GeoVoiture.nappe(16, 5, func(s: float, t: float) -> Vector3:
 		var x := lerpf(-demi, demi, s)
-		return Vector3(x, y + 0.02 + haut * t * t, lerpf(S.zr + 0.36, float(bord.call(x)) - 0.03, t)), Vector3(0, -1, -0.6)))
+		var z := lerpf(S.zr + 0.36, S.zr + 0.04, t)
+		return Vector3(x, S.yfl(z) - 0.014, z), Vector3(0, -1, 0)))
+	o.noir.append(GeoVoiture.nappe(16, 5, func(s: float, t: float) -> Vector3:
+		var x := lerpf(-demi, demi, s)
+		var yy := lerpf(y_bout - 0.034, y + haut + 0.03, t)
+		return Vector3(x, yy, minf(S.zr + 0.04, _face(S, false, x, maxf(yy, y_bout)) - 0.012)), Vector3(0, 0, -1)))
 	# cadre qui ferme le haut et les côtés contre le bouclier
 	o.carbone.append(_section_fermee(4, 20, func(s: float, j: int) -> Vector3:
 		var x := lerpf(-demi - 0.02, demi + 0.02, s)
@@ -285,7 +308,8 @@ static func diffuseur(S: FormeCaisse, id: String, o: Dictionary) -> void:
 # ═══════════ Ailes élargies ═══════════
 
 ## Élargisseurs : la tôle s'évase autour de chaque roue de `large` m, puis se retourne vers l'intérieur.
-static func ailes(S: FormeCaisse, id: String, large: float, o: Dictionary) -> void:
+## `feux` : boîtes des optiques (boites_de_feux) ; l'évasement s'arrête avant elles.
+static func ailes(S: FormeCaisse, id: String, large: float, o: Dictionary, feux: Array[AABB] = []) -> void:
 	var kit := id == "ar2"
 	var etendue := 0.13 if kit else 0.07
 	for r: Array in S.roues:
@@ -294,12 +318,12 @@ static func ailes(S: FormeCaisse, id: String, large: float, o: Dictionary) -> vo
 		var R := S.arch_r(rt) - 0.002
 		var plafond := minf(S.hb, S.top(z0)) - 0.05   # l'évasement s'arrête sous le bord du capot
 		for sg: float in [-1.0, 1.0]:
+			var libre := _place_autour(S, z0, rt, R, etendue, plafond, feux.filter(func(b: AABB) -> bool: return b.get_center().x * sg > 0.0))
 			var pt := func(s: float, e: float, relief: float) -> Vector3:   # e : distance au bord du passage de roue
 				var a := lerpf(-0.1, PI + 0.1, s)
-				var place := (plafond - rt) / (0.97 * maxf(0.05, sin(a))) - R
-				var rad := R + e * clampf(place / etendue, 0.2, 1.0)
-				var y := maxf(S.gc + 0.05, rt + rad * sin(a) * 0.97)
+				var rad := R + e * libre[roundi(s * 40.0)]
 				var z := z0 + rad * cos(a)
+				var y := maxf(maxf(S.gc + 0.05, S.yfl(z) + 0.025), rt + rad * sin(a) * 0.97)
 				return Vector3(sg * (S.x_flanc(clampf(z, S.zr + 0.06, S.zf - 0.06), minf(y, S.hb - 0.03)) + relief), y, z)
 			var saillie := large + 0.012
 			o.corps.append(GeoVoiture.nappe(40, 6, func(s: float, t: float) -> Vector3:
@@ -315,6 +339,69 @@ static func ailes(S: FormeCaisse, id: String, large: float, o: Dictionary) -> vo
 				return pt.call(s, -0.001, lerpf(0.002 + saillie, -0.05, t)), Vector3(0, -1, 0)))
 
 
+## Part de l'évasement qui tient à chaque angle de l'arche (41 valeurs, 0,2 à 1) : sous le bord du capot, à côté des feux.
+static func _place_autour(S: FormeCaisse, z0: float, rt: float, R: float, etendue: float, plafond: float, feux: Array) -> PackedFloat32Array:
+	var brut := PackedFloat32Array()
+	for k in 41:
+		var a := lerpf(-0.1, PI + 0.1, k / 40.0)
+		var f := clampf(((plafond - rt) / (0.97 * maxf(0.05, sin(a))) - R) / etendue, 0.2, 1.0)
+		while f > 0.2 and feux.any(func(b: AABB) -> bool:
+				var q := Vector2(z0 + (R + etendue * f) * cos(a), maxf(S.gc + 0.05, rt + (R + etendue * f) * sin(a) * 0.97))
+				return q.x > b.position.z - 0.012 and q.x < b.end.z + 0.012 and q.y > b.position.y - 0.012 and q.y < b.end.y + 0.012):
+			f -= 0.1
+		brut.append(maxf(f, 0.2))
+	# contour sans cran : chaque point suit ses voisins les plus serrés, puis moyenne
+	var serre := PackedFloat32Array()
+	for k in 41:
+		var f := 1.0
+		for j in range(maxi(0, k - 3), mini(40, k + 3) + 1):
+			f = minf(f, brut[j])
+		serre.append(f)
+	var lisse := PackedFloat32Array()
+	for k in 41:
+		var f := 0.0
+		for j in range(-3, 4):
+			f += serre[clampi(k + j, 0, 40)] / 7.0
+		lisse.append(f)
+	return lisse
+
+
+## Boîtes des optiques du modèle, un côté à la fois.
+static func boites_de_feux(modele: Dictionary) -> Array[AABB]:
+	var l: Array[AABB] = []
+	var p: Dictionary = modele.pieces_caisse
+	for g: GeoVoiture in p.head + p.tail + p.lens:
+		var b := g.boite_englobante()
+		if absf(b.get_center().x) > b.size.x * 0.5:      # pas les bandeaux qui traversent
+			l.append(b)
+	return l
+
+
+## Haut de l'insert sombre au milieu du bouclier arrière (0 s'il n'y en a pas, ou s'il va plus haut que le bouclier).
+static func haut_d_insert(modele: Dictionary) -> float:
+	var S: FormeCaisse = modele.S
+	var haut := 0.0
+	for g: GeoVoiture in modele.pieces_caisse.dark + modele.pieces_caisse.trim:
+		var b := g.boite_englobante()
+		if b.get_center().z > S.zr + 0.4 or b.size.x < 0.1 or b.position.y > S.gc + 0.2 or b.position.x > 0.0 or b.end.x < 0.0:
+			continue
+		for p in g.p:
+			if absf(p.x) < S.hw * 0.6 and p.y < S.gc + 0.28:
+				haut = maxf(haut, p.y)
+	return haut
+
+
+## Boîte du phare droit (x > 0) : les optiques avant à la hauteur de `phare`.
+static func boite_du_phare(modele: Dictionary) -> AABB:
+	var phare: Vector3 = modele.phare
+	var r := AABB()
+	for g: GeoVoiture in modele.pieces_caisse.head + modele.pieces_caisse.lens:
+		var b := g.boite_englobante()
+		if b.position.x > 0.0 and b.position.z > 0.0 and phare.y > b.position.y and phare.y < b.end.y:
+			r = b if r.size == Vector3.ZERO else r.merge(b)
+	return r
+
+
 # ═══════════ Capot, échappement, diodes ═══════════
 
 ## Ouïes du capot : trois lames relevées de chaque côté (repère du modèle ; le capot les porte).
@@ -324,7 +411,7 @@ static func ouies(S: FormeCaisse, o: Dictionary) -> void:
 		var xm := sg * S.hw * 0.36
 		for k in 4:
 			var z0 := zc + 0.11 - k * 0.07
-			var surf := func(x: float, z: float) -> float: return dessus(S, x, z)
+			var surf := func(x: float, z: float) -> float: return CaisseVoiture.hauteur_capot(S, x, z)
 			o.noir.append(GeoVoiture.nappe(6, 1, func(s: float, t: float) -> Vector3:
 				var x := xm + (s - 0.5) * 0.26
 				var z := z0 - t * 0.052
@@ -350,8 +437,11 @@ static func embouts(S: FormeCaisse, id: String, o: Dictionary) -> void:
 			xs.append_array([x - r - 0.003, x + r + 0.003])
 	elif id == "tp4":
 		xs = [-ex - r - 0.003, -ex + r + 0.003, ex - r - 0.003, ex + r + 0.003]
-	var y := S.yfl(S.zr + 0.04) - 0.05
+	# à demi dans le bouclier s'il le faut : caisse au plus bas (−6 cm), les embouts restent au-dessus de la route
+	var y := maxf(S.yfl(S.zr + 0.04) - 0.05, r + 0.076)
 	var long := 0.2
+	for x: float in origine:      # manchon sombre par-dessus la sortie d'origine, qui brillerait entre deux embouts
+		o.noir.append(GeoVoiture.cyz(0.044, 0.075, 14, Vector3(x, S.yfl(S.zr + 0.04) - 0.05, S.zr + 0.001)))
 	for x: float in xs:
 		# profil tourné autour de Y (extérieur, lèvre roulée, intérieur) puis couché vers l'arrière
 		var prof := PackedVector2Array([Vector2(r * 0.86, 0.0), Vector2(r * 0.94, long * 0.7), Vector2(r, long * 0.94), Vector2(r, long), Vector2(r * 0.95, long + 0.004), Vector2(r * 0.88, long), Vector2(r * 0.84, long * 0.5)])
@@ -361,17 +451,32 @@ static func embouts(S: FormeCaisse, id: String, o: Dictionary) -> void:
 
 
 ## Signature à diodes : sous les phares (blanche) ou d'une aile à l'autre entre les feux (rouge).
-static func diodes_avant(S: FormeCaisse, phare: Vector3, o: Dictionary) -> void:
+static func diodes_avant(S: FormeCaisse, phare: Vector3, o: Dictionary, boite := AABB()) -> void:
+	var xi := maxf(0.32, absf(phare.x) - 0.17)
+	var xe := S.hw * 0.9
+	var y := phare.y - 0.075
+	var retour := true
+	if boite.size != Vector3.ZERO:      # sous le phare, d'un bord à l'autre ; le retour monte à côté s'il reste de la tôle
+		xi = maxf(0.2, boite.position.x)
+		retour = boite.end.x + 0.026 < S.dans_la_tole(true, S.hw, phare.y).x
+		xe = boite.end.x + (0.024 if retour else 0.0)
+		y = boite.position.y - 0.034
+		if y < S.gc + 0.3:      # phare bas : la ligne passe au-dessus de lui, loin des prises d'air
+			y = boite.end.y + 0.012
+			retour = false
+			xe = boite.end.x
 	for sg: float in [-1.0, 1.0]:
-		var xi := maxf(0.32, absf(phare.x) - 0.17)
-		var xe := S.hw * 0.9
-		var y := phare.y - 0.075
 		o.blanc.append(A.applique(S, true, A.quad([Vector2(sg * xi, y + 0.007), Vector2(sg * xe, y + 0.028), Vector2(sg * xe, y + 0.014), Vector2(sg * xi, y - 0.007)]), 12, 1, A.SAILLIE))
+		if not retour:
+			continue
 		o.blanc.append(A.applique(S, true, A.quad([Vector2(sg * (xe - 0.012), y + 0.09), Vector2(sg * xe, y + 0.09), Vector2(sg * xe, y + 0.014), Vector2(sg * (xe - 0.012), y + 0.014)]), 1, 6, A.SAILLIE))
 
 
-static func diodes_arriere(S: FormeCaisse, o: Dictionary) -> void:
+static func diodes_arriere(S: FormeCaisse, o: Dictionary, feux: Array[AABB] = []) -> void:
 	var y: float = float(S.reperes.y_feu) - 0.015
-	var demi: float = S.reperes.feu_xi
+	var demi: float = float(S.reperes.feu_xi) - 0.012
+	for b in feux:      # entre les blocs, jamais dessous
+		if b.position.x > 0.0 and b.position.z < 0.0 and y + 0.02 > b.position.y and y - 0.02 < b.end.y:
+			demi = minf(demi, b.position.x - 0.006)
 	o.noir.append(A.applique(S, false, A.quad([Vector2(-demi, y + 0.02), Vector2(demi, y + 0.02), Vector2(demi, y - 0.02), Vector2(-demi, y - 0.02)]), 30, 2, A.FOND + 0.002))
 	o.rouge.append(A.applique(S, false, A.quad([Vector2(-demi, y + 0.007), Vector2(demi, y + 0.007), Vector2(demi, y - 0.007), Vector2(-demi, y - 0.007)]), 30, 1, A.BORD + 0.002))

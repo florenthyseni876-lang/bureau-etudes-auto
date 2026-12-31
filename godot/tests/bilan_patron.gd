@@ -261,7 +261,7 @@ func _compter(messages: Array) -> void:
 	for m: Array in messages:
 		if "trop d'attente à l'accueil" in str(m[0]):
 			perdus.accueil += 1
-		elif "trop d'attente chez" in str(m[0]):
+		elif ["trop d'attente chez", "trop d'attente au", "trop d'attente à l'Atelier"].any(func(x: String) -> bool: return x in str(m[0])):
 			perdus.equipe += 1
 		elif "passé reprendre sa voiture" in str(m[0]):
 			reprises += 1

@@ -219,7 +219,7 @@ func creer(opt := {}) -> Dictionary:
 			"taux": float(cp.taux), "spent": 0.0}
 		commandes.append(o)
 		_amener(o, place, bool(opt.get("instantane", false)))
-		Interface.notifier("%s arrive à %s avec sa %s : %s" % [o.client, StockAtelier.nom_lieu(zone), o.nom, o.label], "info")
+		Interface.notifier("%s arrive %s avec sa %s : %s" % [o.client, StockAtelier.au(StockAtelier.nom_lieu(zone)), o.nom, o.label], "info")
 		Partie.emettre("tuning:commande", {"commande": o})
 		return o
 	return {}

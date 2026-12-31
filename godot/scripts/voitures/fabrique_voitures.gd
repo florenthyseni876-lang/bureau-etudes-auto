@@ -328,7 +328,8 @@ static func _construire(car: Dictionary) -> Dictionary:
 	# ── dessous : plancher sombre et voûtes de roues ; il s'interrompt sous le compartiment moteur ──
 	var hw := S.hw
 	var ubel := GeoVoiture.new()
-	var rangee := func(z: float, de: int, a: int) -> Dictionary:
+	var rangee := func(z0: float, de: int, a: int) -> Dictionary:
+		var z := clampf(z0, S.zr + 0.06, S.zf - 0.06)      # il s'arrête derrière la tôle des boucliers, sans la percer
 		var wf := S.end_f(z).x
 		# aux deux bouts, le plancher se cache derrière le bas du pare-chocs
 		var y := S.yb(z) + (0.02 if z > S.zf - 0.4 or z < S.zr + 0.4 else -0.002)
@@ -361,7 +362,7 @@ static func _construire(car: Dictionary) -> Dictionary:
 	var chassis_params := {
 		"topF": maxf(S.top(S.afz), minf(S.top(S.afz) + 0.3, S.gdz(S.afz))), "gc": S.gc, "hw": hw, "W": S.W, "L": S.L,
 		"tF": tF, "tR": tR, "afz": S.afz, "arz": S.arz, "zf": S.zf, "zr": S.zr, "wxF": wxF, "wxR": wxR, "eZ": e_zc,
-		"exX": S.reperes.get("ex_x", hw * 0.42), "zc": S.zc, "fuelZ": (S.reperes.carburant as Vector3).z, "ubel": ubel}
+		"exX": S.reperes.get("ex_x", hw * 0.42), "zc": S.zc, "y_sortie": S.yfl(S.zr + 0.04) - 0.05, "fuelZ": (S.reperes.carburant as Vector3).z, "ubel": ubel}
 	var ch := ChassisVoiture.construire(car, chassis_params)
 
 	# ── ancres (mêmes noms que MWCARS.anchor) : formule de js/44, puis châssis, puis compartiment moteur ──

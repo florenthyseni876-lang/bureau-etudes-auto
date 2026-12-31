@@ -53,22 +53,32 @@ static func habitacle(S: FormeCaisse) -> GeoVoiture:
 	return GeoVoiture.loft(anneaux, true)
 
 
+## Hauteur du dessus du capot en (x, z), bombé et nervures compris : pour poser une pièce dessus.
+static func hauteur_capot(S: FormeCaisse, x: float, z: float) -> float:
+	var k := clampf(absf(x) / maxf(0.01, 0.62 * S.hw * S.end_f(z).x), 0.0, 1.0)
+	return S.top(z) + 0.005 + _relief_capot(S, k, (z - S.lid_lo) / maxf(0.1, S.lid_hi - S.lid_lo))
+
+
+## Bombé et nervure du capot : k = distance à l'axe (0 au milieu, 1 au bord), t = position dans la longueur (0 à la charnière).
+static func _relief_capot(S: FormeCaisse, k: float, t: float) -> float:
+	var fond := FormeCaisse.sstep(0.05, 0.3, t) * (1.0 - FormeCaisse.sstep(0.8, 1.0, t))
+	var nervure := float(S.sh.get("nervure", 0.011)) * fond * exp(-pow((absf(k) - 0.4) / 0.09, 2))
+	return float(S.sh.bombe) * (1.0 - k * k) - 0.012 * pow(absf(k), 4) + nervure
+
+
 ## Capot (ou capot arrière) : panneau bombé à deux nervures, en coordonnées de sa charnière (z − lid_lo, y − piv_y).
 ## Renvoie [dessus, dessous, longueur, hauteur de la charnière].
 static func capot(S: FormeCaisse) -> Array:
 	var h_len := S.lid_hi - S.lid_lo
 	var piv_y := S.top(S.lid_lo)
 	var ks := [-1.0, -0.78, -0.55, -0.4, -0.25, 0.0, 0.25, 0.4, 0.55, 0.78, 1.0]
-	var bombe := float(S.sh.bombe)
 	var forme_k := func(z: float, dy: float, largeur: float) -> Dictionary:
 		var w := 0.62 * S.hw * S.end_f(z).x * largeur
 		var y0 := S.top(z) + dy - piv_y
 		var t := (z - S.lid_lo) / maxf(0.1, h_len)
-		var fond := FormeCaisse.sstep(0.05, 0.3, t) * (1.0 - FormeCaisse.sstep(0.8, 1.0, t))
 		var pts := PackedVector2Array()
 		for k: float in ks:
-			var nervure := float(S.sh.get("nervure", 0.011)) * fond * exp(-pow((absf(k) - 0.4) / 0.09, 2))
-			pts.append(Vector2(k * w, y0 + 0.005 + bombe * (1.0 - k * k) - 0.012 * pow(absf(k), 4) + nervure))
+			pts.append(Vector2(k * w, y0 + 0.005 + _relief_capot(S, k, t)))
 		return {"z": z - S.lid_lo, "pts": pts, "ferme": false}
 	var dessus := []
 	var dessous := []
