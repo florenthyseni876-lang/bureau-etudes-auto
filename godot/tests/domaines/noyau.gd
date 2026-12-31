@@ -62,6 +62,18 @@ func _test_messages() -> Array:
 	Interface.notifier("3 clients attendent à l'accueil.", "info", "file")
 	r.cle = vus.call() == ["3 clients attendent à l'accueil."]
 	Interface.effacer_notifications()
+	# une fenêtre s'ouvre : l'important passe devant elle ; refermée, jamais plus de trois
+	Interface.notifier("Panne 9", "attention")
+	(Interface._notifications.get_child(0) as Control).set_meta("a", -10000)
+	var fenetre := Panneau.creer("Essai", "", 400.0, 200.0)
+	Interface.ouvrir(fenetre)
+	r.devant = Interface._devant.get_child_count() == 1
+	for i in 2:
+		Interface.notifier("Réponse %d" % i, "attention")
+	r.deux_devant = Interface._devant.get_child_count() == 2 and Interface._en_attente.size() == 1
+	Interface.fermer_tout()
+	r.apres = (vus.call() as Array).size() <= 3 and "Panne 9" in vus.call()
+	Interface.effacer_notifications()
 	Interface.signaler("✓ Partie enregistrée")
 	r.signe = Interface._signe.is_visible_in_tree() and (vus.call() as Array).is_empty()
 	return [r.values().all(func(x: bool) -> bool: return x), str(r)]

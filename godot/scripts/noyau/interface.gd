@@ -118,18 +118,11 @@ func _placer(m: Dictionary) -> void:
 	var colonne := _notifications if _pile.is_empty() else _devant
 	var rang := int(RANGS.get(m.genre, 0))
 	if colonne.get_child_count() >= (MESSAGES_MAX if colonne == _notifications else 2):
-		var ancien: Control = null
-		for n: Control in colonne.get_children():
-			var r := int(RANGS.get(n.get_meta("genre"), 0))
-			if (r < rang or r == rang and r < 2) and (ancien == null or r < int(RANGS.get(ancien.get_meta("genre"), 0))):
-				ancien = n
-		if ancien == null:
+		var ancien := _moins_important(colonne.get_children())
+		if _rang(ancien) > rang or _rang(ancien) == rang and rang >= 2:
 			_en_attente.append(m)
 			return
-		if int(RANGS.get(ancien.get_meta("genre"), 0)) >= 2:      # une alerte passe devant : l'autre reviendra
-			_en_attente.push_front({"texte": (ancien.get_child(0) as Label).text, "genre": ancien.get_meta("genre"), "cle": ancien.get_meta("cle"), "a": Time.get_ticks_msec()})
-		colonne.remove_child(ancien)
-		ancien.queue_free()
+		_chasser(ancien)
 	# on lit un message après l'autre : celui-ci commence quand ceux d'avant sont lus
 	var maintenant := Time.get_ticks_msec()
 	var avant := maintenant
@@ -150,6 +143,7 @@ func _placer(m: Dictionary) -> void:
 	p.add_child(l)
 	p.set_meta("genre", m.genre)
 	p.set_meta("cle", m.cle)
+	p.set_meta("a", maintenant)
 	p.set_meta("lu_a", maintenant + roundi(duree * 1000.0))
 	colonne.add_child(p)
 	var tw := p.create_tween()
@@ -159,6 +153,27 @@ func _placer(m: Dictionary) -> void:
 		p.get_parent().remove_child(p)
 		p.queue_free()
 		_au_suivant.call_deferred())
+
+
+func _rang(message: Node) -> int:
+	return int(RANGS.get(message.get_meta("genre"), 0))
+
+
+## Le moins important, le plus ancien d'abord.
+func _moins_important(l: Array[Node]) -> Node:
+	var m := l[0]
+	for n in l:
+		if _rang(n) < _rang(m):
+			m = n
+	return m
+
+
+## Laisse sa place ; un message important reviendra dès qu'il y en aura une.
+func _chasser(n: Node) -> void:
+	if _rang(n) >= 2:
+		_en_attente.push_front({"texte": (n.get_child(0) as Label).text, "genre": n.get_meta("genre"), "cle": n.get_meta("cle"), "a": Time.get_ticks_msec()})
+	n.get_parent().remove_child(n)
+	n.queue_free()
 
 
 ## Une place s'est libérée : le plus important de ceux qui attendent, le plus ancien d'abord.
@@ -220,10 +235,10 @@ func ouvrir(p: Control) -> void:
 		_pile[-1].visible = false
 	_pile.append(p)
 	_racine.add_child(p)
-	for n in _notifications.get_children().slice(-2):          # message qui vient de partir : la fenêtre ne le cache pas
-		if Time.get_ticks_msec() - int(n.get_meta("a", 0)) < 700:
-			n.reparent(_devant)
-			((n as PanelContainer).get_theme_stylebox("panel") as StyleBoxFlat).bg_color.a = 1.0      # le titre de la fenêtre ne se lit pas à travers
+	# message qui vient de partir, ou important : la fenêtre ne le cache pas
+	for n in _notifications.get_children().filter(func(x: Node) -> bool: return _rang(x) >= 2 or Time.get_ticks_msec() - int(x.get_meta("a", 0)) < 700).slice(-2):
+		n.reparent(_devant)
+		((n as PanelContainer).get_theme_stylebox("panel") as StyleBoxFlat).bg_color.a = 1.0      # le titre de la fenêtre ne se lit pas à travers
 	_racine.move_child(_devant, -1)
 	_regler_pause()
 	if DisplayServer.get_name() != "headless":
@@ -248,6 +263,8 @@ func fermer(p: Control = null) -> void:
 	else:
 		for n in _devant.get_children():
 			n.reparent(_notifications)
+		while _notifications.get_child_count() > MESSAGES_MAX:
+			_chasser(_moins_important(_notifications.get_children()))
 		avaler_touches()
 		if DisplayServer.get_name() != "headless":
 			Input.mouse_mode = _souris_avant
