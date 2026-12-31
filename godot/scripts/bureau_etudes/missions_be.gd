@@ -155,7 +155,9 @@ static func soumettre(car: Carriere, e: EntrepriseBE) -> Dictionary:
 	r.prime = OutilsBE.rond(float(g.sem) * 0.05 * (float(r.note) - 10.0) / 10.0 / 10.0) * 10.0
 	c.missions = int(c.get("missions", 0)) + 1
 	c.notes = ((c.get("notes", []) as Array) + [r.note]).slice(-20)
-	if float(r.note) >= note_voulue(car) and rang < 3:
+	r.voulue = note_voulue(car)
+	r.compte = float(r.note) >= r.voulue
+	if r.compte and rang < 3:
 		c.qual = int(c.get("qual", 0)) + 1
 	if float(r.prime) > 0.0:
 		Partie.gagner(r.prime, "Prime de mission")
@@ -245,6 +247,13 @@ static func reponse(car: Carriere, r: Dictionary) -> Panneau:
 		p.texte(o, "Le chef de projet valide votre projet : [b]%s / 20[/b].%s" % [note, " Prime : %s." % Partie.euros(float(r.prime)) if float(r.prime) > 0.0 else ""])
 	else:
 		p.texte(o, "Le chef de projet renvoie votre dossier : [b]%s / 20[/b], il en faut au moins 10. La mission reste ouverte. Au bureau d'études, « Demander un conseil » dit quel réglage changer." % note)
+	# la première ligne du cahier est ce que la mission demande avant tout (« Moteur 6 cylindres ») : manquée, elle se dit, même si la note passe
+	var but: Dictionary = r.lignes[0]
+	if not but.ok:
+		p.texte(o, "[color=#f0a050]La demande principale n'est pas respectée : %s, et votre projet est à %s. Elle vous coûte %s point%s sur 20.[/color]" % [but.texte, but.valeur,
+			OutilsBE.nombre(20.0 / r.lignes.size() * (1.0 - float(but.s)), 1), "s" if 20.0 / r.lignes.size() * (1.0 - float(but.s)) >= 2.0 else ""])
+	if r.valide and not r.promotion and not r.compte and int(car.c.get("grade", 0)) < 3:
+		p.texte(o, "[color=#9aa0a8]La mission est payée, mais elle ne compte pas pour la promotion : il faut au moins %s sur 20.[/color]" % OutilsBE.nombre(float(r.voulue), 0))
 	p.texte(o, _lignes(r))
 	if not r.loge:
 		p.texte(o, "[color=#f07a6a]Le moteur ne rentre pas dans la voiture : la note est limitée à 4.[/color]")

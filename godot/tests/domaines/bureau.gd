@@ -31,6 +31,7 @@ func tests() -> Array:
 		["Vingt ans d'entreprise, retour en ville sans perte, sauvegarde et chargement par le fichier de partie", _test_vingt_ans],
 		["Marque fondée de nos jours : la voiture proposée au départ peut se vendre ; une norme oubliée se lit à l'étape où elle se corrige, pas à la dernière", _test_homologation],
 		["Marque installée sur le terrain industriel : carte, porte et panneau à son nom, plus rien « à vendre » ; faillite : le terrain revient à la vente", _test_enseigne_siege],
+		["Mission d'ingénieur dont la demande principale est manquée : le compte rendu dit laquelle, ce qu'elle coûte, et si elle compte pour la promotion", _test_compte_rendu],
 	]
 
 
@@ -385,6 +386,9 @@ func _test_marque() -> Array:
 	var e := car.marque
 	if e.G.is_empty() or Partie.argent != 0.0 or absf(float(e.G.cash) - reste - inv) > 1.0 or car.c.emp != "fondateur" or car.immo.a("usine1") or e.G.co != "Automobiles Vallon":
 		err.append("fondation : caisse %s (attendu %s), argent %s, emploi %s" % [e.G.get("cash"), reste + inv, Partie.argent, car.c.emp])
+	# la somme annoncée est celle que montre la trésorerie, dans la même monnaie
+	if absf(float(car.c.foundedIn.apport) + float(car.c.foundedIn.investisseurs) - e.en_monnaie(float(e.G.cash))) > 2.0:
+		err.append("annoncé %.0f + %.0f, trésorerie %.0f" % [car.c.foundedIn.apport, car.c.foundedIn.investisseurs, e.en_monnaie(float(e.G.cash))])
 	if e.G.news[-1].t != "Fondation d'Automobiles Vallon" or "pionniers" in str(e.G.news[-1].d):
 		err.append("première actualité : %s, %s" % [e.G.news[-1].t, e.G.news[-1].d])
 	_p().appuyer("Commencer")
@@ -1822,3 +1826,32 @@ func _test_enseigne_siege() -> Array:
 	await _images(2)
 	var rendu: bool = "à vendre" in z.court and vieille.visible and car.immo._enseigne_siege == null
 	return [avant and siege and rendu and "siège d'Automobiles Vallon" in but, "avant %s, siège %s, après la faillite %s ; objectif : %s" % [avant, siege, rendu, but]]
+
+
+## Un 4 cylindres rendu pour « Moteur de berline 6 cylindres » : 10/20, payé, sans un mot sur ce qui manquait avant tout.
+func _test_compte_rendu() -> Array:
+	var car: Carriere = jeu.get_meta("carriere")
+	jeu.atelier.reputation = 80.0
+	car.c.emp = "ing"
+	car.c.grade = 0
+	var textes := func(r: Dictionary) -> String:
+		var p := MissionsBE.reponse(car, r)
+		await _images(1)
+		var l := p.find_children("*", "RichTextLabel", true, false).map(func(x: RichTextLabel) -> String: return x.get_parsed_text())
+		Interface.fermer_tout()
+		return "\n".join(l)
+	var e := EntrepriseBE.new()
+	e.nouvelle({"y": 2000, "diff": "nor", "co": "Essai"})
+	e.S.config = "I4"
+	e.calculer()
+	var cahier: Array = MissionsBE.LISTE[1][2]
+	car.c.mission = {"titre": MissionsBE.LISTE[1][1], "grade": 0, "cahier": cahier.duplicate(true), "essais": 0}
+	var r := MissionsBE.evaluer(car.c.mission, e)
+	r.merge({"note": 10.0, "valide": true, "prime": 0.0, "promotion": false, "voulue": MissionsBE.note_voulue(car), "compte": false, "loge": true}, true)
+	var manque: String = await textes.call(r)
+	r.lignes[0].ok = true
+	r.merge({"note": 16.0, "compte": true}, true)
+	var bon: String = await textes.call(r)
+	car.c.mission = null
+	return ["demande principale n'est pas respectée : 6 cylindres" in manque and "coûte 5" in manque and "ne compte pas pour la promotion" in manque and not "principale" in bon and not "ne compte pas" in bon,
+		manque.replace("\n", " / ")]
