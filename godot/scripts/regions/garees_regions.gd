@@ -5,7 +5,7 @@ extends Node3D
 ## invisible sauf pour l'ombre (CACHEE, lue par voiture_ville.gdshader). Rien n'est refait tant que la caméra ne bouge pas.
 
 ## Comme CorpsVille.NOMBRES, plus serré : les régions sont quatre fois plus légères que la ville, et rien ne roule ici.
-const NOMBRES := [[[0, 0.0], [0, 0.0], [0, 0.0]], [[0, 0.0], [2, 12.0], [5, 35.0]], [[1, 8.0], [3, 20.0], [10, 60.0]], [[2, 12.0], [6, 32.0], [24, 120.0]]]
+const NOMBRES := [[[0, 0.0], [0, 0.0], [0, 0.0]], [[0, 0.0], [2, 12.0], [5, 35.0]], [[1, 8.0], [3, 20.0], [10, 60.0]], [[1, 10.0], [3, 24.0], [12, 70.0]]]
 const CACHEE := 2.0
 const TACHES := 48
 const MARGE := 20.0              ## m : le voisinage n'est refait que quand la caméra a bougé d'autant
@@ -80,7 +80,7 @@ func mettre_a_jour(cam: Camera3D, qualite: int) -> void:
 			c.attend = false
 			simples.append(c)
 			continue
-		if not (c.racine as Node3D).visible or not _dans(champ, p):
+		if not (c.racine as Node3D).visible or not dans(champ, p):
 			c.attend = false      # hors de vue : elle peut changer de corps sans qu'on le voie
 			continue
 		vues.append([d, c])
@@ -90,7 +90,7 @@ func mettre_a_jour(cam: Camera3D, qualite: int) -> void:
 		else:
 			proches.append([dv, c])
 	vues.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
-	ombres.ecrire(vues, 0, 0.0)      # l'ombre du soleil vient déjà des caisses
+	ombres.ecrire(vues if qualite > 0 else [], 0, 0.0)      # l'ombre du soleil vient déjà des caisses
 	simples.append_array(lots.ecrire(proches, limites))
 	for q: Array in proches:
 		if int(q[1].corps) > 0:
@@ -101,7 +101,7 @@ func mettre_a_jour(cam: Camera3D, qualite: int) -> void:
 	cout_ms = (Time.get_ticks_usec() - t) / 1000.0
 
 
-static func _dans(champ: Array[Plane], p: Vector3) -> bool:
+static func dans(champ: Array[Plane], p: Vector3) -> bool:
 	for pl in champ:
 		if pl.distance_to(p) > 2.8:
 			return false
