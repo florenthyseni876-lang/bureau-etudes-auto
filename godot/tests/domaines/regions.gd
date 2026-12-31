@@ -1363,7 +1363,7 @@ func _test_camions_vrais() -> Array:
 			var a := m.surface_get_arrays(0)
 			var n: int = a[Mesh.ARRAY_INDEX].size() / 3
 			pire[k] = maxi(pire[k], n)
-			var b := AABB()
+			var b := AABB(a[Mesh.ARRAY_VERTEX][0], Vector3.ZERO)
 			var roles := {}
 			for i in a[Mesh.ARRAY_VERTEX].size():
 				b = b.expand(a[Mesh.ARRAY_VERTEX][i])
