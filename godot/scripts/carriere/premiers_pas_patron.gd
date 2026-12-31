@@ -30,8 +30,6 @@ static func _du_garage(car: Carriere, z: String) -> Array:
 	var pc := "Ordinateur du bureau (%s), %s" % [nom, Reglages.nom_touche("interagir")]
 	if float(s.compte) < 0.0:
 		return ["Renflouez le compte de votre garage", "Il est à découvert de %s : %s, « Compte du garage », puis « Apporter »." % [Partie.euros(-float(s.compte)), pc]]
-	if Partie.argent < POCHE and not Associes.a_deux(s) and float(Societe.distribuable(s).payable) >= A_VERSER:
-		return ["Versez-vous de l'argent", "Votre garage gagne de l'argent, mais il reste sur son compte : %s, « Compte du garage », puis dividendes ou salaire." % pc]
 	if int(car.c.stats.get("depots", 0)) == 0 and not car.depots.en_attente(z).is_empty() and not car.jeu.atelier.ordres_de(z).any(func(o: Dictionary) -> bool: return o.has("depot") and o.etat == "travail"):
 		return ["Une voiture a été déposée à votre garage", "Quand vous aurez le temps : prenez sa clé au comptoir (%s), réparez-la, rendez-la. Toute la facture va au compte du garage." % nom]
 	for r: Dictionary in g.rdv:
@@ -42,6 +40,8 @@ static func _du_garage(car: Carriere, z: String) -> Array:
 			return [ReglesEmployes.accord(c, "%s vous attend pour son entretien") % c.nom, "%s, puis « Commencer l'entretien ». Un candidat attend au plus 2 h 30." % pc]
 		if eq.staff(z).is_empty():
 			return ["Entretien avec %s" % c.nom, "Rendez-vous au bureau (%s), %s." % [nom, StockAtelier.texte_echeance(int(r.due), car.jeu.atelier.t_abs())]]
+	if Partie.argent < POCHE and not Associes.a_deux(s) and float(Societe.distribuable(s).payable) >= A_VERSER:
+		return ["Versez-vous de l'argent", "Votre garage gagne de l'argent, mais il reste sur son compte : %s, « Compte du garage », puis dividendes ou salaire." % pc]
 	if eq.staff(z).is_empty():
 		var lus: Array = (g.cv as Array).filter(func(c: Dictionary) -> bool: return not str(c.statut) in ["rejete", "embauche", "convoque"])
 		if not lus.is_empty():

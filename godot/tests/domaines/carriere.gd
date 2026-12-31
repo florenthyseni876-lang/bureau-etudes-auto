@@ -916,7 +916,7 @@ func _test_manque_de_ponts() -> Array:
 	r.annonce = await affiche.call(PanneauxEmployes.recruter.bind(car, z))
 	r.cv = await affiche.call(PanneauxEmployes.fiche_cv.bind(car, z, "cvp1"))
 	car.patron.G(z).obj = {"premier": 1}
-	r.objectif = "deux salariés dans l'équipe, surtout utile avec trois ponts" in str(car.objectifs()[0].manque[0])
+	r.objectif = "agrandir la réserve" in str(car.objectifs()[0].manque[0])      # deux ponts : « deux salariés » passe après
 	r.accueil = eq.manque_de_ponts(z, "receptionniste") == ""          # elle ne prend pas de pont
 	r.possible = bool(eq.embaucher(z, "cvp1", 2100.0).get("ok", true)) and eq.effectif(z) == 2      # prévenir n'est pas interdire
 	# trois ponts : un deuxième salarié a sa place, un troisième non
@@ -2694,6 +2694,9 @@ func _test_buts_cumul() -> Array:
 	r.se_payer = car.objectif_courant().titre == "Versez-vous de l'argent"
 	Partie.argent = 900.0
 	r.paye = car.objectif_courant().titre != "Versez-vous de l'argent"
+	s.ex.ca = 14000.0                 # les dividendes, 30 % retenus, suffiraient à l'apport
+	s.compte = 12000.0
+	r.deja_assez = "vous l'avez déjà" in str(car._but_garage().manque[-1])
 	# salarié du garage, et où l'on en est
 	car.employes.G("garage1").cv.append(ReglesEmployes.cv(car.employes.rnd, "garage1", "mecanicien", 0.5, "cvb", Partie.jour))
 	car.employes.embaucher("garage1", "cvb", 2100.0)

@@ -623,6 +623,11 @@ func _but_grandir(z: String) -> Dictionary:
 	var suite := patron.suivant(z)
 	if suite.is_empty():
 		return {}
+	if str(suite.id) == "equipe2" and employes.manque_de_ponts(z, "mecanicien") != "":      # le jeu le déconseille ici : il passe après les autres
+		for x: Dictionary in patron.objectifs(z):
+			if not x.fait and x.id != "equipe2":
+				suite = x
+				break
 	var quoi := "Recrutez un premier salarié : au comptoir, ou à l'ordinateur du bureau"
 	if employes.effectif(z) > 0:
 		quoi = "Prochain but : %s%s (« Mon garage », au comptoir)" % [str(suite.but).left(1).to_lower() + str(suite.but).substr(1), " — %s pour l'instant" % suite.ou if str(suite.ou) != "" else ""]
@@ -642,9 +647,12 @@ func _but_garage() -> Dictionary:
 	if Partie.argent < apport:
 		var comptes := 0.0
 		for z: String in garages_possedes():
-			comptes += maxf(0.0, float(Societe.distribuable(societe(z)).payable))
+			if not Associes.a_deux(societe(z)):
+				comptes += maxf(0.0, float(Societe.distribuable(societe(z)).payable))
+		var assez := Partie.argent + comptes * (1.0 - float(Societe.TAX.pfu)) >= apport
 		m.append("Avoir l'apport : %s sur %s, le reste à crédit (vous : %s)%s" % [Partie.euros(apport), Partie.euros(float(p.prix)), Partie.euros(Partie.argent),
-			" — l'argent de votre garage se verse en dividendes, dans « Compte du garage »" if comptes >= 100.0 else ""])
+			(" — vous l'avez déjà en vous versant l'argent de votre garage : dividendes, dans « Compte du garage »" if assez else
+			" — l'argent de votre garage se verse en dividendes, dans « Compte du garage »") if comptes >= 100.0 else ""])
 	var n := garages_possedes().size()
 	var ou := _zone_du_but(p.get("req", {}), str(p.id))
 	return {"id": "garage:" + str(p.id), "titre": "Acheter un %s garage" % ("deuxième" if n == 1 else "autre"), "manque": m, "zone": ou, "faisable": ou != str(p.id),

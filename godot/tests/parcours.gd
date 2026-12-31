@@ -5,7 +5,7 @@ extends "res://tests/bilan_patron.gd"
 ## gardant ; patron : reprend le garage, y travaille, monte une équipe, achète.
 ## Le joueur : suit l'objectif affiché, s'inscrit dès qu'il peut, réussit un examen ou un entretien 4 fois sur 5, fait un stage quand il ne lui manque
 ## qu'un niveau, rend une voiture sur quatre avec un petit défaut. À la main (`mains`), une réparation prend 75 min + 2 × la durée du barème et
-## donne toute l'expérience ; `direct` : fait d'abord le stage qui ouvre la suite, le CAP ensuite ; `ventoux` : s'arrête à l'embauche ; `attend` : ne va jamais chercher une pièce au magasin ; `seul`, `un` : patron sans salarié, avec un seul ; `auto` : à la main jusqu'à ce que le travail automatique se débloque, puis automatique (25 min + barème, moitié
+## donne toute l'expérience ; `direct` : fait d'abord le stage qui ouvre la suite, le CAP ensuite ; `ventoux` : s'arrête à l'embauche ; `attend` : ne va jamais chercher une pièce au magasin ; `magasin` : hypothèse, le patron va chercher les pièces au lieu d'attendre l'express ; `seul`, `un` : patron sans salarié, avec un seul ; `auto` : à la main jusqu'à ce que le travail automatique se débloque, puis automatique (25 min + barème, moitié
 ## de l'expérience). Une ligne JOUR par jour : ce qui est nouveau, l'objectif affiché, l'argent, ce qu'il pourrait acheter, les pertes.
 
 var parcours := "employe"
@@ -122,6 +122,21 @@ func _creux(car: Carriere, duree: float) -> void:
 ## Il suit l'objectif « Pièce en attente » : achat au magasin, remboursé à la facture ; l'aller-retour prend un quart d'heure.
 func _chercher_la_piece(car: Carriere) -> float:
 	var a := jeu.atelier
+	if "magasin" in OS.get_cmdline_user_args() and a.ouvert() and a.payeur(a.zone_travail()) == "biz":      # hypothèse : le patron annule la commande express et va chercher la pièce
+		for o: Dictionary in a.ordres_de(a.zone_travail()):
+			if o.get("etat", "") == "travail" and not o.has("staff") and float(o.get("attendLivraison", 0.0)) > a.t_abs() + 30.0:
+				for id: String in a.auto_absentes(o):
+					for c: Dictionary in a.stock.cmd.duplicate():
+						if c.lieu == str(o.zone) and (c.items as Dictionary).has(id):
+							a.stock.cmd.erase(c)
+							a.mouvement(float(c.cout), "Commande annulée", str(o.zone))
+							for k: String in c.items:
+								a.mouvement(-float(Catalogues.piece(k).prix) * int(c.items[k]), "Pièces au magasin", str(o.zone))
+								a.stock.ajouter(str(o.zone), k, int(c.items[k]))
+							break
+				o.erase("attendLivraison")
+				cherchees += 1
+				return 15.0
 	var g := car.attente_piece() if a.ouvert() and not "attend" in OS.get_cmdline_user_args() else {}
 	if g.get("zone", "") != "pieces":
 		return 0.0
