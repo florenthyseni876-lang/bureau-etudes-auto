@@ -845,12 +845,14 @@ func _voiture_a_rejoindre() -> Dictionary:
 ## Garage fermé et plus rien en cours : on va dormir. Sans cela, la fiche ne disait rien et l'on attendait 8 h, onze minutes durant.
 ## Pour un salarié seulement : un patron a son bureau et ses soirées. Rien non plus pour qui a choisi de ne pas être guidé.
 func fin_de_journee() -> Dictionary:
-	if jeu == null or jeu.atelier == null or not Immobilier.fait_nuit() or c.emp in ["aucun", "patron", "proprio", "ing", "fondateur"] or but() == AUCUN_BUT or jeu.atelier.zone_emploi() == "":
+	if jeu == null or jeu.atelier == null or not Immobilier.fait_nuit() or c.emp in ["aucun", "ing", "fondateur"] or but() == AUCUN_BUT or jeu.atelier.zone_emploi() == "":
 		return {}
 	if jeu.atelier.ordres.any(func(o: Dictionary) -> bool: return o.get("etat", "") in ["arrivee", "accueil", "travail"] and not o.has("staff") and not _attend_livraison(o)):
 		return {}
-	return {"titre": "Fin de journée : allez dormir", "aide": "%s à la porte de chez vous, puis « Dormir » : le garage rouvre à 8 h.\nOu profitez de la ville%s." % [Reglages.nom_touche("interagir"),
-		" : petites annonces devant Pièces Auto Express" if noir and noir.n.unlocked else ""], "zone": "appart"}
+	var z := _garage_a_faire("")
+	return {"titre": "Fin de journée : allez dormir", "aide": "%s à la porte de chez vous, puis « Dormir » : le garage rouvre à 8 h.\nOu %s%s." % [Reglages.nom_touche("interagir"),
+		"profitez de la ville" if z == "" else "réparez la voiture déposée à votre garage (%s)" % StockAtelier.nom_lieu(z),
+		" : petites annonces devant Pièces Auto Express" if z == "" and noir and noir.n.unlocked else ""], "zone": "appart"}
 
 
 ## Tout ce qu'il reste à monter sur cette voiture est commandé : rien à y faire avant la livraison, donc rien qui empêche d'aller dormir.
@@ -871,16 +873,25 @@ func _attend_en_auto(o: Dictionary) -> bool:
 
 const ATTENTE_COURTE := 60.0    ## min : une livraison aussi proche s'attend sur place
 
+## Un garage à soi, autre que `sauf`, où une voiture déposée peut être réparée tout de suite ; "" sinon.
+func _garage_a_faire(sauf: String) -> String:
+	for z: String in garages_possedes():
+		if z != sauf and jeu.atelier.ordres_de(z).any(func(o: Dictionary) -> bool: return o.has("depot") and not o.has("staff") and (o.etat == "depot" or o.etat == "travail" and not _attend_livraison(o))):
+			return z
+	return ""
+
+
 ## En journée, toutes les voitures du garage attendent une livraison : tant que la place est prise, aucun autre client n'est servi. La pièce
 ## s'achète aussi au magasin, remboursée à la facture : c'est ici qu'on le dit. Sans assez d'argent, ce qu'on peut faire en attendant.
-## {} sinon. L'employeur seul est concerné : à son compte, on commande en express.
+## {} sinon. Patron dans son garage : seulement si la livraison est pour un autre jour (l'express arrive dans l'heure et demie).
 func attente_piece() -> Dictionary:
 	if jeu == null or jeu.atelier == null or Partie.invite or Immobilier.fait_nuit() or but() == AUCUN_BUT:
 		return {}
 	var a := jeu.atelier
 	var zone := a.zone_travail()
-	if a.zone_emploi() == "" or a.payeur(zone) != "emp":
+	if a.zone_emploi() == "" or not a.payeur(zone) in ["emp", "biz"]:
 		return {}
+	var a_son_compte := a.payeur(zone) == "biz"
 	var l := a.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") in ["arrivee", "accueil", "travail"] and not o.has("staff") and not (o.has("depot") and str(o.zone) != zone))      # son autre garage n'empêche pas celui-ci d'être bloqué
 	if l.is_empty() or not l.all(func(o: Dictionary) -> bool: return not o.has("noir") and str(o.zone) == zone and not a.a_ami(o) and _attend_livraison(o)):
 		return {}
@@ -889,7 +900,7 @@ func attente_piece() -> Dictionary:
 	for o: Dictionary in l:
 		var ids: Array = a.auto_absentes(o) if _attend_en_auto(o) else PremierClient.pieces(a, o).rupture
 		var due := PremierClient.livraison(a, o, ids)
-		if due < 0 or not _attend_en_auto(o) and not (PremierClient.pieces(a, o).commander as Array).is_empty() or due - a.t_abs() < ATTENTE_COURTE:
+		if due < 0 or not _attend_en_auto(o) and not (PremierClient.pieces(a, o).commander as Array).is_empty() or due - a.t_abs() < ATTENTE_COURTE or a_son_compte and due < (Partie.jour + 1) * 1440:
 			return {}                        # une pièce reste à commander, ou arrive bientôt : l'aide habituelle
 		var prix := 0.0
 		for id: String in ids:
@@ -897,16 +908,15 @@ func attente_piece() -> Dictionary:
 		if choix.is_empty() or prix < float(choix.prix):
 			choix = {"prix": prix, "o": o, "ids": ids, "due": due}
 	var quand := StockAtelier.texte_echeance(int(choix.due), a.t_abs())
-	var a_moi := ""                       # patron employé ailleurs : ses voitures déposées, à réparer quand il veut
-	for z: String in garages_possedes():
-		if a_moi == "" and z != zone and a.ordres_de(z).any(func(o: Dictionary) -> bool: return o.has("depot") and not o.has("staff") and (o.etat == "depot" or o.etat == "travail" and not _attend_livraison(o))):
-			a_moi = "\nUne voiture vous attend aussi à votre garage (%s)." % StockAtelier.nom_lieu(z)
+	var autre := _garage_a_faire(zone)     # patron employé ailleurs : ses voitures déposées, à réparer quand il veut
+	var a_moi := "" if autre == "" else "\nUne voiture vous attend aussi à votre garage (%s)." % StockAtelier.nom_lieu(autre)
 	var n := (choix.ids as Array).size()
 	var usagees := a.inventaire.objets.filter(func(it: Dictionary) -> bool: return it.k == "usagee" and not InventaireAtelier.bloquee(it, a.ordres)).size()
 	var trop := a.inventaire.objets.size() + n - ReglesAtelier.INV_MAX      # le magasin reprend les pièces usagées : la place s'y fait
 	if a.disponible() >= float(choix.prix) and trop <= usagees:
 		return {"attente": str(choix.o.id), "titre": "Pièce en attente : allez la chercher", "zone": "pieces",
-			"aide": "Pièces Auto Express : %s, %s, remboursé à la facture.\n%s livraison %s." % [PremierClient._noms(choix.o, choix.ids), Partie.euros(float(choix.prix)),
+			"aide": "Pièces Auto Express : %s, %s, %s.\n%s livraison %s." % [PremierClient._noms(choix.o, choix.ids), Partie.euros(float(choix.prix)),
+				"payé par le compte du garage (la pièce commandée ira au stock)" if a_son_compte else "remboursé à la facture",
 				"Inventaire plein : vendez-y d'abord vos pièces usagées. Sinon," if trop > 0 else "Sinon,", quand] + a_moi}
 	var aider := SoireesLibres._phrase_depannage(self).trim_prefix("Soirée libre ? ")
 	return {"attente": str(choix.o.id), "titre": "Pièce en attente : profitez de la ville", "zone": "",

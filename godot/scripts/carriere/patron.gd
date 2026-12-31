@@ -575,7 +575,7 @@ func recap(zid: String) -> Dictionary:
 	(g.recaps as Array).push_front(r)
 	while (g.recaps as Array).size() > 8:
 		(g.recaps as Array).pop_back()
-	Interface.notifier("Semaine au %s : %d voitures, chiffre d'affaires %s, bénéfice %s%s%s" % [StockAtelier.nom_lieu(zid), n,
+	Interface.notifier("Semaine %s : %d voitures, chiffre d'affaires %s, bénéfice %s%s%s" % [StockAtelier.au(StockAtelier.nom_lieu(zid)), n,
 		Partie.euros(float(r.ca)), Partie.euros(float(r.benef)), (", meilleur employé : %s" % r.best.nom) if r.best is Dictionary else "", (". Objectif suivant : %s." % s.nom) if not s.is_empty() else "."],
 		"bien" if float(r.benef) >= 0.0 else "attention")
 	return r
