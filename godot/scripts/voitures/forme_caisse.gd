@@ -403,11 +403,14 @@ var _memo_bout := {}
 var _memo_long := {}
 
 
+## Des dictionnaires neufs : vidé par clear(), un dictionnaire garde toute sa place. Les tables des deux bouts se recalculent si un kit
+## de tuning les redemande.
 func oublier_mesures() -> void:
-	_memo_flanc.clear()
-	_memo_bout.clear()
-	_memo_long.clear()
-	_memo_demi.clear()
+	_memo_flanc = {}
+	_memo_bout = {}
+	_memo_long = {}
+	_memo_demi = {}
+	_tables = {}
 
 
 func _x_flanc(z: float, y: float) -> float:

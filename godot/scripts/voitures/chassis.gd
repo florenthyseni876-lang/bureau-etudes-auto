@@ -112,7 +112,7 @@ class Bloc:
 
 
 ## X : {topF, gc, hw, W, L, tF, tR, afz, arz, zf, zr, wxF, wxR, eZ, exX, zc, fuelZ, ubel (GeoVoiture)}
-## Renvoie {complet: GeoVoiture, base: GeoVoiture, etiquettes: {}, pieces: [{id, i, piv, geo_usee, geo_neuve}], ancres: {}}.
+## Renvoie {base: GeoVoiture, etiquettes: {}, pieces: [{id, i, piv, geo_usee, geo_neuve}], ancres: {}}.
 static func construire(car: Dictionary, X: Dictionary, fin := false) -> Dictionary:
 	var gc: float = X.gc
 	var hw: float = X.hw
@@ -395,10 +395,7 @@ static func construire(car: Dictionary, X: Dictionary, fin := false) -> Dictiona
 			(pc.dessin as Callable).call(b, usee)
 			pc["geo_usee" if usee else "geo_neuve"] = b.g.tf(-Vector3(pc.piv))
 		pc.erase("dessin")
-	var ch := {"base": base.g, "etiquettes": base.etiquettes, "pieces": pieces, "ancres": A}
-	if not fin:
-		ch.complet = assembler(ch, [], [])
-	return ch
+	return {"base": base.g, "etiquettes": base.etiquettes, "pieces": pieces, "ancres": A}
 
 
 ## Le châssis entier, sans les pièces séparées (« amort:0 »…) ni les morceaux déposés (étiquettes).
