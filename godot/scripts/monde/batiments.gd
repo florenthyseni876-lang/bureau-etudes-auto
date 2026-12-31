@@ -28,6 +28,8 @@ const TEINTES := {
 var _murs := {}      ## Vector2i (quartier) → SurfaceTool des façades
 var devantures := Devantures.new()
 var _cote_porte: Variant = null        ## pendant batiment() : normale du seul mur où le shader dessine la porte d'entrée (null : tous)
+var devants: Array[Rect2] = []            ## deux mètres devant chaque façade d'entrée
+var plats: Array[Rect2] = []              ## dalles, allées et parvis au ras du sol
 var _pleins := {}    ## Vector2i → Array[AABB] : volumes opaques (Cachant)
 var _toits := {}     ## Vector2i → SurfaceTool des toits à deux pans
 var materiau_facade: ShaderMaterial
@@ -36,7 +38,7 @@ var materiau_tuiles: StandardMaterial3D
 
 func _init() -> void:
 	materiau_facade = ShaderMaterial.new()
-	materiau_facade.shader = preload("res://scripts/monde/facade.gdshader")
+	materiau_facade.shader = load("res://scripts/monde/facade.gdshader") as Shader
 	materiau_facade.set_shader_parameter("noms", Devantures.planche().texture)
 	materiau_tuiles = StandardMaterial3D.new()
 	materiau_tuiles.vertex_color_use_as_albedo = true
@@ -57,6 +59,15 @@ func _st(table: Dictionary, x: float, z: float) -> SurfaceTool:
 
 ## Une boîte de façade alignée sur les axes : chaque face verticale reçoit ses coordonnées de fenêtres.
 ## `hauteur_bat` = hauteur totale du bâtiment (pour les corniches), `style`, `boutique` (vitrines au rez-de-chaussée).
+## Bâtiments posés, vus de dessus.
+func pleins() -> Array[Rect2]:
+	var l: Array[Rect2] = []
+	for cle: Vector2i in _pleins:
+		for a: AABB in _pleins[cle]:
+			l.append(Rect2(a.position.x, a.position.z, a.size.x, a.size.z))
+	return l
+
+
 func boite(centre: Vector3, taille: Vector3, teinte: Color, hauteur_bat: float, style: int, boutique: bool = false, pas: float = 3.0, fenetres: int = 0) -> void:
 	var st := _st(_murs, centre.x, centre.z)
 	if style != UNI and taille.x > 3.0 and taille.y > 2.5 and taille.z > 3.0:
@@ -64,6 +75,8 @@ func boite(centre: Vector3, taille: Vector3, teinte: Color, hauteur_bat: float, 
 		if not _pleins.has(cle):
 			_pleins[cle] = []
 		_pleins[cle].append(AABB(centre - taille * 0.5, taille))
+	elif style == UNI and taille.y <= 0.12 and centre.y < 0.3 and minf(taille.x, taille.z) > 1.0:
+		plats.append(Rect2(centre.x - taille.x * 0.5, centre.z - taille.z * 0.5, taille.x, taille.z))
 	var c := teinte
 	c.a = hauteur_bat / 100.0
 	var code := float(style * 10 + (1 if boutique else 0) + fenetres * 100 + roundi(pas * 10.0) * 1000)
@@ -198,6 +211,9 @@ func batiment(options: Dictionary, souffler := Callable()) -> void:
 	var pas := float(o.get("pas", 5.0 if style == BETON else float(FENETRES[fenetres][3])))
 	if o.has("devant"):
 		_cote_porte = Vector3.ZERO if o.has("hall") else _normale(o.devant)
+		var n := _normale(o.devant)
+		var emprise := Rect2(cx - w * 0.5, cz - d * 0.5, w, d)
+		devants.append(emprise.merge(Rect2(emprise.position + Vector2(n.x, n.z) * 2.0, emprise.size)))
 	if o.has("hall"):
 		_boite_ouverte(o, teinte, hh, style, pas, fenetres)
 	else:

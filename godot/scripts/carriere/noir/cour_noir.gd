@@ -71,7 +71,7 @@ func construire(p_noir: Noir, p_jeu: Jeu) -> void:
 	# maison de Mme Ricard
 	var hx := MAISON.position.x + MAISON.size.x * 0.5
 	var hz := MAISON.position.y + MAISON.size.y * 0.5
-	Outils3D.boite(decor, Vector3(MAISON.size.x, 6.0, MAISON.size.y), Vector3(hx, 3.0, hz), M(C(0xd8c7a8)))
+	Outils3D.boite(decor, Vector3(MAISON.size.x, 6.0, MAISON.size.y), Vector3(hx, 3.0, hz), Outils3D.mur_exterieur(C(0xd8c7a8), 6.0))
 	Outils3D.boite(decor, Vector3(MAISON.size.x + 0.8, 0.5, MAISON.size.y + 0.8), Vector3(hx, 6.25, hz), M(C(0x8a4a3a)))
 	Outils3D.mur(murs, Vector3(MAISON.size.x, 6.0, MAISON.size.y), Vector3(hx, 3.0, hz))
 	var x0 := MAISON.position.x

@@ -8,6 +8,10 @@
 //   graine × 10000, largeur)), 7 nom de commerce (UV dans la planche des noms, COLOR = encre, UV2.y = couleur du bandeau) ; option 1 des murs : rez-de-chaussée commerçant.
 shader_type spatial;
 
+#include "res://scripts/monde/salissures.gdshaderinc"
+
+uniform bool usure = true;        // qualité Basse : sans
+
 uniform float nuit : hint_range(0.0, 1.0) = 0.0;   // 0 = plein jour, 1 = nuit noire (fenêtres allumées)
 
 uniform sampler2D noms : filter_linear_mipmap_anisotropic, repeat_disable;    // Devantures.planche
@@ -157,6 +161,10 @@ void fragment() {
 	float s = donnees.x;
 	float h = pos_monde.y;
 	bool cote = abs(normale_monde.y) < 0.5;
+	vec2 taille_pixel = fwidth(vec2(s, h));
+	float pixel = max(taille_pixel.x, taille_pixel.y);
+	bool mur = false;
+	bool aveugle = false;          // pas une fenêtre sur toute la face
 	vec3 albedo = teinte;
 	float rugosite = 0.92;
 	float metal = 0.0;
@@ -222,6 +230,7 @@ void fragment() {
 	} else if (h > hauteur - 0.5 || h < 0.55) {
 		// corniche et socle
 		albedo = matiere(style == 1 ? 0 : style, teinte * (h < 0.55 ? 0.62 : 0.9), s, h, rugosite);
+		mur = h < 0.55;
 	} else if (style == 3) {
 		// bureaux : bandeaux vitrés continus et allèges
 		float etage = floor((h - 0.55) / 3.1);
@@ -260,6 +269,7 @@ void fragment() {
 			float yh = forme.z;
 			// pas de fenêtre là où il n'en resterait qu'un bout sous la corniche : ni vitre, ni appui
 			dans = dans && (floor(cellule.y) + yb) * etage_h + y0 < hauteur - 1.6;
+			aveugle = !boutique && yb * etage_h >= hauteur - 1.6;
 			bool fenetre = dans && abs(f.x - 0.5) < lf && f.y > yb && f.y < yh && h < hauteur - 0.7;
 			bool appui = dans && abs(f.x - 0.5) < lf + 0.05 && f.y > yb - 0.04 && f.y < yb && h < hauteur - 0.7;
 			bool linteau = dans && abs(f.x - 0.5) < lf + 0.03 && f.y > yh && f.y < yh + 0.04 && h < hauteur - 0.7 && style != 1;
@@ -298,7 +308,15 @@ void fragment() {
 				rugosite = 0.7;
 			} else {
 				albedo = matiere(style, teinte, s, h, rugosite);
+				mur = true;
 			}
+		}
+	}
+	if (mur && usure) {
+		float graine = floor(id_bat * 97.0) + 13.0 * floor(normale_monde.x * 2.0 + 2.5) + 5.0 * floor(normale_monde.z * 2.0 + 2.5);
+		albedo = user_salir(albedo, s, h, hauteur - 0.5, graine);
+		if (aveugle && donnees.w < 0.0) {
+			albedo = user_equiper(albedo, s, h, hauteur - 0.5, pixel, graine, rugosite, metal);
 		}
 	}
 	if (nuit > 0.01 && cote) {

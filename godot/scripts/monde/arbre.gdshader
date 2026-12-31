@@ -1,11 +1,12 @@
 // Arbres et buissons (Arbres) : feuilles découpées dans un dessin partagé, écorce calculée, balancement au vent.
-//   UV  = place dans le dessin ; écorce : UV.y = 2, UV.x = 0 (brun sombre) … 1 (bouleau) ;
+//   UV  = place dans le dessin ; écorce : UV.y = 2, UV.x = 0 (brun sombre) … 1 (bouleau), 2 (cœur sombre d'une haie) ;
 //   UV2 = (souplesse au vent, ombre propre) ; COLOR = teinte du feuillage (instance, sRGB).
 shader_type spatial;
 render_mode cull_disabled, world_vertex_coords;
 
 uniform sampler2D feuilles : filter_linear_mipmap, repeat_disable;
 uniform float vent = 1.0;
+uniform float portee = 0.0;     // Verdure : au-delà, la plante rentre dans le sol (0 : jamais)
 
 varying vec3 v_teinte;
 varying vec2 v_donnees;     // x : écorce (−1 : feuillage), y : ombre propre
@@ -28,6 +29,10 @@ void vertex() {
 		pousse += vec2(sin(TIME * 3.1 + ph), cos(TIME * 2.6 + ph)) * 0.022 * vent;
 	}
 	p.xz += pousse;
+	if (portee > 0.0) {
+		float loin = distance(pied.xz, CAMERA_POSITION_WORLD.xz);
+		p.y = mix(p.y, -0.6, smoothstep(portee * 0.82, portee, loin));
+	}
 	VERTEX = p;
 	v_teinte = lineaire(COLOR.rgb);
 	v_fleur = 1.0 - COLOR.a;
@@ -43,7 +48,7 @@ void fragment() {
 		float strie = sin(v_local.y * 9.0 + sin(v_local.x * 40.0) * 2.0) * 0.5 + 0.5;
 		vec3 brun = mix(vec3(0.075, 0.05, 0.032), vec3(0.19, 0.15, 0.11), clamp(v_donnees.x * 1.6, 0.0, 1.0));
 		vec3 ecorce = v_donnees.x > 0.9 ? mix(vec3(0.62, 0.6, 0.55), vec3(0.08), step(0.9, strie)) : brun * (0.8 + 0.35 * strie);
-		ALBEDO = ecorce;
+		ALBEDO = v_donnees.x > 1.5 ? v_teinte * 0.3 : ecorce;
 		ROUGHNESS = 0.95;
 		SPECULAR = 0.2;
 		ALPHA = 1.0;

@@ -21,6 +21,7 @@ const TEINTES := {
 	Essence.CYPRES: [Color("3f6338"), Color("385a34"), Color("476c3e")],
 }
 const HERBE := 20                ## touffe d'herbes hautes (AbordsRoute) ; couleur d'instance : alpha 0 = fleurs de cette couleur
+const HAIE := 21                 ## 1,5 m de haie taillée (Verdure), haute de 80 cm
 const COTE := 128                ## pixels d'un dessin : bouquet de feuilles, rameau d'aiguilles, herbes à épis
 
 static var _maillages := {}      ## essence → ArrayMesh
@@ -45,6 +46,7 @@ static func preparer() -> void:
 	for e: int in TEINTES:
 		maillage(e)
 	maillage(HERBE)
+	maillage(HAIE)
 
 
 static func materiau() -> ShaderMaterial:
@@ -88,6 +90,8 @@ func _batir(essence: int) -> ArrayMesh:
 			_sapin()
 		HERBE:
 			_herbe()
+		HAIE:
+			_haie()
 		_:
 			_touffes([[Vector3(0, 0.05, 0), 0.8], [Vector3(0.45, 0.0, 0.2), 0.55], [Vector3(-0.4, 0.05, -0.25), 0.6]], 34, 0.62, Vector3(0, -0.6, 0), 0.35, false)
 	var t := []
@@ -248,6 +252,33 @@ func _herbe() -> void:
 			_c.append(Color.WHITE)
 			_uv.append(uv[k])
 			_uv2.append(Vector2(0.09 if k >= 2 and k != 3 else 0.0, 0.62 if uv[k].y > 0.5 else 1.0))
+
+
+## Haie taillée : un cœur sombre et plein, des feuilles à plat dessus et sur les côtés. Les bouts se touchent d'un morceau à l'autre.
+func _haie() -> void:
+	var l := 0.75
+	var h := 0.74
+	var e := 0.24
+	for f: Array in [[Vector3(-l, 0, e), Vector3(l, 0, e), Vector3(l, h, e), Vector3(-l, h, e)], [Vector3(l, 0, -e), Vector3(-l, 0, -e), Vector3(-l, h, -e), Vector3(l, h, -e)],
+			[Vector3(-l, h, e), Vector3(l, h, e), Vector3(l, h, -e), Vector3(-l, h, -e)], [Vector3(l, 0, e), Vector3(l, 0, -e), Vector3(l, h, -e), Vector3(l, h, e)],
+			[Vector3(-l, 0, -e), Vector3(-l, 0, e), Vector3(-l, h, e), Vector3(-l, h, -e)]]:
+		var n: Vector3 = ((f[2] as Vector3) - (f[0] as Vector3)).cross((f[1] as Vector3) - (f[0] as Vector3)).normalized() * -1.0
+		for k: int in [0, 2, 1, 0, 3, 2]:
+			_v.append(f[k])
+			_n.append(n)
+			_c.append(Color.WHITE)
+			_uv.append(Vector2(2.0, 2.0))
+			_uv2.append(Vector2(0.0, 1.0))
+	var coeur := Vector3(0, h * 0.35, 0)
+	for bout: float in [-1.0, 1.0]:
+		for y: float in [0.2, 0.52]:
+			_carte(Vector3(bout * l, y, 0), Vector3(bout, 0.2, 0).normalized(), _rng.randf() * TAU, 0.5, 0.46, coeur, lerpf(0.62, 0.95, y / 0.6), false)
+	for i in 5:
+		var x := lerpf(-l, l, (i + 0.5) / 5.0)
+		_carte(Vector3(x, h + 0.02, _rng.randf_range(-0.05, 0.05)), Vector3(_rng.randf_range(-0.2, 0.2), 1, _rng.randf_range(-0.2, 0.2)).normalized(), _rng.randf() * TAU, 0.5, 0.5, Vector3(x, 0, 0), 1.05, false)
+		for sd: float in [-1.0, 1.0]:
+			for y: float in [0.2, 0.55]:
+				_carte(Vector3(x + _rng.randf_range(-0.06, 0.06), y, sd * (e + 0.03)), Vector3(_rng.randf_range(-0.25, 0.25), 0.25, sd).normalized(), _rng.randf() * TAU, 0.46, 0.44, coeur * Vector3(0, 1, 0) + Vector3(x, 0, 0), lerpf(0.62, 0.95, y / 0.6), false)
 
 
 # ═══════════ Dessin des feuilles ═══════════
