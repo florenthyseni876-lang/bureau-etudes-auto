@@ -1,0 +1,191 @@
+class_name ConseilBE
+extends RefCounted
+## Le conseil du chef de projet pendant une mission : quel réglage changer, dans quel sens, et ce que la note y gagne. Rien n'est écrit d'avance :
+## les réglages qui jouent sur l'exigence la plus ratée sont essayés un par un sur une copie du projet, et le meilleur est dit. Il est donc
+## toujours vrai, pour toute mission et toute voiture. Le joueur garde la main : rien n'est changé à sa place.
+
+## Exigence → réglages qui peuvent l'améliorer sans défigurer la voiture (clés de la conception).
+const UTILES := {
+	"cyl": ["config"],
+	"P": ["config", "bore", "stroke", "boost", "aspiration", "cam", "limiter", "turboSize", "cr"],
+	"mix": ["top", "final", "bore", "stroke", "boost", "body", "compound", "tireW", "startStop", "lambda", "fuelSys", "cam", "trim", "drive"],
+	"cost": ["internals", "trim", "media", "chassis", "panels", "gearbox", "brakeF", "brakeR", "rimType", "diff", "fuelSys", "manifold", "vvl", "aspiration", "suspF", "suspR"],
+	"mass": ["chassis", "panels", "body", "trim", "rimType", "blockMat", "drive", "seats"],
+	"t100": ["final", "first", "gearbox", "compound", "bore", "boost", "aspiration", "tireW", "body", "chassis"],
+	"v": ["top", "final", "bore", "boost", "body", "wing", "ecuVmax"],
+	"rel": ["internals", "limiter", "boost", "bore", "oilGrade", "cr", "lambda", "cam", "oilInt", "intercooler", "timing"],
+	"comf": ["trim", "stiff", "profile", "media", "suspR", "suspF", "arbF", "muffler", "body", "gc"],
+	"saf": ["passive", "esp", "abs", "tc", "brakeF", "brakeFd", "compound", "body"],
+	"hand": ["compound", "stiff", "suspF", "suspR", "arbF", "arbR", "tireW", "diff", "gc", "enginePos"]}
+const PAS := [-0.12, -0.05, 0.05, 0.12]       ## un curseur : en part de sa course
+const PAR_IMAGE := 2                           ## essais par image : l'écran ne se fige pas
+
+
+## Le réglage du bureau d'études qui porte cette clé, avec le nom de son onglet ; {} sinon.
+static func reglage(k: String) -> Dictionary:
+	if k == "body":
+		return {"it": {"type": "bodies", "k": "body", "l": "Silhouette", "opts": (OutilsBE.table("BODY") as Dictionary).keys().map(func(b: String) -> Array: return [b, OutilsBE.t("BODY", b).n])}, "onglet": "Carrosserie"}
+	var ui: Dictionary = OutilsBE.table("UI")
+	for etape: Array in OutilsBE.table("STEPS"):
+		for g: Dictionary in ui.get(etape[0], []):
+			for it: Dictionary in g.items:
+				if it.get("k", "") == k and str(it.type) in ["range", "seg", "toggle"]:
+					return {"it": it, "onglet": str(etape[1])}
+	return {}
+
+
+## Les autres valeurs à essayer pour ce réglage.
+static func valeurs(it: Dictionary, s: Dictionary) -> Array:
+	var k := str(it.k)
+	var l := []
+	match str(it.type):
+		"range":
+			var bas := float(it.min)
+			var haut := float(it.max)
+			for p: float in PAS:
+				var x := clampf(snappedf(float(s[k]) + p * (haut - bas), float(it.step)), bas, haut)
+				if absf(x - float(s[k])) > 1e-6 and not l.has(x):
+					l.append(x)
+		"toggle":
+			l = [not bool(s[k])]
+		_:
+			for o: Array in it.opts:
+				if str(o[0]) != str(s[k]):
+					l.append(o[0])
+	return l.filter(func(v: Variant) -> bool: return ConceptionBE.impossible(k, v if str(it.type) != "range" else null, s) == "")
+
+
+static func _nom_valeur(it: Dictionary, v: Variant, moteur: MoteurBE) -> String:
+	match str(it.type):
+		"range":
+			return ConceptionBE.valeur(it, float(v), moteur)
+		"toggle":
+			return "oui" if bool(v) else "non"
+	for o: Array in it.opts:
+		if str(o[0]) == str(v):
+			return str(o[1])
+	return str(v)
+
+
+## Le meilleur changement pour cette mission : {texte, changes: [[clé, valeur], …], base, avant, apres}. Un réglage si c'est possible, deux à la
+## fois sinon, ou une autre voiture de base (`base`) ; `changes` vide s'il n'y a rien de mieux. `noeud` : rend la main entre deux images ; {} s'il
+## a disparu entre-temps.
+static func chercher(mission: Dictionary, projet: Dictionary, noeud: Node) -> Dictionary:
+	var e := LibreBE.new({"S": projet.duplicate(true)})
+	var S0: Dictionary = e.S.duplicate(true)
+	var r0 := MissionsBE.evaluer(mission, e)
+	var ratees := _ratees(r0)
+	if ratees.is_empty():
+		return {"changes": [], "base": "", "avant": r0.note, "apres": r0.note, "texte": "Toutes les exigences sont remplies : remettez votre projet."}
+	var seuls := []                            # tous les essais, pour en associer deux si aucun ne suffit seul
+	for i: int in ratees:                      # la plus ratée d'abord ; la suivante si rien n'y fait
+		var l: Variant = await _essayer(mission, e, S0, i, noeud)
+		if l == null:
+			return {}
+		var visee := _ecart(mission.cahier[i], r0.lignes[i])      # le conseil dit « Pour… » : cette exigence-là doit vraiment se rapprocher
+		var mieux := _meilleur(l.filter(func(x: Dictionary) -> bool: return _ecart(mission.cahier[i], x.r.lignes[i]) < visee - 0.002), float(r0.brut) + 0.1)
+		if not mieux.is_empty():
+			return _dire(mission, S0, r0, i, [mieux], e.moteur)
+		for x: Dictionary in l:
+			x.i = i
+		seuls += l
+	# très loin du but, la note ne bouge pas encore (au-delà de 20 % d'écart, une exigence vaut zéro) : le réglage qui rapproche le plus sans rien abîmer
+	for i: int in ratees:
+		var pres := {}
+		var ecart := _ecart(mission.cahier[i], r0.lignes[i]) - 0.02
+		for x: Dictionary in seuls.filter(func(q: Dictionary) -> bool: return int(q.i) == i and float(q.r.brut) >= float(r0.brut) - 0.02):
+			if _ecart(mission.cahier[i], x.r.lignes[i]) < ecart:
+				ecart = _ecart(mission.cahier[i], x.r.lignes[i])
+				pres = x
+		if not pres.is_empty():
+			var d := _dire(mission, S0, r0, i, [pres], e.moteur)
+			d.texte += " Elle ne monte pas encore : continuez dans ce sens."
+			return d
+	# deux réglages : le premier rapproche une exigence ratée en abîmant autre chose, le second répare
+	seuls.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x.r.lignes[x.i].s) - float(r0.lignes[x.i].s) + float(x.r.brut) / 10.0 > float(y.r.lignes[y.i].s) - float(r0.lignes[y.i].s) + float(y.r.brut) / 10.0)
+	var paire := {}
+	for x: Dictionary in seuls.slice(0, 6):
+		for i: int in _ratees(x.r):
+			var l: Variant = await _essayer(mission, e, x.S, i, noeud)
+			if l == null:
+				return {}
+			var y := _meilleur(l, maxf(float(r0.brut), float(paire.y.r.brut) if paire.has("y") else 0.0))
+			if not y.is_empty():
+				paire = {"x": x, "y": y}
+	if not paire.is_empty():
+		return _dire(mission, S0, r0, int(paire.x.i), [paire.x, paire.y], e.moteur)
+	# une autre voiture de base ferait-elle mieux ?
+	var base := ""
+	var note := float(r0.note)
+	for k: String in OutilsBE.table("PRESETS"):
+		e.charger_base(k)
+		var r := MissionsBE.evaluer(mission, e)
+		if float(r.note) > note:
+			note = r.note
+			base = k
+	if base != "":
+		return {"changes": [], "base": base, "avant": r0.note, "apres": note, "texte": "Cette voiture est au bout de ce qu'elle peut donner. Repartez de « %s » (onglet Moteur, voiture de base) : %s / 20 sans rien changer." % [
+			OutilsBE.t("PRESETS", base).label, OutilsBE.nombre(note, 1)]}
+	return {"changes": [], "base": "", "avant": r0.note, "apres": r0.note, "texte": "Je ne vois pas mieux pour cette voiture : vous pouvez remettre le projet."}
+
+
+## Écart à l'exigence, en part de la valeur demandée (0 : remplie), sans le plancher de la note.
+static func _ecart(x: Dictionary, ligne: Dictionary) -> float:
+	if ligne.ok:
+		return 0.0
+	if ligne.v == null or x.k == "cyl":
+		return 9.0
+	var v := float(ligne.v)
+	if x.has("lo"):
+		return maxf(float(x.lo) - v, v - float(x.hi)) / ((float(x.lo) + float(x.hi)) / 2.0)
+	return v / float(x.max) - 1.0 if x.has("max") else 1.0 - v / float(x.min)
+
+
+static func _ratees(r: Dictionary) -> Array:
+	var l := range((r.lignes as Array).size()).filter(func(i: int) -> bool: return not r.lignes[i].ok)
+	l.sort_custom(func(i: int, j: int) -> bool: return float(r.lignes[i].s) < float(r.lignes[j].s))
+	return l
+
+
+## Essaie un par un, sur `S0`, les réglages utiles à l'exigence i : [{k, v, reg, S, r}] ; null si l'écran a été fermé.
+static func _essayer(mission: Dictionary, e: LibreBE, S0: Dictionary, i: int, noeud: Node) -> Variant:
+	var l := []
+	var cylindres_imposes := (mission.cahier as Array).any(func(x: Dictionary) -> bool: return x.k == "cyl")
+	for k: String in UTILES.get(str(mission.cahier[i].k), []):
+		var reg := reglage(k)
+		if reg.is_empty() or not S0.has(k) or k == "config" and cylindres_imposes and str(mission.cahier[i].k) != "cyl":
+			continue
+		for v: Variant in valeurs(reg.it, S0):
+			var s := S0.duplicate(true)
+			ConceptionBE.choisir(k, v, s)
+			e.S = s
+			e.calculer()
+			l.append({"k": k, "v": v, "reg": reg, "S": e.S.duplicate(true), "r": MissionsBE.evaluer(mission, e)})
+			if l.size() % PAR_IMAGE == 0:
+				await noeud.get_tree().process_frame
+				if not is_instance_valid(noeud) or not noeud.is_inside_tree():
+					return null
+	return l
+
+
+static func _meilleur(l: Array, plancher: float) -> Dictionary:
+	var m := {}
+	for x: Dictionary in l:
+		if float(x.r.brut) > plancher + 0.02 and (m.is_empty() or float(x.r.brut) > float(m.r.brut)):
+			m = x
+	return m
+
+
+static func _dire(mission: Dictionary, S0: Dictionary, r0: Dictionary, i: int, pas: Array, moteur: MoteurBE) -> Dictionary:
+	var avant := S0
+	var quoi := []
+	for x: Dictionary in pas:
+		var it: Dictionary = x.reg.it
+		var nom := ConceptionBE.libelle(it, avant) if str(it.type) == "range" else str(it.l)
+		var change := ("à activer" if bool(x.v) else "à couper") if str(it.type) == "toggle" else "de %s à %s" % [_nom_valeur(it, avant[x.k], moteur), _nom_valeur(it, x.v, moteur)]
+		quoi.append("onglet %s, « %s » %s" % [x.reg.onglet, nom, change])
+		avant = x.S
+	var fin: Dictionary = pas[-1].r
+	return {"changes": pas.map(func(x: Dictionary) -> Array: return [x.k, x.v]), "base": "", "avant": r0.note, "apres": fin.note,
+		"texte": "Pour « %s »%s : %s. Votre projet passerait de %s à %s, et la note de %s à %s / 20." % [r0.lignes[i].texte, ", deux réglages ensemble" if pas.size() > 1 else "", " ; puis ".join(quoi),
+			r0.lignes[i].valeur, fin.lignes[i].valeur, OutilsBE.nombre(r0.note, 1), OutilsBE.nombre(fin.note, 1)]}

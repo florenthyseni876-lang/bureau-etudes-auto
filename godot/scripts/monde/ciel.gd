@@ -8,7 +8,7 @@ signal nuit_changee(n: float)
 var soleil: DirectionalLight3D
 var lune: DirectionalLight3D
 var environnement: Environment
-var ciel_mat: ProceduralSkyMaterial
+var ciel_mat: ShaderMaterial
 var nuit := 0.0
 var _qualite := 2
 var _au_volant := false            ## vue intérieure : première découpe d'ombre plus courte (planche de bord nette)
@@ -50,10 +50,9 @@ const BRUME_FIN_CAMPAGNE_BASSE := 280.0
 
 func _ready() -> void:
 	_filtrer_les_ombres(_finesse(Reglages.qualite))      # avant toute matière : la donner plus tard jetterait les programmes déjà prêts
-	ciel_mat = ProceduralSkyMaterial.new()
-	ciel_mat.sky_curve = 0.12
-	ciel_mat.ground_curve = 0.05
-	ciel_mat.sun_angle_max = 20.0
+	ciel_mat = ShaderMaterial.new()
+	ciel_mat.shader = preload("res://scripts/monde/ciel.gdshader")
+	ciel_mat.set_shader_parameter("bruit", _bruit_des_nuages())
 	var ciel := Sky.new()
 	ciel.sky_material = ciel_mat
 	ciel.radiance_size = Sky.RADIANCE_SIZE_64
@@ -136,17 +135,36 @@ func regler_heure(minute: float) -> void:
 	soleil.light_energy = SOLEIL_MIDI * smoothstep(-4.0, 10.0, hauteur)
 	soleil.light_color = Color(1.0, 0.97, 0.92).lerp(Color(1.0, 0.62, 0.35), rasant * 0.8)
 	lune.visible = nuit > 0.3 and not sous_terre
-	ciel_mat.sky_top_color = Color(0.03, 0.05, 0.12).lerp(Color(0.32, 0.52, 0.8), jour)
-	ciel_mat.sky_horizon_color = Color(0.08, 0.1, 0.18).lerp(Color(0.66, 0.76, 0.88), jour).lerp(Color(0.95, 0.62, 0.42), rasant * jour * 0.7)
-	ciel_mat.ground_horizon_color = ciel_mat.sky_horizon_color
-	ciel_mat.ground_bottom_color = ciel_mat.sky_horizon_color.lerp(Color(0.04, 0.04, 0.05).lerp(Color(0.3, 0.3, 0.3), jour), 0.35)   # pas de bande sombre sous l'horizon
-	ciel_mat.sun_angle_max = 20.0
+	var horizon := Color(0.08, 0.1, 0.18).lerp(Color(0.66, 0.76, 0.88), jour).lerp(Color(0.95, 0.62, 0.42), rasant * jour * 0.7)
+	ciel_mat.set_shader_parameter("haut", Color(0.03, 0.05, 0.12).lerp(Color(0.32, 0.52, 0.8), jour))
+	ciel_mat.set_shader_parameter("horizon", horizon)
+	ciel_mat.set_shader_parameter("sol", horizon.lerp(Color(0.04, 0.04, 0.05).lerp(Color(0.3, 0.3, 0.3), jour), 0.35))   # pas de bande sombre sous l'horizon
+	ciel_mat.set_shader_parameter("nuage_clair", Color(0.1, 0.12, 0.19).lerp(Color(0.95, 0.96, 0.97), jour).lerp(Color(1.0, 0.74, 0.55), rasant * jour * 0.8))
+	ciel_mat.set_shader_parameter("nuage_ombre", Color(0.06, 0.07, 0.13).lerp(Color(0.7, 0.76, 0.84), jour).lerp(Color(0.6, 0.47, 0.55), rasant * jour * 0.8))
+	var s := soleil.global_basis.z if soleil.is_inside_tree() else soleil.basis.z          # vers le soleil
+	ciel_mat.set_shader_parameter("vers_soleil", Vector2(s.x, s.z))
 	environnement.ambient_light_sky_contribution = PART_DU_CIEL * (1.0 - sous_toit)
 	environnement.ambient_light_color = Color(0.2, 0.22, 0.3).lerp(Color(0.72, 0.7, 0.66), jour).lerp(Color(0.86, 0.84, 0.8), sous_toit)
 	environnement.ambient_light_energy = lerpf(lerpf(0.35, AMBIANCE_JOUR, jour), AMBIANCE_INTERIEUR, sous_toit)
-	environnement.fog_light_color = ciel_mat.sky_horizon_color
+	environnement.fog_light_color = horizon
 	environnement.fog_light_energy = lerpf(0.3, 1.0, jour)
 	nuit_changee.emit(nuit)
+
+
+## Texture dont le ciel tire ses nuages (raccordée bord à bord) ; le moteur la calcule en arrière-plan : le chargement n'attend pas.
+static func _bruit_des_nuages() -> NoiseTexture2D:
+	var b := FastNoiseLite.new()
+	b.seed = 7
+	b.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
+	b.frequency = 0.012
+	b.fractal_octaves = 5
+	var t := NoiseTexture2D.new()
+	t.width = 512
+	t.height = 512
+	t.seamless = true
+	t.generate_mipmaps = true
+	t.noise = b
+	return t
 
 
 ## `hors_ville` : 0 en ville, 1 en pleine campagne (réglé par Regions, qui change aussi la portée de la caméra).

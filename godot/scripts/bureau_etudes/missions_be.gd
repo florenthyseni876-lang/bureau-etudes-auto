@@ -79,7 +79,7 @@ static func _critere(x: Dictionary, met: Dictionary, E: MoteurBE) -> Dictionary:
 	return {"k": x.k, "v": v, "s": s, "ok": ok, "texte": texte(x), "valeur": OutilsBE.nombre(v, 1 if x.k == "mix" or x.k == "t100" else 0) + str({"P": " ch", "mix": " l/100", "cost": " €", "mass": " kg", "t100": " s", "v": " km/h"}.get(x.k, ""))}
 
 
-## Note du projet `e` pour cette mission (js/42 missionEval) : {lignes, note sur 20 au demi-point, loge}.
+## Note du projet `e` pour cette mission (js/42 missionEval) : {lignes, note sur 20 au demi-point, brut : la note sans arrondi, loge}.
 static func evaluer(mission: Dictionary, e: EntrepriseBE) -> Dictionary:
 	var met := e.mesurer(e.moteur, e.vehicule)
 	var l := (mission.cahier as Array).map(func(x: Dictionary) -> Dictionary: return _critere(x, met, e.moteur))
@@ -89,7 +89,7 @@ static func evaluer(mission: Dictionary, e: EntrepriseBE) -> Dictionary:
 	var note := 20.0 * total / l.size()
 	if not met.fit:
 		note = minf(note, 4.0)          # le moteur ne rentre pas dans la voiture
-	return {"lignes": l, "note": OutilsBE.rond(note * 2.0) / 2.0, "loge": met.fit}
+	return {"lignes": l, "note": OutilsBE.rond(note * 2.0) / 2.0, "brut": note, "loge": met.fit}
 
 
 ## Remet le projet au chef de projet (js/42 submitMission) : {note, lignes, valide, prime, promotion}.
@@ -199,7 +199,7 @@ static func reponse(car: Carriere, r: Dictionary) -> Panneau:
 	if r.valide:
 		p.texte(o, "Le chef de projet valide votre projet : [b]%s / 20[/b].%s" % [note, " Prime : %s." % Partie.euros(float(r.prime)) if float(r.prime) > 0.0 else ""])
 	else:
-		p.texte(o, "Le chef de projet renvoie votre dossier : [b]%s / 20[/b], il en faut au moins 10. La mission reste ouverte." % note)
+		p.texte(o, "Le chef de projet renvoie votre dossier : [b]%s / 20[/b], il en faut au moins 10. La mission reste ouverte. Au bureau d'études, « Demander un conseil » dit quel réglage changer." % note)
 	p.texte(o, _lignes(r))
 	if not r.loge:
 		p.texte(o, "[color=#f07a6a]Le moteur ne rentre pas dans la voiture : la note est limitée à 4.[/color]")

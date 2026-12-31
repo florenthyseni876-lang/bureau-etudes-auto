@@ -1,7 +1,12 @@
-// Chaussées des régions (rubans fabriqués par RouteMaillage) : COLOR.rgb = teinte ; COLOR.a = 1 pour l'enrobé (grain fin,
-// usure au milieu des voies, nuances lentes, comme le sol de la ville), 0 pour une matière unie (marquages, herbe du
-// terre-plein, béton). Projection monde : les morceaux voisins se raccordent sans couture.
+// Chaussées et trottoirs des régions (rubans fabriqués par RouteMaillage) : COLOR.rgb = teinte ; COLOR.a = matière :
+// 1 enrobé d'une route (UV = abscisse, écart à l'axe) ; 0,75 enrobé sans voies (cours, carrefours : UV = position) ;
+// 0,25 trottoir en dalles et sa bordure ; 0 matière unie (marquages, herbe du terre-plein, béton).
+// Grain et nuances en projection monde : les morceaux voisins se raccordent sans couture.
 shader_type spatial;
+
+#include "res://scripts/monde/enrobe.gdshaderinc"
+
+uniform bool usure = true;        // qualité Basse : sans
 
 varying vec3 pos_monde;
 
@@ -22,12 +27,33 @@ void vertex() {
 
 void fragment() {
 	vec2 p = pos_monde.xz;
+	vec2 fp = fwidth(p);
+	float pas = max(fp.x, fp.y);
 	float grain = bruit(p * 6.0) * 0.5 + bruit(p * 23.0) * 0.5;
 	vec3 c = COLOR.rgb;
 	float r = 0.85;
 	if (COLOR.a > 0.5) {
 		c *= (0.9 + 0.12 * grain) * (0.92 + 0.12 * bruit(p * 0.15));
 		r = 0.92;
+		if (usure) {
+			bool route = COLOR.a > 0.9;
+			if (route) {
+				c *= roulement(UV.y);
+			}
+			c = user_enrobe(c, UV.x, UV.y, route ? 2.0 : floor(UV.y / 9.0) + 60.0, 0.0, pas, r);
+		}
+	} else if (COLOR.a > 0.1) {
+		// dalles d'un mètre sur 85 cm posées à joints décalés ; bordure (à 3,75 m de l'axe) en éléments d'un mètre
+		float t = abs(UV.y);
+		bool bordure = t < 3.76;
+		float rang = bordure ? 0.0 : floor((t - 3.55) / 0.85);
+		float l = UV.x + rang * 0.5;
+		vec2 dans = vec2(fract(l), bordure ? 0.5 : fract((t - 3.55) / 0.85) * 0.85);
+		float joint = max(trait(min(dans.x, 1.0 - dans.x), 0.009, pas), bordure ? 0.0 : trait(min(dans.y, 0.85 - dans.y), 0.009, pas));
+		c *= 0.93 + 0.12 * mix(0.5, hasard(vec2(floor(l), rang + 7.0 * sign(UV.y))), smoothstep(0.5, 0.15, pas));
+		c *= (0.9 + 0.12 * grain) * (0.86 + 0.24 * bruit(p * 0.31));
+		c *= 1.0 - 0.45 * joint;
+		r = 0.88;
 	} else {
 		c *= 0.92 + 0.08 * grain;
 		r = 0.7;

@@ -24,6 +24,10 @@ var _chiffres: Button
 var _cles: Label
 var _avis: Label
 var _precedent: Button
+var _conseiller: Button
+var _conseil := ""
+var _lbl_conseil: Label
+var _remarques: ScrollContainer
 var _suivant: Button
 var _accepte := ""                ## étape validée malgré les points à surveiller
 var _prix := 0.0
@@ -117,14 +121,23 @@ func _cote() -> void:
 	_cles.add_theme_font_size_override("font_size", 14 if peu else 16)
 	d.add_child(_cles)
 	var s := ScrollContainer.new()
+	_remarques = s
 	s.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	s.custom_minimum_size.y = 44.0 if peu else 66.0
 	s.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	d.add_child(s)
-	_avis = note(s, "")
+	var remarques := VBoxContainer.new()
+	remarques.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	s.add_child(remarques)
+	_lbl_conseil = note(remarques, "")
+	_lbl_conseil.add_theme_color_override("font_color", Color(1.0, 0.82, 0.45))
+	_avis = note(remarques, "")
 	_chiffres = bouton_pied("Chiffres", func() -> void: _etat())
 	_chiffres.toggle_mode = true
 	_chiffres.tooltip_text = "Fiche chiffrée de l'étape à la place du dessin : cotes, masses, notes, tableau des valeurs. À la manette, le stick droit la fait défiler tant que ce bouton est choisi."
+	_conseiller = bouton_pied("Demander un conseil", _demander_conseil)
+	_conseiller.visible = _mission()
+	_conseiller.tooltip_text = "Le chef de projet essaie les réglages qui comptent et vous dit lequel changer. Il ne touche à rien."
 	_precedent = bouton_pied("← Précédent", func() -> void: choisir_onglet(onglet_courant() - 1))
 	_suivant = bouton_pied("Valider", _valider, true)
 	_precedent.visible = not e.libre
@@ -159,6 +172,20 @@ func _barre_3d(d: Container) -> void:
 ## Mission du Centre technique en cours sur ce projet ?
 func _mission() -> bool:
 	return e.libre and not (e as LibreBE).hors_partie and car.c.get("mission") is Dictionary
+
+
+## Le conseil du chef de projet reste affiché au-dessus des remarques jusqu'au prochain changement.
+func _demander_conseil() -> void:
+	_conseiller.disabled = true
+	_conseil = "Le chef de projet étudie votre dossier…"
+	_etat()
+	var S0 := JSON.stringify(e.S)
+	var r: Dictionary = await ConseilBE.chercher(car.c.mission, e.S, self)
+	if not is_inside_tree() or is_queued_for_deletion():
+		return
+	_conseiller.disabled = false
+	_conseil = "" if r.is_empty() or JSON.stringify(e.S) != S0 else "Conseil : " + str(r.texte)      # le projet a changé entre-temps : il ne vaut plus
+	_etat()
 
 
 ## Voitures de base du mode libre, et nom du projet.
@@ -263,6 +290,7 @@ func _change(k: String, v: Variant, tout_de_suite := true) -> void:
 
 
 func _recalculer() -> void:
+	_conseil = ""
 	_attente = -1.0
 	e.calculer()
 	_tout()
@@ -285,6 +313,12 @@ func _etat() -> void:
 	if _mission():
 		var ev := MissionsBE.evaluer(car.c.mission, e)
 		_lbl_sous_titre.text = "Note estimée : %s / 20   ·   %s" % [n(ev.note, 1), "   ".join((ev.lignes as Array).map(func(x: Dictionary) -> String: return "%s %s (%s)" % ["✓" if x.ok else "✗", x.texte, x.valeur]))]
+	_lbl_conseil.text = _conseil
+	_lbl_conseil.visible = _conseil != ""
+	# le conseil se lit en entier, sans défilement : le moteur dessiné lui cède sa place
+	var petit := 44.0 if serre() else 66.0
+	_remarques.custom_minimum_size.y = petit if _conseil == "" else petit + 36.0
+	_vue_moteur.vue.custom_minimum_size.y = 100.0 if _conseil == "" else 64.0
 	_lbl_sous_titre.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl_sous_titre.visible = true
 	_courbes.visible = id == "moteur"
