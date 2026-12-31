@@ -79,6 +79,7 @@ var detail_construction := {}       ## durée (ms) de chaque étape de l'instanc
 
 var _doublure: MeshInstance3D
 var _interieur_leger: Node3D
+var _habitacle_en_cours: Habitacle     ## en construction, encore caché
 var _decalage := Vector3.ZERO
 
 
@@ -519,16 +520,27 @@ func reunir_chassis() -> void:
 
 ## Construit l'habitacle détaillé (une fois) et masque l'intérieur léger.
 ## `attendre` : la doublure est posée avant de rendre la main (tests, captures) ; sinon elle arrive quelques images plus tard.
-func detailler_habitacle(attendre := false) -> void:
+## `progressif` : bâti caché, une étape par image, puis montré d'un coup ; l'intérieur léger reste en place jusque-là.
+func detailler_habitacle(attendre := false, progressif := false) -> void:
 	ombre_complete()
 	if interieur is Habitacle:
+		return
+	if is_instance_valid(_habitacle_en_cours):
+		if not progressif:
+			_habitacle_en_cours.terminer()
+			if attendre:
+				(interieur.get_node("DoublureDifferee") as DoublureDifferee).finir()
 		return
 	var S: FormeCaisse = modele.S
 	var dz := _decalage.z
 	var mi_toit := S.gz((S.zRf + S.zRr) * 0.5)
 	var h := Habitacle.new()
 	h.name = "Habitacle"
+	h.progressif = progressif
+	h.visible = false
 	suspendu.add_child(h)
+	_habitacle_en_cours = h
+	h.bati.connect(_poser_habitacle.bind(h), CONNECT_ONE_SHOT)
 	h.construire({
 		"W": W, "ceinture": S.top(S.zc), "toit": S.H - 0.03, "demi_toit": mi_toit.wt - 0.05,
 		"z_pare_brise_bas": S.zc + dz, "z_pare_brise_haut": S.zRf + dz, "z_lunette": S.zRr + dz,
@@ -557,13 +569,18 @@ func detailler_habitacle(attendre := false) -> void:
 			return PackedFloat32Array([z + dz, g.y0, g.yW, g.wg, g.wt, S.roof_y(z) - 0.012, g.sag, g.cc])),
 		"demi_ceinture": func(z: float) -> float: return S.gz(z - dz).wg - 0.035,
 	}, fiche)
+	if attendre:
+		(h.get_node("DoublureDifferee") as DoublureDifferee).finir()
+
+
+func _poser_habitacle(h: Habitacle) -> void:
+	_habitacle_en_cours = null
+	h.visible = true
 	h.regler_portee(portee_detail)
 	var d := DoublureDifferee.new()
 	d.name = "DoublureDifferee"
 	d.preparer(modele, h, _decalage, portee_detail)
 	h.add_child(d)
-	if attendre:
-		d.finir()
 	if _interieur_leger:
 		_interieur_leger.queue_free()
 		_interieur_leger = null
@@ -583,8 +600,10 @@ func _process(_delta: float) -> void:
 	var conduite: bool = v != null and v.get("pilote") == true
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var proche := cam != null and cam.global_position.distance_to(global_position) < DISTANCE_HABITACLE
-	if conduite or proche:
+	if conduite:
 		detailler_habitacle()
+	elif proche:
+		detailler_habitacle(false, true)
 
 
 ## Compartiment moteur, dessous de caisse et pièces que l'atelier manipule (bouchon, filtres, remplissage, jauge).
