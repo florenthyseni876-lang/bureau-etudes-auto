@@ -91,6 +91,7 @@ static func _aire(u: Dictionary, regions: Regions) -> void:
 	if not await regions.tranche():
 		return
 	await dec.station(Monde.zone("station_aire"))
+	m.piste_de_station(Monde.zone("station_aire"), regions.reseau, [], [])
 	if not await regions.tranche():
 		return
 	m.terminer(racine, Regions.VUE)

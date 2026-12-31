@@ -316,20 +316,41 @@ func cour_de_garage(q: Dictionary, reseau: Reseau, maisons: Array[AABB], pieds: 
 		dalle(r, 0.02, Color(0.15, 0.15, 0.155, 1.0))
 
 
-static func emprise_cour(q: Dictionary, reseau: Reseau, maisons: Array[AABB], pieds: Array[Vector2]) -> Array[Rect2]:
+const PISTE := Vector2(12.5, 18.0)       ## demi-largeur et profondeur de la piste d'une station (son auvent : DecorRegion.station)
+
+
+## Piste d'une station-service : enrobé sous l'auvent et devant la boutique, puis l'allée jusqu'à la route.
+func piste_de_station(q: Dictionary, reseau: Reseau, maisons: Array[AABB], pieds: Array[Vector2]) -> void:
+	for r in emprise_cour(q, reseau, maisons, pieds, PISTE):
+		dalle(r, 0.03, Color(0.15, 0.15, 0.155, 1.0))
+
+
+## Entre une station de la région et la route : ni clôture, ni herbe haute.
+static func devant_une_station(region: String, p: Vector2) -> bool:
+	for q in Monde.zones():
+		if q.region == region and q.type == "station":
+			var n: Vector2 = -(q.n as Vector2)
+			if _bande(q.entree, Vector2(absf(n.y), absf(n.x)) * PISTE.x, n, 0.0, 45.0).has_point(p):
+				return true
+	return false
+
+
+## `taille` : demi-largeur et profondeur de la cour ; par défaut, celle d'un garage.
+static func emprise_cour(q: Dictionary, reseau: Reseau, maisons: Array[AABB], pieds: Array[Vector2], taille := Vector2.ZERO) -> Array[Rect2]:
 	var n: Vector2 = -(q.n as Vector2)          # vers la route
 	var t := Vector2(absf(n.y), absf(n.x))
 	var e: Vector2 = q.entree
-	var demi := float(q.w) * 0.5 + 1.0
-	var l: Array[Rect2] = [_bande(e, t * demi, n, 0.0, COUR)]
+	var demi := taille.x if taille.x > 0.0 else float(q.w) * 0.5 + 1.0
+	var fond := taille.y if taille.y > 0.0 else COUR
+	var l: Array[Rect2] = [_bande(e, t * demi, n, 0.0, fond)]
 	for x: float in [0.0, 0.35, -0.35, 0.7, -0.7, 1.0, -1.0]:
 		var c := e + t * x * (demi - ALLEE * 0.5)
-		var long := COUR
+		var long := fond
 		while long < 45.0 and reseau.plus_proche(c.x + n.x * long, c.y + n.y * long).is_empty():
 			long += 0.5
 		if long >= 45.0:
 			continue
-		var allee := _bande(c, t * ALLEE * 0.5, n, COUR, long)
+		var allee := _bande(c, t * ALLEE * 0.5, n, fond, long)
 		if not maisons.any(func(m: AABB) -> bool: return allee.grow(0.5).intersects(Rect2(m.position.x, m.position.z, m.size.x, m.size.z))) \
 				and not pieds.any(func(p: Vector2) -> bool: return allee.grow(0.6).has_point(p)):
 			l.append(allee)
