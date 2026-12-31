@@ -70,6 +70,31 @@ static func _article(nom: String, debuts: Dictionary, sinon: String) -> String:
 	return sinon + nom
 
 
+const GAIN_MIN := 15.0           ## min : en dessous, aller au magasin ne vaut pas le détour
+const MAGASINS := ["pieces", "pieces2", "pieces3", "casse"]      ## ceux qui vendent les pièces d'atelier, en ville et dans les régions
+
+## Le magasin le plus vite atteint depuis ce garage, et la durée de l'aller-retour en minutes de jeu (une seconde réelle chacune), achat compris :
+## en courant, ou en voiture quand c'est loin. Estimation par les rues, un peu large. {id, nom, minutes}.
+static func magasin_proche(lieu: String) -> Dictionary:
+	var ici := Monde.zone(lieu)
+	var mieux := {}
+	for id: String in MAGASINS:
+		var m := Monde.zone(id)
+		if ici.is_empty() or m.is_empty():
+			continue
+		var d := absf(float(ici.x) - float(m.x)) + absf(float(ici.z) - float(m.z)) + 15.0      # 15 m dans les bâtiments
+		var minutes := 2.0 * minf(d * 1.15 / Pieton.COURSE, 15.0 + d / 9.0) + 15.0
+		if mieux.is_empty() or minutes < float(mieux.minutes):
+			mieux = {"id": id, "nom": str(m.nom), "minutes": minutes}
+	return mieux
+
+
+## « 1 h », « 1 h 10 » : une durée arrondie à dix minutes, jamais en dessous.
+static func duree(minutes: float) -> String:
+	var m := ceili(minutes / 10.0) * 10
+	return "%d min" % m if m < 60 else ("%d h" % (m / 60) + ("" if m % 60 == 0 else " %02d" % (m % 60)))
+
+
 ## Pièce « courante » : réapprovisionnée chaque matin pour un salarié (js/59 common).
 static func courante(id: String) -> bool:
 	var p := Catalogues.piece(id)

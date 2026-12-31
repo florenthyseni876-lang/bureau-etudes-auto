@@ -570,12 +570,18 @@ static func ordinateur(a: Atelier, zone: String, panier: Dictionary = {}, mode: 
 			else:
 				Interface.notifier(str(r.why), "attention"), n > 0],
 	], ORANGE)
-	# le patron n'est pas obligé d'attendre : le magasin vend les mêmes pièces au comptoir, payées par le compte du garage où il travaille
+	# le patron n'est pas obligé d'attendre : le magasin vend les mêmes pièces au comptoir, payées par le compte du garage où il travaille ;
+	# proposé seulement si l'aller-retour fait gagner du temps sur la livraison la plus rapide
 	if payeur == "biz" and n > 0 and zone == a.zone_travail() and not Partie.invite and panier.keys().all(func(id: String) -> bool: return not Catalogues.piece(id).has("tune")):
 		var au_comptoir := 0.0
 		for id: String in panier:
 			au_comptoir += float(Catalogues.piece(id).prix) * int(panier[id])
-		p.texte(o_panier, "Pressé ? Le magasin Pièces Auto Express les vend tout de suite au comptoir : %s, payés par le compte du garage. Dans ce cas, ne les commandez pas ici." % _e(au_comptoir))
+		var m := StockAtelier.magasin_proche(zone)
+		var express := StockAtelier.express_possible(a.t_abs(), payeur)
+		var livree := StockAtelier.echeance("express" if express else "next", a.t_abs()) - a.t_abs()
+		if not m.is_empty() and float(m.minutes) + StockAtelier.GAIN_MIN <= livree:
+			p.texte(o_panier, "Pressé ? %s les vend au comptoir : %s, payés par le compte du garage. Aller-retour : environ %s, le temps passe pendant ce trajet (%s). Dans ce cas, ne les commandez pas ici." % [
+				m.nom, _e(au_comptoir), StockAtelier.duree(float(m.minutes)), "en express, 1 h 30 sans bouger d'ici" if express else "livraison %s sinon" % StockAtelier.texte_echeance(int(a.t_abs() + livree), a.t_abs())])
 	for c: Dictionary in s.commandes(zone):
 		p.texte(o_panier, "En cours de livraison : %s — %s." % [", ".join((c.items as Dictionary).keys().map(func(id: String) -> String: return "%d × %s" % [int(c.items[id]), str(Catalogues.piece(id).nom).to_lower()])),
 			StockAtelier.texte_echeance(int(c.due), a.t_abs())])
