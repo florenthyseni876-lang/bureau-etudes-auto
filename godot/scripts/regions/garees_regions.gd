@@ -54,7 +54,7 @@ func _process(_delta: float) -> void:
 func mettre_a_jour(cam: Camera3D, qualite: int) -> void:
 	var t := Time.get_ticks_usec()
 	if lots == null:
-		lots = LotsVrais.new(self, DecorRegion.materiau_garees, DecorRegion.materiau_roues)
+		lots = LotsVrais.new(self, DecorRegion.materiau_garees, DecorRegion.materiau_roues, false)
 		ombres = OmbresVille.new(self, TACHES)
 		ombres.regler_nuit((get_parent().get_parent() as Jeu).ville._nuit)
 	var limites: Array = NOMBRES[qualite]

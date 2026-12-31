@@ -166,6 +166,7 @@ func regler_nuit(n: float) -> void:
 	_nuit = n
 	_materiau_voitures.set_shader_parameter("nuit", clampf((n - 0.3) / 0.5, 0.0, 1.0))
 	ombres.regler_nuit(n)
+	vrais.regler_nuit(n)
 
 
 ## Graine du hasard (tests : résultats reproductibles).

@@ -18,6 +18,7 @@ func tests() -> Array:
 		["Voie prise par une voiture vide et autre voiture garée en face : personne ne reste arrêté à contresens", _test_contresens],
 		["Corps légers : la silhouette de chacun des 66 modèles, en moins de 1 100 triangles", _test_silhouettes],
 		["Vrais modèles près du joueur : les plus proches d'abord, chaque voiture dessinée une fois, rien de calculé en jeu", _test_vrais_modeles],
+		["La nuit : phares, feux et stops de chaque corps aussi visibles que ceux de la caisse simple ; le jour, inchangés", _test_feux_nuit],
 		["Ombres des voitures : une tache par voiture proche, le soleil pour les plus proches de jour seulement", _test_ombres],
 		["Voiture garée dans la cour qui dépasse un peu : on se décale dans sa voie sans s'arrêter ni la toucher", _test_deborde],
 		["Budget : logique et appels de rendu à densité maximale", _test_budget, MESURE],
@@ -561,6 +562,71 @@ func _test_silhouettes() -> Array:
 			fautes.append("%s : %d triangles, rôles %s" % [v.id, tri, roles.keys()])
 	n.free()
 	return [fautes.is_empty(), "66 modèles, %d triangles au plus, silhouette à %.0f mm au plus du corps moyen ; %s" % [pire, ecart * 1000.0, "aucune faute" if fautes.is_empty() else " · ".join(fautes.slice(0, 8))]]
+
+
+## Ce qu'une face de la voiture envoie vers celui qui la regarde : surface éclairée (m²) × éclat, plafonné à celui de la caisse simple (au-delà,
+## l'image est déjà blanche). Rend [phares, feux, stops] pour nuit = `n`.
+func _lumiere(mesh: ArrayMesh, S: Dictionary, n: float) -> Array:
+	var a := mesh.surface_get_arrays(0)
+	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ind := PackedInt32Array(a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else range(p.size()))
+	var col: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	var f := PackedVector3Array()
+	f.resize(ind.size())
+	for k in ind.size():
+		f[k] = p[ind[k]]
+	var t := TriangleMesh.new()
+	t.create_from_faces(f)
+	var r := [0.0, 0.0, 0.0]
+	const PASDX := 0.02
+	const PASDY := 0.0125
+	for avant: bool in [true, false]:
+		var s := 1.0 if avant else -1.0
+		for i in int(S.W * 0.5 / PASDX):
+			for j in int(1.0 / PASDY):
+				var q := t.intersect_ray(Vector3((i + 0.5) * PASDX, 0.3 + (j + 0.5) * PASDY, s * 4.0), Vector3(0, 0, -s))
+				if q.is_empty():
+					continue
+				var role: float = col[ind[int(q.face_index) * 3]].a
+				if (role < 0.28) != avant:
+					continue
+				var plafond := 3.1 if avant else 1.45
+				r[0 if avant else 1] += minf(CarrosseriesVille.eclat(role, n), plafond) * PASDX * PASDY * 2.0
+				if not avant:
+					r[2] += minf(CarrosseriesVille.eclat(role, n, true), 3.0) * PASDX * PASDY * 2.0
+	return r
+
+
+func _test_feux_nuit() -> Array:
+	var n := CorpsVille.new()
+	add_child(n)
+	var fautes: Array[String] = []
+	var moindre := [INF, INF, INF]
+	var seul := [INF, INF, INF]
+	var modeles := Catalogues.voitures()
+	n.demander(modeles.map(func(v: Dictionary) -> String: return v.id))
+	n.finir()
+	for v: Dictionary in modeles:
+		var g := CarrosseriesVille.gabarit(v)
+		var caisse := _lumiere(CarrosseriesVille.maillage(g), g, 1.0)
+		for corps: String in CorpsVille.FINESSES:
+			var l := _lumiere(CorpsVille.corps(v.id)[corps], g, 1.0)
+			for k in 3:
+				var part: float = (l[k] + LotsVrais.lumiere_halos(["phare", "feu", "stop"][k])) / caisse[k]
+				seul[k] = minf(seul[k], l[k] / caisse[k])
+				moindre[k] = minf(moindre[k], part)
+				if part < 0.9:
+					fautes.append("%s %s %s %.0f %%" % [v.id, corps, ["phares", "feux", "stops"][k], part * 100.0])
+			if l[2] + LotsVrais.lumiere_halos("stop") < (l[1] + LotsVrais.lumiere_halos("feu")) * 2.0:
+				fautes.append("%s %s : stops à peine plus vifs" % [v.id, corps])
+			for p: Vector3 in CorpsVille.corps(v.id).halos:
+				if not (p.x > 0.3 and p.x < g.W * 0.5 and p.y > 0.4 and p.y < 1.8 and absf(absf(p.z) - g.L * 0.5) < 0.45):
+					fautes.append("%s : halo mal placé %s" % [v.id, p])
+	n.free()
+	if OS.has_environment("DETAIL"):
+		print("## caisse ", _lumiere(CarrosseriesVille.maillage(CarrosseriesVille.gabarit(modeles[0])), CarrosseriesVille.gabarit(modeles[0]), 1.0), " halos ", ["phare", "feu", "stop"].map(LotsVrais.lumiere_halos), " corps seul ", seul)
+		print("\n".join(fautes))
+	return [fautes.is_empty() and modeles.size() > 60, "%d modèles, 3 corps ; au moins %.0f %% des phares, %.0f %% des feux, %.0f %% des stops de la caisse simple ; %d fautes %s" % [modeles.size(), moindre[0] * 100.0, moindre[1] * 100.0, moindre[2] * 100.0, fautes.size(), " · ".join(fautes.slice(0, 6))]]
 
 
 func _test_ombres() -> Array:

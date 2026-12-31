@@ -405,6 +405,10 @@ nuit) et l'ombre du soleil pour les 4 (Haute) ou 8 (Ultra) plus proches, portée
 vrais modèles pour une liste de voitures ; `GareesRegions` (nœud `Garees` de `Regions`) s'en sert pour les voitures garées des régions, avec
 ses propres `NOMBRES` : la caisse remplacée reste dans son lot fixe, invisible sauf pour l'ombre (INSTANCE_CUSTOM.a = `CACHEE`).
 
+La nuit, tout le bloc optique d'un vrai modèle s'éclaire (rôles `BLOC_AVANT`, `BLOC_ARRIERE` : sombres le jour) et `LotsVrais` ajoute un halo
+par feu (un appel, `HALOS`). `CarrosseriesVille.ECLATS` et voiture_ville.gdshader portent les mêmes forces : changer les deux ensemble. L'essai
+« La nuit : phares… » compare chaque corps des 66 modèles à la caisse simple.
+
 ### Voitures de police
 `UnitePolice` a un modèle visible (`MODELES`, `POSTES` selon l'état) et une conduite (`MECANIQUES`, même rang). Près du joueur :
 `CarrosseriePolice` (vrai modèle, 17 appels de rendu, `animer`) ; au loin, la caisse simple. `LivreePolice` dessine bandes, lettres, rampe et

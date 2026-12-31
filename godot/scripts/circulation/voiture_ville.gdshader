@@ -1,6 +1,7 @@
 // Voitures de la ville (MultiMesh) : la peinture prend la couleur de l'instance (INSTANCE_CUSTOM.rgb), les autres parties
 // gardent la couleur du sommet ; le rôle est dans l'alpha du sommet (1 peinture, 0,75 vitre, 0,5 feu arrière, 0,25 phare ;
 // 0,44 et 0,19 : les mêmes sur un vrai modèle, où ils sont des filets plus fins, donc plus vifs pour se voir autant).
+// 0,33 et 0,12 : le reste du bloc optique d'un vrai modèle, éclairé la nuit seulement. Forces : CarrosseriesVille.ECLATS.
 // INSTANCE_CUSTOM.a > 0,5 : la voiture freine (feux arrière vifs). `nuit` allume phares et feux.
 shader_type spatial;
 
@@ -35,9 +36,15 @@ void fragment() {
 		EMISSION = v_role < 0.47
 			? vec3(1.0, 0.012, 0.008) * (v_frein > 0.5 ? 4.5 : 0.4 + 2.2 * nuit)
 			: vec3(1.0, 0.06, 0.04) * (v_frein > 0.5 ? 3.0 : 0.25 + 1.2 * nuit);
+	} else if (v_role > 0.29) {      // bloc arrière d'un vrai modèle : sombre le jour ; le freinage s'y voit moins le jour que sur les feux
+		ROUGHNESS = 0.7;
+		EMISSION = vec3(1.0, 0.03, 0.02) * (v_frein > 0.5 ? mix(0.0, 3.0, nuit) : 1.45 * nuit);
 	} else if (v_role > 0.15) {
 		ROUGHNESS = 0.2;
 		EMISSION = vec3(1.0, 0.95, 0.82) * (0.1 + 3.0 * nuit * (v_role < 0.22 ? 2.6 : 1.0));
+	} else if (v_role > 0.08) {      // bloc avant d'un vrai modèle
+		ROUGHNESS = 0.7;
+		EMISSION = vec3(1.0, 0.95, 0.82) * 3.0 * nuit;
 	} else {
 		ROUGHNESS = 0.7;
 	}
