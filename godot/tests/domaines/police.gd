@@ -27,6 +27,7 @@ func tests() -> Array:
 		["Réponses au policier : payer, contester, s'excuser", _test_reponses],
 		["Poursuite : niveaux 1 à 5, renforts, rôles, barrages", _test_niveaux],
 		["Interception : la police rejoint et arrête un joueur qui se laisse prendre", _test_poursuite_reelle],
+		["Poursuite à travers un cœur d'îlot meublé : la police suit ou contourne, ne reste jamais coincée, et arrête le joueur à l'arrêt", _test_poursuite_ilot],
 		["Fin de poursuite : amende avec frais, jamais de voiture prise, rétroviseur", _test_fin_poursuite],
 		["Radars : fixes (courrier, patrouille), contrôle au bord de la route", _test_radars],
 		["Régions : patrouilles hors de la ville, présence, relief", _test_regions],
@@ -603,6 +604,51 @@ func _test_poursuite_reelle() -> Array:
 	jeu.voiture.commande_externe = {}
 	p.reinitialiser()
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; écart au plus %.0f m ; dialogue %.1f s après l'arrêt ; plus fort contact %.1f m/s" % [r, ecart_max, t2, choc]]
+
+
+## Trois fuites par l'îlot derrière Pièces Auto Express (CoeursIlot) : de part en part jusqu'à la rue d'à côté, arrêt sur le parking,
+## arrêt derrière les jardinets. Coincée : plus de 10 s sans avancer, à plus de 20 m du joueur.
+func _test_poursuite_ilot() -> Array:
+	var p := _police()
+	var bilan: Array[String] = []
+	var bon := true
+	for cas: Array in [["traverse", [Vector2(86.5, 30), Vector2(86.0, 47), Vector2(78, 53), Vector2(58, 52), Vector2(30, 49.5), Vector2(12, 49.5), Vector2(3, 58), Vector2(3, 90)]],
+			["parking", [Vector2(86.5, 30), Vector2(86.0, 47), Vector2(96, 52.7), Vector2(104, 52.7)]],
+			["jardinets", [Vector2(86.5, 30), Vector2(86.0, 47), Vector2(78, 53), Vector2(59, 55), Vector2(45.5, 62), Vector2(45.3, 78)]]]:
+		var u := _derriere(p, 30.0, 40.0)
+		p.lancer_affaire(u, {"type": "feu"}, "temoin", {"niveau": 2})
+		p.affaire.poursuite.monter("essai")
+		await _piloter_a(35.0, 8.0, func() -> bool: return jeu.voiture.physique.x > 76.0)
+		var v := jeu.voiture
+		var immobile := {}
+		var pire := 0.0
+		var t := 0.0
+		var chemin: Array = cas[1]
+		var k := 0
+		while t < 60.0 and p.affaire and p.affaire.phase != "dialogue":
+			var ph := v.physique
+			var ici := Vector2(ph.x, ph.z)
+			while k < chemin.size() and ici.distance_to(chemin[k]) < 4.5:
+				k += 1
+			if k < chemin.size():
+				var d: Vector2 = chemin[k] - ici
+				var ecart := wrapf(atan2(d.x, d.y) - ph.ry, -PI, PI)
+				v.commande_externe = {"gaz": clampf((minf(9.0, 4.0 + 6.0 * maxf(0.0, cos(ecart))) - ph.u) * 0.5, -1.0, 1.0), "volant": clampf(-ecart * 2.5, -1.0, 1.0), "frein": false, "aides": true}
+			else:
+				v.commande_externe = {"gaz": -0.6 if ph.u > 0.5 else 0.0, "volant": 0.0, "frein": ph.u < 0.5, "aides": true}
+			await _images(1)
+			t += 1.0 / 60.0
+			for e: UnitePolice in p.affaire.engagees if p.affaire else []:
+				var loin := Vector2(e.x, e.z).distance_to(ici) > 20.0
+				immobile[e] = float(immobile.get(e, 0.0)) + 1.0 / 60.0 if absf(e.v) < 0.6 and loin else 0.0
+				pire = maxf(pire, immobile[e])
+		var arrete: bool = p.affaire != null and p.affaire.phase == "dialogue"
+		bon = bon and arrete and k == chemin.size() and pire < 10.0
+		bilan.append("%s : trajet %d/%d, arrêté %s en %.0f s, immobile au plus %.1f s" % [cas[0], k, chemin.size(), arrete, t, pire])
+		Interface.fermer_tout()
+		v.commande_externe = {}
+		p.reinitialiser()
+	return [bon, " ; ".join(bilan)]
 
 
 func _test_fin_poursuite() -> Array:

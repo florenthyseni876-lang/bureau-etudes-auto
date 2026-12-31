@@ -2,43 +2,50 @@ class_name CoeursIlot
 extends Node3D
 ## Cœurs d'îlot de la ville : ce qu'il y a derrière les façades, au lieu d'une pelouse nue. Chaque îlot est décrit par des données
 ## (ILOTS), bâti avec les mêmes pièces : parking marqué, allée de dalles, jardinets clôturés, terrain de basket ou de boules, étendoirs,
-## bennes, bancs, arbres. Les plantes passent par Verdure et les arbres par Mobilier : aucun appel de plus pour eux.
+## bennes, bancs, sentiers, arbres (plantés par Mobilier avec les siens, à nombre égal).
 ##
-## Rendu : par îlot, un maillage de sols (route.gdshader) et un maillage de petites pièces fondues ; pour toute la ville, un semis de
-## voitures garées et un de roues. Les emprises sont réservées avant le mobilier : ni arbre ni herbe folle dessus.
+## Rendu : par îlot, un maillage de sols (route.gdshader), un de petites pièces fondues, un semis de haies et un de potagers : rien de
+## tout cela ne compte dans la rue d'à côté. Voitures garées : celles des régions (DecorRegion, GareesRegions), posées quand on approche.
+## Les emprises sont réservées avant le mobilier : ni arbre ni herbe folle dessus.
 
 const PORTEE: Array[float] = [110.0, 170.0, 210.0, 260.0]        ## m du bord de l'îlot, par qualité
+const SENTIER := Color(0.2, 0.15, 0.085, 0.45)
 const TERRE := Color(0.105, 0.066, 0.04, 0.0)
 const SABLE := Color(0.43, 0.35, 0.235, 0.0)
 const ENROBE := Color(0.12, 0.12, 0.125, 1.0)
 const BLANC := Color(0.62, 0.62, 0.59, 0.0)
+const APPROCHE := 150.0          ## m
 const LARGEUR_PLACE := 2.5
 const LONGUEUR_PLACE := 5.0
 
-## Rectangles : [x, z, largeur, profondeur]. `parkings` : [rectangle, places prises au nord, au sud (rangs), entrée au nord (x de, à)] ; `allees` : lignes brisées.
+## Rectangles : [x, z, largeur, profondeur]. `parkings` : [rectangle, places prises au nord, au sud (rangs), entrée au nord (x de, à)] ; `allees` et `sentiers` :
+## lignes brisées.
 const ILOTS: Array[Dictionary] = [
 	{
 		"nom": "Tilleuls",
 		"enrobe": [[83.5, 10.0, 6.0, 34.5]],
 		"parkings": [[[62.0, 44.5, 50.0, 16.5], [1, 2, 4, 12, 15, 18], [0, 3, 4, 7, 9, 13, 17], Vector2(83.5, 89.5)]],
 		"allees": [[Vector2(79.0, 61.0), Vector2(79.0, 105.5)], [Vector2(79.0, 84.0), Vector2(45.5, 84.0)], [Vector2(79.0, 73.0), Vector2(94.5, 73.0)]],
+		"sentiers": [[Vector2(42.5, 20.5), Vector2(44.0, 30.0), Vector2(49.0, 38.0), Vector2(56.0, 41.0), Vector2(60.5, 47.0), Vector2(64.0, 53.0)], [Vector2(85.0, 31.0), Vector2(74.0, 36.0), Vector2(64.0, 38.0), Vector2(56.0, 41.0)],
+			[Vector2(79.5, 98.0), Vector2(84.0, 102.5), Vector2(93.0, 104.0), Vector2(101.0, 100.0), Vector2(109.0, 91.0), Vector2(113.0, 80.0), Vector2(119.0, 74.0), Vector2(129.0, 70.0)]],
 		"jardinets": [[47.0, 65.0, 7.5, 9.0], [55.5, 65.0, 7.5, 9.0], [64.0, 65.0, 7.5, 9.0], [47.0, 88.0, 7.5, 9.0], [55.5, 88.0, 7.5, 9.0]],
 		"basket": [[94.5, 66.0, 15.0, 14.0]],
 		"boules": [[86.0, 88.0, 4.0, 13.0], [91.5, 88.0, 4.0, 13.0]],
 		"etendoirs": [[116.0, 66.0], [116.0, 70.5], [120.5, 66.0], [120.5, 70.5]],
 		"bennes": [[114.0, 47.0]],
 		"bancs": [[84.0, 91.0, 1.5708], [84.0, 98.0, 1.5708], [92.5, 77.0, 1.5708], [81.6, 66.0, -1.5708], [68.0, 91.0, 3.1416]],
-		"arbres": [[56.0, 37.0], [66.5, 36.0], [76.5, 38.5], [100.0, 40.6], [115.0, 57.0], [113.0, 83.0], [101.0, 92.0], [108.0, 98.5], [71.0, 97.0], [66.0, 80.5], [83.0, 81.0], [118.0, 92.0]],
+		"arbres": [[52.5, 34.5], [57.0, 36.5], [54.0, 45.5], [66.0, 34.0], [69.5, 41.0], [116.5, 57.0], [101.5, 90.0], [105.0, 85.5], [107.0, 97.0], [116.5, 88.0], [120.5, 84.5], [71.0, 97.0], [73.5, 100.5], [83.0, 81.0]],
 		"haies": [[Vector2(61.0, 43.6), Vector2(82.5, 43.6)], [Vector2(90.5, 43.6), Vector2(112.0, 43.6)], [Vector2(61.0, 62.0), Vector2(77.0, 62.0)], [Vector2(81.5, 62.0), Vector2(112.0, 62.0)]],
 	},
 ]
 
-static var _matiere_voitures: ShaderMaterial
-
 var ville: Ville
-var _voitures: Array = []             ## [Transform3D, couleur linéaire]
+var _qualite := 2
+var _plantes: Array = []              ## de l'îlot en cours : [genre, position, angle ou taille, teinte]
+var _matiere_plantes: ShaderMaterial
 var _murs: Node3D
-var _par_ilot: Array[Array] = []      ## [rectangle, nœuds à montrer]
+var _garees: Array = []               ## de même : places prises [x, z, cap]
+var _par_ilot: Array[Dictionary] = []      ## {boite, dessins, garees (places [x, z, cap]), decor (DecorRegion des voitures, une fois posées)}
 
 
 ## Sols et objets de tous les îlots, vus de dessus : réservés avant de planter arbres et mobilier (Ville.amenages).
@@ -77,26 +84,47 @@ func construire() -> void:
 	_murs = Node3D.new()
 	_murs.name = "Collisions"
 	add_child(_murs)
+	_matiere_plantes = Arbres.materiau().duplicate() as ShaderMaterial
 	for o in ILOTS:
 		_ilot(o)
 		if ville.etape.is_valid():
 			await ville.etape.call(0.74)
-	_poser_voitures()
 	regler_qualite(Reglages.qualite)
 
 
 func regler_qualite(q: int) -> void:
+	_qualite = q
+	_matiere_plantes.set_shader_parameter("portee", PORTEE[clampi(q, 0, 3)] * 0.6)
 	for i in _par_ilot:
-		var cote := (i[0] as Rect2).size.length() * 0.5
-		for n: GeometryInstance3D in i[1]:
-			n.visibility_range_end = PORTEE[clampi(q, 0, 3)] + cote
-	for n in get_children():
-		if n is MultiMeshInstance3D:
-			n.visible = q > 0
+		var cote := (i.boite as Rect2).size.length() * 0.5
+		for n: GeometryInstance3D in i.dessins:
+			n.visibility_range_end = PORTEE[clampi(q, 0, 3)] * (0.6 if n is MultiMeshInstance3D else 1.0) + cote
+		if i.decor:
+			(i.decor.racine as Node3D).visible = q > 0
+
+
+## Les voitures garées attendent que le joueur approche (et que Voitures ait préparé ses modèles) : rien au chargement.
+func _process(_delta: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null or _qualite == 0 or Regions.instance == null:
+		return
+	for i in _par_ilot:
+		if i.decor == null and (i.boite as Rect2).grow(APPROCHE).has_point(Vector2(cam.global_position.x, cam.global_position.z)):
+			var racine := Node3D.new()
+			racine.name = "Garees"
+			add_child(racine)
+			var d := DecorRegion.new(racine, hash((i.boite as Rect2).position))
+			i.decor = d
+			for g: Array in i.garees:
+				d.voiture_garee(g[0], g[1], g[2])
+			d.poser_garees_seules()
+			return
 
 
 func _ilot(o: Dictionary) -> void:
 	var sols := RouteMaillage.new()
+	_garees = []
+	_plantes = []
 	var fixe := Node3D.new()
 	fixe.name = "Ilot%s" % o.nom
 	add_child(fixe)
@@ -108,6 +136,9 @@ func _ilot(o: Dictionary) -> void:
 		var ch := Chemin.new(PackedVector2Array(a))
 		# dalles de trottoir : le dessin attend un écart à l'axe de 3,8 à 5,5 m
 		sols.ruban(ch, [[-0.85, 0.85, 0.022, RouteMaillage.TROTTOIR, -4.67]], 0.0, ch.longueur, 40.0)
+	for a: Array in o.get("sentiers", []):
+		var ch := Chemin.new(PackedVector2Array(a))
+		sols.ruban(ch, [[-1.0, 0.0, 0.012, SENTIER], [0.0, 1.0, 0.012, SENTIER]], 0.0, ch.longueur, 3.0)
 	for r: Array in o.get("jardinets", []):
 		_jardinet(sols, fixe, _rect(r))
 	for r: Array in o.get("basket", []):
@@ -136,7 +167,8 @@ func _ilot(o: Dictionary) -> void:
 			dessins.append(get_child(i))
 	for n: Node in fixe.find_children("*", "GeometryInstance3D", true, false):
 		dessins.append(n)
-	_par_ilot.append([boite, dessins])
+	_semer(dessins)
+	_par_ilot.append({"boite": boite, "dessins": dessins, "garees": _garees, "decor": null})
 
 
 static func emprises_de(o: Dictionary) -> Array[Rect2]:
@@ -169,12 +201,10 @@ func _parking(sols: RouteMaillage, fixe: Node3D, r: Rect2, nord: Array, sud: Arr
 		for i: int in (nord if cote < 0.5 else sud):
 			var x := r.position.x + (i + 0.5) * LARGEUR_PLACE
 			var h := absi(hash(Vector2i(i, roundi(z0))))
-			_voitures.append([Transform3D(Basis(Vector3.UP, (0.0 if h % 3 else PI) + (h % 7 - 3) * 0.008), Vector3(x, 0.03, z0 + LONGUEUR_PLACE * 0.5)),
-				Color(Circulation.COULEURS_VOITURES[h % Circulation.COULEURS_VOITURES.size()]).srgb_to_linear()])
-			Outils3D.mur(_murs, Vector3(1.8, 1.4, 4.2), Vector3(x, 0.72, z0 + LONGUEUR_PLACE * 0.5))
-			# son ombre au sol : les voitures garées n'en projettent pas
-			sols.dalle(Rect2(x - 0.98, z0 + 0.25, 1.96, LONGUEUR_PLACE - 0.5), 0.024, Color(0.03, 0.03, 0.034, 0.0))
-	# bordures en long
+			_garees.append([x, z0 + LONGUEUR_PLACE * 0.5, (0.0 if h % 3 else PI) + (h % 7 - 3) * 0.008])
+	# bordures partout où l'enrobé touche l'herbe
+	for x: float in [r.position.x - 0.08, r.end.x + 0.08]:
+		_boite(fixe, x, 0.0, r.get_center().y, 0.16, 0.12, r.size.y + 0.32, Color(0.7, 0.69, 0.66))
 	for z: float in [r.position.y - 0.08, r.end.y + 0.08]:
 		for m: Vector2 in ([Vector2(r.position.x, passage.x), Vector2(passage.y, r.end.x)] if z < r.get_center().y else [Vector2(r.position.x, r.end.x)]):
 			_boite(fixe, (m.x + m.y) * 0.5, 0.0, z, m.y - m.x, 0.12, 0.16, Color(0.7, 0.69, 0.66))
@@ -210,11 +240,11 @@ func _jardinet(sols: RouteMaillage, fixe: Node3D, r: Rect2) -> void:
 				for rang: float in [0.3, 0.8]:
 					var p := Vector2(cx + u, zz + rang)
 					if genre == 0:
-						ville.plantations.append([2, p, 0.42, Color("7fae3f")])
+						_plantes.append([2, p, 0.42, Color("7fae3f")])
 					elif genre == 1:
-						ville.plantations.append([2, p, 0.34, Color("4f8f45")])
+						_plantes.append([2, p, 0.34, Color("4f8f45")])
 					else:
-						ville.plantations.append([2, p, 0.6, Color("5b8a3a")])
+						_plantes.append([2, p, 0.6, Color("5b8a3a")])
 				u += 0.55 if genre != 1 else 0.7
 		zz += 1.75
 
@@ -319,47 +349,25 @@ func _haie(a: Vector2, b: Vector2) -> void:
 	var nb := floori(a.distance_to(b) / 1.5)
 	var ton := Arbres.TEINTES[Arbres.Essence.BUISSON][1] as Color
 	for i in nb:
-		ville.plantations.append([0, a + (b - a).normalized() * (i + 0.5) * 1.5, atan2(-(b - a).y, (b - a).x), ton * (0.95 + 0.03 * (i % 4))])
+		_plantes.append([0, a + (b - a).normalized() * (i + 0.5) * 1.5, atan2(-(b - a).y, (b - a).x), ton * (0.95 + 0.03 * (i % 4))])
 
 
-# ═══════════ Voitures garées ═══════════
-
-func _poser_voitures() -> void:
-	if _voitures.is_empty():
-		return
-	if _matiere_voitures == null:
-		_matiere_voitures = ShaderMaterial.new()
-		_matiere_voitures.shader = preload("res://scripts/circulation/voiture_ville.gdshader")          # la sienne : feux éteints
-	var fiche: Dictionary
-	for f: Dictionary in Catalogues.voitures():
-		if str(f.id) == "clio4":
-			fiche = f
-	var g := CarrosseriesVille.gabarit(fiche)
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_custom_data = true
-	mm.mesh = CarrosseriesVille.maillage(g)
-	mm.instance_count = _voitures.size()
-	var roues: Array = []
-	var r: float = g.rayon_roue
-	for i in _voitures.size():
-		var t: Transform3D = _voitures[i][0]
-		var c: Color = _voitures[i][1]
-		mm.set_instance_transform(i, t)
-		mm.set_instance_custom_data(i, Color(c.r, c.g, c.b, 0.0))
-		for sx: float in [-1.0, 1.0]:
-			for sz: float in [-1.0, 1.0]:
-				roues.append(t * Transform3D(Basis().scaled(Vector3(r * 0.7, r, r)), Vector3(sx * (float(g.W) * 0.5 - 0.13), r, sz * float(g.WB) * 0.5)))
-	var mi := MultiMeshInstance3D.new()
-	mi.name = "Garees"
-	mi.multimesh = mm
-	mi.material_override = _matiere_voitures
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
-	var gomme := StandardMaterial3D.new()
-	gomme.vertex_color_use_as_albedo = true
-	gomme.roughness = 0.7
-	gomme.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var mr := Outils3D.multimesh(self, CarrosseriesVille.roue(), roues, gomme, [])
-	mr.name = "Roues"
-	mr.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+## Haies et potagers de l'îlot : un semis par genre.
+func _semer(dessins: Array[GeometryInstance3D]) -> void:
+	for genre: int in [0, 2]:
+		var t: Array = []
+		var tons: Array = []
+		for p: Array in _plantes:
+			if p[0] != genre:
+				continue
+			var o: Vector2 = p[1]
+			if genre == 0:
+				t.append(Transform3D(Basis(Vector3.UP, p[2]), Vector3(o.x, 0.0, o.y)))
+			else:
+				t.append(Transform3D(Basis(Vector3.UP, float(absi(hash(o)) % 628) * 0.01).scaled(Vector3.ONE * float(p[2])), Vector3(o.x, -0.02, o.y)))
+			tons.append(p[3])
+		if t.is_empty():
+			continue
+		var s := Outils3D.multimesh(self, Arbres.maillage(Verdure.GENRES[genre]), t, _matiere_plantes, tons, PORTEE[2])
+		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		dessins.append(s)

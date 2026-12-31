@@ -358,11 +358,13 @@ func _test_coeurs() -> Array:
 		if a[1].y < 0.01 and v.amenages.any(func(r: Rect2) -> bool: return r.has_point(Vector2(a[1].x, a[1].z))):
 			faux.append("arbre planté dans un aménagement en %s" % a[1])
 	var dessins := v.coeurs.find_children("*", "GeometryInstance3D", true, false)
-	if dessins.size() > CoeursIlot.ILOTS.size() * 3 + 2:
+	dessins = dessins.filter(func(n: Node) -> bool: return not str(n.get_path()).contains("/Garees"))          # comptées avec celles des régions
+	if dessins.size() > CoeursIlot.ILOTS.size() * 4:
 		faux.append("%d maillages" % dessins.size())
 	v.coeurs.regler_qualite(0)
-	if dessins.any(func(n: GeometryInstance3D) -> bool: return n is MultiMeshInstance3D and n.visible):
-		faux.append("voitures garées en qualité Basse")
+	for i in v.coeurs._par_ilot:
+		if i.decor and (i.decor.racine as Node3D).visible:
+			faux.append("voitures garées en qualité Basse")
 	v.coeurs.regler_qualite(Reglages.qualite)
 	return [faux.is_empty() and solides.size() > 20, "%d solides, %d maillages ; %s" % [solides.size(), dessins.size(), faux.slice(0, 5)]]
 
@@ -410,9 +412,6 @@ func _test_verdure() -> Array:
 	var faux: Array[String] = []
 	var n := [0, 0, 0]
 	var pire := 0
-	var voulues := {}            # potagers et haies des cœurs d'îlot : leur place est décidée ailleurs (_test_coeurs)
-	for p: Array in jeu.ville.plantations:
-		voulues[Vector2i((p[1] as Vector2) * 20.0)] = true
 	for i in range(-12, 13):
 		for j in range(-12, 13):
 			var debut := Time.get_ticks_usec()
@@ -422,8 +421,6 @@ func _test_verdure() -> Array:
 				for k in range(0, t[g].size(), 16):
 					var p := Vector2(t[g][k + 3], t[g][k + 11])
 					n[g] += 1
-					if voulues.has(Vector2i(p * 20.0)):
-						continue
 					if not v.pelouse(p, 0.05):
 						faux.append("%s hors de l'herbe" % p)
 					if g < 2 and v.gene(p):

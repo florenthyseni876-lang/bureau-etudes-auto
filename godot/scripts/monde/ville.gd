@@ -33,7 +33,6 @@ var mobilier: Mobilier
 var verdure: Verdure
 var coeurs: CoeursIlot
 var amenages: Array[Rect2] = []             ## sols et objets des cœurs d'îlot : rien d'autre n'y pousse
-var plantations: Array = []                 ## plantes voulues (haies, potagers) : [genre de Verdure, position, angle ou taille, teinte]
 var guichets := {}               ## id de lieu → {ici, vers} : personne au guichet du hall vitré (PersonnelLieux)
 var garages := {}                           ## id de zone → Garage
 var concessions := {}                       ## id de zone → Concession (js/45k)

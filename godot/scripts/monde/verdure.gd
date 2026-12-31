@@ -23,7 +23,6 @@ var _cases := {}                 ## Vector2i → un tampon par genre (PackedFloa
 var _batis := {}                 ## Vector2i → Array[Rect2]
 var _paves := {}                 ## de même : cours, allées et parvis des régions
 var _devants := {}               ## de même : devant les façades d'entrée, rien de plus haut que l'herbe
-var _voulues := {}               ## Vector2i → plantes demandées par les cœurs d'îlot (Ville.plantations)
 var _lus := Vector3i.ZERO        ## bâtiments et sols des régions déjà rangés
 var _reserves: Array[Rect2] = [] ## devant les lieux : ni haie ni massif
 var _portes: PackedVector2Array
@@ -41,11 +40,6 @@ func _ready() -> void:
 		var r := Monde.emprise(q)
 		_reserves.append(r.merge(Rect2(r.position - (q.n as Vector2) * DEVANT, r.size)))
 		_portes.append(q.porte)
-	for p: Array in ville.plantations:
-		var k := _case_de(p[1])
-		if not _voulues.has(k):
-			_voulues[k] = []
-		(_voulues[k] as Array).append(p)
 	_matiere = Arbres.materiau().duplicate() as ShaderMaterial          # même programme : rien à traduire de plus
 	for genre in GENRES:
 		var mm := MultiMesh.new()
@@ -211,13 +205,6 @@ func _semer(k: Vector2i) -> Array[PackedFloat32Array]:
 	_dans_les_pelouses(case, rng, t)
 	if en_ville:
 		_au_bord_des_rues(case, rng, t)
-	for p: Array in _voulues.get(k, []):
-		var g: int = p[0]
-		if g == 0:
-			_ajouter(t[0], p[1], p[2], Vector3.ONE, 0.0, p[3])
-		else:
-			var e: float = p[2]
-			_ajouter(t[g], p[1], rng.randf() * TAU, Vector3.ONE * e * rng.randf_range(0.9, 1.1), 0.12 if g == 1 else -0.02, p[3])
 	return t
 
 
