@@ -238,6 +238,8 @@ func _construire_sol() -> void:
 		liste.append(Vector4.ZERO)
 	materiau_sol.set_shader_parameter("dalles", liste)
 	materiau_sol.set_shader_parameter("nb_dalles", mini(dalles.size(), 48))
+	regler_usure()
+	Reglages.change.connect(regler_usure)
 	mi.material_override = materiau_sol
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
@@ -250,6 +252,13 @@ func _construire_sol() -> void:
 	corps.add_child(forme)
 	corps.position.y = -0.05
 	add_child(corps)
+
+
+## L'usure de l'enrobé (ville et régions) se calcule à chaque pixel : pas en qualité Basse.
+func regler_usure() -> void:
+	materiau_sol.set_shader_parameter("usure", Reglages.qualite > 0)
+	if RouteMaillage.materiau_route:
+		RouteMaillage.materiau_route.set_shader_parameter("usure", Reglages.qualite > 0)
 
 
 # ═══════════ Trottoirs (un maillage), bordures, parvis ═══════════
@@ -324,10 +333,10 @@ func _maillage_trottoirs(rects: Array[Rect2], bordures: bool) -> void:
 			var c := r.get_center()
 			if r.size.x < r.size.y:
 				var bord := r.position.x if _pres_axe(r.position.x, Monde.RX) else r.end.x
-				Outils3D.st_boite(stb, Vector3(bord, h * 0.5 + 0.015, c.y), Vector3(0.25, h + 0.03, r.size.y), Color(0.8, 0.79, 0.76))
+				Outils3D.st_boite(stb, Vector3(bord, h * 0.5 + 0.015, c.y), Vector3(0.25, h + 0.03, r.size.y), RouteMaillage.BETON)
 			else:
 				var bord := r.position.y if _pres_axe(r.position.y, Monde.RZ) else r.end.y
-				Outils3D.st_boite(stb, Vector3(c.x, h * 0.5 + 0.015, bord), Vector3(r.size.x, h + 0.03, 0.25), Color(0.8, 0.79, 0.76))
+				Outils3D.st_boite(stb, Vector3(c.x, h * 0.5 + 0.015, bord), Vector3(r.size.x, h + 0.03, 0.25), RouteMaillage.BETON)
 	var mi := MeshInstance3D.new()
 	mi.name = "Trottoirs" if bordures else "Parvis"
 	mi.mesh = st.commit()

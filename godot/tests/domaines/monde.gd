@@ -42,6 +42,7 @@ func tests() -> Array:
 		["Lumière du jour : enrobé sombre, brume au loin seulement", _test_lumiere],
 		["Réglages inchangés : le moteur ne recompile rien", _test_filtre_ombres],
 		["Nuit : tous les garages, le commissariat et la circulation des régions la suivent", _test_nuit_partout],
+		["Sols : trottoirs des régions en dalles, repère de route pour l'usure, rien de tout cela en qualité Basse", _test_sols],
 		["Cour du studio : décor fusionné", _test_cour],
 		["Pièces fondues : formes lues une fois, mêmes sommets", _test_formes_fondues],
 		["Réserve agrandie : rayonnages visibles dans chaque garage", _test_reserve],
@@ -305,6 +306,45 @@ func _test_nuit_partout() -> Array:
 	Partie.minute = avant
 	await _images(2)
 	return [faux.is_empty(), "%d garages suivis ; en retard : %s" % [Garage.par_zone.size(), faux]]
+
+
+## Trottoirs en grandes bandes blanches, ou usure posée de travers : elle suit l'abscisse et l'écart à l'axe donnés à chaque sommet.
+func _test_sols() -> Array:
+	var faux: Array[String] = []
+	var ch := Chemin.new(PackedVector2Array([Vector2(1000, 20), Vector2(1000, 60)]))
+	var m := RouteMaillage.new()
+	m._rue(ch, 0.0, 40.0)
+	m.dalle(Rect2(1010, 20, 9, 9), 0.02, Color(0.15, 0.15, 0.155, 1.0))
+	var t := m.st_route.commit().surface_get_arrays(0)
+	var vus := {}
+	for i in (t[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+		var p: Vector3 = t[Mesh.ARRAY_VERTEX][i]
+		var uv: Vector2 = t[Mesh.ARRAY_TEX_UV][i]
+		var c: Color = t[Mesh.ARRAY_COLOR][i]
+		var ecart := absf(p.x - 1000.0)
+		if (t[Mesh.ARRAY_NORMAL][i] as Vector3).y < 0.5:
+			continue
+		if p.x > 1008.0:
+			vus["cour"] = true
+			if absf(c.a - RouteMaillage.SANS_VOIES) > 0.01:
+				faux.append("cour prise pour une route")
+		elif c.a > 0.1:
+			vus["route" if c.a > 0.9 else "dalles"] = true
+			if absf(absf(uv.y) - ecart) > 0.02:
+				faux.append("écart %.2f à %.2f m de l'axe" % [uv.y, ecart])
+			if c.a < 0.9 and c.r > 0.5:
+				faux.append("trottoir blanc")
+	m.corps.free()
+	var avant := Reglages.qualite
+	for q: int in [0, 2]:
+		Reglages.qualite = q
+		jeu.ville.regler_usure()
+		for mat: ShaderMaterial in [jeu.ville.materiau_sol, RouteMaillage.materiau_route]:
+			if bool(mat.get_shader_parameter("usure")) != (q > 0):
+				faux.append("usure en qualité %d" % q)
+	Reglages.qualite = avant
+	jeu.ville.regler_usure()
+	return [faux.is_empty() and vus.size() == 3, "matières vues : %s ; %s" % [vus.keys(), faux.slice(0, 4)]]
 
 
 ## Donner au moteur la finesse des ombres le fait tout recompiler, même inchangée : seulement quand elle change.
