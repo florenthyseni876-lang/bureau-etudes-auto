@@ -18,6 +18,9 @@ const UTILES := {
 	"saf": ["passive", "esp", "abs", "tc", "brakeF", "brakeFd", "compound", "body"],
 	"hand": ["compound", "stiff", "suspF", "suspR", "arbF", "arbR", "tireW", "diff", "gc", "enginePos"]}
 const PAS := [-0.12, -0.05, 0.05, 0.12]       ## un curseur : en part de sa course
+const BASES_SUIVIES := 2                       ## autres voitures de base essayées quand celle-ci est au bout…
+const CONSEILS_SUIVIS := 3                     ## … et conseils suivis sur chacune, pour savoir jusqu'où elle monte
+const PLAFOND := 14.0                          ## à partir de cette note, un conseil qui ne la fait plus monter en cherche une autre
 const PAR_IMAGE := 2                           ## essais par image : l'écran ne se fige pas
 
 
@@ -67,16 +70,17 @@ static func _nom_valeur(it: Dictionary, v: Variant, moteur: MoteurBE) -> String:
 	return str(v)
 
 
-## Le meilleur changement pour cette mission : {texte, changes: [[clé, valeur], …], base, avant, apres}. Un réglage si c'est possible, deux à la
+## Le meilleur changement pour cette mission : {indice, texte, changes: [[clé, valeur], …], base, avant, apres, promesse}. `indice` dit quel
+## réglage et dans quel sens, `texte` ajoute la valeur et la note ; `promesse` : la note où mène une autre voiture de base. Un réglage si c'est possible, deux à la
 ## fois sinon, ou une autre voiture de base (`base`) ; `changes` vide s'il n'y a rien de mieux. `noeud` : rend la main entre deux images ; {} s'il
 ## a disparu entre-temps.
-static func chercher(mission: Dictionary, projet: Dictionary, noeud: Node) -> Dictionary:
+static func chercher(mission: Dictionary, projet: Dictionary, noeud: Node, bases := true) -> Dictionary:
 	var e := LibreBE.new({"S": projet.duplicate(true)})
 	var S0: Dictionary = e.S.duplicate(true)
 	var r0 := MissionsBE.evaluer(mission, e)
 	var ratees := _ratees(r0)
 	if ratees.is_empty():
-		return {"changes": [], "base": "", "avant": r0.note, "apres": r0.note, "texte": "Toutes les exigences sont remplies : remettez votre projet."}
+		return _rien(r0, "Toutes les exigences sont remplies : remettez votre projet.")
 	var seuls := []                            # tous les essais, pour en associer deux si aucun ne suffit seul
 	for i: int in ratees:                      # la plus ratée d'abord ; la suivante si rien n'y fait
 		var l: Variant = await _essayer(mission, e, S0, i, noeud)
@@ -85,6 +89,10 @@ static func chercher(mission: Dictionary, projet: Dictionary, noeud: Node) -> Di
 		var visee := _ecart(mission.cahier[i], r0.lignes[i])      # le conseil dit « Pour… » : cette exigence-là doit vraiment se rapprocher
 		var mieux := _meilleur(l.filter(func(x: Dictionary) -> bool: return _ecart(mission.cahier[i], x.r.lignes[i]) < visee - 0.002), float(r0.brut) + 0.1)
 		if not mieux.is_empty():
+			if bases and float(r0.note) >= PLAFOND and float(mieux.r.note) <= float(r0.note):      # bonne note qui ne bouge plus : la voiture est au bout
+				var autre := await _autre_base(mission, e, float(r0.note), noeud)
+				if autre.is_empty() or autre.base != "":
+					return autre
 			return _dire(mission, S0, r0, i, [mieux], e.moteur)
 		for x: Dictionary in l:
 			x.i = i
@@ -114,19 +122,44 @@ static func chercher(mission: Dictionary, projet: Dictionary, noeud: Node) -> Di
 				paire = {"x": x, "y": y}
 	if not paire.is_empty():
 		return _dire(mission, S0, r0, int(paire.x.i), [paire.x, paire.y], e.moteur)
-	# une autre voiture de base ferait-elle mieux ?
-	var base := ""
-	var note := float(r0.note)
+	return await _autre_base(mission, e, float(r0.note), noeud) if bases else _rien(r0, "Je ne vois pas mieux pour cette voiture.")
+
+
+static func _rien(r0: Dictionary, texte: String) -> Dictionary:
+	return {"changes": [], "base": "", "avant": r0.note, "apres": r0.note, "promesse": r0.note, "texte": texte, "indice": texte}
+
+
+## Cette voiture est au bout : une autre voiture de base ferait-elle mieux, d'elle-même ou en suivant les conseils ? Les mieux notées d'abord.
+static func _autre_base(mission: Dictionary, e: LibreBE, note: float, noeud: Node) -> Dictionary:
+	var l := []
 	for k: String in OutilsBE.table("PRESETS"):
 		e.charger_base(k)
-		var r := MissionsBE.evaluer(mission, e)
-		if float(r.note) > note:
-			note = r.note
-			base = k
-	if base != "":
-		return {"changes": [], "base": base, "avant": r0.note, "apres": note, "texte": "Cette voiture est au bout de ce qu'elle peut donner. Repartez de « %s » (onglet Moteur, voiture de base) : %s / 20 sans rien changer." % [
-			OutilsBE.t("PRESETS", base).label, OutilsBE.nombre(note, 1)]}
-	return {"changes": [], "base": "", "avant": r0.note, "apres": r0.note, "texte": "Je ne vois pas mieux pour cette voiture : vous pouvez remettre le projet."}
+		l.append({"k": k, "S": e.S.duplicate(true), "r": MissionsBE.evaluer(mission, e)})
+	l.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x.r.brut) > float(y.r.brut))
+	for x: Dictionary in l.slice(0, BASES_SUIVIES):
+		var n := float(x.r.note)
+		var s: Dictionary = x.S
+		for i in CONSEILS_SUIVIS:
+			if n > note:
+				break
+			var r: Dictionary = await chercher(mission, s, noeud, false)
+			if r.is_empty():
+				return {}
+			if (r.changes as Array).is_empty():
+				break
+			e.S = s.duplicate(true)
+			for c: Array in r.changes:
+				ConceptionBE.choisir(c[0], c[1], e.S)
+				e.calculer()
+			s = e.S.duplicate(true)
+			n = float(r.apres)
+		if n > note:
+			var nom := str(OutilsBE.t("PRESETS", x.k).label)
+			return {"changes": [], "base": x.k, "avant": note, "apres": x.r.note, "promesse": n,
+				"indice": "Cette voiture est au bout de ce qu'elle peut donner. Une autre voiture de base conviendrait mieux à cette mission (onglet Moteur, « Repartir d'une voiture de base »).",
+				"texte": "Cette voiture est au bout de ce qu'elle peut donner. Repartez de « %s » (onglet Moteur, « Repartir d'une voiture de base ») : %s" % [nom,
+					"%s / 20 sans rien changer." % OutilsBE.nombre(n, 1) if n == float(x.r.note) else "elle commence à %s / 20, mais monte au moins à %s en suivant mes conseils." % [OutilsBE.nombre(x.r.note, 1), OutilsBE.nombre(n, 1)]]}
+	return _rien({"note": note}, "Je ne vois pas mieux, même avec une autre voiture de base.")
 
 
 ## Écart à l'exigence, en part de la valeur demandée (0 : remplie), sans le plancher de la note.
@@ -179,13 +212,16 @@ static func _meilleur(l: Array, plancher: float) -> Dictionary:
 static func _dire(mission: Dictionary, S0: Dictionary, r0: Dictionary, i: int, pas: Array, moteur: MoteurBE) -> Dictionary:
 	var avant := S0
 	var quoi := []
+	var sens := []
 	for x: Dictionary in pas:
 		var it: Dictionary = x.reg.it
 		var nom := ConceptionBE.libelle(it, avant) if str(it.type) == "range" else str(it.l)
 		var change := ("à activer" if bool(x.v) else "à couper") if str(it.type) == "toggle" else "de %s à %s" % [_nom_valeur(it, avant[x.k], moteur), _nom_valeur(it, x.v, moteur)]
 		quoi.append("onglet %s, « %s » %s" % [x.reg.onglet, nom, change])
+		sens.append("onglet %s, « %s » %s" % [x.reg.onglet, nom, "est à revoir" if str(it.type) in ["seg", "bodies"] else ((change if str(it.type) == "toggle" else ("à augmenter" if float(x.v) > float(avant[x.k]) else "à baisser")))])
 		avant = x.S
 	var fin: Dictionary = pas[-1].r
-	return {"changes": pas.map(func(x: Dictionary) -> Array: return [x.k, x.v]), "base": "", "avant": r0.note, "apres": fin.note,
+	return {"changes": pas.map(func(x: Dictionary) -> Array: return [x.k, x.v]), "base": "", "avant": r0.note, "apres": fin.note, "promesse": fin.note,
+		"indice": "Pour « %s »%s : %s." % [r0.lignes[i].texte, ", deux réglages ensemble" if pas.size() > 1 else "", " ; puis ".join(sens)],
 		"texte": "Pour « %s »%s : %s. Votre projet passerait de %s à %s, et la note de %s à %s / 20." % [r0.lignes[i].texte, ", deux réglages ensemble" if pas.size() > 1 else "", " ; puis ".join(quoi),
 			r0.lignes[i].valeur, fin.lignes[i].valeur, OutilsBE.nombre(r0.note, 1), OutilsBE.nombre(fin.note, 1)]}

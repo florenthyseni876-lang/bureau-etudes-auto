@@ -26,6 +26,9 @@ var _avis: Label
 var _precedent: Button
 var _conseiller: Button
 var _conseil := ""
+var _conseil_recu := {}          ## le dernier conseil, tant que le projet n'a pas changé
+const CONSEIL := "Demander un conseil"
+const CONSEIL_PRECIS := "Être plus précis"
 var _lbl_conseil: Label
 var _remarques: ScrollContainer
 var _suivant: Button
@@ -135,9 +138,9 @@ func _cote() -> void:
 	_chiffres = bouton_pied("Chiffres", func() -> void: _etat())
 	_chiffres.toggle_mode = true
 	_chiffres.tooltip_text = "Fiche chiffrée de l'étape à la place du dessin : cotes, masses, notes, tableau des valeurs. À la manette, le stick droit la fait défiler tant que ce bouton est choisi."
-	_conseiller = bouton_pied("Demander un conseil", _demander_conseil)
+	_conseiller = bouton_pied(CONSEIL, _demander_conseil)
 	_conseiller.visible = _mission()
-	_conseiller.tooltip_text = "Le chef de projet essaie les réglages qui comptent et vous dit lequel changer. Il ne touche à rien."
+	_conseiller.tooltip_text = "Le chef de projet essaie les réglages qui comptent et vous dit lequel changer. Redemandez : il donne la valeur et la note. Il ne touche à rien."
 	_precedent = bouton_pied("← Précédent", func() -> void: choisir_onglet(onglet_courant() - 1))
 	_suivant = bouton_pied("Valider", _valider, true)
 	_precedent.visible = not e.libre
@@ -174,8 +177,13 @@ func _mission() -> bool:
 	return e.libre and not (e as LibreBE).hors_partie and car.c.get("mission") is Dictionary
 
 
-## Le conseil du chef de projet reste affiché au-dessus des remarques jusqu'au prochain changement.
+## Le conseil du chef de projet, d'abord sans chiffres (quel réglage, dans quel sens), puis en entier si on le redemande. Il reste affiché au-dessus des remarques jusqu'au prochain changement.
 func _demander_conseil() -> void:
+	if not _conseil_recu.is_empty():      # même projet : la valeur et la note, sans tout recalculer
+		_conseil = "Conseil : " + str(_conseil_recu.texte)
+		_conseiller.text = CONSEIL
+		_etat()
+		return
 	_conseiller.disabled = true
 	_conseil = "Le chef de projet étudie votre dossier…"
 	_etat()
@@ -184,7 +192,11 @@ func _demander_conseil() -> void:
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	_conseiller.disabled = false
-	_conseil = "" if r.is_empty() or JSON.stringify(e.S) != S0 else "Conseil : " + str(r.texte)      # le projet a changé entre-temps : il ne vaut plus
+	_conseil = ""
+	if not r.is_empty() and JSON.stringify(e.S) == S0:      # sinon le projet a changé entre-temps : il ne vaut plus
+		_conseil_recu = r
+		_conseil = "Conseil : " + str(r.indice)
+		_conseiller.text = CONSEIL_PRECIS if r.indice != r.texte else CONSEIL
 	_etat()
 
 
@@ -291,6 +303,9 @@ func _change(k: String, v: Variant, tout_de_suite := true) -> void:
 
 func _recalculer() -> void:
 	_conseil = ""
+	_conseil_recu = {}
+	if _conseiller:
+		_conseiller.text = CONSEIL
 	_attente = -1.0
 	e.calculer()
 	_tout()

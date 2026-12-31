@@ -18,6 +18,7 @@ func tests() -> Array:
 		["Écran des essais : piste, décors, vues, endurance, casse et remise en état", _test_ecran_essais],
 		["Missions d'ingénieur : cahiers des charges et notes de 30 voitures = web", _test_missions],
 		["Missions d'ingénieur : suivre le conseil du chef de projet fait monter la note comme il le dit, jusqu'à 17/20 et plus pour chaque mission", _test_conseils_de_mission],
+		["Conseil en deux temps : le réglage et son sens, puis la valeur et la note ; voiture au bout : une autre base est nommée et mène à 17", _test_conseil_autre_base],
 		["Mots du métier : chaque choix du bureau d'études est expliqué, sans clé orpheline ; le choix en cours se lit sous les boutons ; recherche et pages de la marque expliquées", _test_choix_expliques],
 		["Mode libre et Centre technique : embauche, mission, projet refusé puis validé, promotion, sauvegarde", _test_mode_libre],
 		["Quarante ans d'entreprise : aucune valeur infinie ou indéfinie (scénario web 06)", _test_quarante_ans],
@@ -869,6 +870,103 @@ func _test_missions() -> Array:
 	return [ecarts.is_empty(), "%d voitures × %d missions, %d écart(s) %s" % [(ref.voitures as Array).size(), MissionsBE.LISTE.size(), ecarts.size(), "\n   ".join(ecarts.slice(0, 6))]]
 
 
+## Le premier conseil ne donne ni valeur ni note, et le sens qu'il annonce est le bon : pousser le curseur de ce côté, sans savoir de combien,
+## rapproche de l'exigence ou fait monter la note.
+func _verifier_indice(nom: String, mission: Dictionary, r: Dictionary, avant: Dictionary, faux: Array[String]) -> void:
+	var dit := str(r.indice)
+	if "/ 20" in dit or " de %s à " % OutilsBE.nombre(r.avant, 1) in dit:
+		faux.append("%s : le premier conseil en dit trop (%s)" % [nom, dit])
+	if r.base != "":
+		if "« %s »" % OutilsBE.t("PRESETS", r.base).label in dit:
+			faux.append("%s : voiture de base déjà nommée" % nom)
+		return
+	if (r.changes as Array).size() != 1:
+		return
+	var k: String = r.changes[0][0]
+	var it: Dictionary = ConseilBE.reglage(k).it
+	if str(it.type) != "range":
+		return
+	var monte := "à augmenter" in dit
+	if monte == ("à baisser" in dit):
+		faux.append("%s : sens absent (%s)" % [nom, dit])
+		return
+	var e := LibreBE.new({"S": avant.duplicate(true)})
+	var r0 := MissionsBE.evaluer(mission, e)
+	var i := (mission.cahier as Array).find_custom(func(x: Dictionary) -> bool: return "« %s »" % MissionsBE.texte(x) in dit)
+	var bon := false
+	for pas: float in [0.03, 0.06, 0.1, 0.14]:
+		var x := clampf(float(avant[k]) + (pas if monte else -pas) * (float(it.max) - float(it.min)), float(it.min), float(it.max))
+		var s := avant.duplicate(true)
+		ConceptionBE.choisir(k, snappedf(x, float(it.step)), s)
+		e.S = s
+		e.calculer()
+		var q := MissionsBE.evaluer(mission, e)
+		bon = bon or float(q.brut) > float(r0.brut) + 0.01 or ConseilBE._ecart(mission.cahier[i], q.lignes[i]) < ConseilBE._ecart(mission.cahier[i], r0.lignes[i]) - 0.001
+	if not bon:
+		faux.append("%s : mauvais sens (%s)" % [nom, dit])
+
+
+## Une voiture au bout de ce qu'elle peut donner : le conseil nomme une autre base, et en suivant la suite on dépasse 17.
+func _test_conseil_autre_base() -> Array:
+	var car: Carriere = jeu.get_meta("carriere")
+	var faux: Array[String] = []
+	var suivi: Array[String] = []
+	for depart: String in ["coupe", "supercar"]:
+		var mission := {"cahier": MissionsBE.LISTE[6][2]}
+		var e := LibreBE.new({})
+		e.charger_base(depart)
+		var l := [float(MissionsBE.evaluer(mission, e).note)]
+		var base := ""
+		for i in 24:
+			var r: Dictionary = await ConseilBE.chercher(mission, e.S, jeu)
+			if (r.changes as Array).is_empty() and r.base == "":
+				break
+			if r.base != "":
+				base = "%s (%s promis)" % [r.base, OutilsBE.nombre(r.promesse, 1)]
+				e.charger_base(r.base)
+			for x: Array in r.changes:
+				ConceptionBE.choisir(x[0], x[1], e.S)
+				e.calculer()
+			l.append(float(MissionsBE.evaluer(mission, e).note))
+			if l[-1] >= 17.0:
+				break
+		var plat := 0
+		for i in range(2, l.size()):
+			plat = maxi(plat, 1 if l[i] == l[i - 1] and l[i] == l[i - 2] and l[i] >= 14.0 else 0)
+		if plat > 0:
+			faux.append("%s : trois conseils de suite sans rien gagner" % depart)
+		if l[-1] < 17.0:
+			faux.append("%s : arrêté à %s" % [depart, l[-1]])
+		if depart == "coupe" and base == "":
+			faux.append("coupe : aucune autre base proposée")
+		suivi.append("%s : %s ; autre base : %s" % [depart, " → ".join(l.map(func(n: float) -> String: return OutilsBE.nombre(n, 1))), base if base != "" else "non"])
+	# à l'écran : d'abord le sens, puis la valeur ; un changement remet le bouton à zéro
+	Interface.fermer_tout()
+	var c0: Variant = car.c.get("mission")
+	car.c.mission = {"titre": "Essai", "grade": 1, "cahier": MissionsBE.LISTE[3][2], "essais": 0}
+	EcranConception.ouvrir_libre(car)
+	await _images(2)
+	var p := _p() as EcranConception
+	(p.e as LibreBE).charger_base("roadster")
+	p._refaire()
+	p._demander_conseil()
+	while p._conseiller.disabled:
+		await _images(1)
+	var un := p._lbl_conseil.text
+	var bouton := p._conseiller.text
+	p._demander_conseil()
+	var deux := p._lbl_conseil.text
+	if not "est à revoir" in un and not "à augmenter" in un and not "à baisser" in un or "/ 20" in un or bouton != "Être plus précis" or not "/ 20" in deux or p._conseiller.text != "Demander un conseil":
+		faux.append("écran : « %s » puis « %s » (%s)" % [un, deux, bouton])
+	p._change("bore", float(p.e.S.bore) + 1.0)
+	p._recalculer()
+	if p._lbl_conseil.visible or not p._conseil_recu.is_empty():
+		faux.append("écran : conseil gardé après un changement")
+	Interface.fermer_tout()
+	car.c.mission = c0
+	return [faux.is_empty(), "%s ; « %s » puis « %s » ; %s" % [" | ".join(suivi), un, deux, "rien à signaler" if faux.is_empty() else " | ".join(faux)]]
+
+
 ## Choix qui se lisent tout seuls, ou que l'aide d'origine explique déjà en entier.
 const CHOIX_CLAIRS := ["vAngle", "timing", "valveMat", "springs", "ecuFuel", "turboStage", "turboType", "turboBearing", "oilGrade", "style", "bumper", "mirrors", "gMat", "gTeeth", "gSync", "clutch", "seats", "media", "headMat"]
 
@@ -942,13 +1040,15 @@ func _test_conseils_de_mission() -> Array:
 			var r: Dictionary = await ConseilBE.chercher(mission, e.S, jeu)
 			if (r.changes as Array).is_empty() and r.base == "":
 				break
+			var avant: Dictionary = e.S.duplicate(true)
 			if r.base != "":
 				e.charger_base(r.base)
 			for x: Array in r.changes:
 				ConceptionBE.choisir(x[0], x[1], e.S)
 				e.calculer()
 			var apres := MissionsBE.evaluer(mission, e)
-			if float(apres.note) != float(r.apres) or float(apres.note) < float(l[-1]) or not OutilsBE.nombre(float(r.apres), 1) in str(r.texte):
+			_verifier_indice(m[1], mission, r, avant, faux)
+			if float(apres.note) != float(r.apres) or r.base == "" and float(apres.note) < float(l[-1]) or not OutilsBE.nombre(float(r.promesse), 1) in str(r.texte):
 				faux.append("%s : annoncé %s, obtenu %s (%s)" % [m[1], r.apres, apres.note, r.texte])
 			l.append(apres.note)
 			if float(apres.note) >= 17.0 and i >= 1:
