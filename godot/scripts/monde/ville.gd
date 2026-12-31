@@ -67,7 +67,7 @@ func _ready() -> void:
 	_construire_zones()
 	if etape.is_valid():
 		await etape.call(0.2)
-	_construire_immeubles()
+	await _construire_immeubles()
 	if etape.is_valid():
 		await etape.call(0.4)
 	_construire_sol()
@@ -90,7 +90,7 @@ func _ready() -> void:
 	add_child(mobilier)
 	if etape.is_valid():
 		await etape.call(0.75)
-	_construire_garages()
+	await _construire_garages()
 	if etape.is_valid():
 		await etape.call(0.9)
 	_construire_concessions()
@@ -584,10 +584,14 @@ func _construire_immeubles() -> void:
 	murs.name = "CollisionsImmeubles"
 	add_child(murs)
 	var e := 282.0
+	var rues := 0
 	for horizontal: bool in [true, false]:
 		var axes: Array[float] = Monde.RZ if horizontal else Monde.RX
 		var croisees: Array[float] = Monde.RX if horizontal else Monde.RZ
 		for r in axes:
+			rues += 1
+			if etape.is_valid():          # une demi-seconde en tout : une image entre deux rues
+				await etape.call(0.2 + 0.03 * rues)
 			for sd: float in [-1.0, 1.0]:
 				var t := -e + _rng.randf_range(0.0, 6.0)
 				while t < e:
@@ -681,6 +685,8 @@ func _construire_garages() -> void:
 		g.name = "Garage_" + String(q.id)
 		add_child(g)
 		garages[q.id] = g
+		if etape.is_valid():
+			await etape.call(minf(0.9, 0.75 + 0.02 * garages.size()))
 
 
 func _construire_concessions() -> void:

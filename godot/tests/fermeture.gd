@@ -33,7 +33,8 @@ func _derouler() -> void:
 		"nouvelle":
 			Sauvegarde.effacer()
 			MenuPrincipal.nouvelle_partie(arbre.current_scene as Jeu)
-			await arbre.scene_changed
+			while not arbre.current_scene is Jeu or arbre.current_scene.process_mode == Node.PROCESS_MODE_DISABLED:      # par l'écran de démarrage
+				await arbre.process_frame
 			u = await _approcher()
 			print("FERMETURE nouvelle partie %s" % u.etat)
 	for i in 30:
