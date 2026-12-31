@@ -532,7 +532,7 @@ func nouvelle(o: Dictionary) -> void:
 		G.facInv = float(G.facInv) + cout_usine(l, y)
 	_conception_depart("Type A")
 	EpoquesBE.corriger(S, epoque())
-	nouvelle_presse("Fondation de %s" % G.co, "%s · %s Première étape : concevez votre première voiture depuis le quartier général." % [st.n, st.d], "good")
+	nouvelle_presse("Fondation %s" % OutilsBE.de(str(G.co)), "%s · %s Première étape : concevez votre première voiture depuis le quartier général." % [st.n, st.d], "good")
 
 
 func _conception_depart(nom: String) -> void:
@@ -572,6 +572,9 @@ func _sans_cliquetis() -> void:
 func fonder(o: Dictionary) -> void:
 	var y := clampi(int(o.y), 1900, 2030)
 	nouvelle({"y": y, "diff": "nor", "co": o.get("co", "Automobiles Nouvelles")})
+	# le web ne connaît que cinq années de départ : une marque fondée en 2026 lisait « Les pionniers… Tout reste à inventer »
+	var st: Dictionary = table("START")[(table("START") as Dictionary).keys().filter(func(k: String) -> bool: return int(k) <= y).back()]
+	G.news[0].d = "%s · %s Première étape : concevez votre première voiture depuis le quartier général." % [st.n, st.d]
 	if o.has("cash"):
 		G.cash = float(o.cash)
 		G.startCash = maxf(float(o.cash), float(G.startCash))
@@ -608,8 +611,13 @@ func concevoir(modele: Dictionary = {}) -> void:
 	EpoquesBE.corriger(S, epoque())
 	if modele.is_empty():
 		_sans_cliquetis()
-	G.wiz = {"max": 0}
 	calculer()
+	# la voiture proposée au départ doit pouvoir se vendre : celle de 2026 n'avait pas le filtre à particules obligatoire
+	if modele.is_empty() and str(interdiction(mesurer(moteur, vehicule), float(G.y), true).get("need", "")) == "filtre à particules":
+		S.cat = "gpf"
+		EpoquesBE.corriger(S, epoque())
+		calculer()
+	G.wiz = {"max": 0}
 
 
 ## Part d'une voiture dessinée avant la fondation, au bureau d'études libre : ce qui n'est pas encore permis (année, recherche) est remplacé par

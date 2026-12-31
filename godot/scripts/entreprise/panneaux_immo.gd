@@ -273,6 +273,10 @@ static func _fonder(car: Carriere, pan: Panneau, o: Container, capital: float, u
 	PanneauxPatron._carte_boutons(pan, o, "Fonder la marque", "\n".join(car.conditions_fondation(capital).map(func(x: Dictionary) -> String: return "%s %s (%s)" % ["✓" if x.ok else "✗", x.t, x.now])) \
 		+ "\nToute votre épargne et vos dettes éventuelles passent à l'entreprise. Des investisseurs, séduits par votre parcours, complètent votre apport : %s aujourd'hui." % _e(car.investisseurs()),
 		[], boutons + [["Fonder ma marque ici" if usine != "" else "Acheter le terrain et fonder ma marque", func() -> void:
+			if champ and champ.text.strip_edges() == "":          # un seul clic, et toute l'épargne partait dans une marque sans nom choisi
+				_dire("Donnez d'abord un nom à votre marque.")
+				champ.grab_focus()
+				return
 			if car.fonder_marque(champ.text if champ else "", usine):
 				pan.fermer()
 				bienvenue(car)
@@ -303,7 +307,7 @@ static func terrain(car: Carriere) -> Panneau:
 ## Porte du siège de la marque.
 static func siege(car: Carriere, id: String) -> Panneau:
 	var G := car.marque.G
-	var pan := Panneau.creer("Siège de %s" % G.co, str(Immobilier.bien(id).nom), 760.0, 420.0)
+	var pan := Panneau.creer("Siège %s" % OutilsBE.de(str(G.co)), str(Immobilier.bien(id).nom), 760.0, 420.0)
 	var o := pan.corps()
 	pan.carte(o, "Quartier général", "%s %d · trésorerie %s · réputation %s sur 100." % [EntrepriseBE.TRIMESTRES[int(G.q)], int(G.y), car.marque.argent(G.cash), OutilsBE.nombre(float(G.rep))], [], [["Ouvrir le quartier général", func() -> void:
 		pan.fermer()
@@ -321,7 +325,7 @@ static func bienvenue(car: Carriere) -> Panneau:
 	var i: Array = OutilsBE.table("FAC")[int(G.fac)]
 	var pan := Panneau.creer("Votre marque est fondée", str(G.co), 820.0, 480.0)
 	var o := pan.corps()
-	pan.texte(o, "[b]%s[/b] s'installe dans [b]%s[/b]. Vous passez de la carrière de mécanicien à celle de constructeur." % [G.co, f.usine])
+	pan.texte(o, "[b]%s[/b] s'installe %s [b]%s[/b]. Vous passez de la carrière de mécanicien à celle de constructeur." % [G.co, "dans" if str(f.id) != "" else "sur", f.usine])
 	pan.carte(o, "Votre départ", "", [["Usine", "%s, %s voitures par an" % [i[0], Concessions._milliers(int(i[1]))]], ["Votre épargne", _e(float(f.apport))], ["Investisseurs", _e(float(f.investisseurs))], ["Capital", _e(float(f.apport) + float(f.investisseurs))]], [], VERT)
 	pan.texte(o, "Vous gardez votre réputation, vos diplômes et vos compétences. Le quartier général se retrouve %s ; vous pouvez aussi retourner travailler dans un garage : le temps de la marque ne passe que lorsque vous êtes au quartier général." % ("au bureau d'études de l'usine, ou à sa porte" if str(f.id) != "" else "au terrain industriel"))
 	pan.bouton_pied("Commencer", func() -> void:
