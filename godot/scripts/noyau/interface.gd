@@ -103,7 +103,7 @@ static func duree_message(texte: String) -> float:
 func notifier(texte: String, genre: String = "info", cle := "") -> void:
 	texte = accorder(texte)
 	if detournees is Array:
-		(detournees as Array).append([texte, genre])
+		(detournees as Array).append([texte, genre, cle])
 		return
 	for deja in _notifications.get_children() + _devant.get_children():      # la même phrase quatre fois de suite : la dernière suffit
 		if (deja.get_child(0) as Label).text == texte or cle != "" and deja.get_meta("cle") == cle:
