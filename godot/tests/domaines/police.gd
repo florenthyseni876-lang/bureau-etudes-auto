@@ -32,6 +32,7 @@ func tests() -> Array:
 		["Commissariat de la Porte Est : voitures garées, renfort, porte", _test_commissariat],
 		["Conformité : seulement vue de près et arrêtée, rare, jamais par courrier", _test_conformite],
 		["Courrier, points récupérés, onglet « Amendes », limitation au compteur", _test_courrier],
+		["Carrosseries : rien de calculé pendant le jeu, vrai modèle près du joueur, caisse simple au loin, roues et feux", _test_carrosseries],
 	]
 
 
@@ -1219,3 +1220,60 @@ func _test_douce() -> Array:
 		r["nuit_%d" % niveau] = (p.affaire == null) == (niveau == 1) and p.dossier.dettes.is_empty() and inf._appel.is_empty()
 	p.reinitialiser()
 	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
+## Une unité posée avant que son modèle soit prêt garde sa caisse simple et n'attend rien ; prête, elle prend la vraie carrosserie.
+func _test_carrosseries() -> Array:
+	var p := _police()
+	p.reinitialiser()
+	var r := {}
+	var pretes: Dictionary = PreparationPolice._pretes.duplicate()
+	PreparationPolice._pretes.clear()
+	var attendus := FabriqueVoitures.attendus.size()
+	var u := p.nouvelle(Vector2(-65.5, -3.2), 0.0, "patrouille")
+	r.simple = u.carrosserie == null and u._simple.all(func(g: GeometryInstance3D) -> bool: return g.visible and g.visibility_range_begin == 0.0)
+	r.rien_de_calcule = FabriqueVoitures.attendus.size() == attendus
+	PreparationPolice._pretes.merge(pretes)
+	for id: String in UnitePolice.MODELES:
+		FabriqueVoitures.modele(id)
+	p.preparation._ready()
+	p.preparation.finir()
+	r.livrees = UnitePolice.MODELES.all(func(id: String) -> bool: return PreparationPolice.prete(id))
+	attendus = FabriqueVoitures.attendus.size()
+	for k in 16:
+		u.poser()
+		await get_tree().process_frame
+	r.habillee = u.carrosserie != null
+	var pire := 0.0
+	for etat: String in ["patrouille", "radar", "barrage", "patrouille", "patrouille"]:
+		var t := Time.get_ticks_usec()
+		var q := p.nouvelle(Vector2(-90.0, -3.2), 0.0, etat)
+		pire = maxf(pire, (Time.get_ticks_usec() - t) / 1000.0)
+		r["poste_" + etat] = q.modele == UnitePolice.POSTES.get(etat, q.modele) and q.mecanique in UnitePolice.MECANIQUES and q.carrosserie != null
+		p.retirer(q)
+	r.toujours_rien = FabriqueVoitures.attendus.size() == attendus
+	if u.carrosserie:
+		var c := u.carrosserie
+		# de près, de loin, caisse simple : les trois se relaient sans trou, à chaque réglage
+		for q in [0, 2]:
+			Carrosserie.regler_qualite(get_tree(), q)
+			var detail := CarrosseriePolice.detail()
+			r["relais_%d" % q] = c._pres.all(func(g: GeometryInstance3D) -> bool: return g.visibility_range_end == detail) \
+				and c._loin.all(func(g: GeometryInstance3D) -> bool: return g.visibility_range_begin < detail and g.visibility_range_end == CarrosseriePolice.portee()) \
+				and u._simple.all(func(g: GeometryInstance3D) -> bool: return g.visibility_range_begin < CarrosseriePolice.portee() and g.visibility_range_begin > detail)
+		var avant := c._angle
+		u.v = 5.0
+		u.z += 0.4
+		u.poser()
+		r.roues = absf(c._angle - avant - 0.4 / c._rayon) < 0.001
+		u.v = 4.0
+		u.poser()
+		r.stop = c._mat_feux.emission_energy_multiplier > 3.0
+	p.reinitialiser()
+	var ok := r.values().all(func(x: bool) -> bool: return x)
+	var octets := 0
+	for id: String in UnitePolice.MODELES:
+		for k: String in ["pres", "loin"]:
+			var a := (PreparationPolice.livree(id)[k] as ArrayMesh).surface_get_arrays(0)
+			octets += (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 20 + (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() * 2      # position, normale, couleur ; indices
+	return [ok and octets < 1500000, "%s ; pose la plus longue %.2f ms ; livrées : %d ko" % [r, pire, octets / 1024]]

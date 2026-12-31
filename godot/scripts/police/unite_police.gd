@@ -1,9 +1,11 @@
 class_name UnitePolice
 extends AnimatableBody3D
 ## Une voiture de police (portage de js/62i et js/62v) : carrosserie blanche d'un modèle du catalogue, bandes bleues,
-## rampe lumineuse. Solide pour la voiture du joueur ; un choc est rendu à Police.choc.
+## rampe lumineuse. Près du joueur, la vraie carrosserie et sa livrée (CarrosseriePolice), au loin la caisse simple de la ville. Solide pour la voiture du joueur ; un choc est rendu à Police.choc.
 
-const MODELES := ["focus4", "octavia4", "p308", "golf7"]
+const MODELES := ["passat8", "octavia4", "tiguan2", "p508"]      ## deux berlines, un break, un SUV
+const MECANIQUES := ["focus4", "octavia4", "p308", "golf7"]      ## même rang : fiche de conduite, la même quelle que soit la carrosserie
+const POSTES := {"radar": "octavia4", "barrage": "tiguan2"}      ## le break au bord de la route, le SUV en travers
 const MASSE := 1550.0
 
 static var _details := {}               ## id du modèle → ArrayMesh (bandes, bandeau, roues, socle de la rampe)
@@ -12,6 +14,14 @@ var police: Police
 var id := 0
 var etat := "patrouille"                ## patrouille | garee | radar | poursuite | barrage | repart
 var modele := ""
+var mecanique := ""                     ## modèle dont elle a la conduite (ConduitePolice)
+var y_rampe := 1.5                      ## hauteur des cabochons (EffetsPolice)
+var numero := ""                        ## plaque
+var carrosserie: CarrosseriePolice      ## null tant que la livrée n'est pas prête (PreparationPolice)
+var _simple: Array[GeometryInstance3D] = []
+var _place := Vector2.INF               ## position à la dernière pose, pour faire tourner les roues
+var _allure := 0.0
+var _frein := 0                         ## images pendant lesquelles les feux de stop restent allumés
 var L := 4.4
 var W := 1.8
 var H := 1.45
@@ -72,6 +82,7 @@ func preparer(p_modele: String, materiau: ShaderMaterial) -> void:
 	L = g.L
 	W = g.W
 	H = g.H
+	y_rampe = H + 0.09
 	var f := CollisionShape3D.new()
 	var boite := BoxShape3D.new()
 	boite.size = Vector3(W, 1.2, L)
@@ -97,7 +108,29 @@ func preparer(p_modele: String, materiau: ShaderMaterial) -> void:
 	details.mesh = _maillage_details(g)
 	details.visibility_range_end = 260.0
 	add_child(details)
+	_simple = [caisse, details]
+	habiller()
 	obstacle = {"L": L, "W": W, "depasse": false}
+
+
+## Pose la vraie carrosserie si elle est prête ; sinon, la caisse simple reste et `poser` réessaie.
+func habiller() -> void:
+	if carrosserie == null and PreparationPolice.prete(modele):
+		carrosserie = CarrosseriePolice.new()
+		add_child(carrosserie)
+		carrosserie.preparer(modele, numero)
+		y_rampe = PreparationPolice.livree(modele).rampe
+
+
+func accorder_portee() -> void:
+	for g in _simple:
+		g.visibility_range_begin = CarrosseriePolice.portee() - Carrosserie.RECOUVREMENT
+
+
+## Maillages simples d'un modèle (gardés en mémoire) : [caisse, détails].
+static func maillages(id_modele: String) -> Array:
+	var g := CarrosseriesVille.gabarit(Catalogues.voiture(id_modele))
+	return [CarrosseriesVille.maillage(g), _maillage_details(g)]
 
 
 static func _maillage_details(g: Dictionary) -> ArrayMesh:
@@ -158,10 +191,24 @@ func poser() -> void:
 	var ar := RegionMontagne.hauteur(x - f.x, z - f.y)
 	hauteur = (av + ar) * 0.5
 	global_transform = Transform3D(Basis(Vector3.UP, ry) * Basis(Vector3.RIGHT, -atan2(av - ar, L * 0.6)), Vector3(x, hauteur, z))
+	_animer()
 	obstacle.x = x
 	obstacle.z = z
 	obstacle.ry = ry
 	obstacle.v = v
+
+
+func _animer() -> void:
+	if carrosserie == null:
+		if Engine.get_process_frames() % 8 == id % 8:      # une seule par image
+			habiller()
+		return
+	var ici := Vector2(x, z)
+	var pas := 0.0 if _place == Vector2.INF else (ici - _place).dot(Vector2(sin(ry), cos(ry)))
+	_place = ici
+	_frein = 12 if _allure - v > 0.03 else maxi(0, _frein - 1)
+	_allure = v
+	carrosserie.animer(pas if absf(pas) < 3.0 else 0.0, phys.steer if phys else 0.0, police.est_nuit() if police else false, _frein > 0)
 
 
 ## Avance selon la physique, contre les murs et les voitures ; un choc ne pousse que la voiture de police.

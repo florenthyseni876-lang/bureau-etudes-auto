@@ -83,7 +83,7 @@ func afficher(unites: Array[UnitePolice], dt: float, nuit: bool) -> void:
 		var base := ROUGE if cote == 0 else BLEU
 		var repere := Transform3D(Basis(Vector3.UP, u.ry), Vector3(u.x, u.hauteur, u.z))
 		if eclat:
-			var p := repere * Vector3(-0.3 if cote == 0 else 0.3, u.H + 0.09, 0)
+			var p := repere * Vector3(-0.3 if cote == 0 else 0.3, u.y_rampe, 0)
 			_rampes.set_instance_transform(nr, Transform3D(repere.basis, p))
 			_rampes.set_instance_color(nr, _teinte(base, 2.0))
 			var taille := 4.6 if nuit else 3.2
