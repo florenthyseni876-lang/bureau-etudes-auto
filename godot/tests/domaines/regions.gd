@@ -3,8 +3,8 @@ extends SuiteTests
 ## construction à l'approche, voies dégagées, limitations, région Les Pins, pire image en passant de la ville aux Pins.
 
 
-const GARAGES_DE_REGION := ["garage8", "garage9", "garage10", "garage11"]
-const GARAGES_DE_VILLE := ["garage1", "garage2", "garage3", "garage4", "garage5", "garage6", "garage7", "tune1", "tune2"]
+const GARAGES_DE_REGION := [["garage8", "garage9", "garage10", "garage11"]]
+const GARAGES_DE_VILLE := [["garage2", "garage3", "garage5", "garage6", "garage7", "tune1", "tune2"], ["garage1", "garage4"]]
 
 
 func tests() -> Array:
@@ -1111,7 +1111,8 @@ func _test_clients_en_ville() -> Array:
 	return await _clients_par_la_route(GARAGES_DE_VILLE)
 
 
-func _clients_par_la_route(garages: Array) -> Array:
+## Par groupes de garages dont les voitures ne se croisent pas : ceux d'un groupe tournent ensemble (252 s, un par un).
+func _clients_par_la_route(groupes: Array) -> Array:
 	var a := jeu.atelier
 	(jeu.get_node("Circulation") as Circulation).imposer_densite(0, 0)
 	jeu.descendre()
@@ -1119,55 +1120,67 @@ func _clients_par_la_route(garages: Array) -> Array:
 	Partie.temps_fige = true
 	a.arrivees_automatiques = false
 	var mal: Array[String] = []
-	var dit: Array[String] = []
-	for z: String in garages:
-		var q := Monde.zone(z)
-		if Garage.de_zone(z) == null:
-			await _regions().preparer_autour(q.entree.x, q.entree.y, true)
+	var dit := {}
+	for groupe: Array in groupes:
+		var reste := [groupe.size()]
+		for z: String in groupe:
+			var q := Monde.zone(z)
+			if Garage.de_zone(z) == null:
+				await _regions().preparer_autour(q.entree.x, q.entree.y, true)
 		await _images(3)
-		var g: GarageAtelier = a.garages.get(z)
-		if g == null:
-			mal.append("%s : pas pris par l'atelier" % z)
-			continue
-		var salle := g.comptoir.global_position
-		jeu.pieton.placer(Vector3(salle.x, jeu.ville.hauteur_sol(salle.x, salle.z), salle.z) + (g.place_client - salle) * Vector3(1, 0, 1), 0.0)
-		var temps: Array[int] = []
-		var venus: Array[Dictionary] = []
-		for k in g.places.size():
-			var o := a.faire_venir_client(false, {"travaux": ["ampoules"], "nom": "Ampoules", "mdl": "p208", "rend": false}, z)
-			venus.append(o)
-			var v := a.voiture_de(o)
-			var avant := v.global_position
-			var n := 0
-			while o.etat == "arrivee" and n < 60 * 45:
-				n += 1
-				await get_tree().physics_frame
-				if (v.global_position - avant).length() > 1.5:
-					mal.append("%s, place %d : posée d'un coup après %d s, de %s à %s" % [z, k, n / 60, avant.round(), v.global_position.round()])
-				avant = v.global_position
-			temps.append(n / 60)
-			var ecart := Vector2(v.global_position.x - g.places[k][0].x, v.global_position.z - g.places[k][0].z).length()
-			if ecart > 1.6 or not g.dans_la_cour(v.global_position):
-				mal.append("%s, place %d : garée à %.1f m de sa place" % [z, k, ecart])
-		# ils repartent, le premier arrivé d'abord
-		for o: Dictionary in venus:
-			var v := a.voiture_de(o)
-			var ici := v.global_position
-			a._faire_partir(o)
-			var n := 0
-			var avant := ici
-			while is_instance_valid(v) and a.ordres.has(o) and n < 60 * 70:
-				n += 1
-				await get_tree().physics_frame
-				if not is_instance_valid(v):
-					break
-				if (v.global_position - avant).length() > 1.5:
-					mal.append("%s : repartie d'un coup, de %s à %s" % [z, avant.round(), v.global_position.round()])
-				avant = v.global_position
-			if a.ordres.has(o):
-				mal.append("%s : n'est jamais repartie (%s)" % [z, avant.round()])
-		dit.append("%s %s s" % [z, temps])
-	return [mal.is_empty(), "%s%s" % [", ".join(dit), "" if mal.is_empty() else " ; " + " | ".join(mal)]]
+		for z: String in groupe:
+			_clients_du_garage(z, mal, dit, reste)
+		while reste[0] > 0:
+			await get_tree().physics_frame
+	var noms: Array = groupes.reduce(func(l: Array, g: Array) -> Array: return l + g, [])
+	return [mal.is_empty() and dit.size() == noms.size(), "%s%s" % [", ".join(noms.map(func(z: String) -> String: return "%s %s s" % [z, dit.get(z, "?")])), "" if mal.is_empty() else " ; " + " | ".join(mal)]]
+
+
+## Un garage : chaque client arrive et se gare, puis tous repartent, le premier arrivé d'abord. `reste[0]` baisse quand c'est fini.
+func _clients_du_garage(z: String, mal: Array[String], dit: Dictionary, reste: Array) -> void:
+	var a := jeu.atelier
+	var g: GarageAtelier = a.garages.get(z)
+	if g == null:
+		mal.append("%s : pas pris par l'atelier" % z)
+		reste[0] -= 1
+		return
+	var temps: Array[int] = []
+	var venus: Array[Dictionary] = []
+	for k in g.places.size():
+		var o := a.faire_venir_client(false, {"travaux": ["ampoules"], "nom": "Ampoules", "mdl": "p208", "rend": false}, z)
+		venus.append(o)
+		var v := a.voiture_de(o)
+		var avant := v.global_position
+		var n := 0
+		while o.etat == "arrivee" and n < 60 * 45:
+			n += 1
+			await get_tree().physics_frame
+			if (v.global_position - avant).length() > 1.5:
+				mal.append("%s, place %d : posée d'un coup après %d s, de %s à %s" % [z, k, n / 60, avant.round(), v.global_position.round()])
+			avant = v.global_position
+		temps.append(n / 60)
+		var ecart := Vector2(v.global_position.x - g.places[k][0].x, v.global_position.z - g.places[k][0].z).length()
+		if ecart > 1.6 or not g.dans_la_cour(v.global_position):
+			mal.append("%s, place %d : garée à %.1f m de sa place" % [z, k, ecart])
+	# ils repartent, le premier arrivé d'abord
+	for o: Dictionary in venus:
+		var v := a.voiture_de(o)
+		var ici := v.global_position
+		a._faire_partir(o)
+		var n := 0
+		var avant := ici
+		while is_instance_valid(v) and a.ordres.has(o) and n < 60 * 70:
+			n += 1
+			await get_tree().physics_frame
+			if not is_instance_valid(v):
+				break
+			if (v.global_position - avant).length() > 1.5:
+				mal.append("%s : repartie d'un coup, de %s à %s" % [z, avant.round(), v.global_position.round()])
+			avant = v.global_position
+		if a.ordres.has(o):
+			mal.append("%s : n'est jamais repartie (%s)" % [z, avant.round()])
+	dit[z] = temps
+	reste[0] -= 1
 
 
 func _test_garees() -> Array:
