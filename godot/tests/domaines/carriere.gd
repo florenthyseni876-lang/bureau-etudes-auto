@@ -66,6 +66,7 @@ func tests() -> Array:
 		["Conseils du soir du mécanicien : reprise sans le CAP, logement à louer, première voiture ; la banque proposée pour le CAP", _test_conseils_mecanicien],
 		["À deux : l'objectif de l'hôte ne parle pas de la voiture dont l'ami s'occupe ; une pièce n'est citée qu'une fois", _test_objectif_a_deux],
 		["Temps mort : toutes les voitures attendent une livraison, l'objectif dit d'aller chercher la pièce, remboursée ; sans argent, quoi faire ; rien le soir, à son compte, ni s'il reste du travail", _test_attente_piece],
+		["Buts du patron seul après 14 jours, et de l'employé patron : ses garages aussi ; où il en est ; se payer quand la poche est vide ; pièce en attente malgré une voiture déposée ailleurs", _test_buts_cumul],
 	]
 
 
@@ -2631,6 +2632,65 @@ func _test_objectif_a_deux() -> Array:
 	var prevenu := "il vous manque : " in dit
 	var refus := (jeu.get_meta("carriere") as Carriere).immo.acheter_a_deux("garage5", 9000.0, 9000.0, "x", "Tom")
 	return [la_mienne and plus_rien and prevenu and "Il manque à l'hôte" in refus and pieces.prendre.size() + pieces.rupture.size() == 1, refus + " ; hôte prévenu %s ; " % prevenu + "la mienne %s ; tout à l'ami : rien à dire %s ; pièces citées %s ; « %s »" % [la_mienne, plus_rien, pieces, aide]]
+
+
+func _test_buts_cumul() -> Array:
+	var car := _devenir_patron()
+	var a := jeu.atelier
+	var r := {}
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x)
+	a.inventaire.objets.clear()
+	a.stock.cmd.clear()
+	var s := car.societe("garage1")
+	s.ex.debut = 5
+	car.c.stats.merge({"jobs": 40, "vid": 3, "paid": 40, "depots": 1}, true)
+	Partie.argent = 900.0
+	Partie.jour = 6
+	Partie.minute = 660.0
+	r.recruter = car.objectif_courant().titre == "Recrutez votre premier salarié"
+	Partie.jour = 30
+	r.seul = str(car.objectifs()[0].id).begins_with("garage:") and str(car.objectif_courant().titre).begins_with("Acheter un")
+	r.reste_au_choix = car.objectifs().any(func(g: Dictionary) -> bool: return g.id == "patron:garage1")
+	# le garage gagne, la poche est vide
+	Partie.argent = 20.0
+	s.compte = 5000.0
+	s.ex.ca = 6000.0
+	s.ex.ch = 1000.0
+	r.se_payer = car.objectif_courant().titre == "Versez-vous de l'argent"
+	Partie.argent = 900.0
+	r.paye = car.objectif_courant().titre != "Versez-vous de l'argent"
+	# salarié du garage, et où l'on en est
+	car.employes.G("garage1").cv.append(ReglesEmployes.cv(car.employes.rnd, "garage1", "mecanicien", 0.5, "cvb", Partie.jour))
+	car.employes.embaucher("garage1", "cvb", 2100.0)
+	car.patron.G("garage1").obj = {"premier": 1, "equipe2": 1, "reserve": 1}
+	var grandir := str(car._but_grandir("garage1").manque[0])
+	r.avancement = "25 voitures rendues par l'équipe — 0 pour l'instant" in grandir
+	# employé ailleurs, son garage continue
+	car.embaucher("ventoux")
+	car.c.dipl.merge({"cap": 1, "bts": 1, "ing": 1}, true)
+	var ids: Array = car.objectifs().map(func(g: Dictionary) -> String: return str(g.id))
+	r.cumul = ids.any(func(i: String) -> bool: return i.begins_with("garage:")) and "patron:garage1" in ids and "emploi:aurele" in ids
+	a.xp = {"entretien": 900.0, "moteur": 900.0, "diagnostic": 900.0, "freinage": 900.0}
+	a.reputation = 100.0
+	Partie.argent = 60000.0
+	r.garage_pret = str(car._but_garage().manque) == "[]"
+	# une voiture déposée à son garage n'empêche pas de dire où trouver la pièce de celle qui attend chez Ventoux
+	Partie.argent = 900.0
+	var dep := a.deposer("garage1", {"travaux": ["batterie"], "rend": false})
+	while a.stock.prendre("garage2", "alternateur"):
+		pass
+	var o := a.faire_venir_client(true, {"travaux": ["alternateur"], "nom": "Alternateur", "rend": false}, "garage2")
+	a.accepter(o)
+	a.stock.cmd.clear()
+	a.stock.commander_manquantes("garage2", ["alternateur"], "emp", a.t_abs())
+	if not dep.is_empty():
+		dep.etat = "travail"
+	var att := car.attente_piece()
+	r.attente = not dep.is_empty() and att.get("zone", "") == "pieces" and "attend aussi à votre garage" in str(att.aide)
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x)
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; « %s » ; buts : %s ; « %s »" % [r, grandir, ids, str(att.get("aide", "")).replace("\n", " / ")]]
 
 
 func _test_attente_piece() -> Array:

@@ -25,6 +25,8 @@ var buts := []
 var creux := []                       ## [jour, minute, durée, pourquoi]
 var _creux_en_cours := []
 var cherchees := 0
+var investi := 0.0
+var creux_du_jour := 0
 
 
 func _derouler() -> void:
@@ -114,6 +116,7 @@ func _creux(car: Carriere, duree: float) -> void:
 		creux.append(_creux_en_cours)
 		_creux_en_cours[3] = "%s, %.0f € ; au garage : %s ; objectif « %s »" % [car.c.emp, Partie.argent, "rien" if l.is_empty() else " | ".join(l), car.objectif_courant().get("titre", "")]
 	_creux_en_cours[2] += 1
+	creux_du_jour += 1
 
 
 ## Il suit l'objectif « Pièce en attente » : achat au magasin, remboursé à la facture ; l'aller-retour prend un quart d'heure.
@@ -181,6 +184,20 @@ func _lire(messages: Array) -> void:
 # ═══════════ Ses décisions, chaque matin ═══════════
 
 func _matin(car: Carriere) -> void:
+	var avant := _avoir(car)
+	var retenue := _retenues(car)
+	_decider(car)
+	investi += avant - _avoir(car) - (_retenues(car) - retenue)      # diplômes, stages, outils, réserve agrandie, garage acheté : pas une perte
+
+
+func _retenues(car: Carriere) -> float:
+	var t := 0.0
+	for z: String in car.garages_possedes():
+		t += float(car.societe(z).ex.pfu)
+	return t
+
+
+func _decider(car: Carriere) -> void:
 	var a := jeu.atelier
 	var c := car.c
 	for k: String in ReglesAtelier.competences():
@@ -380,5 +397,7 @@ func _journal(car: Carriere, jour: int, gain: float, voitures: int, occupe: floa
 	var compte := ""
 	for z: String in car.garages_possedes():
 		compte += " %s %.0f €/★%.0f" % [z, float(car.societe(z).compte), car.patron.reputation(z)]
+	print("GAGNE;%d;%s;%.0f;creux %d;%s;%s" % [jour, car.c.emp, _avoir(car) + investi - car.du(), creux_du_jour, car.objectif_courant().get("titre", ""), str(car.objectif_courant().get("aide", "")).replace("\n", " / ")])
+	creux_du_jour = 0
 	print("JOUR %2d %s · %d voit, %d min · %+.0f € · poche %.0f €%s · rép %.0f · %s · but « %s » : %s · NEUF %s" % [jour, car.c.emp, voitures, int(occupe), gain, Partie.argent, compte, a.reputation,
 		" ".join(n), but, str(car.objectif_courant().get("aide", "")).left(90), " | ".join(neuf) if not neuf.is_empty() else "RIEN"])

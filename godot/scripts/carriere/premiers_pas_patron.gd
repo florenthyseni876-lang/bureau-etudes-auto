@@ -4,6 +4,13 @@ extends RefCounted
 ## fait tourner le garage quand on travaille ailleurs. Le patron qui préfère rester seul n'est plus sollicité au bout de JOURS jours.
 
 const JOURS := 14
+const POCHE := 100.0          ## moins que cela en poche alors que le garage gagne : on dit comment se payer
+const A_VERSER := 200.0
+
+
+## Le premier salarié est-il encore conseillé ? Oui s'il y en a un, si l'on travaille ailleurs, ou pendant les JOURS premiers jours.
+static func a_recruter(car: Carriere, z: String) -> bool:
+	return not car.employes.staff(z).is_empty() or Partie.jour - int(car.societe(z).ex.debut) < JOURS or not car.employeur().zone == z
 
 
 ## {titre, aide, zone} de l'étape en cours pour le premier garage qui en a besoin, {} s'il n'y a rien à faire.
@@ -23,6 +30,8 @@ static func _du_garage(car: Carriere, z: String) -> Array:
 	var pc := "Ordinateur du bureau (%s), %s" % [nom, Reglages.nom_touche("interagir")]
 	if float(s.compte) < 0.0:
 		return ["Renflouez le compte de votre garage", "Il est à découvert de %s : %s, « Compte du garage », puis « Apporter »." % [Partie.euros(-float(s.compte)), pc]]
+	if Partie.argent < POCHE and not Associes.a_deux(s) and float(Societe.distribuable(s).payable) >= A_VERSER:
+		return ["Versez-vous de l'argent", "Votre garage gagne de l'argent, mais il reste sur son compte : %s, « Compte du garage », puis dividendes ou salaire." % pc]
 	if int(car.c.stats.get("depots", 0)) == 0 and not car.depots.en_attente(z).is_empty() and not car.jeu.atelier.ordres_de(z).any(func(o: Dictionary) -> bool: return o.has("depot") and o.etat == "travail"):
 		return ["Une voiture a été déposée à votre garage", "Quand vous aurez le temps : prenez sa clé au comptoir (%s), réparez-la, rendez-la. Toute la facture va au compte du garage." % nom]
 	for r: Dictionary in g.rdv:
@@ -39,7 +48,7 @@ static func _du_garage(car: Carriere, z: String) -> Array:
 			return ["Convoquez un candidat", "%d CV reçu%s : %s, « CV reçus », ouvrez un CV et choisissez l'heure de l'entretien." % [lus.size(), "s" if lus.size() > 1 else "", pc]]
 		if not (g.ann as Array).is_empty():
 			return ["Attendez les premiers CV", "Ils arrivent chaque matin. Un salaire proposé plus haut en attire davantage."]
-		if Partie.jour - int(s.ex.debut) < JOURS or not car.employeur().zone == z:
+		if a_recruter(car, z):
 			return ["Recrutez votre premier salarié", "Recrutez au comptoir ou à l'ordinateur du bureau (%s) : une annonce, un entretien. Il répare ses propres voitures, même quand vous travaillez ailleurs." % nom]
 		return []
 	if not bool(car.patron.G(z).auto.on) and not eq._chef(z) and car.employeur().zone != z:
