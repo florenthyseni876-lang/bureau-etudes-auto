@@ -4,6 +4,7 @@ extends SuiteTests
 
 func tests() -> Array:
 	return [
+		["Messages : affichés le temps de les lire, trois au plus ; un message important n'est jamais chassé, il attend sa place ; même clé remplacée ; petit signe pour l'enregistrement", _test_messages],
 		["Sauvegarde et chargement", _test_sauvegarde],
 		["Menu Échap et réglages", _test_menu],
 		["Migration d'une sauvegarde de la version 1", _test_migration],
@@ -22,6 +23,48 @@ func tests() -> Array:
 		["Dehors, contre le mur d'un garage : rien de ce qui est dedans ne s'utilise ; dedans, tout", _test_a_travers_mur],
 		["Recommencer la partie 5 fois : rien ne survit", _test_recommencer],
 	]
+
+
+func _test_messages() -> Array:
+	var r := {}
+	var vus := func() -> Array: return Interface.notifications_visibles()
+	Interface.fermer_tout()
+	Interface.effacer_notifications()
+	r.durees = Interface.duree_message("Court.") == 3.6 and absf(Interface.duree_message("x".repeat(90)) - 6.0) < 0.01 and Interface.duree_message("x".repeat(400)) == 9.0
+	for i in 5:
+		Interface.notifier("Information %d" % i, "info")
+	r.trois = vus.call() == ["Information 2", "Information 3", "Information 4"]
+	# important : prend la place d'une information, et aucune information ne la lui reprend
+	for i in 3:
+		Interface.notifier("Panne %d" % i, "attention")
+	for i in 4:
+		Interface.notifier("Autre %d" % i, "info")
+		Interface.notifier("Bonne nouvelle %d" % i, "bien")
+	r.garde = vus.call() == ["Panne 0", "Panne 1", "Panne 2"]
+	Interface.notifier("Panne 3", "attention")
+	Interface.notifier("Police !", "alerte")
+	r.alerte = "Police !" in vus.call() and (vus.call() as Array).size() == 3
+	# rien d'important ne se perd : tout finit par être montré
+	var montres := {}
+	var plus := 0
+	var fin := Time.get_ticks_msec() + 60000
+	while Time.get_ticks_msec() < fin:
+		var l: Array = vus.call()
+		plus = maxi(plus, l.size())
+		for x: String in l:
+			montres[x] = true
+		if l.is_empty() and Interface._en_attente.is_empty():
+			break
+		await get_tree().process_frame
+	r.tout_dit = ["Panne 0", "Panne 1", "Panne 2", "Panne 3", "Police !"].all(func(x: String) -> bool: return montres.has(x)) and plus == 3
+	Interface.effacer_notifications()
+	Interface.notifier("2 clients attendent à l'accueil.", "info", "file")
+	Interface.notifier("3 clients attendent à l'accueil.", "info", "file")
+	r.cle = vus.call() == ["3 clients attendent à l'accueil."]
+	Interface.effacer_notifications()
+	Interface.signaler("✓ Partie enregistrée")
+	r.signe = Interface._signe.is_visible_in_tree() and (vus.call() as Array).is_empty()
+	return [r.values().all(func(x: bool) -> bool: return x), str(r)]
 
 
 func _test_sauvegarde() -> Array:

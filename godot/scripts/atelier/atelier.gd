@@ -529,7 +529,7 @@ func faire_venir_client(instantane: bool = false, options: Dictionary = {}, zone
 	_scene[ordre.id].conducteur = conducteur
 	conducteur.demarrer(v, chemin.slice(1), cap)
 	conducteur.termine.connect(_client_descend.bind(ordre), CONNECT_ONE_SHOT)
-	Interface.notifier("%s arrive %s avec sa %s : %s" % [ordre.client, StockAtelier.au(g.nom), nom_voiture(ordre), demande_dite(ordre)], "info")
+	Interface.notifier("%s arrive %s : %s" % [ordre.client, StockAtelier.au(g.nom), demande_dite(ordre)], "info")      # la voiture se voit, et son nom est au comptoir
 	return ordre
 
 
@@ -934,7 +934,8 @@ func accepter(o: Dictionary = {}) -> void:
 	confier(o)
 	jeu.bruitages.jouer("fait")
 	Partie.emettre("atelier:travail_accepte", {"client": o.client, "travail": o.nom, "ordre": o})
-	Interface.notifier("%s vous confie sa %s : %s" % [o.client, nom_voiture(o), demande_dite(o)], "info")
+	if int(stats.rendues) == 0:      # ensuite, la fiche de travail qui s'ouvre le dit déjà
+		Interface.notifier("%s vous confie sa %s : %s" % [o.client, nom_voiture(o), demande_dite(o)], "info")
 
 
 ## Le client a donné ses clés : gestes, portières, et il va attendre dans la cour.
@@ -1411,7 +1412,7 @@ func _minute() -> void:
 			var noms: Array = Catalogues.donnees("travaux").get("noms_clients", ["Dupuis"])
 			var w := {"client": "%s %s" % [ReglesAtelier.CIVILITES[_rng.randi() % 5], noms[_rng.randi() % noms.size()]], "ot": t_ouvert(), "zone": zone}
 			file.append(w)
-			Interface.notifier("%s attend à l'accueil (%d en attente)." % [w.client, file.size()], "info")
+			_dire_la_file(w.client)
 		return
 	if _voiture_prete({}, zone):
 		faire_venir_client(false, {}, zone)
@@ -1419,6 +1420,15 @@ func _minute() -> void:
 		_en_chemin = zone
 
 
+## Un client de plus attend : dit quand la file s'allonge, puis au plus toutes les deux heures. La fiche et le comptoir la montrent toujours.
+func _dire_la_file(client: String) -> void:
+	var t := t_abs()
+	if file.size() == 1 or file.size() > int(_file_dite[0]) or t - float(_file_dite[1]) >= 120.0 or t < float(_file_dite[1]):
+		_file_dite = [file.size(), t]
+		Interface.notifier("%s attend à l'accueil." % client if file.size() == 1 else "%d clients attendent à l'accueil." % file.size(), "info", "file")
+
+
+var _file_dite := [0, -1e9]      ## [clients dans la file, heure] la dernière fois qu'elle a été dite
 var _file_nuit := false          ## les clients de la file ont laissé leurs clés pour la nuit : dit une fois par soir (js/41 fileNuit)
 var _en_chemin := ""             ## garage dont le prochain client attend que sa voiture soit calculée
 

@@ -53,7 +53,9 @@ func _ready() -> void:
 		fermer()
 		Interface.notifier(non if non != "" else "Voiture remise en place.", "attention" if non != "" else "bien"))
 	_bouton(_principal, "Réglages", func() -> void: _montrer_reglages(true))
-	_bouton(_principal, "Enregistrer la partie", func() -> void: Sauvegarde.sauvegarder())
+	_bouton(_principal, "Enregistrer la partie", func() -> void:
+		if Sauvegarde.sauvegarder():
+			Interface.notifier("Partie enregistrée.", "bien"))
 	_bouton(_principal, "Charger la partie", func() -> void:
 		if Sauvegarde.charger():
 			fermer())
