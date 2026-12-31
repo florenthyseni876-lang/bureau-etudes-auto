@@ -3,6 +3,8 @@ extends Node3D
 ## Gestion des interactions à pied : trouve le point visé (le plus proche du centre de l'écran, à portée),
 ## l'entoure d'un repère, affiche l'action (ou la raison qui l'empêche), gère l'appui et le maintien de E.
 
+const IMPOSSIBLE := 0.5         ## recul d'un point impossible : il ne cache plus un point faisable visé presque aussi bien
+
 signal action_faite(inter: Interactif)
 
 var liste: Array[Interactif] = []
@@ -69,6 +71,8 @@ func mettre_a_jour(oeil: Vector3, regard: Vector3, delta: float, actif: bool) ->
 		if angle > tolerance * 2.2:
 			continue
 		var score := angle / tolerance + dist * 0.05 + (2.5 if i.secondaire else 0.0)
+		if score < meilleur_score and i.pourquoi_pas() != "":      # deux points au même endroit : celui qu'on peut faire d'abord
+			score += IMPOSSIBLE
 		if score < meilleur_score:
 			meilleur_score = score
 			meilleure = i

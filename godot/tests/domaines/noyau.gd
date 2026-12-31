@@ -17,6 +17,7 @@ func tests() -> Array:
 		["Symboles des textes : tous dans les polices du jeu, sans coût de mise en page", _test_symboles],
 		["Noms inspirés : aucune marque, aucun modèle ni moteur réel dans ce qui est livré", _test_noms_inspires],
 		["Anciennes parties : noms convertis au chargement, textes du joueur intacts", _test_anciens_noms],
+		["Deux points au même endroit : le faisable passe devant l'impossible, qui dit toujours pourquoi quand on le vise seul", _test_points_superposes],
 		["Recommencer la partie 5 fois : rien ne survit", _test_recommencer],
 	]
 
@@ -270,6 +271,40 @@ func _test_horloge_arretee() -> Array:
 	var ok := arretee and moteur and repart and lettre == "M" and sans_conflit
 	return [ok, "heure figée pendant le panneau : %s ; moteur actif (%d images physiques) : %s ; repart à la fermeture : %s ; carte : « %s », sans conflit : %s" % [
 		arretee, Engine.get_physics_frames() - f0, moteur, repart, lettre, sans_conflit]]
+
+
+## Couvre-culasse à reposer (pas encore permis) et joint à déposer, exactement au même endroit : le premier cachait le second, réparation
+## impossible à la main.
+func _test_points_superposes() -> Array:
+	var inter := jeu.interactions
+	var garde := inter.liste
+	var n := Node3D.new()
+	jeu.add_child(n)
+	n.global_position = Vector3(500.0, 1.5, 500.0)
+	var voisin := Node3D.new()
+	jeu.add_child(voisin)
+	voisin.global_position = n.global_position + Vector3(0.2, 0.0, 0.0)
+	var mk := func(nom: String, noeud: Node3D, raison: String) -> Interactif:
+		var i := Interactif.creer(nom, noeud, nom, func() -> void: pass)
+		i.rayon = 0.12
+		i.raison = func() -> String: return raison
+		return i
+	var bloque: Interactif = mk.call("bloque", n, "Changez d'abord la pièce.")
+	var oeil := n.global_position + Vector3(0.0, 0.0, 1.5)
+	var vise := func(l: Array[Interactif]) -> String:
+		inter.liste = l
+		var d := inter.mettre_a_jour(oeil, Vector3(0, 0, -1), 0.016, true)
+		return "%s%s" % [inter.cible.nom, " + raison" if "Changez" in str(d.texte) else ""]
+	var r := {}
+	r.bloque_en_premier = vise.call([bloque, mk.call("faisable", n, "")] as Array[Interactif])
+	r.bloque_en_second = vise.call([mk.call("faisable", n, ""), bloque] as Array[Interactif])
+	r.seul = vise.call([bloque] as Array[Interactif])
+	r.voisin = vise.call([bloque, mk.call("a_cote", voisin, "")] as Array[Interactif])      # visé en plein, l'impossible garde la main
+	inter.liste = garde
+	inter.cible = null
+	n.free()
+	voisin.free()
+	return [r == {"bloque_en_premier": "faisable", "bloque_en_second": "faisable", "seul": "bloque + raison", "voisin": "bloque + raison"}, str(r)]
 
 
 ## Cinq parties de suite (ville pleine, carnet et carte ouverts, à pied puis au volant) : après chacune, aucun nœud ni
