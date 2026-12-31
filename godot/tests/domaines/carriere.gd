@@ -2680,6 +2680,8 @@ func _test_panier_patron() -> Array:
 		x.due = 12 * 1440 + 1000
 	r.express = car.attente_piece().is_empty()
 	# deux clients qui attendent : jamais l'un dans l'autre, même après un chargement
+	for x: Dictionary in a.ordres:
+		x.ot0 = a.t_ouvert()              # le jour a sauté : sans cela, ils reprendraient leur voiture
 	Sauvegarde.appliquer(JSON.parse_string(JSON.stringify(Sauvegarde.vers_dictionnaire())))
 	await _images(3)
 	var debout: Array = a._en_cours("garage1").map(func(x: Dictionary) -> Vector3: return (a._scene[x.id].client as Node3D).global_position)
