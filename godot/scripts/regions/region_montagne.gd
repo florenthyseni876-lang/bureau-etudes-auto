@@ -319,6 +319,8 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	for q in Monde.zones():
 		if q.region == "montagne" and q.type == "garage":
 			m.cour_de_garage(q, regions.reseau, Cachant.volumes_de(racine), dec.pieds())
+		elif q.region == "montagne" and q.type == "station":
+			m.piste_de_station(q, regions.reseau, Cachant.volumes_de(racine), dec.pieds())
 	m.terminer(racine, Regions.VUE)
 	if not await regions.tranche():
 		return

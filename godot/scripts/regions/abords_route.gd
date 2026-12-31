@@ -57,6 +57,8 @@ static func _libre(e: Dictionary, s: float, o: float, regions: Regions, marge: f
 		var r := Monde.emprise(z)
 		if z.type == "garage":                 # son allée va jusqu'à la route (RouteMaillage.cour_de_garage)
 			r = r.merge(Rect2(r.position - (z.n as Vector2) * 40.0, r.size))
+		if z.type == "station" and RouteMaillage.devant_une_station(z.region, q):
+			return false
 		if r.grow(9.0 if z.type != "garage" else 1.0).has_point(q) or Monde.emprise(z).grow(9.0).has_point(q):
 			return false
 	var pr := regions.reseau.plus_proche(q.x, q.y, marge)
