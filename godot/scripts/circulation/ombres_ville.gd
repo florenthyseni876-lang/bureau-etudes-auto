@@ -6,6 +6,7 @@ extends RefCounted
 const PORTEE := 90.0
 ## Voitures à vraie ombre portée selon la qualité, et jusqu'où (m).
 const PORTEES_SOLEIL := [[0, 0.0], [0, 0.0], [4, 30.0], [8, 45.0]]
+const RETRAIT := 0.94            ## la caisse qui porte l'ombre reste sous la tôle : elle n'y fait pas de grain
 const DEBORD := 0.55             ## m : la tache dépasse la caisse de chaque côté
 const SHADER := "shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, shadows_disabled;
@@ -44,6 +45,7 @@ func _init(parent: Node3D, places: int) -> void:
 	_taches = _lot(plan, places)
 	_noeud_taches = _poser(parent, _taches, "TachesAuSol", GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	_noeud_taches.material_override = _matiere
+	_noeud_taches.custom_aabb = AABB(Vector3(-1e4, -10, -1e4), Vector3(2e4, 500, 2e4))      # partout, régions comprises
 	_gabarit = CarrosseriesVille.gabarit(Catalogues.voiture("golf7"))
 	_caisses = _lot(CarrosseriesVille.maillage(_gabarit), int(PORTEES_SOLEIL[3][0]))
 	_noeud_caisses = _poser(parent, _caisses, "OmbresAuSoleil", GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
@@ -76,7 +78,7 @@ func regler_nuit(n: float) -> void:
 
 
 static func pose_tache(c: Dictionary) -> Transform3D:
-	return Transform3D(Basis(Vector3.UP, c.ry), Vector3(c.x, 0.025, c.z))
+	return Transform3D(Basis(Vector3.UP, c.ry), Vector3(c.x, 0.025 + float(c.get("y", 0.0)), c.z))
 
 
 ## `vues` : [distance, voiture], de la plus proche à la plus lointaine.
@@ -94,7 +96,7 @@ func ecrire(vues: Array, qualite: int, nuit: float) -> void:
 		_taches.set_instance_custom_data(montrees, Color(float(c.W) * 0.5, float(c.L) * 0.5, 1.0 - smoothstep(PORTEE * 0.7, PORTEE, d), 0.0))
 		montrees += 1
 		if au_soleil < int(soleil[0]) and d < float(soleil[1]):
-			_caisses.set_instance_transform(au_soleil, Transform3D(pose.basis.scaled_local(Vector3(float(c.W) / _gabarit.W, float(c.modele.H) / _gabarit.H, float(c.L) / _gabarit.L)), Vector3(c.x, 0.0, c.z)))
+			_caisses.set_instance_transform(au_soleil, Transform3D(pose.basis.scaled_local(Vector3(float(c.W) / _gabarit.W, float(c.modele.H) / _gabarit.H, float(c.L) / _gabarit.L) * RETRAIT), Vector3(c.x, 0.0, c.z)))
 			au_soleil += 1
 	_taches.visible_instance_count = montrees
 	_noeud_taches.visible = montrees > 0

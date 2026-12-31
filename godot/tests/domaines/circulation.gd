@@ -18,6 +18,7 @@ func tests() -> Array:
 		["Voie prise par une voiture vide et autre voiture garée en face : personne ne reste arrêté à contresens", _test_contresens],
 		["Corps légers : la silhouette de chacun des 66 modèles, en moins de 1 100 triangles", _test_silhouettes],
 		["Vrais modèles près du joueur : les plus proches d'abord, chaque voiture dessinée une fois, rien de calculé en jeu", _test_vrais_modeles],
+		["La nuit : phares, feux et stops de chaque corps aussi visibles que ceux de la caisse simple ; le jour, inchangés", _test_feux_nuit],
 		["Ombres des voitures : une tache par voiture proche, le soleil pour les plus proches de jour seulement", _test_ombres],
 		["Voiture garée dans la cour qui dépasse un peu : on se décale dans sa voie sans s'arrêter ni la toucher", _test_deborde],
 		["Budget : logique et appels de rendu à densité maximale", _test_budget, MESURE],
@@ -563,6 +564,71 @@ func _test_silhouettes() -> Array:
 	return [fautes.is_empty(), "66 modèles, %d triangles au plus, silhouette à %.0f mm au plus du corps moyen ; %s" % [pire, ecart * 1000.0, "aucune faute" if fautes.is_empty() else " · ".join(fautes.slice(0, 8))]]
 
 
+## Ce qu'une face de la voiture envoie vers celui qui la regarde : surface éclairée (m²) × éclat, plafonné à celui de la caisse simple (au-delà,
+## l'image est déjà blanche). Rend [phares, feux, stops] pour nuit = `n`.
+func _lumiere(mesh: ArrayMesh, S: Dictionary, n: float) -> Array:
+	var a := mesh.surface_get_arrays(0)
+	var p: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var ind := PackedInt32Array(a[Mesh.ARRAY_INDEX] if a[Mesh.ARRAY_INDEX] != null else range(p.size()))
+	var col: PackedColorArray = a[Mesh.ARRAY_COLOR]
+	var f := PackedVector3Array()
+	f.resize(ind.size())
+	for k in ind.size():
+		f[k] = p[ind[k]]
+	var t := TriangleMesh.new()
+	t.create_from_faces(f)
+	var r := [0.0, 0.0, 0.0]
+	const PASDX := 0.02
+	const PASDY := 0.0125
+	for avant: bool in [true, false]:
+		var s := 1.0 if avant else -1.0
+		for i in int(S.W * 0.5 / PASDX):
+			for j in int(1.0 / PASDY):
+				var q := t.intersect_ray(Vector3((i + 0.5) * PASDX, 0.3 + (j + 0.5) * PASDY, s * 4.0), Vector3(0, 0, -s))
+				if q.is_empty():
+					continue
+				var role: float = col[ind[int(q.face_index) * 3]].a
+				if (role < 0.28) != avant:
+					continue
+				var plafond := 3.1 if avant else 1.45
+				r[0 if avant else 1] += minf(CarrosseriesVille.eclat(role, n), plafond) * PASDX * PASDY * 2.0
+				if not avant:
+					r[2] += minf(CarrosseriesVille.eclat(role, n, true), 3.0) * PASDX * PASDY * 2.0
+	return r
+
+
+func _test_feux_nuit() -> Array:
+	var n := CorpsVille.new()
+	add_child(n)
+	var fautes: Array[String] = []
+	var moindre := [INF, INF, INF]
+	var seul := [INF, INF, INF]
+	var modeles := Catalogues.voitures()
+	n.demander(modeles.map(func(v: Dictionary) -> String: return v.id))
+	n.finir()
+	for v: Dictionary in modeles:
+		var g := CarrosseriesVille.gabarit(v)
+		var caisse := _lumiere(CarrosseriesVille.maillage(g), g, 1.0)
+		for corps: String in CorpsVille.FINESSES:
+			var l := _lumiere(CorpsVille.corps(v.id)[corps], g, 1.0)
+			for k in 3:
+				var part: float = (l[k] + LotsVrais.lumiere_halos(["phare", "feu", "stop"][k])) / caisse[k]
+				seul[k] = minf(seul[k], l[k] / caisse[k])
+				moindre[k] = minf(moindre[k], part)
+				if part < 0.9:
+					fautes.append("%s %s %s %.0f %%" % [v.id, corps, ["phares", "feux", "stops"][k], part * 100.0])
+			if l[2] + LotsVrais.lumiere_halos("stop") < (l[1] + LotsVrais.lumiere_halos("feu")) * 2.0:
+				fautes.append("%s %s : stops à peine plus vifs" % [v.id, corps])
+			for p: Vector3 in CorpsVille.corps(v.id).halos:
+				if not (p.x > 0.3 and p.x < g.W * 0.5 and p.y > 0.4 and p.y < 1.8 and absf(absf(p.z) - g.L * 0.5) < 0.45):
+					fautes.append("%s : halo mal placé %s" % [v.id, p])
+	n.free()
+	if OS.has_environment("DETAIL"):
+		print("## caisse ", _lumiere(CarrosseriesVille.maillage(CarrosseriesVille.gabarit(modeles[0])), CarrosseriesVille.gabarit(modeles[0]), 1.0), " halos ", ["phare", "feu", "stop"].map(LotsVrais.lumiere_halos), " corps seul ", seul)
+		print("\n".join(fautes))
+	return [fautes.is_empty() and modeles.size() > 60, "%d modèles, 3 corps ; au moins %.0f %% des phares, %.0f %% des feux, %.0f %% des stops de la caisse simple ; %d fautes %s" % [modeles.size(), moindre[0] * 100.0, moindre[1] * 100.0, moindre[2] * 100.0, fautes.size(), " · ".join(fautes.slice(0, 6))]]
+
+
 func _test_ombres() -> Array:
 	var c := _circ()
 	var o := c.ombres
@@ -611,7 +677,7 @@ func _test_vrais_modeles() -> Array:
 	var qualite := c.qualite
 	var dessinees := func() -> int:
 		var n := 0
-		for l: Dictionary in [c._mm_caisses, c._mm_vraies]:
+		for l: Dictionary in [c._mm_caisses, c.vrais.lots]:
 			for cle: String in l:
 				n += (l[cle] as MultiMeshInstance3D).multimesh.visible_instance_count if (l[cle] as MultiMeshInstance3D).visible else 0
 		return n
@@ -622,14 +688,14 @@ func _test_vrais_modeles() -> Array:
 	var attendus := FabriqueVoitures.attendus.size()
 	c.qualite = 2
 	c._ecrire_instances()
-	r.pas_prets = c.vraies == [0, 0, 0] and dessinees.call() == montrees.call() and FabriqueVoitures.attendus.size() == attendus
+	r.pas_prets = c.vrais.vraies == [0, 0, 0] and dessinees.call() == montrees.call() and FabriqueVoitures.attendus.size() == attendus
 	CorpsVille._prets.merge(prets)
 	c.corps.demander(c._flotte.map(func(m: Dictionary) -> String: return m.id))
 	c.corps.finir()
 	# le modèle devient prêt pendant qu'on regarde la voiture de près : elle garde sa caisse ; hors de vue, elle en change
 	c._ecrire_instances()
 	var proches := c.voitures.filter(func(v: Dictionary) -> bool: return v.get("attend", false)).size()
-	r.pas_sous_les_yeux = proches > 0 and c.vraies[0] + c.vraies[1] + c.vraies[2] <= montrees.call() - proches
+	r.pas_sous_les_yeux = proches > 0 and c.vrais.vraies[0] + c.vrais.vraies[1] + c.vrais.vraies[2] <= montrees.call() - proches
 	for v in c.voitures:
 		v.attend = false
 	for q in 4:
@@ -637,10 +703,10 @@ func _test_vrais_modeles() -> Array:
 		c._ecrire_instances()
 		var l: Array = CorpsVille.NOMBRES[q]
 		r["une_fois_%d" % q] = dessinees.call() == montrees.call()
-		r["limites_%d" % q] = range(3).all(func(f: int) -> bool: return c.vraies[f] <= int(l[f][0]))
+		r["limites_%d" % q] = range(3).all(func(f: int) -> bool: return c.vrais.vraies[f] <= int(l[f][0]))
 	c.qualite = 0
 	c._ecrire_instances()
-	r.basse_sans = c.vraies == [0, 0, 0]
+	r.basse_sans = c.vrais.vraies == [0, 0, 0]
 	c.qualite = 2
 	c._ecrire_instances()
 	# les plus fines sont les plus proches
@@ -664,7 +730,7 @@ func _test_vrais_modeles() -> Array:
 			octets += (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 20 + (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() * 2
 	r.memoire = octets < 12000000
 	var vues: int = montrees.call()
-	var vraies: Array = c.vraies.duplicate()
+	var vraies: Array = c.vrais.vraies.duplicate()
 	c.qualite = qualite
 	c.set_process(true)
 	c.auto = true

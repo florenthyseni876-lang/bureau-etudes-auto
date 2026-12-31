@@ -9,6 +9,8 @@ const FINESSES := ["pres", "moyen", "leger"]
 ## Qualité → pour chaque finesse, [nombre de voitures au plus, jusqu'à (m)] ; au-delà, la caisse simple.
 const NOMBRES := [[[0, 0.0], [0, 0.0], [0, 0.0]], [[0, 0.0], [2, 16.0], [14, 60.0]], [[2, 12.0], [5, 35.0], [40, 175.0]], [[3, 16.0], [9, 50.0], [40, 175.0]]]
 
+const PHARE_BAS := 0.48          ## m : un bloc avant plus bas est un antibrouillard
+
 static var _prets := {}          ## id → {pres, moyen, leger : ArrayMesh ; essieux : [[z, demi-voie, rayon] avant, arrière]}
 static var _roue: ArrayMesh
 static var _roue_legere: ArrayMesh
@@ -22,6 +24,10 @@ var _resultat := {}
 
 static func pret(id: String) -> bool:
 	return _prets.has(id)
+
+
+static func nombre_prets() -> int:
+	return _prets.size()
 
 
 static func corps(id: String) -> Dictionary:
@@ -59,9 +65,18 @@ func _lancer(id: String) -> void:
 	_lu.car = m.car
 	_lu.plaques = [m.plaque_av[0].y, m.plaque_ar[0].y]
 	_lu.feux = []
+	_lu.blocs = []
 	for q: Array in _blocs(m.pieces_caisse.lens, CarrosseriesVille.SOMBRE):
 		if q[0].size.x < 0.9:      # les blocs d'optique, sombres sous leurs feux
-			_lu.feux.append([q[0], q[1]])
+			var b: AABB = q[0]
+			var c := Color(CarrosseriesVille.SOMBRE, 0.0)
+			if b.position.z < 0.0:
+				c.a = CarrosseriesVille.BLOC_ARRIERE
+			elif b.get_center().y > PHARE_BAS:      # plus bas, un antibrouillard : éteint
+				c.a = CarrosseriesVille.BLOC_AVANT
+			_lu.feux.append([b, c])
+			if c.a > 0.0:
+				_lu.blocs.append([b.grow(0.012), c.a])
 	for q: Array in [["head", CarrosseriesVille.PHARE], ["tail", CarrosseriesVille.FEU]]:
 		for b: Array in _blocs(m.pieces_caisse[q[0]], q[1]):
 			if q[0] == "head":      # le jour, un phare est surtout sombre : sa lampe n'en occupe que le milieu
@@ -70,6 +85,7 @@ func _lancer(id: String) -> void:
 			_lu.feux.append(b)
 	var S: FormeCaisse = m.S
 	_lu.essieux = [[S.afz, float(m.voie_av) * 0.5, float(m.roues.av.rt)], [S.arz, float(m.voie_ar) * 0.5, float(m.roues.ar.rt)]]
+	_lu.halos = _places_halos(m)
 	_tache = WorkerThreadPool.add_task(_convertir, false, "voiture de la ville")
 
 
@@ -77,8 +93,25 @@ func _lancer(id: String) -> void:
 func _convertir() -> void:
 	_resultat = {}
 	for f: String in ["pres", "moyen"]:
-		_resultat[f] = fondre(_lu[f][0], _lu[f][1])
+		_resultat[f] = fondre(_lu[f][0], _lu[f][1], _lu.blocs)
 	_resultat.leger = SilhouetteVille.construire(_lu.car, _lu.feux, _lu.plaques)
+
+
+## Milieu du plus grand bloc de feux de chaque bout, côté droit du modèle : [avant, arrière] ; l'autre côté est son reflet.
+static func _places_halos(m: Dictionary) -> Array:
+	var l := [Vector3.INF, Vector3.INF]
+	var tailles := [0.0, 0.0]
+	for liste: String in ["lens", "head", "tail"]:
+		for q: Array in _blocs(m.pieces_caisse[liste], CarrosseriesVille.SOMBRE):
+			var b: AABB = q[0]
+			var k := 0 if b.position.z > 0.0 else 1
+			var bande := b.size.x >= 0.9
+			var p := Vector3(b.size.x * 0.36 if bande else absf(b.get_center().x), b.get_center().y, b.end.z if k == 0 else b.position.z)
+			var aire := b.size.y * minf(b.size.x, 0.4) * (0.5 if bande else 1.0)
+			if aire > tailles[k] and (k == 1 or p.y > PHARE_BAS):
+				tailles[k] = aire
+				l[k] = p
+	return l
 
 
 ## Boîtes des feux, réunies quand elles se touchent presque, du même côté : [[boîte, couleur]…]. L'antibrouillard, plus bas, reste à part.
@@ -99,7 +132,7 @@ static func _blocs(pieces: Array, couleur: Color) -> Array:
 
 
 ## Couleurs du corps simplifié (FabriqueVoitures._lointain) → couleur et rôle du shader de la ville.
-static func fondre(tole: Array, reste: Array) -> Array:
+static func fondre(tole: Array, reste: Array, blocs: Array = []) -> Array:
 	var p: PackedVector3Array = tole[Mesh.ARRAY_VERTEX].duplicate()
 	var n: PackedVector3Array = tole[Mesh.ARRAY_NORMAL].duplicate()
 	var i: PackedInt32Array = tole[Mesh.ARRAY_INDEX].duplicate()
@@ -117,6 +150,7 @@ static func fondre(tole: Array, reste: Array) -> Array:
 		if not vues.has(cle):
 			vues[cle] = _role(col)
 		c.append(vues[cle])
+	_eclairer_blocs(p, c, i, tole[Mesh.ARRAY_INDEX].size(), blocs)
 	var t := []
 	t.resize(Mesh.ARRAY_MAX)
 	t[Mesh.ARRAY_VERTEX] = p
@@ -124,6 +158,25 @@ static func fondre(tole: Array, reste: Array) -> Array:
 	t[Mesh.ARRAY_COLOR] = c
 	t[Mesh.ARRAY_INDEX] = i
 	return t
+
+
+## Les parties sombres ou chromées comprises dans un bloc optique ([boîte, rôle]) prennent son rôle : elles s'éclairent la nuit.
+static func _eclairer_blocs(p: PackedVector3Array, c: PackedColorArray, i: PackedInt32Array, debut: int, blocs: Array) -> void:
+	var dedans := {}                 # sommet → rôle, 0 dès qu'un de ses triangles sort du bloc
+	for k in range(debut, i.size(), 3):
+		if c[i[k]].a > 0.05:
+			continue
+		var role := 0.0
+		for q: Array in blocs:
+			var b: AABB = q[0]
+			if b.has_point(p[i[k]]) and b.has_point(p[i[k + 1]]) and b.has_point(p[i[k + 2]]):
+				role = q[1]
+				break
+		for j in 3:
+			dedans[i[k + j]] = minf(role, dedans.get(i[k + j], 1.0))
+	for v: int in dedans:
+		if dedans[v] > 0.0:
+			c[v].a = dedans[v]
 
 
 static func _role(c: Color) -> Color:
@@ -138,7 +191,7 @@ static func _role(c: Color) -> Color:
 func _poser() -> void:
 	WorkerThreadPool.wait_for_task_completion(_tache)
 	_tache = -1
-	var d := {"essieux": _lu.essieux}
+	var d := {"essieux": _lu.essieux, "halos": _lu.halos}
 	for f: String in FINESSES:
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _resultat[f])

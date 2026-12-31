@@ -14,7 +14,7 @@ static func construire(car: Dictionary, feux: Array, plaques: Array) -> Array:
 	_caisse(S, g)
 	_habitacle(S, g)
 	for q: Array in feux:
-		_feu(S, g, q[0], q[1], 1.5 if q[1] == CarrosseriesVille.SOMBRE else 2.4)      # le bloc sombre derrière ses feux
+		_feu(S, g, q[0], q[1], 1.5 if q[1].r < 0.02 else 2.4)      # le bloc sombre derrière ses feux
 	_details(S, g, plaques)
 	return g.vers_tableaux()
 
@@ -96,7 +96,7 @@ static func _details(S: FormeCaisse, g: GeoVoiture, plaques: Array) -> void:
 ## Rectangle posé sur la face (avant ou arrière) à la place d'une pièce de boîte `b`, 1 à 4 cm devant la tôle, retourné sur l'aile s'il y va.
 static func _feu(S: FormeCaisse, g: GeoVoiture, b: AABB, couleur: Color, relief := 1.3) -> void:
 	var avant := b.get_center().z > 0.0
-	g.ajouter(GeoVoiture.nappe(clampi(ceili(b.size.x / 0.17), 2, 8), 1, func(s: float, t: float) -> Vector3:
+	g.ajouter(GeoVoiture.nappe(clampi(ceili(b.size.x / 0.17), 2, 8), 2 if b.size.y > 0.11 else 1, func(s: float, t: float) -> Vector3:
 		var x := lerpf(b.position.x, b.end.x, s)
 		var y := lerpf(b.position.y, b.end.y, t)
 		var q := S.dans_la_tole(avant, maxf(0.02, absf(x)), y)
