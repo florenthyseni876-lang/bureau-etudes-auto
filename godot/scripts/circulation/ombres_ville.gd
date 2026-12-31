@@ -34,6 +34,7 @@ var _caisses: MultiMesh
 var _noeud_caisses: MultiMeshInstance3D
 var _matiere := ShaderMaterial.new()
 var _gabarit: Dictionary
+var _ou := Vector3.INF
 
 
 func _init(parent: Node3D, places: int) -> void:
@@ -95,7 +96,12 @@ func ecrire(vues: Array, qualite: int, nuit: float) -> void:
 		_taches.set_instance_transform(montrees, pose)
 		_taches.set_instance_custom_data(montrees, Color(float(c.W) * 0.5, float(c.L) * 0.5, 1.0 - smoothstep(PORTEE * 0.7, PORTEE, d), 0.0))
 		montrees += 1
-		if au_soleil < int(soleil[0]) and d < float(soleil[1]):
+		if au_soleil < int(soleil[0]) and d < float(soleil[1]) and not c.get("sans_soleil", false):
+			if au_soleil == 0:      # la boîte du lot suit les voitures, jusque dans les régions
+				var ou := Vector3(snappedf(c.x, 100.0), 0.0, snappedf(c.z, 100.0))
+				if ou != _ou:
+					_ou = ou
+					_noeud_caisses.custom_aabb = AABB(ou - Vector3(200, 10, 200), Vector3(400, 40, 400))
 			_caisses.set_instance_transform(au_soleil, Transform3D(pose.basis.scaled_local(Vector3(float(c.W) / _gabarit.W, float(c.modele.H) / _gabarit.H, float(c.L) / _gabarit.L) * RETRAIT), Vector3(c.x, 0.0, c.z)))
 			au_soleil += 1
 	_taches.visible_instance_count = montrees
