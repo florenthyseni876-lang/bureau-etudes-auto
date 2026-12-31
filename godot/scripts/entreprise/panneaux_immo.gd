@@ -290,7 +290,7 @@ static func terrain(car: Carriere) -> Panneau:
 		return EcranMarque.ouvrir(car)
 	var pan := Panneau.creer("Terrain industriel à vendre", "Vous avez %s" % _e(Partie.argent))
 	var o := pan.corps()
-	pan.texte(o, "Un grand terrain industriel est à vendre, avec une usine de taille moyenne déjà construite. Vous y installeriez votre propre marque d'automobiles.\n[color=#9aa0a8]Concevoir et lancer un premier modèle de nos jours coûte plusieurs dizaines de millions : la contribution des investisseurs dépend de votre réputation et de votre grade d'ingénieur, ou de votre expérience de patron de garage.[/color]")
+	pan.texte(o, "Un grand terrain industriel est à vendre. Une usine de taille moyenne, avec ses bureaux et son quai, s'y élève dès que vous fondez votre marque d'automobiles.\n[color=#9aa0a8]Concevoir et lancer un premier modèle de nos jours coûte plusieurs dizaines de millions : la contribution des investisseurs dépend de votre réputation et de votre grade d'ingénieur, ou de votre expérience de patron de garage.[/color]")
 	pan.texte(o, "[b]Nom de votre marque[/b]")
 	var champ := LineEdit.new()
 	champ.max_length = 30

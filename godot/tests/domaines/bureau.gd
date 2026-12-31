@@ -30,7 +30,7 @@ func tests() -> Array:
 		["Plus grande interface à 1280 × 720 : conception, chiffres, banc et montage tiennent dans l'écran", _test_grande_interface],
 		["Vingt ans d'entreprise, retour en ville sans perte, sauvegarde et chargement par le fichier de partie", _test_vingt_ans],
 		["Marque fondée de nos jours : la voiture proposée au départ peut se vendre ; une norme oubliée se lit à l'étape où elle se corrige, pas à la dernière", _test_homologation],
-		["Marque installée sur le terrain industriel : carte, porte et panneau à son nom, plus rien « à vendre » ; faillite : le terrain revient à la vente", _test_enseigne_siege],
+		["Marque installée sur le terrain industriel : une usine à son nom, solide et éclairée, plus rien « à vendre » ; faillite : le terrain revient à la vente ; partie rechargée : l'usine revient", _test_enseigne_siege],
 		["Mission d'ingénieur dont la demande principale est manquée : le compte rendu dit laquelle, ce qu'elle coûte, et si elle compte pour la promotion", _test_compte_rendu],
 	]
 
@@ -1811,21 +1811,50 @@ func _test_enseigne_siege() -> Array:
 	var car: Carriere = jeu.get_meta("carriere")
 	var z := Monde.zone("terrain")
 	var vieille := jeu.ville.get_node("EnseigneTerrain") as Node3D
-	var avant: bool = "à vendre" in z.court and vieille.visible
+	var chantier := jeu.ville.get_node("ChantierTerrain") as Node3D
+	var plein := func(u: float, v: float) -> bool:          # un mur à cet endroit, à 1 m du sol
+		var q := PhysicsPointQueryParameters3D.new()
+		q.position = Monde.loc(z, u, v) + Vector3(0, 1.0, 0)
+		q.collision_mask = Outils3D.COUCHE_MURS
+		return not jeu.get_world_3d().direct_space_state.intersect_point(q, 1).is_empty()
+	var physique := func() -> void:
+		for i in 3:
+			await jeu.get_tree().physics_frame
+	await physique.call()
+	var lampes := jeu.ville.mobilier.lampadaires.size()
+	var avant: bool = "à vendre" in z.court and vieille.visible and chantier.visible and plein.call(8.0, 10.0) and not plein.call(-6.0, 24.0)
+	# une voiture laissée là où l'usine va s'élever
+	var laissee := jeu.ajouter_voiture(Color.WHITE, Monde.loc(z, -6.0, 24.0), 0.0)
 	Partie.argent = 90000.0
 	jeu.atelier.reputation = 85.0
 	car.c.emp = "ing"
 	car.c.grade = 1
 	if not car.fonder_marque("Automobiles Vallon"):
 		return [false, "fondation refusée"]
-	await _images(2)
-	var siege: bool = z.nom == "Siège d'Automobiles Vallon" and z.court == "Automobiles Vallon" and not vieille.visible \
-		and car.immo._enseigne_siege.global_position.distance_to(vieille.global_position) < 0.1
+	await physique.call()
+	var usine := car.immo.usine
+	var noms := usine.find_children("*", "Label3D", true, false).map(func(l: Label3D) -> String: return l.text)
+	var siege: bool = z.nom == "Siège d'Automobiles Vallon" and z.court == "Automobiles Vallon" and not vieille.visible and not chantier.visible \
+		and noms.count("AUTOMOBILES VALLON") == 2 and jeu.ville.mobilier.lampadaires.size() == lampes + SiegeMarque.LAMPES.size()
+	var murs: bool = plein.call(-6.0, 24.0) and plein.call(13.0, 20.0) and not plein.call(0.0, 3.0) and not plein.call(0.0, 12.0) and not plein.call(13.0, 5.0)
+	var sortie: bool = not Monde.emprise(z).has_point(Vector2(laissee.global_position.x, laissee.global_position.z))
 	var but := str(car._but_marque()[0].manque[0])
+	car.immo.maj_monde()
+	var stable := car.immo.usine == usine
+	# partie rechargée : l'usine revient avec elle
+	var d: Dictionary = JSON.parse_string(JSON.stringify(car.ecrire()))
 	car.clore_marque()
+	await physique.call()
+	var rendu: bool = "à vendre" in z.court and vieille.visible and chantier.visible and car.immo.usine == null and not is_instance_valid(usine) \
+		and plein.call(8.0, 10.0) and not plein.call(-6.0, 24.0) and jeu.ville.mobilier.lampadaires.size() == lampes
+	car.lire(d)
+	await physique.call()
+	var revenue: bool = car.immo.usine != null and car.immo.usine.marque == "Automobiles Vallon" and plein.call(-6.0, 24.0)
+	car.clore_marque()
+	jeu.retirer_voiture(laissee)
 	await _images(2)
-	var rendu: bool = "à vendre" in z.court and vieille.visible and car.immo._enseigne_siege == null
-	return [avant and siege and rendu and "siège d'Automobiles Vallon" in but, "avant %s, siège %s, après la faillite %s ; objectif : %s" % [avant, siege, rendu, but]]
+	var ok: bool = avant and siege and murs and sortie and stable and rendu and revenue and "siège d'Automobiles Vallon" in but
+	return [ok, "avant %s, siège %s %s, murs %s, voiture sortie %s, stable %s, après la faillite %s, rechargée %s ; objectif : %s" % [avant, siege, noms, murs, sortie, stable, rendu, revenue, but]]
 
 
 ## Un 4 cylindres rendu pour « Moteur de berline 6 cylindres » : 10/20, payé, sans un mot sur ce qui manquait avant tout.

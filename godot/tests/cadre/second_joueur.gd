@@ -104,6 +104,20 @@ func conduire(gaz: float) -> bool:
 	return true
 
 
+## Marque installée sur le terrain industriel de ce jeu (`nom` : la fonder ; "-" : faillite), et l'usine qu'on y voit.
+func siege(nom := "") -> Dictionary:
+	var car := jeu.get_meta("carriere") as Carriere
+	if nom == "-":
+		car.clore_marque()
+	elif nom != "":
+		Partie.argent = 90000.0
+		jeu.atelier.reputation = 85.0
+		car.c.emp = "ing"
+		car.c.grade = 1
+		car.fonder_marque(nom)
+	return {"vue": car.immo.usine.marque if car.immo.usine else "", "nom": Monde.zone("terrain").nom, "chantier": (jeu.ville.get_node("ChantierTerrain") as Node3D).visible}
+
+
 # ── atelier ──
 
 ## Ordres vus ici, réserve, mains, expérience, et ce qui est écrit sur le disque.
