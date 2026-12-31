@@ -82,7 +82,8 @@ static func fiche(car: Carriere, id: String) -> Panneau:
 		if p.has("loyer"):
 			b.append(["Louer (caution %s)" % _e(Immobilier.caution(p)), func() -> void: agir.call(im.acheter(id, "rent")), im.raison_achat(id, "rent") == ""])
 		PanneauxPatron._carte_boutons(pan, o, "Acheter", ("" if ok else "Vous ne remplissez pas encore toutes les conditions : avancez dans votre carrière puis revenez. ") \
-			+ "Crédit : apport de 20 %% (%s), le reste (%s) est emprunté sur %d jours et remboursé chaque jour." % [_e(Immobilier.apport(p)), _e(float(p.prix) - Immobilier.apport(p)), int(p.credit)], [], b)
+			+ "Crédit : apport de 20 %% (%s), le reste (%s) est emprunté sur %d jours et remboursé chaque jour. Avec les charges, comptez environ %s par jour%s" % [_e(Immobilier.apport(p)), _e(float(p.prix) - Immobilier.apport(p)), int(p.credit), _e(ceilf(Immobilier.par_jour(p))),
+				", plus les salaires, sur le compte du garage. Il démarre à 0 € : apportez-y de quoi tenir une semaine (%s) et recruter." % _e(ceilf(Immobilier.par_jour(p) * 7.0 / 100.0) * 100.0) if p.kind == "garage" else "."], [], b)
 		var duo := car.jeu.get_node_or_null("PartieADeux") as PartieADeux
 		if duo and duo.a_deux() and p.kind == "garage":
 			pan.carte(o, "Acheter à deux avec %s" % duo.ami, "Chacun apporte une somme (au moins %s à vous deux), le reste est emprunté. Vos parts suivent vos apports." % _e(Immobilier.apport(p)), [],

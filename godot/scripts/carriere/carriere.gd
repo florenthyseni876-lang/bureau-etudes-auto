@@ -623,11 +623,14 @@ func _but_grandir(z: String) -> Dictionary:
 	var suite := patron.suivant(z)
 	if suite.is_empty():
 		return {}
-	if str(suite.id) == "equipe2" and employes.manque_de_ponts(z, "mecanicien") != "":      # le jeu le déconseille ici : il passe après les autres
+	if str(suite.id) == "equipe2" and employes.manque_de_ponts(z, "mecanicien") != "":      # le jeu le déconseille ici : il passe après les autres, et n'est jamais le seul but
+		suite = {}
 		for x: Dictionary in patron.objectifs(z):
 			if not x.fait and x.id != "equipe2":
 				suite = x
 				break
+		if suite.is_empty():
+			return {}
 	var quoi := "Recrutez un premier salarié : au comptoir, ou à l'ordinateur du bureau"
 	if employes.effectif(z) > 0:
 		quoi = "Prochain but : %s%s (« Mon garage », au comptoir)" % [str(suite.but).left(1).to_lower() + str(suite.but).substr(1), " — %s pour l'instant" % suite.ou if str(suite.ou) != "" else ""]
@@ -803,7 +806,11 @@ func objectif_courant() -> Dictionary:
 ## Un but tel qu'on l'affiche : ce qu'il faut faire, et où.
 func _affiche(o: Dictionary) -> Dictionary:
 	if (o.manque as Array).is_empty():
-		return {"titre": o.titre, "aide": str(o.get("pret", "")), "zone": o.zone}
+		var vu: Dictionary = c.get("but_vu", {})
+		var autre := ""
+		if str(vu.get("titre", "")) == str(o.titre) and Partie.jour - int(vu.jour) >= BUT_LASSE:
+			autre = "\nPas envie ? Choisissez un autre but dans « Ma carrière » (%s)." % Reglages.nom_touche("carriere")
+		return {"titre": o.titre, "aide": str(o.get("pret", "")) + autre, "zone": o.zone}
 	if o.get("faisable", false):              # il manque encore quelque chose, mais on peut s'en occuper tout de suite : un stage, un prêt
 		return {"titre": o.titre, "aide": str((o.manque as Array)[0]), "zone": o.zone}
 	# pas encore prêt : c'est au travail que l'on gagne argent, niveaux et réputation ; le lieu du but ne sert à rien pour l'instant
@@ -816,6 +823,7 @@ func _affiche(o: Dictionary) -> Dictionary:
 
 
 const AUCUN_BUT := "aucun"
+const BUT_LASSE := 5            ## jours : un but prêt que le joueur laisse de côté ; on rappelle qu'il peut en choisir un autre
 
 
 ## Le but que le joueur a choisi de suivre (id d'un de ses objectifs), AUCUN_BUT, ou "" : le but conseillé. Un but atteint, ou qui n'est plus
@@ -990,6 +998,8 @@ func _process(delta: float) -> void:
 	if g.has("attente") and str(g.attente) != _attente_dite and not Interface.panneau_actif():
 		_attente_dite = str(g.attente)
 		Interface.notifier("%s. %s" % [g.titre, str(g.aide).get_slice("\n", 0)], "info")
+	if not g.is_empty() and not g.has("tuto") and str((c.get("but_vu", {}) as Dictionary).get("titre", "")) != str(g.titre):
+		c.but_vu = {"titre": str(g.titre), "jour": Partie.jour}
 	var zone := str(g.get("zone", ""))
 	if Carte.instance == null:
 		return

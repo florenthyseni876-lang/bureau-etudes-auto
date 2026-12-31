@@ -2823,12 +2823,25 @@ func _test_buts_cumul() -> Array:
 	s.ex.ca = 14000.0                 # les dividendes, 30 % retenus, suffiraient à l'apport
 	s.compte = 12000.0
 	r.deja_assez = "vous l'avez déjà" in str(car._but_garage().manque[-1])
+	# un but prêt laissé de côté : après quelques jours, on rappelle qu'il y en a d'autres
+	a.reputation = 100.0
+	a.xp = {"entretien": 900.0, "moteur": 900.0}
+	Partie.argent = 60000.0
+	car.c.but_vu = {"titre": str(car.objectif_courant().titre), "jour": Partie.jour - 2}
+	r.pas_lasse = not "Pas envie" in str(car.objectif_courant().aide)
+	car.c.but_vu.jour = Partie.jour - 5
+	r.lasse = "Pas envie ? Choisissez un autre but" in str(car.objectif_courant().aide)
+	Partie.argent = 900.0
 	# salarié du garage, et où l'on en est
 	car.employes.G("garage1").cv.append(ReglesEmployes.cv(car.employes.rnd, "garage1", "mecanicien", 0.5, "cvb", Partie.jour))
 	car.employes.embaucher("garage1", "cvb", 2100.0)
 	car.patron.G("garage1").obj = {"premier": 1, "equipe2": 1, "reserve": 1}
 	var grandir := str(car._but_grandir("garage1").manque[0])
 	r.avancement = "25 voitures rendues par l'équipe — 0 pour l'instant" in grandir
+	car.patron.G("garage1").obj = {"premier": 1, "reserve": 1, "v25": 1, "benef7": 1, "rep60": 1, "v100": 1, "benef30": 1}
+	r.plus_de_but = car._but_grandir("garage1").is_empty() and str(car.objectifs()[0].id).begins_with("garage:")      # « deux salariés » seul, déconseillé ici : rien
+	car.patron.G("garage1").obj = {"premier": 1, "equipe2": 1, "reserve": 1}
+	r.par_jour = absf(Immobilier.par_jour(Immobilier.bien("garage7")) - (1256.0 + 1900.0 / 7.0)) < 2.0
 	# employé ailleurs, son garage continue
 	car.embaucher("ventoux")
 	car.c.dipl.merge({"cap": 1, "bts": 1, "ing": 1}, true)
@@ -2841,7 +2854,7 @@ func _test_buts_cumul() -> Array:
 	var fiche := ""
 	# une voiture déposée à son garage n'empêche pas de dire où trouver la pièce de celle qui attend chez Ventoux
 	Partie.argent = 900.0
-	var dep := a.deposer("garage1", {"travaux": ["batterie"], "rend": false})
+	var dep := a.deposer("garage1", {"travaux": ["batterie"], "mdl": "p208", "rend": false})
 	while a.stock.prendre("garage2", "alternateur"):
 		pass
 	var o := a.faire_venir_client(true, {"travaux": ["alternateur"], "nom": "Alternateur", "mdl": "clio4", "rend": false}, "garage2")

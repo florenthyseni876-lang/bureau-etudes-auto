@@ -384,9 +384,9 @@ func _gerer(car: Carriere, z: String) -> void:
 	if "un_garage" in args_:
 		a_acheter = []
 	for g_: String in a_acheter:
-		if not car.immo.a(g_) and Partie.argent > Immobilier.apport(Immobilier.bien(g_)) + 3000.0 and car.immo.raison_achat(g_, "credit") == "":
+		if not car.immo.a(g_) and Partie.argent > Immobilier.apport(Immobilier.bien(g_)) + ceilf(Immobilier.par_jour(Immobilier.bien(g_)) * 7.0) + 2000.0 and car.immo.raison_achat(g_, "credit") == "":
 			if car.immo.acheter(g_, "credit") == "":
-				car.apporter(g_, 2500.0)
+				car.apporter(g_, ceilf(Immobilier.par_jour(Immobilier.bien(g_)) * 7.0) + 1500.0)      # ce que le jeu conseille : une semaine, et de quoi recruter
 				neuf.append("ACHAT %s à crédit" % g_)
 
 
