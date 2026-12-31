@@ -34,6 +34,7 @@ func tests() -> Array:
 		["Dans chaque garage de région : les clients arrivent en roulant jusqu'à leur place et repartent par la route, sans jamais être posés d'un coup", _test_clients_en_region],
 		["Dans chaque garage de la ville : les clients arrivent en roulant jusqu'à leur place et repartent par la rue, sans jamais être posés d'un coup", _test_clients_en_ville],
 		["Garage de région pas encore bâti : aucun client ne se gare en ville à sa place ; partie rechargée en ville : voiture, pont et client à leur place à l'arrivée du joueur", _test_garage_pas_bati],
+		["Voitures garées : vrai modèle de près, une seule fois, caisse au loin et pour l'ombre ; rien de refait sans bouger", _test_garees],
 	]
 
 
@@ -1222,3 +1223,52 @@ func _test_garage_pas_bati() -> Array:
 	var clients: bool = [n1, n2].all(func(o: Dictionary) -> bool: return (a._scene[o.id].client as Node3D).global_position.distance_to(g.attente_client) < 4.0)
 	Partie.temps_fige = false
 	return [personne and leve and cour and clients and magasin == str(Monde.zone("casse").nom), "magasin conseillé : " + magasin + " ; personne en ville %s ; pont levé %s, voiture de la cour revenue %s, clients à leur place %s" % [personne, leve, cour, clients]]
+
+
+func _test_garees() -> Array:
+	var r := {}
+	await Regions.instance.preparer_autour(1590.0, 425.0, true)
+	var c := jeu.get_node("Circulation") as Circulation
+	c.corps.finir()
+	var g := Regions.instance.get_node("Garees") as GareesRegions
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.global_position = Vector3(1560.0, 1.7, 425.0)
+	cam.look_at(Vector3(1625.0, 0.9, 418.0))
+	var avant := get_viewport().get_camera_3d()
+	cam.make_current()
+	g.set_process(false)
+	var flotte := c._flotte.map(func(m: Dictionary) -> String: return m.id)
+	r.flotte = g.voitures.size() > 40 and g.voitures.all(func(v: Dictionary) -> bool: return v.modele.id in flotte)
+	for q in 4:
+		for v in g.voitures:
+			v.attend = false
+		g.mettre_a_jour(cam, q)
+		var vraies := g.voitures.filter(func(v: Dictionary) -> bool: return int(v.get("corps", 0)) > 0)
+		var l: Array = GareesRegions.NOMBRES[q]
+		r["limites_%d" % q] = range(3).all(func(f: int) -> bool: return g.lots.vraies[f] <= int(l[f][0])) and (q > 0) == (vraies.size() > 0)
+		# la caisse n'est cachée que là où le vrai modèle est dessiné
+		r["une_fois_%d" % q] = g.voitures.all(func(v: Dictionary) -> bool: return bool(v.get("cachee", false)) == (int(v.get("corps", 0)) > 0))
+	# pas prêt : la caisse reste, même une fois le modèle prêt, tant qu'on la regarde
+	var prets := CorpsVille._prets.duplicate()
+	CorpsVille._prets.clear()
+	g.mettre_a_jour(cam, 2)
+	r.pas_prets = g.lots.vraies == [0, 0, 0] and g.voitures.all(func(v: Dictionary) -> bool: return not v.get("cachee", false))
+	CorpsVille._prets.merge(prets)
+	g.mettre_a_jour(cam, 2)
+	r.pas_sous_les_yeux = g.lots.vraies == [0, 0, 0]
+	cam.rotate_y(PI)
+	g.mettre_a_jour(cam, 2)
+	cam.rotate_y(PI)
+	g.mettre_a_jour(cam, 2)
+	r.au_retour = g.lots.vraies[2] > 0
+	# caméra immobile : aucune mise à jour
+	g._process(0.0)
+	g.cout_ms = -1.0
+	g._process(0.0)
+	r.immobile = g.cout_ms == -1.0
+	g.set_process(true)
+	if avant:
+		avant.make_current()
+	cam.queue_free()
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; %d voitures garées" % [r, g.voitures.size()]]

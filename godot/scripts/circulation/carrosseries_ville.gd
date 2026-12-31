@@ -21,8 +21,22 @@ const VITRE := Color(0.025, 0.05, 0.075, 0.75)
 const SOMBRE := Color(0.01, 0.011, 0.012, 0.0)
 const FEU := Color(0.35, 0.01, 0.01, 0.5)
 const PHARE := Color(0.9, 0.85, 0.65, 0.25)
+## Rôles du bloc optique d'un vrai modèle autour de ses lampes : éteint et sombre le jour, il s'éclaire la nuit (et au freinage à l'arrière).
+const BLOC_AVANT := 0.12
+const BLOC_ARRIERE := 0.33
+## Force de l'éclat de chaque rôle : [jour, ajout la nuit, au freinage]. Les mêmes nombres que voiture_ville.gdshader.
+const ECLATS := {0.5: [0.25, 1.2, 3.0], 0.25: [0.1, 3.0, -1.0], 0.44: [0.4, 2.2, 4.5], 0.19: [0.1, 7.8, -1.0], BLOC_AVANT: [0.0, 3.0, -1.0], BLOC_ARRIERE: [0.0, 1.45, 3.0]}
 
 static var _cache := {}
+
+
+## Éclat d'un rôle (alpha du sommet), nuit de 0 à 1. 0 : cette partie n'éclaire pas.
+static func eclat(role: float, nuit: float, freine := false) -> float:
+	for r: float in ECLATS:
+		if absf(r - role) < 0.015:
+			var e: Array = ECLATS[r]
+			return e[2] if freine and e[2] > 0.0 else e[0] + e[1] * nuit
+	return 0.0
 
 
 ## Gabarit d'un modèle du catalogue : {id, P, L, W, H, WB, body, rayon_roue, masse}.

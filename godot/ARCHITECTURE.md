@@ -401,7 +401,13 @@ identiques à `donnees/performances_web.json`, vérifié par le test « Recette 
 `SilhouetteVille`, ≈ 1 000 triangles), une surface chacune, dessinées par lots avec `voiture_ville.gdshader`. `NOMBRES` : combien et
 jusqu'où selon la qualité (0 en Basse ; en Haute et Ultra le corps léger va jusqu'au bout de la vue) ; au-delà, ou tant que le modèle n'est pas prêt, `CarrosseriesVille`. L'affichage seul change : la
 simulation ignore tout cela. `OmbresVille` : une tache douce au sol par voiture jusqu'à 90 m (un appel, toutes qualités, plus légère la
-nuit) et l'ombre du soleil pour les 4 (Haute) ou 8 (Ultra) plus proches, portée par une caisse simple invisible (un lot).
+nuit) et l'ombre du soleil pour les 4 (Haute) ou 8 (Ultra) plus proches, portée par une caisse simple invisible (un lot). `LotsVrais` dessine ces
+vrais modèles pour une liste de voitures ; `GareesRegions` (nœud `Garees` de `Regions`) s'en sert pour les voitures garées des régions, avec
+ses propres `NOMBRES` : la caisse remplacée reste dans son lot fixe, invisible sauf pour l'ombre (INSTANCE_CUSTOM.a = `CACHEE`).
+
+La nuit, tout le bloc optique d'un vrai modèle s'éclaire (rôles `BLOC_AVANT`, `BLOC_ARRIERE` : sombres le jour) et `LotsVrais` ajoute un halo
+par feu (un appel, `HALOS`). `CarrosseriesVille.ECLATS` et voiture_ville.gdshader portent les mêmes forces : changer les deux ensemble. L'essai
+« La nuit : phares… » compare chaque corps des 66 modèles à la caisse simple.
 
 ### Voitures de police
 `UnitePolice` a un modèle visible (`MODELES`, `POSTES` selon l'état) et une conduite (`MECANIQUES`, même rang). Près du joueur :
