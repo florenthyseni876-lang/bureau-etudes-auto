@@ -50,6 +50,7 @@ func tests() -> Array:
 		["Personnel : à l'accueil et au fond des grands garages aux heures d'ouverture, personne chez le joueur patron", _test_personnel],
 		["Halls vitrés : pièces, école, banque, centre technique ouverts sur la rue, quelqu'un au guichet, la porte ouvre le panneau", _test_halls],
 		["Se baisser pour regarder sous la voiture (touche X, bouton X)", _test_se_baisser],
+		["Places des clients devant chaque garage : aucune devant la porte d'un pont, jamais deux voitures l'une dans l'autre, rien dessous", _test_places_des_garages],
 	]
 
 
@@ -657,3 +658,61 @@ func _touche_ville(de: Vector3, sens: Vector3, long: float) -> bool:
 		if not r.is_empty() and (mi.global_transform * (r.position as Vector3)).distance_to(de) < long:
 			return true
 	return false
+
+
+## Ventoux, Aurèle, Brivio, Éclat : les voitures arrivent dans l'autre sens, et une place se trouvait devant la porte d'un pont ; deux autres à 3,2 m.
+func _test_places_des_garages() -> Array:
+	var mal: Array[String] = []
+	var n := 0
+	var ajoutes: Array[Garage] = []
+	for q: Dictionary in Monde.zones_du_type("garage"):
+		if not is_instance_valid(Garage.par_zone.get(q.id)):          # régions pas encore bâties
+			var g := Garage.new()
+			g.zone_id = q.id
+			jeu.add_child(g)
+			ajoutes.append(g)
+	await _images(3)
+	for id: String in Garage.par_zone:
+		var g: Garage = Garage.par_zone[id]
+		var long := Vector3(1, 0, 0) if absf(cos(g.cap_client_gare)) < 0.5 else Vector3(0, 0, 1)
+		var places: Array = g.places_clients
+		var devant := Vector3(g.zone.entree.x, 0, g.zone.entree.y)
+		var route := g.chemin_arrivee()
+		route.push_front(g.depart_client)
+		route.append_array(g.chemin_depart(places[0]))
+		for x: Vector3 in places + route:                    # une cour à 300 m, dans une rue de la ville : les garages des régions
+			if x.distance_to(devant) > 75.0:
+				mal.append("%s : un point à %.0f m de la porte" % [id, x.distance_to(devant)])
+				break
+		if g.zone.region != "":                                # il arrive et repart par la vraie route
+			for x: Vector3 in [g.depart_client, route[-1]]:
+				if not Regions.instance.reseau.plus_proche(x.x, x.z, 0.0).has("troncon"):
+					mal.append("%s : arrive ou repart hors de la route" % id)
+		for k in places.size():
+			var p: Vector3 = places[k]
+			n += 1
+			for u: float in g.portes_u:
+				var e := absf((g.W(u, 0) - p).dot(long))
+				var recul := absf((g.W(u, 0) - p).dot(Vector3(g.zone.n.x, 0, g.zone.n.y)))
+				if e < 2.4 + 1.7 and recul < 11.0:                                  # demi-longueur d'une voiture, demi-porte
+					mal.append("%s : place %d à %.1f m de l'axe d'une porte" % [id, k, e])
+			for v in jeu.voitures:
+				if v.name.begins_with("Garee") and v.global_position.distance_to(p) < 5.5:
+					mal.append("%s : place %d prise par une voiture de décor" % [id, k])
+			for m in k:
+				if (places[m] as Vector3).distance_to(p) < 5.5:
+					mal.append("%s : places %d et %d à %.1f m" % [id, m, k, (places[m] as Vector3).distance_to(p)])
+			var f := PhysicsShapeQueryParameters3D.new()
+			var boite := BoxShape3D.new()
+			boite.size = Vector3(1.9, 1.0, 4.8)
+			f.shape = boite
+			f.transform = Transform3D(Basis(Vector3.UP, g.cap_client_gare), p + Vector3(0, 1.0, 0))
+			f.collision_mask = Outils3D.COUCHE_MURS
+			for x: Dictionary in jeu.get_world_3d().direct_space_state.intersect_shape(f, 2):
+				mal.append("%s : place %d sur un obstacle (%s)" % [id, k, x.collider.name])
+		if places.size() < 2:
+			mal.append("%s : une seule place" % id)
+	for g in ajoutes:
+		Garage.par_zone.erase(g.zone_id)
+		g.free()
+	return [mal.is_empty() and n >= 20, "%d places, %d garages%s" % [n, Monde.zones_du_type("garage").size(), "" if mal.is_empty() else " ; " + " | ".join(mal)]]

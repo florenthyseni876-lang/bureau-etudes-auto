@@ -179,12 +179,12 @@ func est_conduite(p: PhysiqueVoiture) -> bool:
 	return mode == "volant" and voiture_conduite != null and voiture_conduite.physique == p
 
 
-## Quelques voitures garées le long du trottoir (elles se poussent si on les heurte).
+## Quelques voitures garées le long du trottoir (elles se poussent si on les heurte), jamais sur la place d'un client de garage.
 func _voitures_garees() -> void:
 	var s := Ville.STATIONNEMENT
 	var places := [
 		[Vector3(-30.0, 0, s), PI * 0.5], [Vector3(-45.0, 0, s), PI * 0.5], [Vector3(62.0, 0, s), PI * 0.5],
-		[Vector3(-60.0, 0, -s), -PI * 0.5], [Vector3(70.0, 0, -s), -PI * 0.5], [Vector3(-s, 0, 40.0), 0.0],
+		[Vector3(-42.0, 0, -s), -PI * 0.5], [Vector3(80.0, 0, -s), -PI * 0.5], [Vector3(-s, 0, 40.0), 0.0],
 	]
 	for i in places.size():
 		var v := _nouvelle_voiture(COULEURS_GAREES[i % COULEURS_GAREES.size()], places[i][0], places[i][1])

@@ -850,8 +850,12 @@ func _commande_employeur(o: Dictionary) -> void:
 ## Point de la cour, côté garage, à hauteur d'une voiture : le client y passe à pied.
 func _bord_de_cour(g: GarageAtelier, p: Vector3) -> Vector3:
 	var c := g.cour
-	var cote_garage := c.position.y if absf(c.position.y - g.attente_client.z) < absf(c.end.y - g.attente_client.z) else c.end.y
-	return Vector3(clampf(p.x - 0.5, c.position.x + 0.5, c.end.x - 0.5), 0, cote_garage + (0.5 if cote_garage == c.position.y else -0.5))
+	var q := Vector2(g.attente_client.x, g.attente_client.z)
+	var bord := q.clamp(c.position, c.end)          # le bord de la cour le plus près de la salle d'attente
+	var dedans := (c.get_center() - bord).sign() * 0.5
+	if absf(q.x - bord.x) > absf(q.y - bord.y):       # porte à l'est ou à l'ouest
+		return Vector3(bord.x + dedans.x, 0, clampf(p.z, c.position.y + 0.5, c.end.y - 0.5))
+	return Vector3(clampf(p.x - 0.5, c.position.x + 0.5, c.end.x - 0.5), 0, bord.y + dedans.y)
 
 
 ## La voiture du client prend le modèle du catalogue (physique et dimensions, lot conduite) avant qu'on y pose les points.

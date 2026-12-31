@@ -265,7 +265,12 @@ func _autoroute(e: Dictionary, ch: Chemin, s0: float, s1: float) -> void:
 ## Glissière d'un côté, avec ses trouées (e.trous_glissieres[côté] = [Vector2(s0, s1)…]).
 func _glissiere_cote(e: Dictionary, ch: Chemin, sd: float, o: float, s0: float, s1: float) -> void:
 	var a := s0
-	var trous: Array = (e.trous_glissieres as Dictionary).get(int(sd), [])
+	var trous: Array = ((e.trous_glissieres as Dictionary).get(int(sd), []) as Array).duplicate()
+	for q in Monde.zones_du_type("garage"):              # l'entrée d'un garage : sans trouée, on ne pouvait ni y entrer ni en sortir
+		var x: Dictionary = Reseau.principal().plus_proche(q.entree.x, q.entree.y, 40.0) if q.region != "" else {}
+		if x.has("troncon") and is_same(x.troncon, e) and float(x.o) * sd > 0.0:
+			trous.append(Vector2(float(x.s) - Monde.entree_libre(q), float(x.s) + Monde.entree_libre(q)))
+	trous.sort_custom(func(x: Vector2, y: Vector2) -> bool: return x.x < y.x)
 	for t: Vector2 in trous:
 		if t.y <= s0 or t.x >= s1:
 			continue

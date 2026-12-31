@@ -170,6 +170,23 @@ static func gene_un_acces(region: String, r: Rect2, profondeur: float = 26.0) ->
 	return false
 
 
+## Largeur dégagée de part et d'autre de la porte d'un garage de région : les clients y tournent, et le joueur aussi.
+static func entree_libre(q: Dictionary) -> float:
+	return float(q.w if absf((q.n as Vector2).y) > 0.5 else q.d) * 0.5 + 18.0          # une voiture quitte la route une vingtaine de mètres avant sa place
+
+
+## Ce point est-il dans l'entrée d'un garage de région, entre sa façade et la route ? Rien de solide ne s'y pose.
+static func entree_de_garage(p: Vector2) -> bool:
+	for q in zones_du_type("garage"):
+		if q.region == "" or q.region == "centre":
+			continue
+		var n: Vector2 = q.n
+		var d := p - (q.entree as Vector2)
+		if d.dot(n) < 0.0 and d.dot(n) > -26.0 and absf(d.cross(n)) < entree_libre(q):
+			return true
+	return false
+
+
 ## Rectangle (x, z) de l'emprise au sol de la zone.
 static func emprise(q: Dictionary) -> Rect2:
 	return Rect2(float(q.x) - float(q.w) * 0.5, float(q.z) - float(q.d) * 0.5, q.w, q.d)
