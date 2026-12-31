@@ -4,6 +4,7 @@ extends SuiteTests
 
 func tests() -> Array:
 	return [
+		["Débuts : aide à la première fois de chaque travail, jamais si le joueur l'a coupée ni dans une partie avancée ; fiche courte ; soir ; pièces à inspecter d'abord ; « Tout faire refaire » et travail au noir plus tard", _test_debuts],
 		["Guidage : la flèche ne regarde jamais en arrière et la distance ne fait que baisser", _test_fleche],
 		["Aide au placement sur chaque pont de chaque garage ; descendue mal placée, la voiture n'est pas dite « sur le pont »", _test_ponts],
 		["Outil resté loin de la voiture : l'aide y mène sans dire de revenir", _test_bac],
@@ -21,6 +22,99 @@ func tests() -> Array:
 		["Changer de garage : les clients qui patientaient à l'ancien accueil n'arrivent pas au nouveau et ne coûtent pas de réputation", _test_file_ancien_garage],
 		["Garage tout juste acheté, dans chaque ville et région : la réserve de départ tient dans la place, et une commande passe", _test_reserves],
 	]
+
+
+func _test_debuts() -> Array:
+	var car: Carriere = jeu.get_meta("carriere")
+	var a := jeu.atelier
+	var e := jeu.get_node("EtapeSuivante") as EtapeSuivante
+	var garde: Variant = JSON.parse_string(JSON.stringify(Sauvegarde.vers_dictionnaire()))
+	var r := {}
+	jeu.descendre()
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x)
+	car.embaucher("apprenti")
+	Partie.jour = 3
+	Partie.minute = 600.0
+	Reglages.etape_suivante = 0
+	a.stats = {"rendues": 6, "note": 30, "gain": 0.0, "pannes": 2, "faits": {"huile": 1, "filtre_huile": 1}}
+	var venir := func(options: Dictionary) -> Dictionary:
+		var o := a.faire_venir_client(true, options, "garage1")
+		a.accepter(o)
+		jeu.pieton.placer(a.voiture_de(o).global_position + Vector3(2.0, 0, 0), 0.0)
+		return o
+	var suit := func(o: Dictionary) -> bool:
+		e.suivie = str(o.id)
+		e._chercher()
+		return e.phrase != ""
+	# déjà fait : pas d'aide, dit une fois ; nouveau : elle revient
+	Interface.effacer_notifications()
+	var vid: Dictionary = venir.call({"tpl": "vidange", "mdl": "clio4"})
+	var dits := " ".join(Interface.notifications_visibles())
+	r.fin_dite = "ne vous guide plus" in dits and "onglet « Réglages »" in dits
+	r.connu = not suit.call(vid)
+	a.fermer_a_moi(vid, a.voiture_de(vid))
+	Interface.effacer_notifications()
+	var bat: Dictionary = venir.call({"travaux": ["batterie"], "nom": "Batterie", "mdl": "clio4"})
+	r.nouveau = suit.call(bat) and not "ne vous guide plus" in " ".join(Interface.notifications_visibles())
+	Reglages.etape_suivante = 2
+	r.coupee = not suit.call(bat)
+	Reglages.etape_suivante = 0
+	bat.done.batterie = 1
+	a.stats.faits.merge(bat.done)
+	r.ensuite = not EtapeSuivante.nouveau(a, bat)
+	bat.done.erase("batterie")
+	# partie d'avant : ce qui a rapporté de l'expérience est connu, le reste non ; la phrase de fin n'est pas redite
+	a.xp = {"entretien": 300.0}
+	var d: Dictionary = JSON.parse_string(JSON.stringify(a.ecrire()))
+	d.stats.erase("faits")
+	d.stats.erase("aide_dite")
+	a.lire(d)
+	r.ancienne = a.stats.faits.has("huile") and a.stats.faits.has("filtre_air") and not a.stats.faits.has("pneus") and a.stats.has("aide_dite")
+	# premières voitures : la fiche courte, la touche montre tout
+	a.stats.rendues = 1
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x, a.voiture_de(x))
+	var o2: Dictionary = venir.call({"tpl": "vidange", "mdl": "clio4"})
+	a.fiche_entiere = false
+	var courte := PanneauxAtelier.fiche(a)
+	a.fiche_entiere = true
+	var entiere := PanneauxAtelier.fiche(a)
+	a.fiche_entiere = false
+	r.courte = courte.count("○") == 1 and courte.count("▶") == 1 and "toutes les étapes" in courte and entiere.count("○") > 6
+	# le soir, une voiture commencée : on peut dormir ; elle n'est pas plus en retard le lendemain
+	var reste := float(o2.promis) - a.t_ouvert()
+	r.jour = not "finissez demain" in courte
+	Partie.minute = 1150.0
+	reste = float(o2.promis) - a.t_ouvert()
+	r.soir = "finissez demain" in PanneauxAtelier.fiche(a)
+	Partie.jour = 4
+	Partie.minute = 480.0
+	r.pas_en_retard = absf(float(o2.promis) - a.t_ouvert() - reste) < 1.0
+	# comptoir : la carte pour sa propre voiture attend la quatrième voiture rendue, sauf en panne
+	var ma := MaVoiture.de(jeu)
+	jeu.voiture.placer(Vector3(float(Monde.zone("garage1").x), 0, float(Monde.zone("garage1").z)), 0.0)
+	var carte := func(jobs: int, panne: String) -> bool:
+		car.c.stats.jobs = jobs
+		ma.etat().panne = panne
+		var lu := MotsBE.lu(PanneauxAtelier.comptoir(a, "garage1"))
+		Interface.fermer_tout()
+		return "Tout faire refaire" in lu
+	r.carte = [carte.call(3, ""), carte.call(4, ""), carte.call(1, "batterie")] == [false, true, true]
+	# travail au noir : le panneau dès la première paie, la phrase après la cinquième voiture
+	car.noir.n.unlocked = false
+	car.noir.n.hinted = false
+	car.c.stats.paid = 1
+	Interface.effacer_notifications()
+	car.c.stats.jobs = 1
+	r.panneau = car.noir.debloque() and not "au noir" in " ".join(Interface.notifications_visibles())
+	car.c.stats.jobs = 5
+	car.noir.debloque()
+	r.phrase = "au noir" in " ".join(Interface.notifications_visibles())
+	Sauvegarde.appliquer(garde)
+	Interface.effacer_notifications()
+	await _images(3)
+	return [r.values().all(func(x: bool) -> bool: return x), str(r)]
 
 
 func _test_fleche() -> Array:

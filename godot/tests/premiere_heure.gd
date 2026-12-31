@@ -12,6 +12,7 @@ var _phrases := {}                ## phrase sans chiffres → {t, reste, lieu, v
 var _oisif := 0.0
 var _pages := {}
 var _clients := 0
+var _de_memoire := {}
 var _derniere := ""
 var _fini := ""
 var _debut := 0                   ## image où le travail en cours a été accepté
@@ -110,6 +111,10 @@ func _lire(quoi: String) -> void:
 		if _phrases[k].la and not _phrases[k].lu:
 			mots += str(_phrases[k].t).split(" ", false).size()
 			n += 1
+	if mots >= 30 and OS.has_environment("MOTS"):
+		for k: String in _phrases:
+			if _phrases[k].la and not _phrases[k].lu:
+				print("MOT   %s · %s" % [_phrases[k].lieu, _phrases[k].t])
 	var t0 := _image
 	while not _a_lire().is_empty() and _image - t0 < 60 * 60:
 		await get_tree().process_frame
@@ -256,6 +261,9 @@ func _suivre(t: String, but: Dictionary) -> bool:
 		var ok := await _presser("Devenir apprenti")
 		await _images(30)
 		return ok
+	if "finissez demain" in jeu.hud.lbl_fiche.text and Partie.minute >= 1200.0 and jeu.mode == "pieton" and au_travail.size() > 0:
+		dire("DORT ET FINIRA DEMAIN : %s" % au_travail[0].nom)
+		t = "allez dormir"
 	if t.contains("allez dormir"):
 		await _lire("le soir")
 		await _trajet()
@@ -296,6 +304,7 @@ func _suivre(t: String, but: Dictionary) -> bool:
 		await _lire("facture")
 		Interface.fermer_tout()
 		_clients += 1
+		etape.forcee = {}
 		dire("RENDUE n° %d · %.0f s depuis l'accueil · %s" % [_clients, (_image - _debut) / 60.0, _fini])
 		await _images(60)
 		return true
@@ -335,9 +344,11 @@ func _suivre(t: String, but: Dictionary) -> bool:
 			v.commande_externe = {}
 		return true
 	await _images(30)                      # l'anneau se déplace jusqu'au geste suivant
-	if etape.phrase == "" and not etape.active():
-		dire("AIDE DISPARUE après %d voitures : %s, plus d'étape suivante ; il la remet dans les réglages" % [int(a.stats.rendues), o.nom])
-		Reglages.etape_suivante = 1
+	if etape.phrase == "" and not etape.aide_pour(o):      # un travail déjà fait : il le refait de mémoire, comme l'aide le lui montrait
+		if not _de_memoire.has(o.id):
+			_de_memoire[o.id] = true
+			dire("SANS AIDE, déjà fait : %s (%d voitures rendues)" % [o.nom, int(a.stats.rendues)])
+			etape.forcee = o
 		return true
 	if etape.cible:
 		var avant := etape.cible
@@ -347,6 +358,8 @@ func _suivre(t: String, but: Dictionary) -> bool:
 			dire("FENÊTRE de l'étape « %s » : %s" % [etape.phrase, _boutons_vus()])
 			if _trouver("Prendre les pièces des voitures en cours"):
 				await _presser("Prendre les pièces des voitures en cours")
+			elif _trouver("Jeter les"):
+				await _presser("Jeter les")
 			elif "déposez les roues" in etape.phrase:
 				for debut: String in ["Déposer", "Démonter les roues", "Retirer les roues"]:
 					if _trouver(debut):
