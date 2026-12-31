@@ -33,6 +33,7 @@ func tests() -> Array:
 		["Autoroute A4 → Corniche à 130 km/h : pire image et mémoire", _test_passage_montagne, MESURE],
 		["Dans chaque garage de région : les clients arrivent en roulant jusqu'à leur place et repartent par la route, sans jamais être posés d'un coup", _test_clients_en_region],
 		["Dans chaque garage de la ville : les clients arrivent en roulant jusqu'à leur place et repartent par la rue, sans jamais être posés d'un coup", _test_clients_en_ville],
+		["Trafic : vrais modèles de près, chaque voiture une fois, ombres et phares ; roues au niveau de la route partout", _test_trafic_vrais],
 		["Voitures garées : vrai modèle de près, une seule fois, caisse au loin et pour l'ombre ; rien de refait sans bouger", _test_garees],
 		["Garage de région pas encore bâti : aucun client ne se gare en ville à sa place ; partie rechargée en ville : voiture, pont et client à leur place à l'arrivée du joueur", _test_garage_pas_bati],
 	]
@@ -1272,3 +1273,71 @@ func _test_garage_pas_bati() -> Array:
 	var clients: bool = [n1, n2].all(func(o: Dictionary) -> bool: return (a._scene[o.id].client as Node3D).global_position.distance_to(g.attente_client) < 4.0)
 	Partie.temps_fige = false
 	return [personne and leve and cour and clients and magasin == str(Monde.zone("casse").nom), "magasin conseillé : " + magasin + " ; personne en ville %s ; pont levé %s, voiture de la cour revenue %s, clients à leur place %s" % [personne, leve, cour, clients]]
+
+
+func _test_trafic_vrais() -> Array:
+	var r := {}
+	var t: TraficRegions = jeu.get_node("TraficRegions")
+	var c := jeu.get_node("Circulation") as Circulation
+	c.corps.finir()
+	t.set_process(false)
+	t.vider()
+	t.imposer(0)
+	# une file de voitures, de 5 à 200 m devant la caméra, sur l'A1
+	var voie := -1
+	for i in t._voies.size():
+		if t._voies[i].troncon == "A1" and t._voies[i].pts[0].y < 600.0 and voie < 0:
+			voie = i
+	var q := t._au(voie, 100.0)
+	var u := Vector3(q[1].x, 0, q[1].y)
+	var ici := Vector3(q[0].x, 1.7, q[0].y)
+	var cam := _camera(ici, ici + u * 50.0)
+	for k in 14:
+		t.poser(voie, 106.0 + k * 14.0, 20.0, k % t._legers)
+	var camion := t.poser(voie, 330.0, 20.0, t._legers)
+	var legeres := t.voitures.filter(func(v: Dictionary) -> bool: return v.on and v.i != camion.i)
+	var prets := CorpsVille._prets.duplicate()
+	for nuit: float in [0.0, 1.0]:
+		t.vrais.regler_nuit(nuit)
+		for n in 4:
+			t.qualite = n
+			for v in legeres:
+				v.attend = false
+			t._dessiner()
+			var simples := 0
+			for g in t._legers:
+				simples += t._mm[g].visible_instance_count
+			var vraies: int = t.vrais.vraies.reduce(func(a: int, b: int) -> int: return a + b, 0)
+			var champ := cam.get_frustum()
+			var vues := legeres.filter(func(v: Dictionary) -> bool: return GareesRegions.dans(champ, Vector3(v.x, 0.8, v.z))).size()
+			var l: Array = TraficRegions.NOMBRES[n]
+			r["q%d_%d" % [n, int(nuit)]] = simples + vraies == vues and vues > 8 and (vraies > 0) == (n > 0) \
+				and range(3).all(func(f: int) -> bool: return t.vrais.vraies[f] <= int(l[f][0])) \
+				and t.vrais._halos.multimesh.visible_instance_count == (vraies * 4 if nuit > 0.0 else 0) and (t.ombres.montrees > 0) == (n > 0)
+	CorpsVille._prets.clear()
+	t.qualite = 2
+	t._dessiner()
+	r.pas_prets = t.vrais.vraies == [0, 0, 0]
+	CorpsVille._prets.merge(prets)
+	t._dessiner()
+	r.pas_sous_les_yeux = t.vrais.vraies == [0, 0, 0]
+	r.camion_simple = t._mm[t._legers].visible_instance_count == 1 and t._mm_remorques.visible_instance_count == (1 if camion.queue > 0.0 else 0)
+	t.vrais.regler_nuit(0.0)
+	t.qualite = -1
+	t.vider()
+	t.imposer(-1)
+	cam.queue_free()
+	# les routes sont plates : partout où l'on roule, le relief reste sous les roues
+	await Regions.instance.preparer_autour(740.0, -1250.0, true)
+	var points := 0
+	var haut := 0.0
+	for i in t._voies.size():
+		var s := 0.0
+		while s < t._longueur(i):
+			var p: Vector2 = t._au(i, s)[0]
+			if RegionMontagne.RELIEF.has_point(p):
+				points += 1
+				haut = maxf(haut, RegionMontagne.hauteur(p.x, p.y))
+			s += 5.0
+	r.a_plat = points > 200 and haut <= TraficRegions.Y_ROUTE and Array(RegionMontagne._relief.get("H", [])).max() > 20.0
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; %d points de route dans le relief, sol à %.3f m au plus" % [r, points, haut]]
