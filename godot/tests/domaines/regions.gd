@@ -33,6 +33,8 @@ func tests() -> Array:
 		["Autoroute A4 → Corniche à 130 km/h : pire image et mémoire", _test_passage_montagne, MESURE],
 		["Dans chaque garage de région : les clients arrivent en roulant jusqu'à leur place et repartent par la route, sans jamais être posés d'un coup", _test_clients_en_region],
 		["Dans chaque garage de la ville : les clients arrivent en roulant jusqu'à leur place et repartent par la rue, sans jamais être posés d'un coup", _test_clients_en_ville],
+		["Voitures garées : vrai modèle de près, une seule fois, caisse au loin et pour l'ombre ; rien de refait sans bouger", _test_garees],
+		["Garage de région pas encore bâti : aucun client ne se gare en ville à sa place ; partie rechargée en ville : voiture, pont et client à leur place à l'arrivée du joueur", _test_garage_pas_bati],
 	]
 
 
@@ -1165,3 +1167,108 @@ func _clients_par_la_route(garages: Array) -> Array:
 				mal.append("%s : n'est jamais repartie (%s)" % [z, avant.round()])
 		dit.append("%s %s s" % [z, temps])
 	return [mal.is_empty(), "%s%s" % [", ".join(dit), "" if mal.is_empty() else " ; " + " | ".join(mal)]]
+
+
+func _test_garees() -> Array:
+	var r := {}
+	await Regions.instance.preparer_autour(1590.0, 425.0, true)
+	var c := jeu.get_node("Circulation") as Circulation
+	c.corps.finir()
+	var g := Regions.instance.get_node("Garees") as GareesRegions
+	var cam := Camera3D.new()
+	add_child(cam)
+	cam.global_position = Vector3(1560.0, 1.7, 425.0)
+	cam.look_at(Vector3(1625.0, 0.9, 418.0))
+	var avant := get_viewport().get_camera_3d()
+	cam.make_current()
+	g.set_process(false)
+	var flotte := c._flotte.map(func(m: Dictionary) -> String: return m.id)
+	r.flotte = g.voitures.size() > 40 and g.voitures.all(func(v: Dictionary) -> bool: return v.modele.id in flotte)
+	for q in 4:
+		for v in g.voitures:
+			v.attend = false
+		g.mettre_a_jour(cam, q)
+		var vraies := g.voitures.filter(func(v: Dictionary) -> bool: return int(v.get("corps", 0)) > 0)
+		var l: Array = GareesRegions.NOMBRES[q]
+		r["limites_%d" % q] = range(3).all(func(f: int) -> bool: return g.lots.vraies[f] <= int(l[f][0])) and (q > 0) == (vraies.size() > 0)
+		# la caisse n'est cachée que là où le vrai modèle est dessiné
+		r["une_fois_%d" % q] = g.voitures.all(func(v: Dictionary) -> bool: return bool(v.get("cachee", false)) == (int(v.get("corps", 0)) > 0))
+	# pas prêt : la caisse reste, même une fois le modèle prêt, tant qu'on la regarde
+	var prets := CorpsVille._prets.duplicate()
+	CorpsVille._prets.clear()
+	g.mettre_a_jour(cam, 2)
+	r.pas_prets = g.lots.vraies == [0, 0, 0] and g.voitures.all(func(v: Dictionary) -> bool: return not v.get("cachee", false))
+	CorpsVille._prets.merge(prets)
+	g.mettre_a_jour(cam, 2)
+	r.pas_sous_les_yeux = g.lots.vraies == [0, 0, 0]
+	cam.rotate_y(PI)
+	g.mettre_a_jour(cam, 2)
+	cam.rotate_y(PI)
+	g.mettre_a_jour(cam, 2)
+	r.au_retour = g.lots.vraies[2] > 0
+	# caméra immobile : aucune mise à jour
+	g._process(0.0)
+	g.cout_ms = -1.0
+	g._process(0.0)
+	r.immobile = g.cout_ms == -1.0
+	g.set_process(true)
+	if avant:
+		avant.make_current()
+	cam.queue_free()
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; %d voitures garées" % [r, g.voitures.size()]]
+
+
+## Vu en jouant au Garage du Col : la voiture d'une cliente attendait au Garage du Coin, à 1,3 km.
+func _test_garage_pas_bati() -> Array:
+	var a := jeu.atelier
+	var z := "garage10"
+	var q := Monde.zone(z)
+	if a.garages.has(z):
+		return [false, "garage déjà bâti : l'essai ne prouve rien"]
+	jeu.descendre()
+	Partie.minute = 600.0
+	Partie.temps_fige = true
+	var car := jeu.get_meta("carriere") as Carriere
+	car.immo.s.owned[z] = {"mode": "achat", "since": 1, "paidTo": Partie.jour, "credit": false}
+	car.c.soc[z] = Societe.creer(z, "Essai", 1, {})
+	car.travailler_a(z)
+	var magasin := a.magasin()               # l'aide nomme un magasin de la région, pas celui de la ville
+	a.stats.rendues = 5
+	a.arrivees_automatiques = true
+	for i in 200:
+		Partie.minute += 1.0
+		a._minute()
+	a.arrivees_automatiques = false
+	var personne: bool = a.ordres.filter(func(o: Dictionary) -> bool: return o.zone == z).is_empty()
+	# une voiture sur le pont levé, une autre garée en ville par une ancienne partie
+	await _regions().preparer_autour(q.entree.x, q.entree.y, true)
+	await _images(3)
+	var g: GarageAtelier = a.garages[z]
+	var o1 := a.faire_venir_client(true, {"travaux": ["batterie"], "nom": "Batterie", "mdl": "p208", "rend": false}, z)
+	var o2 := a.faire_venir_client(true, {"travaux": ["batterie"], "nom": "Batterie", "mdl": "clio4", "rend": false}, z)
+	a.accepter(o1)
+	a.accepter(o2)
+	var p := g.ponts[0]
+	a.voiture_de(o1).placer(Vector3(p.global_position.x, 0, p.global_position.z), p.global_rotation.y)
+	await _images(3)
+	p.regler_hauteur(PontElevateur.HAUT, a.voiture_de(o1))
+	await _images(3)
+	var d := a.ecrire()
+	var coin: Vector3 = (a.garages["garage1"] as GarageAtelier).places[0][0]
+	d.scene[o2.id].x = coin.x
+	d.scene[o2.id].z = coin.z
+	a._vider()
+	a.garages.erase(z)                       # comme au chargement en ville
+	a.lire(d)
+	await _images(2)
+	var d2 := a.ecrire()                     # enregistrée de nouveau avant d'y retourner : le pont reste levé
+	a.garages[z] = g
+	a._sur_evenement("monde:garage_construit", {"zone": z})
+	await _images(3)
+	var n1 := a.ordre_par_id(o1.id)
+	var n2 := a.ordre_par_id(o2.id)
+	var leve: bool = p.voiture == a.voiture_de(n1) and p.hauteur > 1.0 and float(d2.scene[o1.id].pont) > 0.0
+	var cour: bool = g.dans_la_cour(a.voiture_de(n2).global_position)
+	var clients: bool = [n1, n2].all(func(o: Dictionary) -> bool: return (a._scene[o.id].client as Node3D).global_position.distance_to(g.attente_client) < 4.0)
+	Partie.temps_fige = false
+	return [personne and leve and cour and clients and magasin == str(Monde.zone("casse").nom), "magasin conseillé : " + magasin + " ; personne en ville %s ; pont levé %s, voiture de la cour revenue %s, clients à leur place %s" % [personne, leve, cour, clients]]

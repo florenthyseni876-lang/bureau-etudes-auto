@@ -71,6 +71,10 @@ static func _article(nom: String, debuts: Dictionary, sinon: String) -> String:
 
 
 const GAIN_MIN := 15.0           ## min : en dessous, aller au magasin ne vaut pas le détour
+## Garages des régions : le web n'a prévu ni leur place ni leur stock (40 places, pleines dès l'achat : aucune commande possible). Ils ont
+## deux ponts, comme l'Atelier de la Rue Basse : même réserve, même stock de départ.
+const COMME := "garage5"
+
 const MAGASINS := ["pieces", "pieces2", "pieces3", "casse"]      ## ceux qui vendent les pièces d'atelier, en ville et dans les régions
 
 ## Le magasin le plus vite atteint depuis ce garage, et la durée de l'aller-retour en minutes de jeu (une seconde réelle chacune), achat compris :
@@ -114,7 +118,7 @@ static func prix_web(id: String) -> float:
 func capacite(lieu: String) -> int:
 	if est_maison(lieu):
 		return int(_coffre(lieu).cap)
-	return int(_capacites().get(lieu, 40)) + (int(places_en_plus.call(lieu)) if places_en_plus.is_valid() else 0)
+	return int(_capacites().get(lieu, _capacites()[COMME])) + (int(places_en_plus.call(lieu)) if places_en_plus.is_valid() else 0)
 
 
 ## Réserve d'un lieu, créée à la première visite avec un stock de départ raisonnable (js/59 init).
@@ -123,20 +127,16 @@ func _lieu(lieu: String) -> Dictionary:
 		var l := {"p": {}}
 		lieux[lieu] = l
 		var cap := capacite(lieu)
-		var n := int(_niveaux().get(lieu, 3))
-		var t := 0
-		var mettre := func(id: String, k: int) -> int:
-			var m := mini(k, cap - t)
-			if m > 0:
-				l.p[id] = int(l.p.get(id, 0)) + m
-			return maxi(m, 0)
-		for p: Dictionary in Catalogues.pieces():
-			if courante(p.id):
-				t += mettre.call(p.id, n)
+		var n := int(_niveaux().get(lieu, _niveaux()[COMME]))
+		var ids := Catalogues.pieces().filter(func(p: Dictionary) -> bool: return courante(p.id)).map(func(p: Dictionary) -> Array: return [p.id, n])
 		if lieu == "garage2" or lieu == "garage3" or lieu == "garage4":
-			for p: Dictionary in Catalogues.pieces():
-				if not courante(p.id):
-					t += mettre.call(p.id, 1)
+			ids.append_array(Catalogues.pieces().filter(func(p: Dictionary) -> bool: return not courante(p.id)).map(func(p: Dictionary) -> Array: return [p.id, 1]))
+		var t := 0
+		for x: Array in ids:                 # jamais plus que la place : au-delà, plus aucune commande ne passait
+			var m := mini(x[1], cap - t)
+			if m > 0:
+				l.p[x[0]] = m
+				t += m
 	return lieux[lieu]
 
 

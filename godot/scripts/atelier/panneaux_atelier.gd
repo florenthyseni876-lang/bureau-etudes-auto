@@ -452,7 +452,11 @@ static func etabli(a: Atelier, zone: String) -> Panneau:
 		var sous := "Pièce neuve " + ("achetée (%s)" % _e(float(it.get("paye", 0))) if it.get("src", "") == "achat" else "prise à l'étagère") if it.k == "neuve" \
 			else "Pièce usagée déposée%s (usure %d %%)%s" % [" sur une " + str(it.car) if it.has("car") else "", int(it.get("u", 0)), " · le client veut la récupérer" if bloq else ""]
 		var idx := i
-		var boutons := [["Jeter", func() -> void: _agir(p, func() -> void: a.inventaire.retirer(idx), rouvrir), not bloq]]
+		var boutons := [["Jeter", func() -> void:
+			if it.k == "neuve":
+				_rafraichir(p, func() -> void: _jeter_neuve(a, it, rouvrir))
+			else:
+				_agir(p, func() -> void: a.inventaire.retirer(idx), rouvrir), not bloq]]
 		if it.k == "neuve" and it.get("src", "") == "etagere":
 			boutons.push_front(["Ranger à l'étagère", func() -> void: _agir(p, func() -> String:
 				if a.stock.ajouter(str(it.get("lieu", zone)), str(it.id)) == 1:
@@ -466,7 +470,7 @@ static func etabli(a: Atelier, zone: String) -> Panneau:
 		var od: Dictionary = ReglesAtelier.outils_catalogue()[k]
 		var a_lui := a.inventaire.a_outil(k)
 		var fourni := not a_lui and a.outil_ok(k)
-		p.carte(o_outils, str(od.nom), "Dans votre caisse à outils" if a_lui else ("Fourni par l'atelier" if fourni else "À acheter chez Pièces Auto Express : %s" % _e(float(od.prix))), [],
+		p.carte(o_outils, str(od.nom), "Dans votre caisse à outils" if a_lui else ("Fourni par l'atelier" if fourni else "À acheter chez %s : %s" % [a.magasin(), _e(float(od.prix))]), [],
 			[],
 			VERT if a_lui else Color(0, 0, 0, 0))
 	p.bouton_pied("Carnet d'atelier", func() -> void: _rafraichir(p, func() -> void: carnet(a)))
@@ -474,6 +478,15 @@ static func etabli(a: Atelier, zone: String) -> Panneau:
 	p.bouton_pied("Fermer", p.fermer, true)
 	Interface.ouvrir(p)
 	return p
+
+
+## Une pièce neuve jetée est perdue : une seule question avant (choix du portage ; rien pour les pièces usagées).
+static func _jeter_neuve(a: Atelier, it: Dictionary, rouvrir: Callable) -> void:
+	var p := Panneau.creer("Jeter cette pièce neuve ?", str(Catalogues.piece(str(it.id)).nom), 560.0, 300.0)
+	p.texte(p.corps(), "Elle n'a jamais servi. Jetée, elle est perdue, et elle n'est pas remboursée.")
+	p.bouton_pied("Jeter", func() -> void: _agir(p, func() -> void: a.inventaire.retirer(a.inventaire.objets.find_custom(func(x: Dictionary) -> bool: return is_same(x, it))), rouvrir))
+	p.bouton_pied("Garder", func() -> void: _rafraichir(p, rouvrir), true)
+	Interface.ouvrir(p)
 
 
 ## Onglet « Revendre » de l'établi (js/48 etabliHTML) : ferraille, occasion à trois prix, remise en état, annonces en cours.

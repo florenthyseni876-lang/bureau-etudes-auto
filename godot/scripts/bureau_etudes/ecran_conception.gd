@@ -26,6 +26,9 @@ var _avis: Label
 var _precedent: Button
 var _conseiller: Button
 var _conseil := ""
+var _conseil_recu := {}          ## le dernier conseil, tant que le projet n'a pas changé
+const CONSEIL := "Demander un conseil"
+const CONSEIL_PRECIS := "Être plus précis"
 var _lbl_conseil: Label
 var _remarques: ScrollContainer
 var _suivant: Button
@@ -135,9 +138,9 @@ func _cote() -> void:
 	_chiffres = bouton_pied("Chiffres", func() -> void: _etat())
 	_chiffres.toggle_mode = true
 	_chiffres.tooltip_text = "Fiche chiffrée de l'étape à la place du dessin : cotes, masses, notes, tableau des valeurs. À la manette, le stick droit la fait défiler tant que ce bouton est choisi."
-	_conseiller = bouton_pied("Demander un conseil", _demander_conseil)
+	_conseiller = bouton_pied(CONSEIL, _demander_conseil)
 	_conseiller.visible = _mission()
-	_conseiller.tooltip_text = "Le chef de projet essaie les réglages qui comptent et vous dit lequel changer. Il ne touche à rien."
+	_conseiller.tooltip_text = "Le chef de projet essaie les réglages qui comptent et vous dit lequel changer. Redemandez : il donne la valeur et la note. Il ne touche à rien."
 	_precedent = bouton_pied("← Précédent", func() -> void: choisir_onglet(onglet_courant() - 1))
 	_suivant = bouton_pied("Valider", _valider, true)
 	_precedent.visible = not e.libre
@@ -174,8 +177,13 @@ func _mission() -> bool:
 	return e.libre and not (e as LibreBE).hors_partie and car.c.get("mission") is Dictionary
 
 
-## Le conseil du chef de projet reste affiché au-dessus des remarques jusqu'au prochain changement.
+## Le conseil du chef de projet, d'abord sans chiffres (quel réglage, dans quel sens), puis en entier si on le redemande. Il reste affiché au-dessus des remarques jusqu'au prochain changement.
 func _demander_conseil() -> void:
+	if not _conseil_recu.is_empty():      # même projet : la valeur et la note, sans tout recalculer
+		_conseil = "Conseil : " + str(_conseil_recu.texte)
+		_conseiller.text = CONSEIL
+		_etat()
+		return
 	_conseiller.disabled = true
 	_conseil = "Le chef de projet étudie votre dossier…"
 	_etat()
@@ -184,7 +192,11 @@ func _demander_conseil() -> void:
 	if not is_inside_tree() or is_queued_for_deletion():
 		return
 	_conseiller.disabled = false
-	_conseil = "" if r.is_empty() or JSON.stringify(e.S) != S0 else "Conseil : " + str(r.texte)      # le projet a changé entre-temps : il ne vaut plus
+	_conseil = ""
+	if not r.is_empty() and JSON.stringify(e.S) == S0:      # sinon le projet a changé entre-temps : il ne vaut plus
+		_conseil_recu = r
+		_conseil = "Conseil : " + str(r.indice)
+		_conseiller.text = CONSEIL_PRECIS if r.indice != r.texte else CONSEIL
 	_etat()
 
 
@@ -291,6 +303,9 @@ func _change(k: String, v: Variant, tout_de_suite := true) -> void:
 
 func _recalculer() -> void:
 	_conseil = ""
+	_conseil_recu = {}
+	if _conseiller:
+		_conseiller.text = CONSEIL
 	_attente = -1.0
 	e.calculer()
 	_tout()
@@ -465,6 +480,8 @@ func _etape(o: Container, id: String) -> void:
 	for g: Dictionary in OutilsBE.table("UI")[id]:
 		titre_section(o, g.t)
 		var nom := str(g.t)
+		if MotsReglagesBE.GROUPES.has(nom):
+			note(o, MotsReglagesBE.GROUPES[nom], GRIS)
 		if ConceptionBE.note(nom, e) != "":
 			var l := note(o, "")
 			_maj.append(func() -> void: l.text = ConceptionBE.note(nom, e))
@@ -507,7 +524,8 @@ func _tete(o: Container, titre_: String, aide: String) -> Array:
 
 func _curseur(o: Container, it: Dictionary) -> void:
 	var k := str(it.k)
-	var t := _tete(o, str(it.get("l", "")), str(it.get("hint", "")))
+	var aide := MotsReglagesBE.aide(it)
+	var t := _tete(o, str(it.get("l", "")), aide)
 	var s := HSlider.new()
 	s.step = float(it.step)
 	s.min_value = float(it.min)
@@ -517,8 +535,8 @@ func _curseur(o: Container, it: Dictionary) -> void:
 	s.value_changed.connect(func(x: float) -> void: _change(k, x, false))
 	t[0].add_child(s)
 	var lim := note(t[0], "", ORANGE)
-	if str(it.get("hint", "")) != "":
-		note(t[0], it.hint, GRIS)
+	if aide != "":
+		note(t[0], aide, GRIS)
 	_maj.append(func() -> void:
 		var r := EpoquesBE.limites(k, e.S, e.epoque())
 		var bas := maxf(float(it.min), float(r.get("min", it.min)))
@@ -544,7 +562,8 @@ func _curseur(o: Container, it: Dictionary) -> void:
 ## Une rangée de choix : le choix actif est enfoncé, les choix impossibles ou pas encore inventés sont grisés avec leur raison.
 func _choix(o: Container, it: Dictionary, opts: Array) -> void:
 	var k := str(it.k)
-	var t := _tete(o, str(it.l), str(it.get("hint", "")))
+	var aide := MotsReglagesBE.aide(it)
+	var t := _tete(o, str(it.l), aide)
 	var fl := HFlowContainer.new()
 	fl.add_theme_constant_override("h_separation", 6)
 	fl.add_theme_constant_override("v_separation", 6)
@@ -556,11 +575,15 @@ func _choix(o: Container, it: Dictionary, opts: Array) -> void:
 		b.toggle_mode = true
 		b.custom_minimum_size = Vector2(64, 36)
 		fl.add_child(b)
-		l.append([v, b, str(op[2]) if op.size() > 2 else ""])
-	if str(it.get("hint", "")) != "":
-		note(t[0], it.hint, GRIS)
+		var quoi := MotsReglagesBE.choix(k, v)
+		var long := str(op[2]) if op.size() > 2 else ""
+		l.append([v, b, long + (" : " if long != "" and quoi != "" else "") + quoi, "%s : %s" % [op[1], quoi] if quoi != "" else ""])
+	var choisi := note(t[0], "", Color(0.98, 0.86, 0.6))      # ce que veut dire le choix en cours ; les autres se lisent en passant dessus
+	if aide != "":
+		note(t[0], aide, GRIS)
 	var ep := e.epoque()
 	_maj.append(func() -> void:
+		choisi.text = ""
 		for x: Array in l:
 			var b: Button = x[1]
 			var actif: bool = (float(e.S[k]) == float(x[0])) if x[0] is float or x[0] is int else e.S[k] == x[0]
@@ -569,7 +592,10 @@ func _choix(o: Container, it: Dictionary, opts: Array) -> void:
 				non = ConceptionBE.impossible(k, x[0], e.S)
 			b.set_pressed_no_signal(actif)
 			b.disabled = non != ""
-			b.tooltip_text = non if non != "" else x[2])
+			b.tooltip_text = non if non != "" else x[2]
+			if actif:
+				choisi.text = x[3]
+		choisi.visible = choisi.text != "")
 
 
 func _bascule(o: Container, it: Dictionary) -> void:
@@ -579,7 +605,7 @@ func _bascule(o: Container, it: Dictionary) -> void:
 	b.toggled.connect(func(x: bool) -> void: _change(k, x))
 	o.add_child(b)
 	var r := note(o, "", GRIS)
-	var aide := str(it.get("hint", ""))
+	var aide := MotsReglagesBE.aide(it)
 	var ep := e.epoque()
 	_maj.append(func() -> void:
 		var non := EpoquesBE.raison(k, true, ep)
