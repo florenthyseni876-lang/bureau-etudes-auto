@@ -2786,6 +2786,7 @@ func _test_buts_cumul() -> Array:
 	a.reputation = 100.0
 	Partie.argent = 60000.0
 	r.garage_pret = str(car._but_garage().manque) == "[]"
+	var fiche := ""
 	# une voiture déposée à son garage n'empêche pas de dire où trouver la pièce de celle qui attend chez Ventoux
 	Partie.argent = 900.0
 	var dep := a.deposer("garage1", {"travaux": ["batterie"], "rend": false})
@@ -2798,10 +2799,20 @@ func _test_buts_cumul() -> Array:
 	if not dep.is_empty():
 		dep.etat = "travail"
 	var att := car.attente_piece()
+	# au comptoir de son garage : ses voitures d'abord, celles de l'employeur en une ligne ; sa file n'est pas celle de Ventoux
+	jeu.descendre()
+	jeu.pieton.placer((a.garages.garage1 as GarageAtelier).comptoir.global_position + Vector3(0, 0, 1.0), 0.0)
+	a.file = [{"client": "Mme Ailleurs", "ot": a.t_ouvert(), "zone": "garage2"}]
+	var au_comptoir := MotsBE.lu(PanneauxAtelier.comptoir(a, "garage1"))
+	Interface.fermer_tout()
+	fiche = PanneauxAtelier._fiche_ordres(a)
+	a.file.clear()
+	r.comptoir = not "Mme Ailleurs" in au_comptoir
+	r.fiche = "Garage du Coin" in fiche.get_slice("\n", 0) and "1 voiture chez Ventoux" in fiche and not a.nom_voiture(o) + " :" in fiche
 	r.attente = not dep.is_empty() and att.get("zone", "") == "pieces" and "attend aussi à votre garage" in str(att.aide)
 	for x: Dictionary in a.ordres.duplicate():
 		a.fermer_a_moi(x)
-	return [r.values().all(func(x: bool) -> bool: return x), "%s ; « %s » ; buts : %s ; « %s »" % [r, grandir, ids, str(att.get("aide", "")).replace("\n", " / ")]]
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; « %s » ; buts : %s ; fiche : %s ; « %s »" % [r, grandir, ids, fiche.replace("\n", " / "), str(att.get("aide", "")).replace("\n", " / ")]]
 
 
 func _test_attente_piece() -> Array:
