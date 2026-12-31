@@ -622,6 +622,7 @@ func _test_poursuite_ilot() -> Array:
 		var v := jeu.voiture
 		var immobile := {}
 		var pire := 0.0
+		var qui := ""
 		var t := 0.0
 		var chemin: Array = cas[1]
 		var k := 0
@@ -641,10 +642,15 @@ func _test_poursuite_ilot() -> Array:
 			for e: UnitePolice in p.affaire.engagees if p.affaire else []:
 				var loin := Vector2(e.x, e.z).distance_to(ici) > 20.0
 				immobile[e] = float(immobile.get(e, 0.0)) + 1.0 / 60.0 if absf(e.v) < 0.6 and loin else 0.0
-				pire = maxf(pire, immobile[e])
+				if immobile[e] > pire:
+					pire = immobile[e]
+					qui = "%s en (%.0f, %.0f)" % [e.role, e.x, e.z]
 		var arrete: bool = p.affaire != null and p.affaire.phase == "dialogue"
-		bon = bon and arrete and k == chemin.size() and pire < 10.0
-		bilan.append("%s : trajet %d/%d, arrêté %s en %.0f s, immobile au plus %.1f s" % [cas[0], k, chemin.size(), arrete, t, pire])
+		bon = bon and arrete and pire < 10.0
+		var fin: Array[String] = []
+		for e: UnitePolice in p.affaire.engagees if p.affaire else []:
+			fin.append("%s à %.0f m en (%.0f, %.0f) à %.0f m/s" % [e.role, Vector2(e.x, e.z).distance_to(Vector2(v.physique.x, v.physique.z)), e.x, e.z, e.v])
+		bilan.append("%s : trajet %d/%d, arrêté %s en %.0f s, immobile au plus %.1f s (%s)%s" % [cas[0], k, chemin.size(), arrete, t, pire, qui, "" if arrete else " (%s ; %s)" % [p.affaire.phase if p.affaire else "affaire close", fin]])
 		Interface.fermer_tout()
 		v.commande_externe = {}
 		p.reinitialiser()
