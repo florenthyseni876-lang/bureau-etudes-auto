@@ -18,6 +18,7 @@ func tests() -> Array:
 		["Écran des essais : piste, décors, vues, endurance, casse et remise en état", _test_ecran_essais],
 		["Missions d'ingénieur : cahiers des charges et notes de 30 voitures = web", _test_missions],
 		["Missions d'ingénieur : suivre le conseil du chef de projet fait monter la note comme il le dit, jusqu'à 17/20 et plus pour chaque mission", _test_conseils_de_mission],
+		["Mots du métier : chaque choix du bureau d'études est expliqué, sans clé orpheline ; le choix en cours se lit sous les boutons ; recherche et pages de la marque expliquées", _test_choix_expliques],
 		["Mode libre et Centre technique : embauche, mission, projet refusé puis validé, promotion, sauvegarde", _test_mode_libre],
 		["Quarante ans d'entreprise : aucune valeur infinie ou indéfinie (scénario web 06)", _test_quarante_ans],
 		["Quatre temps : pression, température, flamme et explications de 24 moteurs = web ; page du banc", _test_cycle],
@@ -868,6 +869,59 @@ func _test_missions() -> Array:
 	return [ecarts.is_empty(), "%d voitures × %d missions, %d écart(s) %s" % [(ref.voitures as Array).size(), MissionsBE.LISTE.size(), ecarts.size(), "\n   ".join(ecarts.slice(0, 6))]]
 
 
+## Choix qui se lisent tout seuls, ou que l'aide d'origine explique déjà en entier.
+const CHOIX_CLAIRS := ["vAngle", "timing", "valveMat", "springs", "ecuFuel", "turboStage", "turboType", "turboBearing", "oilGrade", "style", "bumper", "mirrors", "gMat", "gTeeth", "gSync", "clutch", "seats", "media", "headMat"]
+
+
+func _test_choix_expliques() -> Array:
+	var car: Carriere = jeu.get_meta("carriere")
+	var err: Array[String] = []
+	var connus := {}
+	var n := 0
+	for groupes: Array in (OutilsBE.table("UI") as Dictionary).values():
+		for g: Dictionary in groupes:
+			connus[str(g.t)] = true
+			for it: Dictionary in g.items:
+				var k := str(it.get("k", ""))
+				connus[k] = true
+				if str(it.type) == "toggle" and MotsReglagesBE.aide(it) == "":
+					err.append("« %s » sans explication" % it.l)
+				if str(it.type) != "seg":
+					continue
+				var c := str(MotsReglagesBE.MEMES.get(k, k))
+				for op: Array in it.opts:
+					connus["%s:%s" % [c, op[0]]] = true
+					if CHOIX_CLAIRS.has(k):
+						continue
+					n += 1
+					if MotsReglagesBE.choix(k, op[0]) == "":
+						err.append("%s « %s » sans explication" % [it.l, op[1]])
+	for k: String in MotsReglagesBE.GROUPES.keys() + MotsReglagesBE.REGLAGES.keys():
+		if not connus.has(k):
+			err.append("clé inconnue : %s" % k)
+	for k: String in MotsReglagesBE.CHOIX:
+		for v: String in MotsReglagesBE.CHOIX[k]:
+			if not connus.has("%s:%s" % [k, v]):
+				err.append("choix inconnu : %s %s" % [k, v])
+	# à l'écran : le choix en cours, et lui seul
+	Interface.fermer_tout()
+	EcranConception.ouvrir_libre(car)
+	await _images(2)
+	var p := _p() as EcranConception
+	(p.e as LibreBE).charger_base("berline")
+	p._refaire()
+	p._change("fuelSys", "mpi")
+	p._recalculer()
+	var lu := MotsBE.lu(p)
+	if not "Injection multipoint : un injecteur devant chaque cylindre" in lu or "Carburateur : l'air aspire" in lu or not "Tout ce qui ouvre et ferme les soupapes" in lu:
+		err.append("écran : choix en cours mal expliqué")
+	Interface.fermer_tout()
+	# une technologie qui débloque un choix en dit le sens
+	if not "un seul bras en bas" in MotsReglagesBE.debloque([["suspF", "mac"], ["suspR", "mac"]]).to_lower() or MotsReglagesBE.debloque([["suspF", "mac"], ["suspR", "mac"]]).count("bras") != 1 or MotsReglagesBE.debloque([]) != "":
+		err.append("recherche : %s" % MotsReglagesBE.debloque([["suspF", "mac"], ["suspR", "mac"]]))
+	return [err.is_empty(), "%d choix expliqués ; %s" % [n, "rien à signaler" if err.is_empty() else " | ".join(err)]]
+
+
 func _test_conseils_de_mission() -> Array:
 	var faux: Array[String] = []
 	var suivi: Array[String] = []
@@ -1441,6 +1495,15 @@ func _test_mesures_engagements() -> Array:
 	var em := EcranMarque.ouvrir(car, 6, e)
 	await _images(2)
 	var sans := _textes(em._onglets.get_tab_control(6))
+	if not sans.contains("Engagement : le droit d'inscription à la course."):
+		err.append("compétition : mots non expliqués")
+	em._onglets.current_tab = 3
+	await _images(1)
+	var usine := _textes(em._onglets.get_tab_control(3))
+	if not usine.contains("Charges fixes : ce que l'usine coûte même sans rien produire") or not usine.contains("Plafond : la dette"):
+		err.append("usine : mots non expliqués")
+	em._onglets.current_tab = 6
+	await _images(1)
 	if sans.contains("Mes engagements") or not sans.contains("Pilotes disponibles"):
 		err.append("sans engagement : « %s »" % sans.left(200))
 	for p: Dictionary in CompetitionBE.pilotes(int(e.G.y)):

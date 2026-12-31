@@ -465,6 +465,8 @@ func _etape(o: Container, id: String) -> void:
 	for g: Dictionary in OutilsBE.table("UI")[id]:
 		titre_section(o, g.t)
 		var nom := str(g.t)
+		if MotsReglagesBE.GROUPES.has(nom):
+			note(o, MotsReglagesBE.GROUPES[nom], GRIS)
 		if ConceptionBE.note(nom, e) != "":
 			var l := note(o, "")
 			_maj.append(func() -> void: l.text = ConceptionBE.note(nom, e))
@@ -507,7 +509,8 @@ func _tete(o: Container, titre_: String, aide: String) -> Array:
 
 func _curseur(o: Container, it: Dictionary) -> void:
 	var k := str(it.k)
-	var t := _tete(o, str(it.get("l", "")), str(it.get("hint", "")))
+	var aide := MotsReglagesBE.aide(it)
+	var t := _tete(o, str(it.get("l", "")), aide)
 	var s := HSlider.new()
 	s.step = float(it.step)
 	s.min_value = float(it.min)
@@ -517,8 +520,8 @@ func _curseur(o: Container, it: Dictionary) -> void:
 	s.value_changed.connect(func(x: float) -> void: _change(k, x, false))
 	t[0].add_child(s)
 	var lim := note(t[0], "", ORANGE)
-	if str(it.get("hint", "")) != "":
-		note(t[0], it.hint, GRIS)
+	if aide != "":
+		note(t[0], aide, GRIS)
 	_maj.append(func() -> void:
 		var r := EpoquesBE.limites(k, e.S, e.epoque())
 		var bas := maxf(float(it.min), float(r.get("min", it.min)))
@@ -544,7 +547,8 @@ func _curseur(o: Container, it: Dictionary) -> void:
 ## Une rangée de choix : le choix actif est enfoncé, les choix impossibles ou pas encore inventés sont grisés avec leur raison.
 func _choix(o: Container, it: Dictionary, opts: Array) -> void:
 	var k := str(it.k)
-	var t := _tete(o, str(it.l), str(it.get("hint", "")))
+	var aide := MotsReglagesBE.aide(it)
+	var t := _tete(o, str(it.l), aide)
 	var fl := HFlowContainer.new()
 	fl.add_theme_constant_override("h_separation", 6)
 	fl.add_theme_constant_override("v_separation", 6)
@@ -556,11 +560,15 @@ func _choix(o: Container, it: Dictionary, opts: Array) -> void:
 		b.toggle_mode = true
 		b.custom_minimum_size = Vector2(64, 36)
 		fl.add_child(b)
-		l.append([v, b, str(op[2]) if op.size() > 2 else ""])
-	if str(it.get("hint", "")) != "":
-		note(t[0], it.hint, GRIS)
+		var quoi := MotsReglagesBE.choix(k, v)
+		var long := str(op[2]) if op.size() > 2 else ""
+		l.append([v, b, long + (" : " if long != "" and quoi != "" else "") + quoi, "%s : %s" % [op[1], quoi] if quoi != "" else ""])
+	var choisi := note(t[0], "", Color(0.98, 0.86, 0.6))      # ce que veut dire le choix en cours ; les autres se lisent en passant dessus
+	if aide != "":
+		note(t[0], aide, GRIS)
 	var ep := e.epoque()
 	_maj.append(func() -> void:
+		choisi.text = ""
 		for x: Array in l:
 			var b: Button = x[1]
 			var actif: bool = (float(e.S[k]) == float(x[0])) if x[0] is float or x[0] is int else e.S[k] == x[0]
@@ -569,7 +577,10 @@ func _choix(o: Container, it: Dictionary, opts: Array) -> void:
 				non = ConceptionBE.impossible(k, x[0], e.S)
 			b.set_pressed_no_signal(actif)
 			b.disabled = non != ""
-			b.tooltip_text = non if non != "" else x[2])
+			b.tooltip_text = non if non != "" else x[2]
+			if actif:
+				choisi.text = x[3]
+		choisi.visible = choisi.text != "")
 
 
 func _bascule(o: Container, it: Dictionary) -> void:
@@ -579,7 +590,7 @@ func _bascule(o: Container, it: Dictionary) -> void:
 	b.toggled.connect(func(x: bool) -> void: _change(k, x))
 	o.add_child(b)
 	var r := note(o, "", GRIS)
-	var aide := str(it.get("hint", ""))
+	var aide := MotsReglagesBE.aide(it)
 	var ep := e.epoque()
 	_maj.append(func() -> void:
 		var non := EpoquesBE.raison(k, true, ep)
