@@ -1,0 +1,38 @@
+# Télécharge l'éditeur Godot (et, sur demande, ses modèles d'export) depuis les releases officielles GitHub, vérifie les empreintes
+# SHA-512 et range le chemin de l'éditeur dans la variable GODOT. La version vient de VERSION_GODOT (voir le workflow).
+name: Godot
+description: Éditeur Godot vérifié, avec ou sans modèles d'export
+inputs:
+  modeles:
+    description: "« oui » : aussi les modèles d'export Windows et Linux"
+    default: "non"
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        MODELES: ${{ inputs.modeles }}
+      run: |
+        set -euo pipefail
+        mkdir -p "$HOME/godot" && cd "$HOME/godot"
+        base="https://github.com/godotengine/godot/releases/download/${VERSION_GODOT}"
+        editeur="Godot_v${VERSION_GODOT}_linux.x86_64"
+        modeles="Godot_v${VERSION_GODOT}_export_templates.tpz"
+        fichiers=("$editeur.zip")
+        if [ "$MODELES" = oui ]; then fichiers+=("$modeles"); fi
+        curl -sSfLO "$base/SHA512-SUMS.txt"
+        for f in "${fichiers[@]}"; do
+          curl -sSfLO "$base/$f"
+          awk -v f="$f" '$2 == f' SHA512-SUMS.txt > a-verifier.txt
+          test "$(wc -l < a-verifier.txt)" -eq 1
+          sha512sum -c a-verifier.txt
+        done
+        unzip -q "$editeur.zip"
+        if [ "$MODELES" = oui ]; then
+          dossier="$HOME/.local/share/godot/export_templates/${VERSION_GODOT/-/.}"
+          mkdir -p "$dossier"
+          unzip -q -j "$modeles" templates/version.txt templates/linux_release.x86_64 templates/linux_debug.x86_64 \
+            templates/windows_release_x86_64.exe templates/windows_debug_x86_64.exe -d "$dossier"
+          rm -f "$modeles"
+        fi
+        echo "GODOT=$HOME/godot/$editeur" >> "$GITHUB_ENV"
