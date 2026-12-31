@@ -523,6 +523,18 @@ static func _revente(a: Atelier, p: Panneau, rouvrir: Callable) -> void:
 
 # ═══════════ Ordinateur : commandes en ligne (js/59 site) ═══════════
 
+## Ce qui manque aux voitures en cours et n'est pas déjà commandé : le panier s'ouvre avec, pour l'employé comme pour le patron.
+static func panier_utile(a: Atelier, zone: String) -> Dictionary:
+	var panier := {}
+	for id: String in a.besoins(zone)[1]:
+		panier[id] = int(panier.get(id, 0)) + 1
+	for id: String in panier.keys():
+		panier[id] = int(panier[id]) - a.stock.en_commande(zone, id)
+		if int(panier[id]) <= 0:
+			panier.erase(id)
+	return panier
+
+
 static func ordinateur(a: Atelier, zone: String, panier: Dictionary = {}, mode: String = "next") -> Panneau:
 	var payeur := a.payeur(zone)
 	var s := a.stock
@@ -558,6 +570,12 @@ static func ordinateur(a: Atelier, zone: String, panier: Dictionary = {}, mode: 
 			else:
 				Interface.notifier(str(r.why), "attention"), n > 0],
 	], ORANGE)
+	# le patron n'est pas obligé d'attendre : le magasin vend les mêmes pièces au comptoir, payées par le compte du garage où il travaille
+	if payeur == "biz" and n > 0 and zone == a.zone_travail() and not Partie.invite and panier.keys().all(func(id: String) -> bool: return not Catalogues.piece(id).has("tune")):
+		var au_comptoir := 0.0
+		for id: String in panier:
+			au_comptoir += float(Catalogues.piece(id).prix) * int(panier[id])
+		p.texte(o_panier, "Pressé ? Le magasin Pièces Auto Express les vend tout de suite au comptoir : %s, payés par le compte du garage. Dans ce cas, ne les commandez pas ici." % _e(au_comptoir))
 	for c: Dictionary in s.commandes(zone):
 		p.texte(o_panier, "En cours de livraison : %s — %s." % [", ".join((c.items as Dictionary).keys().map(func(id: String) -> String: return "%d × %s" % [int(c.items[id]), str(Catalogues.piece(id).nom).to_lower()])),
 			StockAtelier.texte_echeance(int(c.due), a.t_abs())])

@@ -446,14 +446,14 @@ func minute() -> void:
 				_a().reputation = clampf(r2(_a().reputation - 3.0), 0.0, 100.0)
 				n.bouche = maxf(0.0, float(n.bouche) - 1.0)
 				fixer_gauge(gauge() + 8.0)
-				Interface.notifier("%s est venu récupérer sa voiture, trop longtemps immobilisée : il n'est pas content et le voisinage a vu la voiture traîner." % r.client, "alerte")
+				Interface.notifier(ReglesAtelier.accord(r.client, "%s est venu(e) récupérer sa voiture, trop longtemps immobilisée : il/elle n'est pas content(e) et le voisinage a vu la voiture traîner.") % r.client, "alerte")
 			continue
 		if now >= float(r.rdv) and PrechauffageVoitures.pret(_a().jeu):
 			if not _arrivee(r) and now > float(r.rdv) + 90.0:
 				(n.rdv as Array).erase(r)
 				_a().reputation = clampf(r2(_a().reputation - 1.5), 0.0, 100.0)
 				n.bouche = maxf(0.0, float(n.bouche) - 0.5)
-				Interface.notifier("%s est reparti : aucun emplacement libre dans la cour à l'heure du rendez-vous." % r.client, "attention")
+				Interface.notifier(ReglesAtelier.accord(r.client, "%s est reparti(e) : aucun emplacement libre dans la cour à l'heure du rendez-vous.") % r.client, "attention")
 	for r: Dictionary in (n.dem as Array).duplicate():
 		if now > float(r.exp):
 			(n.dem as Array).erase(r)
@@ -504,7 +504,7 @@ func rendue(job: Dictionary) -> void:
 	n.bouche = clampf(float(n.bouche) + (1.0 if note >= 4 else (0.3 if note == 3 else -1.0)), 0.0, 10.0)
 	if note <= 2:
 		fixer_gauge(gauge() + 10.0)
-		Interface.notifier("%s n'est pas content et en parle dans le quartier : la voisine l'apprend." % job.client, "attention")
+		Interface.notifier(ReglesAtelier.accord(job.client, "%s n'est pas content(e) et en parle dans le quartier : la voisine l'apprend.") % job.client, "attention")
 		if not n.ae and _r() < (0.3 if note <= 1 else 0.15):
 			Interface.notifier("%s, furieux, menace de vous signaler." % job.client, "alerte")
 			denoncer("client")

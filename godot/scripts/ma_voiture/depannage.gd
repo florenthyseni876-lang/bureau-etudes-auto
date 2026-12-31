@@ -511,7 +511,7 @@ func _remercier(gain: float, fautes: int) -> void:
 	if fidele:
 		fideles.append({"nom": actif.nom, "jour": Partie.jour})
 		stats.fideles = int(stats.fideles) + 1
-	Interface.notifier("%s repart, soulagé : « Merci infiniment ! »%s%s%s" % [actif.nom, " Votre triangle l’a rassuré : %s de pourboire." % Partie.euros(plus) if plus > 0.0 else "", " Quelques erreurs ont réduit votre récompense." if fautes > 0 else "", " Il passera sûrement au garage." if fidele else ""], "bien")
+	Interface.notifier(ReglesAtelier.accord(actif.nom, "%s repart, soulagé(e) : « Merci infiniment ! »%s%s%s") % [actif.nom, " Votre triangle l’a rassuré : %s de pourboire." % Partie.euros(plus) if plus > 0.0 else "", " Quelques erreurs ont réduit votre récompense." if fautes > 0 else "", ReglesAtelier.accord(actif.nom, " Il/elle passera sûrement au garage.") if fidele else ""], "bien")
 	Partie.emettre("depannage:fini", {"id": actif.id, "nom": actif.nom, "gain": gain})
 	_faire_repartir()
 

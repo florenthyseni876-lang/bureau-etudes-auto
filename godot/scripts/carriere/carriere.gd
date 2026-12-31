@@ -618,6 +618,22 @@ func _but_diplome(id: String, titre: String) -> Dictionary:
 	return {"id": "dipl:" + id, "titre": titre, "manque": m, "zone": "ecole", "pret": pret}
 
 
+## Le prochain objectif de ce garage (Patron.OBJECTIFS), avec où il en est ; {} s'ils sont tous atteints.
+func _but_grandir(z: String) -> Dictionary:
+	var suite := patron.suivant(z)
+	if suite.is_empty():
+		return {}
+	if str(suite.id) == "equipe2" and employes.manque_de_ponts(z, "mecanicien") != "":      # le jeu le déconseille ici : il passe après les autres
+		for x: Dictionary in patron.objectifs(z):
+			if not x.fait and x.id != "equipe2":
+				suite = x
+				break
+	var quoi := "Recrutez un premier salarié : au comptoir, ou à l'ordinateur du bureau"
+	if employes.effectif(z) > 0:
+		quoi = "Prochain but : %s%s (« Mon garage », au comptoir)" % [str(suite.but).left(1).to_lower() + str(suite.but).substr(1), " — %s pour l'instant" % suite.ou if str(suite.ou) != "" else ""]
+	return {"id": "patron:" + z, "titre": "Faire grandir votre garage", "manque": [quoi], "zone": z}
+
+
 ## Le garage suivant d'un patron : le moins cher de ceux qui ne sont pas à lui, en ville d'abord, puis dans les régions ; {} s'il les a tous.
 func _but_garage() -> Dictionary:
 	var a_vendre: Array = Immobilier.catalogue().filter(func(p: Dictionary) -> bool: return p.kind == "garage" and not immo.a(p.id))
@@ -631,9 +647,12 @@ func _but_garage() -> Dictionary:
 	if Partie.argent < apport:
 		var comptes := 0.0
 		for z: String in garages_possedes():
-			comptes += maxf(0.0, float(Societe.distribuable(societe(z)).payable))
+			if not Associes.a_deux(societe(z)):
+				comptes += maxf(0.0, float(Societe.distribuable(societe(z)).payable))
+		var assez := Partie.argent + comptes * (1.0 - float(Societe.TAX.pfu)) >= apport
 		m.append("Avoir l'apport : %s sur %s, le reste à crédit (vous : %s)%s" % [Partie.euros(apport), Partie.euros(float(p.prix)), Partie.euros(Partie.argent),
-			" — l'argent de votre garage se verse en dividendes, dans « Compte du garage »" if comptes >= 100.0 else ""])
+			(" — vous l'avez déjà en vous versant l'argent de votre garage : dividendes, dans « Compte du garage »" if assez else
+			" — l'argent de votre garage se verse en dividendes, dans « Compte du garage »") if comptes >= 100.0 else ""])
 	var n := garages_possedes().size()
 	var ou := _zone_du_but(p.get("req", {}), str(p.id))
 	return {"id": "garage:" + str(p.id), "titre": "Acheter un %s garage" % ("deuxième" if n == 1 else "autre"), "manque": m, "zone": ou, "faisable": ou != str(p.id),
@@ -674,12 +693,11 @@ func objectifs() -> Array:
 	var pr := ReglesCarriere.promotion()
 	var occupe := func(ids: Array) -> bool: return ids.has(c.emp)
 	if c.emp == "patron" or c.emp == "proprio":
-		var suite := patron.suivant(str(e.zone))
-		if not suite.is_empty():
-			g.append({"id": "patron:" + str(e.zone), "titre": "Faire grandir votre garage", "manque": ["Recrutez un premier salarié : au comptoir, ou à l'ordinateur du bureau" if employes.effectif(str(e.zone)) == 0 else "Prochain but : %s (« Mon garage », au comptoir)" % (str(suite.but).left(1).to_lower() + str(suite.but).substr(1))], "zone": str(e.zone)})
+		var suite := _but_grandir(str(e.zone))
 		var achat := _but_garage()
-		if not achat.is_empty():
-			g.append(achat)
+		# qui préfère rester seul (PremiersPasPatron) n'a pas « recrutez » pour seul but jusqu'à la fin
+		var seul := not PremiersPasPatron.a_recruter(self, str(e.zone))
+		g = ([achat, suite] if seul else [suite, achat]).filter(func(x: Dictionary) -> bool: return not x.is_empty())
 	if e.id == "aucun" and not c.everMeca:
 		g.append({"id": "apprenti", "titre": "Se faire embaucher au Garage du Coin", "manque": ["Présentez-vous au comptoir d'accueil"], "zone": "garage1"})
 	if c.emp == "apprenti":
@@ -711,6 +729,11 @@ func objectifs() -> Array:
 		g.append(_but_emploi("aurele", "Maison Aurèle", "garage3"))
 	if c.emp != "brivio":
 		g.append(_but_emploi("brivio", "Scuderia Brivio", "garage4"))
+	if c.coin or not garages_possedes().is_empty():      # employé et patron à la fois : ses garages ont aussi leurs buts
+		if not c.emp in ["patron", "proprio"]:
+			for x: Dictionary in [_but_garage(), _but_grandir(garages_possedes()[0])]:
+				if not x.is_empty():
+					g.append(x)
 	if not (c.dipl as Dictionary).has("ing"):
 		g.append(_but_diplome("ing", "Obtenir le diplôme d'ingénieur"))
 	elif c.emp != "ing":
@@ -858,7 +881,7 @@ func attente_piece() -> Dictionary:
 	var zone := a.zone_travail()
 	if a.zone_emploi() == "" or a.payeur(zone) != "emp":
 		return {}
-	var l := a.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") in ["arrivee", "accueil", "travail"] and not o.has("staff"))
+	var l := a.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") in ["arrivee", "accueil", "travail"] and not o.has("staff") and not (o.has("depot") and str(o.zone) != zone))      # son autre garage n'empêche pas celui-ci d'être bloqué
 	if l.is_empty() or not l.all(func(o: Dictionary) -> bool: return not o.has("noir") and str(o.zone) == zone and not a.a_ami(o) and _attend_livraison(o)):
 		return {}
 	# la voiture la moins chère à débloquer
@@ -874,17 +897,21 @@ func attente_piece() -> Dictionary:
 		if choix.is_empty() or prix < float(choix.prix):
 			choix = {"prix": prix, "o": o, "ids": ids, "due": due}
 	var quand := StockAtelier.texte_echeance(int(choix.due), a.t_abs())
+	var a_moi := ""                       # patron employé ailleurs : ses voitures déposées, à réparer quand il veut
+	for z: String in garages_possedes():
+		if a_moi == "" and z != zone and a.ordres_de(z).any(func(o: Dictionary) -> bool: return o.has("depot") and not o.has("staff") and (o.etat == "depot" or o.etat == "travail" and not _attend_livraison(o))):
+			a_moi = "\nUne voiture vous attend aussi à votre garage (%s)." % StockAtelier.nom_lieu(z)
 	var n := (choix.ids as Array).size()
 	var usagees := a.inventaire.objets.filter(func(it: Dictionary) -> bool: return it.k == "usagee" and not InventaireAtelier.bloquee(it, a.ordres)).size()
 	var trop := a.inventaire.objets.size() + n - ReglesAtelier.INV_MAX      # le magasin reprend les pièces usagées : la place s'y fait
 	if a.disponible() >= float(choix.prix) and trop <= usagees:
 		return {"attente": str(choix.o.id), "titre": "Pièce en attente : allez la chercher", "zone": "pieces",
 			"aide": "Pièces Auto Express : %s, %s, remboursé à la facture.\n%s livraison %s." % [PremierClient._noms(choix.o, choix.ids), Partie.euros(float(choix.prix)),
-				"Inventaire plein : vendez-y d'abord vos pièces usagées. Sinon," if trop > 0 else "Sinon,", quand]}
+				"Inventaire plein : vendez-y d'abord vos pièces usagées. Sinon," if trop > 0 else "Sinon,", quand] + a_moi}
 	var aider := SoireesLibres._phrase_depannage(self).trim_prefix("Soirée libre ? ")
 	return {"attente": str(choix.o.id), "titre": "Pièce en attente : profitez de la ville", "zone": "",
 		"aide": "Livraison %s : rien d'autre à faire au garage d'ici là.\n%s" % [quand, "Un essai chez un concessionnaire est gratuit : trois minutes au volant, sans rien acheter." if not c.soirs.essai else
-			(aider if aider != "" else "La voiture vous attend.")]}
+			(aider if aider != "" else "La voiture vous attend.")] + a_moi}
 
 
 var _attente_dite := ""        ## voiture dont l'attente a déjà été annoncée (non enregistré)

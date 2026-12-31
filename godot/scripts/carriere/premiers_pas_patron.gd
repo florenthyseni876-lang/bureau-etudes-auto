@@ -4,6 +4,13 @@ extends RefCounted
 ## fait tourner le garage quand on travaille ailleurs. Le patron qui préfère rester seul n'est plus sollicité au bout de JOURS jours.
 
 const JOURS := 14
+const POCHE := 100.0          ## moins que cela en poche alors que le garage gagne : on dit comment se payer
+const A_VERSER := 200.0
+
+
+## Le premier salarié est-il encore conseillé ? Oui s'il y en a un, si l'on travaille ailleurs, ou pendant les JOURS premiers jours.
+static func a_recruter(car: Carriere, z: String) -> bool:
+	return not car.employes.staff(z).is_empty() or Partie.jour - int(car.societe(z).ex.debut) < JOURS or not car.employeur().zone == z
 
 
 ## {titre, aide, zone} de l'étape en cours pour le premier garage qui en a besoin, {} s'il n'y a rien à faire.
@@ -33,13 +40,15 @@ static func _du_garage(car: Carriere, z: String) -> Array:
 			return [ReglesEmployes.accord(c, "%s vous attend pour son entretien") % c.nom, "%s, puis « Commencer l'entretien ». Un candidat attend au plus 2 h 30." % pc]
 		if eq.staff(z).is_empty():
 			return ["Entretien avec %s" % c.nom, "Rendez-vous au bureau (%s), %s." % [nom, StockAtelier.texte_echeance(int(r.due), car.jeu.atelier.t_abs())]]
+	if Partie.argent < POCHE and not Associes.a_deux(s) and float(Societe.distribuable(s).payable) >= A_VERSER:
+		return ["Versez-vous de l'argent", "Votre garage gagne de l'argent, mais il reste sur son compte : %s, « Compte du garage », puis dividendes ou salaire." % pc]
 	if eq.staff(z).is_empty():
 		var lus: Array = (g.cv as Array).filter(func(c: Dictionary) -> bool: return not str(c.statut) in ["rejete", "embauche", "convoque"])
 		if not lus.is_empty():
 			return ["Convoquez un candidat", "%d CV reçu%s : %s, « CV reçus », ouvrez un CV et choisissez l'heure de l'entretien." % [lus.size(), "s" if lus.size() > 1 else "", pc]]
 		if not (g.ann as Array).is_empty():
 			return ["Attendez les premiers CV", "Ils arrivent chaque matin. Un salaire proposé plus haut en attire davantage."]
-		if Partie.jour - int(s.ex.debut) < JOURS or not car.employeur().zone == z:
+		if a_recruter(car, z):
 			return ["Recrutez votre premier salarié", "Recrutez au comptoir ou à l'ordinateur du bureau (%s) : une annonce, un entretien. Il répare ses propres voitures, même quand vous travaillez ailleurs." % nom]
 		return []
 	if not bool(car.patron.G(z).auto.on) and not eq._chef(z) and car.employeur().zone != z:
