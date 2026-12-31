@@ -13,6 +13,7 @@ func tests() -> Array:
 		["Essai de fluidité : quatre lieux, calculs justes, partie intacte, arrêt en route, refus", _test_fluidite],
 		["Signaler un problème : copie sans rien de personnel, une seule proposition après un arrêt brutal", _test_signalement],
 		["Démarrage : le moteur prépare ses programmes pour la qualité du joueur, même après un fichier abîmé", _test_rendu_accorde],
+		["Nouvelle partie : les matières de l'ancienne sont gardées le temps du passage", _test_matieres_gardees],
 		["Petit écran et Steam Deck : interface agrandie, premier lancement", _test_deck],
 		["Version publique : pas de mode administrateur", _test_publique],
 		["Manette : noms des boutons, retour au clavier", _test_manette],
@@ -604,3 +605,18 @@ func _test_rendu_accorde() -> Array:
 	r.ecriture_impossible = not Reglages.accorder_le_rendu("user://dossier_absent/rendu.cfg")
 	Reglages.modifier("qualite", avant)
 	return [not false in r.values(), str(r)]
+
+
+## Une matière libérée emporte ses programmes graphiques : la nouvelle partie, qui montre la même ville, les referait tous.
+func _test_matieres_gardees() -> Array:
+	var gardees := EcranDemarrage._matieres_de(jeu)
+	var oubliees: Array[String] = []
+	for n: Node in jeu.find_children("*", "GeometryInstance3D", true, false):
+		var voulues: Array = [(n as GeometryInstance3D).material_override]
+		if n is MeshInstance3D and (n as MeshInstance3D).mesh:
+			for i in (n as MeshInstance3D).mesh.get_surface_count():
+				voulues.append((n as MeshInstance3D).get_active_material(i))
+		for m: Material in voulues:
+			if m and not m in gardees:
+				oubliees.append(str(n.name))
+	return [gardees.size() > 50 and not null in gardees and oubliees.is_empty(), "%d matières gardées, %d oubliées %s" % [gardees.size(), oubliees.size(), oubliees.slice(0, 5)]]
