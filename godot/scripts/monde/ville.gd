@@ -225,7 +225,7 @@ func _construire_sol() -> void:
 	mi.mesh = pm
 	mi.position = Vector3(monde.get_center().x, 0.0, monde.get_center().y)
 	materiau_sol = ShaderMaterial.new()
-	materiau_sol.shader = preload("res://scripts/monde/sol.gdshader")
+	materiau_sol.shader = load("res://scripts/monde/sol.gdshader") as Shader
 	materiau_sol.set_shader_parameter("rues_x", Vector3(Monde.RX[0], Monde.RX[1], Monde.RX[2]))
 	materiau_sol.set_shader_parameter("rues_z", Vector3(Monde.RZ[0], Monde.RZ[1], Monde.RZ[2]))
 	materiau_sol.set_shader_parameter("demi_chaussee", DEMI_CHAUSSEE)

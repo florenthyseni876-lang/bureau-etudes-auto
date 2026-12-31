@@ -39,7 +39,7 @@ func _init() -> void:
 	corps.collision_mask = 0
 	if materiau_route == null:
 		materiau_route = ShaderMaterial.new()
-		materiau_route.shader = preload("res://scripts/regions/route.gdshader")
+		materiau_route.shader = load("res://scripts/regions/route.gdshader") as Shader
 		materiau_route.set_shader_parameter("usure", Reglages.qualite > 0)
 		materiau_metal = StandardMaterial3D.new()
 		materiau_metal.vertex_color_use_as_albedo = true

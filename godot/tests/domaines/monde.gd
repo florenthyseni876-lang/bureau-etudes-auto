@@ -42,6 +42,7 @@ func tests() -> Array:
 		["Lumière du jour : enrobé sombre, brume au loin seulement", _test_lumiere],
 		["Réglages inchangés : le moteur ne recompile rien", _test_filtre_ombres],
 		["Nuit : tous les garages, le commissariat et la circulation des régions la suivent", _test_nuit_partout],
+		["Programmes graphiques à #include : lus par load, jamais par preload (sinon fermer pendant la lecture bloque le moteur)", _test_inclusions],
 		["Sols : trottoirs des régions en dalles, repère de route pour l'usure, rien de tout cela en qualité Basse", _test_sols],
 		["Cour du studio : décor fusionné", _test_cour],
 		["Pièces fondues : formes lues une fois, mêmes sommets", _test_formes_fondues],
@@ -306,6 +307,29 @@ func _test_nuit_partout() -> Array:
 	Partie.minute = avant
 	await _images(2)
 	return [faux.is_empty(), "%d garages suivis ; en retard : %s" % [Garage.par_zone.size(), faux]]
+
+
+## Godot 4.7.2 : un programme qui en inclut un autre, lu par le fil de lecture du démarrage (EcranDemarrage), laisse le moteur bloqué
+## à la fermeture. `load` le lit plus tard, sur le fil principal.
+func _test_inclusions() -> Array:
+	var avec: Array[String] = []
+	var faux: Array[String] = []
+	var scripts: Array[String] = []
+	var dossiers: Array[String] = ["res://scripts"]
+	while not dossiers.is_empty():
+		var d: String = dossiers.pop_back()
+		for sous in DirAccess.get_directories_at(d):
+			dossiers.append(d.path_join(sous))
+		for f in DirAccess.get_files_at(d):
+			if f.get_extension() == "gdshader" and "#include" in FileAccess.get_file_as_string(d.path_join(f)):
+				avec.append(f)
+			elif f.get_extension() == "gd":
+				scripts.append(d.path_join(f))
+	for f in scripts:
+		for ligne in FileAccess.get_file_as_string(f).split("\n"):
+			if "preload(" in ligne and avec.any(func(x: String) -> bool: return ("/" + x) in ligne):
+				faux.append("%s : %s" % [f.get_file(), ligne.strip_edges()])
+	return [faux.is_empty() and avec.size() >= 5, "%d programmes à #include ; %s" % [avec.size(), faux]]
 
 
 ## Trottoirs en grandes bandes blanches, ou usure posée de travers : elle suit l'abscisse et l'écart à l'axe donnés à chaque sommet.
