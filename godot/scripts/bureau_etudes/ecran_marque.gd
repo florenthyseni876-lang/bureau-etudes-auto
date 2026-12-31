@@ -19,7 +19,7 @@ var _horloge: Array[Button] = []
 ## `projet` : la carrière de constructeur à part (ConstructeurBE) ; sinon la marque de la partie.
 static func ouvrir(p_car: Carriere, page := 0, projet: EntrepriseBE = null) -> EcranMarque:
 	var p := EcranMarque.new()
-	p._preparer(p_car, str((projet if projet else p_car.marque).G.co), [["Quartier général", p._qg], ["Ma gamme", p._gamme], ["Recherche", p._recherche], ["Usine et banque", p._usine], ["Marché", p._marche], ["Marketing", p._marketing], ["Compétition", p._competition]], projet)
+	p._preparer(p_car, str((projet if projet else p_car.marque).G.co), [["Quartier général", p._avec_mots.bind(p._qg)], ["Ma gamme", p._avec_mots.bind(p._gamme)], ["Recherche", p._recherche], ["Usine et banque", p._avec_mots.bind(p._usine)], ["Marché", p._avec_mots.bind(p._marche)], ["Marketing", p._avec_mots.bind(p._marketing)], ["Compétition", p._avec_mots.bind(p._competition)]], projet)
 	p._barre()
 	if page > 0:
 		p._onglets.current_tab = page
@@ -386,6 +386,9 @@ func _recherche(o: Container) -> void:
 			var id := str(t.id)
 			var deblo := ", ".join((t.u as Array).map(func(u: Array) -> String: return ConceptionBE.nom_choix(u[0], u[1])).filter(func(s: String) -> bool: return s != ""))
 			var d := str(t.d) + (" Débloque : %s." % deblo if deblo != "" else "")
+			var sens := MotsReglagesBE.debloque(t.u)      # un débutant ne sait pas ce qu'il achète : le mot du métier, expliqué
+			if sens != "":
+				d += "\n" + sens
 			if e.a_tech(id):
 				carte(o, "%s · %d" % [t.n, int(t.y)], d, [["Acquise", ""]], [], VERT)
 			elif (G.resL as Array).any(func(r: Dictionary) -> bool: return r.id == id):
@@ -574,6 +577,12 @@ func _marketing(o: Container) -> void:
 
 static func _resultat(rang: int, abandon: bool) -> String:
 	return "Abandon" if abandon else ("1er" if rang == 1 else "%de" % rang)
+
+
+## Une page, puis les mots du métier qu'on y lit, expliqués.
+func _avec_mots(o: Container, page: Callable) -> void:
+	page.call(o)
+	mots_expliques(o)
 
 
 func _competition(o: Container) -> void:
