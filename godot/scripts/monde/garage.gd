@@ -76,7 +76,7 @@ var mat_fenetre: StandardMaterial3D
 var _dedans: Node3D                ## tout ce qui n'est visible que de près
 var _ombres_interieur: Array[GeometryInstance3D] = []   ## maillages de l'intérieur : ombres seulement de près
 var _ombres_actives := true
-var _rue := {}                     ## rue devant la porte : {axe, cote (+1/−1 : côté de la façade), sens (+1/−1 : sens de la voie)}
+var _rue := {}                     ## route devant la porte (voir _calculer_rue)
 
 
 ## Construction par tranches (régions, à l'approche) : à régler avant l'ajout à la scène ; `fini` est émis à la fin.
@@ -585,53 +585,87 @@ static func de_zone(id: String) -> Garage:
 	return g if is_instance_valid(g) else null
 
 
-## Rue devant la porte : axe, côté de la façade et sens de circulation de la voie qui longe le garage (on roule à droite).
+## Route devant la porte, en ville ou en région : {o : point de l'axe en face de la porte, t : sens de circulation du côté du garage (on roule à
+## droite), c : de l'axe vers le garage, fond : de l'axe à la façade, voie : milieu de la voie, gare : file où se garent les clients, bord : début
+## de la cour, amont, aval : longueur de route de part et d'autre}.
 func _calculer_rue() -> void:
-	var n: Vector2 = zone.n
 	var e: Vector2 = zone.entree
-	var meilleur := INF
-	for a in Monde.RZ:
-		var d := absf(e.y - a)
-		if d < meilleur:
-			meilleur = d
-			var cote := signf(e.y - a)
-			# voie du côté du garage : côté +z → on roule vers +x (la droite de +x est +z) ; côté −z → vers −x
-			_rue = {"axe": a, "cote": cote, "sens": cote, "horizontal": true}
-	if absf(n.x) > 0.5:
-		push_warning("Garage %s : porte à l'est ou à l'ouest, chemins approximatifs" % zone_id)
+	var c: Vector2 = zone.n
+	var t := Vector2(c.y, -c.x)
+	if zone.region != "" and zone.region != "centre":
+		# loin de la ville, la route passe à 20 ou 30 m : on se gare à l'entrée de la cour, qui reste libre pour aller aux ponts
+		var q := Reseau.principal().plus_proche(e.x, e.y, 40.0)
+		if q.has("troncon"):
+			var ch := q.troncon.chemin as Chemin
+			var s0 := float(q.s)
+			var fond := absf((ch.point(s0) - e).dot(c))
+			var suit := ch.tangente(s0).dot(t) > 0.0
+			var demi := float(q.troncon.c.demi)
+			_rue = {"o": e - c * fond, "t": t, "c": c, "fond": fond, "voie": absf(float(q.troncon.c.voies[0][0])), "gare": demi + 3.8, "bord": demi + 0.5,
+				"amont": (s0 if suit else ch.longueur - s0) - 4.0, "aval": (ch.longueur - s0 if suit else s0) - 4.0, "chemin": ch, "s0": s0, "suit": suit}
+			return
+		push_warning("Garage %s : aucune route devant la porte" % zone_id)
+	var axe: float = Monde.RZ.reduce(func(x: float, y: float) -> float: return y if absf(e.y - y) < absf(e.y - x) else x)
+	var bout := Monde.ETENDUE_RUES - 20.0
+	_rue = {"o": Vector2(e.x, axe), "t": t, "c": c, "fond": absf(e.y - axe), "voie": Ville.VOIE, "gare": Ville.STATIONNEMENT, "bord": 4.0,
+		"amont": bout + e.x * t.x, "aval": bout - e.x * t.x}
 
 
-## Point monde sur la rue : t le long de la rue (x), décalage d depuis l'axe vers le garage.
-func _sur_rue(t: float, d: float) -> Vector3:
-	return Vector3(t, 0.0, float(_rue.axe) + float(_rue.cote) * d)
+## Point de la route : s le long du sens de circulation (0 en face de la porte), d de l'axe vers le garage.
+func _sur_rue(s: float, d: float) -> Vector3:
+	var p: Vector2 = _rue.o + _rue.t * s + _rue.c * d
+	return Vector3(p.x, 0.0, p.y)
+
+
+## Point au milieu de la voie, à s de la porte, en suivant les virages de la route.
+func _sur_voie(s: float) -> Vector3:
+	if not _rue.has("chemin"):
+		return _sur_rue(s, _rue.voie)
+	var ch := _rue.chemin as Chemin
+	var k: float = _rue.s0 + (s if _rue.suit else -s)
+	var t := ch.tangente(k) * (1.0 if _rue.suit else -1.0)
+	var p := ch.point(k) + Vector2(-t.y, t.x) * float(_rue.voie)
+	return Vector3(p.x, 0.0, p.y)
+
+
+## Distance le long de la route (sens de circulation) d'un point du monde.
+func _le_long(p: Vector3) -> float:
+	return (Vector2(p.x, p.z) - (_rue.o as Vector2)).dot(_rue.t)
 
 
 func _api_positions() -> void:
 	_calculer_rue()
-	var sens := float(_rue.sens)
-	var mur := W(0, 0)
-	var bord := float(_rue.axe) + float(_rue.cote) * 4.0
-	var a := W(-hx - 4.0, 0)
-	var b := W(hx + 4.0, 0)
-	cour = Rect2(minf(a.x, b.x), minf(bord, mur.z), absf(b.x - a.x), absf(mur.z - bord))
-	# la voiture du client se gare sur la file de stationnement, 5,5 m avant la porte du premier pont (rayon de braquage)
-	var porte0 := W(portes_u[0], 0)
-	place_client_garee = _sur_rue(porte0.x - sens * 5.5, Ville.STATIONNEMENT)
-	cap_client_gare = PI * 0.5 * sens
-	depart_client = _sur_rue(porte0.x - sens * 45.0, Ville.VOIE)
-	cap_depart_client = cap_client_gare
+	var t: Vector2 = _rue.t
+	var gare := float(_rue.gare)
+	var u := hx + 4.0
+	var a := _sur_rue(-u, _rue.bord)
+	var b := _sur_rue(u, _rue.fond)
+	cour = Rect2(Vector2(a.x, a.z), Vector2.ZERO).expand(Vector2(b.x, b.z))
+	# la voiture du client se gare sur la file de stationnement, 5,5 m avant la première porte rencontrée en arrivant (rayon de braquage) ;
+	# selon le côté de la rue, c'est celle du premier pont ou du dernier
+	var portes := portes_u.map(func(x: float) -> float: return _le_long(W(x, 0)))
+	var amont: float = portes.min()
+	var aval: float = portes.max()
+	var en_ville := not _rue.has("chemin")
+	place_client_garee = _sur_rue(amont - 5.5 if en_ville else -8.0, gare)
+	cap_client_gare = atan2(t.x, t.y)
+	var loin := maxf(amont - 45.0, -float(_rue.amont))
+	depart_client = _sur_voie(loin)
+	var suite := _sur_voie(loin + 3.0) - depart_client
+	cap_depart_client = atan2(suite.x, suite.z)
 	attente_client = W(hx - 2.2, 6.0)
 	entree_client = [W(porte_pietonne_u, -0.9), W(porte_pietonne_u, 1.4)]
 	passage_attente = [W(porte_pietonne_u - 0.1, 1.9), W(porte_pietonne_u - 0.1, 4.4)]
 	var face := W(portes_u[0], -3.5)
-	place_face = [face, atan2(float(zone.n.x), float(zone.n.y)), [_sur_rue(face.x - sens * 14.0, 1.2), _sur_rue(face.x - sens * 3.0, 0.2),
-		_sur_rue(face.x + sens, 3.6), _sur_rue(face.x + sens * 0.5, 7.6), W(portes_u[0], -2.8)]]      # dépasse l'axe puis y revient : la voiture finit droite
+	var f := _le_long(face)
+	place_face = [face, atan2(float(zone.n.x), float(zone.n.y)), [_sur_rue(f - 14.0, 1.2), _sur_rue(f - 3.0, 0.2),
+		_sur_rue(f + 1.0, 3.6), _sur_rue(f + 0.5, 7.6), W(portes_u[0], -2.8)]]      # dépasse l'axe puis y revient : la voiture finit droite
 	places_clients = [place_client_garee]
-	for p: Vector3 in [place_client_garee - Vector3(sens * 6.0, 0, 0), _sur_rue(W(portes_u[portes_u.size() - 1], 0).x + sens * 5.5, Ville.STATIONNEMENT)]:
-		if cour.has_point(Vector2(p.x, p.z)) and p.distance_to(place_client_garee) > 5.0:
+	for p: Vector3 in ([_sur_rue(amont - 11.5, gare), _sur_rue(aval + 5.5, gare)] if en_ville else [_sur_rue(-14.0, gare), _sur_rue(8.0, gare)]):
+		if cour.grow(0.01).has_point(Vector2(p.x, p.z)):
 			places_clients.append(p)
 	for p in places_clients:                  # un conducteur s'arrête à un mètre près : la voiture reste « dans la cour »
-		cour = cour.expand(Vector2(p.x - 1.2, p.z)).expand(Vector2(p.x + 1.2, p.z))
+		cour = cour.expand(Vector2(p.x, p.z) - t * 1.2).expand(Vector2(p.x, p.z) + t * 1.2)
 	if comptoir:
 		place_client = comptoir.global_position + (W(0, 0) - W(0, 1)).normalized() * 1.1
 		place_client.y = 0.0
@@ -639,16 +673,36 @@ func _api_positions() -> void:
 
 ## Points à suivre (ConducteurAuto) de `depart_client` jusqu'à `place_client_garee` (dernier point compris).
 func chemin_arrivee() -> Array[Vector3]:
-	var sens := float(_rue.sens)
-	var p := place_client_garee
-	return [_sur_rue(p.x - sens * 16.0, Ville.VOIE), _sur_rue(p.x - sens * 7.0, 3.9), p]
+	var s := _le_long(place_client_garee)
+	var voie := float(_rue.voie)
+	var ecart := float(_rue.gare) - voie
+	if ecart < 4.0:
+		return [_sur_rue(s - 16.0, voie), _sur_rue(s - 7.0, 3.9), place_client_garee]
+	# cour en retrait de la route
+	var l: Array[Vector3] = []
+	if s - 18.0 > _le_long(depart_client) + 3.0:
+		l.append(_sur_voie(s - 18.0))
+	l.append_array([_sur_rue(s - 9.0, voie + ecart * 0.42), _sur_rue(s - 3.5, voie + ecart * 0.92), place_client_garee])
+	return l
 
 
 ## Points pour quitter le garage depuis `depuis` (voiture dans la cour) jusqu'au bout de la rue.
 func chemin_depart(depuis: Vector3) -> Array[Vector3]:
-	var sens := float(_rue.sens)
-	var fin := clampf(depuis.x + sens * 60.0, -Monde.ETENDUE_RUES + 20.0, Monde.ETENDUE_RUES - 20.0)
-	return [_sur_rue(depuis.x + sens * 8.0, Ville.VOIE + 0.6), _sur_rue(depuis.x + sens * 16.0, Ville.VOIE), _sur_rue(fin, Ville.VOIE)]
+	var s := _le_long(depuis)
+	var voie := float(_rue.voie)
+	var ecart := float(_rue.gare) - voie
+	var fin := minf(s + 60.0, float(_rue.aval))
+	if ecart < 4.0:
+		return [_sur_rue(s + 8.0, voie + 0.6), _sur_rue(s + 16.0, voie), _sur_rue(fin, voie)]
+	var l: Array[Vector3] = []
+	for x: Array in [[s + 5.0, voie + ecart * 0.75], [s + 11.0, voie + ecart * 0.3], [s + 18.0, voie + 0.2]]:
+		if x[0] < fin - 3.0:
+			l.append(_sur_rue(x[0], x[1]))
+	for x: float in [s + 34.0, s + 47.0]:
+		if x < fin - 3.0:
+			l.append(_sur_voie(x))
+	l.append(_sur_voie(fin))
+	return l
 
 
 ## Points pour amener une voiture garée dans la cour sur le pont i : virage vers la porte, puis tout droit.
@@ -656,8 +710,8 @@ func chemin_vers_pont(i: int = 0) -> Array[Vector3]:
 	var c := ponts[i].global_position
 	var porte := W(portes_u[i], 0)
 	var dedans_dir := (W(0, 1) - W(0, 0)).normalized()
-	var sens := float(_rue.sens)
-	return [porte - dedans_dir * 5.0 - Vector3(sens * 1.6, 0, 0), porte - dedans_dir * 1.1, c - dedans_dir * 3.0, c + dedans_dir * 0.1]
+	var t: Vector2 = _rue.t
+	return [porte - dedans_dir * 5.0 - Vector3(t.x, 0, t.y) * 1.6, porte - dedans_dir * 1.1, c - dedans_dir * 3.0, c + dedans_dir * 0.1]
 
 
 ## Point dans la rue aligné sur le pont i : on y entre en ligne droite (cap du pont).

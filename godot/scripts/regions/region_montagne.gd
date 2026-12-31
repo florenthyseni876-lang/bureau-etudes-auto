@@ -373,6 +373,8 @@ static func _murets(m: RouteMaillage) -> void:
 		while s <= fin + 4.0:
 			var t := ch.tangente(minf(s, fin))
 			var cote := 0.0 if absf(t.y) <= 0.45 or s > fin else (1.0 if t.y < 0.0 else -1.0)
+			if cote != 0.0 and Monde.entree_de_garage(ch.pos(minf(s, fin), cote * (float(e.c.demi) + 0.6))):
+				cote = 0.0          # le muret s'ouvre devant le Garage du Col
 			if cote != cote_prec:
 				if cote_prec != 0.0 and minf(s, fin) - debut > 6.0:
 					m.muret(ch, cote_prec * (float(e.c.demi) + 0.6), 0.8, 0.5, debut, minf(s, fin), Color("c8bca0").srgb_to_linear())
