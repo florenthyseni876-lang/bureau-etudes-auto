@@ -164,6 +164,7 @@ func _instance(mm: MultiMesh, mat: Material, n: int) -> MultiMeshInstance3D:
 	mm.instance_count = n
 	mm.visible_instance_count = 0
 	var mi := MultiMeshInstance3D.new()
+	mi.layers = Carrosserie.COUCHE_VOITURES
 	mi.multimesh = mm
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

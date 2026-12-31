@@ -280,12 +280,14 @@ func _poser_garees() -> void:
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		mi.material_override = materiau_garees
+		mi.layers = Carrosserie.COUCHE_VOITURES
 		mi.visibility_range_end = 260.0
 		racine.add_child(mi)
 		if not await Regions.instance.tranche():
 			return
 	for c: Vector2i in carres:
 		var mi := Outils3D.multimesh(racine, CarrosseriesVille.roue(), carres[c], materiau_roues, [], 110.0)
+		mi.layers = Carrosserie.COUCHE_VOITURES
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		carres[c] = mi.multimesh
 	for v in posees:

@@ -54,6 +54,7 @@ func tests() -> Array:
 		["Portes : poignées, découpes et bas de caisse (66 modèles)", _test_portes],
 		["Client au début d'une partie : sa voiture passe devant dans le préchauffage, il arrive sans figer l'image", _test_client_prechauffage],
 		["Voiture attendue par le joueur : calculée avant toutes celles déjà en file, même demandées avant elle", _test_modele_presse],
+		["Phares du joueur : la route garde toute la lumière, les voitures n'en reçoivent qu'une douce, sur toutes leurs pièces", _test_phares_et_voitures],
 	]
 
 
@@ -829,3 +830,27 @@ func _test_traits() -> Array:
 		if regards[r] > (3 if effectif[r.get_slice(" ", 0)] >= 12 else 2):
 			defauts.append("%s : %d modèles" % [r, regards[r]])
 	return [defauts.is_empty(), "%d couples ; défauts : %s" % [vus.size(), defauts]]
+
+
+func _test_phares_et_voitures() -> Array:
+	var r := {}
+	var c := jeu.voiture.carrosserie
+	var bit := Carrosserie.COUCHE_VOITURES
+	r.trois = c.phares.size() == 3
+	var route := c.phares.filter(func(l: SpotLight3D) -> bool: return l.light_cull_mask & 1 != 0)
+	var autos := c.phares.filter(func(l: SpotLight3D) -> bool: return l.light_cull_mask & bit != 0)
+	r.partage = route.size() == 2 and autos.size() == 1 and not autos[0] in route
+	# à 5 m : la voiture de devant ne brûle plus (un blanc à 0,8 reste sous 1), et elle se voit encore à 20 m
+	var force := func(l: SpotLight3D, d: float) -> float: return l.light_energy * pow(d, -l.spot_attenuation) * pow(1.0 - pow(d / l.spot_range, 4.0), 2.0)
+	var pres: float = force.call(autos[0], 5.0)
+	var loin: float = force.call(autos[0], 20.0)
+	r.douce = pres * 0.8 < 1.0 and loin > 0.6 * pres
+	r.route = force.call(route[0], 40.0) > 1.0
+	# toutes les pièces de la voiture sont sur la couche, habitacle détaillé compris
+	var fautes := {}
+	for v: Node in [c, (jeu.get_node("Circulation") as Circulation).vrais._roues[0], (jeu.get_node("Circulation") as Circulation)._mm_roues]:
+		for g: GeometryInstance3D in v.find_children("*", "GeometryInstance3D", true, false) + ([v] if v is GeometryInstance3D else []):
+			if g.layers != bit and not g is Label3D:      # les textes ne reçoivent pas de lumière
+				fautes[str(v.get_path_to(g))] = g.layers
+	r.pieces = fautes.is_empty()
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; voiture de devant : %.2f à 5 m, %.2f à 20 m ; %d pièces, hors couche : %s" % [r, pres, loin, c.find_children("*", "GeometryInstance3D", true, false).size(), fautes.keys().slice(0, 12)]]

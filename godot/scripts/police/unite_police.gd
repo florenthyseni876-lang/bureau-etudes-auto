@@ -98,12 +98,13 @@ func preparer(p_modele: String, materiau: ShaderMaterial) -> void:
 	mm.set_instance_transform(0, Transform3D.IDENTITY)
 	mm.set_instance_custom_data(0, Color(0.88, 0.89, 0.9, 0.0))
 	var caisse := MultiMeshInstance3D.new()
+	caisse.layers = Carrosserie.COUCHE_VOITURES
 	caisse.name = "Caisse"
 	caisse.multimesh = mm
 	caisse.material_override = materiau
 	caisse.visibility_range_end = 260.0
 	add_child(caisse)
-	var details := MeshInstance3D.new()
+	var details := Carrosserie.maille()
 	details.name = "Details"
 	details.mesh = _maillage_details(g)
 	details.visibility_range_end = 260.0
