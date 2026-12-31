@@ -252,6 +252,11 @@ func _garages_du_monde() -> void:
 func _sur_evenement(nom: String, _d: Dictionary) -> void:
 	if nom == "monde:garage_construit":
 		_garages_du_monde()
+		for o: Dictionary in ordres:
+			var sc: Variant = _scene.get(o.id, {}).get("a_replacer")
+			if sc != null and garages.has(str(o.zone)):
+				_scene[o.id].erase("a_replacer")
+				_replacer(o, sc)
 
 
 ## Redescend d'un coup le pont et repose sa voiture sur ses roues (regler_hauteur seul laisse la voiture à la hauteur
@@ -481,7 +486,9 @@ func reglages(zone: String) -> Dictionary:
 func faire_venir_client(instantane: bool = false, options: Dictionary = {}, zone: String = "") -> Dictionary:
 	if zone == "":
 		zone = zone_travail()
-	var g: GarageAtelier = garages.get(zone, garages["garage1"])
+	if not garages.has(zone):          # pas encore bâti
+		return {}
+	var g: GarageAtelier = garages[zone]
 	var ordre := ReglesAtelier.creer_ordre(_contexte(zone), _options_client(options, zone), _rng)
 	if ordre.is_empty():
 		return {}
@@ -1360,6 +1367,7 @@ func _minute() -> void:
 	for o: Dictionary in ordres.duplicate():
 		if ze != "" and o.get("etat", "") != "depart" and str(o.zone) != ze and not o.has("staff") and not o.has("noir") and not o.has("depot"):
 			_faire_partir(o)
+	file = file.filter(func(w: Dictionary) -> bool: return str(w.get("zone", ze)) == ze)      # ceux qui patientaient chez l'ancien employeur ne suivent pas le joueur
 	if ze == "":
 		file.clear()
 	if not arrivees_automatiques or ze == "":
@@ -1380,7 +1388,9 @@ func _minute() -> void:
 	if not ouvert():
 		return
 	_file_nuit = false
-	var g: GarageAtelier = garages.get(zone, garages["garage1"])
+	if not garages.has(zone):          # garage d'une région pas encore bâti, le joueur est loin : personne n'arrive avant lui (les voitures se garaient au Garage du Coin)
+		return
+	var g: GarageAtelier = garages[zone]
 	var max_ := ReglesAtelier.voitures_max(g.capacite, niveau_max(), joueurs)
 	if not file.is_empty() and _en_cours(zone).size() < max_ and g.place_libre(jeu.voitures) >= 0:
 		if _voiture_prete({"client": file[0].client}, zone):
@@ -1482,7 +1492,7 @@ func raison_geste(o: Dictionary, id: String) -> String:
 			return "Réservé à un poste plus élevé : ici, on ne vous confie pas encore ce travail (%s)." % ReglesAtelier.nom_competence(str(p.comp)).to_lower()
 		return "Réservé aux mécaniciens plus expérimentés : %s niveau %d requis (vous : niveau %d)." % [ReglesAtelier.nom_competence(str(p.comp)).to_lower(), int(p.niv), niveau(str(p.comp))]
 	if not outil_ok(str(p.outil), o):
-		return "Il vous faut : %s (en vente chez Pièces Auto Express)." % str(ReglesAtelier.outils_catalogue()[p.outil].nom).to_lower()
+		return "Il vous faut : %s (en vente chez %s)." % [str(ReglesAtelier.outils_catalogue()[p.outil].nom).to_lower(), magasin()]
 	return ""
 
 
@@ -1625,7 +1635,7 @@ func monter(o: Dictionary, id: String) -> String:
 		return r
 	var i := inventaire.trouver_a_monter(o, id, ordres)
 	if i < 0:
-		return "Il vous faut %s neuf(ve) : prenez-le à l'étagère ou achetez-le chez Pièces Auto Express." % PiecesAuto.nom(str(o.mdl), id).to_lower()
+		return "Il vous faut %s neuf(ve) : prenez-le à l'étagère ou achetez-le chez %s." % [PiecesAuto.nom(str(o.mdl), id).to_lower(), magasin()]
 	var it := inventaire.retirer(i)
 	var m_pose := maxf(4.0, ReglesAtelier.rond(float(Catalogues.piece(id).mo) * 0.6))
 	avancer_minutes(m_pose)
@@ -1674,7 +1684,7 @@ func lire_valise(o: Dictionary) -> String:
 		mandataire.call("valise", o.id, "")
 		return ""
 	if not outil_ok("valise", o):
-		return "Il vous faut une valise de diagnostic (en vente chez Pièces Auto Express)."
+		return "Il vous faut une valise de diagnostic (en vente chez %s)." % magasin()
 	if niveau("electricite") < 2:
 		return "Lire la valise demande de l'électronique : niveau 2 en électricité."
 	avancer_minutes(10)
@@ -1834,6 +1844,11 @@ func dire_prises(zone: String, n: int) -> void:
 			"jetez ou revendez vos pièces usagées à l'établi" if usagees else "montez d'abord les pièces que vous portez, ou rendez une voiture"], "attention")
 		return
 	Interface.notifier("%d pièce(s) prise(s) à l'étagère." % n, "bien")
+
+
+## Le magasin de pièces le plus proche du garage où l'on travaille (en région, ce n'est pas celui de la ville).
+func magasin() -> String:
+	return str(StockAtelier.magasin_proche(zone_travail()).get("nom", "Pièces Auto Express"))
 
 
 ## Refus d'un achat au magasin : le patron paie avec le compte de son garage, pas avec l'argent affiché à l'écran.
@@ -2133,7 +2148,7 @@ func ecrire() -> Dictionary:
 		if chauffeur:                         # une voiture qu'on vient déposer : au chargement, elle est garée
 			scene[o.id] = {"x": chauffeur.points[-1].x, "z": chauffeur.points[-1].z, "ry": chauffeur.cap_final, "pont": -1.0}
 			continue
-		scene[o.id] = {"x": v.physique.x, "z": v.physique.z, "ry": v.physique.ry, "pont": p.cible if p and p.voiture == v else -1.0}
+		scene[o.id] = {"x": v.physique.x, "z": v.physique.z, "ry": v.physique.ry, "pont": p.cible if p and p.voiture == v else float(_scene[o.id].get("a_replacer", {}).get("pont", -1.0))}
 		var par_famille := {}
 		for g: GestesTravail in familles_de(o):
 			par_famille[(g.get_script() as GDScript).get_global_name()] = g.ecrire()
@@ -2224,17 +2239,17 @@ func _restaurer(o: Dictionary, sc: Dictionary, gestes: Dictionary) -> void:
 	v.verrouillee = o.etat != "travail"
 	_modele(v, o)
 	_scene[o.id] = {"voiture": v, "client": null, "conducteur": null}
+	var loin := not garages.has(str(o.zone))          # région pas encore bâtie : pont et client à leur place quand le garage le sera
+	if loin:
+		_scene[o.id].a_replacer = sc
 	if o.has("staff"):   # voiture de l'équipe : sur son pont, sans client ni points d'interaction
 		var pe := pont_equipe(o)
 		if pe and o.get("pont_haut", false):
 			pe.regler_hauteur(PontElevateur.HAUT, v)
 		return
 	PointsAtelier.points_de_voiture(self, o, v)
-	if float(sc.get("pont", -1.0)) > 0.0:
-		for p: PontElevateur in g.ponts:
-			if p.voiture_en_place() == v or g.ponts.size() == 1:
-				p.regler_hauteur(float(sc.pont), v)
-				break
+	if not loin:
+		_remonter(o, sc)
 	if o.etat == "travail":
 		_brancher_gestes(o)
 		for ge: GestesTravail in familles_de(o):
@@ -2249,9 +2264,46 @@ func _restaurer(o: Dictionary, sc: Dictionary, gestes: Dictionary) -> void:
 	cl.name = "Client_" + str(o.id)
 	cl.habiller(ApparencePersonnage.de_client(str(o.client), str(o.get("plaque", ""))))      # le même qu'avant la sauvegarde
 	add_child(cl)
+	_scene[o.id].client = cl
+	if loin:
+		cl.global_position = v.global_position + v.global_transform.basis.x * 1.6
+	else:
+		_au_comptoir(o)
+
+
+func _au_comptoir(o: Dictionary) -> void:
+	var g := garage_de(o)
+	var cl: Personnage = _scene[o.id].client
 	cl.global_position = g.place_client if o.etat == "accueil" else _place_attente(o)
 	cl.regard = g.comptoir.global_position
-	_scene[o.id].client = cl
+
+
+## Remet le pont à la hauteur enregistrée, sous sa voiture.
+func _remonter(o: Dictionary, sc: Dictionary) -> void:
+	var g := garage_de(o)
+	var v := voiture_de(o)
+	if float(sc.get("pont", -1.0)) > 0.0:
+		for p: PontElevateur in g.ponts:
+			if p.voiture_en_place() == v or g.ponts.size() == 1:
+				p.regler_hauteur(float(sc.pont), v)
+				break
+
+
+## Le garage de cette voiture vient d'être bâti : ce que `_restaurer` n'a pas pu faire.
+func _replacer(o: Dictionary, sc: Dictionary) -> void:
+	if o.has("staff"):
+		var pe := pont_equipe(o)
+		if pe and o.get("pont_haut", false):
+			pe.regler_hauteur(PontElevateur.HAUT, voiture_de(o))
+		return
+	var v := voiture_de(o)
+	var g := garage_de(o)
+	if (garages["garage1"] as GarageAtelier).dans_la_cour(v.global_position):      # parties d'avant : le client d'une région s'était garé au Garage du Coin
+		var place: Array = g.places[maxi(0, g.place_libre(jeu.voitures))]
+		v.placer(place[0], place[1])
+	_remonter(o, sc)
+	if _scene[o.id].get("client"):
+		_au_comptoir(o)
 
 
 ## Où ce client attend sa voiture : la première place libre de la file, à 60 cm du précédent. Jamais deux clients l'un dans l'autre, ni après

@@ -17,7 +17,9 @@ func tests() -> Array:
 		["Deux vidanges en même temps : l'aide montre toujours quoi faire sur la voiture qu'elle suit, première ou seconde", _test_deux_vidanges],
 		["Quitter son poste se fait dans « Ma carrière », après confirmation ; heure promise sur la fiche ; servantes du mur utiles", _test_poste],
 		["Garage tout juste acheté, compte vide : la fenêtre de commande propose d'y mettre de son argent, puis la commande passe ; au magasin, le refus dit pourquoi", _test_compte_vide],
-		["Établi : toutes les pièces usagées jetées d'un clic ; la pièce neuve et celle que le client veut récupérer restent", _test_ferraille],
+		["Établi : toutes les pièces usagées jetées d'un clic ; la pièce neuve et celle que le client veut récupérer restent ; jeter une pièce neuve se confirme", _test_ferraille],
+		["Changer de garage : les clients qui patientaient à l'ancien accueil n'arrivent pas au nouveau et ne coûtent pas de réputation", _test_file_ancien_garage],
+		["Garage tout juste acheté, dans chaque ville et région : la réserve de départ tient dans la place, et une commande passe", _test_reserves],
 	]
 
 
@@ -542,6 +544,10 @@ func _test_compte_vide() -> Array:
 		return [false, "achat impossible : " + car.immo.raison_achat("garage5", "credit")]
 	var poche := Partie.argent
 	var refus := a.acheter_piece("batterie")
+	var magasin := PanneauxMagasin.ouvrir(car)
+	await _images(1)
+	var tete: bool = magasin.find_children("*", "", true, false).any(func(x: Node) -> bool: return (x is Label or x is RichTextLabel) and str(x.get("text")).contains("Compte du garage : 0,00 €"))
+	Interface.fermer_tout()
 	var p := PanneauxAtelier.ordinateur(a, "garage5", {"embrayage": 1}, "next")
 	await _images(1)
 	var b: Array = p.boutons().filter(func(x: Button) -> bool: return x.text.begins_with("Apporter "))
@@ -558,7 +564,7 @@ func _test_compte_vide() -> Array:
 	Interface.fermer_tout()
 	Partie.temps_fige = false
 	var reste := float(car.societe("garage5").compte)
-	return ["compte du garage" in refus and "Compte du garage" in refus and absf(poche - Partie.argent - verse) < 0.01 and verse > 0.0 and plus and commande and reste >= 0.0 and reste < 100.0,
+	return [tete and "compte du garage" in refus and "Compte du garage" in refus and absf(poche - Partie.argent - verse) < 0.01 and verse > 0.0 and plus and commande and reste >= 0.0 and reste < 100.0,
 		"« %s » ; magasin : « %s » ; versé %s, commande %s, reste %s" % [dit, refus, Partie.euros(verse), commande, Partie.euros(reste)]]
 
 
@@ -575,5 +581,50 @@ func _test_ferraille() -> Array:
 	var clic := p.appuyer("Jeter les 2 pièces usagées")
 	await _images(1)
 	var reste: Array = a.inventaire.objets.map(func(it: Dictionary) -> String: return it.id)
+	# la pièce neuve : « Garder » la garde, « Jeter » la jette, une seule question
+	var garde := false
+	var jetee := false
+	for choix: String in ["Garder", "Jeter"]:
+		(Interface.panneau_actif() as Panneau).appuyer("Jeter")
+		await _images(2)
+		var q := Interface.panneau_actif() as Panneau
+		var demande: bool = q.titre == "Jeter cette pièce neuve ?" and a.inventaire.objets.size() == 2
+		q.appuyer(choix)
+		await _images(2)
+		var la: bool = a.inventaire.trouver("neuve", "turbo") >= 0
+		if choix == "Garder":
+			garde = demande and la
+		else:
+			jetee = demande and not la and a.inventaire.objets.size() == 1
 	Interface.fermer_tout()
-	return [clic and reste == ["turbo", "batterie"], "bouton : %s ; restent : %s" % [clic, ", ".join(reste)]]
+	return [clic and reste == ["turbo", "batterie"] and garde and jetee, "bouton : %s ; restent : %s ; pièce neuve gardée %s, jetée après la question %s" % [clic, ", ".join(reste), garde, jetee]]
+
+
+func _test_file_ancien_garage() -> Array:
+	var car := jeu.get_meta("carriere") as Carriere
+	var a := jeu.atelier
+	Partie.temps_fige = true
+	Partie.minute = 600.0
+	a.reputation = 80.0
+	car.embaucher("ventoux")
+	a.file = [{"client": "M. Dupuis", "ot": a.t_ouvert() - ReglesAtelier.PATIENCE - 1.0, "zone": "garage2"}, {"client": "Mme Roux", "ot": a.t_ouvert(), "zone": "garage3"}]
+	car.embaucher("aurele")
+	a.arrivees_automatiques = true
+	a._minute()
+	var noms: Array = a.file.map(func(w: Dictionary) -> String: return w.client)
+	Partie.temps_fige = false
+	return [not "M. Dupuis" in noms and a.reputation == 80.0, "restent à l'accueil : %s ; réputation %.0f" % [noms, a.reputation]]
+
+
+func _test_reserves() -> Array:
+	var mal: Array[String] = []
+	var dit: Array[String] = []
+	for b: Dictionary in Immobilier.catalogue():
+		if b.kind != "garage":
+			continue
+		var s := StockAtelier.new()
+		var r := s.commander(str(b.id), {"roulement": 1, "embrayage": 1}, "next", "biz", 600.0, func() -> float: return 9999.0)
+		dit.append("%s %d/%d" % [b.id, s.total(str(b.id)), s.capacite(str(b.id))])
+		if s.total(str(b.id)) > s.capacite(str(b.id)) or not r.ok:
+			mal.append("%s : %s" % [b.id, r.get("why", "plus de pièces que de place")])
+	return [mal.is_empty() and dit.size() >= 7, "%s ; refus : %s" % [", ".join(dit), "aucun" if mal.is_empty() else " ; ".join(mal)]]

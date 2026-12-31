@@ -13,7 +13,7 @@ static func _e(v: float) -> String:
 
 static func ouvrir(car: Carriere, zone := {}, onglet := 0) -> Panneau:
 	var a := car.jeu.atelier
-	var p := Panneau.creer(str(zone.get("nom", "Pièces Auto Express")), "Vous avez %s · inventaire %d/%d. Pièces avancées pour un client : remboursées à la facture." % [_e(a.disponible()), a.inventaire.objets.size(), ReglesAtelier.INV_MAX])
+	var p := Panneau.creer(str(zone.get("nom", "Pièces Auto Express")), "%s · inventaire %d/%d. Pièces avancées pour un client : remboursées à la facture." % ["Compte du garage : " + _e(a.disponible()) if a.employeur().get("net", false) else "Vous avez " + _e(a.disponible()), a.inventaire.objets.size(), ReglesAtelier.INV_MAX])
 	var rouvrir := func() -> void:
 		var i := p.onglet_courant()
 		p.fermer()
