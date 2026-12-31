@@ -678,25 +678,42 @@ func _clients(zid: String) -> void:
 
 
 const GENE_MAX := 60.0        ## min de jeu (autant de secondes réelles) : au-delà, la voiture se pose même si le joueur manœuvre encore
-var _gene_depuis := {}         ## garage → heure depuis laquelle le joueur fait attendre le prochain client
+var _gene_depuis := {}         ## « garage:qui » → heure depuis laquelle le joueur fait attendre ce client-là
 
 ## La voiture d'un client de l'équipe se pose directement sur le pont : pas devant le joueur qui manœuvre dans la cour ou le garage, ni sur lui.
-func joueur_gene(zid: String) -> bool:
+## `qui` : « client » ou « garantie », chacun son délai (l'un ne doit pas remettre celui de l'autre à zéro).
+func joueur_gene(zid: String, qui := "client") -> bool:
 	var g := _garage(zid)
 	var jeu := carriere.jeu
-	var libres := _a().ponts_libres(zid) if g else []
-	if libres.is_empty() or jeu.pieton == null:
+	if g == null or jeu.pieton == null or _a().ponts_libres(zid).is_empty():
 		return false
+	var cle := zid + ":" + qui
+	if jeu.mode == "volant" and jeu.voiture_conduite != null:
+		var ici := jeu.voiture_conduite.global_position
+		var salle: Garage = Garage.par_zone.get(zid)
+		if g.dans_la_cour(ici) or is_instance_valid(salle) and salle.interieur.has_point(Vector2(ici.x, ici.z)):
+			if not _gene_depuis.has(cle):
+				_gene_depuis[cle] = _t()
+			if _t() - float(_gene_depuis[cle]) < GENE_MAX:
+				return true
+	if _pont_degage(zid) < 0:
+		return true                          # délai gardé : le client passe dès que le joueur s'écarte
+	_gene_depuis.erase(cle)
+	return false
+
+
+## Le premier pont libre où le joueur ne se trouve pas, à pied ou en voiture ; -1 s'il les occupe tous.
+func _pont_degage(zid: String) -> int:
+	var g := _garage(zid)
+	var jeu := carriere.jeu
 	var au_volant := jeu.mode == "volant" and jeu.voiture_conduite != null
 	var ici := jeu.voiture_conduite.global_position if au_volant else jeu.pieton.global_position
-	var salle: Garage = Garage.par_zone.get(zid)
-	if au_volant and (g.dans_la_cour(ici) or is_instance_valid(salle) and salle.interieur.has_point(Vector2(ici.x, ici.z))):
-		if not _gene_depuis.has(zid):
-			_gene_depuis[zid] = _t()
-		if _t() - float(_gene_depuis[zid]) < GENE_MAX:
-			return true
-	_gene_depuis.erase(zid)                  # chaque client a son propre délai
-	return ((g.ponts[int(libres[0])] as PontElevateur).global_position - ici).length() < (5.5 if au_volant else 3.2)
+	var emprise := Vector2(2.3, 5.0) if au_volant else Vector2(1.4, 2.9)       # d'une voiture à l'autre, ou d'une voiture au joueur
+	for i: int in _a().ponts_libres(zid):
+		var d := (g.ponts[i] as PontElevateur).global_transform.affine_inverse() * ici
+		if absf(d.x) > emprise.x or absf(d.z) > emprise.y:
+			return i
+	return -1
 
 
 ## Fait arriver un client chez l'équipe (js/60 spawnFor) ; {} si personne ne travaille ou si aucun pont n'est libre.
@@ -711,7 +728,7 @@ func client(zid: String, options: Dictionary) -> Dictionary:
 				cap = maxi(cap, int(floor(float(e.sk.get(k, 0)))))
 	if cap == 0:
 		return {}
-	return _a().client_equipe(zid, options, {"niveaux": func(comp: String) -> int: return niveau(zid, comp), "niv_max": mini(cap, 5)})
+	return _a().client_equipe(zid, options, {"niveaux": func(comp: String) -> int: return niveau(zid, comp), "niv_max": mini(cap, 5), "pont": _pont_degage(zid)})
 
 
 ## Un client de l'équipe trop longtemps sans nouvelles reprend sa voiture (js/60 patience).
