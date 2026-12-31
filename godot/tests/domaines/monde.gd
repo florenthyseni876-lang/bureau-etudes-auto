@@ -42,6 +42,7 @@ func tests() -> Array:
 		["Lumière du jour : enrobé sombre, brume au loin seulement", _test_lumiere],
 		["Réglages inchangés : le moteur ne recompile rien", _test_filtre_ombres],
 		["Nuit : tous les garages, le commissariat et la circulation des régions la suivent", _test_nuit_partout],
+		["Cœurs d'îlot : à l'écart des bâtiments, des trottoirs, des entrées et des portes ; peu d'appels ; réduits en qualité Basse", _test_coeurs],
 		["Murs : garages, immeubles, concessions et cour vieillis, façade d'accueil propre, rien en qualité Basse", _test_murs],
 		["Verdure : trois appels en tout, basse, hors des sols, des portes et des trajets, sans image longue", _test_verdure],
 		["Ciel : des nuages à toute heure, qui n'entrent ni dans la lumière ni dans les reflets", _test_nuages],
@@ -311,6 +312,50 @@ func _test_nuit_partout() -> Array:
 	Partie.minute = avant
 	await _images(2)
 	return [faux.is_empty(), "%d garages suivis ; en retard : %s" % [Garage.par_zone.size(), faux]]
+
+
+## Rien de solide ailleurs que derrière les façades : chaque collision est loin des trottoirs, des entrées de garage et des portes.
+func _test_coeurs() -> Array:
+	var faux: Array[String] = []
+	var v := jeu.ville
+	var solides := v.coeurs.get_node("Collisions").get_children()
+	for c: StaticBody3D in solides:
+		var p := Vector2(c.position.x, c.position.z)
+		var forme := (c.get_child(0) as CollisionShape3D).shape
+		var demi := Vector2(0.15, 0.15)
+		if forme is BoxShape3D:
+			var t := (forme as BoxShape3D).size
+			var tourne := absf(sin(c.rotation.y)) > 0.7
+			demi = Vector2(t.z if tourne else t.x, t.x if tourne else t.z) * 0.5
+		var r := Rect2(p - demi, demi * 2.0)
+		for coin: Vector2 in [r.position, r.end, Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.position.y), p]:
+			if v.hauteur_sol(coin.x, coin.y) > 0.01 or minf(_ecart(coin.x), _ecart(coin.y)) < Ville.BORD_TROTTOIR + 2.0 or Monde.entree_de_garage(coin):
+				faux.append("solide sur un trajet en %s" % coin)
+		for q in Monde.zones_ville():
+			if r.grow(4.0).has_point(q.porte) or r.grow(4.0).has_point(q.entree):
+				faux.append("devant %s" % q.id)
+	for a in v.amenages:
+		for b in v.emprises:
+			if a.intersects(b.grow(0.3)):
+				faux.append("%s dans un bâtiment" % a)
+		for b in v.seuils:
+			if a.intersects(b):
+				faux.append("%s devant une porte" % a)
+	for a: Array in v.mobilier.arbres:
+		if a[1].y < 0.01 and v.amenages.any(func(r: Rect2) -> bool: return r.has_point(Vector2(a[1].x, a[1].z))):
+			faux.append("arbre planté dans un aménagement en %s" % a[1])
+	var dessins := v.coeurs.find_children("*", "GeometryInstance3D", true, false)
+	if dessins.size() > CoeursIlot.ILOTS.size() * 3 + 2:
+		faux.append("%d maillages" % dessins.size())
+	v.coeurs.regler_qualite(0)
+	if dessins.any(func(n: GeometryInstance3D) -> bool: return n is MultiMeshInstance3D and n.visible):
+		faux.append("voitures garées en qualité Basse")
+	v.coeurs.regler_qualite(Reglages.qualite)
+	return [faux.is_empty() and solides.size() > 20, "%d solides, %d maillages ; %s" % [solides.size(), dessins.size(), faux.slice(0, 5)]]
+
+
+func _ecart(x: float) -> float:
+	return minf(absf(x), absf(absf(x) - 150.0))
 
 
 ## Les grands murs fondus portent leur hauteur dans leurs sommets ; chaque garage sait de quel côté est sa façade d'accueil.

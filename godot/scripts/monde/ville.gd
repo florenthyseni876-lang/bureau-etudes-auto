@@ -31,6 +31,9 @@ var materiau_sol: ShaderMaterial
 var batiments: Batiments
 var mobilier: Mobilier
 var verdure: Verdure
+var coeurs: CoeursIlot
+var amenages: Array[Rect2] = []             ## sols et objets des cœurs d'îlot : rien d'autre n'y pousse
+var plantations: Array = []                 ## plantes voulues (haies, potagers) : [genre de Verdure, position, angle ou taille, teinte]
 var guichets := {}               ## id de lieu → {ici, vers} : personne au guichet du hall vitré (PersonnelLieux)
 var garages := {}                           ## id de zone → Garage
 var concessions := {}                       ## id de zone → Concession (js/45k)
@@ -85,6 +88,12 @@ func _ready() -> void:
 	var murs := batiments.terminer(self)
 	if etape.is_valid():
 		await etape.call(0.65)
+	amenages = CoeursIlot.emprises()
+	coeurs = CoeursIlot.new()
+	coeurs.name = "CoeursIlot"
+	coeurs.ville = self
+	add_child(coeurs)
+	await coeurs.construire()
 	mobilier = Mobilier.new()
 	mobilier.name = "Mobilier"
 	mobilier.ville = self
@@ -132,6 +141,7 @@ func regler_qualite(q: int) -> void:
 	mobilier.regler_qualite(q)
 	if verdure:
 		verdure.regler_qualite(q)
+	coeurs.regler_qualite(q)
 
 
 ## À plus de Regions.VUE du bord de la ville, la brume l'a entièrement cachée : on ne la dessine plus. Le sol reste (c'est

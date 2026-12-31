@@ -177,6 +177,9 @@ func _libre(x: float, z: float, r: float) -> bool:
 	for e in ville.emprises:
 		if c.intersects(e):
 			return false
+	for a in ville.amenages:
+		if c.intersects(a):
+			return false
 	for b in ville.bateaux:
 		if c.intersects(b.grow(0.5)):
 			return false
@@ -380,6 +383,8 @@ func _arbres() -> void:
 			continue
 		places.append(Vector3(x, 0.0, z))
 		n += 1
+	for a in CoeursIlot.arbres():
+		places.append(Vector3(a.x, 0.0, a.y))
 	# rues plantées d'une même essence, îlots mêlés
 	var par_essence := {}
 	for p in places:
