@@ -768,7 +768,7 @@ func _etapes_epargne() -> Array:
 				"pret": "Vous avez %s de l'apport pour votre marque. L'usine se visite à pied, sans rien acheter : chaîne en marche, bureau d'études, quai." % _pour_cent(part)})
 		if part >= 0.75 and not _voiture_dessinee():
 			l.append({"id": "etape:voiture", "titre": "Dessiner une première idée de voiture", "zone": "bureau",
-				"pret": "Vous avez %s de l'apport pour votre marque. Le bureau d'études libre du centre technique est gratuit et ouvert à tous ; votre voiture y reste enregistrée." % _pour_cent(part)})
+				"pret": "Vous avez %s de l'apport pour votre marque. Le bureau d'études libre du centre technique est gratuit et ouvert à tous. Votre dessin y reste enregistré ; votre marque, elle, partira d'une page blanche." % _pour_cent(part)})
 	var achat := _but_garage() if not garages_possedes().is_empty() else {}
 	if not achat.is_empty():
 		var p := Immobilier.bien(str(achat.id).trim_prefix("garage:"))
