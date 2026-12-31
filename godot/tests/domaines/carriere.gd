@@ -73,6 +73,7 @@ func tests() -> Array:
 		["Épargner pour sa marque ou un autre garage : nom à 25 %, usine à 50 %, voiture à 75 %, garage à voir à la moitié de l'apport ; laissées de côté, elles ne cachent rien", _test_etapes_epargne],
 		["Idées du soir, une fois les conseils dits : seulement ce qui est possible, une tous les quatre jours, à tour de rôle, jamais la même avant seize jours ; « Aucun but » les fait taire", _test_idees_du_soir],
 		["Fonder sa marque avec la voiture déjà dessinée : reprise, ce que la marque ne sait pas fabriquer remplacé et dit ; page blanche au choix ; budget inchangé", _test_dessin_repris],
+		["Le dernier pont libre, patron employé ailleurs avec une voiture déposée : l'équipe n'y prend que ce qu'elle finit avant 19 h ; sans dépôt, à son compte ou sous garantie, rien ne change", _test_dernier_pont],
 		["Voiture d'un client de l'équipe : pas posée sur le pont pendant que le joueur manœuvre dans la cour ou le garage, 60 s au plus ; rien de perdu", _test_pas_devant_le_joueur],
 	]
 
@@ -2686,6 +2687,55 @@ func _test_pont_reserve() -> Array:
 	eq.lire({})
 	car.c.equipe = eq.etat
 	return [r.values().all(func(x: bool) -> bool: return x), "%s ; « %s »" % [r, conseil]]
+
+
+func _test_dernier_pont() -> Array:
+	var car := _devenir_patron()
+	var a := jeu.atelier
+	var eq := car.employes
+	var z := "garage1"
+	var r := {}
+	eq.lire({})
+	car.c.equipe = eq.etat
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x)
+	Partie.jour = 12
+	eq.G(z).cv.append(ReglesEmployes.cv(eq.rnd, z, "mecanicien", 0.8, "cvr", Partie.jour))
+	eq.embaucher(z, "cvr", 2100.0)
+	eq.staff(z)[0].etat = "present"
+	car.embaucher("ventoux")
+	var oter := func(o: Dictionary) -> void:
+		var v := a.voiture_de(o)
+		a.fermer_a_moi(o, v)
+		jeu.retirer_voiture(v)
+	var venir := func(minute: float, options := {}) -> bool:      # un client simple arrive à cette heure ; il repart aussitôt
+		Partie.minute = minute
+		var o := eq.client(z, {"travaux": ["batterie"], "mdl": "clio4"}.merged(options))
+		if not o.is_empty():
+			oter.call(o)
+		return not o.is_empty()
+	var pris: Dictionary = a.client_equipe(z, {"travaux": ["batterie"], "mdl": "clio4"}, {"niveaux": func(_c: String) -> int: return 3})
+	r.un_libre = a.ponts_libres(z).size() == 1
+	r.sans_depot = not eq.dernier_pont(z) and venir.call(1130.0)
+	Partie.minute = 600.0
+	var depot := {}
+	for i in 8:
+		if depot.is_empty():
+			depot = a.deposer(z)
+	r.depose = not depot.is_empty() and eq.depose_attend(z) and eq.dernier_pont(z)
+	r.matin = venir.call(540.0)
+	r.soir = not venir.call(1130.0)
+	r.garantie = venir.call(1130.0, {"garantie": {"rec": 1}})
+	r.dit = PremiersPasPatron.en_ce_moment(car, z).any(func(x: Array) -> bool: return x[0] == "Ponts" and "19 h" in str(x[1]))
+	oter.call(pris)
+	r.deux_libres = a.ponts_libres(z).size() == 2 and venir.call(1130.0)
+	car.embaucher("patron")
+	r.a_son_compte = not eq.dernier_pont(z)
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x)
+	eq.lire({})
+	car.c.equipe = eq.etat
+	return [r.values().all(func(x: bool) -> bool: return x), str(r)]
 
 
 func _test_etapes_epargne() -> Array:
