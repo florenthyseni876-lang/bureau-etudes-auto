@@ -4,6 +4,8 @@ extends Node3D
 ## du jeu), livrée, roues qui tournent et braquent, feux. Même découpage que Carrosserie : détaillée jusqu'à `detail()`,
 ## simplifiée jusqu'à `portee()`, puis la caisse simple de la ville (UnitePolice). Pas d'habitacle : les vitres sont teintées.
 
+const DETAIL := 14.0              ## m : un contrôle se passe à moins de 6 m ; plus loin, le corps simplifié suffit (12 000 triangles au lieu de 57 000)
+const ROUES := 24.0
 const PLAQUE_LISIBLE := 14.0
 
 var _corps: Node3D
@@ -17,15 +19,18 @@ var _braquage := 0.0
 var _etat := Vector2(-1, -1)             ## (nuit, freine) déjà réglés
 var _pres: Array[GeometryInstance3D] = []
 var _loin: Array[GeometryInstance3D] = []
+var _roues_pres: Array[GeometryInstance3D] = []
+var _roues_loin: Array[GeometryInstance3D] = []
+var _ombre: MeshInstance3D
 
 
 static func vitres() -> ShaderMaterial:
 	return MateriauxVoiture._mat("vitres_police", func() -> ShaderMaterial: return MateriauxVoiture.vitre(Color(0.012, 0.015, 0.019, 0.97)))
 
 
-## Fin du modèle détaillé : comme les voitures de décor (plusieurs unités à l'image pendant une poursuite).
+## Fin du modèle détaillé.
 static func detail() -> float:
-	return minf(Carrosserie.portee_detail, Carrosserie.DISTANCE_LOD_EXPOSEE)
+	return minf(Carrosserie.portee_detail, DETAIL)
 
 
 ## Distance où la caisse simple de la ville prend le relais.
@@ -50,8 +55,8 @@ func preparer(id: String, numero: String) -> void:
 	capot.position = m.capot_pivot
 	capot.set_surface_override_material(0, blanc)
 	_maille(_corps, l.pres, _pres)
-	var ombre := _maille(_corps, m.ombre, _pres)
-	ombre.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	_ombre = _maille(_corps, m.ombre, [] as Array[GeometryInstance3D])
+	_ombre.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	_maille(_corps, m.lointain, _loin).set_surface_override_material(0, blanc)
 	_maille(_corps, l.loin, _loin)
 	_poser_roues(m)
@@ -86,7 +91,7 @@ func _poser_roues(m: Dictionary) -> void:
 	for hub: String in ["hubFL", "hubFR", "hubRL", "hubRR"]:
 		_moyeux.append((a[hub] as Vector3) + _corps.position)
 	_rayon = float(m.roues.av.rt)
-	for liste: Array in [[_pres, "roue"], [_loin, "loin"]]:
+	for liste: Array in [[_roues_pres, "roue"], [_roues_loin, "loin"]]:
 		for essieu: String in ["av", "ar"]:
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -109,6 +114,14 @@ func accorder_portee() -> void:
 	for g in _loin:
 		g.visibility_range_begin = p - Carrosserie.RECOUVREMENT
 		g.visibility_range_end = portee()
+	# les jantes et l'ombre se remarquent plus que la tôle : elles tiennent plus loin
+	var r := minf(Carrosserie.portee_detail, ROUES)
+	for g in _roues_pres:
+		g.visibility_range_end = r
+	for g in _roues_loin:
+		g.visibility_range_begin = r - Carrosserie.RECOUVREMENT
+		g.visibility_range_end = portee()
+	_ombre.visibility_range_end = portee()
 	var u := get_parent() as UnitePolice
 	if u:
 		u.accorder_portee()
