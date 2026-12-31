@@ -198,6 +198,28 @@ func _debloquer() -> void:
 			return
 
 
+## La fenêtre liste les pièces : il inspecte la première qui le propose, puis la suivante, jusqu'à ce que l'étape change.
+func _inspecter(etape: EtapeSuivante) -> void:
+	var avant := etape.phrase
+	var vues := {}
+	for i in 16:
+		var b: Button = null
+		var haut := INF
+		for x: Button in get_tree().root.find_children("*", "Button", true, false):
+			if x.text == "Inspecter" and x.is_visible_in_tree() and not x.disabled and x.global_position.y < haut:
+				haut = x.global_position.y
+				b = x
+		if b == null:
+			break
+		await _cliquer(b)
+		await _images(40)
+		await _lire("après « Inspecter »")
+		vues[i] = true
+		if etape.phrase != avant:
+			break
+	dire("INSPECTÉ %d fois : « %s » → « %s »" % [vues.size(), avant, etape.phrase])
+
+
 func _suivre(t: String, but: Dictionary) -> bool:
 	var a := jeu.atelier
 	var z := a.zone_travail() if a.zone_travail() != "" else "garage1"
@@ -301,6 +323,10 @@ func _suivre(t: String, but: Dictionary) -> bool:
 			v.commande_externe = {}
 		return true
 	await _images(30)                      # l'anneau se déplace jusqu'au geste suivant
+	if etape.phrase == "" and not etape.active():
+		dire("AIDE DISPARUE après %d voitures : %s, plus d'étape suivante ; il la remet dans les réglages" % [int(a.stats.rendues), o.nom])
+		Reglages.etape_suivante = 1
+		return true
 	if etape.cible:
 		var avant := etape.cible
 		await _agir(avant)
@@ -309,6 +335,8 @@ func _suivre(t: String, but: Dictionary) -> bool:
 			dire("FENÊTRE de l'étape « %s » : %s" % [etape.phrase, _boutons_vus()])
 			if _trouver("Prendre les pièces des voitures en cours"):
 				await _presser("Prendre les pièces des voitures en cours")
+			elif "inspecter" in etape.phrase or "contrôler" in etape.phrase:
+				await _inspecter(etape)
 			Interface.fermer_tout()
 		return true
 	return false
