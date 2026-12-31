@@ -681,37 +681,46 @@ const GENE_MAX := 60.0        ## min de jeu (autant de secondes réelles) : au-d
 var _gene_depuis := {}         ## « garage:qui » → heure depuis laquelle le joueur fait attendre ce client-là
 
 ## La voiture d'un client de l'équipe se pose directement sur le pont : pas devant le joueur qui manœuvre dans la cour ou le garage, ni sur lui.
-## `qui` : « client » ou « garantie », chacun son délai (l'un ne doit pas remettre celui de l'autre à zéro).
+## `qui` : « client » ou « garantie », chacun son délai (l'un ne doit pas remettre celui de l'autre à zéro). À deux, l'invité compte autant.
 func joueur_gene(zid: String, qui := "client") -> bool:
 	var g := _garage(zid)
-	var jeu := carriere.jeu
-	if g == null or jeu.pieton == null or _a().ponts_libres(zid).is_empty():
+	if g == null or carriere.jeu.pieton == null or _a().ponts_libres(zid).is_empty():
 		return false
 	var cle := zid + ":" + qui
-	if jeu.mode == "volant" and jeu.voiture_conduite != null:
-		var ici := jeu.voiture_conduite.global_position
-		var salle: Garage = Garage.par_zone.get(zid)
-		if g.dans_la_cour(ici) or is_instance_valid(salle) and salle.interieur.has_point(Vector2(ici.x, ici.z)):
-			if not _gene_depuis.has(cle):
-				_gene_depuis[cle] = _t()
-			if _t() - float(_gene_depuis[cle]) < GENE_MAX:
-				return true
+	var salle: Garage = Garage.par_zone.get(zid)
+	if _joueurs().any(func(x: Array) -> bool: return x[1] and (g.dans_la_cour(x[0]) or is_instance_valid(salle) and salle.interieur.has_point(Vector2(x[0].x, x[0].z)))):
+		if not _gene_depuis.has(cle):
+			_gene_depuis[cle] = _t()
+		if _t() - float(_gene_depuis[cle]) < GENE_MAX:
+			return true
 	if _pont_degage(zid) < 0:
 		return true                          # délai gardé : le client passe dès que le joueur s'écarte
 	_gene_depuis.erase(cle)
 	return false
 
 
-## Le premier pont libre où le joueur ne se trouve pas, à pied ou en voiture ; -1 s'il les occupe tous.
-func _pont_degage(zid: String) -> int:
-	var g := _garage(zid)
+## [où, au volant ?] de chaque joueur : nous, et l'ami à deux.
+func _joueurs() -> Array:
 	var jeu := carriere.jeu
 	var au_volant := jeu.mode == "volant" and jeu.voiture_conduite != null
-	var ici := jeu.voiture_conduite.global_position if au_volant else jeu.pieton.global_position
-	var emprise := Vector2(2.3, 5.0) if au_volant else Vector2(1.4, 2.9)       # d'une voiture à l'autre, ou d'une voiture au joueur
+	var l := [[jeu.voiture_conduite.global_position if au_volant else jeu.pieton.global_position, au_volant]]
+	var duo := jeu.get_node_or_null("PartieADeux") as PartieADeux
+	if duo and is_instance_valid(duo.presence) and not duo.presence.etat.is_empty():
+		var p := duo.presence.position_ami()
+		l.append([Vector3(p.x, 0.0, p.y), bool(duo.presence.etat.vo)])
+	return l
+
+
+## Le premier pont libre où aucun joueur ne se trouve, à pied ou en voiture ; -1 s'ils les occupent tous.
+func _pont_degage(zid: String) -> int:
+	var g := _garage(zid)
+	var joueurs := _joueurs()
 	for i: int in _a().ponts_libres(zid):
-		var d := (g.ponts[i] as PontElevateur).global_transform.affine_inverse() * ici
-		if absf(d.x) > emprise.x or absf(d.z) > emprise.y:
+		var repere := (g.ponts[i] as PontElevateur).global_transform.affine_inverse()
+		if joueurs.all(func(x: Array) -> bool:
+			var d: Vector3 = repere * (x[0] as Vector3)
+			var emprise := Vector2(2.3, 5.0) if x[1] else Vector2(1.4, 2.9)       # d'une voiture à l'autre, ou d'une voiture à quelqu'un
+			return absf(d.x) > emprise.x or absf(d.z) > emprise.y):
 			return i
 	return -1
 

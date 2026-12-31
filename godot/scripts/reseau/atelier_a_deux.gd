@@ -956,6 +956,9 @@ func _lire_garage(m: Dictionary) -> void:
 	var nouvelle: bool = _emploi.is_empty()
 	_emploi = m.emploi
 	if a.garages.has(m.zone):
+		# la carte mène au garage de l'hôte : notre propre but attend (il revient avec notre partie). Un lieu choisi pendant la visite reste.
+		if (nouvelle or _zone != m.zone) and is_instance_valid(Carte.instance):
+			Carte.instance.definir_repere(m.zone)
 		_zone = m.zone
 	a.xp = m.xp
 	a.inventaire.lire({"objets": m.mains.filter(func(it: Variant) -> bool: return it is Dictionary and it.get("k") is String and it.get("id") is String), "outils": m.outils})
