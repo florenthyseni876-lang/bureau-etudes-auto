@@ -344,7 +344,8 @@ func sur_evenement(nom: String, d: Dictionary) -> void:
 	elif nom == "atelier:client_arrive":
 		patron.arrivee(d.get("ordre", {}))
 	elif nom == "carriere:entre_usine":
-		c.stats.usine_vue = Partie.jour
+		if EssaiFluidite.en_cours == null:      # l'essai de fluidité y passe tout seul : ce n'est pas une visite
+			c.stats.usine_vue = Partie.jour
 	elif nom == "monde:concession_construite":
 		# concession d'une région, bâtie quand on s'en approche : ses occasions arrivent une par image
 		var cm := jeu.find_child("Concession_" + str(d.zone), true, false) as Node3D
