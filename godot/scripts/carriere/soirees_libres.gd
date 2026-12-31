@@ -3,6 +3,9 @@ extends RefCounted
 ## Le soir, garage fermé et plus rien à faire : une phrase fait découvrir ce qui est déjà ouvert à tous, et que rien d'autre ne disait.
 ## Une phrase par soir libre, chacune une seule fois dans la partie, jamais une chose déjà faite. Retenu dans la carrière (c.soirs).
 
+const IDEES_DES := 20                ## jour à partir duquel, tout ayant été dit une fois, une idée revient de temps en temps
+const IDEES_TOUS_LES := 4            ## jours entre deux idées
+const IDEE_REVIENT := 16             ## jours avant de redire la même
 const SANS_CAP := 10                 ## jour où les conseils viennent même sans le CAP
 
 ## id → [phrase ; est-ce encore utile ? (Carriere) → bool]
@@ -31,7 +34,7 @@ static func _phrases(car_: Carriere) -> Dictionary:
 
 
 static func etat_neuf() -> Dictionary:
-	return {"dites": [], "soir": -1, "essai": false}
+	return {"dites": [], "soir": -1, "essai": false, "idees": {}, "idee": 0}
 
 
 ## Appelé avec l'objectif, deux fois par seconde : dit la phrase du soir s'il y a lieu.
@@ -47,7 +50,84 @@ static func avancer(car: Carriere) -> void:
 			s.soir = soir
 			Interface.notifier(l[id][0], "info")
 			return
+	if Partie.jour >= IDEES_DES and Partie.jour - int(s.idee) >= IDEES_TOUS_LES:
+		var id := _idee(car)
+		if id != "":
+			s.idees[id] = Partie.jour
+			s.idee = Partie.jour
+			Interface.notifier("Soirée libre ? " + str(_idees(car)[id]), "info")
 	s.soir = soir                   # rien à dire ce soir : on ne recalcule pas les prix à chaque fois
+
+
+## L'idée possible la plus anciennement dite (ou jamais), pas redite avant IDEE_REVIENT jours ; "" s'il n'y en a pas.
+static func _idee(car: Carriere) -> String:
+	var vues: Dictionary = car.c.soirs.idees
+	var ids: Array = _idees(car).keys().filter(func(id: String) -> bool: return not vues.has(id) or Partie.jour - int(vues[id]) >= IDEE_REVIENT)
+	ids.sort_custom(func(x: String, y: String) -> bool: return int(vues.get(x, -1)) < int(vues.get(y, -1)))
+	return "" if ids.is_empty() else str(ids[0])
+
+
+## Ce que la ville offre et que le joueur n'a pas (ou plus) en tête : id → phrase, seulement ce qui est possible et vrai ce soir. Des idées, jamais
+## des buts : rien ne change si on les ignore, et « Aucun but » les fait taire.
+static func _idees(car: Carriere) -> Dictionary:
+	var l := {}
+	var c := car.c
+	var region := _region_inconnue(car)
+	if region != "":
+		l.region = "Une région à découvrir : %s. Choisissez-la sur la carte (%s), le guidage vous y mène." % [region, Reglages.nom_touche("carte")]
+	if c.emp != "ing" and c.emp != "fondateur" and (c.dipl as Dictionary).has("ing") and ReglesCarriere.tout_ok(ReglesCarriere.donnees().ingenieur_requis, car.profil()):
+		l.ingenieur = "Le centre technique vous engagerait comme ingénieur : des missions chiffrées, %s par semaine pour débuter.%s" % [
+			Partie.euros(float(ReglesCarriere.donnees().grades_ingenieur[0].sem)), "" if car.garages_possedes().is_empty() else " Vos garages restent à vous."]
+	if not c.get("libre") is Dictionary and c.emp != "fondateur":
+		l.dessin = "Le bureau d'études du centre technique est ouvert à tous : concevez la voiture de votre choix, essayez-la, gardez-la. C'est gratuit."
+	for id: String in Tuning.EMPLOIS:
+		if not Tuning.EMPLOIS.has(c.emp) and int(c.stats.get("tune", 0)) == 0 and ReglesCarriere.tout_ok(ReglesCarriere.emploi(id).req, car.profil()):
+			l.preparateur = "%s vous engagerait : préparer des voitures change des réparations." % str(Monde.zone(Tuning.EMPLOIS[id]).nom).get_slice(" · ", 0)
+			break
+	if _peut_modifier(car):
+		l.modifier = "Votre voiture est encore d'origine : un préparateur ou un carrossier peut la modifier."
+	var logement := _plus_beau_logement(car)
+	if not logement.is_empty():
+		l.logement = "« %s » est à votre portée : %s d'apport, puis environ %s par jour." % [logement.nom, Partie.euros(Immobilier.apport(logement)), Partie.euros(ceilf(Immobilier.par_jour(logement)))]
+	if car.noir.n.unlocked and not (car.noir.n.dem as Array).is_empty() and int(car.noir.n.stats.faits) == 0:
+		l.annonces = "Des réparations au noir attendent sur le panneau de petites annonces, devant Pièces Auto Express. C'est payé en liquide, et risqué."
+	return l
+
+
+## Le logement le plus cher à la portée du joueur, à crédit, en gardant la moitié de son argent ; {} s'il n'y en a pas de mieux que les siens.
+static func _plus_beau_logement(car: Carriere) -> Dictionary:
+	var l: Array = Immobilier.catalogue().filter(func(p: Dictionary) -> bool: return p.kind == "logement")
+	var mien := 0.0
+	for p: Dictionary in l:
+		if car.immo.a(p.id):
+			mien = maxf(mien, float(p.prix))
+	l = l.filter(func(p: Dictionary) -> bool: return float(p.prix) > mien and Partie.argent >= Immobilier.apport(p) * 2.0 and car.immo.raison_achat(p.id, "credit") == "")
+	l.sort_custom(func(x: Dictionary, y: Dictionary) -> bool: return float(x.prix) > float(y.prix))
+	return l[0] if not l.is_empty() else {}
+
+
+static func _region_inconnue(car: Carriere) -> String:
+	if Regions.instance == null:
+		return ""
+	var vues: Array = car.c.get("regions", [])
+	for r: Dictionary in Regions.instance.regions:
+		if not str(r.id) in ["centre", "route"] and not vues.has(str(r.id)):
+			return str(r.nom)
+	return ""
+
+
+## Retient les régions où le joueur est passé (deux fois par seconde).
+static func noter_region(car: Carriere) -> void:
+	if Regions.instance == null or Partie.invite or car.jeu.pieton == null:
+		return
+	var p := car.jeu.voiture_conduite.global_position if car.jeu.mode == "volant" and car.jeu.voiture_conduite else car.jeu.pieton.global_position
+	var id := str(Regions.instance.region_en(p.x, p.z).id)
+	if id in ["centre", "route"]:
+		return
+	if not car.c.get("regions") is Array:
+		car.c.regions = []
+	if not (car.c.regions as Array).has(id):
+		car.c.regions.append(id)
 
 
 static func _plus_tard(car: Carriere) -> bool:

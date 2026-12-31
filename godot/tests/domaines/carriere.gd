@@ -70,6 +70,8 @@ func tests() -> Array:
 		["Bureau du patron : « Commander des pièces » s'ouvre avec ce qui manque aux voitures, prêt à commander ; « repartie » au féminin", _test_panier_patron],
 		["Un pont réservé au patron qui travaille dans son garage : l'équipe garde les autres ; employé ailleurs, tous ; voiture déjà posée finie ; garage à un pont inchangé ; dit au recrutement", _test_pont_reserve],
 		["Employé et patron : un client attend chez l'employeur, l'objectif y mène ; pas avec une voiture commencée ni une pièce en main ; retour aux buts de patron ; le comptoir du magasin conseillé seulement s'il fait gagner du temps", _test_client_employeur],
+		["Épargner pour sa marque ou un autre garage : nom à 25 %, usine à 50 %, voiture à 75 %, garage à voir à la moitié de l'apport ; laissées de côté, elles ne cachent rien", _test_etapes_epargne],
+		["Idées du soir, une fois les conseils dits : seulement ce qui est possible, une tous les quatre jours, à tour de rôle, jamais la même avant seize jours ; « Aucun but » les fait taire", _test_idees_du_soir],
 		["Voiture d'un client de l'équipe : pas posée sur le pont pendant que le joueur manœuvre dans la cour ou le garage, 60 s au plus ; rien de perdu", _test_pas_devant_le_joueur],
 	]
 
@@ -2683,6 +2685,120 @@ func _test_pont_reserve() -> Array:
 	eq.lire({})
 	car.c.equipe = eq.etat
 	return [r.values().all(func(x: bool) -> bool: return x), "%s ; « %s »" % [r, conseil]]
+
+
+func _test_etapes_epargne() -> Array:
+	var car := _devenir_patron()
+	var a := jeu.atelier
+	var r := {}
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x)
+	a.stock.cmd.clear()
+	car.c.stats.merge({"jobs": 40, "vid": 3, "paid": 40, "depots": 1}, true)
+	a.reputation = 100.0
+	a.xp = {"entretien": 900.0, "moteur": 900.0}
+	car.c.libre = null
+	car.immo.s.brand = ""
+	Partie.jour = 40
+	Partie.minute = 660.0
+	car.societe("garage1").ex.debut = 5
+	var ids := func() -> Array: return car.objectifs().map(func(g: Dictionary) -> String: return str(g.id)).filter(func(i: String) -> bool: return i.begins_with("etape:"))
+	Partie.argent = 3000.0
+	r.rien = ids.call() == []
+	Partie.argent = 4000.0                    # la moitié des 7 600 € d'apport
+	r.garage = ids.call() == ["etape:garage5"] and car.objectif_courant().zone == "garage5"
+	PanneauxImmo.fiche(car, "garage5")
+	Interface.fermer_tout()
+	r.garage_vu = ids.call() == []
+	Partie.argent = 12500.0
+	r.nom = ids.call() == ["etape:nom"] and car.objectif_courant().zone == "terrain" and "26" in str(car.objectif_courant().aide)
+	PanneauxImmo.terrain(car)
+	var champ := _panneau().find_children("*", "LineEdit", true, false)[0] as LineEdit
+	champ.text = "Automobiles du Test"
+	_panneau().appuyer("Enregistrer le nom")
+	Interface.fermer_tout()
+	r.nom_garde = str(car.immo.s.brand) == "Automobiles du Test" and ids.call() == []
+	Partie.argent = 25000.0
+	r.usine = ids.call() == ["etape:usine"]
+	Partie.emettre("carriere:entre_usine", {"bien": "usine1"})
+	r.usine_vue = ids.call() == []
+	Partie.argent = 37000.0
+	r.voiture = ids.call() == ["etape:voiture"] and car.objectif_courant().zone == "bureau"
+	car.c.libre = {}
+	var e := LibreBE.new(car.c.libre)
+	r.ouvrir_ne_suffit_pas = ids.call() == ["etape:voiture"]
+	e.charger_base((e.table("PRESETS") as Dictionary).keys()[-1])
+	r.dessinee = ids.call() == []
+	# laissée de côté : elle quitte l'écran au bout de cinq jours, et reste dans la liste
+	car.c.libre = null
+	car._minuterie = 0.0
+	await _images(3)
+	r.a_l_ecran = str(car.objectif_courant().get("id", "")) == "etape:voiture"
+	Partie.jour = 45
+	r.lassee = str(car.objectif_courant().get("id", "")) != "etape:voiture" and ids.call() == ["etape:voiture"]
+	Partie.jour = 40
+	var d: Dictionary = JSON.parse_string(JSON.stringify(car.ecrire()))
+	car.lire(d)
+	r.relue = (car.c.etapes as Dictionary).has("etape:voiture") and str(car.immo.s.brand) == "Automobiles du Test"
+	Partie.argent = 900.0
+	car.immo.s.brand = ""
+	car.c.erase("etapes")
+	for k: String in ["usine_vue", "vu_garage5"]:
+		car.c.stats.erase(k)
+	return [r.values().all(func(x: bool) -> bool: return x), str(r)]
+
+
+func _test_idees_du_soir() -> Array:
+	var car := _devenir_patron()
+	var a := jeu.atelier
+	var r := {}
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x)
+	a.stock.cmd.clear()
+	jeu.descendre()
+	car.c.stats.merge({"jobs": 40, "vid": 3, "paid": 40, "depots": 1}, true)
+	car.c.dipl.merge({"cap": 1, "bts": 1, "ing": 1}, true)
+	car.c.libre = null
+	a.reputation = 100.0
+	a.xp = {"entretien": 900.0, "moteur": 900.0, "liaison": 900.0, "diagnostic": 900.0}
+	Partie.argent = 60000.0
+	car.c.soirs = SoireesLibres.etat_neuf()
+	car.c.soirs.dites = SoireesLibres._phrases(car).keys()
+	var dits := []
+	Interface.detournees = dits
+	var soir := func(j: int) -> String:
+		dits.clear()
+		Partie.jour = j
+		Partie.minute = 21.0 * 60.0
+		SoireesLibres.avancer(car)
+		SoireesLibres.avancer(car)
+		return "|".join(dits.map(func(x: Array) -> String: return x[0]))
+	r.trop_tot = soir.call(19) == ""
+	var l := {}
+	for j in range(20, 52):
+		var t: String = soir.call(j)
+		if t != "":
+			l[j] = t
+	var jours: Array = l.keys()
+	r.espacees = jours.size() >= 6 and range(1, jours.size()).all(func(i: int) -> bool: return jours[i] - jours[i - 1] >= 4)
+	r.une_a_la_fois = l.values().all(func(t: String) -> bool: return not "|" in t and t.begins_with("Soirée libre ? "))
+	r.jamais_trop_vite = jours.all(func(j: int) -> bool: return jours.all(func(k: int) -> bool: return j == k or absi(j - k) >= 16 or l[j] != l[k]))
+	r.varie = l.values().any(func(t: String) -> bool: return "centre technique vous engagerait" in t) and l.values().any(func(t: String) -> bool: return "est à votre portée" in t) and l.values().any(func(t: String) -> bool: return "région à découvrir" in t)
+	# vrai seulement : fait, ce n'est plus proposé
+	car.c.regions = Regions.instance.regions.map(func(x: Dictionary) -> String: return str(x.id))
+	car.c.libre = {"S": {}}
+	car.c.dipl.erase("ing")
+	Partie.argent = 100.0
+	r.rien_de_faux = not ["region", "dessin", "ingenieur", "logement"].any(func(i: String) -> bool: return SoireesLibres._idees(car).has(i))
+	car.c.soirs = SoireesLibres.etat_neuf()
+	car.c.soirs.dites = SoireesLibres._phrases(car).keys()
+	car.choisir_but(Carriere.AUCUN_BUT)
+	r.silence = soir.call(80) == ""
+	car.choisir_but("")
+	car.c.erase("regions")
+	car.c.libre = null
+	Interface.detournees = null
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; %s" % [r, " / ".join(jours.map(func(j: int) -> String: return "j%d %s" % [j, l[j]]))]]
 
 
 func _test_client_employeur() -> Array:

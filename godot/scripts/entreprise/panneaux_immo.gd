@@ -49,6 +49,8 @@ static func fiche(car: Carriere, id: String) -> Panneau:
 		return siege(car, id)
 	var im := car.immo
 	var p := Immobilier.bien(id)
+	if p.get("kind", "") == "garage" and not im.a(id):
+		car.c.stats["vu_" + id] = Partie.jour      # « Voir le garage à vendre » (Carriere._etapes_epargne)
 	var w := im.titre(id)
 	var loue: bool = w.get("mode", "") == "loc"
 	var pan := Panneau.creer(str(p.nom) + ("" if im.a(id) else " · À vendre"), "%s · vous avez %s" % [Immobilier.GENRE[p.kind], _e(Partie.argent)])
@@ -243,10 +245,8 @@ static func bureau_etudes(car: Carriere, id: String) -> Panneau:
 		champ.text = str(im.s.get("brand", ""))
 		champ.placeholder_text = "Automobiles…"
 		o.add_child(champ)
-		var garder := func(_t := "") -> void:
-			im.s.brand = champ.text.strip_edges()
-			Interface.notifier("Nom de la marque enregistré : %s." % im.s.brand if im.s.brand != "" else "Aucun nom saisi : « Automobiles Nouvelles » sera utilisé.", "bien")
-		champ.text_submitted.connect(garder)
+		var garder := _garder_le_nom.bind(car, champ)
+		champ.text_submitted.connect(func(_t: String) -> void: garder.call())
 		_fonder(car, pan, o, float(i.capital), id, champ, [["Enregistrer le nom", garder]])
 	else:
 		pan.carte(o, "Cette usine est à vendre · %s" % _e(i.prix), "Vous visitez avec l'agent de l'agence. Une fois propriétaire, vous choisirez ici le nom de votre marque.", [], [["Voir la fiche d'achat", func() -> void:
@@ -255,6 +255,13 @@ static func bureau_etudes(car: Carriere, id: String) -> Panneau:
 	pan.bouton_pied("Fermer", pan.fermer, true)
 	Interface.ouvrir(pan)
 	return pan
+
+
+## Le nom choisi avant la fondation est gardé dans la partie ; il est proposé au terrain comme au bureau d'études de l'usine.
+static func _garder_le_nom(car: Carriere, champ: LineEdit) -> void:
+	var s := car.immo.s
+	s.brand = champ.text.strip_edges()
+	Interface.notifier("Nom de la marque enregistré : %s." % s.brand if s.brand != "" else "Aucun nom saisi : « Automobiles Nouvelles » sera utilisé.", "bien")
 
 
 ## Carte « Fonder la marque » : conditions, investisseurs, bouton. `champ` = saisie du nom, ou null.
@@ -286,7 +293,8 @@ static func terrain(car: Carriere) -> Panneau:
 	champ.text = str(car.immo.s.get("brand", ""))
 	champ.placeholder_text = "Automobiles…"
 	o.add_child(champ)
-	_fonder(car, pan, o, float((ReglesCarriere.donnees().fondation as Dictionary).capital), "", champ, [])
+	_fonder(car, pan, o, float((ReglesCarriere.donnees().fondation as Dictionary).capital), "", champ, [["Enregistrer le nom", _garder_le_nom.bind(car, champ)]] if car.marque.G.is_empty() else [])
+	champ.text_submitted.connect(func(_t: String) -> void: _garder_le_nom(car, champ))
 	pan.bouton_pied("Fermer", pan.fermer, true)
 	Interface.ouvrir(pan)
 	return pan
