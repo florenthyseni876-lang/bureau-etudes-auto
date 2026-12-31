@@ -283,6 +283,9 @@ func _plan_centre(projet: bool) -> void:
 		var p := EcranConception.ouvrir_libre(car)
 		(p.e as LibreBE).charger_base("roadster")
 		p._refaire()
+		p._demander_conseil()
+		while p._conseiller.disabled:
+			await _attendre(1)
 	else:
 		MissionsBE.centre(car)
 	await _attendre(6)
