@@ -42,6 +42,11 @@ func tests() -> Array:
 		["Lumière du jour : enrobé sombre, brume au loin seulement", _test_lumiere],
 		["Réglages inchangés : le moteur ne recompile rien", _test_filtre_ombres],
 		["Nuit : tous les garages, le commissariat et la circulation des régions la suivent", _test_nuit_partout],
+		["Murs : garages, immeubles, concessions et cour vieillis, façade d'accueil propre, rien en qualité Basse", _test_murs],
+		["Verdure : trois appels en tout, basse, hors des sols, des portes et des trajets, sans image longue", _test_verdure],
+		["Ciel : des nuages à toute heure, qui n'entrent ni dans la lumière ni dans les reflets", _test_nuages],
+		["Programmes graphiques à #include : lus par load, jamais par preload (sinon fermer pendant la lecture bloque le moteur)", _test_inclusions],
+		["Sols : trottoirs des régions en dalles, repère de route pour l'usure, rien de tout cela en qualité Basse", _test_sols],
 		["Cour du studio : décor fusionné", _test_cour],
 		["Pièces fondues : formes lues une fois, mêmes sommets", _test_formes_fondues],
 		["Réserve agrandie : rayonnages visibles dans chaque garage", _test_reserve],
@@ -306,6 +311,156 @@ func _test_nuit_partout() -> Array:
 	Partie.minute = avant
 	await _images(2)
 	return [faux.is_empty(), "%d garages suivis ; en retard : %s" % [Garage.par_zone.size(), faux]]
+
+
+## Les grands murs fondus portent leur hauteur dans leurs sommets ; chaque garage sait de quel côté est sa façade d'accueil.
+func _test_murs() -> Array:
+	var faux: Array[String] = []
+	var n := Node3D.new()
+	jeu.add_child(n)
+	Outils3D.boite(n, Vector3(8, 5, 0.3), Vector3(0, 2.5, 0), Outils3D.mur_exterieur(Color.GRAY, 5.2, 0.8, 0.4))
+	Outils3D.boite(n, Vector3(1, 1, 1), Vector3(3, 0.5, 0), Outils3D.materiau(Color.GRAY, 0.8, 0.4))
+	Outils3D.fusionner(n)
+	var fondus := n.find_children("*", "MeshInstance3D", true, false)
+	var hauteurs := {}
+	for v: Vector2 in ((fondus[0] as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2] as PackedVector2Array):
+		hauteurs[snappedf(floorf(v.x * 0.5) * 0.1, 0.1)] = snappedf(fmod(v.x, 2.0), 0.01)
+	if fondus.size() != 1 or hauteurs != {5.2: 0.8, 0.0: 0.8}:
+		faux.append("mur fondu : %d maillages, hauteurs %s" % [fondus.size(), hauteurs])
+	n.queue_free()
+	for id: String in Garage.par_zone:
+		var g := Garage.de_zone(id)
+		if g and g.construit:
+			var d: Vector2 = g._mat_ext.get_shader_parameter("devant")
+			if d.distance_to(-(g.zone.n as Vector2)) > 0.01:
+				faux.append("%s : façade %s" % [id, d])
+	var avant := Reglages.qualite
+	for q: int in [0, 2]:
+		Reglages.qualite = q
+		jeu.ville.regler_usure()
+		for mat: ShaderMaterial in [jeu.ville.batiments.materiau_facade, Outils3D._materiau_couleur()]:
+			if bool(mat.get_shader_parameter("usure")) != (q > 0):
+				faux.append("usure en qualité %d" % q)
+	Reglages.qualite = avant
+	jeu.ville.regler_usure()
+	return [faux.is_empty(), "%s" % [faux.slice(0, 5)]]
+
+
+## Relit les tampons donnés au moteur : chaque plante doit être sur de l'herbe nue, et les hautes loin des portes et des entrées.
+func _test_verdure() -> Array:
+	var v := jeu.ville.verdure
+	var faux: Array[String] = []
+	var n := [0, 0, 0]
+	var pire := 0
+	for i in range(-12, 13):
+		for j in range(-12, 13):
+			var debut := Time.get_ticks_usec()
+			var t := v._semer(Vector2i(i, j))
+			pire = maxi(pire, Time.get_ticks_usec() - debut)
+			for g in 3:
+				for k in range(0, t[g].size(), 16):
+					var p := Vector2(t[g][k + 3], t[g][k + 11])
+					n[g] += 1
+					if not v.pelouse(p, 0.05):
+						faux.append("%s hors de l'herbe" % p)
+					if g < 2 and v.gene(p):
+						faux.append("%s gêne" % p)
+	if v._semer(Vector2i(3, 3)) != v._semer(Vector2i(3, 3)):
+		faux.append("tirage changeant")
+	for genre: int in [Arbres.HAIE, Arbres.Essence.BUISSON]:
+		var haut := Arbres.maillage(genre).get_aabb().end.y * (1.0 if genre == Arbres.HAIE else 0.72) + (0.0 if genre == Arbres.HAIE else 0.32)
+		if haut > Verdure.HAUTEUR_MAX + 0.25:
+			faux.append("trop haute : %.2f m" % haut)
+	var semis := v.get_children().filter(func(x: Node) -> bool: return x is MultiMeshInstance3D)
+	return [faux.is_empty() and semis.size() == 3 and n.min() > 100 and pire < 8000, "%d haies, %d arbustes, %d touffes ; case la plus longue %.1f ms ; %s" % [n[0], n[1], n[2], pire / 1000.0, faux.slice(0, 4)]]
+
+
+## Les nuages sont un décor : le passage du ciel qui éclaire la scène ne doit pas les dessiner. Leur teinte suit l'heure (jamais plus
+## clairs que l'horizon en pleine nuit) et leur texture se raccorde bord à bord.
+func _test_nuages() -> Array:
+	var faux: Array[String] = []
+	var ciel := jeu.ciel
+	if not ciel.ciel_mat.shader.code.contains("if (!AT_CUBEMAP_PASS"):
+		faux.append("les nuages éclairent la scène")
+	var bruit := ciel.ciel_mat.get_shader_parameter("bruit") as NoiseTexture2D
+	if bruit == null or not bruit.seamless:
+		faux.append("texture absente ou à couture")
+	var clarte: Array[float] = []
+	for m: float in [780.0, 1190.0, 1380.0]:
+		ciel.regler_heure(m)
+		var clair: Color = ciel.ciel_mat.get_shader_parameter("nuage_clair")
+		var ombre: Color = ciel.ciel_mat.get_shader_parameter("nuage_ombre")
+		clarte.append(clair.get_luminance())
+		if ombre.get_luminance() >= clair.get_luminance():
+			faux.append("dessous plus clair que le dessus à %.0f h" % (m / 60.0))
+		if not ciel.environnement.fog_light_color.is_equal_approx(ciel.ciel_mat.get_shader_parameter("horizon")):
+			faux.append("la brume n'a plus la teinte de l'horizon")
+	if clarte[2] > 0.2 or clarte[0] < 0.8:
+		faux.append("teintes %s" % [clarte])
+	ciel.regler_heure(Partie.minute)
+	return [faux.is_empty(), "clarté midi, couchant, nuit : %s ; %s" % [clarte, faux]]
+
+
+## Godot 4.7.2 : un programme qui en inclut un autre, lu par le fil de lecture du démarrage (EcranDemarrage), laisse le moteur bloqué
+## à la fermeture. `load` le lit plus tard, sur le fil principal.
+func _test_inclusions() -> Array:
+	var avec: Array[String] = []
+	var faux: Array[String] = []
+	var scripts: Array[String] = []
+	var dossiers: Array[String] = ["res://scripts"]
+	while not dossiers.is_empty():
+		var d: String = dossiers.pop_back()
+		for sous in DirAccess.get_directories_at(d):
+			dossiers.append(d.path_join(sous))
+		for f in DirAccess.get_files_at(d):
+			if f.get_extension() == "gdshader" and "#include" in FileAccess.get_file_as_string(d.path_join(f)):
+				avec.append(f)
+			elif f.get_extension() == "gd":
+				scripts.append(d.path_join(f))
+	for f in scripts:
+		for ligne in FileAccess.get_file_as_string(f).split("\n"):
+			if "preload(" in ligne and avec.any(func(x: String) -> bool: return ("/" + x) in ligne):
+				faux.append("%s : %s" % [f.get_file(), ligne.strip_edges()])
+	return [faux.is_empty() and avec.size() >= 5, "%d programmes à #include ; %s" % [avec.size(), faux]]
+
+
+## Trottoirs en grandes bandes blanches, ou usure posée de travers : elle suit l'abscisse et l'écart à l'axe donnés à chaque sommet.
+func _test_sols() -> Array:
+	var faux: Array[String] = []
+	var ch := Chemin.new(PackedVector2Array([Vector2(1000, 20), Vector2(1000, 60)]))
+	var m := RouteMaillage.new()
+	m._rue(ch, 0.0, 40.0)
+	m.dalle(Rect2(1010, 20, 9, 9), 0.02, Color(0.15, 0.15, 0.155, 1.0))
+	var t := m.st_route.commit().surface_get_arrays(0)
+	var vus := {}
+	for i in (t[Mesh.ARRAY_VERTEX] as PackedVector3Array).size():
+		var p: Vector3 = t[Mesh.ARRAY_VERTEX][i]
+		var uv: Vector2 = t[Mesh.ARRAY_TEX_UV][i]
+		var c: Color = t[Mesh.ARRAY_COLOR][i]
+		var ecart := absf(p.x - 1000.0)
+		if (t[Mesh.ARRAY_NORMAL][i] as Vector3).y < 0.5:
+			continue
+		if p.x > 1008.0:
+			vus["cour"] = true
+			if absf(c.a - RouteMaillage.SANS_VOIES) > 0.01:
+				faux.append("cour prise pour une route")
+		elif c.a > 0.1:
+			vus["route" if c.a > 0.9 else "dalles"] = true
+			if absf(absf(uv.y) - ecart) > 0.02:
+				faux.append("écart %.2f à %.2f m de l'axe" % [uv.y, ecart])
+			if c.a < 0.9 and c.r > 0.5:
+				faux.append("trottoir blanc")
+	m.corps.free()
+	var avant := Reglages.qualite
+	for q: int in [0, 2]:
+		Reglages.qualite = q
+		jeu.ville.regler_usure()
+		for mat: ShaderMaterial in [jeu.ville.materiau_sol, RouteMaillage.materiau_route]:
+			if bool(mat.get_shader_parameter("usure")) != (q > 0):
+				faux.append("usure en qualité %d" % q)
+	Reglages.qualite = avant
+	jeu.ville.regler_usure()
+	return [faux.is_empty() and vus.size() == 3, "matières vues : %s ; %s" % [vus.keys(), faux.slice(0, 4)]]
 
 
 ## Donner au moteur la finesse des ombres le fait tout recompiler, même inchangée : seulement quand elle change.

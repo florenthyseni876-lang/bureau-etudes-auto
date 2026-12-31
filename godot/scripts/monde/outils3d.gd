@@ -29,6 +29,16 @@ static func materiau(couleur: Color, rugosite: float = 0.8, metal: float = 0.0, 
 	return m
 
 
+## Grand mur extérieur uni, de `haut` mètres : une fois fondu (fusionner), il porte coulures, joints et grilles (salissures.gdshaderinc).
+static func mur_exterieur(couleur: Color, haut: float, rugosite: float = 0.8, metal: float = 0.0) -> StandardMaterial3D:
+	var cle := "mur %s %.1f %.2f %.2f" % [couleur.to_html(), haut, rugosite, metal]
+	if not _cache_materiaux.has(cle):
+		var m := materiau(couleur, rugosite, metal).duplicate() as StandardMaterial3D
+		m.set_meta("mur", haut)
+		_cache_materiaux[cle] = m
+	return _cache_materiaux[cle]
+
+
 ## Boîte visible (sans collision), centrée en `pos`. Maillage partagé entre les boîtes de même taille : ne pas le modifier.
 static func boite(parent: Node, taille: Vector3, pos: Vector3, mat: Material, nom: String = "") -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
@@ -199,6 +209,11 @@ static func fusionner_par_tranches(racine: Node3D, garder: Array = []) -> void:
 			return
 
 
+## Murs extérieurs fondus : vieillis ou non (appelé par Ville.regler_usure).
+static func regler_usure(oui: bool) -> void:
+	_materiau_couleur().set_shader_parameter("usure", oui)
+
+
 ## 0 = jour, 1 = nuit : les enseignes et les fonds lumineux fusionnés s'éclairent (appelé par Ville.regler_nuit).
 static func regler_nuit(n: float) -> void:
 	_nuit = n
@@ -209,7 +224,7 @@ static func regler_nuit(n: float) -> void:
 static func _materiau_couleur() -> ShaderMaterial:
 	if _couleur == null:
 		_couleur = ShaderMaterial.new()
-		_couleur.shader = preload("res://scripts/monde/couleur_sommets.gdshader")
+		_couleur.shader = load("res://scripts/monde/couleur_sommets.gdshader") as Shader
 		_couleur.set_shader_parameter("nuit", _nuit)
 	return _couleur
 
@@ -268,6 +283,8 @@ static func _fusion_ajouter(n: Node, inverse: Transform3D, garder: Array, groupe
 		couleur = sm.albedo_color
 		rugo_metal = Vector2(sm.roughness, sm.metallic)
 		rugo_metal.y = minf(sm.metallic, 1.0) + 2.0 * roundf(em * 4.0)
+		if sm.has_meta("mur"):
+			rugo_metal.x = minf(sm.roughness, 0.99) + 2.0 * roundf(float(sm.get_meta("mur")) * 10.0)
 		mat = _materiau_couleur()
 	var deja := mat == _couleur                 # maillage déjà fondu : il garde ses matières
 	cle = "%d|%.1f|%d" % [mat.get_instance_id(), mi.visibility_range_end, mi.cast_shadow]

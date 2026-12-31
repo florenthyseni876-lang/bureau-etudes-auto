@@ -10,7 +10,11 @@ const ASPHALTE := Color(0.088, 0.088, 0.095, 1.0)
 const ACCOTEMENT := Color(0.14, 0.14, 0.147, 1.0)   ## js/45rn : LIGHT (bande d'arrêt, accotement)
 const BLANC := Color(0.86, 0.86, 0.82, 0.0)
 const HERBE := Color(0.16, 0.28, 0.065, 0.0)
-const BETON := Color(0.78, 0.77, 0.74, 0.0)
+const BETON := Color(0.47, 0.46, 0.43, 0.0)
+const TROTTOIR := Color(0.33, 0.315, 0.29, DALLES)
+## Matières de route.gdshader, portées par l'alpha du sommet.
+const SANS_VOIES := 0.75            ## enrobé d'une cour ou d'un carrefour
+const DALLES := 0.25                ## trottoir et bordure
 const Y_ROUTE := 0.035
 const Y_MARQUE := 0.045
 
@@ -27,6 +31,7 @@ var _vide := true
 
 func _init() -> void:
 	st_route.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st_route.set_uv(Vector2.ZERO)
 	st_metal.begin(Mesh.PRIMITIVE_TRIANGLES)
 	st_beton.begin(Mesh.PRIMITIVE_TRIANGLES)
 	corps = StaticBody3D.new()
@@ -34,7 +39,8 @@ func _init() -> void:
 	corps.collision_mask = 0
 	if materiau_route == null:
 		materiau_route = ShaderMaterial.new()
-		materiau_route.shader = preload("res://scripts/regions/route.gdshader")
+		materiau_route.shader = load("res://scripts/regions/route.gdshader") as Shader
+		materiau_route.set_shader_parameter("usure", Reglages.qualite > 0)
 		materiau_metal = StandardMaterial3D.new()
 		materiau_metal.vertex_color_use_as_albedo = true
 		materiau_metal.metallic = 0.7
@@ -77,27 +83,49 @@ func terminer(parent: Node3D, distance: float = 0.0) -> int:
 
 # ═══════════ Primitives ═══════════
 
-func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+## Quadrilatère de la chaussée. `voies` : abscisses de a-b et de c-d, écarts à l'axe de a-d et de b-c ; sans elles, l'enrobé est
+## celui d'une cour (repère du monde).
+func _quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color, voies := Vector4.INF) -> void:
+	var ua := Vector2(a.x, a.z)
+	var ub := Vector2(b.x, b.z)
+	var uc := Vector2(c.x, c.z)
+	var ud := Vector2(d.x, d.z)
+	if voies.is_finite():
+		ua = Vector2(voies.x, voies.z)
+		ub = Vector2(voies.x, voies.w)
+		uc = Vector2(voies.y, voies.w)
+		ud = Vector2(voies.y, voies.z)
+	elif col.a > SANS_VOIES:
+		col.a = SANS_VOIES
+	st_route.set_color(col)
+	st_route.set_normal(Vector3.UP)
 	# face vers le haut (normale +y), sens horaire vu de dessus comme Outils3D.st_boite
-	st.set_color(col)
-	st.set_normal(Vector3.UP)
-	st.add_vertex(a)
+	_sommet(a, ua)
 	if (b - a).cross(d - a).y < 0.0:
-		st.add_vertex(b)
-		st.add_vertex(c)
-		st.add_vertex(a)
-		st.add_vertex(c)
-		st.add_vertex(d)
+		_sommet(b, ub)
+		_sommet(c, uc)
+		_sommet(a, ua)
+		_sommet(c, uc)
+		_sommet(d, ud)
 	else:
-		st.add_vertex(c)
-		st.add_vertex(b)
-		st.add_vertex(a)
-		st.add_vertex(d)
-		st.add_vertex(c)
+		_sommet(c, uc)
+		_sommet(b, ub)
+		_sommet(a, ua)
+		_sommet(d, ud)
+		_sommet(c, uc)
 
 
-## Ruban le long d'un chemin : bandes [a, b, y, couleur] (décalages à droite du sens de parcours).
+func _sommet(p: Vector3, uv: Vector2) -> void:
+	st_route.set_uv(uv)
+	st_route.add_vertex(p)
+
+
+## Ruban le long d'un chemin : bandes [a, b, y, couleur] (décalages à droite du sens de parcours). Le dessin de l'enrobé attend
+## l'axe entre deux voies de 3,5 m : cinquième valeur d'une bande, sa position quand ce n'est pas celle du chemin.
 func ruban(ch: Chemin, bandes: Array, s0: float, s1: float, pas: float = 10.0) -> void:
+	# chaque route commence ailleurs dans le tirage de l'usure
+	var depart := roundf(fposmod(ch.pts[0].x * 7.3 + ch.pts[0].y * 3.1, 900.0))
+	var u := 0.0
 	# un seul calcul d'axe et de normale par abscisse, partagé par toutes les bandes
 	var axe0 := Vector2.ZERO
 	var nor0 := Vector2.ZERO
@@ -116,8 +144,11 @@ func ruban(ch: Chemin, bandes: Array, s0: float, s1: float, pas: float = 10.0) -
 				var p1 := axe0 + nor0 * o1
 				var q0 := axe + nor * o0
 				var q1 := axe + nor * o1
-				_quad(st_route, Vector3(p0.x, y, p0.y), Vector3(p1.x, y, p1.y), Vector3(q1.x, y, q1.y), Vector3(q0.x, y, q0.y), b[3])
+				var axe_voies: float = b[4] if b.size() > 4 else 0.0
+				_quad(Vector3(p0.x, y, p0.y), Vector3(p1.x, y, p1.y), Vector3(q1.x, y, q1.y), Vector3(q0.x, y, q0.y), b[3],
+					Vector4(depart + u, depart + s, o0 - axe_voies, o1 - axe_voies))
 		premier = false
+		u = s
 		axe0 = axe
 		nor0 = nor
 	_vide = false
@@ -206,7 +237,7 @@ func glissiere(ch: Chemin, o: float, s0: float, s1: float) -> void:
 
 
 ## Muret de béton (js/45rt : wall) centré sur o.
-func muret(ch: Chemin, o: float, h: float, larg: float, s0: float, s1: float, col: Color = Color(0.79, 0.79, 0.77)) -> void:
+func muret(ch: Chemin, o: float, h: float, larg: float, s0: float, s1: float, col: Color = Color(0.5, 0.49, 0.46)) -> void:
 	var st := ch.stations(10.0, s0, s1)
 	for i in st.size() - 1:
 		var a := ch.pos(st[i], o)
@@ -238,7 +269,8 @@ func surface(e: Dictionary, s0: float = 0.0, s1: float = -1.0) -> void:
 		"chemin":
 			ruban(ch, [[-2.1, 2.1, Y_ROUTE, Color(0.68, 0.6, 0.48, 0.0)]], s0, s1)
 		"bretelle":
-			ruban(ch, [[-3.6, 3.6, Y_ROUTE, ASPHALTE], [3.6, 4.4, Y_ROUTE, ACCOTEMENT], [-4.4, -3.6, Y_ROUTE, ACCOTEMENT]], s0, s1, 8.0)
+			var une_voie := Color(ASPHALTE, SANS_VOIES)
+			ruban(ch, [[-3.6, 3.6, Y_ROUTE, une_voie], [3.6, 4.4, Y_ROUTE, ACCOTEMENT], [-4.4, -3.6, Y_ROUTE, ACCOTEMENT]], s0, s1, 8.0)
 			ruban(ch, [[-3.5, -3.38, Y_MARQUE, BLANC], [3.38, 3.5, Y_MARQUE, BLANC]], s0, s1, 8.0)
 
 
@@ -248,7 +280,7 @@ func _autoroute(e: Dictionary, ch: Chemin, s0: float, s1: float) -> void:
 		for b: Array in [[2.0, 2.6, ACCOTEMENT], [2.6, 9.6, ASPHALTE], [9.6, 12.0, ACCOTEMENT]]:
 			var x: float = b[0] * sd
 			var y: float = b[1] * sd
-			bandes.append([minf(x, y), maxf(x, y), Y_ROUTE, b[2]])
+			bandes.append([minf(x, y), maxf(x, y), Y_ROUTE, b[2], sd * 6.1])
 	ruban(ch, bandes, s0, s1)
 	var lignes: Array = []
 	for sd: float in [1.0, -1.0]:
@@ -291,8 +323,9 @@ func _deux_sens(e: Dictionary, ch: Chemin, s0: float, s1: float, w: float, accot
 
 
 func _rue(ch: Chemin, s0: float, s1: float) -> void:
-	ruban(ch, [[-3.5, 3.5, Y_ROUTE, ASPHALTE], [3.55, 6.1, 0.13, Color(0.66, 0.64, 0.61, 0.0)], [-6.1, -3.55, 0.13, Color(0.66, 0.64, 0.61, 0.0)],
-		[3.5, 3.75, 0.15, BETON], [-3.75, -3.5, 0.15, BETON]], s0, s1, 12.0)
+	var bordure := Color(BETON, DALLES)
+	ruban(ch, [[-3.5, 3.5, Y_ROUTE, ASPHALTE], [3.55, 6.1, 0.13, TROTTOIR], [-6.1, -3.55, 0.13, TROTTOIR],
+		[3.5, 3.75, 0.15, bordure], [-3.75, -3.5, 0.15, bordure]], s0, s1, 12.0)
 	# faces verticales : bordure côté chaussée, chant du trottoir côté jardins
 	for sd: float in [1.0, -1.0]:
 		_chant(ch, sd * 3.5, 0.15, -sd, s0, s1, BETON * 0.9)
@@ -302,7 +335,9 @@ func _rue(ch: Chemin, s0: float, s1: float) -> void:
 
 ## Dalle plate d'un seul tenant (sol d'une cour, d'un quai).
 func dalle(r: Rect2, y: float, col: Color) -> void:
-	_quad(st_route, Vector3(r.position.x, y, r.position.y), Vector3(r.end.x, y, r.position.y), Vector3(r.end.x, y, r.end.y), Vector3(r.position.x, y, r.end.y), col)
+	if Regions.instance:
+		Regions.instance.paves.append(r)
+	_quad(Vector3(r.position.x, y, r.position.y), Vector3(r.end.x, y, r.position.y), Vector3(r.end.x, y, r.end.y), Vector3(r.position.x, y, r.end.y), col)
 
 
 const COUR := 9.0              ## m de profondeur devant la façade
@@ -402,7 +437,7 @@ func raccord_ville(e: Dictionary) -> void:
 		var b0 := ch.pos(st[i], w0)
 		var a1 := ch.pos(st[i + 1], -w1)
 		var b1 := ch.pos(st[i + 1], w1)
-		_quad(st_route, Vector3(a0.x, Y_ROUTE, a0.y), Vector3(b0.x, Y_ROUTE, b0.y), Vector3(b1.x, Y_ROUTE, b1.y), Vector3(a1.x, Y_ROUTE, a1.y), ASPHALTE)
+		_quad(Vector3(a0.x, Y_ROUTE, a0.y), Vector3(b0.x, Y_ROUTE, b0.y), Vector3(b1.x, Y_ROUTE, b1.y), Vector3(a1.x, Y_ROUTE, a1.y), ASPHALTE)
 	pointilles(ch, 0.0, 0.14, 3.0, 9.0, 0.0, l)
 
 
@@ -416,9 +451,9 @@ func placette(n: Dictionary) -> void:
 		var p0 := c + Vector3(cos(a0), 0, sin(a0)) * r
 		var p1 := c + Vector3(cos(a1), 0, sin(a1)) * r
 		for p: Vector3 in [c, p0, p1]:
-			st_route.set_color(ASPHALTE)
+			st_route.set_color(Color(ASPHALTE, SANS_VOIES))
 			st_route.set_normal(Vector3.UP)
-			st_route.add_vertex(p)
+			_sommet(p, Vector2(p.x, p.z))
 
 
 ## Giratoire (js/45rn : hubSurface) : anneau, marquages, bordure surélevée, îlot bombé, collider de l'îlot.
@@ -447,7 +482,7 @@ func _couronne(h: Dictionary, r0: float, r1: float, y: float, col: Color, a0: fl
 	for i in n:
 		var a := lerpf(a0, a1, float(i + 1) / n)
 		var v := Vector3(cos(a), 0, sin(a))
-		_quad(st_route, c + u * r0, c + u * r1, c + v * r1, c + v * r0, col)
+		_quad(c + u * r0, c + u * r1, c + v * r1, c + v * r0, col)
 		u = v
 
 
@@ -460,7 +495,7 @@ func giratoire_ilot(h: Dictionary) -> void:
 		var a1 := TAU * (i + 1) / 36.0
 		var p0 := c + Vector2(cos(a0), sin(a0)) * (ri - 0.75)
 		var p1 := c + Vector2(cos(a1), sin(a1)) * (ri - 0.75)
-		_poutre(st_beton, p0, p1, 0.0, 0.42, 0.5, Color(0.84, 0.83, 0.8))
+		_poutre(st_beton, p0, p1, 0.0, 0.42, 0.5, BETON)
 		_collision(p0, p1, 0.6, 0.6)
 	# îlot : pelouse bombée
 	var r := ri - 1.0
