@@ -42,7 +42,7 @@ const TYPES := {
 	"lacher": {"de": "invite", "champs": {}},
 	"action": {"de": "invite", "champs": {"n": ["i", 1, 1 << 40], "f": ["t", 16], "o": ["t", 24], "a": ["t", 4000]}},      # `a` : un panier (JSON) pour « commander »
 	"reponse": {"de": "hote", "champs": {"n": ["i", 0, 1 << 40], "f": ["t", 80], "r": ["t", 300]}},
-	"note": {"de": "hote", "champs": {"txt": ["t", 400], "genre": ["t", 12]}},
+	"note": {"de": "hote", "champs": {"txt": ["t", 400], "genre": ["t", 12]}, "facultatif": {"cle": ["t", 12]}},
 	"heure": {"de": "hote", "champs": {"j": ["i", 0, 1000000], "mn": ["n", 0.0, 1440.0]}},
 	"garage": {"de": "hote", "champs": {"rep": ["n", 0.0, 100.0], "zone": ["t", 24], "emploi": ["d", 2000],
 		"mains": ["l", 40], "outils": ["d", 500], "xp": ["d", 1000], "stock": ["d", 8000],

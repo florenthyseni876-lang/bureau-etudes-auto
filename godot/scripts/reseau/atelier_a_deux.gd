@@ -154,7 +154,7 @@ func message(m: Dictionary) -> void:
 		"reponse":
 			_reponse(m)
 		"note":
-			Interface.notifier(m.txt, m.genre)
+			Interface.notifier(m.txt, m.genre, str(m.get("cle", "")))
 			if str(m.txt).begins_with(BilanJournee.RENDUE_CHEZ_AMI):
 				BilanJournee.chez_ami(jeu.get_meta("carriere"), session.ami, 1, 0.0)
 		"heure":
@@ -227,12 +227,15 @@ func _a_sa_place(faire: Callable, o: Dictionary = {}) -> Variant:
 		Interface.notifier(t, "info")
 	_a_annoncer.clear()
 	for n: Array in notes:
-		session.envoyer("note", {"txt": MessagesReseau.sans_controle(str(n[0])).left(400), "genre": str(n[1]).left(12)})
+		session.envoyer("note", {"txt": MessagesReseau.sans_controle(str(n[0])).left(400), "genre": str(n[1]).left(12), "cle": str(n[2]).left(12)})
 	return r
 
 
 ## Chacun apprend ce que l'autre prend en charge ou rend.
 func _annoncer(nom: String, d: Dictionary) -> void:
+	if nom == "atelier:annonce":            # l'accueil est à tous les deux : la file, un client qui s'impatiente ou s'en va
+		session.envoyer("note", {"txt": MessagesReseau.sans_controle(d.texte).left(400), "genre": d.genre, "cle": d.cle})
+		return
 	var t := ""
 	match nom:
 		"atelier:travail_accepte":
@@ -1027,7 +1030,7 @@ func _lire_ordre(m: Dictionary) -> void:
 			var s: Dictionary = a._scene[o.id]
 			s.client.queue_free()
 			s.client = null
-			Interface.notifier("%s arrive avec sa %s." % [o.client, a.nom_voiture(o)], "info")
+			Interface.notifier("%s arrive %s : %s" % [o.client, StockAtelier.au(a.garages[o.zone].nom), a.demande_dite(o)], "info")
 		return
 	# même dictionnaire (les points et les gestes le tiennent) : on remplace son contenu
 	var avant: String = ici.etat

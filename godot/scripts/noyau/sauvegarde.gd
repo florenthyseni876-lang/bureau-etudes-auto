@@ -222,7 +222,7 @@ func sauvegarder(chemin: String = "") -> bool:
 		Interface.notifier("Sauvegarde impossible : disque plein ou dossier protégé.", "attention")
 		return false
 	apres_sauvegarde.emit()
-	Interface.notifier("Partie enregistrée.", "info")
+	Interface.signaler("✓ Partie enregistrée")
 	return true
 
 

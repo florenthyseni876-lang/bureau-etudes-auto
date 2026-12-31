@@ -404,7 +404,8 @@ simulation ignore tout cela. `OmbresVille` : une tache douce au sol par voiture 
 nuit) et l'ombre du soleil pour les 4 (Haute) ou 8 (Ultra) plus proches, portée par une caisse simple invisible (un lot). `LotsVrais` dessine ces
 vrais modèles pour une liste de voitures ; `GareesRegions` (nœud `Garees` de `Regions`) s'en sert pour les voitures garées des régions, avec
 ses propres `NOMBRES` : la caisse remplacée reste dans son lot fixe, invisible sauf pour l'ombre (INSTANCE_CUSTOM.a = `CACHEE`).
-`TraficRegions` fait de même (`NOMBRES`, `ombres`) ; ses camions restent en caisse simple, avec leur tache. Les routes des régions sont à plat : tout y
+`TraficRegions` fait de même (`NOMBRES`, `ombres`) ; ses camions ont leur propre dessinateur (`lourds`, `NOMBRES_LOURDS`)
+et leurs formes dans `CorpsLourds` (deux finesses, trois remorques) ; leur ombre du soleil vient de boîtes (`OmbresVille`). Les routes des régions sont à plat : tout y
 roule à `Y_ROUTE`, un essai le vérifie dans le relief.
 
 La nuit, tout le bloc optique d'un vrai modèle s'éclaire (rôles `BLOC_AVANT`, `BLOC_ARRIERE` : sombres le jour) et `LotsVrais` ajoute un halo

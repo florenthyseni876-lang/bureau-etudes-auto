@@ -2596,6 +2596,7 @@ func _test_buts() -> Array:
 		await _images(12)
 	r.parti = car.c.emp == "aucun" and car.c.coin
 	# réponse à un bouton : devant la fenêtre, et elle suit la fenêtre qui la remplace
+	Interface.effacer_notifications()
 	Interface.notifier("Essai de message.", "bien")
 	Interface.fermer_tout()
 	PanneauxAtelier.comptoir(a, "garage1")            # la fenêtre s'ouvre après le message

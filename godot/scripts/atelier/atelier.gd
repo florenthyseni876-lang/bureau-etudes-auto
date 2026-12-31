@@ -529,7 +529,7 @@ func faire_venir_client(instantane: bool = false, options: Dictionary = {}, zone
 	_scene[ordre.id].conducteur = conducteur
 	conducteur.demarrer(v, chemin.slice(1), cap)
 	conducteur.termine.connect(_client_descend.bind(ordre), CONNECT_ONE_SHOT)
-	Interface.notifier("%s arrive %s avec sa %s : %s" % [ordre.client, StockAtelier.au(g.nom), nom_voiture(ordre), demande_dite(ordre)], "info")
+	Interface.notifier("%s arrive %s : %s" % [ordre.client, StockAtelier.au(g.nom), demande_dite(ordre)], "info")      # la voiture se voit, et son nom est au comptoir
 	return ordre
 
 
@@ -934,7 +934,8 @@ func accepter(o: Dictionary = {}) -> void:
 	confier(o)
 	jeu.bruitages.jouer("fait")
 	Partie.emettre("atelier:travail_accepte", {"client": o.client, "travail": o.nom, "ordre": o})
-	Interface.notifier("%s vous confie sa %s : %s" % [o.client, nom_voiture(o), demande_dite(o)], "info")
+	if int(stats.rendues) == 0:      # ensuite, la fiche de travail qui s'ouvre le dit déjà
+		Interface.notifier("%s vous confie sa %s : %s" % [o.client, nom_voiture(o), demande_dite(o)], "info")
 
 
 ## Le client a donné ses clés : gestes, portières, et il va attendre dans la cour.
@@ -1379,10 +1380,10 @@ func _minute() -> void:
 		if att > ReglesAtelier.PATIENCE:
 			file.erase(w)
 			reputation = clampf(ReglesAtelier.r2(reputation - 1.0), 0.0, 100.0)
-			Interface.notifier(ReglesAtelier.accord(w.client, "%s est reparti(e) : trop d'attente à l'accueil.") % w.client, "attention")
+			_annoncer(ReglesAtelier.accord(w.client, "%s est reparti(e) : trop d'attente à l'accueil.") % w.client, "attention")
 		elif att > ReglesAtelier.PATIENCE * 0.66 and not w.get("warn", false):
 			w["warn"] = true
-			Interface.notifier("%s s'impatiente à l'accueil : libérez un pont rapidement." % w.client, "attention")
+			_annoncer("%s s'impatiente à l'accueil : libérez un pont rapidement." % w.client, "attention")
 	if Partie.minute >= ReglesAtelier.FERMETURE and not file.is_empty() and not _file_nuit:
 		_file_nuit = true
 		Interface.notifier("Fermeture : %s demain à l'ouverture." % ("les clients en attente laissent leurs clés, ils reviendront" if file.size() > 1 else "le client en attente laisse ses clés, il reviendra"), "info")
@@ -1411,7 +1412,7 @@ func _minute() -> void:
 			var noms: Array = Catalogues.donnees("travaux").get("noms_clients", ["Dupuis"])
 			var w := {"client": "%s %s" % [ReglesAtelier.CIVILITES[_rng.randi() % 5], noms[_rng.randi() % noms.size()]], "ot": t_ouvert(), "zone": zone}
 			file.append(w)
-			Interface.notifier("%s attend à l'accueil (%d en attente)." % [w.client, file.size()], "info")
+			_dire_la_file(w.client)
 		return
 	if _voiture_prete({}, zone):
 		faire_venir_client(false, {}, zone)
@@ -1419,6 +1420,21 @@ func _minute() -> void:
 		_en_chemin = zone
 
 
+## Un client de plus attend : dit quand la file s'allonge, puis au plus toutes les deux heures. La fiche et le comptoir la montrent toujours.
+func _dire_la_file(client: String) -> void:
+	var t := t_abs()
+	if file.size() == 1 or file.size() > int(_file_dite[0]) or t - float(_file_dite[1]) >= 120.0 or t < float(_file_dite[1]):
+		_file_dite = [file.size(), t]
+		_annoncer("%s attend à l'accueil." % client if file.size() == 1 else "%d clients attendent à l'accueil." % file.size(), "info", "file")
+
+
+## Message qui concerne tout le garage : à deux, l'autre joueur le reçoit aussi (AtelierADeux).
+func _annoncer(texte: String, genre: String, cle := "") -> void:
+	Interface.notifier(texte, genre, cle)
+	Partie.emettre("atelier:annonce", {"texte": texte, "genre": genre, "cle": cle})
+
+
+var _file_dite := [0, -1e9]      ## [clients dans la file, heure] la dernière fois qu'elle a été dite
 var _file_nuit := false          ## les clients de la file ont laissé leurs clés pour la nuit : dit une fois par soir (js/41 fileNuit)
 var _en_chemin := ""             ## garage dont le prochain client attend que sa voiture soit calculée
 

@@ -56,6 +56,19 @@ func _test_atelier_etat() -> Array:
 	await _images(30)
 	var siennes: Array = (await b.dire("agir", ["vues", "garage1", ""]))[0]
 	r.partage = siennes == ["huile", "filtre_huile"] and not a.besoins("garage1")[0].has("huile") and a.a_ami(o2) and not a.a_ami(o) and a.travail_auto(o2) == "Tom s'occupe de cette voiture."
+	# l'accueil est à tous les deux : l'invité apprend que la file s'allonge, un seul message, et qu'un client s'impatiente
+	for n in 2:
+		a.file.append({"client": "Mme Essai", "ot": a.t_ouvert(), "zone": o.zone})
+		a._dire_la_file("Mme Essai")
+	a._annoncer("Mme Essai s'impatiente à l'accueil : libérez un pont rapidement.", "attention")
+	a.file.clear()
+	r.file_dite = false
+	for k in 40:
+		var l: Array = (await b.dire("lire", [])).notes
+		if "2 clients attendent à l'accueil." in l and l.any(func(x: String) -> bool: return "s'impatiente" in x):
+			r.file_dite = not "Mme Essai attend à l'accueil." in l and l.size() <= 3
+			break
+		await _images(3)
 	a._faire_partir(o)
 	r.repart = not (await _vu(b, func(x: Dictionary) -> bool: return not x.ordres.has(o.id) or x.ordres[o.id].etat == "depart")).is_empty()
 	b.queue_free()

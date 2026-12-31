@@ -171,7 +171,7 @@ func _regler_fov(cible: float, delta: float) -> void:
 func vue_suivante() -> void:
 	var i := VUES.find(mode)
 	changer_mode(VUES[(i + 1) % VUES.size()])
-	Interface.notifier(NOMS_VUES[mode])
+	Interface.notifier(NOMS_VUES[mode], "info", "vue")
 
 
 func _interieur(delta: float) -> void:
