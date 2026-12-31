@@ -43,6 +43,7 @@ func tests() -> Array:
 		["Réglages inchangés : le moteur ne recompile rien", _test_filtre_ombres],
 		["Nuit : tous les garages, le commissariat et la circulation des régions la suivent", _test_nuit_partout],
 		["Programmes graphiques à #include : lus par load, jamais par preload (sinon fermer pendant la lecture bloque le moteur)", _test_inclusions],
+		["Ciel : des nuages à toute heure, qui n'entrent ni dans la lumière ni dans les reflets", _test_nuages],
 		["Sols : trottoirs des régions en dalles, repère de route pour l'usure, rien de tout cela en qualité Basse", _test_sols],
 		["Cour du studio : décor fusionné", _test_cour],
 		["Pièces fondues : formes lues une fois, mêmes sommets", _test_formes_fondues],
@@ -330,6 +331,30 @@ func _test_inclusions() -> Array:
 			if "preload(" in ligne and avec.any(func(x: String) -> bool: return ("/" + x) in ligne):
 				faux.append("%s : %s" % [f.get_file(), ligne.strip_edges()])
 	return [faux.is_empty() and avec.size() >= 5, "%d programmes à #include ; %s" % [avec.size(), faux]]
+## Les nuages sont un décor : le passage du ciel qui éclaire la scène ne doit pas les dessiner. Leur teinte suit l'heure (jamais plus
+## clairs que l'horizon en pleine nuit) et leur texture se raccorde bord à bord.
+func _test_nuages() -> Array:
+	var faux: Array[String] = []
+	var ciel := jeu.ciel
+	if not ciel.ciel_mat.shader.code.contains("if (!AT_CUBEMAP_PASS"):
+		faux.append("les nuages éclairent la scène")
+	var bruit := ciel.ciel_mat.get_shader_parameter("bruit") as NoiseTexture2D
+	if bruit == null or not bruit.seamless:
+		faux.append("texture absente ou à couture")
+	var clarte: Array[float] = []
+	for m: float in [780.0, 1190.0, 1380.0]:
+		ciel.regler_heure(m)
+		var clair: Color = ciel.ciel_mat.get_shader_parameter("nuage_clair")
+		var ombre: Color = ciel.ciel_mat.get_shader_parameter("nuage_ombre")
+		clarte.append(clair.get_luminance())
+		if ombre.get_luminance() >= clair.get_luminance():
+			faux.append("dessous plus clair que le dessus à %.0f h" % (m / 60.0))
+		if not ciel.environnement.fog_light_color.is_equal_approx(ciel.ciel_mat.get_shader_parameter("horizon")):
+			faux.append("la brume n'a plus la teinte de l'horizon")
+	if clarte[2] > 0.2 or clarte[0] < 0.8:
+		faux.append("teintes %s" % [clarte])
+	ciel.regler_heure(Partie.minute)
+	return [faux.is_empty(), "clarté midi, couchant, nuit : %s ; %s" % [clarte, faux]]
 
 
 ## Trottoirs en grandes bandes blanches, ou usure posée de travers : elle suit l'abscisse et l'écart à l'axe donnés à chaque sommet.

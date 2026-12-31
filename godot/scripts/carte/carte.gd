@@ -203,13 +203,9 @@ func _faisceau() -> void:
 	cm.cap_bottom = false
 	cm.radial_segments = 16
 	faisceau.mesh = cm
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(1.0, 0.78, 0.13, 0.28)
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.no_depth_test = false
-	m.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://scripts/carte/faisceau.gdshader")
+	m.set_shader_parameter("hauteur", cm.height)
 	faisceau.material_override = m
 	faisceau.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	faisceau.visible = false
@@ -273,6 +269,7 @@ func _process(delta: float) -> void:
 		faisceau.visible = r.x != INF and p.distance_to(r) > 12.0
 		if faisceau.visible:
 			faisceau.global_position = Vector3(r.x, 20.0, r.y)
+			(faisceau.material_override as ShaderMaterial).set_shader_parameter("nuit", Partie.nuit)
 	# touche M : grande carte
 	# (pas dans l'image où la touche vient de la refermer)
 	if InputMap.has_action("carte") and Input.is_action_just_pressed("carte") and not get_tree().paused and not Interface.bloque_le_jeu() \
