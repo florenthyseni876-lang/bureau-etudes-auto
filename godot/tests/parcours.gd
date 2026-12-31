@@ -28,6 +28,8 @@ var cherchees := 0
 var investi := 0.0
 var equipe_rendues := 0
 var sans_pont := 0                    ## minutes où une voiture était prête à réparer, mais aucun pont libre
+var soir_sans_pont := 0               ## dont le soir, garage fermé
+var depots_faits := 0
 var _pont_pris := false
 var _ma_place := []                   ## sa propre voiture tient le pont le temps de sa réparation : [position, cap] d'avant
 var creux_du_jour := 0
@@ -86,6 +88,8 @@ func _derouler() -> void:
 				_creux(car, duree)
 				if duree <= 0.0 and _pont_pris:
 					sans_pont += 1
+					if not a.ouvert():
+						soir_sans_pont += 1
 				if duree > 0.0:
 					occupe += duree
 					libre_a = t + duree
@@ -181,6 +185,8 @@ func _evenement(nom: String, d: Dictionary) -> void:
 			neuf.append("DIPLÔME " + str(d.id))
 		"atelier:voiture_rendue":
 			rendues += 1
+			if d.get("depot", false):
+				depots_faits += 1
 			notes[int(d.note)] = int(notes.get(int(d.note), 0)) + 1
 			_une_fois("travail", str(d.symptome) if d.get("symptome") != null else ", ".join((d.travaux as Array).map(func(i: Variant) -> String: return str(i))))
 		"atelier:voiture_equipe":
@@ -455,7 +461,9 @@ func _journal(car: Carriere, jour: int, gain: float, voitures: int, occupe: floa
 	for z: String in car.garages_possedes():
 		compte += " %s %.0f €/★%.0f" % [z, float(car.societe(z).compte), car.patron.reputation(z)]
 	print("GAGNE;%d;%s;%.0f;creux %d;%s;%s" % [jour, car.c.emp, _avoir(car) + investi - car.du(), creux_du_jour, car.objectif_courant().get("titre", ""), str(car.objectif_courant().get("aide", "")).replace("\n", " / ")])
-	print("RENDUES;%d;joueur %d;equipe %d;sans pont %d" % [jour, voitures, equipe_rendues, sans_pont])
+	print("RENDUES;%d;joueur %d;equipe %d;sans pont %d;soir %d;deposees %d" % [jour, voitures, equipe_rendues, sans_pont, soir_sans_pont, depots_faits])
+	soir_sans_pont = 0
+	depots_faits = 0
 	equipe_rendues = 0
 	sans_pont = 0
 	creux_du_jour = 0
