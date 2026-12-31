@@ -158,20 +158,33 @@ static func plaques(S: FormeCaisse, o: Dictionary) -> void:
 	var py_r := (S.top(S.zr + 0.12) + S.yb(S.zr + 0.12)) / 2.0 + 0.03
 	if S.sh.get("plaque_basse", false):
 		py_r = S.haut_pare_chocs(false) - 0.095      # plaque dans le pare-chocs
-	var pente := func(front: bool, y: float) -> float:
-		return atan((S.z_bout(front, 0.1, y + 0.05) - S.z_bout(front, 0.1, y - 0.05)) / 0.1)
-	# la plaque est plane : on la pose devant le point le plus avancé de la tôle sous son emprise
-	var devant := func(front: bool, y: float) -> float:
-		var z := -9.0 if front else 9.0
-		var x := 0.0
-		while x <= 0.27:
-			for dy: float in [-0.06, 0.0, 0.06]:
-				z = maxf(z, S.z_bout(true, x, y + dy)) if front else minf(z, S.z_bout(false, x, y + dy))
-			x += 0.045
-		return z
-	# plaque descendue devant la prise d'air : elle passe devant ses lames (relief BORD)
-	var relief := A.BORD + (0.018 if S.sh.has("pare_chocs") else 0.005) if py_f < S.gc + 0.329 else 0.0
-	S.reperes["plaque_av"] = [Vector3(0, py_f, float(devant.call(true, py_f)) + A.FOND + relief), float(pente.call(true, py_f)) if relief == 0.0 else 0.0]
-	S.reperes["plaque_ar"] = [Vector3(0, py_r, float(devant.call(false, py_r)) - A.FOND), float(pente.call(false, py_r))]
-	o.dark.append(A.applique(S, true, A.quad([_q(-0.29, py_f + 0.07), _q(0.29, py_f + 0.07), _q(0.29, py_f - 0.07), _q(-0.29, py_f - 0.07)]), 4, 2, A.FOND / 2.0 + relief))
-	o.dark.append(A.applique(S, false, A.quad([_q(-0.29, py_r + 0.07), _q(0.29, py_r + 0.07), _q(0.29, py_r - 0.07), _q(-0.29, py_r - 0.07)]), 4, 2, A.FOND / 2.0))
+	for front: bool in [true, false]:
+		var y := py_f if front else py_r
+		var sens := 1.0 if front else -1.0
+		var pente := clampf((S.z_bout(front, 0.1, y + 0.05) - S.z_bout(front, 0.1, y - 0.05)) / 0.1, -0.35, 0.35)
+		# la plaque est plane : on la pose, inclinée comme la tôle, devant tout ce qui dépasse sous son emprise (tôle, calandre,
+		# lames de prise d'air) ; `loin` et `pres` : le point le plus en avant et le plus en retrait, mesurés depuis son plan
+		var loin := -INF
+		var pres := INF
+		for k in 7:
+			for dy: float in [-0.075, -0.066, -0.033, 0.0, 0.033, 0.066, 0.075]:
+				var e := sens * (S.z_bout(front, k * 0.049, y + dy) - dy * pente)
+				loin = maxf(loin, e)
+				pres = minf(pres, e)
+		for g: GeoVoiture in o.chrome + o.dark + o.trim + o.get("paint", []).slice(2):
+			var b := g.boite_englobante()
+			if b.position.y > y + 0.07 or b.end.y < y - 0.07 or b.position.x > 0.29 or b.end.x < -0.29 or b.get_center().z * sens < 0.0:
+				continue
+			for p in g.p:
+				if absf(p.x) < 0.29 and absf(p.y - y) < 0.07 and p.z * sens > absf(S.z_bout(front, absf(p.x), p.y)) - 0.02:
+					loin = maxf(loin, sens * (p.z - (p.y - y) * pente))
+		loin += 0.006
+		S.reperes["plaque_av" if front else "plaque_ar"] = [Vector3(0, y, sens * loin), -atan(pente)]
+		# support sombre : du dos de la plaque jusqu'à la tôle
+		var ep := loin - pres + 0.004
+		var support := GeoVoiture.boite(0.58, 0.14, ep)
+		for k in support.p.size():
+			var q := support.p[k]
+			support.p[k] = Vector3(q.x, y + q.y, sens * (loin - ep * 0.5 + 0.002) + q.z + q.y * pente)
+		support.calculer_normales()
+		o.dark.append(support)

@@ -337,7 +337,7 @@ static func barres_de_toit(S: FormeCaisse, o: Dictionary) -> void:
 			var z := lerpf(S.zRf + 0.04, S.zRr + 0.06, k / 14.0)
 			var g := S.gz(z)
 			var bout := 0.0 if mini(k, 14 - k) < 1 else 1.0   # les deux bouts plongent dans leur pied
-			pts.append(Vector3(sg * g.wt * 0.8, S.toit_y(g, g.wt * 0.8) + 0.008 + 0.016 * bout, z))
+			pts.append(Vector3(sg * g.wt * 0.8, S.dessus_y(g, g.wt * 0.8) + (0.024 if bout > 0.0 else 0.0), z))
 		o.trim.append(GeoVoiture.tube(pts, 0.012, 6))
 
 
@@ -352,21 +352,30 @@ static func essuie_glaces(S: FormeCaisse, o: Dictionary) -> void:
 	o.dark.append(GeoVoiture.bxg(aw * 2.0, 0.01, 0.1, Vector3(0, S.top(S.zc + 0.05) + 0.003, S.zc + 0.05)))
 	for sg: float in [-1.0, 1.0]:
 		var cx := sg * aw * 0.5
-		var liste: Array = o.blade_d if sg > 0.0 else o.wiper
-		var wy := S.toit_y(g, absf(cx)) + 0.024
-		liste.append(GeoVoiture.bxg(lg, 0.012, 0.022, Vector3(cx, wy, wz), Vector3(th, 0, 0)))
-		liste.append(GeoVoiture.bxg(lg * 0.96, 0.006, 0.01, Vector3(cx, wy + 0.008, wz), Vector3(th, 0, 0)))
-		o.wiper.append(GeoVoiture.tube(PackedVector3Array([Vector3(cx - sg * lg * 0.32, S.top(S.zc + 0.04) + 0.012, S.zc + 0.04), Vector3(cx, wy + 0.012, wz)]), 0.008, 4))
-		S.reperes.essuie_glace = Vector3(aw * 0.5, wy + 0.004, wz)
+		var milieu := S.point_dessus(cx, wz, 0.028)
+		(o.blade_d if sg > 0.0 else o.wiper).append(_balai(S, cx, lg, wz))
+		o.wiper.append(GeoVoiture.tube(PackedVector3Array([Vector3(cx - sg * lg * 0.32, S.top(S.zc + 0.04) + 0.012, S.zc + 0.04), milieu + Vector3(0, 0.014, 0)]), 0.008, 4))
+		S.reperes.essuie_glace = Vector3(aw * 0.5, milieu.y + 0.008, wz)
 	S.reperes.angle_essuie_glace = th
 	var body := str(S.car.get("body", ""))
 	if body != "sedan" and body != "coupe" and body != "mid" and body != "rear" and not S.sh.get("tole_arriere", false):
 		var rz := S.z_le_long(S.z_lun_haut, S.z_lun_bas, 0.8)
-		var gr := S.gz(rz)
-		var ry := S.toit_y(gr, 0.0) + 0.024
-		var rt := -atan((S.roof_y(rz + 0.02) - S.roof_y(rz - 0.02)) / 0.04)
-		o.wiper.append(GeoVoiture.bxg(0.36, 0.012, 0.02, Vector3(0, ry, rz), Vector3(rt, 0, 0)))
-		o.wiper.append(GeoVoiture.tube(PackedVector3Array([Vector3(0, ry, rz - 0.03), Vector3(0.1, ry, rz)]), 0.007, 4))
+		o.wiper.append(_balai(S, 0.0, 0.36, rz))
+		# bras court jusqu'à l'axe, au bas de la lunette
+		var axe := S.point_dessus(0.0, S.z_le_long(S.z_lun_haut, S.z_lun_bas, 0.98), 0.014)
+		o.wiper.append(GeoVoiture.tube(PackedVector3Array([axe, S.point_dessus(0.0, rz, 0.036)]), 0.007, 4))
+		o.wiper.append(GeoVoiture.ellipsoide(0.022, 0.022, 0.022, axe, 0.0, 8))
+
+
+## Balai d'essuie-glace : il épouse le bombé de la vitre (centré en cx, long de lg) ; lame, puis monture au-dessus.
+static func _balai(S: FormeCaisse, cx: float, lg: float, z: float) -> GeoVoiture:
+	var g := GeoVoiture.new()
+	for couche: Array in [[0.0215, 0.008, 1.0], [0.0315, 0.0045, 0.94]]:
+		var pts := PackedVector3Array()
+		for k in 7:
+			pts.append(S.point_dessus(cx + (k / 6.0 - 0.5) * lg * float(couche[2]), z, couche[0]))
+		g.ajouter(GeoVoiture.tube(pts, couche[1], 5))
+	return g
 
 
 ## Coquilles de passage de roue (pare-boue en plastique noir) : l'intérieur de l'aile est sombre, comme sur une vraie voiture.

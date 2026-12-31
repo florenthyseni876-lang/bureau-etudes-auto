@@ -328,12 +328,12 @@ func _chandelles(w: Dictionary) -> void:
 	(w.decor as Node3D).add_child(g)
 	var c := (w.voiture as Voiture).carrosserie
 	var acier := Outils3D.materiau(Color(0.75, 0.12, 0.1), 0.5, 0.4)
-	for sx: float in [-1.0, 1.0]:
-		for sz: float in [-0.27, 0.27]:
-			var p := Vector3(sx * c.W * 0.36, 0, sz * c.WB)
-			Outils3D.boite(g, Vector3(0.26, 0.04, 0.26), p + Vector3(0, 0.02, 0), acier)
-			Outils3D.cylindre(g, 0.035, 0.5, p + Vector3(0, 0.27, 0), acier, 8)
-			Outils3D.boite(g, Vector3(0.12, 0.05, 0.12), p + Vector3(0, 0.53, 0), Outils3D.materiau(Color(0.2, 0.2, 0.22), 0.6, 0.6))
+	for appui in c.points_de_levage():      # la tête touche le longeron, voiture levée
+		var p := Vector3(appui.x, 0, appui.z)
+		var haut := LEVEE + appui.y - 0.05
+		Outils3D.boite(g, Vector3(0.26, 0.04, 0.26), p + Vector3(0, 0.02, 0), acier)
+		Outils3D.cylindre(g, 0.035, haut, p + Vector3(0, haut * 0.5, 0), acier, 8)
+		Outils3D.boite(g, Vector3(0.12, 0.05, 0.12), p + Vector3(0, haut + 0.025, 0), Outils3D.materiau(Color(0.2, 0.2, 0.22), 0.6, 0.6))
 	g.visible = false
 	w.pieces["chandelles"] = g
 

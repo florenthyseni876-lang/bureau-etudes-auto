@@ -12,7 +12,8 @@ signal mouvement_fini(hauteur: float)
 const HAUT := 1.75
 const VITESSE := 0.32          ## m/s (≈ 5,5 s pour monter)
 const ECART_COLONNES := 3.7
-const LONG_BRAS := 1.63
+const LONG_BRAS := 1.2         ## m : bras repliés
+const EP_BRAS := 0.05          ## m : assez plats pour passer sous une voiture rabaissée
 
 var couleur := Color(0.12, 0.3, 0.6)   ## colonnes (couleur du garage, js/45c : lift)
 var hauteur := 0.0
@@ -25,6 +26,7 @@ var son: Bruitages
 
 var _chariots: Array[Node3D] = []
 var _bras: Array[Node3D] = []   ## pivots des bras : [col. gauche avant, col. gauche arrière, col. droite avant, col. droite arrière]
+var _appuis: Array[Vector3] = []  ## points de levage de la dernière voiture en place (points_d_appui)
 var _deploiement := 0.0         ## 0 = bras repliés le long de l'axe, 1 = bras sous la voiture
 
 
@@ -50,14 +52,14 @@ func _ready() -> void:
 		_chariots.append(chariot)
 		for j in 2:
 			var pivot := Node3D.new()
-			pivot.position = Vector3(0, 0.12, 0.12 * (1.0 if j == 0 else -1.0))
+			pivot.position = Vector3(0, 0.01 + EP_BRAS * 0.5, 0.12 * (1.0 if j == 0 else -1.0))
 			chariot.add_child(pivot)
-			var bras := Outils3D.boite(pivot, Vector3(0.12, 0.08, LONG_BRAS), Vector3(0, 0, LONG_BRAS * 0.5), mat_bras)
+			# bras télescopique (longueur réglée par l'échelle) et tampon à vis (hauteur réglée de même)
+			var bras := Outils3D.boite(pivot, Vector3(0.12, EP_BRAS, 1.0), Vector3.ZERO, mat_bras)
 			bras.name = "Bras"
-			var tampon := Outils3D.cylindre(pivot, 0.07, 0.06, Vector3(0, 0.07, LONG_BRAS - 0.05), mat_tampon, 12)
+			var tampon := Outils3D.cylindre(pivot, 0.06, 1.0, Vector3.ZERO, mat_tampon, 12)
 			tampon.name = "Tampon"
 			_bras.append(pivot)
-			Outils3D.fusionner(pivot)
 	# moteur hydraulique au pied de la colonne gauche, boîtier de commande dessus
 	Outils3D.boite(self, Vector3(0.3, 0.5, 0.3), Vector3(ECART_COLONNES * 0.5 + 0.35, 0.25, 0.3), Outils3D.materiau(Color(0.3, 0.32, 0.35), 0.5, 0.5))
 	commande = Node3D.new()
@@ -167,6 +169,8 @@ func baisser() -> bool:
 ## Monte ou baisse instantanément (chargement d'une sauvegarde, tests).
 func regler_hauteur(h: float, v: Voiture) -> void:
 	voiture = v
+	if v:
+		_appuis = points_d_appui(v)
 	hauteur = h
 	cible = h
 	_deploiement = 1.0 if v else 0.0
@@ -175,8 +179,10 @@ func regler_hauteur(h: float, v: Voiture) -> void:
 
 func _physics_process(delta: float) -> void:
 	# les bras se déploient sous une voiture en place, se replient sinon
-	var en_place := voiture_en_place() != null
-	var d_cible := 1.0 if (en_place or hauteur > 0.01) else 0.0
+	var v := voiture_en_place()
+	if v:
+		_appuis = points_d_appui(v)
+	var d_cible := 1.0 if (v or hauteur > 0.01) else 0.0
 	_deploiement = move_toward(_deploiement, d_cible, delta * 1.5)
 	if en_mouvement() and (_deploiement > 0.99 or cible < hauteur):
 		hauteur = move_toward(hauteur, cible, VITESSE * delta)
@@ -207,12 +213,38 @@ func _appliquer() -> void:
 
 
 func _placer_bras() -> void:
-	# repliés : le long de l'axe (vers l'avant ou l'arrière) ; déployés : à 45° vers les points de levage
+	# repliés : le long de l'axe (vers l'avant ou l'arrière) ; déployés : tampons sous les longerons de la voiture en place
 	for i in _bras.size():
 		var gauche := i < 2
 		var vers_avant := i % 2 == 0
 		var replie := 0.0 if vers_avant else PI
-		var deploye := (PI * 0.25) * (-1.0 if gauche else 1.0)
-		if not vers_avant:
-			deploye = PI + (PI * 0.25) * (1.0 if gauche else -1.0)
-		_bras[i].rotation.y = lerp_angle(replie, deploye, _deploiement)
+		var p := Vector3((0.7 if gauche else -0.7), 0.16, 0.75 if vers_avant else -0.75)
+		if _appuis.size() == 4:
+			p = _appuis[i]
+		var pivot := _bras[i]
+		var v := Vector2(p.x - (pivot.get_parent() as Node3D).position.x, p.z - pivot.position.z)
+		pivot.rotation.y = lerp_angle(replie, atan2(v.x, v.y), _deploiement)
+		var long := lerpf(LONG_BRAS, v.length(), _deploiement)
+		var bras := pivot.get_node("Bras") as Node3D
+		bras.scale.z = long + 0.07
+		bras.position.z = (long + 0.07) * 0.5
+		# le tampon ne se dévisse qu'une fois sous le longeron
+		var haut := maxf(0.02, lerpf(0.02, p.y - pivot.position.y - EP_BRAS * 0.5, smoothstep(0.85, 1.0, _deploiement)))
+		var tampon := pivot.get_node("Tampon") as Node3D
+		tampon.scale.y = haut
+		tampon.position = Vector3(0, EP_BRAS * 0.5 + haut * 0.5, long)
+
+
+## Points de levage de cette voiture dans le repère du pont baissé : [gauche avant, gauche arrière, droite avant, droite arrière] du
+## pont, dans quelque sens que la voiture soit entrée. Vide si on ne les connaît pas.
+func points_d_appui(v: Voiture) -> Array[Vector3]:
+	var l: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+	var bruts := v.carrosserie.points_de_levage() if v.carrosserie else ([] as Array[Vector3])
+	if bruts.is_empty():
+		return []
+	var vers := global_transform.affine_inverse() * Transform3D(Basis(Vector3.UP, v.global_rotation.y), v.global_position)
+	for p in bruts:
+		var q := vers * Vector3(p.x, 0.0, p.z)
+		var c := q - vers.origin
+		l[(0 if c.x > 0.0 else 2) + (0 if c.z > 0.0 else 1)] = Vector3(q.x, p.y, q.z)
+	return l

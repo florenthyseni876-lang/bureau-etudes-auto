@@ -109,8 +109,8 @@ static func _maillage_details(g: Dictionary) -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var hw: float = g.W * 0.5
 	for c: float in [-1.0, 1.0]:
-		Outils3D.st_boite(st, Vector3(c * (hw + 0.005), 0.63, 0), Vector3(0.02, 0.22, g.L * 0.72), bleu)
-		Outils3D.st_boite(st, Vector3(c * (hw + 0.005), 0.8, 0), Vector3(0.02, 0.04, g.L * 0.6), bleu)
+		_bande(st, g, c, 0.52, 0.74, g.L * 0.36, bleu)
+		_bande(st, g, c, 0.78, 0.82, g.L * 0.3, bleu)
 	Outils3D.st_boite(st, Vector3(0, g.H + 0.02, 0), Vector3(1.0, 0.04, 0.32), noir)
 	Outils3D.st_boite(st, Vector3(-0.3, g.H + 0.09, 0), Vector3(0.36, 0.1, 0.24), Color(0.25, 0.01, 0.01))
 	Outils3D.st_boite(st, Vector3(0.3, g.H + 0.09, 0), Vector3(0.36, 0.1, 0.24), Color(0.01, 0.04, 0.3))
@@ -122,6 +122,25 @@ static func _maillage_details(g: Dictionary) -> ArrayMesh:
 			st.append_from(roue, 0, Transform3D(Basis().scaled(Vector3(r * 0.7, r, r)), Vector3(sx * (hw - 0.13), r, sz * g.WB * 0.5)))
 	_details[g.id] = st.commit()
 	return _details[g.id]
+
+
+## Bande collée au flanc du côté c, de y0 à y1, de -demi à +demi : elle en suit la largeur (la caisse se resserre aux deux
+## bouts) et passe sous le bord du capot et du coffre.
+static func _bande(st: SurfaceTool, g: Dictionary, c: float, y0: float, y1: float, demi: float, couleur: Color) -> void:
+	var haut := y1
+	for k in 13:
+		haut = minf(haut, CarrosseriesVille.flanc(g, lerpf(-demi, demi, k / 12.0)).y - 0.005)
+	var bas := y0 - (y1 - haut)
+	st.set_color(couleur)
+	st.set_normal(Vector3(c, 0, 0))
+	st.set_uv(Vector2.ZERO)
+	for k in 12:
+		var q := []
+		for z: float in [lerpf(-demi, demi, k / 12.0), lerpf(-demi, demi, (k + 1) / 12.0)]:
+			var x := c * (CarrosseriesVille.flanc(g, z).x + 0.008)
+			q.append_array([Vector3(x, bas, z), Vector3(x, haut, z)])
+		for p: int in [0, 1, 2, 1, 3, 2]:
+			st.add_vertex(q[p])
 
 
 static func _materiau_details() -> StandardMaterial3D:

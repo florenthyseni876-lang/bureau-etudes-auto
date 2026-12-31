@@ -58,6 +58,19 @@ static func quad(c: Array) -> Callable:
 		return c0.lerp(c1, s).lerp(c3.lerp(c2, s), t)
 
 
+## Chant d'une plaque posée sur la face : ferme le jour entre son bord et la tôle (vue de côté, elle ne flotte pas).
+static func chant(S: FormeCaisse, front: bool, c: Array, relief: float) -> GeoVoiture:
+	var g := GeoVoiture.new()
+	var centre := (Vector2(c[0]) + Vector2(c[1]) + Vector2(c[2]) + Vector2(c[3])) / 4.0
+	for k in 4:
+		var a: Vector2 = c[k]
+		var b: Vector2 = c[(k + 1) % 4]
+		var dehors := (a + b) * 0.5 - centre
+		g.ajouter(GeoVoiture.nappe(maxi(1, ceili(a.distance_to(b) / 0.04)), 1, func(s: float, t: float) -> Vector3:
+			return point(S, front, a.lerp(b, s), lerpf(relief, -0.004, t)), Vector3(dehors.x, dehors.y, 0.0)))
+	return g
+
+
 static func disque(cx: float, cy: float, r: float) -> Callable:
 	return func(s: float, t: float) -> Vector2:
 		return Vector2(cx + r * s * cos(t * TAU), cy + r * s * sin(t * TAU))

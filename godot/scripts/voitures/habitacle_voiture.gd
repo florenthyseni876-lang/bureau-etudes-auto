@@ -165,7 +165,13 @@ static func baie(S: FormeCaisse, ancres: Dictionary) -> Dictionary:
 		var oil := Vector3(0.05, yb + h_bloc / 2.0 + 0.075, zm + bd * 0.2)
 		ancres.oilCap = oil
 		ancres.dipstick = Vector3(-0.2, yb + h_bloc / 2.0 + 0.05, zm - bd * 0.3)
-		ancres.oilPlug = Vector3(0.05, S.gc + 0.075, zm - bd * 0.25)
+		var z_bouchon := zm - bd * 0.25
+		for traverse: float in [S.afz + 0.4, S.afz - 0.42]:      # à côté de la traverse du berceau : l'huile tombe droit dans le bac
+			if absf(z_bouchon - traverse) < 0.075:
+				z_bouchon = traverse + (0.085 if zm > traverse else -0.085)
+		# traction ou quatre roues motrices, moteur en long : le pont avant est au milieu, le bouchon sur le côté du carter
+		var pont_avant := front and not trans and str(S.car.get("drive", "")) != "rwd" and absf(z_bouchon - (S.afz - 0.02)) < 0.15
+		ancres.oilPlug = Vector3(0.05 + (minf(0.14, bw * 0.4 - 0.035) if pont_avant else 0.0), S.gc + 0.075, z_bouchon)
 		ancres.oilFilter = Vector3(-bw / 2.0 + 0.02, S.gc + 0.2, zm + bd * 0.2)
 		ancres.alternator = Vector3(0.05 + bw / 2.0 + 0.07, yb, zm + 0.1)
 		# repères des gestes (lot 4b) : bobines / bougies au-dessus de chaque cylindre, boîte, démarreur, distribution,

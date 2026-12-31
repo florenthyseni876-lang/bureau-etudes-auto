@@ -38,6 +38,31 @@ static func gabarit(fiche: Dictionary) -> Dictionary:
 	}
 
 
+## Flanc de la caisse à l'abscisse z : (demi-largeur, hauteur où il commence à rentrer vers le dessus). Pour y poser des bandes.
+static func flanc(g: Dictionary, z: float) -> Vector2:
+	var L: float = g.L
+	var hw: float = g.W * 0.5
+	var ligne := []
+	for d: Array in _dessus(g.P):
+		ligne.append([d[0], hw * _resserre(d[0])])
+	var f := z / L + 0.5
+	return Vector2(_sur_ligne(ligne, f), GARDE_AU_SOL + _sur_ligne(_dessus(g.P), f) * (float(g.H) - GARDE_AU_SOL) - 0.06)
+
+
+## Ligne du dessus de la caisse : [part de la longueur depuis l'arrière, part de la hauteur], de l'avant vers l'arrière.
+static func _dessus(P: Dictionary) -> Array:
+	if P.has("cargo"):
+		return [[1.0, P.nose * 0.88], [0.965, P.nose], [P.zCowl, P.cowl], [P.cargo + 0.001, P.cowl]]
+	return [[1.0, P.nose * 0.88], [0.965, P.nose], [P.zCowl, P.cowl], [P.zRear, P.rearY], [0.035, P.tailY], [0.0, P.tailY * 0.9]]
+
+
+## Largeur relative de la caisse, resserrée aux deux bouts.
+static func _resserre(f: float) -> float:
+	if f > 0.9:
+		return 0.86 + (1.0 - f) * 1.4
+	return 0.9 + f * 1.25 if f < 0.08 else 1.0
+
+
 static func _sur_ligne(ligne: Array, z: float) -> float:
 	if z >= ligne[0][0]:
 		return ligne[0][1]
@@ -65,20 +90,13 @@ static func maillage(g: Dictionary) -> ArrayMesh:
 	var centre := Vector3(0, g.H * 0.45, 0)
 	var Y := func(f: float) -> float: return y0 + f * hu
 	var Z := func(f: float) -> float: return (f - 0.5) * L
-	var dessus: Array = [[1.0, P.nose * 0.88], [0.965, P.nose], [P.zCowl, P.cowl], [P.zRear, P.rearY], [0.035, P.tailY], [0.0, P.tailY * 0.9]]
-	if P.has("cargo"):
-		dessus = [[1.0, P.nose * 0.88], [0.965, P.nose], [P.zCowl, P.cowl], [P.cargo + 0.001, P.cowl]]
+	var dessus := _dessus(P)
 	var peinture := Color(1, 1, 1, 1)
 	var anneaux := []
 	for d: Array in dessus:
 		var f: float = d[0]
 		var z: float = Z.call(f)
-		var k := 1.0
-		if f > 0.9:
-			k = 0.86 + (1.0 - f) * 1.4
-		elif f < 0.08:
-			k = 0.9 + f * 1.25
-		var w := hw * k
+		var w := hw * _resserre(f)
 		var y_haut: float = Y.call(_sur_ligne(dessus, f))
 		anneaux.append([Vector3(-w * 0.88, y0, z), Vector3(-w, y0 + 0.14, z), Vector3(-w, y_haut - 0.06, z), Vector3(-w * 0.94, y_haut, z),
 			Vector3(w * 0.94, y_haut, z), Vector3(w, y_haut - 0.06, z), Vector3(w, y0 + 0.14, z), Vector3(w * 0.88, y0, z)])

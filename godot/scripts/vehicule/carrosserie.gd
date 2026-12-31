@@ -731,6 +731,20 @@ func regler_hauteur(dy: float) -> void:
 	suspendu.position.y = dy
 
 
+## Points de levage sous les longerons (repère de la voiture, au sol sous ses roues) : [avant gauche, arrière gauche, avant droit,
+## arrière droit], juste en dedans du bas de caisse, à l'écart des roues et des portes. Vide si la voiture n'a pas de modèle.
+func points_de_levage() -> Array[Vector3]:
+	var l: Array[Vector3] = []
+	if modele.is_empty():
+		return l
+	var S: FormeCaisse = modele.S
+	var b: Vector2 = S.reperes.bas_de_caisse
+	for sg: float in [1.0, -1.0]:
+		for z: float in [b.x - 0.16, b.y + 0.16]:
+			l.append(position + Vector3(sg * S.hw * 0.74, S.yb(z) + hauteur_caisse, z - float(modele.centre_essieux)))
+	return l
+
+
 ## Point d'ancrage (repère de la carrosserie) ou Vector3.INF s'il n'existe pas (équivalent de MWCARS.anchor).
 func ancre(nom: String) -> Vector3:
 	var a: Variant = ancres.get(nom, Vector3.INF)
