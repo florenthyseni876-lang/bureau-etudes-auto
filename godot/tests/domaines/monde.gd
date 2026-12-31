@@ -42,6 +42,7 @@ func tests() -> Array:
 		["Lumière du jour : enrobé sombre, brume au loin seulement", _test_lumiere],
 		["Réglages inchangés : le moteur ne recompile rien", _test_filtre_ombres],
 		["Nuit : tous les garages, le commissariat et la circulation des régions la suivent", _test_nuit_partout],
+		["Ville : les mêmes immeubles à chaque partie", _test_meme_ville],
 		["Cœurs d'îlot : à l'écart des bâtiments, des trottoirs, des entrées et des portes ; peu d'appels ; réduits en qualité Basse", _test_coeurs],
 		["Murs : garages, immeubles, concessions et cour vieillis, façade d'accueil propre, rien en qualité Basse", _test_murs],
 		["Verdure : trois appels en tout, basse, hors des sols, des portes et des trajets, sans image longue", _test_verdure],
@@ -59,6 +60,9 @@ func tests() -> Array:
 		["Se baisser pour regarder sous la voiture (touche X, bouton X)", _test_se_baisser],
 		["Places des clients devant chaque garage : aucune devant la porte d'un pont, jamais deux voitures l'une dans l'autre, rien dessous", _test_places_des_garages],
 	]
+
+
+const SOMME_EMPRISES := 14777.83
 
 
 func _proche(a: float, b: float, tol: float = 0.06) -> bool:
@@ -314,6 +318,15 @@ func _test_nuit_partout() -> Array:
 	return [faux.is_empty(), "%d garages suivis ; en retard : %s" % [Garage.par_zone.size(), faux]]
 
 
+## La place des immeubles ne dépend ni des textures déjà en mémoire ni des parties d'avant (celle-ci n'est pas la première du moteur).
+func _test_meme_ville() -> Array:
+	var v := jeu.ville
+	var somme := 0.0
+	for r in v.emprises:
+		somme += r.position.x * 1.3 + r.position.y * 0.7 + r.size.x
+	return [v.nb_immeubles == 236 and absf(somme - SOMME_EMPRISES) < 0.1, "%d immeubles, somme %.2f" % [v.nb_immeubles, somme]]
+
+
 ## Rien de solide ailleurs que derrière les façades : chaque collision est loin des trottoirs, des entrées de garage et des portes.
 func _test_coeurs() -> Array:
 	var faux: Array[String] = []
@@ -337,7 +350,7 @@ func _test_coeurs() -> Array:
 	for a in v.amenages:
 		for b in v.emprises:
 			if a.intersects(b.grow(0.3)):
-				faux.append("%s dans un bâtiment" % a)
+				faux.append("%s dans un bâtiment %s" % [a, b])
 		for b in v.seuils:
 			if a.intersects(b):
 				faux.append("%s devant une porte" % a)
@@ -397,6 +410,9 @@ func _test_verdure() -> Array:
 	var faux: Array[String] = []
 	var n := [0, 0, 0]
 	var pire := 0
+	var voulues := {}            # potagers et haies des cœurs d'îlot : leur place est décidée ailleurs (_test_coeurs)
+	for p: Array in jeu.ville.plantations:
+		voulues[Vector2i((p[1] as Vector2) * 20.0)] = true
 	for i in range(-12, 13):
 		for j in range(-12, 13):
 			var debut := Time.get_ticks_usec()
@@ -406,6 +422,8 @@ func _test_verdure() -> Array:
 				for k in range(0, t[g].size(), 16):
 					var p := Vector2(t[g][k + 3], t[g][k + 11])
 					n[g] += 1
+					if voulues.has(Vector2i(p * 20.0)):
+						continue
 					if not v.pelouse(p, 0.05):
 						faux.append("%s hors de l'herbe" % p)
 					if g < 2 and v.gene(p):

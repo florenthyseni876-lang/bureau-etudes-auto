@@ -54,6 +54,11 @@ var _masques: Array[Node3D] = []
 const CASE := 16.0
 
 
+## État du tirage au premier immeuble. Fixé ici : la texture des dalles, gardée d'une partie à l'autre, ne tirait ses nombres que la
+## première fois, et « Nouvelle partie » donnait d'autres immeubles (deux joueurs à distance pouvaient ne pas voir la même ville).
+const TIRAGE_IMMEUBLES := 4959619451572736316
+
+
 var etape := Callable()          ## écran de démarrage : (part de 0 à 1) → laisse passer une image entre deux morceaux ; vide : d'un trait
 var prete := false
 signal finie
@@ -610,6 +615,7 @@ func _libre(r: Rect2, marge: float) -> bool:
 
 
 func _construire_immeubles() -> void:
+	_rng.state = TIRAGE_IMMEUBLES
 	var murs := Node3D.new()
 	murs.name = "CollisionsImmeubles"
 	add_child(murs)

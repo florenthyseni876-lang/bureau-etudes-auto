@@ -21,7 +21,7 @@ const ILOTS: Array[Dictionary] = [
 		"nom": "Tilleuls",
 		"enrobe": [[83.5, 10.0, 6.0, 34.5]],
 		"parkings": [[[62.0, 44.5, 50.0, 16.5], [1, 2, 4, 12, 15, 18], [0, 3, 4, 7, 9, 13, 17], Vector2(83.5, 89.5)]],
-		"allees": [[Vector2(79.0, 61.0), Vector2(79.0, 107.0)], [Vector2(79.0, 84.0), Vector2(45.5, 84.0)], [Vector2(79.0, 73.0), Vector2(94.5, 73.0)]],
+		"allees": [[Vector2(79.0, 61.0), Vector2(79.0, 105.5)], [Vector2(79.0, 84.0), Vector2(45.5, 84.0)], [Vector2(79.0, 73.0), Vector2(94.5, 73.0)]],
 		"jardinets": [[47.0, 65.0, 7.5, 9.0], [55.5, 65.0, 7.5, 9.0], [64.0, 65.0, 7.5, 9.0], [47.0, 88.0, 7.5, 9.0], [55.5, 88.0, 7.5, 9.0]],
 		"basket": [[94.5, 66.0, 15.0, 14.0]],
 		"boules": [[86.0, 88.0, 4.0, 13.0], [91.5, 88.0, 4.0, 13.0]],
@@ -212,7 +212,7 @@ func _jardinet(sols: RouteMaillage, fixe: Node3D, r: Rect2) -> void:
 					if genre == 0:
 						ville.plantations.append([2, p, 0.42, Color("7fae3f")])
 					elif genre == 1:
-						ville.plantations.append([1, p, 0.24, Color("5f9a3c")])
+						ville.plantations.append([2, p, 0.34, Color("4f8f45")])
 					else:
 						ville.plantations.append([2, p, 0.6, Color("5b8a3a")])
 				u += 0.55 if genre != 1 else 0.7

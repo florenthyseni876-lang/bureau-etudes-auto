@@ -375,6 +375,9 @@ func _arbres() -> void:
 	# arbres des cours et des îlots
 	var essais := 0
 	var n := 0
+	for a in CoeursIlot.arbres():          # ceux des îlots aménagés comptent dans les soixante : tous sont dessinés, où qu'on regarde
+		places.append(Vector3(a.x, 0.0, a.y))
+		n += 1
 	while n < 60 and essais < 1500:
 		essais += 1
 		var x := _rng.randf() * 520.0 - 260.0
@@ -383,8 +386,6 @@ func _arbres() -> void:
 			continue
 		places.append(Vector3(x, 0.0, z))
 		n += 1
-	for a in CoeursIlot.arbres():
-		places.append(Vector3(a.x, 0.0, a.y))
 	# rues plantées d'une même essence, îlots mêlés
 	var par_essence := {}
 	for p in places:
