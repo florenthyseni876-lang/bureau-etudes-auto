@@ -119,7 +119,7 @@ static func fondre(tole: Array, reste: Array) -> Array:
 
 
 static func _role(c: Color) -> Color:
-	for q: Array in [[FabriqueVoitures.LOIN_VITRE, CarrosseriesVille.VITRE], [FabriqueVoitures.LOIN_FEU, CarrosseriesVille.FEU], [FabriqueVoitures.LOIN_PHARE, CarrosseriesVille.PHARE]]:
+	for q: Array in [[FabriqueVoitures.LOIN_VITRE, CarrosseriesVille.VITRE], [FabriqueVoitures.LOIN_FEU, Color(CarrosseriesVille.FEU, 0.44)], [FabriqueVoitures.LOIN_PHARE, Color(CarrosseriesVille.PHARE, 0.19)]]:
 		var r: Color = q[0]
 		if absf(c.r - r.r) + absf(c.g - r.g) + absf(c.b - r.b) < 0.02:
 			return q[1]

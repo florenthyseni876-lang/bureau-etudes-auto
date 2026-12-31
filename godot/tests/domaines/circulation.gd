@@ -15,6 +15,8 @@ func tests() -> Array:
 		["Près du joueur, à 60 pas par seconde, une voiture arrêtée redémarre", _test_redemarre],
 		["Voiture du joueur laissée vide dans la rue : circulation et patrouille la contournent, ou s'en vont dès qu'on ne regarde plus", _test_laissee],
 		["Voie prise par une voiture vide et autre voiture garée en face : personne ne reste arrêté à contresens", _test_contresens],
+		["Corps légers : la silhouette de chacun des 66 modèles, en moins de 1 100 triangles", _test_silhouettes],
+		["Vrais modèles près du joueur : les plus proches d'abord, chaque voiture dessinée une fois, rien de calculé en jeu", _test_vrais_modeles],
 		["Budget : logique et appels de rendu à densité maximale", _test_budget, MESURE],
 	]
 
@@ -437,3 +439,113 @@ func _test_laissee() -> Array:
 	c.vider()
 	p.reinitialiser()
 	return [bon, " ; ".join(bilan)]
+
+
+func _test_silhouettes() -> Array:
+	var fautes: Array[String] = []
+	var pire := 0
+	var ecart := 0.0
+	var n := CorpsVille.new()
+	add_child(n)
+	n.demander(Catalogues.voitures().map(func(v: Dictionary) -> String: return v.id))
+	n.finir()
+	for v: Dictionary in Catalogues.voitures():
+		var c := CorpsVille.corps(v.id)
+		var leger: ArrayMesh = c.leger
+		var tri := leger.surface_get_array_index_len(0) / 3
+		pire = maxi(pire, tri)
+		var a := leger.get_aabb()
+		var b := (c.moyen as ArrayMesh).get_aabb()
+		for e: float in [a.position.z - b.position.z, a.end.z - b.end.z, (a.end.y - b.end.y) * (0.5 if str(v.body) in ["wagon", "suv"] else 1.0), a.end.x - b.end.x]:      # barres de toit
+			ecart = maxf(ecart, absf(e))
+			if absf(e) > 0.07:
+				fautes.append("%s : silhouette à %.2f m" % [v.id, e])
+		var roles := {}
+		for col: Color in leger.surface_get_arrays(0)[Mesh.ARRAY_COLOR]:
+			roles[roundi(col.a * 4.0)] = true
+		if tri > 1100 or roles.size() != 5:
+			fautes.append("%s : %d triangles, rôles %s" % [v.id, tri, roles.keys()])
+	n.free()
+	return [fautes.is_empty(), "66 modèles, %d triangles au plus, silhouette à %.0f mm au plus du corps moyen ; %s" % [pire, ecart * 1000.0, "aucune faute" if fautes.is_empty() else " · ".join(fautes.slice(0, 8))]]
+
+
+func _test_vrais_modeles() -> Array:
+	var c := _circ()
+	var r := {}
+	c.auto = false
+	c.vider()
+	c.imposer_densite(0, 40)
+	c.joueur_fixe = Vector3(-24, 0, 3)
+	for k in 900:
+		c.etape(0.05)
+	c.joueur_fixe = Vector3.INF
+	jeu.descendre()
+	jeu.pieton.placer(Vector3(-12.0, 0.15, 9.0), 0.0)
+	jeu.camera.changer_mode("pieton")
+	jeu.pieton.regarder(Vector3(-40, 1.0, 0))
+	for k in 5:
+		await get_tree().process_frame
+	c.set_process(false)
+	var qualite := c.qualite
+	var dessinees := func() -> int:
+		var n := 0
+		for l: Dictionary in [c._mm_caisses, c._mm_vraies]:
+			for cle: String in l:
+				n += (l[cle] as MultiMeshInstance3D).multimesh.visible_instance_count if (l[cle] as MultiMeshInstance3D).visible else 0
+		return n
+	var montrees := func() -> int: return c._montrees.values().reduce(func(a: int, b: int) -> int: return a + b, 0)
+	# modèles pas prêts : caisses simples, rien n'attend un calcul
+	var prets := CorpsVille._prets.duplicate()
+	CorpsVille._prets.clear()
+	var attendus := FabriqueVoitures.attendus.size()
+	c.qualite = 2
+	c._ecrire_instances()
+	r.pas_prets = c.vraies == [0, 0, 0] and dessinees.call() == montrees.call() and FabriqueVoitures.attendus.size() == attendus
+	CorpsVille._prets.merge(prets)
+	c.corps.demander(c._flotte.map(func(m: Dictionary) -> String: return m.id))
+	c.corps.finir()
+	# le modèle devient prêt pendant qu'on regarde la voiture de près : elle garde sa caisse ; hors de vue, elle en change
+	c._ecrire_instances()
+	var proches := c.voitures.filter(func(v: Dictionary) -> bool: return v.get("attend", false)).size()
+	r.pas_sous_les_yeux = proches > 0 and c.vraies[0] + c.vraies[1] + c.vraies[2] <= montrees.call() - proches
+	for v in c.voitures:
+		v.attend = false
+	for q in 4:
+		c.qualite = q
+		c._ecrire_instances()
+		var l: Array = CorpsVille.NOMBRES[q]
+		r["une_fois_%d" % q] = dessinees.call() == montrees.call()
+		r["limites_%d" % q] = range(3).all(func(f: int) -> bool: return c.vraies[f] <= int(l[f][0]))
+	c.qualite = 0
+	c._ecrire_instances()
+	r.basse_sans = c.vraies == [0, 0, 0]
+	c.qualite = 2
+	c._ecrire_instances()
+	# les plus fines sont les plus proches
+	var oeil := get_viewport().get_camera_3d().global_position
+	var bornes := {1: 0.0, 2: 0.0, 3: 0.0}
+	var debuts := {1: INF, 2: INF, 3: INF}
+	for v in c.voitures:
+		if v.on and int(v.get("corps", 0)) > 0 and c.foule.voit_voiture(Vector3(v.x, 0.8, v.z)):
+			var d := Vector3(v.x, 0.8, v.z).distance_to(oeil)
+			bornes[v.corps] = maxf(bornes[v.corps], d)
+			debuts[v.corps] = minf(debuts[v.corps], d)
+	r.par_distance = bornes[1] <= debuts[2] + 3.0 and bornes[2] <= debuts[3] + 5.0
+	var t := Time.get_ticks_usec()
+	for k in 50:
+		c._ecrire_instances()
+	var avec := (Time.get_ticks_usec() - t) / 50000.0
+	var octets := 0
+	for m: Dictionary in c._flotte:
+		for f: String in CorpsVille.FINESSES:
+			var a := (CorpsVille.corps(m.id)[f] as ArrayMesh).surface_get_arrays(0)
+			octets += (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 20 + (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() * 2
+	r.memoire = octets < 12000000
+	var vues: int = montrees.call()
+	var vraies: Array = c.vraies.duplicate()
+	c.qualite = qualite
+	c.set_process(true)
+	c.auto = true
+	c.vider()
+	c.imposer_densite(0, 0)
+	return [r.values().all(func(x: bool) -> bool: return x) and vues > 4, "%s ; %d voitures vues, corps fins, moyens, légers : %s ; écriture %.2f ms ; %.1f Mo pour la flotte" % [r, vues, vraies, avec, octets / 1048576.0]]

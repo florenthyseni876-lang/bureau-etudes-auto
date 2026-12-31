@@ -14,7 +14,7 @@ static func construire(car: Dictionary, feux: Array, plaques: Array) -> Array:
 	_caisse(S, g)
 	_habitacle(S, g)
 	for q: Array in feux:
-		_feu(S, g, q[0], q[1])
+		_feu(S, g, q[0], q[1], 0.6 if q[1] == CarrosseriesVille.SOMBRE else 1.5)      # le bloc sombre derrière ses feux
 	_details(S, g, plaques)
 	return g.vers_tableaux()
 
