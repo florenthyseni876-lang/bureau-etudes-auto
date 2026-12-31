@@ -199,12 +199,48 @@ func a_faire() -> Array:
 
 func nouvelle_voiture() -> void:
 	var f := func() -> void:
-		e.concevoir()
-		reprendre()
+		if dessin().is_empty():
+			e.concevoir()
+			reprendre()
+		else:
+			_choisir_depart()
 	if e.G.get("wiz") != null:
 		confirmer("Une conception est déjà en cours. La remplacer par une nouvelle voiture ?", "Remplacer", f)
 	else:
 		f.call()
+
+
+## La voiture dessinée au bureau d'études libre avant la fondation, tant qu'elle n'a pas servi ; {} sinon, et dans une partie de constructeur seule.
+func dessin() -> Dictionary:
+	if e != car.marque or bool(e.G.get("dessin_repris", false)) or not car.voiture_dessinee():
+		return {}
+	return car.c.libre.S
+
+
+func _choisir_depart() -> void:
+	var p := Panneau.creer("Votre nouvelle voiture", "", 760.0, 360.0)
+	p.carte(p.corps(), "Partir de « %s »" % dessin().get("name", "votre dessin"), "La voiture que vous avez dessinée au centre technique. Ce que votre marque ne sait pas encore fabriquer est remplacé, et la liste vous est donnée. Tout reste modifiable.", [],
+		[["Partir de mon dessin", func() -> void:
+			p.fermer()
+			var l := e.concevoir_dessin(dessin())
+			reprendre()
+			montrer_remplacements(l)]], VERT)
+	p.carte(p.corps(), "Partir d'une page blanche", "Votre dessin reste au centre technique : il pourra servir pour une autre voiture.", [], [["Page blanche", func() -> void:
+		p.fermer()
+		e.concevoir()
+		reprendre()]])
+	p.bouton_pied("Annuler", p.fermer, true)
+	Interface.ouvrir(p)
+
+
+func montrer_remplacements(l: Array) -> void:
+	var p := Panneau.creer("Votre dessin est repris", "« %s »" % e.S.name, 820.0, 520.0)
+	if l.is_empty():
+		p.texte(p.corps(), "Rien n'a dû être remplacé : votre marque sait déjà tout fabriquer.")
+	else:
+		p.texte(p.corps(), "Remplacé, faute de savoir le fabriquer pour l'instant (la recherche le débloquera) :\n• " + "\n• ".join(l))
+	p.bouton_pied("Au bureau d'études", p.fermer, true)
+	Interface.ouvrir(p)
 
 
 func reprendre() -> void:

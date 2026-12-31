@@ -24,6 +24,8 @@ var _chiffres: Button
 var _cles: Label
 var _avis: Label
 var _precedent: Button
+var _conseiller: Button
+var _conseil := ""
 var _suivant: Button
 var _accepte := ""                ## étape validée malgré les points à surveiller
 var _prix := 0.0
@@ -125,6 +127,9 @@ func _cote() -> void:
 	_chiffres = bouton_pied("Chiffres", func() -> void: _etat())
 	_chiffres.toggle_mode = true
 	_chiffres.tooltip_text = "Fiche chiffrée de l'étape à la place du dessin : cotes, masses, notes, tableau des valeurs. À la manette, le stick droit la fait défiler tant que ce bouton est choisi."
+	_conseiller = bouton_pied("Demander un conseil", _demander_conseil)
+	_conseiller.visible = _mission()
+	_conseiller.tooltip_text = "Le chef de projet essaie les réglages qui comptent et vous dit lequel changer. Il ne touche à rien."
 	_precedent = bouton_pied("← Précédent", func() -> void: choisir_onglet(onglet_courant() - 1))
 	_suivant = bouton_pied("Valider", _valider, true)
 	_precedent.visible = not e.libre
@@ -159,6 +164,20 @@ func _barre_3d(d: Container) -> void:
 ## Mission du Centre technique en cours sur ce projet ?
 func _mission() -> bool:
 	return e.libre and not (e as LibreBE).hors_partie and car.c.get("mission") is Dictionary
+
+
+## Le conseil du chef de projet reste affiché sous la note jusqu'au prochain changement.
+func _demander_conseil() -> void:
+	_conseiller.disabled = true
+	_conseil = "Le chef de projet étudie votre dossier…"
+	_etat()
+	var S0 := JSON.stringify(e.S)
+	var r: Dictionary = await ConseilBE.chercher(car.c.mission, e.S, self)
+	if not is_inside_tree() or is_queued_for_deletion():
+		return
+	_conseiller.disabled = false
+	_conseil = "" if r.is_empty() or JSON.stringify(e.S) != S0 else "Conseil : " + str(r.texte)      # le projet a changé entre-temps : il ne vaut plus
+	_etat()
 
 
 ## Voitures de base du mode libre, et nom du projet.
@@ -263,6 +282,7 @@ func _change(k: String, v: Variant, tout_de_suite := true) -> void:
 
 
 func _recalculer() -> void:
+	_conseil = ""
 	_attente = -1.0
 	e.calculer()
 	_tout()
@@ -285,6 +305,8 @@ func _etat() -> void:
 	if _mission():
 		var ev := MissionsBE.evaluer(car.c.mission, e)
 		_lbl_sous_titre.text = "Note estimée : %s / 20   ·   %s" % [n(ev.note, 1), "   ".join((ev.lignes as Array).map(func(x: Dictionary) -> String: return "%s %s (%s)" % ["✓" if x.ok else "✗", x.texte, x.valeur]))]
+		if _conseil != "":
+			_lbl_sous_titre.text += "\n" + _conseil
 	_lbl_sous_titre.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl_sous_titre.visible = true
 	_courbes.visible = id == "moteur"

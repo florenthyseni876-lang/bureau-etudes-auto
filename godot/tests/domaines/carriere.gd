@@ -72,6 +72,7 @@ func tests() -> Array:
 		["Employé et patron : un client attend chez l'employeur, l'objectif y mène ; pas avec une voiture commencée ni une pièce en main ; retour aux buts de patron ; le comptoir du magasin conseillé seulement s'il fait gagner du temps", _test_client_employeur],
 		["Épargner pour sa marque ou un autre garage : nom à 25 %, usine à 50 %, voiture à 75 %, garage à voir à la moitié de l'apport ; laissées de côté, elles ne cachent rien", _test_etapes_epargne],
 		["Idées du soir, une fois les conseils dits : seulement ce qui est possible, une tous les quatre jours, à tour de rôle, jamais la même avant seize jours ; « Aucun but » les fait taire", _test_idees_du_soir],
+		["Fonder sa marque avec la voiture déjà dessinée : reprise, ce que la marque ne sait pas fabriquer remplacé et dit ; page blanche au choix ; budget inchangé", _test_dessin_repris],
 		["Voiture d'un client de l'équipe : pas posée sur le pont pendant que le joueur manœuvre dans la cour ou le garage, 60 s au plus ; rien de perdu", _test_pas_devant_le_joueur],
 	]
 
@@ -2746,6 +2747,71 @@ func _test_etapes_epargne() -> Array:
 	for k: String in ["usine_vue", "vu_garage5"]:
 		car.c.stats.erase(k)
 	return [r.values().all(func(x: bool) -> bool: return x), str(r)]
+
+
+func _test_dessin_repris() -> Array:
+	var car := _car()
+	var a := jeu.atelier
+	var r := {}
+	var garde: Dictionary = JSON.parse_string(JSON.stringify(car.ecrire()))
+	car.c.coin = true
+	car.embaucher("patron")
+	a.reputation = 100.0
+	a.xp = {"moteur": ReglesCarriere.xp_niveau(8)}
+	Partie.argent = 60000.0
+	car.c.libre = {}
+	var libre := LibreBE.new(car.c.libre)
+	libre.charger_base("supercar")
+	libre.S.name = "Mon idée"
+	libre.calculer()
+	r.fondee = car.fonder_marque("Automobiles du Test")
+	var e := car.marque
+	var caisse := float(e.G.cash)
+	var ecran := EcranMarque.ouvrir(car)
+	ecran.nouvelle_voiture()
+	await _images(3)
+	r.propose = "Partir de « Mon idée »" in MotsBE.lu(_panneau())
+	_panneau().appuyer("Partir de mon dessin")
+	await _images(3)
+	var dit := MotsBE.lu(_panneau())
+	r.liste = "Remplacé" in dit or "Rien n'a dû être remplacé" in dit
+	r.reprise = e.S.name == "Mon idée" and e.S.body == "supercar" and e.S.config == "V12" and int(e.G.wiz.max) == 0
+	r.budget = float(e.G.cash) == caisse
+	var ep := e.epoque()
+	r.permis = (OutilsBE.table("ERA_BASE") as Dictionary).keys().all(func(k: String) -> bool: return EpoquesBE.verrou(k, e.S[k], ep).is_empty() or e.S[k] is bool and not e.S[k])
+	# une marque qui n'a encore rien recherché : chaque remplacement est dit, et permis
+	var techs: Variant = e.G.techs
+	var an := int(e.G.y)
+	e.G.techs = []
+	e.G.y = 1985
+	var l := e.concevoir_dessin(car.c.libre.S)
+	ecran = EcranMarque.ouvrir(car)
+	ecran.montrer_remplacements(l)
+	dit = MotsBE.lu(_panneau())
+	Interface.fermer_tout()
+	ep = e.epoque()
+	r.remplace = l.size() >= 4 and "Remplacé" in dit and "→" in dit and e.S.chassis != "carbon" and l.any(func(x: String) -> bool: return x.begins_with("Carrosserie, « Châssis » : Monocoque carbone →"))
+	var verrous := func() -> Array: return (OutilsBE.table("ERA_BASE") as Dictionary).keys().filter(func(k: String) -> bool: return not (e.S[k] is bool and not e.S[k]) and not EpoquesBE.verrou(k, e.S[k], ep).is_empty())
+	var du_dessin: Array = verrous.call()
+	e.concevoir()                          # rien de plus que ce qu'une page blanche contient déjà cette année-là
+	r.comme_une_page_blanche = du_dessin.all(func(k: String) -> bool: return verrous.call().has(k))
+	e.G.techs = techs
+	e.G.y = an
+	r.dessin_intact = car.c.libre.S.chassis == "carbon" and car.c.libre.S.name == "Mon idée"
+	r.une_fois = ecran.dessin().is_empty()
+	Interface.fermer_tout()
+	# la page blanche, au choix
+	e.G.erase("dessin_repris")
+	e.G.wiz = null
+	ecran = EcranMarque.ouvrir(car)
+	ecran.nouvelle_voiture()
+	await _images(3)
+	r.page_blanche = _panneau().appuyer("Page blanche") and e.S.name != "Mon idée" and e.S.body != "supercar"
+	Interface.fermer_tout()
+	await _images(2)
+	car.lire(garde)
+	car.c.libre = null
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; %s" % [r, dit.replace("\n", " / ").left(900)]]
 
 
 func _test_idees_du_soir() -> Array:

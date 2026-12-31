@@ -766,9 +766,9 @@ func _etapes_epargne() -> Array:
 		if part >= 0.5 and not c.stats.has("usine_vue"):
 			l.append({"id": "etape:usine", "titre": "Visiter l'usine à vendre", "zone": "usine1",
 				"pret": "Vous avez %s de l'apport pour votre marque. L'usine se visite à pied, sans rien acheter : chaîne en marche, bureau d'études, quai." % _pour_cent(part)})
-		if part >= 0.75 and not _voiture_dessinee():
+		if part >= 0.75 and not voiture_dessinee():
 			l.append({"id": "etape:voiture", "titre": "Dessiner une première idée de voiture", "zone": "bureau",
-				"pret": "Vous avez %s de l'apport pour votre marque. Le bureau d'études libre du centre technique est gratuit et ouvert à tous. Votre dessin y reste enregistré ; votre marque, elle, partira d'une page blanche." % _pour_cent(part)})
+				"pret": "Vous avez %s de l'apport pour votre marque. Le bureau d'études libre du centre technique est gratuit et ouvert à tous. Votre marque pourra partir de ce dessin." % _pour_cent(part)})
 	var achat := _but_garage() if not garages_possedes().is_empty() else {}
 	if not achat.is_empty():
 		var p := Immobilier.bien(str(achat.id).trim_prefix("garage:"))
@@ -789,7 +789,7 @@ func _etape_lassee(x: Dictionary) -> bool:
 
 
 ## Le joueur a-t-il changé quelque chose à la voiture du bureau d'études libre ? L'ouvrir ne suffit pas.
-func _voiture_dessinee() -> bool:
+func voiture_dessinee() -> bool:
 	var l: Variant = c.get("libre")
 	return l is Dictionary and l.get("S") is Dictionary and JSON.stringify(l.S) != JSON.stringify(LibreBE.new({}).S)
 

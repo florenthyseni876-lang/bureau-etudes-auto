@@ -17,6 +17,7 @@ func tests() -> Array:
 		["Essais : casse au départ arrêté, vitesse stabilisée, endurance et fiche technique de 40 voitures = web", _test_essais],
 		["Écran des essais : piste, décors, vues, endurance, casse et remise en état", _test_ecran_essais],
 		["Missions d'ingénieur : cahiers des charges et notes de 30 voitures = web", _test_missions],
+		["Missions d'ingénieur : suivre le conseil du chef de projet fait monter la note comme il le dit, jusqu'à 17/20 et plus pour chaque mission", _test_conseils_de_mission],
 		["Mode libre et Centre technique : embauche, mission, projet refusé puis validé, promotion, sauvegarde", _test_mode_libre],
 		["Quarante ans d'entreprise : aucune valeur infinie ou indéfinie (scénario web 06)", _test_quarante_ans],
 		["Quatre temps : pression, température, flamme et explications de 24 moteurs = web ; page du banc", _test_cycle],
@@ -865,6 +866,43 @@ func _test_missions() -> Array:
 		if err != "":
 			ecarts.append("voiture %d (%s) %s" % [i, v.base, err])
 	return [ecarts.is_empty(), "%d voitures × %d missions, %d écart(s) %s" % [(ref.voitures as Array).size(), MissionsBE.LISTE.size(), ecarts.size(), "\n   ".join(ecarts.slice(0, 6))]]
+
+
+func _test_conseils_de_mission() -> Array:
+	var faux: Array[String] = []
+	var suivi: Array[String] = []
+	for m: Array in MissionsBE.LISTE:
+		var mission := {"cahier": m[2]}
+		var e := LibreBE.new({})
+		var base := ""
+		var note := -1.0
+		for k: String in OutilsBE.table("PRESETS"):       # la voiture de base la plus proche, comme on la choisit en lisant la note
+			e.charger_base(k)
+			var n := float(MissionsBE.evaluer(mission, e).note)
+			if n > note:
+				note = n
+				base = k
+		e.charger_base(base)
+		var l := [note]
+		for i in 14:
+			var r: Dictionary = await ConseilBE.chercher(mission, e.S, jeu)
+			if (r.changes as Array).is_empty() and r.base == "":
+				break
+			if r.base != "":
+				e.charger_base(r.base)
+			for x: Array in r.changes:
+				ConceptionBE.choisir(x[0], x[1], e.S)
+				e.calculer()
+			var apres := MissionsBE.evaluer(mission, e)
+			if float(apres.note) != float(r.apres) or float(apres.note) < float(l[-1]) or not OutilsBE.nombre(float(r.apres), 1) in str(r.texte):
+				faux.append("%s : annoncé %s, obtenu %s (%s)" % [m[1], r.apres, apres.note, r.texte])
+			l.append(apres.note)
+			if float(apres.note) >= 17.0 and i >= 1:
+				break
+		if float(l.max()) < 17.0:
+			faux.append("%s : bloqué à %s" % [m[1], l.max()])
+		suivi.append("%s (%s) %s" % [m[1], base, " → ".join(l.map(func(n: float) -> String: return OutilsBE.nombre(n, 1)))])
+	return [faux.is_empty(), "%s ; écarts : %s" % [" | ".join(suivi), "aucun" if faux.is_empty() else " | ".join(faux)]]
 
 
 func _test_mode_libre() -> Array:
