@@ -20,6 +20,7 @@ func tests() -> Array:
 		["Missions d'ingénieur : suivre le conseil du chef de projet fait monter la note comme il le dit, jusqu'à 17/20 et plus pour chaque mission", _test_conseils_de_mission],
 		["Conseil en deux temps : le réglage et son sens, puis la valeur et la note ; voiture au bout : une autre base est nommée et mène à 17", _test_conseil_autre_base],
 		["Mots du métier : chaque choix du bureau d'études est expliqué, sans clé orpheline ; le choix en cours se lit sous les boutons ; recherche et pages de la marque expliquées", _test_choix_expliques],
+		["Carrière d'ingénieur : une mission par jour, note de 15, 16 puis 17, dix jours à chaque grade ; dit au Centre et dans l'objectif ; ancienne partie sans attente", _test_grades_ingenieur],
 		["Mode libre et Centre technique : embauche, mission, projet refusé puis validé, promotion, sauvegarde", _test_mode_libre],
 		["Quarante ans d'entreprise : aucune valeur infinie ou indéfinie (scénario web 06)", _test_quarante_ans],
 		["Quatre temps : pression, température, flamme et explications de 24 moteurs = web ; page du banc", _test_cycle],
@@ -1018,6 +1019,61 @@ func _test_choix_expliques() -> Array:
 	if not "un seul bras en bas" in MotsReglagesBE.debloque([["suspF", "mac"], ["suspR", "mac"]]).to_lower() or MotsReglagesBE.debloque([["suspF", "mac"], ["suspR", "mac"]]).count("bras") != 1 or MotsReglagesBE.debloque([]) != "":
 		err.append("recherche : %s" % MotsReglagesBE.debloque([["suspF", "mac"], ["suspR", "mac"]]))
 	return [err.is_empty(), "%d choix expliqués ; %s" % [n, "rien à signaler" if err.is_empty() else " | ".join(err)]]
+func _test_grades_ingenieur() -> Array:
+	var car: Carriere = jeu.get_meta("carriere")
+	var avant := car.ecrire()
+	var jour := Partie.jour
+	var r := {}
+	Interface.fermer_tout()
+	car.lire({"dipl": {"cap": 1, "bts": 1, "ing": 1}})
+	jeu.atelier.reputation = 60.0
+	jeu.atelier.xp.moteur = 5000.0
+	Partie.jour = 40
+	r.embauche = MissionsBE.postuler(car)
+	var e := LibreBE.new({})
+	# une exigence tenue sur deux, l'autre ratée de peu : la note se règle au point près
+	var rendre := func(voulue: float) -> Dictionary:
+		var p := float(e.mesurer(e.moteur, e.vehicule).mass)
+		car.c.mission = {"titre": "Essai", "grade": 0, "essais": 0, "cahier": [{"k": "cyl", "n": e.moteur.c.n}, {"k": "mass", "max": p / (1.0 + 0.2 * (2.0 - voulue / 10.0))}]}
+		return MissionsBE.soumettre(car, e)
+	var basse: Dictionary = rendre.call(14.5)
+	r.sous_15 = absf(float(basse.note) - 14.5) < 0.01 and int(car.c.qual) == 0 and basse.valide
+	var juste: Dictionary = rendre.call(15.0)
+	r.des_15 = absf(float(juste.note) - 15.0) < 0.01 and int(car.c.qual) == 1
+	# une seule mission par jour, même abandonnée
+	MissionsBE.nouvelle(car)
+	car.c.mission = null
+	MissionsBE.centre(car)
+	await _images(1)
+	var dit := MotsBE.lu(_p())
+	r.une_par_jour = not MissionsBE.mission_possible(car) and "déjà eu votre mission du jour" in dit
+	r.dit = "au moins 15/20" in dit and "Passer encore 10 jours à ce grade" in dit
+	r.objectif = car.objectifs().any(func(x: Dictionary) -> bool: return x.id == "grade" and (x.manque as Array).any(func(m: String) -> bool: return "10 jours" in m))
+	Interface.fermer_tout()
+	Partie.jour = 41
+	r.lendemain = MissionsBE.mission_possible(car)
+	car.c.mission = null
+	# les missions sont faites, pas les jours ; la promotion attend au Centre le dixième
+	car.c.qual = int(MissionsBE.grade(car).need)
+	Partie.jour = 49
+	r.trop_tot = not MissionsBE.promouvoir(car) and MissionsBE.manque_promotion(car) == (["Passer encore 1 jour à ce grade"] as Array[String])
+	Partie.jour = 50
+	r.pret = car.objectifs().any(func(x: Dictionary) -> bool: return x.id == "grade" and (x.manque as Array).is_empty())
+	MissionsBE.centre(car)
+	await _images(1)
+	r.promu = int(car.c.grade) == 1 and int(car.c.qual) == 0 and "Promotion" in MotsBE.lu(_p()) and MissionsBE.note_voulue(car) == 16 and MissionsBE.jours_restants(car) == 10
+	Interface.fermer_tout()
+	# partie enregistrée avant : grade gardé, rien à attendre
+	car.c.grade = 2
+	car.c.erase("grade_jour")
+	car.c.erase("mission_jour")
+	r.ancienne = MissionsBE.mission_possible(car) and MissionsBE.jours_restants(car) == 0 and MissionsBE.note_voulue(car) == 17
+	car.c.qual = int(MissionsBE.grade(car).need)
+	r.ancienne_promue = MissionsBE.promouvoir(car) and int(car.c.grade) == 3 and MissionsBE.manque_promotion(car).is_empty()
+	car.lire(avant)
+	Partie.jour = jour
+	await _images(1)
+	return [r.values().all(func(x: bool) -> bool: return x), str(r)]
 
 
 func _test_conseils_de_mission() -> Array:
@@ -1100,6 +1156,7 @@ func _test_mode_libre() -> Array:
 	await _images(2)
 	if not car.c.mission is Dictionary or int(car.c.mission.essais) != 1 or absf(car.reputation() - 59.0) > 0.01:
 		err.append("refus : mission %s, réputation %s" % [car.c.mission, car.reputation()])
+	car.c.grade_jour = Partie.jour - MissionsBE.JOURS_GRADE
 	# un cahier des charges facile : prime, points de promotion, puis promotion à la troisième
 	for i in 3:
 		car.c.mission = {"titre": "Facile", "grade": 0, "cahier": [{"k": "P", "lo": 1, "hi": 5000}], "essais": 0}

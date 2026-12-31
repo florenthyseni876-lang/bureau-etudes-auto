@@ -70,6 +70,8 @@ static func en_ce_moment(car: Carriere, z: String) -> Array:
 	if eq.pont_reserve(z) and not eq.staff(z).is_empty():
 		var n := (car.jeu.atelier.garages[z] as GarageAtelier).ponts.size() - 1
 		l.append(["Ponts", "un vous reste réservé, %s pour l'équipe" % ("un" if n == 1 else str(n))])
+	elif eq.depose_attend(z) and not eq.staff(z).is_empty():
+		l.append(["Ponts", "le dernier libre ne prend qu'une voiture que l'équipe pense finir avant %d h, pour vos voitures déposées" % (ReglesEmployes.OPEN1 / 60)])
 	if car.depots.ouvert(z):
 		var n := car.depots.en_attente(z).size()
 		l.append(["Voitures déposées", "%d en attente de vous" % n if n > 0 else "aucune en attente (une ou deux par jour)"])
