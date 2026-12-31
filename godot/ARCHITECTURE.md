@@ -396,6 +396,11 @@ identiques à `donnees/performances_web.json`, vérifié par le test « Recette 
 | `carrosserie.oeil_conducteur`, `carrosserie.rayon_roue` | interface avec le lot Voitures : vue intérieure et rotation des roues ; `construire_modele(id, couleur)` est appelé par `changer_modele` s'il existe |
 | `son.carburant` / `son.panne` | son synthétisé : essence, diesel (claquement, filtre fermé), électrique (onduleur) ; ratés, vapeur, pneu qui bat |
 
+### Ce qui se pose sur les carrosseries
+`tests/domaines/pieces_posees.gd` mesure sur les 66 modèles, contre les triangles dessinés, kits, plaques, rétroviseurs, essuie-glaces, capot
+ouvert, dessous, appuis du pont et des chandelles, bandes de police (`LIMITES` ; `DETAIL=1` affiche le tableau). Une nouvelle pièce posée y
+ajoute son contrôle. `Carrosserie.points_de_levage()` : les quatre appuis sous les longerons ; `PontElevateur` y règle ses bras et tampons.
+
 ### Personnalisation (lot 10, `scripts/tuning/`)
 
 - `Tuning.de(jeu)` : `cfg()`, `bilan()`, `capacites(zone)`, `offre(it, zone)`, `poser(it, zone)`, `deposer(emplacement)`,

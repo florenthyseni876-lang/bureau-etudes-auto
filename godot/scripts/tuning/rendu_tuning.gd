@@ -221,13 +221,13 @@ static func _kits(c: Carrosserie, corps: Node3D, cfg: Dictionary, fx: Dictionary
 		if p.has("skirt"):
 			PiecesTuning.jupes(S, p.skirt, o)
 		if p.has("rear"):
-			PiecesTuning.diffuseur(S, p.rear, o)
+			PiecesTuning.diffuseur(S, p.rear, o, PiecesTuning.haut_d_insert(c.modele))
 		if p.has("arch"):
-			PiecesTuning.ailes(S, p.arch, fx.wide, o)
+			PiecesTuning.ailes(S, p.arch, fx.wide, o, PiecesTuning.boites_de_feux(c.modele))
 		if p.get("hlights", "") == "hl2":
-			PiecesTuning.diodes_avant(S, c.modele.phare, o)
+			PiecesTuning.diodes_avant(S, c.modele.phare, o, PiecesTuning.boite_du_phare(c.modele))
 		if p.get("tlights", "") == "tl2":
-			PiecesTuning.diodes_arriere(S, o)
+			PiecesTuning.diodes_arriere(S, o, PiecesTuning.boites_de_feux(c.modele))
 		_instance(groupe, o, mats, "Kit")
 	if p.has("tips"):      # à part : ils partent avec la ligne d'échappement (Carrosserie.montrer_sortie)
 		var o := PiecesTuning.sorties()
