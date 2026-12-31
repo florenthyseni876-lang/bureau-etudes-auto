@@ -27,6 +27,7 @@ func tests() -> Array:
 		["Réponses au policier : payer, contester, s'excuser", _test_reponses],
 		["Poursuite : niveaux 1 à 5, renforts, rôles, barrages", _test_niveaux],
 		["Interception : la police rejoint et arrête un joueur qui se laisse prendre", _test_poursuite_reelle],
+		["On sème toujours la police en coupant par une pelouse ou un îlot : un joueur qui ne s'arrête pas, neuf fuites", _test_semer],
 		["Poursuite à travers un cœur d'îlot meublé : la police suit ou contourne, ne reste jamais coincée, et arrête le joueur à l'arrêt", _test_poursuite_ilot],
 		["Fin de poursuite : amende avec frais, jamais de voiture prise, rétroviseur", _test_fin_poursuite],
 		["Radars : fixes (courrier, patrouille), contrôle au bord de la route", _test_radars],
@@ -36,6 +37,9 @@ func tests() -> Array:
 		["Courrier, points récupérés, onglet « Amendes », limitation au compteur", _test_courrier],
 		["Carrosseries : rien de calculé pendant le jeu, vrai modèle près du joueur, caisse simple au loin, roues et feux", _test_carrosseries],
 	]
+
+
+const SEMEES_AU_MOINS := 3
 
 
 func _police() -> Police:
@@ -604,6 +608,28 @@ func _test_poursuite_reelle() -> Array:
 	jeu.voiture.commande_externe = {}
 	p.reinitialiser()
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; écart au plus %.0f m ; dialogue %.1f s après l'arrêt ; plus fort contact %.1f m/s" % [r, ecart_max, t2, choc]]
+
+
+## Neuf fuites d'un joueur simulé (tests/fuite_police.gd). La part de réussites avait été relevée sur 108 fuites, avant et après la
+## conduite qui dégage la police des murs. Hors de vue, aucune voiture ne le suit : elles cherchent.
+func _test_semer() -> Array:
+	var f := (load("res://tests/fuite_police.gd") as GDScript).new() as Node
+	f.jeu = jeu
+	jeu.add_child(f)
+	f.preparer()
+	var semees := 0
+	var mur := 0.0
+	var triche := 0.0
+	var bilan: Array[String] = []
+	for trajet in 3:
+		for niveau: int in [1, 2, 3]:
+			var r: Dictionary = await f.fuir(trajet, niveau, niveau + trajet * 3)
+			semees += 1 if r.fin == "semée" else 0
+			mur = maxf(mur, r.mur)
+			triche = maxf(triche, r.triche)
+			bilan.append("%s %d %s %.0f s" % [r.trajet, niveau, r.fin, r.t])
+	f.queue_free()
+	return [semees >= SEMEES_AU_MOINS and mur < 10.0 and triche < 0.1, "%d semées sur 9 ; arrêt contre un mur au plus %.1f s ; suivi sans être vu %.1f s ; %s" % [semees, mur, triche, bilan]]
 
 
 ## Trois fuites par l'îlot derrière Pièces Auto Express (CoeursIlot) : de part en part jusqu'à la rue d'à côté, arrêt sur le parking,
