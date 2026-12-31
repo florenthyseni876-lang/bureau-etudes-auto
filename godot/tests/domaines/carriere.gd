@@ -2666,6 +2666,24 @@ func _test_panier_patron() -> Array:
 	r.compte_paie = a.acheter_piece("batterie") == "" and is_equal_approx(float(car.societe("garage1").compte), solde - float(Catalogues.piece("batterie").prix)) and Partie.argent == poche
 	r.commande = a.stock.en_commande("garage1", "alternateur") == 2 and PanneauxAtelier.panier_utile(a, "garage1").is_empty()
 	Interface.fermer_tout()
+	# tout attend demain : le magasin en journée, dormir le soir ; en express, rien à dire
+	Partie.jour = 12
+	Partie.minute = 920.0
+	for x: Dictionary in a.stock.cmd:
+		x.due = 13 * 1440 + 540
+	var jour_ := car.objectif_courant()
+	r.patron_jour = str(jour_.titre).begins_with("Pièce en attente") and "compte du garage" in str(jour_.aide)
+	Partie.minute = 1215.0
+	r.patron_soir = "allez dormir" in str(car.objectif_courant().titre)
+	Partie.minute = 920.0
+	for x: Dictionary in a.stock.cmd:
+		x.due = 12 * 1440 + 1000
+	r.express = car.attente_piece().is_empty()
+	# deux clients qui attendent : jamais l'un dans l'autre, même après un chargement
+	Sauvegarde.appliquer(JSON.parse_string(JSON.stringify(Sauvegarde.vers_dictionnaire())))
+	await _images(3)
+	var debout: Array = a._en_cours("garage1").map(func(x: Dictionary) -> Vector3: return (a._scene[x.id].client as Node3D).global_position)
+	r.recharge = debout.size() == 2 and (debout[0] as Vector3).distance_to(debout[1]) > 0.5
 	r.accord = ReglesAtelier.accord("Mlle Benoît", "%s est reparti(e) : il/elle") % "Mlle Benoît" == "Mlle Benoît est repartie : elle" and ReglesAtelier.accord("M. Fabre", "reparti(e)") == "reparti"
 	for x: Dictionary in a.ordres.duplicate():
 		a.fermer_a_moi(x)

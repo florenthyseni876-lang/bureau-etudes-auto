@@ -932,7 +932,7 @@ func confier(o: Dictionary) -> void:
 	if cl:
 		var g := garage_de(o)
 		var a_pied := g.passage_attente.duplicate()
-		a_pied.append(g.attente_client + Vector3(0.0, 0, 0.6 * _en_cours(str(o.zone)).find(o)))
+		a_pied.append(_place_attente(o))
 		cl.aller(a_pied, g.cour.get_center().x * Vector3.RIGHT + Vector3(0, 1.0, g.cour.get_center().y))
 
 
@@ -2234,9 +2234,23 @@ func _restaurer(o: Dictionary, sc: Dictionary, gestes: Dictionary) -> void:
 	cl.name = "Client_" + str(o.id)
 	cl.habiller(ApparencePersonnage.de_client(str(o.client), str(o.get("plaque", ""))))      # le même qu'avant la sauvegarde
 	add_child(cl)
-	cl.global_position = g.place_client if o.etat == "accueil" else g.attente_client
+	cl.global_position = g.place_client if o.etat == "accueil" else _place_attente(o)
 	cl.regard = g.comptoir.global_position
 	_scene[o.id].client = cl
+
+
+## Où ce client attend sa voiture : la première place libre de la file, à 60 cm du précédent. Jamais deux clients l'un dans l'autre, ni après
+## un chargement, ni quand l'un d'eux est reparti.
+func _place_attente(o: Dictionary) -> Vector3:
+	var pris := {}
+	for x: Dictionary in ordres:
+		if x != o and str(x.zone) == str(o.zone) and x.get("etat", "") == "travail" and _scene.get(x.id, {}).has("rang"):
+			pris[int(_scene[x.id].rang)] = true
+	var rang := 0
+	while pris.has(rang):
+		rang += 1
+	_scene[o.id].rang = rang
+	return garage_de(o).attente_client + Vector3(0.0, 0, 0.6 * rang)
 
 
 ## Ancienne sauvegarde du prototype (une vidange, section {e, nom, prochain, voiture}).
