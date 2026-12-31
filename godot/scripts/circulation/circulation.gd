@@ -79,6 +79,7 @@ var vraies := [0, 0, 0]             ## voitures dessinées à cette image dans c
 var _mm_vraies := {}                ## "finesse|id" → MultiMeshInstance3D
 var _mm_roues_vraies: MultiMeshInstance3D
 var _mm_roues_legeres: MultiMeshInstance3D
+var ombres: OmbresVille
 var _montrees := {}                 ## id du modèle → voitures dessinées à cette image
 var foule: FouleAffichee            ## dessin des passants et des habitués, selon ce que voit la caméra
 var habitues: Habitues              ## gens assis (terrasses, bancs) et voyageurs des abribus
@@ -167,6 +168,7 @@ func regler_qualite(q: int) -> void:
 func regler_nuit(n: float) -> void:
 	_nuit = n
 	_materiau_voitures.set_shader_parameter("nuit", clampf((n - 0.3) / 0.5, 0.0, 1.0))
+	ombres.regler_nuit(n)
 
 
 ## Graine du hasard (tests : résultats reproductibles).
@@ -1586,6 +1588,7 @@ func _construire_rendu() -> void:
 	rl.mesh = CorpsVille.roue_legere()
 	rl.instance_count = MAX_V * 4
 	_mm_roues_legeres = _mmi(rl, mat_roue, "RouesLegeres")
+	ombres = OmbresVille.new(self, MAX_V)
 	# passants : un maillage de près et un au loin, habillés et animé par pieton.gdshader
 	var mat_p := ShaderMaterial.new()
 	mat_p.shader = load("res://scripts/circulation/pieton.gdshader")
@@ -1622,6 +1625,7 @@ func _ecrire_instances() -> void:
 		_montrees[id] = 0
 		simples[id] = 0
 	var roues := 0
+	var vues := []                    # [distance, voiture] : ombres
 	var proches := []                 # [distance, voiture] : candidates au vrai modèle
 	var limites: Array = CorpsVille.NOMBRES[qualite]
 	var cam := get_viewport().get_camera_3d() if joueur_fixe == Vector3.INF else null
@@ -1634,6 +1638,7 @@ func _ecrire_instances() -> void:
 			c.attend = false      # hors de vue : elle peut changer de corps sans qu'on le voie
 			continue
 		_montrees[c.modele.id] += 1
+		vues.append([d, c])
 		# un corps déjà pris se garde un peu plus loin : pas d'aller-retour à la limite
 		var dv: float = d * (0.9 if int(c.get("corps", 0)) > 0 else 1.0)
 		if dv < float(limites[2][1]) and not CorpsVille.pret(c.modele.id):
@@ -1647,6 +1652,8 @@ func _ecrire_instances() -> void:
 		_ecrire_voiture(c, simples[c.modele.id], roues)
 		simples[c.modele.id] += 1
 		roues += 4
+	vues.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	ombres.ecrire(vues, qualite, _nuit)
 	for c in _ecrire_proches(proches, limites):
 		_ecrire_voiture(c, simples[c.modele.id], roues)
 		simples[c.modele.id] += 1

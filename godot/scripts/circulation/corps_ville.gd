@@ -7,7 +7,7 @@ extends Node
 
 const FINESSES := ["pres", "moyen", "leger"]
 ## Qualité → pour chaque finesse, [nombre de voitures au plus, jusqu'à (m)] ; au-delà, la caisse simple.
-const NOMBRES := [[[0, 0.0], [0, 0.0], [0, 0.0]], [[0, 0.0], [2, 16.0], [14, 60.0]], [[1, 9.0], [3, 24.0], [12, 80.0]], [[2, 10.0], [4, 30.0], [40, 175.0]]]
+const NOMBRES := [[[0, 0.0], [0, 0.0], [0, 0.0]], [[0, 0.0], [2, 16.0], [14, 60.0]], [[2, 12.0], [5, 35.0], [40, 175.0]], [[3, 16.0], [9, 50.0], [40, 175.0]]]
 
 static var _prets := {}          ## id → {pres, moyen, leger : ArrayMesh ; essieux : [[z, demi-voie, rayon] avant, arrière]}
 static var _roue: ArrayMesh
@@ -63,7 +63,11 @@ func _lancer(id: String) -> void:
 		if q[0].size.x < 0.9:      # les blocs d'optique, sombres sous leurs feux
 			_lu.feux.append([q[0], q[1]])
 	for q: Array in [["head", CarrosseriesVille.PHARE], ["tail", CarrosseriesVille.FEU]]:
-		_lu.feux.append_array(_blocs(m.pieces_caisse[q[0]], q[1]))
+		for b: Array in _blocs(m.pieces_caisse[q[0]], q[1]):
+			if q[0] == "head":      # le jour, un phare est surtout sombre : sa lampe n'en occupe que le milieu
+				var a: AABB = b[0]
+				b[0] = AABB(a.position + a.size * Vector3(0.22, 0.25, 0.0), a.size * Vector3(0.56, 0.5, 1.0))
+			_lu.feux.append(b)
 	var S: FormeCaisse = m.S
 	_lu.essieux = [[S.afz, float(m.voie_av) * 0.5, float(m.roues.av.rt)], [S.arz, float(m.voie_ar) * 0.5, float(m.roues.ar.rt)]]
 	_tache = WorkerThreadPool.add_task(_convertir, false, "voiture de la ville")
@@ -77,17 +81,21 @@ func _convertir() -> void:
 	_resultat.leger = SilhouetteVille.construire(_lu.car, _lu.feux, _lu.plaques)
 
 
-## Boîtes des feux, réunies par côté : [[boîte, couleur]…].
+## Boîtes des feux, réunies quand elles se touchent presque, du même côté : [[boîte, couleur]…]. L'antibrouillard, plus bas, reste à part.
 static func _blocs(pieces: Array, couleur: Color) -> Array:
-	var boites := {}
+	var blocs: Array = []
 	for g: GeoVoiture in pieces:
 		var b := g.boite_englobante()
-		if b.size.y > 0.4:
-			continue
-		var cote := signf(b.get_center().x) if absf(b.get_center().x) > 0.05 else 0.0
-		var cle := Vector2(cote, signf(b.get_center().z))
-		boites[cle] = (boites[cle] as AABB).merge(b) if boites.has(cle) else b
-	return boites.keys().map(func(k: Vector2) -> Array: return [boites[k], couleur])
+		var uni := false
+		for q: Array in blocs:
+			var a: AABB = q[0]
+			if (a.position.z > 0.0) == (b.position.z > 0.0) and a.get_center().x * b.get_center().x > 0.0 and a.grow(0.05).intersects(b):
+				q[0] = a.merge(b)
+				uni = true
+				break
+		if not uni:
+			blocs.append([b, couleur])
+	return blocs.filter(func(q: Array) -> bool: return (q[0] as AABB).size.y < 0.4)
 
 
 ## Couleurs du corps simplifié (FabriqueVoitures._lointain) → couleur et rôle du shader de la ville.

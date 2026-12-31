@@ -17,6 +17,7 @@ func tests() -> Array:
 		["Voie prise par une voiture vide et autre voiture garée en face : personne ne reste arrêté à contresens", _test_contresens],
 		["Corps légers : la silhouette de chacun des 66 modèles, en moins de 1 100 triangles", _test_silhouettes],
 		["Vrais modèles près du joueur : les plus proches d'abord, chaque voiture dessinée une fois, rien de calculé en jeu", _test_vrais_modeles],
+		["Ombres des voitures : une tache par voiture proche, le soleil pour les plus proches de jour seulement", _test_ombres],
 		["Voiture garée dans la cour qui dépasse un peu : on se décale dans sa voie sans s'arrêter ni la toucher", _test_deborde],
 		["Budget : logique et appels de rendu à densité maximale", _test_budget, MESURE],
 	]
@@ -506,6 +507,34 @@ func _test_silhouettes() -> Array:
 			fautes.append("%s : %d triangles, rôles %s" % [v.id, tri, roles.keys()])
 	n.free()
 	return [fautes.is_empty(), "66 modèles, %d triangles au plus, silhouette à %.0f mm au plus du corps moyen ; %s" % [pire, ecart * 1000.0, "aucune faute" if fautes.is_empty() else " · ".join(fautes.slice(0, 8))]]
+
+
+func _test_ombres() -> Array:
+	var c := _circ()
+	var o := c.ombres
+	var taches := c.get_node("TachesAuSol") as MultiMeshInstance3D
+	var soleil := c.get_node("OmbresAuSoleil") as MultiMeshInstance3D
+	var r := {}
+	var vues := []
+	for k in 14:
+		vues.append([4.0 + 8.0 * k, {"x": 10.0 * k, "z": 3.0, "ry": 0.5, "L": 4.2, "W": 1.8, "modele": {"H": 1.5}}])
+	var portee := vues.filter(func(q: Array) -> bool: return q[0] <= OmbresVille.PORTEE).size()
+	for q in 4:
+		var l: Array = OmbresVille.PORTEES_SOLEIL[q]
+		var permises := mini(int(l[0]), vues.filter(func(v: Array) -> bool: return v[0] < l[1]).size())
+		o.ecrire(vues, q, 0.0)
+		r["jour_%d" % q] = o.montrees == portee and taches.multimesh.visible_instance_count == portee and o.au_soleil == permises and soleil.visible == (permises > 0)
+		o.ecrire(vues, q, 1.0)
+		r["nuit_%d" % q] = o.montrees == portee and o.au_soleil == 0 and not soleil.visible
+	# deux appels de rendu au plus, et la caisse qui porte l'ombre ne se voit pas
+	r.cachee = soleil.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY and taches.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	r.leger = soleil.multimesh.mesh.get_surface_count() == 1 and taches.multimesh.mesh.get_surface_count() == 1
+	o.ecrire(vues, 2, 0.0)
+	var pose := taches.multimesh.get_instance_transform(3)
+	r.dessous = pose.origin.is_equal_approx(Vector3(30.0, 0.025, 3.0)) and absf(pose.basis.get_euler().y - 0.5) < 0.001
+	o.ecrire([], 2, 0.0)
+	r.aucune = not taches.visible and not soleil.visible
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; %d taches pour %d voitures" % [r, portee, vues.size()]]
 
 
 func _test_vrais_modeles() -> Array:
