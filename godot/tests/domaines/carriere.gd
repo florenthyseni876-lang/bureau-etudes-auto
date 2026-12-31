@@ -3143,20 +3143,37 @@ func _test_pas_devant_le_joueur() -> Array:
 		Partie.minute += 1.0
 		eq._clients(z)
 	r.au_plus = n >= 59 and n <= 62
-	# à pied sous le pont où elle se poserait : jamais sur lui
-	for o: Dictionary in eq.voitures(z):
-		a.retirer_equipe(o)
-	for i in 3000:                      # leurs voitures s'en vont par la rue
-		if a.ponts_libres(z).size() == 2:
-			break
-		await _images(1)
+	var ecarter := func() -> void:
+		for o: Dictionary in eq.voitures(z):
+			a.retirer_equipe(o)
+		for i in 3000:
+			if a.ponts_libres(z).size() == 2:
+				break
+			await _images(1)
+	await ecarter.call()
+	# assis dans sa voiture au pied du premier pont, sans fin : l'équipe prend l'autre
+	jeu.voiture.placer((ga.ponts[int(a.ponts_libres(z)[0])] as PontElevateur).global_position - Vector3(0, 0, 4.0), 0.0)
+	g.next = eq._t()
+	n = 0
+	while eq.voitures(z).is_empty() and n < 100:
+		n += 1
+		Partie.minute += 1.0
+		eq._clients(z)
+	r.autre_pont = eq.voitures(z).size() == 1 and int(eq.voitures(z)[0].pont) == 1 and n <= 62
+	await ecarter.call()
+	# un retour sous garantie et un client attendent ensemble : chacun son délai, une heure au plus pour les deux
+	jeu.voiture.placer(cour, 0.0)
+	eq._gene_depuis.clear()
+	var passes := {"client": 0, "garantie": 0}
+	for m in 70:
+		for qui: String in ["client", "garantie"]:
+			if passes[qui] == 0 and not eq.joueur_gene(z, qui):
+				passes[qui] = m
+		Partie.minute += 1.0
+	r.chacun_son_delai = passes.client == 60 and passes.garantie == 60
+	# à pied sous le premier pont : jamais sur lui
 	jeu.voiture.placer(Vector3(60.0, 0, Ville.VOIE), PI * 0.5)
 	jeu.descendre()
 	jeu.pieton.placer((ga.ponts[int(a.ponts_libres(z)[0])] as PontElevateur).global_position, 0.0)
-	g.next = eq._t()
-	eq._clients(z)
-	r.a_pied = eq.voitures(z).is_empty()
-	jeu.pieton.placer(cour, 0.0)
-	eq._clients(z)
-	r.a_pied_ecarte = eq.voitures(z).size() == 1
+	r.a_pied = eq._pont_degage(z) == 1 and not eq.joueur_gene(z)
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; resté dans la cour : posée après %d s" % [r, n]]

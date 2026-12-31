@@ -667,6 +667,9 @@ func client_equipe(zone: String, options: Dictionary, equipe: Dictionary) -> Dic
 	var libres := ponts_libres(zone)
 	if g == null or libres.is_empty():
 		return {}
+	var i_pont: int = equipe.get("pont", -1)      # pont choisi par l'équipe (pas celui où se trouve le joueur)
+	if not libres.has(i_pont):
+		i_pont = int(libres[0])
 	var ctx := _contexte(zone)
 	ctx.employeur = {"id": "staff", "zone": zone, "niveauxAutorises": int(equipe.get("niv_max", 3))}
 	ctx.niveaux = equipe.niveaux
@@ -679,9 +682,9 @@ func client_equipe(zone: String, options: Dictionary, equipe: Dictionary) -> Dic
 		return {}
 	ordre["staff"] = true
 	ordre["etat"] = "equipe"
-	ordre["pont"] = int(libres[0])
+	ordre["pont"] = i_pont
 	ordres.append(ordre)
-	var p: PontElevateur = g.ponts[int(libres[0])]
+	var p: PontElevateur = g.ponts[i_pont]
 	var v := jeu.ajouter_voiture(Color.hex((int(ordre.couleur) << 8) | 0xff), p.global_position, p.global_rotation.y, str(ordre.get("mdl", "")))
 	v.name = "VoitureEquipe_" + str(ordre.id)
 	v.verrouillee = true

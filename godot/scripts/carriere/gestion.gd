@@ -320,7 +320,7 @@ func retours() -> void:
 				continue
 			var opt := {"travaux": o.ids, "nom": "Retour sous garantie : " + ", ".join((o.ids as Array).map(_nom_piece)),
 				"garantie": {"rec": o.n}, "client": o.client, "plaque": o.plaque, "km": o.km, "mdl": o.mdl, "couleur": o.couleur}
-			var c := {} if carriere.employes.joueur_gene(zid) else carriere.employes.client(zid, opt)
+			var c := {} if carriere.employes.joueur_gene(zid, "garantie") else carriere.employes.client(zid, opt)
 			if c.is_empty() and str(carriere.employeur().get("zone")) == zid:
 				var a := carriere.jeu.atelier
 				var ga: GarageAtelier = a.garages.get(zid)
