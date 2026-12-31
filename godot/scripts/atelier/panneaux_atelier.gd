@@ -470,7 +470,7 @@ static func etabli(a: Atelier, zone: String) -> Panneau:
 		var od: Dictionary = ReglesAtelier.outils_catalogue()[k]
 		var a_lui := a.inventaire.a_outil(k)
 		var fourni := not a_lui and a.outil_ok(k)
-		p.carte(o_outils, str(od.nom), "Dans votre caisse à outils" if a_lui else ("Fourni par l'atelier" if fourni else "À acheter chez Pièces Auto Express : %s" % _e(float(od.prix))), [],
+		p.carte(o_outils, str(od.nom), "Dans votre caisse à outils" if a_lui else ("Fourni par l'atelier" if fourni else "À acheter chez %s : %s" % [a.magasin(), _e(float(od.prix))]), [],
 			[],
 			VERT if a_lui else Color(0, 0, 0, 0))
 	p.bouton_pied("Carnet d'atelier", func() -> void: _rafraichir(p, func() -> void: carnet(a)))

@@ -544,6 +544,10 @@ func _test_compte_vide() -> Array:
 		return [false, "achat impossible : " + car.immo.raison_achat("garage5", "credit")]
 	var poche := Partie.argent
 	var refus := a.acheter_piece("batterie")
+	var magasin := PanneauxMagasin.ouvrir(car)
+	await _images(1)
+	var tete: bool = magasin.find_children("*", "", true, false).any(func(x: Node) -> bool: return (x is Label or x is RichTextLabel) and str(x.get("text")).contains("Compte du garage : 0,00 €"))
+	Interface.fermer_tout()
 	var p := PanneauxAtelier.ordinateur(a, "garage5", {"embrayage": 1}, "next")
 	await _images(1)
 	var b: Array = p.boutons().filter(func(x: Button) -> bool: return x.text.begins_with("Apporter "))
@@ -560,7 +564,7 @@ func _test_compte_vide() -> Array:
 	Interface.fermer_tout()
 	Partie.temps_fige = false
 	var reste := float(car.societe("garage5").compte)
-	return ["compte du garage" in refus and "Compte du garage" in refus and absf(poche - Partie.argent - verse) < 0.01 and verse > 0.0 and plus and commande and reste >= 0.0 and reste < 100.0,
+	return [tete and "compte du garage" in refus and "Compte du garage" in refus and absf(poche - Partie.argent - verse) < 0.01 and verse > 0.0 and plus and commande and reste >= 0.0 and reste < 100.0,
 		"« %s » ; magasin : « %s » ; versé %s, commande %s, reste %s" % [dit, refus, Partie.euros(verse), commande, Partie.euros(reste)]]
 
 

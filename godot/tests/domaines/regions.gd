@@ -1182,6 +1182,7 @@ func _test_garage_pas_bati() -> Array:
 	car.immo.s.owned[z] = {"mode": "achat", "since": 1, "paidTo": Partie.jour, "credit": false}
 	car.c.soc[z] = Societe.creer(z, "Essai", 1, {})
 	car.travailler_a(z)
+	var magasin := a.magasin()               # l'aide nomme un magasin de la région, pas celui de la ville
 	a.stats.rendues = 5
 	a.arrivees_automatiques = true
 	for i in 200:
@@ -1220,4 +1221,4 @@ func _test_garage_pas_bati() -> Array:
 	var cour: bool = g.dans_la_cour(a.voiture_de(n2).global_position)
 	var clients: bool = [n1, n2].all(func(o: Dictionary) -> bool: return (a._scene[o.id].client as Node3D).global_position.distance_to(g.attente_client) < 4.0)
 	Partie.temps_fige = false
-	return [personne and leve and cour and clients, "personne en ville %s ; pont levé %s, voiture de la cour revenue %s, clients à leur place %s" % [personne, leve, cour, clients]]
+	return [personne and leve and cour and clients and magasin == str(Monde.zone("casse").nom), "magasin conseillé : " + magasin + " ; personne en ville %s ; pont levé %s, voiture de la cour revenue %s, clients à leur place %s" % [personne, leve, cour, clients]]

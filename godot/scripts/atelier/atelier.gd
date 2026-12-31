@@ -1492,7 +1492,7 @@ func raison_geste(o: Dictionary, id: String) -> String:
 			return "Réservé à un poste plus élevé : ici, on ne vous confie pas encore ce travail (%s)." % ReglesAtelier.nom_competence(str(p.comp)).to_lower()
 		return "Réservé aux mécaniciens plus expérimentés : %s niveau %d requis (vous : niveau %d)." % [ReglesAtelier.nom_competence(str(p.comp)).to_lower(), int(p.niv), niveau(str(p.comp))]
 	if not outil_ok(str(p.outil), o):
-		return "Il vous faut : %s (en vente chez Pièces Auto Express)." % str(ReglesAtelier.outils_catalogue()[p.outil].nom).to_lower()
+		return "Il vous faut : %s (en vente chez %s)." % [str(ReglesAtelier.outils_catalogue()[p.outil].nom).to_lower(), magasin()]
 	return ""
 
 
@@ -1635,7 +1635,7 @@ func monter(o: Dictionary, id: String) -> String:
 		return r
 	var i := inventaire.trouver_a_monter(o, id, ordres)
 	if i < 0:
-		return "Il vous faut %s neuf(ve) : prenez-le à l'étagère ou achetez-le chez Pièces Auto Express." % PiecesAuto.nom(str(o.mdl), id).to_lower()
+		return "Il vous faut %s neuf(ve) : prenez-le à l'étagère ou achetez-le chez %s." % [PiecesAuto.nom(str(o.mdl), id).to_lower(), magasin()]
 	var it := inventaire.retirer(i)
 	var m_pose := maxf(4.0, ReglesAtelier.rond(float(Catalogues.piece(id).mo) * 0.6))
 	avancer_minutes(m_pose)
@@ -1684,7 +1684,7 @@ func lire_valise(o: Dictionary) -> String:
 		mandataire.call("valise", o.id, "")
 		return ""
 	if not outil_ok("valise", o):
-		return "Il vous faut une valise de diagnostic (en vente chez Pièces Auto Express)."
+		return "Il vous faut une valise de diagnostic (en vente chez %s)." % magasin()
 	if niveau("electricite") < 2:
 		return "Lire la valise demande de l'électronique : niveau 2 en électricité."
 	avancer_minutes(10)
@@ -1844,6 +1844,11 @@ func dire_prises(zone: String, n: int) -> void:
 			"jetez ou revendez vos pièces usagées à l'établi" if usagees else "montez d'abord les pièces que vous portez, ou rendez une voiture"], "attention")
 		return
 	Interface.notifier("%d pièce(s) prise(s) à l'étagère." % n, "bien")
+
+
+## Le magasin de pièces le plus proche du garage où l'on travaille (en région, ce n'est pas celui de la ville).
+func magasin() -> String:
+	return str(StockAtelier.magasin_proche(zone_travail()).get("nom", "Pièces Auto Express"))
 
 
 ## Refus d'un achat au magasin : le patron paie avec le compte de son garage, pas avec l'argent affiché à l'écran.
