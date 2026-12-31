@@ -5,7 +5,7 @@ extends "res://tests/bilan_patron.gd"
 ## gardant ; patron : reprend le garage, y travaille, monte une équipe, achète.
 ## Le joueur : suit l'objectif affiché, s'inscrit dès qu'il peut, réussit un examen ou un entretien 4 fois sur 5, fait un stage quand il ne lui manque
 ## qu'un niveau, rend une voiture sur quatre avec un petit défaut. À la main (`mains`), une réparation prend 75 min + 2 × la durée du barème et
-## donne toute l'expérience ; `direct` : fait d'abord le stage qui ouvre la suite, le CAP ensuite ; `ventoux` : s'arrête à l'embauche ; `attend` : ne va jamais chercher une pièce au magasin ; `magasin` : hypothèse, le patron va chercher les pièces au lieu d'attendre l'express ; `seul`, `un` : patron sans salarié, avec un seul ; `auto` : à la main jusqu'à ce que le travail automatique se débloque, puis automatique (25 min + barème, moitié
+## donne toute l'expérience ; `direct` : fait d'abord le stage qui ouvre la suite, le CAP ensuite ; `ventoux` : s'arrête à l'embauche ; `attend` : ne va jamais chercher une pièce au magasin ; `magasin` : hypothèse, le patron va chercher les pièces au lieu d'attendre l'express ; `un_garage` : n'en achète pas d'autre ; `seul`, `un` : patron sans salarié, avec un seul ; `auto` : à la main jusqu'à ce que le travail automatique se débloque, puis automatique (25 min + barème, moitié
 ## de l'expérience). Une ligne JOUR par jour : ce qui est nouveau, l'objectif affiché, l'argent, ce qu'il pourrait acheter, les pertes.
 
 var parcours := "employe"
@@ -26,6 +26,10 @@ var creux := []                       ## [jour, minute, durée, pourquoi]
 var _creux_en_cours := []
 var cherchees := 0
 var investi := 0.0
+var equipe_rendues := 0
+var sans_pont := 0                    ## minutes où une voiture était prête à réparer, mais aucun pont libre
+var _pont_pris := false
+var _ma_place := []                   ## sa propre voiture tient le pont le temps de sa réparation : [position, cap] d'avant
 var creux_du_jour := 0
 
 
@@ -72,6 +76,7 @@ func _derouler() -> void:
 			var t := a.t_abs()
 			if t >= libre_a:
 				var duree := 0.0
+				_rendre_le_pont()
 				if a.zone_emploi() != "" and a.ouvert():
 					duree = _travailler(false)
 				elif Partie.minute > ReglesAtelier.FERMETURE:
@@ -79,6 +84,8 @@ func _derouler() -> void:
 				if duree <= 0.0:
 					duree = _chercher_la_piece(car)
 				_creux(car, duree)
+				if duree <= 0.0 and _pont_pris:
+					sans_pont += 1
 				if duree > 0.0:
 					occupe += duree
 					libre_a = t + duree
@@ -168,6 +175,8 @@ func _evenement(nom: String, d: Dictionary) -> void:
 			rendues += 1
 			notes[int(d.note)] = int(notes.get(int(d.note), 0)) + 1
 			_une_fois("travail", str(d.symptome) if d.get("symptome") != null else ", ".join((d.travaux as Array).map(func(i: Variant) -> String: return str(i))))
+		"atelier:voiture_equipe":
+			equipe_rendues += 1
 		"atelier:client_parti":
 			_perdu("client parti (%s)" % d.raison)
 
@@ -351,7 +360,7 @@ func _gerer(car: Carriere, z: String) -> void:
 		var m := floorf(minf(float(Societe.distribuable(s).payable), float(s.compte) - 2000.0))
 		if m > 100.0:
 			Societe.dividendes(s, m)
-	for g_: String in ["garage5", "garage6"] if parcours == "patron" else []:
+	for g_: String in ["garage5", "garage6"] if parcours == "patron" and not "un_garage" in OS.get_cmdline_user_args() else []:
 		if not car.immo.a(g_) and Partie.argent > Immobilier.apport(Immobilier.bien(g_)) + 3000.0 and car.immo.raison_achat(g_, "credit") == "":
 			if car.immo.acheter(g_, "credit") == "":
 				car.apporter(g_, 2500.0)
@@ -367,11 +376,35 @@ func _valeur(cv: Dictionary) -> float:
 
 # ═══════════ Ses réparations ═══════════
 
+## Pendant sa réparation, le pont est pris : l'équipe ne peut pas y poser un client.
+func _tenir_le_pont(zone: String, i: int) -> void:
+	var v := jeu.voiture
+	_ma_place = [v.global_position, v.physique.ry]
+	var p := (jeu.atelier.garages[zone] as GarageAtelier).ponts[i]
+	v.placer(p.global_position, p.global_rotation.y)
+
+
+func _rendre_le_pont() -> void:
+	if not _ma_place.is_empty():
+		jeu.voiture.placer(_ma_place[0], float(_ma_place[1]))
+		_ma_place = []
+
+
 func _travailler(depots: bool) -> float:
 	var a := jeu.atelier
+	_pont_pris = false
 	for etat: String in ["travail", "accueil", "depot"]:
 		for o: Dictionary in a.ordres.duplicate():
 			if o.get("etat", "") != etat or o.has("staff") or o.has("noir") or o.has("depot") != depots or float(o.get("attendLivraison", 0.0)) > a.t_abs():
+				continue
+			var ponts := a.ponts_libres(str(o.zone))
+			if ponts.is_empty():               # l'équipe les tient tous : il prépare (pièces commandées), puis attend
+				_pont_pris = true
+				if not o.has("prepare") and o.etat == "travail" and a.auto_manque(o).is_empty():
+					o.prepare = true
+					var m := Partie.minute
+					a.auto_preparer(o)
+					Partie.minute = m
 				continue
 			var a_la_main := mains or not a.auto_manque(o).is_empty()
 			var m0 := Partie.minute
@@ -402,6 +435,7 @@ func _travailler(depots: bool) -> float:
 			a.voiture_de(o).placer(g.places[0][0], float(g.places[0][1]))
 			a.rendre(o)
 			Interface.fermer_tout()
+			_tenir_le_pont(str(o.zone), int(ponts[0]))
 			return 75.0 + 2.0 * bareme if a_la_main else MANOEUVRES + bareme
 	return 0.0
 
@@ -413,6 +447,9 @@ func _journal(car: Carriere, jour: int, gain: float, voitures: int, occupe: floa
 	for z: String in car.garages_possedes():
 		compte += " %s %.0f €/★%.0f" % [z, float(car.societe(z).compte), car.patron.reputation(z)]
 	print("GAGNE;%d;%s;%.0f;creux %d;%s;%s" % [jour, car.c.emp, _avoir(car) + investi - car.du(), creux_du_jour, car.objectif_courant().get("titre", ""), str(car.objectif_courant().get("aide", "")).replace("\n", " / ")])
+	print("RENDUES;%d;joueur %d;equipe %d;sans pont %d" % [jour, voitures, equipe_rendues, sans_pont])
+	equipe_rendues = 0
+	sans_pont = 0
 	creux_du_jour = 0
 	print("JOUR %2d %s · %d voit, %d min · %+.0f € · poche %.0f €%s · rép %.0f · %s · but « %s » : %s · NEUF %s" % [jour, car.c.emp, voitures, int(occupe), gain, Partie.argent, compte, a.reputation,
 		" ".join(n), but, str(car.objectif_courant().get("aide", "")).left(90), " | ".join(neuf) if not neuf.is_empty() else "RIEN"])
