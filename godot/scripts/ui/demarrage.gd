@@ -25,6 +25,7 @@ var _part_lecture := PART_LECTURE
 var _fil: Thread
 var _images_max := 0
 var _aveugle: Camera3D
+var _matieres: Array[Material] = []   ## celles de l'ancienne partie : leurs programmes graphiques partiraient avec elles
 
 
 ## Remplace la partie `p_ancienne` par une neuve.
@@ -33,10 +34,34 @@ static func par_dessus(p_ancienne: Node) -> void:
 	var e := EcranDemarrage.new()
 	e.ancienne = p_ancienne
 	p_ancienne.process_mode = Node.PROCESS_MODE_DISABLED
+	e._matieres = _matieres_de(p_ancienne)
 	arbre.root.disable_3d = true        # plus rien à dessiner derrière le titre
 	arbre.root.add_child(e)
 	arbre.current_scene = e             # l'ancienne n'est plus la partie en cours : fermer la fenêtre ne l'enregistre plus
 	arbre.paused = false
+
+
+## Matières affichées sous `racine` (des ressources, aucun nœud). Gardées jusqu'à ce que la nouvelle partie soit à l'écran : le moteur
+## jette les programmes d'une matière libérée, et il fallait refaire les mêmes pour la même ville, image figée.
+static func _matieres_de(racine: Node) -> Array[Material]:
+	var vues := {}
+	for n: Node in racine.find_children("*", "GeometryInstance3D", true, false):
+		var g := n as GeometryInstance3D
+		vues[g.material_override] = true
+		vues[g.material_overlay] = true
+		var m: Mesh = null
+		if g is MeshInstance3D:
+			m = (g as MeshInstance3D).mesh
+		elif g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh:
+			m = (g as MultiMeshInstance3D).multimesh.mesh
+		for i in (m.get_surface_count() if m else 0):
+			vues[m.surface_get_material(i)] = true
+			if g is MeshInstance3D:
+				vues[(g as MeshInstance3D).get_surface_override_material(i)] = true
+	vues.erase(null)
+	var l: Array[Material] = []
+	l.assign(vues.keys())
+	return l
 
 
 func _ready() -> void:
