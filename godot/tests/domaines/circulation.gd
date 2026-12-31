@@ -15,6 +15,7 @@ func tests() -> Array:
 		["Près du joueur, à 60 pas par seconde, une voiture arrêtée redémarre", _test_redemarre],
 		["Voiture du joueur laissée vide dans la rue : circulation et patrouille la contournent, ou s'en vont dès qu'on ne regarde plus", _test_laissee],
 		["Voie prise par une voiture vide et autre voiture garée en face : personne ne reste arrêté à contresens", _test_contresens],
+		["Voiture garée dans la cour qui dépasse un peu : on se décale dans sa voie sans s'arrêter ni la toucher", _test_deborde],
 		["Budget : logique et appels de rendu à densité maximale", _test_budget, MESURE],
 	]
 
@@ -385,6 +386,44 @@ func _test_contresens() -> Array:
 		bon = bon and partie and pire < 4.0
 		bilan.append("%.0f m : %s, %.0f s arrêtée à contresens" % [ecart, "passée" if partie else "BLOQUÉE", pire])
 	jeu.retirer_voiture(en_face)
+	c.vider()
+	return [bon, " ; ".join(bilan)]
+
+
+## Les voitures des clients sont garées le long de la rue, à 20 cm près : quelques centimètres de trop arrêtaient toute la file.
+func _test_deborde() -> Array:
+	var c := jeu.get_node("Circulation") as Circulation
+	(jeu.get_node("Police") as Police).auto = false
+	c.auto = false
+	jeu.descendre()
+	jeu.pieton.placer(Vector3(-68.0, 0, 9.0), PI)
+	var garee := jeu.ajouter_voiture(Color.BLUE, Vector3(-83.0, 0, 5.4), PI * 0.5)
+	var bilan: Array[String] = []
+	var bon := true
+	for z: float in [5.4, 5.2, 5.0, 4.8]:
+		for en_face: bool in [false, true]:                      # l'autre voie prise, elle ne peut pas contourner
+			garee.placer(Vector3(-83.0, 0, z), PI * 0.5)
+			jeu.voiture.placer(Vector3(-76.0, 0, -1.7 if en_face else 40.0), PI * 0.5)
+			c.vider()
+			await _images(3)
+			var v := c.poser_voiture(0, 1, 1, -110.0, 9.0)
+			v.garder = false
+			c.imposer_densite(0, 1)
+			var mini_v := 99.0
+			var ecart := 99.0
+			var i := 0
+			while v.on and v.x < -66.0 and i < 60 * 30:
+				i += 1
+				c.etape(1.0 / 60.0)
+				if v.x > -95.0:
+					mini_v = minf(mini_v, v.v)
+				if absf(v.x + 83.0) < 4.0:
+					ecart = minf(ecart, z - garee.physique.W * 0.5 - v.z - v.W * 0.5)
+			var ok: bool = v.x >= -66.0 and mini_v > 3.0 and ecart > 0.1
+			bon = bon and ok
+			if not ok or en_face:
+				bilan.append("à %.1f m%s : %.0f km/h au moins, passe à %.2f m" % [z, ", en face pris" if en_face else "", mini_v * 3.6, ecart])
+	jeu.retirer_voiture(garee)
 	c.vider()
 	return [bon, " ; ".join(bilan)]
 

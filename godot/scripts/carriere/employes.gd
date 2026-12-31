@@ -652,6 +652,8 @@ func _clients(zid: String) -> void:
 	var garage: GarageAtelier = _a().garages.get(zid)
 	if garage == null:
 		return
+	if joueur_gene(zid):
+		return                               # `next` ne bouge pas : le client passe dès que la place est libre, même après une sauvegarde
 	var lim := limite(zid)
 	var rec := l.any(func(e: Dictionary) -> bool: return ReglesEmployes.poste(str(e.poste)).get("accueil", false) and e.etat != "absent")
 	var r: Array = ReglesAtelier.RYTHME.get(zid, [10, 24])
@@ -673,6 +675,28 @@ func _clients(zid: String) -> void:
 			break
 	if rec and _proche(zid):
 		Interface.notifier("%s : l'accueil reçoit %s (%s)." % [_nom_lieu(zid), o.client, _a().nom_voiture(o)], "info")
+
+
+const GENE_MAX := 60.0        ## min de jeu (autant de secondes réelles) : au-delà, la voiture se pose même si le joueur manœuvre encore
+var _gene_depuis := {}         ## garage → heure depuis laquelle le joueur fait attendre le prochain client
+
+## La voiture d'un client de l'équipe se pose directement sur le pont : pas devant le joueur qui manœuvre dans la cour ou le garage, ni sur lui.
+func joueur_gene(zid: String) -> bool:
+	var g := _garage(zid)
+	var jeu := carriere.jeu
+	var libres := _a().ponts_libres(zid) if g else []
+	if libres.is_empty() or jeu.pieton == null:
+		return false
+	var au_volant := jeu.mode == "volant" and jeu.voiture_conduite != null
+	var ici := jeu.voiture_conduite.global_position if au_volant else jeu.pieton.global_position
+	var salle: Garage = Garage.par_zone.get(zid)
+	if au_volant and (g.dans_la_cour(ici) or is_instance_valid(salle) and salle.interieur.has_point(Vector2(ici.x, ici.z))):
+		if not _gene_depuis.has(zid):
+			_gene_depuis[zid] = _t()
+		if _t() - float(_gene_depuis[zid]) < GENE_MAX:
+			return true
+	_gene_depuis.erase(zid)                  # chaque client a son propre délai
+	return ((g.ponts[int(libres[0])] as PontElevateur).global_position - ici).length() < (5.5 if au_volant else 3.2)
 
 
 ## Fait arriver un client chez l'équipe (js/60 spawnFor) ; {} si personne ne travaille ou si aucun pont n'est libre.
