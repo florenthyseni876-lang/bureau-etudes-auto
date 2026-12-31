@@ -153,7 +153,7 @@ void fragment() {
 	int type_fenetre = int(floor(mod(code, 1000.0) / 100.0));
 	float pas = floor(code / 1000.0) / 10.0;
 	bool boutique = mod(code, 10.0) > 0.5;
-	float utile = donnees.w;
+	float utile = abs(donnees.w);            // négative : mur sans porte d'entrée
 	float s = donnees.x;
 	float h = pos_monde.y;
 	bool cote = abs(normale_monde.y) < 0.5;
@@ -258,13 +258,15 @@ void fragment() {
 			float lf = style == 4 ? 0.36 : forme.x;    // largeur relative de la fenêtre (moitié)
 			float yb = forme.y;
 			float yh = forme.z;
+			// pas de fenêtre là où il n'en resterait qu'un bout sous la corniche : ni vitre, ni appui
+			dans = dans && (floor(cellule.y) + yb) * etage_h + y0 < hauteur - 1.6;
 			bool fenetre = dans && abs(f.x - 0.5) < lf && f.y > yb && f.y < yh && h < hauteur - 0.7;
 			bool appui = dans && abs(f.x - 0.5) < lf + 0.05 && f.y > yb - 0.04 && f.y < yb && h < hauteur - 0.7;
 			bool linteau = dans && abs(f.x - 0.5) < lf + 0.03 && f.y > yh && f.y < yh + 0.04 && h < hauteur - 0.7 && style != 1;
 			bool volet = dans && style != 4 && type_fenetre != 2 && abs(abs(f.x - 0.5) - lf - 0.06) < 0.055 && f.y > yb && f.y < yh && h < hauteur - 0.7;
 			float id = hash(floor(cellule) + vec2(hauteur * 7.0, id_bat * 13.0));
 			// porte d'entrée au milieu du rez-de-chaussée (immeubles sans vitrine)
-			bool porte = !boutique && h < 2.4 && abs(s - utile * 0.5) < 0.6 && style != 4;
+			bool porte = !boutique && donnees.w > 0.0 && h < 2.4 && abs(s - utile * 0.5) < 0.6 && style != 4;
 			if (porte) {
 				albedo = mix(vec3(0.28, 0.18, 0.12), vec3(0.15, 0.22, 0.32), step(0.5, id_bat));
 				rugosite = 0.5;
@@ -298,6 +300,15 @@ void fragment() {
 				albedo = matiere(style, teinte, s, h, rugosite);
 			}
 		}
+	}
+	if (nuit > 0.01 && cote) {
+		// la rue éclaire le pied des façades qui la bordent (les vraies lumières ne suivent que les lampadaires proches)
+		vec2 q = pos_monde.xz + normalize(normale_monde).xz * 9.0;
+		bool en_ville = max(abs(q.x), abs(q.y)) < 300.0;
+		float rue = min(min(abs(q.x), abs(abs(q.x) - 150.0)), min(abs(q.y), abs(abs(q.y) - 150.0)));
+		float lueur = en_ville ? mix(0.12, 1.0, smoothstep(16.0, 8.0, rue)) : 0.5;
+		lueur *= exp(-max(h, 0.0) * 0.17) * (0.7 + 0.3 * bruit(pos_monde.xz * 0.11));
+		emission += albedo * vec3(1.0, 0.72, 0.44) * 0.27 * lueur * nuit;
 	}
 	ALBEDO = albedo;
 	ROUGHNESS = rugosite;

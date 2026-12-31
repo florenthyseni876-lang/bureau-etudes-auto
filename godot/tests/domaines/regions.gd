@@ -3,6 +3,10 @@ extends SuiteTests
 ## construction à l'approche, voies dégagées, limitations, région Les Pins, pire image en passant de la ville aux Pins.
 
 
+const GARAGES_DE_REGION := ["garage8", "garage9", "garage10", "garage11"]
+const GARAGES_DE_VILLE := ["garage1", "garage2", "garage3", "garage4", "garage5", "garage6", "garage7", "tune1", "tune2"]
+
+
 func tests() -> Array:
 	return [
 		["Réseau de la version web : autoroute, nationales, échangeurs", _test_reseau],
@@ -27,6 +31,8 @@ func tests() -> Array:
 		["Ville → Les Pins à 130 km/h : pire image et mémoire", _test_passage, MESURE],
 		["Autoroute A2 → Port-Neuf à 130 km/h : pire image et mémoire", _test_passage_port, MESURE],
 		["Autoroute A4 → Corniche à 130 km/h : pire image et mémoire", _test_passage_montagne, MESURE],
+		["Dans chaque garage de région : les clients arrivent en roulant jusqu'à leur place et repartent par la route, sans jamais être posés d'un coup", _test_clients_en_region],
+		["Dans chaque garage de la ville : les clients arrivent en roulant jusqu'à leur place et repartent par la rue, sans jamais être posés d'un coup", _test_clients_en_ville],
 	]
 
 
@@ -1091,3 +1097,71 @@ func _test_enseignes() -> Array:
 				erreurs.append("%s : enseigne traversée par le toit" % q.id)
 				break
 	return [erreurs.is_empty() and vues.size() >= 6, "%d enseignes (%s) ; erreurs : %s" % [vues.size(), ", ".join(vues), ", ".join(erreurs) if erreurs else "aucune"]]
+
+
+## Les garages des régions avaient leur cour dans une rue de la ville : les voitures des clients s'arrêtaient à 300 ou 1 300 m.
+func _test_clients_en_region() -> Array:
+	return await _clients_par_la_route(GARAGES_DE_REGION)
+
+
+func _test_clients_en_ville() -> Array:
+	return await _clients_par_la_route(GARAGES_DE_VILLE)
+
+
+func _clients_par_la_route(garages: Array) -> Array:
+	var a := jeu.atelier
+	(jeu.get_node("Circulation") as Circulation).imposer_densite(0, 0)
+	jeu.descendre()
+	Partie.minute = 600.0
+	Partie.temps_fige = true
+	a.arrivees_automatiques = false
+	var mal: Array[String] = []
+	var dit: Array[String] = []
+	for z: String in garages:
+		var q := Monde.zone(z)
+		if Garage.de_zone(z) == null:
+			await _regions().preparer_autour(q.entree.x, q.entree.y, true)
+		await _images(3)
+		var g: GarageAtelier = a.garages.get(z)
+		if g == null:
+			mal.append("%s : pas pris par l'atelier" % z)
+			continue
+		var salle := g.comptoir.global_position
+		jeu.pieton.placer(Vector3(salle.x, jeu.ville.hauteur_sol(salle.x, salle.z), salle.z) + (g.place_client - salle) * Vector3(1, 0, 1), 0.0)
+		var temps: Array[int] = []
+		var venus: Array[Dictionary] = []
+		for k in g.places.size():
+			var o := a.faire_venir_client(false, {"travaux": ["ampoules"], "nom": "Ampoules", "mdl": "p208", "rend": false}, z)
+			venus.append(o)
+			var v := a.voiture_de(o)
+			var avant := v.global_position
+			var n := 0
+			while o.etat == "arrivee" and n < 60 * 45:
+				n += 1
+				await get_tree().physics_frame
+				if (v.global_position - avant).length() > 1.5:
+					mal.append("%s, place %d : posée d'un coup après %d s, de %s à %s" % [z, k, n / 60, avant.round(), v.global_position.round()])
+				avant = v.global_position
+			temps.append(n / 60)
+			var ecart := Vector2(v.global_position.x - g.places[k][0].x, v.global_position.z - g.places[k][0].z).length()
+			if ecart > 1.6 or not g.dans_la_cour(v.global_position):
+				mal.append("%s, place %d : garée à %.1f m de sa place" % [z, k, ecart])
+		# ils repartent, le premier arrivé d'abord
+		for o: Dictionary in venus:
+			var v := a.voiture_de(o)
+			var ici := v.global_position
+			a._faire_partir(o)
+			var n := 0
+			var avant := ici
+			while is_instance_valid(v) and a.ordres.has(o) and n < 60 * 70:
+				n += 1
+				await get_tree().physics_frame
+				if not is_instance_valid(v):
+					break
+				if (v.global_position - avant).length() > 1.5:
+					mal.append("%s : repartie d'un coup, de %s à %s" % [z, avant.round(), v.global_position.round()])
+				avant = v.global_position
+			if a.ordres.has(o):
+				mal.append("%s : n'est jamais repartie (%s)" % [z, avant.round()])
+		dit.append("%s %s s" % [z, temps])
+	return [mal.is_empty(), "%s%s" % [", ".join(dit), "" if mal.is_empty() else " ; " + " | ".join(mal)]]

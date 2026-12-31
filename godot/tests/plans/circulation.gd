@@ -15,6 +15,7 @@ func plans() -> Dictionary:
 func _remplir(centre: Vector3, secondes: float) -> Circulation:
 	var c := jeu.get_node("Circulation") as Circulation
 	c.vider()
+	c.corps.finir()      # vrais modèles prêts, comme après la première minute d'une partie
 	c.regler_graine(7)
 	c.imposer_densite(Circulation.DENSITES[3][0], Circulation.DENSITES[3][1])
 	c.auto = false

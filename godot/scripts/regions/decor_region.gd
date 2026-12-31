@@ -187,6 +187,11 @@ func terminer() -> void:
 const CARRE := 160.0
 
 
+static func mat_seuil() -> ShaderMaterial:
+	_mat_halo()
+	return materiau_seuil
+
+
 static func _mat_halo() -> ShaderMaterial:
 	if materiau_halo == null:
 		materiau_halo = ShaderMaterial.new()
@@ -308,6 +313,8 @@ func par_carres(maillage: Mesh, objets: Array, mat: Material, portee: float, omb
 
 ## `essence` : Arbres.Essence, ou −1 : une de celles du lieu (`feuillus`, ou `conifere`), toujours la même au même endroit.
 func arbre(x: float, z: float, s: float = 1.0, resineux: bool = false, avec_collision: bool = true, essence: int = -1) -> void:
+	if avec_collision and Monde.entree_de_garage(Vector2(x, z)):
+		return
 	if essence < 0:
 		essence = conifere if resineux else int(feuillus[absi(hash(Vector2i(roundi(x), roundi(z)))) % feuillus.size()])
 	if avec_collision:
@@ -378,6 +385,8 @@ func arbres_bord(e: Dictionary, s0: float, s1: float, reseau: Reseau) -> void:
 # ═══════════ Lampadaires ═══════════
 
 func lampadaire(p: Vector2, vers: Vector2, h: float = 7.0) -> void:
+	if Monde.entree_de_garage(p):
+		return
 	_mats.append(Transform3D(Basis().scaled(Vector3(1, h, 1)), Vector3(p.x, h * 0.5, p.y)))
 	var b := Basis.looking_at(Vector3(vers.x, 0, vers.y).normalized(), Vector3.UP)
 	_tetes.append(Transform3D(b, Vector3(p.x, h + 0.05, p.y) + Vector3(vers.x, 0, vers.y).normalized() * 0.5))
@@ -497,6 +506,8 @@ func commerce(o: Dictionary, lieu: String, parvis: float) -> void:
 func mobilier_rue(e: Dictionary, s: float, sd: float, genre: String, recul: float = 5.5, sol: float = 0.13) -> void:
 	var ch: Chemin = e.chemin
 	var q := ch.pos(s, sd * recul)
+	if Monde.entree_de_garage(q):
+		return
 	var d := ch.pos(s, 0.0) - q
 	if genre == "abribus":
 		trottoir(sol).abribus(q, atan2(d.x, d.y))

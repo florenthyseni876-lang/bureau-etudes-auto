@@ -12,19 +12,21 @@ const NOIR := Color(0.06, 0.063, 0.07)
 const RELIEF := 0.0045
 const RELIEF_LOIN := 0.026      ## au-dessus de la tôle simplifiée (FabriqueVoitures.ECART_LOINTAIN)
 
-## Lettres en rectangles [x0, y0, x1, y1] dans une case large de 0,62 et haute de 1.
+## Lettres : [largeur, rectangles [x0, y0, x1, y1]], hautes de 1. Barres épaisses : fines, le O et le C semblaient ouverts à 3 m.
 const LETTRES := {
-	"P": [[0.0, 0.0, 0.17, 1.0], [0.17, 0.83, 0.62, 1.0], [0.17, 0.4, 0.62, 0.57], [0.45, 0.57, 0.62, 0.83]],
-	"O": [[0.0, 0.0, 0.17, 1.0], [0.45, 0.0, 0.62, 1.0], [0.17, 0.83, 0.45, 1.0], [0.17, 0.0, 0.45, 0.17]],
-	"L": [[0.0, 0.0, 0.17, 1.0], [0.17, 0.0, 0.62, 0.17]],
-	"I": [[0.22, 0.0, 0.4, 1.0]],
-	"C": [[0.0, 0.0, 0.17, 1.0], [0.17, 0.83, 0.62, 1.0], [0.17, 0.0, 0.62, 0.17]],
-	"E": [[0.0, 0.0, 0.17, 1.0], [0.17, 0.83, 0.62, 1.0], [0.17, 0.0, 0.62, 0.17], [0.17, 0.42, 0.54, 0.58]],
+	"P": [0.68, [[0.0, 0.0, 0.22, 1.0], [0.22, 0.77, 0.68, 1.0], [0.22, 0.32, 0.68, 0.55], [0.46, 0.55, 0.68, 0.77]]],
+	"O": [0.72, [[0.0, 0.0, 0.22, 1.0], [0.5, 0.0, 0.72, 1.0], [0.22, 0.77, 0.5, 1.0], [0.22, 0.0, 0.5, 0.23]]],
+	"L": [0.6, [[0.0, 0.0, 0.22, 1.0], [0.22, 0.0, 0.6, 0.23]]],
+	"I": [0.22, [[0.0, 0.0, 0.22, 1.0]]],
+	"C": [0.68, [[0.0, 0.0, 0.22, 1.0], [0.22, 0.77, 0.68, 1.0], [0.22, 0.0, 0.68, 0.23], [0.46, 0.64, 0.68, 0.77], [0.46, 0.23, 0.68, 0.36]]],
+	"E": [0.62, [[0.0, 0.0, 0.22, 1.0], [0.22, 0.77, 0.62, 1.0], [0.22, 0.0, 0.62, 0.23], [0.22, 0.39, 0.56, 0.61]]],
 }
-const PAS_LETTRE := 0.8          ## d'une lettre à la suivante, en hauteurs de lettre
+const MOT := "POLICE"
+const JEU := 0.2                 ## entre deux lettres, en hauteurs de lettre
+const LARGEUR := 4.52            ## du mot entier, en hauteurs de lettre
 
 
-## Livrée du modèle : {pres, loin} (tableaux de surface), rampe (hauteur des cabochons). `modele` : {car, S, centre_essieux, pieces}, seulement lu.
+## Livrée du modèle : {pres, loin} (tableaux de surface), rampe (hauteur des cabochons). `modele` : {car, S, centre_essieux, pieces, coque}, seulement lu.
 static func construire(modele: Dictionary) -> Dictionary:
 	var S := FormeCaisse.creer(modele.car)      # une forme à elle : ses mesures sont gardées en mémoire, et ceci tourne dans un fil
 	var r: Dictionary = (modele.S as FormeCaisse).reperes
@@ -41,57 +43,51 @@ static func construire(modele: Dictionary) -> Dictionary:
 	for av: bool in [true, false]:
 		fixe.append(_plaque(r.plaque_av if av else r.plaque_ar, av))
 	return {
-		"pres": GeoVoiture.fusionner(fixe + _marquage(S, r, bouts, RELIEF, true)).vers_tableaux(),
-		"loin": GeoVoiture.fusionner(fixe + _marquage(S, r, bouts, RELIEF_LOIN, false)).vers_tableaux(),
+		"pres": GeoVoiture.fusionner(fixe + _marquage(S, modele.coque, r, bouts, RELIEF)).vers_tableaux(),
+		"loin": GeoVoiture.fusionner(fixe + _marquage(S, modele.coque, r, bouts, RELIEF_LOIN)).vers_tableaux(),
 		"rampe": y_rampe,
 	}
 
 
 # ═══════════ Bandes et lettres ═══════════
 
-static func _marquage(S: FormeCaisse, r: Dictionary, bouts: Vector2, relief: float, fin: bool) -> Array:
+static func _marquage(S: FormeCaisse, coque: GeoVoiture, r: Dictionary, bouts: Vector2, relief: float) -> Array:
 	var l := []
+	var pas := 0.02 if relief < 0.01 else 0.08      # finesse des lettres
 	var b := bande(S)
 	# aile basse : la livrée commence là où elle a la place de passer au-dessus de la roue
 	while bouts.x > S.zc and S.top(bouts.x) - 0.08 < b.x:
 		bouts.x -= 0.02
 	for sg: float in [-1.0, 1.0]:
-		var za := bouts.x
-		var zb := bouts.y
-		# les deux bouts sont coupés en biais
-		l.append(_flanc(S, sg, za, zb, b.x, b.y, relief + 0.001, 72 if fin else 24, 14 if fin else 3, 0.16).colorer(BLEU))
-		l.append(_flanc(S, sg, za - 0.04, zb + 0.02, b.x - 0.05, b.x - 0.022, relief, 60 if fin else 24, 1, 0.03).colorer(FILET))
+		l.append(_flanc(S, coque, sg, bouts, b.x, b.y, Vector2(0.105, 0.075), relief + 0.001, 0.16).colorer(BLEU))
+		l.append(_flanc(S, coque, sg, bouts + Vector2(-0.04, 0.02), b.x - 0.05, b.x - 0.022, Vector2(0.155, 0.127), relief + 0.001, 0.03).colorer(FILET))
 		# le mot sur la porte avant, sous le filet
-		var h := clampf((float(r.dz0) - float(r.d_rear) - 0.12) / 4.62, 0.12, 0.17)
+		var h := clampf((float(r.dz0) - float(r.d_rear) - 0.14) / LARGEUR, 0.12, 0.18)
 		var milieu := (float(r.dz0) + float(r.d_rear)) * 0.5
 		var y := maxf(float(r.sill) + 0.06, b.x - 0.1 - h)
-		l.append(_mot(h, func(u: float, v: float) -> Vector3:
+		l.append(_mot(h, pas, func(u: float, v: float) -> Vector3:
 			var z := milieu - sg * u
 			return Vector3(sg * (S.x_flanc(z, y + v) + relief + 0.003), y + v, z), Vector3(sg, 0, 0)).colorer(BLEU))
 	# capot : lu de face, à l'endroit ; lettres étirées, car on les voit en biais
 	var hc := 0.19
 	var zc := lerpf(S.zc, S.zf, 0.62)
 	if not S.rear_lid:
-		l.append(_mot(hc, func(u: float, v: float) -> Vector3:
+		l.append(_mot(hc, pas, func(u: float, v: float) -> Vector3:
 			var z := zc + 0.12 - v * 1.8
-			return Vector3(u, _sur_capot(S, u, z) + relief + 0.004, z), Vector3.UP).colorer(BLEU))
+			return Vector3(u, _sur_capot(S, u, z) + relief, z), Vector3.UP).colorer(BLEU))
 	# hayon : au-dessus de la plaque
 	var yp := float(r.plaque_ar[0].y) + 0.1
-	l.append(_mot(0.08, func(u: float, v: float) -> Vector3:
+	l.append(_mot(0.08, pas, func(u: float, v: float) -> Vector3:
 		return A.point(S, false, Vector2(-u, yp + v), relief + 0.005), Vector3(0, 0, -1)).colorer(BLEU))
 	return l
 
 
-## Dessus du capot tel qu'il est dessiné : à plat entre deux rangs de points (CaisseVoiture.capot), donc un peu sous ses nervures.
+## Dessus du capot sans le creux de ses nervures : un film tendu d'une nervure à l'autre, pour que le mot reste droit.
 static func _sur_capot(S: FormeCaisse, x: float, z: float) -> float:
 	var demi := 0.62 * S.hw * S.end_f(z).x
 	var k := absf(x) / demi
-	var rangs: Array[float] = [0.0, 0.25, 0.4, 0.55, 0.78, 1.0]
-	for i in 5:
-		if k <= rangs[i + 1] or i == 4:
-			var t := (k - rangs[i]) / (rangs[i + 1] - rangs[i])
-			return lerpf(CaisseVoiture.hauteur_capot(S, rangs[i] * demi, z), CaisseVoiture.hauteur_capot(S, rangs[i + 1] * demi, z), t)
-	return 0.0
+	var bombe := CaisseVoiture.hauteur_capot(S, 0.0, z) - (float(S.sh.bombe) * k * k + 0.012 * pow(k, 4))
+	return bombe + float(S.sh.get("nervure", 0.011))
 
 
 ## Bas et haut de la bande bleue : au-dessus des passages de roue, sous le bord des vitres.
@@ -103,29 +99,65 @@ static func bande(S: FormeCaisse) -> Vector2:
 	return Vector2(clampf(haut - 0.2, minf(bas, haut - 0.085), haut - 0.085), haut)
 
 
-static func _flanc(S: FormeCaisse, sg: float, za: float, zb: float, y0: float, y1: float, relief: float, nu: int, nv: int, biais: float) -> GeoVoiture:
-	var b_haut := S.hb - 0.035
-	return GeoVoiture.nappe(nu, nv, func(s: float, t: float) -> Vector3:
-		var z := lerpf(za - biais * (1.0 - t), zb - biais * (1.0 - t), s)
-		# vers l'avant, la bande s'affine sous le bord de l'aile, qui descend
-		var haut := minf(b_haut, S.top(z) - 0.075)
-		var y := lerpf(y0, y1, t)
-		if y1 > y0 + 0.05:
-			y = lerpf(minf(y0, haut - 0.03), minf(y1, haut), t)
-		else:
-			y = minf(y, haut - lerpf(0.08, 0.052, t))
-		return Vector3(sg * (S.x_flanc(z, y) + relief), y, z), Vector3(sg, 0, 0))
+## Bande du côté sg, de y0 à y1 : découpée dans les triangles mêmes de la tôle, puis écartée de `relief`. Elle en a tous les plis et
+## s'interrompt aux passages de roue. Vers l'avant, elle s'affine sous le bord de l'aile, qui descend ; ses bouts sont en biais.
+static func _flanc(S: FormeCaisse, coque: GeoVoiture, sg: float, bouts: Vector2, y0: float, y1: float, sous_aile: Vector2, relief: float, biais: float) -> GeoVoiture:
+	var bas := func(z: float) -> float: return minf(y0, S.top(z) - sous_aile.x)
+	var haut := func(z: float) -> float: return minf(y1, S.top(z) - sous_aile.y)
+	var bords: Array[Callable] = [      # ≥ 0 dedans
+		func(p: Vector3) -> float: return p.y - float(bas.call(p.z)),
+		func(p: Vector3) -> float: return float(haut.call(p.z)) - p.y,
+		func(p: Vector3) -> float: return bouts.x - biais * (y1 - p.y) / (y1 - y0) - p.z,
+		func(p: Vector3) -> float: return p.z - bouts.y + biais * (y1 - p.y) / (y1 - y0)]
+	var g := GeoVoiture.new()
+	var place := {}
+	for k in range(0, coque.i.size(), 3):
+		var pts := [coque.p[coque.i[k]], coque.p[coque.i[k + 1]], coque.p[coque.i[k + 2]]]
+		if pts[0].x * sg < 0.3 or maxf(pts[0].y, maxf(pts[1].y, pts[2].y)) < y0 - 0.3 or minf(pts[0].y, minf(pts[1].y, pts[2].y)) > y1 \
+				or absf(((pts[1] - pts[0]) as Vector3).cross(pts[2] - pts[0]).normalized().x) < 0.25:
+			continue
+		var normales := [coque.n[coque.i[k]], coque.n[coque.i[k + 1]], coque.n[coque.i[k + 2]]]
+		for bord in bords:
+			var q := []
+			var m := []
+			for a in pts.size():
+				var b := (a + 1) % pts.size()
+				var da: float = bord.call(pts[a])
+				var db: float = bord.call(pts[b])
+				if da >= 0.0:
+					q.append(pts[a])
+					m.append(normales[a])
+				if (da >= 0.0) != (db >= 0.0):
+					q.append((pts[a] as Vector3).lerp(pts[b], da / (da - db)))
+					m.append((normales[a] as Vector3).lerp(normales[b], da / (da - db)).normalized())
+			pts = q
+			normales = m
+			if pts.size() < 3:
+				break
+		if pts.size() < 3:
+			continue
+		var rang := []
+		for a in pts.size():
+			var cle: Vector3 = (pts[a] as Vector3).snappedf(0.0001)      # sommets partagés entre triangles voisins
+			if not place.has(cle):
+				place[cle] = g.p.size()
+				g.p.append((pts[a] as Vector3) + Vector3(sg * relief, 0, 0))
+				g.n.append(normales[a])
+			rang.append(place[cle])
+		for a in range(1, pts.size() - 1):
+			g.i.append_array([rang[0], rang[a], rang[a + 1]])
+	return g
 
 
 ## Le mot, centré, haut de h : `pose(u, v)` place un point (u vers la droite du lecteur, v vers le haut).
-static func _mot(h: float, pose: Callable, vers: Vector3) -> GeoVoiture:
+static func _mot(h: float, pas: float, pose: Callable, vers: Vector3) -> GeoVoiture:
 	var g := GeoVoiture.new()
-	var mot := "POLICE"
-	var u0 := -(mot.length() - 1) * PAS_LETTRE * 0.5 - 0.31
-	for k in mot.length():
-		for q: Array in LETTRES[mot[k]]:
-			g.ajouter(GeoVoiture.nappe(maxi(1, ceili((q[2] - q[0]) * h / 0.02)), maxi(1, ceili((q[3] - q[1]) * h / 0.03)), func(s: float, t: float) -> Vector3:
-				return pose.call((u0 + k * PAS_LETTRE + lerpf(q[0], q[2], s)) * h, lerpf(q[1], q[3], t) * h), vers))
+	var u0 := -LARGEUR * 0.5
+	for lettre in MOT:
+		for q: Array in LETTRES[lettre][1]:
+			g.ajouter(GeoVoiture.nappe(maxi(1, ceili((q[2] - q[0]) * h / pas)), maxi(1, ceili((q[3] - q[1]) * h / pas)), func(s: float, t: float) -> Vector3:
+				return pose.call((u0 + lerpf(q[0], q[2], s)) * h, lerpf(q[1], q[3], t) * h), vers))
+		u0 += float(LETTRES[lettre][0]) + JEU
 	return g.colorer(BLANC)
 
 

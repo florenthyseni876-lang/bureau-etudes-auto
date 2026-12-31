@@ -126,6 +126,7 @@ func regler_heure(minute: float) -> void:
 	var jour := smoothstep(-6.0, 8.0, hauteur)
 	var rasant := 1.0 - smoothstep(3.0, 25.0, hauteur)   # lumière dorée au lever et au coucher
 	nuit = 1.0 - jour
+	Partie.nuit = nuit            # lu par les régions (phares, garages, horizon) et la cour au noir
 	var sous_toit := maxf(dedans, _sous_toit)
 	var reflet := Environment.REFLECTION_SOURCE_DISABLED if sous_toit > 0.5 else Environment.REFLECTION_SOURCE_SKY
 	if environnement.reflected_light_source != reflet:
