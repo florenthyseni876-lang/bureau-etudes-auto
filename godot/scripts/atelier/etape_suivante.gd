@@ -87,7 +87,22 @@ func texte_fiche() -> String:
 	var but := car.tutoriel() if not Partie.invite else {}      # chez l'hôte, notre carrière attend
 	if but.has("premier") and not str(but.premier) in ["reparer", "refermer", "ramener"]:
 		return ""                 # l'objectif du premier client dit déjà la même chose, juste dessous
-	return "[color=#7fe08a]➜ Étape suivante :[/color] %s%s" % [laquelle, phrase]
+	return "[color=#7fe08a]➜ Étape suivante :[/color] %s%s%s" % [_ailleurs(), laquelle, phrase]
+
+
+## « Atelier Ventoux Automobiles · » quand on est dans un autre garage que celui de la voiture suivie : son comptoir et ses ponts ne sont pas ceux
+## d'à côté (son propre garage est juste en face).
+func _ailleurs() -> String:
+	var o := jeu.atelier.ordre_par_id(suivie)
+	var z := str(o.get("zone", ""))
+	var p := jeu.pieton.global_position
+	if z == "" or jeu.mode != "pieton":
+		return ""
+	for id: String in Garage.par_zone:
+		var g: Garage = Garage.par_zone[id]
+		if id != z and is_instance_valid(g) and g.interieur.has_point(Vector2(p.x, p.z)):
+			return StockAtelier.nom_lieu(z) + " · "
+	return ""
 
 
 func _chercher() -> void:

@@ -284,6 +284,13 @@ func _test_comptoirs() -> Array:
 					o.done[id] = 1
 				await _images(5)
 			es._chercher()
+			if z == "garage2":                       # chez soi, en face : l'aide dit de quel garage elle parle
+				var ici := jeu.pieton.global_position
+				var dit := es._ailleurs()
+				jeu.pieton.placer(jeu.garage.comptoir.global_position + Vector3(0, 0, 1), 0.0)
+				if dit != "" or not "Ventoux" in es._ailleurs():
+					mal.append("%s, %s : lieu dit « %s » sur place, « %s » en face" % [z, etape, dit, es._ailleurs()])
+				jeu.pieton.placer(ici, 0.0)
 			vus += 1
 			if es.cible == null or es.cible.position().distance_to(g.comptoir.global_position) > 1.0 or not "comptoir" in es.phrase:
 				mal.append("%s, %s : « %s », anneau %s" % [z, etape, es.phrase, es.cible.nom if es.cible else "absent"])
