@@ -22,6 +22,7 @@ func tests() -> Array:
 		["Pendant une affaire aussi : un contact au pas, devant le garage, n'est pas un refus de s'arrêter", _test_manoeuvre_affaire],
 		["Police plus douce : accrochages mesurés en jouant sans suite, petit choc avec une patrouille à 135 €, vrai choc inchangé, la nuit ferme une affaire à une étoile", _test_douce],
 		["Refus de s'arrêter, choc, fuite pendant le contrôle", _test_refus],
+		["Gyrophares en rentrant au pas dans son garage : le compte à rebours attend 20 s en tout ; ni ailleurs, ni plus vite, ni en repartant", _test_rentrer_au_pas],
 		["Police semée : zone de recherche, avis dû par courrier", _test_semee],
 		["Réponses au policier : payer, contester, s'excuser", _test_reponses],
 		["Poursuite : niveaux 1 à 5, renforts, rôles, barrages", _test_niveaux],
@@ -1219,3 +1220,43 @@ func _test_douce() -> Array:
 		r["nuit_%d" % niveau] = (p.affaire == null) == (niveau == 1) and p.dossier.dettes.is_empty() and inf._appel.is_empty()
 	p.reinitialiser()
 	return [r.values().all(func(b: bool) -> bool: return b), str(r)]
+
+
+## Accord du joueur (31 décembre) : écart voulu avec le web, noté dans PARITE.md. La police le voit en permanence ; il ne s'arrête pas.
+func _test_rentrer_au_pas() -> Array:
+	var p := _police()
+	var car := jeu.get_meta("carriere") as Carriere
+	car.embaucher("meca")
+	var delais := {}
+	var mal: Array[String] = []
+	# [cas, x, z, km/h, puis après 8 s : x, km/h ; phase attendue, délai attendu (s)]
+	for cas: Array in [["au pas chez soi", -77.0, 10.0, 8.0, -77.0, 8.0, "poursuite", 32.0], ["plus vite chez soi", -77.0, 10.0, 12.0, -77.0, 12.0, "poursuite", 12.0],
+			["au pas dans la rue", -40.0, 3.2, 8.0, -40.0, 8.0, "poursuite", 12.0], ["au pas devant un autre garage", -78.0, -9.0, 8.0, -78.0, 8.0, "poursuite", 12.0],
+			["chez soi 8 s puis s'en va", -77.0, 10.0, 8.0, -30.0, 40.0, "poursuite", 20.0], ["arrêté chez soi", -77.0, 10.0, 0.0, -77.0, 0.0, "arret", 0.0]]:
+		p.reinitialiser()
+		p.active = true
+		p.auto = false
+		var u := p.nouvelle(Vector2(cas[1] + 14.0, 1.9), PI * 0.5, "patrouille")
+		jeu.monter(jeu.voiture)
+		p.lancer_affaire(u, {"type": "feu"}, "temoin")
+		var t := 0.0
+		while t < 60.0 and p.affaire and p.affaire.phase == "sommation":
+			var x: float = cas[1] if t < 8.0 else cas[4]
+			jeu.voiture.placer(Vector3(x, 0, cas[2] if x == cas[1] else 3.2), PI * 0.5)
+			jeu.voiture.physique.u = float(cas[3] if t < 8.0 else cas[5]) / 3.6
+			u.x = x + 12.0
+			u.z = 3.2
+			if u.phys:
+				u.phys.x = u.x
+				u.phys.z = u.z
+				u.phys.u = 0.0
+				u.phys.w = 0.0
+			p.affaire.vu = true
+			p.affaire._t_regard = 9.0
+			p.affaire._poursuivre(1.0 / 60.0, p.joueur())
+			t += 1.0 / 60.0
+		delais[cas[0]] = roundi(t)
+		if p.affaire == null or p.affaire.phase != cas[6] or absf(t - cas[7]) > 1.0:
+			mal.append("%s : %s" % [cas[0], p.affaire.phase if p.affaire else "rien"])
+	p.reinitialiser()
+	return [mal.is_empty(), "délai avant le refus (s) : %s%s" % [delais, "" if mal.is_empty() else " ; " + " | ".join(mal)]]

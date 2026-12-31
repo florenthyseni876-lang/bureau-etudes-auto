@@ -125,7 +125,7 @@ func _poursuivre(dt: float, j: Dictionary) -> void:
 		return
 	var vitesse := absf(j.v)
 	_chocs(j)
-	if phase == "sommation" and vu:
+	if phase == "sommation" and vu and not _rentre_chez_lui(dt, j):
 		sommation -= dt
 		if sommation <= 0.0:
 			if vitesse > 1.2:
@@ -145,6 +145,24 @@ func _poursuivre(dt: float, j: Dictionary) -> void:
 		var dehors: bool = zone.is_empty() or (j.p as Vector2).distance_to(zone.p) > zone.r
 		if (perdu > delai_fuite() and dehors) or perdu > 75.0:
 			_echapper()
+
+
+const PAS_CHEZ_SOI := 10.0              ## km/h : on manœuvre, on ne s'enfuit pas
+const REPIT_CHEZ_SOI := 20.0            ## s en tout par affaire
+var _repit := REPIT_CHEZ_SOI
+
+## Le joueur rentre une voiture au pas dans un garage où il travaille ou qui est à lui : le compte à rebours du refus d'obtempérer attend.
+## Une fois par affaire, 20 s en tout ; jamais pendant une poursuite. S'arrêter ou descendre lance le contrôle, comme partout.
+func _rentre_chez_lui(dt: float, j: Dictionary) -> bool:
+	if _repit <= 0.0 or not j.au_volant or absf(j.v) * 3.6 > PAS_CHEZ_SOI:
+		return false
+	var a := police.jeu.atelier
+	for z: String in Garage.par_zone:
+		var g: Garage = Garage.par_zone[z]
+		if is_instance_valid(g) and g.interieur.grow(4.5).has_point(j.p) and (a.zone_travail() == z or a.garage_a_soi.is_valid() and bool(a.garage_a_soi.call(z))):
+			_repit -= dt
+			return true
+	return false
 
 
 ## Temps à rester caché pour semer la police (s).
