@@ -42,9 +42,10 @@ func tests() -> Array:
 		["Lumière du jour : enrobé sombre, brume au loin seulement", _test_lumiere],
 		["Réglages inchangés : le moteur ne recompile rien", _test_filtre_ombres],
 		["Nuit : tous les garages, le commissariat et la circulation des régions la suivent", _test_nuit_partout],
-		["Programmes graphiques à #include : lus par load, jamais par preload (sinon fermer pendant la lecture bloque le moteur)", _test_inclusions],
+		["Murs : garages, immeubles, concessions et cour vieillis, façade d'accueil propre, rien en qualité Basse", _test_murs],
 		["Verdure : trois appels en tout, basse, hors des sols, des portes et des trajets, sans image longue", _test_verdure],
 		["Ciel : des nuages à toute heure, qui n'entrent ni dans la lumière ni dans les reflets", _test_nuages],
+		["Programmes graphiques à #include : lus par load, jamais par preload (sinon fermer pendant la lecture bloque le moteur)", _test_inclusions],
 		["Sols : trottoirs des régions en dalles, repère de route pour l'usure, rien de tout cela en qualité Basse", _test_sols],
 		["Cour du studio : décor fusionné", _test_cour],
 		["Pièces fondues : formes lues une fois, mêmes sommets", _test_formes_fondues],
@@ -311,27 +312,39 @@ func _test_nuit_partout() -> Array:
 	return [faux.is_empty(), "%d garages suivis ; en retard : %s" % [Garage.par_zone.size(), faux]]
 
 
-## Godot 4.7.2 : un programme qui en inclut un autre, lu par le fil de lecture du démarrage (EcranDemarrage), laisse le moteur bloqué
-## à la fermeture. `load` le lit plus tard, sur le fil principal.
-func _test_inclusions() -> Array:
-	var avec: Array[String] = []
+## Les grands murs fondus portent leur hauteur dans leurs sommets ; chaque garage sait de quel côté est sa façade d'accueil.
+func _test_murs() -> Array:
 	var faux: Array[String] = []
-	var scripts: Array[String] = []
-	var dossiers: Array[String] = ["res://scripts"]
-	while not dossiers.is_empty():
-		var d: String = dossiers.pop_back()
-		for sous in DirAccess.get_directories_at(d):
-			dossiers.append(d.path_join(sous))
-		for f in DirAccess.get_files_at(d):
-			if f.get_extension() == "gdshader" and "#include" in FileAccess.get_file_as_string(d.path_join(f)):
-				avec.append(f)
-			elif f.get_extension() == "gd":
-				scripts.append(d.path_join(f))
-	for f in scripts:
-		for ligne in FileAccess.get_file_as_string(f).split("\n"):
-			if "preload(" in ligne and avec.any(func(x: String) -> bool: return ("/" + x) in ligne):
-				faux.append("%s : %s" % [f.get_file(), ligne.strip_edges()])
-	return [faux.is_empty() and avec.size() >= 5, "%d programmes à #include ; %s" % [avec.size(), faux]]
+	var n := Node3D.new()
+	jeu.add_child(n)
+	Outils3D.boite(n, Vector3(8, 5, 0.3), Vector3(0, 2.5, 0), Outils3D.mur_exterieur(Color.GRAY, 5.2, 0.8, 0.4))
+	Outils3D.boite(n, Vector3(1, 1, 1), Vector3(3, 0.5, 0), Outils3D.materiau(Color.GRAY, 0.8, 0.4))
+	Outils3D.fusionner(n)
+	var fondus := n.find_children("*", "MeshInstance3D", true, false)
+	var hauteurs := {}
+	for v: Vector2 in ((fondus[0] as MeshInstance3D).mesh.surface_get_arrays(0)[Mesh.ARRAY_TEX_UV2] as PackedVector2Array):
+		hauteurs[snappedf(floorf(v.x * 0.5) * 0.1, 0.1)] = snappedf(fmod(v.x, 2.0), 0.01)
+	if fondus.size() != 1 or hauteurs != {5.2: 0.8, 0.0: 0.8}:
+		faux.append("mur fondu : %d maillages, hauteurs %s" % [fondus.size(), hauteurs])
+	n.queue_free()
+	for id: String in Garage.par_zone:
+		var g := Garage.de_zone(id)
+		if g and g.construit:
+			var d: Vector2 = g._mat_ext.get_shader_parameter("devant")
+			if d.distance_to(-(g.zone.n as Vector2)) > 0.01:
+				faux.append("%s : façade %s" % [id, d])
+	var avant := Reglages.qualite
+	for q: int in [0, 2]:
+		Reglages.qualite = q
+		jeu.ville.regler_usure()
+		for mat: ShaderMaterial in [jeu.ville.batiments.materiau_facade, Outils3D._materiau_couleur()]:
+			if bool(mat.get_shader_parameter("usure")) != (q > 0):
+				faux.append("usure en qualité %d" % q)
+	Reglages.qualite = avant
+	jeu.ville.regler_usure()
+	return [faux.is_empty(), "%s" % [faux.slice(0, 5)]]
+
+
 ## Relit les tampons donnés au moteur : chaque plante doit être sur de l'herbe nue, et les hautes loin des portes et des entrées.
 func _test_verdure() -> Array:
 	var v := jeu.ville.verdure
@@ -385,6 +398,29 @@ func _test_nuages() -> Array:
 		faux.append("teintes %s" % [clarte])
 	ciel.regler_heure(Partie.minute)
 	return [faux.is_empty(), "clarté midi, couchant, nuit : %s ; %s" % [clarte, faux]]
+
+
+## Godot 4.7.2 : un programme qui en inclut un autre, lu par le fil de lecture du démarrage (EcranDemarrage), laisse le moteur bloqué
+## à la fermeture. `load` le lit plus tard, sur le fil principal.
+func _test_inclusions() -> Array:
+	var avec: Array[String] = []
+	var faux: Array[String] = []
+	var scripts: Array[String] = []
+	var dossiers: Array[String] = ["res://scripts"]
+	while not dossiers.is_empty():
+		var d: String = dossiers.pop_back()
+		for sous in DirAccess.get_directories_at(d):
+			dossiers.append(d.path_join(sous))
+		for f in DirAccess.get_files_at(d):
+			if f.get_extension() == "gdshader" and "#include" in FileAccess.get_file_as_string(d.path_join(f)):
+				avec.append(f)
+			elif f.get_extension() == "gd":
+				scripts.append(d.path_join(f))
+	for f in scripts:
+		for ligne in FileAccess.get_file_as_string(f).split("\n"):
+			if "preload(" in ligne and avec.any(func(x: String) -> bool: return ("/" + x) in ligne):
+				faux.append("%s : %s" % [f.get_file(), ligne.strip_edges()])
+	return [faux.is_empty() and avec.size() >= 5, "%d programmes à #include ; %s" % [avec.size(), faux]]
 
 
 ## Trottoirs en grandes bandes blanches, ou usure posée de travers : elle suit l'abscisse et l'écart à l'axe donnés à chaque sommet.

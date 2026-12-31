@@ -38,7 +38,7 @@ var materiau_tuiles: StandardMaterial3D
 
 func _init() -> void:
 	materiau_facade = ShaderMaterial.new()
-	materiau_facade.shader = preload("res://scripts/monde/facade.gdshader")
+	materiau_facade.shader = load("res://scripts/monde/facade.gdshader") as Shader
 	materiau_facade.set_shader_parameter("noms", Devantures.planche().texture)
 	materiau_tuiles = StandardMaterial3D.new()
 	materiau_tuiles.vertex_color_use_as_albedo = true

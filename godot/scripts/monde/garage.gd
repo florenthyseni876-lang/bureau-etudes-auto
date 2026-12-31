@@ -256,6 +256,7 @@ func _materiaux() -> void:
 ## Matériau des murs extérieurs selon la matière du style (enduit, brique, pierre), texture procédurale en triplanaire.
 var _mat_ext: ShaderMaterial
 var _nuit := -1.0
+var _usure := Reglages.qualite > 0
 
 
 func _materiau_exterieur() -> ShaderMaterial:
@@ -263,10 +264,13 @@ func _materiau_exterieur() -> ShaderMaterial:
 		return _mat_ext
 	var m := ShaderMaterial.new()
 	_mat_ext = m
-	m.shader = preload("res://scripts/monde/mur_exterieur.gdshader")
+	m.shader = load("res://scripts/monde/mur_exterieur.gdshader") as Shader
 	m.set_shader_parameter("teinte", GarageStyles.c(style, "teinte"))
 	m.set_shader_parameter("matiere", GarageAmenagement.texture_matiere(int(style.mur)))
 	m.set_shader_parameter("echelle", 1.0 if int(style.mur) == Batiments.BRIQUE else 0.5)
+	m.set_shader_parameter("haut", hauteur)
+	m.set_shader_parameter("devant", Vector2(-global_basis.z.x, -global_basis.z.z))
+	m.set_shader_parameter("usure", Reglages.qualite > 0)
 	var appliques: Array[Vector4] = []
 	for u in portes_u:
 		var p := to_global(Vector3(su * u, PORTE_H + 0.38, -0.2))
@@ -535,6 +539,9 @@ func _tache_au_sol(p: Vector3) -> void:
 func regler_jour(jour: float, qualite: int, camera: Vector3) -> void:
 	if zone.is_empty():
 		return
+	if _mat_ext and _usure != (qualite > 0):
+		_usure = qualite > 0
+		_mat_ext.set_shader_parameter("usure", _usure)
 	if _mat_ext and absf(1.0 - jour - _nuit) > 0.004:
 		_nuit = 1.0 - jour
 		_mat_ext.set_shader_parameter("nuit", _nuit)

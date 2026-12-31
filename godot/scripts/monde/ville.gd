@@ -263,9 +263,11 @@ func _construire_sol() -> void:
 	add_child(corps)
 
 
-## L'usure de l'enrobé (ville et régions) se calcule à chaque pixel : pas en qualité Basse.
+## L'usure de l'enrobé et des murs (ville et régions) se calcule à chaque pixel : pas en qualité Basse.
 func regler_usure() -> void:
-	materiau_sol.set_shader_parameter("usure", Reglages.qualite > 0)
+	for m: ShaderMaterial in [materiau_sol, batiments.materiau_facade]:
+		m.set_shader_parameter("usure", Reglages.qualite > 0)
+	Outils3D.regler_usure(Reglages.qualite > 0)
 	if RouteMaillage.materiau_route:
 		RouteMaillage.materiau_route.set_shader_parameter("usure", Reglages.qualite > 0)
 

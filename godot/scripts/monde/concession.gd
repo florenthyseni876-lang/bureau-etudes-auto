@@ -128,8 +128,9 @@ func _hall(murs: Node3D) -> void:
 	verre.metallic = 0.4
 	# sol carrelé clair, fond et côtés pleins, façade entièrement vitrée avec meneaux
 	Outils3D.boite(self, Vector3(x1 - x0, 0.06, z1 - z0), _l(cx, cz, 0.03), M(Color(0.86, 0.86, 0.84), 0.25, 0.0, 0.1)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	Outils3D.boite(self, Vector3(x1 - x0, hh, 0.3), _l(cx, z1, hh * 0.5), blanc)
-	Outils3D.boite(self, Vector3(0.3, hh, z1 - z0), _l(x0, cz, hh * 0.5), blanc)
+	var use := Outils3D.mur_exterieur(blanc.albedo_color, hh, blanc.roughness)
+	Outils3D.boite(self, Vector3(x1 - x0, hh, 0.3), _l(cx, z1, hh * 0.5), use)
+	Outils3D.boite(self, Vector3(0.3, hh, z1 - z0), _l(x0, cz, hh * 0.5), use)
 	# fond du hall un peu lumineux : la vitrine reste éclairée la nuit, même vue de loin
 	Outils3D.boite(self, Vector3(x1 - x0 - 0.3, hh - 0.6, 0.02), _l(cx, z1 - 0.17, hh * 0.5), M(Color(1.0, 0.95, 0.86), 0.7, 0.0, 0.22))
 	Outils3D.boite(self, Vector3(0.02, hh - 0.6, z1 - z0 - 0.3), _l(x0 + 0.17, cz, hh * 0.5), M(Color(1.0, 0.95, 0.86), 0.7, 0.0, 0.22))
@@ -202,7 +203,7 @@ func _atelier(murs: Node3D) -> void:
 	var hh: float = plan.Ha
 	var cx := (x0 + x1) * 0.5
 	var cz := (z0 + z1) * 0.5
-	var bardage := M(Color(0.58, 0.6, 0.63), 0.5, 0.4)
+	var bardage := Outils3D.mur_exterieur(Color(0.58, 0.6, 0.63), hh, 0.5, 0.4)
 	Outils3D.boite(self, Vector3(x1 - x0, hh, z1 - z0), _l(cx, cz, hh * 0.5), bardage)
 	Outils3D.mur(murs, Vector3(x1 - x0, hh, z1 - z0), _l(cx, cz, hh * 0.5))
 	Outils3D.boite(self, Vector3(x1 - x0 + 0.3, 0.25, z1 - z0 + 0.3), _l(cx, cz, hh + 0.12), M(Color(0.23, 0.24, 0.26), 0.9))
