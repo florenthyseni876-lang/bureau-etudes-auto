@@ -280,6 +280,7 @@ Les douze manques relevés (E1 à E12) sont corrigés.
 | Installation sur téléphone, mise à jour, commandes tactiles | Sans objet sur Steam |
 | Promotion d'apprenti à mécanicien au Garage du Coin : 6 voitures et entretien niveau 4 | 6 voitures et entretien niveau 3 (`ReglesCarriere.PROMOTION_NIVEAU`), décidé par le joueur |
 | Embauche chez Ventoux : entretien niveau 5 et freinage niveau 5 (avec réputation 35 et CAP) | Entretien niveau 4, freinage niveau 3 (`ReglesCarriere.NIVEAUX_EMBAUCHE`), réputation et CAP inchangés, décidé par le joueur |
+| L'équipe d'un garage à soi peut occuper tous les ponts (`js/60`) | Un pont reste réservé au joueur quand il est patron de ce garage, présent ou non, s'il y a au moins deux ponts (`Employes.pont_reserve`) ; employé ailleurs, l'équipe garde tout. Décidé par le joueur |
 
 ## Tableau par page
 

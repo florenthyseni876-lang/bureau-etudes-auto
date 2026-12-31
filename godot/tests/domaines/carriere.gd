@@ -68,6 +68,7 @@ func tests() -> Array:
 		["Temps mort : toutes les voitures attendent une livraison, l'objectif dit d'aller chercher la pièce, remboursée ; sans argent, quoi faire ; rien le soir, à son compte, ni s'il reste du travail", _test_attente_piece],
 		["Buts du patron seul après 14 jours, et de l'employé patron : ses garages aussi ; où il en est ; se payer quand la poche est vide ; pièce en attente malgré une voiture déposée ailleurs", _test_buts_cumul],
 		["Bureau du patron : « Commander des pièces » s'ouvre avec ce qui manque aux voitures, prêt à commander ; « repartie » au féminin", _test_panier_patron],
+		["Un pont réservé au patron qui travaille dans son garage : l'équipe garde les autres ; employé ailleurs, tous ; voiture déjà posée finie ; garage à un pont inchangé ; dit au recrutement", _test_pont_reserve],
 	]
 
 
@@ -912,7 +913,7 @@ func _test_manque_de_ponts() -> Array:
 	for i in 2:
 		eq.G(z).cv.append(ReglesEmployes.cv(eq.rnd, z, "mecanicien", 0.5, "cvp%d" % i, Partie.jour))
 	eq.embaucher(z, "cvp0", 2100.0)
-	r.deuxieme = "Vos 2 ponts sont déjà occupés" in eq.manque_de_ponts(z, "mecanicien")
+	r.deuxieme = "Un pont vous reste réservé" in eq.manque_de_ponts(z, "mecanicien")
 	r.annonce = await affiche.call(PanneauxEmployes.recruter.bind(car, z))
 	r.cv = await affiche.call(PanneauxEmployes.fiche_cv.bind(car, z, "cvp1"))
 	car.patron.G(z).obj = {"premier": 1}
@@ -2633,6 +2634,53 @@ func _test_objectif_a_deux() -> Array:
 	var prevenu := "il vous manque : " in dit
 	var refus := (jeu.get_meta("carriere") as Carriere).immo.acheter_a_deux("garage5", 9000.0, 9000.0, "x", "Tom")
 	return [la_mienne and plus_rien and prevenu and "Il manque à l'hôte" in refus and pieces.prendre.size() + pieces.rupture.size() == 1, refus + " ; hôte prévenu %s ; " % prevenu + "la mienne %s ; tout à l'ami : rien à dire %s ; pièces citées %s ; « %s »" % [la_mienne, plus_rien, pieces, aide]]
+
+
+func _test_pont_reserve() -> Array:
+	var car := _devenir_patron()
+	var a := jeu.atelier
+	var eq := car.employes
+	var z := "garage1"
+	var r := {}
+	eq.lire({})
+	car.c.equipe = eq.etat
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x)
+	Partie.jour = 12
+	Partie.minute = 600.0
+	r.avant_salarie = eq.limite(z) == 1
+	eq.G(z).cv.append(ReglesEmployes.cv(eq.rnd, z, "mecanicien", 0.8, "cvr", Partie.jour))
+	eq.embaucher(z, "cvr", 2100.0)
+	eq.staff(z)[0].etat = "present"
+	var venir := func() -> int:            # l'équipe essaie de remplir le garage
+		for i in 6:
+			eq.G(z).next = 0
+			eq._clients(z)
+		return eq.voitures(z).size()
+	r.chez_lui = eq.limite(z) == 1 and venir.call() == 1 and a.ponts_libres(z).size() == 1
+	r.garantie = eq.client(z, {"travaux": ["batterie"], "garantie": {"rec": 1}}).is_empty() and a.ponts_libres(z).size() == 1
+	var dit := MotsBE.lu(PanneauxEmployes.bureau(car, z))
+	Interface.fermer_tout()
+	r.dit = "Un pont vous reste réservé" in dit
+	r.garage = PremiersPasPatron.en_ce_moment(car, z).any(func(x: Array) -> bool: return x[0] == "Ponts")
+	car.embaucher("ventoux")               # employé ailleurs : l'équipe a les deux
+	r.ailleurs = eq.limite(z) == 2 and venir.call() == 2 and a.ponts_libres(z).is_empty()
+	car.embaucher("patron")                # il revient : la deuxième voiture reste, aucune autre n'arrive
+	r.finie = venir.call() == 2 and eq.limite(z) == 1
+	a.retirer_equipe(eq.voitures(z)[0])
+	r.rendu = venir.call() == 1
+	var conseil := eq.manque_de_ponts(z, "mecanicien")
+	r.conseil = "Un pont vous reste réservé" in conseil and "a un seul" in conseil
+	var g: GarageAtelier = a.garages[z]
+	var tous := g.ponts
+	g.ponts = tous.slice(0, 1)
+	r.un_pont = not eq.pont_reserve(z) and eq.limite(z) == 1
+	g.ponts = tous
+	for x: Dictionary in eq.voitures(z):
+		a.retirer_equipe(x)
+	eq.lire({})
+	car.c.equipe = eq.etat
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; « %s »" % [r, conseil]]
 
 
 func _test_panier_patron() -> Array:
