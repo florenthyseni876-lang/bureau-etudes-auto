@@ -48,7 +48,7 @@ func _ready() -> void:
 	add_child(bat)
 	Outils3D.mur(self, Vector3(LARGEUR, 7.4, PROFONDEUR), Vector3(CENTRE.x, 3.7, CENTRE.y))
 	Outils3D.poteau(self, 0.12, 7.0, Vector3(x1 + 1.57, 3.5, z0 + 1.07))
-	var e := Enseigne.creer(self, "POLICE NATIONALE", "Porte Est", Color("1d3f8a"), Color.WHITE, 9.0, 1.5, true, 220.0)
+	var e := Enseigne.creer(self, "COMMISSARIAT", "Porte Est", Color("1d3f8a"), Color.WHITE, 9.0, 1.5, true, 220.0)
 	e.position = Vector3(CENTRE.x, 5.2, z0 - 0.08)
 	e.rotation.y = PI
 	var porte := Node3D.new()

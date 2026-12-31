@@ -13,7 +13,7 @@ var calculs := 1                 ## itinéraires encore permis dans ce pas (un p
 ## Passe l'unité en conduite physique, à sa position et à sa vitesse actuelles.
 static func preparer(u: UnitePolice) -> void:
 	if u.phys == null:
-		u.phys = PhysiqueVoiture.creer(Catalogues.voiture(u.modele), REGLAGES)
+		u.phys = PhysiqueVoiture.creer(Catalogues.voiture(u.mecanique), REGLAGES)
 	u.phys.placer(u.x, u.z, u.ry)
 	u.phys.u = u.v
 	u.bloque = 0.0
