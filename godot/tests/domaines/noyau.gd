@@ -74,6 +74,16 @@ func _test_messages() -> Array:
 	Interface.fermer_tout()
 	r.apres = (vus.call() as Array).size() <= 3 and "Panne 9" in vus.call()
 	Interface.effacer_notifications()
+	for i in 3:
+		Interface.notifier("Panne %d" % i, "attention")
+	Interface.ouvrir(Panneau.creer("Essai", "", 400.0, 200.0))
+	Interface.effacer_notifications()
+	Interface.notifier("Réponse au bouton", "bien")
+	for i in 3:
+		Interface._notifications.add_child(Interface._devant.get_child(0).duplicate())
+	Interface.fermer_tout()
+	r.reponse_gardee = (vus.call() as Array).size() == 3 and Interface._en_attente.any(func(m: Dictionary) -> bool: return m.texte == "Réponse au bouton")
+	Interface.effacer_notifications()
 	Interface.signaler("✓ Partie enregistrée")
 	r.signe = Interface._signe.is_visible_in_tree() and (vus.call() as Array).is_empty()
 	return [r.values().all(func(x: bool) -> bool: return x), str(r)]

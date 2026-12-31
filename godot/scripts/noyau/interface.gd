@@ -168,9 +168,9 @@ func _moins_important(l: Array[Node]) -> Node:
 	return m
 
 
-## Laisse sa place ; un message important reviendra dès qu'il y en aura une.
-func _chasser(n: Node) -> void:
-	if _rang(n) >= 2:
+## Laisse sa place ; un message important (ou n'importe lequel, si `garder`) reviendra dès qu'il y en aura une.
+func _chasser(n: Node, garder := false) -> void:
+	if garder or _rang(n) >= 2:
 		_en_attente.push_front({"texte": (n.get_child(0) as Label).text, "genre": n.get_meta("genre"), "cle": n.get_meta("cle"), "a": Time.get_ticks_msec()})
 	n.get_parent().remove_child(n)
 	n.queue_free()
@@ -264,7 +264,7 @@ func fermer(p: Control = null) -> void:
 		for n in _devant.get_children():
 			n.reparent(_notifications)
 		while _notifications.get_child_count() > MESSAGES_MAX:
-			_chasser(_moins_important(_notifications.get_children()))
+			_chasser(_moins_important(_notifications.get_children()), true)
 		avaler_touches()
 		if DisplayServer.get_name() != "headless":
 			Input.mouse_mode = _souris_avant
