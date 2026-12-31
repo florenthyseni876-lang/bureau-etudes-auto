@@ -156,7 +156,7 @@ func pelouse(p: Vector2, marge: float) -> bool:
 		for o: Vector2 in [Vector2.ZERO, Vector2(marge, 0), Vector2(-marge, 0), Vector2(0, marge), Vector2(0, -marge)]:
 			if ville.hauteur_sol(p.x + o.x, p.y + o.y) > 0.01:
 				return false
-		for l: Array[Rect2] in [ville.dalles, ville.bateaux, ville.seuils]:
+		for l: Array[Rect2] in [ville.amenages, ville.dalles, ville.bateaux, ville.seuils]:
 			for r in l:
 				if r.grow(marge).has_point(p):
 					return false
