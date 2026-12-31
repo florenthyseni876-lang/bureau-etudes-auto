@@ -16,6 +16,8 @@ func tests() -> Array:
 		["Inventaire plein devant l'étagère : le jeu dit pourquoi et mène à l'établi", _test_plein],
 		["Deux vidanges en même temps : l'aide montre toujours quoi faire sur la voiture qu'elle suit, première ou seconde", _test_deux_vidanges],
 		["Quitter son poste se fait dans « Ma carrière », après confirmation ; heure promise sur la fiche ; servantes du mur utiles", _test_poste],
+		["Garage tout juste acheté, compte vide : la fenêtre de commande propose d'y mettre de son argent, puis la commande passe ; au magasin, le refus dit pourquoi", _test_compte_vide],
+		["Établi : toutes les pièces usagées jetées d'un clic ; la pièce neuve et celle que le client veut récupérer restent", _test_ferraille],
 	]
 
 
@@ -526,3 +528,52 @@ func _test_deux_vidanges() -> Array:
 		r["phrase_%d" % (i + 1)] = es.phrase
 	es.imposee = false
 	return [r.voiture_1 and r.voiture_2, str(r)]
+
+
+## 17 400 € à l'écran, « Il manque 558 € (compte du garage) » et rien pour savoir quoi faire.
+func _test_compte_vide() -> Array:
+	var car := jeu.get_meta("carriere") as Carriere
+	var a := jeu.atelier
+	Partie.temps_fige = true
+	Partie.argent = 25000.0
+	a.reputation = 77.0
+	a.xp["entretien"] = 900.0
+	if car.immo.acheter("garage5", "credit") != "" or not car.travailler_a("garage5"):
+		return [false, "achat impossible : " + car.immo.raison_achat("garage5", "credit")]
+	var poche := Partie.argent
+	var refus := a.acheter_piece("batterie")
+	var p := PanneauxAtelier.ordinateur(a, "garage5", {"embrayage": 1}, "next")
+	await _images(1)
+	var b: Array = p.boutons().filter(func(x: Button) -> bool: return x.text.begins_with("Apporter "))
+	if b.size() != 1:
+		return [false, "%d bouton(s) pour alimenter le compte" % b.size()]
+	var dit := str(b[0].text)
+	p.appuyer(dit)
+	await _images(2)
+	var verse := float(car.societe("garage5").compte)
+	var q := Interface.panneau_actif() as Panneau
+	var plus: bool = q != null and not q.boutons().any(func(x: Button) -> bool: return x.text.begins_with("Apporter "))
+	var valider: Array = q.boutons().filter(func(x: Button) -> bool: return x.text.begins_with("Commander · ")) if q else []
+	var commande: bool = valider.size() == 1 and q.appuyer(str(valider[0].text)) and a.stock.commandes("garage5").size() == 1
+	Interface.fermer_tout()
+	Partie.temps_fige = false
+	var reste := float(car.societe("garage5").compte)
+	return ["compte du garage" in refus and "Compte du garage" in refus and absf(poche - Partie.argent - verse) < 0.01 and verse > 0.0 and plus and commande and reste >= 0.0 and reste < 100.0,
+		"« %s » ; magasin : « %s » ; versé %s, commande %s, reste %s" % [dit, refus, Partie.euros(verse), commande, Partie.euros(reste)]]
+
+
+func _test_ferraille() -> Array:
+	var a := jeu.atelier
+	var o := a.faire_venir_client(true, {"travaux": ["batterie"], "nom": "Batterie", "mdl": "p208", "rend": true})
+	a.accepter(o)
+	a.inventaire.objets.clear()
+	for x: Dictionary in [{"k": "usagee", "id": "filtre_air", "u": 90}, {"k": "neuve", "id": "turbo", "src": "etagere"}, {"k": "usagee", "id": "huile", "u": 80},
+			{"k": "usagee", "id": "batterie", "u": 85, "rend": true, "job": o.id}]:
+		a.inventaire.ajouter(x)
+	var p := PanneauxAtelier.etabli(a, "garage1")
+	await _images(1)
+	var clic := p.appuyer("Jeter les 2 pièces usagées")
+	await _images(1)
+	var reste: Array = a.inventaire.objets.map(func(it: Dictionary) -> String: return it.id)
+	Interface.fermer_tout()
+	return [clic and reste == ["turbo", "batterie"], "bouton : %s ; restent : %s" % [clic, ", ".join(reste)]]

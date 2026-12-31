@@ -343,6 +343,9 @@ func sur_evenement(nom: String, d: Dictionary) -> void:
 		patron.operation(str(d.zone), float(d.dx), str(d.motif), str(d.cat))
 	elif nom == "atelier:client_arrive":
 		patron.arrivee(d.get("ordre", {}))
+	elif nom == "carriere:entre_usine":
+		if EssaiFluidite.en_cours == null:      # l'essai de fluidité y passe tout seul : ce n'est pas une visite
+			c.stats.usine_vue = Partie.jour
 	elif nom == "monde:concession_construite":
 		# concession d'une région, bâtie quand on s'en approche : ses occasions arrivent une par image
 		var cm := jeu.find_child("Concession_" + str(d.zone), true, false) as Node3D
@@ -623,11 +626,14 @@ func _but_grandir(z: String) -> Dictionary:
 	var suite := patron.suivant(z)
 	if suite.is_empty():
 		return {}
-	if str(suite.id) == "equipe2" and employes.manque_de_ponts(z, "mecanicien") != "":      # le jeu le déconseille ici : il passe après les autres
+	if str(suite.id) == "equipe2" and employes.manque_de_ponts(z, "mecanicien") != "":      # le jeu le déconseille ici : il passe après les autres, et n'est jamais le seul but
+		suite = {}
 		for x: Dictionary in patron.objectifs(z):
 			if not x.fait and x.id != "equipe2":
 				suite = x
 				break
+		if suite.is_empty():
+			return {}
 	var quoi := "Recrutez un premier salarié : au comptoir, ou à l'ordinateur du bureau"
 	if employes.effectif(z) > 0:
 		quoi = "Prochain but : %s%s (« Mon garage », au comptoir)" % [str(suite.but).left(1).to_lower() + str(suite.but).substr(1), " — %s pour l'instant" % suite.ou if str(suite.ou) != "" else ""]
@@ -742,8 +748,51 @@ func objectifs() -> Array:
 		var reste := maxi(0, int(MissionsBE.grade(self).need) - int(c.qual))
 		g.append({"id": "grade", "titre": "Devenir %s" % str(ReglesCarriere.donnees().grades_ingenieur[int(c.grade) + 1].n).to_lower(), "manque": ["Valider %d mission%s avec une note d'au moins %d/20" % [reste, "s" if reste > 1 else "", 12 + int(c.grade)]], "zone": "bureau"})
 	var manque := conditions_fondation(float(ReglesCarriere.donnees().fondation.capital)).filter(func(x: Dictionary) -> bool: return not x.ok).map(func(x: Dictionary) -> String: return str(x.t))
+	var etapes := _etapes_epargne()
+	# une étape prête passe d'abord, quelques jours ; laissée de côté, elle attend dans la liste sans cacher la suite
+	g = etapes.filter(func(x: Dictionary) -> bool: return not _etape_lassee(x)) + g + etapes.filter(_etape_lassee)
 	g.append({"id": "marque", "titre": "Fonder votre marque", "manque": manque, "zone": "terrain", "pret": "Tout est prêt : rendez-vous au terrain à bâtir."})
 	return g
+
+
+## Pendant qu'on épargne pour sa marque ou pour un autre garage, ce qu'on peut déjà faire : à 25, 50 et 75 % de l'apport de la marque, à la moitié
+## de celui du garage suivant. Rien n'est exigé : ni les prix ni les conditions n'en dépendent. Toujours prêtes ; faites, elles disparaissent.
+func _etapes_epargne() -> Array:
+	var l := []
+	if marque.G.is_empty() and (c.emp == "ing" or not garages_possedes().is_empty()):
+		var part := (Partie.argent - du()) / float((ReglesCarriere.donnees().fondation as Dictionary).capital)
+		if part >= 0.25 and str(immo.s.get("brand", "")) == "":
+			l.append({"id": "etape:nom", "titre": "Choisir le nom de votre marque", "zone": "terrain",
+				"pret": "Vous avez %s de l'apport. Au terrain industriel à vendre, écrivez déjà son nom : il est gardé." % _pour_cent(part)})
+		if part >= 0.5 and not c.stats.has("usine_vue"):
+			l.append({"id": "etape:usine", "titre": "Visiter l'usine à vendre", "zone": "usine1",
+				"pret": "Vous avez %s de l'apport pour votre marque. L'usine se visite à pied, sans rien acheter : chaîne en marche, bureau d'études, quai." % _pour_cent(part)})
+		if part >= 0.75 and not voiture_dessinee():
+			l.append({"id": "etape:voiture", "titre": "Dessiner une première idée de voiture", "zone": "bureau",
+				"pret": "Vous avez %s de l'apport pour votre marque. Le bureau d'études libre du centre technique est gratuit et ouvert à tous. Votre marque pourra partir de ce dessin." % _pour_cent(part)})
+	var achat := _but_garage() if not garages_possedes().is_empty() else {}
+	if not achat.is_empty():
+		var p := Immobilier.bien(str(achat.id).trim_prefix("garage:"))
+		if immo.conditions_ok(p) and Partie.argent >= Immobilier.apport(p) * 0.5 and Partie.argent < Immobilier.apport(p) and not c.stats.has("vu_" + str(p.id)):
+			l.append({"id": "etape:" + str(p.id), "titre": "Voir le garage à vendre : %s" % p.nom, "zone": str(p.id),
+				"pret": "Vous avez %s de l'apport. À sa porte, la fiche dit ses ponts, son prix et ce qu'il coûte par jour." % _pour_cent(Partie.argent / Immobilier.apport(p))})
+	for x: Dictionary in l:
+		x.manque = []
+	return l
+
+
+static func _pour_cent(part: float) -> String:
+	return "%d %%" % mini(100, int(part * 100.0))
+
+
+func _etape_lassee(x: Dictionary) -> bool:
+	return Partie.jour - int((c.get("etapes", {}) as Dictionary).get(x.id, Partie.jour)) >= BUT_LASSE
+
+
+## Le joueur a-t-il changé quelque chose à la voiture du bureau d'études libre ? L'ouvrir ne suffit pas.
+func voiture_dessinee() -> bool:
+	var l: Variant = c.get("libre")
+	return l is Dictionary and l.get("S") is Dictionary and JSON.stringify(l.S) != JSON.stringify(LibreBE.new({}).S)
 
 
 ## Acheter sa première voiture : proposé dans « Ma carrière » après le CAP, dès qu'on peut en payer une (comptant ou l'apport d'un crédit).
@@ -803,7 +852,11 @@ func objectif_courant() -> Dictionary:
 ## Un but tel qu'on l'affiche : ce qu'il faut faire, et où.
 func _affiche(o: Dictionary) -> Dictionary:
 	if (o.manque as Array).is_empty():
-		return {"titre": o.titre, "aide": str(o.get("pret", "")), "zone": o.zone}
+		var vu: Dictionary = c.get("but_vu", {})
+		var autre := ""
+		if str(vu.get("titre", "")) == str(o.titre) and Partie.jour - int(vu.jour) >= BUT_LASSE:
+			autre = "\nPas envie ? Choisissez un autre but dans « Ma carrière » (%s)." % Reglages.nom_touche("carriere")
+		return {"titre": o.titre, "aide": str(o.get("pret", "")) + autre, "zone": o.zone, "id": o.id}
 	if o.get("faisable", false):              # il manque encore quelque chose, mais on peut s'en occuper tout de suite : un stage, un prêt
 		return {"titre": o.titre, "aide": str((o.manque as Array)[0]), "zone": o.zone}
 	# pas encore prêt : c'est au travail que l'on gagne argent, niveaux et réputation ; le lieu du but ne sert à rien pour l'instant
@@ -816,6 +869,7 @@ func _affiche(o: Dictionary) -> Dictionary:
 
 
 const AUCUN_BUT := "aucun"
+const BUT_LASSE := 5            ## jours : un but prêt que le joueur laisse de côté ; on rappelle qu'il peut en choisir un autre
 
 
 ## Le but que le joueur a choisi de suivre (id d'un de ses objectifs), AUCUN_BUT, ou "" : le but conseillé. Un but atteint, ou qui n'est plus
@@ -982,6 +1036,7 @@ func _process(delta: float) -> void:
 		return
 	_minuterie = 0.5
 	SoireesLibres.avancer(self)
+	SoireesLibres.noter_region(self)
 	if livree and jeu.mode == "volant":
 		livree = false
 	patron.surveiller_heure()
@@ -990,6 +1045,13 @@ func _process(delta: float) -> void:
 	if g.has("attente") and str(g.attente) != _attente_dite and not Interface.panneau_actif():
 		_attente_dite = str(g.attente)
 		Interface.notifier("%s. %s" % [g.titre, str(g.aide).get_slice("\n", 0)], "info")
+	if not g.is_empty() and not g.has("tuto") and str((c.get("but_vu", {}) as Dictionary).get("titre", "")) != str(g.titre):
+		c.but_vu = {"titre": str(g.titre), "jour": Partie.jour}
+	if str(g.get("id", "")).begins_with("etape:"):
+		if not c.get("etapes") is Dictionary:
+			c.etapes = {}
+		if not (c.etapes as Dictionary).has(g.id):
+			c.etapes[g.id] = Partie.jour
 	var zone := str(g.get("zone", ""))
 	if Carte.instance == null:
 		return

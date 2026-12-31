@@ -847,6 +847,15 @@ func _gauche_libre(c: Dictionary) -> bool:
 			var d: float = c.dir * (o.s - c.s)
 			if d > -8.0 and d < 45.0:
 				return false
+	# une patrouille, un client ou le joueur au volant arrive en face : engagée trop tôt, elle finissait nez à nez avec la patrouille
+	var h := _direction(c)
+	for k: int in _cercles_le_long(c.x, c.z, h.x, h.y, 60.0, 8.0):
+		var q: Array = _cercles[k]
+		if q[5] in [1, 2] or q[6] is Dictionary and q[6].has("lot") or Vector2(q[3], q[4]).dot(h) > -0.5:
+			continue
+		var rel := Vector2(q[0] - c.x, q[1] - c.z)
+		if rel.dot(h) > -8.0 and rel.dot(h) < 60.0 and absf(rel.cross(h)) < 9.0:
+			return false
 	return true
 
 

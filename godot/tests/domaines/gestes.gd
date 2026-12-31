@@ -26,6 +26,7 @@ func tests() -> Array:
 		["Toutes les pièces à la suite : diesel (clio4)", _test_toutes.bind("clio4")],
 		["Toutes les pièces à la suite : moteur en long, propulsion (bmw320d)", _test_toutes.bind("bmw320d")],
 		["Panne trouvée, réparée aux gestes : plaquettes au métal et disques abîmés, roues déjà déposées pour chercher (p208)", _test_panne_freins],
+		["Panne trouvée : chaque pièce que l'aide envoie contrôler est marquée dans la fenêtre de l'endroit", _test_marques],
 		["Panne trouvée : vidange de l'huile seule, puis filtre seul abîmé par la panne", _test_panne_huile],
 		["Les 59 pannes : la cause et ses dégâts en chaîne ont tous leurs gestes, rien aux boutons", _test_pannes_toutes],
 		["Deux voitures à la fois : mêmes freins, mêmes vidanges, chacune ses gestes, ses pièces et son bac", _test_deux_voitures],
@@ -984,6 +985,31 @@ func _point_vidange(o: Dictionary, nom: String, j: Array[String]) -> bool:
 			return false
 	j.append(nom + " introuvable")
 	return false
+
+
+## « Sous la voiture : 1 pièce à contrôler » et onze pièces dans la fenêtre, sans dire laquelle : on inspectait au hasard.
+func _test_marques() -> Array:
+	var a := jeu.atelier
+	var mal: Array[String] = []
+	var vues := 0
+	for x: Array in [["rates_longs", "bobines"], ["turbo", "turbo"], ["plaq_metal", "plaq_av"], ["amort_pneus", "amort"]]:
+		var o := await _en_panne(x[0], "clio4", {x[1]: 95})
+		o.insp[x[1]] = 1
+		var l := Diagnostic.a_controler(o)
+		if l.is_empty():
+			mal.append("%s : rien à contrôler" % x[0])
+		for id: String in l:
+			var q := Catalogues.piece(id)
+			var kind := str(("av" if q.ax == "*" else q.ax) if q.zone == "roue" else q.zone)
+			var p := PanneauxAtelier.point(a, o, kind)
+			await _images(1)
+			var titre := PiecesAuto.nom(str(o.mdl), id) + " · à contrôler"
+			if p.find_children("*", "", true, false).any(func(n: Node) -> bool: return (n is Label or n is RichTextLabel) and str(n.get("text")).contains(titre)):
+				vues += 1
+			else:
+				mal.append("%s : %s pas marquée" % [x[0], id])
+			Interface.fermer_tout()
+	return [mal.is_empty() and vues > 0, "%d pièces marquées ; %s" % [vues, "aucun oubli" if mal.is_empty() else ", ".join(mal)]]
 
 
 func _test_panne_huile() -> Array:

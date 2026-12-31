@@ -5,7 +5,7 @@ extends "res://tests/bilan_patron.gd"
 ## gardant ; patron : reprend le garage, y travaille, monte une équipe, achète.
 ## Le joueur : suit l'objectif affiché, s'inscrit dès qu'il peut, réussit un examen ou un entretien 4 fois sur 5, fait un stage quand il ne lui manque
 ## qu'un niveau, rend une voiture sur quatre avec un petit défaut. À la main (`mains`), une réparation prend 75 min + 2 × la durée du barème et
-## donne toute l'expérience ; `direct` : fait d'abord le stage qui ouvre la suite, le CAP ensuite ; `ventoux` : s'arrête à l'embauche ; `attend` : ne va jamais chercher une pièce au magasin ; `magasin` : hypothèse, le patron va chercher les pièces au lieu d'attendre l'express ; `un_garage` : n'en achète pas d'autre ; `seul`, `un` : patron sans salarié, avec un seul ; `auto` : à la main jusqu'à ce que le travail automatique se débloque, puis automatique (25 min + barème, moitié
+## donne toute l'expérience ; `direct` : fait d'abord le stage qui ouvre la suite, le CAP ensuite ; `ventoux` : s'arrête à l'embauche ; `attend` : ne va jamais chercher une pièce au magasin ; `magasin` : hypothèse, le patron va chercher les pièces au lieu d'attendre l'express ; `loin` : achète aussi un troisième et un quatrième garage, en cumul compris ; `un_garage` : n'en achète pas d'autre ; `seul`, `un` : patron sans salarié, avec un seul ; `auto` : à la main jusqu'à ce que le travail automatique se débloque, puis automatique (25 min + barème, moitié
 ## de l'expérience). Une ligne JOUR par jour : ce qui est nouveau, l'objectif affiché, l'argent, ce qu'il pourrait acheter, les pertes.
 
 var parcours := "employe"
@@ -33,6 +33,8 @@ var depots_faits := 0
 var _pont_pris := false
 var _ma_place := []                   ## sa propre voiture tient le pont le temps de sa réparation : [position, cap] d'avant
 var creux_du_jour := 0
+var fin_travail := 0.0
+var reel := 0.0                       ## heures réelles jouées : du réveil au coucher, une minute de jeu par seconde
 
 
 func _derouler() -> void:
@@ -93,6 +95,7 @@ func _derouler() -> void:
 				if duree > 0.0:
 					occupe += duree
 					libre_a = t + duree
+					fin_travail = Partie.minute + duree
 			await get_tree().process_frame
 			_lire(messages)
 		Partie.minute = 1439.99
@@ -350,7 +353,7 @@ func _gerer(car: Carriere, z: String) -> void:
 	var voulus := 1 if parcours == "cumul" and Partie.jour < 15 or z != "garage1" else 2      # le jeu prévient : deux ponts, un salarié suffit
 	voulus = maxi(voulus, (jeu.atelier.garages[z] as GarageAtelier).ponts.size() - 1)
 	for x: String in ["seul", "un"]:                       # combien de salariés au plus
-		if x in OS.get_cmdline_user_args():
+		if x in OS.get_cmdline_user_args() and z == "garage1":
 			voulus = mini(voulus, ["seul", "un"].find(x))
 	if eq.effectif(z) < voulus and float(s.compte) > 200.0:
 		var cvs: Array = (eq.G(z).cv as Array).filter(func(x: Dictionary) -> bool: return x.statut in ["nouveau", "garde", "lu"])
@@ -374,10 +377,16 @@ func _gerer(car: Carriere, z: String) -> void:
 		var m := floorf(minf(float(Societe.distribuable(s).payable), float(s.compte) - 2000.0))
 		if m > 100.0:
 			Societe.dividendes(s, m)
-	for g_: String in ["garage5", "garage6"] if parcours == "patron" and not "un_garage" in OS.get_cmdline_user_args() else []:
-		if not car.immo.a(g_) and Partie.argent > Immobilier.apport(Immobilier.bien(g_)) + 3000.0 and car.immo.raison_achat(g_, "credit") == "":
+	var args_ := OS.get_cmdline_user_args()
+	var a_acheter := ["garage5", "garage6"] if parcours == "patron" else []
+	if "loin" in args_:
+		a_acheter = ["garage5", "garage6", "garage7"]
+	if "un_garage" in args_:
+		a_acheter = []
+	for g_: String in a_acheter:
+		if not car.immo.a(g_) and Partie.argent > Immobilier.apport(Immobilier.bien(g_)) + ceilf(Immobilier.par_jour(Immobilier.bien(g_)) * 7.0) + 2000.0 and car.immo.raison_achat(g_, "credit") == "":
 			if car.immo.acheter(g_, "credit") == "":
-				car.apporter(g_, 2500.0)
+				car.apporter(g_, ceilf(Immobilier.par_jour(Immobilier.bien(g_)) * 7.0) + 1500.0)      # ce que le jeu conseille : une semaine, et de quoi recruter
 				neuf.append("ACHAT %s à crédit" % g_)
 
 
@@ -460,6 +469,9 @@ func _journal(car: Carriere, jour: int, gain: float, voitures: int, occupe: floa
 	var compte := ""
 	for z: String in car.garages_possedes():
 		compte += " %s %.0f €/★%.0f" % [z, float(car.societe(z).compte), car.patron.reputation(z)]
+	reel += (maxf(1150.0, minf(fin_travail, 1435.0)) - 450.0) / 3600.0      # il se couche à 19 h 10, ou après sa dernière réparation
+	fin_travail = 0.0
+	print("REEL;%d;%.2f;%s" % [jour, reel, " | ".join(neuf)])
 	print("GAGNE;%d;%s;%.0f;creux %d;%s;%s" % [jour, car.c.emp, _avoir(car) + investi - car.du(), creux_du_jour, car.objectif_courant().get("titre", ""), str(car.objectif_courant().get("aide", "")).replace("\n", " / ")])
 	print("RENDUES;%d;joueur %d;equipe %d;sans pont %d;soir %d;deposees %d" % [jour, voitures, equipe_rendues, sans_pont, soir_sans_pont, depots_faits])
 	soir_sans_pont = 0

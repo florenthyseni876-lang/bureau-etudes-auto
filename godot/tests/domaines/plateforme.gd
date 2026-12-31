@@ -484,7 +484,7 @@ func _test_fluidite() -> Array:
 	jeu.monter(jeu.voiture)
 	jeu.voiture.physique.u = 10.0
 	r.refus = EssaiFluidite.empeche(jeu) != ""
-	return [r.values().all(func(b: bool) -> bool: return b), "%s ; différences : %s" % [r, "" if avant == apres else avant.left(600) + " → " + apres.left(600)]]
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; différences : %s" % [r, "aucune" if avant == apres else _ecart(avant, apres)]]
 
 
 func _test_signalement() -> Array:
@@ -620,3 +620,11 @@ func _test_matieres_gardees() -> Array:
 			if m and not m in gardees:
 				oubliees.append(str(n.name))
 	return [gardees.size() > 50 and not null in gardees and oubliees.is_empty(), "%d matières gardées, %d oubliées %s" % [gardees.size(), oubliees.size(), oubliees.slice(0, 5)]]
+
+
+## Deux parties enregistrées : le passage où elles se séparent, avant et après.
+func _ecart(avant: String, apres: String) -> String:
+	var i := 0
+	while i < mini(avant.length(), apres.length()) and avant[i] == apres[i]:
+		i += 1
+	return "%s → %s" % [avant.substr(maxi(0, i - 120), 260), apres.substr(maxi(0, i - 120), 260)]

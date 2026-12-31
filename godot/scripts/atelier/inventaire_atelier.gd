@@ -31,6 +31,13 @@ func retirer(i: int) -> Dictionary:
 	return it
 
 
+## Au bac : toutes les pièces usagées, sauf celles que le client veut récupérer (js/41 « bac »).
+func jeter_usagees(ordres_en_cours: Array) -> void:
+	for i in range(objets.size() - 1, -1, -1):
+		if objets[i].k == "usagee" and not bloquee(objets[i], ordres_en_cours):
+			retirer(i)
+
+
 ## Indice du premier objet de ce genre (« neuve », « usagee ») et de cette pièce, éventuellement d'un ordre donné ; -1 sinon.
 func trouver(k: String, id: String, job: String = "") -> int:
 	for i in objets.size():

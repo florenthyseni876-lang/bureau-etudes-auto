@@ -21,6 +21,7 @@ func brancher() -> void:
 	a.textes_fiche.append(car.texte_fiche)
 	a.caisse = car.mouvement
 	a.solde_caisse = car.disponible
+	a.alimenter = car.apporter
 	a.reglages_patron = car.patron.reglages
 	a.stock.places_en_plus = car.patron.cap_plus
 	a.garage_a_soi = car.possede
