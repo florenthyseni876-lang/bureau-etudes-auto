@@ -2656,10 +2656,14 @@ func _test_panier_patron() -> Array:
 	var dit := MotsBE.lu(_panneau())
 	r.panier = "Panier : 2 pièces" in dit and "2 × Alternateur" in dit
 	var b: Array = _panneau().find_children("*", "Button", true, false).filter(func(x: Button) -> bool: return x.text.begins_with("Commander ·"))
+	r.comptoir = "Pressé ?" in dit and Partie.euros(2.0 * float(Catalogues.piece("alternateur").prix)) in dit
 	r.actif = b.size() == 1 and not (b[0] as Button).disabled
 	if r.actif:
 		(b[0] as Button).pressed.emit()
 	await _images(3)
+	var solde := float(car.societe("garage1").compte)          # et c'est vrai : le compte du garage paie au comptoir
+	var poche := Partie.argent
+	r.compte_paie = a.acheter_piece("batterie") == "" and is_equal_approx(float(car.societe("garage1").compte), solde - float(Catalogues.piece("batterie").prix)) and Partie.argent == poche
 	r.commande = a.stock.en_commande("garage1", "alternateur") == 2 and PanneauxAtelier.panier_utile(a, "garage1").is_empty()
 	Interface.fermer_tout()
 	r.accord = ReglesAtelier.accord("Mlle Benoît", "%s est reparti(e) : il/elle") % "Mlle Benoît" == "Mlle Benoît est repartie : elle" and ReglesAtelier.accord("M. Fabre", "reparti(e)") == "reparti"
