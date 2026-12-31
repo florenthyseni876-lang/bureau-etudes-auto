@@ -28,6 +28,8 @@ var cherchees := 0
 var investi := 0.0
 var equipe_rendues := 0
 var sans_pont := 0                    ## minutes où une voiture était prête à réparer, mais aucun pont libre
+var soir_sans_pont := 0               ## dont le soir, garage fermé
+var depots_faits := 0
 var _pont_pris := false
 var _ma_place := []                   ## sa propre voiture tient le pont le temps de sa réparation : [position, cap] d'avant
 var creux_du_jour := 0
@@ -86,6 +88,8 @@ func _derouler() -> void:
 				_creux(car, duree)
 				if duree <= 0.0 and _pont_pris:
 					sans_pont += 1
+					if not a.ouvert():
+						soir_sans_pont += 1
 				if duree > 0.0:
 					occupe += duree
 					libre_a = t + duree
@@ -126,12 +130,12 @@ func _creux(car: Carriere, duree: float) -> void:
 	creux_du_jour += 1
 
 
-## Il suit l'objectif « Pièce en attente » : achat au magasin, remboursé à la facture ; l'aller-retour prend un quart d'heure.
+## Il suit l'objectif « Pièce en attente » : achat au magasin, remboursé à la facture ; l'aller-retour prend le temps que le jeu annonce.
 func _chercher_la_piece(car: Carriere) -> float:
 	var a := jeu.atelier
 	if "magasin" in OS.get_cmdline_user_args() and a.ouvert() and a.payeur(a.zone_travail()) == "biz":      # hypothèse : le patron annule la commande express et va chercher la pièce
 		for o: Dictionary in a.ordres_de(a.zone_travail()):
-			if o.get("etat", "") == "travail" and not o.has("staff") and float(o.get("attendLivraison", 0.0)) > a.t_abs() + 30.0:
+			if o.get("etat", "") == "travail" and not o.has("staff") and float(o.get("attendLivraison", 0.0)) > a.t_abs() + _trajet(str(o.zone)) + StockAtelier.GAIN_MIN:
 				for id: String in a.auto_absentes(o):
 					for c: Dictionary in a.stock.cmd.duplicate():
 						if c.lieu == str(o.zone) and (c.items as Dictionary).has(id):
@@ -143,7 +147,7 @@ func _chercher_la_piece(car: Carriere) -> float:
 							break
 				o.erase("attendLivraison")
 				cherchees += 1
-				return 15.0
+				return _trajet(str(o.zone))
 	var g := car.attente_piece() if a.ouvert() and not "attend" in OS.get_cmdline_user_args() else {}
 	if g.get("zone", "") != "pieces":
 		return 0.0
@@ -155,7 +159,15 @@ func _chercher_la_piece(car: Carriere) -> float:
 		a.stock.ajouter(str(o.zone), id)
 	o.erase("attendLivraison")
 	cherchees += 1
-	return 15.0
+	return _trajet(str(o.zone))
+
+
+## Aller-retour au magasin : estimé par le jeu, ou « trajet=N » minutes.
+func _trajet(zone: String) -> float:
+	for x: String in OS.get_cmdline_user_args():
+		if x.begins_with("trajet="):
+			return float(x.trim_prefix("trajet="))
+	return float(StockAtelier.magasin_proche(zone).get("minutes", 90.0))
 
 
 func _avoir(car: Carriere) -> float:
@@ -173,6 +185,8 @@ func _evenement(nom: String, d: Dictionary) -> void:
 			neuf.append("DIPLÔME " + str(d.id))
 		"atelier:voiture_rendue":
 			rendues += 1
+			if d.get("depot", false):
+				depots_faits += 1
 			notes[int(d.note)] = int(notes.get(int(d.note), 0)) + 1
 			_une_fois("travail", str(d.symptome) if d.get("symptome") != null else ", ".join((d.travaux as Array).map(func(i: Variant) -> String: return str(i))))
 		"atelier:voiture_equipe":
@@ -447,7 +461,9 @@ func _journal(car: Carriere, jour: int, gain: float, voitures: int, occupe: floa
 	for z: String in car.garages_possedes():
 		compte += " %s %.0f €/★%.0f" % [z, float(car.societe(z).compte), car.patron.reputation(z)]
 	print("GAGNE;%d;%s;%.0f;creux %d;%s;%s" % [jour, car.c.emp, _avoir(car) + investi - car.du(), creux_du_jour, car.objectif_courant().get("titre", ""), str(car.objectif_courant().get("aide", "")).replace("\n", " / ")])
-	print("RENDUES;%d;joueur %d;equipe %d;sans pont %d" % [jour, voitures, equipe_rendues, sans_pont])
+	print("RENDUES;%d;joueur %d;equipe %d;sans pont %d;soir %d;deposees %d" % [jour, voitures, equipe_rendues, sans_pont, soir_sans_pont, depots_faits])
+	soir_sans_pont = 0
+	depots_faits = 0
 	equipe_rendues = 0
 	sans_pont = 0
 	creux_du_jour = 0

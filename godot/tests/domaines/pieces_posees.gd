@@ -32,6 +32,7 @@ func tests() -> Array:
 		["Kits, plaques, rétroviseurs, essuie-glaces, capot ouvert : posés sur la tôle des 66 modèles", _test_pieces],
 		["Pont et chandelles : appuis sous les longerons, hors des roues ; bac sous le bouchon (66 modèles)", _test_levage],
 		["Voitures de police : bandes et rampe contre la carrosserie", _test_police],
+		["Police, vraie carrosserie : bandes, lettres, rampe et plaques sur la tôle, sans cacher un feu", _test_livree],
 	]
 
 
@@ -469,3 +470,52 @@ func _test_police() -> Array:
 		if bandes == 0 or bas > 0.003 or bas < -0.02:
 			fautes.append("%s : rampe à %.3f du toit, %d points de bande" % [id, bas, bandes])
 	return [fautes.is_empty(), "%d modèles ; bandes à moins de %.1f mm de leur place, rampe sur le toit ; %s" % [UnitePolice.MODELES.size(), pire * 1000.0, "aucune faute" if fautes.is_empty() else " · ".join(fautes.slice(0, 6))]]
+
+
+## Livrée de près : chaque sommet des bandes et des lettres est à quelques millimètres de la tôle ; la rampe touche le toit ;
+## rien ne cache un feu, un phare ni la plaque.
+func _test_livree() -> Array:
+	var fautes: Array[String] = []
+	var loin := 0.0
+	for id: String in UnitePolice.MODELES:
+		var m := FabriqueVoitures.modele(id)
+		var S: FormeCaisse = m.S
+		var o0: Dictionary = m.pieces_caisse
+		var geo_capot := (CaisseVoiture.capot(S)[0] as GeoVoiture).copie().tf(m.capot_pivot)
+		var nue := _maille([m.geo_coque, m.geo_habitacle, geo_capot] + o0.glass)
+		var l := LivreePolice.construire({"car": m.car, "S": S, "centre_essieux": m.centre_essieux, "pieces": o0})
+		var pts: PackedVector3Array = l.pres[Mesh.ARRAY_VERTEX]
+		var teintes: PackedColorArray = l.pres[Mesh.ARRAY_COLOR]
+		var n := 0
+		var enfouis := 0
+		var pied := RIEN
+		for k in pts.size():
+			var p := pts[k]
+			if teintes[k].is_equal_approx(LivreePolice.BLEU) or teintes[k].is_equal_approx(LivreePolice.FILET):
+				var d := Vector3(signf(p.x), 0, 0)
+				if p.z < S.zr + 0.25 and absf(p.x) < S.hw * 0.7:
+					d = AR
+				elif p.y > S.top(p.z) - 0.02 and absf(p.x) < S.hw * 0.62:
+					d = HAUT
+				var e := _ecart(nue, p, d)
+				n += 1
+				enfouis += 1 if e < 0.0005 else 0
+				loin = maxf(loin, 0.0 if e == RIEN else e)
+				if e > 0.02:
+					fautes.append("%s : marquage à %.3f de la tôle en %s" % [id, e, p])
+			elif p.y > S.H - 0.1 and p.z > S.zRr + 0.2:
+				pied = minf(pied, _ecart(nue, p, HAUT))
+		if n < 500 or enfouis > n / 50:
+			fautes.append("%s : %d sommets de marquage sur %d dans la tôle" % [id, enfouis, n])
+		if pied > 0.0 or pied < -0.045:
+			fautes.append("%s : rampe à %.3f du toit" % [id, pied])
+		var mesh := ArrayMesh.new()
+		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, l.pres)
+		var livree := TriangleMesh.new()
+		livree.create_from_faces(mesh.get_faces())
+		var cache := maxf(_cachee(livree, _a(o0.head + o0.lens, true), AV), _cachee(livree, _a(o0.tail + o0.lens, false), AR))
+		for sg: float in [-1.0, 1.0]:
+			cache = maxf(cache, _cachee(livree, (o0.head + o0.tail).filter(func(g: GeoVoiture) -> bool: return _cote(g).x == sg and g.boite_englobante().size.x < S.hw), Vector3(sg, 0, 0)))
+		if cache > 0.02:
+			fautes.append("%s : %.0f %% d'un feu caché" % [id, cache * 100.0])
+	return [fautes.is_empty(), "%d modèles ; marquage à %.1f mm de la tôle au plus ; %s" % [UnitePolice.MODELES.size(), loin * 1000.0, "aucune faute" if fautes.is_empty() else "%d : %s" % [fautes.size(), " · ".join(fautes.slice(0, 8))]]]

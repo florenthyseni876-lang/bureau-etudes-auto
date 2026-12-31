@@ -30,6 +30,7 @@ var conduite := ConduitePolice.new()
 var affaire: AffairePolice              ## contrôle ou poursuite en cours, ou null
 var effets := EffetsPolice.new()
 var sirenes := SirenePolice.new()
+var preparation := PreparationPolice.new()
 var hud: HudPolice
 var retro: RetroPolice
 var radars := RadarsPolice.new()
@@ -63,6 +64,9 @@ func _ready() -> void:
 	conduite.police = self
 	add_child(effets)
 	add_child(sirenes)
+	add_child(preparation)
+	for id: String in UnitePolice.MODELES:      # caisses simples : au chargement, pas à la première patrouille
+		UnitePolice.maillages(id)
 	hud = HudPolice.new()
 	jeu.hud.add_child(hud)
 	jeu.hud.move_child(hud, 0)
@@ -325,7 +329,10 @@ func nouvelle(p: Vector2, ry: float, etat: String) -> UnitePolice:
 	u.name = "VoiturePolice%d" % _id
 	u.police = self
 	u.etat = etat
-	u.preparer(UnitePolice.MODELES[_rng.randi() % UnitePolice.MODELES.size()], circulation.materiau_voitures())
+	var rang := _rng.randi() % UnitePolice.MODELES.size()
+	u.mecanique = UnitePolice.MECANIQUES[rang]
+	u.numero = "PL-%03d-%s" % [100 + (_id * 137) % 900, ["RB", "KD", "VS", "TN"][rang]]
+	u.preparer(UnitePolice.POSTES.get(etat, UnitePolice.MODELES[rang]), circulation.materiau_voitures())
 	u.x = p.x
 	u.z = p.y
 	u.ry = ry

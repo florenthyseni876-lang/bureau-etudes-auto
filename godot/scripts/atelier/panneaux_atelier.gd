@@ -110,7 +110,7 @@ static func comptoir(a: Atelier, zone: String) -> Panneau:
 		elif etat == "arrivee":
 			rien = false
 			p.carte(c, "%s arrive" % o.client, "%s · %s" % [a.nom_voiture(o), a.demande(o)])
-	for w: Dictionary in a.file:
+	for w: Dictionary in a.file.filter(func(x: Dictionary) -> bool: return str(x.get("zone", zone)) == zone):      # la file de l'employeur n'est pas celle de son garage
 		rien = false
 		var reste := maxf(0.0, ReglesAtelier.PATIENCE - (a.t_ouvert() - float(w.ot)))
 		p.carte(c, "%s attend à l'accueil" % w.client, "Patience : encore %d h %02d · un pont doit se libérer" % [int(reste) / 60, int(reste) % 60])
@@ -570,12 +570,18 @@ static func ordinateur(a: Atelier, zone: String, panier: Dictionary = {}, mode: 
 			else:
 				Interface.notifier(str(r.why), "attention"), n > 0],
 	], ORANGE)
-	# le patron n'est pas obligé d'attendre : le magasin vend les mêmes pièces au comptoir, payées par le compte du garage où il travaille
+	# le patron n'est pas obligé d'attendre : le magasin vend les mêmes pièces au comptoir, payées par le compte du garage où il travaille ;
+	# proposé seulement si l'aller-retour fait gagner du temps sur la livraison la plus rapide
 	if payeur == "biz" and n > 0 and zone == a.zone_travail() and not Partie.invite and panier.keys().all(func(id: String) -> bool: return not Catalogues.piece(id).has("tune")):
 		var au_comptoir := 0.0
 		for id: String in panier:
 			au_comptoir += float(Catalogues.piece(id).prix) * int(panier[id])
-		p.texte(o_panier, "Pressé ? Le magasin Pièces Auto Express les vend tout de suite au comptoir : %s, payés par le compte du garage. Dans ce cas, ne les commandez pas ici." % _e(au_comptoir))
+		var m := StockAtelier.magasin_proche(zone)
+		var express := StockAtelier.express_possible(a.t_abs(), payeur)
+		var livree := StockAtelier.echeance("express" if express else "next", a.t_abs()) - a.t_abs()
+		if not m.is_empty() and float(m.minutes) + StockAtelier.GAIN_MIN <= livree:
+			p.texte(o_panier, "Pressé ? %s les vend au comptoir : %s, payés par le compte du garage. Aller-retour : environ %s, le temps passe pendant ce trajet (%s). Dans ce cas, ne les commandez pas ici." % [
+				m.nom, _e(au_comptoir), StockAtelier.duree(float(m.minutes)), "en express, 1 h 30 sans bouger d'ici" if express else "livraison %s sinon" % StockAtelier.texte_echeance(int(a.t_abs() + livree), a.t_abs())])
 	for c: Dictionary in s.commandes(zone):
 		p.texte(o_panier, "En cours de livraison : %s — %s." % [", ".join((c.items as Dictionary).keys().map(func(id: String) -> String: return "%d × %s" % [int(c.items[id]), str(Catalogues.piece(id).nom).to_lower()])),
 			StockAtelier.texte_echeance(int(c.due), a.t_abs())])
@@ -802,7 +808,15 @@ static func _fiche_ordres(a: Atelier) -> String:
 	var actifs := a.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") != "depart" and not o.has("staff") and not a.depot_loin(o))
 	if actifs.is_empty() and a.file.is_empty():
 		return ""
-	var lieu := a.garage_ici() if actifs.any(func(o: Dictionary) -> bool: return o.has("depot")) else a.zone_travail()
+	# deux lieux de travail : les voitures du garage où l'on est, puis combien il y en a ailleurs
+	var ici := a.garage_ici()
+	var lieu := ici if ici != "" and actifs.any(func(o: Dictionary) -> bool: return str(o.zone) == ici) else a.zone_travail()
+	var ailleurs := {}
+	for o: Dictionary in actifs:
+		if str(o.zone) != lieu:
+			ailleurs[str(o.zone)] = int(ailleurs.get(str(o.zone), 0)) + 1
+	actifs = actifs.filter(func(o: Dictionary) -> bool: return str(o.zone) == lieu)
+	var attendent := a.file.filter(func(w: Dictionary) -> bool: return str(w.get("zone", lieu)) == lieu).size()
 	lignes.append("[b]%s[/b]" % (a.garages.get(lieu, a.garages["garage1"]) as GarageAtelier).nom)
 	for o: Dictionary in actifs.slice(0, 3):
 		match str(o.etat):
@@ -814,8 +828,10 @@ static func _fiche_ordres(a: Atelier) -> String:
 				lignes.append("[color=#fbb83f]●[/color] %s, déposée : clé au comptoir." % a.nom_voiture(o))
 			_:
 				lignes.append("○ %s%s : %s (%s)" % [a.nom_voiture(o), a.etiquette(o), o.nom if o.type == "travaux" else "diagnostic", _progres(a, o)])
-	if not a.file.is_empty():
-		lignes.append("%d client(s) en attente à l'accueil." % a.file.size() if a.ouvert() else "Garage fermé : %d client(s) reviendront à 8 h." % a.file.size())
+	if attendent > 0:
+		lignes.append("%d client(s) en attente à l'accueil." % attendent if a.ouvert() else "Garage fermé : %d client(s) reviendront à 8 h." % attendent)
+	for z: String in ailleurs:
+		lignes.append("[color=#c8ccd2]%d voiture%s %s.[/color]" % [int(ailleurs[z]), "s" if int(ailleurs[z]) > 1 else "", StockAtelier.au(StockAtelier.nom_lieu(z))])
 	return "\n".join(lignes)
 
 

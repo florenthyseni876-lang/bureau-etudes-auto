@@ -396,6 +396,11 @@ identiques à `donnees/performances_web.json`, vérifié par le test « Recette 
 | `carrosserie.oeil_conducteur`, `carrosserie.rayon_roue` | interface avec le lot Voitures : vue intérieure et rotation des roues ; `construire_modele(id, couleur)` est appelé par `changer_modele` s'il existe |
 | `son.carburant` / `son.panne` | son synthétisé : essence, diesel (claquement, filtre fermé), électrique (onduleur) ; ratés, vapeur, pneu qui bat |
 
+### Voitures de police
+`UnitePolice` a un modèle visible (`MODELES`, `POSTES` selon l'état) et une conduite (`MECANIQUES`, même rang). Près du joueur :
+`CarrosseriePolice` (vrai modèle, 17 appels de rendu, `animer`) ; au loin, la caisse simple. `LivreePolice` dessine bandes, lettres, rampe et
+plaques ; `PreparationPolice` la calcule dans un fil quand le préchauffage a fini le modèle : d'ici là, l'unité reste en caisse simple.
+
 ### Ce qui se pose sur les carrosseries
 `tests/domaines/pieces_posees.gd` mesure sur les 66 modèles, contre les triangles dessinés, kits, plaques, rétroviseurs, essuie-glaces, capot
 ouvert, dessous, appuis du pont et des chandelles, bandes de police (`LIMITES` ; `DETAIL=1` affiche le tableau). Une nouvelle pièce posée y
