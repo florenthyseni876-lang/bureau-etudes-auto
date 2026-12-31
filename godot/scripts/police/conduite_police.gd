@@ -225,7 +225,7 @@ func suivre(u: UnitePolice, dt: float, j: Dictionary, niveau: int) -> void:
 		piloter(u, dt, p + avant * (j.v * clampf(d / 25.0, 0.2, 1.2) - 5.0), minf(vmax, vp + clampf((d - ecart) * 0.6, -3.0, 10.0)))
 		return
 	var c := cible_joueur(j, minf(25.0, vp * 1.2))
-	if _suivre_la_piste(u, dt, c.is_empty(), vmax):
+	if u.t_piste > 0.0 and _suivre_la_piste(u, dt, c.is_empty()):
 		return
 	if c.is_empty():
 		piloter(u, dt, p, minf(vmax, 16.0))
@@ -236,6 +236,7 @@ func suivre(u: UnitePolice, dt: float, j: Dictionary, niveau: int) -> void:
 const PAS_PISTE := 3.0          ## m entre deux points de la trace du joueur
 const POINTS_PISTE := 90
 const DETOUR := 6.0             ## s
+const ALLURE_PISTE := 7.0       ## m/s
 
 var piste := PackedVector2Array()        ## par où le joueur est passé, le plus récent à la fin
 
@@ -252,9 +253,10 @@ func _noter_piste(p: Vector2) -> void:
 		piste.remove_at(0)
 
 
-## Hors des rues (elle ou le joueur), tout droit mène dans un mur : elle passe par où il est passé. Loin de sa trace, elle gagne par les
-## rues l'endroit où il a quitté la chaussée. Faux : rien à suivre, les rues suffisent.
-func _suivre_la_piste(u: UnitePolice, dt: float, joueur_hors_route: bool, vmax: float) -> bool:
+## Elle a buté hors des rues (elle ou le joueur) : elle se dégage au ralenti par où il est passé, sans quoi elle resterait contre le mur.
+## Seulement pour se dégager : couper par une pelouse doit rester une façon de la semer. Loin de sa trace, elle gagne par les rues
+## l'endroit où il a quitté la chaussée. Faux : rien à suivre, les rues suffisent.
+func _suivre_la_piste(u: UnitePolice, dt: float, joueur_hors_route: bool) -> bool:
 	var ici := Vector2(u.x, u.z)
 	if piste.size() < 2 or not (joueur_hors_route or police.routes.proche(ici, NAN, 9.0, true).is_empty()):
 		return false
@@ -266,12 +268,12 @@ func _suivre_la_piste(u: UnitePolice, dt: float, joueur_hors_route: bool, vmax: 
 			ecart = d
 			rang = i
 	if rang >= 0:
-		piloter(u, dt, piste[mini(rang + 3, piste.size() - 1)], minf(vmax, 12.0))
+		piloter(u, dt, piste[mini(rang + 3, piste.size() - 1)], ALLURE_PISTE)
 		return true
 	for i in range(piste.size() - 1, -1, -1):
 		var q := police.routes.proche(piste[i], NAN, 9.0, true)
 		if not q.is_empty():
-			aller_par(u, dt, q, vmax)
+			aller_par(u, dt, q, 17.0)
 			return true
 	return false
 
