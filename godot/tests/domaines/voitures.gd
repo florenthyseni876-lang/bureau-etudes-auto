@@ -72,9 +72,12 @@ func _test_construction() -> Array:
 			lignes.append("%s : échec" % id)
 			continue
 		var tri: int = m.triangles
-		var bon: bool = tri > 5000 and m.caisse.get_surface_count() >= 6
+		# un modèle gardé ne retient ni ses mesures de calcul ni deux fois son châssis (40 Mo pour les 66)
+		var S: FormeCaisse = m.S
+		var leger: bool = S._tables.is_empty() and S._memo_bout.is_empty() and not m.chassis.has("complet")
+		var bon: bool = tri > 5000 and m.caisse.get_surface_count() >= 6 and leger
 		ok = ok and bon
-		lignes.append("%s %d tri %.0f ms" % [id, tri, m.temps_ms])
+		lignes.append("%s %d tri %.0f ms%s" % [id, tri, m.temps_ms, "" if leger else " MESURES GARDÉES"])
 	return [ok, "%d modèles : %s" % [lignes.size(), ", ".join(lignes)]]
 
 
@@ -659,7 +662,7 @@ func _test_dessous_fins() -> Array:
 		var noms: Array = f.etiquettes.keys()
 		if not (noms.has("suspension_ar:2") and noms.has("suspension_ar:3")) or noms.has("silencieux") == bool(m.car.get("ev", false)):
 			defauts.append("%s : étiquettes %s" % [id, noms])
-		var a: AABB = (m.chassis.complet as GeoVoiture).boite_englobante()
+		var a: AABB = ChassisVoiture.assembler(m.chassis, [], []).boite_englobante()
 		var b := g.boite_englobante()
 		if b.position.y < minf(a.position.y, float(m.S.gc)) - 0.03 or b.position.z < a.position.z - 0.02 or b.end.z > a.end.z + 0.02 or b.end.x > a.end.x + 0.02:
 			defauts.append("%s : dépasse (%s au lieu de %s)" % [id, b, a])
