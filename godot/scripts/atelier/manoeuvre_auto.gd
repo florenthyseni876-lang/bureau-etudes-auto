@@ -152,11 +152,12 @@ static func trajet(p_jeu: Jeu, v: Voiture, zone: String, pos_cour: Vector3, cap_
 		if fin.is_empty():
 			continue
 		var dehors: Array = []
+		var loin := Vector2(float(porte[1][0]) - float(depart[0]), float(porte[1][1]) - float(depart[1])).length() + 9.0      # au-delà : une boucle inutile
 		for recul: float in [0.0, 3.0, 6.0, 9.0, 12.0, 15.0, 18.0, 21.0]:
 			var d := [float(depart[0]) - sin(cap_cour) * recul, float(depart[1]) - cos(cap_cour) * recul, cap_cour]
 			for r: float in RAYONS:
 				var ch := dubins(d, porte[1], r)
-				if not ch.is_empty() and ch[1] < 34.0:
+				if not ch.is_empty() and ch[1] < maxf(34.0, loin):
 					dehors.append([ch[1] + recul * 1.5, ch, r, recul, d])
 		dehors.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 		for c: Array in dehors:

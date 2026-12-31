@@ -14,6 +14,7 @@ func tests() -> Array:
 		["Le joueur à sa portière, côté route : aucune voiture ne le pousse, il monte toujours", _test_portiere],
 		["Près du joueur, à 60 pas par seconde, une voiture arrêtée redémarre", _test_redemarre],
 		["Voiture du joueur laissée vide dans la rue : circulation et patrouille la contournent, ou s'en vont dès qu'on ne regarde plus", _test_laissee],
+		["Une patrouille arrive en face pendant qu'on contourne une voiture vide : on la laisse passer, jamais nez à nez", _test_croise],
 		["Voie prise par une voiture vide et autre voiture garée en face : personne ne reste arrêté à contresens", _test_contresens],
 		["Voiture garée dans la cour qui dépasse un peu : on se décale dans sa voie sans s'arrêter ni la toucher", _test_deborde],
 		["Budget : logique et appels de rendu à densité maximale", _test_budget, MESURE],
@@ -428,12 +429,65 @@ func _test_deborde() -> Array:
 	return [bon, " ; ".join(bilan)]
 
 
+## Vu une fois sur deux cents : la voiture qui contournait ne regardait en face que la circulation. Arrêtées l'une devant l'autre, la patrouille
+## et elle bouchaient la rue pour de bon.
+func _test_croise() -> Array:
+	var c := jeu.get_node("Circulation") as Circulation
+	var p := jeu.get_node("Police") as Police
+	p.auto = false
+	c.auto = false
+	jeu.atelier.arrivees_automatiques = false
+	jeu.descendre()
+	jeu.voiture.placer(Vector3(-70.0, 0, 1.9), PI * 0.5)
+	jeu.voiture.physique.u = 0.0
+	jeu.pieton.placer(Vector3(-65.0, 0, 9.0), PI)
+	var mal: Array[String] = []
+	var n := 0
+	for pas in 40:                          # où en est la patrouille quand la voie de gauche paraît libre
+		c.vider()
+		p.reinitialiser()
+		c.regler_graine(23)
+		await _images(2)
+		var v := c.poser_voiture(0, 1, 1, -105.0, 6.0)
+		c.imposer_densite(0, 1)
+		v.garder = false
+		var u: UnitePolice = null
+		var t := -1.0
+		for i in 60 * 60:
+			if u == null and v.bloque > 5.99:
+				var x := -46.0 + pas * 0.6
+				u = p.nouvelle(Vector2(x, -1.9), -PI * 0.5, "patrouille")
+				var q := p.routes.proche(Vector2(x, -1.9), -PI * 0.5)
+				u.voie = q.voie
+				u.s = q.s
+				u.v = 11.4
+				u.suivante = p.routes.tout_droit(u.voie)
+			c.etape(1.0 / 60.0)
+			if u and p.unites.has(u):
+				p._patrouiller(u, 1.0 / 60.0)
+				u.poser()
+				c.supplement = [u.obstacle]
+			if i % 60 == 0:
+				await get_tree().process_frame
+			if v.x > -60.0 and u and (not p.unites.has(u) or u.x < -80.0):
+				t = i / 60.0
+				break
+		n += 1
+		if t < 0.0:
+			mal.append("patrouille partie de x %.1f : voiture à x %.1f, patrouille à x %.1f" % [-46.0 + pas * 0.6, v.x, u.x if u else NAN])
+	c.supplement = []
+	c.vider()
+	p.reinitialiser()
+	return [mal.is_empty(), "%d croisements ; %s" % [n, "aucun blocage" if mal.is_empty() else "BLOQUÉES : " + " ; ".join(mal)]]
+
+
 func _test_laissee() -> Array:
 	var c := jeu.get_node("Circulation") as Circulation
 	var p := jeu.get_node("Police") as Police
 	p.active = true
 	p.auto = false
 	c.auto = false
+	jeu.atelier.arrivees_automatiques = false
 	jeu.descendre()
 	var bon := true
 	var bilan: Array[String] = []
