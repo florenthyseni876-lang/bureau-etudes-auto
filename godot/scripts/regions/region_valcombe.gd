@@ -133,6 +133,8 @@ static func construire(u: Dictionary, regions: Regions) -> void:
 	for q in Monde.zones():
 		if q.region == "campagne" and q.type == "garage":
 			m.cour_de_garage(q, regions.reseau, Cachant.volumes_de(racine), dec.pieds())
+		elif q.region == "campagne" and q.type == "station":
+			m.piste_de_station(q, regions.reseau, Cachant.volumes_de(racine), dec.pieds())
 	m.terminer(racine, Regions.VUE)
 	if not await regions.tranche():
 		return
@@ -345,7 +347,7 @@ static func _clotures(m: RouteMaillage, regions: Regions) -> void:
 			while s < float(e.longueur) - float(e.coupe_b) - 18.0:
 				var q := ch.pos(s, sd * (float(e.c.demi) + 2.6))
 				s += 3.0
-				if absf(q.x - VILLAGE.x) < 105.0 and absf(q.y - VILLAGE.y) < 105.0 or _lieu_proche(q.x, q.y, 4.0):
+				if absf(q.x - VILLAGE.x) < 105.0 and absf(q.y - VILLAGE.y) < 105.0 or _lieu_proche(q.x, q.y, 4.0) or RouteMaillage.devant_une_station("campagne", q):
 					prec = Vector2.INF
 					continue
 				m.poteau(q, 1.15, 0.14, Color("6a4e34"))

@@ -13,6 +13,7 @@ const PIERRE := 2
 const BUREAUX := 3
 const BETON := 4
 const UNI := 5
+const DEMI_PORTE := 0.92       ## encadrement compris
 ## Types de fenêtres, dessinés par facade.gdshader (mêmes valeurs) : [demi-largeur relative au pas, bas, haut (parts d'un étage),
 ## pas en mètres] — croisée, porte-fenêtre, baie moderne, fenêtre étroite.
 const FENETRES := [[0.24, 0.3, 0.8, 3.0], [0.19, 0.1, 0.8, 2.8], [0.34, 0.36, 0.8, 3.7], [0.2, 0.28, 0.82, 2.3]]
@@ -26,6 +27,7 @@ const TEINTES := {
 
 var _murs := {}      ## Vector2i (quartier) → SurfaceTool des façades
 var devantures := Devantures.new()
+var _cote_porte: Variant = null        ## pendant batiment() : normale du seul mur où le shader dessine la porte d'entrée (null : tous)
 var _pleins := {}    ## Vector2i → Array[AABB] : volumes opaques (Cachant)
 var _toits := {}     ## Vector2i → SurfaceTool des toits à deux pans
 var materiau_facade: ShaderMaterial
@@ -40,6 +42,7 @@ func _init() -> void:
 	materiau_tuiles.vertex_color_use_as_albedo = true
 	materiau_tuiles.albedo_texture = _texture_tuiles()
 	materiau_tuiles.roughness = 0.85
+	materiau_tuiles.cull_mode = BaseMaterial3D.CULL_DISABLED      # vu d'en bas, le débord d'un toit à deux pans a un dessous
 	materiau_tuiles.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 
 
@@ -92,7 +95,7 @@ func boite(centre: Vector3, taille: Vector3, teinte: Color, hauteur_bat: float, 
 			st.set_color(c)
 			st.set_normal(n)
 			st.set_uv(uv[i])
-			st.set_uv2(Vector2(code, utile))
+			st.set_uv2(Vector2(code, utile if _cote_porte == null or _cote_porte == n else -utile))      # négatif : mur sans porte
 			st.add_vertex(p[i])
 
 
@@ -193,10 +196,13 @@ func batiment(options: Dictionary, souffler := Callable()) -> void:
 	if not o.has("pas") and style != BETON and style != BUREAUX:
 		fenetres = int(o.get("fenetres", posmod(roundi(cx * 0.37) + roundi(cz * 0.53) * 3 + roundi(w * 10.0), 4)))
 	var pas := float(o.get("pas", 5.0 if style == BETON else float(FENETRES[fenetres][3])))
+	if o.has("devant"):
+		_cote_porte = Vector3.ZERO if o.has("hall") else _normale(o.devant)
 	if o.has("hall"):
 		_boite_ouverte(o, teinte, hh, style, pas, fenetres)
 	else:
 		boite(Vector3(cx, hh * 0.5, cz), Vector3(w, hh, d), teinte, hh, style, boutique, pas, fenetres)
+	_cote_porte = null
 	await _reliefs(o, cx, cz, w, d, hh, style, boutique, pas, teinte, fenetres, souffler)
 	if souffler.is_valid() and not await souffler.call():
 		return
@@ -262,20 +268,40 @@ func _reliefs(o: Dictionary, cx: float, cz: float, w: float, d: float, hh: float
 			var haut := y0 + etage * 3.1 + float(forme[2]) * 3.1
 			if haut > hh - 0.7:
 				break
-			for k in nb:
+			var milieux: Array[float] = []
+			if o.has("hall") and bas < HallVitre.HAUT:
+				# de chaque côté du vitrage, le mur a ses propres fenêtres, centrées sur lui (_boite_ouverte)
+				var jamb := (long - float(o.hall)) * 0.5
+				var nbj := maxi(1, floori((jamb - 1.4) / pas))
+				for s: float in [-1.0, 1.0]:
+					for k in nbj:
+						milieux.append(s * (float(o.hall) + jamb) * 0.5 - nbj * pas * 0.5 + (k + 0.5) * pas)
+			else:
+				for k in nb:
+					milieux.append(-nb * pas * 0.5 + (k + 0.5) * pas)
+			for k in milieux.size():
 				if souffler.is_valid() and not await souffler.call():
 					return
-				var u := -nb * pas * 0.5 + (k + 0.5) * pas
-				if o.has("hall") and bas < HallVitre.HAUT + 0.6 and absf(u) < float(o.hall) * 0.5 + lf:
-					continue   # façade vitrée du hall
+				var u := milieux[k]
 				if not boutique and etage == 0 and absf(u) < 0.9:
 					continue   # porte d'entrée
 				var c := f + t * u
-				uni(c + n * 0.13 + Vector3(0, bas - 0.05, 0), t * (lf + 0.3) + Vector3(0, 0.09, 0) + n.abs() * 0.26, pierre)
+				var ferme := not boutique and etage == 0 and bool(o.get("porte", true))
+				var pose := func(large: float, y: float, haut_piece: float, sortie: float, teinte_piece: Color) -> void:
+					# à côté de la porte d'entrée, l'appui et le linteau s'arrêtent à son encadrement
+					var g := u - large * 0.5
+					var dr := u + large * 0.5
+					if ferme and u > 0.0:
+						g = maxf(g, DEMI_PORTE)
+					elif ferme:
+						dr = minf(dr, -DEMI_PORTE)
+					if dr - g > 0.1:
+						uni(f + t * (g + dr) * 0.5 + n * sortie * 0.5 + Vector3(0, y, 0), t * (dr - g) + Vector3(0, haut_piece, 0) + n.abs() * sortie, teinte_piece)
+				pose.call(lf + 0.3, bas - 0.05, 0.09, 0.26, pierre)
 				if style != BRIQUE:
-					uni(c + n * 0.05 + Vector3(0, haut + 0.07, 0), t * (lf + 0.2) + Vector3(0, 0.12, 0) + n.abs() * 0.1, pierre * 0.96)
+					pose.call(lf + 0.2, haut + 0.07, 0.12, 0.1, pierre * 0.96)
 				else:
-					uni(c + n * 0.04 + Vector3(0, haut + 0.06, 0), t * (lf + 0.16) + Vector3(0, 0.12, 0) + n.abs() * 0.08, Color(0.55, 0.3, 0.24))
+					pose.call(lf + 0.16, haut + 0.06, 0.12, 0.08, Color(0.55, 0.3, 0.24))
 				# garde-corps des portes-fenêtres
 				var balcon := balcons and etage >= 1 and k % 2 == 1
 				if fenetres == 1 and (etage > 0 or boutique) and not balcon:
