@@ -48,7 +48,7 @@ static func bureau(car: Carriere, zone: String) -> Panneau:
 			var iv := Entretien.ouvrir(eq, zone, r)
 			if iv:
 				_rouvrir(p, func() -> void: entretien(car, iv))]], VERT)
-	PanneauxPatron._carte_boutons(p, o, "Que voulez-vous faire ?", "Recrutez des salariés : ils prennent leurs propres clients, la facture entre au compte du garage ; leurs salaires (+45 % de charges) en sortent chaque semaine.", [],
+	PanneauxPatron._carte_boutons(p, o, "Que voulez-vous faire ?", "Recrutez des salariés : ils prennent leurs propres clients, la facture entre au compte du garage ; leurs salaires (+45 % de charges) en sortent chaque semaine." + (" Un pont vous reste réservé tant que vous travaillez ici." if eq.pont_reserve(zone) else ""), [],
 		[["Recruter (annonces)", func() -> void: _rouvrir(p, func() -> void: recruter(car, zone))],
 		["CV reçus" + (" (%d)" % ncv if ncv > 0 else ""), func() -> void: _rouvrir(p, func() -> void: cvs(car, zone))],
 		["Entretiens" + (" (%d)" % (g.rdv as Array).size() if not (g.rdv as Array).is_empty() else ""), func() -> void: _rouvrir(p, func() -> void: entretiens(car, zone))],
