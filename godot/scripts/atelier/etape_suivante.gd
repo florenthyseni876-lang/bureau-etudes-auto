@@ -420,7 +420,7 @@ func _hors_reparation(o: Dictionary) -> bool:
 		phrase = "un client arrive : attendez-le au comptoir d'accueil."
 		return true
 	if o.etat == "accueil":
-		cible = _nomme("atelier:%s:comptoir" % o.zone)
+		cible = _comptoir(str(o.zone))
 		phrase = "accueillez le client au comptoir."
 		return true
 	var p := PremierClient.phase(a, o)
@@ -479,7 +479,7 @@ func _hors_reparation(o: Dictionary) -> bool:
 				repere = v.global_position + Vector3(0, 1.0, 0)
 				phrase = "ramenez la voiture dans la cour : %s pour prendre le volant." % Reglages.nom_touche("voiture")
 		"rendre":
-			cible = _nomme("atelier:%s:comptoir" % o.zone)
+			cible = _comptoir(str(o.zone))
 			phrase = "rendez la voiture au client, au comptoir."
 		_:
 			return false
@@ -563,6 +563,12 @@ func _montrer(it: Interactif) -> void:
 	cible = it
 	var outil := OutilsGeste.dire(OutilsGeste.demande(it, outils.voiture.carrosserie.modele_id) if outils.voiture else [])
 	phrase = (jeu.atelier.mots_du_point(it.nom, it.texte()) + (" · " + outil if outil != "" else "")).trim_suffix("…") + "."
+
+
+## Le comptoir d'un garage : celui du Garage du Coin est un point de l'atelier, les autres celui du lieu (AccesMonde).
+func _comptoir(zone: String) -> Interactif:
+	var it := _nomme("atelier:%s:comptoir" % zone)
+	return it if it else _nomme("monde:porte:" + zone)
 
 
 func _nomme(nom: String) -> Interactif:

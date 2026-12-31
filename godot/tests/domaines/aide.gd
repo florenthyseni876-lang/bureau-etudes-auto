@@ -9,6 +9,7 @@ func tests() -> Array:
 		["Moteur arrière et vieille voiture : l'aide mène au rendu, 5 étoiles", _test_voitures],
 		["Pièce en rupture : commander, avancer, attendre la livraison, reprendre, rendre", _test_rupture],
 		["Trop d'huile : la fiche le dit, l'aide mène à la jauge jusqu'à l'aspiration ; 5 étoiles quand même", _test_trop],
+		["Employé dans chaque garage de la ville : l'anneau est sur le comptoir pour accueillir le client, et pour lui rendre sa voiture", _test_comptoirs],
 	]
 
 
@@ -254,3 +255,38 @@ func _test_voitures() -> Array:
 
 func _test_rupture() -> Array:
 	return await _essais([["vidange", {"rupture": true}], ["filtres", {"rupture": true}]])
+
+
+func _test_comptoirs() -> Array:
+	var car := jeu.get_meta("carriere") as Carriere
+	var a := jeu.atelier
+	var es := jeu.get_node("EtapeSuivante") as EtapeSuivante
+	Partie.temps_fige = true
+	Partie.minute = 10.0 * 60.0
+	Reglages.etape_suivante = 1
+	jeu.descendre()
+	for k: String in ReglesAtelier.competences():
+		a.xp[k] = 5000.0
+	var mal: Array[String] = []
+	var vus := 0
+	for emp: String in ["meca", "ventoux", "aurele", "brivio"]:
+		car.embaucher(emp)
+		await _images(2)
+		var z := a.zone_travail()
+		var g := a.garages[z] as GarageAtelier
+		var o := a.faire_venir_client(true, {"travaux": ["batterie"], "nom": "Batterie", "rend": false}, z)
+		jeu.pieton.placer(g.comptoir.global_position + (g.place_client - g.comptoir.global_position) * Vector3(1, 0, 1), 0.0)
+		await _images(20)
+		for etape: String in ["accueillir", "rendre"]:
+			if etape == "rendre":
+				a.accepter(o)
+				for id: String in o.ordre:
+					o.done[id] = 1
+				await _images(5)
+			es._chercher()
+			vus += 1
+			if es.cible == null or es.cible.position().distance_to(g.comptoir.global_position) > 1.0 or not "comptoir" in es.phrase:
+				mal.append("%s, %s : « %s », anneau %s" % [z, etape, es.phrase, es.cible.nom if es.cible else "absent"])
+		a.ordres.erase(o)
+		jeu.retirer_voiture(a._scene[o.id].voiture)
+	return [mal.is_empty() and vus == 8, "%d étapes dans 4 garages%s" % [vus, "" if mal.is_empty() else " ; " + " | ".join(mal)]]
