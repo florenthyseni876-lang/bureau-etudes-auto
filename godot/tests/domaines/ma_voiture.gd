@@ -393,6 +393,7 @@ func _test_vue_rue() -> Array:
 	var o := ma.travail()
 	await _images(3)
 	var g := jeu.atelier.gestes_de(o) as GestesVidange
+	jeu.atelier.fiche_entiere = true          # toutes les étapes, même à la première voiture
 	var manque := MotsChandelles.dire("Il vous faut un filtre neuf : prenez-le à l'étagère.") + PanneauxAtelier.fiche(jeu.atelier)
 	for it: Interactif in jeu.interactions.liste:
 		if it.nom.begins_with("vidange:%s:" % o.id):

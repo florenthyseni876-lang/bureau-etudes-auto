@@ -305,6 +305,7 @@ func _suivre(t: String, but: Dictionary) -> bool:
 		Interface.fermer_tout()
 		_clients += 1
 		etape.forcee = {}
+		etape.imposee = false
 		dire("RENDUE n° %d · %.0f s depuis l'accueil · %s" % [_clients, (_image - _debut) / 60.0, _fini])
 		await _images(60)
 		return true
@@ -349,6 +350,7 @@ func _suivre(t: String, but: Dictionary) -> bool:
 			_de_memoire[o.id] = true
 			dire("SANS AIDE, déjà fait : %s (%d voitures rendues)" % [o.nom, int(a.stats.rendues)])
 			etape.forcee = o
+			etape.imposee = true
 		return true
 	if etape.cible:
 		var avant := etape.cible
