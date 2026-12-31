@@ -5,6 +5,7 @@ extends SuiteTests
 
 func tests() -> Array:
 	return [
+		["Approche d'une voiture : habitacle bâti par étapes, caché, puis le même que d'un trait", _test_par_etapes],
 		["Passages de roue : ni tôle ni habitacle dans l'arche (66 modèles)", _test_arches],
 		["Rétroviseur intérieur : visible en entier en regardant devant, au-dessus de l'horizon (66 modèles, 16:9 et 16:10)", _test_retroviseur_visible],
 		["Vue du conducteur : 66 modèles, dehors par les vitres seulement, jamais par un jour", _test_vue_du_conducteur],
@@ -409,3 +410,64 @@ func _test_cadrans_visibles() -> Array:
 			defauts.append("%s : casquette %.1f° au-dessus de la planche" % [id, bas[1] - bas[0]])
 		c.free()
 	return [defauts.is_empty(), "66 modèles, %d points du tour des cadrans, dont %d derrière le volant ; route cachée par la casquette : %.1f° au pire ; volant baissé de %.0f mm au plus ; défauts : %d %s" % [points, caches, gene, baisse * 1000.0, defauts.size(), " | ".join(defauts.slice(0, 70))]]
+
+
+## Structure d'un habitacle : pièces, portées, ombres, nombre de sommets, et ses sommets dans son repère.
+func _releve(h: Node3D) -> Array:
+	var l := []
+	for m: MeshInstance3D in h.find_children("*", "MeshInstance3D", true, false):
+		if m.mesh and not String(m.name).begins_with("Doublure"):
+			for s in m.mesh.get_surface_count():
+				l.append([m.visible, m.cast_shadow, m.visibility_range_end, m.transform * (m.mesh.surface_get_arrays(s)[Mesh.ARRAY_VERTEX] as PackedVector3Array)])
+	return l
+
+
+func _ecart(a: Array, b: Array) -> float:
+	if a.size() != b.size():
+		return INF
+	var pire := 0.0
+	for i in a.size():
+		if a[i].slice(0, 3) != b[i].slice(0, 3) or a[i][3].size() != b[i][3].size():
+			return INF
+		for k in a[i][3].size():
+			pire = maxf(pire, (a[i][3][k] as Vector3).distance_to(b[i][3][k]))
+	return pire
+
+
+func _test_par_etapes() -> Array:
+	var r := {}
+	var id := str(Catalogues.voitures()[0].id)
+	var gardes := Habitacle._prototypes.duplicate()
+	var bati := []
+	for cas: String in ["d'un trait", "par étapes", "à bord en route", "retirée"]:
+		Habitacle._prototypes.clear()
+		var c := Carrosserie.new()
+		add_child(c)
+		c.construire_modele(id, Color.RED)
+		c.set_process(false)
+		var images := 0
+		if cas == "d'un trait":
+			c.detailler_habitacle()
+		else:
+			c.detailler_habitacle(false, true)
+			r["%s : léger en attendant" % cas] = not c.interieur is Habitacle and c.interieur.visible
+			while not c.interieur is Habitacle and images < (200 if cas == "par étapes" else 4):
+				c.rotate_y(0.05)                  # la voiture roule pendant ce temps
+				await get_tree().process_frame
+				images += 1
+			if cas == "à bord en route":
+				c.detailler_habitacle()
+		if cas == "retirée":
+			c.free()
+			await _images(3)
+			continue
+		var h := c.interieur as Habitacle
+		r["%s : complet" % cas] = h != null and h.visible and h.volant != null and h.aiguille_vitesse != null
+		if h:
+			bati.append(_releve(h))
+			if cas == "par étapes":
+				r.etapes = images >= 6
+		c.free()
+	r.pareils = bati.size() == 3 and _ecart(bati[0], bati[1]) < 1e-4 and _ecart(bati[0], bati[2]) < 1e-4
+	Habitacle._prototypes = gardes
+	return [not false in r.values(), str(r)]

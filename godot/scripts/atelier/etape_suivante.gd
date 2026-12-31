@@ -87,7 +87,22 @@ func texte_fiche() -> String:
 	var but := car.tutoriel() if not Partie.invite else {}      # chez l'hôte, notre carrière attend
 	if but.has("premier") and not str(but.premier) in ["reparer", "refermer", "ramener"]:
 		return ""                 # l'objectif du premier client dit déjà la même chose, juste dessous
-	return "[color=#7fe08a]➜ Étape suivante :[/color] %s%s" % [laquelle, phrase]
+	return "[color=#7fe08a]➜ Étape suivante :[/color] %s%s%s" % [_ailleurs(), laquelle, phrase]
+
+
+## « Atelier Ventoux Automobiles · » quand on est dans un autre garage que celui de la voiture suivie : son comptoir et ses ponts ne sont pas ceux
+## d'à côté (son propre garage est juste en face).
+func _ailleurs() -> String:
+	var o := jeu.atelier.ordre_par_id(suivie)
+	var z := str(o.get("zone", ""))
+	var p := jeu.pieton.global_position
+	if z == "" or jeu.mode != "pieton":
+		return ""
+	for id: String in Garage.par_zone:
+		var g: Garage = Garage.par_zone[id]
+		if id != z and is_instance_valid(g) and g.interieur.has_point(Vector2(p.x, p.z)):
+			return StockAtelier.nom_lieu(z) + " · "
+	return ""
 
 
 func _chercher() -> void:
@@ -420,7 +435,7 @@ func _hors_reparation(o: Dictionary) -> bool:
 		phrase = "un client arrive : attendez-le au comptoir d'accueil."
 		return true
 	if o.etat == "accueil":
-		cible = _nomme("atelier:%s:comptoir" % o.zone)
+		cible = _comptoir(str(o.zone))
 		phrase = "accueillez le client au comptoir."
 		return true
 	var p := PremierClient.phase(a, o)
@@ -479,7 +494,7 @@ func _hors_reparation(o: Dictionary) -> bool:
 				repere = v.global_position + Vector3(0, 1.0, 0)
 				phrase = "ramenez la voiture dans la cour : %s pour prendre le volant." % Reglages.nom_touche("voiture")
 		"rendre":
-			cible = _nomme("atelier:%s:comptoir" % o.zone)
+			cible = _comptoir(str(o.zone))
 			phrase = "rendez la voiture au client, au comptoir."
 		_:
 			return false
@@ -563,6 +578,12 @@ func _montrer(it: Interactif) -> void:
 	cible = it
 	var outil := OutilsGeste.dire(OutilsGeste.demande(it, outils.voiture.carrosserie.modele_id) if outils.voiture else [])
 	phrase = (jeu.atelier.mots_du_point(it.nom, it.texte()) + (" · " + outil if outil != "" else "")).trim_suffix("…") + "."
+
+
+## Le comptoir d'un garage : celui du Garage du Coin est un point de l'atelier, les autres celui du lieu (AccesMonde).
+func _comptoir(zone: String) -> Interactif:
+	var it := _nomme("atelier:%s:comptoir" % zone)
+	return it if it else _nomme("monde:porte:" + zone)
 
 
 func _nomme(nom: String) -> Interactif:

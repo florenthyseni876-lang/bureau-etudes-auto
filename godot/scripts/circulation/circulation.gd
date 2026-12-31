@@ -25,6 +25,7 @@ const TROTTOIR := 8.5        ## axe des trottoirs
 const VOIE := 3.2            ## axe des voies (on roule à droite)
 const FREINAGE_URGENCE := 12.0   ## m/s² : devant le joueur à pied
 const CARREFOUR := 7.0       ## demi-largeur du carrefour
+const DECALAGE_MAX := 1.0      ## m : jusqu'où l'on se décale à gauche dans sa voie devant une voiture garée qui dépasse (ligne blanche non franchie)
 const ARRET := 11.2          ## ligne d'arrêt (distance au centre du carrefour)
 const R_PIETON := 85.0
 const R_VOITURE := 175.0     ## au-delà, la voiture est retirée
@@ -449,6 +450,7 @@ func _obstacle(c: Dictionary, hx: float, hz: float, ignorer_voitures: bool) -> D
 	var B := 4.6
 	var vs := 1e9
 	var qui: Variant = null
+	var decale := 0.0
 	for k: int in _cercles_le_long(c.x, c.z, hx, hz, regard + 3.0, 3.5):
 		var q: Array = _cercles[k]
 		if is_same(q[6], c):
@@ -463,6 +465,13 @@ func _obstacle(c: Dictionary, hx: float, hz: float, ignorer_voitures: bool) -> D
 		if genre == 0 and (ignorer_voitures or (c.depasse and q[3] * hx + q[4] * hz < -1.0)):
 			continue
 		var demi: float = c.W * 0.5 + q[2] + (0.35 if genre == 1 or genre == 2 else 0.18)
+		# une voiture garée à droite qui dépasse un peu sur la voie : on se décale à gauche dans sa voie, sans s'arrêter
+		if (genre == 0 or genre == 3) and q[6] == null and lat > 0.0 and c.get("etat", "") == "route" and not c.depasse and Vector2(q[3], q[4]).length() < 0.3:
+			var place: float = demi + 0.05 - (lat + c.lo - VOIE)       # ce qu'il faut céder par rapport au milieu de la voie
+			if place > 0.0 and place < DECALAGE_MAX:
+				decale = maxf(decale, place)
+				if lat <= demi and f - c.L * 0.5 - q[2] > 0.0:
+					continue
 		if absf(lat) > demi:
 			continue
 		var ecart: float = f - c.L * 0.5 - q[2]
@@ -472,7 +481,7 @@ func _obstacle(c: Dictionary, hx: float, hz: float, ignorer_voitures: bool) -> D
 		if vsur < vs:
 			vs = vsur
 			qui = q
-	return {"vs": vs, "qui": qui}
+	return {"vs": vs, "qui": qui, "decale": decale}
 
 
 ## Vitesse permise devant le joueur à pied : freinage d'urgence, et arrêt avant de le toucher même s'il surgit (il descend de voiture côté
@@ -992,6 +1001,14 @@ func _maj_voiture(c: Dictionary, dt: float) -> void:
 				fini = f < (-6.0 if c.v > 0.3 else -(c.L * 0.5 + 2.6)) or (not nx.is_empty() and nx.dd < 26.0) or (_joueur_voiture != null and absf(_joueur_voiture.physique.u) > 3.0)
 			if fini:
 				c.depasse = false
+				c.lot = VOIE
+		elif c.lot > 0.0:
+			if ob.decale > 0.0:
+				c.lot = VOIE - ob.decale
+				c.decale_reste = c.L * 0.5 + 3.5        # m : l'arrière doit être passé avant de reprendre le milieu de la voie
+			elif c.get("decale_reste", 0.0) > 0.0:
+				c.decale_reste -= c.v * dt
+			else:
 				c.lot = VOIE
 		c.lo += clampf(c.lot - c.lo, -2.4 * dt, 2.4 * dt)
 	else:

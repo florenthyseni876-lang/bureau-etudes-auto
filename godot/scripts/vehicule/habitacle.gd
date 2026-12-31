@@ -31,6 +31,11 @@ var oeil_conducteur := Vector3(0.37, 1.17, -0.36)
 var vitesse_cadran := 240.0     ## km/h en bout de cadran
 var regime_cadran := 7000.0     ## tr/min en bout de cadran
 
+signal bati                     ## construit en entier
+signal _suite
+## Construction répartie : une étape par image, au lieu de 30 à 60 ms d'un bloc à la première approche d'un modèle. `terminer()` la finit.
+var progressif := false
+
 var _g := {}
 var _plastique: StandardMaterial3D
 var _plastique_doux: StandardMaterial3D
@@ -90,8 +95,10 @@ func construire(gabarit: Dictionary = {}, fiche: Dictionary = {}) -> void:
 	var cle := _cle(gabarit, fiche)
 	if _prototypes.has(cle):
 		_copier(_prototypes[cle])
+		_fini()
 		return
-	_construire_tout(fiche)
+	await _construire_tout(fiche)
+	await _souffler()
 	var racine := Node3D.new()
 	for enfant in get_children():
 		racine.add_child(enfant.duplicate())
@@ -100,6 +107,32 @@ func construire(gabarit: Dictionary = {}, fiche: Dictionary = {}) -> void:
 	if proto.pack(racine) == OK:
 		_prototypes[cle] = proto
 	racine.free()
+	_fini()
+
+
+func _process(_delta: float) -> void:
+	if progressif:
+		_suite.emit()
+	else:
+		set_process(false)
+
+
+## Entre deux étapes : attend l'image suivante si la construction est répartie.
+func _souffler() -> void:
+	if progressif:
+		await _suite
+
+
+## Finit tout de suite ce qui reste (le joueur monte à bord).
+func terminer() -> void:
+	if progressif:
+		progressif = false
+		_suite.emit()
+
+
+func _fini() -> void:
+	progressif = false
+	bati.emit()
 
 
 const CHAMP := 1.162                 ## demi-largeur de la vue intérieure à 1 m : 72° de haut, écran 16:10 (le plus étroit)
@@ -151,7 +184,9 @@ func _construire_tout(fiche: Dictionary) -> void:
 	var sx: float = _g.siege_x
 	_materiaux(str(fiche.get("kind", "berline")))
 	_planche()
-	_combine()
+	await _souffler()
+	await _combine()
+	await _souffler()
 	_volant()
 	_console(str(fiche.get("gb", "man")), bool(fiche.get("ev", false)) or fiche.get("gb", "") == "ev")
 	_pedalier(fiche.get("gb", "man") == "man")
@@ -163,7 +198,9 @@ func _construire_tout(fiche: Dictionary) -> void:
 	n0 = get_child_count()
 	_banquette()
 	_a_la_taille("Banquette", n0, 0.7)
+	await _souffler()
 	_portes_et_pavillon()
+	await _souffler()
 	# plafonnier : lumière douce (sans ombre) pour lire le relief en vue intérieure ; allumée par la caméra
 	_lumiere = OmniLight3D.new()
 	_lumiere.name = "LumiereHabitacle"
@@ -176,7 +213,8 @@ func _construire_tout(fiche: Dictionary) -> void:
 	_lumiere.shadow_enabled = false
 	_lumiere.visible = false
 	add_child(_lumiere)
-	_retenir_dans_la_caisse()
+	await _retenir_dans_la_caisse()
+	await _souffler()
 	# un maillage par matériau (≈ 60 pièces → une quinzaine) ; le volant et les aiguilles bougent : à part
 	Outils3D.fusionner(self, [volant, aiguille_vitesse, aiguille_regime])
 	Outils3D.fusionner(volant)
@@ -228,7 +266,12 @@ func _retenir_dans_la_caisse() -> void:
 	var z0: float = paroi[0][0]
 	var pas: float = (float(paroi[-1][0]) - z0) / (paroi.size() - 1)
 	var inverse := global_transform.affine_inverse()
+	var debut := Time.get_ticks_usec()
 	for n in find_children("*", "MeshInstance3D", true, false):
+		if progressif and Time.get_ticks_usec() - debut > 3000:
+			await _souffler()
+			debut = Time.get_ticks_usec()
+			inverse = global_transform.affine_inverse()      # la voiture a pu rouler entre-temps
 		var mi := n as MeshInstance3D
 		if mi.mesh == null or volant.is_ancestor_of(mi):
 			continue
@@ -566,6 +609,7 @@ func _combine() -> void:
 	# fond du combiné et cadrans gradués
 	Outils3D.boite(self, Vector3(0.4, 0.15, 0.05), Vector3(sx, centre_y, face + 0.027), _plastique)
 	for i in 2:
+		await _souffler()
 		var vitesse := i == 0
 		var c := Vector3(sx + (0.095 if vitesse else -0.095), centre_y, face)
 		var cadran := MeshInstance3D.new()
@@ -629,6 +673,7 @@ func _combine() -> void:
 ## Fond de cadran dessiné : graduations blanches sur 240°, zone rouge du compte-tours.
 ## Cadrans déjà dessinés, par (genre, graduation, zone rouge) : le dessin pixel par pixel coûtait ≈ 30 ms par voiture.
 static var _cadrans := {}
+static var _disque: Image                      ## fond noir cerclé, le même pour tous
 
 
 func _texture_cadran(vitesse: bool) -> ImageTexture:
@@ -640,15 +685,17 @@ func _texture_cadran(vitesse: bool) -> ImageTexture:
 
 func _dessiner_cadran(vitesse: bool) -> ImageTexture:
 	var n := 256
-	var img := Image.create(n, n, false, Image.FORMAT_RGBA8)
-	img.fill(Color(0, 0, 0, 0))
 	var c := Vector2(n, n) * 0.5
 	var r_ext := n * 0.48
-	for y in n:
-		for x in n:
-			var d := Vector2(x, y).distance_to(c)
-			if d < r_ext:
-				img.set_pixel(x, y, Color(0.035, 0.037, 0.042) if d < r_ext - 4.0 else Color(0.55, 0.57, 0.6))
+	if _disque == null:
+		_disque = Image.create(n, n, false, Image.FORMAT_RGBA8)
+		_disque.fill(Color(0, 0, 0, 0))
+		for y in n:
+			for x in n:
+				var d := Vector2(x, y).distance_to(c)
+				if d < r_ext:
+					_disque.set_pixel(x, y, Color(0.035, 0.037, 0.042) if d < r_ext - 4.0 else Color(0.55, 0.57, 0.6))
+	var img := _disque.duplicate() as Image
 	var maxi := vitesse_cadran if vitesse else regime_cadran
 	var petit := (10.0 if vitesse else 500.0)
 	var grand := (20.0 if vitesse else 1000.0)

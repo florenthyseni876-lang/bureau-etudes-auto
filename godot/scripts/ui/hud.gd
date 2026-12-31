@@ -233,8 +233,11 @@ func regler_fiche(texte: String) -> void:
 			lbl_fiche.add_theme_font_size_override("italics_font_size", taille)
 			lbl_fiche.add_theme_font_size_override("bold_font_size", taille + 1)
 		lbl_fiche.text = texte if _fiche_essai < 3 else _sans_etapes_faites(texte)
-		if interieur and _fiche_essai == 5 and lbl_fiche.get_content_height() > place:      # colonne étroite : l'essentiel, sur moins de lignes
-			lbl_fiche.text = _essentiel(texte)
+		if _fiche_essai == 5 and lbl_fiche.get_content_height() > place:
+			if compteur.visible and not interieur:            # au volant : l'objectif réduit à son titre, le compteur reste lisible
+				lbl_fiche.text = _sans_etapes_faites(courte(texte))
+			if (interieur or compteur.visible) and lbl_fiche.get_content_height() > place:      # l'essentiel, sur moins de lignes
+				lbl_fiche.text = _essentiel(texte)
 		if _fiche_essai == 5 or lbl_fiche.get_content_height() <= place:
 			break
 		_fiche_essai += 1

@@ -483,7 +483,7 @@ func _test_livree() -> Array:
 		var o0: Dictionary = m.pieces_caisse
 		var geo_capot := (CaisseVoiture.capot(S)[0] as GeoVoiture).copie().tf(m.capot_pivot)
 		var nue := _maille([m.geo_coque, m.geo_habitacle, geo_capot] + o0.glass)
-		var l := LivreePolice.construire({"car": m.car, "S": S, "centre_essieux": m.centre_essieux, "pieces": o0})
+		var l := LivreePolice.construire({"car": m.car, "S": S, "centre_essieux": m.centre_essieux, "pieces": o0, "coque": m.geo_coque})
 		var pts: PackedVector3Array = l.pres[Mesh.ARRAY_VERTEX]
 		var teintes: PackedColorArray = l.pres[Mesh.ARRAY_COLOR]
 		var n := 0
@@ -501,11 +501,33 @@ func _test_livree() -> Array:
 				n += 1
 				enfouis += 1 if e < 0.0005 else 0
 				loin = maxf(loin, 0.0 if e == RIEN else e)
-				if e > 0.02:
+				if e > (0.036 if d == HAUT else 0.02):      # au-dessus des creux entre deux nervures du capot
 					fautes.append("%s : marquage à %.3f de la tôle en %s" % [id, e, p])
 			elif p.y > S.H - 0.1 and p.z > S.zRr + 0.2:
 				pied = minf(pied, _ecart(nue, p, HAUT))
-		if n < 500 or enfouis > n / 50:
+		# entre les sommets aussi : cinq points par triangle de marquage, aucun sous la tôle
+		var idx: PackedInt32Array = l.pres[Mesh.ARRAY_INDEX]
+		var perces := 0
+		var pire := Vector3.ZERO
+		for k in range(0, idx.size(), 3):
+			var c := teintes[idx[k]]
+			if not (c.is_equal_approx(LivreePolice.BLEU) or c.is_equal_approx(LivreePolice.FILET)):
+				continue
+			var a := pts[idx[k]]
+			var b := pts[idx[k + 1]]
+			var q := pts[idx[k + 2]]
+			for p: Vector3 in [(a + b + q) / 3.0, (a + b) * 0.5, (b + q) * 0.5, (q + a) * 0.5]:
+				var d := Vector3(signf(p.x), 0, 0)
+				if p.z < S.zr + 0.25 and absf(p.x) < S.hw * 0.7:
+					d = AR
+				elif p.y > S.top(p.z) - 0.02 and absf(p.x) < S.hw * 0.62:
+					d = HAUT
+				if _ecart(nue, p, d) < 0.0005:
+					perces += 1
+					pire = p
+		if perces > 0:
+			fautes.append("%s : %d points de marquage sous la tôle, dont %s" % [id, perces, pire])
+		if n < 500 or enfouis > 0:
 			fautes.append("%s : %d sommets de marquage sur %d dans la tôle" % [id, enfouis, n])
 		if pied > 0.0 or pied < -0.045:
 			fautes.append("%s : rampe à %.3f du toit" % [id, pied])

@@ -772,7 +772,7 @@ func but_voiture() -> Array:
 ## du patron, sinon le premier but à long terme. Un but dont tout est rempli passe devant les autres : sans cela, la reprise du garage n'était
 ## jamais proposée. Un patron ne se voit jamais proposer un emploi. {titre, aide, zone, voiture?}.
 func objectif_courant() -> Dictionary:
-	for t: Dictionary in [_voiture_a_rejoindre(), fin_de_journee(), attente_piece(), tutoriel()]:
+	for t: Dictionary in [_voiture_a_rejoindre(), fin_de_journee(), client_employeur(), attente_piece(), tutoriel()]:
 		if not t.is_empty():
 			t.tuto = true
 			return t
@@ -871,14 +871,40 @@ func _attend_en_auto(o: Dictionary) -> bool:
 	return float(o.get("attendLivraison", 0.0)) > jeu.atelier.t_abs() and not jeu.atelier.auto_absentes(o).is_empty()
 
 
-const ATTENTE_COURTE := 60.0    ## min : une livraison aussi proche s'attend sur place
-
 ## Un garage à soi, autre que `sauf`, où une voiture déposée peut être réparée tout de suite ; "" sinon.
 func _garage_a_faire(sauf: String) -> String:
 	for z: String in garages_possedes():
 		if z != sauf and jeu.atelier.ordres_de(z).any(func(o: Dictionary) -> bool: return o.has("depot") and not o.has("staff") and (o.etat == "depot" or o.etat == "travail" and not _attend_livraison(o))):
 			return z
 	return ""
+
+
+## Employé et patron à la fois, pendant les heures de travail : un client attend au comptoir de l'employeur, l'objectif et le repère y mènent, et
+## les buts de patron reviennent quand il n'y a plus personne. Pas si le joueur a déjà un travail en cours, où que ce soit : voiture commencée
+## qui peut avancer, pièces neuves en main ou voiture d'un client au volant. {} sinon.
+func client_employeur() -> Dictionary:
+	if jeu == null or jeu.atelier == null or Partie.invite or but() == AUCUN_BUT or garages_possedes().is_empty() or not jeu.atelier.ouvert():
+		return {}
+	var a := jeu.atelier
+	var zone := a.zone_emploi()
+	if zone == "" or possede(zone):
+		return {}
+	var l := a.ordres.filter(func(o: Dictionary) -> bool: return str(o.zone) == zone and o.get("etat", "") == "accueil" and not a.a_ami(o))
+	if l.is_empty() or a.inventaire.objets.any(func(it: Dictionary) -> bool: return it.k == "neuve"):
+		return {}
+	if a.ordres.any(func(o: Dictionary) -> bool: return o.get("etat", "") == "travail" and not o.has("staff") and not a.a_ami(o) and _commencee(o)):
+		return {}
+	return {"titre": "Un client vous attend %s" % StockAtelier.au(StockAtelier.nom_lieu(zone)), "zone": zone,
+		"aide": "%s, au comptoir%s." % [l[0].client, "" if l.size() == 1 else ", et %d autre%s" % [l.size() - 1, "s" if l.size() > 2 else ""]]}
+
+
+## Le joueur a mis la main sur cette voiture (au volant, sur un pont, capot ouvert, pièce ôtée ou montée) et peut continuer.
+func _commencee(o: Dictionary) -> bool:
+	var a := jeu.atelier
+	var v := a.voiture_de(o)
+	if v and jeu.mode == "volant" and jeu.voiture_conduite == v:
+		return true
+	return (not (o.done as Dictionary).is_empty() or not (o.rem as Dictionary).is_empty() or int(o.st.capot) == 1 or v and a.pont_de(v) != null) and not _attend_livraison(o)
 
 
 ## En journée, toutes les voitures du garage attendent une livraison : tant que la place est prise, aucun autre client n'est servi. La pièce
@@ -895,12 +921,14 @@ func attente_piece() -> Dictionary:
 	var l := a.ordres.filter(func(o: Dictionary) -> bool: return o.get("etat", "") in ["arrivee", "accueil", "travail"] and not o.has("staff") and not (o.has("depot") and str(o.zone) != zone))      # son autre garage n'empêche pas celui-ci d'être bloqué
 	if l.is_empty() or not l.all(func(o: Dictionary) -> bool: return not o.has("noir") and str(o.zone) == zone and not a.a_ami(o) and _attend_livraison(o)):
 		return {}
+	var magasin := StockAtelier.magasin_proche(zone)      # une livraison plus proche que l'aller-retour s'attend sur place
+	var trajet := float(magasin.get("minutes", 90.0))
 	# la voiture la moins chère à débloquer
 	var choix := {}
 	for o: Dictionary in l:
 		var ids: Array = a.auto_absentes(o) if _attend_en_auto(o) else PremierClient.pieces(a, o).rupture
 		var due := PremierClient.livraison(a, o, ids)
-		if due < 0 or not _attend_en_auto(o) and not (PremierClient.pieces(a, o).commander as Array).is_empty() or due - a.t_abs() < ATTENTE_COURTE or a_son_compte and due < (Partie.jour + 1) * 1440:
+		if due < 0 or not _attend_en_auto(o) and not (PremierClient.pieces(a, o).commander as Array).is_empty() or due - a.t_abs() < trajet + StockAtelier.GAIN_MIN or a_son_compte and due < (Partie.jour + 1) * 1440:
 			return {}                        # une pièce reste à commander, ou arrive bientôt : l'aide habituelle
 		var prix := 0.0
 		for id: String in ids:
@@ -913,10 +941,10 @@ func attente_piece() -> Dictionary:
 	var n := (choix.ids as Array).size()
 	var usagees := a.inventaire.objets.filter(func(it: Dictionary) -> bool: return it.k == "usagee" and not InventaireAtelier.bloquee(it, a.ordres)).size()
 	var trop := a.inventaire.objets.size() + n - ReglesAtelier.INV_MAX      # le magasin reprend les pièces usagées : la place s'y fait
-	if a.disponible() >= float(choix.prix) and trop <= usagees:
-		return {"attente": str(choix.o.id), "titre": "Pièce en attente : allez la chercher", "zone": "pieces",
-			"aide": "Pièces Auto Express : %s, %s, %s.\n%s livraison %s." % [PremierClient._noms(choix.o, choix.ids), Partie.euros(float(choix.prix)),
-				"payé par le compte du garage (la pièce commandée ira au stock)" if a_son_compte else "remboursé à la facture",
+	if not magasin.is_empty() and a.disponible() >= float(choix.prix) and trop <= usagees:
+		return {"attente": str(choix.o.id), "titre": "Pièce en attente : allez la chercher", "zone": str(magasin.id),
+			"aide": "%s : %s, %s, %s. Aller-retour : environ %s.\n%s livraison %s." % [str(magasin.nom), PremierClient._noms(choix.o, choix.ids), Partie.euros(float(choix.prix)),
+				"payé par le compte du garage (la pièce commandée ira au stock)" if a_son_compte else "remboursé à la facture", StockAtelier.duree(trajet),
 				"Inventaire plein : vendez-y d'abord vos pièces usagées. Sinon," if trop > 0 else "Sinon,", quand] + a_moi}
 	var aider := SoireesLibres._phrase_depannage(self).trim_prefix("Soirée libre ? ")
 	return {"attente": str(choix.o.id), "titre": "Pièce en attente : profitez de la ville", "zone": "",

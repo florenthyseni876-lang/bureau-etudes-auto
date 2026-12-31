@@ -82,6 +82,7 @@ Plus rien.
 | Jeu à deux par PeerJS avec un code de 6 lettres (`56`) | Adresse et code, ou invitation Steam (préparée, jamais essayée avec le vrai Steam) |
 | La première infraction amène toujours une patrouille (`62`) | Non : trop de police dès le début |
 | Tout contact avec une voiture de la rue à plus de 9 km/h est une infraction (`62`) | Police plus douce (demandée par le joueur) : sous 4 m/s de choc (14 km/h de rapprochement), un accrochage n'ouvre aucune affaire, le conducteur klaxonne seulement ; ville et régions |
+| Le compte à rebours du refus d'obtempérer court toujours (`62`) | Accepté par le joueur : il attend pendant qu'on rentre au pas (10 km/h au plus) dans le garage où l'on travaille ou qui est à soi, ou à moins de 4,5 m de ses murs ; 20 s en tout par affaire, jamais pendant une poursuite ; s'arrêter lance le contrôle normal |
 | Toucher une patrouille vaut un refus d'obtempérer : 2 250 € et 10 points (`62`) | Sous 5,6 m/s de choc (20 km/h) : accrochage à 135 € et 2 points, sans refus d'obtempérer ; au-delà, comme le web |
 | Dormir ne change rien à une affaire en cours (`62`) | Une nuit ferme une affaire à une étoile, sans courrier ; à deux, chez l'hôte et chez l'invité. À partir de deux étoiles, comme le web |
 | Le joueur est fautif même si l'autre voiture lui fonce dessus (`62`) | Non, si l'essentiel du choc vient de l'autre ; et le choc d'une voiture de client n'est jamais le sien |
@@ -280,6 +281,7 @@ Les douze manques relevés (E1 à E12) sont corrigés.
 | Installation sur téléphone, mise à jour, commandes tactiles | Sans objet sur Steam |
 | Promotion d'apprenti à mécanicien au Garage du Coin : 6 voitures et entretien niveau 4 | 6 voitures et entretien niveau 3 (`ReglesCarriere.PROMOTION_NIVEAU`), décidé par le joueur |
 | Embauche chez Ventoux : entretien niveau 5 et freinage niveau 5 (avec réputation 35 et CAP) | Entretien niveau 4, freinage niveau 3 (`ReglesCarriere.NIVEAUX_EMBAUCHE`), réputation et CAP inchangés, décidé par le joueur |
+| L'équipe d'un garage à soi peut occuper tous les ponts (`js/60`) | Un pont reste réservé au joueur quand il est patron de ce garage, présent ou non, s'il y a au moins deux ponts (`Employes.pont_reserve`) ; employé ailleurs, l'équipe garde tout. Décidé par le joueur |
 
 ## Tableau par page
 

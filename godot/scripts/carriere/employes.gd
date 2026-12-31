@@ -89,6 +89,24 @@ func effectif(zid: String) -> int:
 	return staff(zid).filter(func(e: Dictionary) -> bool: return ReglesEmployes.travaille(str(e.poste))).size()
 
 
+## Un pont reste-t-il réservé au joueur dans ce garage ? Oui s'il en est le patron en titre (présent ou non) et qu'il y a au moins deux ponts.
+## Employé ailleurs, il laisse tous les ponts à l'équipe. À deux, c'est le métier de l'hôte qui compte, et ce pont sert aux deux joueurs.
+## (Écart voulu avec js/60, décidé par le joueur : l'équipe tenait tous les ponts, parfois la journée entière. PARITE.md.)
+func pont_reserve(zid: String) -> bool:
+	var g: GarageAtelier = _a().garages.get(zid)
+	return g != null and g.ponts.size() > 1 and str(carriere.employeur().get("zone")) == zid
+
+
+## Voitures que l'équipe peut avoir en même temps (js/60 clients) : une par salarié et une d'avance, sur les ponts qui lui reviennent. Une voiture
+## déjà posée n'est jamais retirée : l'équipe la finit, et n'en prend pas d'autre tant qu'elle est au-dessus.
+func limite(zid: String) -> int:
+	var g: GarageAtelier = _a().garages.get(zid)
+	if g == null:
+		return 0
+	var n := staff(zid).filter(func(e: Dictionary) -> bool: return ReglesEmployes.travaille(str(e.poste)) and e.etat != "absent").size()
+	return mini(g.ponts.size() - (1 if pont_reserve(zid) else 0), n + 1)
+
+
 ## Un salarié d'atelier de plus aurait-il de quoi travailler ? "" si oui. Chaque voiture de l'équipe tient un pont du début à la fin, et chaque
 ## salarié en occupe un, plus un pour la voiture qui attend sa pièce : au-delà de « ponts − 1 » salariés, un de plus attend un tiers
 ## du temps (mesuré, patron employé ailleurs, 8 jours : de 49 à 56 voitures avec 2 ponts, de 42 à 82 avec 3).
@@ -97,6 +115,9 @@ func manque_de_ponts(zid: String, po: String) -> String:
 	var n := effectif(zid)
 	if g == null or not ReglesEmployes.travaille(po) or n == 0 or n < g.ponts.size() - 1:
 		return ""
+	if pont_reserve(zid):
+		var reste := g.ponts.size() - 1
+		return "Un pont vous reste réservé, puisque vous travaillez ici : votre équipe en a %s. Un salarié d'atelier de plus attendrait souvent son tour, et son salaire risque de ne pas être couvert. Il aurait sa place dans un garage avec plus de ponts, ou si vous preniez un emploi ailleurs." % ("un seul" if reste == 1 else str(reste))
 	return "Vos %d ponts sont déjà occupés : chaque voiture de l'équipe en tient un, même pour une ampoule. Un salarié d'atelier de plus ferait à peine plus de voitures, et son salaire risque de ne pas être couvert. Il aurait sa place dans un garage avec plus de ponts." % g.ponts.size()
 
 
@@ -631,7 +652,9 @@ func _clients(zid: String) -> void:
 	var garage: GarageAtelier = _a().garages.get(zid)
 	if garage == null:
 		return
-	var lim := mini(garage.ponts.size(), w.size() + 1)
+	if joueur_gene(zid):
+		return                               # `next` ne bouge pas : le client passe dès que la place est libre, même après une sauvegarde
+	var lim := limite(zid)
 	var rec := l.any(func(e: Dictionary) -> bool: return ReglesEmployes.poste(str(e.poste)).get("accueil", false) and e.etat != "absent")
 	var r: Array = ReglesAtelier.RYTHME.get(zid, [10, 24])
 	var flux := carriere.patron.flux(zid)
@@ -654,8 +677,58 @@ func _clients(zid: String) -> void:
 		Interface.notifier("%s : l'accueil reçoit %s (%s)." % [_nom_lieu(zid), o.client, _a().nom_voiture(o)], "info")
 
 
+const GENE_MAX := 60.0        ## min de jeu (autant de secondes réelles) : au-delà, la voiture se pose même si le joueur manœuvre encore
+var _gene_depuis := {}         ## « garage:qui » → heure depuis laquelle le joueur fait attendre ce client-là
+
+## La voiture d'un client de l'équipe se pose directement sur le pont : pas devant le joueur qui manœuvre dans la cour ou le garage, ni sur lui.
+## `qui` : « client » ou « garantie », chacun son délai (l'un ne doit pas remettre celui de l'autre à zéro). À deux, l'invité compte autant.
+func joueur_gene(zid: String, qui := "client") -> bool:
+	var g := _garage(zid)
+	if g == null or carriere.jeu.pieton == null or _a().ponts_libres(zid).is_empty():
+		return false
+	var cle := zid + ":" + qui
+	var salle: Garage = Garage.par_zone.get(zid)
+	if _joueurs().any(func(x: Array) -> bool: return x[1] and (g.dans_la_cour(x[0]) or is_instance_valid(salle) and salle.interieur.has_point(Vector2(x[0].x, x[0].z)))):
+		if not _gene_depuis.has(cle):
+			_gene_depuis[cle] = _t()
+		if _t() - float(_gene_depuis[cle]) < GENE_MAX:
+			return true
+	if _pont_degage(zid) < 0:
+		return true                          # délai gardé : le client passe dès que le joueur s'écarte
+	_gene_depuis.erase(cle)
+	return false
+
+
+## [où, au volant ?] de chaque joueur : nous, et l'ami à deux.
+func _joueurs() -> Array:
+	var jeu := carriere.jeu
+	var au_volant := jeu.mode == "volant" and jeu.voiture_conduite != null
+	var l := [[jeu.voiture_conduite.global_position if au_volant else jeu.pieton.global_position, au_volant]]
+	var duo := jeu.get_node_or_null("PartieADeux") as PartieADeux
+	if duo and is_instance_valid(duo.presence) and not duo.presence.etat.is_empty():
+		var p := duo.presence.position_ami()
+		l.append([Vector3(p.x, 0.0, p.y), bool(duo.presence.etat.vo)])
+	return l
+
+
+## Le premier pont libre où aucun joueur ne se trouve, à pied ou en voiture ; -1 s'ils les occupent tous.
+func _pont_degage(zid: String) -> int:
+	var g := _garage(zid)
+	var joueurs := _joueurs()
+	for i: int in _a().ponts_libres(zid):
+		var repere := (g.ponts[i] as PontElevateur).global_transform.affine_inverse()
+		if joueurs.all(func(x: Array) -> bool:
+			var d: Vector3 = repere * (x[0] as Vector3)
+			var emprise := Vector2(2.3, 5.0) if x[1] else Vector2(1.4, 2.9)       # d'une voiture à l'autre, ou d'une voiture à quelqu'un
+			return absf(d.x) > emprise.x or absf(d.z) > emprise.y):
+			return i
+	return -1
+
+
 ## Fait arriver un client chez l'équipe (js/60 spawnFor) ; {} si personne ne travaille ou si aucun pont n'est libre.
 func client(zid: String, options: Dictionary) -> Dictionary:
+	if options.has("garantie") and pont_reserve(zid) and voitures(zid).size() >= limite(zid):
+		return {}                        # un retour sous garantie ne prend pas le pont du patron : il viendra à lui (Gestion.retours)
 	var cap := 0
 	for e: Dictionary in staff(zid):
 		if e.etat != "absent" and ReglesEmployes.travaille(str(e.poste)):
@@ -664,7 +737,7 @@ func client(zid: String, options: Dictionary) -> Dictionary:
 				cap = maxi(cap, int(floor(float(e.sk.get(k, 0)))))
 	if cap == 0:
 		return {}
-	return _a().client_equipe(zid, options, {"niveaux": func(comp: String) -> int: return niveau(zid, comp), "niv_max": mini(cap, 5)})
+	return _a().client_equipe(zid, options, {"niveaux": func(comp: String) -> int: return niveau(zid, comp), "niv_max": mini(cap, 5), "pont": _pont_degage(zid)})
 
 
 ## Un client de l'équipe trop longtemps sans nouvelles reprend sa voiture (js/60 patience).

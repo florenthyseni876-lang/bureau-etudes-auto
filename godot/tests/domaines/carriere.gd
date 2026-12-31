@@ -68,6 +68,9 @@ func tests() -> Array:
 		["Temps mort : toutes les voitures attendent une livraison, l'objectif dit d'aller chercher la pièce, remboursée ; sans argent, quoi faire ; rien le soir, à son compte, ni s'il reste du travail", _test_attente_piece],
 		["Buts du patron seul après 14 jours, et de l'employé patron : ses garages aussi ; où il en est ; se payer quand la poche est vide ; pièce en attente malgré une voiture déposée ailleurs", _test_buts_cumul],
 		["Bureau du patron : « Commander des pièces » s'ouvre avec ce qui manque aux voitures, prêt à commander ; « repartie » au féminin", _test_panier_patron],
+		["Un pont réservé au patron qui travaille dans son garage : l'équipe garde les autres ; employé ailleurs, tous ; voiture déjà posée finie ; garage à un pont inchangé ; dit au recrutement", _test_pont_reserve],
+		["Employé et patron : un client attend chez l'employeur, l'objectif y mène ; pas avec une voiture commencée ni une pièce en main ; retour aux buts de patron ; le comptoir du magasin conseillé seulement s'il fait gagner du temps", _test_client_employeur],
+		["Voiture d'un client de l'équipe : pas posée sur le pont pendant que le joueur manœuvre dans la cour ou le garage, 60 s au plus ; rien de perdu", _test_pas_devant_le_joueur],
 	]
 
 
@@ -912,7 +915,7 @@ func _test_manque_de_ponts() -> Array:
 	for i in 2:
 		eq.G(z).cv.append(ReglesEmployes.cv(eq.rnd, z, "mecanicien", 0.5, "cvp%d" % i, Partie.jour))
 	eq.embaucher(z, "cvp0", 2100.0)
-	r.deuxieme = "Vos 2 ponts sont déjà occupés" in eq.manque_de_ponts(z, "mecanicien")
+	r.deuxieme = "Un pont vous reste réservé" in eq.manque_de_ponts(z, "mecanicien")
 	r.annonce = await affiche.call(PanneauxEmployes.recruter.bind(car, z))
 	r.cv = await affiche.call(PanneauxEmployes.fiche_cv.bind(car, z, "cvp1"))
 	car.patron.G(z).obj = {"premier": 1}
@@ -2635,6 +2638,103 @@ func _test_objectif_a_deux() -> Array:
 	return [la_mienne and plus_rien and prevenu and "Il manque à l'hôte" in refus and pieces.prendre.size() + pieces.rupture.size() == 1, refus + " ; hôte prévenu %s ; " % prevenu + "la mienne %s ; tout à l'ami : rien à dire %s ; pièces citées %s ; « %s »" % [la_mienne, plus_rien, pieces, aide]]
 
 
+func _test_pont_reserve() -> Array:
+	var car := _devenir_patron()
+	var a := jeu.atelier
+	var eq := car.employes
+	var z := "garage1"
+	var r := {}
+	eq.lire({})
+	car.c.equipe = eq.etat
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x)
+	Partie.jour = 12
+	Partie.minute = 600.0
+	r.avant_salarie = eq.limite(z) == 1
+	eq.G(z).cv.append(ReglesEmployes.cv(eq.rnd, z, "mecanicien", 0.8, "cvr", Partie.jour))
+	eq.embaucher(z, "cvr", 2100.0)
+	eq.staff(z)[0].etat = "present"
+	var venir := func() -> int:            # l'équipe essaie de remplir le garage
+		for i in 6:
+			eq.G(z).next = 0
+			eq._clients(z)
+		return eq.voitures(z).size()
+	r.chez_lui = eq.limite(z) == 1 and venir.call() == 1 and a.ponts_libres(z).size() == 1
+	r.garantie = eq.client(z, {"travaux": ["batterie"], "garantie": {"rec": 1}}).is_empty() and a.ponts_libres(z).size() == 1
+	var dit := MotsBE.lu(PanneauxEmployes.bureau(car, z))
+	Interface.fermer_tout()
+	r.dit = "Un pont vous reste réservé" in dit
+	r.garage = PremiersPasPatron.en_ce_moment(car, z).any(func(x: Array) -> bool: return x[0] == "Ponts")
+	car.embaucher("ventoux")               # employé ailleurs : l'équipe a les deux
+	r.ailleurs = eq.limite(z) == 2 and venir.call() == 2 and a.ponts_libres(z).is_empty()
+	car.embaucher("patron")                # il revient : la deuxième voiture reste, aucune autre n'arrive
+	r.finie = venir.call() == 2 and eq.limite(z) == 1
+	a.retirer_equipe(eq.voitures(z)[0])
+	r.rendu = venir.call() == 1
+	var conseil := eq.manque_de_ponts(z, "mecanicien")
+	r.conseil = "Un pont vous reste réservé" in conseil and "a un seul" in conseil
+	var g: GarageAtelier = a.garages[z]
+	var tous := g.ponts
+	g.ponts = tous.slice(0, 1)
+	r.un_pont = not eq.pont_reserve(z) and eq.limite(z) == 1
+	g.ponts = tous
+	for x: Dictionary in eq.voitures(z):
+		a.retirer_equipe(x)
+	eq.lire({})
+	car.c.equipe = eq.etat
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; « %s »" % [r, conseil]]
+
+
+func _test_client_employeur() -> Array:
+	var car := _devenir_patron()
+	var a := jeu.atelier
+	var r := {}
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x)
+	a.inventaire.objets.clear()
+	a.stock.cmd.clear()
+	jeu.descendre()
+	car.c.stats.merge({"jobs": 40, "vid": 3, "paid": 40, "depots": 1}, true)
+	Partie.jour = 14
+	Partie.minute = 660.0
+	Partie.argent = 900.0
+	var client := func(zone: String) -> Dictionary: return a.faire_venir_client(true, {"travaux": ["batterie"], "nom": "Batterie", "mdl": "clio4", "rend": false}, zone)
+	client.call("garage1")
+	r.chez_soi = car.client_employeur().is_empty()                 # patron dans son garage : l'aide habituelle
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x)
+	car.embaucher("ventoux")
+	var but_patron := str(car.objectif_courant().titre)
+	r.personne = car.client_employeur().is_empty() and str(car.objectif_courant().zone) == "garage1"
+	var o: Dictionary = client.call("garage2")
+	var g := car.objectif_courant()
+	r.aller = g.titre == "Un client vous attend chez Ventoux" and g.zone == "garage2" and str(o.client) in str(g.aide)
+	var dep := a.deposer("garage1", {"travaux": ["batterie"], "mdl": "clio4", "rend": false})
+	r.depot_pas_touche = car.objectif_courant().zone == "garage2"
+	dep.etat = "travail"                                            # clé prise, rien de commencé
+	r.cle_prise = car.objectif_courant().zone == "garage2"
+	a.stock.ajouter("garage1", "batterie")
+	dep.st.capot = 1                                                # voiture à moitié faite : on ne le détourne pas
+	r.a_moitie = car.client_employeur().is_empty()
+	dep.st.capot = 0
+	a.inventaire.ajouter({"k": "neuve", "id": "batterie", "src": "etagere"})
+	r.piece_en_main = car.client_employeur().is_empty()
+	a.inventaire.objets.clear()
+	Partie.minute = 1200.0
+	r.soir = car.client_employeur().is_empty()
+	Partie.minute = 660.0
+	a.accepter(o)
+	r.retour = car.client_employeur().is_empty() and car.objectif_courant().titre == but_patron
+	for x: Dictionary in a.ordres.duplicate():
+		a.fermer_a_moi(x)
+	# aller-retour au magasin : court depuis le Garage du Coin, plus long que l'express depuis l'Esplanade
+	var t1 := float(StockAtelier.magasin_proche("garage1").minutes)      # mesuré par un robot : 33 et 45
+	var t2 := float(StockAtelier.magasin_proche("garage2").minutes)
+	r.trajets = t1 > 40.0 and t1 < 55.0 and t2 > t1 and t2 < 65.0 and float(StockAtelier.magasin_proche("garage7").minutes) + StockAtelier.GAIN_MIN > 90.0 and StockAtelier.magasin_proche("garage9").id == "pieces2"
+	r.duree = StockAtelier.duree(56.0) == "1 h" and StockAtelier.duree(75.0) == "1 h 20" and StockAtelier.duree(41.0) == "50 min"
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; « %s : %s » puis « %s »" % [r, g.get("titre", ""), g.get("aide", ""), but_patron]]
+
+
 func _test_panier_patron() -> Array:
 	var car := _devenir_patron()
 	var a := jeu.atelier
@@ -2647,7 +2747,7 @@ func _test_panier_patron() -> Array:
 	while a.stock.prendre("garage1", "alternateur"):
 		pass
 	for i in 2:
-		a.accepter(a.faire_venir_client(true, {"travaux": ["alternateur"], "nom": "Alternateur", "rend": false}))
+		a.accepter(a.faire_venir_client(true, {"travaux": ["alternateur"], "nom": "Alternateur", "mdl": "clio4", "rend": false}))
 	a.stock.cmd.clear()
 	(a.jeu.interactions.liste.filter(func(i: Interactif) -> bool: return i.nom == "atelier:garage1:ordinateur")[0] as Interactif).action.call()
 	await _images(3)
@@ -2656,7 +2756,7 @@ func _test_panier_patron() -> Array:
 	var dit := MotsBE.lu(_panneau())
 	r.panier = "Panier : 2 pièces" in dit and "2 × Alternateur" in dit
 	var b: Array = _panneau().find_children("*", "Button", true, false).filter(func(x: Button) -> bool: return x.text.begins_with("Commander ·"))
-	r.comptoir = "Pressé ?" in dit and Partie.euros(2.0 * float(Catalogues.piece("alternateur").prix)) in dit
+	r.comptoir = "Pressé ?" in dit and "Aller-retour : environ %s" % StockAtelier.duree(float(StockAtelier.magasin_proche("garage1").minutes)) in dit and Partie.euros(2.0 * float(Catalogues.piece("alternateur").prix)) in dit
 	r.actif = b.size() == 1 and not (b[0] as Button).disabled
 	if r.actif:
 		(b[0] as Button).pressed.emit()
@@ -2738,22 +2838,33 @@ func _test_buts_cumul() -> Array:
 	a.reputation = 100.0
 	Partie.argent = 60000.0
 	r.garage_pret = str(car._but_garage().manque) == "[]"
+	var fiche := ""
 	# une voiture déposée à son garage n'empêche pas de dire où trouver la pièce de celle qui attend chez Ventoux
 	Partie.argent = 900.0
 	var dep := a.deposer("garage1", {"travaux": ["batterie"], "rend": false})
 	while a.stock.prendre("garage2", "alternateur"):
 		pass
-	var o := a.faire_venir_client(true, {"travaux": ["alternateur"], "nom": "Alternateur", "rend": false}, "garage2")
+	var o := a.faire_venir_client(true, {"travaux": ["alternateur"], "nom": "Alternateur", "mdl": "clio4", "rend": false}, "garage2")
 	a.accepter(o)
 	a.stock.cmd.clear()
 	a.stock.commander_manquantes("garage2", ["alternateur"], "emp", a.t_abs())
 	if not dep.is_empty():
 		dep.etat = "travail"
 	var att := car.attente_piece()
+	# au comptoir de son garage : ses voitures d'abord, celles de l'employeur en une ligne ; sa file n'est pas celle de Ventoux
+	jeu.descendre()
+	jeu.pieton.placer((a.garages.garage1 as GarageAtelier).comptoir.global_position + Vector3(0, 0, 1.0), 0.0)
+	a.file = [{"client": "Mme Ailleurs", "ot": a.t_ouvert(), "zone": "garage2"}]
+	var au_comptoir := MotsBE.lu(PanneauxAtelier.comptoir(a, "garage1"))
+	Interface.fermer_tout()
+	fiche = PanneauxAtelier._fiche_ordres(a)
+	a.file.clear()
+	r.comptoir = not "Mme Ailleurs" in au_comptoir
+	r.fiche = "Garage du Coin" in fiche.get_slice("\n", 0) and "1 voiture chez Ventoux" in fiche and not a.nom_voiture(o) + " :" in fiche
 	r.attente = not dep.is_empty() and att.get("zone", "") == "pieces" and "attend aussi à votre garage" in str(att.aide)
 	for x: Dictionary in a.ordres.duplicate():
 		a.fermer_a_moi(x)
-	return [r.values().all(func(x: bool) -> bool: return x), "%s ; « %s » ; buts : %s ; « %s »" % [r, grandir, ids, str(att.get("aide", "")).replace("\n", " / ")]]
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; « %s » ; buts : %s ; fiche : %s ; « %s »" % [r, grandir, ids, fiche.replace("\n", " / "), str(att.get("aide", "")).replace("\n", " / ")]]
 
 
 func _test_attente_piece() -> Array:
@@ -2771,7 +2882,7 @@ func _test_attente_piece() -> Array:
 	Partie.argent = 400.0
 	while a.stock.prendre("garage1", "batterie"):
 		pass
-	var o := a.faire_venir_client(true, {"travaux": ["batterie"], "nom": "Batterie", "rend": false})
+	var o := a.faire_venir_client(true, {"travaux": ["batterie"], "nom": "Batterie", "mdl": "clio4", "rend": false})
 	a.accepter(o)
 	a.stock.cmd.clear()                  # l'employeur commande dès l'acceptation ; sans commande, c'est à commander d'abord
 	r.commander_dabord = car.attente_piece().is_empty()
@@ -2800,7 +2911,7 @@ func _test_attente_piece() -> Array:
 	r.bientot = car.attente_piece().is_empty()
 	Partie.jour = 5
 	Partie.minute = 660.0
-	var o2 := a.faire_venir_client(true, {"travaux": ["filtre_air"], "nom": "Filtre", "rend": false})
+	var o2 := a.faire_venir_client(true, {"travaux": ["filtre_air"], "nom": "Filtre", "mdl": "clio4", "rend": false})
 	a.accepter(o2)
 	r.autre_travail = car.attente_piece().is_empty()
 	a.fermer_a_moi(o2)
@@ -2819,7 +2930,7 @@ func _test_attente_piece() -> Array:
 	a.xp["diagnostic"] = ReglesCarriere.xp_niveau(2) + 1.0
 	a.xp["electricite"] = ReglesCarriere.xp_niveau(2) + 1.0
 	a.xp["entretien"] = ReglesCarriere.xp_niveau(2) + 1.0
-	var o3 := a.faire_venir_client(true, {"travaux": ["batterie"], "nom": "Batterie", "rend": false})
+	var o3 := a.faire_venir_client(true, {"travaux": ["batterie"], "nom": "Batterie", "mdl": "clio4", "rend": false})
 	a.accepter(o3)
 	o3.symp = {"id": "voyant", "txt": "", "c": "alternateur", "dn": 1}
 	while a.stock.prendre("garage1", "alternateur"):
@@ -2847,7 +2958,7 @@ func _test_attente_piece() -> Array:
 	for id: String in ["ventilateur", "bobines"]:
 		while a.stock.prendre("garage1", id):
 			pass
-		var x := a.faire_venir_client(true, {"travaux": [id], "nom": id, "rend": false})
+		var x := a.faire_venir_client(true, {"travaux": [id], "nom": id, "mdl": "p208", "rend": false})
 		a.accepter(x)
 		x.st.capot = 1
 	var bob: Dictionary = a.ordres[-1]
@@ -3041,3 +3152,90 @@ func _test_conseils_mecanicien() -> Array:
 	r.plus_au_studio = SoireesLibres._logement(car).is_empty()
 	Interface.detournees = null
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %s ; %s" % [r, cap, " / ".join(l)]]
+
+
+func _test_pas_devant_le_joueur() -> Array:
+	var car := jeu.get_meta("carriere") as Carriere
+	var a := jeu.atelier
+	var z := "garage1"
+	Partie.argent = 5000.0
+	a.xp.entretien = 3000.0
+	a.xp.moteur = 3000.0
+	a.reputation = 80.0
+	car.embaucher("meca")
+	car.reprendre_garage()
+	Partie.temps_fige = true
+	Partie.minute = 9.0 * 60.0
+	var eq := car.employes
+	eq.cfg = {"erreurs": 0, "ailleurs": 0.0, "maladie": 0.0}
+	var g := eq.G(z)
+	(g.cv as Array).append(ReglesEmployes.cv(eq.rnd, z, "mecanicien", 0.8, "cvx", 2))
+	eq.embaucher(z, "cvx", 2300)
+	var ga := a.garages[z] as GarageAtelier
+	var cour: Vector3 = ga.places[0][0]
+	var r := {}
+	# au volant dans la cour : le client attend son tour, son heure ne bouge pas
+	jeu.monter(jeu.voiture)
+	jeu.voiture.placer(cour, 0.0)
+	g.next = eq._t()
+	var due := float(g.next)
+	for i in 30:
+		Partie.minute += 1.0
+		eq._clients(z)
+	r.attend = eq.voitures(z).is_empty() and float(g.next) == due
+	# enregistré pendant l'attente : l'heure du client est dans la sauvegarde
+	r.enregistre = float(car.c.equipe.g[z].next) == due
+	# parti faire un tour : le client arrive aussitôt
+	jeu.voiture.placer(Vector3(60.0, 0, Ville.VOIE), PI * 0.5)
+	Partie.minute += 1.0
+	eq._clients(z)
+	r.des_que_libre = eq.voitures(z).size() == 1
+	# resté dans la cour : une heure de jeu (60 s) au plus
+	for o: Dictionary in eq.voitures(z):
+		a.retirer_equipe(o)
+	for i in 3000:                      # leurs voitures s'en vont par la rue
+		if a.ponts_libres(z).size() == 2:
+			break
+		await _images(1)
+	jeu.voiture.placer(cour, 0.0)
+	g.next = eq._t()
+	var n := 0
+	while eq.voitures(z).is_empty() and n < 100:
+		n += 1
+		Partie.minute += 1.0
+		eq._clients(z)
+	r.au_plus = n >= 59 and n <= 62
+	var ecarter := func() -> void:
+		for o: Dictionary in eq.voitures(z):
+			a.retirer_equipe(o)
+		for i in 3000:
+			if a.ponts_libres(z).size() == 2:
+				break
+			await _images(1)
+	await ecarter.call()
+	# assis dans sa voiture au pied du premier pont, sans fin : l'équipe prend l'autre
+	jeu.voiture.placer((ga.ponts[int(a.ponts_libres(z)[0])] as PontElevateur).global_position - Vector3(0, 0, 4.0), 0.0)
+	g.next = eq._t()
+	n = 0
+	while eq.voitures(z).is_empty() and n < 100:
+		n += 1
+		Partie.minute += 1.0
+		eq._clients(z)
+	r.autre_pont = eq.voitures(z).size() == 1 and int(eq.voitures(z)[0].pont) == 1 and n <= 62
+	await ecarter.call()
+	# un retour sous garantie et un client attendent ensemble : chacun son délai, une heure au plus pour les deux
+	jeu.voiture.placer(cour, 0.0)
+	eq._gene_depuis.clear()
+	var passes := {"client": 0, "garantie": 0}
+	for m in 70:
+		for qui: String in ["client", "garantie"]:
+			if passes[qui] == 0 and not eq.joueur_gene(z, qui):
+				passes[qui] = m
+		Partie.minute += 1.0
+	r.chacun_son_delai = passes.client == 60 and passes.garantie == 60
+	# à pied sous le premier pont : jamais sur lui
+	jeu.voiture.placer(Vector3(60.0, 0, Ville.VOIE), PI * 0.5)
+	jeu.descendre()
+	jeu.pieton.placer((ga.ponts[int(a.ponts_libres(z)[0])] as PontElevateur).global_position, 0.0)
+	r.a_pied = eq._pont_degage(z) == 1 and not eq.joueur_gene(z)
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; resté dans la cour : posée après %d s" % [r, n]]
