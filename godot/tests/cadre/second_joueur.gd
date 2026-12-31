@@ -6,6 +6,7 @@ extends Node
 var jeu: Jeu
 var fil := StreamPeerTCP.new()
 var _recu := ""
+var _occupe := false
 
 
 func _ready() -> void:
@@ -33,6 +34,8 @@ func _process(_delta: float) -> void:
 	if fil.get_status() != StreamPeerTCP.STATUS_CONNECTED:
 		Fermeture.quitter(get_tree())        # la suite de tests a disparu : on ne reste pas seul
 		return
+	if _occupe:
+		return
 	var n := fil.get_available_bytes()
 	if n > 0:
 		_recu += fil.get_utf8_string(n)
@@ -40,7 +43,9 @@ func _process(_delta: float) -> void:
 		var ligne := _recu.get_slice("\n", 0)
 		_recu = _recu.substr(ligne.length() + 1)
 		var o: Array = JSON.parse_string(ligne)
-		var r: Variant = callv(o[0], o.slice(1))
+		_occupe = true                       # un ordre long rend la main à chaque image : le jeu, et sa liaison, continuent
+		var r: Variant = await callv(o[0], o.slice(1))
+		_occupe = false
 		fil.put_data((JSON.stringify(r) + "\n").to_utf8_buffer())
 
 
@@ -462,10 +467,16 @@ func gyrophares(x: float, z: float, kmh: float) -> float:
 		jeu.voiture.physique.u = kmh / 3.6
 		u.x = x + 12.0
 		u.z = 3.2
+		if u.phys:                           # son corps et sa physique avec elle : sinon l'écart doublait à chaque pas, jusqu'à l'infini
+			u.phys.x = u.x
+			u.phys.z = u.z
+		u.poser()
 		p.affaire.vu = true
 		p.affaire._t_regard = 9.0
 		p.affaire._poursuivre(1.0 / 60.0, p.joueur())
 		t += 1.0 / 60.0
+		if int(t * 60.0) % 30 == 0:          # d'une traite, le calcul figeait ce jeu plusieurs secondes et coupait la partie à deux
+			await get_tree().process_frame
 	var refus: bool = p.affaire != null and p.affaire.phase == "poursuite"
 	p.reinitialiser()
 	jeu.descendre()

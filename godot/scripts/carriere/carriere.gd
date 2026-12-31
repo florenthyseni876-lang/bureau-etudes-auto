@@ -215,12 +215,13 @@ func fonder_marque(nom: String, usine := "") -> bool:
 		(immo.s.owned as Dictionary).erase(usine)
 		immo.s.brand = ""
 		immo.maj_monde()
-	Partie.prelever(perso, "Apport au capital de " + nom)
+	Partie.prelever(perso, "Apport au capital " + OutilsBE.de(nom))
 	c.loans = []
 	c.emp = "fondateur"
 	c.founded = nom
 	c.foundedIn = {"id": usine, "usine": str(i.nom) if usine != "" else "le terrain industriel", "fac": fac, "apport": perso, "investisseurs": apport, "day": jour()}
 	marque.fonder({"co": nom, "y": mini(int(Time.get_date_dict_from_system().year), 2030), "cash": perso + apport, "debt": dettes, "fac": fac, "rep": ReglesAtelier.rond(30.0 + clampf(reputation(), 0.0, 100.0) * 0.2)})
+	immo.maj_monde()
 	Partie.emettre("carriere:emploi", {"id": "fondateur"})
 	Partie.emettre("carriere:marque", {"nom": nom, "usine": usine})
 	return true
@@ -236,6 +237,7 @@ func clore_marque() -> void:
 	marque = EntrepriseBE.new()
 	c.founded = null
 	c.foundedIn = null
+	immo.maj_monde()
 	if c.emp == "fondateur":
 		demissionner()
 
@@ -671,7 +673,7 @@ func _but_marque() -> Array:
 	if G.is_empty():
 		return []
 	var lieu := str((c.foundedIn as Dictionary).get("id", "")) if c.get("foundedIn") is Dictionary else ""
-	var ou := "au siège de %s (%s)" % [G.co, "terrain industriel" if lieu == "" else str(c.foundedIn.usine)]
+	var ou := "au siège %s (%s)" % [OutilsBE.de(str(G.co)), "terrain industriel" if lieu == "" else str(c.foundedIn.usine)]
 	var modeles: Array = G.models
 	var titre := "Diriger %s" % G.co
 	var quoi := "Ventes, usine, recherche et nouveaux modèles : %s. Le temps de la marque ne passe que là-bas." % ou

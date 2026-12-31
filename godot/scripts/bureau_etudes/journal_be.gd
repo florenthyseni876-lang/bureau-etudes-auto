@@ -70,7 +70,7 @@ func _pages() -> void:
 	_dire(g, "N° %d    ·    %s %d    ·    %s" % [1000 + (int(str(modele.id).to_int()) * 137 + int(pr.y)) % 8000, EntrepriseBE.TRIMESTRES[int(pr.q)], int(pr.y), prix_numero(float(pr.y))], 13, ENCRE_2, true)
 	_filet(g)
 	_dire(g, titre_de(modele), 25, ENCRE)
-	_dire(g, "La nouveauté de %s : %s. Est-elle à la hauteur des attentes de %d ?" % [e.G.co, OutilsBE.table("ART")[mt.body], int(pr.y)], 16, ENCRE_2)
+	_dire(g, "La nouveauté %s : %s. Est-elle à la hauteur des attentes de %d ?" % [OutilsBE.de(str(e.G.co)), OutilsBE.table("ART")[mt.body], int(pr.y)], 16, ENCRE_2)
 	var d := DessinVoitureBE.new()
 	d.custom_minimum_size = Vector2(0, 170)
 	d.montrer(modele.snap)

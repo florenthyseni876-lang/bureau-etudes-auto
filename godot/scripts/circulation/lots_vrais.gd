@@ -38,12 +38,13 @@ var _mat_halo: ShaderMaterial
 var _nuit := 0.0
 
 
-func _init(parent: Node3D, materiau: Material, mat_roue: Material, feux := true) -> void:
+func _init(parent: Node3D, materiau: Material, mat_roue: Material, feux := true, lourds := false) -> void:
 	_parent = parent
 	_materiau = materiau
 	var l: Array = CorpsVille.NOMBRES[3]
-	_roues.append(_lot(CorpsVille.roue(), (int(l[0][0]) + int(l[1][0])) * 4, mat_roue, "RouesVraies", false))
-	_roues.append(_lot(CorpsVille.roue_legere(), int(l[2][0]) * 4, mat_roue, "RouesLegeres", false))
+	var par := 6 if lourds else 4      # roues par véhicule, au plus
+	_roues.append(_lot(CorpsLourds.roue() if lourds else CorpsVille.roue(), (int(l[0][0]) + int(l[1][0])) * par, mat_roue, "RouesVraies", false))
+	_roues.append(_lot(CorpsLourds.roue_legere() if lourds else CorpsVille.roue_legere(), int(l[2][0]) * par, mat_roue, "RouesLegeres", false))
 	if feux:
 		_mat_halo = ShaderMaterial.new()
 		_mat_halo.shader = Shader.new()
@@ -94,6 +95,7 @@ func ecrire(proches: Array, limites: Array) -> Array:
 	proches.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
 	var reste := []
 	var rangs := {}
+	var roues := [0, 0]
 	vraies = [0, 0, 0]
 	for q: Array in proches:
 		var c: Dictionary = q[1]
@@ -108,15 +110,16 @@ func ecrire(proches: Array, limites: Array) -> Array:
 		if not lots.has(cle):
 			lots[cle] = _lot(CorpsVille.corps(c.modele.id)[CorpsVille.FINESSES[f]], int(CorpsVille.NOMBRES[3][f][0]), _materiau, "Vraies_" + cle.replace("|", "_"), true)
 		var rang: int = rangs.get(cle, 0)
-		_poser(c, (lots[cle] as MultiMeshInstance3D).multimesh, rang, _roues[0 if f < 2 else 1].multimesh, (int(vraies[0]) + int(vraies[1]) if f < 2 else int(vraies[2])) * 4)
+		var sorte := 0 if f < 2 else 1
+		roues[sorte] = _poser(c, (lots[cle] as MultiMeshInstance3D).multimesh, rang, _roues[sorte].multimesh, roues[sorte])
 		if _halos and _nuit > 0.0:
 			_poser_halos(c, (int(vraies[0]) + int(vraies[1]) + int(vraies[2])) * 4)
 		rangs[cle] = rang + 1
 		vraies[f] += 1
 	for cle: String in lots:
 		_montrer(lots[cle], rangs.get(cle, 0))
-	_montrer(_roues[0], (int(vraies[0]) + int(vraies[1])) * 4)
-	_montrer(_roues[1], int(vraies[2]) * 4)
+	_montrer(_roues[0], roues[0])
+	_montrer(_roues[1], roues[1])
 	if _halos:
 		_montrer(_halos, (int(vraies[0]) + int(vraies[1]) + int(vraies[2])) * 4 if _nuit > 0.0 else 0)
 	return reste
@@ -131,6 +134,9 @@ func _poser_halos(c: Dictionary, rang: int) -> void:
 		var teinte := (Color(1.0, 0.95, 0.82) if k == 0 else Color(1.0, 0.03, 0.02)) * float(h[1])
 		for s in 2:
 			var p: Vector3 = places[k]
+			if p == Vector3.INF:      # pas de feu à ce bout (tracteur, remorque)
+				_halos.multimesh.set_instance_custom_data(rang + k * 2 + s, Color(0, 0, 0, 0))
+				continue
 			p.x *= 1.0 if s == 0 else -1.0
 			_halos.multimesh.set_instance_transform(rang + k * 2 + s, Transform3D(b * Basis(Vector3.UP, 0.0 if k == 0 else PI), o + b * p))
 			_halos.multimesh.set_instance_custom_data(rang + k * 2 + s, Color(teinte.r, teinte.g, teinte.b, h[0]))
@@ -146,7 +152,8 @@ static func _montrer(mi: MultiMeshInstance3D, n: int) -> void:
 	mi.visible = n > 0
 
 
-static func _poser(c: Dictionary, mm: MultiMesh, rang: int, roues: MultiMesh, roue: int) -> void:
+## Rend la place de la prochaine roue.
+static func _poser(c: Dictionary, mm: MultiMesh, rang: int, roues: MultiMesh, roue: int) -> int:
 	var b := Basis(Vector3.UP, c.ry)
 	var o := Vector3(c.x, c.get("y", 0.0), c.z)
 	mm.set_instance_transform(rang, Transform3D(b, o))
@@ -159,3 +166,4 @@ static func _poser(c: Dictionary, mm: MultiMesh, rang: int, roues: MultiMesh, ro
 		for sx: float in [-1.0, 1.0]:
 			roues.set_instance_transform(roue + j, Transform3D(tourne.scaled_local(Vector3(r, r, r)), o + b * Vector3(sx * float(e[1]), r, e[0])))
 			j += 1
+	return roue + j

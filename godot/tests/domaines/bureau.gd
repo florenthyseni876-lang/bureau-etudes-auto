@@ -29,6 +29,8 @@ func tests() -> Array:
 		["Quitter le jeu depuis le mode libre du menu : partie identique octet pour octet, projet gardé", _test_quitter_libre],
 		["Plus grande interface à 1280 × 720 : conception, chiffres, banc et montage tiennent dans l'écran", _test_grande_interface],
 		["Vingt ans d'entreprise, retour en ville sans perte, sauvegarde et chargement par le fichier de partie", _test_vingt_ans],
+		["Marque fondée de nos jours : la voiture proposée au départ peut se vendre ; une norme oubliée se lit à l'étape où elle se corrige, pas à la dernière", _test_homologation],
+		["Marque installée sur le terrain industriel : carte, porte et panneau à son nom, plus rien « à vendre » ; faillite : le terrain revient à la vente", _test_enseigne_siege],
 	]
 
 
@@ -285,6 +287,7 @@ func _test_entreprise() -> Array:
 		var e := EntrepriseBE.new()
 		if p.nom == "fondation":
 			e.fonder({"co": "Automobiles Durand", "y": 2026, "cash": 184200000.0, "debt": 15000.0, "fac": 2, "rep": 43.0})
+			(e.G.news[-1] as Dictionary).merge((p.depart.G.news as Array)[-1], true)      # écart voulu : « d'Automobiles », et l'époque de 2026 au lieu de 1900
 		else:
 			var y := int(str(p.nom).get_slice(" ", 0))
 			e.nouvelle({"y": y, "diff": str(p.nom).get_slice(" ", 1), "co": "Marque %d" % y})
@@ -371,6 +374,10 @@ func _test_marque() -> Array:
 	var inv := car.investisseurs()
 	PanneauxImmo.bureau_etudes(car, "usine1")
 	await _images(1)
+	_p().appuyer("Fonder ma marque ici")          # sans nom : rien n'est fondé, l'épargne reste
+	await _images(1)
+	if not car.marque.G.is_empty() or Partie.argent != reste:
+		return [false, "marque fondée d'un clic, sans nom"]
 	(_p().find_children("*", "LineEdit", true, false)[0] as LineEdit).text = "Automobiles Vallon"
 	if not _p().appuyer("Fonder ma marque ici"):
 		return [false, "bouton de fondation absent ou grisé : %s" % str(car.conditions_fondation(0.0))]
@@ -378,6 +385,8 @@ func _test_marque() -> Array:
 	var e := car.marque
 	if e.G.is_empty() or Partie.argent != 0.0 or absf(float(e.G.cash) - reste - inv) > 1.0 or car.c.emp != "fondateur" or car.immo.a("usine1") or e.G.co != "Automobiles Vallon":
 		err.append("fondation : caisse %s (attendu %s), argent %s, emploi %s" % [e.G.get("cash"), reste + inv, Partie.argent, car.c.emp])
+	if e.G.news[-1].t != "Fondation d'Automobiles Vallon" or "pionniers" in str(e.G.news[-1].d):
+		err.append("première actualité : %s, %s" % [e.G.news[-1].t, e.G.news[-1].d])
 	_p().appuyer("Commencer")
 	await _images(2)
 	if not _p() is EcranMarque or not _p().appuyer("Concevoir ma première voiture"):
@@ -1764,3 +1773,52 @@ func _dedans(p: Panneau, nom: String, err: Array[String]) -> void:
 	var z := p._fenetre.get_global_rect()
 	if not Rect2(Vector2.ZERO, p.size).grow(1.0).encloses(z):
 		err.append("%s : %d × %d dans %d × %d" % [nom, z.size.x, z.size.y, p.size.x, p.size.y])
+
+
+## Un joueur qui validait les sept étapes trouvait « Lancer le développement » grisé : filtre à particules manquant, demande de 0 voiture.
+func _test_homologation() -> Array:
+	var mal: Array[String] = []
+	var dit: Array[String] = []
+	for y in [1992, 2004, 2011, 2018, 2026, 2030]:
+		var e := EntrepriseBE.new()
+		e.fonder({"co": "Essai", "y": y, "cash": 2e8, "fac": 2, "rep": 50.0})
+		e.concevoir()
+		var ban := EntrepriseBE.interdiction(e.mesurer(e.moteur, e.vehicule), float(y), true)
+		dit.append("%d %s" % [y, "se vend" if ban.is_empty() else ban.need])
+		if not ban.is_empty():
+			mal.append("%d : %s" % [y, ban.need])
+	var e := EntrepriseBE.new()
+	e.fonder({"co": "Essai", "y": 2026, "cash": 2e8, "fac": 2, "rep": 50.0})
+	e.concevoir()
+	e.S.cat = "tri"
+	e.S.esp = false
+	e.calculer()
+	var texte := func(etape: String) -> String:
+		var p := ConceptionBE.problemes(e, etape)
+		return str((p.bloque as Array) + (p.attention as Array))
+	var norme := EntrepriseBE.interdiction(e.mesurer(e.moteur, e.vehicule), 2026.0, true)
+	var etape := "moteur" if "particules" in str(norme.need) else "habitacle"
+	if not "Vente interdite" in texte.call(etape) or "Vente interdite" in texte.call("carrosserie") or (ConceptionBE.problemes(e, "vente").bloque as Array).is_empty():
+		mal.append("norme « %s » mal signalée" % norme.need)
+	return [mal.is_empty(), "%s ; %s" % [", ".join(dit), "rien à redire" if mal.is_empty() else " ; ".join(mal)]]
+
+
+func _test_enseigne_siege() -> Array:
+	var car: Carriere = jeu.get_meta("carriere")
+	var z := Monde.zone("terrain")
+	var vieille := jeu.ville.get_node("EnseigneTerrain") as Node3D
+	var avant: bool = "à vendre" in z.court and vieille.visible
+	Partie.argent = 90000.0
+	jeu.atelier.reputation = 85.0
+	car.c.emp = "ing"
+	car.c.grade = 1
+	if not car.fonder_marque("Automobiles Vallon"):
+		return [false, "fondation refusée"]
+	await _images(2)
+	var siege: bool = z.nom == "Siège d'Automobiles Vallon" and z.court == "Automobiles Vallon" and not vieille.visible \
+		and car.immo._enseigne_siege.global_position.distance_to(vieille.global_position) < 0.1
+	var but := str(car._but_marque()[0].manque[0])
+	car.clore_marque()
+	await _images(2)
+	var rendu: bool = "à vendre" in z.court and vieille.visible and car.immo._enseigne_siege == null
+	return [avant and siege and rendu and "siège d'Automobiles Vallon" in but, "avant %s, siège %s, après la faillite %s ; objectif : %s" % [avant, siege, rendu, but]]

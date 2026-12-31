@@ -11,7 +11,7 @@ const NOMBRES := [[[0, 0.0], [0, 0.0], [0, 0.0]], [[0, 0.0], [2, 16.0], [14, 60.
 
 const PHARE_BAS := 0.48          ## m : un bloc avant plus bas est un antibrouillard
 
-static var _prets := {}          ## id → {pres, moyen, leger : ArrayMesh ; essieux : [[z, demi-voie, rayon] avant, arrière]}
+static var _prets := {}          ## id (voiture du catalogue, ou camion : CorpsLourds.IDS) → {pres, moyen, leger : ArrayMesh ; essieux : [[z, demi-voie, rayon] avant, arrière]}
 static var _roue: ArrayMesh
 static var _roue_legere: ArrayMesh
 
@@ -37,7 +37,7 @@ static func corps(id: String) -> Dictionary:
 ## Met ces modèles en file (la flotte de la partie).
 func demander(ids: Array) -> void:
 	for id: String in ids:
-		if not _prets.has(id) and not _file.has(id) and not Catalogues.voiture(id).is_empty():
+		if not _prets.has(id) and not _file.has(id) and (id in CorpsLourds.IDS or not Catalogues.voiture(id).is_empty()):
 			_file.append(id)
 	set_process(not _file.is_empty() or _tache >= 0)
 
@@ -48,7 +48,7 @@ func _process(_delta: float) -> void:
 			_poser()
 		return
 	for id in _file:
-		if FabriqueVoitures.est_en_cache(id):
+		if id in CorpsLourds.IDS or FabriqueVoitures.est_en_cache(id):
 			_lancer(id)
 			return
 	if _file.is_empty():
@@ -58,6 +58,10 @@ func _process(_delta: float) -> void:
 func _lancer(id: String) -> void:
 	_file.erase(id)
 	_id = id
+	if id in CorpsLourds.IDS:
+		_lu = {"lourd": id, "essieux": CorpsLourds.essieux(id), "halos": CorpsLourds.halos(id)}
+		_tache = WorkerThreadPool.add_task(_convertir, false, "camion")
+		return
 	var m := FabriqueVoitures.modele(id)
 	_lu = {}
 	for q: Array in [["pres", m.lointain], ["moyen", m.tres_loin]]:
@@ -92,6 +96,10 @@ func _lancer(id: String) -> void:
 ## Fil de travail : tôle et reste en une surface, le rôle de chaque sommet dans l'alpha de sa couleur.
 func _convertir() -> void:
 	_resultat = {}
+	if _lu.has("lourd"):      # deux finesses seulement
+		_resultat.pres = CorpsLourds.construire(_lu.lourd, true)
+		_resultat.leger = CorpsLourds.construire(_lu.lourd, false)
+		return
 	for f: String in ["pres", "moyen"]:
 		_resultat[f] = fondre(_lu[f][0], _lu[f][1], _lu.blocs)
 	_resultat.leger = SilhouetteVille.construire(_lu.car, _lu.feux, _lu.plaques)
@@ -192,7 +200,7 @@ func _poser() -> void:
 	WorkerThreadPool.wait_for_task_completion(_tache)
 	_tache = -1
 	var d := {"essieux": _lu.essieux, "halos": _lu.halos}
-	for f: String in FINESSES:
+	for f: String in _resultat:
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, _resultat[f])
 		d[f] = m
@@ -205,7 +213,8 @@ func _poser() -> void:
 func finir() -> void:
 	while _tache >= 0 or not _file.is_empty():
 		if _tache < 0:
-			FabriqueVoitures.modele(_file[0])
+			if not _file[0] in CorpsLourds.IDS:
+				FabriqueVoitures.modele(_file[0])
 			_lancer(_file[0])
 		_poser()
 

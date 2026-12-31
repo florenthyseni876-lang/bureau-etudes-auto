@@ -400,6 +400,28 @@ func maj_monde() -> void:
 			(_panneaux[p.id] as Node3D).visible = z.immo
 		elif z.immo:
 			_panneaux[p.id] = _panneau(p, z)
+	_terrain(str(carriere.marque.G.co) if carriere.siege("") else "")
+
+
+var _enseigne_siege: Node3D
+const TERRAIN := ["Terrain industriel à vendre", "Terrain à vendre"]
+
+
+## Le terrain industriel une fois la marque installée : il n'est plus à vendre, ni sur la carte, ni sur sa porte, ni sur son panneau.
+func _terrain(marque: String) -> void:
+	var z := Monde.zone("terrain")
+	z.nom = "Siège " + OutilsBE.de(marque) if marque != "" else TERRAIN[0]
+	z.court = marque if marque != "" else TERRAIN[1]
+	if is_instance_valid(_enseigne_siege):
+		_enseigne_siege.queue_free()
+	_enseigne_siege = null
+	var ancienne := carriere.jeu.ville.get_node_or_null("EnseigneTerrain") as Node3D if carriere.jeu else null
+	if ancienne == null:
+		return
+	ancienne.visible = marque == ""
+	if marque != "":
+		_enseigne_siege = Enseigne.creer(carriere.jeu, marque.to_upper(), "Siège et usine", Color("1d2b3a"), Color.WHITE, 9.0, 1.7, true)
+		_enseigne_siege.transform = ancienne.global_transform
 
 
 func _panneau(p: Dictionary, z: Dictionary) -> Node3D:
@@ -422,6 +444,9 @@ func _panneau(p: Dictionary, z: Dictionary) -> Node3D:
 
 ## Fin de partie : la carte des zones est partagée entre les parties, on lui rend ses biens à vendre.
 func oublier() -> void:
+	var terrain := Monde.zone("terrain")
+	terrain.nom = TERRAIN[0]
+	terrain.court = TERRAIN[1]
 	for p: Dictionary in catalogue():
 		var z := Monde.zone(str(p.id))
 		if not z.is_empty():
