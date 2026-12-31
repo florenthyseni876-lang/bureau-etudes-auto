@@ -399,8 +399,9 @@ identiques à `donnees/performances_web.json`, vérifié par le test « Recette 
 ### Vrais modèles dans la circulation
 `CorpsVille` (nœud de `Circulation`) prépare la flotte de la partie en trois finesses (corps simplifié du modèle, plus léger, puis
 `SilhouetteVille`, ≈ 1 000 triangles), une surface chacune, dessinées par lots avec `voiture_ville.gdshader`. `NOMBRES` : combien et
-jusqu'où selon la qualité (0 en Basse) ; au-delà, ou tant que le modèle n'est pas prêt, `CarrosseriesVille`. L'affichage seul change : la
-simulation ignore tout cela.
+jusqu'où selon la qualité (0 en Basse ; en Haute et Ultra le corps léger va jusqu'au bout de la vue) ; au-delà, ou tant que le modèle n'est pas prêt, `CarrosseriesVille`. L'affichage seul change : la
+simulation ignore tout cela. `OmbresVille` : une tache douce au sol par voiture jusqu'à 90 m (un appel, toutes qualités, plus légère la
+nuit) et l'ombre du soleil pour les 4 (Haute) ou 8 (Ultra) plus proches, portée par une caisse simple invisible (un lot).
 
 ### Voitures de police
 `UnitePolice` a un modèle visible (`MODELES`, `POSTES` selon l'état) et une conduite (`MECANIQUES`, même rang). Près du joueur :

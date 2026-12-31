@@ -14,7 +14,7 @@ static func construire(car: Dictionary, feux: Array, plaques: Array) -> Array:
 	_caisse(S, g)
 	_habitacle(S, g)
 	for q: Array in feux:
-		_feu(S, g, q[0], q[1], 0.6 if q[1] == CarrosseriesVille.SOMBRE else 1.5)      # le bloc sombre derrière ses feux
+		_feu(S, g, q[0], q[1], 1.5 if q[1] == CarrosseriesVille.SOMBRE else 2.4)      # le bloc sombre derrière ses feux
 	_details(S, g, plaques)
 	return g.vers_tableaux()
 
@@ -41,6 +41,12 @@ static func _caisse(S: FormeCaisse, g: GeoVoiture) -> void:
 			var q := pts[POINTS[roundi(t * 6.0)]] if t < 0.999 else Vector2(0.0, pts[pts.size() - 1].y)
 			return Vector3(sg * q.x, q.y, gardes[roundi(s * n)])
 		g.ajouter(GeoVoiture.nappe(n, 6, pose, Vector3(sg, 0.4, 0)).colorer(PEINTURE))
+	# le bas du nez et de la poupe, entre les deux flancs : sans lui, un triangle clair s'ouvre sous la plaque
+	for q: Array in [[gardes[n], gardes[n - 1], 1.0], [gardes[0], gardes[1], -1.0]]:
+		g.ajouter(GeoVoiture.nappe(1, 1, func(s: float, t: float) -> Vector3:
+			var z: float = q[0] if s < 0.5 else q[1]
+			var pt := S.demi_section(z)[0]
+			return Vector3((2.0 * t - 1.0) * pt.x, pt.y, z), Vector3(0, -0.3, q[2])).colorer(PEINTURE))
 	# les deux bouts, fermés à plat
 	for bout: float in [S.zf, S.zr]:
 		var pts := S.demi_section(bout)
@@ -75,21 +81,23 @@ static func _habitacle(S: FormeCaisse, g: GeoVoiture) -> void:
 static func _details(S: FormeCaisse, g: GeoVoiture, plaques: Array) -> void:
 	for avant: bool in [true, false]:
 		var yp: float = plaques[0 if avant else 1]
-		_feu(S, g, AABB(Vector3(-0.26, yp - 0.055, 1.0 if avant else -1.0), Vector3(0.52, 0.11, 0)), Color(0.7, 0.7, 0.66, 0.0), 1.6)
+		_feu(S, g, AABB(Vector3(-0.26, yp - 0.055, 1.0 if avant else -1.0), Vector3(0.52, 0.11, 0)), Color(0.7, 0.7, 0.66, 0.0), 3.4)
 		var y0 := S.gc + (0.09 if avant else 0.12)
-		_feu(S, g, AABB(Vector3(-S.hw * 0.72, y0, 1.0 if avant else -1.0), Vector3(S.hw * 1.44, 0.1, 0)), CarrosseriesVille.SOMBRE, 1.0)
-	g.ajouter(GeoVoiture.nappe(1, 1, func(s: float, t: float) -> Vector3:
-		return Vector3((2.0 * t - 1.0) * S.hw * 0.86, S.gc + 0.07, lerpf(S.zr + 0.15, S.zf - 0.15, s)), Vector3.DOWN).colorer(CarrosseriesVille.SOMBRE))
+		_feu(S, g, AABB(Vector3(-S.hw * 0.72, y0, 1.0 if avant else -1.0), Vector3(S.hw * 1.44, 0.1, 0)), CarrosseriesVille.SOMBRE, 2.4)
+	# dessous, qui remonte aux deux bouts comme la caisse
+	g.ajouter(GeoVoiture.nappe(10, 1, func(s: float, t: float) -> Vector3:
+		var z := lerpf(S.zr + 0.012, S.zf - 0.012, 0.5 - 0.5 * cos(PI * s))
+		return Vector3((2.0 * t - 1.0) * S.half_w(z) * 0.62, S.yfl(z) + 0.015, z), Vector3.DOWN).colorer(CarrosseriesVille.SOMBRE))
 	var mz := S.zS - 0.045
 	for sg: float in [-1.0, 1.0]:
 		g.ajouter(GeoVoiture.bxg(0.17, 0.1, 0.08, Vector3(sg * (S.side_x(mz, S.ybw + 0.02) + 0.1), S.ybw + 0.075, mz)).colorer(PEINTURE))
 
 
-## Rectangle posé sur la face (avant ou arrière) à la place d'une pièce de boîte `b`, 1 à 2 cm devant la tôle, retourné sur l'aile s'il y va.
+## Rectangle posé sur la face (avant ou arrière) à la place d'une pièce de boîte `b`, 1 à 4 cm devant la tôle, retourné sur l'aile s'il y va.
 static func _feu(S: FormeCaisse, g: GeoVoiture, b: AABB, couleur: Color, relief := 1.3) -> void:
 	var avant := b.get_center().z > 0.0
-	g.ajouter(GeoVoiture.nappe(3, 1, func(s: float, t: float) -> Vector3:
+	g.ajouter(GeoVoiture.nappe(clampi(ceili(b.size.x / 0.17), 2, 8), 1, func(s: float, t: float) -> Vector3:
 		var x := lerpf(b.position.x, b.end.x, s)
 		var y := lerpf(b.position.y, b.end.y, t)
-		var q := S.dans_la_tole(avant, absf(x), y)
-		return Vector3(signf(x) * (q.x + 0.006), y, S.z_bout(avant, q.x, q.y) + (0.012 if avant else -0.012) * relief), Vector3(0, 0, 1 if avant else -1)).colorer(couleur))
+		var q := S.dans_la_tole(avant, maxf(0.02, absf(x)), y)
+		return Vector3(signf(x) * (q.x + 0.006) if absf(x) > 0.02 else x, y, S.z_bout(avant, q.x, q.y) + (0.012 if avant else -0.012) * relief), Vector3(0, 0, 1 if avant else -1)).colorer(couleur))
