@@ -747,8 +747,7 @@ func objectifs() -> Array:
 	elif c.emp != "ing":
 		g.append({"id": "emploi:ing", "titre": "Rejoindre le centre technique comme ingénieur", "manque": _manque(ReglesCarriere.donnees().ingenieur_requis), "zone": "bureau", "pret": "Tout est prêt : présentez-vous au centre technique."})
 	if c.emp == "ing" and int(c.grade) < 3:
-		var reste := maxi(0, int(MissionsBE.grade(self).need) - int(c.qual))
-		g.append({"id": "grade", "titre": "Devenir %s" % str(ReglesCarriere.donnees().grades_ingenieur[int(c.grade) + 1].n).to_lower(), "manque": ["Valider %d mission%s avec une note d'au moins %d/20" % [reste, "s" if reste > 1 else "", 12 + int(c.grade)]], "zone": "bureau"})
+		g.append({"id": "grade", "titre": "Devenir %s" % str(ReglesCarriere.donnees().grades_ingenieur[int(c.grade) + 1].n).to_lower(), "manque": MissionsBE.manque_promotion(self), "zone": "bureau", "pret": "Tout est prêt : le centre technique vous attend pour votre promotion."})
 	var manque := conditions_fondation(float(ReglesCarriere.donnees().fondation.capital)).filter(func(x: Dictionary) -> bool: return not x.ok).map(func(x: Dictionary) -> String: return str(x.t))
 	var etapes := _etapes_epargne()
 	# une étape prête passe d'abord, quelques jours ; laissée de côté, elle attend dans la liste sans cacher la suite

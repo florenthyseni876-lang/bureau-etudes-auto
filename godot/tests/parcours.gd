@@ -33,6 +33,7 @@ var depots_faits := 0
 var _pont_pris := false
 var _ma_place := []                   ## sa propre voiture tient le pont le temps de sa réparation : [position, cap] d'avant
 var creux_du_jour := 0
+var _messages_des := 1 << 30          ## `messages=N` : écrit chaque message affiché à partir du jour N
 var fin_travail := 0.0
 var reel := 0.0                       ## heures réelles jouées : du réveil au coucher, une minute de jeu par seconde
 
@@ -42,6 +43,9 @@ func _derouler() -> void:
 	parcours = args[0] if args.size() > 0 else "employe"
 	var graine := int(args[1]) if args.size() > 1 else 1
 	mains = not "auto" in args
+	for x: String in args:
+		if x.begins_with("messages="):
+			_messages_des = int(x.trim_prefix("messages="))
 	var jours := int(args[3]) if args.size() > 3 else 30
 	jeu = (load("res://scenes/jeu.tscn") as PackedScene).instantiate() as Jeu
 	jeu.reprendre_sauvegarde = false
@@ -211,6 +215,8 @@ func _perdu(quoi: String) -> void:
 func _lire(messages: Array) -> void:
 	for m: Array in messages:
 		var t := str(m[0])
+		if Partie.jour >= _messages_des:
+			print("MESSAGE;%d;%.1f;%s;%s" % [Partie.jour, Partie.minute, m[1], t])
 		if "objectif atteint" in t or "contrat" in t:
 			neuf.append(t.left(110))
 		if str(m[1]) in ["attention", "alerte"]:
