@@ -68,6 +68,7 @@ func tests() -> Array:
 		["Temps mort : toutes les voitures attendent une livraison, l'objectif dit d'aller chercher la pièce, remboursée ; sans argent, quoi faire ; rien le soir, à son compte, ni s'il reste du travail", _test_attente_piece],
 		["Buts du patron seul après 14 jours, et de l'employé patron : ses garages aussi ; où il en est ; se payer quand la poche est vide ; pièce en attente malgré une voiture déposée ailleurs", _test_buts_cumul],
 		["Bureau du patron : « Commander des pièces » s'ouvre avec ce qui manque aux voitures, prêt à commander ; « repartie » au féminin", _test_panier_patron],
+		["Voiture d'un client de l'équipe : pas posée sur le pont pendant que le joueur manœuvre dans la cour ou le garage, 60 s au plus ; rien de perdu", _test_pas_devant_le_joueur],
 	]
 
 
@@ -3019,3 +3020,73 @@ func _test_conseils_mecanicien() -> Array:
 	r.plus_au_studio = SoireesLibres._logement(car).is_empty()
 	Interface.detournees = null
 	return [r.values().all(func(b: bool) -> bool: return b), "%s ; %s ; %s" % [r, cap, " / ".join(l)]]
+
+
+func _test_pas_devant_le_joueur() -> Array:
+	var car := jeu.get_meta("carriere") as Carriere
+	var a := jeu.atelier
+	var z := "garage1"
+	Partie.argent = 5000.0
+	a.xp.entretien = 3000.0
+	a.xp.moteur = 3000.0
+	a.reputation = 80.0
+	car.embaucher("meca")
+	car.reprendre_garage()
+	Partie.temps_fige = true
+	Partie.minute = 9.0 * 60.0
+	var eq := car.employes
+	eq.cfg = {"erreurs": 0, "ailleurs": 0.0, "maladie": 0.0}
+	var g := eq.G(z)
+	(g.cv as Array).append(ReglesEmployes.cv(eq.rnd, z, "mecanicien", 0.8, "cvx", 2))
+	eq.embaucher(z, "cvx", 2300)
+	var ga := a.garages[z] as GarageAtelier
+	var cour: Vector3 = ga.places[0][0]
+	var r := {}
+	# au volant dans la cour : le client attend son tour, son heure ne bouge pas
+	jeu.monter(jeu.voiture)
+	jeu.voiture.placer(cour, 0.0)
+	g.next = eq._t()
+	var due := float(g.next)
+	for i in 30:
+		Partie.minute += 1.0
+		eq._clients(z)
+	r.attend = eq.voitures(z).is_empty() and float(g.next) == due
+	# enregistré pendant l'attente : l'heure du client est dans la sauvegarde
+	r.enregistre = float(car.c.equipe.g[z].next) == due
+	# parti faire un tour : le client arrive aussitôt
+	jeu.voiture.placer(Vector3(60.0, 0, Ville.VOIE), PI * 0.5)
+	Partie.minute += 1.0
+	eq._clients(z)
+	r.des_que_libre = eq.voitures(z).size() == 1
+	# resté dans la cour : une heure de jeu (60 s) au plus
+	for o: Dictionary in eq.voitures(z):
+		a.retirer_equipe(o)
+	for i in 3000:                      # leurs voitures s'en vont par la rue
+		if a.ponts_libres(z).size() == 2:
+			break
+		await _images(1)
+	jeu.voiture.placer(cour, 0.0)
+	g.next = eq._t()
+	var n := 0
+	while eq.voitures(z).is_empty() and n < 100:
+		n += 1
+		Partie.minute += 1.0
+		eq._clients(z)
+	r.au_plus = n >= 59 and n <= 62
+	# à pied sous le pont où elle se poserait : jamais sur lui
+	for o: Dictionary in eq.voitures(z):
+		a.retirer_equipe(o)
+	for i in 3000:                      # leurs voitures s'en vont par la rue
+		if a.ponts_libres(z).size() == 2:
+			break
+		await _images(1)
+	jeu.voiture.placer(Vector3(60.0, 0, Ville.VOIE), PI * 0.5)
+	jeu.descendre()
+	jeu.pieton.placer((ga.ponts[int(a.ponts_libres(z)[0])] as PontElevateur).global_position, 0.0)
+	g.next = eq._t()
+	eq._clients(z)
+	r.a_pied = eq.voitures(z).is_empty()
+	jeu.pieton.placer(cour, 0.0)
+	eq._clients(z)
+	r.a_pied_ecarte = eq.voitures(z).size() == 1
+	return [r.values().all(func(b: bool) -> bool: return b), "%s ; resté dans la cour : posée après %d s" % [r, n]]
