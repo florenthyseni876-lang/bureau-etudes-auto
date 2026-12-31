@@ -20,7 +20,7 @@ const UTILES := {
 const PAS := [-0.12, -0.05, 0.05, 0.12]       ## un curseur : en part de sa course
 const BASES_SUIVIES := 2                       ## autres voitures de base essayées quand celle-ci est au bout…
 const CONSEILS_SUIVIS := 3                     ## … et conseils suivis sur chacune, pour savoir jusqu'où elle monte
-const PLAFOND := 14.0                          ## à partir de cette note, un conseil qui ne la fait plus monter en cherche une autre
+const PLAFOND := 12.0                          ## à partir de cette note, un conseil qui ne la fait plus monter en cherche une autre
 const PAR_IMAGE := 2                           ## essais par image : l'écran ne se fige pas
 
 
@@ -97,6 +97,10 @@ static func chercher(mission: Dictionary, projet: Dictionary, noeud: Node, bases
 		for x: Dictionary in l:
 			x.i = i
 		seuls += l
+	if bases and float(r0.note) >= PLAFOND:
+		var autre := await _autre_base(mission, e, float(r0.note), noeud)
+		if autre.is_empty() or autre.base != "":
+			return autre
 	# très loin du but, la note ne bouge pas encore (au-delà de 20 % d'écart, une exigence vaut zéro) : le réglage qui rapproche le plus sans rien abîmer
 	for i: int in ratees:
 		var pres := {}
