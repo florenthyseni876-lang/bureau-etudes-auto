@@ -14,6 +14,7 @@ func tests() -> Array:
 		["Le joueur à sa portière, côté route : aucune voiture ne le pousse, il monte toujours", _test_portiere],
 		["Près du joueur, à 60 pas par seconde, une voiture arrêtée redémarre", _test_redemarre],
 		["Voiture du joueur laissée vide dans la rue : circulation et patrouille la contournent, ou s'en vont dès qu'on ne regarde plus", _test_laissee],
+		["Voie prise par une voiture vide et autre voiture garée en face : personne ne reste arrêté à contresens", _test_contresens],
 		["Budget : logique et appels de rendu à densité maximale", _test_budget, MESURE],
 	]
 
@@ -345,6 +346,47 @@ func _test_redemarre() -> Array:
 			arretee = true
 			x = v.x
 	return [arretee and v.x > x + 8.0, "arrêtée : %s ; repartie de %.0f m" % [arretee, v.x - x]]
+
+
+## Vu devant le Garage du Coin : une voiture qui en contournait une autre s'arrêtait à contresens devant une voiture garée de l'autre côté, et
+## les deux files ne bougeaient plus. Elle attend derrière, et passe dès que sa voie est libre.
+func _test_contresens() -> Array:
+	var c := jeu.get_node("Circulation") as Circulation
+	var p := jeu.get_node("Police") as Police
+	p.auto = false
+	c.auto = false
+	jeu.descendre()
+	var bilan: Array[String] = []
+	var bon := true
+	var en_face := jeu.ajouter_voiture(Color.BLUE, Vector3(-60.0, 0, -4.6), -PI * 0.5)
+	jeu.pieton.placer(Vector3(-68.0, 0, 9.0), PI)                # le joueur regarde : personne ne disparaît
+	for ecart: float in [3.0, 10.0, 18.0, 26.0]:                 # de presque en face à bien après l'obstacle
+		jeu.voiture.placer(Vector3(-60.0 - ecart, 0, 1.9), PI * 0.5)
+		c.vider()
+		p.reinitialiser()
+		await _images(3)
+		var v := c.poser_voiture(0, 1, 1, -105.0, 6.0)
+		c.imposer_densite(0, 1)
+		v.garder = false
+		var pire := 0.0
+		var arret := 0.0
+		var partie := false
+		for i in 60 * 70:
+			if i == 60 * 40:
+				jeu.voiture.placer(Vector3(-60.0, 0, 30.0), 0.0)     # sa voie se libère
+			c.etape(1.0 / 60.0)
+			if i % 30 == 0:
+				await get_tree().process_frame
+			arret = arret + 1.0 / 60.0 if v.lo < 0.5 and v.v < 0.3 else 0.0
+			pire = maxf(pire, arret)
+			partie = v.x > -45.0 or not v.on
+			if partie:
+				break
+		bon = bon and partie and pire < 4.0
+		bilan.append("%.0f m : %s, %.0f s arrêtée à contresens" % [ecart, "passée" if partie else "BLOQUÉE", pire])
+	jeu.retirer_voiture(en_face)
+	c.vider()
+	return [bon, " ; ".join(bilan)]
 
 
 func _test_laissee() -> Array:
