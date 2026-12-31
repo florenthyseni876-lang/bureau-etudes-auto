@@ -43,6 +43,7 @@ func tests() -> Array:
 		["Réglages inchangés : le moteur ne recompile rien", _test_filtre_ombres],
 		["Nuit : tous les garages, le commissariat et la circulation des régions la suivent", _test_nuit_partout],
 		["Programmes graphiques à #include : lus par load, jamais par preload (sinon fermer pendant la lecture bloque le moteur)", _test_inclusions],
+		["Verdure : trois appels en tout, basse, hors des sols, des portes et des trajets, sans image longue", _test_verdure],
 		["Ciel : des nuages à toute heure, qui n'entrent ni dans la lumière ni dans les reflets", _test_nuages],
 		["Sols : trottoirs des régions en dalles, repère de route pour l'usure, rien de tout cela en qualité Basse", _test_sols],
 		["Cour du studio : décor fusionné", _test_cour],
@@ -331,6 +332,35 @@ func _test_inclusions() -> Array:
 			if "preload(" in ligne and avec.any(func(x: String) -> bool: return ("/" + x) in ligne):
 				faux.append("%s : %s" % [f.get_file(), ligne.strip_edges()])
 	return [faux.is_empty() and avec.size() >= 5, "%d programmes à #include ; %s" % [avec.size(), faux]]
+## Relit les tampons donnés au moteur : chaque plante doit être sur de l'herbe nue, et les hautes loin des portes et des entrées.
+func _test_verdure() -> Array:
+	var v := jeu.ville.verdure
+	var faux: Array[String] = []
+	var n := [0, 0, 0]
+	var pire := 0
+	for i in range(-12, 13):
+		for j in range(-12, 13):
+			var debut := Time.get_ticks_usec()
+			var t := v._semer(Vector2i(i, j))
+			pire = maxi(pire, Time.get_ticks_usec() - debut)
+			for g in 3:
+				for k in range(0, t[g].size(), 16):
+					var p := Vector2(t[g][k + 3], t[g][k + 11])
+					n[g] += 1
+					if not v.pelouse(p, 0.05):
+						faux.append("%s hors de l'herbe" % p)
+					if g < 2 and v.gene(p):
+						faux.append("%s gêne" % p)
+	if v._semer(Vector2i(3, 3)) != v._semer(Vector2i(3, 3)):
+		faux.append("tirage changeant")
+	for genre: int in [Arbres.HAIE, Arbres.Essence.BUISSON]:
+		var haut := Arbres.maillage(genre).get_aabb().end.y * (1.0 if genre == Arbres.HAIE else 0.72) + (0.0 if genre == Arbres.HAIE else 0.32)
+		if haut > Verdure.HAUTEUR_MAX + 0.25:
+			faux.append("trop haute : %.2f m" % haut)
+	var semis := v.get_children().filter(func(x: Node) -> bool: return x is MultiMeshInstance3D)
+	return [faux.is_empty() and semis.size() == 3 and n.min() > 100 and pire < 8000, "%d haies, %d arbustes, %d touffes ; case la plus longue %.1f ms ; %s" % [n[0], n[1], n[2], pire / 1000.0, faux.slice(0, 4)]]
+
+
 ## Les nuages sont un décor : le passage du ciel qui éclaire la scène ne doit pas les dessiner. Leur teinte suit l'heure (jamais plus
 ## clairs que l'horizon en pleine nuit) et leur texture se raccorde bord à bord.
 func _test_nuages() -> Array:

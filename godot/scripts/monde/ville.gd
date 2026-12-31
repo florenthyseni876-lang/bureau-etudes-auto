@@ -30,6 +30,7 @@ const LARGEUR_BATEAU := 4.6     ## entrée de garage : trottoir abaissé sur 4,6
 var materiau_sol: ShaderMaterial
 var batiments: Batiments
 var mobilier: Mobilier
+var verdure: Verdure
 var guichets := {}               ## id de lieu → {ici, vers} : personne au guichet du hall vitré (PersonnelLieux)
 var garages := {}                           ## id de zone → Garage
 var concessions := {}                       ## id de zone → Concession (js/45k)
@@ -95,6 +96,10 @@ func _ready() -> void:
 		await etape.call(0.9)
 	_construire_concessions()
 	_construire_limites()
+	verdure = Verdure.new()
+	verdure.name = "Verdure"
+	verdure.ville = self
+	add_child(verdure)
 	print("Ville : %d zones, %d immeubles, %d maillages de façades, %d garages aménagés" % [Monde.zones().size(), nb_immeubles, murs, garages.size()])
 	prete = true
 	finie.emit()
@@ -125,6 +130,8 @@ func regler_qualite(q: int) -> void:
 	_qualite = q
 	Carrosserie.regler_qualite(get_tree(), q)
 	mobilier.regler_qualite(q)
+	if verdure:
+		verdure.regler_qualite(q)
 
 
 ## À plus de Regions.VUE du bord de la ville, la brume l'a entièrement cachée : on ne la dessine plus. Le sol reste (c'est
@@ -142,7 +149,7 @@ func _masquer_au_loin(p: Vector3) -> void:
 		_masques.clear()
 		return
 	for n: Node in get_children() + mobilier.get_children():
-		if n is Node3D and n != mobilier and n.name != &"Sol" and not n is Light3D and (n as Node3D).visible:
+		if n is Node3D and n != mobilier and n != verdure and n.name != &"Sol" and not n is Light3D and (n as Node3D).visible:
 			(n as Node3D).visible = false
 			_masques.append(n)
 
@@ -154,6 +161,8 @@ func _process(_delta: float) -> void:
 	_masquer_au_loin(cam.global_position)
 	mobilier.suivre_camera(cam.global_position)
 	mobilier.trier(cam)
+	if verdure:
+		verdure.suivre_camera(cam.global_position)
 	# dans une salle sous la ville, aucun volume ne cache rien, et le tri allumé y changeait un peu les contours
 	get_viewport().use_occlusion_culling = visible and not Cachant.dedans(get_tree(), cam.global_position)
 	# garages aménagés par la ville (le Garage du Coin est réglé par jeu.gd)

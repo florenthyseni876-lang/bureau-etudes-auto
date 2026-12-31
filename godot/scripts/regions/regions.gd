@@ -28,6 +28,9 @@ static var instance: Regions
 
 var reseau: Reseau
 var unites: Array[Dictionary] = []
+var batis: Array[Rect2] = []             ## bâtiments des régions construites (Verdure plante à leur pied)
+var devants: Array[Rect2] = []           ## deux mètres devant les façades d'entrée
+var paves: Array[Rect2] = []             ## cours, allées, parvis et quais : rien n'y pousse
 var regions: Array[Dictionary] = []
 var _horizon: MeshInstance3D
 var rotors: Array = []           ## pièces qui tournent sur leur axe z : [Node3D, rad/s] (éoliennes, moulin)

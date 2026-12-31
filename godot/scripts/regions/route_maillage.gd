@@ -330,6 +330,8 @@ func _rue(ch: Chemin, s0: float, s1: float) -> void:
 
 ## Dalle plate d'un seul tenant (sol d'une cour, d'un quai).
 func dalle(r: Rect2, y: float, col: Color) -> void:
+	if Regions.instance:
+		Regions.instance.paves.append(r)
 	_quad(Vector3(r.position.x, y, r.position.y), Vector3(r.end.x, y, r.position.y), Vector3(r.end.x, y, r.end.y), Vector3(r.position.x, y, r.end.y), col)
 
 
