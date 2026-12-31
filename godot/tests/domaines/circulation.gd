@@ -557,7 +557,7 @@ func _test_vrais_modeles() -> Array:
 	var qualite := c.qualite
 	var dessinees := func() -> int:
 		var n := 0
-		for l: Dictionary in [c._mm_caisses, c._mm_vraies]:
+		for l: Dictionary in [c._mm_caisses, c.vrais.lots]:
 			for cle: String in l:
 				n += (l[cle] as MultiMeshInstance3D).multimesh.visible_instance_count if (l[cle] as MultiMeshInstance3D).visible else 0
 		return n
@@ -568,14 +568,14 @@ func _test_vrais_modeles() -> Array:
 	var attendus := FabriqueVoitures.attendus.size()
 	c.qualite = 2
 	c._ecrire_instances()
-	r.pas_prets = c.vraies == [0, 0, 0] and dessinees.call() == montrees.call() and FabriqueVoitures.attendus.size() == attendus
+	r.pas_prets = c.vrais.vraies == [0, 0, 0] and dessinees.call() == montrees.call() and FabriqueVoitures.attendus.size() == attendus
 	CorpsVille._prets.merge(prets)
 	c.corps.demander(c._flotte.map(func(m: Dictionary) -> String: return m.id))
 	c.corps.finir()
 	# le modèle devient prêt pendant qu'on regarde la voiture de près : elle garde sa caisse ; hors de vue, elle en change
 	c._ecrire_instances()
 	var proches := c.voitures.filter(func(v: Dictionary) -> bool: return v.get("attend", false)).size()
-	r.pas_sous_les_yeux = proches > 0 and c.vraies[0] + c.vraies[1] + c.vraies[2] <= montrees.call() - proches
+	r.pas_sous_les_yeux = proches > 0 and c.vrais.vraies[0] + c.vrais.vraies[1] + c.vrais.vraies[2] <= montrees.call() - proches
 	for v in c.voitures:
 		v.attend = false
 	for q in 4:
@@ -583,10 +583,10 @@ func _test_vrais_modeles() -> Array:
 		c._ecrire_instances()
 		var l: Array = CorpsVille.NOMBRES[q]
 		r["une_fois_%d" % q] = dessinees.call() == montrees.call()
-		r["limites_%d" % q] = range(3).all(func(f: int) -> bool: return c.vraies[f] <= int(l[f][0]))
+		r["limites_%d" % q] = range(3).all(func(f: int) -> bool: return c.vrais.vraies[f] <= int(l[f][0]))
 	c.qualite = 0
 	c._ecrire_instances()
-	r.basse_sans = c.vraies == [0, 0, 0]
+	r.basse_sans = c.vrais.vraies == [0, 0, 0]
 	c.qualite = 2
 	c._ecrire_instances()
 	# les plus fines sont les plus proches
@@ -610,7 +610,7 @@ func _test_vrais_modeles() -> Array:
 			octets += (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 20 + (a[Mesh.ARRAY_INDEX] as PackedInt32Array).size() * 2
 	r.memoire = octets < 12000000
 	var vues: int = montrees.call()
-	var vraies: Array = c.vraies.duplicate()
+	var vraies: Array = c.vrais.vraies.duplicate()
 	c.qualite = qualite
 	c.set_process(true)
 	c.auto = true

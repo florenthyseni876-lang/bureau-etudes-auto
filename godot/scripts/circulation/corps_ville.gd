@@ -24,6 +24,10 @@ static func pret(id: String) -> bool:
 	return _prets.has(id)
 
 
+static func nombre_prets() -> int:
+	return _prets.size()
+
+
 static func corps(id: String) -> Dictionary:
 	return _prets[id]
 

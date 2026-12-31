@@ -14,6 +14,10 @@ void vertex() {
 	v_role = COLOR.a;
 	v_couleur = v_role > 0.9 ? INSTANCE_CUSTOM.rgb : COLOR.rgb;
 	v_frein = INSTANCE_CUSTOM.a;
+	// > 1,5 : le vrai modèle est dessiné à sa place ; la caisse ne fait plus que l'ombre, rentrée sous la tôle
+	if (INSTANCE_CUSTOM.a > 1.5) {
+		VERTEX *= IN_SHADOW_PASS ? 0.94 : 0.0;
+	}
 }
 
 void fragment() {

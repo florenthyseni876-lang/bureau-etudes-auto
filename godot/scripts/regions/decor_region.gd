@@ -205,6 +205,8 @@ static func _mat_halo() -> ShaderMaterial:
 static func regler_nuit(n: float) -> void:
 	for m: ShaderMaterial in [_mat_halo(), materiau_seuil]:
 		m.set_shader_parameter("nuit", clampf((n - 0.15) / 0.6, 0.0, 1.0))
+	if Regions.instance and Regions.instance.has_node("Garees"):
+		(Regions.instance.get_node("Garees") as GareesRegions).regler_nuit(n)
 
 
 ## Lampe de porche à côté d'une porte : globe lumineux la nuit et rond de lumière sur le seuil (pas de vraie lumière).
@@ -213,7 +215,7 @@ func applique(p: Vector3, vers: Vector3) -> void:
 	_seuils.append(Transform3D(Basis().scaled(Vector3(9.0, 1, 9.0)), p + vers * 1.6 + Vector3(0, 0.07, 0)))
 
 
-## Voiture garée (silhouette de la circulation : deux modèles par carré, une couleur par voiture), solide.
+## Voiture garée (trois modèles de la flotte de la ville par carré, une couleur par voiture), solide. De près : GareesRegions.
 func voiture_garee(x: float, z: float, ry: float) -> void:
 	_garees.append([Transform3D(Basis(Vector3.UP, ry), Vector3(x, 0.03, z)), Color(Circulation.COULEURS_VOITURES[_rng.randi() % Circulation.COULEURS_VOITURES.size()]).srgb_to_linear()])
 	collision(Vector3(x, 0.75, z), Vector3(1.85, 1.5, 4.3), ry)
@@ -230,43 +232,62 @@ func _poser_garees() -> void:
 		materiau_roues.vertex_color_use_as_albedo = true
 		materiau_roues.roughness = 0.7
 		materiau_roues.cull_mode = BaseMaterial3D.CULL_DISABLED
-	var lots := {}
+	var garees := GareesRegions.de(Regions.instance)
+	# les modèles de la ville : leur vrai corps est déjà préparé
+	var modeles: Array[Dictionary] = []
+	var ville := Regions.instance.get_parent().get_node_or_null("Circulation") as Circulation
+	if ville:
+		modeles.assign(ville._flotte)
+	if modeles.is_empty():
+		for f: Dictionary in Catalogues.voitures():
+			if str(f.id) in MODELES_GARES:
+				modeles.append(CarrosseriesVille.gabarit(f))
+	var lots := {}                   # carré et modèle → voitures
+	var carres := {}                 # carré → roues
 	for i in _garees.size():
 		var o: Vector3 = _garees[i][0].origin
-		var cle := Vector3i(floori(o.x / CARRE), floori(o.z / CARRE), i % 2)
+		var cle := Vector3i(floori(o.x / CARRE), floori(o.z / CARRE), i % 3)
 		if not lots.has(cle):
 			lots[cle] = []
 		lots[cle].append(_garees[i])
-	var fiches := {}
-	for f: Dictionary in Catalogues.voitures():
-		if str(f.id) in MODELES_GARES:
-			fiches[str(f.id)] = f
+		carres[Vector2i(cle.x, cle.y)] = []
+	var posees: Array[Dictionary] = []
 	for cle: Vector3i in lots:
-		var g := CarrosseriesVille.gabarit(fiches[MODELES_GARES[posmod(cle.x * 3 + cle.y * 5 + cle.z, MODELES_GARES.size())]])
+		var g: Dictionary = modeles[posmod(cle.x * 3 + cle.y * 5 + cle.z, modeles.size())]
 		var lot: Array = lots[cle]
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
 		mm.mesh = CarrosseriesVille.maillage(g)
 		mm.instance_count = lot.size()
-		var roues: Array = []
+		var roues: Array = carres[Vector2i(cle.x, cle.y)]
 		for i in lot.size():
 			var t: Transform3D = lot[i][0]
 			var c: Color = lot[i][1]
 			mm.set_instance_transform(i, t)
 			mm.set_instance_custom_data(i, Color(c.r, c.g, c.b, 0.0))
 			var r: float = g.rayon_roue
+			var v := {"x": t.origin.x, "y": t.origin.y, "z": t.origin.z, "ry": t.basis.get_euler().y, "L": g.L, "W": g.W, "modele": g, "couleur": c,
+				"lot": mm, "rang": i, "carre": Vector2i(cle.x, cle.y), "rang_roue": roues.size(), "racine": racine}
 			for sx: float in [-1.0, 1.0]:
 				for sz: float in [-1.0, 1.0]:
 					roues.append(t * Transform3D(Basis().scaled(Vector3(r * 0.7, r, r)), Vector3(sx * (float(g.W) * 0.5 - 0.13), r, sz * float(g.WB) * 0.5)))
+			v.poses_roues = roues.slice(-4)
+			posees.append(v)
 		var mi := MultiMeshInstance3D.new()
 		mi.multimesh = mm
 		mi.material_override = materiau_garees
 		mi.visibility_range_end = 260.0
 		racine.add_child(mi)
-		Outils3D.multimesh(racine, CarrosseriesVille.roue(), roues, materiau_roues, [], 110.0).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		if not await Regions.instance.tranche():
 			return
+	for c: Vector2i in carres:
+		var mi := Outils3D.multimesh(racine, CarrosseriesVille.roue(), carres[c], materiau_roues, [], 110.0)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		carres[c] = mi.multimesh
+	for v in posees:
+		v.roues = carres[v.carre]
+		garees.ajouter(v)
 
 
 ## Matière des rochers et des fleurs : couleur par instance ; maillages irréguliers partagés.
