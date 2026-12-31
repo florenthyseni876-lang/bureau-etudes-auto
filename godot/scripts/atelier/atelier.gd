@@ -46,6 +46,7 @@ var arrivees_automatiques := true
 ## argent. `caisse.call(dx, motif)` crédite (dx > 0) ou débite ; `solde_caisse.call()` → disponible.
 var caisse: Callable
 var solde_caisse: Callable
+var alimenter: Callable               ## Callable(zone, montant) → bool : verse de l'argent du joueur au compte de ce garage (lot carrière)
 ## Lignes ajoutées en bas de la fiche à l'écran par d'autres domaines (carrière : objectif) : Callable() → String.
 var textes_fiche: Array[Callable] = []
 ## Cartes ajoutées au comptoir d'un garage par d'autres domaines (carrière : embauche, poste…) : Callable(panneau, conteneur, zone).
@@ -1835,6 +1836,13 @@ func dire_prises(zone: String, n: int) -> void:
 	Interface.notifier("%d pièce(s) prise(s) à l'étagère." % n, "bien")
 
 
+## Refus d'un achat au magasin : le patron paie avec le compte de son garage, pas avec l'argent affiché à l'écran.
+func _trop_cher() -> String:
+	if not employeur().get("net", false):
+		return "Pas assez d'argent."
+	return "Le compte du garage ne contient que %s. Ordinateur du bureau, « Compte du garage » : apportez-y de votre argent." % Partie.euros(disponible())
+
+
 ## Achat au comptoir de Pièces Auto Express (js/41 shop) : la pièce va dans l'inventaire ; remboursée à la facture.
 func acheter_piece(id: String) -> String:
 	if mandataire.is_valid():
@@ -1843,7 +1851,7 @@ func acheter_piece(id: String) -> String:
 	if inventaire.plein():
 		return "Inventaire plein."
 	if disponible() < prix:
-		return "Pas assez d'argent."
+		return _trop_cher()
 	mouvement(-prix, str(Catalogues.piece(id).nom))
 	inventaire.ajouter({"k": "neuve", "id": id, "src": "achat", "paye": prix})
 	for o: Dictionary in ordres:         # plus rien à attendre : le travail automatique peut reprendre cette voiture sans la livraison
@@ -1859,7 +1867,7 @@ func acheter_outil(k: String) -> String:
 	if o.is_empty() or inventaire.a_outil(k):
 		return "Vous l'avez déjà."
 	if disponible() < float(o.prix):
-		return "Pas assez d'argent."
+		return _trop_cher()
 	mouvement(-float(o.prix), str(o.nom))
 	inventaire.outils[k] = 1
 	return ""

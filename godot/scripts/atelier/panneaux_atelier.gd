@@ -442,6 +442,10 @@ static func etabli(a: Atelier, zone: String) -> Panneau:
 	var o_inv := p.onglet("Inventaire")
 	if a.inventaire.objets.is_empty():
 		p.texte(o_inv, "Inventaire vide. Les pièces déposées sur les voitures et celles prises à l'étagère arrivent ici.")
+	var usagees := a.inventaire.objets.filter(func(it: Dictionary) -> bool: return it.k == "usagee" and not InventaireAtelier.bloquee(it, a.ordres))
+	if usagees.size() > 1:                    # js/41 « bac » : toutes d'un coup, sans risquer une pièce neuve
+		p.carte(o_inv, "Bac à ferraille", "Pièces neuves et pièces que le client veut récupérer restent dans l'inventaire.", [], [
+			["Jeter les %d pièces usagées" % usagees.size(), func() -> void: _agir(p, func() -> void: a.inventaire.jeter_usagees(a.ordres), rouvrir)]])
 	for i in a.inventaire.objets.size():
 		var it: Dictionary = a.inventaire.objets[i]
 		var bloq := InventaireAtelier.bloquee(it, a.ordres)
@@ -572,6 +576,15 @@ static func ordinateur(a: Atelier, zone: String, panier: Dictionary = {}, mode: 
 			else:
 				Interface.notifier(str(r.why), "attention"), n > 0],
 	], ORANGE)
+	# le compte d'un garage tout juste acheté est vide : on y met de sa poche ici même, sans chercher où
+	var manque := total - a.disponible(zone)
+	if payeur == "biz" and n > 0 and manque > 0.0 and a.alimenter.is_valid() and not Partie.invite:
+		var apport := ceilf(manque / 100.0) * 100.0
+		p.carte(o_panier, "Le compte du garage ne suffit pas", "Il contient %s. Les pièces sont payées par ce compte, pas par votre argent (%s)." % [_e(a.disponible(zone)), _e(Partie.argent)], [], [
+			["Apporter %s de mon argent" % _e(apport), func() -> void:
+				if a.alimenter.call(zone, apport):
+					Interface.notifier("%s versés au compte du garage." % _e(apport), "bien")
+				_rafraichir(p, func() -> void: ordinateur(a, zone, panier, mode)), Partie.argent >= apport]], ORANGE)
 	# le patron n'est pas obligé d'attendre : le magasin vend les mêmes pièces au comptoir, payées par le compte du garage où il travaille ;
 	# proposé seulement si l'aller-retour fait gagner du temps sur la livraison la plus rapide
 	if payeur == "biz" and n > 0 and zone == a.zone_travail() and not Partie.invite and panier.keys().all(func(id: String) -> bool: return not Catalogues.piece(id).has("tune")):
