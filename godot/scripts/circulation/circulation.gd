@@ -74,6 +74,11 @@ var _rng := RandomNumberGenerator.new()
 var _flotte: Array[Dictionary] = []
 var _mm_caisses := {}               ## id du modèle → MultiMeshInstance3D
 var _mm_roues: MultiMeshInstance3D
+var corps := CorpsVille.new()       ## vrais modèles pour les voitures proches
+var vraies := [0, 0, 0]             ## voitures dessinées à cette image dans chaque finesse de CorpsVille
+var _mm_vraies := {}                ## "finesse|id" → MultiMeshInstance3D
+var _mm_roues_vraies: MultiMeshInstance3D
+var _mm_roues_legeres: MultiMeshInstance3D
 var _montrees := {}                 ## id du modèle → voitures dessinées à cette image
 var foule: FouleAffichee            ## dessin des passants et des habitués, selon ce que voit la caméra
 var habitues: Habitues              ## gens assis (terrasses, bancs) et voyageurs des abribus
@@ -1577,6 +1582,19 @@ func _construire_rendu() -> void:
 	mat_roue.roughness = 0.7
 	mat_roue.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mm_roues = _mmi(mr, mat_roue, "Roues")
+	# près du joueur : vrais modèles, dès qu'ils sont prêts (CorpsVille)
+	add_child(corps)
+	corps.demander(_flotte.map(func(m: Dictionary) -> String: return m.id))
+	var rv := MultiMesh.new()
+	rv.transform_format = MultiMesh.TRANSFORM_3D
+	rv.mesh = CorpsVille.roue()
+	rv.instance_count = (int(CorpsVille.NOMBRES[3][0][0]) + int(CorpsVille.NOMBRES[3][1][0])) * 4
+	_mm_roues_vraies = _mmi(rv, mat_roue, "RouesVraies")
+	var rl := MultiMesh.new()
+	rl.transform_format = MultiMesh.TRANSFORM_3D
+	rl.mesh = CorpsVille.roue_legere()
+	rl.instance_count = MAX_V * 4
+	_mm_roues_legeres = _mmi(rl, mat_roue, "RouesLegeres")
 	# passants : un maillage de près et un au loin, habillés et animé par pieton.gdshader
 	var mat_p := ShaderMaterial.new()
 	mat_p.shader = load("res://scripts/circulation/pieton.gdshader")
@@ -1608,18 +1626,44 @@ func _mmi(mm: MultiMesh, mat: Material, nom: String) -> MultiMeshInstance3D:
 ## Seules les voitures et les personnes que la caméra peut voir sont envoyées au dessin.
 func _ecrire_instances() -> void:
 	foule.debut(get_viewport().get_camera_3d() if joueur_fixe == Vector3.INF else null, qualite)
+	var simples := {}
 	for id: String in _mm_caisses:
 		_montrees[id] = 0
+		simples[id] = 0
 	var roues := 0
+	var proches := []                 # [distance, voiture] : candidates au vrai modèle
+	var limites: Array = CorpsVille.NOMBRES[qualite]
+	var cam := get_viewport().get_camera_3d() if joueur_fixe == Vector3.INF else null
 	for c in voitures:
-		if c.on and foule.voit_voiture(Vector3(c.x, 0.8, c.z)):
-			_ecrire_voiture(c, _montrees[c.modele.id], roues)
-			_montrees[c.modele.id] += 1
-			roues += 4
+		if not c.on:
+			continue
+		var q := Vector3(c.x, 0.8, c.z)
+		var d := q.distance_to(cam.global_position) if cam else INF
+		if not foule.voit_voiture(q):
+			c.attend = false      # hors de vue : elle peut changer de corps sans qu'on le voie
+			continue
+		_montrees[c.modele.id] += 1
+		# un corps déjà pris se garde un peu plus loin : pas d'aller-retour à la limite
+		var dv: float = d * (0.9 if int(c.get("corps", 0)) > 0 else 1.0)
+		if dv < float(limites[2][1]) and not CorpsVille.pret(c.modele.id):
+			c.attend = true       # vue de près en caisse simple avant que son modèle soit prêt : elle le reste tant qu'on la regarde
+		elif dv >= float(limites[2][1]):
+			c.attend = false
+		if dv < float(limites[2][1]) and not c.get("attend", false):
+			proches.append([dv, c])
+			continue
+		c.corps = 0
+		_ecrire_voiture(c, simples[c.modele.id], roues)
+		simples[c.modele.id] += 1
+		roues += 4
+	for c in _ecrire_proches(proches, limites):
+		_ecrire_voiture(c, simples[c.modele.id], roues)
+		simples[c.modele.id] += 1
+		roues += 4
 	for id: String in _mm_caisses:
 		var mi: MultiMeshInstance3D = _mm_caisses[id]
-		mi.multimesh.visible_instance_count = _montrees[id]
-		mi.visible = _montrees[id] > 0
+		mi.multimesh.visible_instance_count = simples[id]
+		mi.visible = simples[id] > 0
 	_mm_roues.multimesh.visible_instance_count = roues
 	_mm_roues.visible = roues > 0
 	_pair_rendu = not _pair_rendu
@@ -1635,6 +1679,62 @@ func _ecrire_instances() -> void:
 		if p.on:
 			foule.ajouter(habitues.tampon, p.i)
 	foule.fin()
+
+
+## Vrais modèles pour les plus proches, dans la limite du réglage ; renvoie les voitures en trop, à dessiner en caisse simple.
+func _ecrire_proches(proches: Array, limites: Array) -> Array:
+	proches.sort_custom(func(a: Array, b: Array) -> bool: return a[0] < b[0])
+	var reste := []
+	var rangs := {}
+	vraies = [0, 0, 0]
+	for q: Array in proches:
+		var c: Dictionary = q[1]
+		var f := 0
+		while f < 3 and (float(q[0]) >= float(limites[f][1]) or vraies[f] >= int(limites[f][0])):
+			f += 1
+		c.corps = 0 if f == 3 else f + 1
+		if f == 3:
+			reste.append(c)
+			continue
+		var cle: String = CorpsVille.FINESSES[f] + "|" + str(c.modele.id)
+		_ecrire_vraie(c, _lot_vrai(cle, c.modele.id, CorpsVille.FINESSES[f]), rangs.get(cle, 0), _mm_roues_vraies if f < 2 else _mm_roues_legeres, (int(vraies[0]) + int(vraies[1]) if f < 2 else int(vraies[2])) * 4)
+		rangs[cle] = int(rangs.get(cle, 0)) + 1
+		vraies[f] += 1
+	for cle: String in _mm_vraies:
+		var mi: MultiMeshInstance3D = _mm_vraies[cle]
+		mi.multimesh.visible_instance_count = rangs.get(cle, 0)
+		mi.visible = rangs.has(cle)
+	_mm_roues_vraies.multimesh.visible_instance_count = (int(vraies[0]) + int(vraies[1])) * 4
+	_mm_roues_vraies.visible = vraies[0] + vraies[1] > 0
+	_mm_roues_legeres.multimesh.visible_instance_count = int(vraies[2]) * 4
+	_mm_roues_legeres.visible = vraies[2] > 0
+	return reste
+
+
+func _lot_vrai(cle: String, id: String, finesse: String) -> MultiMesh:
+	if not _mm_vraies.has(cle):
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_custom_data = true
+		mm.mesh = CorpsVille.corps(id)[finesse]
+		mm.instance_count = int(CorpsVille.NOMBRES[3][CorpsVille.FINESSES.find(finesse)][0])
+		_mm_vraies[cle] = _mmi(mm, _materiau_voitures, "Vraies_" + cle.replace("|", "_"))
+	return (_mm_vraies[cle] as MultiMeshInstance3D).multimesh
+
+
+func _ecrire_vraie(c: Dictionary, mm: MultiMesh, rang: int, roues: MultiMeshInstance3D, roue: int) -> void:
+	var b := Basis(Vector3.UP, c.ry)
+	var o := Vector3(c.x, 0, c.z)
+	mm.set_instance_transform(rang, Transform3D(b, o))
+	var col: Color = c.couleur
+	mm.set_instance_custom_data(rang, Color(col.r, col.g, col.b, 1.0 if c.frein else 0.0))
+	var tourne := b * Basis(Vector3.RIGHT, fmod(c.roule, TAU))
+	var j := 0
+	for e: Array in CorpsVille.corps(c.modele.id).essieux:
+		var r: float = e[2]
+		for sx: float in [-1.0, 1.0]:
+			roues.multimesh.set_instance_transform(roue + j, Transform3D(tourne.scaled_local(Vector3(r, r, r)), o + b * Vector3(sx * float(e[1]), r, e[0])))
+			j += 1
 
 
 ## `rang` : place parmi les voitures montrées de ce modèle ; `roue` : place de sa première roue.

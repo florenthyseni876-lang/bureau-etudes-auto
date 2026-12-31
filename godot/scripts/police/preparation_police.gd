@@ -44,7 +44,7 @@ func _lancer(id: String) -> void:
 	_file.erase(id)
 	_id = id
 	var m := FabriqueVoitures.modele(id)
-	_modele = {"car": m.car, "S": m.S, "centre_essieux": m.centre_essieux, "pieces": m.pieces_caisse}      # le fil ne lit pas le modèle partagé
+	_modele = {"car": m.car, "S": m.S, "centre_essieux": m.centre_essieux, "pieces": m.pieces_caisse, "coque": m.geo_coque}      # le fil ne lit pas le modèle partagé
 	_tache = WorkerThreadPool.add_task(func() -> void: _resultat = LivreePolice.construire(_modele), false, "livrée de police")
 
 

@@ -31,15 +31,18 @@ func _ready() -> void:
 	_boite(st, "1d3f8a", x0, x1, 3.45, 3.75, z0 - 0.02, z0)
 	for i in 6:
 		var xa := x0 + 1.6 + i * 3.6
-		_boite(st, "23303d", xa, xa + 2.2, 1.0, 2.7, z0 - 0.03, z0)
-		_boite(st, "23303d", xa, xa + 2.2, 4.4, 6.4, z0 - 0.03, z0)
+		# vitres : un alpha de 80 dit au shader laquelle reste allumée la nuit (accueil en bas, bureaux de garde en haut)
+		_boite(st, "23303d80" if i in [1, 2, 3, 4] else "23303d", xa, xa + 2.2, 1.0, 2.7, z0 - 0.03, z0)
+		_boite(st, "23303d80" if i in [0, 4] else "23303d", xa, xa + 2.2, 4.4, 6.4, z0 - 0.03, z0)
 	_boite(st, "2f3d4c", CENTRE.x - 1.4, CENTRE.x + 1.4, 0, 2.6, z0 - 0.05, z0)
 	_boite(st, "bfc3c7", CENTRE.x - 2.6, CENTRE.x + 2.6, 2.9, 3.1, z0 - 2.2, z0)
 	_boite(st, "8a8f95", x1 + 1.5, x1 + 1.65, 0, 7, z0 + 1, z0 + 1.15)
 	_boite(st, "1d3f8a", x1 + 1.65, x1 + 2.85, 5.6, 6.4, z0 + 1.05, z0 + 1.1)
-	var m := StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.roughness = 0.85
+	var m := ShaderMaterial.new()
+	m.shader = preload("res://scripts/police/commissariat.gdshader")
+	m.set_shader_parameter("entree", Vector3(CENTRE.x, 2.6, z0 - 1.4))
+	police.jeu.ciel.nuit_changee.connect(func(n: float) -> void: m.set_shader_parameter("nuit", n))
+	m.set_shader_parameter("nuit", police.jeu.ciel.nuit)
 	st.set_material(m)
 	var bat := MeshInstance3D.new()
 	bat.name = "Batiment"

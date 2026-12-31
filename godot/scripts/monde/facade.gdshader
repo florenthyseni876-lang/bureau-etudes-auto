@@ -301,6 +301,15 @@ void fragment() {
 			}
 		}
 	}
+	if (nuit > 0.01 && cote) {
+		// la rue éclaire le pied des façades qui la bordent (les vraies lumières ne suivent que les lampadaires proches)
+		vec2 q = pos_monde.xz + normalize(normale_monde).xz * 9.0;
+		bool en_ville = max(abs(q.x), abs(q.y)) < 300.0;
+		float rue = min(min(abs(q.x), abs(abs(q.x) - 150.0)), min(abs(q.y), abs(abs(q.y) - 150.0)));
+		float lueur = en_ville ? mix(0.12, 1.0, smoothstep(16.0, 8.0, rue)) : 0.5;
+		lueur *= exp(-max(h, 0.0) * 0.17) * (0.7 + 0.3 * bruit(pos_monde.xz * 0.11));
+		emission += albedo * vec3(1.0, 0.72, 0.44) * 0.27 * lueur * nuit;
+	}
 	ALBEDO = albedo;
 	ROUGHNESS = rugosite;
 	METALLIC = metal;

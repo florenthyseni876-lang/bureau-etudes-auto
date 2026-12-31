@@ -41,6 +41,7 @@ func tests() -> Array:
 		["Fin de partie : les actions des portes sont oubliées", _test_portes_oubliees],
 		["Lumière du jour : enrobé sombre, brume au loin seulement", _test_lumiere],
 		["Réglages inchangés : le moteur ne recompile rien", _test_filtre_ombres],
+		["Nuit : tous les garages, le commissariat et la circulation des régions la suivent", _test_nuit_partout],
 		["Cour du studio : décor fusionné", _test_cour],
 		["Pièces fondues : formes lues une fois, mêmes sommets", _test_formes_fondues],
 		["Réserve agrandie : rayonnages visibles dans chaque garage", _test_reserve],
@@ -284,6 +285,27 @@ func _test_lumiere() -> Array:
 		erreurs.append("façades claires brûlées")
 	return [erreurs.is_empty(), "brume %.0f %% à 15 m, %.0f %% à 150 m et %.0f %% à %.0f m ; enrobé vers %.0f sur 255%s" % [brume_pres * 100.0, jeu.ciel.brume_a(150.0) * 100.0, brume_loin * 100.0,
 		Regions.VUE_VILLE - 20.0, valeur, "" if erreurs.is_empty() else " ; ERREURS : " + ", ".join(erreurs)]]
+
+
+## Un lieu resté de jour en pleine nuit : ses appliques éteintes, ses portes éclairées par un soleil couché.
+func _test_nuit_partout() -> Array:
+	var avant := Partie.minute
+	var faux: Array[String] = []
+	for cas: Array in [[1380.0, 1.0], [780.0, 0.0]]:
+		Partie.minute = cas[0]
+		await _images(3)
+		if absf(Partie.nuit - float(cas[1])) > 0.01:
+			faux.append("Partie.nuit %.2f à %.0f h" % [Partie.nuit, cas[0] / 60.0])
+		for id: String in Garage.par_zone:
+			var g := Garage.de_zone(id)
+			if g and g.construit and absf(float(g._mat_ext.get_shader_parameter("nuit")) - float(cas[1])) > 0.01:
+				faux.append("%s à %.0f h" % [id, cas[0] / 60.0])
+		var bat := jeu.find_child("Commissariat", true, false).get_node("Batiment") as MeshInstance3D
+		if absf(float((bat.mesh.surface_get_material(0) as ShaderMaterial).get_shader_parameter("nuit")) - float(cas[1])) > 0.01:
+			faux.append("commissariat à %.0f h" % (cas[0] / 60.0))
+	Partie.minute = avant
+	await _images(2)
+	return [faux.is_empty(), "%d garages suivis ; en retard : %s" % [Garage.par_zone.size(), faux]]
 
 
 ## Donner au moteur la finesse des ombres le fait tout recompiler, même inchangée : seulement quand elle change.

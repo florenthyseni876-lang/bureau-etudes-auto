@@ -396,6 +396,12 @@ identiques à `donnees/performances_web.json`, vérifié par le test « Recette 
 | `carrosserie.oeil_conducteur`, `carrosserie.rayon_roue` | interface avec le lot Voitures : vue intérieure et rotation des roues ; `construire_modele(id, couleur)` est appelé par `changer_modele` s'il existe |
 | `son.carburant` / `son.panne` | son synthétisé : essence, diesel (claquement, filtre fermé), électrique (onduleur) ; ratés, vapeur, pneu qui bat |
 
+### Vrais modèles dans la circulation
+`CorpsVille` (nœud de `Circulation`) prépare la flotte de la partie en trois finesses (corps simplifié du modèle, plus léger, puis
+`SilhouetteVille`, ≈ 1 000 triangles), une surface chacune, dessinées par lots avec `voiture_ville.gdshader`. `NOMBRES` : combien et
+jusqu'où selon la qualité (0 en Basse) ; au-delà, ou tant que le modèle n'est pas prêt, `CarrosseriesVille`. L'affichage seul change : la
+simulation ignore tout cela.
+
 ### Voitures de police
 `UnitePolice` a un modèle visible (`MODELES`, `POSTES` selon l'état) et une conduite (`MECANIQUES`, même rang). Près du joueur :
 `CarrosseriePolice` (vrai modèle, 17 appels de rendu, `animer`) ; au loin, la caisse simple. `LivreePolice` dessine bandes, lettres, rampe et
