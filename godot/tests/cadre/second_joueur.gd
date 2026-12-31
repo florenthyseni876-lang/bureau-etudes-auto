@@ -435,3 +435,68 @@ func chandelles_a_lui() -> bool:
 	var oui: bool = c.voitures.is_valid() and c.voiture_en_place() == jeu.voiture
 	c.global_position = MaVoiture.LOIN
 	return oui
+
+
+## Prend le volant de la voiture d'un client, posée là, et y reste ("" : la sienne) ; faux si elle est verrouillée.
+func au_volant(id: String, x: float, z: float, cap: float) -> bool:
+	var v := jeu.voiture if id == "" else jeu.atelier.voiture_de(jeu.atelier.ordre_par_id(id))
+	if v == null or id != "" and v.verrouillee:
+		return false
+	jeu.monter(v)
+	v.placer(Vector3(x, 0.0, z), cap)
+	return true
+
+
+## Gyrophares derrière lui pendant qu'il roule là à cette allure sans s'arrêter : délai avant le refus d'obtempérer (s), 99 si rien.
+func gyrophares(x: float, z: float, kmh: float) -> float:
+	var p := jeu.get_node("Police") as Police
+	p.reinitialiser()
+	p.active = true
+	p.auto = false
+	var u := p.nouvelle(Vector2(x + 14.0, 1.9), PI * 0.5, "patrouille")
+	jeu.monter(jeu.voiture)
+	p.lancer_affaire(u, {"type": "feu"}, "temoin")
+	var t := 0.0
+	while t < 60.0 and p.affaire and p.affaire.phase == "sommation":
+		jeu.voiture.placer(Vector3(x, 0, z), PI * 0.5)
+		jeu.voiture.physique.u = kmh / 3.6
+		u.x = x + 12.0
+		u.z = 3.2
+		p.affaire.vu = true
+		p.affaire._t_regard = 9.0
+		p.affaire._poursuivre(1.0 / 60.0, p.joueur())
+		t += 1.0 / 60.0
+	var refus: bool = p.affaire != null and p.affaire.phase == "poursuite"
+	p.reinitialiser()
+	jeu.descendre()
+	return t if refus else 99.0
+
+
+## Ce que montre sa carte : lieu ou point visé.
+func repere() -> Dictionary:
+	return {"cible": Carte.instance.cible if Carte.instance.cible is String else "", "nom": Carte.instance.nom_repere(), "il_y_en_a": Carte.instance.cible != null}
+
+
+## Son carnet de route à lui : la carte guide vers ce lieu.
+func guider(id: String) -> bool:
+	Carte.instance.definir_repere(id)
+	return true
+
+
+## Une voiture vue d'ici : nom et boîte de chaque pièce de sa carrosserie, et si l'habitacle détaillé est posé et complet.
+func voiture_vue(laquelle: String) -> Dictionary:
+	var v: Voiture = _s().presence.voiture if laquelle == "ami" else (jeu.voiture if laquelle == "" else jeu.atelier.voiture_de(jeu.atelier.ordre_par_id(laquelle)))
+	return voiture_dite(v)
+
+
+static func voiture_dite(v: Voiture) -> Dictionary:
+	if v == null:
+		return {}
+	var c := v.carrosserie
+	var l := []
+	for n: MeshInstance3D in c.find_children("*", "MeshInstance3D", true, false):
+		if n.mesh and not (c.interieur and c.interieur.is_ancestor_of(n)) and not "Baie" in str(c.get_path_to(n)):
+			var b := c.global_transform.affine_inverse() * n.global_transform * n.get_aabb()
+			l.append("%s %.2f %.2f %.2f · %.2f %.2f %.2f" % [n.name if not n.name.begins_with("@") else "-", b.position.x, b.position.y, b.position.z, b.size.x, b.size.y, b.size.z])
+	l.sort()
+	return {"pieces": l, "habitacle": c.interieur is Habitacle and c.interieur.visible, "conduite": v == v.get_parent().get("voiture_conduite")}

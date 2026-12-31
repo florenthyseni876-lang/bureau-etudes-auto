@@ -156,13 +156,22 @@ var _repit := REPIT_CHEZ_SOI
 func _rentre_chez_lui(dt: float, j: Dictionary) -> bool:
 	if _repit <= 0.0 or not j.au_volant or absf(j.v) * 3.6 > PAS_CHEZ_SOI:
 		return false
-	var a := police.jeu.atelier
 	for z: String in Garage.par_zone:
 		var g: Garage = Garage.par_zone[z]
-		if is_instance_valid(g) and g.interieur.grow(4.5).has_point(j.p) and (a.zone_travail() == z or a.garage_a_soi.is_valid() and bool(a.garage_a_soi.call(z))):
+		if is_instance_valid(g) and g.interieur.grow(4.5).has_point(j.p) and _chez_lui(z):
 			_repit -= dt
 			return true
 	return false
+
+
+## À deux, l'invité est chez l'hôte : ses garages à lui ne comptent pas, mais bien celui où une voiture déposée l'attend.
+func _chez_lui(z: String) -> bool:
+	var a := police.jeu.atelier
+	if a.zone_travail() == z:
+		return true
+	if Partie.invite:
+		return a.ordres_de(z).any(func(o: Dictionary) -> bool: return o.has("depot"))
+	return a.garage_a_soi.is_valid() and bool(a.garage_a_soi.call(z))
 
 
 ## Temps à rester caché pour semer la police (s).
