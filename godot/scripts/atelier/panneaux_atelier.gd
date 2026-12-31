@@ -227,6 +227,8 @@ static func _carte_piece(a: Atelier, p: Panneau, c: Container, o: Dictionary, q:
 		tags.append("en cause" if id == str(o.symp.c) else "abîmée par la panne")
 	elif not o.insp.has(id) and not Diagnostic.trouvee(o) and Diagnostic.suspects(o).has(id):
 		tags.append("à contrôler")
+	elif Diagnostic.a_controler(o).has(id):          # l'aide dit « 1 pièce à contrôler » : la fiche du dessous dit laquelle
+		tags.append("à contrôler, la panne a pu l'abîmer")
 	var boutons := []
 	var info := []
 	var acces := a.acces(o, id)
