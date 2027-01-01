@@ -199,6 +199,10 @@ func _test_presence() -> Array:
 	fenetre.pause_jeu = true
 	Interface.ouvrir(fenetre)
 	r.fenetre = not get_tree().paused
+	Partie.temps_fige = false                  # les essais figent l'heure : ici on regarde qu'une fenêtre ne l'arrête pas
+	var minute := Partie.minute
+	await _images(60)
+	r.heure_continue = Partie.minute > minute + 0.5
 	# l'invité s'en va proprement : chacun retrouve son jeu, l'hôte garde sa partie ouverte
 	await b.dire("quitter_a_deux")
 	r.parti = await _jusqua(func() -> bool: return s.etat == "attente") and "Tom a quitté" in s.message and not Partie.a_deux

@@ -583,6 +583,7 @@ func _test_conseil_prix() -> Array:
 			"qui": Gestion.MOI, "min": 60.0, "sejour": 90.0, "retard": 0.0, "facture": 80.0, "encaisse": 80.0, "pieces": 30.0, "mo": 50.0, "achat": 20.0, "marge": 60.0, "note": n, "manque": [], "inut": [], "err": null,
 			"nonResolu": false, "garantie": null, "acc": null, "retour": null})
 	noter.call([5, 5, 4, 5, 4])
+	car.patron.G(z).rep = 60.0
 	r.sans_perte = not car.patron.peut_monter_ses_prix(z)
 	# trois clients qui patientent trop : la vraie file d'attente
 	a.arrivees_automatiques = true
@@ -592,6 +593,10 @@ func _test_conseil_prix() -> Array:
 	a._minute()
 	a.arrivees_automatiques = false
 	r.comptes = int(car.gestion.J(z, 20).get("perdus", 0)) == 3 and car.patron.peut_monter_ses_prix(z)
+	# sous 60 points de réputation, tout le reste étant bon, le conseil se tait : il ferait retomber les étoiles
+	car.patron.G(z).rep = 59.9
+	r.peu_d_etoiles = not car.patron.peut_monter_ses_prix(z) and car.patron.conseil_des_prix() == ""
+	car.patron.G(z).rep = 60.0
 	noter.call([5, 5, 3, 5, 5])
 	r.note_basse = not car.patron.peut_monter_ses_prix(z) and car.patron.conseil_des_prix() == ""
 	noter.call([5, 5, 5, 5])

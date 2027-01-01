@@ -27,7 +27,7 @@ const HAUTEUR_MAX := 640.0
 
 var titre := ""
 var pause_jeu := false          ## vrai : le jeu est en pause tant que le panneau est ouvert (Interface s'en charge)
-var arrete_horloge := false     ## vrai : l'heure de la partie s'arrête tant que le panneau est ouvert (moteur non suspendu)
+var arrete_horloge := true      ## comme le web (js/40 MW.paused) : lire ne coûte pas de temps. Jamais à deux (Partie.horloge_arretee). Vrai : l'heure de la partie s'arrête tant que le panneau est ouvert (moteur non suspendu)
 var _croix: Button
 var fermeture_echap := true     ## Échap / B ferment le panneau
 var touche_fermeture := ""      ## action qui ferme aussi le panneau (ex. « carnet » : la touche qui l'a ouvert)

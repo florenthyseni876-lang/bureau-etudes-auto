@@ -62,6 +62,7 @@ var _morceaux := 0
 # ── les deux ──
 var _conduite := ""                         ## ordre dont l'autre joueur conduit la voiture
 var _derniere_place := Vector2.INF
+var _crue_a := 0                  ## ms : moment où cette place a été crue
 
 
 func commencer() -> void:
@@ -720,7 +721,7 @@ func ordre_conduit() -> String:
 	return str(o.get("id", ""))
 
 
-func conduite_ami(etat: Dictionary, delta: float) -> void:
+func conduite_ami(etat: Dictionary) -> void:
 	var o := a.ordre_par_id(etat.oc)
 	var v := a.voiture_de(o) if not o.is_empty() else null
 	if v == null:
@@ -738,10 +739,15 @@ func conduite_ami(etat: Dictionary, delta: float) -> void:
 		fin_conduite_ami()
 		_conduite = etat.oc
 		_derniere_place = place
+		_crue_a = Time.get_ticks_msec()
 		v.verrouillee = true
-	if session.hote() and place.distance_to(_derniere_place) > 90.0 * delta + 3.0:
-		return                                  # plus vite que toute voiture : on n'y croit pas
+	# plus vite que toute voiture : on n'y croit pas. Le temps compte depuis la dernière place crue, pas depuis
+	# l'image d'avant : sinon un seul à-coup chez l'ami (image longue, réseau) faisait tout refuser jusqu'au bout
+	var ecoule := (Time.get_ticks_msec() - _crue_a) / 1000.0
+	if session.hote() and place.distance_to(_derniere_place) > 90.0 * ecoule + 3.0:
+		return
 	_derniere_place = place
+	_crue_a = Time.get_ticks_msec()
 	_cibles.erase(_conduite)
 	essai.vitesse_ami = etat.vu
 	v.placer(Vector3(place.x, v.position.y, place.y), etat.vc)

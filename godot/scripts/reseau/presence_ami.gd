@@ -66,7 +66,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if etat.oc != "":
 		if atelier:
-			atelier.conduite_ami(etat, delta)       # il conduit la voiture d'un client ; la sienne reste où il l'a laissée
+			atelier.conduite_ami(etat)       # il conduit la voiture d'un client ; la sienne reste où il l'a laissée
 	else:
 		if atelier:
 			atelier.fin_conduite_ami()

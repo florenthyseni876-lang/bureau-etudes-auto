@@ -125,7 +125,7 @@ Plus rien.
 | Lieux, rues, portes des lieux | `40`, `45b` | fait | `monde/monde.gd`, `ville.gd`, `acces_monde.gd` | monde : zones, rues dégagées |
 | Marcher, courir, monter et descendre | `40` | fait | `joueur/pieton.gd`, `jeu.gd` | conduite : descendre, remonter |
 | Se baisser | `47` | fait | `joueur/pieton.gd` | monde : se baisser |
-| Horloge, nuit, dormir, réveil | `40`, `52` | fait | `noyau/partie.gd`, `entreprise/immobilier.gd` | carriere : chez soi |
+| Horloge, nuit, dormir, réveil | `40`, `52` | fait : une fenêtre ouverte arrête l'heure, comme le web (accepté par le joueur le 1er janvier), jamais à deux ; une minute de jeu par seconde (1,6 sur le web) | `noyau/partie.gd`, `entreprise/immobilier.gd` | carriere : chez soi |
 | Menu, réglages, retour à l'accueil, nouvelle partie | `40` | fait | `ui/menu.gd`, `ui/menu_principal.gd` | noyau, plateforme |
 | Enregistrement automatique | `40` | fait | `noyau/sauvegarde.gd` | enregistrement |
 | Livre des mouvements d'argent | `40` | fait | `ui/carnet.gd` | noyau : panneaux |

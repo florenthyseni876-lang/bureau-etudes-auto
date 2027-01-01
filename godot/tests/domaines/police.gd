@@ -30,6 +30,7 @@ func tests() -> Array:
 		["Poursuite : niveaux 1 à 5, renforts, rôles, barrages", _test_niveaux],
 		["Interception : la police rejoint et arrête un joueur qui se laisse prendre", _test_poursuite_reelle],
 		["On sème toujours la police en coupant par une pelouse ou un îlot : un joueur qui ne s'arrête pas, neuf fuites", _test_semer],
+		["Poursuite et fenêtre ouverte : l'heure s'arrête, la police non ; rien ne la fige", _test_poursuite_fenetre],
 		["Poursuite à travers un cœur d'îlot meublé : la police suit ou contourne, ne reste jamais coincée", _test_poursuite_ilot],
 		["Fin de poursuite : amende avec frais, jamais de voiture prise, rétroviseur", _test_fin_poursuite],
 		["Radars : fixes (courrier, patrouille), contrôle au bord de la route", _test_radars],
@@ -704,6 +705,30 @@ func _test_semer() -> Array:
 ## Fuites par les cœurs d'îlot (CoeursIlot), dont trois par celui de Pièces Auto Express : de part en part jusqu'à la rue d'à côté, arrêt sur le parking,
 ## arrêt derrière les jardinets. Coincée : hors des rues, plus de 10 s sans avancer, à plus de 20 m d'un joueur en vue. Le joueur qui
 ## s'arrête est contrôlé, ou perdu de vue.
+func _test_poursuite_fenetre() -> Array:
+	var p := _police()
+	var u := _derriere(p, 30.0, 30.0)
+	p.lancer_affaire(u, {"type": "feu"}, "temoin", {"niveau": 2})
+	p.affaire.poursuite.monter("essai")
+	await _images(60)
+	var r := {}
+	r.poursuite = p.affaire != null and p.affaire.phase == "poursuite"
+	Partie.temps_fige = false
+	Interface.ouvrir(Panneau.creer("Essai", ""))
+	var m := Partie.minute
+	var change := 0.0
+	for i in 60 * 30:
+		await _images(1)
+		change += 1.0 / 60.0
+		if p.affaire == null or p.affaire.phase != "poursuite":
+			break
+	r.heure = absf(Partie.minute - m) < 0.01
+	r.la_police_continue = p.affaire == null or p.affaire.phase != "poursuite"
+	Interface.fermer_tout()
+	p.reinitialiser()
+	return [r.values().all(func(x: bool) -> bool: return x), "%s ; la poursuite passe à la suite au bout de %.1f s, fenêtre ouverte" % [r, change]]
+
+
 func _test_poursuite_ilot() -> Array:
 	var p := _police()
 	var bilan: Array[String] = []
