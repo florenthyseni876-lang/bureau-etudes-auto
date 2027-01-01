@@ -414,7 +414,7 @@ par feu (un appel, `HALOS`). `CarrosseriesVille.ECLATS` et voiture_ville.gdshade
 
 Couche d'éclairage : tout ce qui est voiture (joueur, clients, police, ville, régions, camions) est affiché sur `Carrosserie.COUCHE_VOITURES` ;
 créer ses maillages par `Carrosserie.maille()`. Les deux phares d'une voiture éclairent tout le reste ; une troisième lumière, douce, n'éclaire
-que cette couche : la voiture qui précède garde sa couleur. Une lampe ordinaire (masque par défaut) éclaire les deux.
+que cette couche : la voiture qui précède garde sa couleur. Les glissières et murets des routes (`RouteMaillage`) y sont aussi. Une lampe ordinaire (masque par défaut) éclaire les deux.
 
 ### Voitures de police
 `UnitePolice` a un modèle visible (`MODELES`, `POSTES` selon l'état) et une conduite (`MECANIQUES`, même rang). Près du joueur :
