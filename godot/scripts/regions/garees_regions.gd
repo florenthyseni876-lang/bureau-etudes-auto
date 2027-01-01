@@ -34,6 +34,14 @@ func ajouter(c: Dictionary) -> void:
 	voitures.append(c)
 
 
+## Ce décor s'en va avec ses voitures.
+func retirer(racine: Node3D) -> void:
+	voitures = voitures.filter(func(c: Dictionary) -> bool: return c.racine != racine)
+	_voisines.clear()
+	_centre = [Vector3.INF, -1, -1]
+	_etat = []
+
+
 func regler_nuit(n: float) -> void:
 	if ombres:
 		ombres.regler_nuit(n)

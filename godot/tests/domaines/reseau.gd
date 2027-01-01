@@ -577,7 +577,11 @@ func _test_siege() -> Array:
 	await _jusqua(func() -> bool: return not _s().a_deux())
 	r.encore = await _a_deux(b)
 	r.arrivee = (await chez_lui.call("Automobiles Vallon")).vue == "Automobiles Vallon"
+	car.c.foundedIn.id = "usine2"              # siège dans une usine achetée : sa façade porte le nom, le terrain est nu
+	d = await chez_lui.call("")
+	r.facade = d.facade and d.chantier
 	car.clore_marque()
-	r.faillite = (await chez_lui.call("")).chantier
+	await _jusqua(func() -> bool: return false, 1.0)
+	r.faillite = not (await b.dire("siege")).facade
 	b.queue_free()
 	return _bilan(r)
