@@ -978,7 +978,9 @@ func _banquette() -> void:
 	dos.rotation.x = -0.15
 	if coupe > 0.58:
 		Outils3D.boite(self, Vector3(larg, coupe - 0.58, 0.1), Vector3(0, (0.58 + coupe) * 0.5, -1.27), _tissu)
-	Outils3D.boite(self, Vector3(pleine + 0.04, 0.02, 0.45), Vector3(0, float(_g.ceinture) - 0.0, minf(float(_g.z_lunette) + 0.12, -1.55)), _plastique)      # jamais devant le dossier, même sous une lunette très longue
+	# tablette, sauf si la lunette descend plus en avant que le dossier (deux places, moteur arrière) : elle passerait entre les sièges
+	if float(_g.z_lunette) + 0.12 < -1.35:
+		Outils3D.boite(self, Vector3(pleine + 0.04, 0.02, 0.45), Vector3(0, float(_g.ceinture), float(_g.z_lunette) + 0.12), _plastique)
 
 
 # ═══════════ Portes, montants, pavillon ═══════════
