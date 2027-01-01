@@ -48,7 +48,10 @@ static func bureau(car: Carriere, zone: String) -> Panneau:
 			var iv := Entretien.ouvrir(eq, zone, r)
 			if iv:
 				_rouvrir(p, func() -> void: entretien(car, iv))]], VERT)
-	PanneauxPatron._carte_boutons(p, o, "Que voulez-vous faire ?", "Recrutez des salariés : ils prennent leurs propres clients, la facture entre au compte du garage ; leurs salaires (+45 % de charges) en sortent chaque semaine." + (" Un pont vous reste réservé tant que vous travaillez ici." if eq.pont_reserve(zone) else ""), [],
+	if car.patron.conseil_au_bureau(zone):
+		PanneauxPatron._carte_boutons(p, o, "Vous pouvez monter vos prix", "Des clients repartent faute de place, et vos notes sont bonnes. Montez un peu : chaque voiture rapporte plus. Si les notes baissent, revenez en arrière.", [],
+			[["Changer mes prix", func() -> void: _rouvrir(p, func() -> void: PanneauxPatron.ouvrir(car, zone, 2))]], VERT)
+	PanneauxPatron._carte_boutons(p, o, "Que voulez-vous faire ?", (("" if not eq.staff(zone).is_empty() else "Un salarié prend ses propres clients : la facture va au compte du garage, son salaire (+45 % de charges) en sort chaque semaine. ") + ("Un pont vous reste réservé." if eq.pont_reserve(zone) else "")).strip_edges(), [],
 		[["Recruter (annonces)", func() -> void: _rouvrir(p, func() -> void: recruter(car, zone))],
 		["CV reçus" + (" (%d)" % ncv if ncv > 0 else ""), func() -> void: _rouvrir(p, func() -> void: cvs(car, zone))],
 		["Entretiens" + (" (%d)" % (g.rdv as Array).size() if not (g.rdv as Array).is_empty() else ""), func() -> void: _rouvrir(p, func() -> void: entretiens(car, zone))],
@@ -60,9 +63,9 @@ static func bureau(car: Carriere, zone: String) -> Panneau:
 		["Compte du garage", func() -> void: _rouvrir(p, func() -> void: PanneauxCarriere.compte_garage(car, zone))],
 		["Commander des pièces", func() -> void: _rouvrir(p, func() -> void: PanneauxAtelier.ordinateur(a, zone, PanneauxAtelier.panier_utile(a, zone))), a.payeur(zone) != ""]], ORANGE)
 	var expr := car.patron.express(zone)
-	PanneauxPatron._carte_boutons(p, o, "Travail automatique : pièces manquantes", "En express : %s de port par commande, livrée environ 1 h 30 après, si elle part avant %d h. Sinon : %s de port, livrée le lendemain à 9 h. Le compte du garage paie." % [
+	PanneauxPatron._carte_boutons(p, o, "Pièce manquante en travail automatique", "Express : %s, 1 h 30, avant %d h. Sinon : %s, demain à 9 h." % [
 		_e(StockAtelier.frais("express")), StockAtelier.EXPRESS_MAX / 60, _e(StockAtelier.frais("next"))], [],
-		[["Commande express en travail automatique : %s" % ("oui" if expr else "non"), func() -> void:
+		[["Commande express : %s" % ("oui" if expr else "non"), func() -> void:
 			car.patron.basculer_express(zone)
 			_rouvrir(p, func() -> void: bureau(car, zone))]])
 	if a.payeur(zone) == "":

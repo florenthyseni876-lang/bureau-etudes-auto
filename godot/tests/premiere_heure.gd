@@ -386,7 +386,9 @@ func _suivre(t: String, but: Dictionary) -> bool:
 		for i: Interactif in jeu.interactions.liste:
 			if i.est_visible() and i.texte() == "Faire placer la voiture":
 				dire("FAIT PLACER la voiture sur le pont (cap %.2f)" % v.physique.ry)
-				return await _agir(i)
+				await _agir(i)
+				await _images(40)
+				return true
 		dire("« FAIRE PLACER » INTROUVABLE")
 		return false
 	if pas.contains("pas au milieu du pont"):      # il ne sait pas braquer : il reprend le volant, ne fait pas mieux et redescend
@@ -427,6 +429,22 @@ func _suivre(t: String, but: Dictionary) -> bool:
 					v.placer(a.garages[z].places[place][0], a.garages[z].places[place][1])
 					dire("REPLACÉE dans la cour par le script")
 		return true
+	if etape.attente and not etape.forcee.is_empty():      # il suivait celle-là de mémoire et elle n'avance plus (pont, livraison) : une autre
+		var autres := au_travail.filter(func(x: Dictionary) -> bool: return x != etape.forcee)
+		_de_memoire.erase(etape.forcee.id)
+		etape.forcee = {}
+		etape.imposee = false
+		if not autres.is_empty():
+			dire("PASSE À UNE AUTRE : %s" % autres[0].nom)
+			etape.forcee = autres[0]
+			etape.imposee = true
+			await _images(40)
+			if not etape.attente:
+				return true
+			etape.forcee = {}
+			etape.imposee = false
+		await _images(120)
+		return false
 	await _images(30)                      # l'anneau se déplace jusqu'au geste suivant
 	if etape.phrase == "" and not etape.aide_pour(o):      # un travail déjà fait : il le refait de mémoire, comme l'aide le lui montrait
 		if not _de_memoire.has(o.id):

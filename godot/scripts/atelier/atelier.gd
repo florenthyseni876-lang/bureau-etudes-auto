@@ -15,7 +15,8 @@ extends Node3D
 ##   enregistrer_garage(GarageAtelier) : un garage de plus (lot monde) · enregistrer_gestes(classe) : une famille de gestes (lot 4b)
 ##   travail_auto(ordre, rendre) → message (js/55) · avancer_minutes(m)
 ## Événements : atelier:client_arrive {ordre}, atelier:travail_accepte {client, travail, ordre},
-##   atelier:piece_posee {ordre, piece}, atelier:voiture_rendue {job…}, atelier:client_parti {ordre, raison}.
+##   atelier:piece_posee {ordre, piece}, atelier:voiture_rendue {job…}, atelier:client_parti {ordre, raison},
+##   atelier:file_perdue {zone} (reparti sans qu'un pont se libère).
 
 signal travail_rendu(job: Dictionary)
 
@@ -1425,6 +1426,7 @@ func _minute() -> void:
 			file.erase(w)
 			reputation = clampf(ReglesAtelier.r2(reputation - 1.0), 0.0, 100.0)
 			_annoncer(ReglesAtelier.accord(w.client, "%s est reparti(e) : trop d'attente à l'accueil.") % w.client, "attention", cle_client(w.client))
+			Partie.emettre("atelier:file_perdue", {"zone": zone})
 		elif att > ReglesAtelier.PATIENCE * 0.66 and not w.get("warn", false):
 			w["warn"] = true
 			_annoncer("%s s'impatiente à l'accueil : libérez un pont rapidement." % w.client, "attention", cle_client(w.client))

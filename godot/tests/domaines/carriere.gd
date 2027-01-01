@@ -46,6 +46,7 @@ func tests() -> Array:
 		["Fondateur : l'objectif suit sa marque, au siège, jusqu'à la faillite", _test_but_du_fondateur],
 		["Recruter : le jeu prévient quand il n'y a plus de pont pour un salarié de plus, sans l'interdire", _test_manque_de_ponts],
 		["Ma carrière : le joueur choisit son but, ou aucun ; enregistré ; un but atteint rend la main", _test_choisir_but],
+		["Conseil de monter ses prix : clients repartis faute de place et notes bonnes ; jamais avec une note basse, une fois par période, avec l'endroit", _test_conseil_prix],
 		["Patron, commande express du travail automatique : avant 17 h, coupée au bureau, trop tard ou trop chère", _test_express],
 		["Essai et achat : la voiture à rejoindre est au repère, le temps restant et le crédit sont dits", _test_voiture_a_rejoindre],
 		["Buts : celui qui est prêt passe devant et dit quoi faire ; démission et revente confirmées ; message devant la fenêtre", _test_buts],
@@ -490,6 +491,53 @@ func _test_auto_patron() -> Array:
 	return [ok, "commande du soir gardée malgré le saut d'horloge : " + str(soir) + " ; 5 € au compte : « %s » ; 2 000 € : « %s », compte %s ; après la livraison : %s" % [pauvre[0], riche[0], Partie.euros(float(riche[2])), "réparée" if fini == "" else fini]]
 
 
+func _test_conseil_prix() -> Array:
+	var car := _devenir_patron()
+	var a := jeu.atelier
+	var z := "garage1"
+	var r := {}
+	Partie.jour = 20
+	Partie.minute = 1200.0
+	var g: Dictionary = car.gestion.G(z)
+	var noter := func(l: Array) -> void:
+		g.reg = l.map(func(n: int) -> Dictionary: return {"n": n, "id": "e", "d": Partie.jour, "h": 600.0, "client": "Essai", "voiture": "Essai", "an": 2018, "plaque": "", "km": 1000, "lib": "Vidange", "cat": "entretien", "travaux": ["huile"],
+			"qui": Gestion.MOI, "min": 60.0, "sejour": 90.0, "retard": 0.0, "facture": 80.0, "encaisse": 80.0, "pieces": 30.0, "mo": 50.0, "achat": 20.0, "marge": 60.0, "note": n, "manque": [], "inut": [], "err": null,
+			"nonResolu": false, "garantie": null, "acc": null, "retour": null})
+	noter.call([5, 5, 4, 5, 4])
+	r.sans_perte = not car.patron.peut_monter_ses_prix(z)
+	# trois clients qui patientent trop : la vraie file d'attente
+	a.arrivees_automatiques = true
+	Partie.minute = 700.0
+	for i in 3:
+		a.file.append({"client": "M. Essai %d" % i, "ot": a.t_ouvert() - ReglesAtelier.PATIENCE - 5.0, "zone": z, "warn": true})
+	a._minute()
+	a.arrivees_automatiques = false
+	r.comptes = int(car.gestion.J(z, 20).get("perdus", 0)) == 3 and car.patron.peut_monter_ses_prix(z)
+	noter.call([5, 5, 3, 5, 5])
+	r.note_basse = not car.patron.peut_monter_ses_prix(z) and car.patron.conseil_des_prix() == ""
+	noter.call([5, 5, 5, 5])
+	r.trop_peu = not car.patron.peut_monter_ses_prix(z)
+	noter.call([3, 5, 5, 4, 5, 4])
+	Interface.effacer_notifications()
+	Partie.minute = 1320.0
+	r.dormi = car.immo.dormir("appart")
+	r.au_reveil = " ".join(Interface.notifications_visibles()).contains("monter vos prix")
+	var lu := MotsBE.lu(PanneauxEmployes.bureau(car, z))
+	r.au_bureau = "Vous pouvez monter vos prix" in lu
+	_panneau().appuyer("Changer mes prix")
+	r.endroit = "Taux horaire" in MotsBE.lu(_panneau())
+	Interface.fermer_tout()
+	Interface.effacer_notifications()
+	r.une_fois = car.patron.conseil_des_prix() == ""
+	car.patron.fixer_prix(z, car.patron.taux_base(z) * 1.2, null)
+	r.deja_cher = not "monter vos prix" in MotsBE.lu(PanneauxEmployes.bureau(car, z))
+	Interface.fermer_tout()
+	car.patron.fixer_prix(z, car.patron.taux_base(z), null)
+	Partie.jour += Patron.CONSEIL_VU
+	r.plus_au_bureau = not car.patron.conseil_au_bureau(z)
+	return [r.values().all(func(x: bool) -> bool: return x), str(r)]
+
+
 func _test_express() -> Array:
 	var car := _devenir_patron()
 	var a := jeu.atelier
@@ -504,7 +552,7 @@ func _test_express() -> Array:
 	var regler := func(oui: bool) -> void:
 		if car.patron.express(z) != oui:
 			PanneauxEmployes.bureau(car, z)
-			_panneau().appuyer("Commande express en travail automatique : %s" % ("non" if oui else "oui"))
+			_panneau().appuyer("Commande express : %s" % ("non" if oui else "oui"))
 			Interface.fermer_tout()
 	# [cas, heure, compte, réglage, pièces, mode attendu (« » : rien), prix des pièces, ce que dit le message, ce qu'il ne dit pas]
 	var ex := "en express (%s de port), livraison aujourd'hui à 11 h 30." % Partie.euros(18.0)

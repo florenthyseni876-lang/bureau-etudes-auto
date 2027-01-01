@@ -150,7 +150,9 @@ static func livraison_a_prevoir(a: Atelier, o: Dictionary) -> String:
 				arrive = mini(arrive, int(cmd.due))
 		due = maxi(due, arrive)
 	var ouvert := floorf(due / 1440.0) * 660.0 + clampf(fmod(due, 1440.0) - ReglesAtelier.OUVERTURE, 0.0, 660.0)
-	return "Pas en stock : %s. Livraison %s%s" % [PremierClient._noms(o, manque), StockAtelier.texte_echeance(due, a.t_abs()),
+	# l'employeur commande lui-même ; le patron, lui, doit le faire : « livraison demain » lui laissait croire que c'était parti
+	var a_commander: bool = a.payeur(zone) == "biz" and manque.any(func(id: String) -> bool: return a.stock.en_commande(zone, id) <= 0)
+	return "Pas en stock : %s. %s %s%s" % [PremierClient._noms(o, manque), "À commander à l'ordinateur du bureau : livraison" if a_commander else "Livraison", StockAtelier.texte_echeance(due, a.t_abs()),
 		" : la voiture sera rendue en retard, et le client le notera." if ouvert > a.promesse(o) and not a.sans_delai(o) else "."]
 
 
